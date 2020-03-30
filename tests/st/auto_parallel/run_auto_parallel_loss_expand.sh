@@ -27,7 +27,7 @@ process_pid=()
 for((i=0; i<$DEVICE_NUM; i++)); do
     rm -rf ${BASE_PATH}/loss_expand${i}
     mkdir ${BASE_PATH}/loss_expand${i}
-    cp -r soft_entropy_loss_expand_parallel.py  ${BASE_PATH}/loss_expand${i}/
+    cp -r ${BASE_PATH}/soft_entropy_loss_expand_parallel.py  ${BASE_PATH}/loss_expand${i}/
     cd ${BASE_PATH}/loss_expand${i}
     export RANK_ID=${i}
     export DEVICE_ID=${i}
