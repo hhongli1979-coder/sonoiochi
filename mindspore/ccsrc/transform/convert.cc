@@ -149,7 +149,11 @@ const char kNameAddN[] = "AddN";
 const char kNameLess[] = "Less";
 const char kNameGreater[] = "Greater";
 const char kNamePack[] = "Stack";
+<<<<<<< HEAD
 const char kNamePack[] = "Unstack";
+=======
+const char kNameUnpack[] = "Unstack";
+>>>>>>> Add ops stack and Unstack
 const char kNameMerge[] = "Merge";
 const char kNameGeSwitch[] = "GeSwitch";
 
