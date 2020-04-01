@@ -15,18 +15,19 @@
 # ============================================================================
 
 echo "Please run the scipt as: "
-echo "sh run_distribute_train.sh DEVICE_NUM EPOCH_SIZE IMAGE_DIR ANNO_PATH MINDSPORE_HCCL_CONFIG_PATH"
-echo "for example: sh run_distribute_train.sh 8 100 ./dataset/coco/train2017 ./dataset/train.txt　./hccl.json"
+echo "sh run_distribute_train.sh DEVICE_NUM EPOCH_SIZE MINDRECORD_DIR IMAGE_DIR ANNO_PATH MINDSPORE_HCCL_CONFIG_PATH"
+echo "for example: sh run_distribute_train.sh 8 100 ./Mindrecord_train ./dataset ./dataset/train.txt　./hccl.json"
 echo "After running the scipt, the network runs in the background. The log will be generated in LOGx/log.txt"
 
 export RANK_SIZE=$1
 EPOCH_SIZE=$2
-IMAGE_DIR=$3
-ANNO_PATH=$4
+MINDRECORD_DIR=$3
+IMAGE_DIR=$4
+ANNO_PATH=$5
 export MINDSPORE_HCCL_CONFIG_PATH=$5
 
 
-for((i=0;i<RANK_SIZE;i++))
+for((i=0;i<RANMINDRECORD_DIRK_SIZE;i++))
 do
     export DEVICE_ID=$i
     rm -rf LOG$i
@@ -40,6 +41,7 @@ do
     --distribute=1  \
     --device_num=$RANK_SIZE  \
     --device_id=$DEVICE_ID  \
+    --mindrecord_dir=$MINDRECORD_DIR  \
     --image_dir=$IMAGE_DIR  \
     --epoch_size=$EPOCH_SIZE  \
     --anno_path=$ANNO_PATH > log.txt 2>&1 &
