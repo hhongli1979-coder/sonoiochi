@@ -1011,11 +1011,7 @@ test_case_array_ops = [
         'desc_inputs':[[2, 4]],
         'desc_bprop':[[4], [4]],
     }),
-<<<<<<< HEAD
-    ('UnstackV2_0', {
-=======
     ('UnstackV2_1', {
->>>>>>> Add ops stack and Unstack
         'block': NetForUnstackInput(P.Unstack(axis=-1)),
         'desc_inputs':[Tensor(np.array([[1, 1, 1]], np.float32))],
         'desc_bprop':[[1], [1], [1]],

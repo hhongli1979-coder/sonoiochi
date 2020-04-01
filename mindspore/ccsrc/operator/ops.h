@@ -135,11 +135,7 @@ extern const PrimitivePtr kPrimGatherV2;
 extern const PrimitivePtr kPrimSize;
 extern const PrimitivePtr kPrimArgMax;
 extern const PrimitivePtr kPrimPack;
-<<<<<<< HEAD
-extern const PrimitivePtr kPrimUnPack;
-=======
 extern const PrimitivePtr kPrimUnpack;
->>>>>>> Add ops stack and Unstack
 extern const PrimitivePtr kPrimUnsortedSegmentSum;
 extern const PrimitivePtr kPrimConcatOffset;
 extern const PrimitivePtr kPrimReshape;
