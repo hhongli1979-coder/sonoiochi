@@ -199,6 +199,33 @@ def get_bprop_concat(self):
     return bprop
 
 
+@bprop_getters.register(P.Stack)
+def get_bprop_stack(self):
+    """Generate bprop for Stack"""
+    axis = self.axis
+    num = self.num
+
+    def bprop(x, out, dout):
+        out = ()
+        stack_grad = P.Unstack(axis)
+        out = stack_grad(dout)
+        return (out,)
+    return bprop
+
+
+@bprop_getters.register(P.Unstack)
+def get_bprop_unstack(self):
+    """Generate bprop for Unstack"""
+    axis = self.axi
+
+    def bprop(x, out, dout):
+        out = ()
+        unstack_grad = P.Stack(axis)
+        out = unstack_grad(dout)
+        return (out,)
+    return bprop
+
+
 @constexpr
 def _slice_grad_pad(begins, sizes, shapes):
     pads = tuple((begin, shape - begin - size) for begin, size, shape in zip(begins, sizes, shapes))
