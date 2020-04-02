@@ -78,7 +78,7 @@ cp -rf "${BUILD_PATH}/../mindspore/communication" "${PACKAGE_PATH}/mindspore"
 
 if [[ "X$2" = "Xgpu" ]]; then
     echo "package akg when gpu enable."
-    cp -rf "${BASEPATH}/mindspore/akg" "${PACKAGE_PATH}"
+    cp -rf "${BASEPATH}/mindspore/_akg" "${PACKAGE_PATH}/akg"
     if [[ -d "${BUILD_PATH}/mindspore/incubator-tvm" ]]; then
         cp -rf "${BUILD_PATH}/mindspore/incubator-tvm/topi/python/topi" "${PACKAGE_PATH}/akg"
         cp -rf "${BUILD_PATH}/mindspore/incubator-tvm/python/tvm" "${PACKAGE_PATH}/akg"
