@@ -94,7 +94,14 @@ AnfNodePtr GetTransInputNodePtr(const FuncGraphPtr &func_graph, const CNodePtr &
   MS_EXCEPTION_IF_NULL(node);
   bool padding_flag = false;
   auto input_node = AnfAlgo::GetInputNode(node, index);
-  if (!AnfAlgo::IsFeatureMapInput(node, index)) {
+  auto kernel_with_index = AnfAlgo::VisitKernel(input_node, 0);
+  bool is_boundary_weight = false;
+  if (kernel_with_index.first->isa<Parameter>()) {
+    is_boundary_weight = AnfAlgo::IsParameterWeight(kernel_with_index.first->cast<ParameterPtr>());
+  } else {
+    is_boundary_weight = kernel_with_index.first->isa<ValueNode>();
+  }
+  if (is_boundary_weight) {
     input_node = InsertTransOpForOutput(func_graph, input_node, kernel_select);
     MS_EXCEPTION_IF_NULL(input_node);
     AnfAlgo::SetNodeInput(node, input_node, index);

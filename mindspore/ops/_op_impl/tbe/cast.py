@@ -38,13 +38,17 @@ from mindspore.ops.op_info_register import op_info_register
         {
             "index": 0,
             "dtype": [
-                "float16", "float16", "float", "float", 
+                "float16", "float16", "float16", "float16",
+                "float", "float", "float", "float",
+                "float16", "float",
                 "int32", "int32", "int32", "int32", "int32", 
                 "int8", "int8", "int8", "uint8", "uint8", "uint8", 
                 "bool", "bool", "bool", "bool", "float16"
             ],
             "format": [
-                "DefaultFormat","DefaultFormat","DefaultFormat","DefaultFormat",
+                "DefaultFormat", "NC1HWC0", "FracZ", "FRACTAL_NZ",
+                "DefaultFormat", "NC1HWC0", "FracZ", "FRACTAL_NZ",
+                "DefaultFormat","DefaultFormat",
                 "DefaultFormat","DefaultFormat","DefaultFormat","DefaultFormat","DefaultFormat",
                 "DefaultFormat","DefaultFormat","DefaultFormat","DefaultFormat","DefaultFormat","DefaultFormat",
                 "DefaultFormat","DefaultFormat","DefaultFormat","DefaultFormat","DefaultFormat"
@@ -59,13 +63,17 @@ from mindspore.ops.op_info_register import op_info_register
         {
             "index": 0,
             "dtype": [
-                "float", "int32", "float16", "int32",
+                 "float", "float", "float", "float",
+                 "float16", "float16", "float16", "float16",
+                 "int32", "int32",
                  "float16", "float", "int8", "uint8", "bool", 
                  "float16", "float", "int32", "float16", "float", "int32", 
                  "float16", "float", "int32", "uint8", "uint8"
             ],
             "format": [
-                "DefaultFormat","DefaultFormat","DefaultFormat","DefaultFormat",
+                "DefaultFormat", "NC1HWC0", "FracZ", "FRACTAL_NZ",
+                "DefaultFormat", "NC1HWC0", "FracZ", "FRACTAL_NZ",
+                "DefaultFormat","DefaultFormat",
                 "DefaultFormat","DefaultFormat","DefaultFormat","DefaultFormat","DefaultFormat",
                 "DefaultFormat","DefaultFormat","DefaultFormat","DefaultFormat","DefaultFormat","DefaultFormat",
                 "DefaultFormat","DefaultFormat","DefaultFormat","DefaultFormat","DefaultFormat"
