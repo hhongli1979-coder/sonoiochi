@@ -216,7 +216,7 @@ def get_bprop_stack(self):
 @bprop_getters.register(P.Unstack)
 def get_bprop_unstack(self):
     """Generate bprop for Unstack"""
-    axis = self.axi
+    axis = self.axis
 
     def bprop(x, out, dout):
         out = ()

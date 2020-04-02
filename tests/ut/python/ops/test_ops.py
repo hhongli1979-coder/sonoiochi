@@ -97,7 +97,7 @@ class NetForStack2Input(nn.Cell):
         self.mul = P.Mul()
 
     def construct(self, x1, x2):
-        return self.op((self.mul(x1, x2), self.mul(x1, x2)))
+        return self.op((self.mul(x1, x1), self.mul(x2, x2)))
 
 
 class NetForStack3Input(nn.Cell):
@@ -1001,7 +1001,7 @@ test_case_array_ops = [
     ('StackV2_0', {
         'block': NetForStack3Input(P.Stack()),
         'desc_inputs':[[2, 2], [2, 2], [2, 2]],
-        'desc_bprop':[[2, 3, 2]],
+        'desc_bprop':[[3, 2, 2]],
     }),
     ('StackV2_1', {
         'block': NetForStack3Input(P.Stack(axis=-2)),

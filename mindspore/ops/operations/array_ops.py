@@ -1368,30 +1368,33 @@ def _get_stack_shape(x_shape, x_type, axis):
 
 class Stack(PrimitiveWithInfer):
     r"""
-    Stacks a list od rank-R tensors into one rank-(R+1) tensor.
+    Stacks a list of rank-R tensors into one rank-(R+1) tensor.
 
     Note:
-        Packs the list of tensors in 'values' into a tensor with rank one higher than
-        each tensor in 'values', by packing them along the 'axis' dimension.
-        Give a list of length 'N' of tensor of shape '(A, B, C)':
+        Packs the list of tensors in `values` into a tensor with rank one higher than
+        each tensor in `values`, by packing them along the `axis` dimension.
+        Given a list of length `N` of tensor of shape `(A, B, C)`;
 
-        if 'axis == 0' then the 'output' tensor will have the shape '(N, A, B, C)'.
-        if 'axis == 1' then the 'output' tensor will have the shape '(A, N, B, C)'.
+        if `axis == 0` then the `output` tensor will have the shape `(N, A, B, C)`.
+        if `axis == 1` then the `output` tensor will have the shape `(A, N, B, C)`.
         Etc.
 
     Args:
-    axis (int)： The axis to stack along. Negative values wrap around.
-                 so the valid range is [-(R+1), R+1]. Default: 0.
-    name (str)： A name for the operation(optional).
+    axis (int): The axis to stack along. Negative values wrap around,
+                 so the valid range is [-(R+1), R+1). Default: 0.
+    name (str): A name for the operation(optional).
 
     Inputs:
+        - **input_x** (tuple, list) - A Tuple or list of Tensor objects with the same shape and type.
+
+    Returns:
         Tensor. A stacked Tensor with the same type as values.
 
     Examples:
         >>> data1 = Tensor(np.array([0, 1]).astype(np.float32))
         >>> data2 = Tensor(np.array([2, 3]).astype(np.float32))
         >>> op = Stack()
-        >>> output = op([data1, sdata2])
+        >>> output = op([data1, data2])
     """
 
     @prim_attr_register
@@ -1419,7 +1422,7 @@ class Unstack(PrimitiveWithInfer):
     Note:
         Unpacks num tensors from value by chipping it along the axis dimension.
         If num is not specified (the default), it is inferred from value's shape.
-        If value.shape[axis] is not known. ValueError is raised.
+        If value.shape[axis] is not known, ValueError is raised.
 
         For example, given a tensor of shape (A, B, C, D);
         If axis == 0 then the i'th tensor in output is the slice value[i, :, :, :] and
@@ -1427,7 +1430,7 @@ class Unstack(PrimitiveWithInfer):
         If axis == 1 then the i'th tensor in output is the slice value[:, i, :, :] and
         each tensor in output will have shape (A, C, D). Etc.
 
-        This is opposite of stack.
+        This is the opposite of stack.
 
     Args:
         axis (int): The axis to unstack along. Defaults to the first dimension.
@@ -1442,11 +1445,11 @@ class Unstack(PrimitiveWithInfer):
         The list of Tensors, the shape of each objects is same.
 
     Raises:
-        ValueError: If axis is out of the range [-len(input_x.shape()), len(input_x.shape()),
+        ValueError: If axis is out of the range [-len(input_x.shape()), len(input_x.shape())),
                     or if len(input_x.shape[axis]) not equal to num.
 
     Examples:
-        >>> unstacks = Unstack()
+        >>> unstack = Unstack()
         >>> x = Tensor(np.array([[1, 1, 1, 1], [2, 2, 2, 2]]))
         >>> output = unstack(x)
     """
