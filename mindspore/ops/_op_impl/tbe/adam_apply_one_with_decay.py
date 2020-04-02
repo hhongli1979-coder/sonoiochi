@@ -48,6 +48,7 @@ op_info = TBERegOp("AdamApplyOneWithDecay") \
     .get_op_info()
 
 
+@op_info_register(op_info)
 def _adam_apply_one_with_decay_tbe():
     """AdamApplyOneWithDecay TBE register"""
     return

@@ -20,7 +20,6 @@ import json
 import inspect
 from mindspore._c_expression import Oplib
 from mindspore._checkparam import ParamValidator as validator
-from ._register_for_op import RegOp
 
 # path of built-in op info register.
 BUILT_IN_OPS_REGISTER_PATH = "mindspore/ops/_op_impl"
@@ -70,12 +69,12 @@ class RegOp():
         dtype_format_ (list): Dtype and format information of the op.
     """
 
-    def __init__(self,op_name=""):
+    def __init__(self, op_name=""):
         if not isinstance(op_name, str):
             raise ValueError("op name value must be string")
         if not op_name.strip():
             raise ValueError("op name is empty")
-        self.op_name = op_name;
+        self.op_name = op_name
         self.inputs = []
         self.outputs = []
         self.attr_ = []
@@ -133,7 +132,7 @@ class RegOp():
         """
         if len(self.inputs) + len(self.outputs) != len(args):
             raise ValueError("input size add output size must be equal to detype format size")
-        dtype_format = [];
+        dtype_format = []
         for arg in args:
             if not isinstance(arg, tuple) or len(arg) != 2:
                 raise ValueError("dtype and format value must be tuple of two elements")
@@ -166,7 +165,7 @@ class TBERegOp(RegOp):
     def __init__(self, op_name=""):
         super(TBERegOp, self).__init__(op_name)
         self.imply_type = "TBE"
-        self.fusion_type_  = ''
+        self.fusion_type_ = ''
         self.async_flag_ = False
         self.binfile_name_ = ''
         self.compute_cost_ = 10
@@ -174,7 +173,7 @@ class TBERegOp(RegOp):
         self.partial_flag_ = False
         self.reshape_type_ = ''
         self.dynamic_format_ = False
-        self.op_pattern_ = {}
+        self.op_pattern_ = ""
 
     def fusion_type(self, fusion_type):
         """
@@ -184,7 +183,7 @@ class TBERegOp(RegOp):
             fusion_type (str): Value of fusion type.
         """
         self.is_string(fusion_type)
-        self.fusion_type_  = fusion_type
+        self.fusion_type_ = fusion_type
         return self
 
     def async_flag(self, async_flag):
@@ -275,7 +274,7 @@ class TBERegOp(RegOp):
             self.op_pattern_ = pattern
         return self
 
-    def attr(self, name=None, param_type=None, type=None, value=None, default_value=None, **kwargs):
+    def attr(self, name=None, param_type=None, value_type=None, value=None, default_value=None, **kwargs):
         """
         Register op attribute information.
 
@@ -287,7 +286,7 @@ class TBERegOp(RegOp):
             default_value (str): Default value of attribute. Default: None.
             kwargs (dict): Other information for the attribute.
         """
-        param_list = [name, param_type, type, value, default_value]
+        param_list = [name, param_type, value_type, value, default_value]
         attr_dict = {}
         for index, element in enumerate(param_list):
             if element is not None:

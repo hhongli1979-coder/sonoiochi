@@ -178,7 +178,7 @@ bool OpLib::DecodeDtypeFormat(const nlohmann::json& dtype_format, const std::sha
     std::vector<std::string> format;
     for (const auto& it : dtype_format) {
       dtype.emplace_back(it[index][0]);
-      dtype.emplace_back(it[index][1]);
+      format.emplace_back(it[index][1]);
     }
     op_io->set_dtypes(dtype);
     op_io->set_formats(format);
