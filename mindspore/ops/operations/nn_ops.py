@@ -1362,6 +1362,7 @@ class SGD(PrimitiveWithInfer):
 class ApplyRMSProp(PrimitiveWithInfer):
     """
     Optimizer that implements the Root Mean Square prop(RMSProp) algorithm.
+    Please refer to the usage in source code of nn.RMSProp.
 
     Note:
         Update `var` according to the RMSProp algorithm.
@@ -1397,12 +1398,6 @@ class ApplyRMSProp(PrimitiveWithInfer):
 
     Outputs:
         Tensor, parameters to be update.
-
-    Examples:
-        >>> net = Net()
-        >>> loss = nn.SoftmaxCrossEntropyWithLogits()
-        >>> opt = RMSProp(params=net.trainable_params(), learning_rate=learning_rate)
-        >>> model = Model(net, loss, opt)
     """
 
     @prim_attr_register
@@ -1435,6 +1430,7 @@ class ApplyRMSProp(PrimitiveWithInfer):
 class ApplyCenteredRMSProp(PrimitiveWithInfer):
     """
     Optimizer that implements the centered RMSProp algorithm.
+    Please refer to the usage in source code of nn.RMSProp.
 
     Note:
         Update `var` according to the centered RMSProp algorithm.
@@ -1475,12 +1471,6 @@ class ApplyCenteredRMSProp(PrimitiveWithInfer):
 
     Outputs:
         Tensor, parameters to be update.
-
-    Examples:
-        >>> net = Net()
-        >>> loss = nn.SoftmaxCrossEntropyWithLogits()
-        >>> opt = RMSProp(params=net.trainable_params(), learning_rate=learning_rate, centered=True)
-        >>> model = Model(net, loss, opt)
     """
 
     @prim_attr_register
