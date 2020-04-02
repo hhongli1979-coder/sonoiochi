@@ -1373,16 +1373,16 @@ class Stack(PrimitiveWithInfer):
     Note:
         Packs the list of tensors in `values` into a tensor with rank one higher than
         each tensor in `values`, by packing them along the `axis` dimension.
-        Given a list of length `N` of tensor of shape `(A, B, C)`;
+        Given a list of length `N` of tensors of shape `(A, B, C)`;
 
         if `axis == 0` then the `output` tensor will have the shape `(N, A, B, C)`.
         if `axis == 1` then the `output` tensor will have the shape `(A, N, B, C)`.
         Etc.
 
     Args:
-    axis (int): The axis to stack along. Negative values wrap around,
+        axis (int): The axis to stack along. Negative values wrap around,
                  so the valid range is [-(R+1), R+1). Default: 0.
-    name (str): A name for the operation(optional).
+        name (str): A name for the operation(optional).
 
     Inputs:
         - **input_x** (tuple, list) - A Tuple or list of Tensor objects with the same shape and type.
@@ -1438,8 +1438,8 @@ class Unstack(PrimitiveWithInfer):
         name (str): A name for the operation (optional).
 
     Inputs:
-        - **input_x** (Tensor) - A rank R > 0 Tensor to be unstacked.
-                                 The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        - **input_x** (Tensor) - The shape is :math:`(x_1, x_2, ..., x_R)`.
+        A rank R > 0 Tensor to be unstacked.
 
     Returns:
         The list of Tensors, the shape of each objects is same.
