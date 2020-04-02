@@ -183,7 +183,7 @@ std::vector<size_t> TransShapeToDevice(const std::vector<size_t> &shape, const s
   std::vector<size_t> device_shape;
   if (format == kOpFormat_FRAC_NZ) {
     if (shape.size() < 2) {
-      MS_EXCEPTION(NotSupportError) << "format " << format << " is not support shape " << shape.size();
+      MS_LOG(EXCEPTION) << "Unexpeted shape size = " << shape.size() << ", when format is frac_nz";
     }
     if (shape.size() > 2) {
       (void)std::copy(shape.begin(), shape.end() - 2, std::back_inserter(device_shape));

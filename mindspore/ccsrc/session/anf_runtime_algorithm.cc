@@ -820,13 +820,30 @@ bool AnfRuntimeAlgorithm::IsFeatureMapInput(const AnfNodePtr &node, size_t input
   auto input_node = cnode->input(input_index + 1);
   auto node_with_index = VisitKernel(input_node, 0);
   MS_EXCEPTION_IF_NULL(node_with_index.first);
-  if (node_with_index.first->isa<ValueNode>()) {
+  auto is_weight = [](const AnfNodePtr &node) -> bool {
+    if (node->isa<ValueNode>()) {
+      return true;
+    } else if (node->isa<Parameter>()) {
+      return AnfAlgo::IsParameterWeight(node->cast<ParameterPtr>());
+    }
     return false;
+  };
+  if (node_with_index.first->isa<CNode>()) {
+    auto op_name = GetCNodeName(node_with_index.first);
+    if (op_name == prim::kPrimCast->name() || op_name == prim::kPrimTranspose->name() ||
+        op_name == prim::kPrimReshape->name() || op_name == kTransDataOpName) {
+      auto trans_node = node_with_index.first->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(trans_node);
+      auto next_node = trans_node->input(1);
+      if (is_weight(next_node)) {
+        return false;
+      } else if (next_node->isa<Parameter>()) {
+        return true;
+      }
+      return IsFeatureMapInput(trans_node, 0);
+    }
   }
-  if (node_with_index.first->isa<Parameter>()) {
-    return !AnfAlgo::IsParameterWeight(node_with_index.first->cast<ParameterPtr>());
-  }
-  return true;
+  return !is_weight(node_with_index.first);
 }
 
 size_t AnfRuntimeAlgorithm::GetRealInputIndex(const mindspore::AnfNodePtr &anf_node, const size_t cur_index) {
