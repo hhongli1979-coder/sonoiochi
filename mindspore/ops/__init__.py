@@ -40,6 +40,6 @@ __primitive__ = [
 ]
 
 __all__ = ["get_vm_impl_fn", "vm_impl_registry",
-           "op_info_register", "TBERegOp", "DataType"
+           "op_info_register", "TBERegOp", "DataType",
            "constexpr"]
 __all__.extend(__primitive__)
