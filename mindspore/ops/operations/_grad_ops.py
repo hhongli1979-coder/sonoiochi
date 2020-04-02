@@ -91,6 +91,7 @@ class BiasAddGrad(Primitive):
 
 class BinaryCrossEntropyGrad(PrimitiveWithInfer):
     """Computes gradients for `BinaryCrossEntropy` operation."""
+
     @prim_attr_register
     def __init__(self, reduction='mean'):
         self.reduction = validator.check_string('reduction', reduction, ['none', 'mean', 'sum'])
@@ -361,11 +362,11 @@ class _PoolGrad(PrimitiveWithInfer):
         elif isinstance(self.ksize, tuple):
             if (len(self.ksize) != 2 and len(self.ksize) != 4):
                 raise ValueError('Attr \'ksize\' of \'Pool\' Op passed ' +
-                                 str(self.ksize)+', should be a int or a tuple of length 2 or 4.')
+                                 str(self.ksize) + ', should be a int or a tuple of length 2 or 4.')
             for ksize_val in self.ksize:
                 if (not isinstance(ksize_val, int)) or (ksize_val <= 0):
                     raise ValueError('Each value of attr \'ksize\' of \'MaxPool\' Op passed ' +
-                                     str(self.ksize)+', should be int and greater than 0.')
+                                     str(self.ksize) + ', should be int and greater than 0.')
             self.pool_h = self.ksize[-2]
             self.pool_w = self.ksize[-1]
             self.add_prim_attr("ksize", (1, 1, self.ksize[-2], self.ksize[-1]))
@@ -377,11 +378,11 @@ class _PoolGrad(PrimitiveWithInfer):
         elif isinstance(self.strides, tuple):
             if (len(self.strides) != 2 and len(self.strides) != 4):
                 raise ValueError('Attr \'strides\' of \'MaxPool\' Op passed ' +
-                                 str(self.strides)+', should be a int or a tuple of length 2 or 4.')
+                                 str(self.strides) + ', should be a int or a tuple of length 2 or 4.')
             for stride_val in self.strides:
                 if (not isinstance(stride_val, int)) or (stride_val <= 0):
                     raise ValueError('Each value of attr \'strides\' of \'MaxPool\' Op passed ' +
-                                     str(self.strides)+', should be int and greater than 0.')
+                                     str(self.strides) + ', should be int and greater than 0.')
             self.stride_h = self.strides[-2]
             self.stride_w = self.strides[-1]
             self.add_prim_attr("strides", (1, 1, self.strides[-2], self.strides[-1]))
@@ -928,7 +929,6 @@ class TanhGrad(PrimitiveWithInfer):
         args = {"out type": out, "dout type": dout}
         validator.check_type_same(args, mstype.number_type)
         return out
-
 
 class RefToEmbed(Primitive):
     r"""
