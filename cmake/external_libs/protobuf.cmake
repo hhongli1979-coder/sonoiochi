@@ -10,8 +10,12 @@ set(_ms_tmp_CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
 
 string(REPLACE " -Wall" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
 string(REPLACE " -Werror" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
-add_subdirectory(${protobuf_DIRPATH}/cmake ${protobuf_DIRPATH}/build)
-
+if (WIN32)
+    file(MAKE_DIRECTORY ${protobuf_DIRPATH}/build.dir)
+    add_subdirectory(${protobuf_DIRPATH}/cmake ${protobuf_DIRPATH}/build.dir)
+else()
+    add_subdirectory(${protobuf_DIRPATH}/cmake ${protobuf_DIRPATH}/build)
+endif()
 set(CMAKE_CXX_FLAGS ${_ms_tmp_CMAKE_CXX_FLAGS})
 
 set(PROTOBUF_LIBRARY protobuf::libprotobuf)
