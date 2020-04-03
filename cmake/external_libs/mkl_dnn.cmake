@@ -1,3 +1,15 @@
+if (WIN32)
+    set(MKL_SOURCE_PATH ${CMAK_CURRENT_SOURCE_DIR}/third_party/mkl-dnn)
+    include_directories(${MKL_SOURCE_PATH}/include)
+    add_library(DNNL::dnnl SHARED IMPORTED)
+    set_target_properties(DNNL::dnnl PROPERTIES
+        INTERFACE_INCLUDE_DIRECTORIES "${MKL_SOURCE_PATH}/include"
+        ) 
+    set_property(TARGET DNNL::dnnl APPEND PROPERTY IMPORTED_CONFIGURATIONS RELEASE)
+    set_target_properites(DNNL::dnnl PROPERTIES
+        INTERFACE_INCLUDE_DIRECTORIES "${MKL_SOURCE_PATH}/include"
+        )
+else()
 set(mkl_dnn_CXXFLAGS "-D_FORTIFY_SOURCE=2 -O2")
 set(mkl_dnn_CFLAGS "-D_FORTIFY_SOURCE=2 -O2")
 mindspore_add_pkg(mkl_dnn
@@ -9,3 +21,4 @@ mindspore_add_pkg(mkl_dnn
 include_directories(${mkl_dnn_INC})
 add_library(mindspore::dnnl ALIAS mkl_dnn::dnnl)
 add_library(mindspore::mkldnn ALIAS mkl_dnn::mkldnn)
+endif()
