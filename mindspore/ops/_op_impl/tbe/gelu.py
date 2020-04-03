@@ -32,10 +32,12 @@ from mindspore.ops.op_info_register import op_info_register
         {
             "index": 0,
             "dtype": [
-                "float16","float","float16","float16","float16","float16","float","float","float","float"
+                "float16","float16","float16","float16","float16","float16","float16",
+                "float","float","float","float","float","float","float"
             ],
             "format": [
-                "FracZ","FracZ","DefaultFormat","NC1HWC0","DefaultFormat","DefaultFormat","DefaultFormat","NC1HWC0","DefaultFormat","DefaultFormat"
+                "FRACTAL_NZ","DefaultFormat","NC1HWC0","FracZ","HWCN","C1HWNCoC0","NC1KHKWHWC0",
+                "FRACTAL_NZ","DefaultFormat","NC1HWC0","FracZ","HWCN","C1HWNCoC0","NC1KHKWHWC0"
             ],
             "name": "x",
             "need_compile": false,
@@ -47,10 +49,12 @@ from mindspore.ops.op_info_register import op_info_register
         {
             "index": 0,
             "dtype": [
-                "float16","float","float16","float16","float16","float16","float","float","float","float"
+                "float16","float16","float16","float16","float16","float16","float16",
+                "float","float","float","float","float","float","float"
             ],
             "format": [
-                "FracZ","FracZ","DefaultFormat","NC1HWC0","DefaultFormat","DefaultFormat","DefaultFormat","NC1HWC0","DefaultFormat","DefaultFormat"
+                "FRACTAL_NZ","DefaultFormat","NC1HWC0","FracZ","HWCN","C1HWNCoC0","NC1KHKWHWC0",
+                "FRACTAL_NZ","DefaultFormat","NC1HWC0","FracZ","HWCN","C1HWNCoC0","NC1KHKWHWC0"
             ],
             "name": "y",
             "need_compile": true,
