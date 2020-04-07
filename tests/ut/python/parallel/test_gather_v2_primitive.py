@@ -29,6 +29,8 @@ from mindspore.nn import Dense, Cell
 from mindspore import context
 
 context.set_context(mode=context.GRAPH_MODE)
+device_number = 32
+batch_size_per_device = 128
 
 
 class Dataset():
@@ -57,7 +59,7 @@ class Dataset():
 
 
 class GatherV2(_Loss):
-    def __init__(self, batchsize):
+    def __init__(self, batchsize, strategy):
         super(GatherV2, self).__init__()
         self.pow = P.Pow()
         emb_list = list(range(batchsize))
@@ -65,16 +67,12 @@ class GatherV2(_Loss):
         emb2_list = emb_list[1::2]
         self.emb1_param = Tensor(emb1_list, dtype=mstype.int32)
         self.emb2_param = Tensor(emb2_list, dtype=mstype.int32)
-        self.gatherv2 = P.GatherV2()
+        self.gatherv2 = P.GatherV2().set_strategy(strategy)
 
     def construct(self, nembeddings):
         emb1 = self.gatherv2(nembeddings, self.emb1_param, 0)
         emb2 = self.gatherv2(nembeddings, self.emb2_param, 0)
         return self.pow((emb1 - emb2), 2.0)
-
-
-def get_loss(batchsize):
-    return GatherV2(batchsize)
 
 
 def fc_with_initialize(input_channels, out_channels):
@@ -114,25 +112,22 @@ class TrainOneStepCell(Cell):
         return F.depend(loss, self.optimizer(grads))
 
 
-def test_trains():
+def net_trains(gather_v2_strategy, criterion, rank):
     init()
     lr = 0.1
     momentum = 0.9
     max_epoch = 20
-    device_number = 32
-    batch_size_per_device = 128
     input_channels = 256
     out_channels = 512
-
+    context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
     context.reset_auto_parallel_context()
-    context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL, device_num=device_number)
+    context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL, device_num=device_number,
+                                      global_rank=rank)
     predict = Tensor(np.ones([batch_size_per_device, input_channels]), dtype=ms.float32)
     dataset = Dataset(predict, 4)
 
     network = fc_with_initialize(input_channels, out_channels)
     network.set_train()
-
-    criterion = get_loss(batch_size_per_device * device_number)
 
     train_network = BuildTrainNetwork(network, criterion)
     train_network.set_train()
@@ -143,5 +138,75 @@ def test_trains():
     model.train(max_epoch, dataset, dataset_sink_mode=False)
     context.reset_auto_parallel_context()
 
-if __name__ == "__main__":
-    test_trains()
+
+def test_auto_batch_parallel():
+    gather_v2_strategy = None
+    criterion = GatherV2(batch_size_per_device * device_number, strategy=gather_v2_strategy)
+    rank = 2
+    net_trains(gather_v2_strategy, criterion, rank)
+
+
+def test_batch_parallel():
+    gather_v2_strategy = ((device_number, 1),)
+    criterion = GatherV2(batch_size_per_device * device_number, strategy=gather_v2_strategy)
+    rank = 2
+    net_trains(gather_v2_strategy, criterion, rank)
+
+
+def test_strategy1():
+    gather_v2_strategy = ((16, 2),)
+    rank = 2
+    criterion = GatherV2(batch_size_per_device * device_number, strategy=gather_v2_strategy)
+    net_trains(gather_v2_strategy, criterion, rank)
+
+
+def test_strategy2():
+    gather_v2_strategy = ((1, device_number),)
+    rank = 2
+    criterion = GatherV2(batch_size_per_device * device_number, strategy=gather_v2_strategy)
+    net_trains(gather_v2_strategy, criterion, rank)
+
+
+def test_strategy3():
+    gather_v2_strategy = ((8, 1),)
+    rank = 2
+    criterion = GatherV2(batch_size_per_device * device_number, strategy=gather_v2_strategy)
+    net_trains(gather_v2_strategy, criterion, rank)
+
+
+class GatherV2Axis1(_Loss):
+    def __init__(self, index_size, strategy):
+        super(GatherV2Axis1, self).__init__()
+        self.pow = P.Pow()
+        emb_list = list(range(index_size))
+        emb1_list = emb_list[0::2]
+        emb2_list = emb_list[1::2]
+        self.emb1_param = Tensor(emb1_list, dtype=mstype.int32)
+        self.emb2_param = Tensor(emb2_list, dtype=mstype.int32)
+        self.gatherv2 = P.GatherV2().set_strategy(strategy)
+
+    def construct(self, nembeddings):
+        emb1 = self.gatherv2(nembeddings, self.emb1_param, 1)
+        emb2 = self.gatherv2(nembeddings, self.emb2_param, 1)
+        return self.pow((emb1 - emb2), 2.0)
+
+
+def test_axis1_auto_batch_parallel():
+    gather_v2_strategy = None
+    criterion = GatherV2Axis1(512, strategy=gather_v2_strategy)
+    rank = 2
+    net_trains(gather_v2_strategy, criterion, rank)
+
+
+def test_axis1_batch_parallel():
+    gather_v2_strategy = ((device_number, 1),)
+    criterion = GatherV2Axis1(512, strategy=gather_v2_strategy)
+    rank = 2
+    net_trains(gather_v2_strategy, criterion, rank)
+
+
+def test_axis1_strategy1():
+    gather_v2_strategy = ((16, 2),)
+    rank = 17
+    criterion = GatherV2Axis1(512, strategy=gather_v2_strategy)
+    net_trains(gather_v2_strategy, criterion, rank)
