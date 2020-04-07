@@ -657,8 +657,200 @@ FuncGraphPtr ExecutorPy::BuildGraph(const py::dict& init_params, const std::stri
 }
 
 void ExecutorPy::RunInitGraph(const py::dict& init_params, const std::string& phase) {
-#if ENABLE_GE
-  RunGEInitGraph(init_params, phase);
+  MS_LOG(DEBUG) << "ExecInitGraph start.";
+  TensorOrderMap inputs_with_name{};
+  ConvertObjectToTensors(init_params, &inputs_with_name);
+  std::vector<tensor::TensorPtr> inputs;
+  (void)std::transform(inputs_with_name.begin(), inputs_with_name.end(), std::back_inserter(inputs),
+                       [](const std::pair<std::string, tensor::TensorPtr>& item) { return item.second; });
+
+  std::vector<GeTensorPtr> ge_tensors = TransformUtil::ConvertInputTensors(inputs, kOpFormat_NCHW);
+  if (ge_tensors.size() != inputs.size()) {
+    MS_LOG(ERROR) << "Args convert to ge tensor error.";
+    return;
+  }
+  MS_LOG(DEBUG) << "Run graph begin, inputs size is: " << inputs.size() << ".";
+
+  std::vector<GeTensorPtr> ge_outputs;
+  transform::RunOptions run_options;
+
+  run_options.name = phase;
+  if (DfGraphManager::GetInstance().GetGraphByName(phase) == nullptr) {
+    MS_LOG(WARNING) << "Can not find " << phase << " sub graph, don't need data init subgraph in INFER mode.";
+    return;
+  }
+  auto graph_runner = DfGraphManager::GetInstance().GetGraphRunner();
+  if (graph_runner == nullptr) {
+    MS_LOG(EXCEPTION) << "Can not found GraphRunner.";
+  }
+  {
+    // Release GIL before calling into (potentially long-running) C++ code
+    py::gil_scoped_release release;
+    Status ret = graph_runner->RunGraph(run_options, ge_tensors, &ge_outputs);
+    if (ret != Status::SUCCESS) {
+      MS_LOG(EXCEPTION) << "Exec " << phase << " graph failed.";
+    }
+
+    MS_LOG(INFO) << "Exec " << phase << " graph success.";
+
+    if ((ConfigManager::GetInstance().parallel_strategy() == ParallelStrategy::DISTRIBUTION) &&
+        (DfGraphManager::GetInstance().GetGraphByName(BROADCAST_GRAPH_NAME) != nullptr)) {
+      run_options.name = BROADCAST_GRAPH_NAME;
+      ret = graph_runner->RunGraph(run_options, ge_tensors, &ge_outputs);
+      if (ret != Status::SUCCESS) {
+        MS_LOG(EXCEPTION) << "Exec BROADCAST_GRAPH_NAME failed.";
+      }
+      MS_LOG(INFO) << "Exec broadcast graph success.";
+    }
+  }
+}
+
+Status CreateSessionAndGraphRunner(bool is_training = true) {
+  std::shared_ptr<ge::Session> sess = DfGraphManager::GetInstance().GetGeSession();
+  if (sess == nullptr) {
+    transform::SessionOptions options;
+    if (is_training) {
+      options["ge.trainFlag"] = "1";
+      options["ge.streamNum"] = "100";
+      options["ge.enabledLocalFmkop"] = "1";
+      options["ge.hcomParallel"] = "1";
+    } else {
+      options["ge.trainFlag"] = "0";
+    }
+
+    options["ge.enablePrintOpPass"] = "0";
+    sess = transform::GraphRunner::NewSession(options);
+    if (sess == nullptr) {
+      MS_LOG(ERROR) << "Init data graph failed, because of create Ge session failed";
+      return Status::FAILED;
+    } else {
+      DfGraphManager::GetInstance().SetGeSession(sess);
+    }
+  }
+
+  transform::GraphRunnerOptions options;
+  options.sess_ptr = sess;
+  auto graph_runner = std::make_shared<transform::GraphRunner>(options);
+  if (graph_runner == nullptr) {
+    MS_LOG(ERROR) << "Create new graph runner failed";
+    return Status::FAILED;
+  } else {
+    DfGraphManager::GetInstance().SetGraphRunner(graph_runner);
+  }
+
+  return Status::SUCCESS;
+}
+
+void ExecutorPy::ConvertObjectToTensors(const py::dict& dict, TensorOrderMap* const tensors) {
+  for (auto item : dict) {
+    if ((!py::isinstance<py::str>(item.first))) {
+      MS_LOG(WARNING) << "Type of key of py_dict is not string, ignore it.";
+      continue;
+    }
+    std::shared_ptr<Tensor> tensor;
+    std::string name = py::cast<std::string>(item.first);
+    if (py::isinstance<py::float_>(item.second.attr("default_input"))) {
+      // convert float to tensor with shape([1])
+      tensor = std::make_shared<Tensor>(kNumberTypeFloat32, std::vector<int>({1}));
+      *(static_cast<float*>(tensor->data_c(true))) = py::cast<float>(item.second.attr("default_input"));
+    } else if (py::isinstance<py::int_>(item.second.attr("default_input"))) {
+      // convert int to tensor with shape([1])
+      tensor = std::make_shared<Tensor>(kNumberTypeInt32, std::vector<int>({1}));
+      *(static_cast<float*>(tensor->data_c(true))) = py::cast<float>(item.second.attr("default_input"));
+    } else if (py::hasattr(item.second.attr("default_input"), PYTHON_TENSOR_FLAG)) {
+      // cast tensor
+      tensor = py::cast<std::shared_ptr<Tensor>>(item.second.attr("default_input"));
+    }
+
+    if (tensor == nullptr) {
+      MS_LOG(EXCEPTION) << "Get default value for " << name << " failed";
+    }
+    (void)tensors->emplace(name, tensor);
+  }
+}
+
+bool ExecutorPy::AddDFGraph(const py::dict& init_params, const std::string& phase, const py::object& broadcast_params) {
+  FuncGraphPtr anf_graph = info_[phase]->func_graph;
+  DfGraphConvertor convertor(anf_graph);
+
+  size_t pos = phase.find('.');
+  std::string net_id = ((pos == std::string::npos || pos == phase.size() - 1) ? phase : phase.substr(pos + 1));
+  std::string phase_prefix = phase.substr(0, pos);
+
+  if (phase_prefix == "export") {
+    MS_LOG(INFO) << "Set DfGraphConvertor training : false";
+    convertor.set_training(false);
+  }
+
+  TensorOrderMap init_tensors{};
+  ConvertObjectToTensors(init_params, &init_tensors);
+  (void)convertor.ConvertAllNode().InitParam(init_tensors).BuildGraph();
+
+  if (broadcast_params != py::none()) {
+    if (!py::isinstance<py::dict>(broadcast_params)) {
+      MS_LOG(ERROR) << "Invalid broadcast params, it must be py::dict type";
+      return false;
+    }
+    py::dict broadcast = broadcast_params.cast<py::dict>();
+    if (broadcast.empty()) {
+      (void)convertor.GenerateBroadcastGraph(init_tensors);
+    } else {
+      TensorOrderMap broadcast_tensors{};
+      ConvertObjectToTensors(broadcast, &broadcast_tensors);
+      (void)convertor.GenerateBroadcastGraph(broadcast_tensors);
+    }
+    MS_LOG(INFO) << "Generate broadcast graph with params and broadcast_empty is " << broadcast.empty();
+  }
+
+  (void)convertor.GenerateCheckpointGraph();
+  if (convertor.ErrCode() != 0) {
+    DfGraphManager::GetInstance().ClearGraph();
+    MS_LOG(ERROR) << "convert df graph failed, err:" << convertor.ErrCode();
+    return false;
+  }
+
+  if (MsContext::GetInstance()->save_graphs_flag()) {
+    convertor.DrawComputeGraph(GetFilePathName("ge_graph.dot"));                      // for debug
+    convertor.DrawInitGraph(GetFilePathName("init_graph.dot"));                       // for debug
+    convertor.DrawSaveCheckpointGraph(GetFilePathName("save_checkpoint_graph.dot"));  // for debug
+  }
+  std::string init_graph = "init_subgraph." + net_id;
+  std::string checkpoint_name = "save." + net_id;
+  if (phase.find("train") != std::string::npos) {
+    (void)DfGraphManager::GetInstance().AddGraph(phase, convertor.GetComputeGraph(), {{"ge.exec.variable_acc", "1"}});
+  } else {
+    (void)DfGraphManager::GetInstance().AddGraph(phase, convertor.GetComputeGraph());
+  }
+  (void)DfGraphManager::GetInstance().AddGraph(init_graph, convertor.GetInitGraph());
+  (void)DfGraphManager::GetInstance().AddGraph(checkpoint_name, convertor.GetSaveCheckpointGraph());
+  (void)DfGraphManager::GetInstance().AddGraph(BROADCAST_GRAPH_NAME, convertor.GetBroadcastGraph());
+
+  DfGraphManager::GetInstance().SetAnfGraph(checkpoint_name, anf_graph);
+
+  return true;
+}
+
+FuncGraphPtr ExecutorPy::BuildDFGraph(const py::dict& init_params, const std::string& phase,
+                                      const py::object& broadcast_params) {
+  if (info_.count(phase) == 0) {
+    MS_LOG(EXCEPTION) << "no phase in executor:" << GetPhasePrefix(phase);
+  }
+  FuncGraphPtr anf_graph = info_[phase]->func_graph;
+
+  if (MsContext::GetInstance()->save_graphs_flag()) {
+    draw::Draw(GetFilePathName("anf_graph.dot"), anf_graph);  // for debug
+    DumpIR(GetFilePathName("anf_graph.ir"), anf_graph, true);
+  }
+
+  if (!AddDFGraph(init_params, phase, broadcast_params)) {
+    MS_LOG(ERROR) << "GenConvertor failed";
+    return nullptr;
+  }
+
+#if ENABLE_TRAIN
+  (void)setenv("GE_TRAIN", "1", 1);
+#else
+  (void)setenv("GE_TRAIN", "0", 1);
 #endif
 }
 
