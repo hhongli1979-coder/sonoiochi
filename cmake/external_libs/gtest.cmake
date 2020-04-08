@@ -14,8 +14,8 @@ file(COPY ${gtest_LIBPATH}/libgtest${CMAKE_SHARED_LIBRARY_SUFFIX} DESTINATION ${
 file(COPY ${gtest_LIBPATH}/libgtest_main${CMAKE_SHARED_LIBRARY_SUFFIX} DESTINATION ${CMAKE_BINARY_DIR}/googletest/googlemock/gtest)
 =======
 if (WIN32)
-    file(COPY ${gtest_LIBPATH}/libgtest.so DESTINATION ${CMAKE_BINARY_DIR}/googletest/googlemock/gtest)
-    file(COPY ${gtest_LIBPATH}/libgtest_main.so DESTINATION ${CMAKE_BINARY_DIR}/googletest/googlemock/gtest)
+    file(COPY ${gtest_LIBPATH}/libgtest.dll.a DESTINATION ${CMAKE_BINARY_DIR}/googletest/googlemock/gtest)
+    file(COPY ${gtest_LIBPATH}/libgtest_main.dll.a DESTINATION ${CMAKE_BINARY_DIR}/googletest/googlemock/gtest)
 else()
     file(COPY ${gtest_LIBPATH}/libgtest.so DESTINATION ${CMAKE_BINARY_DIR}/googletest/googlemock/gtest)
     file(COPY ${gtest_LIBPATH}/libgtest_main.so DESTINATION ${CMAKE_BINARY_DIR}/googletest/googlemock/gtest)
