@@ -4,7 +4,7 @@ mindspore_add_pkg(mkl_dnn
         VER 1.1.1
         LIBS dnnl mkldnn
         URL https://github.com/intel/mkl-dnn/archive/v1.1.1.tar.gz
-        MD5 d6a422b00459600bdc22242590953f38
+        MD5 b8b994667bd26d8c5dcf197823e9fe82
         CMAKE_OPTION -DDNNL_ARCH_OPT_FLAGS='' -DDNNL_CPU_RUNTIME='SEQ' -DDNNL_BUILD_EXAMPLES=OFF -DDNNL_BUILD_TESTS=OFF)
 include_directories(${mkl_dnn_INC})
 add_library(mindspore::dnnl ALIAS mkl_dnn::dnnl)
