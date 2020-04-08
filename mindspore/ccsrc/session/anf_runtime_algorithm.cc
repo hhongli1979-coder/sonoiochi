@@ -361,39 +361,42 @@ std::vector<size_t> AnfRuntimeAlgorithm::GetPrevNodeOutputInferShape(const AnfNo
   return AnfRuntimeAlgorithm::GetOutputInferShape(kernel_with_index.first, kernel_with_index.second);
 }
 
+bool AnfRuntimeAlgorithm::IsNeedPadding(const std::string &format, const size_t shape_size) {
+  if (shape_size == 0) {
+    return false;
+  }
+  if (format == kOpFormat_ND || format == kOpFormat_FRAC_NZ) {
+    return false;
+  } else if (shape_size < 4) {
+    return true;
+  }
+  return false;
+}
+
 std::vector<size_t> AnfRuntimeAlgorithm::GetOutputDeviceShape(const AnfNodePtr &node, size_t output_idx) {
   auto format = GetOutputFormat(node, output_idx);
   auto infer_shape = GetOutputInferShape(node, output_idx);
-  // if format is default_format or NC1KHKWHWC0,device shape = original shape
-  if (format == kOpFormat_DEFAULT || format == kOpFormat_NC1KHKWHWC0) {
-    return infer_shape;
-  }
-  // scalar shape
   if (infer_shape.empty()) {
     return infer_shape;
   }
-  if (format == kOpFormat_FRAC_NZ) {
-    return trans::TransShapeToDevice(infer_shape, format);
+  // if format is default_format or NC1KHKWHWC0,device shape = original shape
+  if (IsNeedPadding(format, infer_shape.size())) {
+    infer_shape = trans::PaddingShapeTo4d(infer_shape, GetOutputReshapeType(node, output_idx));
   }
-  // else trans infer shape to 4d and then calculate device shape
-  return trans::TransShapeToDevice(trans::TransShapeTo4d(infer_shape), format);
+  return trans::TransShapeToDevice(infer_shape, format);
 }
 
 std::vector<size_t> AnfRuntimeAlgorithm::GetInputDeviceShape(const AnfNodePtr &node, size_t input_idx) {
   auto format = GetInputFormat(node, input_idx);
   auto infer_shape = GetPrevNodeOutputInferShape(node, input_idx);
-  // if format is default_format or NC1KHKWHWC0,device shape = original shape
-  if (format == kOpFormat_DEFAULT || format == kOpFormat_NC1KHKWHWC0) {
-    return infer_shape;
-  }
   if (infer_shape.empty()) {
     return infer_shape;
   }
-  if (format == kOpFormat_FRAC_NZ) {
-    return trans::TransShapeToDevice(infer_shape, format);
+  // if format is default_format or NC1KHKWHWC0,device shape = original shape
+  if (IsNeedPadding(format, infer_shape.size())) {
+    infer_shape = trans::PaddingShapeTo4d(infer_shape, GetInputReshapeType(node, input_idx));
   }
-  // else trans infer shape to 4d and then calculate device shape
-  return trans::TransShapeToDevice(trans::TransShapeTo4d(infer_shape), format);
+  return trans::TransShapeToDevice(infer_shape, format);
 }
 
 std::vector<kernel::Axis> AnfRuntimeAlgorithm::GetInputReshapeType(const AnfNodePtr &node, size_t input_idx) {
@@ -811,22 +814,21 @@ AnfNodePtr AnfRuntimeAlgorithm::GetInputNode(const CNodePtr &node, size_t index)
   return node->input(get_input_index);
 }
 
+bool AnfRuntimeAlgorithm::IsFeatureMapOutput(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto kernel_info = node->kernel_info();
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  return kernel_info->is_feature_map();
+}
+
 bool AnfRuntimeAlgorithm::IsFeatureMapInput(const AnfNodePtr &node, size_t input_index) {
   if (!node->isa<CNode>()) {
-    MS_LOG(EXCEPTION) << "Cannot input a parameter or a valuenode to charge it's input if is a feature";
+    MS_LOG(EXCEPTION) << "Cannot input a parameter or a valuenode to charge it's input if is a feature map";
   }
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   auto input_node = cnode->input(input_index + 1);
-  auto node_with_index = VisitKernel(input_node, 0);
-  MS_EXCEPTION_IF_NULL(node_with_index.first);
-  if (node_with_index.first->isa<ValueNode>()) {
-    return false;
-  }
-  if (node_with_index.first->isa<Parameter>()) {
-    return !AnfAlgo::IsParameterWeight(node_with_index.first->cast<ParameterPtr>());
-  }
-  return true;
+  return IsFeatureMapOutput(input_node);
 }
 
 size_t AnfRuntimeAlgorithm::GetRealInputIndex(const mindspore::AnfNodePtr &anf_node, const size_t cur_index) {

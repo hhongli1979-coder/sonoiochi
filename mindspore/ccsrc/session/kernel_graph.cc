@@ -27,6 +27,18 @@
 namespace mindspore {
 namespace session {
 namespace {
+std::vector<std::string> GetInitFormat(const AnfNodePtr &node) {
+  if (node->isa<CNode>()) {
+    MS_LOG(EXCEPTION) << "the node [ " << node->DebugString() << " ] 's output format should init by KernelSelect.";
+  }
+  std::vector<std::string> format_list;
+  for (size_t index = 0; index < AnfAlgo::GetOutputTensorNum(node); ++index) {
+    auto format = AnfAlgo::GetOutputInferShape(node, index).size() == 4 ? kOpFormat_NCHW : kOpFormat_ND;
+    format_list.emplace_back(format);
+  }
+  return format_list;
+}
+
 void PushNoVisitedNode(const AnfNodePtr &node, std::queue<AnfNodePtr> *que,
                        std::unordered_set<AnfNodePtr> *visited_nodes) {
   MS_EXCEPTION_IF_NULL(que);
@@ -143,6 +155,12 @@ CNodePtr KernelGraph::NewCNode(const std::vector<AnfNodePtr> &inputs) {
   cnode->set_abstract(std::make_shared<abstract::AbstractNone>());
   // create kernel_info from new parameter
   auto kernel_info = std::make_shared<device::KernelInfo>();
+  // if the node only has the primitive(such as getNext) or the node's input has a feature map input
+  // then the node's output is a feature map output
+  if (inputs.size() == 1 || std::any_of(inputs.begin() + 1, inputs.end(),
+                                        [](const AnfNodePtr &node) { return AnfAlgo::IsFeatureMapOutput(node); })) {
+    kernel_info->SetFeatureMapFlag(true);
+  }
   cnode->set_kernel_info(kernel_info);
   AnfAlgo::SetGraphId(graph_id_, cnode.get());
   return cnode;
@@ -162,22 +180,26 @@ CNodePtr KernelGraph::NewCNode(const CNodePtr &cnode) {
 ParameterPtr KernelGraph::NewParameter(const ParameterPtr &parameter) {
   ParameterPtr new_parameter = add_parameter();
   MS_EXCEPTION_IF_NULL(new_parameter);
+  // create kernel_info form new parameter
+  auto kernel_info = std::make_shared<device::KernelInfo>();
   size_t output_tensor_num = 1;
   // if use default parameter = nullptr,it remarks create a new parameter from no parameter
   if (parameter == nullptr) {
     new_parameter->set_abstract(std::make_shared<abstract::AbstractNone>());
+    kernel_info->SetFeatureMapFlag(true);
   } else {
     // if don't use default parameter = nullptr,it remarks create a new parameter from a old parameter
     new_parameter->set_abstract(parameter->abstract());
     new_parameter->set_name(parameter->name());
-    if (parameter->has_default()) {
+    if (AnfAlgo::IsParameterWeight(parameter)) {
       new_parameter->set_default_param(parameter->default_param());
+      kernel_info->SetFeatureMapFlag(false);
+    } else {
+      kernel_info->SetFeatureMapFlag(true);
     }
     // if output is a tuple tensor,now can use for loop to handle tuple tensor
     output_tensor_num = AnfAlgo::GetOutputTensorNum(parameter);
   }
-  // create kernel_info form new parameter
-  auto kernel_info = std::make_shared<device::KernelInfo>();
   new_parameter->set_kernel_info(kernel_info);
   // create kernel_build_info for new parameter
   auto kernel_build_info_builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
@@ -187,8 +209,8 @@ ParameterPtr KernelGraph::NewParameter(const ParameterPtr &parameter) {
     TypeId infer_data_type = AnfAlgo::GetOutputInferDataType(new_parameter, i);
     init_data_type.push_back(AnfAlgo::IsParameterWeight(new_parameter) ? kTypeUnknown : infer_data_type);
   }
-  // set the format of parameter to DEFAULT_FORMAT
-  kernel_build_info_builder->SetOutputsFormat(std::vector<std::string>(output_tensor_num, kOpFormat_DEFAULT));
+
+  kernel_build_info_builder->SetOutputsFormat(GetInitFormat(new_parameter));
   // set parameter initaial device data type
   kernel_build_info_builder->SetOutputsDeviceType(init_data_type);
   AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_builder->Build(), new_parameter.get());
@@ -217,10 +239,11 @@ std::vector<AnfNodePtr> KernelGraph::SplitTupleValueNodeToNodeList(const ValueNo
     AddValueNodeToGraph(new_value_node);
     auto kernel_info = std::make_shared<device::KernelInfo>();
     new_value_node->set_kernel_info(kernel_info);
+    kernel_info->SetFeatureMapFlag(false);
     // create kernel_build_info for new value node
     auto kernel_build_info_builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
     // set the format of value_node to DEFAULT_FORMAT
-    kernel_build_info_builder->SetOutputsFormat({kOpFormat_DEFAULT});
+    kernel_build_info_builder->SetOutputsFormat(GetInitFormat(new_value_node));
     // set value node initial device data type = infer data type
     kernel_build_info_builder->SetOutputsDeviceType({kTypeUnknown});
     AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_builder->Build(), new_value_node.get());
@@ -240,11 +263,12 @@ ValueNodePtr KernelGraph::NewValueNode(const ValueNodePtr &value_node) {
   new_value_node->set_abstract(value_node->abstract());
   // create kernel_info fo new value node
   auto kernel_info = std::make_shared<device::KernelInfo>();
+  kernel_info->SetFeatureMapFlag(false);
   new_value_node->set_kernel_info(kernel_info);
   // create kernel_build_info for new value node
   auto kernel_build_info_builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
   // set the format of value_node to DEFAULT_FORMAT
-  kernel_build_info_builder->SetOutputsFormat(std::vector<std::string>{kOpFormat_DEFAULT});
+  kernel_build_info_builder->SetOutputsFormat(GetInitFormat(new_value_node));
   // set value node initial device data type = infer data type
   std::vector<TypeId> types;
   for (size_t index = 0; index < AnfAlgo::GetOutputTensorNum(value_node); ++index) {

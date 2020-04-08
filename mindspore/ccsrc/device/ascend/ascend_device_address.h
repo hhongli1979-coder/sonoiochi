@@ -21,6 +21,7 @@
 #include <vector>
 #include <memory>
 #include "device/device_address.h"
+#include "kernel/kernel.h"
 #include "device/ascend/ascend_memory_allocator.h"
 #include "ir/dtype.h"
 

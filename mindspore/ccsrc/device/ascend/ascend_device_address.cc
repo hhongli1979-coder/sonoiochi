@@ -94,9 +94,6 @@ bool AscendDeviceAddress::SyncDeviceToHost(const std::vector<int> &shape, size_t
   bool sync_ok = false;
   std::vector<size_t> host_shape;
   (void)std::transform(shape.begin(), shape.end(), std::back_inserter(host_shape), IntToSize);
-  if (host_shape.empty()) {
-    host_shape.emplace_back(1);
-  }
   if (format_ == kOpFormat_NCHW || format_ == kOpFormat_DEFAULT) {
     if (type_id_ == type) {
       SyncMemory(host_ptr, ptr_, size, RT_MEMCPY_DEVICE_TO_HOST);
@@ -134,16 +131,7 @@ bool AscendDeviceAddress::SyncDeviceToHostAndConvertFormat(const std::vector<int
   SyncMemory(host_tmp.data(), ptr_, size_, RT_MEMCPY_DEVICE_TO_HOST);
   std::vector<size_t> host_shape;
   (void)std::transform(shape.begin(), shape.end(), std::back_inserter(host_shape), IntToSize);
-  std::vector<size_t> device_shape;
-  if (host_shape.empty()) {
-    host_shape.emplace_back(1);
-  }
-  if (format_ == kOpFormat_FRAC_NZ) {
-    device_shape = trans::TransShapeToDevice(host_shape, format_);
-  } else {
-    host_shape = trans::TransShapeTo4d(host_shape);
-    device_shape = trans::TransShapeToDevice(host_shape, format_);
-  }
+  auto device_shape = trans::TransShapeToDevice(host_shape, format_);
   if (type_id_ != type) {
     const trans::FormatArgs format_args{host_tmp.data(), size_,        kOpFormat_NCHW, format_,
                                         host_shape,      device_shape, type_id_};
@@ -179,9 +167,6 @@ bool AscendDeviceAddress::SyncHostToDevice(const std::vector<int> &shape, size_t
   bool sync_ok = false;
   std::vector<size_t> host_shape;
   (void)std::transform(shape.begin(), shape.end(), std::back_inserter(host_shape), IntToSize);
-  if (host_shape.empty()) {
-    host_shape.emplace_back(1);
-  }
   if (format_ == kOpFormat_NCHW || format_ == kOpFormat_DEFAULT) {
     if (type_id_ == type) {
       SyncMemory(ptr_, host_ptr, size_, RT_MEMCPY_HOST_TO_DEVICE);
@@ -217,16 +202,7 @@ bool AscendDeviceAddress::ConvertFormatAndSyncHostToDevice(const std::vector<int
                << ", size:" << size_ << "), Host(type_id:" << TypeIdLabel(type) << ", size:" << size << ")";
   std::vector<size_t> host_shape;
   (void)std::transform(shape.begin(), shape.end(), std::back_inserter(host_shape), IntToSize);
-  if (host_shape.empty()) {
-    host_shape.emplace_back(1);
-  }
-  std::vector<size_t> device_shape;
-  if (format_ == kOpFormat_FRAC_NZ) {
-    device_shape = trans::TransShapeToDevice(host_shape, format_);
-  } else {
-    host_shape = trans::TransShapeTo4d(host_shape);
-    device_shape = trans::TransShapeToDevice(host_shape, format_);
-  }
+  std::vector<size_t> device_shape = trans::TransShapeToDevice(host_shape, format_);
   if (type_id_ != type) {
     auto shape_size = trans::ShapeSize(host_shape);
     const trans::TypeIdArgs type_args{host_ptr, shape_size, type, type_id_};
