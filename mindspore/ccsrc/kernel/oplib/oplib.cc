@@ -207,7 +207,7 @@ bool OpLib::DecodeInputOutput(const nlohmann::json& obj, const OpImplyType imply
       op_io->set_formats(obj.at(kFormat));
     }
     if (op_io->dtypes().size() != op_io->formats().size()) {
-      MS_LOG(DEBUG) << "op" << op_io->name() << "dtype size:" << op_io->dtypes()
+      MS_LOG(DEBUG) << "op " << op_io->name() << " dtype size: " << op_io->dtypes()
                     << "is not equal to format size:" << op_io->formats();
       return false;
     }

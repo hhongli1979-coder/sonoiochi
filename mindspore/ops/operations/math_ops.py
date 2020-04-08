@@ -1208,7 +1208,7 @@ class Acosh(PrimitiveWithInfer):
 
     Examples:
         >>> acosh = Acosh()
-        >>> X = Tensor(np.array([1.0, 1.5, 3.0, 100.0]), ms.float32)
+        >>> X = Tensor(np.array([1.0, 1.5, 3.0, 100.0]), mindspore.float32)
         >>> output = acosh(X)
     """
 
@@ -1544,11 +1544,12 @@ class LogicalOr(_LogicBinaryOp):
 class IsNan(PrimitiveWithInfer):
     """
     Judging which elements are nan for each position
+
     Inputs:
         - **input_x** (Tensor) - The input tensor.
 
     Outputs:
-        Tensor, has the same shape of input.
+        Tensor, has the same shape of input, and the dtype is bool.
     """
 
     @prim_attr_register
@@ -1565,11 +1566,12 @@ class IsNan(PrimitiveWithInfer):
 class IsInf(PrimitiveWithInfer):
     """
     Judging which elements are inf or -inf for each position
+
     Inputs:
         - **input_x** (Tensor) - The input tensor.
 
     Outputs:
-        Tensor, has the same shape of input.
+        Tensor, has the same shape of input, and the dtype is bool.
     """
 
     @prim_attr_register
@@ -1586,11 +1588,12 @@ class IsInf(PrimitiveWithInfer):
 class IsFinite(PrimitiveWithInfer):
     """
     Judging which elements are finite for each position
+
     Inputs:
         - **input_x** (Tensor) - The input tensor.
 
     Outputs:
-        Tensor, has the same shape of input.
+        Tensor, has the same shape of input, and the dtype is bool.
     """
 
     @prim_attr_register
@@ -1606,12 +1609,14 @@ class IsFinite(PrimitiveWithInfer):
 
 class FloatStatus(PrimitiveWithInfer):
     """
-    Determine if the elements contains nan, inf or -inf
+    Determine if the elements contains nan, inf or -inf. `0` for normal, `1` for overflow.
+
     Inputs:
         - **input_x** (Tensor) - The input tensor.
 
     Outputs:
-        Tensor, has the shape of `(1,)`.
+        Tensor, has the shape of `(1,)`, and has the same dtype of input `mindspore.dtype.float32` or
+        `mindspore.dtype.float16`.
     """
 
     @prim_attr_register
@@ -1747,7 +1752,7 @@ class Cos(PrimitiveWithInfer):
 
     Examples:
         >>> cos = P.Cos()
-        >>> X = Tensor(np.array([0.24, 0.83, 0.31, 0.09]), ms.float32)
+        >>> X = Tensor(np.array([0.24, 0.83, 0.31, 0.09]), mindspore.float32)
         >>> output = cos(X)
     """
 
@@ -1803,7 +1808,7 @@ class Sin(PrimitiveWithInfer):
 
     Examples:
         >>> sin = P.Sin()
-        >>> input_x = Tensor(np.array([0.62, 0.28, 0.43, 0.62]), ms.float32)
+        >>> input_x = Tensor(np.array([0.62, 0.28, 0.43, 0.62]), mindspore.float32)
         >>> output = sin(input_x)
     """
 
@@ -1991,8 +1996,8 @@ class Atan2(_MathBinaryOp):
         Tensor, the shape is same as the shape after broadcasting, and the data type is same as 'input_x'.
 
     Examples:
-         >>> input_x = Tensor(np.array([[0, 1]]), mstype.float32)
-         >>> input_y = Tensor(np.array([[1, 1]]), mstype.float32)
+         >>> input_x = Tensor(np.array([[0, 1]]), mindspore.float32)
+         >>> input_y = Tensor(np.array([[1, 1]]), mindspore.float32)
          >>> atan2 = P.Atan2()
          >>> atan2(input_x, input_y)
          [[0. 0.7853982]]
