@@ -535,6 +535,7 @@ if (NOT ENABLE_GE)
                 COMMAND cp ${CMAKE_SOURCE_DIR}/graphengine/third_party/prebuild/${CMAKE_HOST_SYSTEM_PROCESSOR}/libc_sec.so ${MS_LIB_PATH}
         )
         add_dependencies(add_ge_lib add_ms_lib)
+        add_dependencies(add_ge_lib graph)
     endif()
 endif()
 
