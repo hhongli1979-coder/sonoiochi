@@ -287,3 +287,76 @@ class LayerNorm(Cell):
         s = 'normalized_shape={}, begin_norm_axis={}, begin_params_axis={}, gamma{}, beta={}'.format(
             self.normalized_shape, self.begin_norm_axis, self.begin_params_axis, self.gamma, self.beta)
         return s
+class GroupNorm(Cell):
+    r"""
+    Group  Normalization over a mini-batch of inputs.
+
+    Group normalization is widely used in recurrent neural networks. It applies
+    normalization over a mini-batch of inputs for each single training case as described
+    in the paper `Layer Normalization <https://arxiv.org/pdf/1803.08494.pdf>`_. Group normalization
+    divides the channels into groups and channels within each group the mean and variance for normalization.
+    It can be described using the following formula. It is applied across all channels
+    and pixel but only one batch size.
+
+    .. math::
+        y = \frac{x - \mathrm{E}[x]}{\sqrt{\mathrm{Var}[x] + \epsilon}} * \gamma + \beta
+
+    Args:
+        normalized_shape (Union(tuple[int], list[int]): The normalization is performed over axes
+            `begin_norm_axis ... R - 1` and centering and scaling parameters are calculated over
+            `begin_params_axis ... R - 1`.
+        begin_norm_axis (int): It first normalization dimension: normalization will be performed along dimensions
+            `begin_norm_axis: rank(inputs)`, the value should be in [-1, rank(input)). Default: -1.
+        begin_params_axis (int): The first parameter(beta, gamma)dimension: scale and centering parameters
+            will have dimensions `begin_params_axis: rank(inputs)` and will be broadcast with
+            the normalized inputs accordingly, the value should be in [-1, rank(input)). Default: -1.
+        gamma_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the gamma weight.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', 'xavier_uniform',
+            'he_uniform', etc. Default: 'ones'.
+        beta_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the beta weight.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', 'xavier_uniform',
+            'he_uniform', etc. Default: 'zeros'.
+
+    Inputs:
+        - **input_x** (Tensor) - The shape of 'input_x' is :math:`(x_1, x_2, ..., x_R)`,
+          and `input_shape[begin_norm_axis:]` is equal to `normalized_shape`.
+
+    Outputs:
+        Tensor, the normalized and scaled offset tensor, has the same shape and data type as the `input_x`.
+
+    Examples:
+        >>> x = Tensor(np.ones([20, 5, 10, 10], np.float32))
+        >>> shape1 = x.shape()[1:]
+        >>> m = nn.LayerNorm(shape1,  begin_norm_axis=1, begin_params_axis=1)
+        >>> m(x)
+    """
+    def __init__(self, num_groups, num_channels, eps=1e-05, affine=True):
+        super(GroupNorm, self).__init__()
+        self.num_groups = num_groups
+        self.num_channels = num_channels
+        assert num_channels%num_groups == 0
+        self.eps = Tensor(eps,DT.float32)
+
+        if affine:
+            self.gamma = Parameter(initializer('ones',[num_channels, 1, 1], DT.float32), name='gamma')
+            self.beta = Parameter(initializer('zeros', [num_channels, 1, 1], DT.float32), name='beta')
+        else:
+            self.gamma = initializer('ones', [num_channels, 1, 1], DT.float32)
+            self.beta = initializer('zeros', [num_channels, 1, 1], DT.float32)
+        self.shape = P.Shape()
+        self.reshape = P.Reshape()
+        self.mean = P.ReduceMean(keep_dims=True)
+        self.square = P.Square()
+        self.sum = P.ReduceSum(keep_dims=True)
+        self.sqrt = P.Sqrt()
+
+    def construct(self, x):
+        batch,channel,height,width = self.shape(x)
+        x = self.reshape(x,(batch, self.num_groups,channel*height,width))
+        mean = self.mean(x, 2)
+        var = self.sum(self.square(x - mean), 2) / F.cast(F.scalar_to_array(channel * height * width / self.num_groups - 1), DT.float32)
+        std = self.sqrt(var)
+        x = (x - mean) / (std + self.eps)
+        x = self.reshape(x, (batch, channel, height, width))
+        output = x * self.gamma + self.beta
+        return output
