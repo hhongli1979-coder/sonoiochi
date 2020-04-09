@@ -21,7 +21,7 @@ from setuptools import setup, find_packages
 from setuptools.command.egg_info import egg_info
 from setuptools.command.build_py import build_py
 
-version = '0.1.0'
+version = '0.6.8'
 author = 'The MindSpore Authors'
 author_email = 'contact@mindspore.cn'
 home_page = 'https://www.mindspore.cn'
@@ -142,4 +142,3 @@ setup(
     description=descriptions,
     license='Apache 2.0',
 )
-
