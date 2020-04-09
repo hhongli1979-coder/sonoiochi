@@ -296,7 +296,7 @@ void GPUKernelRuntime::AllocCommunicationOpInputDynamicRes(const mindspore::AnfN
   MS_EXCEPTION_IF_NULL(device_mem_ptr);
   for (const auto &iter : addr_size) {
     MS_EXCEPTION_IF_NULL(iter.first);
-    iter.first->set_ptr(device_mem_ptr);
+    iter.first->ptr_ = device_mem_ptr;
     communication_op_input_ref_count_++;
     device_mem_ptr = AddressOffset(device_mem_ptr, iter.second);
   }
@@ -332,7 +332,7 @@ void GPUKernelRuntime::AllocCommunicationOpOutputDynamicRes(const mindspore::Anf
   MS_EXCEPTION_IF_NULL(device_mem_ptr);
   for (const auto &iter : addr_size) {
     MS_EXCEPTION_IF_NULL(iter.first);
-    iter.first->set_ptr(device_mem_ptr);
+    iter.first->ptr_ = device_mem_ptr;
     communication_op_output_ref_count_++;
     device_mem_ptr = AddressOffset(device_mem_ptr, iter.second);
   }

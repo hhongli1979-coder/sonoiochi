@@ -332,7 +332,7 @@ void KernelRuntime::UpdateCommunicationOpInputMem(const AnfNodePtr &node) {
   for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(node); ++i) {
     auto address = AnfAlgo::GetPrevNodeMutableOutputAddr(node, i);
     MS_EXCEPTION_IF_NULL(address);
-    auto mem_size = address->size();
+    auto mem_size = address->size_;
     if (context_ptr->enable_hccl()) {
       mem_size = mem_manager_->GetCommonAlignSize(mem_size);
     }
@@ -342,7 +342,7 @@ void KernelRuntime::UpdateCommunicationOpInputMem(const AnfNodePtr &node) {
   uint8_t *input_ptr = mem_manager_->MallocOutputMem(node, 0, kDynamicMem, total_size);
   for (const auto &iter : addr_size) {
     MS_EXCEPTION_IF_NULL(iter.first);
-    iter.first->set_ptr(input_ptr);
+    iter.first->ptr_ = input_ptr;
     input_ptr += iter.second;
   }
 }
