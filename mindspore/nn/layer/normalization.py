@@ -360,3 +360,5 @@ class GroupNorm(Cell):
         x = self.reshape(x, (batch, channel, height, width))
         output = x * self.gamma + self.beta
         return output
+    def extend_repr(self):
+        return 'num_groups={}, num_channels={}'.format(self.num_groups,self.num_channels)
