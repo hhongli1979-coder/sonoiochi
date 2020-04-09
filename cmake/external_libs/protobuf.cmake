@@ -10,6 +10,12 @@ set(_ms_tmp_CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
 
 string(REPLACE " -Wall" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
 string(REPLACE " -Werror" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+
+if (${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
+    execute_process(COMMAND mv ${protobuf_DIRPATH}/BUILD ${protobuf_DIRPATH}/BUILD.back)
+    execute_process(COMMAND mkdir ${protobuf_DIRPATH}/build)
+endif()
+
 add_subdirectory(${protobuf_DIRPATH}/cmake ${protobuf_DIRPATH}/build)
 
 set(CMAKE_CXX_FLAGS ${_ms_tmp_CMAKE_CXX_FLAGS})
