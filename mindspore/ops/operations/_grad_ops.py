@@ -944,3 +944,16 @@ class RefToEmbed(Primitive):
     @prim_attr_register
     def __init__(self):
         pass
+
+class MirrorPadGrad(PrimitiveWithInfer):
+    """Gradients of MirrorPad operation."""
+
+    @prim_attr_register
+    def __init__(self, mode="REFLECT"):
+        """init MirrorPad"""
+        self.mode = mode
+
+    def __infer__(self, doutout, paddings, x):
+        return {'shape': x['shape'],
+                'dtype': doutout['dtype'],
+                'value': None}
