@@ -129,19 +129,26 @@ function(__find_pkg_then_add_target pkg_name pkg_exe)
             set(_LIB_TYPE STATIC)
         endif ()
         set(${_LIB_NAME}_LIB ${_LIB_NAME}_LIB-NOTFOUND)
-	if (WIN32 AND ${pkg_name} STREQUAL "opencv")
+	      if (WIN32 AND ${pkg_name} STREQUAL "opencv")
             find_library(${_LIB_NAME}_LIB ${_LIB_SEARCH_NAME} PATHS ${${pkg_name}_BASE_DIR}/x64/mingw/lib NO_DEFAULT_PATH)
-	else()
-	    find_library(${_LIB_NAME}_LIB ${_LIB_SEARCH_NAME} PATHS ${${pkg_name}_BASE_DIR}/lib NO_DEFAULT_PATH)
-	endif()
+	      else()
+	          find_library(${_LIB_NAME}_LIB ${_LIB_SEARCH_NAME} PATHS ${${pkg_name}_BASE_DIR}/lib NO_DEFAULT_PATH)
+	      endif()
         if(NOT ${_LIB_NAME}_LIB)
             return()
         endif()
         add_library(${pkg_name}::${_LIB_NAME} ${_LIB_TYPE} IMPORTED GLOBAL)
-        set_target_properties(${pkg_name}::${_LIB_NAME} PROPERTIES
-                INTERFACE_INCLUDE_DIRECTORIES "${${pkg_name}_BASE_DIR}/include"
-                IMPORTED_LOCATION ${${_LIB_NAME}_LIB}
-                )
+        if (WIN32 AND ${pkg_name} STREQUAL "glog")
+            set_target_properties(${pkg_name}::${_LIB_NAME} PROPERTIES
+                    INTERFACE_INCLUDE_DIRECTORIES "${${pkg_name}_BASE_DIR}/include"
+                    IMPORTED_IMPLIB_RELEASE ${${_LIB_NAME}_LIB}
+                    )
+        else()
+            set_target_properties(${pkg_name}::${_LIB_NAME} PROPERTIES
+                    INTERFACE_INCLUDE_DIRECTORIES "${${pkg_name}_BASE_DIR}/include"
+                    IMPORTED_LOCATION ${${_LIB_NAME}_LIB}
+                   )
+        endif()
         list(APPEND ${pkg_name}_LIBS ${pkg_name}::${_LIB_NAME})
         message("found ${${_LIB_NAME}_LIB}")
         STRING( REGEX REPLACE "(.+)/(.+)" "\\1" LIBPATH ${${_LIB_NAME}_LIB})
