@@ -184,23 +184,49 @@ class Conv2d(_Conv):
             has_bias,
             weight_init,
             bias_init)
-        self.conv2d = P.Conv2D(out_channel=self.out_channels,
-                               kernel_size=self.kernel_size,
-                               mode=1,
-                               pad_mode=self.pad_mode,
-                               pad=self.padding,
-                               stride=self.stride,
-                               dilation=self.dilation,
-                               group=self.group)
+        if self.group == 1:
+            self.conv2d = P.Conv2D(out_channel=self.out_channels,
+                                   kernel_size=self.kernel_size,
+                                   mode=1,
+                                   pad_mode=self.pad_mode,
+                                   pad=self.padding,
+                                   stride=self.stride,
+                                   dilation=self.dilation,
+                                   group=self.group)
+            self.bias_add = P.BiasAdd()
+        else:
+            self.conv = P.Conv2D(out_channel=self.out_channels // self.group,
+                                 kernel_size=self.kernel_size,
+                                 mode=1,
+                                 pad_mode=self.pad_mode,
+                                 pad=self.padding,
+                                 stride=self.stride,
+                                 dilation=self.dilation,
+                                 group=1)
+            self.bias_add = P.BiasAdd()
+            self.split1 = P.Split(axis=1, output_num=self.group)
+            self.split2 = P.Split(axis=0, output_num=self.group)
+            self.op = P.Concat(axis=1)
         self.bias_add = P.BiasAdd()
         if pad_mode not in ('valid', 'same', 'pad'):
             raise ValueError('Attr \'pad_mode\' of \'Conv2d\' Op passed '
                              + str(pad_mode) + ', should be one of values in \'valid\', \'same\', \'pad\'.')
 
     def construct(self, x):
-        output = self.conv2d(x, self.weight)
-        if self.has_bias:
-            output = self.bias_add(output, self.bias)
+        if self.group == 1:
+            output = self.conv2d(x, self.weight)
+            if self.has_bias:
+                output = self.bias_add(output, self.bias)
+        else:
+            xs = self.split1(x)
+            weights = self.split2(self.weight)
+            outs = ()
+            for i in range(self.group):
+                out = self.conv(xs[i], weights[i])
+                outs = outs + (out,)
+            output = self.op(outs)
+            if self.has_bias:
+                output = self.bias_add(output, self.bias)
         return output
 
     def extend_repr(self):
