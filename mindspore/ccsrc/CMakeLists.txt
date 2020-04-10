@@ -4,10 +4,10 @@ if(ENABLE_CPU)
     add_compile_definitions(CPUSESSION)
     file(GLOB_RECURSE CPU_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     "device/cpu/*.cc"
+    )
     if (CMAKE_SYSTEM_NAME MATCHES "Windows")
       set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-attributes")
     endif()
-    )
 endif()
 
 if(ENABLE_GPU)
