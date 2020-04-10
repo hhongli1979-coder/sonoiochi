@@ -495,7 +495,7 @@ if (WIN32)
     add_custom_target(add_ms_lib ALL
         COMMAND ${CMAKE_COMMAND} -E make_directory ${MS_LIB_PATH}
         COMMAND ${CMAKE_COMMAND} -E copy ${MS_CCSRC_BUILD_PATH}/_c_expression.cp37-win_amd64.pyd ${MS_PACK_PATH}
-        COMMAND ${CMAKE_COMMAND} -E copy ${MS_CCSRC_BUILD_PATH}/libmindspore_gvar.so ${MS_PACK_PATH}
+        COMMAND ${CMAKE_COMMAND} -E copy ${MS_CCSRC_BUILD_PATH}/libmindspore_gvar.dll ${MS_PACK_PATH}
     )
 else()
     add_custom_target(add_ms_lib ALL
