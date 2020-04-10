@@ -227,9 +227,9 @@ size_t GetLengthOfDataType(const TypePtr &type) {
     case kNumberTypeFloat64:
       return sizeof(double);
     case kNumberTypeInt:
-      return sizeof(unsigned int);
+      return sizeof(int);
     case kNumberTypeUInt:
-      return sizeof(uint);
+      return sizeof(unsigned int);
     case kNumberTypeFloat:
       return sizeof(float);
     default:
