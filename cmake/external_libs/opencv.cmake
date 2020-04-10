@@ -9,6 +9,7 @@ if (WIN32)
     mindspore_add_pkg(opencv
             VER 4.2.0
             LIBS libopencv_core420.dll.a libopencv_imgcodecs420.dll.a libopencv_imgproc420.dll.a
+            LIB_PATH x64/mingw/lib
             URL https://github.com/opencv/opencv/archive/4.2.0.tar.gz
             MD5 e8cb208ce2723481408b604b480183b6
             CMAKE_OPTION -DCMAKE_BUILD_TYPE=Release -DWITH_PROTOBUF=OFF -DWITH_WEBP=OFF -DWITH_IPP=OFF -DWITH_ADE=OFF

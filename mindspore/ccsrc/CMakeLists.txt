@@ -481,11 +481,7 @@ endif()
 
 
 if(ENABLE_CPU)
-    if (WIN32)
-        target_link_libraries(_c_expression PRIVATE DNNL::dnnl)
-    else ()
-        target_link_libraries(_c_expression PRIVATE mindspore::dnnl mindspore::mkldnn)
-    endif()
+    target_link_libraries(_c_expression PRIVATE mindspore::dnnl mindspore::mkldnn)
 endif()
 
 if(ENABLE_MINDDATA)
