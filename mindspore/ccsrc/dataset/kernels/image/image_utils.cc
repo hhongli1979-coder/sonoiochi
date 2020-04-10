@@ -169,7 +169,11 @@ static boolean JpegFillInputBuffer(j_decompress_ptr cinfo) {
 
 static void JpegTermSource(j_decompress_ptr cinfo) {}
 
+#if defined(_WIN32) || defined(_WIN64)
+static void JpegSkipInputData(j_decompress_ptr cinfo, long jump) {
+#else
 static void JpegSkipInputData(j_decompress_ptr cinfo, int64_t jump) {
+#endif
   if (jump < 0) {
     return;
   }
