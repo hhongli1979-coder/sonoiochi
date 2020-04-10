@@ -19,7 +19,7 @@ Primitive operator classes.
 A collection of operators to build nerual networks or computing functions.
 """
 
-from .array_ops import (Argmax, Argmin, Cast, ConcatOffset, Concat, Stack, Unstack,
+from .array_ops import (Argmax, Argmin, Cast, ConcatOffset, Concat,
                         Diag, DiagPart, DType, ExpandDims, Eye,
                         Fill, GatherNd, GatherV2, InvertPermutation,
                         IsInstance, IsSubClass, ArgMaxWithValue, OnesLike, ZerosLike,
@@ -39,12 +39,12 @@ from .control_ops import ControlDepend, GeSwitch, Merge
 from .inner_ops import ScalarCast
 from .math_ops import (Abs, ACos, AddN, AssignAdd, AssignSub, Atan2, BatchMatMul,
                        ReduceMax, ReduceMin, ReduceMean, ReduceSum, ReduceAll, ReduceProd, CumProd,
-                       Cos, Div, Equal, EqualCount, Exp, Floor, FloorDiv, FloorMod, Acosh,
+                       Cos, Div, Equal, EqualCount, Exp, Floor, FloorDiv,
                        Greater, GreaterEqual, Less, LessEqual, Log, LogicalAnd,
                        LogicalNot, LogicalOr, MatMul, Maximum,
                        Minimum, Mul, Neg, NMSWithMask, NotEqual,
                        NPUAllocFloatStatus, NPUClearFloatStatus,
-                       NPUGetFloatStatus, Pow, RealDiv, IsNan, IsInf, IsFinite, FloatStatus,
+                       NPUGetFloatStatus, Pow, RealDiv,
                        Reciprocal, CumSum,
                        Sin, Sqrt, Rsqrt,
                        Square, Sub, TensorAdd, Sign, Round)
@@ -68,6 +68,11 @@ from .nn_ops import (LSTM, SGD, Adam, ApplyMomentum, BatchNorm,
                      TopK, BinaryCrossEntropy, SparseApplyAdagrad, LARSUpdate, ApplyFtrl,
                      ApplyRMSProp, ApplyCenteredRMSProp)
 from .other_ops import Assign, IOU, BoundingBoxDecode, BoundingBoxEncode, CheckValid, MakeRefKey
+from .quant_ops import (FakeQuantWithMinMax, FakeQuantWithMinMaxGrad,
+                        FakeQuantWithMinMaxPerChannel, FakeQuantWithMinMaxPerChannelGrad,
+                        BatchNormFold, BatchNormFoldGrad,
+                        CorrectionMul, CorrectionMulGrad,
+                        BatchNormFold2, BatchNormFold2Grad)
 
 
 __all__ = [
@@ -112,8 +117,6 @@ __all__ = [
     'OneHot',
     'GatherV2',
     'Concat',
-    'Stack',
-    'Unstack',
     'Tile',
     'BiasAdd',
     'Gelu',
@@ -156,10 +159,6 @@ __all__ = [
     'NPUAllocFloatStatus',
     'NPUGetFloatStatus',
     'NPUClearFloatStatus',
-    'IsNan',
-    'IsFinite',
-    'IsInf',
-    'FloatStatus',
     'Reciprocal',
     'SmoothL1Loss',
     'ReduceAll',
@@ -211,8 +210,6 @@ __all__ = [
     'Log',
     'SigmoidCrossEntropyWithLogits',
     'FloorDiv',
-    'FloorMod',
-    'Acosh',
     "PReLU",
     "Cos",
     "ACos",
@@ -238,7 +235,18 @@ __all__ = [
     "BatchToSpace",
     "Atan2",
     "ApplyRMSProp",
-    "ApplyCenteredRMSProp"
+    "ApplyCenteredRMSProp",
+    # quant ops
+    "FakeQuantWithMinMax",
+    "FakeQuantWithMinMaxGrad",
+    "FakeQuantWithMinMaxPerChannel",
+    "FakeQuantWithMinMaxPerChannelGrad",
+    "BatchNormFold",
+    "BatchNormFoldGrad",
+    "CorrectionMul",
+    "CorrectionMulGrad",
+    "BatchNormFold2",
+    "BatchNormFold2Grad",
 ]
 
 __all__.sort()
