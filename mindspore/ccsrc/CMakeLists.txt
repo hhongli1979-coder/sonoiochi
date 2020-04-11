@@ -6,7 +6,8 @@ if(ENABLE_CPU)
     "device/cpu/*.cc"
     )
     if (CMAKE_SYSTEM_NAME MATCHES "Windows")
-      set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-attributes -DHAVE_SNPRINTF")
+        set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-attributes -DHAVE_SNPRINTF")
+        add_compile_definitions(BUILDING_DLL)
     endif()
 endif()
 
@@ -551,7 +552,7 @@ endif()
 if (ENABLE_CPU)
     if (WIN32)
         add_custom_target(add_cpu_lib ALL
-                COMMAND ${CMAKE_COMMAND} -E ${mkl_dnn_LIBPATH}/libdnnl.so.1.1 ${MS_LIB_PATH}/libdnnl.so.1
+                COMMAND ${CMAKE_COMMAND} -E copy ${mkl_dnn_DIRPATH}/bin/dnnl.dll ${MS_LIB_PATH}
                 )
     else()
         add_custom_target(add_cpu_lib ALL
@@ -581,7 +582,8 @@ if (USE_GLOG)
     target_link_libraries(_c_expression PRIVATE mindspore::glog)
     if (WIN32)
         add_custom_target(add_glog_lib ALL
-            COMMAND ${CMAKE_COMMAND} -E ${glog_LIBPATH}/libglog.dll.a ${MS_LIB_PATH}
+            COMMAND ${CMAKE_COMMAND} -E copy ${glog_LIBPATH}/libglog.dll.a ${MS_LIB_PATH}
+            COMMAND ${CMAKE_COMMAND} -E copy ${glog_DIRPATH}/bin/libglog.dll ${MS_LIB_PATH}
             )
     else()
         add_custom_target(add_glog_lib ALL
