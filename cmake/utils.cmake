@@ -136,7 +136,7 @@ function(__find_pkg_then_add_target pkg_name pkg_exe lib_path)
         endif()
 
         add_library(${pkg_name}::${_LIB_NAME} ${_LIB_TYPE} IMPORTED GLOBAL)
-        if (WIN32)
+        if (WIN32 AND ${_LIB_TYPE} STRQUAL "SHAEED")
             set_target_properties(${pkg_name}::${_LIB_NAME} PROPERTIES IMPORTED_IMPLIB_RELEASE ${${_LIB_NAME}_LIB})
         else()
             set_target_properties(${pkg_name}::${_LIB_NAME} PROPERTIES IMPORTED_LOCATION ${${_LIB_NAME}_LIB})

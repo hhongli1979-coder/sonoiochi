@@ -6,7 +6,8 @@ if(ENABLE_CPU)
     "device/cpu/*.cc"
     )
     if (CMAKE_SYSTEM_NAME MATCHES "Windows")
-      set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-attributes -DHAVE_SNPRINTF")
+        set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-attributes -DHAVE_SNPRINTF")
+        add_compile_definitions(BUILDING_DLL)
     endif()
 endif()
 
@@ -581,9 +582,7 @@ if (ENABLE_CPU)
     if (CMAKE_SYSTEM_NAME MATCHES "Darwin")
         add_custom_target(add_cpu_lib ALL COMMAND cp ${onednn_LIBPATH}/libdnnl.1.1.dylib ${MS_LIB_PATH}/libdnnl.1.1.dylib)
     elseif (CMAKE_SYSTEM_NAME MATCHES "Windows")
-        add_custom_target(add_cpu_lib ALL
-                COMMAND ${CMAKE_COMMAND} -E ${mkl_dnn_LIBPATH}/libdnnl.so.1.1 ${MS_LIB_PATH}/libdnnl.so.1
-            )
+        add_custom_target(add_cpu_lib ALL COMMAND ${CMAKE_COMMAND} -E copy ${onednn_DIRPATH}/bin/dnnl.dll ${MS_LIB_PATH})
     else ()
         add_custom_target(add_cpu_lib ALL COMMAND cp ${onednn_LIBPATH}/libdnnl.so.1.1 ${MS_LIB_PATH}/libdnnl.so.1)
     endif ()
@@ -612,7 +611,8 @@ if (USE_GLOG)
         add_custom_target(add_glog_lib ALL COMMAND cp ${glog_LIBPATH}/libglog*.dylib ${MS_LIB_PATH})
     elseif (CMAKE_SYSTEM_NAME MATCHES "Windows")
         add_custom_target(add_glog_lib ALL
-            COMMAND ${CMAKE_COMMAND} -E ${glog_LIBPATH}/libglog.dll.a ${MS_LIB_PATH}
+            COMMAND ${CMAKE_COMMAND} -E copy ${glog_LIBPATH}/libglog.dll.a ${MS_LIB_PATH}
+            COMMAND ${CMAKE_COMMAND} -E copy ${glog_DIRPATH}/bin/libglog.dll ${MS_LIB_PATH}
             )
     else ()
         add_custom_target(add_glog_lib ALL COMMAND cp ${glog_LIBPATH}/libglog*.so.0 ${MS_LIB_PATH})
