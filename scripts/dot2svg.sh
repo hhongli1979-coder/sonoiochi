@@ -17,14 +17,12 @@
 set -e
 # set -x
 # Usage: ./scripts/dot2svg.sh [search_path]
-if [[ -z "$1" ]]
-  then
+if [[ -z "$1" ]]; then
     DIR="."
-  else
+else
     DIR="$1"
 fi
 
-for f in "${DIR}"/*.dot
-do
-dot -Tsvg -o "${DIR}/$(basename "${f}").svg" "${DIR}/$(basename "${f}")"
+for f in "${DIR}"/*.dot; do
+    dot -Tsvg -o "${DIR}/$(basename "${f}").svg" "${DIR}/$(basename "${f}")"
 done
