@@ -598,7 +598,7 @@ if (USE_GLOG)
     target_link_libraries(_c_expression PRIVATE mindspore::glog)
     if (WIN32)
         add_custom_target(add_glog_lib ALL
-	    COMMAND ${CMAKE_COMMAND} -E copy ${glog_LIBPATH}/libglog.dll ${MS_PACK_PATH}
+	    COMMAND ${CMAKE_COMMAND} -E copy ${glog_LIBPATH}/../bin/libglog.dll ${MS_PACK_PATH}
             )
     else()
         add_custom_target(add_glog_lib ALL
