@@ -627,7 +627,7 @@ if (USE_GLOG)
         add_custom_target(add_glog_lib ALL COMMAND cp ${glog_LIBPATH}/libglog*.dylib ${MS_LIB_PATH})
     elseif (CMAKE_SYSTEM_NAME MATCHES "Windows")
         add_custom_target(add_glog_lib ALL
-	    COMMAND ${CMAKE_COMMAND} -E copy ${glog_LIBPATH}/libglog.dll ${MS_PACK_PATH}
+	    COMMAND ${CMAKE_COMMAND} -E copy ${glog_LIBPATH}/../bin/libglog.dll ${MS_PACK_PATH}
             )
     else ()
         add_custom_target(add_glog_lib ALL COMMAND cp ${glog_LIBPATH}/libglog*.so.0 ${MS_LIB_PATH})
