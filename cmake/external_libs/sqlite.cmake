@@ -1,9 +1,9 @@
 if (WIN32)
     mindspore_add_pkg(sqlite-head
             VER 3.31.1
-            HEAD_ONLY ./src
-            URL https://github.com/sqlite/sqlite/archive/version-3.31.1.tar.gz
-            MD5 5f4e7b4016c15f4fb5855615279819da)
+            HEAD_ONLY ./
+            URL https://sqlite.org/2020/sqlite-amalgamation-3310100.zip
+            MD5 2b7bfcdd97dc281903a9aee966213fe4)
     include_directories(${sqlite-head_INC})
     mindspore_add_pkg(sqlite
             VER 3.31.1
