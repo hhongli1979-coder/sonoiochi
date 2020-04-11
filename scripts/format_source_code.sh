@@ -52,8 +52,7 @@ function checkopts()
   mode="changed"    # default format changed files
 
   # Process the options
-  while getopts 'aclh' opt
-  do
+  while getopts 'aclh' opt; do
     case "${opt}" in
       a)
         mode="all"
