@@ -112,6 +112,7 @@ class AllGather(PrimitiveWithInfer):
     Gathers tensors from the specified communication group.
 
     Note:
+        The input of AllGather does not support dtype "Bool".
         Tensor must have the same shape and format in all processes participating in the collective.
 
     Args:
@@ -162,6 +163,8 @@ class AllGather(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_dtype):
+        if x_dtype == mstype.bool_:
+            raise TypeError("AllGather does not support 'Bool' as the dtype of input!")
         return x_dtype
 
     def __call__(self, tensor):
@@ -174,6 +177,7 @@ class ReduceScatter(PrimitiveWithInfer):
 
     Note:
         The back propagation of the op is not surported yet. Stay tuned for more.
+        The input of ReduceScatter does not support dtype "Bool".
         Tensor must have the same shape and format in all processes participating in the collective.
     Args:
         op (str): Specifies an operation used for element-wise reductions,
@@ -219,6 +223,8 @@ class ReduceScatter(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_dtype):
+        if x_dtype == mstype.bool_:
+            raise TypeError("ReduceScatter does not support 'Bool' as the dtype of input!")
         return x_dtype
 
     def __call__(self, tensor):
@@ -230,6 +236,7 @@ class Broadcast(PrimitiveWithInfer):
     Broadcasts the tensor to the whole group.
 
     Note:
+        The input of Broadcast does not support dtype "Bool".
         Tensor must have the same shape and format in all processes participating in the collective.
 
     Args:
@@ -276,6 +283,8 @@ class Broadcast(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_dtype):
+        if x_dtype == mstype.bool_:
+            raise TypeError("Broadcast does not support 'Bool' as the dtype of input!")
         return x_dtype
 
 
@@ -290,6 +299,7 @@ class _AlltoAll(PrimitiveWithInfer):
     - The gather phase: Each process concatenates the received blocks along the concat_dimension.
 
     Note:
+        The input of _AlltoAll does not support dtype "Bool".
         Tensor must have the same shape and format in all processes participating in the collective.
 
     Args:
@@ -318,6 +328,8 @@ class _AlltoAll(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_dtype):
+        if x_dtype == mstype.bool_:
+            raise TypeError("_AlltoAll does not support 'Bool' as the dtype of input!")
         return x_dtype
 
     def __call__(self, tensor):
