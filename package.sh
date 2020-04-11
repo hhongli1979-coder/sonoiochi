@@ -118,7 +118,6 @@ chmod -R 700 ${PACKAGE_PATH}/${MS_PACKAGE_NAME//-/_}.egg-info/
 # rename package
 PACKAGE_FULL_NAME=$(find "${PACKAGE_PATH}" -iname "*.whl")
 PACKAGE_BASE_NAME=$(echo ${PACKAGE_FULL_NAME} | awk -F / '{print $NF}' | awk -F - '{print $1"-"$2}')
-PACKAGE_BASE_NAME=${PACKAGE_BASE_NAME//_*-/-}
 
 PACKAGE_NEW_NAME="${PACKAGE_BASE_NAME}-${PY_TAGS}-${PLATFORM_TAG}.whl"
 cp -rf "${PACKAGE_PATH}/dist"/*.whl "${PACKAGE_PATH}/${PACKAGE_NEW_NAME}"
