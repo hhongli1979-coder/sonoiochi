@@ -222,6 +222,8 @@ class DataWrapper(Cell):
 
         self.get_next = P.GetNext(dataset_types, dataset_shapes, len(dataset_types), queue_name)
         self.network = network
+        flags = self.network.get_flags()
+        self.add_flags(**flags)
 
     def construct(self):
         outputs = self.get_next()
