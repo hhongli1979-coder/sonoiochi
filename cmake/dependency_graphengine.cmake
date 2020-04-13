@@ -1,5 +1,5 @@
 message(STATUS "ENABLE_GE set to FALSE, compiling GraphEngine")
-set(GE_SOURCE_DIR ${CMAKE_SOURCE_DIR}/graphengine)
+set(GE_SOURCE_DIR ${CMAKE_SOURCE_DIR}/third_party/graphengine)
 
 message(STATUS "ge dir: ${GE_SOURCE_DIR}")
 # download json headers, rather than whole repository
