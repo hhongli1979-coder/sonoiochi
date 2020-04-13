@@ -24,7 +24,7 @@ namespace gpu {
 class CollectiveFakeInitializer {
  public:
   CollectiveFakeInitializer() = default;
-  ~CollectiveInitializer() = default;
+  ~CollectiveFakeInitializer() = default;
   CollectiveFakeInitializer(CollectiveFakeInitializer const &) = delete;
   CollectiveFakeInitializer &operator=(const CollectiveFakeInitializer &) = delete;
   static void InitCollective();
