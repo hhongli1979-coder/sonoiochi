@@ -253,7 +253,7 @@ checkopts()
 checkopts "$@"
 echo "---------------- mindspore: build start ----------------"
 mkdir -pv "${BUILD_PATH}/package/mindspore/lib"
-git submodule update --init graphengine
+git submodule update --init third_party/graphengine
 
 build_exit()
 {

@@ -266,7 +266,7 @@ if(APPLE)
     set_target_properties(mindspore_gvar PROPERTIES MACOSX_RPATH ON)
 endif()
 
-link_directories(${CMAKE_SOURCE_DIR}/build/mindspore/graphengine)
+link_directories(${CMAKE_SOURCE_DIR}/build/mindspore/third_party/graphengine)
 
 if (ENABLE_GE)
     if(ENABLE_TRAIN)
@@ -510,9 +510,9 @@ if (NOT ENABLE_GE)
         endif()
         set(ASCEND_DRIVER_PATH ${ASCEND_PATH}/driver/lib64/common)
         add_custom_target(add_ge_lib ALL
-                COMMAND cp ${MS_CCSRC_BUILD_PATH}/../../graphengine/src/common/graph/libgraph.so ${MS_LIB_PATH}
-                COMMAND cp ${MS_CCSRC_BUILD_PATH}/../../graphengine/src/ge/common/libge_common.so ${MS_LIB_PATH}
-                COMMAND cp ${MS_CCSRC_BUILD_PATH}/../../graphengine/src/ge/ge_runtime/libge_runtime.so ${MS_LIB_PATH}
+                COMMAND cp ${MS_CCSRC_BUILD_PATH}/../../third_party/graphengine/src/common/graph/libgraph.so ${MS_LIB_PATH}
+                COMMAND cp ${MS_CCSRC_BUILD_PATH}/../../third_party/graphengine/src/ge/common/libge_common.so ${MS_LIB_PATH}
+                COMMAND cp ${MS_CCSRC_BUILD_PATH}/../../third_party/graphengine/src/ge/ge_runtime/libge_runtime.so ${MS_LIB_PATH}
                 COMMAND cp ${ASCEND_DRIVER_PATH}/libslog.so ${MS_LIB_PATH}
                 COMMAND cp ${ASCEND_DRIVER_PATH}/libc_sec.so ${MS_LIB_PATH}
         )
@@ -521,9 +521,9 @@ if (NOT ENABLE_GE)
         add_dependencies(add_ge_lib ge_runtime)
     elseif(ENABLE_TESTCASES)
         add_custom_target(add_ge_lib ALL
-                COMMAND cp ${MS_CCSRC_BUILD_PATH}/../../graphengine/src/common/graph/libgraph.so  ${MS_LIB_PATH}
-                COMMAND cp ${CMAKE_SOURCE_DIR}/graphengine/third_party/prebuild/${CMAKE_HOST_SYSTEM_PROCESSOR}/libslog.so ${MS_LIB_PATH}
-                COMMAND cp ${CMAKE_SOURCE_DIR}/graphengine/third_party/prebuild/${CMAKE_HOST_SYSTEM_PROCESSOR}/libc_sec.so ${MS_LIB_PATH}
+                COMMAND cp ${MS_CCSRC_BUILD_PATH}/../../third_party/graphengine/src/common/graph/libgraph.so  ${MS_LIB_PATH}
+                COMMAND cp ${CMAKE_SOURCE_DIR}/third_party/graphengine/third_party/prebuild/${CMAKE_HOST_SYSTEM_PROCESSOR}/libslog.so ${MS_LIB_PATH}
+                COMMAND cp ${CMAKE_SOURCE_DIR}/third_party/graphengine/third_party/prebuild/${CMAKE_HOST_SYSTEM_PROCESSOR}/libc_sec.so ${MS_LIB_PATH}
         )
         add_dependencies(add_ge_lib add_ms_lib)
         add_dependencies(add_ge_lib graph)
