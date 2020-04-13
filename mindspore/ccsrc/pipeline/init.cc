@@ -31,6 +31,8 @@
 #include "parallel/costmodel_context.h"
 #ifdef ENABLE_GPUQUE
 #include "device/gpu/distribution/collective_init.h"
+#else
+#include "device/gpu/distribution/collective_fake_init.h"
 #endif
 namespace py = pybind11;
 
@@ -303,5 +305,11 @@ PYBIND11_MODULE(_c_expression, m) {
               "Init gpu collective communication mode.");
   (void)m.def("finalize_gpu_collective", &mindspore::device::gpu::CollectiveInitializer::FinalizeCollective,
               "Finalize gpu collective communication mode.");
+#else
+  (void)m.def("init_gpu_collective", &mindspore::device::gpu::CollectiveFakeInitializer::InitCollective,
+              "Init gpu collective communication mode.");
+  (void)m.def("finalize_gpu_collective", &mindspore::device::gpu::CollectiveFakeInitializer::FinalizeCollective,
+              "Finalize gpu collective communication mode.");
+
 #endif
 }
