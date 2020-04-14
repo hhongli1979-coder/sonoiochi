@@ -501,3 +501,15 @@ def get_bprop_binary_cross_entropy(self):
         return dx, zeros_like(y), zeros_like(weight)
 
     return bprop
+
+@bprop_getters.register(P.Dropout)
+def get_bprop_dropout(self):
+    input_grad = DropoutGrad(self.drop_prop)
+
+    def bprop(x, out, dout):
+        y, mask = out
+        dy, _ = dout
+        dx = input_grad(dy, mask)
+        return (dx,)
+
+    return bprop

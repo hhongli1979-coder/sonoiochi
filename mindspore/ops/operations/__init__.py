@@ -66,7 +66,7 @@ from .nn_ops import (LSTM, SGD, Adam, ApplyMomentum, BatchNorm,
                      SoftmaxCrossEntropyWithLogits, ROIAlign,
                      SparseSoftmaxCrossEntropyWithLogits, Tanh,
                      TopK, BinaryCrossEntropy, SparseApplyAdagrad, LARSUpdate, ApplyFtrl,
-                     ApplyRMSProp, ApplyCenteredRMSProp)
+                     ApplyRMSProp, ApplyCenteredRMSProp, Dropout, DropoutGrad)
 from .other_ops import Assign, IOU, BoundingBoxDecode, BoundingBoxEncode, CheckValid, MakeRefKey
 
 
@@ -238,7 +238,9 @@ __all__ = [
     "BatchToSpace",
     "Atan2",
     "ApplyRMSProp",
-    "ApplyCenteredRMSProp"
+    "ApplyCenteredRMSProp",
+    "Dropout",
+    "DropoutGrad"
 ]
 
 __all__.sort()

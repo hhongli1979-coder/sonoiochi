@@ -1569,6 +1569,31 @@ class L2Normalize(PrimitiveWithInfer):
         return input_x
 
 
+class Dropout(PrimitiveWithInfer):
+    @prim_attr_register
+    def __init__(self, drop_prob=0):
+        self.drop_prob = validator.check_number_range('drop_prob', drop_prob, 0, 1, Rel.INC_BOTH)
+    
+    def infer_shape(self, input_shape):
+        validator.check_integer('x_shape', len(input_shape), 4, Rel.EQ)
+        mask_shape = input_shape
+        return input_shape, mask_shape
+
+    def infer_dtype(self, input_type):
+        return input_type, input_type
+
+class DropoutGrad(PrimitiveWithInfer):
+    @prim_attr_register
+    def __init__(self, drop_prob=0):
+        self.drop_prob = validator.check_number_range('drop_prob', drop_prob, 0, 1, Rel.INC_BOTH)
+
+    def infer_shape(self, dy_shape, mask_shape):
+        return dy_shape
+
+    def infer_dtype(self, dy_type, mask_type):
+        return dy_type
+
+
 class DropoutGenMask(Primitive):
     """
     Generates the mask value for the input shape.

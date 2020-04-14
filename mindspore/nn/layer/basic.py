@@ -22,6 +22,7 @@ from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.ops.functional import identity
 from mindspore.common.parameter import Parameter
+import mindspore.context as context
 from mindspore._extends import cell_attr_register
 from ..cell import Cell
 from .activation import get_activation
@@ -82,8 +83,15 @@ class Dropout(Cell):
         self.dropout_gen_mask = P.DropoutGenMask(Seed0=seed0, Seed1=seed1)
         self.dropout_do_mask = P.DropoutDoMask()
         self.cast = P.Cast()
+        
+        self.is_gpu = context.get_context('device_target') in ['GPU']
+        if self.is_gpu:
+            self.dropout = P.Dropout()
 
     def construct(self, x):
+        if self.is_gpu:
+            return self.dropout(x, self.keep_prob)
+
         shape = self.get_shape(x)
         dtype = P.DType()(x)
         keep_prob = self.cast(self.keep_prob, dtype)
