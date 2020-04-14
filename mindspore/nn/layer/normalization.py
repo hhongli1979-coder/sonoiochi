@@ -306,7 +306,7 @@ class GroupNorm(Cell):
         num_groups (int): The number of groups to be divided along the channel dimension
         num_channels (int): The number of channels per group.
         eps (float): A value added to the denominator for numerical stability. Default: 1e-5.
-        affine (bool): A bool value, this layer will has learnable parameters when set to true. Default: True
+        affine (bool): A bool value, this layer will has learnable affine parameters when set to true. Default: True
 
     Inputs:
         - **input_x** (Tensor) - The input feature with shape [N, C, H, W]
