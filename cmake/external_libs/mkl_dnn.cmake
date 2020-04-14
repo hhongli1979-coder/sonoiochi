@@ -4,8 +4,8 @@ if (CMAKE_SYSTEM_NAME MATCHES "Windows")
         LIBS dnnl mkldnn
         HEAD_ONLY ./
         RELEASE on
-        URL https://github.com/oneapi-src/oneDNN/releases/download/v1.1.2/dnnl_win_1.1.2_cpu_tbb.zip
-        MD5 97cd1dd1f78da9f30458879f383173df)
+        URL https://github.com/oneapi-src/oneDNN/releases/download/v1.1.1/dnnl_win_1.1.1_cpu_vcomp.zip
+        MD5 ecaab9ed549643067699c80e5cea1c23)
 else ()
     set(mkl_dnn_CXXFLAGS "-D_FORTIFY_SOURCE=2 -O2")
     set(mkl_dnn_CFLAGS "-D_FORTIFY_SOURCE=2 -O2")
