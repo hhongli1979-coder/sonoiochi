@@ -112,6 +112,7 @@ void OperatorInfo::ResetQueueMember() {
   dev_matrix_shape_.clear();
   forward_op_.clear();
   mirror_ops_.clear();
+  sub_ops_.clear();
   replace_op_.clear();
   replace_op_info_.clear();
   virtual_div_op_.clear();
@@ -1193,6 +1194,16 @@ Status OperatorInfo::SetInputAndOutputTypeLength(const std::vector<size_t>& inpu
   inputs_type_lengths_ = input_lengths;
   outputs_type_lengths_ = output_lengths;
   cost()->SetInputAndOutputTypeLength(input_lengths, output_lengths);
+  return SUCCESS;
+}
+
+Status OperatorInfo::set_outputs_type(const std::vector<TypePtr>& outputs_type) {
+  if (outputs_type.size() != outputs_shape_.size()) {
+    MS_LOG(ERROR) << "Outputs type: " << outputs_type.size()
+                  << " do not have the same number of outputs shape: " << outputs_shape_.size();
+    return FAILED;
+  }
+  outputs_type_ = outputs_type;
   return SUCCESS;
 }
 
