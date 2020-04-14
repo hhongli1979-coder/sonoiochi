@@ -123,6 +123,63 @@ def test_conv_check():
         Net(0, 1, 4)
 
 
+def test_compile_group():
+    net = Net(5, 125, 3, bias_init='zeros', group=5)
+    input_data = Tensor(np.ones([1, 5, 16, 50], np.float32))
+    net(input_data)
+
+
+def test_compile_nobias_group():
+    net = Net(5, 125, 4, has_bias=False, weight_init='normal', group=5)
+    input_data = Tensor(np.ones([1, 5, 16, 50], dtype=np.float32))
+    net(input_data)
+
+
+def test_compile_nobias2_group():
+    net = Net(5, 125, (3, 5), has_bias=False, weight_init='normal', group=5)
+    input_data = Tensor(np.ones([1, 5, 16, 50], dtype=np.float32))
+    net(input_data)
+
+
+def test_compile_pad_same_group():
+    net = Net(5, 125, (3, 5), pad_mode="same", padding=0, has_bias=False, weight_init='normal', group=5)
+    input_data = Tensor(np.ones([1, 5, 16, 50], dtype=np.float32))
+    net(input_data)
+
+
+def test_compile_pad_valid_group():
+    net = Net(5, 125, (3, 5), pad_mode="valid", padding=0, has_bias=False, weight_init='normal',group=5)
+    input_data = Tensor(np.ones([1, 5, 16, 50], dtype=np.float32))
+    net(input_data)
+
+
+def test_compile_pad_pad_group():
+    net = Net(5, 125, (3, 5), pad_mode="pad", padding=1, has_bias=False, weight_init='normal', group=5)
+    input_data = Tensor(np.ones([1, 5, 16, 50], dtype=np.float32))
+    net(input_data)
+
+
+def test_group_conv_check():
+    """ test_group_conv_check """
+    with pytest.raises(ValueError):
+        Net(5, 125, 3, bias_init='zeros', group=3)
+
+    with pytest.raises(ValueError):
+        Net(5, 125, 4, has_bias=False, weight_init='normal', group=3)
+
+    with pytest.raises(ValueError):
+        Net(5, 125, (3, 5), has_bias=False, weight_init='normal', group=3)
+
+    with pytest.raises(ValueError):
+        Net(5, 125, (3, 5), pad_mode="same", padding=0, has_bias=False, weight_init='normal', group=3)
+
+    with pytest.raises(ValueError):
+        Net(5, 125, (3, 5), pad_mode="valid", padding=0, has_bias=False, weight_init='normal', group=3)
+
+    with pytest.raises(ValueError):
+        Net(5, 125, (3, 5), pad_mode="pad", padding=1, has_bias=False, weight_init='normal', group=3)
+
+
 class NetConv2dTranspose(nn.Cell):
     def __init__(self,
                  cin,
