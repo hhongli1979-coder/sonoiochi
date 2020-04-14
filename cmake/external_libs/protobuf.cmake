@@ -9,8 +9,7 @@ set(_ms_tmp_CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
 set(CMAKE_CXX_FLAGS ${_ms_tmp_CMAKE_CXX_FLAGS})
 string(REPLACE " -Wall" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
 string(REPLACE " -Werror" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
-
-mindspore_add_pkg(protobuf
+mindspore_add_pkg(protobuf        
         VER 3.8.0
         LIBS protobuf
         EXE protoc
@@ -18,6 +17,7 @@ mindspore_add_pkg(protobuf
         MD5 3d9e32700639618a4d2d342c99d4507a
         CMAKE_PATH cmake/
         CMAKE_OPTION -Dprotobuf_BUILD_TESTS=OFF -Dprotobuf_BUILD_SHARED_LIBS=OFF)
+
 if (WIN32)
     file(MAKE_DIRECTORY ${protobuf_DIRPATH}/build.dir)
     add_subdirectory(${protobuf_DIRPATH}/cmake ${protobuf_DIRPATH}/build.dir)

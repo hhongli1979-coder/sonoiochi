@@ -443,7 +443,7 @@ void DumpIR(const std::string &filename, const FuncGraphPtr &graph, bool dump_fu
   }
 #else
   if (nullptr == realpath(filename.c_str(), real_path)) {
-    MS_LOG(DEBUG) << "Dir " << filename << " does not exit.";
+    MS_LOG(DEBUG) << "dir " << filename << " does not exit.";
   }
 #endif
 

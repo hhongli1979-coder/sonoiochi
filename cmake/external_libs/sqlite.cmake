@@ -13,7 +13,6 @@ if (WIN32)
             RELEASE ON
             URL https://sqlite.org/2020/sqlite-dll-win64-x64-3310100.zip
             MD5 662c9d2b05467d590ba5c0443e7fd6bd)
-
 else ()
     set(sqlite_USE_STATIC_LIBS ON) 
     set(sqlite_CXXFLAGS)
@@ -30,6 +29,7 @@ else ()
         MD5 5f4e7b4016c15f4fb5855615279819da
         PATCHES ${CMAKE_SOURCE_DIR}/third_party/patch/sqlite/sqlite.patch001
         CONFIGURE_COMMAND ./configure --enable-shared=no --disable-tcl --disable-editline --enable-json1)
+
     include_directories(${sqlite_INC})
 endif ()
 

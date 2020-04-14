@@ -12,6 +12,10 @@ endif()
 
 set(tiff_LDFLAGS "-Wl,-z,relro,-z,now,-z,noexecstack")
 
+if (WIN32)
+    set(tiff_CFLAGS "${tiff_CFLAGS} -Wno-int-to-pointer-cast -Wno-pointer-to-int-cast -Wno-implicit-fallthrough")
+endif()
+
 mindspore_add_pkg(tiff
         VER 4.1.0
         LIBS tiff

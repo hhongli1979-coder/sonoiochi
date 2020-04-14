@@ -336,6 +336,10 @@ if (WIN32)
     target_link_libraries(mindspore ${PYTHON_LIBRARIES} mindspore_gvar)
 endif()
 
+if (WIN32)
+    target_link_libraries(mindspore ${PYTHON_LIBRARIES} mindspore_gvar)
+endif()
+
 # set c_expression building
 set(PYTHON_MODULE_SOURCE ${MS_GVAR_SRC_LIST}
         pipeline/init.cc
@@ -516,7 +520,14 @@ endif()
 
 if(ENABLE_MINDDATA)
     add_subdirectory(mindrecord)
-    add_subdirectory(dataset)
+    if (WIN32)
+	set(_md_tmp_CMAKE_CXX_FLAGS_RELEASE ${CMAKE_CXX_FLAGS_RELEASE})
+        set(CMAKE_CXX_FLAGS_RELEASE "$ENV{CXXFLAGS} -O0 -Wl,--allow-shlib-undefined -DHALF_ENABLE_CPP11_USER_LITERALS=0 -D_FORTIFY_SOURCE=2")
+        add_subdirectory(dataset)
+	set(CMAKE_CXX_FLAGS_RELEASE ${_md_tmp_CMAKE_CXX_FLAGS_RELEASE})
+    else()
+        add_subdirectory(dataset)
+    endif()
 endif()
 set(MS_PACK_PATH ${CMAKE_SOURCE_DIR}/build/package/mindspore/)
 set(MS_LIB_PATH ${CMAKE_SOURCE_DIR}/build/package/mindspore/lib/)
@@ -554,7 +565,7 @@ if (NOT ENABLE_GE)
         add_dependencies(add_ge_lib add_ms_lib)
         add_dependencies(add_ge_lib graph)
         add_dependencies(add_ge_lib ge_runtime)
-    elseif(ENABLE_TESTCASES)
+    elseif (ENABLE_TESTCASES)
         add_custom_target(add_ge_lib ALL
                 COMMAND cp ${MS_CCSRC_BUILD_PATH}/../../graphengine/src/common/graph/libgraph.so  ${MS_LIB_PATH}
                 COMMAND cp ${CMAKE_SOURCE_DIR}/graphengine/third_party/prebuild/${CMAKE_HOST_SYSTEM_PROCESSOR}/libslog.so ${MS_LIB_PATH}
@@ -599,14 +610,14 @@ if (ENABLE_MINDDATA)
         add_custom_target(add_minddata_lib ALL
             COMMAND ${CMAKE_COMMAND} -E copy ${MS_CCSRC_BUILD_PATH}/dataset/_c_dataengine.cp37-win_amd64.pyd ${MS_PACK_PATH}
             COMMAND ${CMAKE_COMMAND} -E copy ${MS_CCSRC_BUILD_PATH}/mindrecord/_c_mindrecord.cp37-win_amd64.pyd ${MS_PACK_PATH}
-	    COMMAND ${CMAKE_COMMAND} -E copy ${opencv_DIRPATH}/x64/mingw/bin/libopencv_core420.dll ${MS_PACK_PATH}/libopencv_core420.dll
-	    COMMAND ${CMAKE_COMMAND} -E copy ${opencv_DIRPATH}/x64/mingw/bin/libopencv_imgcodecs420.dll ${MS_PACK_PATH}/libopencv_imgcodecs420.dll
-	    COMMAND ${CMAKE_COMMAND} -E copy ${opencv_DIRPATH}/x64/mingw/bin/libopencv_imgproc420.dll ${MS_PACK_PATH}/libopencv_imgproc420.dll
-	    COMMAND ${CMAKE_COMMAND} -E copy ${jpeg_turbo_DIRPATH}/bin/libjpeg-62.dll ${MS_PACK_PATH}/libjpeg-62.dll
-	    COMMAND ${CMAKE_COMMAND} -E copy ${sqlite_DIRPATH}/sqlite3.dll ${MS_PACK_PATH}/sqlite3.dll
+	        COMMAND ${CMAKE_COMMAND} -E copy ${opencv_DIRPATH}/x64/mingw/bin/libopencv_core420.dll ${MS_PACK_PATH}
+    	    COMMAND ${CMAKE_COMMAND} -E copy ${opencv_DIRPATH}/x64/mingw/bin/libopencv_imgcodecs420.dll ${MS_PACK_PATH}
+	        COMMAND ${CMAKE_COMMAND} -E copy ${opencv_DIRPATH}/x64/mingw/bin/libopencv_imgproc420.dll ${MS_PACK_PATH}
+	        COMMAND ${CMAKE_COMMAND} -E copy ${jpeg_turbo_DIRPATH}/bin/libjpeg-62.dll ${MS_PACK_PATH}
+    	    COMMAND ${CMAKE_COMMAND} -E copy ${sqlite_DIRPATH}/sqlite3.dll ${MS_PACK_PATH}
         )
     else()
-	add_custom_target(add_minddata_lib ALL
+	    add_custom_target(add_minddata_lib ALL
             COMMAND cp ${MS_CCSRC_BUILD_PATH}/dataset/*.so ${MS_PACK_PATH}
             COMMAND cp ${MS_CCSRC_BUILD_PATH}/mindrecord/*.so ${MS_PACK_PATH}
             COMMAND cp ${opencv_LIBPATH}/libopencv_core.so.4.2.0 ${MS_LIB_PATH}/libopencv_core.so.4.2
@@ -628,7 +639,7 @@ if (USE_GLOG)
         add_custom_target(add_glog_lib ALL COMMAND cp ${glog_LIBPATH}/libglog*.dylib ${MS_LIB_PATH})
     elseif (CMAKE_SYSTEM_NAME MATCHES "Windows")
         add_custom_target(add_glog_lib ALL
-	    COMMAND ${CMAKE_COMMAND} -E copy ${glog_LIBPATH}/../bin/libglog.dll ${MS_PACK_PATH}
+	        COMMAND ${CMAKE_COMMAND} -E copy ${glog_LIBPATH}/../bin/libglog.dll ${MS_PACK_PATH}
             )
     else ()
         add_custom_target(add_glog_lib ALL COMMAND cp ${glog_LIBPATH}/libglog*.so.0 ${MS_LIB_PATH})
