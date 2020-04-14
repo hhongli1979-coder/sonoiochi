@@ -272,22 +272,23 @@ def test_allreduce_fusion5():
     net = SimpleDMLNet(DenseNet2(has_bias=False, activation=None), DenseNet2(has_bias=False, activation=None))
     allreduce_fusion_dict = train_common(net)
 
-    expect_dict = {'backbone2.fc8.weight': 3,
-                   'backbone2.fc7.weight': 3,
-                   'backbone2.fc6.weight': 3,
-                   'backbone2.fc5.weight': 3,
+    expect_dict = {'backbone2.fc8.weight': 2,
+                   'backbone2.fc7.weight': 2,
+                   'backbone2.fc6.weight': 2,
+                   'backbone2.fc5.weight': 2,
                    'backbone2.fc4.weight': 2,
                    'backbone2.fc3.weight': 2,
                    'backbone2.fc2.weight': 1,
                    'backbone2.fc1.weight': 1,
-                   'backbone1.fc8.weight': 3,
-                   'backbone1.fc7.weight': 3,
-                   'backbone1.fc6.weight': 3,
-                   'backbone1.fc5.weight': 3,
+                   'backbone1.fc8.weight': 2,
+                   'backbone1.fc7.weight': 2,
+                   'backbone1.fc6.weight': 2,
+                   'backbone1.fc5.weight': 2,
                    'backbone1.fc4.weight': 2,
                    'backbone1.fc3.weight': 2,
                    'backbone1.fc2.weight': 1,
                    'backbone1.fc1.weight': 1,}
+
 
     assert (allreduce_fusion_dict == expect_dict)
     cost_model_context.reset_cost_model_context()

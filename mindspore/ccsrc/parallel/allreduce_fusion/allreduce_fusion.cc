@@ -30,8 +30,9 @@ namespace mindspore {
 namespace parallel {
 std::unordered_set<CNodePtr> FindCNodesWithPara(const AnfNodePtr& para, uint32_t recursive_times = 0) {
   if (recursive_times > MAX_RECURSIVE_CALL_TIMES) {
-    MS_LOG(EXCEPTION) << "FindCNodesWithPara exceeds max recursive call times! Max recursive call times is "
-                      << MAX_RECURSIVE_CALL_TIMES;
+    MS_LOG(EXCEPTION)
+      << "FindCNodesWithPara exceeds max_depend_comp_cost recursive call times! Max recursive call times is "
+      << MAX_RECURSIVE_CALL_TIMES;
   }
   MS_EXCEPTION_IF_NULL(para);
   MS_EXCEPTION_IF_NULL(para->func_graph());
@@ -85,7 +86,7 @@ Status AllreduceFusion::AddNodeToGraph() {
 
 CNodeCostMap AllreduceFusion::FindCNode(const AnfNodePtr& from, uint32_t recursive_times) const {
   if (recursive_times > MAX_RECURSIVE_CALL_TIMES) {
-    MS_LOG(EXCEPTION) << "FindCNode exceeds max recursive call times! Max recursive call times is "
+    MS_LOG(EXCEPTION) << "FindCNode exceeds max_depend_comp_cost recursive call times! Max recursive call times is "
                       << MAX_RECURSIVE_CALL_TIMES;
   }
   MS_EXCEPTION_IF_NULL(from);
@@ -125,8 +126,9 @@ CNodeCostMap AllreduceFusion::FindCNode(const AnfNodePtr& from, uint32_t recursi
 
 CNodeCostMap AllreduceFusion::FindNextCNodes(const CNodePtr& from, uint32_t recursive_times) const {
   if (recursive_times > MAX_RECURSIVE_CALL_TIMES) {
-    MS_LOG(EXCEPTION) << "FindNextCNodes exceeds max recursive call times! Max recursive call times is "
-                      << MAX_RECURSIVE_CALL_TIMES;
+    MS_LOG(EXCEPTION)
+      << "FindNextCNodes exceeds max_depend_comp_cost recursive call times! Max recursive call times is "
+      << MAX_RECURSIVE_CALL_TIMES;
   }
   const auto& from_inputs = from->inputs();
   std::unordered_map<CNodePtr, double> dist_map;
@@ -175,7 +177,7 @@ Status AllreduceFusion::AddEdgeToGraph() {
 
 std::vector<CNodePtr> FindMirror(const AnfNodePtr& para, uint32_t recursive_times = 0) {
   if (recursive_times > MAX_RECURSIVE_CALL_TIMES) {
-    MS_LOG(EXCEPTION) << "FindMirror exceeds max recursive call times! Max recursive call times is "
+    MS_LOG(EXCEPTION) << "FindMirror exceeds max_depend_comp_cost recursive call times! Max recursive call times is "
                       << MAX_RECURSIVE_CALL_TIMES;
   }
   MS_EXCEPTION_IF_NULL(para);
@@ -278,16 +280,16 @@ Status AllreduceFusion::SetFusion(const std::vector<double>& cost_map) {
 }
 
 std::vector<double> AllreduceFusion::GenerateCostMap(int32_t fusion_times, double tail_percent) const {
-  double offset = allreduce_graph_.max() * (1 - tail_percent) / (fusion_times - 1);
-  MS_LOG(DEBUG) << "max = " << allreduce_graph_.max() << ", offset = " << offset;
+  double offset = allreduce_graph_.max_depend_comp_cost() * (1 - tail_percent) / (fusion_times - 1);
+  MS_LOG(DEBUG) << "max_depend_comp_cost = " << allreduce_graph_.max_depend_comp_cost() << ", offset = " << offset;
   std::vector<double> cost_map;
   double begin = 0;
   for (auto i = 0; i < fusion_times - 1; i++) {
     cost_map.push_back(begin);
     begin += offset;
   }
-  cost_map.push_back(allreduce_graph_.max() * (1 - tail_percent));
-  cost_map.push_back(allreduce_graph_.max());
+  cost_map.push_back(allreduce_graph_.max_depend_comp_cost() * (1 - tail_percent));
+  cost_map.push_back(allreduce_graph_.max_depend_comp_cost());
   MS_LOG(DEBUG) << "cost_map = " << cost_map;
   return cost_map;
 }
@@ -358,8 +360,12 @@ Status AllreduceFusion::SetFusionByBackwardCompAndAllreduceTime() {
     MS_LOG(ERROR) << "RemoveExtraParas failed!";
     return FAILED;
   }
+  if (allreduce_graph_.ComputeCompCost() != SUCCESS) {
+    MS_LOG(ERROR) << "ComputeCompCost failed!";
+    return FAILED;
+  }
   double para_size = (tail_time_ - allreduce_inherent_time_) / allreduce_bandwidth_;
-  double to_cost = allreduce_graph_.max();
+  double to_cost = allreduce_graph_.max_comp_cost();
   int32_t fusion = 1;
   while (to_cost != 0) {
     MS_LOG(INFO) << "to_cost: " << to_cost << " para_size: " << para_size;

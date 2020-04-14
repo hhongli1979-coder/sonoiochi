@@ -83,14 +83,14 @@ Status AllreduceGraph::AddEdge(const CNodePtr& from, const CNodePtr& to, double 
     MS_LOG(ERROR) << "from_arnode AddNext failed";
     return FAILED;
   }
-  if (to_arnode->AddPrev(from_arnode, dist, &max_) != SUCCESS) {
+  if (to_arnode->AddPrev(from_arnode, dist, &max_depend_comp_cost_) != SUCCESS) {
     MS_LOG(ERROR) << "to_arnode AddPrev failed";
     return FAILED;
   }
-  max_ = std::max(max_, to_arnode->depend_feat_size());
+  max_depend_comp_cost_ = std::max(max_depend_comp_cost_, to_arnode->depend_comp_cost());
   MS_LOG(DEBUG) << "from " << from->DebugString() << ", to " << to->DebugString();
-  MS_LOG(DEBUG) << "from depend_feat_size: " << from_arnode->depend_feat_size()
-                << ", to depend_feat_size: " << to_arnode->depend_feat_size();
+  MS_LOG(DEBUG) << "from depend_comp_cost: " << from_arnode->depend_comp_cost()
+                << ", to depend_comp_cost: " << to_arnode->depend_comp_cost();
   return SUCCESS;
 }
 
@@ -103,9 +103,9 @@ std::vector<AnfNodePtr> AllreduceGraph::GetParaByCost(double from, double to) {
   std::vector<AnfNodePtr> nodes;
   for (auto& cnode_arnode : cnode_arnode_map_) {
     MS_LOG(DEBUG) << "cnode: " << cnode_arnode.first->DebugString()
-                  << ", depend_feat_size: " << cnode_arnode.second->depend_feat_size()
+                  << ", depend_comp_cost: " << cnode_arnode.second->depend_comp_cost()
                   << " curr_para_size: " << cnode_arnode.second->curr_para_size();
-    if ((cnode_arnode.second->depend_feat_size() <= to) && (cnode_arnode.second->depend_feat_size() > from)) {
+    if ((cnode_arnode.second->depend_comp_cost() <= to) && (cnode_arnode.second->depend_comp_cost() > from)) {
       (void)nodes.insert(nodes.end(), cnode_paraset_map_[cnode_arnode.first].begin(),
                          cnode_paraset_map_[cnode_arnode.first].end());
     }
@@ -118,15 +118,18 @@ std::pair<std::vector<AnfNodePtr>, double> AllreduceGraph::GetParaByParaSize(dou
   double cur_para_size = 0;
   double from = to;
   for (auto& arnode : arnode_vec_) {
-    if (arnode.depend_feat_size() != max_ && arnode.depend_feat_size() >= to) {
+    if (arnode.comp_cost() != max_comp_cost_ && arnode.comp_cost() >= to) {
       continue;
     }
-    if (para_size > 0 && cur_para_size >= para_size && arnode.depend_feat_size() < from) {
+    if (arnode.comp_cost() == max_comp_cost_ && arnode.comp_cost() > to) {
+      continue;
+    }
+    if (para_size > 0 && cur_para_size >= para_size && arnode.comp_cost() < from) {
       return std::make_pair(nodes, from);
     }
     (void)nodes.insert(nodes.end(), arnode.paras().begin(), arnode.paras().end());
     cur_para_size += arnode.curr_para_size();
-    from = arnode.depend_feat_size();
+    from = arnode.comp_cost();
   }
   MS_LOG(INFO) << "GetParaByParaSize has reached head node! para_size: " << para_size
                << " cur_para_size: " << cur_para_size << " from: " << from;
@@ -141,7 +144,7 @@ void AllreduceGraph::PrintCNodeSet() const {
 }
 
 void AllreduceGraph::PrintAllredueGraphInfo() const {
-  MS_LOG(INFO) << "max: " << max_;
+  MS_LOG(INFO) << "max_depend_comp_cost: " << max_depend_comp_cost_;
   for (auto& cnode_arnode : cnode_arnode_map_) {
     MS_LOG(INFO) << "cnode: " << cnode_arnode.first->DebugString();
     MS_LOG(INFO) << "arnode info: ";
@@ -185,6 +188,16 @@ Status AllreduceGraph::RemoveExtraParas() {
       }
     }
   }
+  return SUCCESS;
+}
+
+Status AllreduceGraph::ComputeCompCost() {
+  double cost = 0;
+  for (auto iter = arnode_vec_.rbegin(); iter != arnode_vec_.rend(); ++iter) {
+    cost += iter->curr_comp_cost();
+    iter->set_comp_cost(cost);
+  }
+  max_comp_cost_ = cost;
   return SUCCESS;
 }
 
