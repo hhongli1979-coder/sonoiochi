@@ -74,7 +74,7 @@ class _BinaryOp(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
     def infer_shape(self, x_shape, y_shape):
-        return _get_broadcast_shape(x_shape, y_shape, self.prim_name())
+        return _get_broadcast_shape(x_shape, y_shape, self.name)
 
 
 class _MathBinaryOp(_BinaryOp):
@@ -89,7 +89,7 @@ class _MathBinaryOp(_BinaryOp):
         return x_dtype
 
     def infer_dtype(self, x_dtype, y_dtype):
-        return _MathBinaryOp.do_infer_dtype(x_dtype, y_dtype, mstype.number_type, self.prim_name())
+        return _MathBinaryOp.do_infer_dtype(x_dtype, y_dtype, mstype.number_type, self.name)
 
 
 class TensorAdd(_MathBinaryOp):
@@ -112,9 +112,9 @@ class TensorAdd(_MathBinaryOp):
 
     Examples:
         >>> add = P.TensorAdd()
-        >>> x = Tensor(np.array([1,2,3]).astype(np.float32))
-        >>> y = Tensor(np.array([4,5,6]).astype(np.float32))
-        >>> add(x, y)
+        >>> input_x = Tensor(np.array([1,2,3]).astype(np.float32))
+        >>> input_y = Tensor(np.array([4,5,6]).astype(np.float32))
+        >>> add(input_x, input_y)
         [5,7,9]
     """
 
@@ -124,23 +124,24 @@ class AssignAdd(PrimitiveWithInfer):
     Updates a `Parameter` by adding a value to it.
 
     Inputs:
-        - **input_x** (Parameter) - The `Parameter`.
-        - **input_y** (Union[scalar, Tensor]) - Has the same shape as `input_x`.
+        - **variable** (Parameter) - The `Parameter`.
+        - **value** (Union[numbers.Number, Tensor]) - The value to be added to the `variable`.
+          It should have the same shape as `variable` if it is a Tensor.
 
     Examples:
         >>> class Net(Cell):
         >>>     def __init__(self):
         >>>         super(Net, self).__init__()
         >>>         self.AssignAdd = P.AssignAdd()
-        >>>         self.inputdata = Parameter(initializer(1, [1], mindspore.int64), name="global_step")
+        >>>         self.variable = mindspore.Parameter(initializer(1, [1], mindspore.int64), name="global_step")
         >>>
         >>>     def construct(self, x):
-        >>>         self.AssignAdd(self.inputdata, x)
-        >>>         return self.inputdata
+        >>>         self.AssignAdd(self.variable, x)
+        >>>         return self.variable
         >>>
         >>> net = Net()
-        >>> x = Tensor(np.ones([1]).astype(np.int64)*100)
-        >>> net(x)
+        >>> value = Tensor(np.ones([1]).astype(np.int64)*100)
+        >>> net(value)
     """
     __mindspore_signature__ = (
         ('variable', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD),
@@ -157,7 +158,7 @@ class AssignAdd(PrimitiveWithInfer):
 
     def infer_dtype(self, variable, value):
         args = {"value": value}
-        validator.check_scalar_or_tensor_type_same(args, mstype.number_type, self.prim_name())
+        validator.check_scalar_or_tensor_type_same(args, mstype.number_type, self.name)
         return value
 
 
@@ -166,22 +167,24 @@ class AssignSub(PrimitiveWithInfer):
     Updates a `Parameter` by subtracting a value from it.
 
     Inputs:
-        - **input_x** (Parameter) - The `Parameter`.
-        - **input_y** (Union[scalar, Tensor]) - Has the same shape as `input_x`.
+        - **variable** (Parameter) - The `Parameter`.
+        - **value** (Union[numbers.Number, Tensor]) - The value to be subtracted from the `variable`.
+          It should have the same shape as `variable` if it is a Tensor.
 
     Examples:
         >>> class Net(Cell):
         >>>     def __init__(self):
+        >>>         super(Net, self).__init__()
         >>>         self.AssignSub = P.AssignSub()
-        >>>         self.inputdata = Parameter(initializer(1, [1], mindspore.int64), name="global_step")
+        >>>         self.variable = mindspore.Parameter(initializer(1, [1], mindspore.int64), name="global_step")
         >>>
         >>>     def construct(self, x):
-        >>>         self.AssignSub(self.inputdata, x)
-        >>>         return self.inputdata
+        >>>         self.AssignSub(self.variable, x)
+        >>>         return self.variable
         >>>
         >>> net = Net()
-        >>> x = Tensor(np.ones([1]).astype(np.int64)*100)
-        >>> net(x)
+        >>> value = Tensor(np.ones([1]).astype(np.int64)*100)
+        >>> net(value)
     """
 
     __mindspore_signature__ = (
@@ -198,7 +201,7 @@ class AssignSub(PrimitiveWithInfer):
 
     def infer_dtype(self, variable, value):
         args = {"value": value}
-        validator.check_scalar_or_tensor_type_same(args, mstype.number_type, self.prim_name())
+        validator.check_scalar_or_tensor_type_same(args, mstype.number_type, self.name)
         return value
 
 
@@ -219,16 +222,16 @@ class _Reduce(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, keep_dims=False):
         """init Reduce"""
-        validator.check_value_type('keep_dims', keep_dims, [bool], self.prim_name())
+        validator.check_value_type('keep_dims', keep_dims, [bool], self.name)
         self.init_prim_io_names(inputs=['input_x', 'axis'], outputs=['y'])
 
     def do_infer(self, input_x, axis, valid_dtype=mstype.number_type):
         axis_v = axis['value']
         input_shp = input_x['shape']
         args = {'input_x': input_x['dtype']}
-        validator.check_tensor_type_same(args, valid_dtype, self.prim_name())
+        validator.check_tensor_type_same(args, valid_dtype, self.name)
 
-        input_shp = _infer_shape_reduce(input_shp, axis_v, self.keep_dims, self.prim_name())
+        input_shp = _infer_shape_reduce(input_shp, axis_v, self.keep_dims, self.name)
         return {'shape': input_shp,
                 'dtype': input_x['dtype'],
                 'value': None}
@@ -263,9 +266,9 @@ class ReduceMean(_Reduce):
           the shape of output is :math:`(x_1, x_4, ..., x_R)`.
 
     Examples:
-        >>> data = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
+        >>> input_x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
         >>> op = P.ReduceMean(keep_dims=True)
-        >>> output = op(data, 1)
+        >>> output = op(input_x, 1)
     """
 
 
@@ -295,9 +298,9 @@ class ReduceSum(_Reduce):
           the shape of output is :math:`(x_1, x_4, ..., x_R)`.
 
     Examples:
-        >>> data = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
+        >>> input_x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
         >>> op = P.ReduceSum(keep_dims=True)
-        >>> output = op(data, 1)
+        >>> output = op(input_x, 1)
     """
 
 
@@ -328,9 +331,9 @@ class ReduceAll(_Reduce):
           the shape of output is :math:`(x_1, x_4, ..., x_R)`.
 
     Examples:
-        >>> data = Tensor(np.array([[True, False], [True, True]]))
+        >>> input_x = Tensor(np.array([[True, False], [True, True]]))
         >>> op = P.ReduceAll(keep_dims=True)
-        >>> output = op(data, 1)
+        >>> output = op(input_x, 1)
     """
 
     def __infer__(self, input_x, axis):
@@ -364,9 +367,9 @@ class ReduceMax(_Reduce):
           the shape of output is :math:`(x_1, x_4, ..., x_R)`.
 
     Examples:
-        >>> data = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
+        >>> input_x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
         >>> op = P.ReduceMax(keep_dims=True)
-        >>> output = op(data, 1)
+        >>> output = op(input_x, 1)
     """
 
 
@@ -397,9 +400,9 @@ class ReduceMin(_Reduce):
           the shape of output is :math:`(x_1, x_4, ..., x_R)`.
 
     Examples:
-        >>> data = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
+        >>> input_x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
         >>> op = P.ReduceMin(keep_dims=True)
-        >>> output = op(data, 1)
+        >>> output = op(input_x, 1)
     """
 
 
@@ -429,9 +432,9 @@ class ReduceProd(_Reduce):
           the shape of output is :math:`(x_1, x_4, ..., x_R)`.
 
     Examples:
-        >>> data = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
+        >>> input_x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
         >>> op = P.ReduceProd(keep_dims=True)
-        >>> output = op(data, 1)
+        >>> output = op(input_x, 1)
     """
 
 
@@ -451,19 +454,19 @@ class CumProd(PrimitiveWithInfer):
         Tensor, has the same shape and dtype as the 'input_x'.
 
     Examples:
-        >>> data = Tensor(np.array([a, b, c]).astype(np.float32))
+        >>> input_x = Tensor(np.array([a, b, c]).astype(np.float32))
         >>> op0 = P.CumProd()
-        >>> output = op0(data, 0) # output=[a, a * b, a * b * c]
+        >>> output = op0(input_x, 0) # output=[a, a * b, a * b * c]
         >>> op1 = P.CumProd(exclusive=True)
-        >>> output = op1(data, 0) # output=[1, a, a * b]
+        >>> output = op1(input_x, 0) # output=[1, a, a * b]
         >>> op2 = P.CumProd(reverse=True)
-        >>> output = op2(data, 0) # output=[a * b * c, b * c, c]
+        >>> output = op2(input_x, 0) # output=[a * b * c, b * c, c]
         >>> op3 = P.CumProd(exclusive=True, reverse=True)
-        >>> output = op3(data, 0) # output=[b * c, c, 1]
+        >>> output = op3(input_x, 0) # output=[b * c, c, 1]
     """
     @prim_attr_register
     def __init__(self, exclusive=False, reverse=False):
-        cls_name = self.prim_name()
+        cls_name = self.name
         self.exclusive = validator.check_value_type("exclusive", exclusive, [bool], cls_name)
         self.reverse = validator.check_value_type("reverse", reverse, [bool], cls_name)
 
@@ -471,7 +474,7 @@ class CumProd(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_type, axis_type):
-        cls_name = self.prim_name()
+        cls_name = self.name
         validator.check_tensor_type_same({'x': x_type}, mstype.number_type, cls_name)
         validator.check_subclass("axis", axis_type, mstype.int_, cls_name)
         return x_type
@@ -507,7 +510,7 @@ class MatMul(PrimitiveWithInfer):
     def __init__(self, transpose_a=False, transpose_b=False):
         self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['output'])
         self.__setattr_flag__ = True
-        cls_name = self.prim_name()
+        cls_name = self.name
         validator.check_value_type("transpose_a", transpose_a, [bool], cls_name)
         validator.check_value_type("transpose_b", transpose_b, [bool], cls_name)
 
@@ -518,7 +521,7 @@ class MatMul(PrimitiveWithInfer):
 
     def infer_shape(self, x, y):
         self.check_shape_size(x, y)
-        cls_name = self.prim_name()
+        cls_name = self.name
         # expected dimension of x, y, x:[...,a,b] y:[..., c,d], the dim size should be the same except the last two
         for i in range(len(x) - 2):
             if x[i] != y[i]:
@@ -543,7 +546,7 @@ class MatMul(PrimitiveWithInfer):
 
     def infer_dtype(self, x, y):
         args = {"x": x, "y": y}
-        validator.check_tensor_type_same(args, mstype.float_type + mstype.int_type, self.prim_name())
+        validator.check_tensor_type_same(args, mstype.float_type + mstype.int_type, self.name)
         return x
 
 
@@ -587,7 +590,7 @@ class BatchMatMul(MatMul):
     def __init__(self, transpose_a=False, transpose_b=False):
         self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['output'])
         self.__setattr_flag__ = True
-        cls_name = self.prim_name()
+        cls_name = self.name
         validator.check_value_type("transpose_a", transpose_a, [bool], cls_name)
         validator.check_value_type("transpose_b", transpose_b, [bool], cls_name)
 
@@ -625,13 +628,13 @@ class CumSum(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, exclusive=False, reverse=False):
         """init cumsum"""
-        cls_name = self.prim_name()
+        cls_name = self.name
         validator.check_value_type('exclusive', exclusive, [bool], cls_name)
         validator.check_value_type('reverse', reverse, [bool], cls_name)
         self.init_prim_io_names(inputs=['x', 'axis'], outputs=['y'])
 
     def __infer__(self, x, axis):
-        cls_name = self.prim_name()
+        cls_name = self.name
         x_shp = x['shape']
         validator.check_value_type('axis', axis['value'], [int], cls_name)
         valid_types = [mstype.uint8, mstype.int8, mstype.int32, mstype.float16, mstype.float32]
@@ -676,7 +679,7 @@ class AddN(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=["inputs"], outputs=["sum"])
 
     def infer_shape(self, inputs):
-        cls_name = self.prim_name()
+        cls_name = self.name
         validator.check_integer("inputs", len(inputs), 1, Rel.GE, cls_name)
         self.add_prim_attr('n', len(inputs))
         shp0 = inputs[0]
@@ -685,7 +688,7 @@ class AddN(PrimitiveWithInfer):
         return shp0
 
     def infer_dtype(self, inputs):
-        cls_name = self.prim_name()
+        cls_name = self.name
         validator.check_value_type("inputs", inputs, [tuple, list], cls_name)
         validator.check_integer("inputs", len(inputs), 1, Rel.GE, cls_name)
         args = {}
@@ -715,7 +718,7 @@ class Neg(PrimitiveWithInfer):
         return input_x
 
     def infer_dtype(self, input_x):
-        validator.check_tensor_type_same({"input_x": input_x}, mstype.number_type, self.prim_name())
+        validator.check_tensor_type_same({"input_x": input_x}, mstype.number_type, self.name)
         return input_x
 
 
@@ -771,6 +774,14 @@ class Mul(_MathBinaryOp):
         >>> mul(input_x, input_y)
         [4, 10, 18]
     """
+    def infer_value(self, x, y):
+        if x is not None and y is not None:
+            x = x.asnumpy()
+            y = y.asnumpy()
+            out = x * y
+            out = np.array(out, x.dtype)
+            return Tensor(out)
+        return None
 
 
 class Square(PrimitiveWithInfer):
@@ -798,7 +809,7 @@ class Square(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_type):
-        validator.check_tensor_type_same({"x": x_type}, mstype.number_type, self.prim_name())
+        validator.check_tensor_type_same({"x": x_type}, mstype.number_type, self.name)
         return x_type
 
 
@@ -827,7 +838,7 @@ class Rsqrt(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_type):
-        validator.check_tensor_type_same({"x": x_type}, mstype.number_type, self.prim_name())
+        validator.check_tensor_type_same({"x": x_type}, mstype.number_type, self.name)
         return x_type
 
 
@@ -856,7 +867,7 @@ class Sqrt(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_type):
-        validator.check_tensor_type_same({"x": x_type}, mstype.number_type, self.prim_name())
+        validator.check_tensor_type_same({"x": x_type}, mstype.number_type, self.name)
         return x_type
 
 
@@ -886,13 +897,28 @@ class Reciprocal(PrimitiveWithInfer):
         return x
 
     def infer_dtype(self, x):
-        validator.check_subclass("x", x, mstype.tensor, self.prim_name())
+        validator.check_subclass("x", x, mstype.tensor, self.name)
         return x
 
 
-class Pow(PrimitiveWithInfer):
+class Pow(_MathBinaryOp):
     """
     Computes a tensor to the power of the second input.
+
+    The first input must be a tensor, and the second input should be a tensor or a number.
+    When the inputs are two tensors, the shapes of them could be broadcast,
+    and the data types of them should be the same.
+    When the inputs are one tensor and one scalar, the scalar could not be a parameter,
+    only could be a constant, and the type of the scalar is the same as the data type of the tensor.
+
+    Inputs:
+        - **input_x** (Union[Tensor]) - The first input is a tensor whose data type is number.
+        - **input_y** (Union[Tensor, Number]) - The second input is a tensor whose data type is same as 'input_x' or
+          a number.
+
+    Outputs:
+        Tensor, the shape is same as the shape after broadcasting, and the data type is same as 'input_x'.
+
 
     Inputs:
         - **input_x** (Tensor) - The input tensor.
@@ -915,17 +941,6 @@ class Pow(PrimitiveWithInfer):
         >>> pow(input_x, input_y)
         [1.0, 16.0, 64.0]
     """
-
-    @prim_attr_register
-    def __init__(self):
-        """init Multiply"""
-
-    def infer_shape(self, x, power):
-        return x
-
-    def infer_dtype(self, x, power):
-        validator.check_tensor_type_same({"x": x}, mstype.number_type, self.prim_name())
-        return x
 
 
 class Exp(PrimitiveWithInfer):
@@ -954,7 +969,7 @@ class Exp(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_type):
-        validator.check_subclass("x", x_type, mstype.tensor, self.prim_name())
+        validator.check_subclass("x", x_type, mstype.tensor, self.name)
         return x_type
 
 
@@ -983,7 +998,7 @@ class Log(PrimitiveWithInfer):
         return x
 
     def infer_dtype(self, x):
-        validator.check_subclass("x", x, mstype.tensor, self.prim_name())
+        validator.check_subclass("x", x, mstype.tensor, self.name)
         return x
 
 
@@ -1165,7 +1180,7 @@ class Floor(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_dtype):
-        validator.check_tensor_type_same({"x": x_dtype}, mstype.float_type, self.prim_name())
+        validator.check_tensor_type_same({"x": x_dtype}, mstype.float_type, self.name)
         return x_dtype
 
 
@@ -1190,7 +1205,7 @@ class FloorMod(_MathBinaryOp):
     Examples:
         >>> input_x = Tensor(np.array([2, 4, -1]), mindspore.int32)
         >>> input_y = Tensor(np.array([3, 3, 3]), mindspore.int32)
-        >>> floor_mod = FloorMod()
+        >>> floor_mod = P.FloorMod()
         >>> floor_mod(input_x, input_y)
         [2, 1, 2]
     """
@@ -1207,9 +1222,9 @@ class Acosh(PrimitiveWithInfer):
         Tensor, has the same shape as `input_x`.
 
     Examples:
-        >>> acosh = Acosh()
-        >>> X = Tensor(np.array([1.0, 1.5, 3.0, 100.0]), ms.float32)
-        >>> output = acosh(X)
+        >>> acosh = P.Acosh()
+        >>> input_x = Tensor(np.array([1.0, 1.5, 3.0, 100.0]), mindspore.float32)
+        >>> output = acosh(input_x)
     """
 
     @prim_attr_register
@@ -1220,7 +1235,7 @@ class Acosh(PrimitiveWithInfer):
         return x
 
     def infer_dtype(self, x):
-        validator.check_tensor_type_same({'x': x}, mstype.number_type, self.prim_name())
+        validator.check_tensor_type_same({'x': x}, mstype.number_type, self.name)
         return x
 
 
@@ -1236,7 +1251,7 @@ class _LogicBinaryOp(_BinaryOp):
         return mstype.tensor_type(mstype.bool_)
 
     def infer_dtype(self, x_dtype, y_dtype):
-        return _LogicBinaryOp.do_infer_dtype(x_dtype, y_dtype, prim_name=self.prim_name())
+        return _LogicBinaryOp.do_infer_dtype(x_dtype, y_dtype, prim_name=self.name)
 
 
 class Equal(_LogicBinaryOp):
@@ -1272,7 +1287,7 @@ class Equal(_LogicBinaryOp):
     """
 
     def infer_dtype(self, x_dtype, y_dtype):
-        return _LogicBinaryOp.do_infer_dtype(x_dtype, y_dtype, mstype.number_type + (mstype.bool_,), self.prim_name())
+        return _LogicBinaryOp.do_infer_dtype(x_dtype, y_dtype, mstype.number_type + (mstype.bool_,), self.name)
 
 
 class EqualCount(PrimitiveWithInfer):
@@ -1286,7 +1301,7 @@ class EqualCount(PrimitiveWithInfer):
         - **input_y** (Tensor) - The second input tensor.
 
     Outputs:
-        Tensor, has the same shape as the `input_x`.
+        Tensor, with the type as `mindspore.int32` and size as (1,).
 
     Examples:
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.int32)
@@ -1307,7 +1322,7 @@ class EqualCount(PrimitiveWithInfer):
 
     def infer_dtype(self, x_dtype, y_dtype):
         args = {'x': x_dtype, 'y': y_dtype}
-        validator.check_tensor_type_same(args, mstype.number_type + (mstype.bool_,), self.prim_name())
+        validator.check_tensor_type_same(args, mstype.number_type + (mstype.bool_,), self.name)
         return x_dtype
 
 
@@ -1324,7 +1339,7 @@ class NotEqual(_LogicBinaryOp):
     Inputs:
         - **input_x** (Union[Tensor, Number, bool]) - The first input is a tensor whose data type is number or bool, or
           a number or a bool object.
-        - **input_y** (Union[Tensor, Number, bool]) - The second input tensor whose data type is same as 'input_x' or
+        - **input_y** (Union[Tensor, Number, bool]) - The second input tensor whose data type is same as `input_x` or
           a number or a bool object.
 
     Outputs:
@@ -1344,7 +1359,7 @@ class NotEqual(_LogicBinaryOp):
     """
 
     def infer_dtype(self, x_dtype, y_dtype):
-        return _LogicBinaryOp.do_infer_dtype(x_dtype, y_dtype, mstype.number_type + (mstype.bool_,), self.prim_name())
+        return _LogicBinaryOp.do_infer_dtype(x_dtype, y_dtype, mstype.number_type + (mstype.bool_,), self.name)
 
 
 class Greater(_LogicBinaryOp):
@@ -1359,11 +1374,11 @@ class Greater(_LogicBinaryOp):
 
     Inputs:
         - **input_x** (Union[Tensor, Number]) - The first input is a tensor whose data type is number or a number.
-        - **input_y** (Union[Tensor, Number]) - The second input is a tensor whose data type is same as 'input_x' or
+        - **input_y** (Union[Tensor, Number]) - The second input is a tensor whose data type is same as `input_x` or
           a number.
 
     Outputs:
-        Tensor, the shape is same as the shape after broadcasting, and the data type is same as 'input_x'.
+        Tensor, the shape is same as the shape after broadcasting, and the data type is bool.
 
     Examples:
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.int32)
@@ -1386,11 +1401,11 @@ class GreaterEqual(_LogicBinaryOp):
 
     Inputs:
         - **input_x** (Union[Tensor, Number]) - The first input is a tensor whose data type is number or a number.
-        - **input_y** (Union[Tensor, Number]) - The second input is a tensor whose data type is same as 'input_x' or
+        - **input_y** (Union[Tensor, Number]) - The second input is a tensor whose data type is same as `input_x` or
           a number.
 
     Outputs:
-        Tensor, the shape is same as the shape after broadcasting, and the data type is bool'.
+        Tensor, the shape is same as the shape after broadcasting, and the data type is bool.
 
     Examples:
         >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.int32)
@@ -1413,7 +1428,7 @@ class Less(_LogicBinaryOp):
 
     Inputs:
         - **input_x** (Union[Tensor, Number]) - The first input is a tensor whose data type is number or a number.
-        - **input_y** (Union[Tensor, Number]) - The second input is a tensor whose data type is same as 'input_x' or
+        - **input_y** (Union[Tensor, Number]) - The second input is a tensor whose data type is same as `input_x` or
           a number.
 
     Outputs:
@@ -1440,7 +1455,7 @@ class LessEqual(_LogicBinaryOp):
 
     Inputs:
         - **input_x** (Union[Tensor, Number]) - The first input is a tensor whose data type is number or a number.
-        - **input_y** (Union[Tensor, Number]) - The second input is a tensor whose data type is same as 'input_x' or
+        - **input_y** (Union[Tensor, Number]) - The second input is a tensor whose data type is same as `input_x` or
           a number.
 
     Outputs:
@@ -1480,7 +1495,7 @@ class LogicalNot(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_dtype):
-        validator.check_tensor_type_same({"x": x_dtype}, [mstype.bool_], self.prim_name())
+        validator.check_tensor_type_same({"x": x_dtype}, [mstype.bool_], self.name)
         return mstype.tensor_type(mstype.bool_)
 
 
@@ -1510,7 +1525,7 @@ class LogicalAnd(_LogicBinaryOp):
     """
 
     def infer_dtype(self, x_dtype, y_dtype):
-        return _LogicBinaryOp.do_infer_dtype(x_dtype, y_dtype, (mstype.bool_,), self.prim_name())
+        return _LogicBinaryOp.do_infer_dtype(x_dtype, y_dtype, (mstype.bool_,), self.name)
 
 
 class LogicalOr(_LogicBinaryOp):
@@ -1539,7 +1554,7 @@ class LogicalOr(_LogicBinaryOp):
     """
 
     def infer_dtype(self, x_dtype, y_dtype):
-        return _LogicBinaryOp.do_infer_dtype(x_dtype, y_dtype, (mstype.bool_,), self.prim_name())
+        return _LogicBinaryOp.do_infer_dtype(x_dtype, y_dtype, (mstype.bool_,), self.name)
 
 class IsNan(PrimitiveWithInfer):
     """
@@ -1688,13 +1703,13 @@ class NPUGetFloatStatus(PrimitiveWithInfer):
         self.add_prim_attr("_side_effect_flag", True)
 
     def infer_shape(self, x_shape):
-        cls_name = self.prim_name()
+        cls_name = self.name
         validator.check_integer("len(x_shape)", len(x_shape), 1, Rel.EQ, cls_name)
         validator.check_integer("x_shape[0]", x_shape[0], 8, Rel.EQ, cls_name)
         return [8]
 
     def infer_dtype(self, x_dtype):
-        validator.check_tensor_type_same({'x': x_dtype}, [mstype.float32], self.prim_name())
+        validator.check_tensor_type_same({'x': x_dtype}, [mstype.float32], self.name)
         return mstype.float32
 
 
@@ -1730,13 +1745,13 @@ class NPUClearFloatStatus(PrimitiveWithInfer):
         self.add_prim_attr("_side_effect_flag", True)
 
     def infer_shape(self, x_shape):
-        cls_name = self.prim_name()
+        cls_name = self.name
         validator.check_integer("len(x_shape)", len(x_shape), 1, Rel.EQ, cls_name)
         validator.check_integer("x_shape[0]", x_shape[0], 8, Rel.EQ, cls_name)
         return [8]
 
     def infer_dtype(self, x_dtype):
-        validator.check_tensor_type_same({'x': x_dtype}, [mstype.float32], self.prim_name())
+        validator.check_tensor_type_same({'x': x_dtype}, [mstype.float32], self.name)
         return mstype.float32
 
 
@@ -1752,8 +1767,8 @@ class Cos(PrimitiveWithInfer):
 
     Examples:
         >>> cos = P.Cos()
-        >>> X = Tensor(np.array([0.24, 0.83, 0.31, 0.09]), ms.float32)
-        >>> output = cos(X)
+        >>> input_x = Tensor(np.array([0.24, 0.83, 0.31, 0.09]), mindspore.float32)
+        >>> output = cos(input_x)
     """
 
     @prim_attr_register
@@ -1764,7 +1779,7 @@ class Cos(PrimitiveWithInfer):
         return x
 
     def infer_dtype(self, x):
-        validator.check_tensor_type_same({'x': x}, mstype.number_type, self.prim_name())
+        validator.check_tensor_type_same({'x': x}, mstype.number_type, self.name)
         return x
 
 
@@ -1780,8 +1795,8 @@ class ACos(PrimitiveWithInfer):
 
     Examples:
         >>> acos = P.ACos()
-        >>> X = Tensor(np.array([0.74, 0.04, 0.30, 0.56]), mindspore.float32)
-        >>> output = acos(X)
+        >>> input_x = Tensor(np.array([0.74, 0.04, 0.30, 0.56]), mindspore.float32)
+        >>> output = acos(input_x)
     """
 
     @prim_attr_register
@@ -1792,7 +1807,7 @@ class ACos(PrimitiveWithInfer):
         return x
 
     def infer_dtype(self, x):
-        validator.check_tensor_type_same({'x': x}, mstype.number_type, self.prim_name())
+        validator.check_tensor_type_same({'x': x}, mstype.number_type, self.name)
         return x
 
 
@@ -1808,7 +1823,7 @@ class Sin(PrimitiveWithInfer):
 
     Examples:
         >>> sin = P.Sin()
-        >>> input_x = Tensor(np.array([0.62, 0.28, 0.43, 0.62]), ms.float32)
+        >>> input_x = Tensor(np.array([0.62, 0.28, 0.43, 0.62]), mindspore.float32)
         >>> output = sin(input_x)
     """
 
@@ -1820,7 +1835,7 @@ class Sin(PrimitiveWithInfer):
         return x
 
     def infer_dtype(self, x):
-        validator.check_tensor_type_same({'x': x}, mstype.number_type, self.prim_name())
+        validator.check_tensor_type_same({'x': x}, mstype.number_type, self.name)
         return x
 
 
@@ -1865,11 +1880,11 @@ class NMSWithMask(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, iou_threshold=0.5):
         """Init NMSWithMask"""
-        validator.check_value_type("iou_threshold", iou_threshold, [float], self.prim_name())
+        validator.check_value_type("iou_threshold", iou_threshold, [float], self.name)
         self.init_prim_io_names(inputs=['bboxes'], outputs=['selected_boxes', 'selected_idx', 'selected_mask'])
 
     def infer_shape(self, bboxes_shape):
-        cls_name = self.prim_name()
+        cls_name = self.name
         validator.check_integer("bboxes rank", len(bboxes_shape), 2, Rel.EQ, cls_name)
         validator.check_integer("bboxes.shape()[0]", bboxes_shape[0], 0, Rel.GT, cls_name)
         validator.check_integer("bboxes.shape()[1]", bboxes_shape[1], 5, Rel.EQ, cls_name)
@@ -1877,7 +1892,7 @@ class NMSWithMask(PrimitiveWithInfer):
         return (bboxes_shape, (num,), (num,))
 
     def infer_dtype(self, bboxes_dtype):
-        validator.check_tensor_type_same({"bboxes": bboxes_dtype}, [mstype.float16, mstype.float32], self.prim_name())
+        validator.check_tensor_type_same({"bboxes": bboxes_dtype}, [mstype.float16, mstype.float32], self.name)
         return (bboxes_dtype, mstype.int32, mstype.bool_)
 
 
@@ -1906,7 +1921,7 @@ class Abs(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_type):
-        validator.check_tensor_type_same({'x': x_type}, mstype.number_type, self.prim_name())
+        validator.check_tensor_type_same({'x': x_type}, mstype.number_type, self.name)
         return x_type
 
     def infer_value(self, x):
@@ -1948,7 +1963,7 @@ class Sign(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_dtype):
-        validator.check_tensor_type_same({'x': x_dtype}, mstype.number_type, self.prim_name())
+        validator.check_tensor_type_same({'x': x_dtype}, mstype.number_type, self.name)
         return x_dtype
 
 
@@ -1977,7 +1992,7 @@ class Round(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_type):
-        validator.check_tensor_type_same({'x': x_type}, mstype.number_type, self.prim_name())
+        validator.check_tensor_type_same({'x': x_type}, mstype.number_type, self.name)
         return x_type
 
 
@@ -1993,11 +2008,11 @@ class Atan2(_MathBinaryOp):
         - **input_y** (Tensor) - The input tensor.
 
     Outputs:
-        Tensor, the shape is same as the shape after broadcasting, and the data type is same as 'input_x'.
+        Tensor, the shape is same as the shape after broadcasting, and the data type is same as `input_x`.
 
     Examples:
-         >>> input_x = Tensor(np.array([[0, 1]]), mstype.float32)
-         >>> input_y = Tensor(np.array([[1, 1]]), mstype.float32)
+         >>> input_x = Tensor(np.array([[0, 1]]), mindspore.float32)
+         >>> input_y = Tensor(np.array([[1, 1]]), mindspore.float32)
          >>> atan2 = P.Atan2()
          >>> atan2(input_x, input_y)
          [[0. 0.7853982]]

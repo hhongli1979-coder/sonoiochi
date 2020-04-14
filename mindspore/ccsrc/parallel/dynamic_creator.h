@@ -111,10 +111,10 @@ REGISTER(ReduceMinInfo);
 REGISTER(TransposeInfo);
 REGISTER(PReLUInfo);
 REGISTER(DropoutDoMaskInfo);
-REGISTER(DropoutGenMaskInfo)
 REGISTER(ReshapeInfo);
 REGISTER(FloorDivInfo);
 REGISTER(MaximumInfo);
+REGISTER(MinimumInfo);
 REGISTER(CastInfo);
 REGISTER(GreaterInfo);
 REGISTER(SparseSoftmaxCrossEntropyWithLogitsInfo);
@@ -126,6 +126,7 @@ REGISTER(GetNextInfo);
 REGISTER(NegInfo);
 REGISTER(BatchMatMulInfo);
 REGISTER(ExpandDimsInfo);
+REGISTER(SqueezeInfo);
 }  // namespace parallel
 }  // namespace mindspore
 

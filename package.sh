@@ -45,18 +45,16 @@ PYTHON_VERSION=$("${PYTHON}" -V 2>&1 | awk '{print $2}' | cut -d. -f-2)
 if [[ $(uname) == "Linux" ]]; then
     if [[ "${PYTHON_VERSION}" == "3.7" ]]; then
         PY_TAGS="cp37-cp37m"
-    elif [[ "${PYTHON_VERSION}" == "3.6" ]]; then
-        PY_TAGS="cp36-cp36m"
     else
-        echo "Could not find 'Python 3.6' or 'Python 3.7'"
+        echo "Could not find 'Python 3.7'"
         exit 1
     fi
     PLATFORM_TAG=$(to_lower "$(uname)_$(uname -m)")
 elif [[ $(uname) == "Darwin" ]]; then
-    if [[ "${PYTHON_VERSION}" == "3.7"  ||  "${PYTHON_VERSION}" == "3.6" ]]; then
+    if [[ "${PYTHON_VERSION}" == "3.7" ]]; then
         PY_TAGS="py3-none"
     else
-        echo "Could not find 'Python 3.6' or 'Python 3.7'"
+        echo "Could not find 'Python 3.7'"
         exit 1
     fi
     PLATFORM_TAG="any"
@@ -77,11 +75,11 @@ cp -rf "${BUILD_PATH}/../mindspore/ops" "${PACKAGE_PATH}/mindspore"
 cp -rf "${BUILD_PATH}/../mindspore/communication" "${PACKAGE_PATH}/mindspore"
 
 if [[ "X$2" = "Xgpu" ]]; then
-    echo "package akg when gpu enable."
-    cp -rf "${BASEPATH}/mindspore/akg" "${PACKAGE_PATH}"
+    echo "package _akg when gpu enable."
+    cp -rf "${BASEPATH}/mindspore/_akg" "${PACKAGE_PATH}"
     if [[ -d "${BUILD_PATH}/mindspore/incubator-tvm" ]]; then
-        cp -rf "${BUILD_PATH}/mindspore/incubator-tvm/topi/python/topi" "${PACKAGE_PATH}/akg"
-        cp -rf "${BUILD_PATH}/mindspore/incubator-tvm/python/tvm" "${PACKAGE_PATH}/akg"
+        cp -rf "${BUILD_PATH}/mindspore/incubator-tvm/topi/python/topi" "${PACKAGE_PATH}/_akg"
+        cp -rf "${BUILD_PATH}/mindspore/incubator-tvm/python/tvm" "${PACKAGE_PATH}/_akg"
     fi
 fi
 
@@ -96,18 +94,34 @@ if [ -n "$1" ];then
 else
     export BACKEND_POLICY="ms"
 fi
-${PYTHON} "${BASEPATH}/setup_package.py" bdist_wheel
+
+# package name
+if [[ "X$1" = "Xge" ]]; then
+    export MS_PACKAGE_NAME="mindspore"
+elif [[ "X$1" = "Xms" && "X$2" = "Xgpu" ]]; then
+    export MS_PACKAGE_NAME="mindspore-gpu"
+elif [[ "X$1" = "Xms" && "X$2" = "Xascend" ]]; then
+    export MS_PACKAGE_NAME="mindspore-ascend"
+elif [[ "X$1" = "Xms" && "X$2" = "Xcpu" ]]; then
+    export MS_PACKAGE_NAME="mindspore"
+else
+    export MS_PACKAGE_NAME="mindspore"
+fi
+
+${PYTHON} "${BASEPATH}/setup.py" bdist_wheel
 
 chmod -R 700 ${PACKAGE_PATH}/mindspore/
-chmod -R 700 ${PACKAGE_PATH}/mindspore.egg-info/
+chmod -R 700 ${PACKAGE_PATH}/${MS_PACKAGE_NAME//-/_}.egg-info/
 
 # rename package
 PACKAGE_FULL_NAME=$(find "${PACKAGE_PATH}" -iname "*.whl")
 PACKAGE_BASE_NAME=$(echo ${PACKAGE_FULL_NAME} | awk -F / '{print $NF}' | awk -F - '{print $1"-"$2}')
+PACKAGE_BASE_NAME=${PACKAGE_BASE_NAME//_*-/-}
 
 PACKAGE_NEW_NAME="${PACKAGE_BASE_NAME}-${PY_TAGS}-${PLATFORM_TAG}.whl"
 cp -rf "${PACKAGE_PATH}/dist"/*.whl "${PACKAGE_PATH}/${PACKAGE_NEW_NAME}"
 cp -f "${PACKAGE_PATH}/${PACKAGE_NEW_NAME}" "${OUTPUT_PATH}"
+find ${OUTPUT_PATH} -name "*.whl" -print0 | xargs -0 -I {} sh -c "sha256sum {} | awk '{printf \$1}' > {}.sha256"
 
 cd "${BASEPATH}"
 
