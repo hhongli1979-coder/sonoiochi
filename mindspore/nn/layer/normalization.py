@@ -325,8 +325,8 @@ class GroupNorm(Cell):
         super(GroupNorm, self).__init__()
         self.num_groups = num_groups
         self.num_channels = num_channels
-        if num_channels%num_groups == 0:
-            raise ValueError("")
+        if num_channels % num_groups == 0:
+            raise ValueError("num_channels should be divided by num_groups")
         self.eps = Tensor(eps,DT.float32)
 
         if affine:
