@@ -18,12 +18,6 @@ mindspore_add_pkg(protobuf
         CMAKE_PATH cmake/
         CMAKE_OPTION -Dprotobuf_BUILD_TESTS=OFF -Dprotobuf_BUILD_SHARED_LIBS=OFF)
 
-if (WIN32)
-    file(MAKE_DIRECTORY ${protobuf_DIRPATH}/build.dir)
-    add_subdirectory(${protobuf_DIRPATH}/cmake ${protobuf_DIRPATH}/build.dir)
-else()
-    add_subdirectory(${protobuf_DIRPATH}/cmake ${protobuf_DIRPATH}/build)
-endif()
 set(CMAKE_CXX_FLAGS ${_ms_tmp_CMAKE_CXX_FLAGS})
 
 include_directories(${protobuf_INC})
@@ -113,6 +107,7 @@ function(ms_protobuf_generate_py c_var h_var py_var)
                     DEPENDS protobuf::protoc ${abs_file}
                     COMMENT "Running C++ protocol buffer compiler on ${file}" VERBATIM )
         endif()
+    endforeach()
     set_source_files_properties(${${c_var}} ${${h_var}} ${${py_var}} PROPERTIES GENERATED TRUE)
     set(${c_var} ${${c_var}} PARENT_SCOPE)
     set(${h_var} ${${h_var}} PARENT_SCOPE)
