@@ -5,6 +5,10 @@ set(tiff_CFLAGS "-fstack-protector-all -Wno-maybe-uninitialized -Wno-unused-para
     -Wno-unused-but-set-variable -fPIC -D_FORTIFY_SOURCE=2 -O2")
 set(tiff_LDFLAGS "-Wl,-z,relro,-z,now,-z,noexecstack")
 
+if (WIN32)
+    set(tiff_CXXFLAGS "${tiff_CXXFLAGS} -Wno-int-to-pointer-cast -Wno-implicit-fallthrough")
+endif()
+
 mindspore_add_pkg(tiff
         VER 4.1.0
         LIBS tiff
