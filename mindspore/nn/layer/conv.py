@@ -196,7 +196,6 @@ class Conv2d(_Conv):
                                    stride=self.stride,
                                    dilation=self.dilation,
                                    group=self.group)
-            self.bias_add = P.BiasAdd()
         else:
             self.conv = P.Conv2D(out_channel=self.out_channels // self.group,
                                  kernel_size=self.kernel_size,
@@ -206,10 +205,10 @@ class Conv2d(_Conv):
                                  stride=self.stride,
                                  dilation=self.dilation,
                                  group=1)
-            self.bias_add = P.BiasAdd()
             self.split1 = P.Split(axis=1, output_num=self.group)
             self.split2 = P.Split(axis=0, output_num=self.group)
-            self.op = P.Concat(axis=1)
+            self.concat = P.Concat(axis=1)
+        self.bias_add = P.BiasAdd()
         if pad_mode not in ('valid', 'same', 'pad'):
             raise ValueError('Attr \'pad_mode\' of \'Conv2d\' Op passed '
                              + str(pad_mode) + ', should be one of values in \'valid\', \'same\', \'pad\'.')
@@ -226,7 +225,7 @@ class Conv2d(_Conv):
             for i in range(self.group):
                 out = self.conv(xs[i], weights[i])
                 outs = outs + (out,)
-            output = self.op(outs)
+            output = self.concat(outs)
             if self.has_bias:
                 output = self.bias_add(output, self.bias)
         return output
