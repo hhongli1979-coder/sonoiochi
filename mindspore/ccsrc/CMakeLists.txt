@@ -5,6 +5,10 @@ if(ENABLE_CPU)
     file(GLOB_RECURSE CPU_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     "device/cpu/*.cc"
     )
+    if (CMAKE_SYSTEM_NAME MATCHES "Windows")
+        set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-attributes -DHAVE_SNPRINTF")
+        add_compile_definitions(BUILDING_DLL)
+    endif()
 endif()
 
 if(ENABLE_GPU)
@@ -150,7 +154,11 @@ file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "kernel/kash/*.cc"
         "device/gpu/distribution/collective_init.cc"
         )
-
+if (ENABLE_CPU)
+    list(REMOVE_ITEM MINDSPORE_SRC_LIST "device/gpu/distribution/collective_init.cc")
+    list(REMOVE_ITEM MINDSPORE_SRC_LIST "kernel/kernel_query.cc")
+    list(APPEND MINDSPORE_SRC_LIST "device/gpu/distribution/collective_fake_init.cc")
+endif()
 file(GLOB_RECURSE MEM_REUSE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "pre_activate/mem_reuse/*.cc"
         )
@@ -248,6 +256,7 @@ file(GLOB_RECURSE MS_GVAR_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
 
 add_library(mindspore_gvar SHARED ${MS_GVAR_SRC_LIST})
 add_library(mindspore STATIC ${MINDSPORE_SRC_LIST})
+add_dependencies(mindspore GENERATED_OUTPUT_DIR)
 
 if(ENABLE_D)
     list(APPEND MINDSPORE_PROTO_LIST ${MINDSPORE_PROTO_AICPU_LIST})
@@ -315,19 +324,29 @@ if(ENABLE_D)
 endif()
 
 target_link_libraries(mindspore securec)
-target_link_libraries(mindspore dl)
+if (NOT WIN32)
+  target_link_libraries(mindspore dl)
+endif()
 target_link_libraries(mindspore mindspore::flatbuffers)
 # link protobuf
 if (ENABLE_D)
     target_link_libraries(mindspore mindspore::protobuf)
 endif()
 
+if (WIN32)
+    target_link_libraries(mindspore ${PYTHON_LIBRARIES} mindspore_gvar)
+endif()
+
+if (WIN32)
+    target_link_libraries(mindspore ${PYTHON_LIBRARIES} mindspore_gvar)
+endif()
+
 # set c_expression building
-set(PYTHON_MODULE_SOURCE
+set(PYTHON_MODULE_SOURCE ${MS_GVAR_SRC_LIST}
         pipeline/init.cc
         kernel/oplib/oplib.cc
-    ${MS_STEPS_SRC_LIST} ${MS_CCE_SRC_LIST} ${MS_AICPU_SRC_LIST} ${MS_TASKINFO_LIST} ${MS_RT_SRC_LIST}
-    ${GPU_NCCL_LIST} ${MS_HCCL_SRC_LIST} ${MS_PREDICT_SRC_LIST} ${CPU_SRC_LIST} ${MEM_REUSE_SRC_LIST} ${GPU_KERNEL_SRC_LIST})
+        ${MINDSPORE_SRC_LIST} ${MS_STEPS_SRC_LIST} ${MS_CCE_SRC_LIST} ${MS_AICPU_SRC_LIST} ${MS_TASKINFO_LIST} ${MS_RT_SRC_LIST}
+        ${GPU_NCCL_LIST} ${MS_HCCL_SRC_LIST} ${MS_PREDICT_SRC_LIST} ${CPU_SRC_LIST} ${MEM_REUSE_SRC_LIST} ${GPU_KERNEL_SRC_LIST})
 
 set(CMAKE_BUILD_WITH_INSTALL_RPATH TRUE)
 pybind11_add_module(_c_expression ${PYTHON_MODULE_SOURCE})
@@ -339,6 +358,8 @@ if (CMAKE_SYSTEM_NAME MATCHES "Linux")
 elseif (CMAKE_SYSTEM_NAME MATCHES "Darwin")
     set_target_properties(_c_expression PROPERTIES MACOSX_RPATH ON)
     set(ORIGIN_PATH @loader_path)
+elseif (CMAKE_SYSTEM_NAME MATCHES "Windows")
+    set(ORIGIN_PATH $ORIGIN)
 else ()
     MESSAGE(FATAL_ERROR "other platform: ${CMAKE_SYSTEM_NAME}")
 endif ()
@@ -346,11 +367,20 @@ endif ()
 
 set(ORIGIN_PATH ${ORIGIN_PATH}/lib)
 set_target_properties(_c_expression PROPERTIES INSTALL_RPATH ${ORIGIN_PATH})
-target_link_libraries(_c_expression PRIVATE
-        mindspore::pybind11_module
-        mindspore
-        mindspore_gvar
-        )
+if (WIN32)
+    target_link_libraries(_c_expression PRIVATE
+            mindspore::pybind11_module
+            securec
+            proto_input
+            mindspore::flatbuffers
+            )
+else()
+    target_link_libraries(_c_expression PRIVATE
+            mindspore::pybind11_module
+            mindspore
+            mindspore_gvar
+            )
+endif()
 
 if(ENABLE_GPU)
 	execute_process(COMMAND bash ${CMAKE_SOURCE_DIR}/third_party/apply_patches.sh 
@@ -491,16 +521,31 @@ endif()
 
 if(ENABLE_MINDDATA)
     add_subdirectory(mindrecord)
-    add_subdirectory(dataset)
+    if (WIN32)
+	set(_md_tmp_CMAKE_CXX_FLAGS_RELEASE ${CMAKE_CXX_FLAGS_RELEASE})
+        set(CMAKE_CXX_FLAGS_RELEASE "$ENV{CXXFLAGS} -O0 -Wl,--allow-shlib-undefined -DHALF_ENABLE_CPP11_USER_LITERALS=0 -D_FORTIFY_SOURCE=2")
+        add_subdirectory(dataset)
+	set(CMAKE_CXX_FLAGS_RELEASE ${_md_tmp_CMAKE_CXX_FLAGS_RELEASE})
+    else()
+        add_subdirectory(dataset)
+    endif()
 endif()
 set(MS_PACK_PATH ${CMAKE_SOURCE_DIR}/build/package/mindspore/)
 set(MS_LIB_PATH ${CMAKE_SOURCE_DIR}/build/package/mindspore/lib/)
+if (WIN32)
+    add_custom_target(add_ms_lib ALL
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${MS_LIB_PATH}
+        COMMAND ${CMAKE_COMMAND} -E copy ${MS_CCSRC_BUILD_PATH}/_c_expression.cp37-win_amd64.pyd ${MS_PACK_PATH}
+        COMMAND ${CMAKE_COMMAND} -E copy ${MS_CCSRC_BUILD_PATH}/libmindspore_gvar${CMAKE_SHARED_LIBRARY_SUFFIX} ${MS_PACK_PATH}
+    )
+else()
+    add_custom_target(add_ms_lib ALL
+        COMMAND mkdir -pv ${MS_LIB_PATH}
+        COMMAND cp ${MS_CCSRC_BUILD_PATH}/_c_expression* ${MS_PACK_PATH}
+        COMMAND cp ${MS_CCSRC_BUILD_PATH}/libmindspore_gvar.so ${MS_LIB_PATH}
+    )
+endif()
 
-add_custom_target(add_ms_lib ALL
-    COMMAND mkdir -pv ${MS_LIB_PATH}
-    COMMAND cp ${MS_CCSRC_BUILD_PATH}/_c_expression* ${MS_PACK_PATH}
-    COMMAND cp ${MS_CCSRC_BUILD_PATH}/libmindspore_gvar${CMAKE_SHARED_LIBRARY_SUFFIX} ${MS_LIB_PATH}
-)
 add_dependencies(add_ms_lib _c_expression)
 
 if (NOT ENABLE_GE)
@@ -521,7 +566,7 @@ if (NOT ENABLE_GE)
         add_dependencies(add_ge_lib add_ms_lib)
         add_dependencies(add_ge_lib graph)
         add_dependencies(add_ge_lib ge_runtime)
-    elseif(ENABLE_TESTCASES)
+    elseif (ENABLE_TESTCASES)
         add_custom_target(add_ge_lib ALL
                 COMMAND cp ${MS_CCSRC_BUILD_PATH}/../../graphengine/src/common/graph/libgraph.so  ${MS_LIB_PATH}
                 COMMAND cp ${CMAKE_SOURCE_DIR}/graphengine/third_party/prebuild/${CMAKE_HOST_SYSTEM_PROCESSOR}/libslog.so ${MS_LIB_PATH}
@@ -553,6 +598,8 @@ endif()
 if (ENABLE_CPU)
     if (CMAKE_SYSTEM_NAME MATCHES "Darwin")
         add_custom_target(add_cpu_lib ALL COMMAND cp ${onednn_LIBPATH}/libdnnl.1.1.dylib ${MS_LIB_PATH}/libdnnl.1.1.dylib)
+    elseif (CMAKE_SYSTEM_NAME MATCHES "Windows")
+        add_custom_target(add_cpu_lib ALL COMMAND ${CMAKE_COMMAND} -E copy ${onednn_DIRPATH}/bin/dnnl.dll ${MS_LIB_PATH})
     else ()
         add_custom_target(add_cpu_lib ALL COMMAND cp ${onednn_LIBPATH}/libdnnl.so.1.1 ${MS_LIB_PATH}/libdnnl.so.1)
     endif ()
@@ -560,13 +607,25 @@ if (ENABLE_CPU)
 endif()
 
 if (ENABLE_MINDDATA)
-    add_custom_target(add_minddata_lib ALL
-        COMMAND cp ${MS_CCSRC_BUILD_PATH}/dataset/*.so ${MS_PACK_PATH}
-        COMMAND cp ${MS_CCSRC_BUILD_PATH}/mindrecord/*.so ${MS_PACK_PATH}
-        COMMAND cp ${opencv_LIBPATH}/libopencv_core.so.4.2.0 ${MS_LIB_PATH}/libopencv_core.so.4.2
-        COMMAND cp ${opencv_LIBPATH}/libopencv_imgcodecs.so.4.2.0 ${MS_LIB_PATH}/libopencv_imgcodecs.so.4.2
-        COMMAND cp ${opencv_LIBPATH}/libopencv_imgproc.so.4.2.0 ${MS_LIB_PATH}/libopencv_imgproc.so.4.2
-    )
+    if (WIN32)
+        add_custom_target(add_minddata_lib ALL
+            COMMAND ${CMAKE_COMMAND} -E copy ${MS_CCSRC_BUILD_PATH}/dataset/_c_dataengine.cp37-win_amd64.pyd ${MS_PACK_PATH}
+            COMMAND ${CMAKE_COMMAND} -E copy ${MS_CCSRC_BUILD_PATH}/mindrecord/_c_mindrecord.cp37-win_amd64.pyd ${MS_PACK_PATH}
+	        COMMAND ${CMAKE_COMMAND} -E copy ${opencv_DIRPATH}/x64/mingw/bin/libopencv_core420.dll ${MS_PACK_PATH}
+    	    COMMAND ${CMAKE_COMMAND} -E copy ${opencv_DIRPATH}/x64/mingw/bin/libopencv_imgcodecs420.dll ${MS_PACK_PATH}
+	        COMMAND ${CMAKE_COMMAND} -E copy ${opencv_DIRPATH}/x64/mingw/bin/libopencv_imgproc420.dll ${MS_PACK_PATH}
+	        COMMAND ${CMAKE_COMMAND} -E copy ${jpeg_turbo_DIRPATH}/bin/libjpeg-62.dll ${MS_PACK_PATH}
+    	    COMMAND ${CMAKE_COMMAND} -E copy ${sqlite_DIRPATH}/sqlite3.dll ${MS_PACK_PATH}
+        )
+    else()
+	    add_custom_target(add_minddata_lib ALL
+            COMMAND cp ${MS_CCSRC_BUILD_PATH}/dataset/*.so ${MS_PACK_PATH}
+            COMMAND cp ${MS_CCSRC_BUILD_PATH}/mindrecord/*.so ${MS_PACK_PATH}
+            COMMAND cp ${opencv_LIBPATH}/libopencv_core.so.4.2.0 ${MS_LIB_PATH}/libopencv_core.so.4.2
+            COMMAND cp ${opencv_LIBPATH}/libopencv_imgcodecs.so.4.2.0 ${MS_LIB_PATH}/libopencv_imgcodecs.so.4.2
+            COMMAND cp ${opencv_LIBPATH}/libopencv_imgproc.so.4.2.0 ${MS_LIB_PATH}/libopencv_imgproc.so.4.2
+        )
+    endif()
     add_dependencies(add_minddata_lib add_ms_lib)
     add_dependencies(add_minddata_lib _c_mindrecord)
     add_dependencies(add_minddata_lib _c_dataengine)
@@ -579,7 +638,12 @@ if (USE_GLOG)
     target_link_libraries(_c_expression PRIVATE mindspore::glog)
     if (CMAKE_SYSTEM_NAME MATCHES "Darwin")
         add_custom_target(add_glog_lib ALL COMMAND cp ${glog_LIBPATH}/libglog*.dylib ${MS_LIB_PATH})
+    elseif (CMAKE_SYSTEM_NAME MATCHES "Windows")
+        add_custom_target(add_glog_lib ALL
+	        COMMAND ${CMAKE_COMMAND} -E copy ${glog_LIBPATH}/../bin/libglog.dll ${MS_PACK_PATH}
+            )
     else ()
         add_custom_target(add_glog_lib ALL COMMAND cp ${glog_LIBPATH}/libglog*.so.0 ${MS_LIB_PATH})
     endif ()
+    add_dependencies(add_glog_lib add_ms_lib)
 endif()
