@@ -2,7 +2,6 @@
 @title mindspore_build
  
 SET BASEPATH=%CD%
- 
 IF NOT EXIST %BASEPATH%/build (
          md "build"
          )
