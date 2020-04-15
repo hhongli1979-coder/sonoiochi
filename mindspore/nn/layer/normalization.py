@@ -23,12 +23,13 @@ import mindspore.context as context
 from mindspore._extends import cell_attr_register
 from mindspore.communication.management import get_local_rank_size, get_rank
 from mindspore.communication import management
+from mindspore._checkparam import check_int_positive
 from ..cell import Cell
 
 class _GlobalBNHelper(Cell):
     def __init__(self, group):
         super(_GlobalBNHelper,self).__init__()
-        self.group = group
+        self.group = check_int_positive(group)
         self.reduce = P.AllReduce(P.ReduceOp.SUM, group=self.group).add_prim_attr('fusion', 1)
     def construct(self, x):
         x = self.reduce(x)
@@ -107,9 +108,9 @@ class _BatchNorm(Cell):
         raise NotImplementedError
     def list_group(self, world_rank, group_size):
         if group_size > get_local_rank_size():
-            raise ValueError("group size is maximum than local rank size, group size is {}, local_rank_size is {}".format(group_size, get_local_rank_size()))
+            raise ValueError("group size can not be greater than local rank size, group size is {}, local_rank_size is {}".format(group_size, get_local_rank_size()))
         if len(world_rank) % group_size != 0:
-            raise ValueError("Please make your group size correct.")
+            raise ValueError("please make your group size correct.")
         world_rank_list = zip(*(iter(world_rank),) *group_size)
         group_list = [list(i) for i in world_rank_list]
         return group_list
@@ -272,7 +273,7 @@ class BatchNorm2d(_BatchNorm):
             pass
 class GlobalBatchNorm(_BatchNorm):
     r"""
-    Batch normalization layer over a 4D input.
+    Global normalization layer over a 4D input.
 
     Batch Normalization is widely used in convolutional networks. This layer
     applies Batch Normalization over a 4D input (a mini-batch of 2D inputs with
