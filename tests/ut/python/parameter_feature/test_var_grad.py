@@ -22,7 +22,7 @@ from mindspore.common.api import _executor
 from mindspore.common.parameter import ParameterTuple
 from mindspore.common import dtype as mstype
 
-context.set_context(mode=context.GRAPH_MODE)
+context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
 
 def test_net_vargs_expand():
     class AddNet(Cell):
@@ -53,6 +53,33 @@ class SecondNet(Cell):
     def construct(self, *args):
         res = args[0] + args[1]
         return res + self.b2
+class Bprop(Cell):
+    def __init__(self, func, wrt_params, params, grad_op, sens=None):
+        super(Bprop, self).__init__(auto_prefix=False)
+        self.func = func
+        self.wrt_params = wrt_params
+        self.params = None
+        if self.wrt_params and params:
+            self.params = ParameterTuple(params)
+        self.grad = grad_op
+        self.with_sens = False
+        self.sens = sens
+        if sens:
+            self.sens = Tensor(sens, dtype=mstype.float32)
+            self.with_sens = True
+
+    def construct(self, *inputs):
+        # pylint: disable=no-else-return
+        if self.wrt_params:
+            if self.with_sens:
+                return self.grad(self.func, self.params)(*inputs, self.sens)
+            else:
+                return self.grad(self.func, self.params)(*inputs)
+        elif self.with_sens:
+            return self.grad(self.func)(*inputs, self.sens)
+        else:
+            return self.grad(self.func)(*inputs)
+
 def test_all_var_args_grad_with_sens():
     """"test grad_by_list_with_sens with all var args input"""
     class GradNet(Cell):
@@ -185,3 +212,63 @@ def test_var_args_positional():
     net = VarNet(SecondNet())
     grad_net = GradNet(net)
     out = grad_net(x, y)
+
+    
+def test_grad_within_if_else():
+    class GradNet(Cell):
+        def __init__(self, net):
+            super(GradNet, self).__init__()
+            self.weights = ParameterTuple(net.trainable_params())
+            self.net = net
+            grad_op = C.GradOperation(name='grad', get_all=False, get_by_list=True, sens_param=True, gen_forward_graph=False)
+            self.grad = Bprop(self.net, True, self.weights, grad_op, 1.0)
+        def construct(self, *inputs):
+            return self.grad(*inputs)
+    x = Tensor(np.ones([3, 4, 5]), dtype=mstype.float32)
+    y = Tensor(np.ones([3, 4, 5]), dtype=mstype.float32)
+    sens = Tensor(1.0, dtype=mstype.float32)
+    net = VarNet(SecondNet())
+    grad_net = GradNet(net)
+    out = grad_net(x, y)
+    print("test_grad_var_args_with_sens out=", out)
+
+def test_grad_for_concat():
+    class GradNet(Cell):
+        def __init__(self, net):
+            super(GradNet, self).__init__()
+            self.weights = ParameterTuple(net.trainable_params())
+            self.net = net
+            grad_op = C.GradOperation(name='grad', get_all=True, get_by_list=False, sens_param=True, gen_forward_graph=False)
+            self.grad = Bprop(self.net, False, self.weights, grad_op)
+        def construct(self, *inputs):
+            return self.grad(*inputs)
+
+    class Concat(Cell):
+        def __init__(self, axis):
+            super().__init__()
+            self.concat = P.Concat(axis=axis)
+
+        def construct(self, *input1):
+            return self.concat(input1)
+    class ConcatFactory:
+        def __init__(self, input_shape, axis, dtype=np.float32):
+            super(ConcatFactory, self).__init__()
+            self.inputs_np = []
+            for s in input_shape:
+                self.inputs_np.append(np.random.randn(*s).astype(dtype))
+            self.axis = axis
+            self.out_numpy = np.concatenate(self.inputs_np, axis=self.axis)
+            self.out_grad_np = self.out_numpy
+
+        def grad_mindspore_impl(self):
+            inputs = []
+            for i in self.inputs_np:
+                inputs.append(Tensor(i))
+            net = Concat(axis=self.axis)
+            grad_net = GradNet(net)
+            grad_net.set_train()
+            input_grad = grad_net(*inputs, Tensor(self.out_grad_np))
+        def grad_cmp(self):
+            input_grad_mindspore = self.grad_mindspore_impl()
+    fact = ConcatFactory(input_shape=((2, 184320, 1), (2, 46080, 1), (2, 11520, 1), (2, 2880, 1), (2, 720, 1)), axis=1)
+    fact.grad_cmp()
