@@ -20,7 +20,7 @@ from mindspore.common.initializer import initializer
 from mindspore.common.tensor import Tensor
 import mindspore.common.dtype as DT
 import mindspore.context as context
-from mindspore._checkparam import  check_int_positive
+from mindspore._checkparam import  check_int_positive, check_bool,check_type,check_tensor_supported_type
 from mindspore._extends import cell_attr_register
 from ..cell import Cell
 
@@ -326,18 +326,19 @@ class GroupNorm(Cell):
         self.num_channels = check_int_positive(num_channels)
         if num_channels % num_groups != 0:
             raise ValueError("num_channels should be divided by num_groups")
-        self.eps = Tensor(eps,DT.float32)
+        self.eps = Tensor(check_type('eps', eps, (float,)),DT.float32)
+        self.affine = check_bool(affine)
 
-        if affine:
+        if self.affine:
             self.gamma = Parameter(initializer('ones',[num_channels, 1, 1], DT.float32), name='gamma')
             self.beta = Parameter(initializer('zeros', [num_channels, 1, 1], DT.float32), name='beta')
         else:
             self.gamma = initializer('ones', [num_channels, 1, 1], DT.float32)
             self.beta = initializer('zeros', [num_channels, 1, 1], DT.float32)
-        self.shape = P.Shape()
-        self.reshape = P.Reshape()
+        self.shape = F.shape
+        self.reshape = F.reshape
         self.reduce_mean = P.ReduceMean(keep_dims=True)
-        self.square = P.Square()
+        self.square = F.square
         self.reduce_sum = P.ReduceSum(keep_dims=True)
         self.sqrt = P.Sqrt()
 
@@ -345,7 +346,7 @@ class GroupNorm(Cell):
         batch,channel,height,width = self.shape(x)
         x = self.reshape(x,(batch, self.num_groups,channel*height*width/self.num_groups))
         mean = self.reduce_mean(x, 2)
-        var = self.reduce_sum(self.square(x - mean), 2) / F.cast(F.scalar_to_array(channel * height * width / self.num_groups - 1), DT.float32)
+        var = self.reduce_sum(self.square(x - mean), 2) / (channel * height * width / self.num_groups - 1)
         std = self.sqrt(var + self.eps)
         x = (x - mean) / std
         x = self.reshape(x, (batch, channel, height, width))
