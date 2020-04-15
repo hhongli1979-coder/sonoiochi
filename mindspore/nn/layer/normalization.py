@@ -20,6 +20,7 @@ from mindspore.common.initializer import initializer
 from mindspore.common.tensor import Tensor
 import mindspore.common.dtype as DT
 import mindspore.context as context
+from mindspore._checkparam import  check_int_positive
 from mindspore._extends import cell_attr_register
 from ..cell import Cell
 
@@ -298,20 +299,20 @@ class GroupNorm(Cell):
     Group normalization is widely used in recurrent neural networks. It applies
     normalization over a mini-batch of inputs for each single training case as described
     in the paper `Group Normalization <https://arxiv.org/pdf/1803.08494.pdf>`_. Group normalization
-    divides the channels into groups and channels within each group the mean and variance for normalization,
-    and it perform very stable over a wide range of batch size. It can be described using the following formula.
+    divides the channels into groups and computes within each group the mean and variance for normalization,
+    and it performs very stable over a wide range of batch size. It can be described using the following formula.
 
     .. math::
         y = \frac{x - \mathrm{E}[x]}{\sqrt{\mathrm{Var}[x] + \epsilon}} * \gamma + \beta
 
     Args:
-        num_groups (int): The number of groups to be divided along the channel dimension
+        num_groups (int): The number of groups to be divided along the channel dimension.
         num_channels (int): The number of channels per group.
         eps (float): A value added to the denominator for numerical stability. Default: 1e-5.
-        affine (bool): A bool value, this layer will has learnable affine parameters when set to true. Default: True
+        affine (bool): A bool value, this layer will has learnable affine parameters when set to true. Default: True.
 
     Inputs:
-        - **input_x** (Tensor) - The input feature with shape [N, C, H, W]
+        - **input_x** (Tensor) - The input feature with shape [N, C, H, W].
 
     Outputs:
         Tensor, the normalized and scaled offset tensor, has the same shape and data type as the `input_x`.
@@ -323,8 +324,8 @@ class GroupNorm(Cell):
     """
     def __init__(self, num_groups, num_channels, eps=1e-05, affine=True):
         super(GroupNorm, self).__init__()
-        self.num_groups = num_groups
-        self.num_channels = num_channels
+        self.num_groups = check_int_positive(num_groups)
+        self.num_channels = check_int_positive(num_channels)
         if num_channels % num_groups != 0:
             raise ValueError("num_channels should be divided by num_groups")
         self.eps = Tensor(eps,DT.float32)
@@ -347,8 +348,8 @@ class GroupNorm(Cell):
         x = self.reshape(x,(batch, self.num_groups,channel*height*width/self.num_groups))
         mean = self.reduce_mean(x, 2)
         var = self.reduce_sum(self.square(x - mean), 2) / F.cast(F.scalar_to_array(channel * height * width / self.num_groups - 1), DT.float32)
-        std = self.sqrt(var)
-        x = (x - mean) / (std + self.eps)
+        std = self.sqrt(var + self.eps)
+        x = (x - mean) / std
         x = self.reshape(x, (batch, channel, height, width))
         output = x * self.gamma + self.beta
         return output
