@@ -82,7 +82,6 @@ def test_parameter_init_illegal():
         Parameter(data_bool, name=data_str)
     with pytest.raises(ValueError):
         Parameter(data_str, name=data_str)
-    Parameter(data_list, name=data_str)
     with pytest.raises(ValueError):
         Parameter(data_tuple, name=data_str)
 

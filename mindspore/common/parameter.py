@@ -168,11 +168,14 @@ class Parameter:
         return self.default_input / other
 
     def set_parameter_data(self, data):
+        """Set `default_input` of current `Parameter`."""
         if isinstance(data, (Tensor, list, int, float,
-                             np.float16, np.float32, np.int32, np.int16, np.ndarray)) and not isinstance(data, bool):
+                             np.float16, np.float32, np.int32, np.int16, np.ndarray)):
             if isinstance(data, Tensor):
                 # make a copy of Tensor to init the parameter
                 data = Tensor(data.asnumpy().copy())
+            else:
+                data = Tensor(data)
             self.default_input = data
         else:
             raise ValueError("Parameter data must be tensor or number.")

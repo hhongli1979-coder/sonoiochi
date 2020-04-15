@@ -14,10 +14,10 @@
 # ============================================================================
 """optimizer"""
 from typing import Iterable
-
 import numpy as np
 
 import mindspore
+import mindspore.common.dtype as mstype
 from mindspore.ops import functional as F, composite as C, operations as P
 from mindspore.nn.cell import Cell
 from mindspore.common.parameter import Parameter, ParameterTuple
@@ -64,6 +64,7 @@ class Optimizer(Cell):
             self.assignadd = None
             self.global_step = None
             validator.check_number_range("learning rate", learning_rate, 0.0, float("inf"), Rel.INC_LEFT)
+            learning_rate = Tensor(learning_rate, mstype.float32)
         else:
             self.dynamic_lr = True
             self.gather = P.GatherV2()
