@@ -318,7 +318,6 @@ class GlobalBatchNorm(_BatchNorm):
         >>> input = Tensor(np.random.randint(0, 255, [1, 3, 224, 224]), mindspore.float32)
         >>> net(input)
     """
-    def
 
 class LayerNorm(Cell):
     r"""
