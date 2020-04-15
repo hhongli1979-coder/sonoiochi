@@ -29,7 +29,7 @@ from ..cell import Cell
 class _GlobalBNHelper(Cell):
     def __init__(self, group):
         super(_GlobalBNHelper,self).__init__()
-        self.group = check_int_positive(group)
+        self.group = group
         self.reduce = P.AllReduce(P.ReduceOp.SUM, group=self.group).add_prim_attr('fusion', 1)
     def construct(self, x):
         x = self.reduce(x)
@@ -67,7 +67,7 @@ class _BatchNorm(Cell):
             gamma_init, num_features), name="gamma", requires_grad=affine)
         self.beta = Parameter(initializer(
             beta_init, num_features), name="beta", requires_grad=affine)
-        self.group = group
+        self.group = check_int_positive(group)
         self.rank_id = get_rank()
         self.rank_size = get_local_rank_size()
         self.device_list = [i for i in range(0, self.rank_size)]
