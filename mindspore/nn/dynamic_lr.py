@@ -28,7 +28,7 @@ def piecewise_constant_lr(milestone, learning_rates):
     `milestone`. Let the output learning rate be `y`.
 
     .. math::
-        y[i] = x_t for i \in [M_{t-1}, M_t)
+        y[i] = x_t,\ for\ i \in [M_{t-1}, M_t)
 
     Args:
         milestone (list[int]): A list of milestone. This list is a monotone increasing list.
@@ -298,3 +298,6 @@ def polynomial_decay_lr(learning_rate, end_learning_rate, total_step, step_per_e
         decay_epoch, tmp_epoch = function(decay_epoch, current_epoch)
         lr.append(delta * (1 - tmp_epoch / decay_epoch) ** power + end_learning_rate)
     return lr
+
+__all__ = ['piecewise_constant_lr', 'exponential_decay_lr', 'natural_exp_decay_lr',
+           'inverse_decay_lr', 'cosine_decay_lr', 'polynomial_decay_lr']
