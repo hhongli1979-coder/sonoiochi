@@ -23,6 +23,10 @@ from mindspore._extends import cell_attr_register
 from ..cell import Cell
 
 
+__all__ = ['Softmax', 'LogSoftmax', 'ReLU', 'ReLU6', 'Tanh', 'GELU', 'Sigmoid', 'PReLU', 'get_activation', 'LeakyReLU',
+           'HSwish', 'HSigmoid', 'ELU']
+
+
 class Softmax(Cell):
     r"""
     Softmax activation function.

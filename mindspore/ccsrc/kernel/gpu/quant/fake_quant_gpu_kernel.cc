@@ -144,7 +144,7 @@ bool FakeQuantGpuKernel::Launch(const std::vector<AddressPtr> &inputs, const std
     // calculate the input min and max according by the parameter ema and ema_decay.
     CalMinMax(input, input_min, input_max, quant_num_, ema_decay_, ema_, reinterpret_cast<cudaStream_t>(stream_ptr));
     // control flow for quant_delay
-    if (global_step_ >= quant_delay_) {
+    if (global_step_ > quant_delay_) {
       // real launch
       CalNudge(input_min, input_max, quant_min_, quant_max_, d_nudge_min, d_nudge_max, d_scale,
                reinterpret_cast<cudaStream_t>(stream_ptr));
