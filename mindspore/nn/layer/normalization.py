@@ -20,7 +20,7 @@ from mindspore.common.initializer import initializer
 from mindspore.common.tensor import Tensor
 import mindspore.common.dtype as DT
 import mindspore.context as context
-from mindspore._checkparam import  check_int_positive, check_bool,check_type,check_tensor_supported_type
+from mindspore._checkparam import  check_int_positive, check_bool,check_typename
 from mindspore._extends import cell_attr_register
 from ..cell import Cell
 
@@ -326,7 +326,7 @@ class GroupNorm(Cell):
         self.num_channels = check_int_positive(num_channels)
         if num_channels % num_groups != 0:
             raise ValueError("num_channels should be divided by num_groups")
-        self.eps = Tensor(check_type('eps', eps, (float,)),DT.float32)
+        self.eps = Tensor(check_typename('eps', eps, (float,)),DT.float32)
         self.affine = check_bool(affine)
 
         if self.affine:
