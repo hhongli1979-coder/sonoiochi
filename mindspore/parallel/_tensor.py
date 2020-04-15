@@ -137,7 +137,7 @@ def _chunk_tensor(np_tensor, strategy, depth):
     axis = len(np_tensor.shape) - depth
     if np_tensor.shape[axis] % strategy[0] != 0:
         raise ValueError("np_tensor can not be split by strategy!")
-    ret = list(np.split(np_tensor, strategy[0], axis))
+    ret = np.split(np_tensor, strategy[0], axis)
     if depth == 1:
         return ret
     for ret_ in ret:
