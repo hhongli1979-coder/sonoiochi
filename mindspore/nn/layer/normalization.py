@@ -279,14 +279,13 @@ class BatchNorm2d(_BatchNorm):
 
 class GlobalBatchNorm(_BatchNorm):
     r"""
-    Global normalization layer over a D-dimension input.
+    Global normalization layer over a N-dimension input.
 
     Global Normalization is cross device synchronized batch normalization. Batch Normalization implementation
     only normalize the data within each device. Global normalization will normalize the input within the group.
     It has been described in the paper `Batch Normalization: Accelerating Deep Network Training by
-    Reducing Internal Covariate Shift <https://arxiv.org/abs/1502.03167>`_. It
-    rescales and recenters the feature using a mini-batch of data and
-    the learned parameters which can be described in the following formula.
+    Reducing Internal Covariate Shift <https://arxiv.org/abs/1502.03167>`_. It rescales and recenters the
+    feature using a mini-batch of data and the learned parameters which can be described in the following formula.
 
     .. math::
         y = \frac{x - \mathrm{E}[x]}{\sqrt{\mathrm{Var}[x] + \epsilon}} * \gamma + \beta
