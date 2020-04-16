@@ -419,6 +419,8 @@ class Dataset:
             >>> repeat_and_shuffle = data.repeat(50)
             >>> repeat_and_shuffle = repeat_and_shuffle.shuffle(10)
         """
+        if count == 1:
+            return self
         return RepeatDataset(self, count)
 
     @check_zip_dataset
@@ -499,13 +501,62 @@ class Dataset:
 
         return ProjectDataset(self, columns)
 
+    def apply(self, apply_func):
+        """
+        Apply a function in this dataset.
+
+        The specified apply_func is a function that must take one 'Dataset' as an argument
+        and return a preprogressing 'Dataset'.
+
+        Args:
+            apply_func (function): A function that must take one 'Dataset' as an argument and
+                                   return a preprogressing 'Dataset'.
+
+        Returns:
+            Dataset, applied by the function.
+
+        Examples:
+            >>> import numpy as np
+            >>> import mindspore.dataset as ds
+            >>> # Generate 1d int numpy array from 0 - 6
+            >>> def generator_1d():
+            >>>     for i in range(6):
+            >>>         yield (np.array([i]),)
+            >>> # 1) get all data from dataset
+            >>> data = ds.GeneratorDataset(generator_1d, ["data"])
+            >>> # 2) declare a apply_func function
+            >>> def apply_func(ds):
+            >>>     ds = ds.batch(2)
+            >>>     return ds
+            >>> # 3) use apply to call apply_func
+            >>> data = data.apply(apply_func)
+            >>> for item in data.create_dict_iterator():
+            >>>     print(item["data"])
+
+        Raises:
+            TypeError: If apply_func is not a function.
+            TypeError: If apply_func doesn't return a Dataset.
+        """
+
+        if not hasattr(apply_func, '__call__'):
+            raise TypeError("apply_func must be a function.")
+
+        dataset = apply_func(self)
+        if not isinstance(dataset, Dataset):
+            raise TypeError("apply_func must return a dataset.")
+        return dataset
+
     def device_que(self, prefetch_size=None):
         """
-        Returns a transferredDataset that transfer data through tdt.
+        Returns a transferredDataset that transfer data through device.
 
         Args:
             prefetch_size (int, optional): prefetch number of records ahead of the
                 user's request (default=None).
+
+        Note:
+            If device is Ascend, features of data will be transferred one by one. The limitation
+            of data transferation per time is 256M.
 
         Return:
             TransferDataset, dataset for transferring.
@@ -518,6 +569,10 @@ class Dataset:
 
         Args:
             num_batch (int, optional): limit the number of batch to be sent to device (default=None).
+
+        Note:
+            If device is Ascend, features of data will be transferred one by one. The limitation
+            of data transferation per time is 256M.
 
         Returns:
             TransferDataset, dataset for transferring.
@@ -782,7 +837,7 @@ class Dataset:
         """
         if self.input:
             return self.input[0].get_class_indexing()
-        return None
+        raise NotImplementedError("Dataset {} has not supported api get_class_indexing yet.".format(type(self)))
 
     def reset(self):
         """Reset the dataset for next epoch"""
@@ -2417,47 +2472,53 @@ class Schema:
         Parse the columns and add it to self.
 
         Args:
-            columns (dict or list[str]): names of columns.
+            columns (dict or list[dict]): dataset attribution information, decoded from schema file.
+            if list: columns element must be dict, 'name' and 'type' must be in keys, 'shape' optional.
+            if dict: columns.keys() as name, element in columns.values() is dict, and 'type' inside, 'shape' optional.
+              example 1)
+                [{'name': 'image', 'type': 'int8', 'shape': [3, 3]},
+                 {'name': 'label', 'type': 'int8', 'shape': [1]}]
+              example 2)
+                {'image': {'shape': [3, 3], 'type': 'int8'}, 'label': {'shape': [1], 'type': 'int8'}}
 
         Raises:
-            RuntimeError: If failed to parse schema file.
-            RuntimeError: If unknown items in schema file.
+            RuntimeError: If failed to parse columns.
+            RuntimeError: If unknown items in columns.
             RuntimeError: If column's name field is missing.
             RuntimeError: If column's type field is missing.
         """
-        if columns is None:
-            raise TypeError("Expected non-empty dict or string list.")
         self.columns = []
-        for col in columns:
-            name = None
-            shape = None
-            data_type = None
-            col_details = None
-            if isinstance(columns, list):
-                col_details = col
-                if "name" in col:
-                    name = col["name"]
-            elif isinstance(columns, dict):
-                col_details = columns[col]
-                name = col
-            else:
-                raise RuntimeError("Error parsing the schema file")
-
-            for k, v in col_details.items():
-                if k == "shape":
-                    shape = v
-                elif k == "type":
-                    data_type = v
-                elif k in ("t_impl", "rank"):
-                    pass
-                else:
-                    raise RuntimeError("Unknown field %s" % k)
-
-            if name is None:
-                raise RuntimeError("Column's name field is missing.")
-            if data_type is None:
-                raise RuntimeError("Column's type field is missing.")
-            self.add_column(name, data_type, shape)
+        if isinstance(columns, list):
+            for column in columns:
+                try:
+                    name = column.pop("name")
+                except KeyError:
+                    raise RuntimeError("Column's name is missing")
+                try:
+                    de_type = column.pop("type")
+                except KeyError:
+                    raise RuntimeError("Column' type is missing")
+                shape = column.pop("shape", None)
+                column.pop("t_impl", None)
+                column.pop("rank", None)
+                if column:
+                    raise RuntimeError("Unknown field {}".format(",".join(column.keys())))
+                self.add_column(name, de_type, shape)
+        elif isinstance(columns, dict):
+            for key, value in columns.items():
+                name = key
+                try:
+                    de_type = value.pop("type")
+                except KeyError:
+                    raise RuntimeError("Column' type is missing")
+                shape = value.pop("shape", None)
+                value.pop("t_impl", None)
+                value.pop("rank", None)
+                if value:
+                    raise RuntimeError("Unknown field {}".format(",".join(value.keys())))
+                self.add_column(name, de_type, shape)
+        else:
+            raise RuntimeError("columns must be dict or list, columns contain name, type, shape(optional).")
 
     def from_json(self, json_obj):
         """
