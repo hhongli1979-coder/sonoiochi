@@ -67,7 +67,7 @@ class MSPREDICT_API Tensor {
 
   ///\brief Get MindSpore predict tensor.
   ///
-  ///\param[in] Definition of the tensor.
+  ///\param[in] tensordef Definition of the tensor.
   ///
   ///\return Address of MindSpore predict tensor.
   static Tensor *CopyFromTensorDef(const TensorDef &tensordef);
