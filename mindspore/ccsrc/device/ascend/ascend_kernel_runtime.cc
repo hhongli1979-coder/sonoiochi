@@ -261,11 +261,10 @@ bool AscendKernelRuntime::GenTask(const session::KernelGraph *graph) {
   TaskGenerator::GenTasks(anf_node_list, &task_info_list, graph->graph_id());
 
   // Store the task_info_list
-  auto iter = task_map_.find(graph);
-  if (iter != task_map_.end()) {
-    MS_LOG(EXCEPTION) << "graph TaskInfo list already exist";
+  auto ret = task_map_.insert(std::make_pair(graph, task_info_list));
+  if (ret.second == false) {
+    MS_LOG(WARNING) << "task map insert fail, graph TaskInfo already exist";
   }
-  task_map_[graph] = task_info_list;
 
   // Graph may have no compute node, such TensorAddGrad.
   if (task_info_list.empty()) {
