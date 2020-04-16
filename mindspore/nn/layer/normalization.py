@@ -271,14 +271,15 @@ class BatchNorm2d(_BatchNorm):
     def _check_data_dim(self, x):
         if x.dim() != 4:
             pass
+
+
 class GlobalBatchNorm(_BatchNorm):
     r"""
-    Global normalization layer over a 4D input.
+    Global normalization layer over a D-dimension input.
 
-    Batch Normalization is widely used in convolutional networks. This layer
-    applies Batch Normalization over a 4D input (a mini-batch of 2D inputs with
-    additional channel dimension) to avoid internal covariate shift as described
-    in the paper `Batch Normalization: Accelerating Deep Network Training by
+    Global Normalization is cross device synchronized batch normalization. Batch Normalization implementation
+    only normalize the data within each device. Global normalization will normalize the input within the group.
+    It has been described in the paper `Batch Normalization: Accelerating Deep Network Training by
     Reducing Internal Covariate Shift <https://arxiv.org/abs/1502.03167>`_. It
     rescales and recenters the feature using a mini-batch of data and
     the learned parameters which can be described in the following formula.
@@ -314,7 +315,7 @@ class GlobalBatchNorm(_BatchNorm):
         Tensor, the normalized, scaled, offset tensor, of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
 
     Examples:
-        >>> net = nn.BatchNorm2d(num_features=3)
+        >>> net = nn.GlobalBatchNorm(num_features=3, group=4)
         >>> input = Tensor(np.random.randint(0, 255, [1, 3, 224, 224]), mindspore.float32)
         >>> net(input)
     """
@@ -380,6 +381,8 @@ class LayerNorm(Cell):
         self.layer_norm = P.LayerNorm(begin_norm_axis=self.begin_norm_axis, begin_params_axis=self.begin_params_axis)
 
     def construct(self, input_x):
+        if type(input_x) is float:
+            return ValueError("input")
         y, _, _ = self.layer_norm(input_x, self.gamma, self.beta)
         return y
 
