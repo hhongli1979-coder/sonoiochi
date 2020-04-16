@@ -19,7 +19,7 @@ import pytest
 import mindspore.nn as nn
 from mindspore.common.api import _executor
 from mindspore import Tensor, Parameter
-from mindspore.communication.management import get_local_rank_size, init
+from mindspore.communication.management import init
 
 
 def test_bn_pars_valid1():

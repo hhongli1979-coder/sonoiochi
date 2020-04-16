@@ -384,8 +384,6 @@ class LayerNorm(Cell):
         self.layer_norm = P.LayerNorm(begin_norm_axis=self.begin_norm_axis, begin_params_axis=self.begin_params_axis)
 
     def construct(self, input_x):
-        if type(input_x) is float:
-            return ValueError("input")
         y, _, _ = self.layer_norm(input_x, self.gamma, self.beta)
         return y
 
