@@ -27,7 +27,6 @@
 
 namespace mindspore {
 namespace parallel {
-
 #define REGISTER(className)                                                                                  \
   OperatorInfoPtr objectCreator##className(std::string name, Shapes in, Shapes out, PrimitiveAttrs& attrs) { \
     return std::make_shared<className>(name, in, out, attrs);                                                \
@@ -102,6 +101,7 @@ REGISTER(CosInfo);
 REGISTER(ACosInfo);
 REGISTER(LogicalNotInfo);
 REGISTER(L2NormalizeInfo);
+REGISTER(LayerNormInfo);
 REGISTER(ReduceMaxInfo);
 REGISTER(ArgMaxWithValueInfo);
 REGISTER(ArgMinWithValueInfo);
@@ -127,6 +127,7 @@ REGISTER(NegInfo);
 REGISTER(BatchMatMulInfo);
 REGISTER(ExpandDimsInfo);
 REGISTER(SqueezeInfo);
+REGISTER(SigmoidCrossEntropyWithLogitsInfo);
 }  // namespace parallel
 }  // namespace mindspore
 
