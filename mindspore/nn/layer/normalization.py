@@ -18,7 +18,7 @@ from mindspore.ops import functional as F
 from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer
 from mindspore.common.tensor import Tensor
-import mindspore.common.dtype as DT
+import mindspore.common.dtype as mstype
 import mindspore.context as context
 from mindspore._checkparam import  check_int_positive, check_bool,check_typename
 from mindspore._extends import cell_attr_register
@@ -59,7 +59,7 @@ class _BatchNorm(Cell):
 
         if context.get_context("enable_ge"):
             self.is_ge_backend = True
-            self.momentum = Tensor(1.0 - momentum, DT.float32)
+            self.momentum = Tensor(1.0 - momentum, mstype.float32)
             self.bn_train = P.BatchNorm(is_training=True,
                                         epsilon=self.eps)
         else:
@@ -318,9 +318,9 @@ class GroupNorm(Cell):
         Tensor, the normalized and scaled offset tensor, has the same shape and data type as the `input_x`.
 
     Examples:
-        >>> net = nn.GroupNorm(16, 64)
+        >>> goup_norm_op = nn.GroupNorm(16, 64)
         >>> x = Tensor(np.ones([1, 64, 256, 256], np.float32))
-        >>> net(x)
+        >>> goup_norm_op(x)
     """
     def __init__(self, num_groups, num_channels, eps=1e-05, affine=True):
         super(GroupNorm, self).__init__()
@@ -328,15 +328,17 @@ class GroupNorm(Cell):
         self.num_channels = check_int_positive(num_channels)
         if num_channels % num_groups != 0:
             raise ValueError("num_channels should be divided by num_groups")
-        self.eps = Tensor(check_typename('eps', eps, (float,)),DT.float32)
+        self.eps = Tensor(check_typename('eps', eps, (float,)),mstype.float32)
         self.affine = check_bool(affine)
 
+        gamma = initializer('ones', [num_channels, 1, 1], mstype.float32)
+        beta = initializer('zeros', [num_channels, 1, 1], mstype.float32)
         if self.affine:
-            self.gamma = Parameter(initializer('ones',[num_channels, 1, 1], DT.float32), name='gamma')
-            self.beta = Parameter(initializer('zeros', [num_channels, 1, 1], DT.float32), name='beta')
+            self.gamma = Parameter(gamma, name='gamma')
+            self.beta = Parameter(beta, name='beta')
         else:
-            self.gamma = initializer('ones', [num_channels, 1, 1], DT.float32)
-            self.beta = initializer('zeros', [num_channels, 1, 1], DT.float32)
+            self.gamma = gamma
+            self.beta = beta
         self.shape = F.shape
         self.reshape = F.reshape
         self.reduce_mean = P.ReduceMean(keep_dims=True)
