@@ -600,6 +600,11 @@ class Cell:
             cell.add_flags_recursive(**flags)
         return self
 
+    def get_flags(self):
+        if not hasattr(self, "_mindspore_flags"):
+            self._mindspore_flags = {}
+        return self._mindspore_flags
+
     def to_float(self, dst_type):
         """
         Add cast on all inputs of cell and child cells to run with certain float type.
