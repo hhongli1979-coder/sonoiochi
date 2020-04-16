@@ -20,7 +20,7 @@ from mindspore.common.initializer import initializer
 from mindspore.common.tensor import Tensor
 import mindspore.common.dtype as mstype
 import mindspore.context as context
-from mindspore._checkparam import check_int_positive, check_bool, check_typename
+from mindspore._checkparam import check_bool, check_typename
 from mindspore._extends import cell_attr_register
 from mindspore.communication.management import get_local_rank_size, get_rank
 from mindspore.communication import management
@@ -29,7 +29,7 @@ from ..cell import Cell
 
 class _GlobalBNHelper(Cell):
     def __init__(self, group):
-        super(_GlobalBNHelper,self).__init__()
+        super(_GlobalBNHelper, self).__init__()
         self.group = group
         self.reduce = P.AllReduce(P.ReduceOp.SUM, group=self.group).add_prim_attr('fusion', 1)
     def construct(self, x):
@@ -77,8 +77,8 @@ class _BatchNorm(Cell):
         for i in range(self.rank_list_idx):
             if self.rank_id in self.rank_list[i] and self.group != 1:
                 self.is_global = True
-                management.create_group('group'+str(i), self.rank_list[i])
-                self.all_reduce = _GlobalBNHelper('group'+str(i))
+                management.create_group('group' + str(i), self.rank_list[i])
+                self.all_reduce = _GlobalBNHelper('group' + str(i))
         self.shape = P.Shape()
         self.reduce_mean = P.ReduceMean()
         self.square = P.Square()
@@ -107,6 +107,7 @@ class _BatchNorm(Cell):
 
     def _check_data_dim(self, x):
         raise NotImplementedError
+
     def list_group(self, world_rank, group_size):
         if group_size > get_local_rank_size():
             raise ValueError("group size can not be greater than local rank size, group size is {}, local_rank_size is {}".format(group_size, get_local_rank_size()))
@@ -292,7 +293,7 @@ class GlobalBatchNorm(_BatchNorm):
 
     Args:
         num_features (int): `C` from an expected input of size (N, C, H, W).
-        group (int): The number of device in each group
+        group (int): The number of device in each group.
         eps (float): A value added to the denominator for numerical stability. Default: 1e-5.
         momentum (float): A floating hyperparameter of the momentum for the
             running_mean and running_var computation. Default: 0.9.
@@ -318,9 +319,9 @@ class GlobalBatchNorm(_BatchNorm):
         Tensor, the normalized, scaled, offset tensor, of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
 
     Examples:
-        >>> net = nn.GlobalBatchNorm(num_features=3, group=4)
+        >>> global_bn_op = nn.GlobalBatchNorm(num_features=3, group=4)
         >>> input = Tensor(np.random.randint(0, 255, [1, 3, 224, 224]), mindspore.float32)
-        >>> net(input)
+        >>> global_bn_op(input)
     """
 
 class LayerNorm(Cell):
