@@ -64,6 +64,9 @@ endif()
 
 if (ENABLE_GPU)
     set(ENABLE_GPUQUE ON)
+endif()
+
+if (ENABLE_MPI)
     add_compile_definitions(ENABLE_GPU_COLLECTIVE)
 endif()
 
