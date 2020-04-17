@@ -2141,7 +2141,7 @@ bool StepParallel(const FuncGraphPtr& root, const opt::OptimizerPtr& optimizer) 
   bool changes = false;
   // control whether use model_parallel mode
   if (((parallel_mode != AUTO_PARALLEL) && (parallel_mode != SEMI_AUTO_PARALLEL)) ||
-      (root->has_flag(SEMI_AUTO_PARALLEL_RUN_ONCE_ONLY))) {
+      (root->get_bool_flag(SEMI_AUTO_PARALLEL_RUN_ONCE_ONLY))) {
     return changes;
   }
 
@@ -2201,7 +2201,7 @@ bool StepParallel(const FuncGraphPtr& root, const opt::OptimizerPtr& optimizer) 
   DumpGraph(root, std::string(STEP_PARALLEL_END));
 
   // step parallel only run once
-  root->flags()[SEMI_AUTO_PARALLEL_RUN_ONCE_ONLY] = true;
+  root->set_flags(SEMI_AUTO_PARALLEL_RUN_ONCE_ONLY, true);
   res->results()[pipeline::kStepParallelGraph] = root;
 
   (void)gettimeofday(&end_time, nullptr);

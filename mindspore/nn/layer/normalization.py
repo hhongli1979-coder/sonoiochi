@@ -21,8 +21,8 @@ from mindspore.common.tensor import Tensor
 import mindspore.common.dtype as DT
 import mindspore.context as context
 from mindspore._extends import cell_attr_register
-from ..cell import Cell
-
+from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
+from ..cell import Cell, Composite
 
 class _BatchNorm(Cell):
     """Batch Normalization base class."""

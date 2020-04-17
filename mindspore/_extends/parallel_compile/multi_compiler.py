@@ -32,12 +32,24 @@ def _compiletask(platform, *jsons):
 
         """
     if platform == "AKG":
-        p = __import__("akg", globals(), locals(), ['ms'], 0)
-        func = getattr(p.ms, "compilewithjson")
+        ENV_AKG_PYTHONPATH = os.environ.get("AKG_PYTHONPATH")
+        if ENV_AKG_PYTHONPATH is None:
+            raise ValueError("Environment variable AKG_PYTHONPATH is not set")
+        ENV_PYTHONPATH = os.environ.get("PYTHONPATH")
+        if ENV_PYTHONPATH is None:
+            raise ValueError("Environment variable PYTHONPATH is not set")
+        WHOLE_PYTHONPATH = ENV_AKG_PYTHONPATH + ":" + ENV_PYTHONPATH
+        KCAIR_LD_LIBRARY_PATH = os.environ.get("KCAIR_LD_LIBRARY_PATH")
+        if KCAIR_LD_LIBRARY_PATH is None:
+            raise ValueError("Environment variable KCAIR_LD_LIBRARY_PATH is not set")
+        WHOLE_PATH=os.environ.get("PATH")
+
+        akg_compiler = os.path.join(os.path.split(os.path.realpath(__file__))[0], "tbe_compiler", "akg_compiler.py")
+        akg_env = {"PYTHONPATH": WHOLE_PYTHONPATH, "LD_LIBRARY_PATH": KCAIR_LD_LIBRARY_PATH, "PATH": WHOLE_PATH}
         for json_item in jsons:
-            res = func(json_item)
-            if not res:
-                raise ValueError("Compile error")
+            res = subprocess.run([sys.executable, akg_compiler, json_item], text=True, env=akg_env)
+            if res.returncode != 0:
+                raise ValueError("Akg Compile error")
     if platform == "TBE":
         tbe_compiler = os.path.join(os.path.split(os.path.realpath(__file__))[0], "tbe_compiler", "compiler.py")
         for json_item in jsons:

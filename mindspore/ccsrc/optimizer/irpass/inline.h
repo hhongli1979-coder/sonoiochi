@@ -39,7 +39,7 @@ class ReplaceApplicator : public AnfVisitor {
     }
 
     auto fg = GetValueNode<FuncGraphPtr>(node);
-    if (fg->has_flag(FUNC_GRAPH_FLAG_DEFER_INLINE)) {
+    if (fg->get_bool_flag(FUNC_GRAPH_FLAG_DEFER_INLINE)) {
       return nullptr;
     }
 
@@ -90,19 +90,11 @@ bool IsUniqueUse(const FuncGraphPtr &fg, AnfNodePtr) {
 
 bool IsInside(FuncGraphPtr, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node->func_graph());
-  auto &flags = node->func_graph()->flags();
-  if (flags.find("inline_inside") != flags.end()) {
-    return flags["inline_inside"];
-  }
-  return false;
+  return node->func_graph()->get_bool_flag("inline_inside");
 }
 
 bool IsCore(const FuncGraphPtr &fg, AnfNodePtr) {
-  auto &flags = fg->flags();
-  if (flags.find("core") != flags.end()) {
-    return flags["core"];
-  }
-  return false;
+  return fg->get_bool_flag("core");
 }
 
 bool NoCriterion(FuncGraphPtr, AnfNodePtr) { return true; }
@@ -124,8 +116,24 @@ class InlinerBase : public AnfVisitor {
 
     // G
     auto fg = GetValueNode<FuncGraphPtr>(inputs[0]);
-    if (fg->has_flag(FUNC_GRAPH_FLAG_DEFER_INLINE)) {
+    if (fg->get_bool_flag(FUNC_GRAPH_FLAG_DEFER_INLINE)) {
       return nullptr;
+    }
+    // Do not inline composite op to Cell.
+    if (fg->has_flag(FUNC_GRAPH_FLAG_COMPOSITE) &&
+        !node->func_graph()->has_flag(FUNC_GRAPH_FLAG_COMPOSITE)) {
+      auto &nodes = fg->nodes();
+      size_t cnode_count = 0;
+      for (auto &node : nodes) {
+        if (node->isa<CNode>()) {
+          cnode_count++;
+        }
+      }
+
+      // If the composite op only contains a return node, we make it inlined.
+      if (cnode_count > 1) {
+        return nullptr;
+      }
     }
 
     Reset();

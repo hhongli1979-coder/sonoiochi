@@ -38,6 +38,7 @@ from mindspore.ops.op_info_register import op_info_register
             "format": [
                 "DefaultFormat", "FracZ", "C1HWNCoC0", "NC1HWC0"
             ],
+            "param_type": "required",
             "name": "x1",
             "need_compile": false,
             "param_type": "required",
@@ -51,6 +52,7 @@ from mindspore.ops.op_info_register import op_info_register
             "format": [
                 "DefaultFormat", "FracZ", "C1HWNCoC0", "NC1HWC0"
             ],
+            "param_type": "required",
             "name": "x2",
             "need_compile": false,
             "param_type": "required",

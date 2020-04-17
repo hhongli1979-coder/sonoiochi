@@ -32,11 +32,18 @@ namespace mindspore {
 namespace kernel {
 class AkgKernelBuild {
  public:
-  AkgKernelBuild() = default;
+  AkgKernelBuild() {
+    input_tensor_idx_ = {};
+    output_tensor_idx_ = 0;
+  }
+
   ~AkgKernelBuild() = default;
 
   KernelPackPtr BuildByJson(const AnfNodePtr &anf_node, std::vector<size_t> *const input_size,
                             std::vector<size_t> *const output_size);
+  KernelPackPtr FuseByJson(const std::vector<AnfNodePtr> &anf_nodes, const std::vector<AnfNodePtr> &input_list,
+                           const std::vector<AnfNodePtr> &output_list, std::vector<size_t> *const input_size,
+                           std::vector<size_t> *const output_size);
 
  private:
   bool CreateInputDescJson(const AnfNodePtr &anf_node, nlohmann::json *const inputs_json);
@@ -48,10 +55,14 @@ class AkgKernelBuild {
   KernelPackPtr OpBuild(const std::string &node_json, const AnfNodePtr &anf_node);
 
   int GetOpCntInc();
+  size_t GetInputTensorIdxInc(const AnfNodePtr &anf_node, size_t input_idx);
+  size_t GetOutputTensorIdxInc();
   std::string GetProcessor(const AnfNodePtr &anf_node);
   static int op_cnt_;
   // lock for variable fusionOpCnt in singleton mode
   static std::mutex op_cnt_mtx_;
+  std::unordered_map<AnfNodePtr, size_t> input_tensor_idx_;
+  size_t output_tensor_idx_;
   std::string json_name_;
   std::string json_info_;
 };

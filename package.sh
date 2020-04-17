@@ -83,6 +83,13 @@ if [[ "X$2" = "Xgpu" ]]; then
         cp -rf "${BUILD_PATH}/mindspore/incubator-tvm/topi/python/topi" "${PACKAGE_PATH}/akg"
         cp -rf "${BUILD_PATH}/mindspore/incubator-tvm/python/tvm" "${PACKAGE_PATH}/akg"
     fi
+elif [[ "X$2" = "Xascend" && "X$3" = "Xakg" ]]; then
+    cp -rf "${BASEPATH}/akg_standalone/mindspore/akg" "${PACKAGE_PATH}"
+    tvm_dir="${BUILD_PATH}/mindspore/akg_standalone/mindspore/ccsrc/autodiff/incubator-tvm"
+    if [[ -d "${tvm_dir}" ]]; then
+        cp -rf "${tvm_dir}/topi/python/topi" "${PACKAGE_PATH}/akg"
+        cp -rf "${tvm_dir}/python/tvm" "${PACKAGE_PATH}/akg"
+    fi
 fi
 
 # move dataset

@@ -29,8 +29,10 @@ import mindspore.dataset.transforms.c_transforms as C
 import mindspore.dataset.transforms.vision.c_transforms as vision
 from mindspore.communication.management import init
 from mindspore.parallel._auto_parallel_context import auto_parallel_context
+from mindspore.train.callback import Callback
 from resnet import resnet50
 import random
+import time
 random.seed(1)
 np.random.seed(1)
 ds.config.set_seed(1)
@@ -56,17 +58,44 @@ context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 context.set_context(enable_task_sink=True, device_id=device_id)
 context.set_context(enable_loop_sink=True)
 context.set_context(enable_mem_reuse=True)
+context.set_context(enable_ir_fusion=False)
+
+
+class TimeMonitor(Callback):
+    def __init__(self, data_size):
+        super(TimeMonitor, self).__init__()
+        self.data_size = data_size
+        self.step_time_cost = []
+        self.epoch_time_cost = []
+        self.per_step_time = []
+
+    def epoch_begin(self, run_context):
+        self.epoch_time = time.time()
+
+    def epoch_end(self, run_context):
+        epoch_mseconds = (time.time() - self.epoch_time) * 1000
+        per_step_mseconds = epoch_mseconds / self.data_size
+        self.epoch_time_cost.append(epoch_mseconds)
+        self.per_step_time.append(per_step_mseconds)
+        print("epoch time: {0}, per step time: {1}".format(epoch_mseconds, per_step_mseconds))
+
+    def step_begin(self, run_context):
+        self.step_time = time.time()
+
+    def step_end(self, run_context):
+        step_mseconds = (time.time() - self.step_time) * 1000
+        self.step_time_cost.append(step_mseconds)
 
 def create_dataset(repeat_num=1, training=True):
     data_dir = data_home + "/cifar-10-batches-bin"
     if not training:
         data_dir = data_home + "/cifar-10-verify-bin"
-    data_set = ds.Cifar10Dataset(data_dir)
+    data_set = ds.Cifar10Dataset(data_dir, num_samples=32)
 
     if args_opt.run_distribute:
         rank_id=int(os.getenv('RANK_ID'))
         rank_size=int(os.getenv('RANK_SIZE'))
-        data_set = ds.Cifar10Dataset(data_dir, num_shards=rank_size, shard_id=rank_id)
+        data_set = ds.Cifar10Dataset(data_dir, num_shards=rank_size, shard_id=rank_id, num_samples=32)
 
     resize_height = 224
     resize_width = 224
@@ -144,8 +173,9 @@ if __name__ == '__main__':
         batch_num = dataset.get_dataset_size()
         config_ck = CheckpointConfig(save_checkpoint_steps=batch_num * 5, keep_checkpoint_max=10)
         ckpoint_cb = ModelCheckpoint(prefix="train_resnet_cifar10", directory="./", config=config_ck)
+        time_cb = TimeMonitor(data_size = batch_num)
         loss_cb = LossMonitor()
-        model.train(epoch_size, dataset, callbacks=[ckpoint_cb, loss_cb])
+        model.train(epoch_size, dataset, callbacks=[ckpoint_cb, loss_cb, time_cb])
 
     if args_opt.do_eval:
         if args_opt.checkpoint_path:

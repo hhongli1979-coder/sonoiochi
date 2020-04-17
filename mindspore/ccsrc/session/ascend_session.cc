@@ -31,6 +31,7 @@
 #include "ir/scalar.h"
 #include "debug/anf_ir_dump.h"
 #include "debug/anf_ir_utils.h"
+#include "debug/draw.h"
 #include "common/utils.h"
 #include "pre_activate/common/helper.h"
 #include "device/kernel_runtime_manager.h"
@@ -41,7 +42,20 @@ namespace mindspore {
 namespace session {
 const size_t kInvalidIndex = SIZE_MAX;
 namespace {
-void DumpGraphExeOrder(const std::vector<CNodePtr> &execution_order) {
+auto constexpr kKernelGraphDir = "./kernel_graphs/";
+void DrawSubgraphs(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
+  for (const auto &cnode : kernel_graph->execution_order()) {
+    MS_EXCEPTION_IF_NULL(cnode);
+    if (IsValueNode<FuncGraph>(cnode->input(kAnfPrimitiveIndex))) {
+      auto func_graph = GetValueNode<FuncGraphPtr>(cnode->input(kAnfPrimitiveIndex));
+      MS_EXCEPTION_IF_NULL(func_graph);
+      std::string path = kKernelGraphDir + func_graph->ToString() + ".dot";
+      draw::Draw(path, func_graph);
+    }
+  }
+}
+
+void DumpGraphExeOrder(const std::vector<CNodePtr> &execution_order, const std::string &tag = "") {
   MS_LOG(INFO) << "Dump execution_order size " << execution_order.size();
   MS_LOG(INFO) << "[index][stream_label][graph_id][node string]";
   int i = 0;
@@ -53,6 +67,24 @@ void DumpGraphExeOrder(const std::vector<CNodePtr> &execution_order) {
                  << "[" << cnode->DebugString() << "]";
     i++;
   }
+
+  std::stringstream buf;
+  buf << "================== execution order ==================\n";
+  if (!tag.empty()) {
+    buf << tag << "\n";
+  }
+  buf << "execution_order size: " << execution_order.size() << "\n";
+  i = 0;
+  for (auto &cnode : execution_order) {
+    MS_EXCEPTION_IF_NULL(cnode);
+    buf << i << ":\n";
+    buf << "\t" << cnode->DebugString() << "\n";
+    buf << "\t" << AnfAlgo::GetStreamDistinctionLabel(cnode.get()) << "\n";
+    buf << "\t" << AnfAlgo::GetGraphId(cnode.get()) << "\n";
+    i++;
+  }
+  buf << "================== execution order ==================\n";
+  // std::cout << buf.str() << std::endl;
 }
 
 void DumpGraphInputArgs(const VectorRef &args) {
@@ -95,17 +127,28 @@ GraphId GetDistinctionLabel(const KernelGraphPtr &graph) {
 
 GraphId AscendSession::CompileGraph(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) {
   MS_LOG(INFO) << "start";
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool save_graphs = context_ptr->save_graphs_flag();
   auto graph_id = graph_sum_;
   // construct graph, if successfully, graph_sum_ + 1
   auto graph = ConstructKernelGraph(lst, outputs);
   MS_EXCEPTION_IF_NULL(graph);
   opt::AscendBackendIRFusionOptimization(graph);
   // select kernel build info
+  if (save_graphs) {
+    DumpIR("select_kernel_before.ir", graph);
+  }
   SelectKernel(*graph);
+  if (save_graphs) {
+    DumpIR("select_kernel_after.ir", graph);
+  }
   // convert kernel Graph to model
   predictmodel::StepConvertGraph(graph);
   // optimize graph
   HardwareOptimize(graph);
+  // draw composite graphs.
+  DrawSubgraphs(graph);
   // init runtime resource
   InitRuntimeResource();
   // assign static memory of parameters
@@ -185,6 +228,8 @@ void AscendSession::RunGraph(const GraphId &graph_id, const std::vector<tensor::
 
 void AscendSession::RunOpHardwareOptimize(const std::shared_ptr<session::KernelGraph> &kernel_graph) const {
   MS_LOG(INFO) << "Start";
+  // common process
+  opt::AscendCommonProcess(kernel_graph);
   // data layout optimization
   opt::AscendDataLayout(kernel_graph);
   // mixed precision optimization

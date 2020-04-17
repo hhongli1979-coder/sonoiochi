@@ -18,6 +18,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <unordered_set>
 
 #include "device/kernel_info.h"
 #include "pre_activate/ascend/ascend_helper.h"
@@ -27,6 +28,7 @@
 #include "session/anf_runtime_algorithm.h"
 #include "session/kernel_graph.h"
 #include "utils/utils.h"
+#include "kernel/common_utils.h"
 
 namespace mindspore {
 namespace opt {
@@ -106,13 +108,71 @@ const AnfNodePtr InsertCast::Process(const FuncGraphPtr &func_graph, const AnfNo
   if (!AnfAlgo::IsRealCNodeKernel(node) || func_graph == nullptr) {
     return nullptr;
   }
-  AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), node);
-  // process input
-  CNodePtr cnode = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  auto new_node = InsertCastForInput(func_graph, cnode);
-  // process output
-  return InsertCastForOutput(func_graph, new_node);
+
+  if (AnfAlgo::IsCompositeKernel(node)) {
+    // insert cast for ops in composite.
+    auto sub_graph = AnfAlgo::GetCNodeFuncGraphPtr(node);
+    MS_EXCEPTION_IF_NULL(sub_graph);
+    auto mng = sub_graph->manager();
+    MS_EXCEPTION_IF_NULL(mng);
+    std::vector<AnfNodePtr> todo;
+    std::unordered_set<AnfNodePtr> rets;
+    kernel::GetValidKernelNodes(sub_graph, &todo);
+    kernel::GetGraphRealOutput(sub_graph, &rets);
+    for (auto &t : todo) {
+      AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), t);
+      // process input
+      CNodePtr t_cnode = t->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(t_cnode);
+      auto t_new_node = InsertCastForInput(sub_graph, t_cnode);
+      AnfNodePtr t_new_node_1 = nullptr;
+      // process output
+      if (rets.count(t) != 0) {
+        size_t output_num = AnfAlgo::GetOutputTensorNum(t);
+        if (output_num > AnfAlgo::GetOutputTensorNum(node)) {
+          output_num = AnfAlgo::GetOutputTensorNum(node);
+        }
+        bool isDeviceOutputSame = true;
+        for (size_t output_index = 0; output_index < output_num; ++output_index) {
+          if (AnfAlgo::GetOutputDeviceDataType(node, output_index) != AnfAlgo::GetOutputDeviceDataType(t, output_index)) {
+            isDeviceOutputSame = false;
+            break;
+          } 
+        }
+        if (isDeviceOutputSame) {
+          // TODO(WangChengke): we do not insert cast for output.
+          // the eliminate pass will not eliminate this case, so we just do not insert the noused cast.
+          t_new_node_1 = t_new_node;
+        } else {
+          t_new_node_1 = InsertCastForOutput(sub_graph, t_new_node);
+        }
+      } else {
+        t_new_node_1 = InsertCastForOutput(sub_graph, t_new_node);
+      }
+
+      if (t_new_node_1 != nullptr && t_new_node_1 != t) {
+        (void)mng->Replace(t, t_new_node_1);
+      }
+    }
+
+    // insert cast for composite.
+    AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), node);
+    // process input
+    CNodePtr cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    auto new_node = InsertCastForInput(func_graph, cnode);
+    // process output
+    return InsertCastForOutput(func_graph, new_node);
+  } else {
+    // insert cast for single op.
+    AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), node);
+    // process input
+    CNodePtr cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    auto new_node = InsertCastForInput(func_graph, cnode);
+    // process output
+    return InsertCastForOutput(func_graph, new_node);
+  }
 }
 }  // namespace opt
 }  // namespace mindspore

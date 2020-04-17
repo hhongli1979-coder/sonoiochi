@@ -20,6 +20,7 @@
 #include <unordered_set>
 #include <deque>
 #include <algorithm>
+#include <mindspore/ccsrc/debug/anf_ir_dump.h>
 
 #include "ir/anf.h"
 #include "ir/manager.h"
@@ -74,7 +75,6 @@ AnfNodePtr Substitution::operator()(const OptimizerPtr& optimizer, const AnfNode
     }
   }
 #endif
-
   return result;
 }
 

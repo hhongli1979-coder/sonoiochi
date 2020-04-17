@@ -376,7 +376,7 @@ CNodePtr InsertCastForInput(const FuncGraphPtr &func_graph, const CNodePtr &cnod
   for (size_t input_index = 0; input_index < AnfAlgo::GetInputTensorNum(cnode); ++input_index) {
     TypeId origin_type;
     auto cur_input = AnfAlgo::GetInputNode(cnode, input_index);
-    if (!AnfAlgo::IsFeatureMapInput(cnode, input_index)) {
+    if (!AnfAlgo::IsFeatureMapInput(cnode, input_index) || func_graph->has_flag(FUNC_GRAPH_FLAG_COMPOSITE)) {
       // weight
       origin_type = AnfAlgo::GetPrevNodeOutputDeviceDataType(cnode, input_index);
     } else {
@@ -386,7 +386,11 @@ CNodePtr InsertCastForInput(const FuncGraphPtr &func_graph, const CNodePtr &cnod
     const std::string dev_fmt = AnfAlgo::GetInputFormat(cnode, input_index);
     const std::vector<size_t> origin_shape = AnfAlgo::GetPrevNodeOutputInferShape(cnode, input_index);
     const TypeId device_type = AnfAlgo::GetInputDeviceDataType(cnode, input_index);
-    if (origin_type != device_type) {
+    // TODO(WangChengke): in composite, we check parameter.
+    // the eliminate pass will not eliminate this case, so we just do not insert the noused cast.
+    if (func_graph->has_flag(FUNC_GRAPH_FLAG_COMPOSITE) && IsValueNode<tensor::Tensor>(cur_input)) {
+      new_inputs.push_back(cur_input);
+    } else if (origin_type != device_type) {
       auto cast =
         AddCastOpNodeToGraph(func_graph, cur_input, dev_fmt, origin_type, device_type, origin_shape, origin_type);
       MS_EXCEPTION_IF_NULL(cast);

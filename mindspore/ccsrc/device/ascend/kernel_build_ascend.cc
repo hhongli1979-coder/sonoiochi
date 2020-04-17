@@ -26,10 +26,12 @@
 #include "kernel/kernel.h"
 #include "kernel/tbe/tbe_kernel_build.h"
 #include "kernel/tbe/tbe_kernel_parallel_build.h"
+#include "kernel/akg/cce/akgccekernelbuild.h"
 #include "kernel/aicpu/aicpu_kernel_build.h"
 #include "kernel/hccl/hccl_kernel_build.h"
 #include "kernel/mng/rt_kernel_build.h"
 #include "kernel/tbe/tbe_utils.h"
+#include "kernel/common_utils.h"
 #include "operator/ops.h"
 #include "session/anf_runtime_algorithm.h"
 #include "./common.h"
@@ -43,6 +45,10 @@ static kernel::KernelModPtr SerialCompileImpl(const AnfNodePtr &anf_node) {
   kernel::KernelModPtr kernel_mod_ptr = nullptr;
   KernelType kernel_type = AnfAlgo::GetKernelType(anf_node);
   switch (kernel_type) {
+    case KernelType::AUTO_DIFF_KERNEL: {
+      kernel_mod_ptr = kernel::AkgCceKernelBuild(anf_node);
+      break;
+    }
     case KernelType::AICPU_KERNEL: {
       kernel_mod_ptr = kernel::AicpuOpBuild(anf_node);
       break;
@@ -86,6 +92,8 @@ static bool KernelBuildParallelCompile(const mindspore::session::KernelGraph *ke
     }
   }
   bool ret = kernel::TbeOpParallelBuild(tbe_nodes);
+  kernel::tbe::KernelMeta *bin_map = kernel::tbe::KernelMeta::GetInstance();
+  (void)bin_map->ReadIndex(kernel::kCceKernelMeta);
   for (const auto &anf_node : other_nodes) {
     kernel::KernelModPtr kernel_mod_ptr = SerialCompileImpl(anf_node);
     MS_EXCEPTION_IF_NULL(kernel_mod_ptr);

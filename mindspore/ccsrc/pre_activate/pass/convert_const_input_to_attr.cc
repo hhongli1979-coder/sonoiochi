@@ -26,6 +26,7 @@
 #include "utils/context/ms_context.h"
 #include "operator/ops.h"
 #include "session/anf_runtime_algorithm.h"
+#include "kernel/common_utils.h"
 
 namespace mindspore {
 namespace opt {
@@ -33,7 +34,6 @@ namespace {
 void ConstInputToAttr(const CNodePtr &cnode, const std::unordered_set<size_t> &input_attrs) {
   MS_EXCEPTION_IF_NULL(cnode);
   std::vector<AnfNodePtr> new_inputs;
-  std::vector<std::string> new_input_names;
   auto primitive = AnfAlgo::GetCNodePrimitive(cnode);
   MS_EXCEPTION_IF_NULL(primitive);
   auto input_names = primitive->GetAttr(kAttrInputNames);
@@ -59,16 +59,11 @@ void ConstInputToAttr(const CNodePtr &cnode, const std::unordered_set<size_t> &i
       need_update = true;
     } else {
       new_inputs.push_back(input_node);
-      if (i < input_names_vec.size()) {
-        new_input_names.push_back(input_names_vec[i]);
-      }
     }
   }
   if (need_update) {
     // Update cnode's inputs
     cnode->set_inputs(new_inputs);
-    // Update cnode's input_names attr
-    primitive->set_attr(kAttrInputNames, MakeValue(new_input_names));
   }
 }
 }  // namespace
@@ -78,14 +73,24 @@ const AnfNodePtr ConvertConstInputToAttr::Process(const FuncGraphPtr &, const An
   if (node == nullptr || !AnfAlgo::IsRealCNodeKernel(node)) {
     return nullptr;
   }
-  CNodePtr cnode = node->cast<CNodePtr>();
-
-  ConstInputToAttrInfoRegister reg;
-  if (!ConstInputToAttrInfoRegistry::Instance().GetRegisterByOpName(AnfAlgo::GetCNodeName(cnode), &reg)) {
-    return nullptr;
+  std::vector<AnfNodePtr> todos;
+  if (AnfAlgo::IsCompositeKernel(node)) {
+    auto sub_graph = AnfAlgo::GetCNodeFuncGraphPtr(node);
+    MS_EXCEPTION_IF_NULL(sub_graph);
+    kernel::GetValidKernelNodes(sub_graph, &todos);
+  } else {
+    todos.push_back(node);
   }
-  ConstInputToAttr(cnode, reg.GetConstInputAttrInfo());
-  return cnode;
+
+  for (auto &t : todos) {
+    CNodePtr cnode = t->cast<CNodePtr>();
+    ConstInputToAttrInfoRegister reg;
+    if (!ConstInputToAttrInfoRegistry::Instance().GetRegisterByOpName(AnfAlgo::GetCNodeName(cnode), &reg)) {
+      continue;
+    }
+    ConstInputToAttr(cnode, reg.GetConstInputAttrInfo());
+  }
+  return node;
 }
 
 void ConvertConstInputToAttr::Init() {

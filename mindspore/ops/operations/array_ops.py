@@ -1183,6 +1183,7 @@ class Tile(PrimitiveWithInfer):
     def __init__(self):
         """init Tile"""
         self.init_prim_io_names(inputs=['x', 'multiples'], outputs=['output'])
+        self.__setattr_flag__ = True
 
     def __infer__(self, x, multiples):
         multiples_v = multiples['value']
@@ -1609,6 +1610,7 @@ class Select(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """init"""
+        self.init_prim_io_names(inputs=['condition', 'x', 'y'], outputs=['output'])
         self.__setattr_flag__ = True
 
     def infer_shape(self, cond_shape, x_shape, y_shape):

@@ -26,6 +26,7 @@ from ..._checkparam import ParamValidator as validator
 from ..._checkparam import Rel, check_bool, check_int_positive
 from ...common import dtype as mstype
 from ..primitive import Primitive, PrimitiveWithInfer, prim_attr_register
+from .math_ops import _infer_shape_reduce
 
 
 class Flatten(PrimitiveWithInfer):
@@ -351,6 +352,36 @@ class FusedBatchNorm(Primitive):
         self.epsilon = validator.check_number_range('epsilon', epsilon, 0, 1, Rel.INC_RIGHT)
         self.momentum = validator.check_number_range('momentum', momentum, 0, 1, Rel.INC_BOTH)
 
+
+class BNTrainingReduce(PrimitiveWithInfer):
+    @prim_attr_register
+    def __init__(self, mode=0, epsilon=1e-5, momentum=0.1):
+        self.init_prim_io_names(inputs=['x'], outputs=['sum', 'square_sum'])
+        self.mode = validator.check_integer('mode', mode, [0, 1], Rel.IN)
+        self.epsilon = validator.check_number_range('epsilon', epsilon, 0, 1, Rel.INC_RIGHT)
+        self.momentum = validator.check_number_range('momentum', momentum, 0, 1, Rel.INC_BOTH)
+
+    def infer_shape(self, x):
+        input_shp = _infer_shape_reduce(x, (0, 2, 3), False)
+        return (input_shp, input_shp)
+
+    def infer_dtype(self, x):
+        return (x, x)
+
+class BNTrainingUpdate(PrimitiveWithInfer):
+    @prim_attr_register
+    def __init__(self, isRef=True, epsilon=1e-5, factor=0.1):
+        self.init_prim_io_names(inputs=['x', 'sum', 'square_sum', 'scale', 'b', 'mean', 'variance'],
+                                outputs=['y', 'running_mean', 'running_variance', 'save_mean', 'save_inv_variance'])
+        #self.isRef = validator.check_integer('isRef', isRef, [0, 1], Rel.IN)
+        self.epsilon = validator.check_number_range('epsilon', epsilon, 0, 1, Rel.INC_RIGHT)
+        self.factor = validator.check_number_range('factor', factor, 0, 1, Rel.INC_BOTH)
+
+    def infer_shape(self, x, sum, square_sum, scale, b, mean, variance):
+        return (x, variance,variance,variance,variance)
+
+    def infer_dtype(self, x, sum, square_sum, scale, b, mean, variance):
+        return (x, variance,variance,variance,variance)
 
 class BatchNorm(PrimitiveWithInfer):
     r"""
