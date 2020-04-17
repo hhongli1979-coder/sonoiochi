@@ -160,7 +160,7 @@ if (ENABLE_CPU)
         list(REMOVE_ITEM MINDSPORE_SRC_LIST "kernel/kernel_query.cc")
     endif()
 endif()
-if (NOT ENABLE_GPU)
+if (NOT ENABLE_MPI)
     list(APPEND MINDSPORE_SRC_LIST "device/gpu/distribution/collective_fake_init.cc")
 endif()
 file(GLOB_RECURSE MEM_REUSE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
