@@ -697,7 +697,6 @@ class DepthwiseConv2dNative(PrimitiveWithInfer):
                  dilation=1,
                  group=1):
         """init DepthwiseConv2dNative"""
-        self.init_prim_io_names(inputs=['x', 'w'], outputs=['output'])
         validator.check_pad_value_by_mode(self.__class__.__name__, pad_mode, pad)
         self.kernel_size = validator.check_type('kernel_size', kernel_size, (int, tuple))
         if isinstance(kernel_size, int):
@@ -2698,17 +2697,17 @@ class ConfusionMulGrad(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, axis =(), keep_dims = False):
 		self.init_prim_io_names(inputs = ["input0","input1","input2"],
-		    	    outputs=["output0","output1"])
-		self.axis_ = axis	  
-		self.keep_dims_ = validator.check_type("keep_dims",keep_dims,[bool])
+								outputs=["output0","output1"])
+	    self.axis_ = axis	  
+	    self.keep_dims_ = validator.check_type("keep_dims",keep_dims,[bool])
 
     def infer_shape(self,input0_shape,input1_shape,input2_shape):
-		outshape0 = input0_shape
-		outshape1 = math_ops._infer_shape_reduce(input1_shape,self.axis_,self.keep_dims_,self.name)	
+	    outshape0 = input0_shape
+	    outshape1 = math_ops._infer_shape_reduce(input1_shape,self.axis_,self.keep_dims_,self.name)	
 		return outshape0,outshape1
 
     def infer_dtype(self,input0_dtype,input1_dtype,input2_dtype):
-		validator.check_subclass("input0_dtype", input0_dtype, mstype.tensor)
-		validator.check_subclass("input1_dtype", input0_dtype, mstype.tensor)
-        validator.check_subclass("input2_dtype", input0_dtype, mstype.tensor)	
+	    validator.check_subclass("input0_dtype", input0_dtype, mstype.tensor)
+	    validator.check_subclass("input1_dtype", input1_dtype, mstype.tensor)
+	    validator.check_subclass("input2_dtype", input2_dtype, mstype.tensor)
 		return input0_dtype,input1_dtype
