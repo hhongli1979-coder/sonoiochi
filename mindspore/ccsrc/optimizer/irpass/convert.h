@@ -56,6 +56,66 @@ class PrintTupleWrapper : public AnfVisitor {
     return NewCNode({NewValueNode(print), tuple}, fg);
   }
 };
+
+// {Mul, {depend, Y, {Assign, Z1, Z2}}, Xs} ->
+// {depend, {Mul, Y, Xs}, {ControlDepend, {Mul, Y, Xs}, {Assign, Z1, Z2}}}}
+class ControlDependReorder : public AnfVisitor {
+ public:
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
+    Reset();
+    if (!IsPrimitiveCNode(node, prim::kPrimMul)) {
+      return nullptr;
+    }
+
+    auto cnode = node->cast<CNodePtr>();
+    size_t size = cnode->size();
+    size_t index = 0;
+    for (size_t i = 1; i < size; i++) {
+      if (IsPrimitiveCNode(cnode->input(i), prim::kPrimDepend)) {
+        index = i;
+        break;
+      }
+    }
+
+    if (index == 0) {
+      return nullptr;
+    }
+
+    auto depend = cnode->input(index)->cast<CNodePtr>();
+    AnfVisitor::Match(prim::kPrimDepend, {IsNode, IsCNode})(depend);
+    if (assign_ == nullptr) {
+      return nullptr;
+    }
+
+    // replace depend to y
+    cnode->set_input(index, y_);
+
+    // create controldepend
+    auto control_depend = NewCNode({NewValueNode(prim::kPrimControlDepend), node, assign_}, node->func_graph());
+
+    // set depend
+    depend->set_input(1, node);
+    depend->set_input(2, control_depend);
+
+    return depend;
+  }
+
+  void Visit(const AnfNodePtr &node) override {
+    if (IsPrimitiveCNode(node, prim::kPrimAssign) && y_ != nullptr) {
+      assign_ = node;
+    } else {
+      y_ = node;
+    }
+  }
+
+  void Reset() {
+    y_ = nullptr;
+    assign_ = nullptr;
+  }
+
+ private:
+  AnfNodePtr assign_{nullptr}, y_{nullptr};
+};
 }  // namespace irpass
 }  // namespace opt
 }  // namespace mindspore

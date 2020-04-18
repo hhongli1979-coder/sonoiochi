@@ -174,7 +174,7 @@ OptPassGroupMap GetInferenceOptPreparePhases() {
 }
 
 OptPassGroupMap GetPreparePhases(const opt::irpass::OptimizeIRPassLib& irpass) {
-  opt::OptPassConfig prepare_group = opt::OptPassConfig({irpass.print_tuple_wrapper_});
+  opt::OptPassConfig prepare_group = opt::OptPassConfig({irpass.print_tuple_wrapper_, irpass.control_depend_reorder_});
   OptPassGroupMap map({{"prepare_group", prepare_group}});
   return map;
 }
