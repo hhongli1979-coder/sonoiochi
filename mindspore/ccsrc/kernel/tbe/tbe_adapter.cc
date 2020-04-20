@@ -69,6 +69,7 @@ static std::map<string, string> tbe_func_adapter_map = {
   {"resize_nearest_neighbor", "resize_nearest_neighbor_d"},
   {"resize_nearest_neighbor_grad", "resize_nearest_neighbor_grad_d"},
   {"pad", "pad_d"},
+  {"confusion_mul_grad", "confusion_mul_grad"},
   {"adam", "apply_adam"}};
 
 void TbeAdapter::NormalizeFuncName(std::string *func_name) {
