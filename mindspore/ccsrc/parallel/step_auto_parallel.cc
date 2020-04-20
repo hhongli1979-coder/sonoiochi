@@ -110,6 +110,7 @@ std::vector<std::string> splittable_op_ = {MATMUL,
                                            EXPAND_DIMS,
                                            SQUEEZE};
 
+// 'elementwise_op_' is used to restrict operators to have the same strategy as the their downstream operators.
 std::vector<std::string> elementwise_op_ = {ACTIVATION, GELU, TANH, SOFTMAX, LOG_SOFTMAX, RELU,       SQRT, CAST,
                                             POW,        EXP,  LOG,  COS,     ACOS,        LOGICALNOT, NEG,  SQUARE};
 
@@ -537,7 +538,9 @@ void ConstructCostGraphEdges(const std::vector<AnfNodePtr> &all_nodes) {
           EdgePtr edge_ptr;
           MS_LOG(INFO) << "Creating edge: " << edge_name;
 
-          bool follow_strategy = ELEMENTWISE_OP_STRA_FOLLOW && IsElementWiseOperator(prev_prim->name());
+          // Elementwise operators and 'Reshape' keep their output layout the same as their downstream operator.
+          bool follow_strategy =
+            (prev_prim->name() == RESHAPE) || (ELEMENTWISE_OP_STRA_FOLLOW && IsElementWiseOperator(prev_prim->name()));
           if (follow_strategy) {
             // Redistribution in not allowed on the edge.
             // Elementwise operators have the same strategy as their previous operators.
