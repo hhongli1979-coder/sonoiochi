@@ -18,15 +18,17 @@ from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 
 confusion_mul_grad_op_info = TBERegOp("ConfusionMulGrad") \
 	.fusion_type("OPAQUE") \
-    .attr("axis", "required", "listInt", "all")\
-    .attr("keep_dims", "required", "bool", "all")\
+    .attr("axis", "required", "listInt", "all") \
+    .attr("keep_dims", "required", "bool", "all") \
     .input(0, "input0", False, "required", "all") \
     .input(1, "input1", False, "required", "all") \
     .input(2, "input2", False, "required", "all") \
     .output(0, "output0", False, "required", "all") \
     .output(1, "output1", False, "required", "all") \
-    .dtype_format(DataType.F16_Default, DataType.F16_Default, DataType.F16_Default, DataType.F16_Default, DataType.F16_Default) \
-    .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default) \
+    .dtype_format(DataType.F16_Default, DataType.F16_Default, DataType.F16_Default,
+				  DataType.F16_Default, DataType.F16_Default)\
+    .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.F32_Default,
+				  DataType.F32_Default, DataType.F32_Default)\
     .get_op_info()
 
 

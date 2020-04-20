@@ -2668,7 +2668,7 @@ class ExtractImagePatches(PrimitiveWithInfer):
         return input_x
 
 class ConfusionMulGrad(PrimitiveWithInfer):
-    """       
+    """
     output0 is the result of which input0 dot multily input1.
     output1 is the result of which input0 dot multily input1,then reduceSum it.
 
@@ -2683,7 +2683,7 @@ class ConfusionMulGrad(PrimitiveWithInfer):
 		--**input_0** (Tensor) - The input Tensor.
 		--**input_1** (Tensor) - The input Tensor.
 		--**input_2** (Tensor) - The input Tensor.
-	
+
     outputs:
 		-**output_0** (Tensor) - the same shape with input0
         -**output_1** (Tensor)
