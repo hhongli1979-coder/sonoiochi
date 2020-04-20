@@ -98,6 +98,7 @@ PYBIND11_MODULE(_c_expression, m) {
               py::arg("phase") = py::str("dataset"), "Init and exec dataset.");
   (void)m.def("_set_dataset_mode_config", &mindspore::ConfigManager::SetDatasetModeConfig, "API for set dataset mode.");
   (void)m.def("init_ge", &mindspore::pipeline::InitGe, "Init GE");
+  (void)m.def("finalize_ge", &mindspore::pipeline::FinalizeGe, "Finalize GE");
 
   (void)m.def("export_graph", &mindspore::pipeline::ExportGraph, "Export Graph.");
 
