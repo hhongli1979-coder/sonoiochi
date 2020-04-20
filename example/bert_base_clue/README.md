@@ -8,6 +8,7 @@ Download the CLUE dataset for this example from [here](https://www.cluebenchmark
 
 ### finetune
 1、Set configs in finetune_config.py.
+
 2、Use the following command to do finetuning.
     ```
     python finetune.py
@@ -15,6 +16,7 @@ Download the CLUE dataset for this example from [here](https://www.cluebenchmark
 
 ### evaluation
 1、Set configs in evaluation_config.py.
+
 2、Use the following command to do evaluation.
     ```
     python evaluation.py
