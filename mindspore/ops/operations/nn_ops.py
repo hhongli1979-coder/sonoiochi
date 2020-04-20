@@ -20,7 +20,7 @@ import operator
 from functools import reduce
 
 import numpy as np
-from . import math_ops._infer_shape_reduce
+from ..operations.math_ops import _infer_shape_reduce
 
 from ... import context
 from ..._c_expression import signature_rw as sig_rw
