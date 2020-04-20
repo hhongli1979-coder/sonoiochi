@@ -141,3 +141,4 @@ from .fused_mul_apply_momentum import _fused_mul_apply_momentum_tbe
 from .depthwise_conv2d import _depthwise_conv2d_tbe
 from .depthwise_conv2d_backprop_filter import _depthwise_conv2d_backprop_filter_tbe
 from .depthwise_conv2d_backprop_input import _depthwise_conv2d_backprop_input_tbe
+from .confusion_mul_grad import _confusion_mul_grad_tbe
