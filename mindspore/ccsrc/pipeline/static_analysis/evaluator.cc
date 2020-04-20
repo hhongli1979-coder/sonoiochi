@@ -165,35 +165,30 @@ AbstractBasePtrList FuncGraphEvaluator::NormalizeArgs(const AbstractBasePtrList 
 }
 
 FuncGraphPtr FuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, const AbstractBasePtrList &args_spec_list) {
-  auto iter = func_graph_cache_.find(args_spec_list);
-  FuncGraphPtr ret = nullptr;
-  if (iter == func_graph_cache_.end()) {
+  auto value = &func_graph_cache_[args_spec_list];
+  if (*value == nullptr) {
     auto fg = func_graph();
     MS_EXCEPTION_IF_NULL(fg);
     TraceManager::DebugTrace(std::make_shared<TraceEvaluatorGenGraph>(fg->debug_info()));
-    FuncGraphPtr generated_graph = fg->GenerateGraph(args_spec_list);
+    *value = fg->GenerateGraph(args_spec_list);
     TraceManager::EndTrace();
-    func_graph_cache_[args_spec_list] = generated_graph;
     MS_EXCEPTION_IF_NULL(engine);
-    engine->func_graph_manager()->AddFuncGraph(generated_graph);
-    ret = generated_graph;
-  } else {
-    ret = iter->second;
+    engine->func_graph_manager()->AddFuncGraph(*value);
   }
 
   // For the top graph, if it is replaced by generated graph, update the top graph to the new one.
   if (parse::Parser::GetTopFuncGraph() == func_graph()) {
-    if (ret != func_graph()) {
-      parse::Parser::UpdateTopFuncGraph(ret);
+    if (*value != func_graph()) {
+      parse::Parser::UpdateTopFuncGraph(*value);
     }
   }
-  return ret;
+  return *value;
 }
 
 FuncGraphPtr MetaFuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, const AbstractBasePtrList &args_spec_list) {
-  auto iter = func_graph_cache_.find(args_spec_list);
-  if (iter != func_graph_cache_.end()) {
-    return iter->second;
+  auto value = &func_graph_cache_[args_spec_list];
+  if (*value != nullptr) {
+    return *value;
   }
 
   MS_EXCEPTION_IF_NULL(meta_func_graph_);
@@ -206,11 +201,10 @@ FuncGraphPtr MetaFuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, cons
     generated_func_graph = meta_func_graph_->GenerateFuncGraph(args_spec_list);
   }
 
-  FuncGraphPtr cloned_func_graph = BasicClone(generated_func_graph);
-  func_graph_cache_[args_spec_list] = cloned_func_graph;
+  *value = BasicClone(generated_func_graph);
   MS_EXCEPTION_IF_NULL(engine);
-  engine->func_graph_manager()->AddFuncGraph(cloned_func_graph);
-  return cloned_func_graph;
+  engine->func_graph_manager()->AddFuncGraph(*value);
+  return *value;
 }
 
 AbstractBasePtr Evaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
@@ -227,25 +221,21 @@ AbstractBasePtr Evaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &ar
   trace::TraceGraphInferEnter(shared_from_base<Evaluator>(), out_conf);
   InferEntryLogging(shared_from_base<Evaluator>(), args_spec_list, out_conf);
   MS_EXCEPTION_IF_NULL(cache_);
-  auto iter = cache_->find(args_spec_list);
-  if (iter == cache_->end()) {
+  auto *value = &(cache_->operator[](args_spec_list));
+  if (*value == nullptr) {
     MS_LOG(DEBUG) << evaluator_name << " cache miss, call Infer().";
-    AbstractBasePtr ret = Infer(engine, args_spec_list);
-    if (ret == nullptr) {
+    *value = Infer(engine, args_spec_list);
+    if (*value == nullptr) {
       InferFailLogging(shared_from_base<Evaluator>(), args_spec_list, out_conf);
       MS_LOG(EXCEPTION) << "Evaluator " << evaluator_name << " result is nullptr.";
     }
-    MS_EXCEPTION_IF_NULL(ret);
-    MS_LOG(DEBUG) << evaluator_name << " set cache. return: " << ret->ToString() << ".";
-    (*cache_)[args_spec_list] = ret;
+    MS_LOG(DEBUG) << evaluator_name << " set cache. return: " << (*value)->ToString() << ".";
     trace::TraceGraphInferLeave(shared_from_base<Evaluator>());
-    return ret;
-  } else {
-    MS_EXCEPTION_IF_NULL(iter->second);
-    MS_LOG(DEBUG) << evaluator_name << " cache hit. return: " << iter->second->ToString() << ".";
-    trace::TraceGraphInferLeave(shared_from_base<Evaluator>());
-    return iter->second;
+    return *value;
   }
+  MS_LOG(DEBUG) << evaluator_name << " cache hit. return: " << (*value)->ToString() << ".";
+  trace::TraceGraphInferLeave(shared_from_base<Evaluator>());
+  return *value;
 }
 
 AbstractBasePtr TrivialPrimEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
@@ -305,9 +295,9 @@ AbstractBasePtr PartialAppEvaluator::Run(AnalysisEnginePtr engine, const ConfigP
                          return conf->GetEvaluatedValue();
                        });
   MS_EXCEPTION_IF_NULL(cache_);
-  auto iter = cache_->find(args_spec_list);
-  if (iter != cache_->end()) {
-    return iter->second;
+  auto value = &(cache_->operator[](args_spec_list));
+  if (*value != nullptr) {
+    return *value;
   }
 
   ConfigPtrList partial_args_conf_list;
@@ -317,9 +307,8 @@ AbstractBasePtr PartialAppEvaluator::Run(AnalysisEnginePtr engine, const ConfigP
 
   (void)std::transform(args_spec_list.begin(), args_spec_list.end(), std::back_inserter(partial_args_conf_list),
                        [](const AbstractBasePtr &arg) -> ConfigPtr { return std::make_shared<VirtualConfig>(arg); });
-  AbstractBasePtr ret = evaluator_->Run(engine, partial_args_conf_list, out_conf);
-  (*cache_)[args_spec_list] = ret;
-  return ret;
+  *value = evaluator_->Run(engine, partial_args_conf_list, out_conf);
+  return *value;
 }
 
 AbstractBasePtr JEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list, AnfNodeConfigPtr) {
@@ -330,9 +319,9 @@ AbstractBasePtr JEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &a
                          return conf->GetEvaluatedValue();
                        });
   MS_EXCEPTION_IF_NULL(cache_);
-  auto iter = cache_->find(args_spec_list);
-  if (iter != cache_->end()) {
-    return iter->second;
+  auto value = &(cache_->operator[](args_spec_list));
+  if (*value != nullptr) {
+    return *value;
   }
 
   // Call the original evaluator, get the result: y = f(x)
@@ -349,9 +338,8 @@ AbstractBasePtr JEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &a
 
   // J(f)(J(x)) return a tuple (y, bprop_f)
   AbstractBasePtrList jargs = {result, bprop};
-  AbstractBasePtr jtuple = std::make_shared<AbstractTuple>(jargs);
-  (*cache_)[args_spec_list] = jtuple;
-  return jtuple;
+  *value = std::make_shared<AbstractTuple>(jargs);
+  return *value;
 }
 
 AbstractBasePtr VirtualEvaluator::Infer(AnalysisEnginePtr, const AbstractBasePtrList &args_spec_list) {

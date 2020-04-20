@@ -55,10 +55,15 @@ AbstractBasePtr IntermediateJoin(const AbstractBasePtr &arg1, const AbstractBase
 }
 
 void AnalysisCache::set_value(const AnfNodeConfigPtr &conf, const AbstractBasePtr &arg) {
+  AnalysisCache::UpdateCacheValue(conf, &cache_[conf], arg);
+}
+
+void AnalysisCache::UpdateCacheValue(const AnfNodeConfigPtr &conf, AbstractBasePtr *const value,
+                                     const AbstractBasePtr &arg) {
   MS_LOG(DEBUG) << "AnalysisCache set for NodeConfig: " << conf->node()->DebugString()
                 << ", Context: " << conf->context()->ToString() << ", Value: " << arg->ToString()
                 << ", Pointer: " << arg.get();
-  cache_[conf] = arg;
+  *value = arg;
 
   // Set intermediate abstract value.
   if (IsIntermediateAbstract(arg)) {
@@ -75,6 +80,8 @@ void AnalysisCache::set_value(const AnfNodeConfigPtr &conf, const AbstractBasePt
     }
   }
 }
+
+AbstractBasePtr &AnalysisCache::GetValueRef(const AnfNodeConfigPtr &conf) { return cache_[conf]; }
 
 AbstractBasePtr AnalysisCache::GetValue(const AnfNodeConfigPtr &conf) {
   auto value = cache_.find(conf);
@@ -140,20 +147,20 @@ AnalysisContextPtr AnalysisEngine::Run(const FuncGraphPtr &func_graph, const Ana
 
 AbstractBasePtr AnalysisEngine::GetEvaluatedValue(const AnfNodeConfigPtr &conf) {
   MS_EXCEPTION_IF_NULL(conf);
-  auto value = cache_.GetValue(conf);
-  if (value != nullptr) {
-    MS_LOG(DEBUG) << "Evaluate cache hit for NodeConfig: " << conf->ToString() << ", Value: " << value.get() << ", "
-                  << value->ToString();
-    return value;
+  auto value = &cache_.GetValueRef(conf);
+  if (*value != nullptr) {
+    MS_LOG(DEBUG) << "Evaluate cache hit for NodeConfig: " << conf->ToString() << ", Value: " << value->get() << ", "
+                  << (*value)->ToString();
+    return *value;
   }
 
   MS_LOG(DEBUG) << "Evaluate cache miss for NodeConfig: " << conf->ToString();
-  value = Eval(conf);
-  if (value == nullptr) {
+  auto eval_value = Eval(conf);
+  if (eval_value == nullptr) {
     MS_LOG(EXCEPTION) << "Evaluate for NodeConfig " << conf->ToString() << " get nullptr";
   }
-  cache_.set_value(conf, value);
-  return value;
+  AnalysisCache::UpdateCacheValue(conf, value, eval_value);
+  return *value;
 }
 
 AbstractBasePtr AnalysisEngine::Eval(const AnfNodeConfigPtr &conf) {
