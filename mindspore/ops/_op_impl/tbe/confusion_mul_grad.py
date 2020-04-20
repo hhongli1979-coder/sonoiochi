@@ -26,9 +26,9 @@ confusion_mul_grad_op_info = TBERegOp("ConfusionMulGrad") \
     .output(0, "output0", False, "required", "all") \
     .output(1, "output1", False, "required", "all") \
     .dtype_format(DataType.F16_Default, DataType.F16_Default, DataType.F16_Default,
-				  DataType.F16_Default, DataType.F16_Default)\
+                  DataType.F16_Default, DataType.F16_Default)\
     .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.F32_Default,
-				  DataType.F32_Default, DataType.F32_Default)\
+                  DataType.F32_Default, DataType.F32_Default)\
     .get_op_info()
 
 

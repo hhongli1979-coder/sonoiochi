@@ -20,7 +20,7 @@ import operator
 from functools import reduce
 
 import numpy as np
-from . import math_ops
+from . import math_ops._infer_shape_reduce
 
 from ... import context
 from ..._c_expression import signature_rw as sig_rw
@@ -2703,7 +2703,7 @@ class ConfusionMulGrad(PrimitiveWithInfer):
 
     def infer_shape(self,input0_shape,input1_shape,input2_shape):
         outshape0 = input0_shape
-        outshape1 = math_ops._infer_shape_reduce(input1_shape,self.axis_,self.keep_dims_,self.name)
+        outshape1 = _infer_shape_reduce(input1_shape,self.axis_,self.keep_dims_,self.name)
         return outshape0,outshape1
 
     def infer_dtype(self,input0_dtype,input1_dtype,input2_dtype):
