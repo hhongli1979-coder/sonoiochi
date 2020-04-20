@@ -14,15 +14,6 @@ Download the CLUE dataset for this example from [here](https://www.cluebenchmark
 1、Set configs in finetune_config.py.
 
 2、Use the following command to do finetuning.
- the following command to verify the install.
-
-    ```
-    python -c 'import mindspore'
-    ```
-
-### From 
-
-
 
     ```
     python finetune.py
