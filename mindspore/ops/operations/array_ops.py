@@ -795,7 +795,7 @@ class ZerosLike(PrimitiveWithInfer):
 
     Examples:
         >>> zeroslike = P.ZerosLike()
-        >>> x = Tensor(np.array([[0, 1], [2, 1]]).astype(np.int32))
+        >>> x = Tensor(np.array([[0, 1], [2, 1]]).astype(np.float32))
         >>> output = zeroslike(x)
     """
 
@@ -1235,7 +1235,7 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
         Tensor, the shape is :math:`(z, x_{N+1}, ..., x_R)`.
 
     Examples:
-        >>> input_x = Tensor([1, 2, 3, 4], mindspore.float)
+        >>> input_x = Tensor([1, 2, 3, 4], mindspore.float32)
         >>> segment_ids = Tensor([0, 0, 1, 2], mindspore.int32)
         >>> num_segments = 4
         >>> P.UnsortedSegmentSum()(input_x, segment_ids, num_segments)
