@@ -2669,21 +2669,21 @@ class ExtractImagePatches(PrimitiveWithInfer):
 
 class ConfusionMulGrad(PrimitiveWithInfer):
     """       
-	output0 is the result of which input0 dot multily input1.
-	output1 is the result of which input0 dot multily input1,then reduceSum it.
-	
+    output0 is the result of which input0 dot multily input1.
+    output1 is the result of which input0 dot multily input1,then reduceSum it.
+
 	Args:
         axis (union[int,tuple(int),list(int)]): The dimensions to reduce.
 			Default:(),reduce  all dimensions.Only constant value is allowed
 		keep_dims (bool):If true,keep these reduced dimensions and the length is 1.
 			If False,don't keep these dimensions.Default:False
-	
-    
+
+
     Inputs:
 		--**input_0** (Tensor) - The input Tensor.
 		--**input_1** (Tensor) - The input Tensor.
 		--**input_2** (Tensor) - The input Tensor.
-		
+	
     outputs:
 		-**output_0** (Tensor) - the same shape with input0
         -**output_1** (Tensor)
@@ -2694,16 +2694,16 @@ class ConfusionMulGrad(PrimitiveWithInfer):
 			-If axis is tuple(int),set as (2,3),and keep_dims is false
 			  the shape of output is :math:(x_1,x_4,...x_R)
     """
-	
+
     @prim_attr_register
     def __init__(self, axis =(), keep_dims = False):
         self.init_prim_io_names(inputs = ["input0","input1","input2"],outputs=["output0","output1"])
-        self.axis_ = axis	  
+        self.axis_ = axis
         self.keep_dims_ = validator.check_type("keep_dims",keep_dims,[bool])
 
     def infer_shape(self,input0_shape,input1_shape,input2_shape):
         outshape0 = input0_shape
-        outshape1 = math_ops._infer_shape_reduce(input1_shape,self.axis_,self.keep_dims_,self.name)	
+        outshape1 = math_ops._infer_shape_reduce(input1_shape,self.axis_,self.keep_dims_,self.name)
         return outshape0,outshape1
 
     def infer_dtype(self,input0_dtype,input1_dtype,input2_dtype):
