@@ -13,11 +13,20 @@
 # limitations under the License.
 
 """operator dsl function: logical_not"""
-import akg.tvm
-import akg.topi
-from akg.utils import validation_check as vc_util
+import _akg.tvm
+import _akg.topi
+from _akg.utils import validation_check as vc_util
 
-@vc_util.check_input_type(akg.tvm.tensor.Tensor)
-def logical_not(input):
-    res = akg.topi.logical_not(input)
+@vc_util.check_input_type(_akg.tvm.tensor.Tensor)
+def logical_not(input1):
+    """
+    get not of input1.
+
+    Args:
+        input1 (tvm.tensor.Tensor): Tensor.
+
+    Returns:
+        tvm.tensor.Tensor.
+    """
+    res = _akg.topi.logical_not(input1)
     return res

@@ -12,9 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 """sub"""
-import akg.tvm
-from akg.ops.math import sub
-from akg.topi.generic import schedule_elemwise
+import _akg.tvm
+from _akg.ops.math import sub
+from _akg.topi.generic import schedule_elemwise
 
 def Sub(x, y):
     """sub."""
@@ -32,9 +32,9 @@ def gpu_schedule_Sub(outs):
         sch (schedule.Schedule): The created schedule.
     """
     device = 'cuda'
-    ctx = akg.tvm.context(device, 0)
+    ctx = _akg.tvm.context(device, 0)
     if not ctx.exist:
         raise SystemError("Skip because %s is not enabled" % device)
-    with akg.tvm.target.create(device):
+    with _akg.tvm.target.create(device):
         sch = schedule_elemwise(outs)
     return sch
