@@ -40,22 +40,23 @@ class AllreduceGraph {
         para_cnodeset_map_(),
         cnode_paraset_map_(),
         cnode_arnode_map_(),
-        max_(0) {}
+        max_depend_comp_cost_(0) {}
   virtual ~AllreduceGraph() = default;
   Status AddNode(const CNodePtr& node, const AnfNodePtr& para);
   Status AddEdge(const CNodePtr& from, const CNodePtr& to, double dist);
   bool NodeInGraph(const CNodePtr& node) const;
   std::vector<AnfNodePtr> GetParaByCost(double from, double to);
-  // Find the first several AllreduceNode whose depend_feat_size is less than to, the sum of whose parameter size is
+  // Find the first several AllreduceNode whose depend_comp_cost is less than to, the sum of whose parameter size is
   // over para_size.
-  // Return the parameter AnfNodePtr vector corresponding to these AllreduceNodes and the smallest depend_feat_size.
-  // If the sum of left AllreduceNode's parameter size is less than para_size, the returned depend_feat_size must be 0.
+  // Return the parameter AnfNodePtr vector corresponding to these AllreduceNodes and the smallest depend_comp_cost.
+  // If the sum of left AllreduceNode's parameter size is less than para_size, the returned depend_comp_cost must be 0.
   std::pair<std::vector<AnfNodePtr>, double> GetParaByParaSize(double to, double para_size);
   // If one parameter is used by multiple AllreduceNode, parameter belong to the last node for backward computation
   // is saved by the corresponding AllreduceNode, parameters belong to other AllreduceNode are removed.
   // Called during precise optimization, not implemented temporarily.
   void SortArnode();
   Status RemoveExtraParas();
+  Status ComputeCompCost();
   void PrintCNodeSet() const;
   void PrintAllredueGraphInfo() const;
   void PrintArnodeVec() const;
@@ -63,7 +64,8 @@ class AllreduceGraph {
   const std::unordered_set<CNodePtr>& cnode_set() const { return cnode_set_; }
   CNodePtr head_cnode() const { return head_cnode_; }
   Status set_head_cnode(const CNodePtr& node);
-  double max() const { return max_; }
+  double max_depend_comp_cost() const { return max_depend_comp_cost_; }
+  double max_comp_cost() const { return max_comp_cost_; }
 
  private:
   CNodePtr head_cnode_;
@@ -77,7 +79,8 @@ class AllreduceGraph {
   // Multiple Parameter may be inputs to the same CNode
   std::unordered_map<CNodePtr, std::unordered_set<AnfNodePtr>> cnode_paraset_map_;
   std::unordered_map<CNodePtr, AllreduceNodePtr> cnode_arnode_map_;
-  double max_;
+  double max_depend_comp_cost_;
+  double max_comp_cost_;
 };
 }  // namespace parallel
 }  // namespace mindspore

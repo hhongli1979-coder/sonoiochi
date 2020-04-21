@@ -17,6 +17,7 @@
 #include "parallel/allreduce_fusion/allreduce_node.h"
 #include <queue>
 #include "parallel/tensor_layout/tensor_layout.h"
+#include "parallel/ops_info/operator_info.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
@@ -30,7 +31,7 @@ Status AllreduceNode::AddNext(const AllreduceNodePtr& next_node) {
   return SUCCESS;
 }
 
-Status AllreduceNode::AddPrev(const AllreduceNodePtr& prev_node, double dist, double* max) {
+Status AllreduceNode::AddPrev(const AllreduceNodePtr& prev_node, double dist, double* max_depend_comp_cost) {
   if (prev_node == nullptr) {
     MS_LOG(ERROR) << "next_node is nullptr!";
     return FAILED;
@@ -40,10 +41,10 @@ Status AllreduceNode::AddPrev(const AllreduceNodePtr& prev_node, double dist, do
     return FAILED;
   }
   prev_.emplace_back(prev_node);
-  double add_dist = prev_node->depend_feat_size() + dist;
-  depend_feat_size_ += add_dist;
-  if (depend_feat_size_ > *max) {
-    *max = depend_feat_size_;
+  double add_dist = prev_node->depend_comp_cost() + dist;
+  depend_comp_cost_ += add_dist;
+  if (depend_comp_cost_ > *max_depend_comp_cost) {
+    *max_depend_comp_cost = depend_comp_cost_;
   }
   std::queue<AllreduceNodePtr> next_queue;
   for (auto& next : next_) {
@@ -52,8 +53,8 @@ Status AllreduceNode::AddPrev(const AllreduceNodePtr& prev_node, double dist, do
   while (!next_queue.empty()) {
     auto ele = next_queue.front();
     ele->AddDependFeatSize(add_dist);
-    if (ele->depend_feat_size() > *max) {
-      *max = ele->depend_feat_size();
+    if (ele->depend_comp_cost() > *max_depend_comp_cost) {
+      *max_depend_comp_cost = ele->depend_comp_cost();
     }
     for (auto& next : ele->next()) {
       next_queue.push(next);
@@ -69,6 +70,13 @@ Status AllreduceNode::Init(const CNodePtr& cnode_ptr) {
     return FAILED;
   }
   cnode_ptr_ = cnode_ptr;
+  if (cnode_ptr->operator_info() == nullptr) {
+    MS_LOG(WARNING) << "cnode_ptr is nullptr! This may only happen for head node.";
+    curr_comp_cost_ = 0;
+    return SUCCESS;
+  }
+  OperatorInfoPtr op_info = cnode_ptr->operator_info();
+  curr_comp_cost_ = op_info->GetForwardMemoryCostFromCNode();
   return SUCCESS;
 }
 
@@ -118,7 +126,8 @@ void AllreduceNode::ToString() const {
   for (auto& para : paras_) {
     MS_LOG(INFO) << "para name: " << para->fullname_with_scope() << " size: " << para_size_map_.at(para);
   }
-  MS_LOG(INFO) << "depend_feat_size: " << depend_feat_size_ << " curr_para_size: " << curr_para_size_;
+  MS_LOG(INFO) << "depend_comp_cost: " << depend_comp_cost_ << " curr_para_size: " << curr_para_size_
+               << "curr_comp_cost: " << curr_comp_cost_ << "comp_cost: " << comp_cost_;
 }
 }  // namespace parallel
 }  // namespace mindspore
