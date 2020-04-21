@@ -123,6 +123,7 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
 
   // Convert
   print_tuple_wrapper_ = MakeSubstitution(PrintTupleWrapper(), "print_tuple_wrapper", prim::kPrimPrint);
+  control_depend_reorder_ = MakeSubstitution(ControlDependReorder(), "control_depend_reorder", IsCNode);
 }
 
 ResolveIRPassLib::ResolveIRPassLib() {

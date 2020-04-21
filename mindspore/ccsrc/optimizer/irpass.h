@@ -91,6 +91,7 @@ class OptimizeIRPassLib {
 
   // Convert
   SubstitutionPtr print_tuple_wrapper_;
+  SubstitutionPtr control_depend_reorder_;
 };
 
 // the collection of irpass for resolve action

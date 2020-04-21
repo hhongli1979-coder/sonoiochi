@@ -977,3 +977,22 @@ def test_adjust_allreduce_mul_add(tag):
         return Mul(AllReduce(AddN((Mul(z, z), x))), y)
 
     return fns[tag]
+
+def test_control_depend_reordering(tag):
+    fns = FnDict()
+    Mul = Primitive('Mul')
+    Sqrt = Primitive('Sqrt')
+    Assign = Primitive('Assign')
+    depend = Primitive('depend')
+    ControlDepend = Primitive('ControlDepend')
+
+    @fns
+    def before(x, y, z):
+        return Sqrt(Mul(depend(y, Assign(z, 1)), x))
+
+    @fns
+    def after(x, y, z):
+        tmp = Mul(y, x)
+        return Sqrt(depend(tmp, ControlDepend(tmp, Assign(z, 1))))
+
+    return fns[tag]

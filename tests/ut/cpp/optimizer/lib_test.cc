@@ -575,5 +575,11 @@ TEST_F(TestOptLib, test_adjust_allreduce_mul_add) {
   ASSERT_TRUE(CheckOpt(before2r, after2, patterns));
 }
 
+TEST_F(TestOptLib, test_control_depend_reordering) {
+  FuncGraphPtr before = getPyFun.CallAndParseRet("test_control_depend_reordering", "before");
+  FuncGraphPtr after = getPyFun.CallAndParseRet("test_control_depend_reordering", "after");
+  auto patterns = std::vector<SubstitutionPtr>({irpass.control_depend_reorder_});
+  ASSERT_TRUE(CheckOpt(before, after, patterns));
+}
 }  // namespace opt
 }  // namespace mindspore
