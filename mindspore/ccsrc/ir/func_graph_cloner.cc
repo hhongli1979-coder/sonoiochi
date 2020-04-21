@@ -212,6 +212,10 @@ void Cloner::SetFuncGraphInfo(const FuncGraphPtr &func_graph, FuncGraphPtr *cons
   (*target_func_graph)->set_kwonlyargs_count(func_graph->kwonlyargs_count());
   (*target_func_graph)->set_hyper_param_count(func_graph->hyper_param_count());
   (*target_func_graph)->set_is_generate(func_graph->is_generated());
+  if (func_graph->is_recursive_valid()) {
+    (*target_func_graph)->set_recursive(func_graph->is_recursive());
+    (*target_func_graph)->set_recursive_valid(true);
+  }
   TraceManager::EndTrace();
 }
 

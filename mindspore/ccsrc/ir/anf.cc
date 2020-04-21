@@ -159,7 +159,9 @@ std::string ValueNode::ToString() const {
 std::string ValueNode::DebugString(int) const {
   MS_EXCEPTION_IF_NULL(value_);
   std::ostringstream buffer;
-  buffer << "ValueNode<" << value_->type_name() << "> " << value_->ToString();
+  buffer << AnfNode::ToString();
+  buffer << "<" << value_->type_name() << "> ";
+  buffer << "(" << value_->ToString() << ")";
   return buffer.str();
 }
 

@@ -224,6 +224,11 @@ class FuncGraph : public FuncGraphBase {
   // Return graphs which forms a recursive loop
   std::shared_ptr<std::list<FuncGraphPtr>> recursive_graphs();
 
+  void set_recursive_valid(bool valid) { is_recursive_valid_ = valid; }
+  bool is_recursive_valid() const { return is_recursive_valid_; }
+  void set_recursive(bool recursive) { is_recursive_ = recursive; }
+  bool is_recursive() const { return is_recursive_; }
+
   std::size_t hash() const override { return std::hash<const FuncGraph *>{}(this); }
 
   void DumpFuncGraph(const std::string &path = "./func_graph.dot");
@@ -284,6 +289,9 @@ class FuncGraph : public FuncGraphBase {
   size_t hyper_param_count_;
   // the argument input list for the graph used to generate this graph
   bool is_generated_;
+
+  bool is_recursive_;
+  bool is_recursive_valid_;
 
   // the cnode that calls 'return' primitive
   // we use shared pointer to manage it.

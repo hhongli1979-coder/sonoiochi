@@ -46,6 +46,7 @@ abstract::AnalysisResult AbstractAnalyze(const ResourcePtr &res, const FuncGraph
   MS_LOG(DEBUG) << "AbstractAnalyze start";
   auto engine = res->engine();
   MS_EXCEPTION_IF_NULL(engine);
+  engine->Clear();
   if (clear) {
     auto manager = res->manager();
     MS_EXCEPTION_IF_NULL(manager);
@@ -83,6 +84,7 @@ FuncGraphPtr Renormalize(const ResourcePtr &res, const FuncGraphPtr &func_graph,
 #ifdef ENABLE_PROFILE
   double t1 = GetTime();
 #endif
+  // To reuse the abstract result later.
   abstract::AnalysisResult result = AbstractAnalyze(res, func_graph, args_spec, true);
 #ifdef ENABLE_PROFILE
   double t2 = GetTime();
