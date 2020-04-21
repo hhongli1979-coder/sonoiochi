@@ -21,42 +21,46 @@
 #include "ir/func_graph.h"
 #include "kernel/kernel.h"
 #include "kernel/akg/akgkernelbuild.h"
-#include "kernel/akg/cce/akgccekernelmod.h"
 #include "kernel/common_utils.h"
 #include "session/anf_runtime_algorithm.h"
 
 namespace mindspore {
 namespace kernel {
-KernelModPtr AkgCceKernelBuild(const AnfNodePtr &anf_node) {
-  MS_EXCEPTION_IF_NULL(anf_node);
-  AkgKernelBuild akg_kernel_build;
 
-  std::vector<size_t> input_size_list;
-  std::vector<size_t> output_size_list;
-  KernelPackPtr kernel_pack = nullptr;
-  auto cnode = anf_node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-
-  if (AnfAlgo::IsCompositeKernel(cnode)) {
-    auto func_graph = AnfAlgo::GetCNodeFuncGraphPtr(cnode);
-    MS_EXCEPTION_IF_NULL(func_graph);
-    std::vector<AnfNodePtr> node_list;
-    std::vector<AnfNodePtr> input_list;
-    std::vector<AnfNodePtr> output_list;
-    std::string op_name = AnfAlgo::GetCNodeName(anf_node);
-    MS_LOG(INFO) << "Akg start compile composite op[" << op_name << "]";
-    GetValidKernelNodes(func_graph, &node_list, &input_list, &output_list);
-    kernel_pack = akg_kernel_build.FuseByJson(node_list, input_list, output_list, &input_size_list, &output_size_list);
-  } else {
-    kernel_pack = akg_kernel_build.BuildByJson(anf_node, &input_size_list, &output_size_list);
+bool AkgCceKernelParallelBuild(const std::vector<AnfNodePtr>& anf_nodes) {
+  std::vector<std::pair<AkgKernelBuild, AnfNodePtr>> json_and_node;
+  for (const auto& anf_node : anf_nodes) {
+    MS_EXCEPTION_IF_NULL(anf_node);
+    AkgKernelBuild akg_kernel_build;
+    KernelPackPtr kernel_pack = nullptr;
+    auto cnode = anf_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    if (AnfAlgo::IsCompositeKernel(cnode)) {
+      auto func_graph = AnfAlgo::GetCNodeFuncGraphPtr(cnode);
+      MS_EXCEPTION_IF_NULL(func_graph);
+      std::vector<AnfNodePtr> node_list;
+      std::vector<AnfNodePtr> input_list;
+      std::vector<AnfNodePtr> output_list;
+      std::string op_name = AnfAlgo::GetCNodeName(anf_node);
+      MS_LOG(INFO) << "Akg start compile composite op[" << op_name << "]";
+      GetValidKernelNodes(func_graph, &node_list, &input_list, &output_list);
+      if (!akg_kernel_build.CollectFusedJson(node_list, input_list, output_list)) {
+        MS_EXCEPTION(UnknownError) << "Akg build failed composite op[" << op_name << "].";
+      }
+    } else {
+      if (!akg_kernel_build.CollectJson(anf_node)) {
+        MS_EXCEPTION(UnknownError) << "Akg build failed op[" << AnfAlgo::GetCNodeName(anf_node) << "].";
+      }
+    }
+    json_and_node.push_back({akg_kernel_build, anf_node});
   }
-  MS_EXCEPTION_IF_NULL(kernel_pack);
 
-  auto kernel_mod_ptr = std::make_shared<AkgKernelMod>(kernel_pack);
-  MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
-  kernel_mod_ptr->SetInputSizeList(input_size_list);
-  kernel_mod_ptr->SetOutputSizeList(output_size_list);
-  return kernel_mod_ptr;
+  if (json_and_node.empty()) {
+    MS_LOG(DEBUG) << "There is no kernel needed to be compiled.";
+    return true;
+  }
+
+  return AkgOpParallelBuild(json_and_node);
 }
 }  // namespace kernel
 }  // namespace mindspore
