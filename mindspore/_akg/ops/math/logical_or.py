@@ -1,4 +1,4 @@
-# Copyright 2019 Huawei Technologies Co., Ltd
+# Copyright 2020 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,12 +13,22 @@
 # limitations under the License.
 
 """operator dsl function: logical_or"""
-import akg.tvm
-import akg.topi
-from akg.utils import validation_check as vc_util
+import _akg.tvm
+import _akg.topi
+from _akg.utils import validation_check as vc_util
 
-@vc_util.check_input_type(akg.tvm.tensor.Tensor, akg.tvm.tensor.Tensor)
+@vc_util.check_input_type(_akg.tvm.tensor.Tensor, _akg.tvm.tensor.Tensor)
 def logical_or(input1, input2):
+    """
+    compute logical_or of input1 and input2.
+
+    Args:
+        input1 (tvm.tensor.Tensor): Tensor.
+        input2 (tvm.tensor.Tensor): Tensor.
+
+    Returns:
+        tvm.tensor.Tensor. LogicalOr of input1 and input2.
+    """
 
     vc_util.elemwise_dtype_check(input1.dtype, input2.dtype)
 
@@ -27,5 +37,5 @@ def logical_or(input1, input2):
     vc_util.check_shape(shape1)
     vc_util.check_shape(shape2)
 
-    res = akg.topi.logical_or(input1, input2)
+    res = _akg.topi.logical_or(input1, input2)
     return res
