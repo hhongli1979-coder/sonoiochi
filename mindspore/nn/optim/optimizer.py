@@ -22,7 +22,7 @@ from mindspore.ops import functional as F, composite as C, operations as P
 from mindspore.nn.cell import Cell
 from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.common.initializer import initializer
-from mindspore._checkparam import ParamValidator as validator
+from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
 from mindspore.common.tensor import Tensor
 from mindspore import log as logger
@@ -57,13 +57,13 @@ class Optimizer(Cell):
 
     def __init__(self, learning_rate, parameters, weight_decay=0.0, loss_scale=1.0,
                  decay_filter=lambda x: 'beta' not in x.name and 'gamma' not in x.name):
-        super(Optimizer, self).__init__()
+        super(Optimizer, self).__init__(auto_prefix=False)
         if isinstance(learning_rate, float):
             self.dynamic_lr = False
             self.gather = None
             self.assignadd = None
             self.global_step = None
-            validator.check_number_range("learning rate", learning_rate, 0.0, float("inf"), Rel.INC_LEFT)
+            validator.check_number_range("learning rate", learning_rate, 0.0, float("inf"), Rel.INC_LEFT, self.cls_name)
         else:
             self.dynamic_lr = True
             self.gather = P.GatherV2()
@@ -81,8 +81,22 @@ class Optimizer(Cell):
             else:
                 raise TypeError("Learning rate should be float, Tensor or Iterable.")
 
+        if isinstance(weight_decay, int):
+            weight_decay = float(weight_decay)
+
+        if not isinstance(weight_decay, float):
+            raise TypeError("weight_decay should be a float number!")
+
+        if isinstance(loss_scale, int):
+            loss_scale = float(loss_scale)
+
+        if not isinstance(loss_scale, float):
+            raise TypeError("loss_scale should be a float number!")
+
         if loss_scale <= 0.0:
             raise ValueError("Loss scale should be greater than 0, but got {}".format(loss_scale))
+        self.loss_scale = loss_scale
+
         if weight_decay < 0.0:
             raise ValueError("Weight decay should be equal or greater than 0, but got {}".format(weight_decay))
 
@@ -109,7 +123,7 @@ class Optimizer(Cell):
             tuple[Tensor], The gradients after weight decay.
         """
         if self.weight_decay > 0:
-            params = self.params
+            params = self.parameters
             gradients = self.hyper_map(F.partial(apply_decay, self.weight_decay), self.decay_flags, params, gradients)
 
         return gradients

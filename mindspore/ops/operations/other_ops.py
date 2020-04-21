@@ -39,7 +39,7 @@ class Assign(PrimitiveWithInfer):
         >>>         self.y = mindspore.Parameter(Tensor([1.0], mindspore.float32), name="y")
         >>>
         >>>     def construct(self, x):
-        >>>         Assign()(self.y, x)
+        >>>         P.Assign()(self.y, x)
         >>>         return x
         >>> x = Tensor([2.0], mindspore.float32)
         >>> net = Net()
@@ -120,7 +120,7 @@ class BoundingBoxDecode(PrimitiveWithInfer):
 
     Examples:
         >>> boundingbox_decode = P.BoundingBoxDecode(means=(0.0, 0.0, 0.0, 0.0), stds=(1.0, 1.0, 1.0, 1.0),
-                                                   max_shape=(768, 1280), wh_ratio_clip=0.016)
+        >>>                                          max_shape=(768, 1280), wh_ratio_clip=0.016)
         >>> bbox = boundingbox_decode(anchor_box, deltas)
     """
 
@@ -271,3 +271,6 @@ class MakeRefKey(Primitive):
     @prim_attr_register
     def __init__(self, tag):
         validator.check_type('tag', tag, (str,))
+
+    def __call__(self):
+        pass
