@@ -30,3 +30,8 @@ from .hsigmoid import Hsigmoid, gpu_schedule_Hsigmoid
 from .hsigmoid_grad import HsigmoidGrad, gpu_schedule_HsigmoidGrad
 from .hswish import Hswish, gpu_schedule_Hswish
 from .hswish_grad import HswishGrad, gpu_schedule_HswishGrad
+from .less_equal import LessEqual, gpu_schedule_LessEqual
+from .logical_and import LogicalAnd, gpu_schedule_LogicalAnd
+from .logical_not import LogicalNot, gpu_schedule_LogicalNot
+from .logical_or import LogicalOr, gpu_schedule_LogicalOr
+from .sub import Sub, gpu_schedule_Sub
