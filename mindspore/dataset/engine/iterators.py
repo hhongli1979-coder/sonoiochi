@@ -15,6 +15,8 @@
 """Built-in iterators.
 """
 from abc import abstractmethod
+import copy
+import weakref
 
 from mindspore._c_dataengine import DEPipeline
 from mindspore._c_dataengine import OpName
@@ -26,8 +28,10 @@ ITERATORS_LIST = list()
 
 
 def _cleanup():
-    for itr in ITERATORS_LIST:
-        itr.release()
+    for itr_ref in ITERATORS_LIST:
+        itr = itr_ref()
+        if itr is not None:
+            itr.release()
 
 
 def alter_tree(node):
@@ -44,12 +48,16 @@ def alter_tree(node):
 
 def _alter_node(node):
     """Performing some alteration to a dataset node. A common alteration is to insert a node."""
-    if isinstance(node, de.TFRecordDataset) and node.shuffle_level == de.Shuffle.GLOBAL:
+    if isinstance(node, (de.TFRecordDataset, de.TextFileDataset)) and node.shuffle_level == de.Shuffle.GLOBAL:
         # Remove the connection between the parent's node to the current node because we are inserting a node.
         if node.output:
             node.output.pop()
         # Perform a fast scan for average rows per file
-        avg_rows_per_file = node.get_dataset_size(True) // len(node.dataset_files)
+        if isinstance(node, de.TFRecordDataset):
+            avg_rows_per_file = node.get_dataset_size(True) // len(node.dataset_files)
+        else:
+            avg_rows_per_file = node.get_dataset_size() // len(node.dataset_files)
+
         # Shuffle between 4 files with a minimum size of 10000 rows
         new_shuffle = node.shuffle(max(avg_rows_per_file * 4, 10000))
         return new_shuffle
@@ -73,8 +81,10 @@ class Iterator:
     """
 
     def __init__(self, dataset):
-        ITERATORS_LIST.append(self)
-        self.dataset = alter_tree(dataset)
+        ITERATORS_LIST.append(weakref.ref(self))
+        # create a copy of tree and work on it.
+        self.dataset = copy.deepcopy(dataset)
+        self.dataset = alter_tree(self.dataset)
         if not self.__is_tree():
             raise ValueError("The data pipeline is not a tree (i.e., one node has 2 consumers)")
         self.depipeline = DEPipeline()
@@ -119,8 +129,14 @@ class Iterator:
             op_type = OpName.ZIP
         elif isinstance(dataset, de.MapDataset):
             op_type = OpName.MAP
+        elif isinstance(dataset, de.FilterDataset):
+            op_type = OpName.FILTER
         elif isinstance(dataset, de.RepeatDataset):
             op_type = OpName.REPEAT
+        elif isinstance(dataset, de.SkipDataset):
+            op_type = OpName.SKIP
+        elif isinstance(dataset, de.TakeDataset):
+            op_type = OpName.TAKE
         elif isinstance(dataset, de.StorageDataset):
             op_type = OpName.STORAGE
         elif isinstance(dataset, de.ImageFolderDatasetV2):
@@ -147,6 +163,8 @@ class Iterator:
             op_type = OpName.CIFAR100
         elif isinstance(dataset, de.CelebADataset):
             op_type = OpName.CELEBA
+        elif isinstance(dataset, de.TextFileDataset):
+            op_type = OpName.TEXTFILE
         else:
             raise ValueError("Unsupported DatasetOp")
 
@@ -222,6 +240,9 @@ class Iterator:
 
     def num_classes(self):
         return self.depipeline.GetNumClasses()
+
+    def __deepcopy__(self, memo):
+        return Iterator(copy.deepcopy(self.dataset, memo))
 
 
 class DictIterator(Iterator):
