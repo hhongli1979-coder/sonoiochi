@@ -440,6 +440,16 @@ void AscendSession::Dump(const std::shared_ptr<KernelGraph> &kernel_graph) const
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
   MS_EXCEPTION_IF_NULL(runtime_instance);
   (void)runtime_instance->DumpData(kernel_graph.get());
+
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool save_graphs = context_ptr->save_graphs_flag();
+  if (save_graphs) {
+    struct timeval time {};
+    (void)gettimeofday(&time, nullptr);
+    const uint64_t kUSecondInSecond = 1000000;
+    DumpIRProto(kernel_graph, "vm_" + std::to_string(time.tv_sec * kUSecondInSecond + time.tv_usec));
+  }
   MS_LOG(INFO) << "Finish!";
 }
 

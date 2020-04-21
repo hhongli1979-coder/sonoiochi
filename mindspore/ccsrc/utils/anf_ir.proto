@@ -227,6 +227,9 @@ message NodeProto {
   
   // other fields for debug
   optional uint64 output_i = 7;
+
+  // Op id in cnode's fullname_with_scope
+  optional string op_id = 8;
 }
 
 // Models

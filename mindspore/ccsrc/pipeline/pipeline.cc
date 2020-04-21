@@ -559,7 +559,7 @@ void Pipeline::Run() {
     draw::DrawUserFuncGraph(user_graph_file, user_graph);
 
 #ifdef ENABLE_DUMP_IR
-    std::string filename = GetFilePathName("ms_output.pb");
+    std::string filename = GetFilePathName("ms_output_me.pb");
     ChangeFileMode(filename, S_IRWXU);
     std::ofstream ofs(filename);
     if (!ofs.is_open()) {
