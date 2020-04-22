@@ -14,11 +14,11 @@
 # ============================================================================
 
 import pytest
-from mindspore import Tensor
-from mindspore.ops import operations as P
-import mindspore.nn as nn
 import numpy as np
 import mindspore.context as context
+import mindspore.nn as nn
+from mindspore import Tensor
+from mindspore.ops import operations as P
 
 
 class Net(nn.Cell):
@@ -29,9 +29,11 @@ class Net(nn.Cell):
     def construct(self, cond, x, y):
         return self.select(cond, x, y)
 
+
 cond = np.array([[True, False], [True, False]]).astype(np.bool)
 x = np.array([[1.2, 1], [1, 0]]).astype(np.float32)
 y = np.array([[1, 2], [3, 4.0]]).astype(np.float32)
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training

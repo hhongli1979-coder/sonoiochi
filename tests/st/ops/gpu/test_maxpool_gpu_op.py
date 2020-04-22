@@ -14,10 +14,10 @@
 # ============================================================================
 
 import pytest
-from mindspore import Tensor
-import mindspore.nn as nn
 import numpy as np
+import mindspore.nn as nn
 import mindspore.context as context
+from mindspore import Tensor
 
 
 class Net_Pool(nn.Cell):

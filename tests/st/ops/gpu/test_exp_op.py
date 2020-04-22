@@ -14,11 +14,11 @@
 # ============================================================================
 
 import pytest
-from mindspore import Tensor
-from mindspore.ops import operations as P
-import mindspore.nn as nn
 import numpy as np
 import mindspore.context as context
+import mindspore.nn as nn
+from mindspore import Tensor
+from mindspore.ops import operations as P
 
 
 class NetExp(nn.Cell):
@@ -28,6 +28,7 @@ class NetExp(nn.Cell):
 
     def construct(self, x):
         return self.exp(x)
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training

@@ -24,8 +24,9 @@ PAD_SHAPE_DIM = 2
 
 NONETYPE = type(None)
 
+
 @util.check_input_type((list, tuple), (list, tuple), str, str, str, (list, int), (list, int),
-                       int, int,(list, tuple), (list, tuple),
+                       int, int, (list, tuple), (list, tuple),
                        str, str, str,
                        str, str, str,
                        str, bool, str)
@@ -117,7 +118,7 @@ def conv_layer_cce_para_check(shape_in, shape_w, in_dtype, w_dtype, res_dtype, p
 
     if isinstance(padh, list):
         if len(padh) != PAD_SHAPE_DIM:
-            raise RuntimeError("Dimension must be %d when padh is a list."%PAD_SHAPE_DIM)
+            raise RuntimeError("Dimension must be %d when padh is a list." % PAD_SHAPE_DIM)
         pad_top = padh[0]
         pad_bottom = padh[1]
     else:
@@ -126,21 +127,21 @@ def conv_layer_cce_para_check(shape_in, shape_w, in_dtype, w_dtype, res_dtype, p
 
     if isinstance(padw, list):
         if len(padw) != PAD_SHAPE_DIM:
-            raise RuntimeError("Dimension must be %d when padw is a list."%PAD_SHAPE_DIM)
+            raise RuntimeError("Dimension must be %d when padw is a list." % PAD_SHAPE_DIM)
         pad_left = padw[0]
         pad_right = padw[1]
     else:
         pad_left = padw
         pad_right = padw
 
-    shape_in, shape_w = te.lang.cce.check_conv_shape(shape_in, shape_w, pad_top, pad_bottom, \
-                                                    pad_left, pad_right, strideh, \
-                                                    stridew, in_dtype, w_dtype, res_dtype)
+    shape_in, shape_w = te.lang.cce.check_conv_shape(shape_in, shape_w, pad_top, pad_bottom,
+                                                     pad_left, pad_right, strideh,
+                                                     stridew, in_dtype, w_dtype, res_dtype)
 
     return shape_in, shape_w
 
 
-@util.check_input_type((list, tuple), (list, tuple), str, str, str, \
+@util.check_input_type((list, tuple), (list, tuple), str, str, str,
                        (list, int), (list, int), int, int,
                        (list, NONETYPE), (list, NONETYPE),
                        str, str, str,
@@ -249,8 +250,8 @@ def conv_layer_cce(shape_in, shape_w, in_dtype, w_dtype, res_dtype, padh, padw, 
     shape_w = list(shape_w)
 
     shape_in, shape_w = conv_layer_cce_para_check(shape_in, shape_w, in_dtype, w_dtype, res_dtype, padh, padw, strideh, stridew,
-                            quantize_config, scale_sqrt, scale_q_dtype, offset_q_dtype, scale_dq_dtype,
-                            scale_rq_dtype, offset_rq_dtype, offset_w_dtype, offset_pad_dtype, bias, kernel_name)
+                                                  quantize_config, scale_sqrt, scale_q_dtype, offset_q_dtype, scale_dq_dtype,
+                                                  scale_rq_dtype, offset_rq_dtype, offset_w_dtype, offset_pad_dtype, bias, kernel_name)
 
     # quantize switch on
     if quantize_config[0] == 1:
@@ -329,7 +330,7 @@ def conv_layer_cce(shape_in, shape_w, in_dtype, w_dtype, res_dtype, padh, padw, 
         # bias or fusion_bias(half offset)
         if bias or (quantize_config[1] == 1 and quantize_turn_on):
             bias_tensor = tvm.placeholder(
-                (out_channel,), name='bias_tensor', \
+                (out_channel,), name='bias_tensor',
                 dtype="int32" if quantize_turn_on else res_dtype)
 
         # quantize on
@@ -338,7 +339,7 @@ def conv_layer_cce(shape_in, shape_w, in_dtype, w_dtype, res_dtype, padh, padw, 
             if is_quantize:
                 scale_q = tvm.placeholder(
                     (CUBE_MKN[scale_q_dtype]['mac'][1],), name='scaleQ', dtype=scale_q_dtype)
-                if quantize_algorithm ==1:
+                if quantize_algorithm == 1:
                     offset_q = tvm.placeholder(
                         (CUBE_MKN[offset_q_dtype]['mac'][1],), name='offsetQ', dtype=offset_q_dtype)
 
@@ -353,13 +354,13 @@ def conv_layer_cce(shape_in, shape_w, in_dtype, w_dtype, res_dtype, padh, padw, 
                     else (out_channel,)
                 scale_rq = tvm.placeholder(
                     scale_rq_shape, name='scaleRq', dtype=scale_rq_dtype)
-                if quantize_algorithm ==1:
+                if quantize_algorithm == 1:
                     offset_rq_shape = (CUBE_MKN[offset_rq_dtype]['mac'][1],)
                     offset_rq = tvm.placeholder(
                         offset_rq_shape, name='offsetRq', dtype=offset_rq_dtype)
 
             # need offset_pad , for half offset
-            if quantize_algorithm ==1:
+            if quantize_algorithm == 1:
                 offset_pad = tvm.placeholder(
                     (CUBE_MKN[offset_pad_dtype]['mac'][1],), name='offset_pad',
                     dtype=offset_pad_dtype)

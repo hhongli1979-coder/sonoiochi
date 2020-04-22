@@ -14,14 +14,13 @@
 # ============================================================================
 
 import pytest
-from mindspore.ops.operations import Tile
-from mindspore.nn import Cell
-from mindspore.common.tensor import Tensor
-from mindspore.common.api import ms_function
+import numpy as np
 import mindspore.context as context
+import mindspore.nn as nn
+from mindspore import Tensor, ms_function
+from mindspore.ops import operations as P
 from mindspore.common.initializer import initializer
 from mindspore.common.parameter import Parameter
-import numpy as np
 
 context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
 
@@ -33,10 +32,10 @@ input_x2 = np.arange(1).reshape((1, 1, 1)).astype(np.float32)
 mul2 = (1, 1, 1)
 
 
-class Net(Cell):
+class Net(nn.Cell):
     def __init__(self):
         super(Net, self).__init__()
-        self.Tile = Tile()
+        self.Tile = P.Tile()
 
         self.input_x0 = Parameter(initializer(Tensor(input_x0), input_x0.shape), name='x0')
         self.mul0 = mul0

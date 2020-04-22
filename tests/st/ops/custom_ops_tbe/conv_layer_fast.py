@@ -40,7 +40,7 @@ def conv_layer_fast_cce_para_check(shape_in, shape_w, in_dtype, w_dtype, res_dty
 
     if isinstance(padh, list):
         if len(padh) != PAD_SHAPE_DIM:
-            raise RuntimeError("Dimension must be %d when padh is a list."%PAD_SHAPE_DIM)
+            raise RuntimeError("Dimension must be %d when padh is a list." % PAD_SHAPE_DIM)
         pad_top = padh[0]
         pad_bottom = padh[1]
     else:
@@ -49,7 +49,7 @@ def conv_layer_fast_cce_para_check(shape_in, shape_w, in_dtype, w_dtype, res_dty
 
     if isinstance(padw, list):
         if len(padw) != PAD_SHAPE_DIM:
-            raise RuntimeError("Dimension must be %d when padw is a list."%PAD_SHAPE_DIM)
+            raise RuntimeError("Dimension must be %d when padw is a list." % PAD_SHAPE_DIM)
         pad_left = padw[0]
         pad_right = padw[1]
     else:
@@ -61,6 +61,7 @@ def conv_layer_fast_cce_para_check(shape_in, shape_w, in_dtype, w_dtype, res_dty
                                                      in_dtype, w_dtype, res_dtype)
 
     return shape_in, shape_w
+
 
 @util.check_input_type((list, tuple), (list, tuple), str, str, str,
                        (list, int), (list, int), int, int,
@@ -112,7 +113,7 @@ def conv_layer_fast_cce(shape_in, shape_w, in_dtype, w_dtype, res_dtype,
     shape_w = list(shape_w)
 
     shape_in, shape_w = conv_layer_fast_cce_para_check(shape_in, shape_w, in_dtype, w_dtype, res_dtype,
-                                        padh, padw, strideh, stridew, bias, kernel_name)
+                                                       padh, padw, strideh, stridew, bias, kernel_name)
 
     batch_size = shape_in[0]
     in_channel = shape_in[1]

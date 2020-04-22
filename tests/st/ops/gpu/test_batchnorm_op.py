@@ -15,25 +15,24 @@
 
 import pytest
 import numpy as np
-from mindspore.nn import Cell
-from mindspore.nn import BatchNorm2d
-from mindspore.common.tensor import Tensor
-from mindspore.ops import composite as C
 import mindspore.context as context
+import mindspore.nn as nn
+from mindspore import Tensor
+from mindspore.ops import composite as C
 
 
-class Batchnorm_Net(Cell):
+class Batchnorm_Net(nn.Cell):
     def __init__(self, c, weight, bias, moving_mean, moving_var_init):
         super(Batchnorm_Net, self).__init__()
-        self.bn = BatchNorm2d(c, eps=0.00001, momentum=0.1, beta_init=bias, gamma_init=weight,
-                              moving_mean_init=moving_mean, moving_var_init=moving_var_init)
+        self.bn = nn.BatchNorm2d(c, eps=0.00001, momentum=0.1, beta_init=bias, gamma_init=weight,
+                                 moving_mean_init=moving_mean, moving_var_init=moving_var_init)
 
     def construct(self, input_data):
         x = self.bn(input_data)
         return x
 
 
-class Grad(Cell):
+class Grad(nn.Cell):
     def __init__(self, network):
         super(Grad, self).__init__()
         self.grad = C.GradOperation(name="get_all", get_all=True, sens_param=True)
@@ -95,6 +94,7 @@ def test_train_forward():
     bn_net = Batchnorm_Net(2, Tensor(weight), Tensor(bias), Tensor(moving_mean), Tensor(moving_var_init))
     bn_net.set_train(False)
     output = bn_net(Tensor(x))
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training

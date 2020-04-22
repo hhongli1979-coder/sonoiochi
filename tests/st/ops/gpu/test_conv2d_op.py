@@ -15,10 +15,10 @@
 
 import pytest
 import numpy as np
-from mindspore import Tensor
-from mindspore.ops import operations as P
 import mindspore.nn as nn
 import mindspore.context as context
+from mindspore import Tensor
+from mindspore.ops import operations as P
 
 
 class NetConv2d(nn.Cell):

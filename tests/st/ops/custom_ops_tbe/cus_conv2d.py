@@ -20,6 +20,8 @@ from mindspore import Tensor
 from mindspore._checkparam import ParamValidator as validator
 from mindspore._checkparam import Rel, check_bool, check_int_positive, twice
 from mindspore.common import dtype as mstype
+
+
 class Cus_Conv2D(PrimitiveWithInfer):
     r"""
     Applies 2D convolution for the input.
@@ -131,9 +133,9 @@ class Cus_Conv2D(PrimitiveWithInfer):
             pad_top, pad_bottom, pad_left, pad_right = self.pad, self.pad, self.pad, self.pad
 
             h_out = 1 + (x_shape[2] + 2 * self.pad - kernel_size_h - (kernel_size_h - 1) * (self.dilation - 1)) \
-                    / self.stride
+                / self.stride
             w_out = 1 + (x_shape[3] + 2 * self.pad - kernel_size_w - (kernel_size_w - 1) * (self.dilation - 1)) \
-                    / self.stride
+                / self.stride
             h_out = math.floor(h_out)
             w_out = math.floor(w_out)
 

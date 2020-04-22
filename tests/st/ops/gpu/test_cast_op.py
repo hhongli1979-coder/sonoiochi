@@ -14,15 +14,15 @@
 # ============================================================================
 
 import pytest
-from mindspore.ops import operations as P
-from mindspore.nn import Cell
-from mindspore.common.tensor import Tensor
-import mindspore.common.dtype as mstype
-import mindspore.context as context
 import numpy as np
+import mindspore.context as context
+import mindspore.nn as nn
+from mindspore import Tensor
+from mindspore.ops import operations as P
+from mindspore.common import dtype as mstype
 
 
-class Net(Cell):
+class Net(nn.Cell):
     def __init__(self):
         super(Net, self).__init__()
         self.Cast = P.Cast()

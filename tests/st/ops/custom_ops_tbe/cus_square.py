@@ -17,7 +17,6 @@ from mindspore.ops import prim_attr_register, PrimitiveWithInfer
 from mindspore import Tensor
 
 
-# y = x^2
 class CusSquare(PrimitiveWithInfer):
     """CusSquare definition"""
     @prim_attr_register
