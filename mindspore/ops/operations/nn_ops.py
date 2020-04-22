@@ -20,6 +20,7 @@ import operator
 from functools import reduce
 
 import numpy as np
+from ..operations.math_ops import _infer_shape_reduce
 
 from ... import context
 from ..._c_expression import signature_rw as sig_rw
@@ -2580,3 +2581,48 @@ class ExtractImagePatches(PrimitiveWithInfer):
     def infer_dtype(self, input_x):
         validator.check_tensor_type_same({"input_x": input_x}, (mstype.int8, mstype.float16, mstype.float32), self.name)
         return input_x
+
+class ConfusionMulGrad(PrimitiveWithInfer):
+    """
+    output0 is the result of which input0 dot multily input1.
+    output1 is the result of which input0 dot multily input1,then reduceSum it.
+
+	Args:
+        axis (union[int,tuple(int),list(int)]): The dimensions to reduce.
+			Default:(),reduce  all dimensions.Only constant value is allowed
+		keep_dims (bool):If true,keep these reduced dimensions and the length is 1.
+			If False,don't keep these dimensions.Default:False
+
+
+    Inputs:
+		--**input_0** (Tensor) - The input Tensor.
+		--**input_1** (Tensor) - The input Tensor.
+		--**input_2** (Tensor) - The input Tensor.
+
+    outputs:
+		-**output_0** (Tensor) - the same shape with input0
+        -**output_1** (Tensor)
+			-If axis is (),and keep_dims is false,
+			 the output is a 0-D array representing the sum of all element s in the input array
+			-If axis is int,set as 2,and keep_dims is false,
+			  the shape of output is :math:(x_1,x_3,...,x_R)
+			-If axis is tuple(int),set as (2,3),and keep_dims is false
+			  the shape of output is :math:(x_1,x_4,...x_R)
+    """
+
+    @prim_attr_register
+    def __init__(self, axis =(), keep_dims = False):
+        self.init_prim_io_names(inputs = ["input0","input1","input2"],outputs=["output0","output1"])
+        self.axis_ = axis
+        self.keep_dims_ = validator.check_type("keep_dims",keep_dims,[bool])
+
+    def infer_shape(self,input0_shape,input1_shape,input2_shape):
+        outshape0 = input0_shape
+        outshape1 = _infer_shape_reduce(input1_shape,self.axis_,self.keep_dims_,self.name)
+        return outshape0,outshape1
+
+    def infer_dtype(self,input0_dtype,input1_dtype,input2_dtype):
+        validator.check_subclass("input0_dtype", input0_dtype, mstype.tensor)
+        validator.check_subclass("input1_dtype", input1_dtype, mstype.tensor)
+        validator.check_subclass("input2_dtype", input2_dtype, mstype.tensor)
+        return input0_dtype,input1_dtype
