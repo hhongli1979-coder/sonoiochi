@@ -344,10 +344,10 @@ void MemReuseChecker::CheckNormalIR(const session::KernelGraph *graph) {
     for (size_t i = 0; i < AnfAlgo::GetOutputTensorNum(node); ++i) {
       auto it = AnfAlgo::GetOutputAddr(node, i);
       MS_EXCEPTION_IF_NULL(it);
-      auto ptr = it->GetPtr();
+      auto ptr = it->ptr_;
       nor_output_tensors_.push_back(ptr);
-      nor_tensor_sizes_.push_back(it->GetSize());
-      curr_ous.push_back(it->GetPtr());
+      nor_tensor_sizes_.push_back(it->size_);
+      curr_ous.push_back(it->ptr_);
     }
     (void)node_ous_.insert(std::make_pair(node.get(), curr_ous));
     std::vector<const void *> curr_ins;
@@ -365,8 +365,8 @@ void MemReuseChecker::CheckNormalIR(const session::KernelGraph *graph) {
       }
       auto device_address = AnfAlgo::GetPrevNodeOutputAddr(node, real_input_index);
       MS_EXCEPTION_IF_NULL(device_address);
-      nor_input_tensors_.push_back(device_address->GetPtr());
-      curr_ins.push_back(device_address->GetPtr());
+      nor_input_tensors_.push_back(device_address->ptr_);
+      curr_ins.push_back(device_address->ptr_);
     }
     (void)node_ins_.insert(std::make_pair(node.get(), curr_ins));
   }
