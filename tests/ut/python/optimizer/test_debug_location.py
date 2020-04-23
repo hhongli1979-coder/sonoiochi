@@ -26,7 +26,6 @@ from mindspore.ops import functional as F
 from mindspore.common import dtype as mstype
 from mindspore.train import Model
 from ....dataset_mock import MindData
-from mindspore.nn.optim import Lamb
 from mindspore.ops._utils import _get_broadcast_shape
 from mindspore.ops.primitive import Primitive, PrimitiveWithInfer, prim_attr_register
 from mindspore.ops._grad.grad_base import bprop_getters

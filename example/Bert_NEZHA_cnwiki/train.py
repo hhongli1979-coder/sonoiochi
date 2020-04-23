@@ -44,6 +44,7 @@ from mindspore.train.model import Model
 from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, LossMonitor
 from mindspore.model_zoo.Bert_NEZHA import BertNetworkWithLoss, BertTrainOneStepCell
 from mindspore.nn.optim import Lamb
+from mindspore.nn.dynamic_lr import polynomial_decay_lr, warmup_lr
 _current_dir = os.path.dirname(os.path.realpath(__file__))
 
 def create_train_dataset(batch_size):
@@ -65,6 +66,16 @@ def create_train_dataset(batch_size):
     ds = ds.repeat(repeat_count)
     return ds
 
+def get_warmup_decay_lr(total_steps):
+    learning_rate = bert_train_cfg.start_learning_rate
+    end_learning_rate = bert_train_cfg.end_learning_rate
+    warmp_step = bert_train_cfg.num_warmup_steps
+    decay_step = bert_train_cfg.decay_steps
+    power = 1.0
+    lr = warmup_lr(learning_rate, total_step, 1, warmp_step)[:warmp_step] + \
+         polynomial_decay_lr(learning_rate, end_learning_rate, total_step, 1, decay_step, power)[warmp_step:]
+    return lr
+
 def weight_variable(shape):
     """weight variable"""
     np.random.seed(1)
@@ -80,10 +91,9 @@ def train_bert():
     context.set_context(enable_mem_reuse=True)
     ds = create_train_dataset(bert_net_cfg.batch_size)
     netwithloss = BertNetworkWithLoss(bert_net_cfg, True)
-    optimizer = Lamb(netwithloss.trainable_params(), decay_steps=bert_train_cfg.decay_steps,
-                     start_learning_rate=bert_train_cfg.start_learning_rate,
-                     end_learning_rate=bert_train_cfg.end_learning_rate, power=bert_train_cfg.power,
-                     warmup_steps=bert_train_cfg.num_warmup_steps, decay_filter=lambda x: False)
+    total_steps = ds.get_repeat_count() * ds.get_dataset_size()
+    lr = get_warmup_decay_lr(total_steps)
+    optimizer = Lamb(netwithloss.trainable_params(), lr, decay_filter=lambda x: False)
     netwithgrads = BertTrainOneStepCell(netwithloss, optimizer=optimizer)
     netwithgrads.set_train(True)
     model = Model(netwithgrads)
