@@ -61,34 +61,57 @@ bool CompositeReuse::DoReplace(const FuncGraphManagerPtr manager) {
         FuncGraphPtr new_fg = nullptr;
         for (auto &cfg: composite_ops[key]) {
           // If two graphs have different size then continue
-          if (TopoSort(fg->get_return()).size() != TopoSort(cfg->get_return()).size()) {
+          auto fg_topos = TopoSort(fg->get_return());
+          auto cfg_topos = TopoSort(cfg->get_return());
+          if (fg_topos.size() != cfg_topos.size()) {
             continue;
           }
-          auto fg_input = fg->parameters();
-          auto cfg_input = cfg->parameters();
-          bool hasSame = fg_input.size() == cfg_input.size();
-          // Compare input
-          if (hasSame) {
-            for (size_t i = 0; i < fg_input.size(); ++i) {
-              if (!CompareNode(fg_input[i], cfg_input[i])) {
+
+          // Compare const tensor
+          bool hasSame = true;
+          for (size_t i = 0; i < fg_topos.size(); ++i) {
+            if (IsValueNode<tensor::Tensor>(fg_topos[i])) {
+              if (!IsValueNode<tensor::Tensor>(cfg_topos[i])) {
+                hasSame = false;
+                break;
+              }
+
+              auto tensor1 = GetValueNode<tensor::TensorPtr>(fg_topos[i]);
+              auto tensor2 = GetValueNode<tensor::TensorPtr>(cfg_topos[i]);
+              if (!tensor1->ValueEqual(*tensor2)) {
                 hasSame = false;
                 break;
               }
             }
           }
 
+          if (!hasSame) {
+            continue;
+          }
+
+          auto fg_input = fg->parameters();
+          auto cfg_input = cfg->parameters();
+          if (fg_input.size() != cfg_input.size()) {
+            continue;
+          }
+          // Compare input
+          for (size_t i = 0; i < fg_input.size(); ++i) {
+            if (!CompareNode(fg_input[i], cfg_input[i])) {
+              hasSame = false;
+              break;
+            }
+          }
+          if (!hasSame) {
+            continue;
+          }
+
           // Compare output
-          if (hasSame) {
-            auto fg_output = fg->output();
-            auto cfg_output = cfg->output();
-            hasSame = CompareNode(fg_output, cfg_output);
+          if (!CompareNode(fg->output(), cfg->output())) {
+            continue;
           }
 
           // Find reusable fg
-          if (hasSame) {
-            new_fg = cfg;
-            break;
-          }
+          new_fg = cfg;
         }
 
         if (new_fg) {
