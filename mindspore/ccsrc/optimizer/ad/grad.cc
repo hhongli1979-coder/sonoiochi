@@ -20,11 +20,13 @@
 #include "utils/context/ms_context.h"
 #include "utils/symbolic.h"
 #include "utils/graph_utils.h"
+#include "debug/draw.h"
 
 namespace mindspore {
 namespace ad {
 FuncGraphPtr Grad(const FuncGraphPtr &func_graph, const pipeline::ResourceBasePtr &resources) {
   MS_EXCEPTION_IF_NULL(func_graph);
+  draw::Draw("grad_before.dot", func_graph);
   auto gradkv = func_graph->transforms().find("grad");
   if (gradkv != func_graph->transforms().end()) {
     return gradkv->second.func_graph();
@@ -56,6 +58,7 @@ FuncGraphPtr Grad(const FuncGraphPtr &func_graph, const pipeline::ResourceBasePt
   DFunctor::Clear();
 
   multi_graph_sink(ret);
+  draw::Draw("grad_after.dot", ret);
   return ret;
 }
 
