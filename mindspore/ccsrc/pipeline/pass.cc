@@ -320,10 +320,10 @@ std::vector<PassItem> kVmPasses = {{"simplify_data_structures", SimplifyDataStru
                                    {"opt_a", OptPassAGroup},
                                    {"opt_b", OptPassBGroup},
                                    {"add_control_depend", AddControlDependPass},
-                                   {"opt_composite", OptPassCompositeGroup},
+                                   {"cconv", CconvPass},
+                                   {"opt_composite", OptPassCompositeGroup}};
                                    // {"reduce_split", SPPass},
                                    // {"renormal", OptPassRNGroup},
-                                   {"cconv", CconvPass}};
 
 std::vector<PassItem> kGePasses = {{"simplify_data_structures", SimplifyDataStructuresPass},
                                    {"opt_a", OptPassAGroup},

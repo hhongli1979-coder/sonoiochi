@@ -245,9 +245,9 @@ class ReLU(Composite):
         return self.max(P.Fill()(P.DType()(x), (1, ), 0.0), x)
 
 
-class SoftmaxCrossEntropyWithLogitsComposite(Composite):
+class SoftmaxCrossEntropyWithLogits(Composite):
     def __init__(self):
-        super(SoftmaxCrossEntropyWithLogitsComposite, self).__init__()
+        super(SoftmaxCrossEntropyWithLogits, self).__init__()
         self.max = P.ReduceMax(keep_dims=True)
         self.sum_keep_dims = P.ReduceSum(keep_dims=True)
 
@@ -264,16 +264,10 @@ class SoftmaxCrossEntropyWithLogitsComposite(Composite):
         loss = P.ReduceSum()(data_muls, (1, ))
         backprop = data_div - labels
         return loss, backprop
-
-
-class SoftmaxCrossEntropyWithLogits(Cell):
-    def __init__(self):
-        super(SoftmaxCrossEntropyWithLogits, self).__init__()
-
-    def construct(self, features, labels):
-        return SoftmaxCrossEntropyWithLogitsComposite()(features, labels)
-
+    
     def bprop(self, features, labels, out, dout):
         grad = out[1]
         grad = grad * P.ExpandDims()(dout[0], -1)
         return grad, P.ZerosLike()(labels)
+
+
