@@ -122,7 +122,8 @@ class FuncGraph : public FuncGraphBase {
   ParameterPtr AddWeightParameter(const std::string &name);
 
   // create a cnode with given inputs, bound to this graph
-  virtual CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs = std::vector<AnfNodePtr>());
+  virtual CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs = std::vector<AnfNodePtr>(),
+                            bool initComposite = true);
 
   // create a cnode with given inputs, bound to this graph, and set to specific scope
   CNodePtr NewCNodeWithScope(const std::vector<AnfNodePtr> &inputs, const ScopePtr &scope);
