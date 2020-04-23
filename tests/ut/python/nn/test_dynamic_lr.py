@@ -24,6 +24,7 @@ end_learning_rate = 0.01
 decay_rate = 0.9
 total_step = 30
 step_per_epoch = 3
+warmup_epoch = 1
 decay_epoch = 2
 min_lr = 0.01
 max_lr = 0.1
@@ -62,6 +63,9 @@ class TestInputs:
         with pytest.raises(TypeError):
             dr.polynomial_decay_lr(lr, end_learning_rate, total_step, step_per_epoch, decay_epoch, power)
 
+        with pytest.raises(TypeError):
+            dr.warmup_lr(lr, total_step, step_per_epoch, warmup_epoch)
+
     def test_learning_rate_value(self):
         lr = -1.0
         with pytest.raises(ValueError):
@@ -69,6 +73,9 @@ class TestInputs:
 
         with pytest.raises(ValueError):
             dr.polynomial_decay_lr(lr, end_learning_rate, total_step, step_per_epoch, decay_epoch, power)
+
+        with pytest.raises(ValueError):
+            dr.warmup_lr(lr, total_step, step_per_epoch, warmup_epoch)
 
     def test_end_learning_rate_type(self):
         lr = True        
@@ -101,6 +108,9 @@ class TestInputs:
         with pytest.raises(TypeError):
             dr.polynomial_decay_lr(learning_rate, end_learning_rate, total_step1, step_per_epoch, decay_epoch, power)
 
+        with pytest.raises(TypeError):
+            dr.warmup_lr(learning_rate, total_step1, step_per_epoch, warmup_epoch)
+
     def test_total_step2(self):
         total_step1 = -1
         with pytest.raises(ValueError):
@@ -111,6 +121,9 @@ class TestInputs:
 
         with pytest.raises(ValueError):
             dr.polynomial_decay_lr(learning_rate, end_learning_rate, total_step1, step_per_epoch, decay_epoch, power)
+
+        with pytest.raises(ValueError):
+            dr.warmup_lr(learning_rate, total_step1, step_per_epoch, warmup_epoch)
 
     def test_step_per_epoch1(self):
         step_per_epoch1 = True
@@ -123,6 +136,9 @@ class TestInputs:
         with pytest.raises(TypeError):
             dr.polynomial_decay_lr(learning_rate, end_learning_rate, total_step, step_per_epoch1, decay_epoch, power)
 
+        with pytest.raises(TypeError):
+            dr.warmup_lr(learning_rate, total_step, step_per_epoch1, warmup_epoch)
+
     def test_step_per_epoch2(self):
         step_per_epoch1 = -1
         with pytest.raises(ValueError):
@@ -133,6 +149,9 @@ class TestInputs:
 
         with pytest.raises(ValueError):
             dr.polynomial_decay_lr(learning_rate, end_learning_rate, total_step, step_per_epoch1, decay_epoch, power)
+
+        with pytest.raises(ValueError):
+            dr.warmup_lr(learning_rate, total_step, step_per_epoch1, warmup_epoch)
 
     def test_decay_epoch1(self):
         decay_epoch1 = 'm'
@@ -192,6 +211,16 @@ class TestInputs:
             dr.polynomial_decay_lr(learning_rate, end_learning_rate, total_step, step_per_epoch, decay_epoch,
                                    power, update_decay_epoch)
 
+    def test_warmp_epoch1(self):
+        warmup_epoch1 = 'm'
+        with pytest.raises(TypeError):
+            dr.warmup_lr(learning_rate, total_step, step_per_epoch, warmup_epoch1)
+
+    def test_warmup_epoch2(self):
+        warmup_epoch1 = -1
+        with pytest.raises(ValueError):
+            dr.warmup_lr(learning_rate, total_step, step_per_epoch, warmup_epoch1)
+
 
 def test_learning_rate():
     lr = dr.piecewise_constant_lr(milestone, learning_rates)
@@ -226,9 +255,15 @@ def test_cosine_decay():
     lr = dr.cosine_decay_lr(min_lr, max_lr, total_step, step_per_epoch, decay_epoch)
     assert len(lr) == total_step
 
+
 def test_polynomial_decay():
     lr1 = dr.polynomial_decay_lr(learning_rate, end_learning_rate, total_step, step_per_epoch, decay_epoch, power)
     assert len(lr1) == total_step
     lr2 = dr.polynomial_decay_lr(learning_rate, end_learning_rate, total_step, step_per_epoch, decay_epoch, power,
                                 True)
     assert len(lr2) == total_step
+
+
+def test_warmup_lr():
+    lr = dr.warmup_lr(learning_rate, total_step, step_per_epoch, warmup_epoch)
+    assert len(lr) == total_step

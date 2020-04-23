@@ -21,7 +21,8 @@ import os
 import mindspore.common.dtype as mstype
 import mindspore.context as context
 from mindspore import Tensor
-from mindspore.nn.optim import AdamWeightDecayDynamicLR
+from mindspore.nn.optim import AdamWeightDecay
+from mindspore.nn.dynamic_lr import polynomial_decay_lr
 from mindspore.model_zoo.Bert_NEZHA import BertConfig, BertNetworkWithLoss, BertTrainOneStepCell, \
     BertTrainOneStepWithLossScaleCell
 from mindspore.nn.wrap.loss_scale import FixedLossScaleUpdateCell
@@ -31,6 +32,12 @@ from ...ops_common import nn, np, batch_tuple_tensor, build_construct_graph
 
 _current_dir = os.path.dirname(os.path.realpath(__file__)) + "/../python/test_data"
 context.set_context(mode=context.GRAPH_MODE)
+
+
+def get_dynamic_lr(decay_epoch, total_epoch, step_per_epoch, learning_rate=1e-3, end_learning_rate=1e-4, power=10.0):
+    total_step = total_epoch * step_per_epoch
+    decay_steps = decay_epoch * step_per_epoch
+    return polynomial_decay_lr(learning_rate, end_learning_rate, total_step, 1, decay_steps, power)
 
 
 def get_dataset(batch_size=1):
@@ -124,7 +131,8 @@ def test_bert_train():
 
     config = get_config(version=version, batch_size=batch_size)
     netwithloss = BertNetworkWithLoss(config, True)
-    optimizer = AdamWeightDecayDynamicLR(netwithloss.trainable_params(), 10)
+    lr = get_dynamic_lr(decay_epoch=10, total_epoch=12, step_per_epoch=5)
+    optimizer = AdamWeightDecay(netwithloss.trainable_params(), lr)
     net = ModelBert(netwithloss, optimizer=optimizer)
     net.set_train()
     build_construct_graph(net, *inputs, execute=False)
@@ -148,7 +156,8 @@ def test_bert_withlossscale_train():
 
     config = get_config(version=version, batch_size=batch_size)
     netwithloss = BertNetworkWithLoss(config, True)
-    optimizer = AdamWeightDecayDynamicLR(netwithloss.trainable_params(), 10)
+    lr = get_dynamic_lr(decay_epoch=10, total_epoch=12, step_per_epoch=5)
+    optimizer = AdamWeightDecay(netwithloss.trainable_params(), lr)
     net = ModelBert(netwithloss, optimizer=optimizer)
     net.set_train()
     build_construct_graph(net, *inputs, execute=True)
@@ -174,7 +183,8 @@ def bert_withlossscale_manager_train():
 
     config = get_config(version=version, batch_size=batch_size)
     netwithloss = BertNetworkWithLoss(config, True)
-    optimizer = AdamWeightDecayDynamicLR(netwithloss.trainable_params(), 10)
+    lr = get_dynamic_lr(decay_epoch=10, total_epoch=12, step_per_epoch=5)
+    optimizer = AdamWeightDecay(netwithloss.trainable_params(), lr)
     net = ModelBert(netwithloss, optimizer=optimizer)
     net.set_train()
     build_construct_graph(net, *inputs, execute=True)
@@ -201,7 +211,8 @@ def bert_withlossscale_manager_train_feed():
 
     config = get_config(version=version, batch_size=batch_size)
     netwithloss = BertNetworkWithLoss(config, True)
-    optimizer = AdamWeightDecayDynamicLR(netwithloss.trainable_params(), 10)
+    lr = get_dynamic_lr(decay_epoch=10, total_epoch=12, step_per_epoch=5)
+    optimizer = AdamWeightDecay(netwithloss.trainable_params(), lr)
     net = ModelBert(netwithloss, optimizer=optimizer)
     net.set_train()
     build_construct_graph(net, *inputs, execute=True)

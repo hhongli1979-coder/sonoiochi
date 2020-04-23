@@ -20,6 +20,7 @@ from mindspore import Tensor, Parameter
 from mindspore.nn import TrainOneStepCell, WithLossCell
 from mindspore.ops import operations as P
 from mindspore.nn.optim import Lamb
+from mindspore.nn import dynamic_lr as dr
 
 
 class Net(nn.Cell):
@@ -47,6 +48,20 @@ class NetWithoutWeight(nn.Cell):
         return x
 
 
+def get_warmup_decay_lr():
+    learning_rate = 0.001
+    end_learning_rate = 0.0001
+    total_step = 15
+    warmp_step = 5
+    decay_step = 10
+    power = 1.0
+    step_per_epoch = 1
+    lr_warmup = warmup_lr(learning_rate, total_step, step_per_epoch, warmp_step)
+    lr_decay = polynomial_decay_lr(learning_rate, end_learning_rate, total_step, step_per_epoch, decay_step, power)
+    lr = lr_warmup[:warmp_step] + lr_decay[warmp_step:]
+    return lr
+
+
 def test_lamb_1():
     """ test_Lamb_1 """
     inputs = Tensor(np.ones([1, 64]).astype(np.float32))
@@ -54,7 +69,7 @@ def test_lamb_1():
     net = Net()
     net.set_train()
     loss = nn.SoftmaxCrossEntropyWithLogits()
-    optimizer = Lamb(net.trainable_params(), decay_steps=10, warmup_steps=5)
+    optimizer = Lamb(net.trainable_params(), get_warmup_decay_lr())
 
     net_with_loss = WithLossCell(net, loss)
     train_network = TrainOneStepCell(net_with_loss, optimizer)
@@ -68,7 +83,8 @@ def test_lamb_2():
     net = Net()
     net.set_train()
     loss = nn.SoftmaxCrossEntropyWithLogits()
-    optimizer = Lamb(net.trainable_params(), decay_steps=10, warmup_steps=0)
+
+    optimizer = Lamb(net.trainable_params(), get_warmup_decay_lr())
 
     net_with_loss = WithLossCell(net, loss)
     train_network = TrainOneStepCell(net_with_loss, optimizer)

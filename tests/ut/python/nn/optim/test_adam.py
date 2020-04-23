@@ -20,7 +20,8 @@ from mindspore.common.api import _executor
 from mindspore import Tensor, Parameter
 from mindspore.nn import TrainOneStepCell, WithLossCell
 from mindspore.ops import operations as P
-from mindspore.nn.optim import AdamWeightDecay, AdamWeightDecayDynamicLR
+from mindspore.nn.optim import AdamWeightDecay
+from mindspore.nn.dynamic_lr import polynomial_decay_lr
 
 
 class Net(nn.Cell):
@@ -88,14 +89,19 @@ def test_AdamWeightDecay_e():
         AdamWeightDecay(net.get_parameters(), eps=-0.1, learning_rate=0.1)
 
 
-def test_AdamWeightDecayDynamicLR():
-    """ test_AdamWeightDecayDynamicLR """
+def test_AdamWeightDecay_with_dynamic_lr():
+    """ test_AdamWeightDecay_with_dynamic_lr """
     inputs = Tensor(np.ones([1, 64]).astype(np.float32))
     label = Tensor(np.zeros([1, 10]).astype(np.float32))
     net = Net()
     net.set_train()
     loss = nn.SoftmaxCrossEntropyWithLogits()
-    optimizer = AdamWeightDecayDynamicLR(net.trainable_params(), decay_steps=20, learning_rate=0.1)
+
+    total_epoch = 20
+    decay_epoch = 10
+    step_per_epoch = 5
+    lr = polynomial_decay_lr(1e-3, 1e-4, total_epoch * step_per_epoch, 1, decay_epoch * step_per_epoch, 10.0)
+    optimizer = AdamWeightDecay(net.trainable_params(), lr)
 
     net_with_loss = WithLossCell(net, loss)
     train_network = TrainOneStepCell(net_with_loss, optimizer)
