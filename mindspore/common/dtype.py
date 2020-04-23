@@ -92,6 +92,7 @@ type_none = typing.TypeNone()
 string = typing.String()
 type_refkey = typing.RefKeyType()
 tensor_type = typing.TensorType
+anything = typing.TypeAnything()
 
 number_type = (int8,
                int16,

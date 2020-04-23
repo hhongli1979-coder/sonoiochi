@@ -119,44 +119,54 @@ class DType(PrimitiveWithInfer):
 
 class SameTypeShape(PrimitiveWithInfer):
     """
-    Checks whether data type and shape of two tensors are the same.
+    Checks whether data type and shape of corresponding element from tuple x and y are the same.
 
     Raises:
-        ValueError: If not the same.
+        TypeError: If not the same.
 
     Inputs:
-        - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
-        - **input_y** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_S)`.
+        - **input_x** (tuple[Tensor]) - The input_x contains the elements to be checked.
+        - **input_y** (tuple[Tensor]) - The input_y contains the elements to check against.
 
     Outputs:
-        Tensor, the shape of tensor is :math:`(x_1, x_2, ..., x_R)`,
-        if data type and shape of `input_x` and `input_y` are the same.
+        (tuple[Tensor]), the input_x,
+        if data type and shape of corresponding elements from `input_x` and `input_y` are the same.
 
     Examples:
-        >>> input_x = Tensor(np.array([[2, 2], [2, 2]]), mindspore.float32)
-        >>> input_y = Tensor(np.array([[2, 2], [2, 2]]), mindspore.float32)
+        >>> input_x = (Tensor(np.array([[2, 2], [2, 2]]), mindspore.float32),)
+        >>> input_y = (Tensor(np.array([[2, 2], [2, 2]]), mindspore.float32),)
         >>> out = P.SameTypeShape()(input_x, input_y)
     """
 
     @prim_attr_register
     def __init__(self):
-        """init Same"""
-
-    def __call__(self, x, y):
-        """run in PyNative mode"""
-        if x.dtype() != y.dtype():
-            raise TypeError(f"The {x} and {y} should be same dtype.")
-        if x.shape() != y.shape():
-            raise TypeError(f"The {x} and {y} should have same shape.")
-        return x
+        """init SameTypeShape"""
 
     def __infer__(self, x, y):
-        if x['dtype'] != y['dtype']:
-            raise TypeError(f"The {x} and {y} should be same dtype,"
-                            f" but got {x['dtype']} {y['dtype']}.")
-        if x['shape'] != y['shape']:
-            raise ValueError(f"The {x} and {y} should be same shape,"
-                             f" but got {x['shape']} {y['shape']}.")
+        if len(x['dtype']) != len(y['dtype']):
+            raise TypeError(f"The size of output should be {len(y['dtype'])},"
+                            f" but got {len(x['dtype'])}.")
+
+        for i in range(len(x['dtype'])):
+            xdtype = x['dtype'][i]
+            ydtype = y['dtype'][i]
+            if type(xdtype) == type(mstype.anything) or type(ydtype) == type(mstype.anything):
+                continue
+
+            if type(ydtype) == type(mstype.function):
+                if type(xdtype) != type(mstype.env_type):
+                    raise TypeError(f"The dtype of {i}th output should be {mstype.env_type},"
+                            f" but got {xdtype}.")
+                continue
+
+            if xdtype != ydtype:
+                raise TypeError(f"The dtype of {i}th output should be {ydtype},"
+                                f" but got {xdtype}.")
+            xshape = x['shape'][i]
+            yshape = y['shape'][i]
+            if xshape != yshape:
+                raise TypeError(f"The shape of {i}th output should be {yshape},"
+                                f" but got {xshape}.")
         return x
 
 
