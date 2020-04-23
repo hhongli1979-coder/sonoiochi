@@ -14,7 +14,7 @@
 # ============================================================================
 
 """debug_ops"""
-from ..._checkparam import ParamValidator as validator
+from ..._checkparam import Validator as validator
 from ...common import dtype as mstype
 from ..primitive import Primitive, prim_attr_register, PrimitiveWithInfer
 
@@ -98,6 +98,33 @@ class TensorSummary(Primitive):
         """init"""
 
 
+class HistogramSummary(Primitive):
+    """
+    Output tensor to protocol buffer through histogram summary operator.
+
+    Inputs:
+        - **name** (str) - The name of the input variable.
+        - **value** (Tensor) - The value of tensor, and the rank of tensor should be greater than 0.
+
+    Examples:
+        >>> class SummaryDemo(nn.Cell):
+        >>>     def __init__(self,):
+        >>>         super(SummaryDemo, self).__init__()
+        >>>         self.summary = P.HistogramSummary()
+        >>>         self.add = P.TensorAdd()
+        >>>
+        >>>     def construct(self, x, y):
+        >>>         x = self.add(x, y)
+        >>>         name = "x"
+        >>>         self.summary(name, x)
+        >>>         return x
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """init"""
+
+
 class InsertGradientOf(PrimitiveWithInfer):
     """
     Attach callback to graph node that will be invoked on the node's gradient.
@@ -123,6 +150,7 @@ class InsertGradientOf(PrimitiveWithInfer):
         >>>     return ret
         >>>
         >>> clip = P.InsertGradientOf(clip_gradient)
+        >>> grad_all = C.GradOperation('get_all', get_all=True)
         >>> def InsertGradientOfClipDemo():
         >>>     def clip_test(x, y):
         >>>         x = clip(x)
@@ -135,7 +163,7 @@ class InsertGradientOf(PrimitiveWithInfer):
         >>>         return clip_test(x, y)
         >>>
         >>>     def fd(x, y):
-        >>>         return C.grad_all(clip_test)(x, y)
+        >>>         return grad_all(clip_test)(x, y)
         >>>
         >>>     print("forward: ", f(1.1, 0.1))
         >>>     print("clip_gradient:", fd(1.1, 0.1))
@@ -160,6 +188,9 @@ class Print(PrimitiveWithInfer):
     """
     Output tensor or string to stdout.
 
+    Note:
+        The print operation cannot support float64 and bool types currently.
+
     Inputs:
         - **input_x** (Union[Tensor, str]) - The graph node to attach to. The input supports
           multiple strings and tensors which are separated by ','.
@@ -179,10 +210,14 @@ class Print(PrimitiveWithInfer):
     def __init__(self):
         pass
 
+    def __call__(self, *args):
+        for arg in args:
+            print(arg)
+
     def infer_shape(self, *inputs):
         return [1]
 
     def infer_dtype(self, *inputs):
         for dtype in inputs:
-            validator.check_subclass("input", dtype, (mstype.tensor, mstype.string))
+            validator.check_subclass("input", dtype, (mstype.tensor, mstype.string), self.name)
         return mstype.int32

@@ -39,8 +39,6 @@ namespace mindspore {
 namespace kernel {
 using FNodeAttrHandle = std::function<void(const std::shared_ptr<AnfNode> &anf_node, mindspore::NodeDef *proto)>;
 
-const std::vector<std::string> local_framework_op_vec = {kInitData, kGetNext, kDropoutGenMask, kPrint};
-
 bool SetIOIputSize(const std::shared_ptr<AnfNode> &anf_node, const size_t &input_num,
                    std::vector<size_t> *input_size_list) {
   MS_EXCEPTION_IF_NULL(anf_node);
@@ -164,18 +162,17 @@ void SetNodeAttr(const std::shared_ptr<AnfNode> &anf_node, mindspore::NodeDef *p
   ::google::protobuf::Map<::std::string, ::mindspore::AttrValue> *node_attr = proto->mutable_attrs();
   for (const auto &attr_ptr : attrs_ptr) {
     std::string attr_name = attr_ptr->name();
-    std::string real_name;
     auto value = primitive->GetAttr(attr_name);
     if (value != nullptr) {
       if (attr_name == kQueueName || attr_name == kSharedName) {
-        real_name = kChannelName;
+        attr_name = kChannelName;
       } else if (attr_name == kSeed) {
-        real_name = "seed";
+        attr_name = "seed";
       } else if (attr_name == kSeed2) {
-        real_name = "seed2";
+        attr_name = "seed2";
       }
       std::string type = attr_ptr->type();
-      ParseAttrValue(type, real_name, value, node_attr);
+      ParseAttrValue(type, attr_name, value, node_attr);
     }
   }
   MS_LOG(INFO) << "Set node attr end!";
@@ -184,7 +181,7 @@ void SetNodeAttr(const std::shared_ptr<AnfNode> &anf_node, mindspore::NodeDef *p
 void SetNodeInputs(const std::shared_ptr<AnfNode> &anf_node, mindspore::NodeDef *proto) {
   size_t input_num = AnfAlgo::GetInputTensorNum(anf_node);
   if (input_num == 0) {
-    MS_LOG(INFO) << "Node [" << AnfAlgo::GetCNodeName(anf_node) << "] does not have input. ";
+    MS_LOG(INFO) << "Node [" << AnfAlgo::GetCNodeName(anf_node) << "] does not have input.";
     return;
   }
 
@@ -298,19 +295,12 @@ KernelModPtr AicpuOpBuild(const std::shared_ptr<AnfNode> &anf_node) {
   MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
   kernel_mod_ptr->SetAnfNode(anf_node);
   kernel_mod_ptr->SetNodeName(op_name);
-  auto iter = std::find(local_framework_op_vec.begin(), local_framework_op_vec.end(), op_name);
-  if (iter != local_framework_op_vec.end()) {
-    if (!CreateNodeDefBytes(anf_node, kernel_mod_ptr)) {
-      MS_LOG(EXCEPTION) << "Create nodeDefBytes faild!";
-    }
-  } else {
-    MS_LOG(EXCEPTION) << "Aicpu don't support node [" << op_name << "]";
+  if (!CreateNodeDefBytes(anf_node, kernel_mod_ptr)) {
+    MS_LOG(EXCEPTION) << "Create nodeDefBytes faild!";
   }
-
   if (!SetIOSize(anf_node, kernel_mod_ptr)) {
     MS_LOG(EXCEPTION) << "Set input output size list failed.";
   }
-
   return kernel_mod_ptr;
 }
 }  // namespace kernel

@@ -21,8 +21,10 @@
 #include <limits.h>
 #include <stdlib.h>
 #include <sys/stat.h>
+#if !defined(_WIN32) && !defined(_WIN64)
 #include <sys/statfs.h>
 #include <sys/wait.h>
+#endif
 #include <unistd.h>
 #include <cassert>
 #include <cmath>
@@ -69,6 +71,8 @@ enum ShardType {
 };
 
 enum SamplerType { kCustomTopNSampler, kCustomTopPercentSampler, kSubsetRandomSampler, kPKSampler };
+
+enum ShuffleType { kShuffleCategory, kShuffleSample };
 
 const double kEpsilon = 1e-7;
 
