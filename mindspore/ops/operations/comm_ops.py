@@ -45,8 +45,8 @@ class AllReduce(PrimitiveWithInfer):
 
     Note:
         The operation of AllReduce does not support "prod" currently.
-        The input of AllReduce does not support dtype "Bool".
         Tensor must have same shape and format in all processes participating in the collective.
+        Supported dtypes: ms.int8, ms.int32, ms.float16, ms.float32.
 
     Args:
         op (str): Specifies an operation used for element-wise reductions,
@@ -114,6 +114,7 @@ class AllGather(PrimitiveWithInfer):
 
     Note:
         Tensor must have the same shape and format in all processes participating in the collective.
+        Supported dtypes: ms.int8, ms.int32, ms.float16, ms.float32.
 
     Args:
         group (str): The communication group to work on. Default: "hccl_world_group".
@@ -176,6 +177,8 @@ class ReduceScatter(PrimitiveWithInfer):
     Note:
         The back propagation of the op is not surported yet. Stay tuned for more.
         Tensor must have the same shape and format in all processes participating in the collective.
+        Supported dtypes: ms.int8, ms.int32, ms.float16, ms.float32.
+
     Args:
         op (str): Specifies an operation used for element-wise reductions,
                   like sum, max, avg. Default: ReduceOp.SUM.
@@ -232,6 +235,7 @@ class Broadcast(PrimitiveWithInfer):
 
     Note:
         Tensor must have the same shape and format in all processes participating in the collective.
+        Supported dtypes: ms.int8, ms.int32, ms.float16, ms.float32.
 
     Args:
         root_rank (int): Source rank. Required in all processes except the one
@@ -292,6 +296,7 @@ class _AlltoAll(PrimitiveWithInfer):
 
     Note:
         Tensor must have the same shape and format in all processes participating in the collective.
+        Supported dtypes: ms.int8, ms.int32, ms.float16, ms.float32.
 
     Args:
         split_count (int): On each process, divide blocks into split_count number.
