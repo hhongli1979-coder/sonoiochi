@@ -1,0 +1,211 @@
+
+/**
+ * Copyright 2020 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#include "pre_activate/pass/fuse_composite.h"
+
+#include <memory>
+#include <algorithm>
+#include <unordered_set>
+
+#include "operator/ops.h"
+#include "utils/utils.h"
+#include "utils/graph_utils.h"
+#include "pre_activate/common/helper.h"
+#include "session/anf_runtime_algorithm.h"
+#include "vm/segment_runner.h"
+#include "debug/draw.h"
+#include "debug/anf_ir_dump.h"
+#include "ir/func_graph_cloner.h"
+
+namespace mindspore {
+namespace opt {
+namespace {
+const std::vector<PrimitivePtr> forward_fusable_basic_ops = {prim::kPrimCast, prim::kPrimAddN, prim::kPrimTensorAdd,
+                                                             prim::kPrimMul};
+const std::vector<PrimitivePtr> backward_fusable_basic_ops = {prim::kPrimCast};
+IncludeType IncludeFusedBasicOpForward(const AnfNodePtr& cur_node, const AnfNodePtr& node) {
+  if (cur_node == node) {
+    return FOLLOW;
+  }
+  if (!IsPrimitiveCNode(node)) {
+    return EXCLUDE;
+  }
+  bool is_fusable = std::any_of(forward_fusable_basic_ops.begin(), forward_fusable_basic_ops.end(),
+                                [&node](const PrimitivePtr& prim) { return IsPrimitiveCNode(node, prim); });
+  return is_fusable ? FOLLOW : EXCLUDE;
+}
+
+IncludeType IncludeFusedBasicOpBackward(const AnfNodePtr& cur_node, const AnfNodePtr& node) {
+  if (cur_node == node) {
+    return FOLLOW;
+  }
+  if (AnfAlgo::IsCompositeKernel(node)) {
+    auto cnode = node->cast<CNodePtr>();
+    auto fg = GetValueNode<FuncGraphPtr>(cnode->input(kAnfPrimitiveIndex));
+    auto fg_flag_val = fg->get_flag(FUNC_GRAPH_FLAG_COMPOSITE);
+    MS_EXCEPTION_IF_NULL(fg_flag_val);
+    auto fg_flag = GetValue<std::string>(fg_flag_val);
+    if (fg_flag == kApplyMomentumOpName) {
+      return FOLLOW;
+    }
+    return EXCLUDE;
+  }
+  if (!IsPrimitiveCNode(node)) {
+    return EXCLUDE;
+  }
+  bool is_fusable = std::any_of(backward_fusable_basic_ops.begin(), backward_fusable_basic_ops.end(),
+                                [&node](const PrimitivePtr& prim) { return IsPrimitiveCNode(node, prim); });
+  return is_fusable ? FOLLOW : EXCLUDE;
+}
+
+std::vector<AnfNodePtr> FindFuseCNodes(const CNodePtr& cnode) {
+  auto func_graph = cnode->func_graph();
+  auto mng = func_graph->manager();
+  // Search fusable nodes according input direction.
+  auto include_func_forward = std::bind(IncludeFusedBasicOpForward, cnode, std::placeholders::_1);
+  auto used_nodes = DeepLinkedGraphSearch(cnode, include_func_forward);
+  std::reverse(used_nodes.begin(), used_nodes.end());
+  // Search fusable nodes according output direction.
+  auto include_func_backward = std::bind(IncludeFusedBasicOpBackward, cnode, std::placeholders::_1);
+  auto user_nodes = DeepUsersSearch(cnode, include_func_backward, mng);
+
+  used_nodes.insert(used_nodes.end(), user_nodes.begin() + 1, user_nodes.end());
+  return used_nodes;
+}
+
+AbstractBasePtr GetOutputAbstract(const AnfNodePtr& node, size_t output_idx) {
+  auto out_spec = node->abstract();
+  if (out_spec->isa<abstract::AbstractTuple>()) {
+    return out_spec->cast<abstract::AbstractTuplePtr>()->elements()[output_idx];
+  }
+  return out_spec;
+}
+
+AnfNodePtr CreateNewFuseCNode(const std::shared_ptr<session::KernelGraph>& kernel_graph, const FuncGraphPtr& fg,
+                              const AnfNodePtrList& inputs, const AnfNodePtrList& outputs) {
+  auto func_node = NewValueNode(fg);
+  std::vector<AnfNodePtr> fn_inputs;
+  fn_inputs.push_back(func_node);
+  fn_inputs.insert(fn_inputs.end(), inputs.begin(), inputs.end());
+  auto fuse_cnode = kernel_graph->NewCNode(fn_inputs);
+  // Set output abstract
+  if (outputs.size() > 1) {
+    std::vector<AbstractBasePtr> out_specs;
+    for (size_t i = 0; i < outputs.size(); ++i) {
+      out_specs.push_back(outputs[i]->abstract());
+    }
+    auto out_spec = std::make_shared<abstract::AbstractTuple>(out_specs);
+    fuse_cnode->set_abstract(out_spec);
+  } else {
+    fuse_cnode->set_abstract(outputs[0]->abstract());
+  }
+  // Set kernel info
+  std::vector<std::string> graph_input_format;
+  std::vector<TypeId> graph_input_type;
+  std::vector<std::string> graph_output_format;
+  std::vector<TypeId> graph_output_type;
+  for (size_t i = 0; i < inputs.size(); ++i) {
+    auto kernel_with_index = AnfAlgo::VisitKernel(inputs[i], 0);
+    auto input_format = AnfAlgo::GetOutputFormat(kernel_with_index.first, kernel_with_index.second);
+    graph_input_format.push_back(input_format);
+    auto input_type = AnfAlgo::GetOutputDeviceDataType(kernel_with_index.first, kernel_with_index.second);
+    graph_input_type.push_back(input_type);
+    auto input_abs = GetOutputAbstract(kernel_with_index.first, kernel_with_index.second);
+    fg->parameters()[i]->set_abstract(input_abs);
+  }
+  for (size_t i = 0; i < outputs.size(); ++i) {
+    auto kernel_with_index = AnfAlgo::VisitKernel(outputs[i], 0);
+    auto output_format = AnfAlgo::GetOutputFormat(kernel_with_index.first, kernel_with_index.second);
+    auto output_type = AnfAlgo::GetOutputDeviceDataType(kernel_with_index.first, kernel_with_index.second);
+    graph_output_format.push_back(output_format);
+    graph_output_type.push_back(output_type);
+  }
+  kernel::KernelBuildInfo::KernelBuildInfoBuilder graph_info_builder;
+  graph_info_builder.SetInputsFormat(graph_input_format);
+  graph_info_builder.SetInputsDeviceType(graph_input_type);
+  graph_info_builder.SetOutputsFormat(graph_output_format);
+  graph_info_builder.SetOutputsDeviceType(graph_output_type);
+  graph_info_builder.SetProcessor(kernel::Processor::AICORE);
+  graph_info_builder.SetKernelType(KernelType::AUTO_DIFF_KERNEL);
+  graph_info_builder.SetFusionType(kernel::FusionType::OPAQUE);
+  auto graph_selected_info = graph_info_builder.Build();
+  AnfAlgo::SetSelectKernelBuildInfo(graph_selected_info, fuse_cnode.get());
+  return fuse_cnode;
+}
+
+void ReplaceNewFuseCNode(const std::shared_ptr<session::KernelGraph>& kernel_graph, const AnfNodePtr& new_fuse_cnode,
+                         const AnfNodePtrList& outputs) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  auto mng = kernel_graph->manager();
+  MS_EXCEPTION_IF_NULL(mng);
+  if (outputs.size() > 1) {
+    std::vector<AnfNodePtr> fn_inputs;
+    for (size_t out_idx = 0; out_idx < outputs.size(); out_idx++) {
+      size_t inv_idx = outputs.size() - 1 - out_idx;
+      fn_inputs.clear();
+      fn_inputs.push_back(NewValueNode(prim::kPrimTupleGetItem));
+      fn_inputs.push_back(new_fuse_cnode);
+      fn_inputs.push_back(NewValueNode(MakeValue(SizeToInt(inv_idx))));
+      auto new_out = kernel_graph->NewCNode(fn_inputs);
+      new_out->set_abstract(outputs[inv_idx]->abstract());
+      mng->Replace(outputs[inv_idx], new_out);
+    }
+  } else {
+    mng->Replace(outputs[0], new_fuse_cnode);
+  }
+}
+} // namespace
+
+void FuseComposite(const std::shared_ptr<session::KernelGraph>& kernel_graph) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  auto mng = kernel_graph->manager();
+  MS_EXCEPTION_IF_NULL(mng);
+  auto& todos = kernel_graph->execution_order();
+  for (auto iter = todos.cbegin(); iter != todos.cend(); ++iter) {
+    auto node = *iter;
+    if (AnfAlgo::IsCompositeKernel(node) && kernel_graph->nodes().contains(node)) {
+      auto fuse_nodes = FindFuseCNodes(node);
+      if (fuse_nodes.size() > 1) {
+        FuncGraphPtr fg;
+        AnfNodePtrList inputs;
+        AnfNodePtrList outputs;
+        std::tie(fg, inputs, outputs) = compile::TransformSegmentToAnfGraph(fuse_nodes);
+
+        auto fuse_new_node = CreateNewFuseCNode(kernel_graph, fg, inputs, outputs);
+
+        ReplaceNewFuseCNode(kernel_graph, fuse_new_node, outputs);
+
+        // Inline origin composite
+        auto cnodes = fg->GetOrderedCnodes(true);
+        for (const auto& n : cnodes) {
+          if (AnfAlgo::IsCompositeKernel(n)) {
+            auto composite_g = GetValueNode<FuncGraphPtr>(n->input(0));
+            AnfNodePtrList ins;
+            ins.insert(ins.end(), n->inputs().begin() + 1, n->inputs().end());
+            auto out = InlineClone(composite_g, fg, ins, n->input(0)->scope());
+            mng->Replace(n, out);
+          }
+        }
+
+        // Set composite flag
+        auto ori_fg = GetValueNode<FuncGraphPtr>(node->input(kAnfPrimitiveIndex));
+        fg->set_flags(FUNC_GRAPH_FLAG_COMPOSITE, ori_fg->get_flag(FUNC_GRAPH_FLAG_COMPOSITE));
+      }
+    }
+  }
+}
+} // namespace opt
+} // namespace mindspore 

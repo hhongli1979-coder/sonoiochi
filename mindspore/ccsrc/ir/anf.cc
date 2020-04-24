@@ -189,6 +189,16 @@ bool IsPrimitiveCNode(const AnfNodePtr& node, const PrimitivePtr& value) {
   return false;
 }
 
+bool IsPrimitiveCNode(const AnfNodePtr& node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto cnode = node->cast<CNodePtr>();
+  if (cnode != nullptr) {
+    const auto& prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+    return prim != nullptr;
+  }
+  return false;
+}
+
 PrimitivePtr GetCNodePrimitive(const AnfNodePtr& node) {
   if (node == nullptr) {
     return nullptr;
