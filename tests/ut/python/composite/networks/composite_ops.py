@@ -8,6 +8,73 @@ from mindspore.ops.functional import stop_gradient
 from mindspore._checkparam import ParamValidator as validator
 from mindspore._checkparam import Rel
 
+class BNTrainingUpdateX(Composite):
+    def __init__(self, epsilon=1e-5, factor=0.1):
+        super(BNTrainingUpdateX, self).__init__()
+        self.epsilon = epsilon
+        self.factor = factor
+        self.mul = P.Mul()
+        self.add = P.TensorAdd()
+        self.add.add_prim_attr("output_precision", "float16")
+
+    def construct(self, x, multiplier, addend):
+        res_y = self.add(self.mul(multiplier, x), addend)
+        return res_y
+
+class BNTrainingUpdateSum(Composite):
+    def __init__(self, epsilon=1e-5, factor=0.1):
+        super(BNTrainingUpdateSum, self).__init__()
+        self.epsilon = epsilon
+        self.factor = factor
+        self.mul = P.Mul()
+        self.sub = P.Sub()
+        self.add = P.TensorAdd()
+        self.add_fp16 = P.TensorAdd()
+        self.add_fp16.add_prim_attr("fix_precision", "float16")
+        self.sqrt = P.Sqrt()
+        self.reshape = P.Reshape()
+        self.cast = P.Cast()
+        self.dtype = P.DType()
+        self.shape = P.Shape()
+
+    def construct(self, x, sum, square_sum, scale, offset, mean, variance):
+        shape_x = self.shape(x)
+        mid_shape = (1, shape_x[1], 1, 1)
+        num = shape_x[0] * shape_x[2] * shape_x[3]
+        num_rec = 1.0 / P.Fill()(self.dtype(x), (1,), num)
+        save_mean_reduce = self.mul(sum, num_rec)
+        variance_div = self.mul(square_sum, num_rec)
+        variance_square = self.mul(save_mean_reduce, save_mean_reduce)
+        save_variance_reduce = self.sub(variance_div, variance_square)
+
+        multiplier_add = self.add(save_variance_reduce, self.epsilon)
+        multiplier_sqrt = self.sqrt(multiplier_add)
+        multiplier_div = scale / multiplier_sqrt
+        multiplier = self.reshape(multiplier_div, mid_shape)
+
+        addend_mul = self.mul(multiplier_div, save_mean_reduce)
+        addend_sub = self.sub(offset, addend_mul)
+        addend = self.reshape(addend_sub, mid_shape)
+        if num == 1:
+            batch_var_scaler = 0.0
+        else:
+            batch_var_scaler = num / (num - 1)
+        batch_var_scaler = P.Fill()(self.dtype(x), (1,), batch_var_scaler)
+        batch_variance = save_variance_reduce * batch_var_scaler
+        factor_reverse = 1.0 - self.factor
+        mean_mul = save_mean_reduce * P.Fill()(self.dtype(x), (1,), self.factor)
+        mean_mul_rev = mean * P.Fill()(self.dtype(x), (1,), factor_reverse)
+        _mean = self.add(mean_mul, mean_mul_rev)
+
+        var_mul = batch_variance * P.Fill()(self.dtype(x), (1,), self.factor)
+        var_mul_rev = variance * P.Fill()(self.dtype(x), (1,), factor_reverse)
+        _variance = self.add(var_mul, var_mul_rev)
+
+        save_mean_reduce = P.InplaceAssign()(mean, _mean, save_mean_reduce)
+        save_variance_reduce = P.InplaceAssign()(variance, _variance, save_variance_reduce)
+
+        return multiplier, addend, save_mean_reduce, save_variance_reduce
+
 class BNTrainingUpdate(Composite):
     def __init__(self, epsilon=1e-5, factor=0.1):
         super(BNTrainingUpdate, self).__init__()
@@ -101,8 +168,8 @@ class ApplyMomentum(Composite):
         super(ApplyMomentum, self).__init__()
         self.learning_rate = learning_rate
         self.momentum = momentum
-        #self.use_nesterov = validator.check_type('use_nesterov', use_nesterov, [bool])
-        self.use_locking = validator.check_type('use_locking', use_locking, [bool])
+        # self.use_nesterov = validator.check_type('use_nesterov', use_nesterov, [bool])
+        # self.use_locking = validator.check_type('use_locking', use_locking, [bool])
         self.gradient_scale = validator.check_type('gradient_scale', gradient_scale, [float])
         self.fake_output_assign = P.InplaceAssign()
         self.fake_output_assign.add_prim_attr("fake_output", True)
