@@ -80,12 +80,17 @@ class ExpandDims(PrimitiveWithInfer):
         validator.check_const_input('axis', axis_v)
         validator.check_type("axis", axis_v, [int])
         validator.check_int_range('axis', axis_v, -rank - 1, rank, Rel.INC_BOTH)
+        value = None
+        if x['value'] is not None:
+            value = x['value'].asnumpy()
+            value = np.expand_dims(value, axis_v)
+            value  = Tensor(value)
         if axis_v < 0:
             axis_v = rank + 1 + axis_v
         x_shape.insert(axis_v, 1)
         out = {'shape': x_shape,
                'dtype': x['dtype'],
-               'value': None}
+               'value': value}
         return out
 
 
