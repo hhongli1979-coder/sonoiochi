@@ -26,6 +26,7 @@
 #include "utils/anf_ir.pb.h"
 #include "utils/graph_utils.h"
 #include "utils/symbolic.h"
+#include "session/kernel_graph.h"
 
 namespace mindspore {
 class ProtoExporter {
@@ -389,6 +390,11 @@ void ProtoExporter::ExportParameters(const FuncGraphPtr &func_graph, irpb::Graph
   }
 
   std::vector<AnfNodePtr> parameters = func_graph->parameters();
+  if (func_graph->isa<session::KernelGraph>()) {
+    auto kernel_graph = func_graph->cast<KernelGraphPtr>();
+    MS_EXCEPTION_IF_NULL(kernel_graph);
+    parameters = kernel_graph->inputs();
+  }
   for (auto &param : parameters) {
     irpb::ParameterProto *param_proto = graph_proto->add_parameters();
     param_proto->set_name(param->ToString());
@@ -424,6 +430,19 @@ void ProtoExporter::ExportCNodes(const FuncGraphPtr &func_graph, irpb::GraphProt
   }
 }
 
+// Get op id from cnode's fullname_with_scope
+static std::string GetOpId(std::string fullname_with_scope) {
+  std::string res;
+  for (size_t i = fullname_with_scope.length() - 1; i > 0; --i) {
+    if (fullname_with_scope[i] >= '0' && fullname_with_scope[i] <= '9') {
+      res = fullname_with_scope[i] + res;
+    } else {
+      break;
+    }
+  }
+  return res;
+}
+
 void ProtoExporter::ExportCNode(const FuncGraphPtr &func_graph, const CNodePtr &node,
                                 std::map<AnfNodePtr, size_t> *apply_map_ptr,
                                 std::map<AnfNodePtr, size_t> *const_map_ptr, irpb::GraphProto *graph_proto) {
@@ -448,6 +467,7 @@ void ProtoExporter::ExportCNode(const FuncGraphPtr &func_graph, const CNodePtr &
   } else {
     GetOpNodeTypeAndAttrs(func_graph, op, node_proto);
     node_proto->set_name(std::to_string(apply_idx));
+    node_proto->set_op_id(GetOpId(node->fullname_with_scope()));
     node_proto->set_scope(node->scope()->name());
 
     // process OP inputs
