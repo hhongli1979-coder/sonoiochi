@@ -17,8 +17,29 @@ from mindspore._checkparam import Rel
 from .composite_ops import BiasAdd
 from .composite_ops import ApplyMomentum
 from .composite_ops import FusedBatchNorm
-from .composite_ops import BNTrainingUpdate, BNTrainingUpdateGrad
+from .composite_ops import BNTrainingUpdate, BNTraingUpdateX, BNTrainingUpdateSum, BNTrainingUpdateGrad
 from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
+
+class FusedBatchNorm_3(Cell):
+    def __init__(self):
+        super(FusedBatchNorm_3, self).__init__()
+        self.bn_training_reduce = P.nn_ops.BNTrainingReduce(mode = 1)
+        self.bn_training_update_sum = BNTrainingUpdateSum()
+        self.bn_training_update_x = BNTraingUpdateX()
+
+    def construct(self, x, scale, b, mean, variance):
+        sum_, square_sum_ = self.bn_training_reduce(x)
+        multiplier, addend, save_mean_reduce, save_variance_reduce = \
+            self.bn_training_update_sum(x, sum_, square_sum_, scale, b, mean, variance)
+        ret = self.bn_training_update_x(x, multiplier, addend)
+        return ret, save_mean_reduce, save_variance_reduce
+
+    def bprop(self, x, scale, b, mean, variance, out, dout):
+        saved_mean = out[1]
+        saved_variance = out[2]
+        diff_scale, diff_offset = BNTrainingUpdateGrad()(dout[0], x, saved_mean, saved_variance)
+        y = P._grad_ops.BNTrainingReduceGrad()(dout[0], x, diff_scale, diff_offset, scale, saved_mean, saved_variance)
+        return y, diff_scale, diff_offset, zeros_like(mean), zeros_like(variance)
 
 class FusedBatchNorm_2(Cell):
     def __init__(self):
@@ -73,7 +94,7 @@ class BatchNorm2d_2(Cell):
             beta_init, num_features), name="beta", requires_grad=affine)
 
         self.momentum = momentum
-        self.bn_train = FusedBatchNorm_2()
+        self.bn_train = FusedBatchNorm_3()
         self.bn_infer = P.BatchNorm(is_training=False, epsilon=self.eps)
 
     def _check_data_dim(self, x):
