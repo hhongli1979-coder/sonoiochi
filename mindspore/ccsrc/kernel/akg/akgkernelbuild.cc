@@ -36,18 +36,19 @@
 #include "utils/any.h"
 #include "utils/utils.h"
 #include "session/anf_runtime_algorithm.h"
-#include "kernel/akg/akg_kernel_attrs_process.h"
 #include "kernel/tbe/tbe_utils.h"
+#include "kernel/akg/akg_kernel_attrs_process.h"
+#include "kernel/akg/cce/akgccekernelmod.h"
 
 namespace mindspore {
 namespace kernel {
 constexpr int ME_MAX_KERNEL_NAME_LENGTH = 200;
 
 constexpr int32_t ARGS_SIZE = 3;
-constexpr int32_t PROCESS_NUM = 1;
+constexpr int32_t PROCESS_NUM = 16;
 constexpr int32_t TIME_OUT = 120;
 constexpr auto kMutiProcModule = "mindspore._extends.parallel_compile.multi_compiler";
-constexpr auto kCompileKernelParallelFunc = "compilekernelparallel";
+constexpr auto kCompileAkgKernelParallelFunc = "compile_akg_kernel_parallel";
 
 // json key
 constexpr auto kOpDesc = "op_desc";
@@ -161,7 +162,7 @@ std::string Vector2Str(const std::vector<T> &inputs) {
 int AkgKernelBuild::op_cnt_ = 0;
 std::mutex AkgKernelBuild::op_cnt_mtx_;
 
-std::string AkgKernelBuild::GetProcessor(const AnfNodePtr &anf_node) {
+std::string AkgKernelBuild::GetProcessor(const AnfNodePtr &anf_node) const {
   MS_EXCEPTION_IF_NULL(anf_node);
   std::string device;
   switch (AnfAlgo::GetProcessor(anf_node)) {
@@ -556,12 +557,14 @@ bool AkgKernelBuild::GenerateSingleKernelJson(const AnfNodePtr &anf_node, const 
   return true;
 }
 
-void GenParallelCompileFuncArgs(const std::string &kernel_json, PyObject **pArgs) {
+void GenParallelCompileFuncArgs(const std::vector<std::string> &kernel_jsons, PyObject **pArgs) {
   MS_EXCEPTION_IF_NULL(pArgs);
   *pArgs = PyTuple_New(ARGS_SIZE);
 
-  PyObject *arg1 = PyList_New(0);
-  (void)PyList_Append(arg1, Py_BuildValue("s", kernel_json.c_str()));
+  PyObject *arg1 = PyList_New(kernel_jsons.size());
+  for (int i = 0; i < PyList_Size(arg1); ++i) {
+    PyList_SetItem(arg1, i, Py_BuildValue("s", kernel_jsons[i].c_str()));
+  }
   PyObject *arg2 = Py_BuildValue("i", PROCESS_NUM);
   PyObject *arg3 = Py_BuildValue("i", TIME_OUT);
 
@@ -570,59 +573,7 @@ void GenParallelCompileFuncArgs(const std::string &kernel_json, PyObject **pArgs
   (void)PyTuple_SetItem(*pArgs, 2, arg3);
 }
 
-KernelPackPtr AkgKernelBuild::OpBuild(const std::string &node_json, const AnfNodePtr &anf_node) {
-  MS_EXCEPTION_IF_NULL(anf_node);
-  MS_LOG(INFO) << "Akg start compile op: " << json_name_;
-  kernel::SaveJsonInfo(json_name_, node_json);
-
-  auto processor = AkgKernelBuild::GetProcessor(anf_node);
-  auto cached_kernel_pack = tbe::TbeUtils::SearchCache(json_name_, processor);
-  if (cached_kernel_pack != nullptr) {
-    MS_LOG(INFO) << "Use cached kernel, json_name_[" << json_name_ << "], fullname_with_scope["
-                 << anf_node->fullname_with_scope() << "].";
-    return cached_kernel_pack;
-  }
-
-  PyObject *pModule = nullptr;
-  PyObject *pFunc = nullptr;
-  PyObject *pArg = nullptr;
-  PyObject *pRes = nullptr;
-
-  pModule = PyImport_ImportModule(kMutiProcModule);
-  if (pModule == nullptr) {
-    MS_LOG(ERROR) << "Failed to import [" << kMutiProcModule << "].";
-    return nullptr;
-  }
-  MS_LOG(INFO) << "Import [" << kMutiProcModule << "] success.";
-
-  pFunc = PyObject_GetAttrString(pModule, kCompileKernelParallelFunc);
-  GenParallelCompileFuncArgs(node_json, &pArg);
-  MS_LOG(INFO) << "Call function [" << kCompileKernelParallelFunc << "].";
-  pRes = PyEval_CallObject(pFunc, pArg);
-  if (pRes == nullptr) {
-    PyErr_Print();
-    MS_LOG(ERROR) << "No ret got, failed to call function [" << kCompileKernelParallelFunc << "], args:\n("
-                  << PyObjectToStr(pArg) << ").";
-    return nullptr;
-  }
-  if (PyObject_IsTrue(pRes) != 1) {
-    PyErr_Print();
-    MS_LOG(ERROR) << "Illegal ret, failed to call function [" << kCompileKernelParallelFunc << "], args:\n("
-                  << PyObjectToStr(pArg) << ").";
-    return nullptr;
-  }
-
-  auto new_kernel_pack = tbe::TbeUtils::InsertCache(json_name_, processor);
-  if (new_kernel_pack == nullptr) {
-    MS_LOG(ERROR) << "Insert to cache failed, json_name_[" << json_name_ << "], fullname_with_scope["
-                  << anf_node->fullname_with_scope() << "].";
-    return nullptr;
-  }
-  return new_kernel_pack;
-}
-
-KernelPackPtr AkgKernelBuild::BuildByJson(const AnfNodePtr &anf_node, std::vector<size_t> *const input_size,
-                                          std::vector<size_t> *const output_size) {
+bool AkgKernelBuild::CollectJson(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
   std::string op_name = AnfAlgo::GetCNodeName(anf_node);
   MS_LOG(INFO) << "AKG start compile, op[" << op_name << "], device[" << AkgKernelBuild::GetProcessor(anf_node) << "]";
@@ -636,33 +587,23 @@ KernelPackPtr AkgKernelBuild::BuildByJson(const AnfNodePtr &anf_node, std::vecto
     MS_LOG(ERROR) << "Op[" << op_name << "] create single kernel json failed.";
   }
 
-  std::string json_str = node_json.dump();
-  auto kernel_pack = OpBuild(json_str, anf_node);
-  if (kernel_pack == nullptr) {
-    MS_LOG(ERROR) << "Akg build failed op[" << op_name << "], json:" << json_str;
-    return nullptr;
+  kernel_json_ = node_json.dump();
+
+  if (!GetIOSize(node_json, &input_size_list_, &output_size_list_)) {
+    MS_LOG(ERROR) << "Cal mem size failed.";
+    return false;
   }
 
-  if (!GetIOSize(node_json, input_size, output_size)) {
-    MS_LOG(ERROR) << "Cal mem size failed.";
-    return nullptr;
-  }
-  MS_LOG(INFO) << "Akg compile success, op[" << op_name << "], device[" << AkgKernelBuild::GetProcessor(anf_node)
-               << "]";
-  return kernel_pack;
+  return true;
 }
 
-KernelPackPtr AkgKernelBuild::FuseByJson(const std::vector<AnfNodePtr> &anf_nodes,
-                                         const std::vector<AnfNodePtr> &input_list,
-                                         const std::vector<AnfNodePtr> &output_list,
-                                         std::vector<size_t> *const input_size,
-                                         std::vector<size_t> *const output_size) {
-  MS_EXCEPTION_IF_NULL(input_size);
-  MS_EXCEPTION_IF_NULL(output_size);
+bool AkgKernelBuild::CollectFusedJson(const std::vector<AnfNodePtr> &anf_nodes,
+                                      const std::vector<AnfNodePtr> &input_list,
+                                      const std::vector<AnfNodePtr> &output_list) {
   if (anf_nodes.empty() || input_list.empty()) {
     MS_LOG(ERROR) << "Invalid input size, anf_nodes [" << anf_nodes.size() << "], input_list [" << input_list.size()
                   << "].";
-    return nullptr;
+    return false;
   }
   MS_LOG(INFO) << "anf_nodes [" << output_list.size() << "], input_list [" << anf_nodes.size() << "], output_list ["
                << input_list.size() << "].";
@@ -674,7 +615,7 @@ KernelPackPtr AkgKernelBuild::FuseByJson(const std::vector<AnfNodePtr> &anf_node
     std::string op_name = AnfAlgo::GetCNodeName(anf_node);
     if (!AnfAlgo::IsRealKernel(anf_node)) {
       MS_LOG(ERROR) << "Invalid anf node to build [" << anf_node->fullname_with_scope() << "].";
-      return nullptr;
+      return false;
     }
     auto it = kAkgKernelAttrsProcessMap.find(op_name);
     if (it != kAkgKernelAttrsProcessMap.end()) {
@@ -684,7 +625,7 @@ KernelPackPtr AkgKernelBuild::FuseByJson(const std::vector<AnfNodePtr> &anf_node
     nlohmann::json node_json;
     if (!GenerateSingleKernelJson(anf_node, op_name, &node_json)) {
       MS_LOG(ERROR) << "Op [" << op_name << "] create single kernel json failed.";
-      return nullptr;
+      return false;
     }
     // no need for composite op.
     node_json.erase("id");
@@ -805,20 +746,112 @@ KernelPackPtr AkgKernelBuild::FuseByJson(const std::vector<AnfNodePtr> &anf_node
   fused_node_json["process"] = "aicore";
   fused_node_json["composite"] = true;
 
-  std::string json_str = fused_node_json.dump();
-  auto kernel_pack = OpBuild(json_str, anf_nodes[0]);
-  if (kernel_pack == nullptr) {
-    MS_LOG(ERROR) << "Akg build failed op[" << json_name_ << "].";
-    return nullptr;
+  kernel_json_ = fused_node_json.dump();
+
+  if (!GetIOSize(fused_node_json, &input_size_list_, &output_size_list_)) {
+    MS_LOG(ERROR) << "Cal mem size failed.";
+    return false;
   }
 
-  if (!GetIOSize(fused_node_json, input_size, output_size)) {
-    MS_LOG(ERROR) << "Cal mem size failed.";
-    return nullptr;
+  return true;
+}
+
+bool AkgOpParallelBuild(const std::vector<std::pair<AkgKernelBuild, AnfNodePtr>> &akb_args) {
+  // Remove cached nodes, gether unique nodes, and collect repeated nodes which need postprecess.
+  std::vector<std::string> jsons;
+  std::unordered_set<std::string> json_name_set;
+  std::vector<std::pair<AkgKernelBuild, AnfNodePtr>> repeat_nodes;
+  for (const auto &[akb, anf_node] : akb_args) {
+    MS_EXCEPTION_IF_NULL(anf_node);
+    auto json_name = akb.json_name();
+    MS_LOG(INFO) << "Akg start compile op: " << json_name;
+    auto cached_kernel_pack = tbe::TbeUtils::SearchCache(json_name, akb.GetProcessor(anf_node));
+    if (cached_kernel_pack != nullptr) {
+      MS_LOG(INFO) << "Use cached kernel, json_name_[" << json_name << "], fullname_with_scope["
+                   << anf_node->fullname_with_scope() << "].";
+      auto kernel_mod_ptr = std::make_shared<AkgKernelMod>(cached_kernel_pack);
+      kernel_mod_ptr->SetInputSizeList(akb.input_size_list());
+      kernel_mod_ptr->SetOutputSizeList(akb.output_size_list());
+      AnfAlgo::SetKernelMod(kernel_mod_ptr, anf_node.get());
+      continue;
+    }
+
+    if (json_name_set.count(json_name) != 0) {
+      repeat_nodes.push_back({akb, anf_node});
+      continue;
+    }
+    json_name_set.insert(json_name);
+    auto node_json = akb.kernel_json();
+    kernel::SaveJsonInfo(json_name, node_json);
+    jsons.push_back(node_json);
   }
-  MS_LOG(INFO) << "Akg compile success, op[" << json_name_ << "], device[" << AkgKernelBuild::GetProcessor(anf_nodes[0])
-               << "]";
-  return kernel_pack;
+
+  // no nodes need to be compiled!
+  if (jsons.empty()) {
+    return true;
+  }
+
+  // try to call python method to compile nodes parallely.
+  PyObject *pModule = nullptr;
+  PyObject *pFunc = nullptr;
+  PyObject *pArg = nullptr;
+  PyObject *pRes = nullptr;
+
+  pModule = PyImport_ImportModule(kMutiProcModule);
+  if (pModule == nullptr) {
+    MS_LOG(ERROR) << "Failed to import [" << kMutiProcModule << "].";
+    return false;
+  }
+
+  pFunc = PyObject_GetAttrString(pModule, kCompileAkgKernelParallelFunc);
+  GenParallelCompileFuncArgs(jsons, &pArg);
+  MS_LOG(INFO) << "Call function [" << kCompileAkgKernelParallelFunc << "], try to compile " << jsons.size()
+               << " Akg kernels parallelly.";
+  pRes = PyEval_CallObject(pFunc, pArg);
+  if (pRes == nullptr) {
+    PyErr_Print();
+    MS_LOG(ERROR) << "No ret got, failed to call function [" << kCompileAkgKernelParallelFunc << "], args:\n("
+                  << PyObjectToStr(pArg) << ").";
+    return false;
+  }
+  if (PyObject_IsTrue(pRes) != 1) {
+    PyErr_Print();
+    MS_LOG(ERROR) << "Illegal ret, failed to call function [" << kCompileAkgKernelParallelFunc << "], args:\n("
+                  << PyObjectToStr(pArg) << ").";
+    return false;
+  }
+
+  // All unique done here, cache them and set kernel.
+  for (const auto &[akb, anf_node] : akb_args) {
+    auto json_name = akb.json_name();
+    auto new_kernel_pack = tbe::TbeUtils::InsertCache(json_name, akb.GetProcessor(anf_node));
+    if (new_kernel_pack == nullptr) {
+      MS_LOG(ERROR) << "Insert to cache failed, json_name_[" << json_name << "], fullname_with_scope["
+                    << anf_node->fullname_with_scope() << "].";
+      return false;
+    }
+    auto kernel_mod_ptr = std::make_shared<AkgKernelMod>(new_kernel_pack);
+    kernel_mod_ptr->SetInputSizeList(akb.input_size_list());
+    kernel_mod_ptr->SetOutputSizeList(akb.output_size_list());
+    AnfAlgo::SetKernelMod(kernel_mod_ptr, anf_node.get());
+    MS_LOG(INFO) << "Akg compile " << json_name << " kernel and insert cache successfully!";
+  }
+
+  // handle repeated nodes.
+  for (const auto &[akb, anf_node] : repeat_nodes) {
+    auto node_json = akb.kernel_json();
+    auto json_name = akb.json_name();
+    auto cached_kernel_pack = tbe::TbeUtils::SearchCache(json_name, akb.GetProcessor(anf_node));
+    if (cached_kernel_pack == nullptr) return false;
+    MS_LOG(INFO) << "Use just compiled kernel, json_name_[" << json_name << "], fullname_with_scope["
+                 << anf_node->fullname_with_scope() << "].";
+    auto kernel_mod_ptr = std::make_shared<AkgKernelMod>(cached_kernel_pack);
+    kernel_mod_ptr->SetInputSizeList(akb.input_size_list());
+    kernel_mod_ptr->SetOutputSizeList(akb.output_size_list());
+    AnfAlgo::SetKernelMod(kernel_mod_ptr, anf_node.get());
+  }
+
+  return true;
 }
 
 }  // namespace kernel

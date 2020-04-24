@@ -23,7 +23,7 @@
 
 namespace mindspore {
 namespace kernel {
-KernelModPtr AkgCceKernelBuild(const AnfNodePtr &anf_node);
+bool AkgCceKernelParallelBuild(const std::vector<AnfNodePtr> &anf_nodes);
 }  // namespace kernel
 }  // namespace mindspore
 
