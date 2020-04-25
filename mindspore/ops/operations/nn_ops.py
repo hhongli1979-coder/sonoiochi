@@ -362,7 +362,7 @@ class BNTrainingReduce(PrimitiveWithInfer):
         self.momentum = validator.check_number_range('momentum', momentum, 0, 1, Rel.INC_BOTH)
 
     def infer_shape(self, x):
-        input_shp = _infer_shape_reduce(x, (0, 2, 3), False)
+        input_shp = _infer_shape_reduce(x, (0, 2, 3), False, self.prim_name())
         return (input_shp, input_shp)
 
     def infer_dtype(self, x):

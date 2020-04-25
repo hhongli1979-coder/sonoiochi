@@ -20,8 +20,8 @@ from mindspore.common.initializer import initializer
 from mindspore.common import dtype as mstype
 from .basic import BatchNorm2d, BatchNorm2d_2
 from .basic import Dense
-from .composite_ops import ReLU
-from .composite_ops import Mean
+from mindspore.nn.composite_ops import ReLU
+from mindspore.nn.composite_ops import Mean
 
 g_relu = P.ReLU()
 #g_relu = ReLU()

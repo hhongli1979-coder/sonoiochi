@@ -14,18 +14,39 @@ from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.common.initializer import initializer
 from mindspore._checkparam import ParamValidator as validator
 from mindspore._checkparam import Rel
-from .composite_ops import BiasAdd
-from .composite_ops import ApplyMomentum
-from .composite_ops import FusedBatchNorm
-from .composite_ops import BNTrainingUpdate, BNTraingUpdateX, BNTrainingUpdateSum, BNTrainingUpdateGrad
+from mindspore.nn.composite_ops import BiasAdd
+from mindspore.nn.composite_ops import ApplyMomentum
+from mindspore.nn.composite_ops import FusedBatchNorm
+from mindspore.nn.composite_ops import BNTrainingUpdate, BNTrainingUpdateX, BNTrainingUpdateSum, BNTrainingUpdateGrad
+from mindspore.nn.composite_ops import BNTrainingReduceGrad
 from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
+
+class FusedBatchNorm_4(Cell):
+    def __init__(self):
+        super(FusedBatchNorm_4, self).__init__()
+        self.bn_training_reduce = P.nn_ops.BNTrainingReduce(mode = 1)
+        self.bn_training_reduce_grad = BNTrainingReduceGrad()
+        self.bn_training_update = BNTrainingUpdate()
+
+    def construct(self, x, scale, b, mean, variance):
+        sum_, square_sum_ = self.bn_training_reduce(x)
+        ret = self.bn_training_update(x, sum_, square_sum_, scale, b, mean, variance)
+        return ret
+
+    def bprop(self, x, scale, b, mean, variance, out, dout):
+        saved_mean = out[1]
+        saved_variance = out[2]
+        diff_scale, diff_offset = BNTrainingUpdateGrad()(dout[0], x, saved_mean, saved_variance)
+        y = self.bn_training_reduce_grad(dout[0], x, diff_scale, diff_offset, scale, saved_mean, saved_variance)
+        return y, diff_scale, diff_offset, zeros_like(mean), zeros_like(variance)
+
 
 class FusedBatchNorm_3(Cell):
     def __init__(self):
         super(FusedBatchNorm_3, self).__init__()
         self.bn_training_reduce = P.nn_ops.BNTrainingReduce(mode = 1)
         self.bn_training_update_sum = BNTrainingUpdateSum()
-        self.bn_training_update_x = BNTraingUpdateX()
+        self.bn_training_update_x = BNTrainingUpdateX()
 
     def construct(self, x, scale, b, mean, variance):
         sum_, square_sum_ = self.bn_training_reduce(x)
@@ -102,11 +123,11 @@ class BatchNorm2d_2(Cell):
 
     def construct(self, x):
         if self.training and self.use_batch_statistics:
-            y = self.bn_train(x,
-                              self.gamma,
-                              self.beta,
-                              self.moving_mean,
-                              self.moving_variance)
+            y, _, _ = self.bn_train(x,
+                                    self.gamma,
+                                    self.beta,
+                                    self.moving_mean,
+                                    self.moving_variance)
         else:
             y = self.bn_infer(x,
                               self.gamma,

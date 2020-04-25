@@ -6,7 +6,7 @@ from mindspore.common.initializer import initializer
 from mindspore.nn import Cell
 from mindspore.ops import operations as P
 from mindspore.ops.composite import GradOperation
-from networks.composite_ops import FusedBatchNorm
+from mindspore.nn.composite_ops import FusedBatchNorm
 
 log = logging.getLogger("ME")
 log.setLevel(level=logging.DEBUG)

@@ -30,7 +30,7 @@ from mindspore.communication.management import init
 from mindspore.parallel._auto_parallel_context import auto_parallel_context
 from networks.resnet import resnet50
 from networks.basic import Momentum
-from networks.composite_ops import SoftmaxCrossEntropyWithLogits
+from mindspore.nn.composite_ops import SoftmaxCrossEntropyWithLogits
 import time
 from mindspore.train.callback import Callback
 import random

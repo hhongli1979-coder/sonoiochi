@@ -28,6 +28,7 @@ from mindspore.train.parallel_utils import ParallelMode
 from mindspore.communication.management import get_group_size
 from mindspore import context
 from .bert_model import BertModel
+from mindspore.nn import composite_ops as CO
 
 GRADIENT_CLIP_TYPE = 1
 GRADIENT_CLIP_VALUE = 1.0
@@ -141,7 +142,9 @@ class GetNextSentenceOutput(nn.Cell):
     """
     def __init__(self, config):
         super(GetNextSentenceOutput, self).__init__()
+        # TODO(WangChengke): replace composite op
         self.log_softmax = P.LogSoftmax()
+        # self.log_softmax = CO.LogSoftmax()
         self.weight_init = TruncatedNormal(config.initializer_range)
         self.dense = nn.Dense(config.hidden_size, 2,
                               weight_init=self.weight_init, has_bias=True).to_float(config.compute_type)

@@ -6,7 +6,7 @@ from mindspore.nn import Cell
 from mindspore.ops import operations as P
 import mindspore.ops.composite as C
 from mindspore.ops.composite import GradOperation
-from networks.composite_ops import Mean
+from mindspore.nn.composite_ops import Mean
 
 log = logging.getLogger("ME")
 log.setLevel(level=logging.DEBUG)

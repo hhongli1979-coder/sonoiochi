@@ -20,7 +20,7 @@ import mindspore.ops.composite as C
 from mindspore import Tensor
 from mindspore.nn import Cell
 from mindspore.ops import operations as P
-from networks.composite_ops import ReLU
+from mindspore.nn.composite_ops import ReLU
 
 log = logging.getLogger("ME")
 log.setLevel(level=logging.DEBUG)
