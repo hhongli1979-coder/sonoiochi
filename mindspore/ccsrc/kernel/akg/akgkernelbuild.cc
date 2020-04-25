@@ -740,7 +740,16 @@ bool AkgKernelBuild::CollectFusedJson(const std::vector<AnfNodePtr> &anf_nodes,
   fused_node_json[kOutputDesc] = outputs_json;
 
   size_t hash_id = std::hash<std::string>()(fused_node_json.dump());
-  json_name_ = "Fused_" + std::to_string(hash_id);
+  json_name_ = "Fused_";
+  auto fg = anf_nodes[0]->func_graph();
+  MS_EXCEPTION_IF_NULL(fg);
+  auto flag_val = fg->get_flag(FUNC_GRAPH_FLAG_COMPOSITE);
+  if (flag_val != nullptr) {
+    auto fg_flag = GetValue<std::string>(flag_val);
+    (void)json_name_.append(fg_flag).append("_");
+  }
+  (void)json_name_.append(std::to_string(hash_id));
+  fused_node_json["composite_graph"] = fg->ToString();
   fused_node_json["op"] = json_name_;
   fused_node_json["platform"] = "AKG";
   fused_node_json["process"] = "aicore";
