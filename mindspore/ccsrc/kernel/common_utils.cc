@@ -203,7 +203,7 @@ bool SetOutputKernelBuilderInfo(const std::vector<std::shared_ptr<OpIOInfo>> &ou
       output_num = 1;
     } else {
       if (output_idx < real_output_num) {
-        MS_LOG(INFO) << "Set output kernel builder info, output type is optional, output index is :" << output_idx;
+        MS_LOG(DEBUG) << "Set output kernel builder info, output type is optional, output index is :" << output_idx;
         output_num = 1;
       }
     }
@@ -587,14 +587,14 @@ bool GetInputTensorValue(const AnfNodePtr &anf_node, size_t input_idx, nlohmann:
   }
 }
 
-void GetGraphRealOutput(const FuncGraphPtr &func_graph, std::unordered_set<AnfNodePtr> *node_list) {
+void GetGraphRealOutput(const FuncGraphPtr &func_graph, std::vector<std::pair<AnfNodePtr, size_t>> *node_list) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(node_list);
   auto output = func_graph->output();
   MS_EXCEPTION_IF_NULL(output);
   if (AnfAlgo::IsRealKernel(output)) {
     // single output.
-    node_list->insert(output);
+    node_list->push_back(std::make_pair(output, 0));
     return;
   } else if (IsPrimitiveCNode(output, prim::kPrimMakeTuple)) {
     auto output_cnode = output->cast<CNodePtr>();
@@ -603,7 +603,7 @@ void GetGraphRealOutput(const FuncGraphPtr &func_graph, std::unordered_set<AnfNo
     auto &inputs = output_cnode->inputs();
     for (size_t i = 1; i < inputs.size(); ++i) {
       auto in_with_idx = AnfAlgo::VisitKernel(inputs[i], 0);
-      node_list->insert(in_with_idx.first);
+      node_list->push_back(in_with_idx);
     }
     return;
   } else {
