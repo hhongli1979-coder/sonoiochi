@@ -1655,6 +1655,20 @@ class LayerNorm(Primitive):
           The shape is :math:`(N, C)`.
         - **updated_gamma** (Tensor) - Tensor of shape :math:`(C,)`.
         - **updated_beta** (Tensor) - Tensor of shape :math:`(C,)`.
+
+    Examples:
+        >>> from mindspore.common.initializer import initializer
+        >>> from mindspore.common.parameter import Parameter
+        >>> input_x = Tensor(np.random.random([3, 5, 10, 10]), mindspore.float32)
+        >>> normalized_shape = input_x.shape()[-1:]
+        >>> begin_norm_axis = -1
+        >>> begin_params_axis = -1
+        >>> gamma_init = 'ones'
+        >>> gamma = Parameter(initializer(gamma_init, normalized_shape), name="gamma")
+        >>> beta_init = 'zeros'
+        >>> beta = Parameter(initializer(beta_init, normalized_shape), name="beta")
+        >>> layer_norm = P.LayerNorm(begin_norm_axis=begin_norm_axis, begin_params_axis=begin_params_axis)
+        >>> output, updated_gamma, updated_beta = layer_norm(input_x, gamma, beta)
     """
 
     @prim_attr_register
