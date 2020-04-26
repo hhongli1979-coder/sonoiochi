@@ -1657,6 +1657,8 @@ class LayerNorm(Primitive):
         - **updated_beta** (Tensor) - Tensor of shape :math:`(C,)`.
 
     Examples:
+        >>> from mindspore.common.initializer import initializer
+        >>> from mindspore.common.parameter import Parameter
         >>> input_x = Tensor(np.random.random([3, 5, 10, 10]), mindspore.float32)
         >>> normalized_shape = input_x.shape()[-1:]
         >>> begin_norm_axis = -1
