@@ -19,8 +19,9 @@ from mindspore import nn
 from mindspore import Tensor
 from mindspore import context
 from mindspore.ops import operations as P
+from mindspore.common import ms_function
 
-context.set_context(mode=context.GRAPH_MODE)
+context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
 
 
 def cond_data_test(x_init, y_init):
@@ -358,3 +359,66 @@ def test_if_compile_true():
 def test_if_compile_false():
     output = if_compile_test(8, 3)
     print("test_if_compile_false:", output)
+
+
+def test_if_nested_compile():
+    class Net(nn.Cell):
+        def __init__(self, auto_prefix=True):
+            super().__init__(auto_prefix=auto_prefix)
+            self.squre = P.Square()
+            self.value = Tensor(3, dtype=ms.float32)
+        def construct(self, x, y):
+            res = self.value
+            if x <= y:
+                res = x + res
+                res = y + res
+            else:
+                if x==y:
+                    res = self.squre(self.value * y)
+                else:
+                    res = self.squre(self.value)
+            return res
+    x = Tensor(1.0, dtype=ms.float32)
+    y = Tensor(2.0, dtype=ms.float32)
+    net = Net()
+    net(x, y)
+def test_if_inside_for():
+    class Net(nn.Cell):
+        def __init__(self, auto_prefix=True):
+            super().__init__(auto_prefix=auto_prefix)
+            self.squre = P.Square()
+            self.value = Tensor(3, dtype=ms.float32)
+            self.count = 10
+        def construct(self, x, y):
+            res = 0
+            for i in range(self.count):
+                if i == x:
+                   res = res + x
+                else:
+                   res = res - y
+            return res
+    c1 = Tensor(1, dtype=ms.int32)
+    c2 = Tensor(1, dtype=ms.int32)
+    net = Net()
+    out = net(c1, c2)
+
+def test_while_in_while():
+    c1 = Tensor(1, dtype=ms.int32)
+    c2 = Tensor(2, dtype=ms.int32)
+    c3 = Tensor(3, dtype=ms.int32)
+    c4 = Tensor(4, dtype=ms.int32)
+    @ms_function
+    def while_in_while(x, y, z, u):
+        out = c4
+        while x < y:
+            z = c4 + c4
+            while z < y:
+                z = z + 1
+                out = out + 1
+            x = x + 1
+            
+        out = out + 3
+        return out
+    while_in_while(c1, c2, c3, c4)
+    
+                
