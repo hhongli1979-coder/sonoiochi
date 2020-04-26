@@ -310,11 +310,54 @@ def polynomial_decay_lr(learning_rate, end_learning_rate, total_step, step_per_e
     return lr
 
 
+def warmup_lr(learning_rate, total_step, step_per_epoch, warmup_epoch):
+    r"""
+    Calculate warmed-up learning rate.
+
+    For the i-th step, the formula of computing warmup_learning_rate[i] is:
+
+    .. math::
+        warmup\_learning\_rate[i] = learning\_rate * (current\_epoch / warmup\_epoch)
+
+    Where :math:`current\_epoch=floor(\frac{i}{step\_per\_epoch})`
+
+    Args:
+        learning_rate (float): The end value of learning rate.
+        total_step (int): The total number of steps.
+        step_per_epoch (int): The number of steps in per epoch.
+        warmup_epoch (int): A value used to calculate warmed-up learning rate.
+
+    Returns:
+        list[float]. The size of list is `total_step`.
+
+    Examples:
+        >>> learning_rate = 0.1
+        >>> total_step = 6
+        >>> step_per_epoch = 1
+        >>> warmup_epoch = 5
+        >>> lr = warmup_lr(learning_rate, total_step, step_per_epoch, warmup_epoch)
+        [0.0, 0.02, 0.04, 0.06000000000000001, 0.08, 0.1]
+    """
+    validator.check_float_positive('learning_rate', learning_rate, None)
+    validator.check_float_legal_value('learning_rate', learning_rate, None)
+    validator.check_integer('total_step', total_step, 0, Rel.GT, None)
+    validator.check_integer('step_per_epoch', step_per_epoch, 0, Rel.GT, None)
+    validator.check_integer('warmup_epoch', warmup_epoch, 0, Rel.GT, None)
+
+    lr = []
+    for i in range(total_step):
+        current_epoch = math.floor(i / step_per_epoch)
+        lr.append(learning_rate * current_epoch / warmup_epoch)
+
+    return lr
+
+
 __all__ = [
     'piecewise_constant_lr',
     'exponential_decay_lr',
     'natural_exp_decay_lr',
     'inverse_decay_lr',
     'cosine_decay_lr',
-    'polynomial_decay_lr'
+    'polynomial_decay_lr',
+    'warmup_lr'
 ]

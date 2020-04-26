@@ -26,7 +26,8 @@ from mindspore.model_zoo.Bert_NEZHA import BertPretrainingLoss, GetNextSentenceO
 import mindspore.nn as nn
 from mindspore.common.initializer import TruncatedNormal
 from mindspore.common.parameter import ParameterTuple
-from mindspore.nn.optim import AdamWeightDecay, AdamWeightDecayDynamicLR
+from mindspore.nn.optim import AdamWeightDecay
+from mindspore.nn.dynamic_lr import polynomial_decay_lr
 from mindspore.model_zoo.Bert_NEZHA.bert_for_pre_training import ClipGradients
 import mindspore.ops.composite as C
 from mindspore.ops import functional as F
@@ -85,9 +86,14 @@ class TrainStepWrapForAdamDynamicLr(nn.Cell):
     """TrainStepWrapForAdamDynamicLr definition"""
     def __init__(self, network):
         super(TrainStepWrapForAdamDynamicLr, self).__init__()
+        total_epoch = 20
+        decay_epoch = 10
+        step_per_epoch = 5
+        lr = polynomial_decay_lr(1e-3, 1e-4, total_epoch * step_per_epoch, 1, decay_epoch * step_per_epoch, 10.0)
+
         self.network = network
         self.weights = ParameterTuple(network.get_parameters())
-        self.optimizer = AdamWeightDecayDynamicLR(self.weights, 10)
+        self.optimizer = AdamWeightDecay(self.weights, lr)
         self.sens = Tensor(np.ones(shape=(1, 10)).astype(np.float32))
 
     def construct(self, x):

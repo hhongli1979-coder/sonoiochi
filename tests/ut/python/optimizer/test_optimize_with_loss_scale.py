@@ -26,6 +26,7 @@ from mindspore.common import dtype as mstype
 from mindspore.train import Model
 from ....dataset_mock import MindData
 from mindspore.nn.optim import Lamb
+from mindspore.nn.dynamic_lr import warmup_lr, polynomial_decay_lr
 
 context.set_context(mode=context.GRAPH_MODE)
 
@@ -45,6 +46,7 @@ class MindDataSet(MindData):
             next.append(Tensor(np.ones(shape).astype(type)))
         return tuple(next)
 
+
 class Net(nn.Cell):
     def __init__(self, in_features, out_features):
         super(Net, self).__init__()
@@ -56,6 +58,7 @@ class Net(nn.Cell):
     def construct(self, input):
         output = self.add(self.matmul(input, self.weight), self.bias)
         return output
+
 
 class NetFP16(nn.Cell):
     def __init__(self, in_features, out_features):
@@ -71,12 +74,26 @@ class NetFP16(nn.Cell):
                           self.cast(self.bias, mstype.float16)), mstype.float32)
         return output
 
+
 def get_axis(x):
     shape_op = P.Shape()
     shape = shape_op(x)
     length = F.tuple_len(shape)
     perm = F.make_range(0, length)
     return perm
+
+
+def get_warmup_decay_lr():
+    learning_rate = 0.001
+    end_learning_rate = 0.0001
+    total_step = 15
+    warmp_step = 5
+    decay_step = 10
+    power = 1.0
+    lr = warmup_lr(learning_rate, total_step, 1, warmp_step)[:warmp_step] + \
+         polynomial_decay_lr(learning_rate, end_learning_rate, total_step, 1, decay_step, power)[warmp_step:]
+    return lr
+
 
 class MSELoss(nn.Cell):
     def __init__(self):
@@ -88,6 +105,7 @@ class MSELoss(nn.Cell):
     def construct(self, data, label):
         diff = data - label
         return self.reduce_mean(self.square(diff), get_axis(diff))
+
 
 def test_momentum_compile():
     inputs = Tensor(np.ones([15, 1]).astype(np.float32))
@@ -104,6 +122,7 @@ def test_momentum_compile():
     output = train_network(inputs, label, scaling_sens)
     print("the result is ", output)
 
+
 def test_compile_fp16_not_overflow():
     inputs = Tensor(np.ones([16, 16]).astype(np.float32))
     label = Tensor(np.zeros([16, 16]).astype(np.float32))
@@ -118,6 +137,7 @@ def test_compile_fp16_not_overflow():
     train_network.set_train()
     output = train_network(inputs, label, scaling_sens)
     print("the result is ", output)
+
 
 def test_compile_fp16_lr_overflow():
     inputs = Tensor(np.ones([16, 16]).astype(np.float32))
@@ -134,6 +154,7 @@ def test_compile_fp16_lr_overflow():
     output = train_network(inputs, label, scaling_sens)
     print("the result is ", output)
 
+
 def test_compile_fp16_overflow():
     inputs = Tensor(np.ones([16, 16]).astype(np.float32))
     label = Tensor(np.zeros([16, 16]).astype(np.float32))
@@ -141,12 +162,14 @@ def test_compile_fp16_overflow():
     net = NetFP16(16, 16)
 
     loss = MSELoss()
-    optimizer = Lamb(net.trainable_params(), decay_steps=10, warmup_steps=5)
+    lr = get_warmup_decay_lr()
+    optimizer = Lamb(net.trainable_params(), lr)
     net_with_loss = WithLossCell(net, loss)
     train_network = TrainOneStepWithLossScaleCell(net_with_loss, optimizer)
     train_network.set_train()
     output = train_network(inputs, label, scaling_sens)
     print("the result is ", output)
+
 
 def test_compile_fp16_lr_overflow_with_lossscale_update():
     inputs = Tensor(np.ones([16, 16]).astype(np.float32))
@@ -164,6 +187,7 @@ def test_compile_fp16_lr_overflow_with_lossscale_update():
     train_network.set_train()
     output = train_network(inputs, label, scaling_sens)
     print("the result is ", output)
+
 
 def test_compile_f16_model_train():
     dataset_types = (np.float32, np.float32)
@@ -210,6 +234,7 @@ def test_compile_fp16_lr_overflow_fixed_feed():
     output = train_network(inputs, label, scaling_sens)
     print("the result is ", output)
 
+
 def test_compile_fp16_lr_overflow_dynamic_feed():
     inputs = Tensor(np.ones([16, 16]).astype(np.float32))
     label = Tensor(np.zeros([16, 16]).astype(np.float32))
@@ -243,6 +268,7 @@ def test_compile_fp16_lr_overflow_fixed_graph():
     output = train_network(inputs, label)
     print("the result is ", output)
 
+
 def test_compile_fp16_lr_overflow_dynamic_graph():
     inputs = Tensor(np.ones([16, 16]).astype(np.float32))
     label = Tensor(np.zeros([16, 16]).astype(np.float32))
@@ -258,6 +284,7 @@ def test_compile_fp16_lr_overflow_dynamic_graph():
     train_network.set_train()
     output = train_network(inputs, label)
     print("the result is ", output)
+
 
 def test_adam_compile():
     inputs = Tensor(np.ones([15, 1]).astype(np.float32))
