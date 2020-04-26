@@ -1655,7 +1655,7 @@ class LayerNorm(Primitive):
           The shape is :math:`(N, C)`.
         - **updated_gamma** (Tensor) - Tensor of shape :math:`(C,)`.
         - **updated_beta** (Tensor) - Tensor of shape :math:`(C,)`.
-    
+
     Examples:
         >>> input_x = Tensor(np.random.random([3, 5, 10, 10]), mindspore.float32)
         >>> normalized_shape = input_x.shape()[-1:]
