@@ -445,6 +445,31 @@ void CheckCurrentNodeIsOutput(const CNodePtr &node, const int32_t &cur_fusion_id
   }
 }
 
+void UpdateFusedNodeOutputs(std::unordered_map<int32_t, BufferFusionInfo_t> *buffer_fusion_infos) {
+  MS_EXCEPTION_IF_NULL(buffer_fusion_infos);
+  for (auto &buffer_fusion_info : *buffer_fusion_infos) {
+    auto &old_outputs_list = buffer_fusion_info.second.outputs_list;
+    std::vector<AnfNodePtr> new_outputs_list;
+    for (auto &node : buffer_fusion_info.second.anf_nodes) {
+      for (auto &output_node : old_outputs_list) {
+        auto real_output_node = AnfAlgo::VisitKernel(output_node, 0);
+        if (real_output_node.first == node) {
+          new_outputs_list.push_back(output_node);
+        }
+      }
+    }
+
+    if (new_outputs_list.size() != old_outputs_list.size()) {
+      MS_LOG(ERROR) << "Size of new outputs list not equal to old outputs list, " << new_outputs_list.size() << " vs "
+                    << old_outputs_list.size() << ", FusionId: " << buffer_fusion_info.first;
+    } else {
+      MS_LOG(INFO) << "Update outputs list of FusionId: " << buffer_fusion_info.first
+                   << ", outputs list size: " << new_outputs_list.size();
+      buffer_fusion_info.second.outputs_list = new_outputs_list;
+    }
+  }
+}
+
 void GetFusionScopeNodeList(const session::KernelGraph &kernel_graph,
                             std::unordered_map<int32_t, BufferFusionInfo_t> *buffer_fusion_infos) {
   MS_EXCEPTION_IF_NULL(buffer_fusion_infos);
@@ -555,6 +580,9 @@ void BufferFusion::GetBufferFusionInfo(const session::KernelGraph &kernel_graph,
     // Check if current node is output
     CheckCurrentNodeIsOutput(cnode, cur_fusion_id, buffer_fusion_infos);
   }
+
+  // TODO(WangChengke): update output list of node to be fused.
+  UpdateFusedNodeOutputs(buffer_fusion_infos);
 
   GetFusionScopeNodeList(kernel_graph, buffer_fusion_infos);
   for (auto &buffer_fusion_info : *buffer_fusion_infos) {
