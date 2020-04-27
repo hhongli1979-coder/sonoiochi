@@ -64,7 +64,6 @@ class MSPREDICT_API Session {
 
   ///\brief Init the session.
   ///
-  ///\param[in] ctx The context of the session.
   ///\param[in] size The size of the session.
   ///\param[in] graphBuf The buffer of the graph, used for build session.
   ///
@@ -123,7 +122,6 @@ class MSPREDICT_API Session {
 ///
 /// This function used to create MindSpore predict neural network session, which will be used to run the neural network.
 ///
-///\param[in] sessionName The name of the session.
 ///\param[in] graphBuf The buffer of the graph, used for build session.
 ///\param[in] size The size of the session.
 ///\param[in] ctx The context of the session.
