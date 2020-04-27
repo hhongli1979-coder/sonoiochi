@@ -33,9 +33,8 @@
 namespace mindspore {
 namespace opt {
 namespace {
-const std::vector<PrimitivePtr> forward_fusable_basic_ops = {prim::kPrimCast, prim::kPrimAddN, prim::kPrimTensorAdd,
+const std::vector<PrimitivePtr> fusable_basic_ops = {prim::kPrimCast, prim::kPrimAddN, prim::kPrimTensorAdd,
                                                              prim::kPrimMul};
-const std::vector<PrimitivePtr> backward_fusable_basic_ops = {prim::kPrimCast};
 IncludeType IncludeFusedBasicOpForward(const AnfNodePtr& cur_node, const AnfNodePtr& node) {
   if (cur_node == node) {
     return FOLLOW;
@@ -43,7 +42,7 @@ IncludeType IncludeFusedBasicOpForward(const AnfNodePtr& cur_node, const AnfNode
   if (!IsPrimitiveCNode(node)) {
     return EXCLUDE;
   }
-  bool is_fusable = std::any_of(forward_fusable_basic_ops.begin(), forward_fusable_basic_ops.end(),
+  bool is_fusable = std::any_of(fusable_basic_ops.begin(), fusable_basic_ops.end(),
                                 [&node](const PrimitivePtr& prim) { return IsPrimitiveCNode(node, prim); });
   return is_fusable ? FOLLOW : EXCLUDE;
 }
@@ -66,9 +65,141 @@ IncludeType IncludeFusedBasicOpBackward(const AnfNodePtr& cur_node, const AnfNod
   if (!IsPrimitiveCNode(node)) {
     return EXCLUDE;
   }
-  bool is_fusable = std::any_of(backward_fusable_basic_ops.begin(), backward_fusable_basic_ops.end(),
+  bool is_fusable = std::any_of(fusable_basic_ops.begin(), fusable_basic_ops.end(),
                                 [&node](const PrimitivePtr& prim) { return IsPrimitiveCNode(node, prim); });
   return is_fusable ? FOLLOW : EXCLUDE;
+}
+
+bool CheckCircle(const std::set<AnfNodePtr>& fused_op_set, const AnfNodePtr& check_node, 
+                 std::set<AnfNodePtr>& cached_unconnected_set) {
+  if (!check_node->isa<CNode>() || AnfAlgo::IsCompositeKernel(check_node)) {
+    return false;
+  }
+
+  auto cnode = check_node->cast<CNodePtr>();
+  auto& inputs = cnode->inputs();
+  // there is a input not in fused_op_set, but the input depends on the fused_op_set
+  bool has_circle = false;
+  for (auto input : inputs) {
+    if (input->isa<CNode>() && !fused_op_set.count(input)) {
+      std::set<AnfNodePtr> done;
+      std::vector<AnfNodePtr> todos = {inputs};
+      while (!todos.empty())
+      {
+        auto node = todos.back();
+        todos.pop_back();
+        if (done.count(node) || cached_unconnected_set.count(node)) {
+          continue;
+        }
+
+        done.insert(node);
+        if (fused_op_set.count(node)) {
+          has_circle = true;
+          break;
+        }
+
+        if (node->isa<CNode>()) {
+          auto cnode = node->cast<CNodePtr>();
+          for (auto it : cnode->inputs()) {
+            if (it->isa<CNode>()) {
+              todos.push_back(it);
+            }
+          }
+        }
+      }
+
+      if (has_circle) {
+        return true;
+      }  
+      cached_unconnected_set.insert(done.begin(), done.end());
+    }
+  }
+
+  return false;
+}
+
+std::vector<AnfNodePtr> RemoveCircle(const std::vector<AnfNodePtr>& fused_op) {
+  std::set<AnfNodePtr> cached_unconnected_set;
+  std::set<AnfNodePtr> fused_op_set(fused_op.begin(), fused_op.end());
+  for (auto iter = fused_op.rbegin(); iter != fused_op.rend(); ++iter) {
+    bool has_circle = CheckCircle(fused_op_set, *iter, cached_unconnected_set);
+    //delete the circle node and the node which depend on the circle node in fused op
+    if (has_circle) {
+      auto include = [&fused_op_set] (const AnfNodePtr& node) {
+        if (fused_op_set.count(node)) {
+          return FOLLOW;
+        }
+        return EXCLUDE;
+      };
+      auto mng = (*iter)->func_graph()->manager();
+      auto erase_nodes = DeepUsersSearch(*iter, include, mng);
+      for (auto erase_node : erase_nodes) {
+        fused_op_set.erase(erase_node);
+      }
+    }
+  }
+
+  std::vector<AnfNodePtr> res;
+  for (auto node : fused_op) {
+    if (fused_op_set.count(node)) {
+      res.push_back(node);
+    }
+  }
+  return res;
+}
+
+void TopoSortForNodeList(std::vector<AnfNodePtr>& lst) {
+  if (lst.size() < 2) {
+    return;
+  }
+
+  std::vector<AnfNodePtr> res;
+  std::set<AnfNodePtr> node_sets(lst.begin(), lst.end());
+  std::map<AnfNodePtr, std::set<AnfNodePtr>> ins;
+  std::map<AnfNodePtr, std::set<AnfNodePtr>> outs;
+  std::queue<AnfNodePtr> q;
+  for (auto node : lst) {
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    for (auto input : cnode->inputs()) {
+      if (!node_sets.count(input)) {
+        continue;
+      }
+      // out_degree
+      outs[input].insert(node);
+      //in_degree
+      ins[node].insert(input);
+    }
+    if (!ins.count(node)) {
+      ins[node] = {};
+    }
+  }
+
+  for (auto p : ins) {
+    if (p.second.size() == 0) {
+      q.push(p.first);
+    }
+  }
+
+  while (!q.empty()) {
+    auto node = q.front();
+    q.pop();
+    res.push_back(node);
+    if (!outs.count(node)) {
+      continue;
+    }
+    for (auto out: outs[node]) {
+      if (!ins.count(out)) {
+        continue;
+      }
+      ins[out].erase(node);
+      if (ins[out].size() == 0) {
+        q.push(out);
+      }
+    }
+  }
+
+  lst.assign(res.begin(), res.end());
 }
 
 std::vector<AnfNodePtr> FindFuseCNodes(const CNodePtr& cnode) {
@@ -83,6 +214,10 @@ std::vector<AnfNodePtr> FindFuseCNodes(const CNodePtr& cnode) {
   auto user_nodes = DeepUsersSearch(cnode, include_func_backward, mng);
 
   used_nodes.insert(used_nodes.end(), user_nodes.begin() + 1, user_nodes.end());
+  if (used_nodes.size() > 1) {
+    used_nodes = RemoveCircle(used_nodes);
+  }
+  TopoSortForNodeList(used_nodes);
   return used_nodes;
 }
 
