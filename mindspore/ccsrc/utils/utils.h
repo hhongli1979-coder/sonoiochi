@@ -144,6 +144,7 @@ constexpr auto kAttrMultiples = "multiples";
 constexpr auto kAttrOutputUsedNum = "output_used_num";
 constexpr auto kAttrHasBias = "has_bias";
 constexpr auto kAttrFixPrecision = "fix_precision";
+constexpr auto kAttrOutputPrecision = "output_precision";
 
 // attr value
 constexpr auto kValueTargetSwitch = "target_switch";

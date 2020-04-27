@@ -187,8 +187,12 @@ void UpdateCurMatchCounts(const kernel::KernelBuildInfo &kernel_build_info, cons
       }
       (*cur_kernelinfo_match_counts)[MATCH_FORMAT_COUNT]++;
     }
-    if (kernel_build_info.GetInputDeviceType(input_index) ==
-        AnfAlgo::GetPrevNodeOutputDeviceDataType(kernel_node, input_index)) {
+    // we match output fix precision first.
+    auto prev_device_type = AnfAlgo::GetPrevNodeOutputPrecision(kernel_node, input_index);
+    if (prev_device_type == kTypeUnknown) {
+      prev_device_type = AnfAlgo::GetPrevNodeOutputDeviceDataType(kernel_node, input_index);
+    }
+    if (kernel_build_info.GetInputDeviceType(input_index) == prev_device_type) {
       (*cur_kernelinfo_match_counts)[MATCH_DTYPE_COUNT]++;
     }
     if (kernel_build_info.GetInputFormat(input_index) == kOpFormat_NC1HWC0) {
@@ -763,23 +767,7 @@ void SelectKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &func_grap
     AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), input_list[i].get());
   }
 
-  for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(kernel_node); ++i) {
-    if (is_from_others[i]) {
-      continue;
-    }
-
-    auto input_kernel_node = kernel_node->input(i + 1);
-    MS_EXCEPTION_IF_NULL(input_kernel_node);
-    auto input_with_idx = AnfAlgo::VisitKernel(input_kernel_node, 0);
-    auto para = input_with_idx.first->cast<ParameterPtr>();
-    MS_EXCEPTION_IF_NULL(para);
-    kernel::KernelBuildInfo::KernelBuildInfoBuilder builder;
-    // reset format and dtype of weight parameter.
-    builder.SetOutputsFormat(std::vector<std::string>{kOpFormat_DEFAULT});
-    builder.SetOutputsDeviceType(std::vector<TypeId>{kTypeUnknown});
-    AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), input_kernel_node.get());
-  }
-
+  ResetKernelBuildInfo(kernel_node);
   // select nodes in subgraph again.
   for (size_t i = 0; i < node_list.size(); ++i) {
     auto anf_node = node_list[i];
@@ -874,6 +862,13 @@ void SelectKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &func_grap
     auto const &output = output_index[i];
     graph_output_format.push_back(AnfAlgo::GetOutputFormat(output.first, output.second));
     graph_output_type.push_back(AnfAlgo::GetOutputDeviceDataType(output.first, output.second));
+    TypeId output_type(kTypeUnknown);
+    if (output.first->isa<CNode>()) {
+      output_type = AnfAlgo::GetCNodeOutputPrecision(output.first, output.second);
+    }
+    if (output_type == kTypeUnknown) {
+      output_type = AnfAlgo::GetOutputDeviceDataType(output.first, output.second);
+    }
   }
 
   kernel::KernelBuildInfo::KernelBuildInfoBuilder graph_info_builder;
