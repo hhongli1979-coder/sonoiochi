@@ -43,7 +43,14 @@ class Optimizer(Cell):
         this class directly, but instead instantiate one of its subclasses.
 
     Args:
-        learning_rate (float): A floating point value for the learning rate. Should be greater than 0.
+        learning_rate (Union[float, Tensor, Iterable]): A value for the learning rate. When the learning_rate is
+                                                        Iterable or a Tensor and the dims of the Tensor is 1,
+                                                        use dynamic learning rate, then the i-th step will
+                                                        take the i-th value as the learning rate.
+                                                        When the learning_rate is float or learning_rate is a Tensor
+                                                        but the dims of the Tensor is 0, use fixed learning rate.
+                                                        If the type of `learning_rate` input is int, it will be
+                                                        convertd to float.
         parameters (list): A list of parameter, which will be updated. The element in `parameters`
             should be class mindspore.Parameter.
         weight_decay (float): A floating point value for the weight decay. It should be equal to or greater than 0.
@@ -73,6 +80,8 @@ class Optimizer(Cell):
             self.gather = P.GatherV2()
             self.assignadd = P.AssignAdd()
             self.global_step = Parameter(initializer(0, [1], mindspore.int32), name='global_step')
+            if isinstance(learning_rate, int):
+                learning_rate = float(learning_rate)
             if isinstance(learning_rate, Iterable):
                 learning_rate = Tensor(np.array(list(learning_rate)).astype(np.float32))
             elif isinstance(learning_rate, Tensor):
