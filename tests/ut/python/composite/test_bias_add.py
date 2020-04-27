@@ -5,7 +5,7 @@ import mindspore.ops.composite as C
 from mindspore import Tensor, Parameter
 from mindspore.nn import Cell
 from mindspore.ops import operations as P
-from networks.composite_ops import BiasAdd
+from mindspore.nn.composite_ops import BiasAdd
 
 log = logging.getLogger("ME")
 log.setLevel(level=logging.DEBUG)

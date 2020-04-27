@@ -6,7 +6,7 @@ from mindspore import Tensor, Parameter
 from mindspore.common.initializer import initializer
 from mindspore.nn import Cell
 from mindspore.ops import operations as P
-from networks.composite_ops import EqualCount
+from mindspore.nn.composite_ops import EqualCount
 
 log = logging.getLogger("ME")
 log.setLevel(level=logging.DEBUG)

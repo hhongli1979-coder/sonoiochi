@@ -31,6 +31,11 @@ from mindspore.ops.op_info_register import op_info_register
             "name": "keep_dims",
             "param_type": "required",
             "type": "bool"
+        },
+        {
+            "name": "atomic_add",
+            "param_type": "optional",
+            "type": "str"
         }
     ],
     "inputs": [

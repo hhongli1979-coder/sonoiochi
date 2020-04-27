@@ -14,6 +14,7 @@
 # ============================================================================
 
 """autodiff ops"""
+from .abs import _abs_akg
 from .add_n import _add_n_akg
 from .add import _add_akg
 from .apply_momentum import _apply_momentum_akg
@@ -65,6 +66,7 @@ from .reduce_sum import _reduce_sum_akg
 from .relu_grad import _relu_grad_akg
 from .relu import _relu_akg
 from .reshape import _reshape_akg
+from .round import _round_akg
 from .rsqrt import _rsqrt_akg
 from .select import _select_akg
 from .softmax import _softmax_akg

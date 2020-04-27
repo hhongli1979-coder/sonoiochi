@@ -6,7 +6,7 @@ from mindspore import Tensor, Parameter
 from mindspore.common.initializer import initializer
 from mindspore.nn import Cell
 from mindspore.ops import operations as P
-from networks.composite_ops import ApplyMomentum
+from mindspore.ops.operations.composite_ops import ApplyMomentum
 
 log = logging.getLogger("ME")
 log.setLevel(level=logging.DEBUG)

@@ -26,6 +26,7 @@ from mindspore._extends import cell_attr_register
 from ..cell import Cell
 from .activation import get_activation
 from ..._checkparam import ParamValidator as validator
+from mindspore.nn import composite_ops as CO
 
 
 class Dropout(Cell):
@@ -193,7 +194,9 @@ class Dense(Cell):
             self.bias = Parameter(initializer(bias_init, [out_channels]), name="bias")
 
         self.matmul = P.MatMul(transpose_b=True)
+        # TODO(WangChengke): replace composite op
         self.bias_add = P.BiasAdd()
+        # self.bias_add = CO.BiasAdd()
 
         self.activation = get_activation(activation)
         self.activation_flag = self.activation is not None
