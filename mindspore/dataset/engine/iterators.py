@@ -16,7 +16,6 @@
 """
 from abc import abstractmethod
 import copy
-import weakref
 
 from mindspore._c_dataengine import DEPipeline
 from mindspore._c_dataengine import OpName
@@ -28,10 +27,8 @@ ITERATORS_LIST = list()
 
 
 def _cleanup():
-    for itr_ref in ITERATORS_LIST:
-        itr = itr_ref()
-        if itr is not None:
-            itr.release()
+    for itr in ITERATORS_LIST:
+        itr.release()
 
 
 def alter_tree(node):
@@ -85,7 +82,7 @@ class Iterator:
     """
 
     def __init__(self, dataset):
-        ITERATORS_LIST.append(weakref.ref(self))
+        ITERATORS_LIST.append(self)
         # create a copy of tree and work on it.
         self.dataset = copy.deepcopy(dataset)
         self.dataset = alter_tree(self.dataset)
@@ -248,7 +245,7 @@ class Iterator:
         return self.depipeline.GetNumClasses()
 
     def __deepcopy__(self, memo):
-        return Iterator(copy.deepcopy(self.dataset, memo))
+        return self
 
 
 class DictIterator(Iterator):
