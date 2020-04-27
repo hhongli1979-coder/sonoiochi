@@ -382,6 +382,7 @@ def test_if_nested_compile():
     y = Tensor(2.0, dtype=ms.float32)
     net = Net()
     net(x, y)
+
 def test_if_inside_for():
     class Net(nn.Cell):
         def __init__(self, auto_prefix=True):
