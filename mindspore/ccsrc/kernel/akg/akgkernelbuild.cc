@@ -479,11 +479,8 @@ bool AkgKernelBuild::GenerateSingleKernelJson(const AnfNodePtr &anf_node, const 
   MS_EXCEPTION_IF_NULL(op_info_ptr);
 
   // get basic params from currentNodeOpDesc
-  (*node_json)["platform"] = "AKG";
   (*node_json)[kName] = op_name;
-  (*node_json)["fusion_type"] = AnfAlgo::GetFusionType(anf_node);
   (*node_json)["impl_path"] = op_info_ptr->impl_path();
-  (*node_json)["process"] = AkgKernelBuild::GetProcessor(anf_node);
   (*node_json)["composite"] = false;
 
   auto primitive = AnfAlgo::GetCNodePrimitive(anf_node);
@@ -630,10 +627,7 @@ bool AkgKernelBuild::CollectFusedJson(const std::vector<AnfNodePtr> &anf_nodes,
     // no need for composite op.
     node_json.erase("id");
     node_json.erase("op");
-    node_json.erase("fusion_type");
     node_json.erase("composite");
-    node_json.erase("platform");
-    node_json.erase("process");
 
     auto primitive = AnfAlgo::GetCNodePrimitive(anf_node);
     MS_EXCEPTION_IF_NULL(primitive);

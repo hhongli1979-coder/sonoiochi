@@ -175,7 +175,7 @@ bool FuncGraph::get_bool_flag(const std::string &flag) {
 }
 
 
-CNodePtr FuncGraph::NewCNode(const std::vector<AnfNodePtr>& inputs) {
+CNodePtr FuncGraph::NewCNode(const std::vector<AnfNodePtr>& inputs, bool initComposite) {
   CNodePtr cnode = std::make_shared<CNode>(inputs, shared_from_base<FuncGraph>());
   if (get_bool_flag(GRAPH_FLAG_HAS_EFFECT)) {
     order_.push_back(cnode);
