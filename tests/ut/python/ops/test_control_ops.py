@@ -388,7 +388,7 @@ def test_if_inside_for():
             super().__init__(auto_prefix=auto_prefix)
             self.squre = P.Square()
             self.value = Tensor(3, dtype=ms.float32)
-            self.count = 10
+            self.count = 2
         def construct(self, x, y):
             res = 0
             for i in range(self.count):
