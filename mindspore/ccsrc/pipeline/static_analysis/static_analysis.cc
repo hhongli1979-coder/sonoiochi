@@ -481,7 +481,9 @@ AbstractBasePtr AnalysisEngine::ExecuteMultipleEvaluators(const std::vector<Eval
           MS_LOG(DEBUG) << "Set graph undetermined: " << undetermined_fg->ToString();
           // As the current evaluator has multiple possibles, all the func_graphs which
           // are recursive with the current func_graph are undetermined in control flow.
-          undetermined_fg->set_flags(kFuncGraphFlagUndetermined, true);
+          //if (undetermined_fg->has_flag(FUNC_GRAPH_FLAG_LOOP_HEADER)) {
+          //  undetermined_fg->set_flags(kFuncGraphFlagUndetermined, true);
+          //}
         }
       }
     }

@@ -41,6 +41,7 @@ using AnfNodeCounterMap = OrderedMap<AnfNodePtr, int>;
 const char FUNC_GRAPH_FLAG_IGNORE_VALUES[] = "ignore_values";
 const char FUNC_GRAPH_FLAG_DEFER_INLINE[] = "defer_inline";
 const char FUNC_GRAPH_FLAG_CORE[] = "core";
+const char FUNC_GRAPH_FLAG_LOOP_HEADER[] = "loop_header";
 
 // ANF transform class
 // either a primitive or a func_graph

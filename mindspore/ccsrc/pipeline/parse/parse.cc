@@ -1016,6 +1016,7 @@ FunctionBlockPtr Parser::ParseFor(const FunctionBlockPtr &block, const py::objec
   FunctionBlockPtr header_block =
     GenerateBlockInFor(std::make_shared<TraceForHeader>(block->func_graph()->debug_info()));
   MS_EXCEPTION_IF_NULL(header_block);
+  header_block->func_graph()->set_flags(FUNC_GRAPH_FLAG_LOOP_HEADER, true);
   // generate the hasnext apply which is a condition
   ParameterPtr iter_param = header_block->func_graph()->add_parameter();
   CNodePtr cond_apply = GenerateCondInFor(iter_param, header_block, op_hasnext);
