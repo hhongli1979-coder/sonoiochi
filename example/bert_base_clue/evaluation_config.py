@@ -25,23 +25,19 @@ cfg = edict({
     # please selete a task type, candidates are NER, XNLI, LCQMC, SENTI
     'task': 'NER',
     'num_labels': 41,
-    'data_file': '',
-    'schema_file': '',
     # please add your own evaluation dataset path here.
     'data_file': '/your/path/evaluation.tfrecord',
     # please add your own data schema json file path here.
     'schema_file': '/your/path/schema.json',
     # please add your own checkpoint path here to be loaded in finetune network.
-    'finetune_ckpt': '/your/path/your.ckpt'
+    'finetune_ckpt': '/your/path/your.ckpt',
+    'use_crf': True,
+    'clue_benchmark': True,
 })
 
-if cfg.task in ["XNLI", "LCQMC"]:
-    sequence_length = 128
-else:
-    sequence_length = 256
 bert_net_cfg = BertConfig(
     batch_size=16,
-    seq_length=sequence_length,
+    seq_length=128,
     vocab_size=21136,
     hidden_size=768,
     num_hidden_layers=12,

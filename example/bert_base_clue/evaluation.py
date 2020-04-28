@@ -20,7 +20,7 @@ Bert evaluation script.
 import os
 import numpy as np
 from evaluation_config import cfg, bert_net_cfg
-from utils import BertEvaluationNER, BertEvaluationCLS
+from utils import BertNER, BertCLS
 import mindspore.common.dtype as mstype
 from mindspore import context
 from mindspore.common.tensor import Tensor
@@ -28,6 +28,10 @@ import mindspore.dataset as de
 import mindspore.dataset.transforms.c_transforms as C
 from mindspore.train.model import Model
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
+from CRF import postprocess
+from cluener_evaluation import submit
+from score import get_f1_score
+from finetune_config import tag_to_index
 
 class Accuracy():
     '''
@@ -56,11 +60,18 @@ class F1():
     def update(self, logits, labels):
         labels = labels.asnumpy()
         labels = np.reshape(labels, -1)
-        logits = logits.asnumpy()
-        logit_id = np.argmax(logits, axis=-1)
-        logit_id = np.reshape(logit_id, -1)
-        pos_eva = np.isin(logit_id, [2, 3, 4, 5, 6, 7])
-        pos_label = np.isin(labels, [2, 3, 4, 5, 6, 7])
+        if cfg.use_crf:
+            backpointers, best_tag_id = logits
+            best_path = postprocess(backpointers, best_tag_id)
+            logits_id = []
+            for ele in best_path:
+                logit_id.extend(ele)
+        else:
+            logits = logits.asnumpy()
+            logit_id = np.argmax(logits, axis=-1)
+            logit_id = np.reshape(logit_id, -1)
+        pos_eva = np.isin(logit_id, [i for i in range(1, cfg.num_labels)])
+        pos_label = np.isin(labels, [i for i in range(1, cfg.num_labels)])
         self.TP += np.sum(pos_eva&pos_label)
         self.FP += np.sum(pos_eva&(~pos_label))
         self.FN += np.sum((~pos_eva)&pos_label)
@@ -97,15 +108,24 @@ def bert_predict(Evaluation):
     devid = int(os.getenv('DEVICE_ID'))
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", enable_hccl=True, device_id=devid)
     dataset = get_dataset(bert_net_cfg.batch_size, 1)
-    net_for_pretraining = Evaluation(bert_net_cfg, False, num_labels)
+    if cfg.use_crf:
+        net_for_pretraining = Evaluation(bert_net_cfg, False, num_labels=len(tag_to_index), use_crf=True, tag_to_index=tag_to_index, dropout_prob=0.0)
+    else:
+        net_for_pretraining = Evaluation(bert_net_cfg, False, num_labels)
     net_for_pretraining.set_train(False)
     param_dict = load_checkpoint(cfg.finetune_ckpt)
+    """
     new_dict = {}
     for key, value in param_dict.items():
         if key.startswith("bert."):
             key = key[5:]
         new_dict[key] = value
-    load_param_into_net(net_for_pretraining, new_dict)
+    if cfg.use_crf:
+        load_param_into_net(net_for_pretraining, param_dict)
+    else:
+        load_param_into_net(net_for_pretraining, new_dict)
+    """
+    load_param_into_net(net_for_pretraining, param_dict)
     model = Model(net_for_pretraining)
     return model, dataset
 
@@ -113,29 +133,33 @@ def test_eval():
     '''
     evaluation function
     '''
-    task_type = BertEvaluationNER if cfg.task == "NER" else BertEvaluationCLS
+    task_type = BertNER if cfg.task == "NER" else BertCLS
     model, dataset = bert_predict(task_type)
-    callback = F1() if cfg.task == "NER" else Accuracy()
-    columns_list = ["input_ids", "input_mask", "segment_ids", "label_ids"]
-    for data in dataset.create_dict_iterator():
-        input_data = []
-        for i in columns_list:
-            input_data.append(Tensor(data[i]))
-        input_ids, input_mask, token_type_id, label_ids = input_data
-        logits = model.predict(input_ids, input_mask, token_type_id)
-        callback.update(logits, label_ids)
-    print("==============================================================")
-    if cfg.task == "NER":
-        print("Precision {:.6f} ".format(callback.TP / (callback.TP + callback.FP)))
-        print("Recall {:.6f} ".format(callback.TP / (callback.TP + callback.FN)))
-        print("F1 {:.6f} ".format(2*callback.TP / (2*callback.TP + callback.FP + callback.FP)))
+    if cfg.clu_benchmark:
+        submit(model, "dev.json", bert_net_cfg.seq_length)
+        f_score, avg = get_f1_score(pre_file="ner_predict.json", gold_file="dev.json")
+        print(f_score)
+        print("average f1", avg)
     else:
-        print("acc_num {}, total_num {}, accuracy {:.6f}".format(callback.acc_num, callback.total_num,
-                                                                 callback.acc_num / callback.total_num))
-    print("==============================================================")
+        callback = F1() if cfg.task == "NER" else Accuracy()
+        columns_list = ["input_ids", "input_mask", "segment_ids", "label_ids"]
+        for data in dataset.create_dict_iterator():
+            input_data = []
+            for i in columns_list:
+                input_data.append(Tensor(data[i]))
+            input_ids, input_mask, token_type_id, label_ids = input_data
+            logits = model.predict(input_ids, input_mask, token_type_id)
+            callback.update(logits, label_ids)
+        print("==============================================================")
+        if cfg.task == "NER":
+            print("Precision {:.6f} ".format(callback.TP / (callback.TP + callback.FP)))
+            print("Recall {:.6f} ".format(callback.TP / (callback.TP + callback.FN)))
+            print("F1 {:.6f} ".format(2*callback.TP / (2*callback.TP + callback.FP + callback.FP)))
+        else:
+            print("acc_num {} , total_num {}, accuracy {:.6f}".format(callback.acc_num, callback.total_num,
+                                                                      callback.acc_num / callback.total_num))
+        print("==============================================================")
 
 if __name__ == "__main__":
-    assert cfg.task in ['NER', 'XNLI', 'LCQMC', 'SENTI']
-    task_to_numlabels = {'NER': 11, 'XNLI': 3, 'LCQMC': 2, 'SENTI': 2}
-    num_labels = task_to_numlabels[cfg.task]
+    num_labels = cfg.num_labels
     test_eval()

@@ -24,12 +24,12 @@ from mindspore.model_zoo.Bert_NEZHA import BertConfig
 cfg = edict({
     # please selete a task type, candidates are NER, XNLI, LCQMC, SENTI
     'task': 'NER',
-    'num_labels': 11,     #NER: 11, XNLI: 3, LCQMC: 2, SENTI: 2 
+    'num_labels': 43,
     # please add your own evaluation dataset path here.
     'data_file': '/your/path/train.tfrecord',
     # please add your own data schema json file path here.
     'schema_file': '/your/path/schema.json',
-    'epoch_num': 3,
+    'epoch_num': 5,
     # please give a prefix of checkpoint to be saved after finetuning.
     'ckpt_prefix': 'bert',
     'ckpt_dir': None,
@@ -40,21 +40,17 @@ cfg = edict({
     'optimizer': 'AdamWeightDecayDynamicLR',
     # AdamWeightDecayDynamicLR optimizer config
     'AdamWeightDecayDynamicLR': edict({
-        'decay_steps': 12276*3,
-        'learning_rate': 1e-5,
+        'learning_rate': 2e-5,
         'end_learning_rate': 0.0,
-        'power': 5.0,
-        'warmup_steps': 2100,
-        'weight_decay'=1e-5,
-        'eps'=1e-6,
+        'power': 1.0,
+        'weight_decay': 1e-5,
+        'eps': 1e-6,
     }),
     # Lamb optimizer config
     'Lamb': edict({
-        'decay_steps': 12276*3,
         'start_learning_rate': 1e-5,
         'end_learning_rate': 0.0,
         'power': 5.0,
-        'warmup_steps': 2100,
         'decay_filter': lambda x: False,
     }),
     # Momentum optimizer config
@@ -64,21 +60,17 @@ cfg = edict({
     }),
 })
 
-if cfg.task in ["XNLI", "LCQMC"]:
-    sequence_length = 128
-else:
-    sequence_length = 256
 bert_net_cfg = BertConfig(
     batch_size=16,
-    seq_length=sequence_length,
+    seq_length=128,
     vocab_size=21136,
     hidden_size=768,
     num_hidden_layers=12,
     num_attention_heads=12,
     intermediate_size=3072,
     hidden_act="gelu",
-    hidden_dropout_prob=0.0,
-    attention_probs_dropout_prob=0.0,
+    hidden_dropout_prob=0.1,
+    attention_probs_dropout_prob=0.1,
     max_position_embeddings=512,
     type_vocab_size=2,
     initializer_range=0.02,
@@ -88,3 +80,49 @@ bert_net_cfg = BertConfig(
     dtype=mstype.float32,
     compute_type=mstype.float16,
 )
+
+tag_to_index = {
+    "O": 0,
+    "S_address": 1,
+    "B_address": 2,
+    "M_address": 3,
+    "E_address": 4,
+    "S_book": 5,
+    "B_book": 6,
+    "M_book": 7,
+    "E_book": 8,
+    "S_company": 9,
+    "B_company": 10,
+    "M_company": 11,
+    "E_company": 12,
+    "S_game": 13,
+    "B_game": 14,
+    "M_game": 15,
+    "E_game": 16,
+    "S_government": 17,
+    "B_government": 18,
+    "M_government": 19,
+    "E_government": 20,
+    "S_movie": 21,
+    "B_movie": 22,
+    "M_movie": 23,
+    "E_movie": 24,
+    "S_name": 25,
+    "B_name": 26,
+    "M_name": 27,
+    "E_name": 28,
+    "S_organization": 29,
+    "B_organization": 30,
+    "M_organization": 31,
+    "E_organization": 32,
+    "S_position": 33,
+    "B_position": 34,
+    "M_position": 35,
+    "E_position": 36,
+    "S_scene": 37,
+    "B_scene": 38,
+    "M_scene": 39,
+    "E_scene": 40,
+    "<START>":41,
+    "<STOP>":42
+}

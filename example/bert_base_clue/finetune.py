@@ -14,8 +14,8 @@
 # ============================================================================
 
 import os
-from utils import BertEvaluationCell, BertCLSTrain, BertNERTrain
-from finetune_config import cfg, bert_net_cfg
+from utils import BertFinetuneCell, BertCLS, BertNER
+from finetune_config import cfg, bert_net_cfg, tag_to_index
 import mindspore.common.dtype as mstype
 import mindspore.communication.management as D
 from mindspore import context
@@ -86,89 +86,45 @@ def test_train():
     #BertNERTrain for sequence labeling
     if cfg.task == 'NER':
         if cfg.use_crf:
-	    tag_to_index = {
-		"O": 0,
-		"S_address": 1,
-		"B_address": 2,
- 		"M_address": 3,
-  		"E_address": 4,
-  		"S_book": 5,
-  		"B_book": 6,
-  		"M_book": 7,
-  		"E_book": 8,
-  		"S_company": 9,
-  		"B_company": 10,
-  		"M_company": 11,
-  		"E_company": 12,
-  		"S_game": 13,
-  		"B_game": 14,
-  		"M_game": 15,
-  		"E_game": 16,
-  		"S_government": 17,
-  		"B_government": 18,
-  		"M_government": 19,
-  		"E_government": 20,
-  		"S_movie": 21,
-  		"B_movie": 22,
-  		"M_movie": 23,
-  		"E_movie": 24,
-  		"S_name": 25,
-  		"B_name": 26,
-  		"M_name": 27,
-  		"E_name": 28,
-  		"S_organization": 29,
-  		"B_organization": 30,
-  		"M_organization": 31,
-  		"E_organization": 32,
-  		"S_position": 33,
-  		"B_position": 34,
-  		"M_position": 35,
-  		"E_position": 36,
-  		"S_scene": 37,							
-  		"B_scene": 38,
-  		"M_scene": 39,
-  		"E_scene": 40,
-		"<START>":41,
-		"<STOP>":42
-	    }							
-	    netwithloss = BertNERTrain(bert_net_cfg, True, num_labels=len(tag_to_index), use_crf=True, tag_to_index=tag_to_index, dropout_prob=0.1)
+	    netwithloss = BertNER(bert_net_cfg, True, num_labels=cfg.num_labels, use_crf=True, tag_to_index=tag_to_index, dropout_prob=0.1)
 	else:
-        netwithloss = BertNERTrain(bert_net_cfg, True, num_labels=cfg.num_labels, dropout_prob=0.0)
+        netwithloss = BertNER(bert_net_cfg, True, num_labels=cfg.num_labels, dropout_prob=0.1)
     else:
-        netwithloss = BertCLSTrain(bert_net_cfg, True, num_labels=cfg.num_labels, dropout_prob=0.0)
+        netwithloss = BertCLS(bert_net_cfg, True, num_labels=cfg.num_labels, dropout_prob=0.1)
     
+    dataset = get_dataset(bert_net_cfg.batch_size, cfg.epoch_num)
     # optimizer
+    steps_per_epoch = dataset.get_dataset_size()
     if cfg.optimizer == 'AdamWeightDecayDynamicLR':
         optimizer = AdamWeightDecayDynamicLR(netwithloss.trainable_params(),
-                                             decay_steps=cfg.AdamWeightDecayDynamicLR.decay_steps,
+                                             decay_steps=steps_per_epoch * cfg.epoch_num,
                                              learning_rate=cfg.AdamWeightDecayDynamicLR.learning_rate,
                                              end_learning_rate=cfg.AdamWeightDecayDynamicLR.end_learning_rate,
                                              power=cfg.AdamWeightDecayDynamicLR.power,
-                                             warmup_steps=cfg.AdamWeightDecayDynamicLR.warmup_steps,
+                                             warmup_steps=steps_per_epoch,
                                              weight_decay=cfg.AdamWeightDecayDynamicLR.weight_decay,
                                              eps=cfg.AdamWeightDecayDynamicLR.eps)
     elif cfg.optimizer == 'Lamb':
-        optimizer = Lamb(netwithloss.trainable_params(), decay_steps=cfg.Lamb.decay_steps,
+        optimizer = Lamb(netwithloss.trainable_params(), decay_steps=steps_per_epoch * cfg.epoch_num,
                          start_learning_rate=cfg.Lamb.start_learning_rate, end_learning_rate=cfg.Lamb.end_learning_rate,
-                         power=cfg.Lamb.power, warmup_steps=cfg.Lamb.warmup_steps, decay_filter=cfg.Lamb.decay_filter)
+                         power=cfg.Lamb.power, warmup_steps=steps_per_epoch, decay_filter=cfg.Lamb.decay_filter)
     elif cfg.optimizer == 'Momentum':
         optimizer = Momentum(netwithloss.trainable_params(), learning_rate=cfg.Momentum.learning_rate,
                              momentum=cfg.Momentum.momentum)
+    else:
+        raise Exception("Optimizer not supported.")
     
     # load checkpoint into network
-    dataset = get_dataset(bert_net_cfg.batch_size, cfg.epoch_num)
-    x = dataset.get_dataset_size()
-    ckpt_config = CheckpointConfig(save_checkpoint_steps=x, keep_checkpoint_max=1)
+    ckpt_config = CheckpointConfig(save_checkpoint_steps=steps_per_epoch, keep_checkpoint_max=1)
     ckpoint_cb = ModelCheckpoint(prefix=cfg.ckpt_prefix, directory=cfg.ckpt_dir, config=ckpt_config)
     param_dict = load_checkpoint(cfg.pre_training_ckpt)
     load_param_into_net(netwithloss, param_dict)
     
     update_cell = DynamicLossScaleUpdateCell(loss_scale_value=2**32, scale_factor=2, scale_window=1000)
-    netwithgrads = BertEvaluationCell(netwithloss, optimizer=cfg.optimizer, scale_update_cell=update_cell)
+    netwithgrads = BertFinetuneCell(netwithloss, optimizer=optimizer, scale_update_cell=update_cell)
     model = Model(netwithgrads)
     model.train(cfg.epoch_num, dataset, callbacks=[LossCallBack(), ckpoint_cb])
     D.release()
 
 if __name__ == "__main__":
-    assert cfg.task in ['NER', 'XNLI', 'LCQMC', 'SENTI']
     test_train()
