@@ -25,83 +25,13 @@ reciprocal = P.Reciprocal()
 def tensor_grad_scale(scale, grad):
     return grad * reciprocal(scale)
 
-class BertTrainOneStepCell(nn.Cell):
-    """
-    Encapsulation class of bert network training.
-
-    Append an optimizer to the training network after that the construct
-    function can be called to create the backward graph.
-
-    Args:
-        network (Cell): The training network. Note that loss function should have been added.
-        optimizer (Optimizer): Optimizer for updating the weights.
-        sens (Number): The adjust parameter. Default: 1.0.
-    """
-    def __init__(self, network, optimizer, sens=1.0):
-        super(BertTrainOneStepCell, self).__init__(auto_prefix=False)
-        self.network = network
-        self.weights = ParameterTuple(network.trainable_params())
-        self.optimizer = optimizer
-        self.grad = C.GradOperation('grad', get_by_list=True, sens_param=True)
-        self.sens = sens
-        self.reducer_flag = False
-        self.parallel_mode = context.get_auto_parallel_context("parallel_mode")
-        if self.parallel_mode in [ParallelMode.DATA_PARALLEL, ParallelMode.HYBRID_PARALLEL]:
-            self.reducer_flag = True
-        self.grad_reducer = None
-        if self.reducer_flag:
-            mean = context.get_auto_parallel_context("mirror_mean")
-            degree = get_group_size()
-            self.grad_reducer = DistributedGradReducer(optimizer.parameters, mean, degree)
-
-        self.clip_gradients = ClipGradients()
-        self.cast = P.Cast()
-
-    def set_sens(self, value):
-        self.sens = value
-
-    def construct(self,
-                  input_ids,
-                  input_mask,
-                  token_type_id,
-                  next_sentence_labels,
-                  masked_lm_positions,
-                  masked_lm_ids,
-                  masked_lm_weights):
-        """Defines the computation performed."""
-        weights = self.weights
-
-        loss = self.network(input_ids,
-                            input_mask,
-                            token_type_id,
-                            next_sentence_labels,
-                            masked_lm_positions,
-                            masked_lm_ids,
-                            masked_lm_weights)
-        grads = self.grad(self.network, weights)(input_ids,
-                                                 input_mask,
-                                                 token_type_id,
-                                                 next_sentence_labels,
-                                                 masked_lm_positions,
-                                                 masked_lm_ids,
-                                                 masked_lm_weights,
-                                                 self.cast(F.tuple_to_array((self.sens,)),
-                                                           mstype.float32))
-        grads = self.clip_gradients(grads, GRADIENT_CLIP_TYPE, GRADIENT_CLIP_VALUE)
-        if self.reducer_flag:
-            # apply grad reducer on grads
-            grads = self.grad_reducer(grads)
-
-        succ = self.optimizer(grads)
-        return F.depend(loss, succ)
-
-class BertEvaluationCell(nn.Cell):
+class BertFinetuneCell(nn.Cell):
     """
     Especifically defined for finetuning where only four inputs tensor are needed.
     """
     def __init__(self, network, optimizer, scale_update_cell=None):
 
-        super(BertEvaluationCell, self).__init__(auto_prefix=False)
+        super(BertFinetuneCell, self).__init__(auto_prefix=False)
         self.network = network
         self.weights = ParameterTuple(network.trainable_params())
         self.optimizer = optimizer
@@ -185,13 +115,13 @@ class BertEvaluationCell(nn.Cell):
         ret = (loss, cond)
         return F.depend(ret, succ)
 
-class BertEvaluationCLS(nn.Cell):
+class BertCLSModel(nn.Cell):
     """
     This class is responsible for classification task evaluation, i.e. XNLI(num_labels=3), LCQMC(num_labels=2), Chnsenti(num_labels=2).
     The returned output represents the final logits as the results of log_softmax is propotional to that of softmax.
     """
     def __init__(self, config, is_training, num_labels=2, dropout_prob=0.0, use_one_hot_embeddings=False):
-        super(BertEvaluationCLS, self).__init__()
+        super(BertCLSModel, self).__init__()
         self.bert = BertModel(config, is_training, use_one_hot_embeddings)
         self.cast = P.Cast()
         self.weight_init = TruncatedNormal(config.initializer_range)
@@ -211,21 +141,21 @@ class BertEvaluationCLS(nn.Cell):
         return log_probs
 
 
-class BertEvaluationNER(nn.Cell):
+class BertNERModel(nn.Cell):
     
     """
     This class is responsible for sequence labeling task evaluation, i.e. NER(num_labels=11).
     The returned output represents the final logits as the results of log_softmax is propotional to that of softmax.
     """
     def __init__(self, config, is_training, num_labels=11, use_crf=False, dropout_prob=0.0, use_one_hot_embeddings=False):
-        super(BertEvaluationNER, self).__init__()
+        super(BertNERModel, self).__init__()
         self.bert = BertModel(config, is_training, use_one_hot_embeddings)
         self.cast = P.Cast()
         self.weight_init = TruncatedNormal(config.initializer_range)
         self.log_softmax = P.LogSoftmax(axis=-1)
         self.dtype = config.dtype
         self.num_labels = num_labels
-        self.dense = nn.Dense(config.hidden_size, self.num_labels, weight_init=self.weight_init, has_bias=True)
+        self.dense_1 = nn.Dense(config.hidden_size, self.num_labels, weight_init=self.weight_init, has_bias=True).to_float(config.compute_type)
         self.dropout = nn.Dropout(1 - dropout_prob)
         self.reshape = P.Reshape()
         self.shape = (-1, config.hidden_size)
@@ -237,10 +167,10 @@ class BertEvaluationNER(nn.Cell):
             self.bert(input_ids, token_type_id, input_mask)
         seq = self.dropout(sequence_output)
         seq = self.reshape(seq, self.shape)
-        seq = self.cast(seq, self.dtype)
-        logits = self.dense(seq)
+        logits = self.dense_1(seq)
         if self.use_crf:
-            features = self.reshape(logits, self.origin_shape)
+            features = self.cast(logits, self.dtype)
+            features = self.reshape(features, self.origin_shape)
             return features
         else:
             log_probs = self.log_softmax(logits)
@@ -250,7 +180,7 @@ class CrossEntropyCalculation(nn.Cell):
     """
     Cross Entropy loss
     """
-    def __init__(self):
+    def __init__(self, is_training=True):
         super(CrossEntropyCalculation, self).__init__()
         self.onehot = P.OneHot()
         self.on_value = Tensor(1.0, mstype.float32)
@@ -261,22 +191,26 @@ class CrossEntropyCalculation(nn.Cell):
         self.last_idx = (-1,)
         self.neg = P.Neg()
         self.cast = P.Cast()
+        self.is_training = is_training
 
     def construct(self, logits, label_ids, num_labels):
         label_ids = self.reshape(label_ids, self.last_idx)
         one_hot_labels = self.onehot(label_ids, num_labels, self.on_value, self.off_value)
         per_example_loss = self.neg(self.reduce_sum(one_hot_labels * logits, self.last_idx))
         loss = self.reduce_mean(per_example_loss, self.last_idx)
-        return self.cast(loss, mstype.float32)
+        if self.is_training:
+            return self.cast(loss, mstype.float32)
+        else:
+            return logits * 1.0
 
-class BertCLSTrain(nn.Cell):
+class BertCLS(nn.Cell):
     """
     Train interface for classification finetuning task.
     """
     def __init__(self, config, is_training, num_labels=2, dropout_prob=0.0, use_one_hot_embeddings=False):
-        super(BertCLSTrain, self).__init__()
-        self.bert = BertEvaluationCLS(config, is_training, num_labels, dropout_prob, use_one_hot_embeddings)
-        self.loss = CrossEntropyCalculation()
+        super(BertCLS, self).__init__()
+        self.bert = BertCLSModel(config, is_training, num_labels, dropout_prob, use_one_hot_embeddings)
+        self.loss = CrossEntropyCalculation(is_training)
         self.num_labels = num_labels
     def construct(self, input_ids, input_mask, token_type_id, label_ids):
         log_probs = self.bert(input_ids, input_mask, token_type_id)
@@ -284,19 +218,19 @@ class BertCLSTrain(nn.Cell):
         return loss
 
 
-class BertNERTrain(nn.Cell):
+class BertNER(nn.Cell):
     """
     Train interface for sequence labeling finetuning task.
     """
     def __init__(self, config, is_training, num_labels=11, use_crf=False, tag_to_index=None, dropout_prob=0.0, use_one_hot_embeddings=False):
-        super(BertNERTrain, self).__init__()
-        self.bert = BertEvaluationNER(config, is_training, num_labels, use_crf, dropout_prob, use_one_hot_embeddings)
+        super(BertNER, self).__init__()
+        self.bert = BertNERModel(config, is_training, num_labels, use_crf, dropout_prob, use_one_hot_embeddings)
         if use_crf:
             if not tag_to_index:
                 raise Exception("The dict for tag-index mapping should be provided for CRF.")
             self.loss = CRF(tag_to_index, config.batch_size, config.seq_length, is_training)
         else:
-            self.loss = CrossEntropyCalculation()
+            self.loss = CrossEntropyCalculation(is_training)
         self.num_labels = num_labels
         self.use_crf = use_crf
     def construct(self, input_ids, input_mask, token_type_id, label_ids):

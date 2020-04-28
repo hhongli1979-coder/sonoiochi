@@ -13,7 +13,7 @@ class CRF(nn.Cell):
     target_size: The number of NER target(without START, END)
 
     """
-    def __init__(self, tag_to_index, batch_size=1, seq_length=128, is_training=True ):
+    def __init__(self, tag_to_index, batch_size=1, seq_length=128, is_training=True):
 
         super(CRF, self).__init__()
         self.target_size = len(tag_to_index)
@@ -21,9 +21,8 @@ class CRF(nn.Cell):
         self.tag_to_index = tag_to_index
         self.batch_size = batch_size
         self.seq_length = seq_length
-        self.rows = Tensor([i for i in range(batch_size)], mstype.int32)  # Tensor 0 1 2 3 4 5
         self.START_TAG = "<START>"
-        self.STOP_TAG =  "<STOP>"
+        self.STOP_TAG = "<STOP>"
         self.START_VALUE = Tensor(self.target_size-2, dtype=mstype.int32)
         self.STOP_VALUE = Tensor(self.target_size-1, dtype=mstype.int32)
         transitions = np.random.normal(size=(self.target_size, self.target_size)).astype(np.float32)
@@ -31,80 +30,53 @@ class CRF(nn.Cell):
         transitions[:, tag_to_index[self.STOP_TAG]] = -10000
         self.transitions = Parameter(Tensor(transitions), name="transition_matrix")
         self.cat = P.Concat(axis=-1)
-        self.unpack = P.Unpack(axis=1)  #1024,35---->(1,35)*1024
         self.argmax = P.ArgMaxWithValue(axis=-1)
         self.log = P.Log()
         self.exp = P.Exp()
         self.sum = P.ReduceSum()
+        self.tile = P.Tile()
+        self.reduce_sum = P.ReduceSum(keep_dims=True)
         self.reshape = P.Reshape()
         self.expand = P.ExpandDims()
-        self.tile = P.Tile()
         self.mean = P.ReduceMean()
-        self.shape = P.Shape()
-        self.scores = Tensor(np.zeros((self.batch_size)), dtype=mstype.float32)
         init_alphas = np.ones(shape=(self.batch_size, self.target_size)) * -10000.0
-        #init_alphas = np.ones(shape=(1, self.target_size)) * -10000.0
         init_alphas[:,self.tag_to_index[self.START_TAG]] = 0.
         self.init_alphas = Tensor(init_alphas, dtype=mstype.float32)
-        self.pack = P.Pack(axis=1)
         self.gathernd = P.GatherNd()
         self.cast = P.Cast() 
-        self.reduce_max = P.ReduceMax()
-        self.STOP_VALUE_LIST = Tensor([self.target_size-1]*self.batch_size, mstype.int32)
-        self.transpose = P.Transpose()
+        self.reduce_max = P.ReduceMax(keep_dims=True)
+        self.on_value = Tensor(1.0, dtype=mstype.float32)
+        self.off_value = Tensor(0.0, dtype=mstype.float32)
+        self.onehot = P.OneHot()
 
     def log_sum_exp(self, logits):
-        #index, max_score = self.argmax(self.reshape(logtis, (-1,)))
         max_score = self.reduce_max(logits, -1)  #16 5 5
-        #max_score = self.reshape(max_score, (self.batch_size, -1)) #[16]
-        #max_score_broadcast = self.tile(max_score, (1, self.target_size ))   #broadcast  need to check
-        #max_score_broadcast = self.reshape(max_score_broadcast, (self.batch_size, self.target_size, -1))   #to be deleted
-        #max_score_broadcast = self.transpose(max_score_broadcast, (0,2,1))
-        #max_score_broadcast = self.expand(max_score, -1) #16 5 1
-        #index, max_score = self.argmax(logits)
-        max_score_broadcast = self.expand(max_score, -1) 
-        #score = self.log(self.sum(self.exp(logits - max_score_broadcast), -1))
-        score = self.log(self.sum(self.exp(logits - max_score_broadcast), -1))
-        score = max_score + score
-        return score
-
-    def log_sum_exp_scalar(self, logits):
-        #index, max_score = self.argmax(self.reshape(logtis, (-1,)))
-        max_score = self.reduce_max(logits, 1)
-        max_score = self.reshape(max_score, (self.batch_size, -1)) #[16]
-        #max_score_broadcast = self.tile(max_score, (self.target_size, ))   #broadcast  need to check
-        #max_score_broadcast = self.reshape(max_score_broadcast, (self.batch_size, -1))   #to be deleted
-        #score = self.log(self.sum(self.exp(logits - max_score_broadcast), 1))
-        score = self.log(self.sum(self.exp(logits - max_score), 1))
+        score = self.log(self.reduce_eum(self.exp(logits - max_score), -1))
         score = max_score + score
         return score
 
     def _score_sentence(self, features, label):
-    #def _score_sentence(self, features):
-        """
-        features:16,11,5
-        label:16,11
-        """
         label = label * 1
-        #label = self.label
-        batch_size, seq_length = self.shape(label)
-        #batch_size, seq_length = (32, 128)
-        concat_A = self.tile(self.reshape(self.START_VALUE, (1, )), (batch_size,))
-        concat_A = self.reshape(concat_A, (batch_size, 1))
-        labels = self.cat((concat_A, label))  #label(16,128)     (16,1)
-        #feats = self.unpack(features)  #(1,35)*1024  tuple
-        score = self.scores
-        i = 0
-        for idx in range(self.seq_length):
-        #for feat in feats:  #feat  16,5
-            feat = features[:,idx,:]
-            index = self.pack((labels[:,i + 1], labels[:,i]))  # 16,2
-            index_feat = self.pack((self.rows, labels[:,i+1]))
-            score = score + self.gathernd(self.transitions, index) + self.gathernd(feat, index_feat)
-            i = i + 1
-        index = self.pack((self.tile(self.STOP_VALUE, (self.batch_size,)), labels[:,seq_length-1]))
-        #index = self.pack((self.STOP_VALUE_LIST, labels[:,seq_length-1]))
-        score = score + self.gathernd(self.transitions, index)
+        concat_A = self.tile(self.reshape(self.START_VALUE, (1, )), (self.batch_size, ))
+        concat_A = self.reshape(concat_A, (self.batch_size, 1))
+        labels = self.cat((concat_A, label))
+        
+        onehot_label = self.onehot(label, self.target_size, self.on_value, self.off_value)
+        emits = features * onehot_label
+        labels = self.onehot(labels, self.target_size, self.on_value, self.off_value)
+        label1 = labels[:, 1:, :]
+        label2 = labels[:, :self.seq_length, :]
+        label1 = self.expand(label1, 3)
+        label2 = self.expand(label2, 2)
+        label_trans = label1 * label2
+        transitions = self.expand(self.expand(self.transitions, 0), 0)
+        trans = transitions * label_trans
+        score = self.sum(emits, (1, 2)) + self.sum(trans, (1, 2, 3))
+
+        stop_value_index = labels[:, (self.seq_length-1):self.seq_length, :]
+        stop_value = self.transitions[(self.target_size-1):self.target_size, :]
+        stop_score = stop_value * self.reshape(stop_value_index, (self.batch_size, self.target_size))
+        score = score + self.sum(stop_score, 1)
         score = self.reshape(score, (self.batch_size, -1))
         return score
 
@@ -112,55 +84,39 @@ class CRF(nn.Cell):
         """
         features 16,11,5
         """
-        forward_var = self.init_alphas #16,5
-        #feats = self.unpack(features)  # (16,5)*11
+        forward_var = self.init_alphas
+        forward_var = self.expand(forward_var, 1)
         for idx in range(self.seq_length):
-        #for feat in feats: #feat 16,5
-            feat = features[:,idx,:]
-            emit_score = self.reshape(feat, (self.batch_size, self.target_size, 1))  #16,5,1
-            #next_tag_var = self.expand(forward_var,2) + self.transitions + emit_score #16 5 5
-            next_tag_var = self.transitions + emit_score + self.expand(forward_var, 1)#16 5 5
-            alphas_tc = self.log_sum_exp(next_tag_var)  
-            forward_var = self.reshape(alphas_tc, (self.batch_size, -1)) 
-            #forward_var = feat
-
-        terminal_var = forward_var + self.reshape(self.transitions[self.target_size-1, :], (1, -1))
+            feat = features[:, idx:(idx+1), :]
+            emit_score = self.reshape(feat, (self.batch_size, self.target_size, 1))
+            next_tag_var = emit_score + self.transitions + forward_var
+            forward_var = self.log_sum_exp(next_tag_var)
+            forward_var = self.reshape(forward_var, (self.batch_size, 1, self.target_size))
+        terminal_var = forward_var + self.reshape(self.transitions[(self.target_size-1):self.target_size, :], (1, -1))
         alpha = self.log_sum_exp(terminal_var)
         alpha = self.reshape(alpha, (self.batch_size, -1))
         return alpha
-        #return feats[0]
 
     def _viterbi_decode(self, features):
         """
-        features 16,11,5
+        Viterbi decode for evaluation
         """
         backpointers = ()
-        forward_var = self.init_alphas #16,5
-        #feats = self.unpack(features)
-        #for feat in feats: #feat 16,5
+        forward_var = self.init_alphas
         for idx in range(self.seq_length):
-            feat = features[:,idx,:]
-            bptrs_t = ()  # holds the backpointers for this step
-            #viterbivars_t = ()  # holds the viterbi variables for this step
-            #for next_tag in range(self.target_size):
-            #    next_tag_var = forward_var + self.reshape(self.transitions[next_tag, :], (1, -1))  # 16,5
-            #    best_tag_id, _ = self.argmax(next_tag_var)  #[16]
-            #    bptrs_t += (best_tag_id, )  # ( [],[],[],[])  ([4],[4],[4],[4])
-            #    index = self.pack((self.rows, best_tag_id))
-            #    viterbivars_t += (self.gathernd(next_tag_var, index), )
-            #forward_var = self.reshape(self.pack(viterbivars_t), (self.batch_size, -1)) + feat
-            next_tag_var = self.expand(forward_var, 1) + self.transitions   # 16,5,5
-            best_tag_id, best_tag_value = self.argmax(next_tag_var)         # 16,5
-            bptrs_t += (best_tag_id, )    #( ([16,5]), ([16,5]),([16,5]),([16,5]))
+            feat = features[:,idx:(idx+1),:]
+            feat = self.reshape(feat, (self.batch_size, self.target_size))
+            bptrs_t = ()
+
+            next_tag_var = self.expand(forward_var, 1) + self.transitions
+            best_tag_id, best_tag_value = self.argmax(next_tag_var)
+            bptrs_t += (best_tag_id, )
             forward_var = best_tag_value + feat
 
-            backpointers += (bptrs_t, )  # (( [],[],[],[]),( [],[],[],[]),( [],[],[],[])....)    (([4],[4],[4],[4]),([4],[4],[4],[4]),([4],[4],[4],[4])....) 
-        terminal_var = forward_var + self.reshape(self.transitions[self.target_size-1, :], (1, -1))  # 其他标签到STOP_TAG的转移概率
+            backpointers += (bptrs_t, )
+        terminal_var = forward_var + self.reshape(self.transitions[(self.target_size-1):self.target_size, :], (1, -1))
         best_tag_id, _ = self.argmax(terminal_var)
-        index = self.pack((self.rows, best_tag_id))
-        path_score = self.gathernd(terminal_var, index)
-        
-        return backpointers, best_tag_id, path_score
+        return backpointers, best_tag_id
 
     def construct(self, features, label):
         """
@@ -173,15 +129,10 @@ class CRF(nn.Cell):
         if(self.is_training):
             forward_score = self._forward_alg(features)
             gold_score = self._score_sentence(features, label)
-            #gold_score = self._score_sentence(features)
             return self.mean(forward_score - gold_score)
-            #return self.mean(gold_score)
-            #loss = gold_score
-            #return self.cast(loss, mstype.float32)
-            #return forward_score
         else:
-            path_list, tag, best_path_score  = self._viterbi_decode(features)
-            return path_list, tag, best_path_score 
+            path_list, tag = self._viterbi_decode(features)
+            return path_list, tag
 
 
 
