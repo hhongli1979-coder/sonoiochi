@@ -63,7 +63,7 @@ class F1():
         if cfg.use_crf:
             backpointers, best_tag_id = logits
             best_path = postprocess(backpointers, best_tag_id)
-            logits_id = []
+            logit_id = []
             for ele in best_path:
                 logit_id.extend(ele)
         else:
@@ -135,7 +135,7 @@ def test_eval():
     '''
     task_type = BertNER if cfg.task == "NER" else BertCLS
     model, dataset = bert_predict(task_type)
-    if cfg.clu_benchmark:
+    if cfg.clue_benchmark:
         submit(model, "dev.json", bert_net_cfg.seq_length)
         f_score, avg = get_f1_score(pre_file="ner_predict.json", gold_file="dev.json")
         print(f_score)
