@@ -163,7 +163,8 @@ BaseRef CPUKernelRuntime::CreatTensorForOutput(const AnfNodePtr &input_node, siz
     MS_EXCEPTION_IF_NULL(tensor);
     address->ptr_ = tensor->data_c(true);
     address->ref_count_ = INIT_NODE_REF;
-    tensor->set_dirty(false);
+    tensor->set_device_is_new(true);
+    tensor->set_host_is_new(true);
     return tensor;
   } else if (input_node->isa<Parameter>() || input_node->isa<ValueNode>()) {
     auto iter = input_map.find(input_node.get());
@@ -205,7 +206,8 @@ void CPUKernelRuntime::BindInputOutput(const session::KernelGraph *kernel_graph,
                                        tensor->data_c(false))) {
           MS_LOG(EXCEPTION) << "Parameter node sync host to device failed!";
         }
-        tensor->set_dirty(true);
+        tensor->set_device_is_new(true);
+        tensor->set_host_is_new(false);
       }
       address->ref_count_ = INIT_NODE_REF;
       tensor->set_device_address(address);

@@ -384,7 +384,7 @@ bool KernelAdjust::StepLoadCtrlInputs(const std::shared_ptr<session::Context> &c
       auto pk_node = input_node->cast<ParameterPtr>();
       MS_EXCEPTION_IF_NULL(tensor);
       MS_EXCEPTION_IF_NULL(pk_node);
-      if (tensor->is_dirty() || !pk_node->has_default()) {
+      if (!tensor->device_is_new() || !pk_node->has_default()) {
         need_sync = true;
       }
     }
@@ -401,7 +401,7 @@ bool KernelAdjust::StepLoadCtrlInputs(const std::shared_ptr<session::Context> &c
         return false;
       }
     }
-    tensor->set_dirty(false);
+    tensor->set_device_is_new(true);
   }
   return true;
 }
