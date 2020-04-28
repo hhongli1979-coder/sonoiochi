@@ -335,7 +335,7 @@ class DepComputer : public FuncGraphAnalysis {
 
   bool IsValidate(const FuncGraphPtr &fg) { return func_graphs_validate_[fg]; }
 
-  void OnAddFuncGraph(FuncGraphPtr) final { Reset(); }
+  void OnAddFuncGraph(FuncGraphPtr) override { Reset(); }
 
   void OnDropFuncGraph(FuncGraphPtr) final { Reset(); }
 
@@ -363,6 +363,8 @@ class FuncGraphParentsTotalComputer final : public DepComputer {
 
   FuncGraphToFuncGraphSetMap func_graph_parents_total_analysis_;
 
+  void OnAddFuncGraph(FuncGraphPtr) override;
+
  protected:
   void ExtraReset() override { func_graph_parents_total_analysis_.clear(); }
 
@@ -386,6 +388,8 @@ class ParentComputer final : public DepComputer {
   FuncGraphToFuncGraphMap &parent_analysis() { return parent_analysis_; }
 
   size_t size() const override { return parent_analysis_.size(); }
+
+  void OnAddFuncGraph(FuncGraphPtr) override;
 
   FuncGraphToFuncGraphMap parent_analysis_;
 

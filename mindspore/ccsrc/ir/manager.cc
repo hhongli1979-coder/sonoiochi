@@ -207,11 +207,11 @@ void FuncGraphManager::AddFuncGraph(FuncGraphPtr func_graph, bool is_root) {
   }
   AddIntoManaged(func_graph);
   MS_EXCEPTION_IF_NULL(signals_);
-  signals_->AddFuncGraph(func_graph);
   std::vector<AnfNodePtr> para = func_graph->parameters();
   AcquireNodes(para);
   std::vector<AnfNodePtr> return_vec({func_graph->get_return()});
   AcquireNodes(return_vec);
+  signals_->AddFuncGraph(func_graph);
 }
 
 // clear the all information in manager
@@ -942,6 +942,13 @@ FuncGraphSetPtr FuncGraphParentsTotalComputer::SeekParents(const FuncGraphPtr &f
   return parents;
 }
 
+void FuncGraphParentsTotalComputer::OnAddFuncGraph(FuncGraphPtr fg) {
+  auto parents = &(manager_->func_graph_parents_direct()[fg]);
+  if (!parents->empty()) {
+    Reset();
+  }
+}
+
 void FuncGraphParentsTotalComputer::RealRecompute(FuncGraphPtr fg) {
   MS_EXCEPTION_IF_NULL(fg);
   all_parents_direct_ = &(manager_->func_graph_parents_direct());
@@ -954,6 +961,13 @@ bool set_len_compare(const FuncGraphSetPair &lhs, const FuncGraphSetPair &rhs) {
   auto l1 = lhs.second.size();
   auto l2 = rhs.second.size();
   return l1 < l2;
+}
+
+void ParentComputer::OnAddFuncGraph(FuncGraphPtr fg) {
+  auto parents = &(manager_->func_graph_parents_direct()[fg]);
+  if (!parents->empty()) {
+    Reset();
+  }
 }
 
 void ParentComputer::RealRecompute(FuncGraphPtr fg) {
