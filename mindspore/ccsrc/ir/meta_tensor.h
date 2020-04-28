@@ -411,14 +411,18 @@ class Tensor : public MetaTensor {
   bool convert_data(const py::array &in, const TypeId in_data_type, py::array *out, const TypeId out_data_type);
 
  public:
-  bool is_dirty() const { return dirty_; }
-  void set_dirty(const bool dirty) { dirty_ = dirty; }
+  bool host_is_new() const { return host_is_new_; }
+  void set_host_is_new(const bool status) { host_is_new_ = status; }
+  bool device_is_new() const { return device_is_new_; }
+  void set_device_is_new(const bool status) { device_is_new_ = status; }
   DeviceAddressPtr device_address() const { return device_address_; }
   void set_device_address(const DeviceAddressPtr &device_address) { device_address_ = device_address; }
   py::array data_sync();
 
  private:
   bool dirty_{true};
+  bool host_is_new_{true};
+  bool device_is_new_{false};
   DeviceAddressPtr device_address_{nullptr};
 };
 

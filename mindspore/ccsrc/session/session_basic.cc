@@ -131,8 +131,9 @@ BaseRef CreateOneTensor(const AnfNodePtr &node, size_t output_index, const Kerne
                                         LongToSize(tensor->data().nbytes()), tensor->data_type(),
                                         tensor->data_c(true))) {
     MS_LOG(INFO) << "output sync device to host error!!!";
-    tensor->set_dirty(false);
+    tensor->set_host_is_new(false);
   }
+  tensor->set_device_is_new(true);
   return tensor;
 }
 
@@ -297,7 +298,8 @@ size_t LoadCtrlInputTensor(const std::shared_ptr<Context> &context, std::vector<
   auto *val = static_cast<int32_t *>(tensor->data_c(true));
   MS_EXCEPTION_IF_NULL(val);
   *val = 0;
-  tensor->set_dirty(true);
+  tensor->set_device_is_new(false);
+  tensor->set_host_is_new(true);
   // set loop_count to zero
   MS_EXCEPTION_IF_NULL(inputs);
   inputs->push_back(tensor);
@@ -491,7 +493,7 @@ void SessionBasic::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_grap
           need_sync = true;
         }
       } else {
-        if (tensor->is_dirty() || !AnfAlgo::IsParameterWeight(pk_node)) {
+        if (!tensor->device_is_new()) {
           need_sync = true;
         } else if (tensor->device_address() != device_address) {
           (void)tensor->data_sync();
@@ -508,7 +510,8 @@ void SessionBasic::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_grap
         }
       }
     }
-    tensor->set_dirty(false);
+    tensor->set_device_is_new(true);
+    tensor->set_host_is_new(false);
   }
 }
 
@@ -578,7 +581,7 @@ void SessionBasic::Summary(KernelGraph *graph) {
                                    tensor->data_type(), tensor->data_c(true))) {
       MS_LOG(ERROR) << "Failed to sync output from device to host.";
     }
-    tensor->set_dirty(false);
+    tensor->set_host_is_new(true);
     params_list[output_item.first] = tensor;
   }
   // call callback function here

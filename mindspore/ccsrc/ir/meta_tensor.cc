@@ -164,14 +164,17 @@ Tensor::Tensor(const py::float_ &input, const TypePtr &data_type) { init(py::arr
 Tensor::Tensor(const py::int_ &input, const TypePtr &data_type) { init(py::array(input), data_type); }
 
 Tensor::Tensor(const Tensor &tensor, const TypePtr &data_type)
-    : MetaTensor(tensor), dirty_(tensor.dirty_), device_address_(tensor.device_address_) {
+    : MetaTensor(tensor), device_address_(tensor.device_address_) {
   init(tensor.data_, data_type);
+  host_is_new_ = tensor.host_is_new();
+  device_is_new_ = tensor.device_is_new();
 }
 
 Tensor &Tensor::operator=(const Tensor &tensor) {
   if (this != &tensor) {
     MetaTensor::operator=(tensor);
-    dirty_ = tensor.is_dirty();
+    host_is_new_ = tensor.host_is_new();
+    device_is_new_ = tensor.device_is_new();
     device_address_ = tensor.device_address();
     data_ = tensor.data_;
   }
@@ -291,6 +294,8 @@ void Tensor::init(const py::array &input, const TypeId &data_type) {
   } else {
     data_ = input;
   }
+  host_is_new_ = true;
+  device_is_new_ = false;
 }
 
 void Tensor::init(TypeId data_type, const std::vector<int> &shape, py::array *const data) {
@@ -447,6 +452,7 @@ py::array Tensor::data_sync() {
       MS_LOG(EXCEPTION) << "SyncDeviceToHost when asnumpy.";
     }
   }
+  set_host_is_new(true);
   return data_;
 }
 
