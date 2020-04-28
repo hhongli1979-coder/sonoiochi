@@ -191,8 +191,7 @@ class AnfRuntimeAlgorithm {
   static FuncGraphPtr GetValueNodeFuncGraph(const AnfNodePtr &node);
   static std::vector<KernelGraphPtr> GetCallNodeKernelGraph(const CNodePtr &call_node);
   static bool IsSwitchCall(const CNodePtr &call_node);
-  static bool IsScalarInput(const CNodePtr &cnode, size_t index);
-  static bool IsScalarOutput(const CNodePtr &cnode, size_t index);
+  static bool IsReusedNode(const AnfNodePtr &node);
   static void ReorderExecList(NotNull<std::vector<CNodePtr> *> node_list);
   static bool IsWhileTrueGraph(const KernelGraphPtr &child_graph);
   // get fix output precision of cnode.

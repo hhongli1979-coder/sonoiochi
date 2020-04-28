@@ -68,11 +68,11 @@ class AscendSession : public SessionBasic {
   // compile child graph when session have multiple child graphs
   void CompileChildGraph(const KernelGraphPtr &child_graph);
   void RecurseGetSummaryNodes(KernelGraph *graph, std::map<std::string, std::pair<AnfNodePtr, int>> *summary);
-  void GetSummaryNodes(KernelGraph *graph);
+  void GetSummaryNodes(KernelGraph *graph) override;
 
  private:
   void InitRuntimeResource();
-  void SelectKernel(const KernelGraph &kernel_graph) const;
+  void SelectKernel(const KernelGraphPtr &kernel_graph) const;
   void HardwareOptimize(const std::shared_ptr<KernelGraph> &kernel_graph) const;
   void AdjustKernel(const std::shared_ptr<KernelGraph> &kernel_graph) const;
   void RunOpAdjustKernel(const std::shared_ptr<KernelGraph> &kernel_graph) const;

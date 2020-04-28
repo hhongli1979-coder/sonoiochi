@@ -694,7 +694,7 @@ void AnfRuntimeAlgorithm::SetOutputInferTypeAndShape(const std::vector<TypeId> &
     MS_LOG(EXCEPTION) << "Types size " << types.size() << "should be same with shapes size " << shapes.size();
   }
   if (shapes.empty()) {
-    MS_LOG(EXCEPTION) << "Illegal empty output_types_shapes";
+    node->set_abstract(std::make_shared<abstract::AbstractNone>());
   } else if (shapes.size() == 1) {
     // single output handle
     std::vector<int> shape_int;
@@ -1042,20 +1042,11 @@ bool AnfRuntimeAlgorithm::IsSwitchCall(const CNodePtr &call_node) {
   MS_LOG(EXCEPTION) << "Unexpected input1 of call node,input1:" << input1->DebugString();
 }
 
-bool AnfRuntimeAlgorithm::IsScalarInput(const CNodePtr &cnode, size_t index) {
-  auto shape = AnfAlgo::GetPrevNodeOutputInferShape(cnode, index);
-  if (shape.empty()) {
-    return true;
-  }
-  return shape.size() == kShape1dDims && shape[0] == 1;
-}
-
-bool AnfRuntimeAlgorithm::IsScalarOutput(const CNodePtr &cnode, size_t index) {
-  auto shape = AnfAlgo::GetPrevNodeOutputInferShape(cnode, index);
-  if (shape.empty()) {
-    return true;
-  }
-  return shape.size() == kShape1dDims && shape[0] == 1;
+bool IsReusedNode(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto kernel_info = node->kernel_info_ptr();
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  return kernel_info->is_reused_node();
 }
 
 void AnfRuntimeAlgorithm::ReorderExecList(NotNull<std::vector<CNodePtr> *> node_list) {

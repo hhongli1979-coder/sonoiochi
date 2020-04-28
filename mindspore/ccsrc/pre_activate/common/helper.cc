@@ -498,12 +498,31 @@ std::shared_ptr<std::vector<std::pair<AnfNodePtr, int>>> GetRealNodeUsedList(con
       continue;
     }
     if (AnfAlgo::GetCNodeName(output_info.first) == prim::kPrimDepend->name() &&
-        output_info.second == kDependAttachNodeIndex) {
+        output_info.second >= kDependAttachNodeIndex) {
       continue;
     }
     output_node_list->push_back(output_info);
   }
   return output_node_list;
+}
+
+std::string GetInferedFormat(const std::vector<string> &format_list) {
+  size_t default_format_count = 0;
+  size_t special_format_count = 0;
+  std::string special_format;
+  for (const auto &format : format_list) {
+    if (kHWSpecialFormatSet.find(format) != kHWSpecialFormatSet.end()) {
+      special_format = special_format.empty() ? format, special_format;
+      if (format == special_format) {
+        special_format_count++;
+        continue;
+      }
+      return kOpFormat_DEFAULT;
+    } else {
+      default_format_count++;
+    }
+  }
+  return default_format_count > special_format_count ? kOpFormat_DEFAULT : special_format;
 }
 
 bool IsUsedByOthers(const FuncGraphPtr &graph, const AnfNodePtr &node) {

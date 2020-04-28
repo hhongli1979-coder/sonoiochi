@@ -53,7 +53,7 @@ TEST_F(KernelGraphTest, NewValueNode) {
   EXPECT_EQ(AnfAlgo::GetOutputInferShape(new_value, 0)[0], 1);
   EXPECT_EQ(AnfAlgo::GetOutputInferDataType(new_value, 0), kFloat32->type_id());
   EXPECT_EQ(AnfAlgo::GetOutputFormat(new_value, 0), kOpFormat_DEFAULT);
-  EXPECT_EQ(AnfAlgo::GetOutputDeviceDataType(new_value, 0), kTypeUnknown);
+  EXPECT_EQ(AnfAlgo::GetOutputDeviceDataType(new_value, 0), kFloat32->type_id());
 }
 
 TEST_F(KernelGraphTest, NewParameter) {
@@ -92,7 +92,7 @@ TEST_F(KernelGraphTest, NewParameter) {
   EXPECT_EQ(AnfAlgo::GetOutputInferShape(new_weight_parameter_node, 0)[2], 224);
   EXPECT_EQ(AnfAlgo::GetOutputInferDataType(new_weight_parameter_node, 0), kFloat32->type_id());
   EXPECT_EQ(AnfAlgo::GetOutputFormat(new_weight_parameter_node, 0), kOpFormat_DEFAULT);
-  EXPECT_EQ(AnfAlgo::GetOutputDeviceDataType(new_weight_parameter_node, 0), kTypeUnknown);
+  EXPECT_EQ(AnfAlgo::GetOutputDeviceDataType(new_weight_parameter_node, 0), kFloat32->type_id());
 }
 
 TEST_F(KernelGraphTest, NewCNode) {

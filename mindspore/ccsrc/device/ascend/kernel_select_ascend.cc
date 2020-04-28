@@ -25,12 +25,14 @@
 #include <unordered_map>
 #include <unordered_set>
 #include "common/utils.h"
+#include "pre_activate/common/helper.h"
 #include "debug/anf_ir_dump.h"
 #include "operator/ops.h"
 #include "ir/func_graph.h"
 #include "utils/context/ms_context.h"
 #include "session/anf_runtime_algorithm.h"
 #include "device/kernel_info.h"
+#include "session/kernel_graph.h"
 #include "kernel/common_utils.h"
 #include "kernel/kernel_query.h"
 #include "kernel/oplib/oplib.h"
@@ -40,8 +42,6 @@ namespace mindspore {
 namespace device {
 namespace ascend {
 namespace {
-const float kWegihtBaseScore = 1;
-const float kFeatureMapBaseScore = 10;
 constexpr auto kPriChoosenFormat = "pri_format";
 enum MatchCountPriority : int {
   MATCH_COUNT_PRIORITY_BEGIN = 0,
@@ -54,8 +54,31 @@ enum MatchCountPriority : int {
 };
 
 const int kUnSupportMixedDataTypeIndex = -1;
+}  // namespace
+void KernelSelecter::SelectedExceptionInfo(const CNodePtr &kernel_node,
+                                           const std::vector<kernel::KernelBuildInfoPtr> &kernel_info_list,
+                                           const std::vector<kernel::KernelBuildInfoPtr> &aicpu_kernel_info_list) {
+  std::ostringstream buffer;
+  PrintInputAndOutputInferType(buffer, kernel_node);
+  MS_LOG(WARNING) << ">>> Candidates kernel info list:";
+  for (size_t index = 0; index < kernel_info_list.size(); ++index) {
+    auto build_info = kernel_info_list[index];
+    MS_EXCEPTION_IF_NULL(build_info);
+    MS_LOG(WARNING) << "Kernel [" << index << "] :" << build_info->ToString();
+  }
+  for (size_t index = 0; index < aicpu_kernel_info_list.size(); ++index) {
+    auto build_info = aicpu_kernel_info_list[index];
+    MS_EXCEPTION_IF_NULL(build_info);
+    MS_LOG(WARNING) << "AICPU Kernel [" << (kernel_info_list.size() + index)
+                    << "] :" << aicpu_kernel_info_list[index]->ToString();
+  }
+  MS_LOG(WARNING) << " <<<";
+  MS_EXCEPTION(TypeError) << "The node [" << kernel_node->DebugString()
+                          << "] cannot find valid kernel info, not supported the type:" << buffer.str()
+                          << ", please refer to the supported dtypes in candidates kernel info list";
+}
 
-bool MatchInferOutputDataType(const CNodePtr &cnode, const kernel::KernelBuildInfo &kernel_build_info) {
+bool KernelSelecter::MatchInferOutputDataType(const CNodePtr &cnode, const kernel::KernelBuildInfo &kernel_build_info) {
   MS_EXCEPTION_IF_NULL(cnode);
   // Check input data type
   for (size_t input_index = 0; input_index < kernel_build_info.GetInputNum(); ++input_index) {
@@ -73,14 +96,13 @@ bool MatchInferOutputDataType(const CNodePtr &cnode, const kernel::KernelBuildIn
   return true;
 }
 
-string GetPriorityMatchFormat(const CNodePtr &cnode) {
+string KernelSelecter::GetPriorityMatchFormat(const CNodePtr &cnode) {
   string priority_matched_format = kOpFormat_NC1HWC0;
   bool is_init = false;
   bool need_change_nd = false;
   for (size_t index = 0; index < AnfAlgo::GetInputTensorNum(cnode); ++index) {
     auto pre_output_format = AnfAlgo::GetPrevNodeOutputFormat(cnode, index);
-    if (AnfAlgo::IsFeatureMapInput(cnode, index) &&
-        kHWSpecialFormatSet.find(pre_output_format) != kHWSpecialFormatSet.end()) {
+    if (kHWSpecialFormatSet.find(pre_output_format) != kHWSpecialFormatSet.end()) {
       priority_matched_format = !is_init ? pre_output_format : priority_matched_format;
       is_init = true;
     }
@@ -102,7 +124,7 @@ string GetPriorityMatchFormat(const CNodePtr &cnode) {
  * if equal then next num location
  * example:[3,1,1,1] > [2,2,2,2] > [2,2,1,2] > [2,1,1,3]
  */
-bool PriorityChooseItem(const std::vector<int> &cur_item, std::vector<int> *best_item) {
+bool KernelSelecter::PriorityChooseItem(const std::vector<int> &cur_item, std::vector<int> *best_item) {
   MS_EXCEPTION_IF_NULL(best_item);
   if (cur_item.size() != best_item->size()) {
     MS_LOG(ERROR) << "Item size should be same!";
@@ -122,8 +144,9 @@ bool PriorityChooseItem(const std::vector<int> &cur_item, std::vector<int> *best
   return false;
 }
 
-void UpdateCurMatchCounts(const kernel::KernelBuildInfo &kernel_build_info, const std::shared_ptr<CNode> &kernel_node,
-                          std::vector<int> *const cur_kernelinfo_match_counts) {
+void KernelSelecter::UpdateCurMatchCounts(const kernel::KernelBuildInfo &kernel_build_info,
+                                          const std::shared_ptr<CNode> &kernel_node,
+                                          std::vector<int> *const cur_kernelinfo_match_counts) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   MS_EXCEPTION_IF_NULL(cur_kernelinfo_match_counts);
   if (cur_kernelinfo_match_counts->size() < MATCH_COUNT_PRIORITY_END) {
@@ -131,7 +154,7 @@ void UpdateCurMatchCounts(const kernel::KernelBuildInfo &kernel_build_info, cons
   }
   auto pri_match_format = GetPriorityMatchFormat(kernel_node);
   for (size_t input_index = 0; input_index < AnfAlgo::GetInputTensorNum(kernel_node); ++input_index) {
-    auto input_anf_node = kernel_node->input(input_index + 1);
+    auto input_anf_node = AnfAlgo::GetInputNode(kernel_node, input_index);
     // we do not take ValueNode into consideration in graph kernel.
     if (kernel_build_info.kernel_type() == KernelType::AKG_KERNEL) {
       if (input_anf_node->isa<ValueNode>() && AnfAlgo::GetOutputDeviceDataType(input_anf_node, 0) == kTypeUnknown) {
@@ -167,7 +190,7 @@ void UpdateCurMatchCounts(const kernel::KernelBuildInfo &kernel_build_info, cons
   }
 }
 
-void AddSupportMixedPrecisionDataTypeIndex(TypeId data_type, std::vector<int> *support_index) {
+void KernelSelecter::AddSupportMixedPrecisionDataTypeIndex(TypeId data_type, std::vector<int> *support_index) {
   MS_EXCEPTION_IF_NULL(support_index);
   int index = kUnSupportMixedDataTypeIndex;
   switch (data_type) {
@@ -184,25 +207,27 @@ void AddSupportMixedPrecisionDataTypeIndex(TypeId data_type, std::vector<int> *s
   support_index->push_back(index);
 }
 
-void AddKernelInputSupportDataType(const kernel::KernelBuildInfo &kernel_build_info, size_t input_index,
-                                   std::vector<int> *support_datatype_index, std::vector<TypeId> *support_datatype) {
+void KernelSelecter::AddKernelInputSupportDataType(const kernel::KernelBuildInfo &kernel_build_info, size_t input_index,
+                                                   std::vector<int> *support_datatype_index,
+                                                   std::vector<TypeId> *support_datatype) {
   MS_EXCEPTION_IF_NULL(support_datatype);
   auto data_type = kernel_build_info.GetInputDeviceType(input_index);
   support_datatype->push_back(data_type);
   AddSupportMixedPrecisionDataTypeIndex(data_type, support_datatype_index);
 }
 
-void AddKernelOutputSupportDataType(const kernel::KernelBuildInfo &kernel_build_info, size_t output_index,
-                                    std::vector<int> *support_datatype_index, std::vector<TypeId> *support_datatype) {
+void KernelSelecter::AddKernelOutputSupportDataType(const kernel::KernelBuildInfo &kernel_build_info,
+                                                    size_t output_index, std::vector<int> *support_datatype_index,
+                                                    std::vector<TypeId> *support_datatype) {
   MS_EXCEPTION_IF_NULL(support_datatype);
   auto data_type = kernel_build_info.GetOutputDeviceType(output_index);
   support_datatype->push_back(data_type);
   AddSupportMixedPrecisionDataTypeIndex(data_type, support_datatype_index);
 }
 
-void AddNodeInputDataType(const CNodePtr &kernel_node, size_t input_index,
-                          std::vector<int> *node_mix_precision_datatype_index,
-                          std::vector<TypeId> *node_mix_precision_datatype) {
+void KernelSelecter::AddNodeInputDataType(const CNodePtr &kernel_node, size_t input_index,
+                                          std::vector<int> *node_mix_precision_datatype_index,
+                                          std::vector<TypeId> *node_mix_precision_datatype) {
   AnfNodePtr cur_input = AnfAlgo::GetInputNode(kernel_node, input_index);
   MS_EXCEPTION_IF_NULL(cur_input);
   MS_EXCEPTION_IF_NULL(node_mix_precision_datatype);
@@ -211,19 +236,19 @@ void AddNodeInputDataType(const CNodePtr &kernel_node, size_t input_index,
   node_mix_precision_datatype->push_back(input_origin_type);
 }
 
-void AddNodeOutputDataType(const CNodePtr &kernel_node, size_t output_index,
-                           std::vector<int> *node_mix_precision_datatype_index,
-                           std::vector<TypeId> *node_mix_precision_datatype) {
+void KernelSelecter::AddNodeOutputDataType(const CNodePtr &kernel_node, size_t output_index,
+                                           std::vector<int> *node_mix_precision_datatype_index,
+                                           std::vector<TypeId> *node_mix_precision_datatype) {
   MS_EXCEPTION_IF_NULL(node_mix_precision_datatype);
   auto output_origin_type = AnfAlgo::GetOutputInferDataType(kernel_node, output_index);
   AddSupportMixedPrecisionDataTypeIndex(output_origin_type, node_mix_precision_datatype_index);
   node_mix_precision_datatype->push_back(output_origin_type);
 }
 
-void CheckDataTypeInputs(const std::vector<int> &node_mix_precision_datatype_index,
-                         const std::vector<TypeId> &node_mix_precision_datatype,
-                         const std::map<size_t, std::vector<TypeId>> &kernel_support_datatypes,
-                         std::map<size_t, std::vector<int>> *kernel_match_datatype_idx) {
+void KernelSelecter::CheckDataTypeInputs(const std::vector<int> &node_mix_precision_datatype_index,
+                                         const std::vector<TypeId> &node_mix_precision_datatype,
+                                         const std::map<size_t, std::vector<TypeId>> &kernel_support_datatypes,
+                                         std::map<size_t, std::vector<int>> *kernel_match_datatype_idx) {
   if (node_mix_precision_datatype_index.size() != node_mix_precision_datatype.size()) {
     MS_LOG(EXCEPTION) << "Node datatype index size " << node_mix_precision_datatype_index.size() << " != datatype size "
                       << node_mix_precision_datatype.size();
@@ -235,10 +260,10 @@ void CheckDataTypeInputs(const std::vector<int> &node_mix_precision_datatype_ind
   }
 }
 
-bool RaiseDataTypePrecisionSelect(const std::vector<int> &node_mix_precision_datatype_index,
-                                  const std::vector<TypeId> &node_mix_precision_datatype,
-                                  const std::map<size_t, std::vector<TypeId>> &kernel_support_datatypes,
-                                  std::map<size_t, std::vector<int>> *kernel_match_datatype_idx) {
+bool KernelSelecter::RaiseDataTypePrecisionSelect(const std::vector<int> &node_mix_precision_datatype_index,
+                                                  const std::vector<TypeId> &node_mix_precision_datatype,
+                                                  const std::map<size_t, std::vector<TypeId>> &kernel_support_datatypes,
+                                                  std::map<size_t, std::vector<int>> *kernel_match_datatype_idx) {
   MS_EXCEPTION_IF_NULL(kernel_match_datatype_idx);
   CheckDataTypeInputs(node_mix_precision_datatype_index, node_mix_precision_datatype, kernel_support_datatypes,
                       kernel_match_datatype_idx);
@@ -277,8 +302,8 @@ bool RaiseDataTypePrecisionSelect(const std::vector<int> &node_mix_precision_dat
   return !kernel_match_datatype_idx->empty();
 }
 
-bool CanDataTypeReduce(const std::vector<int> &datatype_indexes, int check_index,
-                       const std::vector<int> &node_mix_precision_datatype_index) {
+bool KernelSelecter::CanDataTypeReduce(const std::vector<int> &datatype_indexes, int check_index,
+                                       const std::vector<int> &node_mix_precision_datatype_index) {
   auto check_index_tmp = IntToSize(check_index);
   if (check_index_tmp < datatype_indexes.size() && check_index_tmp < node_mix_precision_datatype_index.size()) {
     return datatype_indexes[check_index] != kUnSupportMixedDataTypeIndex &&
@@ -287,10 +312,10 @@ bool CanDataTypeReduce(const std::vector<int> &datatype_indexes, int check_index
   MS_LOG(EXCEPTION) << "Check index " << check_index << "is outof range";
 }
 
-bool RaiseOrReduceDataTypePrecisionSelect(const std::vector<int> &node_mix_precision_datatype_index,
-                                          const std::vector<TypeId> &node_mix_precision_datatype,
-                                          const std::map<size_t, std::vector<TypeId>> &kernel_support_datatypes,
-                                          std::map<size_t, std::vector<int>> *kernel_match_datatype_idx) {
+bool KernelSelecter::RaiseOrReduceDataTypePrecisionSelect(
+  const std::vector<int> &node_mix_precision_datatype_index, const std::vector<TypeId> &node_mix_precision_datatype,
+  const std::map<size_t, std::vector<TypeId>> &kernel_support_datatypes,
+  std::map<size_t, std::vector<int>> *kernel_match_datatype_idx) {
   MS_EXCEPTION_IF_NULL(kernel_match_datatype_idx);
   CheckDataTypeInputs(node_mix_precision_datatype_index, node_mix_precision_datatype, kernel_support_datatypes,
                       kernel_match_datatype_idx);
@@ -329,10 +354,12 @@ bool RaiseOrReduceDataTypePrecisionSelect(const std::vector<int> &node_mix_preci
   return !kernel_match_datatype_idx->empty();
 }
 
-void AddNodeAndKernelDataType(const CNodePtr &kernel_node, const kernel::KernelBuildInfo &kernel_build_info,
-                              std::vector<int> *support_indexes, std::vector<TypeId> *node_mix_precision_datatype,
-                              std::vector<TypeId> *support_datatypes,
-                              std::vector<int> *node_mix_precision_datatype_index) {
+void KernelSelecter::AddNodeAndKernelDataType(const CNodePtr &kernel_node,
+                                              const kernel::KernelBuildInfo &kernel_build_info,
+                                              std::vector<int> *support_indexes,
+                                              std::vector<TypeId> *node_mix_precision_datatype,
+                                              std::vector<TypeId> *support_datatypes,
+                                              std::vector<int> *node_mix_precision_datatype_index) {
   MS_EXCEPTION_IF_NULL(node_mix_precision_datatype);
   bool add_node_datatype_flag = false;
   if (node_mix_precision_datatype->empty()) {
@@ -353,10 +380,11 @@ void AddNodeAndKernelDataType(const CNodePtr &kernel_node, const kernel::KernelB
   }
 }
 
-void PrecisionReduce(const std::vector<int> &node_mix_precision_datatype_index,
-                     const std::vector<TypeId> &node_mix_precision_datatype,
-                     const std::map<size_t, std::vector<TypeId>> &kernel_support_datatype,
-                     std::map<size_t, std::vector<int>> *kernel_match_datatype_idx, bool *precision_reduce) {
+void KernelSelecter::PrecisionReduce(const std::vector<int> &node_mix_precision_datatype_index,
+                                     const std::vector<TypeId> &node_mix_precision_datatype,
+                                     const std::map<size_t, std::vector<TypeId>> &kernel_support_datatype,
+                                     std::map<size_t, std::vector<int>> *kernel_match_datatype_idx,
+                                     bool *precision_reduce) {
   MS_EXCEPTION_IF_NULL(kernel_match_datatype_idx);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -379,13 +407,13 @@ void PrecisionReduce(const std::vector<int> &node_mix_precision_datatype_index,
   }
 }
 
-void PrintRaiseOrReducePrecisionSelectedInfo(const CNodePtr &cnode,
-                                             const std::shared_ptr<kernel::KernelBuildInfo> &selected_kernel_build_info,
-                                             bool precision_reduce) {
+void KernelSelecter::PrintRaiseOrReducePrecisionSelectedInfo(
+  const CNodePtr &cnode, const std::shared_ptr<kernel::KernelBuildInfo> &selected_kernel_build_info,
+  bool precision_reduce) {
   MS_EXCEPTION_IF_NULL(selected_kernel_build_info);
   MS_EXCEPTION_IF_NULL(cnode);
   std::ostringstream buffer;
-  buffer << cnode->DebugString();
+  buffer << cnode->DebugString() << "\n";
   if (precision_reduce) {
     buffer << " Reduce precision, node datatype: \n";
   } else {
@@ -396,7 +424,7 @@ void PrintRaiseOrReducePrecisionSelectedInfo(const CNodePtr &cnode,
   MS_LOG(INFO) << buffer.str();
 }
 
-std::shared_ptr<kernel::KernelBuildInfo> ChooseMatchedKernelInfo(
+std::shared_ptr<kernel::KernelBuildInfo> KernelSelecter::ChooseMatchedKernelInfo(
   const CNodePtr &kernel_node, const std::vector<std::shared_ptr<kernel::KernelBuildInfo>> &kernel_info_list) {
   if (kernel_info_list.empty()) {
     return nullptr;
@@ -416,7 +444,7 @@ std::shared_ptr<kernel::KernelBuildInfo> ChooseMatchedKernelInfo(
   return kernel_info_list[selected_index];
 }
 
-std::vector<std::shared_ptr<kernel::KernelBuildInfo>> FilteredKernelInfoByDtype(
+std::vector<std::shared_ptr<kernel::KernelBuildInfo>> KernelSelecter::FilteredKernelInfoByDtype(
   const CNodePtr &cnode, const std::vector<std::shared_ptr<kernel::KernelBuildInfo>> &kernel_info_list) {
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> result;
   for (const auto &kernel_build_info : kernel_info_list) {
@@ -429,7 +457,7 @@ std::vector<std::shared_ptr<kernel::KernelBuildInfo>> FilteredKernelInfoByDtype(
   return result;
 }
 
-std::vector<std::shared_ptr<kernel::KernelBuildInfo>> FilterRaisedOrReducePrecisionMatchedKernelInfo(
+std::vector<std::shared_ptr<kernel::KernelBuildInfo>> KernelSelecter::FilterRaisedOrReducePrecisionMatchedKernelInfo(
   const CNodePtr &cnode, const std::vector<std::shared_ptr<kernel::KernelBuildInfo>> &kernel_info_list,
   bool *precision_reduce) {
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> filtered_kernel_info_list;
@@ -455,55 +483,9 @@ std::vector<std::shared_ptr<kernel::KernelBuildInfo>> FilterRaisedOrReducePrecis
     });
   return filtered_kernel_info_list;
 }
-}  // namespace
 
-void SetTensorDeviceInfo(const kernel::KernelBuildInfo &selected_kernel_info, const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  for (size_t input_index = 0; input_index < AnfAlgo::GetInputTensorNum(kernel_node); ++input_index) {
-    auto input_kernel_node = AnfAlgo::GetInputNode(kernel_node, input_index);
-    MS_EXCEPTION_IF_NULL(input_kernel_node);
-    auto input_with_index = AnfAlgo::VisitKernel(input_kernel_node, 0);
-    MS_EXCEPTION_IF_NULL(input_with_index.first);
-    auto real_input_node = input_with_index.first;
-    if (real_input_node->isa<CNode>()) {
-      continue;
-    }
-    if (real_input_node->isa<Parameter>() && !AnfAlgo::IsParameterWeight(real_input_node->cast<ParameterPtr>())) {
-      continue;
-    }
-    auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
-    if (IsValueNode<tensor::Tensor>(input_kernel_node) &&
-        AnfAlgo::GetOutputDeviceDataType(input_kernel_node, 0) == kTypeUnknown) {
-      std::vector<std::string> output_format = {selected_kernel_info.GetInputFormat(input_index)};
-      builder->SetOutputsFormat(output_format);
-      std::vector<TypeId> output_type = {selected_kernel_info.GetInputDeviceType(input_index)};
-      builder->SetOutputsDeviceType(output_type);
-      AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), input_kernel_node.get());
-      continue;
-    }
-    // we set special device info of a input tensor.
-    bool is_ref = false;
-    auto op_info = kernel::OpLib::FindOp(AnfAlgo::GetCNodeName(kernel_node), kernel::kTBE);
-    if (op_info != nullptr) {
-      is_ref = op_info->is_ref();
-    }
-    MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
-    if (MsContext::GetInstance()->execution_mode() == kPynativeMode &&
-        AnfAlgo::GetOutputDeviceDataType(real_input_node, 0) != kTypeUnknown) {
-      continue;
-    }
-    if (AnfAlgo::GetOutputDeviceDataType(real_input_node, 0) == kTypeUnknown || is_ref) {
-      std::vector<std::string> output_format = {selected_kernel_info.GetInputFormat(input_index)};
-      builder->SetOutputsFormat(output_format);
-      std::vector<TypeId> output_type = {selected_kernel_info.GetInputDeviceType(input_index)};
-      builder->SetOutputsDeviceType(output_type);
-      AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), real_input_node.get());
-    }
-  }
-}
-
-KernelSelectStatus SetMatchedKernelInfo(const CNodePtr &kernel_node,
-                                        const std::vector<std::shared_ptr<kernel::KernelBuildInfo>> &kernel_info_list) {
+KernelSelectStatus KernelSelecter::SetMatchedKernelInfo(
+  const CNodePtr &kernel_node, const std::vector<std::shared_ptr<kernel::KernelBuildInfo>> &kernel_info_list) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   KernelSelectStatus select_status = kNoMatched;
   bool precision_reduce = false;
@@ -521,19 +503,16 @@ KernelSelectStatus SetMatchedKernelInfo(const CNodePtr &kernel_node,
     selected_kernel_info = ChooseMatchedKernelInfo(kernel_node, filtered_kernel_info_list);
     if (selected_kernel_info == nullptr) {
       return select_status;
-    } else {
-      PrintRaiseOrReducePrecisionSelectedInfo(kernel_node, selected_kernel_info, precision_reduce);
-      select_status = precision_reduce ? kStatusReducePrecision : kStatusRaisePrecision;
     }
+    PrintRaiseOrReducePrecisionSelectedInfo(kernel_node, selected_kernel_info, precision_reduce);
+    select_status = precision_reduce ? kStatusReducePrecision : kStatusRaisePrecision;
   }
   // Set kernel info to the anfnode
   AnfAlgo::SetSelectKernelBuildInfo(selected_kernel_info, kernel_node.get());
-  // Set format and data type for input tensor.
-  SetTensorDeviceInfo(*selected_kernel_info, kernel_node);
   return select_status;
 }
 
-KernelSelectStatus SelectKernelInfo(const CNodePtr &kernel_node, KernelType kernel_type) {
+KernelSelectStatus KernelSelecter::SelectKernelInfo(const CNodePtr &kernel_node, KernelType kernel_type) {
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list;
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> aicpu_kernel_info_list;
   MS_EXCEPTION_IF_NULL(kernel_node);
@@ -555,27 +534,7 @@ KernelSelectStatus SelectKernelInfo(const CNodePtr &kernel_node, KernelType kern
   }
   // The kernel info not finded both in the aicpu kernel list & aicore kernel list
   if (select_status == kNoMatched) {
-    std::ostringstream buffer;
-    PrintInputAndOutputInferType(buffer, kernel_node);
-    MS_LOG(WARNING) << ">>> Candidates kernel info list:";
-    for (size_t index = 0; index < kernel_info_list.size(); ++index) {
-      MS_LOG(WARNING) << "Kernel [" << index << "] :" << kernel_info_list[index]->ToString();
-    }
-    for (size_t index = 0; index < aicpu_kernel_info_list.size(); ++index) {
-      MS_LOG(WARNING) << "Kernel [" << (kernel_info_list.size() + index)
-                      << "] :" << aicpu_kernel_info_list[index]->ToString();
-    }
-    if (IsPrimitiveCNode(kernel_node, prim::kPrimLabelSwitch)) {
-      auto selected_kernel_info = ChooseMatchedKernelInfo(kernel_node, kernel_info_list);
-      AnfAlgo::SetSelectKernelBuildInfo(selected_kernel_info, kernel_node.get());
-      // Set format and data type for input tensor.
-      SetTensorDeviceInfo(*selected_kernel_info, kernel_node);
-    } else {
-      MS_LOG(WARNING) << " <<<";
-      MS_EXCEPTION(TypeError) << "The node [" << kernel_node->DebugString()
-                              << "] cannot find valid kernel info, not supported the type:" << buffer.str()
-                              << ", please refer to the supported dtypes in candidates kernel info list";
-    }
+    SelectedExceptionInfo(kernel_node, kernel_info_list, aicpu_kernel_info_list);
   }
   return select_status;
 }

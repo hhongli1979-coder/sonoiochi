@@ -13,28 +13,26 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#ifndef MINDSPORE_CCSRC_PRE_ACTIVATE_ASCEND_FORMAT_TYPE_REFRESH_NODE_FORMAT_INFO_H_
+#define MINDSPORE_CCSRC_PRE_ACTIVATE_ASCEND_FORMAT_TYPE_REFRESH_NODE_FORMAT_INFO_H_
 
-#ifndef MINDSPORE_CCSRC_PRE_ACTIVATE_ASCEND_IR_FUSION_REFRESH_PARAMETER_FORMAT_H_
-#define MINDSPORE_CCSRC_PRE_ACTIVATE_ASCEND_IR_FUSION_REFRESH_PARAMETER_FORMAT_H_
-
-#include <vector>
-#include <memory>
-#include <utility>
-#include "ir/anf.h"
 #include "pre_activate/common/pass.h"
-
+#include "ir/func_graph.h"
+#include "ir/anf.h"
+#include "pre_activate/common/optimizer.h"
+#include "device/ascend/kernel_select_ascend.h"
 namespace mindspore {
 namespace opt {
-class RefreshParameterFormat : public Pass {
+class RefreshNodeDeviceInfo : public Pass {
  public:
-  explicit RefreshParameterFormat(size_t groups = 1) : Pass("refresh_parameter_format"), groups_(groups) {}
-  ~RefreshParameterFormat() override = default;
+  RefreshNodeDeviceInfo()
+      : Pass("refresh_node_device_info"), kernel_selecter_(nullptr) {}
+  ~RefreshNodeDeviceInfo() override = default;
   bool Run(const FuncGraphPtr &graph) override;
 
  private:
-  size_t groups_ = 1;
+  std::shared_ptr<KernelSelect> kernel_selecter_;
 };
 }  // namespace opt
 }  // namespace mindspore
-
-#endif  // MINDSPORE_CCSRC_PRE_ACTIVATE_ASCEND_IR_FUSION_REFRESH_PARAMETER_FORMAT_H_
+#endif  // MINDSPORE_CCSRC_PRE_ACTIVATE_ASCEND_FORMAT_TYPE_REFRESH_NODE_FORMAT_INFO_H_
