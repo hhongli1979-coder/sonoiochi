@@ -9,10 +9,18 @@ from mindspore.common.tensor import Tensor
 import mindspore.common.dtype as mstype
 
 class CRF(nn.Cell):
-    """
-    target_size: The number of NER target(without START, END)
+    '''
+    Conditional Random Field
+    Args:
+        tag_to_index: The dict for tag to index mapping with extra "<START>" and "<STOP>"sign.
+        batch_size: Batch size, i.e., the length of the first dimension.
+        seq_length: Sequence length, i.e., the length of the second dimention.
+        is_training: Specifies whether to use training mode.
+    Returns:
+        Training mode: Tensor, total loss.
+        Evaluation mode: Tuple, the index for each step with the highest score; Tuple, the index for the last step with the highest score.
 
-    """
+    '''
     def __init__(self, tag_to_index, batch_size=1, seq_length=128, is_training=True):
 
         super(CRF, self).__init__()
@@ -50,12 +58,18 @@ class CRF(nn.Cell):
         self.onehot = P.OneHot()
 
     def log_sum_exp(self, logits):
+        '''
+        Compute the log_sum_exp score for normalization factor.
+        '''
         max_score = self.reduce_max(logits, -1)  #16 5 5
-        score = self.log(self.reduce_eum(self.exp(logits - max_score), -1))
+        score = self.log(self.reduce_sum(self.exp(logits - max_score), -1))
         score = max_score + score
         return score
 
     def _score_sentence(self, features, label):
+        '''
+        Compute the emission and transition score for the real path.
+        '''
         label = label * 1
         concat_A = self.tile(self.reshape(self.START_VALUE, (1, )), (self.batch_size, ))
         concat_A = self.reshape(concat_A, (self.batch_size, 1))
@@ -81,9 +95,9 @@ class CRF(nn.Cell):
         return score
 
     def _forward_alg(self, features):
-        """
-        features 16,11,5
-        """
+        '''
+        Compute the total score for all the paths.
+        '''
         forward_var = self.init_alphas
         forward_var = self.expand(forward_var, 1)
         for idx in range(self.seq_length):
@@ -99,7 +113,7 @@ class CRF(nn.Cell):
 
     def _viterbi_decode(self, features):
         """
-        Viterbi decode for evaluation
+        Viterbi decode for evaluation.
         """
         backpointers = ()
         forward_var = self.init_alphas
@@ -189,4 +203,4 @@ class trainonestep(nn.Cell):
         succ = self.optimizer(grads)
         F.depend(loss, succ)
         #return F.depend(loss, succ)
-        return loss, grads
+        return loss
