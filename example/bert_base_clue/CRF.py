@@ -1,3 +1,18 @@
+# Copyright 2020 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+
 from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.ops import functional as F
 from mindspore.ops import composite as C
@@ -66,7 +81,7 @@ class CRF(nn.Cell):
         score = max_score + score
         return score
 
-    def _score_sentence(self, features, label):
+    def _realpath_score(self, features, label):
         '''
         Compute the emission and transition score for the real path.
         '''
@@ -94,7 +109,7 @@ class CRF(nn.Cell):
         score = self.reshape(score, (self.batch_size, -1))
         return score
 
-    def _forward_alg(self, features):
+    def _normalization_factor(self, features):
         '''
         Compute the total score for all the paths.
         '''
@@ -111,7 +126,7 @@ class CRF(nn.Cell):
         alpha = self.reshape(alpha, (self.batch_size, -1))
         return alpha
 
-    def _viterbi_decode(self, features):
+    def _decoder(self, features):
         """
         Viterbi decode for evaluation.
         """
@@ -141,14 +156,12 @@ class CRF(nn.Cell):
         :return:
         """
         if(self.is_training):
-            forward_score = self._forward_alg(features)
-            gold_score = self._score_sentence(features, label)
+            forward_score = self._normalization_factor(features)
+            gold_score = self._realpath_score(features, label)
             return self.mean(forward_score - gold_score)
         else:
-            path_list, tag = self._viterbi_decode(features)
+            path_list, tag = self._decoder(features)
             return path_list, tag
-
-
 
 def postprocess(backpointers, best_tag_id):
     """
@@ -171,36 +184,3 @@ def postprocess(backpointers, best_tag_id):
         start = best_path[-1].pop()
         best_path[-1].reverse()# 把从后向前的路径正过来
     return best_path
-
-def postprocess_origin(backpointers, best_tag_id):
-
-    best_tag_id = best_tag_id.asnumpy()
-    best_path = [int(best_tag_id)]
-    for bptrs_t in reversed(backpointers):#从后向前走，找到一个best路径
-        best_tag_id = bptrs_t[best_tag_id]
-        best_tag_id = best_tag_id.asnumpy()
-        best_path.append(int(best_tag_id))
-            # Pop off the start tag (we dont want to return that to the caller)
-    start = best_path.pop()
-    best_path.reverse()# 把从后向前的路径正过来
-    return best_path
-
-class trainonestep(nn.Cell):
-    def __init__(self, network, optimizer, sens=1.0):
-        super(trainonestep, self).__init__()
-        self.network = network
-        self.weights = ParameterTuple(network.trainable_params())
-        self.optimizer = optimizer
-        self.grad = C.GradOperation('grad', get_by_list=True, sens_param=True)
-        self.sens = sens
-        self.cast = P.Cast()
-
-    def construct(self, feats, label):
-        weights = self.weights
-        loss = self.network(feats, label)
-        sens = P.Fill()(P.DType()(loss), P.Shape()(loss), self.sens)
-        grads = self.grad(self.network, weights)(feats, label, sens)
-        succ = self.optimizer(grads)
-        F.depend(loss, succ)
-        #return F.depend(loss, succ)
-        return loss
