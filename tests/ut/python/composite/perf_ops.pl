@@ -70,50 +70,43 @@ sub perf {
     say $compile;
 }
 
-$resnet = "networks/resnet.py";
-$testnet = "test_net.py";
+$rops = "networks/rops.py";
 
 sub reinit {
-    system("git checkout ${resnet}");
-    system("git checkout ${testnet}");
+    system("git checkout ${rops}");
+}
+
+sub apply_op_type {
+    $op_name = $[0]; # for example : ReduceMean
+    $op_type = $_[1]; # B or W
+    $op_file = $_[2]; # file name which configured `$op_name`
+    $cmd = "sed -i '/^\@ops_selector/N;s/^\@ops_selector\\nclass ${op_name}:/\@ops_selector(\"${op_type}\")\\nclass ${op_name}:/' $op_file"
+    system($str);
+    return $op_name;
 }
 
 sub relu {
-    system("sed -i '/g_relu = P.ReLU()/s/^/#&/' ${resnet}");
-    system("sed -i '/g_relu = ReLU()/s/^#//' ${resnet}");
-    return "ReLU";
+    return apply_op_type("ReLU", "W", $rops);
 }
 
 sub biasadd {
-    system("sed -i '/g_dense = nn.Dense/s/^/#&/' ${resnet}");
-    system("sed -i '/g_dense = Dense/s/^#//' ${resnet}");
-    return "BiasAdd";
+    return apply_op_type("BiasAdd";
 }
 
 sub bn {
-    system("sed -i '/g_bn = nn.BatchNorm2d/s/^/#&/' ${resnet}");
-    system("sed -i '/g_bn = BatchNorm2d/s/^#//' ${resnet}");
-    return "BatchNorm2d";
+    return apply_op_type("BatchNorm2d", "W", $rops);
 }
 
 sub mean {
-    system("sed -i '/g_mean = P.ReduceMean/s/^/#&/' ${resnet}");
-    system("sed -i '/g_mean = Mean/s/^#//' ${resnet}");
-    system("sed -i 's/#x = self.pool\(x\)/x = self.pool\(x\)/' ${resnet}");
-    system("sed -i 's/x = self.pool\(x,/#&/' ${resnet}");
-    return "Mean";
+    return apply_op_type("ReduceMean", "W", $rops);
 }
 
 sub mm {
-    system("sed -i '/g_momentum = nn.Momentum/s/^/#&/' ${testnet}");
-    system("sed -i '/g_momentum = Momentum/s/^#//' ${testnet}");
-    return "Momentum";
+    return apply_op_type("ApplyMomentum", "W", $rops);
 }
 
 sub logits {
-    system("sed -i '/g_softmaxlogits = P.SoftmaxCrossEntropyWithLogits/s/^/#&/' ${testnet}");
-    system("sed -i '/g_softmaxlogits = SoftmaxCrossEntropyWithLogits/s/^#//' ${testnet}");
-    return "SoftmaxCrossEntropyWithLogits";
+    return apply_op_type("SoftmaxCrossEntropyWithLogits", "W", $rops);
 }
 
 # single op

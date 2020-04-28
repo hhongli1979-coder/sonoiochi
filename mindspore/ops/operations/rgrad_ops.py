@@ -18,5 +18,5 @@ from .ops_resolver import ResolveOp
 
 ops_selector = ResolveOp.new_ops_selector("mindspore.ops.operations._grad_ops", "mindspore.ops.operations.comp_math_ops")
 
-@ops_selector
+@ops_selector('W')
 class MaximumGrad: pass
