@@ -128,7 +128,7 @@ class BertCLSModel(nn.Cell):
         self.log_softmax = P.LogSoftmax(axis=-1)
         self.dtype = config.dtype
         self.num_labels = num_labels
-        self.dense = nn.Dense(config.hidden_size, self.num_labels, weight_init=self.weight_init, has_bias=True)
+        self.dense_1 = nn.Dense(config.hidden_size, self.num_labels, weight_init=self.weight_init, has_bias=True).to_float(config.compute_type)
         self.dropout = nn.Dropout(1 - dropout_prob)
 
     def construct(self, input_ids, input_mask, token_type_id):
@@ -136,7 +136,8 @@ class BertCLSModel(nn.Cell):
             self.bert(input_ids, token_type_id, input_mask)
         cls = self.cast(pooled_output, self.dtype)
         cls = self.dropout(cls)
-        logits = self.dense(cls)
+        logits = self.dense_1(cls)
+        logits = self.cast(logits, self.dtype)
         log_probs = self.log_softmax(logits)
         return log_probs
 
@@ -168,9 +169,9 @@ class BertNERModel(nn.Cell):
         seq = self.dropout(sequence_output)
         seq = self.reshape(seq, self.shape)
         logits = self.dense_1(seq)
+        logits = self.cast(logits, self.dtype)
         if self.use_crf:
-            features = self.cast(logits, self.dtype)
-            features = self.reshape(features, self.origin_shape)
+            features = self.reshape(logits, self.origin_shape)
             return features
         else:
             log_probs = self.log_softmax(logits)
