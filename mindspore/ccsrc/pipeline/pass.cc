@@ -162,26 +162,16 @@ OptPassGroupMap GetOptPassesB(const opt::irpass::OptimizeIRPassLib& irpass) {
     irpass.make_ref_eliminate_,
     irpass.get_ref_value_eliminate_,
   });
-  opt::OptPassConfig b_3 = opt::OptPassConfig({
-    irpass.unused_parameter_eliminate_,
-  });
-  opt::OptPassConfig b_4 = opt::OptPassConfig({
-    irpass.incorporate_getitem_from_param_,
-    irpass.unused_output_eliminate_,
-    irpass.addn_eliminate_,
-  });
   OptPassGroupMap map({
     {"b_1", b_1},
     {"b_2", b_2},
-    {"b_3", b_3},
-    {"b_4", b_4},
     {"renormalize", opt::OptPassConfig::Renormalize()},
     {"cse", opt::OptPassConfig(opt::CSE(false))},
   });
   return map;
 }
 
-OptPassGroupMap GetOptPassesComposite(const opt::irpass::OptimizeIRPassLib& irpass) {
+OptPassGroupMap GetOptPassesCompositeA(const opt::irpass::OptimizeIRPassLib& irpass) {
   opt::OptPassConfig interface_fusion = opt::OptPassConfig({
     irpass.mark_interface_fusion_,
   });
@@ -190,6 +180,24 @@ OptPassGroupMap GetOptPassesComposite(const opt::irpass::OptimizeIRPassLib& irpa
     {"interface_fusion", interface_fusion},
     {"renormalize", opt::OptPassConfig::Renormalize()},
     {"cse", opt::OptPassConfig(opt::CSE(false))},
+  });
+  return map;
+}
+
+OptPassGroupMap GetOptPassesCompositeB(const opt::irpass::OptimizeIRPassLib& irpass) {
+  opt::OptPassConfig elim_1 = opt::OptPassConfig({
+    irpass.addn_eliminate_,
+    // TODO(WangChengke): we should write this pass another way to avoid renormalize.
+    irpass.incorporate_getitem_from_param_,
+  });
+  opt::OptPassConfig elim_2 = opt::OptPassConfig({
+    irpass.unused_parameter_eliminate_,
+    irpass.unused_output_eliminate_,
+  });
+  OptPassGroupMap map({
+    {"elim_1", elim_1},
+    {"renormalize", opt::OptPassConfig::Renormalize()},
+    {"elim_2", elim_2},
   });
   return map;
 }
@@ -227,7 +235,10 @@ void InitOpt(const ResourcePtr& res) {
     opt::irpass::OptimizeIRPassLib irpass;
     g_pass_opts["opt_a"] = Optimizer::MakeOptimizer("opt_a", res, GetOptPassesA(irpass));
     g_pass_opts["opt_b"] = Optimizer::MakeOptimizer("opt_b", res, GetOptPassesB(irpass));
-    g_pass_opts["opt_composite"] = Optimizer::MakeOptimizer("opt_composite", res, GetOptPassesComposite(irpass), true);
+    g_pass_opts["opt_composite_a"] =
+      Optimizer::MakeOptimizer("opt_composite_a", res, GetOptPassesCompositeA(irpass), true);
+    g_pass_opts["opt_composite_b"] =
+      Optimizer::MakeOptimizer("opt_composite_b", res, GetOptPassesCompositeB(irpass), false);
     g_pass_opts["renormal"] = Optimizer::MakeOptimizer("renormal", res, GetOptPassesC(irpass));
     g_pass_opts["opt_control"] = Optimizer::MakeOptimizer("opt_control", res, GetControlPhases(irpass));
     g_pass_opts["opt_prepare"] = Optimizer::MakeOptimizer("opt_prepare", res, GetPreparePhases(irpass));
@@ -261,7 +272,8 @@ bool OptPassGroup(const ResourcePtr& res, const std::string& name) {
 
 bool OptPassAGroup(const ResourcePtr& res) { return OptPassGroup(res, "opt_a"); }
 bool OptPassBGroup(const ResourcePtr& res) { return OptPassGroup(res, "opt_b"); }
-bool OptPassCompositeGroup(const ResourcePtr& res) { return OptPassGroup(res, "opt_composite"); }
+bool OptPassCompositeGroupA(const ResourcePtr& res) { return OptPassGroup(res, "opt_composite_a"); }
+bool OptPassCompositeGroupB(const ResourcePtr& res) { return OptPassGroup(res, "opt_composite_b"); }
 bool ControlGroup(const ResourcePtr& res) { return OptPassGroup(res, "opt_control"); }
 bool PrepareGroup(const ResourcePtr& res) { return OptPassGroup(res, "opt_prepare"); }
 
@@ -321,7 +333,8 @@ std::vector<PassItem> kVmPasses = {{"simplify_data_structures", SimplifyDataStru
                                    {"opt_b", OptPassBGroup},
                                    {"add_control_depend", AddControlDependPass},
                                    {"cconv", CconvPass},
-                                   {"opt_composite", OptPassCompositeGroup}};
+                                   {"opt_composite_a", OptPassCompositeGroupA},
+                                   {"opt_composite_b", OptPassCompositeGroupB}};
                                    // {"reduce_split", SPPass},
                                    // {"renormal", OptPassRNGroup},
 
