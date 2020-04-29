@@ -1032,6 +1032,7 @@ void AscendSession::MergeGraphExecOrder() {
   MS_EXCEPTION_IF_NULL(final_graph);
   DumpGraphExeOrder(final_exec_order);
   final_graph->set_execution_order(final_exec_order);
+  SetFinalGraphSummary(final_graph.get());
 }
 
 void AscendSession::InsertAssignToGraph(GraphId graph_id, const AnfNodePtr &from, const AnfNodePtr &to) {
@@ -1166,6 +1167,36 @@ void AscendSession::SyncInitialTenosrToDevice() {
       MS_LOG(EXCEPTION) << "Tensor SyncHostToDevice fail!";
     }
   }
+}
+
+void AscendSession::SetFinalGraphSummary(KernelGraph *final_graph) {
+  MS_EXCEPTION_IF_NULL(final_graph);
+  auto find_summary_node = [&](const KernelGraphPtr child_graph) -> bool {
+    auto ret = child_graph->get_return();
+    MS_EXCEPTION_IF_NULL(ret);
+    auto all_nodes = DeepLinkedGraphSearch(ret);
+    for (auto &n : all_nodes) {
+      if (IsPrimitiveCNode(n, prim::kPrimScalarSummary) || IsPrimitiveCNode(n, prim::kPrimTensorSummary) ||
+          IsPrimitiveCNode(n, prim::kPrimImageSummary) || IsPrimitiveCNode(n, prim::kPrimHistogramSummary)) {
+        InsertDependToGraph(final_graph->graph_id(), n);
+        return true;
+      }
+    }
+    return false;
+  };
+  auto graph_order = GetGraphOrder(final_graph->graph_id());
+  auto &graph_type = GetGraphOrderType(final_graph->graph_id());
+  for (size_t i = 0; i < graph_order.size(); i++) {
+    if (graph_type[i] == BRANCH_END || graph_type[i] == BRANCH_START) {
+      continue;
+    }
+    auto child_graph = GetGraph(graph_order[i]);
+    if (find_summary_node(child_graph)) {
+      MS_LOG(INFO) << "Get summary node from graph:" << child_graph->graph_id();
+      break;
+    }
+  }
+  MS_LOG(INFO) << "No summary node exist in any child graph";
 }
 }  // namespace session
 }  // namespace mindspore
