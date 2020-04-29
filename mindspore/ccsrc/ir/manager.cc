@@ -588,7 +588,6 @@ bool FuncGraphTransaction::Replace(const AnfNodePtr &old_node, const AnfNodePtr 
   for (auto &node : users) {
     SetEdge(node.first, node.second, new_node);
   }
-
   return true;
 }
 
@@ -1058,52 +1057,66 @@ void FVTotalComputer::RealRecompute() {
 void FuncGraphsUsedTotalComputer::RealRecompute(FuncGraphPtr fg) {
   MS_EXCEPTION_IF_NULL(manager_);
   auto &used = this->manager_->func_graphs_used();
-  std::vector<FuncGraphPtr> todo;
-  std::vector<FuncGraphPtr> todo_new;
+  std::vector<FuncGraphPtr> fg_queue;
 
-  todo.push_back(fg);
-  while (!todo.empty()) {
-    todo_new.clear();
-    for (auto &gt : todo) {
+  bool recursive = false;
+  // Simulate as queue.
+  size_t front = 0;
+  size_t back = 1;
+  fg_queue.emplace_back(fg);
+  while (front != back) {
+    size_t prev_back = back;
+    for (; front < prev_back; front++) {
+      auto &gt = fg_queue[front];
       for (auto &item : used[gt]) {
         auto used_fg = item.first;
         if (used_fg == fg) {
           func_graph_used_total_analysis_[fg].add(used_fg);
+          recursive = true;
           continue;
         }
         if (func_graph_used_total_analysis_[fg].count(used_fg) == 0) {
-          todo_new.push_back(used_fg);
+          fg_queue.emplace_back(used_fg);
+          back++;
         }
         MS_LOG(DEBUG) << fg->ToString() << " add func graph " << used_fg->ToString();
         func_graph_used_total_analysis_[fg].add(used_fg);
       }
     }
-    todo = todo_new;
   }
+
+  // For we've already checked the whole used graphs of current graph,
+  // we can set recursive flag here and use it directly later.
+  fg->set_recursive(recursive);
+  fg->set_recursive_valid(true);
 }
 
 bool CheckRecursive(const FuncGraphManager *const manager, const FuncGraphPtr &fg) {
   MS_EXCEPTION_IF_NULL(manager);
   auto &used = manager->func_graphs_used();
-  std::vector<FuncGraphPtr> todo;
-  std::vector<FuncGraphPtr> todo_new;
-  todo.push_back(fg);
+  std::vector<FuncGraphPtr> fg_queue;
+
+  // Simulate as queue.
+  size_t front = 0;
+  size_t back = 1;
+  fg_queue.emplace_back(fg);
   FuncGraphSet used_total;
-  while (!todo.empty()) {
-    todo_new.clear();
-    for (auto &gt : todo) {
+  while (front != back) {
+    size_t prev_back = back;
+    for (; front < prev_back; front++) {
+      auto &gt = fg_queue[front];
       for (auto &item : used[gt]) {
-        auto used_g = item.first;
-        if (used_g == fg) {
+        auto used_fg = item.first;
+        if (used_fg == fg) {
           return true;
         }
-        if (used_total.count(used_g) == 0) {
-          todo_new.push_back(used_g);
+        if (used_total.count(used_fg) == 0) {
+          fg_queue.emplace_back(used_fg);
+          back++;
         }
-        used_total.add(used_g);
+        used_total.add(used_fg);
       }
     }
-    todo = todo_new;
   }
   return false;
 }

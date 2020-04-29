@@ -53,6 +53,8 @@ FuncGraph::FuncGraph()
       kwonlyargs_count_(0),
       hyper_param_count_(0),
       is_generated_(false),
+      is_recursive_(false),
+      is_recursive_valid_(false),
       return_(nullptr),
       manager_(std::weak_ptr<FuncGraphManager>()) {
   debug_info_ = std::make_shared<GraphDebugInfo>();
@@ -303,7 +305,13 @@ const FuncGraphSet &FuncGraph::scope() {
 bool FuncGraph::recursive() {
   auto mng = manager_.lock();
   MS_EXCEPTION_IF_NULL(mng);
-  return mng->recursive(shared_from_base<FuncGraph>());
+  if (is_recursive_valid()) {
+    return is_recursive();
+  }
+  bool recursive = mng->recursive(shared_from_base<FuncGraph>());
+  set_recursive(recursive);
+  set_recursive_valid(true);
+  return recursive;
 }
 
 std::shared_ptr<std::list<FuncGraphPtr>> FuncGraph::recursive_graphs() {
