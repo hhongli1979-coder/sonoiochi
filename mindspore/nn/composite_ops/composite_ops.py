@@ -499,7 +499,75 @@ class LayerNorm(Composite):
             res = self.add(scale_mul, input_beta)
 
         return res, mean, variance
+    def bprop(self, input_x, input_gamma, input_beta, out, dout):
+        input_mean = out[1]
+        input_variance = out[2]
+        input_dy = dout[0]
+        shape_x = P.Shape()(input_x)
+        shape_gamma = P.Shape()(input_gamma)
+        shape_mean = P.Shape()(input_mean)
+        params_axis = []
 
+        if len(shape_x) != len(shape_gamma):
+            sub = len(shape_x) - len(shape_gamma)
+            for i in range(sub):
+                params_axis.append(i)
+
+        reduce_axis = []
+        flag = -1
+        min_l = 0
+        if len(shape_x) > len(shape_mean):
+            min_l = len(shape_x)
+        else:
+            min_l = len(shape_mean)
+        for i in range(min_l):
+            if (shape_x[i] != shape_mean[i]) and (flag == -1):
+                flag = i
+        if flag != -1:
+            for i in range(flag, len(shape_x)):
+                reduce_axis.append(i)
+        else:
+            reduce_axis.append(len(shape_x) - 1)
+        mean_num = 1
+        for i in reduce_axis:
+            mean_num *= shape_x[i]
+        pd_beta = self.sum_keep_dims(input_dy, params_axis)
+        pd_xl = input_gamma * input_dy
+        EPSLON = 1e-12
+        var_elta = input_variance + EPSLON
+        var_elta_log = self.log(var_elta)
+        var_elta_mul = var_elta_log * -0.5
+        var_elta_2 = P.Exp()(var_elta_mul)
+        pdvar1_mul = var_elta_2 * var_elta_2
+        pd_var_1 = pdvar1_mul * var_elta_2
+        sub_x_mean = input_x - input_mean
+        pdvar_mul1 = pd_xl * sub_x_mean
+        pdvar_sum = self.sum_keep_dims(pdvar_mul1, reduce_axis)
+        pdvar_mul3 = pdvar_sum * pd_var_1
+        pd_var = pdvar_mul3 * -0.5
+        pdmean1_sum = self.sum_keep_dims(pd_xl, reduce_axis)
+        pdmean1_mul = pdmean1_sum * var_elta_2
+        pd_mean_1 = pdmean1_mul * -1.0
+        pdmean2_mul1 = sub_x_mean * -2.0
+        pdmean2_sum = self.sum_keep_dims(pdmean2_mul1, reduce_axis)
+        pdmean2_mul3 = pdmean2_sum * (1 / mean_num)
+        pd_mean_2 = pd_var * pdmean2_mul3
+        pd_mean = pd_mean_2 + pd_mean_1
+        var_elta_2_cast = var_elta_2
+        pd_x_1 = var_elta_2_cast * pd_xl
+        pdx2_board = pd_var
+        pdx2_mul = pdx2_broad * sub_x_mean
+        pd_x_2 = pdx2_mul * (2*(1 / mean_num))
+        pd_x_3 = pd_mean * (1 / mean_num)
+        pdx_broad = pd_x_3
+        pdx_add = pd_x_1 + pd_x_2
+        pd_x_ub = pdx_add + pdx_broad
+        pd_x = pd_x_ub
+        xl_mul = var_elta_2_cast * sub_x_mean
+        pdga_mul = input_dy * xl_mul
+        pd_gamma_ub = self.sum_keep_dims(pdga_mul, params_axis)
+        pd_gamma = pd_gamma_ub
+        return pd_x, pd_gamma, pd_beta
 class LogSoftmax(Composite):
     def __init__(self, axis=-1):
         super(LogSoftmax, self).__init__()
@@ -591,3 +659,53 @@ class Gelu(Composite):
 
         res = left_mul * right_mul
         return res
+    def bprop(x, out, dout):
+        input_dy = dout
+        input_x = x
+        input_y = out
+        data_x = input_x
+        CSVALUE_5 = 0.3989422804
+        var1 = CSVALUE_5
+        data_x_sqr = data_x * data_x
+        CSVALUE_4 = 0.0535161122
+        data_x_sqr_vmul = data_x_sqr * CSVALUE_4
+        data_x_sqr_vmul_add1 = data_x_sqr_vmul + val1
+        result2 = data_x_sqr_vmul_add1
+        val1 = 1.0
+        datax_pow = data_x * data_x
+        datax_pow1 = datax_pow * data_x
+        CSVALUE = 0.044715
+        datax_muls_c = datax_pow1 * CSVALUE
+        datax_addx = datax_muls_c + data_x
+        SQURT = 0.7978846
+        datax_muls_s = datax_addx * SQURT
+        math_four = datax_muls_s
+        input_abs = P.Abs()(input_x)
+        power_val = input_abs * (-2.0)
+        exp_val = P.Exp()(power_val)
+        up_val_tmp = exp_val * input_x
+        up_val = input_x -up_val_tmp
+        MIN_FP32 = 1.0
+        for i in range(126):
+            MIN_FP32 /= 2.0
+        input_x_tmp = input_abs + MIN_FP32
+        down_val_tmp = exp_val + 1.0
+        down_val = down_val_tmp * input_x_tmp
+        res = up_val / down_val
+        tanh_math_four = res
+        tanh_math_four_squ = tanh_math_four * tanh_math_four
+        val3 = -1.0
+        math_four_squ_n = tanh_math_four_squ * val3
+        add_compute = math_four_squ_n + val1
+        result3 = add_compute * data_x
+        tanh_math_four_result = tanh_math_four
+        mul_result2_3 = result2 * result3
+        mul_compute_1 = tanh_math_four_result + 1
+        mul_compute_2 = mul_compute_1 * 0.5
+        res_grad = mul_compute_2 + mul_result2_3
+        result5 = res_grad
+        result_temp1 = result5 * input_dy
+        input_y_temp_1 = input_y * 0
+        result = result_temp1 + input_y_temp_1
+        return result,
+        
