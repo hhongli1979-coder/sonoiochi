@@ -58,7 +58,7 @@ using ROW_GROUPS =
 using ROW_GROUP_BRIEF =
   std::tuple<MSRStatus, std::string, int, uint64_t, std::vector<std::vector<uint64_t>>, std::vector<json>>;
 using TASK_RETURN_CONTENT = std::pair<MSRStatus, std::vector<std::tuple<std::vector<uint8_t>, json>>>;
-const int kNumBatchInMap = 1000;  // iterator buffer size in row-reader mode
+const int kNumBatchInMap = 64;    // iterator buffer size in row-reader mode
 const int kNumPageInBuffer = 16;  // page buffer size in block-reader mode
 
 class ShardReader {
@@ -275,9 +275,6 @@ class ShardReader {
 
   /// \brief read one row by one task
   TASK_RETURN_CONTENT ConsumerOneTask(int task_id, uint32_t consumer_id);
-
-  /// \brief get all the column names by schema
-  vector<std::string> GetAllColumns();
 
   /// \brief get one row from buffer in block-reader mode
   std::shared_ptr<std::vector<std::tuple<std::vector<uint8_t>, json>>> GetRowFromBuffer(int bufId, int rowId);
