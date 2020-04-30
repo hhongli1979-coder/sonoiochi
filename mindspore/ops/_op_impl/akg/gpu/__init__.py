@@ -23,3 +23,6 @@ from .relu6_grad import _relu6_grad_akg
 from .squeeze import _squeeze_akg
 from .squeeze_grad import _squeeze_grad_akg
 from .tile import _tile_akg
+from .greater import _greater_akg
+from .minimum import _minimum_akg
+from .maximum import _maximum_akg

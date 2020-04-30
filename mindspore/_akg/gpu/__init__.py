@@ -30,3 +30,6 @@ from .hsigmoid import Hsigmoid, gpu_schedule_Hsigmoid
 from .hsigmoid_grad import HsigmoidGrad, gpu_schedule_HsigmoidGrad
 from .hswish import Hswish, gpu_schedule_Hswish
 from .hswish_grad import HswishGrad, gpu_schedule_HswishGrad
+from .greater import Greater, gpu_schedule_Greater
+from .minimum import Minimum, gpu_schedule_Minimum
+from .maximum import Maximum, gpu_schedule_Maximum
