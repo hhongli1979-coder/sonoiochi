@@ -13,13 +13,12 @@
 # limitations under the License.
 # ============================================================================
 
-import numpy as np
 import pytest
-from mindspore import Tensor
-from mindspore.ops import operations as P
-import mindspore.nn as nn
-from mindspore.common.api import ms_function
+import numpy as np
 import mindspore.context as context
+import mindspore.nn as nn
+from mindspore import Tensor, ms_function
+from mindspore.ops import operations as P
 
 context.set_context(device_target='GPU')
 
@@ -38,7 +37,7 @@ class Net(nn.Cell):
 def np_result(d_batch_mean, d_batch_std, x, batch_mean, batch_std):
     n = x.shape[0] * x.shape[2] * x.shape[3]
     dx = d_batch_mean.reshape(1, -1, 1, 1) / n + d_batch_std.reshape(1, -1, 1, 1) * (
-            x - batch_mean.reshape(1, -1, 1, 1)) / batch_std.reshape(1, -1, 1, 1) / n
+        x - batch_mean.reshape(1, -1, 1, 1)) / batch_std.reshape(1, -1, 1, 1) / n
     return dx
 
 

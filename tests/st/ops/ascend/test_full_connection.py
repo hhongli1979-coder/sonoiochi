@@ -12,29 +12,30 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-from mindspore import Tensor
-from mindspore.ops import operations as P
-import mindspore.nn as nn
-from mindspore.common.api import ms_function
 import numpy as np
 import mindspore.context as context
+import mindspore.nn as nn
+from mindspore import Tensor, ms_function
+from mindspore.ops import operations as P
 
 context.set_context(device_target="Ascend")
+
 
 class Net(nn.Cell):
     def __init__(self):
         super(Net, self).__init__()
-        self.matmul = P.MatMul(transpose_b=True)
+        self.mat_mul = P.MatMul(transpose_b=True)
         self.bias_add = P.BiasAdd()
 
     @ms_function
     def construct(self, x, w, b):
-        return self.bias_add(self.matmul(x, w), b)
+        return self.bias_add(self.mat_mul(x, w), b)
 
-# def test_net():
-#     x = np.random.randn(32, 2048).astype(np.float16)
-#     w = np.random.randn(1001, 2048).astype(np.float16)
-#     b = np.random.randn(1001).astype(np.float16)
-#     FullConnection = Net()
-#     output = FullConnection(Tensor(x), Tensor(w), Tensor(b))
-#     print(output.asnumpy())
+
+def test_net():
+    x = np.random.randn(32, 2048).astype(np.float16)
+    w = np.random.randn(1001, 2048).astype(np.float16)
+    b = np.random.randn(1001).astype(np.float16)
+    fc = Net()
+    output = fc(Tensor(x), Tensor(w), Tensor(b))
+    print(output.asnumpy())

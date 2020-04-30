@@ -15,16 +15,19 @@
 
 import pytest
 import numpy as np
+import mindspore.context as context
 import mindspore.nn as nn
-from mindspore.nn.optim import Momentum
+from mindspore import Tensor
 from mindspore.ops import operations as P
 from mindspore.nn import TrainOneStepCell, WithLossCell
 from mindspore.nn import Dense
-from mindspore import Tensor
+from mindspore.nn.optim import Momentum
 from mindspore.common.initializer import initializer
-import mindspore.context as context
+
 
 context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+
+
 class NetMomentum(nn.Cell):
     def __init__(self):
         super(NetMomentum, self).__init__()
@@ -37,6 +40,7 @@ class NetMomentum(nn.Cell):
         output = self.reshape(input_x, (self.batch_size, -1))
         output = self.fc1(output)
         return output
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training

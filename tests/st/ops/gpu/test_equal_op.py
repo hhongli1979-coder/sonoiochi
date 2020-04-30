@@ -14,14 +14,14 @@
 # ============================================================================
 
 import pytest
-from mindspore.ops import operations as P
-from mindspore.nn import Cell
-from mindspore.common.tensor import Tensor
-import mindspore.context as context
 import numpy as np
+import mindspore.context as context
+import mindspore.nn as nn
+from mindspore import Tensor
+from mindspore.ops import operations as P
 
 
-class NetEqual(Cell):
+class NetEqual(nn.Cell):
     def __init__(self):
         super(NetEqual, self).__init__()
         self.Equal = P.Equal()

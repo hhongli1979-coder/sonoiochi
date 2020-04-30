@@ -12,13 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-from mindspore import Tensor
-from mindspore.ops import operations as P
-import mindspore.nn as nn
 import numpy as np
 import mindspore.context as context
-context.set_context(mode=context.GRAPH_MODE,
-                    device_target="Ascend")
+import mindspore.nn as nn
+from mindspore import Tensor
+from mindspore.ops import operations as P
+
+context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 
 
 class Net(nn.Cell):
@@ -32,13 +32,10 @@ class Net(nn.Cell):
         return self.mask(shape_x, y)
 
 
-x = np.ones([2, 4, 2, 2]).astype(np.int32)
-y = np.array([1.0]).astype(np.float32)
-
-
 def test_net():
+    x = np.ones([2, 4, 2, 2]).astype(np.int32)
+    y = np.array([1.0]).astype(np.float32)
     mask = Net()
-    tx, ty = Tensor(x), Tensor(y)
-    output = mask(tx, ty)
-    print(output.asnumpy())
+    output = mask(Tensor(x), Tensor(y))
+
     assert ([255, 255, 255, 255] == output.asnumpy()).all()

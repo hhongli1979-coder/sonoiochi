@@ -15,10 +15,10 @@
 
 import pytest
 import numpy as np
-from mindspore import Tensor
-from mindspore.ops import operations as P
 import mindspore.nn as nn
 import mindspore.context as context
+from mindspore import Tensor
+from mindspore.ops import operations as P
 from mindspore.ops.composite import GradOperation
 from mindspore.common.parameter import ParameterTuple
 from mindspore.ops import composite as C

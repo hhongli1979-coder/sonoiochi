@@ -15,15 +15,17 @@
 
 import pytest
 import numpy as np
+import mindspore.context as context
 import mindspore.nn as nn
-from mindspore.nn.optim import Momentum
+from mindspore import Tensor
 from mindspore.ops import operations as P
 from mindspore.nn import TrainOneStepCell, WithLossCell
 from mindspore.nn import Dense
-from mindspore import Tensor
-import mindspore.context as context
+from mindspore.nn.optim import Momentum
+
 
 context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+
 
 class MomentumNet(nn.Cell):
     def __init__(self):
@@ -39,6 +41,7 @@ class MomentumNet(nn.Cell):
         output = self.fc1(output)
         return output
 
+
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -46,7 +49,7 @@ def test_momentum():
     epoch = 13
     net = MomentumNet()
     learning_rate = 0.1
-    momentum = 0.9 
+    momentum = 0.9
 
     optimizer = Momentum(filter(lambda x: x.requires_grad, net.get_parameters()), learning_rate, momentum)
     criterion = nn.SoftmaxCrossEntropyWithLogits(is_grad=False, sparse=True)
@@ -59,8 +62,7 @@ def test_momentum():
         label = Tensor(np.array([0]).astype(np.int32))
         loss = train_network(data, label)
         losses.append(loss)
-    
-    print("================================")
+
     print(losses)
     """
     expect output:

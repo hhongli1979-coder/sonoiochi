@@ -15,15 +15,15 @@
 
 import pytest
 import numpy as np
-from mindspore import Tensor
+import mindspore.context as context
+import mindspore.nn as nn
+from mindspore import Tensor, ms_function
 from mindspore.ops import operations as P
-from mindspore.common.api import ms_function
 from mindspore.common.initializer import initializer
 from mindspore.common.parameter import Parameter
-import mindspore.nn as nn
-import mindspore.context as context
 
 context.set_context(device_target='GPU')
+
 
 class Transpose(nn.Cell):
     def __init__(self):
