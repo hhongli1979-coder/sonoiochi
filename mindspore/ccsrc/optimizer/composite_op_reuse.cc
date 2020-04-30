@@ -112,6 +112,7 @@ bool CompositeReuse::DoReplace(const FuncGraphManagerPtr manager) {
 
           // Find reusable fg
           new_fg = cfg;
+          break;
         }
 
         if (new_fg) {
