@@ -14,12 +14,12 @@ from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.common.initializer import initializer
 from mindspore._checkparam import ParamValidator as validator
 from mindspore._checkparam import Rel
-from mindspore.nn.composite_ops import BiasAdd
-from mindspore.nn.composite_ops import ApplyMomentum
 from mindspore.nn.composite_ops import FusedBatchNorm
 from mindspore.nn.composite_ops import BNTrainingUpdate, BNTrainingUpdateX, BNTrainingUpdateSum, BNTrainingUpdateGrad
 from mindspore.nn.composite_ops import BNTrainingReduceGrad
 from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
+from . import rops as RO
+
 
 class FusedBatchNorm_4(Cell):
     def __init__(self):
@@ -205,8 +205,7 @@ class Dense(Cell):
         self.bias = Parameter(initializer(bias_init, [out_channels]), name="bias")
 
         self.matmul = P.MatMul(transpose_b=True)
-        # self.bias_add = P.BiasAdd()
-        self.bias_add = BiasAdd()
+        self.bias_add = RO.BiasAdd()
 
         # self.activation = get_activation(activation)
         self.activation = None
@@ -269,7 +268,7 @@ class BatchNorm2d(Cell):
             beta_init, num_features), name="beta", requires_grad=affine)
 
         self.momentum = momentum
-        self.bn_train = FusedBatchNorm(mode=1,
+        self.bn_train = RO.FusedBatchNorm(mode=1,
                                        epsilon=self.eps,
                                        momentum=self.momentum)
         self.bn_infer = P.BatchNorm(is_training=False, epsilon=self.eps)
@@ -279,7 +278,7 @@ class BatchNorm2d(Cell):
 
     def construct(self, x):
         if self.training and self.use_batch_statistics:
-            y = self.bn_train(x,
+            y, _, _ = self.bn_train(x,
                               self.gamma,
                               self.beta,
                               self.moving_mean,
@@ -377,7 +376,7 @@ class Momentum(Optimizer):
         self.moments = self.params.clone(prefix="moments", init='zeros')
         self.decay_tf = tuple(decay_filter(x) for x in self.parameters)
         self.hyper_map = C.HyperMap()
-        self.opt = ApplyMomentum(learning_rate, momentum)
+        self.opt = RO.ApplyMomentum(learning_rate, momentum)
         self.weight_decay = weight_decay * loss_scale
         self.reciprocal_scale = 1.0 / loss_scale
         self.one = Tensor(1, mstype.int32)

@@ -20,21 +20,15 @@ from mindspore.common.initializer import initializer
 from mindspore.common import dtype as mstype
 from .basic import BatchNorm2d, BatchNorm2d_2
 from .basic import Dense
-from mindspore.nn.composite_ops import ReLU
-from mindspore.nn.composite_ops import Mean
+from . import rops as RO
 
-g_relu = P.ReLU()
-#g_relu = ReLU()
+g_relu = RO.ReLU()
 
-g_dense = nn.Dense
-#g_dense = Dense
+g_dense = Dense
 
-g_bn = nn.BatchNorm2d
-#g_bn = BatchNorm2d
-#g_bn = BatchNorm2d_2 # divided bn
+g_bn = BatchNorm2d
 
-g_mean = P.ReduceMean(keep_dims=True)
-#g_mean = Mean((2, 3), keep_dims=True)
+g_mean = RO.ReduceMean(keep_dims=True)
 
 def weight_variable(shape):
     return initializer('XavierUniform', shape=shape, dtype=mstype.float32)
@@ -306,7 +300,6 @@ class ResNet(nn.Cell):
         x = self.layer3(x)
         x = self.layer4(x)
 
-        #x = self.pool(x)
         x = self.pool(x, (2, 3))
         x = self.squeeze(x)
         x = self.fc(x)

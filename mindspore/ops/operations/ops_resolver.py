@@ -15,6 +15,7 @@
 
 import importlib
 import os
+import inspect
 
 class ResolveOp:
     """
@@ -22,8 +23,10 @@ class ResolveOp:
     When CALLED on an instance of this class, resolve the parameter to the corresponding white block op or black block op.
 
     example:
-    def ops_selector(cls):
-          return ResolveOp(cls, "black.ops.packagename", "white.ops.packagename")
+    ops_selector = ResolveOp.new_ops_selector("black.ops.packagename", "white.ops.packagename")
+    
+    @ops_selector
+    class ReduceMean: pass
     """
     WHITE_BLOCK = "W"
     BLACK_BLOCK = "B"
@@ -32,11 +35,12 @@ class ResolveOp:
     ENV_STR = "OP_TYPE"
 
     """
-    We have three ways to control the op type:
+    We have 4 ways to control the op type:
         (1). call the real op with a parameter `op_type='B'` or `op_type='W'`
         (2). with the second parameter passed to the constructor of this class, like `ResolveOp(xx, 'B', xx, xx) or ResolveOp(xx, 'W', xx, xx)`
         (3). with the environment variable OP_TYPE=B or OP_TYPE=W
-    the order of highest priority to lowest priority is (1), (2), (3)
+        (4). default op_type is "B"
+    the order of highest priority to lowest priority is (1), (2), (3), (4)
     """
     def __init__(self, op, config_optype, black_block_pkg, white_block_pkg):
         self.op_name = op.__name__
@@ -50,17 +54,17 @@ class ResolveOp:
         elif self.config_optype is not None:
             _op_type = self.config_optype
         else:
-            _op_type = os.getenv(ResolveOp.ENV_STR, DEFAULT_OP_TYPE)
+            _op_type = os.getenv(ResolveOp.ENV_STR, ResolveOp.DEFAULT_OP_TYPE)
         kwargs.pop(ResolveOp.KW_STR, None)
-        if _op_type = ResolveOp.WHITE_BLOCK:
+        if _op_type == ResolveOp.WHITE_BLOCK:
             pkg = self.white_block_pkg
         else:
             pkg = self.black_block_pkg
         op = getattr(importlib.import_module(pkg, __package__), self.op_name)
         return op(*args, **kwargs)
 
-    @static_method
-    def new_ops_selector(cls, black_block_pkg, white_block_pkg)
+    @staticmethod
+    def new_ops_selector(black_block_pkg, white_block_pkg):
         
         def ops_selector(cls_or_optype):
 

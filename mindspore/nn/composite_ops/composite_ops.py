@@ -385,25 +385,19 @@ class FusedBatchNorm(Composite):
         outs = P.InplaceAssign()(moving_variance, _moving_variance, outs)
         return outs
 
-class Mean(Composite):
-    def __init__(self,
-                 axis,
-                 keep_dims=True):
-        super(Mean, self).__init__()
-        validator.check_type('axis', axis, [int, tuple, list])
-        if isinstance(axis, int):
-            axis = list(axis)
-        self.axis = axis
+class ReduceMean(Composite):
+    def __init__(self, keep_dims=True):
+        super(ReduceMean, self).__init__()
         self.keep_dims = validator.check_type('keep_dims', keep_dims, [bool])
         self.sum = P.ReduceSum(self.keep_dims)
 
-    def construct(self, x):
+    def construct(self, x, axis):
         shape = P.Shape()(x)
         value_num = 1
-        for i in self.axis:
+        for i in axis:
             value_num *= shape[i]
 
-        data_sum = self.sum(x, self.axis)
+        data_sum = self.sum(x, axis)
         avg = 1.0 / P.Fill()(P.DType()(x), (1, ), value_num)
         res = data_sum * avg
         return res

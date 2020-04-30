@@ -18,7 +18,7 @@ import inspect
 
 from mindspore.ops.operations.ops_resolver import ResolveOp
 
-ops_selector = ResolveOp.new_ops_selector("mindspore.ops.operations", "networks.composite_ops")
+ops_selector = ResolveOp.new_ops_selector("mindspore.ops.operations", "mindspore.nn.composite_ops")
 
 @ops_selector
 class ReLU: pass
@@ -32,7 +32,7 @@ class BiasAdd: pass
 @ops_selector
 class FusedBatchNorm: pass
 
-@ops_selector
+@ops_selector('W')
 class ApplyMomentum: pass
 
 @ops_selector

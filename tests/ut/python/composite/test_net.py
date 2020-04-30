@@ -34,15 +34,14 @@ from mindspore.nn.composite_ops import SoftmaxCrossEntropyWithLogits
 import time
 from mindspore.train.callback import Callback
 import random
+from networks import rops as RO
 random.seed(1)
 np.random.seed(1)
 ds.config.set_seed(1)
 
-g_momentum = nn.Momentum
-#g_momentum = Momentum
+g_momentum = Momentum
 
-g_softmaxlogits = P.SoftmaxCrossEntropyWithLogits()
-#g_softmaxlogits = SoftmaxCrossEntropyWithLogits()
+g_softmaxlogits = RO.SoftmaxCrossEntropyWithLogits()
 
 import argparse
 parser = argparse.ArgumentParser(description='Image classification')
@@ -141,7 +140,7 @@ class CrossEntropyLoss(nn.Cell):
     def __init__(self):
         super(CrossEntropyLoss, self).__init__()
         self.cross_entropy = g_softmaxlogits
-        self.mean = P.ReduceMean()
+        self.mean = RO.ReduceMean()
         self.one_hot = P.OneHot()
         self.one = Tensor(1.0, mstype.float32)
         self.zero = Tensor(0.0, mstype.float32)

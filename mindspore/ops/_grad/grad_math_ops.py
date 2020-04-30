@@ -25,6 +25,7 @@ from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..functional import broadcast_gradient_args, reduced_shape, tuple_div
 from .grad_base import bprop_getters
 from ..primitive import constexpr
+from mindspore.ops.operations import rgrad_ops as RG
 
 
 shape_op = P.Shape()
@@ -377,8 +378,7 @@ def get_bprop_minimum(self):
 def get_bprop_maximum(self):
     """Grad definition for `Maximum` operation."""
     # TODO(WangChengke): replace composite op
-    input_grad = G.MaximumGrad()
-    # input_grad = CO.MaximumGrad()
+    input_grad = RG.MaximumGrad()
 
     def bprop(x, y, out, dout):
         dx, dy = input_grad(x, y, dout)
