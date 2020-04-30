@@ -24,19 +24,14 @@ from mindspore.common.parameter import Parameter
 
 context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
 
-class NetSoftmaxWithCrossEntropy(nn.Cell):
-    def __init__( self):
-        super(NetSoftmaxWithCrossEntropy, self).__init__()
-        logits = Tensor(np.array([[1,1,10],
-                                  [1,10,1],
-                                  [10,1,1]]).astype(np.float32))
-        self.logits = Parameter(initializer(logits, logits.shape()), name ='logits')
-        labels = Tensor(np.array([2,1,0]).astype(np.int32))
-        self.labels = Parameter(initializer(labels, labels.shape()), name ='labels')
-        self.SoftmaxWithCrossEntropy = P.SparseSoftmaxCrossEntropyWithLogits(True)
 
-    def construct(self):
-        return self.SoftmaxWithCrossEntropy(self.logits, self.labels)
+class NetSoftmaxWithCrossEntropy(nn.Cell):
+    def __init__(self):
+        super(NetSoftmaxWithCrossEntropy, self).__init__()
+        self.SoftmaxWithCrossEntropy = P.SoftmaxCrossEntropyWithLogits()
+
+    def construct(self, logits, labels):
+        return self.SoftmaxWithCrossEntropy(logits, labels)
 
 
 @pytest.mark.level0
@@ -44,13 +39,25 @@ class NetSoftmaxWithCrossEntropy(nn.Cell):
 @pytest.mark.env_onecard
 def test_net():
     SoftmaxWithCrossEntropy = NetSoftmaxWithCrossEntropy()
-    output = SoftmaxWithCrossEntropy()
-    expect = np.array([[ 4.1126452e-05,  4.1126452e-05, -8.2234539e-05],
-                       [ 4.1126452e-05, -8.2234539e-05,  4.1126452e-05],
-                       [-8.2234539e-05,  4.1126452e-05,  4.1126452e-05]]).astype(np.float32)
-    print(output)
-    error = np.ones(shape=[3, 3]) * 1.0e-6
-    diff = output.asnumpy() - expect
-    print(diff)
-    assert np.all(diff < error)
-    assert np.all(-diff < error)
+    logits = Tensor(np.array([[1, 1, 10],
+                              [1, 10, 1],
+                              [10, 1, 1]]).astype(np.float32))
+    labels = Tensor(np.array([[0, 0, 1], [0, 1, 0], [1, 0, 0]]).astype(np.float32))
+    expect0 = np.array([0.00024673, 0.00024673, 0.00024673]).astype(np.float32)
+    expect1 = np.array([[4.1126452e-05, 4.1126452e-05, -8.2234539e-05],
+                        [4.1126452e-05, -8.2234539e-05, 4.1126452e-05],
+                        [-8.2234539e-05, 4.1126452e-05, 4.1126452e-05]]).astype(np.float32)
+    output = SoftmaxWithCrossEntropy(logits, labels)
+
+    print(output[0])
+    print(output[1])
+    error = 1.0e-6
+    diff0 = output[0].asnumpy() - expect0
+    print(diff0)
+    assert np.all(abs(diff0) < error)
+    print(diff1)
+    diff1 = output[1].asnumpy() - expect1
+    assert np.all(abs(diff1) < error)
+
+
+test_net()
