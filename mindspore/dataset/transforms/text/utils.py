@@ -14,7 +14,9 @@
 """
 Some basic function for nlp
 """
+from enum import IntEnum
 import numpy as np
+
 
 def as_text(array, encoding='utf8'):
     """
@@ -31,5 +33,13 @@ def as_text(array, encoding='utf8'):
     if not isinstance(array, np.ndarray):
         raise ValueError('input should be a numpy array')
 
-    byte_array = bytearray(list(array))
-    return byte_array.decode(encoding)
+    def decode(x):
+        return x.decode(encoding)
+    decode = np.vectorize(decode)
+    return decode(array)
+
+
+class JiebaMode(IntEnum):
+    MIX = 0
+    MP = 1
+    HMM = 2
