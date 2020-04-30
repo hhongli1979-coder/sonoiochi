@@ -51,7 +51,8 @@ bool CompositeReuse::CompareNode(const AnfNodePtr a, const AnfNodePtr b) {
 
 bool CompositeReuse::DoReplace(const FuncGraphManagerPtr manager) {
   bool changed = false;
-  for (FuncGraphPtr fg : manager->func_graphs()) {
+  auto fgs = manager->func_graphs();
+  for (FuncGraphPtr &fg : fgs) {
     if (!fg->has_flag(FUNC_GRAPH_FLAG_COMPOSITE)) {
       continue;
     }
@@ -117,10 +118,19 @@ bool CompositeReuse::DoReplace(const FuncGraphManagerPtr manager) {
 
         if (new_fg) {
           // Replace current fg with existing fg
-          for (auto &iter : fg->func_graph_user_cnodes()) {
+          auto users = fg->func_graph_user_cnodes();
+           for (auto &iter : users) {
             auto cnode = iter.first->cast<CNodePtr>();
-            cnode->set_input(0, NewValueNode(new_fg));
-            manager->Replace(iter.first, cnode);
+            auto new_input = cnode->inputs();
+            auto main_graph = cnode->func_graph();
+            MS_EXCEPTION_IF_NULL(main_graph);
+            if (IsPrimitiveCNode(cnode, prim::kPrimPartial)) {
+              new_input[1] = NewValueNode(new_fg);
+            } else {
+              new_input[0] = NewValueNode(new_fg);
+            }
+            auto new_cnode = main_graph->NewCNode(new_input);
+            manager->Replace(iter.first, new_cnode);
             changed = true;
           }
 
