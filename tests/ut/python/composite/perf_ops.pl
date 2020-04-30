@@ -77,11 +77,11 @@ sub reinit {
 }
 
 sub apply_op_type {
-    $op_name = $[0]; # for example : ReduceMean
+    $op_name = $_[0]; # for example : ReduceMean
     $op_type = $_[1]; # B or W
     $op_file = $_[2]; # file name which configured `$op_name`
-    $cmd = "sed -i '/^\@ops_selector/N;s/^\@ops_selector\\nclass ${op_name}:/\@ops_selector(\"${op_type}\")\\nclass ${op_name}:/' $op_file"
-    system($str);
+    my $cmd = "sed -i '/^\@ops_selector/N;s/^\@ops_selector\\nclass ${op_name}:/\@ops_selector(\"${op_type}\")\\nclass ${op_name}:/' $op_file"
+    system($cmd);
     return $op_name;
 }
 
@@ -90,7 +90,7 @@ sub relu {
 }
 
 sub biasadd {
-    return apply_op_type("BiasAdd";
+    return apply_op_type("BiasAdd", "W", $rops);
 }
 
 sub bn {
