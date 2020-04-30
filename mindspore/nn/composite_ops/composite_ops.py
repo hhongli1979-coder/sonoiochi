@@ -449,6 +449,7 @@ class LayerNorm(Composite):
         self.begin_params_axis = validator.check_type('begin_params_axis', begin_params_axis, [int])
         self.mul = P.Mul()
         self.sum_keep_dims = P.ReduceSum(keep_dims=True)
+        self.sum_not_keep_dims = P.ReduceSum(keep_dims=False)
         self.sub = P.Sub()
         self.add = P.TensorAdd()
         self.log = P.Log()
@@ -531,7 +532,7 @@ class LayerNorm(Composite):
         mean_num = 1
         for i in reduce_axis:
             mean_num *= shape_x[i]
-        pd_beta = self.sum_keep_dims(input_dy, params_axis)
+        pd_beta = self.sum_not_keep_dims(input_dy, params_axis)
         pd_xl = input_gamma * input_dy
         EPSLON = 1e-12
         var_elta = input_variance + EPSLON
@@ -565,7 +566,7 @@ class LayerNorm(Composite):
         pd_x = pd_x_ub
         xl_mul = var_elta_2_cast * sub_x_mean
         pdga_mul = input_dy * xl_mul
-        pd_gamma_ub = self.sum_keep_dims(pdga_mul, params_axis)
+        pd_gamma_ub = self.sum_not_keep_dims(pdga_mul, params_axis)
         pd_gamma = pd_gamma_ub
         return pd_x, pd_gamma, pd_beta
 class LogSoftmax(Composite):
