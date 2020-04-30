@@ -55,8 +55,8 @@ def test_net():
     diff0 = output[0].asnumpy() - expect0
     print(diff0)
     assert np.all(abs(diff0) < error)
-    print(diff1)
     diff1 = output[1].asnumpy() - expect1
+    print(diff1)
     assert np.all(abs(diff1) < error)
 
 
