@@ -274,7 +274,7 @@ def _get_tensor_summary(tag: str, np_value, summary_tensor):
         np_value (Type): Summary data type.
         summary_tensor (Tensor): The tensor of summary.
 
-    Retruns:
+    Returns:
         Summary, return tensor summary content.
     """
     logger.debug("Set(%r) the tensor summary value", tag)
