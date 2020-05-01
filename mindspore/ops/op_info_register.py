@@ -63,7 +63,7 @@ class RegOp:
 
     Args:
         op_name (str): Name of op.
-        inputs (list): Inputs inoformation of the op.
+        inputs (list): Inputs information of the op.
         outputs (list): Outputs information of the op.
         attr_ (list): Attribute information of the op.
         dtype_format_ (list): Dtype and format information of the op.
