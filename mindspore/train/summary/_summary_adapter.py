@@ -73,7 +73,7 @@ class SummaryType(Enum):
         IMAGE (Number): Summary image enum.
         GRAPH (Number): Summary graph enum.
         HISTOGRAM (Number): Summary histogram enum.
-        INVALID (Number): Unknow type.
+        INVALID (Number): Unknown type.
     """
     SCALAR = 1      # Scalar summary
     TENSOR = 2      # Tensor summary
@@ -127,7 +127,7 @@ def package_graph_event(data):
     Args:
         data (Bytes): Graph bytes string.
 
-    Retruns:
+    Returns:
         Event, event log object.
     """
     graph_event = Event()
