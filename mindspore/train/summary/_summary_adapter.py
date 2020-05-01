@@ -496,14 +496,14 @@ def _convert_image_format(np_tensor, input_format, out_format='HWC'):
 
 def _make_canvas_for_imgs(tensor, col_imgs=8):
     """
-    Expand the N, show imgs on a canvs.
+    Expand the N, show imgs on a canvas.
 
     Args:
         tensor (Tensor): The canvas value.
         col_imgs (Number): The image colume number. Default: 8.
 
     Returns:
-        Tensor, retrun canvas of image.
+        Tensor, return canvas of image.
     """
     # expand the N1HW to N3HW
     out_canvas = None
