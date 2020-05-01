@@ -134,7 +134,7 @@ class RegOp:
         Raises:
             TypeError: If the type of value is not list.
             ValueError: If the size of param list is not equal to the size of key list, or
-                        the size of param list is not equal to the size of funtion list.
+                        the size of param list is not equal to the size of function list.
         """
         for i in [param_list, key_list, fn_list]:
             if not isinstance(i, list):
