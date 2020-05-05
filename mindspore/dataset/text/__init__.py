@@ -15,5 +15,13 @@
 """
 mindspore.dataset.text
 """
-from .transforms import Lookup, JiebaTokenizer, UnicodeCharTokenizer
-from .utils import to_str, to_bytes, JiebaMode, Vocab
+from .transforms import Lookup, JiebaTokenizer, UnicodeCharTokenizer, UnicodeScriptTokenizer, WhitespaceTokenizer, \
+    CaseFold, NormalizeUTF8, RegexReplace, RegexTokenizer, BasicTokenizer
+from .utils import to_str, to_bytes, JiebaMode, Vocab, NormalizeForm
+
+__all__ = [
+    "Lookup", "JiebaTokenizer", "UnicodeCharTokenizer", "UnicodeScriptTokenizer", "WhitespaceTokenizer",
+    "CaseFold", "NormalizeUTF8", "RegexReplace", "RegexTokenizer", "BasicTokenizer",
+    "to_str", "to_bytes", "JiebaMode", "Vocab",
+    "NormalizeForm"
+]

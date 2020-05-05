@@ -1,0 +1,8 @@
+Tĥïŝ ĩš â fůňķŷ Šťŕĭńġ
+Welcome to China.	中国北京
+ TExt to loWERcase! 
+ Punctuation and digits: -*/+$#%@%$123456789#^$*%&
+ Non-latin UTF8 chars: ΘͽʦȺЩ
+ Accented chars: ĎÔPQRŔSŠoóôpqrŕsštťuúvwxyý
+ Non-UTF8-letters: e.g. ◆, ♥, and the emoji symbol ( ͡° ͜ʖ ͡°)
+ Folded: ßς

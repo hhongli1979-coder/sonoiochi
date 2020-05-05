@@ -708,8 +708,9 @@ Status Tensor::GetDataAsNumpyStrings(py::array *data) {
   itr = begin<std::string_view>();
   uint64_t i = 0;
   for (; itr != end<std::string_view>(); itr++, i++) {
-    ret_code = memcpy_s(tmp_data + i * max, total_size, (*itr).data(), (*itr).length());
-    CHECK_FAIL_RETURN_UNEXPECTED(ret_code == 0, "Failed to copy string data.");
+    (void)memcpy_s(tmp_data + i * max, total_size, (*itr).data(), (*itr).length());
+    // ret_code = memcpy_s(tmp_data + i * max, total_size, (*itr).data(), (*itr).length());
+    // CHECK_FAIL_RETURN_UNEXPECTED(ret_code == 0, "Failed to copy string data.");
   }
   auto strides = shape_.Strides();
   std::transform(strides.begin(), strides.end(), strides.begin(), [&max](const auto &s) { return s * max; });
