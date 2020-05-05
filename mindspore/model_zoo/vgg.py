@@ -49,17 +49,16 @@ class Vgg(nn.Cell):
         base (list): Configuration for different layers, mainly the channel number of Conv layer.
         num_classes (int): Class numbers. Default: 1000.
         batch_norm (bool): Whether to do the batchnorm. Default: False.
-        batch_size (int): Batch size. Default: 1.
 
     Returns:
         Tensor, infer output tensor.
 
     Examples:
         >>> Vgg([64, 64, 'M', 128, 128, 'M', 256, 256, 256, 'M', 512, 512, 512, 'M', 512, 512, 512, 'M'],
-        >>>     num_classes=1000, batch_norm=False, batch_size=1)
+        >>>     num_classes=1000, batch_norm=False)
     """
 
-    def __init__(self, base, num_classes=1000, batch_norm=False, batch_size=1):
+    def __init__(self, base, num_classes=1000, batch_norm=False):
         super(Vgg, self).__init__()
         _ = batch_size
         self.layers = _make_layer(base, batch_norm=batch_norm)
