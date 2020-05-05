@@ -39,6 +39,7 @@
 #include "device/kernel_runtime_manager.h"
 #include "debug/trace.h"
 #include "pynative/pynative_execute.h"
+#include "predict/predict.h"
 
 #if (ENABLE_GE || ENABLE_D)
 #include "pipeline/pipeline_ge.h"
@@ -59,6 +60,7 @@ using mindspore::abstract::AbstractTuplePtr;
 
 const char IR_TYPE_ANF[] = "anf_ir";
 const char IR_TYPE_ONNX[] = "onnx_ir";
+const char IR_TYPE_LITE[] = "lite_ir";
 
 ExecutorPyPtr ExecutorPy::executor_ = nullptr;
 std::mutex ExecutorPy::instance_lock_;
@@ -195,7 +197,6 @@ py::bytes ExecutorPy::GetFuncGraphProto(const std::string &phase, const std::str
     }
     MS_LOG(EXCEPTION) << "Can not find func graph " << phase;
   }
-
   if (ir_type == IR_TYPE_ANF) {
     std::string proto_str = GetFuncGraphProtoString(fg_ptr);
     if (proto_str.empty()) {
@@ -203,7 +204,6 @@ py::bytes ExecutorPy::GetFuncGraphProto(const std::string &phase, const std::str
     }
     return proto_str;
   }
-
   if (ir_type == IR_TYPE_ONNX) {
     std::string proto_str = GetOnnxProtoString(fg_ptr);
     if (proto_str.empty()) {
@@ -213,6 +213,21 @@ py::bytes ExecutorPy::GetFuncGraphProto(const std::string &phase, const std::str
   }
 
   MS_LOG(EXCEPTION) << "Unknown ir type: " << ir_type;
+}
+
+bool ExecutorPy::ExportLiteModel(const std::string &phase, const std::string &file_name, const std::string &ir_type) {
+  MS_LOG(INFO) << "start to export lite model";
+  FuncGraphPtr fg_ptr = GetFuncGraph(phase);
+  if (fg_ptr == nullptr) {
+    for (auto &item : info_) {
+      MS_LOG(DEBUG) << "Phase key is: " << item.first;
+    }
+    MS_LOG(EXCEPTION) << "ExportLiteModel Can not find func graph " << phase;
+  }
+  if (ir_type == IR_TYPE_LITE) {
+    return predictmodel::StepConvertFuncGraph(fg_ptr);
+  }
+  return true;
 }
 
 py::dict ExecutorPy::GetParameterLayout(const std::string &phase) {

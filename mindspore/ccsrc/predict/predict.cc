@@ -22,6 +22,28 @@
 
 namespace mindspore {
 namespace predictmodel {
+
+bool StepConvertFuncGraph(const FuncGraphPtr &kernel_graph_ptr) {
+  MS_LOG(INFO) << "start convert_graph step";
+  // get kernel_graph. this graph can be origin or device, depends on which steps to persistence
+  MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
+  bool save_ms_model = MsContext::GetInstance()->save_ms_model_flag();
+  if (save_ms_model) {
+  //           /*// set convert_mode: convert cpu info or convert Davnici
+  //               executor::Kernel2Ms::GetInstance().set_convert_mode(executor::kConvertCpuMode);
+  //                   // convert kernel_graph to sub_ms_graph
+  //                       bool ret = executor::Kernel2Ms::GetInstance().KernelGraph2MsGraph(kernel_graph_ptr);
+  //                           if (!ret) {
+  //                                 MS_LOG(WARNING) << "convert to mindsporeGraph failed";
+  //                                     } else {
+  //                                           MS_LOG(INFO) << "convert to Graph success";
+  //                                               }*/
+     MS_LOG(INFO) << "ms model flag is true";
+  } else {
+     MS_LOG(INFO) << "ms model flag is false";
+  }
+  return true;
+}
 void StepConvertGraph(const KernelGraphPtrNew &kernel_graph_ptr) {
   MS_LOG(INFO) << "start convert_graph step";
   // get kernel_graph. this graph can be origin or device, depends on which steps to persistence
