@@ -17,6 +17,7 @@
 from .abs import _abs_tbe
 from .abs_grad import _abs_grad_tbe
 from .adam_apply_one_with_decay import _adam_apply_one_with_decay_tbe
+from .adam_apply_one import _adam_apply_one_tbe
 from .add import _add_tbe
 from .add_n import _add_n_tbe
 from .apply_momentum import _apply_momentum_tbe
