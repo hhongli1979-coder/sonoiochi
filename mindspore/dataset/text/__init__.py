@@ -15,5 +15,10 @@
 """
 mindspore.dataset.text
 """
-from .transforms import Lookup, JiebaTokenizer, UnicodeCharTokenizer, Ngram
+from .transforms import Lookup, JiebaTokenizer, UnicodeCharTokenizer, Ngram, UnicodeScriptTokenizer, WhitespaceTokenizer
 from .utils import to_str, to_bytes, JiebaMode, Vocab
+
+__all__ = [
+    "Lookup", "JiebaTokenizer", "UnicodeCharTokenizer", "UnicodeScriptTokenizer", "WhitespaceTokenizer",
+    "to_str", "to_bytes", "JiebaMode", "Vocab",
+]
