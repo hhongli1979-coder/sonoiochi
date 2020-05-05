@@ -50,6 +50,7 @@ def get_bprop_conv2d(self):
     def bprop(x, w, out, dout):
         dx = input_grad(dout, w, get_shape(x))
         dw = filter_grad(dout, x, get_shape(w))
+        dw = F.depend(dw, dx)
         return dx, dw
 
     return bprop
