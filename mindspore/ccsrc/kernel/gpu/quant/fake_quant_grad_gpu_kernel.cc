@@ -28,7 +28,7 @@ FakeQuantGradGpuKernel::FakeQuantGradGpuKernel()
       num_bits_(0),
       quant_min_(0),
       quant_max_(0),
-      quant_size_(0),
+      quant_num_(0),
       quant_delay_(0),
       global_step_(0) {}
 
@@ -62,12 +62,12 @@ bool FakeQuantGradGpuKernel::Init(const CNodePtr &kernel_node) {
   quant_min_ = 0;
   quant_max_ = (1 << num_bits_) - 1;
 
-  if (quant_size_ == 0) {
-    quant_size_ = 1;
+  if (quant_num_ == 0) {
+    quant_num_ = 1;
   }
   auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
   for (size_t i = 0; i < input_shape.size(); ++i) {
-    quant_size_ *= SizeToInt(input_shape[i]);
+    quant_num_ *= SizeToInt(input_shape[i]);
   }
 
   input_size_ = sizeof(float);
@@ -121,11 +121,10 @@ bool FakeQuantGradGpuKernel::Launch(const std::vector<AddressPtr> &inputs, const
   if (global_step_ >= quant_delay_) {
     CalNudge(input_min, input_max, quant_min_, quant_max_, d_nudge_min, d_nudge_max, d_scale,
              reinterpret_cast<cudaStream_t>(stream_ptr));
-    CalFakeQuantizeGrad(input, gradient, output, quant_size_, d_nudge_min, d_nudge_max,
+    CalFakeQuantizeGrad(input, gradient, output, quant_num_, d_nudge_min, d_nudge_max,
                         reinterpret_cast<cudaStream_t>(stream_ptr));
   } else {
-    CHECK_CUDA_RET_WITH_ERROR(cudaMemcpy(output, gradient, input_size_, cudaMemcpyDeviceToDevice),
-                              "Copy gpu memory failed.");
+    CalCopyTemp(gradient, output, quant_num_, reinterpret_cast<cudaStream_t>(stream_ptr));
   }
   global_step_++;
   return true;

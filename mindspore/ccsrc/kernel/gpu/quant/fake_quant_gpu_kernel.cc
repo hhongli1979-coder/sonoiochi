@@ -147,8 +147,7 @@ bool FakeQuantGpuKernel::Launch(const std::vector<AddressPtr> &inputs, const std
       CalFakeQuantize(input, output, quant_num_, d_nudge_min, d_nudge_max, d_scale, symmetric_,
                       reinterpret_cast<cudaStream_t>(stream_ptr));
     } else {
-      CHECK_CUDA_RET_WITH_ERROR(cudaMemcpy(output, input, input_size_, cudaMemcpyDeviceToDevice),
-                                "Copy gpu memory failed");
+      CalCopyTemp(input, output, quant_num_, reinterpret_cast<cudaStream_t>(stream_ptr));
     }
     global_step_++;
   } else {
