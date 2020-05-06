@@ -34,6 +34,7 @@ struct TypeIdArgs {
   size_t host_shape_size;  // Multiply each dimension elements. [a, b, c, d] => a*b*c*d
   TypeId host_data_type;
   TypeId device_data_type;
+  size_t data_size;
 };
 
 struct FormatArgs {
