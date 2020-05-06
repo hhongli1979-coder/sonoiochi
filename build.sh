@@ -487,7 +487,7 @@ cp -rf ${BUILD_PATH}/package/mindspore/*.so ${BUILD_PATH}/../mindspore
 
 if [[ "X$ENABLE_AKG" = "Xon" ]] && [[ "X$ENABLE_D" = "Xon" ]]; then
     so_build_dir=${BUILD_PATH}/package/mindspore/lib
-    autodiff_build_dir=${BUILD_PATH}/mindspore/akg_standalone/mindspore/ccsrc/autodiff
+    autodiff_build_dir=${BUILD_PATH}/mindspore/akg_standalone/mindspore/ccsrc/akg
     mkdir -p ${so_build_dir}
     if [ -d ${autodiff_build_dir}/x86_64 ]; then
         cp ${autodiff_build_dir}/x86_64/libkc_air.so ${so_build_dir}
