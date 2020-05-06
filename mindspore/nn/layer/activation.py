@@ -21,7 +21,7 @@ from mindspore.common.initializer import initializer
 from mindspore.common.tensor import Tensor
 from mindspore._extends import cell_attr_register
 from ..cell import Cell
-from mindspore.nn import composite_ops as CO
+from mindspore.ops.operations import rops as RO
 
 
 class Softmax(Cell):
@@ -83,9 +83,7 @@ class LogSoftmax(Cell):
 
     def __init__(self, axis=-1):
         super(LogSoftmax, self).__init__()
-        # TODO(WangChengke): replace composite op
-        self.log_softmax = P.LogSoftmax(axis)
-        # self.log_softmax = CO.LogSoftmax(axis)
+        self.log_softmax = RO.LogSoftmax(axis)
 
     def construct(self, x):
         return self.log_softmax(x)
@@ -230,9 +228,7 @@ class Tanh(Cell):
     """
     def __init__(self):
         super(Tanh, self).__init__()
-        # TODO(WangChengke): replace composite op
-        self.tanh = P.Tanh()
-        # self.tanh = CO.Tanh()
+        self.tanh = RO.Tanh()
 
     def construct(self, x):
         return self.tanh(x)
@@ -257,9 +253,7 @@ class GELU(Cell):
     """
     def __init__(self):
         super(GELU, self).__init__()
-        # TODO(WangChengke): replace composite op
-        self.gelu = P.Gelu()
-        # self.gelu = CO.Gelu()
+        self.gelu = RO.Gelu()
 
     def construct(self, x):
         return self.gelu(x)

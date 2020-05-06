@@ -34,7 +34,7 @@ from mindspore.nn.composite_ops import SoftmaxCrossEntropyWithLogits
 import time
 from mindspore.train.callback import Callback
 import random
-from networks import rops as RO
+from mindspore.ops.operations import rops as RO
 random.seed(1)
 np.random.seed(1)
 ds.config.set_seed(1)

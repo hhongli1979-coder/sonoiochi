@@ -58,7 +58,7 @@ class MinimumGrad(Composite):
 class AbsGrad(Composite):
     def __init__(self):
         super(AbsGrad, self).__init__()
-        self.mul = P.mul()
+        self.mul = P.Mul()
         self.abs = P.Abs()
         self.add = P.TensorAdd()
         self.div = P.RealDiv()
@@ -494,6 +494,7 @@ class LayerNorm(Composite):
             res = self.add(scale_mul, input_beta)
 
         return res, mean, variance
+
     def bprop(self, input_x, input_gamma, input_beta, out, dout):
         input_mean = out[1]
         input_variance = out[2]
@@ -550,7 +551,7 @@ class LayerNorm(Composite):
         pd_mean = pd_mean_2 + pd_mean_1
         var_elta_2_cast = var_elta_2
         pd_x_1 = var_elta_2_cast * pd_xl
-        pdx2_board = pd_var
+        pdx2_broad = pd_var
         pdx2_mul = pdx2_broad * sub_x_mean
         pd_x_2 = pdx2_mul * (2*(1 / mean_num))
         pd_x_3 = pd_mean * (1 / mean_num)
@@ -563,6 +564,7 @@ class LayerNorm(Composite):
         pd_gamma_ub = self.sum_not_keep_dims(pdga_mul, params_axis)
         pd_gamma = pd_gamma_ub
         return pd_x, pd_gamma, pd_beta
+
 class LogSoftmax(Composite):
     def __init__(self, axis=-1):
         super(LogSoftmax, self).__init__()
@@ -654,6 +656,7 @@ class Gelu(Composite):
 
         res = left_mul * right_mul
         return res
+
     def bprop(x, out, dout):
         input_dy = dout
         input_x = x
@@ -702,4 +705,4 @@ class Gelu(Composite):
         result_temp1 = result5 * input_dy
         input_y_temp_1 = input_y * 0
         result = result_temp1 + input_y_temp_1
-        return result
+        return result,

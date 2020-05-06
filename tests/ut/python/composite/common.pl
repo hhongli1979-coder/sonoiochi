@@ -2,9 +2,14 @@
 
 use 5.010;
 
-$cmd = "python test_net.py --do_train=1 --dataset_path=/home/workspace/mindspore_dataset --epoch_size=2";
+$cmd = "";
 
 $log1 = "log1";
+
+sub package_ms {
+    $package_cmd = "bash ../../../../package.sh ms";
+    system("${package_cmd} > ${log1} 2> /dev/null");
+}
 
 sub run_res {
     system("${cmd} > ${log1} 2> /dev/null");
@@ -41,6 +46,7 @@ sub get_res {
 }
 
 sub perf {
+    package_ms();
     my $stage = join("_", @_);
     my $result = "Perf $stage";
     my $compile = "Compile $stage";
@@ -70,22 +76,37 @@ sub perf {
     say $compile;
 }
 
-$rops = "networks/rops.py";
+$rops = "../../../../mindspore/ops/operations/rops.py";
+$rgrad_ops = "../../../../mindspore/ops/operations/rgrad_ops.py";
 
 sub reinit {
     system("git checkout ${rops}");
+    system("git checkout ${rgrad_ops}");
 }
 
 sub apply_op_type {
     $op_name = $_[0]; # for example : ReduceMean
     $op_type = $_[1]; # B or W
     $op_file = $_[2]; # file name which configured `$op_name`
-    my $cmd = "sed -i '/^\@ops_selector/N;s/^\@ops_selector\\nclass ${op_name}:/\@ops_selector(\"${op_type}\")\\nclass ${op_name}:/' $op_file"
+    my $cmd = "sed -i '/^\@ops_selector/N;s/^\@ops_selector\\nclass ${op_name}:/\@ops_selector(\"${op_type}\")\\nclass ${op_name}:/' $op_file";
     system($cmd);
     return $op_name;
 }
 
+sub MaximumGrad {
+    return apply_op_type("MaximumGrad", "W", $rgrad_ops);
+}
+
+sub MinimumGrad {
+    return apply_op_type("MinimumGrad", "W", $rgrad_ops);
+}
+
+sub AbsGrad {
+    return apply_op_type("AbsGrad", "W", $rgrad_ops);
+}
+
 sub relu {
+    MaximumGrad();
     return apply_op_type("ReLU", "W", $rops);
 }
 
@@ -109,31 +130,21 @@ sub logits {
     return apply_op_type("SoftmaxCrossEntropyWithLogits", "W", $rops);
 }
 
-# single op
-reinit();
-perf("base");
+sub logsoftmax {
+    return apply_op_type("LogSoftmax", "W", $rops);
+}
 
-reinit();
-perf(relu());
+sub tanh {
+    return apply_op_type("Tanh", "W", $rops);
+}
 
-reinit();
-perf(biasadd());
+sub gelu {
+    MinimumGrad();
+    AbsGrad();
+    return apply_op_type("Gelu", "W", $rops);
+}
 
-reinit();
-perf(bn());
+sub layernorm {
+    return apply_op_type("LayerNorm", "W", $rops);
+}
 
-reinit();
-perf(mm());
-
-reinit();
-perf(mean());
-
-reinit();
-perf(logits());
-
-# composite ops
-reinit();
-perf(relu(), biasadd(), mm(), logits());
-
-reinit();
-perf(relu(), biasadd(), mm(), mean(), logits());
