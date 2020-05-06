@@ -131,3 +131,13 @@ void CalMinMax(float* input, float* input_min, float* input_max, const int size,
   return;
 }
 
+__global__ void copyTemp(const float* input, float* output, const int size) {
+  for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < size; i += blockDim.x * gridDim.x) {
+    output[i] = input[i];
+  }
+  return;
+}
+
+void CalCopyTemp(const float* input, float* output, const int size, cudaStream_t cuda_stream) {
+  copyTemp<<<GET_BLOCKS(size), GET_THREADS, 0, cuda_stream>>>(input, output, size);
+}

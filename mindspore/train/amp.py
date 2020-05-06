@@ -53,7 +53,7 @@ def _do_keep_batchnorm_fp32(network):
             change = True
         else:
             _do_keep_batchnorm_fp32(subcell)
-    if  isinstance(network, nn.SequentialCell) and change:
+    if isinstance(network, nn.SequentialCell) and change:
         network.cell_list = list(network.cells())
 
 

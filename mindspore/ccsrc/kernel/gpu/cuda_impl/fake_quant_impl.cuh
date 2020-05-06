@@ -29,4 +29,6 @@ void CalNudge(const float* input_min, const float* input_max, const float quant_
 void CalMinMax(float* input, float* input_min, float* input_max, const int size, const float ema_decay, const bool ema,
                cudaStream_t cuda_stream);
 
+void CalCopyTemp(const float* input, float* output, const int size, cudaStream_t cuda_stream);               
+
 #endif  // MINDSPORE_CCSRC_KERNEL_GPU_CUDA_IMP_FAKEQUANTIZE_H_

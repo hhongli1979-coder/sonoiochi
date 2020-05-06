@@ -61,6 +61,7 @@ class Cell:
         self._cells = OrderedDict()
         self.training = False
         self.pynative = False
+        self._param_prefix = ''
         self._auto_prefix = auto_prefix
         self._scope = None
         self._phase = 'train'
@@ -84,6 +85,19 @@ class Cell:
     @property
     def cell_init_args(self):
         return self._cell_init_args
+
+    @property
+    def param_prefix(self):
+        return self._param_prefix
+
+    def update_cells_prefix(self):
+        """
+        Update the all child cells' self.param_prefix.
+        """
+        cells = self.cells_and_names()
+
+        for cell_name, cell in cells:
+            cell._param_prefix = cell_name
 
     @cell_init_args.setter
     def cell_init_args(self, value):
@@ -415,7 +429,6 @@ class Cell:
             prefix (str): The prefix string.
             recurse (bool): Whether contains the parameters of subcells. Default: True.
         """
-
         _check_str_by_regular(prefix)
         for name, param in self.parameters_and_names(expand=recurse):
             if prefix != '':
