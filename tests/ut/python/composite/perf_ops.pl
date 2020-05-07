@@ -1,0 +1,139 @@
+#!/usr/bin/perl
+
+use 5.010;
+
+$cmd = "python test_net.py --do_train=1 --dataset_path=/home/workspace/mindspore_dataset --epoch_size=2";
+
+$log1 = "log1";
+
+sub run_res {
+    system("${cmd} > ${log1} 2> /dev/null");
+}
+
+sub get_compile_res {
+    open LOG1, "<", $log1;
+    my $res = "", $total, $emit;
+    while(<LOG1>) {
+        chomp;
+        if (/TotalTime = ([0-9\.]+),/) {
+            $total = $1;
+        }
+        if (/\[task_emit\]: ([0-9\.]+)/) {
+            $emit = $1;
+        }
+    }
+    $res = sprintf "%.3f", $total - $emit;
+    close LOG1;
+    return $res;
+}
+
+sub get_res {
+    open LOG1, "<", $log1;
+    my $res = "";
+    while(<LOG1>) {
+        chomp;
+        if (/per step time: ([0-9\.]+)/) {
+            $res = sprintf "%.3f", $1;
+        }
+    }
+    close LOG1;
+    return $res;
+}
+
+sub perf {
+    my $stage = join("_", @_);
+    my $result = "Perf $stage";
+    my $compile = "Compile $stage";
+    for (my $i = 1; $i < 4; $i++) {
+        print "Running ${stage} loop ${i}: ";
+        run_res();
+        my $res = get_res();
+        my $cmpl = get_compile_res();
+        if ($res eq "") {
+            say "failed!";
+            print "storing log: ";
+            system("git diff >> ${log1}");
+            system("mv -v ${log1} ${log1}.${stage}.${i}");
+            $result = "${result} failed!";
+            $compile = "${compile} failed!";
+            last;
+        }
+        say "run:${res} compile:${cmpl}";
+        $result = "${result} ${res}";
+        $compile = "${compile} ${cmpl}";
+        print "storing log: ";
+        system("git diff >> ${log1}");
+        system("mv -v ${log1} ${log1}.${stage}.${i}");
+        say;
+    }
+    say $result;
+    say $compile;
+}
+
+$rops = "networks/rops.py";
+
+sub reinit {
+    system("git checkout ${rops}");
+}
+
+sub apply_op_type {
+    $op_name = $_[0]; # for example : ReduceMean
+    $op_type = $_[1]; # B or W
+    $op_file = $_[2]; # file name which configured `$op_name`
+    my $cmd = "sed -i '/^\@ops_selector/N;s/^\@ops_selector\\nclass ${op_name}:/\@ops_selector(\"${op_type}\")\\nclass ${op_name}:/' $op_file";
+    system($cmd);
+    return $op_name;
+}
+
+sub relu {
+    return apply_op_type("ReLU", "W", $rops);
+}
+
+sub biasadd {
+    return apply_op_type("BiasAdd", "W", $rops);
+}
+
+sub bn {
+    return apply_op_type("BatchNorm2d", "W", $rops);
+}
+
+sub mean {
+    return apply_op_type("ReduceMean", "W", $rops);
+}
+
+sub mm {
+    return apply_op_type("ApplyMomentum", "W", $rops);
+}
+
+sub logits {
+    return apply_op_type("SoftmaxCrossEntropyWithLogits", "W", $rops);
+}
+
+# single op
+reinit();
+perf("base");
+
+reinit();
+perf(relu());
+
+reinit();
+perf(biasadd());
+
+reinit();
+perf(bn());
+
+reinit();
+perf(mm());
+
+reinit();
+perf(mean());
+
+reinit();
+perf(logits());
+
+# composite ops
+reinit();
+perf(relu(), biasadd(), mm(), logits());
+
+reinit();
+perf(relu(), biasadd(), mm(), mean(), logits());

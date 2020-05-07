@@ -34,6 +34,7 @@ from ..operations.math_ops import _infer_shape_reduce
 from .._utils import _get_concat_offset
 from ..primitive import Primitive, PrimitiveWithInfer, prim_attr_register
 
+
 def _check_infer_attr_reduce(axis, keep_dims, prim_name):
     validator.check_value_type('keep_dims', keep_dims, [bool], prim_name)
     validator.check_value_type('axis', axis, [int, tuple], prim_name)
@@ -81,12 +82,17 @@ class ExpandDims(PrimitiveWithInfer):
         axis_v = axis['value']
         rank = len(x_shape)
         validator.check_int_range('axis', axis_v, -rank - 1, rank, Rel.INC_BOTH, self.name)
+        value = None
+        if x['value'] is not None:
+            value = x['value'].asnumpy()
+            value = np.expand_dims(value, axis_v)
+            value = Tensor(value)
         if axis_v < 0:
             axis_v = rank + 1 + axis_v
         x_shape.insert(axis_v, 1)
         out = {'shape': x_shape,
                'dtype': x['dtype'],
-               'value': None}
+               'value': value}
         return out
 
 
@@ -1162,6 +1168,7 @@ class Tile(PrimitiveWithInfer):
     def __init__(self):
         """init Tile"""
         self.init_prim_io_names(inputs=['x', 'multiples'], outputs=['output'])
+        self.__setattr_flag__ = True
 
     def __infer__(self, x, multiples):
         multiples_v = multiples['value']
@@ -1326,6 +1333,7 @@ def _get_pack_shape(x_shape, x_type, axis, prim_name):
                 raise ValueError(f"For \'{prim_name}\' element {i} shape in input can not pack with first element")
     out_shape.insert(axis, N)
     return out_shape
+
 
 class Pack(PrimitiveWithInfer):
     r"""
@@ -1543,6 +1551,7 @@ class Select(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """init"""
+        self.init_prim_io_names(inputs=['condition', 'x', 'y'], outputs=['output'])
         self.__setattr_flag__ = True
 
     def infer_shape(self, cond_shape, x_shape, y_shape):
@@ -1773,7 +1782,7 @@ class DiagPart(PrimitiveWithInfer):
         return x_type
 
     def infer_shape(self, x_shape):
-        if len(x_shape)%2 != 0 or \
+        if len(x_shape) % 2 != 0 or \
                 not x_shape:
             raise ValueError(f"For \'{self.name}\' input rank must be non-zero and even, but got rank {len(x_shape)}, "
                              f"with shapes {x_shape}")
@@ -2168,7 +2177,7 @@ class SpaceToBatch(PrimitiveWithInfer):
         out_shape = copy.deepcopy(x_shape)
         for i in range(2):
             padded = out_shape[i+2] + self.paddings[i][0] + \
-                     self.paddings[i][1]
+                self.paddings[i][1]
             if padded % self.block_size != 0:
                 raise ValueError(f'For \'{self.name}\' padded[{i}] {padded} should be divisible by '
                                  f'block_size {self.block_size}')

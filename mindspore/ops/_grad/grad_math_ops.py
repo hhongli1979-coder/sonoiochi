@@ -21,10 +21,12 @@ import numpy as np
 from .. import functional as F
 from .. import operations as P
 from ..operations import _grad_ops as G
+from mindspore.nn import composite_ops as CO
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..functional import broadcast_gradient_args, reduced_shape, tuple_div
 from .grad_base import bprop_getters
 from ..primitive import constexpr
+from mindspore.ops.operations import rgrad_ops as RG
 
 
 shape_op = P.Shape()
@@ -376,7 +378,9 @@ def get_bprop_exp(self):
 @bprop_getters.register(P.Minimum)
 def get_bprop_minimum(self):
     """Grad definition for `Minimum` operation."""
+    # TODO(WangChengke): replace composite op
     input_grad = G.MinimumGrad()
+    # input_grad = CO.MinimumGrad()
 
     def bprop(x, y, out, dout):
         dx, dy = input_grad(x, y, dout)
@@ -387,7 +391,8 @@ def get_bprop_minimum(self):
 @bprop_getters.register(P.Maximum)
 def get_bprop_maximum(self):
     """Grad definition for `Maximum` operation."""
-    input_grad = G.MaximumGrad()
+    # TODO(WangChengke): replace composite op
+    input_grad = RG.MaximumGrad()
 
     def bprop(x, y, out, dout):
         dx, dy = input_grad(x, y, dout)
@@ -733,7 +738,9 @@ def get_bprop_acosh(self):
 @bprop_getters.register(P.Abs)
 def get_bprop_abs(self):
     """Grad definition for `Abs` operation."""
+    # TODO(WangChengke): replace composite op
     abs_grad = G.AbsGrad()
+    # abs_grad = CO.AbsGrad()
 
     def bprop(x, out, dout):
         dx = abs_grad(x, dout)

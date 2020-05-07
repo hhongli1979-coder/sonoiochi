@@ -228,6 +228,34 @@ class ConstantDuplicateMul : public AnfVisitor {
   CNodePtr cnode_;
 };
 
+class PowerOneEliminate : public AnfVisitor {
+ public:
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
+    if (!IsPrimitiveCNode(node, prim::kPrimPow) || node->func_graph() == nullptr) {
+      return nullptr;
+    }
+
+    auto &inputs = node->cast<CNodePtr>()->inputs();
+    if (!IsValueNode<Scalar>(inputs[2])) {
+      return nullptr;
+    }
+    auto value_node = inputs[2]->cast<ValueNodePtr>();
+    MS_EXCEPTION_IF_NULL(value_node);
+    auto value = value_node->value();
+    MS_EXCEPTION_IF_NULL(value);
+    auto scalar = value->cast<ScalarPtr>();
+    MS_EXCEPTION_IF_NULL(scalar);
+
+    if (scalar->isa<FloatImm>() && GetValue<float>(scalar) == 1.0) {
+      return inputs[1];
+    } else if (scalar->isa<IntergerImm>() && GetValue<int>(scalar) == 1) {
+      return inputs[1];
+    } else {
+      return nullptr;
+    }
+  }
+};
+
 class ArithmeticSimplify {
  public:
   ArithmeticSimplify()
@@ -236,13 +264,15 @@ class ArithmeticSimplify {
         tensor_add_by_zero_(),
         identity_(prim::kPrimIdentity),
         opt_update_zero_tensor_(),
-        constant_duplicate_mul_() {
+        constant_duplicate_mul_(),
+        power_one_() {
     eliminaters_.emplace_back(multiply_by_zero_or_one_);
     eliminaters_.emplace_back(add_by_zero_);
     eliminaters_.emplace_back(tensor_add_by_zero_);
     eliminaters_.emplace_back(identity_);
     eliminaters_.emplace_back(opt_update_zero_tensor_);
     eliminaters_.emplace_back(constant_duplicate_mul_);
+    eliminaters_.emplace_back(power_one_);
   }
   ~ArithmeticSimplify() = default;
 
@@ -264,6 +294,7 @@ class ArithmeticSimplify {
   PrimEliminater identity_;
   OptUpdateZeroTensor opt_update_zero_tensor_;
   ConstantDuplicateMul constant_duplicate_mul_;
+  PowerOneEliminate power_one_;
   std::vector<TransformFuncType> eliminaters_{};
 };
 }  // namespace irpass

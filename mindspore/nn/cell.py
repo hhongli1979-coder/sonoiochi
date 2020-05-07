@@ -592,9 +592,6 @@ class Cell:
         return cells
 
     def add_flags(self, **flags):
-        for x in flags:
-            if not isinstance(flags[x], bool):
-                raise TypeError(f"Flags (f{x}) must be bool but {type(flags[x])}.")
         if not hasattr(self, "_mindspore_flags"):
             self._mindspore_flags = {}
         self._mindspore_flags.update({**flags})
@@ -665,3 +662,10 @@ class Cell:
         """
         self.add_flags_recursive(broadcast_flag=mode)
         return self
+
+
+class Composite(Cell):
+    def __init__(self, auto_prefix=True, pips=None):
+        super(Composite, self).__init__()
+        class_name = self.__class__.__name__
+        self.add_flags(composite=class_name)

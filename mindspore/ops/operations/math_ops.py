@@ -118,6 +118,15 @@ class TensorAdd(_MathBinaryOp):
         [5,7,9]
     """
 
+    def infer_value(self, x, y):
+        if x is not None and y is not None:
+            x = x.asnumpy()
+            y = y.asnumpy()
+            out = x + y
+            out = np.array(out, x.dtype)
+            return Tensor(out)
+        return None
+
 
 class AssignAdd(PrimitiveWithInfer):
     """
@@ -237,6 +246,22 @@ class _Reduce(PrimitiveWithInfer):
         validator.check_tensor_type_same(args, valid_dtype, self.name)
 
         input_shp = _infer_shape_reduce(input_shp, axis_v, self.keep_dims, self.name)
+        value = None
+        if input_x['value'] is not None:
+            prim_name = self.__class__.__name__
+            np_reduce_func = None
+            if prim_name == "ReduceSum":
+                np_reduce_func = np.sum
+            elif prim_name == "ReduceMax":
+                np_reduce_func = np.max
+            elif prim_name == "ReduceMin":
+                np_reduce_func = np.min
+
+            if np_reduce_func is not None:
+                value = input_x['value'].asnumpy()
+                value = np_reduce_func(value, axis_v, keepdims=self.keep_dims)
+                value = np.array(value)
+                value = Tensor(value)
         return {'shape': input_shp,
                 'dtype': input_x['dtype'],
                 'value': None}
@@ -308,6 +333,13 @@ class ReduceSum(_Reduce):
         >>> output = op(input_x, 1)
     """
 
+    @prim_attr_register
+    def __init__(self, keep_dims=False):
+        """init ReduceSum"""
+        super(ReduceSum, self).__init__(keep_dims)
+        self.init_prim_io_names(inputs=['x', 'axis'], outputs=['output'])
+        self.__setattr_flag__ = True
+
 
 class ReduceAll(_Reduce):
     """
@@ -377,6 +409,13 @@ class ReduceMax(_Reduce):
         >>> output = op(input_x, 1)
     """
 
+    @prim_attr_register
+    def __init__(self, keep_dims=False):
+        """ReduceMax"""
+        super(ReduceMax, self).__init__(keep_dims)
+        self.init_prim_io_names(inputs=['x', 'axis'], outputs=['output'])
+        self.__setattr_flag__ = True
+
 
 class ReduceMin(_Reduce):
     """
@@ -409,6 +448,11 @@ class ReduceMin(_Reduce):
         >>> op = P.ReduceMin(keep_dims=True)
         >>> output = op(input_x, 1)
     """
+
+    @prim_attr_register
+    def __init__(self, keep_dims=False):
+        self.init_prim_io_names(inputs=['x'], outputs=['output'])
+        super(ReduceMin, self).__init__(keep_dims)
 
 
 class ReduceProd(_Reduce):
@@ -702,6 +746,20 @@ class AddN(PrimitiveWithInfer):
         validator.check_tensor_type_same(args, mstype.number_type + (mstype.bool_,), cls_name)
         return inputs[0]
 
+    def infer_value(self, inputs):
+        if inputs is None:
+            return None
+
+        for x in inputs:
+            if x is None:
+                return None
+
+        added = copy.deepcopy(inputs[0].asnumpy())
+        for x in inputs[1:]:
+            added += x.asnumpy()
+        out = np.array(out, inputs[0].dtype)
+        return Tensor(out)
+
 
 class Neg(PrimitiveWithInfer):
     """
@@ -725,6 +783,13 @@ class Neg(PrimitiveWithInfer):
     def infer_dtype(self, input_x):
         validator.check_tensor_type_same({"input_x": input_x}, mstype.number_type, self.name)
         return input_x
+
+    def infer_value(self, input_x):
+        if input_x is not None:
+            input_x = input_x.asnumpy()
+            return Tensor(-input_x)
+
+        return None
 
 
 class Sub(_MathBinaryOp):
@@ -753,6 +818,15 @@ class Sub(_MathBinaryOp):
         [-3, -3, -3]
     """
 
+    def infer_value(self, x, y):
+        if x is not None and y is not None:
+            x = x.asnumpy()
+            y = y.asnumpy()
+            out = x - y
+            out = np.array(out, x.dtype)
+            return Tensor(out)
+        return None
+
 
 class Mul(_MathBinaryOp):
     """
@@ -779,6 +853,16 @@ class Mul(_MathBinaryOp):
         >>> mul(input_x, input_y)
         [4, 10, 18]
     """
+
+    def infer_value(self, x, y):
+        if x is not None and y is not None:
+            x = x.asnumpy()
+            y = y.asnumpy()
+            out = x * y
+            out = np.array(out, x.dtype)
+            return Tensor(out)
+        return None
+
     def infer_value(self, x, y):
         if x is not None and y is not None:
             x = x.asnumpy()
@@ -817,6 +901,14 @@ class Square(PrimitiveWithInfer):
         validator.check_tensor_type_same({"x": x_type}, mstype.number_type, self.name)
         return x_type
 
+    def infer_value(self, x):
+        if x is not None:
+            x = x.asnumpy()
+            out = x * x
+            out = np.array(out, x.dtype)
+            return Tensor(out)
+        return None
+
 
 class Rsqrt(PrimitiveWithInfer):
     """
@@ -838,6 +930,7 @@ class Rsqrt(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """init Rsqrt"""
+        self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
     def infer_shape(self, x_shape):
         return x_shape
@@ -845,6 +938,14 @@ class Rsqrt(PrimitiveWithInfer):
     def infer_dtype(self, x_type):
         validator.check_tensor_type_same({"x": x_type}, mstype.number_type, self.name)
         return x_type
+
+    def infer_value(self, x):
+        if x is not None:
+            x = x.asnumpy()
+            out = 1.0 / np.sqrt(x)
+            out = np.array(out, x.dtype)
+            return Tensor(out)
+        return None
 
 
 class Sqrt(PrimitiveWithInfer):
@@ -867,6 +968,7 @@ class Sqrt(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """init Sqrt"""
+        self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
     def infer_shape(self, x_shape):
         return x_shape
@@ -874,6 +976,14 @@ class Sqrt(PrimitiveWithInfer):
     def infer_dtype(self, x_type):
         validator.check_tensor_type_same({"x": x_type}, mstype.number_type, self.name)
         return x_type
+
+    def infer_value(self, x):
+        if x is not None:
+            x = x.asnumpy()
+            out = np.sqrt(x)
+            out = np.array(out, x.dtype)
+            return Tensor(out)
+        return None
 
 
 class Reciprocal(PrimitiveWithInfer):
@@ -904,6 +1014,14 @@ class Reciprocal(PrimitiveWithInfer):
     def infer_dtype(self, x):
         validator.check_subclass("x", x, mstype.tensor, self.name)
         return x
+
+    def infer_value(self, x):
+        if x is not None:
+            x = x.asnumpy()
+            out = 1.0 / x
+            out = np.array(out, x.dtype)
+            return Tensor(out)
+        return None
 
 
 class Pow(_MathBinaryOp):
@@ -947,6 +1065,15 @@ class Pow(_MathBinaryOp):
         [1.0, 16.0, 64.0]
     """
 
+    def infer_value(self, x, power):
+        if x is not None and power is not None:
+            x = x.asnumpy()
+            power = power.asnumpy()
+            out = np.power(x, power)
+            out = np.array(out, x.dtype)
+            return Tensor(out)
+        return None
+
 
 class Exp(PrimitiveWithInfer):
     """
@@ -977,6 +1104,14 @@ class Exp(PrimitiveWithInfer):
         validator.check_subclass("x", x_type, mstype.tensor, self.name)
         return x_type
 
+    def infer_value(self, x):
+        if x is not None:
+            x = x.asnumpy()
+            out = np.exp(x)
+            out = np.array(out, x.dtype)
+            return Tensor(out)
+        return None
+
 
 class Log(PrimitiveWithInfer):
     """
@@ -1005,6 +1140,14 @@ class Log(PrimitiveWithInfer):
     def infer_dtype(self, x):
         validator.check_subclass("x", x, mstype.tensor, self.name)
         return x
+
+    def infer_value(self, x):
+        if x is not None:
+            x = x.asnumpy()
+            out = np.log(x)
+            out = np.array(out, x.dtype)
+            return Tensor(out)
+        return None
 
 
 class Erf(PrimitiveWithInfer):
@@ -1063,6 +1206,23 @@ class Minimum(_MathBinaryOp):
         [1.0, 2.0, 3.0]
     """
 
+    @prim_attr_register
+    def __init__(self):
+        """init Minimum"""
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
+
+    def __call__(self, x, y):
+        raise NotImplementedError
+
+    def infer_value(self, x, y):
+        if x is not None and y is not None:
+            x = x.asnumpy()
+            y = y.asnumpy()
+            out = np.minimum(x, y)
+            out = np.array(out, x.dtype)
+            return Tensor(out)
+        return None
+
 
 class Maximum(_MathBinaryOp):
     """
@@ -1089,6 +1249,47 @@ class Maximum(_MathBinaryOp):
         >>> maximum(input_x, input_y)
         [4.0, 5.0, 6.0]
     """
+
+    @prim_attr_register
+    def __init__(self):
+        """init Maximum"""
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
+
+    def __call__(self, x, y):
+        raise NotImplementedError
+
+    def infer_value(self, x, y):
+        if x is not None and y is not None:
+            x = x.asnumpy()
+            y = y.asnumpy()
+            out = np.maximum(x, y)
+            out = np.array(out, x.dtype)
+            return Tensor(out)
+        return None
+
+
+class MinimumGrad(_MathBinaryOp):
+    """Grad for minimum."""
+
+    @prim_attr_register
+    def __init__(self, grad_x=True, grad_y=True):
+        """Init MinimumGrad"""
+        self.init_prim_io_names(inputs=['x1', 'x2', 'grads'], outputs=['output'])
+
+    def __call__(self, x, y, dout):
+        raise NotImplementedError
+
+
+class MaximumGrad(_MathBinaryOp):
+    """Grad for maximum."""
+
+    @prim_attr_register
+    def __init__(self, grad_x=True, grad_y=True):
+        """Init MaximumGrad"""
+        self.init_prim_io_names(inputs=['x1', 'x2', 'grads'], outputs=['output'])
+
+    def __call__(self, x, y, dout):
+        raise NotImplementedError
 
 
 class RealDiv(_MathBinaryOp):
@@ -1451,6 +1652,23 @@ class GreaterEqual(_LogicBinaryOp):
         [True, True, False]
     """
 
+    __mindspore_signature__ = (sig_dtype.T, sig_dtype.T)
+    @prim_attr_register
+    def __init__(self):
+        """Init GreaterEqual"""
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
+
+    def __call__(self, x, y):
+        raise NotImplementedError
+
+    def infer_shape(self, x_shape, y_shape):
+        return _get_broadcast_shape(x_shape, y_shape, self.prim_name())
+
+    def infer_dtype(self, x_dtype, y_dtype):
+        args = {"x_dtype": x_dtype, "y_dtype": y_dtype}
+        validator.check_tensor_type_same(args, mstype.number_type, self.prim_name())
+        return mstype.bool_
+
 
 class Less(_LogicBinaryOp):
     """
@@ -1504,6 +1722,22 @@ class LessEqual(_LogicBinaryOp):
         >>> less_equal(input_x, input_y)
         [True, False, True]
     """
+
+    @prim_attr_register
+    def __init__(self):
+        """init LessEqual"""
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
+
+    def __call__(self, x, y):
+        raise NotImplementedError
+
+    def infer_shape(self, x_shape, y_shape):
+        return _get_broadcast_shape(x_shape, y_shape, self.prim_name())
+
+    def infer_dtype(self, x_dtype, y_dtype):
+        args = {"x_dtype": x_dtype, "y_dtype": y_dtype}
+        validator.check_tensor_type_same(args, mstype.number_type, self.prim_name())
+        return mstype.bool_
 
 
 class LogicalNot(PrimitiveWithInfer):
@@ -1593,6 +1827,7 @@ class LogicalOr(_LogicBinaryOp):
     def infer_dtype(self, x_dtype, y_dtype):
         return _LogicBinaryOp.do_infer_dtype(x_dtype, y_dtype, (mstype.bool_,), self.name)
 
+
 class IsNan(PrimitiveWithInfer):
     """
     Judging which elements are nan for each position
@@ -1615,6 +1850,7 @@ class IsNan(PrimitiveWithInfer):
     def infer_dtype(self, x_dtype):
         return mstype.bool_
 
+
 class IsInf(PrimitiveWithInfer):
     """
     Judging which elements are inf or -inf for each position
@@ -1636,6 +1872,7 @@ class IsInf(PrimitiveWithInfer):
 
     def infer_dtype(self, x_dtype):
         return mstype.bool_
+
 
 class IsFinite(PrimitiveWithInfer):
     """
@@ -1661,6 +1898,7 @@ class IsFinite(PrimitiveWithInfer):
         validator.check_tensor_type_same({'x': x_dtype}, mstype.number_type + (mstype.bool_,), self.name)
         return mstype.bool_
 
+
 class FloatStatus(PrimitiveWithInfer):
     """
     Determine if the elements contains nan, inf or -inf. `0` for normal, `1` for overflow.
@@ -1683,6 +1921,7 @@ class FloatStatus(PrimitiveWithInfer):
 
     def infer_dtype(self, x_dtype):
         return x_dtype
+
 
 class NPUAllocFloatStatus(PrimitiveWithInfer):
     """
@@ -1955,6 +2194,7 @@ class Abs(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """init Abs"""
+        self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
 
     def infer_shape(self, x_shape):
         return x_shape
@@ -2025,7 +2265,8 @@ class Round(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self):
-        pass
+        """init Round"""
+        self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
 
     def infer_shape(self, x_shape):
         return x_shape

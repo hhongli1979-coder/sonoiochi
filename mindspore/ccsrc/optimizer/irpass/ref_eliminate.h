@@ -23,6 +23,8 @@
 #include "optimizer/irpass.h"
 #include "ir/visitor.h"
 #include "operator/ops.h"
+#include "utils/graph_utils.h"
+#include "operator/composite/composite.h"
 
 namespace mindspore {
 namespace opt {
@@ -36,6 +38,18 @@ class MakeRefEliminater : public AnfVisitor {
       this->y_ = node;
       return true;
     };
+
+    auto uses = node->func_graph()->manager()->node_users()[node];
+    for (auto &use : uses) {
+      auto use_node = use.first;
+      if (use_node->isa<CNode>()) {
+        auto &inputs = use_node->cast<CNodePtr>()->inputs();
+        if (inputs.size() == 3 && IsValueNode<prim::MultitypeFuncGraph>(inputs[0])) {
+          return nullptr;
+        }
+      }
+    }
+
     AnfVisitor::Match(prim::kPrimMakeRef, {IsNode, gety, IsNode})(node);
     return y_;
   }
@@ -75,6 +89,60 @@ class GetMakeRefEliminater : public AnfVisitor {
   }
 };
 
+// {prim::kPrimGetRefValue, {X}} -> X
+// {G, Xs}
+class GetRefValueEliminater : public AnfVisitor {
+ public:
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
+    if (!node->isa<CNode>() || node->func_graph() == nullptr) {
+      return nullptr;
+    }
+
+    auto gety = [this](const AnfNodePtr &node) -> bool {
+      if (node->isa<Parameter>()) {
+        this->y_ = node;
+        return true;
+      } else {
+        return false;
+      }
+    };
+
+    auto &inputs = node->cast<CNodePtr>()->inputs();
+    if (IsValueNode<FuncGraph>(inputs[0])) {
+      auto func_graph = GetValueNode<FuncGraphPtr>(inputs[0]);
+      if (func_graph == nullptr) {
+        return nullptr;
+      }
+      auto manager = func_graph->manager();
+      MS_EXCEPTION_IF_NULL(manager);
+
+      bool need_update = false;
+      for (auto &n : TopoSort(func_graph->get_return())) {
+        y_ = nullptr;
+        AnfVisitor::Match(prim::kPrimGetRefValue, {gety})(n);
+        if (y_ != nullptr) {
+          (void)manager->Replace(n, y_);
+          need_update = true;
+        }
+      }
+
+      if (!need_update) {
+        return nullptr;
+      } else {
+        return node;
+      }
+    } else {
+      y_ = nullptr;
+      AnfVisitor::Match(prim::kPrimGetRefValue, {gety})(node);
+      return y_;
+    }
+  }
+
+  void Visit(const AnfNodePtr &) override {}
+
+ private:
+  AnfNodePtr y_{nullptr};
+};
 // IsValueNode<RefKey>
 class ReplaceRefkeyByParam : public AnfVisitor {
  public:

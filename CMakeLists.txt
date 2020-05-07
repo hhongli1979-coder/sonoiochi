@@ -68,6 +68,7 @@ include_directories(${PYTHON_INCLUDE_DIRS})
 
 set(MS_CCSRC_PATH ${CMAKE_SOURCE_DIR}/mindspore/ccsrc)
 set(MS_CCSRC_BUILD_PATH ${BUILD_PATH}/mindspore/mindspore/ccsrc)
+set(AUTODIFF_SRC "${CMAKE_SOURCE_DIR}/akg_standalone/mindspore/ccsrc/akg")
 
 if (ENABLE_GE)
     link_directories(${CMAKE_SOURCE_DIR}/third_party/ge/lib)
@@ -81,6 +82,9 @@ if (ENABLE_GE OR ENABLE_D OR ENABLE_TESTCASES)
     include_directories(${CMAKE_CURRENT_SOURCE_DIR}/graphengine/inc/framework)
     include_directories(${CMAKE_CURRENT_SOURCE_DIR}/graphengine/third_party/fwkacllib/inc)
     include_directories(${CMAKE_CURRENT_SOURCE_DIR}/graphengine/third_party/fwkacllib/inc/toolchain)
+endif()
+if (ENABLE_AKG AND ENABLE_D)
+    add_subdirectory(${AUTODIFF_SRC})
 endif()
 
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fvisibility=hidden")

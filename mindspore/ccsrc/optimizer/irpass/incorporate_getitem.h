@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <unordered_map>
 #include <memory>
+#include <unordered_set>
 
 #include "optimizer/irpass.h"
 #include "optimizer/optimizer.h"
@@ -28,7 +29,6 @@
 #include "ir/func_graph.h"
 #include "ir/func_graph_cloner.h"
 #include "operator/ops.h"
-
 namespace mindspore {
 namespace opt {
 namespace irpass {
@@ -80,12 +80,18 @@ class IncorporateGetitem : public AnfVisitor {
 
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
     Reset();
+    
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    idx_ = GetUsedIdx(cnode->input(2));    
     AnfVisitor::Match(prim::kPrimTupleGetItem, {IsCNode, IsValueNode<Int32Imm>})(node);
 
-    if (node->func_graph() != nullptr && idx_ >= 0 && fg_ != nullptr) {
+    if (fg_ != nullptr) {
       auto new_fg = getitem_transform_(fg_, idx_);
       (void)args_.insert(args_.begin(), NewValueNode(new_fg));
       return node->func_graph()->NewCNode(args_);
+    } else {
+      return node;
     }
     return nullptr;
   }
@@ -96,11 +102,61 @@ class IncorporateGetitem : public AnfVisitor {
     }
 
     auto &inputs = cnode->inputs();
+    if (IsCNodeCompositeGraph(cnode)) {
+      auto fg = GetValueNode<FuncGraphPtr>(inputs[0]);
+      MS_EXCEPTION_IF_NULL(fg);
+      // If composite has muti output, do not split.
+      // some composite has EnvInstance node or DeadCode node.
+      auto output = fg->output();
+      if (IsPrimitiveCNode(output, prim::kPrimMakeTuple)) {
+        size_t valid_input_size = 0;
+        auto output_cnode = output->cast<CNodePtr>();
+        auto output_inputs = output_cnode->inputs();
+        size_t used_idx = IntToSize(idx_ + 1);
+        for (size_t i = 1; i < output_inputs.size(); ++i) {
+          if (IsCNode(output_inputs[i]) || IsValueNode<tensor::Tensor>(output_inputs[i]) || IsParam(output_inputs[i])) {
+            valid_input_size++;
+          }
+        }
+        if (valid_input_size > 1 && !IsParam(output_inputs[used_idx])) {
+          // multi output, do not split.
+          fg_ = nullptr;
+          return;
+        }
+      } else if (IsCNodeCompositeGraph(output)) {
+        auto output_fg = GetValueNode<FuncGraphPtr>(output->cast<CNodePtr>()->input(0));
+        MS_EXCEPTION_IF_NULL(output_fg);
+        auto output_fg_output = output_fg->output();
+        size_t valid_input_size = 0;
+        auto output_cnode = output_fg_output->cast<CNodePtr>();
+        auto output_inputs = output_cnode->inputs();
+        size_t used_idx = IntToSize(idx_ + 1);
+        for (size_t i = 1; i < output_inputs.size(); ++i) {
+          if (IsCNode(output_inputs[i]) || IsValueNode<tensor::Tensor>(output_inputs[i]) || IsParam(output_inputs[i])) {
+            valid_input_size++;
+          }
+        }
+        if (valid_input_size > 1 && !IsParam(output_inputs[used_idx])) {
+          // multi output, do not split.
+          fg_ = nullptr;
+          return;
+        }
+      }
+    }
+
     fg_ = GetValueNode<FuncGraphPtr>(inputs[0]);
+    if (fg_->has_flag(FUNC_GRAPH_FLAG_DEFER_INLINE)) {
+      fg_ = nullptr;
+      return;
+    }
     (void)std::copy(inputs.begin() + 1, inputs.end(), std::back_inserter(args_));
   }
 
-  void Visit(const ValueNodePtr &vnode) override { idx_ = GetValue<int>(vnode->value()); }
+  int GetUsedIdx(const AnfNodePtr &node) {
+    auto vnode = node->cast<ValueNodePtr>();
+    MS_EXCEPTION_IF_NULL(vnode);
+    return GetValue<int>(vnode->value());
+  }
 
   void Reset() {
     idx_ = -1;
@@ -113,6 +169,126 @@ class IncorporateGetitem : public AnfVisitor {
   FuncGraphPtr fg_{nullptr};
   std::vector<AnfNodePtr> args_{};
   internal::GetitemTransform getitem_transform_;
+};
+
+class IncorporateGetitemFromParam : public AnfVisitor {
+ public:
+  IncorporateGetitemFromParam() {}
+
+  void Process(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const AnfNodePtr &param, size_t input_idx) {
+    idx_.clear();
+
+    auto mng = func_graph->manager();
+    MS_EXCEPTION_IF_NULL(mng);
+    auto &node_users = mng->node_users();
+    if (node_users.find(param) == node_users.end() || node_users[param].empty()) {
+      args_.push_back(cnode->input(input_idx + 1));
+      replace_parameters_.push_back(false);
+      return;
+    }
+
+    for (auto &user : node_users[param]) {
+      AnfVisitor::Match(prim::kPrimTupleGetItem, {IsParam, IsValueNode<Int32Imm>})(user.first);
+    }
+    if (idx_.size() != 1) {
+      args_.push_back(cnode->input(input_idx + 1));
+      replace_parameters_.push_back(false);
+      return;
+    }
+
+    // update new args.
+    auto make_tuple_cnode = cnode->input(input_idx + 1)->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(make_tuple_cnode);
+    auto &real_input = make_tuple_cnode->input(IntToSize(*idx_.begin()) + 1);
+    args_.push_back(real_input);
+    replace_parameters_.push_back(true);
+    need_update_ = true;
+  }
+
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
+    if (node->func_graph() == nullptr) {
+      return nullptr;
+    }
+
+    Reset();
+
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    auto &inputs = cnode->inputs();
+    auto fg = GetValueNode<FuncGraphPtr>(inputs[0]);
+    MS_EXCEPTION_IF_NULL(fg);
+    auto mng = fg->manager();
+    MS_EXCEPTION_IF_NULL(mng);
+    auto parameters = fg->parameters();
+    if (parameters.size() != inputs.size() - 1) {
+      return nullptr;
+    }
+
+    for (size_t i = 1; i < inputs.size(); ++i) {
+      if (IsPrimitiveCNode(inputs[i], prim::kPrimMakeTuple)) {
+        Process(fg, cnode, parameters[i - 1], i - 1);
+      } else {
+        args_.push_back(inputs[i]);
+        replace_parameters_.push_back(false);
+      }
+    }
+
+    if (!need_update_) {
+      return nullptr;
+    }
+
+    FuncGraphPtr new_fg = TransformableClone(fg, std::make_shared<TraceTransform>("sp"));
+    mng->AddFuncGraph(new_fg);
+
+    auto node_users = mng->node_users();
+    std::vector<AnfNodePtr> new_fg_parameters = new_fg->parameters();
+    std::vector<AnfNodePtr> new_parameters;
+    for (size_t i = 0; i < new_fg_parameters.size(); i++) {
+      if (!replace_parameters_[i]) {
+        if (parameters[i]->abstract() != nullptr) {
+          new_fg_parameters[i]->set_abstract(parameters[i]->abstract());
+        }
+        new_parameters.push_back(new_fg_parameters[i]);
+        continue;
+      }
+
+      // make a new parameter.
+      auto new_param = std::make_shared<Parameter>(new_fg);
+      new_param->set_abstract(args_[i]->abstract());
+      (void)mng->Replace(new_fg_parameters[i], new_param);
+      new_parameters.push_back(new_param);
+
+      // update users of new parameter.
+      for (auto &user : node_users[new_fg_parameters[i]]) {
+        for (auto &sub_user : node_users[user.first]) {
+          auto sub_user_cnode = sub_user.first->cast<CNodePtr>();
+          MS_EXCEPTION_IF_NULL(sub_user_cnode);
+          sub_user_cnode->set_input(sub_user.second, new_param);
+        }
+      }
+    }
+
+    mng->SetParameters(new_fg, new_parameters);
+    (void)args_.insert(args_.begin(), NewValueNode(new_fg));
+    return node->func_graph()->NewCNode(args_);
+  }
+
+  void Visit(const ValueNodePtr &vnode) override { idx_.insert(GetValue<int>(vnode->value())); }
+
+  void Visit(const CNodePtr &cnode) {}
+
+  void Reset() {
+    replace_parameters_.clear();
+    need_update_ = false;
+    args_.clear();
+    idx_.clear();
+  }
+
+ private:
+  std::vector<bool> replace_parameters_{};
+  bool need_update_{false};
+  std::vector<AnfNodePtr> args_{};
+  std::unordered_set<int> idx_{};
 };
 
 // {prim::kPrimTupleGetItem, {{prim::kPrimSwitch, X, G1, G2}, Xs}, C}

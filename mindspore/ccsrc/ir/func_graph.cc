@@ -155,15 +155,28 @@ ParameterPtr FuncGraph::AddWeightParameter(const std::string &name) {
 }
 
 bool FuncGraph::has_flag(const std::string &flag) {
-  if (flags_.count(flag)) {
-    return flags_[flag];
-  }
-  return false;
+  auto iter = flags_.find(flag);
+  return !(iter == flags_.cend());
 }
 
-CNodePtr FuncGraph::NewCNode(const std::vector<AnfNodePtr> &inputs) {
+ValuePtr FuncGraph::get_flag(const std::string &flag) {
+  auto iter = flags_.find(flag);
+  return iter == flags_.cend() ? nullptr : iter->second;
+}
+
+bool FuncGraph::get_bool_flag(const std::string &flag) {
+  auto iter = flags_.find(flag);
+  if (iter != flags_.cend()) {
+    if (iter->second->isa<BoolImm>()) {
+      return GetValue<bool>(iter->second);
+    }
+  }
+  return !(iter == flags_.cend());
+}
+
+CNodePtr FuncGraph::NewCNode(const std::vector<AnfNodePtr> &inputs, bool initComposite) {
   CNodePtr cnode = std::make_shared<CNode>(inputs, shared_from_base<FuncGraph>());
-  if (has_flag(GRAPH_FLAG_HAS_EFFECT)) {
+  if (get_bool_flag(GRAPH_FLAG_HAS_EFFECT)) {
     order_.push_back(cnode);
     MS_LOG(INFO) << "Graph: " << ToString() << ", push back " << cnode->DebugString() << " in order.";
   }
@@ -638,7 +651,7 @@ FuncGraphPtr FuncGraph::GenerateGraph(const AbstractBasePtrList &args_spec_list)
 void FuncGraph::add_parameter_obj_node(const AnfNodePtr &p) { paramter_obj_nodes_.push_back(p); }
 
 std::list<CNodePtr> FuncGraph::GetOrderedCnodes() {
-  if (has_flag(GRAPH_FLAG_HAS_EFFECT)) {
+  if (get_bool_flag(GRAPH_FLAG_HAS_EFFECT)) {
     MS_LOG(DEBUG) << "Return ordered cnodes.";
     return order_;
   } else {
@@ -659,7 +672,7 @@ std::list<CNodePtr> FuncGraph::GetOrderedCnodes() {
 }
 
 void FuncGraph::EraseUnusedNodeInOrder() {
-  if (has_flag(GRAPH_FLAG_HAS_EFFECT)) {
+  if (get_bool_flag(GRAPH_FLAG_HAS_EFFECT)) {
     auto mng = manager_.lock();
     if (mng) {
       auto nodes = mng->nodes()[shared_from_base<FuncGraph>()];
@@ -677,14 +690,14 @@ void FuncGraph::EraseUnusedNodeInOrder() {
 }
 
 void FuncGraph::EraseUnusedNodeInOrder(const AnfNodePtr &n) {
-  if (has_flag(GRAPH_FLAG_HAS_EFFECT) && n && n->isa<CNode>()) {
+  if (get_bool_flag(GRAPH_FLAG_HAS_EFFECT) && n && n->isa<CNode>()) {
     order_.remove(n->cast<CNodePtr>());
     MS_LOG(DEBUG) << "Remove the node" << n->DebugString() << " from order list.";
   }
 }
 
 void FuncGraph::CheckOrder() {
-  if (has_flag(GRAPH_FLAG_HAS_EFFECT)) {
+  if (get_bool_flag(GRAPH_FLAG_HAS_EFFECT)) {
     MS_LOG(DEBUG) << "Check graph " << ToString();
     for (auto it = order_.begin(); it != order_.end(); (void)it++) {
       for (const auto &input_node : (*it)->inputs()) {
@@ -783,8 +796,8 @@ std::shared_ptr<OrderedSet<CNodePtr>> FindLeaves(const std::vector<CNodePtr> &se
 }
 
 void FuncGraph::ReleaseFullOrderToEffectOrder() {
-  MS_LOG(DEBUG) << "Flag has_effect " << has_flag(GRAPH_FLAG_HAS_EFFECT) << ".";
-  if (has_flag(GRAPH_FLAG_HAS_EFFECT)) {
+  MS_LOG(DEBUG) << "Flag has_effect " << get_bool_flag(GRAPH_FLAG_HAS_EFFECT) << ".";
+  if (get_bool_flag(GRAPH_FLAG_HAS_EFFECT)) {
     std::list<AnfNodePtr> depends_order;
     std::vector<CNodePtr> segment;
     for (const auto &cnode : order_) {
