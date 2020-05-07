@@ -1955,11 +1955,14 @@ class Abs(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """init Abs"""
+        self.infer_dtype(dict)
 
     def infer_shape(self, x_shape):
         return x_shape
 
     def infer_dtype(self, x_type):
+        if isinstance(x_type, dict):
+            raise TypeError("dict is not supported")
         validator.check_tensor_type_same({'x': x_type}, mstype.number_type, self.name)
         return x_type
 
