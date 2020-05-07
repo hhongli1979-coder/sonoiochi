@@ -87,7 +87,7 @@ if (ENABLE_D)
     include_directories("${CMAKE_BINARY_DIR}/predict/generator/ir")
     file(GLOB_RECURSE PROTO_IN RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "kernel/aicpu/proto/*.proto")
     ms_protobuf_generate(PROTOSRCS PROTOHDRS ${PROTO_IN})
-    
+
     file(GLOB_RECURSE PROTO_INNER RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "predict/proto/*.proto")
     ms_protobuf_generate(PREDICT_PROTOSRCS PREDICT_PROTOHDRS ${PROTO_INNER})
 
@@ -103,7 +103,7 @@ if (MINDSPORE_PROTO_LIST)
 endif()
 
 ## make sub objects
-set(SUB_COMP 
+set(SUB_COMP
     transform pre_activate parallel pipeline device kernel common debug gvar ir onnx operator optimizer predict
     pybind_api pynative session utils vm
 )
@@ -223,4 +223,9 @@ endif ()
 if (ENABLE_MINDDATA)
     add_subdirectory(mindrecord)
     add_subdirectory(dataset)
+endif ()
+
+if (ENABLE_DATASET_ANDROID)
+    message("[print] adding subdirectory dataset-android")
+    add_subdirectory(dataset-android)
 endif ()
