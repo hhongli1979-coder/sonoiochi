@@ -1,4 +1,4 @@
-add_library(utils OBJECT
+add_library(dataset-android-utils OBJECT
     arena.cc
     circular_pool.cc
     memory_pool.cc
