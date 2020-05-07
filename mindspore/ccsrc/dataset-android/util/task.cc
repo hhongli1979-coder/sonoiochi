@@ -27,7 +27,7 @@ void Task::operator()() {
   gMyTask = this;
   std::stringstream ss;
   ss << this_thread::get_id();
-  MS_LOG(INFO) << my_name_ << " Thread ID " << ss.str() << " Started.";
+  // MS_LOG(INFO) << my_name_ << " Thread ID " << ss.str() << " Started.";
   try {
     // Previously there is a timing hole where the thread is spawn but hit error immediately before we can set
     // the TaskGroup pointer and register. We move the registration logic to here (after we spawn) so we can
@@ -114,7 +114,7 @@ Status Task::Join() {
       thrd_.join();
       std::stringstream ss;
       ss << get_id();
-      MS_LOG(INFO) << MyName() << " Thread ID " << ss.str() << " Stopped.";
+      // MS_LOG(INFO) << MyName() << " Thread ID " << ss.str() << " Stopped.";
       running_ = false;
       RETURN_IF_NOT_OK(wp_.Deregister());
       if (MyTaskGroup()) {

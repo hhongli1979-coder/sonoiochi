@@ -75,7 +75,7 @@ class Queue {
         my_name_(std::move(Services::GetUniqueID())),
         alloc_(Services::GetInstance().GetServiceMemPool()) {
     Init();
-    MS_LOG(DEBUG) << "Create Q with uuid " << my_name_ << " of size " << sz_ << ".";
+    // MS_LOG(DEBUG) << "Create Q with uuid " << my_name_ << " of size " << sz_ << ".";
   }
 
   virtual ~Queue() {

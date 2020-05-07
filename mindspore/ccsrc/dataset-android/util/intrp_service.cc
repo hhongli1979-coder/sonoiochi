@@ -24,7 +24,7 @@ namespace dataset {
 IntrpService::IntrpService() : high_water_mark_(0) { (void)ServiceStart(); }
 
 IntrpService::~IntrpService() noexcept {
-  MS_LOG(INFO) << "Number of registered resources is " << high_water_mark_ << ".";
+  // MS_LOG(INFO) << "Number of registered resources is " << high_water_mark_ << ".";
   if (!all_intrp_resources_.empty()) {
     try {
       (void)InterruptAll();
@@ -45,7 +45,7 @@ Status IntrpService::Register(const std::string &name, IntrpResource *res) {
     try {
       std::ostringstream ss;
       ss << this_thread::get_id();
-      MS_LOG(DEBUG) << "Register resource with name " << name << ". Thread ID " << ss.str() << ".";
+      // MS_LOG(DEBUG) << "Register resource with name " << name << ". Thread ID " << ss.str() << ".";
       (void)all_intrp_resources_.emplace(name, res);
       high_water_mark_++;
     } catch (std::exception &e) {
@@ -60,12 +60,12 @@ Status IntrpService::Deregister(const std::string &name) noexcept {
   try {
     std::ostringstream ss;
     ss << this_thread::get_id();
-    MS_LOG(DEBUG) << "De-register resource with name " << name << ". Thread ID is " << ss.str() << ".";
+    // MS_LOG(DEBUG) << "De-register resource with name " << name << ". Thread ID is " << ss.str() << ".";
     auto it = all_intrp_resources_.find(name);
     if (it != all_intrp_resources_.end()) {
       (void)all_intrp_resources_.erase(it);
     } else {
-      MS_LOG(INFO) << "Key " << name << " not found.";
+      // MS_LOG(INFO) << "Key " << name << " not found.";
     }
   } catch (std::exception &e) {
     RETURN_STATUS_UNEXPECTED(e.what());

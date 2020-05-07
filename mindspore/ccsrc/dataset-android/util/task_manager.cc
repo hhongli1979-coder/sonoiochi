@@ -105,11 +105,11 @@ TaskManager::TaskManager() try : global_interrupt_(0),
   // Initialize the semaphore for the watchdog
   errno_t rc = sem_init(&sem_, 0, 0);
   if (rc == -1) {
-    MS_LOG(INFO) << "Unable to initialize a semaphore. Errno = " << rc << ".";
+    // MS_LOG(INFO) << "Unable to initialize a semaphore. Errno = " << rc << ".";
     std::terminate();
   }
 } catch (const std::exception &e) {
-  MS_LOG(ERROR) << "MindData initialization failed: " << e.what() << ".";
+  // MS_LOG(ERROR) << "MindData initialization failed: " << e.what() << ".";
   std::terminate();
 }
 
@@ -126,7 +126,7 @@ TaskManager::~TaskManager() {
 }
 
 Status TaskManager::DoServiceStart() {
-  MS_LOG(INFO) << "Starting Task Manager.";
+  // MS_LOG(INFO) << "Starting Task Manager.";
   // Create a watchdog for control-c
   std::shared_ptr<MemoryPool> mp = Services::GetInstance().GetServiceMemPool();
   // A dummy group just for the watchdog. We aren't really using it. But most code assumes a thread must

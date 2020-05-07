@@ -138,7 +138,7 @@ typename BPlusTree<K, V, C, T>::ConstIterator BPlusTree<K, V, C, T>::Search(cons
     if (rc == IndexRc::kOk) {
       return ConstIterator(leaf, slot);
     } else {
-      MS_LOG(INFO) << "Key not found. rc = " << static_cast<int>(rc) << ".";
+      // MS_LOG(INFO) << "Key not found. rc = " << static_cast<int>(rc) << ".";
       return end();
     }
   } else {
