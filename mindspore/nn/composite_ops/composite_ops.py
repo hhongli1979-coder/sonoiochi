@@ -666,7 +666,7 @@ class Gelu(Composite):
         input_y = out
         data_x = input_x
         CSVALUE_5 = 0.3989422804
-        var1 = CSVALUE_5
+        val1 = CSVALUE_5
         data_x_sqr = data_x * data_x
         CSVALUE_4 = 0.0535161122
         data_x_sqr_vmul = data_x_sqr * CSVALUE_4
@@ -708,5 +708,4 @@ class Gelu(Composite):
         result_temp1 = result5 * input_dy
         input_y_temp_1 = input_y * 0
         result = result_temp1 + input_y_temp_1
-        return result,
-        
+        return result
