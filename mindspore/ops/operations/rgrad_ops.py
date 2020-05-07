@@ -16,7 +16,13 @@
 """ resolved grad ops """
 from .ops_resolver import ResolveOp
 
-ops_selector = ResolveOp.new_ops_selector("mindspore.ops.operations._grad_ops", "mindspore.ops.operations.comp_math_ops")
+ops_selector = ResolveOp.new_ops_selector("mindspore.ops.operations._grad_ops", "mindspore.nn.composite_ops")
 
-@ops_selector('W')
+@ops_selector
 class MaximumGrad: pass
+
+@ops_selector
+class MinimumGrad: pass
+
+@ops_selector
+class AbsGrad: pass

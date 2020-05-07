@@ -32,8 +32,21 @@ class BiasAdd: pass
 @ops_selector
 class FusedBatchNorm: pass
 
-@ops_selector('W')
+@ops_selector("W")
 class ApplyMomentum: pass
 
 @ops_selector
 class SoftmaxCrossEntropyWithLogits: pass
+
+@ops_selector
+class LogSoftmax: pass
+
+@ops_selector
+class Tanh: pass
+
+@ops_selector
+class Gelu: pass
+
+@ops_selector
+class LayerNorm: pass
+

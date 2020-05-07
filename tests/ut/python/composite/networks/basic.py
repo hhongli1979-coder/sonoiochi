@@ -18,7 +18,7 @@ from mindspore.nn.composite_ops import FusedBatchNorm
 from mindspore.nn.composite_ops import BNTrainingUpdate, BNTrainingUpdateX, BNTrainingUpdateSum, BNTrainingUpdateGrad
 from mindspore.nn.composite_ops import BNTrainingReduceGrad
 from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
-from . import rops as RO
+from mindspore.ops.operations import rops as RO
 
 
 class FusedBatchNorm_4(Cell):
