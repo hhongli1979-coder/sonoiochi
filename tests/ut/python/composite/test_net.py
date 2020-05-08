@@ -29,8 +29,6 @@ import mindspore.dataset.transforms.vision.c_transforms as vision
 from mindspore.communication.management import init
 from mindspore.parallel._auto_parallel_context import auto_parallel_context
 from networks.resnet import resnet50
-from networks.basic import Momentum
-from mindspore.nn.composite_ops import SoftmaxCrossEntropyWithLogits
 import time
 from mindspore.train.callback import Callback
 import random
@@ -39,7 +37,7 @@ random.seed(1)
 np.random.seed(1)
 ds.config.set_seed(1)
 
-g_momentum = Momentum
+g_momentum = RO.Momentum
 
 g_softmaxlogits = RO.SoftmaxCrossEntropyWithLogits()
 

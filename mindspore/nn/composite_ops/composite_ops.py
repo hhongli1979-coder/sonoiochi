@@ -13,13 +13,18 @@
 # limitations under the License.
 # ============================================================================
 """composite ops"""
+from typing import Iterable
 import mindspore.common.dtype as DT
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
-from mindspore.ops.functional import stop_gradient
+from mindspore.ops import composite as C
 from ..cell import Cell, Composite
 from ..._checkparam import ParamValidator as validator
-from ..._checkparam import Rel
+from mindspore.common.parameter import Parameter
+from mindspore.common.tensor import Tensor
+from mindspore.nn.optim.optimizer import Optimizer
+from mindspore.common.initializer import initializer
+from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
 
 class MaximumGrad(Composite):
     def __init__(self, grad_x=True, grad_y=True):
@@ -204,7 +209,10 @@ class BNTrainingUpdateGrad(Composite):
         self.sqrt = P.Sqrt()
         self.dtype = P.DType()
         self.shape = P.Shape()
-        self.reduce_sum = P.ReduceSum()
+        self.reduce_sum_scale = P.ReduceSum()
+        self.reduce_sum_scale.add_prim_attr("atomic_add", "scale_mul")
+        self.reduce_sum_grad = P.ReduceSum()
+        self.reduce_sum_grad.add_prim_attr("atomic_add", "grads")
 
     def construct(self, grads, x, batch_mean, batch_variance):
         shape_x = self.shape(x)
@@ -221,7 +229,7 @@ class BNTrainingUpdateGrad(Composite):
         x_norm = self.mul(x_sub, rsqrts_broadcast)
 
         scale_mul = self.mul(grads, x_norm)
-        return (self.reduce_sum(scale_mul, axis), self.reduce_sum(grads, axis))
+        return (self.reduce_sum_scale(scale_mul, axis), self.reduce_sum_grad(grads, axis))
 
 class BNTrainingReduceGrad(Composite):
     def __init__(self, epsilon = 0.0001):
@@ -319,71 +327,66 @@ class EqualCount(Composite):
         res = P.Cast()(res, P.DType()(x))
         return res
 
-class FusedBatchNorm(Composite):
-    def __init__(self,
-                 mode=0,
-                 epsilon=1e-5,
-                 momentum=0.1):
+# Black BNTrainingReduce + White BNTrainingReduceGrad + White BNTrainingUpdate + White BNTrainingUpdateGrad
+class FusedBatchNorm_4(Cell):
+    def __init__(self):
+        super(FusedBatchNorm_4, self).__init__()
+        self.bn_training_reduce = P.nn_ops.BNTrainingReduce(mode = 1)
+        self.bn_training_reduce_grad = BNTrainingReduceGrad()
+        self.bn_training_update = BNTrainingUpdate()
+
+    def construct(self, x, scale, b, mean, variance):
+        sum_, square_sum_ = self.bn_training_reduce(x)
+        ret = self.bn_training_update(x, sum_, square_sum_, scale, b, mean, variance)
+        return ret
+
+    def bprop(self, x, scale, b, mean, variance, out, dout):
+        saved_mean = out[1]
+        saved_variance = out[2]
+        diff_scale, diff_offset = BNTrainingUpdateGrad()(dout[0], x, saved_mean, saved_variance)
+        y = self.bn_training_reduce_grad(dout[0], x, diff_scale, diff_offset, scale, saved_mean, saved_variance)
+        return y, diff_scale, diff_offset, zeros_like(mean), zeros_like(variance)
+
+# Black BNTrainingReduce + Black BNTrainingReduceGrad + White BNTrainingUpdate + White BNTrainingUpdateGrad
+class FusedBatchNorm(Cell):
+    def __init__(self, mode=0, epsilon=1e-5, momentum=0.1):
         super(FusedBatchNorm, self).__init__()
-        self.mode = validator.check_integer('mode', mode, [0, 1], Rel.IN)
-        self.epsilon = validator.check_number_range('epsilon', epsilon, 0, 1, Rel.INC_RIGHT)
-        self.momentum = validator.check_number_range('momentum', momentum, 0, 1, Rel.INC_BOTH)
+        self.bn_training_reduce = P.nn_ops.BNTrainingReduce(mode = 1)
+        self.bn_training_update_sum = BNTrainingUpdateSum()
+        self.bn_training_update_x = BNTrainingUpdateX()
 
-    def construct(self, x, scale, b, moving_mean, moving_variance):
-        axes = (3, 2, 0) # NCHW
-        # axes = (2, 1, 0) # NHWC
+    def construct(self, x, scale, b, mean, variance):
+        sum_, square_sum_ = self.bn_training_reduce(x)
+        multiplier, addend, save_mean_reduce, save_variance_reduce = \
+            self.bn_training_update_sum(x, sum_, square_sum_, scale, b, mean, variance)
+        ret = self.bn_training_update_x(x, multiplier, addend)
+        return ret, save_mean_reduce, save_variance_reduce
 
-        shape = P.Shape()(x)
-        value_num = 1
-        for axis in axes:
-            value_num *= shape[axis]
-        # value_num = 4.0 * 4.0 * 16.0 # NCHW
+    def bprop(self, x, scale, b, mean, variance, out, dout):
+        saved_mean = out[1]
+        saved_variance = out[2]
+        diff_scale, diff_offset = BNTrainingUpdateGrad()(dout[0], x, saved_mean, saved_variance)
+        y = P._grad_ops.BNTrainingReduceGrad()(dout[0], x, diff_scale, diff_offset, scale, saved_mean, saved_variance)
+        return y, diff_scale, diff_offset, zeros_like(mean), zeros_like(variance)
 
-        avg_num = 1.0 / P.Fill()(P.DType()(x), (1, ), value_num)
+# Unused, backup version
+class FusedBatchNorm_2(Cell):
+    def __init__(self):
+        super(FusedBatchNorm_2, self).__init__()
+        self.bn_training_reduce = P.nn_ops.BNTrainingReduce(mode = 1)
+        self.bn_training_update = BNTrainingUpdate()
 
-        data_square = P.Pow()(x, 2.0)
+    def construct(self, x, scale, b, mean, variance):
+        sum_, square_sum_ = self.bn_training_reduce(x)
+        ret = self.bn_training_update(x, sum_, square_sum_, scale, b, mean, variance)
+        return ret
 
-        # cal mean
-        data_sum = P.ReduceSum()(x, axes)
-        data_square_sum = P.ReduceSum()(data_square, axes)
-
-        data_mean = data_sum * avg_num
-        data_square_mean = data_square_sum * avg_num
-        data_mean_square = P.Pow()(data_mean, 2.0)
-
-        # cal variance
-        data_variance = data_square_mean - data_mean_square
-
-        def update_by_moving_average(hat_z, z, momentum):
-            run = hat_z * momentum
-            now = z * (1.0 - momentum)
-            return run + now
-
-        _moving_mean = update_by_moving_average(moving_mean, data_mean, self.momentum)
-        _moving_variance = update_by_moving_average(moving_variance,
-                                                   data_variance, self.momentum)
-
-        # var + eps
-        veps_no_bc = data_variance + self.epsilon
-
-        # rsqrt(var + eps)
-        rsveps_no_bc = P.Rsqrt()(veps_no_bc)
-
-        # -mean
-        mean2_no_bc = P.Neg()(data_mean)
-
-        mid_shape = (1, shape[1], 1, 1)
-
-        # scale * (x + mean) / sqrt(var + eps) + b
-        dmean = x + P.Reshape()(mean2_no_bc, mid_shape) # broadcast result error
-        dmsve = dmean * P.Reshape()(rsveps_no_bc, mid_shape)
-
-        dmsveg = dmsve * P.Reshape()(scale, mid_shape)
-        outs = dmsveg + P.Reshape()(b, mid_shape)
-
-        outs = P.InplaceAssign()(moving_mean, _moving_mean, outs)
-        outs = P.InplaceAssign()(moving_variance, _moving_variance, outs)
-        return outs
+    def bprop(self, x, scale, b, mean, variance, out, dout):
+        saved_mean = out[1]
+        saved_variance = out[2]
+        diff_scale, diff_offset = BNTrainingUpdateGrad()(dout[0], x, saved_mean, saved_variance)
+        y = P._grad_ops.BNTrainingReduceGrad()(dout[0], x, diff_scale, diff_offset, scale, saved_mean, saved_variance)
+        return y, diff_scale, diff_offset, zeros_like(mean), zeros_like(variance)
 
 class ReduceMean(Composite):
     def __init__(self, keep_dims=True):
@@ -657,7 +660,7 @@ class Gelu(Composite):
         res = left_mul * right_mul
         return res
 
-    def bprop(x, out, dout):
+    def bprop(self, x, out, dout):
         input_dy = dout
         input_x = x
         input_y = out
@@ -706,3 +709,104 @@ class Gelu(Composite):
         input_y_temp_1 = input_y * 0
         result = result_temp1 + input_y_temp_1
         return result,
+
+run_opt = C.MultitypeFuncGraph("run_opt")
+
+apply_decay = C.MultitypeFuncGraph("apply_decay")
+
+grad_scale = C.MultitypeFuncGraph("grad_scale")
+
+op_add = P.AddN()
+
+@run_opt.register("Function", "Number", "Number", "Tensor", "Tensor", "Tensor")
+def _tensor_run_opt(opt, learning_rate, momentum, gradient, weight, moment):
+    """Apply momentum optimizer to the weight parameter."""
+    success = True
+    fake_output = opt(weight, moment, gradient)
+    success = F.depend(success, fake_output)
+    return success
+
+@apply_decay.register("Number", "Bool", "Tensor", "Tensor")
+def tensor_apply_decay(weight_decay, if_apply, weight, gradient):
+    """Get grad with weight_decay."""
+    if if_apply:
+        return op_add((gradient, weight * F.scalar_to_array(weight_decay)))
+    return gradient
+
+@grad_scale.register("Number", "Tensor")
+def tensor_grad_scale(scale, grad):
+    """Get grad with scale."""
+    if scale == 1.0:
+        return grad
+    cast_op = P.Cast()
+    type_op = P.DType()
+    return grad * cast_op(F.scalar_to_array(scale), type_op(grad))
+
+class Momentum(Optimizer):
+    """
+    Optimizer that implements the Momentum algorithm.
+
+    Refer to On paper the importance of initialization and momentum in deep learning for more details.
+
+    Args:
+        params (list): Parameters to be updated.
+        learning_rate (Union[float, Tensor, Iterable]): A value for the learning rate. When the learning_rate is
+                                                        Iterable or a Tensor and the dims of the Tensor is 1,
+                                                        use dynamic learning rate, then the i-th step will
+                                                        take the i-th value as the learning rate.
+                                                        When the learning_rate is float or learning_rate is a Tensor
+                                                        but the dims of the Tensor is 0, use fixed learning rate.
+                                                        Other cases are not supported.
+        momentum (float): A floating hyperparameter of the momentum, means momentum for the moving average.
+        weight_decay (float): Weight decay (L2 penalty). Default: 0.0.
+        loss_scale (float): A floating point value for the loss scale. Default: 1.0.
+        decay_filter (Function): A function to determine whether apply weight decay on parameters. Default:
+                                 lambda x: 'beta' not in x.name and 'gamma' not in x.name.
+
+    Raises:
+        ValueError: If the momentum is less than 0.0.
+    """
+
+    def __init__(self, params, learning_rate, momentum, weight_decay=0.0, loss_scale=1.0,
+                 decay_filter=lambda x: 'beta' not in x.name and 'gamma' not in x.name):
+
+        super(Momentum, self).__init__(learning_rate, params)
+        if isinstance(momentum, float) and momentum < 0.0:
+            raise ValueError("momentum should be at least 0.0, but got momentum {}".format(momentum))
+        if isinstance(learning_rate, Iterable) or \
+                (isinstance(learning_rate, Tensor) and learning_rate.dim() == 1):
+            self.dynamic_lr = True
+            self.gather = P.GatherV2()
+            self.assignadd = P.AssignAdd()
+            self.global_step = Parameter(initializer(0, [1], DT.int32), name="global_step")
+            self.axis = 0
+        else:
+            self.dynamic_lr = False
+            self.gather = None
+            self.assignadd = None
+            self.global_step = None
+            self.axis = None
+        self.momentum = Parameter(momentum, name="momentum")
+        self.params = self.parameters
+        self.moments = self.params.clone(prefix="moments", init='zeros')
+        self.decay_tf = tuple(decay_filter(x) for x in self.parameters)
+        self.hyper_map = C.HyperMap()
+        self.opt = ApplyMomentum(learning_rate, momentum)
+        self.weight_decay = weight_decay * loss_scale
+        self.reciprocal_scale = 1.0 / loss_scale
+        self.one = Tensor(1, DT.int32)
+
+    def construct(self, grads):
+        params = self.params
+        moments = self.moments
+        if self.weight_decay > 0:
+            grads = self.hyper_map(F.partial(apply_decay, self.weight_decay), self.decay_tf, params, grads)
+        if self.reciprocal_scale != 1.0:
+            grads = self.hyper_map(F.partial(grad_scale, self.reciprocal_scale), grads)
+        if self.dynamic_lr:
+            lr = self.gather(self.learning_rate, self.global_step, self.axis)
+            F.control_depend(lr, self.assignadd(self.global_step, self.one))
+        else:
+            lr = self.learning_rate
+        success = self.hyper_map(F.partial(run_opt, self.opt, lr, self.momentum), grads, params, moments)
+        return success
