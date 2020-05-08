@@ -1,3 +1,4 @@
+message("ANTHONY, in dataset-android/util/CMakeLists.txt")
 add_library(dataset-android-utils OBJECT
     arena.cc
     circular_pool.cc

@@ -220,12 +220,10 @@ if (ENABLE_CPU)
     target_link_libraries(_c_expression PRIVATE mindspore::dnnl mindspore::mkldnn)
 endif ()
 
+message("[print] adding subdirectory dataset-android")
+add_subdirectory(dataset-android)
+
 if (ENABLE_MINDDATA)
     add_subdirectory(mindrecord)
     add_subdirectory(dataset)
-endif ()
-
-if (ENABLE_DATASET_ANDROID)
-    message("[print] adding subdirectory dataset-android")
-    add_subdirectory(dataset-android)
 endif ()
