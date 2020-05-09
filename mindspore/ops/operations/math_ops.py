@@ -253,12 +253,14 @@ class _Reduce(PrimitiveWithInfer):
 
             if np_reduce_func is not None:
                 value = input_x['value'].asnumpy()
-                value = np_reduce_func(value, axis_v, keepdims=self.keep_dims)
+                if not axis_v:
+                    axis_v = [i for i in range(len(input_x['shape']))]
+                value = np_reduce_func(value, tuple(axis_v), keepdims=self.keep_dims)
                 value = np.array(value)
                 value = Tensor(value)
         return {'shape': input_shp,
                 'dtype': input_x['dtype'],
-                'value': None}
+                'value': value}
 
     def __infer__(self, input_x, axis):
         return self.do_infer(input_x, axis)
