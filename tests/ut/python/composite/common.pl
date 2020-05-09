@@ -89,6 +89,10 @@ sub apply_op_type {
     $op_type = $_[1]; # B or W
     $op_file = $_[2]; # file name which configured `$op_name`
     my $cmd = "sed -i '/^\@ops_selector/N;s/^\@ops_selector\\nclass ${op_name}:/\@ops_selector(\"${op_type}\")\\nclass ${op_name}:/' $op_file";
+
+    if ($op_name eq "Momentum") {
+        $cmd = "sed -i '/^\@opt_selector/N;s/^\@opt_selector\\nclass ${op_name}:/\@opt_selector(\"${op_type}\")\\nclass ${op_name}:/' $op_file";
+    }
     system($cmd);
     return $op_name;
 }
@@ -115,7 +119,7 @@ sub biasadd {
 }
 
 sub bn {
-    return apply_op_type("BatchNorm2d", "W", $rops);
+    return apply_op_type("FusedBatchNorm", "W", $rops);
 }
 
 sub mean {
@@ -123,7 +127,7 @@ sub mean {
 }
 
 sub mm {
-    return apply_op_type("ApplyMomentum", "W", $rops);
+    return apply_op_type("Momentum", "W", $rops);
 }
 
 sub logits {
