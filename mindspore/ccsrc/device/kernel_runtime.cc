@@ -150,7 +150,6 @@ void KernelRuntime::RunOpAssignMemory(const std::vector<tensor::TensorPtr> &inpu
 }
 
 void KernelRuntime::AssignStaticMemory(session::KernelGraph *graph) {
-  AssignStaticMemoryInput(graph);
   AssignStaticMemoryValueNode(graph);
   AssignStaticMemoryOutput(graph);
 }
