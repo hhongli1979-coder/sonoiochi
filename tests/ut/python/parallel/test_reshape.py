@@ -168,6 +168,13 @@ def test_reshape_auto():
     strategy_loss = None
     reshape_common(ParallelMode.AUTO_PARALLEL, strategy0, strategy1, strategy2, strategy_loss)
 
+def test_reshape_auto_ele_op_follow():
+    set_algo_parameters(elementwise_op_strategy_follow=True)
+    strategy0 = None
+    strategy1 = None
+    strategy2 = None
+    strategy_loss = None
+    reshape_common(ParallelMode.AUTO_PARALLEL, strategy0, strategy1, strategy2, strategy_loss)
 
 class NetWithLoss(nn.Cell):
     def __init__(self, network):

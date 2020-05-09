@@ -65,6 +65,75 @@ def test_reshape_matmul():
     net.set_auto_parallel()
     _executor.compile(net, x)
 
+class ReshapeOutputMultipleOps(nn.Cell):
+    def __init__(self):
+        super().__init__()
+        self.matmul = P.MatMul()
+        self.reshape = P.Reshape()
+        self.matmul1 = P.MatMul()
+        self.matmul2 = P.MatMul()
+        self.matmul3 = P.MatMul()
+        self.x = Tensor(np.ones([64, 64]), dtype=ms.float32)
+        self.y = Tensor(np.ones([64, 32]), dtype=ms.float32)
+        self.z = Tensor(np.ones([64, 32]), dtype=ms.float32)
+        self.w = Tensor(np.ones([64, 32]), dtype=ms.float32)
 
-if __name__ == '__main__':
-    test_reshape_matmul()
+    def construct(self, t):
+        out = self.matmul(self.x, self.y)
+        out = self.reshape(out, (32, 64))
+        out1 = self.matmul1(self.z, out)
+        out2 = self.matmul2(self.w, out)
+        out3 = self.matmul3(t, out)
+        out = out1 + out2 + out3
+        return out
+
+def test_reshape_output_multi_ops():
+    context.reset_auto_parallel_context()
+    context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=8)
+    t = Tensor(np.ones([64, 32]), dtype=ms.float32)
+    net = GradWrap(NetWithLoss(ReshapeOutputMultipleOps()))
+    _executor.compile(net, t)
+
+class ParaReshapeOneOp(nn.Cell):
+    def __init__(self):
+        super().__init__()
+        self.matmul = P.MatMul()
+        self.reshape = P.Reshape()
+        self.x = Tensor(np.ones([64, 32]), dtype=ms.float32)
+
+    def construct(self, t):
+        out = self.reshape(self.x, (32, 64))
+        out = self.matmul(t, out)
+        return out
+
+def test_para_reshape_one_op():
+    context.set_context(save_graphs=True)
+    context.reset_auto_parallel_context()
+    context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=8)
+    t = Tensor(np.ones([64, 32]), dtype=ms.float32)
+    net = GradWrap(NetWithLoss(ParaReshapeOneOp()))
+    _executor.compile(net, t)
+
+class ParaMultiOps(nn.Cell):
+    def __init__(self):
+        super().__init__()
+        self.matmul1 = P.MatMul()
+        self.matmul2 = P.MatMul()
+        self.reshape = P.Reshape()
+        self.x = Parameter(Tensor(np.ones([64, 32]), dtype=ms.float32), requires_grad=True, name="weight")
+        self.y = Tensor(np.ones([64, 32]), dtype=ms.float32)
+
+    def construct(self, t):
+        out1 = self.matmul1(self.x, t)
+        out = self.reshape(self.x, (32, 64))
+        out2 = self.matmul2(self.y, out)
+        ret = out1 + out2
+        return ret
+
+def test_para_multi_ops():
+    context.set_context(save_graphs=True)
+    context.reset_auto_parallel_context()
+    context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=8)
+    t = Tensor(np.ones([32, 64]), dtype=ms.float32)
+    net = GradWrap(NetWithLoss(ParaMultiOps()))
+    _executor.compile(net, t)
