@@ -7,7 +7,7 @@ $cmd = "";
 $log1 = "log1";
 
 sub package_ms {
-    $package_cmd = "bash ../../../../package.sh ms";
+    $package_cmd = "bash ../../../../build.sh -ed -i -K -j64";
     system("${package_cmd} > ${log1} 2> /dev/null");
 }
 
@@ -143,8 +143,6 @@ sub tanh {
 }
 
 sub gelu {
-    MinimumGrad();
-    AbsGrad();
     return apply_op_type("Gelu", "W", $rops);
 }
 

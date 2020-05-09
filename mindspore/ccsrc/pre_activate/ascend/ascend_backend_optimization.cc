@@ -58,6 +58,7 @@
 #include "pre_activate/pass/eliminate_redundant_op.h"
 #include "pre_activate/pass/common_subexpression_elimination.h"
 #include "pre_activate/pass/fuse_composite.h"
+#include "pre_activate/pass/fuse_basic.h"
 #include "pre_activate/pass/add_atomic_clean.h"
 #include "pre_activate/ascend/format_type/merge_cast_to_op.h"
 #include "pre_activate/ascend/format_type/check_consistency.h"
@@ -323,7 +324,8 @@ void AscendBackendCompositeOpt(const std::shared_ptr<session::KernelGraph> &kern
     save_graphs_path = ".";
   }
   if (save_graphs) {
-    std::string file_path = save_graphs_path + "/" + "hwopt_d_composite_opt_before.ir";
+    std::string file_path = save_graphs_path + "/" + "hwopt_d_composite_opt_before_graph_" +
+                        std::to_string(kernel_graph->graph_id())+ ".ir";
     DumpIR(file_path, kernel_graph);
   }
 
@@ -331,10 +333,38 @@ void AscendBackendCompositeOpt(const std::shared_ptr<session::KernelGraph> &kern
   FuseComposite(kernel_graph);
 
   if (save_graphs) {
-    std::string file_path = save_graphs_path + "/" + "hwopt_d_composite_opt_end.ir";
+    std::string file_path = save_graphs_path + "/" + "hwopt_d_composite_opt_end_graph_" +
+                        std::to_string(kernel_graph->graph_id())+ ".ir";
     DumpIR(file_path, kernel_graph, true);
     DumpIRProto(kernel_graph, "after_hwopt_d_composite_opt");
     kernel_graph->DumpFuncGraph("hwopt_d_composite_opt_end");
+  }
+}
+
+void AscendBackendFuseBasicOpt(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool save_graphs = context_ptr->save_graphs_flag();
+  auto save_graphs_path = context_ptr->save_graphs_path();
+  if (save_graphs_path.empty()) {
+    save_graphs_path = ".";
+  }
+  if (save_graphs) {
+    std::string file_path = save_graphs_path + "/" + "hwopt_d_fuse_basic_opt_before_graph_" +
+                        std::to_string(kernel_graph->graph_id())+ ".ir";
+    DumpIRProto(kernel_graph, "before_hwopt_d_fuse_basic_opt_" + std::to_string(kernel_graph->graph_id()));
+    kernel_graph->DumpFuncGraph("hwopt_d_fuse_basic_opt_before_" + std::to_string(kernel_graph->graph_id()));
+  }
+
+  // Fuse basic ops with basic ops
+  FuseBasic(kernel_graph);
+
+  if (save_graphs) {
+    std::string file_path = save_graphs_path + "/" + "hwopt_d_fuse_basic_opt_end_graph_" +
+                        std::to_string(kernel_graph->graph_id())+ ".ir";
+    DumpIR(file_path, kernel_graph, true);
+    DumpIRProto(kernel_graph, "end_hwopt_d_fuse_basic_opt_" + std::to_string(kernel_graph->graph_id()));
+    kernel_graph->DumpFuncGraph("hwopt_d_fuse_basic_opt_end_" + std::to_string(kernel_graph->graph_id()));
   }
 }
 

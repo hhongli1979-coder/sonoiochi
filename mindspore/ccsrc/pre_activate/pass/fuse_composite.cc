@@ -33,11 +33,28 @@
 
 namespace mindspore {
 namespace opt {
-namespace {
+const std::vector<PrimitivePtr>& get_fusable_basic_ops() {
+  static const std::vector<PrimitivePtr> fusable_basic_ops = {prim::kPrimCast, prim::kPrimAddN, prim::kPrimTensorAdd,
+                                                     prim::kPrimMul, prim::kPrimSub, prim::kPrimMaximum, prim::kPrimMinimum,
+                                                     prim::kPrimNeg, prim::kPrimRealDiv, prim::kPrimPow, prim::kPrimSqrt,
+                                                     prim::kPrimTile};
+  return fusable_basic_ops;
+};
+
+const std::vector<PrimitivePtr>& get_fusable_basic_ops_with_reduce() {
+  static  const std::vector<PrimitivePtr> fusable_basic_ops_with_reduce = {prim::kPrimCast};
+  return fusable_basic_ops_with_reduce;
+};
+
+const std::vector<PrimitivePtr>& get_reduce_ops() {
+  static const std::vector<PrimitivePtr> reduce_ops = {prim::kPrimReduceSum, prim::kPrimReduceMean, prim::kPrimReduceMin,
+                                              prim::kPrimReduceMax, prim::kPrimReduceAll};
+  return reduce_ops;
+};
+
 bool HasReduceOps(FuncGraphPtr fg) {
   MS_EXCEPTION_IF_NULL(fg);
-  const std::vector<PrimitivePtr> reduce_ops = {prim::kPrimReduceSum, prim::kPrimReduceMean, prim::kPrimReduceMin,
-                                                prim::kPrimReduceMax, prim::kPrimReduceAll};
+  auto &reduce_ops = get_reduce_ops();
   auto &nodes = fg->nodes();
   bool is_risk = false;
   for (auto node : nodes) {
@@ -62,11 +79,10 @@ IncludeType IncludeFusedBasicOpForward(const AnfNodePtr &cur_node, bool has_redu
   if (!IsPrimitiveCNode(node)) {
     return EXCLUDE;
   }
-  // TODO(GongChen): maybe redundant.
-  const std::vector<PrimitivePtr> fusable_basic_ops = {prim::kPrimCast, prim::kPrimAddN, prim::kPrimTensorAdd,
-                                                       prim::kPrimMul};
-  const std::vector<PrimitivePtr> fusable_basic_ops_with_reduce = {prim::kPrimCast};
-  bool is_fusable;
+
+  auto &fusable_basic_ops = get_fusable_basic_ops();
+  auto &fusable_basic_ops_with_reduce = get_fusable_basic_ops_with_reduce();
+  bool is_fusable = false;
   if (has_reduce) {
     is_fusable = std::any_of(fusable_basic_ops_with_reduce.begin(), fusable_basic_ops_with_reduce.end(),
                              [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
@@ -95,10 +111,8 @@ IncludeType IncludeFusedBasicOpBackward(const AnfNodePtr &cur_node, bool has_red
   if (!IsPrimitiveCNode(node)) {
     return EXCLUDE;
   }
-  // TODO(GongChen): maybe redundant.
-  const std::vector<PrimitivePtr> fusable_basic_ops = {prim::kPrimCast, prim::kPrimAddN, prim::kPrimTensorAdd,
-                                                       prim::kPrimMul};
-  const std::vector<PrimitivePtr> fusable_basic_ops_with_reduce = {prim::kPrimCast};
+  auto &fusable_basic_ops = get_fusable_basic_ops();
+  auto &fusable_basic_ops_with_reduce = get_fusable_basic_ops_with_reduce();
   bool is_fusable;
   if (has_reduce) {
     is_fusable = std::any_of(fusable_basic_ops_with_reduce.begin(), fusable_basic_ops_with_reduce.end(),
@@ -449,7 +463,6 @@ AnfNodePtrList GetExpandOuts(const AnfNodePtrList &outs) {
   }
   return res;
 }
-}  // namespace
 
 void FuseComposite(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
