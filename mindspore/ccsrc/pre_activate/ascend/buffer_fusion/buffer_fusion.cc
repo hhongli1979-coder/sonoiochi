@@ -581,10 +581,10 @@ void BufferFusion::GetBufferFusionInfo(const session::KernelGraph &kernel_graph,
     CheckCurrentNodeIsOutput(cnode, cur_fusion_id, buffer_fusion_infos);
   }
 
+  GetFusionScopeNodeList(kernel_graph, buffer_fusion_infos);
   // TODO(WangChengke): update output list of node to be fused.
   UpdateFusedNodeOutputs(buffer_fusion_infos);
 
-  GetFusionScopeNodeList(kernel_graph, buffer_fusion_infos);
   for (auto &buffer_fusion_info : *buffer_fusion_infos) {
     buffer_fusion_info.second.kernel_build_info =
       CreateFusionOpKernelInfo(buffer_fusion_info.second.inputs_list_in, buffer_fusion_info.second.inputs_list,
