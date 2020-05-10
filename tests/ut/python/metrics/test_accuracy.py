@@ -16,7 +16,7 @@
 import math
 import numpy as np
 import pytest
-from mindspore.nn.metrics import Accuracy
+from mindspore.nn.metrics import Accuracy, DistAccuracy
 from mindspore import Tensor
 
 def test_classification_accuracy():
@@ -76,3 +76,12 @@ def test_shape_accuracy4():
 def test_type_accuracy():
     with pytest.raises(TypeError):
         Accuracy('test')
+
+def test_dist_accuracy():
+    """test_classification_accuracy"""
+    y = Tensor(np.array([20]))
+    metric = DistAccuracy(batch_size=3, device_num=8)
+    metric.clear()
+    metric.update(y)
+    accuracy = metric.eval()
+    assert math.isclose(accuracy, 5/6)
