@@ -130,7 +130,6 @@ void KernelRuntime::AssignMemory(session::KernelGraph *graph) {
   mem_manager_->ResetDynamicMemory();
   AssignStaticMemory(graph);
   AssignDynamicMemory(graph);
-
   UpdateRefNodeOutputMem(graph);
 }
 
@@ -256,18 +255,60 @@ void KernelRuntime::AssignStaticMemoryInput(const session::KernelGraph *graph) {
     if (AnfAlgo::OutputAddrExist(item, 0)) {
       continue;
     }
-    auto output_size = AnfAlgo::GetOutputTensorNum(item);
-    for (size_t index = 0; index < output_size; index++) {
-      TypeId output_type_id = AnfAlgo::GetOutputDeviceDataType(item, index);
-      // if graph output is a weight and doesn't link to any cnode, it's data type will be unknown
-      if (output_type_id == kTypeUnknown) {
-        MS_LOG(WARNING) << "It is not suggested to use a lonely weight parameter as the output of graph";
-        output_type_id = AnfAlgo::GetOutputInferDataType(item, index);
+    AssignParameterMemory(item->cast<ParameterPtr>());
+  }
+}
+
+void KernelRuntime::AssignParameterMemory(const ParameterPtr &pararmeter) {
+  MS_EXCEPTION_IF_NULL(pararmeter);
+  if (AnfAlgo::OutputAddrExist(pararmeter, 0)) {
+    MS_LOG(WARNING) << "Parameter:" << pararmeter->DebugString()
+                    << " has been allocated memory, no need allocate again.";
+    return;
+  }
+  if (AnfAlgo::GetOutputTensorNum(pararmeter) != 1) {
+    MS_LOG(EXCEPTION) << "Unsupported output tensor num of paramter:" << AnfAlgo::GetOutputTensorNum(pararmeter);
+  }
+  TypeId output_type_id = AnfAlgo::GetOutputDeviceDataType(pararmeter, 0);
+  // if graph output is a weight and doesn't link to any cnode, it's data type will be unknown
+  if (output_type_id == kTypeUnknown) {
+    MS_LOG(WARNING) << "It is not suggested to use a lonely weight parameter as the output of graph";
+    output_type_id = AnfAlgo::GetOutputInferDataType(pararmeter, 0);
+  }
+  auto tensor_size = CountNodeDeviceMemorySize(pararmeter, 0);
+  auto ptr = mem_manager_->MallocMem(kStaticMem, tensor_size);
+  auto address = CreateDeviceAddress(ptr, tensor_size, AnfAlgo::GetOutputFormat(pararmeter, 0), output_type_id);
+  AnfAlgo::SetOutputAddr(address, 0, pararmeter.get());
+}
+
+void KernelRuntime::BindTensorAndParameterAddr(const session::KernelGraph &graph,
+                                               const std::vector<tensor::TensorPtr> &tensors) {
+  auto &graph_inputs = graph.inputs();
+  auto graph_input_size = graph.inputs().size();
+  if (graph_input_size != tensors.size()) {
+    MS_LOG(WARNING) << "Graph input paramter num:" << graph_input_size
+                    << " not equal to tensors num:" << tensors.size();
+  }
+  // for (size_t i = 0; i < tensors.size(); i++) {
+  for (size_t i = 0; i < graph_input_size; i++) {
+    auto parameter = graph_inputs[i];
+    auto tensor = tensors[i];
+    if (tensor->device_address() == nullptr) {
+      // if parameter has no addr ,alloc a new addr
+      if (!AnfAlgo::OutputAddrExist(parameter, 0)) {
+        AssignParameterMemory(parameter->cast<ParameterPtr>());
       }
-      auto tensor_size = CountNodeDeviceMemorySize(item, index);
-      auto ptr = mem_manager_->MallocMem(kStaticMem, tensor_size);
-      auto address = CreateDeviceAddress(ptr, tensor_size, AnfAlgo::GetOutputFormat(item, index), output_type_id);
-      AnfAlgo::SetOutputAddr(address, index, item.get());
+      tensor->set_device_address(AnfAlgo::GetMutableOutputAddr(parameter, 0));
+    } else {
+      // if tensor has addr but parameter doesn't have addr, set addr of tensor to parameter
+      if (!AnfAlgo::OutputAddrExist(parameter, 0)) {
+        AnfAlgo::SetOutputAddr(tensor->device_address(), 0, parameter.get());
+        continue;
+      }
+      // if parameter and tensor both have addr, check whether they are same
+      if (AnfAlgo::GetMutableOutputAddr(parameter, 0) != tensor->device_address()) {
+        MS_LOG(EXCEPTION) << "Tensor address and parameter[" << parameter->DebugString() << "] address are not equal!";
+      }
     }
   }
 }

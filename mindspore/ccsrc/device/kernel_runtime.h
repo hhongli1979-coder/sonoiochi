@@ -53,6 +53,9 @@ class KernelRuntime {
   virtual bool GenTask(const session::KernelGraph *graph);
   bool LaunchKernel(const session::KernelGraph *graph);
   virtual void AssignStaticMemoryInput(const session::KernelGraph *graph);
+  virtual void AssignParameterMemory(const ParameterPtr &pararmeter);
+  virtual void BindTensorAndParameterAddr(const session::KernelGraph &graph,
+                                          const std::vector<tensor::TensorPtr> &tensors);
 
 #ifdef ENABLE_DUMP_E2E
   DumpConfPtr GetDumpConf();

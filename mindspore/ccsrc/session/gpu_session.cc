@@ -115,6 +115,10 @@ GraphId GPUSession::CompileGraph(const AnfNodePtrList &lst, const AnfNodePtrList
 
 void GPUSession::RunGraph(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) {
   auto &kernel_graph = graphs_[graph_id];
+  // assign memory of graph inputs
+  auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kGPUDevice, device_id_);
+  MS_EXCEPTION_IF_NULL(runtime_instance);
+  runtime_instance->BindTensorAndParameterAddr(*kernel_graph, inputs);
   // Load input data from user input
   LoadInputData(kernel_graph, inputs);
   MS_EXCEPTION_IF_NULL(kernel_graph);
