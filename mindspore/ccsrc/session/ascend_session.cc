@@ -596,40 +596,65 @@ AnfNodePtr AscendSession::CreateFakeOutput(GraphId fake_graph_id, const AnfNodeP
   return create_parameter_from_cnode(output_item_with_index.first, output_item_with_index.second);
 }
 
-void AscendSession::SetFinalGraphOutput(const BaseRef &output) {
-  auto final_graph = GetGraph(final_graph_id_);
-  MS_EXCEPTION_IF_NULL(final_graph);
-  if (!utils::isa<AnfNodePtr>(output)) {
-    if (!utils::isa<ValuePtr>(output)) {
-      MS_LOG(EXCEPTION) << "Unknown output type:" << output.ToString();
-    }
-    auto value_ptr = utils::cast<ValuePtr>(output);
-    auto value_node = NewValueNode(value_ptr);
-    MS_EXCEPTION_IF_NULL(value_node);
-    auto kernel_info = std::make_shared<device::KernelInfo>();
-    value_node->set_kernel_info(kernel_info);
-    value_node->set_abstract(abstract::FromValue(value_ptr));
-    final_graph->set_output(final_graph->NewCNode({NewValueNode(prim::kPrimMakeTuple), value_node}));
-    final_graph->set_executable(false);
-    MS_LOG(INFO) << "Not anf output[" << output.ToString() << "]";
-    return;
-  }
+void AscendSession::SetFinalGraphOutput(const AnfNodePtr &node) {
   // get the backend anf node related to the output node of front
-  auto output_anf_node = utils::cast<AnfNodePtr>(output);
-  auto output_from_graph_id = GetGraphIdByNode(output_anf_node);
+  auto output_from_graph_id = GetGraphIdByNode(node);
   auto output_from_graph = GetGraph(output_from_graph_id);
-  MS_EXCEPTION_IF_NULL(output_anf_node);
-  MS_LOG(INFO) << "Set the output[" << output_anf_node->DebugString() << "] of graph[" << output_from_graph_id
+  MS_EXCEPTION_IF_NULL(node);
+  MS_LOG(INFO) << "Set the output[" << node->DebugString() << "] of graph[" << output_from_graph_id
                << "] to final graph";
   MS_EXCEPTION_IF_NULL(output_from_graph);
+  auto final_graph = GetGraph(final_graph_id_);
+  MS_EXCEPTION_IF_NULL(final_graph);
   // if output is from final graph,it remarks no child graph exist
   if (final_graph_id_ == output_from_graph_id) {
-    MS_LOG(INFO) << "No child graph,output is " << output_anf_node->DebugString();
-    final_graph->set_output(ConstructOutput({output_anf_node}, final_graph));
+    MS_LOG(INFO) << "No child graph,output is " << node->DebugString();
+    final_graph->set_output(ConstructOutput({node}, final_graph));
     final_graph->set_executable(false);
     return;
   }
   final_graph->set_output(output_from_graph->output());
+}
+
+void AscendSession::SetFinalGraphOutput(const ValuePtr &value) {
+  auto value_node = NewValueNode(value);
+  auto kernel_info = std::make_shared<device::KernelInfo>();
+  value_node->set_kernel_info(kernel_info);
+  value_node->set_abstract(abstract::FromValue(value));
+  auto final_graph = GetGraph(final_graph_id_);
+  MS_EXCEPTION_IF_NULL(final_graph);
+  final_graph->set_output(final_graph->NewCNode({NewValueNode(prim::kPrimMakeTuple), value_node}));
+  final_graph->set_executable(false);
+  MS_LOG(INFO) << "Not anf output[" << value->ToString() << "]";
+}
+
+void AscendSession::SetFinalGraphOutput(const VectorRef &vec_output) {
+  for (auto &output : vec_output) {
+    if (utils::isa<AnfNodePtr>(output)) {
+      auto output_anf_node = utils::cast<AnfNodePtr>(output);
+      SetFinalGraphOutput(output_anf_node);
+    } else if (utils::isa<ValuePtr>(output)) {
+      auto value = utils::cast<ValuePtr>(output);
+      SetFinalGraphOutput(value);
+    } else {
+      MS_LOG(EXCEPTION) << "Unknown output type:" << output.ToString();
+    }
+  }
+}
+
+void AscendSession::SetFinalGraphOutput(const BaseRef &output) {
+  if (utils::isa<AnfNodePtr>(output)) {
+    auto output_anf_node = utils::cast<AnfNodePtr>(output);
+    SetFinalGraphOutput(output_anf_node);
+  } else if (utils::isa<ValuePtr>(output)) {
+    auto value = utils::cast<ValuePtr>(output);
+    SetFinalGraphOutput(value);
+  } else if (utils::isa<VectorRef>(output)) {
+    auto vec_output = utils::cast<VectorRef>(output);
+    SetFinalGraphOutput(vec_output);
+  } else {
+    MS_LOG(EXCEPTION) << "Unknown output type:" << output.ToString();
+  }
 }
 
 KernelGraphPtr AscendSession::GetGraph(mindspore::GraphId graph_id) {
@@ -700,11 +725,10 @@ void AscendSession::CopyOutputOfIf(GraphId false_graph_id) {
       auto true_last = GetGraph(true_last_id);
       auto final_graph = GetGraph(final_graph_id_);
       MS_EXCEPTION_IF_NULL(final_graph);
-      auto false_last_id = AnfAlgo::GetGraphId(final_graph->output().get());
-      auto false_last = GetGraph(false_last_id);
+      auto false_last = GetGraph(false_graph_id);
       MS_EXCEPTION_IF_NULL(true_last);
       MS_EXCEPTION_IF_NULL(false_last);
-      MS_LOG(INFO) << "The last graph of false branch is " << false_last_id;
+      MS_LOG(INFO) << "The last graph of false branch is " << false_graph_id;
       // create fake output
       auto fake_output_graph = NewKernelGraph();
       graph_execute_order.push_back(fake_output_graph->graph_id());
@@ -712,7 +736,7 @@ void AscendSession::CopyOutputOfIf(GraphId false_graph_id) {
       fake_output_graph->set_output(CreateFakeOutput(fake_output_graph->graph_id(), final_graph->output()));
       final_graph->set_output(fake_output_graph->output());
       InsertMultipleAssignToGraph(true_last_id, true_last->output(), final_graph->output());
-      InsertMultipleAssignToGraph(false_last_id, false_last->output(), final_graph->output());
+      InsertMultipleAssignToGraph(false_graph_id, false_last->output(), final_graph->output());
       // insert stream active for loop sink
       auto context_ptr = MsContext::GetInstance();
       MS_EXCEPTION_IF_NULL(context_ptr);
@@ -803,7 +827,7 @@ void AscendSession::MergeSwitchCompile() {
 }
 
 void AscendSession::InsertAllAssigns() {
-  std::set<std::pair<AnfNodePtr, AnfNodePtr>> assigns;
+  std::vector<std::pair<AnfNodePtr, AnfNodePtr>> assigns;
   for (auto assign : assigns_) {
     auto front_anf = std::get<0>(assign);
     auto to_graph_id = std::get<1>(assign);
@@ -815,9 +839,10 @@ void AscendSession::InsertAllAssigns() {
       MS_LOG(EXCEPTION) << "input_index " << input_idx << " out of range size " << graph_inputs.size();
     }
     auto backend_parameter = graph_inputs[input_idx];
-    (void)assigns.insert(std::pair<AnfNodePtr, AnfNodePtr>(front_anf, backend_parameter));
+    assigns.emplace_back(std::pair<AnfNodePtr, AnfNodePtr>(front_anf, backend_parameter));
   }
   // erase the repeat assign
+  std::set<std::pair<AnfNodePtr, AnfNodePtr>> inserted_nodes;
   for (auto &assign : assigns) {
     auto front_anf = assign.first;
     auto backend_parameter = assign.second;
@@ -825,7 +850,10 @@ void AscendSession::InsertAllAssigns() {
     auto from_graph = GetGraph(from_graph_id);
     MS_EXCEPTION_IF_NULL(from_graph);
     auto backend_arg = from_graph->GetBackendAnfByFrontAnf(front_anf);
-    InsertAssignToGraph(from_graph_id, backend_arg, backend_parameter);
+    if (inserted_nodes.find(assign) == inserted_nodes.end()) {
+      InsertAssignToGraph(from_graph_id, backend_arg, backend_parameter);
+      (void)inserted_nodes.insert(assign);
+    }
   }
 }
 
@@ -890,7 +918,7 @@ void AscendSession::SetChildGraphParameter(const AnfNodePtr &front_anf, GraphId 
   }
   MS_LOG(INFO) << "Assign of node" << backend_arg->DebugString() << " of graph " << from_graph_id << " to node"
                << backend_parameter->DebugString() << "of graph " << to_graph_id;
-  (void)assigns_.insert(std::tuple<AnfNodePtr, GraphId, size_t>(front_anf, to_graph_id, input_idx));
+  assigns_.emplace_back(std::tuple<AnfNodePtr, GraphId, size_t>(front_anf, to_graph_id, input_idx));
 }
 
 void AscendSession::SetChildGraphParameter(const tensor::TensorPtr &front_tensor, GraphId to_graph_id,

@@ -27,16 +27,9 @@
 #include "kernel/gpu/kernel_constants.h"
 namespace mindspore {
 namespace kernel {
-enum BinaryOpType {
-  BINARY_OP_ADD = 0,
-  BINARY_OP_SUB,
-  BINARY_OP_MUL,
-  BINARY_OP_DIV,
-  BINARY_OP_MAX,
-  BINARY_OP_INVALID_TYPE = 255
-};
+enum BinaryOpType { BINARY_OP_ADD = 0, BINARY_OP_SUB, BINARY_OP_MUL, BINARY_OP_DIV, BINARY_OP_INVALID_TYPE = 255 };
 static const std::map<std::string, BinaryOpType> kBinaryOpTypeMap = {
-  {"Sub", BINARY_OP_SUB}, {"Mul", BINARY_OP_MUL}, {"RealDiv", BINARY_OP_DIV}, {"Maximum", BINARY_OP_MAX}};
+  {"Sub", BINARY_OP_SUB}, {"Mul", BINARY_OP_MUL}, {"RealDiv", BINARY_OP_DIV}};
 template <typename T>
 class BinaryOpGpuKernel : public GpuKernel {
  public:
@@ -88,10 +81,6 @@ class BinaryOpGpuKernel : public GpuKernel {
         inputB_addr = workspace_addr;
         break;
       }
-      case BINARY_OP_MAX: {
-        inputB_addr = input_addr2;
-        break;
-      }
       default: {
         MS_LOG(EXCEPTION) << "Binary operation " << binary_op_type_ << " is not supported.";
       }
@@ -125,6 +114,14 @@ class BinaryOpGpuKernel : public GpuKernel {
     InferBinaryType(kernel_node);
     auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     auto input_shapeB = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+    auto output_shape = AnfAlgo::GetOutputInferShape(kernel_node, 0);
+    if (input_shape != output_shape && input_shapeB != output_shape) {
+      MS_LOG(ERROR) << "Double-sided broadcast was not supported in cudnn of cudnnOpTensor:\n"
+                       "InputA must match the corresponding dimension of the destination tensor outC, and each "
+                       "dimension of the inputB "
+                       "must match the corresponding dimension of outC or must be equal to 1.";
+      return false;
+    }
     is_null_input_ = CHECK_NULL_INPUT(input_shape) || CHECK_NULL_INPUT(input_shapeB);
     if (is_null_input_) {
       MS_LOG(WARNING) << "BinaryOpGpuKernel input is null";
@@ -207,10 +204,6 @@ class BinaryOpGpuKernel : public GpuKernel {
       }
       case BINARY_OP_SUB: {
         tensor_op_ = CUDNN_OP_TENSOR_ADD;
-        break;
-      }
-      case BINARY_OP_MAX: {
-        tensor_op_ = CUDNN_OP_TENSOR_MAX;
         break;
       }
       default: {

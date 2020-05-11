@@ -76,6 +76,8 @@ from .strided_slice_d import _strided_slice_d_tbe
 from .strided_slice_grad_d import _strided_slice_grad_d_tbe
 from .split_d import _split_d_tbe
 from .exp import _exp_tbe
+from .elu import _elu_tbe
+from .elu_grad import _elu_grad_tbe
 from .div import _div_tbe
 from .log import _log_tbe
 from .floor_div import _floor_div_tbe
@@ -127,7 +129,7 @@ from .confusion_transpose_d import _confusion_transpose_d_tbe
 from .confusion_softmax_grad import _confusion_softmax_grad_tbe
 from .lamb_update_with_lr_v2 import _lamb_update_with_lr_v2_tbe
 from .lamb_next_mv import _lamb_next_mv_tbe
-from .lamb_next_mv_with_decay_v1 import _lamb_next_mv_with_decay_v1_tbe
+from .lamb_next_mv_with_decay import _lamb_next_mv_with_decay_tbe
 from .lamb_update_with_lr import _lamb_update_with_lr_tbe
 from .rsqrt import _rsqrt_tbe
 from .sigmoid import _sigmoid_tbe
@@ -154,3 +156,5 @@ from .scatter_nd_update import _scatter_nd_update_tbe
 from .avg_pool import _avg_pool_tbe
 from .avg_pool_grad import _avg_pool_grad_tbe
 from .ones_like import _ones_like_tbe
+from .batch_to_space import _batch_to_space_tbe
+from .space_to_batch import _space_to_batch_tbe

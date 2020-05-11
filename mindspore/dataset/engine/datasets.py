@@ -40,7 +40,8 @@ from mindspore._c_expression import typing
 from mindspore import log as logger
 from . import samplers
 from .iterators import DictIterator, TupleIterator
-from .validators import check, check_batch, check_shuffle, check_map, check_filter, check_repeat, check_skip, check_zip, check_rename, \
+from .validators import check, check_batch, check_shuffle, check_map, check_filter, check_repeat, check_skip, check_zip, \
+    check_rename, \
     check_take, check_project, check_imagefolderdatasetv2, check_mnist_cifar_dataset, check_manifestdataset, \
     check_tfrecorddataset, check_vocdataset, check_celebadataset, check_minddataset, check_generatordataset, \
     check_sync_wait, check_zip_dataset, check_add_column, check_textfiledataset
@@ -163,7 +164,7 @@ class Dataset:
 
     @check_batch
     def batch(self, batch_size, drop_remainder=False, num_parallel_workers=None, per_batch_map=None,
-              input_columns=None):
+              input_columns=None, pad_info=None):
         """
         Combines batch_size number of consecutive rows into batches.
 
@@ -181,7 +182,7 @@ class Dataset:
             drop_remainder (bool, optional): Determines whether or not to drop the last
                 possibly incomplete batch (default=False). If True, and if there are less
                 than batch_size rows available to make the last batch, then those rows will
-                be dropped and not propogated to the child node.
+                be dropped and not propagated to the child node.
             num_parallel_workers (int, optional): Number of workers to process the Dataset in parallel (default=None).
             per_batch_map (callable, optional): Per batch map callable. A callable which takes
                 (list[Tensor], list[Tensor], ..., BatchInfo) as input parameters. Each list[Tensor] represent a batch of
@@ -189,6 +190,8 @@ class Dataset:
                 last parameter of the callable should always be a BatchInfo object.
             input_columns (list of string, optional): List of names of the input columns. The size of the list should
                 match with signature of per_batch_map callable.
+            pad_info (dict, optional): Whether to perform padding on selected columns. pad_info={"col1":([224,224],0)}
+                would pad column with name "col1" to a tensor of size [224,224] and fill the missing with 0.
 
         Returns:
             BatchDataset, dataset batched.
@@ -200,17 +203,18 @@ class Dataset:
             >>> # and drops the last incomplete batch if there is one.
             >>> data = data.batch(100, True)
         """
-        return BatchDataset(self, batch_size, drop_remainder, num_parallel_workers, per_batch_map, input_columns)
+        return BatchDataset(self, batch_size, drop_remainder, num_parallel_workers, per_batch_map, input_columns,
+                            pad_info)
 
     @check_sync_wait
     def sync_wait(self, condition_name, num_batch=1, callback=None):
         '''
-        Add a blocking condition to the input Dataset
+        Add a blocking condition to the input Dataset.
 
         Args:
-            num_batch (int): the number of batches without blocking at the start of each epoch
-            condition_name (str): The condition name that is used to toggle sending next row
-            callback (function): The callback funciton that will be invoked when sync_update is called
+            num_batch (int): the number of batches without blocking at the start of each epoch.
+            condition_name (str): The condition name that is used to toggle sending next row.
+            callback (function): The callback funciton that will be invoked when sync_update is called.
 
         Raises:
             RuntimeError: If condition name already exists.
@@ -920,13 +924,13 @@ class Dataset:
 
     def sync_update(self, condition_name, num_batch=None, data=None):
         """
-        Release a blocking condition and triger callback with given data
+        Release a blocking condition and triger callback with given data.
 
         Args:
-            condition_name (str): The condition name that is used to toggle sending next row
-            num_batch (int or None): The number of batches(rows) that are released
-            When num_batch is None, it will default to the number specified by the sync_wait operator
-            data (dict or None): The data passed to the callback
+            condition_name (str): The condition name that is used to toggle sending next row.
+            num_batch (int or None): The number of batches(rows) that are released.
+                When num_batch is None, it will default to the number specified by the sync_wait operator.
+            data (dict or None): The data passed to the callback.
         """
         notifiers_dict = self.get_sync_notifiers()
         if condition_name not in notifiers_dict:
@@ -948,7 +952,7 @@ class Dataset:
 
     def get_repeat_count(self):
         """
-        Get the replication times in RepeatDataset else 1
+        Get the replication times in RepeatDataset else 1.
 
         Return:
             Number, the count of repeat.
@@ -969,7 +973,7 @@ class Dataset:
         raise NotImplementedError("Dataset {} has not supported api get_class_indexing yet.".format(type(self)))
 
     def reset(self):
-        """Reset the dataset for next epoch"""
+        """Reset the dataset for next epoch."""
 
 
 class SourceDataset(Dataset):
@@ -1026,13 +1030,26 @@ class BatchDataset(DatasetOp):
 
     Args:
         input_dataset (Dataset): Input Dataset to be batched.
-        batch_size (int): The size of the batch.
-        drop_remainder (bool, optional): Whether drop the remainder batch of data (drop_remainder=False).
-            If True, the last incomplete batch will be dropped.
+        batch_size (int or function): The number of rows each batch is created with. An
+            int or callable which takes exactly 1 parameter, BatchInfo.
+        drop_remainder (bool, optional): Determines whether or not to drop the last
+            possibly incomplete batch (default=False). If True, and if there are less
+            than batch_size rows available to make the last batch, then those rows will
+            be dropped and not propagated to the child node.
+        num_parallel_workers (int, optional): Number of workers to process the Dataset in parallel (default=None).
+        per_batch_map (callable, optional): Per batch map callable. A callable which takes
+            (list[Tensor], list[Tensor], ..., BatchInfo) as input parameters. Each list[Tensor] represent a batch of
+            Tensors on a given column. The number of lists should match with number of entries in input_columns. The
+            last parameter of the callable should always be a BatchInfo object.
+        input_columns (list of string, optional): List of names of the input columns. The size of the list should
+            match with signature of per_batch_map callable.
+        pad_info (dict, optional): Whether to perform padding on selected columns. pad_info={"col1":([224,224],0)}
+            would pad column with name "col1" to a tensor of size [224,224] and fill the missing with 0.
+
     """
 
     def __init__(self, input_dataset, batch_size, drop_remainder=False, num_parallel_workers=None,
-                 per_batch_map=None, input_columns=None):
+                 per_batch_map=None, input_columns=None, pad_info=None):
         super().__init__(num_parallel_workers)
 
         if BatchDataset._is_ancestor_of_repeat(input_dataset):
@@ -1044,6 +1061,7 @@ class BatchDataset(DatasetOp):
         self.drop_remainder = drop_remainder
         self.per_batch_map = per_batch_map
         self.input_columns = input_columns
+        self.pad_info = pad_info
         self.input.append(input_dataset)
         input_dataset.output.append(self)
         self._input_indexs = input_dataset.input_indexs
@@ -1054,6 +1072,7 @@ class BatchDataset(DatasetOp):
         args["drop_remainder"] = self.drop_remainder
         args["per_batch_map"] = self.per_batch_map
         args["input_columns"] = self.input_columns
+        args["pad_info"] = self.pad_info
         return args
 
     def get_dataset_size(self):
@@ -1085,9 +1104,9 @@ class BatchDataset(DatasetOp):
         Utility function to find the case where repeat is used before batch.
 
         Args:
-             dataset (Dataset): dataset to be checked
+             dataset (Dataset): dataset to be checked.
         Return:
-            True or False
+            True or False.
         """
         if isinstance(dataset, RepeatDataset):
             return True
@@ -1102,8 +1121,8 @@ class BatchDataset(DatasetOp):
         Utility function to notify batch size to sync_wait.
 
         Args:
-             dataset (Dataset): dataset to be checked
-             batchsize (int): batch size to notify
+             dataset (Dataset): dataset to be checked.
+             batchsize (int): batch size to notify.
         """
         if isinstance(dataset, SyncWaitDataset):
             dataset.update_sync_batch_size(batch_size)
@@ -1136,11 +1155,11 @@ class BatchInfo(CBatchInfo):
 
 class BlockReleasePair:
     """
-    The blocking condition class used by SyncWaitDataset
+    The blocking condition class used by SyncWaitDataset.
 
     Args:
-        init_release_rows (int): Number of lines to allow through the pipeline
-        callback (function): The callback funciton that will be called when release is called
+        init_release_rows (int): Number of lines to allow through the pipeline.
+        callback (function): The callback funciton that will be called when release is called.
     """
     def __init__(self, init_release_rows, callback=None):
         self.row_count = -init_release_rows
@@ -1183,13 +1202,13 @@ class BlockReleasePair:
 
 class SyncWaitDataset(DatasetOp):
     """
-    The result of adding a blocking condition to the input Dataset
+    The result of adding a blocking condition to the input Dataset.
 
     Args:
-        input_dataset (Dataset): Input dataset to apply flow control
-        num_batch (int): the number of batches without blocking at the start of each epoch
-        condition_name (str): The condition name that is used to toggle sending next row
-        callback (function): The callback funciton that will be invoked when sync_update is called
+        input_dataset (Dataset): Input dataset to apply flow control.
+        num_batch (int): the number of batches without blocking at the start of each epoch.
+        condition_name (str): The condition name that is used to toggle sending next row.
+        callback (function): The callback funciton that will be invoked when sync_update is called.
 
     Raises:
         RuntimeError: If condition name already exists.
@@ -1226,9 +1245,9 @@ class SyncWaitDataset(DatasetOp):
         Utility function to find the case where sync_wait is used before batch.
 
         Args:
-             dataset (Dataset): dataset to be checked
+             dataset (Dataset): dataset to be checked.
         Return:
-            True or False
+            True or False.
         """
         if isinstance(dataset, BatchDataset):
             return True
@@ -1289,7 +1308,7 @@ def _pyfunc_worker_exec(index, *args):
 # PythonCallable wrapper for multiprocess pyfunc
 class _PythonCallable:
     """
-    Internal python function wrapper for multiprocessing pyfunc
+    Internal python function wrapper for multiprocessing pyfunc.
     """
     def __init__(self, py_callable, idx, pool=None):
         # Original python callable from user.
@@ -1467,7 +1486,7 @@ class FilterDataset(DatasetOp):
     def get_dataset_size(self):
         """
         Get the number of batches in an epoch.
-        the size cannot be determined before we run the pipeline
+        the size cannot be determined before we run the pipeline.
         Return:
             0
         """
@@ -1759,7 +1778,7 @@ class StorageDataset(SourceDataset):
         columns_list (list[str], optional): List of columns to be read (default=None, read all columns).
         num_parallel_workers (int, optional): Number of parallel working threads (default=None).
         deterministic_output (bool, optional): Whether the result of this dataset can be reproduced
-                or not (default=True). If True, performance might be affected.
+            or not (default=True). If True, performance might be affected.
         prefetch_size (int, optional): Prefetch number of records ahead of the user's request (default=None).
 
     Raises:
@@ -1889,11 +1908,11 @@ def _select_sampler(num_samples, input_sampler, shuffle, num_shards, shard_id):
     Create sampler based on user input.
 
     Args:
-        num_samples (int): Number of samples
-        input_sampler (Iterable / Sampler): Sampler from user
-        shuffle (bool): Shuffle
-        num_shards (int): Number of shard for sharding
-        shard_id (int): Shard ID
+        num_samples (int): Number of samples.
+        input_sampler (Iterable / Sampler): Sampler from user.
+        shuffle (bool): Shuffle.
+        num_shards (int): Number of shard for sharding.
+        shard_id (int): Shard ID.
     """
     if shuffle is None:
         if input_sampler is not None:
@@ -2224,8 +2243,8 @@ class MindDataset(SourceDataset):
         if block_reader is True and sampler is not None:
             raise ValueError("block reader not allowed true when use sampler")
 
-        if shuffle is True and sampler is not None:
-            raise ValueError("shuffle not allowed true when use sampler")
+        if shuffle is not None and sampler is not None:
+            raise ValueError("shuffle not allowed when use sampler")
 
         if block_reader is False and sampler is None:
             self.global_shuffle = not bool(shuffle is False)
@@ -2265,7 +2284,7 @@ class MindDataset(SourceDataset):
 
 def _iter_fn(dataset, num_samples):
     """
-    Generator function wrapper for iterable dataset
+    Generator function wrapper for iterable dataset.
     """
     if num_samples is not None:
         ds_iter = iter(dataset)
@@ -2284,7 +2303,7 @@ def _iter_fn(dataset, num_samples):
 
 def _generator_fn(generator, num_samples):
     """
-    Generator function wrapper for generator function dataset
+    Generator function wrapper for generator function dataset.
     """
     if num_samples is not None:
         gen_iter = generator()
@@ -2302,7 +2321,7 @@ def _generator_fn(generator, num_samples):
 
 def _py_sampler_fn(sampler, num_samples, dataset):
     """
-    Generator function wrapper for mappable dataset with python sampler
+    Generator function wrapper for mappable dataset with python sampler.
     """
     if num_samples is not None:
         sampler_iter = iter(sampler)
@@ -2323,7 +2342,7 @@ def _py_sampler_fn(sampler, num_samples, dataset):
 
 def _cpp_sampler_fn(sampler, dataset):
     """
-    Generator function wrapper for mappable dataset with cpp sampler
+    Generator function wrapper for mappable dataset with cpp sampler.
     """
     indices = sampler.get_indices()
     for i in indices:
@@ -2334,7 +2353,7 @@ def _cpp_sampler_fn(sampler, dataset):
 
 def _cpp_sampler_fn_mp(sampler, dataset, num_worker):
     """
-    Multiprocessing generator function wrapper for mappable dataset with cpp sampler
+    Multiprocessing generator function wrapper for mappable dataset with cpp sampler.
     """
     indices = sampler.get_indices()
     return _sampler_fn_mp(indices, dataset, num_worker)
@@ -2342,7 +2361,7 @@ def _cpp_sampler_fn_mp(sampler, dataset, num_worker):
 
 def _py_sampler_fn_mp(sampler, num_samples, dataset, num_worker):
     """
-    Multiprocessing generator function wrapper for mappable dataset with python sampler
+    Multiprocessing generator function wrapper for mappable dataset with python sampler.
     """
     indices = _fetch_py_sampler_indices(sampler, num_samples)
     return _sampler_fn_mp(indices, dataset, num_worker)
@@ -2350,7 +2369,7 @@ def _py_sampler_fn_mp(sampler, num_samples, dataset, num_worker):
 
 def _fetch_py_sampler_indices(sampler, num_samples):
     """
-    Indices fetcher for python sampler
+    Indices fetcher for python sampler.
     """
     if num_samples is not None:
         sampler_iter = iter(sampler)
@@ -2367,7 +2386,7 @@ def _fetch_py_sampler_indices(sampler, num_samples):
 
 def _fill_worker_indices(workers, indices, idx):
     """
-    Worker index queue filler, fill worker index queue in round robin order
+    Worker index queue filler, fill worker index queue in round robin order.
     """
     num_worker = len(workers)
     while idx < len(indices):
@@ -2381,7 +2400,7 @@ def _fill_worker_indices(workers, indices, idx):
 
 def _sampler_fn_mp(indices, dataset, num_worker):
     """
-    Multiprocessing generator function wrapper master process
+    Multiprocessing generator function wrapper master process.
     """
     workers = []
     # Event for end of epoch
@@ -2423,7 +2442,7 @@ def _sampler_fn_mp(indices, dataset, num_worker):
 
 def _generator_worker_loop(dataset, idx_queue, result_queue, eoe):
     """
-    Multiprocessing generator worker process loop
+    Multiprocessing generator worker process loop.
     """
     while True:
         # Fetch index, block
@@ -2448,7 +2467,7 @@ def _generator_worker_loop(dataset, idx_queue, result_queue, eoe):
 
 class _GeneratorWorker(multiprocessing.Process):
     """
-    Worker process for multiprocess Generator
+    Worker process for multiprocess Generator.
     """
     def __init__(self, dataset, eoe):
         self.idx_queue = multiprocessing.Queue(16)
@@ -2702,6 +2721,7 @@ class TFRecordDataset(SourceDataset):
         >>> # 3) get all rows from dataset_files with schema file "./schema.json":
         >>> tfdataset = ds.TFRecordDataset(dataset_files=dataset_files, schema="./schema.json")
     """
+
     @check_tfrecorddataset
     def __init__(self, dataset_files, schema=None, columns_list=None, num_samples=None, num_parallel_workers=None,
                  shuffle=Shuffle.GLOBAL, num_shards=None, shard_id=None, shard_equal_rows=False):
@@ -2932,7 +2952,7 @@ class ManifestDataset(SourceDataset):
 
     def get_class_indexing(self):
         """
-        Get the class index
+        Get the class index.
 
         Return:
             Dict, A str-to-int mapping from label name to index.
@@ -3500,7 +3520,7 @@ class VOCDataset(SourceDataset):
 
 class CelebADataset(SourceDataset):
     """
-    A source dataset for reading and parsing CelebA dataset.Only support list_attr_celeba.txt currently
+    A source dataset for reading and parsing CelebA dataset.Only support list_attr_celeba.txt currently.
 
     Note:
         The generated dataset has two columns ['image', 'attr'].
@@ -3550,6 +3570,7 @@ class CelebADataset(SourceDataset):
         args["num_shards"] = self.num_shards
         args["shard_id"] = self.shard_id
         return args
+
 
 class TextFileDataset(SourceDataset):
     """
