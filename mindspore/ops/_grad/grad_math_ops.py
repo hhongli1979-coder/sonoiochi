@@ -378,9 +378,7 @@ def get_bprop_exp(self):
 @bprop_getters.register(P.Minimum)
 def get_bprop_minimum(self):
     """Grad definition for `Minimum` operation."""
-    # TODO(WangChengke): replace composite op
-    input_grad = G.MinimumGrad()
-    # input_grad = CO.MinimumGrad()
+    input_grad = RG.MinimumGrad()
 
     def bprop(x, y, out, dout):
         dx, dy = input_grad(x, y, dout)
@@ -738,9 +736,7 @@ def get_bprop_acosh(self):
 @bprop_getters.register(P.Abs)
 def get_bprop_abs(self):
     """Grad definition for `Abs` operation."""
-    # TODO(WangChengke): replace composite op
-    abs_grad = G.AbsGrad()
-    # abs_grad = CO.AbsGrad()
+    abs_grad = RG.AbsGrad()
 
     def bprop(x, out, dout):
         dx = abs_grad(x, dout)

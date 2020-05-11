@@ -28,7 +28,7 @@ from mindspore.communication import management
 from mindspore._checkparam import check_int_positive
 from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
 from ..cell import Cell, Composite
-from mindspore.nn import composite_ops as CO
+from mindspore.ops.operations import rops as RO
 
 
 class _BatchNorm(Cell):
@@ -490,9 +490,7 @@ class LayerNorm(Cell):
             gamma_init, normalized_shape), name="gamma")
         self.beta = Parameter(initializer(
             beta_init, normalized_shape), name="beta")
-        # TODO(WangChengke): replace composite op
-        self.layer_norm = P.LayerNorm(begin_norm_axis=self.begin_norm_axis, begin_params_axis=self.begin_params_axis)
-        # self.layer_norm = CO.LayerNorm(begin_norm_axis=self.begin_norm_axis, begin_params_axis=self.begin_params_axis)
+        self.layer_norm = RO.LayerNorm(begin_norm_axis=self.begin_norm_axis, begin_params_axis=self.begin_params_axis)
 
     def construct(self, input_x):
         y, _, _ = self.layer_norm(input_x, self.gamma, self.beta)

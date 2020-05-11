@@ -19,10 +19,11 @@ Composites of composite ops.
 """
 from .composite_ops import MaximumGrad, MinimumGrad, AbsGrad, BNTrainingUpdateX, BNTrainingUpdateSum, \
     BNTrainingUpdate, BNTrainingUpdateGrad, BNTrainingReduceGrad, ApplyMomentum, BiasAdd, EqualCount, \
-    FusedBatchNorm, ReduceMean, ReLU, SoftmaxCrossEntropyWithLogits, LayerNorm, LogSoftmax, Tanh, Gelu
+    FusedBatchNorm, ReduceMean, ReLU, SoftmaxCrossEntropyWithLogits, LayerNorm, LogSoftmax, Tanh, Gelu, \
+    Momentum
 
 __all__ = ['MaximumGrad', 'MinimumGrad', 'AbsGrad', 'BNTrainingUpdateX', 'BNTrainingUpdateSum',
            'BNTrainingUpdate', 'BNTrainingUpdateGrad', 'BNTrainingReduceGrad', 'ApplyMomentum',
            'BiasAdd', 'EqualCount', 'FusedBatchNorm', 'ReduceMean', 'ReLU',
-           'SoftmaxCrossEntropyWithLogits', 'LayerNorm', 'LogSoftmax', 'Tanh', 'Gelu',
+           'SoftmaxCrossEntropyWithLogits', 'LayerNorm', 'LogSoftmax', 'Tanh', 'Gelu', 'Momentum',
            ]

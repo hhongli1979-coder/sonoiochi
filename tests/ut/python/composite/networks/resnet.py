@@ -16,11 +16,10 @@ import numpy as np
 import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.ops import operations as P
+from mindspore.ops.operations import rops as RO
 from mindspore.common.initializer import initializer
 from mindspore.common import dtype as mstype
-from .basic import BatchNorm2d, BatchNorm2d_2
-from .basic import Dense
-from . import rops as RO
+from .basic import BatchNorm2d, Dense
 
 g_relu = RO.ReLU()
 

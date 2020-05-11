@@ -15,9 +15,11 @@
 """
 network config setting, will be used in dataset.py, run_pretrain.py
 """
+import os
 from easydict import EasyDict as edict
 import mindspore.common.dtype as mstype
 from mindspore.model_zoo.Bert_NEZHA import BertConfig
+_cur_dir = os.path.dirname(os.path.realpath(__file__))
 cfg = edict({
     'bert_network': 'large',
     'epoch_size': 10,
@@ -35,9 +37,9 @@ cfg = edict({
     # Default is null to train a new model.
     'init_ckpt': "",
     # please add your own dataset path
-    'data_dir': "zh-wiki/",
+    'data_dir': _cur_dir + "/zh-wiki/",
     # please add your own dataset schema path
-    'schema_dir': "datasetSchema.json",
+    'schema_dir': _cur_dir + "/datasetSchema.json",
     'optimizer': 'Lamb',
     'AdamWeightDecayDynamicLR': edict({
         'learning_rate': 3e-5,
