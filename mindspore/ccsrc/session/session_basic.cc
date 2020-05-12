@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <unordered_map>
 #include <unordered_set>
+#include "device/kernel_runtime_manager.h"
 #include "pipeline/parse/data_converter.h"
 #include "ir/manager.h"
 #include "operator/ops.h"
@@ -516,7 +517,14 @@ void SessionBasic::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_grap
     MS_EXCEPTION_IF_NULL(tensor);
     auto input_node = input_nodes[i];
     MS_EXCEPTION_IF_NULL(input_node);
-    if (input_node->isa<Parameter>() && AnfAlgo::OutputAddrExist(input_node, 0)) {
+    if (input_node->isa<Parameter>()) {
+      if (!AnfAlgo::OutputAddrExist(input_node, 0)) {
+        std::string device_name = ms_context->device_target();
+        uint32_t device_id = ms_context->device_id();
+        auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(device_name, device_id);
+        MS_EXCEPTION_IF_NULL(runtime_instance);
+        runtime_instance->AssignStaticMemoryInput(kernel_graph.get());
+      }
       auto pk_node = input_node->cast<ParameterPtr>();
       auto device_address = AnfAlgo::GetMutableOutputAddr(pk_node, 0);
       bool need_sync = false;
