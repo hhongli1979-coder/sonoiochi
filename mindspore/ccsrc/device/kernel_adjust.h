@@ -39,9 +39,9 @@ constexpr auto kZeroParamName = "zero";
 constexpr auto kOneParamName = "one";
 constexpr auto kStreamNeedActivedFirst = "stream_need_active_first";
 
-const uint32_t kFirstStreamSwitchLabel = kInvalidDistincLabel - 1;
-const uint32_t kGetNextLabel = kInvalidDistincLabel - 2;
-const uint32_t kSecondStreamSwitchLabel = kInvalidDistincLabel - 3;
+const uint32_t kFirstStreamSwitchLabel = 0;
+const uint32_t kGetNextLabel = 1;
+const uint32_t kSecondStreamSwitchLabel = 2;
 const uint32_t kInvalidEventId = UINT32_MAX;
 const uint32_t kFirstEventId = kInvalidEventId / 2;
 namespace device {

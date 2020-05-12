@@ -166,24 +166,23 @@ void KernelAdjust::InsertSwitchLoop(const std::shared_ptr<session::KernelGraph> 
   if (orders.empty()) {
     MS_LOG(EXCEPTION) << "graph execution order is empty";
   }
-  uint32_t first_cnode_stream_label = AnfAlgo::GetStreamDistinctionLabel(orders[0].get());
+  uint32_t first_cnode_stream_label = 3;
 
   std::vector<CNodePtr> exec_order;
   CNodePtr first_stream_switch_app = CreateStreamSwitchOp(kernel_graph_ptr, switch_loop_input);
   MS_EXCEPTION_IF_NULL(first_stream_switch_app);
-  AnfAlgo::SetStreamDistinctionLabel(kFirstStreamSwitchLabel, first_stream_switch_app.get());
+  AnfAlgo::SetStreamId(kFirstStreamSwitchLabel, first_stream_switch_app.get());
   AnfAlgo::SetNodeAttr(kAttrTrueBranchStream, MakeValue<uint32_t>(kGetNextLabel), first_stream_switch_app);
 
   CNodePtr second_stream_switch_app = CreateStreamSwitchOp(kernel_graph_ptr, switch_loop_input);
   MS_EXCEPTION_IF_NULL(second_stream_switch_app);
-  AnfAlgo::SetStreamDistinctionLabel(kSecondStreamSwitchLabel, second_stream_switch_app.get());
+  AnfAlgo::SetStreamId(kSecondStreamSwitchLabel, second_stream_switch_app.get());
   AnfAlgo::SetNodeAttr(kAttrTrueBranchStream, MakeValue<uint32_t>(first_cnode_stream_label), second_stream_switch_app);
   // add attr "stream_need_active"
   AnfAlgo::SetNodeAttr(kStreamNeedActivedFirst, MakeValue<bool>(true), second_stream_switch_app);
 
   CNodePtr first_stream_active_app = CreateStreamActiveOp(kernel_graph_ptr);
   MS_EXCEPTION_IF_NULL(first_stream_active_app);
-  AnfAlgo::SetStreamDistinctionLabel(first_cnode_stream_label, first_stream_active_app.get());
   std::vector<uint32_t> first_active_streams = {kFirstStreamSwitchLabel};
   AnfAlgo::SetNodeAttr(kAttrActiveStreamList, MakeValue<std::vector<uint32_t>>(first_active_streams),
                        first_stream_active_app);
@@ -191,25 +190,16 @@ void KernelAdjust::InsertSwitchLoop(const std::shared_ptr<session::KernelGraph> 
   CNodePtr second_stream_active_app = CreateStreamActiveOp(kernel_graph_ptr);
   MS_EXCEPTION_IF_NULL(second_stream_active_app);
   // specific deal for common ctrl stream policy
-  uint32_t first_common_stream_switch_label = FindFirstStreamSwitchLabel(kernel_graph_ptr);
-  if (first_common_stream_switch_label == kInvalidDistincLabel) {
-    AnfAlgo::SetStreamDistinctionLabel(first_cnode_stream_label, second_stream_active_app.get());
-  } else {
-    AnfAlgo::SetStreamDistinctionLabel(first_common_stream_switch_label, second_stream_active_app.get());
-  }
-
   std::vector<uint32_t> second_active_streams = {kSecondStreamSwitchLabel};
   AnfAlgo::SetNodeAttr(kAttrActiveStreamList, MakeValue<std::vector<uint32_t>>(second_active_streams),
                        second_stream_active_app);
 
   CNodePtr assign_add_one = CreateStreamAssignAddnOP(kernel_graph_ptr, switch_loop_input);
   MS_EXCEPTION_IF_NULL(assign_add_one);
-  AnfAlgo::SetStreamDistinctionLabel(first_cnode_stream_label, assign_add_one.get());
 
   CNodePtr send = CreateSendApplyKernel(kernel_graph_ptr, kFirstEventId);
-  AnfAlgo::SetStreamDistinctionLabel(kGetNextLabel, send.get());
+  AnfAlgo::SetStreamId(kGetNextLabel, send.get());
   CNodePtr recv = CreateRecvApplyKernel(kernel_graph_ptr, kFirstEventId);
-  AnfAlgo::SetStreamDistinctionLabel(first_cnode_stream_label, recv.get());
 
   // reorder graph orders
   exec_order.push_back(first_stream_switch_app);
@@ -217,7 +207,7 @@ void KernelAdjust::InsertSwitchLoop(const std::shared_ptr<session::KernelGraph> 
   for (; i < orders.size(); i++) {
     auto node = orders[i];
     exec_order.push_back(node);
-    AnfAlgo::SetStreamDistinctionLabel(kGetNextLabel, exec_order[exec_order.size() - 1].get());
+    AnfAlgo::SetStreamId(kGetNextLabel, exec_order[exec_order.size() - 1].get());
     if (AnfAlgo::GetCNodeName(node) == kGetNextOpName) {
       break;
     }

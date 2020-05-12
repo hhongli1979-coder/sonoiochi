@@ -285,7 +285,8 @@ bool AscendKernelRuntime::GenTask(const session::KernelGraph *graph) {
   // the streams' flag not HEAD_STREAM
   std::vector<uint32_t> wait_active_stream_list;
   assign_instance.GetWaitStreams(&wait_active_stream_list);
-  auto force_copy_stream_list = assign_instance.hcom_streams();
+  std::vector<uint32_t> force_copy_stream_list;
+  assign_instance.GetHcomStreams(&force_copy_stream_list);
 
   MS_LOG(INFO) << "call DavinciModel total stream num:" << assign_instance.GetTotalStreamNum()
                << ", total event num:" << assign_instance.total_event_num()
