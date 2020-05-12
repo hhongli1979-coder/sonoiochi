@@ -19,7 +19,7 @@ from ..._checkparam import Validator as validator
 from ..._checkparam import Rel
 from ...common import dtype as mstype
 from ..primitive import PrimitiveWithInfer, prim_attr_register
-
+from .._utils import _get_broadcast_shape
 
 class RandomChoiceWithMask(PrimitiveWithInfer):
     """
@@ -64,3 +64,77 @@ class RandomChoiceWithMask(PrimitiveWithInfer):
     def infer_dtype(self, x_dtype):
         validator.check_tensor_type_same({'x': x_dtype}, [mstype.bool_], self.name)
         return (mstype.int32, mstype.bool_)
+
+class RandomNormal(PrimitiveWithInfer):
+
+    """
+
+    Generated values follow a normal distribution with mean and standard deviation.
+
+
+    Args:
+        seed (Integer): Random seed.
+        size (Tensor): Output shape.
+        dtype (Dtype): Default: mstype.float32.
+ 
+
+    Example:
+        RandomNormal = RandomNormal(mean, stddev)
+        RandomNormal()
+    """
+    @prim_attr_register
+    def __init__(self, seed=0):
+        """init RandomNormal"""
+        self.__setattr_flag__ = True
+        validator.check_value_type('seed', seed, [int], self.name)
+        self.init_prim_io_names(inputs=['size', 'x', 'y'], outputs=['output'])
+
+    def __infer__(self, size, x, y):
+        out_shape = []
+        shape_v = tuple(size['value'].asnumpy())
+        for i in range(len(shape_v)):
+            out_shape.append(shape_v[i])
+
+        if len(x['shape']) != 1 or len(y['shape']) != 1:
+            broadcast_shape = _get_broadcast_shape(x['shape'], y['shape'], self.name)
+            assert (out_shape == broadcast_shape)
+        out = {'shape': out_shape,
+               'dtype': mstype.float32,
+               'value': None}
+        return out
+
+class RandomUniform(PrimitiveWithInfer):
+    """
+    Generated values follow a uniform distribution in the range [minval, maxval).
+
+
+    Args:
+        seed (Integer): Random seed.
+        size (Tensor): Output shape.
+        dtype (Dtype): Default: mstype.float32.
+ 
+
+    Example:
+        RandomUniform = RandomUniform(minval, maxval)
+        RandomUniform()
+    """
+    @prim_attr_register
+    def __init__(self, seed=0):
+        """init RandomNormal"""
+        self.__setattr_flag__ = True
+        validator.check_value_type('seed', seed, [int], self.name)
+        self.init_prim_io_names(inputs=['size', 'x', 'y'], outputs=['output'])
+ 
+    def __infer__(self, size, x, y):
+        out_shape = []
+        shape_v = tuple(size['value'].asnumpy())
+        for i in range(len(shape_v)):
+            out_shape.append(shape_v[i])
+
+        if len(x['shape']) != 1 or len(y['shape']) != 1:
+            broadcast_shape = _get_broadcast_shape(x['shape'], y['shape'], self.name)
+            assert (out_shape == broadcast_shape)
+        out = {'shape': out_shape,
+               'dtype': mstype.float32,
+               'value': None}
+        return out
