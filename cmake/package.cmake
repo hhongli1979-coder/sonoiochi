@@ -218,14 +218,14 @@ if (ENABLE_D AND ENABLE_AKG)
     install(
             DIRECTORY
                 ${AKG_PATH}/mindspore/akg
-            DESTINATION ${INSTALL_PY_DIR}
+            DESTINATION ${INSTALL_PY_DIR}/..
             COMPONENT mindspore
     )
     install(
             DIRECTORY
                 ${KTVM_PATH}/topi/python/topi
                 ${KTVM_PATH}/python/tvm
-            DESTINATION ${INSTALL_PY_DIR}/akg
+            DESTINATION ${INSTALL_PY_DIR}/../akg
             COMPONENT mindspore
     )
 endif()
