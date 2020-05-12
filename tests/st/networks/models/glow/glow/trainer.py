@@ -15,7 +15,7 @@ from mindspore.train.callback import ModelCheckpoint, _InternalCallbackParam, Ru
 from mindspore.common import dtype as mstype
 
 os.environ["CUDA_VISIBLE_DEVICES"] = "3"
-context.set_context(mode=context.GRAPH_MODE, save_graphs=False, device_target="GPU", enable_mem_reuse=True, enable_dynamic_memory=False)
+context.set_context(mode=context.GRAPH_MODE, save_graphs=False, device_target="GPU", enable_mem_reuse=True)
 init('nccl')
 
 class WithLossCell(nn.Cell):
