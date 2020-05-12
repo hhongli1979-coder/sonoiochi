@@ -128,8 +128,8 @@ class BinaryOpGpuKernel : public GpuKernel {
     //                    "InputA must match the corresponding dimension of the destination tensor outC, and each "
     //                    "dimension of the inputB "
     //                    "must match the corresponding dimension of outC or must be equal to 1.";
-      return false;
-    }
+    //   return false;
+    // }
     is_null_input_ = CHECK_NULL_INPUT(input_shape) || CHECK_NULL_INPUT(input_shapeB);
     if (is_null_input_) {
       MS_LOG(WARNING) << "BinaryOpGpuKernel input is null";
