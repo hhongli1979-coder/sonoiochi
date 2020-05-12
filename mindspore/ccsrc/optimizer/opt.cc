@@ -89,19 +89,18 @@ AnfNodePtr Substitution::operator()(const OptimizerPtr &optimizer, const AnfNode
 }
 
 inline bool isTraversable(const AnfNodePtr &node){
-    if (node == nullptr){
-        return false;
-    }
+  if (node == nullptr){
+      return false;
+  }
 
-    if (node->isa<CNode>()){
-        return true;
-    }
+  if (node->isa<CNode>()){
+      return true;
+  }
 
-    if (IsValueNode<FuncGraph>(node) || IsValueNode<RefKey>(node)){
-        return true;
-    }
-    return false;
-
+  if (IsValueNode<FuncGraph>(node) || IsValueNode<RefKey>(node)){
+      return true;
+  }
+  return false;
 }
 
 bool SubstitutionList::ApplyTransform(const OptimizerPtr &optimizer, const AnfNodePtr &root_node,
@@ -122,9 +121,9 @@ bool SubstitutionList::ApplyTransform(const OptimizerPtr &optimizer, const AnfNo
     todo.pop_front();
 
     // check whether this node has been matched.
-    if (node == nullptr || node->seen_ == seen || !isTraversable(node) || !all_nodes.contains(node)){
-      continue;
-    }
+  if (node == nullptr || node->seen_ == seen || !isTraversable(node) || !all_nodes.contains(node)){
+    continue;
+  }
     node->seen_ = seen;
 
     // select nodes that this transform can be applied.
