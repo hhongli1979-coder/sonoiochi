@@ -31,6 +31,8 @@ from ..cell import Cell, Composite
 from mindspore.ops.operations import rops as RO
 
 
+__all__ = ['BatchNorm1d', 'BatchNorm2d', 'LayerNorm', 'GroupNorm', 'GlobalBatchNorm']
+
 class _BatchNorm(Cell):
     """Batch Normalization base class."""
     @cell_attr_register

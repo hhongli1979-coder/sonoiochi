@@ -26,11 +26,13 @@ from mindspore.ops.composite import GradOperation
 from mindspore.nn.layer.normalization import BNTrainingUpdate
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 
+
 def tuple_sum(input_list, axis):
     out = []
     for tensor in input_list:
         out.append(sum(tensor, axis, True))
     return out
+
 
 '''
     .INPUT(grads, TensorType({DT_FLOAT16,DT_FLOAT}))
@@ -41,8 +43,10 @@ def tuple_sum(input_list, axis):
     .OUTPUT(diff_scale, TensorType({DT_FLOAT}))
     .OUTPUT(diff_offset, TensorType({DT_FLOAT}))
 '''
+
+
 class BNTrainingUpdateGrad(nn.cell.Composite):
-    def __init__(self, epsilon = 0.0001):
+    def __init__(self, epsilon=0.0001):
         super(BNTrainingUpdateGrad, self).__init__()
         self.epsilon = epsilon
         self.cast = P.Cast()
@@ -78,6 +82,7 @@ class BNTrainingUpdateGrad(nn.cell.Composite):
 
         return tuple_sum([scale_mul, grads], axis)
 
+
 class Net(nn.Cell):
     def __init__(self):
         super(Net, self).__init__()
@@ -89,6 +94,7 @@ class Net(nn.Cell):
 
     def construct(self, x):
         return self.bn(x, self.scale, self.b, self.mean, self.variance)[0]
+
 
 class Net1(nn.Cell):
     def __init__(self):
@@ -104,16 +110,18 @@ class Net1(nn.Cell):
     def construct(self, x):
         return self.bn(x, self.sum, self.square_sum, self.scale, self.offset, self.mean, self.variance)[0]
 
+
 def test_net():
-    x = np.random.randn(1,64,112,112).astype(np.float32)
+    x = np.random.randn(1, 64, 112, 112).astype(np.float32)
     bn = Net()
-    sens = np.random.randn(1,64,112,112).astype(np.float32)
+    sens = np.random.randn(1, 64, 112, 112).astype(np.float32)
     grad = GradOperation(name="get_all", get_all=True, sens_param=True)
     output1 = grad(bn)(Tensor(x), Tensor(sens))
     print("***********x*********")
     print(x)
 
     print("***********output y*********")
+
 
 def test_net1():
     x = np.random.randn(32, 64, 112, 112).astype(np.float32)
@@ -123,6 +131,7 @@ def test_net1():
     output1 = grad(bn)(Tensor(x), Tensor(sens))
     print("========================================================")
     print(output1)
+
 
 # test_net()
 test_net1()

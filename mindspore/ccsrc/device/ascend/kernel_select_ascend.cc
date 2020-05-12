@@ -859,13 +859,34 @@ void SelectKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &func_grap
   UpdateKernelInfo(node_list);
 }
 
+std::shared_ptr<kernel::KernelBuildInfo> CanHitKernelInfo(
+  int *status, const CNodePtr &kernel_node,
+  const std::vector<std::shared_ptr<kernel::KernelBuildInfo>> &kernel_info_list) {
+  MS_EXCEPTION_IF_NULL(kernel_node);
+  bool precision_reduce = false;
+  std::shared_ptr<kernel::KernelBuildInfo> selected_kernel_info = nullptr;
+  auto filtered_kernel_info_list = GetAllMatchedFilteredKernelInfo(kernel_node, kernel_info_list);
+  if (!filtered_kernel_info_list.empty()) {
+    selected_kernel_info = ChooseMatchedKernelInfo(kernel_node, filtered_kernel_info_list);
+  } else {
+    // selected kernel info using raised precision or reduce precision
+    filtered_kernel_info_list =
+      FilterRaisedOrReducePrecisionMatchedKernelInfo(kernel_node, kernel_info_list, &precision_reduce);
+    selected_kernel_info = ChooseMatchedKernelInfo(kernel_node, filtered_kernel_info_list);
+    if (selected_kernel_info == nullptr) {
+      return nullptr;
+    } else {
+      PrintRaiseOrReducePrecisionSelectedInfo(kernel_node, selected_kernel_info, precision_reduce);
+      *status = precision_reduce ? kStatusReducePrecision : kStatusRaisePrecision;
+    }
+  }
+  return selected_kernel_info;
+}
+
 int SelectKernelInfo(const CNodePtr &kernel_node, KernelType kernel_type) {
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list;
   int status = kStatusAllMatched;
   MS_EXCEPTION_IF_NULL(kernel_node);
-  bool precision_reduce = false;
-  std::shared_ptr<kernel::KernelBuildInfo> selected_kernel_info = nullptr;
-
   // select kernel info of funcgraph.
   if (AnfAlgo::IsCompositeKernel(kernel_node)) {
     auto func_graph = GetValueNode<FuncGraphPtr>(kernel_node->input(kAnfPrimitiveIndex));
@@ -878,25 +899,19 @@ int SelectKernelInfo(const CNodePtr &kernel_node, KernelType kernel_type) {
     auto name = AnfAlgo::GetCNodeName(kernel_node);
     MS_EXCEPTION(NotExistsError) << "op[" << name << "] kernel query fail!";
   }
-
   // filter kernel info matched with me infered type
-  auto filtered_kernel_info_list = GetAllMatchedFilteredKernelInfo(kernel_node, kernel_info_list);
-  if (!filtered_kernel_info_list.empty()) {
-    selected_kernel_info = ChooseMatchedKernelInfo(kernel_node, filtered_kernel_info_list);
-  } else {
-    // selected kernel info using raised precision or reduce precision
-    filtered_kernel_info_list =
-      FilterRaisedOrReducePrecisionMatchedKernelInfo(kernel_node, kernel_info_list, &precision_reduce);
-    selected_kernel_info = ChooseMatchedKernelInfo(kernel_node, filtered_kernel_info_list);
-    if (selected_kernel_info == nullptr) {
-      std::ostringstream buffer;
-      PrintInputAndOutputInferType(buffer, kernel_node);
-      MS_EXCEPTION(TypeError) << "The node [" << kernel_node->DebugString()
-                              << "] cannot find valid kernel info, not supported the type" << buffer.str();
-    } else {
-      PrintRaiseOrReducePrecisionSelectedInfo(kernel_node, selected_kernel_info, precision_reduce);
-      status = precision_reduce ? kStatusReducePrecision : kStatusRaisePrecision;
-    }
+  auto selected_kernel_info = CanHitKernelInfo(&status, kernel_node, kernel_info_list);
+  if (selected_kernel_info == nullptr) {
+    MS_LOG(WARNING) << "The node [" << kernel_node->DebugString()
+                    << "] cannot find valid TBE kernel info, try to get aicpu kernel info";
+    kernel::AicpuQuery(kernel_node, &kernel_info_list);
+    selected_kernel_info = CanHitKernelInfo(&status, kernel_node, kernel_info_list);
+  }
+  if (selected_kernel_info == nullptr) {
+    std::ostringstream buffer;
+    PrintInputAndOutputInferType(buffer, kernel_node);
+    MS_EXCEPTION(TypeError) << "The node [" << kernel_node->DebugString()
+                            << "] cannot find valid kernel info, not supported the type " << buffer.str();
   }
   AnfAlgo::SetSelectKernelBuildInfo(selected_kernel_info, kernel_node.get());
   // Set format and data type for input tensor.

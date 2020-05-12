@@ -326,6 +326,18 @@ def get_bprop_log_softmax(self):
     return bprop
 
 
+@bprop_getters.register(P.Softplus)
+def get_bprop_softplus(self):
+    """Grad definition for `Softplus` operation."""
+    softplus_grad = G.SoftplusGrad()
+
+    def bprop(x, out, dout):
+        dx = softplus_grad(dout, x)
+        return (dx,)
+
+    return bprop
+
+
 @bprop_getters.register(P.Tanh)
 def get_bprop_tanh(self):
     """Grad definition for `Tanh` operation."""
@@ -640,5 +652,19 @@ def get_bprop_binary_cross_entropy(self):
     def bprop(x, y, weight, out, dout):
         dx = grad(x, y, dout, weight)
         return dx, zeros_like(y), zeros_like(weight)
+
+    return bprop
+
+
+@bprop_getters.register(P.Dropout)
+def get_bprop_dropout(self):
+    """Grad definition for `Dropout` operation."""
+    grad = P.DropoutGrad(self.drop_prob)
+
+    def bprop(x, out, dout):
+        _, mask = out
+        dy, _ = dout
+        dx = grad(dy, mask)
+        return (dx,)
 
     return bprop
