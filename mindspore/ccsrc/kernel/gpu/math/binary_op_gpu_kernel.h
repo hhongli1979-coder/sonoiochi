@@ -33,10 +33,12 @@ enum BinaryOpType {
   BINARY_OP_MUL,
   BINARY_OP_DIV,
   BINARY_OP_MAX,
+  BINARY_OP_MIN,
   BINARY_OP_INVALID_TYPE = 255
 };
 static const std::map<std::string, BinaryOpType> kBinaryOpTypeMap = {
-  {"Sub", BINARY_OP_SUB}, {"Mul", BINARY_OP_MUL}, {"RealDiv", BINARY_OP_DIV}, {"Maximum", BINARY_OP_MAX}};
+  {"Sub", BINARY_OP_SUB}, {"Mul", BINARY_OP_MUL}, {"RealDiv", BINARY_OP_DIV}, {"Maximum", BINARY_OP_MAX},
+  {"Minimum", BINARY_OP_MIN}};
 template <typename T>
 class BinaryOpGpuKernel : public GpuKernel {
  public:
@@ -89,6 +91,10 @@ class BinaryOpGpuKernel : public GpuKernel {
         break;
       }
       case BINARY_OP_MAX: {
+        inputB_addr = input_addr2;
+        break;
+      }
+      case BINARY_OP_MIN: {
         inputB_addr = input_addr2;
         break;
       }
@@ -211,6 +217,10 @@ class BinaryOpGpuKernel : public GpuKernel {
       }
       case BINARY_OP_MAX: {
         tensor_op_ = CUDNN_OP_TENSOR_MAX;
+        break;
+      }
+      case BINARY_OP_MIN: {
+        tensor_op_ = CUDNN_OP_TENSOR_MIN;
         break;
       }
       default: {

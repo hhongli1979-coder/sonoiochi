@@ -19,6 +19,8 @@ from .tile import Tile
 from .tile import gpu_schedule_Tile
 from .cast import Cast
 from .cast import gpu_schedule_Cast
+from .greater import Greater
+from .greater import gpu_schedule_Greater
 from .relu6 import ReLU6, gpu_schedule_ReLU6
 from .relu6_grad import ReLU6Grad, gpu_schedule_ReLU6Grad
 from .squeeze import Squeeze, gpu_schedule_Squeeze

@@ -1523,6 +1523,65 @@ class L2Loss(PrimitiveWithInfer):
         validator.check_tensor_type_same({'x_type': x_type}, [mstype.double, mstype.float_, mstype.float16], self.name)
         return x_type
 
+class ApplyAdaMax(PrimitiveWithInfer):
+
+    """
+    Optimizer that implements the Adamax algorithm.
+ 
+
+    Refer to the paper `Adam: A method for stochastic optimization. arXiv preprint arXiv:1412.6980.
+     <https://arxiv.org/pdf/1412.6980.pdf>`_  for more details.
+ 
+
+    Args:
+        use_locking (bool): Enable a lock to protect the update of variable and accumlation tensors. Default: False.
+        use_nesterov (bool): Enable Nesterov momentum. Default: False.
+        gradient_scale (float): The scale of the gradient. Default: 1.0.
+ 
+
+    Inputs:
+        - **variable** (Tensor) - Weights to be update.
+        - **accumulation1** (Tensor) - Accumulated gradient value by moment weight.
+        - **accumulation2** (Tensor) - Accumulated gradient value by moment weight.
+        - **learning_rate** (float) - Learning rate.
+        - **beta1** (float) - Exponential decay rate.
+        - **beta2** (float) - Exponential decay rate.
+        - **gradient** (Tensor) - Gradients.
+        - **step** (float) - steps.
+    Outputs:
+        Tensor, parameters to be update.
+    """
+
+    @prim_attr_register
+    def __init__(self, use_nesterov=False, use_locking=False, gradient_scale=1.0):
+        self.init_prim_io_names(inputs=['variable', 'accumulation1', 'accumulation2', 'learning_rate', 'beta1', 'beta2', 'gradient', 'step'],
+                                outputs=['output'])
+ 
+    def infer_shape(self, v_shape, a1_shape, a2_shape, l_shape, b1_shape, b2_shape, g_shape, s_shape):
+        validator.check(f'variable shape {v_shape}', len(v_shape), '', 0, Rel.GT)
+        validator.check(f'accumulation1 shape {a1_shape}', len(a1_shape), '', 0, Rel.GT)
+        validator.check(f'accumulation2 shape {a2_shape}', len(a2_shape), '', 0, Rel.GT)
+        validator.check(f'learning rate shape {l_shape}', len(l_shape), '', 0, Rel.GE)
+        validator.check(f'beta1 shape {b1_shape}', len(b1_shape), '', 0, Rel.GE)
+        validator.check(f'beta2 shape {b2_shape}', len(b2_shape), '', 0, Rel.GE)
+        validator.check(f'gradient shape {g_shape}', len(g_shape), '', 0, Rel.GE)
+        validator.check(f'step shape {s_shape}', len(s_shape), '', 0, Rel.GE)
+        return v_shape
+
+    def infer_dtype(self, v_dtype, a1_dtype, a2_dtype, l_dtype, b1_dtype, b2_dtype, g_dtype, s_dtype):
+        valid_types = [mstype.float16, mstype.float32, mstype.float64]
+        validator.check_subclass("v_dtype", v_dtype, mstype.tensor, self.name)
+        validator.check_subclass("a1_dtype", a1_dtype, mstype.tensor, self.name)
+        validator.check_subclass("a2_dtype", a2_dtype, mstype.tensor, self.name)
+        validator.check_scalar_or_tensor_type_same({"v_dtype": v_dtype}, valid_types, self.name)
+        validator.check_scalar_or_tensor_type_same({"a1_dtype": a1_dtype}, valid_types, self.name)
+        validator.check_scalar_or_tensor_type_same({"a2_dtype": a2_dtype}, valid_types, self.name)
+        validator.check_scalar_or_tensor_type_same({"l_dtype": l_dtype}, valid_types, self.name)
+        validator.check_scalar_or_tensor_type_same({"b1_dtype": b1_dtype}, valid_types, self.name)
+        validator.check_scalar_or_tensor_type_same({"b2_dtype": b2_dtype}, valid_types, self.name)
+        validator.check_scalar_or_tensor_type_same({"g_dtype": g_dtype}, valid_types, self.name)
+        validator.check_scalar_or_tensor_type_same({"s_dtype": s_dtype}, valid_types, self.name)
+        return v_dtype
 
 class SGD(PrimitiveWithInfer):
     """

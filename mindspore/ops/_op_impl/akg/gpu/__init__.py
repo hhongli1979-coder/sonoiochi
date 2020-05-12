@@ -15,6 +15,7 @@
 """__init__"""
 from .cast import _cast_akg
 from .equal import _equal_akg
+from .greater import _greater_akg
 from .mean import _simple_mean_akg
 from .mean_grad import _simple_mean_grad_akg
 from .mul import _mul_akg
