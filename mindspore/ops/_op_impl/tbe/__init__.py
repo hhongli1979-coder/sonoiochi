@@ -158,3 +158,5 @@ from .avg_pool_grad import _avg_pool_grad_tbe
 from .ones_like import _ones_like_tbe
 from .batch_to_space import _batch_to_space_tbe
 from .space_to_batch import _space_to_batch_tbe
+from .resize_bilinear import _resize_bilinear_tbe
+from .resize_bilinear_grad import _resize_bilinear_grad_tbe
