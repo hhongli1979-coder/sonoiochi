@@ -25,7 +25,6 @@ from ..common.parameter import Parameter, ParameterTuple
 from .._c_expression import init_backend
 from ..ops.primitive import Primitive
 from ..parallel._tensor import _load_tensor_by_layout
-from ..parallel._utils import _get_parallel_mode
 from ..common.tensor import Tensor
 
 
@@ -61,6 +60,7 @@ class Cell:
         self._cells = OrderedDict()
         self.training = False
         self.pynative = False
+        self._param_perfix = ''
         self._auto_prefix = auto_prefix
         self._scope = None
         self._phase = 'train'
@@ -71,8 +71,7 @@ class Cell:
         gc.collect()
         self._construct_inputs_num = 0
         self._construct_inputs_names = []
-        if _get_parallel_mode() in ["auto_parallel", "semi_auto_parallel"]:
-            self._get_construct_inputs_number_and_name()
+        self._auto_parallel_mode = False
         self._parallel_inputs_run = None
         if flags:
             self.add_flags(**flags)
@@ -84,6 +83,24 @@ class Cell:
     @property
     def cell_init_args(self):
         return self._cell_init_args
+
+    @property
+    def param_perfix(self):
+        """
+        Param perfix is the prfix of curent cell's direct child parameter.
+        """
+        return self._param_perfix
+
+    def update_cell_prefix(self):
+        """
+        Update the all child cells' self.param_prefix.
+
+        After invoked, can get all the cell's children's name perfix by '_param_perfix'.
+        """
+        cells = self.cells_and_names
+
+        for cell_name, cell in cells:
+            cell._param_perfix = cell_name
 
     @cell_init_args.setter
     def cell_init_args(self, value):
@@ -225,7 +242,6 @@ class Cell:
         Args:
             params (dict): The parameters dictionary used for init data graph.
         """
-
         if params is None:
             for key in self.parameters_dict():
                 tensor = self.parameters_dict()[key].data
@@ -255,7 +271,6 @@ class Cell:
         Args:
             inputs (Function or Cell): inputs of construct method.
         """
-
         parallel_inputs_run = []
         if len(inputs) > self._construct_inputs_num:
             raise ValueError('Len of inputs: {} is bigger than self._construct_inputs_num: {}.'.
@@ -298,9 +313,10 @@ class Cell:
         Returns:
             Object, the result of executing.
         """
-        _, compile_flag = _executor.compile(self, *inputs, phase=self.phase)
+        _, compile_flag = _executor.compile(self, *inputs, phase=self.phase,
+                                            auto_parallel_mode=self._auto_parallel_mode)
 
-        if _get_parallel_mode() in ["auto_parallel", "semi_auto_parallel"]:
+        if self._auto_parallel_mode:
             if inputs and isinstance(inputs[0], Tensor) and inputs[0].virtual_flag and (not compile_flag):
                 parallel_inputs_run = self._parallel_inputs_run
             else:
@@ -665,3 +681,15 @@ class Cell:
         """
         self.add_flags_recursive(broadcast_flag=mode)
         return self
+
+    def set_auto_parallel(self):
+        """
+        Set the cell to auto parallel mode.
+
+        Note:
+            If a cell needs to use auto parallel or semi auto parallel mode for training, evaluation or prediction,
+            this interface needs to be called for the cell.
+        """
+        self._auto_parallel_mode = True
+        self.add_flags(auto_parallel=True)
+        self._get_construct_inputs_number_and_name()

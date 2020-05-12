@@ -21,6 +21,7 @@ from mindspore._checkparam import check_bool, twice, check_int_positive, check_i
 from mindspore._extends import cell_attr_register
 from ..cell import Cell
 
+__all__ = ['Conv2d', 'Conv2dTranspose']
 
 class _Conv(Cell):
     """
@@ -358,6 +359,7 @@ class Conv2dTranspose(_Conv):
     def _deconv_output_length(self, input_length, filter_size, stride_size, dilation_size):
         """Calculate the width and height of output."""
         length = 0
+        filter_size = filter_size + (filter_size - 1) * (dilation_size - 1)
         if self.is_valid:
             if filter_size - stride_size > 0:
                 length = input_length * stride_size + filter_size - stride_size
@@ -366,8 +368,7 @@ class Conv2dTranspose(_Conv):
         elif self.is_same:
             length = input_length * stride_size
         elif self.is_pad:
-            length = input_length * stride_size - 2 * self.padding + filter_size + \
-                     (filter_size - 1) * (dilation_size - 1) - stride_size
+            length = input_length * stride_size - 2 * self.padding + filter_size - stride_size
 
         return length
 
