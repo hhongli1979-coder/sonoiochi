@@ -18,7 +18,7 @@ Metrics.
 Functions to measure the performance of the machine learning models
 on the evaluation dataset. It's used to choose the best model.
 """
-from .accuracy import Accuracy
+from .accuracy import Accuracy, DistAccuracy
 from .error import MAE, MSE
 from .metric import Metric
 from .precision import Precision
@@ -30,6 +30,7 @@ from .loss import Loss
 __all__ = [
     "names", "get_metric_fn",
     "Accuracy",
+    "DistAccuracy",
     "MAE", "MSE",
     "Metric",
     "Precision",
