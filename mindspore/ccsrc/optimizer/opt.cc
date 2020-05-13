@@ -125,7 +125,7 @@ bool SubstitutionList::ApplyTransform(const OptimizerPtr &optimizer, const AnfNo
     double ss = GetTime();
 #endif
     // check whether this node has been matched.
-    //if (node == nullptr || node->seen_ == seen || !all_nodes.contains(node)) {
+    // if (node == nullptr || node->seen_ == seen || !all_nodes.contains(node)) {
     if (node == nullptr || node->seen_ == seen || !isTraversable(node) || !all_nodes.contains(node)) {
       continue;
     }
