@@ -277,7 +277,7 @@ class Glow(nn.Cell):
         reduced_z = self.reduce_mean_1(z, 2)
         reduced_z = self.reduce_mean_2(reduced_z, 2)
         if self.enable_project_class:
-            y_logits = self.project_class(z)
+            y_logits = self.project_class(reduced_z)
         else:
             y_logits = y_onehot
         h = self.neg(objective)
