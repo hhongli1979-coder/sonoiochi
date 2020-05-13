@@ -73,7 +73,7 @@ class SummaryType(Enum):
         IMAGE (Number): Summary image enum.
         GRAPH (Number): Summary graph enum.
         HISTOGRAM (Number): Summary histogram enum.
-        INVALID (Number): Unknow type.
+        INVALID (Number): Unknown type.
     """
     SCALAR = 1      # Scalar summary
     TENSOR = 2      # Tensor summary
@@ -127,7 +127,7 @@ def package_graph_event(data):
     Args:
         data (Bytes): Graph bytes string.
 
-    Retruns:
+    Returns:
         Event, event log object.
     """
     graph_event = Event()
@@ -274,7 +274,7 @@ def _get_tensor_summary(tag: str, np_value, summary_tensor):
         np_value (Type): Summary data type.
         summary_tensor (Tensor): The tensor of summary.
 
-    Retruns:
+    Returns:
         Summary, return tensor summary content.
     """
     logger.debug("Set(%r) the tensor summary value", tag)
@@ -496,14 +496,14 @@ def _convert_image_format(np_tensor, input_format, out_format='HWC'):
 
 def _make_canvas_for_imgs(tensor, col_imgs=8):
     """
-    Expand the N, show imgs on a canvs.
+    Expand the N, show imgs on a canvas.
 
     Args:
         tensor (Tensor): The canvas value.
         col_imgs (Number): The image colume number. Default: 8.
 
     Returns:
-        Tensor, retrun canvas of image.
+        Tensor, return canvas of image.
     """
     # expand the N1HW to N3HW
     out_canvas = None

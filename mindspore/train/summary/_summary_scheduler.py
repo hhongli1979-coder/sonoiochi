@@ -162,7 +162,7 @@ class WorkerScheduler:
             step (Number): The number of step index.
             data (Object): The data of recode for summary.
 
-        Retruns:
+        Returns:
             bool, run successfully or not.
         """
         # save the data to global cache , convert the tensor to numpy
