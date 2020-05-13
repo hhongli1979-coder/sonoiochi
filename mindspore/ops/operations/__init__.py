@@ -49,7 +49,7 @@ from .math_ops import (Abs, ACos, AddN, AssignAdd, AssignSub, Atan2, BatchMatMul
                        Sin, Sqrt, Rsqrt,
                        Square, Sub, TensorAdd, Sign, Round)
 from .random_ops import (RandomChoiceWithMask)
-from .nn_ops import (LSTM, SGD, Adam, ApplyMomentum, BatchNorm,
+from .nn_ops import (LSTM, SGD, Adam, ApplyMomentum, BatchNorm, BNInfer,
                      BiasAdd, Conv2D,
                      DepthwiseConv2dNative,
                      DropoutDoMask, DropoutGrad, Dropout,
@@ -93,6 +93,7 @@ __all__ = [
     'MaxPoolWithArgmax',
     'FusedBatchNorm',
     'BatchNorm',
+    'BNInfer',
     'MaxPool',
     'TopK',
     'Adam',

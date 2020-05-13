@@ -93,6 +93,23 @@ class BatchNormGrad(PrimitiveWithInfer):
         return (x_type, scale_type, scale_type, reserve_1_type, reserve_2_type)
 
 
+class BNInferGrad(PrimitiveWithInfer):
+    """Performs grad of BNInfer operation."""
+
+    @prim_attr_register
+    def __init__(self, epsilon=1e-5):
+        self.epsilon = validator.check_value_type("epsilon", epsilon, [float], self.name)
+
+    def infer_shape(self, grads_shape, scale_shape, batch_variance_shape):
+        return grads_shape
+
+    def infer_dtype(self, grads_dtype, scale_dtype, batch_variance_dtype):
+        validator.check_tensor_type_same({"grads": grads_dtype}, [mstype.float32, mstype.float16], self.name)
+        args = {"scale": scale_dtype, "batch_variance": batch_variance_dtype}
+        validator.check_tensor_type_same(args, [mstype.float32], self.name)
+        return grads_dtype
+
+
 class BiasAddGrad(Primitive):
     """Computes gradients of BiasAdd."""
 
