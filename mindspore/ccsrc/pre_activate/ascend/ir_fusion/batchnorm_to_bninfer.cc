@@ -96,6 +96,7 @@ bool NeedFusion(const FuncGraphPtr &graph, const AnfNodePtr &node, CNodePtr *bat
 
   AnfNodePtr batchnorm_anf = tuple_getitem->input(kRealInputNodeIndexInTupleGetItem);
   MS_EXCEPTION_IF_NULL(batchnorm_anf);
+  MS_EXCEPTION_IF_NULL(batchnorm);
   *batchnorm = batchnorm_anf->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(*batchnorm);
   return CheckBatchNorm(graph, *batchnorm);
