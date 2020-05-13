@@ -1,0 +1,3 @@
+{
+  "tests/perf_test/test_resnet_train.py": true
+}

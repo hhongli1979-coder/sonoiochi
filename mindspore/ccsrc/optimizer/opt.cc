@@ -93,13 +93,14 @@ inline bool isTraversable(const AnfNodePtr &node) {
     return false;
   }
 
-  if (node->isa<CNode>()) {
+  if (node->isa<CNode>() || node->isa<Parameter>()) {
     return true;
   }
 
   if (IsValueNode<FuncGraph>(node) || IsValueNode<RefKey>(node)) {
     return true;
   }
+
   return false;
 }
 
@@ -120,11 +121,19 @@ bool SubstitutionList::ApplyTransform(const OptimizerPtr &optimizer, const AnfNo
     AnfNodePtr node = todo.front();
     todo.pop_front();
 
+#ifdef ENABLE_PROFILE
+    double ss = GetTime();
+#endif
     // check whether this node has been matched.
+    //if (node == nullptr || node->seen_ == seen || !all_nodes.contains(node)) {
     if (node == nullptr || node->seen_ == seen || !isTraversable(node) || !all_nodes.contains(node)) {
       continue;
     }
     node->seen_ = seen;
+
+#ifdef ENABLE_PROFILE
+    MsProfile::StatTime("seen.after", GetTime() - ss);
+#endif
 
     // select nodes that this transform can be applied.
     bool is_match = transform->predicate_(node);
