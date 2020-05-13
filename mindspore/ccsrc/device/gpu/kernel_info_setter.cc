@@ -186,8 +186,8 @@ void SetKernelInfo(const CNodePtr &kernel_node) {
     auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
 
     auto supported_type_lists = SupportedTypeList(kernel_node);
-    MS_LOG(EXCEPTION) << "Select GPU kernel op[" << kernel_name
-                      << "] fail! Incompatible data type!\nThe supported data types are " << supported_type_lists;
+    MS_EXCEPTION(TypeError) << "Select GPU kernel op[" << kernel_name
+                            << "] fail! Incompatible data type!\nThe supported data types are " << supported_type_lists;
   }
   builder->SetKernelType(kernel_type);
   builder->SetProcessor(kernel::Processor::CUDA);
