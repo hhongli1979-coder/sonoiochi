@@ -138,6 +138,89 @@ class FusedBatchNorm(nn.Cell):
                     self.moving_variance)
 
 
+class DataFusedBatchNorm(nn.Cell):
+    """Batch Normalization base class."""
+    def __init__(self,
+                 num_features,
+                 eps=1e-5,
+                 momentum=0.1,
+                 affine=True,
+                 gamma_init='ones',
+                 beta_init='zeros',
+                 moving_mean_init='zeros',
+                 moving_var_init='ones'):
+        super(DataFusedBatchNorm, self).__init__()
+        if num_features < 1:
+            raise ValueError("num_features must be at least 1")
+
+        if momentum < 0 or momentum > 1:
+            raise ValueError("momentum should be a number in range [0, 1], but got {}".format(momentum))
+
+        self.num_features = num_features
+        self.eps = eps
+        self.momentum = Tensor(1.0 - momentum, DT.float32)
+        self.gamma = Parameter(initializer(
+            gamma_init, num_features), name="gamma", requires_grad=affine)
+        self.beta = Parameter(initializer(
+            beta_init, num_features), name="beta", requires_grad=affine)
+        self.moving_mean = Parameter(initializer(
+            moving_mean_init, num_features), name="mean", requires_grad=False)
+        self.moving_variance = Parameter(initializer(
+            moving_var_init, num_features), name="variance", requires_grad=False)
+
+        self.bn_train = P.BatchNorm(is_training=True,
+                                    epsilon=self.eps)
+        self.bn_infer = P.BatchNorm(is_training=False,
+                                    epsilon=self.eps)
+        self.sub_mean = P.Sub()
+        self.sub_var = P.Sub()
+        self.mul_mean = P.Mul()
+        self.mul_var = P.Mul()
+        self.assign_sub_mean = P.AssignSub()
+        self.assign_sub_var = P.AssignSub()
+        self.sub_mean2 = P.Sub()
+        self.sub_var2 = P.Sub()
+
+
+    def _check_data_dim(self, x):
+        raise NotImplementedError
+
+    def construct(self, x):
+        if self.training:
+            y, batch_mean, batch_var, _, _ = \
+                self.bn_train(x,
+                              self.gamma,
+                              self.beta,
+                              None,
+                              None)
+
+            mean_sub = self.sub_mean(self.moving_mean, batch_mean)
+            temp_mean = self.mul_mean(mean_sub, self.momentum)
+            mean_sub2 = self.sub_var(self.moving_variance, batch_var)
+            temp_variance = self.mul_var(mean_sub2, self.momentum)
+            y = F.depend(y, self.assign_sub_mean(self.moving_mean, temp_mean))
+            y = F.depend(y, self.assign_sub_var(self.moving_variance, temp_variance))
+
+        else:
+            y = self.bn_infer(x,
+                              self.gamma,
+                              self.beta,
+                              self.moving_mean,
+                              self.moving_variance)[0]
+        return y
+
+    def extend_repr(self):
+        return 'num_features={}, eps={}, momentum={}, ' \
+               'beta={}, gamma={}, ' \
+               'moving_mean={}, moving_variance={} ' \
+            .format(self.num_features,
+                    self.eps,
+                    self.momentum,
+                    self.beta,
+                    self.gamma,
+                    self.moving_mean,
+                    self.moving_variance)
+
 
 class PReLU(nn.Cell):
     """
@@ -178,6 +261,44 @@ class PReLU(nn.Cell):
         return self.prelu(x, self.w)
 
 
+class DataPReLU(nn.Cell):
+    """
+    PReLU activation function.
+
+    Computes prelu value of a 4-dim tensor(NCHW).
+    PReLU: out = max(0, A) + min(0, wA)
+
+    Args:
+        channel: Integer. The dimensionality of w. Default: 1.
+        w: Float. The initial value of w. Default: 0.25.
+
+    Returns:
+        Tensor, has the same type as features.
+
+    Examples:
+        prelu = nn.PReLU(1, [np.float32(0.25)]) # or prelu = nn.PReLU(33, Tensor(np.random.rand(33), ms.float32)])
+        input_data = Tensor(np.random.rand(1, 33, 4, 4), ms.float32)
+        output = prelu.construct(input_data)
+    """
+    def __init__(self, channel=1, w=0.25):
+        super(DataPReLU, self).__init__()
+        if isinstance(w, (np.float32, float)):
+            tmp = np.empty((channel,), dtype=np.float32)
+            tmp.fill(w)
+            w = tmp
+        elif isinstance(w, (int, bool, complex, str)):
+            raise TypeError("w only support input type float32 and float")
+
+        if not isinstance(w, Tensor):
+            w = Tensor(w)
+        self.w = Parameter(initializer(w, [channel,]), name='a')
+        self.prelu = P.PReLU()
+        self.relu = P.ReLU()
+
+    def construct(self, x):
+        self.w = self.relu(self.w)
+        return self.prelu(x, self.w)
+
 class BNNet(nn.Cell):
     def __init__(self, strategy0, strategy1, strategy2):
         super(BNNet, self).__init__()
@@ -194,6 +315,21 @@ class BNNet(nn.Cell):
 def bn_net(strategy0, strategy1, strategy2):
     return BNNet(strategy0=strategy0, strategy1=strategy1, strategy2=strategy2)
 
+class DataBNNet(nn.Cell):
+    def __init__(self):
+        super(DataBNNet, self).__init__()
+        self.bn = DataFusedBatchNorm(512)
+        self.prelu = DataPReLU(512)
+
+
+    def construct(self, x):
+        x = self.bn(x)
+        x = self.prelu(x)
+        return x
+
+
+def data_bn_net():
+    return DataBNNet()
 
 def bn_common(parallel_mode, train_flag, strategy0=None, strategy1=None, strategy2=None, strategy_loss=None):
     context.set_context(mode=context.GRAPH_MODE)
@@ -206,7 +342,11 @@ def bn_common(parallel_mode, train_flag, strategy0=None, strategy1=None, strateg
     predict = Tensor(np.ones([32, 512]), dtype=ms.float32)
     label = Tensor(np.ones([32]), dtype=ms.int32)
     dataset = Dataset(predict, label, 2)
-    net = bn_net(strategy0, strategy1, strategy2)
+    net = None
+    if parallel_mode == ParallelMode.DATA_PARALLEL:
+        net = data_bn_net()
+    else:
+        net = bn_net(strategy0, strategy1, strategy2)
 
     loss = SoftmaxCrossEntropyWithLogits(is_grad=False, sparse=True)
     loss.softmax_cross_entropy.set_strategy(strategy_loss)

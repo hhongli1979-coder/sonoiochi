@@ -101,14 +101,12 @@ class _BatchNorm(Cell):
                                              momentum=self.momentum)
         self.bn_infer = P.BatchNorm(is_training=False, epsilon=self.eps)
 
-        data_parallel_strategy = ((1,), (1,))
-        data_parallel_strategy_one = ((1,), ())
-        self.sub_mean = P.Sub().set_strategy(data_parallel_strategy)
-        self.sub_var = P.Sub().set_strategy(data_parallel_strategy)
-        self.mul_mean = P.Mul().set_strategy(data_parallel_strategy_one)
-        self.mul_var = P.Mul().set_strategy(data_parallel_strategy_one)
-        self.assign_sub_mean = P.AssignSub().set_strategy(data_parallel_strategy)
-        self.assign_sub_var = P.AssignSub().set_strategy(data_parallel_strategy)
+        self.sub_mean = P.Sub()
+        self.sub_var = P.Sub()
+        self.mul_mean = P.Mul()
+        self.mul_var = P.Mul()
+        self.assign_sub_mean = P.AssignSub()
+        self.assign_sub_var = P.AssignSub()
 
     def _check_data_dim(self, x):
         raise NotImplementedError
