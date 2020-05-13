@@ -294,8 +294,10 @@ class ApplyMomentum(Composite):
         # self.use_nesterov = validator.check_type('use_nesterov', use_nesterov, [bool])
         # self.use_locking = validator.check_type('use_locking', use_locking, [bool])
         self.gradient_scale = validator.check_type('gradient_scale', gradient_scale, [float])
-        self.fake_output_assign = P.InplaceAssign()
-        self.fake_output_assign.add_prim_attr("fake_output", True)
+        self.fake_output_assign_1 = P.InplaceAssign()
+        self.fake_output_assign_1.add_prim_attr("fake_output", True)
+        self.fake_output_assign_2 = P.InplaceAssign()
+        self.fake_output_assign_2.add_prim_attr("fake_output", True)
 
     def construct(self, variable, accumulation, gradient):
         gradient = gradient * self.gradient_scale
@@ -308,9 +310,10 @@ class ApplyMomentum(Composite):
         # else:
         #     variable_inplace = variable - gradient * self.learning_rate - \
         #         accumulation_inplace * self.momentum * self.learning_rate
-        gradient = P.InplaceAssign()(accumulation, accumulation_inplace, gradient)
-        return self.fake_output_assign(variable, variable_inplace, gradient)
 
+        accumulation_inplace = self.fake_output_assign_1(accumulation, accumulation_inplace, accumulation_inplace)
+        variable_inplace = self.fake_output_assign_(variable, variable_inplace, variable_inplace)
+        return accumulation_inplace, variable_inplace
 class BiasAdd(Composite):
     def __init__(self):
         super(BiasAdd, self).__init__()

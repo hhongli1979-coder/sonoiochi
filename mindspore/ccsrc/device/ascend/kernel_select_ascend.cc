@@ -180,6 +180,7 @@ void UpdateCurMatchCounts(const kernel::KernelBuildInfo &kernel_build_info, cons
         continue;
       }
     }
+
     if (kernel_build_info.GetInputFormat(input_index) == AnfAlgo::GetPrevNodeOutputFormat(kernel_node, input_index)) {
       if (AnfAlgo::IsFeatureMapInput(kernel_node, input_index) &&
           kSpecialFormatSet.find(kernel_build_info.GetInputFormat(input_index)) != kSpecialFormatSet.end()) {
@@ -857,11 +858,13 @@ void SelectKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &func_grap
     SelectKernelInfo(node_list[i]->cast<CNodePtr>(), KernelType::AUTO_DIFF_KERNEL);
   }
 
+  // set fix_precision for kernel when the me prim has fix_precision attr
+  UpdateKernelInfo(node_list);
+
   auto output_index = kernel::GetOutputIndex(node_list, input_list, output_list);
   for (size_t i = 0; i < output_index.size(); ++i) {
     auto const &output = output_index[i];
     graph_output_format.push_back(AnfAlgo::GetOutputFormat(output.first, output.second));
-    graph_output_type.push_back(AnfAlgo::GetOutputDeviceDataType(output.first, output.second));
     TypeId output_type(kTypeUnknown);
     if (output.first->isa<CNode>()) {
       output_type = AnfAlgo::GetCNodeOutputPrecision(output.first, output.second);
@@ -869,6 +872,7 @@ void SelectKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &func_grap
     if (output_type == kTypeUnknown) {
       output_type = AnfAlgo::GetOutputDeviceDataType(output.first, output.second);
     }
+    graph_output_type.push_back(output_type);
   }
 
   kernel::KernelBuildInfo::KernelBuildInfoBuilder graph_info_builder;
@@ -883,9 +887,6 @@ void SelectKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &func_grap
   MS_EXCEPTION_IF_NULL(graph_selected_info);
   AnfAlgo::SetSelectKernelBuildInfo(graph_selected_info, kernel_node.get());
   SetTensorDeviceInfo(*graph_selected_info, kernel_node);
-
-  // set fix_precision for kernel when the me prim has fix_precision attr
-  UpdateKernelInfo(node_list);
 }
 
 void SelectKernelInfo(const CNodePtr &kernel_node, KernelType kernel_type) {
