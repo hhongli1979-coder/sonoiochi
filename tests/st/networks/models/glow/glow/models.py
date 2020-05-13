@@ -201,6 +201,9 @@ class Glow(nn.Cell):
         self.reverse = reverse
         H, W, C = hparams.Glow.image_shape
         self.reconstruct = hparams.Infer.reconstruct
+        self.params_y_condition = hparams.Glow.y_condition
+        self.params_learn_top = hparams.Glow.learn_top
+
         load_pretrained_model = hparams.Infer.load_ms_checkpoint or hparams.Infer.load_pt_checkpoint
         self.eps_std = hparams.Glow.eps_std
         self.flow = FlowNet(batch_size=hparams.Train.batch_size, image_shape=hparams.Glow.image_shape,
@@ -222,9 +225,11 @@ class Glow(nn.Cell):
         self.h = Tensor(np.zeros([self.batch_size, self.flow.output_shapes[-1][1] * 2,
                                       self.flow.output_shapes[-1][2], self.flow.output_shapes[-1][3]]).astype(np.float32))
         C = self.flow.output_shapes[-1][1]
-        self.param_learn_top = True
-        self.learn_top = modules.Conv2dZeros(C * 2, C * 2)
-        self.project_ycond = modules.LinearZeros(hparams.Glow.y_classes, 2 * C)
+
+        if self.params_learn_top:
+            self.learn_top = modules.Conv2dZeros(C * 2, C * 2)    
+        if self.params_y_condition:
+            self.project_ycond = modules.LinearZeros(hparams.Glow.y_classes, 2 * C)
         if hparams.Glow.enable_project_class:
             self.enable_project_class = True
             self.project_class = modules.LinearZeros(C, hparams.Glow.y_classes)
@@ -253,10 +258,13 @@ class Glow(nn.Cell):
         self.mul = P.Mul()
 
     def prior(self, y_onehot):
-        h = self.learn_top(self.h)
-        yp = self.project_ycond(y_onehot)
-        yp = self.reshape(yp, (self.B, self.C, 1, 1))
-        h = self.add(h, yp)
+        h = self.h
+        if self.params_learn_top is True:
+            h = self.learn_top(self.h)
+        if self.params_y_condition is True:
+            yp = self.project_ycond(y_onehot)
+            yp = self.reshape(yp, (self.B, self.C, 1, 1))
+            h = self.add(h, yp)
         h1 = self.slice_h1(h)
         h2 = self.slice_h2(h)
         return h1, h2
@@ -309,8 +317,11 @@ class GlowLoss(nn.Cell):
     def construct(self, nll, y_logits, y_onehot):
         loss_generative = self.reduce_mean_1(nll, (1, 2, 3))
         loss_generative = self.reduce_mean_2(loss_generative, (0))
-        loss_classes = self.softmax_crossentropy_with_logits(y_logits, y_onehot)
-        loss_classes = self.reduce_mean_2(loss_classes, (0))
-        h = self.mul(loss_classes, self.weight_y)
-        loss = self.add(loss_generative, h)
-        return loss
+        if self.y_condition is True:
+            loss_classes = self.softmax_crossentropy_with_logits(y_logits, y_onehot)
+            loss_classes = self.reduce_mean_2(loss_classes, (0))
+            h = self.mul(loss_classes, self.weight_y)
+            loss = self.add(loss_generative, h)
+            return loss
+        else:
+            return loss_generative
