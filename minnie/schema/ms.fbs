@@ -187,6 +187,7 @@ enum NodeType: int {
 table NodeDef {
     name: string;
     fmkType: FmkType;
+    nodeType: NodeType;
     attr: OpT;
     inputIndex: [uint];
     outputIndex: [uint];
@@ -198,7 +199,7 @@ table GraphDef {
     name: string;
     inputIndex: [uint];
     outputIndex: [uint];
-    nodes: [OpDef];
+    nodes: [NodeDef];
 }
 
 root_type GraphDef;
