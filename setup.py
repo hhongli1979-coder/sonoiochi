@@ -17,12 +17,13 @@
 """setup package."""
 import os
 import stat
+import platform
 
 from setuptools import setup, find_packages
 from setuptools.command.egg_info import egg_info
 from setuptools.command.build_py import build_py
 
-version = '0.1.0'
+version = '0.2.0'
 
 backend_policy = os.getenv('BACKEND_POLICY')
 commit_id = os.getenv('COMMIT_ID').replace("\n", "")
@@ -97,6 +98,8 @@ required_package = [
 package_data = {
     '': [
         '*.so*',
+        '*.pyd',
+        '*.dll',
         'lib/*.so*',
         'lib/*.a',
         '.commit_id',
@@ -111,6 +114,9 @@ def update_permissions(path):
     Args:
         path (str): Target directory path.
     """
+    if platform.system() == "Windows":
+        return
+
     for dirpath, dirnames, filenames in os.walk(path):
         for dirname in dirnames:
             dir_fullpath = os.path.join(dirpath, dirname)
@@ -137,7 +143,7 @@ class BuildPy(build_py):
         super().run()
         mindspore_dir = os.path.join(pkg_dir, 'build', 'lib', 'mindspore')
         update_permissions(mindspore_dir)
-        mindspore_dir = os.path.join(pkg_dir, 'build', 'lib', 'akg')
+        mindspore_dir = os.path.join(pkg_dir, 'build', 'lib', '_akg')
         update_permissions(mindspore_dir)
 
 

@@ -60,7 +60,7 @@ bool CompositeReuse::DoReplace(const FuncGraphManagerPtr manager) {
     if (composite_ops.find(key) != composite_ops.end()) {
       if (find(composite_ops[key].begin(), composite_ops[key].end(), fg) == composite_ops[key].end()) {
         FuncGraphPtr new_fg = nullptr;
-        for (auto &cfg: composite_ops[key]) {
+        for (auto &cfg : composite_ops[key]) {
           // If two graphs have different size then continue
           auto fg_topos = TopoSort(fg->get_return());
           auto cfg_topos = TopoSort(cfg->get_return());
@@ -118,9 +118,9 @@ bool CompositeReuse::DoReplace(const FuncGraphManagerPtr manager) {
 
         if (new_fg) {
           // Replace current fg with existing fg
-          auto users = fg->func_graph_user_cnodes();
-           for (auto &iter : users) {
-            auto cnode = iter.first->cast<CNodePtr>();
+          auto users = fg->func_graph_cnodes_index();
+          for (auto &iter : users) {
+            auto cnode = iter.first->first->cast<CNodePtr>();
             auto new_input = cnode->inputs();
             auto main_graph = cnode->func_graph();
             MS_EXCEPTION_IF_NULL(main_graph);
@@ -130,7 +130,7 @@ bool CompositeReuse::DoReplace(const FuncGraphManagerPtr manager) {
               new_input[0] = NewValueNode(new_fg);
             }
             auto new_cnode = main_graph->NewCNode(new_input);
-            manager->Replace(iter.first, new_cnode);
+            manager->Replace(iter.first->first, new_cnode);
             changed = true;
           }
 
@@ -147,13 +147,12 @@ bool CompositeReuse::DoReplace(const FuncGraphManagerPtr manager) {
   return changed;
 }
 
-bool CompositeReuse::ReuseComposite(const FuncGraphPtr root, const FuncGraphManagerPtr manager){
+bool CompositeReuse::ReuseComposite(const FuncGraphPtr root, const FuncGraphManagerPtr manager) {
   MS_EXCEPTION_IF_NULL(manager);
   manager->AddFuncGraph(root);
 
   return DoReplace(manager);
 }
 
-}
-}
-
+}  // namespace opt
+}  // namespace mindspore

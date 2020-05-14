@@ -40,24 +40,25 @@ using SymbolicKeyTypePtr = std::shared_ptr<SymbolicKeyType>;
 namespace {
 class DeepFirstSearcher : public AnfVisitor {
  public:
-  explicit DeepFirstSearcher(const IncludeFunc& include) : include_(include) {}
+  explicit DeepFirstSearcher(const IncludeFunc &include) : include_(include) {}
   ~DeepFirstSearcher() override = default;
 
-  std::vector<AnfNodePtr> Search(const AnfNodePtr& root) {
+  std::vector<AnfNodePtr> Search(const AnfNodePtr &root) {
     if (root == nullptr) {
       return res_;
     }
+    seen_ = NewSeenGeneration();
     Visit(root);
     return res_;
   }
 
-  void Visit(const AnfNodePtr& node) override {
+  void Visit(const AnfNodePtr &node) override {
     MS_EXCEPTION_IF_NULL(node);
-    if (seen_.count(node) != 0) {
+    if (node->seen_ == seen_) {
       return;
     }
 
-    (void)seen_.insert(node);
+    node->seen_ = seen_;
 
     auto incl = include_(node);
     if (incl == EXCLUDE) {
@@ -71,17 +72,17 @@ class DeepFirstSearcher : public AnfVisitor {
   }
 
  private:
+  size_t seen_{0};
   IncludeFunc include_;
   std::vector<AnfNodePtr> res_{};
-  std::set<AnfNodePtr> seen_{};
 };
 
 class DeepScopedGraphSearcher : public DeepFirstSearcher {
  public:
-  explicit DeepScopedGraphSearcher(const IncludeFunc& include) : DeepFirstSearcher(include) {}
+  explicit DeepScopedGraphSearcher(const IncludeFunc &include) : DeepFirstSearcher(include) {}
   ~DeepScopedGraphSearcher() override = default;
 
-  void Visit(const CNodePtr& cnode) override {
+  void Visit(const CNodePtr &cnode) override {
     if (cnode->func_graph() == nullptr) {
       return;
     }
@@ -91,13 +92,13 @@ class DeepScopedGraphSearcher : public DeepFirstSearcher {
       DeepFirstSearcher::Visit(ret);
     }
 
-    auto& inputs = cnode->inputs();
+    auto &inputs = cnode->inputs();
     for (auto iter = inputs.rbegin(); iter != inputs.rend(); ++iter) {
       DeepFirstSearcher::Visit(*iter);
     }
   }
 
-  void Visit(const ValueNodePtr& vnode) override {
+  void Visit(const ValueNodePtr &vnode) override {
     if (!IsValueNode<FuncGraph>(vnode)) {
       return;
     }
@@ -109,7 +110,7 @@ class DeepScopedGraphSearcher : public DeepFirstSearcher {
     }
   }
 
-  void Visit(const ParameterPtr& param) override {
+  void Visit(const ParameterPtr &param) override {
     if (param->func_graph() == nullptr) {
       return;
     }
@@ -123,17 +124,17 @@ class DeepScopedGraphSearcher : public DeepFirstSearcher {
 
 class DeepUsedGraphSearcher : public DeepFirstSearcher {
  public:
-  explicit DeepUsedGraphSearcher(const IncludeFunc& include) : DeepFirstSearcher(include) {}
+  explicit DeepUsedGraphSearcher(const IncludeFunc &include) : DeepFirstSearcher(include) {}
   ~DeepUsedGraphSearcher() override = default;
 
-  void Visit(const CNodePtr& cnode) override {
-    auto& inputs = cnode->inputs();
+  void Visit(const CNodePtr &cnode) override {
+    auto &inputs = cnode->inputs();
     for (auto iter = inputs.rbegin(); iter != inputs.rend(); ++iter) {
       DeepFirstSearcher::Visit(*iter);
     }
   }
 
-  void Visit(const ValueNodePtr& vnode) override {
+  void Visit(const ValueNodePtr &vnode) override {
     if (!IsValueNode<FuncGraph>(vnode)) {
       return;
     }
@@ -148,64 +149,64 @@ class DeepUsedGraphSearcher : public DeepFirstSearcher {
 
 class DeepLinkedGraphSearcher : public DeepFirstSearcher {
  public:
-  explicit DeepLinkedGraphSearcher(const IncludeFunc& include) : DeepFirstSearcher(include) {}
+  explicit DeepLinkedGraphSearcher(const IncludeFunc &include) : DeepFirstSearcher(include) {}
   ~DeepLinkedGraphSearcher() override = default;
 
-  void Visit(const CNodePtr& cnode) override {
-    auto& inputs = cnode->inputs();
+  void Visit(const CNodePtr &cnode) override {
+    auto &inputs = cnode->inputs();
     for (auto iter = inputs.rbegin(); iter != inputs.rend(); ++iter) {
       DeepFirstSearcher::Visit(*iter);
     }
   }
 
-  void Visit(const ValueNodePtr&) override {}
+  void Visit(const ValueNodePtr &) override {}
 };
 
 class DeepUsersSearcher : public DeepFirstSearcher {
  public:
-  explicit DeepUsersSearcher(const IncludeFunc& include, const FuncGraphManagerPtr& mng)
+  explicit DeepUsersSearcher(const IncludeFunc &include, const FuncGraphManagerPtr &mng)
       : DeepFirstSearcher(include), mng_(mng) {}
   ~DeepUsersSearcher() override = default;
 
-  void Visit(const CNodePtr& cnode) override {
-    auto& users = mng_->node_users()[cnode];
+  void Visit(const CNodePtr &cnode) override {
+    auto &users = mng_->node_users()[cnode];
     for (auto iter = users.begin(); iter != users.end(); ++iter) {
       DeepFirstSearcher::Visit(iter->first);
     }
   }
-  void Visit(const ValueNodePtr&) override {}
+  void Visit(const ValueNodePtr &) override {}
 
  private:
   FuncGraphManagerPtr mng_;
 };
 }  // namespace
 
-std::vector<AnfNodePtr> DeepScopedGraphSearch(const AnfNodePtr& root, const IncludeFunc& include) {
+std::vector<AnfNodePtr> DeepScopedGraphSearch(const AnfNodePtr &root, const IncludeFunc &include) {
   return DeepScopedGraphSearcher(include).Search(root);
 }
 
-std::vector<AnfNodePtr> DeepUsedGraphSearch(const AnfNodePtr& root, const IncludeFunc& include) {
+std::vector<AnfNodePtr> DeepUsedGraphSearch(const AnfNodePtr &root, const IncludeFunc &include) {
   return DeepUsedGraphSearcher(include).Search(root);
 }
 
-std::vector<AnfNodePtr> DeepLinkedGraphSearch(const AnfNodePtr& root, const IncludeFunc& include) {
+std::vector<AnfNodePtr> DeepLinkedGraphSearch(const AnfNodePtr &root, const IncludeFunc &include) {
   return DeepLinkedGraphSearcher(include).Search(root);
 }
 
-std::vector<AnfNodePtr> DeepUsersSearch(const AnfNodePtr& root, const IncludeFunc& include,
-                                        const FuncGraphManagerPtr& mng) {
+std::vector<AnfNodePtr> DeepUsersSearch(const AnfNodePtr &root, const IncludeFunc &include,
+                                        const FuncGraphManagerPtr &mng) {
   return DeepUsersSearcher(include, mng).Search(root);
 }
 
-std::vector<AnfNodePtr> TopoSort(const AnfNodePtr& root, const SuccFunc& succ, const IncludeFunc& include) {
-  std::unordered_set<AnfNodePtr> done;
+std::vector<AnfNodePtr> TopoSort(const AnfNodePtr &root, const SuccFunc &succ, const IncludeFunc &include) {
+  size_t seen = NewSeenGeneration();
   std::list<AnfNodePtr> todo(1, root);
   std::unordered_map<AnfNodePtr, size_t> rank;
   std::vector<AnfNodePtr> res;
 
   while (!todo.empty()) {
     AnfNodePtr node = todo.back();
-    if (done.find(node) != done.end()) {
+    if (node == nullptr || node->seen_ == seen) {
       todo.pop_back();
       continue;
     }
@@ -218,7 +219,7 @@ std::vector<AnfNodePtr> TopoSort(const AnfNodePtr& root, const SuccFunc& succ, c
     if (incl == FOLLOW) {
       auto succs = succ(node);
       for (const auto i : succs) {
-        if ((done.find(i) == done.end())
+        if ((i != nullptr && i->seen_ != seen)
             // Handle the case for 2 subgraphs calls each other.
             // If the ValueNodeGraph's return is already in the todo list, do not follow it.
             && !((std::find(todo.begin(), todo.end(), i) != todo.end()) && (i->func_graph() != nullptr) &&
@@ -230,7 +231,7 @@ std::vector<AnfNodePtr> TopoSort(const AnfNodePtr& root, const SuccFunc& succ, c
     } else if (incl == NOFOLLOW) {
       // do nothing
     } else if (incl == EXCLUDE) {
-      (void)done.insert(node);
+      node->seen_ = seen;
       todo.pop_back();
       continue;
     } else {
@@ -239,14 +240,14 @@ std::vector<AnfNodePtr> TopoSort(const AnfNodePtr& root, const SuccFunc& succ, c
     if (cont) {
       continue;
     }
-    (void)done.insert(node);
+    node->seen_ = seen;
     res.push_back(node);
     todo.pop_back();
   }
   return res;
 }
 
-std::vector<AnfNodePtr> SuccDeeper(const AnfNodePtr& node) {
+std::vector<AnfNodePtr> SuccDeeper(const AnfNodePtr &node) {
   std::vector<AnfNodePtr> vecs;
   if (node == nullptr) {
     return vecs;
@@ -261,7 +262,7 @@ std::vector<AnfNodePtr> SuccDeeper(const AnfNodePtr& node) {
     return vecs;
   } else if (node->func_graph() != nullptr) {
     if (node->isa<CNode>()) {
-      auto& inputs = node->cast<CNodePtr>()->inputs();
+      auto &inputs = node->cast<CNodePtr>()->inputs();
       (void)vecs.insert(vecs.end(), inputs.begin(), inputs.end());
     }
     auto graph = node->func_graph();
@@ -274,7 +275,7 @@ std::vector<AnfNodePtr> SuccDeeper(const AnfNodePtr& node) {
   return vecs;
 }
 
-std::vector<AnfNodePtr> SuccDeeperSimple(const AnfNodePtr& node) {
+std::vector<AnfNodePtr> SuccDeeperSimple(const AnfNodePtr &node) {
   std::vector<AnfNodePtr> vecs;
   if (node == nullptr) {
     return vecs;
@@ -289,39 +290,39 @@ std::vector<AnfNodePtr> SuccDeeperSimple(const AnfNodePtr& node) {
     return vecs;
   } else {
     if (node->isa<CNode>()) {
-      auto& inputs = node->cast<CNodePtr>()->inputs();
+      auto &inputs = node->cast<CNodePtr>()->inputs();
       (void)vecs.insert(vecs.end(), inputs.begin(), inputs.end());
     }
     return vecs;
   }
 }
 
-std::vector<AnfNodePtr> SuccIncoming(const AnfNodePtr& node) {
+std::vector<AnfNodePtr> SuccIncoming(const AnfNodePtr &node) {
   std::vector<AnfNodePtr> vecs;
   if (node == nullptr) {
     return vecs;
   }
 
   if (node->isa<CNode>()) {
-    auto& inputs = node->cast<CNodePtr>()->inputs();
+    auto &inputs = node->cast<CNodePtr>()->inputs();
     (void)vecs.insert(vecs.end(), inputs.begin(), inputs.end());
   }
   return vecs;
 }
 
-std::vector<AnfNodePtr> SuccIncludeFV(const FuncGraphPtr& fg, const AnfNodePtr& node) {
+std::vector<AnfNodePtr> SuccIncludeFV(const FuncGraphPtr &fg, const AnfNodePtr &node) {
   std::vector<AnfNodePtr> vecs;
   if (node == nullptr) {
     return vecs;
   }
   if (node->isa<CNode>()) {
     auto cnode = node->cast<CNodePtr>();
-    auto& inputs = cnode->inputs();
+    auto &inputs = cnode->inputs();
     // Check if free variables used.
-    for (const auto& input : inputs) {
+    for (const auto &input : inputs) {
       auto input_fg = GetValueNode<FuncGraphPtr>(input);
       if (input_fg) {
-        for (auto& fv : input_fg->free_variables_nodes()) {
+        for (auto &fv : input_fg->free_variables_nodes()) {
           if (fv->func_graph() == fg && fg->nodes().contains(fv)) {
             vecs.push_back(fv);
           }
@@ -333,9 +334,9 @@ std::vector<AnfNodePtr> SuccIncludeFV(const FuncGraphPtr& fg, const AnfNodePtr& 
   return vecs;
 }
 
-IncludeType AlwaysInclude(const AnfNodePtr&) { return FOLLOW; }
+IncludeType AlwaysInclude(const AnfNodePtr &) { return FOLLOW; }
 
-IncludeType IncludeBelongGraph(const FuncGraphPtr& fg, const AnfNodePtr& node) {
+IncludeType IncludeBelongGraph(const FuncGraphPtr &fg, const AnfNodePtr &node) {
   if (node->func_graph() == fg) {
     return FOLLOW;
   } else {
@@ -343,12 +344,12 @@ IncludeType IncludeBelongGraph(const FuncGraphPtr& fg, const AnfNodePtr& node) {
   }
 }
 
-FuncGraphIndex::FuncGraphIndex(const FuncGraphPtr& fg, const SearchFunc& search, const IncludeFunc& include) {
+FuncGraphIndex::FuncGraphIndex(const FuncGraphPtr &fg, const SearchFunc &search, const IncludeFunc &include) {
   MS_EXCEPTION_IF_NULL(fg);
   Acquire(fg);
 
   auto vec = search(fg->get_return(), include);
-  for (auto& node : vec) {
+  for (auto &node : vec) {
     MS_EXCEPTION_IF_NULL(node);
     Acquire(node);
     if (node->func_graph() != nullptr) {
@@ -357,7 +358,7 @@ FuncGraphIndex::FuncGraphIndex(const FuncGraphPtr& fg, const SearchFunc& search,
   }
 }
 
-std::set<FuncGraphPtr> FuncGraphIndex::GetFuncGraphs(const std::string& key) {
+std::set<FuncGraphPtr> FuncGraphIndex::GetFuncGraphs(const std::string &key) {
   std::set<FuncGraphPtr> func_graphs;
   if (index_func_graph_.find(key) != index_func_graph_.end()) {
     func_graphs = index_func_graph_[key];
@@ -365,7 +366,7 @@ std::set<FuncGraphPtr> FuncGraphIndex::GetFuncGraphs(const std::string& key) {
   return func_graphs;
 }
 
-std::set<AnfNodePtr> FuncGraphIndex::GetNodes(const std::string& key) {
+std::set<AnfNodePtr> FuncGraphIndex::GetNodes(const std::string &key) {
   if (index_node_.find(key) != index_node_.end()) {
     return index_node_[key];
   }
@@ -373,7 +374,7 @@ std::set<AnfNodePtr> FuncGraphIndex::GetNodes(const std::string& key) {
   return std::set<AnfNodePtr>();
 }
 
-FuncGraphPtr FuncGraphIndex::GetFirstFuncGraph(const std::string& key) {
+FuncGraphPtr FuncGraphIndex::GetFirstFuncGraph(const std::string &key) {
   if (GetFuncGraphs(key).empty()) {
     return nullptr;
   }
@@ -382,7 +383,7 @@ FuncGraphPtr FuncGraphIndex::GetFirstFuncGraph(const std::string& key) {
   return fg;
 }
 
-AnfNodePtr FuncGraphIndex::GetFirstNode(const std::string& key) {
+AnfNodePtr FuncGraphIndex::GetFirstNode(const std::string &key) {
   if (GetNodes(key).empty()) {
     return nullptr;
   }
@@ -391,14 +392,14 @@ AnfNodePtr FuncGraphIndex::GetFirstNode(const std::string& key) {
   return node;
 }
 
-void FuncGraphIndex::Acquire(const FuncGraphPtr& key) {
+void FuncGraphIndex::Acquire(const FuncGraphPtr &key) {
   std::string name = label_manage::Label(key->debug_info());
   if (!name.empty()) {
     (void)index_func_graph_[name].insert(key);
   }
 }
 
-void FuncGraphIndex::Acquire(const AnfNodePtr& key) {
+void FuncGraphIndex::Acquire(const AnfNodePtr &key) {
   std::string name = label_manage::Label(key->debug_info());
   if (!name.empty()) {
     (void)index_node_[name].insert(key);
@@ -406,8 +407,8 @@ void FuncGraphIndex::Acquire(const AnfNodePtr& key) {
 }
 
 // Isomorphism
-static bool SameNodeShallow(const AnfNodePtr& node1, const AnfNodePtr& node2, FuncGraphPairMapEquiv* equiv_func_graph,
-                            NodeMapEquiv* const equiv_node) {
+static bool SameNodeShallow(const AnfNodePtr &node1, const AnfNodePtr &node2, FuncGraphPairMapEquiv *equiv_func_graph,
+                            NodeMapEquiv *const equiv_node) {
   if (equiv_node == nullptr) {
     MS_LOG(ERROR) << "Invalid equiv_node";
     return false;
@@ -443,13 +444,13 @@ static bool SameNodeShallow(const AnfNodePtr& node1, const AnfNodePtr& node2, Fu
   return false;
 }
 
-static bool SameNode(const AnfNodePtr& node1, const AnfNodePtr& node2, FuncGraphPairMapEquiv* equiv_func_graph,
-                     NodeMapEquiv* const equiv_node) {
+static bool SameNode(const AnfNodePtr &node1, const AnfNodePtr &node2, FuncGraphPairMapEquiv *equiv_func_graph,
+                     NodeMapEquiv *const equiv_node) {
   MS_EXCEPTION_IF_NULL(node1);
   MS_EXCEPTION_IF_NULL(node2);
   if (node1->isa<CNode>() && node2->isa<CNode>()) {
-    auto& inputs1 = node1->cast<CNodePtr>()->inputs();
-    auto& inputs2 = node2->cast<CNodePtr>()->inputs();
+    auto &inputs1 = node1->cast<CNodePtr>()->inputs();
+    auto &inputs2 = node2->cast<CNodePtr>()->inputs();
     for (std::size_t i = 0; i < inputs1.size(); ++i) {
       if (!SameNodeShallow(inputs1[i], inputs2[i], equiv_func_graph, equiv_node)) {
         return false;
@@ -460,8 +461,8 @@ static bool SameNode(const AnfNodePtr& node1, const AnfNodePtr& node2, FuncGraph
   return SameNodeShallow(node1, node2, equiv_func_graph, equiv_node);
 }
 
-static bool SameSubgraph(AnfNodePtr root1, AnfNodePtr root2, FuncGraphPairMapEquiv* equiv_func_graph,
-                         NodeMapEquiv* const equiv_node) {
+static bool SameSubgraph(AnfNodePtr root1, AnfNodePtr root2, FuncGraphPairMapEquiv *equiv_func_graph,
+                         NodeMapEquiv *const equiv_node) {
   std::unordered_set<AnfNodePtr> done;
   std::stack<std::pair<AnfNodePtr, AnfNodePtr>> todo;
 
@@ -503,8 +504,8 @@ static bool SameSubgraph(AnfNodePtr root1, AnfNodePtr root2, FuncGraphPairMapEqu
   return true;
 }
 
-bool Isomorphic(FuncGraphPtr fg1, FuncGraphPtr fg2, FuncGraphPairMapEquiv* equiv_func_graph,
-                NodeMapEquiv* const equiv_node) {
+bool Isomorphic(FuncGraphPtr fg1, FuncGraphPtr fg2, FuncGraphPairMapEquiv *equiv_func_graph,
+                NodeMapEquiv *const equiv_node) {
   auto fg1_fg2 = std::make_pair(fg1, fg2);
   if (equiv_func_graph == nullptr) {
     MS_LOG(ERROR) << "equiv_func_graph not init";
@@ -535,7 +536,7 @@ bool Isomorphic(FuncGraphPtr fg1, FuncGraphPtr fg2, FuncGraphPairMapEquiv* equiv
   return false;
 }
 
-tensor::TensorPtr ScalarToTensor(const ScalarPtr& scalar) {
+tensor::TensorPtr ScalarToTensor(const ScalarPtr &scalar) {
   if (scalar == nullptr) {
     MS_EXCEPTION(ArgumentError) << "Nullptr Error!";
   }

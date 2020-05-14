@@ -15,6 +15,7 @@
  */
 #include "dataset/engine/datasetops/zip_op.h"
 #include <utility>
+#include <iomanip>
 #include "dataset/core/constants.h"
 #include "dataset/engine/data_buffer.h"
 #include "dataset/engine/db_connector.h"
@@ -91,9 +92,8 @@ Status ZipOp::operator()() {
       if (!curr_table->empty()) {
         std::unique_ptr<DataBuffer> curr_buffer = std::make_unique<DataBuffer>(buffer_id_, DataBuffer::kDeBFlagNone);
         curr_buffer->set_tensor_table(std::move(curr_table));
-        curr_buffer->set_column_name_map(col_name_id_map_);
         MS_LOG(DEBUG) << "Zip operator finished one buffer, pushing, rows " << curr_buffer->NumRows() << ", cols "
-                      << curr_buffer->NumCols() << ", map " << col_name_id_map_.size() << ".";
+                      << curr_buffer->NumCols() << ", map " << column_name_id_map_.size() << ".";
         RETURN_IF_NOT_OK(out_connector_->Add(0, std::move(curr_buffer)));
         buffer_id_++;
       }
@@ -140,20 +140,20 @@ Status ZipOp::prepare(TensorQTable *const table) {
 
   // At this point we have at least 1 row produced, so all child iterators have their column names such that we
   // can produce our column name map now.
-  col_name_id_map_ = {};
+  column_name_id_map_ = {};
   for (int32_t i = 0; i < children_num_; ++i) {
     // Initializing col_name_id_map_ from the first data buffer.
-    const std::unordered_map<std::string, int32_t> col_name_id_map = child_iterators_[i]->col_name_id_map();
-    int32_t colsCurrent = col_name_id_map_.size();
+    const std::unordered_map<std::string, int32_t> col_name_id_map = child_iterators_[i]->GetColumnNameMap();
+    int32_t colsCurrent = column_name_id_map_.size();
     // the update code below shouldn't do anything bad if the column name already exists.
     for (const auto &pair : col_name_id_map) {
       std::string name = pair.first;
       int32_t old_id = pair.second;
       // check if name already exists in column name descriptor
-      if (col_name_id_map_.count(name) == 1) {
+      if (column_name_id_map_.count(name) == 1) {
         RETURN_STATUS_UNEXPECTED("key already exists when zipping datasets");
       }
-      col_name_id_map_[name] = old_id + colsCurrent;
+      column_name_id_map_[name] = old_id + colsCurrent;
     }
   }
   return Status::OK();
@@ -224,10 +224,19 @@ Status ZipOp::drainPipeline() {
 // A function that prints info about the Operator
 void ZipOp::Print(std::ostream &out,      // In: The output stream to print to
                   bool show_all) const {  // In: T/F if it should print everything
-  // Call base class printer first
-  PipelineOp::Print(out, show_all);
-  out << "\nZipOp:\n"
-      << "\nDatasets: " << children_num_ << "\n\n";
+  // Always show the id and name as first line regardless if this is summary or detailed print
+  out << "(" << std::setw(2) << operator_id_ << ") <ZipOp>:";
+  if (!show_all) {
+    // Call the super class for displaying any common 1-liner info
+    PipelineOp::Print(out, show_all);
+    // Then show any custom derived-internal 1-liner info for this op
+    out << "\n";
+  } else {
+    // Call the super class for displaying any common detailed info
+    PipelineOp::Print(out, show_all);
+    // Then show any custom derived-internal stuff
+    out << "\nDatasets: " << children_num_ << "\n\n";
+  }
 }
 
 // overwrite function and handle eof

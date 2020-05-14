@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "dataset/engine/datasetops/rename_op.h"
-
+#include <iomanip>
 #include <vector>
 #include <utility>
 #include <unordered_map>
@@ -51,12 +51,7 @@ Status RenameOp::Builder::Build(std::shared_ptr<RenameOp> *ptr) {
 //  constructor
 RenameOp::RenameOp(const std::vector<std::string> &in_col_names, const std::vector<std::string> &out_col_names,
                    int32_t op_connector_size)
-    : PipelineOp(op_connector_size), in_columns_(in_col_names), out_columns_(out_col_names) {
-  // check input & output sizes
-  if (in_columns_.size() != out_columns_.size()) {
-    MS_LOG(ERROR) << "Rename operator number of in columns != number of out columns.";
-  }
-}
+    : PipelineOp(op_connector_size), in_columns_(in_col_names), out_columns_(out_col_names) {}
 
 // destructor
 RenameOp::~RenameOp() {}
@@ -72,10 +67,15 @@ Status RenameOp::operator()() {
     // if 1st eoe or eof, pass it on then return
     RETURN_STATUS_UNEXPECTED(err_msg);
   }
+
+  // First, populate the column map from the input child.
+  // This will not be the final map for output from this op.
+  RETURN_IF_NOT_OK(DatasetOp::AssignColMapFromChild());
+  // core rename functionality only needs to happen once, to identify the new column names/indexes
+  RETURN_IF_NOT_OK(RenameColumns());
+
   while (curr_buffer->eof() == false) {
     while (curr_buffer->eoe() == false) {
-      // core rename functionality
-      RETURN_IF_NOT_OK(RenameBuffer(&curr_buffer));
       // push the renamed input buffer
       MS_LOG(DEBUG) << "Rename operator pushing next buffer.";
       RETURN_IF_NOT_OK(out_connector_->Add(0, std::move(curr_buffer)));
@@ -94,17 +94,16 @@ Status RenameOp::operator()() {
   return Status::OK();
 }
 
-// renames buffer
-Status RenameOp::RenameBuffer(std::unique_ptr<DataBuffer> *input_buffer) {
+// renames the columns
+Status RenameOp::RenameColumns() {
   // iterate over my index in input vector, find the corresponding position
-  const std::unordered_map<std::string, int32_t> col_name_id_map = (*input_buffer)->column_name_map();
   std::unordered_map<std::string, int32_t> new_col_name_id_map = {};
   // parameter for input check
   size_t found = 0;
 
   // iterate over all the pairs and if there is a name match with rename, rename the column and add it to new map
   // by doing it this way we recreate a new ColNameIdMap and allow for switching
-  for (const auto &pair : col_name_id_map) {
+  for (const auto &pair : column_name_id_map_) {
     std::string name = pair.first;
     int32_t id = pair.second;
     // find name
@@ -131,18 +130,34 @@ Status RenameOp::RenameBuffer(std::unique_ptr<DataBuffer> *input_buffer) {
     std::string err_msg = "Renamed column doesn't exist in dataset";
     RETURN_STATUS_UNEXPECTED(err_msg);
   }
-  (*input_buffer)->set_column_name_map(new_col_name_id_map);
+
+  // Now, overwrite our column map with the new renamed columns/id's
+  column_name_id_map_ = new_col_name_id_map;
   return Status::OK();
 }
 
 // prints rename
 void RenameOp::Print(std::ostream &out,      // In: The output stream to print to
                      bool show_all) const {  // In: T/F if it should print everything
-  // Call base class printer first
-  PipelineOp::Print(out, show_all);
-  out << "\nRenameOp:\n";
-  for (size_t i = 0; i < in_columns_.size(); ++i) {
-    out << "\nin Columns: " << in_columns_[i] << "\nOut Columns: " << out_columns_[i] << "\n\n";
+  // Always show the id and name as first line regardless if this summary or detailed print
+  out << "(" << std::setw(2) << operator_id_ << ") <RenameOp>:";
+  if (!show_all) {
+    // Call the super class for displaying any common 1-liner info
+    PipelineOp::Print(out, show_all);
+    // Then show any custom derived-internal 1-liner info for this op
+    out << "\n";
+  } else {
+    // Call the super class for displaying any common detailed info
+    PipelineOp::Print(out, show_all);
+    // Then show any custom derived-internal stuff
+    out << "\nIn columns:";
+    for (size_t i = 0; i < in_columns_.size(); ++i) {
+      out << "\n  " << in_columns_[i];
+    }
+    for (size_t i = 0; i < out_columns_.size(); ++i) {
+      out << "\n  " << out_columns_[i];
+    }
+    out << "\n\n";
   }
 }
 

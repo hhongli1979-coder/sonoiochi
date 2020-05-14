@@ -72,6 +72,28 @@ _tensor_slice = _TensorSlice('tensor_slice')
 """_tensor_slice is an metafuncgraph object which will slice a tensor."""
 
 
+class _TupleGetItemTensor(base.TupleGetItemTensor_):
+    """
+    Getting item of tuple by tensor index.
+
+    Inputs:
+        data (tuple): A tuple of items.
+        index (Tensor): The index in tensor.
+    Outputs:
+        Type, is same as the element type of data.
+    """
+
+    def __init__(self, name):
+        base.TupleGetItemTensor_.__init__(self, name)
+
+    def __call__(self, *args):
+        pass
+
+
+_tuple_get_item_tensor = _TupleGetItemTensor('tuple_get_item_tensor')
+"""_tuple_get_item_tensor is an metafuncgraph object which will select indexed item."""
+
+
 @getitem.register("Tuple", "Number")
 def _tuple_getitem_by_number(data, number_index):
     """
@@ -100,6 +122,21 @@ def _tuple_getitem_by_slice(data, slice_index):
         Tuple, element type is same as the element type of data.
     """
     return _tuple_slice(data, slice_index)
+
+
+@getitem.register("Tuple", "Tensor")
+def _tuple_getitem_by_tensor(data, tensor_index):
+    """
+    Getting item out of tuple by tensor index.
+
+    Inputs:
+        data (tuple): A tuple of items to index.
+        tensor_index (Tensor): Index to select item.
+
+    Outputs:
+        Type, is same as the element type of data.
+    """
+    return _tuple_get_item_tensor(data, tensor_index)
 
 
 @getitem.register("List", "Number")
@@ -147,10 +184,25 @@ def _tensor_getitem_by_number(data, number_index):
     return _tensor_slice(data, number_index)
 
 
+@getitem.register("Tensor", "None")
+def _tensor_getitem_by_none(data, index):
+    """
+    Getting item of tensor by None.
+
+    Inputs:
+        data (Tensor): A tensor.
+        index (None): None.
+
+    Outputs:
+        Tensor, element type is as same as the element type of data.
+    """
+    return _tensor_slice(data, index)
+
+
 @getitem.register("Tensor", "Slice")
 def _tensor_getitem_by_slice(data, slice_index):
     """
-    Getting item of tensor by slice index.
+    Getting item of tensor by slice.
 
     Inputs:
         data (Tensor): A tensor.
@@ -165,7 +217,7 @@ def _tensor_getitem_by_slice(data, slice_index):
 @getitem.register("Tensor", "Tuple")
 def _tensor_getitem_by_slice_tuple(data, slice_tuple_index):
     """
-    Getting item of tensor by slice tuple index.
+    Getting item of tensor by slice tuple.
 
     Inputs:
         data (Tensor): A tensor.
@@ -175,3 +227,18 @@ def _tensor_getitem_by_slice_tuple(data, slice_tuple_index):
         Tensor, element type is same as the element type of data.
     """
     return _tensor_slice(data, slice_tuple_index)
+
+
+@getitem.register("Tensor", "Ellipsis")
+def _tensor_getitem_by_ellipsis(data, ellipsis_index):
+    """
+    Getting item of tensor by Ellipsis.
+
+    Inputs:
+        data (Tensor): A tensor.
+        ellipsis (Ellipsis): A Ellipsis object.
+
+    Outputs:
+        Tensor, same as data.
+    """
+    return _tensor_slice(data, ellipsis_index)

@@ -38,7 +38,7 @@ def _compile_task(*json_strs):
     KCAIR_LD_LIBRARY_PATH = os.environ.get("KCAIR_LD_LIBRARY_PATH")
     if KCAIR_LD_LIBRARY_PATH is None:
         raise ValueError("Environment variable KCAIR_LD_LIBRARY_PATH is not set")
-    WHOLE_PATH=os.environ.get("PATH")
+    WHOLE_PATH = os.environ.get("PATH")
     RUNTIME_MODE = os.getenv("RUNTIME_MODE", 'air_cloud')
     MS_AKG_DUMP_IR = os.getenv("MS_AKG_DUMP_IR", 'off')
     MS_AKG_DUMP_CCE = os.getenv("MS_AKG_DUMP_CCE", 'off')
@@ -50,6 +50,7 @@ def _compile_task(*json_strs):
         res = subprocess.run([sys.executable, akg_compiler, json_str], text=True, env=akg_env)
         if res.returncode != 0:
             raise ValueError("Failed, args: {}!".format(json_str))
+
 
 def compile_akg_kernel_parallel(jsons_info, process, waitime):
     """

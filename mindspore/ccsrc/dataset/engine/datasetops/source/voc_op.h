@@ -18,7 +18,6 @@
 
 #include <memory>
 #include <string>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -201,8 +200,8 @@ class VOCOp : public ParallelOp, public RandomAccessOp {
   Status Reset() override;
 
   bool decode_;
-  uint64_t row_cnt_;
-  uint64_t buf_cnt_;
+  int64_t row_cnt_;
+  int64_t buf_cnt_;
   int64_t num_rows_;
   int64_t num_samples_;
   std::string folder_path_;
@@ -212,7 +211,6 @@ class VOCOp : public ParallelOp, public RandomAccessOp {
 
   WaitPost wp_;
   std::vector<std::string> image_ids_;
-  std::unordered_map<std::string, int32_t> col_name_map_;
   QueueList<std::unique_ptr<IOBlock>> io_block_queues_;
 };
 }  // namespace dataset

@@ -21,8 +21,7 @@ from mindspore.common.parameter import Parameter
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
-from mindspore.nn.cell import Cell
-from .optimizer import grad_scale
+from .optimizer import grad_scale, Optimizer
 
 lars_opt = C.MultitypeFuncGraph("lars_opt")
 
@@ -44,24 +43,7 @@ def _tensor_run_opt(lars, weight_decay, learning_rate, gradient, weight, decay_f
     return gradient
 
 
-@lars_opt.register("Function", "Number", "Number", "Tensor", "Tensor", "Bool", "Bool")
-def _tensor_run_opt_v2(lars, weight_decay, learning_rate, gradient, weight, decay_flag, lars_flag):
-    """Apply lars optimizer to the weight parameter."""
-    if lars_flag:
-        op_reduce = P.ReduceSum()
-        w_square_sum = op_reduce(F.square(weight))
-        grad_square_sum = op_reduce(F.square(gradient))
-        if decay_flag:
-            grad_t = lars(weight, gradient, w_square_sum, grad_square_sum, weight_decay, learning_rate)
-        else:
-            num_zero = 0.0
-            grad_t = lars(weight, gradient, w_square_sum, grad_square_sum, num_zero, learning_rate)
-        return grad_t
-
-    return gradient
-
-
-class LARS(Cell):
+class LARS(Optimizer):
     """
     Implements the LARS algorithm with LARSUpdate Operator.
 
@@ -98,7 +80,7 @@ class LARS(Cell):
     def __init__(self, optimizer, epsilon=1e-05, hyperpara=0.001, weight_decay=0.0, use_clip=False,
                  decay_filter=lambda x: 'LayerNorm' not in x.name and 'bias' not in x.name,
                  lars_filter=lambda x: 'LayerNorm' not in x.name and 'bias' not in x.name, loss_scale=1.0):
-        super(LARS, self).__init__(auto_prefix=False)
+        super(LARS, self).__init__(0.0, [Parameter(Tensor(0.0), name="trivial")])
         self.opt = optimizer
         self.parameters = optimizer.parameters
         self.learning_rate = optimizer.learning_rate

@@ -76,6 +76,169 @@ const std::unordered_map<std::string, FusionType> fusion_type_maps = {
   {"SEGMENT", FusionType::SEGMENT},       {"OPAQUE", FusionType::OPAQUE},
 };
 
+bool IsAtomicNode(const CNodePtr &kernel_node) {
+  MS_EXCEPTION_IF_NULL(kernel_node);
+  auto kernel_mod = AnfAlgo::GetKernelMod(kernel_node);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  auto parameters_indexs = kernel_mod->GenParameters();
+  if (parameters_indexs.empty()) {
+    return false;
+  }
+  auto atomic_flag = false;
+  size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+  size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
+  auto workspace_size_list = kernel_mod->GetWorkspaceSizeList();
+  size_t workspace_num = kernel_mod->GetWorkspaceSizeList().size();
+  if (input_num + workspace_num + output_num > parameters_indexs.size()) {
+    size_t lossNum = (input_num + workspace_num + output_num) - parameters_indexs.size();
+    for (size_t i = 0; i < lossNum; i++) {
+      parameters_indexs.push_back(0);
+    }
+  }
+  std::vector<int> clean_output_indexs;
+  // in parameters data sort as input->workspace->output
+  size_t index = 0;
+  while (index < output_num) {
+    if (parameters_indexs[input_num + workspace_num + index] == 1) {
+      atomic_flag = true;
+      clean_output_indexs.push_back(SizeToInt(index));
+    }
+    index++;
+  }
+  if (atomic_flag) {
+    AnfAlgo::SetNodeAttr(kAttrAutomicOutputIndexs, MakeValue(clean_output_indexs), kernel_node);
+  }
+  for (size_t i = 0; i < workspace_num; ++i) {
+    if (parameters_indexs[input_num + i] == 1) {
+      atomic_flag = true;
+      AnfAlgo::SetNodeAttr(kAttrAutomicWorkspaceSize,
+                           MakeValue(std::accumulate(workspace_size_list.begin(), workspace_size_list.end(), 0)),
+                           kernel_node);
+      break;
+    }
+  }
+  return atomic_flag;
+}
+
+void KernelMeta::Initialize() {
+  kernel_meta_path_ = std::string(kGpuKernelMeta) + "_" + std::to_string(getpid()) + "/";
+  // remove old kernel cache
+  RemoveKernelCache();
+
+#if defined(_WIN32) || defined(_WIN64)
+  auto ret = mkdir(kernel_meta_path_.c_str());
+#else
+  auto ret = mkdir(kernel_meta_path_.c_str(), S_IRWXG | S_IRWXU);
+#endif
+  if (ret != 0) {
+    MS_LOG(INFO) << "kernel dir [" << kernel_meta_path_ << "], will be created later";
+  }
+  initialized_ = true;
+}
+
+void KernelMeta::RemoveKernelCache() {
+  DIR *dir = opendir(kernel_meta_path_.c_str());
+  if (dir == nullptr) {
+    return;
+  }
+  struct dirent *entry;
+  while ((entry = readdir(dir)) != nullptr) {
+    std::string kernel_file = entry->d_name;
+    std::string kernel_file_realpath = kernel_meta_path_ + kernel_file;
+    (void)remove(kernel_file_realpath.c_str());
+  }
+  (void)closedir(dir);
+  (void)rmdir(kernel_meta_path_.c_str());
+}
+
+std::string KernelMeta::Search(const std::string &kernel_name) const {
+  if (!initialized_) {
+    return "";
+  }
+
+  auto iter = kernel_meta_map_.find(kernel_name);
+  if (iter == kernel_meta_map_.end()) {
+    return "";
+  } else {
+    return iter->second;
+  }
+}
+
+bool KernelMeta::Insert(const std::string &kernel_name, const std::string &kernel_json) {
+  if (!initialized_) {
+    return false;
+  }
+  kernel_meta_map_[kernel_name] = kernel_json;
+  return true;
+}
+
+bool CheckCache(const std::string &kernel_name) {
+  // check cache.
+  KernelMeta *bin_map = KernelMeta::GetInstance();
+  if (bin_map == nullptr) {
+    MS_LOG(DEBUG) << "kernel cache is invalid.";
+    return false;
+  }
+  std::string kernel_json = bin_map->Search(kernel_name);
+  bool ret = (!kernel_json.empty());
+  if (ret) {
+    MS_LOG(INFO) << "Kernel name:" << kernel_name << " has registed.";
+  } else {
+    MS_LOG(INFO) << "Kernel name:" << kernel_name << " will been registed.";
+  }
+  return ret;
+}
+
+KernelPackPtr SearchCache(const std::string &kernel_name, const std::string &processor) {
+  // search cache.
+  KernelMeta *bin_map = KernelMeta::GetInstance();
+  if (bin_map == nullptr) {
+    MS_LOG(DEBUG) << "kernel cache is invalid.";
+    return nullptr;
+  }
+
+  std::string kernel_json = bin_map->Search(kernel_name);
+  if (!kernel_json.empty()) {
+    KernelPackPtr kernel_pack = std::make_shared<KernelPack>();
+    // just a tmp solution.
+    if (!kernel_pack->ReadFromJsonFile(kernel_json, processor)) {
+      MS_LOG(DEBUG) << "Read cache json and bin file failed[" << kernel_json << "].";
+      return nullptr;
+    } else {
+      return kernel_pack;
+    }
+  } else {
+    MS_LOG(INFO) << "cache kernel not found[" << kernel_name << "].";
+    return nullptr;
+  }
+}
+
+KernelPackPtr InsertCache(const std::string &kernel_name, const std::string &processor) {
+  MS_LOG(INFO) << "kernel name:" << kernel_name << ", processr:" << processor;
+  KernelMeta *bin_map = KernelMeta::GetInstance();
+  std::string kernel_json;
+  if (processor == kProcessorAiCore || processor == kProcessorAiCpu) {
+    kernel_json = kCceKernelMeta;
+  } else {
+    kernel_json = bin_map->GetKernelMetaPath();
+  }
+  (void)kernel_json.append(kernel_name).append(kJsonSuffix);
+  KernelPackPtr kernel_pack = std::make_shared<KernelPack>();
+  if (!kernel_pack->ReadFromJsonFile(kernel_json, processor)) {
+    MS_LOG(DEBUG) << "Read json and bin file failed[" << kernel_json << "].";
+    return nullptr;
+  }
+
+  if (bin_map == nullptr) {
+    MS_LOG(DEBUG) << "kernel cache is invalid.";
+    return nullptr;
+  }
+  if (bin_map->Insert(kernel_name, kernel_json)) {
+    MS_LOG(INFO) << "Insert to cache success[" << kernel_json << "], kernelname[" << kernel_name << "].";
+  }
+  return kernel_pack;
+}
+
 TypeId DtypeToTypeId(const std::string &dtypes) {
   auto iter = type_id_maps.find(dtypes);
   if (iter != type_id_maps.end()) {
@@ -329,10 +492,17 @@ void SaveJsonInfo(const std::string &json_name, const std::string &info) {
   }
   filewrite << info << std::endl;
   filewrite.close();
+#if defined(_WIN32) || defined(_WIN64)
+  if (nullptr == _fullpath(real_path, path.c_str(), PATH_MAX)) {
+    MS_LOG(DEBUG) << "dir " << path << " does not exit.";
+    return;
+  }
+#else
   if (nullptr == realpath(path.c_str(), real_path)) {
     MS_LOG(DEBUG) << "dir " << path << " does not exit.";
     return;
   }
+#endif
   MS_LOG(INFO) << "real path is :" << real_path;
   if (chmod(real_path, S_IRUSR) == -1) {
     MS_LOG(DEBUG) << "modify file:" << real_path << " to read only fail.";
