@@ -438,7 +438,7 @@ CNodePtr SessionBasic::CreateNewCNode(const CNodePtr &cnode, bool valid_input, K
     // create ValueNode<FuncGraph> to cnode:call
     auto call_func_graph = AnfAlgo::GetCNodeFuncGraph(cnode);
     MS_EXCEPTION_IF_NULL(call_func_graph);
-    cnode_inputs = {std::make_shared<ValueNode>(std::make_shared<FuncGraph>(*(call_func_graph)))};
+    cnode_inputs = {std::make_shared<ValueNode>(call_func_graph)};
   } else if (attr_input->isa<CNode>()) {
     // create new CNode like cnode{[0]:CNode, ...} :partial
     if (graph->GetBackendAnfByFrontAnf(attr_input) != nullptr) {

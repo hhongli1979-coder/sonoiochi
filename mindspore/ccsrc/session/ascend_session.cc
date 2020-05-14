@@ -1615,9 +1615,9 @@ void AscendSession::SaveOriginInputs(const AnfNodePtrList &origin_inputs,
       if (iter == memo.end()) {
         MS_LOG(EXCEPTION) << "FuncGraph " << fg->ToString() << " has never been constructed.";
       }
-      return new_inputs.push_back(NewValueNode(iter->second));
+      new_inputs.push_back(NewValueNode(iter->second));
     }
-    return new_inputs.push_back(anf);
+    new_inputs.push_back(anf);
   }
 }
 
