@@ -15,12 +15,15 @@
  */
 
 #include "kernel/armcpu/fp32/convolution_common.h"
+#include "kernel/armcpu/common/convolution_base.h"
 #include "common/utils.h"
 
 namespace mindspore {
 namespace kernel {
 void ConvolutionConmmonFp32ARMCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
+  // init conv params
+
 }
 
 bool ConvolutionConmmonFp32ARMCPUKernel::Launch(const std::vector<AddressPtr> &inputs,

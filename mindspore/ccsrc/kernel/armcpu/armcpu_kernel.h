@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_ARMCPU_ARMCPU_KERNEL_H
-#define MINDSPORE_CCSRC_KERNEL_ARMCPU_ARMCPU_KERNEL_H
+#ifndef MINDSPORE_CCSRC_KERNEL_ARMCPU_ARMCPU_KERNEL_H_
+#define MINDSPORE_CCSRC_KERNEL_ARMCPU_ARMCPU_KERNEL_H_
 
 #include "kernel/kernel.h"
 
@@ -46,4 +46,4 @@ class ARMCPUKernel : public kernel::KernelMod {
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_KERNEL_ARMCPU_ARMCPU_KERNEL_H
+#endif  // MINDSPORE_CCSRC_KERNEL_ARMCPU_ARMCPU_KERNEL_H_

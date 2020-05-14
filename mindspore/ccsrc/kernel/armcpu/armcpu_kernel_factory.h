@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_KERNEL_ARMCPU_ARMCPU_KERNEL_FACTORY_H
-#define MINDSPORE_KERNEL_ARMCPU_ARMCPU_KERNEL_FACTORY_H
+#ifndef MINDSPORE_KERNEL_ARMCPU_ARMCPU_KERNEL_FACTORY_H_
+#define MINDSPORE_KERNEL_ARMCPU_ARMCPU_KERNEL_FACTORY_H_
 
 #include <functional>
 #include <map>
@@ -54,4 +54,4 @@ class ARMCPUKernelRegistrar {
 
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_KERNEL_ARMCPU_ARMCPU_KERNEL_FACTORY_H
+#endif  // MINDSPORE_KERNEL_ARMCPU_ARMCPU_KERNEL_FACTORY_H_

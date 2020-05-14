@@ -26,6 +26,7 @@ endif ()
 if (ENABLE_ARM)
 	file(GLOB_RECURSE ARMCPU_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
 			"armcpu/*.cc"
+			"armcpu/common/*.cc"
 			"armcpu/fp32/*.cc"
 			"armcpu/fp16/*.cc"
 			"armcpu/uint8/*.cc"

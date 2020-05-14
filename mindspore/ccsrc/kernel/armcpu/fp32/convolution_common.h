@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_ARMCPU_FP32_CONVOLUTION_COMMON_H
-#define MINDSPORE_CCSRC_KERNEL_ARMCPU_FP32_CONVOLUTION_COMMON_H
+#ifndef MINDSPORE_CCSRC_KERNEL_ARMCPU_FP32_CONVOLUTION_COMMON_H_
+#define MINDSPORE_CCSRC_KERNEL_ARMCPU_FP32_CONVOLUTION_COMMON_H_
 
 #include <vector>
 #include "kernel/armcpu/armcpu_kernel.h"
@@ -40,4 +40,4 @@ class ConvolutionConmmonFp32ARMCPUKernel : public ARMCPUKernel {
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_KERNEL_ARMCPU_FP32_CONVOLUTION_COMMON_H
+#endif  // MINDSPORE_CCSRC_KERNEL_ARMCPU_FP32_CONVOLUTION_COMMON_H_
