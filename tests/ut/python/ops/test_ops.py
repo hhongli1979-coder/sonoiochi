@@ -681,6 +681,15 @@ test_case_nn_ops = [
         'desc_inputs': [[16, 1234], [16, 1234]],
         'desc_bprop': [[64, 2]],
         'skip': ['backward']}),
+    ('L2Normalize', {
+        'block': P.L2Normalize(),
+        'desc_inputs': [[2, 2]],
+        'desc_bprop': [[2, 2]]}),
+    ('L2NormalizeGrad', {
+        'block': G.L2NormalizeGrad(),
+        'desc_inputs': [[2, 2], [2, 2], [2, 2]],
+        'desc_bprop': [[2, 2]],
+        'skip': ['backward']}),
     ('LayerNorm', {
         'block': P.LayerNorm(),
         'desc_inputs': [[2, 16], [16], [16]],
@@ -909,6 +918,13 @@ test_case_nn_ops = [
         'desc_inputs': [[3, 3], [3, 3], [3, 3], [3, 3], [3, 3]],
         'desc_bprop': [3, 3],
         'skip': ['backward']}),
+    ('CTCLoss', {
+        'block': P.CTCLoss(),
+        'desc_inputs': [Tensor(np.ones([6, 4, 6]).astype(np.float32)),
+                        Tensor(np.array([[0, 1], [1, 0], [2, 3], [3, 2]]).astype(np.int64)),
+                        Tensor(np.array([1, 2, 3, 4]).astype(np.int32)),
+                        Tensor(np.array([6, 6, 6, 6]).astype(np.int32))],
+        'desc_bprop': [[4], [6, 4, 6]]}),
     ('L2Loss_1', {
         'block': P.L2Loss(),
         'desc_inputs': [Tensor(np.array([1, 2, 3, 4]), mstype.float32)],
@@ -917,6 +933,15 @@ test_case_nn_ops = [
         'block': P.L2Loss(),
         'desc_inputs': [Tensor(np.array([[1, 1], [2, 2], [3, 3], [4, 4]]), mstype.float16)],
         'desc_bprop': []}),
+    ('ResizeBilinear', {
+        'block': P.ResizeBilinear((5, 5)),
+        'desc_inputs': [Tensor([[[[1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]]], mstype.float16)],
+        'desc_bprop': [Tensor([[[[1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]]], mstype.float16)]}),
+    ('ResizeBilinearGrad', {
+        'block': G.ResizeBilinearGrad(),
+        'desc_inputs': [Tensor([[[[1, 2, 3, 4, 5]]]], mstype.float32), Tensor([[[[1, 2, 3, 4, 5]]]], mstype.float32)],
+        'desc_bprop': [Tensor([[[[1, 2, 3, 4, 5]]]], mstype.float32)],
+        'skip': ['backward']}),
 ]
 
 test_case_array_ops = [
