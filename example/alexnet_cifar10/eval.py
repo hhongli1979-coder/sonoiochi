@@ -52,7 +52,6 @@ if __name__ == "__main__":
     load_param_into_net(network, param_dict)
     ds_eval = create_dataset(args.data_path,
                              cfg.batch_size,
-                             1,
-                             "test")
+                             status="test")
     acc = model.eval(ds_eval, dataset_sink_mode=args.dataset_sink_mode)
     print("============== Accuracy:{} ==============".format(acc))
