@@ -719,6 +719,14 @@ test_case_nn_ops = [
         'desc_inputs': [[128, 64, 32, 32], [128, 64, 32, 32], [64], [64], [64]],
         'desc_bprop': [[128, 64, 32, 32], [64], [64], [64], [64]],
         'skip': ['backward']}),
+    ('BNInfer', {
+        'block': P.BNInfer(),
+        'desc_inputs': [[128, 64, 32, 32], [64], [64], [64], [64]],
+        'desc_bprop': [[128, 64, 32, 32]]}),
+    ('BNInferGrad', {
+        'block': G.BNInferGrad(),
+        'desc_inputs': [[128, 64, 32, 32], [64], [64]],
+        'skip': ['backward']}),
     ('TopK', {
         'block': P.TopK(),
         'desc_const': [5],

@@ -650,6 +650,49 @@ class BatchNorm(PrimitiveWithInfer):
         return (input_x, scale, bias, input_x, input_x)
 
 
+class BNInfer(PrimitiveWithInfer):
+    """
+    Performs batch normalization for inference.
+
+    Args:
+        epsilon (float): A small value added to variance to avoid dividing by zero. Default: 0.0001.
+
+    Inputs:
+        - **input_x** (Tensor) - Tensor of type float16 or float32.
+        - **scale** (Tensor) - Tensor of type float32, for the scaling factor.
+        - **bias** (Tensor) - Tensor of type float32, for the scaling offset.
+        - **mean** (Tensor) - Tensor of type float32, for the mean.
+        - **variance** (Tensor) - Tensor of type float32, for the variance.
+
+    Outputs:
+        Tensor, has the same shape and type as the `input_x`.
+
+    Examples:
+        >>> input_x = Tensor(np.ones([128, 64, 32, 64]), mindspore.float32)
+        >>> scale = Tensor(np.ones([64]), mindspore.float32)
+        >>> bias = Tensor(np.ones([64]), mindspore.float32)
+        >>> mean = Tensor(np.ones([64]), mindspore.float32)
+        >>> variance = Tensor(np.ones([64]), mindspore.float32)
+        >>> bn_infer = P.BNInfer()
+        >>> output = batch_norm(input_x, scale, bias, mean, variance)
+    """
+
+    @prim_attr_register
+    def __init__(self, epsilon=0.0001):
+        self.epsilon = validator.check_value_type("epsilon", epsilon, [float], self.name)
+        self.init_prim_io_names(inputs=['x', 'scale', 'offset', 'mean', 'variance'],
+                                outputs=['y'])
+
+    def infer_shape(self, x_shape, scale_shape, offset_shape, mean_shape, variance_shape):
+        return x_shape
+
+    def infer_dtype(self, x_dtype, scale_dtype, offset_dtype, mean_dtype, variance_dtype):
+        validator.check_tensor_type_same({"x": x_dtype}, [mstype.float32, mstype.float16], self.name)
+        args = {"scale": scale_dtype, "offset": offset_dtype, "mean": mean_dtype, "variance": variance_dtype}
+        validator.check_tensor_type_same(args, [mstype.float32], self.name)
+        return x_dtype
+
+
 class Conv2D(PrimitiveWithInfer):
     r"""
     2D convolution layer.

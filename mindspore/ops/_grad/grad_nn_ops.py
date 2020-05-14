@@ -401,6 +401,19 @@ def get_bprop_batch_norm(self):
     return bprop
 
 
+@bprop_getters.register(P.BNInfer)
+def get_bprop_bn_infer(self):
+    """Grad definition for `BNInfer` operation."""
+
+    bn_infer_grad = G.BNInferGrad(self.epsilon)
+
+    def bprop(x, scale, offset, mean, variance, out, dout):
+        dx = bn_infer_grad(dout, scale, variance)
+        return dx, zeros_like(scale), zeros_like(offset), zeros_like(mean), zeros_like(variance)
+
+    return bprop
+
+
 @bprop_getters.register(P.LayerNorm)
 def get_bprop_layer_norm(self):
     """Grad definition for `LayerNorm` operation."""
