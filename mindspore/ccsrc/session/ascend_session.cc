@@ -40,6 +40,7 @@
 #include "device/kernel_runtime_manager.h"
 #include "kernel/tbe/tbe_python_funcs.h"
 #include "utils/config_manager.h"
+#include "vm/transform.h"
 
 namespace mindspore {
 namespace session {
@@ -1192,5 +1193,434 @@ void AscendSession::SyncInitialTenosrToDevice() {
     }
   }
 }
+
+void AscendSession::BuildGraph(NotNull<FuncGraphPtr> fg) {
+  std::map<FuncGraphPtr, KernelGraphPtr> memo;
+  auto ret = ProcessFuncGraph(fg, nullptr, nullptr, {}, memo);
+  DumpIR("BuildGraph.ir", fg);
+  draw::Draw("BuildGraph.dot", fg);
+  int i = 0;
+  for (auto &iter : memo) {
+    DumpIR("BuildGraph_" + std::to_string(i) + ".ir", iter.second);
+    draw::Draw("BuildGraph_" + std::to_string(i) + ".dot", iter.second);
+    ++i;
+  }
+}
+
+CNodePtr AscendSession::ProcessFuncGraph(NotNull<FuncGraphPtr> sub, const CNodePtr &last_node,
+                                         const CNodePtr &last_label, const VectorRef &args,
+                                         std::map<FuncGraphPtr, KernelGraphPtr> &memo) {
+  MS_LOG(INFO) << "Start process FuncGraph " << sub->ToString();
+  // 0. recursive condition
+  if (memo.find(sub) != memo.end()) {
+    MS_LOG(INFO) << "FuncGraph has beed processed: " << sub->ToString();
+    return memo[sub]->get_start_label();
+  }
+  // 1. compile
+  KernelGraphPtr kg;
+  AnfNodePtrList outputs = GetFuncGraphOutput(sub);
+  std::tie(std::ignore, kg) = CompileGraph(sub, outputs);
+  memo[sub] = kg;
+  // 2. args replace placeholder
+  Link(NOT_NULL(kg), last_node, last_label, args);
+  // 3. topological sort
+  std::vector<CNodePtr> nodes = GetCNodes(TopoSort(kg->get_return()));
+  if (nodes.empty()) {
+    MS_LOG(EXCEPTION) << "FuncGraph " << sub->ToString() << " has no cnodes!";
+  }
+  // 4. insert first_label
+  auto start_label = kg->NewCNode({std::make_shared<ValueNode>(prim::kPrimLabelSet)});
+  InsertControlDependToGraph(NOT_NULL(kg), NOT_NULL(start_label), NOT_NULL(nodes[0]));
+  kg->set_start_label(start_label);
+  // 5. traverse
+  for (size_t i = 0; i < nodes.size(); ++i) {
+    auto &cnode = nodes[i];
+    if (cnode->size() < 1) {
+      MS_LOG(EXCEPTION) << "Inputs of apply node is empty";
+    }
+    AnfNodePtr fn = cnode->input(0);
+
+    if (IsValueNode<FuncGraph>(fn)) {
+      RecurseCall(NOT_NULL(kg), NOT_NULL(nodes[i]), (i + 1 < nodes.size() ? nodes[i + 1] : nullptr), memo);
+    } else if (IsPrimitive(fn, prim::kPrimSwitch)) {
+      RecurseSwitch(NOT_NULL(kg), NOT_NULL(nodes[i]), memo);
+    } else if (IsPrimitive(fn, prim::kPrimSwitchLayer)) {
+      RecurseSwitchLayer(NOT_NULL(kg), NOT_NULL(nodes[i]), memo);
+    } else {
+      MS_LOG(DEBUG) << "continue node " << nodes[i]->DebugString();
+    }
+  }
+
+  MS_LOG(INFO) << "End FuncGraph process: " << sub->ToString();
+  return start_label;
+}
+
+void AscendSession::RecurseCall(NotNull<KernelGraphPtr> kg, NotNull<CNodePtr> cur_node, const CNodePtr &next_node,
+                                std::map<FuncGraphPtr, KernelGraphPtr> &memo) {
+  MS_LOG(INFO) << "process call func " << cur_node->DebugString();
+
+  // 1 return label
+  auto back_label = kg->NewCNode({std::make_shared<ValueNode>(prim::kPrimLabelSet)});
+  // 2 add depend relationship
+  InsertControlDependToGraph(kg, cur_node, NOT_NULL(back_label));
+  if (next_node != nullptr) {
+    InsertControlDependToGraph(kg, NOT_NULL(back_label), NOT_NULL(next_node));
+  }
+  // 3 get funcgraph
+  auto origin_inputs = cur_node->inputs();
+  std::vector<AnfNodePtr> new_inputs = {std::make_shared<ValueNode>(prim::kPrimLabelGoto)};
+  auto call_args = GetCallArgs(origin_inputs.begin() + 1, origin_inputs.end());
+  if (!IsValueNode<FuncGraph>(origin_inputs[kCNodeFunc])) {
+    MS_LOG(EXCEPTION) << "Node " << cur_node->DebugString() << " index " << kCNodeFunc << " is not a ValueNode";
+  }
+  auto call_fg = GetValueNode<FuncGraphPtr>(origin_inputs[kCNodeFunc]);
+  // 4 modify call op to goto op
+  cur_node->set_input(0, new_inputs[0]);
+  // 5 recurse sub graph
+  auto sub_label = ProcessFuncGraph(NOT_NULL(call_fg), cur_node, back_label, call_args, memo);
+  new_inputs.push_back(sub_label);
+  SaveOriginInputs(origin_inputs, memo, new_inputs);
+  cur_node->set_inputs(new_inputs);
+
+  MS_LOG(INFO) << "success process call func " << cur_node->DebugString();
+}
+
+void AscendSession::RecurseSwitch(NotNull<KernelGraphPtr> kg, NotNull<CNodePtr> cur_node,
+                                  std::map<FuncGraphPtr, KernelGraphPtr> &memo) {
+  MS_LOG(INFO) << "process switch node " << cur_node->DebugString();
+
+  if (cur_node->size() < kCNodeSwitchLength) {
+    MS_LOG(EXCEPTION) << "Inputs of apply node must more than " << kCNodeSwitchLength;
+  }
+  // 1 return label
+  auto back_label = kg->NewCNode({std::make_shared<ValueNode>(prim::kPrimLabelSet)});
+  // 2 recurse sub graph
+  auto origin_switch_inputs = cur_node->inputs();
+  cur_node->set_input(0, std::make_shared<ValueNode>(prim::kPrimLabelSwitch));
+  for (size_t i = kCNodeSwitchCond + 1; i < kCNodeSwitchLength; ++i) {
+    // 2.1 branch funcgraph and args
+    auto [partial, branch_fg, call_args, origin_partial_inputs] = ParsePartial(origin_switch_inputs[i]);
+    std::vector<AnfNodePtr> new_partial_inputs = {origin_partial_inputs[0],
+                                                  std::make_shared<ValueNode>(prim::kPrimLabelGoto)};
+    // 2.2 add depend relationship
+    InsertControlDependToGraph(kg, cur_node, NOT_NULL(back_label));
+    // 2.3 modify partial func node to partial label_goto
+    partial->set_inputs(new_partial_inputs);
+    // 2.4 recurse sub graph
+    auto branch_label = ProcessFuncGraph(NOT_NULL(branch_fg), cur_node, back_label, call_args, memo);
+    // 2.5
+    new_partial_inputs.push_back(branch_label);
+    SaveOriginInputs(origin_partial_inputs, memo, new_partial_inputs);
+    partial->set_inputs(new_partial_inputs);
+  }
+  std::swap(origin_switch_inputs[kCNodeSwitchTrue], origin_switch_inputs[kCNodeSwitchFalse]);
+  MS_LOG(INFO) << "success process switch func " << cur_node->DebugString();
+}
+
+void AscendSession::RecurseSwitchLayer(NotNull<KernelGraphPtr> kg, NotNull<CNodePtr> cur_node,
+                                       std::map<FuncGraphPtr, KernelGraphPtr> &memo) {
+  MS_LOG(INFO) << "process switch node " << cur_node->DebugString();
+
+  if (cur_node->size() < kCNodeSwitchLayerLength) {
+    MS_LOG(EXCEPTION) << "Inputs of apply node must more than " << kCNodeSwitchLayerLength;
+  }
+
+  auto branch_tuple = cur_node->input(kCNodeSwitchLayerBranch);
+  MS_EXCEPTION_IF_NULL(branch_tuple);
+  if (!branch_tuple->isa<CNode>()) {
+    MS_LOG(EXCEPTION) << "Inputs of apply node must more than " << kCNodeSwitchLayerLength;
+  }
+  auto branch_partial = utils::cast<CNodePtr>(branch_tuple)->inputs();
+  // 1 return label
+  auto back_label = kg->NewCNode({std::make_shared<ValueNode>(prim::kPrimLabelSet)});
+  // 2 recurse sub graph
+  cur_node->set_inputs({std::make_shared<ValueNode>(prim::kPrimLabelSwitch), cur_node->input(kCNodeSwitchLayerCond)});
+  for (size_t i = 0; i < branch_partial.size(); ++i) {
+    // 2.1 branch funcgraph and args
+    auto [partial, branch_fg, call_args, origin_partial_inputs] = ParsePartial(branch_partial[i]);
+    std::vector<AnfNodePtr> new_partial_inputs = {origin_partial_inputs[0],
+                                                  std::make_shared<ValueNode>(prim::kPrimLabelGoto)};
+    // 2.2 add depend relationship
+    InsertControlDependToGraph(kg, cur_node, NOT_NULL(back_label));
+    // 2.3 modify partial func node to partial label_goto
+    partial->set_inputs(new_partial_inputs);
+    // 2.4 recurse sub graph
+    auto branch_label = ProcessFuncGraph(NOT_NULL(branch_fg), cur_node, back_label, call_args, memo);
+    // 2.5
+    new_partial_inputs.push_back(branch_label);
+    SaveOriginInputs(origin_partial_inputs, memo, new_partial_inputs);
+    partial->set_inputs(new_partial_inputs);
+  }
+  for (auto &partial : branch_partial) {
+    cur_node->add_input(partial);
+  }
+  MS_LOG(INFO) << "success process switch layer " << cur_node->DebugString();
+}
+
+void AscendSession::InsertControlDependToGraph(NotNull<KernelGraphPtr> kg, NotNull<AnfNodePtr> first_node,
+                                               NotNull<AnfNodePtr> second_node) {
+  MS_LOG(INFO) << "Insert control depend at the end of graph, the first node is " << first_node->DebugString()
+               << ", the second node is " << second_node->DebugString();
+  std::vector<AnfNodePtr> inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimControlDepend->name())),
+                                    first_node, second_node};
+  auto control_depend = kg->NewCNode(inputs);
+  InsertDependToGraph(kg, NOT_NULL(control_depend));
+}
+
+void AscendSession::InsertDependToGraph(NotNull<KernelGraphPtr> kg, NotNull<AnfNodePtr> attch_node) {
+  MS_LOG(INFO) << "Insert depend at the end of graph, the attach node is " << attch_node->DebugString();
+
+  auto return_node = kg->get_return();
+  MS_EXCEPTION_IF_NULL(return_node);
+  std::vector<AnfNodePtr> inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimDepend->name())),
+                                    return_node->input(1), attch_node};
+  auto depend_node = kg->NewCNode(inputs);
+  return_node->set_input(1, depend_node);
+}
+
+std::vector<CNodePtr> AscendSession::GetCNodes(const std::vector<AnfNodePtr> &in) {
+  std::vector<CNodePtr> out;
+  for (auto &node : in) {
+    if (node->isa<CNode>()) {
+      out.push_back(node->cast<CNodePtr>());
+    }
+  }
+  return out;
+}
+
+void AscendSession::InsertAssignToGraph(NotNull<KernelGraphPtr> kg, NotNull<CNodePtr> from_graph_call_node,
+                                        NotNull<AnfNodePtr> from, NotNull<AnfNodePtr> to) {
+  if (AnfAlgo::OutputAddrExist(from, 0) && AnfAlgo::OutputAddrExist(to, 0) &&
+      AnfAlgo::GetOutputAddr(from, 0) == AnfAlgo::GetOutputAddr(to, 0)) {
+    return;
+  }
+  if (from.get() == to.get()) {
+    return;
+  }
+  MS_LOG(INFO) << "Insert assign to graph " << kg->ToString() << " from " << from->DebugString() << " to "
+               << to->DebugString();
+  // config inputs of assign node
+  std::vector<AnfNodePtr> inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimAssign->name())), to, from};
+  // generate a new cnode
+  auto assign_node = kg->NewCNode(inputs);
+  MS_EXCEPTION_IF_NULL(assign_node);
+  assign_node->set_abstract(to->abstract());
+  // append the assign at the end of from graph
+  InsertControlDependToGraph(kg, NOT_NULL(assign_node), from_graph_call_node);
+}
+
+std::tuple<CNodePtr, FuncGraphPtr, VectorRef, AnfNodePtrList> AscendSession::ParsePartial(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<CNode>()) {
+    MS_LOG(EXCEPTION) << "Switch branches must be partial, node: " << node->DebugString();
+  }
+  // 2.1 branch funcgraph and args
+  auto partial_cnode = utils::cast<CNodePtr>(node);
+  if (partial_cnode->size() < kCNodePartialLength) {
+    MS_LOG(EXCEPTION) << "Inputs of partial node must more than " << kCNodePartialLength;
+  }
+  auto origin_partial_inputs = partial_cnode->inputs();
+  std::vector<AnfNodePtr> new_partial_inputs = {origin_partial_inputs[0],
+                                                std::make_shared<ValueNode>(prim::kPrimLabelGoto)};
+  auto branch_fg = GetValueNode<FuncGraphPtr>(origin_partial_inputs[kCNodePartialFunc]);
+  auto call_args = GetCallArgs(origin_partial_inputs.begin() + 2, origin_partial_inputs.end());
+
+  return {partial_cnode, branch_fg, call_args, origin_partial_inputs};
+}
+
+void AscendSession::Link(NotNull<KernelGraphPtr> kg, const CNodePtr &from_graph_call_node, const CNodePtr &last_label,
+                         const VectorRef &args) {
+  if (from_graph_call_node != nullptr) {
+    SetSubGraphInput(kg, NOT_NULL(from_graph_call_node), args);
+  }
+
+  if (from_graph_call_node == nullptr || last_label == nullptr) {
+    MS_LOG(INFO) << kg->ToString() << " maybe entry graph, do not process return node.";
+    return;
+  }
+
+  auto origin_return = kg->get_return();
+  auto origin_return_inputs = origin_return->inputs();
+  origin_return->set_inputs({std::make_shared<ValueNode>(prim::kPrimLabelGoto), last_label});
+  auto new_return = kg->NewCNode(origin_return_inputs);
+  kg->set_return(new_return);
+  InsertControlDependToGraph(kg, NOT_NULL(origin_return), NOT_NULL(new_return));
+}
+
+void AscendSession::SetSubGraphInput(NotNull<KernelGraphPtr> kg, NotNull<CNodePtr> from_graph_call_node,
+                                     const VectorRef &args) {
+  auto &graph_inputs = kg->inputs();
+  auto real_args = GetRealArgs(kg, args);
+  size_t input_index = 0;
+  for (size_t i = 0; i < real_args.size(); i++) {
+    if (input_index >= graph_inputs.size()) {
+      MS_LOG(EXCEPTION) << "input_index " << input_index << " out of range size " << graph_inputs.size();
+    }
+    auto &real_arg = real_args[i];
+    if (utils::isa<AnfNodePtr>(real_arg)) {
+      // arg is a anf node
+      auto node = utils::cast<AnfNodePtr>(real_arg);
+      input_index = SetSubGraphInput(kg, from_graph_call_node, NOT_NULL(node), input_index);
+    } else if (utils::isa<ValuePtr>(real_arg)) {
+      // arg is a tensor
+      auto value = utils::cast<ValuePtr>(real_arg);
+      input_index = SetSubGraphInput(kg, NOT_NULL(value), input_index);
+    } else {
+      MS_LOG(EXCEPTION) << "Unexpected arg type " << real_arg.ToString();
+    }
+  }
+}
+
+size_t AscendSession::SetSubGraphInput(NotNull<KernelGraphPtr> kg, NotNull<CNodePtr> from_graph_call_node,
+                                       NotNull<AnfNodePtr> node, size_t input_index) {
+  auto output_num = AnfAlgo::GetOutputTensorNum(node);
+  if (output_num > 1 && !AnfAlgo::CheckPrimitiveType(node, prim::kPrimTupleGetItem)) {
+    return input_index + output_num;
+  }
+
+  SetSubGraphParameter(kg, node, from_graph_call_node, input_index);
+  return input_index + 1;
+}
+
+size_t AscendSession::SetSubGraphInput(NotNull<KernelGraphPtr> kg, NotNull<ValuePtr> value, size_t input_index) {
+  if (!value->isa<Tensor>()) {
+    MS_LOG(EXCEPTION) << "Value Node should be a tensor, unexpected value: " << value->ToString();
+  }
+
+  SetSubGraphParameter(kg, NOT_NULL(value->cast<TensorPtr>()), input_index);
+  return input_index + 1;
+}
+
+void AscendSession::SetSubGraphParameter(NotNull<KernelGraphPtr> kg, NotNull<AnfNodePtr> anf,
+                                         NotNull<CNodePtr> from_graph_call_node, size_t input_idx) {
+  MS_LOG(INFO) << "Start!";
+  auto from_graph = anf->func_graph();
+  MS_EXCEPTION_IF_NULL(from_graph);
+  std::vector<AnfNodePtr> graph_inputs = kg->inputs();
+  if (input_idx >= graph_inputs.size()) {
+    MS_LOG(EXCEPTION) << "input_index " << input_idx << " out of range size " << graph_inputs.size();
+  }
+  auto backend_parameter = graph_inputs[input_idx];
+  MS_EXCEPTION_IF_NULL(backend_parameter);
+  MS_LOG(INFO) << "Set node[" << anf->DebugString() << "] of graph[" << kg->ToString() << "]to node["
+               << backend_parameter->DebugString() << "] of graph[" << AnfAlgo::GetGraphId(backend_parameter.get())
+               << "]";
+  // a node should not assign to itself
+  if (anf.get().get() == backend_parameter.get()) {
+    return;
+  }
+  // if arg is the the parameter of child graph,it is parameter of final graph too
+  if (anf->isa<Parameter>()) {
+    MS_LOG(INFO) << "Reuse node [" << anf->DebugString() << "], old node[" << backend_parameter->DebugString()
+                 << "] will be replaced.";
+    kg->ReplaceNode(backend_parameter, anf);
+    return;
+  }
+  MS_LOG(INFO) << "Assign of node" << anf->DebugString() << " of graph " << from_graph->ToString() << " to node"
+               << backend_parameter->DebugString() << "of graph " << kg->ToString();
+
+  InsertAssignToGraph(NOT_NULL(utils::cast<KernelGraphPtr>(from_graph)), from_graph_call_node, anf,
+                      NOT_NULL(backend_parameter));
+}
+
+void AscendSession::SetSubGraphParameter(NotNull<KernelGraphPtr> kg, NotNull<tensor::TensorPtr> front_tensor,
+                                         size_t input_idx) {
+  MS_LOG(INFO) << "Start!";
+  init_tenosrs_.emplace_back(kg, input_idx, front_tensor);
+  MS_LOG(INFO) << "Finish!";
+}
+
+AnfNodePtrList AscendSession::GetFuncGraphOutput(NotNull<FuncGraphPtr> fg) {
+  auto splits = SplitNodes(fg);
+  for (auto &split : splits) {
+    if (utils::isa<VectorRef>(split)) {
+      std::vector<AnfNodePtr> args;
+      auto vec_ref = utils::cast<VectorRef>(split);
+      (void)std::transform(vec_ref.begin(), vec_ref.end(), std::back_inserter(args),
+                           [](const BaseRef &v) { return utils::cast<AnfNodePtr>(v); });
+      AnfNodePtrList outputs;
+      std::tie(std::ignore, std::ignore, outputs) = compile::TransformSegmentToAnfGraph(args);
+      return outputs;
+    }
+  }
+  return {};
+}
+
+std::tuple<GraphId, NotNull<KernelGraphPtr>> AscendSession::CompileGraph(NotNull<FuncGraphPtr> fg,
+                                                                         const std::vector<AnfNodePtr> &outputs) {
+  auto kernel_graph = ConstructKernelGraph(fg, outputs);
+  auto graph_id = kernel_graph->graph_id();
+  return {graph_id, NOT_NULL(kernel_graph)};
+}
+
+VectorRef AscendSession::SplitNodes(const FuncGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  VectorRef splits;
+  VectorRef split;
+  std::vector<AnfNodePtr> nodes = TopoSort(graph->get_return());
+
+  MS_LOG(DEBUG) << "Split all nodes size:" << nodes.size();
+  for (auto &node : nodes) {
+    MS_EXCEPTION_IF_NULL(node);
+    if (IsCut(node)) {
+      MS_LOG(DEBUG) << "Cut node:" << node->DebugString(10) << ", size:" << split.size();
+      if (split.size() != 0) {
+        splits.push_back(split);
+      }
+      splits.push_back(node);
+      split.clear();
+    } else if (!(node->isa<ValueNode>() || node->isa<Parameter>())) {
+      split.push_back(node);
+      MS_LOG(DEBUG) << "Insert node:" << node->DebugString(10) << ", size:" << split.size();
+    }
+  }
+  MS_LOG(DEBUG) << "Split node size :" << splits.size();
+  return splits;
+}
+
+bool AscendSession::IsCut(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (node->isa<CNode>()) {
+    auto cnode = node->cast<CNodePtr>();
+    auto &inputs = cnode->inputs();
+    if (inputs.empty()) {
+      MS_LOG(EXCEPTION) << "Inputs of apply node is empty";
+    }
+
+    AnfNodePtr fn = inputs[0];
+    if (!IsValueNode<Primitive>(fn)) {
+      return true;
+    }
+
+    PrimitivePtr node_prim = GetValueNode<PrimitivePtr>(fn);
+    static const std::vector<PrimitivePtr> ms_nonlinear_ops = compile::GetMsNonlinearOps();
+    for (auto &prim : ms_nonlinear_ops) {
+      MS_EXCEPTION_IF_NULL(prim);
+      if (prim->name() == node_prim->name()) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+void AscendSession::SaveOriginInputs(const AnfNodePtrList &origin_inputs,
+                                     const std::map<FuncGraphPtr, KernelGraphPtr> &memo, AnfNodePtrList &new_inputs) {
+  for (auto &anf : origin_inputs) {
+    if (IsValueNode<FuncGraph>(anf)) {
+      auto fg = GetValueNode<FuncGraphPtr>(anf);
+      MS_EXCEPTION_IF_NULL(fg);
+      auto iter = memo.find(fg);
+      if (iter == memo.end()) {
+        MS_LOG(EXCEPTION) << "FuncGraph " << fg->ToString() << " has never been constructed.";
+      }
+      new_inputs.push_back(NewValueNode(iter->second));
+    } else {
+      new_inputs.push_back(anf);
+    }
+  }
+}
+
 }  // namespace session
 }  // namespace mindspore

@@ -194,7 +194,10 @@ CNodePtr KernelGraph::NewCNode(const std::vector<AnfNodePtr> &inputs) {
   if (AnfAlgo::GetCNodeName(cnode) == prim::kPrimCast->name()) {
     AnfAlgo::SetNodeAttr(kIsBackendCast, MakeValue(false), cnode);
   }
-  if (inputs.size() == 1 || !feature_map_input_indexs.empty()) {
+
+  if (IsValueNode<FuncGraph>(cnode->input(0)) || cnode->input(0)->isa<CNode>()) {
+    // do nothing
+  } else if (inputs.size() == 1 || !feature_map_input_indexs.empty()) {
     kernel_info->SetFeatureMapFlag(true);
     AnfAlgo::SetNodeAttr(kIsFeatureMapOutput, MakeValue(true), cnode);
     AnfAlgo::SetNodeAttr(kIsFeatureMapInputList, MakeValue(feature_map_input_indexs), cnode);

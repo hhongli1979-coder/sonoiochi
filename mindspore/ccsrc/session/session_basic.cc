@@ -217,6 +217,33 @@ ValueNodePtr CreateNewValueNode(const AnfNodePtr &anf, KernelGraph *graph) {
   return new_value_node;
 }
 
+ValueNodePtr CreateNewFuncGraphValueNode(const AnfNodePtr &anf, KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(anf);
+  auto value_node = anf->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(value_node);
+  auto value = value_node->value();
+  MS_EXCEPTION_IF_NULL(value);
+  if (value->isa<None>()) {
+    return nullptr;
+  }
+
+  ValueNodePtr new_value_node =
+    std::make_shared<ValueNode>(std::make_shared<FuncGraph>(*(value->cast<FuncGraphPtr>())));
+  new_value_node->set_abstract(value_node->abstract());
+  // create new kernel_info of new value_node
+  auto kernel_info = std::make_shared<device::KernelInfo>();
+  kernel_info->SetFeatureMapFlag(false);
+  new_value_node->set_kernel_info(kernel_info);
+  // create kernel_build_info for new value node
+  auto kernel_build_info_builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
+  AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_builder->Build(), new_value_node.get());
+  AnfAlgo::SetGraphId(graph->graph_id(), new_value_node.get());
+
+  graph->FrontBackendlMapAdd(anf, new_value_node);
+  graph->AddValueNodeToGraph(new_value_node);
+  return new_value_node;
+}
+
 std::vector<AnfNodePtr> CreateParameterFromTuple(const AnfNodePtr &node, bool valid_input, KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(graph);
@@ -403,11 +430,31 @@ CNodePtr SessionBasic::CreateNewCNode(const CNodePtr &cnode, bool valid_input, K
   MS_EXCEPTION_IF_NULL(from_other_graph);
   MS_EXCEPTION_IF_NULL(other_graph_cnode);
   *from_other_graph = false;
-  // get primitive of old node
-  auto prim = AnfAlgo::GetCNodePrimitive(cnode);
-  MS_EXCEPTION_IF_NULL(prim);
-  // push attr to inputs[0] of new cnode
-  std::vector<AnfNodePtr> cnode_inputs = {std::make_shared<ValueNode>(std::make_shared<Primitive>(*prim))};
+  std::vector<AnfNodePtr> cnode_inputs;
+
+  auto attr_input = cnode->input(kAnfPrimitiveIndex);
+  MS_EXCEPTION_IF_NULL(attr_input);
+  if (IsValueNode<FuncGraph>(attr_input)) {
+    // create ValueNode<FuncGraph> to cnode:call
+    auto call_func_graph = AnfAlgo::GetCNodeFuncGraph(cnode);
+    MS_EXCEPTION_IF_NULL(call_func_graph);
+    cnode_inputs = {std::make_shared<ValueNode>(call_func_graph)};
+  } else if (attr_input->isa<CNode>()) {
+    // create new CNode like cnode{[0]:CNode, ...} :partial
+    if (graph->GetBackendAnfByFrontAnf(attr_input) != nullptr) {
+      auto new_cnode = graph->NewCNode({graph->GetBackendAnfByFrontAnf(attr_input)});
+      return new_cnode;
+    } else {
+      MS_LOG(EXCEPTION) << "CNode input[0] is CNode, but input[0] has not been created.";
+    }
+  } else {
+    // get primitive of old node
+    auto prim = AnfAlgo::GetCNodePrimitive(cnode);
+    MS_EXCEPTION_IF_NULL(prim);
+    // push attr to inputs[0] of new cnode
+    cnode_inputs = {std::make_shared<ValueNode>(std::make_shared<Primitive>(*prim))};
+  }
+
   // if has multiple depends,only select first depend as parameter
   for (size_t input_idx = 1; input_idx < cnode->inputs().size(); input_idx++) {
     auto anf = cnode->inputs()[input_idx];
@@ -419,11 +466,19 @@ CNodePtr SessionBasic::CreateNewCNode(const CNodePtr &cnode, bool valid_input, K
     } else if (other_graph_cnode->find(anf) != other_graph_cnode->end()) {
       cnode_inputs.push_back((*other_graph_cnode)[anf]);
       continue;
-    } else if (anf->isa<ValueNode>() && !IsValueNode<FuncGraph>(anf)) {
-      // if input is a value node,
-      auto new_value_node = CreateNewValueNode(anf, graph);
-      if (new_value_node != nullptr) {
-        cnode_inputs.emplace_back(new_value_node);
+    } else if (anf->isa<ValueNode>()) {
+      if (!IsValueNode<FuncGraph>(anf)) {
+        // if input is a value node,
+        auto new_value_node = CreateNewValueNode(anf, graph);
+        if (new_value_node != nullptr) {
+          cnode_inputs.emplace_back(new_value_node);
+        }
+      } else {
+        // if input is a ValueNode<FuncGraph>
+        auto new_value_node = CreateNewFuncGraphValueNode(anf, graph);
+        if (new_value_node != nullptr) {
+          cnode_inputs.emplace_back(new_value_node);
+        }
       }
       continue;
     } else if (anf->isa<Parameter>()) {
@@ -483,6 +538,59 @@ KernelGraphPtr SessionBasic::ConstructKernelGraph(const AnfNodePtrList &lst, con
   }
   // add a make_tuple at the end of graph as output
   graph->set_output(ConstructOutput(outputs, graph));
+  MS_EXCEPTION_IF_NULL(context_);
+  FuncGraphManagerPtr manager = context_->manager();
+  if (manager) {
+    manager->AddFuncGraph(graph);
+    graph->set_manager(manager);
+  }
+  graph->SetExecOrderByDefault();
+  opt::BackendCommonOptimization(graph);
+  return graph;
+}
+
+KernelGraphPtr SessionBasic::ConstructKernelGraph(const FuncGraphPtr &fg, const AnfNodePtrList &outputs) {
+  MS_EXCEPTION_IF_NULL(fg);
+  auto node_list = TopoSort(fg->get_return());
+  auto graph = NewKernelGraph();
+  MS_LOG(INFO) << "Create graph: " << graph->graph_id();
+  std::unordered_map<AnfNodePtr, AnfNodePtr> other_graph_cnode;
+  size_t from_other_graph_depend_num = 0;
+  for (const auto &node : node_list) {
+    MS_EXCEPTION_IF_NULL(node);
+    MS_LOG(DEBUG) << "Start create new cnode, node = " << node->DebugString();
+    if (!node->isa<CNode>()) {
+      MS_LOG(DEBUG) << "Node " << node->DebugString() << " is not CNode";
+      continue;
+    } else {
+      auto cnode = node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      // create a new cnode object
+      bool from_other_graph = false;
+      // only first depend from other graph can create
+      bool valid_input = true;
+      if (from_other_graph_depend_num != 0 && AnfAlgo::CheckPrimitiveType(node, prim::kPrimDepend)) {
+        valid_input = false;
+      }
+      auto new_cnode = CreateNewCNode(cnode, valid_input, graph.get(), &from_other_graph, &other_graph_cnode);
+      if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimDepend) && from_other_graph) {
+        from_other_graph_depend_num++;
+      }
+      MS_EXCEPTION_IF_NULL(new_cnode);
+      new_cnode->set_abstract(cnode->abstract());
+      new_cnode->set_scope(cnode->scope());
+      // record map relations between anf from ME and new anf node used in backend
+      graph->FrontBackendlMapAdd(node, new_cnode);
+
+      // set original return to kernel_graph
+      if (IsPrimitive(new_cnode->input(kAnfPrimitiveIndex), prim::kPrimReturn)) {
+        graph->set_return(new_cnode);
+      }
+    }
+  }
+
+  // add a make_tuple at the end of graph as output
+  // graph->set_output(ConstructOutput(outputs, graph));
   MS_EXCEPTION_IF_NULL(context_);
   FuncGraphManagerPtr manager = context_->manager();
   if (manager) {
