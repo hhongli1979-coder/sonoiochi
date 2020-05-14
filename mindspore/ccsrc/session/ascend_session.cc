@@ -1543,7 +1543,7 @@ AnfNodePtrList AscendSession::GetFuncGraphOutput(NotNull<FuncGraphPtr> fg) {
       return outputs;
     }
   }
-  MS_LOG(EXCEPTION) << fg->ToString() << " no outputs!";
+  return {};
 }
 
 std::tuple<GraphId, NotNull<KernelGraphPtr>> AscendSession::CompileGraph(NotNull<FuncGraphPtr> fg,
