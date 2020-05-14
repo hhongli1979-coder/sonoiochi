@@ -83,6 +83,7 @@ set_target_properties(_c_dataengine PROPERTIES
 
 ################# Link with external libraries ########################
 if (${CMAKE_SYSTEM_NAME} MATCHES "Windows")
+    target_link_libraries(_c_dataengine PRIVATE mindspore_gvar)
     target_link_libraries(_c_dataengine PRIVATE mindspore)
     target_link_libraries(_c_dataengine PRIVATE mindspore::pybind11_module ${PYTHON_LIBRARIES} mindspore::protobuf ${SECUREC_LIBRARY})
 else()
