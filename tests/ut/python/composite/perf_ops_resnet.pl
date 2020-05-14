@@ -33,3 +33,5 @@ perf(relu(), biasadd(), mm(), logits());
 
 reinit();
 perf(relu(), biasadd(), mm(), mean(), logits());
+
+reinit();

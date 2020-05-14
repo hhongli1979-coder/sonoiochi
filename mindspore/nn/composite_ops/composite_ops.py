@@ -153,6 +153,8 @@ class BNTrainingUpdate(Composite):
         self.mul = P.Mul()
         self.sub = P.Sub()
         self.add = P.TensorAdd()
+        self.add_fp16 = P.TensorAdd()
+        self.add_fp16.add_prim_attr("fix_precision", "float16")
         self.sqrt = P.Sqrt()
         self.reshape = P.Reshape()
         self.cast = P.Cast()
@@ -177,7 +179,7 @@ class BNTrainingUpdate(Composite):
         addend_mul = self.mul(multiplier_div, save_mean_reduce)
         addend_sub = self.sub(offset, addend_mul)
         addend = self.reshape(addend_sub, mid_shape)
-        res_y = self.add(self.mul(multiplier, x), addend)
+        res_y = self.add_fp16(self.mul(multiplier, x), addend)
         if num == 1:
             batch_var_scaler = 0.0
         else:
@@ -205,14 +207,22 @@ class BNTrainingUpdateGrad(Composite):
         self.epsilon = epsilon
         self.cast = P.Cast()
         self.mul = P.Mul()
+        self.mul.add_prim_attr("fix_precision", "float32")
         self.reshape = P.Reshape()
         self.sqrt = P.Sqrt()
+        self.sqrt.add_prim_attr("fix_precision", "float32")
         self.dtype = P.DType()
         self.shape = P.Shape()
         self.reduce_sum_scale = P.ReduceSum()
         self.reduce_sum_scale.add_prim_attr("atomic_add", "scale_mul")
+        self.reduce_sum_scale.add_prim_attr("fix_precision", "float32")
         self.reduce_sum_grad = P.ReduceSum()
         self.reduce_sum_grad.add_prim_attr("atomic_add", "grads")
+        self.reduce_sum_grad.add_prim_attr("fix_precision", "float32")
+        self.add = P.TensorAdd()
+        self.add.add_prim_attr("fix_precision", "float32")
+        self.div = P.RealDiv()
+        self.div.add_prim_attr("fix_precision", "float32")
 
     def construct(self, grads, x, batch_mean, batch_variance):
         shape_x = self.shape(x)
@@ -220,11 +230,11 @@ class BNTrainingUpdateGrad(Composite):
         axis = [0, 2, 3]
         batch_mean_inverse = self.mul(batch_mean, -1)
         input_mean = self.reshape(batch_mean_inverse, mid_shape)
-        x_sub = x + input_mean
+        x_sub = self.add(x, input_mean)
 
-        data_adds = batch_variance + P.Fill()(self.dtype(x), (1, ), self.epsilon)
+        data_adds = self.add(batch_variance, P.Fill()(self.dtype(x), (1, ), self.epsilon))
         data_rsqrt = self.sqrt(data_adds)
-        data_rsqrts = 1.0 / data_rsqrt
+        data_rsqrts = self.div(1.0, data_rsqrt)
         rsqrts_broadcast = self.reshape(data_rsqrts, mid_shape)
         x_norm = self.mul(x_sub, rsqrts_broadcast)
 
@@ -284,8 +294,10 @@ class ApplyMomentum(Composite):
         # self.use_nesterov = validator.check_type('use_nesterov', use_nesterov, [bool])
         # self.use_locking = validator.check_type('use_locking', use_locking, [bool])
         self.gradient_scale = validator.check_type('gradient_scale', gradient_scale, [float])
-        self.fake_output_assign = P.InplaceAssign()
-        self.fake_output_assign.add_prim_attr("fake_output", True)
+        self.fake_output_assign_1 = P.InplaceAssign()
+        self.fake_output_assign_1.add_prim_attr("fake_output", True)
+        self.fake_output_assign_2 = P.InplaceAssign()
+        self.fake_output_assign_2.add_prim_attr("fake_output", True)
 
     def construct(self, variable, accumulation, gradient):
         gradient = gradient * self.gradient_scale
@@ -298,9 +310,10 @@ class ApplyMomentum(Composite):
         # else:
         #     variable_inplace = variable - gradient * self.learning_rate - \
         #         accumulation_inplace * self.momentum * self.learning_rate
-        gradient = P.InplaceAssign()(accumulation, accumulation_inplace, gradient)
-        return self.fake_output_assign(variable, variable_inplace, gradient)
 
+        accumulation_inplace = self.fake_output_assign_1(accumulation, accumulation_inplace, accumulation_inplace)
+        variable_inplace = self.fake_output_assign_(variable, variable_inplace, variable_inplace)
+        return accumulation_inplace, variable_inplace
 class BiasAdd(Composite):
     def __init__(self):
         super(BiasAdd, self).__init__()

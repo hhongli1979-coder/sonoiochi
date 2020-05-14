@@ -317,26 +317,126 @@ AnfNodePtr CreateNewFuseCNode(const std::shared_ptr<session::KernelGraph> &kerne
   return fuse_cnode;
 }
 
+bool IsMakeTupleOut(const AnfNodePtr &out, AnfNodePtrList &real_outs) {
+  if (IsPrimitiveCNode(out, prim::kPrimMakeTuple)) {
+    auto &inputs = out->cast<CNodePtr>()->inputs();
+    for (size_t i = 1; i < inputs.size(); ++i) {
+      real_outs.push_back(inputs[i]);
+    }
+    return true;
+  }
+
+  if (AnfAlgo::GetCNodeFuncGraphPtr(out) != nullptr) {
+    auto fg = AnfAlgo::GetCNodeFuncGraphPtr(out);
+    auto fg_out = fg->output();
+    if (IsPrimitiveCNode(fg_out, prim::kPrimMakeTuple)) {
+      auto inputs = fg_out->cast<CNodePtr>()->inputs();
+      for (size_t i = 1; i < inputs.size(); ++i) {
+        real_outs.push_back(inputs[i]);
+      }
+      return true;
+    }
+  }
+
+  return false;
+}
+
 void ReplaceNewFuseCNode(const std::shared_ptr<session::KernelGraph> &kernel_graph, const AnfNodePtr &new_fuse_cnode,
                          const AnfNodePtrList &outputs) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto mng = kernel_graph->manager();
   MS_EXCEPTION_IF_NULL(mng);
-  if (outputs.size() > 1) {
-    std::vector<AnfNodePtr> fn_inputs;
-    for (size_t out_idx = 0; out_idx < outputs.size(); out_idx++) {
-      size_t inv_idx = outputs.size() - 1 - out_idx;
+  // single out
+  if (outputs.size() == 1) {
+    mng->Replace(outputs[0], new_fuse_cnode);
+    return;
+  }
+
+  std::vector<AnfNodePtr> fn_inputs;
+  for (size_t out_idx = 0; out_idx < outputs.size(); out_idx++) {
+    AnfNodePtrList real_outs;
+    // not make tuple out, replace
+    if (!IsMakeTupleOut(outputs[out_idx], real_outs)) {
       fn_inputs.clear();
       fn_inputs.push_back(NewValueNode(prim::kPrimTupleGetItem));
       fn_inputs.push_back(new_fuse_cnode);
-      fn_inputs.push_back(NewValueNode(MakeValue(SizeToInt(inv_idx))));
+      fn_inputs.push_back(NewValueNode(MakeValue(SizeToInt(out_idx))));
       auto new_out = kernel_graph->NewCNode(fn_inputs);
-      new_out->set_abstract(outputs[inv_idx]->abstract());
-      mng->Replace(outputs[inv_idx], new_out);
+      new_out->set_abstract(outputs[out_idx]->abstract());
+      mng->Replace(outputs[out_idx], new_out);
+      continue;
     }
-  } else {
-    mng->Replace(outputs[0], new_fuse_cnode);
+
+    // the out is make tuple , modify the get_item node's value
+    auto users = mng->node_users()[outputs[out_idx]];
+    for (auto &user : users) {
+      auto use_node = user.first;
+      if (use_node->isa<CNode>() && (IsPrimitiveCNode(use_node, prim::kPrimTupleGetItem))) {
+        auto get_item_cnode = use_node->cast<CNodePtr>();
+        auto value_input = get_item_cnode->input(kInputNodeOutputIndexInTupleGetItem);
+        MS_EXCEPTION_IF_NULL(value_input);
+        auto value_node = value_input->cast<ValueNodePtr>();
+        MS_EXCEPTION_IF_NULL(value_node);
+        int item_idx = GetValue<int>(value_node->value());
+        int new_item_idx = SizeToInt(out_idx) + item_idx;
+        fn_inputs.clear();
+        fn_inputs.push_back(NewValueNode(prim::kPrimTupleGetItem));
+        fn_inputs.push_back(new_fuse_cnode);
+        fn_inputs.push_back(NewValueNode(new_item_idx));
+        auto new_out = kernel_graph->NewCNode(fn_inputs);
+        new_out->set_abstract(get_item_cnode->abstract());
+        mng->Replace(get_item_cnode, new_out);
+      }
+    }
   }
+}
+
+AnfNodePtrList EliminateMakeTuple(FuncGraphPtr &fg, FuncGraphManagerPtr &mng) {
+  AnfNodePtrList outs;
+  auto out_node = fg->output();
+  if (IsPrimitiveCNode(out_node, prim::kPrimMakeTuple)) {
+    std::vector<AnfNodePtr> output_args;
+    auto out_cnode = out_node->cast<CNodePtr>();
+    for (auto out : out_cnode->inputs()) {
+      if (IsPrimitiveCNode(out, prim::kPrimMakeTuple)) {
+        auto inputs = out->cast<CNodePtr>()->inputs();
+        for (size_t i = 1; i < inputs.size(); ++i) {
+          output_args.push_back(inputs[i]);
+        }
+      } else {
+        output_args.push_back(out);
+      }
+    }
+    if (output_args.size() != out_cnode->inputs().size()) {
+      auto new_out = fg->NewCNode(output_args);
+      mng->Replace(out_node, new_out);
+    }
+
+    for (size_t i = 1; i < output_args.size(); ++i) {
+      outs.push_back(output_args[i]);
+    }
+    return outs;
+  }
+
+  outs.push_back(out_node);
+  return outs;
+}
+
+AnfNodePtrList GetExpandOuts(const AnfNodePtrList &outs) {
+  AnfNodePtrList res;
+  if (outs.size() <= 1) {
+    return outs;
+  }
+
+  for (auto out : outs) {
+    AnfNodePtrList real_outs;
+    if (IsMakeTupleOut(out, real_outs)) {
+      res.insert(res.end(), real_outs.begin(), real_outs.end());
+      continue;
+    }
+    res.push_back(out);
+  }
+  return res;
 }
 }  // namespace
 
@@ -355,7 +455,9 @@ void FuseComposite(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
         AnfNodePtrList outputs;
         std::tie(fg, inputs, outputs) = compile::TransformSegmentToAnfGraph(fuse_nodes);
 
-        auto fuse_new_node = CreateNewFuseCNode(kernel_graph, fg, inputs, outputs);
+        // Remove nest make tuple in outs
+        auto expand_out = GetExpandOuts(outputs);
+        auto fuse_new_node = CreateNewFuseCNode(kernel_graph, fg, inputs, expand_out);
 
         ReplaceNewFuseCNode(kernel_graph, fuse_new_node, outputs);
 
@@ -371,6 +473,7 @@ void FuseComposite(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
           }
         }
 
+        EliminateMakeTuple(fg, mng);
         // Set composite flag
         auto ori_fg = GetValueNode<FuncGraphPtr>(node->input(kAnfPrimitiveIndex));
         fg->set_flags(FUNC_GRAPH_FLAG_COMPOSITE, ori_fg->get_flag(FUNC_GRAPH_FLAG_COMPOSITE));

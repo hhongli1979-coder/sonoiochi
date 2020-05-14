@@ -24,6 +24,12 @@ perf(logsoftmax());
 reinit();
 perf(tanh());
 
+reinit();
+perf(MaximumGrad);
+
+reinit();
+perf(MinimumGrad);
+
 # composite ops
 reinit();
 perf(biasadd(), gelu(), layernorm(), logsoftmax(), tanh());
