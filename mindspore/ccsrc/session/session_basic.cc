@@ -227,13 +227,14 @@ ValueNodePtr CreateNewFuncGraphValueNode(const AnfNodePtr &anf, KernelGraph *gra
     return nullptr;
   }
 
-  ValueNodePtr new_value_node = std::make_shared<ValueNode>(std::make_shared<FuncGraph>(*(value->cast<FuncGraphPtr>())));
+  ValueNodePtr new_value_node =
+    std::make_shared<ValueNode>(std::make_shared<FuncGraph>(*(value->cast<FuncGraphPtr>())));
   new_value_node->set_abstract(value_node->abstract());
   // create new kernel_info of new value_node
   auto kernel_info = std::make_shared<device::KernelInfo>();
   kernel_info->SetFeatureMapFlag(false);
   new_value_node->set_kernel_info(kernel_info);
-  //create kernel_build_info for new value node
+  // create kernel_build_info for new value node
   auto kernel_build_info_builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
   AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_builder->Build(), new_value_node.get());
   AnfAlgo::SetGraphId(graph->graph_id(), new_value_node.get());
@@ -434,7 +435,7 @@ CNodePtr SessionBasic::CreateNewCNode(const CNodePtr &cnode, bool valid_input, K
   auto attr_input = cnode->input(kAnfPrimitiveIndex);
   MS_EXCEPTION_IF_NULL(attr_input);
   if (IsValueNode<FuncGraph>(attr_input)) {
-    //create ValueNode<FuncGraph> to cnode:call
+    // create ValueNode<FuncGraph> to cnode:call
     auto call_func_graph = AnfAlgo::GetCNodeFuncGraph(cnode);
     MS_EXCEPTION_IF_NULL(call_func_graph);
     cnode_inputs = {std::make_shared<ValueNode>(std::make_shared<FuncGraph>(*(call_func_graph)))};
@@ -580,11 +581,16 @@ KernelGraphPtr SessionBasic::ConstructKernelGraph(const FuncGraphPtr &fg, const 
       new_cnode->set_scope(cnode->scope());
       // record map relations between anf from ME and new anf node used in backend
       graph->FrontBackendlMapAdd(node, new_cnode);
+
+      // set original return to kernel_graph
+      if (IsPrimitive(new_cnode->input(kAnfPrimitiveIndex), prim::kPrimReturn)) {
+        graph->set_return(new_cnode);
+      }
     }
   }
 
   // add a make_tuple at the end of graph as output
-  graph->set_output(ConstructOutput(outputs, graph));
+  // graph->set_output(ConstructOutput(outputs, graph));
   MS_EXCEPTION_IF_NULL(context_);
   FuncGraphManagerPtr manager = context_->manager();
   if (manager) {
