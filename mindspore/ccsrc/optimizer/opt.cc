@@ -121,11 +121,22 @@ bool SubstitutionList::ApplyTransform(const OptimizerPtr &optimizer, const AnfNo
     AnfNodePtr node = todo.front();
     todo.pop_front();
 
+#ifdef ENABLE_PROFILE
+    double ss = GetTime();
+#endif
     // check whether this node has been matched.
+<<<<<<< HEAD
+=======
+    // if (node == nullptr || node->seen_ == seen || !all_nodes.contains(node)) {
+>>>>>>> 601eb10179b6b6dd32067deee0b6cf4ac90bf9e2
     if (node == nullptr || node->seen_ == seen || !isTraversable(node) || !all_nodes.contains(node)) {
       continue;
     }
     node->seen_ = seen;
+
+#ifdef ENABLE_PROFILE
+    MsProfile::StatTime("seen.after", GetTime() - ss);
+#endif
 
     // select nodes that this transform can be applied.
     bool is_match = transform->predicate_(node);
