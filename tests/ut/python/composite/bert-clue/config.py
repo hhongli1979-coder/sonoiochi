@@ -15,58 +15,48 @@
 """
 network config setting, will be used in dataset.py, run_pretrain.py
 """
-import os
 from easydict import EasyDict as edict
 import mindspore.common.dtype as mstype
 from mindspore.model_zoo.Bert_NEZHA import BertConfig
-_cur_dir = os.path.dirname(os.path.realpath(__file__))
 cfg = edict({
-    'bert_network': 'large',
-    'epoch_size': 10,
-    'dataset_sink_mode': True,
-    'data_sink_num': 100,
-    'do_shuffle': True,
-    'do_train_with_lossscale': False,
-    'loss_scale_value': 2**32,
+    'bert_network': 'nezha',
+    'loss_scale_value': 1,
     'scale_factor': 2,
     'scale_window': 1000,
-    'save_checkpoint_steps': 2000,
-    'keep_checkpoint_max': 1,
-    'checkpoint_prefix': "checkpoint_bert",
-    # Load exist ckpt, please add your own ckpt path;
-    # Default is null to train a new model.
-    'init_ckpt': "",
-    # please add your own dataset path
-    'data_dir': _cur_dir + "/zh-wiki/",
-    # please add your own dataset schema path
-    'schema_dir': _cur_dir + "/datasetSchema.json",
     'optimizer': 'Lamb',
     'AdamWeightDecayDynamicLR': edict({
         'learning_rate': 3e-5,
-        'end_learning_rate': 0.0,
+        'end_learning_rate': 1e-7,
         'power': 5.0,
         'weight_decay': 1e-5,
         'eps': 1e-6,
+        'warmup_steps': 10000,
     }),
     'Lamb': edict({
         'start_learning_rate': 3e-5,
-        'end_learning_rate': 0.0,
+        'end_learning_rate': 1e-7,
         'power': 10.0,
         'warmup_steps': 10000,
         'weight_decay': 0.01,
         'eps': 1e-6,
-        'decay_filter': lambda x: False,
     }),
     'Momentum': edict({
         'learning_rate': 2e-5,
         'momentum': 0.9,
     }),
 })
+
+'''
+Including two kinds of network: \
+base: Goole BERT-base(the base version of BERT model).
+large: BERT-NEZHA(a Chinese pretrained language model developed by Huawei, which introduced a improvement of \
+       Functional Relative Posetional Encoding as an effective positional encoding scheme).
+'''
 if cfg.bert_network == 'base':
     bert_net_cfg = BertConfig(
-        batch_size=16,
+        batch_size=32,
         seq_length=128,
-        vocab_size=21136,
+        vocab_size=21128,
         hidden_size=768,
         num_hidden_layers=12,
         num_attention_heads=12,
@@ -83,13 +73,13 @@ if cfg.bert_network == 'base':
         dtype=mstype.float32,
         compute_type=mstype.float16,
     )
-else:
+if cfg.bert_network == 'nezha':
     bert_net_cfg = BertConfig(
-        batch_size=16,
+        batch_size=32,
         seq_length=128,
-        vocab_size=21136,
+        vocab_size=21128,
         hidden_size=1024,
-        num_hidden_layers=24,
+        num_hidden_layers=2,
         num_attention_heads=16,
         intermediate_size=4096,
         hidden_act="gelu",
@@ -98,7 +88,7 @@ else:
         max_position_embeddings=512,
         type_vocab_size=2,
         initializer_range=0.02,
-        use_relative_positions=True,
+        use_relative_positions=False,
         input_mask_from_dataset=True,
         token_type_ids_from_dataset=True,
         dtype=mstype.float32,

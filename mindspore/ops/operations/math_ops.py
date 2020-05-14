@@ -1683,23 +1683,6 @@ class GreaterEqual(_LogicBinaryOp):
         [True, True, False]
     """
 
-    __mindspore_signature__ = (sig_dtype.T, sig_dtype.T)
-    @prim_attr_register
-    def __init__(self):
-        """Init GreaterEqual"""
-        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
-
-    def __call__(self, x, y):
-        raise NotImplementedError
-
-    def infer_shape(self, x_shape, y_shape):
-        return _get_broadcast_shape(x_shape, y_shape, self.prim_name())
-
-    def infer_dtype(self, x_dtype, y_dtype):
-        args = {"x_dtype": x_dtype, "y_dtype": y_dtype}
-        validator.check_tensor_type_same(args, mstype.number_type, self.prim_name())
-        return mstype.bool_
-
 
 class Less(_LogicBinaryOp):
     """
@@ -1753,22 +1736,6 @@ class LessEqual(_LogicBinaryOp):
         >>> less_equal(input_x, input_y)
         [True, False, True]
     """
-
-    @prim_attr_register
-    def __init__(self):
-        """init LessEqual"""
-        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
-
-    def __call__(self, x, y):
-        raise NotImplementedError
-
-    def infer_shape(self, x_shape, y_shape):
-        return _get_broadcast_shape(x_shape, y_shape, self.prim_name())
-
-    def infer_dtype(self, x_dtype, y_dtype):
-        args = {"x_dtype": x_dtype, "y_dtype": y_dtype}
-        validator.check_tensor_type_same(args, mstype.number_type, self.prim_name())
-        return mstype.bool_
 
 
 class LogicalNot(PrimitiveWithInfer):

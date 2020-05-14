@@ -15,6 +15,9 @@
  */
 
 #include "pre_activate/pass/add_atomic_clean.h"
+#include <memory>
+#include <vector>
+#include <functional>
 #include "operator/ops.h"
 #include "utils/utils.h"
 #include "utils/graph_utils.h"
@@ -72,12 +75,15 @@ CNodePtr CreateTbeAtomicCleanNode(const std::shared_ptr<session::KernelGraph> &k
   AnfAlgo::SetStreamDistinctionLabel(AnfAlgo::GetStreamDistinctionLabel(pre_node.get()), clean_zero.get());
   return clean_zero;
 }
-}
+}  // namespace
 
 void AddAtomicClean(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto mng = kernel_graph->manager();
-  MS_EXCEPTION_IF_NULL(mng);
+  if (mng == nullptr) {
+    MS_LOG(ERROR) << "Graph has not mng: " << kernel_graph->ToString();
+    return;
+  }
   auto &todos = kernel_graph->execution_order();
   for (auto iter = todos.cbegin(); iter != todos.end(); ++iter) {
     auto node = *iter;
@@ -89,7 +95,7 @@ void AddAtomicClean(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
         const auto &cnode = input->cast<CNodePtr>();
         for (size_t i = 0; i < cnode->inputs().size(); ++i) {
           if (HasAtomic(cnode->input(i))) {
-            g_output_idx.push_back(i-1);
+            g_output_idx.push_back(i - 1);
           }
         }
       } else if (HasAtomic(input)) {

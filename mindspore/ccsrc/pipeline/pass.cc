@@ -131,8 +131,9 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
 
   OptPassGroupMap map_a({{"a_1", a_1},
                          {"a_2", a_2},
-                         {"a_3", a_3},
-                         {"a_4", a_4},
+                         // TODO(LinYifan): fix this issue.
+                         // {"a_3", a_3},
+                         // {"a_4", a_4},
                          {"auto_parallel", opt::OptPassConfig(parallel::StepAutoParallel)},
                          {"parallel", opt::OptPassConfig(parallel::StepParallel)},
                          {"allreduce_fusion", opt::OptPassConfig(parallel::StepAllreduceFusion)},

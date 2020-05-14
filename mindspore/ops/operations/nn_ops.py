@@ -575,12 +575,12 @@ class BNTrainingReduce(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, mode=0, epsilon=1e-5, momentum=0.1):
         self.init_prim_io_names(inputs=['x'], outputs=['sum', 'square_sum'])
-        self.mode = validator.check_integer('mode', mode, [0, 1], Rel.IN)
-        self.epsilon = validator.check_number_range('epsilon', epsilon, 0, 1, Rel.INC_RIGHT)
-        self.momentum = validator.check_number_range('momentum', momentum, 0, 1, Rel.INC_BOTH)
+        self.mode = validator.check_integer('mode', mode, [0, 1], Rel.IN, self.name)
+        self.epsilon = validator.check_number_range('epsilon', epsilon, 0, 1, Rel.INC_RIGHT, self.name)
+        self.momentum = validator.check_number_range('momentum', momentum, 0, 1, Rel.INC_BOTH, self.name)
 
     def infer_shape(self, x):
-        input_shp = _infer_shape_reduce(x, (0, 2, 3), False, self.prim_name())
+        input_shp = _infer_shape_reduce(x, (0, 2, 3), False, self.name)
         return (input_shp, input_shp)
 
     def infer_dtype(self, x):

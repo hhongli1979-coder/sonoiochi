@@ -14,6 +14,7 @@
 # ============================================================================
 """momentum"""
 from mindspore.ops import functional as F, composite as C, operations as P
+from mindspore.ops.operations import rops as RO
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
 import mindspore.common.dtype as mstype
@@ -103,7 +104,7 @@ class Momentum(Optimizer):
         self.params = self.parameters
         self.moments = self.params.clone(prefix="moments", init='zeros')
         self.hyper_map = C.HyperMap()
-        self.opt = P.ApplyMomentum()
+        self.opt = RO.ApplyMomentum()
 
     def construct(self, gradients):
         params = self.params

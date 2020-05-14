@@ -14,46 +14,23 @@
 # ============================================================================
 """
 #################pre_train bert example on zh-wiki########################
-python run_pretrain.py --backend=ms
+python run_pretrain.py
 """
 
 import os
 import argparse
-import time
+import mindspore.communication.management as D
 from mindspore import context
 from mindspore.train.model import Model
+from mindspore.train.parallel_utils import ParallelMode
 from mindspore.nn.wrap.loss_scale import DynamicLossScaleUpdateCell
-from mindspore.train.callback import Callback, ModelCheckpoint, CheckpointConfig
+from mindspore.train.callback import Callback, ModelCheckpoint, CheckpointConfig, TimeMonitor
 from mindspore.model_zoo.Bert_NEZHA import BertNetworkWithLoss, BertTrainOneStepCell, BertTrainOneStepWithLossScaleCell
 from mindspore.nn.optim import Lamb, Momentum, AdamWeightDecayDynamicLR
-from dataset import create_train_dataset
+from dataset import create_bert_dataset
 from config import cfg, bert_net_cfg
 _current_dir = os.path.dirname(os.path.realpath(__file__))
 
-class TimeMonitor(Callback):
-    def __init__(self, data_size):
-        super(TimeMonitor, self).__init__()
-        self.data_size = data_size
-        self.step_time_cost = []
-        self.epoch_time_cost = []
-        self.per_step_time = []
-
-    def epoch_begin(self, run_context):
-        self.epoch_time = time.time()
-
-    def epoch_end(self, run_context):
-        epoch_mseconds = (time.time() - self.epoch_time) * 1000
-        per_step_mseconds = epoch_mseconds / self.data_size
-        self.epoch_time_cost.append(epoch_mseconds)
-        self.per_step_time.append(per_step_mseconds)
-        print("epoch time: {0}, per step time: {1}".format(epoch_mseconds, per_step_mseconds))
-
-    def step_begin(self, run_context):
-        self.step_time = time.time()
-
-    def step_end(self, run_context):
-        step_mseconds = (time.time() - self.step_time) * 1000
-        self.step_time_cost.append(step_mseconds)
 
 class LossCallBack(Callback):
     """
@@ -64,33 +41,65 @@ class LossCallBack(Callback):
     Args:
         per_print_times (int): Print loss every times. Default: 1.
     """
+
     def __init__(self, per_print_times=1):
         super(LossCallBack, self).__init__()
         if not isinstance(per_print_times, int) or per_print_times < 0:
             raise ValueError("print_step must be int and >= 0")
         self._per_print_times = per_print_times
+
     def step_end(self, run_context):
         cb_params = run_context.original_args()
-        with open("./loss.log", "w+") as f:
+        print("epoch: {}, step: {}, outputs are {}".format(
+            cb_params.cur_epoch_num, cb_params.cur_step_num, str(cb_params.net_outputs)))
+        with open("./loss.log", "a+") as f:
             f.write("epoch: {}, step: {}, outputs are {}".format(cb_params.cur_epoch_num, cb_params.cur_step_num,
                                                                  str(cb_params.net_outputs)))
             f.write('\n')
 
+
 def run_pretrain():
     """pre-train bert_clue"""
-    parser = argparse.ArgumentParser(description='bert_pretrain')
-    parser.add_argument("--backend", type=str, default="", help="")
-    args_opt = parser.parse_args()
-    context.set_context(mode=context.GRAPH_MODE)
-    context.set_context(device_target="Ascend")
-    context.set_context(reserve_class_name_in_scope=False)
-    if args_opt.backend == "ms":
-        context.set_context(save_graphs=True)
-        context.set_context(enable_task_sink=True)
-        context.set_context(enable_loop_sink=True)
-        context.set_context(enable_mem_reuse=True)
+    device_id = int(os.getenv('DEVICE_ID'))
+    parser = argparse.ArgumentParser(description='bert pre_training')
+    parser.add_argument("--distribute", type=str, default="false", help="Run distribute, default is false.")
+    parser.add_argument("--epoch_size", type=int, default="1", help="Epoch size, default is 1.")
+    parser.add_argument("--device_id", type=int, default=device_id, help="Device id, default is 0.")
+    parser.add_argument("--device_num", type=int, default=1, help="Use device nums, default is 1.")
+    parser.add_argument("--enable_loop_sink", type=str, default="true", help="Enable loop sink, default is true.")
+    parser.add_argument("--enable_mem_reuse", type=str, default="true", help="Enable mem reuse, default is true.")
+    parser.add_argument("--enable_save_ckpt", type=str, default="true", help="Enable save checkpoint, default is true.")
+    parser.add_argument("--enable_lossscale", type=str, default="true", help="Use lossscale or not, default is not.")
+    parser.add_argument("--do_shuffle", type=str, default="true", help="Enable shuffle for dataset, default is true.")
+    parser.add_argument("--enable_data_sink", type=str, default="true", help="Enable data sink, default is true.")
+    parser.add_argument("--data_sink_steps", type=int, default="1", help="Sink steps for each epoch, default is 1.")
+    parser.add_argument("--checkpoint_path", type=str, default="", help="Checkpoint file path")
+    parser.add_argument("--save_checkpoint_steps", type=int, default=1000, help="Save checkpoint steps, "
+                                                                                "default is 1000.")
+    parser.add_argument("--save_checkpoint_num", type=int, default=1, help="Save checkpoint numbers, default is 1.")
+    parser.add_argument("--data_dir", type=str, default="", help="Data path, it is better to use absolute path")
+    parser.add_argument("--schema_dir", type=str, default="", help="Schema path, it is better to use absolute path")
 
-    ds = create_train_dataset()
+    args_opt = parser.parse_args()
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", device_id=args_opt.device_id)
+    context.set_context(enable_loop_sink=(args_opt.enable_loop_sink == "true"),
+                        enable_mem_reuse=(args_opt.enable_mem_reuse == "true"))
+    context.set_context(reserve_class_name_in_scope=False)
+    context.set_context(save_graphs=True)
+
+    if args_opt.distribute == "true":
+        device_num = args_opt.device_num
+        context.reset_auto_parallel_context()
+        context.set_auto_parallel_context(parallel_mode=ParallelMode.DATA_PARALLEL, mirror_mean=True,
+                                          device_num=device_num)
+        D.init()
+        rank = args_opt.device_id % device_num
+    else:
+        rank = 0
+        device_num = 1
+
+    ds = create_bert_dataset(args_opt.epoch_size, device_num, rank, args_opt.do_shuffle, args_opt.enable_data_sink,
+                             args_opt.data_sink_steps, args_opt.data_dir, args_opt.schema_dir)
 
     netwithloss = BertNetworkWithLoss(bert_net_cfg, True)
 
@@ -98,7 +107,7 @@ def run_pretrain():
         optimizer = Lamb(netwithloss.trainable_params(), decay_steps=ds.get_dataset_size() * ds.get_repeat_count(),
                          start_learning_rate=cfg.Lamb.start_learning_rate, end_learning_rate=cfg.Lamb.end_learning_rate,
                          power=cfg.Lamb.power, warmup_steps=cfg.Lamb.warmup_steps, weight_decay=cfg.Lamb.weight_decay,
-                         eps=cfg.Lamb.eps, decay_filter=cfg.Lamb.decay_filter)
+                         eps=cfg.Lamb.eps)
     elif cfg.optimizer == 'Momentum':
         optimizer = Momentum(netwithloss.trainable_params(), learning_rate=cfg.Momentum.learning_rate,
                              momentum=cfg.Momentum.momentum)
@@ -109,21 +118,24 @@ def run_pretrain():
                                              end_learning_rate=cfg.AdamWeightDecayDynamicLR.end_learning_rate,
                                              power=cfg.AdamWeightDecayDynamicLR.power,
                                              weight_decay=cfg.AdamWeightDecayDynamicLR.weight_decay,
-                                             eps=cfg.AdamWeightDecayDynamicLR.eps)
+                                             eps=cfg.AdamWeightDecayDynamicLR.eps,
+                                             warmup_steps=cfg.AdamWeightDecayDynamicLR.warmup_steps)
     else:
         raise ValueError("Don't support optimizer {}, only support [Lamb, Momentum, AdamWeightDecayDynamicLR]".
                          format(cfg.optimizer))
-    callback = LossCallBack()
-    config_ck = CheckpointConfig(save_checkpoint_steps=cfg.save_checkpoint_steps,
-                                 keep_checkpoint_max=cfg.keep_checkpoint_max)
-    ckpoint_cb = ModelCheckpoint(prefix=cfg.checkpoint_prefix, config=config_ck)
     time_cb = TimeMonitor(data_size=ds.get_dataset_size())
+    callback = [LossCallBack(), time_cb]
+    if args_opt.enable_save_ckpt == "true":
+        config_ck = CheckpointConfig(save_checkpoint_steps=args_opt.save_checkpoint_steps,
+                                     keep_checkpoint_max=args_opt.save_checkpoint_num)
+        ckpoint_cb = ModelCheckpoint(prefix='checkpoint_bert', config=config_ck)
+        callback.append(ckpoint_cb)
 
-    if cfg.init_ckpt:
-        param_dict = load_checkpoint(cfg.init_ckpt)
+    if args_opt.checkpoint_path:
+        param_dict = load_checkpoint(args_opt.checkpoint_path)
         load_param_into_net(netwithloss, param_dict)
 
-    if cfg.do_train_with_lossscale:
+    if args_opt.enable_lossscale == "true":
         update_cell = DynamicLossScaleUpdateCell(loss_scale_value=cfg.loss_scale_value,
                                                  scale_factor=cfg.scale_factor,
                                                  scale_window=cfg.scale_window)
@@ -133,7 +145,8 @@ def run_pretrain():
         netwithgrads = BertTrainOneStepCell(netwithloss, optimizer=optimizer)
 
     model = Model(netwithgrads)
-    model.train(ds.get_repeat_count(), ds, callbacks=[callback, ckpoint_cb, time_cb],
-                dataset_sink_mode=cfg.dataset_sink_mode)
+    model.train(ds.get_repeat_count(), ds, callbacks=callback, dataset_sink_mode=(args_opt.enable_data_sink == "true"))
+
+
 if __name__ == '__main__':
     run_pretrain()

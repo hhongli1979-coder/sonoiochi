@@ -609,6 +609,8 @@ void SelectKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &func_grap
     default_format = *all_input_formats.begin();
   } else if (all_input_formats.count(kOpFormat_NC1HWC0) != 0) {
     default_format = kOpFormat_NC1HWC0;
+  } else if (all_input_formats.count(kOpFormat_DEFAULT) != 0) {
+    default_format = kOpFormat_DEFAULT;
   } else if (all_input_formats.count(kOpFormat_FRAC_Z) != 0) {
     default_format = kOpFormat_FRAC_Z;
   } else {
