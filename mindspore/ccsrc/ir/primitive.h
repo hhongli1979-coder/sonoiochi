@@ -49,23 +49,28 @@ enum PrimType {
 class Primitive : public Named {
  public:
   explicit Primitive(const std::string &name, const PrimType prim_type = kPrimTypeBuiltIn)
-      : Named(name), signatures_(), prim_type_(prim_type) {}
+      : Named(name), signatures_(), prim_type_(prim_type), recored_infer_add_attr_(false) {}
 
   Primitive(const Primitive &prim)
       : Named(prim),
         attrs_(prim.attrs_),
         signatures_(prim.signatures_),
         instance_name_(prim.instance_name_),
-        prim_type_(prim.prim_type_) {}
+        prim_type_(prim.prim_type_),
+        recored_infer_add_attr_(prim.recored_infer_add_attr_) {}
 
   MS_DECLARE_PARENT(Primitive, Named);
-
+  void BeginRecordAddAttr() { recored_infer_add_attr_ = true; }
+  void EndRecordAddAttr() { recored_infer_add_attr_ = false; }
   abstract::AbstractBasePtr ToPrimAbstract(const AnfNodePtr &anf_node);
   std::string ToString() const override { return name(); }
   virtual py::function GetBpropFunction();
   virtual py::function GetComputeFunction();
   Primitive &AddAttr(const std::string &name, const ValuePtr &attr) {
     attrs_[name] = attr;
+    if (recored_infer_add_attr_) {
+      infer_added_attrs_[name] = attr;
+    }
     return *this;
   }
 
@@ -88,6 +93,9 @@ class Primitive : public Named {
   ValuePtr GetAttr(const std::string &attrName) const {
     auto iter = attrs_.find(attrName);
     return iter == attrs_.cend() ? nullptr : iter->second;
+  }
+  std::unordered_map<std::string, ValuePtr> &InferAddedAttrs() {
+    return infer_added_attrs_;
   }
 
   const std::unordered_map<std::string, ValuePtr> &attrs() const { return attrs_; }
@@ -113,11 +121,13 @@ class Primitive : public Named {
 
  protected:
   std::unordered_map<std::string, ValuePtr> attrs_;
+  std::unordered_map<std::string, ValuePtr> infer_added_attrs_;
 
  private:
   std::vector<Signature> signatures_;
   std::string instance_name_;
   PrimType prim_type_;
+  bool recored_infer_add_attr_;
 };
 
 class PrimitivePy : public Primitive {

@@ -293,6 +293,7 @@ void DumpOperateAttrs(const AnfNodePtr &op, const std::shared_ptr<SubGraphIRInfo
     auto attrs = primitive->attrs();
     if (!attrs.empty()) {
       gsub->buffer << " {";
+      gsub->buffer << primitive.get() << ",";
       int i = 0;
       for (const auto &attr : attrs) {
         if (attr.first == PARALLEL_STRATEGY) {
