@@ -160,12 +160,30 @@ PrimitivePtr AnfRuntimeAlgorithm::GetCNodePrimitive(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(cnode);
   auto attr_input = GetCNodePrimitiveNode(cnode);
   MS_EXCEPTION_IF_NULL(attr_input);
+  if (attr_input->isa<CNode>() || IsValueNode<FuncGraph>(attr_input)) {
+    MS_LOG(DEBUG) << "This node input[0] may be a CNode or ValueNode<FuncGraph>, not a Primitive.";
+    return nullptr;
+  }
   auto value_node = attr_input->cast<ValueNodePtr>();
   MS_EXCEPTION_IF_NULL(value_node);
   auto value = value_node->value();
   MS_EXCEPTION_IF_NULL(value);
   auto primitive = value->cast<PrimitivePtr>();
   return primitive;
+}
+
+FuncGraphPtr AnfRuntimeAlgorithm::GetCNodeFuncGraph(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto attr_input = GetCNodePrimitiveNode(cnode);
+  MS_EXCEPTION_IF_NULL(attr_input);
+  auto value_node = attr_input->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(value_node);
+  auto value = value_node->value();
+  MS_EXCEPTION_IF_NULL(value);
+  auto func_graph = value->cast<FuncGraphPtr>();
+  return func_graph;
 }
 
 bool AnfRuntimeAlgorithm::CheckPrimitiveType(const AnfNodePtr &node, const PrimitivePtr &primitive_type) {
@@ -181,9 +199,19 @@ bool AnfRuntimeAlgorithm::CheckPrimitiveType(const AnfNodePtr &node, const Primi
 std::string AnfRuntimeAlgorithm::GetCNodeName(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (node->isa<CNode>()) {
-    auto primitive = AnfAlgo::GetCNodePrimitive(node);
-    MS_EXCEPTION_IF_NULL(primitive);
-    return primitive->name();
+    auto attr_input = node->cast<CNodePtr>()->input(kAnfPrimitiveIndex);
+    MS_EXCEPTION_IF_NULL(attr_input);
+    if (IsValueNode<FuncGraph>(attr_input)) {
+      auto func_graph = AnfAlgo::GetCNodeFuncGraph(node);
+      MS_EXCEPTION_IF_NULL(func_graph);
+      return func_graph->ToString();
+    } else if (attr_input->isa<CNode>()) {
+      return GetCNodeName(attr_input);
+    } else {
+      auto primitive = AnfAlgo::GetCNodePrimitive(node);
+      MS_EXCEPTION_IF_NULL(primitive);
+      return primitive->name();
+    }
   }
   MS_LOG(EXCEPTION) << "Unknown anf node type " << node->DebugString();
 }
@@ -271,8 +299,9 @@ size_t AnfRuntimeAlgorithm::GetInputTensorNum(const AnfNodePtr &node) {
 size_t AnfRuntimeAlgorithm::GetOutputTensorNum(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   TypePtr type = node->Type();
-  MS_EXCEPTION_IF_NULL(type);
-  if (type->isa<Tuple>()) {
+  if (type == nullptr) {
+    return 0;
+  } else if (type->isa<Tuple>()) {
     auto tuple_type = type->cast<TuplePtr>();
     MS_EXCEPTION_IF_NULL(tuple_type);
     return tuple_type->size();
@@ -798,8 +827,11 @@ uint32_t AnfRuntimeAlgorithm::GetGraphId(const AnfNode *node) {
 bool AnfRuntimeAlgorithm::IsTupleOutput(const AnfNodePtr &anf) {
   MS_EXCEPTION_IF_NULL(anf);
   TypePtr type = anf->Type();
-  MS_EXCEPTION_IF_NULL(type);
-  return type->isa<Tuple>();
+  if (type == nullptr) {
+    return false;
+  } else {
+    return type->isa<Tuple>();
+  }
 }
 
 AnfNodePtr AnfRuntimeAlgorithm::GetInputNode(const CNodePtr &node, size_t index) {
@@ -869,6 +901,9 @@ bool AnfRuntimeAlgorithm::IsCommunicationOp(const AnfNodePtr &node) {
   if (!node->isa<CNode>()) {
     return false;
   }
+  /*if (IsValueNode<FuncGraph>(node->cast<CNodePtr>()->input(kAnfPrimitiveIndex)) || node->cast<CNodePtr>()->input(kAnfPrimitiveIndex)->isa<CNode>()) {
+    return false;
+  }*/
   auto kernel_name = AnfAlgo::GetCNodeName(node);
   if (kernel_name == kAllReduceOpName || kernel_name == kAllGatherOpName || kernel_name == kBroadcastOpName ||
       kernel_name == kReduceScatterOpName) {

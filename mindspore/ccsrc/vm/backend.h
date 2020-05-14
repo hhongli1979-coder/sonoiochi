@@ -22,6 +22,7 @@
 #include <unordered_map>
 #include <utility>
 
+#include "utils/contract.h"
 #include "ir/anf.h"
 #include "vm/segment_runner.h"
 #include "vm/vm.h"
@@ -49,6 +50,7 @@ class Backend {
   virtual void SetSwitchActive(const BaseRef &, bool) {}
   virtual void RecallGraphInput(const FuncGraphPtr &, const VectorRef &, const BaseRef &) {}
   virtual void SetGraphUserInputs(const FuncGraphPtr &, const FuncGraphPtr &, const AnfNodePtrList &) {}
+  virtual void BuildGraph(NotNull<FuncGraphPtr> fg) {}
 
   void set_curr_switch(const BaseRef &value) {
     curr_switch_ = value;
@@ -104,6 +106,8 @@ class MsBackend : public Backend {
   void Link(GraphId) override;
   AnfNodePtr ConvertGraphInput(const FuncGraphPtr &, const AnfNodePtr &);
   LinConvertResult GetMultiGraphRun(const FuncGraphPtr &g) override;
+  void BuildGraph(NotNull<FuncGraphPtr> fg) override;
+  VectorRef RunGraph(const VectorRef &args);
 
  private:
   session::SessionPtr sess_;

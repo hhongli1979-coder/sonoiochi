@@ -327,5 +327,13 @@ MsBackend::MsBackend(const std::string &name, const std::string &target, uint32_
   sess_->RegisterSummaryCallBackFunc(callbacks::SummarySaveCallback);
 }
 
+void MsBackend::BuildGraph(NotNull<FuncGraphPtr> fg)  {
+ return sess_->BuildGraph(fg);
+}
+
+VectorRef MsBackend::RunGraph(const VectorRef &args) {
+  return MsRunGraph(sess_->GetFinalRunGraph(), args);
+}
+
 }  // namespace compile
 }  // namespace mindspore

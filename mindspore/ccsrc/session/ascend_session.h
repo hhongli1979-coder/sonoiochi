@@ -24,10 +24,12 @@
 #include <map>
 #include <tuple>
 #include <set>
+#include "utils/contract.h"
 #include "session/session_basic.h"
 #include "session/kernel_graph.h"
 #include "kernel/kernel.h"
 #include "session/session_factory.h"
+#include "debug/draw.h"
 
 namespace mindspore {
 namespace session {
@@ -44,6 +46,8 @@ class AscendSession : public SessionBasic {
   GraphId CompileGraph(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) override;
   void RunGraph(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) override;
   void BuildGraph(GraphId) override;
+  void BuildGraph(NotNull<FuncGraphPtr> fg) override;
+
   void BuildOp(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
                const std::vector<tensor::TensorPtr> &input_tensors, const std::vector<bool> &tensors_mask) override;
   py::tuple RunOp(const OpRunInfo &op_run_info, const GraphInfo &graph_info,
@@ -133,6 +137,55 @@ class AscendSession : public SessionBasic {
   // sync intial tensors' data to device
   void SyncInitialTenosrToDevice();
 
+  CNodePtr ProcessFuncGraph(NotNull<FuncGraphPtr> sub, const CNodePtr &last_node, const CNodePtr &last_label,
+                            const VectorRef &args, std::map<FuncGraphPtr, KernelGraphPtr> &memo);
+  void RecurseCall(NotNull<KernelGraphPtr> kg, NotNull<CNodePtr> cur_node, const CNodePtr &next_node,
+                   std::map<FuncGraphPtr, KernelGraphPtr> &memo);
+  void RecurseSwitch(NotNull<KernelGraphPtr> kg, NotNull<CNodePtr> cur_node,
+                     std::map<FuncGraphPtr, KernelGraphPtr> &memo);
+  void RecurseSwitchLayer(NotNull<KernelGraphPtr> kg, NotNull<CNodePtr> cur_node,
+                          std::map<FuncGraphPtr, KernelGraphPtr> &memo);
+  std::tuple<GraphId, NotNull<KernelGraphPtr>> CompileGraph(NotNull<FuncGraphPtr> fg,
+                                                            const std::vector<AnfNodePtr> &outputs);
+
+  AnfNodePtrList GetFuncGraphOutput(NotNull<FuncGraphPtr> fg);
+
+  void Link(NotNull<KernelGraphPtr> kg, const CNodePtr &from_graph_call_node, const CNodePtr &last_label,
+            const VectorRef &args);
+  void SetSubGraphInput(NotNull<KernelGraphPtr> kg, NotNull<CNodePtr> from_graph_call_node, const VectorRef &args);
+  size_t SetSubGraphInput(NotNull<KernelGraphPtr> kg, NotNull<CNodePtr> from_graph_call_node, NotNull<AnfNodePtr> node,
+                          size_t input_index);
+  size_t SetSubGraphInput(NotNull<KernelGraphPtr> kg, NotNull<ValuePtr> value, size_t input_index);
+
+  void SetSubGraphParameter(NotNull<KernelGraphPtr> kg, NotNull<AnfNodePtr> anf, NotNull<CNodePtr> from_graph_call_node,
+                            size_t input_idx);
+  void SetSubGraphParameter(NotNull<KernelGraphPtr> kg, NotNull<tensor::TensorPtr> front_tensor, size_t input_idx);
+
+  template <class T>
+  static VectorRef GetCallArgs(const T &iter_begin, const T &iter_end) {
+    VectorRef call_args;
+    for (auto iter = iter_begin; iter != iter_end; ++iter) {
+      if (utils::isa<ValueNode>(*iter)) {
+        call_args.push_back(GetValueNode(*iter));
+      } else {
+        call_args.push_back(*iter);
+      }
+    }
+    return call_args;
+  }
+
+  static void SaveOriginInputs(const AnfNodePtrList &origin_inputs, const std::map<FuncGraphPtr, KernelGraphPtr> &memo,
+                               AnfNodePtrList &new_inputs);
+  void InsertControlDependToGraph(NotNull<KernelGraphPtr> kg, NotNull<AnfNodePtr> first_node,
+                                  NotNull<AnfNodePtr> second_node);
+  void InsertDependToGraph(NotNull<KernelGraphPtr> kg, NotNull<AnfNodePtr> attch_node);
+  void InsertAssignToGraph(NotNull<KernelGraphPtr> kg, NotNull<CNodePtr> from_graph_call_node, NotNull<AnfNodePtr> from,
+                           NotNull<AnfNodePtr> to);
+  static std::vector<CNodePtr> GetCNodes(const std::vector<AnfNodePtr> &in);
+  static std::tuple<CNodePtr, FuncGraphPtr, VectorRef, AnfNodePtrList> ParsePartial(const AnfNodePtr &node);
+  static VectorRef SplitNodes(const FuncGraphPtr &graph);
+  static bool IsCut(const AnfNodePtr &node);
+
   // member variables
   // key is final_graph_id,value is child graph execute order of final graph
   std::unordered_map<GraphId, std::vector<GraphId>> graph_execute_orders_;
@@ -149,6 +202,19 @@ class AscendSession : public SessionBasic {
   std::map<std::pair<GraphId, size_t>, tensor::TensorPtr> initial_tenosrs_;
   // final_graph_id is used in every root graph has it's own session situation
   GraphId final_graph_id_;
+
+  std::vector<std::tuple<KernelGraphPtr, size_t, tensor::TensorPtr>> init_tenosrs_;
+
+  static constexpr size_t kCNodeFunc = 0;
+  static constexpr size_t kCNodeSwitchCond = 1;
+  static constexpr size_t kCNodeSwitchTrue = 2;
+  static constexpr size_t kCNodeSwitchFalse = 3;
+  static constexpr size_t kCNodeSwitchLength = 4;
+  static constexpr size_t kCNodePartialLength = 2;
+  static constexpr size_t kCNodePartialFunc = 1;
+  static constexpr size_t kCNodeSwitchLayerCond = 1;
+  static constexpr size_t kCNodeSwitchLayerBranch = 2;
+  static constexpr size_t kCNodeSwitchLayerLength = 3;
 };
 MS_REG_SESSION(kAscendDevice, AscendSession);
 }  // namespace session

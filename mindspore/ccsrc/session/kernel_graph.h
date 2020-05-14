@@ -100,6 +100,9 @@ class KernelGraph : public FuncGraph {
   // refresh execute kernel stream label
   void UpdateExecuteKernelStreamLabel();
 
+  void set_start_label(const CNodePtr &start_label) { start_label_ = start_label; }
+  CNodePtr get_start_label() { return start_label_; }
+
  private:
   // remove value node form graph
   bool RemoveValueNodeFromGraph(const ValueNodePtr &value_node);
@@ -136,6 +139,7 @@ class KernelGraph : public FuncGraph {
   bool executable_;
   // valid inputs
   std::vector<bool> valid_inputs_;
+  CNodePtr start_label_;
 };
 }  // namespace session
 using KernelGraphPtr = std::shared_ptr<session::KernelGraph>;
