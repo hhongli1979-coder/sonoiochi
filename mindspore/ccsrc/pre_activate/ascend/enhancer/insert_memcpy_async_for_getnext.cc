@@ -63,14 +63,13 @@ const AnfNodePtr InsertMemcpyAsyncForGetNext::Process(const FuncGraphPtr &func_g
     return nullptr;
   }
 
-  auto cnode = node->cast<CNodePtr>();
-  if (AnfAlgo::HasNodeAttr(kAttrVisited, cnode)) {
+  if (AnfAlgo::HasNodeAttr(kAttrVisited, node)) {
     MS_LOG(DEBUG) << "Node op_name[" << kGetNextOpName << "] has visited.";
     return nullptr;
   }
-  AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), cnode);
+  AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), node);
 
-  return InsertMemcpyAsyncForGetNextOutputs(func_graph, cnode);
+  return InsertMemcpyAsyncForGetNextOutputs(func_graph, node);
 }
 }  // namespace opt
 }  // namespace mindspore
