@@ -43,7 +43,7 @@ struct ConvParameter {
   int output_channel_;
 };
 
-struct Img2ColParameter {
+struct Im2ColParameter {
   int kernel_h_;
   int kernel_w_;
   int stride_h_;
@@ -54,7 +54,8 @@ struct Img2ColParameter {
   int pad_w_;
 };
 
-void InitConvParam(const CNodePtr &kernel_node, ConvParameter *conv_param);
+static inline void InitIm2ColParam(const ConvParameter *conv_param, Im2ColParameter *im2col_param);
+static inline void InitConvParam(const CNodePtr &kernel_node, ConvParameter *conv_param);
 }  // namespace kernel
 }  // namespace mindspore
 

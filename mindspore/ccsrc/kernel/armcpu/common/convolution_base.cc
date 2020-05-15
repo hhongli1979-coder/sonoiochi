@@ -19,7 +19,7 @@
 
 namespace mindspore {
 namespace kernel {
-void InitConvParam(const CNodePtr &kernel_node, ConvParameter *conv_param) {
+static inline void InitConvParam(const CNodePtr &kernel_node, ConvParameter *conv_param) {
   // assume format NHWC
   MS_EXCEPTION_IF_NULL(kernel_node);
   std::vector<size_t> src_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
@@ -55,6 +55,17 @@ void InitConvParam(const CNodePtr &kernel_node, ConvParameter *conv_param) {
                           (conv_param->kernel_w_ - 1) * conv_param->dilation_w_ + 1 - conv_param->input_w_) /
                          2;
   }
+}
+
+static inline void InitIm2ColParam(const ConvParameter *conv_param, Im2ColParameter *im2col_param) {
+  im2col_param->kernel_h_ = conv_param->kernel_h_;
+  im2col_param->kernel_w_ = conv_param->kernel_w_;
+  im2col_param->pad_h_ = conv_param->pad_h_;
+  im2col_param->pad_w_ = conv_param->pad_w_;
+  im2col_param->dilation_h_ = conv_param->dilation_h_;
+  im2col_param->dilation_w_ = conv_param->dilation_w_;
+  im2col_param->stride_h_ = conv_param->stride_h_;
+  im2col_param->stride_w_ = conv_param->stride_w_;
 }
 }  // namespace kernel
 }  // namespace mindspore

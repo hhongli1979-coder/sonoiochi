@@ -19,6 +19,7 @@
 
 #include <vector>
 #include "kernel/armcpu/armcpu_kernel.h"
+#include "kernel/armcpu/common/convolution_base.h"
 
 namespace mindspore {
 namespace kernel {
@@ -36,6 +37,8 @@ class ConvolutionConmmonFp32ARMCPUKernel : public ARMCPUKernel {
   std::vector<size_t> weight_shape_;
   std::vector<size_t> bias_shape_;
   std::vector<size_t> output_shape_;
+
+  ConvParameter *conv_param_;
 };
 }  // namespace kernel
 }  // namespace mindspore
