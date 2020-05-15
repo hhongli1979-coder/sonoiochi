@@ -168,6 +168,12 @@ class CheckValid(PrimitiveWithInfer):
 
     Outputs:
         Tensor, the valided tensor.
+
+    Examples:
+        >>> check_valid = P.CheckValid()
+        >>> bboxes = Tensor(np.linspace(-1, 1, 12).reshape(3, 4), mindspore.float32)
+        >>> img_metas = Tensor(np.array([12, 12, 0.5]), mindspore.float32)
+        >>> result = check_valid(bboxes, img_metas)
     """
 
     @prim_attr_register

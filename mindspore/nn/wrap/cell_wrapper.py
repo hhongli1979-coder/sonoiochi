@@ -239,6 +239,14 @@ class GetNextSingleOp(Cell):
         queue_name (str): Queue name to fetch the data.
 
     Detailed information, please refer to `ops.operations.GetNext`.
+
+    Examples:
+        >>> def compile(net):
+        >>>     net.set_auto_parallel()
+        >>>     _executor.compile(net)
+        >>>
+        >>> net = nn.GetNextSingleOp([ms.float32, ms.int32], [[32, 64], [32]], 'shared')
+        >>> compile(net)
     """
 
     def __init__(self, dataset_types, dataset_shapes, queue_name):
