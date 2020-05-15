@@ -137,6 +137,9 @@ class AnalysisCache {
   void Clear() { cache_.clear(); }
   void set_value(const AnfNodeConfigPtr &conf, const AbstractBasePtr &arg);
   AbstractBasePtr GetValue(const AnfNodeConfigPtr &conf);
+  AbstractBasePtr &GetValueRef(const AnfNodeConfigPtr &conf);
+
+  static void UpdateCacheValue(const AnfNodeConfigPtr &conf, AbstractBasePtr *const value, const AbstractBasePtr &arg);
 
  private:
   std::unordered_map<AnfNodeConfigPtr, AbstractBasePtr, AnfNodeConfigHasher, AnfNodeConfigEqual> cache_;

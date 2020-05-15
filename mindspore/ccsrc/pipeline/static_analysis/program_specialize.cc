@@ -64,25 +64,20 @@ FuncGraphPtr ProgramSpecializer::Run(const FuncGraphPtr &fg, const AnalysisConte
 FuncGraphPtr ProgramSpecializer::SpecializeFuncGraph(const FuncGraphPtr &fg, const AnalysisContextPtr &context) {
   MS_EXCEPTION_IF_NULL(fg);
   MS_EXCEPTION_IF_NULL(context);
-  auto iter = specializations_.find(context->SpecializeKey());
-  if (iter != specializations_.end()) {
-    return iter->second->specialized_func_graph();
+  auto value = &specializations_[context->SpecializeKey()];
+  if (*value != nullptr) {
+    return (*value)->specialized_func_graph();
   }
 
-  std::shared_ptr<FuncGraphSpecializer> fg_spec = std::make_shared<FuncGraphSpecializer>(this, fg, context);
-  FuncGraphPtr fg2 = fg_spec->specialized_func_graph();
-  specializations_[context->SpecializeKey()] = fg_spec;
-  fg_spec->Run();
+  *value = std::make_shared<FuncGraphSpecializer>(this, fg, context);
+  FuncGraphPtr fg2 = (*value)->specialized_func_graph();
+  (*value)->Run();
   return fg2;
 }
 
 std::shared_ptr<FuncGraphSpecializer> ProgramSpecializer::GetFuncGraphSpecializer(const AnalysisContextPtr &context) {
   MS_EXCEPTION_IF_NULL(context);
-  auto iter = specializations_.find(context->SpecializeKey());
-  if (iter != specializations_.end()) {
-    return iter->second;
-  }
-  return nullptr;
+  return specializations_[context->SpecializeKey()];
 }
 
 std::string GetNextCounter() {
@@ -580,9 +575,10 @@ SpecializeStatusCode FuncGraphSpecializer::FindUniqueArgvals(const AbstractFunct
   MS_EXCEPTION_IF_NULL(eval);
   MS_EXCEPTION_IF_NULL(result);
 
-  EvaluatorCacheMap evaluator_cache_map = *eval->cache();
-  if (evaluator_cache_map.find(argvals) != evaluator_cache_map.end()) {
-    *result = std::make_pair(argvals, evaluator_cache_map[argvals]);
+  const EvaluatorCacheMap &evaluator_cache_map = *eval->cache();
+  auto it = evaluator_cache_map.find(argvals);
+  if (it != evaluator_cache_map.end()) {
+    *result = std::make_pair(argvals, it->second);
     return kSpecializeSuccess;
   }
   DumpEvaluatorCache(evaluator_cache_map, argvals);
@@ -590,8 +586,9 @@ SpecializeStatusCode FuncGraphSpecializer::FindUniqueArgvals(const AbstractFunct
   const EvaluatorCacheMapPtr &choices = GetEvalCache(eval);
   MS_EXCEPTION_IF_NULL(choices);
 
-  if (choices->count(argvals)) {
-    *result = std::make_pair(argvals, (*choices)[argvals]);
+  auto choices_it = choices->find(argvals);
+  if (choices_it != choices->end()) {
+    *result = std::make_pair(argvals, choices_it->second);
     return kSpecializeSuccess;
   } else if (choices->size() == 1) {
     MS_LOG(DEBUG) << "Evaluator cache has a single item, just use it.";
