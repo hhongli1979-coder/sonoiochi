@@ -545,20 +545,20 @@ class LayerNorm(Composite):
 
         return res, mean, variance
 
-    def bprop(self, input_x, input_gamma, input_beta, out, dout):
+
+class LayerNormXGrad(Composite):
+    def __init__(self):
+        super(LayerNormXGrad, self).__init__()
+        self.sum_keep_dims = P.ReduceSum(keep_dims=True)
+        self.log = P.Log()
+        self.exp = P.Exp()
+    
+    def construct(self, input_x, input_gamma, out, dout):
         input_mean = out[1]
         input_variance = out[2]
         input_dy = dout[0]
         shape_x = P.Shape()(input_x)
-        shape_gamma = P.Shape()(input_gamma)
         shape_mean = P.Shape()(input_mean)
-        params_axis = []
-
-        if len(shape_x) != len(shape_gamma):
-            sub = len(shape_x) - len(shape_gamma)
-            for i in range(sub):
-                params_axis.append(i)
-
         reduce_axis = []
         flag = -1
         min_l = 0
@@ -577,7 +577,6 @@ class LayerNorm(Composite):
         mean_num = 1
         for i in reduce_axis:
             mean_num *= shape_x[i]
-        pd_beta = self.sum_not_keep_dims(input_dy, params_axis)
         pd_xl = input_gamma * input_dy
         EPSLON = 1e-12
         var_elta = input_variance + EPSLON
@@ -607,13 +606,42 @@ class LayerNorm(Composite):
         pd_x_3 = pd_mean * (1 / mean_num)
         pdx_broad = pd_x_3
         pdx_add = pd_x_1 + pd_x_2
-        pd_x_ub = pdx_add + pdx_broad
-        pd_x = pd_x_ub
+        pd_x = pdx_add + pdx_broad
+        return pd_x
+
+
+class LayerNormBetaGamma(Composite):
+    def __init__(self):
+        super(LayerNormBetaGamma, self).__init__()
+        self.sum_not_keep_dims = P.ReduceSum(keep_dims=False)
+        self.log = P.Log()
+        self.exp = P.Exp()
+    
+    def construct(self, input_x, input_gamma, out, dout):
+        input_mean = out[1]
+        input_variance = out[2]
+        input_dy = dout[0]
+        shape_x = P.Shape()(input_x)
+        shape_gamma = P.Shape()(input_gamma)
+        params_axis = []
+
+        if len(shape_x) != len(shape_gamma):
+            sub = len(shape_x) - len(shape_gamma)
+            for i in range(sub):
+                params_axis.append(i)
+        
+        pd_beta = self.sum_not_keep_dims(input_dy, params_axis)
+        EPSLON = 1e-12
+        var_elta = input_variance + EPSLON
+        var_elta_log = self.log(var_elta)
+        var_elta_mul = var_elta_log * -0.5
+        var_elta_2 = P.Exp()(var_elta_mul)
+        sub_x_mean = input_x - input_mean
+        var_elta_2_cast = var_elta_2
         xl_mul = var_elta_2_cast * sub_x_mean
         pdga_mul = input_dy * xl_mul
-        pd_gamma_ub = self.sum_not_keep_dims(pdga_mul, params_axis)
-        pd_gamma = pd_gamma_ub
-        return pd_x, pd_gamma, pd_beta
+        pd_gamma = self.sum_not_keep_dims(pdga_mul, params_axis)
+        return pd_beta, pd_gamma
 
 
 class LogSoftmax(Composite):
