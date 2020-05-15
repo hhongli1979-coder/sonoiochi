@@ -559,28 +559,21 @@ class LayerNorm(Cell):
     """
 
     def __init__(self,
-                 normalized_shape,
                  begin_norm_axis=-1,
-                 begin_params_axis=-1,
-                 gamma_init='ones',
-                 beta_init='zeros',
+                 begin_params_axis=-1
                  ):
         super(LayerNorm, self).__init__()
         self.normalized_shape = normalized_shape
         self.begin_norm_axis = begin_norm_axis
         self.begin_params_axis = begin_params_axis
-        self.gamma = Parameter(initializer(
-            gamma_init, normalized_shape), name="gamma")
-        self.beta = Parameter(initializer(
-            beta_init, normalized_shape), name="beta")
         self.layer_norm = composite_ops.LayerNorm(begin_norm_axis=self.begin_norm_axis, begin_params_axis=self.begin_params_axis)
         self.layer_norm_x_grad = LayerNormXGrad()
         self.layer_norm_beta_gamma = LayerNormBetaGamma()
 
-    def construct(self, input_x):
-        return self.layer_norm(input_x, self.gamma, self.beta)
+    def construct(self, input_x, input_gamma, input_beta):
+        return self.layer_norm(input_x, input_gamma, input_beta)
 
-    def bprop(self, input_x, out, dout):
-        pd_x = self.layer_norm_x_grad(input_x, self.gamma, out, dout)
-        pd_beta, pd_gamma = self.layer_norm_beta_gamma(input_x, self.gamma, out, dout)
+    def bprop(self, input_x, input_gamma, input_beta, out, dout):
+        pd_x = self.layer_norm_x_grad(input_x, input_gamma, out, dout)
+        pd_beta, pd_gamma = self.layer_norm_beta_gamma(input_x, input_gamma, out, dout)
         return pd_x, pd_gamma, pd_beta

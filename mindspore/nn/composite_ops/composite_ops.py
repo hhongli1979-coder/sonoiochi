@@ -598,15 +598,12 @@ class LayerNormXGrad(Composite):
         pdmean2_mul3 = pdmean2_sum * (1 / mean_num)
         pd_mean_2 = pd_var * pdmean2_mul3
         pd_mean = pd_mean_2 + pd_mean_1
-        var_elta_2_cast = var_elta_2
-        pd_x_1 = var_elta_2_cast * pd_xl
-        pdx2_broad = pd_var
-        pdx2_mul = pdx2_broad * sub_x_mean
+        pd_x_1 = var_elta_2 * pd_xl
+        pdx2_mul = pd_var * sub_x_mean
         pd_x_2 = pdx2_mul * (2*(1 / mean_num))
         pd_x_3 = pd_mean * (1 / mean_num)
-        pdx_broad = pd_x_3
         pdx_add = pd_x_1 + pd_x_2
-        pd_x = pdx_add + pdx_broad
+        pd_x = pdx_add + pd_x_3
         return pd_x
 
 
