@@ -109,7 +109,7 @@ table Activation {
 }
 
 table Conv2D {
-    format: Format = 0;
+    format: int = 0;
     group: int;
     channelIn: int;
     channelOut: int;
@@ -159,7 +159,7 @@ table BiasAdd {
 }
 
 table Pooling {
-    format: Format = 0;
+    format: int = 0;
     poolingMode: PoolMode;
     global: bool = false;
     windowW: int;
@@ -175,7 +175,7 @@ table Pooling {
 }
 
 table DepthwiseConv2D {
-    format: Format = 0;
+    format: int = 0;
     channelIn: int;
     channelMultiplier: int;
     kernelW: int;
@@ -194,7 +194,7 @@ table DepthwiseConv2D {
 }
 
 table DeDepthwiseConv2D {
-    format: Format = 0;
+    format: int = 0;
     channelIn: int;
     channelMultiplier: int;
     kernelW: int;
@@ -214,7 +214,7 @@ table DeDepthwiseConv2D {
 
 
 table Resize {
-    format: Format = 0;
+    format: int = 0;
     method: ResizeMethod;
     newHeight: long;
     newWidth: long;
@@ -223,7 +223,7 @@ table Resize {
 }
 
 table DetectionPostProcess {
-    format: Format = 0;
+    format: int = 0;
     inputSize: int;
     hScale: float;
     wScale: float;
@@ -250,7 +250,7 @@ table Mean {
 }
 
 table DeConv2D {
-    format: Format = 0;
+    format: int = 0;
     group: int;
     channelIn: int;
     channelOut: int;
@@ -270,7 +270,7 @@ table DeConv2D {
 }
 
 table Scale {
-    format: Format = 0;
+    format: int = 0;
 }
 
 table Eltwise {
@@ -305,7 +305,7 @@ table Min {
 }
 
 table Slice {
-    format: Format = 0;
+    format: int = 0;
     begin: [int];
     size: [int];
 }
@@ -350,7 +350,7 @@ table Asin {
 }
 
 table Reshape {
-    format: Format = 0;
+    format: int = 0;
     shape: [long];
 }
 
@@ -411,7 +411,7 @@ table Stack {
 }
 
 table Range {
-    dType: DataType;
+    dType: int;
     start: int;
     limit: int;
     delta: int;
@@ -431,8 +431,8 @@ table Cast {
 }
 
 table QuantDTypeCast {
-    srcT: DataType;
-    dstT: DataType;
+    srcT: int;
+    dstT: int;
 }
 
 table Split {
@@ -531,7 +531,7 @@ table TopK {
 
 table SpaceToDepth {
     blockSize : int;
-    format: Format = 0;
+    format: int = 0;
 }
 
 table SpaceToBatch {
@@ -567,7 +567,7 @@ table Fill {
 
 table DepthToSpace {
     blockSize: int;
-    format: Format = 0;
+    format: int = 0;
 }
 
 

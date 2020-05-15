@@ -45,7 +45,7 @@ endif()
 
 set(PRJ_SRC_DIR "${PROJECT_SOURCE_DIR}")
 set(PRJ_KLIB_DIR "${PROJECT_SOURCE_DIR}")
-set(PRJ_LITE_DIR "${PROJECT_SOURCE_DIR}/lite")
+set(PRJ_LITE_DIR "${PROJECT_SOURCE_DIR}/minnie")
 
 # include directories
 message("current PRJ DIR: ${PROJECT_SOURCE_DIR}")

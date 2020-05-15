@@ -37,10 +37,10 @@ table QuantParamArray {
 
 table TensorDef {
     // data type
-    dataType: DataType;
+    dataType: int;
     // shape
     dims: [int];
-    format: Format;
+    format: int;
     data: [ubyte];
     quantParam: [QuantParamArray];
 }
@@ -190,7 +190,7 @@ table NodeDef {
     attr: OpT;
     inputIndex: [uint];
     outputIndex: [uint];
-    value:[TensorDef]
+    value:[TensorDef];
     quantType: QuantType = QUANT_NONE;
 }
 
@@ -198,7 +198,7 @@ table GraphDef {
     name: string;
     inputIndex: [uint];
     outputIndex: [uint];
-    nodes: [OpDef];
+    nodes: [NodeDef];
 }
 
 root_type GraphDef;

@@ -4,6 +4,9 @@ mindspore/lib
 output
 *.ir
 
+# minnie
+minnie/build
+
 # Cmake files
 CMakeFiles/
 cmake_install.cmake
