@@ -128,7 +128,12 @@ enum SubModuleId : int {
 #ifndef USE_GLOG
 extern int g_mslog_level;
 #endif
+
+#if defined _WIN32
+extern int g_ms_submodule_log_levels[] __attribute__((dllexport));
+#else
 extern int g_ms_submodule_log_levels[] __attribute__((visibility("default")));
+#endif
 
 class LogWriter {
  public:
