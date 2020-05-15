@@ -19,10 +19,20 @@
 
 #include <vector>
 #include <string>
+#include <limits>
 #include "ir/anf.h"
+#ifdef MS_USE_NEON
+#include <arm_neon.h>
+#endif
 
 namespace mindspore {
 namespace kernel {
+#define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
+#define FP32_TILE_NUM 8
+#define UINT8_TILE_NUM 4
+#define FP32_CHANNEL_BLOCK 4
+#define UINT8_CHANNEL_BLOCK 16
+
 struct ConvParameter {
   int kernel_h_;
   int kernel_w_;
@@ -41,6 +51,16 @@ struct ConvParameter {
   int output_h_;
   int output_w_;
   int output_channel_;
+  float fp_out_act_min_;
+  float fp_out_act_max_;
+  int input_zero_point_;
+  double input_scale_;
+  int weight_zero_point_;
+  double weight_scale_;
+  int output_zero_point_;
+  double output_scale_;
+  int32_t out_act_min_;
+  int32_t out_act_max_;
 };
 
 struct Im2ColParameter {
@@ -61,20 +81,47 @@ struct Im2ColParameter {
 };
 
 struct Packed {
-  bool packed = false;
-  void *data;
+  bool packed_;
+  void *data_ = nullptr;
   // data type
-  int stride;
 };
 
 struct GemmParam {
-  Packed *input;
-  Packed *weight;
-  void *output_data;
+  Packed *input_;
+  Packed *weight_;
+  void *output_data_;
 };
 
 static inline void InitIm2ColParam(const ConvParameter *conv_param, Im2ColParameter *im2col_param);
+
 static inline void InitConvParam(const CNodePtr &kernel_node, ConvParameter *conv_param);
+
+template <typename T>
+static inline void Im2ColPack(T *input_data, Im2ColParameter *im2col_param, Packed *packed_input);
+
+template <typename T>
+static inline void PackWeight(T *weight_data, ConvParameter *conv_param, Packed *packed_weight);
+
+static inline void Gemm(Packed *packed_input, Packed *packed_weight, float *output_data, ConvParameter *conv_param,
+                        float *bias_data);
+
+static inline void Gemm(Packed *packed_input, Packed *packed_weight, uint8_t *output_data, ConvParameter *conv_param,
+                        int32_t *bias_data);
+
+template <typename T>
+static inline void CalculateOutActivationRange(T &out_min, T &out_max, ConvParameter *conv_param) {
+  auto minimum = std::numeric_limits<T>::min();
+  auto maximum = std::numeric_limits<T>::max();
+  if (std::is_same<T, float>::value) {
+    conv_param->fp_out_act_min_ = minimum;
+    conv_param->fp_out_act_max_ = maximum;
+  } else if (std::is_same<T, uint8_t>::value) {
+    conv_param->out_act_min_ = minimum;
+    conv_param->out_act_max_ = maximum;
+  } else {
+    MS_EXCEPTION(ValueError) << "Unsupported data type.";
+  }
+};
 }  // namespace kernel
 }  // namespace mindspore
 

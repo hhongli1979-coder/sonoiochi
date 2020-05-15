@@ -39,6 +39,7 @@ class ConvolutionConmmonFp32ARMCPUKernel : public ARMCPUKernel {
   std::vector<size_t> output_shape_;
 
   ConvParameter *conv_param_;
+  Im2ColParameter *im2col_param_;
 };
 }  // namespace kernel
 }  // namespace mindspore
