@@ -52,6 +52,25 @@ struct Im2ColParameter {
   int dilation_w_;
   int pad_h_;
   int pad_w_;
+  int input_h_;
+  int input_w_;
+  int input_channel_;
+  int output_h_;
+  int output_w_;
+  int output_channel_;
+};
+
+struct Packed {
+  bool packed = false;
+  void *data;
+  // data type
+  int stride;
+};
+
+struct GemmParam {
+  Packed *input;
+  Packed *weight;
+  void *output_data;
 };
 
 static inline void InitIm2ColParam(const ConvParameter *conv_param, Im2ColParameter *im2col_param);

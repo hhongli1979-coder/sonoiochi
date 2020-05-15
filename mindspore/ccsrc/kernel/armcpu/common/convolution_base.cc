@@ -66,6 +66,12 @@ static inline void InitIm2ColParam(const ConvParameter *conv_param, Im2ColParame
   im2col_param->dilation_w_ = conv_param->dilation_w_;
   im2col_param->stride_h_ = conv_param->stride_h_;
   im2col_param->stride_w_ = conv_param->stride_w_;
+  im2col_param->input_channel_ = conv_param->input_channel_;
+  im2col_param->input_h_ = conv_param->input_h_;
+  im2col_param->input_w_ = conv_param->input_w_;
+  im2col_param->output_channel_ = conv_param->output_channel_;
+  im2col_param->output_h_ = conv_param->output_h_;
+  im2col_param->output_w_ = conv_param->output_w_;
 }
 }  // namespace kernel
 }  // namespace mindspore
