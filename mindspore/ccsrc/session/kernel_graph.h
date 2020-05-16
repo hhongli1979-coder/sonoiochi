@@ -28,6 +28,7 @@
 #include "ir/anf.h"
 #include "utils/graph_utils.h"
 #include "device/kernel_info.h"
+#include "utils/contract.h"
 
 namespace mindspore {
 namespace session {
@@ -51,6 +52,12 @@ class KernelGraph : public FuncGraph {
   CNodePtr NewCNode(const CNodePtr &cnode);
   ParameterPtr NewParameter(const ParameterPtr &parameter = nullptr);
   ValueNodePtr NewValueNode(const ValueNodePtr &value_node = nullptr);
+  NotNull<CNodePtr> CreateNewCNode(NotNull<const CNodePtr &> cnode,
+                                   NotNull<std::map<FuncGraphPtr, std::shared_ptr<KernelGraph>> *> memo);
+  ValueNodePtr CreateNewValueNode(NotNull<const AnfNodePtr &> anf);
+  NotNull<ParameterPtr> CreateNewParameter(NotNull<const AnfNodePtr &> anf);
+  NotNull<ValueNodePtr> CreateValueNodeKernelGraph(
+    NotNull<const AnfNodePtr &> anf, NotNull<std::map<FuncGraphPtr, std::shared_ptr<KernelGraph>> *> memo);
   std::vector<AnfNodePtr> SplitTupleValueNodeToNodeList(const ValueNodePtr &value_node);
   void set_execution_order(const std::vector<CNodePtr> &order) { execution_order_ = order; }
   const std::vector<CNodePtr> &execution_order() const { return execution_order_; }

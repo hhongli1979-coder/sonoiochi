@@ -32,6 +32,7 @@
 #include "device/ascend/ascend_stream_assign.h"
 #include "predict/predict.h"
 #include "session/anf_runtime_algorithm.h"
+#include "session/ascend_control_parser.h"
 #include "ir/scalar.h"
 #include "debug/anf_ir_dump.h"
 #include "debug/anf_ir_utils.h"
@@ -132,7 +133,7 @@ std::vector<BaseRef> GetRealArgs(const KernelGraphPtr graph, const VectorRef &ar
 GraphId AscendSession::CompileGraph(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) {
   MS_LOG(INFO) << "start";
   // construct graph, if successfully, graph_sum_ + 1
-  auto graph = ConstructKernelGraph(lst, outputs);
+  auto graph = SessionBasic::ConstructKernelGraph(lst, outputs);
   auto graph_id = graph->graph_id();
   MS_LOG(INFO) << "Compile graph " << graph_id << " success";
   return graph_id;
@@ -140,7 +141,7 @@ GraphId AscendSession::CompileGraph(const AnfNodePtrList &lst, const AnfNodePtrL
 
 GraphId AscendSession::CompileGraph(NotNull<FuncGraphPtr> func_graph) {
   MS_LOG(INFO) << "start";
-  auto graph = ConstructKernelGraph(func_graph);
+  KernelGraphPtr graph = ConstructKernelGraph(func_graph);
   // split switch
   SplitSwitch(graph.get());
   // insert goto labels and label_sets
@@ -1229,5 +1230,25 @@ void AscendSession::SyncInitialTenosrToDevice() {
     }
   }
 }
+
+NotNull<KernelGraphPtr> AscendSession::ConstructKernelGraph(NotNull<const FuncGraphPtr &> func_graph) {
+  MS_LOG(INFO) << "Start construct kernel graph from " << func_graph->ToString();
+  std::map<FuncGraphPtr, std::shared_ptr<KernelGraph>> memo;
+  KernelGraphPtr entry_graph = AscendControlParser::ConstructKernelGraph(func_graph, graph_sum_, NOT_NULL(&memo));
+  front_backend_graph_map_.insert(memo.begin(), memo.end());
+  graph_sum_ += memo.size();
+
+  MS_EXCEPTION_IF_NULL(context_);
+  FuncGraphManagerPtr manager = context_->manager();
+  if (manager) {
+    for (auto iter : memo) {
+      manager->AddFuncGraph(iter.second);
+      iter.second->set_manager(manager);
+    }
+  }
+  MS_LOG(INFO) << "ConstructKernelGraph succ.";
+  return NOT_NULL(entry_graph);
+}
+
 }  // namespace session
 }  // namespace mindspore

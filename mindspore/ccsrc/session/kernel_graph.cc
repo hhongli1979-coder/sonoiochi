@@ -92,9 +92,9 @@ void KernelGraph::VisitNodeDescendants(const AnfNodePtr &node, std::queue<AnfNod
     }
   }
 
-  for (auto &node : active_nodes) {
-    MS_LOG(DEBUG) << "visit node:" << node->DebugString();
-    visit_queue->push(node);
+  for (auto &n : active_nodes) {
+    MS_LOG(DEBUG) << "visit node:" << n->DebugString();
+    visit_queue->push(n);
   }
 }
 
@@ -598,5 +598,131 @@ std::vector<std::shared_ptr<KernelGraph>> KernelGraph::GetLeafGraphOrder() {
 }
 
 bool KernelGraph::IsLeafGraph() const { return child_graph_order_.empty(); }
+
+NotNull<ParameterPtr> KernelGraph::CreateNewParameter(NotNull<const AnfNodePtr &> anf) {
+  if (!anf->isa<Parameter>()) {
+    MS_LOG(EXCEPTION) << "anf[" << anf->DebugString() << "] is not a parameter";
+  }
+
+  auto new_parameter = NewParameter(anf->cast<ParameterPtr>());
+  inputs_->push_back(new_parameter);
+  FrontBackendlMapAdd(anf, new_parameter);
+
+  return NOT_NULL(new_parameter);
+}
+
+ValueNodePtr KernelGraph::CreateNewValueNode(NotNull<const AnfNodePtr &> anf) {
+  auto value_node = anf->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(value_node);
+  auto value = value_node->value();
+  MS_EXCEPTION_IF_NULL(value);
+  if (value->isa<None>()) {
+    return nullptr;
+  }
+  auto new_value_node = NewValueNode(value_node);
+  FrontBackendlMapAdd(anf, new_value_node);
+  AddValueNodeToGraph(new_value_node);
+  return new_value_node;
+}
+
+NotNull<ValueNodePtr> KernelGraph::CreateValueNodeKernelGraph(NotNull<const AnfNodePtr &> anf,
+                                                              NotNull<std::map<FuncGraphPtr, KernelGraphPtr> *> memo) {
+  auto value_node = anf->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(value_node);
+  auto sub_func_graph = AnfAlgo::GetValueNodeFuncGraph(anf);
+  MS_EXCEPTION_IF_NULL(sub_func_graph);
+  if (memo->find(sub_func_graph) == memo->end()) {
+    MS_LOG(EXCEPTION) << "FuncGraph: " << sub_func_graph->ToString() << " has not been transformed to KernelGraph.";
+  }
+  auto sub_kernel_graph = (*memo)[sub_func_graph];
+
+  ValueNodePtr new_value_node = std::make_shared<ValueNode>(sub_kernel_graph);
+  new_value_node->set_abstract(value_node->abstract());
+  // create new kernel_info of new value_node
+  auto kernel_info = std::make_shared<device::KernelInfo>();
+  kernel_info->SetFeatureMapFlag(false);
+  new_value_node->set_kernel_info(kernel_info);
+  // create kernel_build_info for new value node
+  auto kernel_build_info_builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
+  AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_builder->Build(), new_value_node.get());
+  AnfAlgo::SetGraphId(graph_id_, new_value_node.get());
+
+  FrontBackendlMapAdd(anf, new_value_node);
+  AddValueNodeToGraph(new_value_node);
+
+  return NOT_NULL(new_value_node);
+}
+
+NotNull<CNodePtr> KernelGraph::CreateNewCNode(NotNull<const CNodePtr &> cnode,
+                                              NotNull<std::map<FuncGraphPtr, std::shared_ptr<KernelGraph>> *> memo) {
+  std::vector<AnfNodePtr> cnode_inputs;
+  auto attr_input = cnode->input(kAnfPrimitiveIndex);
+  MS_EXCEPTION_IF_NULL(attr_input);
+  if (IsValueNode<FuncGraph>(attr_input)) {
+    // create primitive of cnode:call
+    cnode_inputs = {std::make_shared<ValueNode>(std::make_shared<Primitive>(kCallOpName))};
+    // create a ValueNode<KernelGraph> as input of cnode:call
+    if (GetBackendAnfByFrontAnf(attr_input) != nullptr) {
+      cnode_inputs.emplace_back(GetBackendAnfByFrontAnf(attr_input));
+    } else {
+      ValueNodePtr new_value_node = CreateValueNodeKernelGraph(NOT_NULL(attr_input), memo);
+      cnode_inputs.emplace_back(new_value_node);
+    }
+  } else if (attr_input->isa<CNode>()) {
+    // create primitive of cnode:call(switch)
+    cnode_inputs = {std::make_shared<ValueNode>(std::make_shared<Primitive>(kCallOpName))};
+    if (GetBackendAnfByFrontAnf(attr_input) != nullptr) {
+      auto cnode_input = GetBackendAnfByFrontAnf(attr_input);
+      auto prim = GetCNodePrimitive(cnode_input);
+      MS_EXCEPTION_IF_NULL(prim);
+      if (prim->name() != kSwitchOpName) {
+        MS_LOG(EXCEPTION) << "CNode input[0] must be switch.";
+      }
+      cnode_inputs.emplace_back(cnode_input);
+    } else {
+      MS_LOG(EXCEPTION) << "CNode input[0] is CNode:" << attr_input->DebugString()
+                        << ", but input[0] has not been created.";
+    }
+  } else {
+    // get primitive of old node
+    auto prim = AnfAlgo::GetCNodePrimitive(cnode.get());
+    MS_EXCEPTION_IF_NULL(prim);
+    // push attr to inputs[0] of new cnode
+    cnode_inputs = {std::make_shared<ValueNode>(std::make_shared<Primitive>(*prim))};
+  }
+
+  for (size_t input_idx = 1; input_idx < cnode->inputs().size(); input_idx++) {
+    auto anf = cnode->inputs()[input_idx];
+    MS_EXCEPTION_IF_NULL(anf);
+    // anf has been created before
+    if (GetBackendAnfByFrontAnf(anf) != nullptr) {
+      cnode_inputs.emplace_back(GetBackendAnfByFrontAnf(anf));
+      continue;
+    } else if (anf->isa<ValueNode>()) {
+      if (!IsValueNode<FuncGraph>(anf)) {
+        // if input is a common value node,
+        auto new_value_node = CreateNewValueNode(NOT_NULL(anf));
+        if (new_value_node != nullptr) {
+          cnode_inputs.emplace_back(new_value_node);
+        }
+      } else {
+        // if input is a ValueNode<FuncGraph>
+        ValueNodePtr new_value_node = CreateValueNodeKernelGraph(NOT_NULL(anf), memo);
+        cnode_inputs.emplace_back(new_value_node);
+      }
+      continue;
+    } else if (anf->isa<Parameter>()) {
+      ParameterPtr new_parameter = CreateNewParameter(NOT_NULL(anf));
+      cnode_inputs.push_back(new_parameter);
+      continue;
+    }
+    MS_LOG(EXCEPTION) << "Unexpected input[" << anf->DebugString() << "]";
+  }
+  TraceManager::DebugTrace(std::make_shared<TraceCopy>(cnode->debug_info()));
+  auto new_cnode = NewCNode(cnode_inputs);
+  TraceManager::EndTrace();
+  return NOT_NULL(new_cnode);
+}
+
 }  // namespace session
 }  // namespace mindspore

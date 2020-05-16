@@ -63,7 +63,7 @@ std::shared_ptr<session::KernelGraph> BackendCommon::GetKernelGraph(const FuncGr
   AnfNodePtrList outs = {inferred_graph->get_return()->input(1)};
   auto session = std::make_shared<session::AscendSession>();
   session->Init(0);
-  auto kernel_graph = session->ConstructKernelGraph(applies, outs);
+  auto kernel_graph = session->SessionBasic::ConstructKernelGraph(applies, outs);
   kernel_graph->SetExecOrderByDefault();
   return kernel_graph;
 }
