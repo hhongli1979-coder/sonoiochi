@@ -785,6 +785,36 @@ class Gelu(Composite):
         result = result_temp1 + input_y_temp_1
         return result,
 
+class Softmax(Composite):
+    def __init__(self, axis):
+        super(Softmax, self).__init__()
+        validator.check_type("axis", axis, [int, tuple])
+        if isinstance(axis, int):
+            self.axis = (axis,)
+        else:
+            self.axis = axis
+        for item in self.axis:
+            validator.check_type("item of axis", item, [int])
+        self.max = P.ReduceMax(keep_dims=True)
+        self.sub = P.Sub()
+        self.exp = P.Exp()
+        self.sum = P.ReduceSum(keep_dims=True)
+        self.mul = P.Mul()
+
+    def construct(self, x):
+        max_x = self.max(x, self.axis)
+        data_sub = self.sub(x, max_x)
+        data_exp = self.exp(data_sub)
+        data_expsum = self.sum(data_exp, self.axis)
+        output = data_exp / data_expsum
+        return output
+
+    def bprop(self, x, out, dout):
+        mul_res = self.mul(dout, out)
+        sum_res = self.sum(mul_res, self.axis)
+        sub_res = self.sub(dout, sum_res)
+        res = self.mul(sub_res, out)
+        return res,
 
 class BatchNorm2d(Cell):
     """Batch Normalization base class."""

@@ -336,8 +336,8 @@ void AscendBackendCompositeOpt(const std::shared_ptr<session::KernelGraph> &kern
     std::string file_path = save_graphs_path + "/" + "hwopt_d_composite_opt_end_graph_" +
                         std::to_string(kernel_graph->graph_id())+ ".ir";
     DumpIR(file_path, kernel_graph, true);
-    DumpIRProto(kernel_graph, "after_hwopt_d_composite_opt");
-    kernel_graph->DumpFuncGraph("hwopt_d_composite_opt_end");
+    DumpIRProto(kernel_graph, "after_hwopt_d_composite_opt_graph_" + std::to_string(kernel_graph->graph_id()));
+    kernel_graph->DumpFuncGraph("hwopt_d_composite_opt_end_graph_" + std::to_string(kernel_graph->graph_id()));
   }
 }
 
@@ -378,17 +378,19 @@ void AscendBackendAddAtomicClean(const std::shared_ptr<session::KernelGraph> &ke
     save_graphs_path = ".";
   }
   if (save_graphs) {
-    std::string file_path = save_graphs_path + "/" + "hwopt_d_add_atomic_clean_before.ir";
+    std::string file_path = save_graphs_path + "/" + "hwopt_d_add_atomic_clean_before" + "_graph_" +
+                            std::to_string(kernel_graph->graph_id()) + ".ir";
     DumpIR(file_path, kernel_graph);
   }
 
   AddAtomicClean(kernel_graph);
 
   if (save_graphs) {
-    std::string file_path = save_graphs_path + "/" + "hwopt_d_add_atomic_clean_after.ir";
+    std::string file_path = save_graphs_path + "/" + "hwopt_d_add_atomic_clean_after" + "_graph_" +
+                            std::to_string(kernel_graph->graph_id()) + ".ir";
     DumpIR(file_path, kernel_graph);
-    DumpIRProto(kernel_graph, "after_hwopt_add_atomic_clean");
-    kernel_graph->DumpFuncGraph("hwopt_d_add_atomic_clean_end");
+    DumpIRProto(kernel_graph, "after_hwopt_add_atomic_clean_graph_" + std::to_string(kernel_graph->graph_id()));
+    kernel_graph->DumpFuncGraph("hwopt_d_add_atomic_clean_end_graph_" + std::to_string(kernel_graph->graph_id()));
   }
 }
 

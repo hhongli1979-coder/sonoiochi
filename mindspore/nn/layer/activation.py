@@ -73,7 +73,7 @@ class Softmax(Cell):
 
     def __init__(self, axis=-1):
         super(Softmax, self).__init__()
-        self.softmax = P.Softmax(axis)
+        self.softmax = RO.Softmax(axis)
 
     def construct(self, x):
         return self.softmax(x)

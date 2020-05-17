@@ -56,3 +56,5 @@ class Gelu: pass
 @layer_selector
 class LayerNorm: pass
 
+@ops_selector
+class Softmax: pass
