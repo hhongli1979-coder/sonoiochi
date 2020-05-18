@@ -223,13 +223,21 @@ void AscendSession::CompileChildGraph(const KernelGraphPtr &child_graph) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   bool save_graphs = context_ptr->save_graphs_flag();
+  auto save_graphs_path = context_ptr->save_graphs_path();
+  if (save_graphs_path.empty()) {
+    save_graphs_path = ".";
+  }
   if (save_graphs) {
-    DumpIR("select_kernel_before.ir", child_graph);
+    std::string file_path = save_graphs_path + "/" + "select_kernel_before" + "_graph_" +
+                            std::to_string(child_graph->graph_id()) + ".ir";
+    DumpIR(file_path, child_graph);
   }
   // select kernel build info
   SelectKernel(*child_graph);
   if (save_graphs) {
-    DumpIR("select_kernel_after.ir", child_graph);
+    std::string file_path = save_graphs_path + "/" + "select_kernel_after" + "_graph_" +
+                            std::to_string(child_graph->graph_id()) + ".ir";
+    DumpIR(file_path, child_graph);
   }
   // convert kernel Graph to model
   predictmodel::StepConvertGraph(child_graph);

@@ -19,6 +19,7 @@
 #include <vector>
 #include <memory>
 #include <utility>
+#include <algorithm>
 #include <map>
 #include <unordered_map>
 #include <unordered_set>
@@ -127,6 +128,13 @@ void UpdateCurMatchCounts(const kernel::KernelBuildInfo &kernel_build_info, cons
   }
   auto pri_match_format = GetPriorityMatchFormat(kernel_node);
   for (size_t input_index = 0; input_index < AnfAlgo::GetInputTensorNum(kernel_node); ++input_index) {
+    auto input_anf_node = kernel_node->input(input_index + 1);
+    // we do not take ValueNode into consideration in composite op.
+    if (kernel_build_info.kernel_type() == KernelType::AUTO_DIFF_KERNEL) {
+      if (input_anf_node->isa<ValueNode>() && AnfAlgo::GetOutputDeviceDataType(input_anf_node, 0) == kTypeUnknown) {
+        continue;
+      }
+    }
     auto base_score = AnfAlgo::IsFeatureMapInput(kernel_node, input_index) ? kFeatureMapBaseScore : kWegihtBaseScore;
     if (kernel_build_info.GetInputFormat(input_index) == AnfAlgo::GetPrevNodeOutputFormat(kernel_node, input_index)) {
       (*cur_kernelinfo_match_counts)[MATCH_FORMAT_COUNT] += base_score;
@@ -580,7 +588,7 @@ void SelectKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &func_grap
                                 << kernel_node->inputs().size() << "]";
   }
 
-  std::unordered_set<std::string> all_input_formats;
+  std::unordered_map<std::string, size_t> all_input_formats;
   bool all_from_others = true;
   std::vector<bool> is_from_others(AnfAlgo::GetInputTensorNum(kernel_node), true);
   for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(kernel_node); ++i) {
@@ -588,13 +596,21 @@ void SelectKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &func_grap
     MS_EXCEPTION_IF_NULL(input_kernel_node);
     auto input_with_idx = AnfAlgo::VisitKernel(input_kernel_node, 0);
     if (!input_with_idx.first->isa<Parameter>()) {
-      all_input_formats.insert(AnfAlgo::GetPrevNodeOutputFormat(kernel_node, i));
+      auto pre_format = AnfAlgo::GetPrevNodeOutputFormat(kernel_node, i);
+      if (all_input_formats.count(pre_format) == 0) {
+        all_input_formats[pre_format] = 0;
+      }
+      all_input_formats[pre_format]++;
       continue;
     }
     auto para = input_with_idx.first->cast<ParameterPtr>();
     MS_EXCEPTION_IF_NULL(para);
     if (AnfAlgo::GetOutputDeviceDataType(para, 0) != kTypeUnknown) {
-      all_input_formats.insert(AnfAlgo::GetOutputFormat(para, 0));
+      auto pre_format = AnfAlgo::GetOutputFormat(para, 0);
+      if (all_input_formats.count(pre_format) == 0) {
+        all_input_formats[pre_format] = 0;
+      }
+      all_input_formats[pre_format]++;
       continue;
     }
     all_from_others = false;
@@ -605,20 +621,23 @@ void SelectKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &func_grap
   if (all_input_formats.empty()) {
     // all inputs are parameter.
     default_format = kOpFormat_NC1HWC0;
-  } else if (all_input_formats.size() == 1) {
-    default_format = *all_input_formats.begin();
-  } else if (all_input_formats.count(kOpFormat_NC1HWC0) != 0) {
-    default_format = kOpFormat_NC1HWC0;
-  } else if (all_input_formats.count(kOpFormat_DEFAULT) != 0) {
-    default_format = kOpFormat_DEFAULT;
-  } else if (all_input_formats.count(kOpFormat_FRAC_Z) != 0) {
-    default_format = kOpFormat_FRAC_Z;
   } else {
-    default_format = kOpFormat_DEFAULT;
-  }
-  if (default_format == kOpFormat_FRAC_NZ) {
-    // TODO(WangChengke): for MatMul.
-    default_format = kOpFormat_DEFAULT;
+    std::vector<std::pair<std::string, size_t>> pairs;
+    for (auto iter = all_input_formats.begin(); iter != all_input_formats.end(); ++iter) {
+      pairs.push_back(std::make_pair(iter->first, iter->second));
+    }
+    std::sort(pairs.begin(), pairs.end(), [=](std::pair<std::string, size_t> &a, std::pair<std::string, size_t> &b) {
+      if (a.second != b.second) {
+        return a.second > b.second;
+      } else if (a.first == kOpFormat_DEFAULT) {
+        return a.second + 1 > b.second;
+      } else if (b.first == kOpFormat_DEFAULT) {
+        return a.second > b.second + 1;
+      } else {
+        return a.second > b.second;
+      }
+    });
+    default_format = pairs.begin()->first;
   }
   MS_LOG(INFO) << "Composite[" << func_graph->ToString() << "] use same input format[" << default_format
                << "] for ParameterWeight.";

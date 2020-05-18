@@ -28,10 +28,12 @@ from mindspore.ops.op_info_register import op_info_register
         {
             "index": 0,
             "dtype": [
-                "float16", "float32", "int32", "float16", "float32", "int32"
+                "float16", "float32", "int32", "float16", "float32", "int32",
+                "float16", "float32", "int32"
             ],
             "format": [
-                "DefaultFormat", "DefaultFormat", "DefaultFormat", "NC1HWC0", "NC1HWC0", "NC1HWC0"
+                "DefaultFormat", "DefaultFormat", "DefaultFormat", "NC1HWC0", "NC1HWC0", "NC1HWC0",
+                "FRACTAL_NZ", "FRACTAL_NZ", "FRACTAL_NZ"
             ],
             "param_type": "required",
             "name": "x"
@@ -41,10 +43,12 @@ from mindspore.ops.op_info_register import op_info_register
         {
             "index": 0,
             "dtype": [
-                 "float16", "float32", "int32", "float16", "float32", "int32"
+                 "float16", "float32", "int32", "float16", "float32", "int32",
+                 "float16", "float32", "int32"
             ],
             "format": [
-                "DefaultFormat", "DefaultFormat", "DefaultFormat", "NC1HWC0", "NC1HWC0", "NC1HWC0"
+                "DefaultFormat", "DefaultFormat", "DefaultFormat", "NC1HWC0", "NC1HWC0", "NC1HWC0",
+                "FRACTAL_NZ", "FRACTAL_NZ", "FRACTAL_NZ"
             ],
             "name": "output"
         }
