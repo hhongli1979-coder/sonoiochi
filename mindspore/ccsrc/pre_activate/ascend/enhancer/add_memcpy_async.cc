@@ -67,7 +67,8 @@ const AnfNodePtr AddMemcpyAsync::Process(const FuncGraphPtr &func_graph, const A
   }
   auto cnode = node->cast<CNodePtr>();
   auto op_name = AnfAlgo::GetCNodeName(cnode);
-  if (op_name != kAllReduceOpName && op_name != kAllGatherOpName && op_name != kReduceScatterOpName) {
+  if (op_name != kAllReduceOpName && op_name != kAllGatherOpName && op_name != kReduceScatterOpName &&
+      op_name != kBroadcastOpName) {
     return nullptr;
   }
   return AddMemcpyAsyncIfInputIsUsedByOthers(func_graph, cnode);
