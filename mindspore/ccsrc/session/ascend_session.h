@@ -66,6 +66,7 @@ class AscendSession : public SessionBasic {
   void SetActive(GraphId, GraphId) override;
   // compile child graph when session have multiple child graphs
   void CompileChildGraph(const KernelGraphPtr &child_graph);
+  NotNull<KernelGraphPtr> ConstructKernelGraph(NotNull<const FuncGraphPtr &> func_graph);
 
  private:
   void InitRuntimeResource();
