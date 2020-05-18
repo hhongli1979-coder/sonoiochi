@@ -29,14 +29,7 @@ int32_t FusionIdAllocator::AllocateFusionId() {
   return fusion_id;
 }
 
-bool FusionIdAllocator::HasFusionIdAttr(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  if (!node->isa<CNode>()) {
-    return false;
-  }
-  auto cnode = node->cast<CNodePtr>();
-  return AnfAlgo::HasNodeAttr(kAttrFusionId, cnode);
-}
+bool FusionIdAllocator::HasFusionIdAttr(const AnfNodePtr &node) { return AnfAlgo::HasNodeAttr(kAttrFusionId, node); }
 
 int32_t FusionIdAllocator::GetFusionId(const AnfNodePtr &node) {
   if (HasFusionIdAttr(node)) {

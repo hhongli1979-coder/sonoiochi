@@ -566,7 +566,7 @@ GraphId AscendSession::SetFinalGraphInput(const std::vector<AnfNodePtr> &args) {
     // if function return UINT_MAX,the parameter is not exist in child graph
     auto parameter_belong_graph_id = GetGraphIdByNode(parameter);
     if (parameter_belong_graph_id == kInvalidGraphId) {
-      parameter_backend = final_graph->NewParameter(parameter->cast<ParameterPtr>());
+      parameter_backend = CreateNewParameterFromParameter(parameter, true, final_graph.get());
       final_graph->FrontBackendlMapAdd(parameter, parameter_backend);
       MS_LOG(INFO) << "New parameter" << parameter->DebugString() << "in final_graph";
     } else {
@@ -576,14 +576,14 @@ GraphId AscendSession::SetFinalGraphInput(const std::vector<AnfNodePtr> &args) {
       MS_LOG(INFO) << "Reuse parameter [" << parameter->DebugString() << "] of child graph ["
                    << parameter_belong_graph_id << "]";
       parameter_backend = graph->GetBackendAnfByFrontAnf(parameter);
+      // add parameter in backend to final graph inputs
+      auto final_graph_inputs = final_graph->MutableInputs();
+      MS_EXCEPTION_IF_NULL(final_graph_inputs);
+      final_graph_inputs->push_back(parameter_backend);
     }
     MS_EXCEPTION_IF_NULL(parameter_backend);
     MS_LOG(INFO) << "parameter backend " << parameter_backend->DebugString() << " belong_graph_id "
                  << AnfAlgo::GetGraphId(parameter_backend.get());
-    // add parameter in backend to final graph inputs
-    auto final_graph_inputs = final_graph->MutableInputs();
-    MS_EXCEPTION_IF_NULL(final_graph_inputs);
-    final_graph_inputs->push_back(parameter_backend);
   }
   MS_LOG(INFO) << "End final_graph_id " << final_graph_id_;
   return final_graph_id_;
@@ -1122,6 +1122,7 @@ void AscendSession::MergeGraphExecOrder() {
   MS_EXCEPTION_IF_NULL(final_graph);
   DumpGraphExeOrder(final_exec_order);
   final_graph->set_execution_order(final_exec_order);
+  SetFinalGraphSummary(final_graph.get());
 }
 
 void AscendSession::InsertAssignToGraph(GraphId graph_id, const AnfNodePtr &from, const AnfNodePtr &to) {
@@ -1256,6 +1257,35 @@ void AscendSession::SyncInitialTenosrToDevice() {
       MS_LOG(EXCEPTION) << "Tensor SyncHostToDevice fail!";
     }
   }
+}
+void AscendSession::SetFinalGraphSummary(KernelGraph *final_graph) {
+  MS_EXCEPTION_IF_NULL(final_graph);
+  auto find_summary_node = [&](const KernelGraphPtr child_graph) -> bool {
+    auto ret = child_graph->get_return();
+    MS_EXCEPTION_IF_NULL(ret);
+    auto all_nodes = DeepLinkedGraphSearch(ret);
+    for (auto &n : all_nodes) {
+      if (IsPrimitiveCNode(n, prim::kPrimScalarSummary) || IsPrimitiveCNode(n, prim::kPrimTensorSummary) ||
+          IsPrimitiveCNode(n, prim::kPrimImageSummary) || IsPrimitiveCNode(n, prim::kPrimHistogramSummary)) {
+        InsertDependToGraph(final_graph->graph_id(), n);
+        return true;
+      }
+    }
+    return false;
+  };
+  auto graph_order = GetGraphOrder(final_graph->graph_id());
+  auto &graph_type = GetGraphOrderType(final_graph->graph_id());
+  for (size_t i = 0; i < graph_order.size(); i++) {
+    if (graph_type[i] == BRANCH_END || graph_type[i] == BRANCH_START) {
+      continue;
+    }
+    auto child_graph = GetGraph(graph_order[i]);
+    if (find_summary_node(child_graph)) {
+      MS_LOG(INFO) << "Get summary node from graph:" << child_graph->graph_id();
+      break;
+    }
+  }
+  MS_LOG(INFO) << "No summary node exist in any child graph";
 }
 }  // namespace session
 }  // namespace mindspore
