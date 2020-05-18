@@ -22,6 +22,16 @@
 
 namespace mindspore {
 namespace opt {
+std::vector<AnfNodePtr> RemoveCircle(const std::vector<AnfNodePtr> &fused_op) ;
+
+void TopoSortForNodeList(std::vector<AnfNodePtr> &lst) ;
+
+AnfNodePtr CreateNewFuseCNode(const std::shared_ptr<session::KernelGraph>& kernel_graph, const FuncGraphPtr& fg,
+                              const AnfNodePtrList& inputs, const AnfNodePtrList& outputs);
+
+void ReplaceNewFuseCNode(const std::shared_ptr<session::KernelGraph>& kernel_graph, const AnfNodePtr& new_fuse_cnode,
+                         const AnfNodePtrList& outputs) ;                     
+       
 void FuseComposite(const std::shared_ptr<session::KernelGraph> &kernel_graph);
 }  // namespace opt
 }  // namespace mindspore
