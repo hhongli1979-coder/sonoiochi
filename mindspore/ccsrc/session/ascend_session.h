@@ -141,6 +141,8 @@ class AscendSession : public SessionBasic {
   AnfNodePtr CreateFakeOutput(GraphId final_graph_id, const AnfNodePtr &true_output);
   // sync intial tensors' data to device
   void SyncInitialTenosrToDevice();
+  // set final graph'summary node
+  void SetFinalGraphSummary(KernelGraph *final_graph);
 
   // member variables
   // key is final_graph_id,value is child graph execute order of final graph
