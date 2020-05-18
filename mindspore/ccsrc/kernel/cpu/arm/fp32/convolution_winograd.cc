@@ -14,34 +14,35 @@
  * limitations under the License.
  */
 
-#include "kernel/armcpu/fp32/convolution_common.h"
-#include "common/utils.h"
+#include "kernel/cpu/arm/fp32/convolution_winograd.h"
 
-namespace mindspore {
-namespace kernel {
-void ConvolutionConmmonFp32ARMCPUKernel::InitKernel(const CNodePtr &kernel_node) {
+namespace mindspore::kernel {
+void ConvolutionWinogradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   InitConvParam(kernel_node, conv_param_);
-  InitIm2ColParam(conv_param_, im2col_param_);
 }
 
-inline void Conv(float *input_data, float *weight_data, float *bias_data, float *output_data, ConvParameter *conv_param,
-                 Im2ColParameter *im2col_param) {
-  // prepare packed weight
-  Packed *packed_weight;
-  PackWeight(weight_data, conv_param, packed_weight);
+inline void InputTransform() {}
 
-  // Do im2col with packing for input
-  Packed *packed_input;
-  Im2ColPack(input_data, im2col_param, packed_input);
+inline void FilterTransform() {}
 
-  // Gemm part including bias add && activation fusion
-  Gemm(packed_input, packed_weight, output_data, conv_param, bias_data);
+inline void OutputTransform() {}
+
+inline void Conv(const float *input_data, const float *weight_data, const float *bias_data, float *output_data,
+                 ConvParameter *conv_param) {
+  // filter transform
+
+  // input transform
+
+  // gemm
+  Gemm(input_data, weight_data, output_data, conv_param, bias_data);
+
+  // output transform
 }
 
-bool ConvolutionConmmonFp32ARMCPUKernel::Launch(const std::vector<AddressPtr> &inputs,
-                                                const std::vector<AddressPtr> &workspace,
-                                                const std::vector<AddressPtr> &outputs) {
+bool ConvolutionWinogradCPUKernel::Launch(const std::vector<AddressPtr> &inputs,
+                                                 const std::vector<AddressPtr> &workspace,
+                                                 const std::vector<AddressPtr> &outputs) {
   auto input_addr = reinterpret_cast<float *>(inputs[0]->addr);
   auto weight_addr = reinterpret_cast<float *>(inputs[1]->addr);
   float *bias_addr;
@@ -56,9 +57,8 @@ bool ConvolutionConmmonFp32ARMCPUKernel::Launch(const std::vector<AddressPtr> &i
     MS_EXCEPTION(ValueError) << "inputs size should be 2 or 3.";
   }
   auto output_addr = reinterpret_cast<float *>(outputs[0]->addr);
-  Conv(input_addr, weight_addr, bias_addr, output_addr, conv_param_, im2col_param_);
+  Conv(input_addr, weight_addr, bias_addr, output_addr, conv_param_);
 
   return true;
 }
-}  // namespace kernel
-}  // namespace mindspore
+}  // namespace mindspore::kernel

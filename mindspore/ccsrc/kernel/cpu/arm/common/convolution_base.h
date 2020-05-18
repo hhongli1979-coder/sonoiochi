@@ -25,13 +25,8 @@
 #include <arm_neon.h>
 #endif
 
-namespace mindspore {
-namespace kernel {
+namespace mindspore::kernel {
 #define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
-#define FP32_TILE_NUM 8
-#define UINT8_TILE_NUM 4
-#define FP32_CHANNEL_BLOCK 4
-#define UINT8_CHANNEL_BLOCK 16
 
 struct ConvParameter {
   int kernel_h_;
@@ -81,7 +76,7 @@ struct Im2ColParameter {
 };
 
 struct Packed {
-  bool packed_;
+  bool packed_{};
   void *data_ = nullptr;
   // data type
 };
@@ -102,11 +97,14 @@ static inline void Im2ColPack(T *input_data, Im2ColParameter *im2col_param, Pack
 template <typename T>
 static inline void PackWeight(T *weight_data, ConvParameter *conv_param, Packed *packed_weight);
 
-static inline void Gemm(Packed *packed_input, Packed *packed_weight, float *output_data, ConvParameter *conv_param,
-                        float *bias_data);
+static inline void Gemm(const Packed *packed_input, const Packed *packed_weight, float *output_data,
+                        ConvParameter *conv_param, const float *bias_data);
 
-static inline void Gemm(Packed *packed_input, Packed *packed_weight, uint8_t *output_data, ConvParameter *conv_param,
-                        int32_t *bias_data);
+static inline void Gemm(const Packed *packed_input, const Packed *packed_weight, uint8_t *output_data,
+                        ConvParameter *conv_param, const int32_t *bias_data);
+
+static inline void Gemm(const float *input_data, const float *weight_data, float *output_data,
+                        ConvParameter *conv_param, const float *bias_data);
 
 template <typename T>
 static inline void CalculateOutActivationRange(T &out_min, T &out_max, ConvParameter *conv_param) {
@@ -121,8 +119,7 @@ static inline void CalculateOutActivationRange(T &out_min, T &out_max, ConvParam
   } else {
     MS_EXCEPTION(ValueError) << "Unsupported data type.";
   }
-};
-}  // namespace kernel
-}  // namespace mindspore
+}
+}  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_CCSRC_KERNEL_ARMCPU_CONVOLUTION_BASE_H_

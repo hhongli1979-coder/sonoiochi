@@ -14,20 +14,18 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_ARMCPU_UINT8_CONVOLUTION_H_
-#define MINDSPORE_CCSRC_KERNEL_ARMCPU_UINT8_CONVOLUTION_H_
+#ifndef MINDSPORE_CCSRC_KERNEL_ARMCPU_FP32_CONVOLUTION_COMMON_H_
+#define MINDSPORE_CCSRC_KERNEL_ARMCPU_FP32_CONVOLUTION_COMMON_H_
 
 #include <vector>
-#include "kernel/armcpu/armcpu_kernel.h"
-#include "kernel/armcpu/common/convolution_base.h"
-#include "kernel/armcpu/common/quantize.h"
+#include "kernel/cpu/cpu_kernel.h"
+#include "mindspore/ccsrc/kernel/cpu/arm/common/convolution_base.h"
 
-namespace mindspore {
-namespace kernel {
-class ConvolutionUint8ARMCPUKernel : public ARMCPUKernel {
+namespace mindspore::kernel {
+class ConvolutionConmmonCPUKernel : public CPUKernel {
  public:
-  ConvolutionUint8ARMCPUKernel() = default;
-  ~ConvolutionUint8ARMCPUKernel() override = default;
+  ConvolutionConmmonCPUKernel() = default;
+  ~ConvolutionConmmonCPUKernel() override = default;
   void InitKernel(const CNodePtr &kernel_node) override;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
@@ -39,10 +37,9 @@ class ConvolutionUint8ARMCPUKernel : public ARMCPUKernel {
   std::vector<size_t> bias_shape_;
   std::vector<size_t> output_shape_;
 
-  ConvParameter *conv_param_;
-  Im2ColParameter *im2col_param_;
+  ConvParameter *conv_param_{};
+  Im2ColParameter *im2col_param_{};
 };
-}  // namespace kernel
-}  // namespace mindspore
+}  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_CCSRC_KERNEL_ARMCPU_UINT8_CONVOLUTION_H_
+#endif  // MINDSPORE_CCSRC_KERNEL_ARMCPU_FP32_CONVOLUTION_COMMON_H_
