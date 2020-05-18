@@ -111,7 +111,6 @@ class SessionBasic {
   // create a new kernel graph and update the graph sum
   KernelGraphPtr NewKernelGraph();
   ParameterPtr CreateNewParameterFromParameter(const AnfNodePtr &anf, bool valid_input, KernelGraph *graph);
-
   std::unordered_map<GraphId, std::shared_ptr<KernelGraph>> graphs_;
   std::unordered_map<GraphInfo, std::shared_ptr<KernelGraph>> run_op_graphs_;
   std::shared_ptr<Context> context_;

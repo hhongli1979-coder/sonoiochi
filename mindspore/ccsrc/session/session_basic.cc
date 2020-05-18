@@ -147,15 +147,8 @@ BaseRef CreateOneTensor(const AnfNodePtr &node, size_t output_index, const Kerne
   // if in paynative mode,data only copyed to host when user want to print data
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->execution_mode() == kPynativeMode) {
-    tensor->set_device_address(AnfAlgo::GetMutableOutputAddr(node, output_index));
-    tensor->set_dirty(false);
-  } else if (!address->SyncDeviceToHost(trans::GetRuntimePaddingShape(node, output_index),
-                                        LongToSize(tensor->data().nbytes()), tensor->data_type(),
-                                        tensor->data_c(true))) {
-    MS_LOG(INFO) << "output sync device to host error!!!";
-    tensor->set_dirty(false);
-  }
+  tensor->set_device_address(AnfAlgo::GetMutableOutputAddr(node, output_index));
+  tensor->set_dirty(false);
   return tensor;
 }
 

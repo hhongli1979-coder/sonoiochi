@@ -232,11 +232,10 @@ void AscendSession::BuildGraph(GraphId graph_id) {
     // merge child graph
     MergeGraphExecOrder();
   } else {
-    auto single_graph = GetGraph(graph_id);
-    CompileChildGraph(single_graph);
+    CompileChildGraph(graph);
     // set the distinction label of single graph
-    single_graph->set_stream_distinction_label(graph_id);
-    single_graph->UpdateExecuteKernelStreamLabel();
+    graph->set_stream_distinction_label(graph_id);
+    graph->UpdateExecuteKernelStreamLabel();
   }
   // adjust execution order because  merge child graph and other special operations
   AdjustKernel(graph);
