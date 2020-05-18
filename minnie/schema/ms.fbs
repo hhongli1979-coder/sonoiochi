@@ -187,6 +187,7 @@ enum NodeType: int {
 table NodeDef {
     name: string;
     fmkType: FmkType;
+    nodeType: NodeType;
     attr: OpT;
     inputIndex: [uint];
     outputIndex: [uint];
