@@ -33,7 +33,13 @@
 
 namespace mindspore {
 namespace dataset {
+using mindrecord::IntegerType;
+using mindrecord::kInt16Type;
+using mindrecord::kInt32Len;
+using mindrecord::kInt32Type;
 using mindrecord::kInt64Len;
+using mindrecord::kInt64Type;
+using mindrecord::kInt8Type;
 using mindrecord::MSRStatus;
 using mindrecord::Schema;
 using mindrecord::ShardOperator;
@@ -185,6 +191,14 @@ Status MindRecordOp::SetColumnsBlob() {
   for (auto &blob_exact : columns_blob_exact) {
     columns_blob_index_[column_name_id_map_[blob_exact]] = iBlob++;
   }
+
+  for (int i = 0; i < static_cast<int>(columns_to_load_.size()); i++) {
+    MS_LOG(DEBUG) << "column name mapping, id: " << i << " name:" << columns_to_load_[i];
+  }
+
+  for (const auto &blob_idx : columns_blob_index_) {
+    MS_LOG(DEBUG) << "columns blob index: " << blob_idx << ".";
+  }
   return Status::OK();
 }
 
@@ -230,7 +244,7 @@ Status MindRecordOp::LoadFeature(std::shared_ptr<Tensor> *tensor, int32_t i_col,
   // load blob column
   if (columns_blob_index_[i_col] >= 0 && columns_blob.size() > 0) {
     int32_t pos = columns_blob_.size() == 1 ? -1 : columns_blob_index_[i_col];
-    RETURN_IF_NOT_OK(LoadBlob(&new_shape, &data, columns_blob, pos, cur_column));
+    RETURN_IF_NOT_OK(LoadBlob(&new_shape, &data, &array_data, columns_blob, pos, cur_column));
   } else {
     switch (type.value()) {
       case DataType::DE_UINT8: {
@@ -265,7 +279,54 @@ Status MindRecordOp::LoadFeature(std::shared_ptr<Tensor> *tensor, int32_t i_col,
   return Status::OK();
 }
 
-Status MindRecordOp::LoadBlob(TensorShape *new_shape, const unsigned char **data,
+template <typename T>
+Status MindRecordOp::UncompressBlob(TensorShape *new_shape, const unsigned char **data,
+                                    std::unique_ptr<T[]> *array_data, const std::vector<uint8_t> &columns_blob,
+                                    const ColDescriptor &column, uint64_t num_bytes, uint64_t shift_idx) {
+  // Calcucate number of elements
+  const auto kColumnSize = column.type().SizeInBytes();
+  uint64_t num_elements = 0;
+  if (column.type().value() == DataType::DE_INT32 || column.type().value() == DataType::DE_INT64) {
+    num_elements = mindrecord::BytesBigToUInt64(columns_blob, shift_idx, kInt32Type);
+  } else {
+    num_elements = num_bytes / kColumnSize;
+  }
+
+  // Set shape
+  if (column.hasShape()) {
+    *new_shape = TensorShape(column.shape());
+    RETURN_IF_NOT_OK(column.MaterializeTensorShape(static_cast<int32_t>(num_elements), new_shape));
+  } else {
+    std::vector<dsize_t> shapeDetails = {static_cast<dsize_t>(num_elements)};
+    *new_shape = TensorShape(shapeDetails);
+  }
+
+  // Parse bytes or float array
+  if (column.type().value() != DataType::DE_INT32 && column.type().value() != DataType::DE_INT64) {
+    *data = reinterpret_cast<const unsigned char *>(&(columns_blob[shift_idx]));
+    return Status::OK();
+  }
+
+  // Parse integer array
+  uint64_t i_source = shift_idx + 4 + (num_elements + 3) / 4;
+  // *array_data = std::make_unique<T[]>(num_elements);
+  *array_data = std::make_unique<T[]>(new_shape->NumOfElements());
+  for (uint64_t i = 0; i < num_elements; i++) {
+    uint8_t iBitMap = columns_blob[shift_idx + 4 + i / 4];
+    uint64_t i_type = (iBitMap >> ((3 - (i % 4)) * 2)) & 3;
+    IntegerType mr_int_type =
+      i_type < 2 ? (i_type == 0 ? kInt8Type : kInt16Type) : (i_type == 2 ? kInt32Type : kInt64Type);
+    int64_t i64 = mindrecord::BytesLittleToMinIntType(columns_blob, i_source, mr_int_type);
+    i_source += (1 << i_type);
+    (*array_data)[i] = i64;
+  }
+
+  *data = reinterpret_cast<const unsigned char *>(array_data->get());
+  return Status::OK();
+}
+
+template <typename T>
+Status MindRecordOp::LoadBlob(TensorShape *new_shape, const unsigned char **data, std::unique_ptr<T[]> *array_data,
                               const std::vector<uint8_t> &columns_blob, const int32_t pos,
                               const ColDescriptor &column) {
   const auto kColumnSize = column.type().SizeInBytes();
@@ -273,39 +334,17 @@ Status MindRecordOp::LoadBlob(TensorShape *new_shape, const unsigned char **data
     RETURN_STATUS_UNEXPECTED("column size is null");
   }
   if (pos == -1) {
-    if (column.hasShape()) {
-      *new_shape = TensorShape::CreateUnknownRankShape();
-      RETURN_IF_NOT_OK(
-        column.MaterializeTensorShape(static_cast<int32_t>(columns_blob.size() / kColumnSize), new_shape));
-    } else {
-      std::vector<dsize_t> shapeDetails = {static_cast<dsize_t>(columns_blob.size() / kColumnSize)};
-      *new_shape = TensorShape(shapeDetails);
-    }
-    *data = reinterpret_cast<const uint8_t *>(&(columns_blob[0]));
+    RETURN_IF_NOT_OK(UncompressBlob(new_shape, data, array_data, columns_blob, column, columns_blob.size(), 0));
     return Status::OK();
   }
-  auto uint64_from_bytes = [&](int64_t pos) {
-    uint64_t result = 0;
-    for (uint64_t n = 0; n < kInt64Len; n++) {
-      result = (result << 8) + columns_blob[pos + n];
-    }
-    return result;
-  };
-  uint64_t iStart = 0;
+  uint64_t shift_idx = 0;
   for (int32_t i = 0; i < pos; i++) {
-    uint64_t num_bytes = uint64_from_bytes(iStart);
-    iStart += kInt64Len + num_bytes;
+    uint64_t i_num_bytes = mindrecord::BytesBigToUInt64(columns_blob, shift_idx, kInt64Type);
+    shift_idx += kInt64Len + i_num_bytes;
   }
-  uint64_t num_bytes = uint64_from_bytes(iStart);
-  iStart += kInt64Len;
-  if (column.hasShape()) {
-    *new_shape = TensorShape::CreateUnknownRankShape();
-    RETURN_IF_NOT_OK(column.MaterializeTensorShape(static_cast<int32_t>(num_bytes / kColumnSize), new_shape));
-  } else {
-    std::vector<dsize_t> shapeDetails = {static_cast<dsize_t>(num_bytes / kColumnSize)};
-    *new_shape = TensorShape(shapeDetails);
-  }
-  *data = reinterpret_cast<const uint8_t *>(&(columns_blob[iStart]));
+  uint64_t num_bytes = mindrecord::BytesBigToUInt64(columns_blob, shift_idx, kInt64Type);
+  shift_idx += kInt64Len;
+  RETURN_IF_NOT_OK(UncompressBlob(new_shape, data, array_data, columns_blob, column, num_bytes, shift_idx));
   return Status::OK();
 }
 

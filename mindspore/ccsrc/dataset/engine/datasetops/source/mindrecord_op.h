@@ -210,8 +210,16 @@ class MindRecordOp : public ParallelOp {
   Status SwitchLoadFeature(const DataType &type, std::shared_ptr<Tensor> *tensor, int32_t i_col,
                            const std::vector<uint8_t> &columns_blob, const mindrecord::json &columns_json) const;
 
-  static Status LoadBlob(TensorShape *new_shape, const unsigned char **data, const std::vector<uint8_t> &columns_blob,
-                         const int32_t pos, const ColDescriptor &column);
+  // Load data from blob
+  // @param new_shape - the shape of tensor to be created.
+  // @param data - data buffer
+  // @param array_data - the array where data should be put in
+  // @param columns_blob - the blob data for fields received from the reader
+  // @param pos - postion in blob field list
+  // @param column - description of current column from schema
+  template <typename T>
+  static Status LoadBlob(TensorShape *new_shape, const unsigned char **data, std::unique_ptr<T[]> *array_data,
+                         const std::vector<uint8_t> &columns_blob, const int32_t pos, const ColDescriptor &column);
 
   // Get shape and data (scalar or array) for tensor to be created (for floats and doubles)
   // @param new_shape - the shape of tensor to be created.
@@ -252,6 +260,20 @@ class MindRecordOp : public ParallelOp {
 
   Status FetchBlockBuffer(const int32_t &buffer_id);
 
+  // Uncompress integer array
+  // @param new_shape - the shape of tensor to be created.
+  // @param data - data buffer
+  // @param array_data - the array where data should be put in
+  // @param columns_blob - the blob data for fields received from the reader
+  // @param column - description of current column from schema
+  // @param num - number of bytes
+  // @param pos - postion in blob field list
+  template <typename T>
+  static Status UncompressBlob(TensorShape *new_shape, const unsigned char **data, std::unique_ptr<T[]> *array_data,
+                               const std::vector<uint8_t> &columns_blob, const ColDescriptor &column,
+                               uint64_t num_bytes, uint64_t shift_idx);
+
+ private:
   int32_t rows_per_buffer_;                                // The number of requested rows per buffer.
   std::vector<std::string> dataset_file_;                  // dataset files
   bool load_dataset_;                                      // load dataset from single file or not

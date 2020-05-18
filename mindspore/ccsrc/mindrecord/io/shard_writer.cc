@@ -599,6 +599,34 @@ MSRStatus ShardWriter::UnlockWriter(int fd, bool parallel_writer) {
   return SUCCESS;
 }
 
+std::vector<uint8_t> ShardWriter::GetBlobIntFields(bool *has_int_blob) {
+  std::vector<std::shared_ptr<Schema>> schema_vec = shard_header_->get_schemas();
+  // check whether schema exists, if so use the first one
+  if (schema_vec.empty()) {
+    MS_LOG(ERROR) << "schema empty";
+    return std::vector<uint8_t>{};
+  }
+  mindrecord::json mr_schema = schema_vec[0]->GetSchema()["schema"];
+  auto columns_blob = schema_vec[0]->get_blob_fields();
+  std::vector<uint8_t> compressed_blob_fields(columns_blob.size(), 0);
+  for (mindrecord::json::iterator it = mr_schema.begin(); it != mr_schema.end(); ++it) {
+    std::string colname = it.key();          // key of the json, column name
+    mindrecord::json it_value = it.value();  // value, which contains type info and may contain shape
+    if (it_value.find("shape") == it_value.end() || (it_value["type"] != "int32" && it_value["type"] != "int64")) {
+      continue;
+    }
+    for (uint64_t i = 0; i < columns_blob.size(); i++) {
+      if (colname != columns_blob[i]) {
+        continue;
+      }
+      compressed_blob_fields[i] = (it_value["type"] == "int32" ? kInt32Len : kInt64Len);
+      *has_int_blob = true;
+      break;
+    }
+  }
+  return compressed_blob_fields;
+}
+
 MSRStatus ShardWriter::WriteRawDataPreCheck(std::map<uint64_t, std::vector<json>> &raw_data,
                                             std::vector<std::vector<uint8_t>> &blob_data, bool sign, int *schema_count,
                                             int *row_count) {
@@ -608,6 +636,15 @@ MSRStatus ShardWriter::WriteRawDataPreCheck(std::map<uint64_t, std::vector<json>
     MS_LOG(ERROR) << "IO error / there is no free disk to be used";
     return FAILED;
   }
+
+  bool has_int_blob = false;
+  auto compressed_blob_fields = GetBlobIntFields(&has_int_blob);
+  if (has_int_blob) {
+    for (auto &blob : blob_data) {
+      blob = CompressBlob(blob, compressed_blob_fields);
+    }
+  }
+
   // Add 4-bytes dummy blob data if no any blob fields
   if (blob_data.size() == 0 && raw_data.size() > 0) {
     blob_data = std::vector<std::vector<uint8_t>>(raw_data[0].size(), std::vector<uint8_t>(kUnsignedInt4, 0));
@@ -630,18 +667,11 @@ MSRStatus ShardWriter::WriteRawDataPreCheck(std::map<uint64_t, std::vector<json>
 
 MSRStatus ShardWriter::WriteRawData(std::map<uint64_t, std::vector<json>> &raw_data,
                                     std::vector<std::vector<uint8_t>> &blob_data, bool sign, bool parallel_writer) {
-  // Lock Writer if loading data parallel
-  int fd = LockWriter(parallel_writer);
-  if (fd < 0) {
-    MS_LOG(ERROR) << "Lock writer failed";
-    return FAILED;
-  }
-
   // Get the count of schemas and rows
   int schema_count = 0;
   int row_count = 0;
 
-  // Serialize raw data
+  // check data
   if (WriteRawDataPreCheck(raw_data, blob_data, sign, &schema_count, &row_count) == FAILED) {
     MS_LOG(ERROR) << "Check raw data failed";
     return FAILED;
@@ -650,6 +680,13 @@ MSRStatus ShardWriter::WriteRawData(std::map<uint64_t, std::vector<json>> &raw_d
   if (row_count == kInt0) {
     MS_LOG(INFO) << "Raw data size is 0.";
     return SUCCESS;
+  }
+
+  // Lock Writer if loading data parallel
+  int fd = LockWriter(parallel_writer);
+  if (fd < 0) {
+    MS_LOG(ERROR) << "Lock writer failed";
+    return FAILED;
   }
 
   std::vector<std::vector<uint8_t>> bin_raw_data(row_count * schema_count);
@@ -1240,5 +1277,73 @@ void ShardWriter::SetLastBlobPage(const int &shard_id, std::shared_ptr<Page> &la
     last_blob_page = page.first;
   }
 }
+
+std::vector<uint8_t> ShardWriter::CompressBlob(std::vector<uint8_t> &blob,
+                                               const std::vector<uint8_t> &compressed_blob_fields) {
+  if (compressed_blob_fields.size() == 1) {
+    if (compressed_blob_fields[0] == 0) {
+      return blob;
+    }
+    auto int_type = compressed_blob_fields[0] == kInt32Len ? kInt32Type : kInt64Type;
+    return CompressInt(blob, int_type);
+  }
+
+  std::vector<uint8_t> dst_blob;
+  uint64_t i_src = 0;
+  for (int64_t i = 0; i < compressed_blob_fields.size(); i++) {
+    uint64_t num_bytes = BytesBigToUInt64(blob, i_src, kInt64Type);
+    if (compressed_blob_fields[i] == 0) {
+      dst_blob.insert(dst_blob.end(), blob.begin() + i_src, blob.begin() + i_src + kInt64Len + num_bytes);
+      i_src += kInt64Len + num_bytes;
+      continue;
+    }
+    std::vector<uint8_t> blob_slice(blob.begin() + i_src + kInt64Len, blob.begin() + i_src + kInt64Len + num_bytes);
+
+    auto int_type = compressed_blob_fields[i] == kInt32Len ? kInt32Type : kInt64Type;
+    auto dst_blob_slice = CompressInt(blob_slice, int_type);
+    auto new_blob_size = UIntToBytesBig(dst_blob_slice.size(), kInt64Type);
+    dst_blob.insert(dst_blob.end(), new_blob_size.begin(), new_blob_size.end());
+    dst_blob.insert(dst_blob.end(), dst_blob_slice.begin(), dst_blob_slice.end());
+    i_src += kInt64Len + num_bytes;
+  }
+  MS_LOG(DEBUG) << "Compress all blob from " << blob.size() << " to " << dst_blob.size() << ".";
+  return dst_blob;
+}
+
+vector<uint8_t> ShardWriter::CompressInt(vector<uint8_t> &src_bytes, const IntegerType &int_type) {
+  uint64_t i_size = 1 << int_type;
+  uint64_t src_n_int = src_bytes.size() / i_size;
+  uint64_t bitmap_size = (src_n_int + 3) / 4;
+  vector<uint8_t> dst_bytes(kInt32Len + bitmap_size + src_bytes.size(), 0);
+
+  vector<uint8_t> size_by_bytes = UIntToBytesBig(src_n_int, kInt32Type);
+  for (uint64_t n = 0; n < kInt32Len; n++) {
+    dst_bytes[n] = size_by_bytes[n];
+  }
+
+  uint64_t i_dst = kInt32Len + bitmap_size;
+  for (uint64_t i = 0; i < src_n_int; i++) {
+    IntegerType dst_int_type = kInt8Type;
+    uint64_t pos = i * (1 << int_type);
+    int64_t i_n = BytesLittleToMinIntType(src_bytes, pos, int_type, &dst_int_type);
+    if (dst_int_type == kInt64Type) {
+      for (uint64_t j = 0; j < (1 << dst_int_type); j++) {
+        dst_bytes[i_dst++] = src_bytes[pos + j];
+      }
+    } else {
+      uint64_t u_n = *reinterpret_cast<uint64_t *>(&i_n);
+      auto temp_bytes = UIntToBytesLittle(u_n, dst_int_type);
+      for (uint64_t j = 0; j < (1 << dst_int_type); j++) {
+        dst_bytes[i_dst++] = temp_bytes[j];
+      }
+    }
+
+    dst_bytes[i / 4 + 4] |= (dst_int_type << (2 * (3 - (i % 4))));
+  }
+  dst_bytes.resize(i_dst);
+  MS_LOG(DEBUG) << "Compress blob field from " << src_bytes.size() << " to " << dst_bytes.size() << ".";
+  return dst_bytes;
+}
+
 }  // namespace mindrecord
 }  // namespace mindspore

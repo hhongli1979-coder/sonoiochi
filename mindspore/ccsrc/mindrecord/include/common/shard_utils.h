@@ -74,6 +74,8 @@ enum SamplerType { kCustomTopNSampler, kCustomTopPercentSampler, kSubsetRandomSa
 
 enum ShuffleType { kShuffleCategory, kShuffleSample };
 
+enum IntegerType { kInt8Type = 0, kInt16Type, kInt32Type, kInt64Type };
+
 const double kEpsilon = 1e-7;
 
 const int kThreadNumber = 14;
@@ -91,6 +93,7 @@ const int kMinPageSize = 1 << 15;  // 32KB
 const int kMaxPageSize = 1 << 28;  // 256MB
 
 // used by value length / schema id length / statistic id length ...
+const uint64_t kInt32Len = 4;
 const uint64_t kInt64Len = 8;
 
 // Minimum file size
@@ -169,6 +172,34 @@ std::pair<MSRStatus, uint64_t> GetDiskSize(const std::string &str_dir, const Dis
 /// \brief get the max hardware concurrency
 /// \return max concurrency
 uint32_t GetMaxThreadNum();
+
+/// \brief convert big-endian bytes to unsigned int
+/// \param bytes_array bytes array
+/// \param pos shift addres in bytes array
+/// \param i_type integer type
+/// \return unsigned int
+uint64_t BytesBigToUInt64(const std::vector<uint8_t> &bytes_array, const uint64_t &pos, const IntegerType &i_type);
+
+/// \brief convert unsigned int to big-endian bytes
+/// \param value integer value
+/// \param i_type integer type
+/// \return bytes
+std::vector<uint8_t> UIntToBytesBig(uint64_t value, const IntegerType &i_type);
+
+/// \brief convert unsigned int to little-endian bytes
+/// \param value integer value
+/// \param i_type integer type
+/// \return bytes
+std::vector<uint8_t> UIntToBytesLittle(uint64_t value, const IntegerType &i_type);
+
+/// \brief convert unsigned int to little-endian bytes
+/// \param bytes_array bytes array
+/// \param pos shift addres in bytes array
+/// \param src_i_type source integer typ0e
+/// \param dst_i_type (output), destination integer type
+/// \return integer
+int64_t BytesLittleToMinIntType(const std::vector<uint8_t> &bytes_array, const uint64_t &pos,
+                                const IntegerType &src_i_type, IntegerType *dst_i_type = nullptr);
 }  // namespace mindrecord
 }  // namespace mindspore
 

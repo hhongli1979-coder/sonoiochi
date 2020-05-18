@@ -200,5 +200,82 @@ uint32_t GetMaxThreadNum() {
   }
   return thread_num;
 }
+
+uint64_t BytesBigToUInt64(const std::vector<uint8_t> &bytes_array, const uint64_t &pos, const IntegerType &i_type) {
+  uint64_t result = 0;
+  for (uint64_t i = 0; i < (1 << i_type); i++) {
+    result = (result << 8) + bytes_array[pos + i];
+  }
+  return result;
+}
+
+std::vector<uint8_t> UIntToBytesBig(uint64_t value, const IntegerType &i_type) {
+  uint64_t n_bytes = 1 << i_type;
+  std::vector<uint8_t> result(n_bytes, 0);
+  for (uint64_t i = 0; i < n_bytes; i++) {
+    result[n_bytes - 1 - i] = value & 255;
+    value >>= 8;
+  }
+  return result;
+}
+
+std::vector<uint8_t> UIntToBytesLittle(uint64_t value, const IntegerType &i_type) {
+  uint64_t n_bytes = 1 << i_type;
+  std::vector<uint8_t> result(n_bytes, 0);
+  for (uint64_t i = 0; i < n_bytes; i++) {
+    result[i] = value & 255;
+    value >>= 8;
+  }
+  return result;
+}
+
+int64_t BytesLittleToMinIntType(const std::vector<uint8_t> &bytes_array, const uint64_t &pos,
+                                const IntegerType &src_i_type, IntegerType *dst_i_type) {
+  uint64_t u_temp = 0;
+  for (uint64_t i = 0; i < (1 << src_i_type); i++) {
+    u_temp = (u_temp << 8) + bytes_array[pos + (1 << src_i_type) - 1 - i];
+  }
+
+  int64_t i_out = 0;
+  switch (src_i_type) {
+    case kInt8Type: {
+      i_out = (int8_t)(u_temp & std::numeric_limits<uint8_t>::max());
+      break;
+    }
+    case kInt16Type: {
+      i_out = (int16_t)(u_temp & std::numeric_limits<uint16_t>::max());
+      break;
+    }
+    case kInt32Type: {
+      i_out = (int32_t)(u_temp & std::numeric_limits<uint32_t>::max());
+      break;
+    }
+    case kInt64Type: {
+      i_out = (int64_t)(u_temp & std::numeric_limits<uint64_t>::max());
+      break;
+    }
+    default: {
+      i_out = 0;
+    }
+  }
+
+  if (!dst_i_type) {
+    return i_out;
+  }
+
+  if (i_out >= static_cast<int64_t>(std::numeric_limits<int8_t>::min()) &&
+      i_out <= static_cast<int64_t>(std::numeric_limits<int8_t>::max())) {
+    *dst_i_type = kInt8Type;
+  } else if (i_out >= static_cast<int64_t>(std::numeric_limits<int16_t>::min()) &&
+             i_out <= static_cast<int64_t>(std::numeric_limits<int16_t>::max())) {
+    *dst_i_type = kInt16Type;
+  } else if (i_out >= static_cast<int64_t>(std::numeric_limits<int32_t>::min()) &&
+             i_out <= static_cast<int64_t>(std::numeric_limits<int32_t>::max())) {
+    *dst_i_type = kInt32Type;
+  } else {
+    *dst_i_type = kInt64Type;
+  }
+  return i_out;
+}
 }  // namespace mindrecord
 }  // namespace mindspore

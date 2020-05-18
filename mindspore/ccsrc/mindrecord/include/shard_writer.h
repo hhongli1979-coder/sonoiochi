@@ -225,6 +225,15 @@ class ShardWriter {
   /// \brief Remove lock file
   MSRStatus InitLockFile();
 
+  /// \brief Compress blob
+  std::vector<uint8_t> CompressBlob(std::vector<uint8_t> &blob, const std::vector<uint8_t> &compressed_blob_fields);
+
+  /// \brief Compress integer
+  vector<uint8_t> CompressInt(vector<uint8_t> &src_bytes, const IntegerType &int_type);
+
+  /// \brief Get blob integer fields
+  std::vector<uint8_t> GetBlobIntFields(bool *has_int_blob);
+
  private:
   const std::string kLockFileSuffix = "_Locker";
   const std::string kPageFileSuffix = "_Pages";

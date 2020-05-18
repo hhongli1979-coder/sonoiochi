@@ -185,6 +185,7 @@ class ShardWriter:
         if len(blob_data) == 1:
             values = [v for v in blob_data.values()]
             return bytes(values[0])
+
         # convert int to bytes
         def int_to_bytes(x: int) -> bytes:
             return x.to_bytes(8, 'big')

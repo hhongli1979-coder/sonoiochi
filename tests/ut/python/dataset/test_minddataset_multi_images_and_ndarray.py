@@ -27,6 +27,10 @@ FILES_NUM = 1
 CV_FILE_NAME = "./complex.mindrecord"
 
 def test_cv_minddataset_reader_multi_image_and_ndarray_tutorial():
+    if os.path.exists("{}".format(CV_FILE_NAME + ".db")):
+        os.remove(CV_FILE_NAME + ".db")
+    if os.path.exists("{}".format(CV_FILE_NAME)):
+        os.remove(CV_FILE_NAME)
     writer = FileWriter(CV_FILE_NAME, FILES_NUM)
     cv_schema_json={"id": {"type": "int32"},
                     "image_0": {"type": "bytes"},
@@ -69,6 +73,9 @@ def test_cv_minddataset_reader_multi_image_and_ndarray_tutorial():
         assert item["id"].dtype == np.int32
         assert item["input_mask"].shape == (5, )
         assert item["input_mask"].dtype == np.int32
+        assert item["input_mask"][0] == 1
+        assert item["input_mask"][2] == 3
+        assert item["input_mask"][4] == 5
         assert item["segments"].shape == (2, 3)
         assert item["segments"].dtype == np.float32
         num_iter += 1

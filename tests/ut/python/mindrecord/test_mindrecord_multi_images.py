@@ -138,7 +138,6 @@ def test_write_two_images_and_array_mindrecord():
     writer.commit()
     assert os.path.exists(CV_FILE_NAME)
     assert os.path.exists(CV_FILE_NAME + ".db")
-    read(CV_FILE_NAME, bytes_num+2)
 
     if os.path.exists("{}".format(CV_FILE_NAME + ".db")):
         os.remove(CV_FILE_NAME + ".db")
