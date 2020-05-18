@@ -71,6 +71,8 @@ from .bn_training_reduce import _bn_training_reduce_tbe
 from .bn_training_reduce_grad import _bn_training_reduce_grad_tbe
 from .bn_training_update import _bn_training_update_tbe
 from .bn_training_update_grad import _bn_training_update_grad_tbe
+from .bn_infer import _bn_infer_tbe
+from .bn_infer_grad import _bn_infer_grad_tbe
 from .reciprocal import _reciprocal_tbe
 from .strided_slice_d import _strided_slice_d_tbe
 from .strided_slice_grad_d import _strided_slice_grad_d_tbe
@@ -166,3 +168,14 @@ from .floor import _floor_tbe
 from .log1p import _log1p_tbe
 from .resize_bilinear import _resize_bilinear_tbe
 from .resize_bilinear_grad import _resize_bilinear_grad_tbe
+from .flatten import _flatten_tbe
+from .roi_align import _roi_align_tbe
+from .roi_align_grad import _roi_align_grad_tbe
+from .bounding_box_decode import _bounding_box_decode_tbe
+from .bounding_box_encode import _bounding_box_encode_tbe
+from .check_valid import _check_valid_tbe
+from .iou import _iou_tbe
+from .nms_with_mask import nms_with_mask_op_info
+from .random_choice_with_mask import random_choice_with_mask_op_info
+from .sgd import sgd_op_info
+from .lars_update import lars_update_op_info

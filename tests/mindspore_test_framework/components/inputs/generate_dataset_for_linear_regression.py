@@ -19,6 +19,7 @@ from ...components.icomponent import IDataComponent
 from ...utils.dataset_util import generate_dataset_for_linear_regression
 from ...utils import keyword
 
+
 class GenerateDataSetForLRDC(IDataComponent):
     """
     Create dataset for linear regression, with salt from normal distribution.
@@ -30,9 +31,10 @@ class GenerateDataSetForLRDC(IDataComponent):
             'batch_size': 20,
         }
     """
-    def create_inputs(self, verification_set):
+
+    def __call__(self):
         result = []
-        for config in verification_set[keyword.inputs]:
+        for config in self.verification_set[keyword.inputs]:
             desc_inputs = config[keyword.desc_inputs]
             config[keyword.desc_inputs] = generate_dataset_for_linear_regression(desc_inputs[keyword.true_params][0],
                                                                                  desc_inputs[keyword.true_params][1],

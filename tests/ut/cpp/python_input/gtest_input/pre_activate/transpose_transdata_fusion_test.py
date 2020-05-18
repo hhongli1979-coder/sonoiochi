@@ -22,6 +22,7 @@ make_tuple = Primitive('make_tuple')
 transdata = Primitive("TransData")
 Transpose = P.Transpose()
 
+
 class FnDict:
     def __init__(self):
         self.fnDict = {}
@@ -37,13 +38,13 @@ def test_transpose_transdata_fusion(tag):
     fns = FnDict()
 
     @fns
-    def before(input):
-        res = Transpose(input, (1, 0, 2, 3))
+    def before(x):
+        res = Transpose(x, (1, 0, 2, 3))
         return res
 
     @fns
-    def after(input):
-        output = transdata(input)
+    def after(x):
+        output = transdata(x)
         res = make_tuple(output)
         return res
 
