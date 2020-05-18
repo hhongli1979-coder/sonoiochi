@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.12.1)
 project(autotensor LANGUAGES CXX)
 set (MINDSPORE "${PROJECT_SOURCE_DIR}/../../..")
-set (TVM_KERNEL_LITE "${PROJECT_SOURCE_DIR}/lite")
+set (TVM_KERNEL_LITE "${PROJECT_SOURCE_DIR}/minnie")
 set (THIRDPARTY "${MINDSPORE}/third_party")
 set (TVM_CLEAN_SOURCE "${THIRDPARTY}/incubator-tvm")
 set (TVM_BUILD_SOURCE "${PROJECT_SOURCE_DIR}/incubator-tvm")
