@@ -38,15 +38,11 @@ typedef struct {
   int32_t num_task;
 } TVMParallelGroupEnv;
 typedef int (*FTVMParallelLambda)(int task_id, TVMParallelGroupEnv *penv, void *cdata);
-INTERNAL_API_DLL void LiteAPISetLastError(const char *msg);
-INTERNAL_API_DLL void *LiteBackendAllocWorkspace(int deviceType, int deviceId, uint64_t size, int dtypeCode,
-                                                 int dtypeBits);
-INTERNAL_API_DLL int LiteBackendFreeWorkspace(int deviceType, int deviceId, void *ptr);
+
 INTERNAL_API_DLL void SetMaxWokerNum(int num);
 INTERNAL_API_DLL void ConfigThreadPool(int mode, int nthreads);
 INTERNAL_API_DLL inline void CfgThreadPool(int nthread) { ConfigThreadPool(-1, nthread); }
 INTERNAL_API_DLL int LiteBackendParallelLaunch(FTVMParallelLambda flambda, void *cdata, int num_task);
-INTERNAL_API_DLL int LiteBackendRegisterSystemLibSymbol(const char *name, void *ptr);
 INTERNAL_API_DLL void DoAllThreadBind(bool ifBind, int mode);
 
 #ifdef __cplusplus
