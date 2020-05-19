@@ -241,6 +241,8 @@ void AscendSession::BuildGraph(GraphId graph_id) {
     single_graph->set_stream_distinction_label(graph_id);
     single_graph->UpdateExecuteKernelStreamLabel();
   }
+  device::ascend::AscendStreamMng &stream_manager = device::ascend::AscendStreamMng::GetInstance();
+  stream_manager.Reset();
   // adjust execution order because  merge child graph and other special operations
   AdjustKernel(graph);
   // Assign streams for control sink and hccl and so on

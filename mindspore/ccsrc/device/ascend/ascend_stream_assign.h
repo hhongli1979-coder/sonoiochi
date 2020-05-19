@@ -38,6 +38,35 @@ using std::unordered_set;
 using std::vector;
 using CnodeKey = void *;
 const uint32_t kInvalidStreamId = UINT32_MAX;
+class AscendStreamMng {
+ public:
+  static AscendStreamMng &GetInstance() {
+    static AscendStreamMng instance;
+    return instance;
+  }
+
+  void Reset() {
+    cur_stream_id = 0;
+    cur_stream_num = 0;
+  }
+  uint32_t ApplyNewStream() {
+    if (!cur_stream_num) {
+      cur_stream_num++;
+      return cur_stream_id;
+    }
+    cur_stream_num++;
+    cur_stream_id++;
+    return cur_stream_id;
+  }
+
+  uint32_t GetCurAllocStream() { return cur_stream_id; }
+  uint32_t GetCurAllocStreamNum() { return cur_stream_num; }
+
+ private:
+  uint32_t cur_stream_num{0};
+  uint32_t cur_stream_id{0};
+};
+
 class AscendStreamAssign {
  public:
   static AscendStreamAssign &GetInstance() {
@@ -48,9 +77,6 @@ class AscendStreamAssign {
   AscendStreamAssign(const AscendStreamAssign &) = delete;
   AscendStreamAssign &operator=(const AscendStreamAssign &) = delete;
 
-  uint32_t GetTotalStreamNum() const;
-  uint32_t total_common_stream_num() const { return total_common_stream_num_; }
-  uint32_t total_independ_stream_num() const { return total_independ_stream_num_; }
   uint32_t total_event_num() const { return total_event_num_; }
   void GetHcomStreams(std::vector<uint32_t> *streams);
 
@@ -65,13 +91,13 @@ class AscendStreamAssign {
   AscendStreamAssign() = default;
   ~AscendStreamAssign() = default;
   void Reset();
-  void CheckBeforeStreamAssign(const std::shared_ptr<session::KernelGraph> &graph_ptr);
+  void CheckStreamAssign(const std::shared_ptr<session::KernelGraph> &graph_ptr);
   void GetAllReduceInfo(const shared_ptr<session::KernelGraph> &graph_ptr);
   void AssignAllNodesStream(const std::shared_ptr<session::KernelGraph> &graph_ptr);
   void AssignCommonStreamId(const CNodePtr &cur_cnode_ptr, CNodePtr *pre_cnode_ptr, uint32_t *cur_index,
                             uint32_t *cur_stream_id);
   void AssignIndependentStreamId(const CNodePtr &cur_cnode_ptr);
-  void UpdateIndependentStreamId(const std::shared_ptr<session::KernelGraph> &graph_ptr);
+  void UpdateAtomicAddrCleanStreamId(const std::shared_ptr<session::KernelGraph> &graph_ptr);
   void FindHcomParallelStreams(const std::shared_ptr<session::KernelGraph> &graph_ptr);
   void InsertStreamActive(const std::shared_ptr<session::KernelGraph> &graph_ptr);
   void InsertSendRecvForIndependent(const std::shared_ptr<session::KernelGraph> &graph_ptr);
@@ -86,15 +112,10 @@ class AscendStreamAssign {
   bool IsProcessedStream(uint32_t stream_id);
   vector<CNodePtr>::iterator FindTargetOp(vector<CNodePtr>::iterator begin, vector<CNodePtr>::iterator end,
                                           const CNodePtr &node);
-  void SetCommonStreamNum(uint32_t cur_stream_id);
   void GetParallelStream(uint32_t cur_stream_id, uint32_t stream_acitve_id, std::vector<uint32_t> *parallel_streams);
   void PrintGraphExeOrders(const std::shared_ptr<session::KernelGraph> &graph_ptr);
 
   CnodeKey last_fusion_allreduce_key_{nullptr};
-  uint32_t cur_independent_id_{kInvalidStreamId};
-  uint32_t first_stream_id_{kInvalidStreamId};
-  uint32_t total_common_stream_num_{0};
-  uint32_t total_independ_stream_num_{0};
   uint32_t total_event_num_{0};
 
   std::map<uint32_t, uint32_t> independent_stream_map_{};

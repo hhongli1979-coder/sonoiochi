@@ -33,35 +33,34 @@ namespace device {
 namespace ascend {
 const uint32_t kHcomMaxTask = 5;
 const uint32_t kCommonMaxTask = 350;
-const uint32_t kIndependFirstStreamId = 1024;
 
 void AscendStreamAssign::AssignStream(const shared_ptr<session::KernelGraph> &graph_ptr) {
   if (IsTaskSink()) {
     Reset();
-    CheckBeforeStreamAssign(graph_ptr);
     GetAllReduceInfo(graph_ptr);
     AssignAllNodesStream(graph_ptr);
-    UpdateIndependentStreamId(graph_ptr);
+    UpdateAtomicAddrCleanStreamId(graph_ptr);
     FindHcomParallelStreams(graph_ptr);
     InsertStreamActive(graph_ptr);
     InsertSendRecvForHcomParallel(graph_ptr);
     InsertSendRecvForIndependent(graph_ptr);
     UpdateEventId(graph_ptr);
     GetNeedActiveStreams(graph_ptr);
-
-    MS_LOG(INFO) << "after finish stream assign";
     PrintGraphExeOrders(graph_ptr);
+    CheckStreamAssign(graph_ptr);
+    MS_LOG(INFO) << "after finish stream assign";
 
     // Get info for D Model
+    AscendStreamMng &stream_manager = AscendStreamMng::GetInstance();
     generator::IRModelUtil::GetInstance().set_event_num(total_event_num());
-    generator::IRModelUtil::GetInstance().set_stream_num(total_common_stream_num() + total_independ_stream_num());
+    generator::IRModelUtil::GetInstance().set_stream_num(stream_manager.GetCurAllocStreamNum());
     // Init to 1,temporarily
     generator::IRModelUtil::GetInstance().set_batch_num(1);
   }
 }
 
 // section 0
-void AscendStreamAssign::CheckBeforeStreamAssign(const shared_ptr<session::KernelGraph> &graph_ptr) {
+void AscendStreamAssign::CheckStreamAssign(const shared_ptr<session::KernelGraph> &graph_ptr) {
   MS_EXCEPTION_IF_NULL(graph_ptr);
   std::set<uint32_t> streams;
   uint32_t max_stream = 0;
@@ -72,7 +71,7 @@ void AscendStreamAssign::CheckBeforeStreamAssign(const shared_ptr<session::Kerne
     MS_EXCEPTION_IF_NULL(cur_cnode_ptr);
     uint32_t stream_id = AnfAlgo::GetStreamId(cur_cnode_ptr);
     if (stream_id == kInvalidStreamId) {
-      continue;
+      MS_LOG(EXCEPTION) << "node [" << AnfAlgo::GetCNodeName(cur_cnode_ptr) << "] had not been assigned streams";
     }
 
     (void)streams.emplace(stream_id);
@@ -86,13 +85,11 @@ void AscendStreamAssign::CheckBeforeStreamAssign(const shared_ptr<session::Kerne
 
   if (!streams.empty()) {
     if (min_stream != 0) {
-      MS_LOG(EXCEPTION) << "before stream assign, assigned stream should start from 0";
+      MS_LOG(EXCEPTION) << "before stream assign, assigned stream should start from 0, now is from " << min_stream;
     }
     if (max_stream != (streams.size() - 1)) {
       MS_LOG(EXCEPTION) << "before stream assign, assigned stream should be consecutive";
     }
-    total_common_stream_num_ = streams.size() - 1;
-    first_stream_id_ = min_stream;
   }
 }
 
@@ -126,9 +123,8 @@ void AscendStreamAssign::AssignAllNodesStream(const shared_ptr<session::KernelGr
   CNodePtr pre_cnode_ptr = nullptr;
   uint32_t cur_index = 0;
   uint32_t cur_stream_id = 0;
-  if (first_stream_id_ != kInvalidStreamId) {
-    cur_stream_id = total_common_stream_num_ + 1;
-  }
+  AscendStreamMng &stream_manager = AscendStreamMng::GetInstance();
+  cur_stream_id = stream_manager.GetCurAllocStream();
 
   for (size_t i = 0; i < cnode_ptr_list.size(); ++i) {
     CNodePtr cur_cnode_ptr = cnode_ptr_list[i];
@@ -137,16 +133,12 @@ void AscendStreamAssign::AssignAllNodesStream(const shared_ptr<session::KernelGr
       continue;
     }
     if (IsIndependentNode(cur_cnode_ptr)) {
-      AssignIndependentStreamId(cur_cnode_ptr);
       continue;
     }
     if (pre_cnode_ptr == nullptr) {
       ++cur_index;
       pre_cnode_ptr = cur_cnode_ptr;
       AnfAlgo::SetStreamId(cur_stream_id, cur_cnode_ptr.get());
-      if (first_stream_id_ == kInvalidStreamId) {
-        first_stream_id_ = cur_stream_id;
-      }
       if (IsHcom(cur_cnode_ptr)) {
         hcom_stream_list_.emplace(cur_stream_id);
       }
@@ -155,25 +147,39 @@ void AscendStreamAssign::AssignAllNodesStream(const shared_ptr<session::KernelGr
 
     AssignCommonStreamId(cur_cnode_ptr, &pre_cnode_ptr, &cur_index, &cur_stream_id);
   }
-  SetCommonStreamNum(cur_stream_id);
-  total_independ_stream_num_ = cur_independent_id_ - kIndependFirstStreamId + 1;
-  MS_LOG(INFO) << "stream nums:common:" << total_common_stream_num_ << ",independ:" << total_independ_stream_num_;
+
+  uint32_t first_independent_stream_id = stream_manager.ApplyNewStream();
+  for (size_t i = 0; i < cnode_ptr_list.size(); ++i) {
+    CNodePtr cur_cnode_ptr = cnode_ptr_list[i];
+    MS_EXCEPTION_IF_NULL(cur_cnode_ptr);
+    if (AnfAlgo::GetStreamId(cur_cnode_ptr) != kInvalidStreamId) {
+      continue;
+    }
+    if (IsIndependentNode(cur_cnode_ptr)) {
+      AssignIndependentStreamId(cur_cnode_ptr);
+    }
+  }
+
+  MS_LOG(INFO) << "stream nums: all:" << stream_manager.GetCurAllocStreamNum()
+               << ",independent start from :" << first_independent_stream_id;
 }
 
 void AscendStreamAssign::AssignIndependentStreamId(const CNodePtr &cur_cnode_ptr) {
   MS_EXCEPTION_IF_NULL(cur_cnode_ptr);
-  auto it = independent_stream_map_.find(cur_independent_id_);
+  AscendStreamMng &stream_manager = AscendStreamMng::GetInstance();
+  uint32_t cur_independent_id = stream_manager.GetCurAllocStream();
+  auto it = independent_stream_map_.find(cur_independent_id);
   if (it == independent_stream_map_.end()) {
-    AnfAlgo::SetStreamId(cur_independent_id_, cur_cnode_ptr.get());
-    independent_stream_map_.insert(std::make_pair(cur_independent_id_, 1));
+    AnfAlgo::SetStreamId(cur_independent_id, cur_cnode_ptr.get());
+    independent_stream_map_.insert(std::make_pair(cur_independent_id, 1));
   } else {
     if (it->second < kCommonMaxTask) {
       AnfAlgo::SetStreamId(it->first, cur_cnode_ptr.get());
       it->second++;
     } else {
-      cur_independent_id_++;
-      AnfAlgo::SetStreamId(cur_independent_id_, cur_cnode_ptr.get());
-      independent_stream_map_.insert(std::make_pair(cur_independent_id_, 1));
+      cur_independent_id = stream_manager.ApplyNewStream();
+      AnfAlgo::SetStreamId(cur_independent_id, cur_cnode_ptr.get());
+      independent_stream_map_.insert(std::make_pair(cur_independent_id, 1));
     }
   }
 }
@@ -209,13 +215,14 @@ void AscendStreamAssign::AssignCommonStreamId(const CNodePtr &cur_cnode_ptr, CNo
                                               uint32_t *cur_index, uint32_t *cur_stream_id) {
   MS_EXCEPTION_IF_NULL(cur_cnode_ptr);
   MS_EXCEPTION_IF_NULL(*pre_cnode_ptr);
+  AscendStreamMng &stream_manager = AscendStreamMng::GetInstance();
   bool over_max_hcom_task = (IsHcom(cur_cnode_ptr) && (*cur_index) % kHcomMaxTask == 0);
   bool over_max_common_task = (!IsHcom(cur_cnode_ptr) && (*cur_index) % kCommonMaxTask == 0);
   bool pre_common_cur_hcom = (IsHcom(cur_cnode_ptr) && !IsHcom(*pre_cnode_ptr));
   bool pre_hcom_cur_common = (!IsHcom(cur_cnode_ptr) && IsHcom(*pre_cnode_ptr));
   if (over_max_hcom_task || over_max_common_task || pre_common_cur_hcom || pre_hcom_cur_common) {
     *cur_index = 0;
-    ++(*cur_stream_id);
+    *cur_stream_id = stream_manager.ApplyNewStream();
   }
 
   ++(*cur_index);
@@ -232,29 +239,14 @@ void AscendStreamAssign::AssignCommonStreamId(const CNodePtr &cur_cnode_ptr, CNo
   }
 }
 
-void AscendStreamAssign::SetCommonStreamNum(uint32_t cur_stream_id) {
-  if (first_stream_id_ == kInvalidStreamId) {
-    MS_LOG(INFO) << "cur common node size is zero";
-    total_common_stream_num_ = 0;
-  } else {
-    total_common_stream_num_ = cur_stream_id + 1;
-  }
-}
-
 // section 2:
-void AscendStreamAssign::UpdateIndependentStreamId(const shared_ptr<session::KernelGraph> &graph_ptr) {
+void AscendStreamAssign::UpdateAtomicAddrCleanStreamId(const shared_ptr<session::KernelGraph> &graph_ptr) {
   MS_LOG(INFO) << "start";
   MS_EXCEPTION_IF_NULL(graph_ptr);
   auto cnode_ptr_list = graph_ptr->execution_order();
   for (size_t i = 0; i < cnode_ptr_list.size(); ++i) {
     CNodePtr cur_cnode_ptr = cnode_ptr_list[i];
     MS_EXCEPTION_IF_NULL(cur_cnode_ptr);
-    uint32_t cur_stream_id = AnfAlgo::GetStreamId(cur_cnode_ptr);
-    if (cur_stream_id >= kIndependFirstStreamId) {
-      uint32_t update_id = cur_stream_id - kIndependFirstStreamId + total_common_stream_num_;
-      AnfAlgo::SetStreamId(update_id, cur_cnode_ptr.get());
-    }
-
     // update AtomicAddrClean stream same witch the next node
     if (i > 0 && AnfAlgo::GetCNodeName(cnode_ptr_list[i - 1]) == "AtomicAddrClean") {
       MS_LOG(INFO) << "update AtomicAddrClean stream id from[" << AnfAlgo::GetStreamId(cnode_ptr_list[i - 1])
@@ -262,9 +254,6 @@ void AscendStreamAssign::UpdateIndependentStreamId(const shared_ptr<session::Ker
       AnfAlgo::SetStreamId(AnfAlgo::GetStreamId(cur_cnode_ptr), cnode_ptr_list[i - 1].get());
     }
   }
-
-  // update independent_id_
-  cur_independent_id_ = cur_independent_id_ - kIndependFirstStreamId + total_common_stream_num_;
   MS_LOG(INFO) << "end";
 }
 
@@ -481,8 +470,8 @@ void AscendStreamAssign::GetNeedActiveStreams(const shared_ptr<session::KernelGr
     }
   }
 
-  // 2)first stream should be actived first;
-  need_first_active_streams_.emplace_back(first_stream_id_);
+  // 2)first stream 0 should be actived first;
+  need_first_active_streams_.emplace_back(0);
   // 3)independent stream should be actived first;
   for (const auto &item : independent_stream_map_) {
     need_first_active_streams_.emplace_back(item.first);
@@ -609,13 +598,15 @@ bool AscendStreamAssign::IsTaskSink() {
 }
 
 void AscendStreamAssign::GetWaitStreams(vector<uint32_t> *wait_active_stream_list) {
-  if (total_common_stream_num_ == 0) {
+  AscendStreamMng &stream_manager = AscendStreamMng::GetInstance();
+  uint32_t total_stream_num = stream_manager.GetCurAllocStreamNum();
+  if (total_stream_num == 0) {
     MS_LOG(INFO) << "total_common_stream_num is zero";
     return;
   }
 
   // common stream:active first common stream
-  for (uint32_t i = 0; i < total_common_stream_num_; i++) {
+  for (uint32_t i = 0; i < total_stream_num; i++) {
     auto it = std::find(need_first_active_streams_.begin(), need_first_active_streams_.end(), i);
     if (it == need_first_active_streams_.end()) {
       MS_LOG(INFO) << "wait common stream id = " << i;
@@ -623,8 +614,6 @@ void AscendStreamAssign::GetWaitStreams(vector<uint32_t> *wait_active_stream_lis
     }
   }
 }
-
-uint32_t AscendStreamAssign::GetTotalStreamNum() const { return total_common_stream_num_ + total_independ_stream_num_; }
 
 bool AscendStreamAssign::IsHcom(const CNodePtr &apply_kernel) {
   MS_EXCEPTION_IF_NULL(apply_kernel);
@@ -655,10 +644,6 @@ void AscendStreamAssign::GetHcomStreams(std::vector<uint32_t> *streams) {
 
 void AscendStreamAssign::Reset() {
   last_fusion_allreduce_key_ = nullptr;
-  first_stream_id_ = kInvalidStreamId;
-  cur_independent_id_ = kIndependFirstStreamId;
-  total_common_stream_num_ = 0;
-  total_independ_stream_num_ = 0;
   total_event_num_ = 0;
 
   independent_stream_map_.clear();
