@@ -70,6 +70,9 @@ class AkgKernelBuild {
   std::vector<size_t> output_size_list_;
 };
 bool AkgOpParallelBuild(const std::vector<std::pair<AkgKernelBuild, AnfNodePtr>> &akb_args);
+
+std::shared_ptr<void> GetCompileObj(const std::string& file_name);
+
 }  // namespace kernel
 }  // namespace mindspore
 
