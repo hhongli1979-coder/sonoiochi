@@ -555,6 +555,9 @@ def get_bprop_argminwithvalue(self):
         return (dx,)
     return bprop
 
+@constexpr
+def shape_div(shp_x, shp_y):
+    return reduce(lambda x, y: x * y, shp_x)/reduce(lambda x, y: x * y, shp_y)
 
 @bprop_getters.register(P.ReduceMean)
 def get_bprop_reduce_mean(self):
@@ -565,7 +568,7 @@ def get_bprop_reduce_mean(self):
 
     def bprop(x, axis, out, dout):
         grad = _sum_grad(x, axis, dout)
-        div_shape = F.shape_mul(shape_op(x)) / F.shape_mul(shape_op(out))
+        div_shape = shape_div(shape_op(x), shape_op(out))
         dx = div_op(grad, cast(F.scalar_to_array(div_shape), dtype(grad)))
         return dx, zeros_like(axis)
     return bprop
