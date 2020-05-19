@@ -24,14 +24,14 @@ void ConvolutionConmmonCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   InitIm2ColParam(conv_param_, im2col_param_);
 }
 
-inline void Conv(const float *input_data, const float *weight_data, const float *bias_data, float *output_data,
+inline void Conv(float *input_data, float *weight_data, const float *bias_data, float *output_data,
                  ConvParameter *conv_param, Im2ColParameter *im2col_param) {
   // prepare packed weight
-  Packed *packed_weight;
+  auto packed_weight = new Packed ;
   PackWeight(weight_data, conv_param, packed_weight);
 
   // Do im2col with packing for input
-  Packed *packed_input;
+  auto packed_input = new Packed;
   Im2ColPack(input_data, im2col_param, packed_input);
 
   // Gemm part including bias add && activation fusion

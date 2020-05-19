@@ -23,7 +23,7 @@
 
 namespace mindspore {
 namespace kernel {
-class Convolution3x3CPUKernel : public ARMCPUKernel {
+class Convolution3x3CPUKernel : public CPUKernel {
  public:
   Convolution3x3CPUKernel() = default;
   ~Convolution3x3CPUKernel() override = default;
