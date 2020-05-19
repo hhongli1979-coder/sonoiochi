@@ -19,7 +19,6 @@ import inspect
 from mindspore.ops.operations.ops_resolver import ResolveOp
 
 ops_selector = ResolveOp.new_ops_selector("mindspore.ops.operations", "mindspore.nn.composite_ops")
-layer_selector = ResolveOp.new_ops_selector("mindspore.ops.operations", "mindspore.nn.layer.basic")
 opt_selector = ResolveOp.new_ops_selector("mindspore.nn.optim", "mindspore.nn.composite_ops")
 nn_selector = ResolveOp.new_ops_selector("mindspore.nn", "mindspore.nn.composite_ops")
 
@@ -53,7 +52,7 @@ class Tanh: pass
 @ops_selector
 class Gelu: pass
 
-@layer_selector
+@ops_selector
 class LayerNorm: pass
 
 @ops_selector

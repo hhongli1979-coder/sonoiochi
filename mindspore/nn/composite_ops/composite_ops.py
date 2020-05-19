@@ -486,9 +486,9 @@ class SoftmaxCrossEntropyWithLogits(Composite):
         return grad, P.ZerosLike()(labels)
 
 
-class LayerNorm(Composite):
+class LayerNormForward(Composite):
     def __init__(self, begin_norm_axis=1, begin_params_axis=1):
-        super(LayerNorm, self).__init__()
+        super(LayerNormForward, self).__init__()
         self.begin_norm_axis = validator.check_type('begin_norm_axis', begin_norm_axis, [int])
         self.begin_params_axis = validator.check_type('begin_params_axis', begin_params_axis, [int])
         self.mul = P.Mul()
@@ -947,3 +947,65 @@ class BatchNorm2d(Cell):
     def extend_repr(self):
         return 'num_features={}, eps={}, momentum={}, gamma={}, beta={}, moving_mean={}, moving_variance={}'.format(
             self.num_features, self.eps, self.momentum, self.gamma, self.beta, self.moving_mean, self.moving_variance)
+
+class LayerNorm(Cell):
+    r"""
+    Applies Layer Normalization over a mini-batch of inputs.
+
+    Layer normalization is widely used in recurrent neural networks. It applies
+    normalization over a mini-batch of inputs for each single training case as described
+    in the paper `Layer Normalization <https://arxiv.org/pdf/1607.06450.pdf>`_. Unlike batch
+    normalization, layer normalization performs exactly the same computation at training and
+    testing times. It can be described using the following formula. It is applied across all channels
+    and pixel but only one batch size.
+
+    .. math::
+        y = \frac{x - \mathrm{E}[x]}{\sqrt{\mathrm{Var}[x] + \epsilon}} * \gamma + \beta
+
+    Args:
+        normalized_shape (Union(tuple[int], list[int]): The normalization is performed over axis
+            `begin_norm_axis ... R - 1`.
+        begin_norm_axis (int): It first normalization dimension: normalization will be performed along dimensions
+            `begin_norm_axis: rank(inputs)`, the value should be in [-1, rank(input)). Default: -1.
+        begin_params_axis (int): The first parameter(beta, gamma)dimension: scale and centering parameters
+            will have dimensions `begin_params_axis: rank(inputs)` and will be broadcast with
+            the normalized inputs accordingly, the value should be in [-1, rank(input)). Default: -1.
+        gamma_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the gamma weight.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', 'xavier_uniform',
+            'he_uniform', etc. Default: 'ones'.
+        beta_init (Union[Tensor, str, Initializer, numbers.Number]): Initializer for the beta weight.
+            The values of str refer to the function `initializer` including 'zeros', 'ones', 'xavier_uniform',
+            'he_uniform', etc. Default: 'zeros'.
+
+    Inputs:
+        - **input_x** (Tensor) - The shape of 'input_x' is :math:`(x_1, x_2, ..., x_R)`,
+          and `input_shape[begin_norm_axis:]` is equal to `normalized_shape`.
+
+    Outputs:
+        Tensor, the normalized and scaled offset tensor, has the same shape and data type as the `input_x`.
+
+    Examples:
+        >>> x = Tensor(np.ones([20, 5, 10, 10]), mindspore.float32)
+        >>> shape1 = x.shape()[1:]
+        >>> m = nn.LayerNorm(shape1,  begin_norm_axis=1, begin_params_axis=1)
+        >>> m(x)
+    """
+
+    def __init__(self,
+                 begin_norm_axis=-1,
+                 begin_params_axis=-1
+                 ):
+        super(LayerNorm, self).__init__()
+        self.begin_norm_axis = begin_norm_axis
+        self.begin_params_axis = begin_params_axis
+        self.layer_norm = LayerNormForward(begin_norm_axis=self.begin_norm_axis, begin_params_axis=self.begin_params_axis)
+        self.layer_norm_x_grad = LayerNormXGrad()
+        self.layer_norm_beta_gamma = LayerNormBetaGamma()
+
+    def construct(self, input_x, input_gamma, input_beta):
+        return self.layer_norm(input_x, input_gamma, input_beta)
+
+    def bprop(self, input_x, input_gamma, input_beta, out, dout):
+        pd_x = self.layer_norm_x_grad(input_x, input_gamma, out, dout)
+        pd_beta, pd_gamma = self.layer_norm_beta_gamma(input_x, input_gamma, out, dout)
+        return pd_x, pd_gamma, pd_beta
