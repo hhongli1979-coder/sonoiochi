@@ -15,27 +15,27 @@
  */
 #include <fcntl.h>
 #include <climits>
-#include "common/file_utils.h"
-#include "securec/include/securec.h"
+#include "tools/common/file_utils.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace minnie {
 #define MAX_FILENAME_LEN 1024
 char *ReadFile(const char *file, size_t *size) {
   if (file == nullptr) {
-    MS_LOGE("file is nullptr");
+    MS_LOG(ERROR) << "file is nullptr";
     return nullptr;
   }
   MS_ASSERT(size != nullptr);
   std::string realPath = RealPath(file);
   std::ifstream ifs(realPath);
   if (!ifs.good()) {
-    MS_LOGE("file: %s is not exist", realPath.c_str());
+    MS_LOG(ERROR) << "file: %s is not exist", realPath.c_str();
     return nullptr;
   }
 
   if (!ifs.is_open()) {
-    MS_LOGE("file: %s open failed", realPath.c_str());
+    MS_LOG(ERROR) << "file: %s open failed", realPath.c_str();
     return nullptr;
   }
 
@@ -43,7 +43,7 @@ char *ReadFile(const char *file, size_t *size) {
   *size = ifs.tellg();
   std::unique_ptr<char> buf(new (std::nothrow) char[*size]);
   if (buf == nullptr) {
-    MS_LOGE("malloc buf failed, file:%s", realPath.c_str());
+    MS_LOG(ERROR) << "malloc buf failed, file:%s", realPath.c_str();
     ifs.close();
     return nullptr;
   }
@@ -57,21 +57,25 @@ char *ReadFile(const char *file, size_t *size) {
 
 std::string RealPath(const char *path) {
   if (path == nullptr) {
-    MS_LOGE("path is nullptr");
+    MS_LOG(ERROR) << "path is nullptr";
     return "";
   }
   if ((strlen(path)) >= PATH_MAX) {
-    MS_LOGE("path is too long");
+    MS_LOG(ERROR) << "path is too long";
     return "";
   }
 
   std::shared_ptr<char> resolvedPath(new (std::nothrow) char[PATH_MAX]{0});
   if (resolvedPath == nullptr) {
-    MS_LOGE("new resolvedPath failed");
+    MS_LOG(ERROR) << "new resolvedPath failed";
     return "";
   }
 
-  realpath(path, resolvedPath.get());
+  auto ret = realpath(path, resolvedPath.get());
+  if (ret == nullptr) {
+    MS_LOG(ERROR) << "Call realpath failed";
+    return "";
+  }
   std::string res = resolvedPath.get();
 
   return res;

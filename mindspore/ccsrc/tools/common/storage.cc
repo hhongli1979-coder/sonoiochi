@@ -14,11 +14,10 @@
  * limitations under the License.
  */
 
-#include "common/storage.h"
+#include "tools/common/storage.h"
 #include "flatbuffers/flatbuffers.h"
-#include "common/mslog.h"
-#include "common/file_utils.h"
-#include "storage.h"
+#include "tools/common/file_utils.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace minnie {

@@ -19,7 +19,6 @@
 
 #include <type_traits>
 #include <utility>
-#include "common/mslog.h"
 
 namespace mindspore {
 namespace minnie {

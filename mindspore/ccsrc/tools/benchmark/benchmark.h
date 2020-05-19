@@ -26,18 +26,12 @@
 #include <vector>
 #include <memory>
 
-#include "common/flag_parser.h"
-#include "common/file_utils.h"
-#include "common/func_utils.h"
-#include "common/mslog.h"
-#include "common/utils.h"
-#include "include/errorcode.h"
-#include "include/session.h"
-#include "include/tensor.h"
+#include "tools/common/flag_parser.h"
+#include "tools/common/file_utils.h"
+#include "tools/common/func_utils.h"
+#include "tools/common/utils.h"
 #include "schema/inner/ms_generated.h"
-#include "src/graph.h"
-#include "src/graph_execution.h"
-#include "src/op.h"
+#include "session/cpu_session.h"
 
 namespace mindspore {
 namespace minnie {
@@ -112,37 +106,37 @@ class Benchmark {
 
   virtual ~Benchmark() = default;
 
-  STATUS Init();
-  STATUS RunBenchmark(DeviceType type = DT_CPU);
-  STATUS RunNPUBenchmark();
+  int Init();
+//  int RunBenchmark(DeviceType type = DT_CPU);
+  int RunNPUBenchmark();
 
  private:
   // call GenerateInputData or ReadInputFile to init inputTensors
-  STATUS LoadInput();
+  int LoadInput();
 
   // call GenerateRandomData to fill inputTensors
-  STATUS GenerateInputData();
+  int GenerateInputData();
 
-  STATUS GenerateRandomData(size_t size, void *data);
+  int GenerateRandomData(size_t size, void *data);
 
-  STATUS ReadInputFile();
+  int ReadInputFile();
 
-  STATUS ReadCalibData();
+  int ReadCalibData();
 
-  STATUS CompareOutput(const std::map<NODE_ID, std::vector<Tensor *>> &msOutputs);
+  int CompareOutput(const std::map<std::string, std::vector<Tensor *>> &msOutputs);
 
   float CompareData(std::string &nodeName, std::vector<int64_t> msShape, float *msTensorData);
 
-  STATUS MarkPerformance();
+  int MarkPerformance();
 
-  STATUS MarkAccuracy();
+  int MarkAccuracy();
 
  private:
   BenchmarkFlags *_flags;
-  std::shared_ptr<Session> session;
-  std::shared_ptr<Context> ctx;
-  std::vector<Tensor *> msInputs;
-  std::map<std::string, std::vector<Tensor *>> msOutputs;
+  std::shared_ptr<mindspore::session::CPUSession> session;
+//  std::vector<Tensor *> msInputs;
+  std::vector<tensor::TensorPtr> msInputs;
+//  std::map<std::string, std::vector<Tensor *>> msOutputs;
   std::unordered_map<std::string, CheckTensor *> calibData;
   bool cleanData = true;
 };
