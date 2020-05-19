@@ -14,11 +14,10 @@
  * limitations under the License.
  */
 
-#include "kernel/armcpu/common/convolution_base.h"
+#include "kernel/cpu/arm/common/convolution_base.h"
 #include "session/anf_runtime_algorithm.h"
 
-namespace mindspore {
-namespace kernel {
+namespace mindspore::kernel {
 static inline void InitConvParam(const CNodePtr &kernel_node, ConvParameter *conv_param) {
   // assume format NHWC
   MS_EXCEPTION_IF_NULL(kernel_node);
@@ -178,7 +177,7 @@ static inline void PackWeight(T *weight_data, ConvParameter *conv_param, Packed 
   int pack_weight_size = kernel_block * channel_block * tile_num * inchannel_block * kernel_plane;
 
   packed_weight->data_ = malloc(pack_weight_size * sizeof(T));
-  auto packed_weight_data = static_cast<uint8_t *>(packed_weight->data_);
+  auto packed_weight_data = static_cast<T *>(packed_weight->data_);
 
   auto reset_weight_data = static_cast<T *>(malloc(pack_weight_size * sizeof(T)));
   memset(reset_weight_data, 0, pack_weight_size * sizeof(T));
@@ -211,5 +210,4 @@ static inline void PackWeight(T *weight_data, ConvParameter *conv_param, Packed 
   packed_weight->packed_ = true;
   free(reset_weight_data);
 }
-}  // namespace kernel
-}  // namespace mindspore
+}  // namespace mindspore::kernel

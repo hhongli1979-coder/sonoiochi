@@ -1,4 +1,6 @@
 /**
+ * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
+ *
  * Copyright 2019 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -14,13 +16,12 @@
  * limitations under the License.
  */
 
-#include "kernel/armcpu/armcpu_kernel.h"
+#include "ir/dtype/type.h"
+#include "pipeline/static_analysis/abstract_value.h"
 
 namespace mindspore {
-namespace kernel {
-void ARMCPUKernel::Init(const CNodePtr &kernel_node) {
-  InitInputOutputSize(kernel_node);
-  InitKernel(kernel_node);
+abstract::AbstractBasePtr Type::ToAbstract() {
+  abstract::AbstractBasePtr ptr = std::make_shared<abstract::AbstractType>(shared_from_base<Type>());
+  return ptr;
 }
-}  // namespace kernel
 }  // namespace mindspore

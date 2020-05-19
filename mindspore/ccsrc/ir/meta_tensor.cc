@@ -52,35 +52,37 @@ void DataBuf2Contiguous(const py::array &src, py::array *const dest) {
   PyBuffer_Release(&pybuf_src);
 }
 
-// MetaTensor has default type_id_ which is TypeId::kTypeUnknown.
-MetaTensor::MetaTensor() : data_type_(TypeId::kTypeUnknown) {}
-
-MetaTensor::MetaTensor(const TypeId data_type, const std::vector<int> &shape) : data_type_(data_type), shape_(shape) {}
+MetaTensor::MetaTensor(const TypeId data_type, const std::vector<int> &shape) {
+  set_data_type(data_type);
+  set_shape(shape);
+}
 
 MetaTensor::MetaTensor(const TypePtr &type_ptr, const py::tuple &shape) {
   TypeId data_type = TypeId::kTypeUnknown;
   if (type_ptr != nullptr) {
     data_type = type_ptr->type_id();
   }
-  data_type_ = data_type;
-  shape_.resize(shape.size());
+  set_data_type(data_type);
+  std::vector<int> data_shape;
+  data_shape.resize(shape.size());
   for (size_t i = 0; i < shape.size(); ++i) {
-    shape_[i] = py::int_(shape[i]);
+    data_shape[i] = py::int_(shape[i]);
   }
+  set_shape(data_shape);
 }
 
-MetaTensor::MetaTensor(const MetaTensor &meta_tensor)
-    : Value(meta_tensor), data_type_(meta_tensor.data_type()), shape_(meta_tensor.shape()) {}
+MetaTensor::MetaTensor(const MetaTensor &meta_tensor) : TensorBase(meta_tensor) {
+  set_data_type(meta_tensor.data_type());
+  set_shape(meta_tensor.shape());
+}
 
 MetaTensor &MetaTensor::operator=(const MetaTensor &meta_tensor) {
   if (&meta_tensor == this) {
     return *this;
   }
-
-  data_type_ = meta_tensor.data_type();
-  shape_ = meta_tensor.shape();
+  set_data_type(meta_tensor.data_type());
+  set_shape(meta_tensor.shape());
   device_info_ = meta_tensor.device_info();
-
   return *this;
 }
 
@@ -88,54 +90,29 @@ bool MetaTensor::operator==(const MetaTensor &meta_tensor) const {
   return data_type_ == meta_tensor.data_type() && shape_ == meta_tensor.shape();
 }
 
-// Get the size of a given dimension by its index number.
-// The given index number should be in [0, shape_.size()).
-// param index Dimension index number.
-// return The size of the dimension if succeed, or -1 if failed.
-int MetaTensor::DimensionSize(const size_t index) const {
-  int dim_size = -1;
-  if (index < shape_.size()) {
-    dim_size = shape_[index];
-  } else {
-    MS_LOG(ERROR) << "Dimension index is wrong: " << index;
+abstract::AbstractBasePtr MetaTensor::ToAbstract() {
+  auto tens = shared_from_base<MetaTensor>();
+  auto dtype = tens->Dtype();
+  if (!IsSubType(dtype, kNumber)) {
+    MS_LOG(EXCEPTION) << "Expect MetaTensor type kNumber but got: " << dtype->ToString() << ".";
   }
-  return dim_size;
+  auto tensor_shape = tens->shape();
+  auto abs_tensor = std::make_shared<abstract::AbstractTensor>(dtype, tensor_shape);
+  abs_tensor->set_value(shared_from_base<MetaTensor>());
+  return abs_tensor;
 }
 
-int MetaTensor::ElementsNum() const {
-  return std::accumulate(shape_.begin(), shape_.end(), 1LL, std::multiplies<int>());
-}
-
-TypePtr MetaTensor::Dtype() const { return TypeIdToType(data_type_); }
-
-TypePtr MetaTensor::SetDtype(const TypePtr type_ptr) {
-  if (type_ptr == nullptr) {
-    MS_LOG(ERROR) << "Dtype to be set is nullptr.";
-    return nullptr;
+py::tuple MetaTensor::GetPyTupleShape() const {
+  py::tuple dims(shape_.size());
+  for (size_t i = 0; i < dims.size(); ++i) {
+    dims[i] = py::int_(shape_[i]);
   }
-  (void)set_data_type(type_ptr->type_id());
-  return type_ptr;
+  return dims;
 }
 
 void MetaTensor::SetDeviceInfo(const std::string &format, const TypePtr &data_type) {
   DeviceInfo info(format, data_type);
   set_device_info(info);
-}
-
-std::string MetaTensor::ToString() const {
-  std::ostringstream buf;
-  buf << "MetaTensor shape:[" << shape() << "]";
-  return buf.str();
-}
-
-std::string MetaTensor::DumpText() const {
-  std::ostringstream oss;
-  oss << type_name() << "(" << SizeToInt(data_type_) << ")[";
-  for (size_t i = 0; i < shape_.size(); ++i) {
-    oss << (i > 0 ? ", " : "") << shape_[i];
-  }
-  oss << "]";
-  return oss.str();
 }
 
 Tensor::Tensor(const TypePtr &type_ptr, const py::tuple &shape) {
@@ -196,14 +173,6 @@ bool Tensor::ValueEqual(const Tensor &other) const {
 int Tensor::DataDim() const { return static_cast<int>(data_.ndim()); }
 
 int Tensor::DataSize() const { return static_cast<int>(data_.size()); }
-
-py::tuple Tensor::GetPyTupleShape() const {
-  py::tuple dims(shape_.size());
-  for (size_t i = 0; i < dims.size(); ++i) {
-    dims[i] = py::int_(shape_[i]);
-  }
-  return dims;
-}
 
 py::array Tensor::data() const { return data_; }
 

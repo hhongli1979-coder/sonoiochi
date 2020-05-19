@@ -14,19 +14,17 @@
  * limitations under the License.
  */
 
-#include "kernel/armcpu/uint8/convolution.h"
+#include "kernel/cpu/arm/fp32/convolution_common.h"
+#include "common/utils.h"
 
-namespace mindspore {
-namespace kernel {
-void ConvolutionUint8ARMCPUKernel::InitKernel(const CNodePtr &kernel_node) {
+namespace mindspore::kernel {
+void ConvolutionConmmonCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   InitConvParam(kernel_node, conv_param_);
-  uint8_t out_min, out_max;
-  CalculateOutActivationRange(out_min, out_max, conv_param_);
   InitIm2ColParam(conv_param_, im2col_param_);
 }
 
-inline void Conv(uint8_t *input_data, uint8_t *weight_data, int32_t *bias_data, uint8_t *output_data,
+inline void Conv(const float *input_data, const float *weight_data, const float *bias_data, float *output_data,
                  ConvParameter *conv_param, Im2ColParameter *im2col_param) {
   // prepare packed weight
   Packed *packed_weight;
@@ -40,27 +38,25 @@ inline void Conv(uint8_t *input_data, uint8_t *weight_data, int32_t *bias_data, 
   Gemm(packed_input, packed_weight, output_data, conv_param, bias_data);
 }
 
-bool ConvolutionUint8ARMCPUKernel::Launch(const std::vector<AddressPtr> &inputs,
-                                          const std::vector<AddressPtr> &workspace,
-                                          const std::vector<AddressPtr> &outputs) {
-  auto input_addr = reinterpret_cast<uint8_t *>(inputs[0]->addr);
-  auto weight_addr = reinterpret_cast<uint8_t *>(inputs[1]->addr);
-  int32_t *bias_addr;
+bool ConvolutionConmmonCPUKernel::Launch(const std::vector<AddressPtr> &inputs,
+                                                const std::vector<AddressPtr> &workspace,
+                                                const std::vector<AddressPtr> &outputs) {
+  auto input_addr = reinterpret_cast<float *>(inputs[0]->addr);
+  auto weight_addr = reinterpret_cast<float *>(inputs[1]->addr);
+  float *bias_addr;
   if (inputs.size() == 3) {
-    bias_addr = reinterpret_cast<int32_t *>(inputs[2]->addr);
+    bias_addr = reinterpret_cast<float *>(inputs[2]->addr);
   } else if (inputs.size() == 2) {
-    size_t bias_size = conv_param_->output_channel_ * sizeof(int32_t);
-    auto zero_bias = static_cast<int32_t *>(malloc(bias_size));
+    size_t bias_size = conv_param_->output_channel_ * sizeof(float);
+    auto zero_bias = static_cast<float *>(malloc(bias_size));
     memset(zero_bias, 0, bias_size);
     bias_addr = zero_bias;
   } else {
     MS_EXCEPTION(ValueError) << "inputs size should be 2 or 3.";
   }
-
-  auto output_addr = reinterpret_cast<uint8_t *>(outputs[0]->addr);
+  auto output_addr = reinterpret_cast<float *>(outputs[0]->addr);
   Conv(input_addr, weight_addr, bias_addr, output_addr, conv_param_, im2col_param_);
 
   return true;
 }
-}  // namespace kernel
-}  // namespace mindspore
+}  // namespace mindspore::kernel

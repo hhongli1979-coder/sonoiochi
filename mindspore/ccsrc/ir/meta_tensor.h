@@ -17,21 +17,20 @@
 #ifndef MINDSPORE_CCSRC_IR_META_TENSOR_H_
 #define MINDSPORE_CCSRC_IR_META_TENSOR_H_
 
-#include <utility>
-#include <vector>
-#include <memory>
-#include <string>
+//#include <utility>
+//#include <vector>
+//#include <memory>
+//#include <string>
+#include "ir/tensor_base.h"
 #include "device/device_address.h"
-
 #include "pybind11/numpy.h"
 #include "pybind11/pybind11.h"
-
 #include "Eigen/Core"
-#include "ir/base.h"
-#include "ir/dtype.h"
-#include "utils/log_adapter.h"
-#include "utils/convert_utils.h"
-#include "utils/hashing.h"
+//#include "ir/base.h"
+//#include "ir/dtype.h"
+//#include "utils/log_adapter.h"
+//#include "utils/convert_utils.h"
+//#include "utils/hashing.h"
 
 namespace py = pybind11;
 
@@ -120,10 +119,10 @@ struct DeviceInfo {
 //
 // Includes the metadata information of a tensor, such as data type, shape
 // and so on. But it does not contain values of a tensor.
-class MetaTensor : public Value {
+class MetaTensor : public TensorBase {
  public:
   // Construction
-  MetaTensor();
+  MetaTensor() : TensorBase() {}
 
   // brief Constructs a meta tensor of a tensor having data_type data and shape.
   //
@@ -142,7 +141,7 @@ class MetaTensor : public Value {
   // param meta_tensor An existing MetaTensor object.
   MetaTensor(const MetaTensor &meta_tensor);
   ~MetaTensor() override = default;
-  MS_DECLARE_PARENT(MetaTensor, Value)
+  MS_DECLARE_PARENT(MetaTensor, TensorBase)
 
   // brief Overloads operator = for MetaTensor.
   //
@@ -162,41 +161,8 @@ class MetaTensor : public Value {
   // brief Returns the data type of the tensor in its MetaTensor.
   //
   // All the types are defined in "ir/dtype.h".
-  TypePtr Dtype() const;
-  TypeId data_type() const { return data_type_; }
-  std::string ToString() const override;
-  std::string DumpText() const override;
-  // brief Sets the data type of a tensor in its MetaTensor.
-  //
-  // param data_type The data type of the tensor to be set.
-  virtual TypeId set_data_type(const TypeId data_type) {
-    data_type_ = data_type;
-    return data_type_;
-  }
-  virtual TypePtr SetDtype(const TypePtr type_ptr);
-  // brief Get tensor's shape.
-  //
-  // The shape of a tensor is stored in a vector<int>. Each
-  // element of the vector represents the size of a dimension of the tensor.
-  // The order of each element in the vector is as same as the the dimension's
-  // order it represents.
-  //
-  // return A const vector<int> which represents the shape of the tensor.
-  std::vector<int> shape() const { return shape_; }
-
-  // brief Sets the shape of a tensor.
-  //
-  // The shape of a tensor is stored in a vector<int>. Each
-  // element of the vector represents the size of a dimension of the tensor.
-  // The order of each element in the vector is as same as the the dimension's
-  // order it represents.
-  //
-  // param shape The shape of the tensor.
-  // return The shape's size.
-  size_t set_shape(const std::vector<int> &shape) {
-    this->shape_ = shape;
-    return shape_.size();
-  }
+  abstract::AbstractBasePtr ToAbstract() override;
+  py::tuple GetPyTupleShape() const;
 
   // Get tensor's device info.
   DeviceInfo device_info() const { return device_info_; }
@@ -206,22 +172,6 @@ class MetaTensor : public Value {
 
   void SetDeviceInfo(const std::string &format, const TypePtr &data_type);
 
-  // Get the size of a given dimension by its index number.
-  int DimensionSize(size_t index) const;
-
-  // Get total number of elements in a tensor.
-  int ElementsNum() const;
-
-  std::size_t hash() const override {
-    std::size_t hash_value = std::hash<int>{}(SizeToInt(data_type_));
-    hash_value = hash_combine(hash_value, std::hash<size_t>{}(shape_.size()));
-    // hash all elements may costly, so only take at most 4 elements into account based on
-    // some experiments.
-    for (size_t i = 0; (i < shape_.size()) && (i < 4); ++i) {
-      hash_value = hash_combine(hash_value, (std::hash<int>{}(shape_[i])));
-    }
-    return hash_value;
-  }
   bool operator==(const Value &other) const override {
     if (other.isa<MetaTensor>()) {
       auto other_ = static_cast<const MetaTensor &>(other);
@@ -230,23 +180,9 @@ class MetaTensor : public Value {
       return false;
     }
   }
+  const bool parse_info_ = true;
 
  protected:
-  // brief Data type of the tensor.
-  //
-  // All support data type is in Number Types of [TypeId],
-  // including [kNumberTypeBool], [kNumberTypeInt],
-  // [kNumberTypeUInt32], [kNumberTypeFloat32] and [kNumberTypeFloat64].
-  TypeId data_type_;
-
-  // brief Shape of the tensor.
-  //
-  // A std::vector<int> container is used to store the shape of a tensor.
-  // Each element of the vector represents the size of a dimension of the tensor.
-  // The order of each element in the vector is as same as the the dimension's
-  // order it represents. If the dimension size is not set, its value will be -1.
-  std::vector<int> shape_;
-
   // brief Device info of Tensor
   //
   // Includes the format and data type of a tensor on device.
@@ -348,11 +284,6 @@ class Tensor : public MetaTensor {
   // return The total number of elements of the tensor data.
   int DataSize() const;
 
-  // brief Get tensor's shape
-  //
-  // return [py::tuple] The tensor's shape
-  py::tuple GetPyTupleShape() const;
-
   // brief Tensor's data value.
   //
   // return [py::array] The tensor's data in py::array.
@@ -423,6 +354,7 @@ class Tensor : public MetaTensor {
 };
 
 using TensorPtr = std::shared_ptr<Tensor>;
+using MetaTensorPtr = std::shared_ptr<MetaTensor>;
 using TensorPtrList = std::vector<std::shared_ptr<Tensor>>;
 
 }  // namespace tensor

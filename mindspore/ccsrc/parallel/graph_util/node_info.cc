@@ -19,6 +19,7 @@
 #include <string>
 
 #include "ir/anf.h"
+#include "ir/param_value.h"
 #include "pipeline/parse/python_adapter.h"
 
 namespace mindspore {
@@ -37,7 +38,8 @@ bool ParameterRequireGrad(const AnfNodePtr &node_ptr) {
   if (!para_ptr->has_default()) {
     return false;
   }
-  return py::cast<bool>(parse::python_adapter::GetPyObjAttr(para_ptr->default_param(), "requires_grad"));
+  auto param_value = dynamic_cast<ParamValuePy *>(para_ptr->default_param_value().get());
+  return py::cast<bool>(parse::python_adapter::GetPyObjAttr(param_value->default_param(), "requires_grad"));
 }
 }  // namespace parallel
 }  // namespace mindspore

@@ -20,6 +20,7 @@
 #include <unordered_set>
 #include "common/utils.h"
 #include "operator/ops.h"
+#include "ir/param_value.h"
 #include "session/anf_runtime_algorithm.h"
 #include "device/kernel_info.h"
 #include "kernel/kernel_build_info.h"
@@ -217,7 +218,9 @@ ParameterPtr KernelGraph::NewParameter(const ParameterPtr &parameter) {
     new_parameter->set_abstract(parameter->abstract());
     new_parameter->set_name(parameter->name());
     if (AnfAlgo::IsParameterWeight(parameter)) {
-      new_parameter->set_default_param(parameter->default_param());
+      auto param_value = dynamic_cast<ParamValuePy *>(parameter->default_param_value().get());
+      ParamValuePyPtr param_value_new = std::make_shared<ParamValuePy>(param_value->default_param());
+      new_parameter->set_default_param_value(param_value_new);
       kernel_info->SetFeatureMapFlag(false);
     } else {
       kernel_info->SetFeatureMapFlag(true);

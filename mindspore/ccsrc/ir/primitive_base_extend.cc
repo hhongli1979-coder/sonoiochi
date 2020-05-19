@@ -14,18 +14,12 @@
  * limitations under the License.
  */
 
-#include "kernel/armcpu/fp32/convolution_3x3.h"
-#include "common/utils.h"
+#include "ir/primitive_base.h"
+#include "pipeline/static_analysis/abstract_function.h"
 
 namespace mindspore {
-namespace kernel {
-void Convolution3x3Fp32ARMCPUKernel::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  InitConvParam(kernel_node, &conv_param_);
+abstract::AbstractBasePtr Primitive::ToPrimAbstract(const AnfNodePtr &anf_node) {
+  auto prim_func = std::make_shared<abstract::PrimitiveAbstractClosure>(shared_from_base<Primitive>(), anf_node);
+  return prim_func;
 }
-
-bool Convolution3x3Fp32ARMCPUKernel::Launch(const std::vector<AddressPtr> &inputs,
-                                            const std::vector<AddressPtr> &workspace,
-                                            const std::vector<AddressPtr> &outputs) {}
-}  // namespace kernel
 }  // namespace mindspore

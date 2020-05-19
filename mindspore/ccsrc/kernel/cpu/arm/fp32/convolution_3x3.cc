@@ -14,13 +14,18 @@
  * limitations under the License.
  */
 
-#include "kernel/armcpu/fp32/convolution_winograd.h"
+#include "kernel/cpu/arm/fp32/convolution_3x3.h"
+#include "common/utils.h"
 
 namespace mindspore {
 namespace kernel {
-void ConvolutionWinogradFp32ARMCPUKernel::InitKernel(const CNodePtr &kernel_node) { MS_EXCEPTION_IF_NULL(kernel_node); }
-bool ConvolutionWinogradFp32ARMCPUKernel::Launch(const std::vector<AddressPtr> &inputs,
-                                                 const std::vector<AddressPtr> &workspace,
-                                                 const std::vector<AddressPtr> &outputs) {}
+void Convolution3x3CPUKernel::InitKernel(const CNodePtr &kernel_node) {
+  MS_EXCEPTION_IF_NULL(kernel_node);
+  InitConvParam(kernel_node, &conv_param_);
+}
+
+bool Convolution3x3CPUKernel::Launch(const std::vector<AddressPtr> &inputs,
+                                            const std::vector<AddressPtr> &workspace,
+                                            const std::vector<AddressPtr> &outputs) {}
 }  // namespace kernel
 }  // namespace mindspore

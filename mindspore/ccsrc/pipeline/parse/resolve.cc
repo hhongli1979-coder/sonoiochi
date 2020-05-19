@@ -21,6 +21,7 @@
 #include <vector>
 #include <algorithm>
 
+#include "ir/param_value.h"
 #include "pipeline/parse/data_converter.h"
 #include "pipeline/parse/parse.h"
 #include "pipeline/parse/python_adapter.h"
@@ -102,7 +103,8 @@ AnfNodePtr ResolveParameterObj(const FuncGraphPtr &func_graph, const py::object 
   }
   if (para_node == nullptr) {
     ParameterPtr node = top_graph->AddWeightParameter(param_name);
-    node->set_default_param(obj);
+    ParamValuePyPtr param_value_new = std::make_shared<ParamValuePy>(obj);
+    node->set_default_param_value(param_value_new);
 
     // set_abstract for parameter
     auto to_convert = py::cast<py::object>(python_adapter::GetPyObjAttr(obj, "default_input"));

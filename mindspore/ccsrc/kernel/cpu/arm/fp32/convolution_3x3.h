@@ -14,29 +14,32 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_ARMCPU_FP32_CONVOLUTION_WINOGRAD_H_
-#define MINDSPORE_CCSRC_KERNEL_ARMCPU_FP32_CONVOLUTION_WINOGRAD_H_
+#ifndef MINDSPORE_CCSRC_KERNEL_ARMCPU_FP32_CONVOLUTION_3X3_H_
+#define MINDSPORE_CCSRC_KERNEL_ARMCPU_FP32_CONVOLUTION_3X3_H_
 
 #include <vector>
-#include "kernel/armcpu/armcpu_kernel.h"
+#include "kernel/cpu/cpu_kernel.h"
+#include "mindspore/ccsrc/kernel/cpu/arm/common/convolution_base.h"
 
 namespace mindspore {
 namespace kernel {
-class ConvolutionWinogradFp32ARMCPUKernel : public ARMCPUKernel {
+class Convolution3x3CPUKernel : public ARMCPUKernel {
  public:
-  ConvolutionWinogradFp32ARMCPUKernel() = default;
-  ~ConvolutionWinogradFp32ARMCPUKernel() override = default;
+  Convolution3x3CPUKernel() = default;
+  ~Convolution3x3CPUKernel() override = default;
   void InitKernel(const CNodePtr &kernel_node) override;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 
  private:
-  uint8_t data_shape_{0};
   std::vector<size_t> input_shape_;
   std::vector<size_t> weight_shape_;
   std::vector<size_t> bias_shape_;
   std::vector<size_t> output_shape_;
+
+  ConvParameter conv_param_;
 };
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_KERNEL_ARMCPU_FP32_CONVOLUTION_WINOGRAD_H_
+
+#endif  // MINDSPORE_CCSRC_KERNEL_ARMCPU_FP32_CONVOLUTION_3X3_H_

@@ -37,7 +37,7 @@ using PatternListType = std::initializer_list<BaseRef>;
 const std::vector<Signature> &GetSignature(const ValuePtr &function) {
   static const auto empty = std::vector<Signature>();
   if (function->isa<Primitive>()) {
-    return function->cast<PrimitivePtr>()->signatures();
+    return function->cast<PrimitivePyPtr>()->signatures();
   } else if (function->isa<MetaFuncGraph>()) {
     return function->cast<MetaFuncGraphPtr>()->signatures();
   }
