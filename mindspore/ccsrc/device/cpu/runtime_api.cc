@@ -25,33 +25,7 @@ static std::mutex gWorkspaceMutex;
 #ifdef __cplusplus
 extern "C" {
 #endif
-void LiteAPISetLastError(const char *msg) {
-  MS_LOGE("The lite api set last error is %s.", msg);
-}
 
-void *LiteBackendAllocWorkspace(int deviceType,
-                                int deviceId,
-                                uint64_t size,
-                                int dtypeCode,
-                                int dtypeBits) {
-  std::lock_guard<std::mutex> lock(gWorkspaceMutex);
-  auto p = mindspore::minnie::WorkspacePool::GetInstance();
-  if (p == nullptr) {
-    MS_LOGE("Get thread pool instance failed");
-    return nullptr;
-  }
-  return p->AllocWorkSpaceMem(size);
-}
-
-int LiteBackendFreeWorkspace(int deviceType, int deviceId, void *ptr) {
-  std::lock_guard<std::mutex> lock(gWorkspaceMutex);
-  auto p = mindspore::minnie::WorkspacePool::GetInstance();
-  if (p == nullptr) {
-    return -1;
-  }
-  p->FreeWorkSpaceMem(ptr);
-  return 0;
-}
 
 void SetMaxWokerNum(int num) {
   auto p = mindspore::minnie::ThreadPool::GetInstance();
@@ -60,7 +34,7 @@ void SetMaxWokerNum(int num) {
     return;
   }
   if (num < 0) {
-    LiteAPISetLastError("The number of work thread is less than 0");
+    MS_LOGE("The number of work thread is less than 0");
     return;
   }
   p->ConfigMaxThreadNum(num);
