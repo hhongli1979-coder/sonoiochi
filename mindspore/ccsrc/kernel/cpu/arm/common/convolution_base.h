@@ -82,12 +82,6 @@ struct Packed {
   // data type
 };
 
-struct GemmParam {
-  Packed *input_;
-  Packed *weight_;
-  void *output_data_;
-};
-
 inline void InitIm2ColParam(const ConvParameter *conv_param, Im2ColParameter *im2col_param) {
   im2col_param->kernel_h_ = conv_param->kernel_h_;
   im2col_param->kernel_w_ = conv_param->kernel_w_;
