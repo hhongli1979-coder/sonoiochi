@@ -20,6 +20,7 @@
 #include <unordered_set>
 #include "pipeline/parse/data_converter.h"
 #include "ir/manager.h"
+#include "ir/param_value.h"
 #include "operator/ops.h"
 #include "common/trans.h"
 #include "utils/context/ms_context.h"
@@ -311,7 +312,8 @@ ParameterPtr ConstructRunOpParameter(const std::shared_ptr<KernelGraph> &graph, 
   MS_EXCEPTION_IF_NULL(param);
   if (is_weight) {
     py::object obj;
-    param->set_default_param(obj);
+    ParamValuePyPtr param_value_new = std::make_shared<ParamValuePy>(obj);
+    param->set_default_param_value(param_value_new);
   }
   // set the kernel info of parameter
   auto kernel_build_info_builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();

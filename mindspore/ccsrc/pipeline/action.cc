@@ -25,6 +25,7 @@
 
 #include "ir/func_graph_cloner.h"
 #include "parallel/costmodel_context.h"
+#include "ir/param_value.h"
 #include "pipeline/pass.h"
 #include "pipeline/parse/parse_base.h"
 #include "pipeline/parse/data_converter.h"
@@ -221,8 +222,9 @@ bool AbstractSpecializeAction(const ResourcePtr &res) {
   for (const auto &param : func_graph->parameters()) {
     auto param_node = std::static_pointer_cast<Parameter>(param);
     if (param_node->has_default()) {
+      auto param_value = dynamic_cast<ParamValuePy *>(param_node->default_param_value().get());
       AbstractBasePtr ptr =
-        abstract::FromValue(parse::data_converter::PyDataToValue(param_node->default_param()), true);
+        abstract::FromValue(parse::data_converter::PyDataToValue(param_value->default_param()), true);
       args_spec.push_back(ptr);
     }
   }

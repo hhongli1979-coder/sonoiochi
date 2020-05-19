@@ -23,6 +23,7 @@
 #include <sstream>
 
 #include "ir/anf.h"
+#include "ir/func_graph.h"
 #include "pipeline/static_analysis/abstract_value.h"
 #include "pipeline/static_analysis/abstract_function.h"
 #include "pipeline/static_analysis/dshape.h"

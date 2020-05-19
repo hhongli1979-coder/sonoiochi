@@ -21,11 +21,16 @@
 #include <vector>
 #include <string>
 
+#include "pybind11/pybind11.h"
 #include "ir/meta_func_graph.h"
+#include "ir/param_value.h"
+#include "ir/primitive.h"
 #include "utils/graph_utils.h"
 #include "utils/utils.h"
 #include "operator/composite/composite.h"
 #include "ir/meta_tensor.h"
+
+namespace py = pybind11;
 
 namespace mindspore {
 
@@ -312,13 +317,20 @@ void BaseDigraph::FuncGraphParameters(const FuncGraphPtr &key) {
   for (auto &parameter : key->parameters()) {
     buffer_ << "<tr><td>";
     buffer_ << parameter->ToString();
-    auto py_p = dyn_cast<Parameter>(parameter)->default_param();
-    if (py::hasattr(py_p, "default_input")) {
-      py_p = py_p.attr("default_input");
-      if (py::hasattr(py_p, PYTHON_TENSOR_FLAG)) {
-        std::shared_ptr<tensor::Tensor> m_tensor = py_p.cast<std::shared_ptr<tensor::Tensor>>();
-        py::tuple shape = m_tensor->GetPyTupleShape();
-        buffer_ << "[" << std::string(py::str(shape)) << "]";
+    if ((parameter->cast<ParameterPtr>() != nullptr) && parameter->cast<ParameterPtr>()->has_default()) {
+      auto param_value = dynamic_cast<ParamValuePy *>(parameter->cast<ParameterPtr>()->default_param_value().get());
+      auto py_p = param_value->default_param();
+      if (py::hasattr(py_p, "default_input")) {
+        py_p = py_p.attr("default_input");
+        if (py::hasattr(py_p, PYTHON_TENSOR_FLAG)) {
+          std::shared_ptr<tensor::Tensor> m_tensor = py_p.cast<std::shared_ptr<tensor::Tensor>>();
+          py::tuple shape = m_tensor->GetPyTupleShape();
+          buffer_ << "[" << std::string(py::str(shape)) << "]";
+        } else if (py::hasattr(py_p, PYTHON_META_TENSOR_FLAG)) {
+          std::shared_ptr<tensor::MetaTensor> m_tensor = py_p.cast<std::shared_ptr<tensor::MetaTensor>>();
+          py::tuple shape = m_tensor->GetPyTupleShape();
+          buffer_ << "[" << std::string(py::str(shape)) << "]";
+        }
       }
     }
     buffer_ << "</td></tr>";

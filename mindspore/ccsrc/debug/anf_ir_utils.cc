@@ -26,6 +26,7 @@
 #include "utils/graph_utils.h"
 #include "utils/symbolic.h"
 #include "ir/meta_func_graph.h"
+#include "ir/param_value.h"
 #include "pipeline/parse/python_adapter.h"
 #include "pipeline/parse/resolve.h"
 #include "operator/composite/composite.h"
@@ -469,7 +470,8 @@ void AnfExporter::OutputParameters(std::ofstream &ofs, const std::vector<AnfNode
       MS_LOG(EXCEPTION) << "Param could not cast to parameter";
     }
     if (param_ptr->has_default()) {
-      ofs << " = @" << DumpObject(param_ptr->default_param(), "D");
+      auto param_value = dynamic_cast<ParamValuePy *>(param_ptr->default_param_value().get());
+      ofs << " = @" << DumpObject(param_value->default_param(), "D");
     }
 
     // output comment
@@ -1650,7 +1652,8 @@ class IrParser {
 
         // load parameter default value from serialized file
         py::object default_obj = LoadObject(lexer_.GetTokenText());
-        param->set_default_param(default_obj);
+        ParamValuePyPtr param_value_new = std::make_shared<ParamValuePy>(default_obj);
+        param->set_default_param_value(param_value_new);
 
         tok = lexer_.GetNextToken();
       }

@@ -19,9 +19,7 @@
 #include <memory>
 #include <cmath>
 #include <cfloat>
-
-#include "pybind_api/api_register.h"
-#include "pipeline/static_analysis/abstract_value.h"
+#include "utils/convert_utils.h"
 
 namespace mindspore {
 const ValuePtr ValueSequeue::operator[](const std::size_t &dim) const {
@@ -208,6 +206,7 @@ bool AnyValue::operator==(const Value &other) const {
   }
 }
 const ValuePtr kAnyValue = std::make_shared<AnyValue>();
+/*
 using ContextPtr = abstract::AnalysisContextPtr;
 
 abstract::AbstractBasePtr Scalar::ToAbstract() {
@@ -243,7 +242,7 @@ abstract::AbstractBasePtr ValueList::ToAbstract() {
   });
   return std::make_shared<abstract::AbstractList>(a_list);
 }
-
+*/
 std::size_t ValueSlice::hash() const {
   MS_EXCEPTION_IF_NULL(start_);
   MS_EXCEPTION_IF_NULL(stop_);
@@ -279,7 +278,7 @@ std::string ValueSlice::ToString() const {
   buffer << "]";
   return buffer.str();
 }
-
+/*
 abstract::AbstractBasePtr ValueSlice::ToAbstract() {
   MS_EXCEPTION_IF_NULL(start_);
   MS_EXCEPTION_IF_NULL(stop_);
@@ -289,7 +288,7 @@ abstract::AbstractBasePtr ValueSlice::ToAbstract() {
   abstract::AbstractBasePtr step = step_->ToAbstract();
   return std::make_shared<abstract::AbstractSlice>(start, end, step);
 }
-
+*/
 std::size_t KeywordArg::hash() const {
   MS_EXCEPTION_IF_NULL(value_);
   return hash_combine({tid(), std::hash<std::string>{}(key_), value_->hash()});
@@ -315,13 +314,13 @@ std::string KeywordArg::ToString() const {
   buffer << "]";
   return buffer.str();
 }
-
+/*
 abstract::AbstractBasePtr KeywordArg::ToAbstract() {
   MS_EXCEPTION_IF_NULL(value_);
   abstract::AbstractBasePtr argument = value_->ToAbstract();
   return std::make_shared<abstract::AbstractKeywordArg>(key_, argument);
 }
-
+*/
 const ValuePtr ValueDictionary::operator[](const std::string &key) const {
   auto it = std::find_if(key_values_.begin(), key_values_.end(),
                          [key](const std::pair<std::string, ValuePtr> &item) { return item.first == key; });
@@ -354,7 +353,7 @@ bool ValueDictionary::operator==(const ValueDictionary &other) const {
   }
   return true;
 }
-
+/*
 abstract::AbstractBasePtr ValueDictionary::ToAbstract() {
   std::vector<std::pair<std::string, abstract::AbstractBasePtr>> kv;
   (void)std::transform(
@@ -367,4 +366,5 @@ REGISTER_PYBIND_DEFINE(
   RefKey, ([](const py::module *m) {
     (void)py::class_<RefKey, std::shared_ptr<RefKey>>(*m, "RefKey").def(py::init<std::string>(), py::arg("tag"));
   }));
+*/
 }  // namespace mindspore

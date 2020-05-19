@@ -52,6 +52,7 @@ class AbstractBase;
 }  // namespace abstract
 using BaseShapePtr = std::shared_ptr<abstract::BaseShape>;
 using AbstractBasePtr = std::shared_ptr<abstract::AbstractBase>;
+using AbstractBasePtrList = std::vector<AbstractBasePtr>;
 
 class ValueNode;
 using ValueNodePtr = std::shared_ptr<ValueNode>;
@@ -77,6 +78,30 @@ using KernelInfoDevice = device::KernelInfo;
 using KernelInfoDevicePtr = std::shared_ptr<KernelInfoDevice>;
 
 class AnfVisitor;
+
+class ParamValue {
+ public:
+  ParamValue() = default;
+  virtual ~ParamValue() = default;
+};
+using ParamValuePtr = std::shared_ptr<ParamValue>;
+
+class ParamValueMinnie : public ParamValue {
+ public:
+  ParamValueMinnie() : tensor_addr_(nullptr), tensor_size_(0) {}
+  virtual ~ParamValueMinnie() = default;
+
+  size_t tensor_size() const { return tensor_size_; }
+  void set_tensor_size(size_t size) { tensor_size_ = size; }
+
+  void *tensor_addr() const { return tensor_addr_; }
+  void set_tensor_addr(void *addr) { tensor_addr_ = addr; }
+
+ private:
+  void *tensor_addr_;
+  size_t tensor_size_;
+};
+using ParamValueMinniePtr = std::shared_ptr<ParamValueMinnie>;
 
 // AnfNode is the basic class of the IR definition derived from Base.
 // Only two types of nodes are derived: CNode and ANode.
@@ -239,11 +264,16 @@ class ANode : public AnfNode {
 
 // Parameter represents the parameter inputs of a function. They have no value.
 // Attributes:
-// default_param_: used to hold the inputting tensor of the model.
+// default_param_value_: used to hold the inputting tensor of the model.
 class Parameter : public ANode {
  public:
   explicit Parameter(const FuncGraphPtr &func_graph)
-      : ANode(func_graph), name_(""), has_default_(false), default_param_(py::none()), tensor_layout_(nullptr) {}
+      : ANode(func_graph),
+        name_(""),
+        has_default_(false),
+        is_portable_(false),
+        default_param_value_(nullptr),
+        tensor_layout_(nullptr) {}
   ~Parameter() override = default;
   MS_DECLARE_PARENT(Parameter, ANode);
 
@@ -255,11 +285,14 @@ class Parameter : public ANode {
 
   bool has_default() const { return has_default_; }
 
-  py::object default_param() { return default_param_; }
-  void set_default_param(const py::object &obj) {
-    default_param_ = obj;
+  void set_is_portable(bool is_portable) { is_portable_ = is_portable; }
+  bool is_portable() const { return is_portable_; }
+
+  void set_default_param_value(ParamValuePtr para_info) {
+    default_param_value_ = para_info;
     has_default_ = true;
   }
+  ParamValuePtr default_param_value() const { return default_param_value_; }
 
   std::shared_ptr<parallel::TensorLayout> tensor_layout() const { return tensor_layout_; }
   void set_tensor_layout(const std::shared_ptr<parallel::TensorLayout> &tensor_layout) {
@@ -280,7 +313,8 @@ class Parameter : public ANode {
  private:
   std::string name_;
   bool has_default_;
-  py::object default_param_;
+  bool is_portable_;
+  ParamValuePtr default_param_value_;
   std::shared_ptr<parallel::TensorLayout> tensor_layout_;
 };
 using ParameterPtr = std::shared_ptr<Parameter>;
