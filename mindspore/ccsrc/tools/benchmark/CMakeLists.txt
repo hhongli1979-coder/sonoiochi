@@ -37,7 +37,7 @@ set(COMMON_SRC
 
 #add_executable(benchmark main.cc benchmark.cc ${COMMON_SRC})
 add_executable(benchmark main.cc ${COMMON_SRC})
-target_link_libraries(benchmark mindspore mindspore::protobuf mindspore::pybind11_module mindspore::glog mindspore_gvar ${PYTHON_LIBRARIES})
+target_link_libraries(benchmark ${CCSRC_LIB})
 
 #add_executable(benchmark_static main.cc benchmark.cc ${COMMON_SRC_STATIC})
 #if(ENABLE_MINNIE_ARM64 OR ENABLE_MINNIE_ARM32)

@@ -25,7 +25,7 @@ usage()
   echo "Usage:"
   echo "bash build.sh [-d] [-r] [-v] [-c on|off] [-t on|off] [-g on|off] [-h] [-b ge] [-m infer|train] \\"
   echo "              [-a on|off] [-Q on|off] [-p on|off] [-i] [-L] [-R] [-D on|off] [-j[n]] [-e gpu|d|cpu] \\"
-  echo "              [-P on|off] [-z [on|off]] [-M on|off] [-V 9.2|10.1] [-I] [-K]"
+  echo "              [-P on|off] [-z [on|off]] [-M on|off] [-V 9.2|10.1] [-I] [-K] [-n onCloud|onDevice]"
   echo ""
   echo "Options:"
   echo "    -d Debug mode"
@@ -53,6 +53,7 @@ usage()
   echo "    -V Specify the minimum required cuda version, default CUDA 9.2"
   echo "    -I Compile predict, default off"
   echo "    -K Compile with AKG, default off"
+  echo "    -n Select minnie backend, default onDevice"
 }
 
 # check value of input is 'on' or 'off'
@@ -92,9 +93,10 @@ checkopts()
   USE_GLOG="on"
   PREDICT_PLATFORM=""
   ENABLE_AKG="off"
+  BUILD_MINNIE_TYPE="ONDEVICE"
 
   # Process the options
-  while getopts 'drvj:c:t:hsb:a:g:p:ie:m:I:LRP:Q:D:zM:V:K' opt
+  while getopts 'drvj:c:t:hsb:a:g:p:ie:m:I:LRP:Q:D:zM:V:Kn:' opt
   do
     OPTARG=$(echo ${OPTARG} | tr '[A-Z]' '[a-z]')
     case "${opt}" in
@@ -234,6 +236,14 @@ checkopts()
         ENABLE_AKG="on"
         echo "enable compile with akg"
         ;;
+      n)
+        if [[ "X$OPTARG" != "Xondevice" && "X$OPTARG" != "Xoncloud" ]]; then
+          echo "Invalid value ${OPTARG} for option -n"
+          usage
+          exit 1
+        fi
+        BUILD_MINNIE_TYPE=$(echo "$OPTARG" | tr '[a-z]' '[A-Z]')
+        ;;
       *)
         echo "Unknown option ${opt}!"
         usage
@@ -310,6 +320,7 @@ build_mindspore()
     if [[ "X$ENABLE_AKG" = "Xon" ]]; then
         CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_AKG=ON"
     fi
+    CMAKE_ARGS="${CMAKE_ARGS} -DBUILD_MINNIE_TYPE=${BUILD_MINNIE_TYPE}"
     echo "${CMAKE_ARGS}"
     if [[ "X$INC_BUILD" = "Xoff" ]]; then
       cmake ${CMAKE_ARGS} ../..

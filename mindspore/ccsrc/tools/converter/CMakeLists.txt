@@ -8,4 +8,4 @@ add_executable(converter
 #        ${CMAKE_CURRENT_SOURCE_DIR}/optimizer.cc
         )
 add_dependencies(converter minnie_fbs)
-target_link_libraries(converter mindspore mindspore::protobuf mindspore::pybind11_module mindspore::glog mindspore_gvar ${PYTHON_LIBRARIES})
+target_link_libraries(converter ${CCSRC_LIB})
