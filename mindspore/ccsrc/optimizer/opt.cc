@@ -179,6 +179,68 @@ bool SubstitutionList::ApplyTransform(const OptimizerPtr &optimizer, const AnfNo
   return changes;
 }
 
+void SubstitutionList::ReplaceNode(const OptimizerPtr &optimizer, const FuncGraphManagerPtr &manager,
+                                   const AnfNodePtr &node, const AnfNodePtr &new_node, const SubstitutionPtr &transform,
+                                   std::unordered_set<AnfNodePtr> *done_nodes) const {
+  (void)manager->Replace(node, new_node);
+
+  auto &node_users = manager->node_users();
+  if (node_users.find(node) != node_users.end()) {
+    for (auto &use : node_users[node]) {
+      auto use_node = use.first;
+      RecursiveApplyTransform(optimizer, use_node, transform, done_nodes);
+    }
+  }
+}
+
+bool SubstitutionList::RecursiveApplyTransform(const OptimizerPtr &optimizer, const AnfNodePtr &node,
+                                               const SubstitutionPtr &transform,
+                                               std::unordered_set<AnfNodePtr> *done_nodes) const {
+  const FuncGraphManagerPtr manager = optimizer->manager();
+  AnfNodePtr new_node;
+  if (done_nodes->find(node) == done_nodes->end()) {
+    done_nodes->insert(node);
+  } else {
+    return false;
+  }
+
+  bool node_changed = false;
+  bool is_match = transform->predicate_(node);
+  if (is_match) {
+    new_node = (*transform)(optimizer, node);
+    if (new_node != node && new_node != nullptr) {
+      ReplaceNode(optimizer, manager, node, new_node, transform, done_nodes);
+      node_changed = true;
+    } else {
+      new_node = node;
+    }
+  } else {
+    new_node = node;
+  }
+
+  if (new_node->isa<CNode>()) {
+    auto cnode = node->cast<CNodePtr>();
+    auto node_inputs = cnode->inputs();
+    bool mutated = false;
+
+    for (auto el_node : node_inputs) {
+      auto changed = RecursiveApplyTransform(optimizer, el_node, transform, done_nodes);
+      if (changed) {
+        mutated = true;
+      }
+    }
+    return mutated || node_changed;
+  }
+
+  if (IsValueNode<FuncGraph>(new_node)) {
+    auto func_graph = GetValueNode<FuncGraphPtr>(new_node);
+    auto changed = RecursiveApplyTransform(optimizer, func_graph->output(), transform, done_nodes);
+    return changed || node_changed;
+  }
+
+  return node_changed;
+}
+
 bool SubstitutionList::operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &optimizer) const {
   MS_EXCEPTION_IF_NULL(optimizer);
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -191,7 +253,8 @@ bool SubstitutionList::operator()(const FuncGraphPtr &func_graph, const Optimize
   do {
     loop = false;
     for (auto const &transform : list_) {
-      auto change = ApplyTransform(optimizer, func_graph->output(), transform);
+      std::unordered_set<AnfNodePtr> done_nodes;
+      auto change = RecursiveApplyTransform(optimizer, func_graph->output(), transform, &done_nodes);
       changes = changes || change;
       loop = loop || change;
     }
