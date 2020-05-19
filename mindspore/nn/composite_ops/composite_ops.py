@@ -59,7 +59,8 @@ class MaximumGrad(Composite):
     def construct(self, x, y, dout):
         cmp_result = self.greater_equal(x, y)
         dx = self.select(cmp_result, dout, self.zeros_like(dout))
-        dy = self.select(cmp_result, self.zeros_like(dout), dout)
+        # dy = self.select(cmp_result, self.zeros_like(dout), dout)
+        dy = dout - dx
 
         return dx, dy
 
@@ -77,7 +78,8 @@ class MinimumGrad(Composite):
     def construct(self, x, y, dout):
         cmp_result = self.less_equal(x, y)
         dx = self.select(cmp_result, dout, self.zeros_like(dout))
-        dy = self.select(cmp_result, self.zeros_like(dout), dout)
+        # dy = self.select(cmp_result, self.zeros_like(dout), dout)
+        dy = dout - dx
 
         return dx, dy
 
