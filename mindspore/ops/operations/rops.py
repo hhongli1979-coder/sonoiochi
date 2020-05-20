@@ -57,3 +57,9 @@ class LayerNorm: pass
 
 @ops_selector
 class Softmax: pass
+
+@ops_selector
+class LambUpdateWithLR: pass
+
+@ops_selector
+class LambNextMV: pass
