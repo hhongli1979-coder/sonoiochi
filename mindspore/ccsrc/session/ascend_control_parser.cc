@@ -152,7 +152,7 @@ void AscendControlParser::RecurseCall(NotNull<KernelGraphPtr> kg, NotNull<CNodeP
   std::vector<AnfNodePtr> new_inputs = {std::make_shared<ValueNode>(prim::kPrimLabelGoto)};
   auto call_args = GetCallArgs(origin_inputs.begin() + 1, origin_inputs.end());
   if (!IsValueNode<KernelGraph>(origin_inputs[kCNodeFunc])) {
-    MS_LOG(EXCEPTION) << "Node " << cur_node->DebugString() << " index " << kCNodeFunc << " is not a ValueNode";
+    MS_LOG(EXCEPTION) << "Node " << cur_node->DebugString(10) << " index " << kCNodeFunc << " is not a ValueNode";
   }
   auto call_kg = GetValueNode<KernelGraphPtr>(origin_inputs[kCNodeFunc]);
   // 4 modify call op to goto op
