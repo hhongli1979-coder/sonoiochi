@@ -18,7 +18,7 @@
 #define MINDSPORE_CCSRC_KERNEL_ARMCPU_FP32_WINOGRAD_UTILS_H_
 
 namespace mindspore::kernel {
-using GetMatrixTunc = void (*) (float *matrix_data);
+using GetMatrixTunc = void (*)(float *matrix_data);
 
 struct Matrix {
   void *data;
@@ -27,7 +27,11 @@ struct Matrix {
   bool row_major;
 };
 
-inline void SelectUnit(int channel_in, int channel_out, int kernel_h) {}
+inline int SelectOutputUnit(int channel_in, int channel_out, int kernel_h) {
+  int output_unit = 1;
+  // todo
+  return output_unit;
+}
 
 inline Matrix *TransformMatrixGenerator(int m, int k) {
   auto matrix = new Matrix;

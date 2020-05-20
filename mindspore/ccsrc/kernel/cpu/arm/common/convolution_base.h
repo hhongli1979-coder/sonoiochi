@@ -28,6 +28,7 @@
 
 namespace mindspore::kernel {
 #define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
+#define BLOCK 4
 
 struct ConvParameter {
   int kernel_h_;
@@ -38,6 +39,7 @@ struct ConvParameter {
   int dilation_w_;
   int pad_h_;
   int pad_w_;
+  int n_dim_;
   std::string pad_mode_;
   int input_batch_;
   int input_h_;
@@ -78,7 +80,11 @@ struct Im2ColParameter {
 
 struct Packed {
   bool packed_{};
-  void *data_ = nullptr;
+  void *data_{};
+  int n_dim{};
+  int *stride{};
+  int *shape{};
+  int data_size;
   // data type
 };
 
