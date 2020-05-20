@@ -93,19 +93,16 @@ std::vector<CNodePtr> AscendControlParser::GetCNodes(const std::vector<AnfNodePt
   return out;
 }
 
-void AscendControlParser::InsertDependToGraph(NotNull<KernelGraphPtr> kg,
-                                              NotNull<AnfNodePtr> attch_node) {
+void AscendControlParser::InsertDependToGraph(NotNull<KernelGraphPtr> kg, NotNull<AnfNodePtr> attch_node) {
   MS_LOG(INFO) << "Insert depend at the end of graph, the attach node is " << attch_node->DebugString();
   auto return_node = kg->get_return();
   MS_EXCEPTION_IF_NULL(return_node);
-  std::vector<AnfNodePtr> inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimDepend->name())),
-                                    return_node->input(1), attch_node};
+  std::vector<AnfNodePtr> inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimDepend->name())), attch_node};
   auto depend_node = kg->NewCNode(inputs);
-  return_node->set_input(1, depend_node);
+  return_node->add_input(depend_node);
 }
 
-void AscendControlParser::InsertControlDependToGraph(NotNull<KernelGraphPtr> kg,
-                                                     NotNull<AnfNodePtr> first_node,
+void AscendControlParser::InsertControlDependToGraph(NotNull<KernelGraphPtr> kg, NotNull<AnfNodePtr> first_node,
                                                      NotNull<AnfNodePtr> second_node) {
   MS_LOG(INFO) << "Insert control depend at the end of graph, the first node is " << first_node->DebugString()
                << ", the second node is " << second_node->DebugString();
@@ -139,8 +136,8 @@ void AscendControlParser::LinkParentGraph(NotNull<KernelGraphPtr> kg, const CNod
   }
 }
 
-void AscendControlParser::RecurseCall(NotNull<KernelGraphPtr> kg, NotNull<CNodePtr> cur_node,
-                                      const CNodePtr &next_node, NotNull<std::set<KernelGraphPtr> *> memo) {
+void AscendControlParser::RecurseCall(NotNull<KernelGraphPtr> kg, NotNull<CNodePtr> cur_node, const CNodePtr &next_node,
+                                      NotNull<std::set<KernelGraphPtr> *> memo) {
   MS_LOG(INFO) << "process call func " << cur_node->DebugString();
 
   // 1 return label
@@ -341,8 +338,8 @@ size_t AscendControlParser::SetChildGraphInput(NotNull<KernelGraphPtr> kg, NotNu
   return input_index + 1;
 }
 
-void AscendControlParser::SetSubGraphInput(NotNull<KernelGraphPtr> kg,
-                                           NotNull<CNodePtr> from_graph_call_node, const VectorRef &args) {
+void AscendControlParser::SetSubGraphInput(NotNull<KernelGraphPtr> kg, NotNull<CNodePtr> from_graph_call_node,
+                                           const VectorRef &args) {
   auto real_args = AscendControlParser::GetRealArgs(kg, args);
   size_t input_index = 0;
   auto &graph_inputs = kg->inputs();
