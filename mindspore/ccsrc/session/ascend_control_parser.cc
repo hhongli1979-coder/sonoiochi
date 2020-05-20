@@ -330,10 +330,14 @@ void AscendControlParser::SetSubGraphInput(NotNull<KernelGraphPtr> kg, NotNull<C
   auto real_args = AscendControlParser::GetRealArgs(kg, args);
   size_t input_index = 0;
   auto &graph_inputs = kg->inputs();
+  if (graph_inputs.empty()) {
+    MS_LOG(INFO) << kg->ToString() << " inputs is empty.";
+    return;
+  }
+  if (input_index >= graph_inputs.size()) {
+    MS_LOG(EXCEPTION) << "input_index " << input_index << " out of range size " << graph_inputs.size();
+  }
   for (size_t i = 0; i < real_args.size(); ++i) {
-    if (input_index >= graph_inputs.size()) {
-      MS_LOG(EXCEPTION) << "input_index " << input_index << " out of range size " << graph_inputs.size();
-    }
     auto &real_arg = real_args[i];
     if (utils::isa<AnfNodePtr>(real_arg)) {
       // arg is a anf node
