@@ -191,7 +191,9 @@ class EmbeddingPostprocessor(nn.Cell):
         self.reshape = P.Reshape()
         self.shape = tuple(embedding_shape)
         self.layernorm = nn.LayerNorm((embedding_size,))
-        self.dropout = nn.Dropout(1 - dropout_prob)
+        self.dropout_prob = dropout_prob
+        if dropout_prob:
+            self.dropout = nn.Dropout(1 - dropout_prob)
         self.gather = P.GatherV2()
         self.use_relative_positions = use_relative_positions
         self.slice = P.StridedSlice()
@@ -220,7 +222,8 @@ class EmbeddingPostprocessor(nn.Cell):
             position_embeddings = self.reshape(position_embeddings, (1, seq, width))
             output += position_embeddings
         output = self.layernorm(output)
-        output = self.dropout(output)
+        if self.dropout_prob:
+            output = self.dropout(output)
         return output
 
 
@@ -244,14 +247,17 @@ class BertOutput(nn.Cell):
         super(BertOutput, self).__init__()
         self.dense = nn.Dense(in_channels, out_channels,
                               weight_init=TruncatedNormal(initializer_range)).to_float(compute_type)
-        self.dropout = nn.Dropout(1 - dropout_prob)
+        self.dropout_prob = dropout_prob
+        if dropout_prob:
+            self.dropout = nn.Dropout(1 - dropout_prob)
         self.add = P.TensorAdd()
         self.layernorm = nn.LayerNorm((out_channels,)).to_float(compute_type)
         self.cast = P.Cast()
 
     def construct(self, hidden_status, input_tensor):
         output = self.dense(hidden_status)
-        output = self.dropout(output)
+        if self.dropout_prob:
+            output = self.dropout(output)
         output = self.add(output, input_tensor)
         output = self.layernorm(output)
         return output
@@ -467,7 +473,9 @@ class BertAttention(nn.Cell):
         self.matmul = P.BatchMatMul()
 
         self.softmax = nn.Softmax()
-        self.dropout = nn.Dropout(1 - attention_probs_dropout_prob)
+        self.attention_probs_dropout_prob = attention_probs_dropout_prob
+        if attention_probs_dropout_prob:
+            self.dropout = nn.Dropout(1 - attention_probs_dropout_prob)
 
         if self.has_attention_mask:
             self.expand_dims = P.ExpandDims()
@@ -540,7 +548,8 @@ class BertAttention(nn.Cell):
             attention_scores = self.add(adder, attention_scores)
 
         attention_probs = self.softmax(attention_scores)
-        attention_probs = self.dropout(attention_probs)
+        if self.attention_probs_dropout_prob:
+            attention_probs = self.dropout(attention_probs)
 
         value_layer = self.reshape(value_out, self.shape_to)
         value_layer = self.transpose(value_layer, self.trans_shape)

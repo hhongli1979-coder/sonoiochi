@@ -147,13 +147,16 @@ class BertCLSModel(nn.Cell):
         self.num_labels = num_labels
         self.dense_1 = nn.Dense(config.hidden_size, self.num_labels, weight_init=self.weight_init,
                                 has_bias=True).to_float(config.compute_type)
-        self.dropout = nn.Dropout(1 - dropout_prob)
+        self.dropout_prob = dropout_prob
+        if dropout_prob:
+            self.dropout = nn.Dropout(1 - dropout_prob)
 
     def construct(self, input_ids, input_mask, token_type_id):
         _, pooled_output, _ = \
             self.bert(input_ids, token_type_id, input_mask)
         cls = self.cast(pooled_output, self.dtype)
-        cls = self.dropout(cls)
+        if dropout_prob:
+            cls = self.dropout(cls)
         logits = self.dense_1(cls)
         logits = self.cast(logits, self.dtype)
         log_probs = self.log_softmax(logits)
@@ -176,7 +179,9 @@ class BertNERModel(nn.Cell):
         self.num_labels = num_labels
         self.dense_1 = nn.Dense(config.hidden_size, self.num_labels, weight_init=self.weight_init,
                                 has_bias=True).to_float(config.compute_type)
-        self.dropout = nn.Dropout(1 - dropout_prob)
+        self.dropout_prob = dropout_prob
+        if dropout_prob:
+            self.dropout = nn.Dropout(1 - dropout_prob)
         self.reshape = P.Reshape()
         self.shape = (-1, config.hidden_size)
         self.use_crf = use_crf
@@ -185,8 +190,9 @@ class BertNERModel(nn.Cell):
     def construct(self, input_ids, input_mask, token_type_id):
         sequence_output, _, _ = \
             self.bert(input_ids, token_type_id, input_mask)
-        seq = self.dropout(sequence_output)
-        seq = self.reshape(seq, self.shape)
+        if self.dropout_prob:
+            sequence_output = self.dropout(sequence_output)
+        seq = self.reshape(sequence_output, self.shape)
         logits = self.dense_1(seq)
         logits = self.cast(logits, self.dtype)
         if self.use_crf:
