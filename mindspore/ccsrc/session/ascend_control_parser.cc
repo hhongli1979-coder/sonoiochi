@@ -140,19 +140,20 @@ void AscendControlParser::RecurseCall(NotNull<KernelGraphPtr> kg, NotNull<CNodeP
                                       NotNull<std::set<KernelGraphPtr> *> memo) {
   MS_LOG(INFO) << "process call func " << cur_node->DebugString();
 
-  // 1 return label
-  auto back_label = kg->NewCNode({std::make_shared<ValueNode>(prim::kPrimLabelSet)});
-  // 2 add depend relationship
-  InsertControlDependToGraph(kg, cur_node, NOT_NULL(back_label));
-  if (next_node != nullptr) {
-    InsertControlDependToGraph(kg, NOT_NULL(back_label), NOT_NULL(next_node));
-  }
-  // 3 get kernel graph
+  // 1 get kernel graph
   auto origin_inputs = cur_node->inputs();
   std::vector<AnfNodePtr> new_inputs = {std::make_shared<ValueNode>(prim::kPrimLabelGoto)};
   auto call_args = GetCallArgs(origin_inputs.begin() + 1, origin_inputs.end());
   if (!IsValueNode<KernelGraph>(origin_inputs[kCNodeFunc])) {
-    MS_LOG(EXCEPTION) << "Node " << cur_node->DebugString(10) << " index " << kCNodeFunc << " is not a ValueNode";
+    MS_LOG(WARNING) << "Node " << cur_node->DebugString(10) << " index " << kCNodeFunc << " is not a ValueNode";
+    return;
+  }
+  // 2 return label
+  auto back_label = kg->NewCNode({std::make_shared<ValueNode>(prim::kPrimLabelSet)});
+  // 3 add depend relationship
+  InsertControlDependToGraph(kg, cur_node, NOT_NULL(back_label));
+  if (next_node != nullptr) {
+    InsertControlDependToGraph(kg, NOT_NULL(back_label), NOT_NULL(next_node));
   }
   auto call_kg = GetValueNode<KernelGraphPtr>(origin_inputs[kCNodeFunc]);
   // 4 modify call op to goto op
