@@ -338,6 +338,7 @@ size_t AscendControlParser::SetChildGraphInput(NotNull<KernelGraphPtr> kg, NotNu
 
 void AscendControlParser::SetSubGraphInput(NotNull<KernelGraphPtr> kg,
                                            NotNull<CNodePtr> from_graph_call_node, const VectorRef &args) {
+  auto real_args = AscendControlParser::GetRealArgs(kg, args);
   size_t input_index = 0;
   auto &graph_inputs = kg->inputs();
   for (size_t i = 0; i < real_args.size(); ++i) {
