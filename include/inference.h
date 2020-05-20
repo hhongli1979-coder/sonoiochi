@@ -34,7 +34,8 @@ class MSPREDICT_API Session {
   int RunGraph(const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs);
 
  private:
-  std::shared_ptr<session::SessionBasic> session_base_ uint32_t graph_id_;
+  std::shared_ptr<session::SessionBasic> session_base_;
+  uint32_t graph_id_;
 };
 
 std::shared_ptr<Session> MSMINNIE_API CreateSession(const char *model_buf, size_t size, const std::string &device,

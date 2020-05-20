@@ -14,29 +14,11 @@
  * limitations under the License.
  */
 
-#ifndef MINNIE_COMMON_FILE_UTILS_H_
-#define MINNIE_COMMON_FILE_UTILS_H_
+#include <cstdio>
+//#include "tools/benchmark/benchmark.h"
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <time.h>
-#include <string>
-#include <iostream>
-#include <memory>
-#include <fstream>
-#include "common/utils.h"
-#include "common/mslog.h"
-#include "include/tensor.h"
-
-namespace mindspore {
-namespace minnie {
-char *ReadFile(const char *file, size_t *size);
-
-std::string RealPath(const char *path);
-
-std::string GetAndroidPackageName();
-std::string GetAndroidPackagePath();
-}  // namespace minnie
-}  // namespace mindspore
-
-#endif  // MINNIE_COMMON_FILE_UTILS_H_
+int main(int argc, const char **argv) {
+  printf("Run Benchmark");
+  return 0;
+//  return mindspore::minnie::RunBenchmark(argc, argv);
+}

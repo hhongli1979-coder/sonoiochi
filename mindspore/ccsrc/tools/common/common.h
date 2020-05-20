@@ -18,7 +18,7 @@
 #define MINNIE_COMMON_COMMON_H_
 
 #include <string>
-#include "schema/ms_generated.h"
+#include "schema/inner/ms_generated.h"
 
 namespace mindspore {
 namespace minnie {

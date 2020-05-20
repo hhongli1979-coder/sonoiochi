@@ -24,13 +24,14 @@ if (ENABLE_CPU)
 endif ()
 
 if (ENABLE_ARM)
+#	set(MINNIE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../minnie/common)
+#	include_directories(${MINNIE_DIR})
 	file(GLOB_RECURSE ARMCPU_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
 			"cpu/arm/quantization/quantize.h"
 			"cpu/arm/common/*.cc"
 			"cpu/arm/fp32/*.cc"
 			"cpu/arm/fp16/*.cc"
-			"cpu/arm/uint8/*.cc"
-			)
+			"cpu/arm/uint8/*.cc")
 endif ()
 
 if (ENABLE_GPU)

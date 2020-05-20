@@ -23,9 +23,8 @@
 #include <vector>
 #include <set>
 #include <string>
-#include "common/mslog.h"
-#include "common/option.h"
-#include "include/errorcode.h"
+#include "utils/log_adapter.h"
+#include "tools/common/option.h"
 
 namespace mindspore {
 namespace minnie {

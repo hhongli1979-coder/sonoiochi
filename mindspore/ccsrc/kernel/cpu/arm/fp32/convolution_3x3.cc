@@ -26,6 +26,8 @@ void Convolution3x3CPUKernel::InitKernel(const CNodePtr &kernel_node) {
 
 bool Convolution3x3CPUKernel::Launch(const std::vector<AddressPtr> &inputs,
                                             const std::vector<AddressPtr> &workspace,
-                                            const std::vector<AddressPtr> &outputs) {}
+                                            const std::vector<AddressPtr> &outputs) {
+  return true;
+}
 }  // namespace kernel
 }  // namespace mindspore

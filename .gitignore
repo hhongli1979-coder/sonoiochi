@@ -3,9 +3,7 @@ build/
 mindspore/lib
 output
 *.ir
-
-# minnie
-minnie/build
+mindspore/ccsrc/schema/inner/*
 
 # Cmake files
 CMakeFiles/
