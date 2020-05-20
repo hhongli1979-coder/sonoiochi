@@ -79,7 +79,7 @@ if cfg.bert_network == 'nezha':
         seq_length=128,
         vocab_size=21128,
         hidden_size=1024,
-        num_hidden_layers=2,
+        num_hidden_layers=24,
         num_attention_heads=16,
         intermediate_size=4096,
         hidden_act="gelu",

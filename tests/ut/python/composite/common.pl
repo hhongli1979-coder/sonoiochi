@@ -7,7 +7,7 @@ $cmd = "";
 $log1 = "log1";
 
 sub package_ms {
-    $package_cmd = "bash ../../../../build.sh -ed -i -K -j64";
+    $package_cmd = "cd ../../../../ && bash build.sh -ed -i -K -j64 &> /dev/null && cd tests/ut/python/composite/";
     system("${package_cmd} > ${log1} 2> /dev/null");
 }
 
@@ -50,7 +50,7 @@ sub perf {
     my $stage = join("_", @_);
     my $result = "Perf $stage";
     my $compile = "Compile $stage";
-    for (my $i = 1; $i < 4; $i++) {
+    for (my $i = 1; $i < 2; $i++) {
         print "Running ${stage} loop ${i}: ";
         run_res();
         my $res = get_res();
@@ -150,3 +150,6 @@ sub layernorm {
     return apply_op_type("LayerNorm", "W", $rops);
 }
 
+sub softmax {
+    return apply_op_type("Softmax", "W", $rops);
+}
