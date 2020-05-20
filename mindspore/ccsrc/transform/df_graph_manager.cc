@@ -21,7 +21,7 @@
 #include <limits.h>
 #include <sstream>
 
-#include "securec/include/securec.h"
+#include "./securec.h"
 #include "pipeline/parse/python_adapter.h"
 #include "pipeline/pipeline.h"
 #include "utils/config_manager.h"

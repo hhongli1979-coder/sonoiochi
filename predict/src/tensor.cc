@@ -18,7 +18,7 @@
 #include "common/mslog.h"
 #include "src/op_common.h"
 #include "include/errorcode.h"
-#include "securec/include/securec.h"
+#include "./securec.h"
 #include "common/common.h"
 #include "src/runtime/allocator.h"
 

@@ -20,7 +20,7 @@
 #include <sstream>
 #include <map>
 
-#include "securec/include/securec.h"
+#include "./securec.h"
 #include "utils/convert_utils.h"
 #include "utils/utils.h"
 
