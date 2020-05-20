@@ -121,17 +121,22 @@ void AscendControlParser::LinkParentGraph(NotNull<KernelGraphPtr> kg, const CNod
     SetSubGraphInput(kg, NOT_NULL(from_graph_call_node), args);
   }
 
-  if (from_graph_call_node == nullptr || last_label == nullptr) {
-    MS_LOG(INFO) << kg->ToString() << " maybe entry graph, do not process return node.";
-    return;
-  }
-
   auto origin_return = kg->get_return();
-  auto origin_return_inputs = origin_return->inputs();
-  origin_return->set_inputs({std::make_shared<ValueNode>(prim::kPrimLabelGoto), last_label});
-  auto new_return = kg->NewCNode(origin_return_inputs);
-  kg->set_return(new_return);
-  InsertControlDependToGraph(kg, NOT_NULL(origin_return), NOT_NULL(new_return));
+  std::vector<AnfNodePtr> origin_return_inputs = origin_return->inputs();
+  // if entry graph, replace return with make_tuple
+  if (from_graph_call_node == nullptr || last_label == nullptr) {
+    MS_LOG(INFO) << kg->ToString() << " is entry graph.";
+    std::vector<AnfNodePtr> make_tuple_inputs = {std::make_shared<ValueNode>(prim::kPrimMakeTuple)};
+    make_tuple_inputs.insert(make_tuple_inputs.end(), origin_return_inputs.begin() + 1, origin_return_inputs.end());
+    auto make_tuple = kg->NewCNode(make_tuple_inputs);
+    origin_return->set_inputs({origin_return->input(0), make_tuple});
+  } else {
+    // else replace return with label_goto
+    origin_return->set_inputs({std::make_shared<ValueNode>(prim::kPrimLabelGoto), last_label});
+    auto new_return = kg->NewCNode(origin_return_inputs);
+    kg->set_return(new_return);
+    InsertControlDependToGraph(kg, NOT_NULL(origin_return), NOT_NULL(new_return));
+  }
 }
 
 void AscendControlParser::RecurseCall(NotNull<KernelGraphPtr> kg, NotNull<CNodePtr> cur_node,
