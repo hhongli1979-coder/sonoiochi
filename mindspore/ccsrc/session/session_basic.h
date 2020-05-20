@@ -54,7 +54,7 @@ class SessionBasic {
   virtual void Init(uint32_t device_id) { device_id_ = device_id; }
 
   virtual ~SessionBasic() { summary_callback_ = nullptr; }
-  virtual GraphId CompileGraph(const char *modelBuf, size_t size) {return -1;}
+  virtual GraphId CompileGraph(const char *model_buf, size_t size) {return -1;}
   virtual GraphId CompileGraph(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) = 0;
   // build graph, used to handle multiple child graphs
   virtual void BuildGraph(GraphId) {}
