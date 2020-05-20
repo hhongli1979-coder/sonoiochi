@@ -82,6 +82,7 @@ const PrimitivePtr kPrimCreateInstance = std::make_shared<Primitive>("create_ins
 const PrimitivePtr kPrimLabelGoto = std::make_shared<Primitive>("LabelGoto");
 const PrimitivePtr kPrimLabelSwitch = std::make_shared<Primitive>("LabelSwitch");
 const PrimitivePtr kPrimLabelSet = std::make_shared<Primitive>("LabelSet");
+const PrimitivePtr kPrimCall = std::make_shared<Primitive>("Call");
 
 // Structure
 const PrimitivePtr kPrimStringEqual = std::make_shared<Primitive>("string_equal");

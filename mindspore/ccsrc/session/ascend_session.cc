@@ -84,51 +84,6 @@ void SetStreamDistinctionLabel(const KernelGraphPtr &graph, uint32_t label, bool
   }
 }
 
-std::vector<BaseRef> GetRealArgs(const KernelGraphPtr graph, const VectorRef &args) {
-  MS_EXCEPTION_IF_NULL(graph);
-  std::vector<AnfNodePtr> graph_inputs = graph->inputs();
-  auto valid_inputs = graph->valid_inputs();
-  size_t real_args_size = 0;
-  std::vector<BaseRef> real_args = {};
-  for (size_t i = 0; i < args.size(); i++) {
-    if (utils::isa<AnfNodePtr>(args[i])) {
-      auto tmp_args = AnfAlgo::GetAllOutput(utils::cast<AnfNodePtr>(args[i]), {prim::kPrimTupleGetItem});
-      for (auto &real_arg : tmp_args) {
-        auto anf_node = utils::cast<AnfNodePtr>(real_arg);
-        MS_EXCEPTION_IF_NULL(anf_node);
-        auto abstract = anf_node->abstract();
-        MS_EXCEPTION_IF_NULL(abstract);
-        // create multiple parameters if is a tuple output real kernel
-        if (abstract->isa<abstract::AbstractTuple>() &&
-            !AnfAlgo::CheckPrimitiveType(anf_node, prim::kPrimTupleGetItem)) {
-          auto tuple_abstract = abstract->cast<abstract::AbstractTuplePtr>();
-          real_args_size += tuple_abstract->size();
-          continue;
-        }
-        real_args_size += 1;
-        real_args.push_back(real_arg);
-      }
-    } else {
-      real_args_size += 1;
-      real_args.push_back(args[i]);
-    }
-  }
-  if (graph_inputs.size() != valid_inputs.size()) {
-    MS_LOG(EXCEPTION) << "graph_inputs.size(): " << graph_inputs.size()
-                      << ", valid_inputs.size(): " << valid_inputs.size() << " not equal";
-  }
-  if (real_args_size != graph_inputs.size()) {
-    for (size_t j = 0; j < valid_inputs.size(); j++) {
-      if (valid_inputs[j]) {
-        MS_LOG(INFO) << "index: " << j << ", nodes: " << graph_inputs[j]->DebugString();
-      }
-    }
-    MS_LOG(WARNING) << "real_args_size: " << real_args_size << ", graph_inputs.size(): " << graph_inputs.size()
-                    << " not equal";
-  }
-  return real_args;
-}
-
 void ClearRunOpMemoryResource(const KernelGraphPtr &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   // clear input parameter memory resource
@@ -256,9 +211,10 @@ GraphId AscendSession::CompileGraph(NotNull<FuncGraphPtr> func_graph) {
   // split switch
   SplitGraph(graph);
   // insert goto labels and label_sets
-  LinkChildGraphs(graph.get());
+  LinkChildGraphs(NOT_NULL(graph));
   // resource initialize
   InitRuntimeResource();
+  /*
   // ir fusion
   IRFusion(graph);
   // kernel select
@@ -267,16 +223,30 @@ GraphId AscendSession::CompileGraph(NotNull<FuncGraphPtr> func_graph) {
   ConvertPredictModel(graph);
   // hardware optimize
   HardwareOptimizeGraphs(graph);
+   */
+  if (!graph->executable()) {
+    return graph->graph_id();
+  }
+  for (auto iter : graphs_) {
+    if (iter.second == graph) {
+      MS_LOG(INFO) << "Entry graph " << graph->ToString() << " graph id " << graph->graph_id();
+      final_graph_id_ = graph->graph_id();
+    }
+    MS_LOG(INFO) << "CompileChildGraph " << iter.second->ToString();
+    CompileChildGraph(iter.second);
+  }
+  // merge child graph
+  // MergeGraphExecOrder();
+  // assign label
+  AssignLabel(NOT_NULL(graph));
   // adjust kernel
   AdjustKernel(graph);
   // root graph valiate,include genearte execute order and so on
   RootGraphExecutorValidate(graph.get());
   // assign stream
   AssignStream(graph);
-  // assign label
-  AssignLabel(NOT_NULL(graph));
   // build kernel if node is cnode
-  BuildKernel(graph);
+  // BuildKernel(graph);
   // alloc mem
   MemoryAlloc(graph.get());
   // task generate
@@ -558,7 +528,7 @@ void AscendSession::AssignStream(const std::shared_ptr<KernelGraph> &kernel_grap
   MS_LOG(INFO) << "Finish!";
 }
 
-void AscendSession::AssignLabel(NotNull<const KernelGraphPtr &> kernel_graph) const {
+void AscendSession::AssignLabel(NotNull<KernelGraphPtr> kernel_graph) const {
   MS_LOG(INFO) << "Start!";
   device::ascend::AscendLabelAssign::GetInstance().AssignLabel(kernel_graph);
   MS_LOG(INFO) << "Finish!";
@@ -1153,7 +1123,7 @@ void AscendSession::SetChildGraphInput(GraphId g, const VectorRef &args) {
   DumpGraphInputArgs(args);
   UpdateGraphOrder(g);
   auto &graph_inputs = to_graph->inputs();
-  auto real_args = GetRealArgs(to_graph, args);
+  auto real_args = AscendControlParser::GetRealArgs(NOT_NULL(to_graph), args);
   size_t input_index = 0;
   for (size_t i = 0; i < real_args.size(); i++) {
     if (input_index >= graph_inputs.size()) {
@@ -1307,29 +1277,13 @@ void AscendSession::InsertStreamActiveToGraph(GraphId graph_id, uint32_t actived
 }
 
 void AscendSession::InsertDependToGraph(GraphId graph_id, const AnfNodePtr &attch_node) {
-  MS_LOG(INFO) << "Insert depend at the end of graph, the attach node is " << attch_node->DebugString();
-  auto graph = GetGraph(graph_id);
-  MS_EXCEPTION_IF_NULL(graph);
-  std::vector<AnfNodePtr> inputs = {NewValueNode(std::make_shared<Primitive>("depend"))};
-  auto return_node = graph->get_return();
-  MS_EXCEPTION_IF_NULL(return_node);
-  inputs.push_back(return_node->input(1));
-  inputs.push_back(attch_node);
-  auto depend_node = graph->NewCNode(inputs);
-  return_node->set_input(1, depend_node);
+  AscendControlParser::InsertDependToGraph(NOT_NULL(GetGraph(graph_id)), NOT_NULL(attch_node));
 }
 
 void AscendSession::InsertControlDependToGraph(GraphId graph_id, const AnfNodePtr &first_node,
                                                const AnfNodePtr &second_node) {
-  MS_LOG(INFO) << "Insert control depend at the end of graph, the first node is " << first_node->DebugString()
-               << ", the second node is " << second_node->DebugString();
-  auto graph = GetGraph(graph_id);
-  MS_EXCEPTION_IF_NULL(graph);
-  std::vector<AnfNodePtr> inputs = {NewValueNode(std::make_shared<Primitive>("ControlDepend"))};
-  inputs.push_back(first_node);
-  inputs.push_back(second_node);
-  auto control_depend = graph->NewCNode(inputs);
-  InsertDependToGraph(graph_id, control_depend);
+  AscendControlParser::InsertControlDependToGraph(NOT_NULL(GetGraph(graph_id)), NOT_NULL(first_node),
+                                                  NOT_NULL(second_node));
 }
 
 size_t AscendSession::ExecOrderOfChildGraph(GraphId final_graph, GraphId child_graph) {
@@ -1484,5 +1438,8 @@ void AscendSession::SplitGraph(const KernelGraphPtr &graph) {
     SplitGraph(child_graph);
   }
 }
+
+void AscendSession::LinkChildGraphs(NotNull<KernelGraphPtr> graph) { AscendControlParser::LinkGraph(graph); }
+
 }  // namespace session
 }  // namespace mindspore

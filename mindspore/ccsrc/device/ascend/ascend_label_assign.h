@@ -35,7 +35,7 @@ class AscendLabelAssign {
   AscendLabelAssign(const AscendLabelAssign &) = delete;
   AscendLabelAssign &operator=(const AscendLabelAssign &) = delete;
 
-  void AssignLabel(NotNull<const std::shared_ptr<session::KernelGraph> &> graph);
+  void AssignLabel(NotNull<std::shared_ptr<session::KernelGraph>> graph);
 
  private:
   AscendLabelAssign() = default;

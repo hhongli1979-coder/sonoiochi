@@ -88,6 +88,7 @@ extern const PrimitivePtr kPrimCreateInstance;
 extern const PrimitivePtr kPrimLabelGoto;
 extern const PrimitivePtr kPrimLabelSwitch;
 extern const PrimitivePtr kPrimLabelSet;
+extern const PrimitivePtr kPrimCall;
 
 // Structure
 extern const PrimitivePtr kPrimStringEqual;
