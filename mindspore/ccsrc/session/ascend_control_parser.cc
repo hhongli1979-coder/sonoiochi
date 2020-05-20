@@ -252,7 +252,6 @@ std::tuple<CNodePtr, KernelGraphPtr, VectorRef> AscendControlParser::ParsePartia
 
 std::vector<BaseRef> AscendControlParser::GetRealArgs(NotNull<KernelGraphPtr> graph, const VectorRef &args) {
   std::vector<AnfNodePtr> graph_inputs = graph->inputs();
-  auto valid_inputs = graph->valid_inputs();
   size_t real_args_size = 0;
   std::vector<BaseRef> real_args = {};
   for (size_t i = 0; i < args.size(); i++) {
@@ -277,19 +276,6 @@ std::vector<BaseRef> AscendControlParser::GetRealArgs(NotNull<KernelGraphPtr> gr
       real_args_size += 1;
       real_args.push_back(args[i]);
     }
-  }
-  if (graph_inputs.size() != valid_inputs.size()) {
-    MS_LOG(EXCEPTION) << "graph_inputs.size(): " << graph_inputs.size()
-                      << ", valid_inputs.size(): " << valid_inputs.size() << " not equal";
-  }
-  if (real_args_size != graph_inputs.size()) {
-    for (size_t j = 0; j < valid_inputs.size(); j++) {
-      if (valid_inputs[j]) {
-        MS_LOG(INFO) << "index: " << j << ", nodes: " << graph_inputs[j]->DebugString();
-      }
-    }
-    MS_LOG(WARNING) << "real_args_size: " << real_args_size << ", graph_inputs.size(): " << graph_inputs.size()
-                    << " not equal";
   }
   return real_args;
 }
