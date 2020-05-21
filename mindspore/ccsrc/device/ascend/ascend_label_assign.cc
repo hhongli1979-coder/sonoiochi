@@ -108,6 +108,7 @@ static void AssignLabelForGotoSwitch(NotNull<std::shared_ptr<session::KernelGrap
     std::string node_name = AnfAlgo::GetCNodeName(node);
     if (node_name == kLabelGotoOpName) {
       UpdateLabelGoto(NOT_NULL(cnode));
+      cnode->set_abstract(nullptr);
     }
 
     if (node_name == kLabelSwitchOpName) {
