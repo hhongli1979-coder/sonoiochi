@@ -58,7 +58,13 @@ NotNull<CNodePtr> AscendControlParser::ProcessKernelGraph(NotNull<KernelGraphPtr
   }
   // 4. insert first_label
   auto start_label = kg->NewCNode({std::make_shared<ValueNode>(std::make_shared<Primitive>(kLabelSetOpName))});
-  InsertControlDependToGraph(kg, NOT_NULL(start_label), NOT_NULL(nodes[0]));
+  for (auto node : nodes) {
+    if (!IsPrimitiveCNode(node, prim::kPrimPartial)) {
+      InsertControlDependToGraph(kg, NOT_NULL(start_label), NOT_NULL(node));
+      break;
+    }
+  }
+
   kg->set_start_label(start_label);
   // 5. traverse
   for (size_t i = 0; i < nodes.size(); ++i) {
