@@ -218,6 +218,6 @@ more details.
 
 The release notes, see our [RELEASE](RELEASE.md).
 
-## License
+## License 
 
 [Apache License 2.0](LICENSE)
