@@ -18,7 +18,7 @@ network config setting, will be used in train.py and eval.py
 from easydict import EasyDict as ed
 
 config = ed({
-    "class_num": 4,
+    "class_num": 10,
     "batch_size": 32,
     "loss_scale": 1024,
     "momentum": 0.9,

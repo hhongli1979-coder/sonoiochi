@@ -42,9 +42,7 @@ args_opt = parser.parse_args()
 device_id = int(os.getenv('DEVICE_ID'))
 
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=True)
-context.set_context(enable_task_sink=True, device_id=device_id)
-context.set_context(enable_loop_sink=True)
-context.set_context(enable_mem_reuse=True)
+context.set_context(device_id=device_id)
 
 if __name__ == '__main__':
     if not args_opt.do_eval and args_opt.run_distribute:
@@ -56,6 +54,7 @@ if __name__ == '__main__':
     epoch_size = config.epoch_size
     net = resnet50(class_num=config.class_num)
     loss = SoftmaxCrossEntropyWithLogits(sparse=True, reduction='mean')
+
 
     if args_opt.do_train:
         dataset = create_dataset(dataset_path=args_opt.dataset_path, do_train=True,

@@ -36,7 +36,7 @@ then
 exit 1
 fi 
 
-# ulimit -u unlimited
+ulimit -u unlimited
 export DEVICE_NUM=1
 export DEVICE_ID=0
 export RANK_ID=0
