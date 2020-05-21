@@ -509,10 +509,12 @@ static bool IsWhiteList(const std::string &name) {
 KernelSelectStatus SelectKernelInfo(const CNodePtr &kernel_node) {
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list;
   MS_EXCEPTION_IF_NULL(kernel_node);
+  /*
   if (IsWhiteList(AnfAlgo::GetCNodeName(kernel_node))) {
     MS_LOG(INFO) << "Node " << kernel_node->DebugString() << " no need to select";
     return KernelSelectStatus::kStatusAllMatched;
   }
+   */
   kernel::KernelQuery(kernel_node, &kernel_info_list);
   auto select_status = SetMatchedKernelInfo(kernel_node, kernel_info_list);
   // If aicore not find valid kernel info reloading aicpu kernel info list to find it
