@@ -35,6 +35,8 @@ using mindspore::device::GpuBufferMgr;
 
 namespace mindspore {
 namespace dataset {
+class Profile;
+
 class DeviceQueueOp : public PipelineOp {
  public:
   static const uint32_t INVALID_HANDLE = 0xffffffffUL;

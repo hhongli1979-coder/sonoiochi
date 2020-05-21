@@ -19,6 +19,7 @@
 #include "dataset/engine/datasetops/dataset_op.h"
 #include "dataset/engine/datasetops/shuffle_op.h"
 #include "dataset/util/task_manager.h"
+#include "dataset/util/profiling.h"
 
 #include "dataset/engine/opt/util/printer_pass.h"
 
@@ -32,7 +33,12 @@ ExecutionTree::ExecutionTree() : id_count_(0) {
 }
 
 // Destructor
-ExecutionTree::~ExecutionTree() { (void)tg_->ServiceStop(); }
+ExecutionTree::~ExecutionTree() { 
+  (void)tg_->ServiceStop();
+  // We save profile data in order to not effect
+  // the pipeline performance.
+  (void)ProfilingManager::GetInstance().SaveProfilingData();  
+}
 
 // Associates a DatasetOp with this tree. This assigns a valid node id to the operator and
 // provides it with a link to the tree. A node cannot form any relationships (parent/child) with
