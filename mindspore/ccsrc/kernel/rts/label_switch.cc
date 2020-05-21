@@ -68,10 +68,29 @@ std::vector<TaskInfoPtr> LabelSwitchKernel::GenTask(const std::vector<AddressPtr
   //  std::shared_ptr<LabelSwitchTaskInfo> task_info_ptr =
   //    std::make_shared<LabelSwitchTaskInfo>(stream_id, label_size_, &label_list_, cond_);
   // need updata ge task info define
-  std::shared_ptr<LabelSwitchTaskInfo> task_info_ptr = std::make_shared<LabelSwitchTaskInfo>(stream_id, label_size_);
+  std::shared_ptr<LabelSwitchTaskInfo> task_info_ptr =
+    std::make_shared<LabelSwitchTaskInfo>(stream_id, label_size_, label_list_, cond_);
   MS_EXCEPTION_IF_NULL(task_info_ptr);
   task_info_list.emplace_back(task_info_ptr);
   return task_info_list;
+}
+
+std::vector<std::shared_ptr<kernel::KernelBuildInfo>> LabelSwitchDesc::GetKernelInfo() {
+  std::vector<std::shared_ptr<kernel::KernelBuildInfo>> label_switch_build_info{};
+  auto builder = KernelBuildInfo::KernelBuildInfoBuilder();
+  vector<string> input_format{kOpFormat_DEFAULT};
+  vector<TypeId> input_type{kNumberTypeUInt32};
+  vector<string> output_format{kOpFormat_DEFAULT};
+  vector<TypeId> output_type{kNumberTypeUInt32};
+  builder.SetInputsFormat(input_format);
+  builder.SetInputsDeviceType(input_type);
+  builder.SetOutputsFormat(output_format);
+  builder.SetOutputsDeviceType(output_type);
+  builder.SetProcessor(AICORE);
+  builder.SetKernelType(RT_KERNEL);
+  builder.SetFusionType(OPAQUE);
+  label_switch_build_info.emplace_back(builder.Build());
+  return label_switch_build_info;
 }
 }  // namespace kernel
 }  // namespace mindspore
