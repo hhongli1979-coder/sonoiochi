@@ -152,7 +152,7 @@ void AscendControlParser::RecurseCall(NotNull<KernelGraphPtr> kg, NotNull<CNodeP
   auto back_label = kg->NewCNode({std::make_shared<ValueNode>(std::make_shared<Primitive>(kLabelSetOpName))});
   // 3 add depend relationship
   InsertControlDependToGraph(kg, cur_node, NOT_NULL(back_label));
-  if (next_node != nullptr) {
+  if (next_node != nullptr && next_node != kg->get_return()) {
     InsertControlDependToGraph(kg, NOT_NULL(back_label), NOT_NULL(next_node));
   }
   auto call_kg = GetValueNode<KernelGraphPtr>(origin_inputs[kCNodeFunc]);
