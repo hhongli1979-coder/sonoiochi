@@ -280,6 +280,27 @@ def get_bprop_gather_v2(self):
         params_grad = transpose(params_grad, perm_2)
         return params_grad, zeros_like(indices), zeros_like(axis)
 
+    def bprop_sparse(x, indices, axis, out, dout):
+        if axis == 0:
+            return (indices, dout), zeros_like(indices), zeros_like(axis)
+        if F.rank(dout) == 0:
+            dout = P.ExpandDims()(dout, -1)
+        if F.rank(indices) == 0:
+            indices = P.ExpandDims()(indices, -1)
+        x_shp = shape_op(x)
+        out_shp = shape_op(dout)
+        ind_shp = shape_op(indices)
+        # Example: out_shape:(3,2,3) axis 1 -> (1,0,2)
+        perm_1 = _generate_shape_index(out_shp, ind_shp, axis)
+        values_transpose = transpose(dout, perm_1)
+        params_grad = unsorted_segment_sum(values_transpose, indices, shape_op(x)[axis])
+        # Example: out_shape:(3,2,3) axis 2 -> (1,2,0)
+        perm_2 = _generate_inverse_index(x_shp, axis)
+        params_grad = transpose(params_grad, perm_2)
+        return params_grad, zeros_like(indices), zeros_like(axis)
+
+    if context.get_context('sparse_grad') == True:
+        return bprop_sparse
     return bprop
 
 
