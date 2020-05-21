@@ -17,12 +17,14 @@ import numpy as np
 import pytest
 
 import mindspore.nn as nn
-from mindspore import Tensor, Parameter
+from mindspore import Tensor, Parameter, context
 from mindspore.common.api import _executor
-from mindspore.nn import TrainOneStepCell, WithLossCell
+from mindspore.nn import TrainOneStepCell, WithLossCell, L1Loss
 from mindspore.nn.optim import AdamWeightDecay, AdamWeightDecayDynamicLR
 from mindspore.ops import operations as P
 
+def setup_module(module):
+    context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
 
 class Net(nn.Cell):
     """ Net definition """
@@ -108,3 +110,25 @@ def test_adam_mindspore_flatten():
     net = nn.Flatten()
     with pytest.raises(ValueError, match=r"Optimizer got an empty parameter list"):
         AdamWeightDecay(net.get_parameters())
+
+def test_AdamWeightDecayDynamicLRWithTupleGrad():
+    """ test_AdamWeightDecayDynamicLRWithTupleGrad """
+    class NetWithSparseGatherV2(nn.Cell):
+        def __init__(self):
+            super(NetWithSparseGatherV2, self).__init__()
+            self.weight = Parameter(Tensor(np.ones([3, 1, 2]).astype(np.float32)), name="weight")
+            self.gatherv2 = P.GatherV2()
+            self.axis = 0
+        def construct(self, indices):
+            return self.gatherv2(self.weight, indices, self.axis)
+
+    inputs = Tensor(np.array([0, 1]).astype(np.int32))
+    label = Tensor(np.zeros([2, 1, 2]).astype(np.float32))
+    net = NetWithSparseGatherV2()
+    net.set_train()
+    loss = nn.L1Loss()
+    optimizer = AdamWeightDecay(net.trainable_params())
+
+    net_with_loss = WithLossCell(net, loss)
+    train_network = TrainOneStepCell(net_with_loss, optimizer)
+    _executor.compile(train_network, inputs, label)
