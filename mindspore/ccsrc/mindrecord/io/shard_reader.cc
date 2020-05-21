@@ -45,6 +45,7 @@ ShardReader::ShardReader() {
   row_id_ = 0;
   num_blocks_ = 0;
   block_reader_ = false;
+  mind_page_ = false;
 }
 
 std::pair<MSRStatus, std::vector<std::string>> ShardReader::GetMeta(const std::string &file_path, json &meta_data) {
@@ -133,6 +134,7 @@ MSRStatus ShardReader::Init(const std::vector<std::string> &file_paths, bool loa
   shard_header_ = std::make_shared<ShardHeader>(sh);
   header_size_ = shard_header_->GetHeaderSize();
   page_size_ = shard_header_->GetPageSize();
+  shard_column_ = std::make_shared<ShardColumn>(ShardColumn(shard_header_));
   num_rows_ = 0;
   auto row_group_summary = ReadRowGroupSummary();
   for (const auto &rg : row_group_summary) {
@@ -225,6 +227,8 @@ void ShardReader::Close() {
 }
 
 std::shared_ptr<ShardHeader> ShardReader::GetShardHeader() const { return shard_header_; }
+
+std::shared_ptr<ShardColumn> ShardReader::get_shard_column() const { return shard_column_; }
 
 int ShardReader::GetShardCount() const { return shard_header_->GetShardCount(); }
 
@@ -486,6 +490,8 @@ int ShardReader::SelectCallback(void *p_data, int num_fields, char **p_fields, c
   records->emplace_back(p_fields, p_fields + num_fields);
   return 0;
 }
+
+void ShardReader::SetMindPageFlag() { mind_page_ = true; }
 
 std::vector<std::vector<uint64_t>> ShardReader::GetImageOffset(int page_id, int shard_id,
                                                                const std::pair<std::string, std::string> &criteria) {
@@ -1059,34 +1065,45 @@ MSRStatus ShardReader::CreateTasks(const std::vector<std::tuple<int, int, int, u
   return SUCCESS;
 }
 
-std::vector<uint8_t> ShardReader::ExtractBlobFieldBySelectColumns(
-  std::vector<uint8_t> &blob_fields_bytes, std::vector<uint32_t> &ordered_selected_columns_index) {
-  std::vector<uint8_t> exactly_blob_fields_bytes;
+std::vector<uint8_t> ShardReader::ExtractBlobFieldBySelectColumns(const std::vector<uint8_t> &blob_fields_bytes) {
+  std::vector<uint8_t> dst_blob;
 
-  auto uint64_from_bytes = [&](int64_t pos) {
-    uint64_t result = 0;
-    for (uint64_t n = 0; n < kInt64Len; n++) {
-      result = (result << 8) + blob_fields_bytes[pos + n];
-    }
-    return result;
-  };
+  // extract the exactly blob bytes by selected columns
+  auto blob_fields = GetBlobFields();
+  auto selected_blob_fields = selected_columns_.size() != 0 ? selected_columns_ : blob_fields.second;
 
-  // get the exactly blob fields
-  uint32_t current_index = 0;
-  uint64_t current_offset = 0;
-  uint64_t data_len = uint64_from_bytes(current_offset);
-  while (current_offset < blob_fields_bytes.size()) {
-    if (std::any_of(ordered_selected_columns_index.begin(), ordered_selected_columns_index.end(),
-                    [&current_index](uint32_t &index) { return index == current_index; })) {
-      exactly_blob_fields_bytes.insert(exactly_blob_fields_bytes.end(), blob_fields_bytes.begin() + current_offset,
-                                       blob_fields_bytes.begin() + current_offset + kInt64Len + data_len);
+  for (const auto &blob_field : blob_fields.second) {
+    if (!std::any_of(selected_blob_fields.begin(), selected_blob_fields.end(),
+                     [&blob_field](std::string &field) { return field.compare(blob_field) == 0; })) {
+      continue;
     }
-    current_index++;
-    current_offset += kInt64Len + data_len;
-    data_len = uint64_from_bytes(current_offset);
+
+    // Initialize column parameters
+    const unsigned char *data = nullptr;
+    std::unique_ptr<unsigned char[]> data_ptr;
+    uint64_t n_bytes = 0;
+    ColumnDataType column_data_type = mindrecord::ColumnNoDataType;
+    uint64_t column_data_type_size = 1;
+    std::vector<int64_t> column_shape;
+
+    auto has_column = shard_column_->GetColumnValueByName(blob_field, blob_fields_bytes, {}, &data, &data_ptr, &n_bytes,
+                                                          &column_data_type, &column_data_type_size, &column_shape);
+    if (has_column == FAILED) {
+      MS_LOG(ERROR) << "Read column failed";
+      return dst_blob;
+    }
+    std::vector<uint8_t> bytes(data, data + n_bytes);
+    if (blob_fields.second.size() == 1) {
+      return bytes;
+    }
+    // Get new column size
+    auto new_blob_size = shard_column_->UIntToBytesBig(n_bytes, kInt64Type);
+    // Append new colmn size
+    dst_blob.insert(dst_blob.end(), new_blob_size.begin(), new_blob_size.end());
+    // Append new colmn data
+    dst_blob.insert(dst_blob.end(), bytes.begin(), bytes.end());
   }
-
-  return exactly_blob_fields_bytes;
+  return dst_blob;
 }
 
 TASK_RETURN_CONTENT ShardReader::ConsumerOneTask(int task_id, uint32_t consumer_id) {
@@ -1126,40 +1143,14 @@ TASK_RETURN_CONTENT ShardReader::ConsumerOneTask(int task_id, uint32_t consumer_
     return std::make_pair(FAILED, std::vector<std::tuple<std::vector<uint8_t>, json>>());
   }
 
-  // extract the exactly blob bytes by selected columns
-  std::vector<uint8_t> images_with_exact_columns;
-  if (selected_columns_.size() == 0) {
-    images_with_exact_columns = images;
-  } else {
-    auto blob_fields = GetBlobFields();
-
-    std::vector<uint32_t> ordered_selected_columns_index;
-    uint32_t index = 0;
-    for (auto &blob_field : blob_fields.second) {
-      for (auto &field : selected_columns_) {
-        if (field.compare(blob_field) == 0) {
-          ordered_selected_columns_index.push_back(index);
-          break;
-        }
-      }
-      index++;
-    }
-
-    if (ordered_selected_columns_index.size() != 0) {
-      // extract the images
-      if (blob_fields.second.size() == 1) {
-        if (ordered_selected_columns_index.size() == 1) {
-          images_with_exact_columns = images;
-        }
-      } else {
-        images_with_exact_columns = ExtractBlobFieldBySelectColumns(images, ordered_selected_columns_index);
-      }
-    }
-  }
-
   // Deliver batch data to output map
   std::vector<std::tuple<std::vector<uint8_t>, json>> batch;
-  batch.emplace_back(std::move(images_with_exact_columns), std::move(std::get<2>(task)));
+  if (mind_page_) {
+    auto images_with_exact_columns = ExtractBlobFieldBySelectColumns(images);
+    batch.emplace_back(std::move(images_with_exact_columns), std::move(std::get<2>(task)));
+  } else {
+    batch.emplace_back(std::move(images), std::move(std::get<2>(task)));
+  }
   return std::make_pair(SUCCESS, std::move(batch));
 }
 
