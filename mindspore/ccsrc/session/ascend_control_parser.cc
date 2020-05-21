@@ -129,10 +129,9 @@ void AscendControlParser::LinkParentGraph(NotNull<KernelGraphPtr> kg, const CNod
     origin_return->set_inputs({origin_return->input(0), make_tuple});
   } else {
     // else replace return with label_goto
-    origin_return->set_inputs({std::make_shared<ValueNode>(prim::kPrimLabelGoto), last_label});
-    auto new_return = kg->NewCNode(origin_return_inputs);
-    kg->set_return(new_return);
-    InsertControlDependToGraph(kg, NOT_NULL(origin_return), NOT_NULL(new_return));
+    auto label_goto =
+      kg->NewCNode({std::make_shared<ValueNode>(std::make_shared<Primitive>(kLabelGotoOpName)), last_label});
+    InsertControlDependToGraph(kg, NOT_NULL(label_goto), NOT_NULL(origin_return));
   }
 }
 
@@ -142,7 +141,7 @@ void AscendControlParser::RecurseCall(NotNull<KernelGraphPtr> kg, NotNull<CNodeP
 
   // 1 get kernel graph
   auto origin_inputs = cur_node->inputs();
-  std::vector<AnfNodePtr> new_inputs = {std::make_shared<ValueNode>(prim::kPrimLabelGoto)};
+  std::vector<AnfNodePtr> new_inputs = {std::make_shared<ValueNode>(std::make_shared<Primitive>(kLabelGotoOpName))};
   auto call_args = GetCallArgs(origin_inputs.begin() + 1, origin_inputs.end());
   if (!IsValueNode<KernelGraph>(origin_inputs[kCNodeFunc])) {
     MS_LOG(WARNING) << "Node " << cur_node->DebugString(10) << " index " << kCNodeFunc << " is not a ValueNode";
