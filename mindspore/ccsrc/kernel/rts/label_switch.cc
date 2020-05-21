@@ -79,13 +79,9 @@ std::vector<std::shared_ptr<kernel::KernelBuildInfo>> LabelSwitchDesc::GetKernel
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> label_switch_build_info{};
   auto builder = KernelBuildInfo::KernelBuildInfoBuilder();
   vector<string> input_format{kOpFormat_DEFAULT};
-  vector<TypeId> input_type{kNumberTypeUInt32};
-  vector<string> output_format{kOpFormat_DEFAULT};
-  vector<TypeId> output_type{kNumberTypeUInt32};
+  vector<TypeId> input_type{kNumberTypeUInt32, kNumberTypeBool};
   builder.SetInputsFormat(input_format);
   builder.SetInputsDeviceType(input_type);
-  builder.SetOutputsFormat(output_format);
-  builder.SetOutputsDeviceType(output_type);
   builder.SetProcessor(AICORE);
   builder.SetKernelType(RT_KERNEL);
   builder.SetFusionType(OPAQUE);
