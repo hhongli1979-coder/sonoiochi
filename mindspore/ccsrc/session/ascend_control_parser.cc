@@ -131,7 +131,7 @@ void AscendControlParser::LinkParentGraph(NotNull<KernelGraphPtr> kg, const CNod
     // else replace return with label_goto
     auto label_goto =
       kg->NewCNode({std::make_shared<ValueNode>(std::make_shared<Primitive>(kLabelGotoOpName)), last_label});
-    InsertControlDependToGraph(kg, NOT_NULL(label_goto), NOT_NULL(origin_return));
+    InsertDependToGraph(kg, NOT_NULL(label_goto));
   }
 }
 
