@@ -924,7 +924,7 @@ KernelSelectStatus SelectKernelInfo(const CNodePtr &kernel_node, KernelType kern
     // TODO(WangChengke): we should make this status work for composite ops.
     return kStatusAllMatched;
   }
-  kernel::KernelQuery(kernel_node, &kernel_info_list);
+  kernel::KernelQuery(kernel_node, &kernel_info_list, kernel_type);
   auto select_status = SetMatchedKernelInfo(kernel_node, kernel_info_list);
   // If aicore not find valid kernel info reloading aicpu kernel info list to find it
   if (select_status == kNoMatched) {
