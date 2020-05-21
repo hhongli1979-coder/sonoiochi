@@ -62,6 +62,23 @@ AbstractBasePtr InferImplEnvGetItem(const AnalysisEnginePtr &, const PrimitivePt
   if (type->type_id() != kObjectTypeSymbolicKeyType) {
     MS_LOG(EXCEPTION) << "EnvGetItem evaluator args[1] should be a SymbolicKeyInstance but: " << key->ToString();
   }
+
+  if (key->sparse_grad()) {
+    MS_LOG(DEBUG) << "EnvGetItem is sparse_grad " << key->ToString();
+    AbstractBasePtrList sparse_list;
+    auto indices_ele = std::make_shared<AbstractScalar>(kAnyValue, kInt32);
+    auto indices_shp = {2};
+    auto indices = std::make_shared<AbstractTensor>(indices_ele, std::make_shared<Shape>(indices_shp));
+    sparse_list.push_back(indices);
+
+    auto dout_ele = std::make_shared<AbstractScalar>(kAnyValue, kFloat32);
+    auto dout_shp = {2, 1, 2};
+    auto dout = std::make_shared<AbstractTensor>(dout_ele, std::make_shared<Shape>(dout_shp));
+    sparse_list.push_back(dout);
+    return std::make_shared<AbstractTuple>(sparse_list);
+  }
+
+  MS_LOG(DEBUG) << "EnvGetItem is not sparse_grad " << key->ToString();
   if (!key->GetValueTrack()->isa<SymbolicKeyInstance>()) {
     return dflt;
   }
@@ -91,7 +108,6 @@ AbstractBasePtr InferImplEnvSetItem(const AnalysisEnginePtr &, const PrimitivePt
   }
   auto expected = key_value_track->abstract();
   MS_EXCEPTION_IF_NULL(expected);
-  (void)expected->Join(value);
   return std::make_shared<AbstractScalar>(kAnyValue, std::make_shared<EnvType>());
 }
 
@@ -126,7 +142,9 @@ AbstractBasePtr InferImplMakeRef(const AnalysisEnginePtr &, const PrimitivePtr &
   if (type->type_id() != kObjectTypeRefKey) {
     MS_LOG(EXCEPTION) << "First input of make_ref should be a RefKey but a " << type->ToString();
   }
-  return std::make_shared<AbstractRef>(args_spec_list[0], args_spec_list[1], args_spec_list[2]);
+  auto ret =  std::make_shared<AbstractRef>(args_spec_list[0], args_spec_list[1], args_spec_list[2]);
+  ret->set_sparse_grad(args_spec_list[2]->sparse_grad());
+  return ret;
 }
 
 AbstractBasePtr InferImplGetRefKey(const AnalysisEnginePtr &, const PrimitivePtr &,
