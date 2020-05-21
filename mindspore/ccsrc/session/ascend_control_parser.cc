@@ -57,7 +57,7 @@ NotNull<CNodePtr> AscendControlParser::ProcessKernelGraph(NotNull<KernelGraphPtr
     MS_LOG(EXCEPTION) << "KernelGraph " << kg->ToString() << " has no cnodes!";
   }
   // 4. insert first_label
-  auto start_label = kg->NewCNode({std::make_shared<ValueNode>(prim::kPrimLabelSet)});
+  auto start_label = kg->NewCNode({std::make_shared<ValueNode>(std::make_shared<Primitive>(kLabelSetOpName))});
   InsertControlDependToGraph(kg, NOT_NULL(start_label), NOT_NULL(nodes[0]));
   kg->set_start_label(start_label);
   // 5. traverse
@@ -149,7 +149,7 @@ void AscendControlParser::RecurseCall(NotNull<KernelGraphPtr> kg, NotNull<CNodeP
     return;
   }
   // 2 return label
-  auto back_label = kg->NewCNode({std::make_shared<ValueNode>(prim::kPrimLabelSet)});
+  auto back_label = kg->NewCNode({std::make_shared<ValueNode>(std::make_shared<Primitive>(kLabelSetOpName))});
   // 3 add depend relationship
   InsertControlDependToGraph(kg, cur_node, NOT_NULL(back_label));
   if (next_node != nullptr) {
@@ -178,8 +178,8 @@ void AscendControlParser::RecurseSwitch(NotNull<KernelGraphPtr> kg, NotNull<CNod
   auto back_label = kg->NewCNode({std::make_shared<ValueNode>(prim::kPrimLabelSet)});
   // 2 recurse sub graph
   auto origin_switch_inputs = cur_node->inputs();
-  std::vector<AnfNodePtr> new_switch_inputs = {std::make_shared<ValueNode>(prim::kPrimLabelSwitch),
-                                               origin_switch_inputs[kCNodeSwitchCond]};
+  std::vector<AnfNodePtr> new_switch_inputs = {
+    std::make_shared<ValueNode>(std::make_shared<Primitive>(kLabelSetOpName)), origin_switch_inputs[kCNodeSwitchCond]};
   for (size_t i = kCNodeSwitchCond + 1; i < kCNodeSwitchLength; ++i) {
     // 2.1 branch kernel graph and args
     CNodePtr partial;
@@ -214,7 +214,7 @@ void AscendControlParser::RecurseSwitchLayer(NotNull<KernelGraphPtr> kg, NotNull
   }
   auto branch_partial = utils::cast<CNodePtr>(branch_tuple)->inputs();
   // 1 return label
-  auto back_label = kg->NewCNode({std::make_shared<ValueNode>(prim::kPrimLabelSet)});
+  auto back_label = kg->NewCNode({std::make_shared<ValueNode>(std::make_shared<Primitive>(kLabelSetOpName))});
   // 2 recurse sub graph
   auto origin_switch_inputs = cur_node->inputs();
   std::vector<AnfNodePtr> new_switch_inputs = {std::make_shared<ValueNode>(prim::kPrimLabelSwitch),
