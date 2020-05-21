@@ -470,6 +470,12 @@ CNodePtr SessionBasic::CreateNewCNode(const CNodePtr &cnode, KernelGraph *graph)
         MS_LOG(EXCEPTION) << "CNode input[0] must be switch.";
       }
       cnode_inputs.emplace_back(cnode_input);
+
+      if (!cnode_input->isa<CNode>()) {
+        MS_LOG(EXCEPTION) << cnode->DebugString() << " call args is not a CNode";
+      }
+      auto cnode_input_cnode = cnode_input->cast<CNodePtr>();
+      cnode_inputs = {cnode_input_cnode->inputs()};
     } else {
       MS_LOG(EXCEPTION) << "CNode input[0] is CNode:" << attr_input->DebugString()
                         << ", but input[0] has not been created.";
