@@ -23,7 +23,7 @@ import mindspore.common.dtype as mstype
 import os
 import numpy as np
 import mindspore.ops.functional as F
-from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, LossMonitor
+from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, LossMonitor, TimeMonitor
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.c_transforms as C
@@ -33,7 +33,6 @@ from mindspore.parallel._auto_parallel_context import auto_parallel_context
 from mindspore.train.callback import Callback
 from resnet import resnet50
 import random
-import time
 random.seed(1)
 np.random.seed(1)
 ds.config.set_seed(1)
@@ -55,36 +54,7 @@ device_id = int(os.getenv('DEVICE_ID'))
 data_home = args_opt.dataset_path
 
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
-context.set_context(enable_task_sink=True, device_id=device_id)
-context.set_context(enable_loop_sink=True)
-context.set_context(enable_mem_reuse=True)
-context.set_context(enable_ir_fusion=False)
-
-
-class TimeMonitor(Callback):
-    def __init__(self, data_size):
-        super(TimeMonitor, self).__init__()
-        self.data_size = data_size
-        self.step_time_cost = []
-        self.epoch_time_cost = []
-        self.per_step_time = []
-
-    def epoch_begin(self, run_context):
-        self.epoch_time = time.time()
-
-    def epoch_end(self, run_context):
-        epoch_mseconds = (time.time() - self.epoch_time) * 1000
-        per_step_mseconds = epoch_mseconds / self.data_size
-        self.epoch_time_cost.append(epoch_mseconds)
-        self.per_step_time.append(per_step_mseconds)
-        print("epoch time: {0}, per step time: {1}".format(epoch_mseconds, per_step_mseconds))
-
-    def step_begin(self, run_context):
-        self.step_time = time.time()
-
-    def step_end(self, run_context):
-        step_mseconds = (time.time() - self.step_time) * 1000
-        self.step_time_cost.append(step_mseconds)
+context.set_context(device_id=device_id)
 
 
 def create_dataset(repeat_num=1, training=True):

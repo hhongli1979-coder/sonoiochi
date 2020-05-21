@@ -127,9 +127,6 @@ class ModelCallback(Callback):
 def test_bert_tdt():
     """test bert tdt"""
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", reserve_class_name_in_scope=False)
-    context.set_context(enable_task_sink=True)
-    context.set_context(enable_loop_sink=True)
-    context.set_context(enable_mem_reuse=True)
     ds = me_de_train_dataset()
     version = os.getenv('VERSION', 'large')
     batch_size = int(os.getenv('BATCH_SIZE', '16'))
@@ -144,6 +141,7 @@ def test_bert_tdt():
     callback = ModelCallback()
     params = netwithloss.trainable_params()
     for param in params:
+        param.init_data()
         value = param.default_input
         name = param.name
         if isinstance(value, Tensor):
@@ -164,7 +162,7 @@ def test_bert_tdt():
 
     # assertion occurs while the loss value, overflow state or loss_scale value is wrong
     loss_value = np.array(callback.loss_list)
-    expect_loss_value = [12.1918125, 11.966035, 11.972114, 11.982188, 11.974092, 12.610916, 12.17565, 12.840416, 12.40291, 12.621661]
+    expect_loss_value = [12.1918125, 11.966035, 11.972114, 11.982189, 11.973948, 12.610932, 12.17564, 12.840248, 12.40294, 12.621653]
     print("loss value: {}".format(loss_value))
     assert np.allclose(loss_value, expect_loss_value, 0.00001, 0.00001)
     

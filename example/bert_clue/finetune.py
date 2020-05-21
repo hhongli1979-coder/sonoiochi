@@ -58,6 +58,8 @@ def get_dataset(batch_size=1, repeat_count=1, distribute_file=''):
     '''
     get dataset
     '''
+    _ = distribute_file
+
     ds = de.TFRecordDataset([cfg.data_file], cfg.schema_file, columns_list=["input_ids", "input_mask",
                                                                             "segment_ids", "label_ids"])
     type_cast_op = C.TypeCast(mstype.int32)
@@ -81,8 +83,7 @@ def test_train():
     pytest -s finetune.py::test_train
     '''
     devid = int(os.getenv('DEVICE_ID'))
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", device_id=devid,
-                        enable_mem_reuse=True, enable_task_sink=True)
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", device_id=devid)
     #BertCLSTrain for classification
     #BertNERTrain for sequence labeling
     if cfg.task == 'NER':

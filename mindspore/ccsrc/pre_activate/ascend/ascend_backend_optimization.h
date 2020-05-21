@@ -30,6 +30,7 @@ void AscendBackendCompositeOpt(const std::shared_ptr<session::KernelGraph> &kern
 void AscendBackendFuseBasicOpt(const std::shared_ptr<session::KernelGraph> &kernel_graph);
 void AscendBackendAddAtomicClean(const std::shared_ptr<session::KernelGraph> &kernel_graph);
 void AscendBackendIRFusionOptimization(const std::shared_ptr<session::KernelGraph> &kernel_graph);
+void AscendBackendUBFusionOptimization(const std::shared_ptr<session::KernelGraph> &kernel_graph);
 }  // namespace opt
 }  // namespace mindspore
 

@@ -29,7 +29,7 @@
 #include "kernel/akg/cce/akgccekernelbuild.h"
 #include "kernel/aicpu/aicpu_kernel_build.h"
 #include "kernel/hccl/hccl_kernel_build.h"
-#include "kernel/mng/rt_kernel_build.h"
+#include "kernel/rts/rt_kernel_build.h"
 #include "kernel/tbe/tbe_utils.h"
 #include "kernel/common_utils.h"
 #include "operator/ops.h"

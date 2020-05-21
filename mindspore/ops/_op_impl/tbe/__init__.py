@@ -71,6 +71,8 @@ from .bn_training_reduce import _bn_training_reduce_tbe
 from .bn_training_reduce_grad import _bn_training_reduce_grad_tbe
 from .bn_training_update import _bn_training_update_tbe
 from .bn_training_update_grad import _bn_training_update_grad_tbe
+from .bn_infer import _bn_infer_tbe
+from .bn_infer_grad import _bn_infer_grad_tbe
 from .reciprocal import _reciprocal_tbe
 from .strided_slice_d import _strided_slice_d_tbe
 from .strided_slice_grad_d import _strided_slice_grad_d_tbe
@@ -125,6 +127,8 @@ from .layer_norm import _layer_norm_tbe
 from .layer_norm_grad import _layer_norm_grad_tbe
 from .layer_norm_x_backprop import _layer_norm_x_backprop_tbe
 from .l2_loss import _l2_loss_tbe
+from .l2_normalize import _l2_normalize_tbe
+from .l2_normalize_grad import _l2_normalize_grad_tbe
 from .square_sum_v1 import _square_sum_v1_tbe
 from .square_sum_v2 import _square_sum_v2_tbe
 from .confusion_transpose_d import _confusion_transpose_d_tbe
@@ -162,3 +166,8 @@ from .batch_to_space import _batch_to_space_tbe
 from .space_to_batch import _space_to_batch_tbe
 from .floor import _floor_tbe
 from .log1p import _log1p_tbe
+from .resize_bilinear import _resize_bilinear_tbe
+from .resize_bilinear_grad import _resize_bilinear_grad_tbe
+from .flatten import _flatten_tbe
+from .roi_align import _roi_align_tbe
+from .roi_align_grad import _roi_align_grad_tbe

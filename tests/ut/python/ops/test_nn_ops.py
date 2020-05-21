@@ -198,6 +198,18 @@ class ScalarSummaryNet(nn.Cell):
         return out
 
 
+class L2NormalizeNet(nn.Cell):
+    """ L2NormalizeNet definition """
+
+    def __init__(self):
+        super(L2NormalizeNet, self).__init__()
+        self.l2_normalize = P.L2Normalize()
+
+    def construct(self, x):
+        out = self.l2_normalize(x)
+        return out
+
+
 class HistogramSummaryNet(nn.Cell):
     """HistogramSummaryNet definition"""
 
@@ -435,6 +447,17 @@ class UnfoldNetSame(nn.Cell):
         return self.unfold(x)
 
 
+class FlattenNet(nn.Cell):
+    """ FlattenNet definition """
+
+    def __init__(self):
+        super(FlattenNet, self).__init__()
+        self.flatten = P.Flatten()
+
+    def construct(self, x):
+        return self.flatten(x)
+
+
 test_cases = [
     ('SoftMaxGrad', {
         'block': SoftMaxGrad(VirtualNetWithLoss(P.Softmax())),
@@ -449,6 +472,10 @@ test_cases = [
     ('ScalarSummary', {
         'block': ScalarSummaryNet(),
         'desc_inputs': [2.2],
+    }),
+    ('L2Normalize', {
+        'block': L2NormalizeNet(),
+        'desc_inputs': [Tensor(np.array([[1.0, 2, 3], [4.0, 5, 6], [7.0, 8, 9]]), mindspore.float32)],
     }),
     ('HistogramSummary', {
         'block': HistogramSummaryNet(),
@@ -506,6 +533,20 @@ test_cases = [
         'desc_inputs': [Tensor(np.ones([1, 1, 3, 3], np.float32))],
         'desc_bprop': [Tensor(np.ones([1, 4, 2, 2], np.float32))],
         'skip': ['backward']}),
+    ('LogSigmoid', {
+        'block': nn.LogSigmoid(),
+        'desc_inputs': [Tensor(np.array([1, 2, 3, 4]).astype(np.float32))],
+        'desc_bprop': [Tensor(np.array([1, 2, 3, 4]).astype(np.float32))],
+        'skip': ['backward']}),
+    ('ReduceLogSumExp', {
+        'block': nn.ReduceLogSumExp((0, ), False),
+        'desc_inputs': [Tensor(np.array([3, 4, 5, 6]).astype(np.float32))],
+        'desc_bprop': [Tensor(np.array([1, 2, 3, 4]).astype(np.float32))],
+        'skip': ['backward']}),
+    ('FlattenNet', {
+        'block': FlattenNet(),
+        'desc_inputs': [Tensor(np.ones([1, 2, 3, 4], np.float32))],
+    }),
 ]
 
 test_cases_for_verify_exception = [
@@ -604,6 +645,20 @@ test_cases_for_verify_exception = [
             {'exception': TypeError},
         ),
         'desc_inputs': [Tensor(np.random.randn(32, 3, 112, 112).astype(np.float32).transpose(0, 3, 1, 2))],
+    }),
+    ('ReduceLogsumexp_TypeError_1', {
+        'block': (
+            lambda _: nn.ReduceLogSumExp(axis=(0,), keep_dims=2),
+            {'exception': TypeError},
+        ),
+        'desc_inputs': [Tensor(np.array([3, 4, 5, 6]).astype(np.float32))],
+    }),
+    ('ReduceLogsumexp_TypeError_2', {
+        'block': (
+            lambda _: nn.ReduceLogSumExp(axis=1.2, keep_dims=True),
+            {'exception': TypeError},
+        ),
+        'desc_inputs': [Tensor(np.array([3, 4, 5, 6]).astype(np.float32))],
     }),
 ]
 

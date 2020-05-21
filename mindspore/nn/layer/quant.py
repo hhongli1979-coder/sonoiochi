@@ -191,6 +191,8 @@ class Conv2dBatchNormQuant(Cell):
                  stride,
                  pad_mode,
                  padding=0,
+                 dilation=1,
+                 group=1,
                  eps=1e-5,
                  momentum=0.9,
                  weight_init=None,
@@ -198,7 +200,6 @@ class Conv2dBatchNormQuant(Cell):
                  gamma_init=None,
                  mean_init=None,
                  var_init=None,
-                 group=1,
                  quant_delay=0,
                  freeze_bn=100000,
                  fake=True,
@@ -207,6 +208,7 @@ class Conv2dBatchNormQuant(Cell):
                  symmetric=False,
                  narrow_range=False):
         super(Conv2dBatchNormQuant, self).__init__()
+        _ = dilation
         self.stride = stride
         self.conv = P.Conv2D(out_channel=out_channels,
                              kernel_size=kernel_size,
