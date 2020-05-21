@@ -163,7 +163,7 @@ void AscendControlParser::RecurseCall(NotNull<KernelGraphPtr> kg, NotNull<CNodeP
   new_inputs.push_back(sub_label);
   new_inputs.insert(new_inputs.end(), origin_inputs.begin(), origin_inputs.end());
   cur_node->set_inputs(new_inputs);
-
+  cur_node->set_abstract(nullptr);
   MS_LOG(INFO) << "success process call func " << cur_node->DebugString();
 }
 
@@ -195,6 +195,7 @@ void AscendControlParser::RecurseSwitch(NotNull<KernelGraphPtr> kg, NotNull<CNod
   std::swap(new_switch_inputs[kCNodeSwitchTrue], new_switch_inputs[kCNodeSwitchFalse]);
   new_switch_inputs.insert(new_switch_inputs.end(), origin_switch_inputs.begin(), origin_switch_inputs.end());
   cur_node->set_inputs(new_switch_inputs);
+  cur_node->set_abstract(nullptr);
   MS_LOG(INFO) << "success process switch func " << cur_node->DebugString();
 }
 
@@ -232,6 +233,7 @@ void AscendControlParser::RecurseSwitchLayer(NotNull<KernelGraphPtr> kg, NotNull
   }
   new_switch_inputs.insert(new_switch_inputs.end(), branch_partial.begin(), branch_partial.end());
   cur_node->set_inputs(new_switch_inputs);
+  cur_node->set_abstract(nullptr);
   MS_LOG(INFO) << "success process switch layer " << cur_node->DebugString();
 }
 

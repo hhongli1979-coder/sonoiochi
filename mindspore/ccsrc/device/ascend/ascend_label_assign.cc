@@ -78,7 +78,7 @@ static void AssignLabelToLabelSet(NotNull<std::shared_ptr<session::KernelGraph>>
     auto cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     std::string node_name = AnfAlgo::GetCNodeName(node);
-    if (node_name == kLabelSetOpName) {
+    if (node_name == kLabelSetOpName && !AnfAlgo::HasNodeAttr(kAttrLabelIndex, cnode)) {
       AnfAlgo::SetNodeAttr(kAttrLabelIndex, MakeValue<uint32_t>(*label_id), node);
       MS_LOG(INFO) << "Node " << node->DebugString() << " assign label id " << *label_id;
       ++(*label_id);
