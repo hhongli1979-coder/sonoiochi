@@ -224,6 +224,8 @@ GraphId AscendSession::CompileGraph(NotNull<FuncGraphPtr> func_graph) {
   // hardware optimize
   HardwareOptimizeGraphs(graph);
    */
+  // assign label
+  AssignLabel(NOT_NULL(graph));
   if (!graph->executable()) {
     return graph->graph_id();
   }
@@ -237,8 +239,6 @@ GraphId AscendSession::CompileGraph(NotNull<FuncGraphPtr> func_graph) {
   }
   // merge child graph
   // MergeGraphExecOrder();
-  // assign label
-  AssignLabel(NOT_NULL(graph));
   // adjust kernel
   AdjustKernel(graph);
   // root graph valiate,include genearte execute order and so on

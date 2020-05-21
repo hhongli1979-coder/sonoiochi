@@ -62,27 +62,69 @@ static void UpdateLabelSwitch(NotNull<CNodePtr> node) {
   node->set_inputs({node->input(0), node->input(1)});
 }
 
-void AscendLabelAssign::AssignLabel(NotNull<std::shared_ptr<session::KernelGraph>> graph) {
-  auto cnode_list = graph->execution_order();
-  // 1 assign label id to label_set
-  uint32_t cur_label_id = 0;
-  for (auto &node : cnode_list) {
-    if (AnfAlgo::GetCNodeName(node) == kLabelSetOpName) {
-      AnfAlgo::SetNodeAttr(kAttrLabelIndex, MakeValue<uint32_t>(cur_label_id), node);
-      MS_LOG(INFO) << "Node " << node->DebugString() << " assign label id " << cur_label_id;
-      ++cur_label_id;
-    }
+static void AssignLabelToLabelSet(NotNull<std::shared_ptr<session::KernelGraph>> graph, NotNull<uint32_t *> label_id,
+                                  NotNull<std::set<std::shared_ptr<session::KernelGraph>> *> memo) {
+  if (memo->find(graph.get()) != memo->end()) {
+    return;
   }
-  // 2 update label_switch / label_goto
-  for (auto &node : cnode_list) {
-    if (AnfAlgo::GetCNodeName(node) == kLabelGotoOpName) {
-      UpdateLabelGoto(NOT_NULL(node));
+
+  MS_LOG(INFO) << "Assign label for " << graph->ToString();
+  auto nodes = TopoSort(graph->get_return());
+  for (auto &node : nodes) {
+    if (!node->isa<CNode>()) {
+      continue;
     }
 
-    if (AnfAlgo::GetCNodeName(node) == kLabelSwitchOpName) {
-      UpdateLabelSwitch(NOT_NULL(node));
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    std::string node_name = AnfAlgo::GetCNodeName(node);
+    if (node_name == kLabelSetOpName) {
+      AnfAlgo::SetNodeAttr(kAttrLabelIndex, MakeValue<uint32_t>(*label_id), node);
+      MS_LOG(INFO) << "Node " << node->DebugString() << " assign label id " << *label_id;
+      ++(*label_id);
     }
   }
+
+  for (auto &cg : graph->child_graph_order()) {
+    AssignLabelToLabelSet(NOT_NULL(cg), label_id, memo);
+  }
+}
+
+static void AssignLabelForGotoSwitch(NotNull<std::shared_ptr<session::KernelGraph>> graph,
+                                     NotNull<std::set<std::shared_ptr<session::KernelGraph>> *> memo) {
+  if (memo->find(graph.get()) != memo->end()) {
+    return;
+  }
+
+  MS_LOG(INFO) << "Process label goto/switch for " << graph->ToString();
+  auto nodes = TopoSort(graph->get_return());
+  for (auto &node : nodes) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    std::string node_name = AnfAlgo::GetCNodeName(node);
+    if (node_name == kLabelGotoOpName) {
+      UpdateLabelGoto(NOT_NULL(cnode));
+    }
+
+    if (node_name == kLabelSwitchOpName) {
+      UpdateLabelSwitch(NOT_NULL(cnode));
+    }
+  }
+  for (auto &cg : graph->child_graph_order()) {
+    AssignLabelForGotoSwitch(NOT_NULL(cg), memo);
+  }
+}
+
+void AscendLabelAssign::AssignLabel(NotNull<std::shared_ptr<session::KernelGraph>> graph) {
+  std::set<std::shared_ptr<session::KernelGraph>> memo;
+  uint32_t label_id = 0;
+  AssignLabelToLabelSet(graph, NOT_NULL(&label_id), NOT_NULL(&memo));
+  memo.clear();
+  AssignLabelForGotoSwitch(graph, NOT_NULL(&memo));
 }
 
 }  // namespace ascend
