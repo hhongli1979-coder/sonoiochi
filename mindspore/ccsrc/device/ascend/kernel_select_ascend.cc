@@ -500,12 +500,12 @@ KernelSelectStatus SetMatchedKernelInfo(const CNodePtr &kernel_node,
   SetTensorDeviceInfo(*selected_kernel_info, kernel_node);
   return select_status;
 }
-
+/*
 static bool IsWhiteList(const std::string &name) {
   static const std::set<std::string> white_list = {kLabelSetOpName, kLabelGotoOpName};
   return white_list.find(name) != white_list.end();
 }
-
+*/
 KernelSelectStatus SelectKernelInfo(const CNodePtr &kernel_node) {
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list;
   MS_EXCEPTION_IF_NULL(kernel_node);
