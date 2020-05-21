@@ -18,7 +18,7 @@
 #define MINDSPORE_CCSRC_KERNEL_ARMCPU_FP32_WINOGRAD_UTILS_H_
 
 namespace mindspore::kernel {
-using GetMatrixTunc = void (*)(float *matrix_data);
+using InputTransformUnitFunc = void (*)(const float *src_data, float *dst_data, int src_step, int dst_step);
 
 struct Matrix {
   void *data;
@@ -584,6 +584,22 @@ inline void ChooseMatrixG(Matrix *matrix_g, Matrix *matrix_gt) {
     MatrixGT7x8(matrix_gt_data);
   } else {
     MS_EXCEPTION(ValueError) << "Unsupported input unit or kernel unit.";
+  }
+}
+
+inline void InputTransform4x4Unit(const float *src_data, float *dst_data, int src_step, int dst_step) {
+
+}
+
+inline void InputTransform8x8Unit(const float *src_data, float *dst_data, int src_step, int dst_step) {}
+
+InputTransformUnitFunc GetInputTransFunc(int input_unit) {
+  if (input_unit == 4) {
+    return InputTransform4x4Unit;
+  } else if (input_unit == 8) {
+    return InputTransform8x8Unit;
+  } else {
+    MS_EXCEPTION(ValueError) << "Only support 4 or 8 for input unit.";
   }
 }
 }  // namespace mindspore::kernel

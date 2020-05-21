@@ -17,4 +17,14 @@
 #include "kernel/cpu/arm/common/convolution_base.h"
 
 namespace mindspore::kernel {
+Packed::~Packed() {
+  if (data_ != nullptr) {
+    free(data_);
+    data_ = nullptr;
+  }
+  delete [] shape_;
+  shape_ = nullptr;
+  delete [] stride_;
+  stride_ = nullptr;
+}
 }  // namespace mindspore::kernel
