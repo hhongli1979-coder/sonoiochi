@@ -31,16 +31,19 @@
 #include "tools/common/func_utils.h"
 #include "tools/common/utils.h"
 #include "schema/inner/ms_generated.h"
-#include "session/cpu_session.h"
+#include "ir/meta_tensor.h"
+#include "include/session.h"
 
 namespace mindspore {
 namespace minnie {
-enum InDataType { kImage = 0, kBinary = 1 };
+#define MSMINNIE_API __attribute__((visibility("default")))
+
+enum MSMINNIE_API InDataType { kImage = 0, kBinary = 1 };
 
 constexpr float relativeTolerance = 0.01;
 constexpr float absoluteTolerance = 0.01;
 
-struct CheckTensor {
+struct MSMINNIE_API CheckTensor {
   CheckTensor(std::vector<size_t> &shape, std::vector<float> &data) {
     this->shape = shape;
     this->data = data;
@@ -49,7 +52,7 @@ struct CheckTensor {
   std::vector<float> data;
 };
 
-class BenchmarkFlags : public virtual FlagParser {
+class MSMINNIE_API BenchmarkFlags : public virtual FlagParser {
  public:
   BenchmarkFlags() {
     // common
@@ -100,15 +103,15 @@ class BenchmarkFlags : public virtual FlagParser {
   std::string device;
 };
 
-class Benchmark {
+class MSMINNIE_API Benchmark {
  public:
   explicit Benchmark(BenchmarkFlags *flags) : _flags(flags) {}
 
   virtual ~Benchmark() = default;
 
   int Init();
-//  int RunBenchmark(DeviceType type = DT_CPU);
-  int RunNPUBenchmark();
+  int RunBenchmark(const std::string& deviceType = "NPU");
+//  int RunNPUBenchmark();
 
  private:
   // call GenerateInputData or ReadInputFile to init inputTensors
@@ -123,7 +126,7 @@ class Benchmark {
 
   int ReadCalibData();
 
-  int CompareOutput(const std::map<std::string, std::vector<Tensor *>> &msOutputs);
+  int CompareOutput(const std::map<std::string, std::vector<tensor::TensorPtr *>> &msOutputs);
 
   float CompareData(std::string &nodeName, std::vector<int64_t> msShape, float *msTensorData);
 
@@ -133,7 +136,7 @@ class Benchmark {
 
  private:
   BenchmarkFlags *_flags;
-  std::shared_ptr<mindspore::session::CPUSession> session;
+  std::shared_ptr<mindspore::inference::Session> session;
 //  std::vector<Tensor *> msInputs;
   std::vector<tensor::TensorPtr> msInputs;
 //  std::map<std::string, std::vector<Tensor *>> msOutputs;
@@ -141,7 +144,7 @@ class Benchmark {
   bool cleanData = true;
 };
 
-int RunBenchmark(int argc, const char **argv);
+int MSMINNIE_API RunBenchmark(int argc, const char **argv);
 }  // namespace minnie
 }  // namespace mindspore
 #endif  // MINNIE_BENCHMARK_BENCHMARK_H_

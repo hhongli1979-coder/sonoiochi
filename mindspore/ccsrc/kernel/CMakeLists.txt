@@ -23,17 +23,6 @@ if (ENABLE_CPU)
     )
 endif ()
 
-if (ENABLE_ARM)
-#	set(MINNIE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../minnie/common)
-#	include_directories(${MINNIE_DIR})
-	file(GLOB_RECURSE ARMCPU_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-			"cpu/arm/quantization/quantize.h"
-			"cpu/arm/common/*.cc"
-			"cpu/arm/fp32/*.cc"
-			"cpu/arm/fp16/*.cc"
-			"cpu/arm/uint8/*.cc")
-endif ()
-
 if (ENABLE_GPU)
     file(GLOB_RECURSE CUDA_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "gpu/*.cu"
@@ -54,5 +43,4 @@ if (ENABLE_GPU)
 	# add_library(_mindspore_kernel_cuda_obj OBJECT ${CUDA_SRC_LIST})
 endif()
 
-add_library(_mindspore_kernel_obj OBJECT ${KERNEL_SRC_LIST} ${CPU_SRC_LIST} ${GPU_SRC_LIST} ${D_SRC_LIST}
-		${ARMCPU_SRC_LIST})
+add_library(_mindspore_kernel_obj OBJECT ${KERNEL_SRC_LIST} ${CPU_SRC_LIST} ${GPU_SRC_LIST} ${D_SRC_LIST})

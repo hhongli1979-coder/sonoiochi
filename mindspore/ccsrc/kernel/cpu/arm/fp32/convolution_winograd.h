@@ -36,6 +36,8 @@ class ConvolutionWinogradCPUKernel : public CPUKernel {
   std::vector<size_t> weight_shape_;
   std::vector<size_t> bias_shape_;
   std::vector<size_t> output_shape_;
+  // todo
+  int thread_num_{};
 
   ConvParameter *conv_param_{};
 };

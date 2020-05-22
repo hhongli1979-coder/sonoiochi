@@ -30,16 +30,20 @@ class session::SessionBasic;
 class MSPREDICT_API Session {
  public:
   Session() {}
-  int Init(const char *model_buf, size_t size, const std::string &device, uint32_t device_id);
-  int RunGraph(const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs);
-
+  uint32_t CompileGraph(const FuncGraphPtr funcGraphPtr);
+  int RunGraph(uint32_t graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs);
+ int Init(const std::string &device, uint32_t device_id);
  private:
   std::shared_ptr<session::SessionBasic> session_base_;
-  uint32_t graph_id_;
+  std::vector<uint32_t> graph_id_;
 };
 
-std::shared_ptr<Session> MSMINNIE_API CreateSession(const char *model_buf, size_t size, const std::string &device,
-                                                    uint32_t device_id);
+std::shared_ptr<Session> MSMINNIE_API CreateSession(const std::string &device, uint32_t device_id);
+
+
+FuncGraphPtr LoadModel(const char *model_buf, size_t size, const std::string &device);
+
+
 }  // namespace inference
 }  // namespace mindspore
 

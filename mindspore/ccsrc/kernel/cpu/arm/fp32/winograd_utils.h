@@ -17,24 +17,50 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_ARMCPU_FP32_WINOGRAD_UTILS_H_
 #define MINDSPORE_CCSRC_KERNEL_ARMCPU_FP32_WINOGRAD_UTILS_H_
 
+#ifdef MS_USE_NEON
+#include <arm_neon.h>
+#endif
+
 namespace mindspore::kernel {
-using GetMatrixTunc = void (*) (float *matrix_data);
+using InputTransformUnitFunc = void (*)(const float *src_data, float *dst_data, int src_step, int dst_step);
 
 struct Matrix {
-  void *data;
-  int m;
-  int k;
-  bool row_major;
+  void *data_;
+  int m_;
+  int k_;
+  bool row_major_;
 };
 
-inline void SelectUnit(int channel_in, int channel_out, int kernel_h) {}
+struct InputTransFucParam {
+  int input_unit_;
+  int in_channel_block_num_;
+  int in_channel_;
+  int pad_h_;
+  int pad_w_;
+  int input_h_;
+  int input_w_;
+  int output_unit_;
+  int out_cal_num_;
+  int out_w_block_num_;
+  int in_channel_block_size_;
+  int out_z_step_;
+  int compute_unit_size_;
+  int src_per_compute_unit_offset_;
+  int dst_per_compute_unit_offset_;
+};
+
+inline int SelectOutputUnit(int channel_in, int channel_out, int kernel_h) {
+  int output_unit = 1;
+  // todo
+  return output_unit;
+}
 
 inline Matrix *TransformMatrixGenerator(int m, int k) {
   auto matrix = new Matrix;
-  matrix->data = malloc(m * k * sizeof(float));
-  matrix->m = m;
-  matrix->k = k;
-  matrix->row_major = true;
+  matrix->data_ = malloc(m * k * sizeof(float));
+  matrix->m_ = m;
+  matrix->k_ = k;
+  matrix->row_major_ = true;
   return matrix;
 }
 
@@ -243,7 +269,7 @@ inline void MatrixGT4x8(float *matrix_data) {
   matrix_data[31] = 1.0f;
 }
 
-void MatrixG8x5(float *matrix_data) {
+inline void MatrixG8x5(float *matrix_data) {
   matrix_data[0] = 1.0f;
   matrix_data[1] = 0.0f;
   matrix_data[2] = 0.0f;
@@ -286,7 +312,7 @@ void MatrixG8x5(float *matrix_data) {
   matrix_data[39] = 1.0f;
 }
 
-void MatrixGT5x8(float *matrix_data) {
+inline void MatrixGT5x8(float *matrix_data) {
   matrix_data[0] = 1.0f;
   matrix_data[1] = 1.0f;
   matrix_data[2] = 1.0f;
@@ -329,7 +355,7 @@ void MatrixGT5x8(float *matrix_data) {
   matrix_data[39] = 1.0f;
 }
 
-void MatrixG8x6(float *matrix_data) {
+inline void MatrixG8x6(float *matrix_data) {
   matrix_data[0] = 1.0f;
   matrix_data[1] = 0.0f;
   matrix_data[2] = 0.0f;
@@ -380,7 +406,7 @@ void MatrixG8x6(float *matrix_data) {
   matrix_data[47] = 1.0f;
 }
 
-void MatrixGT6x8(float *matrix_data) {
+inline void MatrixGT6x8(float *matrix_data) {
   matrix_data[0] = 1.0f;
   matrix_data[1] = 1.0f;
   matrix_data[2] = 1.0f;
@@ -432,7 +458,7 @@ void MatrixGT6x8(float *matrix_data) {
   matrix_data[48] = 1.0f;
 }
 
-void MatrixG8x7(float *matrix_data) {
+inline void MatrixG8x7(float *matrix_data) {
   matrix_data[0] = 1.0f;
   matrix_data[1] = 0.0f;
   matrix_data[2] = 0.0f;
@@ -491,7 +517,7 @@ void MatrixG8x7(float *matrix_data) {
   matrix_data[55] = 1.0f;
 }
 
-void MatrixGT7x8(float *matrix_data) {
+inline void MatrixGT7x8(float *matrix_data) {
   matrix_data[0] = 1.0f;
   matrix_data[1] = 1.0f;
   matrix_data[2] = 1.0f;
@@ -551,10 +577,10 @@ void MatrixGT7x8(float *matrix_data) {
 }
 
 inline void ChooseMatrixG(Matrix *matrix_g, Matrix *matrix_gt) {
-  int m = matrix_g->m;
-  int k = matrix_g->k;
-  auto matrix_g_data = reinterpret_cast<float *>(matrix_g->data);
-  auto matrix_gt_data = reinterpret_cast<float *>(matrix_gt->data);
+  int m = matrix_g->m_;
+  int k = matrix_g->k_;
+  auto matrix_g_data = reinterpret_cast<float *>(matrix_g->data_);
+  auto matrix_gt_data = reinterpret_cast<float *>(matrix_gt->data_);
   // m represents input unit, only 4 or 8 can be accepted for input unit.
   // k represents kernel unit, varies from 2 to 7.
   if (m == 4 && k == 2) {
@@ -580,6 +606,52 @@ inline void ChooseMatrixG(Matrix *matrix_g, Matrix *matrix_gt) {
     MatrixGT7x8(matrix_gt_data);
   } else {
     MS_EXCEPTION(ValueError) << "Unsupported input unit or kernel unit.";
+  }
+}
+
+inline void InputTransform4x4Unit(const float *src_data, float *dst_data, int src_step, int dst_step) {
+  //todo
+#ifdef MS_USE_NEON
+  float32x4_t src_data_0 = vld1q_f32(src_data);
+  float32x4_t src_data_1 = vld1q_f32(src_data + 4);
+  float32x4_t src_data_2 = vld1q_f32(src_data + 8);
+  float32x4_t src_data_3 = vld1q_f32(src_data + 12);
+#else
+  float src_data_0 = src_data[0];
+  float src_data_1 = src_data[1];
+  float src_data_2 = src_data[2];
+  float src_data_3 = src_data[3];
+#endif
+
+#ifdef MS_USE_NEON
+  float32x4_t d0 = vdupq_n_f32(4);
+  float32x4_t d1 = vdupq_n_f32(2);
+  float32x4_t d2 = vdupq_n_f32(0.25);
+  float32x4_t dst_0 = src_data_0 - src_data_2 * d0;
+  float32x4_t dst_1 = src_data_1 + src_data_2 * d1;
+  float32x4_t dst_2 = src_data_2 * d1 - src_data_1;
+  float32x4_t dst_3 = src_data_3 - src_data_1 * d2;
+  vst1q_f32(dst_data + 0 * dst_step, dst_0);
+  vst1q_f32(dst_data + 1 * dst_step, dst_1);
+  vst1q_f32(dst_data + 2 * dst_step, dst_2);
+  vst1q_f32(dst_data + 3 * dst_step, dst_3);
+#else
+  *(dst_data + 0 * dst_step) = src_data_0 - src_data_2 * 4.f;
+  *(dst_data + 1 * dst_step) = src_data_1 + src_data_2 * 2.f;
+  *(dst_data + 2 * dst_step) = src_data_2 * 2.f - src_data_1;
+  *(dst_data + 3 * dst_step) = src_data_3 - src_data_1 * 0.25f;
+#endif
+}
+
+inline void InputTransform8x8Unit(const float *src_data, float *dst_data, int src_step, int dst_step) {}
+
+InputTransformUnitFunc GetInputTransFunc(int input_unit) {
+  if (input_unit == 4) {
+    return InputTransform4x4Unit;
+  } else if (input_unit == 8) {
+    return InputTransform8x8Unit;
+  } else {
+    MS_EXCEPTION(ValueError) << "Only support 4 or 8 for input unit.";
   }
 }
 }  // namespace mindspore::kernel

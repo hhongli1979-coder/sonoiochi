@@ -20,14 +20,16 @@
 #include <vector>
 #include <string>
 #include <limits>
-#include "ir/anf.h"
 #ifdef MS_USE_NEON
 #include <arm_neon.h>
 #endif
+#include "ir/anf.h"
 #include "session/anf_runtime_algorithm.h"
 
 namespace mindspore::kernel {
 #define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
+#define BLOCK 4
+#define TILE_NUM 8
 
 struct ConvParameter {
   int kernel_h_;
@@ -38,6 +40,7 @@ struct ConvParameter {
   int dilation_w_;
   int pad_h_;
   int pad_w_;
+  int n_dim_;
   std::string pad_mode_;
   int input_batch_;
   int input_h_;
@@ -78,8 +81,13 @@ struct Im2ColParameter {
 
 struct Packed {
   bool packed_{};
-  void *data_ = nullptr;
+  void *data_{};
+  int n_dim_{};
+  int *stride_{};
+  int *shape_{};
+  int data_size_{};
   // data type
+  ~Packed();
 };
 
 inline void InitIm2ColParam(const ConvParameter *conv_param, Im2ColParameter *im2col_param) {

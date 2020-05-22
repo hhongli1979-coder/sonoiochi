@@ -56,7 +56,7 @@ static const char CALIB_NORM[] = "NORM";
 // dims
 static const int32_t DIM_DEFAULT_SIZE = 4;
 
-static const Format DEFAULT_FORMAT = Format_NCHW;
+//static const Format DEFAULT_FORMAT = Format_NCHW;
 }  // namespace minnie
 }  // namespace mindspore
 
