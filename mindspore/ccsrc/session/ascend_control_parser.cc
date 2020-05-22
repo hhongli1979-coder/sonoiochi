@@ -152,7 +152,7 @@ void AscendControlParser::RecurseCall(NotNull<KernelGraphPtr> kg, NotNull<CNodeP
   if (origin_inputs[kCNodeFunc]->isa<CNode>()) {
     auto cnode = origin_inputs[kCNodeFunc]->cast<CNodePtr>();
     cur_node->set_inputs(cnode->inputs());
-    RecurseSwitch(kg, NOT_NULL(cur_node), memo);
+    RecurseSwitch(kg, cur_node, memo);
   }
   if (!IsValueNode<KernelGraph>(origin_inputs[kCNodeFunc])) {
     MS_LOG(WARNING) << "Node " << cur_node->DebugString(10) << " index " << kCNodeFunc << " is not a ValueNode";
