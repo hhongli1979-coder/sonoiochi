@@ -17,6 +17,12 @@
 #include "include/inference.h"
 #include "include/session.h"
 #include "session/session_factory.h"
+#ifdef ENABLE_D
+#include "session/ascend_session.h"
+#else
+#include "session/cpu_session.h"
+#endif
+
 
 namespace mindspore::inference {
 std::shared_ptr<Session> CreateSession(const std::string &device, uint32_t device_id) {
@@ -47,4 +53,5 @@ int Session::RunGraph(uint32_t graph_id, const std::vector<tensor::TensorPtr> &i
   session_base_->RunGraph(graph_id, inputs, outputs);
   return 0;
 }
+
 }  // namespace mindspore

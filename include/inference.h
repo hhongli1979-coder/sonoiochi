@@ -20,10 +20,6 @@
 #include <string>
 #include <vector>
 #include "include/session.h"
-#include "session/cpu_session.h"
-#ifdef ENABLE_D
-#include "session/ascend_session.h"
-#endif
 
 namespace mindspore::inference {
 // TODO error code
