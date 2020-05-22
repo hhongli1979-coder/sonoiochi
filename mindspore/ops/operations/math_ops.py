@@ -830,7 +830,7 @@ class Sub(_MathBinaryOp):
         return None
 
 
-class Mul(_MathBinaryOp):
+class Mul(PrimitiveWithInfer):
     """
     Multiplies two tensors element-wise.
 
@@ -855,24 +855,46 @@ class Mul(_MathBinaryOp):
         >>> mul(input_x, input_y)
         [4, 10, 18]
     """
+    __mindspore_signature__ = (sig_dtype.T, sig_dtype.T)
 
-    def infer_value(self, x, y):
-        if x is not None and y is not None:
-            x = x.asnumpy()
-            y = y.asnumpy()
-            out = x * y
-            out = np.array(out, x.dtype)
-            return Tensor(out)
-        return None
+    @prim_attr_register
+    def __init__(self):
+        """init _MathBinaryOp"""
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
-    def infer_value(self, x, y):
-        if x is not None and y is not None:
-            x = x.asnumpy()
-            y = y.asnumpy()
-            out = x * y
-            out = np.array(out, x.dtype)
-            return Tensor(out)
-        return None
+    def __infer__(self, input_x, input_y):
+        x_shape = input_x['shape']
+        y_shape = input_y['shape']
+        out_shape = _get_broadcast_shape(x_shape, y_shape, self.name)
+        x_dtype = input_x['dtype']
+        y_dtype = input_y['dtype']
+        out_dtype = _MathBinaryOp.do_infer_dtype(x_dtype, y_dtype, mstype.number_type, self.name)
+        x_value = input_x['value']
+        y_value = input_y['value']
+        def get_out_value():
+            if x_value is not None and y_value is not None:
+                x = x_value.asnumpy()
+                y = y_value.asnumpy()
+                out = x * y
+                out = np.array(out, x.dtype)
+                return Tensor(out)
+            
+            if x_value is not None:
+                x = x_value.asnumpy()
+                if np.all(x == 0.0):
+                    return Tensor(np.full(out_shape, 0, x.dtype))
+                return None
+            
+            if y_value is not None:
+                y = y_value.asnumpy()
+                if np.all(y == 0.0):
+                    return Tensor(np.full(out_shape, 0, y.dtype))
+                return None
+            
+            return None
+        return {'shape': out_shape,
+                'dtype': out_dtype,
+                 'value': get_out_value()}
 
 
 class Square(PrimitiveWithInfer):
@@ -1655,6 +1677,13 @@ class Greater(_LogicBinaryOp):
         >>> greater(input_x, input_y)
         [False, True, False]
     """
+    def infer_value(self, x, y):
+        if x is not None and y is not None:
+            x = x.asnumpy()
+            y = y.asnumpy()
+            out = np.greater(x, y)
+            return Tensor(out)
+        return None
 
 
 class GreaterEqual(_LogicBinaryOp):
@@ -1682,6 +1711,13 @@ class GreaterEqual(_LogicBinaryOp):
         >>> greater_equal(input_x, input_y)
         [True, True, False]
     """
+    def infer_value(self, x, y):
+        if x is not None and y is not None:
+            x = x.asnumpy()
+            y = y.asnumpy()
+            out = np.greater_equal(x, y)
+            return Tensor(out)
+        return None
 
 
 class Less(_LogicBinaryOp):
@@ -1709,6 +1745,13 @@ class Less(_LogicBinaryOp):
         >>> less(input_x, input_y)
         [False, False, True]
     """
+    def infer_value(self, x, y):
+        if x is not None and y is not None:
+            x = x.asnumpy()
+            y = y.asnumpy()
+            out = np.less(x, y)
+            return Tensor(out)
+        return None
 
 
 class LessEqual(_LogicBinaryOp):
@@ -1736,6 +1779,13 @@ class LessEqual(_LogicBinaryOp):
         >>> less_equal(input_x, input_y)
         [True, False, True]
     """
+    def infer_value(self, x, y):
+        if x is not None and y is not None:
+            x = x.asnumpy()
+            y = y.asnumpy()
+            out = np.less_equal(x, y)
+            return Tensor(out)
+        return None
 
 
 class LogicalNot(PrimitiveWithInfer):

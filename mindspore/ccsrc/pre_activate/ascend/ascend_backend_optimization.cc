@@ -364,6 +364,7 @@ void AscendBackendFuseBasicOpt(const std::shared_ptr<session::KernelGraph> &kern
   if (save_graphs) {
     std::string file_path = save_graphs_path + "/" + "hwopt_d_fuse_basic_opt_before_graph_" +
                             std::to_string(kernel_graph->graph_id()) + ".ir";
+    DumpIR(file_path, kernel_graph, true);
     DumpIRProto(kernel_graph, "before_hwopt_d_fuse_basic_opt_" + std::to_string(kernel_graph->graph_id()));
     kernel_graph->DumpFuncGraph("hwopt_d_fuse_basic_opt_before_" + std::to_string(kernel_graph->graph_id()));
   }

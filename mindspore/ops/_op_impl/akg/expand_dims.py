@@ -25,7 +25,7 @@ from mindspore.ops.op_info_register import op_info_register
         {
             "name": "axis",
             "param_type": "required",
-            "type": "Int"
+            "type": "int"
         }
     ],
     "inputs": [
