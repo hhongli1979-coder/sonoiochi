@@ -12,14 +12,15 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-from mindspore.ops import operations as P
 from mindspore.ops import Primitive
+from mindspore.ops import operations as P
 
 add = P.TensorAdd()
 mul = P.Mul()
 fused_mul_add = Primitive('FusedMulAdd')
 make_tuple = Primitive('make_tuple')
 tuple_getitem = Primitive('tuple_getitem')
+
 
 class FnDict:
     def __init__(self):
@@ -30,6 +31,7 @@ class FnDict:
 
     def __getitem__(self, name):
         return self.fnDict[name]
+
 
 def test_mul_add_fusion(tag):
     fns = FnDict()

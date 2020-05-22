@@ -18,21 +18,7 @@
 
 namespace mindspore {
 namespace memreuse {
-void StreamReuse::SetStreamReuseResource() {
-#ifdef ENABLE_D
-  auto logic_physic_map = device::ascend::AscendStreamAssign::GetInstance().logic_to_physic_map();
-  auto logic_independent_map = device::ascend::AscendStreamAssign::GetInstance().logic_to_independent_map();
-  MS_LOG(INFO) << "stream mem reuse for Davici";
-  if (!logic_independent_map.empty() && !logic_physic_map.empty()) {
-    set_logic_physic_map(logic_physic_map);
-    set_logic_independent_map(logic_independent_map);
-    InitReusableStreamMap();
-  } else {
-    MS_LOG(INFO) << "Non task sink or No Parallel stream exists";
-  }
-#endif
-  MS_LOG(INFO) << "no need to set stream mem reuse resource";
-}
+void StreamReuse::SetStreamReuseResource() { MS_LOG(INFO) << "no need to set stream mem reuse resource"; }
 
 std::vector<std::pair<uint32_t, uint32_t>> StreamReuse::SortLogicPhysicMapToList() {
   std::vector<std::pair<uint32_t, uint32_t>> logic_physic_list;

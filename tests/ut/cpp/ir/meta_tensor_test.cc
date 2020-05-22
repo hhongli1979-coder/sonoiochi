@@ -247,8 +247,7 @@ TEST_F(TestTensor, PyArrayTest) {
 
 TEST_F(TestTensor, InitByFloatArrayDataCTest) {
   // Init tensor data by py::array_t<float>
-  py::array_t<float, py::array::c_style> input = BuildInputTensor();
-  TensorPtr tensor = std::make_shared<Tensor>(input);
+  auto tensor = std::make_shared<Tensor>(BuildInputTensor());
 
   // Print some information of the tensor
   std::cout << "Datatype: " << tensor->data_type() << std::endl;
@@ -270,8 +269,7 @@ TEST_F(TestTensor, InitByFloatArrayDataCTest) {
 
 TEST_F(TestTensor, InitByFloatArrayDataTest) {
   // Init tensor data by py::array_t<float>
-  py::array_t<float, py::array::c_style> input = BuildInputTensor();
-  TensorPtr tensor = std::make_shared<Tensor>(input);
+  TensorPtr tensor = std::make_shared<Tensor>(BuildInputTensor());
 
   // Print some information of the tensor
   std::cout << "Datatype: " << tensor->data_type() << std::endl;

@@ -759,7 +759,7 @@ Status TFReaderOp::LoadBytesList(const ColDescriptor &current_col, const dataeng
   RETURN_IF_NOT_OK(Tensor::CreateTensor(tensor, current_col.tensorImpl(), current_shape, current_col.type()));
 
   // Tensors are lazily allocated, this eagerly allocates memory for the tensor.
-  unsigned char *current_tensor_addr = (*tensor)->StartAddr();
+  unsigned char *current_tensor_addr = (*tensor)->GetMutableBuffer();
   int64_t tensor_bytes_remaining = (*num_elements) * pad_size;
 
   if (current_tensor_addr == nullptr) {
@@ -878,7 +878,7 @@ Status TFReaderOp::LoadIntList(const ColDescriptor &current_col, const dataengin
   RETURN_IF_NOT_OK(Tensor::CreateTensor(tensor, current_col.tensorImpl(), current_shape, current_col.type()));
 
   // Tensors are lazily allocated, this eagerly allocates memory for the tensor.
-  (void)(*tensor)->StartAddr();
+  (void)(*tensor)->GetMutableBuffer();
 
   int64_t i = 0;
   auto it = (*tensor)->begin<T>();
@@ -918,6 +918,9 @@ Status TFReaderOp::CreateSchema(const std::string tf_file, const std::vector<std
                          [](const auto &it) -> std::string { return it.first; });
   for (const auto &curr_col_name : columns) {
     auto it = feature_map.find(curr_col_name);
+    if (it == feature_map.end()) {
+      RETURN_STATUS_UNEXPECTED("Failed to find column " + curr_col_name);
+    }
     std::string column_name = it->first;
 
     std::string column_type;

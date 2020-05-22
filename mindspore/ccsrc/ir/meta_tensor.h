@@ -161,8 +161,43 @@ class MetaTensor : public TensorBase {
   // brief Returns the data type of the tensor in its MetaTensor.
   //
   // All the types are defined in "ir/dtype.h".
+  TypePtr Dtype() const;
   abstract::AbstractBasePtr ToAbstract() override;
   py::tuple GetPyTupleShape() const;
+  TypeId data_type() const { return data_type_; }
+  std::string ToString() const override;
+  std::string DumpText() const override;
+  // brief Sets the data type of a tensor in its MetaTensor.
+  //
+  // param data_type The data type of the tensor to be set.
+  virtual TypeId set_data_type(const TypeId data_type) {
+    data_type_ = data_type;
+    return data_type_;
+  }
+  virtual TypePtr SetDtype(const TypePtr type_ptr);
+  // brief Get tensor's shape.
+  //
+  // The shape of a tensor is stored in a vector<int>. Each
+  // element of the vector represents the size of a dimension of the tensor.
+  // The order of each element in the vector is as same as the the dimension's
+  // order it represents.
+  //
+  // return A const vector<int> which represents the shape of the tensor.
+  std::vector<int> shape() const { return shape_; }
+
+  // brief Sets the shape of a tensor.
+  //
+  // The shape of a tensor is stored in a vector<int>. Each
+  // element of the vector represents the size of a dimension of the tensor.
+  // The order of each element in the vector is as same as the the dimension's
+  // order it represents.
+  //
+  // param shape The shape of the tensor.
+  // return The shape's size.
+  size_t set_shape(const std::vector<int> &shape) {
+    this->shape_ = shape;
+    return shape_.size();
+  }
 
   // Get tensor's device info.
   DeviceInfo device_info() const { return device_info_; }

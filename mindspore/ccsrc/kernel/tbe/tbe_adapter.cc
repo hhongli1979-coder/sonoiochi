@@ -32,7 +32,6 @@ namespace tbe {
 static std::map<string, string> tbe_func_adapter_map = {
   {"softmax", "softmax_v2"},
   {"log_softmax", "log_softmax_v2"},
-  {"apply_momentum", "apply_momentum_d"},
   {"re_lu6", "relu6"},
   {"re_lu6_grad", "relu6_grad"},
   {"re_lu", "relu"},
@@ -53,8 +52,11 @@ static std::map<string, string> tbe_func_adapter_map = {
   {"batch_mat_mul", "batch_matmul"},
   {"b_n_training_reduce", "bn_training_reduce"},
   {"b_n_training_update", "bn_training_update"},
+  {"b_n_training_update_v2", "bn_training_update_v2"},
   {"b_n_training_reduce_grad", "bn_training_reduce_grad"},
   {"b_n_training_update_grad", "bn_training_update_grad"},
+  {"b_n_infer", "bn_infer"},
+  {"b_n_infer_grad", "bn_infer_grad"},
   {"n_pu_clear_float_status", "n_p_u_clear_float_status"},
   {"n_pu_get_float_status", "n_p_u_get_float_status"},
   {"n_pu_alloc_float_status", "n_p_u_alloc_float_status"},
@@ -75,9 +77,19 @@ static std::map<string, string> tbe_func_adapter_map = {
   {"resize_nearest_neighbor", "resize_nearest_neighbor_v2_d"},
   {"resize_nearest_neighbor_grad", "resize_nearest_neighbor_v2_grad_d"},
   {"pad", "pad_d"},
+  {"argmax", "arg_max_d"},
   {"space_to_batch", "space_to_batch_d"},
   {"batch_to_space", "batch_to_space_d"},
-  {"adam", "apply_adam_d"}};
+  {"resize_bilinear", "resize_bilinear_v2_d"},
+  {"resize_bilinear_grad", "resize_bilinear_v2_grad"},
+  {"adam", "apply_adam"},
+  {"r_oi_align", "roi_align"},
+  {"r_oi_align_grad", "roi_align_grad"},
+  {"i_ou", "iou"},
+  {"s_gd", "sgd"},
+  {"l_ars_update", "lars_v2_update"},
+  {"n_ms_with_mask", "nms_with_mask"},
+  {"square_sum_all", "square_sum_all"}};
 
 void TbeAdapter::NormalizeFuncName(std::string *func_name) {
   if (func_name == nullptr) {

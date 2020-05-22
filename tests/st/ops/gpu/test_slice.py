@@ -13,12 +13,13 @@
 # limitations under the License.
 # ============================================================================
 
+import numpy as np
 import pytest
+
+import mindspore.context as context
+import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.ops import operations as P
-import mindspore.nn as nn
-import numpy as np
-import mindspore.context as context
 
 
 class Slice(nn.Cell):
@@ -52,6 +53,7 @@ class SliceNet(nn.Cell):
 
     def construct(self, x):
         return self.slice(x, (0, 11, 0, 0), (32, 7, 224, 224))
+
 
 def test_slice_4d():
     x_np = np.random.randn(32, 24, 224, 224).astype(np.float32)

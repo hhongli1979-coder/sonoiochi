@@ -128,6 +128,7 @@ class GeSwitch(PrimitiveWithInfer):
         return (data, data)
 
     def infer_dtype(self, data_type, pred_type):
+        validator.check_subclass("data", data_type, (mstype.tensor,) + mstype.number_type, self.name)
         validator.check_tensor_type_same({"pred": pred_type}, [mstype.bool_], self.name)
         return (data_type, data_type)
 
@@ -156,4 +157,9 @@ class Merge(PrimitiveWithInfer):
         return (inputs[0], [1])
 
     def infer_dtype(self, inputs):
+        args = {}
+        for i, item in enumerate(inputs):
+            args['inputs[%d]' % i] = item
+
+        validator.check_tensor_type_same(args, (mstype.bool_,) + mstype.number_type, self.name)
         return (inputs[0], mstype.int32)

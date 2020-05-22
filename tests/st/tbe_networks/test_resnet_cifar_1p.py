@@ -13,25 +13,26 @@
 # limitations under the License.
 # ============================================================================
 
-import pytest
-import mindspore.nn as nn
-from mindspore import Tensor
-from mindspore.ops import operations as P
-from mindspore.nn.optim.momentum import Momentum
-from mindspore.train.model import Model
-from mindspore import context
-import mindspore.common.dtype as mstype
-import os
 import numpy as np
-import mindspore.ops.functional as F
-from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, Callback
-from mindspore.train.serialization import load_checkpoint, load_param_into_net
+import os
+import pytest
+import random
+import time
+from resnet import resnet50
+
+import mindspore.common.dtype as mstype
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.c_transforms as C
 import mindspore.dataset.transforms.vision.c_transforms as vision
-from resnet import resnet50
-import random
-import time
+import mindspore.nn as nn
+import mindspore.ops.functional as F
+from mindspore import Tensor
+from mindspore import context
+from mindspore.nn.optim.momentum import Momentum
+from mindspore.ops import operations as P
+from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, Callback
+from mindspore.train.model import Model
+from mindspore.train.serialization import load_checkpoint, load_param_into_net
 
 random.seed(1)
 np.random.seed(1)
@@ -137,9 +138,7 @@ def train_process(device_id, epoch_size, num_classes, device_num, batch_size):
     os.system("mkdir " + str(device_id))
     os.chdir(str(device_id))
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
-    context.set_context(enable_task_sink=True, device_id=device_id)
-    context.set_context(enable_loop_sink=True)
-    context.set_context(enable_mem_reuse=True)
+    context.set_context(device_id=device_id)
     context.set_context(mode=context.GRAPH_MODE)
     net = resnet50(batch_size, num_classes)
     loss = CrossEntropyLoss()
@@ -159,9 +158,7 @@ def train_process(device_id, epoch_size, num_classes, device_num, batch_size):
 
 def eval(batch_size, num_classes):
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
-    context.set_context(enable_task_sink=True, device_id=0)
-    context.set_context(enable_loop_sink=True)
-    context.set_context(enable_mem_reuse=True)
+    context.set_context(device_id=0)
 
     net = resnet50(batch_size, num_classes)
     loss = CrossEntropyLoss()
