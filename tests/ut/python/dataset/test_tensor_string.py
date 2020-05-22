@@ -75,7 +75,8 @@ def test_map():
 
 
 def as_str(arr):
-    def decode(s): return s.decode("utf8")
+    def decode(s):
+        return s.decode("utf8")
 
     decode_v = np.vectorize(decode)
     return decode_v(arr)
