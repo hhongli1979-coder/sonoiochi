@@ -574,8 +574,19 @@ void UpdateKernelInfo(const std::vector<AnfNodePtr> &node_list) {
   }
 }
 
+bool CanConvertDefaultShapeToNZ(const std::vector<size_t> &shape) {
+  for (size_t i = 1; i <= shape.size(); ++i) {
+    if (i == 1 || i == 2) {
+      if (shape[shape.size() - i] != 1 && shape[shape.size() - i] % kCubeSize != 0) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 // TODO(WangChengke): split this func.
-void SelectKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &func_graph) {
+void SelectCompositeKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   MS_EXCEPTION_IF_NULL(func_graph);
 
@@ -656,7 +667,19 @@ void SelectKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &func_grap
     auto input_kernel_node = kernel_node->input(i + 1);
     MS_EXCEPTION_IF_NULL(input_kernel_node);
     if (all_from_others) {
-      graph_input_format.push_back(default_format);
+      bool canConvert = true;
+      if (default_format == kOpFormat_FRAC_NZ) {
+        auto infer_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, i);
+        if (!CanConvertDefaultShapeToNZ(infer_shape)) {
+          MS_LOG(INFO) << "Shape can't be converted to frac nz shape, so use default format instead";
+          canConvert = false;
+        } 
+      }
+      if (canConvert) {
+        graph_input_format.push_back(default_format);
+      } else {
+        graph_input_format.push_back(kOpFormat_DEFAULT);
+      }
       graph_input_type.push_back(AnfAlgo::GetPrevNodeOutputDeviceDataType(kernel_node, i));
       continue;
     }
@@ -920,7 +943,7 @@ KernelSelectStatus SelectKernelInfo(const CNodePtr &kernel_node, KernelType kern
   if (AnfAlgo::IsCompositeKernel(kernel_node)) {
     auto func_graph = GetValueNode<FuncGraphPtr>(kernel_node->input(kAnfPrimitiveIndex));
     MS_EXCEPTION_IF_NULL(func_graph);
-    SelectKernelInfo(kernel_node, func_graph);
+    SelectCompositeKernelInfo(kernel_node, func_graph);
     // TODO(WangChengke): we should make this status work for composite ops.
     return kStatusAllMatched;
   }
