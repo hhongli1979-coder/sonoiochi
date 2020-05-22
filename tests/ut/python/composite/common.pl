@@ -105,6 +105,10 @@ sub MinimumGrad {
     return apply_op_type("MinimumGrad", "W", $rgrad_ops);
 }
 
+sub BiasAddGrad {
+    return apply_op_type("BiasAddGrad", "W", $rgrad_ops);
+}
+
 sub AbsGrad {
     return apply_op_type("AbsGrad", "W", $rgrad_ops);
 }

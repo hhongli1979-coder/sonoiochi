@@ -26,3 +26,6 @@ class MinimumGrad: pass
 
 @ops_selector
 class AbsGrad: pass
+
+@ops_selector
+class BiasAddGrad: pass

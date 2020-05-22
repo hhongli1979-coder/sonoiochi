@@ -35,9 +35,13 @@ namespace mindspore {
 namespace opt {
 namespace {
 const static std::vector<PrimitivePtr>& get_fusable_basic_ops() {
-  static const std::vector<PrimitivePtr> fusable_basic_ops = {prim::kPrimCast, prim::kPrimAddN, prim::kPrimTensorAdd,
-                                                     prim::kPrimMul, prim::kPrimSub, prim::kPrimMaximum, prim::kPrimMinimum,
-                                                     prim::kPrimNeg, prim::kPrimRealDiv, prim::kPrimPow, prim::kPrimSqrt};
+  static const std::vector<PrimitivePtr> fusable_basic_ops = {prim::kPrimCast, prim::kPrimTensorAdd,
+                                                     prim::kPrimMul, prim::kPrimSub, prim::kPrimExpandDims, prim::kPrimReduceSum,
+                                                     prim::kPrimExpandDims
+                                                     /*prim::kPrimAddN,prim::kPrimMaximum, prim::kPrimMinimum,
+                                                     prim::kPrimNeg, prim::kPrimRealDiv, prim::kPrimPow, prim::kPrimSqrt, 
+                                                     prim::kPrimReciprocal, prim::kPrimExpandDims, prim::kPrimReduceSum, 
+                                                     prim::kPrimLessEqual*/};
   return fusable_basic_ops;
 };
 
@@ -69,19 +73,11 @@ std::vector<AnfNodePtr> FindFuseCNodes(const CNodePtr& cnode) {
   TopoSortForNodeList(used_nodes);
   return used_nodes;
 }
-}  // namespace
 
-void FuseBasic(const std::shared_ptr<session::KernelGraph>& kernel_graph) {
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-  auto mng = kernel_graph->manager();
-  if (mng == nullptr) {
-    MS_LOG(ERROR) << "Graph has not mng: " << kernel_graph->ToString();
-    return;
-  }
-  std::unordered_set<AnfNodePtr> fused_ops;
-  auto todos = TopoSort(kernel_graph->get_return());
-  std::reverse(todos.begin(), todos.end());
-  for (auto iter = todos.cbegin(); iter != todos.cend(); ++iter) {
+void FuseBasic(const std::shared_ptr<session::KernelGraph>& kernel_graph, 
+                                const std::vector<AnfNodePtr>& todos, 
+                                std::unordered_set<AnfNodePtr>& fused_ops) {
+    for (auto iter = todos.cbegin(); iter != todos.cend(); ++iter) {
     auto node = (*iter)->cast<CNodePtr>();
     if (node == nullptr) {
       continue;
@@ -114,6 +110,21 @@ void FuseBasic(const std::shared_ptr<session::KernelGraph>& kernel_graph) {
       }
     }
   }
+}
+}  // namespace
+
+void FuseBasic(const std::shared_ptr<session::KernelGraph>& kernel_graph) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  auto mng = kernel_graph->manager();
+  if (mng == nullptr) {
+    MS_LOG(ERROR) << "Graph has not mng: " << kernel_graph->ToString();
+    return;
+  }
+  std::unordered_set<AnfNodePtr> fused_ops;
+  auto todos = TopoSort(kernel_graph->get_return());
+  std::reverse(todos.begin(), todos.end());
+  FuseBasic(kernel_graph, todos, fused_ops);
+  FuseBasic(kernel_graph, todos, fused_ops);
 }
 }  // namespace opt
 }  // namespace mindspore

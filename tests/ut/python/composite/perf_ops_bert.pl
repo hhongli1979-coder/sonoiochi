@@ -30,6 +30,7 @@ $cmd = "python bert-clue/run_pretrain.py --epoch_size=2 --schema_dir=/usr/local/
 # perf(tanh());
 # reinit();
 
+# composite ops
 # reinit();
 # perf(MaximumGrad);
 # reinit();
@@ -37,6 +38,10 @@ $cmd = "python bert-clue/run_pretrain.py --epoch_size=2 --schema_dir=/usr/local/
 # reinit();
 # perf(MinimumGrad);
 # reinit();
+
+#reinit();
+#perf(BiasAddGrad());
+#reinit();
 
 # reinit();
 # perf(softmax());

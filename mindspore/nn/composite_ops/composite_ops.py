@@ -353,6 +353,19 @@ class BiasAdd(Composite):
         res = x + P.Reshape()(bias, bias_shape)
         return res
 
+class BiasAddGrad(Composite):
+    def __init__(self):
+        super(BiasAddGrad, self).__init__()
+
+    def construct(self, x):
+        shape_x = P.Shape()(x)
+        reduce_axis = [0]
+        for i in range(2, len(shape_x)):
+            reduce_axis.append(i)
+
+        res = P.ReduceSum()(x, reduce_axis)
+        return res
+
 
 class EqualCount(Composite):
     def __init__(self):

@@ -4,8 +4,8 @@ import mindspore.context as context
 import mindspore.ops.composite as C
 from mindspore import Tensor, Parameter
 from mindspore.nn import Cell
-from mindspore.ops import operations as P
-from mindspore.nn.composite_ops import BiasAdd
+from mindspore.ops.operations import _grad_ops as P
+from mindspore.nn.composite_ops import BiasAdd, BiasAddGrad
 
 log = logging.getLogger("ME")
 log.setLevel(level=logging.DEBUG)
@@ -39,6 +39,14 @@ class Net_grad1(Cell):
     def __init__(self):
         super(Net_grad1, self).__init__()
         self.bias_add_grad = P.BiasAddGrad()
+
+    def construct(self, dout):
+        return self.bias_add_grad(dout)
+
+class Net_grad2(Cell):
+    def __init__(self):
+        super(Net_grad2, self).__init__()
+        self.bias_add_grad = BiasAddGrad()
 
     def construct(self, dout):
         return self.bias_add_grad(dout)
@@ -79,5 +87,24 @@ def test_composite_bias_add_grad():
     print("result1:\n{}".format(result1))
     print("=======================================")
 
+def test_composite_bias_add_grad1():
+    x = np.random.normal(0, 1, [2, 3, 2, 3]).astype(np.float32)
+    bias = np.random.normal(0, 1, [3]).astype(np.float32)
+    dout = np.random.normal(0, 1, [2, 3, 2, 3]).astype(np.float32)
+    # dout = np.ones([2, 3, 4, 4]).astype(np.float32)
+    net1 = Net_grad1()
+    net = Net_grad2()
+
+    result1 = net1(Tensor(dout))
+    result_1 = net(Tensor(dout))
+    print("=======================================")
+    print("x:\n{}".format(x))
+    print("bias:\n{}".format(bias))
+    print("dout:\n{}".format(dout))
+    print("result_1:\n{}".format(result_1))
+    print("=======================================")
+    print("result1:\n{}".format(result1))
+    print("=======================================")
+
 #test_composite_bias_add()
-test_composite_bias_add_grad()
+test_composite_bias_add_grad1()
