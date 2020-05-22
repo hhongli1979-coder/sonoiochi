@@ -23,22 +23,40 @@ void ConvolutionWinogradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   InitConvParam(kernel_node, conv_param_);
 }
 
-static inline void SufficientInputUnit(const float *input_data, float *tmp_data, float *trans_input_data, int input_unit,
-                                 int in_channel_block_num, InputTransformUnitFunc trans_func) {
+static inline void SufficientInputUnit(const float *input_data, float *tmp_data, float *trans_input_data,
+                                       InputTransFucParam *input_trans_fuc_param, InputTransformUnitFunc trans_func) {
+  auto in_channel_block_num = input_trans_fuc_param->in_channel_block_num_;
+  auto in_channel = input_trans_fuc_param->in_channel_;
+  auto input_w = input_trans_fuc_param->input_w_;
+  auto input_unit = input_trans_fuc_param->input_unit_;
+  auto out_z_step = input_trans_fuc_param->out_z_step_;
+  auto src_per_compute_unit_offset_ = input_trans_fuc_param->src_per_compute_unit_offset_;
+  auto dst_per_compute_unit_offset_ = input_trans_fuc_param->dst_per_compute_unit_offset_;
+
   for (int i = 0; i < in_channel_block_num; i++) {
+    int scr_offset = src_per_compute_unit_offset_ + i * BLOCK;
     for (int j = 0; j < input_unit; j++) {
-      trans_func(input_data, tmp_data, BLOCK, BLOCK);
+      auto src_ptr = input_data + scr_offset + j * in_channel * input_w;
+      auto dst_ptr = tmp_data + j * BLOCK;
+      trans_func(src_ptr, dst_ptr, 1, BLOCK * input_unit);
     }  // tmp = BT * b loop
 
+    int dst_offset = dst_per_compute_unit_offset_ + i * out_z_step;
+    int unit_step = out_z_step * in_channel_block_num;
     for (int j = 0; j < input_unit; j++) {
-      trans_func(tmp_data, trans_input_data, BLOCK, BLOCK);
+      auto src_ptr = tmp_data + j * BLOCK * input_unit;
+      auto dst_ptr = trans_input_data + dst_offset + j * unit_step;
+      trans_func(src_ptr, dst_ptr, BLOCK, unit_step * input_unit);
     }  // out = tmp * B loop
   }    // in_channel_block_num loop
 }
 
 static inline void InsufficientInputUnit(const float *input_data, float *tmp_data, float *trans_input_data,
-                                        int input_unit, int in_channel_block_num, InputTransformUnitFunc trans_func) {
-  for (int i = 0; i < in_channel_block_num; i++) {
+                                         InputTransFucParam *input_trans_fuc_param, InputTransformUnitFunc trans_func) {
+  auto in_channel = input_trans_fuc_param->in_channel_;
+  auto input_unit = input_trans_fuc_param->input_unit_;
+
+  for (int i = 0; i < in_channel; i++) {
     for (int j = 0; j < input_unit; j++) {
       trans_func(input_data, tmp_data, BLOCK, BLOCK);
     }  // tmp = BT * b loop
@@ -49,9 +67,19 @@ static inline void InsufficientInputUnit(const float *input_data, float *tmp_dat
   }    // in_channel_block_num loop
 }
 
-static inline void InputTransform(const float *input_data, Packed *trans_input, int input_unit, int output_unit,
-                                  int in_channel_block_num, int out_w_block_num, int out_cal_num,
-                                  ConvParameter *conv_param) {
+static inline void InputTransform(const float *input_data, Packed *trans_input,
+                                  InputTransFucParam *input_trans_fuc_param) {
+  int input_unit = input_trans_fuc_param->input_unit_;
+  int output_unit = input_trans_fuc_param->output_unit_;
+  int out_cal_num = input_trans_fuc_param->out_cal_num_;
+  int out_w_block_num = input_trans_fuc_param->out_w_block_num_;
+  int in_channel_block_num = input_trans_fuc_param->in_channel_block_num_;
+  int in_channel = input_trans_fuc_param->in_channel_;
+  int pad_h = input_trans_fuc_param->pad_h_;
+  int pad_w = input_trans_fuc_param->pad_w_;
+  int input_h = input_trans_fuc_param->input_h_;
+  int input_w = input_trans_fuc_param->input_w_;
+
   // choose input transformer function (4x4 unit or 8x8 unit)
   InputTransformUnitFunc trans_func = GetInputTransFunc(input_unit);
 
@@ -59,16 +87,13 @@ static inline void InputTransform(const float *input_data, Packed *trans_input, 
   auto matrix_b = TransformMatrixGenerator(input_unit, input_unit);
   auto matrix_bt = TransformMatrixGenerator(input_unit, input_unit);
 
-  int pad_h = conv_param->pad_h_;
-  int pad_w = conv_param->pad_w_;
-  int input_h = conv_param->input_h_;
-  int input_w = conv_param->input_w_;
-
   auto trans_input_data = reinterpret_cast<float *>(trans_input->data_);
   for (int i = 0; i < out_cal_num; i++) {
     int out_tile_index = i * TILE_NUM;
     int cal_num = out_cal_num - i * TILE_NUM;
     cal_num = cal_num > TILE_NUM ? TILE_NUM : cal_num;
+    input_trans_fuc_param->out_z_step_ = cal_num * BLOCK;
+    input_trans_fuc_param->compute_unit_size_ = cal_num * in_channel_block_num * BLOCK;
 
     // to store tmp data
     auto tmp_data = reinterpret_cast<float *>(
@@ -78,6 +103,11 @@ static inline void InputTransform(const float *input_data, Packed *trans_input, 
       out_tile_index += j;
       int src_x_s = (out_tile_index % out_w_block_num) * output_unit - pad_w;
       int src_y_s = (out_tile_index / out_w_block_num) * output_unit - pad_h;
+
+      // input format : NHWC
+      input_trans_fuc_param->src_per_compute_unit_offset_ = (src_x_s + src_y_s * input_w) * in_channel;
+      input_trans_fuc_param->dst_per_compute_unit_offset_ = j * BLOCK;
+
       int interval_x_s = src_x_s > 0 ? 0 : -src_x_s;
       int interval_y_s = src_y_s > 0 ? 0 : -src_y_s;
 
@@ -89,14 +119,14 @@ static inline void InputTransform(const float *input_data, Packed *trans_input, 
       // calculate actual compute stride
       int interval_x = interval_x_e - interval_x_s;
       int interval_y = interval_y_e - interval_y_s;
-
       if (interval_x == input_unit && interval_y == input_unit) {
-        SufficientInputUnit(input_data, tmp_data, trans_input_data, input_unit, in_channel_block_num, trans_func);
+        SufficientInputUnit(input_data, tmp_data, trans_input_data, input_trans_fuc_param, trans_func);
       } else {
-        InsufficientInputUnit(input_data, tmp_data, trans_input_data, input_unit, in_channel_block_num, trans_func);
+        InsufficientInputUnit(input_data, tmp_data, trans_input_data, input_trans_fuc_param, trans_func);
       }
     }  // cal_tile_num loop
-  }    // out_cal_block loop
+    free(tmp_data);
+  }  // out_cal_block loop
 
   delete matrix_b;
   delete matrix_bt;
@@ -113,8 +143,8 @@ static inline void FilterTransform(const float *weight_data, Packed *trans_weigh
   auto matrix_g = TransformMatrixGenerator(input_unit, kernel_unit);
   auto matrix_gt = TransformMatrixGenerator(kernel_unit, input_unit);
   ChooseMatrixG(matrix_g, matrix_gt);
-  auto matrix_g_data = reinterpret_cast<float *>(matrix_g->data);
-  auto matrix_gt_data = reinterpret_cast<float *>(matrix_gt->data);
+  auto matrix_g_data = reinterpret_cast<float *>(matrix_g->data_);
+  auto matrix_gt_data = reinterpret_cast<float *>(matrix_gt->data_);
   auto trans_weight_data = reinterpret_cast<float *>(trans_weight->data_);
 
   // trans_filter = G*g*GT (g represents weight_data)
@@ -222,39 +252,62 @@ inline void Conv(const float *input_data, const float *weight_data, const float 
   auto channel_out = conv_param->output_channel_;
   auto out_h = conv_param->output_h_;
   auto out_w = conv_param->output_w_;
+  auto input_h = conv_param->input_h_;
+  auto input_w = conv_param->input_w_;
   auto kernel_unit = conv_param->kernel_h_;
   int input_unit = output_unit + kernel_unit - 1;
   int in_channel_block_num = UP_DIV(channel_in, BLOCK);
   int out_channel_block_num = UP_DIV(channel_out, BLOCK);
 
-  // filter transform (can pre-process)
+  // step 1 : filter transform (can pre-process)
   auto trans_weight = new Packed;
   FilterTransPrepare(trans_weight, input_unit, in_channel_block_num, out_channel_block_num);
   FilterTransform(weight_data, trans_weight, kernel_unit, input_unit, conv_param);
 
-  // input transform (online)
+  // step 2 : input transform (online)
   int out_w_block_num = UP_DIV(out_w, output_unit);
   int out_h_block_num = UP_DIV(out_h, output_unit);
   int out_cal_plane = out_h_block_num * out_w_block_num;
   int out_cal_num = UP_DIV(out_cal_plane, TILE_NUM);
+
+  auto input_trans_fuc_param = new InputTransFucParam;
+  input_trans_fuc_param->in_channel_ = channel_in;
+  input_trans_fuc_param->in_channel_block_num_ = in_channel_block_num;
+  input_trans_fuc_param->input_unit_ = input_unit;
+  input_trans_fuc_param->input_h_ = conv_param->input_h_;
+  input_trans_fuc_param->input_w_ = conv_param->input_w_;
+  input_trans_fuc_param->pad_h_ = conv_param->pad_h_;
+  input_trans_fuc_param->pad_w_ = conv_param->pad_w_;
+  input_trans_fuc_param->output_unit_ = output_unit;
+  input_trans_fuc_param->out_cal_num_ = out_cal_num;
+  input_trans_fuc_param->out_w_block_num_ = out_w_block_num;
+
   auto trans_input = new Packed;
   InputTransPrepare(trans_input, out_cal_num, input_unit, in_channel_block_num);
-  InputTransform(input_data, trans_input, input_unit, output_unit, in_channel_block_num, out_w_block_num, out_cal_num,
-                 conv_param);
+  auto tmp_input_data =
+    reinterpret_cast<float *>(malloc(input_h * input_w * in_channel_block_num * BLOCK * sizeof(float)));
+  memset(tmp_input_data, 0, input_h * input_w * in_channel_block_num * BLOCK * sizeof(float));
+  int plane_stride = in_channel_block_num * BLOCK;
+  for (int i = 0; i < input_w * input_h; i++) {
+    memcpy(tmp_input_data + i * plane_stride, input_data + i * channel_in, channel_in * sizeof(float));
+  }
+  InputTransform(tmp_input_data, trans_input, input_trans_fuc_param);
 
-  // gemm
+  // step 3 : gemm
   // todo
   auto trans_weight_data = reinterpret_cast<float *>(trans_weight->data_);
   auto trans_input_data = reinterpret_cast<float *>(trans_input->data_);
   auto gemm_out = static_cast<float *>(malloc(input_unit * input_unit * sizeof(float)));
   Gemm(trans_input_data, trans_weight_data, gemm_out, conv_param, bias_data);
 
-  // output transform
+  // step 4 : output transform
   OutputTransform(gemm_out, output_data, input_unit, output_unit);
 
   // free tmp buffer
+  delete input_trans_fuc_param;
   delete trans_weight;
   delete trans_input;
+  free(tmp_input_data);
   free(gemm_out);
 }
 

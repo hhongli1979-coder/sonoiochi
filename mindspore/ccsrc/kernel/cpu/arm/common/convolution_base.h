@@ -20,10 +20,10 @@
 #include <vector>
 #include <string>
 #include <limits>
-#include "ir/anf.h"
 #ifdef MS_USE_NEON
 #include <arm_neon.h>
 #endif
+#include "ir/anf.h"
 #include "session/anf_runtime_algorithm.h"
 
 namespace mindspore::kernel {
