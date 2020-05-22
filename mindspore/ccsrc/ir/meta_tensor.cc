@@ -96,10 +96,27 @@ abstract::AbstractBasePtr MetaTensor::ToAbstract() {
   if (!IsSubType(dtype, kNumber)) {
     MS_LOG(EXCEPTION) << "Expect MetaTensor type kNumber but got: " << dtype->ToString() << ".";
   }
-  auto tensor_shape = tens->shape();
-  auto abs_tensor = std::make_shared<abstract::AbstractTensor>(dtype, tensor_shape);
-  abs_tensor->set_value(shared_from_base<MetaTensor>());
-  return abs_tensor;
+  return dim_size;
+}
+
+abstract::AbstractBasePtr MetaTensor::ToAbstract() {
+  auto tens = shared_from_base<MetaTensor>();
+  auto dtype = tens->Dtype();
+  if (!IsSubType(dtype, kNumber)) {
+    MS_LOG(EXCEPTION) << "Expect MetaTensor type kNumber but got: " << dtype->ToString() << ".";
+  }
+}
+
+py::tuple MetaTensor::GetPyTupleShape() const {
+  py::tuple dims(shape_.size());
+  for (size_t i = 0; i < dims.size(); ++i) {
+    dims[i] = py::int_(shape_[i]);
+  }
+  return dims;
+}
+
+int MetaTensor::ElementsNum() const {
+  return std::accumulate(shape_.begin(), shape_.end(), 1LL, std::multiplies<int>());
 }
 
 py::tuple MetaTensor::GetPyTupleShape() const {
@@ -516,7 +533,10 @@ REGISTER_PYBIND_DEFINE(Tensor, ([](const py::module *m) {
                                return tensor;
                              }));
                          (void)py::class_<MetaTensor, std::shared_ptr<MetaTensor>>(*m, "MetaTensor")
-                           .def(py::init<TypePtr, py::tuple>(), py::arg("dtype"), py::arg("shape"));
+                           .def(py::init<TypePtr, py::tuple>(), py::arg("dtype"), py::arg("shape"))
+                           .def_readonly(PYTHON_META_TENSOR_FLAG, &MetaTensor::parse_info_)
+                           .def("dtype", &MetaTensor::Dtype, "Get the MetaTensor's dtype.")
+                           .def("shape", &MetaTensor::GetPyTupleShape, "Get the MetaTensor's shape.");
                        }));
 
 }  // namespace tensor

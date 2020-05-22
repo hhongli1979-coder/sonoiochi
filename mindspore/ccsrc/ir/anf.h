@@ -86,23 +86,6 @@ class ParamValue {
 };
 using ParamValuePtr = std::shared_ptr<ParamValue>;
 
-class ParamValueMinnie : public ParamValue {
- public:
-  ParamValueMinnie() : tensor_addr_(nullptr), tensor_size_(0) {}
-  virtual ~ParamValueMinnie() = default;
-
-  size_t tensor_size() const { return tensor_size_; }
-  void set_tensor_size(size_t size) { tensor_size_ = size; }
-
-  void *tensor_addr() const { return tensor_addr_; }
-  void set_tensor_addr(void *addr) { tensor_addr_ = addr; }
-
- private:
-  void *tensor_addr_;
-  size_t tensor_size_;
-};
-using ParamValueMinniePtr = std::shared_ptr<ParamValueMinnie>;
-
 // AnfNode is the basic class of the IR definition derived from Base.
 // Only two types of nodes are derived: CNode and ANode.
 // Methods:
@@ -268,12 +251,7 @@ class ANode : public AnfNode {
 class Parameter : public ANode {
  public:
   explicit Parameter(const FuncGraphPtr &func_graph)
-      : ANode(func_graph),
-        name_(""),
-        has_default_(false),
-        is_portable_(false),
-        default_param_value_(nullptr),
-        tensor_layout_(nullptr) {}
+      : ANode(func_graph), name_(""), has_default_(false), default_param_(nullptr), tensor_layout_(nullptr) {}
   ~Parameter() override = default;
   MS_DECLARE_PARENT(Parameter, ANode);
 
@@ -284,15 +262,11 @@ class Parameter : public ANode {
   std::string fullname_with_scope() override { return name(); };
 
   bool has_default() const { return has_default_; }
-
-  void set_is_portable(bool is_portable) { is_portable_ = is_portable; }
-  bool is_portable() const { return is_portable_; }
-
-  void set_default_param_value(ParamValuePtr para_info) {
-    default_param_value_ = para_info;
+  void set_default_param(ParamValuePtr param) {
+    default_param_ = param;
     has_default_ = true;
   }
-  ParamValuePtr default_param_value() const { return default_param_value_; }
+  ParamValuePtr default_param() const { return default_param_; }
 
   std::shared_ptr<parallel::TensorLayout> tensor_layout() const { return tensor_layout_; }
   void set_tensor_layout(const std::shared_ptr<parallel::TensorLayout> &tensor_layout) {
@@ -313,8 +287,7 @@ class Parameter : public ANode {
  private:
   std::string name_;
   bool has_default_;
-  bool is_portable_;
-  ParamValuePtr default_param_value_;
+  ParamValuePtr default_param_;
   std::shared_ptr<parallel::TensorLayout> tensor_layout_;
 };
 using ParameterPtr = std::shared_ptr<Parameter>;

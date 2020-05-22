@@ -282,12 +282,14 @@ bool AscendKernelRuntime::GenTask(const session::KernelGraph *graph) {
   }
 
   AscendStreamAssign &assign_instance = AscendStreamAssign::GetInstance();
+  AscendStreamMng &stream_manager = AscendStreamMng::GetInstance();
   // the streams' flag not HEAD_STREAM
   std::vector<uint32_t> wait_active_stream_list;
   assign_instance.GetWaitStreams(&wait_active_stream_list);
-  auto force_copy_stream_list = assign_instance.hcom_streams();
+  std::vector<uint32_t> force_copy_stream_list;
+  assign_instance.GetHcomStreams(&force_copy_stream_list);
 
-  MS_LOG(INFO) << "call DavinciModel total stream num:" << assign_instance.GetTotalStreamNum()
+  MS_LOG(INFO) << "call DavinciModel total stream num:" << stream_manager.GetCurAllocStreamNum()
                << ", total event num:" << assign_instance.total_event_num()
                << ", wait_active_stream_list size:" << wait_active_stream_list.size()
                << ", force_copy_stream_list size:" << force_copy_stream_list.size();
@@ -295,7 +297,7 @@ bool AscendKernelRuntime::GenTask(const session::KernelGraph *graph) {
   std::vector<std::shared_ptr<ge::model_runner::OpInfo>> empty_list;
   std::shared_ptr<ge::model_runner::DavinciModel> model = std::make_shared<ge::model_runner::DavinciModel>(
     task_info_list, empty_list, empty_list, empty_list, empty_list, wait_active_stream_list, force_copy_stream_list, 0,
-    0, 0, 0, 0, 0, assign_instance.GetTotalStreamNum(), 1, assign_instance.total_event_num(), 0);
+    0, 0, 0, 0, 0, stream_manager.GetCurAllocStreamNum(), 1, assign_instance.total_event_num(), 0);
 
   auto ret = graph_model_map_.insert(std::make_pair(graph->graph_id(), model));
   if (!ret.second) {
@@ -333,12 +335,11 @@ bool AscendKernelRuntime::LoadTask(const session::KernelGraph *graph) {
   bool status = ge::model_runner::ModelRunner::Instance().LoadDavinciModel(device_id_, 0, model_iter->first,
                                                                            model_iter->second, listener);
   if (!status) {
-    MS_LOG(ERROR) << "load task failed";
-    return false;
+    MS_LOG(EXCEPTION) << "Load Task Failed";
   }
   if (ProfilingManager::GetInstance().IsProfiling()) {
-    std::vector<uint32_t> task_ids = ge::model_runner::ModelRunner::Instance().GetTaskIdList(model_iter->first);
-    ProfilingUtils::ReportProfilingData(graph->graph_id(), task_ids);
+    auto task_ids = ge::model_runner::ModelRunner::Instance().GetTaskIdList(model_iter->first);
+    ProfilingUtils::ReportProfilingData(task_ids, NOT_NULL(graph));
   }
   return true;
 }

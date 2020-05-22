@@ -34,7 +34,7 @@ import copy
 import numpy as np
 
 from mindspore._c_dataengine import DataType, TFReaderOp, ImageFolderOp, CifarOp, MnistOp, ManifestOp, \
-    MindRecordOp, TextFileOp, CBatchInfo
+    MindRecordOp, TextFileOp, VOCOp, CBatchInfo
 from mindspore._c_expression import typing
 
 from mindspore import log as logger
@@ -44,7 +44,7 @@ from .validators import check, check_batch, check_shuffle, check_map, check_filt
     check_rename, \
     check_take, check_project, check_imagefolderdatasetv2, check_mnist_cifar_dataset, check_manifestdataset, \
     check_tfrecorddataset, check_vocdataset, check_celebadataset, check_minddataset, check_generatordataset, \
-    check_sync_wait, check_zip_dataset, check_add_column, check_textfiledataset
+    check_sync_wait, check_zip_dataset, check_add_column, check_textfiledataset, check_concat
 from ..core.datatypes import mstype_to_detype, mstypelist_to_detypelist
 
 try:
@@ -146,6 +146,9 @@ class Dataset:
         self._num_classes = None
         self._repeat_count = None
         self._sync = False
+
+    def __add__(self, datasets):
+        return self.concat(datasets)
 
     def get_args(self):
         """
@@ -264,6 +267,50 @@ class Dataset:
             >>> data = data.shuffle(4)
         """
         return ShuffleDataset(self, buffer_size)
+
+    def flat_map(self, func):
+        """
+        Maps `func` to each row in dataset and flatten the result.
+
+        The specified `func` is a function that must take one 'Ndarray' as input
+        and return a 'Dataset'.
+
+        Args:
+            func (function): A function that must take one 'Ndarray' as an argument and
+                return a 'Dataset'.
+
+        Returns:
+            Dataset, applied by the function.
+
+        Examples:
+            >>> import mindspore.dataset as ds
+            >>> import mindspore.dataset.transforms.nlp.utils as nlp
+            >>> # declare a function which returns a Dataset object
+            >>> def flat_map_func(x):
+            >>>     data_dir = nlp.as_text(x[0])
+            >>>     d = ds.ImageFolderDatasetV2(data_dir)
+            >>>     return d
+            >>> # data is a Dataset object
+            >>> data = ds.TextFileDataset(DATA_FILE)
+            >>> data = data.flat_map(flat_map_func)
+
+        Raises:
+            TypeError: If `func` is not a function.
+            TypeError: If `func` doesn't return a Dataset.
+        """
+        dataset = None
+        if not hasattr(func, '__call__'):
+            raise TypeError("func must be a function.")
+
+        for row_data in self:
+            if dataset is None:
+                dataset = func(row_data)
+            else:
+                dataset += func(row_data)
+
+        if not isinstance(dataset, Dataset):
+            raise TypeError("flat_map must return a Dataset object.")
+        return dataset
 
     @check_map
     def map(self, input_columns=None, operations=None, output_columns=None, columns_order=None,
@@ -559,6 +606,37 @@ class Dataset:
         else:
             raise TypeError("The zip function %s type error!" % (datasets))
         return ZipDataset(datasets)
+
+    @check_concat
+    def concat(self, datasets):
+        """
+        Concat the datasets in the input list of datasets, supported using "+" to reload concat operation.
+
+        Note:
+            The column name，column data type and rank of column data should be the same in input datasets.
+
+        Args:
+            datasets (list or class Dataset): A list of datasets or a single class Dataset
+                to be concatenated together with this dataset.
+
+        Returns:
+            ConcatDataset, dataset concatenated.
+
+        Examples:
+            >>> import mindspore.dataset as ds
+            >>> # ds1 and ds2 are instances of Dataset object
+            >>> # creates a dataset by concating ds1 and ds2 with "+" operation
+            >>> data1 = ds1 + ds2
+            >>> # creates a dataset by concating ds1 and ds2 with concat operation
+            >>> data1 = ds1.concat(ds2)
+        """
+        if isinstance(datasets, Dataset):
+            datasets = [self] + [datasets]
+        elif isinstance(datasets, list):
+            datasets = [self] + datasets
+        else:
+            raise TypeError("The concat_dataset function %s type error!" % (datasets))
+        return ConcatDataset(datasets)
 
     @check_rename
     def rename(self, input_columns, output_columns):
@@ -1658,6 +1736,39 @@ class ZipDataset(DatasetOp):
         return args
 
 
+class ConcatDataset(DatasetOp):
+    """
+    The result of applying concat dataset operator to the input Dataset.
+
+    Args:
+        datasets (list): A list of datasets to be concatenated together.
+
+    Raises:
+        TypeError: If dataset is not an instance of Dataset.
+    """
+
+    def __init__(self, datasets):
+        super().__init__()
+        for dataset in datasets:
+            if not isinstance(dataset, Dataset):
+                raise TypeError("The parameter %s of concat has type error!" % (dataset))
+        self.datasets = datasets
+        for data in datasets:
+            self.input.append(data)
+            data.output.append(self)
+
+    def get_dataset_size(self):
+        """
+        Get the number of batches in an epoch.
+
+        Return:
+            Number, number of batches.
+        """
+        children_sizes = [c.get_dataset_size() for c in self.input]
+        dataset_size = np.sum(children_sizes)
+        return dataset_size
+
+
 class RenameDataset(DatasetOp):
     """
     The result of applying Rename operator to the input Dataset.
@@ -2189,7 +2300,7 @@ class MindDataset(SourceDataset):
     A source dataset that reads from shard files and database.
 
     Args:
-        dataset_file (str): one of file names in dataset.
+        dataset_file (str, list[str]): One of file names or file list in dataset.
         columns_list (list[str], optional): List of columns to be read (default=None).
         num_parallel_workers (int, optional): The number of readers (default=None).
         shuffle (bool, optional): Whether or not to perform shuffle on the dataset
@@ -2214,6 +2325,10 @@ class MindDataset(SourceDataset):
                  shuffle=None, num_shards=None, shard_id=None,
                  block_reader=False, sampler=None):
         super().__init__(num_parallel_workers)
+        if isinstance(dataset_file, list):
+            self.load_dataset = False
+        else:
+            self.load_dataset = True
         self.dataset_file = dataset_file
         self.columns_list = columns_list
         self.global_shuffle = shuffle
@@ -2256,6 +2371,7 @@ class MindDataset(SourceDataset):
     def get_args(self):
         args = super().get_args()
         args["dataset_file"] = self.dataset_file
+        args["load_dataset"] = self.load_dataset
         args["columns_list"] = self.columns_list
         args["global_shuffle"] = self.global_shuffle
         args["partitions"] = self.partitions
@@ -2272,8 +2388,11 @@ class MindDataset(SourceDataset):
         Return:
             Number, number of batches.
         """
-
-        num_rows = MindRecordOp.get_num_rows(self.dataset_file, self.sampler)
+        if self.load_dataset:
+            dataset_file = [self.dataset_file]
+        else:
+            dataset_file = self.dataset_file
+        num_rows = MindRecordOp.get_num_rows(dataset_file, self.load_dataset, self.sampler)
         if self.partitions is not None and self.partitions[0] > 0:
             if num_rows % self.partitions[0] == 0:
                 num_rows = num_rows // self.partitions[0]
@@ -2294,11 +2413,11 @@ def _iter_fn(dataset, num_samples):
             except StopIteration:
                 return
             # convert output tensors to ndarrays
-            yield tuple([np.array(x) for x in val])
+            yield tuple([np.array(x, copy=False) for x in val])
     else:
         for val in dataset:
             # convert output tensors to ndarrays
-            yield tuple([np.array(x) for x in val])
+            yield tuple([np.array(x, copy=False) for x in val])
 
 
 def _generator_fn(generator, num_samples):
@@ -2332,12 +2451,12 @@ def _py_sampler_fn(sampler, num_samples, dataset):
                 return
             val = dataset[idx]
             # convert output tensors to ndarrays
-            yield tuple([np.array(x) for x in val])
+            yield tuple([np.array(x, copy=False) for x in val])
     else:
         for i in sampler:
             val = dataset[i]
             # convert output tensors to ndarrays
-            yield tuple([np.array(x) for x in val])
+            yield tuple([np.array(x, copy=False) for x in val])
 
 
 def _cpp_sampler_fn(sampler, dataset):
@@ -2348,7 +2467,7 @@ def _cpp_sampler_fn(sampler, dataset):
     for i in indices:
         val = dataset[i]
         # convert output tensors to ndarrays
-        yield tuple([np.array(x) for x in val])
+        yield tuple([np.array(x, copy=False) for x in val])
 
 
 def _cpp_sampler_fn_mp(sampler, dataset, num_worker):
@@ -2437,7 +2556,7 @@ def _sampler_fn_mp(indices, dataset, num_worker):
         # Set eoe event once all indices are sent
         if idx_cursor == len(indices) and not eoe.is_set():
             eoe.set()
-        yield tuple([np.array(x) for x in result])
+        yield tuple([np.array(x, copy=False) for x in result])
 
 
 def _generator_worker_loop(dataset, idx_queue, result_queue, eoe):
@@ -2549,35 +2668,35 @@ class GeneratorDataset(SourceDataset):
             when num_shards is also specified. Random accessible input is required.
 
     Examples:
-        >>> import mindspore.dataengine as de
+        >>> import mindspore.dataset as ds
         >>> # 1) Multidimensional generator function as callable input
         >>> def generator_md():
         >>>     for i in range(64):
         >>>         yield (np.array([[i, i + 1], [i + 2, i + 3]]),)
         >>> # create multi_dimension_generator_dataset with GeneratorMD and column name "multi_dimensional_data"
-        >>> multi_dimension_generator_dataset = de.GeneratorDataset(generator_md, ["multi_dimensional_data"])
+        >>> multi_dimension_generator_dataset = ds.GeneratorDataset(generator_md, ["multi_dimensional_data"])
         >>> # 2) Multi-column generator function as callable input
         >>> def generator_mc(maxid = 64):
         >>>     for i in range(maxid):
         >>>         yield (np.array([i]), np.array([[i, i + 1], [i + 2, i + 3]]))
         >>> # create multi_column_generator_dataset with GeneratorMC and column names "col1" and "col2"
-        >>> multi_column_generator_dataset = de.GeneratorDataset(generator_mc, ["col1", "col2"])
+        >>> multi_column_generator_dataset = ds.GeneratorDataset(generator_mc, ["col1", "col2"])
         >>> # 3) Iterable dataset as iterable input
         >>> class MyIterable():
         >>>     def __iter__(self):
         >>>         return # User implementation
         >>> # create iterable_generator_dataset with MyIterable object
-        >>> iterable_generator_dataset = de.GeneratorDataset(MyIterable(), ["col1"])
+        >>> iterable_generator_dataset = ds.GeneratorDataset(MyIterable(), ["col1"])
         >>> # 4) Random accessible dataset as Random accessible input
         >>> class MyRA():
         >>>     def __getitem__(self, index):
         >>>         return # User implementation
         >>> # create ra_generator_dataset with MyRA object
-        >>> ra_generator_dataset = de.GeneratorDataset(MyRA(), ["col1"])
+        >>> ra_generator_dataset = ds.GeneratorDataset(MyRA(), ["col1"])
         >>> # List/Dict/Tuple is also random accessible
-        >>> list_generator = de.GeneratorDataset([(np.array(0),), (np.array(1)), (np.array(2))], ["col1"])
+        >>> list_generator = ds.GeneratorDataset([(np.array(0),), (np.array(1)), (np.array(2))], ["col1"])
         >>> # 5) Built-in Sampler
-        >>> my_generator = de.GeneratorDataset(my_ds, ["img", "label"], sampler=samplers.RandomSampler())
+        >>> my_generator = ds.GeneratorDataset(my_ds, ["img", "label"], sampler=samplers.RandomSampler())
         >>>
     """
 
@@ -3454,6 +3573,12 @@ class VOCDataset(SourceDataset):
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
+        task (str): Set the task type of reading voc data, now only support "Segmentation" or "Detection"
+            (default="Segmentation")
+        mode(str): Set the data list txt file to be readed (default="train")
+        class_indexing (dict, optional): A str-to-int mapping from label name to index
+            (default=None, the folder names will be sorted alphabetically and each
+            class will be given a unique index starting from 0).
         num_samples (int, optional): The number of images to be included in the dataset
             (default=None, all images).
         num_parallel_workers (int, optional): Number of workers to read the data
@@ -3469,27 +3594,41 @@ class VOCDataset(SourceDataset):
             argument should be specified only when num_shards is also specified.
 
     Raises:
+        RuntimeError: If xml of Annotations is a invalid format
+        RuntimeError: If xml of Annotations loss attribution of "object"
+        RuntimeError: If xml of Annotations loss attribution of "bndbox"
         RuntimeError: If sampler and shuffle are specified at the same time.
         RuntimeError: If sampler and sharding are specified at the same time.
         RuntimeError: If num_shards is specified but shard_id is None.
         RuntimeError: If shard_id is specified but num_shards is None.
+        ValueError: If task is not equal 'Segmentation' or 'Detection'.
+        ValueError: If task equal 'Segmentation' but class_indexing is not None.
+        ValueError: If txt related to mode is not exist.
         ValueError: If shard_id is invalid (< 0 or >= num_shards).
 
     Examples:
         >>> import mindspore.dataset as ds
         >>> dataset_dir = "/path/to/voc_dataset_directory"
-        >>> # 1) read all VOC dataset samples in dataset_dir with 8 threads in random order:
-        >>> voc_dataset = ds.VOCDataset(dataset_dir, num_parallel_workers=8)
-        >>> # 2) read then decode all VOC dataset samples in dataset_dir in sequence:
-        >>> voc_dataset = ds.VOCDataset(dataset_dir, decode=True, shuffle=False)
-        >>> # in VOC dataset, each dictionary has keys "image" and "target"
+        >>> # 1) read VOC data for segmenatation train
+        >>> voc_dataset = ds.VOCDataset(dataset_dir, task="Segmentation", mode="train")
+        >>> # 2) read VOC data for detection train
+        >>> voc_dataset = ds.VOCDataset(dataset_dir, task="Detection", mode="train")
+        >>> # 3) read all VOC dataset samples in dataset_dir with 8 threads in random order:
+        >>> voc_dataset = ds.VOCDataset(dataset_dir, task="Detection", mode="train", num_parallel_workers=8)
+        >>> # 4) read then decode all VOC dataset samples in dataset_dir in sequence:
+        >>> voc_dataset = ds.VOCDataset(dataset_dir, task="Detection", mode="train", decode=True, shuffle=False)
+        >>> # in VOC dataset, if task='Segmentation', each dictionary has keys "image" and "target"
+        >>> # in VOC dataset, if task='Detection', each dictionary has keys "image" and "annotation"
     """
 
     @check_vocdataset
-    def __init__(self, dataset_dir, num_samples=None, num_parallel_workers=None,
-                 shuffle=None, decode=False, sampler=None, num_shards=None, shard_id=None):
+    def __init__(self, dataset_dir, task="Segmentation", mode="train", class_indexing=None, num_samples=None,
+                 num_parallel_workers=None, shuffle=None, decode=False, sampler=None, num_shards=None, shard_id=None):
         super().__init__(num_parallel_workers)
         self.dataset_dir = dataset_dir
+        self.task = task
+        self.mode = mode
+        self.class_indexing = class_indexing
         self.sampler = _select_sampler(num_samples, sampler, shuffle, num_shards, shard_id)
         self.num_samples = num_samples
         self.decode = decode
@@ -3500,6 +3639,9 @@ class VOCDataset(SourceDataset):
     def get_args(self):
         args = super().get_args()
         args["dataset_dir"] = self.dataset_dir
+        args["task"] = self.task
+        args["mode"] = self.mode
+        args["class_indexing"] = self.class_indexing
         args["num_samples"] = self.num_samples
         args["sampler"] = self.sampler
         args["decode"] = self.decode
@@ -3516,6 +3658,28 @@ class VOCDataset(SourceDataset):
             Number, number of batches.
         """
         return self.num_samples
+
+    def get_class_indexing(self):
+        """
+        Get the class index.
+
+        Return:
+            Dict, A str-to-int mapping from label name to index.
+        """
+        if self.task != "Detection":
+            raise NotImplementedError()
+
+        if self.num_samples is None:
+            num_samples = 0
+        else:
+            num_samples = self.num_samples
+
+        if self.class_indexing is None:
+            class_indexing = dict()
+        else:
+            class_indexing = self.class_indexing
+
+        return VOCOp.get_class_indexing(self.dataset_dir, self.task, self.mode, class_indexing, num_samples)
 
 
 class CelebADataset(SourceDataset):

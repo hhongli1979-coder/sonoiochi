@@ -91,6 +91,8 @@ constexpr size_t kBackendTransDataInputNum = 2;
 constexpr size_t kApplyMomentumInputNum = 6;
 constexpr size_t kBiasAddInputNum = 3;
 constexpr size_t kTopkInputNum = 3;
+constexpr size_t kLarsV2InputNum = 5;
+constexpr size_t kFusedMulApplyMomentumOutputNum = 2;
 
 enum FusedBatchNormInput {
   kX = 1,
@@ -110,6 +112,9 @@ enum ConvBn1Output {
 };
 
 std::vector<int> Convert2Int(const std::vector<size_t> &v);
+
+// check whether node1 depends on node2 or not
+bool IsDepend(const FuncGraphPtr &graph, const AnfNodePtr &node1, const AnfNodePtr &node2);
 
 bool UnVisited(const BaseRef &n);
 

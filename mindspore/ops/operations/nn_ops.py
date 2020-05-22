@@ -183,6 +183,41 @@ class LogSoftmax(PrimitiveWithInfer):
         return logits
 
 
+class Softplus(PrimitiveWithInfer):
+    r"""
+    Softplus activation function.
+
+    Softplus is a smooth approximation to the ReLU function.
+    The function is shown as follows:
+
+    .. math::
+        \text{output} = \log(1 + \exp(\text{input_x})),
+
+    Inputs:
+        - **input_x** (Tensor) - The input tensor whose data type should be float.
+
+    Outputs:
+        Tensor, with the same type and shape as the `input_x`.
+
+    Examples:
+        >>> input_x = Tensor(np.array([1, 2, 3, 4, 5]), mindspore.float32)
+        >>> softplus = P.Softplus()
+        >>> softplus(input_x)
+        [1.3132615, 2.126928, 3.0485873, 4.01815, 5.0067153]
+    """
+    @prim_attr_register
+    def __init__(self):
+        """init Softplus"""
+        self.init_prim_io_names(inputs=['x'], outputs=['output'])
+
+    def infer_shape(self, input_x):
+        return input_x
+
+    def infer_dtype(self, input_x):
+        validator.check_tensor_type_same({'input_x': input_x}, mstype.float_type, self.name)
+        return input_x
+
+
 class ReLU(PrimitiveWithInfer):
     r"""
     Computes ReLU(Rectified Linear Unit) of input tensor element-wise.
@@ -827,6 +862,7 @@ class DepthwiseConv2dNative(PrimitiveWithInfer):
         self.channel_multiplier = validator.check_integer("channel_multiplier", channel_multiplier, 0, Rel.GT,
                                                           self.name)
         self.group = validator.check_integer("group", group, 0, Rel.GT, self.name)
+        self.add_prim_attr('offset_a', 0)
 
     def infer_shape(self, x_shape, w_shape):
         validator.check_integer("weight rank", len(w_shape), 4, Rel.EQ, self.name)
@@ -1186,16 +1222,18 @@ class Conv2DBackpropInput(PrimitiveWithInfer):
         kernel_w = self.kernel_size[1]
         stride_h = self.stride[0]
         stride_w = self.stride[1]
+        dilation_h = self.dilation[2]
+        dilation_w = self.dilation[3]
         # default pad mode is valid
         pad_list = (0, 0, 0, 0)
         if self.pad_list:
             pad_list = tuple(self.pad_list)
         elif self.pad_mode == "SAME":
-            pad_needed_h = max(0, (dout_shape[2] - 1) * stride_h + kernel_h - x_size_v[2])
+            pad_needed_h = max(0, (dout_shape[2] - 1) * stride_h + dilation_h * (kernel_h - 1) + 1 - x_size_v[2])
             pad_top = math.floor(pad_needed_h / 2)
             pad_bottom = pad_needed_h - pad_top
 
-            pad_needed_w = max(0, (dout_shape[3] - 1) * stride_w + kernel_w - x_size_v[3])
+            pad_needed_w = max(0, (dout_shape[3] - 1) * stride_w + dilation_w * (kernel_w - 1) + 1 - x_size_v[3])
             pad_left = math.floor(pad_needed_w / 2)
             pad_right = pad_needed_w - pad_left
             pad_list = (pad_top, pad_bottom, pad_left, pad_right)
@@ -1427,11 +1465,8 @@ class ApplyMomentum(PrimitiveWithInfer):
     def __init__(self, use_nesterov=False, use_locking=False, gradient_scale=1.0):
         self.init_prim_io_names(inputs=['variable', 'accumulation', 'learning_rate', 'gradient', 'momentum'],
                                 outputs=['output'])
-        self.is_tbe = context.get_context("device_target") == "Ascend"
 
     def infer_shape(self, v_shape, a_shape, l_shape, g_shape, m_shape):
-        if self.is_tbe:
-            return v_shape, v_shape
         return v_shape
 
     def infer_dtype(self, v_dtype, a_dtype, l_dtype, g_dtype, m_dtype):
@@ -1442,8 +1477,6 @@ class ApplyMomentum(PrimitiveWithInfer):
         validator.check_scalar_or_tensor_type_same({"l_dtype": l_dtype}, valid_types, self.name)
         validator.check_scalar_or_tensor_type_same({"g_dtype": g_dtype}, valid_types, self.name)
         validator.check_scalar_or_tensor_type_same({"m_dtype": m_dtype}, valid_types, self.name)
-        if self.is_tbe:
-            return g_dtype, g_dtype
         return g_dtype
 
 
@@ -1527,7 +1560,7 @@ class L2Loss(PrimitiveWithInfer):
 
     def infer_dtype(self, x_type):
         validator.check_subclass("x_type", x_type, mstype.tensor, self.name)
-        valid_types = [mstype.float16, mstype.float32, mstype.double]
+        valid_types = [mstype.float16, mstype.float32]
         validator.check_tensor_type_same({'x_type': x_type}, valid_types, self.name)
         return x_type
 
@@ -1732,7 +1765,7 @@ class LayerNorm(Primitive):
     `Layer Normalization <https://arxiv.org/abs/1607.06450>`_.
 
     .. math::
-        y = \frac{x - mean]}{\sqrt{variance + \epsilon}} * \gamma + \beta
+        y = \frac{x - mean}{\sqrt{variance + \epsilon}} * \gamma + \beta
 
     where :math:`\gamma` is scale, :math:`\beta` is bias, :math:`\epsilon` is epsilon.
 
@@ -1755,8 +1788,8 @@ class LayerNorm(Primitive):
 
         - **output_x** (Tensor) - The normalized input, has the same type and shape as the `input_x`.
           The shape is :math:`(N, C)`.
-        - **updated_gamma** (Tensor) - Tensor of shape :math:`(C,)`.
-        - **updated_beta** (Tensor) - Tensor of shape :math:`(C,)`.
+        - **mean** (Tensor) - Tensor of shape :math:`(C,)`.
+        - **variance** (Tensor) - Tensor of shape :math:`(C,)`.
 
     Examples:
         >>> input_x = Tensor(np.array([[1, 2, 3], [1, 2, 3]]), mindspore.float32)
@@ -1839,6 +1872,7 @@ class DropoutGenMask(Primitive):
         self.init_prim_io_names(inputs=['shape', 'keep_prob'], outputs=['output'])
         validator.check_value_type("Seed0", Seed0, [int], self.name)
         validator.check_value_type("Seed1", Seed1, [int], self.name)
+        self.add_prim_attr("_random_effect", True)
 
 
 class DropoutDoMask(PrimitiveWithInfer):
@@ -1992,7 +2026,7 @@ class OneHot(PrimitiveWithInfer):
         depth_val = depth['value']
         validator.check_integer("depth", depth_val, 0, Rel.GE, self.name)
         # create new dimension at end if self.axis is -1
-        indices_shp.insert(self.axis, depth_val) if self.axis >= 0 else indices_shp.append(depth_val)
+        _ = indices_shp.insert(self.axis, depth_val) if self.axis >= 0 else indices_shp.append(depth_val)
 
         return {'shape': indices_shp,
                 'dtype': on_value['dtype'],
@@ -2046,7 +2080,7 @@ class GetNext(PrimitiveWithInfer):
     Note:
         GetNext op needs to be associated with network and also depends on the init_dataset interface,
         it can't be used directly as a single op.
-        For details, please refer to `nn.cell_wrapper.DataWrapper` source code.
+        For details, please refer to `nn.DataWrapper` source code.
 
     Args:
         types (list[:class:`mindspore.dtype`]): The type of the outputs.
@@ -2157,8 +2191,9 @@ class LSTM(PrimitiveWithInfer):
             self.num_directions = 1
 
     def infer_shape(self, x_shape, h_shape, c_shape, w_shape):
-        # (batch, seq, feature)
+        # (seq, batch_size, feature)
         validator.check_integer("x rank", len(x_shape), 3, Rel.EQ, self.name)
+        validator.check_integer("x[2]", x_shape[2], self.input_size, Rel.EQ, self.name)
 
         # h and c should be same shape
         validator.check_integer("h rank", len(h_shape), 3, Rel.EQ, self.name)
@@ -2282,7 +2317,7 @@ class MirrorPad(PrimitiveWithInfer):
     Pads the input tensor according to the paddings and mode.
 
     Args:
-        mode (string): Specifies padding mode. The optional values are "REFLECT", "SYMMETRIC".
+        mode (str): Specifies padding mode. The optional values are "REFLECT", "SYMMETRIC".
             Default: "REFLECT".
 
     Inputs:
@@ -2296,10 +2331,10 @@ class MirrorPad(PrimitiveWithInfer):
     Outputs:
         Tensor, the tensor after padding.
 
-        - If 'mode` is "REFLECT", it uses a way of symmetrical copying throught the axis of symmetry to fill in,
-          symmetry. If the `input_x` is [[1,2,3],[4,5,6],[7,8,9]] and `paddings` is [[1,1],[2,2]], then the
+        - If `mode` is "REFLECT", it uses a way of symmetrical copying throught the axis of symmetry to fill in.
+          If the `input_x` is [[1,2,3],[4,5,6],[7,8,9]] and `paddings` is [[1,1],[2,2]], then the
           Outputs is [[6,5,4,5,6,5,4],[3,2,1,2,3,2,1],[6,5,4,5,6,5,4],[9,8,7,8,9,8,7],[6,5,4,5,6,5,4]].
-        - If 'mode' is "SYMMETRIC", the filling method is similar to the "REFLECT". It is also copied
+        - If `mode` is "SYMMETRIC", the filling method is similar to the "REFLECT". It is also copied
           according to the symmetry axis, except that it includes the symmetry axis. If the `input_x`
           is [[1,2,3],[4,5,6],[7,8,9]] and `paddings` is [[1,1],[2,2]], then the Outputs is
           [[2,1,1,2,3,3,2],[2,1,1,2,3,3,2],[5,4,4,5,6,6,5],[8,7,7,8,9,9,8],[8,7,7,8,9,9,8]].
@@ -2583,13 +2618,13 @@ class SparseApplyAdagrad(PrimitiveWithInfer):
             validator.check('var_shape[1:]', var_shape[1:], 'grad_shape[1:]', grad_shape[1:], Rel.EQ, self.name)
         validator.check_integer("indices rank", len(indices_shape), 1, Rel.EQ, self.name)
         validator.check('grad_shape[0]', grad_shape[0], 'indices_shape[0]', indices_shape[0], Rel.EQ, self.name)
-        return var_shape, accum_shape
+        return var_shape
 
     def infer_dtype(self, var_type, accum_type, grad_type, indices_type):
         args = {'var': var_type, 'accum': accum_type, 'grad': grad_type}
         validator.check_tensor_type_same(args, (mstype.float32,), self.name)
         validator.check_tensor_type_same({'indices': indices_type}, [mstype.int32], self.name)
-        return var_type, accum_type
+        return var_type
 
 
 class LARSUpdate(PrimitiveWithInfer):
@@ -2763,3 +2798,143 @@ class ConfusionMulGrad(PrimitiveWithInfer):
         validator.check_subclass("input1_dtype", input1_dtype, mstype.tensor, self.name)
         validator.check_subclass("input2_dtype", input2_dtype, mstype.tensor, self.name)
         return input0_dtype, input1_dtype
+
+
+class Dropout(PrimitiveWithInfer):
+    """
+    During training, randomly zeroes some of the elements of the input tensor with probability.
+
+    Args:
+        drop_prob (float): probability of an element to be zeroed. Default: 0.
+
+    Inputs:
+        - **shape** (tuple[int]) - The shape of target mask.
+
+    Outputs:
+        Tensor, the value of generated mask for input shape.
+
+    Examples:
+        >>> dropout = P.Dropout(drop_prob=0.5)
+        >>> in = Tensor((20, 16, 50, 50))
+        >>> out = dropout(in)
+    """
+    @prim_attr_register
+    def __init__(self, drop_prob=0):
+        self.drop_prob = validator.check_number_range("drop_prob", drop_prob, 0, 1, Rel.INC_BOTH, self.name)
+
+    def infer_shape(self, x_shape):
+        validator.check_integer("x_shape", len(x_shape), 1, Rel.GE, self.name)
+        mask_shape = x_shape
+        return x_shape, mask_shape
+
+    def infer_dtype(self, x_dtype):
+        valid_types = (mstype.float16, mstype.float32)
+        validator.check_tensor_type_same({"x_dtype": x_dtype}, valid_types, self.name)
+        return x_dtype, x_dtype
+
+
+class DropoutGrad(PrimitiveWithInfer):
+    """
+    The gradient of Dropout. During training, randomly zeroes some of the elements
+    of the input tensor with probability.
+
+    Args:
+        drop_prob (float): probability of an element to be zeroed. Default: 0.
+
+    Inputs:
+        - **shape** (tuple[int]) - The shape of target mask.
+
+    Outputs:
+        Tensor, the value of generated mask for input shape.
+
+    Examples:
+        >>> dropout_grad = P.DropoutGrad(drop_prob=0.5)
+        >>> in = Tensor((20, 16, 50, 50))
+        >>> out = dropout_grad(in)
+    """
+    @prim_attr_register
+    def __init__(self, drop_prob=0):
+        self.drop_prob = validator.check_number_range("drop_prob", drop_prob, 0, 1, Rel.INC_BOTH, self.name)
+
+    def infer_shape(self, dy_shape, mask_shape):
+        return dy_shape
+
+    def infer_dtype(self, dy_dtype, mask_dtype):
+        valid_types = (mstype.float16, mstype.float32)
+        validator.check_tensor_type_same({"dy_dtype": dy_dtype}, valid_types, self.name)
+        return dy_dtype
+
+
+class CTCLoss(PrimitiveWithInfer):
+    """
+    Calculates the CTC(Connectionist Temporal Classification) loss. Also calculates the gradient.
+
+    Args:
+        preprocess_collapse_repeated (bool): If True, repeated labels are collapsed prior to the CTC calculation.
+                                             Default: False.
+        ctc_merge_repeated (bool): If False, during CTC calculation, repeated non-blank labels will not be merged
+                                   and are interpreted as individual labels. This is a simplfied version if CTC.
+                                   Default: True.
+        ignore_longer_outputs_than_inputs (bool): If True, sequences with longer outputs than inputs will be ignored.
+                                                  Default: False.
+
+    Inputs:
+        - **inputs** (Tensor) - The input Tensor should be a `3-D` tensor whose shape is
+          :math:`(max_time, batch_size, num_class)`. `num_class` should be `num_labels + 1` classes, `num_labels`
+          indicates the number of actual labels. Blank labels are reserved.
+        - **labels_indices** (Tensor) - The indices of labels. `labels_indices[i, :] == [b, t]` means `labels_values[i]`
+          stores the id for `(batch b, time t)`. The type must be int64 and rank must be 2.
+        - **labels_values** (Tensor) - A `1-D` input tensor. The values associated with the given batch and time. The
+          type must be int32. `labels_values[i]` must in the range of `[0, num_class)`.
+        - **sequence_length** (Tensor) - A tensor containing sequence lengths with the shape of :math:`(batch_size)`.
+          The type must be int32. Each value in the tensor should not greater than `max_time`.
+
+    Outputs:
+        - **loss** (Tensor) - A tensor containing log-probabilities, the shape is :math:`(batch_size)`. Has the same
+          type with `inputs`.
+        - **gradient** (Tensor) - The gradient of `loss`. Has the same type and shape with `inputs`.
+
+    Examples:
+        >>> inputs = Tensor(np.random.random((2, 2, 3)), mindspore.float32)
+        >>> labels_indices = Tensor(np.array([[0, 0], [1, 0]]), mindspore.int64)
+        >>> labels_values = Tensor(np.array([2, 2]), mindspore.int32)
+        >>> sequence_length = Tensor(np.array([2, 2]), mindspore.int32)
+        >>> ctc_loss = P.CTCloss()
+        >>> output = ctc_loss(inputs, labels_indices, labels_values, sequence_length)
+    """
+    @prim_attr_register
+    def __init__(self, preprocess_collapse_repeated=False, ctc_merge_repeated=False,
+                 ignore_longer_outputs_than_inputs=False):
+        self.init_prim_io_names(inputs=["inputs", "labels_indices", "labels_values", "sequence_length"],
+                                outputs=["loss", "gradient"])
+        validator.check_value_type("preprocess_collapse_repeated", preprocess_collapse_repeated, [bool], self.name)
+        self.preprocess_collapse_repeated_ = preprocess_collapse_repeated
+        self.ctc_merge_repeated_ = validator.check_value_type("ctc_merge_repeated", ctc_merge_repeated,
+                                                              [bool], self.name)
+        validator.check_value_type("ignore_longer_outputs_than_inputs",
+                                   ignore_longer_outputs_than_inputs, [bool], self.name)
+        self.ignore_longer_outputs_than_inputs_ = ignore_longer_outputs_than_inputs
+
+    def infer_shape(self, inputs, labels_indices, labels_values, sequence_length):
+        validator.check_integer("inputs rank", len(inputs), 3, Rel.EQ, self.name)
+        validator.check_integer("labels_indices rank", len(labels_indices), 2, Rel.EQ, self.name)
+        validator.check_integer("labels_values rank", len(labels_values), 1, Rel.EQ, self.name)
+        validator.check_integer("sequence_length rank", len(sequence_length), 1, Rel.EQ, self.name)
+        validator.check('labels_indices size', labels_indices[0], 'labels_values size',
+                        labels_values[0], Rel.EQ, self.name)
+        validator.check('inputs batch_size', inputs[1], 'sequence_length batch_size',
+                        sequence_length[0], Rel.EQ, self.name)
+        batch_size = []
+        batch_size.append(inputs[1])
+        return batch_size, inputs
+
+    def infer_dtype(self, inputs, labels_indices, labels_values, sequence_length):
+        validator.check_subclass("inputs_dtype", inputs, mstype.tensor, self.name)
+        validator.check_subclass("labels_indices_dtype", labels_indices, mstype.tensor, self.name)
+        validator.check_subclass("labels_values_dtype", labels_values, mstype.tensor, self.name)
+        validator.check_subclass("sequence_length_dtype", sequence_length, mstype.tensor, self.name)
+        validator.check_tensor_type_same({"inputs_dtype": inputs}, [mstype.float32, mstype.double], self.name)
+        validator.check_tensor_type_same({"labels_indices_dtype": labels_indices}, [mstype.int64], self.name)
+        validator.check_tensor_type_same({"labels_values_dtype": labels_values}, [mstype.int32], self.name)
+        validator.check_tensor_type_same({"sequence_length_dtype": sequence_length}, [mstype.int32], self.name)
+        return inputs, inputs

@@ -15,14 +15,16 @@
 """test imagenet to mindrecord tool"""
 import os
 import pytest
-from mindspore.mindrecord import ImageNetToMR
-from mindspore.mindrecord import FileReader
+
 from mindspore import log as logger
+from mindspore.mindrecord import FileReader
+from mindspore.mindrecord import ImageNetToMR
 
 IMAGENET_MAP_FILE = "../data/mindrecord/testImageNetDataWhole/labels_map.txt"
 IMAGENET_IMAGE_DIR = "../data/mindrecord/testImageNetDataWhole/images"
 MINDRECORD_FILE = "../data/mindrecord/testImageNetDataWhole/imagenet.mindrecord"
 PARTITION_NUMBER = 4
+
 
 def read(filename):
     """test file reade"""
@@ -36,6 +38,7 @@ def read(filename):
     assert count == 20
     reader.close()
 
+
 def test_imagenet_to_mindrecord():
     """test transform imagenet dataset to mindrecord."""
     imagenet_transformer = ImageNetToMR(IMAGENET_MAP_FILE, IMAGENET_IMAGE_DIR,
@@ -48,6 +51,7 @@ def test_imagenet_to_mindrecord():
     for i in range(PARTITION_NUMBER):
         os.remove(MINDRECORD_FILE + str(i))
         os.remove(MINDRECORD_FILE + str(i) + ".db")
+
 
 def test_imagenet_to_mindrecord_default_partition_number():
     """
@@ -63,6 +67,7 @@ def test_imagenet_to_mindrecord_default_partition_number():
     os.remove("{}".format(MINDRECORD_FILE))
     os.remove("{}.db".format(MINDRECORD_FILE))
 
+
 def test_imagenet_to_mindrecord_partition_number_0():
     """
     test transform imagenet dataset to mindrecord
@@ -73,6 +78,7 @@ def test_imagenet_to_mindrecord_partition_number_0():
                                             IMAGENET_IMAGE_DIR,
                                             MINDRECORD_FILE, 0)
         imagenet_transformer.transform()
+
 
 def test_imagenet_to_mindrecord_partition_number_none():
     """
@@ -85,6 +91,7 @@ def test_imagenet_to_mindrecord_partition_number_none():
                                             IMAGENET_IMAGE_DIR,
                                             MINDRECORD_FILE, None)
         imagenet_transformer.transform()
+
 
 def test_imagenet_to_mindrecord_illegal_filename():
     """

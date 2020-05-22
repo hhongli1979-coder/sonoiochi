@@ -14,10 +14,11 @@
  * limitations under the License.
  */
 
-#include "include/inference.h"
+#include "inference.h"
 #include "session/session_factory.h"
 
-namespace mindspore::inference {
+namespace mindspore {
+namespace inference {
 std::shared_ptr<Session> CreateSession(const char *model_buf, size_t size, const std::string &device,
                                        uint32_t device_id) {
   auto session = std::make_shared<Session>();
@@ -29,21 +30,26 @@ std::shared_ptr<Session> CreateSession(const char *model_buf, size_t size, const
   return session;
 }
 
-int Session::Init(const char *model_buf, size_t size, const std::string &device, uint32_t device_id) {
-//  std::shared_ptr<session::SessionBasic> session_base;
-  session_base_ = session::SessionFactory::Get().Create(device);
-  if (session_base_ == nullptr) {
+int Session::Init(const std::string &device, uint32_t device_id) {
+  std::shared_ptr<session::SessionBasic> session_base;
+  session_base = session::SessionFactory::Get().Create(device);
+  if (session_base == nullptr) {
     MS_LOG(ERROR) << "Session create failed!, please make sure target device:" << device << " is available.";
-    return 1;
+    return -1;
   }
-  session_base_->Init(device_id);
+  session_base->Init(device_id);
 
-  graph_id_ = session_base_->CompileGraph(model_buf, size);
+
   return 0;
 }
-
+    uint32_t CompileGraph(const FuncGraphPtr funcGraphPtr)
+{
+    return  session_base->CompileGraph(funcGraphPtr);
+}
 int Session::RunGraph(const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) {
-  session_base_->RunGraph(graph_id_, inputs, outputs);
+  session_base->RunGraph(graph_id_, inputs, outputs);
   return 0;
 }
+
+}  // namespace inference
 }  // namespace mindspore

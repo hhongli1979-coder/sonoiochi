@@ -50,6 +50,7 @@ SET(DE_UT_SRCS
     storage_op_test.cc
     task_manager_test.cc
     tensor_test.cc
+    tensor_string_test.cc
     tensorshape_test.cc
     tfReader_op_test.cc
     to_float16_op_test.cc
@@ -64,8 +65,10 @@ SET(DE_UT_SRCS
     cifar_op_test.cc
     celeba_op_test.cc
     take_op_test.cc
-    text_file_op_test.cc)
+    text_file_op_test.cc
     filter_op_test.cc
+    concat_op_test.cc
+    jieba_tokenizer_op_test.cc
     )
 
 add_executable(de_ut_tests ${DE_UT_SRCS})

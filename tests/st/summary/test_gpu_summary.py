@@ -12,21 +12,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import pytest
-import os
-import time
-import shutil
-import random
 import numpy as np
-import mindspore.nn as nn
+import os
+import pytest
+import random
+import shutil
+import time
+
 import mindspore.context as context
+import mindspore.nn as nn
 from mindspore.common.tensor import Tensor
 from mindspore.ops import operations as P
 from mindspore.train.summary.summary_record import SummaryRecord
 
-
 context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
-
 
 CUR_DIR = os.getcwd()
 SUMMARY_DIR_ME = CUR_DIR + "/test_me_summary_event_file/"
@@ -91,15 +90,13 @@ def train_summary_record_scalar_for_1(test_writer, steps, fwd_x, fwd_y):
 
 
 def me_scalar_summary(steps, tag=None, value=None):
-    test_writer = SummaryRecord(SUMMARY_DIR_ME_TEMP)
+    with SummaryRecord(SUMMARY_DIR_ME_TEMP) as test_writer:
+        x = Tensor(np.array([1.1]).astype(np.float32))
+        y = Tensor(np.array([1.2]).astype(np.float32))
 
-    x = Tensor(np.array([1.1]).astype(np.float32))
-    y = Tensor(np.array([1.2]).astype(np.float32))
+        out_me_dict = train_summary_record_scalar_for_1(test_writer, steps, x, y)
 
-    out_me_dict = train_summary_record_scalar_for_1(test_writer, steps, x, y)
-
-    test_writer.close()
-    return out_me_dict
+        return out_me_dict
 
 
 @pytest.mark.level0

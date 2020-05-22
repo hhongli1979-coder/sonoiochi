@@ -88,7 +88,7 @@ abstract::AbstractBasePtr FuncGraph::MakeAbstractClosure(const abstract::Analysi
 
 AnfNodePtr FuncGraph::output() const {
   // If return value is set, return should have two inputs.
-  if (return_ != nullptr && return_->inputs().size() == 2) {
+  if (return_ != nullptr) {
     return return_->input(1);
   } else {
     // If not set yet, return nullptr.
