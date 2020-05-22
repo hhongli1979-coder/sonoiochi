@@ -10,10 +10,6 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-return-type")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-unused-variable")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-sign-compare")
 
-file(GLOB_RECURSE MINNIE_FBS ${SRC_DIR}/schema/*.fbs)
-ms_build_flatbuffers("${MINNIE_FBS}" "${MINNIE_FBS}" minnie_fbs "${SRC_DIR}/schema/inner")
-include_directories(${SRC_DIR}/schema/inner)
-
 # add shared link library
 set(COMMON_SRC
         ${SRC_DIR}/tools/common/flag_parser.cc
@@ -37,10 +33,12 @@ else()
     endif ()
 endif()
 
-add_executable(benchmarkk ${CMAKE_CURRENT_SOURCE_DIR}/main.cc)
-target_link_libraries(benchmarkk benchmark mindspore_gvar ${PYTHON_LIBRARIES})
+set(FOO_SRC
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../utils/misc.cc)
+add_executable(benchmark.out ${CMAKE_CURRENT_SOURCE_DIR}/main.cc ${FOO_SRC})
+target_link_libraries(benchmark.out benchmark mindspore_gvar ${PYTHON_LIBRARIES})
 if (USE_GLOG)
-    target_link_libraries(benchmarkk mindspore::glog)
+    target_link_libraries(benchmark.out mindspore::glog)
 endif()
 
 ##include 3rd

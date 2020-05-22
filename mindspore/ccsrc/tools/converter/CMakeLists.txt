@@ -1,9 +1,5 @@
-cmake_minimum_required(VERSION 3.12)
-project(converter)
-
-#set(CMAKE_CXX_STANDARD 14)
-
 set(SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../)
+include_directories(${SRC_DIR})
 
 # This set up makes the source code more portable.
 include_directories(${PYTHON_INCLUDE_DIRS})
@@ -21,7 +17,7 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-sign-compare")
 #        ${SRC_DIR}/tools/common/func_utils.cc
 #        ${SRC_DIR}/tools/common/utils.cc
 #        )
-add_executable(converter
+add_library(converter SHARED
         ${CMAKE_CURRENT_SOURCE_DIR}/main.cc
         #        ${CMAKE_CURRENT_SOURCE_DIR}/converter.cc
         #        ${CMAKE_CURRENT_SOURCE_DIR}/converter_flags.cc
@@ -41,6 +37,14 @@ else()
     elseif (CMAKE_SYSTEM_NAME MATCHES "Darwin")
         set_target_properties(converter PROPERTIES MACOSX_RPATH ON)
     endif ()
+endif()
+
+set(FOO_SRC
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../utils/misc.cc)
+add_executable(converter.out ${CMAKE_CURRENT_SOURCE_DIR}/main.cc ${FOO_SRC})
+target_link_libraries(converter.out converter mindspore_gvar ${PYTHON_LIBRARIES})
+if (USE_GLOG)
+    target_link_libraries(converter.out mindspore::glog)
 endif()
 
 ##include 3rd

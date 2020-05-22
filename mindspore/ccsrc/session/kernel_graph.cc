@@ -233,6 +233,7 @@ ParameterPtr KernelGraph::NewParameter(const ParameterPtr &parameter) {
     new_parameter->set_abstract(parameter->abstract());
     new_parameter->set_name(parameter->name());
     if (AnfAlgo::IsParameterWeight(parameter)) {
+      auto param_value = std::dynamic_pointer_cast<ParamValuePy>(parameter->default_param());
       auto param_value_new = std::make_shared<ParamValuePy>(param_value->value());
       new_parameter->set_default_param(param_value_new);
       kernel_info->SetFeatureMapFlag(false);

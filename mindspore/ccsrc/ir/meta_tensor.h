@@ -174,7 +174,7 @@ class MetaTensor : public TensorBase {
     data_type_ = data_type;
     return data_type_;
   }
-  virtual TypePtr SetDtype(const TypePtr type_ptr);
+  virtual TypePtr SetDtype(const TypePtr type_ptr) override;
   // brief Get tensor's shape.
   //
   // The shape of a tensor is stored in a vector<int>. Each
