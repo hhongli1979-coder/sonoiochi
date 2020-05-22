@@ -20,6 +20,7 @@ import mindspore.dataset as ds
 import mindspore.common.dtype as mstype
 
 
+# pylint: disable=comparison-with-itself
 def test_basic():
     x = np.array([["ab", "cde", "121"], ["x", "km", "789"]], dtype='S')
     n = cde.Tensor(x)
