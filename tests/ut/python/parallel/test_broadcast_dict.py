@@ -24,11 +24,13 @@ from mindspore.ops import operations as P
 class DataParallelNet(nn.Cell):
     def __init__(self):
         super(DataParallelNet, self).__init__()
-        weight_init = np.random.rand(512, 64).astype(np.float32)
+        weight_init = np.random.rand(512, 64).astype(np.float32)  # initialize with full shape [512, 64]
         self.weight = Parameter(Tensor(weight_init), name="weight", layerwise_parallel=False)
         self.fc = P.MatMul()
+        self.norm = P.L2Normalize()
 
     def construct(self, x):
+        x = self.norm(x)
         x = self.fc(x, self.weight)
         return x
 
@@ -36,36 +38,41 @@ class DataParallelNet(nn.Cell):
 class ModelParallelNet(nn.Cell):
     def __init__(self):
         super(ModelParallelNet, self).__init__()
-        weight_init = np.random.rand(512, 64).astype(np.float32)
+        weight_init = np.random.rand(512, 8).astype(np.float32)  # initialize with slice shape [512, 8]
         self.weight = Parameter(Tensor(weight_init), name="weight", layerwise_parallel=True)
         self.fc = P.MatMul()
+        self.norm = P.L2Normalize()
+        self.allgather = P.AllGather()
 
     def construct(self, x):
+        x = self.norm(x)
+        x = self.allgather(x)  # switch from data parallel to model parallel
         x = self.fc(x, self.weight)
+
         return x
 
 
 def test_param_broadcast():
     context.set_context(mode=context.GRAPH_MODE)
     context.reset_auto_parallel_context()
-    context.set_auto_parallel_context(parallel_mode="data_parallel", parameter_broadcast=True)
+    context.set_auto_parallel_context(parallel_mode="data_parallel", device_num=8)
     init()
     network = DataParallelNet()
     network.set_train()
-
-    predict = Tensor(np.ones([64, 512]).astype(np.float32) * 0.01)
-    out = network(predict)
+    # input with data parallel
+    input = Tensor(np.ones([64, 512]).astype(np.float32) * 0.01)
+    out = network(input)
     context.reset_auto_parallel_context()
 
 
 def test_param_not_broadcast():
     context.set_context(mode=context.GRAPH_MODE)
     context.reset_auto_parallel_context()
-    context.set_auto_parallel_context(parallel_mode="data_parallel", parameter_broadcast=False)
+    context.set_auto_parallel_context(parallel_mode="hybrid_parallel", device_num=8)
     init()
     network = ModelParallelNet()
     network.set_train()
-
-    predict = Tensor(np.ones([64, 512]).astype(np.float32) * 0.01)
-    out = network(predict)
+    # input with data parallel
+    input = Tensor(np.ones([64, 512]).astype(np.float32) * 0.01)
+    out = network(input)
     context.reset_auto_parallel_context()
