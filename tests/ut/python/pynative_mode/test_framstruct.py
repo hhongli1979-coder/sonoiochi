@@ -15,6 +15,7 @@
 """ test_framstruct """
 import numpy as np
 import pytest
+import os
 
 import mindspore.nn as nn
 from mindspore import context
@@ -923,9 +924,10 @@ def test_bprop_with_wrong_output_num():
         def construct(self, x, y):
             return BpropWithWrongOutputNum()(x, y)
 
-    with pytest.raises(TypeError):
-        C.grad_all(BpropWithWrongOutputNumCell())(1, 2)
-
+    current_log_level = os.getenv('GLOG_v', '2')
+    if int(current_log_level) <= 1:
+        with pytest.raises(TypeError):
+            C.grad_all(BpropWithWrongOutputNumCell())(1, 2)
 
 def test_bprop_with_wrong_output_type():
     class BpropWithWrongOutputType(PrimitiveWithInfer):
@@ -958,8 +960,10 @@ def test_bprop_with_wrong_output_type():
         def construct(self, x):
             return BpropWithWrongOutputType()(x)
 
-    with pytest.raises(TypeError):
-        C.grad_all(BpropWithWrongOutputTypeCell())(Tensor(np.ones([64, 10]).astype(np.int32)))
+    current_log_level = os.getenv('GLOG_v', '2')
+    if int(current_log_level) <= 1:
+        with pytest.raises(TypeError):
+            C.grad_all(BpropWithWrongOutputTypeCell())(Tensor(np.ones([64, 10]).astype(np.int32)))
 
 
 def test_bprop_with_wrong_output_shape():
@@ -994,5 +998,7 @@ def test_bprop_with_wrong_output_shape():
         def construct(self, x):
             return BpropWithWrongOutputShape()(x)
 
-    with pytest.raises(TypeError):
-        C.grad_all(BpropWithWrongOutputShapeCell())(Tensor(np.ones([64, 10]).astype(np.int32)))
+    current_log_level = os.getenv('GLOG_v', '2')
+    if int(current_log_level) <= 1:
+        with pytest.raises(TypeError):
+            C.grad_all(BpropWithWrongOutputShapeCell())(Tensor(np.ones([64, 10]).astype(np.int32)))
