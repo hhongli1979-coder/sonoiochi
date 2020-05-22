@@ -15,10 +15,11 @@
  */
 
 #include <cstdio>
-//#include "tools/benchmark/benchmark.h"
-
+#include "tools/benchmark/benchmark.h"
+//#include "run.h"
 int main(int argc, const char **argv) {
-  printf("Run Benchmark");
-  return 0;
-//  return mindspore::minnie::RunBenchmark(argc, argv);
+//  printf("Run Benchmark");
+//  Run();
+//  return 0;
+  return mindspore::minnie::RunBenchmark(argc, argv);
 }

@@ -19,28 +19,31 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include "include/session.h"
+#include "session/cpu_session.h"
+#ifdef ENABLE_D
+#include "session/ascend_session.h"
+#endif
 
-namespace mindspore {
-namespace inference {
+namespace mindspore::inference {
 
 // TODO error code
 
-class session::SessionBasic;
-
-class MSPREDICT_API Session {
- public:
-  Session() {}
-  int Init(const char *model_buf, size_t size, const std::string &device, uint32_t device_id);
-  int RunGraph(const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs);
-
- private:
-  std::shared_ptr<session::SessionBasic> session_base_;
-  uint32_t graph_id_;
-};
+//#define MSMINNIE_API __attribute__((visibility("default")))
+//
+//class MSMINNIE_API Session {
+// public:
+//  Session() {}
+//  int Init(const char *model_buf, size_t size, const std::string &device, uint32_t device_id);
+//  int RunGraph(const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs);
+//
+// private:
+//  std::shared_ptr<session::SessionBasic> session_base_;
+//  uint32_t graph_id_;
+//};
 
 std::shared_ptr<Session> MSMINNIE_API CreateSession(const char *model_buf, size_t size, const std::string &device,
                                                     uint32_t device_id);
-}  // namespace inference
 }  // namespace mindspore
 
 #endif  // INFERENCE_INCLUDE_H_

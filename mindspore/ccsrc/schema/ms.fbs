@@ -16,7 +16,7 @@
 
 include "op.fbs";
 
-namespace mindspore.lite;
+namespace mindspore.minnie;
 
 enum MSCONST: int {
     WEIGHT_REFCOUNT = 999

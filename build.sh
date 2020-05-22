@@ -53,7 +53,7 @@ usage()
   echo "    -V Specify the minimum required cuda version, default CUDA 9.2"
   echo "    -I Compile predict, default off"
   echo "    -K Compile with AKG, default off"
-  echo "    -n Select minnie backend, default onDevice"
+  echo "    -n Select minnie backend, default onCloud"
 }
 
 # check value of input is 'on' or 'off'
@@ -93,7 +93,7 @@ checkopts()
   USE_GLOG="on"
   PREDICT_PLATFORM=""
   ENABLE_AKG="off"
-  BUILD_MINNIE_TYPE="ONDEVICE"
+  BUILD_MINNIE_TYPE="ONCLOUD"
 
   # Process the options
   while getopts 'drvj:c:t:hsb:a:g:p:ie:m:I:LRP:Q:D:zM:V:Kn:' opt

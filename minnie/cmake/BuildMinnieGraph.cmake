@@ -9,55 +9,12 @@ if (CMAKE_SYSTEM_NAME MATCHES "Windows")
 endif()
 
 if(ENABLE_GPU)
-    find_package(CUDA REQUIRED)
-    find_package(Threads)
-    if(${CUDA_VERSION} VERSION_LESS ${MS_REQUIRE_CUDA_VERSION})
-        message(FATAL_ERROR "The minimum CUDA version ${MS_REQUIRE_CUDA_VERSION} is required, but only CUDA ${CUDA_VERSION} found.")
-    endif()
-    enable_language(CUDA)
-    if(NOT CUDA_PATH OR CUDA_PATH STREQUAL "")
-        if(DEFINED ENV{CUDA_HOME})
-            set(CUDA_PATH $ENV{CUDA_HOME})
-        else()
-            set(CUDA_PATH ${CUDA_TOOLKIT_ROOT_DIR})
-        endif()
-    endif()
-    if(NOT CUDNN_PATH OR CUDNN_PATH STREQUAL "")
-        set(CUDNN_PATH ${CUDA_PATH})
-    endif()
-    message("CUDA_PATH: ${CUDA_PATH}")
-    message("CUDA_INCLUDE_DIRS: ${CUDA_INCLUDE_DIRS}")
-    message("CUDNN_PATH: ${CUDNN_PATH}")
-    include_directories(${CUDNN_PATH} ${CUDA_PATH} ${CUDA_INCLUDE_DIRS})
-
-    file(GLOB_RECURSE GPU_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-            "device/gpu/*.cc"
-            "device/gpu/*.cu"
-            "kernel/gpu/*.cu"
-            "kernel/akg/gpu/*.cc"
-            "kernel/akg/akgkernelbuild.cc"
-            "kernel/akg/akg_kernel_attrs_process.cc"
-            )
-
-    list(APPEND CUDA_NVCC_FLAGS -arch=sm_53)
-    list(REMOVE_ITEM GPU_SRC_LIST "device/gpu/blocking_queue.cc" "device/gpu/gpu_buffer_mgr.cc")
-    list(REMOVE_ITEM GPU_SRC_LIST "device/gpu/mpi/mpi_initializer.cc"
-            "device/gpu/distribution/collective_wrapper.cc"
-            "device/gpu/distribution/mpi_wrapper.cc"
-            "device/gpu/distribution/nccl_wrapper.cc"
-            )
-
-    set(NVCC_TMP_CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
-    string(REPLACE "-std=c++17" "-std=c++11" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
-    cuda_add_library(gpu_cuda_lib STATIC ${GPU_SRC_LIST})
-    set(CMAKE_CXX_FLAGS ${NVCC_TMP_CMAKE_CXX_FLAGS})
+    MESSAGE(FATAL_ERROR "Minnie has not support GPU now")
 endif ()
 
-## make flatuffer files
-include_directories("${CMAKE_BINARY_DIR}/predict/schema/inner")
-file(GLOB_RECURSE FLATBUFFER_IN RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "predict/schema/*.fbs")
-set(FLATBUFFER_OU "${CMAKE_BINARY_DIR}/predict/schema/inner")
-ms_build_flatbuffers("${FLATBUFFER_IN}" "${FLATBUFFER_IN}" flat_input "${FLATBUFFER_OU}")
+if (ENABLE_D)
+    MESSAGE(FATAL_ERROR "Minnie has not support D now")
+endif ()
 
 ## make protobuf files
 file(COPY "${ms_onnx_INC}/onnx/onnx.proto" DESTINATION ${CMAKE_BINARY_DIR}/proto)
@@ -66,41 +23,27 @@ message("onnx proto path is :" ${ONNX_PROTO})
 ms_protobuf_generate(ONNX_PROTO_SRCS ONNX_PROTO_HDRS ${ONNX_PROTO})
 list(APPEND MINDSPORE_PROTO_LIST ${ONNX_PROTO_SRCS})
 
-if (ENABLE_DUMP_PROTO)
-    include_directories(${CMAKE_BINARY_DIR})
-    file(GLOB_RECURSE PROTO_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "utils/node_strategy.proto")
-    ms_protobuf_generate(PROTO_SRCS PROTO_HDRS ${PROTO_LIST})
+## todo delete python
+#if (ENABLE_DUMP_PROTO)
+#    include_directories(${CMAKE_BINARY_DIR})
+#    file(GLOB_RECURSE PROTO_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "utils/node_strategy.proto")
+#    ms_protobuf_generate(PROTO_SRCS PROTO_HDRS ${PROTO_LIST})
+#
+#    file(GLOB_RECURSE PROTO_PY RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
+#            "utils/anf_ir.proto"
+#            "utils/summary.proto"
+#            "utils/checkpoint.proto"
+#            )
+#    ms_protobuf_generate(PY_SRCS PY_HDRS PY_PYS ${PROTO_PY})
+#
+#    list(APPEND MINDSPORE_PROTO_LIST ${PROTO_SRCS})
+#    list(APPEND MINDSPORE_PROTO_LIST ${PY_SRCS})
+#endif ()
 
-    file(GLOB_RECURSE PROTO_PY RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-            "utils/anf_ir.proto"
-            "utils/summary.proto"
-            "utils/checkpoint.proto"
-            )
-    ms_protobuf_generate_py(PY_SRCS PY_HDRS PY_PYS ${PROTO_PY})
-
-    list(APPEND MINDSPORE_PROTO_LIST ${PROTO_SRCS})
-    list(APPEND MINDSPORE_PROTO_LIST ${PY_SRCS})
-endif ()
-
-if (ENABLE_D)
-    include_directories("${CMAKE_BINARY_DIR}/kernel/aicpu")
-    include_directories("${CMAKE_BINARY_DIR}/predict/generator/ir")
-    file(GLOB_RECURSE PROTO_IN RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "kernel/aicpu/proto/*.proto")
-    ms_protobuf_generate(PROTOSRCS PROTOHDRS ${PROTO_IN})
-
-    file(GLOB_RECURSE PROTO_INNER RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "predict/proto/*.proto")
-    ms_protobuf_generate(PREDICT_PROTOSRCS PREDICT_PROTOHDRS ${PROTO_INNER})
-
-    list(APPEND MINDSPORE_PROTO_LIST ${PROTOSRCS})
-    list(APPEND MINDSPORE_PROTO_LIST ${PREDICT_PROTOSRCS})
-
-    add_compile_definitions(ENABLE_D)
-endif ()
-
-if (MINDSPORE_PROTO_LIST)
-    add_library(proto_input STATIC ${MINDSPORE_PROTO_LIST})
-    set_target_properties(proto_input PROPERTIES COMPILE_FLAGS "-Wno-unused-variable")
-endif()
+#if (MINDSPORE_PROTO_LIST)
+#    add_library(proto_input STATIC ${MINDSPORE_PROTO_LIST})
+#    set_target_properties(proto_input PROPERTIES COMPILE_FLAGS "-Wno-unused-variable")
+#endif()
 
 ## make sub objects
 set(SUB_COMP

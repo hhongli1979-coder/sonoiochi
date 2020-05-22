@@ -1,11 +1,49 @@
-cmake_minimum_required(VERSION 3.12)
-project(benchmark)
+set(SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../)
+include_directories(${SRC_DIR})
 
-set(CMAKE_CXX_STANDARD 11)
+# This set up makes the source code more portable.
+include_directories(${PYTHON_INCLUDE_DIRS})
 
-set(MINNIE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../)
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wl,-rpath,$ORIGIN:$ORIGIN/lib")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-format")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-return-type")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-unused-variable")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-sign-compare")
 
-#include 3rd
+file(GLOB_RECURSE MINNIE_FBS ${SRC_DIR}/schema/*.fbs)
+ms_build_flatbuffers("${MINNIE_FBS}" "${MINNIE_FBS}" minnie_fbs "${SRC_DIR}/schema/inner")
+include_directories(${SRC_DIR}/schema/inner)
+
+# add shared link library
+set(COMMON_SRC
+        ${SRC_DIR}/tools/common/flag_parser.cc
+        ${SRC_DIR}/tools/common/file_utils.cc
+        ${SRC_DIR}/tools/common/func_utils.cc
+        ${SRC_DIR}/tools/common/utils.cc
+        )
+add_library(benchmark SHARED ${CMAKE_CURRENT_SOURCE_DIR}/benchmark.cc ${COMMON_SRC})
+add_dependencies(benchmark minnie_fbs)
+
+# add link library
+target_link_libraries(benchmark PRIVATE mindspore::sqlite ${PYTHON_LIB} ${SECUREC_LIBRARY} mindspore mindspore_gvar mindspore::protobuf)
+
+if (USE_GLOG)
+    target_link_libraries(benchmark PRIVATE mindspore::glog)
+else()
+    if (CMAKE_SYSTEM_NAME MATCHES "Linux")
+        target_link_options(benchmark PRIVATE -Wl,-init,mindspore_log_init)
+    elseif (CMAKE_SYSTEM_NAME MATCHES "Darwin")
+        set_target_properties(benchmark PROPERTIES MACOSX_RPATH ON)
+    endif ()
+endif()
+
+add_executable(benchmarkk ${CMAKE_CURRENT_SOURCE_DIR}/main.cc)
+target_link_libraries(benchmarkk benchmark mindspore_gvar ${PYTHON_LIBRARIES})
+if (USE_GLOG)
+    target_link_libraries(benchmarkk mindspore::glog)
+endif()
+
+##include 3rd
 #include_directories(${3RD_DIR}/protobuf/build/include)
 #include_directories(${3RD_DIR}/securec/include)
 #include_directories(${3RD_DIR}/flatbuffers/include)
@@ -15,47 +53,5 @@ set(MINNIE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../)
 #include_directories(${3RD_DIR}/flatbuffers/include)
 #include_directories(${3RD_DIR}/securec)
 #include_directories(${3RD_DIR}/securec/include)
-
-#include ms
-#include_directories(${MINNIE_DIR})
-
 #link_directories(${CMAKE_SOURCE_DIR}/output/lib/)
 #link_directories(${3RD_DIR}/securec/build/src)
-
-set(COMMON_SRC
-    ${MINNIE_DIR}/common/flag_parser.cc
-    ${MINNIE_DIR}/common/file_utils.cc
-    ${MINNIE_DIR}/common/func_utils.cc
-    ${MINNIE_DIR}/common/utils.cc
-    )
-
-#set(COMMON_SRC_STATIC
-#    ${MINNIE_DIR}/common/image_utils.cc
-#    ${MINNIE_DIR}/common/flag_parser.cc
-#    ${MINNIE_DIR}/common/func_utils.cc
-#    )
-
-#add_executable(benchmark main.cc benchmark.cc ${COMMON_SRC})
-add_executable(benchmark main.cc ${COMMON_SRC})
-target_link_libraries(benchmark ${CCSRC_LIB})
-
-#add_executable(benchmark_static main.cc benchmark.cc ${COMMON_SRC_STATIC})
-#if(ENABLE_MINNIE_ARM64 OR ENABLE_MINNIE_ARM32)
-#  if(SUPPORT_MOBILE_NPU)
-#    set(NPU_LIBS hiai hiai_ir hiai_ir_build)
-#  endif()
-#  target_link_libraries(benchmark_static -Wl,--whole-archive msminnie_static -Wl,--no-whole-archive log ${NPU_LIBS} libsecurec.a)
-#else()
-#  target_link_libraries(benchmark_static -Wl,--whole-archive msminnie_static -Wl,--no-whole-archive pthread libsecurec.a)
-#endif()
-#add_custom_command(TARGET benchmark POST_BUILD
-#    COMMAND mkdir -pv ${DOTEST_DIR}
-#    COMMAND cp ${MINNIE_BUILD_DIR}/benchmark/benchmark ${DOTEST_DIR}
-#    COMMAND mkdir -pv ${MINNIE_DIR}/output/benchmark
-#    COMMAND cp ${MINNIE_BUILD_DIR}/benchmark/benchmark ${MINNIE_DIR}/output/benchmark/)
-#
-#add_custom_command(TARGET benchmark_static POST_BUILD
-#    COMMAND mkdir -pv ${DOTEST_DIR}
-#    COMMAND cp ${MINNIE_BUILD_DIR}/benchmark/benchmark_static ${DOTEST_DIR}
-#    COMMAND mkdir -pv ${MINNIE_DIR}/output/benchmark
-#    COMMAND cp ${MINNIE_BUILD_DIR}/benchmark/benchmark_static ${MINNIE_DIR}/output/benchmark/)

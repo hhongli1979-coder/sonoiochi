@@ -1,7 +1,8 @@
 #include <iostream>
 
 #include "ir/func_graph.h"
-#include "session/cpu_session.h"
+#include "include/inference.h"
+#include "utils/context/ms_context.h"
 
 int main() {
   auto funcGraph = std::make_shared<mindspore::FuncGraph>();
@@ -20,11 +21,5 @@ int main() {
   } else {
     std::cout << "Graph is nullptr" << std::endl;
   }
-
-  std::cout << "CPUSession==========" << std::endl;
-  auto session = std::make_shared<mindspore::session::CPUSession>();
-  session->Init(0);
-  std::cout << "==================" << std::endl;
-
   return 0;
 }
