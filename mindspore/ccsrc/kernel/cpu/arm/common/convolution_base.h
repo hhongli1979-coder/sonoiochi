@@ -90,7 +90,7 @@ struct Packed {
   ~Packed();
 };
 
-inline void InitIm2ColParam(const ConvParameter *conv_param, Im2ColParameter *im2col_param) {
+void InitIm2ColParam(const ConvParameter *conv_param, Im2ColParameter *im2col_param) {
   im2col_param->kernel_h_ = conv_param->kernel_h_;
   im2col_param->kernel_w_ = conv_param->kernel_w_;
   im2col_param->pad_h_ = conv_param->pad_h_;
@@ -107,7 +107,7 @@ inline void InitIm2ColParam(const ConvParameter *conv_param, Im2ColParameter *im
   im2col_param->output_w_ = conv_param->output_w_;
 }
 
-inline void InitConvParam(const CNodePtr &kernel_node, ConvParameter *conv_param) {
+void InitConvParam(const CNodePtr &kernel_node, ConvParameter *conv_param) {
   // assume format NHWC
   MS_EXCEPTION_IF_NULL(kernel_node);
   std::vector<size_t> src_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
@@ -147,7 +147,7 @@ inline void InitConvParam(const CNodePtr &kernel_node, ConvParameter *conv_param
 }
 
 template <typename T>
-inline void Im2ColPack(T *input_data, Im2ColParameter *im2col_param, Packed *packed_input) {
+void Im2ColPack(T *input_data, Im2ColParameter *im2col_param, Packed *packed_input) {
   // input format : nhwc
   auto kernel_h = im2col_param->kernel_h_;
   auto kernel_w = im2col_param->kernel_w_;
@@ -225,7 +225,7 @@ inline void Im2ColPack(T *input_data, Im2ColParameter *im2col_param, Packed *pac
 }
 
 template <typename T>
-inline void PackWeight(T *weight_data, ConvParameter *conv_param, Packed *packed_weight) {
+void PackWeight(T *weight_data, ConvParameter *conv_param, Packed *packed_weight) {
   // original weight format : hwio
   int tile_num, inchannel_block;
   if (std::is_same<T, float>::value) {
@@ -283,17 +283,17 @@ inline void PackWeight(T *weight_data, ConvParameter *conv_param, Packed *packed
   free(reset_weight_data);
 }
 
-inline void Gemm(const Packed *packed_input, const Packed *packed_weight, float *output_data, ConvParameter *conv_param,
+void Gemm(const Packed *packed_input, const Packed *packed_weight, float *output_data, ConvParameter *conv_param,
                  const float *bias_data){};
 
-inline void Gemm(const Packed *packed_input, const Packed *packed_weight, uint8_t *output_data,
+void Gemm(const Packed *packed_input, const Packed *packed_weight, uint8_t *output_data,
                  ConvParameter *conv_param, const int32_t *bias_data){};
 
-inline void Gemm(const float *input_data, const float *weight_data, float *output_data, ConvParameter *conv_param,
+void Gemm(const float *input_data, const float *weight_data, float *output_data, ConvParameter *conv_param,
                  const float *bias_data){};
 
 template <typename T>
-inline void CalculateOutActivationRange(T &out_min, T &out_max, ConvParameter *conv_param) {
+void CalculateOutActivationRange(T &out_min, T &out_max, ConvParameter *conv_param) {
   auto minimum = std::numeric_limits<T>::min();
   auto maximum = std::numeric_limits<T>::max();
   if (std::is_same<T, float>::value) {

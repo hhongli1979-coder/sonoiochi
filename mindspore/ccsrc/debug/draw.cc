@@ -317,6 +317,7 @@ void BaseDigraph::FuncGraphParameters(const FuncGraphPtr &key) {
   for (auto &parameter : key->parameters()) {
     buffer_ << "<tr><td>";
     buffer_ << parameter->ToString();
+    auto param = parameter->cast<ParameterPtr>();
     if (param->has_default()) {
       auto param_value = std::dynamic_pointer_cast<ParamValuePy>(param->default_param());
       auto py_p = param_value->value();

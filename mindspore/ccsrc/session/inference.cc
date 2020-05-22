@@ -14,11 +14,17 @@
  * limitations under the License.
  */
 
-#include "inference.h"
+#include "include/inference.h"
+#include "include/session.h"
 #include "session/session_factory.h"
+#ifdef ENABLE_D
+#include "session/ascend_session.h"
+#else
+#include "session/cpu_session.h"
+#endif
 
-namespace mindspore {
-namespace inference {
+
+namespace mindspore::inference {
 std::shared_ptr<Session> CreateSession(const std::string &device, uint32_t device_id) {
   auto session = std::make_shared<Session>();
 
@@ -42,8 +48,10 @@ int Session::Init(const std::string &device, uint32_t device_id) {
 }
 uint32_t CompileGraph(const FuncGraphPtr funcGraphPtr) { return session_base->CompileGraph(funcGraphPtr); }
 
+uint32_t Session::CompileGraph(const FuncGraphPtr funcGraphPtr) { return session_base_->CompileGraph(NOT_NULL(funcGraphPtr)); }
+
 int Session::RunGraph(uint32_t graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) {
-  session_base->RunGraph(graph_id, inputs, outputs);
+  session_base_->RunGraph(graph_id, inputs, outputs);
   return 0;
 }
 

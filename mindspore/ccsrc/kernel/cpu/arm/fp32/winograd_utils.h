@@ -42,20 +42,22 @@ struct InputTransFucParam {
   int output_unit_;
   int out_cal_num_;
   int out_w_block_num_;
-  int in_channel_block_size_;
   int out_z_step_;
-  int compute_unit_size_;
   int src_per_compute_unit_offset_;
   int dst_per_compute_unit_offset_;
+  int interval_x_s_;
+  int interval_x_e_;
+  int interval_y_s_;
+  int interval_y_e_;
 };
 
-inline int SelectOutputUnit(int channel_in, int channel_out, int kernel_h) {
+int SelectOutputUnit(int channel_in, int channel_out, int kernel_h) {
   int output_unit = 1;
   // todo
   return output_unit;
 }
 
-inline Matrix *TransformMatrixGenerator(int m, int k) {
+Matrix *TransformMatrixGenerator(int m, int k) {
   auto matrix = new Matrix;
   matrix->data_ = malloc(m * k * sizeof(float));
   matrix->m_ = m;
@@ -64,7 +66,7 @@ inline Matrix *TransformMatrixGenerator(int m, int k) {
   return matrix;
 }
 
-inline void MatrixMultiply(const float *matrix_a, const float *matrix_b, float *matrix_c, int m, int k, int n,
+void MatrixMultiply(const float *matrix_a, const float *matrix_b, float *matrix_c, int m, int k, int n,
                            bool row) {
   MS_EXCEPTION_IF_NULL(matrix_a);
   MS_EXCEPTION_IF_NULL(matrix_b);
@@ -85,7 +87,7 @@ inline void MatrixMultiply(const float *matrix_a, const float *matrix_b, float *
   }
 }
 
-inline void MatrixG4x2(float *matrix_data) {
+void MatrixG4x2(float *matrix_data) {
   matrix_data[0] = 1.0f;
   matrix_data[1] = 0.0f;
   matrix_data[2] = 1.0f;
@@ -96,7 +98,7 @@ inline void MatrixG4x2(float *matrix_data) {
   matrix_data[7] = 1.0f;
 }
 
-inline void MatrixGT2x4(float *matrix_data) {
+void MatrixGT2x4(float *matrix_data) {
   matrix_data[0] = 1.0f;
   matrix_data[1] = 1.0f;
   matrix_data[2] = 1.0f;
@@ -107,7 +109,7 @@ inline void MatrixGT2x4(float *matrix_data) {
   matrix_data[7] = 1.0f;
 }
 
-inline void MatrixG8x2(float *matrix_data) {
+void MatrixG8x2(float *matrix_data) {
   matrix_data[0] = 1.0f;
   matrix_data[1] = 0.0f;
   matrix_data[2] = 1.0f;
@@ -126,7 +128,7 @@ inline void MatrixG8x2(float *matrix_data) {
   matrix_data[15] = 1.0f;
 }
 
-inline void MatrixGT2x8(float *matrix_data) {
+void MatrixGT2x8(float *matrix_data) {
   matrix_data[0] = 1.0f;
   matrix_data[1] = 1.0f;
   matrix_data[2] = 1.0f;
@@ -145,7 +147,7 @@ inline void MatrixGT2x8(float *matrix_data) {
   matrix_data[15] = 1.0f;
 }
 
-inline void MatrixG8x3(float *matrix_data) {
+void MatrixG8x3(float *matrix_data) {
   matrix_data[0] = 1.0f;
   matrix_data[1] = 0.0f;
   matrix_data[2] = 0.0f;
@@ -172,7 +174,7 @@ inline void MatrixG8x3(float *matrix_data) {
   matrix_data[23] = 1.0f;
 }
 
-inline void MatrixGT3x8(float *matrix_data) {
+void MatrixGT3x8(float *matrix_data) {
   matrix_data[0] = 1.0f;
   matrix_data[1] = 1.0f;
   matrix_data[2] = 1.0f;
@@ -199,7 +201,7 @@ inline void MatrixGT3x8(float *matrix_data) {
   matrix_data[23] = 1.0f;
 }
 
-inline void MatrixG8x4(float *matrix_data) {
+void MatrixG8x4(float *matrix_data) {
   matrix_data[0] = 1.0f;
   matrix_data[1] = 0.0f;
   matrix_data[2] = 0.0f;
@@ -234,7 +236,7 @@ inline void MatrixG8x4(float *matrix_data) {
   matrix_data[31] = 1.0f;
 }
 
-inline void MatrixGT4x8(float *matrix_data) {
+void MatrixGT4x8(float *matrix_data) {
   matrix_data[0] = 1.0f;
   matrix_data[1] = 1.0f;
   matrix_data[2] = 1.0f;
@@ -269,7 +271,7 @@ inline void MatrixGT4x8(float *matrix_data) {
   matrix_data[31] = 1.0f;
 }
 
-inline void MatrixG8x5(float *matrix_data) {
+void MatrixG8x5(float *matrix_data) {
   matrix_data[0] = 1.0f;
   matrix_data[1] = 0.0f;
   matrix_data[2] = 0.0f;
@@ -312,7 +314,7 @@ inline void MatrixG8x5(float *matrix_data) {
   matrix_data[39] = 1.0f;
 }
 
-inline void MatrixGT5x8(float *matrix_data) {
+void MatrixGT5x8(float *matrix_data) {
   matrix_data[0] = 1.0f;
   matrix_data[1] = 1.0f;
   matrix_data[2] = 1.0f;
@@ -355,7 +357,7 @@ inline void MatrixGT5x8(float *matrix_data) {
   matrix_data[39] = 1.0f;
 }
 
-inline void MatrixG8x6(float *matrix_data) {
+void MatrixG8x6(float *matrix_data) {
   matrix_data[0] = 1.0f;
   matrix_data[1] = 0.0f;
   matrix_data[2] = 0.0f;
@@ -406,7 +408,7 @@ inline void MatrixG8x6(float *matrix_data) {
   matrix_data[47] = 1.0f;
 }
 
-inline void MatrixGT6x8(float *matrix_data) {
+void MatrixGT6x8(float *matrix_data) {
   matrix_data[0] = 1.0f;
   matrix_data[1] = 1.0f;
   matrix_data[2] = 1.0f;
@@ -458,7 +460,7 @@ inline void MatrixGT6x8(float *matrix_data) {
   matrix_data[48] = 1.0f;
 }
 
-inline void MatrixG8x7(float *matrix_data) {
+void MatrixG8x7(float *matrix_data) {
   matrix_data[0] = 1.0f;
   matrix_data[1] = 0.0f;
   matrix_data[2] = 0.0f;
@@ -517,7 +519,7 @@ inline void MatrixG8x7(float *matrix_data) {
   matrix_data[55] = 1.0f;
 }
 
-inline void MatrixGT7x8(float *matrix_data) {
+void MatrixGT7x8(float *matrix_data) {
   matrix_data[0] = 1.0f;
   matrix_data[1] = 1.0f;
   matrix_data[2] = 1.0f;
@@ -576,7 +578,7 @@ inline void MatrixGT7x8(float *matrix_data) {
   matrix_data[55] = 1.0f;
 }
 
-inline void ChooseMatrixG(Matrix *matrix_g, Matrix *matrix_gt) {
+void ChooseMatrixG(Matrix *matrix_g, Matrix *matrix_gt) {
   int m = matrix_g->m_;
   int k = matrix_g->k_;
   auto matrix_g_data = reinterpret_cast<float *>(matrix_g->data_);
@@ -609,7 +611,7 @@ inline void ChooseMatrixG(Matrix *matrix_g, Matrix *matrix_gt) {
   }
 }
 
-inline void InputTransform4x4Unit(const float *src_data, float *dst_data, int src_step, int dst_step) {
+void InputTransform4x4Unit(const float *src_data, float *dst_data, int src_step, int dst_step) {
   //todo
 #ifdef MS_USE_NEON
   float32x4_t src_data_0 = vld1q_f32(src_data);
@@ -643,7 +645,7 @@ inline void InputTransform4x4Unit(const float *src_data, float *dst_data, int sr
 #endif
 }
 
-inline void InputTransform8x8Unit(const float *src_data, float *dst_data, int src_step, int dst_step) {}
+void InputTransform8x8Unit(const float *src_data, float *dst_data, int src_step, int dst_step) {}
 
 InputTransformUnitFunc GetInputTransFunc(int input_unit) {
   if (input_unit == 4) {

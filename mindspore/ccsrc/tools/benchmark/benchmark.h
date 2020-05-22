@@ -31,19 +31,16 @@
 #include "tools/common/func_utils.h"
 #include "tools/common/utils.h"
 #include "schema/inner/ms_generated.h"
-#include "ir/meta_tensor.h"
 #include "include/session.h"
 
 namespace mindspore {
 namespace minnie {
-#define MSMINNIE_API __attribute__((visibility("default")))
-
-enum MSMINNIE_API InDataType { kImage = 0, kBinary = 1 };
+enum MSPREDICT_API InDataType { kImage = 0, kBinary = 1 };
 
 constexpr float relativeTolerance = 0.01;
 constexpr float absoluteTolerance = 0.01;
 
-struct MSMINNIE_API CheckTensor {
+struct MSPREDICT_API CheckTensor {
   CheckTensor(std::vector<size_t> &shape, std::vector<float> &data) {
     this->shape = shape;
     this->data = data;
@@ -52,7 +49,7 @@ struct MSMINNIE_API CheckTensor {
   std::vector<float> data;
 };
 
-class MSMINNIE_API BenchmarkFlags : public virtual FlagParser {
+class MSPREDICT_API BenchmarkFlags : public virtual FlagParser {
  public:
   BenchmarkFlags() {
     // common
@@ -103,7 +100,7 @@ class MSMINNIE_API BenchmarkFlags : public virtual FlagParser {
   std::string device;
 };
 
-class MSMINNIE_API Benchmark {
+class MSPREDICT_API Benchmark {
  public:
   explicit Benchmark(BenchmarkFlags *flags) : _flags(flags) {}
 
@@ -144,7 +141,7 @@ class MSMINNIE_API Benchmark {
   bool cleanData = true;
 };
 
-int MSMINNIE_API RunBenchmark(int argc, const char **argv);
+int MSPREDICT_API RunBenchmark(int argc, const char **argv);
 }  // namespace minnie
 }  // namespace mindspore
 #endif  // MINNIE_BENCHMARK_BENCHMARK_H_
