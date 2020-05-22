@@ -207,6 +207,23 @@ class MetaTensor : public TensorBase {
 
   void SetDeviceInfo(const std::string &format, const TypePtr &data_type);
 
+  // Get the size of a given dimension by its index number.
+  int DimensionSize(size_t index) const;
+
+  // Get total number of elements in a tensor.
+  int ElementsNum() const;
+
+  std::size_t hash() const override {
+    std::size_t hash_value = std::hash<int>{}(SizeToInt(data_type_));
+    hash_value = hash_combine(hash_value, std::hash<size_t>{}(shape_.size()));
+    // hash all elements may costly, so only take at most 4 elements into account based on
+    // some experiments.
+    for (size_t i = 0; (i < shape_.size()) && (i < 4); ++i) {
+      hash_value = hash_combine(hash_value, (std::hash<int>{}(shape_[i])));
+    }
+    return hash_value;
+  }
+
   bool operator==(const Value &other) const override {
     if (other.isa<MetaTensor>()) {
       auto other_ = static_cast<const MetaTensor &>(other);

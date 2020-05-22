@@ -18,7 +18,7 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-sign-compare")
 #        ${SRC_DIR}/tools/common/utils.cc
 #        )
 add_library(converter SHARED
-        ${CMAKE_CURRENT_SOURCE_DIR}/main.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/converter.cc
         #        ${CMAKE_CURRENT_SOURCE_DIR}/converter.cc
         #        ${CMAKE_CURRENT_SOURCE_DIR}/converter_flags.cc
         #        ${CMAKE_CURRENT_SOURCE_DIR}/graphdef_transform.cc
@@ -27,7 +27,7 @@ add_library(converter SHARED
 add_dependencies(converter minnie_fbs)
 
 # add link library
-target_link_libraries(converter PRIVATE mindspore::sqlite ${SECUREC_LIBRARY} mindspore mindspore_gvar mindspore::protobuf ${PYTHON_LIBRARIES})
+target_link_libraries(converter PRIVATE ${SECUREC_LIBRARY} mindspore mindspore_gvar mindspore::protobuf ${PYTHON_LIBRARIES})
 
 if (USE_GLOG)
     target_link_libraries(converter PRIVATE mindspore::glog)

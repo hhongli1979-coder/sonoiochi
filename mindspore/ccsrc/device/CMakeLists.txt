@@ -13,7 +13,10 @@ if (ENABLE_D)
 endif ()
 
 if (ENABLE_CPU)
-    file(GLOB_RECURSE CPU_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "cpu/cpu_*.cc")
+    file(GLOB_RECURSE CPU_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
+            "cpu/cpu_*.cc"
+            "cpu/kernel_select_cpu.cc"
+            )
 endif ()
 
 # gpu

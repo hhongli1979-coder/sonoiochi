@@ -94,15 +94,15 @@ bool MetaTensor::operator==(const MetaTensor &meta_tensor) const {
 // The given index number should be in [0, shape_.size()).
 // param index Dimension index number.
 // return The size of the dimension if succeed, or -1 if failed.
-//int MetaTensor::DimensionSize(const size_t index) const {
-//  int dim_size = -1;
-//  if (index < shape_.size()) {
-//    dim_size = shape_[index];
-//  } else {
-//    MS_LOG(ERROR) << "Dimension index is wrong: " << index;
-//  }
-//  return dim_size;
-//}
+int MetaTensor::DimensionSize(const size_t index) const {
+  int dim_size = -1;
+  if (index < shape_.size()) {
+    dim_size = shape_[index];
+  } else {
+    MS_LOG(ERROR) << "Dimension index is wrong: " << index;
+  }
+  return dim_size;
+}
 
 abstract::AbstractBasePtr MetaTensor::ToAbstract() {
   auto tens = shared_from_base<MetaTensor>();
@@ -124,21 +124,40 @@ py::tuple MetaTensor::GetPyTupleShape() const {
   return dims;
 }
 
-//int MetaTensor::ElementsNum() const {
-//  return std::accumulate(shape_.begin(), shape_.end(), 1LL, std::multiplies<int>());
-//}
+int MetaTensor::ElementsNum() const {
+  return std::accumulate(shape_.begin(), shape_.end(), 1LL, std::multiplies<int>());
+}
 
-//py::tuple MetaTensor::GetPyTupleShape() const {
-//  py::tuple dims(shape_.size());
-//  for (size_t i = 0; i < dims.size(); ++i) {
-//    dims[i] = py::int_(shape_[i]);
-//  }
-//  return dims;
-//}
+TypePtr MetaTensor::Dtype() const { return TypeIdToType(data_type_); }
+
+TypePtr MetaTensor::SetDtype(const TypePtr type_ptr) {
+  if (type_ptr == nullptr) {
+    MS_LOG(ERROR) << "Dtype to be set is nullptr.";
+    return nullptr;
+  }
+  (void)set_data_type(type_ptr->type_id());
+  return type_ptr;
+}
 
 void MetaTensor::SetDeviceInfo(const std::string &format, const TypePtr &data_type) {
   DeviceInfo info(format, data_type);
   set_device_info(info);
+}
+
+std::string MetaTensor::ToString() const {
+  std::ostringstream buf;
+  buf << "MetaTensor shape:[" << shape() << "]";
+  return buf.str();
+}
+
+std::string MetaTensor::DumpText() const {
+  std::ostringstream oss;
+  oss << type_name() << "(" << SizeToInt(data_type_) << ")[";
+  for (size_t i = 0; i < shape_.size(); ++i) {
+    oss << (i > 0 ? ", " : "") << shape_[i];
+  }
+  oss << "]";
+  return oss.str();
 }
 
 Tensor::Tensor(const TypePtr &type_ptr, const py::tuple &shape) {

@@ -423,10 +423,10 @@ int Benchmark::RunBenchmark(const std::string& deviceType) {
     MS_LOG(ERROR) << "Create" << deviceType << " session return nullptr";
   } else {
     MS_LOG(INFO) << "Create" << deviceType << " session success";
-  }
-  auto graphId = session->CompileGraph(funcGraph);
-  MS_LOG(INFO) << "GraphID:" << graphId;
+    auto graphId = session->CompileGraph(funcGraph);
+    MS_LOG(INFO) << "GraphID:" << graphId;
 //  session->RunGraph(graphId, )
+  }
   return 0;
 
 //  auto startPrepareTime = GetTimeUs();

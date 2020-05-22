@@ -16,5 +16,5 @@ if ((BUILD_MINNIE_TYPE MATCHES "ONCLOUD") OR (BUILD_MINNIE_TYPE MATCHES "ONDEVIC
     include_directories(${SRC_DIR}/schema/inner)
 
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../mindspore/ccsrc/tools/benchmark benchmark.out)
-#    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../mindspore/ccsrc/tools/converter convertor.out)
+    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../mindspore/ccsrc/tools/converter convertor.out)
 endif()
