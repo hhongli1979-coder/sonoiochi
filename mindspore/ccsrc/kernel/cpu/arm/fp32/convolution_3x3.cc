@@ -15,7 +15,6 @@
  */
 
 #include "kernel/cpu/arm/fp32/convolution_3x3.h"
-#include "common/utils.h"
 
 namespace mindspore {
 namespace kernel {

@@ -15,7 +15,6 @@
  */
 
 #include "kernel/cpu/arm/fp32/convolution_common.h"
-#include "common/utils.h"
 
 namespace mindspore::kernel {
 void ConvolutionConmmonCPUKernel::InitKernel(const CNodePtr &kernel_node) {
@@ -43,7 +42,7 @@ bool ConvolutionConmmonCPUKernel::Launch(const std::vector<AddressPtr> &inputs,
                                                 const std::vector<AddressPtr> &outputs) {
   auto input_addr = reinterpret_cast<float *>(inputs[0]->addr);
   auto weight_addr = reinterpret_cast<float *>(inputs[1]->addr);
-  float *bias_addr;
+  float *bias_addr = nullptr;
   if (inputs.size() == 3) {
     bias_addr = reinterpret_cast<float *>(inputs[2]->addr);
   } else if (inputs.size() == 2) {

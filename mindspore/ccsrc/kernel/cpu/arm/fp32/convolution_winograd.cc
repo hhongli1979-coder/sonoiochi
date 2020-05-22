@@ -23,8 +23,91 @@ void ConvolutionWinogradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   InitConvParam(kernel_node, conv_param_);
 }
 
+void FilterTransPrepare(Packed *trans_matrix, int unit, int in_channel_block_num, int out_channel_block_num) {
+  auto trans_matrix_data_size =
+    unit * unit * in_channel_block_num * out_channel_block_num * BLOCK * BLOCK * sizeof(float);
+  trans_matrix->data_size_ = trans_matrix_data_size;
+  trans_matrix->data_ = malloc(trans_matrix_data_size);
+  memset(trans_matrix->data_, 0, trans_matrix_data_size);
+
+  trans_matrix->n_dim_ = 5;
+  trans_matrix->shape_[0] = unit * unit;
+  trans_matrix->shape_[1] = out_channel_block_num;
+  trans_matrix->shape_[2] = in_channel_block_num;
+  trans_matrix->shape_[3] = BLOCK;
+  trans_matrix->shape_[4] = BLOCK;
+
+  for (int i = 0; i < trans_matrix->n_dim_ - 1; i++) {
+    int stride = 1;
+    for (int j = i + 1; j < trans_matrix->n_dim_; j++) {
+      stride *= trans_matrix->shape_[j];
+    }
+    trans_matrix->stride_[i] = stride;
+  }
+}
+
+void InputTransPrepare(Packed *trans_matrix, InputTransFucParam *input_trans_func_param, ConvParameter *conv_param,
+                       int output_unit) {
+  int out_w_block_num = UP_DIV(conv_param->output_w_, output_unit);
+  int out_h_block_num = UP_DIV(conv_param->output_h_, output_unit);
+  int out_cal_plane = out_h_block_num * out_w_block_num;
+  int out_cal_num = UP_DIV(out_cal_plane, TILE_NUM);
+  int input_unit = output_unit + conv_param->kernel_h_ - 1;
+  int in_channel_block_num = UP_DIV(conv_param->input_channel_, BLOCK);
+
+  input_trans_func_param->in_channel_ = conv_param->input_channel_;
+  input_trans_func_param->in_channel_block_num_ = in_channel_block_num;
+  input_trans_func_param->input_unit_ = input_unit;
+  input_trans_func_param->input_h_ = conv_param->input_h_;
+  input_trans_func_param->input_w_ = conv_param->input_w_;
+  input_trans_func_param->pad_h_ = conv_param->pad_h_;
+  input_trans_func_param->pad_w_ = conv_param->pad_w_;
+  input_trans_func_param->output_unit_ = output_unit;
+  input_trans_func_param->out_cal_num_ = out_cal_num;
+  input_trans_func_param->out_w_block_num_ = out_w_block_num;
+
+  int unit_square = input_unit * input_unit;
+  auto trans_matrix_data_size = out_cal_num * TILE_NUM * in_channel_block_num * unit_square * BLOCK * sizeof(float);
+  trans_matrix->data_size_ = trans_matrix_data_size;
+  trans_matrix->data_ = malloc(trans_matrix_data_size);
+  memset(trans_matrix->data_, 0, trans_matrix_data_size);
+
+  trans_matrix->n_dim_ = 5;
+  trans_matrix->shape_[0] = out_cal_num;
+  trans_matrix->shape_[1] = TILE_NUM;
+  trans_matrix->shape_[2] = in_channel_block_num;
+  trans_matrix->shape_[3] = unit_square;
+  trans_matrix->shape_[4] = BLOCK;
+
+  for (int i = 0; i < trans_matrix->n_dim_ - 1; i++) {
+    int stride = 1;
+    for (int j = i + 1; j < trans_matrix->n_dim_; j++) {
+      stride *= trans_matrix->shape_[j];
+    }
+    trans_matrix->stride_[i] = stride;
+  }
+}
+
+void OutputTransPrepare(OutputTransFucParam *out_trans_func_param, ConvParameter *conv_param, int output_unit) {
+  int input_unit = output_unit + conv_param->kernel_h_ - 1;
+  int out_channel_block_num = UP_DIV(conv_param->output_channel_, BLOCK);
+  int out_w_block_num = UP_DIV(conv_param->output_w_, output_unit);
+  int out_h_block_num = UP_DIV(conv_param->output_h_, output_unit);
+  int out_cal_plane = out_h_block_num * out_w_block_num;
+  int out_cal_num = UP_DIV(out_cal_plane, TILE_NUM);
+
+  out_trans_func_param->out_channel_ = conv_param->output_channel_;
+  out_trans_func_param->out_channel_block_num_ = out_channel_block_num;
+  out_trans_func_param->input_unit_ = input_unit;
+  out_trans_func_param->output_h_ = conv_param->output_h_;
+  out_trans_func_param->output_w_ = conv_param->output_w_;
+  out_trans_func_param->output_unit_ = output_unit;
+  out_trans_func_param->output_unit_num_ = out_w_block_num;
+  out_trans_func_param->out_cal_num_ = out_cal_num;
+}
+
 void SufficientInputUnit(const float *input_data, float *tmp_data, float *trans_input_data,
-                                       InputTransFucParam *input_trans_fuc_param, InputTransformUnitFunc trans_func) {
+                         InputTransFucParam *input_trans_fuc_param, InputTransformUnitFunc trans_func) {
   auto in_channel_block_num = input_trans_fuc_param->in_channel_block_num_;
   auto in_channel = input_trans_fuc_param->in_channel_;
   auto input_w = input_trans_fuc_param->input_w_;
@@ -52,8 +135,8 @@ void SufficientInputUnit(const float *input_data, float *tmp_data, float *trans_
 }
 
 void InsufficientInputUnit(const float *input_data, float *insufficient_tmp_data, float *tmp_data,
-                                         float *trans_input_data, InputTransFucParam *input_trans_fuc_param,
-                                         InputTransformUnitFunc trans_func) {
+                           float *trans_input_data, InputTransFucParam *input_trans_fuc_param,
+                           InputTransformUnitFunc trans_func) {
   auto in_channel_block_num = input_trans_fuc_param->in_channel_block_num_;
   auto in_channel = input_trans_fuc_param->in_channel_;
   auto input_w = input_trans_fuc_param->input_w_;
@@ -96,8 +179,93 @@ void InsufficientInputUnit(const float *input_data, float *insufficient_tmp_data
   }    // in_channel_block_num loop
 }
 
-void InputTransform(const float *input_data, Packed *trans_input,
-                                  InputTransFucParam *input_trans_fuc_param) {
+void SufficientOutputUnit(const float *gemm_out, float *output_data, const float *bias_data, float *tmp_data,
+                          OutputTransFucParam *out_trans_func_param, OutputTransformUnitFunc trans_func) {
+  auto out_channel_block_num = out_trans_func_param->out_channel_block_num_;
+  auto out_channel = out_trans_func_param->out_channel_;
+  auto input_unit = out_trans_func_param->input_unit_;
+  auto output_unit = out_trans_func_param->output_unit_;
+  auto output_w = out_trans_func_param->output_w_;
+  auto src_per_compute_unit_offset = out_trans_func_param->src_per_compute_unit_offset_;
+  auto dst_per_compute_unit_offset = out_trans_func_param->dst_per_compute_unit_offset_;
+  auto input_z_step = out_trans_func_param->input_z_step_;
+  auto out_z_step = out_trans_func_param->out_z_step_;
+  auto interval_y = out_trans_func_param->interval_y_;
+  // todo
+  int unit_step = input_z_step * out_channel_block_num;
+
+  for (int i = 0; i < out_channel; i++) {
+    int src_offset = src_per_compute_unit_offset + i * input_z_step;
+    for (int j = 0; j < input_unit; j++) {
+      auto src_ptr = gemm_out + src_offset + j * unit_step;
+      auto dst_ptr = tmp_data + j * output_unit * BLOCK;
+      trans_func(src_ptr, dst_ptr, input_unit * unit_step, BLOCK);
+    }
+
+    auto bias_ptr = bias_data + i;
+    int dst_offset = dst_per_compute_unit_offset + i * out_z_step;
+    for (int j = 0; j < interval_y; j++) {
+      auto src_ptr = tmp_data + j * BLOCK;
+      // todo
+      auto dst_ptr = output_data + dst_offset + j * output_w * out_channel;
+      trans_func(src_ptr, dst_ptr, output_unit, 1);
+      // post processing (bias add, relu, relu6)
+      ConvPostFunc(dst_ptr, bias_ptr, out_channel);
+    }
+  }
+}
+
+void InSufficientOutputUnit(const float *gemm_out, float *output_data, const float *bias_data,
+                            float *insufficient_tmp_data, float *tmp_data, OutputTransFucParam *out_trans_func_param,
+                            OutputTransformUnitFunc trans_func) {
+  auto out_channel_block_num = out_trans_func_param->out_channel_block_num_;
+  auto out_channel = out_trans_func_param->out_channel_;
+  auto input_unit = out_trans_func_param->input_unit_;
+  auto output_unit = out_trans_func_param->output_unit_;
+  auto output_w = out_trans_func_param->output_w_;
+  auto src_per_compute_unit_offset = out_trans_func_param->src_per_compute_unit_offset_;
+  auto dst_per_compute_unit_offset = out_trans_func_param->dst_per_compute_unit_offset_;
+  auto input_z_step = out_trans_func_param->input_z_step_;
+  auto out_z_step = out_trans_func_param->out_z_step_;
+  auto interval_y = out_trans_func_param->interval_y_;
+  // todo
+  int unit_step = input_z_step * out_channel_block_num;
+  int point_num = interval_y * BLOCK;
+
+  for (int i = 0; i < out_channel; i++) {
+    int src_offset = src_per_compute_unit_offset + i * input_z_step;
+    for (int j = 0; j < input_unit; j++) {
+      auto src_ptr = gemm_out + src_offset + j * unit_step;
+      auto dst_ptr = tmp_data + j * output_unit * BLOCK;
+      trans_func(src_ptr, dst_ptr, input_unit * unit_step, BLOCK);
+    }
+
+    auto bias_ptr = bias_data + i;
+    int dst_offset = dst_per_compute_unit_offset + i * out_z_step;
+    for (int j = 0; j < interval_y; j++) {
+      auto src_ptr = tmp_data + j * BLOCK;
+      // todo
+      auto dst_ptr = insufficient_tmp_data + j * output_unit * BLOCK;
+      trans_func(src_ptr, dst_ptr, output_unit, BLOCK);
+
+    }
+    // todo
+    ConvPostFunc(insufficient_tmp_data, bias_ptr, out_channel);
+
+    // memory copy to real destination address
+    // todo
+    for (int j = 0; j < interval_y; j++) {
+      int src_step = j * output_unit * BLOCK;
+      int dst_step = dst_offset + j * output_w * BLOCK;
+      auto src_ptr = insufficient_tmp_data + src_step;
+      auto dst_ptr = output_data + dst_step;
+      memcpy(dst_ptr, src_ptr, point_num * sizeof(float));
+    }
+  }
+}
+
+void InputTransform(const float *input_data, Packed *trans_input, float *tmp_data, float *insufficient_tmp_data,
+                    InputTransFucParam *input_trans_fuc_param) {
   int input_unit = input_trans_fuc_param->input_unit_;
   int output_unit = input_trans_fuc_param->output_unit_;
   int out_cal_num = input_trans_fuc_param->out_cal_num_;
@@ -111,26 +279,15 @@ void InputTransform(const float *input_data, Packed *trans_input,
   // choose input transformer function (4x4 unit or 8x8 unit)
   InputTransformUnitFunc trans_func = GetInputTransFunc(input_unit);
 
-  // generate transform matrix
-  auto matrix_b = TransformMatrixGenerator(input_unit, input_unit);
-  auto matrix_bt = TransformMatrixGenerator(input_unit, input_unit);
-
-  // to store tmp data
-  auto tmp_data = reinterpret_cast<float *>(malloc(BLOCK * input_unit * input_unit * sizeof(float)));
-  memset(tmp_data, 0, BLOCK * input_unit * input_unit * sizeof(float));
-  // for input is not enough situation
-  auto insufficient_tmp_data = reinterpret_cast<float *>(malloc(BLOCK * input_unit * input_unit * sizeof(float)));
-  memset(insufficient_tmp_data, 0, BLOCK * input_unit * input_unit * sizeof(float));
-
   auto trans_input_data = reinterpret_cast<float *>(trans_input->data_);
-
   for (int i = 0; i < out_cal_num; i++) {
     int out_tile_index = i * TILE_NUM;
     int cal_num = out_cal_num - i * TILE_NUM;
     cal_num = cal_num > TILE_NUM ? TILE_NUM : cal_num;
+    input_trans_fuc_param->out_z_step_ = cal_num * BLOCK;
 
     for (int j = 0; j < cal_num; j++) {  // actual tiled number
-      out_tile_index += j;
+      out_tile_index++;
       int src_x_s = (out_tile_index % out_w_block_num) * output_unit - pad_w;
       int src_y_s = (out_tile_index / out_w_block_num) * output_unit - pad_h;
       int interval_x_s = src_x_s > 0 ? 0 : -src_x_s;
@@ -146,7 +303,6 @@ void InputTransform(const float *input_data, Packed *trans_input,
       int interval_y = interval_y_e - interval_y_s;
 
       // input format : NHWC
-      input_trans_fuc_param->out_z_step_ = cal_num * BLOCK;
       input_trans_fuc_param->src_per_compute_unit_offset_ = (src_x_s + src_y_s * input_w) * in_channel;
       input_trans_fuc_param->dst_per_compute_unit_offset_ = j * BLOCK;
       input_trans_fuc_param->interval_x_s_ = interval_x_s;
@@ -162,15 +318,10 @@ void InputTransform(const float *input_data, Packed *trans_input,
       }
     }  // cal_tile_num loop
   }    // out_cal_block loop
-
-  free(tmp_data);
-  free(insufficient_tmp_data);
-  delete matrix_b;
-  delete matrix_bt;
 }
 
 void FilterTransform(const float *weight_data, Packed *trans_weight, int kernel_unit, int input_unit,
-                                   ConvParameter *conv_param) {
+                     ConvParameter *conv_param) {
   // original weight format : hwio
   auto channel_in = conv_param->input_channel_;
   auto channel_out = conv_param->output_channel_;
@@ -227,59 +378,45 @@ void FilterTransform(const float *weight_data, Packed *trans_weight, int kernel_
   delete matrix_gt;
 }
 
-void OutputTransform(const float *gemm_out, float *output_data, int input_unit, int output_unit) {
-  auto matrix_a = TransformMatrixGenerator(output_unit, input_unit);
-  auto matrix_at = TransformMatrixGenerator(input_unit, output_unit);
-  // todo
+void OutputTransform(const float *gemm_out, float *output_data, const float *bias_data, float *tmp_data,
+                     float *insufficient_tmp_data, OutputTransFucParam *out_trans_func_param) {
+  auto output_unit = out_trans_func_param->output_unit_;
+  auto output_unit_num = out_trans_func_param->output_unit_num_;
+  auto out_cal_num = out_trans_func_param->out_cal_num_;
+  auto output_h = out_trans_func_param->output_h_;
+  auto output_w = out_trans_func_param->output_w_;
+  auto input_unit = out_trans_func_param->input_unit_;
 
-  delete matrix_a;
-  delete matrix_at;
-}
+  // choose input transformer function (4x4 unit or 8x8 unit)
+  OutputTransformUnitFunc trans_func = GetOutputTransFunc(input_unit, output_unit);
 
-void FilterTransPrepare(Packed *trans_matrix, int unit, int in_channel_block_num,
-                                      int out_channel_block_num) {
-  auto trans_matrix_data_size =
-    unit * unit * in_channel_block_num * out_channel_block_num * BLOCK * BLOCK * sizeof(float);
-  trans_matrix->data_size_ = trans_matrix_data_size;
-  trans_matrix->data_ = malloc(trans_matrix_data_size);
-  memset(trans_matrix->data_, 0, trans_matrix_data_size);
+  for (int i = 0; i < out_cal_num; i++) {
+    int out_tile_index = i * TILE_NUM;
+    int cal_num = out_cal_num - i * TILE_NUM;
+    cal_num = cal_num > TILE_NUM ? TILE_NUM : cal_num;
+    // todo
+    out_trans_func_param->out_z_step_ = output_h * output_w * BLOCK;
+    out_trans_func_param->input_z_step_ = cal_num * BLOCK;
 
-  trans_matrix->n_dim_ = 5;
-  trans_matrix->shape_[0] = unit * unit;
-  trans_matrix->shape_[1] = out_channel_block_num;
-  trans_matrix->shape_[2] = in_channel_block_num;
-  trans_matrix->shape_[3] = BLOCK;
-  trans_matrix->shape_[4] = BLOCK;
+    for (int j = 0; j < cal_num; j++) {
+      out_tile_index++;
+      int src_x_s = (out_tile_index % output_unit_num) * output_unit;
+      int src_y_s = (out_tile_index / output_unit_num) * output_unit;
+      int interval_x = (src_x_s + output_unit) > output_w ? (output_w - src_x_s) : output_unit;
+      int interval_y = (src_y_s + output_unit) > output_h ? (output_h - src_y_s) : output_unit;
 
-  for (int i = 0; i < trans_matrix->n_dim_ - 1; i++) {
-    int stride = 1;
-    for (int j = i + 1; j < trans_matrix->n_dim_; j++) {
-      stride *= trans_matrix->shape_[j];
+      out_trans_func_param->interval_x_ = interval_x;
+      out_trans_func_param->interval_y_ = interval_y;
+      out_trans_func_param->src_per_compute_unit_offset_ = j * BLOCK;
+      // todo
+      out_trans_func_param->dst_per_compute_unit_offset_ = (src_x_s + src_y_s * output_w) * BLOCK;
+      if (interval_x == output_unit && interval_y == output_unit) {
+        SufficientOutputUnit(gemm_out, output_data, bias_data, tmp_data, out_trans_func_param, trans_func);
+      } else {
+        InSufficientOutputUnit(gemm_out, output_data, bias_data, insufficient_tmp_data, tmp_data, out_trans_func_param,
+                               trans_func);
+      }
     }
-    trans_matrix->stride_[i] = stride;
-  }
-}
-
-void InputTransPrepare(Packed *trans_matrix, int out_cal_num, int input_unit, int in_channel_block_num) {
-  int unit_square = input_unit * input_unit;
-  auto trans_matrix_data_size = out_cal_num * TILE_NUM * in_channel_block_num * unit_square * BLOCK * sizeof(float);
-  trans_matrix->data_size_ = trans_matrix_data_size;
-  trans_matrix->data_ = malloc(trans_matrix_data_size);
-  memset(trans_matrix->data_, 0, trans_matrix_data_size);
-
-  trans_matrix->n_dim_ = 5;
-  trans_matrix->shape_[0] = out_cal_num;
-  trans_matrix->shape_[1] = TILE_NUM;
-  trans_matrix->shape_[2] = in_channel_block_num;
-  trans_matrix->shape_[3] = unit_square;
-  trans_matrix->shape_[4] = BLOCK;
-
-  for (int i = 0; i < trans_matrix->n_dim_ - 1; i++) {
-    int stride = 1;
-    for (int j = i + 1; j < trans_matrix->n_dim_; j++) {
-      stride *= trans_matrix->shape_[j];
-    }
-    trans_matrix->stride_[i] = stride;
   }
 }
 
@@ -287,14 +424,21 @@ inline void Conv(const float *input_data, const float *weight_data, const float 
                  ConvParameter *conv_param, int output_unit) {
   auto channel_in = conv_param->input_channel_;
   auto channel_out = conv_param->output_channel_;
-  auto out_h = conv_param->output_h_;
-  auto out_w = conv_param->output_w_;
   auto input_h = conv_param->input_h_;
   auto input_w = conv_param->input_w_;
   auto kernel_unit = conv_param->kernel_h_;
+  auto output_h = conv_param->output_h_;
+  auto output_w = conv_param->output_w_;
   int input_unit = output_unit + kernel_unit - 1;
   int in_channel_block_num = UP_DIV(channel_in, BLOCK);
   int out_channel_block_num = UP_DIV(channel_out, BLOCK);
+
+  // to store tmp data
+  auto tmp_data = reinterpret_cast<float *>(malloc(BLOCK * input_unit * input_unit * sizeof(float)));
+  memset(tmp_data, 0, BLOCK * input_unit * input_unit * sizeof(float));
+  // for input is not enough situation
+  auto insufficient_tmp_data = reinterpret_cast<float *>(malloc(BLOCK * input_unit * input_unit * sizeof(float)));
+  memset(insufficient_tmp_data, 0, BLOCK * input_unit * input_unit * sizeof(float));
 
   // step 1 : filter transform (can pre-process)
   auto trans_weight = new Packed;
@@ -302,25 +446,9 @@ inline void Conv(const float *input_data, const float *weight_data, const float 
   FilterTransform(weight_data, trans_weight, kernel_unit, input_unit, conv_param);
 
   // step 2 : input transform (online)
-  int out_w_block_num = UP_DIV(out_w, output_unit);
-  int out_h_block_num = UP_DIV(out_h, output_unit);
-  int out_cal_plane = out_h_block_num * out_w_block_num;
-  int out_cal_num = UP_DIV(out_cal_plane, TILE_NUM);
-
-  auto input_trans_fuc_param = new InputTransFucParam;
-  input_trans_fuc_param->in_channel_ = channel_in;
-  input_trans_fuc_param->in_channel_block_num_ = in_channel_block_num;
-  input_trans_fuc_param->input_unit_ = input_unit;
-  input_trans_fuc_param->input_h_ = conv_param->input_h_;
-  input_trans_fuc_param->input_w_ = conv_param->input_w_;
-  input_trans_fuc_param->pad_h_ = conv_param->pad_h_;
-  input_trans_fuc_param->pad_w_ = conv_param->pad_w_;
-  input_trans_fuc_param->output_unit_ = output_unit;
-  input_trans_fuc_param->out_cal_num_ = out_cal_num;
-  input_trans_fuc_param->out_w_block_num_ = out_w_block_num;
-
+  auto input_trans_func_param = new InputTransFucParam;
   auto trans_input = new Packed;
-  InputTransPrepare(trans_input, out_cal_num, input_unit, in_channel_block_num);
+  InputTransPrepare(trans_input, input_trans_func_param, conv_param, output_unit);
   auto tmp_input_data =
     reinterpret_cast<float *>(malloc(input_h * input_w * in_channel_block_num * BLOCK * sizeof(float)));
   memset(tmp_input_data, 0, input_h * input_w * in_channel_block_num * BLOCK * sizeof(float));
@@ -328,22 +456,27 @@ inline void Conv(const float *input_data, const float *weight_data, const float 
   for (int i = 0; i < input_w * input_h; i++) {
     memcpy(tmp_input_data + i * plane_stride, input_data + i * channel_in, channel_in * sizeof(float));
   }
-  InputTransform(tmp_input_data, trans_input, input_trans_fuc_param);
+  InputTransform(tmp_input_data, trans_input, tmp_data, insufficient_tmp_data, input_trans_func_param);
 
   // step 3 : gemm
   // todo
   auto trans_weight_data = reinterpret_cast<float *>(trans_weight->data_);
   auto trans_input_data = reinterpret_cast<float *>(trans_input->data_);
-  auto gemm_out = static_cast<float *>(malloc(input_unit * input_unit * sizeof(float)));
+  auto gemm_out = static_cast<float *>(malloc(output_h * output_w * out_channel_block_num * BLOCK * sizeof(float)));
   Gemm(trans_input_data, trans_weight_data, gemm_out, conv_param, bias_data);
 
   // step 4 : output transform
-  OutputTransform(gemm_out, output_data, input_unit, output_unit);
+  auto out_trans_func_param = new OutputTransFucParam;
+  OutputTransPrepare(out_trans_func_param, conv_param, output_unit);
+  OutputTransform(gemm_out, output_data, bias_data, tmp_data, insufficient_tmp_data, out_trans_func_param);
 
-  // free tmp buffer
-  delete input_trans_fuc_param;
+  // finally, free tmp buffer
+  delete input_trans_func_param;
   delete trans_weight;
   delete trans_input;
+  delete out_trans_func_param;
+  free(tmp_data);
+  free(insufficient_tmp_data);
   free(tmp_input_data);
   free(gemm_out);
 }
@@ -353,7 +486,7 @@ bool ConvolutionWinogradCPUKernel::Launch(const std::vector<AddressPtr> &inputs,
                                           const std::vector<AddressPtr> &outputs) {
   auto input_addr = reinterpret_cast<float *>(inputs[0]->addr);
   auto weight_addr = reinterpret_cast<float *>(inputs[1]->addr);
-  float *bias_addr;
+  float *bias_addr = nullptr;
   if (inputs.size() == 3) {
     bias_addr = reinterpret_cast<float *>(inputs[2]->addr);
   } else if (inputs.size() == 2) {

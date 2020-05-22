@@ -284,13 +284,13 @@ void PackWeight(T *weight_data, ConvParameter *conv_param, Packed *packed_weight
 }
 
 void Gemm(const Packed *packed_input, const Packed *packed_weight, float *output_data, ConvParameter *conv_param,
-                 const float *bias_data){};
+          const float *bias_data){};
 
-void Gemm(const Packed *packed_input, const Packed *packed_weight, uint8_t *output_data,
-                 ConvParameter *conv_param, const int32_t *bias_data){};
+void Gemm(const Packed *packed_input, const Packed *packed_weight, uint8_t *output_data, ConvParameter *conv_param,
+          const int32_t *bias_data){};
 
 void Gemm(const float *input_data, const float *weight_data, float *output_data, ConvParameter *conv_param,
-                 const float *bias_data){};
+          const float *bias_data){};
 
 template <typename T>
 void CalculateOutActivationRange(T &out_min, T &out_max, ConvParameter *conv_param) {
@@ -306,6 +306,8 @@ void CalculateOutActivationRange(T &out_min, T &out_max, ConvParameter *conv_par
     MS_EXCEPTION(ValueError) << "Unsupported data type.";
   }
 }
+
+void ConvPostFunc(const float *src_data, const float *bias_data, int out_channel) {}
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_CCSRC_KERNEL_ARMCPU_CONVOLUTION_BASE_H_
