@@ -57,13 +57,16 @@ Parameters for both training and inference can be set in 'config.py'.
 ### Train
 
 #### Usage
-Usage: sh run_train.sh [DEVICE_NUM] [SERVER_IP(x.x.x.x)] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [DATASET_PATH]
+
+- Ascend: sh run_train.sh Ascend [DEVICE_NUM] [SERVER_IP(x.x.x.x)] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [DATASET_PATH]
+- GPU: sh run_trian.sh GPU [DEVICE_NUM] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [DATASET_PATH]
 
 #### Launch
 
 ``` 
 # training example
-sh run_train.sh 8 192.168.0.1 0,1,2,3,4,5,6,7 ~/imagenet
+  Ascend: sh run_train.sh Ascend 8 192.168.0.1 0,1,2,3,4,5,6,7 ~/imagenet/train/
+  GPU: sh run_train.sh GPU 8 0,1,2,3,4,5,6,7 ~/imagenet/train/
 ```
 
 #### Result
@@ -81,13 +84,15 @@ epoch time: 138331.250, per step time: 221.330, avg loss: 3.917
 
 #### Usage
 
-Usage: sh run_infer.sh [DATASET_PATH] [CHECKPOINT_PATH]
+- Ascend: sh run_infer.sh Ascend [DATASET_PATH] [CHECKPOINT_PATH]
+- GPU: sh run_infer.sh GPU [DATASET_PATH] [CHECKPOINT_PATH]
 
 #### Launch
 
 ``` 
 # infer example
-sh run_infer.sh ~/imagenet ~/train/mobilenet-200_625.ckpt
+    Ascend: sh run_infer.sh Ascend ~/imagenet/val/ ~/train/mobilenet-200_625.ckpt
+    GPU: sh run_infer.sh GPU ~/imagenet/val/ ~/train/mobilenet-200_625.ckpt
 ```
 
 > checkpoint can be produced in training process. 
