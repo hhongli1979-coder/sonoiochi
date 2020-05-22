@@ -9,6 +9,7 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-format")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-return-type")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-unused-variable")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-sign-compare")
+set(CMAKE_VERBOSE_MAKEFILE on)
 
 # add shared link library
 set(COMMON_SRC
@@ -21,7 +22,7 @@ add_library(benchmark SHARED ${CMAKE_CURRENT_SOURCE_DIR}/benchmark.cc ${COMMON_S
 add_dependencies(benchmark minnie_fbs)
 
 # add link library
-target_link_libraries(benchmark PRIVATE mindspore::sqlite ${PYTHON_LIB} ${SECUREC_LIBRARY} mindspore mindspore_gvar mindspore::protobuf)
+target_link_libraries(benchmark PRIVATE ${PYTHON_LIB} ${SECUREC_LIBRARY} mindspore mindspore_gvar mindspore::protobuf)
 
 if (USE_GLOG)
     target_link_libraries(benchmark PRIVATE mindspore::glog)

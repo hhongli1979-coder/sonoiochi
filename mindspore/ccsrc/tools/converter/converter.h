@@ -19,32 +19,25 @@
 
 #include <string>
 #include "schema/inner/ms_generated.h"
-#include "tools/converter/graphdef_transform.h"
-#include "tools/converter/model_parser.h"
-#include "tools/converter/converter_flags.h"
+#include "include/session.h"
+//#include "tools/converter/graphdef_transform.h"
+//#include "tools/converter/model_parser.h"
+//#include "tools/converter/converter_flags.h"
 
 namespace mindspore {
 namespace minnie {
-/**
- * @brief convert trained model to mindspore inference model
- */
 class Converter {
  public:
   Converter();
   virtual ~Converter();
-  /**
-   * @brief read model data from file and generate mindspore inference structure
-   * @param flags the user's input from cmdline
-   * @return the mindspore inference data structure
-   */
-  virtual GraphDefT *Convert(const converter::Flags *flags);
+//  virtual GraphDefT *Convert(const converter::Flags *flags);
 
  protected:
-  ModelParser *modelParser;
-  GraphDefTransform *transform;
+//  ModelParser *modelParser;
+//  GraphDefTransform *transform;
 };
 
-int RunConverter(int argc, const char **argv);
+int MSPREDICT_API RunConverter(int argc, const char **argv);
 }  // namespace predict
 }  // namespace mindspore
 

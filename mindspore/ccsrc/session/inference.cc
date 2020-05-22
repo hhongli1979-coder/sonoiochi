@@ -23,7 +23,6 @@
 #include "session/cpu_session.h"
 #endif
 
-
 namespace mindspore::inference {
 std::shared_ptr<Session> CreateSession(const std::string &device, uint32_t device_id) {
   auto session = std::make_shared<Session>();
@@ -33,6 +32,18 @@ std::shared_ptr<Session> CreateSession(const std::string &device, uint32_t devic
     return nullptr;
   }
   return session;
+}
+
+FuncGraphPtr LoadModel(const char *model_buf, size_t size, const std::string &device) {
+  auto primitive = prim::kPrimScalarAdd;
+  FuncGraphPtr fg = std::make_shared<FuncGraph>();
+  Parameter param(fg);
+  std::vector<AnfNodePtr> params;
+  CNode app_1(params, fg);
+  params.push_back(NewValueNode(primitive));
+  params.push_back(AnfNodePtr(new Parameter(param)));
+  CNode app(params, fg);
+  return fg;
 }
 
 int Session::Init(const std::string &device, uint32_t device_id) {
