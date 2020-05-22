@@ -15,9 +15,9 @@
 """
 This module is to read data from mindrecord.
 """
+from importlib import import_module
 from .shardreader import ShardReader
 from .shardheader import ShardHeader
-from .shardutils import populate_data
 from .shardutils import MIN_CONSUMER_COUNT, MAX_CONSUMER_COUNT, check_filename
 from .common.exceptions import ParamValueError, ParamTypeError
 
@@ -63,8 +63,11 @@ class FileReader:
         self._reader = ShardReader()
         self._reader.open(file_name, num_consumer, columns, operator)
         self._header = ShardHeader(self._reader.get_header())
+        self._dataset = None
+        self._file_name = file_name
+        self._num_consumer = num_consumer
+        self._columns = columns
         self._reader.launch()
-
 
     def get_next(self):
         """
@@ -76,11 +79,21 @@ class FileReader:
         Raises:
             MRMUnsupportedSchemaError: If schema is invalid.
         """
-        iterator = self._reader.get_next()
-        while iterator:
-            for blob, raw in iterator:
-                yield populate_data(raw, blob, self._columns, self._header.blob_fields, self._header.schema)
-            iterator = self._reader.get_next()
+        if not self._dataset:
+            try:
+                self._dataset_module = import_module('mindspore.dataset')
+            except ModuleNotFoundError:
+                raise RuntimeError("Unknown module : {}".format('mindspore.dataset'))
+
+            # MindDataset arguments:
+            #   ( dataset_file, columns_list=None, num_parallel_workers=None,
+            #     shuffle=None, num_shards=None, shard_id=None,
+            #     block_reader=False, sampler=None )
+            self._dataset = self._dataset_module.MindDataset(self._file_name, num_parallel_workers=self._num_consumer,
+                                                             columns_list=self._columns)
+
+        for item in self._dataset.create_dict_iterator():
+            yield item
 
     def finish(self):
         """

@@ -28,7 +28,10 @@ using mindspore::MsLogLevel::INFO;
 
 namespace mindspore {
 namespace mindrecord {
-ShardSegment::ShardSegment() { SetAllInIndex(false); }
+ShardSegment::ShardSegment() {
+  SetAllInIndex(false);
+  SetMindPageFlag();
+}
 
 std::pair<MSRStatus, vector<std::string>> ShardSegment::GetCategoryFields() {
   // Skip if already populated
@@ -104,7 +107,7 @@ std::pair<MSRStatus, std::vector<std::tuple<int, std::string, int>>> ShardSegmen
     char *errmsg = nullptr;
     int rc = sqlite3_exec(db, common::SafeCStr(sql), SelectCallback, &field_count, &errmsg);
     if (rc != SQLITE_OK) {
-      MS_LOG(ERROR) << "Error in select statement, sql: " << sql << ", error: " << errmsg;
+      MS_LOG(ERROR) << "Error in select statement, sql: " << sql << ", rc: " << rc;
       sqlite3_free(errmsg);
       sqlite3_close(db);
       return {FAILED, std::vector<std::tuple<int, std::string, int>>()};
@@ -226,7 +229,8 @@ std::pair<MSRStatus, std::vector<uint8_t>> ShardSegment::PackImages(int group_id
     return {FAILED, {}};
   }
 
-  return {SUCCESS, std::move(images)};
+  auto images_uncompress = ExtractBlobFieldBySelectColumns(images);
+  return {SUCCESS, images_uncompress};
 }
 
 std::pair<MSRStatus, std::vector<std::vector<uint8_t>>> ShardSegment::ReadAtPageByName(std::string category_name,

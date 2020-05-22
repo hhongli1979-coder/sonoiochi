@@ -15,6 +15,7 @@
 """test mindrecord base"""
 import numpy as np
 import os
+import pytest
 import uuid
 from utils import get_data, get_nlp_data
 
@@ -27,25 +28,83 @@ CV2_FILE_NAME = "./imagenet_loop.mindrecord"
 CV3_FILE_NAME = "./imagenet_append.mindrecord"
 NLP_FILE_NAME = "./aclImdb.mindrecord"
 
+def remove_one_file(y):
+    if os.path.exists(y):
+        os.remove(y)
 
-def test_write_read_process():
-    mindrecord_file_name = "test.mindrecord"
-    data = [{"file_name": "001.jpg", "label": 43, "score": 0.8, "mask": np.array([3, 6, 9], dtype=np.int64),
+def remove_file(file_name):
+    """add/remove file"""
+    x = file_name
+    remove_one_file(x)
+    x = file_name + ".db"
+    remove_one_file(x)
+    for i in range(FILES_NUM):
+        x = file_name + str(i)
+        remove_one_file(x)
+        x = file_name + str(i) + ".db"
+        remove_one_file(x)
+
+@pytest.fixture
+def fixture_cv_file():
+    """add/remove file"""
+    remove_file(CV_FILE_NAME)
+    yield "yield_fixture_data"
+    remove_file(CV_FILE_NAME)
+
+@pytest.fixture
+def fixture_cv_file_with_writer():
+    """add/remove file"""
+    remove_file(CV_FILE_NAME)
+    writer = FileWriter(CV_FILE_NAME, FILES_NUM)
+    data = get_data("../data/mindrecord/testImageNetData/")
+    cv_schema_json = {"file_name": {"type": "string"},
+                      "label": {"type": "int64"}, "data": {"type": "bytes"}}
+    writer.add_schema(cv_schema_json, "img_schema")
+    writer.add_index(["file_name", "label"])
+    writer.write_raw_data(data)
+    writer.commit()
+    yield "yield_fixture_data"
+    remove_file(CV_FILE_NAME)
+
+@pytest.fixture
+def fixture_cv2_file():
+    """add/remove file"""
+    remove_file(CV2_FILE_NAME)
+    yield "yield_fixture_data"
+    remove_file(CV2_FILE_NAME)
+
+@pytest.fixture
+def fixture_cv3_file():
+    """add/remove file"""
+    remove_file(CV3_FILE_NAME)
+    yield "yield_fixture_data"
+    remove_file(CV3_FILE_NAME)
+
+@pytest.fixture
+def fixture_nlp_file():
+    """add/remove file"""
+    remove_file(NLP_FILE_NAME)
+    yield "yield_fixture_data"
+    remove_file(NLP_FILE_NAME)
+
+def test_write_read_process(fixture_cv_file):
+    mindrecord_file_name =  CV_FILE_NAME
+    data = [{"file_name": "001.jpg", "label": 0, "score": 0.8, "mask": np.array([3, 6, 9], dtype=np.int64),
              "segments": np.array([[5.0, 1.6], [65.2, 8.3]], dtype=np.float32),
              "data": bytes("image bytes abc", encoding='UTF-8')},
-            {"file_name": "002.jpg", "label": 91, "score": 5.4, "mask": np.array([1, 4, 7], dtype=np.int64),
+            {"file_name": "002.jpg", "label": 1, "score": 5.4, "mask": np.array([1, 4, 7], dtype=np.int64),
              "segments": np.array([[5.1, 9.1], [2.0, 65.4]], dtype=np.float32),
              "data": bytes("image bytes def", encoding='UTF-8')},
-            {"file_name": "003.jpg", "label": 61, "score": 6.4, "mask": np.array([7, 6, 3], dtype=np.int64),
+            {"file_name": "003.jpg", "label": 2, "score": 6.4, "mask": np.array([7, 6, 3], dtype=np.int64),
              "segments": np.array([[0.0, 5.6], [3.0, 16.3]], dtype=np.float32),
              "data": bytes("image bytes ghi", encoding='UTF-8')},
-            {"file_name": "004.jpg", "label": 29, "score": 8.1, "mask": np.array([2, 8, 0], dtype=np.int64),
+            {"file_name": "004.jpg", "label": 3, "score": 8.1, "mask": np.array([2, 8, 0], dtype=np.int64),
              "segments": np.array([[5.9, 7.2], [4.0, 89.0]], dtype=np.float32),
              "data": bytes("image bytes jkl", encoding='UTF-8')},
-            {"file_name": "005.jpg", "label": 78, "score": 7.7, "mask": np.array([3, 1, 2], dtype=np.int64),
+            {"file_name": "005.jpg", "label": 4, "score": 7.7, "mask": np.array([3, 1, 2], dtype=np.int64),
              "segments": np.array([[0.6, 8.1], [5.3, 49.3]], dtype=np.float32),
              "data": bytes("image bytes mno", encoding='UTF-8')},
-            {"file_name": "006.jpg", "label": 37, "score": 9.4, "mask": np.array([7, 6, 7], dtype=np.int64),
+            {"file_name": "006.jpg", "label": 5, "score": 9.4, "mask": np.array([7, 6, 7], dtype=np.int64),
              "segments": np.array([[4.2, 6.3], [8.9, 81.8]], dtype=np.float32),
              "data": bytes("image bytes pqr", encoding='UTF-8')}
             ]
@@ -65,37 +124,40 @@ def test_write_read_process():
     for index, x in enumerate(reader.get_next()):
         assert len(x) == 6
         for field in x:
-            if isinstance(x[field], np.ndarray):
-                assert (x[field] == data[count][field]).all()
+            row_id = x["label"]
+            field_type = schema[field]["type"]
+            is_array = "shape" in schema[field]
+            if field_type == "string":
+                assert (x[field] == np.frombuffer(str.encode(data[row_id][field]), dtype="uint8")).all()
+            elif field_type == "bytes":
+                assert (x[field] == np.frombuffer(data[row_id][field], dtype="uint8")).all()
+            elif is_array:
+                assert (x[field] == data[row_id][field]).all()
             else:
-                assert x[field] == data[count][field]
+                assert x[field] == data[row_id][field]
         count = count + 1
         logger.info("#item{}: {}".format(index, x))
     assert count == 6
     reader.close()
 
-    os.remove("{}".format(mindrecord_file_name))
-    os.remove("{}.db".format(mindrecord_file_name))
-
-
-def test_write_read_process_with_define_index_field():
-    mindrecord_file_name = "test.mindrecord"
-    data = [{"file_name": "001.jpg", "label": 43, "score": 0.8, "mask": np.array([3, 6, 9], dtype=np.int64),
+def test_write_read_process_with_define_index_field(fixture_cv_file):
+    mindrecord_file_name = CV_FILE_NAME
+    data = [{"file_name": "001.jpg", "label": 0, "score": 0.8, "mask": np.array([3, 6, 9], dtype=np.int64),
              "segments": np.array([[5.0, 1.6], [65.2, 8.3]], dtype=np.float32),
              "data": bytes("image bytes abc", encoding='UTF-8')},
-            {"file_name": "002.jpg", "label": 91, "score": 5.4, "mask": np.array([1, 4, 7], dtype=np.int64),
+            {"file_name": "002.jpg", "label": 1, "score": 5.4, "mask": np.array([1, 4, 7], dtype=np.int64),
              "segments": np.array([[5.1, 9.1], [2.0, 65.4]], dtype=np.float32),
              "data": bytes("image bytes def", encoding='UTF-8')},
-            {"file_name": "003.jpg", "label": 61, "score": 6.4, "mask": np.array([7, 6, 3], dtype=np.int64),
+            {"file_name": "003.jpg", "label": 2, "score": 6.4, "mask": np.array([7, 6, 3], dtype=np.int64),
              "segments": np.array([[0.0, 5.6], [3.0, 16.3]], dtype=np.float32),
              "data": bytes("image bytes ghi", encoding='UTF-8')},
-            {"file_name": "004.jpg", "label": 29, "score": 8.1, "mask": np.array([2, 8, 0], dtype=np.int64),
+            {"file_name": "004.jpg", "label": 3, "score": 8.1, "mask": np.array([2, 8, 0], dtype=np.int64),
              "segments": np.array([[5.9, 7.2], [4.0, 89.0]], dtype=np.float32),
              "data": bytes("image bytes jkl", encoding='UTF-8')},
-            {"file_name": "005.jpg", "label": 78, "score": 7.7, "mask": np.array([3, 1, 2], dtype=np.int64),
+            {"file_name": "005.jpg", "label": 4, "score": 7.7, "mask": np.array([3, 1, 2], dtype=np.int64),
              "segments": np.array([[0.6, 8.1], [5.3, 49.3]], dtype=np.float32),
              "data": bytes("image bytes mno", encoding='UTF-8')},
-            {"file_name": "006.jpg", "label": 37, "score": 9.4, "mask": np.array([7, 6, 7], dtype=np.int64),
+            {"file_name": "006.jpg", "label": 5, "score": 9.4, "mask": np.array([7, 6, 7], dtype=np.int64),
              "segments": np.array([[4.2, 6.3], [8.9, 81.8]], dtype=np.float32),
              "data": bytes("image bytes pqr", encoding='UTF-8')}
             ]
@@ -116,20 +178,25 @@ def test_write_read_process_with_define_index_field():
     for index, x in enumerate(reader.get_next()):
         assert len(x) == 6
         for field in x:
-            if isinstance(x[field], np.ndarray):
-                assert (x[field] == data[count][field]).all()
+            row_id = x["label"]
+            field_type = schema[field]["type"]
+            is_array = "shape" in schema[field]
+            if field_type == "string":
+                assert (x[field] == np.frombuffer(str.encode(data[row_id][field]), dtype="uint8")).all()
+            elif field_type == "bytes":
+                assert (x[field] == np.frombuffer(data[row_id][field], dtype="uint8")).all()
+            elif is_array:
+                assert (x[field] == data[row_id][field]).all()
             else:
-                assert x[field] == data[count][field]
+                assert x[field] == data[row_id][field]
         count = count + 1
         logger.info("#item{}: {}".format(index, x))
     assert count == 6
     reader.close()
 
-    os.remove("{}".format(mindrecord_file_name))
-    os.remove("{}.db".format(mindrecord_file_name))
 
 
-def test_cv_file_writer_tutorial():
+def test_cv_file_writer_tutorial(fixture_cv_file):
     """tutorial for cv dataset writer."""
     writer = FileWriter(CV_FILE_NAME, FILES_NUM)
     data = get_data("../data/mindrecord/testImageNetData/")
@@ -141,7 +208,7 @@ def test_cv_file_writer_tutorial():
     writer.commit()
 
 
-def test_cv_file_append_writer():
+def test_cv_file_append_writer(fixture_cv3_file):
     """tutorial for cv dataset append writer."""
     writer = FileWriter(CV3_FILE_NAME, 4)
     data = get_data("../data/mindrecord/testImageNetData/")
@@ -163,14 +230,7 @@ def test_cv_file_append_writer():
     assert count == 10
     reader.close()
 
-    paths = ["{}{}".format(CV3_FILE_NAME, str(x).rjust(1, '0'))
-             for x in range(4)]
-    for x in paths:
-        os.remove("{}".format(x))
-        os.remove("{}.db".format(x))
-
-
-def test_cv_file_writer_loop_and_read():
+def test_cv_file_writer_loop_and_read(fixture_cv2_file):
     """tutorial for cv dataset loop writer."""
     writer = FileWriter(CV2_FILE_NAME, FILES_NUM)
     data = get_data("../data/mindrecord/testImageNetData/")
@@ -191,14 +251,18 @@ def test_cv_file_writer_loop_and_read():
     assert count == 10
     reader.close()
 
-    paths = ["{}{}".format(CV2_FILE_NAME, str(x).rjust(1, '0'))
-             for x in range(FILES_NUM)]
-    for x in paths:
-        os.remove("{}".format(x))
-        os.remove("{}.db".format(x))
+def test_cv_file_writer_tutorial(fixture_cv_file):
+    """tutorial for cv dataset writer."""
+    writer = FileWriter(CV_FILE_NAME, FILES_NUM)
+    data = get_data("../data/mindrecord/testImageNetData/")
+    cv_schema_json = {"file_name": {"type": "string"},
+                      "label": {"type": "int64"}, "data": {"type": "bytes"}}
+    writer.add_schema(cv_schema_json, "img_schema")
+    writer.add_index(["file_name", "label"])
+    writer.write_raw_data(data)
+    writer.commit()
 
-
-def test_cv_file_reader_tutorial():
+def test_cv_file_reader_basic_tutorial(fixture_cv_file_with_writer):
     """tutorial for cv file reader."""
     reader = FileReader(CV_FILE_NAME + "0")
     count = 0
@@ -209,8 +273,7 @@ def test_cv_file_reader_tutorial():
     assert count == 10
     reader.close()
 
-
-def test_cv_file_reader_file_list():
+def test_cv_file_reader_file_array_tutorial(fixture_cv_file_with_writer):
     """tutorial for cv file partial reader."""
     reader = FileReader([CV_FILE_NAME + str(x) for x in range(FILES_NUM)])
     count = 0
@@ -220,8 +283,7 @@ def test_cv_file_reader_file_list():
         logger.info("#item{}: {}".format(index, x))
     assert count == 10
 
-
-def test_cv_file_reader_partial_tutorial():
+def test_cv_file_reader_partial_tutorial(fixture_cv_file_with_writer):
     """tutorial for cv file partial reader."""
     reader = FileReader(CV_FILE_NAME + "0")
     count = 0
@@ -231,10 +293,10 @@ def test_cv_file_reader_partial_tutorial():
         logger.info("#item{}: {}".format(index, x))
         if count == 5:
             reader.finish()
-    assert count == 5
+    # MindDataset is not impacted by reader.finish
+    assert count == 10
 
-
-def test_cv_page_reader_tutorial():
+def test_cv_file_mindpage_1_tutorial(fixture_cv_file_with_writer):
     """tutorial for cv page reader."""
     reader = MindPage(CV_FILE_NAME + "0")
     fields = reader.get_category_fields()
@@ -257,8 +319,7 @@ def test_cv_page_reader_tutorial():
     assert len(row1[0]) == 3
     assert row1[0]['label'] == 822
 
-
-def test_cv_page_reader_tutorial_by_file_name():
+def test_cv_file_mindpage_2_tutorial(fixture_cv_file_with_writer):
     """tutorial for cv page reader."""
     reader = MindPage(CV_FILE_NAME + "0")
     fields = reader.get_category_fields()
@@ -281,8 +342,7 @@ def test_cv_page_reader_tutorial_by_file_name():
     assert len(row1[0]) == 3
     assert row1[0]['label'] == 13
 
-
-def test_cv_page_reader_tutorial_new_api():
+def test_cv_file_mindpage_3_tutorial(fixture_cv_file_with_writer):
     """tutorial for cv page reader."""
     reader = MindPage(CV_FILE_NAME + "0")
     fields = reader.candidate_fields
@@ -304,14 +364,7 @@ def test_cv_page_reader_tutorial_new_api():
     assert len(row1[0]) == 3
     assert row1[0]['label'] == 13
 
-    paths = ["{}{}".format(CV_FILE_NAME, str(x).rjust(1, '0'))
-             for x in range(FILES_NUM)]
-    for x in paths:
-        os.remove("{}".format(x))
-        os.remove("{}.db".format(x))
-
-
-def test_nlp_file_writer_tutorial():
+def test_nlp_file_writer_and_reader_tutorial(fixture_nlp_file):
     """tutorial for nlp file writer."""
     writer = FileWriter(NLP_FILE_NAME, FILES_NUM)
     data = list(get_nlp_data("../data/mindrecord/testAclImdbData/pos",
@@ -331,8 +384,6 @@ def test_nlp_file_writer_tutorial():
     writer.write_raw_data(data)
     writer.commit()
 
-
-def test_nlp_file_reader_tutorial():
     """tutorial for nlp file reader."""
     reader = FileReader(NLP_FILE_NAME + "0")
     count = 0
@@ -343,8 +394,26 @@ def test_nlp_file_reader_tutorial():
     assert count == 10
     reader.close()
 
+def test_nlp_file_writer_and_mindpage_tutorial(fixture_nlp_file):
+    """tutorial for nlp file writer."""
+    writer = FileWriter(NLP_FILE_NAME, FILES_NUM)
+    data = list(get_nlp_data("../data/mindrecord/testAclImdbData/pos",
+                             "../data/mindrecord/testAclImdbData/vocab.txt",
+                             10))
+    nlp_schema_json = {"id": {"type": "string"}, "label": {"type": "int32"},
+                       "rating": {"type": "float32"},
+                       "input_ids": {"type": "int64",
+                                     "shape": [1, -1]},
+                       "input_mask": {"type": "int64",
+                                      "shape": [1, -1]},
+                       "segment_ids": {"type": "int64",
+                                       "shape": [1, -1]}
+                       }
 
-def test_nlp_page_reader_tutorial():
+    writer.add_schema(nlp_schema_json, "nlp_schema")
+    writer.add_index(["id", "rating"])
+    writer.write_raw_data(data)
+    writer.commit()
     """tutorial for nlp page reader."""
     reader = MindPage(NLP_FILE_NAME + "0")
     fields = reader.get_category_fields()
@@ -367,14 +436,8 @@ def test_nlp_page_reader_tutorial():
     assert len(row1[0]) == 6
     logger.info("row1[0]: {}".format(row1[0]))
 
-    paths = ["{}{}".format(NLP_FILE_NAME, str(x).rjust(1, '0'))
-             for x in range(FILES_NUM)]
-    for x in paths:
-        os.remove("{}".format(x))
-        os.remove("{}.db".format(x))
 
-
-def test_cv_file_writer_shard_num_10():
+def test_cv_file_writer_shard_num_10(fixture_cv_file):
     """test file writer when shard num equals 10."""
     writer = FileWriter(CV_FILE_NAME, 10)
     data = get_data("../data/mindrecord/testImageNetData/")
@@ -395,6 +458,11 @@ def test_cv_file_writer_shard_num_10():
 def test_cv_file_writer_absolute_path():
     """test cv file writer when file name is absolute path."""
     file_name = "/tmp/" + str(uuid.uuid4())
+    paths = ["{}{}".format(file_name, str(x).rjust(1, '0'))
+             for x in range(FILES_NUM)]
+    for x in paths:
+        remove_one_file("{}".format(x))
+        remove_one_file("{}.db".format(x))
     writer = FileWriter(file_name, FILES_NUM)
     data = get_data("../data/mindrecord/testImageNetData/")
     cv_schema_json = {"file_name": {"type": "string"},
@@ -404,14 +472,11 @@ def test_cv_file_writer_absolute_path():
     writer.write_raw_data(data)
     writer.commit()
 
-    paths = ["{}{}".format(file_name, str(x).rjust(1, '0'))
-             for x in range(FILES_NUM)]
     for x in paths:
         os.remove("{}".format(x))
         os.remove("{}.db".format(x))
 
-
-def test_cv_file_writer_without_data():
+def test_cv_file_writer_without_data(fixture_cv_file):
     """test cv file writer without data."""
     writer = FileWriter(CV_FILE_NAME, 1)
     cv_schema_json = {"file_name": {"type": "string"},
@@ -429,8 +494,7 @@ def test_cv_file_writer_without_data():
     os.remove(CV_FILE_NAME)
     os.remove("{}.db".format(CV_FILE_NAME))
 
-
-def test_cv_file_writer_no_blob():
+def test_cv_file_writer_no_blob(fixture_cv_file):
     """test cv file writer without blob data."""
     writer = FileWriter(CV_FILE_NAME, 1)
     data = get_data("../data/mindrecord/testImageNetData/")
@@ -451,8 +515,7 @@ def test_cv_file_writer_no_blob():
     os.remove(CV_FILE_NAME)
     os.remove("{}.db".format(CV_FILE_NAME))
 
-
-def test_cv_file_writer_no_raw():
+def test_cv_file_writer_no_raw(fixture_nlp_file):
     """test cv file writer without raw data."""
     writer = FileWriter(NLP_FILE_NAME)
     data = list(get_nlp_data("../data/mindrecord/testAclImdbData/pos",
@@ -476,12 +539,10 @@ def test_cv_file_writer_no_raw():
         logger.info("#item{}: {}".format(index, x))
     assert count == 10
     reader.close()
-    os.remove(NLP_FILE_NAME)
-    os.remove("{}.db".format(NLP_FILE_NAME))
 
-
-def test_write_read_process_with_multi_bytes():
-    mindrecord_file_name = "test.mindrecord"
+# already tested by MindDataset
+def skip_test_write_read_process_with_multi_bytes(fixture_cv_file):
+    mindrecord_file_name = CV_FILE_NAME
     data = [{"file_name": "001.jpg", "label": 43,
              "image1": bytes("image1 bytes abc", encoding='UTF-8'),
              "image2": bytes("image1 bytes def", encoding='UTF-8'),
@@ -604,9 +665,9 @@ def test_write_read_process_with_multi_bytes():
     os.remove("{}".format(mindrecord_file_name))
     os.remove("{}.db".format(mindrecord_file_name))
 
-
-def test_write_read_process_with_multi_array():
-    mindrecord_file_name = "test.mindrecord"
+# already tested by MindDataset
+def skip_test_write_read_process_with_multi_array(fixture_cv_file):
+    mindrecord_file_name = CV_FILE_NAME
     data = [{"source_sos_ids": np.array([1, 2, 3, 4, 5], dtype=np.int64),
              "source_sos_mask": np.array([6, 7, 8, 9, 10, 11, 12], dtype=np.int64),
              "source_eos_ids": np.array([13, 14, 15, 16, 17, 18], dtype=np.int64),
@@ -748,9 +809,9 @@ def test_write_read_process_with_multi_array():
     os.remove("{}".format(mindrecord_file_name))
     os.remove("{}.db".format(mindrecord_file_name))
 
-
-def test_write_read_process_with_multi_bytes_and_array():
-    mindrecord_file_name = "test.mindrecord"
+# Already tested by MindDataset. skip it. 
+def skip_test_write_read_process_with_multi_bytes_and_array(fixture_cv_file):
+    mindrecord_file_name = CV_FILE_NAME 
     data = [{"file_name": "001.jpg", "label": 4,
              "image1": bytes("image1 bytes abc", encoding='UTF-8'),
              "image2": bytes("image1 bytes def", encoding='UTF-8'),

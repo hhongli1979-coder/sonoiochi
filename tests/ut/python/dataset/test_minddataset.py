@@ -95,6 +95,65 @@ def add_and_remove_nlp_file():
         os.remove("{}".format(x))
         os.remove("{}.db".format(x))
 
+@pytest.fixture
+def add_and_remove_nlp_compress_file():
+    """add/remove nlp file"""
+    paths = ["{}{}".format(NLP_FILE_NAME, str(x).rjust(1, '0'))
+             for x in range(FILES_NUM)]
+    for x in paths:
+        if os.path.exists("{}".format(x)):
+            os.remove("{}".format(x))
+        if os.path.exists("{}.db".format(x)):
+            os.remove("{}.db".format(x))
+    writer = FileWriter(NLP_FILE_NAME, FILES_NUM)
+    data = []
+    for row_id in range(16):
+        data.append({
+            "label": row_id,
+            "array_a": np.reshape(np.array([0, 123, 127, 128, 255, 256, 20000, -20000, 987654, 123456789999]), [-1]),
+            "array_b": np.reshape(np.array([[-10, -127, -128, -255, -256, -10010]]), [1, -1]),
+            "array_c": str.encode("nlp data"),
+            "array_d": np.reshape(np.array([[-10, -127], [10, 127]]), [2, -1])
+            })
+    nlp_schema_json = {"label": {"type": "int32"},
+                       "array_a": {"type": "int64",
+                                   "shape": [-1]},
+                       "array_b": {"type": "int64",
+                                   "shape": [1, -1]},
+                       "array_c": {"type": "bytes"},
+                       "array_d": {"type": "int64",
+                                   "shape": [2, -1]}
+                       }
+    writer.set_header_size(1 << 14)
+    writer.set_page_size(1 << 15)
+    writer.add_schema(nlp_schema_json, "nlp_schema")
+    writer.write_raw_data(data)
+    writer.commit()
+    yield "yield_nlp_data"
+    for x in paths:
+        os.remove("{}".format(x))
+        os.remove("{}.db".format(x))
+
+def test_nlp_compress_data(add_and_remove_nlp_compress_file):
+    """tutorial for nlp minderdataset."""
+    logger.info("-------------- nlp reader compressed: {} ------------------------".format(1))
+    num_readers = 1
+    data_set = ds.MindDataset(NLP_FILE_NAME + "0", None, num_readers)
+    assert data_set.get_dataset_size() == 16
+    num_iter = 0
+    for item in data_set.create_dict_iterator():
+        logger.info("-------------- num_iter: {} ------------------------".format(num_iter))
+        logger.info("-------------- item[array_a]: {}, shape: {} -----------------".format(
+            item["array_a"], item["array_a"].shape))
+        logger.info("-------------- item[array_b]: {}, shape: {} -----------------".format(
+            item["array_b"], item["array_b"].shape))
+        logger.info("-------------- item[array_c]: {}, shape: {} -----------------".format(
+            item["array_c"], item["array_c"].shape))
+        logger.info("-------------- item[array_d]: {}, shape: {} -----------------".format(
+            item["array_d"], item["array_d"].shape))
+        assert item["array_d"].shape == (2, 2)
+        num_iter += 1
+        break
 
 def test_cv_minddataset_writer_tutorial():
     """tutorial for cv dataset writer."""
@@ -686,6 +745,11 @@ def inputs(vectors, maxlen=50):
 
 def test_write_with_multi_bytes_and_array_and_read_by_MindDataset():
     mindrecord_file_name = "test.mindrecord"
+    x = mindrecord_file_name
+    if os.path.exists("{}".format(x)):
+        os.remove("{}".format(x))
+    if os.path.exists("{}.db".format(x)):
+        os.remove("{}.db".format(x))
     data = [{"file_name": "001.jpg", "label": 4,
              "image1": bytes("image1 bytes abc", encoding='UTF-8'),
              "image2": bytes("image1 bytes def", encoding='UTF-8'),
