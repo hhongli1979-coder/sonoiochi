@@ -77,7 +77,7 @@ NotNull<CNodePtr> AscendControlParser::ProcessKernelGraph(NotNull<KernelGraphPtr
     if (IsPrimitive(fn, prim::kPrimCall)) {
       RecurseCall(kg, NOT_NULL(nodes[i]), (i + 1 < nodes.size() ? nodes[i + 1] : nullptr), memo);
     } else if (IsPrimitive(fn, prim::kPrimSwitch)) {
-      RecurseSwitch(kg, NOT_NULL(nodes[i]), memo);
+      // RecurseSwitch(kg, NOT_NULL(nodes[i]), memo);
     } else if (IsPrimitive(fn, prim::kPrimSwitchLayer)) {
       RecurseSwitchLayer(kg, NOT_NULL(nodes[i]), memo);
     } else {
@@ -149,6 +149,11 @@ void AscendControlParser::RecurseCall(NotNull<KernelGraphPtr> kg, NotNull<CNodeP
   auto origin_inputs = cur_node->inputs();
   std::vector<AnfNodePtr> new_inputs = {std::make_shared<ValueNode>(std::make_shared<Primitive>(kLabelGotoOpName))};
   auto call_args = GetCallArgs(origin_inputs.begin() + 1, origin_inputs.end());
+  if (origin_inputs[kCNodeFunc]->isa<CNode>()) {
+    auto cnode = origin_inputs[kCNodeFunc]->cast<CNodePtr>();
+    cur_node->set_inputs(cnode->inputs());
+    RecurseSwitch(kg, NOT_NULL(cur_node), memo);
+  }
   if (!IsValueNode<KernelGraph>(origin_inputs[kCNodeFunc])) {
     MS_LOG(WARNING) << "Node " << cur_node->DebugString(10) << " index " << kCNodeFunc << " is not a ValueNode";
     return;
