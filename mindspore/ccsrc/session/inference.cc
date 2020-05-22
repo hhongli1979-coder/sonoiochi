@@ -19,11 +19,10 @@
 
 namespace mindspore {
 namespace inference {
-std::shared_ptr<Session> CreateSession(const char *model_buf, size_t size, const std::string &device,
-                                       uint32_t device_id) {
+std::shared_ptr<Session> CreateSession(const std::string &device, uint32_t device_id) {
   auto session = std::make_shared<Session>();
 
-  auto ret = session->Init(model_buf, size, device, device_id);
+  auto ret = session->Init(device, device_id);
   if (ret != 0) {
     return nullptr;
   }
@@ -39,15 +38,12 @@ int Session::Init(const std::string &device, uint32_t device_id) {
   }
   session_base->Init(device_id);
 
-
   return 0;
 }
-    uint32_t CompileGraph(const FuncGraphPtr funcGraphPtr)
-{
-    return  session_base->CompileGraph(funcGraphPtr);
-}
-int Session::RunGraph(const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) {
-  session_base->RunGraph(graph_id_, inputs, outputs);
+uint32_t CompileGraph(const FuncGraphPtr funcGraphPtr) { return session_base->CompileGraph(funcGraphPtr); }
+
+int Session::RunGraph(uint32_t graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) {
+  session_base->RunGraph(graph_id, inputs, outputs);
   return 0;
 }
 
