@@ -46,7 +46,6 @@ int Session::Init(const std::string &device, uint32_t device_id) {
 
   return 0;
 }
-uint32_t CompileGraph(const FuncGraphPtr funcGraphPtr) { return session_base->CompileGraph(funcGraphPtr); }
 
 uint32_t Session::CompileGraph(const FuncGraphPtr funcGraphPtr) { return session_base_->CompileGraph(NOT_NULL(funcGraphPtr)); }
 
@@ -55,5 +54,4 @@ int Session::RunGraph(uint32_t graph_id, const std::vector<tensor::TensorPtr> &i
   return 0;
 }
 
-}  // namespace inference
 }  // namespace mindspore
