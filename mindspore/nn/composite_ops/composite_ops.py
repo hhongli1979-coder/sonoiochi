@@ -508,10 +508,10 @@ class LayerNormForward(Composite):
         begin_norm_axis = self.begin_norm_axis
         if begin_norm_axis < 0:
             begin_norm_axis += len(shape_x)
-        reduce_axis = []
+        reduce_axis = ()
         for i in range(len(shape_x)):
             if i > begin_norm_axis or i == begin_norm_axis:
-                reduce_axis.append(i)
+                reduce_axis = reduce_axis + (i,)
 
         reduce_elts = 1
         for i in reduce_axis:
@@ -561,7 +561,7 @@ class LayerNormXGrad(Composite):
         input_dy = dout[0]
         shape_x = P.Shape()(input_x)
         shape_mean = P.Shape()(input_mean)
-        reduce_axis = []
+        reduce_axis = ()
         flag = -1
         min_l = 0
         if len(shape_x) > len(shape_mean):
@@ -573,9 +573,9 @@ class LayerNormXGrad(Composite):
                 flag = i
         if flag != -1:
             for i in range(flag, len(shape_x)):
-                reduce_axis.append(i)
+                reduce_axis = reduce_axis + (i,)
         else:
-            reduce_axis.append(len(shape_x) - 1)
+            reduce_axis = reduce_axis + (len(shape_x) - 1,)
         mean_num = 1
         for i in reduce_axis:
             mean_num *= shape_x[i]
@@ -622,12 +622,12 @@ class LayerNormBetaGamma(Composite):
         input_dy = dout[0]
         shape_x = P.Shape()(input_x)
         shape_gamma = P.Shape()(input_gamma)
-        params_axis = []
+        params_axis = ()
 
         if len(shape_x) != len(shape_gamma):
             sub = len(shape_x) - len(shape_gamma)
             for i in range(sub):
-                params_axis.append(i)
+                params_axis = params_axis + (i,)
         
         pd_beta = self.sum_not_keep_dims(input_dy, params_axis)
         EPSLON = 1e-12
