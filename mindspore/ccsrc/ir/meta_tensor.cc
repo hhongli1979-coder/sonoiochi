@@ -90,14 +90,19 @@ bool MetaTensor::operator==(const MetaTensor &meta_tensor) const {
   return data_type_ == meta_tensor.data_type() && shape_ == meta_tensor.shape();
 }
 
-abstract::AbstractBasePtr MetaTensor::ToAbstract() {
-  auto tens = shared_from_base<MetaTensor>();
-  auto dtype = tens->Dtype();
-  if (!IsSubType(dtype, kNumber)) {
-    MS_LOG(EXCEPTION) << "Expect MetaTensor type kNumber but got: " << dtype->ToString() << ".";
-  }
-  return dim_size;
-}
+// Get the size of a given dimension by its index number.
+// The given index number should be in [0, shape_.size()).
+// param index Dimension index number.
+// return The size of the dimension if succeed, or -1 if failed.
+//int MetaTensor::DimensionSize(const size_t index) const {
+//  int dim_size = -1;
+//  if (index < shape_.size()) {
+//    dim_size = shape_[index];
+//  } else {
+//    MS_LOG(ERROR) << "Dimension index is wrong: " << index;
+//  }
+//  return dim_size;
+//}
 
 abstract::AbstractBasePtr MetaTensor::ToAbstract() {
   auto tens = shared_from_base<MetaTensor>();
@@ -105,6 +110,10 @@ abstract::AbstractBasePtr MetaTensor::ToAbstract() {
   if (!IsSubType(dtype, kNumber)) {
     MS_LOG(EXCEPTION) << "Expect MetaTensor type kNumber but got: " << dtype->ToString() << ".";
   }
+  auto tensor_shape = tens->shape();
+  auto abs_tensor = std::make_shared<abstract::AbstractTensor>(dtype, tensor_shape);
+  abs_tensor->set_value(shared_from_base<MetaTensor>());
+  return abs_tensor;
 }
 
 py::tuple MetaTensor::GetPyTupleShape() const {
@@ -115,17 +124,17 @@ py::tuple MetaTensor::GetPyTupleShape() const {
   return dims;
 }
 
-int MetaTensor::ElementsNum() const {
-  return std::accumulate(shape_.begin(), shape_.end(), 1LL, std::multiplies<int>());
-}
+//int MetaTensor::ElementsNum() const {
+//  return std::accumulate(shape_.begin(), shape_.end(), 1LL, std::multiplies<int>());
+//}
 
-py::tuple MetaTensor::GetPyTupleShape() const {
-  py::tuple dims(shape_.size());
-  for (size_t i = 0; i < dims.size(); ++i) {
-    dims[i] = py::int_(shape_[i]);
-  }
-  return dims;
-}
+//py::tuple MetaTensor::GetPyTupleShape() const {
+//  py::tuple dims(shape_.size());
+//  for (size_t i = 0; i < dims.size(); ++i) {
+//    dims[i] = py::int_(shape_[i]);
+//  }
+//  return dims;
+//}
 
 void MetaTensor::SetDeviceInfo(const std::string &format, const TypePtr &data_type) {
   DeviceInfo info(format, data_type);

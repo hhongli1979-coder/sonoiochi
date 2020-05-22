@@ -29,7 +29,7 @@ namespace mindspore::inference {
 // TODO error code
 std::shared_ptr<Session> MSPREDICT_API CreateSession(const std::string &device, uint32_t device_id);
 
-FuncGraphPtr LoadModel(const char *model_buf, size_t size, const std::string &device);
+FuncGraphPtr MSPREDICT_API LoadModel(const char *model_buf, size_t size, const std::string &device);
 }  // namespace mindspore
 
 #endif  // INFERENCE_INCLUDE_H_

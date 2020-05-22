@@ -40,7 +40,8 @@ int Session::Init(const std::string &device, uint32_t device_id) {
 
   return 0;
 }
-uint32_t Session::CompileGraph(const FuncGraphPtr funcGraphPtr) { return session_base_->CompileGraph(funcGraphPtr); }
+
+uint32_t Session::CompileGraph(const FuncGraphPtr funcGraphPtr) { return session_base_->CompileGraph(NOT_NULL(funcGraphPtr)); }
 
 int Session::RunGraph(uint32_t graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) {
   session_base_->RunGraph(graph_id, inputs, outputs);
