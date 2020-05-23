@@ -15,6 +15,14 @@
 """thor_layer"""
 import mindspore as ms
 import mindspore.common.dtype as mstype
+import numpy as np
+from cus_ops.cus_batch_matmul import CusBatchMatMul
+from cus_ops.cus_cholesky_trsm import CusCholeskyTrsm
+from cus_ops.cus_fused_abs_max1 import CusFusedAbsMax1
+from cus_ops.cus_img2col import CusImg2Col
+from cus_ops.cus_matmul_cube import CusMatMulCube
+from cus_ops.cus_matrix_combine import CusMatrixCombine
+from cus_ops.cus_transpose02314 import CusTranspose02314
 from mindspore._checkparam import check_bool, twice, check_int_positive
 from mindspore._extends import cell_attr_register
 from mindspore.common.initializer import initializer
@@ -24,15 +32,6 @@ from mindspore.nn.cell import Cell
 from mindspore.nn.layer.activation import get_activation
 from mindspore.ops import operations as P
 
-from cus_ops.cus_batch_matmul import CusBatchMatMul
-from cus_ops.cus_cholesky_trsm import CusCholeskyTrsm
-from cus_ops.cus_fused_abs_max1 import CusFusedAbsMax1
-from cus_ops.cus_img2col import CusImg2Col
-from cus_ops.cus_matmul_cube import CusMatMulCube
-from cus_ops.cus_matrix_combine import CusMatrixCombine
-from cus_ops.cus_transpose02314 import CusTranspose02314
-
-import numpy as np
 C0 = 16
 
 
@@ -45,6 +44,7 @@ def caculate_device_shape(matrix_dim, channel, is_A):
     else:
         ll = (int(matrix_dim // C0), int(matrix_dim // C0), C0, C0), int(matrix_dim)
     return ll
+
 
 class _Conv(Cell):
     r"""Applies a N-D convolution over an input signal composed of several input
@@ -108,6 +108,7 @@ class _Conv(Cell):
 
 class Conv2d_Thor(_Conv):
     """Conv2d_Thor"""
+
     def __init__(self,
                  in_channels,
                  out_channels,
@@ -181,7 +182,7 @@ class Conv2d_Thor(_Conv):
         self.G_inv_max = Parameter(initializer(0, [1], mstype.float32), name="G_inv_max", requires_grad=False)
         self.fake_G = Tensor(
             np.reshape(np.identity(self.matrix_G_device_dim).astype(np.float16), self.matrix_G_device_shape))
-        self.fake_G_inv_max = Tensor(np.zeros([1,]).astype(np.float32))
+        self.fake_G_inv_max = Tensor(np.zeros([1, ]).astype(np.float32))
 
         self.shape = P.Shape()
         self.reshape = P.Reshape()
@@ -198,7 +199,7 @@ class Conv2d_Thor(_Conv):
 
         self.padA_flag = False
         if (self.matrix_A_dim // self.diag_block_dim) * self.diag_block_dim != self.matrix_A_dim \
-            and self.matrix_A_dim > self.diag_block_dim:
+                and self.matrix_A_dim > self.diag_block_dim:
             self.padA_flag = True
             pad_dim = self.diag_block_dim - self.matrix_A_dim % self.diag_block_dim
             self.padA = P.Pad(((0, pad_dim), (0, pad_dim)))
@@ -312,18 +313,18 @@ class Conv2d_Thor(_Conv):
             'stride={},  pad_mode={}, padding={}, dilation={}, ' \
             'group={}, data_format={}, has_bias={},' \
             'weight_init={}, bias_init={}'.format(
-                self.in_channels,
-                self.out_channels,
-                self.kernel_size,
-                self.stride,
-                self.pad_mode,
-                self.padding,
-                self.dilation,
-                self.group,
-                self.data_format,
-                self.has_bias,
-                self.weight,
-                self.bias)
+            self.in_channels,
+            self.out_channels,
+            self.kernel_size,
+            self.stride,
+            self.pad_mode,
+            self.padding,
+            self.dilation,
+            self.group,
+            self.data_format,
+            self.has_bias,
+            self.weight,
+            self.bias)
 
         if self.has_bias:
             s += ', bias={}'.format(self.bias)
@@ -332,6 +333,7 @@ class Conv2d_Thor(_Conv):
 
 class Dense_Thor(Cell):
     """Dense_Thor"""
+
     @cell_attr_register(attrs=['has_bias', 'activation'])
     def __init__(self,
                  in_channels,
