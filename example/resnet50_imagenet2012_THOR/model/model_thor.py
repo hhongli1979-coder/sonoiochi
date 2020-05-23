@@ -13,26 +13,26 @@
 # limitations under the License.
 # ============================================================================
 """Model."""
-import numpy as np
 
-from mindspore import log as logger
-from mindspore.common.tensor import Tensor
-from mindspore.nn.metrics import get_metrics
-from mindspore._checkparam import check_input_data, check_output_data, check_int_positive, check_bool
-from mindspore.train.callback import _InternalCallbackParam, RunContext, _build_callbacks
+import numpy as np
 from mindspore import context
+from mindspore import log as logger
+from mindspore import nn
+from mindspore._c_expression import init_exec_dataset
+from mindspore._checkparam import check_input_data, check_output_data, check_int_positive, check_bool
+from mindspore.common import dtype as mstype
+from mindspore.common.dtype import pytype_to_dtype
+from mindspore.common.tensor import Tensor
+from mindspore.nn.metrics import Loss
+from mindspore.nn.metrics import get_metrics
+from mindspore.nn.wrap.cell_wrapper import _VirtualDatasetCell
 from mindspore.parallel._utils import _get_parallel_mode, _get_device_num, _get_global_rank, \
     _get_parameter_broadcast, _device_number_check, _parameter_broadcast_check
-from mindspore.nn.metrics import Loss
-from mindspore import nn
-from mindspore.nn.wrap.cell_wrapper import _VirtualDatasetCell
-from mindspore.train.parallel_utils import ParallelMode
-from mindspore.common import dtype as mstype
-from model.dataset_helper import DatasetHelper
 from mindspore.train import amp
+from mindspore.train.callback import _InternalCallbackParam, RunContext, _build_callbacks
+from mindspore.train.parallel_utils import ParallelMode
 
-from mindspore._c_expression import init_exec_dataset
-from mindspore.common.dtype import pytype_to_dtype
+from model.dataset_helper import DatasetHelper
 
 
 def _convert_type(types):
@@ -135,7 +135,7 @@ class Model:
     """
 
     def __init__(self, network, loss_fn=None, optimizer=None, metrics=None, eval_network=None,
-                 eval_indexes=None, amp_level="O0", frequency=278, stop_epoch=100,  **kwargs):
+                 eval_indexes=None, amp_level="O0", frequency=278, stop_epoch=100, **kwargs):
         self._network = network
         self._loss_fn = loss_fn
         self._optimizer = optimizer
@@ -419,7 +419,7 @@ class Model:
                                                               phase='train',
                                                               dataset=train_dataset,
                                                               dataset_sink_mode=True,
-                                                              iter_first_order = iter_first_order)
+                                                              iter_first_order=iter_first_order)
         self._train_network = train_network
         cb_params.train_network = self._train_network
         cb_params.cur_step_num = 0

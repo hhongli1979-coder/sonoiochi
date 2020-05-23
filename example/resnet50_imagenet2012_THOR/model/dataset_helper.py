@@ -14,11 +14,10 @@
 # ============================================================================
 """Dataset help for minddata dataset"""
 from mindspore._checkparam import check_bool
-from mindspore import context
+from mindspore.parallel._utils import _get_device_num, _get_parallel_mode
+from mindspore.train._utils import _exec_datagraph, _get_types_and_shapes, \
+    _to_full_shapes
 from mindspore.train.parallel_utils import ParallelMode
-from mindspore.train._utils import _exec_datagraph, _get_types_and_shapes, _to_tensor, \
-    _construct_tensor_list, _to_full_shapes, _to_full_tensor
-from mindspore.parallel._utils import _get_device_num, _get_global_rank, _get_parallel_mode
 
 
 class DatasetHelper:
@@ -40,6 +39,7 @@ class DatasetHelper:
         >>> for inputs in dataset_helper:
         >>>     outputs = network(*inputs)
     """
+
     def __init__(self, dataset, dataset_sink_mode=True, iter_first_order=0):
         check_bool(dataset_sink_mode)
         self.iter = _DatasetIterMSLoopSink(dataset, iter_first_order)
@@ -59,6 +59,7 @@ class DatasetHelper:
 
 class _DatasetIter:
     """Base iter for dataset help"""
+
     def __init__(self, dataset):
         self.loop_size = 1
         if not hasattr(dataset, '__ME_INITED__'):
@@ -99,6 +100,7 @@ class _DatasetIter:
 
 class _DatasetIterMSLoopSink(_DatasetIter):
     """Iter for context (device_target=Ascend)"""
+
     def __init__(self, dataset, iter_first_order):
         super(_DatasetIterMSLoopSink, self).__init__(dataset)
         loop_size = dataset.__loop_size__ + iter_first_order
@@ -114,5 +116,3 @@ class _DatasetIterMSLoopSink(_DatasetIter):
             return tuple()
 
         self.op = op
-
-
