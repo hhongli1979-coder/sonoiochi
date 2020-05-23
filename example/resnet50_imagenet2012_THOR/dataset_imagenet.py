@@ -62,14 +62,11 @@ def create_dataset(dataset_path, do_train, repeat_num=1, batch_size=32):
             V_C.Normalize(mean=mean, std=std),
             V_C.HWC2CHW()
         ]
-    # type_cast_op = C2.TypeCast(mstype.float16)
+
     type_cast_op = C2.TypeCast(mstype.int32)
 
     ds = ds.map(input_columns="image", operations=transform_img, num_parallel_workers=8)
     ds = ds.map(input_columns="label", operations=type_cast_op, num_parallel_workers=8)
-
-    # apply shuffle operations
-    # ds = ds.shuffle(buffer_size=config.buffer_size)
 
     # apply batch operations
     ds = ds.batch(batch_size, drop_remainder=True)
