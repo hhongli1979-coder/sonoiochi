@@ -59,7 +59,7 @@ def get_bprop_batchnorm_fold(self):
 @bprop_getters.register(P.CorrectionMul)
 def get_bprop_correction_mul(self):
     """Generate bprop for CorrectionMul"""
-    grad = P.CorrectionMulGrad()
+    grad = P.CorrectionMulGrad(self.channel)
 
     def bprop(x, batch_std, running_std, out, dout):
         dx, d_batch_std = grad(dout, x, batch_std, running_std)
@@ -78,5 +78,59 @@ def get_bprop_batchnorm_fold2(self):
                                                                running_mean, global_step)
         return d_x, d_beta, d_gamma, d_batch_std, d_batch_mean, zeros_like(running_std), zeros_like(running_mean), \
                zeros_like(global_step)
+
+    return bprop
+
+
+@bprop_getters.register(P._BatchNormFold)
+def get_bprop_BatchNormFold(self):
+    op = P._BatchNormFoldGrad(self.epsilon, self.is_training, self.freeze_bn)
+
+    def bprop(x, x_sum, x_square_sum, mean, variance, out, dout):
+        dx = op(dout[1], dout[2], x, out[1], out[2])
+        return dx, zeros_like(x_sum), zeros_like(x_square_sum), zeros_like(mean), zeros_like(variance)
+
+    return bprop
+
+
+@bprop_getters.register(P.BNTrainingReduce)
+def get_bprop_BNTrainingReduce(self):
+    def bprop(x, out, dout):
+        return (zeros_like(x),)
+
+    return bprop
+
+
+@bprop_getters.register(P._BatchNormFold2)
+def get_bprop_batchnorm_fold2(self):
+    """Generate bprop for _BatchNormFold2"""
+    op_reduce = P._BatchNormFold2GradReduce(freeze_bn=self.freeze_bn)
+    op_f = P._BatchNormFold2Grad(freeze_bn=self.freeze_bn)
+
+    def bprop(x, beta, gamma, batch_std, batch_mean, running_std, out, dout):
+        dout_reduce, dout_x_reduce = op_reduce(dout, x)
+        d_batch_std, d_batch_mean, d_gamma, d_x = op_f(dout, dout_reduce, dout_x_reduce, gamma, batch_std,
+                                                       batch_mean, running_std)
+        return d_x, dout_reduce, d_gamma, d_batch_std, d_batch_mean, zeros_like(running_std)
+
+    return bprop
+
+
+@bprop_getters.register(P.FakeQuantWithMinMaxUpdate4D)
+def get_bprop_fakequant_with_minmax_update4d(self):
+    """Generate bprop for FakeQuantWithMinMaxUpdate"""
+
+    def bprop(x, x_min, x_max, out, dout):
+        return zeros_like(x), zeros_like(x_min), zeros_like(x_max)
+
+    return bprop
+
+
+@bprop_getters.register(P.FakeQuantWithMinMaxUpdate5D)
+def get_bprop_fakequant_with_minmax_update5d(self):
+    """Generate bprop for FakeQuantWithMinMaxUpdate"""
+
+    def bprop(x, x_min, x_max, out, dout):
+        return zeros_like(x), zeros_like(x_min), zeros_like(x_max)
 
     return bprop

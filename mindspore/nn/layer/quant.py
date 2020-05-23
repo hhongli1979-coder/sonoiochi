@@ -23,9 +23,19 @@ from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer
 from mindspore.common.tensor import Tensor
 from mindspore._checkparam import check_int_positive, check_bool, twice
+from mindspore._checkparam import Validator as validator
 from mindspore.nn.cell import Cell
 from mindspore.nn.layer.conv import _Conv
 from mindspore.nn.layer.activation import get_activation
+import mindspore.context as context
+
+# import custom TBE op register
+from mindspore.ops._op_impl.tbe.custom_op import batchnorm_fold, batchnorm_fold_grad
+from mindspore.ops._op_impl.tbe.custom_op import batchnorm_fold2, batchnorm_fold2_grad
+from mindspore.ops._op_impl.tbe.custom_op import correction_mul, correction_mul_grad
+from mindspore.ops._op_impl.tbe.custom_op import fake_quant_with_min_max_var_ema, fake_quant_with_min_max_var_ema_grad
+from mindspore.ops._op_impl.tbe.custom_op import fake_quant_with_min_max_update
+
 
 __all__ = [
     'FakeQuantWithMinMax',
@@ -38,6 +48,87 @@ __all__ = [
     'HSigmoidQuant',
     'TensorAddQuant',
 ]
+
+class FakeQuantWithMinMaxD(Cell):
+    def __init__(self,
+                 in_channel,
+                 min_init=-6,
+                 max_init=6,
+                 num_bits=8,
+                 ema=False,
+                 ema_decay=0.999,
+                 per_channel=False,
+                 channel_size=1,
+                 quant_delay=0,
+                 symmetric=False,
+                 narrow_range=False,
+                 training=True):
+        """init FakeQuantWithMinMax ascend layer"""
+        super(FakeQuantWithMinMaxD, self).__init__()
+
+        self.min_init = min_init
+        self.num_bits = num_bits
+        self.max_init = max_init
+        self.ema = ema
+        self.ema_decay = ema_decay
+        self.per_channel = per_channel
+        self.channel_size = channel_size
+        self.quant_delay = quant_delay
+        self.symmetric = symmetric
+        self.narrow_range = narrow_range
+        self.training = training
+
+        if per_channel:
+            raise RuntimeError("not support per channel")
+        else:
+            self.fake_quant = P.FakeQuantWithMinMax(num_bits=self.num_bits,
+                                                    ema=self.ema,
+                                                    ema_decay=self.ema_decay,
+                                                    quant_delay=self.quant_delay,
+                                                    symmetric=self.symmetric,
+                                                    narrow_range=self.narrow_range,
+                                                    training=training)
+            if (in_channel % 16) == 0:
+                self.ema_update = P.FakeQuantWithMinMaxUpdate5D(num_bits=self.num_bits,
+                                                              ema=self.ema,
+                                                              ema_decay=self.ema_decay,
+                                                              quant_delay=self.quant_delay,
+                                                              symmetric=self.symmetric,
+                                                              narrow_range=self.narrow_range,
+                                                              training=training)
+            else:
+                self.ema_update = P.FakeQuantWithMinMaxUpdate4D(num_bits=self.num_bits,
+                                                              ema=self.ema,
+                                                              ema_decay=self.ema_decay,
+                                                              quant_delay=self.quant_delay,
+                                                              symmetric=self.symmetric,
+                                                              narrow_range=self.narrow_range,
+                                                              training=training)
+
+        if isinstance(min_init, Parameter):
+            self.min = min_init
+            self.max = max_init
+        else:
+            self.min = Parameter(Tensor(np.array([min_init]).astype(np.float32)), name='quant_min', requires_grad=False)
+            self.max = Parameter(Tensor(np.array([max_init]).astype(np.float32)), name='quant_max', requires_grad=False)
+        self.reduce_min = P.ReduceMin()
+        self.reduce_max = P.ReduceMax()
+
+    def extend_repr(self):
+        s = 'min_init={}, max_init={}, ema={}, ema_decay={},  per_channel={}, channel_size={}, quant_delay={}'.format(
+            self.min_init, self.max_init, self.ema, self.ema_decay, self.per_channel, self.channel_size,
+            self.quant_delay)
+        return s
+
+    def construct(self, x, min, max):
+        if self.training:
+            min_up, max_up = self.ema_update(x, min, max)
+            out = self.fake_quant(x, min_up, max_up)
+            P.Assign()(self.min, min_up)
+            P.Assign()(self.max, max_up)
+        else:
+            out = self.fake_quant(x, min, max)
+        return out
 
 
 class FakeQuantWithMinMax(Cell):
@@ -65,6 +156,7 @@ class FakeQuantWithMinMax(Cell):
     """
 
     def __init__(self,
+                 in_channel,
                  min_init=-6,
                  max_init=6,
                  num_bits=8,
@@ -74,7 +166,9 @@ class FakeQuantWithMinMax(Cell):
                  channel_size=1,
                  quant_delay=0,
                  symmetric=False,
-                 narrow_range=False):
+                 narrow_range=False,
+                 training=True):
+        """init FakeQuantWithMinMax layer"""
         super(FakeQuantWithMinMax, self).__init__()
 
         self.min_init = min_init
@@ -87,12 +181,17 @@ class FakeQuantWithMinMax(Cell):
         self.quant_delay = quant_delay
         self.symmetric = symmetric
         self.narrow_range = narrow_range
+        self.training = training
 
         if per_channel:
             min_array = np.array([self.min_init for i in range(
                 0, self.channel_size)]).astype(np.float32)
             max_array = np.array([self.max_init for i in range(
                 0, self.channel_size)]).astype(np.float32)
+            self.min = Parameter(
+                Tensor(min_array), name='quant_min', requires_grad=False)
+            self.max = Parameter(
+                Tensor(max_array), name='quant_max', requires_grad=False)
             self.fake_quant_train = P.FakeQuantWithMinMaxPerChannel(num_bits=self.num_bits,
                                                                     ema=self.ema,
                                                                     ema_decay=self.ema_decay,
@@ -110,25 +209,46 @@ class FakeQuantWithMinMax(Cell):
         else:
             min_array = np.array([min_init]).reshape(1).astype(np.float32)
             max_array = np.array([max_init]).reshape(1).astype(np.float32)
-            self.fake_quant_train = P.FakeQuantWithMinMax(num_bits=self.num_bits,
-                                                          ema=self.ema,
-                                                          ema_decay=self.ema_decay,
-                                                          quant_delay=self.quant_delay,
-                                                          symmetric=self.symmetric,
-                                                          narrow_range=self.narrow_range,
-                                                          training=True)
-            self.fake_quant_infer = P.FakeQuantWithMinMax(num_bits=self.num_bits,
-                                                          ema=self.ema,
-                                                          ema_decay=ema_decay,
-                                                          quant_delay=quant_delay,
-                                                          symmetric=self.symmetric,
-                                                          narrow_range=self.narrow_range,
-                                                          training=False)
-
-        self.min = Parameter(
-            Tensor(min_array), name='quant_min', requires_grad=False)
-        self.max = Parameter(
-            Tensor(max_array), name='quant_max', requires_grad=False)
+            self.min = Parameter(
+                Tensor(min_array), name='quant_min', requires_grad=False)
+            self.max = Parameter(
+                Tensor(max_array), name='quant_max', requires_grad=False)
+            if context.get_context('device_target') == "Ascend":
+                self.fake_quant_train = FakeQuantWithMinMaxD(in_channel,
+                                                             num_bits=self.num_bits,
+                                                             ema=self.ema,
+                                                             ema_decay=self.ema_decay,
+                                                             quant_delay=self.quant_delay,
+                                                             symmetric=self.symmetric,
+                                                             narrow_range=self.narrow_range,
+                                                             training=True,
+                                                             min_init=self.min,
+                                                             max_init=self.max)
+                self.fake_quant_infer = FakeQuantWithMinMaxD(in_channel,
+                                                             num_bits=self.num_bits,
+                                                             ema=self.ema,
+                                                             ema_decay=self.ema_decay,
+                                                             quant_delay=self.quant_delay,
+                                                             symmetric=self.symmetric,
+                                                             narrow_range=self.narrow_range,
+                                                             training=False,
+                                                             min_init=self.min,
+                                                             max_init=self.max)
+            else:
+                self.fake_quant_train = P.FakeQuantWithMinMax(num_bits=self.num_bits,
+                                                              ema=self.ema,
+                                                              ema_decay=self.ema_decay,
+                                                              quant_delay=self.quant_delay,
+                                                              symmetric=self.symmetric,
+                                                              narrow_range=self.narrow_range,
+                                                              training=True)
+                self.fake_quant_infer = P.FakeQuantWithMinMax(num_bits=self.num_bits,
+                                                              ema=self.ema,
+                                                              ema_decay=ema_decay,
+                                                              quant_delay=quant_delay,
+                                                              symmetric=self.symmetric,
+                                                              narrow_range=self.narrow_range,
+                                                              training=False)
 
     def extend_repr(self):
         s = 'min_init={}, max_init={}, ema={}, ema_decay={},  per_channel={}, channel_size={}, quant_delay={}'.format(
@@ -207,25 +327,47 @@ class Conv2dBatchNormQuant(Cell):
                  per_channel=False,
                  symmetric=False,
                  narrow_range=False):
+        """init Conv2dBatchNormQuant layer"""
         super(Conv2dBatchNormQuant, self).__init__()
-        _ = dilation
-        self.stride = stride
-        self.conv = P.Conv2D(out_channel=out_channels,
-                             kernel_size=kernel_size,
-                             mode=1,
-                             pad_mode=pad_mode,
-                             pad=padding,
-                             stride=stride,
-                             dilation=1,
-                             group=group)
+        self.in_channels = in_channels
+        self.out_channels = out_channels
+        self.pad_mode = pad_mode
+        self.padding = padding
+        self.dilation = twice(dilation)
+        self.stride = twice(stride)
+        self.group = group
         self.fake = fake
         self.freeze_bn = freeze_bn
+        self.momentum = momentum
+        self.quant_delay = quant_delay
         if isinstance(kernel_size, int):
-            kernel_size = (kernel_size, kernel_size)
+            self.kernel_size = (kernel_size, kernel_size)
+        else:
+            self.kernel_size = kernel_size
+        if group > 1:
+            validator.check_integer('group', group, 'in_channels', in_channels, 'Conv2dBatchNormQuant')
+            validator.check_integer('group', group, 'in_channels', out_channels, 'Conv2dBatchNormQuant')
+        self.is_depthwise = group > 1
+
+        if self.is_depthwise:
+            channel_multiplier = out_channels // in_channels
+            self.conv = P.DepthwiseConv2dNative(channel_multiplier=channel_multiplier, kernel_size=kernel_size,
+                                                stride=stride, pad_mode=pad_mode, pad=padding)
+        else:
+            self.conv = P.Conv2D(out_channel=out_channels,
+                                 kernel_size=kernel_size,
+                                 mode=1,
+                                 pad_mode=pad_mode,
+                                 pad=padding,
+                                 stride=stride,
+                                 dilation=1,
+                                 group=group)
 
         if weight_init is None:
-            weight_init = initializer(
-                'normal', [out_channels, in_channels // group, *kernel_size])
+            if self.is_depthwise:
+                weight_init = initializer('normal', [channel_multiplier, in_channels, *kernel_size])
+            else:
+                weight_init = initializer('normal', [out_channels, in_channels, *kernel_size])
         self.weight = Parameter(weight_init, name='weight')
         if gamma_init is None:
             gamma_init = initializer('ones', [out_channels])
@@ -245,28 +387,25 @@ class Conv2dBatchNormQuant(Cell):
         self.step = Parameter(initializer(
             'normal', [1], dtype=mstype.int32), name='step', requires_grad=False)
 
-        self.fake_quant_weight = nn.FakeQuantWithMinMax(min_init=-6,
-                                                        max_init=6,
-                                                        ema=False,
-                                                        num_bits=num_bits,
-                                                        quant_delay=quant_delay,
-                                                        per_channel=per_channel,
-                                                        channel_size=out_channels,
-                                                        symmetric=symmetric,
-                                                        narrow_range=narrow_range)
+        self.fake_quant_weight = FakeQuantWithMinMax(in_channels,
+                                                     min_init=-6,
+                                                     max_init=6,
+                                                     ema=False,
+                                                     num_bits=num_bits,
+                                                     quant_delay=quant_delay,
+                                                     per_channel=per_channel,
+                                                     channel_size=out_channels,
+                                                     symmetric=symmetric,
+                                                     narrow_range=narrow_range)
 
-        self.batchnorm_fold_train = P.BatchNormFold(epsilon=eps,
-                                                    momentum=momentum,
-                                                    is_training=True,
-                                                    freeze_bn=freeze_bn)
-        self.batchnorm_fold_infer = P.BatchNormFold(epsilon=eps,
-                                                    momentum=momentum,
-                                                    is_training=False,
-                                                    freeze_bn=freeze_bn)
+        self.batchnorm_fold = BatchNormFold(epsilon=eps, momentum=momentum, freeze_bn=freeze_bn)
         self.correct_mul = P.CorrectionMul()
-        self.relu = P.ReLU()
-        self.batchnorm_fold2 = P.BatchNormFold2(freeze_bn=freeze_bn)
-        self.batchnorm_fold2_infer = P.BatchNormFold2(freeze_bn=0)
+        if context.get_context('device_target') == "Ascend":
+            self.batchnorm_fold2_train = P._BatchNormFold2(freeze_bn=freeze_bn)
+            self.batchnorm_fold2_infer = P._BatchNormFold2(freeze_bn=0)
+        else:
+            self.batchnorm_fold2_train = P.BatchNormFold2(freeze_bn=freeze_bn)
+            self.batchnorm_fold2_infer = P.BatchNormFold2(freeze_bn=0)
         self.one = Tensor(1, mstype.int32)
         self.assignadd = P.AssignAdd()
 
@@ -275,35 +414,26 @@ class Conv2dBatchNormQuant(Cell):
         return s
 
     def construct(self, x):
+        out_conv = self.conv(x, self.weight)
+
+        # BN fold1
+        batch_mean, batch_std, running_mean, running_std = self.batchnorm_fold(out_conv,
+                                                                               self.moving_mean,
+                                                                               self.moving_variance,
+                                                                               self.step)
+
+        # fake weight
+        weight = self.correct_mul(self.weight, self.gamma, running_std)
+        if self.fake:
+            weight = self.fake_quant_weight(weight)
+        out = self.conv(x, weight)
+
+        # BN fold2
         if self.training:
-            beta = self.beta
-            gamma = self.gamma
-            gmean = self.moving_mean
-            gvar = self.moving_variance
-            step = self.step
-            out_conv = self.conv(x, self.weight)
-            batch_mean, batch_std, running_mean, running_std = self.batchnorm_fold_train(
-                out_conv, gmean, gvar, step)
-            # BN fold1
-            weight = self.correct_mul(self.weight, gamma, running_std)
-            if self.fake:
-                weight = self.fake_quant_weight(weight)
-            out = self.conv(x, weight)
-            # BN fold2
-            out = self.batchnorm_fold2(
-                out, beta, gamma, batch_std, batch_mean, running_std, running_mean, step)
+            out = self.batchnorm_fold2_train(out, self.beta, self.gamma, batch_std, batch_mean, running_std)
             F.control_depend(out, self.assignadd(self.step, self.one))
         else:
-            step = self.step
-            out_conv = self.conv(x, self.weight)
-            batch_mean, batch_std, running_mean, running_std = self.batchnorm_fold_infer(
-                out_conv, self.moving_mean, self.moving_variance, step)
-            weight = self.correct_mul(self.weight, self.gamma, running_std)
-            if self.fake:
-                weight = self.fake_quant_weight(weight)
-            out = self.conv(x, weight)
-            out = self.batchnorm_fold2_infer(out, self.beta, self.gamma, batch_std, batch_mean,
-                                             running_std, running_mean, step)
+            out = self.batchnorm_fold2_infer(out, self.beta, self.gamma, batch_std, batch_mean, running_std)
         return out
 
 
@@ -703,3 +833,64 @@ class TensorAddQuant(Cell):
         x = self.add(x1, x2)
         x = self.fake_quant_act(x)
         return x
+
+
+class BatchNormFold(Cell):
+    """
+    Batch normalization folded.
+
+    Args:
+        momentum (float): Momentum value should be [0, 1]. Default: 0.1.
+        epsilon (float): A small float number to avoid dividing by 0. 1e-5 if dtype in
+            float32 else 1e-3. Default: 1e-5.
+        is_training (bool): In training mode set True, else set False. Default: True.
+        freeze_bn (int): Delay in steps at which computation switches from regular batch
+            norm to frozen mean and std. Default: 0.
+
+    Inputs:
+        - **x** (Tensor) - Tensor of shape :math:`(N, C)`.
+        - **mean** (Tensor) - Tensor of shape :math:`(C,)`.
+        - **variance** (Tensor) - Tensor of shape :math:`(C,)`.
+        - **global_step** (Tensor) - Tensor to record current global step.
+
+    Outputs:
+        Tuple of 4 Tensor, the normalized input and the updated parameters.
+
+        - **batch_mean** (Tensor) - Tensor of shape :math:`(C,)`.
+        - **batch_std** (Tensor) - Tensor of shape :math:`(C,)`.
+        - **running_mean** (Tensor) - Tensor of shape :math:`(C,)`.
+        - **running_std** (Tensor) - Tensor of shape :math:`(C,)`.
+
+    """
+
+    def __init__(self, momentum=0.9, epsilon=1e-5, freeze_bn=0):
+        """init batch norm fold layer"""
+        super(BatchNormFold, self).__init__()
+        self.epsilon = epsilon
+        self.is_gpu = context.get_context('device_target') == "GPU"
+        if self.is_gpu:
+            self.bn_train = P.BatchNormFold(momentum, epsilon, is_training=True, freeze_bn=freeze_bn)
+            self.bn_infer = P.BatchNormFold(momentum, epsilon, is_training=False, freeze_bn=freeze_bn)
+        else:
+            self.bn_reduce = P.BNTrainingReduce()
+            self.bn_update = P._BatchNormFold(momentum, epsilon, is_training=True, freeze_bn=freeze_bn)
+
+    def construct(self, x, mean, variance, global_step):
+        if self.is_gpu:
+            if self.training:
+                return self.bn_train(x, mean, variance, global_step)
+            else:
+                return self.bn_infer(x, mean, variance, global_step)
+        else:
+            if self.training:
+                x_sum, x_square_sum = self.bn_reduce(x)
+                y, batch_mean, batch_std, running_mean, running_std, mean_updated, variance_updated = \
+                    self.bn_update(x, x_sum, x_square_sum, mean, variance)
+                P.Assign()(mean, mean_updated)
+                P.Assign()(variance, variance_updated)
+            else:
+                batch_mean = P.ZerosLike()(variance)
+                batch_std = P.OnesLike()(variance)
+                running_mean = P.TensorAdd()(mean, 0.)
+                running_std = P.Sqrt()(P.TensorAdd()(variance, self.epsilon))
+            return batch_mean, batch_std, running_mean, running_std
