@@ -23,7 +23,6 @@
 #include "session/cpu_session.h"
 #endif
 
-
 namespace mindspore::inference {
 std::shared_ptr<Session> CreateSession(const std::string &device, uint32_t device_id) {
   auto session = std::make_shared<Session>();
@@ -46,12 +45,53 @@ int Session::Init(const std::string &device, uint32_t device_id) {
 
   return 0;
 }
+FuncGraphPtr LoadModel(const char *model_buf, size_t size, const std::string &device) {
+  auto anf_graph = std::make_shared<FuncGraph>();
+  std::vector<int> shape = {1, 1, 2, 2};
+  auto abstract = std::make_shared<abstract::AbstractTensor>(kFloat32, shape);
 
-uint32_t Session::CompileGraph(const FuncGraphPtr funcGraphPtr) { return session_base_->CompileGraph(NOT_NULL(funcGraphPtr)); }
+  auto original_x_parameter = anf_graph->add_parameter();
+  original_x_parameter->set_name("original_x_parameter");
+  original_x_parameter->set_abstract(abstract);
+  auto original_y_parameter = anf_graph->add_parameter();
+  original_y_parameter->set_name("original_y_parameter");
+  original_y_parameter->set_abstract(abstract);
+  std::vector<AnfNodePtr> add_inputs = {NewValueNode(prim::kPrimTensorAdd), original_x_parameter, original_y_parameter};
+  auto original_add = anf_graph->NewCNode(add_inputs);
+  original_add->set_abstract(abstract);
+
+  anf_graph->set_return(original_add);
+
+  return anf_graph;
+}
+uint32_t Session::CompileGraph(const FuncGraphPtr funcGraphPtr) {
+  return session_base_->CompileGraph(NOT_NULL(funcGraphPtr));
+}
 
 int Session::RunGraph(uint32_t graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) {
+  std::vector<float> z1 = {1.1, 2.1, 3.1, 4.1};
+
+  std::vector<tensor::TensorPtr> inputsT;
+  std::vector<tensor::TensorPtr> outputsT;
+  std::shared_ptr<Tensor> t1 = std::make_shared<Tensor>(TypeId::kNumberTypeFloat32, std::vector<int>({1, 1, 2, 2}));
+
+  float *data = reinterpret_cast<float *>(t1->data_c(true));
+
+  // Copy data from buffer to tensor's data
+  memcpy_s(data, static_cast<size_t>(t1->data().nbytes()), z1.data(), z1.size() * sizeof(float));
+
+  std::shared_ptr<Tensor> t2 = std::make_shared<Tensor>(TypeId::kNumberTypeFloat32, std::vector<int>({1, 1, 2, 2}));
+
+  float *data2 = reinterpret_cast<float *>(t2->data_c(true));
+
+  // Copy data from buffer to tensor's data
+  memcpy_s(data2, static_cast<size_t>(t2->data().nbytes()), z1.data(), z1.size() * sizeof(float));
+  inputsT.push_back(t1);
+  inputsT.push_back(t1);
+  std::shared_ptr<Tensor> t3 = std::make_shared<Tensor>(TypeId::kNumberTypeFloat32, std::vector<int>({1, 1, 2, 2}));
+  outputsT.push_back(t3);
   session_base_->RunGraph(graph_id, inputs, outputs);
   return 0;
 }
 
-}  // namespace mindspore
+}  // namespace mindspore::inference
