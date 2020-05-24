@@ -32,6 +32,7 @@ from mindspore.communication.management import get_group_size, get_rank
 from mindspore.communication import management
 from mindspore._checkparam import check_int_positive
 from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
+from mindspore.ops.operations import _grad_ops as G
 
 
 @constexpr
@@ -508,11 +509,11 @@ class LayerNormForward(Composite):
         self.begin_params_axis = validator.check_type('begin_params_axis', begin_params_axis, [int])
         self.mul = P.Mul()
         self.sum_keep_dims = P.ReduceSum(keep_dims=True)
-        self.sum_not_keep_dims = P.ReduceSum(keep_dims=False)
         self.sub = P.Sub()
         self.add = P.TensorAdd()
         self.log = P.Log()
         self.exp = P.Exp()
+        self.eps = P.Eps()
 
     def construct(self, input_x, input_gamma, input_beta):
         shape_x = P.Shape()(input_x)
@@ -526,10 +527,10 @@ class LayerNormForward(Composite):
             if i > begin_norm_axis or i == begin_norm_axis:
                 reduce_axis = reduce_axis + (i,)
 
-        reduce_elts = 1
+        reduce_elts = 1.0
         for i in reduce_axis:
             reduce_elts *= shape_x[i]
-        mean_cof = P.Reciprocal()(P.Fill()(P.DType()(input_x), (1, ), reduce_elts))
+        mean_cof = 1.0 / reduce_elts
 
         # Calculate mean
         mean_muls = self.mul(input_x, mean_cof)
@@ -543,7 +544,7 @@ class LayerNormForward(Composite):
 
         # Calculate normalize
         normalize_sub = self.sub(input_x, mean)
-        epsilon = 1e-12
+        epsilon = self.eps(input_x)
         normalize_add = self.add(variance, epsilon)
         normalize_log = self.log(normalize_add)
         normalize_log_mul = self.mul(normalize_log, -0.5)
@@ -561,19 +562,17 @@ class LayerNormForward(Composite):
         return res, mean, variance
 
 
-class LayerNormXGrad(Composite):
+class LayerNormXBackprop(Composite):
     def __init__(self):
-        super(LayerNormXGrad, self).__init__()
+        super(LayerNormXBackprop, self).__init__()
         self.sum_keep_dims = P.ReduceSum(keep_dims=True)
         self.log = P.Log()
         self.exp = P.Exp()
-    
-    def construct(self, input_x, input_gamma, out, dout):
-        input_mean = out[1]
-        input_variance = out[2]
-        input_dy = dout[0]
+        self.eps = P.Eps()
+
+    def construct(self, dy, input_x, variance, mean, input_gamma):
         shape_x = P.Shape()(input_x)
-        shape_mean = P.Shape()(input_mean)
+        shape_mean = P.Shape()(mean)
         reduce_axis = ()
         flag = -1
         min_l = 0
@@ -589,18 +588,18 @@ class LayerNormXGrad(Composite):
                 reduce_axis = reduce_axis + (i,)
         else:
             reduce_axis = reduce_axis + (len(shape_x) - 1,)
-        mean_num = 1
+        mean_num = 1.0
         for i in reduce_axis:
             mean_num *= shape_x[i]
-        pd_xl = input_gamma * input_dy
-        EPSLON = 1e-12
-        var_elta = input_variance + EPSLON
+        pd_xl = input_gamma * dy
+        epsilon = self.eps(input_x)
+        var_elta = variance + epsilon
         var_elta_log = self.log(var_elta)
         var_elta_mul = var_elta_log * -0.5
         var_elta_2 = P.Exp()(var_elta_mul)
         pdvar1_mul = var_elta_2 * var_elta_2
         pd_var_1 = pdvar1_mul * var_elta_2
-        sub_x_mean = input_x - input_mean
+        sub_x_mean = input_x - mean
         pdvar_mul1 = pd_xl * sub_x_mean
         pdvar_sum = self.sum_keep_dims(pdvar_mul1, reduce_axis)
         pdvar_mul3 = pdvar_sum * pd_var_1
@@ -610,48 +609,45 @@ class LayerNormXGrad(Composite):
         pd_mean_1 = pdmean1_mul * -1.0
         pdmean2_mul1 = sub_x_mean * -2.0
         pdmean2_sum = self.sum_keep_dims(pdmean2_mul1, reduce_axis)
-        pdmean2_mul3 = pdmean2_sum * (1 / mean_num)
+        pdmean2_mul3 = pdmean2_sum * (1.0 / mean_num)
         pd_mean_2 = pd_var * pdmean2_mul3
         pd_mean = pd_mean_2 + pd_mean_1
         pd_x_1 = var_elta_2 * pd_xl
         pdx2_mul = pd_var * sub_x_mean
-        pd_x_2 = pdx2_mul * (2*(1 / mean_num))
-        pd_x_3 = pd_mean * (1 / mean_num)
+        pd_x_2 = pdx2_mul * (2.0 * (1.0 / mean_num))
+        pd_x_3 = pd_mean * (1.0 / mean_num)
         pdx_add = pd_x_1 + pd_x_2
         pd_x = pdx_add + pd_x_3
         return pd_x
 
 
-class LayerNormBetaGamma(Composite):
+class LayerNormBetaGammaBackprop(Composite):
     def __init__(self):
-        super(LayerNormBetaGamma, self).__init__()
+        super(LayerNormBetaGammaBackprop, self).__init__()
         self.sum_not_keep_dims = P.ReduceSum(keep_dims=False)
         self.log = P.Log()
         self.exp = P.Exp()
-    
-    def construct(self, input_x, input_gamma, out, dout):
-        input_mean = out[1]
-        input_variance = out[2]
-        input_dy = dout[0]
+        self.eps = P.Eps()
+
+    def construct(self, dy, input_x, variance, mean, shape_gamma):
         shape_x = P.Shape()(input_x)
-        shape_gamma = P.Shape()(input_gamma)
         params_axis = ()
 
         if len(shape_x) != len(shape_gamma):
             sub = len(shape_x) - len(shape_gamma)
             for i in range(sub):
                 params_axis = params_axis + (i,)
-        
-        pd_beta = self.sum_not_keep_dims(input_dy, params_axis)
-        EPSLON = 1e-12
-        var_elta = input_variance + EPSLON
+
+        pd_beta = self.sum_not_keep_dims(dy, params_axis)
+        epsilon = self.eps(input_x)
+        var_elta = variance + epsilon
         var_elta_log = self.log(var_elta)
         var_elta_mul = var_elta_log * -0.5
         var_elta_2 = P.Exp()(var_elta_mul)
-        sub_x_mean = input_x - input_mean
+        sub_x_mean = input_x - mean
         var_elta_2_cast = var_elta_2
         xl_mul = var_elta_2_cast * sub_x_mean
-        pdga_mul = input_dy * xl_mul
+        pdga_mul = dy * xl_mul
         pd_gamma = self.sum_not_keep_dims(pdga_mul, params_axis)
         return pd_beta, pd_gamma
 
@@ -730,75 +726,89 @@ class Tanh(Composite):
 class Gelu(Composite):
     def __init__(self):
         super(Gelu, self).__init__()
+        self.add = P.TensorAdd()
+        self.abs = P.Abs()
+        self.exp = P.Exp()
+        self.neg = P.Neg()
+        self.minimum = P.Minimum()
+        self.div = P.RealDiv()
+        self.mul = P.Mul()
+        self.CSVALUE = 0.044715
+        self.CSVALUE_A = 1.59576912
+        self.CSVALUE_5 = 0.3989422804
+        self.CSVALUE_3B = 0.2140644488
 
     def construct(self, input_x):
-        CSVALUE = 0.044715
-        tanh = input_x + input_x * input_x * input_x * CSVALUE
-        mul_0 = 1.5957691 * tanh
+        def _tanh_parameter_compute(data_x):
+            """
+            compute the parameter of tanh:
+            return: result equal (x+0.044715*tf.pow(x,3))
+            """
+            mul_0 = self.mul(data_x, data_x)
+            pow_0 = self.mul(mul_0, data_x)
+            mul_1 = self.mul(pow_0, self.CSVALUE)
+            result = self.add(data_x, mul_1)
 
-        mul_0_min = P.Minimum()(mul_0, 0.0)
-        right_mul = P.Exp()(mul_0_min)
+            return result
 
-        mul_0_abs = P.Abs()(mul_0)
-        mul_0_abs_neg = P.Neg()(mul_0_abs)
+        tanh_parameter = _tanh_parameter_compute(input_x)
+        mul_0 = self.mul(tanh_parameter, 1.5957691)
 
-        mul_0_abs_neg_exp = P.Exp()(mul_0_abs_neg)
+        mul_0_min = self.minimum(mul_0, 0.0)
+        right_mul = self.exp(mul_0_min)
 
-        mul_0_abs_neg_exp_add = mul_0_abs_neg_exp + 1.0
-        left_mul = input_x / mul_0_abs_neg_exp
+        mul_0_abs = self.abs(mul_0)
+        mul_0_abs_neg = self.mul(mul_0_abs, -1.0)
+        mul_0_abs_neg_exp = self.exp(mul_0_abs_neg)
 
-        res = left_mul * right_mul
-        return res
+        mul_0_abs_neg_exp_add = self.add(mul_0_abs_neg_exp, 1.0)
+        left_mul = self.div(input_x, mul_0_abs_neg_exp_add)
 
-    def bprop(self, x, out, dout):
-        input_dy = dout
-        input_x = x
-        input_y = out
+        result = self.mul(left_mul, right_mul)
+        return result
+
+    def bprop(self, input_x, out, dout):
         data_x = input_x
-        CSVALUE_5 = 0.3989422804
-        val1 = CSVALUE_5
-        data_x_sqr = data_x * data_x
-        CSVALUE_4 = 0.0535161122
-        data_x_sqr_vmul = data_x_sqr * CSVALUE_4
-        data_x_sqr_vmul_add1 = data_x_sqr_vmul + val1
-        result2 = data_x_sqr_vmul_add1
-        val1 = 1.0
-        datax_pow = data_x * data_x
-        datax_pow1 = datax_pow * data_x
-        CSVALUE = 0.044715
-        datax_muls_c = datax_pow1 * CSVALUE
-        datax_addx = datax_muls_c + data_x
-        SQURT = 0.7978846
-        datax_muls_s = datax_addx * SQURT
-        math_four = datax_muls_s
-        input_abs = P.Abs()(input_x)
-        power_val = input_abs * (-2.0)
-        exp_val = P.Exp()(power_val)
-        up_val_tmp = exp_val * input_x
-        up_val = input_x - up_val_tmp
-        MIN_FP32 = 1.0
-        for i in range(126):
-            MIN_FP32 /= 2.0
-        input_x_tmp = input_abs + MIN_FP32
-        down_val_tmp = exp_val + 1.0
-        down_val = down_val_tmp * input_x_tmp
-        res = up_val / down_val
-        tanh_math_four = res
-        tanh_math_four_squ = tanh_math_four * tanh_math_four
-        val3 = -1.0
-        math_four_squ_n = tanh_math_four_squ * val3
-        add_compute = math_four_squ_n + val1
-        result3 = add_compute * data_x
-        tanh_math_four_result = tanh_math_four
-        mul_result2_3 = result2 * result3
-        mul_compute_1 = tanh_math_four_result + 1
-        mul_compute_2 = mul_compute_1 * 0.5
-        res_grad = mul_compute_2 + mul_result2_3
-        result5 = res_grad
-        result_temp1 = result5 * input_dy
-        input_y_temp_1 = input_y * 0
-        result = result_temp1 + input_y_temp_1
+        data_gelu = out
+        data_dy = dout
+
+        def _math_four_compute(data_x):
+            """
+            return: math_four equal 2*(np(sqrt(2 / np.pi)*(x + 0.044715*tf.pow(x, 3)))
+            """
+            datax_pow = data_x * data_x * data_x
+            datax_muls_c = self.mul(datax_pow, self.CSVALUE)
+            datax_addx = self.add(datax_muls_c, data_x)
+            datax_muls_s = self.mul(datax_addx, self.CSVALUE_A)
+
+            return datax_muls_s
+
+        # common part
+        math_four = _math_four_compute(data_x)
+        math_four_abs = self.abs(math_four)
+        math_four_abs_neg = self.mul(math_four_abs, -1.0)
+        math_four_abs_neg_exp = self.exp(math_four_abs_neg)
+        math_four_min = self.minimum(math_four, 0.0)
+
+        # dividend part
+        datax_pow = self.mul(data_x, data_x)
+        datax_pow_mul = self.mul(datax_pow, self.CSVALUE_3B)
+        datax_pow_mul_add = self.add(datax_pow_mul, self.CSVALUE_A)
+        data_gelu_mul = self.mul(data_gelu, datax_pow_mul_add)
+        math_four_min_2 = self.mul(math_four_min, 2.0)
+        div_right = self.mul(data_gelu_mul, math_four_abs_neg_exp)
+        div_left = self.exp(math_four_min_2)
+        dividend = self.add(div_left, div_right)
+
+        # divisor part
+        div_0 = self.add(math_four_abs_neg_exp, 1.0)
+        div_1 = self.exp(math_four_min)
+        divisor = self.mul(div_1, div_0)
+        res_grad = self.div(dividend, divisor)
+
+        result = self.mul(res_grad, data_dy)
         return result,
+
 
 class Softmax(Composite):
     def __init__(self, axis):
@@ -964,7 +974,7 @@ class BatchNorm2d(Cell):
             self.num_features, self.eps, self.momentum, self.gamma, self.beta, self.moving_mean, self.moving_variance)
 
 class LayerNorm(Cell):
-    r"""
+    """
     Applies Layer Normalization over a mini-batch of inputs.
 
     Layer normalization is widely used in recurrent neural networks. It applies
@@ -1014,13 +1024,24 @@ class LayerNorm(Cell):
         self.begin_norm_axis = begin_norm_axis
         self.begin_params_axis = begin_params_axis
         self.layer_norm = LayerNormForward(begin_norm_axis=self.begin_norm_axis, begin_params_axis=self.begin_params_axis)
-        self.layer_norm_x_grad = LayerNormXGrad()
-        self.layer_norm_beta_gamma = LayerNormBetaGamma()
+        self.layer_norm_x_grad = LayerNormXBackprop()
+        self.layer_norm_beta_gamma = LayerNormBetaGammaBackprop()
+        self.layer_norm_grad = G.LayerNormGrad(self.begin_norm_axis, self.begin_params_axis)
 
     def construct(self, input_x, input_gamma, input_beta):
         return self.layer_norm(input_x, input_gamma, input_beta)
 
+    # case 1
     def bprop(self, input_x, input_gamma, input_beta, out, dout):
-        pd_x = self.layer_norm_x_grad(input_x, input_gamma, out, dout)
-        pd_beta, pd_gamma = self.layer_norm_beta_gamma(input_x, input_gamma, out, dout)
-        return pd_x, pd_gamma, pd_beta
+        dx, d_gamma, d_beta = self.layer_norm_grad(input_x, dout[0], out[2], dout[1], input_gamma)
+        return dx, d_gamma, d_beta
+
+    # case 3
+    # def bprop(self, input_x, input_gamma, input_beta, out, dout):
+    #     mean = out[1]
+    #     variance = out[2]
+    #     dy = dout[0]
+    #     pd_x = self.layer_norm_x_grad(dy, input_x, variance, mean, input_gamma)
+    #     shape_gamma = P.Shape()(input_gamma)
+    #     pd_beta, pd_gamma = self.layer_norm_beta_gamma(dy, input_x, variance, mean, shape_gamma)
+    #     return pd_x, pd_gamma, pd_beta
