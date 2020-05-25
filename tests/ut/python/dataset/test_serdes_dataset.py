@@ -18,15 +18,15 @@ Testing dataset serialize and deserialize in DE
 import filecmp
 import glob
 import json
+import numpy as np
 import os
 import pytest
-import numpy as np
 
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.c_transforms as c
 import mindspore.dataset.transforms.vision.c_transforms as vision
-from mindspore.dataset.transforms.vision import Inter
 from mindspore import log as logger
+from mindspore.dataset.transforms.vision import Inter
 
 
 def test_imagefolder(remove_json_files=True):
@@ -177,7 +177,7 @@ def test_random_crop():
     SCHEMA_DIR = "../data/dataset/test_tf_file_3_images/datasetSchema.json"
 
     # First dataset
-    data1 = ds.StorageDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"])
+    data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"])
     decode_op = vision.Decode()
     random_crop_op = vision.RandomCrop([512, 512], [200, 200, 200, 200])
     data1 = data1.map(input_columns="image", operations=decode_op)
@@ -192,7 +192,7 @@ def test_random_crop():
     data1_1 = ds.deserialize(input_dict=ds1_dict)
 
     # Second dataset
-    data2 = ds.StorageDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"])
+    data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"])
     data2 = data2.map(input_columns="image", operations=decode_op)
 
     for item1, item1_1, item2 in zip(data1.create_dict_iterator(), data1_1.create_dict_iterator(),

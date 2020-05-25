@@ -15,16 +15,16 @@
 """ test ops """
 import functools
 import numpy as np
+
+import mindspore.nn as nn
+import mindspore.ops.composite as C
+from mindspore import Tensor
 from mindspore import ops, Parameter, context
+from mindspore.common import dtype as mstype
 from mindspore.ops import functional as F
 from mindspore.ops import operations as P
 from mindspore.ops.operations import _grad_ops as G
-import mindspore.ops.composite as C
-import mindspore.nn as nn
-from mindspore import Tensor
-from mindspore.common import dtype as mstype
 from ..ut_filter import non_graph_engine
-
 from ....mindspore_test_framework.mindspore_test import mindspore_test
 from ....mindspore_test_framework.pipeline.forward.compile_forward \
     import (pipeline_for_compile_forward_ge_graph_for_case_by_case_config,
@@ -202,6 +202,21 @@ class ApplyFtrlNet(nn.Cell):
         out = self.apply_ftrl(self.var, self.accum, self.linear, grad, self.lr, self.l1, self.l2, self.lr_power)
         return out
 
+class ApplyRMSNet(nn.Cell):
+    def __init__(self):
+        super(ApplyRMSNet, self).__init__()
+        self.apply_rms = P.ApplyRMSProp()
+        self.lr = 0.001
+        self.rho = 0.0
+        self.momentum= 0.0
+        self.epsilon = 1e-10
+        self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
+        self.ms = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="ms")
+        self.moment = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="moment")
+
+    def construct(self, grad):
+        out = self.apply_rms(self.var, self.ms, self.moment, self.lr, grad, self.rho, self.momentum, self.epsilon)
+        return out
 
 test_case_math_ops = [
     ('Neg', {
@@ -504,10 +519,9 @@ test_case_math_ops = [
         'desc_inputs': [[4]],
         'desc_bprop': [[4]]}),
     ('CumSum', {
-        'block': P.CumSum(),
-        'desc_const': [0],
-        'desc_inputs': [Tensor(np.array([[3, 4], [1, 6]]).astype(np.float16))],
-        'desc_bprop': [Tensor(np.array([[3, 4], [4, 10]]).astype(np.float16))]}),
+        'block': CumSumNet(),
+        'desc_inputs': [Tensor(np.array([[3, 4, 6, 10], [1, 6, 7, 9], [4, 3, 8, 7], [1, 3, 7, 9]]).astype(np.float32))],
+        'desc_bprop': [Tensor(np.array([[3, 4, 6, 10], [1, 6, 7, 9], [4, 3, 8, 7], [1, 3, 7, 9]]).astype(np.float32))]}),
     ('ReduceSum_3', {
         'block': P.ReduceSum(),
         'desc_const': [0],
@@ -573,7 +587,16 @@ test_case_math_ops = [
         'block': P.Atan2(),
         'desc_inputs': [Tensor(np.array([0, 1]).astype(np.float32)),
                         Tensor(np.array([1, 1]).astype(np.float32))],
-        'desc_bprop': [[2]]})
+        'desc_bprop': [[2]]}),
+    ('SquareSumAll', {
+        'block': P.SquareSumAll(),
+        'desc_inputs': [Tensor(np.array([0, 1, 4, 5]).astype(np.float32)),
+                        Tensor(np.array([1, 1, 3, 7]).astype(np.float32))],
+        'skip': ['backward']}),
+    ('Cos', {
+        'block': P.Cos(),
+        'desc_inputs': [[2, 3]],
+        'desc_bprop': [[2, 3]]}),
 ]
 
 test_case_nn_ops = [
@@ -773,6 +796,11 @@ test_case_nn_ops = [
         'desc_inputs': [[3, 2, 1, 3], Tensor(np.array([[0, 1], [0, 1], [0, 1]]).astype(np.int32))],
         'desc_bprop': [[4, 1, 3]],
         'skip': ['backward']}),
+    ('UnsortedSegmentMin', {
+        'block': P.UnsortedSegmentMin(),
+        'desc_const': [4],
+        'desc_inputs': [[3, 2, 1, 3], Tensor(np.array([1, 2, 3]).astype(np.int32))],
+        'desc_bprop': [[4, 2, 1, 3]]}),
     ('DropoutGenMask', {
         'block': P.DropoutGenMask(),
         'desc_const': [(2, 2), Tensor(0.5, mstype.float32)],
@@ -875,12 +903,6 @@ test_case_nn_ops = [
         'desc_inputs': [Tensor(np.array([[128, 32, 32, 64], [128, 32, 32, 64]]).astype(np.float16))],
         'desc_bprop': [Tensor(np.array([[128, 32, 32, 64], [128, 32, 32, 64]]).astype(np.float16))],
         'skip': ['backward']}),
-    ('CumSumNet', {
-        'block': CumSumNet(),
-        'desc_const': [0],
-        'desc_inputs': [Tensor(np.array([[3, 4, 6, 10], [1, 6, 7, 9], [4, 3, 8, 7], [1, 3, 7, 9]]).astype(np.float16))],
-        'desc_bprop': [
-            Tensor(np.array([[3, 4, 6, 10], [1, 6, 7, 9], [4, 3, 8, 7], [1, 3, 7, 9]]).astype(np.float16))]}),
     ('OneHot', {
         'block': P.OneHot(),
         'desc_const': [3, Tensor(1.0, mstype.float32), Tensor(0.0, mstype.float32)],
@@ -907,9 +929,8 @@ test_case_nn_ops = [
         'desc_bprop': [3, 3],
         'skip': ['backward']}),
     ('ApplyRMSProp', {
-        'block': P.ApplyRMSProp(),
-        'desc_const': [0.9, 0.0, 1e-10, 0.001],
-        'desc_inputs': [[3, 3], [3, 3], [3, 3], [3, 3]],
+        'block': ApplyRMSNet(),
+        'desc_inputs': [[3, 3]],
         'desc_bprop': [3, 3],
         'skip': ['backward']}),
     ('ApplyCenteredRMSProp', {
@@ -961,6 +982,19 @@ test_case_nn_ops = [
         'block': P.SGD(0.0, 0.0, False),
         'desc_inputs': [[3, 3], [3, 3], Tensor(0.001, mstype.float32), [3, 3], Tensor(0.1, mstype.float32), [3, 3]],
         'desc_bprop': [3, 3],
+        'skip': ['backward']}),
+    ('BinaryCrossEntropy', {
+        'block': P.BinaryCrossEntropy(),
+        'desc_inputs': [Tensor([[0.3, 0.8], [0.4, 0.3]], mstype.float16),
+                        Tensor([[0.4, 1.2], [-0.4, -0.9]], mstype.float16),
+                        Tensor([[-1.4, -0.7], [0.9, 0.7]], mstype.float16)],
+        'desc_bprop': []}),
+    ('BinaryCrossEntropyGrad', {
+        'block': G.BinaryCrossEntropyGrad(),
+        'desc_inputs': [Tensor([[0.3, 0.8], [0.4, 0.3]], mstype.float16),
+                        Tensor([[0.4, 1.2], [-0.4, -0.9]], mstype.float16), Tensor(0.85, mstype.float16),
+                        Tensor([[-1.4, -0.7], [0.9, 0.7]], mstype.float16)],
+        'desc_bprop': [],
         'skip': ['backward']}),
 ]
 
@@ -1287,7 +1321,7 @@ raise_set = [
     ('ScatterNdUpdate', {
         'block': (P.ScatterNdUpdate(), {'exception': TypeError}),
         'desc_inputs': (Tensor(np.ones((2, 3), np.float32)),
-                        Tensor(np.ones((2, 2), np.int32)),
+                        Tensor(np.ones((2, 2), np.float32)),
                         Tensor(np.ones((2,), np.float32))),
         'desc_bprop': [[2, 3]]}),
     ('Pack', {

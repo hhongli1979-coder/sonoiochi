@@ -12,17 +12,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from mindspore.train import Model, ParallelMode
+import numpy as np
+
+import mindspore as ms
+import mindspore.nn as nn
+from mindspore import Tensor, context
+from mindspore.common.parameter import Parameter
 from mindspore.nn.loss import SoftmaxCrossEntropyWithLogits
 from mindspore.nn.optim.momentum import Momentum
-from mindspore import Tensor, context
-import mindspore as ms
-import numpy as np
 from mindspore.ops import operations as P
-import mindspore.nn as nn
-from mindspore.common.parameter import Parameter
+from mindspore.train import Model, ParallelMode
 from tests.dataset_mock import MindData
-from mindspore import context
 
 
 class Dataset(MindData):
@@ -66,7 +66,6 @@ def transpose_net(strategy1, strategy2):
 
 
 def transpose_common(strategy1, strategy2):
-    batch_size = 32
     learning_rate = 0.1
     momentum = 0.9
     epoch_size = 2

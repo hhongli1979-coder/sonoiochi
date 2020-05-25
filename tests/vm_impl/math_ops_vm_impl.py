@@ -14,7 +14,6 @@
 # ============================================================================
 """Generate vm_impl function for math ops"""
 import copy
-
 import numpy as np
 
 from mindspore.common.dtype import dtype_to_nptype
@@ -39,6 +38,7 @@ def vm_impl_tensor_add(self):
     return vm_impl
 
 
+# pylint: disable=used-before-assignment
 @vm_impl_getters.register(P.LogicalNot)
 def vm_impl_logical_not(self):
     x = x.asnumpy()

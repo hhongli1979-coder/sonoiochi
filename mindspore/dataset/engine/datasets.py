@@ -22,7 +22,6 @@ import glob
 import json
 import math
 import os
-import random
 import uuid
 import multiprocessing
 import queue
@@ -40,11 +39,11 @@ from mindspore._c_expression import typing
 from mindspore import log as logger
 from . import samplers
 from .iterators import DictIterator, TupleIterator
-from .validators import check, check_batch, check_shuffle, check_map, check_filter, check_repeat, check_skip, check_zip, \
+from .validators import check_batch, check_shuffle, check_map, check_filter, check_repeat, check_skip, check_zip, \
     check_rename, \
     check_take, check_project, check_imagefolderdatasetv2, check_mnist_cifar_dataset, check_manifestdataset, \
     check_tfrecorddataset, check_vocdataset, check_celebadataset, check_minddataset, check_generatordataset, \
-    check_sync_wait, check_zip_dataset, check_add_column, check_textfiledataset, check_concat
+    check_sync_wait, check_zip_dataset, check_add_column, check_textfiledataset, check_concat, check_split
 from ..core.datatypes import mstype_to_detype, mstypelist_to_detypelist
 
 try:
@@ -284,10 +283,10 @@ class Dataset:
 
         Examples:
             >>> import mindspore.dataset as ds
-            >>> import mindspore.dataset.transforms.nlp.utils as nlp
+            >>> import mindspore.dataset.text as text
             >>> # declare a function which returns a Dataset object
             >>> def flat_map_func(x):
-            >>>     data_dir = nlp.as_text(x[0])
+            >>>     data_dir = text.to_str(x[0])
             >>>     d = ds.ImageFolderDatasetV2(data_dir)
             >>>     return d
             >>> # data is a Dataset object
@@ -480,7 +479,7 @@ class Dataset:
              If input_columns not provided or empty, all columns will be used.
 
         Args:
-            predicate(callable): python callable which returns a boolean value.
+            predicate(callable): python callable which returns a boolean value, if False then filter the element.
             input_columns: (list[str], optional): List of names of the input columns, when
                 default=None, the predicate will be applied on all columns in the dataset.
             num_parallel_workers (int, optional): Number of workers to process the Dataset
@@ -580,6 +579,117 @@ class Dataset:
         if count == -1:
             return self
         return TakeDataset(self, count)
+
+    def _get_absolute_split_sizes(self, sizes):
+        """
+        Internal method called by split to calculate absolute split sizes and to
+        do some error checking after calculating absolute split sizes.
+        """
+        # call get_dataset_size here and check input here because
+        # dont want to call this once in check_split and another time in
+        # here again
+        dataset_size = self.get_dataset_size()
+
+        if(dataset_size is None or dataset_size <= 0):
+            raise RuntimeError("dataset size unknown, unable to split.")
+
+        all_int = all(isinstance(item, int) for item in sizes)
+        if all_int:
+            sizes_sum = sum(sizes)
+            if sizes_sum != dataset_size:
+                raise RuntimeError("sum of split sizes {} is not equal to dataset size {}."
+                                   .format(sizes_sum, dataset_size))
+            return sizes
+
+        absolute_sizes = []
+        for item in sizes:
+            absolute_size = int(round(item * dataset_size))
+            if absolute_size == 0:
+                raise RuntimeError("split percentage {} is too small.".format(item))
+            absolute_sizes.append(absolute_size)
+
+        absolute_sizes_sum = sum(absolute_sizes)
+        if absolute_sizes_sum != dataset_size:
+            raise RuntimeError("sum of calculated split sizes {} is not equal to dataset size {}."
+                               .format(absolute_sizes_sum, dataset_size))
+
+        return absolute_sizes
+
+    @check_split
+    def split(self, sizes, randomize=True):
+        """
+        Splits the dataset into smaller, non-overlapping datasets.
+
+        This is a general purpose split function which can be called from any operator in the pipeline.
+        There is another, optimized split function, which will be called automatically if ds.split is
+        called where ds is a MappableDataset.
+
+        Args:
+            sizes (list of int or list of float): If a list of integers [s1, s2, …, sn] is
+                provided, the dataset will be split into n datasets of size s1, size s2, …, size sn
+                respectively. If the sum of all sizes does not equal the original dataset size, an
+                an error will occur.
+                If a list of floats [f1, f2, …, fn] is provided, the dataset will be split into n
+                Datasets of size f1*K, f2*K, …, fn*K (rounded to nearest integer) where K is the size
+                of the original dataset. If after rounding, any size equals 0, an error will occur.
+                All floats must be between 0 and 1 and must sum to 1, otherwise an error will occur.
+            randomize (bool): determines whether or not to split the data randomly. If true, the data
+                will be randomly split. Otherwise, each split will be created with consecutive rows
+                from the dataset.
+
+        Note:
+            1. Dataset cannot be sharded if split is going to be called.
+            2. It is strongly recommended to not shuffle the dataset, but use randomize=True instead.
+            Shuffling the dataset may not be deterministic, which means the data in each split
+            will be different in each epoch.
+
+        Raises:
+            RuntimeError: If get_dataset_size returns None or is not supported for this dataset.
+            RuntimeError: If sizes is list of integers and sum of all elements in sizes does not
+                equal the dataset size.
+            RuntimeError: If sizes is list of float and there is a split with size 0 after calculations.
+            RuntimeError: If the dataset is sharded prior to calling split.
+            ValueError: If sizes is list of float and not all floats are between 0 and 1, or if the
+                floats don’t sum to 1.
+
+        Returns
+            tuple(Dataset), a tuple of datasets that have been split.
+
+        Examples:
+            >>> import mindspore.dataset as ds
+            >>>
+            >>> dataset_dir = "/path/to/text_file.txt"
+            >>>
+            >>> # TextFileDataset is not a mappable dataset, so this non optimized split will be called.
+            >>> # many datasets have shuffle on by default, set shuffle to False if split will be called!
+            >>> data = ds.TextFileDataset(dataset_dir, shuffle=False)
+            >>> train, test = data.split([0.9, 0.1])
+        """
+        if self.is_shuffled():
+            logger.warning("dataset is shuffled before split.")
+
+        if self.is_sharded():
+            raise RuntimeError("dataset should not be sharded before split.")
+
+        absolute_sizes = self._get_absolute_split_sizes(sizes)
+        splits = []
+        rows_to_skip = 0
+        for size in absolute_sizes:
+            ds = copy.deepcopy(self)
+            if randomize:
+                # want to shuffle the same way every epoch before split
+                ds = ds.shuffle()
+                ds.reshuffle_each_epoch = False
+
+            if rows_to_skip > 0:
+                ds = ds.skip(rows_to_skip)
+
+            ds = ds.take(size)
+            splits.append(ds)
+
+            rows_to_skip += size
+
+        return tuple(splits)
 
     @check_zip_dataset
     def zip(self, datasets):
@@ -788,7 +898,7 @@ class Dataset:
 
         def get_distribution(output_dataset):
             dev_id = 0
-            if isinstance(output_dataset, (StorageDataset, MindDataset)):
+            if isinstance(output_dataset, (MindDataset)):
                 return output_dataset.distribution, dev_id
             if isinstance(output_dataset, (Cifar10Dataset, Cifar100Dataset, GeneratorDataset, ImageFolderDatasetV2,
                                            ManifestDataset, MnistDataset, VOCDataset, CelebADataset)):
@@ -872,57 +982,6 @@ class Dataset:
     def __iter__(self):
         """Create an Iterator over the dataset."""
         return self.create_tuple_iterator()
-
-    @staticmethod
-    def read_dir(dir_path, schema, columns_list=None, num_parallel_workers=None,
-                 deterministic_output=True, prefetch_size=None, shuffle=False, seed=None, distribution=""):
-        """
-        Append the path of all files in the dir_path to StorageDataset.
-
-        Args:
-            dir_path (str): Path to the directory that contains the dataset.
-            schema (str): Path to the json schema file.
-            columns_list (list[str], optional): List of columns to be read (default=None).
-                If not provided, read all columns.
-            num_parallel_workers (int, optional): Number of workers to process the Dataset in parallel
-                (default=None).
-            deterministic_output (bool, optional): Whether the result of this dataset can be reproduced
-                or not (default=True). If True, performance might be affected.
-            prefetch_size (int, optional): Prefetch number of records ahead of the
-                user's request (default=None).
-            shuffle (bool, optional): Shuffle the list of files in the directory (default=False).
-            seed (int, optional): Create a random generator with a fixed seed. If set to None,
-                create a random seed (default=None).
-            distribution (str, optional): The path of distribution config file (default="").
-
-        Returns:
-            StorageDataset.
-
-        Raises:
-            ValueError: If dataset folder does not exist.
-            ValueError: If dataset folder permission denied.
-        """
-        logger.warning("WARN_DEPRECATED: The usage of read_dir is deprecated, please use TFRecordDataset with GLOB.")
-
-        list_files = []
-
-        if not os.path.isdir(dir_path):
-            raise ValueError("The dataset folder does not exist!")
-        if not os.access(dir_path, os.R_OK):
-            raise ValueError("The dataset folder permission denied!")
-
-        for root, _, files in os.walk(dir_path):
-            for file in files:
-                list_files.append(os.path.join(root, file))
-
-        list_files.sort()
-
-        if shuffle:
-            rand = random.Random(seed)
-            rand.shuffle(list_files)
-
-        return StorageDataset(list_files, schema, distribution, columns_list, num_parallel_workers,
-                              deterministic_output, prefetch_size)
 
     @property
     def input_indexs(self):
@@ -1053,10 +1112,24 @@ class Dataset:
     def reset(self):
         """Reset the dataset for next epoch."""
 
+    def is_shuffled(self):
+        for input_dataset in self.input:
+            if input_dataset.is_shuffled():
+                return True
+
+        return False
+
+    def is_sharded(self):
+        for input_dataset in self.input:
+            if input_dataset.is_sharded():
+                return True
+
+        return False
+
 
 class SourceDataset(Dataset):
     """
-    Abstract class to represent a source dataset  which produces content to the data pipeline.
+    Abstract class to represent a source dataset which produces content to the data pipeline.
     """
 
     # No need for __init__ since it is the same as the super's init
@@ -1092,6 +1165,150 @@ class SourceDataset(Dataset):
         if file_list:  # not empty
             return file_list
         raise ValueError("The list of path names matching the patterns is empty.")
+
+    def is_shuffled(self):
+        raise NotImplementedError("SourceDataset must implement is_shuffled.")
+
+    def is_sharded(self):
+        raise NotImplementedError("SourceDataset must implement is_sharded.")
+
+class MappableDataset(SourceDataset):
+    """
+    Abstract class to represent a source dataset which supports use of samplers.
+    """
+
+    def __init__(self, num_parallel_workers=None):
+        # check if all subclasses use this name
+        super().__init__(num_parallel_workers)
+        self.sampler = None
+
+    def add_sampler(self, new_sampler):
+        # note: by adding a sampler, we mean that the sampled ids will flow to new_sampler
+        # after first passing through the current samplers attached to this dataset.
+        new_sampler.add_child(self.sampler)
+        self.sampler = new_sampler
+
+    def use_sampler(self, new_sampler):
+        """
+        Will make the current dataset use the new_sampler provided.
+
+        Args:
+            new_sampler (Sampler): the sampler to use for the current dataset.
+
+        Returns:
+            Dataset, that uses new_sampler.
+
+        Examples:
+            >>> import mindspore.dataset as ds
+            >>>
+            >>> dataset_dir = "/path/to/imagefolder_directory"
+            >>> # a SequentialSampler is created by default
+            >>> data = ds.ImageFolderDatasetV2(dataset_dir)
+            >>>
+            >>> # use a DistributedSampler instead of the SequentialSampler
+            >>> new_sampler = ds.DistributedSampler(10, 2)
+            >>> data.use_sampler(new_sampler)
+        """
+        self.sampler = self.sampler.child_sampler
+        self.add_sampler(new_sampler)
+
+    def is_shuffled(self):
+        raise NotImplementedError("MappableDataset must implement is_shuffled.")
+
+    def is_sharded(self):
+        raise NotImplementedError("MappableDataset must implement is_sharded.")
+
+
+    @check_split
+    def split(self, sizes, randomize=True):
+        """
+        Splits the dataset into smaller, non-overlapping datasets.
+
+        There is the optimized split function, which will be called automatically when the dataset
+        that calls this function is a MappableDataset.
+
+        Args:
+            sizes (list of int or list of float): If a list of integers [s1, s2, …, sn] is
+                provided, the dataset will be split into n datasets of size s1, size s2, …, size sn
+                respectively. If the sum of all sizes does not equal the original dataset size, an
+                an error will occur.
+                If a list of floats [f1, f2, …, fn] is provided, the dataset will be split into n
+                Datasets of size f1*K, f2*K, …, fn*K (rounded to nearest integer) where K is the size
+                of the original dataset. If after rounding, any size equals 0, an error will occur.
+                All floats must be between 0 and 1 and must sum to 1, otherwise an error will occur.
+            randomize (bool): determines whether or not to split the data randomly. If true, the data
+                will be randomly split. Otherwise, each split will be created with consecutive rows
+                from the dataset.
+
+        Note:
+            1. Dataset should not be sharded if split is going to be called. Instead, create a
+            DistributedSampler and specify a split to shard after splitting. If dataset is
+            sharded after a split, it is strongly recommended to set the same seed in each instance
+            of execution, otherwise each shard may not be part of the same split (see Examples)
+            2. It is strongly recommended to not shuffle the dataset, but use randomize=True instead.
+            Shuffling the dataset may not be deterministic, which means the data in each split
+            will be different in each epoch. Furthermore, if sharding occurs after split, each
+            shard may not be part of the same split.
+
+        Raises:
+            RuntimeError: If get_dataset_size returns None or is not supported for this dataset.
+            RuntimeError: If sizes is list of integers and sum of all elements in sizes does not
+                equal the dataset size.
+            RuntimeError: If sizes is list of float and there is a split with size 0 after calculations.
+            RuntimeError: If the dataset is sharded prior to calling split.
+            ValueError: If sizes is list of float and not all floats are between 0 and 1, or if the
+                floats don’t sum to 1.
+
+        Returns
+            tuple(Dataset), a tuple of datasets that have been split.
+
+        Examples:
+            >>> import mindspore.dataset as ds
+            >>>
+            >>> dataset_dir = "/path/to/imagefolder_directory"
+            >>>
+            >>> # many datasets have shuffle on by default, set shuffle to False if split will be called!
+            >>> data = ds.ImageFolderDatasetV2(dataset_dir, shuffle=False)
+            >>>
+            >>> # sets the seed, and tells split to use this seed when randomizing. This
+            >>> # is needed because we are sharding later
+            >>> ds.config.set_seed(58)
+            >>> train, test = data.split([0.9, 0.1])
+            >>>
+            >>> # if we want to shard the train dataset, we can use a DistributedSampler
+            >>> train_sampler = ds.DistributedSampler(10, 2)
+            >>> train.use_sampler(train_sampler)
+        """
+        if self.is_shuffled():
+            logger.warning("dataset is shuffled before split.")
+
+        if self.is_sharded():
+            raise RuntimeError("dataset should not be sharded before split.")
+
+        absolute_sizes = self._get_absolute_split_sizes(sizes)
+        splits = []
+        current_split_start_index = 0
+        for size in absolute_sizes:
+            ds = copy.deepcopy(self)
+            if randomize:
+                # want to shuffle the same way every epoch before split, we are assuming
+                # that the user will call set_seed
+                random_sampler = samplers.RandomSampler()
+                random_sampler.reshuffle_each_epoch = False
+                ds.add_sampler(random_sampler)
+
+            subset_sampler = samplers.SubsetSampler(current_split_start_index, size)
+            ds.add_sampler(subset_sampler)
+
+            # add sequential sampler, so that if user calls use_sampler, we will
+            # get rid of the sequential sampler instead of something we need
+            ds.add_sampler(samplers.SequentialSampler())
+
+            splits.append(ds)
+
+            current_split_start_index += size
+
+        return tuple(splits)
 
 
 class DatasetOp(Dataset):
@@ -1301,6 +1518,8 @@ class SyncWaitDataset(DatasetOp):
         self._pair = BlockReleasePair(num_batch, callback)
         if self._condition_name in self.input[0].get_sync_notifiers():
             raise RuntimeError("Condition name is already in use")
+        logger.warning("Please remember to add dataset.sync_update(condition=%s), otherwise will result in hanging",
+                       condition_name)
 
     def get_sync_notifiers(self):
         return {**self.input[0].get_sync_notifiers(), **{self._condition_name: self._pair.release_func}}
@@ -1334,6 +1553,7 @@ class SyncWaitDataset(DatasetOp):
             flag = flag | SyncWaitDataset._is_ancestor_of_batch(input_dataset)
         return flag
 
+
 class ShuffleDataset(DatasetOp):
     """
     The result of applying Shuffle operator to the input Dataset.
@@ -1350,6 +1570,7 @@ class ShuffleDataset(DatasetOp):
         super().__init__()
         self.buffer_size = buffer_size
         self.input.append(input_dataset)
+        self.reshuffle_each_epoch = None
         input_dataset.output.append(self)
         self._input_indexs = input_dataset.input_indexs
         if self.is_sync():
@@ -1358,7 +1579,13 @@ class ShuffleDataset(DatasetOp):
     def get_args(self):
         args = super().get_args()
         args["buffer_size"] = self.buffer_size
+        if self.reshuffle_each_epoch is not None:
+            args["reshuffle_each_epoch"] = self.reshuffle_each_epoch
+
         return args
+
+    def is_shuffled(self):
+        return True
 
 
 # Pyfunc collection for multiprocess pyfunc
@@ -1539,7 +1766,7 @@ class FilterDataset(DatasetOp):
 
     Args:
         input_dataset: Input Dataset to be mapped.
-        predicate: python callable which returns a boolean value.
+        predicate: python callable which returns a boolean value, if False then filter the element.
         input_columns: (list[str]): List of names of the input columns, when
         default=None, the predicate will be applied all columns in the dataset.
         num_parallel_workers (int, optional): Number of workers to process the Dataset
@@ -1878,119 +2105,8 @@ class TransferDataset(DatasetOp):
         self.iterator = TupleIterator(self)
 
 
-class StorageDataset(SourceDataset):
-    """
-    A source dataset that reads and parses datasets stored on disk in various formats, including TFData format.
 
-    Args:
-        dataset_files (list[str]): List of files to be read.
-        schema (str): Path to the json schema file. If numRows(parsed from schema) is not exist, read the full dataset.
-        distribution (str, optional): Path of distribution config file (default="").
-        columns_list (list[str], optional): List of columns to be read (default=None, read all columns).
-        num_parallel_workers (int, optional): Number of parallel working threads (default=None).
-        deterministic_output (bool, optional): Whether the result of this dataset can be reproduced
-            or not (default=True). If True, performance might be affected.
-        prefetch_size (int, optional): Prefetch number of records ahead of the user's request (default=None).
-
-    Raises:
-        RuntimeError: If schema file failed to read.
-        RuntimeError: If distribution file path is given but failed to read.
-    """
-
-    @check
-    def __init__(self, dataset_files, schema, distribution="", columns_list=None, num_parallel_workers=None,
-                 deterministic_output=None, prefetch_size=None):
-        super().__init__(num_parallel_workers)
-        logger.warning("WARN_DEPRECATED: The usage of StorageDataset is deprecated, please use TFRecordDataset.")
-        self.dataset_files = dataset_files
-        try:
-            with open(schema, 'r') as load_f:
-                json.load(load_f)
-        except json.decoder.JSONDecodeError:
-            raise RuntimeError("Json decode error when load schema file")
-        except Exception:
-            raise RuntimeError("Schema file failed to load")
-
-        if distribution != "":
-            try:
-                with open(distribution, 'r') as load_d:
-                    json.load(load_d)
-            except json.decoder.JSONDecodeError:
-                raise RuntimeError("Json decode error when load distribution file")
-            except Exception:
-                raise RuntimeError("Distribution file failed to load")
-        if self.dataset_files is None:
-            schema = None
-            distribution = None
-        self.schema = schema
-        self.distribution = distribution
-        self.columns_list = columns_list
-        self.deterministic_output = deterministic_output
-        self.prefetch_size = prefetch_size
-
-    def get_args(self):
-        args = super().get_args()
-        args["dataset_files"] = self.dataset_files
-        args["schema"] = self.schema
-        args["distribution"] = self.distribution
-        args["columns_list"] = self.columns_list
-        args["deterministic_output"] = self.deterministic_output
-        args["prefetch_size"] = self.prefetch_size
-        return args
-
-    def get_dataset_size(self):
-        """
-        Get the number of batches in an epoch.
-
-        Return:
-            Number, number of batches.
-        """
-        if self._dataset_size is None:
-            self._get_pipeline_info()
-        return self._dataset_size
-
-    # manually set dataset_size as a temporary solution.
-    def set_dataset_size(self, value):
-        logger.warning("WARN_DEPRECATED: This method is deprecated. Please use get_dataset_size directly.")
-        if value >= 0:
-            self._dataset_size = value
-        else:
-            raise ValueError('set dataset_size with negative value {}'.format(value))
-
-    def num_classes(self):
-        """
-        Get the number of classes in dataset.
-
-        Return:
-            Number, number of classes.
-
-        Raises:
-            ValueError: If dataset type is invalid.
-            ValueError: If dataset is not Imagenet dataset or manifest dataset.
-            RuntimeError: If schema file is given but failed to load.
-        """
-        cur_dataset = self
-        while cur_dataset.input:
-            cur_dataset = cur_dataset.input[0]
-        if not hasattr(cur_dataset, "schema"):
-            raise ValueError("Dataset type is invalid")
-        # Only IMAGENET/MANIFEST support numclass
-        try:
-            with open(cur_dataset.schema, 'r') as load_f:
-                load_dict = json.load(load_f)
-        except json.decoder.JSONDecodeError:
-            raise RuntimeError("Json decode error when load schema file")
-        except Exception:
-            raise RuntimeError("Schema file failed to load")
-        if load_dict["datasetType"] != "IMAGENET" and load_dict["datasetType"] != "MANIFEST":
-            raise ValueError("%s dataset does not support num_classes!" % (load_dict["datasetType"]))
-
-        if self._num_classes is None:
-            self._get_pipeline_info()
-        return self._num_classes
-
-
-class RangeDataset(SourceDataset):
+class RangeDataset(MappableDataset):
     """
     A source dataset that reads and parses datasets stored on disk in a range.
 
@@ -2012,6 +2128,12 @@ class RangeDataset(SourceDataset):
         args["stop"] = self.stop
         args["step"] = self.step
         return args
+
+    def is_shuffled(self):
+        return False
+
+    def is_sharded(self):
+        return False
 
 
 def _select_sampler(num_samples, input_sampler, shuffle, num_shards, shard_id):
@@ -2052,7 +2174,7 @@ def _select_sampler(num_samples, input_sampler, shuffle, num_shards, shard_id):
     return samplers.SequentialSampler()
 
 
-class ImageFolderDatasetV2(SourceDataset):
+class ImageFolderDatasetV2(MappableDataset):
     """
     A source dataset that reads images from a tree of directories.
 
@@ -2190,8 +2312,20 @@ class ImageFolderDatasetV2(SourceDataset):
             num_samples = self.num_samples
         return ImageFolderOp.get_num_rows_and_classes(self.dataset_dir, num_samples)[1]
 
+    def is_shuffled(self):
+        if self.shuffle_level is None:
+            return True
 
-class MnistDataset(SourceDataset):
+        return self.shuffle_level or self.sampler.is_shuffled()
+
+    def is_sharded(self):
+        if self.num_shards is not None:
+            return self.num_shards > 1
+
+        return self.sampler.is_sharded()
+
+
+class MnistDataset(MappableDataset):
     """
     A source dataset for reading and parsing the Mnist dataset.
 
@@ -2293,6 +2427,18 @@ class MnistDataset(SourceDataset):
         num_rows = MnistOp.get_num_rows(self.dataset_dir, num_samples)
 
         return get_num_rows(num_rows, self.num_shards)
+
+    def is_shuffled(self):
+        if self.shuffle_level is None:
+            return True
+
+        return self.shuffle_level or self.sampler.is_shuffled()
+
+    def is_sharded(self):
+        if self.num_shards is not None:
+            return self.num_shards > 1
+
+        return self.sampler.is_sharded()
 
 
 class MindDataset(SourceDataset):
@@ -2399,6 +2545,18 @@ class MindDataset(SourceDataset):
             else:
                 num_rows = num_rows // self.partitions[0] + 1
         return num_rows
+
+    def is_shuffled(self):
+        if self.global_shuffle is None:
+            return True
+
+        return self.global_shuffle or self.sampler.is_shuffled()
+
+    def is_sharded(self):
+        if self.num_shards is not None:
+            return self.num_shards > 1
+
+        return self.sampler.is_sharded()
 
 
 def _iter_fn(dataset, num_samples):
@@ -2609,7 +2767,7 @@ class _GeneratorWorker(multiprocessing.Process):
         self.terminate()
 
 
-class GeneratorDataset(SourceDataset):
+class GeneratorDataset(MappableDataset):
     """
     A source dataset that generate data from python by invoking python data source each epoch.
 
@@ -2794,6 +2952,12 @@ class GeneratorDataset(SourceDataset):
 
         return new_op
 
+    def is_shuffled(self):
+        return self.sampler.is_shuffled()
+
+    def is_sharded(self):
+        return self.sampler.is_sharded()
+
 
 class TFRecordDataset(SourceDataset):
     """
@@ -2920,8 +3084,17 @@ class TFRecordDataset(SourceDataset):
         else:
             raise ValueError('set dataset_size with negative value {}'.format(value))
 
+    def is_shuffled(self):
+        return self.shuffle_files
 
-class ManifestDataset(SourceDataset):
+    def is_sharded(self):
+        if self.num_shards is not None:
+            return self.num_shards > 1
+
+        return False
+
+
+class ManifestDataset(MappableDataset):
     """
     A source dataset that reads images from a manifest file.
 
@@ -3088,8 +3261,20 @@ class ManifestDataset(SourceDataset):
 
         return ManifestOp.get_class_indexing(self.dataset_file, num_samples, class_indexing, self.usage)
 
+    def is_shuffled(self):
+        if self.shuffle_level is None:
+            return True
 
-class Cifar10Dataset(SourceDataset):
+        return self.shuffle_level or self.sampler.is_shuffled()
+
+    def is_sharded(self):
+        if self.num_shards is not None:
+            return self.num_shards > 1
+
+        return self.sampler.is_sharded()
+
+
+class Cifar10Dataset(MappableDataset):
     """
     A source dataset that reads cifar10 data.
 
@@ -3197,8 +3382,20 @@ class Cifar10Dataset(SourceDataset):
 
         return get_num_rows(num_rows, self.num_shards)
 
+    def is_shuffled(self):
+        if self.shuffle_level is None:
+            return True
 
-class Cifar100Dataset(SourceDataset):
+        return self.shuffle_level or self.sampler.is_shuffled()
+
+    def is_sharded(self):
+        if self.num_shards is not None:
+            return self.num_shards > 1
+
+        return self.sampler.is_sharded()
+
+
+class Cifar100Dataset(MappableDataset):
     """
     A source dataset that reads cifar100 data.
 
@@ -3304,6 +3501,18 @@ class Cifar100Dataset(SourceDataset):
 
         return get_num_rows(num_rows, self.num_shards)
 
+    def is_shuffled(self):
+        if self.shuffle_level is None:
+            return True
+
+        return self.shuffle_level or self.sampler.is_shuffled()
+
+    def is_sharded(self):
+        if self.num_shards is not None:
+            return self.num_shards > 1
+
+        return self.sampler.is_sharded()
+
 
 class RandomDataset(SourceDataset):
     """
@@ -3355,6 +3564,11 @@ class RandomDataset(SourceDataset):
         """
         return num_samples
 
+    def is_shuffled(self):
+        return True
+
+    def is_sharded(self):
+        return False
 
 class Schema:
     """
@@ -3534,7 +3748,7 @@ class Schema:
         return self.to_json()
 
 
-class VOCDataset(SourceDataset):
+class VOCDataset(MappableDataset):
     """
     A source dataset for reading and parsing VOC dataset.
 
@@ -3681,8 +3895,20 @@ class VOCDataset(SourceDataset):
 
         return VOCOp.get_class_indexing(self.dataset_dir, self.task, self.mode, class_indexing, num_samples)
 
+    def is_shuffled(self):
+        if self.shuffle_level is None:
+            return True
 
-class CelebADataset(SourceDataset):
+        return self.shuffle_level or self.sampler.is_shuffled()
+
+    def is_sharded(self):
+        if self.num_shards is not None:
+            return self.num_shards > 1
+
+        return self.sampler.is_sharded()
+
+
+class CelebADataset(MappableDataset):
     """
     A source dataset for reading and parsing CelebA dataset.Only support list_attr_celeba.txt currently.
 
@@ -3734,6 +3960,18 @@ class CelebADataset(SourceDataset):
         args["num_shards"] = self.num_shards
         args["shard_id"] = self.shard_id
         return args
+
+    def is_shuffled(self):
+        if self.shuffle_level is None:
+            return True
+
+        return self.shuffle_level or self.sampler.is_shuffled()
+
+    def is_sharded(self):
+        if self.num_shards is not None:
+            return self.num_shards > 1
+
+        return self.sampler.is_sharded()
 
 
 class TextFileDataset(SourceDataset):
@@ -3814,3 +4052,12 @@ class TextFileDataset(SourceDataset):
                 return num_rows
             return min(self.num_samples, num_rows)
         return self._dataset_size
+
+    def is_shuffled(self):
+        return self.shuffle_files
+
+    def is_sharded(self):
+        if self.num_shards is not None:
+            return self.num_shards > 1
+
+        return False

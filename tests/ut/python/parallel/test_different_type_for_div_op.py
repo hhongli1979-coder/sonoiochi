@@ -13,13 +13,14 @@
 # limitations under the License.
 
 import numpy as np
-from mindspore import context
-import mindspore.nn as nn
-from mindspore.ops import operations as P
-from mindspore import Tensor
+
 import mindspore as ms
+import mindspore.nn as nn
+from mindspore import Tensor
+from mindspore import context
 from mindspore.common.api import _executor
 from mindspore.ops import composite as C
+from mindspore.ops import operations as P
 
 
 class GradWrap(nn.Cell):
@@ -31,7 +32,7 @@ class GradWrap(nn.Cell):
         return C.grad_all(self.network)(x, y, bias)
 
 
-def compile(net, x, y, bias):
+def compile_net(net, x, y, bias):
     net.set_auto_parallel()
     _executor.compile(net, x, y, bias)
 
@@ -57,7 +58,7 @@ def test_sum_as_loss_float16():
     x = Tensor(np.ones([64, 32]), dtype=ms.float16)
     y = Tensor(np.ones([64, 32]), dtype=ms.float16)
     bias = Tensor(np.ones([64]), dtype=ms.float16)
-    compile(net, x, y, bias)
+    compile_net(net, x, y, bias)
 
 
 def test_sum_as_loss_float32():
@@ -81,7 +82,7 @@ def test_sum_as_loss_float32():
     x = Tensor(np.ones([64, 32]), dtype=ms.float32)
     y = Tensor(np.ones([64, 32]), dtype=ms.float32)
     bias = Tensor(np.ones([64]), dtype=ms.float32)
-    compile(net, x, y, bias)
+    compile_net(net, x, y, bias)
 
 
 def test_sum_as_loss_int32():
@@ -105,4 +106,4 @@ def test_sum_as_loss_int32():
     x = Tensor(np.ones([64, 32]), dtype=ms.int32)
     y = Tensor(np.ones([64, 32]), dtype=ms.int32)
     bias = Tensor(np.ones([64]), dtype=ms.int32)
-    compile(net, x, y, bias)
+    compile_net(net, x, y, bias)

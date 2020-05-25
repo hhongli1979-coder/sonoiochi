@@ -24,7 +24,9 @@
 #include <functional>
 
 #include "ir/func_graph_cloner.h"
+#include "ir/param_value_py.h"
 #include "parallel/costmodel_context.h"
+#include "parallel/context.h"
 #include "pipeline/pass.h"
 #include "pipeline/parse/parse_base.h"
 #include "pipeline/parse/data_converter.h"
@@ -217,14 +219,19 @@ bool AbstractSpecializeAction(const ResourcePtr &res) {
   FuncGraphPtr func_graph = res->func_graph();
   abstract::AbstractBasePtrList args_spec = res->args_spec();
 
+  parallel::ParallelParameterContextInit(func_graph);
+
   // suppose that there is not KeywordArgument for the top graph
   // get the hyper parameter
   for (const auto &param : func_graph->parameters()) {
     auto param_node = std::static_pointer_cast<Parameter>(param);
     if (param_node->has_default()) {
-      AbstractBasePtr ptr =
-        abstract::FromValue(parse::data_converter::PyDataToValue(param_node->default_param()), true);
+      auto param_value = std::dynamic_pointer_cast<ParamValuePy>(param_node->default_param());
+      AbstractBasePtr ptr = abstract::FromValue(parse::data_converter::PyDataToValue(param_value->value()), true);
+
+      parallel::ParallelParameterContextRestoreInNoTraining(func_graph, param_node, ptr);
       args_spec.push_back(ptr);
+      parallel::ParallelParameterContextCkptInTraining(func_graph, param_node, ptr);
     }
   }
   // Analyze
@@ -280,7 +287,7 @@ static bool IsCtrlSink() {
     return false;
   }
 
-  char *enable_ctrl_sink = std::getenv("ENABLE_CTRL_SINK");
+  const char *enable_ctrl_sink = std::getenv("ENABLE_CTRL_SINK");
   if (enable_ctrl_sink == nullptr) {
     return false;
   }
@@ -324,12 +331,14 @@ bool ExecuteAction(const ResourcePtr &res) {
     }
 
     auto graph_id = res->results()[kOutput].cast<GraphId>();
-    auto bc_ptr = res->results()[kBackend].cast<std::shared_ptr<compile::MsBackend>>();
+    std::shared_ptr<compile::Backend> bc_ptr = res->results()[kBackend].cast<std::shared_ptr<compile::Backend>>();
+    std::shared_ptr<compile::MsBackend> msbc_ptr = std::dynamic_pointer_cast<compile::MsBackend>(bc_ptr);
+    MS_EXCEPTION_IF_NULL(msbc_ptr);
     compile::VmEvalFuncPtr run =
-      std::make_shared<compile::VmEvalFunc>([&bc_ptr, graph_id](const VectorRef &args) -> BaseRef {
-        MS_LOG(INFO) << "Execute args size" << args.size();
-        auto outs = bc_ptr->RunGraph(graph_id, args);
-        MS_LOG(DEBUG) << "out size" << outs.size();
+      std::make_shared<compile::VmEvalFunc>([msbc_ptr, graph_id](const VectorRef &args) -> BaseRef {
+        MS_LOG(INFO) << "Execute args size " << args.size();
+        auto outs = msbc_ptr->RunGraph(graph_id, args);
+        MS_LOG(DEBUG) << "out size " << outs.size();
         return outs[0];
       });
     res->results()[kOutput] = run;

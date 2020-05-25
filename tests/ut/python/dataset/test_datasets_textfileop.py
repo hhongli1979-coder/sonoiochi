@@ -14,7 +14,6 @@
 # ==============================================================================
 import mindspore.dataset as ds
 from mindspore import log as logger
-import mindspore.dataset.transforms.nlp.utils as nlp
 
 DATA_FILE = "../data/dataset/testTextFileDataset/1.txt"
 DATA_ALL_FILE = "../data/dataset/testTextFileDataset/*"
@@ -42,7 +41,8 @@ def test_textline_dataset_totext():
     ds.config.set_num_parallel_workers(4)
     data = ds.TextFileDataset(DATA_ALL_FILE, shuffle=False)
     count = 0
-    line = ["This is a text file.", "Another file.", "Be happy every day.", "End of file.", "Good luck to everyone."]
+    line = ["This is a text file.", "Another file.",
+            "Be happy every day.", "End of file.", "Good luck to everyone."]
     for i in data.create_dict_iterator():
         str = i["text"].item().decode("utf8")
         assert (str == line[count])

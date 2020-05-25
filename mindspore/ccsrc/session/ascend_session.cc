@@ -18,6 +18,7 @@
 #include <map>
 #include <tuple>
 #include <set>
+#include <list>
 #include "operator/ops.h"
 #include "ir/meta_tensor.h"
 #include "ir/anf.h"
@@ -30,6 +31,7 @@
 #include "pre_activate/ascend/ascend_backend_optimization.h"
 #include "device/kernel_adjust.h"
 #include "device/ascend/ascend_stream_assign.h"
+#include "device/ascend/ascend_label_assign.h"
 #include "predict/predict.h"
 #include "session/anf_runtime_algorithm.h"
 #include "ir/scalar.h"
@@ -155,6 +157,100 @@ void ClearRunOpMemoryResource(const KernelGraphPtr &kernel_graph) {
     }
   }
 }
+
+std::vector<CNodePtr> GetCNodes(const std::vector<AnfNodePtr> &anf_nodes) {
+  std::vector<CNodePtr> cnodes = {};
+  size_t i = 0;
+  for (const auto &anf : anf_nodes) {
+    MS_LOG(INFO) << "apply_list[" << i++ << "] = " << anf->DebugString();
+    MS_EXCEPTION_IF_NULL(anf);
+    if (anf->isa<CNode>()) {
+      cnodes.push_back(anf->cast<CNodePtr>());
+    }
+  }
+  return cnodes;
+}
+
+std::vector<std::vector<CNodePtr>> GetChildList(const KernelGraph &cur_graph, const std::vector<CNodePtr> &cnodes) {
+  size_t after_call_index = 0;
+  std::vector<std::vector<CNodePtr>> ret;
+  for (size_t i = 0; i < cnodes.size(); i++) {
+    if (AnfAlgo::CheckPrimitiveType(cnodes[i], prim::kPrimCall) && !AnfAlgo::IsSwitchCall(cnodes[i])) {
+      auto call_kernel_graph = AnfAlgo::GetCallNodeKernelGraph(cnodes[i]);
+      // if graph is the true branch of while,no need split graph
+      if (call_kernel_graph.size() == 1 && call_kernel_graph[0] == cur_graph.parent_graph()) {
+        continue;
+      }
+      auto prev_call_list = std::vector<CNodePtr>(cnodes.begin() + after_call_index, cnodes.begin() + i);
+      auto call_list = std::vector<CNodePtr>(1, cnodes[i]);
+      after_call_index = i + 1;
+      ret.push_back(prev_call_list);
+      ret.push_back(call_list);
+    } else if (AnfAlgo::CheckPrimitiveType(cnodes[i], prim::kPrimReturn)) {
+      ret.push_back(std::vector<CNodePtr>(cnodes.begin() + after_call_index, cnodes.end()));
+    }
+  }
+  return ret;
+}
+
+// if a call has kernel input, it's a child graph split from ME, so these kernel input should be set into real input of
+// graph.For example, call input = (prim,graph,kernel1,kernel2),then real_input = [kernel1,kernel2]
+void UpdateRealInput(KernelGraph *graph) {
+  auto call_nodes = graph->FindNodeByPrimitive(prim::kPrimCall);
+  auto bind_call_partial_with_parameter = [&](const std::vector<AnfNodePtr> &parameters,
+                                              const std::vector<AnfNodePtr> &args, KernelGraph *child_graph) -> void {
+    MS_EXCEPTION_IF_NULL(child_graph);
+    MS_LOG(INFO) << "start bind parameter of child graph:" << child_graph->graph_id();
+    if (args.empty()) {
+      return;
+    }
+    if (parameters.size() != args.size()) {
+      MS_LOG(EXCEPTION) << "graph:" << child_graph->graph_id() << " parameters size:" << parameters.size()
+                        << " and args size:" << args.size() << " not equal!";
+    }
+    for (size_t i = 0; i < parameters.size(); i++) {
+      MS_LOG(INFO) << "bind paramreter:" << parameters[i]->DebugString() << " ,arg:" << args[i]->DebugString();
+      child_graph->SetRealInput(parameters[i], args[i]);
+    }
+  };
+  for (auto &call_node : call_nodes) {
+    MS_EXCEPTION_IF_NULL(call_node);
+    auto child_graphs = AnfAlgo::GetCallNodeKernelGraph(call_node);
+    if (child_graphs.size() == 1) {
+      MS_EXCEPTION_IF_NULL(child_graphs[0]);
+      bind_call_partial_with_parameter(
+        child_graphs[0]->inputs(), std::vector<AnfNodePtr>(call_node->inputs().begin() + 2, call_node->inputs().end()),
+        child_graphs[0].get());
+      call_node->set_inputs(std::vector<AnfNodePtr>(call_node->inputs().begin(), call_node->inputs().begin() + 2));
+    } else if (child_graphs.size() == 2) {
+      auto get_partial_args = [&](size_t input_index) -> std::vector<AnfNodePtr> {
+        auto switch_node = call_node->input(1);
+        MS_EXCEPTION_IF_NULL(switch_node);
+        auto switch_cnode = switch_node->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(switch_cnode);
+        auto partial = switch_cnode->input(input_index);
+        MS_EXCEPTION_IF_NULL(partial);
+        auto partial_cnode = partial->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(partial_cnode);
+        auto ret = std::vector<AnfNodePtr>(partial_cnode->inputs().begin() + 2, partial_cnode->inputs().end());
+        partial_cnode->set_inputs(
+          std::vector<AnfNodePtr>(partial_cnode->inputs().begin(), partial_cnode->inputs().begin() + 2));
+        return ret;
+      };
+      bind_call_partial_with_parameter(child_graphs[0]->inputs(), get_partial_args(2), child_graphs[0].get());
+      bind_call_partial_with_parameter(child_graphs[1]->inputs(), get_partial_args(3), child_graphs[1].get());
+    }
+  }
+}
+
+void RecurseToUpdateCallRealInput(KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_LOG(INFO) << "start graph id:" << graph->graph_id();
+  graph->UpdateCallRealInput();
+  for (auto &child_graph : graph->child_graph_order()) {
+    RecurseToUpdateCallRealInput(child_graph.get());
+  }
+}
 }  // namespace
 
 GraphId AscendSession::CompileGraph(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) {
@@ -170,27 +266,30 @@ GraphId AscendSession::CompileGraph(NotNull<FuncGraphPtr> func_graph) {
   MS_LOG(INFO) << "start";
   auto graph = ConstructKernelGraph(func_graph);
   // split switch
-  SplitSwitch(graph.get());
+  SplitGraphs(graph);
   // insert goto labels and label_sets
-  LinkChildGraphs(graph.get());
+  LinkChildGraphs(NOT_NULL(graph));
   // resource initialize
   InitRuntimeResource();
-  // ir fusion
-  IRFusion(graph);
-  // kernel select
-  SelectKernelGraphKernel(*graph);
-  // convert model of predict module
-  ConvertPredictModel(graph);
-  // hardware optimize
-  HardwareOptimizeGraphs(graph);
+  // assign label
+  AssignLabel(NOT_NULL(graph));
+  if (!graph->executable()) {
+    return graph->graph_id();
+  }
+  for (auto iter : graphs_) {
+    if (iter.second == graph) {
+      MS_LOG(INFO) << "Entry graph " << graph->ToString() << " graph id " << graph->graph_id();
+      final_graph_id_ = graph->graph_id();
+    }
+    MS_LOG(INFO) << "CompileChildGraph " << iter.second->ToString();
+    CompileChildGraph(iter.second);
+  }
   // adjust kernel
   AdjustKernel(graph);
   // root graph valiate,include genearte execute order and so on
   RootGraphExecutorValidate(graph.get());
   // assign stream
   AssignStream(graph);
-  // build kernel if node is cnode
-  BuildKernel(graph);
   // alloc mem
   MemoryAlloc(graph.get());
   // task generate
@@ -260,6 +359,7 @@ void AscendSession::BuildGraph(GraphId graph_id) {
   }
   // sync the inital const tensor to device
   SyncInitialTenosrToDevice();
+  ExportChildGraphs(graph_id);
   MS_LOG(INFO) << "end";
 }
 
@@ -339,7 +439,7 @@ void AscendSession::BuildOp(const OpRunInfo &op_run_info, const GraphInfo &graph
                             const std::vector<tensor::TensorPtr> &input_tensors, const std::vector<int> &tensors_mask) {
   MS_LOG(INFO) << "Build op " << op_run_info.op_name << " start !";
   if (GraphCacheExist(graph_info)) {
-    MS_LOG(INFO) << "Build op " << op_run_info.op_name << " finish !";
+    MS_LOG(INFO) << "Build op " << op_run_info.op_name << " graph cache has existed !";
     return;
   }
 
@@ -469,6 +569,12 @@ void AscendSession::AssignStream(const std::shared_ptr<KernelGraph> &kernel_grap
   MS_LOG(INFO) << "Finish!";
 }
 
+void AscendSession::AssignLabel(NotNull<KernelGraphPtr> kernel_graph) const {
+  MS_LOG(INFO) << "Start!";
+  device::ascend::AscendLabelAssign::GetInstance().AssignLabel(kernel_graph);
+  MS_LOG(INFO) << "Finish!";
+}
+
 void AscendSession::BuildKernel(const std::shared_ptr<KernelGraph> &kernel_graph) const {
   MS_LOG(INFO) << "Start!";
   struct timeval start_time, end_time;
@@ -508,7 +614,7 @@ void AscendSession::RunOpMemoryAlloc(const std::vector<tensor::TensorPtr> &input
 
 void AscendSession::GenerateTaskInfo(const std::shared_ptr<KernelGraph> &kernel_graph) const {
   MS_LOG(INFO) << "Start!";
-  (void)device::KernelAdjust::GetInstance().StepLoadCtrlInputs(context_, kernel_graph);
+  (void)device::KernelAdjust::GetInstance().StepLoadCtrlInputs(kernel_graph);
   auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id_);
   MS_EXCEPTION_IF_NULL(runtime_instance);
   bool ret_ok = runtime_instance->GenTask(kernel_graph.get());
@@ -549,6 +655,36 @@ void AscendSession::Dump(const std::shared_ptr<KernelGraph> &kernel_graph) const
   MS_LOG(INFO) << "Finish!";
 }
 
+void AscendSession::ExportChildGraphs(const GraphId graph_id) {
+#ifdef ENABLE_DUMP_IR
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool save_graphs = context_ptr->save_graphs_flag();
+  if (!save_graphs) {
+    return;
+  }
+  auto save_graphs_path = context_ptr->save_graphs_path();
+  if (save_graphs_path.empty()) {
+    save_graphs_path = ".";
+  }
+  if (graph_id == final_graph_id_) {
+    auto &graph_order = GetGraphOrder(final_graph_id_);
+    auto &graph_type = GetGraphOrderType(final_graph_id_);
+    for (size_t i = 0; i < graph_order.size(); i++) {
+      if (graph_type[i] == BRANCH_END || graph_type[i] == BRANCH_START) {
+        continue;
+      }
+      auto child_graph = GetGraph(graph_order[i]);
+      MS_LOG(DEBUG) << "Start export child graph " << graph_order[i];
+      std::string file_path = save_graphs_path + "/graph_build_" + std::to_string(child_graph->graph_id()) + ".ir";
+      DumpIR(file_path, child_graph, true);
+      DumpIRProto(child_graph, "vm_build_" + std::to_string(child_graph->graph_id()));
+      MS_LOG(DEBUG) << "End export child graph " << graph_order[i];
+    }
+  }
+#endif
+}
+
 GraphId AscendSession::SetFinalGraphInput(const std::vector<AnfNodePtr> &args) {
   MS_LOG(INFO) << "Start! Args size " << args.size();
   auto final_graph = NewKernelGraph();
@@ -566,7 +702,7 @@ GraphId AscendSession::SetFinalGraphInput(const std::vector<AnfNodePtr> &args) {
     // if function return UINT_MAX,the parameter is not exist in child graph
     auto parameter_belong_graph_id = GetGraphIdByNode(parameter);
     if (parameter_belong_graph_id == kInvalidGraphId) {
-      parameter_backend = final_graph->NewParameter(parameter->cast<ParameterPtr>());
+      parameter_backend = CreateNewParameterFromParameter(parameter, true, final_graph.get());
       final_graph->FrontBackendlMapAdd(parameter, parameter_backend);
       MS_LOG(INFO) << "New parameter" << parameter->DebugString() << "in final_graph";
     } else {
@@ -576,14 +712,14 @@ GraphId AscendSession::SetFinalGraphInput(const std::vector<AnfNodePtr> &args) {
       MS_LOG(INFO) << "Reuse parameter [" << parameter->DebugString() << "] of child graph ["
                    << parameter_belong_graph_id << "]";
       parameter_backend = graph->GetBackendAnfByFrontAnf(parameter);
+      // add parameter in backend to final graph inputs
+      auto final_graph_inputs = final_graph->MutableInputs();
+      MS_EXCEPTION_IF_NULL(final_graph_inputs);
+      final_graph_inputs->push_back(parameter_backend);
     }
     MS_EXCEPTION_IF_NULL(parameter_backend);
     MS_LOG(INFO) << "parameter backend " << parameter_backend->DebugString() << " belong_graph_id "
                  << AnfAlgo::GetGraphId(parameter_backend.get());
-    // add parameter in backend to final graph inputs
-    auto final_graph_inputs = final_graph->MutableInputs();
-    MS_EXCEPTION_IF_NULL(final_graph_inputs);
-    final_graph_inputs->push_back(parameter_backend);
   }
   MS_LOG(INFO) << "End final_graph_id " << final_graph_id_;
   return final_graph_id_;
@@ -1182,29 +1318,13 @@ void AscendSession::InsertStreamActiveToGraph(GraphId graph_id, uint32_t actived
 }
 
 void AscendSession::InsertDependToGraph(GraphId graph_id, const AnfNodePtr &attch_node) {
-  MS_LOG(INFO) << "Insert depend at the end of graph, the attach node is " << attch_node->DebugString();
-  auto graph = GetGraph(graph_id);
-  MS_EXCEPTION_IF_NULL(graph);
-  std::vector<AnfNodePtr> inputs = {NewValueNode(std::make_shared<Primitive>("depend"))};
-  auto return_node = graph->get_return();
-  MS_EXCEPTION_IF_NULL(return_node);
-  inputs.push_back(return_node->input(1));
-  inputs.push_back(attch_node);
-  auto depend_node = graph->NewCNode(inputs);
-  return_node->set_input(1, depend_node);
+  AscendControlParser::InsertDependToGraph(NOT_NULL(GetGraph(graph_id)), NOT_NULL(attch_node));
 }
 
 void AscendSession::InsertControlDependToGraph(GraphId graph_id, const AnfNodePtr &first_node,
                                                const AnfNodePtr &second_node) {
-  MS_LOG(INFO) << "Insert control depend at the end of graph, the first node is " << first_node->DebugString()
-               << ", the second node is " << second_node->DebugString();
-  auto graph = GetGraph(graph_id);
-  MS_EXCEPTION_IF_NULL(graph);
-  std::vector<AnfNodePtr> inputs = {NewValueNode(std::make_shared<Primitive>("ControlDepend"))};
-  inputs.push_back(first_node);
-  inputs.push_back(second_node);
-  auto control_depend = graph->NewCNode(inputs);
-  InsertDependToGraph(graph_id, control_depend);
+  AscendControlParser::InsertControlDependToGraph(NOT_NULL(GetGraph(graph_id)), NOT_NULL(first_node),
+                                                  NOT_NULL(second_node));
 }
 
 size_t AscendSession::ExecOrderOfChildGraph(GraphId final_graph, GraphId child_graph) {
@@ -1257,5 +1377,115 @@ void AscendSession::SyncInitialTenosrToDevice() {
     }
   }
 }
+
+KernelGraphPtr AscendSession::ConstructSplitedGraph(const KernelGraphPtr &new_kernel_graph,
+                                                    const std::vector<CNodePtr> &list) {
+  MS_EXCEPTION_IF_NULL(new_kernel_graph);
+  MS_LOG(INFO) << "start split kernel graph:" << new_kernel_graph->graph_id();
+  // count the output of every anf node
+  std::set<AnfNodePtr> has_output_nodes;
+  for (auto &anf_node : list) {
+    for (auto &input : anf_node->inputs()) {
+      (void)has_output_nodes.insert(input);
+    }
+  }
+  MS_LOG(INFO) << "Construct input of kernel graph:" << new_kernel_graph->graph_id();
+  // create new parameter from cnode
+  for (auto &anf_node : list) {
+    auto cnode = anf_node->cast<CNodePtr>();
+    for (size_t input_idx = 1; input_idx < cnode->inputs().size(); input_idx++) {
+      auto input = cnode->inputs()[input_idx];
+      MS_EXCEPTION_IF_NULL(input);
+      if (!input->isa<CNode>()) {
+        cnode->set_input(input_idx, input);
+        continue;
+      }
+      if (AnfAlgo::GetGraphId(input.get()) != new_kernel_graph->graph_id()) {
+        auto new_parameter = CreateNewParameterFromCNode(input, true, new_kernel_graph.get());
+        cnode->set_input(input_idx, new_parameter);
+        new_kernel_graph->SetRealInput(new_parameter, input);
+      }
+    }
+  }
+  MS_LOG(INFO) << "Construct output of kernel graph:" << new_kernel_graph->graph_id();
+  auto make_tuple_primitve = NewValueNode(std::make_shared<Primitive>(prim::kPrimMakeTuple->name()));
+  std::vector<AnfNodePtr> make_tuple_inputs = {make_tuple_primitve};
+  int output_idx = 0;
+  for (auto &anf_node : list) {
+    if (AnfAlgo::CheckPrimitiveType(anf_node, prim::kPrimReturn)) {
+      new_kernel_graph->set_return(anf_node);
+    }
+    if (has_output_nodes.find(anf_node) == has_output_nodes.end()) {
+      MS_LOG(INFO) << "output[" << output_idx++ << "]:" << anf_node->DebugString();
+      make_tuple_inputs.push_back(anf_node);
+    }
+  }
+  if (new_kernel_graph->get_return() == nullptr) {
+    new_kernel_graph->set_output(new_kernel_graph->NewCNode(make_tuple_inputs));
+  }
+  MS_LOG(INFO) << "end";
+  return new_kernel_graph;
+}
+
+void AscendSession::SplitGraphs(const KernelGraphPtr &root_graph) {
+  SplitGraph(root_graph);
+  // replace the real input if the real input is a call
+  RecurseToUpdateCallRealInput(root_graph.get());
+}
+
+void AscendSession::SplitGraph(const KernelGraphPtr &graph) {
+  MS_LOG(INFO) << "start,graph_id:" << graph->graph_id();
+  MS_EXCEPTION_IF_NULL(graph);
+  auto apply_list = GetCNodes(TopoSort(graph->get_return()));
+  // update the root graph child graph order
+  graph->UpdateChildGraphOrder();
+  // get child list from current graph
+  std::vector<std::vector<CNodePtr>> child_graph_lists = GetChildList(*graph, apply_list);
+  auto bind_new_call_to_new_graph = [&](std::vector<CNodePtr> child_graph_list) -> AnfNodePtr {
+    // if child graph list only has a call ,then return the exist call
+    if (child_graph_list.size() == 1 && AnfAlgo::CheckPrimitiveType(child_graph_list[0], prim::kPrimCall)) {
+      return child_graph_list[0];
+    }
+    // create new child graph
+    auto child_graph = NewKernelGraph();
+    MS_EXCEPTION_IF_NULL(child_graph);
+    // create new value node to bind child graph
+    auto graph_value_node = graph->NewValueNode(NewValueNode(child_graph));
+    std::vector<AnfNodePtr> new_call_input = {NewValueNode(std::make_shared<Primitive>(prim::kPrimCall->name())),
+                                              graph_value_node};
+    // set the graph id of all node of child graph
+    for (auto &child_graph_node : child_graph_list) {
+      AnfAlgo::SetGraphId(child_graph->graph_id(), child_graph_node.get());
+    }
+    ConstructSplitedGraph(child_graph, child_graph_list);
+    auto new_call = graph->NewCNode(new_call_input);
+    AnfAlgo::SetNodeAttr("graph id", MakeValue(graph->graph_id()), new_call);
+    return new_call;
+  };
+  if (child_graph_lists.size() > 1) {
+    std::list<AnfNodePtr> depend_input = {};
+    for (size_t call_index = 0; call_index < child_graph_lists.size(); call_index++) {
+      auto call_node = bind_new_call_to_new_graph(child_graph_lists[call_index]);
+      depend_input.push_front(call_node);
+    }
+    depend_input.push_front(graph->NewValueNode(NewValueNode(std::make_shared<Primitive>(prim::kPrimDepend->name()))));
+    auto depend = graph->NewCNode(std::vector<AnfNodePtr>(depend_input.begin(), depend_input.end()));
+    auto new_return_primitive =
+      graph->NewValueNode(NewValueNode(std::make_shared<Primitive>(prim::kPrimReturn->name())));
+    graph->set_return(graph->NewCNode({new_return_primitive, depend}));
+  }
+  graph->UpdateChildGraphOrder();
+  UpdateRealInput(graph.get());
+  auto graph_name = std::string("./kernel-graph-").append(std::to_string(graph->graph_id()));
+  DumpIR(graph_name, graph);
+  MS_LOG(INFO) << "split graph[" << graph->graph_id() << "] end";
+  // recurse to split child graph
+  for (auto &child_graph : graph->child_graph_order()) {
+    SplitGraph(child_graph);
+  }
+}
+
+void AscendSession::LinkChildGraphs(NotNull<KernelGraphPtr> graph) { AscendControlParser::LinkGraph(graph); }
+
 }  // namespace session
 }  // namespace mindspore

@@ -12,8 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-from mindspore.ops import operations as P
 from mindspore.ops import Primitive
+from mindspore.ops import operations as P
 
 Add = P.TensorAdd()
 Mul = P.Mul()
@@ -36,7 +36,7 @@ class FnDict:
         return self.fnDict[name]
 
 
-def test_lamb_next_mv_rule(tag):
+def test_lamb_next_mv_rule_cond4(tag):
     fns = FnDict()
 
     @fns

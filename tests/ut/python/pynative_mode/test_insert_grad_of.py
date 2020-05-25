@@ -14,17 +14,17 @@
 # ============================================================================
 """ test_insert_grad_of """
 import numpy as np
+
+import mindspore
 import mindspore.nn as nn
-from mindspore.ops import composite as C
-from mindspore.ops import operations as P
-from mindspore.ops import functional as F
+from mindspore import Tensor
+from mindspore import context
 from mindspore.common.api import ms_function
+from mindspore.ops import composite as C
+from mindspore.ops import functional as F
+from mindspore.ops import operations as P
 from ....mindspore_test_framework.utils.bprop_util import bprop
 from ....mindspore_test_framework.utils.debug_util import PrintShapeTypeCell, PrintGradShapeTypeCell
-from mindspore import Tensor
-
-from mindspore import context
-import mindspore
 
 
 def setup_module(module):
@@ -112,7 +112,7 @@ def test_InsertGradientOf_3():
     def f(x, y):
         return C.grad_all(debug_test)(x, y)
 
-    print("debug_gradient:", f(1, 2))
+    print("debug_gradient:", f(Tensor(1.0), Tensor(2.0)))
 
 
 def test_print_shape_type():

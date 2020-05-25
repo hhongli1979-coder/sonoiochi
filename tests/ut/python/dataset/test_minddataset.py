@@ -17,17 +17,16 @@ This is the test module for mindrecord
 """
 import collections
 import json
+import numpy as np
 import os
+import pytest
 import re
 import string
 
-import mindspore.dataset.transforms.vision.c_transforms as vision
-import numpy as np
-import pytest
-from mindspore.dataset.transforms.vision import Inter
-from mindspore import log as logger
-
 import mindspore.dataset as ds
+import mindspore.dataset.transforms.vision.c_transforms as vision
+from mindspore import log as logger
+from mindspore.dataset.transforms.vision import Inter
 from mindspore.mindrecord import FileWriter
 
 FILES_NUM = 4
@@ -36,6 +35,7 @@ CV1_FILE_NAME = "../data/mindrecord/imagenet1.mindrecord"
 CV2_FILE_NAME = "../data/mindrecord/imagenet2.mindrecord"
 CV_DIR_NAME = "../data/mindrecord/testImageNetData"
 NLP_FILE_NAME = "../data/mindrecord/aclImdb.mindrecord"
+OLD_NLP_FILE_NAME = "../data/mindrecord/testOldVersion/aclImdb.mindrecord"
 NLP_FILE_POS = "../data/mindrecord/testAclImdbData/pos"
 NLP_FILE_VOCAB = "../data/mindrecord/testAclImdbData/vocab.txt"
 
@@ -47,7 +47,8 @@ def add_and_remove_cv_file():
              for x in range(FILES_NUM)]
     for x in paths:
         os.remove("{}".format(x)) if os.path.exists("{}".format(x)) else None
-        os.remove("{}.db".format(x)) if os.path.exists("{}.db".format(x)) else None
+        os.remove("{}.db".format(x)) if os.path.exists(
+            "{}.db".format(x)) else None
     writer = FileWriter(CV_FILE_NAME, FILES_NUM)
     data = get_data(CV_DIR_NAME)
     cv_schema_json = {"id": {"type": "int32"},
@@ -97,13 +98,105 @@ def add_and_remove_nlp_file():
         os.remove("{}.db".format(x))
 
 
+@pytest.fixture
+def add_and_remove_nlp_compress_file():
+    """add/remove nlp file"""
+    paths = ["{}{}".format(NLP_FILE_NAME, str(x).rjust(1, '0'))
+             for x in range(FILES_NUM)]
+    for x in paths:
+        if os.path.exists("{}".format(x)):
+            os.remove("{}".format(x))
+        if os.path.exists("{}.db".format(x)):
+            os.remove("{}.db".format(x))
+    writer = FileWriter(NLP_FILE_NAME, FILES_NUM)
+    data = []
+    for row_id in range(16):
+        data.append({
+            "label": row_id,
+            "array_a": np.reshape(np.array([0, 1, -1, 127, -128, 128, -129,
+                                            255, 256, -32768, 32767, -32769, 32768, -2147483648,
+                                            2147483647], dtype=np.int32), [-1]),
+            "array_b": np.reshape(np.array([0, 1, -1, 127, -128, 128, -129, 255,
+                                            256, -32768, 32767, -32769, 32768, -2147483648, 2147483647, -2147483649, 2147483649, -922337036854775808, 9223372036854775807]), [1, -1]),
+            "array_c": str.encode("nlp data"),
+            "array_d": np.reshape(np.array([[-10, -127], [10, 127]]), [2, -1])
+        })
+    nlp_schema_json = {"label": {"type": "int32"},
+                       "array_a": {"type": "int32",
+                                   "shape": [-1]},
+                       "array_b": {"type": "int64",
+                                   "shape": [1, -1]},
+                       "array_c": {"type": "bytes"},
+                       "array_d": {"type": "int64",
+                                   "shape": [2, -1]}
+                       }
+    writer.set_header_size(1 << 14)
+    writer.set_page_size(1 << 15)
+    writer.add_schema(nlp_schema_json, "nlp_schema")
+    writer.write_raw_data(data)
+    writer.commit()
+    yield "yield_nlp_data"
+    for x in paths:
+        os.remove("{}".format(x))
+        os.remove("{}.db".format(x))
+
+
+def test_nlp_compress_data(add_and_remove_nlp_compress_file):
+    """tutorial for nlp minderdataset."""
+    data = []
+    for row_id in range(16):
+        data.append({
+            "label": row_id,
+            "array_a": np.reshape(np.array([0, 1, -1, 127, -128, 128, -129,
+                                            255, 256, -32768, 32767, -32769, 32768, -2147483648,
+                                            2147483647], dtype=np.int32), [-1]),
+            "array_b": np.reshape(np.array([0, 1, -1, 127, -128, 128, -129, 255,
+                                            256, -32768, 32767, -32769, 32768, -2147483648, 2147483647, -2147483649, 2147483649, -922337036854775808, 9223372036854775807]), [1, -1]),
+            "array_c": str.encode("nlp data"),
+            "array_d": np.reshape(np.array([[-10, -127], [10, 127]]), [2, -1])
+        })
+    num_readers = 1
+    data_set = ds.MindDataset(
+        NLP_FILE_NAME + "0", None, num_readers, shuffle=False)
+    assert data_set.get_dataset_size() == 16
+    num_iter = 0
+    for x, item in zip(data, data_set.create_dict_iterator()):
+        assert (item["array_a"] == x["array_a"]).all()
+        assert (item["array_b"] == x["array_b"]).all()
+        assert item["array_c"].tobytes() == x["array_c"]
+        assert (item["array_d"] == x["array_d"]).all()
+        assert item["label"] == x["label"]
+        num_iter += 1
+    assert num_iter == 16
+
+
+def test_nlp_compress_data_old_version(add_and_remove_nlp_compress_file):
+    """tutorial for nlp minderdataset."""
+    num_readers = 1
+    data_set = ds.MindDataset(
+        NLP_FILE_NAME + "0", None, num_readers, shuffle=False)
+    old_data_set = ds.MindDataset(
+        OLD_NLP_FILE_NAME + "0", None, num_readers, shuffle=False)
+    assert old_data_set.get_dataset_size() == 16
+    num_iter = 0
+    for x, item in zip(old_data_set.create_dict_iterator(), data_set.create_dict_iterator()):
+        assert (item["array_a"] == x["array_a"]).all()
+        assert (item["array_b"] == x["array_b"]).all()
+        assert (item["array_c"] == x["array_c"]).all()
+        assert (item["array_d"] == x["array_d"]).all()
+        assert item["label"] == x["label"]
+        num_iter += 1
+    assert num_iter == 16
+
+
 def test_cv_minddataset_writer_tutorial():
     """tutorial for cv dataset writer."""
     paths = ["{}{}".format(CV_FILE_NAME, str(x).rjust(1, '0'))
              for x in range(FILES_NUM)]
     for x in paths:
         os.remove("{}".format(x)) if os.path.exists("{}".format(x)) else None
-        os.remove("{}.db".format(x)) if os.path.exists("{}.db".format(x)) else None
+        os.remove("{}.db".format(x)) if os.path.exists(
+            "{}.db".format(x)) else None
     writer = FileWriter(CV_FILE_NAME, FILES_NUM)
     data = get_data(CV_DIR_NAME)
     cv_schema_json = {"file_name": {"type": "string"}, "label": {"type": "int32"},
@@ -128,8 +221,10 @@ def test_cv_minddataset_partition_tutorial(add_and_remove_cv_file):
                                       num_shards=num_shards, shard_id=partition_id)
             num_iter = 0
             for item in data_set.create_dict_iterator():
-                logger.info("-------------- partition : {} ------------------------".format(partition_id))
-                logger.info("-------------- item[label]: {} -----------------------".format(item["label"]))
+                logger.info(
+                    "-------------- partition : {} ------------------------".format(partition_id))
+                logger.info(
+                    "-------------- item[label]: {} -----------------------".format(item["label"]))
                 num_iter += 1
         return num_iter
 
@@ -148,9 +243,12 @@ def test_cv_minddataset_dataset_size(add_and_remove_cv_file):
     data_set = data_set.repeat(repeat_num)
     num_iter = 0
     for item in data_set.create_dict_iterator():
-        logger.info("-------------- get dataset size {} -----------------".format(num_iter))
-        logger.info("-------------- item[label]: {} ---------------------".format(item["label"]))
-        logger.info("-------------- item[data]: {} ----------------------".format(item["data"]))
+        logger.info(
+            "-------------- get dataset size {} -----------------".format(num_iter))
+        logger.info(
+            "-------------- item[label]: {} ---------------------".format(item["label"]))
+        logger.info(
+            "-------------- item[data]: {} ----------------------".format(item["data"]))
         num_iter += 1
     assert num_iter == 20
     data_set = ds.MindDataset(CV_FILE_NAME + "0", columns_list, num_readers,
@@ -164,17 +262,22 @@ def test_cv_minddataset_repeat_reshuffle(add_and_remove_cv_file):
     num_readers = 4
     data_set = ds.MindDataset(CV_FILE_NAME + "0", columns_list, num_readers)
     decode_op = vision.Decode()
-    data_set = data_set.map(input_columns=["data"], operations=decode_op, num_parallel_workers=2)
+    data_set = data_set.map(
+        input_columns=["data"], operations=decode_op, num_parallel_workers=2)
     resize_op = vision.Resize((32, 32), interpolation=Inter.LINEAR)
-    data_set = data_set.map(input_columns="data", operations=resize_op, num_parallel_workers=2)
+    data_set = data_set.map(input_columns="data",
+                            operations=resize_op, num_parallel_workers=2)
     data_set = data_set.batch(2)
     data_set = data_set.repeat(2)
     num_iter = 0
     labels = []
     for item in data_set.create_dict_iterator():
-        logger.info("-------------- get dataset size {} -----------------".format(num_iter))
-        logger.info("-------------- item[label]: {} ---------------------".format(item["label"]))
-        logger.info("-------------- item[data]: {} ----------------------".format(item["data"]))
+        logger.info(
+            "-------------- get dataset size {} -----------------".format(num_iter))
+        logger.info(
+            "-------------- item[label]: {} ---------------------".format(item["label"]))
+        logger.info(
+            "-------------- item[data]: {} ----------------------".format(item["data"]))
         num_iter += 1
         labels.append(item["label"])
     assert num_iter == 10
@@ -190,15 +293,20 @@ def test_cv_minddataset_batch_size_larger_than_records(add_and_remove_cv_file):
     num_readers = 4
     data_set = ds.MindDataset(CV_FILE_NAME + "0", columns_list, num_readers)
     decode_op = vision.Decode()
-    data_set = data_set.map(input_columns=["data"], operations=decode_op, num_parallel_workers=2)
+    data_set = data_set.map(
+        input_columns=["data"], operations=decode_op, num_parallel_workers=2)
     resize_op = vision.Resize((32, 32), interpolation=Inter.LINEAR)
-    data_set = data_set.map(input_columns="data", operations=resize_op, num_parallel_workers=2)
+    data_set = data_set.map(input_columns="data",
+                            operations=resize_op, num_parallel_workers=2)
     data_set = data_set.batch(32, drop_remainder=True)
     num_iter = 0
     for item in data_set.create_dict_iterator():
-        logger.info("-------------- get dataset size {} -----------------".format(num_iter))
-        logger.info("-------------- item[label]: {} ---------------------".format(item["label"]))
-        logger.info("-------------- item[data]: {} ----------------------".format(item["data"]))
+        logger.info(
+            "-------------- get dataset size {} -----------------".format(num_iter))
+        logger.info(
+            "-------------- item[label]: {} ---------------------".format(item["label"]))
+        logger.info(
+            "-------------- item[data]: {} ----------------------".format(item["data"]))
         num_iter += 1
     assert num_iter == 0
 
@@ -207,7 +315,8 @@ def test_cv_minddataset_issue_888(add_and_remove_cv_file):
     """issue 888 test."""
     columns_list = ["data", "label"]
     num_readers = 2
-    data = ds.MindDataset(CV_FILE_NAME + "0", columns_list, num_readers, shuffle=False, num_shards=5, shard_id=1)
+    data = ds.MindDataset(CV_FILE_NAME + "0", columns_list,
+                          num_readers, shuffle=False, num_shards=5, shard_id=1)
     data = data.shuffle(2)
     data = data.repeat(9)
     num_iter = 0
@@ -227,9 +336,12 @@ def test_cv_minddataset_blockreader_tutorial(add_and_remove_cv_file):
     data_set = data_set.repeat(repeat_num)
     num_iter = 0
     for item in data_set.create_dict_iterator():
-        logger.info("-------------- block reader repeat tow {} -----------------".format(num_iter))
-        logger.info("-------------- item[label]: {} ----------------------------".format(item["label"]))
-        logger.info("-------------- item[data]: {} -----------------------------".format(item["data"]))
+        logger.info(
+            "-------------- block reader repeat tow {} -----------------".format(num_iter))
+        logger.info(
+            "-------------- item[label]: {} ----------------------------".format(item["label"]))
+        logger.info(
+            "-------------- item[data]: {} -----------------------------".format(item["data"]))
         num_iter += 1
     assert num_iter == 20
 
@@ -245,10 +357,14 @@ def test_cv_minddataset_blockreader_some_field_not_in_index_tutorial(add_and_rem
     data_set = data_set.repeat(repeat_num)
     num_iter = 0
     for item in data_set.create_dict_iterator():
-        logger.info("-------------- block reader repeat tow {} -----------------".format(num_iter))
-        logger.info("-------------- item[id]: {} ----------------------------".format(item["id"]))
-        logger.info("-------------- item[label]: {} ----------------------------".format(item["label"]))
-        logger.info("-------------- item[data]: {} -----------------------------".format(item["data"]))
+        logger.info(
+            "-------------- block reader repeat tow {} -----------------".format(num_iter))
+        logger.info(
+            "-------------- item[id]: {} ----------------------------".format(item["id"]))
+        logger.info(
+            "-------------- item[label]: {} ----------------------------".format(item["label"]))
+        logger.info(
+            "-------------- item[data]: {} -----------------------------".format(item["data"]))
         num_iter += 1
     assert num_iter == 20
 
@@ -257,15 +373,21 @@ def test_cv_minddataset_reader_file_list(add_and_remove_cv_file):
     """tutorial for cv minderdataset."""
     columns_list = ["data", "file_name", "label"]
     num_readers = 4
-    data_set = ds.MindDataset([CV_FILE_NAME + str(x) for x in range(FILES_NUM)], columns_list, num_readers)
+    data_set = ds.MindDataset([CV_FILE_NAME + str(x)
+                               for x in range(FILES_NUM)], columns_list, num_readers)
     assert data_set.get_dataset_size() == 10
     num_iter = 0
     for item in data_set.create_dict_iterator():
-        logger.info("-------------- cv reader basic: {} ------------------------".format(num_iter))
-        logger.info("-------------- len(item[data]): {} ------------------------".format(len(item["data"])))
-        logger.info("-------------- item[data]: {} -----------------------------".format(item["data"]))
-        logger.info("-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
-        logger.info("-------------- item[label]: {} ----------------------------".format(item["label"]))
+        logger.info(
+            "-------------- cv reader basic: {} ------------------------".format(num_iter))
+        logger.info(
+            "-------------- len(item[data]): {} ------------------------".format(len(item["data"])))
+        logger.info(
+            "-------------- item[data]: {} -----------------------------".format(item["data"]))
+        logger.info(
+            "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
+        logger.info(
+            "-------------- item[label]: {} ----------------------------".format(item["label"]))
         num_iter += 1
     assert num_iter == 10
 
@@ -278,11 +400,16 @@ def test_cv_minddataset_reader_one_partition(add_and_remove_cv_file):
     assert data_set.get_dataset_size() < 10
     num_iter = 0
     for item in data_set.create_dict_iterator():
-        logger.info("-------------- cv reader basic: {} ------------------------".format(num_iter))
-        logger.info("-------------- len(item[data]): {} ------------------------".format(len(item["data"])))
-        logger.info("-------------- item[data]: {} -----------------------------".format(item["data"]))
-        logger.info("-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
-        logger.info("-------------- item[label]: {} ----------------------------".format(item["label"]))
+        logger.info(
+            "-------------- cv reader basic: {} ------------------------".format(num_iter))
+        logger.info(
+            "-------------- len(item[data]): {} ------------------------".format(len(item["data"])))
+        logger.info(
+            "-------------- item[data]: {} -----------------------------".format(item["data"]))
+        logger.info(
+            "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
+        logger.info(
+            "-------------- item[label]: {} ----------------------------".format(item["label"]))
         num_iter += 1
     assert num_iter < 10
 
@@ -325,11 +452,16 @@ def test_cv_minddataset_reader_two_dataset(add_and_remove_cv_file):
     assert data_set.get_dataset_size() == 30
     num_iter = 0
     for item in data_set.create_dict_iterator():
-        logger.info("-------------- cv reader basic: {} ------------------------".format(num_iter))
-        logger.info("-------------- len(item[data]): {} ------------------------".format(len(item["data"])))
-        logger.info("-------------- item[data]: {} -----------------------------".format(item["data"]))
-        logger.info("-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
-        logger.info("-------------- item[label]: {} ----------------------------".format(item["label"]))
+        logger.info(
+            "-------------- cv reader basic: {} ------------------------".format(num_iter))
+        logger.info(
+            "-------------- len(item[data]): {} ------------------------".format(len(item["data"])))
+        logger.info(
+            "-------------- item[data]: {} -----------------------------".format(item["data"]))
+        logger.info(
+            "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
+        logger.info(
+            "-------------- item[label]: {} ----------------------------".format(item["label"]))
         num_iter += 1
     assert num_iter == 30
     if os.path.exists(CV1_FILE_NAME):
@@ -347,7 +479,8 @@ def test_cv_minddataset_reader_two_dataset_partition(add_and_remove_cv_file):
              for x in range(FILES_NUM)]
     for x in paths:
         os.remove("{}".format(x)) if os.path.exists("{}".format(x)) else None
-        os.remove("{}.db".format(x)) if os.path.exists("{}.db".format(x)) else None
+        os.remove("{}.db".format(x)) if os.path.exists(
+            "{}.db".format(x)) else None
     writer = FileWriter(CV1_FILE_NAME, FILES_NUM)
     data = get_data(CV_DIR_NAME)
     cv_schema_json = {"id": {"type": "int32"},
@@ -366,11 +499,16 @@ def test_cv_minddataset_reader_two_dataset_partition(add_and_remove_cv_file):
     assert data_set.get_dataset_size() < 20
     num_iter = 0
     for item in data_set.create_dict_iterator():
-        logger.info("-------------- cv reader basic: {} ------------------------".format(num_iter))
-        logger.info("-------------- len(item[data]): {} ------------------------".format(len(item["data"])))
-        logger.info("-------------- item[data]: {} -----------------------------".format(item["data"]))
-        logger.info("-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
-        logger.info("-------------- item[label]: {} ----------------------------".format(item["label"]))
+        logger.info(
+            "-------------- cv reader basic: {} ------------------------".format(num_iter))
+        logger.info(
+            "-------------- len(item[data]): {} ------------------------".format(len(item["data"])))
+        logger.info(
+            "-------------- item[data]: {} -----------------------------".format(item["data"]))
+        logger.info(
+            "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
+        logger.info(
+            "-------------- item[label]: {} ----------------------------".format(item["label"]))
         num_iter += 1
     assert num_iter < 20
     for x in paths:
@@ -386,11 +524,16 @@ def test_cv_minddataset_reader_basic_tutorial(add_and_remove_cv_file):
     assert data_set.get_dataset_size() == 10
     num_iter = 0
     for item in data_set.create_dict_iterator():
-        logger.info("-------------- cv reader basic: {} ------------------------".format(num_iter))
-        logger.info("-------------- len(item[data]): {} ------------------------".format(len(item["data"])))
-        logger.info("-------------- item[data]: {} -----------------------------".format(item["data"]))
-        logger.info("-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
-        logger.info("-------------- item[label]: {} ----------------------------".format(item["label"]))
+        logger.info(
+            "-------------- cv reader basic: {} ------------------------".format(num_iter))
+        logger.info(
+            "-------------- len(item[data]): {} ------------------------".format(len(item["data"])))
+        logger.info(
+            "-------------- item[data]: {} -----------------------------".format(item["data"]))
+        logger.info(
+            "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
+        logger.info(
+            "-------------- item[label]: {} ----------------------------".format(item["label"]))
         num_iter += 1
     assert num_iter == 10
 
@@ -402,10 +545,14 @@ def test_nlp_minddataset_reader_basic_tutorial(add_and_remove_nlp_file):
     assert data_set.get_dataset_size() == 10
     num_iter = 0
     for item in data_set.create_dict_iterator():
-        logger.info("-------------- cv reader basic: {} ------------------------".format(num_iter))
-        logger.info("-------------- num_iter: {} ------------------------".format(num_iter))
-        logger.info("-------------- item[id]: {} ------------------------".format(item["id"]))
-        logger.info("-------------- item[rating]: {} --------------------".format(item["rating"]))
+        logger.info(
+            "-------------- cv reader basic: {} ------------------------".format(num_iter))
+        logger.info(
+            "-------------- num_iter: {} ------------------------".format(num_iter))
+        logger.info(
+            "-------------- item[id]: {} ------------------------".format(item["id"]))
+        logger.info(
+            "-------------- item[rating]: {} --------------------".format(item["rating"]))
         logger.info("-------------- item[input_ids]: {}, shape: {} -----------------".format(
             item["input_ids"], item["input_ids"].shape))
         logger.info("-------------- item[input_mask]: {}, shape: {} -----------------".format(
@@ -437,7 +584,7 @@ def test_cv_minddataset_reader_basic_tutorial_5_epoch(add_and_remove_cv_file):
 
 def test_cv_minddataset_reader_basic_tutorial_5_epoch_with_batch(add_and_remove_cv_file):
     """tutorial for cv minderdataset."""
-    columns_list = ["data", "file_name", "label"]
+    columns_list = ["data", "label"]
     num_readers = 4
     data_set = ds.MindDataset(CV_FILE_NAME + "0", columns_list, num_readers)
 
@@ -446,10 +593,13 @@ def test_cv_minddataset_reader_basic_tutorial_5_epoch_with_batch(add_and_remove_
 
     # define map operations
     decode_op = vision.Decode()
-    resize_op = vision.Resize((resize_height, resize_width), ds.transforms.vision.Inter.LINEAR)
+    resize_op = vision.Resize(
+        (resize_height, resize_width), ds.transforms.vision.Inter.LINEAR)
 
-    data_set = data_set.map(input_columns=["data"], operations=decode_op, num_parallel_workers=4)
-    data_set = data_set.map(input_columns=["data"], operations=resize_op, num_parallel_workers=4)
+    data_set = data_set.map(
+        input_columns=["data"], operations=decode_op, num_parallel_workers=4)
+    data_set = data_set.map(
+        input_columns=["data"], operations=resize_op, num_parallel_workers=4)
 
     data_set = data_set.batch(2)
     assert data_set.get_dataset_size() == 5
@@ -469,11 +619,16 @@ def test_cv_minddataset_reader_no_columns(add_and_remove_cv_file):
     assert data_set.get_dataset_size() == 10
     num_iter = 0
     for item in data_set.create_dict_iterator():
-        logger.info("-------------- cv reader basic: {} ------------------------".format(num_iter))
-        logger.info("-------------- len(item[data]): {} ------------------------".format(len(item["data"])))
-        logger.info("-------------- item[data]: {} -----------------------------".format(item["data"]))
-        logger.info("-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
-        logger.info("-------------- item[label]: {} ----------------------------".format(item["label"]))
+        logger.info(
+            "-------------- cv reader basic: {} ------------------------".format(num_iter))
+        logger.info(
+            "-------------- len(item[data]): {} ------------------------".format(len(item["data"])))
+        logger.info(
+            "-------------- item[data]: {} -----------------------------".format(item["data"]))
+        logger.info(
+            "-------------- item[file_name]: {} ------------------------".format(item["file_name"]))
+        logger.info(
+            "-------------- item[label]: {} ----------------------------".format(item["label"]))
         num_iter += 1
     assert num_iter == 10
 
@@ -487,11 +642,16 @@ def test_cv_minddataset_reader_repeat_tutorial(add_and_remove_cv_file):
     data_set = data_set.repeat(repeat_num)
     num_iter = 0
     for item in data_set.create_dict_iterator():
-        logger.info("-------------- repeat two test {} ------------------------".format(num_iter))
-        logger.info("-------------- len(item[data]): {} -----------------------".format(len(item["data"])))
-        logger.info("-------------- item[data]: {} ----------------------------".format(item["data"]))
-        logger.info("-------------- item[file_name]: {} -----------------------".format(item["file_name"]))
-        logger.info("-------------- item[label]: {} ---------------------------".format(item["label"]))
+        logger.info(
+            "-------------- repeat two test {} ------------------------".format(num_iter))
+        logger.info(
+            "-------------- len(item[data]): {} -----------------------".format(len(item["data"])))
+        logger.info(
+            "-------------- item[data]: {} ----------------------------".format(item["data"]))
+        logger.info(
+            "-------------- item[file_name]: {} -----------------------".format(item["file_name"]))
+        logger.info(
+            "-------------- item[label]: {} ---------------------------".format(item["label"]))
         num_iter += 1
     assert num_iter == 20
 
@@ -600,7 +760,8 @@ def get_mkv_data(dir_name):
                              "id": index}
                 data_list.append(data_json)
             index += 1
-    logger.info('{} images are missing'.format(len(file_list) - len(data_list)))
+    logger.info('{} images are missing'.format(
+        len(file_list) - len(data_list)))
     return data_list
 
 
@@ -687,6 +848,10 @@ def inputs(vectors, maxlen=50):
 
 def test_write_with_multi_bytes_and_array_and_read_by_MindDataset():
     mindrecord_file_name = "test.mindrecord"
+    if os.path.exists("{}".format(mindrecord_file_name)):
+        os.remove("{}".format(mindrecord_file_name))
+    if os.path.exists("{}.db".format(mindrecord_file_name)):
+        os.remove("{}.db".format(x))
     data = [{"file_name": "001.jpg", "label": 4,
              "image1": bytes("image1 bytes abc", encoding='UTF-8'),
              "image2": bytes("image1 bytes def", encoding='UTF-8'),
@@ -783,7 +948,7 @@ def test_write_with_multi_bytes_and_array_and_read_by_MindDataset():
     data_value_to_list = []
     for item in data:
         new_data = {}
-        new_data['file_name'] = np.asarray(list(bytes(item["file_name"], encoding='utf-8')), dtype=np.uint8)
+        new_data['file_name'] = np.asarray(item["file_name"], dtype='S')
         new_data['label'] = np.asarray(list([item["label"]]), dtype=np.int32)
         new_data['image1'] = np.asarray(list(item["image1"]), dtype=np.uint8)
         new_data['image2'] = np.asarray(list(item["image2"]), dtype=np.uint8)
@@ -808,7 +973,8 @@ def test_write_with_multi_bytes_and_array_and_read_by_MindDataset():
         assert len(item) == 13
         for field in item:
             if isinstance(item[field], np.ndarray):
-                assert (item[field] == data_value_to_list[num_iter][field]).all()
+                assert (item[field] ==
+                        data_value_to_list[num_iter][field]).all()
             else:
                 assert item[field] == data_value_to_list[num_iter][field]
         num_iter += 1
@@ -816,7 +982,8 @@ def test_write_with_multi_bytes_and_array_and_read_by_MindDataset():
 
     num_readers = 2
     data_set = ds.MindDataset(dataset_file=mindrecord_file_name,
-                              columns_list=["source_sos_ids", "source_sos_mask", "target_sos_ids"],
+                              columns_list=["source_sos_ids",
+                                            "source_sos_mask", "target_sos_ids"],
                               num_parallel_workers=num_readers,
                               shuffle=False)
     assert data_set.get_dataset_size() == 6
@@ -833,7 +1000,8 @@ def test_write_with_multi_bytes_and_array_and_read_by_MindDataset():
 
     num_readers = 1
     data_set = ds.MindDataset(dataset_file=mindrecord_file_name,
-                              columns_list=["image2", "source_sos_mask", "image3", "target_sos_ids"],
+                              columns_list=[
+                                  "image2", "source_sos_mask", "image3", "target_sos_ids"],
                               num_parallel_workers=num_readers,
                               shuffle=False)
     assert data_set.get_dataset_size() == 6
@@ -842,7 +1010,8 @@ def test_write_with_multi_bytes_and_array_and_read_by_MindDataset():
         assert len(item) == 4
         for field in item:
             if isinstance(item[field], np.ndarray):
-                assert (item[field] == data_value_to_list[num_iter][field]).all()
+                assert (item[field] ==
+                        data_value_to_list[num_iter][field]).all()
             else:
                 assert item[field] == data_value_to_list[num_iter][field]
         num_iter += 1
@@ -850,7 +1019,8 @@ def test_write_with_multi_bytes_and_array_and_read_by_MindDataset():
 
     num_readers = 3
     data_set = ds.MindDataset(dataset_file=mindrecord_file_name,
-                              columns_list=["target_sos_ids", "image4", "source_sos_ids"],
+                              columns_list=["target_sos_ids",
+                                            "image4", "source_sos_ids"],
                               num_parallel_workers=num_readers,
                               shuffle=False)
     assert data_set.get_dataset_size() == 6
@@ -859,7 +1029,8 @@ def test_write_with_multi_bytes_and_array_and_read_by_MindDataset():
         assert len(item) == 3
         for field in item:
             if isinstance(item[field], np.ndarray):
-                assert (item[field] == data_value_to_list[num_iter][field]).all()
+                assert (item[field] ==
+                        data_value_to_list[num_iter][field]).all()
             else:
                 assert item[field] == data_value_to_list[num_iter][field]
         num_iter += 1
@@ -867,7 +1038,8 @@ def test_write_with_multi_bytes_and_array_and_read_by_MindDataset():
 
     num_readers = 3
     data_set = ds.MindDataset(dataset_file=mindrecord_file_name,
-                              columns_list=["target_sos_ids", "image5", "image4", "image3", "source_sos_ids"],
+                              columns_list=["target_sos_ids", "image5",
+                                            "image4", "image3", "source_sos_ids"],
                               num_parallel_workers=num_readers,
                               shuffle=False)
     assert data_set.get_dataset_size() == 6
@@ -876,7 +1048,8 @@ def test_write_with_multi_bytes_and_array_and_read_by_MindDataset():
         assert len(item) == 5
         for field in item:
             if isinstance(item[field], np.ndarray):
-                assert (item[field] == data_value_to_list[num_iter][field]).all()
+                assert (item[field] ==
+                        data_value_to_list[num_iter][field]).all()
             else:
                 assert item[field] == data_value_to_list[num_iter][field]
         num_iter += 1
@@ -884,7 +1057,8 @@ def test_write_with_multi_bytes_and_array_and_read_by_MindDataset():
 
     num_readers = 1
     data_set = ds.MindDataset(dataset_file=mindrecord_file_name,
-                              columns_list=["target_eos_mask", "image5", "image2", "source_sos_mask", "label"],
+                              columns_list=["target_eos_mask", "image5",
+                                            "image2", "source_sos_mask", "label"],
                               num_parallel_workers=num_readers,
                               shuffle=False)
     assert data_set.get_dataset_size() == 6
@@ -893,7 +1067,8 @@ def test_write_with_multi_bytes_and_array_and_read_by_MindDataset():
         assert len(item) == 5
         for field in item:
             if isinstance(item[field], np.ndarray):
-                assert (item[field] == data_value_to_list[num_iter][field]).all()
+                assert (item[field] ==
+                        data_value_to_list[num_iter][field]).all()
             else:
                 assert item[field] == data_value_to_list[num_iter][field]
         num_iter += 1
@@ -911,7 +1086,8 @@ def test_write_with_multi_bytes_and_array_and_read_by_MindDataset():
         assert len(item) == 11
         for field in item:
             if isinstance(item[field], np.ndarray):
-                assert (item[field] == data_value_to_list[num_iter][field]).all()
+                assert (item[field] ==
+                        data_value_to_list[num_iter][field]).all()
             else:
                 assert item[field] == data_value_to_list[num_iter][field]
         num_iter += 1
@@ -976,7 +1152,7 @@ def test_write_with_multi_bytes_and_MindDataset():
     data_value_to_list = []
     for item in data:
         new_data = {}
-        new_data['file_name'] = np.asarray(list(bytes(item["file_name"], encoding='utf-8')), dtype=np.uint8)
+        new_data['file_name'] = np.asarray(item["file_name"], dtype='S')
         new_data['label'] = np.asarray(list([item["label"]]), dtype=np.int32)
         new_data['image1'] = np.asarray(list(item["image1"]), dtype=np.uint8)
         new_data['image2'] = np.asarray(list(item["image2"]), dtype=np.uint8)
@@ -995,7 +1171,8 @@ def test_write_with_multi_bytes_and_MindDataset():
         assert len(item) == 7
         for field in item:
             if isinstance(item[field], np.ndarray):
-                assert (item[field] == data_value_to_list[num_iter][field]).all()
+                assert (item[field] ==
+                        data_value_to_list[num_iter][field]).all()
             else:
                 assert item[field] == data_value_to_list[num_iter][field]
         num_iter += 1
@@ -1012,7 +1189,8 @@ def test_write_with_multi_bytes_and_MindDataset():
         assert len(item) == 3
         for field in item:
             if isinstance(item[field], np.ndarray):
-                assert (item[field] == data_value_to_list[num_iter][field]).all()
+                assert (item[field] ==
+                        data_value_to_list[num_iter][field]).all()
             else:
                 assert item[field] == data_value_to_list[num_iter][field]
         num_iter += 1
@@ -1029,7 +1207,8 @@ def test_write_with_multi_bytes_and_MindDataset():
         assert len(item) == 2
         for field in item:
             if isinstance(item[field], np.ndarray):
-                assert (item[field] == data_value_to_list[num_iter][field]).all()
+                assert (item[field] ==
+                        data_value_to_list[num_iter][field]).all()
             else:
                 assert item[field] == data_value_to_list[num_iter][field]
         num_iter += 1
@@ -1046,7 +1225,8 @@ def test_write_with_multi_bytes_and_MindDataset():
         assert len(item) == 2
         for field in item:
             if isinstance(item[field], np.ndarray):
-                assert (item[field] == data_value_to_list[num_iter][field]).all()
+                assert (item[field] ==
+                        data_value_to_list[num_iter][field]).all()
             else:
                 assert item[field] == data_value_to_list[num_iter][field]
         num_iter += 1
@@ -1063,7 +1243,8 @@ def test_write_with_multi_bytes_and_MindDataset():
         assert len(item) == 3
         for field in item:
             if isinstance(item[field], np.ndarray):
-                assert (item[field] == data_value_to_list[num_iter][field]).all()
+                assert (item[field] ==
+                        data_value_to_list[num_iter][field]).all()
             else:
                 assert item[field] == data_value_to_list[num_iter][field]
         num_iter += 1
@@ -1071,7 +1252,8 @@ def test_write_with_multi_bytes_and_MindDataset():
 
     num_readers = 2
     data_set = ds.MindDataset(dataset_file=mindrecord_file_name,
-                              columns_list=["image4", "image5", "image2", "image3", "file_name"],
+                              columns_list=["image4", "image5",
+                                            "image2", "image3", "file_name"],
                               num_parallel_workers=num_readers,
                               shuffle=False)
     assert data_set.get_dataset_size() == 6
@@ -1080,7 +1262,8 @@ def test_write_with_multi_bytes_and_MindDataset():
         assert len(item) == 5
         for field in item:
             if isinstance(item[field], np.ndarray):
-                assert (item[field] == data_value_to_list[num_iter][field]).all()
+                assert (item[field] ==
+                        data_value_to_list[num_iter][field]).all()
             else:
                 assert item[field] == data_value_to_list[num_iter][field]
         num_iter += 1
@@ -1178,7 +1361,8 @@ def test_write_with_multi_array_and_MindDataset():
         assert len(item) == 8
         for field in item:
             if isinstance(item[field], np.ndarray):
-                assert (item[field] == data_value_to_list[num_iter][field]).all()
+                assert (item[field] ==
+                        data_value_to_list[num_iter][field]).all()
             else:
                 assert item[field] == data_value_to_list[num_iter][field]
         num_iter += 1
@@ -1197,7 +1381,8 @@ def test_write_with_multi_array_and_MindDataset():
         assert len(item) == 6
         for field in item:
             if isinstance(item[field], np.ndarray):
-                assert (item[field] == data_value_to_list[num_iter][field]).all()
+                assert (item[field] ==
+                        data_value_to_list[num_iter][field]).all()
             else:
                 assert item[field] == data_value_to_list[num_iter][field]
         num_iter += 1
@@ -1216,7 +1401,8 @@ def test_write_with_multi_array_and_MindDataset():
         assert len(item) == 3
         for field in item:
             if isinstance(item[field], np.ndarray):
-                assert (item[field] == data_value_to_list[num_iter][field]).all()
+                assert (item[field] ==
+                        data_value_to_list[num_iter][field]).all()
             else:
                 assert item[field] == data_value_to_list[num_iter][field]
         num_iter += 1
@@ -1235,7 +1421,8 @@ def test_write_with_multi_array_and_MindDataset():
         assert len(item) == 3
         for field in item:
             if isinstance(item[field], np.ndarray):
-                assert (item[field] == data_value_to_list[num_iter][field]).all()
+                assert (item[field] ==
+                        data_value_to_list[num_iter][field]).all()
             else:
                 assert item[field] == data_value_to_list[num_iter][field]
         num_iter += 1
@@ -1252,7 +1439,8 @@ def test_write_with_multi_array_and_MindDataset():
         assert len(item) == 1
         for field in item:
             if isinstance(item[field], np.ndarray):
-                assert (item[field] == data_value_to_list[num_iter][field]).all()
+                assert (item[field] ==
+                        data_value_to_list[num_iter][field]).all()
             else:
                 assert item[field] == data_value_to_list[num_iter][field]
         num_iter += 1
@@ -1272,7 +1460,8 @@ def test_write_with_multi_array_and_MindDataset():
         assert len(item) == 8
         for field in item:
             if isinstance(item[field], np.ndarray):
-                assert (item[field] == data_value_to_list[num_iter][field]).all()
+                assert (item[field] ==
+                        data_value_to_list[num_iter][field]).all()
             else:
                 assert item[field] == data_value_to_list[num_iter][field]
         num_iter += 1

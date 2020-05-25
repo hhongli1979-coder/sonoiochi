@@ -24,22 +24,22 @@ from .array_ops import (Argmax, Argmin, Cast, Concat, Pack, Unpack,
                         Fill, GatherNd, GatherV2, InvertPermutation,
                         IsInstance, IsSubClass, ArgMaxWithValue, OnesLike, ZerosLike,
                         Rank, Reshape, ResizeNearestNeighbor, ArgMinWithValue,
-                        SameTypeShape, ScatterMax,
+                        SameTypeShape, ScatterMax, ScatterUpdate,
                         ScalarToArray, ScalarToTensor, ScatterNd, ScatterNdUpdate, Select,
                         Shape, Size, Slice, Split,
                         Squeeze, StridedSlice, Tile,
-                        Transpose, TruncatedNormal, TupleToArray,
+                        Transpose, TruncatedNormal, TupleToArray, UnsortedSegmentMin,
                         UnsortedSegmentSum, SpaceToDepth, DepthToSpace, SpaceToBatch, BatchToSpace)
 from .comm_ops import (AllGather, AllReduce, _AlltoAll, ReduceScatter, Broadcast,
                        _MirrorOperator, ReduceOp, _VirtualDataset,
                        _VirtualDiv, _GetTensorSlice)
-from .debug_ops import (ImageSummary, InsertGradientOf, ScalarSummary,
+from .debug_ops import (ImageSummary, InsertGradientOf, HookBackward, ScalarSummary,
                         TensorSummary, HistogramSummary, Print)
 from .control_ops import ControlDepend, GeSwitch, Merge
 from .inner_ops import ScalarCast
 from .math_ops import (Abs, ACos, AddN, AssignAdd, AssignSub, Atan2, BatchMatMul,
                        ReduceMax, ReduceMin, ReduceMean, ReduceSum, ReduceAll, ReduceProd, CumProd,
-                       Cos, Div, Equal, EqualCount, Exp, Erf, Floor, FloorDiv, FloorMod, Acosh,
+                       Cos, Div, Equal, EqualCount, Exp, Erf, Erfc, Floor, FloorDiv, FloorMod, Acosh,
                        Greater, GreaterEqual, Less, LessEqual, Log, Log1p, LogicalAnd,
                        LogicalNot, LogicalOr, MatMul, Maximum,
                        Minimum, Mul, Neg, NMSWithMask, NotEqual,
@@ -47,7 +47,7 @@ from .math_ops import (Abs, ACos, AddN, AssignAdd, AssignSub, Atan2, BatchMatMul
                        NPUGetFloatStatus, Pow, RealDiv, IsNan, IsInf, IsFinite, FloatStatus,
                        Reciprocal, CumSum,
                        Sin, Sqrt, Rsqrt,
-                       Square, Sub, TensorAdd, Sign, Round)
+                       Square, Sub, TensorAdd, Sign, Round, SquareSumAll)
 from .random_ops import (RandomChoiceWithMask)
 from .nn_ops import (LSTM, SGD, Adam, ApplyMomentum, BatchNorm,
                      BiasAdd, Conv2D,
@@ -96,6 +96,7 @@ __all__ = [
     'MaxPool',
     'TopK',
     'Adam',
+    'Softplus',
     'Softmax',
     'LogSoftmax',
     'SoftmaxCrossEntropyWithLogits',
@@ -141,6 +142,7 @@ __all__ = [
     'ReLUV2',
     'Elu',
     'Erf',
+    'Erfc',
     'Sigmoid',
     'HSwish',
     'HSigmoid',
@@ -153,6 +155,7 @@ __all__ = [
     'HistogramSummary',
     "Print",
     'InsertGradientOf',
+    'HookBackward',
     'InvertPermutation',
     'Shape',
     'DropoutDoMask',
@@ -192,6 +195,7 @@ __all__ = [
     'Pad',
     'MirrorPad',
     'GatherNd',
+    'ScatterUpdate',
     'ScatterNdUpdate',
     'Floor',
     'NMSWithMask',
@@ -210,6 +214,7 @@ __all__ = [
     'Size',
     'DepthwiseConv2dNative',
     'UnsortedSegmentSum',
+    'UnsortedSegmentMin',
     "AllGather",
     "AllReduce",
     "ReduceScatter",
@@ -251,7 +256,8 @@ __all__ = [
     "BatchToSpace",
     "Atan2",
     "ApplyRMSProp",
-    "ApplyCenteredRMSProp"
+    "ApplyCenteredRMSProp",
+    "SquareSumAll"
 ]
 
 __all__.extend(_quant_ops.__all__)

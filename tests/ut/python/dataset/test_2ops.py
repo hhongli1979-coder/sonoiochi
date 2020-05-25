@@ -12,9 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+from util import save_and_check
+
 import mindspore.dataset as ds
 from mindspore import log as logger
-from util import save_and_check
 
 DATA_DIR = ["../data/dataset/testTFTestAllTypes/test.data"]
 SCHEMA_DIR = "../data/dataset/testTFTestAllTypes/datasetSchema.json"
@@ -46,7 +47,7 @@ def test_2ops_repeat_shuffle():
     save_and_check(data1, parameters, filename, generate_golden=GENERATE_GOLDEN)
 
 
-def skip_test_2ops_shuffle_repeat():
+def test_2ops_shuffle_repeat():
     """
     Test Shuffle then Repeat
     """
@@ -158,7 +159,7 @@ def test_2ops_shuffle_batch():
 
 if __name__ == '__main__':
     test_2ops_repeat_shuffle()
-    # test_2ops_shuffle_repeat()
+    test_2ops_shuffle_repeat()
     test_2ops_repeat_batch()
     test_2ops_batch_repeat()
     test_2ops_batch_shuffle()
