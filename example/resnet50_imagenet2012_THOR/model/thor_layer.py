@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """thor_layer"""
+import numpy as np
+
 import mindspore as ms
 import mindspore.common.dtype as mstype
 from mindspore._checkparam import check_bool, twice, check_int_positive
@@ -32,7 +34,6 @@ from cus_ops.cus_matmul_cube import CusMatMulCube
 from cus_ops.cus_matrix_combine import CusMatrixCombine
 from cus_ops.cus_transpose02314 import CusTranspose02314
 
-import numpy as np
 C0 = 16
 
 
