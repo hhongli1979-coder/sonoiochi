@@ -30,8 +30,6 @@ from ..cell import Cell
 from .activation import get_activation
 from ..._checkparam import Validator as validator
 from mindspore.ops.operations import rops as RO
-from mindspore.nn.composite_ops import LayerNormXGrad, LayerNormBetaGamma
-import mindspore.nn.composite_ops as composite_ops
 
 __all__ = ['Dropout', 'Flatten', 'Dense', 'ClipByNorm', 'Norm', 'OneHot', 'Pad', 'Unfold']
 

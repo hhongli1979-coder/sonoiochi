@@ -479,7 +479,7 @@ void FuseComposite(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
       auto fg_flag = origin_fg->get_flag(FUNC_GRAPH_FLAG_COMPOSITE);
       if (fg_flag != nullptr) {
         auto fg_name = GetValue<std::string>(fg_flag);
-        if (fg_name == "BNTrainingUpdateSum" || fg_name == "ApplyMomentum") {
+        if (fg_name == "BNTrainingUpdateSum" || fg_name == "ApplyMomentum" || fg_name == "LayerNormForward") {
           // TODO(GongChen): fix this due to format inconsistency.
           continue;
         }
