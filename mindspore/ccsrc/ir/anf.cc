@@ -143,8 +143,16 @@ std::string CNode::fullname_with_scope() {
     } else {
       auto func_graph = input_value->cast<FuncGraphPtr>();
       MS_EXCEPTION_IF_NULL(func_graph);
-      fullname_with_scope_ =
+      auto fg_flag = func_graph->get_flag(FUNC_GRAPH_FLAG_COMPOSITE);
+      if (fg_flag != nullptr) {
+        auto fg_name = GetValue<std::string>(fg_flag);
+        fullname_with_scope_ =
+        scope()->name() + "/" + "Composite_" + fg_name +  "-op" + id_generator::get_id(shared_from_base<CNode>());
+      } else {
+        fullname_with_scope_ =
         scope()->name() + "/" + func_graph->ToString() + "-op" + id_generator::get_id(shared_from_base<CNode>());
+      }
+      
     }
   }
 
