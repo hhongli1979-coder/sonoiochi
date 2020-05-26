@@ -42,7 +42,7 @@ context.set_context(device_id=device_id)
 if __name__ == '__main__':
 
     net = resnet50(class_num=config.class_num)
-    if not config.use_label_smooth:
+    if not config.label_smooth:
         config.label_smooth_factor = 0.0
     loss = CrossEntropy(smooth_factor=config.label_smooth_factor, num_classes=config.class_num)
 
