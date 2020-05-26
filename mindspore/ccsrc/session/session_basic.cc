@@ -503,11 +503,9 @@ KernelGraphPtr SessionBasic::ConstructKernelGraph(const AnfNodePtrList &lst, con
   }
   // add a make_tuple at the end of graph as output
   graph->set_output(ConstructOutput(outputs, graph));
-  MS_EXCEPTION_IF_NULL(context_);
-  FuncGraphManagerPtr manager = context_->manager();
+  FuncGraphManagerPtr manager = MakeManager({graph});
   if (manager) {
     manager->AddFuncGraph(graph);
-    graph->set_manager(manager);
   }
   graph->SetExecOrderByDefault();
   opt::BackendCommonOptimization(graph);
@@ -684,11 +682,9 @@ void SessionBasic::CreateOutputNode(const CNodePtr &cnode, const std::shared_ptr
   auto g_output = graph->NewCNode(make_tuple_inputs);
   graph->set_output(g_output);
   // set graph manager,which now is only used to get valuenodes and hardware optimizing
-  MS_EXCEPTION_IF_NULL(context_);
-  FuncGraphManagerPtr manager = context_->manager();
+  FuncGraphManagerPtr manager = MakeManager({graph});
   if (manager != nullptr) {
     manager->AddFuncGraph(graph);
-    graph->set_manager(manager);
   }
   MS_LOG(INFO) << "Finish!";
 }
