@@ -16,7 +16,6 @@
 """_BatchNormFold op"""
 
 from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
-import te.lang.cce
 from te import tvm
 from topi import generic
 from topi.cce import util

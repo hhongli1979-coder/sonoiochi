@@ -28,11 +28,11 @@ from mindspore.nn.layer.activation import get_activation
 import mindspore.context as context
 
 # import custom TBE op register
-from mindspore.ops._op_impl.custom_op import batchnorm_fold, batchnorm_fold_grad
-from mindspore.ops._op_impl.custom_op import batchnorm_fold2, batchnorm_fold2_grad
-from mindspore.ops._op_impl.custom_op import correction_mul, correction_mul_grad
-from mindspore.ops._op_impl.custom_op import fake_quant_with_min_max_var_ema, fake_quant_with_min_max_var_ema_grad
-from mindspore.ops._op_impl.custom_op import fake_quant_with_min_max_update
+from mindspore.ops._op_impl._custom_op import batchnorm_fold, batchnorm_fold_grad
+from mindspore.ops._op_impl._custom_op import batchnorm_fold2, batchnorm_fold2_grad
+from mindspore.ops._op_impl._custom_op import correction_mul, correction_mul_grad
+from mindspore.ops._op_impl._custom_op import fake_quant_with_min_max, fake_quant_with_min_max_grad
+from mindspore.ops._op_impl._custom_op import fake_quant_with_min_max_update
 
 
 __all__ = [
