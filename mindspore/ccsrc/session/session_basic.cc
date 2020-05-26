@@ -506,7 +506,7 @@ KernelGraphPtr SessionBasic::ConstructKernelGraph(const AnfNodePtrList &lst, con
   MS_EXCEPTION_IF_NULL(context_);
   FuncGraphManagerPtr manager = context_->manager();
   if (manager) {
-    manager->AddFuncGraph(graph, true);
+    manager->AddFuncGraph(graph);
     graph->set_manager(manager);
   }
   graph->SetExecOrderByDefault();

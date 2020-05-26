@@ -233,7 +233,10 @@ FuncGraphPtr GraphOptimizer::Optimize(const FuncGraphPtr &func_graph, bool run_o
     }
   }
 
-  manager->KeepRoots();
+  std::vector<FuncGraphPtr> func_graphs;
+  func_graphs.push_back(func_graph);
+  manager->KeepRoots(func_graphs);
+  (void)TopoSort(func_graph->get_return());
   return func_graph;
 }
 }  // namespace opt
