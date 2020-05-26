@@ -13,9 +13,10 @@
 # limitations under the License.
 # ============================================================================
 """thor_ops"""
-import mindspore as ms
 from mindspore.ops import prim_attr_register, PrimitiveWithInfer
 from mindspore.ops.composite import multitype_ops as C
+
+import mindspore as ms
 
 __all__ = ["CusBatchMatMul",
            "CusCholeskyTrsm",
