@@ -809,6 +809,10 @@ void AscendSession::CopyOutputOfIf(GraphId false_graph_id) {
       graph_order_type.push_back(COMMON_GRAPH);
       fake_output_graph->set_output(CreateFakeOutput(fake_output_graph->graph_id(), final_graph->output()));
       final_graph->set_output(fake_output_graph->output());
+      auto mng = MakeManager({fake_output_graph});
+      if (mng) {
+        mng->AddFuncGraph(fake_output_graph, true);
+      }
       InsertMultipleAssignToGraph(true_last_id, true_last->output(), final_graph->output());
       InsertMultipleAssignToGraph(false_graph_id, false_last->output(), final_graph->output());
       // insert stream active for loop sink
