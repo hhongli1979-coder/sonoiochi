@@ -329,7 +329,8 @@ class Model:
                                                                         is_train=True,
                                                                         phase='train',
                                                                         dataset=train_dataset,
-                                                                        dataset_sink_mode=True)
+                                                                        dataset_sink_mode=True,
+                                                                        iter_first_order=None)
             self._train_network = train_network
             for inputs in train_dataset_helper:
                 self._train_network.compile(*inputs)
@@ -345,7 +346,8 @@ class Model:
                                                                        is_train=False,
                                                                        phase='eval',
                                                                        dataset=valid_dataset,
-                                                                       dataset_sink_mode=True)
+                                                                       dataset_sink_mode=True,
+                                                                       iter_first_order=None)
             self._eval_network = eval_network
             for inputs in valid_dataset_helper:
                 self._eval_network.compile(*inputs)
@@ -480,7 +482,8 @@ class Model:
                                                   is_train=True,
                                                   phase='train',
                                                   dataset=train_dataset,
-                                                  dataset_sink_mode=False)
+                                                  dataset_sink_mode=False,
+                                                  iter_first_order=None)
         cb_params.cur_step_num = 0
         run_context = RunContext(cb_params)
         list_callback.begin(run_context)
@@ -592,7 +595,8 @@ class Model:
                                                              is_train=False,
                                                              phase='eval',
                                                              dataset=valid_dataset,
-                                                             dataset_sink_mode=True)
+                                                             dataset_sink_mode=True,
+                                                             iter_first_order=None)
         self._eval_network = eval_network
         cb_params.eval_network = self._eval_network
         list_callback.begin(run_context)
@@ -632,7 +636,8 @@ class Model:
                                                   is_train=False,
                                                   phase='eval',
                                                   dataset=valid_dataset,
-                                                  dataset_sink_mode=False)
+                                                  dataset_sink_mode=False,
+                                                  iter_first_order=None)
         for next_element in dataset_helper:
             cb_params.cur_step_num += 1
             list_callback.step_begin(run_context)
