@@ -47,7 +47,7 @@ class AscendMemoryPool : public DynamicMemPoolBestFit {
 
  protected:
   // The real size by memory alloc aligned.
-  size_t AlignMemorySize(size_t size) const override;
+  size_t AlignMemorySize(size_t size, bool communication = false) const override;
   // Get the minimum memory unit size using for dynamic extend.
   size_t mem_alloc_unit_size() const override;
 

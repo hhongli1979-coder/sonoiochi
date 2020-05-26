@@ -44,7 +44,11 @@ bool AscendMemoryPool::FreeDeviceMem(const DeviceMemPtr &addr) {
   return true;
 }
 
-size_t AscendMemoryPool::AlignMemorySize(size_t size) const {
+size_t AscendMemoryPool::AlignMemorySize(size_t size, bool communication) const {
+  if (communication) {
+    return (size + DYNAMIC_MEM_ALIGN_SIZE - 1) / DYNAMIC_MEM_ALIGN_SIZE * DYNAMIC_MEM_ALIGN_SIZE +
+           2 * DYNAMIC_MEM_ALIGN_SIZE;
+  }
   if (size == 0) {
     return DYNAMIC_MEM_ALIGN_SIZE;
   }

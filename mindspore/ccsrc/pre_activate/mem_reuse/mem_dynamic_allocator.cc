@@ -26,8 +26,8 @@ DynamicMemPoolBestFit::~DynamicMemPoolBestFit() {
   global_idle_mem_buf_map_.clear();
 }
 
-DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size) {
-  size_t align_size = AlignMemorySize(size);
+DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool communication) {
+  size_t align_size = AlignMemorySize(size, communication);
   // Find the idle memory buf by tensor size, if not find, then add new memory block and memory buf.
   DeviceMemPtr device_addr = FindIdleMemBuf(align_size);
   if (!device_addr) {
@@ -69,7 +69,7 @@ std::vector<DeviceMemPtr> DynamicMemPoolBestFit::AllocContinuousTensorMem(size_t
   return device_addr_list;
 }
 
-size_t DynamicMemPoolBestFit::AlignMemorySize(size_t size) const {
+size_t DynamicMemPoolBestFit::AlignMemorySize(size_t size, bool) const {
   if (size == 0) {
     return DYNAMIC_MEM_ALIGN_SIZE;
   }

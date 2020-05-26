@@ -78,7 +78,7 @@ class DynamicMemPoolBestFit {
   DynamicMemPoolBestFit() = default;
   virtual ~DynamicMemPoolBestFit();
   // The main program entry of memory alloc.
-  DeviceMemPtr AllocTensorMem(size_t size);
+  DeviceMemPtr AllocTensorMem(size_t size, bool communication = false);
   // The main program entry of continuous memory alloc.
   std::vector<DeviceMemPtr> AllocContinuousTensorMem(size_t total_size, std::vector<size_t> size_list);
   // The main program entry of memory free.
@@ -101,7 +101,8 @@ class DynamicMemPoolBestFit {
 
  protected:
   // The real size by memory alloc aligned.
-  virtual size_t AlignMemorySize(size_t size) const;
+  virtual size_t AlignMemorySize(size_t size, bool communication = false) const;
+
   // Get the minimum memory unit size using for dynamic extend.
   virtual size_t mem_alloc_unit_size() const { return DYNAMIC_MEM_ALLOC_UNIT_SIZE; }
 
