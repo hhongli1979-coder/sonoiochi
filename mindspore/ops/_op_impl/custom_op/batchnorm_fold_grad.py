@@ -21,7 +21,7 @@ from te import tvm
 from topi import generic
 from topi.cce import util
 
-batch_norm_op_info = TBERegOp("_BatchNormFoldGrad") \
+batch_norm_op_info = TBERegOp("BatchNormFoldGradD") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
     .binfile_name("batchnorm_fold_grad.so") \

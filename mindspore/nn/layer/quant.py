@@ -173,7 +173,7 @@ class FakeQuantWithMinMaxD(Cell):
                                                     symmetric=self.symmetric,
                                                     narrow_range=self.narrow_range,
                                                     training=training)
-            self.ema_update = P.FakeQuantWithMinMaxUpdate4D(num_bits=self.num_bits,
+            self.ema_update = P.FakeQuantWithMinMaxUpdate(num_bits=self.num_bits,
                                                             ema=self.ema,
                                                             ema_decay=self.ema_decay,
                                                             quant_delay=self.quant_delay,

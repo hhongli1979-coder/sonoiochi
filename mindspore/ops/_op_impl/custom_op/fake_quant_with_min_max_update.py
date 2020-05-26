@@ -22,37 +22,8 @@ from topi import generic
 from topi.cce import util
 from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 
-fake_quant_update4d_op_info = TBERegOp("_FakeQuantWithMinMaxUpdate4D") \
-    .fusion_type("OPAQUE") \
-    .async_flag(False) \
-    .binfile_name("fake_quant_with_min_max_update4d.so") \
-    .compute_cost(10) \
-    .kernel_name("fake_quant_with_min_max_update") \
-    .partial_flag(True) \
-    .attr("ema", "optional", "bool", "all") \
-    .attr("ema_decay", "optional", "float", "all") \
-    .attr("symmetric", "optional", "bool", "all") \
-    .attr("narrow_range", "optional", "bool", "all") \
-    .attr("training", "optional", "bool", "all") \
-    .attr("num_bits", "optional", "int", "all") \
-    .attr("quant_delay", "optional", "int", "all") \
-    .input(0, "x", None, "required", None) \
-    .input(1, "min", None, "required", None) \
-    .input(2, "max", None, "required", None) \
-    .output(0, "min_up", True, "required", "all") \
-    .output(1, "max_up", True, "required", "all") \
-    .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default,
-                  DataType.F32_Default) \
-    .get_op_info()
 
-
-@op_info_register(fake_quant_update4d_op_info)
-def _fake_quant_update4d_tbe():
-    """_FakeQuantWithMinMaxUpdate4D TBE register"""
-    return
-
-
-fake_quant_update5d_op_info = TBERegOp("_FakeQuantWithMinMaxUpdate5D") \
+fake_quant_update5d_op_info = TBERegOp("FakeQuantWithMinMaxUpdate") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
     .binfile_name("fake_quant_with_min_max_update5d.so") \

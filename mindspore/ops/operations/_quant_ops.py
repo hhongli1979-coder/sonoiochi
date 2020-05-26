@@ -33,8 +33,7 @@ __all__ = ["FakeQuantWithMinMax",
            "BatchNormFoldD",
            "BNTrainingReduce",
            "BatchNormFold2_D",
-           "FakeQuantWithMinMaxUpdate4D",
-           "FakeQuantWithMinMaxUpdate5D",
+           "FakeQuantWithMinMaxUpdate",
            ]
 
 
@@ -733,71 +732,7 @@ class BatchNormFold2GradReduce(PrimitiveWithInfer):
         return dout_type, dout_type
 
 
-class FakeQuantWithMinMaxUpdate4D(PrimitiveWithInfer):
-    r"""
-    Simulate the quantize and dequantize operations in training time.
-
-    Args:
-        num_bits (int) : Number bits for aware quantilization. Default: 8.
-        ema (bool): Use EMA algorithm update value min and max. Default: False.
-        ema_decay (int) : EMA algorithm decay parameter. Default: 0.999.
-        quant_delay (int): Quantilization delay parameter. Before delay step in training time not update
-            simulate aware quantize funcion. After delay step in training time begin simulate the aware
-            quantize funcion. Default: 0.
-        symmetric (bool): Quantization algorithm use symmetric or not. Default: False.
-        narrow_range (bool): Quantization algorithm use narrow range or not. Default: False.
-        training (bool): Training the network or not. Default: True.
-
-    Inputs:
-        - **x** (Tensor) : float32 Tensor representing the shape of the output tensor.
-        - **min** (Tensor) : Value of the min range of the input data x.
-        - **max** (Tensor) : Value of the max range of the input data x.
-
-    Outputs:
-        - Tensor: Simulate quantize tensor of x.
-
-    Examples:
-        >>> input_tensor = Tensor(np.random.rand(3, 16, 5, 5), mstype.float32)
-        >>> min_tensor = Tensor(np.array([-6]), mstype.float32)
-        >>> max_tensor = Tensor(np.array([6]), mstype.float32)
-        >>> output_tensor = P.FakeQuantWithMinMax(num_bits=8)(input_tensor, min_tensor, max_tensor)
-    """
-    support_quant_bit = [4, 7, 8]
-
-    @prim_attr_register
-    def __init__(self, num_bits=8, ema=False, ema_decay=0.999, quant_delay=0, symmetric=False, narrow_range=False,
-                 training=True):
-        """init FakeQuantWithMinMax OP"""
-        if num_bits not in self.support_quant_bit:
-            raise ValueError(f"For '{self.name}' attr \'num_bits\' is not support.")
-        if ema and not ema_decay:
-            raise ValueError(f"For '{self.name}' attr \'ema\' and \'ema_decay\' should set together.")
-
-        self.ema = validator.check_value_type('ema', ema, (bool,), self.name)
-        self.symmetric = validator.check_value_type('symmetric', symmetric, (bool,), self.name)
-        self.narrow_range = validator.check_value_type('narrow_range', narrow_range, (bool,), self.name)
-        self.training = validator.check_value_type('training', training, (bool,), self.name)
-        self.ema_decay = validator.check_number_range('ema_decay', ema_decay, 0, 1, Rel.INC_BOTH, self.name)
-        self.num_bits = validator.check_integer('num_bits', num_bits, 0, Rel.GT, self.name)
-        self.quant_delay = validator.check_value_type('quant_delay', quant_delay, (int,), self.name)
-        self.init_prim_io_names(inputs=['x', 'min', 'max'],
-                                outputs=['min_up', 'max_up'])
-
-    def infer_shape(self, x_shape, min_shape, max_shape):
-        validator.check_integer("x rank", len(x_shape), 1, Rel.GT, self.name)
-        validator.check("min shape", min_shape, "max shape", max_shape, Rel.EQ, self.name)
-        validator.check_integer("min rank", len(min_shape), 1, Rel.EQ, self.name)
-        return min_shape, max_shape
-
-    def infer_dtype(self, x_type, min_type, max_type):
-        valid_types = (mstype.float16, mstype.float32)
-        validator.check_tensor_type_same({"x": x_type}, valid_types, self.name)
-        validator.check_tensor_type_same({"min": min_type}, valid_types, self.name)
-        validator.check_tensor_type_same({"max": max_type}, valid_types, self.name)
-        return min_type, max_type
-
-
-class FakeQuantWithMinMaxUpdate5D(PrimitiveWithInfer):
+class FakeQuantWithMinMaxUpdate(PrimitiveWithInfer):
     r"""
     Simulate the quantize and dequantize operations in training time.
 
