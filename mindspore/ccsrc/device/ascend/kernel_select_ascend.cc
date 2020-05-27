@@ -742,7 +742,10 @@ void SelectCompositeKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &
   // update graph input format use inner ops.
   // TODO(WangChengke): maybe we need a iteration to do this.
   auto mng = func_graph->manager();
-  MS_EXCEPTION_IF_NULL(mng);
+  if (mng == nullptr) {
+    mng = Manage(func_graph, false);
+    func_graph->set_manager(mng);
+  }
   auto &node_users = mng->node_users();
 
   for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(kernel_node); ++i) {

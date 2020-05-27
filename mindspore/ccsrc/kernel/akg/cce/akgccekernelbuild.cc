@@ -37,6 +37,11 @@ bool AkgCceKernelParallelBuild(const std::vector<AnfNodePtr>& anf_nodes) {
     MS_EXCEPTION_IF_NULL(cnode);
     if (AnfAlgo::IsCompositeKernel(cnode)) {
       auto func_graph = AnfAlgo::GetCNodeFuncGraphPtr(cnode);
+      auto mng = func_graph->manager();
+      if (mng == nullptr) {
+        mng = Manage(func_graph, false);
+        func_graph->set_manager(mng);
+      }
       MS_EXCEPTION_IF_NULL(func_graph);
       std::vector<AnfNodePtr> node_list;
       std::vector<AnfNodePtr> input_list;

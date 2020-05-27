@@ -77,7 +77,7 @@ std::vector<AnfNodePtr> FindFuseCNodes(const CNodePtr& cnode) {
 void FuseBasic(const std::shared_ptr<session::KernelGraph>& kernel_graph, 
                                 const std::vector<AnfNodePtr>& todos, 
                                 std::unordered_set<AnfNodePtr>& fused_ops) {
-    for (auto iter = todos.cbegin(); iter != todos.cend(); ++iter) {
+  for (auto iter = todos.cbegin(); iter != todos.cend(); ++iter) {
     auto node = (*iter)->cast<CNodePtr>();
     if (node == nullptr) {
       continue;
@@ -117,8 +117,8 @@ void FuseBasic(const std::shared_ptr<session::KernelGraph>& kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto mng = kernel_graph->manager();
   if (mng == nullptr) {
-    MS_LOG(ERROR) << "Graph has not mng: " << kernel_graph->ToString();
-    return;
+    mng = Manage(kernel_graph, false);
+    kernel_graph->set_manager(mng);
   }
   std::unordered_set<AnfNodePtr> fused_ops;
   auto todos = TopoSort(kernel_graph->get_return());
