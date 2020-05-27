@@ -234,6 +234,13 @@ const PrimitivePtr kPrimFakeQuantPerChannel = std::make_shared<Primitive>("FakeQ
 const PrimitivePtr kPrimApplyRMSProp = std::make_shared<Primitive>("ApplyRMSProp");
 
 // Other miscellaneous
+const PrimitivePtr kPrimSetParams = std::make_shared<Primitive>("set_params");
+const PrimitivePtr kPrimGetParams = std::make_shared<Primitive>("get_params");
+const PrimitivePtr kPrimCellGetAttr = std::make_shared<Primitive>("cell_getattr");
+const PrimitivePtr kPrimCellSetAttr = std::make_shared<Primitive>("cell_setattr");
+const PrimitivePtr kPrimParamDictGetItem = std::make_shared<Primitive>("param_dict_get_item");
+const PrimitivePtr kPrimParamDictMerge = std::make_shared<Primitive>("param_dict_merge");
+const PrimitivePtr kPrimMakeParamDict = std::make_shared<Primitive>("make_param_dict");
 const PrimitivePtr kPrimIdentity = std::make_shared<Primitive>("identity");
 const PrimitivePtr kPrimPartial = std::make_shared<Primitive>("Partial");
 const PrimitivePtr kPrimJ = std::make_shared<Primitive>("J");
@@ -243,7 +250,6 @@ const PrimitivePtr kPrimEnvAdd = std::make_shared<Primitive>("env_add");
 const PrimitivePtr kPrimMakeRefKey = std::make_shared<Primitive>("MakeRefKey");
 const PrimitivePtr kPrimGetRefKey = std::make_shared<Primitive>("get_ref_key");
 const PrimitivePtr kPrimGetRefValue = std::make_shared<Primitive>("get_ref_value");
-const PrimitivePtr kPrimGetRefOrigin = std::make_shared<Primitive>("get_ref_origin");
 const PrimitivePtr kPrimInsertGradientOf = std::make_shared<Primitive>("InsertGradientOf");
 const PrimitivePtr kPrimHookBackward = std::make_shared<Primitive>("HookBackward");
 const PrimitivePtr kPrimPrintShapeType = std::make_shared<Primitive>("PrintShapeType");

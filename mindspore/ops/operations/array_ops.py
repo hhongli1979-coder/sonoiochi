@@ -305,7 +305,7 @@ class IsInstance(PrimitiveWithInfer):
     Check whether an object is an instance of a target type.
 
     Inputs:
-        - **inst** (Any Object) - The instance to be check. Only constant value is allowed.
+        - **inst** (Any Object) - The instance to be check.
         - **type_** (mindspore.dtype) - The target type. Only constant value is allowed.
 
     Outputs:
@@ -326,7 +326,6 @@ class IsInstance(PrimitiveWithInfer):
 
         validator.check_const_input("inst", inst['value'], self.name)
         validator.check_value_type("type_", type_v, [mstype.Type], self.name)
-
         value = mstype.issubclass_(sub_type_t, type_v)
 
         out = {'shape': (),

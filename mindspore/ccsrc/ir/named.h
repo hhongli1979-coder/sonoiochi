@@ -35,7 +35,12 @@ class Named : public Value {
   MS_DECLARE_PARENT(Named, Value);
 
   const std::string &name() const { return name_; }
-  virtual bool operator==(const Named &other) const { return name_ == other.name(); }
+  virtual bool operator==(const Named &other) const {
+    if (hash_id_ != other.hash_id_) {
+      return false;
+    }
+    return name_ == other.name();
+  }
   bool operator==(const Value &other) const override;
   Named &operator=(const Named &other) {
     if (&other != this) {
@@ -61,6 +66,21 @@ class Named : public Value {
   std::size_t hash_id_;
 };
 using NamedPtr = std::shared_ptr<Named>;
+
+struct NamedHasher {
+  std::size_t operator()(NamedPtr const &name) const {
+    std::size_t hash = name->Hash();
+    return hash;
+  }
+};
+
+struct NamedEqual {
+  bool operator()(NamedPtr const &t1, NamedPtr const &t2) const {
+    MS_EXCEPTION_IF_NULL(t1);
+    MS_EXCEPTION_IF_NULL(t2);
+    return *t1 == *t2;
+  }
+};
 
 class None : public Named {
  public:

@@ -200,6 +200,16 @@ bool RefKey::operator==(const Value &other) const {
 }
 bool RefKey::operator==(const RefKey &other) const { return tag_ == other.tag_; }
 
+bool Ref::operator==(const Value &other) const {
+  if (other.isa<Ref>()) {
+    auto other_ = static_cast<const Ref &>(other);
+    return *this == other_;
+  } else {
+    return false;
+  }
+}
+bool Ref::operator==(const Ref &other) const { return tag_ == other.tag_; }
+
 bool AnyValue::operator==(const Value &other) const {
   if (other.isa<AnyValue>()) {
     return true;

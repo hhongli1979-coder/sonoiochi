@@ -34,7 +34,8 @@
 #include "./common.h"
 #include "pipeline/resource.h"
 #include "pipeline/parse/resolve.h"
-#include "ir/tensor.h"
+#include "ir/tensor_py.h"
+#include "pipeline/parse/method_map.h"
 #include "utils/convert_utils.h"
 #include "utils/context/ms_context.h"
 #include "pipeline/parse/data_converter.h"
@@ -67,6 +68,7 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimShape, {InferImplShape, true}},
     {prim::kPrimPack, {InferImplPack, true}},
     // Structure
+    {prim::kPrimMakeParamDict, {InferImplMakeParamDict, true}},
     {prim::kPrimMakeTuple, {InferImplMakeTuple, true}},
     {prim::kPrimMakeList, {InferImplMakeList, true}},
     {prim::kPrimMakeDict, {InferImplMakeDict, true}},
@@ -116,6 +118,12 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimDropoutGenMask, {InferImplDropoutGenMask, true}},
     // Others
     {prim::kPrimIdentity, {InferImplIdentity, true}},
+    {prim::kPrimSetParams, {InferImplSetParams, true}},
+    {prim::kPrimGetParams, {InferImplGetParams, true}},
+    {prim::kPrimCellGetAttr, {InferImplCellGetAttr, true}},
+    {prim::kPrimCellSetAttr, {InferImplCellSetAttr, true}},
+    {prim::kPrimParamDictMerge, {InferImplParamDictMerge, true}},
+    {prim::kPrimParamDictGetItem, {InferImplParamDictGetItem, true}},
     // Set impl to null as it will use PartialEvaluator;
     {prim::kPrimPartial, {nullptr, true}},
     {prim::kPrimJ, {InferImplJ, false}},
@@ -126,7 +134,6 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimMakeRef, {InferImplMakeRef, true}},
     {prim::kPrimGetRefKey, {InferImplGetRefKey, true}},
     {prim::kPrimGetRefValue, {InferImplGetRefValue, true}},
-    {prim::kPrimGetRefOrigin, {InferImplGetRefOrigin, true}},
     {prim::kPrimStateSetItem, {InferImplStateSetItem, true}},
     {prim::kPrimDepend, {InferImplDepend, true}},
     {prim::kPrimBroadcastGradientArgs, {InferImplBroadcastGradientArgs, false}},
@@ -327,6 +334,7 @@ AnfNodePtr MixedPrecisionCastHelper(AnfNodePtr source_node, AbstractBasePtr node
 
 EvalResultPtr MixedPrecisionCastEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                                                AnfNodeConfigPtr out_conf) {
+  // mix_cast(type, x)
   AbstractBasePtrList args_spec_list;
   if (out_conf->node() == nullptr || !out_conf->node()->isa<CNode>()) {
     MS_LOG(EXCEPTION) << "Node of out_conf should be CNode";
@@ -347,11 +355,12 @@ EvalResultPtr MixedPrecisionCastEvaluator::Run(AnalysisEnginePtr engine, const C
     scope = out_conf->node()->scope();
   }
   ScopeGuard scope_guard(scope);
-
-  FuncGraphPtr func_graph = out_conf->node()->func_graph();
-  AnfNodePtr new_node = MixedPrecisionCastHelper(out_node_inputs[2], args_spec_list[1], out_node_inputs[1], func_graph);
+  AnfNodePtr new_node = out_node_inputs[2];  // x
+  if (args_spec_list[0]->isa<AbstractType>()) {
+    FuncGraphPtr func_graph = out_conf->node()->func_graph();
+    new_node = MixedPrecisionCastHelper(out_node_inputs[2], args_spec_list[1], out_node_inputs[1], func_graph);
+  }
   AnfNodeConfigPtr fn_conf = engine->MakeConfig(new_node, out_conf->context());
-
   return engine->ForwardConfig(out_conf, fn_conf);
 }
 
@@ -740,6 +749,142 @@ EvalResultPtr GetEvaluatedValueForNameSpaceString(const AnalysisEnginePtr &engin
   return eng->ForwardConfig(out_conf, fn_conf);
 }
 
+namespace {
+using ForwardFuncType = std::function<AnfNodePtr(const CNodePtr &node)>;
+
+ForwardFuncType GetForwardFuncMethod(const FuncGraphPtr &method) {
+  // Is a member function.
+  ForwardFuncType forward_func = [&method](const CNodePtr &cnode) {
+    FuncGraphPtr func_graph = cnode->func_graph();
+    auto cell_node = cnode->input(1);
+    CNodePtr new_cnode = func_graph->NewCNode({NewValueNode(prim::kPrimPartial), NewValueNode(method), cell_node});
+    func_graph->manager()->AddFuncGraph(method);
+    return new_cnode;
+  };
+
+  return forward_func;
+}
+
+static AnfNodePtr ForwardFuncParameter(const CNodePtr &cnode) {
+  // Is a Parameter.
+  FuncGraphPtr func_graph = cnode->func_graph();
+
+  auto attr = cnode->input(2);
+  auto cell_node = cnode->input(1);
+  AnfNodePtr ref_key = func_graph->NewCNode({NewValueNode(prim::kPrimCellGetAttr), cell_node, attr});
+  AnfNodePtr ref_key_stopped = func_graph->NewCNode({NewValueNode(prim::kPrimStopGradient), ref_key});
+  AnfNodePtr param_dic = func_graph->NewCNode({NewValueNode(prim::kPrimGetParams), cell_node});
+  CNodePtr new_cnode = func_graph->NewCNode({NewValueNode(prim::kPrimParamDictGetItem), param_dic, ref_key_stopped});
+  return new_cnode;
+}
+
+ForwardFuncType GetForwardFuncParameterTuple(const ValuePtr &item_v, size_t size) {
+  // ParameterTuple
+  ForwardFuncType forward_func = [&item_v, size](const CNodePtr &cnode) {
+    FuncGraphPtr func_graph = cnode->func_graph();
+
+    auto attr = cnode->input(2);
+    auto cell_node = cnode->input(1);
+    std::vector<AnfNodePtr> tuple = {NewValueNode(prim::kPrimMakeTuple)};
+    for (int i = 0; i < SizeToInt(size); i++) {
+      AnfNodePtr ref_key = func_graph->NewCNode(
+        {NewValueNode(prim::kPrimCellGetAttr), cell_node, NewValueNode(std::vector<ValuePtr>({MakeValue(i), item_v}))});
+      AnfNodePtr ref_key_stopped = func_graph->NewCNode({NewValueNode(prim::kPrimStopGradient), ref_key});
+      AnfNodePtr param_dic = func_graph->NewCNode({NewValueNode(prim::kPrimGetParams), cell_node});
+      CNodePtr new_cnode =
+        func_graph->NewCNode({NewValueNode(prim::kPrimParamDictGetItem), param_dic, ref_key_stopped});
+      tuple.push_back(new_cnode);
+    }
+    return func_graph->NewCNode(tuple);
+  };
+
+  return forward_func;
+}
+
+AnfNodePtr ForwardFuncOther(const CNodePtr &cnode) {
+  // Is a SubCell or other.
+  FuncGraphPtr func_graph = cnode->func_graph();
+  auto attr = cnode->input(2);
+  auto cell_node = cnode->input(1);
+  AnfNodePtr new_cnode = func_graph->NewCNode({NewValueNode(prim::kPrimCellGetAttr), cell_node, attr});
+
+  return new_cnode;
+}
+
+EvalResultPtr GetCellForwardConfig(const AnalysisEnginePtr &engine, const AnfNodeConfigPtr &out_conf,
+                                   const ForwardFuncType fn) {
+  AnfNodePtr new_cnode = fn(out_conf->node()->cast<CNodePtr>());
+
+  AnalysisEnginePtr eng = out_conf->engine();
+  AnfNodeConfigPtr fn_conf = eng->MakeConfig(new_cnode, out_conf->context());
+  return eng->ForwardConfig(out_conf, fn_conf);
+}
+}  // namespace
+
+EvalResultPtr GetEvaluatedValueForCellAttrOrMethod(const AnalysisEnginePtr &engine,
+                                                   const AbstractBasePtrList &args_spec_list, const ValuePtr &item_v,
+                                                   const ConfigPtr &data_conf, const AnfNodeConfigPtr &out_conf) {
+  if (args_spec_list.empty()) {
+    MS_LOG(EXCEPTION) << "args_spec_list is empty";
+  }
+  AbstractCellPtr cls = CheckArg<AbstractCell>("__FUNC__", args_spec_list, 0);
+
+  // If item_v is an attribute, get abstract value from AbstractCell
+  MS_EXCEPTION_IF_NULL(item_v);
+  if (!item_v->isa<StringImm>()) {
+    MS_LOG(EXCEPTION) << "Attribute type error";
+  }
+  std::string item_name = item_v->cast<StringImmPtr>()->value();
+  MS_LOG(DEBUG) << "Cell name: " << cls->tag()->name();
+  MS_LOG(DEBUG) << "Cell attr item name: " << item_name;
+  MS_LOG(DEBUG) << "Cell attrs: " << cls->AttrToString();
+
+  MS_EXCEPTION_IF_NULL(out_conf);
+  AbstractBasePtr attr = cls->GetAttribute(item_name);
+  ForwardFuncType forward_func = ForwardFuncOther;
+  if (attr != nullptr) {
+    MS_LOG(DEBUG) << "Cell item: " << attr->ToString();
+    if (attr->isa<AbstractRef>()) {
+      // Is a Parameter.
+      forward_func = ForwardFuncParameter;
+    } else if (attr->isa<AbstractCell>() || attr->isa<AbstractSequeue>()) {
+      auto abs_tuple = attr->cast<AbstractSequeuePtr>();
+      if (abs_tuple && abs_tuple->elements().size() > 0) {
+        auto elements = abs_tuple->elements();
+        if (elements[0]->isa<AbstractRef>()) {
+          // Is a Parameter Tuple.
+          forward_func = GetForwardFuncParameterTuple(item_v, elements.size());
+        }
+      }
+    } else if (attr->isa<FuncGraphAbstractClosure>()) {
+      auto method = attr->cast<FuncGraphAbstractClosurePtr>()->func_graph();
+      forward_func = GetForwardFuncMethod(method);
+    } else {
+      auto value = attr->BuildValue();
+      if (attr->isa<AbstractTensor>() && value && !(*value == *kAnyValue)) {
+        auto cast_cell = cls->GetAttribute(GRAPH_ATTR_CAST_CELL);
+        ValuePtr cast_cell_v = cast_cell ? cast_cell->BuildValue() : nullptr;
+        auto tensor = value->cast<tensor::TensorPtr>();
+        if (tensor && cast_cell_v && cast_cell_v->isa<Type>()) {
+          auto cast_target = cast_cell_v->cast<TypePtr>();
+          attr = std::make_shared<AbstractTensor>(
+            tensor::TensorPy::MakeTensor(tensor::TensorPy::AsNumpy(*tensor), cast_target));
+        }
+      }
+      return std::make_shared<EvalResult>(attr, std::make_shared<AttrValueMap>());
+    }
+  } else {
+    // Is a Method.
+    auto method = cls->GetMethod(item_name);
+    if (method == nullptr) {
+      return std::make_shared<EvalResult>(std::make_shared<abstract::AbstractNone>(), std::make_shared<AttrValueMap>());
+      // MS_EXCEPTION(AttributeError) << "Fail to getattr `" << item_name << "` for `" << cls->tag()->name() << "`";
+    }
+    forward_func = GetForwardFuncMethod(method);
+  }
+  return GetCellForwardConfig(engine, out_conf, forward_func);
+}
+
 EvalResultPtr GetEvaluatedValueForClassAttrOrMethod(const AnalysisEnginePtr &engine,
                                                     const AbstractBasePtrList &args_spec_list, const ValuePtr &item_v,
                                                     const ConfigPtr &data_conf, const AnfNodeConfigPtr &out_conf) {
@@ -821,7 +966,12 @@ EvalResultPtr StaticGetter(const AnalysisEnginePtr &engine, const AbstractBasePt
   }
 
   int case_v = GetResolveCase(data_type);
-  if (case_v == kResolveCaseUserDefineClass) {
+  if (args_spec_list[0]->isa<AbstractCell>()) {
+    auto t = GetTime();
+    auto x = GetEvaluatedValueForCellAttrOrMethod(engine, args_spec_list, item_value, data_conf, out_conf);
+    MsProfile::StatTime("renormalize.eval_cellattr", GetTime() - t);
+    return x;
+  } else if (case_v == kResolveCaseUserDefineClass) {
     return GetEvaluatedValueForClassAttrOrMethod(engine, args_spec_list, item_value, data_conf, out_conf);
   } else if (case_v == kResolveCaseBuildinTypeMethod) {
     return GetEvaluatedValueForBuiltinTypeMethod(engine, item_value, data_type, data_conf, out_conf);
@@ -1092,6 +1242,9 @@ class PartialEvaluator : public Evaluator {
       (*cache_)[args_spec_list] = eval_result;
       return eval_result;
     }
+    if (args_spec_list[0]->isa<AbstractCell>()) {
+      return HandleCell(engine, args_spec_list[0]->cast<AbstractCellPtr>(), out_conf);
+    }
     auto func = CheckArg<AbstractFunction>("partial", args_spec_list, 0);
     // Sometimes, node[0] in out_conf becomes phi0;
     if (func->isa<PrimitiveAbstractClosure>()) {
@@ -1150,6 +1303,29 @@ class PartialEvaluator : public Evaluator {
     CNodePtr new_cnode = func_graph->NewCNode(new_nodes_inputs);
     AnfNodeConfigPtr fn_conf = engine->MakeConfig(new_cnode, out_conf->context());
     return engine->ForwardConfig(out_conf, fn_conf);
+  }
+
+  EvalResultPtr HandleCell(const AnalysisEnginePtr &engine, const AbstractCellPtr &cell_abs,
+                           const AnfNodeConfigPtr &conf = nullptr) const {
+    auto cls = cell_abs;
+    auto cnode = conf->node()->cast<CNodePtr>();
+    if (cnode == nullptr) {
+      MS_LOG(EXCEPTION) << "Cnode is nullptr";
+    }
+    auto inputs = cnode->inputs();
+    AnfNodePtr cell_node = cnode->input(1);
+    // maybe better to use __call__ for all case.
+    FuncGraphPtr func_graph = conf->node()->func_graph();
+    auto method = cls->GetMethod("construct");
+    func_graph->manager()->AddFuncGraph(method);
+    std::vector<AnfNodePtr> input_new = {NewValueNode(prim::kPrimPartial), NewValueNode(method), cell_node};
+    for (size_t idx = 2; idx < inputs.size(); idx++) {
+      input_new.push_back(inputs[idx]);
+    }
+    CNodePtr new_cnode = func_graph->NewCNode(input_new);
+    AnalysisEnginePtr eng = conf->engine();
+    AnfNodeConfigPtr fn_conf = eng->MakeConfig(new_cnode, conf->context());
+    return eng->ForwardConfig(conf, fn_conf);
   }
 };
 

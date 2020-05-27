@@ -240,8 +240,8 @@ class TransformerTrainOneStepWithLossScaleCell(nn.Cell):
     """
     def __init__(self, network, optimizer, scale_update_cell=None):
         super(TransformerTrainOneStepWithLossScaleCell, self).__init__(auto_prefix=False)
+        C.add_flags(network.__class__.construct, defer_inline=True)
         self.network = network
-        self.network.add_flags(defer_inline=True)
         self.weights = ParameterTuple(network.trainable_params())
         self.optimizer = optimizer
         self.grad = C.GradOperation('grad',

@@ -313,6 +313,8 @@ std::string JTagged::ToString() const {
   return buffer.str();
 }
 
+std::string CellType::ToString() const { return "Cell[" + tag_ + "]"; }
+
 std::string JTagged::DumpText() const {
   MS_EXCEPTION_IF_NULL(subtype_);
   std::ostringstream buffer;

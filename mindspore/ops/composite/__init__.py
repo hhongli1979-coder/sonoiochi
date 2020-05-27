@@ -22,7 +22,7 @@ Pre-defined combination of operators.
 
 from .base import GradOperation, HyperMap, Map, MultitypeFuncGraph, add_flags, \
                   grad, grad_all, grad_all_with_sens, grad_by_list, grad_by_list_with_sens, grad_with_sens, \
-                  core, env_get, tail, zip_operation
+                  core, params_get, tail, zip_operation
 from .clip_ops import clip_by_value
 from .multitype_ops.add_impl import hyper_add
 from .multitype_ops.ones_like_impl import ones_like
@@ -36,7 +36,7 @@ __all__ = [
     'grad_by_list',
     'grad_all_with_sens',
     'grad_with_sens',
-    'env_get',
+    'params_get',
     'core',
     'add_flags',
     'tail',

@@ -59,6 +59,7 @@ class Primitive : public Named {
 
   MS_DECLARE_PARENT(Primitive, Named);
 
+  abstract::AbstractBasePtr ToAbstract() override;
   abstract::AbstractBasePtr ToPrimAbstract(const AnfNodePtr &anf_node);
   std::string ToString() const override { return name(); }
   void BeginRecordAddAttr() {

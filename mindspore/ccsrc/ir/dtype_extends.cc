@@ -101,6 +101,8 @@ TypePtr TypeIdToType(TypeId id) {
       return kTypeEllipsis;
     case kObjectTypeEnvType:
       return kTypeEnv;
+    case kObjectTypeParamDictType:
+      return kParamDictType;
     case kObjectTypeRefKey:
       return kRefKeyType;
     case kObjectTypeRef:
@@ -335,6 +337,10 @@ TypePtr StringToType(const std::string &type_name) {
     type = std::make_shared<RefKeyType>();
   } else if (type_name.compare("EnvType") == 0) {
     type = std::make_shared<EnvType>();
+  } else if (type_name.compare("ParamDictType") == 0) {
+    type = std::make_shared<ParamDictType>();
+  } else if (type_name.compare("CellType") == 0) {
+    type = std::make_shared<CellType>();
   } else if (type_name.compare("Number") == 0) {
     type = std::make_shared<Number>();
   } else if (type_name.compare("Bool") == 0) {
@@ -555,6 +561,7 @@ REGISTER_PYBIND_DEFINE(
 
 const TypePtr kTypeExternal = std::make_shared<External>();
 const TypePtr kTypeEnv = std::make_shared<EnvType>();
+const TypePtr kParamDictType = std::make_shared<ParamDictType>();
 const TypePtr kTypeType = std::make_shared<TypeType>();
 const TypePtr kTensorType = std::make_shared<TensorType>();
 const TypePtr kIndexedSlicesType = std::make_shared<IndexedSlicesType>();

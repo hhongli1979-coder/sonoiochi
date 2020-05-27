@@ -53,17 +53,19 @@ using mindspore::validator::Validate;
 
 bool SimplifyDataStructuresPass(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res->func_graph());
-
+  auto t = GetTime();
   FuncGraphPtr func_graph = res->func_graph();
   bool changed = opt::SimplifyDataStructures(func_graph, res->manager());
-
+  MsProfile::StatTime("simplify.simplify", GetTime() - t);
   abstract::AbstractBasePtrList args_spec;
   auto parameters = func_graph->parameters();
   (void)std::transform(parameters.begin(), parameters.end(), std::back_inserter(args_spec),
                        [](const AnfNodePtr &p) -> AbstractBasePtr { return p->abstract(); });
   if (changed) {
+    t = GetTime();
     FuncGraphPtr new_fg = Renormalize(res, func_graph, args_spec);
     res->set_func_graph(new_fg);
+    MsProfile::StatTime("simplify.simplify_renorm", GetTime() - t);
   }
   res->set_args_spec(args_spec);
   return true;
@@ -92,6 +94,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
     irpass.transpose_eliminate_,
     irpass.minmaximum_grad_,
     irpass.get_make_ref_eliminate_,
+    irpass.cell_op_eliminate_,
 
     // Arithmetic simplifications
     irpass.arithmetic_simplify_,
@@ -151,6 +154,7 @@ OptPassGroupMap GetOptPassesB(const opt::irpass::OptimizeIRPassLib &irpass) {
     irpass.inline_,
     irpass.special_op_eliminate_,
     irpass.get_make_ref_eliminate_,
+    irpass.cell_op_eliminate_,
   });
   opt::OptPassConfig b_2 = opt::OptPassConfig({
     irpass.replace_refkey_by_param_,

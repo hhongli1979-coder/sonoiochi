@@ -149,6 +149,7 @@ class FuncGraph : public FuncGraphBase {
 
   // get the graph's abstract
   abstract::AbstractFunctionPtr abstract();
+  abstract::AbstractBasePtr ToAbstract() override;
   abstract::AbstractBasePtr MakeAbstractClosure(const abstract::AnalysisContextPtr &context);
 
   // return the graph's output, or nullptr if not yet deduced

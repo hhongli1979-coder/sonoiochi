@@ -27,6 +27,7 @@
 #include "ir/param_value_py.h"
 #include "pipeline/pass.h"
 #include "pipeline/parse/data_converter.h"
+#include "pipeline/parse//method_map.h"
 #include "optimizer/ad/dfunctor.h"
 #include "debug/anf_ir_dump.h"
 #include "debug/anf_ir_utils.h"
@@ -40,6 +41,7 @@
 #include "debug/trace.h"
 #include "pynative/pynative_execute.h"
 #include "optimizer/py_pass_manager.h"
+#include "pybind_api/pybind_patch.h"
 
 #if (ENABLE_GE || ENABLE_D)
 #include "pipeline/pipeline_ge.h"
@@ -547,6 +549,9 @@ bool ExecutorPy::Compile(const py::object &obj, const py::tuple &args, const py:
   } catch (const py::index_error &ex) {
     ReleaseResource(phase);
     throw py::index_error(ex);
+  } catch (const py::attribute_error &ex) {
+    ReleaseResource(phase);
+    throw py::attribute_error(ex);
   } catch (const std::exception &ex) {
     ReleaseResource(phase);
     // re-throw this exception to Python interpreter to handle it
@@ -963,6 +968,11 @@ void ClearResAtexit() {
   ad::g_k_prims.clear();
 
   abstract::ClearPrimEvaluatorMap();
+  parse::ClearCellMethodMap();
+  parse::data_converter::ClearObjectCache();
+  parse::Parser::CleanParserResource();
+  parse::CleanDataClassToClassMap();
+  trace::ClearTraceStack();
   compile::ClearConvertCache();
   pipeline::GetMethodMap().clear();
   pipeline::ExecutorPy::ClearRes();

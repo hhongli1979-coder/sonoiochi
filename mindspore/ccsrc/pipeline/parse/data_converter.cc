@@ -26,9 +26,12 @@
 #include <list>
 #include "pipeline/parse/resolve.h"
 #include "pipeline/parse/python_adapter.h"
+#include "pipeline/parse/method_map.h"
+
 #include "operator/ops.h"
 #include "operator/composite/composite.h"
 #include "ir/func_graph_cloner.h"
+#include "ir/cell.h"
 #include "utils/symbolic.h"
 #include "utils/context/ms_context.h"
 #include "debug/trace.h"
@@ -128,7 +131,8 @@ bool ConvertDict(const py::object &obj, ValuePtr *data, bool use_signature) {
   std::vector<std::pair<std::string, ValuePtr>> key_values;
   for (auto item : dict_values) {
     if (!py::isinstance<py::str>(item.first)) {
-      MS_LOG(EXCEPTION) << "The key of dict is only support str.";
+      MS_LOG(ERROR) << "The key of dict is only support str.";
+      return false;
     }
     std::string key = py::str(item.first);
     ValuePtr out = nullptr;
@@ -158,7 +162,7 @@ void ConvertDataClass(py::object obj, ValuePtr *const data) {
 }
 
 bool ConvertPrimitive(py::object obj, ValuePtr *const data, bool use_signature = false) {
-  MS_LOG(DEBUG) << "Converting primitive object";
+  MS_LOG(DEBUG) << "Converting primitive object" << use_signature;
 
   // need check the primitive is class type or instance
   auto obj_type = data_converter::GetObjType(obj);
@@ -184,6 +188,7 @@ bool ConvertPrimitive(py::object obj, ValuePtr *const data, bool use_signature =
     } else {
       *data = primitive;
     }
+    MS_LOG(DEBUG) << "Converting primitive object ok " << (*data)->ToString();
   }
   return true;
 }
@@ -261,27 +266,29 @@ bool ConvertSlice(const py::object &obj, ValuePtr *const data) {
 }
 
 bool ConvertCellObjToFuncGraph(py::object obj, ValuePtr *const data) {
-  FuncGraphPtr func_graph = ConvertToFuncGraph(obj);
-  if (func_graph == nullptr) {
-    MS_LOG(ERROR) << "Parse resolve function error.";
-    return false;
-  }
+  obj.attr("_sync_attr_for_compile")();
+  auto cell = obj.cast<CellPtr>();
   // if the cell object has specified bprop, it has user-defined bprop function parse and record it
-  if (py::hasattr(obj, CUSTOM_BPROP_NAME)) {
+  AddCellClassToTrack(cell, obj.attr(py::str("__class__")));
+  auto func_graph = cell->GetMethod("construct");
+  if (func_graph && py::hasattr(obj, "bprop")) {
     FuncGraphPtr bprop_graph = nullptr;
     bool enable_bprop_debug = py::cast<bool>(py::getattr(obj, "bprop_debug"));
     if (enable_bprop_debug) {
       bprop_graph = ConvertToBpropCut(obj);
     } else {
-      bprop_graph = ConvertToFuncGraph(obj, PYTHON_MOD_GET_BPROP_METHOD);
+      bprop_graph = cell->GetMethod("bprop");
     }
     if (bprop_graph != nullptr) {
       (void)func_graph->transforms().insert(std::make_pair(CUSTOM_BPROP_NAME, FuncGraphTransform(bprop_graph)));
       (void)bprop_graph->transforms().insert(std::make_pair("primal", FuncGraphTransform(func_graph)));
       func_graph->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, true);
     }
+    cell->AddAttr("construct", func_graph);
+    cell->AddAttr("bprop", bprop_graph);
   }
-  *data = func_graph;
+  MS_LOG(DEBUG) << cell->ToString() << "\nattr:\n" << cell->GetAttrString();
+  *data = cell;
   return true;
 }
 
@@ -320,6 +327,7 @@ bool ConvertOtherObj(py::object obj, ValuePtr *const data) {
   MS_LOG(ERROR) << "Resolve type is invalid " << ((std::string)py::str(obj));
   return false;
 }
+
 }  // namespace
 
 bool ConvertData(const py::object &obj, ValuePtr *const data, bool use_signature) {
@@ -328,57 +336,81 @@ bool ConvertData(const py::object &obj, ValuePtr *const data, bool use_signature
     MS_LOG(ERROR) << "Data is null pointer";
     return false;
   }
-
-  bool ret = true;
-  ValuePtr converted = nullptr;
-  if (py::isinstance<py::none>(obj)) {
-    converted = kNone;
-  } else if (py::isinstance<py::bool_>(obj)) {
-    converted = std::make_shared<BoolImm>(py::cast<bool>(obj));
-  } else if (py::isinstance<py::int_>(obj)) {
-    converted = std::make_shared<Int32Imm>(py::cast<int>(obj));
-  } else if (py::isinstance<py::float_>(obj)) {
-    converted = std::make_shared<FP32Imm>(py::cast<float>(obj));
-  } else if (py::isinstance<py::str>(obj)) {
-    converted = std::make_shared<StringImm>(py::cast<std::string>(obj));
-  } else if (py::isinstance<py::dict>(obj)) {
-    ret = ConvertDict(obj, &converted, use_signature);
-  } else if (py::isinstance<py::slice>(obj)) {
-    ret = ConvertSlice(obj, &converted);
-  } else if (py::isinstance<py::ellipsis>(obj)) {
-    converted = kEllipsis;
-  } else if (py::isinstance<py::tuple>(obj)) {
-    ret = ConvertTuple(obj, &converted, use_signature);
-  } else if (py::hasattr(obj, PYTHON_CELL_AS_LIST)) {
-    ret = ConvertCellList(obj, &converted, use_signature);
-  } else if (py::isinstance<py::list>(obj)) {
-    ret = ConvertList(obj, &converted, use_signature);
-  } else if (py::isinstance<py::module>(obj)) {
-    ConvertNameSpace(obj, &converted);
-  } else if (py::hasattr(obj, PYTHON_DATACLASS_FIELDS)) {
-    ConvertDataClass(obj, &converted);
-  } else if (py::hasattr(obj, PYTHON_PRIMITIVE_FLAG)) {
-    ret = ConvertPrimitive(obj, &converted, use_signature);
-  } else if (py::hasattr(obj, PYTHON_METAFUNCGRAPH_FLAG)) {
-    ret = ConvertMetaFuncGraph(obj, &converted, use_signature);
-  } else if (py::hasattr(obj, PYTHON_DTYPE_FLAG)) {
-    ret = ConvertDataType(obj, &converted);
-  } else if (py::hasattr(obj, PYTHON_TENSOR_FLAG)) {
-    ret = ConvertTensor(obj, &converted);
-  } else if (py::hasattr(obj, PYTHON_META_TENSOR_FLAG)) {
-    ret = ConvertMetaTensor(obj, &converted);
-  } else if (py::hasattr(obj, PYTHON_ENVINSTANCE_FLAG)) {
-    std::shared_ptr<EnvInstance> env = obj.cast<std::shared_ptr<EnvInstance>>();
-    converted = env;
-  } else if (py::hasattr(obj, "__parameter__")) {
-    auto to_convert = py::cast<py::object>(python_adapter::GetPyObjAttr(obj, "default_input"));
-    ret = ConvertData(to_convert, &converted);
-  } else {
-    ret = ConvertOtherObj(obj, &converted);
+  std::string type_string = "";
+  try {
+    bool ret = true;
+    ValuePtr converted = nullptr;
+    if (py::isinstance<py::none>(obj)) {
+      converted = kNone;
+    } else if (py::isinstance<py::bool_>(obj)) {
+      converted = std::make_shared<BoolImm>(py::cast<bool>(obj));
+    } else if (py::isinstance<py::int_>(obj)) {
+      converted = std::make_shared<Int32Imm>(py::cast<int>(obj));
+    } else if (py::isinstance<py::float_>(obj)) {
+      converted = std::make_shared<FP32Imm>(py::cast<float>(obj));
+    } else if (py::isinstance<py::str>(obj)) {
+      converted = std::make_shared<StringImm>(py::cast<std::string>(obj));
+    } else if (py::isinstance<py::dict>(obj)) {
+      ret = ConvertDict(obj, &converted, use_signature);
+    } else if (py::isinstance<py::slice>(obj)) {
+      ret = ConvertSlice(obj, &converted);
+    } else if (py::isinstance<py::ellipsis>(obj)) {
+      converted = kEllipsis;
+    } else if (py::isinstance<py::tuple>(obj)) {
+      ret = ConvertTuple(obj, &converted, use_signature);
+    } else if (py::hasattr(obj, PYTHON_CELL_AS_LIST)) {
+      ret = ConvertCellList(obj, &converted, use_signature);
+    } else if (py::isinstance<py::list>(obj)) {
+      ret = ConvertList(obj, &converted, use_signature);
+    } else if (py::isinstance<py::module>(obj)) {
+      ConvertNameSpace(obj, &converted);
+    } else if (py::hasattr(obj, PYTHON_DATACLASS_FIELDS)) {
+      ConvertDataClass(obj, &converted);
+    } else if (py::hasattr(obj, PYTHON_PRIMITIVE_FLAG)) {
+      ret = ConvertPrimitive(obj, &converted, use_signature);
+    } else if (py::hasattr(obj, PYTHON_METAFUNCGRAPH_FLAG)) {
+      ret = ConvertMetaFuncGraph(obj, &converted, use_signature);
+    } else if (py::hasattr(obj, PYTHON_DTYPE_FLAG)) {
+      ret = ConvertDataType(obj, &converted);
+    } else if (py::hasattr(obj, PYTHON_TENSOR_FLAG)) {
+      ret = ConvertTensor(obj, &converted);
+    } else if (py::hasattr(obj, PYTHON_META_TENSOR_FLAG)) {
+      ret = ConvertMetaTensor(obj, &converted);
+    } else if (py::hasattr(obj, PYTHON_ENVINSTANCE_FLAG)) {
+      converted = obj.cast<std::shared_ptr<EnvInstance>>();
+    } else if (py::hasattr(obj, "__parameter__")) {
+      converted = obj.cast<RefPtr>();
+    } else {
+      ret = ConvertOtherObj(obj, &converted);
+    }
+    *data = converted;
+    return ret;
+  } catch (const py::cast_error &ex) {
+    MS_LOG(ERROR) << "Convert python " << type_string << " " << std::string(py::str(obj)) << " to c++ type failed. "
+                  << ex.what();
+  } catch (py::error_already_set &ex) {
+    // re-throw this exception to Python interpreter to handle it
+    throw(py::error_already_set(ex));
+  } catch (...) {
+    MS_LOG(ERROR) << "Convert python " << type_string << " " << std::string(py::str(obj)) << " to c++ type failed. ";
   }
+  return false;
+}
 
-  *data = converted;
-  return ret;
+void InsertCellInputsMixedPrecisionCast(const FuncGraphPtr &fg) {
+  FuncGraphManagerPtr mgr = Manage(fg, false);
+  MS_EXCEPTION_IF_NULL(mgr);
+  auto &params = fg->parameters();
+  // self
+  auto cell_node = params[0];
+  auto cast_cell_type =
+    NewCNode({NewValueNode(prim::kPrimCellGetAttr), cell_node, NewValueNode(GRAPH_ATTR_CAST_CELL)}, fg);
+  // other input
+  for (size_t idx = 1; idx < params.size(); idx++) {
+    auto param = params[idx];
+    auto new_param = NewCNode({NewValueNode(prim::kPrimMixedPrecisionCast), cast_cell_type, param}, fg);
+    mgr->Replace(param, new_param);
+  }
 }
 
 // convert data to graph
@@ -387,12 +419,12 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const std::string &python
   std::string obj_id = results[0] + python_mod_get_parse_method;
   std::string obj_key = results[1];
   FuncGraphPtr func_graph = nullptr;
-  Any value = Any();
+  ValuePtr value = nullptr;
   bool is_cache = data_converter::GetObjectValue(obj_id, &value);
   if (is_cache) {
-    if (value.is<FuncGraphPtr>()) {
+    if (value && value->isa<FuncGraph>()) {
       MS_LOG(DEBUG) << "Get the cache data, obj = " << obj_id;
-      func_graph = value.cast<FuncGraphPtr>();
+      func_graph = value->cast<FuncGraphPtr>();
       return func_graph;
     }
   }
@@ -409,14 +441,12 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const std::string &python
     MS_LOG(DEBUG) << "Add graph:" << obj_key << ", func_graph:" << func_graph->ToString();
     data_converter::SetObjGraphValue(obj_key, func_graph);
   }
-
   return func_graph;
 }
 namespace data_converter {
-static std::unordered_map<std::string, Any> object_map_ = std::unordered_map<std::string, Any>();
+static std::unordered_map<std::string, ValuePtr> object_map_;
 
-static std::unordered_map<std::string, std::vector<FuncGraphPtr>> object_graphs_map_ =
-  std::unordered_map<std::string, std::vector<FuncGraphPtr>>();
+static std::unordered_map<std::string, std::vector<FuncGraphPtr>> object_graphs_map_;
 
 void SetObjGraphValue(const std::string &obj_key, const FuncGraphPtr &data) {
   object_graphs_map_[obj_key].push_back(data);
@@ -428,8 +458,8 @@ const std::unordered_map<std::string, std::vector<FuncGraphPtr>> &GetObjGraphs()
   return object_graphs_map_;
 }
 
-void CacheObjectValue(const std::string &obj_key, const Any &data) { object_map_[obj_key] = data; }
-bool GetObjectValue(const std::string &obj_key, Any *const data) {
+void CacheObjectValue(const std::string &obj_key, const ValuePtr &data) { object_map_[obj_key] = data; }
+bool GetObjectValue(const std::string &obj_key, ValuePtr *const data) {
   if (object_map_.count(obj_key)) {
     *data = object_map_[obj_key];
     return true;

@@ -49,6 +49,7 @@ class MetaFuncGraph : public FuncGraphBase {
 
   MS_DECLARE_PARENT(MetaFuncGraph, FuncGraphBase);
   abstract::AbstractBasePtr MakeAbstractClosure(const AnfNodePtr &anf_node);
+  abstract::AbstractBasePtr ToAbstract() override;
   // Return normalized versions of the arguments.
   // By default, this returns args unchanged.
   virtual abstract::AbstractBasePtrList NormalizeArgs(const abstract::AbstractBasePtrList &args_spec_list) const {

@@ -18,7 +18,6 @@ import pytest
 
 import mindspore.nn as nn
 from mindspore import Tensor, Parameter
-from mindspore.common.api import _executor
 
 
 class ModA(nn.Cell):
@@ -83,8 +82,10 @@ class ConvNet(nn.Cell):
 
     def __init__(self, num_classes=10):
         super(ConvNet, self).__init__()
-        self.conv1 = nn.Conv2d(3, ConvNet.output_ch, kernel_size=7, stride=2, pad_mode="pad", padding=3)
+        self.conv1 = nn.Conv2d(3, ConvNet.output_ch, kernel_size=7, stride=2, pad_mode="same")
+        self.conv2 = nn.Conv2d(ConvNet.output_ch, ConvNet.output_ch, kernel_size=1, stride=1, pad_mode="same")
         self.bn1 = nn.BatchNorm2d(ConvNet.output_ch)
+        self.bn2 = nn.BatchNorm2d(ConvNet.output_ch)
         self.relu = nn.ReLU()
         self.maxpool = nn.MaxPool2d(kernel_size=3, stride=2, pad_mode="same")
         self.flatten = nn.Flatten()
@@ -95,6 +96,9 @@ class ConvNet(nn.Cell):
     def construct(self, x):
         x = self.conv1(x)
         x = self.bn1(x)
+        x = self.relu(x)
+        x = self.conv2(x)
+        x = self.bn2(x)
         x = self.relu(x)
         x = self.maxpool(x)
         x = self.flatten(x)
@@ -292,6 +296,5 @@ class ModelName(nn.Cell):
 
 def test_cell_names():
     ta = Tensor(np.ones([2, 3]))
-    mn = ModelName(ta)
-    with pytest.raises(ValueError):
-        _executor.compile(mn)
+    with pytest.raises(TypeError):
+        ModelName(ta)

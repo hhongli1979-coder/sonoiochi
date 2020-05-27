@@ -36,6 +36,9 @@ ABSTRACT_REPORT_NAME_DEC(Function)
 ABSTRACT_REPORT_NAME_DEC(Type)
 ABSTRACT_REPORT_NAME_DEC(KeywordArg)
 ABSTRACT_REPORT_NAME_DEC(Class)
+ABSTRACT_REPORT_NAME_DEC(Cell)
+ABSTRACT_REPORT_NAME_DEC(RefKey)
+ABSTRACT_REPORT_NAME_DEC(Ref)
 
 TypePtr CheckType(TypePtr type, const TypePtrList &accepts, const std::string &error_message_prefix) {
   bool ok = std::any_of(accepts.begin(), accepts.end(),

@@ -139,7 +139,7 @@ def test_class_member_list_append():
     net = Net(z)
     with pytest.raises(TypeError) as ex:
         net(x, y)
-    assert "'self.z' should be a Parameter, but got '[[1, 2], 3]' with type 'list'." in str(ex.value)
+    assert "`self.z` should be a Parameter" in str(ex.value)
 
 
 def test_class_member_not_defined():
@@ -151,12 +151,13 @@ def test_class_member_not_defined():
         def construct(self, x, y):
             self.x[0] = 9
             return self.x
-
+    x = Tensor(np.ones([6, 8, 10], np.int32))
+    y = Tensor(np.zeros([3, 4, 5], np.int32))
     z = [[1, 2], 3]
     net = Net(z)
-    with pytest.raises(TypeError) as ex:
-        net()
-    assert "'self.x' was not defined in the class '__init__' function." in str(ex.value)
+    with pytest.raises(ValueError) as ex:
+        net(x, y)
+    assert "None" in str(ex.value)
 
 
 def test_change_list_element():
@@ -175,7 +176,7 @@ def test_change_list_element():
     net = Net(z)
     with pytest.raises(TypeError) as ex:
         net(x, y)
-    assert "'self.z' should be a Parameter, but got '[[1, 2], 3]' with type 'list'." in str(ex.value)
+    assert "`self.z` should be a Parameter" in str(ex.value)
 
 
 class ListOperate(nn.Cell):

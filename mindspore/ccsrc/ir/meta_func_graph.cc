@@ -33,6 +33,8 @@ abstract::AbstractBasePtr MetaFuncGraph::MakeAbstractClosure(const AnfNodePtr &a
   return meta_func_graph_fn;
 }
 
+abstract::AbstractBasePtr MetaFuncGraph::ToAbstract() { return MakeAbstractClosure(nullptr); }
+
 FuncGraphPtr MetaFuncGraph::GenerateFuncGraph(const abstract::AbstractBasePtrList &args_spec_list) {
   TypePtrList types;
   (void)std::transform(args_spec_list.begin(), args_spec_list.end(), std::back_inserter(types),

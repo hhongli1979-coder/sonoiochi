@@ -30,6 +30,7 @@
 #include "ir/dtype.h"
 #include "ir/scalar.h"
 #include "ir/dtype/ref.h"
+#include "pipeline/static_analysis/dshape.h"
 #include "utils/hashing.h"
 #include "common/utils.h"
 
@@ -248,6 +249,38 @@ class RefKey : public Value {
   std::size_t hash_ = 0;
 };
 using RefKeyPtr = std::shared_ptr<RefKey>;
+
+class Ref : public Value {
+ public:
+  Ref(const std::string &tag, const TypePtr type, const std::vector<int> &shape = std::vector<int>())
+      : Value(kRefType), tag_(tag), type_(type), shape_(shape) {}
+
+  ~Ref() override = default;
+  MS_DECLARE_PARENT(Ref, Value)
+  std::size_t hash() const override { return std::hash<std::string>{}(tag_); }
+  const std::string &tag() const { return tag_; }
+  void set_tag(const std::string &tag) { tag_ = tag; }
+  const TypePtr type() const { return type_; }
+  const std::vector<int> &shape() const { return shape_; }
+  bool operator==(const Value &other) const override;
+  bool operator==(const Ref &other) const;
+  abstract::AbstractBasePtr ToAbstract() override;
+  std::string ToString() const override { return "Ref[" + tag_ + "]"; }
+
+  std::string DumpText() const override {
+    std::ostringstream buffer;
+    buffer << "Ref[\"" << tag_;
+    buffer << ", type:" << type_->ToString() << " : ";
+    buffer << ", shape: " << shape_ << "\"]";
+    return buffer.str();
+  }
+
+ private:
+  std::string tag_;
+  TypePtr type_;
+  std::vector<int> shape_;
+};
+using RefPtr = std::shared_ptr<Ref>;
 
 class AnyValue : public Value {
  public:

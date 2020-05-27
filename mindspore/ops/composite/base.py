@@ -335,10 +335,10 @@ zip_operation = _ZipOperation('zip_operation')
 """`zip_operation` will generate a tuple of zip iterations of inputs."""
 
 
-env_get = MultitypeFuncGraph("env_get")
+params_get = MultitypeFuncGraph("params_get")
 
 
-@env_get.register("EnvType", "Tensor")
-def _tensor_env_get(env, parameter):
+@params_get.register("ParamDictType", "Tensor")
+def _tensor_params_get(param_dict, parameter):
     """Used to get env."""
-    return F.env_getitem(env, F.ref_to_embed(parameter), F.zeros_like(parameter))
+    return F.param_dict_get_item(param_dict, parameter)
