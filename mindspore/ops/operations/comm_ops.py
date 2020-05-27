@@ -22,6 +22,19 @@ from ...common import dtype as mstype
 from ..primitive import PrimitiveWithInfer, prim_attr_register
 
 
+__all__ = ["AllGather",
+           "AllReduce",
+           "_AlltoAll",
+           "ReduceScatter",
+           "Broadcast",
+           "_MirrorOperator",
+           "ReduceOp",
+           "_VirtualDataset",
+           "_VirtualDiv",
+           "_GetTensorSlice",
+           ]
+
+
 class ReduceOp:
     """
     Operation options for reduce tensors.

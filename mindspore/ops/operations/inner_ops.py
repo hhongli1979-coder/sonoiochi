@@ -19,6 +19,9 @@ from ...common.dtype import tensor, dtype_to_pytype
 from ..primitive import prim_attr_register, PrimitiveWithInfer
 
 
+__all__ = ["ScalarCast"]
+
+
 class ScalarCast(PrimitiveWithInfer):
     """
     Cast the input scalar to another type.

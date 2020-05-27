@@ -23,7 +23,6 @@ import functools
 import itertools
 import numbers
 import numpy as np
-
 from ..._checkparam import Validator as validator
 from ..._checkparam import Rel
 from ...common import dtype as mstype
@@ -32,6 +31,56 @@ from ..operations.math_ops import _infer_shape_reduce
 from .._utils import get_concat_offset
 from ..primitive import Primitive, PrimitiveWithInfer, prim_attr_register
 
+__all__ = ["Argmax",
+           "Argmin",
+           "Cast",
+           "Concat",
+           "Pack",
+           "Unpack",
+           "Diag",
+           "DiagPart",
+           "DType",
+           "ExpandDims",
+           "Eye",
+           "Fill",
+           "GatherNd",
+           "GatherV2",
+           "InvertPermutation",
+           "IsInstance",
+           "IsSubClass",
+           "ArgMaxWithValue",
+           "OnesLike",
+           "ZerosLike",
+           "Rank",
+           "Reshape",
+           "ResizeNearestNeighbor",
+           "ArgMinWithValue",
+           "Range",
+           "SameTypeShape",
+           "ScatterMax",
+           "ScatterUpdate",
+           "ScalarToArray",
+           "ScalarToTensor",
+           "ScatterNd",
+           "ScatterNdUpdate",
+           "Select",
+           "Shape",
+           "Size",
+           "Slice",
+           "Split",
+           "Squeeze",
+           "StridedSlice",
+           "Tile",
+           "Transpose",
+           "TruncatedNormal",
+           "TupleToArray",
+           "UnsortedSegmentMin",
+           "UnsortedSegmentSum",
+           "SpaceToDepth",
+           "DepthToSpace",
+           "SpaceToBatch",
+           "BatchToSpace",
+           ]
 
 def _check_infer_attr_reduce(axis, keep_dims, prim_name):
     validator.check_value_type('keep_dims', keep_dims, [bool], prim_name)

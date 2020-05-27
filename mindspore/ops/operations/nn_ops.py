@@ -18,9 +18,7 @@
 import math
 import operator
 from functools import reduce
-
 import numpy as np
-
 from ... import context
 from ..._c_expression import signature_rw as sig_rw
 from ..._c_expression import signature_kind as sig_kind
@@ -29,6 +27,24 @@ from ..._checkparam import Rel
 from ...common import dtype as mstype
 from ..primitive import Primitive, PrimitiveWithInfer, prim_attr_register
 from ..operations.math_ops import _infer_shape_reduce
+
+
+__all__ = ["PReLU", "ReLU", "ReLU6", "ReLUV2", "HSwish", "HSigmoid", "Gelu", "Elu", "Sigmoid", "Tanh",
+           "LSTM", "BatchNorm", "BiasAdd", "Conv2D", "Conv2DBackpropInput", "DepthwiseConv2dNative",
+           "MaxPool", "AvgPool", "MaxPoolWithArgmax", "OneHot", "Pad", "MirrorPad",
+           "ResizeBilinear",
+           "DropoutDoMask", "DropoutGrad", "Dropout", "DropoutGenMask",
+           "Flatten", "FusedBatchNorm",
+           "SGD", "Adam", "ApplyMomentum",
+           "GetNext", "L2Normalize", "LayerNorm", "L2Loss", "CTCLoss", "SmoothL1Loss",
+           "LogSoftmax", "ConfusionMulGrad",
+           "SigmoidCrossEntropyWithLogits",
+           "Softmax", "Softplus",
+           "SoftmaxCrossEntropyWithLogits", "ROIAlign",
+           "SparseSoftmaxCrossEntropyWithLogits",
+           "TopK", "BinaryCrossEntropy", "SparseApplyAdagrad", "LARSUpdate", "ApplyFtrl",
+           "ApplyRMSProp", "ApplyCenteredRMSProp"
+           ]
 
 
 def _check_positive_int_or_tuple(arg_name, arg_value, prim_name, allow_four=False, ret_four=False):

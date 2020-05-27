@@ -21,6 +21,9 @@ from ...common import dtype as mstype
 from ..primitive import PrimitiveWithInfer, prim_attr_register
 
 
+__all__ = ["RandomChoiceWithMask"]
+
+
 class RandomChoiceWithMask(PrimitiveWithInfer):
     """
     Generates a random samply as index tensor with a mask tensor from a given tensor.
