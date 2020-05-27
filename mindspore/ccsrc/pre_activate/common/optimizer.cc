@@ -232,6 +232,7 @@ FuncGraphPtr GraphOptimizer::Optimize(const FuncGraphPtr &func_graph, bool run_o
       break;
     }
   }
+
   std::vector<FuncGraphPtr> func_graphs;
   func_graphs.push_back(func_graph);
   manager->KeepRoots(func_graphs);
