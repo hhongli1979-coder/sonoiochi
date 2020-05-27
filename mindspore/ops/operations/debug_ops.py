@@ -20,6 +20,16 @@ from ...common import dtype as mstype
 from ..primitive import prim_attr_register, PrimitiveWithInfer
 
 
+__all__ = ["ImageSummary",
+           "InsertGradientOf",
+           "HookBackward",
+           "ScalarSummary",
+           "TensorSummary",
+           "HistogramSummary",
+           "Print",
+           ]
+
+
 def _check_summary_param(name, value, class_name):
     """Check the name and value is valid for summary."""
     n_type = name['dtype']
