@@ -21,6 +21,12 @@ from ..._checkparam import Rel
 from ..primitive import Primitive, PrimitiveWithInfer, prim_attr_register
 
 
+__all__ = ["ControlDepend",
+           "GeSwitch",
+           "Merge",
+           ]
+
+
 class ControlDepend(Primitive):
     """
     Adds control dependency relation between source and destination operation.

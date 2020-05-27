@@ -20,6 +20,7 @@ from ..._checkparam import Rel
 from ..primitive import PrimitiveWithInfer, prim_attr_register
 from ...common import dtype as mstype
 
+
 __all__ = ["FakeQuantWithMinMax",
            "FakeQuantWithMinMaxGrad",
            "FakeQuantWithMinMaxPerChannel",

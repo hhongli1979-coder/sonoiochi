@@ -21,6 +21,16 @@ from ...common import dtype as mstype
 from ..primitive import Primitive, PrimitiveWithInfer, prim_attr_register
 
 
+__all__ = ["Assign",
+           "IOU",
+           "BoundingBoxDecode",
+           "BoundingBoxEncode",
+           "CheckValid",
+           "MakeRefKey",
+           "CheckBprop",
+           ]
+
+
 class Assign(PrimitiveWithInfer):
     """
     Assign `Parameter` with a value.
