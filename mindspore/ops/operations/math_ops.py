@@ -917,6 +917,7 @@ class Square(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """init Square"""
+        self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
 
     def infer_shape(self, x_shape):
         return x_shape

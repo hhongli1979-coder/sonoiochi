@@ -22,7 +22,7 @@
 
 namespace mindspore {
 namespace opt {
-std::vector<AnfNodePtr> RemoveCircle(const std::vector<AnfNodePtr> &fused_op) ;
+std::vector<AnfNodePtr> RemoveCircle(const std::vector<AnfNodePtr> &fused_op, bool is_backward = true) ;
 
 void TopoSortForNodeList(std::vector<AnfNodePtr> &lst) ;
 

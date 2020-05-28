@@ -83,4 +83,6 @@ from .equal import _equal_akg
 from .greater_equal import _greater_equal_akg
 from .less_equal import _less_equal_akg
 from .expand_dims import _expand_dims_akg
+from .square import _square_akg
+from .equiv_format import _equiv_format_akg
 from . import gpu

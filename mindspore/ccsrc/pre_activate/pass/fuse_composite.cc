@@ -33,6 +33,21 @@
 
 namespace mindspore {
 namespace opt {
+enum CompositeType {
+  ELEWISE = 0, // only contain elewise basic ops
+  REDUCE, // contain reduce ops
+  CUBE, //contain cube ops
+};
+struct CompositeInfo {
+  CompositeType op_type = ELEWISE;
+  int reduce_op_num = 0;
+  int cal_step = 0;
+};
+
+// when reduce composite's cal step is greater than this number, not fuse
+const int MAX_REDUCE_OP_FUSION_CAL_STEP = 5; 
+// when reduce composite contain reduce op num is greater than this number, not fuse
+const int MAX_REDUCE_OP_FUSION_REDUCE_NUM = 2; 
 const std::vector<PrimitivePtr>& get_fusable_basic_ops() {
   static const std::vector<PrimitivePtr> fusable_basic_ops = {prim::kPrimCast, prim::kPrimAddN, prim::kPrimTensorAdd,
                                                      prim::kPrimMul, prim::kPrimSub, prim::kPrimMaximum, prim::kPrimMinimum,
@@ -52,27 +67,50 @@ const std::vector<PrimitivePtr>& get_reduce_ops() {
   return reduce_ops;
 };
 
-bool HasReduceOps(FuncGraphPtr fg) {
+void GetCompositeInfo(FuncGraphPtr fg, CompositeInfo info) {
   MS_EXCEPTION_IF_NULL(fg);
   auto &reduce_ops = get_reduce_ops();
   auto &nodes = fg->nodes();
-  bool is_risk = false;
+  info.op_type = ELEWISE;
+  info.cal_step = -1;
+  info.reduce_op_num = 0;
   for (auto node : nodes) {
     auto cnode = node->cast<CNodePtr>();
     if (cnode == nullptr) {
       continue;
     }
+    info.cal_step++;
     auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
     if (prim != nullptr) {
-      is_risk |= std::any_of(reduce_ops.begin(), reduce_ops.end(), [&prim](const PrimitivePtr &op) {
+      bool is_reudce = std::any_of(reduce_ops.begin(), reduce_ops.end(), [&prim](const PrimitivePtr &op) {
         return op->hash() == prim->hash() && op->name() == prim->name();
       });
+      if (is_reudce) {
+        info.op_type = REDUCE;
+        info.reduce_op_num++;
+      }
     }
   }
-  return is_risk;
 }
 
-IncludeType IncludeFusedBasicOpForward(const AnfNodePtr &cur_node, bool has_reduce, const AnfNodePtr &node) {
+bool IsFuse(const CompositeInfo& info, const AnfNodePtr &node) {
+  auto &fusable_basic_ops = get_fusable_basic_ops();
+  auto &fusable_basic_ops_with_reduce = get_fusable_basic_ops_with_reduce();
+  bool is_fusable = false;
+  if (info.op_type == REDUCE && 
+      (info.cal_step >= MAX_REDUCE_OP_FUSION_CAL_STEP || 
+       info.reduce_op_num >= MAX_REDUCE_OP_FUSION_REDUCE_NUM)) {
+    is_fusable = std::any_of(fusable_basic_ops_with_reduce.begin(), fusable_basic_ops_with_reduce.end(),
+                             [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
+  } else {
+    is_fusable = std::any_of(fusable_basic_ops.begin(), fusable_basic_ops.end(),
+                             [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
+  }
+
+  return is_fusable;
+}
+
+IncludeType IncludeFusedBasicOpForward(const AnfNodePtr &cur_node, const CompositeInfo& info, const AnfNodePtr &node) {
   if (cur_node == node) {
     return FOLLOW;
   }
@@ -80,20 +118,11 @@ IncludeType IncludeFusedBasicOpForward(const AnfNodePtr &cur_node, bool has_redu
     return EXCLUDE;
   }
 
-  auto &fusable_basic_ops = get_fusable_basic_ops();
-  auto &fusable_basic_ops_with_reduce = get_fusable_basic_ops_with_reduce();
-  bool is_fusable = false;
-  if (has_reduce) {
-    is_fusable = std::any_of(fusable_basic_ops_with_reduce.begin(), fusable_basic_ops_with_reduce.end(),
-                             [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
-  } else {
-    is_fusable = std::any_of(fusable_basic_ops.begin(), fusable_basic_ops.end(),
-                             [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
-  }
+  bool is_fusable = IsFuse(info, node);
   return is_fusable ? FOLLOW : EXCLUDE;
 }
 
-IncludeType IncludeFusedBasicOpBackward(const AnfNodePtr &cur_node, bool has_reduce, const AnfNodePtr &node) {
+IncludeType IncludeFusedBasicOpBackward(const AnfNodePtr &cur_node, const CompositeInfo& info, const AnfNodePtr &node) {
   if (cur_node == node) {
     return FOLLOW;
   }
@@ -111,16 +140,8 @@ IncludeType IncludeFusedBasicOpBackward(const AnfNodePtr &cur_node, bool has_red
   if (!IsPrimitiveCNode(node)) {
     return EXCLUDE;
   }
-  auto &fusable_basic_ops = get_fusable_basic_ops();
-  auto &fusable_basic_ops_with_reduce = get_fusable_basic_ops_with_reduce();
-  bool is_fusable;
-  if (has_reduce) {
-    is_fusable = std::any_of(fusable_basic_ops_with_reduce.begin(), fusable_basic_ops_with_reduce.end(),
-                             [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
-  } else {
-    is_fusable = std::any_of(fusable_basic_ops.begin(), fusable_basic_ops.end(),
-                             [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
-  }
+
+  bool is_fusable = IsFuse(info, node);
   return is_fusable ? FOLLOW : EXCLUDE;
 }
 
@@ -137,7 +158,7 @@ bool CheckCircle(const std::set<AnfNodePtr> &fused_op_set, const AnfNodePtr &che
   for (auto input : inputs) {
     if (input->isa<CNode>() && !fused_op_set.count(input)) {
       std::set<AnfNodePtr> done;
-      std::vector<AnfNodePtr> todos = {inputs};
+      std::vector<AnfNodePtr> todos = {input};
       while (!todos.empty()) {
         auto node = todos.back();
         todos.pop_back();
@@ -194,21 +215,26 @@ bool IsMakeTupleOut(const AnfNodePtr &out, AnfNodePtrList &real_outs) {
   return false;
 }
 
-std::vector<AnfNodePtr> RemoveCircle(const std::vector<AnfNodePtr> &fused_op) {
+std::vector<AnfNodePtr> RemoveCircle(const std::vector<AnfNodePtr> &fused_op, bool is_backward) {
   std::set<AnfNodePtr> cached_unconnected_set;
   std::set<AnfNodePtr> fused_op_set(fused_op.begin(), fused_op.end());
+  auto include = [&fused_op_set](const AnfNodePtr &node) {
+    if (fused_op_set.count(node)) {
+      return FOLLOW;
+    }
+    return EXCLUDE;
+  };
   for (auto iter = fused_op.rbegin(); iter != fused_op.rend(); ++iter) {
     bool has_circle = CheckCircle(fused_op_set, *iter, cached_unconnected_set);
     // delete the circle node and the node which depend on the circle node in fused op
     if (has_circle) {
-      auto include = [&fused_op_set](const AnfNodePtr &node) {
-        if (fused_op_set.count(node)) {
-          return FOLLOW;
-        }
-        return EXCLUDE;
-      };
       auto mng = (*iter)->func_graph()->manager();
-      auto erase_nodes = DeepUsersSearch(*iter, include, mng);
+      std::vector<AnfNodePtr> erase_nodes;
+      if (is_backward) {
+        erase_nodes = DeepUsersSearch(*iter, include, mng);
+      } else {
+        erase_nodes = DeepLinkedGraphSearch(*iter, include);
+      }
       for (auto erase_node : erase_nodes) {
         fused_op_set.erase(erase_node);
       }
@@ -281,14 +307,15 @@ void TopoSortForNodeList(std::vector<AnfNodePtr> &lst) {
 std::vector<AnfNodePtr> FindFuseCNodes(const CNodePtr &cnode) {
   auto func_graph = cnode->func_graph();
   auto composite_g = GetValueNode<FuncGraphPtr>(cnode->input(0));
-  auto has_reduce = HasReduceOps(composite_g);
+  CompositeInfo info;
+  GetCompositeInfo(composite_g, info);
   auto mng = func_graph->manager();
   // Search fusable nodes according input direction.
-  auto include_func_forward = std::bind(IncludeFusedBasicOpForward, cnode, has_reduce, std::placeholders::_1);
+  auto include_func_forward = std::bind(IncludeFusedBasicOpForward, cnode, info, std::placeholders::_1);
   auto used_nodes = DeepLinkedGraphSearch(cnode, include_func_forward);
   std::reverse(used_nodes.begin(), used_nodes.end());
   // Search fusable nodes according output direction.
-  auto include_func_backward = std::bind(IncludeFusedBasicOpBackward, cnode, has_reduce, std::placeholders::_1);
+  auto include_func_backward = std::bind(IncludeFusedBasicOpBackward, cnode, info, std::placeholders::_1);
   auto user_nodes = DeepUsersSearch(cnode, include_func_backward, mng);
 
   used_nodes.insert(used_nodes.end(), user_nodes.begin() + 1, user_nodes.end());
