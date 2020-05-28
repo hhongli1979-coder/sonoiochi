@@ -34,7 +34,7 @@
 #include "device/kernel_info.h"
 #include "ir/dtype/type.h"
 #include "kernel/tbe/tbe_convert_utils.h"
-#include "securec/include/securec.h"
+#include "./securec.h"
 #include "operator/ops.h"
 
 namespace mindspore {

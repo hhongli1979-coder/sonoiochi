@@ -19,7 +19,7 @@
 #include "kernel/kernel.h"
 #include "kernel/akg/akgkernelbuild.h"
 #include "nlohmann/json.hpp"
-#include "securec/include/securec.h"
+#include "./securec.h"
 #include "pipeline/parse/python_adapter.h"
 #include "utils/log_adapter.h"
 #include "utils/convert_utils.h"

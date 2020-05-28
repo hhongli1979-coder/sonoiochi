@@ -18,7 +18,7 @@
 #include "include/errorcode.h"
 #include "include/tensor.h"
 #include "common/mslog.h"
-#include "securec/include/securec.h"
+#include "./securec.h"
 
 namespace mindspore {
 namespace predict {

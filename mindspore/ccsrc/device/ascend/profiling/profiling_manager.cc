@@ -20,7 +20,7 @@
 #include <vector>
 
 #include <nlohmann/json.hpp>
-#include "securec/include/securec.h"
+#include "./securec.h"
 #include "./prof_mgr_core.h"
 #include "device/ascend/profiling/plugin_impl.h"
 #include "device/ascend/profiling/profiling_engine_impl.h"

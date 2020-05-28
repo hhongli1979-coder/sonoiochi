@@ -30,7 +30,7 @@
 #define private public
 #include "transform/types.h"
 #include "transform/convert.h"
-#include "securec/include/securec.h"
+#include "./securec.h"
 #include "utils/utils.h"
 using std::cout;
 using std::endl;

@@ -20,7 +20,7 @@
 #include "common/common_test.h"
 #include "common/py_func_graph_fetcher.h"
 
-#include "securec/include/securec.h"
+#include "./securec.h"
 #include "ir/meta_tensor.h"
 
 namespace mindspore {
