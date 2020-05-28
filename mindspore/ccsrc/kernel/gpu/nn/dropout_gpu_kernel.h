@@ -18,9 +18,9 @@
 #define MINDSPORE_CCSRC_KERNEL_GPU_NN_DROPOUT_GPU_KERNEL_H_
 
 #include <vector>
+#include <curand.h>
 #include "kernel/gpu/gpu_kernel.h"
 #include "kernel/gpu/gpu_kernel_factory.h"
-#include "include/curand.h"
 
 namespace mindspore {
 namespace kernel {

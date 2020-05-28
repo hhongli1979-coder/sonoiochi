@@ -14,15 +14,14 @@
  * limitations under the License.
  */
 
+#include "batchnorm_fold2_impl.cuh"
 #include <stdint.h>
 #include <thrust/device_ptr.h>
 #include <thrust/fill.h>
 #include <thrust/reduce.h>
 #include <thrust/system/cuda/execution_policy.h>
-#include "batchnorm_fold2_impl.cuh"
+#include <cuda_runtime.h>
 #include "batchnorm_fold_impl.cuh"
-#include "include/cuda_runtime.h"
-
 
 template <typename T>
 __global__ void BatchNormFold2Kernel(const T *x, const T *beta, const T *gamma, const T *batch_std, const T *batch_mean,
