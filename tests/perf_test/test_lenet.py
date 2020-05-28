@@ -22,7 +22,7 @@ import mindspore.ops.composite as C
 from mindspore import Tensor
 from mindspore import context
 from mindspore.common.api import _executor
-from mindspore.model_zoo.lenet import LeNet
+from model_zoo.lenet.lenet import LeNet
 
 context.set_context(mode=context.GRAPH_MODE)
 
