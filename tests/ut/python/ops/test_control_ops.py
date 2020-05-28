@@ -25,7 +25,7 @@ from mindspore.ops import composite as C
 from mindspore.ops import functional as F
 from mindspore.ops import operations as P
 
-context.set_context(mode=context.GRAPH_MODE)
+context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
 
 
 def cond_data_test(x_init, y_init):
@@ -444,3 +444,33 @@ def test_control_depend_check():
         depend = P.ControlDepend(2)
     with pytest.raises(TypeError) as e:
         depend = P.ControlDepend((2,))
+
+def test_tensor_cond():
+    class Net(nn.Cell):
+        def __init__(self):
+            super(Net, self).__init__()
+            self.t = Tensor(np.array(0, np.bool))
+            self.f = Tensor(np.array(1, np.bool))
+            self.t1 = Tensor(np.array([True], np.bool))
+            self.f1 = Tensor(np.array([False], np.bool))
+        def construct(self, x, y):
+            t = 0
+            if self.t or self.f:
+                t =  x + y
+            else:
+                t = x - y
+            if self.t1 and self.f:
+                t = t + x * y
+            else:
+                t = t + x / y
+            if not self.t1 and not self.t:
+                t = t - x * y
+            else:
+                t = t - x/y
+            return t
+            
+            
+    x = Tensor(np.ones([6, 8, 10], np.int32))
+    y = Tensor(np.ones([6, 8, 10], np.int32))
+    net = Net()
+    out = net(x, y)

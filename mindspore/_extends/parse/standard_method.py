@@ -16,8 +16,10 @@
 # ============================================================================
 """standard_method"""
 from dataclasses import dataclass
+from mindspore.common import dtype as mstype
 from ...ops import functional as F
 from ...ops import operations as P
+from ...ops.primitive import constexpr
 from ...ops.composite import tail, core, MultitypeFuncGraph, env_get, hyper_add, \
     zeros_like, ones_like
 from ...ops.composite.base import _append
@@ -101,10 +103,18 @@ def bool_(x):
     """Implementation of `bool`."""
     return x.__bool__()
 
+@constexpr
+def check_is_tensor_bool_cond(shp):
+    if tuple(shp) == () or tuple(shp) == (1,):
+        return True
+    raise ValueError("tensor as bool condition, its shape should be [] or [1], but got ", shp)
 
 def tensor_bool(x):
     """return immedate x, x is a tensor of bool value"""
-    return x
+    is_cond = check_is_tensor_bool_cond(F.shape(x))
+    if is_cond and F.isconstant(x):
+        return F.const_tensor_to_bool(x)
+    return F.cast(x, mstype.bool_)
 
 
 def and_(x, y):

@@ -47,7 +47,7 @@ from .math_ops import (Abs, ACos, AddN, AssignAdd, AssignSub, Atan2, BatchMatMul
                        NPUGetFloatStatus, Pow, RealDiv, IsNan, IsInf, IsFinite, FloatStatus,
                        Reciprocal, CumSum,
                        Sin, Sqrt, Rsqrt,
-                       Square, Sub, TensorAdd, Sign, Round, SquareSumAll)
+                       Square, Sub, TensorAdd, Sign, Round, SquareSumAll, ConstTensorToBool)
 from .random_ops import (RandomChoiceWithMask)
 from .nn_ops import (LSTM, SGD, Adam, ApplyMomentum, BatchNorm,
                      BiasAdd, Conv2D,
@@ -260,7 +260,8 @@ __all__ = [
     "Atan2",
     "ApplyRMSProp",
     "ApplyCenteredRMSProp",
-    "SquareSumAll"
+    "SquareSumAll", 
+    "ConstTensorToBool"
 ]
 
 __all__.extend(thor_ops.__all__)
