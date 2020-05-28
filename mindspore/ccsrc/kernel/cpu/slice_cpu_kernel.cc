@@ -26,8 +26,9 @@ void SliceCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   size_ = AnfAlgo::GetNodeAttr<std::vector<int>>(kernel_node, SIZE);
 
   input_shape_ = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-  if (input_shape_.size() < 4) {
-    for (size_t i = 0; i < 4 - input_shape_.size(); ++i) {
+  auto dim_num = input_shape_.size();
+  if (dim_num < 4) {
+    for (size_t i = 0; i < 4 - dim_num; ++i) {
       input_shape_.insert(input_shape_.begin(), 1);
       begin_.insert(begin_.begin(), 0);
       size_.insert(size_.begin(), 1);
