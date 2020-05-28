@@ -15,10 +15,10 @@
  */
 
 #include "assign_add_impl.cuh"
+#include <cuda_fp16.h>
 #include "device/gpu/cuda_common.h"
-#include "include/cuda_fp16.h"
 template <typename T>
-__global__ void AssignAdd(const size_t size, T* ref, const T* value, T* output) {
+__global__ void AssignAdd(const size_t size, T *ref, const T *value, T *output) {
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < (size); pos += blockDim.x * gridDim.x) {
     output[pos] = ref[pos] + value[pos];
     ref[pos] = output[pos];
@@ -27,14 +27,14 @@ __global__ void AssignAdd(const size_t size, T* ref, const T* value, T* output) 
 }
 
 template <typename T>
-void CalAssignAdd(const size_t size, T* ref, const T* value, T* output, cudaStream_t cuda_stream) {
+void CalAssignAdd(const size_t size, T *ref, const T *value, T *output, cudaStream_t cuda_stream) {
   AssignAdd<<<GET_BLOCKS(size), GET_THREADS, 0, cuda_stream>>>(size, ref, value, output);
 
   return;
 }
 
-template void CalAssignAdd<float>(const size_t size, float* ref, const float* value, float* output,
+template void CalAssignAdd<float>(const size_t size, float *ref, const float *value, float *output,
                                   cudaStream_t cuda_stream);
-template void CalAssignAdd<half>(const size_t size, half* ref, const half* value, half* output,
+template void CalAssignAdd<half>(const size_t size, half *ref, const half *value, half *output,
                                  cudaStream_t cuda_stream);
-template void CalAssignAdd<int>(const size_t size, int* ref, const int* value, int* output, cudaStream_t cuda_stream);
+template void CalAssignAdd<int>(const size_t size, int *ref, const int *value, int *output, cudaStream_t cuda_stream);

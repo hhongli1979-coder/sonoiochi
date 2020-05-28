@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-#include <stdint.h>
 #include "sparse_cross_entropy_cuda_impl.cuh"
-#include "include/cuda_runtime.h"
+#include <cuda_runtime.h>
+#include <stdint.h>
 
 template <typename T>
 __global__ void CalCrossEntropyKernel(const float *logits, T *labels, const int batch_size, const int class_num,

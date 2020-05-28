@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-#include <stdint.h>
 #include "dropout_impl.cuh"
-#include "include/cuda_runtime.h"
+#include <cuda_runtime.h>
+#include <stdint.h>
 
 __global__ void DropoutForwardKernel(const float *input, float *mask, float *output, size_t num_count,
                                      float drop_prob) {
