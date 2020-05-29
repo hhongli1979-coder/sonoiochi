@@ -28,6 +28,7 @@
 #include "common/utils.h"
 #include "session/anf_runtime_algorithm.h"
 #include "operator/ops.h"
+#include "debug/e2e_dump.h"
 
 namespace mindspore {
 namespace device {
@@ -234,6 +235,25 @@ void CPUKernelRuntime::AddRuntimeAddress(DeviceAddress *address, std::vector<ker
   input_list->push_back(input);
 }
 
+void CPUKernelRuntime::CPUDumpInputOutput(const std::vector<kernel::AddressPtr> &inputs,
+                                          const std::vector<kernel::AddressPtr> &outputs) {
+    auto kernel_name = kernel->fullname_with_scope();
+    const std::string strsrc = "/";
+    const std::string strdst = "--";
+    std::string::size_type pos = 0;
+    while ((pos = kernel_name.find(strsrc, pos)) != std::string::npos) {
+      kernel_name.replace(pos, strsrc.size(), strdst);
+      pos += strdst.size();
+    }
+    for (size_t i = 0; i < inputs.size(); ++i) {
+      Dump::DumpToFile(kernel_name + "_in_" + std::to_string(i) + ".bin", inputs[i]->addr, 100);
+    }
+
+    for (size_t i = 0; i < outputs.size(); ++i) {
+      Dump::DumpToFile(kernel_name + "_out_" + std::to_string(i) + ".bin", outputs[i]->addr, 100);
+    }
+}
+
 bool CPUKernelRuntime::Run(session::KernelGraph *kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   resource_manager_.ResetAddressRefCount(kernel_graph);
@@ -261,7 +281,10 @@ bool CPUKernelRuntime::Run(session::KernelGraph *kernel_graph) {
       MS_EXCEPTION_IF_NULL(device_address);
       AddRuntimeAddress(device_address, &kernel_workspaces);
     }
+
     auto ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, 0);
+    CPUDumpInputOutput(kernel_inputs, kernel_outputs);
+
     resource_manager_.DecreaseAddressRefCount(kernel);
     if (!ret) {
       MS_LOG(EXCEPTION) << "Launch kernel failed.";
