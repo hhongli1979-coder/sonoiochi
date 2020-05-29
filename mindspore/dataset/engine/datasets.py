@@ -1060,7 +1060,7 @@ class Dataset:
             return self.input[0].is_sync()
         return False
 
-    def sync_update(self, condition_name, num_batch=None, data=None):
+    def sync_update(self, condition_name=None, num_batch=None, data=None):
         """
         Release a blocking condition and triger callback with given data.
 
@@ -1071,11 +1071,15 @@ class Dataset:
             data (dict or None): The data passed to the callback.
         """
         notifiers_dict = self.get_sync_notifiers()
-        if condition_name not in notifiers_dict:
-            raise RuntimeError("Condition name not found")
         if num_batch is not None:
             num_batch *= self.get_batch_size()
-        notifiers_dict[condition_name](num_batch, data)
+        if condition_name is None and notifiers_dict is not None:
+            for name in notifiers_dict:
+                notifiers_dict[name](num_batch, data)
+        elif condition_name in notifiers_dict:
+            notifiers_dict[condition_name](num_batch, data)
+        else:
+            raise RuntimeError("Condition name not found")
 
     def get_batch_size(self):
         """
