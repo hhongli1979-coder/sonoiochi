@@ -245,7 +245,7 @@ class ANode : public AnfNode {
   MS_DECLARE_PARENT(ANode, AnfNode);
 };
 
-// Parameter represents the parameter inputs of a function. They have no value.
+// dd represents the parameter inputs of a function. They have no value.
 // Attributes:
 // default_param_value_: used to hold the inputting tensor of the model.
 class Parameter : public ANode {
@@ -262,7 +262,7 @@ class Parameter : public ANode {
   std::string fullname_with_scope() override { return name(); };
 
   bool has_default() const { return has_default_; }
-  void set_default_param(ParamValuePtr param) {
+  void set_default_ddparam(ParamValuePtr param) {
     default_param_ = param;
     has_default_ = true;
   }
