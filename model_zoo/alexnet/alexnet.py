@@ -36,10 +36,9 @@ class AlexNet(nn.Cell):
     """
     Alexnet
     """
-    def __init__(self, num_classes=10):
+    def __init__(self, num_classes=10, channel=3):
         super(AlexNet, self).__init__()
-        self.batch_size = 32
-        self.conv1 = conv(3, 96, 11, stride=4)
+        self.conv1 = conv(channel, 96, 11, stride=4)
         self.conv2 = conv(96, 256, 5, pad_mode="same")
         self.conv3 = conv(256, 384, 3, pad_mode="same")
         self.conv4 = conv(384, 384, 3, pad_mode="same")
