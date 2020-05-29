@@ -46,6 +46,29 @@ def test_slice():
     print("output:\n", output)
     assert (output.asnumpy() == expect).all()
 
+class Slice2(nn.Cell):
+    def __init__(self):
+        super(Slice2, self).__init__()
+        self.slice = P.Slice()
+
+    def construct(self, x):
+        return self.slice(x, (0, 0), (2, 2))
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_slice2():
+    #x = Tensor(np.random.randn(5, 5).astype(np.float32), mstype.float32)
+    x = Tensor(np.arange(5 * 5).reshape(5, 5), mstype.float32)
+    print(x)
+    expect = [[0., 1.],
+              [5., 6.]]
+
+    slice = Slice2()
+    output = slice(x)
+    print("output:\n", output)
+    assert (output.asnumpy() == expect).all()
 
 if __name__ == '__main__':
     test_slice()
+    test_slice2()
