@@ -16,22 +16,14 @@
 from mindspore.nn.cell import Cell
 from mindspore.communication.management import GlobalComm, get_group_size
 from mindspore.ops import functional as F, composite as C, operations as P
-from mindspore.ops.operations.comm_ops import AllReduce, ReduceOp
+from mindspore.ops.operations.comm_ops import AllReduce
+from mindspore.parallel._auto_parallel_context import auto_parallel_context
 import mindspore.common.dtype as mstype
 
 reduce_opt = C.MultitypeFuncGraph("reduce_opt")
 
-_all_reduce = AllReduce()
-
-
-def _init_optimizer_allreduce():
-    global _all_reduce
-    _all_reduce = AllReduce(ReduceOp.SUM, GlobalComm.WORLD_COMM_GROUP)
-    _all_reduce.add_prim_attr('fusion', 1)
-
-
-@reduce_opt.register("Function", "Number", "Bool", "Tensor")
-def _tensors_allreduce_mean(mul, degree, allreduce_filter, grad):
+@reduce_opt.register("Function", "Number", "Bool", "Tensor", "Function")
+def _tensors_allreduce_mean(mul, degree, allreduce_filter, grad, opt):
     """
     Apply mean and allreduce on gradient. Allreduce is a communication operation used for distributed deep learning.
 
@@ -40,13 +32,14 @@ def _tensors_allreduce_mean(mul, degree, allreduce_filter, grad):
         degree (int): The mean coefficient.
         allreduce_filter (bool): When it is true, allreduce would apply.
         grad (Tensor): The gradient tensor before operation.
+        opt(Function): AllReduce operator.
 
     Returns:
         Tensor, the gradient tensor after operation.
     """
     if allreduce_filter:
         degree = F.scalar_cast(degree, F.dtype(grad))
-        grad = _all_reduce(grad)
+        grad = opt(grad)
         cast_op = P.Cast()
         return mul(grad, cast_op(F.scalar_to_array(1.0/degree), F.dtype(grad)))
     return grad
@@ -76,21 +69,21 @@ def _tensors_allreduce_mean_with_sparse(mul, degree, allreduce_filter, grad):
         grad = (indices, dout, dout[2])
     return grad
 
-
-@reduce_opt.register("Bool", "Tensor")
-def _tensors_allreduce(allreduce_filter, grad):
+@reduce_opt.register("Bool", "Tensor", "Function")
+def _tensors_allreduce(allreduce_filter, grad, opt):
     """
     Apply allreduce on gradient.
 
     Args:
         allreduce_filter (bool): When it is true, allreduce would apply.
         grad (Tensor): The gradient tensor before operation.
+        opt(Function): AllReduce operator.
 
     Returns:
         Tensor, the gradient tensor after operation.
     """
     if allreduce_filter:
-        return _all_reduce(grad)
+        return opt(grad)
     return grad
 
 
@@ -140,7 +133,7 @@ def _tensors_cast_datatype(datatype, grad):
     Cast gradient to datatype.
 
     Args:
-        datatype (mstype): the destination datatype of gradient.
+        datatype (mstype): The destination datatype of gradient.
         grad (Tensor): The gradient tensor before operation.
 
     Returns:
@@ -148,6 +141,27 @@ def _tensors_cast_datatype(datatype, grad):
     """
     return F.cast(grad, datatype)
 
+
+def _get_fusion_group(param_len, split_indices):
+    """
+    Get the allreduce fusion group of each parameter according to the parameter indices.
+
+    Args:
+        param_len(int): The number of parameters.
+        split_indices(list):  The indices list.
+
+    Returns:
+        tuple, the allreduce fusion group tuple.
+    """
+    fusion_id = 1
+    groups = ()
+    for i in range(param_len):
+        groups = groups + (fusion_id,)
+        if split_indices[fusion_id - 1] <= i + 1:
+            if fusion_id >= len(split_indices):
+                continue
+            fusion_id = fusion_id + 1
+    return groups
 
 class DistributedGradReducer(Cell):
     """
@@ -234,7 +248,13 @@ class DistributedGradReducer(Cell):
             self.degree = degree
         self.mean = mean
         self.allreduce_filter = tuple(x.layerwise_parallel is False for x in parameters)
-        _init_optimizer_allreduce()
+        parallel_optimizer = auto_parallel_context().get_enable_parallel_optimizer()
+        indices = auto_parallel_context().get_all_reduce_fusion_split_indices_is_set()
+        if parallel_optimizer and indices is not None:
+            self.fusion_group = _get_fusion_group(len(parameters), indices)
+        else:
+            self.fusion_group = _get_fusion_group(len(parameters), [len(parameters)])
+        self.world_group = GlobalComm.WORLD_COMM_GROUP
 
     def construct(self, grads):
         # In some circumstances, the data precision of grads could be mixed with float16 and float32. Thus, the
@@ -242,11 +262,16 @@ class DistributedGradReducer(Cell):
         # and cast back after the operation.
         datatypes = self.hyper_map(F.partial(_get_datatype), grads)
         grads = self.hyper_map(F.partial(_cast_datatype, mstype.float32), grads)
+        opt_list = ()
+        for i in self.fusion_group:
+            opt = AllReduce('sum', self.world_group, i)
+            opt_list = opt_list + (opt,)
 
         if self.mean:
-            new_grad = self.hyper_map(F.partial(reduce_opt, self.mul, self.degree), self.allreduce_filter, grads)
+            new_grad = self.hyper_map(F.partial(reduce_opt, self.mul, self.degree),
+                                      self.allreduce_filter, grads, opt_list)
         else:
-            new_grad = self.hyper_map(F.partial(reduce_opt), self.allreduce_filter, grads)
+            new_grad = self.hyper_map(F.partial(reduce_opt), self.allreduce_filter, grads, opt_list)
 
         new_grad = self.hyper_map(F.partial(_cast_datatype), datatypes, new_grad)
         return new_grad
