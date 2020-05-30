@@ -24,7 +24,8 @@ import pytest
 import mindspore as ms
 import mindspore.common.api as me
 import mindspore.nn as nn
-from mindspore import Tensor
+from mindspore.ops import composite as C
+from mindspore import Tensor, CooTensor, context
 from mindspore.common.initializer import initializer
 from mindspore.common.parameter import Parameter
 from ..ut_filter import non_graph_engine
@@ -454,3 +455,53 @@ def test_tensor_operation():
     assert np.all(res.asnumpy() == np.ones((3, 3)) * 2)
     with pytest.raises(TypeError):
         res = x * (2, 3)
+
+
+def test_coo_tensor():
+    indices = Tensor([[0, 0], [1, 2]])
+    values = Tensor([1, 2], dtype=ms.float32)
+    dense_shape = Tensor([3, 4], dtype=ms.int32)
+    coo = CooTensor(indices, values, dense_shape)
+    print(coo)
+    print(coo.indices)
+    print(coo.values)
+    print(coo.dense_shape)
+    print(coo.abstract())
+
+
+def test_coo_tensor_in_forward():
+    context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
+    class Mul(nn.Cell):
+        def __init__(self):
+            super(Mul, self).__init__()
+
+        def construct(self, x, y):
+            return x * y
+
+    x = Tensor(np.ones([3, 4], np.float32))
+
+    indices = Tensor([[0, 0], [1, 2]])
+    values = Tensor([1, 2], dtype=ms.float32)
+    dense_shape = Tensor([3, 4], dtype=ms.int32)
+    y = CooTensor(indices, values, dense_shape)
+
+    Mul()(x, y)
+
+
+def test_coo_tensor_as_grad():
+    context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
+    grad_all = C.GradOperation('get_all', get_all=True)
+    class Mul(nn.Cell):
+        def __init__(self):
+            super(Mul, self).__init__()
+
+        def construct(self, x, y):
+            return x * y
+
+    x = Tensor(np.ones([3, 4], np.float32))
+
+    indices = Tensor([[0, 0], [1, 2]])
+    values = Tensor([1, 2], dtype=ms.float32)
+    dense_shape = Tensor([3, 4], dtype=ms.int32)
+    y = CooTensor(indices, values, dense_shape)
+    grad_all(Mul())(x, y)

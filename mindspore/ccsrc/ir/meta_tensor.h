@@ -422,10 +422,28 @@ class Tensor : public MetaTensor {
   DeviceAddressPtr device_address_{nullptr};
 };
 
+// CooTensor entity class
+class CooTensor : public MetaTensor {
+ public:
+  CooTensor() = default;
+  std::string ToString() const override;
+  CooTensor(const Tensor &indices, const Tensor &values, const Tensor &dense_shape);
+  ~CooTensor() override = default;
+  MS_DECLARE_PARENT(CooTensor, MetaTensor);
+  abstract::AbstractBasePtr ToAbstract() override;
+  std::string Abstract();
+
+ private:
+  Tensor indices_;
+  Tensor values_;
+  Tensor dense_shape_;
+};
+
 using TensorPtr = std::shared_ptr<Tensor>;
 using MetaTensorPtr = std::shared_ptr<MetaTensor>;
 using TensorPtrList = std::vector<std::shared_ptr<Tensor>>;
-
+using CooTensorPtr = std::shared_ptr<CooTensor>;
+using CooTensorList = std::vector<CooTensorPtr>;
 }  // namespace tensor
 }  // namespace mindspore
 

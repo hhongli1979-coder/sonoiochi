@@ -16,12 +16,13 @@
 import numpy as np
 
 from .._c_expression import Tensor as Tensor_
+from .._c_expression import CooTensor as CooTensor_
 from .._c_expression import MetaTensor
 from .._checkparam import check_type, check_typename
 from . import dtype as mstype
 from ._register_for_tensor import tensor_operator_registry
 
-__all__ = ['Tensor', 'MetaTensor']
+__all__ = ['Tensor', 'MetaTensor', 'CooTensor']
 
 
 class Tensor(Tensor_):
@@ -167,3 +168,14 @@ class Tensor(Tensor_):
             raise TypeError("init_flag must be bool.")
         self.set_init_flag(value)
         self._init_flag = value
+
+
+class CooTensor(CooTensor_):
+    def __init__(self, indices, values, dense_shape):
+        check_type('CooTensor indices', indices, (Tensor_,))
+        check_type('CooTensor values', values, (Tensor_,))
+        check_type('CooTensor dense_shape', dense_shape, (Tensor_,))
+        self.indices = indices
+        self.values = values
+        self.dense_shape = dense_shape
+        super(CooTensor, self).__init__(indices, values, dense_shape)

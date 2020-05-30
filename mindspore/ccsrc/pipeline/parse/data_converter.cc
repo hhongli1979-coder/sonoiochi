@@ -39,6 +39,7 @@ using Tensor = mindspore::tensor::Tensor;
 using TensorPtr = mindspore::tensor::TensorPtr;
 using MetaTensor = mindspore::tensor::MetaTensor;
 using MetaTensorPtr = mindspore::tensor::MetaTensorPtr;
+using CooTensorPtr = mindspore::tensor::CooTensorPtr;
 
 namespace {
 bool ConvertTuple(const py::object &obj, ValuePtr *const data, bool use_signature) {
@@ -208,6 +209,18 @@ bool ConvertTensor(const py::object &obj, ValuePtr *const data) {
   return true;
 }
 
+bool ConvertCooTensor(const py::object &obj, ValuePtr *const data) {
+  MS_LOG(DEBUG) << "Converting CooTensor object.";
+
+  auto m_tensor = obj.cast<CooTensorPtr>();
+  if (m_tensor == nullptr) {
+    MS_LOG(ERROR) << "Resolve CooTensor error, get ptr is null.";
+    return false;
+  }
+  *data = m_tensor;
+  return true;
+}
+
 FuncGraphPtr ConvertToBpropCut(py::object obj) {
   std::vector<std::string> results = data_converter::GetObjKey(obj);
   std::string obj_key = results[0];
@@ -335,6 +348,8 @@ bool ConvertData(const py::object &obj, ValuePtr *const data, bool use_signature
     ret = ConvertTensor(obj, &converted);
   } else if (py::hasattr(obj, PYTHON_META_TENSOR_FLAG)) {
     ret = ConvertMetaTensor(obj, &converted);
+  } else if (py::hasattr(obj, PYTHON_COO_TENSOR_FLAG)) {
+    ret = ConvertCooTensor(obj, &converted);
   } else if (py::hasattr(obj, PYTHON_ENVINSTANCE_FLAG)) {
     std::shared_ptr<EnvInstance> env = obj.cast<std::shared_ptr<EnvInstance>>();
     converted = env;

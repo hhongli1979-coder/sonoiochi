@@ -468,6 +468,39 @@ py::array Tensor::data_sync() {
   return data_;
 }
 
+CooTensor::CooTensor(const Tensor &indices, const Tensor &values, const Tensor &dense_shape):
+                     indices_(indices), values_(values), dense_shape_(dense_shape) {}
+
+std::string CooTensor::ToString() const {
+  std::ostringstream buf;
+  buf << "CooTensor \nindices: " << indices_.ToString()
+      << "\nvalues: " << values_.ToString()
+      << "\ndense_shape: " << dense_shape_.ToString();
+
+  return buf.str();
+}
+
+abstract::AbstractBasePtr CooTensor::ToAbstract() {
+  auto dtype = values_.Dtype();
+  if (!IsSubType(dtype, kNumber)) {
+    MS_LOG(EXCEPTION) << "Expect tensor type kNumber but got: " << dtype->ToString() << ".";
+  }
+  std::vector<int> tensor_shape;
+  auto data = dense_shape_.data();
+  py::buffer_info buf = data.request();
+  int *ptr = (int *)buf.ptr;
+  size_t size = buf.shape[0];
+  for (size_t i = 0; i < size; i++) {
+    tensor_shape.push_back(ptr[i]);
+  }
+  auto abs_tensor = std::make_shared<abstract::AbstractTensor>(dtype, tensor_shape);
+  return abs_tensor;
+}
+
+std::string CooTensor::Abstract() {
+  return ToAbstract()->ToString();
+}
+
 REGISTER_PYBIND_DEFINE(Tensor, ([](const py::module *m) {
                          // dtype should define before Tensor, because Tensor init depend dtype
                          (void)py::class_<Tensor, std::shared_ptr<Tensor>>(*m, "Tensor")
@@ -585,6 +618,11 @@ REGISTER_PYBIND_DEFINE(Tensor, ([](const py::module *m) {
                            .def_readonly(PYTHON_META_TENSOR_FLAG, &MetaTensor::parse_info_)
                            .def("dtype", &MetaTensor::Dtype, "Get the MetaTensor's dtype.")
                            .def("shape", &MetaTensor::GetPyTupleShape, "Get the MetaTensor's shape.");
+                         (void)py::class_<CooTensor, std::shared_ptr<CooTensor>>(*m, "CooTensor")
+                           .def(py::init<Tensor, Tensor, Tensor>(), py::arg("indices"), py::arg("values"), py::arg("dense_shape"))
+                           .def("__str__", &CooTensor::ToString)
+                           .def("abstract", &CooTensor::Abstract)
+                           .def_readonly(PYTHON_COO_TENSOR_FLAG, &CooTensor::parse_info_);
                        }));
 
 }  // namespace tensor

@@ -331,6 +331,10 @@ void BaseDigraph::FuncGraphParameters(const FuncGraphPtr &key) {
           auto m_tensor = py_p.cast<std::shared_ptr<tensor::MetaTensor>>();
           py::tuple shape = m_tensor->GetPyTupleShape();
           buffer_ << "[" << py::str(shape) << "]";
+        } else if (py::hasattr(py_p, PYTHON_COO_TENSOR_FLAG)) {
+          auto m_tensor = py_p.cast<std::shared_ptr<tensor::CooTensor>>();
+          py::tuple shape = m_tensor->GetPyTupleShape();
+          buffer_ << "[" << py::str(shape) << "]";
         }
       }
     }
