@@ -22,6 +22,7 @@
 #include "optimizer/irpass/arithmetic_simplify.h"
 #include "optimizer/irpass/special_op_eliminate.h"
 #include "optimizer/irpass/item_tuple_eliminate.h"
+#include "optimizer/irpass/indexed_slices_eliminate.h"
 #include "optimizer/irpass/env_item_eliminate.h"
 #include "optimizer/irpass/tile_eliminate.h"
 #include "optimizer/irpass/cast_eliminate.h"
@@ -58,6 +59,13 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   // ops eliminate
   item_tuple_eliminate_ =
     MakeSubstitution(ItemTupleEliminater(), "item_tuple_eliminate", {prim::kPrimTupleGetItem, prim::kPrimTupleSetItem});
+  indexed_slices_get_values_eliminate_ = MakeSubstitution(
+    IndexedSlicesGetValuesEliminater(), "indexed_slices_get_values_eliminate", prim::kPrimIndexedSlicesGetValues);
+  indexed_slices_get_indices_eliminate_ = MakeSubstitution(
+    IndexedSlicesGetIndicesEliminater(), "indexed_slices_get_indices_eliminate", prim::kPrimIndexedSlicesGetIndices);
+  indexed_slices_get_dense_shape_eliminate_ =
+    MakeSubstitution(IndexedSlicesGetDenseShapeEliminater(), "indexed_slices_get_dense_shape_eliminate",
+                     prim::kPrimIndexedSlicesGetDenseShape);
   tile_eliminate_ = MakeSubstitution(TileMultiplyByOne(), "tile_eliminate", prim::kPrimTile);
   cast_eliminate_ = MakeSubstitution(CastEliminater(), "cast_eliminate", prim::kPrimCast);
   reshape_eliminate_ = MakeSubstitution(ReshapeEliminater(), "reshape_eliminate", prim::kPrimReshape);

@@ -59,6 +59,7 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     // Maths
     {prim::kPrimMaximumGrad, {InferImplMinOrMaxGrad, true}},
     {prim::kPrimMinimumGrad, {InferImplMinOrMaxGrad, true}},
+    {prim::kPrimIndexedSlicesMul, {InferImplIndexedSlicesMul, true}},
     // Array
     {prim::kPrimScalarToArray, {InferImplScalarToArray, true}},
     {prim::kPrimArrayToScalar, {InferImplArrayToScalar, true}},
@@ -130,6 +131,11 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimDepend, {InferImplDepend, true}},
     {prim::kPrimBroadcastGradientArgs, {InferImplBroadcastGradientArgs, false}},
     {prim::kPrimControlDepend, {InferImplControlDepend, true}},
+    {prim::kPrimMakeIndexedSlices, {InferImplMakeIndexedSlices, true}},
+    {prim::kPrimIndexedSlicesGetValues, {InferImplIndexedSlicesGetValues, true}},
+    {prim::kPrimIndexedSlicesGetIndices, {InferImplIndexedSlicesGetIndices, true}},
+    {prim::kPrimIndexedSlicesGetDenseShape, {InferImplIndexedSlicesGetDenseShape, true}},
+    {prim::kPrimZerosLikeIndexedSlices, {InferImplZerosLikeIndexedSlices, true}},
   };
   return prim_eval_implement_map;
 }
@@ -334,6 +340,11 @@ py::dict ConvertAbstractToPython(const AbstractBasePtr &abs_base) {
   py::dict dic;
   if (abs_base->isa<AbstractTensor>()) {
     auto arg_tensor = dyn_cast<AbstractTensor>(abs_base);
+    dic["shape"] = arg_tensor->shape()->shape();
+    dic["dtype"] = arg_tensor->BuildType();
+    dic["value"] = BuildValue(arg_tensor->BuildValue());
+  } else if (abs_base->isa<AbstractIndexedSlices>()) {
+    auto arg_tensor = dyn_cast<AbstractIndexedSlices>(abs_base);
     dic["shape"] = arg_tensor->shape()->shape();
     dic["dtype"] = arg_tensor->BuildType();
     dic["value"] = BuildValue(arg_tensor->BuildValue());

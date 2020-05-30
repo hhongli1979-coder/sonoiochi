@@ -85,6 +85,9 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
 
     // Miscellaneous
     irpass.item_tuple_eliminate_,
+    irpass.indexed_slices_get_values_eliminate_,
+    irpass.indexed_slices_get_indices_eliminate_,
+    irpass.indexed_slices_get_dense_shape_eliminate_,
     irpass.env_get_set_item_,
     irpass.new_env_get_item_,
     irpass.add_env_get_item_,
@@ -140,6 +143,9 @@ OptPassGroupMap GetOptPassesB(const opt::irpass::OptimizeIRPassLib &irpass) {
   opt::OptPassConfig b_1 = opt::OptPassConfig({
     irpass.zero_like_fill_zero_,
     irpass.item_tuple_eliminate_,
+    irpass.indexed_slices_get_values_eliminate_,
+    irpass.indexed_slices_get_indices_eliminate_,
+    irpass.indexed_slices_get_dense_shape_eliminate_,
     irpass.float_tuple_getitem_switch_,
     irpass.reset_defer_inline_,
     irpass.inline_,

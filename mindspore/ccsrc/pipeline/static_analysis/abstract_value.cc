@@ -417,6 +417,13 @@ BaseShapePtr AbstractTensor::BuildShape() const {
 }
 
 AbstractBasePtr AbstractTensor::Join(const AbstractBasePtr &other) {
+  if (other->isa<AbstractIndexedSlices>()) {
+    auto other_tensor = dyn_cast<AbstractIndexedSlices>(other);
+    auto element = element_->Join(other_tensor->element());
+    auto shape = ShapeJoin(this->shape(), other_tensor->shape());
+    return std::make_shared<AbstractIndexedSlices>(element->BuildType(), shape->shape(), other_tensor->indices(),
+                                                   other_tensor->values(), other_tensor->dense_shape());
+  }
   auto other_tensor = dyn_cast<AbstractTensor>(other);
   if (other_tensor == nullptr) {
     MS_LOG(EXCEPTION) << "Join failed as type mismatch, this: " << ToString() << ", other: " << other->ToString();
@@ -494,6 +501,107 @@ ShapePtr AbstractTensor::shape() const {
 }
 
 std::string AbstractTensor::ToString() const {
+  std::ostringstream buffer;
+  BaseShapePtr shape_track = GetShapeTrack();
+  MS_EXCEPTION_IF_NULL(shape_track);
+  MS_EXCEPTION_IF_NULL(element_);
+  auto value_track = GetValueTrack();
+  MS_EXCEPTION_IF_NULL(value_track);
+  buffer << type_name() << "("
+         << "shape: " << shape_track->ToString() << ", element: " << element_->ToString()
+         << ", value_ptr: " << value_track << ", value: " << value_track->ToString() << ")";
+  return buffer.str();
+}
+
+TypePtr AbstractIndexedSlices::BuildType() const {
+  MS_EXCEPTION_IF_NULL(element_);
+  TypePtr element_type = element_->BuildType();
+  return std::make_shared<IndexedSlicesType>(element_type);
+}
+
+BaseShapePtr AbstractIndexedSlices::BuildShape() const {
+  auto shape = GetShapeTrack();
+  // Guard from using set_shape(nullptr)
+  if (shape == nullptr) {
+    return kNoShape;
+  }
+  return shape;
+}
+
+AbstractBasePtr AbstractIndexedSlices::Join(const AbstractBasePtr &other) {
+  auto other_tensor = dyn_cast<AbstractIndexedSlices>(other);
+  if (other_tensor == nullptr) {
+    MS_LOG(EXCEPTION) << "Join failed as type mismatch, this: " << ToString() << ", other: " << other->ToString();
+  }
+  auto element = element_->Join(other_tensor->element_);
+  auto shape = ShapeJoin(this->shape(), other_tensor->shape());
+  auto indices = indices_->Join(other_tensor->indices_);
+  auto values = values_->Join(other_tensor->values_);
+  auto dense_shape = dense_shape_->Join(other_tensor->dense_shape_);
+  return std::make_shared<AbstractIndexedSlices>(
+    element->BuildType(), shape->shape(), indices->cast<abstract::AbstractTensorPtr>(),
+    values->cast<abstract::AbstractTensorPtr>(), dense_shape->cast<abstract::AbstractTuplePtr>());
+}
+
+bool AbstractIndexedSlices::operator==(const AbstractIndexedSlices &other) const {
+  if (&other == this) {
+    return true;
+  }
+  return (*element_ == *other.element_) && (*shape() == *other.shape()) && (*indices_ == *other.indices_) &&
+         (*values_ == *other.values_) && (*dense_shape_ == *other.dense_shape_);
+}
+
+bool AbstractIndexedSlices::operator==(const AbstractBase &other) const {
+  if (&other == this) {
+    return true;
+  }
+
+  if (other.isa<AbstractIndexedSlices>()) {
+    auto other_tensor = static_cast<const AbstractIndexedSlices *>(&other);
+    return *this == *other_tensor;
+  } else {
+    return false;
+  }
+}
+
+AbstractBasePtr AbstractIndexedSlices::Clone() const {
+  MS_EXCEPTION_IF_NULL(element_);
+  auto clone = std::make_shared<AbstractIndexedSlices>(
+    element_->BuildType(), shape()->shape(), indices_->Clone()->cast<abstract::AbstractTensorPtr>(),
+    values_->Clone()->cast<abstract::AbstractTensorPtr>(), dense_shape_->Clone()->cast<abstract::AbstractTuplePtr>());
+  return clone;
+}
+
+AbstractBasePtr AbstractIndexedSlices::Broaden() const {
+  MS_EXCEPTION_IF_NULL(element_);
+  auto broaden = std::make_shared<AbstractIndexedSlices>(
+    element_->BuildType(), shape()->shape(), indices_->Clone()->cast<abstract::AbstractTensorPtr>(),
+    values_->Clone()->cast<abstract::AbstractTensorPtr>(), dense_shape_->Clone()->cast<abstract::AbstractTuplePtr>());
+  broaden->set_value(kAnyValue);
+  return broaden;
+}
+
+AbstractBasePtr AbstractIndexedSlices::BroadenWithShape() const {
+  MS_EXCEPTION_IF_NULL(element_);
+  auto broaden = std::make_shared<AbstractIndexedSlices>(
+    element_->BuildType(), shape()->shape(), indices_->Clone()->cast<abstract::AbstractTensorPtr>(),
+    values_->Clone()->cast<abstract::AbstractTensorPtr>(), dense_shape_->Clone()->cast<abstract::AbstractTuplePtr>());
+  auto shp = shape()->Clone();
+  shp->Broaden();
+  broaden->set_shape(shp);
+  broaden->set_value(kAnyValue);
+  return broaden;
+}
+
+ShapePtr AbstractIndexedSlices::shape() const {
+  auto shp = dyn_cast<Shape>(GetShapeTrack());
+  if (shp == nullptr) {
+    MS_LOG(EXCEPTION) << "Tensor should have a shape.";
+  }
+  return shp;
+}
+
+std::string AbstractIndexedSlices::ToString() const {
   std::ostringstream buffer;
   BaseShapePtr shape_track = GetShapeTrack();
   MS_EXCEPTION_IF_NULL(shape_track);

@@ -172,6 +172,12 @@ MethodMap &GetMethodMap() {
                                     {"transpose", std::string("transpose")},     // P.transpose
                                     {"__bool__", std::string("tensor_bool")},    // C.tensor_bool
                                   }},
+                                 {kObjectTypeIndexedSlicesType,
+                                  {
+                                    {"values", prim::kPrimIndexedSlicesGetValues},           // F.indexed_slices_get_values
+                                    {"indices", prim::kPrimIndexedSlicesGetIndices},         // F.indexed_slices_get_indices
+                                    {"dense_shape", prim::kPrimIndexedSlicesGetDenseShape},  // F.indexed_slices_get_dense_shape
+                                  }},
                                  {kObjectTypeJTagged, {}},
                                  {kObjectTypeSymbolicKeyType, {}},
                                  {kObjectTypeEnvType, {}}};

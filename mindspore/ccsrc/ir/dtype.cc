@@ -137,6 +137,45 @@ bool TensorType::operator==(const Type &other) const {
   return *element_type_ == *other_elem_type;
 }
 
+TypePtr IndexedSlicesType::DeepCopy() const {
+  MS_EXCEPTION_IF_NULL(element_type_);
+  if (IsGeneric()) {
+    return std::make_shared<IndexedSlicesType>();
+  } else {
+    return std::make_shared<IndexedSlicesType>(element_type_->DeepCopy());
+  }
+}
+
+std::string IndexedSlicesType::ToString() const {
+  if (element_type_ == nullptr) {
+    return "IndexedSlices";
+  } else {
+    return "IndexedSlices[" + element_type_->ToString() + "]";
+  }
+}
+
+std::string IndexedSlicesType::DumpText() const {
+  if (element_type_ == nullptr) {
+    return "IndexedSlices";
+  } else {
+    return "IndexedSlices(" + element_type_->DumpText() + ")";
+  }
+}
+
+bool IndexedSlicesType::operator==(const Type &other) const {
+  if (!IsSameObjectType(*this, other)) {
+    return false;
+  }
+  auto other_elem_type = static_cast<const IndexedSlicesType &>(other).element_type_;
+  // When element_type_ = nullptr, which means any type of Array.
+  if (element_type_ == nullptr && other_elem_type == nullptr) {
+    return true;
+  } else if (element_type_ == nullptr || other_elem_type == nullptr) {
+    return false;
+  }
+  return *element_type_ == *other_elem_type;
+}
+
 Function::Function() : Object(kObjectTypeFunction) {
   args_ = std::vector<TypePtr>();
   retval_ = nullptr;

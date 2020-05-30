@@ -40,6 +40,7 @@ namespace mindspore {
 // namespace to support composite operators definition
 namespace prim {
 using AbstractTensor = mindspore::abstract::AbstractTensor;
+using AbstractIndexedSlices = mindspore::abstract::AbstractIndexedSlices;
 using FuncGraphAbstractClosure = mindspore::abstract::FuncGraphAbstractClosure;
 
 using mindspore::abstract::AbstractAttribute;

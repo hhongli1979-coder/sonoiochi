@@ -582,6 +582,61 @@ struct AbstractBasePtrListEqual {
 
 std::size_t AbstractBasePtrListHash(const AbstractBasePtrList &args_spec_list);
 bool AbstractBasePtrListDeepEqual(const AbstractBasePtrList &lhs, const AbstractBasePtrList &rhs);
+
+class AbstractIndexedSlices : public AbstractBase {
+ public:
+  AbstractIndexedSlices(const TypePtr &element_type, const std::vector<int> &shape, const AbstractTensorPtr &indices,
+                        const AbstractTensorPtr &values, const AbstractTuplePtr &dense_shape)
+      : AbstractBase(kAnyValue),
+        element_(std::make_shared<AbstractScalar>(kAnyValue, element_type)),
+        indices_(indices),
+        values_(values),
+        dense_shape_(dense_shape),
+        data_size_(0) {
+    if (element_type == nullptr) {
+      MS_LOG(EXCEPTION) << "element_type is nullptr";
+    }
+    set_shape(std::make_shared<Shape>(shape));
+  }
+  ~AbstractIndexedSlices() override = default;
+  MS_DECLARE_PARENT(AbstractIndexedSlices, AbstractBase)
+
+  TypePtr BuildType() const override;
+  BaseShapePtr BuildShape() const override;
+  AbstractBasePtr Clone() const override;
+  AbstractBasePtr Broaden() const override;
+  AbstractBasePtr BroadenWithShape() const;
+  AbstractBasePtr Join(const AbstractBasePtr &other) final;
+
+  bool operator==(const AbstractIndexedSlices &other) const;
+  bool operator==(const AbstractBase &other) const override;
+
+  ShapePtr shape() const;
+  std::string ToString() const override;
+  const AbstractBasePtr element() const { return element_; }
+  const AbstractTensorPtr indices() const { return indices_; }
+  const AbstractTensorPtr values() const { return values_; }
+  const AbstractTuplePtr dense_shape() const { return dense_shape_; }
+  void set_indices(const AbstractTensorPtr &indices) { indices_ = indices; }
+  void set_values(const AbstractTensorPtr &values) { values_ = values; }
+  void set_dense_shape(const AbstractTuplePtr &dense_shape) { dense_shape_ = dense_shape; }
+  size_t data_size() { return data_size_; }
+  void set_data_size(size_t data_size) { data_size_ = data_size; }
+  std::size_t hash() const override {
+    auto hash_sum = hash_combine(tid(), element_->hash());
+    hash_sum = hash_combine(hash_sum, data_size_);
+    return hash_sum;
+  }
+
+ private:
+  AbstractBasePtr element_;
+  AbstractTensorPtr indices_;
+  AbstractTensorPtr values_;
+  AbstractTuplePtr dense_shape_;
+  size_t data_size_;
+};
+using AbstractIndexedSlicesPtr = std::shared_ptr<AbstractIndexedSlices>;
+using AbstractIndexedSlicesPtrList = std::vector<AbstractIndexedSlicesPtr>;
 }  // namespace abstract
 }  // namespace mindspore
 #endif  // PIPELINE_STATIC_ANALYSIS_ABSTRACT_VALUE_H_

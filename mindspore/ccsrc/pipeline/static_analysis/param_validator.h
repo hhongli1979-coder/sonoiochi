@@ -57,6 +57,7 @@ struct ReportNameTraits {};
     static constexpr char name[] = #abstract;   \
   };
 ABSTRACT_REPORT_NAME_TRAITS(Tensor)
+ABSTRACT_REPORT_NAME_TRAITS(IndexedSlices)
 ABSTRACT_REPORT_NAME_TRAITS(Tuple)
 ABSTRACT_REPORT_NAME_TRAITS(Scalar)
 ABSTRACT_REPORT_NAME_TRAITS(List)
