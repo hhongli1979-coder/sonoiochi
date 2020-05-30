@@ -14,8 +14,9 @@
 # ============================================================================
 
 """Implementation for getitem."""
-
-from ...composite import base
+from . import _compile_utils as compile_utils
+from . import _constexpr_utils as const_utils
+from .. import base
 from ... import functional as F
 
 
@@ -214,19 +215,45 @@ def _tensor_getitem_by_slice(data, slice_index):
     return _tensor_slice(data, slice_index)
 
 
+@getitem.register("Tensor", "Tensor")
+def _tensor_getitem_by_tensor(data, tensor_index):
+    """
+    Getting item of tensor by slice.
+
+    Inputs:
+        data (Tensor): A tensor.
+        tensor_index (Tensor): An index expressed by tensor.
+
+    Outputs:
+        Tensor, element type is same as the element type of data.
+    """
+    check_dtypes = const_utils.check_index_tensor_dtype(F.dtype(tensor_index),
+                                                        const_utils.TENSOR_GETITEM)
+    result = None
+    if check_dtypes:
+        result = F.gather(data, tensor_index, 0)
+    return result
+
+
 @getitem.register("Tensor", "Tuple")
-def _tensor_getitem_by_slice_tuple(data, slice_tuple_index):
+def _tensor_getitem_by_tuple(data, tuple_index):
     """
     Getting item of tensor by slice tuple.
 
     Inputs:
         data (Tensor): A tensor.
-        slice_tuple_index (tuple): Index in tuple.
+        tuple_index (tuple): Index in tuple.
 
     Outputs:
         Tensor, element type is same as the element type of data.
     """
-    return _tensor_slice(data, slice_tuple_index)
+    indexes_types = compile_utils.hyper_map(F.typeof, tuple_index)
+    index_elements_type = const_utils.tuple_index_elements_type(indexes_types, const_utils.TENSOR_GETITEM)
+    if index_elements_type == const_utils.NO_TENSOR:
+        return _tensor_slice(data, tuple_index)
+    if index_elements_type == const_utils.ALL_TENSOR:
+        return _tensor_getitem_by_tuple_of_tensor(data, tuple_index)
+    return _tensor_getitem_by_tuple_of_mixed_tensors(data, tuple_index)
 
 
 @getitem.register("Tensor", "Ellipsis")
@@ -242,3 +269,21 @@ def _tensor_getitem_by_ellipsis(data, ellipsis_index):
         Tensor, same as data.
     """
     return _tensor_slice(data, ellipsis_index)
+
+
+def _tensor_getitem_by_tuple_of_tensor(data, tuple_index):
+    """Tensor getitem by a tuple of tensor."""
+    indices = compile_utils.generate_indices_from_tuple_of_tensor(data,
+                                                                  tuple_index,
+                                                                  const_utils.TENSOR_GETITEM)
+    result = F.gather_nd(data, indices)
+    return result
+
+
+def _tensor_getitem_by_tuple_of_mixed_tensors(data, tuple_index):
+    """Tensor getitem by a tuple of mixed tensor."""
+    indices = compile_utils.generate_indices_from_tuple_of_mixed_tensors(data,
+                                                                         tuple_index,
+                                                                         const_utils.TENSOR_GETITEM)
+    result = F.gather_nd(data, indices)
+    return result

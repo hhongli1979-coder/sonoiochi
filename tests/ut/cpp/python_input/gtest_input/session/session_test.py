@@ -12,9 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-from mindspore.ops import operations as P
-from mindspore.ops import Primitive
 import mindspore as ms
+from mindspore.ops import Primitive
+from mindspore.ops import operations as P
 
 addn = P.AddN()
 add = P.TensorAdd()
@@ -25,7 +25,7 @@ max_pool = P.MaxPoolWithArgmax(padding="same", ksize=3, strides=2)
 
 
 def test_addn_cast(x, y, z):
-    mysum = addn((x, y))
+    mysum = addn((x, y, z))
     res = cast(mysum, ms.float16)
     return res
 

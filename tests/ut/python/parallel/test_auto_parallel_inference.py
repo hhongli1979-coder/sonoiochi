@@ -2,9 +2,9 @@ import numpy as np
 
 import mindspore.nn as nn
 from mindspore import Tensor, context
-from mindspore.ops import operations as P
-from mindspore.nn import WithLossCell, TrainOneStepCell
 from mindspore.nn import Momentum
+from mindspore.nn import WithLossCell, TrainOneStepCell
+from mindspore.ops import operations as P
 from mindspore.parallel._cost_model_context import set_cost_model_context
 
 
@@ -36,4 +36,4 @@ def test_inference_phase():
     train_network.set_train()
     train_network.set_auto_parallel()
 
-    output = train_network(predict, label)
+    _ = train_network(predict, label)

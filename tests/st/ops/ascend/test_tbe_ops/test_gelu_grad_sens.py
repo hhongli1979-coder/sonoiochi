@@ -13,15 +13,13 @@
 # limitations under the License.
 # ============================================================================
 import numpy as np
-from mindspore.common.tensor import Tensor
-from mindspore.ops.composite import GradOperation
-from mindspore.nn import Cell, GELU
+
 from mindspore import context
-import pytest
-import math
-from mindspore.ops import operations as P
-import mindspore as ms
 from mindspore import log as logger
+from mindspore.common.tensor import Tensor
+from mindspore.nn import Cell, GELU
+from mindspore.ops import operations as P
+from mindspore.ops.composite import GradOperation
 
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 
@@ -32,15 +30,15 @@ class Grad(Cell):
         self.grad = GradOperation(name="get_all", get_all=True, sens_param=True)
         self.network = network
 
-    def construct(self, input, output_grad):
-        return self.grad(self.network)(input, output_grad)
+    def construct(self, input_, output_grad):
+        return self.grad(self.network)(input_, output_grad)
 
 
-def gelu_backward_me_impl(input, output_grad):
+def gelu_backward_me_impl(input_, output_grad):
     n = GELU()
     grad_with_sense = Grad(n)
     grad_with_sense.set_train()
-    input_grad = grad_with_sense(input, output_grad)
+    input_grad = grad_with_sense(input_, output_grad)
     return input_grad.asnumpy()
 
 
@@ -61,7 +59,7 @@ def gelu_backward_cmp(input_shape):
 
 class MEGeluLargeIn(Cell):
     def __init__(self):
-        super(GELU, self).__init__()
+        super(MEGeluLargeIn, self).__init__()
         self.matmul = P.MatMul()
         self.gelu = P.Gelu()
 
@@ -81,11 +79,11 @@ class GradLargeIn(Cell):
 
 
 def gelu_backward_me_large_in_impl(x1, x2, output_grad):
-    n = GradLargeIn()
+    n = GELU()
     grad_with_sense = GradLargeIn(n)
     grad_with_sense.set_train()
     input_grad = grad_with_sense(x1, x2, output_grad)
-    return input_grad[0].asnumpy(), input_grad[1].asnumpy(),
+    return input_grad[0].asnumpy(), input_grad[1].asnumpy()
 
 
 def test_grad_gelu_input_10240_1024():

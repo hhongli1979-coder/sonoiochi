@@ -13,14 +13,12 @@
 # limitations under the License.
 # ============================================================================
 
-import pytest
-from mindspore import Tensor
-import mindspore.nn as nn
-from mindspore.common.api import ms_function
 import numpy as np
+import pytest
+
 import mindspore.context as context
-from mindspore.common.initializer import initializer
-from mindspore.common.parameter import Parameter
+import mindspore.nn as nn
+from mindspore import Tensor
 
 
 class NetSoftmaxCrossEntropyWithLogits(nn.Cell):

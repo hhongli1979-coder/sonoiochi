@@ -13,12 +13,13 @@
 # limitations under the License.
 # ==============================================================================
 
-import numpy as np
 import matplotlib.pyplot as plt
-from mindspore import log as logger
+import numpy as np
+
 import mindspore.dataset.engine as de
-import mindspore.dataset.transforms.vision.py_transforms as F
 import mindspore.dataset.transforms.vision.c_transforms as C
+import mindspore.dataset.transforms.vision.py_transforms as F
+from mindspore import log as logger
 
 DATA_DIR = "../data/dataset/testImageNetData/train/"
 
@@ -58,7 +59,7 @@ def test_uniform_augment(plot=False, num_ops=2):
 
     ds_original = ds_original.batch(512)
 
-    for idx, (image, label) in enumerate(ds_original):
+    for idx, (image, _) in enumerate(ds_original):
         if idx == 0:
             images_original = np.transpose(image, (0, 2, 3, 1))
         else:
@@ -86,7 +87,7 @@ def test_uniform_augment(plot=False, num_ops=2):
 
     ds_ua = ds_ua.batch(512)
 
-    for idx, (image, label) in enumerate(ds_ua):
+    for idx, (image, _) in enumerate(ds_ua):
         if idx == 0:
             images_ua = np.transpose(image, (0, 2, 3, 1))
         else:
@@ -121,7 +122,7 @@ def test_cpp_uniform_augment(plot=False, num_ops=2):
 
     ds_original = ds_original.batch(512)
 
-    for idx, (image, label) in enumerate(ds_original):
+    for idx, (image, _) in enumerate(ds_original):
         if idx == 0:
             images_original = np.transpose(image, (0, 2, 3, 1))
         else:
@@ -148,7 +149,7 @@ def test_cpp_uniform_augment(plot=False, num_ops=2):
 
     ds_ua = ds_ua.batch(512)
 
-    for idx, (image, label) in enumerate(ds_ua):
+    for idx, (image, _) in enumerate(ds_ua):
         if idx == 0:
             images_ua = np.transpose(image, (0, 2, 3, 1))
         else:
@@ -179,9 +180,9 @@ def test_cpp_uniform_augment_exception_pyops(num_ops=2):
                      F.Invert()]
 
     try:
-        uni_aug = C.UniformAugment(operations=transforms_ua, num_ops=num_ops)
+        _ = C.UniformAugment(operations=transforms_ua, num_ops=num_ops)
 
-    except BaseException as e:
+    except Exception as e:
         logger.info("Got an exception in DE: {}".format(str(e)))
         assert "operations" in str(e)
 
@@ -199,9 +200,9 @@ def test_cpp_uniform_augment_exception_large_numops(num_ops=6):
                      C.RandomRotation(degrees=45)]
 
     try:
-        uni_aug = C.UniformAugment(operations=transforms_ua, num_ops=num_ops)
+        _ = C.UniformAugment(operations=transforms_ua, num_ops=num_ops)
 
-    except BaseException as e:
+    except Exception as e:
         logger.info("Got an exception in DE: {}".format(str(e)))
         assert "num_ops" in str(e)
 
@@ -219,11 +220,56 @@ def test_cpp_uniform_augment_exception_nonpositive_numops(num_ops=0):
                      C.RandomRotation(degrees=45)]
 
     try:
-        uni_aug = C.UniformAugment(operations=transforms_ua, num_ops=num_ops)
+        _ = C.UniformAugment(operations=transforms_ua, num_ops=num_ops)
 
-    except BaseException as e:
+    except Exception as e:
         logger.info("Got an exception in DE: {}".format(str(e)))
         assert "num_ops" in str(e)
+
+def test_cpp_uniform_augment_exception_float_numops(num_ops=2.5):
+    """
+    Test UniformAugment invalid float number of ops
+    """
+    logger.info("Test CPP UniformAugment invalid float num_ops exception")
+
+    transforms_ua = [C.RandomCrop(size=[224, 224], padding=[32, 32, 32, 32]),
+                     C.RandomHorizontalFlip(),
+                     C.RandomVerticalFlip(),
+                     C.RandomColorAdjust(),
+                     C.RandomRotation(degrees=45)]
+
+    try:
+        _ = C.UniformAugment(operations=transforms_ua, num_ops=num_ops)
+
+    except Exception as e:
+        logger.info("Got an exception in DE: {}".format(str(e)))
+        assert "integer" in str(e)
+
+def test_cpp_uniform_augment_random_crop_badinput(num_ops=1):
+    """
+    Test UniformAugment with greater crop size
+    """
+    logger.info("Test CPP UniformAugment with random_crop bad input")
+    batch_size = 2
+    cifar10_dir = "../data/dataset/testCifar10Data"
+    ds1 = de.Cifar10Dataset(cifar10_dir, shuffle=False)  # shape = [32,32,3]
+
+    transforms_ua = [
+        # Note: crop size [224, 224] > image size [32, 32]
+        C.RandomCrop(size=[224, 224]),
+        C.RandomHorizontalFlip()
+    ]
+    uni_aug = C.UniformAugment(operations=transforms_ua, num_ops=num_ops)
+    ds1 = ds1.map(input_columns="image", operations=uni_aug)
+
+    # apply DatasetOps
+    ds1 = ds1.batch(batch_size, drop_remainder=True, num_parallel_workers=1)
+    num_batches = 0
+    try:
+        for _ in ds1.create_dict_iterator():
+            num_batches += 1
+    except Exception as e:
+        assert "Crop size" in str(e)
 
 
 if __name__ == "__main__":
@@ -232,3 +278,5 @@ if __name__ == "__main__":
     test_cpp_uniform_augment_exception_pyops(num_ops=1)
     test_cpp_uniform_augment_exception_large_numops(num_ops=6)
     test_cpp_uniform_augment_exception_nonpositive_numops(num_ops=0)
+    test_cpp_uniform_augment_exception_float_numops(num_ops=2.5)
+    test_cpp_uniform_augment_random_crop_badinput(num_ops=1)

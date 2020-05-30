@@ -13,9 +13,10 @@
 # limitations under the License.
 # ============================================================================
 import numpy as np
-import mindspore.nn as nn
-import mindspore.context as context
+
 import mindspore.common.dtype as mstype
+import mindspore.context as context
+import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.common.api import ms_function
 
@@ -38,8 +39,8 @@ def test_image_gradients():
     expected_dx = np.array([[[[1, 0], [1, 0]]]]).astype(np.int32)
     net = Net()
     dy, dx = net(image)
-    assert np.any(dx.asnumpy() - expected_dx) == False
-    assert np.any(dy.asnumpy() - expected_dy) == False
+    assert not np.any(dx.asnumpy() - expected_dx)
+    assert not np.any(dy.asnumpy() - expected_dy)
 
 
 def test_image_gradients_multi_channel_depth():
@@ -60,5 +61,5 @@ def test_image_gradients_multi_channel_depth():
     net = Net()
     dy, dx = net(image)
 
-    assert np.any(dx.asnumpy() - expected_dx.asnumpy()) == False
-    assert np.any(dy.asnumpy() - expected_dy.asnumpy()) == False
+    assert not np.any(dx.asnumpy() - expected_dx.asnumpy())
+    assert not np.any(dy.asnumpy() - expected_dy.asnumpy())

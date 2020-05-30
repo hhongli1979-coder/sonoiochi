@@ -100,7 +100,7 @@ std::vector<std::string> SplitStr(const std::string &string, const std::string &
       substr = string.substr(start, index - start);
     }
     (void)substr.erase(0, substr.find_first_not_of(' '));
-    (void)substr.erase(substr.find_last_not_of(" ") + 1);
+    (void)substr.erase(substr.find_last_not_of(' ') + 1);
     auto iter = DYNAMIC_FORMAT_MAP.find(substr);
     if (iter != DYNAMIC_FORMAT_MAP.end()) {
       substr = iter->second;
@@ -113,8 +113,8 @@ std::vector<std::string> SplitStr(const std::string &string, const std::string &
   if (string.size() > start) {
     substr = string.substr(start);
   }
-  (void)substr.erase(0, substr.find_first_not_of(" "));
-  (void)substr.erase(substr.find_last_not_of(" ") + 1);
+  (void)substr.erase(0, substr.find_first_not_of(' '));
+  (void)substr.erase(substr.find_last_not_of(' ') + 1);
   auto iter = DYNAMIC_FORMAT_MAP.find(substr);
   if (iter != DYNAMIC_FORMAT_MAP.end()) {
     substr = iter->second;
@@ -123,7 +123,7 @@ std::vector<std::string> SplitStr(const std::string &string, const std::string &
   return result;
 }
 
-void ConvertFormatDtype(const std::string &format, const std::string &dtype, const std::shared_ptr<OpIOInfo> io_info) {
+void ConvertFormatDtype(const std::string &format, const std::string &dtype, const std::shared_ptr<OpIOInfo> &io_info) {
   MS_EXCEPTION_IF_NULL(io_info);
   std::vector<std::string> format_vec = SplitStr(format, ",");
   std::vector<std::string> dtype_vec = SplitStr(dtype, ",");
@@ -201,7 +201,7 @@ void SetTidyInputsInfo(const std::shared_ptr<AnfNode> &anf_node,
     MS_EXCEPTION_IF_NULL(inputs[i]);
     std::string param_type = inputs[i]->param_type();
     if (i >= real_input_num) {
-      MS_LOG(INFO) << "Input index:" << i << "is out of real_input_num:" << real_input_num;
+      MS_LOG(INFO) << "Input index: " << i << " is out of real_input_num:" << real_input_num;
       continue;
     }
     auto type_id = AnfAlgo::GetPrevNodeOutputInferDataType(anf_node, i);
@@ -239,7 +239,7 @@ void SetTidyOutputsInfo(const std::shared_ptr<AnfNode> &anf_node,
   std::vector<std::string> outputs_format;
   auto real_output_num = AnfAlgo::GetOutputTensorNum(anf_node);
   size_t output_idx = 0;
-  for (const auto output : outputs) {
+  for (const auto &output : outputs) {
     MS_EXCEPTION_IF_NULL(output);
     if (output_idx >= real_output_num) {
       continue;
@@ -280,7 +280,7 @@ void GenTidyKernelBuildInfo(const std::shared_ptr<AnfNode> &anf_node,
 }
 
 void ReplaceByDynamicFormatDtype(const CNodePtr &kernel_node, const std::shared_ptr<const OpInfo> &op_info_ptr,
-                                 const std::shared_ptr<OpInfo> op_info_new_ptr) {
+                                 const std::shared_ptr<OpInfo> &op_info_new_ptr) {
   std::vector<std::shared_ptr<OpIOInfo>> inputs_static = op_info_ptr->inputs_ptr();
   std::vector<std::shared_ptr<OpIOInfo>> outputs_static = op_info_ptr->outputs_ptr();
   std::vector<std::shared_ptr<OpIOInfo>> inputs_dyn;
@@ -383,6 +383,11 @@ bool SetKernelBuilderInputInfo(const std::vector<std::shared_ptr<OpIOInfo>> &inp
       return false;
     }
 
+    std::vector<Axis> reshape_type;
+    if (!StringToAxisVector(input->reshape_type(), &reshape_type)) {
+      return false;
+    }
+
     if (param_type == "dynamic") {
       if (dyn_input_sizes.empty()) {
         MS_LOG(ERROR) << "Set input kernel builder info, dyn_input_sizes's size is 0 when param_type is dynamic";
@@ -394,6 +399,7 @@ bool SetKernelBuilderInputInfo(const std::vector<std::shared_ptr<OpIOInfo>> &inp
         auto type_id = tbe::DtypeToTypeId(dtypes[builder_idex]);
         inputs_device_type.push_back(type_id);
         inputs_format.push_back(formats[builder_idex]);
+        reshape_types.push_back(reshape_type);
       }
       dyn_input_idx++;
     } else if (param_type == "required") {
@@ -401,6 +407,7 @@ bool SetKernelBuilderInputInfo(const std::vector<std::shared_ptr<OpIOInfo>> &inp
       auto type_id = tbe::DtypeToTypeId(dtypes[builder_idex]);
       inputs_device_type.push_back(type_id);
       inputs_format.push_back(formats[builder_idex]);
+      reshape_types.push_back(reshape_type);
     } else {
       if (kernel_info_index < real_input_num) {
         MS_LOG(INFO) << "Set input kernel builder info, input type is optional, input index is " << kernel_info_index;
@@ -408,13 +415,9 @@ bool SetKernelBuilderInputInfo(const std::vector<std::shared_ptr<OpIOInfo>> &inp
         auto type_id = tbe::DtypeToTypeId(dtypes[builder_idex]);
         inputs_device_type.push_back(type_id);
         inputs_format.push_back(formats[builder_idex]);
+        reshape_types.push_back(reshape_type);
       }
     }
-    std::vector<Axis> reshape_type;
-    if (!StringToAxisVector(input->reshape_type(), &reshape_type)) {
-      return false;
-    }
-    reshape_types.push_back(reshape_type);
   }
 
   builder->SetInputReshapeType(reshape_types);
@@ -442,6 +445,11 @@ bool SetKernelBuilderOutputInfo(const std::vector<std::shared_ptr<OpIOInfo>> &ou
       MS_LOG(WARNING) << "real_output_num: " << real_output_num << ", output_idx: " << output_idx << "is out of limit!";
       continue;
     }
+    std::vector<Axis> reshape_type;
+    if (!StringToAxisVector(output->reshape_type(), &reshape_type)) {
+      return false;
+    }
+
     size_t output_num = 0;
     if (output->param_type() == "dynamic") {
       if (outputs.size() > 1) {
@@ -467,13 +475,9 @@ bool SetKernelBuilderOutputInfo(const std::vector<std::shared_ptr<OpIOInfo>> &ou
       auto type_id = tbe::DtypeToTypeId(dtypes[builder_idex]);
       outputs_device_type.push_back(type_id);
       outputs_format.push_back(formats[builder_idex]);
+      reshape_types.push_back(reshape_type);
       output_idx++;
     }
-    std::vector<Axis> reshape_type;
-    if (!StringToAxisVector(output->reshape_type(), &reshape_type)) {
-      return false;
-    }
-    reshape_types.push_back(reshape_type);
   }
 
   builder->SetOutputReshapeType(reshape_types);
@@ -523,7 +527,7 @@ bool ParseMetadata(const CNodePtr &kernel_node, const std::shared_ptr<const OpIn
         return false;
       }
 
-      if (outputs.size() > 0) {
+      if (!outputs.empty()) {
         if (!SetKernelBuilderOutputInfo(outputs, j, real_output_num, builder)) {
           MS_LOG(ERROR) << "Parse kernel metadata, set outputs kernel builder info failed.";
           return false;
@@ -532,7 +536,7 @@ bool ParseMetadata(const CNodePtr &kernel_node, const std::shared_ptr<const OpIn
 
       kernel_info_list->push_back(builder->Build());
     }
-  } else if (outputs.size() > 0) {
+  } else if (!outputs.empty()) {
     MS_EXCEPTION_IF_NULL(outputs[0]);
     size_t kernel_info_cnt = outputs[0]->dtypes().size();
     for (size_t j = 0; j < kernel_info_cnt; j++) {
@@ -613,11 +617,6 @@ void TbeMetadataInfo(const CNodePtr &kernel_node, std::vector<std::shared_ptr<Ke
   MS_EXCEPTION_IF_NULL(kernel_node);
   MS_EXCEPTION_IF_NULL(kernel_info_list);
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> parse_info_list;
-
-  if (AnfAlgo::GetCNodeName(kernel_node) == kTopKOpName && AnfAlgo::GetNodeAttr<bool>(kernel_node, "sorted") == false) {
-    MS_LOG(INFO) << "will select aicpu topk.";
-    return;
-  }
 
   std::string op_name = AnfAlgo::GetCNodeName(kernel_node);
   auto op_info_ptr = mindspore::kernel::OpLib::FindOp(op_name, OpImplyType::kTBE);

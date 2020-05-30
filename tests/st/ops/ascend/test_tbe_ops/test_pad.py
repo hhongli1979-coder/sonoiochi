@@ -12,12 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-from mindspore import Tensor
-from mindspore.ops import operations as P
-import mindspore.nn as nn
-from mindspore.common.api import ms_function
 import numpy as np
+
 import mindspore.context as context
+import mindspore.nn as nn
+from mindspore import Tensor
+from mindspore.common.api import ms_function
+from mindspore.ops import operations as P
 
 context.set_context(device_target="Ascend")
 
@@ -33,11 +34,11 @@ class Net(nn.Cell):
         return x
 
 
-x = np.random.random(size=(2, 2)).astype(np.float32)
+arr_x = np.random.random(size=(2, 2)).astype(np.float32)
 
 
 def test_net():
     pad = Net()
-    output = pad(Tensor(x))
+    output = pad(Tensor(arr_x))
     print("=================output====================")
     print(output.asnumpy())

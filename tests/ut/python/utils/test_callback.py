@@ -15,7 +15,6 @@
 """test callback function."""
 import os
 import stat
-
 import numpy as np
 import pytest
 

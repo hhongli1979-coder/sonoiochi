@@ -13,14 +13,14 @@
 # limitations under the License.
 # ============================================================================
 
-import pytest
-from mindspore.ops import operations as P
-from mindspore.ops import composite as C
-from mindspore.nn import Cell
-from mindspore.common.tensor import Tensor
-import mindspore.common.dtype as mstype
-import mindspore.context as context
 import numpy as np
+import pytest
+
+import mindspore.context as context
+from mindspore.common.tensor import Tensor
+from mindspore.nn import Cell
+from mindspore.ops import composite as C
+from mindspore.ops import operations as P
 
 
 class MinimumNet(Cell):
@@ -178,7 +178,8 @@ def test_broadcast():
     expect_dx2 = np.array([[[[0., 4.250458, 2.5030296, 3.623167, 6.4171505, 7.2115746]],
                             [[0., 4.367449, 2.803152, 2.5352, 0., 0.]],
                             [[0.7087075, 0., 2.040332, 2.1372325, 0., 2.9222295]],
-                            [[1.0278877, 5.247942, 2.6855955, 5.494814, 3.5657988, 0.66265094]]]]).astype(np.float32)
+                            [[1.0278877, 5.247942, 2.6855955, 5.494814, 3.5657988,
+                              0.66265094]]]]).astype(np.float32)
 
     net = Grad(MinimumNet())
     output_ms = net(Tensor(x1_np), Tensor(x2_np), Tensor(dy_np))

@@ -15,7 +15,6 @@
 """ test_graph_summary """
 import logging
 import os
-
 import numpy as np
 
 import mindspore.nn as nn

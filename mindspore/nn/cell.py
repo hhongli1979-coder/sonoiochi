@@ -24,6 +24,7 @@ from .._checkparam import _check_str_by_regular
 from ..common.parameter import Parameter, ParameterTuple
 from .._c_expression import init_backend
 from ..ops.primitive import Primitive
+from ..ops.operations import HookBackward
 from ..parallel._tensor import _load_tensor_by_layout
 from ..common.tensor import Tensor
 
@@ -75,6 +76,9 @@ class Cell:
         self._parallel_inputs_run = None
         if flags:
             self.add_flags(**flags)
+        self._backward_hook = None
+        self._enable_hook = False
+        self._bprop_debug = False
 
     @property
     def create_time(self):
@@ -91,15 +95,25 @@ class Cell:
         """
         return self._param_prefix
 
+    @property
+    def bprop_debug(self):
+        return self._bprop_debug
+
+    @bprop_debug.setter
+    def bprop_debug(self, value):
+        if not isinstance(value, bool):
+            raise TypeError("'bprop debug' value must be bool type.")
+        self._bprop_debug = value
+
     def update_cell_prefix(self):
         """
         Update the all child cells' self.param_prefix.
 
         After invoked, can get all the cell's children's name prefix by '_param_prefix'.
         """
-        cells = self.cells_and_names()
+        cells_name = self.cells_and_names()
 
-        for cell_name, cell in cells:
+        for cell_name, cell in cells_name:
             cell._param_prefix = cell_name
 
     @cell_init_args.setter
@@ -249,18 +263,26 @@ class Cell:
                 if key not in self.parameter_layout_dict:
                     logger.info("layout dict does not contain the key %s", key)
                     continue
+                if self.parameters_dict()[key].sliced:
+                    logger.info("Param %s is already sliced.", key)
+                    continue
                 layout = self.parameter_layout_dict[key]
                 new_tensor = _load_tensor_by_layout(tensor, layout)
                 self.parameters_dict()[key].set_parameter_data(new_tensor)
+                self.parameters_dict()[key].sliced = True
         elif isinstance(params, OrderedDict):
             for key in params:
                 tensor = params[key].data
                 if key not in self.parameter_layout_dict:
                     logger.info("layout dict does not contain the key %s", key)
                     continue
+                if params[key].sliced:
+                    logger.info("Param %s is already sliced.", key)
+                    continue
                 layout = self.parameter_layout_dict[key]
                 new_tensor = _load_tensor_by_layout(tensor, layout)
                 params[key].set_parameter_data(new_tensor)
+                params[key].sliced = True
         else:
             raise TypeError('Parameters need OrderedDict type, but got {}'.
                             format(type(params)))
@@ -288,6 +310,15 @@ class Cell:
                 parallel_inputs_run.append(new_tensor)
         return tuple(parallel_inputs_run)
 
+    def set_parallel_input_with_inputs(self, *inputs):
+        """
+        Slice inputs tensors by parallel strategies, and set the sliced inputs to `_parallel_input_run`
+
+        Args:
+            inputs (tuple): inputs of construct method.
+        """
+        self._parallel_inputs_run = self._load_inputs(*inputs)
+
     def _get_construct_inputs_number_and_name(self):
         """Compute self._construct_inputs_names and self._construct_inputs_num"""
         import inspect
@@ -304,6 +335,15 @@ class Cell:
         self._construct_inputs_names = self._construct_inputs_names[1:self._construct_inputs_num]
         self._construct_inputs_num = self._construct_inputs_num - 1
 
+    def compile(self, *inputs):
+        """
+        Compiles cell.
+
+        Args:
+            inputs (tuple): Input parameters.
+        """
+        _executor.compile(self, *inputs, phase=self.phase, auto_parallel_mode=self._auto_parallel_mode)
+
     def compile_and_run(self, *inputs):
         """
         Compiles and runs cell.
@@ -314,13 +354,14 @@ class Cell:
         Returns:
             Object, the result of executing.
         """
-        _, compile_flag = _executor.compile(self, *inputs, phase=self.phase,
-                                            auto_parallel_mode=self._auto_parallel_mode)
+        _executor.compile(self, *inputs, phase=self.phase, auto_parallel_mode=self._auto_parallel_mode)
 
         if self._auto_parallel_mode:
-            if inputs and isinstance(inputs[0], Tensor) and inputs[0].virtual_flag and (not compile_flag):
+            if inputs and isinstance(inputs[0], Tensor) and inputs[0].virtual_flag:
+                # get parallel inputs in sink mode, parallel inputs set in _executor.compile
                 parallel_inputs_run = self._parallel_inputs_run
             else:
+                # set parallel inputs in normal mode
                 self._parallel_inputs_run = self._load_inputs(*inputs)
                 parallel_inputs_run = self._parallel_inputs_run
             return _executor(self, *parallel_inputs_run, phase=self.phase)
@@ -396,9 +437,17 @@ class Cell:
         """
         raise NotImplementedError
 
-    def init_parameters_data(self, recurse=True):
+    def init_parameters_data(self, recurse=True, auto_parallel_mode=False):
+        """Init parameters' data."""
         for param in self.get_parameters(expand=recurse):
-            param.init_data()
+            if not auto_parallel_mode:
+                param.init_data()
+            elif param.name not in self.parameter_layout_dict:
+                logger.info("Layout dict does not contain the key %s.", param.name)
+                param.init_data(set_sliced=True)
+            else:
+                layout = self.parameter_layout_dict[param.name]
+                param.init_data(layout, set_sliced=True)
 
     def parameters_dict(self, recurse=True):
         """
@@ -698,3 +747,25 @@ class Cell:
         self._auto_parallel_mode = True
         self.add_flags(auto_parallel=True)
         self._get_construct_inputs_number_and_name()
+
+    def _hook_construct(self, inputs):
+        """Hook construct method to replace original construct method when hook function enabled."""
+        inputs = self._backward_hook(inputs)
+        inputs = self.construct(inputs)
+        outputs = self._backward_hook(inputs)
+        return outputs
+
+    @property
+    def enable_hook(self):
+        """Whether the cell register hook function"""
+        return self._enable_hook
+
+    def register_backward_hook(self, fn):
+        """
+        Set the cell backward hook function.
+
+        Args:
+            fn (function): Specifies the hook function with grad as input.
+        """
+        self._backward_hook = HookBackward(fn, self.cls_name + "(" + str(id(self)) + ")")
+        self._enable_hook = True

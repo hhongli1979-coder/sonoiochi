@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 from collections import Counter
-
 import numpy as np
 
 import mindspore.nn as nn

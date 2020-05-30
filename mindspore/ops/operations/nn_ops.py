@@ -24,6 +24,7 @@ import numpy as np
 from ... import context
 from ..._c_expression import signature_rw as sig_rw
 from ..._c_expression import signature_kind as sig_kind
+from ..._c_expression import signature_dtype as sig_dtype
 from ..._checkparam import Validator as validator
 from ..._checkparam import Rel
 from ...common import dtype as mstype
@@ -35,9 +36,11 @@ def _check_positive_int_or_tuple(arg_name, arg_value, prim_name, allow_four=Fals
     """
     Checks whether an argument is a positive int or tuple with 2 or 4(when allow_four is True) positive int elements.
     """
+
     def _raise_message():
         raise ValueError(f"For '{prim_name}' attr '{arg_name}' should be an positive int number or a tuple of two "
                          f"{'or four ' if allow_four else ''}positive int numbers, but got {arg_value}")
+
     def _get_return_value():
         if isinstance(arg_value, int):
             ret = (1, 1, arg_value, arg_value) if ret_four else (arg_value, arg_value)
@@ -50,6 +53,7 @@ def _check_positive_int_or_tuple(arg_name, arg_value, prim_name, allow_four=Fals
         else:
             _raise_message()
         return ret
+
     validator.check_value_type(arg_name, arg_value, (int, tuple), prim_name)
     ret_value = _get_return_value()
     for item in ret_value:
@@ -57,6 +61,7 @@ def _check_positive_int_or_tuple(arg_name, arg_value, prim_name, allow_four=Fals
             continue
         _raise_message()
     return ret_value
+
 
 class Flatten(PrimitiveWithInfer):
     r"""
@@ -205,6 +210,7 @@ class Softplus(PrimitiveWithInfer):
         >>> softplus(input_x)
         [1.3132615, 2.126928, 3.0485873, 4.01815, 5.0067153]
     """
+
     @prim_attr_register
     def __init__(self):
         """init Softplus"""
@@ -301,6 +307,7 @@ class ReLUV2(PrimitiveWithInfer):
         ([[[[1., 0.], [0., 4.]], [[0., 6.], [7., 0.]]]],
          [[[[1, 0], [2, 0]], [[2, 0], [1, 0]]]])
     """
+
     @prim_attr_register
     def __init__(self):
         """init ReLUV2"""
@@ -393,7 +400,12 @@ class HSwish(PrimitiveWithInfer):
     Outputs:
         Tensor, with the same type and shape as the `input_data`.
 
+    Examples:
+        >>> hswish = P.HSwish()
+        >>> input_x = Tensor(np.array([-1, -2, 0, 2, 1]), mindspore.float16)
+        >>> result = hswish(input_x)
     """
+
     @prim_attr_register
     def __init__(self):
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
@@ -404,7 +416,6 @@ class HSwish(PrimitiveWithInfer):
     def infer_dtype(self, x_dtype):
         validator.check_tensor_type_same({"x": x_dtype}, (mstype.float16, mstype.float32), self.name)
         return x_dtype
-
 
 
 class Sigmoid(PrimitiveWithInfer):
@@ -462,6 +473,10 @@ class HSigmoid(PrimitiveWithInfer):
     Outputs:
         Tensor, with the same type and shape as the `input_data`.
 
+    Examples:
+        >>> hsigmoid = P.HSigmoid()
+        >>> input_x = Tensor(np.array([-1, -2, 0, 2, 1]), mindspore.float16)
+        >>> result = hsigmoid(input_x)
     """
 
     @prim_attr_register
@@ -606,7 +621,6 @@ class BatchNorm(PrimitiveWithInfer):
         - **updated_bias** (Tensor) - Tensor of shape :math:`(C,)`.
         - **reserve_space_1** (Tensor) - Tensor of shape :math:`(C,)`.
         - **reserve_space_2** (Tensor) - Tensor of shape :math:`(C,)`.
-        - **reserve_space_3** (Tensor) - Tensor of shape :math:`(C,)`.
 
     Examples:
         >>> input_x = Tensor(np.ones([128, 64, 32, 64]), mindspore.float32)
@@ -723,8 +737,8 @@ class Conv2D(PrimitiveWithInfer):
         """init Conv2D"""
         self.init_prim_io_names(inputs=['x', 'w'], outputs=['output'])
         self.kernel_size = _check_positive_int_or_tuple('kernel_size', kernel_size, self.name)
-        self.stride = _check_positive_int_or_tuple('stride', stride, self.name)
-        self.add_prim_attr('stride', (1, 1, self.stride[0], self.stride[1]))
+        self.stride = _check_positive_int_or_tuple('stride', stride, self.name, allow_four=True, ret_four=True)
+        self.add_prim_attr('stride', self.stride)
         self.dilation = _check_positive_int_or_tuple('dilation', dilation, self.name, allow_four=True, ret_four=True)
         self.add_prim_attr('dilation', self.dilation)
         validator.check_value_type('pad', pad, (int,), self.name)
@@ -780,7 +794,6 @@ class Conv2D(PrimitiveWithInfer):
 
         self.pad_list = [pad_top, pad_bottom, pad_left, pad_right]
         self.add_prim_attr('pad_list', (pad_top, pad_bottom, pad_left, pad_right))
-
         out_channel = self.out_channel
         out_shape = [x_shape[0], out_channel, h_out, w_out]
         return out_shape
@@ -883,7 +896,7 @@ class DepthwiseConv2dNative(PrimitiveWithInfer):
             h_out = math.ceil(x_shape[2] / stride_h)
             w_out = math.ceil(x_shape[3] / stride_w)
 
-            pad_needed_h = max(0, (h_out - 1) * stride_h+ dilation_h * (kernel_size_h - 1) + 1 - x_shape[2])
+            pad_needed_h = max(0, (h_out - 1) * stride_h + dilation_h * (kernel_size_h - 1) + 1 - x_shape[2])
             pad_top = math.floor(pad_needed_h / 2)
             pad_bottom = pad_needed_h - pad_top
 
@@ -1070,6 +1083,7 @@ class MaxPoolWithArgmax(_Pool):
         >>> maxpool_arg_op = P.MaxPoolWithArgmax(padding="VALID", ksize=2, strides=1)
         >>> output_tensor, argmax = maxpool_arg_op(input_tensor)
     """
+
     def __init__(self, ksize=1, strides=1, padding="valid"):
         super(MaxPoolWithArgmax, self).__init__(ksize, strides, padding)
         self.is_tbe = context.get_context("device_target") == "Ascend"
@@ -1138,6 +1152,31 @@ class AvgPool(_Pool):
 
     Outputs:
         Tensor, with shape :math:`(N, C_{out}, H_{out}, W_{out})`.
+
+    Examples:
+        >>> import mindspore
+        >>> import mindspore.nn as nn
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops import operations as P
+        >>> class Net(nn.Cell):
+        >>>     def __init__(self):
+        >>>         super(Net, self).__init__()
+        >>>         self.avgpool_op = P.AvgPool(padding="VALID", ksize=2, strides=1)
+        >>>
+        >>>     def construct(self, x):
+        >>>         result = self.avgpool_op(x)
+        >>>         return result
+        >>>
+        >>> input_x = Tensor(np.arange(1 * 3 * 3 * 4).reshape(1, 3, 3, 4), mindspore.float32)
+        >>> net = Net()
+        >>> result = net(input_x)
+        [[[[ 2.5   3.5   4.5]
+           [ 6.5   7.5   8.5]]
+          [[ 14.5  15.5  16.5]
+           [ 18.5  19.5  20.5]]
+          [[ 26.5  27.5  28.5]
+           [ 30.5  31.5  32.5]]]]
     """
 
     @prim_attr_register
@@ -1252,7 +1291,7 @@ class BiasAdd(PrimitiveWithInfer):
     r"""
     Returns sum of input and bias tensor.
 
-    Adds the 1-D bias tensor to the input tensor, and boardcasts the shape on all axis
+    Adds the 1-D bias tensor to the input tensor, and broadcasts the shape on all axis
     except for the channel axis.
 
     Inputs:
@@ -1455,12 +1494,15 @@ class ApplyMomentum(PrimitiveWithInfer):
         Please refer to the usage in nn.ApplyMomentum.
     """
     __mindspore_signature__ = (
-        ('variable', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD),
-        ('accumulation', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD),
-        ('learning_rate', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD),
-        ('gradient', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD),
-        ('momentum', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD)
+        ('variable', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
+        ('accumulation', sig_rw.RW_WRITE, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE,
+         sig_dtype.T),
+        ('learning_rate', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE,
+         sig_dtype.T),
+        ('gradient', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T),
+        ('momentum', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD, sig_kind.KIND_EMPTY_DEFAULT_VALUE, sig_dtype.T)
     )
+
     @prim_attr_register
     def __init__(self, use_nesterov=False, use_locking=False, gradient_scale=1.0):
         self.init_prim_io_names(inputs=['variable', 'accumulation', 'learning_rate', 'gradient', 'momentum'],
@@ -1550,6 +1592,7 @@ class L2Loss(PrimitiveWithInfer):
         >>> l2_loss(input_x)
         7.0
     """
+
     @prim_attr_register
     def __init__(self):
         """init L2Loss"""
@@ -1590,6 +1633,16 @@ class SGD(PrimitiveWithInfer):
 
     Outputs:
         Tensor, parameters to be updated.
+
+    Examples:
+        >>> sgd = P.SGD()
+        >>> parameters = Tensor(np.array([2, -0.5, 1.7, 4]), mindspore.float32)
+        >>> gradient = Tensor(np.array([1, -1, 0.5, 2]), mindspore.float32)
+        >>> learning_rate = Tensor(0.01, mindspore.float32)
+        >>> accum = Tensor(np.array([0.1, 0.3, -0.2, -0.1]), mindspore.float32)
+        >>> momentum = Tensor(0.1, mindspore.float32)
+        >>> stat = Tensor(np.array([1.5, -0.3, 0.2, -0.7]), mindspore.float32)
+        >>> result = sgd(parameters, gradient, learning_rate, accum, momentum, stat)
     """
 
     @prim_attr_register
@@ -1619,6 +1672,7 @@ class SGD(PrimitiveWithInfer):
         validator.check_tensor_type_same({"momentum": momentum_dtype}, valid_types, self.name)
         validator.check_tensor_type_same({"stat": stat_dtype}, valid_types, self.name)
         return parameters_dtype
+
 
 class ApplyRMSProp(PrimitiveWithInfer):
     """
@@ -1659,20 +1713,39 @@ class ApplyRMSProp(PrimitiveWithInfer):
 
     Outputs:
         Tensor, parameters to be update.
+
+    Examples:
+        >>> apply_rms = P.ApplyRMSProp()
+        >>> input_x = Tensor(1., mindspore.float32)
+        >>> mean_square = Tensor(2., mindspore.float32)
+        >>> moment = Tensor(1., mindspore.float32)
+        >>> grad = Tensor(2., mindspore.float32 )
+        >>> learning_rate = Tensor(0.9, mindspore.float32)
+        >>> decay = 0.0
+        >>> momentum = 1e-10
+        >>> epsilon = 0.001
+        >>> result = apply_rms(input_x, mean_square, moment, grad, learning_rate, decay, momentum, epsilon)
+        (-2.9977674, 0.80999994, 1.9987665)
     """
 
     @prim_attr_register
     def __init__(self, use_locking=False):
         self.use_locking = validator.check_value_type("use_locking", use_locking, [bool], self.name)
+        self.init_prim_io_names(inputs=['var', 'mean_square', 'moment', 'learning_rate', 'grad',
+                                        'rho', 'momentum', 'epsilon'], outputs=['output'])
+        self.is_ge = context.get_context("enable_ge")
+        self.is_d = context.get_context("device_target") == "Ascend"
 
-    def infer_shape(self, var_shape, mean_square_shape, moment_shape, grad_shape, learning_rate_shape, decay_shape,
+    def infer_shape(self, var_shape, mean_square_shape, moment_shape, learning_rate_shape, grad_shape, decay_shape,
                     momentum_shape, epsilon_shape):
         validator.check("var_shape", var_shape, "mean_square_shape", mean_square_shape, Rel.EQ, self.name)
         validator.check("var_shape", var_shape, "moment_shape", moment_shape, Rel.EQ, self.name)
         validator.check("var_shape", var_shape, "grad_shape", grad_shape, Rel.EQ, self.name)
+        if not self.is_ge and self.is_d:
+            return var_shape, var_shape, var_shape
         return var_shape
 
-    def infer_dtype(self, var_dtype, mean_square_dtype, moment_dtype, grad_dtype, learning_rate_dtype, decay_dtype,
+    def infer_dtype(self, var_dtype, mean_square_dtype, moment_dtype, learning_rate_dtype, grad_dtype, decay_dtype,
                     momentum_dtype, epsilon_dtype):
         args = {"var": var_dtype, "mean_square": mean_square_dtype, "moment": moment_dtype, "grad": grad_dtype}
         validator.check_tensor_type_same(args, mstype.number_type, self.name)
@@ -1682,6 +1755,8 @@ class ApplyRMSProp(PrimitiveWithInfer):
         validator.check_type_same(args_decay, valid_types, self.name)
         args_lr = {"learning_rate": learning_rate_dtype, "decay": decay_dtype}
         validator.check_scalar_or_tensor_type_same(args_lr, valid_types, self.name, allow_mix=True)
+        if not self.is_ge and self.is_d:
+            return var_dtype, var_dtype, var_dtype
         return var_dtype
 
 
@@ -1729,6 +1804,21 @@ class ApplyCenteredRMSProp(PrimitiveWithInfer):
 
     Outputs:
         Tensor, parameters to be update.
+
+    Examples:
+        >>> centered_rms_prop = P.ApplyCenteredRMSProp()
+        >>> input_x = Tensor(1., mindspore.float32)
+        >>> mean_grad = Tensor(2., mindspore.float32)
+        >>> mean_square = Tensor(1., mindspore.float32)
+        >>> moment = Tensor(2., mindspore.float32)
+        >>> grad = Tensor(1., mindspore.float32)
+        >>> learning_rate = Tensor(0.9, mindspore.float32)
+        >>> decay = 0.0
+        >>> momentum = 1e-10
+        >>> epsilon = 0.001
+        >>> result = centered_rms_prop(input_x, mean_grad, mean_square, moment, grad,
+        >>>                            learning_rate, decay, momentum, epsilon)
+        -27.460497
     """
 
     @prim_attr_register
@@ -1774,6 +1864,7 @@ class LayerNorm(Primitive):
             the value should be in [-1, rank(input)). Default: 1.
         begin_params_axis (int): The begin axis of the parameter input (`gamma`, `beta`) to
             apply LayerNorm, the value should be in [-1, rank(input)). Default: 1.
+        epsilon (float): A value added to the denominator for numerical stability. Default: 1e-7.
 
     Inputs:
         - **input_x** (Tensor) - Tensor of shape :math:`(N, \ldots)`.
@@ -1802,9 +1893,10 @@ class LayerNorm(Primitive):
     """
 
     @prim_attr_register
-    def __init__(self, begin_norm_axis=1, begin_params_axis=1):
+    def __init__(self, begin_norm_axis=1, begin_params_axis=1, epsilon=1e-7):
         validator.check_value_type('begin_norm_axis', begin_norm_axis, [int], self.name)
         validator.check_value_type('begin_params_axis', begin_params_axis, [int], self.name)
+        validator.check_value_type('epsilon', epsilon, [float], self.name)
 
 
 class L2Normalize(PrimitiveWithInfer):
@@ -1827,6 +1919,17 @@ class L2Normalize(PrimitiveWithInfer):
 
     Outputs:
         Tensor, with the same type and shape as the input.
+
+    Examples:
+        >>> l2_normalize = P.L2Normalize()
+        >>> input_x = Tensor(np.random.randint(-256, 256, (2, 3, 4)), mindspore.float32)
+        >>> result = l2_normalize(input_x)
+        [[[-0.47247353   -0.30934513   -0.4991462   0.8185567 ]
+          [-0.08070751   -0.9961299    -0.5741758   0.09262337]
+          [-0.9916556    -0.3049123     0.5730487  -0.40579924]
+         [[-0.88134485    0.9509498    -0.86651784  0.57442576]
+          [ 0.99673784    0.08789381   -0.8187321   0.9957012 ]
+          [ 0.12891524   -0.9523804    -0.81952125  0.91396334]]]
     """
 
     @prim_attr_register
@@ -2138,6 +2241,32 @@ class PReLU(PrimitiveWithInfer):
         Tensor, with the same type as `input_x`.
 
     Detailed information, please refer to `nn.PReLU`.
+
+    Examples:
+        >>> import mindspore
+        >>> import mindspore.nn as nn
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops import operations as P
+        >>> class Net(nn.Cell):
+        >>>     def __init__(self):
+        >>>         super(Net, self).__init__()
+        >>>         self.prelu = P.PReLU()
+        >>>     def construct(self, input_x, weight):
+        >>>         result = self.prelu(input_x, weight)
+        >>>         return result
+        >>>
+        >>> input_x = Tensor(np.random.randint(-3, 3, (2, 3, 2)), mindspore.float32)
+        >>> weight = Tensor(np.array([0.1, 0.6, -0.3]), mindspore.float32)
+        >>> net = Net()
+        >>> result = net(input_x, weight)
+        [[[-0.1      1.        ]
+          [ 0.       2.        ]
+          [0.        0.        ]]
+
+         [[-0.2     -0.1      ]
+          [2.       -1.8000001]
+          [0.6       0.6       ]]]
     """
 
     @prim_attr_register
@@ -2207,7 +2336,29 @@ class LSTM(PrimitiveWithInfer):
         y_shape = (x_shape[0], x_shape[1], self.hidden_size * self.num_directions)
 
         # set arbitrary shape for reserved space
-        reserved_shape = (1, 1)
+        type_size = 4
+        gates_ws_ld = self.get_good_ld(self.hidden_size * 4, type_size)
+        states_ws_ld = self.get_good_ld(max(self.hidden_size, self.input_size), type_size)
+        self.ws_gates_size = self.num_layers * self.num_directions * x_shape[0] * x_shape[1] * gates_ws_ld * type_size
+        self.ws_states_size = (self.num_layers + 1) * self.num_directions * (x_shape[0] + 1) * x_shape[
+            1] * states_ws_ld * type_size
+        self.ws_c_states_size = (self.num_layers + 1) * self.num_directions * (x_shape[0] + 1) * x_shape[
+            1] * states_ws_ld * type_size
+        self.ws_diff_states_size = (self.num_layers + 1) * self.num_directions * (x_shape[0] + 1) * (2 + 1) * x_shape[
+            1] * states_ws_ld * type_size
+        self.ws_grid_comp_size = 0
+        self.page_size = 4096
+        current_offset = 0
+        current_offset += self.ws_gates_size
+        current_offset = self.rnd_up(current_offset, self.page_size)
+        current_offset += self.ws_states_size
+        current_offset = self.rnd_up(current_offset, self.page_size)
+        current_offset += self.ws_c_states_size
+        current_offset = self.rnd_up(current_offset, self.page_size)
+        current_offset += self.ws_diff_states_size
+        current_offset = self.rnd_up(current_offset, self.page_size)
+        current_offset += self.ws_grid_comp_size
+        reserved_shape = (current_offset, 1)
         state_shape = (1, 1)
         return (y_shape, h_shape, c_shape, reserved_shape, state_shape)
 
@@ -2215,6 +2366,15 @@ class LSTM(PrimitiveWithInfer):
         args = {'x': x_dtype, 'h': h_dtype, 'c': c_dtype, 'w': w_dtype}
         validator.check_tensor_type_same(args, (mstype.float32, mstype.float16), self.name)
         return (x_dtype, x_dtype, x_dtype, x_dtype, x_dtype)
+
+    def rnd_up(self, current_offset, page_size):
+        return ((current_offset + page_size - 1) // page_size) * page_size
+
+    def get_good_ld(self, dim, type_size):
+        ld = self.rnd_up(dim, 64 // type_size)
+        if ld * 256 == 0:
+            return ld + 64 // type_size
+        return ld
 
 
 class SigmoidCrossEntropyWithLogits(PrimitiveWithInfer):
@@ -2472,8 +2632,7 @@ class Adam(PrimitiveWithInfer):
           Mean square gradients, has the same type as `var`.
         - **beta1_power** (float) - :math:`beta_1^t` in the updating formula.
         - **beta2_power** (float) - :math:`beta_2^t` in the updating formula.
-        - **lr** (Union[float, Tensor, Iterable]) - :math:`l` in the updating formula.
-          Iterable type is used for the dynamic learning rate.
+        - **lr** (float) - :math:`l` in the updating formula.
         - **beta1** (float) - The exponential decay rate for the 1st moment estimates.
         - **beta2** (float) - The exponential decay rate for the 2nd moment estimates.
         - **epsilon** (float) - Term added to the denominator to improve numerical stability.
@@ -2547,6 +2706,27 @@ class BinaryCrossEntropy(PrimitiveWithInfer):
     Outputs:
         Tensor or Scalar, if `reduction` is 'none', then output is a tensor and same shape as `input_x`.
         Otherwise it is a scalar.
+
+    Examples:
+        >>> import mindspore
+        >>> import mindspore.nn as nn
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops import operations as P
+        >>> class Net(nn.Cell):
+        >>>     def __init__(self):
+        >>>         super(Net, self).__init__()
+        >>>         self.binary_cross_entropy = P.BinaryCrossEntropy()
+        >>>     def construct(self, x, y, weight):
+        >>>         result = self.binary_cross_entropy(x, y, weight)
+        >>>         return result
+        >>>
+        >>> net = Net()
+        >>> input_x = Tensor(np.array([0.2, 0.7, 0.1]), mindspore.float32)
+        >>> input_y = Tensor(np.array([0., 1., 0.]), mindspore.float32)
+        >>> weight = Tensor(np.array([1, 2, 2]), mindspore.float32)
+        >>> result = net(input_x, input_y, weight)
+        0.38240486
     """
 
     @prim_attr_register
@@ -2726,6 +2906,37 @@ class ApplyFtrl(PrimitiveWithInfer):
 
     Outputs:
         Tensor, representing the updated var.
+
+    Examples:
+        >>> import mindspore
+        >>> import mindspore.nn as nn
+        >>> import numpy as np
+        >>> from mindspore import Parameter
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops import operations as P
+        >>> class ApplyFtrlNet(nn.Cell):
+        >>>     def __init__(self):
+        >>>         super(ApplyFtrlNet, self).__init__()
+        >>>         self.apply_ftrl = P.ApplyFtrl()
+        >>>         self.lr = 0.001
+        >>>         self.l1 = 0.0
+        >>>         self.l2 = 0.0
+        >>>         self.lr_power = -0.5
+        >>>         self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
+        >>>         self.accum = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="accum")
+        >>>         self.linear = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="linear")
+        >>>
+        >>>     def construct(self, grad):
+        >>>         out = self.apply_ftrl(self.var, self.accum, self.linear, grad, self.lr, self.l1, self.l2,
+        >>>                               self.lr_power)
+        >>>         return out
+        >>>
+        >>> net = ApplyFtrlNet()
+        >>> input_x = Tensor(np.random.randint(-4, 4, (3, 3)), mindspore.float32)
+        >>> result = net(input_x)
+        [[0.67455846   0.14630564   0.160499  ]
+         [0.16329421   0.00415689   0.05202988]
+         [0.18672481   0.17418946   0.36420345]]
     """
 
     @prim_attr_register
@@ -2780,6 +2991,18 @@ class ConfusionMulGrad(PrimitiveWithInfer):
               the shape of output is :math:`(x_1,x_3,...,x_R)`.
             - If axis is tuple(int), set as (2,3), and keep_dims is false,
               the shape of output is :math:`(x_1,x_4,...x_R)`.
+
+    Examples:
+        >>> confusion_mul_grad = P.ConfusionMulGrad()
+        >>> input_0 = Tensor(np.random.randint(-2, 2, (2, 3)), mindspore.float32)
+        >>> input_1 = Tensor(np.random.randint(0, 4, (2, 3)), mindspore.float32)
+        >>> input_2 = Tensor(np.random.randint(-4, 0, (2, 3)), mindspore.float32)
+        >>> output_0, output_1 = confusion_mul_grad(input_0, input_1, input_2)
+        output_0:
+            [[ 3.   1.   0.]
+             [-6.   2.  -2.]]
+        output_1:
+            -3.0
     """
 
     @prim_attr_register
@@ -2818,6 +3041,7 @@ class Dropout(PrimitiveWithInfer):
         >>> in = Tensor((20, 16, 50, 50))
         >>> out = dropout(in)
     """
+
     @prim_attr_register
     def __init__(self, drop_prob=0):
         self.drop_prob = validator.check_number_range("drop_prob", drop_prob, 0, 1, Rel.INC_BOTH, self.name)
@@ -2852,6 +3076,7 @@ class DropoutGrad(PrimitiveWithInfer):
         >>> in = Tensor((20, 16, 50, 50))
         >>> out = dropout_grad(in)
     """
+
     @prim_attr_register
     def __init__(self, drop_prob=0):
         self.drop_prob = validator.check_number_range("drop_prob", drop_prob, 0, 1, Rel.INC_BOTH, self.name)
@@ -2902,6 +3127,7 @@ class CTCLoss(PrimitiveWithInfer):
         >>> ctc_loss = P.CTCloss()
         >>> output = ctc_loss(inputs, labels_indices, labels_values, sequence_length)
     """
+
     @prim_attr_register
     def __init__(self, preprocess_collapse_repeated=False, ctc_merge_repeated=False,
                  ignore_longer_outputs_than_inputs=False):

@@ -29,7 +29,7 @@
 #ifdef ENABLE_GE
 #include "transform/df_graph_manager.h"
 #endif
-#include "ir/meta_tensor.h"
+#include "ir/tensor.h"
 
 namespace mindspore {
 #ifdef ENABLE_GE
@@ -72,7 +72,7 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
   enable_mem_reuse_ = true;
   enable_gpu_summary_ = true;
   precompile_only_ = false;
-  auto_mixed_precision_flag_ = true;
+  auto_mixed_precision_flag_ = false;
   enable_pynative_infer_ = false;
   enable_dynamic_mem_pool_ = true;
   graph_memory_max_size_ = "0";
@@ -80,6 +80,7 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
   enable_loop_sink_ = target == kAscendDevice || target == kDavinciDevice;
   profiling_mode_ = false;
   profiling_options_ = "training_trace";
+  check_bprop_flag_ = false;
 }
 
 std::shared_ptr<MsContext> MsContext::GetInstance() {

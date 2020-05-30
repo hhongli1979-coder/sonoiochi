@@ -40,6 +40,7 @@ enum MatchCountPriority : int {
   MATCH_DTYPE_COUNT = MATCH_COUNT_PRIORITY_BEGIN,
   MATCH_FORMAT_COUNT,
   MATCH_SPECIAL_FORMAT_COUNT,
+  MATCH_DEFAULT_FORMAT_COUNT,
   MATCH_OUTPUT_DTYPE_COUNT,
   MATCH_COUNT_PRIORITY_END
 };
@@ -73,7 +74,7 @@ string GetPriorityMatchFormat(const CNodePtr &cnode) {
     auto pre_output_format = AnfAlgo::GetPrevNodeOutputFormat(cnode, index);
     if (AnfAlgo::IsFeatureMapInput(cnode, index) &&
         kNeedTransFormatSet.find(pre_output_format) != kNeedTransFormatSet.end()) {
-      priority_matched_format = !is_init ? priority_matched_format : pre_output_format;
+      priority_matched_format = !is_init ? pre_output_format : priority_matched_format;
       is_init = true;
     }
     // feature map has two or more special format;
@@ -83,7 +84,7 @@ string GetPriorityMatchFormat(const CNodePtr &cnode) {
     auto input_shape_size = AnfAlgo::GetPrevNodeOutputInferShape(cnode, index).size();
     need_change_nd = (need_change_nd || (input_shape_size != 4 && input_shape_size > 1));
   }
-  if (need_change_nd) {
+  if (need_change_nd && priority_matched_format != kOpFormat_FRAC_NZ) {
     priority_matched_format = kOpFormat_DEFAULT;
   }
   AnfAlgo::SetNodeAttr(kPriChoosenFormat, MakeValue(priority_matched_format), cnode);
@@ -134,6 +135,9 @@ void UpdateCurMatchCounts(const kernel::KernelBuildInfo &kernel_build_info, cons
     if (kernel_build_info.GetInputFormat(input_index) == pri_match_format) {
       (*cur_kernelinfo_match_counts)[MATCH_SPECIAL_FORMAT_COUNT] += base_score;
     }
+    if (kernel_build_info.GetInputFormat(input_index) == kOpFormat_DEFAULT) {
+      (*cur_kernelinfo_match_counts)[MATCH_DEFAULT_FORMAT_COUNT] += base_score;
+    }
   }
 
   for (size_t output_index = 0; output_index < AnfAlgo::GetOutputTensorNum(kernel_node); ++output_index) {
@@ -156,12 +160,8 @@ void SetTensorDeviceInfo(const kernel::KernelBuildInfo &selected_kernel_info, co
     if (real_input_node->isa<CNode>()) {
       continue;
     }
-    if (real_input_node->isa<Parameter>() && !AnfAlgo::IsParameterWeight(real_input_node->cast<ParameterPtr>())) {
-      continue;
-    }
     std::shared_ptr<kernel::KernelBuildInfo::KernelBuildInfoBuilder> builder =
       std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
-    // we set special device info of a input tensor.
     bool is_ref = false;
     auto op_info = mindspore::kernel::OpLib::FindOp(AnfAlgo::GetCNodeName(kernel_node), kernel::kTBE);
     if (op_info != nullptr) {
@@ -172,10 +172,11 @@ void SetTensorDeviceInfo(const kernel::KernelBuildInfo &selected_kernel_info, co
         AnfAlgo::GetOutputDeviceDataType(real_input_node, 0) != kTypeUnknown) {
       continue;
     }
+    // we set special device info of a input tensor.
     if (AnfAlgo::GetOutputDeviceDataType(real_input_node, 0) == kTypeUnknown || is_ref) {
       std::vector<std::string> output_format = {selected_kernel_info.GetInputFormat(input_index)};
       builder->SetOutputsFormat(output_format);
-      std::vector<TypeId> output_type = {selected_kernel_info.GetInputDeviceType(input_index)};
+      std::vector<TypeId> output_type = {AnfAlgo::GetOutputInferDataType(real_input_node, 0)};
       builder->SetOutputsDeviceType(output_type);
       AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), real_input_node.get());
     }
@@ -410,10 +411,10 @@ std::shared_ptr<kernel::KernelBuildInfo> ChooseMatchedKernelInfo(
   if (kernel_info_list.empty()) {
     return nullptr;
   }
-  std::vector<int> most_match_counts = {-1, -1, -1, -1};
+  std::vector<int> most_match_counts = {-1, -1, -1, -1, -1};
   size_t selected_index = 0;
   for (size_t info_index = 0; info_index < kernel_info_list.size(); ++info_index) {
-    std::vector<int> cur_kernel_info_match_counts = {0, 0, 0, 0};
+    std::vector<int> cur_kernel_info_match_counts = {0, 0, 0, 0, 0};
     auto kernel_build_info = *(kernel_info_list[info_index]);
     std::shared_ptr<kernel::KernelBuildInfo> kernel_info_ptr = kernel_info_list[info_index];
     UpdateCurMatchCounts(*kernel_info_ptr, kernel_node, &cur_kernel_info_match_counts);
@@ -499,6 +500,7 @@ KernelSelectStatus SetMatchedKernelInfo(const CNodePtr &kernel_node,
 
 KernelSelectStatus SelectKernelInfo(const CNodePtr &kernel_node) {
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list;
+  std::vector<std::shared_ptr<kernel::KernelBuildInfo>> aicpu_kernel_info_list;
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel::KernelQuery(kernel_node, &kernel_info_list);
   auto select_status = SetMatchedKernelInfo(kernel_node, kernel_info_list);
@@ -506,16 +508,26 @@ KernelSelectStatus SelectKernelInfo(const CNodePtr &kernel_node) {
   if (select_status == kNoMatched) {
     MS_LOG(WARNING) << "The node [" << kernel_node->DebugString()
                     << "] cannot find valid TBE kernel info, try to get aicpu kernel info";
-    kernel::AICPUQuery(kernel_node, &kernel_info_list);
-    select_status = SetMatchedKernelInfo(kernel_node, kernel_info_list);
+    kernel::AICPUQuery(kernel_node, &aicpu_kernel_info_list);
+    select_status = SetMatchedKernelInfo(kernel_node, aicpu_kernel_info_list);
     AnfAlgo::SetNodeAttr(kAttrIsAICPUKernel, MakeValue(true), kernel_node);
   }
   // The kernel info not finded both in the aicpu kernel list & aicore kernel list
   if (select_status == kNoMatched) {
     std::ostringstream buffer;
     PrintInputAndOutputInferType(buffer, kernel_node);
+    MS_LOG(WARNING) << ">>> candidates kernel info list:";
+    for (size_t index = 0; index < kernel_info_list.size(); ++index) {
+      MS_LOG(WARNING) << "kernel [" << index << "] :" << kernel_info_list[index]->ToString();
+    }
+    for (size_t index = 0; index < aicpu_kernel_info_list.size(); ++index) {
+      MS_LOG(WARNING) << "kernel [" << (kernel_info_list.size() + index)
+                      << "] :" << aicpu_kernel_info_list[index]->ToString();
+    }
+    MS_LOG(WARNING) << " <<<";
     MS_EXCEPTION(TypeError) << "The node [" << kernel_node->DebugString()
-                            << "] cannot find valid kernel info, not supported the type " << buffer.str();
+                            << "] cannot find valid kernel info, not supported the type:" << buffer.str()
+                            << ", please refer to the supported dtypes in candidates kernel info list";
   }
   return select_status;
 }

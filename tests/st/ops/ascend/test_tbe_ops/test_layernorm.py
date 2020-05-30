@@ -13,13 +13,14 @@
 # limitations under the License.
 # ============================================================================
 import numpy as np
-from mindspore.nn import LayerNorm
+import pytest
+
+from mindspore import context
+from mindspore import log as logger
 from mindspore.common.tensor import Tensor
 from mindspore.nn import Cell
+from mindspore.nn import LayerNorm
 from mindspore.train.model import Model
-from mindspore import log as logger
-import pytest
-from mindspore import context
 
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 
@@ -29,8 +30,8 @@ class Net(Cell):
         super(Net, self).__init__()
         self.layernorm = LayerNorm(input_shape, begin_norm_axis, begin_params_axis, gamma, beta)
 
-    def construct(self, input):
-        x = self.layernorm(input)
+    def construct(self, input_):
+        x = self.layernorm(input_)
         return x
 
 

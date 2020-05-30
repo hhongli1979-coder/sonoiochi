@@ -19,13 +19,14 @@
 
 import math
 import numpy as np
+
 import mindspore.common.dtype as mstype
 import mindspore.ops.functional as F
 from mindspore import nn
 from mindspore.common.initializer import TruncatedNormal
-from mindspore.ops import operations as P
 from mindspore.common.tensor import Tensor
 from mindspore.model_zoo.Bert_NEZHA.bert_model import SaturateCast, RelaPosEmbeddingsGenerator
+from mindspore.ops import operations as P
 
 
 class BertAttentionQueryKeyMul(nn.Cell):
@@ -166,7 +167,7 @@ class BertAttentionMask(nn.Cell):
 
         super(BertAttentionMask, self).__init__()
         self.has_attention_mask = has_attention_mask
-        self.multiply_data = Tensor([-1000.0, ], dtype=dtype)
+        self.multiply_data = Tensor([-1000.0,], dtype=dtype)
         self.multiply = P.Mul()
 
         if self.has_attention_mask:
@@ -197,7 +198,7 @@ class BertAttentionMaskBackward(nn.Cell):
                  dtype=mstype.float32):
         super(BertAttentionMaskBackward, self).__init__()
         self.has_attention_mask = has_attention_mask
-        self.multiply_data = Tensor([-1000.0, ], dtype=dtype)
+        self.multiply_data = Tensor([-1000.0,], dtype=dtype)
         self.multiply = P.Mul()
         self.attention_mask = Tensor(np.ones(shape=attention_mask_shape).astype(np.float32))
         if self.has_attention_mask:

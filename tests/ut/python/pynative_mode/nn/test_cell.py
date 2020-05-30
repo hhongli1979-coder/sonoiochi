@@ -15,6 +15,7 @@
 """ test_cell """
 import numpy as np
 import pytest
+
 import mindspore.nn as nn
 from mindspore import Tensor, Parameter
 from ...ut_filter import non_graph_engine
@@ -304,4 +305,4 @@ def test_net_call():
         net = ConvNet()
         input_x = Tensor(
             np.random.randint(0, 255, [1, 3, net.image_h, net.image_w]).astype(np.float32))
-        output = net.construct(input_x)
+        net.construct(input_x)

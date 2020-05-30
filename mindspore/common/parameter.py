@@ -16,10 +16,12 @@
 """Parameter for cell."""
 import numbers
 from copy import copy, deepcopy
+from . import dtype as mstype
 from .initializer import initializer, Initializer
 from .tensor import Tensor, MetaTensor
 from .._checkparam import _check_str_by_regular
 from ..parallel._utils import _set_clone_info, _CloneInfo
+from ..parallel._tensor import _get_seed
 
 __all__ = ['Parameter', 'ParameterTuple']
 
@@ -55,6 +57,7 @@ class Parameter:
         self.requires_grad = requires_grad
         self.layerwise_parallel = layerwise_parallel
         self._is_init = False
+        self._sliced = False
         self.clone_info = _CloneInfo()
 
     def __repr__(self):
@@ -90,6 +93,15 @@ class Parameter:
         else:
             raise ValueError("The type of the name should be `str` or `None`.")
         self._name = name_
+
+    @property
+    def sliced(self):
+        """Get slice status of the parameter."""
+        return self._sliced
+
+    @sliced.setter
+    def sliced(self, sliced_):
+        self._sliced = sliced_
 
     @property
     def is_init(self):
@@ -188,19 +200,50 @@ class Parameter:
         if isinstance(data, Tensor):
             # make a copy of Tensor to init the parameter
             data = Tensor(data.asnumpy().copy())
+            data.init_flag = False
         elif isinstance(data, Initializer):
             self.init_mode = data
             data = MetaTensor(self.init_mode.dtype, self.init_mode.shape)
+        elif isinstance(data, int):
+            data = Tensor(data, dtype=mstype.int32)
+        elif isinstance(data, float):
+            data = Tensor(data, dtype=mstype.float32)
         else:
             data = Tensor(data)
+            data.init_flag = False
+
         self.default_input = data
 
 
-    def init_data(self):
+    def init_data(self, layout=None, set_sliced=False):
+        """
+        Init data of the parameter.
+
+        Args:
+            layout (list[list[int]]): Parameter slice layout [dev_mat, tensor_map, slice_shape].
+
+                - dev_mat (list[int]): Device matrix.
+                - tensor_map (list[int]): Tensor map.
+                - slice_shape (list[int]): Shape of slice.
+            set_sliced (bool): True if should set parameter sliced after init the data of initializer.
+                Default: False.
+        """
         if not isinstance(self.default_input, MetaTensor):
             return
+        if layout is not None:
+            if not isinstance(layout, list):
+                raise TypeError("The layout should be list! layout is {}."
+                                .format(layout))
+            if len(layout) != 3:
+                raise ValueError("The length of layout must be 3! layout is {}."
+                                 .format(layout))
+            self.init_mode.shape = layout[2]
+            self.init_mode.seed = int(_get_seed(layout[0], layout[1]))
+
         self.default_input = self.init_mode.to_tensor()
         self.init_mode = None
+        if set_sliced:
+            self.sliced = True
 
 
 class ParameterTuple(tuple):

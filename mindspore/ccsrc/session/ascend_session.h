@@ -28,6 +28,7 @@
 #include "session/kernel_graph.h"
 #include "kernel/kernel.h"
 #include "session/session_factory.h"
+#include "session/ascend_control_parser.h"
 
 namespace mindspore {
 namespace session {
@@ -66,6 +67,8 @@ class AscendSession : public SessionBasic {
   void SetActive(GraphId, GraphId) override;
   // compile child graph when session have multiple child graphs
   void CompileChildGraph(const KernelGraphPtr &child_graph);
+  void GetSummaryNodes(const KernelGraph *graph,
+                       std::unordered_map<std::string, std::pair<AnfNodePtr, int>> *summary) override;
 
  private:
   void InitRuntimeResource();
@@ -74,6 +77,7 @@ class AscendSession : public SessionBasic {
   void AdjustKernel(const std::shared_ptr<KernelGraph> &kernel_graph) const;
   void RunOpAdjustKernel(const std::shared_ptr<KernelGraph> &kernel_graph) const;
   void AssignStream(const std::shared_ptr<KernelGraph> &kernel_graph) const;
+  void AssignLabel(NotNull<KernelGraphPtr> kernel_graph) const;
   void BuildKernel(const std::shared_ptr<KernelGraph> &kernel_graph) const;
   void MemoryAlloc(KernelGraph *kernel_graph) const;
   void RunOpMemoryAlloc(const std::vector<tensor::TensorPtr> &input_tensors, KernelGraph *kernel_graph) const;
@@ -81,6 +85,7 @@ class AscendSession : public SessionBasic {
   void LoadTask(const std::shared_ptr<KernelGraph> &kernel_graph) const;
   void ExecTask(const std::shared_ptr<KernelGraph> &kernel_graph) const;
   void Dump(const std::shared_ptr<KernelGraph> &kernel_graph) const;
+  void ExportChildGraphs(const GraphId graph_id);
   // below functions are used for run op
   void RunOpHardwareOptimize(const std::shared_ptr<session::KernelGraph> &kernel_graph) const;
   void RunOpExecTask(const std::shared_ptr<KernelGraph> &kernel_graph) const;
@@ -93,13 +98,15 @@ class AscendSession : public SessionBasic {
   void SetFinalGraphOutput(const ValuePtr &value);
   void SetFinalGraphOutput(const VectorRef &vec_output);
 
-  void SplitSwitch(KernelGraph *graph) {}
-  void LinkChildGraphs(KernelGraph *graph) {}
-  void IRFusion(const KernelGraphPtr &graph) {}
-  void SelectKernelGraphKernel(const KernelGraph &graph) {}
-  void ConvertPredictModel(const KernelGraphPtr graph) {}
-  void HardwareOptimizeGraphs(const KernelGraphPtr graph) {}
-  void RootGraphExecutorValidate(KernelGraph *graph) {}
+  void SplitGraph(NotNull<KernelGraphPtr> graph, const std::set<PrimitivePtr> &cut_prims);
+  // split graphs with recurse from root graph
+  void SplitGraphs(NotNull<KernelGraphPtr> root_graph);
+  void LinkChildGraphs(NotNull<KernelGraphPtr> graph);
+  void RootGraphExecutorValidate(NotNull<KernelGraphPtr> graph);
+  std::vector<AnfNodePtr> ConstructSplitedGraph(const KernelGraphPtr &new_kernel_graph,
+                                                const std::vector<CNodePtr> &list);
+  void RecurseCompileGraph(NotNull<KernelGraphPtr> graph, const NotNull<std::set<KernelGraphPtr> *> memo);
+  void RecurseSplitGraph(NotNull<KernelGraphPtr> graph, const NotNull<std::set<KernelGraphPtr> *> memo);
 
   // merge execution order list of child graphs
   void MergeGraphExecOrder();

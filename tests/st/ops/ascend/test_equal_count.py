@@ -12,11 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+import numpy as np
+
+import mindspore.context as context
+import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.ops import operations as P
-import mindspore.nn as nn
-import numpy as np
-import mindspore.context as context
 
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 
@@ -26,8 +27,8 @@ class Net(nn.Cell):
         super(Net, self).__init__()
         self.equal_count = P.EqualCount()
 
-    def construct(self, x, y):
-        return self.equal_count(x, y)
+    def construct(self, x_, y_):
+        return self.equal_count(x_, y_)
 
 
 x = np.random.randn(32).astype(np.int32)

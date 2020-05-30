@@ -169,13 +169,13 @@ AnfNodePtr HyperMap::FullMake(const std::shared_ptr<List> &type, const FuncGraph
 
   // cannot use shared_from_base() also known as this, as it will make a reference cycle on
   // hypermap and graph generated, it will cause memory leak.
-  auto fn_rec = std::make_shared<HyperMap>(*this);
+  auto fn_rec = NewValueNode(std::make_shared<HyperMap>(*this));
   std::vector<AnfNodePtr> inputs;
   inputs.push_back(NewValueNode(prim::kPrimMakeList));
 
   for (int i = 0; i < SizeToInt(size); ++i) {
     std::vector<AnfNodePtr> inputs2;
-    inputs2.push_back(NewValueNode(fn_rec));
+    inputs2.push_back(fn_rec);
     if (fn_arg != nullptr) {
       inputs2.push_back(fn_arg);
     }
@@ -208,13 +208,13 @@ AnfNodePtr HyperMap::FullMake(const std::shared_ptr<Tuple> &type, const FuncGrap
 
   // cannot use shared_from_base() also known as this, as it will make a reference cycle on
   // hypermap and graph generated, it will cause memory leak.
-  auto fn_rec = std::make_shared<HyperMap>(*this);
+  auto fn_rec = NewValueNode(std::make_shared<HyperMap>(*this));
   std::vector<AnfNodePtr> inputs;
   inputs.push_back(NewValueNode(prim::kPrimMakeTuple));
 
   for (int i = 0; i < SizeToInt(size); ++i) {
     std::vector<AnfNodePtr> inputs2;
-    inputs2.push_back(NewValueNode(fn_rec));
+    inputs2.push_back(fn_rec);
     if (fn_arg != nullptr) {
       inputs2.push_back(fn_arg);
     }
@@ -240,11 +240,11 @@ AnfNodePtr HyperMap::FullMake(const std::shared_ptr<Class> &type, const FuncGrap
 
   // cannot use shared_from_base() also known as this, as it will make a reference cycle on
   // hypermap and graph generated, it will cause memory leak.
-  std::shared_ptr<mindspore::MetaFuncGraph> fn_rec = std::make_shared<HyperMap>(*this);
+  auto fn_rec = NewValueNode(std::make_shared<HyperMap>(*this));
   std::size_t attrSize = type->GetAttributes().size();
   for (std::size_t i = 0; i < attrSize; ++i) {
     std::vector<AnfNodePtr> inputs2;
-    inputs2.push_back(NewValueNode(fn_rec));
+    inputs2.push_back(fn_rec);
     if (fn_arg) {
       inputs2.push_back(fn_arg);
     }
@@ -647,115 +647,6 @@ REGISTER_PYBIND_DEFINE(GradOperation_, ([](const py::module *m) {
                            .def(py::init<std::string &>(), py::arg("fn"))
                            .def(py::init<std::string &, bool, bool, bool>(), py::arg("fn"), py::arg("get_all"),
                                 py::arg("get_by_list"), py::arg("sens_param"));
-                       }));
-
-MultitypeFuncGraph::MultitypeFuncGraph(const std::string &name) : MetaFuncGraph(name) {
-  fn_cache_.clear();
-  signatures_ = std::vector<Signature>({// def multitype(*args:ref):
-                                        {"args", SignatureEnumRW::kRWRef, SignatureEnumKind::kKindVarPositional}});
-}
-
-void MultitypeFuncGraph::Register(const TypePtrList &types, specialize_fn s_fn) {
-  MS_LOG(DEBUG) << "Register type (" << ::mindspore::ToString(types) << ".";
-  auto fn = fn_cache_.find(types);
-  if (fn != fn_cache_.end()) {
-    MS_LOG(EXCEPTION) << "Cannot register as (" << ::mindspore::ToString(types) << ", already registered.";
-  }
-  fn_cache_[types] = s_fn;
-}
-
-void MultitypeFuncGraph::Register(const TypePtrList &types, const py::function &py_fn) {
-  MS_LOG(DEBUG) << "Register type (" << ::mindspore::ToString(types) << ", " << std::string(py_fn.str()) << ").";
-  auto fn = fn_cache_.find(types);
-  if (fn != fn_cache_.end()) {
-    MS_LOG(EXCEPTION) << "Cannot register as (" << ::mindspore::ToString(types) << ", already registered.";
-  }
-  fn_cache_py_[types] = py_fn;
-}
-
-void MultitypeFuncGraph::Register(const std::vector<std::string> &types_name, const py::function &py_fn) {
-  TypePtrList types;
-  for (auto &type_name : types_name) {
-    auto type_ptr = StringToType(type_name);
-    if (type_ptr == nullptr) {
-      MS_LOG(EXCEPTION) << type_name << " convert from string error ";
-    }
-    types.push_back(type_ptr);
-  }
-  Register(types, py_fn);
-}
-
-void MultitypeFuncGraph::PyRegister(const py::tuple &tuple, const py::function &py_fn) {
-  std::vector<std::string> types_name;
-  for (size_t it = 0; it < tuple.size(); ++it) {
-    py::object name_py = tuple[it];
-    if (py::isinstance<py::str>(name_py)) {
-      types_name.push_back(name_py.cast<std::string>());
-      continue;
-    }
-    MS_LOG(EXCEPTION) << "Register must be string";
-  }
-  Register(types_name, py_fn);
-}
-static TypePtr UnwrapRef(const TypePtr &type) {
-  if (type->isa<RefType>()) {
-    return type->cast<RefTypePtr>()->subtype();
-  }
-  return type;
-}
-FuncGraphPtr MultitypeFuncGraph::GenerateFromTypes(const TypePtrList &types) {
-  bool find_fn = false;
-  py::function py_fn;
-  for (auto &item : fn_cache_py_) {
-    TypePtrList sign = item.first;
-    if (sign.size() != types.size()) {
-      continue;
-    }
-    bool match = true;
-    for (size_t i = 0; i < sign.size(); ++i) {
-      if (!IsIdentidityOrSubclass(UnwrapRef(types[i]), sign[i])) {
-        match = false;
-        break;
-      }
-    }
-    if (!match) {
-      continue;
-    }
-    find_fn = true;
-    py_fn = item.second;
-    break;
-  }
-  std::ostringstream buffer;
-  buffer << types;
-  if (find_fn) {
-    FuncGraphPtr func_graph = parse::ParsePythonCode(py_fn);
-    if (func_graph == nullptr) {
-      MS_LOG(EXCEPTION) << "Fail to parse overload function " << buffer.str();
-    }
-    MS_LOG(DEBUG) << "Find overload function " << buffer.str() << ", function: " << func_graph->ToString();
-    return func_graph;
-  }
-  std::ostringstream oss;
-  oss << "There are " << fn_cache_py_.size() << " prototypes for overload function `" << name_
-      << "`, corresponding location info:\n";
-  int idx = 0;
-  for (auto &item : fn_cache_py_) {
-    FuncGraphPtr func_graph = parse::ParsePythonCode(item.second);
-    if (func_graph == nullptr) {
-      MS_LOG(WARNING) << "Fail to parse Python code for function `" << name_ << "`.";
-      continue;
-    }
-    oss << ++idx << ". " << item.first << "\n  " << trace::GetDebugInfo(func_graph->debug_info()) << "\n";
-  }
-  MS_LOG(EXCEPTION) << "The '" << name_ << "' operation does not support the type " << buffer.str() << "\n"
-                    << oss.str();
-}
-
-REGISTER_PYBIND_DEFINE(MultitypeFuncGraph_, ([](const py::module *m) {
-                         (void)py::class_<MultitypeFuncGraph, MetaFuncGraph, std::shared_ptr<MultitypeFuncGraph>>(
-                           *m, "MultitypeFuncGraph_")
-                           .def(py::init<std::string &>())
-                           .def("register_fn", &MultitypeFuncGraph::PyRegister);
                        }));
 
 // Generate the ListMap func graph.
@@ -1172,6 +1063,12 @@ int GenerateStridedSliceParametersFromNumber(const AbstractScalarPtr &scalar, co
   return 1;
 }
 
+FuncGraphPtr ExpandADim(const FuncGraphPtr &ret_graph, const AnfNodePtr &tensor_node) {
+  auto PrimExpandDims = GetPythonOps("expand_dims", "mindspore.ops.functional");
+  ret_graph->set_output(NewCNode({NewValueNode(PrimExpandDims), tensor_node, NewValueNode(0)}, ret_graph));
+  return ret_graph;
+}
+
 FuncGraphPtr TensorSlice::GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) {
   // slice a tensor
   // args: tensor, slice or slice tuple
@@ -1226,12 +1123,6 @@ FuncGraphPtr TensorSlice::GenerateFuncGraph(const AbstractBasePtrList &args_spec
                                                NewValueNode(0), NewValueNode(0), NewValueNode(shrink_axis_mask)});
   ret_graph->set_output(ret_graph->NewCNode(
     {PrimStridedSlice, tensor_node, NewValueNode(begin), NewValueNode(end), NewValueNode(strides)}));
-  return ret_graph;
-}
-
-FuncGraphPtr TensorSlice::ExpandADim(const FuncGraphPtr &ret_graph, const AnfNodePtr &tensor_node) const {
-  auto PrimExpandDims = GetPythonOps("expand_dims", "mindspore.ops.functional");
-  ret_graph->set_output(NewCNode({NewValueNode(PrimExpandDims), tensor_node, NewValueNode(0)}, ret_graph));
   return ret_graph;
 }
 

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,7 +21,7 @@
 #include <string>
 #include <memory>
 #include "ir/anf.h"
-#include "ir/primitive.h"
+#include "ir/primitive_base.h"
 
 namespace mindspore {
 // namespace to support primitive operators
@@ -71,6 +71,7 @@ extern const PrimitivePtr kPrimAssign;
 extern const PrimitivePtr kPrimAssignAdd;
 extern const PrimitivePtr kPrimAssignSub;
 extern const PrimitivePtr kPrimSelect;
+extern const PrimitivePtr kPrimCall;
 
 extern const PrimitivePtr kPrimDistribute;
 extern const PrimitivePtr kPrimDot;
@@ -143,12 +144,15 @@ extern const PrimitivePtr kPrimSize;
 extern const PrimitivePtr kPrimArgMax;
 extern const PrimitivePtr kPrimPack;
 extern const PrimitivePtr kPrimUnpack;
+extern const PrimitivePtr kPrimUnsortedSegmentMin;
 extern const PrimitivePtr kPrimUnsortedSegmentSum;
 extern const PrimitivePtr kPrimConcatOffset;
 extern const PrimitivePtr kPrimReshape;
 extern const PrimitivePtr kPrimTile;
 extern const PrimitivePtr kPrimAddN;
 extern const PrimitivePtr KPrimTransData;
+extern const PrimitivePtr kPrimNMSWithMask;
+extern const PrimitivePtr kPrimPad;
 
 // Maths
 extern const PrimitivePtr kPrimTensorAdd;
@@ -170,11 +174,14 @@ extern const PrimitivePtr kPrimSquare;
 extern const PrimitivePtr kPrimEqual;
 extern const PrimitivePtr kPrimLess;
 extern const PrimitivePtr kPrimLessEqual;
+extern const PrimitivePtr kPrimCumSum;
+extern const PrimitivePtr kPrimCumProd;
 
 // NN
 extern const PrimitivePtr kPrimFlatten;
 extern const PrimitivePtr kPrimLogSoftmax;
 extern const PrimitivePtr kPrimLogSoftmaxGrad;
+extern const PrimitivePtr kPrimApplyCenteredRMSProp;
 extern const PrimitivePtr kPrimTanh;
 extern const PrimitivePtr kPrimTanhGrad;
 extern const PrimitivePtr kPrimPooling;
@@ -212,6 +219,7 @@ extern const PrimitivePtr kPrimReluV2;
 extern const PrimitivePtr kPrimActivation;
 extern const PrimitivePtr kPrimZerosLikeTensor;
 extern const PrimitivePtr kPrimFakeBprop;
+extern const PrimitivePtr kPrimBpropCut;
 
 // Other Miscellaneous
 extern const PrimitivePtr kPrimIdentity;
@@ -226,6 +234,7 @@ extern const PrimitivePtr kPrimGetRefKey;
 extern const PrimitivePtr kPrimGetRefValue;
 extern const PrimitivePtr kPrimGetRefOrigin;
 extern const PrimitivePtr kPrimInsertGradientOf;
+extern const PrimitivePtr kPrimHookBackward;
 extern const PrimitivePtr kPrimPrintShapeType;
 extern const PrimitivePtr kPrimPrint;
 extern const PrimitivePtr kPrimSameTypeShape;

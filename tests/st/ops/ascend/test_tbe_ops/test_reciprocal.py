@@ -12,12 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-from mindspore import Tensor
-from mindspore.ops import operations as P
-import mindspore.nn as nn
-from mindspore.common.api import ms_function
 import numpy as np
+
 import mindspore.context as context
+import mindspore.nn as nn
+from mindspore import Tensor
+from mindspore.common.api import ms_function
+from mindspore.ops import operations as P
 
 context.set_context(device_target="Ascend")
 
@@ -32,11 +33,11 @@ class Net(nn.Cell):
         return self.reciprocal(x1)
 
 
-x1 = np.random.randn(3, 4).astype(np.float32)
+arr_x1 = np.random.randn(3, 4).astype(np.float32)
 
 
 def test_net():
     reciprocal = Net()
-    output = reciprocal(Tensor(x1))
-    print(x1)
+    output = reciprocal(Tensor(arr_x1))
+    print(arr_x1)
     print(output.asnumpy())

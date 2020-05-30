@@ -12,14 +12,15 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-from mindspore import Tensor
-from mindspore.ops import operations as P
-import mindspore.nn as nn
-from mindspore.common.api import ms_function
 import numpy as np
+
 import mindspore.context as context
+import mindspore.nn as nn
+from mindspore import Tensor
+from mindspore.common.api import ms_function
 from mindspore.common.initializer import initializer
 from mindspore.common.parameter import Parameter
+from mindspore.ops import operations as P
 
 context.set_context(device_target="Ascend")
 
@@ -63,15 +64,13 @@ def test_conv2d_backprop_input():
     conv2d_input = Net()
     output = conv2d_input()
     print("================================")
-    """
-    expect output:
-    [[[[ -5,  -4,   5,  12,   0,  -8]
-       [-15,  -6,  17,  17,  -2, -11]
-       [-15,  -8,  13,  12,   2,  -4]
-       [-13,  -6,   8, -14,   5,  20]
-       [ -3,  -4,  -4, -19,   7,  23]
-       [ -3,  -2,   0, -14,   3,  16]]]]
-    """
+#   expect output:
+#   [[[[ -5,  -4,   5,  12,   0,  -8]
+#      [-15,  -6,  17,  17,  -2, -11]
+#      [-15,  -8,  13,  12,   2,  -4]
+#      [-13,  -6,   8, -14,   5,  20]
+#      [ -3,  -4,  -4, -19,   7,  23]
+#      [ -3,  -2,   0, -14,   3,  16]]]]
     expect = np.array([[[[-5, -4, 5, 12, 0, -8],
                          [-15, -6, 17, 17, -2, -11],
                          [-15, -8, 13, 12, 2, -4],

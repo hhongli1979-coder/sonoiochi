@@ -12,12 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-from mindspore import Tensor
-from mindspore.ops import operations as P
-import mindspore.nn as nn
-from mindspore.common.api import ms_function
-import numpy as np
+
 import mindspore.context as context
+import mindspore.nn as nn
+from mindspore import Tensor
+from mindspore.common.api import ms_function
+from mindspore.ops import operations as P
 
 context.set_context(device_target="Ascend")
 
@@ -28,8 +28,8 @@ class Net(nn.Cell):
         self.logical_and = P.LogicalAnd()
 
     @ms_function
-    def construct(self, x1, x2):
-        return self.logical_and(x1, x2)
+    def construct(self, x1_, x2_):
+        return self.logical_and(x1_, x2_)
 
 
 x1 = [True, True, False, False, True, True, False, False]

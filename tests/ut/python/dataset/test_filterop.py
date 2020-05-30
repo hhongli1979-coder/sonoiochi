@@ -14,11 +14,9 @@
 # ==============================================================================
 
 import numpy as np
+
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.vision.c_transforms as cde
-import mindspore.dataset.transforms.c_transforms as C
-import mindspore.common.dtype as mstype
-from mindspore import log as logger
 
 DATA_DIR = ["../data/dataset/test_tf_file_3_images/train-0000-of-0001.data"]
 SCHEMA_DIR = "../data/dataset/test_tf_file_3_images/datasetSchema.json"
@@ -31,7 +29,6 @@ def test_diff_predicate_func():
             cde.Decode(),
             cde.Resize([64, 64])
         ]
-        type_cast_op = C.TypeCast(mstype.int32)
         dataset = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image", "label"], shuffle=False)
         dataset = dataset.map(input_columns=["image"], operations=transforms, num_parallel_workers=1)
         dataset = dataset.filter(input_columns=["image", "label"], predicate=predicate_func, num_parallel_workers=4)
@@ -40,7 +37,6 @@ def test_diff_predicate_func():
         label_list = []
         for data in dataset.create_dict_iterator():
             num_iter += 1
-            ori_img = data["image"]
             label = data["label"]
             label_list.append(label)
         assert num_iter == 1
@@ -88,7 +84,7 @@ def test_filter_by_generator_with_repeat():
         ret_data.append(item["data"])
     assert num_iter == 44
     for i in range(4):
-        for ii in range(len(expected_rs)):
+        for ii, _ in enumerate(expected_rs):
             index = i * len(expected_rs) + ii
             assert ret_data[index] == expected_rs[ii]
 
@@ -106,7 +102,7 @@ def test_filter_by_generator_with_repeat_after():
         ret_data.append(item["data"])
     assert num_iter == 44
     for i in range(4):
-        for ii in range(len(expected_rs)):
+        for ii, _ in enumerate(expected_rs):
             index = i * len(expected_rs) + ii
             assert ret_data[index] == expected_rs[ii]
 
@@ -167,7 +163,7 @@ def test_filter_by_generator_with_shuffle():
     dataset_s = dataset.shuffle(4)
     dataset_f = dataset_s.filter(predicate=filter_func_shuffle, num_parallel_workers=4)
     num_iter = 0
-    for item in dataset_f.create_dict_iterator():
+    for _ in dataset_f.create_dict_iterator():
         num_iter += 1
     assert num_iter == 21
 
@@ -184,7 +180,7 @@ def test_filter_by_generator_with_shuffle_after():
     dataset_f = dataset.filter(predicate=filter_func_shuffle_after, num_parallel_workers=4)
     dataset_s = dataset_f.shuffle(4)
     num_iter = 0
-    for item in dataset_s.create_dict_iterator():
+    for _ in dataset_s.create_dict_iterator():
         num_iter += 1
     assert num_iter == 21
 
@@ -200,6 +196,7 @@ def generator_1d_zip2():
 
 
 def filter_func_zip(data1, data2):
+    _ = data2
     if data1 > 20:
         return False
     return True
@@ -249,19 +246,21 @@ def test_filter_by_generator_with_zip_after():
 
 
 def filter_func_map(col1, col2):
+    _ = col2
     if col1[0] > 8:
         return True
     return False
 
 
+# pylint: disable=simplifiable-if-statement
 def filter_func_map_part(col1):
     if col1 < 3:
         return True
-    else:
-        return False
+    return False
 
 
 def filter_func_map_all(col1, col2):
+    _, _ = col1, col2
     return True
 
 
@@ -275,7 +274,7 @@ def func_map(data_col1, data_col2):
 
 
 def func_map_part(data_col1):
-    return (data_col1)
+    return data_col1
 
 
 # test with  map
@@ -334,6 +333,7 @@ def test_filter_by_generator_with_rename():
 
 # test input_column
 def filter_func_input_column1(col1, col2):
+    _ = col2
     if col1[0] < 8:
         return True
     return False
@@ -346,6 +346,7 @@ def filter_func_input_column2(col1):
 
 
 def filter_func_input_column3(col1):
+    _ = col1
     return True
 
 
@@ -380,6 +381,7 @@ def generator_mc_p1(maxid=20):
 
 
 def filter_func_Partial_0(col1, col2, col3, col4):
+    _, _, _ = col2, col3, col4
     filter_data = [0, 1, 2, 3, 4, 11]
     if col1[0] in filter_data:
         return False
@@ -439,6 +441,7 @@ def test_filter_by_generator_Partial2():
 
 
 def filter_func_Partial(col1, col2):
+    _ = col2
     if col1[0] % 3 == 0:
         return True
     return False
@@ -461,6 +464,7 @@ def test_filter_by_generator_Partial():
 
 
 def filter_func_cifar(col1, col2):
+    _ = col1
     if col2 % 3 == 0:
         return True
     return False
@@ -472,7 +476,6 @@ def test_filte_case_dataset_cifar10():
     ds.config.load('../data/dataset/declient_filter.cfg')
     dataset_c = ds.Cifar10Dataset(dataset_dir=DATA_DIR_10, num_samples=100000, shuffle=False)
     dataset_f1 = dataset_c.filter(input_columns=["image", "label"], predicate=filter_func_cifar, num_parallel_workers=1)
-    num_iter = 0
     for item in dataset_f1.create_dict_iterator():
         # in this example, each dictionary has keys "image" and "label"
         assert item["label"] % 3 == 0
@@ -491,6 +494,7 @@ def generator_sort2(maxid=20):
 
 
 def filter_func_part_sort(col1, col2, col3, col4, col5, col6):
+    _, _, _, _, _, _ = col1, col2, col3, col4, col5, col6
     return True
 
 

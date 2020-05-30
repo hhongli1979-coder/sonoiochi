@@ -82,7 +82,6 @@ def conv_layer_cce_para_check(shape_in, shape_w, in_dtype, w_dtype, res_dtype, p
 
     # quantize switch on
     if quantize_config[0] == 1:
-        quantize_turn_on = True
         # quantize -> DeQuantize dataflow
         if in_dtype == 'float16' and w_dtype == 'int8' and res_dtype == 'float16':
             pass

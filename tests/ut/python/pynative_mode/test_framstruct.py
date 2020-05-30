@@ -13,21 +13,22 @@
 # limitations under the License.
 # ============================================================================
 """ test_framstruct """
-import pytest
 import numpy as np
+import pytest
+
 import mindspore.nn as nn
 from mindspore import context
+from mindspore.common import dtype as mstype
+from mindspore.common.parameter import Parameter, ParameterTuple
+from mindspore.common.tensor import Tensor
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
-from mindspore.common.tensor import Tensor
-from mindspore.common.parameter import Parameter, ParameterTuple
-from mindspore.common import dtype as mstype
+from mindspore.ops._grad.grad_base import bprop_getters
+from mindspore.ops.primitive import prim_attr_register, PrimitiveWithInfer
 from ..ut_filter import non_graph_engine
 from ....mindspore_test_framework.utils.check_gradient import (
     ms_function, check_jacobian, Tensor, NNGradChecker,
     OperationGradChecker, check_gradient, ScalarGradChecker)
-from mindspore.ops._grad.grad_base import bprop_getters
-from mindspore.ops.primitive import prim_attr_register, PrimitiveWithInfer
 
 
 def setup_module(module):
@@ -475,10 +476,10 @@ def test_foo():
 def double_nested_loop(x):
     i = 0
     s = 0
-    while (i < x):
+    while i < x:
         j = 0
         i = i + 1
-        while (j < 3):
+        while j < 3:
             j = j + 1
             s = s + j
     return s
@@ -858,7 +859,7 @@ def grad_refactor_14(a, b):
         return a * b
 
     def inner3(x):
-        if (x > 2):
+        if x > 2:
             return a
         return b
 
@@ -892,6 +893,7 @@ def test_grad_if_defer_inline():
 
 
 def test_bprop_with_wrong_output_num():
+    context.set_context(check_bprop=True)
     class BpropWithWrongOutputNum(PrimitiveWithInfer):
         @prim_attr_register
         def __init__(self):
@@ -925,8 +927,8 @@ def test_bprop_with_wrong_output_num():
     with pytest.raises(TypeError):
         C.grad_all(BpropWithWrongOutputNumCell())(1, 2)
 
-
 def test_bprop_with_wrong_output_type():
+    context.set_context(check_bprop=True)
     class BpropWithWrongOutputType(PrimitiveWithInfer):
         @prim_attr_register
         def __init__(self):
@@ -962,6 +964,7 @@ def test_bprop_with_wrong_output_type():
 
 
 def test_bprop_with_wrong_output_shape():
+    context.set_context(check_bprop=True)
     class BpropWithWrongOutputShape(PrimitiveWithInfer):
         @prim_attr_register
         def __init__(self):
@@ -979,7 +982,7 @@ def test_bprop_with_wrong_output_shape():
     @bprop_getters.register(BpropWithWrongOutputShape)
     def get_bprop_with_wrong_output_shape(self):
         """Generate bprop for BpropWithWrongOutputShape"""
-        ones = Tensor(np.ones([2, ]).astype(np.int32))
+        ones = Tensor(np.ones([2,]).astype(np.int32))
 
         def bprop(x, out, dout):
             return (ones,)

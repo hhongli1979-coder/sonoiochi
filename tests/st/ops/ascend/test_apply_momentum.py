@@ -12,14 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-from mindspore import Tensor
-from mindspore.ops import operations as P
-import mindspore.nn as nn
-from mindspore.common.api import ms_function
-import numpy as np
+
 import mindspore.context as context
+import mindspore.nn as nn
 from mindspore.common.initializer import initializer
 from mindspore.common.parameter import Parameter
+from mindspore.ops import operations as P
 
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 
@@ -33,11 +31,11 @@ class Net(nn.Cell):
         self.accumulation = Parameter(initializer(
             'normal', [2, 3, 3, 4]), name='accumulation')
         self.learning_rate = Parameter(initializer(
-            'normal', [1, ]), name='learning_rate')
+            'normal', [1,]), name='learning_rate')
         self.gradient = Parameter(initializer(
             'normal', [2, 3, 3, 4]), name='gradient')
         self.momentum = Parameter(initializer(
-            'normal', [1, ]), name='momentum')
+            'normal', [1,]), name='momentum')
 
     def construct(self):
         return self.apply_momentum(self.variable, self.accumulation, self.learning_rate, self.gradient, self.momentum)

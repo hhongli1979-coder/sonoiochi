@@ -13,11 +13,12 @@
 # limitations under the License.
 # ==============================================================================
 import numpy as np
-import mindspore.dataset.transforms.vision.py_transforms as py_vision
-import mindspore.dataset.transforms.py_transforms as f
+
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.c_transforms as c
+import mindspore.dataset.transforms.py_transforms as f
 import mindspore.dataset.transforms.vision.c_transforms as c_vision
+import mindspore.dataset.transforms.vision.py_transforms as py_vision
 from mindspore import log as logger
 
 DATA_DIR = "../data/dataset/testImageNetData/train"
@@ -48,7 +49,7 @@ def test_one_hot_op():
         label = data["label"]
         logger.info("label is {}".format(label))
         logger.info("golden_label is {}".format(golden_label))
-        assert (label.all() == golden_label.all())
+        assert label.all() == golden_label.all()
         logger.info("====test one hot op ok====")
 
 

@@ -13,14 +13,15 @@
 # limitations under the License.
 # ============================================================================
 
-import pytest
-from mindspore import Tensor
-from mindspore.ops import operations as P
-import mindspore.nn as nn
 import numpy as np
+import pytest
+
 import mindspore.context as context
+import mindspore.nn as nn
+from mindspore import Tensor
 from mindspore.common.initializer import initializer
 from mindspore.common.parameter import Parameter
+from mindspore.ops import operations as P
 
 context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
 
@@ -54,16 +55,13 @@ def test_conv2d():
     conv2d = NetConv2d()
     output = conv2d()
     print("================================")
-    """
-    expect output:
-    [[[[ 45.  48.  51.]
-       [ 54.  57.  60.]
-       [ 63.  66.  69.]]
-
-      [[126. 138. 150.]
-       [162. 174. 186.]
-       [198. 210. 222.]]]]
-    """
+#   expect output:
+#   [[[[ 45.  48.  51.]
+#      [ 54.  57.  60.]
+#      [ 63.  66.  69.]]
+#     [[126. 138. 150.]
+#      [162. 174. 186.]
+#      [198. 210. 222.]]]]
     expect = np.array([[[[45, 48, 51],
                          [54, 57, 60],
                          [63, 66, 69]],

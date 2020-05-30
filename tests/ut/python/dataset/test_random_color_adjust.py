@@ -16,13 +16,13 @@
 Testing RandomColorAdjust op in DE
 """
 import matplotlib.pyplot as plt
-import mindspore.dataset.transforms.vision.c_transforms as c_vision
 import numpy as np
+from util import diff_mse
 
 import mindspore.dataset as ds
+import mindspore.dataset.transforms.vision.c_transforms as c_vision
 import mindspore.dataset.transforms.vision.py_transforms as py_vision
 from mindspore import log as logger
-from util import diff_mse
 
 DATA_DIR = ["../data/dataset/test_tf_file_3_images/train-0000-of-0001.data"]
 SCHEMA_DIR = "../data/dataset/test_tf_file_3_images/datasetSchema.json"
@@ -253,9 +253,10 @@ def test_random_color_adjust_op_hue(plot=False):
             visualize(c_image, mse, py_image)
 
 
+# pylint: disable=unnecessary-lambda
 def test_random_color_adjust_grayscale():
     """
-    Tests that the random color adjust works for grayscale images 
+    Tests that the random color adjust works for grayscale images
     """
 
     def channel_swap(image):
@@ -283,7 +284,7 @@ def test_random_color_adjust_grayscale():
         for item1 in data1.create_dict_iterator():
             c_image = item1["image"]
             dataset_shape_1.append(c_image.shape)
-    except BaseException as e:
+    except Exception as e:
         logger.info("Got an exception in DE: {}".format(str(e)))
 
 

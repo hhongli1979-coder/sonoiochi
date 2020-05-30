@@ -12,21 +12,22 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from mindspore.ops import operations as P
-from mindspore.ops import functional as F
-from mindspore import Tensor, Parameter
-from mindspore.common import dtype as mstype
-import mindspore.nn as nn
 import numpy as np
-from mindspore.nn.cell import Cell
-from tests.dataset_mock import MindData
-from mindspore.nn.optim.momentum import Momentum
-from mindspore.train import Model, ParallelMode
-from tests.ut.python.ops.test_math_ops import VirtualLoss
-from mindspore.ops import composite as C
+
 import mindspore as ms
-from mindspore.common.api import _executor
+import mindspore.nn as nn
+from mindspore import Tensor, Parameter
 from mindspore import context
+from mindspore.common import dtype as mstype
+from mindspore.common.api import _executor
+from mindspore.nn.cell import Cell
+from mindspore.nn.optim.momentum import Momentum
+from mindspore.ops import composite as C
+from mindspore.ops import functional as F
+from mindspore.ops import operations as P
+from mindspore.train import Model, ParallelMode
+from tests.dataset_mock import MindData
+from tests.ut.python.ops.test_math_ops import VirtualLoss
 
 device_num = 16
 device_id = 2
@@ -158,8 +159,8 @@ class SemiAutoOneHotNet(Cell):
         weight_np = np.zeros(weight_shape, np.float32)
         self.weight = Parameter(Tensor(weight_np), name='model_parallel_weight')
 
-    def construct(self, input, label):
-        input_n = self.normalize(input)
+    def construct(self, input_, label):
+        input_n = self.normalize(input_)
         w = self.normalize2(self.weight)
         fc_o = self.fc(input_n, w)
         fc_o_shape = F.shape(fc_o)
@@ -208,9 +209,8 @@ class Dataset(MindData):
             raise StopIteration
         self.index += 1
         if self.input_num == 2:
-            return self.predict, self.label
-        else:
-            return self.predict,
+            return (self.predict, self.label)
+        return (self.predict,)
 
     def reset(self):
         self.index = 0
@@ -265,22 +265,21 @@ class BNReshapeDenseBNNet(nn.Cell):
 
 def test_bn_reshape_dense_bn_train_loss():
     batch_size = 16
-    device_num = 16
     context.set_auto_parallel_context(device_num=device_num, global_rank=0)
-    input = Tensor(np.ones([batch_size, 2, 32, 32]).astype(np.float32) * 0.01)
+    input_ = Tensor(np.ones([batch_size, 2, 32, 32]).astype(np.float32) * 0.01)
     label = Tensor(np.ones([batch_size]), dtype=ms.int32)
 
     net = GradWrap(NetWithLoss(BNReshapeDenseBNNet()))
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     net.set_auto_parallel()
 
-    _executor.compile(net, input, label)
+    _executor.compile(net, input_, label)
 
 
 def test_semi_one_hot_net_batch():
     batch_size = 16
     context.set_auto_parallel_context(device_num=device_num, global_rank=0)
-    input = Tensor(np.ones([batch_size * 1, 512]).astype(np.float32) * 0.01)
+    input_ = Tensor(np.ones([batch_size * 1, 512]).astype(np.float32) * 0.01)
     label = Tensor(np.ones([batch_size]), dtype=ms.int32)
 
     net = SemiAutoOneHotNet(args=Args(), strategy=StrategyBatch())
@@ -288,7 +287,7 @@ def test_semi_one_hot_net_batch():
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     net.set_auto_parallel()
 
-    _executor.compile(net, input, label)
+    _executor.compile(net, input_, label)
 
 
 def test_semi_one_hot_net_model():

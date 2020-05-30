@@ -12,9 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+from util import save_and_check_dict, save_and_check_md5
+
 import mindspore.dataset as ds
 from mindspore import log as logger
-from util import save_and_check_dict, save_and_check_md5
 
 # Dataset in DIR_1 has 5 rows and 5 columns
 DATA_DIR_1 = ["../data/dataset/testTFBert5Rows1/5TFDatas.data"]
@@ -142,7 +143,7 @@ def test_zip_exception_01():
             num_iter += 1
         logger.info("Number of data in zipped dataz: {}".format(num_iter))
 
-    except BaseException as e:
+    except Exception as e:
         logger.info("Got an exception in DE: {}".format(str(e)))
 
 
@@ -163,7 +164,7 @@ def test_zip_exception_02():
             num_iter += 1
         logger.info("Number of data in zipped dataz: {}".format(num_iter))
 
-    except BaseException as e:
+    except Exception as e:
         logger.info("Got an exception in DE: {}".format(str(e)))
 
 
@@ -184,7 +185,7 @@ def test_zip_exception_03():
             num_iter += 1
         logger.info("Number of data in zipped dataz: {}".format(num_iter))
 
-    except BaseException as e:
+    except Exception as e:
         logger.info("Got an exception in DE: {}".format(str(e)))
 
 
@@ -204,7 +205,7 @@ def test_zip_exception_04():
             num_iter += 1
         logger.info("Number of data in zipped dataz: {}".format(num_iter))
 
-    except BaseException as e:
+    except Exception as e:
         logger.info("Got an exception in DE: {}".format(str(e)))
 
 
@@ -225,7 +226,7 @@ def test_zip_exception_05():
             num_iter += 1
         logger.info("Number of data in zipped dataz: {}".format(num_iter))
 
-    except BaseException as e:
+    except Exception as e:
         logger.info("Got an exception in DE: {}".format(str(e)))
 
 
@@ -245,7 +246,7 @@ def test_zip_exception_06():
             num_iter += 1
         logger.info("Number of data in zipped dataz: {}".format(num_iter))
 
-    except BaseException as e:
+    except Exception as e:
         logger.info("Got an exception in DE: {}".format(str(e)))
 
 

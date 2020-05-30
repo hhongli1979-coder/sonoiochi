@@ -24,12 +24,9 @@
 #include <utility>
 #include <vector>
 
-#include "pybind11/pybind11.h"
 #include "ir/base.h"
 
 namespace mindspore {
-namespace py = pybind11;
-
 class TraceInfo;
 using TraceInfoPtr = std::shared_ptr<TraceInfo>;
 class Location;
@@ -48,7 +45,7 @@ class TraceInfo : public Base {
   }
   TraceInfo(const TraceInfo &info)
       : Base(), debug_info_(info.debug_info_), symbol_(info.symbol_), full_name_(info.full_name_), name_(info.name_) {}
-  virtual ~TraceInfo() = default;
+  ~TraceInfo() override = default;
   MS_DECLARE_PARENT(TraceInfo, Base);
   virtual std::string name() { return name_; }
   virtual std::string symbol() { return symbol_; }
