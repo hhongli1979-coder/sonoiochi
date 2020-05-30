@@ -14,8 +14,8 @@
 # ============================================================================
 
 import importlib
-import os
 import inspect
+from mindspore import context
 
 class ResolveOp:
     """
@@ -32,16 +32,7 @@ class ResolveOp:
     BLACK_BLOCK = "B"
     DEFAULT_OP_TYPE = BLACK_BLOCK
     KW_STR = "op_type"
-    ENV_STR = "OP_TYPE"
 
-    """
-    We have 4 ways to control the op type:
-        (1). call the real op with a parameter `op_type='B'` or `op_type='W'`
-        (2). with the second parameter passed to the constructor of this class, like `ResolveOp(xx, 'B', xx, xx) or ResolveOp(xx, 'W', xx, xx)`
-        (3). with the environment variable OP_TYPE=B or OP_TYPE=W
-        (4). default op_type is "B"
-    the order of highest priority to lowest priority is (1), (2), (3), (4)
-    """
     def __init__(self, op, config_optype, black_block_pkg, white_block_pkg):
         self.op_name = op.__name__
         self.config_optype = config_optype
@@ -49,13 +40,13 @@ class ResolveOp:
         self.black_block_pkg = black_block_pkg
     
     def __call__(self, *args, **kwargs):
-        if (ResolveOp.KW_STR in kwargs):
-            _op_type = kwargs.get(ResolveOp.KW_STR)
-        elif self.config_optype is not None:
-            _op_type = self.config_optype
-        else:
-            _op_type = os.getenv(ResolveOp.ENV_STR, ResolveOp.DEFAULT_OP_TYPE)
-        kwargs.pop(ResolveOp.KW_STR, None)
+        _op_type = ResolveOp.DEFAULT_OP_TYPE
+        if context.get_context("enable_mega"):
+            if ResolveOp.KW_STR in kwargs:
+                _op_type = kwargs.get(ResolveOp.KW_STR)
+                kwargs.pop(ResolveOp.KW_STR, None)
+            elif self.config_optype is not None:
+                _op_type = self.config_optype
         if _op_type == ResolveOp.WHITE_BLOCK:
             pkg = self.white_block_pkg
         else:
@@ -63,28 +54,35 @@ class ResolveOp:
         op = getattr(importlib.import_module(pkg, __package__), self.op_name)
         return op(*args, **kwargs)
 
+    """
+    When the mega switch is on: `context.get_context('enable_mega') == True`, we have 2 ways to control the op type:
+        (1). call the real op with an extra parameter `op_type='B'` or `op_type='W'`
+        (2). pass a parameter to the op selector, like `@op_selector('B')` or `@op_selector('W')`
+        (3). default op type is BLACK_BLOCK
+        The order of the highest priority to lowest priority is (1), (2), (3)
+    If the mega switch if off, then op_type will always be BLACK_BLOCK.
+    """
     @staticmethod
     def new_ops_selector(black_block_pkg, white_block_pkg):
         
-        def ops_selector(cls_or_optype):
+        def op_selector(cls_or_optype):
 
             _black_block_pkg = black_block_pkg
             _white_block_pkg = white_block_pkg
 
-            def direct_arg(): 
+            def direct_op_type(): 
                 darg = None
-                if  cls_or_optype is None:
-                    darg = os.getenv(ResolveOp.ENV_STR)
-                elif  not inspect.isclass(cls_or_optype):
+                if cls_or_optype is None: pass
+                elif not inspect.isclass(cls_or_optype):
                     darg = cls_or_optype
                 return darg
 
-            if direct_arg() is not None:
+            if direct_op_type() is not None:
                 def deco_cls(_real_cls):
-                    return ResolveOp(_real_cls, direct_arg(), _black_block_pkg, _white_block_pkg)
+                    return ResolveOp(_real_cls, direct_op_type(), _black_block_pkg, _white_block_pkg)
                 
                 return deco_cls
             else:
-                return ResolveOp(cls_or_optype, direct_arg(), _black_block_pkg, _white_block_pkg)
+                return ResolveOp(cls_or_optype, direct_op_type(), _black_block_pkg, _white_block_pkg)
 
-        return ops_selector
+        return op_selector
