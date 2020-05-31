@@ -36,11 +36,13 @@ de.config.set_seed(1)
 parser = argparse.ArgumentParser(description="FasterRcnn evaluation")
 parser.add_argument("--dataset", type=str, default="coco", help="Dataset, default is coco.")
 parser.add_argument("--ann_file", type=str, default="val.json", help="Ann file, default is val.json.")
+parser.add_argument("--mindrecord_dir", type=str, default="../MindRecord_COCO_EVAL",
+                    help="Mindrecord file path, default is ../MindRecord_COCO_EVAL.")
 parser.add_argument("--checkpoint_path", type=str, required=True, help="Checkpoint file path.")
 parser.add_argument("--device_id", type=int, default=0, help="Device id, default is 0.")
 args_opt = parser.parse_args()
 
-context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=True, device_id=args_opt.device_id)
+context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", device_id=args_opt.device_id)
 
 def FasterRcnn_eval(dataset_path, ckpt_path, ann_file):
     """FasterRcnn evaluation."""
@@ -106,7 +108,7 @@ def FasterRcnn_eval(dataset_path, ckpt_path, ann_file):
 
 if __name__ == '__main__':
     prefix = "FasterRcnn_eval.mindrecord"
-    mindrecord_dir = config.mindrecord_dir
+    mindrecord_dir = args_opt.mindrecord_dir
     mindrecord_file = os.path.join(mindrecord_dir, prefix)
     if not os.path.exists(mindrecord_file):
         if not os.path.isdir(mindrecord_dir):
@@ -114,14 +116,14 @@ if __name__ == '__main__':
         if args_opt.dataset == "coco":
             if os.path.isdir(config.coco_root):
                 print("Create Mindrecord.")
-                data_to_mindrecord_byte_image("coco", False, prefix, file_num=1)
+                data_to_mindrecord_byte_image("coco", False, prefix, mindrecord_dir, 1)
                 print("Create Mindrecord Done, at {}".format(mindrecord_dir))
             else:
                 print("coco_root not exits.")
         else:
             if os.path.isdir(config.IMAGE_DIR) and os.path.exists(config.ANNO_PATH):
                 print("Create Mindrecord.")
-                data_to_mindrecord_byte_image("other", False, prefix, file_num=1)
+                data_to_mindrecord_byte_image("other", False, prefix, mindrecord_dir, 1)
                 print("Create Mindrecord Done, at {}".format(mindrecord_dir))
             else:
                 print("IMAGE_DIR or ANNO_PATH not exits.")

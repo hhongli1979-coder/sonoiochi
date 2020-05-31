@@ -19,14 +19,14 @@ from __future__ import division
 import os
 import numpy as np
 from numpy import random
+from PIL import Image
 
-import mmcv
 import mindspore.dataset as de
 import mindspore.dataset.transforms.vision.c_transforms as C
 import mindspore.dataset.transforms.c_transforms as CC
 import mindspore.common.dtype as mstype
 from mindspore.mindrecord import FileWriter
-from src.config import config
+from .config import config
 
 
 def bbox_overlaps(bboxes1, bboxes2, mode='iou'):
@@ -74,66 +74,6 @@ def bbox_overlaps(bboxes1, bboxes2, mode='iou'):
         ious = ious.T
     return ious
 
-class PhotoMetricDistortion:
-    """Photo Metric Distortion"""
-    def __init__(self,
-                 brightness_delta=32,
-                 contrast_range=(0.5, 1.5),
-                 saturation_range=(0.5, 1.5),
-                 hue_delta=18):
-        self.brightness_delta = brightness_delta
-        self.contrast_lower, self.contrast_upper = contrast_range
-        self.saturation_lower, self.saturation_upper = saturation_range
-        self.hue_delta = hue_delta
-
-    def __call__(self, img, boxes, labels):
-        # random brightness
-        img = img.astype('float32')
-
-        if random.randint(2):
-            delta = random.uniform(-self.brightness_delta,
-                                   self.brightness_delta)
-            img += delta
-
-        # mode == 0 --> do random contrast first
-        # mode == 1 --> do random contrast last
-        mode = random.randint(2)
-        if mode == 1:
-            if random.randint(2):
-                alpha = random.uniform(self.contrast_lower,
-                                       self.contrast_upper)
-                img *= alpha
-
-        # convert color from BGR to HSV
-        img = mmcv.bgr2hsv(img)
-
-        # random saturation
-        if random.randint(2):
-            img[..., 1] *= random.uniform(self.saturation_lower,
-                                          self.saturation_upper)
-
-        # random hue
-        if random.randint(2):
-            img[..., 0] += random.uniform(-self.hue_delta, self.hue_delta)
-            img[..., 0][img[..., 0] > 360] -= 360
-            img[..., 0][img[..., 0] < 0] += 360
-
-        # convert color from HSV to BGR
-        img = mmcv.hsv2bgr(img)
-
-        # random contrast
-        if mode == 0:
-            if random.randint(2):
-                alpha = random.uniform(self.contrast_lower,
-                                       self.contrast_upper)
-                img *= alpha
-
-        # randomly swap channels
-        if random.randint(2):
-            img = img[..., random.permutation(3)]
-
-        return img, boxes, labels
-
 class Expand:
     """expand image"""
     def __init__(self, mean=(0, 0, 0), to_rgb=True, ratio_range=(1, 4)):
@@ -158,26 +98,15 @@ class Expand:
         boxes += np.tile((left, top), 2)
         return img, boxes, labels
 
-def rescale_column(img, img_shape, gt_bboxes, gt_label, gt_num):
-    """rescale operation for image"""
-    img_data, scale_factor = mmcv.imrescale(img, (config.img_width, config.img_height), return_scale=True)
-    if img_data.shape[0] > config.img_height:
-        img_data, scale_factor2 = mmcv.imrescale(img_data, (config.img_height, config.img_width), return_scale=True)
-        scale_factor = scale_factor*scale_factor2
-    img_shape = np.append(img_shape, scale_factor)
-    img_shape = np.asarray(img_shape, dtype=np.float32)
-    gt_bboxes = gt_bboxes * scale_factor
-
-    gt_bboxes[:, 0::2] = np.clip(gt_bboxes[:, 0::2], 0, img_shape[1] - 1)
-    gt_bboxes[:, 1::2] = np.clip(gt_bboxes[:, 1::2], 0, img_shape[0] - 1)
-
-    return  (img_data, img_shape, gt_bboxes, gt_label, gt_num)
-
 def resize_column(img, img_shape, gt_bboxes, gt_label, gt_num):
     """resize operation for image"""
-    img_data = img
-    img_data, w_scale, h_scale = mmcv.imresize(
-        img_data, (config.img_width, config.img_height), return_scale=True)
+    img_data = img.copy()
+    if not isinstance(img_data, Image.Image):
+        img_data = Image.fromarray(img_data)
+    iw, ih = img_data.size
+    img_data = img_data.resize((config.img_width, config.img_height), Image.BICUBIC)
+    w_scale = config.img_width / iw
+    h_scale = config.img_height / ih
     scale_factor = np.array(
         [w_scale, h_scale, w_scale, h_scale], dtype=np.float32)
     img_shape = (config.img_height, config.img_width, 1.0)
@@ -188,13 +117,17 @@ def resize_column(img, img_shape, gt_bboxes, gt_label, gt_num):
     gt_bboxes[:, 0::2] = np.clip(gt_bboxes[:, 0::2], 0, img_shape[1] - 1)
     gt_bboxes[:, 1::2] = np.clip(gt_bboxes[:, 1::2], 0, img_shape[0] - 1)
 
-    return  (img_data, img_shape, gt_bboxes, gt_label, gt_num)
+    return  (np.array(img_data), img_shape, gt_bboxes, gt_label, gt_num)
 
 def resize_column_test(img, img_shape, gt_bboxes, gt_label, gt_num):
     """resize operation for image of eval"""
-    img_data = img
-    img_data, w_scale, h_scale = mmcv.imresize(
-        img_data, (config.img_width, config.img_height), return_scale=True)
+    img_data = img.copy()
+    if not isinstance(img_data, Image.Image):
+        img_data = Image.fromarray(img_data)
+    iw, ih = img_data.size
+    img_data = img_data.resize((config.img_width, config.img_height), Image.BICUBIC)
+    w_scale = config.img_width / iw
+    h_scale = config.img_height / ih
     scale_factor = np.array(
         [w_scale, h_scale, w_scale, h_scale], dtype=np.float32)
     img_shape = np.append(img_shape, (h_scale, w_scale))
@@ -205,31 +138,7 @@ def resize_column_test(img, img_shape, gt_bboxes, gt_label, gt_num):
     gt_bboxes[:, 0::2] = np.clip(gt_bboxes[:, 0::2], 0, img_shape[1] - 1)
     gt_bboxes[:, 1::2] = np.clip(gt_bboxes[:, 1::2], 0, img_shape[0] - 1)
 
-    return  (img_data, img_shape, gt_bboxes, gt_label, gt_num)
-
-def impad_to_multiple_column(img, img_shape, gt_bboxes, gt_label, gt_num):
-    """impad operation for image"""
-    img_data = mmcv.impad(img, (config.img_height, config.img_width))
-    img_data = img_data.astype(np.float32)
-    return (img_data, img_shape, gt_bboxes, gt_label, gt_num)
-
-def imnormalize_column(img, img_shape, gt_bboxes, gt_label, gt_num):
-    """imnormalize operation for image"""
-    img_data = mmcv.imnormalize(img, [123.675, 116.28, 103.53], [58.395, 57.12, 57.375], True)
-    img_data = img_data.astype(np.float32)
-    return (img_data, img_shape, gt_bboxes, gt_label, gt_num)
-
-def flip_column(img, img_shape, gt_bboxes, gt_label, gt_num):
-    """flip operation for image"""
-    img_data = img
-    img_data = mmcv.imflip(img_data)
-    flipped = gt_bboxes.copy()
-    _, w, _ = img_data.shape
-
-    flipped[..., 0::4] = w - gt_bboxes[..., 2::4] - 1
-    flipped[..., 2::4] = w - gt_bboxes[..., 0::4] - 1
-
-    return  (img_data, img_shape, flipped, gt_label, gt_num)
+    return  (np.array(img_data), img_shape, gt_bboxes, gt_label, gt_num)
 
 def flipped_generation(img, img_shape, gt_bboxes, gt_label, gt_num):
     """flipped generation"""
@@ -257,13 +166,6 @@ def transpose_column(img, img_shape, gt_bboxes, gt_label, gt_num):
 
     return (img_data, img_shape, gt_bboxes, gt_label, gt_num)
 
-def photo_crop_column(img, img_shape, gt_bboxes, gt_label, gt_num):
-    """photo crop operation for image"""
-    random_photo = PhotoMetricDistortion()
-    img_data, gt_bboxes, gt_label = random_photo(img, gt_bboxes, gt_label)
-
-    return (img_data, img_shape, gt_bboxes, gt_label, gt_num)
-
 def expand_column(img, img_shape, gt_bboxes, gt_label, gt_num):
     """expand operation for image"""
     expand = Expand()
@@ -277,10 +179,7 @@ def preprocess_fn(image, box, is_training):
         image_shape = image_shape[:2]
         input_data = image_bgr, image_shape, gt_box_new, gt_label_new, gt_iscrowd_new_revert
 
-        if config.keep_ratio:
-            input_data = rescale_column(*input_data)
-        else:
-            input_data = resize_column_test(*input_data)
+        input_data = resize_column_test(*input_data)
 
         input_data = image_bgr_rgb(*input_data)
 
@@ -313,14 +212,7 @@ def preprocess_fn(image, box, is_training):
         if expand:
             input_data = expand_column(*input_data)
 
-        if config.keep_ratio:
-            input_data = rescale_column(*input_data)
-        else:
-            input_data = resize_column(*input_data)
-
-        photo = (np.random.rand() < config.photo_ratio)
-        if photo:
-            input_data = photo_crop_column(*input_data)
+        input_data = resize_column(*input_data)
 
         input_data = image_bgr_rgb(*input_data)
 
@@ -408,9 +300,9 @@ def filter_valid_data(image_dir, anno_path):
             image_files.append(image_path)
     return image_files, image_anno_dict
 
-def data_to_mindrecord_byte_image(dataset="coco", is_training=True, prefix="fasterrcnn.mindrecord", file_num=8):
+def data_to_mindrecord_byte_image(dataset="coco", is_training=True, prefix="fasterrcnn.mindrecord",
+                                  mindrecord_dir="MindRecord_COCO_TRAIN", file_num=8):
     """Create MindRecord file."""
-    mindrecord_dir = config.mindrecord_dir
     mindrecord_path = os.path.join(mindrecord_dir, prefix)
     writer = FileWriter(mindrecord_path, file_num)
     if dataset == "coco":

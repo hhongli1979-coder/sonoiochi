@@ -14,9 +14,9 @@
 # limitations under the License.
 # ============================================================================
 
-if [ $# != 1 ]
+if [ $# != 2 ]
 then 
-    echo "Usage: sh run_standalone_train.sh [PRETRAINED_PATH]"
+    echo "Usage: sh run_standalone_train.sh [PRETRAINED_PATH] [MINDRECORD_DIR]"
 exit 1
 fi
 
@@ -28,10 +28,12 @@ get_real_path(){
   fi
 }
 PATH1=$(get_real_path $1)
+PATH2=$(get_real_path $2)
 echo $PATH1
+echo $PATH2
 
 if [ ! -f $PATH1 ]
-then 
+then
     echo "error: PRETRAINED_PATH=$PATH1 is not a file"
 exit 1
 fi
@@ -53,5 +55,5 @@ cp -r ../src ./train
 cd ./train || exit
 echo "start training for device $DEVICE_ID"
 env > env.log
-python train.py --do_train=True --device_id=$DEVICE_ID --pre_trained=$PATH1 &> log &
+python train.py --do_train=True --device_id=$DEVICE_ID --pre_trained=$PATH1 --mindrecord_dir=$PATH2 &> log &
 cd ..
