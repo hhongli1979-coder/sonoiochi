@@ -13,12 +13,14 @@
 # limitations under the License.
 # ============================================================================
 """MobileNetV3 model define"""
-from functools import partial
+import os
 import numpy as np
+from functools import partial
 import mindspore.nn as nn
 from mindspore.ops import operations as P
 from mindspore import Tensor
-
+from mindspore.train.serialization import load_checkpoint, load_param_into_net
+from ...utils.load_ckpt import get_weights_file
 
 __all__ = ['mobilenet_v3_large',
            'mobilenet_v3_small']
@@ -245,7 +247,7 @@ class MobileNetV3(nn.Cell):
         >>> MobileNetV3(num_classes=1000)
     """
 
-    def __init__(self, model_cfgs, num_classes=1000, multiplier=1., final_drop=0., round_nearest=8):
+    def __init__(self, model_cfgs, num_classes=1000, multiplier=1., final_drop=0., round_nearest=8, weights=None):
         super(MobileNetV3, self).__init__()
         self.cfgs = model_cfgs['cfg']
         self.inplanes = 16
@@ -289,7 +291,8 @@ class MobileNetV3(nn.Cell):
                                 kernel_size=1, has_bias=True, pad_mode='pad')
         self.squeeze = P.Squeeze(axis=(2, 3))
 
-        self._initialize_weights()
+        if not weights:
+            self._initialize_weights()
 
     def construct(self, x):
         x = self.features(x)
@@ -383,8 +386,28 @@ def mobilenet_v3(model_name, **kwargs):
             "cls_ch_expand": 1280,
         }
     }
-    return MobileNetV3(model_cfgs[model_name], **kwargs)
 
+    net = MobileNetV3(model_cfgs[model_name], **kwargs)
+
+    # load checkpoint weight file into net
+    if 'weights' in kwargs:
+        if kwargs['weights'] == 'imagenet':
+            url = "http://mindspore/mobilenetV3/mobilenetV3_gpu.tar.gz"
+            file_name = 'mobilenetV3.ckpt'
+            md5 = "md5number"
+            pre_trained_path= get_weights_file(url, file_name, md5)
+            param_dict = load_checkpoint(pre_trained_path)
+            load_param_into_net(net, param_dict)
+        elif os.path.isfile(kwargs['weights']):
+            try:
+                param_dict = load_checkpoint(pre_trained_path)
+                load_param_into_net(net, param_dict)
+            except:
+                raise ValueError("Cannot import checkpoint file.")
+        else:
+            raise ValueError("Not support pretrain dataset.")
+
+    return net
 
 mobilenet_v3_large = partial(mobilenet_v3, model_name="large")
 mobilenet_v3_small = partial(mobilenet_v3, model_name="small")
