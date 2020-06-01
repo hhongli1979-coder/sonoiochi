@@ -21,23 +21,23 @@ import numpy as np
 import mindspore.context as context
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 class Net(nn.Cell):
-  def __init__(self):
-    super(Net, self).__init__()
-    self.rnnt_loss = P.RNNTLoss(blank_label=0)
+    def __init__(self):
+        super(Net, self).__init__()
+        self.rnnt_loss = P.RNNTLoss(blank_label=0)
 
-  def construct(self, acts, labels, act_lens, label_lens):
-    return self.rnnt_loss(acts, labels, act_lens, label_lens)
+    def construct(self, acts, labels, act_lens, label_lens):
+        return self.rnnt_loss(acts, labels, act_lens, label_lens)
 
 
 def test_net():
-  B, T, U, V = 1, 2, 3, 5
-  acts = np.random.random((B, T, U, V)).astype(np.float32)
-  labels = np.array([[np.random.randint(1, V-1) for _ in range(U-1)]]).astype(np.int32)
-  input_length = np.array([T] * B).astype(np.int32)
-  label_length = np.array([len(l) for l in labels]).astype(np.int32)
-  
-  rnnt_loss = Net()
-  costs, grads = rnnt_loss(Tensor(acts), Tensor(labels), Tensor(input_length), Tensor(label_length))
-  print(Tensor(acts), Tensor(labels), Tensor(input_length), Tensor(label_length))
-  print(costs.asnumpy())
-  print(grads.asnumpy())
+    B, T, U, V = 1, 2, 3, 5
+    acts = np.random.random((B, T, U, V)).astype(np.float32)
+    labels = np.array([[np.random.randint(1, V-1) for _ in range(U-1)]]).astype(np.int32)
+    input_length = np.array([T] * B).astype(np.int32)
+    label_length = np.array([len(l) for l in labels]).astype(np.int32)
+
+    rnnt_loss = Net()
+    costs, grads = rnnt_loss(Tensor(acts), Tensor(labels), Tensor(input_length), Tensor(label_length))
+    print(Tensor(acts), Tensor(labels), Tensor(input_length), Tensor(label_length))
+    print(costs.asnumpy())
+    print(grads.asnumpy())
