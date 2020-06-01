@@ -422,6 +422,19 @@ def get_bprop_exp(self):
     return bprop
 
 
+@bprop_getters.register(P.Expm1)
+def get_bprop_expm1(self):
+    """Grad definition for `Expm1` operation."""
+    exp_ = P.Exp()
+
+    def bprop(x, out, dout):
+        g = exp_(x)
+        dx = g * dout
+        return (dx,)
+
+    return bprop
+
+
 @bprop_getters.register(P.Minimum)
 def get_bprop_minimum(self):
     """Grad definition for `Minimum` operation."""
@@ -793,6 +806,18 @@ def get_bprop_asinh(self):
     return bprop
 
 
+@bprop_getters.register(P.Sinh)
+def get_bprop_sinh(self):
+    """Grad definition for `Sinh` operation."""
+    cosh = P.Cosh()
+
+    def bprop(x, out, dout):
+        dx = cosh(x) * dout
+        return (dx,)
+
+    return bprop
+
+
 @bprop_getters.register(P.Cos)
 def get_bprop_cos(self):
     """Grad definition for `Cos` operation."""
@@ -825,6 +850,18 @@ def get_bprop_acosh(self):
 
     def bprop(x, out, dout):
         dx = input_grad(out, dout)
+        return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(P.Cosh)
+def get_bprop_cosh(self):
+    """Grad definition for `Cosh` operation."""
+    sinh = P.Sinh()
+
+    def bprop(x, out, dout):
+        dx = sinh(x) * dout
         return (dx,)
 
     return bprop
