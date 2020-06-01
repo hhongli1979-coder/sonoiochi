@@ -34,9 +34,9 @@
 namespace mindspore {
 namespace opt {
 enum CompositeType {
-  ELEWISE = 0, // only contain elewise basic ops
-  REDUCE, // contain reduce ops
-  CUBE, //contain cube ops
+  ELEWISE = 0,  // only contain elewise basic ops
+  REDUCE,       // contain reduce ops
+  CUBE,         // contain cube ops
 };
 struct CompositeInfo {
   CompositeType op_type = ELEWISE;
@@ -45,25 +45,25 @@ struct CompositeInfo {
 };
 
 // when reduce composite's cal step is greater than this number, not fuse
-const int MAX_REDUCE_OP_FUSION_CAL_STEP = 5; 
+const int MAX_REDUCE_OP_FUSION_CAL_STEP = 5;
 // when reduce composite contain reduce op num is greater than this number, not fuse
-const int MAX_REDUCE_OP_FUSION_REDUCE_NUM = 2; 
-const std::vector<PrimitivePtr>& get_fusable_basic_ops() {
-  static const std::vector<PrimitivePtr> fusable_basic_ops = {prim::kPrimCast, prim::kPrimAddN, prim::kPrimTensorAdd,
-                                                     prim::kPrimMul, prim::kPrimSub, prim::kPrimMaximum, prim::kPrimMinimum,
-                                                     prim::kPrimNeg, prim::kPrimRealDiv, prim::kPrimPow, prim::kPrimSqrt, 
-                                                     prim::kPrimReciprocal, prim::kPrimExpandDims, prim::kPrimLessEqual};
+const int MAX_REDUCE_OP_FUSION_REDUCE_NUM = 2;
+const std::vector<PrimitivePtr> &get_fusable_basic_ops() {
+  static const std::vector<PrimitivePtr> fusable_basic_ops = {
+    prim::kPrimCast,    prim::kPrimAddN,       prim::kPrimTensorAdd,  prim::kPrimMul,      prim::kPrimSub,
+    prim::kPrimMaximum, prim::kPrimMinimum,    prim::kPrimNeg,        prim::kPrimRealDiv,  prim::kPrimPow,
+    prim::kPrimSqrt,    prim::kPrimReciprocal, prim::kPrimExpandDims, prim::kPrimLessEqual};
   return fusable_basic_ops;
 };
 
-const std::vector<PrimitivePtr>& get_fusable_basic_ops_with_reduce() {
-  static  const std::vector<PrimitivePtr> fusable_basic_ops_with_reduce = {prim::kPrimCast};
+const std::vector<PrimitivePtr> &get_fusable_basic_ops_with_reduce() {
+  static const std::vector<PrimitivePtr> fusable_basic_ops_with_reduce = {prim::kPrimCast};
   return fusable_basic_ops_with_reduce;
 };
 
-const std::vector<PrimitivePtr>& get_reduce_ops() {
-  static const std::vector<PrimitivePtr> reduce_ops = {prim::kPrimReduceSum, prim::kPrimReduceMean, prim::kPrimReduceMin,
-                                              prim::kPrimReduceMax, prim::kPrimReduceAll};
+const std::vector<PrimitivePtr> &get_reduce_ops() {
+  static const std::vector<PrimitivePtr> reduce_ops = {
+    prim::kPrimReduceSum, prim::kPrimReduceMean, prim::kPrimReduceMin, prim::kPrimReduceMax, prim::kPrimReduceAll};
   return reduce_ops;
 };
 
@@ -93,13 +93,12 @@ void GetCompositeInfo(FuncGraphPtr fg, CompositeInfo info) {
   }
 }
 
-bool IsFuse(const CompositeInfo& info, const AnfNodePtr &node) {
+bool IsFuse(const CompositeInfo &info, const AnfNodePtr &node) {
   auto &fusable_basic_ops = get_fusable_basic_ops();
   auto &fusable_basic_ops_with_reduce = get_fusable_basic_ops_with_reduce();
   bool is_fusable = false;
-  if (info.op_type == REDUCE && 
-      (info.cal_step >= MAX_REDUCE_OP_FUSION_CAL_STEP || 
-       info.reduce_op_num >= MAX_REDUCE_OP_FUSION_REDUCE_NUM)) {
+  if (info.op_type == REDUCE &&
+      (info.cal_step >= MAX_REDUCE_OP_FUSION_CAL_STEP || info.reduce_op_num >= MAX_REDUCE_OP_FUSION_REDUCE_NUM)) {
     is_fusable = std::any_of(fusable_basic_ops_with_reduce.begin(), fusable_basic_ops_with_reduce.end(),
                              [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
   } else {
@@ -110,7 +109,7 @@ bool IsFuse(const CompositeInfo& info, const AnfNodePtr &node) {
   return is_fusable;
 }
 
-IncludeType IncludeFusedBasicOpForward(const AnfNodePtr &cur_node, const CompositeInfo& info, const AnfNodePtr &node) {
+IncludeType IncludeFusedBasicOpForward(const AnfNodePtr &cur_node, const CompositeInfo &info, const AnfNodePtr &node) {
   if (cur_node == node) {
     return FOLLOW;
   }
@@ -122,7 +121,7 @@ IncludeType IncludeFusedBasicOpForward(const AnfNodePtr &cur_node, const Composi
   return is_fusable ? FOLLOW : EXCLUDE;
 }
 
-IncludeType IncludeFusedBasicOpBackward(const AnfNodePtr &cur_node, const CompositeInfo& info, const AnfNodePtr &node) {
+IncludeType IncludeFusedBasicOpBackward(const AnfNodePtr &cur_node, const CompositeInfo &info, const AnfNodePtr &node) {
   if (cur_node == node) {
     return FOLLOW;
   }
@@ -335,7 +334,8 @@ AbstractBasePtr GetOutputAbstract(const AnfNodePtr &node, size_t output_idx) {
 }
 
 AnfNodePtr CreateNewFuseCNode(const std::shared_ptr<session::KernelGraph> &kernel_graph, const FuncGraphPtr &fg,
-                              const AnfNodePtrList &inputs, const AnfNodePtrList &outputs) {
+                              const AnfNodePtrList &inputs, const AnfNodePtrList &outputs,
+                              bool is_before_kernel_select) {
   auto func_node = NewValueNode(fg);
   std::vector<AnfNodePtr> fn_inputs;
   fn_inputs.push_back(func_node);
@@ -352,44 +352,55 @@ AnfNodePtr CreateNewFuseCNode(const std::shared_ptr<session::KernelGraph> &kerne
   } else {
     fuse_cnode->set_abstract(outputs[0]->abstract());
   }
-  // Set kernel info
-  std::vector<std::string> graph_input_format;
-  std::vector<TypeId> graph_input_type;
-  std::vector<std::string> graph_output_format;
-  std::vector<TypeId> graph_output_type;
+  // Set parameter abstract.
   for (size_t i = 0; i < inputs.size(); ++i) {
     auto kernel_with_index = AnfAlgo::VisitKernel(inputs[i], 0);
-    auto input_format = AnfAlgo::GetOutputFormat(kernel_with_index.first, kernel_with_index.second);
-    graph_input_format.push_back(input_format);
-    auto input_type = AnfAlgo::GetOutputDeviceDataType(kernel_with_index.first, kernel_with_index.second);
-    graph_input_type.push_back(input_type);
     auto input_abs = GetOutputAbstract(kernel_with_index.first, kernel_with_index.second);
     fg->parameters()[i]->set_abstract(input_abs);
-  }
-  auto new_outputs = outputs;
-  if (outputs.size() == 1 && AnfAlgo::IsCompositeKernel(outputs[0])) {
-    std::vector<AnfNodePtr> real_outs;
-    if (IsMakeTupleOut(outputs[0], real_outs)) {
-      new_outputs = real_outs;
+    if (is_before_kernel_select) {
+      fg->parameters()[i]->set_kernel_info(std::make_shared<device::KernelInfo>());
     }
   }
-  for (size_t i = 0; i < new_outputs.size(); ++i) {
-    auto kernel_with_index = AnfAlgo::VisitKernel(new_outputs[i], 0);
-    auto output_format = AnfAlgo::GetOutputFormat(kernel_with_index.first, kernel_with_index.second);
-    auto output_type = AnfAlgo::GetOutputDeviceDataType(kernel_with_index.first, kernel_with_index.second);
-    graph_output_format.push_back(output_format);
-    graph_output_type.push_back(output_type);
+  // Set kernel info.
+  if (!is_before_kernel_select) {
+    std::vector<std::string> graph_input_format;
+    std::vector<TypeId> graph_input_type;
+    std::vector<std::string> graph_output_format;
+    std::vector<TypeId> graph_output_type;
+    for (size_t i = 0; i < inputs.size(); ++i) {
+      auto kernel_with_index = AnfAlgo::VisitKernel(inputs[i], 0);
+      auto input_format = AnfAlgo::GetOutputFormat(kernel_with_index.first, kernel_with_index.second);
+      graph_input_format.push_back(input_format);
+      auto input_type = AnfAlgo::GetOutputDeviceDataType(kernel_with_index.first, kernel_with_index.second);
+      graph_input_type.push_back(input_type);
+      auto input_abs = GetOutputAbstract(kernel_with_index.first, kernel_with_index.second);
+      fg->parameters()[i]->set_abstract(input_abs);
+    }
+    auto new_outputs = outputs;
+    if (outputs.size() == 1 && AnfAlgo::IsCompositeKernel(outputs[0])) {
+      std::vector<AnfNodePtr> real_outs;
+      if (IsMakeTupleOut(outputs[0], real_outs)) {
+        new_outputs = real_outs;
+      }
+    }
+    for (size_t i = 0; i < new_outputs.size(); ++i) {
+      auto kernel_with_index = AnfAlgo::VisitKernel(new_outputs[i], 0);
+      auto output_format = AnfAlgo::GetOutputFormat(kernel_with_index.first, kernel_with_index.second);
+      auto output_type = AnfAlgo::GetOutputDeviceDataType(kernel_with_index.first, kernel_with_index.second);
+      graph_output_format.push_back(output_format);
+      graph_output_type.push_back(output_type);
+    }
+    kernel::KernelBuildInfo::KernelBuildInfoBuilder graph_info_builder;
+    graph_info_builder.SetInputsFormat(graph_input_format);
+    graph_info_builder.SetInputsDeviceType(graph_input_type);
+    graph_info_builder.SetOutputsFormat(graph_output_format);
+    graph_info_builder.SetOutputsDeviceType(graph_output_type);
+    graph_info_builder.SetProcessor(kernel::Processor::AICORE);
+    graph_info_builder.SetKernelType(KernelType::AUTO_DIFF_KERNEL);
+    graph_info_builder.SetFusionType(kernel::FusionType::OPAQUE);
+    auto graph_selected_info = graph_info_builder.Build();
+    AnfAlgo::SetSelectKernelBuildInfo(graph_selected_info, fuse_cnode.get());
   }
-  kernel::KernelBuildInfo::KernelBuildInfoBuilder graph_info_builder;
-  graph_info_builder.SetInputsFormat(graph_input_format);
-  graph_info_builder.SetInputsDeviceType(graph_input_type);
-  graph_info_builder.SetOutputsFormat(graph_output_format);
-  graph_info_builder.SetOutputsDeviceType(graph_output_type);
-  graph_info_builder.SetProcessor(kernel::Processor::AICORE);
-  graph_info_builder.SetKernelType(KernelType::AUTO_DIFF_KERNEL);
-  graph_info_builder.SetFusionType(kernel::FusionType::OPAQUE);
-  auto graph_selected_info = graph_info_builder.Build();
-  AnfAlgo::SetSelectKernelBuildInfo(graph_selected_info, fuse_cnode.get());
   return fuse_cnode;
 }
 
@@ -491,12 +502,12 @@ AnfNodePtrList GetExpandOuts(const AnfNodePtrList &outs) {
   return res;
 }
 
-void FuseComposite(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
+void FuseComposite(const std::shared_ptr<session::KernelGraph> &kernel_graph, bool is_before_kernel_select) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto mng = kernel_graph->manager();
   if (mng == nullptr) {
-      mng = Manage(kernel_graph, false);
-      kernel_graph->set_manager(mng);
+    mng = Manage(kernel_graph, false);
+    kernel_graph->set_manager(mng);
   }
   auto &todos = kernel_graph->execution_order();
   for (auto iter = todos.cbegin(); iter != todos.cend(); ++iter) {
@@ -525,7 +536,7 @@ void FuseComposite(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
           MS_LOG(INFO) << "Origin output: " << output->DebugString();
         }
         auto expand_out = GetExpandOuts(outputs);
-        auto fuse_new_node = CreateNewFuseCNode(kernel_graph, fg, inputs, expand_out);
+        auto fuse_new_node = CreateNewFuseCNode(kernel_graph, fg, inputs, expand_out, is_before_kernel_select);
         MS_LOG(INFO) << "Fused node: " << fuse_new_node->DebugString();
         MS_LOG(INFO) << "expand_out list size: " << expand_out.size();
         MS_LOG(INFO) << "inputs list size: " << inputs.size();

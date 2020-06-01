@@ -327,7 +327,8 @@ void AscendBackendOptimization(const std::shared_ptr<session::KernelGraph> &kern
   }
 }
 
-void AscendBackendCompositeOpt(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
+void AscendBackendCompositeOpt(const std::shared_ptr<session::KernelGraph> &kernel_graph,
+                               bool is_before_kernel_select) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   bool save_graphs = context_ptr->save_graphs_flag();
@@ -342,7 +343,7 @@ void AscendBackendCompositeOpt(const std::shared_ptr<session::KernelGraph> &kern
   }
 
   // Fuse composite ops with basic ops
-  FuseComposite(kernel_graph);
+  FuseComposite(kernel_graph, is_before_kernel_select);
 
   if (save_graphs) {
     std::string file_path =
@@ -353,7 +354,8 @@ void AscendBackendCompositeOpt(const std::shared_ptr<session::KernelGraph> &kern
   }
 }
 
-void AscendBackendFuseBasicOpt(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
+void AscendBackendFuseBasicOpt(const std::shared_ptr<session::KernelGraph> &kernel_graph,
+                               bool is_before_kernel_select) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   bool save_graphs = context_ptr->save_graphs_flag();
@@ -370,7 +372,7 @@ void AscendBackendFuseBasicOpt(const std::shared_ptr<session::KernelGraph> &kern
   }
 
   // Fuse basic ops with basic ops
-  FuseBasic(kernel_graph);
+  FuseBasic(kernel_graph, is_before_kernel_select);
 
   if (save_graphs) {
     std::string file_path =

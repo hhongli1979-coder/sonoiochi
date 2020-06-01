@@ -285,6 +285,9 @@ void AscendSession::BuildGraph(GraphId graph_id) {
 void AscendSession::CompileChildGraph(const KernelGraphPtr &child_graph) {
   MS_EXCEPTION_IF_NULL(child_graph);
   opt::AscendBackendIRFusionOptimization(child_graph);
+  opt::AscendBackendFuseBasicOpt(child_graph, true);
+  opt::AscendBackendCompositeOpt(child_graph, true);
+  child_graph->SetExecOrderByDefault();
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   bool save_graphs = context_ptr->save_graphs_flag();
@@ -293,15 +296,15 @@ void AscendSession::CompileChildGraph(const KernelGraphPtr &child_graph) {
     save_graphs_path = ".";
   }
   if (save_graphs) {
-    std::string file_path = save_graphs_path + "/" + "select_kernel_before" + "_graph_" +
-                            std::to_string(child_graph->graph_id()) + ".ir";
+    std::string file_path =
+      save_graphs_path + "/" + "select_kernel_before" + "_graph_" + std::to_string(child_graph->graph_id()) + ".ir";
     DumpIR(file_path, child_graph);
   }
   // select kernel build info
   SelectKernel(*child_graph);
   if (save_graphs) {
-    std::string file_path = save_graphs_path + "/" + "select_kernel_after" + "_graph_" +
-                            std::to_string(child_graph->graph_id()) + ".ir";
+    std::string file_path =
+      save_graphs_path + "/" + "select_kernel_after" + "_graph_" + std::to_string(child_graph->graph_id()) + ".ir";
     DumpIR(file_path, child_graph);
   }
   // convert kernel Graph to model
@@ -463,8 +466,6 @@ void AscendSession::InitRuntimeResource() {
 void AscendSession::HardwareOptimize(const std::shared_ptr<KernelGraph> &kernel_graph) const {
   MS_LOG(INFO) << "HardwareOptimize start!";
   opt::AscendBackendOptimization(kernel_graph);
-  opt::AscendBackendFuseBasicOpt(kernel_graph);
-  opt::AscendBackendCompositeOpt(kernel_graph);
   opt::AscendBackendAddAtomicClean(kernel_graph);
   MS_EXCEPTION_IF_NULL(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
