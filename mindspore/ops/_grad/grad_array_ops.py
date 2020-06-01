@@ -264,6 +264,9 @@ def get_bprop_gather_v2(self):
     """Generate bprop for GatherV2"""
 
     def bprop(x, indices, axis, out, dout):
+        if axis == 0:
+            return (indices, dout), zeros_like(indices), zeros_like(axis)
+
         if F.rank(dout) == 0:
             dout = P.ExpandDims()(dout, -1)
         if F.rank(indices) == 0:

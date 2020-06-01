@@ -1000,3 +1000,30 @@ def test_bprop_with_wrong_output_shape():
 
     with pytest.raises(TypeError):
         C.grad_all(BpropWithWrongOutputShapeCell())(Tensor(np.ones([64, 10]).astype(np.int32)))
+
+
+def test_sparse_gatherv2_grad_all():
+    context.set_context(mode=context.GRAPH_MODE)
+    class SparseGatherV2(nn.Cell):
+        def __init__(self):
+            super(SparseGatherV2, self).__init__()
+            self.gatherv2 = P.GatherV2()
+            self.axis = 0
+        def construct(self, x, indices):
+            return self.gatherv2(x, indices, self.axis)
+
+    C.grad_all(SparseGatherV2())(Tensor(np.ones([3, 1, 2]).astype(np.int32)),
+                                 Tensor(np.array([0, 1]).astype(np.int32)))
+
+def test_sparse_gatherv2_grad_wrt_param():
+    context.set_context(mode=context.GRAPH_MODE)
+    class NetWithSparseGatherV2(nn.Cell):
+        def __init__(self):
+            super(NetWithSparseGatherV2, self).__init__()
+            self.weight = Parameter(Tensor(np.ones([3, 1, 2]).astype(np.float32)), name="weight")
+            self.gatherv2 = P.GatherV2()
+            self.axis = 0
+        def construct(self, indices):
+            return self.gatherv2(self.weight, indices, self.axis)
+    net = NetWithSparseGatherV2()
+    C.grad_by_list(net, ParameterTuple(net.trainable_params()))(Tensor(np.array([0, 1]).astype(np.int32)))

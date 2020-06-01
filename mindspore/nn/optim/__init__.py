@@ -20,7 +20,7 @@ The optimizer is used to calculate and update the gradients.
 """
 from .optimizer import Optimizer
 from .momentum import Momentum
-from .adam import Adam, AdamWeightDecay, AdamWeightDecayDynamicLR
+from .adam import Adam, AdamWeightDecay, AdamWeightDecayDynamicLR, AdamWeightDecaySparse
 from .lamb import Lamb
 from .sgd import SGD
 from .lars import LARS
