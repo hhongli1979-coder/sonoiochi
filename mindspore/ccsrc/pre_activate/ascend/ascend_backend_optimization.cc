@@ -363,6 +363,9 @@ void AscendBackendCompositeOpt(const std::shared_ptr<session::KernelGraph> &kern
                                bool is_before_kernel_select) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
+  if (!(context_ptr->enable_mega())) {
+    return;
+  }
   bool save_graphs = context_ptr->save_graphs_flag();
   auto save_graphs_path = context_ptr->save_graphs_path();
   if (save_graphs_path.empty()) {
@@ -390,6 +393,9 @@ void AscendBackendFuseBasicOpt(const std::shared_ptr<session::KernelGraph> &kern
                                bool is_before_kernel_select) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
+  if (!(context_ptr->enable_mega())) {
+    return;
+  }
   bool save_graphs = context_ptr->save_graphs_flag();
   auto save_graphs_path = context_ptr->save_graphs_path();
   if (save_graphs_path.empty()) {
@@ -418,6 +424,9 @@ void AscendBackendFuseBasicOpt(const std::shared_ptr<session::KernelGraph> &kern
 void AscendBackendAddAtomicClean(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
+  if (!(context_ptr->enable_mega())) {
+    return;
+  }
   bool save_graphs = context_ptr->save_graphs_flag();
   auto save_graphs_path = context_ptr->save_graphs_path();
   if (save_graphs_path.empty()) {
@@ -432,11 +441,11 @@ void AscendBackendAddAtomicClean(const std::shared_ptr<session::KernelGraph> &ke
   AddAtomicClean(kernel_graph);
 
   if (save_graphs) {
-    std::string file_path = save_graphs_path + "/" + "hwopt_d_add_atomic_clean_after" + "_graph_" +
-                            std::to_string(kernel_graph->graph_id()) + ".ir";
-    DumpIR(file_path, kernel_graph);
-    DumpIRProto(kernel_graph, "after_hwopt_add_atomic_clean_graph_" + std::to_string(kernel_graph->graph_id()));
-    kernel_graph->DumpFuncGraph("hwopt_d_add_atomic_clean_end_graph_" + std::to_string(kernel_graph->graph_id()));
+    std::string file_path =
+      save_graphs_path + "/" + "hwopt_d_end" + "_graph_" + std::to_string(kernel_graph->graph_id()) + ".ir";
+    DumpIR(file_path, kernel_graph, true);
+    DumpIRProto(kernel_graph, "after_hwopt");
+    kernel_graph->DumpFuncGraph("hwopt_d_end");
   }
 }
 
