@@ -163,62 +163,6 @@ void UpdateCurMatchCounts(const kernel::KernelBuildInfo &kernel_build_info, cons
   }
 }
 
-void SetTensorDeviceInfo(const kernel::KernelBuildInfo &selected_kernel_info, const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  for (size_t input_index = 0; input_index < AnfAlgo::GetInputTensorNum(kernel_node); ++input_index) {
-    auto input_kernel_node = AnfAlgo::GetInputNode(kernel_node, input_index);
-    MS_EXCEPTION_IF_NULL(input_kernel_node);
-    auto input_with_index = AnfAlgo::VisitKernel(input_kernel_node, 0);
-    MS_EXCEPTION_IF_NULL(input_with_index.first);
-    auto real_input_node = input_with_index.first;
-    if (real_input_node->isa<CNode>()) {
-      continue;
-    }
-    if (real_input_node->isa<Parameter>() && !AnfAlgo::IsParameterWeight(real_input_node->cast<ParameterPtr>())) {
-      continue;
-    }
-    std::shared_ptr<kernel::KernelBuildInfo::KernelBuildInfoBuilder> builder =
-      std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
-    if (IsValueNode<tensor::Tensor>(input_kernel_node) &&
-        AnfAlgo::GetOutputDeviceDataType(input_kernel_node, 0) == kTypeUnknown) {
-      std::vector<std::string> output_format = {selected_kernel_info.GetInputFormat(input_index)};
-      builder->SetOutputsFormat(output_format);
-      std::vector<TypeId> output_type = {selected_kernel_info.GetInputDeviceType(input_index)};
-      builder->SetOutputsDeviceType(output_type);
-      AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), input_kernel_node.get());
-      continue;
-    }
-    // we set special device info of a input tensor.
-    bool is_ref = false;
-    auto op_info = mindspore::kernel::OpLib::FindOp(AnfAlgo::GetCNodeName(kernel_node), kernel::kTBE);
-    if (op_info != nullptr) {
-      is_ref = op_info->is_ref();
-    }
-    MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
-    if (MsContext::GetInstance()->execution_mode() == kPynativeMode &&
-        AnfAlgo::GetOutputDeviceDataType(real_input_node, 0) != kTypeUnknown) {
-      continue;
-    }
-    // TODO(WangChengke): we should tag this for composite op. assign to parameter case.
-    if (AnfAlgo::IsCompositeKernel(kernel_node)) {
-      auto fg = GetValueNode<FuncGraphPtr>(kernel_node->input(kAnfPrimitiveIndex));
-      MS_EXCEPTION_IF_NULL(fg);
-      auto fg_flag_val = fg->get_flag(FUNC_GRAPH_FLAG_COMPOSITE);
-      if (fg_flag_val != nullptr) {
-        auto fg_flag = GetValue<std::string>(fg_flag_val);
-        is_ref |= fg_flag == kApplyMomentumOpName;
-      }
-    }
-    if (AnfAlgo::GetOutputDeviceDataType(real_input_node, 0) == kTypeUnknown || is_ref) {
-      std::vector<std::string> output_format = {selected_kernel_info.GetInputFormat(input_index)};
-      builder->SetOutputsFormat(output_format);
-      std::vector<TypeId> output_type = {selected_kernel_info.GetInputDeviceType(input_index)};
-      builder->SetOutputsDeviceType(output_type);
-      AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), real_input_node.get());
-    }
-  }
-}
-
 void AddSupportMixedPrecisionDataTypeIndex(TypeId data_type, std::vector<int> *support_index) {
   MS_EXCEPTION_IF_NULL(support_index);
   int index = kUnSupportMixedDataTypeIndex;
@@ -503,370 +447,60 @@ std::vector<std::shared_ptr<kernel::KernelBuildInfo>> FilterRaisedOrReducePrecis
 }
 }  // namespace
 
-TypeId GetPrimitivePrecision(const CNodePtr &cnode) {
-  auto primitive = AnfAlgo::GetCNodePrimitive(cnode);
-  MS_EXCEPTION_IF_NULL(primitive);
-
-  // todo: according context to choose except_type;
-  TypeId except_type = kTypeUnknown;
-  if (primitive->GetAttr(kAttrFixPrecision) != nullptr) {
-    auto strExceptDtype = GetValue<std::string>(primitive->GetAttr(kAttrFixPrecision));
-    if (strExceptDtype == "float16") {
-      except_type = kNumberTypeFloat16;
-    } else if (strExceptDtype == "float32") {
-      except_type = kNumberTypeFloat32;
-    } else {
-      MS_LOG(EXCEPTION) << "the fix precision must be float16 or float32, but got" << strExceptDtype;
-    }
-  }
-
-  return except_type;
-}
-
-void ResetKernelBuildInfo(const CNodePtr &kernel_node) {
+void SetTensorDeviceInfo(const kernel::KernelBuildInfo &selected_kernel_info, const CNodePtr &kernel_node) {
+  MS_EXCEPTION_IF_NULL(kernel_node);
   for (size_t input_index = 0; input_index < AnfAlgo::GetInputTensorNum(kernel_node); ++input_index) {
     auto input_kernel_node = AnfAlgo::GetInputNode(kernel_node, input_index);
     MS_EXCEPTION_IF_NULL(input_kernel_node);
-    auto kernel_with_index = AnfAlgo::VisitKernel(input_kernel_node, 0);
-    auto is_weight_boundary = [](const AnfNodePtr &node) -> bool {
-      if (node->isa<ValueNode>()) {
-        return true;
-      } else if (node->isa<Parameter>() && AnfAlgo::IsParameterWeight(node->cast<ParameterPtr>())) {
-        return true;
-      }
-      return false;
-    };
-    if (!is_weight_boundary(kernel_with_index.first)) {
+    auto input_with_index = AnfAlgo::VisitKernel(input_kernel_node, 0);
+    MS_EXCEPTION_IF_NULL(input_with_index.first);
+    auto real_input_node = input_with_index.first;
+    if (real_input_node->isa<CNode>()) {
       continue;
     }
-    // reset format and dtype.
-    kernel::KernelBuildInfo::KernelBuildInfoBuilder builder;
-    builder.SetOutputsFormat(std::vector<std::string>{kOpFormat_DEFAULT});
-    builder.SetOutputsDeviceType(std::vector<TypeId>{kTypeUnknown});
-    AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), input_kernel_node.get());
-  }
-}
-
-void UpdateKernelInfo(const std::vector<AnfNodePtr> &node_list) {
-  for (size_t i = 0; i < node_list.size(); ++i) {
-    // select nodes in subgraph.
-    auto anf_node = node_list[i];
-    MS_EXCEPTION_IF_NULL(anf_node);
-    auto cnode = anf_node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode);
-    auto fix_precision_type = GetPrimitivePrecision(cnode);
-    if (fix_precision_type != kTypeUnknown) {
-      std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list;
-      kernel::KernelQuery(cnode, &kernel_info_list, KernelType::AUTO_DIFF_KERNEL);
-
-      for (size_t index = 0; index < kernel_info_list.size(); ++index)
-        // only math the first input
-        if (kernel_info_list[index]->GetInputDeviceType(0) == fix_precision_type &&
-            kernel_info_list[index]->GetInputFormat(0) == AnfAlgo::GetPrevNodeOutputFormat(cnode, 0) &&
-            AnfAlgo::GetInputDeviceDataType(cnode, 0) != fix_precision_type) {
-          std::shared_ptr<kernel::KernelBuildInfo> selected_kernel_info_ptr = kernel_info_list[index];
-          ResetKernelBuildInfo(cnode);
-          AnfAlgo::SetSelectKernelBuildInfo(selected_kernel_info_ptr, cnode.get());
-          SetTensorDeviceInfo(*selected_kernel_info_ptr, cnode);
-          break;
-        }
-    }
-  }
-}
-
-bool CanConvertDefaultShapeToNZ(const std::vector<size_t> &shape) {
-  for (size_t i = 1; i <= shape.size(); ++i) {
-    if (i == 1 || i == 2) {
-      if (shape[shape.size() - i] != 1 && shape[shape.size() - i] % kCubeSize != 0) {
-        return false;
-      }
-    }
-  }
-  return true;
-}
-
-// TODO(WangChengke): split this func.
-void SelectCompositeKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &func_graph) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  MS_EXCEPTION_IF_NULL(func_graph);
-
-  auto mng = func_graph->manager();
-  if (mng == nullptr) {
-    mng = Manage(func_graph, true);
-  }
-  auto &node_users = mng->node_users();
-
-  // collect input info of funcgraph
-  std::vector<AnfNodePtr> node_list;
-  std::vector<AnfNodePtr> input_list;
-  std::vector<AnfNodePtr> output_list;
-  kernel::GetValidKernelNodes(func_graph, &node_list, &input_list, &output_list);
-  if (input_list.size() != kernel_node->inputs().size() - 1) {
-    MS_EXCEPTION(ArgumentError) << "Input num of funcgraph[" << func_graph->ToString() << "] not equal input of cnode["
-                                << kernel_node->DebugString() << "], [%" << input_list.size() << "] != ["
-                                << kernel_node->inputs().size() << "]";
-  }
-
-  std::unordered_map<std::string, size_t> all_input_formats;
-  bool use_same_format = true;
-  std::vector<bool> is_from_others(AnfAlgo::GetInputTensorNum(kernel_node), true);
-  for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(kernel_node); ++i) {
-    auto input_kernel_node = AnfAlgo::VisitKernel(kernel_node->input(i + 1), 0).first;
-    MS_EXCEPTION_IF_NULL(input_kernel_node);
-    if (!input_kernel_node->isa<Parameter>()) {
-      auto pre_format = AnfAlgo::GetPrevNodeOutputFormat(kernel_node, i);
-      if (all_input_formats.count(pre_format) == 0) {
-        all_input_formats[pre_format] = 0;
-      }
-      all_input_formats[pre_format]++;
+    if (real_input_node->isa<Parameter>() && !AnfAlgo::IsParameterWeight(real_input_node->cast<ParameterPtr>())) {
       continue;
     }
-    auto para = input_kernel_node->cast<ParameterPtr>();
-    MS_EXCEPTION_IF_NULL(para);
-    if (AnfAlgo::GetOutputDeviceDataType(para, 0) != kTypeUnknown) {
-      auto pre_format = AnfAlgo::GetOutputFormat(para, 0);
-      if (all_input_formats.count(pre_format) == 0) {
-        all_input_formats[pre_format] = 0;
-      }
-      all_input_formats[pre_format]++;
+    std::shared_ptr<kernel::KernelBuildInfo::KernelBuildInfoBuilder> builder =
+      std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
+    if (IsValueNode<tensor::Tensor>(input_kernel_node) &&
+        AnfAlgo::GetOutputDeviceDataType(input_kernel_node, 0) == kTypeUnknown) {
+      std::vector<std::string> output_format = {selected_kernel_info.GetInputFormat(input_index)};
+      builder->SetOutputsFormat(output_format);
+      std::vector<TypeId> output_type = {selected_kernel_info.GetInputDeviceType(input_index)};
+      builder->SetOutputsDeviceType(output_type);
+      AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), input_kernel_node.get());
       continue;
     }
-    use_same_format = false;
-    is_from_others[i] = false;
-  }
-
-  std::string default_format;
-  if (all_input_formats.empty()) {
-    // all inputs are parameter.
-    default_format = kOpFormat_NC1HWC0;
-  } else {
-    std::vector<std::pair<std::string, size_t>> pairs;
-    for (auto iter = all_input_formats.begin(); iter != all_input_formats.end(); ++iter) {
-      pairs.push_back(std::make_pair(iter->first, iter->second));
+    // we set special device info of a input tensor.
+    bool is_ref = false;
+    auto op_info = mindspore::kernel::OpLib::FindOp(AnfAlgo::GetCNodeName(kernel_node), kernel::kTBE);
+    if (op_info != nullptr) {
+      is_ref = op_info->is_ref();
     }
-    std::sort(pairs.begin(), pairs.end(), [=](std::pair<std::string, size_t> &a, std::pair<std::string, size_t> &b) {
-      if (a.second != b.second) {
-        return a.second > b.second;
-      } else if (a.first == kOpFormat_DEFAULT) {
-        return a.second + 1 > b.second;
-      } else if (b.first == kOpFormat_DEFAULT) {
-        return a.second > b.second + 1;
-      } else {
-        return a.second > b.second;
-      }
-    });
-    default_format = pairs.begin()->first;
-  }
-
-  for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(kernel_node); ++i) {
-    auto input_kernel_node = AnfAlgo::VisitKernel(kernel_node->input(i + 1), 0).first;
-    MS_EXCEPTION_IF_NULL(input_kernel_node);
-    if (!input_kernel_node->isa<Parameter>() ||
-        AnfAlgo::GetOutputDeviceDataType(input_kernel_node, 0) != kTypeUnknown) {
+    MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
+    if (MsContext::GetInstance()->execution_mode() == kPynativeMode &&
+        AnfAlgo::GetOutputDeviceDataType(real_input_node, 0) != kTypeUnknown) {
       continue;
     }
-    auto weight_infer_shape = AnfAlgo::GetOutputInferShape(input_kernel_node, 0);
-    if (weight_infer_shape.size() < 2 && default_format == kOpFormat_FRAC_NZ) {
-      // TODO(WangChengke): we select kOpFormat_DEFAULT other than kOpFormat_FRAC_NZ for outter weight parameter whose
-      // dims of shape less than 2, there mayber some other cases.
-      default_format = kOpFormat_DEFAULT;
-      // tmp solution for one NZ anf one DEFAULT.
-      use_same_format = true;
-      break;
-    }
-  }
-  MS_LOG(INFO) << "Composite[" << func_graph->ToString() << "] use same input format[" << default_format
-               << "] for ParameterWeight.";
-
-  std::vector<std::string> graph_input_format;
-  std::vector<TypeId> graph_input_type;
-  std::vector<std::string> graph_output_format;
-  std::vector<TypeId> graph_output_type;
-
-  // We set same format to all inputs of composite subgraph, and process this latter.
-  // We set dtype to inputs of composite subgraph same as infer dtypes.
-  std::vector<bool> need_update(AnfAlgo::GetInputTensorNum(kernel_node), false);
-  for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(kernel_node); ++i) {
-    auto input_kernel_node = AnfAlgo::VisitKernel(kernel_node->input(i + 1), 0).first;
-    MS_EXCEPTION_IF_NULL(input_kernel_node);
-    if (use_same_format) {
-      bool canConvert = true;
-      if (default_format == kOpFormat_FRAC_NZ) {
-        auto infer_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, i);
-        if (!CanConvertDefaultShapeToNZ(infer_shape)) {
-          MS_LOG(INFO) << "Shape can't be converted to frac nz shape, so use default format instead";
-          canConvert = false;
-        }
-      }
-      if (canConvert) {
-        graph_input_format.push_back(default_format);
-      } else {
-        graph_input_format.push_back(kOpFormat_DEFAULT);
-      }
-      graph_input_type.push_back(AnfAlgo::GetPrevNodeOutputDeviceDataType(kernel_node, i));
-      continue;
-    }
-
-    if (!input_kernel_node->isa<Parameter>()) {
-      // subgraph parameter from output of other nodes.
-      graph_input_format.push_back(AnfAlgo::GetPrevNodeOutputFormat(kernel_node, i));
-      graph_input_type.push_back(AnfAlgo::GetPrevNodeOutputDeviceDataType(kernel_node, i));
-      continue;
-    }
-
-    auto para = input_kernel_node->cast<ParameterPtr>();
-    MS_EXCEPTION_IF_NULL(para);
-    if (AnfAlgo::GetOutputDeviceDataType(para, 0) != kTypeUnknown) {
-      // parameter already selected.
-      graph_input_format.push_back(AnfAlgo::GetOutputFormat(para, 0));
-      graph_input_type.push_back(AnfAlgo::GetOutputDeviceDataType(para, 0));
-      continue;
-    }
-
-    // weight parameter.
-    graph_input_format.push_back(default_format);
-    graph_input_type.push_back(AnfAlgo::GetOutputInferDataType(input_kernel_node, 0));
-  }
-
-  // TODO(WangChengke): remove this, for debug.
-  std::stringstream buf;
-  buf << "=================== " << func_graph->ToString() << " ===================\n";
-  buf << "default_format: \n";
-  buf << "\t" << default_format << "\n";
-  buf << "graph_input_format: \n";
-  for (auto in_format : graph_input_format) {
-    buf << "\t" << in_format << "\n";
-  }
-  buf << "graph_input_type: \n";
-  for (auto in_dtype : graph_input_type) {
-    buf << "\t" << in_dtype << "\n";
-  }
-  buf << "=========================================================\n";
-  // std::cout << buf.str() << std::endl;
-
-  for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(kernel_node); ++i) {
-    kernel::KernelBuildInfo::KernelBuildInfoBuilder builder;
-    std::vector<std::string> outputs_format = {graph_input_format[i]};
-    std::vector<TypeId> outputs_device_type = {graph_input_type[i]};
-    builder.SetOutputsFormat(outputs_format);
-    builder.SetOutputsDeviceType(outputs_device_type);
-    AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), input_list[i].get());
-  }
-
-  for (size_t i = 0; i < node_list.size(); ++i) {
-    // select nodes in subgraph.
-    auto anf_node = node_list[i];
-    MS_EXCEPTION_IF_NULL(anf_node);
-    auto cnode = anf_node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode);
-    cnode->set_kernel_info(std::make_shared<device::KernelInfo>());
-    SelectKernelInfo(cnode, KernelType::AUTO_DIFF_KERNEL);
-  }
-
-  // update graph input format and dtype use inner ops.
-  for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(kernel_node); ++i) {
-    auto &input = input_list[i];
-    auto iter = node_users.find(input);
-    if (iter == node_users.end() || iter->second.empty()) {
-      continue;
-    }
-    for (auto &node_user : iter->second) {
-      if (node_user.first->kernel_info() == nullptr ||
-          node_user.first->kernel_info()->select_kernel_build_info() == nullptr) {
-        // maybe not a real kernel.
-        continue;
-      }
-      auto user_format = AnfAlgo::GetInputFormat(node_user.first, IntToSize(node_user.second - 1));
-      if (user_format != graph_input_format[i]) {
-        MS_LOG(WARNING) << "Users of input: [" << i << "][" << input->DebugString(2) << " of ["
-                        << func_graph->ToString() << "] selected different format. we use defult: " << default_format;
-        graph_input_format[i] = default_format;
-        need_update[i] = true;
-      }
-
-      if (kernel_node->input(i + 1)->isa<Parameter>()) {
-        auto user_dtype = AnfAlgo::GetInputDeviceDataType(node_user.first, IntToSize(node_user.second - 1));
-        if (user_dtype != graph_input_type[i]) {
-          TypeId default_dtype = AnfAlgo::GetOutputInferDataType(input, 0);
-          MS_LOG(WARNING) << "Users of input: [" << i << "][" << input->DebugString(2) << " of ["
-                          << func_graph->ToString()
-                          << "] selected different dtype. we use default: " << TypeIdLabel(default_dtype);
-          graph_input_type[i] = default_dtype;
-          need_update[i] = true;
-        }
+    // TODO(WangChengke): we should tag this for composite op. assign to parameter case.
+    if (AnfAlgo::IsCompositeKernel(kernel_node)) {
+      auto fg = GetValueNode<FuncGraphPtr>(kernel_node->input(kAnfPrimitiveIndex));
+      MS_EXCEPTION_IF_NULL(fg);
+      auto fg_flag_val = fg->get_flag(FUNC_GRAPH_FLAG_COMPOSITE);
+      if (fg_flag_val != nullptr) {
+        auto fg_flag = GetValue<std::string>(fg_flag_val);
+        is_ref |= fg_flag == kApplyMomentumOpName;
       }
     }
-  }
-
-  for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(kernel_node); ++i) {
-    if (!need_update[i]) {
-      continue;
+    if (AnfAlgo::GetOutputDeviceDataType(real_input_node, 0) == kTypeUnknown || is_ref) {
+      std::vector<std::string> output_format = {selected_kernel_info.GetInputFormat(input_index)};
+      builder->SetOutputsFormat(output_format);
+      std::vector<TypeId> output_type = {selected_kernel_info.GetInputDeviceType(input_index)};
+      builder->SetOutputsDeviceType(output_type);
+      AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), real_input_node.get());
     }
-    need_update[i] = false;
-
-    MS_LOG(INFO) << "Update input format: " << i << " of: [" << func_graph->ToString()
-                 << "] to: " << graph_input_format[i];
-    MS_LOG(INFO) << "Update input dtype: " << i << " of: [" << func_graph->ToString()
-                 << "] to: " << TypeIdLabel(graph_input_type[i]);
-    kernel::KernelBuildInfo::KernelBuildInfoBuilder builder;
-    std::vector<std::string> outputs_format = {graph_input_format[i]};
-    std::vector<TypeId> outputs_device_type = {graph_input_type[i]};
-    builder.SetOutputsFormat(outputs_format);
-    builder.SetOutputsDeviceType(outputs_device_type);
-    AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), input_list[i].get());
   }
-
-  ResetKernelBuildInfo(kernel_node);
-  // select nodes in subgraph again.
-  for (size_t i = 0; i < node_list.size(); ++i) {
-    auto anf_node = node_list[i];
-    MS_EXCEPTION_IF_NULL(anf_node);
-    auto cnode = anf_node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode);
-    kernel::KernelBuildInfo::KernelBuildInfoBuilder builder;
-    for (size_t j = 0; j < AnfAlgo::GetInputTensorNum(cnode); ++j) {
-      auto input_node = cnode->input(j + 1);
-      MS_EXCEPTION_IF_NULL(input_node);
-      if (!IsValueNode<tensor::Tensor>(input_node)) {
-        continue;
-      }
-      // reset format and dtype of const tensor.
-      builder.SetOutputsFormat(std::vector<std::string>{kOpFormat_DEFAULT});
-      builder.SetOutputsDeviceType(std::vector<TypeId>{kTypeUnknown});
-      AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), input_node.get());
-    }
-    SelectKernelInfo(node_list[i]->cast<CNodePtr>(), KernelType::AUTO_DIFF_KERNEL);
-  }
-
-  // set fix_precision for kernel when the me prim has fix_precision attr
-  UpdateKernelInfo(node_list);
-
-  auto output_index = kernel::GetOutputIndex(node_list, input_list, output_list);
-  for (size_t i = 0; i < output_index.size(); ++i) {
-    auto const &output = output_index[i];
-    graph_output_format.push_back(AnfAlgo::GetOutputFormat(output.first, output.second));
-    TypeId output_type(kTypeUnknown);
-    if (output.first->isa<CNode>()) {
-      output_type = AnfAlgo::GetCNodeOutputPrecision(output.first, output.second);
-    }
-    if (output_type == kTypeUnknown) {
-      output_type = AnfAlgo::GetOutputDeviceDataType(output.first, output.second);
-    }
-    graph_output_type.push_back(output_type);
-  }
-
-  kernel::KernelBuildInfo::KernelBuildInfoBuilder graph_info_builder;
-  graph_info_builder.SetInputsFormat(graph_input_format);
-  graph_info_builder.SetInputsDeviceType(graph_input_type);
-  graph_info_builder.SetOutputsFormat(graph_output_format);
-  graph_info_builder.SetOutputsDeviceType(graph_output_type);
-  graph_info_builder.SetProcessor(kernel::Processor::AICORE);
-  graph_info_builder.SetKernelType(KernelType::AUTO_DIFF_KERNEL);
-  graph_info_builder.SetFusionType(kernel::FusionType::OPAQUE);
-  auto graph_selected_info = graph_info_builder.Build();
-  MS_EXCEPTION_IF_NULL(graph_selected_info);
-  AnfAlgo::SetSelectKernelBuildInfo(graph_selected_info, kernel_node.get());
-  SetTensorDeviceInfo(*graph_selected_info, kernel_node);
 }
 
 KernelSelectStatus SetMatchedKernelInfo(const CNodePtr &kernel_node,
