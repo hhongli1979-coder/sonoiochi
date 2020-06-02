@@ -149,6 +149,8 @@ Status ParallelInit();
 std::vector<std::string> ExtractInputsTensorName(const CNodePtr &node);
 
 std::set<FuncGraphPtr> ForwardGraph(const FuncGraphPtr &root);
+
+std::vector<std::pair<AnfNodePtr, int>> SortCandidates(const AnfNodeIndexSet &candidate_set);
 }  // namespace parallel
 }  // namespace mindspore
 
