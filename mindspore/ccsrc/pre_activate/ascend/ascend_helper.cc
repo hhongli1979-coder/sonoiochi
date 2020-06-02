@@ -335,7 +335,7 @@ CNodePtr InsertCastForInput(const FuncGraphPtr &func_graph, const CNodePtr &cnod
     const std::string dev_fmt = AnfAlgo::GetInputFormat(cnode, input_index);
     const std::vector<size_t> origin_shape = AnfAlgo::GetPrevNodeOutputInferShape(cnode, input_index);
     const TypeId device_type = AnfAlgo::GetInputDeviceDataType(cnode, input_index);
-    // TODO(WangChengke): in composite, we check parameter.
+    // In composite, we check parameter,
     // the eliminate pass will not eliminate this case, so we just do not insert the noused cast.
     if (func_graph->has_flag(FUNC_GRAPH_FLAG_COMPOSITE) && IsValueNode<tensor::Tensor>(cur_input)) {
       new_inputs.push_back(cur_input);

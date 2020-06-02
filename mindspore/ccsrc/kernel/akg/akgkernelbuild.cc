@@ -309,7 +309,6 @@ bool AkgKernelBuild::CreateInputDescJson(const AnfNodePtr &anf_node, nlohmann::j
       input_desc_json[kName] = op_input_name;
       input_desc_json[kTensorName] = "input_" + std::to_string(GetInputTensorIdxInc(anf_node, real_input_index));
       auto input_shape = AnfAlgo::GetInputDeviceShape(anf_node, real_input_index);
-      // TODO(WangChengke): maybe error, default value maybe multi type.
       if (GetInputTensorValue(anf_node, real_input_index, &input_desc_json)) {
         MS_LOG(WARNING) << "we take input[" << real_input_index << "] of [" << anf_node->DebugString(2)
                         << "] as const tensor, shape: [" << Vector2Str(input_shape)
@@ -317,7 +316,6 @@ bool AkgKernelBuild::CreateInputDescJson(const AnfNodePtr &anf_node, nlohmann::j
 
         input_shape.clear();
       }
-      // TODO(WangChengke): maybe error, in case of 0-D Tensor, we make its shape [1].
       if (input_shape.empty()) {
         input_shape.push_back(1);
       }
@@ -684,7 +682,6 @@ bool AkgKernelBuild::CollectFusedJson(const std::vector<AnfNodePtr> &anf_nodes,
   auto input_index = GetInputIndex(anf_nodes, input_list);
   for (size_t i = 0; i < input_index.size(); ++i) {
     auto tmp_input = input_index[i];
-    // TODO(WangChengke): process dynamic input.
     auto type_id = AnfAlgo::GetInputDeviceDataType(tmp_input.first, tmp_input.second.first);
     TypePtr type_ptr = TypeIdToType(type_id);
     MS_EXCEPTION_IF_NULL(type_ptr);
@@ -693,9 +690,7 @@ bool AkgKernelBuild::CollectFusedJson(const std::vector<AnfNodePtr> &anf_nodes,
     nlohmann::json input_desc_json;
     input_desc_json[kTensorName] = GetTensorName(node_json_map[tmp_input.first], kInputDesc, tmp_input.second);
     input_desc_json[kDataType] = dtype;
-    // TODO(WangChengke): process dynamic input.
     input_desc_json[kShape] = AnfAlgo::GetInputDeviceShape(tmp_input.first, tmp_input.second.first);
-    // TODO(WangChengke): process dynamic input.
     inputs_json.emplace_back(std::vector<nlohmann::json>{input_desc_json});
   }
   fused_node_json[kInputDesc] = inputs_json;
@@ -708,7 +703,6 @@ bool AkgKernelBuild::CollectFusedJson(const std::vector<AnfNodePtr> &anf_nodes,
     nlohmann::json output_desc_json;
     for (size_t input_i = 0; input_i < input_list.size(); ++input_i) {
       if (tmp_output.first == input_list[input_i]) {
-        // TODO(WangChengke): process dynamic input.
         output_desc_json = inputs_json[input_i][0];
         found = true;
         break;

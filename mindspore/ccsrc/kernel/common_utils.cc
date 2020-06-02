@@ -690,7 +690,6 @@ void GetValidKernelNodes(const FuncGraphPtr &func_graph, std::vector<AnfNodePtr>
 
   GetValidKernelNodes(func_graph, node_list);
 
-  // TODO(WangChengke): all inputs is parameters ???
   auto parameters = func_graph->parameters();
   input_list->insert(input_list->begin(), parameters.begin(), parameters.end());
 
@@ -746,7 +745,6 @@ bool GetInputTensorValue(const AnfNodePtr &anf_node, size_t input_idx, nlohmann:
     MS_LOG(WARNING) << "We take first value of tensor whose datasize != 1, [" << input_node->DebugString(2) << "]";
   }
 
-  // TODO(WangChengke): maybe need to process array value.
   if (type_id == kFloat32->type_id()) {
     float *val = static_cast<float *>(data);
     MS_EXCEPTION_IF_NULL(val);

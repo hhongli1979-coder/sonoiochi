@@ -1056,7 +1056,6 @@ TypeId AnfRuntimeAlgorithm::GetCNodeOutputPrecision(const AnfNodePtr &node, size
     return kTypeUnknown;
   }
 
-  // TODO(WangChengke): process multi output.
   TypeId except_type = kTypeUnknown;
   if (prim->GetAttr(kAttrOutputPrecision) != nullptr) {
     auto output_type_str = GetValue<std::string>(prim->GetAttr(kAttrOutputPrecision));
