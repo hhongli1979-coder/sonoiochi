@@ -14,6 +14,7 @@
 # ============================================================================
 """lamb"""
 import numpy as np
+from mindspore import context
 from mindspore.common import dtype as mstype
 from mindspore.common.initializer import initializer
 from mindspore.ops import operations as P
@@ -108,9 +109,12 @@ def _update_run_op(beta1, beta2, eps, lr, weight_decay_tensor, global_step, para
 
     return next_v
 
+lamb_opt_mega = C.MultitypeFuncGraph("lamb_opt_mega")
 
-def _update_run_op_modify(beta1, beta2, eps, lr, weight_decay_tensor,
-                          global_step, param, m, v, gradient, decay_flag):
+@lamb_opt_mega.register("Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor",
+                        "Tensor", "Bool")
+def _update_run_op_mega(beta1, beta2, eps, lr, weight_decay_tensor,
+                        global_step, param, m, v, gradient, decay_flag):
     """
     Update parameters.
 
@@ -275,6 +279,7 @@ class Lamb(Optimizer):
         self.greater = P.Greater()
         self.one = Tensor(np.array([1.0]).astype(np.float32))
         self.cast = P.Cast()
+        self.enable_mega = context.get_context("enable_mega")
 
     def construct(self, gradients):
         step = self.min(self.global_step, self.decay_steps)
@@ -285,9 +290,16 @@ class Lamb(Optimizer):
             warmup_lr = self.start_learning_rate * warmup_percent
             is_warmup = self.cast(self.greater(self.warmup_steps, self.global_step), mstype.float32)
             lr = (self.one - is_warmup) * lr + is_warmup * warmup_lr
-        updated_velocity = self.hyper_map(F.partial(lamb_opt, self.beta1, self.beta2, self.eps, lr,
-                                                    self.weight_decay_tensor, self.global_step),
-                                          self.params, self.moments1, self.moments2, gradients, self.decay_flag)
+        if self.enable_mega:
+            updated_velocity = self.hyper_map(F.partial(lamb_opt_mega,
+                                                        self.beta1, self.beta2, self.eps, lr,
+                                                        self.weight_decay_tensor, self.global_step),
+                                              self.params, self.moments1, self.moments2, gradients, self.decay_flag)
+        else:
+            updated_velocity = self.hyper_map(F.partial(lamb_opt,
+                                                        self.beta1, self.beta2, self.eps, lr,
+                                                        self.weight_decay_tensor, self.global_step),
+                                              self.params, self.moments1, self.moments2, gradients, self.decay_flag)
 
         added_global_step = self.global_step + self.one
         F.control_depend(lr, added_global_step)

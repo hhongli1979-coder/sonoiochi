@@ -510,9 +510,12 @@ void FuseComposite(const std::shared_ptr<session::KernelGraph> &kernel_graph, bo
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto mng = kernel_graph->manager();
   if (mng == nullptr) {
-    mng = Manage(kernel_graph, false);
+    mng = Manage(kernel_graph, true);
     kernel_graph->set_manager(mng);
   }
+  std::set<std::string> composite_black_list = {
+    "BNTrainingUpdateSum", "ApplyMomentum", "LayerNormForward", "LambNextMV", "LambUpdateWithLR"
+  };
   auto &todos = kernel_graph->execution_order();
   for (auto iter = todos.cbegin(); iter != todos.cend(); ++iter) {
     auto node = *iter;
@@ -521,7 +524,7 @@ void FuseComposite(const std::shared_ptr<session::KernelGraph> &kernel_graph, bo
       auto fg_flag = origin_fg->get_flag(FUNC_GRAPH_FLAG_COMPOSITE);
       if (fg_flag != nullptr) {
         auto fg_name = GetValue<std::string>(fg_flag);
-        if (fg_name == "BNTrainingUpdateSum" || fg_name == "ApplyMomentum" || fg_name == "LayerNormForward") {
+        if (composite_black_list.count(fg_name) != 0) {
           continue;
         }
       }
