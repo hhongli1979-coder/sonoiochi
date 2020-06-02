@@ -337,7 +337,7 @@ class ApplyMomentum(Composite):
         #         accumulation_inplace * momentum * learning_rate
 
         accumulation_inplace = self.fake_output_assign_1(accumulation, accumulation_inplace, accumulation_inplace)
-        variable_inplace = self.fake_output_assign_(variable, variable_inplace, variable_inplace)
+        variable_inplace = self.fake_output_assign_2(variable, variable_inplace, variable_inplace)
         return accumulation_inplace, variable_inplace
 
 
