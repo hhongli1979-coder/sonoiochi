@@ -590,6 +590,12 @@ void SelectCompositeKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &
   MS_EXCEPTION_IF_NULL(kernel_node);
   MS_EXCEPTION_IF_NULL(func_graph);
 
+  auto mng = func_graph->manager();
+  if (mng == nullptr) {
+    mng = Manage(func_graph, true);
+  }
+  auto &node_users = mng->node_users();
+
   // collect input info of funcgraph
   std::vector<AnfNodePtr> node_list;
   std::vector<AnfNodePtr> input_list;
@@ -602,13 +608,12 @@ void SelectCompositeKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &
   }
 
   std::unordered_map<std::string, size_t> all_input_formats;
-  bool all_from_others = true;
+  bool use_same_format = true;
   std::vector<bool> is_from_others(AnfAlgo::GetInputTensorNum(kernel_node), true);
   for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(kernel_node); ++i) {
-    auto input_kernel_node = kernel_node->input(i + 1);
+    auto input_kernel_node = AnfAlgo::VisitKernel(kernel_node->input(i + 1), 0).first;
     MS_EXCEPTION_IF_NULL(input_kernel_node);
-    auto input_with_idx = AnfAlgo::VisitKernel(input_kernel_node, 0);
-    if (!input_with_idx.first->isa<Parameter>()) {
+    if (!input_kernel_node->isa<Parameter>()) {
       auto pre_format = AnfAlgo::GetPrevNodeOutputFormat(kernel_node, i);
       if (all_input_formats.count(pre_format) == 0) {
         all_input_formats[pre_format] = 0;
@@ -616,7 +621,7 @@ void SelectCompositeKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &
       all_input_formats[pre_format]++;
       continue;
     }
-    auto para = input_with_idx.first->cast<ParameterPtr>();
+    auto para = input_kernel_node->cast<ParameterPtr>();
     MS_EXCEPTION_IF_NULL(para);
     if (AnfAlgo::GetOutputDeviceDataType(para, 0) != kTypeUnknown) {
       auto pre_format = AnfAlgo::GetOutputFormat(para, 0);
@@ -626,7 +631,7 @@ void SelectCompositeKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &
       all_input_formats[pre_format]++;
       continue;
     }
-    all_from_others = false;
+    use_same_format = false;
     is_from_others[i] = false;
   }
 
@@ -652,6 +657,24 @@ void SelectCompositeKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &
     });
     default_format = pairs.begin()->first;
   }
+
+  for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(kernel_node); ++i) {
+    auto input_kernel_node = AnfAlgo::VisitKernel(kernel_node->input(i + 1), 0).first;
+    MS_EXCEPTION_IF_NULL(input_kernel_node);
+    if (!input_kernel_node->isa<Parameter>() ||
+        AnfAlgo::GetOutputDeviceDataType(input_kernel_node, 0) != kTypeUnknown) {
+      continue;
+    }
+    auto weight_infer_shape = AnfAlgo::GetOutputInferShape(input_kernel_node, 0);
+    if (weight_infer_shape.size() < 2 && default_format == kOpFormat_FRAC_NZ) {
+      // TODO(WangChengke): we select kOpFormat_DEFAULT other than kOpFormat_FRAC_NZ for outter weight parameter whose
+      // dims of shape less than 2, there mayber some other cases.
+      default_format = kOpFormat_DEFAULT;
+      // tmp solution for one NZ anf one DEFAULT.
+      use_same_format = true;
+      break;
+    }
+  }
   MS_LOG(INFO) << "Composite[" << func_graph->ToString() << "] use same input format[" << default_format
                << "] for ParameterWeight.";
 
@@ -664,16 +687,16 @@ void SelectCompositeKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &
   // We set dtype to inputs of composite subgraph same as infer dtypes.
   std::vector<bool> need_update(AnfAlgo::GetInputTensorNum(kernel_node), false);
   for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(kernel_node); ++i) {
-    auto input_kernel_node = kernel_node->input(i + 1);
+    auto input_kernel_node = AnfAlgo::VisitKernel(kernel_node->input(i + 1), 0).first;
     MS_EXCEPTION_IF_NULL(input_kernel_node);
-    if (all_from_others) {
+    if (use_same_format) {
       bool canConvert = true;
       if (default_format == kOpFormat_FRAC_NZ) {
         auto infer_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, i);
         if (!CanConvertDefaultShapeToNZ(infer_shape)) {
           MS_LOG(INFO) << "Shape can't be converted to frac nz shape, so use default format instead";
           canConvert = false;
-        } 
+        }
       }
       if (canConvert) {
         graph_input_format.push_back(default_format);
@@ -736,18 +759,11 @@ void SelectCompositeKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &
     MS_EXCEPTION_IF_NULL(anf_node);
     auto cnode = anf_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
+    cnode->set_kernel_info(std::make_shared<device::KernelInfo>());
     SelectKernelInfo(cnode, KernelType::AUTO_DIFF_KERNEL);
   }
 
-  // update graph input format use inner ops.
-  // TODO(WangChengke): maybe we need a iteration to do this.
-  auto mng = func_graph->manager();
-  if (mng == nullptr) {
-    mng = Manage(func_graph, false);
-    func_graph->set_manager(mng);
-  }
-  auto &node_users = mng->node_users();
-
+  // update graph input format and dtype use inner ops.
   for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(kernel_node); ++i) {
     auto &input = input_list[i];
     auto iter = node_users.find(input);
@@ -766,7 +782,18 @@ void SelectCompositeKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &
                         << func_graph->ToString() << "] selected different format. we use defult: " << default_format;
         graph_input_format[i] = default_format;
         need_update[i] = true;
-        break;
+      }
+
+      if (kernel_node->input(i + 1)->isa<Parameter>()) {
+        auto user_dtype = AnfAlgo::GetInputDeviceDataType(node_user.first, IntToSize(node_user.second - 1));
+        if (user_dtype != graph_input_type[i]) {
+          TypeId default_dtype = AnfAlgo::GetOutputInferDataType(input, 0);
+          MS_LOG(WARNING) << "Users of input: [" << i << "][" << input->DebugString(2) << " of ["
+                          << func_graph->ToString()
+                          << "] selected different dtype. we use default: " << TypeIdLabel(default_dtype);
+          graph_input_type[i] = default_dtype;
+          need_update[i] = true;
+        }
       }
     }
   }
@@ -779,72 +806,6 @@ void SelectCompositeKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &
 
     MS_LOG(INFO) << "Update input format: " << i << " of: [" << func_graph->ToString()
                  << "] to: " << graph_input_format[i];
-    kernel::KernelBuildInfo::KernelBuildInfoBuilder builder;
-    std::vector<std::string> outputs_format = {graph_input_format[i]};
-    std::vector<TypeId> outputs_device_type = {graph_input_type[i]};
-    builder.SetOutputsFormat(outputs_format);
-    builder.SetOutputsDeviceType(outputs_device_type);
-    AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), input_list[i].get());
-  }
-
-  ResetKernelBuildInfo(kernel_node);
-  // select nodes in subgraph again.
-  for (size_t i = 0; i < node_list.size(); ++i) {
-    auto anf_node = node_list[i];
-    MS_EXCEPTION_IF_NULL(anf_node);
-    auto cnode = anf_node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode);
-    kernel::KernelBuildInfo::KernelBuildInfoBuilder builder;
-    for (size_t j = 0; j < AnfAlgo::GetInputTensorNum(cnode); ++j) {
-      auto input_node = cnode->input(j + 1);
-      MS_EXCEPTION_IF_NULL(input_node);
-      if (!IsValueNode<tensor::Tensor>(input_node)) {
-        continue;
-      }
-      // reset format and dtype of const tensor.
-      builder.SetOutputsFormat(std::vector<std::string>{kOpFormat_DEFAULT});
-      builder.SetOutputsDeviceType(std::vector<TypeId>{kTypeUnknown});
-      AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), input_node.get());
-    }
-    SelectKernelInfo(node_list[i]->cast<CNodePtr>(), KernelType::AUTO_DIFF_KERNEL);
-  }
-
-  // update graph input dtype use inner ops.
-  // TODO(WangChengke): maybe we need a iteration to do this.
-  for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(kernel_node); ++i) {
-    if (!kernel_node->input(i + 1)->isa<Parameter>()) {
-      continue;
-    }
-    auto &input = input_list[i];
-    TypeId default_dtype = AnfAlgo::GetOutputInferDataType(input, 0);
-    auto iter = node_users.find(input);
-    if (iter == node_users.end() || iter->second.empty()) {
-      continue;
-    }
-    for (auto &node_user : iter->second) {
-      if (node_user.first->kernel_info() == nullptr ||
-          node_user.first->kernel_info()->select_kernel_build_info() == nullptr) {
-        // maybe not a real kernel.
-        continue;
-      }
-      auto user_dtype = AnfAlgo::GetInputDeviceDataType(node_user.first, IntToSize(node_user.second - 1));
-      if (user_dtype != graph_input_type[i]) {
-        MS_LOG(WARNING) << "Users of input: [" << i << "][" << input->DebugString(2) << " of ["
-                        << func_graph->ToString()
-                        << "] selected different dtype. we use default: " << TypeIdLabel(default_dtype);
-        graph_input_type[i] = default_dtype;
-        need_update[i] = true;
-        break;
-      }
-    }
-  }
-
-  for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(kernel_node); ++i) {
-    if (!need_update[i]) {
-      continue;
-    }
-    need_update[i] = false;
-
     MS_LOG(INFO) << "Update input dtype: " << i << " of: [" << func_graph->ToString()
                  << "] to: " << TypeIdLabel(graph_input_type[i]);
     kernel::KernelBuildInfo::KernelBuildInfoBuilder builder;

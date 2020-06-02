@@ -22,17 +22,18 @@
 
 namespace mindspore {
 namespace opt {
-std::vector<AnfNodePtr> RemoveCircle(const std::vector<AnfNodePtr> &fused_op, bool is_backward = true) ;
+std::vector<AnfNodePtr> RemoveCircle(const std::vector<AnfNodePtr> &fused_op, bool is_backward = true);
 
-void TopoSortForNodeList(std::vector<AnfNodePtr> &lst) ;
+void TopoSortForNodeList(std::vector<AnfNodePtr> &lst);
 
-AnfNodePtr CreateNewFuseCNode(const std::shared_ptr<session::KernelGraph>& kernel_graph, const FuncGraphPtr& fg,
-                              const AnfNodePtrList& inputs, const AnfNodePtrList& outputs);
+AnfNodePtr CreateNewFuseCNode(const std::shared_ptr<session::KernelGraph> &kernel_graph, const FuncGraphPtr &fg,
+                              const AnfNodePtrList &inputs, const AnfNodePtrList &outputs,
+                              bool is_before_kernel_select);
 
-void ReplaceNewFuseCNode(const std::shared_ptr<session::KernelGraph>& kernel_graph, const AnfNodePtr& new_fuse_cnode,
-                         const AnfNodePtrList& outputs) ;                     
-       
-void FuseComposite(const std::shared_ptr<session::KernelGraph> &kernel_graph);
+void ReplaceNewFuseCNode(const std::shared_ptr<session::KernelGraph> &kernel_graph, const AnfNodePtr &new_fuse_cnode,
+                         const AnfNodePtrList &outputs);
+
+void FuseComposite(const std::shared_ptr<session::KernelGraph> &kernel_graph, bool is_before_kernel_select = false);
 }  // namespace opt
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PRE_ACTIVATE_PASS_FUSE_COMPOSITE_H_
