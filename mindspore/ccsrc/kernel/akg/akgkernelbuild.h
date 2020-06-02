@@ -32,11 +32,21 @@ namespace mindspore {
 namespace kernel {
 class AkgKernelBuild {
  public:
-  AkgKernelBuild() = default;
+  AkgKernelBuild() {
+    input_tensor_idx_ = {};
+    output_tensor_idx_ = 0;
+  }
+
   ~AkgKernelBuild() = default;
 
-  KernelPackPtr BuildByJson(const AnfNodePtr &anf_node, std::vector<size_t> *const input_size,
-                            std::vector<size_t> *const output_size);
+  bool CollectJson(const AnfNodePtr &anf_node);
+  bool CollectFusedJson(const std::vector<AnfNodePtr> &anf_nodes, const std::vector<AnfNodePtr> &input_list,
+                        const std::vector<AnfNodePtr> &output_list);
+  std::string GetProcessor(const AnfNodePtr &anf_node) const;
+  std::string json_name() const { return json_name_; }
+  std::string kernel_json() const { return kernel_json_; }
+  const std::vector<size_t> &input_size_list() const { return input_size_list_; }
+  const std::vector<size_t> &output_size_list() const { return output_size_list_; }
 
  private:
   bool CreateInputDescJson(const AnfNodePtr &anf_node, nlohmann::json *const inputs_json);
@@ -45,16 +55,24 @@ class AkgKernelBuild {
                           const std::shared_ptr<OpInfo> &op_info, nlohmann::json *const attrs_json);
   bool GenerateSingleKernelJson(const AnfNodePtr &anf_node, const std::string &op_name,
                                 nlohmann::json *const node_json);
-  KernelPackPtr OpBuild(const std::string &node_json, const AnfNodePtr &anf_node);
-
   int GetOpCntInc();
-  std::string GetProcessor(const AnfNodePtr &anf_node);
+  size_t GetInputTensorIdxInc(const AnfNodePtr &anf_node, size_t input_idx);
+  size_t GetOutputTensorIdxInc();
   static int op_cnt_;
   // lock for variable fusionOpCnt in singleton mode
   static std::mutex op_cnt_mtx_;
+  std::unordered_map<AnfNodePtr, size_t> input_tensor_idx_;
+  size_t output_tensor_idx_;
   std::string json_name_;
   std::string json_info_;
+  std::string kernel_json_;
+  std::vector<size_t> input_size_list_;
+  std::vector<size_t> output_size_list_;
 };
+bool AkgOpParallelBuild(const std::vector<std::pair<AkgKernelBuild, AnfNodePtr>> &akb_args);
+
+std::shared_ptr<void> GetCompileObj(const std::string& file_name);
+
 }  // namespace kernel
 }  // namespace mindspore
 
