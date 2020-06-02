@@ -149,6 +149,7 @@ set(MINNIE_SRC
         ${SRC_DIR}/../lite/src/backend/arm/opclib/reduce.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/arg_min_max.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/cast.cc
+        ${SRC_DIR}/../lite/src/backend/arm/opclib/common_func.cc
         ${SRC_DIR}/../lite/src/backend/arm/uint8/convolution_uint8.cc
         ${SRC_DIR}/../lite/src/backend/arm/uint8/convolution_3x3_uint8.cc
         ${SRC_DIR}/../lite/src/backend/arm/uint8/concat_uint8.cc
