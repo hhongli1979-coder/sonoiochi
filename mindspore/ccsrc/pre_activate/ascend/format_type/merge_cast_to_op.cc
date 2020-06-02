@@ -135,7 +135,6 @@ AnfNodePtr MergeCastToNextOp(const FuncGraphPtr &graph, const CNodePtr &node, co
     return nullptr;
   }
   auto next_cnode = next_node->cast<CNodePtr>();
-  // TODO(WangChengke): to process merge to subgraph.
   if (AnfAlgo::IsCompositeKernel(next_node)) {
     return nullptr;
   }
@@ -209,7 +208,6 @@ AnfNodePtr MergeCastToPriorOp(const FuncGraphPtr &graph, const CNodePtr &cur_nod
     return nullptr;
   }
   MS_EXCEPTION_IF_NULL(prior_op);
-  // TODO(WangChengke): to process merge to subgraph.
   if (AnfAlgo::IsCompositeKernel(prior_op)) {
     return nullptr;
   }

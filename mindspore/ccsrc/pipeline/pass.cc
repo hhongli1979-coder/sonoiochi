@@ -130,9 +130,6 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
 
   OptPassGroupMap map_a({{"a_1", a_1},
                          {"a_2", a_2},
-                         // TODO(LinYifan): fix this issue.
-                         // {"a_3", a_3},
-                         // {"a_4", a_4},
                          {"auto_parallel", opt::OptPassConfig(parallel::StepAutoParallel)},
                          {"parallel", opt::OptPassConfig(parallel::StepParallel)},
                          {"allreduce_fusion", opt::OptPassConfig(parallel::StepAllreduceFusion)},
@@ -188,7 +185,6 @@ OptPassGroupMap GetOptPassesCompositeA(const opt::irpass::OptimizeIRPassLib &irp
 OptPassGroupMap GetOptPassesCompositeB(const opt::irpass::OptimizeIRPassLib &irpass) {
   opt::OptPassConfig elim_1 = opt::OptPassConfig({
     irpass.addn_eliminate_,
-    // TODO(WangChengke): we should write this pass another way to avoid renormalize.
     irpass.incorporate_getitem_from_param_,
   });
   opt::OptPassConfig elim_2 = opt::OptPassConfig({

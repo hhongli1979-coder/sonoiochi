@@ -44,7 +44,6 @@ void KernelAdjust::Reorder(const std::shared_ptr<session::KernelGraph> &kernel_g
   std::vector<CNodePtr> other_list;
   for (const auto &cnode : origin_cnode_list) {
     std::string op_name;
-    // TODO(WangChengke): we should tag this for composite op. assign to parameter case.
     if (AnfAlgo::IsCompositeKernel(cnode)) {
       auto fg = GetValueNode<FuncGraphPtr>(cnode->input(kAnfPrimitiveIndex));
       MS_EXCEPTION_IF_NULL(fg);

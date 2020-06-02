@@ -486,7 +486,6 @@ void SetTensorDeviceInfo(const kernel::KernelBuildInfo &selected_kernel_info, co
         AnfAlgo::GetOutputDeviceDataType(real_input_node, 0) != kTypeUnknown) {
       continue;
     }
-    // TODO(WangChengke): we should tag this for composite op. assign to parameter case.
     if (AnfAlgo::IsCompositeKernel(kernel_node)) {
       auto fg = GetValueNode<FuncGraphPtr>(kernel_node->input(kAnfPrimitiveIndex));
       MS_EXCEPTION_IF_NULL(fg);
@@ -546,7 +545,6 @@ KernelSelectStatus SelectKernelInfo(const CNodePtr &kernel_node, KernelType kern
     auto func_graph = GetValueNode<FuncGraphPtr>(kernel_node->input(kAnfPrimitiveIndex));
     MS_EXCEPTION_IF_NULL(func_graph);
     SelectCompositeKernelInfo(kernel_node, func_graph);
-    // TODO(WangChengke): we should make this status work for composite ops.
     return kStatusAllMatched;
   }
   kernel::KernelQuery(kernel_node, &kernel_info_list, kernel_type);

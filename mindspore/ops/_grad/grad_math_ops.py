@@ -442,7 +442,6 @@ def get_bprop_minimum(self):
 @bprop_getters.register(P.Maximum)
 def get_bprop_maximum(self):
     """Grad definition for `Maximum` operation."""
-    # TODO(WangChengke): replace composite op
     input_grad = RG.MaximumGrad()
 
     def bprop(x, y, out, dout):
