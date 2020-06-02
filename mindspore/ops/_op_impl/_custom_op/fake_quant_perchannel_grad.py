@@ -116,7 +116,7 @@ def fake_quant_perchannel_grad(dout, x, min_val, max_val, dx,
                                symmetric, narrow_range, num_bits, channel_axis,
                                kernel_name="fake_quant_perchannel_grad"):
     """FakeQuantPerChannelGrad"""
-    x_shape = x.get("shape")
+    x_shape = x.get("ori_shape")
     x_format = x.get("format")
     x_dtype = x.get("dtype")
     min_shape = min_val.get("ori_shape")

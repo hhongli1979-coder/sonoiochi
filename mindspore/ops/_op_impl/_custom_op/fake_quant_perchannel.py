@@ -91,7 +91,7 @@ def fake_quant_perchannel(x, min_val, max_val, y,
                           symmetric, narrow_range, num_bits, channel_axis,
                           kernel_name="fake_quant_perchannel"):
     """FakeQuantPerChannel"""
-    x_shape = x.get("shape")
+    x_shape = x.get("ori_shape")
     x_format = x.get("format")
     x_dtype = x.get("dtype")
     min_shape = min_val.get("ori_shape")
