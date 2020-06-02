@@ -239,6 +239,12 @@ void InitOpt(const ResourcePtr &res) {
     g_pass_opts["renormal"] = Optimizer::MakeOptimizer("renormal", res, GetOptPassesC(irpass));
     g_pass_opts["opt_control"] = Optimizer::MakeOptimizer("opt_control", res, GetControlPhases(irpass), false, true);
     g_pass_opts["opt_prepare"] = Optimizer::MakeOptimizer("opt_prepare", res, GetPreparePhases(irpass));
+    auto context_ptr = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context_ptr);
+    if (!(context_ptr->enable_mega())) {
+      g_pass_opts["opt_composite_a"]->disable_opt();
+      g_pass_opts["opt_composite_b"]->disable_opt();
+    }
   }
 }
 }  // namespace
