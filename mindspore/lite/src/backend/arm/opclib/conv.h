@@ -22,10 +22,15 @@
 #endif
 #include "src/backend/arm/opclib/pack.h"
 #include "src/backend/arm/opclib/conv_parameter.h"
+#include "src/backend/arm/opclib/strassen_matmul.h"
 
 // fp32 convolution common (im2col+gemm)
 void Conv(float *input_data, Packed *packed_weight, const float *bias_data, float *output_data,
           ConvParameter *conv_param);
+
+// fp32 conv1x1 strassen matmul
+void Conv1x1(const float *input_data, const float *weight_data, const float *bias_data, float *output_data,
+             ConvParameter *conv_param, MatMulParameter *matmul_param);
 
 // fp32 convolution winograd
 void ConvWinogard(float *input_data, float *weight_data, const float *bias_data, float *output_data,

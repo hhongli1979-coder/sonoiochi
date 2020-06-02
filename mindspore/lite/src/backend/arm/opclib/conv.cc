@@ -175,6 +175,14 @@ void Conv(float *input_data, Packed *packed_weight, const float *bias_data, floa
   delete packed_input;
 }
 
+// fp32 conv1x1 strassen matmul
+void Conv1x1(const float *input_data, const float *weight_data, const float *bias_data, float *output_data,
+             ConvParameter *conv_param, MatMulParameter *matmul_param) {
+  StrassenMatmul(input_data, weight_data, output_data, bias_data, matmul_param, 5, 0);
+  //  ConvPostFunc(output_data, bias_data, conv_param->output_channel_, conv_param->fp_out_act_min_,
+  //               conv_param->fp_out_act_max_);
+}
+
 // fp32 conv winograd
 void ConvWinogard(float *input_data, float *weight_data, const float *bias_data, float *output_data,
                   ConvParameter *conv_param, int output_unit) {

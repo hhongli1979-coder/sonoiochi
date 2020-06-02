@@ -109,6 +109,7 @@ set(MINNIE_SRC
         ${SRC_DIR}/../lite/src/backend/arm/opclib/pack.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/convolution.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/convolution_3x3.cc
+        ${SRC_DIR}/../lite/src/backend/arm/fp32/convolution_1x1.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/convolution_winograd.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/fullconnection.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/bias.cc
@@ -132,6 +133,7 @@ set(MINNIE_SRC
         ${SRC_DIR}/../lite/src/backend/arm/opclib/nhwc2nchw.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/fused_batchnorm.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/winograd_utils.cc
+        ${SRC_DIR}/../lite/src/backend/arm/opclib/strassen_matmul.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/winograd_transform.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/conv.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/arithmetic.cc

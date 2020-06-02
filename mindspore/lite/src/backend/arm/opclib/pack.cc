@@ -241,6 +241,41 @@ void PackWeight(uint8_t *weight_data, ConvParameter *conv_param, Packed *packed_
   free(reset_weight_data);
 }
 
+void StrassenPackA(const float *src, float *dst, int row, int col, int stride) {
+  /* row major  ->  row 4x8 major */
+  int col4 = UP_ROUND(col, 4);
+  for (int r = 0; r < row; r++) {
+    int r8mod = r % 8;
+    int r8div = r / 8;
+    for (int c = 0; c < col; c++) {
+      int c4mod = c % 4;
+      int c4div = c / 4;
+      dst[r8div * col4 * 8 + 8 * 4 * c4div + 4 * r8mod + c4mod] = src[r * stride + c];
+    }
+  }
+  return;
+}
+
+void StrassenPackB(const float *src, float *dst, int row, int col, int stride) {
+  /* row major  ->  row 8 major */
+  return;
+}
+
+void StrassenUnPackC(const float *src, float *dst, int row, int col, int stride) {
+  /* row 8x8 major  ->  row major */
+  int col8 = UP_ROUND(col, 8);
+  for (int r = 0; r < row; r++) {
+    int r8mod = r % 8;
+    int r8div = r / 8;
+    for (int c = 0; c < col; c++) {
+      int c8mod = c % 8;
+      int c8div = c / 8;
+      dst[r * stride + c] = src[r8div * col8 * 8 + c8div * 8 * 8 + r8mod * 8 + c8mod];
+    }
+  }
+  return;
+}
+
 void Im2ColPackUnit(float *input_data, ConvParameter *conv_param, float *packed_input, int real_cal_num,
                     int block_index) {
   // input format : nhwc
