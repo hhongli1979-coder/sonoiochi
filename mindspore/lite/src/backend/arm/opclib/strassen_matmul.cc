@@ -18,12 +18,30 @@
 
 #ifdef ENABLE_ARM
 extern "C" {
-void IndirectGemm8x8(float *gemm_input, float *gemm_weight, float *gemm_output, const float *bias_data, int conv_depth,
-                     int weight_stride, int output_offset);
+void IndirectGemmFp32_8x8(float *output, float *input, float *weight, const float *bias, size_t step, size_t ic4,
+                          size_t oc8, size_t offset, size_t mode, size_t relu, size_t relu6);
 }
 #else
-void IndirectGemm8x8(float *gemm_input, float *gemm_weight, float *gemm_output, const float *bias_data, int conv_depth,
-                     int weight_stride, int output_offset) {}
+void IndirectGemmFp32_8x8(float *output, float *input, float *weight, const float *bias, size_t step, size_t ic4,
+                          size_t oc8, size_t offset, size_t mode, size_t relu, size_t relu6) {
+//  for (int row = 0; row < 8; row++) {
+//    for (int col = 0; col < 8; col++) {
+//      int c_index = col * 8 + row;
+//      dst[c_index] = 0;
+//      for (int d = 0; d < deep; d++) {
+//        int a_index = d * 8 + row;
+//        int b_index = d * 8 + col;
+//        dst[c_index] += a[a_index] * b[b_index];
+//        if (row == 1 && col == 0) {
+//        }
+//      }
+//      dst[c_index] += bias[col];
+//      dst[c_index] = MSMIN(maxf, dst[c_index]);
+//      dst[c_index] = MSMAX(minf, dst[c_index]);
+//    }
+//  }
+  return;
+}
 
 #endif
 

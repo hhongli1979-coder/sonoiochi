@@ -17,6 +17,7 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
+#include "mindspore/lite/tools/common/file_utils.h"
 #include "mindspore/lite/src/backend/arm/common/common_func.h"
 #include "mindspore/lite/src/backend/arm/fp32/bias.h"
 
@@ -26,30 +27,6 @@ class TestBiasFp32 : public UT::Common {
  public:
   TestBiasFp32(){};
 };
-
-void CompareBiasOutput(float *output_data, int size) {
-  printf("CompareBiasOutput outout:\n");
-  for (int i = 0; i < size && i < 30; i++) {
-    std::cout << output_data[i] << ", ";
-  }
-  std::cout << std::endl;
-
-  std::vector<float> out = {12.346177, 3.6027682,  15.976167, 5.5791183, 0.9342689,  10.208263, 15.376702,  -7.736555,
-                            13.843723, 8.311905,   7.233281,  -8.90816,  -4.1152973, 11.806118, 9.910759,   1.622195,
-                            6.8562675, -3.6740682, 4.4132395, -8.257918, -3.225914,  13.875111, -2.0206919, 3.5450103};
-  auto ground_truth = out.data();
-
-  float error = 0;
-  for (size_t i = 0; i < size; i++) {
-    float abs = fabs(output_data[i] - ground_truth[i]);
-    error = (abs > 0.00001) ? (error + abs) : (error);
-  }
-  error /= size;
-  if (error > 0.0001) {
-    printf("%f\n", error);
-    EXPECT_EQ(0, 1);
-  }
-}
 
 TEST_F(TestBiasFp32, test1) {
   auto bias_param = new ArithmeticParameter();
@@ -76,7 +53,11 @@ TEST_F(TestBiasFp32, test1) {
   auto tile_in = new float[size];
   auto tile_bias = new float[size];
   BroadcastAdd(in_ptr, bias_ptr, tile_in, tile_bias, out, size, bias_param);
-  CompareBiasOutput(out, size);
+
+  float correct[] = {12.346177, 3.6027682,  15.976167, 5.5791183, 0.9342689,  10.208263, 15.376702,  -7.736555,
+                     13.843723, 8.311905,   7.233281,  -8.90816,  -4.1152973, 11.806118, 9.910759,   1.622195,
+                     6.8562675, -3.6740682, 4.4132395, -8.257918, -3.225914,  13.875111, -2.0206919, 3.5450103};
+  EXPECT_EQ(0, lite::CompareOutputData(out, correct, size));
 
   delete[] out;
   delete bias_param;

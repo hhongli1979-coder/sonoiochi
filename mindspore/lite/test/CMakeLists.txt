@@ -2,6 +2,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/../../../cmake/dependency_gtest.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/sources.cmake)
 # test src
 set(TEST_DIR ${TOP_DIR}/tests/ut/cpp)
+set(LITE_DIR ${TEST_DIR}../../../../mindspore/lite/)
 include_directories(${TEST_DIR})
 set(TEST_SRC
         ${MINNIE_SRC}
@@ -21,10 +22,10 @@ set(TEST_SRC
         ${TEST_DIR}/kernel/cpu/arm/fp32/fused_batchnorm_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/reduce_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/uint8/convolution_uint8_tests.cc
-#        ${TEST_DIR}/kernel/cpu/arm/uint8/arg_min_max_fp32_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/arg_min_max_fp32_tests.cc
         ${TEST_DIR}../../../../mindspore/ccsrc/tools/lite/common/utils.cc
-        ${TEST_DIR}../../../../mindspore/ccsrc/tools/lite/common/file_utils.cc
-        ${TEST_DIR}../../../../mindspore/lite/src/fb_to_anf/minnie_build_graph.cc
+        ${LITE_DIR}/tools/common/file_utils.cc
+        ${LITE_DIR}/src/fb_to_anf/minnie_build_graph.cc
         ${TEST_DIR}/device/cpu/arm/train_test.cc
 )
 

@@ -258,6 +258,13 @@ void StrassenPackA(const float *src, float *dst, int row, int col, int stride) {
 
 void StrassenPackB(const float *src, float *dst, int row, int col, int stride) {
   /* row major  ->  row 8 major */
+  for (int r = 0; r < row; r++) {
+    for (int c = 0; c < col; c++) {
+      int c8mod = c % 8;
+      int c8div = c / 8;
+      dst[c8div * row * 8 + r * 8 + c8mod] = src[r * stride + c];
+    }
+  }
   return;
 }
 

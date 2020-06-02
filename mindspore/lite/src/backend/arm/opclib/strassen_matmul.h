@@ -26,6 +26,8 @@
 #define FP32_STRASSEN_MAX_RECURSION 5
 
 struct MatMulParameter {
+  OpParameter op_parameter;
+  ActivationTypeEnum activationType_{};
   int a_row_{};    /*  h * w    */
   int a_col_{};    /*  inc      */
   int a_stride_{}; /*  inc      */

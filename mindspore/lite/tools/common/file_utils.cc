@@ -25,19 +25,19 @@ namespace lite {
 #define MAX_FILENAME_LEN 1024
 char *ReadFile(const char *file, size_t *size) {
   if (file == nullptr) {
-    //MS_LOG(ERROR)("file is nullptr");
+    // MS_LOG(ERROR)("file is nullptr");
     return nullptr;
   }
   MS_ASSERT(size != nullptr);
   std::string realPath = RealPath(file);
   std::ifstream ifs(realPath);
   if (!ifs.good()) {
-    //MS_LOG(ERROR)("file: %s is not exist", realPath.c_str());
+    // MS_LOG(ERROR)("file: %s is not exist", realPath.c_str());
     return nullptr;
   }
 
   if (!ifs.is_open()) {
-    //MS_LOG(ERROR)("file: %s open failed", realPath.c_str());
+    // MS_LOG(ERROR)("file: %s open failed", realPath.c_str());
     return nullptr;
   }
 
@@ -45,7 +45,7 @@ char *ReadFile(const char *file, size_t *size) {
   *size = ifs.tellg();
   std::unique_ptr<char> buf(new (std::nothrow) char[*size]);
   if (buf == nullptr) {
-    //MS_LOG(ERRO5R)("malloc buf failed, file:%s", realPath.c_str());
+    // MS_LOG(ERRO5R)("malloc buf failed, file:%s", realPath.c_str());
     ifs.close();
     return nullptr;
   }
@@ -69,7 +69,7 @@ std::string RealPath(const char *path) {
   MS_LOG(INFO) << "=====string lens: ====" << strlen(path);
   std::shared_ptr<char> resolvedPath(new (std::nothrow) char[PATH_MAX]{0});
   if (resolvedPath == nullptr) {
-    MS_LOG(ERROR)<< "new resolvedPath failed";
+    MS_LOG(ERROR) << "new resolvedPath failed";
     return "";
   }
   MS_LOG(INFO) << "=====real path : " << std::string(path);
@@ -84,7 +84,7 @@ std::string RealPath(const char *path) {
   return res;
 }
 
-int WriteToBin(const std::string& file_path, void *data, size_t size) {
+int WriteToBin(const std::string &file_path, void *data, size_t size) {
   std::ofstream out_file;
 
   out_file.open(file_path.c_str(), std::ios::binary);
@@ -100,28 +100,32 @@ int WriteToBin(const std::string& file_path, void *data, size_t size) {
   return 0;
 }
 
+int CompareOutputData(float *output_data, float *correct_data, int data_size) {
+  float error = 0;
+  for (size_t i = 0; i < data_size; i++) {
+    float abs = fabs(output_data[i] - correct_data[i]);
+    if (abs > 0.00001) {
+      error += abs;
+    }
+  }
+  error /= data_size;
+  if (error > 0.0001) {
+    printf("has accuracy error!\n");
+    printf("%f\n", error);
+    return 1;
+  }
+  return 0;
+}
+
 void CompareOutput(float *output_data, std::string file_path) {
   size_t output_size;
   auto ground_truth = reinterpret_cast<float *>(mindspore::lite::ReadFile(file_path.c_str(), &output_size));
   size_t output_num = output_size / sizeof(float);
   printf("output num : %zu\n", output_num);
-
-  float error = 0;
-  for (size_t i = 0; i < output_num; i++) {
-    float abs = fabs(output_data[i] - ground_truth[i]);
-    if (abs > 0.00001) {
-      error += abs;
-    }
-  }
-  error /= output_num;
-  if (error < 0.0001) {
-    printf("Congratulations!! Output is equal to ground truth !\n");
-  } else {
-    printf("has accuracy error!\n");
-    printf("%f\n", error);
-  }
+  CompareOutputData(output_data, ground_truth, output_num);
 }
-//std::string GetAndroidPackageName() {
+
+// std::string GetAndroidPackageName() {
 //  static std::string packageName;
 //
 //  if (!packageName.empty()) {
@@ -153,7 +157,7 @@ void CompareOutput(float *output_data, std::string file_path) {
 //  return packageName;
 //}
 
-//std::string GetAndroidPackagePath() {
+// std::string GetAndroidPackagePath() {
 //  std::string packageName = GetAndroidPackageName();
 //  if (packageName.empty()) {
 //    return "./";
@@ -161,5 +165,5 @@ void CompareOutput(float *output_data, std::string file_path) {
 //  return "/data/data/" + packageName + '/';
 //}
 
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

@@ -24,4 +24,12 @@ struct OpParameter {
   int type;
 };
 
+enum ActivationTypeEnum {
+  ACTIVATION_NONE = 0,
+  ACTIVATION_RELU = 1,
+  ACTIVATION_RELU1 = 2,
+  ACTIVATION_RELU6 = 3,
+  ACTIVATION_ELU = 4
+};
+
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OP_BASE_H
