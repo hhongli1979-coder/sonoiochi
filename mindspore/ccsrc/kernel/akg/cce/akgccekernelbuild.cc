@@ -39,7 +39,7 @@ bool AkgCceKernelParallelBuild(const std::vector<AnfNodePtr>& anf_nodes) {
       auto func_graph = AnfAlgo::GetCNodeFuncGraphPtr(cnode);
       auto mng = func_graph->manager();
       if (mng == nullptr) {
-        mng = Manage(func_graph, false);
+        mng = Manage(func_graph, true);
         func_graph->set_manager(mng);
       }
       MS_EXCEPTION_IF_NULL(func_graph);
