@@ -15,6 +15,7 @@
 
 """Define the grad rules of neural network related operations."""
 from mindspore.common import dtype as mstype
+from mindspore.ops.operations import rgrad_ops as RG
 from .. import functional as F
 from .. import operations as P
 from ..operations import _grad_ops as G
@@ -22,7 +23,7 @@ from ..operations import _inner_ops as inner
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from .grad_base import bprop_getters
 from ... import context
-from mindspore.ops.operations import rgrad_ops as RG
+
 
 
 @bprop_getters.register(P.BiasAdd)

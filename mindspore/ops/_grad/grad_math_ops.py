@@ -17,15 +17,15 @@
 
 from functools import reduce
 import numpy as np
+from mindspore.ops.operations import rgrad_ops as RG
 from .. import functional as F
 from .. import operations as P
 from ..operations import _grad_ops as G
-from mindspore.nn import composite_ops as CO
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..functional import broadcast_gradient_args, reduced_shape, tuple_div
 from .grad_base import bprop_getters
 from ..primitive import constexpr
-from mindspore.ops.operations import rgrad_ops as RG
+
 
 shape_op = P.Shape()
 reduce_sum = P.ReduceSum()
