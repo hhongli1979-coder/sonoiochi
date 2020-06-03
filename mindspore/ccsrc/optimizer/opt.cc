@@ -101,6 +101,32 @@ inline bool isTraversable(const AnfNodePtr &node) {
   return false;
 }
 
+static inline AnfNodePtr DoTransforms(const OptimizerPtr &optimizer, const AnfNodePtr &node,
+                                      const std::vector<SubstitutionPtr> &list) {
+  FuncGraphManagerPtr manager = optimizer->manager();
+  // traverse each Substitution on this node.
+  for (auto &transform : list) {
+    // select nodes that this transform can be applied.
+    bool is_match = transform->predicate_(node);
+
+    // apply transform on this node
+    if (is_match) {
+      auto result = (*transform)(optimizer, node);
+      if (result != nullptr && result != node) {
+#ifdef ENABLE_PROFILE
+        double t = GetTime();
+#endif
+        (void)manager->Replace(node, result);
+#ifdef ENABLE_PROFILE
+        MsProfile::StatTime("replace." + transform->name_, GetTime() - t);
+#endif
+        return result;
+      }
+    }
+  }
+  return nullptr;
+}
+
 bool SubstitutionList::ApplyTransforms(const OptimizerPtr &optimizer, const AnfNodePtr &root_node,
                                        const std::vector<SubstitutionPtr> &list) const {
 #ifdef ENABLE_PROFILE
@@ -124,30 +150,11 @@ bool SubstitutionList::ApplyTransforms(const OptimizerPtr &optimizer, const AnfN
     }
     node->seen_ = seen;
 
-    bool change = false;
-    // traverse each Substitution on this node.
-    for (auto &transform : list) {
-      // select nodes that this transform can be applied.
-      bool is_match = transform->predicate_(node);
-
-      // apply transform on this node
-      if (is_match) {
-        auto ret = (*transform)(optimizer, node);
-        if (ret != nullptr && ret != node) {
-          change = true;
-          changes = true;
-#ifdef ENABLE_PROFILE
-          double t = GetTime();
-#endif
-          (void)manager->Replace(node, ret);
-#ifdef ENABLE_PROFILE
-          MsProfile::StatTime("replace." + transform->name_, GetTime() - t);
-#endif
-          node = ret;
-          todo.emplace_back(node);
-          break;
-        }
-      }
+    auto result = DoTransforms(optimizer, node, list);
+    if (result != nullptr) {
+      changes = true;
+      node = result;
+      todo.emplace_back(result);
     }
 
     // find success, and add them to todo list
@@ -161,7 +168,7 @@ bool SubstitutionList::ApplyTransforms(const OptimizerPtr &optimizer, const AnfN
     }
 
     auto &node_users = manager->node_users();
-    if (change && node_users.find(node) != node_users.end()) {
+    if (result != nullptr && node_users.find(node) != node_users.end()) {
       for (auto &use : node_users[node]) {
         auto use_node = use.first;
         if (use_node == nullptr) {
