@@ -143,6 +143,9 @@ class MsContext {
   bool check_bprop_flag() const { return check_bprop_flag_; }
   void set_check_bprop_flag(bool check_bprop_flag) { check_bprop_flag_ = check_bprop_flag; }
 
+  bool sparse_grad() const { return sparse_grad_; }
+  void set_sparse_grad(bool sparse_grad) { sparse_grad_ = sparse_grad; }
+
  private:
   MsContext(const std::string &backend_policy, const std::string &target);
   void GetGeOptions(std::map<std::string, std::string> *ge_options) const;
@@ -182,6 +185,7 @@ class MsContext {
   bool profiling_mode_;
   std::string profiling_options_;
   bool check_bprop_flag_;
+  bool sparse_grad_;
 };
 
 }  // namespace mindspore

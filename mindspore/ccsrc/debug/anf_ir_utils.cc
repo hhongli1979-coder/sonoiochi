@@ -190,6 +190,8 @@ std::string AnfExporter::GetMultitypeFuncGraphText(const prim::MultitypeFuncGrap
  * ├── MultitypeGraph
  * ├── HyperMap
  * │   └── HyperMapPy
+ * ├── Map
+ * │   └── MapPy
  * ├── Tail
  * ├── MakeTupleGradient
  * ├── GradOperation
@@ -218,6 +220,18 @@ std::string AnfExporter::GetMetaFuncGraphText(const MetaFuncGraphPtr &meta_func_
     MS_EXCEPTION_IF_NULL(hyper_map);
     if (hyper_map->GetFnLeaf() != nullptr) {
       oss << "{fn_leaf=" << GetMetaFuncGraphText(hyper_map->GetFnLeaf()) << "}";
+    }
+  } else if (meta_func_graph->isa<prim::MapPy>()) {  // this statement must before 'meta_graph->isa<prim::Map>()'
+    prim::MapPyPtr map = meta_func_graph->cast<prim::MapPyPtr>();
+    MS_EXCEPTION_IF_NULL(map);
+    if (map->GetFnLeaf() != nullptr) {
+      oss << "{fn_leaf=" << GetMetaFuncGraphText(map->GetFnLeaf()) << "}";
+    }
+  } else if (meta_func_graph->isa<prim::Map>()) {
+    prim::MapPtr map = meta_func_graph->cast<prim::MapPtr>();
+    MS_EXCEPTION_IF_NULL(map);
+    if (map->GetFnLeaf() != nullptr) {
+      oss << "{fn_leaf=" << GetMetaFuncGraphText(map->GetFnLeaf()) << "}";
     }
   } else if (meta_func_graph->isa<prim::GradOperation>()) {
     prim::GradOperationPtr grad_op = meta_func_graph->cast<prim::GradOperationPtr>();

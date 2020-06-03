@@ -332,6 +332,14 @@ class _Context:
     def check_bprop(self, check_bprop_flag):
         self._context_handle.set_check_bprop_flag(check_bprop_flag)
 
+    @property
+    def sparse_grad(self):
+        return self._context_handle.sparse_grad()
+
+    @sparse_grad.setter
+    def sparse_grad(self, sparse_grad):
+        self._context_handle.set_sparse_grad(sparse_grad)
+
 def check_input_format(x):
     import re
     pattern = r'[1-9][0-9]*(\.)?[0-9]*GB|0\.[0-9]*GB'
@@ -457,7 +465,7 @@ def reset_auto_parallel_context():
                  save_graphs_path=str, save_ms_model=bool, save_ms_model_path=str, enable_dump=bool,
                  save_dump_path=str, enable_reduce_precision=bool, variable_memory_max_size=str,
                  enable_profiling=bool, profiling_options=str, enable_auto_mixed_precision=bool,
-                 check_bprop=bool)
+                 check_bprop=bool, sparse_grad=bool)
 def set_context(**kwargs):
     """
     Sets context for running environment.
@@ -509,6 +517,7 @@ def set_context(**kwargs):
             separated by colons; single operator can choose op_trace, op_trace cannot be combined with
             training_trace and task_trace. Default: "training_trace".
         check_bprop (bool): Whether to check bprop. Default: False.
+        sparse_grad (bool): Whether to use sparse grad in tuple format. Default: False.
 
     Raises:
         ValueError: If input key is not an attribute in context.

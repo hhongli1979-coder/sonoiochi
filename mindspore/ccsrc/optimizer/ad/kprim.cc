@@ -185,8 +185,9 @@ void KPrim::CheckBprop(const FuncGraphPtr &bprop_fg, const string &prim_to_check
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   bool check_bprop_flag = context->check_bprop_flag();
-  // Skip checking if check_bprop not set
-  if (!check_bprop_flag) {
+  bool sparse_grad = context->sparse_grad();
+  // Skip checking if check_bprop not set or sparse_grad set
+  if (!check_bprop_flag || sparse_grad) {
     return;
   }
 
