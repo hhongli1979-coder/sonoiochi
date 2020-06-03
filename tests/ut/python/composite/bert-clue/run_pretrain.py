@@ -57,7 +57,6 @@ class LossCallBack(Callback):
 
 def run_pretrain():
     """pre-train bert_clue"""
-    device_id = int(os.getenv('DEVICE_ID', 0))
     parser = argparse.ArgumentParser(description='bert pre_training')
     parser.add_argument("--distribute", type=str, default="false", help="Run distribute, default is false.")
     parser.add_argument("--epoch_size", type=int, default="1", help="Epoch size, default is 1.")

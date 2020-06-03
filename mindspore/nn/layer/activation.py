@@ -20,8 +20,9 @@ from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer
 from mindspore.common.tensor import Tensor
 from mindspore._extends import cell_attr_register
-from ..cell import Cell
 from mindspore.ops.operations import rops as RO
+from ..cell import Cell
+
 
 __all__ = ['Softmax',
            'LogSoftmax',

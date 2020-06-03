@@ -26,9 +26,9 @@ from mindspore._extends import cell_attr_register
 from mindspore.communication.management import get_group_size, get_rank
 from mindspore.communication import management
 from mindspore._checkparam import check_int_positive
-from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
-from ..cell import Cell, Composite
 from mindspore.ops.operations import rops as RO
+from ..cell import Cell
+
 
 
 __all__ = ['BatchNorm1d', 'BatchNorm2d', 'LayerNorm', 'GroupNorm', 'GlobalBatchNorm']
