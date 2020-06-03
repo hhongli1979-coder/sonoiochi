@@ -16,7 +16,8 @@
 #include "common/common.h"
 #include "common/cvop_common.h"
 #include "dataset/kernels/image/random_crop_op.h"
-#include "utils/log_adapter.h"
+//FIXME
+#include "ccsrc/utils/log_adapter.h"
 
 using namespace mindspore::dataset;
 using mindspore::MsLogLevel::INFO;

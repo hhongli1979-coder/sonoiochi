@@ -18,7 +18,9 @@
 #include <memory>
 #include <string>
 #include "common/common.h"
-#include "common/utils.h"
+//FIXME
+#include "ccsrc/common/utils.h"
+//#include "common/utils.h"
 #include "dataset/core/client.h"
 #include "dataset/core/global_context.h"
 #include "dataset/engine/datasetops/source/image_folder_op.h"

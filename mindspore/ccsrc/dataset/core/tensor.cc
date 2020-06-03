@@ -23,15 +23,19 @@
 #include <vector>
 #include <utility>
 #include <functional>
+#include "dataset/util/de_error.h"
 
-#include "common/utils.h"
+// FIXME
+#include "ccsrc/common/utils.h"
 #include "dataset/core/constants.h"
 #include "dataset/core/cv_tensor.h"
 #include "dataset/core/global_context.h"
+#ifndef ENABLE_ANDROID
 #include "dataset/core/pybind_support.h"
+namespace py = pybind11;
+#endif
 #include "dataset/core/tensor_shape.h"
 
-namespace py = pybind11;
 namespace mindspore {
 namespace dataset {
 // Helper macros for printing tensor elements
@@ -223,6 +227,7 @@ Status Tensor::CreateTensor(std::shared_ptr<Tensor> *ptr, TensorImpl tensor_impl
   return Status::OK();  // returns base-class shared_ptr
 }
 
+#ifndef ENABLE_ANDROID
 Status Tensor::CreateTensorFromNumpyString(std::shared_ptr<Tensor> *ptr, py::array arr) {
   std::vector<dsize_t> shape;
   for (dsize_t i = 0; i < arr.ndim(); i++) {
@@ -297,6 +302,7 @@ Status Tensor::CreateTensor(std::shared_ptr<Tensor> *ptr, py::array arr) {
 
   return Status::OK();  // returns base-class shared_ptr
 }
+#endif
 
 Status Tensor::CreateTensor(std::shared_ptr<Tensor> *ptr, const std::vector<std::string> &strings,
                             const TensorShape &shape) {
@@ -689,6 +695,7 @@ std::vector<dsize_t> Tensor::Strides() {
   return strides;
 }
 
+#ifndef ENABLE_ANDROID
 Status Tensor::GetBufferInfo(Tensor &t, py::buffer_info *out) {
   CHECK_FAIL_RETURN_UNEXPECTED(t.type().IsNumeric(), "Cannot use GetBufferInfo on tensor of strings.");
 
@@ -704,6 +711,7 @@ Status Tensor::GetBufferInfo(Tensor &t, py::buffer_info *out) {
                          t.Strides());
   return Status::OK();
 }
+#endif
 
 template <typename T>
 Status Tensor::GetItemAt(T *o, const std::vector<dsize_t> &index) const {
@@ -743,6 +751,8 @@ Status Tensor::GetItemAt(std::string_view *o, const std::vector<dsize_t> &index)
   o->swap(sv);
   return Status::OK();
 }
+
+#ifndef ENABLE_ANDROID
 // return data as numpy, should return status
 Status Tensor::GetDataAsNumpy(py::array *data) {
   RETURN_UNEXPECTED_IF_NULL(data_);
@@ -806,6 +816,7 @@ Status Tensor::GetDataAsNumpyStrings(py::array *data) {
   data_allocator_->deallocate(reinterpret_cast<uchar *>(tmp_data));
   return Status::OK();
 }
+#endif
 
 void Tensor::Squeeze() { shape_ = shape_.Squeeze(); }
 

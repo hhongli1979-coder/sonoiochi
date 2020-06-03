@@ -20,7 +20,12 @@
 #include <stdexcept>
 #include <utility>
 #include <opencv2/imgcodecs.hpp>
+// FIXME
+#ifndef ENABLE_ANDROID
 #include "common/utils.h"
+#else
+#include "ccsrc/common/utils.h"
+#endif
 #include "dataset/core/constants.h"
 #include "dataset/core/cv_tensor.h"
 #include "dataset/core/tensor.h"
@@ -716,10 +721,7 @@ Status Pad(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output
     }
     std::shared_ptr<CVTensor> output_cv = std::make_shared<CVTensor>(out_image);
     RETURN_UNEXPECTED_IF_NULL(output_cv);
-    // pad the dimension if shape information is only 2 dimensional, this is grayscale
-    if (input_cv->Rank() == 3 && input_cv->shape()[2] == 1 && output_cv->Rank() == 2) output_cv->ExpandDim(2);
     *output = std::static_pointer_cast<Tensor>(output_cv);
-
     return Status::OK();
   } catch (const cv::Exception &e) {
     RETURN_STATUS_UNEXPECTED("Unexpected error in pad");

@@ -17,7 +17,7 @@
 #include "common/common.h"
 #include "gtest/gtest.h"
 #include "dataset/util/de_error.h"
-#include "utils/log_adapter.h"
+#include "ccsrc/utils/log_adapter.h"
 #include <cstdio>
 
 using namespace mindspore::dataset;
@@ -27,11 +27,17 @@ class MindDataTestPath : public UT::Common {
     MindDataTestPath() {}
 };
 
+#ifndef ENABLE_ANDROID
+const std::string ROOT_DIR = "/";
+#else
+const std::string ROOT_DIR = "/sdcard";
+#endif
+
 TEST_F(MindDataTestPath, Test1) {
-  Path f("/tmp");
+  Path f(ROOT_DIR + "/tmp");
   ASSERT_TRUE(f.Exists());
   ASSERT_TRUE(f.IsDirectory());
-  ASSERT_EQ(f.ParentPath(), "/");
+  ASSERT_EQ(f.ParentPath(), ROOT_DIR);
   // Print out the first few items in the directory
   auto dir_it = Path::DirIterator::OpenDirectory(&f);
   ASSERT_NE(dir_it.get(), nullptr);
@@ -51,70 +57,72 @@ TEST_F(MindDataTestPath, Test1) {
 }
 
 TEST_F(MindDataTestPath, Test2) {
-  Path p("/tmp");
+  Path p(ROOT_DIR + "/tmp");
   Path p2(p);
   ASSERT_TRUE(p2.Exists());
   ASSERT_TRUE(p2.IsDirectory());
-  ASSERT_EQ(p2.ParentPath(), "/");
+  ASSERT_EQ(p2.ParentPath(), ROOT_DIR);
 
   p2 = p;
   ASSERT_TRUE(p2.Exists());
   ASSERT_TRUE(p2.IsDirectory());
-  ASSERT_EQ(p2.ParentPath(), "/");
+  ASSERT_EQ(p2.ParentPath(), ROOT_DIR);
 
   Path p3("");
   p3 = std::move(p2);
   ASSERT_TRUE(p3.Exists());
   ASSERT_TRUE(p3.IsDirectory());
-  ASSERT_EQ(p3.ParentPath(), "/");
+  ASSERT_EQ(p3.ParentPath(), ROOT_DIR);
 
   Path p4(std::move(p3));
   ASSERT_TRUE(p4.Exists());
   ASSERT_TRUE(p4.IsDirectory());
-  ASSERT_EQ(p4.ParentPath(), "/");
+  ASSERT_EQ(p4.ParentPath(), ROOT_DIR);
 
-  Path p5("/");
-  std::string s = "tmp";
-  ASSERT_TRUE((p5 + "tmp").Exists());
-  ASSERT_TRUE((p5 + "tmp").IsDirectory());
-  ASSERT_EQ((p5 + "tmp").ParentPath(), "/");
+  Path p5(ROOT_DIR);
+  std::string s = "/tmp";
+  ASSERT_TRUE((p5 + "/tmp").Exists());
+  ASSERT_TRUE((p5 + "/tmp").IsDirectory());
+  ASSERT_EQ((p5 + "/tmp").ParentPath(), ROOT_DIR);
 
   ASSERT_TRUE((p5 / "tmp").Exists());
   ASSERT_TRUE((p5 / "tmp").IsDirectory());
-  ASSERT_EQ((p5 / "tmp").ParentPath(), "/");
+  ASSERT_EQ((p5 / "tmp").ParentPath(), ROOT_DIR);
 
   ASSERT_TRUE((p5 + s).Exists());
   ASSERT_TRUE((p5 + s).IsDirectory());
-  ASSERT_EQ((p5 + s).ParentPath(), "/");
+  ASSERT_EQ((p5 + s).ParentPath(), ROOT_DIR);
 
   ASSERT_TRUE((p5 / s).Exists());
   ASSERT_TRUE((p5 / s).IsDirectory());
-  ASSERT_EQ((p5 / s).ParentPath(), "/");
+  ASSERT_EQ((p5 / s).ParentPath(), ROOT_DIR + "/");
 
-  Path p6("tmp");
+  Path p6("/tmp");
   ASSERT_TRUE((p5 + p6).Exists());
   ASSERT_TRUE((p5 + p6).IsDirectory());
-  ASSERT_EQ((p5 + p6).ParentPath(), "/");
+  ASSERT_EQ((p5 + p6).ParentPath(), ROOT_DIR);
   ASSERT_TRUE((p5 / p6).Exists());
   ASSERT_TRUE((p5 / p6).IsDirectory());
-  ASSERT_EQ((p5 / p6).ParentPath(), "/");
+  ASSERT_EQ((p5 / p6).ParentPath(), ROOT_DIR + "/");
   p5 += p6;
   ASSERT_TRUE(p5.Exists());
   ASSERT_TRUE(p5.IsDirectory());
-  ASSERT_EQ(p5.ParentPath(), "/");
+  ASSERT_EQ(p5.ParentPath(), ROOT_DIR);
 
-  Path p7("/");
+  Path p7(ROOT_DIR);
   Path p8(p7);
   p7 += s;
-  p8 += "tmp";
+  p8 += "/tmp";
   ASSERT_TRUE(p7.Exists());
   ASSERT_TRUE(p7.IsDirectory());
-  ASSERT_EQ(p7.ParentPath(), "/");
+  ASSERT_EQ(p7.ParentPath(), ROOT_DIR);
   ASSERT_TRUE(p8.Exists());
   ASSERT_TRUE(p8.IsDirectory());
-  ASSERT_EQ(p8.ParentPath(), "/");
+  ASSERT_EQ(p8.ParentPath(), ROOT_DIR);
 
-  Path p9("/tmp/test_path");
+#ifndef ENABLE_ANDROID
+  Path p9(ROOT_DIR + "/tmp/test_path");
   ASSERT_TRUE(p9.CreateDirectories().IsOk());
-  ASSERT_EQ(remove("/tmp/test_path"), 0);
+  ASSERT_EQ(remove(ROOT_DIR + "/tmp/test_path"), 0);
+#endif
 }

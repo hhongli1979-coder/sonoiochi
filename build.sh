@@ -343,7 +343,16 @@ build_predict()
     git submodule update --init --recursive third_party/googletest
     git submodule update --init --recursive third_party/protobuf
 
-    rm -rf "${BASEPATH}/predict/build"
+    if [[ "$PREDICT_PLATFORM" == "arm64" ]]; then
+      git submodule update --init --recursive third_party/eigen
+      git submodule update --init --recursive third_party/json
+      git submodule update --init --recursive third_party/opencv
+      git submodule update --init --recursive third_party/libjpeg-turbo
+    fi
+
+    if [[ "X$INC_BUILD" = "Xoff" ]]; then
+      rm -rf "${BASEPATH}/predict/build"
+    fi
     mkdir -pv "${BASEPATH}/predict/build"
     rm -rf "${BASEPATH}/predict/output"
     mkdir -pv "${BASEPATH}/predict/output"
@@ -359,7 +368,7 @@ build_predict()
 
     #build flatbuf
     cd "${BASEPATH}/third_party/flatbuffers"
-    rm -rf build && mkdir -p build && cd build && cmake .. && make -j$THREAD_NUM
+    mkdir -p build && cd build && cmake .. && make -j$THREAD_NUM
     FLATC="${BASEPATH}"/third_party/flatbuffers/build/flatc
     cd "${BASEPATH}"/predict/schema && mkdir -p "${BASEPATH}"/predict/schema/inner
     find . -name "*.fbs" -print0 | xargs -0 "${FLATC}" -c -b
@@ -425,12 +434,29 @@ build_predict()
        export PYTHONPATH=${PYTHONPATH_OLD}
     fi
 
+    CMAKE_ARGS="-DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK}/build/cmake/android.toolchain.cmake" \
+            -DANDROID_NATIVE_API_LEVEL=android-19 -DANDROID_NDK="${ANDROID_NDK}" \
+            -DANDROID_TOOLCHAIN_NAME="aarch64-linux-android-clang" -DANDROID_STL="c++_static" \
+            -DANDROID_ABI="arm64-v8a" -DENABLE_PREDICT_ARM64=ON -DANDROID_ALLOW_UNDEFINED_SYMBOLS=TRUE"
+
+    if [[ "$PREDICT_PLATFORM" == "arm64" ]]; then
+      echo "buiding libjpeg-turbo..."
+      cd "${BASEPATH}/third_party/libjpeg-turbo"
+      mkdir -p build && cd build && cmake ${CMAKE_ARGS} -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_INSTALL_PREFIX="${BASEPATH}/third_party/libjpeg-turbo" .. && make -j$THREAD_NUM && make install
+
+      echo "buiding json..."
+      cd "${BASEPATH}/third_party/json"
+      mkdir -p build && cd build && cmake ${CMAKE_ARGS} .. && make -j$THREAD_NUM
+      
+      echo "buiding opencv..."
+      cd "${BASEPATH}/third_party/opencv"
+      mkdir -p build && cd build && cmake ${CMAKE_ARGS} -DBUILD_ANDROID_PROJECTS=OFF -DBUILD_ZLIB=ON .. && make -j$THREAD_NUM
+    fi
+
     cd "${BASEPATH}/predict/build"
     if [[ "$PREDICT_PLATFORM" == "arm64" ]]; then
-      cmake -DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK}/build/cmake/android.toolchain.cmake" \
-            -DANDROID_NATIVE_API_LEVEL=android-19 -DANDROID_NDK="${ANDROID_NDK}" \
-            -DANDROID_TOOLCHAIN_NAME="aarch64-linux-android-clang" -DANDROID_STL="c++_shared" \
-            -DANDROID_ABI="arm64-v8a" -DENABLE_PREDICT_ARM64=ON -DANDROID_ALLOW_UNDEFINED_SYMBOLS=TRUE ..
+      cmake ${CMAKE_ARGS}  ..
     elif [[ "$PREDICT_PLATFORM" == "x86_64" ]]; then
       cmake ..
     fi
@@ -438,6 +464,7 @@ build_predict()
     make ${VERBOSE} -j$THREAD_NUM
     if [[ "$PREDICT_PLATFORM" == "x86_64" ]]; then
       cd "${BASEPATH}/predict/build/test" && ./run_tests.sh
+      cd "${BASEPATH}/predict/build/dataset-test"
     fi
 
     # copy securec include files

@@ -14,10 +14,12 @@
  * limitations under the License.
  */
 #include "dataset/core/data_type.h"
+#ifndef ENABLE_ANDROID
+#include "dataset/core/pybind_support.h"
+#endif
 
 #include "utils/log_adapter.h"
 
-#include "dataset/core/pybind_support.h"
 #include "dataset/util/de_error.h"
 
 namespace mindspore {
@@ -30,12 +32,14 @@ uint8_t DataType::SizeInBytes() const {
     return 0;
 }
 
+#ifndef ENABLE_ANDROID
 py::dtype DataType::AsNumpyType() const {
   if (type_ < DataType::NUM_OF_TYPES)
     return py::dtype(kTypeInfo[type_].pybindType_);
   else
     return py::dtype("unknown");
 }
+#endif
 
 uint8_t DataType::AsCVType() const {
   uint8_t res = kCVInvalidType;
@@ -113,6 +117,8 @@ std::string DataType::ToString() const {
     return "unknown";
 }
 
+#ifndef ENABLE_ANDROID
+
 DataType DataType::FromNpArray(const py::array &arr) {
   if (py::isinstance<py::array_t<bool>>(arr)) {
     return DataType(DataType::DE_BOOL);
@@ -157,6 +163,7 @@ std::string DataType::GetPybindFormat() const {
   }
   return res;
 }
+#endif
 
 }  // namespace dataset
 }  // namespace mindspore

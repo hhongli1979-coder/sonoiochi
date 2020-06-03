@@ -17,7 +17,8 @@
 #include "common/cvop_common.h"
 #include "dataset/kernels/image/center_crop_op.h"
 #include "dataset/core/cv_tensor.h"
-#include "utils/log_adapter.h"
+//FIXME
+#include "ccsrc/utils/log_adapter.h"
 
 using namespace mindspore::dataset;
 using mindspore::MsLogLevel::INFO;

@@ -26,9 +26,13 @@
 #include "./securec.h"
 #ifdef USE_GLOG
 #include "glog/logging.h"
+#elif ENABLE_X86
+#elif ENABLE_ANDROID
+#include <android/log.h>
 #else
 #include "toolchain/slog.h"
 #endif
+
 // NOTICE: when relative path of 'log_adapter.h' changed, macro 'LOG_HDR_FILE_REL_PATH' must be changed
 #define LOG_HDR_FILE_REL_PATH "mindspore/ccsrc/utils/log_adapter.h"
 
@@ -131,6 +135,10 @@ extern int g_ms_submodule_log_levels[] __attribute__((dllexport));
 extern int g_ms_submodule_log_levels[] __attribute__((visibility("default")));
 #endif
 
+#ifdef ENABLE_ANDROID
+extern bool enable_android_log_cat __attribute__((visibility("default")));
+#endif
+
 class LogWriter {
  public:
   LogWriter(const LocationInfo &location, MsLogLevel log_level, SubModuleId submodule,
@@ -155,6 +163,7 @@ class LogWriter {
                           ? void(0)                                                                                 \
                           : mindspore::LogWriter(mindspore::LocationInfo(FILE_NAME, __LINE__, __FUNCTION__), level, \
                                                  SUBMODULE_ID, excp_type) < mindspore::LogStream()
+
 #define MSLOG_THROW(excp_type)                                                                                         \
   mindspore::LogWriter(mindspore::LocationInfo(FILE_NAME, __LINE__, __FUNCTION__), mindspore::EXCEPTION, SUBMODULE_ID, \
                        excp_type) ^                                                                                    \
@@ -162,6 +171,7 @@ class LogWriter {
 
 #define IS_OUTPUT_ON(level) (level) >= mindspore::g_ms_submodule_log_levels[SUBMODULE_ID]
 
+#undef MS_LOG
 #define MS_LOG(level) MS_LOG_##level
 
 #define MS_LOG_DEBUG MSLOG_IF(mindspore::DEBUG, IS_OUTPUT_ON(mindspore::DEBUG), mindspore::NoExceptionType)
@@ -183,6 +193,7 @@ class LogWriter {
 #ifdef DEBUG
 #include <cassert>
 #define MS_ASSERT(f) assert(f)
+#elif ENABLE_ANDROID
 #else
 #define MS_ASSERT(f) ((void)0)
 #endif

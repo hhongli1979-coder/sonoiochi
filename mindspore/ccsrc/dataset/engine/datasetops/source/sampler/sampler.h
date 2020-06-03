@@ -74,8 +74,11 @@ class Sampler {
   // @return - The error code return
   virtual Status GetNextSample(std::unique_ptr<DataBuffer> *out_buffer) = 0;
 
+  // This function only called by python layer. Not needed by Android.
+  #ifndef ENABLE_ANDROID
   // return all ids in one epoch as a numpy array, then call reset
   Status GetAllIdsThenReset(py::array *data);
+  #endif
 
   // for next epoch of sampleIds
   // @return - The error code return

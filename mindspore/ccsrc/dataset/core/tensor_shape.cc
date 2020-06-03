@@ -62,6 +62,7 @@ void TensorShape::Print(std::ostream &out) const {
   }
 }
 
+#ifndef ENABLE_ANDROID
 TensorShape::TensorShape(const std::initializer_list<dsize_t> &list)
     : raw_shape_(*GlobalContext::Instance()->int_allocator()), strides_(*GlobalContext::Instance()->int_allocator()) {
   AddListToShape(list);
@@ -102,6 +103,31 @@ TensorShape::TensorShape(cv::MatSize cv_size, uint32_t type)
   }
   known_ = true;
 }
+#else
+TensorShape::TensorShape(const std::initializer_list<dsize_t> &list) {
+  AddListToShape(list);
+}
+
+TensorShape::TensorShape(const std::vector<dsize_t> &list) {
+  AddListToShape(list);
+}
+
+TensorShape::TensorShape(const TensorShape &shape) {
+  AddListToShape(shape.AsVector());
+  known_ = shape.known_;  // override with the input shape in case of unknown-rank tensor shape.
+}
+
+TensorShape::TensorShape(cv::MatSize cv_size, uint32_t type) {
+  for (int i = 0; i < cv_size.dims(); i++) {
+    raw_shape_.push_back(cv_size[i]);
+  }
+  auto channels = static_cast<uint8_t>(1 + (type >> static_cast<uint8_t>(CV_CN_SHIFT)));
+  if (channels != 1) {
+    raw_shape_.push_back(channels);
+  }
+  known_ = true;
+}
+#endif
 
 TensorShape TensorShape::CreateUnknownRankShape() {
   TensorShape s({});
@@ -198,6 +224,7 @@ TensorShape TensorShape::AppendDim(dsize_t dim) const {
   return TensorShape(vec);
 }
 
+#ifndef ENABLE_ANDROID
 py::list TensorShape::AsPyList() {
   py::list list;
   for (auto i : raw_shape_) {
@@ -205,6 +232,7 @@ py::list TensorShape::AsPyList() {
   }
   return list;
 }
+#endif
 
 TensorShape TensorShape::Squeeze() const {
   std::vector<dsize_t> new_shape;

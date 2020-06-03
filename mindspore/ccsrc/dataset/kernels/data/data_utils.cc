@@ -23,6 +23,7 @@
 
 #include "dataset/core/constants.h"
 #include "dataset/core/data_type.h"
+#ifndef ENABLE_ANDROID
 #include "dataset/core/pybind_support.h"
 #include "dataset/core/tensor.h"
 #include "dataset/core/tensor_shape.h"

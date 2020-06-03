@@ -24,13 +24,16 @@
 
 #include <opencv2/core/mat.hpp>
 
+#ifndef ENABLE_ANDROID
 #include "pybind11/pybind11.h"
+namespace py = pybind11;
+#endif
 
 #include "dataset/core/constants.h"
 #include "dataset/core/global_context.h"
 #include "dataset/util/allocator.h"
 
-namespace py = pybind11;
+
 namespace mindspore {
 namespace dataset {
 // Class that represents a shape of a Tensor. A shape can be:
@@ -65,9 +68,11 @@ class TensorShape {
   // @param shape
   TensorShape(const TensorShape &shape);
 
+#ifndef ENABLE_ANDROID
   // construct a TensorShape via a python list
   // @param py::list l - a list object from python
   explicit TensorShape(py::list l);
+#endif
 
   ~TensorShape() = default;
 
@@ -149,7 +154,9 @@ class TensorShape {
     return out;
   }
 
+#ifndef ENABLE_ANDROID
   py::list AsPyList();
+#endif
 
   // Checks if the given index is a valid index for this tensor.
   // For example: Tensor<3,4> Index<1,1> is valid. But Index<4,1> or <1> are not.
@@ -169,10 +176,18 @@ class TensorShape {
  private:
   // True if known and valid shape, false otherwise
   bool known_;
+#ifndef ENABLE_ANDROID
   // Vector to keep the dims of the shape.
   std::vector<dsize_t, IntAlloc> raw_shape_;
   // Vector to keep the strides of the shape. The size is rank+1
   std::vector<dsize_t, IntAlloc> strides_;
+#else
+  // On android, we use default std allocator.
+  // Vector to keep the dims of the shape.
+  std::vector<dsize_t> raw_shape_;
+  // Vector to keep the strides of the shape. The size is rank+1
+  std::vector<dsize_t> strides_;
+#endif
 
   // Internal utility function to iterate over a list, check if the dim is valid and then insert it into the shape.
   // @tparam T list

@@ -18,13 +18,15 @@
 #include <string>
 #include "dataset/core/client.h"
 #include "common/common.h"
-#include "common/utils.h"
+#include "ccsrc/common/utils.h"
 #include "gtest/gtest.h"
 #include "dataset/core/global_context.h"
 #include "dataset/util/de_error.h"
-#include "utils/log_adapter.h"
+#include "ccsrc/utils/log_adapter.h"
 #include "securec.h"
 #include "dataset/util/status.h"
+#include "dataset/engine/datasetops/batch_op.h"
+
 
 namespace common = mindspore::common;
 namespace de = mindspore::dataset;
@@ -54,6 +56,7 @@ std::shared_ptr<de::RepeatOp> Repeat(int repeat_cnt = 1) {
   return op;
 }
 
+#ifndef ENABLE_ANDROID
 std::shared_ptr<de::TFReaderOp> TFReader(std::string schema, int rows_per_buf = 2, int num_works = 8) {
   std::shared_ptr<de::TFReaderOp> so;
   de::TFReaderOp::Builder builder;
@@ -61,6 +64,7 @@ std::shared_ptr<de::TFReaderOp> TFReader(std::string schema, int rows_per_buf = 
   Status rc = builder.Build(&so);
   return so;
 }
+#endif
 
 std::shared_ptr<de::ExecutionTree> Build(std::vector<std::shared_ptr<de::DatasetOp>> ops) {
   std::shared_ptr<de::ExecutionTree> tree = std::make_shared<de::ExecutionTree>();
@@ -76,6 +80,7 @@ std::shared_ptr<de::ExecutionTree> Build(std::vector<std::shared_ptr<de::Dataset
   return tree;
 }
 
+#ifndef ENABLE_ANDROID
 TEST_F(MindDataTestBatchOp, TestSimpleBatch) {
   std::string schema_file = datasets_root_path_ + "/testBatchDataset/test.data";
   bool success = false;
@@ -371,3 +376,4 @@ TEST_F(MindDataTestBatchOp, TestSimpleBatchPadding) {
     EXPECT_TRUE(rc.IsOk());
   }
 }
+#endif

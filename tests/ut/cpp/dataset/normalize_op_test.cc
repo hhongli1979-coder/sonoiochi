@@ -17,7 +17,8 @@
 #include "common/cvop_common.h"
 #include "dataset/kernels/image/normalize_op.h"
 #include "dataset/core/cv_tensor.h"
-#include "utils/log_adapter.h"
+//FIXME
+#include "ccsrc/utils/log_adapter.h"
 #include <opencv2/opencv.hpp>
 
 using namespace mindspore::dataset;

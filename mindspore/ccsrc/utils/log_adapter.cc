@@ -18,8 +18,10 @@
 
 #include <unistd.h>
 #include <map>
+#ifndef ENABLE_ANDROID
 #include "pybind11/pybind11.h"
 #include "debug/trace.h"
+#endif
 
 // namespace to support utils module definition
 namespace mindspore {
@@ -103,7 +105,7 @@ static int GetGlogLevel(MsLogLevel level) {
       return google::GLOG_ERROR;
   }
 }
-#else
+#elif !defined(ENABLE_ANDROID)
 
 #undef Dlog
 #define Dlog(module_id, level, format, ...)                   \
@@ -125,6 +127,37 @@ static int GetSlogLevel(MsLogLevel level) {
       return DLOG_ERROR;
   }
 }
+#elif ENABLE_X86 || ENABLE_ANDROID
+static const char *const GetLogLevel(MsLogLevel level) {
+#define _TO_STRING(x) #x
+  static const char *const level_names[] = {
+    _TO_STRING(DEBUG),
+    _TO_STRING(INFO),
+    _TO_STRING(WARNING),
+    _TO_STRING(ERROR),
+  };
+#undef _TO_STRING
+  if (level > ERROR) {
+    level = ERROR;
+  }
+  return level_names[level];
+}
+#ifndef ENABLE_X86
+// convert MsLogLevel to corresponding android log level
+static int GetAndroidLogLevel(MsLogLevel level) {
+  switch (level) {
+    case DEBUG:
+      return ANDROID_LOG_DEBUG;
+    case INFO:
+      return ANDROID_LOG_INFO;
+    case WARNING:
+      return ANDROID_LOG_WARN;
+    case ERROR:
+    default:
+      return ANDROID_LOG_ERROR;
+  }
+}
+#endif
 #endif
 
 static std::string ExceptionTypeToString(ExceptionType type) {
@@ -183,12 +216,21 @@ static const char *GetSubModuleName(SubModuleId module_id) {
 }
 
 void LogWriter::OutputLog(const std::ostringstream &msg) const {
+    auto submodule_name = GetSubModuleName(submodule_);
 #ifdef USE_GLOG
-  auto submodule_name = GetSubModuleName(submodule_);
   google::LogMessage("", 0, GetGlogLevel(log_level_)).stream()
     << "[" << GetLogLevel(log_level_) << "] " << submodule_name << "(" << getpid() << "," << GetProcName()
     << "):" << GetTime() << " "
     << "[" << location_.file_ << ":" << location_.line_ << "] " << location_.func_ << "] " << msg.str() << std::endl;
+#elif ENABLE_X86
+  printf("[%s] [%s] [%s:%d] %s] %s\r\n", GetLogLevel(log_level_), submodule_name, location_.file_, location_.line_, location_.func_, msg.str().c_str());
+#elif ENABLE_ANDROID
+  if (enable_android_log_cat) {
+    __android_log_print(GetAndroidLogLevel(log_level_), submodule_name, "[%s:%d] %s] %s", location_.file_, location_.line_,
+       location_.func_, msg.str().c_str());
+  } else {
+    printf("[%s] [%s] [%s:%d] %s] %s\r\n", GetLogLevel(log_level_), submodule_name, location_.file_, location_.line_, location_.func_, msg.str().c_str()); 
+  }
 #else
   auto str_msg = msg.str();
   auto slog_module_id = (submodule_ == SM_MD ? MD : ME);
@@ -203,6 +245,7 @@ void LogWriter::operator<(const LogStream &stream) const noexcept {
   OutputLog(msg);
 }
 
+#ifndef ENABLE_ANDROID
 void LogWriter::operator^(const LogStream &stream) const {
   std::ostringstream msg;
   msg << stream.sstream_->rdbuf();
@@ -230,6 +273,7 @@ void LogWriter::operator^(const LogStream &stream) const {
   }
   pybind11::pybind11_fail(oss.str());
 }
+#endif
 
 static std::string GetEnv(const std::string &envvar) {
   const char *value = ::getenv(envvar.c_str());
@@ -240,6 +284,16 @@ static std::string GetEnv(const std::string &envvar) {
 
   return std::string(value);
 }
+
+// set default log level to WARNING for all sub modules
+int g_ms_submodule_log_levels[NUM_SUBMODUES] = {WARNING};
+
+#ifdef ENABLE_X86
+bool enable_android_log_cat = false;
+#elif ENABLE_ANDROID
+// set to use log cat as default in android
+bool enable_android_log_cat = true;
+#endif
 
 enum LogConfigToken {
   INVALID,      // indicate invalid token
@@ -441,8 +495,16 @@ static MsLogLevel GetGlobalLogLevel() {
 #ifdef USE_GLOG
   return static_cast<MsLogLevel>(FLAGS_v);
 #else
+#ifdef ENABLE_ANDROID
+  int log_level = DEBUG;  // set default log level to DEBUG in Android, filter log in logcat
+  if (!enable_android_log_cat) {
+    log_level = WARNING;
+  }
+  auto str_level = GetEnv("MSLOG");
+#else
   int log_level = WARNING;  // set default log level to WARNING
   auto str_level = GetEnv("GLOG_v");
+#endif
   if (str_level.size() == 1) {
     int ch = str_level.c_str()[0];
     ch = ch - '0';  // substract ASCII code of '0', which is 48
@@ -521,6 +583,10 @@ void mindspore_log_init(void) {
   } else if (logtostderr == "0" && mindspore::GetEnv("GLOG_log_dir").empty()) {
     FLAGS_logtostderr = true;
     MS_LOG(WARNING) << "`GLOG_log_dir` is not set, output log to screen.";
+  }
+#elif ENABLE_ANDROID
+  if (!mindspore::GetEnv("MSLOG_with_stdout").empty()) {
+    mindspore::enable_android_log_cat = false;
   }
 #endif
   mindspore::InitSubModulesLogLevel();
