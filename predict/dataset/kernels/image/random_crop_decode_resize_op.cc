@@ -1,0 +1,1 @@
+../../../../mindspore/ccsrc/dataset/kernels/image/random_crop_decode_resize_op.cc

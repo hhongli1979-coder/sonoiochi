@@ -1,0 +1,1 @@
+../../../mindspore/ccsrc/dataset/util/auto_index.h

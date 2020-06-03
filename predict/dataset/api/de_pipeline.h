@@ -1,0 +1,1 @@
+../../../mindspore/ccsrc/dataset/api/de_pipeline.h

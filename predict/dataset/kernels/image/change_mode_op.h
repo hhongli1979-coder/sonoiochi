@@ -1,0 +1,1 @@
+../../../../mindspore/ccsrc/dataset/kernels/image/change_mode_op.h

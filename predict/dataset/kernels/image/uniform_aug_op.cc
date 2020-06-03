@@ -1,0 +1,1 @@
+../../../../mindspore/ccsrc/dataset/kernels/image/uniform_aug_op.cc

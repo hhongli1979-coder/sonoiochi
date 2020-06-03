@@ -1,0 +1,1 @@
+../../../../mindspore/ccsrc/dataset/engine/datasetops/barrier_op.cc

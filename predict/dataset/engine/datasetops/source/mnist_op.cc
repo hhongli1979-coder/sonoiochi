@@ -1,0 +1,1 @@
+../../../../../mindspore/ccsrc/dataset/engine/datasetops/source/mnist_op.cc
