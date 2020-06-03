@@ -442,7 +442,7 @@ class FuncGraphManager : public std::enable_shared_from_this<FuncGraphManager> {
   void KeepRoots(const std::vector<FuncGraphPtr> &roots = {});
   void RemoveRoots();
   void SetParameters(const FuncGraphPtr &fg, const std::vector<AnfNodePtr> &parameters);
-  void MaybeDropFuncGraphs(const FuncGraphSet &func_graphs, bool ignore_users = false);
+  void MaybeDropFuncGraphs(const FuncGraphSet &func_graphs, bool ignore_users = false, const FuncGraphSet &keeps = {});
   bool Replace(const AnfNodePtr &old_node, const AnfNodePtr &new_node);
   void SetEdge(const AnfNodePtr &node, int index, const AnfNodePtr &value);
   void MoveAllCNodeDropGraph(FuncGraphPtr source, FuncGraphPtr target, const ScopePtr &scope);

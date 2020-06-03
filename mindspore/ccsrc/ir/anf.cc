@@ -26,6 +26,11 @@
 #include "ir/func_graph.h"
 #include "ir/primitive.h"
 
+#include "ir/visitor.h"
+#include "pipeline/static_analysis/static_analysis.h"
+#include "operator/ops.h"
+#include "parallel/ops_info/ops_utils.h"
+
 namespace mindspore {
 // namespace to support intermediate representation definition
 CNode::CNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &func_graph)
@@ -108,6 +113,16 @@ bool IsPrimitiveCNode(const AnfNodePtr &node, const PrimitivePtr &value) {
   auto cnode = node->cast<CNodePtr>();
   if (cnode != nullptr) {
     return cnode->IsApply(value);
+  }
+  return false;
+}
+
+bool IsPrimitiveCNode(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto cnode = node->cast<CNodePtr>();
+  if (cnode != nullptr) {
+    const auto &prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+    return prim != nullptr;
   }
   return false;
 }

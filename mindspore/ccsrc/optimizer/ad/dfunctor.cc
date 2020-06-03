@@ -45,10 +45,20 @@ DFunctor::DFunctor(const FuncGraphPtr &primal_graph, const pipeline::ResourceBas
     : primal_graph_(primal_graph), resources_(resources), need_cut_(false), is_top_(false) {
   TraceManager::DebugTrace(std::make_shared<TraceGradFprop>(primal_graph->debug_info()));
   k_graph_ = std::make_shared<FuncGraph>();
+  const std::string postfix = "_Grad";
+  if (primal_graph->has_flag(FUNC_GRAPH_FLAG_COMPOSITE)) {
+    std::string grad_op_name = GetValue<std::string>(primal_graph->get_flag(FUNC_GRAPH_FLAG_COMPOSITE));
+    k_graph_->set_flags(FUNC_GRAPH_FLAG_COMPOSITE, MakeValue(grad_op_name));
+  }
   TraceManager::EndTrace();
 
   TraceManager::DebugTrace(std::make_shared<TraceGradBprop>(primal_graph->debug_info()));
   tape_ = std::make_shared<FuncGraph>();
+  // Add "_Grad" postfix
+  if (primal_graph->has_flag(FUNC_GRAPH_FLAG_COMPOSITE)) {
+    std::string grad_op_name = GetValue<std::string>(primal_graph->get_flag(FUNC_GRAPH_FLAG_COMPOSITE)) + postfix;
+    tape_->set_flags(FUNC_GRAPH_FLAG_COMPOSITE, MakeValue(grad_op_name));
+  }
   TraceManager::EndTrace();
 
   dout_ = tape_->add_parameter();
