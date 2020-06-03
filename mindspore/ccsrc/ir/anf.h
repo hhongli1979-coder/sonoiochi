@@ -107,7 +107,8 @@ class AnfNode : public Base {
         debug_info_(std::make_shared<NodeDebugInfo>()),
         fullname_with_scope_(""),
         hash_(std::hash<const AnfNode *>()),
-        kernel_info_(nullptr) {
+        kernel_info_(nullptr),
+        custom_obj_() {
     scope_ = ScopeManager::GetInstance().GetCurrentScope();
   }
 
@@ -124,6 +125,7 @@ class AnfNode : public Base {
 
   const KernelInfoDevice *kernel_info() const { return kernel_info_.get(); }
   KernelInfoDevice *kernel_info() { return kernel_info_.get(); }
+  const KernelInfoDevicePtr &kernel_info_ptr() { return kernel_info_; }
   void set_kernel_info(const KernelInfoDevicePtr &kernel_info) { kernel_info_ = kernel_info; }
 
   AbstractBasePtr abstract() const { return abstract_; }
@@ -131,6 +133,9 @@ class AnfNode : public Base {
 
   AbstractBasePtr intermediate_abstract() { return intermediate_abstract_; }
   void set_intermediate_abstract(const AbstractBasePtr &abs) { intermediate_abstract_ = abs; }
+
+  using CustomContainer = std::unordered_map<std::string, std::shared_ptr<void>>;
+  CustomContainer& custom_obj() {return custom_obj_; }
 
   NodeDebugInfoPtr debug_info() {
     MS_EXCEPTION_IF_NULL(debug_info_);
@@ -178,6 +183,7 @@ class AnfNode : public Base {
   std::hash<const AnfNode *> hash_;
   ScopePtr scope_;
   KernelInfoDevicePtr kernel_info_;
+  CustomContainer custom_obj_;
 };
 
 // CNode represents the complex node with a set of arguments.
@@ -398,6 +404,9 @@ std::string GetCNodeFuncName(CNodePtr cnode);
 bool IsPrimitiveCNode(const AnfNodePtr &node, const PrimitivePtr &value);
 
 // used to check whether an AnfNode is a cnode with a Primitive as first input
+bool IsPrimitiveCNode(const AnfNodePtr &node);
+
+// used to get PrimitivePtr from a cnode first input
 PrimitivePtr GetCNodePrimitive(const AnfNodePtr &node);
 
 // used to check whether an AnfNode is a valuenode having some Primitive value

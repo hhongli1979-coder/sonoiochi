@@ -18,90 +18,71 @@ import math
 import os
 import subprocess
 import sys
-from multiprocessing import Pool
+from multiprocessing import Pool, cpu_count
 
 
-def _compiletask(platform, *jsons):
+def _compile_task(*json_strs):
     """
-        compile func called in single process
+    compile func called in single process
 
-        Parameters:
-            platform: str. AKG platform or TBE platform
-            *jsons: str. json str contain kernel info, suitable for json compile
-                    api
+    Parameters:
+        json_strs: list. List contains multiple kernel infos, suitable for json compile api.
+    """
+    ENV_AKG_PYTHONPATH = os.environ.get("AKG_PYTHONPATH")
+    if ENV_AKG_PYTHONPATH is None:
+        raise ValueError("Environment variable AKG_PYTHONPATH is not set")
+    ENV_PYTHONPATH = os.environ.get("PYTHONPATH")
+    if ENV_PYTHONPATH is None:
+        raise ValueError("Environment variable PYTHONPATH is not set")
+    WHOLE_PYTHONPATH = ENV_AKG_PYTHONPATH + ":" + ENV_PYTHONPATH
+    KCAIR_LD_LIBRARY_PATH = os.environ.get("KCAIR_LD_LIBRARY_PATH")
+    if KCAIR_LD_LIBRARY_PATH is None:
+        raise ValueError("Environment variable KCAIR_LD_LIBRARY_PATH is not set")
+    WHOLE_PATH = os.environ.get("PATH")
+    RUNTIME_MODE = os.getenv("RUNTIME_MODE", 'air_cloud')
+    MS_AKG_DUMP_IR = os.getenv("MS_AKG_DUMP_IR", 'off')
+    MS_AKG_DUMP_CCE = os.getenv("MS_AKG_DUMP_CCE", 'off')
 
-        """
-    if platform == "AKG":
-        p = __import__("_akg", globals(), locals(), ['ms'], 0)
-        func = getattr(p.ms, "compilewithjson")
-        for json_item in jsons:
-            res = func(json_item)
-            if not res:
-                raise ValueError("Compile error")
-    if platform == "TBE":
-        tbe_compiler = os.path.join(os.path.split(os.path.realpath(__file__))[0], "tbe_compiler", "compiler.py")
-        for json_item in jsons:
-            res = subprocess.run([sys.executable, tbe_compiler], input=json_item, text=True)
-            if res.returncode != 0:
-                raise ValueError("Tbe compile error")
+    akg_compiler = os.path.join(os.path.split(os.path.realpath(__file__))[0], "tbe_compiler", "akg_compiler.py")
+    akg_env = {"PYTHONPATH": WHOLE_PYTHONPATH, "LD_LIBRARY_PATH": KCAIR_LD_LIBRARY_PATH, "PATH": WHOLE_PATH,
+               "RUNTIME_MODE": RUNTIME_MODE, "MS_AKG_DUMP_IR": MS_AKG_DUMP_IR, "MS_AKG_DUMP_CCE": MS_AKG_DUMP_CCE}
+    for json_str in json_strs:
+        res = subprocess.run([sys.executable, akg_compiler, json_str], text=True, env=akg_env)
+        if res.returncode != 0:
+            raise ValueError("Failed, args: {}!".format(json_str))
 
 
-def compilekernelparallel(jsons, process, waitime):
+def compile_akg_kernel_parallel(jsons_info, process, waitime):
     """
     compile kernel use multi processes
 
     Parameters:
-        jsons: list. json str list contain kernel info
+        jsons_info: list. list contain kernel info(task id and json str)
         process: int. processes num
         waittime: int. max time the function blocked
+
+    Returns:
+        True for all compile success, False for some failed.
     """
-    if not isinstance(jsons, list):
-        raise ValueError("jsons must be a list")
+    if not isinstance(jsons_info, list):
+        raise ValueError("jsons_info must be a list")
     if not isinstance(process, int):
         raise ValueError("process must be a num")
     if not isinstance(waitime, int):
         raise ValueError("waittime must be a num")
 
-    jsons_akg = []
-    jsons_tbe = []
-    for json_ in jsons:
-        j = json.loads(json_)
-        if j["platform"] == "TBE":
-            jsons_tbe.append(json_)
-            continue
-        if j["platform"] == "AKG":
-            jsons_akg.append(json_)
-            continue
-        raise RuntimeError(
-            "not support this platform {0}".format(j["platform"]))
-    if jsons_akg:
-        process_akg = math.floor(len(jsons)/len(jsons_akg)*process)
-    else:
-        process_akg = 0
+    if process == 0 and jsons_info:
+        process = 1
 
-    if process_akg == 0 and jsons_akg:
-        process_akg = 1
-    process_tbe = process-process_akg
-    if process_tbe == 0 and jsons_tbe:
-        process_tbe = 1
-        raise RuntimeWarning("we add a process for compile more operator")
+    cpu_proc_num = cpu_count()
+    max_proc_num = 16
+    process = min([cpu_proc_num, max_proc_num, process])
 
-    args = [[] for _ in range(process_akg+process_tbe)]
-    args_lens = len(args)
-    for p in range(args_lens):
-        if p < process_tbe:
-            args[p].append("TBE")
-        else:
-            args[p].append("AKG")
-    jsons_tbe_lens = len(jsons_tbe)
-    for p in range(jsons_tbe_lens):
-        args[p % process_tbe].append(jsons_tbe[p])
-    jsons_akg_lens = len(jsons_akg)
-    for p in range(jsons_akg_lens):
-        args[process-p % process_akg-1].append(jsons_akg[p])
-    for p in range(args_lens):
-        args[p] = tuple(args[p])
+    args = [[] for _ in range(process)]
+    for p, ji in enumerate(jsons_info):
+        args[p % process].append(ji)
+
     with Pool(processes=process) as pool:
-        res = pool.starmap_async(_compiletask, args)
+        res = pool.starmap_async(_compile_task, args)
         res.get(timeout=waitime)
     return True
