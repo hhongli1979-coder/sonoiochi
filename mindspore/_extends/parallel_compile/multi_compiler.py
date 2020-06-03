@@ -13,8 +13,6 @@
 # limitations under the License.
 # ============================================================================
 """Providing multi process compile with json"""
-import json
-import math
 import os
 import subprocess
 import sys

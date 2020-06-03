@@ -288,7 +288,7 @@ class _Context:
     @property
     def enable_mega(self):
         return self._context_handle.get_enable_mega()
-    
+
     @enable_mega.setter
     def enable_mega(self, mega_switch_):
         self._context_handle.set_enable_mega(mega_switch_)
