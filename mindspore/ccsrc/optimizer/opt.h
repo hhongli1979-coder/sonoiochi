@@ -67,17 +67,15 @@ SubstitutionPtr MakeSubstitution(const TransformFuncType &transform, const std::
 
 class SubstitutionList {
  public:
-  explicit SubstitutionList(const std::vector<SubstitutionPtr> &patterns, bool is_once = false)
-      : list_(patterns), is_once_(is_once) {}
+  explicit SubstitutionList(const std::vector<SubstitutionPtr> &patterns) : list_(patterns) {}
   ~SubstitutionList() = default;
 
   bool operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &optimizer) const;
 
  private:
-  bool ApplyTransform(const OptimizerPtr &optimizer, const AnfNodePtr &node, const SubstitutionPtr &transform) const;
+  bool ApplyTransforms(const OptimizerPtr &optimizer, const AnfNodePtr &node,
+                       const std::vector<SubstitutionPtr> &list) const;
   std::vector<SubstitutionPtr> list_;
-  // a flag to mark this list of Substitution can only be executed only once
-  bool is_once_;
 };
 }  // namespace opt
 }  // namespace mindspore
