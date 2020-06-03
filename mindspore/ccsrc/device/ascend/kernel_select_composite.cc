@@ -175,7 +175,10 @@ void UpdateFracNZReduceOp(const CNodePtr &cnode) {
     auto infer_shape = AnfAlgo::GetPrevNodeOutputInferShape(cnode, 0);
     std::vector<int> frac_nz_axis = DefaultToFracNZAxis(infer_shape, default_axis);
     AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue<std::vector<int>>(frac_nz_axis), cnode);
-    AnfAlgo::SetNodeAttr(kAttrOutputDefault, MakeValue<bool>(true), cnode);
+    auto output_shape = AnfAlgo::GetOutputInferShape(cnode, 0);
+    if (output_shape.size() == 1) {
+      AnfAlgo::SetNodeAttr(kAttrOutputDefault, MakeValue<bool>(true), cnode);
+    }
   }
 }
 
@@ -325,31 +328,26 @@ void UpdateEquivFormat(const std::vector<std::pair<AnfNodePtr, size_t>> &output_
       continue;
     }
     UpdateFracNZReduceOp(cnode);
-    // If ReduceSum's output is graph's output, convert it format to Default
-    for (const auto &idx : output_index) {
-      if (idx.first != cnode) {
-        continue;
-      }
-      auto out_format = AnfAlgo::GetOutputFormat(cnode, 0);
-      if (out_format == kOpFormat_DEFAULT || !AnfAlgo::GetNodeAttr<bool>(cnode, kAttrOutputDefault)) {
-        continue;
-      }
-      auto infer_shape = AnfAlgo::GetOutputInferShape(cnode, 0);
-      // Insert EquivFormat node, then select kernel info again
-      std::vector<AnfNodePtr> trans_inputs;
-      trans_inputs.push_back(NewValueNode(prim::kPrimEquivFormat));
-      trans_inputs.push_back(cnode);
-      CNodePtr trans_node = func_graph->NewCNode(trans_inputs);
-      AnfAlgo::SetOutputInferTypeAndShape({AnfAlgo::GetPrevNodeOutputInferDataType(cnode, 0)},
-                                          {AnfAlgo::GetOutputInferShape(cnode, 0)}, trans_node.get());
-      AnfAlgo::SetNodeAttr(kAttrInputNames, MakeValue<std::vector<std::string>>({"x"}), trans_node);
-
-      if (trans_node->kernel_info() == nullptr) {
-        trans_node->set_kernel_info(std::make_shared<device::KernelInfo>());
-      }
-      SelectKernelInfo(trans_node, KernelType::AKG_KERNEL);
-      mng->Replace(cnode, trans_node);
+    // If ReduceSum's output is 1d and not Default format, convert it to Default format
+    auto out_format = AnfAlgo::GetOutputFormat(cnode, 0);
+    if (out_format == kOpFormat_DEFAULT || !AnfAlgo::HasNodeAttr(kAttrOutputDefault, cnode)) {
+      continue;
     }
+    auto infer_shape = AnfAlgo::GetOutputInferShape(cnode, 0);
+    // Insert EquivFormat node, then select kernel info again
+    std::vector<AnfNodePtr> trans_inputs;
+    trans_inputs.push_back(NewValueNode(prim::kPrimEquivFormat));
+    trans_inputs.push_back(cnode);
+    CNodePtr trans_node = func_graph->NewCNode(trans_inputs);
+    AnfAlgo::SetOutputInferTypeAndShape({AnfAlgo::GetPrevNodeOutputInferDataType(cnode, 0)},
+                                        {AnfAlgo::GetOutputInferShape(cnode, 0)}, trans_node.get());
+    AnfAlgo::SetNodeAttr(kAttrInputNames, MakeValue<std::vector<std::string>>({"x"}), trans_node);
+
+    if (trans_node->kernel_info() == nullptr) {
+      trans_node->set_kernel_info(std::make_shared<device::KernelInfo>());
+    }
+    SelectKernelInfo(trans_node, KernelType::AKG_KERNEL);
+    mng->Replace(cnode, trans_node);
   }
 }
 
