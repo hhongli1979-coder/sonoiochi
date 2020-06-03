@@ -98,7 +98,7 @@ if cfg.bert_network == 'large':
     bert_net_cfg = BertConfig(
         batch_size=16,
         seq_length=512,
-        vocab_size=30528,
+        vocab_size=30522,
         hidden_size=1024,
         num_hidden_layers=24,
         num_attention_heads=16,
