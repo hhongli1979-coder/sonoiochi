@@ -873,7 +873,7 @@ class Mul(PrimitiveWithInfer):
     def __infer__(self, input_x, input_y):
         x_shape = input_x['shape']
         y_shape = input_y['shape']
-        out_shape = _get_broadcast_shape(x_shape, y_shape, self.name)
+        out_shape = get_broadcast_shape(x_shape, y_shape, self.name)
         x_dtype = input_x['dtype']
         y_dtype = input_y['dtype']
         out_dtype = _MathBinaryOp.do_infer_dtype(x_dtype, y_dtype, mstype.number_type, self.name)
@@ -2408,8 +2408,6 @@ class Atan2(_MathBinaryOp):
          [[0. 0.7853982]]
     """
 
-
-<<<<<<< HEAD
 class SquareSumAll(PrimitiveWithInfer):
     """
     Returns square sum all of a tensor element-wise

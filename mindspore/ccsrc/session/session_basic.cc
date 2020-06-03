@@ -35,7 +35,6 @@
 #include "ir/dtype.h"
 #include "ir/anf.h"
 #include "ir/func_graph_cloner.h"
->>>>>>> mega_stable
 
 namespace mindspore {
 namespace session {
