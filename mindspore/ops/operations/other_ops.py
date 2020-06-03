@@ -52,7 +52,6 @@ class Assign(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         self.init_prim_io_names(inputs=['ref', 'value'], outputs=['output'])
-        pass
 
     def infer_shape(self, variable, value):
         return variable
@@ -80,7 +79,6 @@ class InplaceAssign(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         self.init_prim_io_names(inputs=['x', 'y', 'z'], outputs=['output'])
-        pass
 
     def infer_shape(self, x, y, z):
         return z

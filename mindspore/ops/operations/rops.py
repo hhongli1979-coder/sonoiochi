@@ -14,8 +14,6 @@
 # ============================================================================
 
 """ resolved ops """
-import inspect
-
 from mindspore.ops.operations.ops_resolver import ResolveOp
 
 ops_selector = ResolveOp.new_ops_selector("mindspore.ops.operations", "mindspore.nn.composite_ops")

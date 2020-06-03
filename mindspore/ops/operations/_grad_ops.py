@@ -370,8 +370,8 @@ class BNTrainingReduceGrad(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, epsilon=0.0001):
-        self.init_prim_io_names(inputs=['grads', 'x', 'diff_scale', 'diff_offset', 'scale', 'batch_mean', 'batch_variance'],
-                                outputs=['y'])
+        _inputs = ['grads', 'x', 'diff_scale', 'diff_offset', 'scale', 'batch_mean', 'batch_variance']
+        self.init_prim_io_names(inputs=_inputs, outputs=['y'])
 
     def infer_shape(self, grads, x, diff_scale, diff_offset, scale, batch_mean, batch_variance):
         return grads
@@ -384,7 +384,8 @@ class BNTrainingUpdateGrad(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, epsilon=0.0001):
-        self.init_prim_io_names(inputs=['grads', 'x', 'batch_mean', 'batch_variance'], outputs=['diff_scale', 'diff_offset'])
+        self.init_prim_io_names(inputs=['grads', 'x', 'batch_mean', 'batch_variance'],
+                                outputs=['diff_scale', 'diff_offset'])
 
     def infer_shape(self, grads, x, batch_mean, batch_variance):
         return (batch_mean, batch_variance)
