@@ -165,7 +165,7 @@ bool CheckCircle(const std::set<AnfNodePtr> &fused_op_set, const AnfNodePtr &che
       while (!todos.empty()) {
         auto node = todos.back();
         todos.pop_back();
-        if (done.count(node) || cached_unconnected_set->count(node)) {
+        if (done.count(node) || cached_unconnected_set.count(node)) {
           continue;
         }
 
@@ -253,8 +253,8 @@ std::vector<AnfNodePtr> RemoveCircle(const std::vector<AnfNodePtr> &fused_op, bo
   return res;
 }
 
-void TopoSortForNodeList(std::vector<AnfNodePtr> *lst) {
-  if (lst->size() < 2) {
+void TopoSortForNodeList(std::vector<AnfNodePtr> &lst) {
+  if (lst.size() < 2) {
     return;
   }
 
@@ -383,7 +383,7 @@ AnfNodePtr CreateNewFuseCNode(const std::shared_ptr<session::KernelGraph> &kerne
     auto new_outputs = outputs;
     if (outputs.size() == 1 && AnfAlgo::IsCompositeKernel(outputs[0])) {
       std::vector<AnfNodePtr> real_outs;
-      if (IsMakeTupleOut(outputs[0], &real_outs)) {
+      if (IsMakeTupleOut(outputs[0], real_outs)) {
         new_outputs = real_outs;
       }
     }
@@ -423,7 +423,7 @@ void ReplaceNewFuseCNode(const std::shared_ptr<session::KernelGraph> &kernel_gra
   for (size_t out_idx = 0; out_idx < outputs.size(); out_idx++) {
     AnfNodePtrList real_outs;
     // not make tuple out, replace
-    if (!IsMakeTupleOut(outputs[out_idx], &real_outs)) {
+    if (!IsMakeTupleOut(outputs[out_idx], real_outs)) {
       fn_inputs.clear();
       fn_inputs.push_back(NewValueNode(prim::kPrimTupleGetItem));
       fn_inputs.push_back(new_fuse_cnode);
@@ -559,7 +559,7 @@ void FuseComposite(const std::shared_ptr<session::KernelGraph> &kernel_graph, bo
           }
         }
 
-        EliminateMakeTuple(&fg, &mng);
+        EliminateMakeTuple(fg, mng);
         // Set composite flag
         auto ori_fg = GetValueNode<FuncGraphPtr>(node->input(kAnfPrimitiveIndex));
         fg->set_flags(FUNC_GRAPH_FLAG_COMPOSITE, ori_fg->get_flag(FUNC_GRAPH_FLAG_COMPOSITE));

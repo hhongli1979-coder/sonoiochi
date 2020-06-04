@@ -86,6 +86,10 @@ static bool KernelBuildParallelCompile(const mindspore::session::KernelGraph *ke
         akg_nodes.push_back(anf_node);
         break;
       }
+      case KernelType::AUTO_DIFF_KERNEL: {
+        akg_nodes.push_back(anf_node);
+        break;
+      }
       default: {
         other_nodes.push_back(anf_node);
         break;

@@ -116,6 +116,10 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
     irpass.check_bprop_eliminate_,
     irpass.replace_applicator_,
   });
+  opt::OptPassConfig a_4 = opt::OptPassConfig({
+    irpass.make_ref_eliminate_,
+    irpass.get_ref_value_eliminate_,
+  });
   opt::OptPassConfig virtual_dataset = opt::OptPassConfig({irpass.virtual_dataset_eliminate_});
   opt::OptPassConfig grad = opt::OptPassConfig({irpass.expand_jprim_}, true);
   opt::irpass::ResolveIRPassLib resolve_irpass;
@@ -149,6 +153,7 @@ OptPassGroupMap GetOptPassesB(const opt::irpass::OptimizeIRPassLib &irpass) {
     irpass.float_tuple_getitem_switch_,
     irpass.reset_defer_inline_,
     irpass.inline_,
+    // irpass.uninline_,
     irpass.special_op_eliminate_,
     irpass.stop_gradient_eliminate_,
     irpass.get_make_ref_eliminate_,
@@ -296,6 +301,14 @@ bool CconvPass(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res->func_graph());
   FuncGraphPtr func_graph = res->func_graph();
   FuncGraphPtr new_fg = LiftingClone(func_graph);
+  res->set_func_graph(new_fg);
+  return true;
+}
+
+bool SPPass(const ResourcePtr &res) {
+  MS_EXCEPTION_IF_NULL(res->func_graph());
+  FuncGraphPtr func_graph = res->func_graph();
+  FuncGraphPtr new_fg = opt::ReduceSplit(func_graph);
   res->set_func_graph(new_fg);
   return true;
 }

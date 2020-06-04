@@ -31,6 +31,7 @@ from mindspore.ops.operations import rops as RO
 from ..cell import Cell
 from .activation import get_activation
 from ..._checkparam import Validator as validator
+from mindspore.ops.operations import rops as RO
 
 
 __all__ = ['Dropout', 'Flatten', 'Dense', 'ClipByNorm', 'Norm', 'OneHot', 'Pad', 'Unfold']
@@ -307,6 +308,7 @@ class ClipByNorm(Cell):
             intermediate = x
         else:
             intermediate = x * clip_norm
+
         max_norm = self.max_op(l2norm, clip_norm)
         values_clip = self.cast(intermediate, mstype.float32) / self.expand_dims(max_norm, -1)
         values_clip = self.reshape(values_clip, self.shape(x))

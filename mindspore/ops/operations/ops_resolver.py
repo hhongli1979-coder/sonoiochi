@@ -60,7 +60,7 @@ class ResolveOp:
         return op(*args, **kwargs)
 
     @staticmethod
-    def new_ops_selector(black_block_pkg, white_block_pkg):
+    def new_op_selector(black_block_pkg, white_block_pkg):
         """
         A factory method to return an op selector
         When the mega switch is on:

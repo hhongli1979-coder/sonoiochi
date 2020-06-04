@@ -56,7 +56,6 @@ void KernelQueryAll(const CNodePtr &kernel_node,
                     std::vector<std::shared_ptr<kernel::KernelBuildInfo>> *kernel_info_list) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   MS_EXCEPTION_IF_NULL(kernel_info_list);
-
   TbeMetadataInfo(kernel_node, kernel_info_list);
   if (kernel_info_list->empty()) {
     AkgMetadataInfo(kernel_node, kernel_info_list);

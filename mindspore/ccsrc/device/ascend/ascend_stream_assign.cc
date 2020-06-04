@@ -780,6 +780,7 @@ void AscendStreamAssign::ReorderIndependentOrders(const shared_ptr<mindspore::se
   }
 
   std::set<CNode *> processed;
+
   for (size_t i = 0; i < others.size(); i++) {
     auto begin = others.begin() + i;
     auto end = begin + 1;
@@ -787,6 +788,7 @@ void AscendStreamAssign::ReorderIndependentOrders(const shared_ptr<mindspore::se
     for (size_t j = 0; j < independents.size(); j++) {
       auto cur_independent = independents[j];
       auto it = std::find(processed.begin(), processed.end(), cur_independent.get());
+
       if (it != processed.end()) {
         continue;
       }

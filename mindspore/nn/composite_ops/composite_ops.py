@@ -145,7 +145,7 @@ class AbsGrad(Composite):
 
     def construct(self, input_x, dout):
         NUM_MAX = 32768
-        mul_max = self.mul(input_x, P.Fill()(P.DType()(input_x), (1,), NUM_MAX))
+        mul_max = self.mul(input_x, P.Fill()(P.DType()(input_x), (1, ), NUM_MAX))
         res_abs = self.abs(mul_max)
         res_div = self.div(mul_max, res_abs)
         res_round = self.round(res_div)
@@ -342,13 +342,13 @@ class SoftmaxCrossEntropyWithLogits(Composite):
         data_max = self.max(features, (1,))
         data_sub = features - data_max
         data_exp = P.Exp()(data_sub)
-        data_sum = self.sum_keep_dims(data_exp, (1,))
+        data_sum = self.sum_keep_dims(data_exp, (1, ))
         data_div = data_exp / data_sum
         data_log_tmp = P.Log()(data_sum)
         data_log = data_sub - data_log_tmp
         data_mul = labels * data_log
         data_muls = P.Neg()(data_mul)
-        loss = P.ReduceSum()(data_muls, (1,))
+        loss = P.ReduceSum()(data_muls, (1, ))
         backprop = data_div - labels
         return loss, backprop
 
@@ -568,11 +568,11 @@ class LogSoftmax(Composite):
         self.mul = P.Mul()
 
     def construct(self, input_x):
-        data_max = self.max_keep_dims(input_x, (self.axis,))
+        data_max = self.max_keep_dims(input_x, (self.axis, ))
         data_sub = self.sub(input_x, data_max)
 
         data_exp = self.exp(data_sub)
-        data_sum = self.sum_keep_dims(data_exp, (self.axis,))
+        data_sum = self.sum_keep_dims(data_exp, (self.axis, ))
         data_log = self.log(data_sum)
 
         res = self.sub(data_sub, data_log)

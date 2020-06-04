@@ -29,6 +29,7 @@ from mindspore.communication.management import get_group_size
 from mindspore import context
 from mindspore.ops.operations import rops as RO
 from .bert_model import BertModel
+from mindspore.ops.operations import rops as RO
 
 GRADIENT_CLIP_TYPE = 1
 GRADIENT_CLIP_VALUE = 1.0

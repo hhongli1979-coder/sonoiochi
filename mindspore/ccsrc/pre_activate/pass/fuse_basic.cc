@@ -65,18 +65,18 @@ std::vector<AnfNodePtr> FindFuseCNodes(const CNodePtr &cnode) {
   if (used_nodes.size() > 1) {
     used_nodes = RemoveCircle(used_nodes, false);
   }
-  TopoSortForNodeList(&used_nodes);
+  TopoSortForNodeList(used_nodes);
   return used_nodes;
 }
 
-void RemoveControlDependOut(const FuncGraphPtr &fg, AnfNodePtrList *outputs, const FuncGraphManagerPtr &mng) {
+void RemoveControlDependOut(FuncGraphPtr &fg, AnfNodePtrList &outputs, const FuncGraphManagerPtr &mng) {
   AnfNodeSet outputs_set;
-  for (auto out : *outputs) {
+  for (auto out : outputs) {
     outputs_set.insert(out);
   }
 
-    AnfNodePtrList vir_outputs;
-    std::unordered_map<AnfNodePtr, AnfNodePtr> eqv;
+  AnfNodePtrList vir_outputs;
+  std::unordered_map<AnfNodePtr, AnfNodePtr> eqv;
   auto fg_outputs = fg->output();
   if (IsPrimitiveCNode(fg_outputs, prim::kPrimMakeTuple)) {
     auto cnode = fg_outputs->cast<CNodePtr>();
@@ -87,7 +87,7 @@ void RemoveControlDependOut(const FuncGraphPtr &fg, AnfNodePtrList *outputs, con
     vir_outputs.push_back(fg_outputs);
   }
 
-  if (vir_outputs.size() != outputs->size()) {
+  if (vir_outputs.size() != outputs.size()) {
     MS_LOG(EXCEPTION) << "the size of virtual output of the fg is not the same with the real output";
   }
   bool has_erase_outs = false;
@@ -206,7 +206,7 @@ void FuseBasic(const std::shared_ptr<session::KernelGraph> &kernel_graph, bool i
   std::unordered_set<AnfNodePtr> fused_ops;
   auto todos = TopoSort(kernel_graph->get_return());
   std::reverse(todos.begin(), todos.end());
-  FuseBasic(kernel_graph, todos, &fused_ops, is_before_kernel_select);
+  FuseBasic(kernel_graph, todos, fused_ops, is_before_kernel_select);
 }
 }  // namespace opt
 }  // namespace mindspore

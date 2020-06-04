@@ -1090,3 +1090,14 @@ def test_remove_on_graph_unuse_paras(tag):
             return scalar_add(x, y)
         return helper(x, y)
     return fns[tag]
+
+def test_uninline(tag):
+    """ test uninline """
+    fns = FnDict()
+    @fns
+    def before(x, y):
+        c = x*y
+        def f(x):
+            return x*x
+        return f(c)
+    return fns[tag]

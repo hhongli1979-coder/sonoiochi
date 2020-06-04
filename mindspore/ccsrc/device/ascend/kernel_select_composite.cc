@@ -87,7 +87,7 @@ void UpdateKernelInfo(const std::vector<AnfNodePtr> &node_list) {
         if (kernel_info_list[index]->GetInputDeviceType(0) == fix_precision_type &&
             kernel_info_list[index]->GetInputFormat(0) == AnfAlgo::GetPrevNodeOutputFormat(cnode, 0) &&
             AnfAlgo::GetInputDeviceDataType(cnode, 0) != fix_precision_type) {
-          auto selected_kernel_info_ptr = kernel_info_list[index];
+          std::shared_ptr<kernel::KernelBuildInfo> selected_kernel_info_ptr = kernel_info_list[index];
           ResetKernelBuildInfo(cnode);
           AnfAlgo::SetSelectKernelBuildInfo(selected_kernel_info_ptr, cnode.get());
           SetTensorDeviceInfo(*selected_kernel_info_ptr, cnode);
@@ -155,14 +155,14 @@ void UpdateFracNZReduceOp(const CNodePtr &cnode) {
     auto axis_value = new_prim->GetAttr(kAttrAxis);
     std::vector<int> default_axis;
     if (axis_value->isa<ValueList>()) {
-      auto value_list = dyn_cast<ValueList>(axis_value);
+      const auto &value_list = dyn_cast<ValueList>(axis_value);
       for (const auto &item : value_list->value()) {
         if (item->isa<Int32Imm>()) {
           default_axis.push_back(GetValue<int32_t>(item));
         }
       }
     } else if (axis_value->isa<ValueTuple>()) {
-      auto value_tuple = dyn_cast<ValueTuple>(axis_value);
+      const auto &value_tuple = dyn_cast<ValueTuple>(axis_value);
       for (const auto &item : value_tuple->value()) {
         if (item->isa<Int32Imm>()) {
           default_axis.push_back(GetValue<int32_t>(item));
@@ -208,7 +208,7 @@ void SelectCompositeKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &
     MS_EXCEPTION_IF_NULL(input_kernel_node);
     if (!input_kernel_node->isa<Parameter>()) {
       auto pre_format = AnfAlgo::GetPrevNodeOutputFormat(kernel_node, i);
-      if (all_input_formats.count(pre_format)) {
+      if (all_input_formats.count(pre_format) != 0) {
         ++all_input_formats[pre_format];
       } else {
         all_input_formats[pre_format] = 1;
@@ -219,7 +219,7 @@ void SelectCompositeKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &
     MS_EXCEPTION_IF_NULL(para);
     if (AnfAlgo::GetOutputDeviceDataType(para, 0) != kTypeUnknown) {
       auto pre_format = AnfAlgo::GetOutputFormat(para, 0);
-      if (all_input_formats.count(pre_format)) {
+      if (all_input_formats.count(pre_format) != 0) {
         ++all_input_formats[pre_format];
       } else {
         all_input_formats[pre_format] = 1;
@@ -249,7 +249,6 @@ void SelectCompositeKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &
       } else {
         return a.second > b.second;
       }
-    };
     std::sort(pairs.begin(), pairs.end(), cmp_func);
     default_format = pairs.begin()->first;
   }

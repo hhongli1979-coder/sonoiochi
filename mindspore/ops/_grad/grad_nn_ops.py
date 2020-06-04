@@ -23,6 +23,7 @@ from ..operations import _inner_ops as inner
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from .grad_base import bprop_getters
 from ... import context
+from mindspore.ops.operations import rgrad_ops as RG
 
 
 

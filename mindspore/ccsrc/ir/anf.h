@@ -107,7 +107,8 @@ class AnfNode : public Base {
         debug_info_(std::make_shared<NodeDebugInfo>()),
         fullname_with_scope_(""),
         hash_(std::hash<const AnfNode *>()),
-        kernel_info_(nullptr) {
+        kernel_info_(nullptr),
+        custom_obj_() {
     scope_ = ScopeManager::GetInstance().GetCurrentScope();
   }
 
@@ -132,6 +133,9 @@ class AnfNode : public Base {
 
   AbstractBasePtr intermediate_abstract() { return intermediate_abstract_; }
   void set_intermediate_abstract(const AbstractBasePtr &abs) { intermediate_abstract_ = abs; }
+
+  using CustomContainer = std::unordered_map<std::string, std::shared_ptr<void>>;
+  CustomContainer& custom_obj() {return custom_obj_; }
 
   NodeDebugInfoPtr debug_info() {
     MS_EXCEPTION_IF_NULL(debug_info_);
@@ -179,6 +183,7 @@ class AnfNode : public Base {
   std::hash<const AnfNode *> hash_;
   ScopePtr scope_;
   KernelInfoDevicePtr kernel_info_;
+  CustomContainer custom_obj_;
 };
 
 // CNode represents the complex node with a set of arguments.

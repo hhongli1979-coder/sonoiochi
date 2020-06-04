@@ -892,7 +892,16 @@ class Mul(PrimitiveWithInfer):
                 x = x_value.asnumpy()
                 if np.all(x == 0.0):
                     return Tensor(np.full(out_shape, 0, x.dtype))
+                return Noneif y_value is not None:
+                y = y_value.asnumpy()
+                if np.all(y == 0.0):
+                    return Tensor(np.full(out_shape, 0, y.dtype))
                 return None
+
+            return None
+        return {'shape': out_shape,
+                'dtype': out_dtype,
+                 'value': get_out_value()}
 
             if y_value is not None:
                 y = y_value.asnumpy()
