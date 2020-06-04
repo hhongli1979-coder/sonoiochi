@@ -61,7 +61,6 @@ IncludeType IncludeFusedBasicOpForward(const AnfNodePtr &cur_node, const AnfNode
 }
 
 std::vector<AnfNodePtr> FindFuseCNodes(const CNodePtr &cnode) {
-  auto func_graph = cnode->func_graph();
   // Search fusable nodes according input direction.
   auto include_func_forward = std::bind(IncludeFusedBasicOpForward, cnode, std::placeholders::_1);
   auto used_nodes = DeepLinkedGraphSearch(cnode, include_func_forward);

@@ -203,15 +203,14 @@ class AreaGraph {
 
     std::vector<CNodePtr> main_cnodes_sorted;
 
-    for (auto index : topo_sort_) {
-      main_cnodes_sorted.push_back(main_cnodes[index]);
-    }
+    std::transform(topo_sort_.begin(), topo_sort_.end(), std::back_inserter(main_cnodes_sorted),
+                   [&main_cnodes](const size_t index) { return main_cnodes[index]; });
 
     main_cnodes.swap(main_cnodes_sorted);
   }
 
  private:
-  explicit AreaGrap(const std::vector<std::vector<AnfNodePtr>> &node_groups)
+  explicit AreaGraph(const std::vector<std::vector<AnfNodePtr>> &node_groups)
       : areas_(), nbr_mat_(), topo_sort_(), node_area_map_s() {
     for (auto &&nodes : node_groups) {
       size_t index = areas_.size();
