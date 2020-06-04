@@ -51,6 +51,7 @@ class Assign(PrimitiveWithInfer):
     )
     @prim_attr_register
     def __init__(self):
+        self.init_prim_io_names(inputs=['ref', 'value'], outputs=['output'])
         pass
 
     def infer_shape(self, variable, value):
@@ -58,6 +59,34 @@ class Assign(PrimitiveWithInfer):
 
     def infer_dtype(self, variable, value):
         return variable
+
+class InplaceAssign(PrimitiveWithInfer):
+    """
+    InplaceAssign `Parameter` with a value.
+
+    Inputs:
+        - **variable** (Parameter) - The `Parameter`.
+        - **value** (Tensor) - The value to assign.
+
+    Outputs:
+        Tensor, has the same type as original `variable`.
+
+   """
+    #__mindspore_signature__ = (
+    #    ('x', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD),
+    #    ('y', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD),
+    #    ('z', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD)
+    #)
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=['x', 'y', 'z'], outputs=['output'])
+        pass
+
+    def infer_shape(self, x, y, z):
+        return z
+
+    def infer_dtype(self, x, y, z):
+        return z
 
 
 class BoundingBoxEncode(PrimitiveWithInfer):
@@ -327,6 +356,8 @@ class CheckBprop(PrimitiveWithInfer):
         """init CheckBprop"""
 
     def infer_shape(self, xshapes, yshapes):
+        # TODO(WangChengke): do not check this
+        return xshapes
         tips = f'Bprop of {self.prim_to_check}'
         if len(xshapes) < len(yshapes):
             raise TypeError(f"{tips}, the size of output should be {len(yshapes)},"
@@ -343,6 +374,8 @@ class CheckBprop(PrimitiveWithInfer):
         return xshapes
 
     def infer_dtype(self, xdtypes, ydtypes):
+        # TODO(WangChengke): do not check this
+        return xdtypes
         tips = f'Bprop of {self.prim_to_check}'
         if len(xdtypes) < len(ydtypes):
             raise TypeError(f"{tips}, the size of output should be {len(ydtypes)},"

@@ -89,6 +89,7 @@ void Cloner::CloneCNode(const AnfNodePtr &node, const FuncGraphPtr &target) {
   new_node->set_abstract(old_node->abstract());
   ScopePtr scope = (node->scope() != kDefaultScope) ? node->scope() : this->scope();
   new_node->set_scope(scope);
+  new_node->set_kernel_info(old_node->kernel_info_ptr());
   repl_node_[old_node] = new_node;
   nodes_.emplace_back(old_node, new_node);
   TraceManager::EndTrace();
@@ -634,10 +635,15 @@ FuncGraphPtr TransformableClone(const FuncGraphPtr &func_graph, const TraceInfoP
   }
 
   if (MsContext::GetInstance()->is_multi_graph_sink()) {
-    if (func_graph->has_flag(FUNC_GRAPH_FLAG_IGNORE_VALUES)) {
+    if (func_graph->get_bool_flag(FUNC_GRAPH_FLAG_IGNORE_VALUES)) {
       new_func_graph->set_flags(FUNC_GRAPH_FLAG_IGNORE_VALUES, true);
     }
   }
+
+  if (func_graph->has_flag(FUNC_GRAPH_FLAG_COMPOSITE)) {
+    new_func_graph->set_flags(FUNC_GRAPH_FLAG_COMPOSITE, func_graph->get_flag(FUNC_GRAPH_FLAG_COMPOSITE));
+  }
+
   return new_func_graph;
 }
 }  // namespace mindspore

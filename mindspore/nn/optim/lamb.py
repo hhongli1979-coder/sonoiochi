@@ -25,6 +25,7 @@ from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
 from .optimizer import Optimizer
 from .. import layer
+from .. import composite_ops as CO
 
 num_one = Tensor(np.ones([1]), mstype.float32)
 
@@ -105,6 +106,65 @@ def _update_run_op(beta1, beta2, eps, lr, weight_decay_tensor, global_step, para
     next_v = F.depend(next_v, F.assign(m, next_m))
     next_v = F.depend(next_v, F.assign(v, next_v))
 
+    return next_v
+
+
+def _update_run_op_modify(beta1, beta2, eps, lr, weight_decay_tensor,
+                          global_step, param, m, v, gradient, decay_flag):
+    """
+    Update parameters.
+
+    Args:
+        beta1 (Tensor): The exponential decay rate for the 1st moment estimates. Should be in range (0.0, 1.0).
+        beta2 (Tensor): The exponential decay rate for the 2nd moment estimates. Should be in range (0.0, 1.0).
+        eps (Tensor): Term added to the denominator to improve numerical stability. Should be greater than 0.
+        lr (Tensor): Learning rate.
+        weight_decay_tensor (Tensor): Weight decay. Should be equal to or greater than 0.
+        global_step (Tensor): Global step.
+        param (Tensor): Parameters.
+        m (Tensor): m value of parameters.
+        v (Tensor): v value of parameters.
+        gradient (Tensor): Gradient of parameters.
+        decay_flag (bool): Specifies whether param update with weight decay.
+
+    Returns:
+        Tensor, the new value of v after updating.
+    """
+    op_mul = P.Mul()
+    op_square = P.Square()
+    op_cast = P.Cast()
+    op_shape = P.Shape()
+    op_pow = P.Pow()
+    op_norm = layer.Norm()
+    op_fill = P.Fill()
+    op_dtype = P.DType()
+
+    param_fp32 = op_cast(param, mstype.float32)
+    gradient_fp32 = op_cast(gradient, mstype.float32)
+
+    i6_ex = op_cast(global_step + num_one, mstype.float32)
+    i9 = op_cast(num_one, mstype.float32) - beta1
+    x1 = op_cast(num_one, mstype.float32) - beta2
+    i6 = op_cast(num_one, mstype.float32) - op_pow(beta1, i6_ex)
+    i3 = op_cast(num_one, mstype.float32) - op_pow(beta2, i6_ex)
+    i1 = op_square(gradient_fp32)
+    add3, update = CO.LambNextMV()(i1, v, i3, gradient, m, i6, param, beta1,
+                                   i9, beta2, x1, weight_decay_tensor, eps)
+
+    if decay_flag:
+        update = update + op_mul(weight_decay_tensor, param_fp32)
+   
+    w_norm = op_norm(param_fp32)
+    g_norm = op_norm(gradient_fp32)
+    g_norm_hat = op_norm(add3)
+
+    zeros = F.zeros_like_tensor(w_norm)
+    ones = op_fill(op_dtype(w_norm), op_shape(w_norm), 1.0)
+    tens = op_fill(op_dtype(w_norm), op_shape(w_norm), 10.0)
+
+    next_param = CO.LambUpdateWithLR()(g_norm, w_norm, g_norm_hat, lr, update,
+                                       param, zeros, ones, tens)
+    next_v = F.control_depend(add3, next_param)
     return next_v
 
 
