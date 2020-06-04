@@ -20,12 +20,7 @@
 #include <stdexcept>
 #include <utility>
 #include <opencv2/imgcodecs.hpp>
-// FIXME
-#ifndef ENABLE_ANDROID
 #include "common/utils.h"
-#else
-#include "ccsrc/common/utils.h"
-#endif
 #include "dataset/core/constants.h"
 #include "dataset/core/cv_tensor.h"
 #include "dataset/core/tensor.h"

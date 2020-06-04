@@ -18,8 +18,7 @@
 #include <utility>
 #include <iomanip>
 
-//FIXME
-#include "ccsrc/common/utils.h"
+#include "common/utils.h"
 #ifndef ENABLE_ANDROID
 #include "dataset/core/pybind_support.h"
 #endif

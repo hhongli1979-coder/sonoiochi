@@ -20,8 +20,7 @@
 #include <sstream>
 #include <utility>
 
-//FIXME
-#include "ccsrc/common/utils.h"
+#include "common/utils.h"
 #include "dataset/util/de_error.h"
 #include "utils/log_adapter.h"
 

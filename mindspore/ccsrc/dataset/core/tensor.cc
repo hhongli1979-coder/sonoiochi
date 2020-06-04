@@ -25,8 +25,7 @@
 #include <functional>
 #include "dataset/util/de_error.h"
 
-// FIXME
-#include "ccsrc/common/utils.h"
+#include "common/utils.h"
 #include "dataset/core/constants.h"
 #include "dataset/core/cv_tensor.h"
 #include "dataset/core/global_context.h"

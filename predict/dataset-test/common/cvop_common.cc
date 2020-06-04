@@ -19,7 +19,7 @@
 #include <vector>
 #include "cvop_common.h"
 #include "dataset/core/constants.h"
-#include "ccsrc/common/utils.h"
+#include "common/utils.h"
 #include "dataset/core/cv_tensor.h"
 #include "ccsrc/utils/log_adapter.h"
 #include <fstream>

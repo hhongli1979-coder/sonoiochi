@@ -1,4 +1,3 @@
-include_directories(${PREDICT_DIR})
 include_directories(${3RD_DIR}/securec/include)
 include_directories(${PREDICT_DIR}/../mindspore/ccsrc)
 include_directories(${PREDICT_DIR}/../mindspore)

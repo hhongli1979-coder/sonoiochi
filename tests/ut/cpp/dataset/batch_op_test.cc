@@ -18,7 +18,7 @@
 #include <string>
 #include "dataset/core/client.h"
 #include "common/common.h"
-#include "ccsrc/common/utils.h"
+#include "common/utils.h"
 #include "gtest/gtest.h"
 #include "dataset/core/global_context.h"
 #include "dataset/util/de_error.h"

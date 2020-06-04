@@ -23,8 +23,7 @@
 #include <sstream>
 #include <nlohmann/json.hpp>
 
-//FIXME
-#include "ccsrc/common/utils.h"
+#include "common/utils.h"
 #include "dataset/util/status.h"
 #include "dataset/core/tensor_shape.h"
 #include "utils/log_adapter.h"

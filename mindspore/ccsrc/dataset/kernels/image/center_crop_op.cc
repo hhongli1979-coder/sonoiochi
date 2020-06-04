@@ -15,11 +15,7 @@
  */
 #include "dataset/kernels/image/center_crop_op.h"
 #include <string>
-#ifndef ENABLE_ANDROID
 #include "common/utils.h"
-#else
-#include "ccsrc/common/utils.h"
-#endif
 #include "dataset/core/cv_tensor.h"
 #include "dataset/kernels/image/image_utils.h"
 #include "dataset/util/status.h"

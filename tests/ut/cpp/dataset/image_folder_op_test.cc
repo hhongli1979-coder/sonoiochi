@@ -18,8 +18,7 @@
 #include <memory>
 #include <string>
 #include "common/common.h"
-//FIXME
-#include "ccsrc/common/utils.h"
+#include "common/utils.h"
 //#include "common/utils.h"
 #include "dataset/core/client.h"
 #include "dataset/core/global_context.h"
