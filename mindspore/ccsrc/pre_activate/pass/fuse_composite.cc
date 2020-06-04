@@ -70,7 +70,7 @@ const std::vector<PrimitivePtr> &get_reduce_ops() {
 void GetCompositeInfo(FuncGraphPtr fg, CompositeInfo info) {
   MS_EXCEPTION_IF_NULL(fg);
   auto &reduce_ops = get_reduce_ops();
-  auto &nodes = fg->nodes();
+  const auto &nodes = fg->nodes();
   info.op_type = ELEWISE;
   info.cal_step = -1;
   info.reduce_op_num = 0;
@@ -151,7 +151,7 @@ bool CheckCircle(const std::set<AnfNodePtr> &fused_op_set, const AnfNodePtr &che
   }
 
   auto cnode = check_node->cast<CNodePtr>();
-  auto &inputs = cnode->inputs();
+  const auto &inputs = cnode->inputs();
   // there is a input not in fused_op_set, but the input depends on the fused_op_set
   bool has_circle = false;
   for (auto input : inputs) {
@@ -172,8 +172,8 @@ bool CheckCircle(const std::set<AnfNodePtr> &fused_op_set, const AnfNodePtr &che
         }
 
         if (node->isa<CNode>()) {
-          auto cnode = node->cast<CNodePtr>();
-          for (auto it : cnode->inputs()) {
+          auto cnode_ptr = node->cast<CNodePtr>();
+          for (auto it : cnode_ptr->inputs()) {
             if (it->isa<CNode>()) {
               todos.push_back(it);
             }

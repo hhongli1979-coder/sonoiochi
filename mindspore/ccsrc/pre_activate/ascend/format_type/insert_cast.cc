@@ -149,7 +149,7 @@ const AnfNodePtr InsertCast::Process(const FuncGraphPtr &func_graph, const AnfNo
       std::vector<bool> need_insert_cast(AnfAlgo::GetOutputTensorNum(t), true);
       // process output
       auto iter = std::find_if(graph_rets.begin(), graph_rets.end(),
-                               [&t](std::pair<AnfNodePtr, size_t> &ret) { return ret.first == t; });
+                               [&t](const std::pair<AnfNodePtr, size_t> &ret) { return ret.first == t; });
       if (iter != graph_rets.end()) {
         auto t_fix_output_type = AnfAlgo::GetCNodeOutputPrecision(t, iter->second);
         auto t_output_type = AnfAlgo::GetOutputDeviceDataType(t, iter->second);
