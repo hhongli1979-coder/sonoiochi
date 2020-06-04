@@ -184,7 +184,7 @@ class BNTrainingUpdate(Composite):
         self.cast = P.Cast()
         self.dtype = P.DType()
         self.shape = P.Shape()
-
+        
     def construct(self, x, sum_, square_sum, scale, offset, mean, variance):
         shape_x = self.shape(x)
         mid_shape = (1, shape_x[1], 1, 1)
@@ -970,7 +970,7 @@ class BatchNorm2d(Cell):
             self.num_features, self.eps, self.momentum, self.gamma, self.beta, self.moving_mean, self.moving_variance)
 
 class LayerNorm(Cell):
-    """
+    r"""
     Applies Layer Normalization over a mini-batch of inputs.
 
     Layer normalization is widely used in recurrent neural networks. It applies

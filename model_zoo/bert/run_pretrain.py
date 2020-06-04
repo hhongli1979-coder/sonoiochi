@@ -92,8 +92,8 @@ def run_pretrain():
         device_num = 1
 
     ds, _ = create_bert_dataset(args_opt.epoch_size, device_num, rank, args_opt.do_shuffle,
-                                               args_opt.enable_data_sink, args_opt.data_sink_steps,
-                                               args_opt.data_dir, args_opt.schema_dir)
+                                args_opt.enable_data_sink, args_opt.data_sink_steps,
+                                args_opt.data_dir, args_opt.schema_dir)
 
     netwithloss = BertNetworkWithLoss(bert_net_cfg, True)
 

@@ -767,3 +767,6 @@ class Composite(Cell):
         super(Composite, self).__init__()
         class_name = self.__class__.__name__
         self.add_flags(composite=class_name)
+    
+    def construct(self, auto_prefix=True, pips=None):
+        raise NotImplementedError
