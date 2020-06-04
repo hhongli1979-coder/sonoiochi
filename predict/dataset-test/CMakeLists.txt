@@ -71,5 +71,5 @@ set(TEST_DIR ${PREDICT_BUILD_DIR}/dataset-test)
 
 add_custom_command(TARGET dataset-test POST_BUILD
         COMMAND mkdir -pv ${TEST_DIR}/sdcard/data/
-        COMMAND cp -r ${PREDICT_DIR}/../tests/ut/data/dataset/* ${TEST_DIR}/sdcard/data/
+        COMMAND cp -r ${PREDICT_DIR}/dataset-test/data ${TEST_DIR}/sdcard/
         COMMAND cp ${PREDICT_DIR}/dataset-test/run_tests.sh ${TEST_DIR})

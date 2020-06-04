@@ -464,7 +464,7 @@ build_predict()
     make ${VERBOSE} -j$THREAD_NUM
     if [[ "$PREDICT_PLATFORM" == "x86_64" ]]; then
       cd "${BASEPATH}/predict/build/test" && ./run_tests.sh
-      cd "${BASEPATH}/predict/build/dataset-test"
+      cd "${BASEPATH}/predict/build/dataset-test" && ./run_tests.sh
     fi
 
     # copy securec include files
