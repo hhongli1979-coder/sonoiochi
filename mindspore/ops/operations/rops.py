@@ -60,7 +60,7 @@ class LogSoftmax:
     def __call__(self, *args):
         pass
 
-@ops_selector('W')
+@ops_selector
 class Tanh:
     def __call__(self, *args):
         pass
@@ -75,7 +75,7 @@ class LayerNorm:
     def __call__(self, *args):
         pass
 
-@ops_selector('W')
+@ops_selector
 class Softmax:
     def __call__(self, *args):
         pass
