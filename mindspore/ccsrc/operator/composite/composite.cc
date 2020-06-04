@@ -385,6 +385,304 @@ REGISTER_PYBIND_DEFINE(HyperMap_, ([](const py::module *m) {
                            .def(py::init<>());
                        }));
 
+ValuePtr kCompositeMap = std::make_shared<Map>();
+
+void Map::Init() {
+  if (fn_leaf_) {
+    name_ = "map[" + fn_leaf_->name() + "]";
+  }
+  signatures_ =
+    // def map(func:read, *args:ref):
+    std::vector<Signature>({{"func", SignatureEnumRW::kRWRead, SignatureEnumKind::kKindDefault},
+                            {"args", SignatureEnumRW::kRWRef, SignatureEnumKind::kKindVarPositional}});
+}
+
+Map::Map(const std::shared_ptr<MultitypeFuncGraph> &fn_leaf)
+    : MetaFuncGraph("map"),
+      fn_leaf_(fn_leaf),
+      broadcast_(false),
+      recursive_(true),
+      nonleaf_({kObjectTypeList, kObjectTypeTuple, kObjectTypeClass}) {
+  Init();
+}
+
+Map::Map(const Map &h)
+    : MetaFuncGraph("map"),
+      fn_leaf_(h.fn_leaf_),
+      broadcast_(h.broadcast_),
+      recursive_(h.recursive_),
+      nonleaf_(h.nonleaf_) {
+  Init();
+}
+
+AnfNodePtr Map::FullMake(TypePtr, const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg,
+                         const ArgsPairList &arg_map) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  std::vector<AnfNodePtr> inputs;
+  if (fn_arg != nullptr) {
+    inputs.push_back(fn_arg);
+  } else {
+    inputs.push_back(NewValueNode(fn_leaf_));
+  }
+
+  (void)std::transform(arg_map.begin(), arg_map.end(), std::back_inserter(inputs),
+                       [](const std::pair<AnfNodePtr, Any> &item) { return item.first; });
+  MS_LOG(DEBUG) << "Map fullMake non recursive.\n";
+  return func_graph->NewCNode(inputs);
+}
+
+AnfNodePtr Map::FullMake(const std::shared_ptr<List> &type, const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg,
+                         const ArgsPairList &arg_map) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(type);
+
+  std::size_t size = type->elements().size();
+  bool is_not_same = std::any_of(arg_map.begin(), arg_map.end(), [size](const std::pair<AnfNodePtr, TypePtr> &item) {
+    auto lhs = std::static_pointer_cast<List>(item.second);
+    MS_EXCEPTION_IF_NULL(lhs);
+    return lhs->elements().size() != size;
+  });
+  if (is_not_same) {
+    MS_LOG(EXCEPTION) << "List in Map should have same length";
+  }
+
+  // cannot use shared_from_base() also known as this, as it will make a reference cycle on
+  // map and graph generated, it will cause memory leak.
+  auto map = std::make_shared<Map>(*this);
+  map->recursive_ = false;
+  auto fn_rec = NewValueNode(map);
+  std::vector<AnfNodePtr> inputs;
+  inputs.push_back(NewValueNode(prim::kPrimMakeList));
+
+  for (int i = 0; i < SizeToInt(size); ++i) {
+    std::vector<AnfNodePtr> inputs2;
+    inputs2.push_back(fn_rec);
+    if (fn_arg != nullptr) {
+      inputs2.push_back(fn_arg);
+    }
+
+    (void)std::transform(
+      arg_map.begin(), arg_map.end(), std::back_inserter(inputs2),
+      [&func_graph, i](const std::pair<AnfNodePtr, Any> &item) {
+        return func_graph->NewCNode({NewValueNode(prim::kPrimListGetItem), item.first, NewValueNode(i)});
+      });
+
+    inputs.push_back(func_graph->NewCNode(inputs2));
+  }
+  return func_graph->NewCNode(inputs);
+}
+
+AnfNodePtr Map::FullMake(const std::shared_ptr<Tuple> &type, const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg,
+                         const ArgsPairList &arg_map) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(type);
+
+  std::size_t size = type->elements().size();
+  bool is_not_same = std::any_of(arg_map.begin(), arg_map.end(), [size](const std::pair<AnfNodePtr, TypePtr> &item) {
+    auto lhs = std::static_pointer_cast<Tuple>(item.second);
+    MS_EXCEPTION_IF_NULL(lhs);
+    return lhs->elements().size() != size;
+  });
+  if (is_not_same) {
+    MS_LOG(EXCEPTION) << "tuple in Map should have same length";
+  }
+
+  // cannot use shared_from_base() also known as this, as it will make a reference cycle on
+  // map and graph generated, it will cause memory leak.
+  auto map = std::make_shared<Map>(*this);
+  map->recursive_ = false;
+  auto fn_rec = NewValueNode(map);
+  std::vector<AnfNodePtr> inputs;
+  inputs.push_back(NewValueNode(prim::kPrimMakeTuple));
+
+  for (int i = 0; i < SizeToInt(size); ++i) {
+    std::vector<AnfNodePtr> inputs2;
+    inputs2.push_back(fn_rec);
+    if (fn_arg != nullptr) {
+      inputs2.push_back(fn_arg);
+    }
+
+    (void)std::transform(
+      arg_map.begin(), arg_map.end(), std::back_inserter(inputs2), [&func_graph, &i](std::pair<AnfNodePtr, Any> item) {
+        return func_graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem), item.first, NewValueNode(i)});
+      });
+
+    inputs.push_back(func_graph->NewCNode(inputs2));
+  }
+  return func_graph->NewCNode(inputs);
+}
+
+AnfNodePtr Map::FullMake(const std::shared_ptr<Class> &type, const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg,
+                         const ArgsPairList &arg_map) {
+  MS_EXCEPTION_IF_NULL(type);
+  MS_EXCEPTION_IF_NULL(func_graph);
+
+  std::vector<AnfNodePtr> inputs;
+  inputs.push_back(NewValueNode(prim::kPrimMakeRecord));
+  inputs.push_back(NewValueNode(type));
+
+  // cannot use shared_from_base() also known as this, as it will make a reference cycle on
+  // map and graph generated, it will cause memory leak.
+  auto map = std::make_shared<Map>(*this);
+  map->recursive_ = false;
+  auto fn_rec = NewValueNode(map);
+  std::size_t attrSize = type->GetAttributes().size();
+  for (std::size_t i = 0; i < attrSize; ++i) {
+    std::vector<AnfNodePtr> inputs2;
+    inputs2.push_back(fn_rec);
+    if (fn_arg) {
+      inputs2.push_back(fn_arg);
+    }
+
+    int j = 0;
+    for (auto item : arg_map) {
+      inputs2.push_back(func_graph->NewCNode({NewValueNode(prim::kPrimGetAttr), item.first, NewValueNode(j)}));
+      j++;
+    }
+
+    inputs.push_back(func_graph->NewCNode(inputs2));
+  }
+  return func_graph->NewCNode(inputs);
+}
+
+AnfNodePtr Map::Make(const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg, const ArgsPairList &arg_map) {
+  bool found = false;
+  TypeId id = kObjectTypeEnd;
+  std::pair<AnfNodePtr, TypePtr> pair;
+  for (auto &item : arg_map) {
+    pair = item;
+    MS_LOG(DEBUG) << "Map " << pair.second->ToString();
+    id = item.second->type_id();
+    if (nonleaf_.count(id)) {
+      found = true;
+      break;
+    }
+  }
+
+  if (!recursive_) {
+    MS_LOG(DEBUG) << "Map non recursive.\n" << pair.second->ToString();
+    return FullMake(pair.second, func_graph, fn_arg, arg_map);
+  }
+
+  if (found) {
+    // In a nonleaf situation, all arguments must have the same generic.
+    bool is_not_same = std::any_of(arg_map.begin(), arg_map.end(), [pair](const std::pair<AnfNodePtr, TypePtr> &item) {
+      if (item.first != pair.first) {
+        return item.second->type_id() != pair.second->type_id();
+      }
+      return false;
+    });
+    if (is_not_same) {
+      std::ostringstream oss;
+      oss << "There are " << arg_map.size() << " inputs of `" << name_ << "`, corresponding type info:\n"
+          << trace::GetDebugInfo(func_graph->debug_info()) << "\n";
+      int idx = 0;
+      for (auto &item : arg_map) {
+        oss << ++idx << ": " << item.second->ToString() << "\n";
+      }
+      MS_LOG(EXCEPTION) << "Map cannot match up all input types of arguments.\n"
+                        << oss.str() << pair.second->ToString() << "\n";
+    }
+  }
+
+  switch (id) {
+    case kObjectTypeList: {
+      auto type = std::static_pointer_cast<List>(pair.second);
+      return FullMake(type, func_graph, fn_arg, arg_map);
+    }
+    case kObjectTypeTuple: {
+      auto type = std::static_pointer_cast<Tuple>(pair.second);
+      return FullMake(type, func_graph, fn_arg, arg_map);
+    }
+    case kObjectTypeClass: {
+      auto type = std::static_pointer_cast<Class>(pair.second);
+      return FullMake(type, func_graph, fn_arg, arg_map);
+    }
+    default:
+      return FullMake(pair.second, func_graph, fn_arg, arg_map);
+  }
+}
+
+ArgsPairList Map::Harmonize(const FuncGraphPtr &func_graph, const ArgsPairList &args_spec_list) {
+  TypePtr type_tensor = std::make_shared<TensorType>();
+  bool flag = std::any_of(
+    args_spec_list.begin(), args_spec_list.end(),
+    [type_tensor](const std::pair<AnfNodePtr, TypePtr> &item) { return IsSubType(item.second, type_tensor); });
+  if (flag && broadcast_) {
+    ArgsPairList ret;
+    for (auto &item : args_spec_list) {
+      if (!IsSubType(item.second, type_tensor)) {
+        TypePtr type_tensor_ele = std::make_shared<TensorType>(item.second);
+        ret.push_back(
+          std::make_pair(func_graph->NewCNode({NewValueNode(prim::kPrimScalarToArray), item.first}), type_tensor_ele));
+      } else {
+        ret.push_back(std::make_pair(item.first, item.second));
+      }
+    }
+    return ret;
+  }
+  return args_spec_list;
+}
+
+FuncGraphPtr Map::GenerateFromTypes(const TypePtrList &args_spec_list) {
+  FuncGraphPtr ptrGraph = std::make_shared<FuncGraph>();
+  ptrGraph->set_flags(FUNC_GRAPH_FLAG_CORE, true);
+  ptrGraph->set_flags(FUNC_GRAPH_FLAG_SPECIALIZE_PARAMETER, true);
+  ptrGraph->debug_info()->set_name("map");
+
+  AnfNodePtr ptrFnArg = nullptr;
+  std::size_t i = 0;
+  ArgsPairList argmap;
+  ArgsPairList argmap2;
+  if (fn_leaf_ == nullptr) {
+    ptrFnArg = ptrGraph->add_parameter();
+    i = 1;
+  }
+
+  std::size_t size = args_spec_list.size();
+  for (; i < size; ++i) {
+    MS_LOG(DEBUG) << "GenerateFromTypes " << args_spec_list[i]->ToString();
+    argmap.push_back(std::make_pair(ptrGraph->add_parameter(), args_spec_list[i]));
+  }
+
+  argmap2 = Harmonize(ptrGraph, argmap);
+  ptrGraph->set_output(Make(ptrGraph, ptrFnArg, argmap2));
+  ptrGraph->set_output(Make(ptrGraph, ptrFnArg, argmap));
+  return ptrGraph;
+}
+
+abstract::AbstractBasePtrList Map::NormalizeArgs(const AbstractBasePtrList &args_spec_list) const {
+  std::size_t size = args_spec_list.size();
+  for (size_t i = 0; i < size; ++i) {
+    MS_LOG(DEBUG) << "Map::NormalizeArgs " << args_spec_list[i]->ToString();
+  }
+  if (fn_leaf_ == nullptr) {
+    MS_EXCEPTION_IF_NULL(args_spec_list[0]);
+    // Assert that map's function param does not contain free variables
+    if (args_spec_list[0]->isa<FuncGraphAbstractClosure>()) {
+      auto graph_func = dyn_cast<FuncGraphAbstractClosure>(args_spec_list[0]);
+      auto func_graph = graph_func->func_graph();
+      if (func_graph->parent() != nullptr) {
+        MS_LOG(EXCEPTION) << "Map don't support Closure with free variable yet.";
+      }
+    }
+  }
+
+  AbstractBasePtrList broadened;
+  (void)std::transform(args_spec_list.begin(), args_spec_list.end(), std::back_inserter(broadened),
+                       [](const AbstractBasePtr &arg) -> AbstractBasePtr {
+                         MS_EXCEPTION_IF_NULL(arg);
+                         return arg->Broaden();
+                       });
+  return broadened;
+}
+
+REGISTER_PYBIND_DEFINE(Map_, ([](const py::module *m) {
+                         (void)py::class_<MapPy, MetaFuncGraph, std::shared_ptr<MapPy>>(*m, "Map_")
+                           .def(py::init<std::shared_ptr<MultitypeFuncGraph>>(), py::arg("leaf"))
+                           .def(py::init<>());
+                       }));
+
 FuncGraphPtr Tail::GenerateTupleFuncGraph(const abstract::AbstractTuplePtr &a_tuple) {
   MS_EXCEPTION_IF_NULL(a_tuple);
 
