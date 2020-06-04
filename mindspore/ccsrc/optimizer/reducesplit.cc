@@ -211,7 +211,7 @@ class AreaGraph {
   }
 
  private:
-  AreaGraph(const std::vector<std::vector<AnfNodePtr>> &node_groups)
+  explicit AreaGrap(const std::vector<std::vector<AnfNodePtr>> &node_groups)
       : areas_(), nbr_mat_(), topo_sort_(), node_area_map_s() {
     for (auto &&nodes : node_groups) {
       size_t index = areas_.size();
@@ -405,7 +405,7 @@ class FuncGraphDecompose {
   void GenParamMap() {
     auto sub_func_graph = Alg::GetCNodeFuncGraphPtr(main_cnode_);
     MS_ASSERT(main_cnode->inputs().size() == sub_funcmain_cnode_ameters().size() + 1);
-    auto &param_arr = sub_func_graph->parameters();
+    const auto &param_arr = sub_func_graph->parameters();
     for (size_t i = 0; i < sub_func_graph->parameters().size(); ++i) {
       auto param = param_arr[i];
       MS_ASSERT(irpass::IsParam(param));
@@ -435,10 +435,9 @@ class FuncGraphDecompose {
 
       auto callback = [&group, &outof_nodes](AnfNodePtr &node) {
         if (!node->isa<CNode>()) return;
-        if (outof_nodes.count(node) == 0) {
-          outof_nodes.insert(node);
-          group.push_back(node);
-        }
+        if (outof_nodes.count(node)) return;
+        outof_nodes.insert(node);
+        group.push_back(node);
       };
       RSP_LOG << cnode->DebugString() << std::endl;
       TraversalFuncGraphFromCNode(cnode, callback);

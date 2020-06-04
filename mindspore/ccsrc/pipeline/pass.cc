@@ -117,10 +117,6 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
     irpass.check_bprop_eliminate_,
     irpass.replace_applicator_,
   });
-  opt::OptPassConfig a_4 = opt::OptPassConfig({
-    irpass.make_ref_eliminate_,
-    irpass.get_ref_value_eliminate_,
-  });
   opt::OptPassConfig virtual_dataset = opt::OptPassConfig({irpass.virtual_dataset_eliminate_});
   opt::OptPassConfig grad = opt::OptPassConfig({irpass.expand_jprim_}, true);
   opt::irpass::ResolveIRPassLib resolve_irpass;
