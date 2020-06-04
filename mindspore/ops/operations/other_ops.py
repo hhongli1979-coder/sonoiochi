@@ -354,8 +354,6 @@ class CheckBprop(PrimitiveWithInfer):
         """init CheckBprop"""
 
     def infer_shape(self, xshapes, yshapes):
-        # TODO(WangChengke): do not check this
-        return xshapes
         tips = f'Bprop of {self.prim_to_check}'
         if len(xshapes) < len(yshapes):
             raise TypeError(f"{tips}, the size of output should be {len(yshapes)},"
@@ -372,8 +370,6 @@ class CheckBprop(PrimitiveWithInfer):
         return xshapes
 
     def infer_dtype(self, xdtypes, ydtypes):
-        # TODO(WangChengke): do not check this
-        return xdtypes
         tips = f'Bprop of {self.prim_to_check}'
         if len(xdtypes) < len(ydtypes):
             raise TypeError(f"{tips}, the size of output should be {len(ydtypes)},"

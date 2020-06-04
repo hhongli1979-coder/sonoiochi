@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 
-""" 
+"""
 A factory class that create op selector instance to config switch on a class,
 which can be used to control the switch of op type: black or white block.
 """
@@ -77,7 +77,7 @@ class ResolveOp:
             _black_block_pkg = black_block_pkg
             _white_block_pkg = white_block_pkg
 
-            def direct_op_type(): 
+            def direct_op_type():
                 darg = None
                 if cls_or_optype is None:
                     pass

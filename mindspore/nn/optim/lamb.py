@@ -153,7 +153,7 @@ def _update_run_op_modify(beta1, beta2, eps, lr, weight_decay_tensor,
 
     if decay_flag:
         update = update + op_mul(weight_decay_tensor, param_fp32)
-        
+
     w_norm = op_norm(param_fp32)
     g_norm = op_norm(gradient_fp32)
     g_norm_hat = op_norm(add3)

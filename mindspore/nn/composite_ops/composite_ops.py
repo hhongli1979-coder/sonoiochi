@@ -446,6 +446,22 @@ class FusedBatchNorm_2(Cell):
 
 
 class ReduceMean(Composite):
+    """operator ReduceMean
+    Parameters:
+    -----------
+    x: Tensor
+        input tensor.
+    axis: Tuple
+        the axis of reduce
+    keep_dimps: bool
+        if true, retains reduced dimentions with length 1.
+
+    Returns
+    -------
+    res: Tensor
+        output tensor, has the same shape and type as the input tensor.
+    """
+
     def __init__(self, keep_dims=True):
         super(ReduceMean, self).__init__()
         self.keep_dims = validator.check_type('keep_dims', keep_dims, [bool])
@@ -473,6 +489,30 @@ class ReLU(Composite):
 
 
 class SoftmaxCrossEntropyWithLogits(Composite):
+    """Computes softmax cross entropy cost.
+    softmax = e^(x-max) / Σ(e^x-max))
+    log(softmax) = (x-max) - log(Σe^(x-max))
+    cross_entropy = -Σ(y * log(softmax)))
+
+    Parameters
+    ----------
+    features: Tensor
+        input tensor contains shape and dtype attributes.
+        source data type support "float16", "float32".
+    labels: Tensor
+        input tensor contains shape and dtype attributes.
+        must have the same type as 'features'.
+
+    Returns
+    -------
+    loss: Tensor
+        data of output.
+        has the same type as 'features'
+    backprop: Tensor
+        data of output.
+        has the same type as 'features'
+    """
+
     def __init__(self):
         super(SoftmaxCrossEntropyWithLogits, self).__init__()
         self.max = P.ReduceMax(keep_dims=True)
@@ -499,6 +539,7 @@ class SoftmaxCrossEntropyWithLogits(Composite):
 
 
 class LayerNormForward(Composite):
+    """ Forward function of the LayerNorm operator. """
     def __init__(self, begin_norm_axis=1, begin_params_axis=1):
         super(LayerNormForward, self).__init__()
         self.begin_norm_axis = validator.check_type('begin_norm_axis', begin_norm_axis, [int])
@@ -649,6 +690,20 @@ class LayerNormBetaGammaBackprop(Composite):
 
 
 class LogSoftmax(Composite):
+    """return the result of log(Softmax(input_x))
+
+    Parameters
+    ----------
+    input_x: Tensor
+        input data
+    axis: int
+        axis along which LogSoftmax will be computed.
+
+    Return
+    ------
+        res: Tensor
+    """
+
     def __init__(self, axis=-1):
         super(LogSoftmax, self).__init__()
         self.axis = validator.check_type('axis', axis, [int])
