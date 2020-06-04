@@ -761,7 +761,7 @@ class AddN(PrimitiveWithInfer):
         added = copy.deepcopy(inputs[0].asnumpy())
         for x in inputs[1:]:
             added += x.asnumpy()
-        out = np.array(out, inputs[0].dtype)
+        out = np.array(added, inputs[0].dtype)
         return Tensor(out)
 
 
@@ -886,23 +886,23 @@ class Mul(PrimitiveWithInfer):
                 out = x * y
                 out = np.array(out, x.dtype)
                 return Tensor(out)
-            
+
             if x_value is not None:
                 x = x_value.asnumpy()
                 if np.all(x == 0.0):
                     return Tensor(np.full(out_shape, 0, x.dtype))
                 return None
-            
+
             if y_value is not None:
                 y = y_value.asnumpy()
                 if np.all(y == 0.0):
                     return Tensor(np.full(out_shape, 0, y.dtype))
                 return None
-            
+
             return None
         return {'shape': out_shape,
                 'dtype': out_dtype,
-                 'value': get_out_value()}
+                'value': get_out_value()}
 
 
 class Square(PrimitiveWithInfer):
