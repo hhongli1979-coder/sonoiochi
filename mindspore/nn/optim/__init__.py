@@ -22,10 +22,11 @@ from .optimizer import Optimizer
 from .momentum import Momentum
 from .adam import Adam, AdamWeightDecay, AdamWeightDecayDynamicLR
 from .lamb import Lamb
+from .lazyadam import LazyAdam
 from .sgd import SGD
 from .lars import LARS
 from .ftrl import FTRL
 from .rmsprop import RMSProp
 
-__all__ = ['Optimizer', 'Momentum', 'LARS', 'Adam', 'AdamWeightDecay',
+__all__ = ['Optimizer', 'Momentum', 'LARS', 'LazyAdam', 'Adam', 'AdamWeightDecay',
            'AdamWeightDecayDynamicLR', 'Lamb', 'SGD', 'FTRL', 'RMSProp']
