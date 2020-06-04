@@ -36,7 +36,7 @@ namespace opt {
 namespace {
 const static std::vector<PrimitivePtr> &get_fusable_basic_ops() {
   static const std::vector<PrimitivePtr> fusable_basic_ops = {prim::kPrimCast, prim::kPrimTensorAdd,
-                                                     prim::kPrimMul, prim::kPrimSub, prim::kPrimExpandDims, prim::kPrimReduceSum,
+                                                     prim::kPrimMul, prim::kPrimSub, prim::kPrimExpandDims, /*prim::kPrimReduceSum,*/
                                                      prim::kPrimAddN
                                                      /*prim::kPrimAddN,prim::kPrimMaximum, prim::kPrimMinimum,
                                                      prim::kPrimNeg, prim::kPrimRealDiv, prim::kPrimPow, prim::kPrimSqrt, 

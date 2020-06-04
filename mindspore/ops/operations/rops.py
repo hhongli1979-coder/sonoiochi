@@ -46,7 +46,7 @@ class SoftmaxCrossEntropyWithLogits: pass
 @ops_selector
 class LogSoftmax: pass
 
-@ops_selector('W')
+@ops_selector
 class Tanh: pass
 
 @ops_selector('W')
@@ -55,7 +55,7 @@ class Gelu: pass
 @ops_selector('W')
 class LayerNorm: pass
 
-@ops_selector('W')
+@ops_selector
 class Softmax: pass
 
 @ops_selector

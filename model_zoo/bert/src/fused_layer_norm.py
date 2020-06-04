@@ -20,7 +20,6 @@ from mindspore.common.initializer import initializer
 from mindspore.ops.primitive import constexpr
 import mindspore.common.dtype as mstype
 from mindspore.nn.cell import Cell
-from mindspore.ops.operations import rops as RO
 
 import numpy as np
 
@@ -96,7 +95,7 @@ class FusedLayerNorm(Cell):
             gamma_init, normalized_shape), name="gamma")
         self.beta = Parameter(initializer(
             beta_init, normalized_shape), name="beta")
-        self.layer_norm = RO.LayerNorm(begin_norm_axis=self.begin_norm_axis, begin_params_axis=self.begin_params_axis)
+        self.layer_norm = P.LayerNorm(begin_norm_axis=self.begin_norm_axis, begin_params_axis=self.begin_params_axis)
 
         self.batch_norm = P.BatchNorm(is_training=True, epsilon=1e-5)
         self.use_batch_norm = use_batch_norm
