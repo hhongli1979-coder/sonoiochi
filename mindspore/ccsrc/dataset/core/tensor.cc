@@ -158,6 +158,8 @@ Tensor::Tensor(const std::vector<std::string> &strings, const TensorShape &shape
   DS_ASSERT(num_bytes == 0);
   if (shape.known()) Tensor::Reshape(shape);
 }
+
+#ifndef ENABLE_ANDROID
 Tensor::Tensor(const dataengine::BytesList &bytes_list, const TensorShape &shape)
     : Tensor(TensorShape({static_cast<dsize_t>(bytes_list.value_size())}), DataType(DataType::DE_STRING)) {
   // total bytes needed = offset array + strings
@@ -197,6 +199,8 @@ Tensor::Tensor(const dataengine::BytesList &bytes_list, const TensorShape &shape
   DS_ASSERT(num_bytes == 0);
   if (shape.known()) Tensor::Reshape(shape);
 }
+#endif
+
 Status Tensor::CreateTensor(std::shared_ptr<Tensor> *ptr, TensorImpl tensor_impl, const TensorShape &shape,
                             DataType type, const unsigned char *data) {
   if (!shape.known()) {
@@ -310,12 +314,14 @@ Status Tensor::CreateTensor(std::shared_ptr<Tensor> *ptr, const std::vector<std:
   return Status::OK();
 }
 
+#ifndef ENABLE_ANDROID
 Status Tensor::CreateTensor(std::shared_ptr<Tensor> *ptr, const dataengine::BytesList &bytes_list,
                             const TensorShape &shape) {
   const TensorAlloc *alloc = GlobalContext::Instance()->tensor_allocator();
   *ptr = std::allocate_shared<Tensor>(*alloc, bytes_list, shape);
   return Status::OK();
 }
+#endif
 
 Status Tensor::CreateTensor(std::shared_ptr<Tensor> *ptr, const std::string &file_path) {
   std::ifstream fs;

@@ -38,9 +38,9 @@
 #include "dataset/core/data_type.h"
 #include "dataset/core/tensor_shape.h"
 #include "dataset/util/status.h"
-#include "proto/example.pb.h"
 
 #ifndef ENABLE_ANDROID
+#include "proto/example.pb.h"
 namespace py = pybind11;
 #endif
 namespace mindspore {
@@ -107,9 +107,12 @@ class Tensor {
   explicit Tensor(const std::vector<std::string> &strings,
                   const TensorShape &shape = TensorShape::CreateUnknownRankShape());
 
+// tfrecord is not supported in Android build
+#ifndef ENABLE_ANDROID
   // Same as Tensor(vector<string>) but the input is protobuf bytelist
   explicit Tensor(const dataengine::BytesList &bytes_list,
                   const TensorShape &shape = TensorShape::CreateUnknownRankShape());
+#endif
 
   // A static factory method to create the given flavour of derived Tensor
   // Returns the base class reference for the Tensor.
@@ -151,9 +154,12 @@ class Tensor {
   static Status CreateTensor(std::shared_ptr<Tensor> *ptr, const std::vector<std::string> &strings,
                              const TensorShape &shape = TensorShape::CreateUnknownRankShape());
 
+// tfrecord is not supported in Android build
+#ifndef ENABLE_ANDROID
   // create tensor from protobuf bytelist with strings
   static Status CreateTensor(std::shared_ptr<Tensor> *ptr, const dataengine::BytesList &bytes_list,
                              const TensorShape &shape);
+#endif
 
   // A static factory method to create a Tensor from a given list of numbers.
   // @param ptr output argument to hold the created Tensor

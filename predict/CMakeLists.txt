@@ -93,10 +93,6 @@ else()
 
   include(${PREDICT_DIR}/../cmake/utils.cmake)
 
-  include(${PREDICT_DIR}/../cmake/external_libs/protobuf.cmake)
-
-  include_directories(${CMAKE_BINARY_DIR}) # for protobuf generated .h
-
   include(${PREDICT_DIR}/../cmake/external_libs/jpeg_turbo.cmake)
 
   include(${PREDICT_DIR}/../cmake/external_libs/eigen.cmake)
