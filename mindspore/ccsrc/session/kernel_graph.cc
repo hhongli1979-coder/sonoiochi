@@ -85,21 +85,35 @@ AnfNodePtr MakeValueNode(const AnfNodePtr &node) {
     return nullptr;
   }
 
-  ValueNodePtr new_value_node = std::make_shared<ValueNode>(value_node->value());
+  ValuePtr value = value_node->value();
+  ValueNodePtr new_value_node = std::make_shared<ValueNode>(value);
   new_value_node->set_abstract(value_node->abstract());
   // create kernel_info fo new value node
   auto kernel_info = std::make_shared<device::KernelInfo>();
   new_value_node->set_kernel_info(kernel_info);
   // create kernel_build_info for new value node
   auto kernel_build_info_builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
-  // set the format of value_node to DEFAULT_FORMAT
-  kernel_build_info_builder->SetOutputsFormat(std::vector<std::string>{kOpFormat_DEFAULT});
-  // set value node initial device data type = infer data type
-  std::vector<TypeId> types;
-  for (size_t index = 0; index < AnfAlgo::GetOutputTensorNum(value_node); ++index) {
-    types.push_back(kTypeUnknown);
+  auto output_tensor_num = AnfAlgo::GetOutputTensorNum(value_node);
+  std::vector<std::string> outputs_format(output_tensor_num, kOpFormat_DEFAULT);
+  std::vector<TypeId> outputs_device_type(output_tensor_num, kTypeUnknown);
+  // update format and device data type info when it exist in tensor value
+  std::vector<tensor::TensorPtr> tensors;
+  TensorValueToTensor(value, &tensors);
+  if (!tensors.empty()) {
+    if (tensors.size() != output_tensor_num) {
+      MS_LOG(EXCEPTION) << "The size of value convert to tensors [" << tensors.size()
+                        << "] is not equal to the size of output tensors [" << output_tensor_num << "]";
+    }
+    for (size_t i = 0; i < tensors.size(); ++i) {
+      MS_EXCEPTION_IF_NULL(tensors[i]);
+      if (tensors[i]->device_address() != nullptr) {
+        outputs_format[i] = tensors[i]->device_address()->format();
+        outputs_device_type[i] = tensors[i]->device_address()->type_id();
+      }
+    }
   }
-  kernel_build_info_builder->SetOutputsDeviceType(types);
+  kernel_build_info_builder->SetOutputsFormat(outputs_format);
+  kernel_build_info_builder->SetOutputsDeviceType(outputs_device_type);
   AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_builder->Build(), new_value_node.get());
   return new_value_node;
 }
