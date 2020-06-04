@@ -1092,6 +1092,41 @@ class Log1p(PrimitiveWithInfer):
         return x
 
 
+class SubScalar(PrimitiveWithInfer):
+    """
+    Subtract the second input (scalar) from the first input (tensor) on each entry.
+
+    This primitive runs on CPU.
+
+    Inputs:
+        - **input_x** (Tensor) - The first input, a tensor.
+        - **input_y** (Scalar) - The second input, a scalar number.
+
+    Outputs:
+        Tensor, has the same shape as the `input_x`.
+
+    Examples:
+        >>> input_x = Tensor(np.array([2.0, 4.0, 6.0]), mindspore.float32)
+        >>> input_y = 2.0
+        >>> sub = P.SubScalar()
+        >>> sub(input_x, input_y)
+        [0.0, 2.0, 4.0]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=['input_x', 'input_y'], outputs=['output'])
+        self.add_prim_attr('primitive_target', 'CPU')
+
+    def __infer__(self, input_x, input_y):
+        args = {"input_x": input_x['dtype'], "input_y": input_y['dtype']}
+        validator.check_scalar_or_tensor_type_same(args, mstype.number_type, self.name, allow_mix=True)
+        output = {'shape': input_x['shape'],
+                  'dtype': input_x['dtype'],
+                  'value': None}
+        return output
+
+
 class Erf(PrimitiveWithInfer):
     r"""
     Computes the Gauss error function of `input_x` element-wise.
