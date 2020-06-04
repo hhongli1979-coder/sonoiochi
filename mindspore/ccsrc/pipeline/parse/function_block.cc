@@ -158,8 +158,8 @@ void FunctionBlock::SetPhiArgument(const ParameterPtr &phi) {
   // Just now user has to set a flag on a function to indicate the for loop
   // will definitely can be unroll as the sequence in for statement is fixed
   // size in compile time.
-  if (parser_.func_graph()->has_flag(GRAPH_FLAG_LOOP_CAN_UNROLL) ||
-      parser_.func_graph()->has_flag(GRAPH_FLAG_HAS_EFFECT)) {
+  if (parser_.func_graph()->get_bool_flag(GRAPH_FLAG_LOOP_CAN_UNROLL) ||
+      parser_.func_graph()->get_bool_flag(GRAPH_FLAG_HAS_EFFECT)) {
     CollectRemovablePhi(phi);
   }
 }

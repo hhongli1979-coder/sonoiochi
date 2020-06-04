@@ -43,7 +43,20 @@ void KernelAdjust::Reorder(const std::shared_ptr<session::KernelGraph> &kernel_g
   std::vector<CNodePtr> momentum_list;
   std::vector<CNodePtr> other_list;
   for (const auto &cnode : origin_cnode_list) {
-    if (kOptOperatorSet.find(AnfAlgo::GetCNodeName(cnode)) != kOptOperatorSet.end()) {
+    std::string op_name;
+    // TODO(WangChengke): we should tag this for composite op. assign to parameter case.
+    if (AnfAlgo::IsCompositeKernel(cnode)) {
+      auto fg = GetValueNode<FuncGraphPtr>(cnode->input(kAnfPrimitiveIndex));
+      MS_EXCEPTION_IF_NULL(fg);
+      auto fg_flag_val = fg->get_flag(FUNC_GRAPH_FLAG_COMPOSITE);
+      if (fg_flag_val != nullptr) {
+        op_name = GetValue<std::string>(fg_flag_val);
+      }
+    } else {
+      op_name = AnfAlgo::GetCNodeName(cnode);
+    }
+
+    if (kOptOperatorSet.find(op_name) != kOptOperatorSet.end()) {
       momentum_list.emplace_back(cnode);
     } else {
       other_list.emplace_back(cnode);
