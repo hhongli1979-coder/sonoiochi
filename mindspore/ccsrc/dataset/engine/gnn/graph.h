@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "dataset/core/tensor.h"
+#include "dataset/util/random.h"
 #include "dataset/engine/gnn/graph_loader.h"
 #include "dataset/engine/gnn/feature.h"
 #include "dataset/engine/gnn/node.h"
@@ -32,6 +33,8 @@
 namespace mindspore {
 namespace dataset {
 namespace gnn {
+
+using JQ = std::pair<std::vector<int32_t>, std::vector<float>>;
 
 struct NodeMetaInfo {
   NodeType type;
@@ -68,6 +71,8 @@ class Graph {
   // @param std::shared_ptr<Tensor> *out - Returned nodes id
   // @return Status - The error code return
   Status GetNodes(NodeType node_type, NodeIdType node_num, std::shared_ptr<Tensor> *out);
+
+  Status GetNodeById(const NodeIdType &node_num, std::shared_ptr<Node> *node);
 
   // Get the edges from the graph.
   // @param NodeType edge_type - type of edge
@@ -146,6 +151,7 @@ class Graph {
   // @return Status - The error code return
   Status GetNodeDefaultFeature(FeatureType feature_type, std::shared_ptr<Feature> *out_feature);
 
+ private:
   std::string dataset_file_;
   int32_t num_workers_;  // The number of worker threads
 
@@ -159,6 +165,48 @@ class Graph {
   std::unordered_map<EdgeType, std::unordered_set<FeatureType>> edge_feature_map_;
 
   std::unordered_map<FeatureType, std::shared_ptr<Feature>> default_feature_map_;
+
+ private:
+  class RandomWalkBase {
+   public:
+    RandomWalkBase(Graph &graph);
+
+    Status Build(std::vector<NodeIdType> &node_list, NodeType node_type, int32_t num_workers = 1,
+                 int32_t dimensions = 128, int32_t walk_length = 80, int32_t num_walks = 10, float p = 1.0,
+                 float q = 1.0, bool weighted = false, bool directed = true);
+
+    ~RandomWalkBase() = default;
+
+    std::vector<NodeIdType> Node2vecWalk(const NodeIdType &start_node);
+
+    JQ GetAliasEdge(const NodeIdType &src, const NodeIdType &dst);
+
+    Status PreprocessTransitionProbs();
+
+    JQ AliasSetup(const std::vector<float> probs);
+
+    uint32_t AliasDraw(const JQ &jq);
+
+    template <typename T>
+    std::vector<float> Normalize(const std::vector<T> &unnomlized_probs);
+
+    Graph &graph_;
+    std::vector<NodeIdType> node_list_;
+    NodeType node_type_;
+    int32_t num_workers_;  // The number of worker threads. Default is 1
+
+    int32_t dimensions_;   // Number of dimensions. Default is 128
+    int32_t walk_length_;  // Length of walk per source. Default is 80
+    int32_t num_walks_;    // Number of walks per source. Default is 10
+    float p_;              // Return hyper parameter. Default is 1.0
+    float q_;              // Inout hyper parameter. Default is 1.0
+    bool weighted_;        // Boolean specifying (un)weighted. Default is false, unweighted
+    bool directed_;        // Graph is (un)directed. Default is true, directed
+
+    std::unordered_map<NodeIdType, JQ> alias_nodes_;
+    std::unordered_map<NodeIdType, std::unordered_map<NodeIdType, JQ>> alias_edges_;
+  };
+  RandomWalkBase random_walk_;
 };
 }  // namespace gnn
 }  // namespace dataset
