@@ -75,6 +75,7 @@ from .nn_ops import (LSTM, SGD, Adam, ApplyMomentum, BatchNorm,
                      ApplyRMSProp, ApplyCenteredRMSProp, BasicLSTMCell)
 from .other_ops import (Assign, IOU, BoundingBoxDecode, BoundingBoxEncode,
                         CheckValid, MakeRefKey, CheckBprop, ConfusionMatrix)
+from .string_ops import StringSplit
 from . import _quant_ops
 from ._quant_ops import *
 from .thor_ops import *
@@ -163,6 +164,7 @@ __all__ = [
     'TensorSummary',
     'HistogramSummary',
     "Print",
+    'StringSplit',
     'InsertGradientOf',
     'HookBackward',
     'InvertPermutation',
