@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -39,7 +39,7 @@ TypeId GetPrimitivePrecision(const CNodePtr &cnode) {
     } else if (strExceptDtype == "float32") {
       except_type = kNumberTypeFloat32;
     } else {
-      MS_LOG(EXCEPTION) << "the fix precision must be float16 or float32, but got" << strExceptDtype;
+      MS_LOG(EXCEPTION) << "The fix precision must be float16 or float32, but got" << strExceptDtype;
     }
   }
 
@@ -80,14 +80,14 @@ void UpdateKernelInfo(const std::vector<AnfNodePtr> &node_list) {
     auto fix_precision_type = GetPrimitivePrecision(cnode);
     if (fix_precision_type != kTypeUnknown) {
       std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list;
-      kernel::KernelQuery(cnode, &kernel_info_list, KernelType::AUTO_DIFF_KERNEL);
+      kernel::KernelQuery(cnode, &kernel_info_list, KernelType::AKG_KERNEL);
 
       for (size_t index = 0; index < kernel_info_list.size(); ++index)
         // only math the first input
         if (kernel_info_list[index]->GetInputDeviceType(0) == fix_precision_type &&
             kernel_info_list[index]->GetInputFormat(0) == AnfAlgo::GetPrevNodeOutputFormat(cnode, 0) &&
             AnfAlgo::GetInputDeviceDataType(cnode, 0) != fix_precision_type) {
-          std::shared_ptr<kernel::KernelBuildInfo> selected_kernel_info_ptr = kernel_info_list[index];
+          auto selected_kernel_info_ptr = kernel_info_list[index];
           ResetKernelBuildInfo(cnode);
           AnfAlgo::SetSelectKernelBuildInfo(selected_kernel_info_ptr, cnode.get());
           SetTensorDeviceInfo(*selected_kernel_info_ptr, cnode);
@@ -99,7 +99,7 @@ void UpdateKernelInfo(const std::vector<AnfNodePtr> &node_list) {
 
 bool CanConvertDefaultShapeToNZ(const std::vector<size_t> &shape) {
   for (size_t i = 1; i <= shape.size(); ++i) {
-    if (i == 1 || i == 2) {
+    if (i <= 2) {
       if (shape[shape.size() - i] != 1 && shape[shape.size() - i] % kCubeSize != 0) {
         return false;
       }
@@ -136,10 +136,8 @@ std::vector<size_t> GetReducedFracNZShape(const std::vector<size_t> &ori_shape, 
   for (size_t i = 0; i < ori_shape.size(); ++i) {
     if (positive_idx.count(i) == 0) {
       result.push_back(ori_shape[i]);
-    } else {
-      if (keep_dims) {
-        result.push_back(1);
-      }
+    } else if (keep_dims) {
+      result.push_back(1);
     }
   }
   return result;
@@ -158,21 +156,21 @@ void UpdateFracNZReduceOp(const CNodePtr &cnode) {
     auto axis_value = new_prim->GetAttr(kAttrAxis);
     std::vector<int> default_axis;
     if (axis_value->isa<ValueList>()) {
-      const ValueListPtr &value_list = dyn_cast<ValueList>(axis_value);
+      auto value_list = dyn_cast<ValueList>(axis_value);
       for (const auto &item : value_list->value()) {
         if (item->isa<Int32Imm>()) {
-          default_axis.push_back(item->cast<Int32ImmPtr>()->value());
+          default_axis.push_back(GetValue<int32_t>(item));
         }
       }
     } else if (axis_value->isa<ValueTuple>()) {
-      const ValueTuplePtr &value_tuple = dyn_cast<ValueTuple>(axis_value);
+      auto value_tuple = dyn_cast<ValueTuple>(axis_value);
       for (const auto &item : value_tuple->value()) {
         if (item->isa<Int32Imm>()) {
-          default_axis.push_back(item->cast<Int32ImmPtr>()->value());
+          default_axis.push_back(GetValue<int32_t>(item));
         }
       }
     } else {
-      MS_LOG(ERROR) << "axis attr type is not correct!";
+      MS_LOG(ERROR) << "Axis attr type is not correct!";
     }
     auto infer_shape = AnfAlgo::GetPrevNodeOutputInferShape(cnode, 0);
     std::vector<int> frac_nz_axis = DefaultToFracNZAxis(infer_shape, default_axis);
@@ -194,20 +192,22 @@ void GetDefaultFormat(const CNodePtr &kernel_node, std::string *default_format, 
     MS_EXCEPTION_IF_NULL(input_kernel_node);
     if (!input_kernel_node->isa<Parameter>()) {
       auto pre_format = AnfAlgo::GetPrevNodeOutputFormat(kernel_node, i);
-      if (all_input_formats.count(pre_format) == 0) {
-        all_input_formats[pre_format] = 0;
+      if (all_input_formats.count(pre_format)) {
+        ++all_input_formats[pre_format];
+      } else {
+        all_input_formats[pre_format] = 1;
       }
-      all_input_formats[pre_format]++;
       continue;
     }
     auto para = input_kernel_node->cast<ParameterPtr>();
     MS_EXCEPTION_IF_NULL(para);
     if (AnfAlgo::GetOutputDeviceDataType(para, 0) != kTypeUnknown) {
       auto pre_format = AnfAlgo::GetOutputFormat(para, 0);
-      if (all_input_formats.count(pre_format) == 0) {
-        all_input_formats[pre_format] = 0;
+      if (all_input_formats.count(pre_format)) {
+        ++all_input_formats[pre_format];
+      } else {
+        all_input_formats[pre_format] = 1;
       }
-      all_input_formats[pre_format]++;
       continue;
     }
     *use_same_format = false;
@@ -221,7 +221,7 @@ void GetDefaultFormat(const CNodePtr &kernel_node, std::string *default_format, 
     for (auto iter = all_input_formats.begin(); iter != all_input_formats.end(); ++iter) {
       pairs.push_back(std::make_pair(iter->first, iter->second));
     }
-    std::sort(pairs.begin(), pairs.end(), [=](std::pair<std::string, size_t> &a, std::pair<std::string, size_t> &b) {
+    auto cmp_func = [=](const std::pair<std::string, size_t> &a, const std::pair<std::string, size_t> &b) {
       if (a.second != b.second) {
         return a.second > b.second;
       } else if (a.first == kOpFormat_DEFAULT) {
@@ -231,8 +231,9 @@ void GetDefaultFormat(const CNodePtr &kernel_node, std::string *default_format, 
       } else {
         return a.second > b.second;
       }
-    });
-    *default_format = pairs.begin()->first;
+    };
+    std::sort(pairs.begin(), pairs.end(), cmp_func);
+    default_format = pairs.begin()->first;
   }
 
   for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(kernel_node); ++i) {
@@ -267,8 +268,8 @@ void UpdateCompositeInputsKernelInfo(const CNodePtr &kernel_node, const std::vec
       if (default_format == kOpFormat_FRAC_NZ) {
         auto infer_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, i);
         if (!CanConvertDefaultShapeToNZ(infer_shape)) {
-          MS_LOG(INFO) << "Shape can't be converted to frac nz shape, so use default format instead";
-          can_convert = false;
+          MS_LOG(WARNING) << "Shape can't be converted to frac nz shape, so use default format instead";
+          canConvert = false;
         }
       }
       if (can_convert) {
@@ -322,7 +323,7 @@ void UpdateEquivFormat(const std::vector<std::pair<AnfNodePtr, size_t>> &output_
     auto cnode = anf_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     cnode->set_kernel_info(std::make_shared<device::KernelInfo>());
-    SelectKernelInfo(cnode, KernelType::AUTO_DIFF_KERNEL);
+    SelectKernelInfo(cnode, KernelType::AKG_KERNEL);
     // Update ReduceSum
     if (!IsPrimitiveCNode(cnode, prim::kPrimReduceSum)) {
       continue;
@@ -434,7 +435,7 @@ void UpdateFormatsAndDtypes(const CNodePtr &kernel_node, const std::vector<AnfNo
       builder.SetOutputsDeviceType(std::vector<TypeId>{kTypeUnknown});
       AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), input_node.get());
     }
-    SelectKernelInfo(node_list[i]->cast<CNodePtr>(), KernelType::AUTO_DIFF_KERNEL);
+    SelectKernelInfo(node_list[i]->cast<CNodePtr>(), KernelType::AKG_KERNEL);
   }
 }
 
@@ -463,7 +464,7 @@ void SetCompositeKernelInfo(const CNodePtr &kernel_node, const std::vector<std::
   graph_info_builder.SetOutputsFormat(graph_output_format);
   graph_info_builder.SetOutputsDeviceType(graph_output_type);
   graph_info_builder.SetProcessor(kernel::Processor::AICORE);
-  graph_info_builder.SetKernelType(KernelType::AUTO_DIFF_KERNEL);
+  graph_info_builder.SetKernelType(KernelType::AKG_KERNEL);
   graph_info_builder.SetFusionType(kernel::FusionType::OPAQUE);
   auto graph_selected_info = graph_info_builder.Build();
   MS_EXCEPTION_IF_NULL(graph_selected_info);

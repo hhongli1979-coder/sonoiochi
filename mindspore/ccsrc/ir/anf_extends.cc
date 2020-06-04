@@ -57,9 +57,6 @@ std::string CNode::fullname_with_scope() {
   if (IsApply(prim::kPrimScalarSummary) || IsApply(prim::kPrimTensorSummary) || IsApply(prim::kPrimImageSummary) ||
       IsApply(prim::kPrimHistogramSummary)) {
     std::string tag = GetValue<std::string>(GetValueNode(input(1)));
-    if (tag == "") {
-      MS_LOG(EXCEPTION) << "The tag name is null, should be valid string";
-    }
     std::string name;
     if (IsApply(prim::kPrimScalarSummary)) {
       name = tag + "[:Scalar]";
@@ -88,23 +85,21 @@ std::string CNode::fullname_with_scope() {
 
     PrimitivePtr prim = input_value->cast<PrimitivePtr>();
     MS_EXCEPTION_IF_NULL(scope());
+    fullname_with_scope_ = scope()->name() + "/";
     if (prim != nullptr) {
-      fullname_with_scope_ =
-        scope()->name() + "/" + prim->name() + "-op" + id_generator::get_id(shared_from_base<CNode>());
+      fullname_with_scope_ += prim->name();
     } else {
       auto func_graph = input_value->cast<FuncGraphPtr>();
       MS_EXCEPTION_IF_NULL(func_graph);
-      auto fg_attr = func_graph->get_attr(FUNC_GRAPH_FLAG_COMPOSITE);
-      if (fg_attr != nullptr) {
-        auto fg_name = GetValue<std::string>(fg_attr);
-        fullname_with_scope_ =
-        scope()->name() + "/" + "Composite_" + fg_name +  "-op" + id_generator::get_id(shared_from_base<CNode>());
+      auto fg_flag = func_graph->get_flag(FUNC_GRAPH_FLAG_COMPOSITE);
+      if (fg_flag != nullptr) {
+        auto fg_name = GetValue<std::string>(fg_flag);
+        fullname_with_scope_ += "Composite_" + fg_name;
       } else {
-        fullname_with_scope_ =
-        scope()->name() + "/" + func_graph->ToString() + "-op" + id_generator::get_id(shared_from_base<CNode>());
+        fullname_with_scope_ += func_graph->ToString();
       }
-
     }
+    fullname_with_scope_ += "-op" + id_generator::get_id(shared_from_base<CNode>());
   }
 
   return fullname_with_scope_;

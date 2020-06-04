@@ -14,8 +14,6 @@
 # ============================================================================
 
 """ resolved ops """
-import inspect
-
 from mindspore.ops.operations.ops_resolver import ResolveOp
 
 ops_selector = ResolveOp.new_ops_selector("mindspore.ops.operations", "mindspore.nn.composite_ops")
@@ -23,43 +21,71 @@ opt_selector = ResolveOp.new_ops_selector("mindspore.nn.optim", "mindspore.nn.co
 nn_selector = ResolveOp.new_ops_selector("mindspore.nn", "mindspore.nn.composite_ops")
 
 @nn_selector
-class BatchNorm2d: pass
+class BatchNorm2d:
+    def __call__(self, *args):
+        pass
 
 @ops_selector
-class ReLU: pass
+class ReLU:
+    def __call__(self, *args):
+        pass
 
 @ops_selector
-class ReduceMean: pass
+class ReduceMean:
+    def __call__(self, *args):
+        pass
 
 @ops_selector
-class BiasAdd: pass
+class BiasAdd:
+    def __call__(self, *args):
+        pass
 
 @ops_selector
-class FusedBatchNorm: pass
+class FusedBatchNorm:
+    def __call__(self, *args):
+        pass
 
 @ops_selector
-class ApplyMomentum: pass
+class ApplyMomentum:
+    def __call__(self, *args):
+        pass
 
 @ops_selector
-class SoftmaxCrossEntropyWithLogits: pass
+class SoftmaxCrossEntropyWithLogits:
+    def __call__(self, *args):
+        pass
 
 @ops_selector
-class LogSoftmax: pass
+class LogSoftmax:
+    def __call__(self, *args):
+        pass
 
 @ops_selector
-class Tanh: pass
-
-@ops_selector('W')
-class Gelu: pass
-
-@ops_selector('W')
-class LayerNorm: pass
+class Tanh:
+    def __call__(self, *args):
+        pass
 
 @ops_selector
-class Softmax: pass
+class Gelu:
+    def __call__(self, *args):
+        pass
 
 @ops_selector
-class LambUpdateWithLR: pass
+class LayerNorm:
+    def __call__(self, *args):
+        pass
 
 @ops_selector
-class LambNextMV: pass
+class Softmax:
+    def __call__(self, *args):
+        pass
+
+@ops_selector
+class LambUpdateWithLR:
+    def __call__(self, *args):
+        pass
+
+@ops_selector
+class LambNextMV:
+    def __call__(self, *args):
+        pass

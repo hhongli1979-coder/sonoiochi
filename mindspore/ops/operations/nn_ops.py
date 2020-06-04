@@ -585,6 +585,10 @@ class FusedBatchNorm(Primitive):
 
 
 class BNTrainingReduce(PrimitiveWithInfer):
+    """
+    primitive operator of bn_training_reduce's register and info descriptor
+    """
+
     @prim_attr_register
     def __init__(self, mode=0, epsilon=1e-5, momentum=0.1):
         self.init_prim_io_names(inputs=['x'], outputs=['sum', 'square_sum'])
@@ -601,13 +605,16 @@ class BNTrainingReduce(PrimitiveWithInfer):
 
 
 class BNTrainingUpdate(PrimitiveWithInfer):
+    """
+    primitive operator of bn_training_update's register and info descriptor
+    """
     @prim_attr_register
     def __init__(self, isRef=True, epsilon=1e-5, factor=0.1):
         self.init_prim_io_names(inputs=['x', 'sum', 'square_sum', 'scale', 'b', 'mean', 'variance'],
                                 outputs=['y', 'running_mean', 'running_variance', 'save_mean', 'save_inv_variance'])
         #self.isRef = validator.check_integer('isRef', isRef, [0, 1], Rel.IN)
-        self.epsilon = validator.check_number_range('epsilon', epsilon, 0, 1, Rel.INC_RIGHT)
-        self.factor = validator.check_number_range('factor', factor, 0, 1, Rel.INC_BOTH)
+        self.epsilon = validator.check_number_range('epsilon', epsilon, 0, 1, Rel.INC_RIGHT, 'BNTrainingUpdate')
+        self.factor = validator.check_number_range('factor', factor, 0, 1, Rel.INC_BOTH, 'BNTrainingUpdate')
 
     def infer_shape(self, x, sum, square_sum, scale, b, mean, variance):
         return (x, variance, variance, variance, variance)

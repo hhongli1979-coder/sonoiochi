@@ -14,7 +14,7 @@ import getopt
    splitwith '->' to input and output
    find each ']>', reverse find '[', then the shape is: '[' -> ']>'
 '''
-class Op(object):
+class Op():
     def __init__(self, name, output):
         self.name_ = name
         self.input_ = []
@@ -54,7 +54,7 @@ class Op(object):
                 return False
         return True
 
-class Graph(object):
+class Graph():
     def __init__(self, name, args):
         self.name_ = name
         self.args_ = args
@@ -106,7 +106,6 @@ def parse_shapes(data):
         end = data.find(']>', end+2)
     return shapes
 
-import pdb
 def parse_graphs(fin):
     all_graph = []
     graph = None

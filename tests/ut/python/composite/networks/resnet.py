@@ -19,7 +19,7 @@ from mindspore.ops import operations as P
 from mindspore.ops.operations import rops as RO
 from mindspore.common.initializer import initializer
 from mindspore.common import dtype as mstype
-from .basic import BatchNorm2d, Dense
+from tests.ut.python.composite.networks.basic import BatchNorm2d, Dense
 
 g_relu = RO.ReLU()
 

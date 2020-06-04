@@ -13,6 +13,10 @@
 # limitations under the License.
 # ============================================================================
 
+"""
+A factory class that create op selector instance to config switch on a class,
+which can be used to control the switch of op type: black or white block.
+"""
 import importlib
 import inspect
 from mindspore import context
@@ -20,11 +24,12 @@ from mindspore import context
 class ResolveOp:
     """
     Works as a proxy.
-    When CALLED on an instance of this class, resolve the parameter to the corresponding white block op or black block op.
+    When CALLED on an instance of this class, resolve the parameter to the
+    corresponding white block op or black block op.
 
     example:
-    ops_selector = ResolveOp.new_ops_selector("black.ops.packagename", "white.ops.packagename")
-    
+    ops_selector = ResolveOp.new_ops_selector("black.ops.pkg", "white.ops.pkg")
+
     @ops_selector
     class ReduceMean: pass
     """
@@ -38,7 +43,7 @@ class ResolveOp:
         self.config_optype = config_optype
         self.white_block_pkg = white_block_pkg
         self.black_block_pkg = black_block_pkg
-    
+
     def __call__(self, *args, **kwargs):
         _op_type = ResolveOp.DEFAULT_OP_TYPE
         if context.get_context("enable_mega"):
@@ -54,25 +59,28 @@ class ResolveOp:
         op = getattr(importlib.import_module(pkg, __package__), self.op_name)
         return op(*args, **kwargs)
 
-    """
-    When the mega switch is on: `context.get_context('enable_mega') == True`, we have 2 ways to control the op type:
-        (1). call the real op with an extra parameter `op_type='B'` or `op_type='W'`
-        (2). pass a parameter to the op selector, like `@op_selector('B')` or `@op_selector('W')`
-        (3). default op type is BLACK_BLOCK
-        The order of the highest priority to lowest priority is (1), (2), (3)
-    If the mega switch if off, then op_type will always be BLACK_BLOCK.
-    """
     @staticmethod
     def new_ops_selector(black_block_pkg, white_block_pkg):
-        
+        """
+        A factory method to return an op selector
+        When the mega switch is on:
+            `context.get_context('enable_mega') == True`, we have 2 ways to control the op type:
+            (1). call the real op with an extra parameter `op_type='B'` or `op_type='W'`
+            (2). pass a parameter to the op selector, like `@op_selector('B')` or
+                 `@op_selector('W')`
+            (3). default op type is BLACK_BLOCK
+            The order of the highest priority to lowest priority is (1), (2), (3)
+        If the mega switch if off, then op_type will always be BLACK_BLOCK.
+        """
         def op_selector(cls_or_optype):
 
             _black_block_pkg = black_block_pkg
             _white_block_pkg = white_block_pkg
 
-            def direct_op_type(): 
+            def direct_op_type():
                 darg = None
-                if cls_or_optype is None: pass
+                if cls_or_optype is None:
+                    pass
                 elif not inspect.isclass(cls_or_optype):
                     darg = cls_or_optype
                 return darg
@@ -80,9 +88,8 @@ class ResolveOp:
             if direct_op_type() is not None:
                 def deco_cls(_real_cls):
                     return ResolveOp(_real_cls, direct_op_type(), _black_block_pkg, _white_block_pkg)
-                
                 return deco_cls
-            else:
-                return ResolveOp(cls_or_optype, direct_op_type(), _black_block_pkg, _white_block_pkg)
+
+            return ResolveOp(cls_or_optype, direct_op_type(), _black_block_pkg, _white_block_pkg)
 
         return op_selector

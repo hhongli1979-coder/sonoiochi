@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """momentum"""
-from mindspore.ops import functional as F, composite as C, operations as P
+from mindspore.ops import functional as F, composite as C
 from mindspore.ops.operations import rops as RO
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor

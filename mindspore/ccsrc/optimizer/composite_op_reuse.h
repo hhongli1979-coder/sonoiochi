@@ -17,8 +17,11 @@
 #ifndef MINDSPORE_CCSRC_OPTIMIZER_COMPOSITE_OP_REUSE_H
 #define MINDSPORE_CCSRC_OPTIMIZER_COMPOSITE_OP_REUSE_H
 
-#include <unordered_map>
 #include <mindspore/ccsrc/session/anf_runtime_algorithm.h>
+#include <unordered_map>
+#include <string>
+#include <vector>
+
 #include "optimizer/optimizer.h"
 #include "optimizer/irpass.h"
 #include "ir/visitor.h"
@@ -49,6 +52,7 @@ class CompositeReuse {
   int count;
 };
 
-}
-}
-#endif //MINDSPORE_CCSRC_OPTIMIZER_COMPOSITE_OP_REUSE_H
+}  // namespace opt
+}  // namespace mindspore
+#endif  // MINDSPORE_CCSRC_OPTIMIZER_COMPOSITE_OP_REUSE_H
+

@@ -19,16 +19,27 @@ from .ops_resolver import ResolveOp
 ops_selector = ResolveOp.new_ops_selector("mindspore.ops.operations._grad_ops", "mindspore.nn.composite_ops")
 
 @ops_selector
-class MaximumGrad: pass
+class MaximumGrad:
+    def __call__(self, *args):
+        pass
 
 @ops_selector
-class MinimumGrad: pass
+class MinimumGrad:
+    def __call__(self, *args):
+        pass
 
 @ops_selector
-class AbsGrad: pass
+class AbsGrad:
+    def __call__(self, *args):
+        pass
 
 @ops_selector
-class BiasAddGrad: pass
+class BiasAddGrad:
+    def __call__(self, *args):
+        pass
 
-@ops_selector('W')
+@ops_selector
 class TanhGrad: pass
+    def __call__(self, *args):
+        pass
+

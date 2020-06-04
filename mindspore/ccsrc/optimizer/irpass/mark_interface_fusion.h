@@ -17,9 +17,10 @@
 #ifndef MINDSPORE_CCSRC_OPTIMIZER_IRPASS_MARK_INFERFACE_FUSION_H
 #define MINDSPORE_CCSRC_OPTIMIZER_IRPASS_MARK_INFERFACE_FUSION_H
 
+#include <string>
 #include <sstream>
 
-#include <mindspore/ccsrc/session/anf_runtime_algorithm.h>
+#include "session/anf_runtime_algorithm.h"
 #include "optimizer/optimizer.h"
 #include "optimizer/irpass.h"
 #include "ir/visitor.h"
@@ -87,7 +88,7 @@ class MarkInterfaceFusion : public AnfVisitor {
   AnfNodePtr y_{nullptr};
 };
 
-}
-}
-}
-#endif //MINDSPORE_CCSRC_OPTIMIZER_IRPASS_MARK_INFERFACE_FUSION_H
+}  // namespace irpass
+}  // namespace opt
+}  // namespace mindspore
+#endif  // MINDSPORE_CCSRC_OPTIMIZER_IRPASS_MARK_INFERFACE_FUSION_H

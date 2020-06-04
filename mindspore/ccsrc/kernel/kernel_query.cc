@@ -57,8 +57,6 @@ void KernelQueryAll(const CNodePtr &kernel_node,
   MS_EXCEPTION_IF_NULL(kernel_node);
   MS_EXCEPTION_IF_NULL(kernel_info_list);
 
-  std::string op_name = AnfAlgo::GetCNodeName(kernel_node);
-
   TbeMetadataInfo(kernel_node, kernel_info_list);
   if (kernel_info_list->empty()) {
     AkgMetadataInfo(kernel_node, kernel_info_list);
@@ -93,7 +91,7 @@ void KernelQuery(const CNodePtr &kernel_node, std::vector<std::shared_ptr<kernel
   std::string op_name = AnfAlgo::GetCNodeName(kernel_node);
 
   switch (kernel_type) {
-    case KernelType::AUTO_DIFF_KERNEL:
+    case KernelType::AKG_KERNEL:
       AkgMetadataInfo(kernel_node, kernel_info_list);
       break;
     default:

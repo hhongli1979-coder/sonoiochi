@@ -94,9 +94,9 @@ def run_pretrain():
         rank = 0
         device_num = 1
 
-    ds, new_repeat_count = create_bert_dataset(args_opt.epoch_size, device_num, rank, args_opt.do_shuffle,
-                                               args_opt.enable_data_sink, args_opt.data_sink_steps,
-                                               args_opt.data_dir, args_opt.schema_dir)
+    ds, _ = create_bert_dataset(args_opt.epoch_size, device_num, rank, args_opt.do_shuffle,
+                                args_opt.enable_data_sink, args_opt.data_sink_steps,
+                                args_opt.data_dir, args_opt.schema_dir)
 
     netwithloss = BertNetworkWithLoss(bert_net_cfg, True)
 
@@ -124,7 +124,7 @@ def run_pretrain():
     if args_opt.enable_save_ckpt == "true":
         config_ck = CheckpointConfig(save_checkpoint_steps=args_opt.save_checkpoint_steps,
                                      keep_checkpoint_max=args_opt.save_checkpoint_num)
-        ckpoint_cb = ModelCheckpoint(prefix='checkpoint_bert', config=config_ck)
+        _ = ModelCheckpoint(prefix='checkpoint_bert', config=config_ck)
         #callback.append(ckpoint_cb)
 
     if args_opt.checkpoint_path:

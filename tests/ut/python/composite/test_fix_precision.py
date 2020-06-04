@@ -72,7 +72,7 @@ class FusedBatchNorm(Composite):
         self.inplaceAssign2 = P.InplaceAssign()
         for _, value in vars(self).items():
             if isinstance(value, Primitive):
-               value.add_prim_attr("fix_precision", fix_precision)
+                value.add_prim_attr("fix_precision", fix_precision)
 
     def construct(self, x, scale, b, moving_mean, moving_variance):
         axes = (3, 2, 0) # NCHW

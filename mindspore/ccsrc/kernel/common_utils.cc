@@ -22,7 +22,6 @@
 #include "nlohmann/json.hpp"
 #include "session/anf_runtime_algorithm.h"
 #include "common/utils.h"
-#include "tbe/tbe_kernel_mod.h"
 #include "ir/manager.h"
 #include "ir/meta_tensor.h"
 #include "ir/func_graph.h"
@@ -408,7 +407,7 @@ void SetKernelBuildInfo(const std::shared_ptr<KernelBuildInfo::KernelBuildInfoBu
   }
 
   if (imply_type == kAKG) {
-    builder->SetKernelType(AUTO_DIFF_KERNEL);
+    builder->SetKernelType(AKG_KERNEL);
   } else if (imply_type == kAICPU) {
     builder->SetKernelType(AICPU_KERNEL);
   } else {
@@ -634,23 +633,16 @@ std::vector<std::pair<AnfNodePtr, size_t>> GetOutputIndex(const std::vector<AnfN
     bool found = false;
     auto pree_node = AnfAlgo::VisitKernel(output, 0);
 
-    for (auto const &anf_node : node_list) {
-      if (anf_node == pree_node.first) {
-        output_index.push_back(std::make_pair(anf_node, pree_node.second));
-        found = true;
-        break;
-      }
-    }
-    if (found) {
+    auto pos = std::find(std::begin(node_list), std::end(node_list), pree_node.first);
+    if (pos != std::end(node_list)) {
+      output_index.push_back(pree_node);
       continue;
     }
 
-    for (auto const &input_node : input_list) {
-      if (input_node == pree_node.first) {
-        output_index.push_back(std::make_pair(input_node, 0));
-        found = true;
-        break;
-      }
+    auto ret = std::find(std::begin(input_list), std::end(input_list), pree_node.first);
+    if (ret != std::end(input_list)) {
+      output_index.push_back(std::make_pair(pree_node.first, 0));
+      found = true;
     }
 
     if (!found) {

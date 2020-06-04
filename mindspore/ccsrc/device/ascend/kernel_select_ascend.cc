@@ -15,6 +15,7 @@
  */
 
 #include "device/ascend/kernel_select_ascend.h"
+
 #include <string>
 #include <vector>
 #include <memory>
@@ -23,17 +24,18 @@
 #include <map>
 #include <unordered_map>
 #include <unordered_set>
-#include "kernel/oplib/oplib.h"
+
 #include "common/utils.h"
-#include "device/kernel_info.h"
+#include "debug/anf_ir_dump.h"
+#include "operator/ops.h"
 #include "ir/func_graph.h"
+#include "utils/context/ms_context.h"
+#include "session/anf_runtime_algorithm.h"
+#include "device/kernel_info.h"
 #include "kernel/common_utils.h"
 #include "kernel/kernel_query.h"
-#include "session/anf_runtime_algorithm.h"
+#include "kernel/oplib/oplib.h"
 #include "kernel/kernel_build_info.h"
-#include "utils/context/ms_context.h"
-#include "operator/ops.h"
-#include "debug/anf_ir_dump.h"
 
 namespace mindspore {
 namespace device {
@@ -133,7 +135,7 @@ void UpdateCurMatchCounts(const kernel::KernelBuildInfo &kernel_build_info, cons
   for (size_t input_index = 0; input_index < AnfAlgo::GetInputTensorNum(kernel_node); ++input_index) {
     auto input_anf_node = kernel_node->input(input_index + 1);
     // we do not take ValueNode into consideration in composite op.
-    if (kernel_build_info.kernel_type() == KernelType::AUTO_DIFF_KERNEL) {
+    if (kernel_build_info.kernel_type() == KernelType::AKG_KERNEL) {
       if (input_anf_node->isa<ValueNode>() && AnfAlgo::GetOutputDeviceDataType(input_anf_node, 0) == kTypeUnknown) {
         continue;
       }
@@ -465,8 +467,7 @@ void SetTensorDeviceInfo(const kernel::KernelBuildInfo &selected_kernel_info, co
     if (real_input_node->isa<Parameter>() && !AnfAlgo::IsParameterWeight(real_input_node->cast<ParameterPtr>())) {
       continue;
     }
-    std::shared_ptr<kernel::KernelBuildInfo::KernelBuildInfoBuilder> builder =
-      std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
+    auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
     if (IsValueNode<tensor::Tensor>(input_kernel_node) &&
         AnfAlgo::GetOutputDeviceDataType(input_kernel_node, 0) == kTypeUnknown) {
       std::vector<std::string> output_format = {selected_kernel_info.GetInputFormat(input_index)};
@@ -478,7 +479,7 @@ void SetTensorDeviceInfo(const kernel::KernelBuildInfo &selected_kernel_info, co
     }
     // we set special device info of a input tensor.
     bool is_ref = false;
-    auto op_info = mindspore::kernel::OpLib::FindOp(AnfAlgo::GetCNodeName(kernel_node), kernel::kTBE);
+    auto op_info = kernel::OpLib::FindOp(AnfAlgo::GetCNodeName(kernel_node), kernel::kTBE);
     if (op_info != nullptr) {
       is_ref = op_info->is_ref();
     }
@@ -541,7 +542,6 @@ KernelSelectStatus SelectKernelInfo(const CNodePtr &kernel_node, KernelType kern
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list;
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> aicpu_kernel_info_list;
   MS_EXCEPTION_IF_NULL(kernel_node);
-  // select kernel info of funcgraph.
   if (AnfAlgo::IsCompositeKernel(kernel_node)) {
     auto func_graph = GetValueNode<FuncGraphPtr>(kernel_node->input(kAnfPrimitiveIndex));
     MS_EXCEPTION_IF_NULL(func_graph);

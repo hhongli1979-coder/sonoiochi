@@ -155,5 +155,5 @@ def test_composite_lamb_next_mv():
 
     print("==========================================")
     print("before: \ni2:\n{}\ni5:\n{}".format(i2, i5))
-    print("wa3:\nwi2:\n{}\nwi5:\n{}\nwup:\n{}".format(wa3, wi2, wi5, wup))
-    print("ba3:\nbi2:\n{}\nbi5:\n{}\nbup:\n{}".format(ba3, ba0, ba1, bup))
+    print("wa3:{}\nwi2:\n{}\nwi5:\n{}\nwup:\n{}".format(wa3, wi2, wi5, wup))
+    print("ba3:{}\nbi2:\n{}\nbi5:\n{}\nbup:\n{}".format(ba3, ba0, ba1, bup))

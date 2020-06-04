@@ -83,9 +83,6 @@ class OptimizeIRPassLib {
   SubstitutionPtr replace_applicator_;
   SubstitutionPtr specialize_transform_;
 
-  // uninline
-  SubstitutionPtr uninline_;
-
   // Incorporation
   SubstitutionPtr incorporate_getitem_;
   SubstitutionPtr incorporate_getitem_from_param_;

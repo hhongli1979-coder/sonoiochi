@@ -19,6 +19,7 @@
 #include "optimizer/composite_op_reuse.h"
 #include <vector>
 #include <algorithm>
+#include <string>
 #include "./common.h"
 #include "utils/graph_utils.h"
 

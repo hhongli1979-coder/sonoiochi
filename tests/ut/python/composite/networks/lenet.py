@@ -16,7 +16,7 @@ import numpy as np
 import mindspore.nn as nn
 from mindspore.ops import operations as P
 from mindspore import Tensor
-from .basic import Dense
+from tests.ut.python.composite.networks.basic import Dense
 from mindspore.nn.composite_ops import ReLU
 
 class LeNet(nn.Cell):

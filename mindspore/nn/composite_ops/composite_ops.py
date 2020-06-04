@@ -13,26 +13,21 @@
 # limitations under the License.
 # ============================================================================
 """composite ops"""
-from typing import Iterable
 import mindspore.common.dtype as DT
 import mindspore.context as context
-import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
-from mindspore.ops import composite as C
-from ..cell import Cell, Composite
-from ..._checkparam import ParamValidator as validator
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
 from mindspore.ops.primitive import constexpr
 from mindspore._extends import cell_attr_register
-from mindspore.nn.optim.optimizer import Optimizer
 from mindspore.common.initializer import initializer
 from mindspore.communication.management import get_group_size, get_rank
 from mindspore.communication import management
 from mindspore._checkparam import check_int_positive
-from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
 from mindspore.ops.operations import _grad_ops as G
+from ..cell import Cell, Composite
+from ..._checkparam import ParamValidator as validator
 
 
 @constexpr
@@ -48,6 +43,26 @@ def _shape_infer(x_shape, num_feature):
 
 
 class MaximumGrad(Composite):
+    """ Backprop function for Maximum operator
+    compares x and y elementwise, dout should has the same shape with x and y.
+
+    Inputs:
+        x (Tensor):
+        y (Tensor): x and y should have same shape
+        dout (Tensor): has the same shape as x and y, next operator's backprop output
+
+    Outputs:
+        dx (Tensor): has the same shape as x and y, returns dout element if
+        `x >= y` returns true at the same position, or returns zero at that
+        position
+        dy (Tensor): has the same shape as x and y, dy = dout - dx
+
+    Examples:
+        >>> layer = MaximumGrad()
+        >>> output = layer(Tensor([1,2,3], [3, 2, 1], [4, 5, 6]))
+
+    """
+
     def __init__(self, grad_x=True, grad_y=True):
         super(MaximumGrad, self).__init__()
         self.grad_x = grad_x
@@ -60,13 +75,32 @@ class MaximumGrad(Composite):
     def construct(self, x, y, dout):
         cmp_result = self.greater_equal(x, y)
         dx = self.select(cmp_result, dout, self.zeros_like(dout))
-        # dy = self.select(cmp_result, self.zeros_like(dout), dout)
         dy = dout - dx
 
         return dx, dy
 
 
 class MinimumGrad(Composite):
+    """ Backprop function for Minimum operator
+    compares x and y elementwise, dout should has the same shape with x and y.
+
+    Inputs:
+        x (Tensor):
+        y (Tensor): x and y should have same shape
+        dout (Tensor): has the same shape as x and y, next operator's backprop output
+
+    Outputs:
+        dx (Tensor): has the same shape as x and y, returns dout element if
+        `x <= y` returns true at the same position, or returns zero at that
+        position
+        dy (Tensor): has the same shape as x and y, dy = dout - dx
+
+    Examples:
+        >>> layer = MinimumGrad()
+        >>> output = layer(Tensor([1,2,3], [3, 2, 1], [4, 5, 6]))
+
+    """
+
     def __init__(self, grad_x=True, grad_y=True):
         super(MinimumGrad, self).__init__()
         self.grad_x = grad_x
@@ -86,6 +120,21 @@ class MinimumGrad(Composite):
 
 
 class AbsGrad(Composite):
+    """
+    Abs's backprop function
+
+    Inputs:
+        input_x (Tensor): input data of this operator
+        dout (Tensor): output of the next operator's backprop function
+
+    Outputs:
+        res (Tensor): has the same shape as input_x
+
+    Examples:
+        >>> back = AbsGrad()
+        >>> output = back(Tensor([1, 2, 3]), Tensor([4, 5, 6]))
+    """
+
     def __init__(self):
         super(AbsGrad, self).__init__()
         self.mul = P.Mul()
@@ -96,7 +145,7 @@ class AbsGrad(Composite):
 
     def construct(self, input_x, dout):
         NUM_MAX = 32768
-        mul_max = self.mul(input_x, P.Fill()(P.DType()(input_x), (1, ), NUM_MAX))
+        mul_max = self.mul(input_x, P.Fill()(P.DType()(input_x), (1,), NUM_MAX))
         res_abs = self.abs(mul_max)
         res_div = self.div(mul_max, res_abs)
         res_round = self.round(res_div)
@@ -104,215 +153,23 @@ class AbsGrad(Composite):
         return res
 
 
-class BNTrainingUpdateX(Composite):
-    def __init__(self, epsilon=1e-5, factor=0.1):
-        super(BNTrainingUpdateX, self).__init__()
-        self.epsilon = epsilon
-        self.factor = factor
-        self.mul = P.Mul()
-        self.add = P.TensorAdd()
-        self.add.add_prim_attr("output_precision", "float16")
-
-    def construct(self, x, multiplier, addend):
-        res_y = self.add(self.mul(multiplier, x), addend)
-        return res_y
-
-
-class BNTrainingUpdateSum(Composite):
-    def __init__(self, epsilon=1e-5, factor=0.1):
-        super(BNTrainingUpdateSum, self).__init__()
-        self.epsilon = epsilon
-        self.factor = factor
-        self.mul = P.Mul()
-        self.sub = P.Sub()
-        self.add = P.TensorAdd()
-        self.add_fp16 = P.TensorAdd()
-        self.add_fp16.add_prim_attr("fix_precision", "float16")
-        self.sqrt = P.Sqrt()
-        self.reshape = P.Reshape()
-        self.cast = P.Cast()
-        self.dtype = P.DType()
-        self.shape = P.Shape()
-
-    def construct(self, x, sum, square_sum, scale, offset, mean, variance):
-        shape_x = self.shape(x)
-        mid_shape = (1, shape_x[1], 1, 1)
-        num = shape_x[0] * shape_x[2] * shape_x[3]
-        num_rec = 1.0 / P.Fill()(self.dtype(x), (1,), num)
-        save_mean_reduce = self.mul(sum, num_rec)
-        variance_div = self.mul(square_sum, num_rec)
-        variance_square = self.mul(save_mean_reduce, save_mean_reduce)
-        save_variance_reduce = self.sub(variance_div, variance_square)
-
-        multiplier_add = self.add(save_variance_reduce, self.epsilon)
-        multiplier_sqrt = self.sqrt(multiplier_add)
-        multiplier_div = scale / multiplier_sqrt
-        multiplier = self.reshape(multiplier_div, mid_shape)
-
-        addend_mul = self.mul(multiplier_div, save_mean_reduce)
-        addend_sub = self.sub(offset, addend_mul)
-        addend = self.reshape(addend_sub, mid_shape)
-        if num == 1:
-            batch_var_scaler = 0.0
-        else:
-            batch_var_scaler = num / (num - 1)
-        batch_var_scaler = P.Fill()(self.dtype(x), (1,), batch_var_scaler)
-        batch_variance = save_variance_reduce * batch_var_scaler
-        factor_reverse = 1.0 - self.factor
-        mean_mul = save_mean_reduce * P.Fill()(self.dtype(x), (1,), self.factor)
-        mean_mul_rev = mean * P.Fill()(self.dtype(x), (1,), factor_reverse)
-        _mean = self.add(mean_mul, mean_mul_rev)
-
-        var_mul = batch_variance * P.Fill()(self.dtype(x), (1,), self.factor)
-        var_mul_rev = variance * P.Fill()(self.dtype(x), (1,), factor_reverse)
-        _variance = self.add(var_mul, var_mul_rev)
-
-        save_mean_reduce = P.InplaceAssign()(mean, _mean, save_mean_reduce)
-        save_variance_reduce = P.InplaceAssign()(variance, _variance, save_variance_reduce)
-
-        return multiplier, addend, save_mean_reduce, save_variance_reduce
-
-
-class BNTrainingUpdate(Composite):
-    def __init__(self, epsilon=1e-5, factor=0.1):
-        super(BNTrainingUpdate, self).__init__()
-        self.epsilon = epsilon
-        self.factor = factor
-        self.mul = P.Mul()
-        self.sub = P.Sub()
-        self.add = P.TensorAdd()
-        self.add_fp16 = P.TensorAdd()
-        self.add_fp16.add_prim_attr("fix_precision", "float16")
-        self.sqrt = P.Sqrt()
-        self.reshape = P.Reshape()
-        self.cast = P.Cast()
-        self.dtype = P.DType()
-        self.shape = P.Shape()
-
-    def construct(self, x, sum, square_sum, scale, offset, mean, variance):
-        shape_x = self.shape(x)
-        mid_shape = (1, shape_x[1], 1, 1)
-        num = shape_x[0] * shape_x[2] * shape_x[3]
-        num_rec = 1.0 / P.Fill()(self.dtype(x), (1, ), num)
-        save_mean_reduce = self.mul(sum, num_rec)
-        variance_div = self.mul(square_sum, num_rec)
-        variance_square = self.mul(save_mean_reduce, save_mean_reduce)
-        save_variance_reduce = self.sub(variance_div, variance_square)
-
-        multiplier_add = self.add(save_variance_reduce, self.epsilon)
-        multiplier_sqrt = self.sqrt(multiplier_add)
-        multiplier_div = scale / multiplier_sqrt
-        multiplier = self.reshape(multiplier_div, mid_shape)
-
-        addend_mul = self.mul(multiplier_div, save_mean_reduce)
-        addend_sub = self.sub(offset, addend_mul)
-        addend = self.reshape(addend_sub, mid_shape)
-        res_y = self.add_fp16(self.mul(multiplier, x), addend)
-        if num == 1:
-            batch_var_scaler = 0.0
-        else:
-            batch_var_scaler = num / (num - 1)
-        batch_var_scaler = P.Fill()(self.dtype(x), (1, ), batch_var_scaler)
-        batch_variance = save_variance_reduce * batch_var_scaler
-        factor_reverse = 1.0 - self.factor
-        mean_mul = save_mean_reduce * P.Fill()(self.dtype(x), (1, ), self.factor)
-        mean_mul_rev = mean * P.Fill()(self.dtype(x), (1, ), factor_reverse)
-        _mean = self.add(mean_mul, mean_mul_rev)
-
-        var_mul = batch_variance * P.Fill()(self.dtype(x), (1, ), self.factor)
-        var_mul_rev = variance * P.Fill()(self.dtype(x), (1, ), factor_reverse)
-        _variance = self.add(var_mul, var_mul_rev)
-
-        res_y = P.InplaceAssign()(mean, _mean, res_y)
-        res_y = P.InplaceAssign()(variance, _variance, res_y)
-
-        res = (res_y, save_mean_reduce, save_variance_reduce)
-        return res
-
-
-class BNTrainingUpdateGrad(Composite):
-    def __init__(self, epsilon=0.0001):
-        super(BNTrainingUpdateGrad, self).__init__()
-        self.epsilon = epsilon
-        self.cast = P.Cast()
-        self.mul = P.Mul()
-        self.mul.add_prim_attr("fix_precision", "float32")
-        self.reshape = P.Reshape()
-        self.sqrt = P.Sqrt()
-        self.sqrt.add_prim_attr("fix_precision", "float32")
-        self.dtype = P.DType()
-        self.shape = P.Shape()
-        self.reduce_sum_scale = P.ReduceSum()
-        self.reduce_sum_scale.add_prim_attr("atomic_add", "scale_mul")
-        self.reduce_sum_scale.add_prim_attr("fix_precision", "float32")
-        self.reduce_sum_grad = P.ReduceSum()
-        self.reduce_sum_grad.add_prim_attr("atomic_add", "grads")
-        self.reduce_sum_grad.add_prim_attr("fix_precision", "float32")
-        self.add = P.TensorAdd()
-        self.add.add_prim_attr("fix_precision", "float32")
-        self.div = P.RealDiv()
-        self.div.add_prim_attr("fix_precision", "float32")
-
-    def construct(self, grads, x, batch_mean, batch_variance):
-        shape_x = self.shape(x)
-        mid_shape = (1, shape_x[1], 1, 1)
-        axis = [0, 2, 3]
-        batch_mean_inverse = self.mul(batch_mean, -1)
-        input_mean = self.reshape(batch_mean_inverse, mid_shape)
-        x_sub = self.add(x, input_mean)
-
-        data_adds = self.add(batch_variance, P.Fill()(self.dtype(x), (1, ), self.epsilon))
-        data_rsqrt = self.sqrt(data_adds)
-        data_rsqrts = self.div(1.0, data_rsqrt)
-        rsqrts_broadcast = self.reshape(data_rsqrts, mid_shape)
-        x_norm = self.mul(x_sub, rsqrts_broadcast)
-
-        scale_mul = self.mul(grads, x_norm)
-        return (self.reduce_sum_scale(scale_mul, axis), self.reduce_sum_grad(grads, axis))
-
-
-class BNTrainingReduceGrad(Composite):
-    def __init__(self, epsilon=0.0001):
-        super(BNTrainingReduceGrad, self).__init__()
-        self.sqrt = P.Sqrt()
-        self.epsilon = epsilon
-        self.mul = P.Mul()
-        self.mul_fp16_out = P.Mul()
-        self.mul_fp16_out.add_prim_attr("output_precision", "float16")
-        self.div = P.RealDiv()
-        self.reshape = P.Reshape()
-        self.add = P.TensorAdd()
-        self.reshape = P.Reshape()
-
-    def construct(self, grads, x, diff_scale, diff_offset, scale, saved_mean, saved_variance):
-        shape_grads = P.Shape()(grads)
-        num = shape_grads[0] * shape_grads[2] * shape_grads[3]
-        num_rec = 1.0 / P.Fill()(P.DType()(grads), (1, ), num)
-        mid_shape = (1, shape_grads[1], 1, 1)
-
-        data_sqrt = self.sqrt(self.add(saved_variance, self.epsilon))
-        scale_inv = self.mul(diff_scale, num_rec)
-        scale_inv_reverse = self.mul(diff_scale, (-1.0) * num_rec)
-        offset_inv_reverse = self.mul(diff_offset, (-1.0) * num_rec)
-
-        multiplier = self.div(scale_inv_reverse, data_sqrt)
-        addend_div = self.div(saved_mean, data_sqrt)
-        addend_mul = self.mul(addend_div, scale_inv)
-        addend = self.add(addend_mul, offset_inv_reverse)
-
-        multiplier_reshape = self.reshape(multiplier, mid_shape)
-        addend_reshape = self.reshape(addend, mid_shape)
-        coef_mul = self.mul(multiplier_reshape, x)
-        coef_add = self.add(grads, coef_mul)
-        coef = self.add(coef_add, addend_reshape)
-
-        mul_scale = self.div(scale, data_sqrt)
-        mul_scale_reshape = self.reshape(mul_scale, mid_shape)
-        res = self.mul_fp16_out(coef, mul_scale_reshape)
-        return res
-
-
 class ApplyMomentum(Composite):
+    """
+    Update '*var' according to the ApplyMomentum algorithm.
+
+    accumulation = accumulation * momentum + gradient
+    variable -= gradient * learning_rate + accumulation * momentum * learning_rate
+
+    Inputs:
+        variable (Tensor): mutable tensor var
+        accumulation (Tensor): mutable tensor accum
+        learning_rate (float32): learning rate
+        gradient (float32): The gradient
+        momentum (float32): Momentum
+
+    Outputs: updated accumulation and variable
+    """
+
     def __init__(self,
                  use_nesterov=False,
                  use_locking=False,
@@ -342,6 +199,10 @@ class ApplyMomentum(Composite):
 
 
 class BiasAdd(Composite):
+    """
+    return the sum of x and bias
+    """
+
     def __init__(self):
         super(BiasAdd, self).__init__()
 
@@ -355,6 +216,7 @@ class BiasAdd(Composite):
         return res
 
 class BiasAddGrad(Composite):
+    """ backprop function of BiasAdd """
     def __init__(self):
         super(BiasAddGrad, self).__init__()
 
@@ -369,6 +231,24 @@ class BiasAddGrad(Composite):
 
 
 class EqualCount(Composite):
+    """
+    Computes the number of the same elements of two tensors.
+    The two input tensors should have same shape and data type.
+
+    Inputs:
+        x (Tensor): the first input tensor.
+        y (Tensor): the second input tensor.
+
+    Outputs:
+        res (Tensor): witht the type same as input tensor and size as (1,).
+
+    Examples:
+        >>> x = Tensor(np.array([1, 2, 3]), mindspore.int32)
+        >>> y = Tensor(np.array([1, 2, 4]), mindspore.int32)
+        >>> equal_count = P.EqualCount()
+        >>> equal_count(x, y)
+        [2]
+    """
     def __init__(self):
         super(EqualCount, self).__init__()
 
@@ -376,80 +256,23 @@ class EqualCount(Composite):
         equal_bool = P.Equal()(P.Cast()(x, DT.float32), P.Cast()(y, DT.float32))
         equal_count = P.Cast()(equal_bool, DT.float16)
 
-        axes = (0, )
+        axes = (0,)
         res = P.ReduceSum()(equal_count, axes)
         res = P.Cast()(res, P.DType()(x))
         return res
 
-# Black BNTrainingReduce + White BNTrainingReduceGrad + White BNTrainingUpdate + White BNTrainingUpdateGrad
-
-
-class FusedBatchNorm_4(Cell):
-    def __init__(self):
-        super(FusedBatchNorm_4, self).__init__()
-        self.bn_training_reduce = P.nn_ops.BNTrainingReduce(mode=1)
-        self.bn_training_reduce_grad = BNTrainingReduceGrad()
-        self.bn_training_update = BNTrainingUpdate()
-
-    def construct(self, x, scale, b, mean, variance):
-        sum_, square_sum_ = self.bn_training_reduce(x)
-        ret = self.bn_training_update(x, sum_, square_sum_, scale, b, mean, variance)
-        return ret
-
-    def bprop(self, x, scale, b, mean, variance, out, dout):
-        saved_mean = out[1]
-        saved_variance = out[2]
-        diff_scale, diff_offset = BNTrainingUpdateGrad()(dout[0], x, saved_mean, saved_variance)
-        y = self.bn_training_reduce_grad(dout[0], x, diff_scale, diff_offset, scale, saved_mean, saved_variance)
-        return y, diff_scale, diff_offset, zeros_like(mean), zeros_like(variance)
-
-# Black BNTrainingReduce + Black BNTrainingReduceGrad + White BNTrainingUpdate + White BNTrainingUpdateGrad
-
-
-class FusedBatchNorm(Cell):
-    def __init__(self, mode=0, epsilon=1e-5, momentum=0.1):
-        super(FusedBatchNorm, self).__init__()
-        self.bn_training_reduce = P.nn_ops.BNTrainingReduce(mode=1)
-        self.bn_training_update_sum = BNTrainingUpdateSum()
-        self.bn_training_update_x = BNTrainingUpdateX()
-
-    def construct(self, x, scale, b, mean, variance):
-        sum_, square_sum_ = self.bn_training_reduce(x)
-        multiplier, addend, save_mean_reduce, save_variance_reduce = \
-            self.bn_training_update_sum(x, sum_, square_sum_, scale, b, mean, variance)
-        ret = self.bn_training_update_x(x, multiplier, addend)
-        return ret, save_mean_reduce, save_variance_reduce
-
-    def bprop(self, x, scale, b, mean, variance, out, dout):
-        saved_mean = out[1]
-        saved_variance = out[2]
-        diff_scale, diff_offset = BNTrainingUpdateGrad()(dout[0], x, saved_mean, saved_variance)
-        y = P._grad_ops.BNTrainingReduceGrad()(dout[0], x, diff_scale, diff_offset, scale, saved_mean, saved_variance)
-        return y, diff_scale, diff_offset, zeros_like(mean), zeros_like(variance)
-
-# Unused, backup version
-
-
-class FusedBatchNorm_2(Cell):
-    def __init__(self):
-        super(FusedBatchNorm_2, self).__init__()
-        self.bn_training_reduce = P.nn_ops.BNTrainingReduce(mode=1)
-        self.bn_training_update = BNTrainingUpdate()
-
-    def construct(self, x, scale, b, mean, variance):
-        sum_, square_sum_ = self.bn_training_reduce(x)
-        ret = self.bn_training_update(x, sum_, square_sum_, scale, b, mean, variance)
-        return ret
-
-    def bprop(self, x, scale, b, mean, variance, out, dout):
-        saved_mean = out[1]
-        saved_variance = out[2]
-        diff_scale, diff_offset = BNTrainingUpdateGrad()(dout[0], x, saved_mean, saved_variance)
-        y = P._grad_ops.BNTrainingReduceGrad()(dout[0], x, diff_scale, diff_offset, scale, saved_mean, saved_variance)
-        return y, diff_scale, diff_offset, zeros_like(mean), zeros_like(variance)
-
 
 class ReduceMean(Composite):
+    """operator ReduceMean
+    Inputs:
+        x (Tensor) input tensor.
+        axis (Tuple of int): the axis of reduce
+        keep_dimps (bool): if true, retains reduced dimentions with length 1.
+
+    Outputs:
+        res (Tensor): output tensor, has the same shape and type as the input tensor.
+    """
+
     def __init__(self, keep_dims=True):
         super(ReduceMean, self).__init__()
         self.keep_dims = validator.check_type('keep_dims', keep_dims, [bool])
@@ -462,12 +285,21 @@ class ReduceMean(Composite):
             value_num *= shape[i]
 
         data_sum = self.sum(x, axis)
-        avg = 1.0 / P.Fill()(P.DType()(x), (1, ), value_num)
+        avg = 1.0 / P.Fill()(P.DType()(x), (1,), value_num)
         res = data_sum * avg
         return res
 
 
 class ReLU(Composite):
+    """
+    return ReLU result of input data
+
+    Inputs:
+        x (Tensor): input data
+
+    Outputs:
+        result (Tensor): result of relu(x)
+    """
     def __init__(self):
         super(ReLU, self).__init__()
         self.max = P.Maximum()
@@ -477,6 +309,30 @@ class ReLU(Composite):
 
 
 class SoftmaxCrossEntropyWithLogits(Composite):
+    """Computes softmax cross entropy cost.
+    softmax = e^(x-max) / Σ(e^x-max))
+    log(softmax) = (x-max) - log(Σe^(x-max))
+    cross_entropy = -Σ(y * log(softmax)))
+
+    Parameters
+    ----------
+    features: Tensor
+        input tensor contains shape and dtype attributes.
+        source data type support "float16", "float32".
+    labels: Tensor
+        input tensor contains shape and dtype attributes.
+        must have the same type as 'features'.
+
+    Returns
+    -------
+    loss: Tensor
+        data of output.
+        has the same type as 'features'
+    backprop: Tensor
+        data of output.
+        has the same type as 'features'
+    """
+
     def __init__(self):
         super(SoftmaxCrossEntropyWithLogits, self).__init__()
         self.max = P.ReduceMax(keep_dims=True)
@@ -486,13 +342,13 @@ class SoftmaxCrossEntropyWithLogits(Composite):
         data_max = self.max(features, (1,))
         data_sub = features - data_max
         data_exp = P.Exp()(data_sub)
-        data_sum = self.sum_keep_dims(data_exp, (1, ))
+        data_sum = self.sum_keep_dims(data_exp, (1,))
         data_div = data_exp / data_sum
         data_log_tmp = P.Log()(data_sum)
         data_log = data_sub - data_log_tmp
         data_mul = labels * data_log
         data_muls = P.Neg()(data_mul)
-        loss = P.ReduceSum()(data_muls, (1, ))
+        loss = P.ReduceSum()(data_muls, (1,))
         backprop = data_div - labels
         return loss, backprop
 
@@ -503,6 +359,7 @@ class SoftmaxCrossEntropyWithLogits(Composite):
 
 
 class LayerNormForward(Composite):
+    """ Forward function of the LayerNorm operator. """
     def __init__(self, begin_norm_axis=1, begin_params_axis=1):
         super(LayerNormForward, self).__init__()
         self.begin_norm_axis = validator.check_type('begin_norm_axis', begin_norm_axis, [int])
@@ -563,6 +420,22 @@ class LayerNormForward(Composite):
 
 
 class LayerNormXBackprop(Composite):
+    """
+    Together with LayerNormBetaGammaBackprop, to supply the backprop
+    functionality for LayerNorm.
+
+    Inputs:
+        dy: first item of the next operator's backprop's output
+        input_x: first input of the forward function of LayerNorm
+        variance: second input of the forward function of LayerNorm
+        mean: third input of the forward function of LayerNorm
+        input_gamma: fourth input of the forward function of LayerNorm
+
+    Outputs:
+        pd_x: output of this operator, will be used as the first item of the
+              result of LayerNorm's backprop function
+    """
+
     def __init__(self):
         super(LayerNormXBackprop, self).__init__()
         self.sum_keep_dims = P.ReduceSum(keep_dims=True)
@@ -622,6 +495,23 @@ class LayerNormXBackprop(Composite):
 
 
 class LayerNormBetaGammaBackprop(Composite):
+    """
+    Together with LayerNormXBackprop, to supply the backprop functionality for
+    LayerNorm.
+
+    Inputs:
+        dy: first item of the next operator's backprop's output
+        input_x: first input of the forward function of LayerNorm
+        variance: second input of the forward function of LayerNorm
+        mean: third input of the forward function of LayerNorm
+        input_gamma: fourth input of the forward function of LayerNorm
+
+    Outputs:
+        pd_beta: first item of return value of this operator, will be used as
+                 the second item of the LayerNorm's backprop function
+        pd_gamma: second item of return value of this operator, will be used as
+                  the third item of the LayerNorm's backprop function
+    """
     def __init__(self):
         super(LayerNormBetaGammaBackprop, self).__init__()
         self.sum_not_keep_dims = P.ReduceSum(keep_dims=False)
@@ -653,6 +543,20 @@ class LayerNormBetaGammaBackprop(Composite):
 
 
 class LogSoftmax(Composite):
+    """return the result of log(Softmax(input_x))
+
+    Parameters
+    ----------
+    input_x: Tensor
+        input data
+    axis: int
+        axis along which LogSoftmax will be computed.
+
+    Return
+    ------
+        res: Tensor
+    """
+
     def __init__(self, axis=-1):
         super(LogSoftmax, self).__init__()
         self.axis = validator.check_type('axis', axis, [int])
@@ -664,11 +568,11 @@ class LogSoftmax(Composite):
         self.mul = P.Mul()
 
     def construct(self, input_x):
-        data_max = self.max_keep_dims(input_x, (self.axis, ))
+        data_max = self.max_keep_dims(input_x, (self.axis,))
         data_sub = self.sub(input_x, data_max)
 
         data_exp = self.exp(data_sub)
-        data_sum = self.sum_keep_dims(data_exp, (self.axis, ))
+        data_sum = self.sum_keep_dims(data_exp, (self.axis,))
         data_log = self.log(data_sum)
 
         res = self.sub(data_sub, data_log)
@@ -679,14 +583,17 @@ class LogSoftmax(Composite):
         input_dy = dout
 
         data_exp = self.exp(input_x)
-        data_sum = self.sum_keep_dims(input_dy, (self.axis, ))
+        data_sum = self.sum_keep_dims(input_dy, (self.axis,))
         data_softmax = self.mul(data_exp, data_sum)
 
         res = self.sub(input_dy, data_softmax)
-        return res,
+        return (res,)
 
 
 class Tanh(Composite):
+    """
+    calculating data's tanh elementwise, :math: `(e^(2*x)-1)/(e^(2*x)+1)`
+    """
     def __init__(self):
         super(Tanh, self).__init__()
         self.abs = P.Abs()
@@ -720,7 +627,7 @@ class Tanh(Composite):
         anuminate = self.add(data_mul, 1.0)
         res = self.mul_fp16(anuminate, input_dy)
 
-        return res,
+        return (res,)
 
 class TanhGrad(Composite):
     def __init__(self):
@@ -742,6 +649,10 @@ class TanhGrad(Composite):
         return res
 
 class Gelu(Composite):
+    """
+    calculate gelu result of input data
+    """
+
     def __init__(self):
         super(Gelu, self).__init__()
         self.add = P.TensorAdd()
@@ -786,6 +697,7 @@ class Gelu(Composite):
         return result
 
     def bprop(self, input_x, out, dout):
+        """ register backprop function for Gelu """
         data_x = input_x
         data_gelu = out
         data_dy = dout
@@ -825,10 +737,29 @@ class Gelu(Composite):
         res_grad = self.div(dividend, divisor)
 
         result = self.mul(res_grad, data_dy)
-        return result,
+        return (result,)
 
 
 class Softmax(Composite):
+    """
+    Operator Softmax
+    .. math: `exp(x-max(x)) / sum(exp(x-max(x)))`
+
+    Args:
+        axis (int, tuple): Axis along which the softmax normalization is applied
+
+    Inputs:
+        x (Tensor): input data for softmax
+
+    Outputs:
+        output (Tensor): a tensor with the same shape of the input
+
+    Examples:
+        >>> layer = Softmax(1)
+        >>> x = Tensor(np.array([1.2, 2.1], [2.2, 3.2]), mindspore.float32)
+        >>> output = layer(x)
+    """
+
     def __init__(self, axis):
         super(Softmax, self).__init__()
         validator.check_type("axis", axis, [int, tuple])
@@ -857,7 +788,7 @@ class Softmax(Composite):
         sum_res = self.sum(mul_res, self.axis)
         sub_res = self.sub(dout, sum_res)
         res = self.mul(sub_res, out)
-        return res,
+        return (res,)
 
 class BatchNorm2d(Cell):
     """Batch Normalization base class."""
@@ -916,7 +847,7 @@ class BatchNorm2d(Cell):
 
         if context.get_context("enable_ge"):
             self.is_ge_backend = True
-            self.momentum = Tensor(1.0 - momentum, mstype.float32)
+            self.momentum = Tensor(1.0 - momentum, DT.float32)
         else:
             self.is_ge_backend = False
             self.momentum = 1.0 - momentum
@@ -992,7 +923,7 @@ class BatchNorm2d(Cell):
             self.num_features, self.eps, self.momentum, self.gamma, self.beta, self.moving_mean, self.moving_variance)
 
 class LayerNorm(Cell):
-    """
+    r"""
     Applies Layer Normalization over a mini-batch of inputs.
 
     Layer normalization is widely used in recurrent neural networks. It applies
@@ -1041,7 +972,7 @@ class LayerNorm(Cell):
         super(LayerNorm, self).__init__()
         self.begin_norm_axis = begin_norm_axis
         self.begin_params_axis = begin_params_axis
-        self.layer_norm = LayerNormForward(begin_norm_axis=self.begin_norm_axis, begin_params_axis=self.begin_params_axis)
+        self.layer_norm = LayerNormForward(begin_norm_axis, begin_params_axis)
         self.layer_norm_x_grad = LayerNormXBackprop()
         self.layer_norm_beta_gamma = LayerNormBetaGammaBackprop()
         self.layer_norm_grad = G.LayerNormGrad(self.begin_norm_axis, self.begin_params_axis)
@@ -1065,6 +996,8 @@ class LayerNorm(Cell):
     #     return pd_x, pd_gamma, pd_beta
 
 class LambUpdateWithLR(Composite):
+    """ used by Lamb """
+
     def __init__(self):
         super(LambUpdateWithLR, self).__init__()
         self.greater = P.Greater()
@@ -1092,6 +1025,7 @@ class LambUpdateWithLR(Composite):
         return sub0
 
 class LambNextMV(Composite):
+    """ used by Lamb """
     def __init__(self):
         super(LambNextMV, self).__init__()
         self.mul = P.Mul()

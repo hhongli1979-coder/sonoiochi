@@ -17,6 +17,8 @@
 #ifndef MINDSPORE_CCSRC_PRE_ACTIVATE_PASS_FUSE_COMPOSITE_H_
 #define MINDSPORE_CCSRC_PRE_ACTIVATE_PASS_FUSE_COMPOSITE_H_
 
+#include <vector>
+#include <memory>
 #include "pre_activate/common/optimizer.h"
 #include "session/kernel_graph.h"
 
@@ -44,7 +46,7 @@ const std::set<std::string> composite_black_list = {"BNTrainingUpdateSum", "Appl
 
 std::vector<AnfNodePtr> RemoveCircle(const std::vector<AnfNodePtr> &fused_op, bool is_backward = true);
 
-void TopoSortForNodeList(std::vector<AnfNodePtr> &lst);
+void TopoSortForNodeList(std::vector<AnfNodePtr> *lst);
 
 AnfNodePtr CreateNewFuseCNode(const std::shared_ptr<session::KernelGraph> &kernel_graph, const FuncGraphPtr &fg,
                               const AnfNodePtrList &inputs, const AnfNodePtrList &outputs,
@@ -57,3 +59,4 @@ void FuseComposite(const std::shared_ptr<session::KernelGraph> &kernel_graph, bo
 }  // namespace opt
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PRE_ACTIVATE_PASS_FUSE_COMPOSITE_H_
+
