@@ -25,7 +25,6 @@ from mindspore.common.initializer import initializer
 from mindspore.communication.management import get_group_size, get_rank
 from mindspore.communication import management
 from mindspore._checkparam import check_int_positive
-from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
 from mindspore.ops.operations import _grad_ops as G
 from ..cell import Cell, Composite
 from ..._checkparam import ParamValidator as validator
@@ -157,17 +156,17 @@ class AbsGrad(Composite):
 class ApplyMomentum(Composite):
     """
     Update '*var' according to the ApplyMomentum algorithm.
-    
+
     accumulation = accumulation * momentum + gradient
     variable -= gradient * learning_rate + accumulation * momentum * learning_rate
-    
+
     Inputs:
         variable (Tensor): mutable tensor var
         accumulation (Tensor): mutable tensor accum
         learning_rate (float32): learning rate
         gradient (float32): The gradient
         momentum (float32): Momentum
-    
+
     Outputs: updated accumulation and variable
     """
 
@@ -242,7 +241,7 @@ class EqualCount(Composite):
 
     Outputs:
         res (Tensor): witht the type same as input tensor and size as (1,).
-    
+
     Examples:
         >>> x = Tensor(np.array([1, 2, 3]), mindspore.int32)
         >>> y = Tensor(np.array([1, 2, 4]), mindspore.int32)
@@ -297,7 +296,7 @@ class ReLU(Composite):
 
     Inputs:
         x (Tensor): input data
-    
+
     Outputs:
         result (Tensor): result of relu(x)
     """
@@ -421,6 +420,22 @@ class LayerNormForward(Composite):
 
 
 class LayerNormXBackprop(Composite):
+    """
+    Together with LayerNormBetaGammaBackprop, to supply the backprop
+    functionality for LayerNorm.
+
+    Inputs:
+        dy: first item of the next operator's backprop's output
+        input_x: first input of the forward function of LayerNorm
+        variance: second input of the forward function of LayerNorm
+        mean: third input of the forward function of LayerNorm
+        input_gamma: fourth input of the forward function of LayerNorm
+    
+    Outputs:
+        pd_x: output of this operator, will be used as the first item of the
+              result of LayerNorm's backprop function
+    """
+
     def __init__(self):
         super(LayerNormXBackprop, self).__init__()
         self.sum_keep_dims = P.ReduceSum(keep_dims=True)
@@ -480,6 +495,23 @@ class LayerNormXBackprop(Composite):
 
 
 class LayerNormBetaGammaBackprop(Composite):
+    """
+    Together with LayerNormXBackprop, to supply the backprop functionality for
+    LayerNorm.
+
+    Inputs:
+        dy: first item of the next operator's backprop's output
+        input_x: first input of the forward function of LayerNorm
+        variance: second input of the forward function of LayerNorm
+        mean: third input of the forward function of LayerNorm
+        input_gamma: fourth input of the forward function of LayerNorm
+    
+    Outputs:
+        pd_beta: first item of return value of this operator, will be used as
+                 the second item of the LayerNorm's backprop function
+        pd_gamma: second item of return value of this operator, will be used as
+                  the third item of the LayerNorm's backprop function
+    """
     def __init__(self):
         super(LayerNormBetaGammaBackprop, self).__init__()
         self.sum_not_keep_dims = P.ReduceSum(keep_dims=False)
@@ -559,6 +591,9 @@ class LogSoftmax(Composite):
 
 
 class Tanh(Composite):
+    """
+    calculating data's tanh elementwise, :math: `(e^(2*x)-1)/(e^(2*x)+1)`
+    """
     def __init__(self):
         super(Tanh, self).__init__()
         self.abs = P.Abs()
@@ -596,6 +631,10 @@ class Tanh(Composite):
 
 
 class Gelu(Composite):
+    """
+    calculate gelu result of input data
+    """
+
     def __init__(self):
         super(Gelu, self).__init__()
         self.add = P.TensorAdd()
@@ -689,13 +728,13 @@ class Softmax(Composite):
 
     Args:
         axis (int, tuple): Axis along which the softmax normalization is applied
-    
+
     Inputs:
         x (Tensor): input data for softmax
-    
+
     Outputs:
         output (Tensor): a tensor with the same shape of the input
-    
+
     Examples:
         >>> layer = Softmax(1)
         >>> x = Tensor(np.array([1.2, 2.1], [2.2, 3.2]), mindspore.float32)
@@ -938,6 +977,8 @@ class LayerNorm(Cell):
     #     return pd_x, pd_gamma, pd_beta
 
 class LambUpdateWithLR(Composite):
+    """ used by Lamb """
+
     def __init__(self):
         super(LambUpdateWithLR, self).__init__()
         self.greater = P.Greater()
@@ -965,6 +1006,7 @@ class LambUpdateWithLR(Composite):
         return sub0
 
 class LambNextMV(Composite):
+    """ used by Lamb """
     def __init__(self):
         super(LambNextMV, self).__init__()
         self.mul = P.Mul()
