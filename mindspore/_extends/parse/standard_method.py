@@ -16,6 +16,8 @@
 # ============================================================================
 """standard_method"""
 from dataclasses import dataclass
+
+from mindspore.ops import constexpr
 from ...ops import functional as F
 from ...ops import operations as P
 from ...ops.composite import tail, core, MultitypeFuncGraph, env_get, hyper_add, \
@@ -102,8 +104,25 @@ def bool_(x):
     return x.__bool__()
 
 
+@constexpr
+def is_const_tensor(x):
+    if x is None:
+        return False
+    return True
+
+
+@constexpr
+def const_tensor_bool(x):
+    value = x.asnumpy()
+    if value.any():
+        return True
+    return False
+
+
 def tensor_bool(x):
     """return immedate x, x is a tensor of bool value"""
+    if is_const_tensor(x):
+        return const_tensor_bool(x)
     return x
 
 

@@ -1668,6 +1668,13 @@ class NotEqual(_LogicBinaryOp):
     def infer_dtype(self, x_dtype, y_dtype):
         return _LogicBinaryOp.do_infer_dtype(x_dtype, y_dtype, mstype.number_type + (mstype.bool_,), self.name)
 
+    def infer_value(self, x_value, y_value):
+        if x_value is None or y_value is None:
+            return None
+        x_value = x_value.asnumpy()
+        y_value = y_value.asnumpy()
+        return Tensor(np.not_equal(x_value, y_value))
+
 
 class Greater(_LogicBinaryOp):
     """

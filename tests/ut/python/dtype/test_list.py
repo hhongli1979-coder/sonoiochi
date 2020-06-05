@@ -27,6 +27,31 @@ from tests.mindspore_test_framework.pipeline.forward.compile_forward \
 
 context.set_context(mode=context.GRAPH_MODE)
 
+
+
+
+def test_tensor_bool():
+    class Net(nn.Cell):
+        def __init__(self):
+            super(Net, self).__init__()
+            self.z = Tensor(np.zeros([6, 8, 10], np.int32))
+            self.one = 1
+            self.not_equal = P.NotEqual()
+
+        def construct(self, x, y):
+            if self.not_equal(self.z, self.one):
+                ret = x
+            else:
+                ret = y
+            return ret
+
+    x = Tensor(np.ones([6, 8, 10], np.int32))
+    y = Tensor(np.zeros([3, 4, 5], np.int32))
+    context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
+    net = Net()
+    net(x, y)
+
+
 def test_list_equal():
     class Net(nn.Cell):
         def __init__(self, z: list):
