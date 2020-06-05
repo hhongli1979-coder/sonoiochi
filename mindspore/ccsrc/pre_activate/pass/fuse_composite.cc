@@ -37,43 +37,34 @@
 
 namespace mindspore {
 namespace opt {
-enum CompositeType {
-  ELEWISE = 0,  // only contain elewise basic ops
-  REDUCE,       // contain reduce ops
-  CUBE,         // contain cube ops
-};
-struct CompositeInfo {
-  CompositeType op_type = ELEWISE;
-  int reduce_op_num = 0;
-  int cal_step = 0;
-};
-
-// when reduce composite's cal step is greater than this number, not fuse
-const int MAX_REDUCE_OP_FUSION_CAL_STEP = 5;
-// when reduce composite contain reduce op num is greater than this number, not fuse
-const int MAX_REDUCE_OP_FUSION_REDUCE_NUM = 2;
-const std::vector<PrimitivePtr> &get_fusable_basic_ops() {
-  static const std::vector<PrimitivePtr> fusable_basic_ops = {
-    prim::kPrimCast,    prim::kPrimAddN,       prim::kPrimTensorAdd,  prim::kPrimMul,      prim::kPrimSub,
-    prim::kPrimMaximum, prim::kPrimMinimum,    prim::kPrimNeg,        prim::kPrimRealDiv,  prim::kPrimPow,
-    prim::kPrimSqrt,    prim::kPrimReciprocal, prim::kPrimExpandDims, prim::kPrimLessEqual};
+std::vector<PrimitivePtr> get_fusable_basic_ops(bool is_before_kernel_select) {
+  std::vector<PrimitivePtr> fusable_basic_ops = {
+    prim::kPrimAddN,       prim::kPrimTensorAdd,  prim::kPrimMul,      prim::kPrimSub, prim::kPrimMaximum,
+    prim::kPrimMinimum,    prim::kPrimNeg,        prim::kPrimRealDiv,  prim::kPrimPow, prim::kPrimSqrt,
+    prim::kPrimReciprocal, prim::kPrimExpandDims, prim::kPrimLessEqual};
+  if (!is_before_kernel_select) {
+    fusable_basic_ops.push_back(prim::kPrimCast);
+  }
   return fusable_basic_ops;
 }
 
-const std::vector<PrimitivePtr> &get_fusable_basic_ops_with_reduce() {
-  static const std::vector<PrimitivePtr> fusable_basic_ops_with_reduce = {prim::kPrimCast};
+std::vector<PrimitivePtr> get_fusable_basic_ops_with_reduce(bool is_before_kernel_select) {
+  std::vector<PrimitivePtr> fusable_basic_ops_with_reduce;
+  if (!is_before_kernel_select) {
+    fusable_basic_ops_with_reduce.push_back(prim::kPrimCast);
+  }
   return fusable_basic_ops_with_reduce;
 }
 
-const std::vector<PrimitivePtr> &get_reduce_ops() {
-  static const std::vector<PrimitivePtr> reduce_ops = {
-    prim::kPrimReduceSum, prim::kPrimReduceMean, prim::kPrimReduceMin, prim::kPrimReduceMax, prim::kPrimReduceAll};
+std::vector<PrimitivePtr> get_reduce_ops() {
+  std::vector<PrimitivePtr> reduce_ops = {prim::kPrimReduceSum, prim::kPrimReduceMean, prim::kPrimReduceMin,
+                                          prim::kPrimReduceMax, prim::kPrimReduceAll};
   return reduce_ops;
 }
 
 void GetCompositeInfo(FuncGraphPtr fg, CompositeInfo info) {
   MS_EXCEPTION_IF_NULL(fg);
-  auto &reduce_ops = get_reduce_ops();
+  auto reduce_ops = get_reduce_ops();
   const auto &nodes = fg->nodes();
   info.op_type = ELEWISE;
   info.cal_step = -1;
@@ -98,8 +89,8 @@ void GetCompositeInfo(FuncGraphPtr fg, CompositeInfo info) {
 }
 
 bool IsFuse(const CompositeInfo &info, const AnfNodePtr &node) {
-  auto &fusable_basic_ops = get_fusable_basic_ops();
-  auto &fusable_basic_ops_with_reduce = get_fusable_basic_ops_with_reduce();
+  auto fusable_basic_ops = get_fusable_basic_ops(info.is_before_kernel_select);
+  auto fusable_basic_ops_with_reduce = get_fusable_basic_ops_with_reduce(info.is_before_kernel_select);
   bool is_fusable = false;
   if (info.op_type == REDUCE &&
       (info.cal_step >= MAX_REDUCE_OP_FUSION_CAL_STEP || info.reduce_op_num >= MAX_REDUCE_OP_FUSION_REDUCE_NUM)) {
@@ -307,10 +298,11 @@ void TopoSortForNodeList(std::vector<AnfNodePtr> &lst) {
   lst->assign(res.begin(), res.end());
 }
 
-std::vector<AnfNodePtr> FindFuseCNodes(const CNodePtr &cnode) {
+std::vector<AnfNodePtr> FindFuseCNodes(const CNodePtr &cnode, bool is_before_kernel_select) {
   auto func_graph = cnode->func_graph();
   auto composite_g = GetValueNode<FuncGraphPtr>(cnode->input(0));
   CompositeInfo info;
+  info.is_before_kernel_select = is_before_kernel_select;
   GetCompositeInfo(composite_g, info);
   auto mng = func_graph->manager();
   // Search fusable nodes according input direction.
@@ -513,60 +505,55 @@ void FuseComposite(const std::shared_ptr<session::KernelGraph> &kernel_graph, bo
     mng = Manage(kernel_graph, true);
     kernel_graph->set_manager(mng);
   }
-  std::set<std::string> composite_black_list = {
-    "BNTrainingUpdateSum", "ApplyMomentum", "LayerNormForward", "LambNextMV", "LambUpdateWithLR"
-  };
   auto &todos = kernel_graph->execution_order();
   for (auto iter = todos.cbegin(); iter != todos.cend(); ++iter) {
     auto node = *iter;
-    if (AnfAlgo::IsCompositeKernel(node) && kernel_graph->nodes().contains(node)) {
-      auto origin_fg = AnfAlgo::GetCNodeFuncGraphPtr(node);
-      auto fg_flag = origin_fg->get_flag(FUNC_GRAPH_FLAG_COMPOSITE);
-      if (fg_flag != nullptr) {
-        auto fg_name = GetValue<std::string>(fg_flag);
-        if (composite_black_list.count(fg_name) != 0) {
-          continue;
-        }
-      }
+    if (!AnfAlgo::IsCompositeKernel(node) || !kernel_graph->nodes().contains(node)) {
+      continue;
+    }
 
-      auto fuse_nodes = FindFuseCNodes(node);
-      if (fuse_nodes.size() > 1) {
-        FuncGraphPtr fg;
-        AnfNodePtrList inputs;
-        AnfNodePtrList outputs;
-        std::tie(fg, inputs, outputs) = compile::TransformSegmentToAnfGraph(fuse_nodes);
-
-        // Remove nest make tuple in outs
-        MS_LOG(INFO) << "Fused graph: " << node->DebugString();
-        for (auto output : outputs) {
-          MS_LOG(INFO) << "Origin output: " << output->DebugString();
-        }
-        auto expand_out = GetExpandOuts(outputs);
-        auto fuse_new_node = CreateNewFuseCNode(kernel_graph, fg, inputs, expand_out, is_before_kernel_select);
-        MS_LOG(INFO) << "Fused node: " << fuse_new_node->DebugString();
-        MS_LOG(INFO) << "expand_out list size: " << expand_out.size();
-        MS_LOG(INFO) << "inputs list size: " << inputs.size();
-
-        ReplaceNewFuseCNode(kernel_graph, fuse_new_node, outputs);
-
-        // Inline origin composite
-        auto cnodes = fg->GetOrderedCnodes();
-        for (const auto &n : cnodes) {
-          if (AnfAlgo::IsCompositeKernel(n)) {
-            auto composite_g = GetValueNode<FuncGraphPtr>(n->input(0));
-            AnfNodePtrList ins;
-            ins.insert(ins.end(), n->inputs().begin() + 1, n->inputs().end());
-            auto out = InlineClone(composite_g, fg, ins, n->input(0)->scope());
-            mng->Replace(n, out);
-          }
-        }
-
-        EliminateMakeTuple(fg, mng);
-        // Set composite flag
-        auto ori_fg = GetValueNode<FuncGraphPtr>(node->input(kAnfPrimitiveIndex));
-        fg->set_flags(FUNC_GRAPH_FLAG_COMPOSITE, ori_fg->get_flag(FUNC_GRAPH_FLAG_COMPOSITE));
+    auto origin_fg = AnfAlgo::GetCNodeFuncGraphPtr(node);
+    auto fg_flag = origin_fg->get_flag(FUNC_GRAPH_FLAG_COMPOSITE);
+    if (fg_flag != nullptr) {
+      auto fg_name = GetValue<std::string>(fg_flag);
+      if (composite_black_list.count(fg_name) != 0) {
+        continue;
       }
     }
+
+    auto fuse_nodes = FindFuseCNodes(node, is_before_kernel_select);
+    if (fuse_nodes.size() <= 1) {
+      continue;
+    }
+
+    FuncGraphPtr fg;
+    AnfNodePtrList inputs;
+    AnfNodePtrList outputs;
+    std::tie(fg, inputs, outputs) = compile::TransformSegmentToAnfGraph(fuse_nodes);
+
+    // Remove nest make tuple in outs
+    auto expand_out = GetExpandOuts(outputs);
+    auto fuse_new_node = CreateNewFuseCNode(kernel_graph, fg, inputs, expand_out, is_before_kernel_select);
+
+    ReplaceNewFuseCNode(kernel_graph, fuse_new_node, outputs);
+
+    // Inline origin composite
+    auto cnodes = fg->GetOrderedCnodes();
+    for (const auto &n : cnodes) {
+      if (!AnfAlgo::IsCompositeKernel(n)) {
+        continue;
+      }
+      auto composite_g = GetValueNode<FuncGraphPtr>(n->input(0));
+      AnfNodePtrList ins;
+      ins.insert(ins.end(), n->inputs().begin() + 1, n->inputs().end());
+      auto out = InlineClone(composite_g, fg, ins, n->input(0)->scope());
+      mng->Replace(n, out);
+    }
+
+    EliminateMakeTuple(fg, mng);
+    // Set composite flag
+    auto ori_fg = GetValueNode<FuncGraphPtr>(node->input(kAnfPrimitiveIndex));
+    fg->set_flags(FUNC_GRAPH_FLAG_COMPOSITE, ori_fg->get_flag(FUNC_GRAPH_FLAG_COMPOSITE));
   }
 }
 }  // namespace opt

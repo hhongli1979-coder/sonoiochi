@@ -81,7 +81,7 @@ void AddAtomicClean(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto mng = kernel_graph->manager();
   if (mng == nullptr) {
-    mng = Manage(kernel_graph, false);
+    mng = Manage(kernel_graph, true);
     kernel_graph->set_manager(mng);
   }
   auto &todos = kernel_graph->execution_order();

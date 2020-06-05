@@ -36,14 +36,17 @@
 namespace mindspore {
 namespace opt {
 namespace {
-static const std::vector<PrimitivePtr> &get_fusable_basic_ops() {
-  static const std::vector<PrimitivePtr> fusable_basic_ops = {prim::kPrimCast, prim::kPrimTensorAdd, prim::kPrimMul,
+static const std::vector<PrimitivePtr> &get_fusable_basic_ops(bool is_before_kernel_select) {
+  static const std::vector<PrimitivePtr> fusable_basic_ops = {prim::kPrimTensorAdd, prim::kPrimMul,
                                                               prim::kPrimSub, prim::kPrimExpandDims,
                                                               prim::kPrimReduceSum, prim::kPrimAddN};
+  if (!is_before_kernel_select) {
+    fusable_basic_ops.push_back(prim::kPrimCast);
+  }
   return fusable_basic_ops;
 }
 
-IncludeType IncludeFusedBasicOpForward(const AnfNodePtr &cur_node, const AnfNodePtr &node) {
+IncludeType IncludeFusedBasicOpForward(const AnfNodePtr &cur_node, const CompositeInfo &info, const AnfNodePtr &node) {
   if (cur_node == node) {
     return FOLLOW;
   }
@@ -51,16 +54,18 @@ IncludeType IncludeFusedBasicOpForward(const AnfNodePtr &cur_node, const AnfNode
     return EXCLUDE;
   }
 
-  auto &fusable_basic_ops = get_fusable_basic_ops();
+  auto fusable_basic_ops = get_fusable_basic_ops(info.is_before_kernel_select);
   bool is_fusable = std::any_of(fusable_basic_ops.begin(), fusable_basic_ops.end(),
                                 [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
 
   return is_fusable ? FOLLOW : EXCLUDE;
 }
 
-std::vector<AnfNodePtr> FindFuseCNodes(const CNodePtr &cnode) {
+std::vector<AnfNodePtr> FindFuseCNodes(const CNodePtr &cnode, bool is_before_kernel_select) {
+  CompositeInfo info;
+  info.is_before_kernel_select = is_before_kernel_select;
   // Search fusable nodes according input direction.
-  auto include_func_forward = std::bind(IncludeFusedBasicOpForward, cnode, std::placeholders::_1);
+  auto include_func_forward = std::bind(IncludeFusedBasicOpForward, cnode, info, std::placeholders::_1);
   auto used_nodes = DeepLinkedGraphSearch(cnode, include_func_forward);
   if (used_nodes.size() > 1) {
     used_nodes = RemoveCircle(used_nodes, false);
@@ -168,30 +173,34 @@ void FuseBasic(const std::shared_ptr<session::KernelGraph> &kernel_graph, const 
     if (fused_ops->count(node)) {
       continue;
     }
-    auto &fusable_basic_ops = get_fusable_basic_ops();
+    auto fusable_basic_ops = get_fusable_basic_ops(is_before_kernel_select);
     bool is_basic_op = std::any_of(fusable_basic_ops.begin(), fusable_basic_ops.end(),
                                    [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
-    if (is_basic_op && kernel_graph->nodes().contains(node)) {
-      auto fuse_nodes = FindFuseCNodes(node);
-      if (fuse_nodes.size() > 1) {
-        FuncGraphPtr fg;
-        AnfNodePtrList inputs;
-        AnfNodePtrList outputs;
-        std::tie(fg, inputs, outputs) = compile::TransformSegmentToAnfGraph(fuse_nodes);
-        RemoveControlDependOut(fg, &outputs, mng);
-        auto fuse_new_node = CreateNewFuseCNode(kernel_graph, fg, inputs, outputs, is_before_kernel_select);
-
-        ReplaceNewFuseCNode(kernel_graph, fuse_new_node, outputs);
-
-        // Set composite flag
-        std::string fuse_op_name = "";
-        for (auto &fuse_node : fuse_nodes) {
-          fuse_op_name += AnfAlgo::GetCNodePrimitive(fuse_node)->name() + "_";
-        }
-        fused_ops->insert(fuse_nodes.begin(), fuse_nodes.end());
-        fg->set_flags(FUNC_GRAPH_FLAG_COMPOSITE, MakeValue(fuse_op_name));
-      }
+    if (!is_basic_op || !kernel_graph->nodes().contains(node)) {
+      continue;
     }
+
+    auto fuse_nodes = FindFuseCNodes(node, is_before_kernel_select);
+    if (fuse_nodes.size() <= 1) {
+      continue;
+    }
+
+    FuncGraphPtr fg;
+    AnfNodePtrList inputs;
+    AnfNodePtrList outputs;
+    std::tie(fg, inputs, outputs) = compile::TransformSegmentToAnfGraph(fuse_nodes);
+    RemoveControlDependOut(fg, &outputs, mng);
+    auto fuse_new_node = CreateNewFuseCNode(kernel_graph, fg, inputs, outputs, is_before_kernel_select);
+
+    ReplaceNewFuseCNode(kernel_graph, fuse_new_node, outputs);
+
+    // Set composite flag
+    std::string fuse_op_name = "";
+    for (auto &fuse_node : fuse_nodes) {
+      fuse_op_name += AnfAlgo::GetCNodePrimitive(fuse_node)->name() + "_";
+    }
+    fused_ops->insert(fuse_nodes.begin(), fuse_nodes.end());
+    fg->set_flags(FUNC_GRAPH_FLAG_COMPOSITE, MakeValue(fuse_op_name));
   }
 }
 }  // namespace

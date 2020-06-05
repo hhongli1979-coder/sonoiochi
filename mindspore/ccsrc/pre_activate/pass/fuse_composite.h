@@ -24,6 +24,26 @@
 
 namespace mindspore {
 namespace opt {
+enum CompositeType {
+  ELEWISE = 0,  // only contain elewise basic ops
+  REDUCE,       // contain reduce ops
+  CUBE,         // contain cube ops
+};
+struct CompositeInfo {
+  CompositeType op_type = ELEWISE;
+  bool is_before_kernel_select = false;
+  int reduce_op_num = 0;
+  int cal_step = 0;
+};
+
+// when reduce composite's cal step is greater than this number, not fuse
+const int MAX_REDUCE_OP_FUSION_CAL_STEP = 5;
+// when reduce composite contain reduce op num is greater than this number, not fuse
+const int MAX_REDUCE_OP_FUSION_REDUCE_NUM = 2;
+
+const std::set<std::string> composite_black_list = {"BNTrainingUpdateSum", "ApplyMomentum", "LayerNormForward",
+                                                    "LambNextMV", "LambUpdateWithLR"};
+
 std::vector<AnfNodePtr> RemoveCircle(const std::vector<AnfNodePtr> &fused_op, bool is_backward = true);
 
 void TopoSortForNodeList(std::vector<AnfNodePtr> *lst);
