@@ -72,7 +72,6 @@ if (ENABLE_X86)
   target_link_libraries(dataset_lite
     mindspore_gvar
     securec
-    mindspore::protobuf
     mindspore::jpeg_turbo 
     mindspore::opencv_core 
     mindspore::opencv_imgcodecs
@@ -82,7 +81,6 @@ if (ENABLE_X86)
 else()
   target_link_libraries(dataset_lite
     mindspore_gvar
-    protobuf
     jpeg-turbo
     securec
     opencv_core

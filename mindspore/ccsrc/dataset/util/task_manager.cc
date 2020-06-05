@@ -88,7 +88,7 @@ void TaskManager::interrupt_all() noexcept {
 }
 
 Task *TaskManager::FindMe() {
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
   return gMyTask;
 #else
   TaskManager &tm = TaskManager::GetInstance();

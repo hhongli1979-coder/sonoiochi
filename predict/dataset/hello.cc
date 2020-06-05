@@ -6,7 +6,6 @@
 #include <string>
 
 #include "common/utils.h"
-#include "common/common.h"
 #include "dataset/core/client.h"
 #include "dataset/core/global_context.h"
 #include "dataset/engine/datasetops/source/mnist_op.h"
@@ -78,7 +77,7 @@ Status Create1DTensor(std::shared_ptr<Tensor> *sample_ids, int64_t num_elements,
     RETURN_IF_NOT_OK(
         Tensor::CreateTensor(sample_ids, TensorImpl::kFlexible, shape, DataType(data_type), data));
     if (data == nullptr) {
-        (*sample_ids)->StartAddr();  // allocate memory in case user forgets!
+        (*sample_ids)->GetMutableBuffer();  // allocate memory in case user forgets!
     }
     return Status::OK();
 }
@@ -217,7 +216,7 @@ Java_com_example_mindsporepredict_MainActivity_decodeTest(
     TensorShape in_shape({file_size});
     std::shared_ptr<Tensor> raw_input_tensor_ = std::make_shared<Tensor>(in_shape, DataType(DataType::DE_UINT8));
 
-    file.read(reinterpret_cast<char *>(raw_input_tensor_->StartAddr()), raw_input_tensor_->SizeInBytes());
+    file.read(reinterpret_cast<char *>(raw_input_tensor_->GetMutableBuffer()), raw_input_tensor_->SizeInBytes());
     
     MS_LOG(INFO) << "Doing testDecode";
     TensorShape s = TensorShape({1});
