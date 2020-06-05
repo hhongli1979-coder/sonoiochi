@@ -344,10 +344,10 @@ def get_bprop_softplus(self):
 @bprop_getters.register(P.Tanh)
 def get_bprop_tanh(self):
     """Grad definition for `Tanh` operation."""
-    logsoftmax_grad = G.TanhGrad()
+    tanh_grad = RG.TanhGrad()
 
     def bprop(x, out, dout):
-        dx = logsoftmax_grad(out, dout)
+        dx = tanh_grad(out, dout)
         return (dx,)
 
     return bprop

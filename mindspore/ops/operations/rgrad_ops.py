@@ -37,3 +37,6 @@ class AbsGrad:
 class BiasAddGrad:
     def __call__(self, *args):
         pass
+
+@ops_selector('W')
+class TanhGrad: pass
