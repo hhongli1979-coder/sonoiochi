@@ -13,8 +13,7 @@
 # limitations under the License.
 # ============================================================================
 
-"""FakeQuantWithMinMax op"""
-
+"""FakeQuantMinMaxPerLayerUpdate op"""
 from functools import reduce as functools_reduce
 import te.lang.cce
 from te import tvm
@@ -23,12 +22,13 @@ from topi import generic
 from topi.cce import util
 from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 
-fake_quant_op_info = TBERegOp("FakeQuantWithMinMax") \
-    .fusion_type("ELEMWISE") \
+
+fake_quant_minmax_update_op_info = TBERegOp("FakeQuantMinMaxPerLayerUpdate") \
+    .fusion_type("OPAQUE") \
     .async_flag(False) \
-    .binfile_name("fake_quant_with_min_max_vars_ema.so") \
+    .binfile_name("fake_quant_minmax_update.so") \
     .compute_cost(10) \
-    .kernel_name("fake_quant_with_min_max_vars_ema") \
+    .kernel_name("fake_quant_minmax_update") \
     .partial_flag(True) \
     .attr("ema", "optional", "bool", "all") \
     .attr("ema_decay", "optional", "float", "all") \
@@ -36,62 +36,54 @@ fake_quant_op_info = TBERegOp("FakeQuantWithMinMax") \
     .attr("narrow_range", "optional", "bool", "all") \
     .attr("training", "optional", "bool", "all") \
     .attr("num_bits", "optional", "int", "all") \
-    .attr("quant_delay", "optional", "int", "all") \
     .input(0, "x", None, "required", None) \
     .input(1, "min", None, "required", None) \
     .input(2, "max", None, "required", None) \
-    .output(0, "y", True, "required", "all") \
-    .dtype_format(DataType.F16_Default, DataType.F16_Default, DataType.F16_Default, DataType.F16_Default) \
-    .dtype_format(DataType.F16_5HD, DataType.F16_5HD, DataType.F16_5HD, DataType.F16_5HD) \
-    .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.F32_Default, DataType.F32_Default) \
-    .dtype_format(DataType.F32_5HD, DataType.F32_5HD, DataType.F32_5HD, DataType.F32_5HD) \
+    .output(0, "min_up", True, "required", "all") \
+    .output(1, "max_up", True, "required", "all") \
+    .dtype_format(DataType.F32_5HD, DataType.F32_5HD, DataType.F32_5HD, DataType.F32_5HD,
+                  DataType.F32_5HD) \
     .get_op_info()
 
 
-@op_info_register(fake_quant_op_info)
-def _fake_quant_tbe():
-    """FakeQuantWithMinMax TBE register"""
+@op_info_register(fake_quant_minmax_update_op_info)
+def _fake_quant_minmax_update_tbe():
+    """FakeQuantMinMaxPerLayerUpdate TBE register"""
     return
 
 
-@fusion_manager.register("fake_quant_with_min_max_vars_ema")
-def fake_quant_with_min_max_vars_ema_compute(x, min_val, max_val, y, quant_min, quant_max,
-                                             kernel_name="correction_mul"):
-    """FakeQuantWithMinMax"""
+@fusion_manager.register("fake_quant_minmax_update")
+def fake_quant_minmax_update_compute(x, min_val, max_val, ema, ema_decay, quant_min, quant_max, training,
+                                     kernel_name="fake_quant_minmax_update"):
+    """FakeQuantMinMaxPerLayerUpdate compute"""
     shape = te.lang.cce.util.shape_to_list(x.shape)
     shape_min = te.lang.cce.util.shape_to_list(min_val.shape)
-    quant_min = te.lang.cce.broadcast(quant_min, shape_min, x.dtype)
-    quant_max = te.lang.cce.broadcast(quant_max, shape_min, x.dtype)
     min_val = te.lang.cce.broadcast(min_val, shape_min, x.dtype)
     max_val = te.lang.cce.broadcast(max_val, shape_min, x.dtype)
+    if not ema:
+        ema_decay = 0.0
+    if training:
+        # CalMinMax
+        axis = tuple(range(len(shape)))
+        x_min = te.lang.cce.reduce_min(x, axis=axis)
+        x_max = te.lang.cce.reduce_max(x, axis=axis)
+        x_min = te.lang.cce.broadcast(x_min, shape_min)
+        x_max = te.lang.cce.broadcast(x_max, shape_min)
+        min_val = te.lang.cce.vadd(te.lang.cce.vmuls(
+            min_val, ema_decay), te.lang.cce.vmuls(x_min, (1 - ema_decay)))
+        max_val = te.lang.cce.vadd(te.lang.cce.vmuls(
+            max_val, ema_decay), te.lang.cce.vmuls(x_max, (1 - ema_decay)))
+        min_val = te.lang.cce.vmins(min_val, 0)
+        max_val = te.lang.cce.vmaxs(max_val, 0)
 
-    # CalNudge(NudgeMinMax)
-    scale = te.lang.cce.vdiv(te.lang.cce.vsub(max_val, min_val), te.lang.cce.vsub(quant_max, quant_min))
-    zp_from_min = te.lang.cce.vsub(quant_min, te.lang.cce.vdiv(min_val, scale))
-    # Nudge zero point
-    nudge_zp = te.lang.cce.round(te.lang.cce.vmin(quant_max, te.lang.cce.vmax(quant_min, zp_from_min)))
-    nudge_min = te.lang.cce.vmul(te.lang.cce.vsub(quant_min, nudge_zp), scale)
-    nudge_max = te.lang.cce.vmul(te.lang.cce.vsub(quant_max, nudge_zp), scale)
-
-    # boradcast to shape
-    nudge_min = te.lang.cce.broadcast(nudge_min, shape, x.dtype)
-    nudge_max = te.lang.cce.broadcast(nudge_max, shape, x.dtype)
-    scale = te.lang.cce.broadcast(scale, shape, x.dtype)
-
-    # FakeQuant
-    input_x = te.lang.cce.vmin(nudge_max, te.lang.cce.vmax(nudge_min, x))
-    nudge_input = te.lang.cce.floor(te.lang.cce.vadds(te.lang.cce.vdiv(te.lang.cce.vsub(input_x, nudge_min), scale),
-                                                      0.5))
-    res = te.lang.cce.vadd(te.lang.cce.vmul(nudge_input, scale), nudge_min)
-
-    return res
+    return [min_val, max_val]
 
 
-@util.check_input_type(dict, dict, dict, dict, bool, float, bool, bool, bool, int, int, str)
-def fake_quant_with_min_max_vars_ema(x, min_val, max_val, y,
-                                     ema, ema_decay, symmetric, narrow_range, training, num_bits, quant_delay,
-                                     kernel_name="fake_quant"):
-    """FakeQuantWithMinMax"""
+@util.check_input_type(dict, dict, dict, dict, dict, bool, float, bool, bool, bool, int, str)
+def fake_quant_minmax_update(x, min_val, max_val, min_up, max_up,
+                             ema, ema_decay, symmetric, narrow_range, training, num_bits,
+                             kernel_name="fake_quant_minmax_update"):
+    """FakeQuantPerLayer op"""
     input_shape = x.get("shape")
     input_dtype = x.get("dtype")
     min_shape = min_val.get("ori_shape")
@@ -132,13 +124,13 @@ def fake_quant_with_min_max_vars_ema(x, min_val, max_val, y,
     input_data = tvm.placeholder(input_shape, name="x", dtype=x_dtype)
     min_data = tvm.placeholder(shape_min, name="min_data", dtype=min_dtype)
     max_data = tvm.placeholder(shape_min, name="max_data", dtype=max_dtype)
-    res = fake_quant_with_min_max_vars_ema_compute(input_data, min_data, max_data, y,
-                                                   quant_min, quant_max, kernel_name)
+    res_list = fake_quant_minmax_update_compute(input_data, min_data, max_data,
+                                                ema, ema_decay, quant_min, quant_max, training, kernel_name)
 
     with tvm.target.cce():
-        sch = generic.auto_schedule(res)
+        sch = generic.auto_schedule(res_list)
 
-    tensor_list = [input_data, min_data, max_data, res]
+    tensor_list = [input_data, min_data, max_data] + list(res_list)
     config = {"print_ir": False,
               "name": kernel_name,
               "tensor_list": tensor_list}
