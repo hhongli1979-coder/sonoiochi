@@ -39,11 +39,15 @@ class Iterator {
 public:
 
   // Constructor
-  // @param ops - a vector of DatasetOp in the data pipeline.
-  Iterator(std::vector<std::shared_ptr<DatasetOp>> ops) noexcept;
+  Iterator();
 
   // Destructor
   ~Iterator() = default;
+
+  // Method for building and launching the pipeline.
+  // @param ops - a vector of DatasetOp in the data pipeline.
+  // @return - a Status error code, returns OK if no error encountered.
+  Status BuildAndLaunchTree(std::vector<std::shared_ptr<DatasetOp>> ops);
 
   // Function to get the next row from the data pipeline.
   // @param row - the output tensor row.
@@ -55,10 +59,6 @@ public:
 private:
   // Private member about the data pipeline.
   std::shared_ptr<DataPipeline> pipeline_;
-
-  // Private method for building and launching the pipeline.
-  // @param ops - a vector of DatasetOp in the data pipeline.
-  void BuildAndLaunchTree(std::vector<std::shared_ptr<DatasetOp>> ops);
 };
 
 

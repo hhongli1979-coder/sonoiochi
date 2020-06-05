@@ -33,23 +33,14 @@ namespace mindspore {
 namespace dataset {
 
 // Constructor
-Iterator::Iterator(std::vector<std::shared_ptr<DatasetOp>> ops) noexcept : pipeline_(nullptr){
-  try {
-    pipeline_ = std::make_shared<DataPipeline>();
-
-    // Build and launch the execution tree.
-    BuildAndLaunchTree(ops);
-  } catch (const std::exception &err) {
-    MS_LOG(ERROR) << "Dataset Iterator exception caught on init: " << err.what() << ".";
-    return;
-  }
-}
+Iterator::Iterator() : pipeline_(nullptr) {}
 
 // Get the next row from the data pipeline.
 void Iterator::GetNextRow(TensorMap *row) {
   Status rc = pipeline_->GetNextAsMap(row);
   if (rc.IsError()) {
     MS_LOG(ERROR) << "GetNextRow: Failed to get next row.";
+    row->clear();
   }
 
   return;
@@ -61,49 +52,58 @@ void Iterator::Stop() {
 }
 
 // Function to build and launch the execution tree.
-void Iterator::BuildAndLaunchTree(std::vector<std::shared_ptr<DatasetOp>> ops) {
+Status Iterator::BuildAndLaunchTree(std::vector<std::shared_ptr<DatasetOp>> ops) {
   Status rc;
+
+  try {
+    pipeline_ = std::make_shared<DataPipeline>();
+
+  } catch (const std::exception &err) {
+    std::string err_msg = "BuildAndLaunchTree: Iterator exception caught on create: ";
+    err_msg += err.what();
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+
 
   // Go through the list of DatasetOp and add it to the execution tree.
   for (int i = 0; i < ops.size(); i++) {
     // Add a node to the execution tree.
-    rc = pipeline_->AddNodeToTree(ops[i]);
-    if (rc.IsError()) {
-      MS_LOG(ERROR) << "BuildAndLaunchTree::AddNodeToTree: Failed unexpectedly.";
-      return;
-    }
+    RETURN_IF_NOT_OK(pipeline_->AddNodeToTree(ops[i]));
 
     // Link the child to parent relationship.
     if (i > 0) {
-      rc = pipeline_->AddChildToParentNode(ops[i - 1], ops[i]);
-      if (rc.IsError()) {
-        MS_LOG(ERROR) << "BuildAndLaunchTree::AddChildToParentNode: Failed unexpectedly.";
-        return;
-      }
+      RETURN_IF_NOT_OK(pipeline_->AddChildToParentNode(ops[i - 1], ops[i]));
     }
 
     // This is the root node.
     if (i == ops.size() - 1) {
-      rc = pipeline_->AssignRootNode(ops[i]);
-      if (rc.IsError()) {
-        MS_LOG(ERROR) << "BuildAndLaunchTree::AssignRootNode: Failed unexpectedly.";
-        return;
-      }
+      RETURN_IF_NOT_OK(pipeline_->AssignRootNode(ops[i]));
     }
   }
 
   // Launch the execution tree.
-  rc = pipeline_->LaunchTreeExec();
-  if (rc.IsError()) {
-    MS_LOG(ERROR) << "BuildAndLaunchTree::LaunchTreeExec: Failed unexpectedly.";
-  }
+  RETURN_IF_NOT_OK(pipeline_->LaunchTreeExec());
 
-  return;
+  return Status::OK();
 }
 
 // Function to create the iterator, which will build and launch the execution tree.
 std::shared_ptr<Iterator> Dataset::CreateIterator() {
-  std::shared_ptr<Iterator> iter = std::make_shared<Iterator>(this->GetDatasets());
+  Status rc;
+  std::shared_ptr<Iterator> iter;
+
+  try {
+    iter = std::make_shared<Iterator>();
+  } catch (const std::exception &err) {
+    MS_LOG(ERROR) << "CreateIterator: Iterator exception caught: " << err.what();
+    return nullptr;
+  }
+
+  rc = iter->BuildAndLaunchTree(this->GetDatasets());
+  if (rc.IsError()) {
+    MS_LOG(ERROR) << "CreateIterator failed.";
+    return nullptr;
+  }
 
   return iter;
 }
@@ -114,6 +114,8 @@ std::shared_ptr<Dataset> Dataset::MnistDataset(std::string dataset_dir,
                                                int64_t num_samples,
                                                int32_t num_parallel_workers,
                                                std::shared_ptr<Sampler> sampler) {
+  Status rc;
+
   // Do some validation on input
   if (dataset_dir.empty()) {
     MS_LOG(ERROR) << "No dataset path is specified.";
@@ -122,23 +124,23 @@ std::shared_ptr<Dataset> Dataset::MnistDataset(std::string dataset_dir,
 
   // Create the builder.
   std::shared_ptr<MnistOp::Builder> builder = std::make_shared<MnistOp::Builder>();
-  (void)builder->SetDir(dataset_dir);
+  (void) builder->SetDir(dataset_dir);
 
   // Check for any of the optional arguments is set.
   if (num_samples != 0) {
-    (void)builder->SetNumSamples(num_samples);
+    (void) builder->SetNumSamples(num_samples);
   }
 
   if (num_parallel_workers != 0) {
-    (void)builder->SetNumWorkers(num_parallel_workers);
+    (void) builder->SetNumWorkers(num_parallel_workers);
   }
 
   if (sampler != nullptr) {
-    (void)builder->SetSampler(std::move(sampler));
+    (void) builder->SetSampler(std::move(sampler));
   }
 
   std::shared_ptr<MnistOp> op;
-  Status rc = builder->Build(&op);
+  rc = builder->Build(&op);
   if (rc.IsError()) {
     MS_LOG(ERROR) << "Failed to construct MnistDataset.";
     return nullptr;
