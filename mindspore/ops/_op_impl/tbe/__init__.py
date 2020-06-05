@@ -83,6 +83,7 @@ from .strided_slice_d import _strided_slice_d_tbe
 from .strided_slice_grad_d import _strided_slice_grad_d_tbe
 from .split_d import _split_d_tbe
 from .exp import _exp_tbe
+from .expm1 import _expm1_tbe
 from .elu import _elu_tbe
 from .elu_grad import _elu_grad_tbe
 from .div import _div_tbe
@@ -112,6 +113,9 @@ from .softplus_grad import _softplus_grad_tbe
 from .softmax_grad_ext import _softmax_grad_ext_tbe
 from .square import _square_tbe
 from .sqrt import _sqrt_tbe
+from .sparse_apply_ftrl_d import _sparse_apply_ftrl_d
+from .sparse_apply_proximal_adagrad import _sparse_apply_proximal_adagrad
+from .apply_proximal_adagrad import _apply_proximal_adagrad
 from .transpose_d import _transpose_d_tbe
 from .unsorted_segment_sum import _unsorted_segment_sum_tbe
 from .logsoftmax_grad import _logsoftmax_grad_tbe
@@ -174,6 +178,7 @@ from .space_to_batch import _space_to_batch_tbe
 from .depth_to_space import _depth_to_space_tbe
 from .space_to_depth import _space_to_depth_tbe
 from .floor import _floor_tbe
+from .ceil import _ceil_tbe
 from .log1p import _log1p_tbe
 from .resize_bilinear import _resize_bilinear_tbe
 from .resize_bilinear_grad import _resize_bilinear_grad_tbe
@@ -190,6 +195,7 @@ from .sgd import _sgd_tbe
 from .lars_update import _lars_update_tbe
 from .arg_min import _arg_min_tbe
 from .bn_training_update_v2 import _bn_training_update_v2_tbe
+from .bn_training_update_v3 import _bn_training_update_v3_tbe
 from .square_sum_all import _square_sum_all_tbe
 from .pack import _pack_tbe
 from .unpack import _unpack_tbe
@@ -221,6 +227,14 @@ from .asin import _asin_tbe
 from .asin_grad import _asin_grad_tbe
 from .asinh import _asinh_tbe
 from .asinh_grad import _asinh_grad_tbe
+from .div_no_nan import _div_no_nan_tbe
 from .atan import _atan_tbe
 from .atan_grad import _atan_grad_tbe
 from .atanh import _atanh_tbe
+from .cosh import _cosh_tbe
+from .sinh import _sinh_tbe
+from .basic_lstm_cell import _basic_lstm_cell_tbe
+from .basic_lstm_cell_c_state_grad import _basic_lstm_cell_c_state_grad_tbe
+from .basic_lstm_cell_weight_grad import _basic_lstm_cell_weight_grad_tbe
+from .basic_lstm_cell_input_grad import _basic_lstm_cell_input_grad_tbe
+from .confusion_matrix import _confusion_matrix_tbe

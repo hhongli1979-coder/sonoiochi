@@ -40,17 +40,19 @@ from .debug_ops import (ImageSummary, InsertGradientOf, HookBackward, ScalarSumm
 from .control_ops import ControlDepend, GeSwitch, Merge
 from .inner_ops import ScalarCast
 
-from .math_ops import (Abs, ACos, Asin, Asinh, AddN, AssignAdd, AssignSub, Atan2, BatchMatMul, BitwiseAnd, BitwiseOr, BitwiseXor,
+from .math_ops import (Abs, ACos, Asin, Asinh, AddN, AssignAdd, AssignSub, Atan2, BatchMatMul, BitwiseAnd, BitwiseOr,
+                       BitwiseXor,
                        ReduceMax, ReduceMin, ReduceMean, ReduceSum, ReduceAll, ReduceProd, CumProd,
-                       Cos, Div, Equal, EqualCount, Exp, Erf, Erfc, Floor, FloorDiv, FloorMod, Acosh,
-                       Greater, GreaterEqual, Less, LessEqual, Log, Log1p, LogicalAnd,
+                       Cos, Div, DivNoNan, Equal, EqualCount, Exp, Expm1, Erf, Erfc, Floor, FloorDiv, FloorMod, Ceil,
+                       Acosh, Greater, GreaterEqual, Less, LessEqual, Log, Log1p, LogicalAnd,
                        LogicalNot, LogicalOr, MatMul, Maximum,
                        Minimum, Mul, Neg, NMSWithMask, NotEqual,
                        NPUAllocFloatStatus, NPUClearFloatStatus,
                        NPUGetFloatStatus, Pow, RealDiv, IsNan, IsInf, IsFinite, FloatStatus,
                        Reciprocal, CumSum,
                        Sin, Sqrt, Rsqrt, BesselI0e, BesselI1e,
-                       Square, Sub, TensorAdd, Sign, Round, SquareSumAll, Atan, Atanh)
+                       Square, Sub, TensorAdd, Sign, Round, SquareSumAll, Atan, Atanh, Cosh, Sinh)
+
 from .random_ops import (RandomChoiceWithMask)
 from .nn_ops import (LSTM, SGD, Adam, ApplyMomentum, BatchNorm,
                      BiasAdd, Conv2D,
@@ -68,9 +70,11 @@ from .nn_ops import (LSTM, SGD, Adam, ApplyMomentum, BatchNorm,
                      SmoothL1Loss, Softmax, Softplus,
                      SoftmaxCrossEntropyWithLogits, ROIAlign,
                      SparseSoftmaxCrossEntropyWithLogits, Tanh,
-                     TopK, BinaryCrossEntropy, SparseApplyAdagrad, LARSUpdate, ApplyFtrl,
-                     ApplyRMSProp, ApplyCenteredRMSProp)
-from .other_ops import Assign, IOU, BoundingBoxDecode, BoundingBoxEncode, CheckValid, MakeRefKey, CheckBprop
+                     TopK, BinaryCrossEntropy, SparseApplyAdagrad, LARSUpdate, ApplyFtrl, SparseApplyFtrl,
+                     ApplyProximalAdagrad, SparseApplyProximalAdagrad,
+                     ApplyRMSProp, ApplyCenteredRMSProp, BasicLSTMCell)
+from .other_ops import (Assign, IOU, BoundingBoxDecode, BoundingBoxEncode,
+                        CheckValid, MakeRefKey, CheckBprop, ConfusionMatrix)
 from . import _quant_ops
 from ._quant_ops import *
 from .thor_ops import *
@@ -89,13 +93,13 @@ __all__ = [
     'Mul',
     'Pow',
     'Exp',
+    'Expm1',
     'Rsqrt',
     'Sqrt',
     'Square',
     'Conv2D',
     'Flatten',
     'MaxPoolWithArgmax',
-    'FusedBatchNorm',
     'BatchNorm',
     'MaxPool',
     'TopK',
@@ -129,7 +133,6 @@ __all__ = [
     'StridedSlice',
     'ReduceSum',
     'ReduceMean',
-    'Range',
     'LayerNorm',
     'EmbeddingLookup',
     'Rank',
@@ -137,6 +140,7 @@ __all__ = [
     'LessEqual',
     'RealDiv',
     'Div',
+    'DivNoNan',
     'TruncatedNormal',
     'Fill',
     'OnesLike',
@@ -145,7 +149,6 @@ __all__ = [
     'Split',
     'ReLU',
     'ReLU6',
-    'ReLUV2',
     'Elu',
     'Erf',
     'Erfc',
@@ -240,10 +243,12 @@ __all__ = [
     'SigmoidCrossEntropyWithLogits',
     'FloorDiv',
     'FloorMod',
+    'Ceil',
     'Acosh',
     'Asinh',
     "PReLU",
     "Cos",
+    "Cosh",
     "ACos",
     "Diag",
     "DiagPart",
@@ -252,6 +257,7 @@ __all__ = [
     'AssignAdd',
     'AssignSub',
     "Sin",
+    "Sinh",
     "Asin",
     "LSTM",
     "Abs",
@@ -265,6 +271,9 @@ __all__ = [
     "Round",
     "ApplyFtrl",
     "SpaceToBatch",
+    "SparseApplyFtrl",
+    "ApplyProximalAdagrad",
+    "SparseApplyProximalAdagrad",
     "BatchToSpace",
     "Atan2",
     "ApplyRMSProp",
@@ -278,7 +287,9 @@ __all__ = [
     "BesselI0e",
     "BesselI1e",
     "Atan",
-    "Atanh"
+    "Atanh",
+    "BasicLSTMCell",
+    "ConfusionMatrix"
 ]
 
 __all__.extend(_quant_ops.__all__)

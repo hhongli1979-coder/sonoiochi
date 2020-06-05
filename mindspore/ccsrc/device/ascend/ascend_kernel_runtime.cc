@@ -15,7 +15,6 @@
  */
 
 #include "device/ascend/ascend_kernel_runtime.h"
-
 #include <string>
 #include <vector>
 #include <memory>
@@ -24,6 +23,7 @@
 #include <algorithm>
 
 #include "device/ascend/ascend_device_address.h"
+#include "device/cpu/mpi/mpi_adapter.h"
 #include "utils/context/ms_context.h"
 #include "device/ascend/profiling/profiling_manager.h"
 #include "hccl/hcom.h"
@@ -65,13 +65,13 @@ void AscendKernelRuntime::ClearGraphModelMap() {
 }
 
 void AscendKernelRuntime::ClearGraphRuntimeResource(uint32_t graph_id) {
-  MS_LOG(INFO) << "clear graph:" << graph_id << " runtime resource";
+  MS_LOG(DEBUG) << "clear graph:" << graph_id << " runtime resource";
   auto iter = graph_model_map_.find(graph_id);
   if (iter == graph_model_map_.end()) {
-    MS_LOG(WARNING) << "GraphId:" << graph_id << " not found";
+    MS_LOG(DEBUG) << "GraphId:" << graph_id << " not found";
     return;
   }
-  MS_LOG(INFO) << "Ge UnloadModel " << iter->first;
+  MS_LOG(DEBUG) << "Ge UnloadModel " << iter->first;
   auto ret = ge::model_runner::ModelRunner::Instance().UnloadModel(iter->first);
   if (!ret) {
     MS_LOG(ERROR) << "UnloadModel failed";
@@ -257,6 +257,15 @@ bool AscendKernelRuntime::DumpData(mindspore::session::KernelGraph *graph) {
   DumpParameters(graph, dump_path, dump_conf);
 #endif
   return true;
+}
+
+bool AscendKernelRuntime::NodeOutputDeviceAddressExist(const AnfNodePtr &kernel, size_t index) {
+  if (AnfAlgo::OutputAddrExist(kernel, index)) {
+    auto address = AnfAlgo::GetOutputAddr(kernel, index);
+    MS_EXCEPTION_IF_NULL(address);
+    return address->DeviceType() == DeviceAddressType::kAscend;
+  }
+  return false;
 }
 
 DeviceAddressPtr AscendKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
@@ -501,11 +510,19 @@ bool AscendKernelRuntime::HcclInit() {
     MS_LOG(ERROR) << "file path " << config_path_str << " does not exist";
     return false;
   }
-
+#ifdef ENABLE_MPI
+  int rank_id = device::cpu::MPIAdapter::Instance().GetRankId();
+  const char *offset = std::getenv("RANK_OFFSET");
+  if (offset != nullptr) {
+    int rank_offset = std::stoi(offset);
+    rank_id += rank_offset;
+  }
+  const char *identify = reinterpret_cast<const char *>(std::to_string(rank_id).c_str());
+#else
   const char *identify = std::getenv("RANK_ID");
+#endif
   if (identify == nullptr) {
     MS_LOG(ERROR) << "get hccl rankid failed, please set env RANK_ID";
-    free(full_path);
     return false;
   }
   MS_LOG(INFO) << "MINDSPORE_HCCL_CONFIG_PATH : " << full_path << ", RANK_ID: " << identify;
