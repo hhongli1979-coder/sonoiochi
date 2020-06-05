@@ -69,7 +69,6 @@ def _update_run_op(beta1, beta2, eps, lr, weight_decay_tensor, param, m, v, grad
 
     update = next_m / (eps + op_sqrt(next_v))
     if decay_flag:
-        #update = update + op_mul(weight_decay_tensor, param_fp32)
         update = op_mul(weight_decay_tensor, param_fp32) + update
 
     update_with_lr = op_mul(lr, update)
