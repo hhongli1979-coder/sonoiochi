@@ -17,9 +17,10 @@
 #ifndef MINDSPORE_CCSRC_OPTIMIZER_IRPASS_MARK_INFERFACE_FUSION_H
 #define MINDSPORE_CCSRC_OPTIMIZER_IRPASS_MARK_INFERFACE_FUSION_H
 
+#include <string>
 #include <sstream>
 
-#include <mindspore/ccsrc/session/anf_runtime_algorithm.h>
+#include "session/anf_runtime_algorithm.h"
 #include "optimizer/optimizer.h"
 #include "optimizer/irpass.h"
 #include "ir/visitor.h"
@@ -46,7 +47,7 @@ std::string GetFusionNumber() {
 class MarkInterfaceFusion : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    if (node->func_graph()->has_flag(FUNC_GRAPH_FLAG_COMPOSITE) && 
+    if (node->func_graph()->has_flag(FUNC_GRAPH_FLAG_COMPOSITE) &&
          IsPrimitiveCNode(node, prim::kPrimSelect)) {
       auto cnode = node->cast<CNodePtr>();
       auto condition = cnode->input(1);
@@ -87,7 +88,7 @@ class MarkInterfaceFusion : public AnfVisitor {
   AnfNodePtr y_{nullptr};
 };
 
-}
-}
-}
-#endif //MINDSPORE_CCSRC_OPTIMIZER_IRPASS_MARK_INFERFACE_FUSION_H
+}  // namespace irpass
+}  // namespace opt
+}  // namespace mindspore
+#endif  // MINDSPORE_CCSRC_OPTIMIZER_IRPASS_MARK_INFERFACE_FUSION_H

@@ -17,9 +17,9 @@
 #ifndef MINDSPORE_CCSRC_PRE_ACTIVATE_PASS_FUSE_BASIC_H_
 #define MINDSPORE_CCSRC_PRE_ACTIVATE_PASS_FUSE_BASIC_H_
 
+#include <memory>
 #include "pre_activate/common/optimizer.h"
 #include "session/kernel_graph.h"
-#include <memory>
 
 namespace mindspore {
 namespace opt {

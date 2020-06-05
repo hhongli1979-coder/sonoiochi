@@ -16,7 +16,12 @@
 #ifndef MINDSPORE_CCSRC_OPTIMIZER_IRPASS_UNINLINE_H_
 #define MINDSPORE_CCSRC_OPTIMIZER_IRPASS_UNINLINE_H_
 
+#include <set>
+#include <map>
 #include <deque>
+#include <vector>
+#include <utility>
+#include <string>
 #include <iostream>
 #include <iterator>
 #include <memory>
@@ -49,7 +54,7 @@ static std::string genParameterName() {
 class UnlinerNodeFinder {
  public:
   UnlinerNodeFinder() = default;
-  void operator()(const FuncGraphPtr &fg, AnfNodePtrList &find_cnode) {
+  void operator()(const FuncGraphPtr &fg, AnfNodePtrList *const find_cnode) {
     for (auto &node : fg->nodes()) {
       if (!IsCNode(node)) continue;
       auto cnode = node->cast<CNodePtr>();
@@ -58,11 +63,11 @@ class UnlinerNodeFinder {
         continue;
       }
       auto value = GetValueNode<PrimitivePtr>(inputs[0]);
-      if (value->name() == "ReduceSum") find_cnode.push_back(cnode);
+      if (value->name() == "ReduceSum") find_cnode->push_back(cnode);
     }
     std::deque<CNodePtr> deq;
     std::set<CNodePtr> s;
-    for (auto node : find_cnode) {
+    for (auto node : *find_cnode) {
       auto cnode = node->cast<CNodePtr>();
       deq.push_back(cnode);
       s.insert(cnode);
@@ -80,9 +85,9 @@ class UnlinerNodeFinder {
       }
       deq.pop_front();
     }
-    find_cnode.clear();
+    find_cnode->clear();
     for (auto node : s) {
-      find_cnode.push_back(node);
+      find_cnode->push_back(node);
     }
   }
 };
@@ -90,7 +95,7 @@ class UnlinerNodeFinder {
 class CreateFuncGraphFromCNode {
  public:
   CreateFuncGraphFromCNode() = default;
-  FuncGraphPtr operator()(CNodePtr &cnode, FuncGraphManagerPtr mng) {
+  FuncGraphPtr operator()(const CNodePtr &cnode, FuncGraphManagerPtr mng) {
     FuncGraphPtr fg = std::make_shared<FuncGraph>();
     mng->AddFuncGraph(fg);
     fg->set_output(cnode);
@@ -184,35 +189,6 @@ static std::string testStageName() {
   return std::string("ulr_") + std::to_string(j++);
 }
 
-
-void checkproblem(FuncGraphPtr fg){
-    
-    for(auto &&x: fg->parameters())
-    {
-        std::cout<<x.get()<<std::endl;
-    }
-
-    std::deque<AnfNodePtr> deq;
-    deq.push_back(fg->get_return());
-    while(!deq.empty()){
-        auto &ft = deq.front();
-        if(ft->isa<Parameter>())
-        {
-            std::cout<<ft.get()<<std::endl;
-        }
-        if(ft->isa<CNode>())
-        {
-            auto c = ft->cast<CNodePtr>();
-            for(auto x: c->inputs())
-            {
-                deq.push_back(x);
-            }
-        }
-        deq.pop_front();
-    }
-    
-}
-
 class Uninliner : public AnfVisitor {
  public:
   Uninliner() = default;
@@ -226,7 +202,7 @@ class Uninliner : public AnfVisitor {
 
     AnfNodePtrList find_cnode;
     // find root Cnode need to uninline
-    UnlinerNodeFinder()(fg, find_cnode);
+    UnlinerNodeFinder()(fg, &find_cnode);
     // analysis original func parameter
     AnalysisParamter alsp;
     alsp(fg, find_cnode, inputs);
@@ -258,7 +234,7 @@ class Uninliner : public AnfVisitor {
           clone_param->set_name(s_p->cast<ParameterPtr>()->name());
           fixed_params.push_back(clone_param);
           break;
-      };
+      }
     }
     fg->manager()->SetParameters(fg, fixed_params);
 

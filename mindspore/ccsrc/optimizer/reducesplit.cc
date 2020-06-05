@@ -20,13 +20,17 @@
 #include <limits>
 #include <memory>
 #include <new>
+#include <set>
+#include <map>
 #include <queue>
 #include <string>
+#include <algorithm>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
-#include "attr_value.h"
+#include <fstream>
+#include "graph/attr_value.h"
 #include "common/utils.h"
 #include "debug/anf_ir_dump.h"
 #include "debug/info.h"
@@ -47,7 +51,6 @@
 #include "pipeline/pipeline.h"
 #include "pipeline/action.h"
 #include "utils/utils.h"
-#include <fstream>
 
 namespace mindspore {
 namespace opt {
@@ -130,9 +133,9 @@ class AreaGraph {
 
   // this function will create main function cnode, and have preliminary
   // dependencies.
-  void AutoTuplePacking(std::vector<CNodePtr> &main_cnodes, const FuncGraphPtr &main_func_graph) {
-    main_cnodes.clear();
-    main_cnodes.resize(areas_.size(), nullptr);
+  void AutoTuplePacking(std::vector<CNodePtr> *main_cnodes, const FuncGraphPtr &main_func_graph) {
+    main_cnodes->clear();
+    main_cnodes->resize(areas_.size(), nullptr);
     std::unordered_map<AnfNodePtr, size_t> nodes_local_tuple_index_mapping;
     for (auto index : topo_sort_) {
       RSP_LOG << "index: " << index << std::endl;
@@ -189,7 +192,7 @@ class AreaGraph {
           if (it != param_areas_map.end()) {
             int nbr = this->node_area_map_s[it->second];
             std::vector<AnfNodePtr> get_tuple_main_cnode_inputs = {
-              NewValueNode(prim::kPrimTupleGetItem), main_cnodes[nbr],
+              NewValueNode(prim::kPrimTupleGetItem), (*main_cnodes)[nbr],
               NewValueNode(SizeToInt(nodes_local_tuple_index_mapping[it->second]))};
             main_cnode_inputs.push_back(main_func_graph->NewCNode(get_tuple_main_cnode_inputs));
             sub_func_graph->add_parameter(param);
@@ -198,15 +201,15 @@ class AreaGraph {
         if (node->isa<CNode>() && IsPrimitiveCNode(node, prim::kPrimReturn))
           sub_func_graph->set_return(node->cast<CNodePtr>());
       }
-      main_cnodes[index] = main_func_graph->NewCNode(main_cnode_inputs);
+      (*main_cnodes)[index] = main_func_graph->NewCNode(main_cnode_inputs);
     }
 
     std::vector<CNodePtr> main_cnodes_sorted;
 
     std::transform(topo_sort_.begin(), topo_sort_.end(), std::back_inserter(main_cnodes_sorted),
-                   [&main_cnodes](const size_t index) { return main_cnodes[index]; });
+                   [&main_cnodes](const size_t index) { return (*main_cnodes)[index]; });
 
-    main_cnodes.swap(main_cnodes_sorted);
+    main_cnodes->swap(main_cnodes_sorted);
   }
 
  private:
@@ -310,7 +313,7 @@ class FuncGraphDecompose {
     RSP_LOG << "gen param end" << std::endl;
     std::vector<std::vector<AnfNodePtr>> node_groups;
     RSP_LOG << "group start" << std::endl;
-    Grouping(node_groups);
+    Grouping(&node_groups);
     RSP_LOG << "group end" << std::endl;
     if (node_groups.size() <= 1) return main_root_;
 
@@ -320,7 +323,7 @@ class FuncGraphDecompose {
     auto area_graph = AreaGraph::MakeAreaGraph(node_groups);
     if (!area_graph) return nullptr;
     CNPtrArray main_cnodes;
-    area_graph->AutoTuplePacking(main_cnodes, main_root_);
+    area_graph->AutoTuplePacking(&main_cnodes, main_root_);
     // copy crossed
 
     int test_index = 0;
@@ -399,7 +402,7 @@ class FuncGraphDecompose {
       : main_root_(main_cnode->func_graph()),
         main_cnode_(main_cnode),
         pick_func_(pick_func),
-        param_to_main_graph_node_mapping_(){};
+        param_to_main_graph_node_mapping_(){}
 
   void GenParamMap() {
     auto sub_func_graph = Alg::GetCNodeFuncGraphPtr(main_cnode_);
@@ -419,8 +422,8 @@ class FuncGraphDecompose {
     return param_c;
   }
 
-  void Grouping(std::vector<vector<AnfNodePtr>> &node_groups) {
-    node_groups.clear();
+  void Grouping(std::vector<vector<AnfNodePtr>> *node_groups) {
+    node_groups->clear();
     auto sub_func_graph = Alg::GetCNodeFuncGraphPtr(main_cnode_);
     CNPtrArray picked_cnode;
     RSP_LOG << "pick start" << std::endl;
@@ -457,14 +460,14 @@ class FuncGraphDecompose {
               auto param = in_node->cast<ParameterPtr>();
               auto cp_param = this->ParameterClone(param, std::make_shared<FuncGraph>());
               cp_nodes.push_back(cp_param);
-              old_valuenode_and_param_map.insert(std::make_pair<AnfNodePtr, AnfNodePtr>(param, cp_param));
+              old_valuenode_and_param_map.insert(std::make_pair(param, cp_param));
               sub_cnode->set_input(i, cp_param);
             }
             if (in_node->isa<ValueNode>()) {
               auto value_node = in_node->cast<ValueNodePtr>();
               auto cp_value_node = NewValueNode(value_node->value());
               cp_nodes.push_back(cp_value_node);
-              old_valuenode_and_param_map.insert(std::make_pair<AnfNodePtr, AnfNodePtr>(value_node, cp_value_node));
+              old_valuenode_and_param_map.insert(std::make_pair(value_node, cp_value_node));
               sub_cnode->set_input(i, cp_value_node);
             }
           }
@@ -472,7 +475,7 @@ class FuncGraphDecompose {
       }
       group.insert(group.end(), cp_nodes.begin(), cp_nodes.end());
 
-      if (!group.empty()) node_groups.emplace_back(std::move(group));
+      if (!group.empty()) node_groups->emplace_back(std::move(group));
     }
   }
 

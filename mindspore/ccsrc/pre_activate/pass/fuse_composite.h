@@ -17,10 +17,10 @@
 #ifndef MINDSPORE_CCSRC_PRE_ACTIVATE_PASS_FUSE_COMPOSITE_H_
 #define MINDSPORE_CCSRC_PRE_ACTIVATE_PASS_FUSE_COMPOSITE_H_
 
-#include "pre_activate/common/optimizer.h"
-#include "session/kernel_graph.h"
 #include <vector>
 #include <memory>
+#include "pre_activate/common/optimizer.h"
+#include "session/kernel_graph.h"
 
 namespace mindspore {
 namespace opt {

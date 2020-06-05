@@ -52,7 +52,7 @@ class CompositeReuse {
   int count;
 };
 
-} // namespace opt
-} // namespace mindspore
-#endif // MINDSPORE_CCSRC_OPTIMIZER_COMPOSITE_OP_REUSE_H
+}  // namespace opt
+}  // namespace mindspore
+#endif  // MINDSPORE_CCSRC_OPTIMIZER_COMPOSITE_OP_REUSE_H
 
