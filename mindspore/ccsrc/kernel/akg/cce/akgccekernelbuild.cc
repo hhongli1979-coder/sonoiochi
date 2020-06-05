@@ -18,6 +18,7 @@
 #include <vector>
 #include <memory>
 #include <string>
+#include <utility>
 #include "ir/func_graph.h"
 #include "kernel/kernel.h"
 #include "kernel/akg/akgkernelbuild.h"

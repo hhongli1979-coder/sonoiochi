@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "akg/build_module.h"
 #include <tvm/node/serialization.h>
+#include "akg/build_module.h"
 
 namespace mindspore {
 namespace kernel {

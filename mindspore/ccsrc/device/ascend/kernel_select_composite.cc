@@ -241,7 +241,7 @@ void SelectCompositeKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &
     for (auto iter = all_input_formats.begin(); iter != all_input_formats.end(); ++iter) {
       pairs.push_back(std::make_pair(iter->first, iter->second));
     }
-    std::sort(pairs.begin(), pairs.end(), [=](const std::pair<std::string, size_t> &a, const std::pair<std::string, size_t> &b) {
+    auto cmp_func = [=](const std::pair<std::string, size_t> &a, const std::pair<std::string, size_t> &b) {
       if (a.second != b.second) {
         return a.second > b.second;
       } else if (a.first == kOpFormat_DEFAULT) {
@@ -251,7 +251,8 @@ void SelectCompositeKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &
       } else {
         return a.second > b.second;
       }
-    });
+    };
+    std::sort(pairs.begin(), pairs.end(), cmp_func);
     default_format = pairs.begin()->first;
   }
 
@@ -260,7 +261,7 @@ void SelectCompositeKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &
     MS_EXCEPTION_IF_NULL(input_kernel_node);
     if (!input_kernel_node->isa<Parameter>() ||
         AnfAlgo::GetOutputDeviceDataType(input_kernel_node, 0) != kTypeUnknown) {
-      continue;  
+      continue;
     }
     auto weight_infer_shape = AnfAlgo::GetOutputInferShape(input_kernel_node, 0);
     if (weight_infer_shape.size() < 2 && default_format == kOpFormat_FRAC_NZ) {

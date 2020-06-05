@@ -103,7 +103,6 @@ std::string CNode::fullname_with_scope() {
         fullname_with_scope_ =
         scope()->name() + "/" + func_graph->ToString() + "-op" + id_generator::get_id(shared_from_base<CNode>());
       }
-
     }
   }
 

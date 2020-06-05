@@ -20,7 +20,9 @@
 #include <memory>
 #include <algorithm>
 #include <unordered_set>
-
+#include <unordered_map>
+#include <vector>
+#include <string>
 #include "operator/ops.h"
 #include "utils/utils.h"
 #include "utils/graph_utils.h"
@@ -34,16 +36,12 @@
 namespace mindspore {
 namespace opt {
 namespace {
-const static std::vector<PrimitivePtr> &get_fusable_basic_ops() {
-  static const std::vector<PrimitivePtr> fusable_basic_ops = {prim::kPrimCast, prim::kPrimTensorAdd,
-                                                     prim::kPrimMul, prim::kPrimSub, prim::kPrimExpandDims, prim::kPrimReduceSum,
-                                                     prim::kPrimAddN
-                                                     /*prim::kPrimAddN,prim::kPrimMaximum, prim::kPrimMinimum,
-                                                     prim::kPrimNeg, prim::kPrimRealDiv, prim::kPrimPow, prim::kPrimSqrt, 
-                                                     prim::kPrimReciprocal, prim::kPrimExpandDims, prim::kPrimReduceSum, 
-                                                     prim::kPrimLessEqual*/};
+static const std::vector<PrimitivePtr> &get_fusable_basic_ops() {
+  static const std::vector<PrimitivePtr> fusable_basic_ops = {prim::kPrimCast, prim::kPrimTensorAdd, prim::kPrimMul,
+                                                              prim::kPrimSub, prim::kPrimExpandDims,
+                                                              prim::kPrimReduceSum, prim::kPrimAddN};
   return fusable_basic_ops;
-};
+}
 
 IncludeType IncludeFusedBasicOpForward(const AnfNodePtr &cur_node, const AnfNodePtr &node) {
   if (cur_node == node) {
@@ -67,7 +65,7 @@ std::vector<AnfNodePtr> FindFuseCNodes(const CNodePtr &cnode) {
   if (used_nodes.size() > 1) {
     used_nodes = RemoveCircle(used_nodes, false);
   }
-  TopoSortForNodeList(used_nodes);
+  TopoSortForNodeList(&used_nodes);
   return used_nodes;
 }
 

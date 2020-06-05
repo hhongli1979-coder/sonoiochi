@@ -19,6 +19,7 @@
 
 #include "pre_activate/common/optimizer.h"
 #include "session/kernel_graph.h"
+#include <memory>
 
 namespace mindspore {
 namespace opt {
