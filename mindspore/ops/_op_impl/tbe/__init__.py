@@ -207,6 +207,8 @@ from .reduce_prod import _reduce_prod_tbe
 from .flatten_grad import _flatten_grad_tbe
 from .scatter_add import _scatter_add_tbe
 from .atan2 import _atan2_tbe
+from .bessel_i0e import _bessel_i0e_tbe
+from .bessel_i1e import _bessel_i1e_tbe
 from .batch_to_space_nd import _batch_to_space_nd_tbe
 from .space_to_batch_nd import _space_to_batch_nd_tbe
 from .bitwise_and import bitwise_and_op_info
@@ -219,3 +221,6 @@ from .asin import _asin_tbe
 from .asin_grad import _asin_grad_tbe
 from .asinh import _asinh_tbe
 from .asinh_grad import _asinh_grad_tbe
+from .atan import _atan_tbe
+from .atan_grad import _atan_grad_tbe
+from .atanh import _atanh_tbe
