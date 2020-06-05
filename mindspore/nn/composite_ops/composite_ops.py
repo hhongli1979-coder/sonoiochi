@@ -430,7 +430,7 @@ class LayerNormXBackprop(Composite):
         variance: second input of the forward function of LayerNorm
         mean: third input of the forward function of LayerNorm
         input_gamma: fourth input of the forward function of LayerNorm
-    
+
     Outputs:
         pd_x: output of this operator, will be used as the first item of the
               result of LayerNorm's backprop function
@@ -505,7 +505,7 @@ class LayerNormBetaGammaBackprop(Composite):
         variance: second input of the forward function of LayerNorm
         mean: third input of the forward function of LayerNorm
         input_gamma: fourth input of the forward function of LayerNorm
-    
+
     Outputs:
         pd_beta: first item of return value of this operator, will be used as
                  the second item of the LayerNorm's backprop function
@@ -679,6 +679,7 @@ class Gelu(Composite):
         return result
 
     def bprop(self, input_x, out, dout):
+        """ register backprop function for Gelu """
         data_x = input_x
         data_gelu = out
         data_dy = dout
