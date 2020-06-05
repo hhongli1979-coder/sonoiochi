@@ -29,3 +29,6 @@ class AbsGrad: pass
 
 @ops_selector
 class BiasAddGrad: pass
+
+@ops_selector('W')
+class TanhGrad: pass

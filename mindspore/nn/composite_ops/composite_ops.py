@@ -722,6 +722,24 @@ class Tanh(Composite):
 
         return res,
 
+class TanhGrad(Composite):
+    def __init__(self):
+        super(TanhGrad, self).__init__()
+        self.add = P.TensorAdd()
+        self.mul = P.Mul()
+        self.mul_fp16 = P.Mul()
+        self.mul_fp16.add_prim_attr("output_precision", "float16")
+
+    def construct(self, out, dout):
+        input_y = out
+        input_dy = dout
+
+        data_square = self.mul(input_y, input_y)
+        data_mul = self.mul(data_square, -1.0)
+        anuminate = self.add(data_mul, 1.0)
+        res = self.mul_fp16(anuminate, input_dy)
+
+        return res
 
 class Gelu(Composite):
     def __init__(self):
