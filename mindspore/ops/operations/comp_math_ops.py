@@ -13,10 +13,34 @@
 # limitations under the License.
 # ============================================================================
 
+"""
+contains math operators' backprop operators
+"""
+
 from mindspore.ops import operations as P
 from mindspore.nn import Composite
 
 class MaximumGrad(Composite):
+    """ Backprop function for Maximum operator
+    compares x and y elementwise, dout should has the same shape with x and y.
+
+    Inputs:
+        x (Tensor):
+        y (Tensor): x and y should have same shape
+        dout (Tensor): has the same shape as x and y, next operator's backprop output
+
+    Outputs:
+        dx (Tensor): has the same shape as x and y, returns dout element if
+        `x >= y` returns true at the same position, or returns zero at that
+        position
+        dy (Tensor): has the same shape as x and y, dy = dout - dx
+
+    Examples:
+        >>> layer = MaximumGrad()
+        >>> output = layer(Tensor([1,2,3], [3, 2, 1], [4, 5, 6]))
+
+    """
+
     def __init__(self, grad_x=True, grad_y=True):
         super(MaximumGrad, self).__init__()
         self.grad_x = grad_x
@@ -34,6 +58,25 @@ class MaximumGrad(Composite):
         return dx, dy
 
 class MinimumGrad(Composite):
+    """ Backprop function for Minimum operator
+    compares x and y elementwise, dout should has the same shape with x and y.
+
+    Inputs:
+        x (Tensor):
+        y (Tensor): x and y should have same shape
+        dout (Tensor): has the same shape as x and y, next operator's backprop output
+
+    Outputs:
+        dx (Tensor): has the same shape as x and y, returns dout element if
+        `x <= y` returns true at the same position, or returns zero at that
+        position
+        dy (Tensor): has the same shape as x and y, dy = dout - dx
+
+    Examples:
+        >>> layer = MinimumGrad()
+        >>> output = layer(Tensor([1,2,3], [3, 2, 1], [4, 5, 6]))
+
+    """
     def __init__(self, grad_x=True, grad_y=True):
         super(MinimumGrad, self).__init__()
         self.grad_x = grad_x

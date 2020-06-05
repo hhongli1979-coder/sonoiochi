@@ -585,6 +585,10 @@ class FusedBatchNorm(Primitive):
 
 
 class BNTrainingReduce(PrimitiveWithInfer):
+    """
+    primitive operator of bn_training_reduce's register and info descriptor
+    """
+
     @prim_attr_register
     def __init__(self, mode=0, epsilon=1e-5, momentum=0.1):
         self.init_prim_io_names(inputs=['x'], outputs=['sum', 'square_sum'])
@@ -601,6 +605,9 @@ class BNTrainingReduce(PrimitiveWithInfer):
 
 
 class BNTrainingUpdate(PrimitiveWithInfer):
+    """
+    primitive operator of bn_training_update's register and info descriptor
+    """
     @prim_attr_register
     def __init__(self, isRef=True, epsilon=1e-5, factor=0.1):
         self.init_prim_io_names(inputs=['x', 'sum', 'square_sum', 'scale', 'b', 'mean', 'variance'],
