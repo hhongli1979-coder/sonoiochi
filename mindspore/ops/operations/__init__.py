@@ -50,7 +50,7 @@ from .math_ops import (Abs, ACos, Asin, Asinh, AddN, AssignAdd, AssignSub, Atan2
                        NPUAllocFloatStatus, NPUClearFloatStatus,
                        NPUGetFloatStatus, Pow, RealDiv, IsNan, IsInf, IsFinite, FloatStatus,
                        Reciprocal, CumSum,
-                       Sin, Sqrt, Rsqrt, BesselI0e, BesselI1e,
+                       Sin, Sqrt, Rsqrt, BesselI0e, BesselI1e, SubScalar,
                        Square, Sub, TensorAdd, Sign, Round, SquareSumAll, Atan, Atanh, Cosh, Sinh)
 
 from .random_ops import (RandomChoiceWithMask)
@@ -96,6 +96,7 @@ __all__ = [
     'Expm1',
     'Rsqrt',
     'Sqrt',
+    "SubScalar",
     'Square',
     'Conv2D',
     'Flatten',

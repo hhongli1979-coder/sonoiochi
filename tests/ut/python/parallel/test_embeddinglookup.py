@@ -75,3 +75,26 @@ def test_embeddinglookup_reducescatter_true():
     x = Tensor(np.ones([64, 32]), dtype=ms.float32)
     y = Tensor(np.ones([8, 32, 8]), dtype=ms.float32)
     _executor.compile(net, x, y)
+
+
+class SubNet(nn.Cell):
+    def __init__(self):
+        super().__init__()
+        self.sub = P.SubScalar()
+
+    def construct(self, x, y):
+        out = self.sub(x, y)
+        return out
+
+
+def test_subscalar_int():
+    net = NetWithLoss(SubNet())
+    x = Tensor(np.ones([64, 32]), dtype=ms.int32)
+    y = 1
+    _executor.compile(net, x, y)
+
+def test_subscalar_float():
+    net = NetWithLoss(SubNet())
+    x = Tensor(np.ones([64, 32]), dtype=ms.float32)
+    y = 1.0
+    _executor.compile(net, x, y)
