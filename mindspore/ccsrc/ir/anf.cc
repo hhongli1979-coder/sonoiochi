@@ -26,7 +26,6 @@
 #include "ir/func_graph.h"
 #include "ir/primitive.h"
 
-#include "ir/visitor.h"
 #include "pipeline/static_analysis/static_analysis.h"
 #include "operator/ops.h"
 #include "parallel/ops_info/ops_utils.h"

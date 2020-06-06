@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -39,7 +39,7 @@ TypeId GetPrimitivePrecision(const CNodePtr &cnode) {
     } else if (strExceptDtype == "float32") {
       except_type = kNumberTypeFloat32;
     } else {
-      MS_LOG(EXCEPTION) << "the fix precision must be float16 or float32, but got" << strExceptDtype;
+      MS_LOG(EXCEPTION) << "The fix precision must be float16 or float32, but got" << strExceptDtype;
     }
   }
 
@@ -87,7 +87,7 @@ void UpdateKernelInfo(const std::vector<AnfNodePtr> &node_list) {
         if (kernel_info_list[index]->GetInputDeviceType(0) == fix_precision_type &&
             kernel_info_list[index]->GetInputFormat(0) == AnfAlgo::GetPrevNodeOutputFormat(cnode, 0) &&
             AnfAlgo::GetInputDeviceDataType(cnode, 0) != fix_precision_type) {
-          std::shared_ptr<kernel::KernelBuildInfo> selected_kernel_info_ptr = kernel_info_list[index];
+          auto selected_kernel_info_ptr = kernel_info_list[index];
           ResetKernelBuildInfo(cnode);
           AnfAlgo::SetSelectKernelBuildInfo(selected_kernel_info_ptr, cnode.get());
           SetTensorDeviceInfo(*selected_kernel_info_ptr, cnode);
@@ -99,7 +99,7 @@ void UpdateKernelInfo(const std::vector<AnfNodePtr> &node_list) {
 
 bool CanConvertDefaultShapeToNZ(const std::vector<size_t> &shape) {
   for (size_t i = 1; i <= shape.size(); ++i) {
-    if (i == 1 || i == 2) {
+    if (i <= 2) {
       if (shape[shape.size() - i] != 1 && shape[shape.size() - i] % kCubeSize != 0) {
         return false;
       }
@@ -136,10 +136,8 @@ std::vector<size_t> GetReducedFracNZShape(const std::vector<size_t> &ori_shape, 
   for (size_t i = 0; i < ori_shape.size(); ++i) {
     if (positive_idx.count(i) == 0) {
       result.push_back(ori_shape[i]);
-    } else {
-      if (keep_dims) {
-        result.push_back(1);
-      }
+    } else if (keep_dims) {
+      result.push_back(1);
     }
   }
   return result;
@@ -157,21 +155,21 @@ void UpdateFracNZReduceOp(const CNodePtr &cnode) {
     auto axis_value = new_prim->GetAttr(kAttrAxis);
     std::vector<int> default_axis;
     if (axis_value->isa<ValueList>()) {
-      const ValueListPtr &value_list = dyn_cast<ValueList>(axis_value);
+      auto value_list = dyn_cast<ValueList>(axis_value);
       for (const auto &item : value_list->value()) {
         if (item->isa<Int32Imm>()) {
-          default_axis.push_back(item->cast<Int32ImmPtr>()->value());
+          default_axis.push_back(GetValue<int32>(item));
         }
       }
     } else if (axis_value->isa<ValueTuple>()) {
-      const ValueTuplePtr &value_tuple = dyn_cast<ValueTuple>(axis_value);
+      auto value_tuple = dyn_cast<ValueTuple>(axis_value);
       for (const auto &item : value_tuple->value()) {
         if (item->isa<Int32Imm>()) {
-          default_axis.push_back(item->cast<Int32ImmPtr>()->value());
+          default_axis.push_back(GetValue<int32>(item));
         }
       }
     } else {
-      MS_LOG(ERROR) << "axis attr type is not correct!";
+      MS_LOG(ERROR) << "Axis attr type is not correct!";
     }
     auto infer_shape = AnfAlgo::GetPrevNodeOutputInferShape(cnode, 0);
     std::vector<int> frac_nz_axis = DefaultToFracNZAxis(infer_shape, default_axis);

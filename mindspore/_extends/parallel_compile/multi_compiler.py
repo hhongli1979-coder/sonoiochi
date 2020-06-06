@@ -50,26 +50,26 @@ def _compile_task(*json_strs):
             raise ValueError("Failed, args: {}!".format(json_str))
 
 
-def compile_akg_kernel_parallel(jsons_info, process, waitime):
+def compile_akg_kernel_parallel(json_infos, process, waitime):
     """
     compile kernel use multi processes
 
     Parameters:
-        jsons_info: list. list contain kernel info(task id and json str)
+        json_infos: list. list contain kernel info(task id and json str)
         process: int. processes num
         waittime: int. max time the function blocked
 
     Returns:
         True for all compile success, False for some failed.
     """
-    if not isinstance(jsons_info, list):
-        raise ValueError("jsons_info must be a list")
+    if not isinstance(json_infos, list):
+        raise ValueError("json_infos must be a list")
     if not isinstance(process, int):
         raise ValueError("process must be a num")
     if not isinstance(waitime, int):
         raise ValueError("waittime must be a num")
 
-    if process == 0 and jsons_info:
+    if process == 0 and json_infos:
         process = 1
 
     cpu_proc_num = cpu_count()
@@ -77,8 +77,8 @@ def compile_akg_kernel_parallel(jsons_info, process, waitime):
     process = min([cpu_proc_num, max_proc_num, process])
 
     args = [[] for _ in range(process)]
-    for p, ji in enumerate(jsons_info):
-        args[p % process].append(ji)
+    for p, info in enumerate(json_infos):
+        args[p % process].append(info)
 
     with Pool(processes=process) as pool:
         res = pool.starmap_async(_compile_task, args)
