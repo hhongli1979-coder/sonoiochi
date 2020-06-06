@@ -27,6 +27,7 @@ from mindspore.nn.wrap.loss_scale import DynamicLossScaleUpdateCell
 from mindspore.train.callback import Callback, ModelCheckpoint, CheckpointConfig, TimeMonitor
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.nn.optim import Lamb, Momentum, AdamWeightDecayDynamicLR
+from mindinsight.profiler.profiling import Profiler
 from src import BertNetworkWithLoss, BertTrainOneStepCell, BertTrainOneStepWithLossScaleCell
 from src.dataset import create_bert_dataset
 from src.config import cfg, bert_net_cfg
@@ -73,7 +74,9 @@ def run_pretrain():
     args_opt = parser.parse_args()
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", device_id=args_opt.device_id)
     context.set_context(reserve_class_name_in_scope=False)
+    context.set_context(enable_profiling=True, profiling_options="training_trace:task_trace")
     context.set_context(save_graphs=True)
+    context.set_context(enable_mega=True)
 
     if args_opt.distribute == "true":
         device_num = args_opt.device_num
@@ -141,4 +144,7 @@ def run_pretrain():
     #model.train(new_repeat_count, ds, callbacks=callback, dataset_sink_mode=(args_opt.enable_data_sink == "true"))
     model.train(2, ds, callbacks=callback, dataset_sink_mode=(args_opt.enable_data_sink == "true"))
 if __name__ == '__main__':
+    profiler = Profiler()
     run_pretrain()
+    #profiler.analyse()
+

@@ -312,7 +312,7 @@ build_mindspore()
     fi
     if [[ "X$ENABLE_AKG" = "Xon" ]]; then
         if [[ "X$ENABLE_D" = "Xon" ]]; then
-            CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_AKG=ON -DUSE_KC_AIR=ON"
+            CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_AKG=ON"
         else
             CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_AKG=ON"
         fi
