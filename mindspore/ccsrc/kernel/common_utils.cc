@@ -622,13 +622,13 @@ std::vector<std::pair<AnfNodePtr, size_t>> GetOutputIndex(const std::vector<AnfN
     bool found = false;
     auto pree_node = AnfAlgo::VisitKernel(output, 0);
 
-    auto pos = std::find_if(std::begin(node_list), std::end(node_list), pree_node.first);
-    if (pos != std:end(node_list)) {
+    auto pos = std::find(std::begin(node_list), std::end(node_list), pree_node.first);
+    if (pos != std::end(node_list)) {
       output_index.push_back(pree_node);
       continue;
     }
 
-    auto ret = std::find_if(std::begin(input_list), std::end(input_list), pree_node.first);
+    auto ret = std::find(std::begin(input_list), std::end(input_list), pree_node.first);
     if (ret != std::end(input_list)) {
       output_index.push_back(std::make_pair(pree_node.first, 0));
       found = true;

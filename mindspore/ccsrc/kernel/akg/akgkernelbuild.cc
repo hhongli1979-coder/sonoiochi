@@ -674,7 +674,7 @@ bool AkgKernelBuild::CollectFusedJson(const std::vector<AnfNodePtr> &anf_nodes,
 
   nlohmann::json fused_node_json;
   std::vector<nlohmann::json> node_json_desc;
-  auto push_node = [&](const AnfNodePtr anf_node) { node_json_desc.push_back(node_json_map[anf_node]); }
+  auto push_node = [&](const AnfNodePtr anf_node) { node_json_desc.push_back(node_json_map[anf_node]); };
   std::for_each(anf_nodes.begin(), anf_nodes.end(), push_node);
 
   fused_node_json[kOpDesc] = node_json_desc;
