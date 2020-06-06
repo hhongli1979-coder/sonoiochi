@@ -38,7 +38,6 @@
 #include "optimizer/irpass/convert.h"
 #include "optimizer/irpass/specialize_transform.h"
 #include "optimizer/irpass/incorporate_getitem.h"
-#include "optimizer/irpass/uninline.h"
 #include "optimizer/irpass/incorporate_call.h"
 #include "optimizer/irpass/grad_var_prepare.h"
 #include "optimizer/irpass/param_replace.h"
@@ -113,9 +112,6 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   inline_ = MakeSubstitution(Inliner(), "inline", IsCNodeGraph);
   replace_applicator_ = MakeSubstitution(ReplaceApplicator(), "replace_applicator", IsValueNode<FuncGraph>);
   specialize_transform_ = MakeSubstitution(SpecializeOnGraphArguments(), "specialize_transform", IsCNodeGraph);
-
-  // uninline
-  uninline_ = MakeSubstitution(Uninliner(), "unline", IsCNodeGraph);
 
   // Incorporation
   incorporate_getitem_ = MakeSubstitution(IncorporateGetitem(), "incorporate_getitem", prim::kPrimTupleGetItem);

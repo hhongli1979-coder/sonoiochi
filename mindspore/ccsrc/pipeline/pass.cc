@@ -33,7 +33,6 @@
 #include "optimizer/optimizer.h"
 #include "optimizer/cse.h"
 #include "optimizer/composite_op_reuse.h"
-#include "optimizer/reducesplit.h"
 #include "optimizer/clean.h"
 #include "optimizer/irpass.h"
 #include "optimizer/control_depend.h"
@@ -150,7 +149,6 @@ OptPassGroupMap GetOptPassesB(const opt::irpass::OptimizeIRPassLib &irpass) {
     irpass.float_tuple_getitem_switch_,
     irpass.reset_defer_inline_,
     irpass.inline_,
-    // irpass.uninline_,
     irpass.special_op_eliminate_,
     irpass.stop_gradient_eliminate_,
     irpass.get_make_ref_eliminate_,
@@ -298,14 +296,6 @@ bool CconvPass(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res->func_graph());
   FuncGraphPtr func_graph = res->func_graph();
   FuncGraphPtr new_fg = LiftingClone(func_graph);
-  res->set_func_graph(new_fg);
-  return true;
-}
-
-bool SPPass(const ResourcePtr &res) {
-  MS_EXCEPTION_IF_NULL(res->func_graph());
-  FuncGraphPtr func_graph = res->func_graph();
-  FuncGraphPtr new_fg = opt::ReduceSplit(func_graph);
   res->set_func_graph(new_fg);
   return true;
 }

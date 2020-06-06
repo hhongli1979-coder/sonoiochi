@@ -559,26 +559,5 @@ TEST_F(TestOptLib, test_constant_duplicate_mul) {
   ASSERT_TRUE(CheckOpt(beforerl, after, patterns));
   ASSERT_TRUE(CheckOpt(beforerr, after, patterns));
 }
-
-TEST_F(TestOptLib, test_uninline) {
-  FuncGraphPtr before = getPyFun.CallAndParseRet("test_uninline", "before");
-  // FuncGraphPtr after = getPyFun.CallAndParseRet("test_uninline", "after");
-  std::shared_ptr<mindspore::pipeline::Resource> res = std::make_shared<mindspore::pipeline::Resource>();
-  AbstractBasePtrList args_spec_list;
-  AbstractBasePtr abstract_v1 = abstract::FromValue(1, true);
-  AbstractBasePtr abstract_v2 = abstract::FromValue(2, true);
-  args_spec_list.push_back(abstract_v1);
-  args_spec_list.push_back(abstract_v2);
-  AnalysisResult result = pipeline::AbstractAnalyze(res, before, args_spec_list);
-  FuncGraphPtr new_graph = pipeline::ProgramSpcialize(res, before, result.context);
-  draw::Draw("new_graph.dot", new_graph);
-  //auto patterns = std::vector<SubstitutionPtr>({irpass.uninline_});
-  auto patterns = std::vector<SubstitutionPtr>({irpass.inline_});
-  SubstitutionList transform(patterns);
-  OptimizerPtr optimizer = std::make_shared<Optimizer>("ut_test", std::make_shared<pipeline::Resource>());
-  transform(new_graph, optimizer);
-  draw::Draw("after.dot", new_graph);
-  ASSERT_TRUE(true);
-}
 }  // namespace opt
 }  // namespace mindspore
