@@ -154,6 +154,7 @@ const PrimitivePtr kPrimMatMul = std::make_shared<Primitive>("MatMul");
 const PrimitivePtr kPrimBatchMatMul = std::make_shared<Primitive>("BatchMatMul");
 const PrimitivePtr kPrimMaximumGrad = std::make_shared<Primitive>("MaximumGrad");
 const PrimitivePtr kPrimMinimumGrad = std::make_shared<Primitive>("MinimumGrad");
+const PrimitivePtr kPrimIndexedSlicesMul = std::make_shared<Primitive>("IndexedSlicesMul");
 const PrimitivePtr kPrimReduceMean = std::make_shared<Primitive>("ReduceMean");
 const PrimitivePtr kPrimReduceSum = std::make_shared<Primitive>("ReduceSum");
 const PrimitivePtr kPrimReduceAll = std::make_shared<Primitive>("ReduceAll");
@@ -248,6 +249,11 @@ const PrimitivePtr kPrimInDict = std::make_shared<Primitive>("in_dict");
 const PrimitivePtr kPrimNotInDict = std::make_shared<Primitive>("not_in_dict");
 const PrimitivePtr kPrimMixedPrecisionCast = std::make_shared<Primitive>("mixed_precision_cast");
 const PrimitivePtr kPrimIsConsant = std::make_shared<Primitive>("is_constant");
+const PrimitivePtr kPrimMakeIndexedSlices = std::make_shared<Primitive>("MakeIndexedSlices");
+const PrimitivePtr kPrimIndexedSlicesGetValues = std::make_shared<Primitive>("IndexedSlicesGetValues");
+const PrimitivePtr kPrimIndexedSlicesGetIndices = std::make_shared<Primitive>("IndexedSlicesGetIndices");
+const PrimitivePtr kPrimIndexedSlicesGetDenseShape = std::make_shared<Primitive>("IndexedSlicesGetDenseShape");
+const PrimitivePtr kPrimZerosLikeIndexedSlices = std::make_shared<Primitive>("ZerosLikeIndexedSlices");
 
 // Comm ops
 const PrimitivePtr kPrimMirror = std::make_shared<Primitive>("_MirrorOperator");

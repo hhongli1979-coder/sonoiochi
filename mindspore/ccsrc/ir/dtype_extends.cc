@@ -174,6 +174,31 @@ TypePtr TensorStrToType(const std::string &type_name) {
   return type;
 }
 
+TypePtr IndexedSlicesStrToType(const std::string &type_name) {
+  TypePtr type = nullptr;
+  if (type_name == "IndexedSlices") {
+    type = std::make_shared<IndexedSlicesType>();
+  } else {
+    try {
+      auto start = type_name.find_first_of('[') + 1;
+      auto end = type_name.find_last_of(']');
+      if (start >= type_name.size()) {
+        return nullptr;
+      }
+      auto element_str = type_name.substr(start, end - start);
+      auto element_type = StringToType(element_str);
+      if (element_type == nullptr) {
+        return nullptr;
+      }
+      type = std::make_shared<IndexedSlicesType>(element_type);
+    } catch (const std::exception &e) {
+      MS_LOG(EXCEPTION) << type_name << " convert from string error " << e.what();
+    }
+  }
+
+  return type;
+}
+
 TypePtr ListStrToType(const std::string &type_name) {
   TypePtr type = nullptr;
   if (type_name == "List") {
@@ -295,6 +320,8 @@ TypePtr StringToType(const std::string &type_name) {
     type = StringToNumberType<Float>(type_name, "Float");
   } else if (type_name.compare(0, strlen("Tensor"), "Tensor") == 0) {
     type = TensorStrToType(type_name);
+  } else if (type_name.compare(0, strlen("IndexedSlices"), "IndexedSlices") == 0) {
+    type = IndexedSlicesStrToType(type_name);
   } else if (type_name.compare(0, strlen("List"), "List") == 0) {
     type = ListStrToType(type_name);
   } else if (type_name.compare(0, strlen("Tuple"), "Tuple") == 0) {
@@ -463,6 +490,23 @@ REGISTER_PYBIND_DEFINE(
           TensorType data(TypeIdToType(TypeId(static_cast<int>(t[0].cast<py::int_>()))));
           return data;
         }));
+    (void)py::class_<IndexedSlicesType, Type, std::shared_ptr<IndexedSlicesType>>(m_sub, "IndexedSlicesType")
+      .def(py::init())
+      .def(py::init<TypePtr>(), py::arg("element"))
+      .def("element_type", &IndexedSlicesType::element)
+      .def(py::pickle(
+        [](const IndexedSlicesType &t) {  // __getstate__
+          /* Return a tuple that fully encodes the state of the object */
+          return py::make_tuple(py::int_(static_cast<int>(t.element()->type_id())));
+        },
+        [](const py::tuple &t) {  // __setstate__
+          if (t.size() != 1) {
+            throw std::runtime_error("Invalid state!");
+          }
+          /* Create a new C++ instance */
+          IndexedSlicesType data(TypeIdToType(TypeId(static_cast<int>(t[0].cast<py::int_>()))));
+          return data;
+        }));
     (void)py::class_<Function, Type, std::shared_ptr<Function>>(m_sub, "Function")
       .def(py::init())
       .def(py::init<std::vector<TypePtr>, TypePtr>(), py::arg("args"), py::arg("retval"));
@@ -483,5 +527,6 @@ const TypePtr kTypeExternal = std::make_shared<External>();
 const TypePtr kTypeEnv = std::make_shared<EnvType>();
 const TypePtr kTypeType = std::make_shared<TypeType>();
 const TypePtr kTensorType = std::make_shared<TensorType>();
+const TypePtr kIndexedSlicesType = std::make_shared<IndexedSlicesType>();
 const TypePtr kString = std::make_shared<String>();
 }  // namespace mindspore

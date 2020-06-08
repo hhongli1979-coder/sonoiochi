@@ -38,5 +38,19 @@ AbstractBasePtr InferImplMinOrMaxGrad(const AnalysisEnginePtr &, const Primitive
 
   return std::make_shared<AbstractTuple>(AbstractBasePtrList({dx, dy}));
 }
+
+AbstractBasePtr InferImplIndexedSlicesMul(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                          const AbstractBasePtrList &args_spec_list) {
+  // Inputs: two indexed_slices.
+  const std::string op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 2);
+  auto input_x = CheckArg<AbstractIndexedSlices>(op_name, args_spec_list, 0);
+  auto input_y = CheckArg<AbstractIndexedSlices>(op_name, args_spec_list, 1);
+  if (*(input_x->shape()) != *(input_y->shape()) && *(input_x->BuildType()) != *(input_y->BuildType())) {
+    MS_LOG(EXCEPTION) << "Operands of IndexedSlicesMul must be with save shape and type, but got "
+                      << input_x->ToString() << input_y->ToString();
+  }
+  return input_x->Broaden();
+}
 }  // namespace abstract
 }  // namespace mindspore

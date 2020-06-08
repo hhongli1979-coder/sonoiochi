@@ -63,6 +63,7 @@ enum TypeId : int {
   kObjectTypeSlice,
   kObjectTypeKeyword,
   kObjectTypeTensorType,
+  kObjectTypeIndexedSlicesType,
   kObjectTypeClass,
   kObjectTypeDictionary,
   kObjectTypeFunction,

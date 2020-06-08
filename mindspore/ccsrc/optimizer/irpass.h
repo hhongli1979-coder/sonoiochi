@@ -38,6 +38,9 @@ class OptimizeIRPassLib {
 
   //  ops eliminate
   SubstitutionPtr item_tuple_eliminate_;
+  SubstitutionPtr indexed_slices_get_values_eliminate_;
+  SubstitutionPtr indexed_slices_get_indices_eliminate_;
+  SubstitutionPtr indexed_slices_get_dense_shape_eliminate_;
   SubstitutionPtr tile_eliminate_;
   SubstitutionPtr cast_eliminate_;
   SubstitutionPtr reshape_eliminate_;

@@ -120,6 +120,16 @@ void ProtoExporter::SetNodeOutputType(const TypePtr &type, const BaseShapePtr &s
         type_proto->mutable_tensor_type()->mutable_shape()->add_dim()->set_size(elem);
       }
     }
+  } else if (type->isa<IndexedSlicesType>()) {
+    TypePtr elem_type = dyn_cast<IndexedSlicesType>(type)->element();
+    type_proto->mutable_tensor_type()->set_elem_type(GetNumberDataType(elem_type));
+    type_proto->set_data_type(irpb::DT_TENSOR);
+    if (shape != nullptr && shape->isa<abstract::Shape>()) {
+      abstract::ShapePtr shape_info = dyn_cast<abstract::Shape>(shape);
+      for (const auto &elem : shape_info->shape()) {
+        type_proto->mutable_tensor_type()->mutable_shape()->add_dim()->set_size(elem);
+      }
+    }
   } else if (type->isa<Tuple>()) {
     TuplePtr tuple_type = dyn_cast<Tuple>(type);
     type_proto->set_data_type(irpb::DT_TUPLE);

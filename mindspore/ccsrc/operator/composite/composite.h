@@ -43,6 +43,7 @@ namespace prim {
 using AbstractSlicePtr = abstract::AbstractSlicePtr;
 using AbstractScalarPtr = abstract::AbstractScalarPtr;
 using AbstractTensorPtr = abstract::AbstractTensorPtr;
+using AbstractIndexedSlicesPtr = abstract::AbstractIndexedSlicesPtr;
 using ElemwiseMap = std::unordered_map<std::string, PrimitivePtr>;
 using ArgsPairList = std::vector<std::pair<AnfNodePtr, TypePtr>>;
 

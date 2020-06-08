@@ -130,6 +130,28 @@ class TensorType : public Object {
 };
 using TensorTypePtr = std::shared_ptr<TensorType>;
 
+class IndexedSlicesType : public Object {
+ public:
+  IndexedSlicesType() : Object(kObjectTypeIndexedSlicesType) {}
+  explicit IndexedSlicesType(const TypePtr &ele) : Object(kObjectTypeIndexedSlicesType, false), element_type_(ele) {}
+  ~IndexedSlicesType() override = default;
+  MS_DECLARE_PARENT(IndexedSlicesType, Object)
+
+  TypeId generic_type_id() const override { return kObjectTypeIndexedSlicesType; }
+  const TypePtr element() const { return element_type_; }
+  void set_element(const TypePtr &element_type) { element_type_ = element_type; }
+
+  TypePtr DeepCopy() const override;
+  std::string ToString() const override;
+  std::string ToReprString() const override { return "indexed_slices"; }
+  std::string DumpText() const override;
+  bool operator==(const Type &other) const override;
+
+ private:
+  TypePtr element_type_;
+};
+using IndexedSlicesTypePtr = std::shared_ptr<IndexedSlicesType>;
+
 class Function : public Object {
  public:
   Function();

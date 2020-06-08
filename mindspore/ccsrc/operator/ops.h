@@ -162,6 +162,7 @@ extern const PrimitivePtr kPrimMatMul;
 extern const PrimitivePtr kPrimBatchMatMul;
 extern const PrimitivePtr kPrimMaximumGrad;
 extern const PrimitivePtr kPrimMinimumGrad;
+extern const PrimitivePtr kPrimIndexedSlicesMul;
 extern const PrimitivePtr kPrimReduceMean;
 extern const PrimitivePtr kPrimReduceSum;
 extern const PrimitivePtr kPrimReduceAll;
@@ -257,6 +258,11 @@ extern const PrimitivePtr kPrimInDict;
 extern const PrimitivePtr kPrimNotInDict;
 extern const PrimitivePtr kPrimMixedPrecisionCast;
 extern const PrimitivePtr kPrimIsConsant;
+extern const PrimitivePtr kPrimMakeIndexedSlices;
+extern const PrimitivePtr kPrimIndexedSlicesGetValues;
+extern const PrimitivePtr kPrimIndexedSlicesGetIndices;
+extern const PrimitivePtr kPrimIndexedSlicesGetDenseShape;
+extern const PrimitivePtr kPrimZerosLikeIndexedSlices;
 
 // Comm ops
 extern const PrimitivePtr kPrimMirror;
