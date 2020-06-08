@@ -46,7 +46,7 @@ std::string GetFusionNumber() {
 class MarkInterfaceFusion : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    if (node->func_graph()->has_flag(FUNC_GRAPH_FLAG_COMPOSITE) && 
+    if (node->func_graph()->has_attr(FUNC_GRAPH_FLAG_COMPOSITE) && 
          IsPrimitiveCNode(node, prim::kPrimSelect)) {
       auto cnode = node->cast<CNodePtr>();
       auto condition = cnode->input(1);

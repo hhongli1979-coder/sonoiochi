@@ -119,10 +119,10 @@ IncludeType IncludeFusedBasicOpBackward(const AnfNodePtr &cur_node, const Compos
   if (AnfAlgo::IsCompositeKernel(node)) {
     auto cnode = node->cast<CNodePtr>();
     auto fg = GetValueNode<FuncGraphPtr>(cnode->input(kAnfPrimitiveIndex));
-    auto fg_flag_val = fg->get_flag(FUNC_GRAPH_FLAG_COMPOSITE);
-    MS_EXCEPTION_IF_NULL(fg_flag_val);
-    auto fg_flag = GetValue<std::string>(fg_flag_val);
-    if (fg_flag == kApplyMomentumOpName) {
+    auto fg_attr_val = fg->get_attr(FUNC_GRAPH_FLAG_COMPOSITE);
+    MS_EXCEPTION_IF_NULL(fg_attr_val);
+    auto fg_attr = GetValue<std::string>(fg_attr_val);
+    if (fg_attr == kApplyMomentumOpName) {
       return FOLLOW;
     }
     return EXCLUDE;
@@ -509,9 +509,9 @@ void FuseComposite(const std::shared_ptr<session::KernelGraph> &kernel_graph, bo
     }
 
     auto origin_fg = AnfAlgo::GetCNodeFuncGraphPtr(node);
-    auto fg_flag = origin_fg->get_flag(FUNC_GRAPH_FLAG_COMPOSITE);
-    if (fg_flag != nullptr) {
-      auto fg_name = GetValue<std::string>(fg_flag);
+    auto fg_attr = origin_fg->get_attr(FUNC_GRAPH_FLAG_COMPOSITE);
+    if (fg_attr != nullptr) {
+      auto fg_name = GetValue<std::string>(fg_attr);
       if (composite_black_list.count(fg_name) != 0) {
         continue;
       }
@@ -549,7 +549,7 @@ void FuseComposite(const std::shared_ptr<session::KernelGraph> &kernel_graph, bo
     EliminateMakeTuple(fg, mng);
     // Set composite flag
     auto ori_fg = GetValueNode<FuncGraphPtr>(node->input(kAnfPrimitiveIndex));
-    fg->set_flags(FUNC_GRAPH_FLAG_COMPOSITE, ori_fg->get_flag(FUNC_GRAPH_FLAG_COMPOSITE));
+    fg->set_attr(FUNC_GRAPH_FLAG_COMPOSITE, ori_fg->get_attr(FUNC_GRAPH_FLAG_COMPOSITE));
   }
 }
 }  // namespace opt

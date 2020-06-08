@@ -731,10 +731,10 @@ bool AkgKernelBuild::CollectFusedJson(const std::vector<AnfNodePtr> &anf_nodes,
   json_name_ = "Fused_";
   auto fg = anf_nodes[0]->func_graph();
   MS_EXCEPTION_IF_NULL(fg);
-  auto flag_val = fg->get_flag(FUNC_GRAPH_FLAG_COMPOSITE);
-  if (flag_val != nullptr) {
-    auto fg_flag = GetValue<std::string>(flag_val);
-    (void)json_name_.append(fg_flag).append("_");
+  auto attr_val = fg->get_attr(FUNC_GRAPH_FLAG_COMPOSITE);
+  if (attr_val != nullptr) {
+    auto fg_attr = GetValue<std::string>(attr_val);
+    (void)json_name_.append(fg_attr).append("_");
   }
   (void)json_name_.append(std::to_string(hash_id));
   fused_node_json["composite_graph"] = fg->ToString();

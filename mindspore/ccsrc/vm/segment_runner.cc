@@ -111,7 +111,7 @@ std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> TransformSegmentToAnfGr
     }
     if (!IsValueNode<Primitive>(inps[0]) &&
         !(IsValueNode<FuncGraph>(inps[0]) &&
-          inps[0]->cast<ValueNodePtr>()->value()->cast<FuncGraphPtr>()->has_flag(FUNC_GRAPH_FLAG_COMPOSITE))) {
+          inps[0]->cast<ValueNodePtr>()->value()->cast<FuncGraphPtr>()->has_attr(FUNC_GRAPH_FLAG_COMPOSITE))) {
       MS_LOG(EXCEPTION) << "Input[0] Must be a Primitive valuenode";
     }
 

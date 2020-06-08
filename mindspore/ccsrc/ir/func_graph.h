@@ -164,18 +164,19 @@ class FuncGraph : public FuncGraphBase {
   void set_is_generate(bool generated) { is_generated_ = generated; }
   bool is_generated() const { return is_generated_; }
 
-  bool has_flag(const std::string &flag);
-  ValuePtr get_flag(const std::string &flag);
-  bool get_bool_flag(const std::string &flag);
-  std::unordered_map<std::string, ValuePtr> &flags() { return flags_; }
-  void set_flags(const std::unordered_map<std::string, ValuePtr> &flags) {
-    for (auto &flag : flags) {
-      flags_[flag.first] = flag.second;
+  std::unordered_map<std::string, ValuePtr> &attrs() { return attrs_; }
+  void set_attrs(const std::unordered_map<std::string, ValuePtr> &attrs) {
+    for (auto &attr : attrs) {
+      attrs_[attr.first] = attr.second;
     }
   }
-  void set_flags(const std::string &key, const ValuePtr &value) { flags_[key] = value; }
-  void set_flags(const std::string &key, bool value) { flags_[key] = MakeValue(value); }
-  void EraseFlag(const std::string &key) { (void)flags_.erase(key); }
+  bool has_flag(const std::string &key);
+  void set_flag(const std::string &key, bool flag) { attrs_[key] = MakeValue(flag); }
+  void erase_flag(const std::string &key) { (void)attrs_.erase(key); }
+  
+  bool has_attr(const std::string &key);
+  ValuePtr get_attr(const std::string &key);
+  void set_attr(const std::string &key, const ValuePtr &value) { attrs_[key] = value; }
 
   std::unordered_map<std::string, FuncGraphTransform> &transforms() { return transforms_; }
   void set_transforms(const std::unordered_map<std::string, FuncGraphTransform> &transforms) {
@@ -294,7 +295,7 @@ class FuncGraph : public FuncGraphBase {
 
   std::unordered_map<AnfNodePtr, AnfNodePtr> &make_ref_params() { return make_ref_params_; }
 
-  std::unordered_map<std::string, ValuePtr> flags_;
+  std::unordered_map<std::string, ValuePtr> attrs_;
   std::unordered_map<std::string, FuncGraphTransform> transforms_;
   // parameter default value
   std::map<std::string, AnfNodePtr> parameter_default_value_;

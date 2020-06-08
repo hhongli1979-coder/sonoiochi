@@ -205,7 +205,7 @@ void FuseBasic(const std::shared_ptr<session::KernelGraph> &kernel_graph, const 
       fuse_op_name += AnfAlgo::GetCNodePrimitive(fuse_node)->name() + "_";
     }
     fused_ops.insert(fuse_nodes.begin(), fuse_nodes.end());
-    fg->set_flags(FUNC_GRAPH_FLAG_COMPOSITE, MakeValue(fuse_op_name));
+    fg->set_attr(FUNC_GRAPH_FLAG_COMPOSITE, MakeValue(fuse_op_name));
   }
 }
 }  // namespace

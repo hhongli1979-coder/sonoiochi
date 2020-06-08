@@ -366,7 +366,7 @@ class FuncGraphDecompose {
       };
 
       TraversalFuncGraph(sub_func_graph, callback);
-      sub_func_graph->set_flags("composite", true);
+      sub_func_graph->set_attr(FUNC_GRAPH_FLAG_COMPOSITE, MakeValue("ReduceSplit"));
     }
 
     auto &last_main_cnode = main_cnodes.back();
@@ -525,7 +525,7 @@ FuncGraphPtr ReduceSplit(const FuncGraphPtr &root) {
     auto value = value_node->value();
     if (!value) return;
     if (!value->isa<FuncGraph>()) return;
-    if (!value->cast<FuncGraphPtr>()->has_flag("composite")) return;
+    if (!value->cast<FuncGraphPtr>()->has_attr(FUNC_GRAPH_FLAG_COMPOSITE)) return;
     main_cnodes.push_back(main_cnode);
   };
 

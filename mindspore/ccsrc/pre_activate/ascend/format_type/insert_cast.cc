@@ -53,7 +53,7 @@ AnfNodePtr InsertCastForMultipleOutput(const FuncGraphPtr &func_graph, const CNo
     if (need_insert_cast[output_idx]) {
       const auto dev_fmt = AnfAlgo::GetOutputFormat(cnode, output_idx);
       TypeId origin_type(kTypeUnknown);
-      if (func_graph->has_flag(FUNC_GRAPH_FLAG_COMPOSITE)) {
+      if (func_graph->has_attr(FUNC_GRAPH_FLAG_COMPOSITE)) {
         origin_type = AnfAlgo::GetCNodeOutputPrecision(cnode, output_idx);
       }
       origin_type = origin_type == kTypeUnknown ? infer_type : origin_type;
@@ -97,7 +97,7 @@ AnfNodePtr InsertCastForOutput(const FuncGraphPtr &func_graph, const CNodePtr &c
     std::vector<size_t> origin_shape = AnfAlgo::GetOutputInferShape(cnode, 0);
     const auto infer_type = AnfAlgo::GetOutputInferDataType(cnode, 0);
     TypeId origin_type(kTypeUnknown);
-    if (func_graph->has_flag(FUNC_GRAPH_FLAG_COMPOSITE)) {
+    if (func_graph->has_attr(FUNC_GRAPH_FLAG_COMPOSITE)) {
       origin_type = AnfAlgo::GetCNodeOutputPrecision(cnode, 0);
     }
     origin_type = origin_type == kTypeUnknown ? infer_type : origin_type;

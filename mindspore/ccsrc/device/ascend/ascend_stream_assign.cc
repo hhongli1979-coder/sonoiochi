@@ -519,7 +519,7 @@ void AscendStreamAssign::GetNeedActiveStreams(const shared_ptr<session::KernelGr
     } else {
       auto func_graph = AnfAlgo::GetCNodeFuncGraphPtr(cur_cnode_ptr);
       MS_EXCEPTION_IF_NULL(func_graph);
-      value_ptr = func_graph->get_flag(kStreamNeedActivedFirst);
+      value_ptr = func_graph->get_attr(kStreamNeedActivedFirst);
     }
     if (value_ptr == nullptr) {
       continue;

@@ -226,7 +226,7 @@ void AnfRuntimeAlgorithm::SetNodeAttr(const std::string &key, const ValuePtr &va
   // composite op cnode.
   auto fg = AnfAlgo::GetCNodeFuncGraphPtr(node);
   MS_EXCEPTION_IF_NULL(fg);
-  fg->set_flags(key, value);
+  fg->set_attr(key, value);
 }
 
 void AnfRuntimeAlgorithm::CopyNodeAttr(const std::string &key, const AnfNodePtr &from, const AnfNodePtr &to) {
@@ -276,7 +276,7 @@ void AnfRuntimeAlgorithm::EraseNodeAttr(const std::string &key, const AnfNodePtr
   // composite op cnode.
   auto fg = AnfAlgo::GetCNodeFuncGraphPtr(node);
   MS_EXCEPTION_IF_NULL(fg);
-  fg->EraseFlag(key);
+  fg->erase_flag(key);
 }
 
 bool AnfRuntimeAlgorithm::HasNodeAttr(const std::string &key, const CNodePtr &node) {
@@ -838,7 +838,7 @@ bool AnfRuntimeAlgorithm::IsCompositeKernel(const AnfNodePtr &node) {
 
   auto func_graph = GetValueNode<FuncGraphPtr>(input);
   MS_EXCEPTION_IF_NULL(func_graph);
-  return func_graph->has_flag(FUNC_GRAPH_FLAG_COMPOSITE);
+  return func_graph->has_attr(FUNC_GRAPH_FLAG_COMPOSITE);
 }
 
 bool AnfRuntimeAlgorithm::IsParameterWeight(const ParameterPtr &node) {

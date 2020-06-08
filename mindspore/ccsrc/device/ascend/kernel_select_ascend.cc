@@ -490,10 +490,10 @@ void SetTensorDeviceInfo(const kernel::KernelBuildInfo &selected_kernel_info, co
     if (AnfAlgo::IsCompositeKernel(kernel_node)) {
       auto fg = GetValueNode<FuncGraphPtr>(kernel_node->input(kAnfPrimitiveIndex));
       MS_EXCEPTION_IF_NULL(fg);
-      auto fg_flag_val = fg->get_flag(FUNC_GRAPH_FLAG_COMPOSITE);
-      if (fg_flag_val != nullptr) {
-        auto fg_flag = GetValue<std::string>(fg_flag_val);
-        is_ref |= fg_flag == kApplyMomentumOpName;
+      auto fg_attr_val = fg->get_attr(FUNC_GRAPH_FLAG_COMPOSITE);
+      if (fg_attr_val != nullptr) {
+        auto fg_attr = GetValue<std::string>(fg_attr_val);
+        is_ref |= fg_attr == kApplyMomentumOpName;
       }
     }
     if (AnfAlgo::GetOutputDeviceDataType(real_input_node, 0) == kTypeUnknown || is_ref) {

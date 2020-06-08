@@ -176,7 +176,7 @@ inline bool IsCNodeCompositeGraph(const AnfNodePtr &node) {
     if (fg == nullptr) {
       return false;
     }
-    return fg->has_flag(FUNC_GRAPH_FLAG_COMPOSITE);
+    return fg->has_attr(FUNC_GRAPH_FLAG_COMPOSITE);
   }
   return false;
 }

@@ -222,7 +222,7 @@ class Uninliner : public AnfVisitor {
       return nullptr;
     }
     auto fg = GetValueNode<FuncGraphPtr>(inputs[0]);
-    if (fg->get_bool_flag(FUNC_GRAPH_FLAG_DEFER_INLINE)) return nullptr;
+    if (fg->has_flag(FUNC_GRAPH_FLAG_DEFER_INLINE)) return nullptr;
 
     AnfNodePtrList find_cnode;
     // find root Cnode need to uninline

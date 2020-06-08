@@ -289,12 +289,12 @@ bool AddControlDependPass(const ResourcePtr &res) {
   FuncGraphPtr func_graph = res->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
 
-  if (func_graph->get_bool_flag(GRAPH_FLAG_EFFECT_PATIAL_ORDER)) {
+  if (func_graph->has_flag(GRAPH_FLAG_EFFECT_PATIAL_ORDER)) {
     opt::AddControlDepend(func_graph);
   }
   for (auto fg : func_graph->func_graphs_used_total()) {
     MS_EXCEPTION_IF_NULL(fg);
-    if (fg->get_bool_flag(GRAPH_FLAG_EFFECT_PATIAL_ORDER)) {
+    if (fg->has_flag(GRAPH_FLAG_EFFECT_PATIAL_ORDER)) {
       opt::AddControlDepend(fg);
     }
   }

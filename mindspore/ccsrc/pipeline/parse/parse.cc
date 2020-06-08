@@ -60,9 +60,9 @@ FuncGraphPtr ParsePythonCode(const py::object &obj, const std::string &python_mo
 // if any mixed precision flag add a cast node after the parameter node.
 AnfNodePtr GetMixedPrecisionCastHelp(const FuncGraphPtr &func_graph, const AnfNodePtr &param) {
   TypePtr dst_type;
-  if (func_graph->get_bool_flag(GRAPH_FLAG_MIX_PRECISION_FP32)) {
+  if (func_graph->has_flag(GRAPH_FLAG_MIX_PRECISION_FP32)) {
     dst_type = kFloat32;
-  } else if (func_graph->get_bool_flag(GRAPH_FLAG_MIX_PRECISION_FP16)) {
+  } else if (func_graph->has_flag(GRAPH_FLAG_MIX_PRECISION_FP16)) {
     dst_type = kFloat16;
   } else {
     return param;
@@ -1445,11 +1445,11 @@ bool ParseAst::UpdateFuncGraphFlags(const FuncGraphPtr &func_graph) {
     if (py::isinstance<py::bool_>(item.second)) {
       auto value = py::cast<bool>(item.second);
       MS_LOG(DEBUG) << "Flag name: " << name << ". Value: " << value;
-      func_graph->set_flags(name, value);
+      func_graph->set_flag(name, value);
     } else if (py::isinstance<py::str>(item.second)) {
       auto value = py::cast<std::string>(item.second);
       MS_LOG(DEBUG) << "Flag name: " << name << ". Value: " << value;
-      func_graph->set_flags(name, MakeValue(value));
+      func_graph->set_attr(name, MakeValue(value));
     } else {
       MS_LOG(ERROR) << "Type error in flags dict convert";
       return false;
