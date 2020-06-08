@@ -18,11 +18,31 @@
 #define MINDSPORE_CCSRC_KERNEL_AKG_CCE_AKGCCEKERNELBUILD_H_
 #include <vector>
 #include <memory>
-#include "kernel/kernel.h"
 #include "ir/anf.h"
+#include "kernel/kernel.h"
+#include "kernel/akg/akgkernelbuild.h"
 
 namespace mindspore {
 namespace kernel {
+class AkgCceKernelBuilder : public AkgKernelBuild {
+ public:
+  AkgCceKernelBuilder() = default;
+  ~AkgCceKernelBuilder() = default;
+  
+  bool CollectJson(const AnfNodePtr &anf_node);
+  bool CollectFusedJson(const std::vector<AnfNodePtr> &anf_nodes, const std::vector<AnfNodePtr> &input_list,
+                        const std::vector<AnfNodePtr> &output_list);
+  std::string json_name() const { return json_name_; }
+  std::string kernel_json() const { return kernel_json_; }
+  const std::vector<size_t> &input_size_list() const { return input_size_list_; }
+  const std::vector<size_t> &output_size_list() const { return output_size_list_; }
+
+ private:
+  std::string kernel_json_;
+  std::vector<size_t> input_size_list_;
+  std::vector<size_t> output_size_list_;
+};
+
 bool AkgCceKernelParallelBuild(const std::vector<AnfNodePtr> &anf_nodes);
 }  // namespace kernel
 }  // namespace mindspore
