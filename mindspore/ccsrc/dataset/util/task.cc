@@ -18,18 +18,25 @@
 #include "dataset/util/task_manager.h"
 #include "dataset/util/de_error.h"
 #include "utils/log_adapter.h"
+#if defined(__ANDROID__) || defined(ANDROID)
+#include "dataset/util/services.h"
+#endif
 
 namespace mindspore {
 namespace dataset {
 thread_local Task *gMyTask = nullptr;
 
 void Task::operator()() {
-#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
+#if !defined(_WIN32) && !defined(_WIN64)
   gMyTask = this;
 #endif
   id_ = this_thread::get_id();
   std::stringstream ss;
   ss << id_;
+#if defined(__ANDROID__) || defined(ANDROID)
+  // The thread id in Linux may be duplicate
+  ss << Services::GetUniqueID();
+#endif
   MS_LOG(DEBUG) << my_name_ << " Thread ID " << ss.str() << " Started.";
   try {
     // Previously there is a timing hole where the thread is spawn but hit error immediately before we can set
@@ -69,7 +76,7 @@ void Task::ShutdownGroup() {  // Wake up watch dog and shutdown the engine.
       vg->rc_ = rc_;
       rcLock.unlock();
       TaskManager::InterruptMaster(rc_);
-      TaskManager::InterruptGroup(*this);
+      TaskManager::InterruptGroup(*gMyTask);
     }
   }
 }

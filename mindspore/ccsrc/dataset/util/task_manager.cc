@@ -88,7 +88,7 @@ void TaskManager::interrupt_all() noexcept {
 }
 
 Task *TaskManager::FindMe() {
-#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
+#if !defined(_WIN32) && !defined(_WIN64)
   return gMyTask;
 #else
   TaskManager &tm = TaskManager::GetInstance();
@@ -120,14 +120,16 @@ TaskManager::TaskManager() try : global_interrupt_(0),
   master_->id_ = this_thread::get_id();
   master_->running_ = true;
   master_->is_master_ = true;
-#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID)
+#if !defined(_WIN32) && !defined(_WIN64)
   gMyTask = master_.get();
+#if !defined(__ANDROID__) && !defined(ANDROID)
   // Initialize the semaphore for the watchdog
   errno_t rc = sem_init(&sem_, 0, 0);
   if (rc == -1) {
     MS_LOG(ERROR) << "Unable to initialize a semaphore. Errno = " << rc << ".";
     std::terminate();
   }
+#endif
 #endif
 } catch (const std::exception &e) {
   MS_LOG(ERROR) << "MindData initialization failed: " << e.what() << ".";
