@@ -445,8 +445,6 @@ std::string Tensor::ToString() const {
   // only print small tensor
   if (DataSize() < small_tensor_size) {
     buf << "val:" << std::string(py::str(data()));
-  } else {
-    buf << "val(partital):" << std::string(py::str(data())).substr(0, 30);
   }
   return buf.str();
 }

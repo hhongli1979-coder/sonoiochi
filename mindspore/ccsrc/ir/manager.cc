@@ -247,7 +247,7 @@ void FuncGraphManager::KeepRoots(const std::vector<FuncGraphPtr> &func_graphs) {
       }
 #endif
     }
-    MaybeDropFuncGraphs(func_graphs_ - keep, true, keep);
+    MaybeDropFuncGraphs(func_graphs_ - keep, true);
   } else {
     Clear();
     FuncGraphSet roots(func_graphs);
@@ -275,8 +275,7 @@ void FuncGraphManager::AddIntoManaged(const FuncGraphPtr &fg) {
   func_graphs_.add(fg);
 }
 
-void FuncGraphManager::MaybeDropFuncGraphs(const FuncGraphSet &func_graphs, bool ignore_users,
-                                           const FuncGraphSet &keeps) {
+void FuncGraphManager::MaybeDropFuncGraphs(const FuncGraphSet &func_graphs, bool ignore_users) {
   FuncGraphSet todo(func_graphs);
   std::set<FuncGraphPtr> dropped;
   // int count = 0;
