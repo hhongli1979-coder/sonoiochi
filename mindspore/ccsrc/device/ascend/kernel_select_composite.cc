@@ -158,14 +158,14 @@ void UpdateFracNZReduceOp(const CNodePtr &cnode) {
       auto value_list = dyn_cast<ValueList>(axis_value);
       for (const auto &item : value_list->value()) {
         if (item->isa<Int32Imm>()) {
-          default_axis.push_back(GetValue<int32>(item));
+          default_axis.push_back(GetValue<int32_t>(item));
         }
       }
     } else if (axis_value->isa<ValueTuple>()) {
       auto value_tuple = dyn_cast<ValueTuple>(axis_value);
       for (const auto &item : value_tuple->value()) {
         if (item->isa<Int32Imm>()) {
-          default_axis.push_back(GetValue<int32>(item));
+          default_axis.push_back(GetValue<int32_t>(item));
         }
       }
     } else {
