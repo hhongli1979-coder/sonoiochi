@@ -560,9 +560,9 @@ class Dataset:
 
         Note:
             1. If count is greater than the number of element in dataset or equal to -1,
-                all the element in dataset will be taken.
+               all the element in dataset will be taken.
             2. The order of using take and batch effects. If take before batch operation,
-                then taken given number of rows, otherwise take given number of batches.
+               then taken given number of rows, otherwise take given number of batches.
 
         Args:
             count (int, optional): Number of elements to be taken from the dataset (default=-1).
@@ -640,8 +640,8 @@ class Dataset:
         Note:
             1. Dataset cannot be sharded if split is going to be called.
             2. It is strongly recommended to not shuffle the dataset, but use randomize=True instead.
-                Shuffling the dataset may not be deterministic, which means the data in each split
-                will be different in each epoch.
+               Shuffling the dataset may not be deterministic, which means the data in each split
+               will be different in each epoch.
 
         Raises:
             RuntimeError: If get_dataset_size returns None or is not supported for this dataset.
@@ -1227,7 +1227,10 @@ class MappableDataset(SourceDataset):
 
     def _get_sampler_dataset_size(self):
         if self.sampler is not None:
-            return self.sampler.get_dataset_size()
+            if hasattr(self.sampler, 'get_dataset_size'):
+                return self.sampler.get_dataset_size()
+            if hasattr(self.sampler, '__len__'):
+                return len(self.sampler)
 
         return None
 
@@ -1254,13 +1257,13 @@ class MappableDataset(SourceDataset):
 
         Note:
             1. Dataset should not be sharded if split is going to be called. Instead, create a
-                DistributedSampler and specify a split to shard after splitting. If dataset is
-                sharded after a split, it is strongly recommended to set the same seed in each instance
-                of execution, otherwise each shard may not be part of the same split (see Examples)
+               DistributedSampler and specify a split to shard after splitting. If dataset is
+               sharded after a split, it is strongly recommended to set the same seed in each instance
+               of execution, otherwise each shard may not be part of the same split (see Examples).
             2. It is strongly recommended to not shuffle the dataset, but use randomize=True instead.
-                Shuffling the dataset may not be deterministic, which means the data in each split
-                will be different in each epoch. Furthermore, if sharding occurs after split, each
-                shard may not be part of the same split.
+               Shuffling the dataset may not be deterministic, which means the data in each split
+               will be different in each epoch. Furthermore, if sharding occurs after split, each
+               shard may not be part of the same split.
 
         Raises:
             RuntimeError: If get_dataset_size returns None or is not supported for this dataset.
@@ -2479,7 +2482,11 @@ class MindDataset(SourceDataset):
         sampler (Sampler, optional): Object used to choose samples from the
             dataset (default=None, sampler is exclusive
             with shuffle and block_reader). Support list: SubsetRandomSampler,
-            PkSampler
+            PkSampler.
+        padded_sample (dict, optional): Samples will be appended to dataset, which
+            keys are the same as column_list.
+        num_padded (int, optional): Number of padding samples.Dataset size
+            plus num_padded should be divisible by num_shards.
 
     Raises:
         ValueError: If num_shards is specified but shard_id is None.
@@ -2490,7 +2497,8 @@ class MindDataset(SourceDataset):
     @check_minddataset
     def __init__(self, dataset_file, columns_list=None, num_parallel_workers=None,
                  shuffle=None, num_shards=None, shard_id=None,
-                 block_reader=False, sampler=None):
+                 block_reader=False, sampler=None, padded_sample=None,
+                 num_padded=None):
         super().__init__(num_parallel_workers)
         if isinstance(dataset_file, list):
             self.load_dataset = False
@@ -2498,7 +2506,7 @@ class MindDataset(SourceDataset):
             self.load_dataset = True
         self.dataset_file = dataset_file
         self.columns_list = columns_list
-        self.global_shuffle = shuffle
+        self.shuffle_option = shuffle
         self.distribution = ""
         self.sampler = sampler
 
@@ -2529,22 +2537,36 @@ class MindDataset(SourceDataset):
             raise ValueError("shuffle not allowed when use sampler")
 
         if block_reader is False and sampler is None:
-            self.global_shuffle = not bool(shuffle is False)
+            self.shuffle_option = not bool(shuffle is False)
+
+        if num_padded is None:
+            num_padded = 0
 
         self.num_shards = num_shards
         self.shard_id = shard_id
         self.block_reader = block_reader
+        self.padded_sample = padded_sample
+        self.num_padded = num_padded
 
     def get_args(self):
         args = super().get_args()
+        padded_sample = {}
+        if self.padded_sample:
+            for k, v in self.padded_sample.items():
+                if isinstance(v, np.ndarray):
+                    padded_sample[k] = v.tobytes()
+                else:
+                    padded_sample[k] = v
         args["dataset_file"] = self.dataset_file
         args["load_dataset"] = self.load_dataset
         args["columns_list"] = self.columns_list
-        args["global_shuffle"] = self.global_shuffle
+        args["shuffle_option"] = self.shuffle_option
         args["partitions"] = self.partitions
         args["block_reader"] = self.block_reader
         args["num_shards"] = self.num_shards
         args["shard_id"] = self.shard_id
+        args["num_padded"] = self.num_padded
+        args["padded_sample"] = padded_sample
         args["sampler"] = self.sampler
         return args
 
@@ -2559,19 +2581,22 @@ class MindDataset(SourceDataset):
             dataset_file = [self.dataset_file]
         else:
             dataset_file = self.dataset_file
-        num_rows = MindRecordOp.get_num_rows(dataset_file, self.load_dataset, self.sampler)
+        num_rows = MindRecordOp.get_num_rows(dataset_file, self.load_dataset, self.sampler, self.num_padded)
         if self.partitions is not None and self.partitions[0] > 0:
             if num_rows % self.partitions[0] == 0:
                 num_rows = num_rows // self.partitions[0]
             else:
+                if self.num_padded > 0:
+                    raise RuntimeError(
+                        "Dataset size plus number of padded samples is not divisible by number of shards.")
                 num_rows = num_rows // self.partitions[0] + 1
         return num_rows
 
     def is_shuffled(self):
-        if self.global_shuffle is None:
+        if self.shuffle_option is None:
             return True
 
-        return self.global_shuffle or self.sampler.is_shuffled()
+        return self.shuffle_option or self.sampler.is_shuffled()
 
     def is_sharded(self):
         if self.num_shards is not None:
@@ -2951,7 +2976,8 @@ class GeneratorDataset(MappableDataset):
 
         if rows_from_sampler is None:
             return self._dataset_size
-
+        if self._dataset_size is None:
+            return None
         return min(rows_from_sampler, self._dataset_size)
 
     # manually set dataset_size as a temporary solution.
@@ -4036,6 +4062,30 @@ class CelebADataset(MappableDataset):
 
         return self.sampler.is_sharded()
 
+    def get_dataset_size(self):
+        """
+        Get the number of batches in an epoch.
+
+        Return:
+            Number, number of batches.
+        """
+        if self._dataset_size is None:
+            dir = os.path.realpath(self.dataset_dir)
+            attr_file = os.path.join(dir, "list_attr_celeba.txt")
+            num_rows = ''
+            try:
+                with open(attr_file, 'r') as f:
+                    num_rows = int(f.readline())
+            except Exception:
+                raise RuntimeError("Get dataset size failed from attribution file.")
+            rows_per_shard = get_num_rows(num_rows, self.num_shards)
+            if self.num_samples is not None:
+                rows_per_shard = min(self.num_samples, rows_per_shard)
+            rows_from_sampler = self._get_sampler_dataset_size()
+            if rows_from_sampler is None:
+                return rows_per_shard
+            return min(rows_from_sampler, rows_per_shard)
+        return self._dataset_size
 
 class TextFileDataset(SourceDataset):
     """

@@ -23,15 +23,13 @@ from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer
 from mindspore.common.tensor import Tensor
 from mindspore._checkparam import check_int_positive, check_bool, twice
-from mindspore._checkparam import Validator as validator
+from mindspore._checkparam import Validator as validator, Rel
 from mindspore.nn.cell import Cell
 from mindspore.nn.layer.activation import get_activation
 import mindspore.context as context
 
-
 __all__ = [
     'FakeQuantWithMinMax',
-    'DepthwiseConv2dBatchNormQuant',
     'Conv2dBatchNormQuant',
     'Conv2dQuant',
     'DenseQuant',
@@ -113,7 +111,7 @@ class FakeQuantWithMinMaxAscend(Cell):
         max_init (int, list): The dimension of channel or 1(layer). Default: 6.
         num_bits (int): Quantization number bit, support 4 and 8bit. Default: 8.
         ema (bool): Exponential Moving Average algorithm update min and max. Default: False.
-        ema_decay (float): Exponential Moving Average algorithm parameter. Default: 0.9999.
+        ema_decay (float): Exponential Moving Average algorithm parameter. Default: 0.999.
         per_channel (bool): Quantization by layer or channel. Default: False.
         out_channels (int): declarate the min and max channel size, Default: 1.
         quant_delay (int): Quantization delay parameters according by global step. Default: 0.
@@ -131,6 +129,7 @@ class FakeQuantWithMinMaxAscend(Cell):
         >>> input_x = Tensor(np.array([[1, 2, 1], [-2, 0, -1]]), mindspore.float32)
         >>> result = fake_quant(input_x)
     """
+
     def __init__(self,
                  min_init=-6,
                  max_init=6,
@@ -210,14 +209,14 @@ class FakeQuantWithMinMaxAscend(Cell):
 
 class FakeQuantWithMinMaxGPU(Cell):
     r"""
-    Aware Quantization training op. This OP provide Fake quantization observer function on data with min and max.
+    Aware Quantization op. This OP provide Fake quantization observer function on data with min and max.
 
     Args:
         min_init (int, list): The dimension of channel or 1(layer). Default: -6.
         max_init (int, list): The dimension of channel or 1(layer). Default: 6.
         num_bits (int): Quantization number bit, support 4 and 8bit. Default: 8.
         ema (bool): Exponential Moving Average algorithm update min and max. Default: False.
-        ema_decay (float): Exponential Moving Average algorithm parameter. Default: 0.9999.
+        ema_decay (float): Exponential Moving Average algorithm parameter. Default: 0.999.
         per_channel (bool): Quantization by layer or channel. Default: False.
         out_channels (int): declarate the min and max channel size, Default: 1.
         quant_delay (int): Quantization delay parameters according by global step. Default: 0.
@@ -260,7 +259,6 @@ class FakeQuantWithMinMaxGPU(Cell):
         self.quant_delay = quant_delay
         self.symmetric = symmetric
         self.narrow_range = narrow_range
-        self.training = training
 
         # init tensor min and max for fake quant op
         if isinstance(min_init, int):
@@ -345,7 +343,7 @@ class Conv2dBatchNormQuant(Cell):
     Outputs:
         Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
 
-   Examples:
+    Examples:
         >>> batchnorm_quant = nn.Conv2dBatchNormQuant(1, 6, kernel_size= (2, 2), stride=(1, 1), pad_mode="valid",
         >>>                                           dilation=(1, 1))
         >>> input_x = Tensor(np.random.randint(-2, 2, (2, 1, 1, 3)), mindspore.float32)
@@ -379,13 +377,13 @@ class Conv2dBatchNormQuant(Cell):
         super(Conv2dBatchNormQuant, self).__init__()
         self.in_channels = in_channels
         self.out_channels = out_channels
+        self.kernel_size = twice(kernel_size)
+        self.stride = twice(stride)
         self.pad_mode = pad_mode
         self.padding = padding
         self.dilation = twice(dilation)
-        self.stride = twice(stride)
         self.group = group
-        self.fake = fake
-        self.freeze_bn = freeze_bn
+        self.eps = eps
         self.momentum = momentum
         self.quant_delay = quant_delay
         self.freeze_bn = freeze_bn
@@ -421,6 +419,8 @@ class Conv2dBatchNormQuant(Cell):
                 weight_init = initializer('normal', [out_channels, in_channels // group, *self.kernel_size])
             channel_axis = 0
         self.weight = Parameter(weight_init, name='weight')
+
+        # initialize batchnorm Parameter
         if gamma_init is None:
             gamma_init = initializer('ones', [out_channels])
         self.gamma = Parameter(gamma_init, name='gamma')
@@ -429,16 +429,12 @@ class Conv2dBatchNormQuant(Cell):
         self.beta = Parameter(beta_init, name='beta')
         if mean_init is None:
             mean_init = initializer('zeros', [out_channels])
-        self.moving_mean = Parameter(
-            mean_init, name='moving_mean', requires_grad=False)
+        self.moving_mean = Parameter(mean_init, name='moving_mean', requires_grad=False)
         if var_init is None:
             var_init = initializer('ones', [out_channels])
-        self.moving_variance = Parameter(
-            var_init, name='moving_variance', requires_grad=False)
+        self.moving_variance = Parameter(var_init, name='moving_variance', requires_grad=False)
 
-        self.step = Parameter(initializer(
-            'normal', [1], dtype=mstype.int32), name='step', requires_grad=False)
-
+        # initialize fake ops
         self.fake_quant_weight = FakeQuantWithMinMax(min_init=-6,
                                                      max_init=6,
                                                      ema=False,
@@ -457,17 +453,20 @@ class Conv2dBatchNormQuant(Cell):
             self.batchnorm_fold2_train = P.BatchNormFold2(freeze_bn=freeze_bn)
             self.batchnorm_fold2_infer = P.BatchNormFold2(freeze_bn=0)
         else:
-            raise ValueError("Not support platform.")
+            raise ValueError("Unsupported platform: {}".format(context.get_context('device_target')))
+        self.step = Parameter(initializer('normal', [1], dtype=mstype.int32), name='step', requires_grad=False)
         self.one = Tensor(1, mstype.int32)
         self.assignadd = P.AssignAdd()
 
     def extend_repr(self):
         s = 'in_channels={}, out_channels={}, kernel_size={}, stride={}, ' \
             'pad_mode={}, padding={}, dilation={}, group={}, ' \
-            'fake={}, freeze_bn={}, momentum={}, quant_delay={}'.format(
-                self.in_channels, self.out_channels, self.kernel_size, self.stride,
-                self.pad_mode, self.padding, self.dilation, self.group,
-                self.fake, self.freeze_bn, self.momentum, self.quant_delay)
+            'fake={}, freeze_bn={}, momentum={}, quant_delay={}'.format(self.in_channels, self.out_channels,
+                                                                        self.kernel_size, self.stride,
+                                                                        self.pad_mode, self.padding, self.dilation,
+                                                                        self.group,
+                                                                        self.fake, self.freeze_bn, self.momentum,
+                                                                        self.quant_delay)
         return s
 
     def construct(self, x):
@@ -609,10 +608,9 @@ class Conv2dQuant(Cell):
     def extend_repr(self):
         s = 'in_channels={}, out_channels={}, kernel_size={}, stride={}, ' \
             'pad_mode={}, padding={}, dilation={}, group={}, ' \
-            'has_bias={}, quant_delay={}'.format(
-                self.in_channels, self.out_channels, self.kernel_size, self.stride,
-                self.pad_mode, self.padding, self.dilation, self.group,
-                self.has_bias, self.quant_delay)
+            'has_bias={}, quant_delay={}'.format(self.in_channels, self.out_channels, self.kernel_size, self.stride,
+                                                 self.pad_mode, self.padding, self.dilation, self.group,
+                                                 self.has_bias, self.quant_delay)
         return s
 
 
@@ -729,6 +727,7 @@ class ReLUQuant(Cell):
     Args:
         num_bits (int): Quantization number bit, support 4 and 8bit. Default: 8.
         quant_delay (int): Quantization delay parameters according by global step. Default: 0.
+        ema_decay (float): Exponential Moving Average algorithm parameter. Default: 0.999.
         symmetric (bool): Quantization algorithm use symmetric or not. Default: False.
         narrow_range (bool): Quantization algorithm use narrow range or not. Default: False.
 
@@ -747,6 +746,7 @@ class ReLUQuant(Cell):
     def __init__(self,
                  num_bits=8,
                  quant_delay=0,
+                 ema_decay=0.999,
                  symmetric=False,
                  narrow_range=False):
         super(ReLUQuant, self).__init__()
@@ -755,6 +755,7 @@ class ReLUQuant(Cell):
                                                   num_bits=num_bits,
                                                   quant_delay=quant_delay,
                                                   ema=True,
+                                                  ema_decay=ema_decay,
                                                   symmetric=symmetric,
                                                   narrow_range=narrow_range)
         self.relu = P.ReLU()
@@ -776,6 +777,7 @@ class ReLU6Quant(Cell):
     Args:
         num_bits (int): Quantization number bit, support 4 and 8bit. Default: 8.
         quant_delay (int): Quantization delay parameters according by global step. Default: 0.
+        ema_decay (float): Exponential Moving Average algorithm parameter. Default: 0.999.
         symmetric (bool): Quantization algorithm use symmetric or not. Default: False.
         narrow_range (bool): Quantization algorithm use narrow range or not. Default: False.
 
@@ -791,7 +793,11 @@ class ReLU6Quant(Cell):
         >>> result = relu6_quant(input_x)
     """
 
-    def __init__(self, num_bits=8, quant_delay=0, symmetric=False,
+    def __init__(self,
+                 num_bits=8,
+                 quant_delay=0,
+                 ema_decay=0.999,
+                 symmetric=False,
                  narrow_range=False):
         super(ReLU6Quant, self).__init__()
         self.fake_quant_act = FakeQuantWithMinMax(min_init=0,
@@ -799,6 +805,7 @@ class ReLU6Quant(Cell):
                                                   num_bits=num_bits,
                                                   quant_delay=quant_delay,
                                                   ema=True,
+                                                  ema_decay=ema_decay,
                                                   symmetric=symmetric,
                                                   narrow_range=narrow_range)
         self.relu6 = P.ReLU6()
@@ -818,6 +825,7 @@ class HSwishQuant(Cell):
     Args:
         num_bits (int): Quantization number bit, support 4 and 8bit. Default: 8.
         quant_delay (int): Quantization delay parameters according by global step. Default: 0.
+        ema_decay (float): Exponential Moving Average algorithm parameter. Default: 0.999.
         symmetric (bool): Quantization algorithm use symmetric or not. Default: False.
         narrow_range (bool): Quantization algorithm use narrow range or not. Default: False.
 
@@ -836,6 +844,7 @@ class HSwishQuant(Cell):
     def __init__(self,
                  num_bits=8,
                  quant_delay=0,
+                 ema_decay=0.999,
                  symmetric=False,
                  narrow_range=False):
         super(HSwishQuant, self).__init__()
@@ -844,6 +853,7 @@ class HSwishQuant(Cell):
                                                          num_bits=num_bits,
                                                          quant_delay=quant_delay,
                                                          ema=True,
+                                                         ema_decay=ema_decay,
                                                          symmetric=symmetric,
                                                          narrow_range=narrow_range)
         self.fake_quant_act_after = FakeQuantWithMinMax(min_init=-6,
@@ -851,6 +861,7 @@ class HSwishQuant(Cell):
                                                         num_bits=num_bits,
                                                         quant_delay=quant_delay,
                                                         ema=True,
+                                                        ema_decay=ema_decay,
                                                         symmetric=symmetric,
                                                         narrow_range=narrow_range)
         self.act = P.HSwish()
@@ -871,6 +882,7 @@ class HSigmoidQuant(Cell):
     Args:
         num_bits (int): Quantization number bit, support 4 and 8bit. Default: 8.
         quant_delay (int): Quantization delay parameters according by global step. Default: 0.
+        ema_decay (float): Exponential Moving Average algorithm parameter. Default: 0.999.
         symmetric (bool): Quantization algorithm use symmetric or not. Default: False.
         narrow_range (bool): Quantization algorithm use narrow range or not. Default: False.
 
@@ -889,6 +901,7 @@ class HSigmoidQuant(Cell):
     def __init__(self,
                  num_bits=8,
                  quant_delay=0,
+                 ema_decay=0.999,
                  symmetric=False,
                  narrow_range=False):
         super(HSigmoidQuant, self).__init__()
@@ -904,6 +917,7 @@ class HSigmoidQuant(Cell):
                                                         num_bits=num_bits,
                                                         quant_delay=quant_delay,
                                                         ema=True,
+                                                        ema_decay=ema_decay,
                                                         symmetric=symmetric,
                                                         narrow_range=narrow_range)
         self.act = P.HSigmoid()
@@ -924,6 +938,7 @@ class TensorAddQuant(Cell):
     Args:
         num_bits (int): Quantization number bit, support 4 and 8bit. Default: 8.
         quant_delay (int): Quantization delay parameters according by global step. Default: 0.
+        ema_decay (float): Exponential Moving Average algorithm parameter. Default: 0.999.
         symmetric (bool): Quantization algorithm use symmetric or not. Default: False.
         narrow_range (bool): Quantization algorithm use narrow range or not. Default: False.
 
@@ -943,6 +958,7 @@ class TensorAddQuant(Cell):
     def __init__(self,
                  num_bits=8,
                  quant_delay=0,
+                 ema_decay=0.999,
                  symmetric=False,
                  narrow_range=False):
         super(TensorAddQuant, self).__init__()
@@ -951,6 +967,7 @@ class TensorAddQuant(Cell):
                                                   num_bits=num_bits,
                                                   quant_delay=quant_delay,
                                                   ema=True,
+                                                  ema_decay=ema_decay,
                                                   symmetric=symmetric,
                                                   narrow_range=narrow_range)
         self.add = P.TensorAdd()
@@ -970,6 +987,7 @@ class MulQuant(Cell):
     Args:
         num_bits (int): Quantization number bit, support 4 and 8bit. Default: 8.
         quant_delay (int): Quantization delay parameters according by global step. Default: 0.
+        ema_decay (float): Exponential Moving Average algorithm parameter. Default: 0.999.
         symmetric (bool): Quantization algorithm use symmetric or not. Default: False.
         narrow_range (bool): Quantization algorithm use narrow range or not. Default: False.
 
@@ -984,6 +1002,7 @@ class MulQuant(Cell):
     def __init__(self,
                  num_bits=8,
                  quant_delay=0,
+                 ema_decay=0.999,
                  symmetric=False,
                  narrow_range=False):
         super(MulQuant, self).__init__()
@@ -992,6 +1011,7 @@ class MulQuant(Cell):
                                                   num_bits=num_bits,
                                                   quant_delay=quant_delay,
                                                   ema=True,
+                                                  ema_decay=ema_decay,
                                                   symmetric=symmetric,
                                                   narrow_range=narrow_range)
         self.mul = P.Mul()
