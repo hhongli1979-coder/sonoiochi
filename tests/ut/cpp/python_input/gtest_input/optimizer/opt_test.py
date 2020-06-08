@@ -1073,3 +1073,31 @@ def test_constant_duplicate_mul(tag):
         return Mul(Sqrt(x), Mul(tensor1, tensor2))
 
     return fns[tag]
+
+def test_remove_on_graph_unuse_paras(tag):
+    """ test_specialize_on_graph_arguments """
+    fns = FnDict()
+
+    @fns
+    def before(x, y, z):
+        def helper(x, y, z):
+            return scalar_add(x, y)
+        return helper(x, y, z)
+
+    @fns
+    def after(x, y, z):
+        def helper(x, y):
+            return scalar_add(x, y)
+        return helper(x, y)
+    return fns[tag]
+
+def test_uninline(tag):
+    """ test uninline """
+    fns = FnDict()
+    @fns
+    def before(x, y):
+        c = x*y
+        def f(x):
+            return x*x
+        return f(c)
+    return fns[tag]

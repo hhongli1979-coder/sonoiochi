@@ -286,6 +286,14 @@ class _Context:
         self._context_handle.set_profiling_options(option)
 
     @property
+    def enable_mega(self):
+        return self._context_handle.get_enable_mega()
+
+    @enable_mega.setter
+    def enable_mega(self, mega_switch_):
+        self._context_handle.set_enable_mega(mega_switch_)
+
+    @property
     def reserve_class_name_in_scope(self):
         """Gets whether to save the network class name in the scope."""
         return self._thread_local_info.reserve_class_name_in_scope

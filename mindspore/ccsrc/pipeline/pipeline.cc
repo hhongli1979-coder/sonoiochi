@@ -564,7 +564,7 @@ void Pipeline::Run() {
       }
       if (resource_->func_graph() != nullptr) {
         auto func_graph = resource_->func_graph();
-        if (func_graph->has_flag(GRAPH_FLAG_HAS_EFFECT)) {
+        if (func_graph->get_bool_flag(GRAPH_FLAG_HAS_EFFECT)) {
           func_graph->EraseUnusedNodeInOrder();
           func_graph->CheckOrder();
           for (auto fg : func_graph->func_graphs_used_total()) {

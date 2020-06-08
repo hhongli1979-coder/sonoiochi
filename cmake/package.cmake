@@ -222,6 +222,24 @@ if (ENABLE_GPU)
     endif ()
 endif ()
 
+if (ENABLE_D AND ENABLE_AKG)
+    set (AKG_PATH ${CMAKE_SOURCE_DIR}/akg_standalone)
+    set (KTVM_PATH ${CMAKE_SOURCE_DIR}/build/mindspore/akg_standalone/mindspore/ccsrc/akg/incubator-tvm)
+    install(
+            DIRECTORY
+                ${AKG_PATH}/mindspore/akg
+            DESTINATION ${INSTALL_PY_DIR}/..
+            COMPONENT mindspore
+    )
+    install(
+            DIRECTORY
+                ${KTVM_PATH}/topi/python/topi
+                ${KTVM_PATH}/python/tvm
+            DESTINATION ${INSTALL_PY_DIR}/../akg
+            COMPONENT mindspore
+    )
+endif()
+
 if (EXISTS ${CMAKE_SOURCE_DIR}/mindspore/dataset)
     install(
         DIRECTORY ${CMAKE_SOURCE_DIR}/mindspore/dataset

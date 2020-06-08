@@ -113,7 +113,13 @@ void DumpGlobalInfoEntry(const FuncGraphPtr &graph, std::ostringstream &buffer) 
   buffer << "#IR entry      : @" << graph->ToString() << "." << graph->debug_info()->get_id() << std::endl;
   buffer << "#flags         :" << std::endl;
   for (const auto &flag : graph->flags()) {
-    buffer << flag.first << " : " << flag.second << std::endl;
+    buffer << flag.first << " : ";
+    if (flag.second->isa<BoolImm>()) {
+      buffer << GetValue<bool>(flag.second);
+    } else if (flag.second->isa<StringImm>()) {
+      buffer << GetValue<std::string>(flag.second);
+    }
+    buffer << std::endl;
   }
 }
 
@@ -420,7 +426,13 @@ void DumpSubgraph(const OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>
     fout << "subgraph flag:" << std::endl;
     MS_EXCEPTION_IF_NULL(sg.first);
     for (const auto &flag : sg.first->flags()) {
-      fout << flag.first << " : " << flag.second << std::endl;
+      fout << flag.first << " : ";
+      if (flag.second->isa<BoolImm>()) {
+        fout << GetValue<bool>(flag.second);
+      } else if (flag.second->isa<StringImm>()) {
+        fout << GetValue<std::string>(flag.second);
+      }
+      fout << std::endl;
     }
     fout << "subgraph @" << sg.first->ToString() << ".";
     fout << sg.first->debug_info()->get_id() << "(";
