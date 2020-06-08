@@ -42,10 +42,8 @@ using OptimizeGraphFunc = std::function<bool(const FuncGraphPtr &func_graph, con
 class OptPassConfig {
  public:
   explicit OptPassConfig(const OptimizeGraphFunc &func) : func_(func) {}
-  explicit OptPassConfig(const std::vector<SubstitutionPtr> &list, bool is_once = false)
-      : list_(list), is_once_(is_once) {}
-  OptPassConfig(const std::initializer_list<SubstitutionPtr> &list, bool is_once = false)
-      : list_(list), is_once_(is_once) {}
+  explicit OptPassConfig(const std::vector<SubstitutionPtr> &list) : list_(list) {}
+  OptPassConfig(const std::initializer_list<SubstitutionPtr> &list) : list_(list) {}
   ~OptPassConfig() = default;
 
   const std::vector<SubstitutionPtr> &list() const { return list_; }
@@ -54,15 +52,12 @@ class OptPassConfig {
   static OptPassConfig Renormalize() { return OptPassConfig(); }
   const bool is_renormalize() const { return is_renormalize_; }
 
-  const bool is_once() const { return is_once_; }
-
  private:
   OptPassConfig() : is_renormalize_(true) {}
 
   OptimizeGraphFunc func_;
   std::vector<SubstitutionPtr> list_;
   bool is_renormalize_{false};
-  bool is_once_{false};
 };
 
 class OptPass {
@@ -106,7 +101,7 @@ class Optimizer : public std::enable_shared_from_this<Optimizer> {
       }
 
       if (config.list().size() > 0) {
-        OptimizeGraphFunc func = SubstitutionList(config.list(), config.is_once());
+        OptimizeGraphFunc func = SubstitutionList(config.list());
         passes_.push_back(OptPass(func));
         continue;
       }
@@ -179,7 +174,8 @@ class Optimizer : public std::enable_shared_from_this<Optimizer> {
           }
         }
       };
-      use_profile ? (WITH(MsProfile::GetProfile()->Lap(counter++)) run_runc) : run_runc();
+      counter++;
+      use_profile ? (WITH(MsProfile::GetProfile()->Lap(counter)) run_runc) : run_runc();
 
       if (run_only_once_) {
         break;

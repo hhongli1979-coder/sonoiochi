@@ -101,8 +101,34 @@ static bool isTraversable(const AnfNodePtr &node) {
   return false;
 }
 
-bool SubstitutionList::ApplyTransform(const OptimizerPtr &optimizer, const AnfNodePtr &root_node,
-                                      const SubstitutionPtr &transform) const {
+static inline AnfNodePtr DoTransforms(const OptimizerPtr &optimizer, const AnfNodePtr &node,
+                                      const std::vector<SubstitutionPtr> &list) {
+  FuncGraphManagerPtr manager = optimizer->manager();
+  // traverse each Substitution on this node.
+  for (auto &transform : list) {
+    // select nodes that this transform can be applied.
+    bool is_match = transform->predicate_(node);
+
+    // apply transform on this node
+    if (is_match) {
+      auto result = (*transform)(optimizer, node);
+      if (result != nullptr && result != node) {
+#ifdef ENABLE_PROFILE
+        double t = GetTime();
+#endif
+        (void)manager->Replace(node, result);
+#ifdef ENABLE_PROFILE
+        MsProfile::StatTime("replace." + transform->name_, GetTime() - t);
+#endif
+        return result;
+      }
+    }
+  }
+  return nullptr;
+}
+
+bool SubstitutionList::ApplyTransforms(const OptimizerPtr &optimizer, const AnfNodePtr &root_node,
+                                       const std::vector<SubstitutionPtr> &list) const {
 #ifdef ENABLE_PROFILE
   double start = GetTime();
 #endif
@@ -110,7 +136,7 @@ bool SubstitutionList::ApplyTransform(const OptimizerPtr &optimizer, const AnfNo
   auto seen = NewSeenGeneration();
   // 1024 is for the initial capacity of deque
   std::deque<AnfNodePtr> todo(1024);
-  todo.push_back(root_node);
+  todo.emplace_back(root_node);
   bool changes = false;
 
   auto &all_nodes = manager->all_nodes();
@@ -124,30 +150,16 @@ bool SubstitutionList::ApplyTransform(const OptimizerPtr &optimizer, const AnfNo
     }
     node->seen_ = seen;
 
-    // select nodes that this transform can be applied.
-    bool is_match = transform->predicate_(node);
-
-    // apply transform on this node
-    bool change = false;
-    if (is_match) {
-      auto ret = (*transform)(optimizer, node);
-      if (ret != nullptr && ret != node) {
-        change = true;
-        changes = true;
-#ifdef ENABLE_PROFILE
-        double t = GetTime();
-#endif
-        (void)manager->Replace(node, ret);
-#ifdef ENABLE_PROFILE
-        MsProfile::StatTime("replace." + transform->name_, GetTime() - t);
-#endif
-        node = ret;
-      }
+    auto result = DoTransforms(optimizer, node, list);
+    if (result != nullptr) {
+      changes = true;
+      node = result;
+      todo.emplace_back(result);
     }
 
     // find success, and add them to todo list
     if (IsValueNode<FuncGraph>(node)) {
-      todo.push_back(GetValueNode<FuncGraphPtr>(node)->output());
+      todo.emplace_back(GetValueNode<FuncGraphPtr>(node)->output());
     }
 
     if (node->isa<CNode>()) {
@@ -156,13 +168,13 @@ bool SubstitutionList::ApplyTransform(const OptimizerPtr &optimizer, const AnfNo
     }
 
     auto &node_users = manager->node_users();
-    if (change && node_users.find(node) != node_users.end()) {
+    if (result != nullptr && node_users.find(node) != node_users.end()) {
       for (auto &use : node_users[node]) {
         auto use_node = use.first;
         if (use_node == nullptr) {
           continue;
         }
-        todo.push_back(use_node);
+        todo.emplace_back(use_node);
         if (use_node->seen_ == seen) {
           use_node->seen_--;
         }
@@ -181,24 +193,7 @@ bool SubstitutionList::operator()(const FuncGraphPtr &func_graph, const Optimize
   MS_EXCEPTION_IF_NULL(func_graph);
   FuncGraphManagerPtr manager = optimizer->manager();
   manager->AddFuncGraph(func_graph);
-
-  bool loop = false;
-  bool changes = false;
-
-  do {
-    loop = false;
-    for (auto const &transform : list_) {
-      auto change = ApplyTransform(optimizer, func_graph->output(), transform);
-      changes = changes || change;
-      loop = loop || change;
-    }
-
-    if (is_once_) {
-      break;
-    }
-  } while (loop);
-
-  return changes;
+  return ApplyTransforms(optimizer, func_graph->output(), list_);
 }
 }  // namespace opt
 }  // namespace mindspore
