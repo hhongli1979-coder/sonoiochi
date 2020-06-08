@@ -23,11 +23,24 @@ from .optimizer import Optimizer, apply_decay, grad_scale
 ftrl_opt = C.MultitypeFuncGraph("ftrl_opt")
 
 
-@ftrl_opt.register("Function", "Tensor", "Number", "Number", "Number", "Tensor", "Tensor", "Tensor", "Tensor")
-def _tensor_run_opt(opt, learning_rate, l1, l2, lr_power, linear, gradient, weight, moment):
-    """Apply ftrl optimizer to the weight parameter."""
+@ftrl_opt.register("Function", "Function", "Tensor", "Number", "Number", "Number", "Tensor", "Tensor", "Tensor",
+                   "Tensor")
+def _tensor_run_opt(opt, sparse_opt, learning_rate, l1, l2, lr_power, linear, gradient, weight, moment):
+    """Apply sparse ftrl optimizer to the weight parameter when the gradient is sparse."""
     success = True
     success = F.depend(success, opt(weight, moment, linear, gradient, learning_rate, l1, l2, lr_power))
+    return success
+
+
+@ftrl_opt.register("Function", "Function", "Tensor", "Number", "Number", "Number", "Tensor", "CooTensor", "Tensor",
+                   "Tensor")
+def _tensor_run_opt_with_sparse(opt, sparse_opt, learning_rate, l1, l2, lr_power, linear, gradient, weight, moment):
+    """Apply ftrl optimizer to the weight parameter."""
+    success = True
+    grad_indices = gradient.indices()
+    grad_value = gradient.values()
+
+    success = F.depend(success, sparse_opt(weight, moment, linear, grad_value, grad_indices))
     return success
 
 
@@ -66,6 +79,11 @@ class FTRL(Optimizer):
     based on the loss functions. Refer to paper `Adaptive Bound Optimization for Online Convex Optimization
     <https://arxiv.org/abs/1002.4908>`_. Refer to paper `Ad Click Prediction: a View from the Trenches
     <https://www.eecs.tufts.edu/~dsculley/papers/ad-click-prediction.pdf>`_ for engineering document.
+
+    Note:
+        The sparse strategy is applied while the GatherV2 operator being used for forward network and the `sparse_grad`
+        of `Parameter` being set as True. The currently sparse behavior, to be notice, is slightly different from the
+        dense behavior, since no duplicates of the gradient has been merged before calculating the momentum.
 
     Args:
         params (list[Parameter]): A list of parameter, which will be updated. The element in `params`
@@ -110,6 +128,7 @@ class FTRL(Optimizer):
         self.decay_tf = tuple((lambda: True)() for x in self.parameters)
         self.hyper_map = C.HyperMap()
         self.opt = P.ApplyFtrl(use_locking=use_locking)
+        self.sparse_opt = P.SparseApplyFtrl(learning_rate, l1, l2, lr_power, use_locking=use_locking)
         self.one = Tensor(1, mstype.int32)
 
     def construct(self, grads):
@@ -121,6 +140,6 @@ class FTRL(Optimizer):
         if self.reciprocal_scale != 1.0:
             grads = self.hyper_map(F.partial(grad_scale, self.reciprocal_scale), grads)
         lr = self.learning_rate
-        success = self.hyper_map(F.partial(ftrl_opt, self.opt, lr, self.l1, self.l2, self.lr_power),
+        success = self.hyper_map(F.partial(ftrl_opt, self.opt, self.sparse_opt, lr, self.l1, self.l2, self.lr_power),
                                  linear, grads, params, moments)
         return success
