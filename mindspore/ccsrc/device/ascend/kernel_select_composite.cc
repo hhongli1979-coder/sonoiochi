@@ -80,7 +80,7 @@ void UpdateKernelInfo(const std::vector<AnfNodePtr> &node_list) {
     auto fix_precision_type = GetPrimitivePrecision(cnode);
     if (fix_precision_type != kTypeUnknown) {
       std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list;
-      kernel::KernelQuery(cnode, &kernel_info_list, KernelType::AUTO_DIFF_KERNEL);
+      kernel::KernelQuery(cnode, &kernel_info_list, KernelType::AKG_KERNEL);
 
       for (size_t index = 0; index < kernel_info_list.size(); ++index)
         // only math the first input
@@ -355,7 +355,7 @@ void SelectCompositeKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &
     auto cnode = anf_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     cnode->set_kernel_info(std::make_shared<device::KernelInfo>());
-    SelectKernelInfo(cnode, KernelType::AUTO_DIFF_KERNEL);
+    SelectKernelInfo(cnode, KernelType::AKG_KERNEL);
     // Update ReduceSum
     if (IsPrimitiveCNode(cnode, prim::kPrimReduceSum)) {
       UpdateFracNZReduceOp(cnode);
@@ -377,7 +377,7 @@ void SelectCompositeKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &
             if (trans_node->kernel_info() == nullptr) {
               trans_node->set_kernel_info(std::make_shared<device::KernelInfo>());
             }
-            SelectKernelInfo(trans_node, KernelType::AUTO_DIFF_KERNEL);
+            SelectKernelInfo(trans_node, KernelType::AKG_KERNEL);
             mng->Replace(cnode, trans_node);
           }
         }
@@ -462,7 +462,7 @@ void SelectCompositeKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &
       builder.SetOutputsDeviceType(std::vector<TypeId>{kTypeUnknown});
       AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), input_node.get());
     }
-    SelectKernelInfo(node_list[i]->cast<CNodePtr>(), KernelType::AUTO_DIFF_KERNEL);
+    SelectKernelInfo(node_list[i]->cast<CNodePtr>(), KernelType::AKG_KERNEL);
   }
 
   // set fix_precision for kernel when the me prim has fix_precision attr
@@ -488,7 +488,7 @@ void SelectCompositeKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &
   graph_info_builder.SetOutputsFormat(graph_output_format);
   graph_info_builder.SetOutputsDeviceType(graph_output_type);
   graph_info_builder.SetProcessor(kernel::Processor::AICORE);
-  graph_info_builder.SetKernelType(KernelType::AUTO_DIFF_KERNEL);
+  graph_info_builder.SetKernelType(KernelType::AKG_KERNEL);
   graph_info_builder.SetFusionType(kernel::FusionType::OPAQUE);
   auto graph_selected_info = graph_info_builder.Build();
   MS_EXCEPTION_IF_NULL(graph_selected_info);

@@ -16,13 +16,14 @@
 import sys
 def run_compiler(op_json):
     """
-    run AKG compiler to compile op with subprocess
+    Run AKG compiler to compile op with subprocess, if this process of
+    compilation failed, an exception will be raised
 
     Args:
         op_json (str): json string of the op
 
     Returns:
-        result type, result.
+        None
     """
     p = __import__("akg", globals(), locals(), ['ms'], 0)
     func = getattr(p.ms, "compilewithjson")

@@ -19,20 +19,28 @@ import sys
 from multiprocessing import Pool, cpu_count
 
 
-def _compile_task(*json_strs):
+def _compile_akg_task(*json_strs):
     """
     compile func called in single process
 
     Parameters:
         json_strs: list. List contains multiple kernel infos, suitable for json compile api.
     """
-    ENV_AKG_PYTHONPATH = os.environ.get("AKG_PYTHONPATH")
-    if ENV_AKG_PYTHONPATH is None:
-        raise ValueError("Environment variable AKG_PYTHONPATH is not set")
+    akg_compiler = os.path.join(os.path.split(os.path.realpath(__file__))[0], "akg_compiler.py")
+    akg_env = get_akg_env()
+    for json_str in json_strs:
+        res = subprocess.run([sys.executable, akg_compiler, json_str], text=True, env=akg_env)
+        if res.returncode != 0:
+            raise ValueError("Failed, args: {}!".format(json_str))
+
+def get_akg_env():
+    """
+    Get all environment variables for AKG runtime
+    """
     ENV_PYTHONPATH = os.environ.get("PYTHONPATH")
     if ENV_PYTHONPATH is None:
         raise ValueError("Environment variable PYTHONPATH is not set")
-    WHOLE_PYTHONPATH = ENV_AKG_PYTHONPATH + ":" + ENV_PYTHONPATH
+    WHOLE_PYTHONPATH = (ENV_PYTHONPATH + "/akg") + ":" + ENV_PYTHONPATH
     KCAIR_LD_LIBRARY_PATH = os.environ.get("KCAIR_LD_LIBRARY_PATH")
     if KCAIR_LD_LIBRARY_PATH is None:
         raise ValueError("Environment variable KCAIR_LD_LIBRARY_PATH is not set")
@@ -41,13 +49,12 @@ def _compile_task(*json_strs):
     MS_AKG_DUMP_IR = os.getenv("MS_AKG_DUMP_IR", 'off')
     MS_AKG_DUMP_CCE = os.getenv("MS_AKG_DUMP_CCE", 'off')
 
-    akg_compiler = os.path.join(os.path.split(os.path.realpath(__file__))[0], "tbe_compiler", "akg_compiler.py")
-    akg_env = {"PYTHONPATH": WHOLE_PYTHONPATH, "LD_LIBRARY_PATH": KCAIR_LD_LIBRARY_PATH, "PATH": WHOLE_PATH,
-               "RUNTIME_MODE": RUNTIME_MODE, "MS_AKG_DUMP_IR": MS_AKG_DUMP_IR, "MS_AKG_DUMP_CCE": MS_AKG_DUMP_CCE}
-    for json_str in json_strs:
-        res = subprocess.run([sys.executable, akg_compiler, json_str], text=True, env=akg_env)
-        if res.returncode != 0:
-            raise ValueError("Failed, args: {}!".format(json_str))
+    return {"PYTHONPATH": WHOLE_PYTHONPATH,
+            "LD_LIBRARY_PATH": KCAIR_LD_LIBRARY_PATH,
+            "PATH": WHOLE_PATH,
+            "RUNTIME_MODE": RUNTIME_MODE,
+            "MS_AKG_DUMP_IR": MS_AKG_DUMP_IR,
+            "MS_AKG_DUMP_CCE": MS_AKG_DUMP_CCE}
 
 
 def compile_akg_kernel_parallel(json_infos, process, waitime):
@@ -69,7 +76,7 @@ def compile_akg_kernel_parallel(json_infos, process, waitime):
     if not isinstance(waitime, int):
         raise ValueError("waittime must be a num")
 
-    if process == 0 and json_infos:
+    if process == 0 and len(json_infos) > 0:
         process = 1
 
     cpu_proc_num = cpu_count()
@@ -81,6 +88,6 @@ def compile_akg_kernel_parallel(json_infos, process, waitime):
         args[p % process].append(info)
 
     with Pool(processes=process) as pool:
-        res = pool.starmap_async(_compile_task, args)
+        res = pool.starmap_async(_compile_akg_task, args)
         res.get(timeout=waitime)
     return True

@@ -133,7 +133,7 @@ void UpdateCurMatchCounts(const kernel::KernelBuildInfo &kernel_build_info, cons
   for (size_t input_index = 0; input_index < AnfAlgo::GetInputTensorNum(kernel_node); ++input_index) {
     auto input_anf_node = kernel_node->input(input_index + 1);
     // we do not take ValueNode into consideration in composite op.
-    if (kernel_build_info.kernel_type() == KernelType::AUTO_DIFF_KERNEL) {
+    if (kernel_build_info.kernel_type() == KernelType::AKG_KERNEL) {
       if (input_anf_node->isa<ValueNode>() && AnfAlgo::GetOutputDeviceDataType(input_anf_node, 0) == kTypeUnknown) {
         continue;
       }

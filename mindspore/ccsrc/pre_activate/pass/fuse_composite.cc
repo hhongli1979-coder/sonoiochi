@@ -400,7 +400,7 @@ AnfNodePtr CreateNewFuseCNode(const std::shared_ptr<session::KernelGraph> &kerne
     graph_info_builder.SetOutputsFormat(graph_output_format);
     graph_info_builder.SetOutputsDeviceType(graph_output_type);
     graph_info_builder.SetProcessor(kernel::Processor::AICORE);
-    graph_info_builder.SetKernelType(KernelType::AUTO_DIFF_KERNEL);
+    graph_info_builder.SetKernelType(KernelType::AKG_KERNEL);
     graph_info_builder.SetFusionType(kernel::FusionType::OPAQUE);
     auto graph_selected_info = graph_info_builder.Build();
     AnfAlgo::SetSelectKernelBuildInfo(graph_selected_info, fuse_cnode.get());
