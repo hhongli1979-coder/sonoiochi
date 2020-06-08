@@ -44,6 +44,8 @@ ConstInputToAttrInfoRegistry::ConstInputToAttrInfoRegistry() {
   Register(prim::kPrimOneHot->name(), {1});
   Register(prim::kPrimConcat->name(), {0});
   Register(prim::kPrimCumSum->name(), {1});
+  Register(prim::kPrimInplaceAdd->name(), {1});
+  Register(prim::kPrimInplaceSub->name(), {1});
   Register(prim::kPrimCumProd->name(), {1});
   Register(prim::kPrimReduceAll->name(), {1});
   Register(prim::kPrimUnsortedSegmentMin->name(), {2});

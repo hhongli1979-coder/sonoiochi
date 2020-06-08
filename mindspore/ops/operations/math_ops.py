@@ -772,6 +772,82 @@ class Neg(PrimitiveWithInfer):
         return input_x
 
 
+class InplaceAdd(PrimitiveWithInfer):
+    """
+    Adds v into specified rows of x. Computes y = x; y[i,] += v.
+
+    Inputs:
+        - **input_x** (Tensor) - The first input is a tensor whose data type is number.
+        - **indices** (vector) - The second input is a vector which indices into the left-most dimension of x.
+        - **input_v** (Tensor) - The third input is a tensor whose has the same dimension sizes as x except
+        the first dimension, which must be the same as indices's size.
+
+    Outputs:
+        Tensor, has the same shape and dtype as input.
+
+    Examples:
+        >>> input_x = Tensor(np.array([[1, 2], [3, 4], [5, 6]]), mindspore.float32)
+        >>> indices = [0, 1]
+        >>> input_v = Tensor(np.array([[0.5, 1.0], [1.0, 1.5]]), mindspore.float32)
+        >>> inplaceAdd = P.InplaceAdd()
+        >>> inplaceAdd(input_x, indices, input_v)
+        [[1.5 3.]
+         [4. 5.5]
+         [5. 6.]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """init Neg"""
+        self.init_prim_io_names(inputs=['x', 'indices', 'v'], outputs=['y'])
+
+    def infer_shape(self, x_shape, indices_shape, v_shape):
+        return x_shape
+
+    def infer_dtype(self, x_dtype, indices_dtype, v_dtype):
+        args = {'x': x_dtype, 'v': v_dtype}
+        validator.check_tensor_type_same(args, mstype.number_type, self.name)
+        return x_dtype
+
+
+class InplaceSub(PrimitiveWithInfer):
+    """
+    Subtracts v into specified rows of x. Computes y = x; y[i, :] -= v; return y.
+
+    Inputs:
+        - **input_x** (Tensor) - The first input is a tensor whose data type is number.
+        - **indices** (vector) - The second input is a vector which indices into the left-most dimension of x.
+        - **input_v** (Tensor) - The third input is a tensor whose has the same dimension sizes as x except
+        the first dimension, which must be the same as indices's size.
+
+    Outputs:
+        Tensor, has the same shape and dtype as input.
+
+    Examples:
+        >>> input_x = Tensor(np.array([[1, 2], [3, 4], [5, 6]]), mindspore.float32)
+        >>> indices = [0, 1]
+        >>> input_v = Tensor(np.array([[0.5, 1.0], [1.0, 1.5]]), mindspore.float32)
+        >>> inplaceSub = P.InplaceSub()
+        >>> inplaceSub(input_x, indices, input_v)
+        [[0.5 1.]
+         [2. 2.5]
+         [5. 6.]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """init Neg"""
+        self.init_prim_io_names(inputs=['x', 'indices', 'v'], outputs=['y'])
+
+    def infer_shape(self, x_shape, indices_shape, v_shape):
+        return x_shape
+
+    def infer_dtype(self, x_dtype, indices_dtype, v_dtype):
+        args = {'x': x_dtype, 'v': v_dtype}
+        validator.check_tensor_type_same(args, mstype.number_type, self.name)
+        return x_dtype
+
+
 class Sub(_MathBinaryOp):
     """
     Subtracts the second input tensor from the first input tensor element-wise.
