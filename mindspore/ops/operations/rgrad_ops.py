@@ -42,4 +42,3 @@ class BiasAddGrad:
 class TanhGrad:
     def __call__(self, *args):
         pass
-

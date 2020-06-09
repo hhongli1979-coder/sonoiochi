@@ -72,7 +72,7 @@ def compile_akg_kernel_parallel(json_infos, process, waitime):
     if not isinstance(waitime, int):
         raise ValueError("waittime must be a num")
 
-    if process == 0 and len(json_infos) > 0:
+    if process == 0 and json_infos:
         process = 1
 
     cpu_proc_num = cpu_count()
