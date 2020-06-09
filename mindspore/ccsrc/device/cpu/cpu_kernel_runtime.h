@@ -50,6 +50,8 @@ class CPUKernelRuntime : public KernelRuntime {
   void AssignInputNodeAddress(const session::KernelGraph *kernel_graph);
   void AssignKernelOutputAddress(const session::KernelGraph *kernel_graph);
   void AddRuntimeAddress(DeviceAddress *address, std::vector<kernel::AddressPtr> *input_list);
+  void CPUDumpInputOutput(const std::vector<kernel::AddressPtr> &inputs,
+                          const std::vector<kernel::AddressPtr> &outputs);
   CPUResourceManager resource_manager_;
 };
 }  // namespace cpu
