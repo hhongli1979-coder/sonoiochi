@@ -6,7 +6,7 @@ file(GLOB_RECURSE _CURRENT_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "*.cc"
 set_property(SOURCE ${_CURRENT_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_MD)
 
 # include log_level
-add_library(mindspore_gvar SHARED ${PREDICT_DIR}/../mindspore/ccsrc/gvar/logging_level.cc)
+add_library(mindspore_gvar STATIC ${PREDICT_DIR}/../mindspore/ccsrc/gvar/logging_level.cc)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17")
