@@ -17,6 +17,8 @@
 #ifndef MINDSPORE_CCSRC_PRE_ACTIVATE_PASS_FUSE_COMPOSITE_H_
 #define MINDSPORE_CCSRC_PRE_ACTIVATE_PASS_FUSE_COMPOSITE_H_
 
+#include <set>
+#include <string>
 #include <vector>
 #include <memory>
 #include "pre_activate/common/optimizer.h"

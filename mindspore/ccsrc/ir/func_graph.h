@@ -173,7 +173,7 @@ class FuncGraph : public FuncGraphBase {
   bool has_flag(const std::string &key);
   void set_flag(const std::string &key, bool flag) { attrs_[key] = MakeValue(flag); }
   void erase_flag(const std::string &key) { (void)attrs_.erase(key); }
-  
+
   bool has_attr(const std::string &key);
   ValuePtr get_attr(const std::string &key);
   void set_attr(const std::string &key, const ValuePtr &value) { attrs_[key] = value; }

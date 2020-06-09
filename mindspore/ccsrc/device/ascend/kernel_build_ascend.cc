@@ -101,7 +101,7 @@ static bool KernelBuildParallelCompile(const mindspore::session::KernelGraph *ke
     MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
     AnfAlgo::SetKernelMod(kernel_mod_ptr, anf_node.get());
   }
-  return teb_ret && akg_ret;
+  return tbe_ret && akg_ret;
 }
 
 static std::vector<int> CalCleanZerosSize(const CNodePtr &pre_node) {

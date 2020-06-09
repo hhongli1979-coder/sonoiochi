@@ -264,7 +264,7 @@ void UpdateCompositeInputsKernelInfo(const CNodePtr &kernel_node, const std::vec
     auto input_kernel_node = AnfAlgo::VisitKernel(kernel_node->input(i + 1), 0).first;
     MS_EXCEPTION_IF_NULL(input_kernel_node);
     if (use_same_format) {
-      bool can_convert = true;
+      bool canConvert = true;
       if (default_format == kOpFormat_FRAC_NZ) {
         auto infer_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, i);
         if (!CanConvertDefaultShapeToNZ(infer_shape)) {
@@ -272,7 +272,7 @@ void UpdateCompositeInputsKernelInfo(const CNodePtr &kernel_node, const std::vec
           canConvert = false;
         }
       }
-      if (can_convert) {
+      if (canConvert) {
         graph_input_format->push_back(default_format);
       } else {
         graph_input_format->push_back(kOpFormat_DEFAULT);
