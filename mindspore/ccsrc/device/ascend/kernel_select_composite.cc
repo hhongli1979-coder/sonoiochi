@@ -491,7 +491,7 @@ void SelectCompositeKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &
   bool use_same_format = true;
   GetDefaultFormat(kernel_node, &default_format, &use_same_format);
   MS_LOG(DEBUG) << "Composite[" << func_graph->ToString() << "] use same input format[" << default_format
-               << "] for ParameterWeight.";
+                << "] for ParameterWeight.";
 
   std::vector<std::string> graph_input_format;
   std::vector<TypeId> graph_input_type;
