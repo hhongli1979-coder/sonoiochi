@@ -41,16 +41,12 @@ def get_akg_env():
     if ENV_PYTHONPATH is None:
         raise ValueError("Environment variable PYTHONPATH is not set")
     WHOLE_PYTHONPATH = (ENV_PYTHONPATH + "/akg") + ":" + ENV_PYTHONPATH
-    KCAIR_LD_LIBRARY_PATH = os.environ.get("KCAIR_LD_LIBRARY_PATH")
-    if KCAIR_LD_LIBRARY_PATH is None:
-        raise ValueError("Environment variable KCAIR_LD_LIBRARY_PATH is not set")
     WHOLE_PATH = os.environ.get("PATH")
     RUNTIME_MODE = os.getenv("RUNTIME_MODE", 'air_cloud')
     MS_AKG_DUMP_IR = os.getenv("MS_AKG_DUMP_IR", 'off')
     MS_AKG_DUMP_CCE = os.getenv("MS_AKG_DUMP_CCE", 'off')
 
     return {"PYTHONPATH": WHOLE_PYTHONPATH,
-            "LD_LIBRARY_PATH": KCAIR_LD_LIBRARY_PATH,
             "PATH": WHOLE_PATH,
             "RUNTIME_MODE": RUNTIME_MODE,
             "MS_AKG_DUMP_IR": MS_AKG_DUMP_IR,

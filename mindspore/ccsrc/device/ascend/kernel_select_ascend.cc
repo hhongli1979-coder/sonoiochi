@@ -27,6 +27,7 @@
 
 #include "common/utils.h"
 #include "debug/anf_ir_dump.h"
+#include "debug/anf_ir_dump.h"
 #include "operator/ops.h"
 #include "ir/func_graph.h"
 #include "utils/context/ms_context.h"

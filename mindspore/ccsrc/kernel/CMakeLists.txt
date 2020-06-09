@@ -11,7 +11,6 @@ if (ENABLE_D)
 		"kernel_fusion.cc"
 		"akg/cce/*.cc"
 		"akg/akgkernelbuild.cc"
-		"akg/akg_data_swap.cc"
 		"akg/akg_kernel_attrs_process.cc"
 		"akg/akg_kernel_metadata.cc"
 		"tbe/*.cc"

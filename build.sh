@@ -313,8 +313,6 @@ build_mindspore()
     if [[ "X$ENABLE_AKG" = "Xon" ]]; then
         if [[ "X$ENABLE_D" = "Xon" ]]; then
             CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_AKG=ON"
-        else
-            CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_AKG=ON"
         fi
     fi
     echo "${CMAKE_ARGS}"
@@ -462,11 +460,6 @@ if [[ "X$ENABLE_AKG" = "Xon" ]] && [[ "X$ENABLE_D" = "Xon" ]]; then
     so_build_dir=${BUILD_PATH}/package/mindspore/lib
     autodiff_build_dir=${BUILD_PATH}/mindspore/akg_standalone/mindspore/ccsrc/akg
     mkdir -p ${so_build_dir}
-    if [ -d ${autodiff_build_dir}/x86_64 ]; then
-        cp ${autodiff_build_dir}/x86_64/libkc_air.so ${so_build_dir}
-    else
-        cp ${autodiff_build_dir}/aarch64/libkc_air.so ${so_build_dir}
-    fi;
     cp ${autodiff_build_dir}/*.so ${so_build_dir}
 fi
 
