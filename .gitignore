@@ -72,3 +72,5 @@ mindspore/default_config.py
 mindspore/.commit_id
 onnx.proto
 mindspore/ccsrc/onnx.proto
+
+predict/module/tvm_kernel/incubator-tvm
