@@ -147,4 +147,3 @@ if __name__ == '__main__':
     profiler = Profiler()
     run_pretrain()
     #profiler.analyse()
-

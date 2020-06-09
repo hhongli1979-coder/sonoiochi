@@ -39,7 +39,7 @@ class BiasAddGrad:
         pass
 
 @ops_selector
-class TanhGrad: pass
+class TanhGrad:
     def __call__(self, *args):
         pass
 

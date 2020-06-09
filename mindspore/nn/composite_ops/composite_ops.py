@@ -630,6 +630,7 @@ class Tanh(Composite):
         return (res,)
 
 class TanhGrad(Composite):
+    """ backprop function of Tanh """
     def __init__(self):
         super(TanhGrad, self).__init__()
         self.add = P.TensorAdd()
