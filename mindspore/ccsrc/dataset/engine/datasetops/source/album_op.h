@@ -219,9 +219,15 @@ class AlbumOp : public ParallelOp, public RandomAccessOp {
   // @return Status - The error code return
   Status LoadImageTensor(const std::string &image_file, uint32_t col_num, TensorRow *row);
 
-  // Load image to tensor row
+  // Load multi-dimensional label to tensor row
+  // @param json_obj- json object containing multi-dimensional label
   // @return Status - The error code return
-  Status LoadLabelTensor(const nlohmann::json &shapeVal, uint32_t col_num, TensorRow *row);
+  Status LoadLabelTensor(const nlohmann::json &json_obj, uint32_t col_num, TensorRow *row);
+
+  // Load float value to tensor row
+  // @param json_obj - json object containing float 
+  // @return Status - The error code return
+  Status LoadFloatTensor(const nlohmann::json &json_obj, uint32_t col_num, TensorRow *row);
 
   // Load id from file name to tensor row
   // @return Status - The error code return

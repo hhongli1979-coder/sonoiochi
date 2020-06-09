@@ -1,1 +1,1 @@
-{"dataset": "", "image": "imagefolder/apple_expect_not_flip.jpg", "label": [1, 2], "_priority": "", "_embedding": "", "_segmented_image": "", "_processed_image": ""}
+{"dataset": "", "image": "imagefolder/apple_expect_not_flip.jpg", "label": [1, 2], "_priority": 0.8, "_embedding": "", "_segmented_image": "", "_processed_image": ""}

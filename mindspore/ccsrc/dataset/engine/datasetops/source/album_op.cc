@@ -206,7 +206,8 @@ Status AlbumOp::WorkerEntry(int32_t worker_id) {
   RETURN_STATUS_UNEXPECTED("Unexpected nullptr received in worker");
 }
 
-// Only support JPEG/PNG/GIF/BMP
+// Only support JPEG/PNG/GIF/BMP 
+// Optimization: Could take in a tensor
 Status AlbumOp::CheckImageType(const std::string &file_name, bool *valid) {
   std::ifstream file_handle;
   constexpr int read_num = 3;
@@ -252,7 +253,7 @@ Status AlbumOp::LoadImageTensor(const std::string &image_file_path, uint32_t col
     // If file doesn't exist, we don't flag this as error in input check, simply skip
     return Status::OK();
   }
-
+  
   MS_LOG(INFO) << "Image folder Path found: " << image_file << ".";
   int64_t num_elements = fs.seekg(0, std::ios::end).tellg();
   (void)fs.seekg(0, std::ios::beg);
@@ -261,7 +262,10 @@ Status AlbumOp::LoadImageTensor(const std::string &image_file_path, uint32_t col
                                         data_schema_->column(col_num).type(), nullptr));
   // Newest code uses image->GetMutableBuffer()
   (void)fs.read(reinterpret_cast<char *>(image->GetMutableBuffer()), num_elements);  fs.close();
-  if (decode_ == true) {
+  // check that the file is an image before decoding 
+  bool valid = false;
+  RETURN_IF_NOT_OK(CheckImageType(image_file, &valid));
+  if (decode_ && valid) {
     Status rc = Decode(image, &image);
     if (rc.IsError()) {
       std::string err = "Fail to decode image:" + image_file;
@@ -272,23 +276,23 @@ Status AlbumOp::LoadImageTensor(const std::string &image_file_path, uint32_t col
   return Status::OK();
 }
 
-Status AlbumOp::LoadLabelTensor(const nlohmann::json &shapeVal, uint32_t col_num, TensorRow *row) {
+Status AlbumOp::LoadLabelTensor(const nlohmann::json &json_obj, uint32_t col_num, TensorRow *row) {
   //std::shared_ptr<Tensor> label;
   // get the output shape first
-  std::vector<int64_t> outShape;
-  if (shapeVal.empty()) return Status::OK();
+  std::vector<int64_t> data;
+  if (json_obj.empty()) return Status::OK();
 
   // Iterate over the integer list and add those values to the output shape tensor
-  auto items = shapeVal.items();
+  auto items = json_obj.items();
   using it_type = decltype(items.begin());
-  (void)std::transform(items.begin(), items.end(), std::back_inserter(outShape), [](it_type j) { return j.value(); });
+  (void)std::transform(items.begin(), items.end(), std::back_inserter(data), [](it_type j) { return j.value(); });
   // create a tensor with dimensions equal to the shapeVal
-  MS_LOG(INFO) << "Label found: " << outShape << ".";
-  TensorShape labelShape = TensorShape::CreateScalar();
-  labelShape.AppendDim(outShape.size());
-  std::shared_ptr<Tensor> label = std::make_shared<Tensor>(labelShape,
-                                                          data_schema_->column(col_num).type(),
-                                                          reinterpret_cast<unsigned char *>(&outShape[0]));
+  MS_LOG(INFO) << "Label found: " << data << ".";
+  TensorShape label_shape = TensorShape::CreateScalar();
+  label_shape.AppendDim(data.size());
+  std::shared_ptr<Tensor> label = std::make_shared<Tensor>(label_shape,
+                                                           data_schema_->column(col_num).type(),
+                                                           reinterpret_cast<unsigned char *>(&data[0]));
   row->push_back(std::move(label));
   return Status::OK();
 }
@@ -304,6 +308,34 @@ Status AlbumOp::LoadIDTensor(const std::string &file, uint32_t col_num, TensorRo
   row->push_back(std::move(id));
   return Status::OK();
 }
+
+// Loads a tensor with float value, issue with float64, we don't have reverse look up to the type 
+// So we actually have to check what type we want to fill the tensor with.
+// Float64 doesn't work with reinterpret cast here. Otherwise we limit the float in the schema to 
+// only be float32, seems like a weird limitation to impose
+Status AlbumOp::LoadFloatTensor(const nlohmann::json &json_obj, uint32_t col_num, TensorRow *row) {
+  double data = json_obj; 
+  // We don't create empty tensors today, 
+  if (json_obj.empty()) return Status::OK();
+
+  TensorShape float_shape = TensorShape::CreateScalar();
+  // use another tensor constructor for float value since reinterpret cast 
+  std::shared_ptr<Tensor> float_tensor = std::make_shared<Tensor>(TensorShape::CreateScalar(),
+                                                                  data_schema_->column(col_num).type());
+  if (data_schema_->column(col_num).type() == DataType(DataType::DE_FLOAT64)) {
+    double data = json_obj; 
+    float_tensor->Fill<double>(data);
+    MS_LOG(INFO) << "float found: " << json_obj << ".";
+  } else if (data_schema_->column(col_num).type() == DataType(DataType::DE_FLOAT32)) {
+    float data = json_obj;
+    MS_LOG(INFO) << "float found: " << json_obj << ".";
+    float_tensor->Fill<float>(data);
+  }
+  row->push_back(std::move(float_tensor));
+  return Status::OK();
+    
+}
+
 
 // Load 1 TensorRow (image,label) using 1 ImageColumns. 1 function call produces 1 TensorTow in a DataBuffer
 // possible optimization: the helper functions of LoadTensorRow should be optimized 
@@ -336,7 +368,7 @@ Status AlbumOp::LoadTensorRow(const std::string &file, TensorRow *row) {
         // currently reading value twice, TODO: optimize
 	std::string col_name = data_schema_->column(i).name();	
         MS_LOG(INFO) << "Column name: " << col_name << ".";
-
+        // special case to handle 
 	if (data_schema_->column(i).name() == "id") {
 	  // id is internal
 	  RETURN_IF_NOT_OK(LoadIDTensor(file, i, row));
@@ -350,7 +382,12 @@ Status AlbumOp::LoadTensorRow(const std::string &file, TensorRow *row) {
             // TODO: create the tensor based off of column type for float support 
             // append label tensor to tensor row
 	    // Better solution is to template the tensor load for datatype
-            RETURN_IF_NOT_OK(LoadLabelTensor(column_value, i, row));
+	    if (data_schema_->column(i).type() == DataType(DataType::DE_FLOAT32) || 
+	        data_schema_->column(i).type() == DataType(DataType::DE_FLOAT64)) {
+              RETURN_IF_NOT_OK(LoadFloatTensor(column_value, i, row));
+	    } else {
+              RETURN_IF_NOT_OK(LoadLabelTensor(column_value, i, row));
+	    }
           }
         }
       }
@@ -360,7 +397,6 @@ Status AlbumOp::LoadTensorRow(const std::string &file, TensorRow *row) {
     }
   }
   file_handle.close();
-
   return Status::OK();
 }
 
@@ -374,7 +410,6 @@ Status AlbumOp::LoadBuffer(const std::vector<int64_t> &keys, std::unique_ptr<Dat
     deq->push_back(std::move(trow));
   }
   (*db)->set_tensor_table(std::move(deq));
-  //(*db)->set_column_name_map(col_name_map_);
   return Status::OK();
 }
 

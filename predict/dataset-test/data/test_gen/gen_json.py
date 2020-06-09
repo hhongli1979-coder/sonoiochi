@@ -14,7 +14,7 @@ if __name__ == '__main__':
         default_dict.update(dataset = '')
         default_dict.update(image = (os.path.join(directory, filename)))
         default_dict.update(label = [1, 2])
-        default_dict.update(_priority = '')
+        default_dict.update(_priority = 0.8)
         default_dict.update(_embedding = '')
         default_dict.update(_segmented_image = '')
         default_dict.update(_processed_image = '')
