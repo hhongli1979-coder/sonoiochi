@@ -64,7 +64,7 @@ std::vector<PrimitivePtr> get_reduce_ops() {
 
 void GetCompositeInfo(FuncGraphPtr fg, CompositeInfo info) {
   MS_EXCEPTION_IF_NULL(fg);
-  auto &reduce_ops = get_reduce_ops();
+  auto reduce_ops = get_reduce_ops();
   const auto &nodes = fg->nodes();
   info.op_type = ELEWISE;
   info.cal_step = -1;
@@ -550,7 +550,7 @@ void FuseComposite(const std::shared_ptr<session::KernelGraph> &kernel_graph, bo
       mng->Replace(n, out);
     }
 
-    EliminateMakeTuple(fg, mng);
+    EliminateMakeTuple(&fg, &mng);
     // Set composite flag
     auto ori_fg = GetValueNode<FuncGraphPtr>(node->input(kAnfPrimitiveIndex));
     fg->set_attr(FUNC_GRAPH_FLAG_COMPOSITE, ori_fg->get_attr(FUNC_GRAPH_FLAG_COMPOSITE));
