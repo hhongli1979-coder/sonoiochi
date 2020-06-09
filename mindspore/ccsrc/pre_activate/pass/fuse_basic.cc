@@ -189,7 +189,7 @@ void FuseBasic(const std::shared_ptr<session::KernelGraph> &kernel_graph, const 
     AnfNodePtrList inputs;
     AnfNodePtrList outputs;
     std::tie(fg, inputs, outputs) = compile::TransformSegmentToAnfGraph(fuse_nodes);
-    RemoveControlDependOut(fg, outputs, mng);
+    RemoveControlDependOut(fg, &outputs, mng);
     auto fuse_new_node = CreateNewFuseCNode(kernel_graph, fg, inputs, outputs, is_before_kernel_select);
 
     ReplaceNewFuseCNode(kernel_graph, fuse_new_node, outputs);

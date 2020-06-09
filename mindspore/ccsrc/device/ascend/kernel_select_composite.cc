@@ -233,7 +233,7 @@ void GetDefaultFormat(const CNodePtr &kernel_node, std::string *default_format, 
       }
     };
     std::sort(pairs.begin(), pairs.end(), cmp_func);
-    default_format = pairs.begin()->first;
+    *default_format = pairs.begin()->first;
   }
 
   for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(kernel_node); ++i) {
