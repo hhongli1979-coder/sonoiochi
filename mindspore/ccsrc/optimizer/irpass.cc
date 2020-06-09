@@ -140,7 +140,7 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   // AddN eliminate
   addn_eliminate_ = MakeSubstitution(AddNEliminater(), "addn_eliminate", IsCNodeCompositeGraph);
 
-  // Mark inferface fusion
+  // Mark interface fusion
   mark_interface_fusion_ = MakeSubstitution(MarkInterfaceFusion(), "mark_interface_fusion", prim::kPrimSelect);
 }
 
