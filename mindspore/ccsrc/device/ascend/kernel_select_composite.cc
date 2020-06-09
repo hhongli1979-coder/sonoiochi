@@ -347,7 +347,7 @@ void UpdateEquivFormat(const std::vector<std::pair<AnfNodePtr, size_t>> &output_
     if (trans_node->kernel_info() == nullptr) {
       trans_node->set_kernel_info(std::make_shared<device::KernelInfo>());
     }
-    SelectKernelInfo(trans_node, KernelType::AUTO_DIFF_KERNEL);
+    SelectKernelInfo(trans_node, KernelType::AKG_KERNEL);
     mng->Replace(cnode, trans_node);
   }
 }
