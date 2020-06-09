@@ -17,6 +17,7 @@
 #include "dataset/include/datasets.h"
 #include "dataset/api/data_pipeline.h"
 #include "dataset/engine/dataset_iterator.h"
+#include "dataset/engine/datasetops/source/image_folder_op.h"
 #include "dataset/engine/datasetops/source/album_op.h"
 #include "dataset/engine/datasetops/source/mnist_op.h"
 #include "dataset/engine/datasetops/batch_op.h"
@@ -28,6 +29,8 @@
 #include "dataset/kernels/image/random_crop_op.h"
 #include "dataset/kernels/image/center_crop_op.h"
 #include "dataset/kernels/image/uniform_aug_op.h"
+
+#include "dataset/engine/datasetops/source/sampler/sampler.h"
 
 namespace mindspore {
 namespace dataset {
@@ -108,6 +111,63 @@ std::shared_ptr<Iterator> Dataset::CreateIterator() {
   return iter;
 }
 
+// Function to create a ImageFolderDataset.
+std::shared_ptr<Dataset> Dataset::ImageFolderDataset(std::string dataset_dir,
+                                               int64_t num_samples,
+                                               int32_t num_parallel_workers,
+                                               bool shuffle,
+                                               std::shared_ptr<Sampler> sampler,
+                                               const std::set<std::string> &extensions,
+                                               const std::map<std::string, int32_t> & class_indexing,
+                                               bool decode,
+                                               int32_t num_shards,
+                                               int32_t shard_id) {
+  // Do some validation on input
+  if (dataset_dir.empty()) {
+    MS_LOG(ERROR) << "No dataset path is specified.";
+    return nullptr;
+  }
+
+  // Create the builder.
+  std::shared_ptr<ImageFolderOp::Builder> builder = std::make_shared<ImageFolderOp::Builder>();
+  (void)builder->SetImageFolderDir(dataset_dir);
+
+  // Check for any of the optional arguments is set.
+  if (num_samples != 0) {
+    (void)builder->SetNumSamples(num_samples);
+  }
+
+  if (num_parallel_workers != 0) {
+    (void)builder->SetNumWorkers(num_parallel_workers);
+  }
+
+  if (decode != false) {
+    (void)builder->SetDecode(decode);
+  }
+
+  if (!class_indexing.empty()) {
+    (void)builder->SetClassIndex(class_indexing);
+  }
+
+  if (!extensions.empty()) {
+    (void)builder->SetExtensions(extensions);
+  }
+
+  (void)builder->SetSampler(SelectSampler(num_samples, sampler, shuffle, num_shards, shard_id));
+
+  std::shared_ptr<ImageFolderOp> op;
+  Status rc = builder->Build(&op);
+  if (rc.IsError()) {
+    MS_LOG(ERROR) << "Failed to construct ImageFolderDataset.";
+    return nullptr;
+  }
+
+  // Add myself to the list of Dataset.
+  std::shared_ptr<Dataset> dataset = std::make_shared<Dataset>();
+  dataset->AddNode(op);
+
+  return dataset;
+}
 
 // Function to create a MnistDataset.
 std::shared_ptr<Dataset> Dataset::MnistDataset(std::string dataset_dir,
