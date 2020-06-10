@@ -93,7 +93,7 @@ void RemoveControlDependOut(const FuncGraphPtr &fg, AnfNodePtrList *outputs, con
   }
 
   if (vir_outputs.size() != outputs->size()) {
-    MS_LOG(EXCEPTION) << "the size of virtual output of the fg is not the same with the real output";
+    MS_LOG(EXCEPTION) << "The size of virtual output of the fg is not the same with the real output";
   }
   bool has_erase_outs = false;
   size_t index = -1;

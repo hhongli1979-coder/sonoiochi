@@ -182,10 +182,9 @@ const AnfNodePtr EliminateRedundantOp::Process(const FuncGraphPtr &func_graph, c
       }
     }
     return node;
-  } else {
-    // do eliminate for single op.
-    return DoEliminate(func_graph, cnode);
   }
+  // do eliminate for single op.
+  return DoEliminate(func_graph, cnode);
 }
 }  // namespace opt
 }  // namespace mindspore

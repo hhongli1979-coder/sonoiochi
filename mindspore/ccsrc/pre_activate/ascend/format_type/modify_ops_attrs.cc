@@ -70,9 +70,8 @@ AnfNodePtr ModifyAttrs(const CNodePtr &cnode) {
     // kPrimReduceMax
     // kPrimReduceMin
     return ModifyReduceOpsAttrs(cnode);
-  } else {
-    return nullptr;
   }
+  return nullptr;
 }
 }  // namespace
 
@@ -81,7 +80,7 @@ const AnfNodePtr ModifyOpAttrs::Process(const FuncGraphPtr &func_graph, const An
   if (node == nullptr || !node->isa<CNode>() || !AnfAlgo::IsCompositeKernel(node)) {
     return nullptr;
   }
-  MS_LOG(DEBUG) << "====process op: " << AnfAlgo::GetCNodeName(node);
+  MS_LOG(DEBUG) << "====Process op: " << AnfAlgo::GetCNodeName(node);
   auto fg = AnfAlgo::GetCNodeFuncGraphPtr(node);
   MS_EXCEPTION_IF_NULL(fg);
   auto manager = fg->manager();

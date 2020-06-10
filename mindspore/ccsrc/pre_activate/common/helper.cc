@@ -104,9 +104,8 @@ bool UnVisited(const BaseRef &n) {
       auto func_graph = GetValueNode<FuncGraphPtr>(in);
       MS_EXCEPTION_IF_NULL(func_graph);
       return !func_graph->has_flag(kAttrVisited);
-    } else {
-      return false;
     }
+    return false;
   }
   return false;
 }
