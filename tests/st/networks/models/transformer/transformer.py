@@ -19,7 +19,6 @@ import argparse
 import os
 import numpy as np
 import mindspore.common.dtype as mstype
-from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
 from mindspore.nn.optim import Adam
 from mindspore.train.model import Model
@@ -167,23 +166,6 @@ def test_transformer_percision():
 
     netwithloss = TransformerNetworkWithLoss(config, True)
 
-    parameter_dict = {}
-    params = netwithloss.trainable_params()
-    for param in params:
-        name = param.name
-        value = param.default_input
-        if isinstance(value, Tensor):
-            if name.endswith(".gamma"):
-                parameter_dict[name] = Parameter(one_weight(value.asnumpy().shape), name=name)
-            elif name.endswith(".beta") or name.endswith(".bias"):
-                parameter_dict[name] = Parameter(zero_weight(value.asnumpy().shape), name=name)
-            elif "embedding" in name:
-                parameter_dict[name] = Parameter(normal_weight(value.asnumpy().shape,
-                                                               config.hidden_size), name=name)
-            else:
-                parameter_dict[name] = Parameter(weight_variable(value.asnumpy().shape), name=name)
-    load_param_into_net(netwithloss, parameter_dict)
-
     lr = Tensor(create_dynamic_lr(schedule="constant*rsqrt_hidden*linear_warmup*rsqrt_decay",
                                   training_steps=dataset.get_dataset_size()*epoch_size,
                                   learning_rate=cfg.lr_schedule.learning_rate,
@@ -240,23 +222,6 @@ def test_transformer_performance():
 
     netwithloss = TransformerNetworkWithLoss(config, True)
 
-
-    parameter_dict = {}
-    params = netwithloss.trainable_params()
-    for param in params:
-        name = param.name
-        value = param.default_input
-        if isinstance(value, Tensor):
-            if name.endswith(".gamma"):
-                parameter_dict[name] = Parameter(one_weight(value.asnumpy().shape), name=name)
-            elif name.endswith(".beta") or name.endswith(".bias"):
-                parameter_dict[name] = Parameter(zero_weight(value.asnumpy().shape), name=name)
-            elif "embedding" in name:
-                parameter_dict[name] = Parameter(normal_weight(value.asnumpy().shape,
-                                                               config.hidden_size), name=name)
-            else:
-                parameter_dict[name] = Parameter(weight_variable(value.asnumpy().shape), name=name)
-    load_param_into_net(netwithloss, parameter_dict)
 
     lr = Tensor(create_dynamic_lr(schedule="constant*rsqrt_hidden*linear_warmup*rsqrt_decay",
                                   training_steps=dataset.get_dataset_size()*epoch_size,
