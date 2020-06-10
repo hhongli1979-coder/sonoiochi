@@ -30,14 +30,14 @@ from mindspore.train.serialization import load_checkpoint, load_param_into_net
 import mindspore.communication.management as D
 from mindspore.train.parallel_utils import ParallelMode
 from mindspore import context
-
+from .transformer_model import TransformerConfig
 from src.transformer_for_train import TransformerTrainOneStepCell, TransformerNetworkWithLoss, \
                                       TransformerTrainOneStepWithLossScaleCell
 from src.config import cfg
 from src.dataset import create_transformer_dataset
 from src.weight_init import weight_variable,  normal_weight
 from src.lr_schedule import create_dynamic_lr
-DATA_DIR=“”
+DATA_DIR=""
 
 def get_config(version='base', batch_size=1):
     """get config"""
@@ -67,7 +67,7 @@ def get_config(version='base', batch_size=1):
             hidden_size=512,
             num_hidden_layers=6,
             num_attention_heads=8,
-            intermediate_size=2048,c
+            intermediate_size=2048,
             hidden_act="relu",
             hidden_dropout_prob=0.0,
             attention_probs_dropout_prob=0.0,
@@ -179,8 +179,6 @@ def test_transformer_percision():
     """
     Transformer training.
     """
-    parser = argparse_init()
-    args, _ = parser.parse_known_args()
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     context.set_context(reserve_class_name_in_scope=False, enable_auto_mixed_precision=False)
     version = os.getenv('VERSION', 'large')
@@ -254,8 +252,6 @@ def test_transformer_performance():
     """
     Transformer training.
     """
-    parser = argparse_init()
-    args, _ = parser.parse_known_args()
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     context.set_context(reserve_class_name_in_scope=False, enable_auto_mixed_precision=False)
     version = os.getenv('VERSION', 'large')
