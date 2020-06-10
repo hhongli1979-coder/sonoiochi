@@ -35,8 +35,8 @@ from src.transformer_for_train import TransformerTrainOneStepCell, TransformerNe
                                       TransformerTrainOneStepWithLossScaleCell
 from src.config import cfg
 from src.dataset import create_transformer_dataset
-from src.weight_init import weight_variable,  normal_weight
 from src.lr_schedule import create_dynamic_lr
+
 DATA_DIR="/home/workspace/mindspore_dataset/transformer/test-mindrecord"
 
 def get_config(version='base', batch_size=1):
@@ -120,31 +120,6 @@ class LossCallBack(Callback):
                                                                            str(cb_params.net_outputs)))
             f.write('\n')
 
-def _average_units(shape):
-    """
-    Average shape dim.
-    """
-    if not shape:
-        return 1.
-    if len(shape) == 1:
-        return float(shape[0])
-    if len(shape) == 2:
-        return float(shape[0] + shape[1]) / 2.
-    raise RuntimeError("not support shape.")
-
-def weight_variable(shape):
-    np.random.seed(1)
-    scale_shape = shape
-    avg_units = _average_units(scale_shape)
-    scale = 1.0 / max(1., avg_units)
-    limit = math.sqrt(3.0 * scale)
-    values = np.random.uniform(-limit, limit, shape).astype(np.float32)
-    return Tensor(values)
-
-def normal_weight(shape, num_units):
-    np.random.seed(1)
-    norm = np.random.normal(0.0, num_units**-0.5, shape).astype(np.float32)
-    return Tensor(norm)
 
 class ModelCallback(Callback):
     def __init__(self):
@@ -331,6 +306,7 @@ def test_transformer_performance():
     assert per_step_mseconds <= expect_per_step_mseconds + 1
 
 if __name__ == '__main__':
+    np.random.seed(1)
     test_transformer_percision()
     test_transformer_performance()
 
