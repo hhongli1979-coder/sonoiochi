@@ -40,7 +40,8 @@ def get_akg_env():
     ENV_PYTHONPATH = os.environ.get("PYTHONPATH")
     if ENV_PYTHONPATH is None:
         raise ValueError("Environment variable PYTHONPATH is not set")
-    WHOLE_PYTHONPATH = (ENV_PYTHONPATH + "/akg") + ":" + ENV_PYTHONPATH
+    AKG_PATH=os.path.join(os.path.split(os.path.realpath(__file__))[0], "..", "..", "..", "akg")
+    WHOLE_PYTHONPATH = AKG_PATH + ":" + ENV_PYTHONPATH
     WHOLE_PATH = os.environ.get("PATH")
     RUNTIME_MODE = os.getenv("RUNTIME_MODE", 'air_cloud')
     MS_AKG_DUMP_IR = os.getenv("MS_AKG_DUMP_IR", 'off')
