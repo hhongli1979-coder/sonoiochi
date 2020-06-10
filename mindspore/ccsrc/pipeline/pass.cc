@@ -238,8 +238,8 @@ void InitOpt(const ResourcePtr &res) {
     auto context_ptr = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context_ptr);
     if (!(context_ptr->enable_mega())) {
-      g_pass_opts["opt_composite_a"]->disable_opt();
-      g_pass_opts["opt_composite_b"]->disable_opt();
+      g_pass_opts["opt_composite_a"]->set_enable(false);
+      g_pass_opts["opt_composite_b"]->set_enable(false);
     }
   }
 }

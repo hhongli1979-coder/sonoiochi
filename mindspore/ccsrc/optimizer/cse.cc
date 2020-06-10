@@ -83,8 +83,10 @@ bool CSE::BuildOrderGroupAndDoReplace(const FuncGraphManagerPtr manager) const {
         groups[h].push_back(node);
       }
     }
+
     changed = DoReplace(manager, order_group, &groups) || changed;
   }
+
   return changed;
 }
 

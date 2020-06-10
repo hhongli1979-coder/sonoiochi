@@ -1451,7 +1451,7 @@ bool ParseAst::UpdateFuncGraphFlags(const FuncGraphPtr &func_graph) {
       MS_LOG(DEBUG) << "Flag name: " << name << ". Value: " << value;
       func_graph->set_attr(name, MakeValue(value));
     } else {
-      MS_LOG(ERROR) << "Type error in flags dict convert";
+      MS_LOG(ERROR) << "Type error in flags/attrs dict convert";
       return false;
     }
   }

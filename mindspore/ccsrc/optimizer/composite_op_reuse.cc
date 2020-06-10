@@ -70,24 +70,24 @@ bool CompositeReuse::DoReplace(const FuncGraphManagerPtr manager) {
           }
 
           // Compare const tensor
-          bool hasSame = true;
+          bool has_same = true;
           for (size_t i = 0; i < fg_topos.size(); ++i) {
             if (IsValueNode<tensor::Tensor>(fg_topos[i])) {
               if (!IsValueNode<tensor::Tensor>(cfg_topos[i])) {
-                hasSame = false;
+                has_same = false;
                 break;
               }
 
               auto tensor1 = GetValueNode<tensor::TensorPtr>(fg_topos[i]);
               auto tensor2 = GetValueNode<tensor::TensorPtr>(cfg_topos[i]);
               if (!tensor1->ValueEqual(*tensor2)) {
-                hasSame = false;
+                has_same = false;
                 break;
               }
             }
           }
 
-          if (!hasSame) {
+          if (!has_same) {
             continue;
           }
 
@@ -99,11 +99,11 @@ bool CompositeReuse::DoReplace(const FuncGraphManagerPtr manager) {
           // Compare input
           for (size_t i = 0; i < fg_input.size(); ++i) {
             if (!CompareNode(fg_input[i], cfg_input[i])) {
-              hasSame = false;
+              has_same = false;
               break;
             }
           }
-          if (!hasSame) {
+          if (!has_same) {
             continue;
           }
 
@@ -117,7 +117,7 @@ bool CompositeReuse::DoReplace(const FuncGraphManagerPtr manager) {
           break;
         }
 
-        if (new_fg) {
+        if (new_fg != nullptr) {
           // Replace current fg with existing fg
           auto users = fg->func_graph_cnodes_index();
           for (auto &iter : users) {
