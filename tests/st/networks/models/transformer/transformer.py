@@ -30,7 +30,7 @@ from mindspore.train.serialization import load_checkpoint, load_param_into_net
 import mindspore.communication.management as D
 from mindspore.train.parallel_utils import ParallelMode
 from mindspore import context
-from .transformer_model import TransformerConfig
+from src.transformer_model import TransformerConfig
 from src.transformer_for_train import TransformerTrainOneStepCell, TransformerNetworkWithLoss, \
                                       TransformerTrainOneStepWithLossScaleCell
 from src.config import cfg
