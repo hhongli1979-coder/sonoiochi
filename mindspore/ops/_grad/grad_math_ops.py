@@ -17,7 +17,7 @@
 
 from functools import reduce
 import numpy as np
-from mindspore.ops.operations import rgrad_ops as RG
+from mindspore.ops import resolved_grad_ops as RG
 from .. import functional as F
 from .. import operations as P
 from ..operations import _grad_ops as G

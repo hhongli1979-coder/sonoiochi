@@ -33,7 +33,7 @@ from networks.resnet import resnet50
 import time
 from mindspore.train.callback import Callback
 import random
-from mindspore.ops.operations import rops as RO
+from mindspore.ops import resolved_ops as RO
 random.seed(1)
 np.random.seed(1)
 ds.config.set_seed(1)

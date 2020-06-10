@@ -76,8 +76,8 @@ sub perf {
     say $compile;
 }
 
-$rops = "../../../../mindspore/ops/operations/rops.py";
-$rgrad_ops = "../../../../mindspore/ops/operations/rgrad_ops.py";
+$rops = "../../../../mindspore/ops/resolved_ops.py";
+$rgrad_ops = "../../../../mindspore/ops/resolved_grad_ops.py";
 
 sub reinit {
     system("git checkout ${rops}");

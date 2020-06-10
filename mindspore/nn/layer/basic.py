@@ -27,7 +27,7 @@ from mindspore.common.parameter import Parameter
 from mindspore._extends import cell_attr_register
 from mindspore.common.api import ms_function
 from mindspore import context
-from mindspore.ops.operations import rops as RO
+from mindspore.ops import resolved_ops as RO
 from ..cell import Cell
 from .activation import get_activation
 from ..._checkparam import Validator as validator

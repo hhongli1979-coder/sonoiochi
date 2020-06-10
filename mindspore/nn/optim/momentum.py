@@ -14,7 +14,7 @@
 # ============================================================================
 """momentum"""
 from mindspore.ops import functional as F, composite as C
-from mindspore.ops.operations import rops as RO
+from mindspore.ops import resolved_ops as RO
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
 import mindspore.common.dtype as mstype

@@ -9,7 +9,7 @@ from mindspore.ops import composite as C
 from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer
 from mindspore._checkparam import Rel
-from mindspore.ops.operations import rops as RO
+from mindspore.ops import resolved_ops as RO
 
 class BatchNorm2d(Cell):
     """Batch normalization layer over a 4D input."""

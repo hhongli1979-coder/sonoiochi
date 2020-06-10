@@ -99,10 +99,11 @@ void UpdateKernelInfo(const std::vector<AnfNodePtr> &node_list) {
 
 bool CanConvertDefaultShapeToNZ(const std::vector<size_t> &shape) {
   for (size_t i = 1; i <= shape.size(); ++i) {
-    if (i <= 2) {
-      if (shape[shape.size() - i] != 1 && shape[shape.size() - i] % kCubeSize != 0) {
-        return false;
-      }
+    if (i > 2) {
+      break;
+    }
+    if (shape[shape.size() - i] != 1 && shape[shape.size() - i] % kCubeSize != 0) {
+      return false;
     }
   }
   return true;
@@ -228,9 +229,8 @@ void GetDefaultFormat(const CNodePtr &kernel_node, std::string *default_format, 
         return a.second + 1 > b.second;
       } else if (b.first == kOpFormat_DEFAULT) {
         return a.second > b.second + 1;
-      } else {
-        return a.second > b.second;
       }
+      return a.second > b.second;
     };
     std::sort(pairs.begin(), pairs.end(), cmp_func);
     *default_format = pairs.begin()->first;
@@ -404,10 +404,10 @@ void UpdateFormatsAndDtypes(const CNodePtr &kernel_node, const std::vector<AnfNo
     }
     need_update[i] = false;
 
-    MS_LOG(INFO) << "Update input format: " << i << " of: [" << kernel_node->DebugString()
-                 << "] to: " << (*graph_input_format)[i];
-    MS_LOG(INFO) << "Update input dtype: " << i << " of: [" << kernel_node->DebugString()
-                 << "] to: " << TypeIdLabel((*graph_input_type)[i]);
+    MS_LOG(DEBUG) << "Update input format: " << i << " of: [" << kernel_node->DebugString()
+                  << "] to: " << (*graph_input_format)[i];
+    MS_LOG(DEBUG) << "Update input dtype: " << i << " of: [" << kernel_node->DebugString()
+                  << "] to: " << TypeIdLabel((*graph_input_type)[i]);
     kernel::KernelBuildInfo::KernelBuildInfoBuilder builder;
     std::vector<std::string> outputs_format = {(*graph_input_format)[i]};
     std::vector<TypeId> outputs_device_type = {(*graph_input_type)[i]};

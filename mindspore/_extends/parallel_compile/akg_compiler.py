@@ -31,5 +31,4 @@ def run_compiler(op_json):
     if not res:
         raise ValueError("Compile error")
 
-if __name__ == "__main__":
-    run_compiler(sys.argv[1])
+run_compiler(sys.argv[1])

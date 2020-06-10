@@ -17,7 +17,7 @@ import numpy as np
 import mindspore.nn as nn
 from mindspore.ops import operations as P
 from mindspore.common.tensor import Tensor
-from mindspore.ops.operations import rops as RO
+from mindspore.ops import resolved_ops as RO
 
 
 def _weight_variable(shape, factor=0.01):

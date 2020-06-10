@@ -13,8 +13,8 @@
 # limitations under the License.
 # ============================================================================
 
-""" resolved ops """
-from mindspore.ops.operations.ops_resolver import ResolveOp
+""" resolve ops """
+from mindspore.ops.ops_resolver import ResolveOp
 
 ops_selector = ResolveOp.new_ops_selector("mindspore.ops.operations", "mindspore.nn.composite_ops")
 opt_selector = ResolveOp.new_ops_selector("mindspore.nn.optim", "mindspore.nn.composite_ops")

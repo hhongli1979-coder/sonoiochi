@@ -15,7 +15,7 @@
 
 """Define the grad rules of neural network related operations."""
 from mindspore.common import dtype as mstype
-from mindspore.ops.operations import rgrad_ops as RG
+from mindspore.ops import resolved_grad_ops as RG
 from .. import functional as F
 from .. import operations as P
 from ..operations import _grad_ops as G

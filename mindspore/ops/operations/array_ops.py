@@ -1183,7 +1183,6 @@ class Tile(PrimitiveWithInfer):
     def __init__(self):
         """init Tile"""
         self.init_prim_io_names(inputs=['x', 'multiples'], outputs=['output'])
-        self.__setattr_flag__ = True
 
     def __infer__(self, x, multiples):
         multiples_v = multiples['value']
@@ -2334,8 +2333,7 @@ class SpaceToBatch(PrimitiveWithInfer):
         validator.check_integer('rank of input_x', len(x_shape), 4, Rel.EQ, self.name)
         out_shape = copy.deepcopy(x_shape)
         for i in range(2):
-            padded = out_shape[i+2] + self.paddings[i][0] + \
-                self.paddings[i][1]
+            padded = out_shape[i + 2] + self.paddings[i][0] + self.paddings[i][1]
             if padded % self.block_size != 0:
                 raise ValueError(f'For \'{self.name}\' padded[{i}] {padded} should be divisible by '
                                  f'block_size {self.block_size}')

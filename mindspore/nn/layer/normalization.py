@@ -26,7 +26,7 @@ from mindspore._extends import cell_attr_register
 from mindspore.communication.management import get_group_size, get_rank
 from mindspore.communication import management
 from mindspore._checkparam import check_int_positive
-from mindspore.ops.operations import rops as RO
+from mindspore.ops import resolved_ops as RO
 from ..cell import Cell
 
 
