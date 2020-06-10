@@ -198,11 +198,10 @@ std::string AnfRuntimeAlgorithm::GetCNodeName(const AnfNodePtr &node) {
     auto primitive = AnfAlgo::GetCNodePrimitive(node);
     if (primitive != nullptr) {
       return primitive->name();
-    } else {
-      auto func_graph = AnfAlgo::GetCNodeFuncGraphPtr(node);
-      MS_EXCEPTION_IF_NULL(func_graph);
-      return func_graph->ToString();
     }
+    auto func_graph = AnfAlgo::GetCNodeFuncGraphPtr(node);
+    MS_EXCEPTION_IF_NULL(func_graph);
+    return func_graph->ToString();
   }
   MS_LOG(EXCEPTION) << "Unknown anf node type " << node->DebugString();
 }
@@ -1085,9 +1084,8 @@ TypeId AnfRuntimeAlgorithm::GetPrevNodeOutputPrecision(const AnfNodePtr &node, s
   auto kernel_with_index = VisitKernel(input_node, 0);
   if (!kernel_with_index.first->isa<CNode>()) {
     return kTypeUnknown;
-  } else {
-    return GetCNodeOutputPrecision(kernel_with_index.first, kernel_with_index.second);
-  }
+  } 
+  return GetCNodeOutputPrecision(kernel_with_index.first, kernel_with_index.second);
 }
 }  // namespace session
 }  // namespace mindspore
