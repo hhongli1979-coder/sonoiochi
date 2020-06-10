@@ -119,11 +119,6 @@ class DataSchema {
   // Destructor
   ~DataSchema();
 
-  // Populates the schema with a dataset type from a json file.  It does not populate any of the
-  // column info. To populate everything, use loadSchema() afterwards.
-  // @param schema_file_path - Absolute path to the schema file to use for getting dataset type info.
-  Status LoadDatasetType(const std::string &schema_file_path);
-
   // Parses a schema json file and populates the columns and meta info.
   // @param schema_file_path - the schema file that has the column's info to load
   // @param columns_to_load - list of strings for columns to load. if empty, assumes all columns.
@@ -155,14 +150,6 @@ class DataSchema {
   // @return Status - The error code return
   Status AddColumn(const ColDescriptor &cd);
 
-  // Setter
-  // @param in_type - The Dataset type to set into the schema
-  void set_dataset_type(DatasetType in_type) { dataset_type_ = in_type; }
-
-  // getter
-  // @return The dataset type of the schema
-  DatasetType dataset_type() const { return dataset_type_; }
-
   // getter
   // @return The reference to a ColDescriptor to get (const version)
   const ColDescriptor &column(int32_t idx) const;
@@ -174,10 +161,6 @@ class DataSchema {
   bool Empty() const { return NumColumns() == 0; }
 
   std::string dir_structure() const { return dir_structure_; }
-
-  std::string dataset_type_str() const { return dataset_type_str_; }
-
-  int64_t num_rows() const { return num_rows_; }
 
   static const char DEFAULT_DATA_SCHEMA_FILENAME[];
 
@@ -214,13 +197,9 @@ class DataSchema {
   // @return Status - The error code return
   Status PreLoadExceptionCheck(const nlohmann::json &js);
 
-  DatasetType GetDatasetTYpeFromString(const std::string &type) const;
 
   std::vector<ColDescriptor> col_descs_;  // Vector of column descriptors
-  std::string dataset_type_str_;          // A string that represents the type of dataset
-  DatasetType dataset_type_;              // The numeric form of the dataset type from enum
   std::string dir_structure_;             // Implicit or flatten
-  int64_t num_rows_;
 };
 }  // namespace dataset
 }  // namespace mindspore
