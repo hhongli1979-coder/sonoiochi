@@ -292,6 +292,7 @@ void AnalysisEngine::Clear() {
   cache_.Clear();
   anfnode_config_map_.clear();
   eval_trace_.clear();
+  single_eval_trace_.clear();
   constructors_.clear();
 }
 
@@ -471,13 +472,13 @@ EvalResultPtr AnalysisEngine::ExecuteEvaluators(const std::vector<EvaluatorPtr> 
                          });
     auto current_inf = std::make_pair(eval, args_spec_list);
     MS_LOG(DEBUG) << "Check Evaluator " << eval->ToString();
-    auto it = std::find(eval_trace_.rbegin(), eval_trace_.rend(), current_inf);
-    if (it != eval_trace_.rend()) {
+    auto it = std::find(single_eval_trace_.rbegin(), single_eval_trace_.rend(), current_inf);
+    if (it != single_eval_trace_.rend()) {
       MS_LOG(EXCEPTION) << "There is an endless loop for evaluator.";
     }
-    eval_trace_.push_back(current_inf);
+    single_eval_trace_.push_back(current_inf);
     auto ret = eval->Run(shared_from_this(), args_conf_list, out_conf);
-    eval_trace_.pop_back();
+    single_eval_trace_.pop_back();
     return ret;
   }
   return ExecuteMultipleEvaluators(evaluators, out_conf, args_conf_list);
