@@ -183,8 +183,9 @@ def test_transformer_percision():
                                                             scale_update_cell=update_cell)
 
     netwithgrads.set_train(True)
+    time_monitor_callback = TimeMonitor(dataset.get_dataset_size())
     model = Model(netwithgrads)
-    model.train(repeat_count, dataset, callbacks=callback, dataset_sink_mode=False)
+    model.train(repeat_count, dataset, callbacks=[time_monitor_callback, callback], dataset_sink_mode=False)
 
     # assertion occurs while the loss value, overflow state or loss_scale value is wrong
     loss_value = np.array(callback.loss_list)
@@ -205,67 +206,12 @@ def test_transformer_percision():
     print("loss scale: {}".format(loss_scale))
     assert np.allclose(loss_scale, expect_loss_scale, 0, 0)
 
-def test_transformer_performance():
-    """
-    Transformer training.
-    """
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
-    context.set_context(reserve_class_name_in_scope=False, enable_auto_mixed_precision=False)
-    version = os.getenv('VERSION', 'large')
-    batch_size = 96
-    epoch_size=3
-    config = get_config(version=version, batch_size=batch_size)
-    dataset, repeat_count = create_transformer_dataset(epoch_count=epoch_size, 
-                                                       do_shuffle="false",
-                                                       enable_data_sink="true",
-                                                       dataset_path=DATA_DIR)
-
-    netwithloss = TransformerNetworkWithLoss(config, True)
-
-
-    lr = Tensor(create_dynamic_lr(schedule="constant*rsqrt_hidden*linear_warmup*rsqrt_decay",
-                                  training_steps=dataset.get_dataset_size()*epoch_size,
-                                  learning_rate=cfg.lr_schedule.learning_rate,
-                                  warmup_steps=cfg.lr_schedule.warmup_steps,
-                                  hidden_size=config.hidden_size), mstype.float32)
-    optimizer = Adam(netwithloss.trainable_params(), lr)
-
-    callback = ModelCallback()
-
-    scale_manager = DynamicLossScaleManager(init_loss_scale=cfg.init_loss_scale_value,
-                                            scale_factor=cfg.scale_factor,
-                                            scale_window=cfg.scale_window)
-    update_cell = scale_manager.get_update_cell()
-    netwithgrads = TransformerTrainOneStepWithLossScaleCell(netwithloss, optimizer=optimizer,
-                                                            scale_update_cell=update_cell)
-
-    netwithgrads.set_train(True)
-    model = Model(netwithgrads)
-    time_monitor_callback = TimeMonitor(dataset.get_dataset_size())
-    model.train(repeat_count, dataset, callbacks=[time_monitor_callback , callback], dataset_sink_mode=True)
-
-    # assertion occurs while the loss value, overflow state or loss_scale value is wrong
-    loss_value = np.array(callback.loss_list)
-    expect_loss_value = [10.601549, 10.311262, 9.935511]
-    print("loss value: {}".format(loss_value))
-#    assert np.allclose(loss_value, expect_loss_value, 0, 0.0005)
-
-    overflow = np.array(callback.overflow_list)
-    expect_overflow = [False, False, False]
-    print("overflow: {}".format(overflow))
-    assert (overflow == expect_overflow).all()
-
-    loss_scale = np.array(callback.lossscale_list)
-    expect_loss_scale = [1024.0, 1024.0, 1024.0]
-    print("loss scale: {}".format(loss_scale))
-    assert np.allclose(loss_scale, expect_loss_scale, 0, 0)
-
-    epoch_mseconds = np.array(time_monitor_callback.epoch_mseconds_list)[2]
+    epoch_mseconds = np.array(time_monitor_callback.epoch_mseconds_list)[0]
     expect_epoch_mseconds = 3267
     print("epoch mseconds: {}".format(epoch_mseconds))
     assert epoch_mseconds <= expect_epoch_mseconds + 5
 
-    per_step_mseconds = np.array(time_monitor_callback.per_step_mseconds_list)[2]
+    per_step_mseconds = np.array(time_monitor_callback.per_step_mseconds_list)[0]
     expect_per_step_mseconds = 327
     print("per step mseconds: {}".format(per_step_mseconds))
     assert per_step_mseconds <= expect_per_step_mseconds + 1
@@ -273,5 +219,3 @@ def test_transformer_performance():
 if __name__ == '__main__':
     np.random.seed(1)
     test_transformer_percision()
-    test_transformer_performance()
-
