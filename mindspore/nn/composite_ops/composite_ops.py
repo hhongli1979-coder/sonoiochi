@@ -14,17 +14,8 @@
 # ============================================================================
 """composite ops"""
 import mindspore.common.dtype as DT
-import mindspore.context as context
 from mindspore.ops import operations as P
-from mindspore.ops import functional as F
-from mindspore.common.parameter import Parameter
-from mindspore.common.tensor import Tensor
 from mindspore.ops.primitive import constexpr
-from mindspore._extends import cell_attr_register
-from mindspore.common.initializer import initializer
-from mindspore.communication.management import get_group_size, get_rank
-from mindspore.communication import management
-from mindspore._checkparam import check_int_positive
 from mindspore.ops.operations import _grad_ops as G
 from ..cell import Cell, Composite
 from ..._checkparam import ParamValidator as validator
