@@ -192,10 +192,10 @@ class UnusedParasEliminater : public AnfVisitor {
       if (iter != node_users.end() && !iter->second.empty()) {
         keep_parameters.push_back(true);
         new_xs.push_back(inputs[i + 1]);
-      } else {
-        keep_parameters.push_back(false);
-        has_unused_para = true;
+        continue;
       }
+      keep_parameters.push_back(false);
+      has_unused_para = true;
     }
 
     if (!has_unused_para) {

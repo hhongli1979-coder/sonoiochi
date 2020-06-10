@@ -159,10 +159,8 @@ const AnfNodePtr InsertCast::Process(const FuncGraphPtr &func_graph, const AnfNo
         } else if (t_fix_output_type == t_output_type && t_output_type == graph_output_type) {
           need_insert_cast[iter->second] = false;
         }
-        t_new_node_1 = InsertCastForOutput(sub_graph, t_new_node, need_insert_cast);
-      } else {
-        t_new_node_1 = InsertCastForOutput(sub_graph, t_new_node, need_insert_cast);
       }
+      t_new_node_1 = InsertCastForOutput(sub_graph, t_new_node, need_insert_cast);
 
       if (t_new_node_1 != nullptr && t_new_node_1 != t) {
         (void)mng->Replace(t, t_new_node_1);
@@ -177,16 +175,15 @@ const AnfNodePtr InsertCast::Process(const FuncGraphPtr &func_graph, const AnfNo
     auto new_node = InsertCastForInput(func_graph, cnode);
     // process output
     return InsertCastForOutput(func_graph, new_node, std::vector<bool>(AnfAlgo::GetOutputTensorNum(new_node), true));
-  } else {
-    // insert cast for single op.
-    AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), node);
-    // process input
-    CNodePtr cnode = node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode);
-    auto new_node = InsertCastForInput(func_graph, cnode);
-    // process output
-    return InsertCastForOutput(func_graph, new_node, std::vector<bool>(AnfAlgo::GetOutputTensorNum(new_node), true));
   }
+  // insert cast for single op.
+  AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), node);
+  // process input
+  CNodePtr cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto new_node = InsertCastForInput(func_graph, cnode);
+  // process output
+  return InsertCastForOutput(func_graph, new_node, std::vector<bool>(AnfAlgo::GetOutputTensorNum(new_node), true));
 }
 }  // namespace opt
 }  // namespace mindspore
