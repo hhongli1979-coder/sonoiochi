@@ -13,11 +13,11 @@
 # limitations under the License.
 # ============================================================================
 """ test_net_infer """
+import pytest
 import numpy as np
 
 import mindspore.nn as nn
-from mindspore import Tensor
-
+from mindspore import Tensor, context
 
 class Net(nn.Cell):
     """ Net definition """
@@ -42,3 +42,42 @@ def test_net_infer():
     """ test_net_infer """
     Tensor(np.random.randint(0, 255, [1, 3, 224, 224]))
     Net()
+
+context.set_context(mode=context.GRAPH_MODE)
+def test_while_endless():
+    """ test_while_endless """
+    class Net1(nn.Cell):
+        def __init__(self, loop_counter):
+            super().__init__()
+            self.loop_counter = loop_counter
+
+        def construct(self, x):
+            num = self.loop_counter
+            while num > 0:
+                if num == 2:
+                    continue
+            x = x * x
+            return x
+
+    net = Net1(2)
+    with pytest.raises(RuntimeError):
+        net(5)
+
+def test_while_normal():
+    """ test_while_normal """
+    class Net1(nn.Cell):
+        def __init__(self, loop_counter):
+            super().__init__()
+            self.loop_counter = loop_counter
+
+        def construct(self, x):
+            num = self.loop_counter
+            while num > 0:
+                if num == 2:
+                    num = num - 1
+                    continue
+                num = num - 1
+            return x
+
+    net = Net1(2)
+    assert net(5) == 5

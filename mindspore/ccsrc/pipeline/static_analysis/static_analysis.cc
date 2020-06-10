@@ -463,7 +463,22 @@ EvalResultPtr AnalysisEngine::ExecuteEvaluators(const std::vector<EvaluatorPtr> 
   if (evaluators.size() == 1) {
     EvaluatorPtr eval = evaluators[0];
     MS_EXCEPTION_IF_NULL(eval);
-    return eval->Run(shared_from_this(), args_conf_list, out_conf);
+    AbstractBasePtrList args_spec_list;
+    (void)std::transform(args_conf_list.begin(), args_conf_list.end(), std::back_inserter(args_spec_list),
+                         [](const ConfigPtr &conf) -> AbstractBasePtr {
+                           MS_EXCEPTION_IF_NULL(conf);
+                           return conf->GetEvaluatedValue()->abstract();
+                         });
+    auto current_inf = std::make_pair(eval, args_spec_list);
+    MS_LOG(DEBUG) << "Check Evaluator " << eval->ToString();
+    auto it = std::find(eval_trace_.rbegin(), eval_trace_.rend(), current_inf);
+    if (it != eval_trace_.rend()) {
+      MS_LOG(EXCEPTION) << "There is an endless loop for evaluator.";
+    }
+    eval_trace_.push_back(current_inf);
+    auto ret = eval->Run(shared_from_this(), args_conf_list, out_conf);
+    eval_trace_.pop_back();
+    return ret;
   }
   return ExecuteMultipleEvaluators(evaluators, out_conf, args_conf_list);
 }
