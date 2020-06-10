@@ -210,7 +210,7 @@ def test_transformer_percision():
     load_param_into_net(netwithloss, parameter_dict)
 
     lr = Tensor(create_dynamic_lr(schedule="constant*rsqrt_hidden*linear_warmup*rsqrt_decay",
-                                  training_steps=dataset.get_dataset_size()*args.epoch_size,
+                                  training_steps=dataset.get_dataset_size()*epoch_size,
                                   learning_rate=cfg.lr_schedule.learning_rate,
                                   warmup_steps=cfg.lr_schedule.warmup_steps,
                                   hidden_size=config.hidden_size), mstype.float32)
@@ -284,7 +284,7 @@ def test_transformer_performance():
     load_param_into_net(netwithloss, parameter_dict)
 
     lr = Tensor(create_dynamic_lr(schedule="constant*rsqrt_hidden*linear_warmup*rsqrt_decay",
-                                  training_steps=dataset.get_dataset_size()*args.epoch_size,
+                                  training_steps=dataset.get_dataset_size()*epoch_size,
                                   learning_rate=cfg.lr_schedule.learning_rate,
                                   warmup_steps=cfg.lr_schedule.warmup_steps,
                                   hidden_size=config.hidden_size), mstype.float32)
