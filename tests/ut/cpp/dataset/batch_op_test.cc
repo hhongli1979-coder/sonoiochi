@@ -22,7 +22,7 @@
 #include "gtest/gtest.h"
 #include "dataset/core/global_context.h"
 #include "dataset/util/de_error.h"
-#include "ccsrc/utils/log_adapter.h"
+#include "utils/log_adapter.h"
 #include "securec.h"
 #include "dataset/util/status.h"
 #include "dataset/engine/datasetops/batch_op.h"

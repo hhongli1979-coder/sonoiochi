@@ -15,7 +15,7 @@
  */
 #include <iostream>
 #include "gtest/gtest.h"
-#include "ccsrc/utils/log_adapter.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
   extern void InitSubModulesLogLevel();

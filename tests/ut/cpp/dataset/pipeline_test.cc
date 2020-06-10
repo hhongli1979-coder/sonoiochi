@@ -19,7 +19,7 @@
 #include <vector>
 #include <string>
 
-#include "ccsrc/utils/log_adapter.h"
+#include "utils/log_adapter.h"
 #include "common/utils.h"
 #include "common/common.h"
 #include "gtest/gtest.h"

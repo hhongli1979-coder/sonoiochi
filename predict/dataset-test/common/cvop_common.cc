@@ -21,7 +21,7 @@
 #include "dataset/core/constants.h"
 #include "common/utils.h"
 #include "dataset/core/cv_tensor.h"
-#include "ccsrc/utils/log_adapter.h"
+#include "utils/log_adapter.h"
 #include <fstream>
 #include <opencv2/opencv.hpp>
 

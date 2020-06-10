@@ -38,7 +38,7 @@
 #include "dataset/util/path.h"
 #include "dataset/util/status.h"
 #include "gtest/gtest.h"
-#include "ccsrc/utils/log_adapter.h"
+#include "utils/log_adapter.h"
 #include "securec.h"
 
 // namespace common = mindspore::common;
