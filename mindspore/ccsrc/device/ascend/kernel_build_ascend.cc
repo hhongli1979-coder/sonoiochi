@@ -93,7 +93,7 @@ static bool KernelBuildParallelCompile(const mindspore::session::KernelGraph *ke
     }
   }
   bool tbe_ret = kernel::TbeOpParallelBuild(tbe_nodes);
-  bool akg_ret = kernel::AkgCceKernelParallelBuild(akg_nodes);
+  bool akg_ret = kernel::AkgAscendKernelParallelBuild(akg_nodes);
   auto bin_map = kernel::tbe::KernelMeta::GetInstance();
   (void)bin_map->ReadIndex(kernel::kCceKernelMeta);
   for (const auto &anf_node : other_nodes) {

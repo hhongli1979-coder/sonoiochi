@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_AKG_CCE_AKGCCEKERNELBUILD_H_
-#define MINDSPORE_CCSRC_KERNEL_AKG_CCE_AKGCCEKERNELBUILD_H_
+#ifndef MINDSPORE_CCSRC_KERNEL_AKG_ASCEND_AKG_ASCEND_KERNEL_BUILD_H_
+#define MINDSPORE_CCSRC_KERNEL_AKG_ASCEND_AKG_ASCEND_KERNEL_BUILD_H_
 
 #include <string>
 #include <memory>
@@ -26,10 +26,10 @@
 
 namespace mindspore {
 namespace kernel {
-class AkgCceKernelBuilder : public AkgKernelBuild {
+class AkgAscendKernelBuilder : public AkgKernelBuild {
  public:
-  AkgCceKernelBuilder() = default;
-  ~AkgCceKernelBuilder() = default;
+  AkgAscendKernelBuilder() = default;
+  ~AkgAscendKernelBuilder() = default;
 
   bool CollectJson(const AnfNodePtr &anf_node);
   bool CollectFusedJson(const std::vector<AnfNodePtr> &anf_nodes, const std::vector<AnfNodePtr> &input_list,
@@ -45,8 +45,8 @@ class AkgCceKernelBuilder : public AkgKernelBuild {
   std::vector<size_t> output_size_list_;
 };
 
-bool AkgCceKernelParallelBuild(const std::vector<AnfNodePtr> &anf_nodes);
+bool AkgAscendKernelParallelBuild(const std::vector<AnfNodePtr> &anf_nodes);
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_KERNEL_AKG_CCE_AKGCCEKERNELBUILD_H_
+#endif  // MINDSPORE_CCSRC_KERNEL_AKG_ASCEND_AKG_ASCEND_KERNEL_BUILD_H_

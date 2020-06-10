@@ -24,6 +24,7 @@
 #include <utility>
 #include <vector>
 #include <Python.h>
+#include "ir/dtype.h"
 #include "ir/func_graph.h"
 #include "kernel/kernel.h"
 #include "kernel/common_utils.h"
@@ -48,7 +49,7 @@ constexpr auto kTensorName = "tensor_name";
 constexpr auto kCompileAkgKernelParallelFunc = "compile_akg_kernel_parallel";
 constexpr auto kMultiProcModule = "mindspore._extends.parallel_compile.multi_compiler";
 
-bool AkgCceKernelBuilder::CollectJson(const AnfNodePtr &anf_node) {
+bool AkgAscendKernelBuilder::CollectJson(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
   std::string op_name = AnfAlgo::GetCNodeName(anf_node);
   MS_LOG(INFO) << "AKG start compile, op[" << op_name << "], device[" << AkgKernelBuild::GetProcessor(anf_node) << "]";
@@ -72,7 +73,7 @@ bool AkgCceKernelBuilder::CollectJson(const AnfNodePtr &anf_node) {
   return true;
 }
 
-bool AkgCceKernelBuilder::CollectFusedJson(const std::vector<AnfNodePtr> &anf_nodes,
+bool AkgAscendKernelBuilder::CollectFusedJson(const std::vector<AnfNodePtr> &anf_nodes,
                                            const std::vector<AnfNodePtr> &input_list,
                                            const std::vector<AnfNodePtr> &output_list) {
   if (anf_nodes.empty() || input_list.empty()) {
@@ -247,11 +248,11 @@ void GenParallelCompileFuncArgs(const std::vector<std::string> &kernel_jsons, Py
   (void)PyTuple_SetItem(*p_args, 2, arg3);
 }
 
-bool AkgOpParallelBuild(const std::vector<std::pair<AkgCceKernelBuilder, AnfNodePtr>> &build_args) {
+bool AkgOpParallelBuild(const std::vector<std::pair<AkgAscendKernelBuilder, AnfNodePtr>> &build_args) {
   // Remove cached nodes, gether unique nodes, and collect repeated nodes which need postprecess.
   std::vector<std::string> jsons;
   std::unordered_set<std::string> json_name_set;
-  std::vector<std::pair<AkgCceKernelBuilder, AnfNodePtr>> repeat_nodes;
+  std::vector<std::pair<AkgAscendKernelBuilder, AnfNodePtr>> repeat_nodes;
   for (const auto &[builder, anf_node] : build_args) {
     MS_EXCEPTION_IF_NULL(anf_node);
     auto json_name = builder.json_name();
@@ -345,11 +346,11 @@ bool AkgOpParallelBuild(const std::vector<std::pair<AkgCceKernelBuilder, AnfNode
   return true;
 }
 
-bool AkgCceKernelParallelBuild(const std::vector<AnfNodePtr> &anf_nodes) {
-  std::vector<std::pair<AkgCceKernelBuilder, AnfNodePtr>> json_and_node;
+bool AkgAscendKernelParallelBuild(const std::vector<AnfNodePtr> &anf_nodes) {
+  std::vector<std::pair<AkgAscendKernelBuilder, AnfNodePtr>> json_and_node;
   for (const auto &anf_node : anf_nodes) {
     MS_EXCEPTION_IF_NULL(anf_node);
-    AkgCceKernelBuilder akg_cce_kernel_builder;
+    AkgAscendKernelBuilder akg_cce_kernel_builder;
     KernelPackPtr kernel_pack = nullptr;
     auto cnode = anf_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
