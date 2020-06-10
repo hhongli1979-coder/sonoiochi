@@ -13,6 +13,6 @@
 [submodule "graphengine"]
 	path = graphengine
 	url = https://gitee.com/mindspore/graphengine.git
-[submodule "akg"]
+[submodule "akg_repo"]
 	path = akg
-	url = ./akg
+	url = https://gitee.com/mindspore/akg.git
