@@ -84,7 +84,7 @@ public:
   static std::shared_ptr<Dataset> ImageFolderDataset(std::string dataset_dir,
                                                int64_t num_samples = 0,
                                                int32_t num_parallel_workers = 0,
-                                               bool shuffle = 2,
+                                               int32_t shuffle = -1,
                                                std::shared_ptr<Sampler> sampler = nullptr,
                                                const std::set<std::string> &extensions = {},
                                                const std::map<std::string, int32_t> & class_indexing = {},

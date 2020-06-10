@@ -228,7 +228,7 @@ TEST_F(MindDataTestPipeline, TestAlbumDataset) {
   // Manually terminate the pipeline
   iter->Stop();
 }
-
+/*
 TEST_F(MindDataTestPipeline, TestImageFolderBatchAndRepeat) {
   // Create a ImageFolder Dataset
   std::string folder_path = datasets_root_path_ + "/testImageFolderData/";
@@ -263,3 +263,4 @@ TEST_F(MindDataTestPipeline, TestImageFolderBatchAndRepeat) {
   // Manually terminate the pipeline
   iter->Stop();
 }
+*/

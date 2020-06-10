@@ -161,15 +161,15 @@ class Sampler {
   // Create sampler based on user input.
   //@param num_samples (int): Number of samples.
   //@param input_sampler (Iterable / Sampler): Sampler from user.
-  //@param shuffle (bool): Shuffle.
+  //@param shuffle (int): Shuffle.
   //@param num_shards (int): Number of shard for sharding.
   //@param shard_id (int): Shard ID.
   //@return shared_ptr<Sampler>: selected sampler subclass
-  std::shared_ptr<Sampler> SelectSampler(int64_t num_samples = 0, 
+  std::shared_ptr<Sampler> SelectSampler(int64_t num_samples = -1,
                             std::shared_ptr<Sampler> input_sampler = nullptr, 
-                            bool shuffle = 2,
-                            int32_t num_shards = 0, 
-                            int32_t shard_id = 0);
+                            int32_t shuffle = -1,
+                            int32_t num_shards = -1,
+                            int32_t shard_id = -1);
 }  // namespace dataset
 }  // namespace mindspore
 

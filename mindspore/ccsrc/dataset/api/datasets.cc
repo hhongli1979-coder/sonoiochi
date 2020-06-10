@@ -115,7 +115,7 @@ std::shared_ptr<Iterator> Dataset::CreateIterator() {
 std::shared_ptr<Dataset> Dataset::ImageFolderDataset(std::string dataset_dir,
                                                int64_t num_samples,
                                                int32_t num_parallel_workers,
-                                               bool shuffle,
+                                               int32_t shuffle,
                                                std::shared_ptr<Sampler> sampler,
                                                const std::set<std::string> &extensions,
                                                const std::map<std::string, int32_t> & class_indexing,
