@@ -50,12 +50,13 @@ bool NodePass::Run(const FuncGraphPtr &func_graph) {
     } else if (new_node == nullptr) {
       new_node = node;
     }
-    // if (new_node && IsValueNode<FuncGraph>(new_node)) {
-    //   auto const_func_graph = GetValueNode<FuncGraphPtr>(new_node);
-    //   MS_EXCEPTION_IF_NULL(const_func_graph);
-    //   todo.push_back(const_func_graph->output());
-    // } else
-    if (new_node && new_node->isa<CNode>()) {
+    if (new_node && IsValueNode<FuncGraph>(new_node)) {
+      auto const_func_graph = GetValueNode<FuncGraphPtr>(new_node);
+      MS_EXCEPTION_IF_NULL(const_func_graph);
+      if (!const_func_graph->has_flag(FUNC_GRAPH_FLAG_COMPOSITE)) {
+        todo.push_back(const_func_graph->output());
+      }
+    } else if (new_node && new_node->isa<CNode>()) {
       if (AnfAlgo::IsCompositeKernel(new_node)) {
         todo.push_back(new_node);
       }

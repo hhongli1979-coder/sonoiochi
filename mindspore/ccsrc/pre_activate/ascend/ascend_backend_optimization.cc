@@ -162,11 +162,11 @@ void RunOpAscendDataLayout(const std::shared_ptr<session::KernelGraph> &kernel_g
   kernel_graph->SetExecOrderByDefault();
 }
 
-void AscendCommonProcess(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
+void AscendCompositeCommonProcess(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto optimizer = std::make_shared<GraphOptimizer>();
   MS_EXCEPTION_IF_NULL(optimizer);
-  auto common_process = std::make_shared<PassManager>("common_process");
+  auto common_process = std::make_shared<PassManager>("composite_common_process");
   MS_EXCEPTION_IF_NULL(common_process);
   common_process->AddPass(std::make_shared<ModifyOpAttrs>());
   common_process->AddPass(std::make_shared<RemoveNoUseReshapeOp>());
@@ -304,8 +304,6 @@ void AscendBackendOptimization(const std::shared_ptr<session::KernelGraph> &kern
       save_graphs_path + "/" + "hwopt_d_before" + "_graph_" + std::to_string(kernel_graph->graph_id()) + ".ir";
     DumpIR(file_path, kernel_graph);
   }
-  // common process
-  AscendCommonProcess(kernel_graph);
   // data layout optimization
   AscendDataLayout(kernel_graph);
   // mixed precision optimization

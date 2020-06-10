@@ -566,6 +566,7 @@ void AscendSession::InitRuntimeResource() {
 void AscendSession::HardwareOptimize(const std::shared_ptr<KernelGraph> &kernel_graph) const {
   MS_LOG(INFO) << "HardwareOptimize start!";
   opt::AscendBackendOptimization(kernel_graph);
+  opt::AscendCompositeCommonProcess(kernel_graph);
   opt::AscendBackendFuseBasicOpt(kernel_graph, false);
   opt::AscendBackendCompositeOpt(kernel_graph, false);
   opt::AscendBackendAddAtomicClean(kernel_graph);

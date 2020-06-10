@@ -115,6 +115,56 @@ AnfNodePtr InsertCastForOutput(const FuncGraphPtr &func_graph, const CNodePtr &c
   // Multiple output
   return InsertCastForMultipleOutput(func_graph, cnode, need_insert_cast);
 }
+
+AnfNodePtr ProcessCompositeOp(const AnfNodePtr &node) {
+  // insert cast for ops in composite.
+  auto sub_graph = AnfAlgo::GetCNodeFuncGraphPtr(node);
+  MS_EXCEPTION_IF_NULL(sub_graph);
+  auto mng = sub_graph->manager();
+  MS_EXCEPTION_IF_NULL(mng);
+  std::vector<AnfNodePtr> todo;
+  std::vector<std::pair<AnfNodePtr, size_t>> graph_rets;
+  kernel::GetValidKernelNodes(sub_graph, &todo);
+  kernel::GetGraphRealOutput(sub_graph, &graph_rets);
+  for (auto &t : todo) {
+    AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), t);
+    // process input
+    CNodePtr t_cnode = t->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(t_cnode);
+    auto t_new_node = InsertCastForInput(sub_graph, t_cnode);
+    AnfNodePtr t_new_node_1 = nullptr;
+    std::vector<bool> need_insert_cast(AnfAlgo::GetOutputTensorNum(t), true);
+    // process output
+    auto iter = std::find_if(graph_rets.begin(), graph_rets.end(),
+                             [&t](std::pair<AnfNodePtr, size_t> &ret) { return ret.first == t; });
+    if (iter != graph_rets.end()) {
+      auto t_fix_output_type = AnfAlgo::GetCNodeOutputPrecision(t, iter->second);
+      auto t_output_type = AnfAlgo::GetOutputDeviceDataType(t, iter->second);
+      auto graph_output_type = AnfAlgo::GetOutputDeviceDataType(node, iter - graph_rets.begin());
+      if (t_fix_output_type == kTypeUnknown && t_output_type == graph_output_type) {
+        need_insert_cast[iter->second] = false;
+      } else if (t_fix_output_type == t_output_type && t_output_type == graph_output_type) {
+        need_insert_cast[iter->second] = false;
+      }
+      t_new_node_1 = InsertCastForOutput(sub_graph, t_new_node, need_insert_cast);
+    } else {
+      t_new_node_1 = InsertCastForOutput(sub_graph, t_new_node, need_insert_cast);
+    }
+
+    if (t_new_node_1 != nullptr && t_new_node_1 != t) {
+      (void)mng->Replace(t, t_new_node_1);
+    }
+  }
+
+  // insert cast for composite.
+  AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), node);
+  // process input
+  CNodePtr cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto new_node = InsertCastForInput(func_graph, cnode);
+  // process output
+  return InsertCastForOutput(func_graph, new_node, std::vector<bool>(AnfAlgo::GetOutputTensorNum(new_node), true));
+}
 }  // namespace
 
 const BaseRef InsertCast::DefinePattern() const {
@@ -130,44 +180,9 @@ const AnfNodePtr InsertCast::Process(const FuncGraphPtr &func_graph, const AnfNo
   }
 
   if (AnfAlgo::IsCompositeKernel(node)) {
-    // insert cast for ops in composite.
-    auto sub_graph = AnfAlgo::GetCNodeFuncGraphPtr(node);
-    MS_EXCEPTION_IF_NULL(sub_graph);
-    auto mng = sub_graph->manager();
-    MS_EXCEPTION_IF_NULL(mng);
-    std::vector<AnfNodePtr> todo;
-    std::vector<std::pair<AnfNodePtr, size_t>> graph_rets;
-    kernel::GetValidKernelNodes(sub_graph, &todo);
-    kernel::GetGraphRealOutput(sub_graph, &graph_rets);
-    for (auto &t : todo) {
-      AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), t);
-      // process input
-      CNodePtr t_cnode = t->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(t_cnode);
-      auto t_new_node = InsertCastForInput(sub_graph, t_cnode);
-      AnfNodePtr t_new_node_1 = nullptr;
-      std::vector<bool> need_insert_cast(AnfAlgo::GetOutputTensorNum(t), true);
-      // process output
-      auto iter = std::find_if(graph_rets.begin(), graph_rets.end(),
-                               [&t](const std::pair<AnfNodePtr, size_t> &ret) { return ret.first == t; });
-      if (iter != graph_rets.end()) {
-        auto t_fix_output_type = AnfAlgo::GetCNodeOutputPrecision(t, iter->second);
-        auto t_output_type = AnfAlgo::GetOutputDeviceDataType(t, iter->second);
-        auto graph_output_type = AnfAlgo::GetOutputDeviceDataType(node, iter - graph_rets.begin());
-        if (t_fix_output_type == kTypeUnknown && t_output_type == graph_output_type) {
-          need_insert_cast[iter->second] = false;
-        } else if (t_fix_output_type == t_output_type && t_output_type == graph_output_type) {
-          need_insert_cast[iter->second] = false;
-        }
-      }
-      t_new_node_1 = InsertCastForOutput(sub_graph, t_new_node, need_insert_cast);
-
-      if (t_new_node_1 != nullptr && t_new_node_1 != t) {
-        (void)mng->Replace(t, t_new_node_1);
-      }
-    }
-
-    // insert cast for composite.
+    return ProcessCompositeOp(node);
+  } else {
+    // insert cast for single op.
     AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), node);
     // process input
     CNodePtr cnode = node->cast<CNodePtr>();

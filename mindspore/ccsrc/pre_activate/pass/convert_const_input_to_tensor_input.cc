@@ -80,7 +80,7 @@ AnfNodePtr CreateTensorInput(const KernelGraphPtr &kernel_graph, const AnfNodePt
   return tensor_input;
 }
 
-void ConstInputToTensorInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
+AnfNodePtr ConstInputToTensorInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(cnode);
   std::vector<AnfNodePtr> new_inputs;
@@ -104,8 +104,35 @@ void ConstInputToTensorInput(const FuncGraphPtr &func_graph, const CNodePtr &cno
     }
   }
   if (need_update) {
-    cnode->set_inputs(new_inputs);
+    MS_EXCEPTION_IF_NULL(func_graph);
+    auto new_cnode = func_graph->NewCNode(new_inputs);
+    MS_EXCEPTION_IF_NULL(new_cnode);
+    new_cnode->set_abstract(cnode->abstract());
+    new_cnode->set_scope(cnode->scope());
+    AnfAlgo::CopyNodeAttrs(cnode, new_cnode);
+    return new_cnode;
   }
+  return nullptr;
+}
+
+AnfNodePtr ProcessCompositeOp(const AnfNodePtr &node) {
+  auto sub_graph = AnfAlgo::GetCNodeFuncGraphPtr(node);
+  MS_EXCEPTION_IF_NULL(sub_graph);
+  auto mng = sub_graph->manager();
+  MS_EXCEPTION_IF_NULL(mng);
+  std::vector<AnfNodePtr> todo;
+  std::vector<std::pair<AnfNodePtr, size_t>> graph_rets;
+  kernel::GetValidKernelNodes(sub_graph, &todo);
+  kernel::GetGraphRealOutput(sub_graph, &graph_rets);
+
+  for (auto &t : todo) {
+    auto t_new_node = ConstInputToTensorInput(sub_graph, t->cast<CNodePtr>());
+    if (t_new_node != nullptr && t_new_node != t) {
+      (void)mng->Replace(t, t_new_node);
+    }
+  }
+
+  return node;
 }
 }  // namespace
 
@@ -115,17 +142,10 @@ const AnfNodePtr ConvertConstInputToTensorInput::Process(const FuncGraphPtr &fun
     return nullptr;
   }
   if (AnfAlgo::IsCompositeKernel(node)) {
-    auto sub_graph = AnfAlgo::GetCNodeFuncGraphPtr(node);
-    MS_EXCEPTION_IF_NULL(sub_graph);
-    std::vector<AnfNodePtr> todos;
-    kernel::GetValidKernelNodes(sub_graph, &todos);
-    for (auto &t : todos) {
-      ConstInputToTensorInput(sub_graph, t->cast<CNodePtr>());
-    }
+    return ProcessCompositeOp(node);
   } else {
-    ConstInputToTensorInput(func_graph, node->cast<CNodePtr>());
+    return ConstInputToTensorInput(func_graph, node->cast<CNodePtr>());
   }
-  return node;
 }
 }  // namespace opt
 }  // namespace mindspore
