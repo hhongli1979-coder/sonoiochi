@@ -36,7 +36,6 @@
 #include "utils/any.h"
 #include "utils/utils.h"
 #include "session/anf_runtime_algorithm.h"
-#include "kernel/tbe/tbe_utils.h"
 #include "kernel/akg/akg_kernel_attrs_process.h"
 
 namespace mindspore {

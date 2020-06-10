@@ -37,7 +37,7 @@ void AkgMetadataInfo(const CNodePtr &kernel_node,
     if (!ParseMetadata(kernel_node, op_info_ptr, Processor(i), kernel_info_list)) {
       MS_LOG(WARNING) << "Akg parsed metadata of op[" << op_name << "], device[" << support_devices[i] << "] failed.";
     } else {
-      MS_LOG(INFO) << "Akg parsed metadata of op[" << op_name << "], device[" << support_devices[i] << "].";
+      MS_LOG(DEBUG) << "Akg parsed metadata of op[" << op_name << "], device[" << support_devices[i] << "].";
       break;
     }
   }

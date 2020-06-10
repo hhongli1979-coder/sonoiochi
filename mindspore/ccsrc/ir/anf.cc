@@ -27,7 +27,6 @@
 #include "ir/primitive.h"
 
 #include "operator/ops.h"
-#include "parallel/ops_info/ops_utils.h"
 
 namespace mindspore {
 // namespace to support intermediate representation definition

@@ -83,7 +83,7 @@ std::string CNode::fullname_with_scope() {
       return fullname_with_scope_;
     }
 
-    PrimitivePtr prim = input_value->cast<PrimitivePtr>();
+    auto prim = input_value->cast<PrimitivePtr>();
     MS_EXCEPTION_IF_NULL(scope());
     fullname_with_scope_ = scope()->name() + "/";
     if (prim != nullptr) {
