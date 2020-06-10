@@ -134,8 +134,7 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   // Unused parameter eliminate
   unused_parameter_eliminate_ =
     MakeSubstitution(UnusedParasEliminater(), "unused_parameter_eliminate", IsCNodeComposite);
-  unused_output_eliminate_ =
-    MakeSubstitution(UnusedOutputEliminater(), "unused_output_eliminate", IsCNodeComposite);
+  unused_output_eliminate_ = MakeSubstitution(UnusedOutputEliminater(), "unused_output_eliminate", IsCNodeComposite);
 
   // AddN eliminate
   addn_eliminate_ = MakeSubstitution(AddNEliminater(), "addn_eliminate", IsCNodeComposite);
