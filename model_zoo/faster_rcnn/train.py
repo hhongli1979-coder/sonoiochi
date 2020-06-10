@@ -16,6 +16,7 @@
 """train FasterRcnn and get checkpoint files."""
 
 import os
+import sys
 import argparse
 import random
 import numpy as np
@@ -73,6 +74,9 @@ if __name__ == '__main__':
     mindrecord_dir = config.mindrecord_dir
     mindrecord_file = os.path.join(mindrecord_dir, prefix + "0")
     if not os.path.exists(mindrecord_file):
+        if args_opt.run_distribute:
+            print("Please don't generate mindrecord parallel.")
+            sys.exit(0)
         if not os.path.isdir(mindrecord_dir):
             os.makedirs(mindrecord_dir)
         if args_opt.dataset == "coco":
