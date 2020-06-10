@@ -488,15 +488,6 @@ void SetTensorDeviceInfo(const kernel::KernelBuildInfo &selected_kernel_info, co
         AnfAlgo::GetOutputDeviceDataType(real_input_node, 0) != kTypeUnknown) {
       continue;
     }
-    if (AnfAlgo::IsCompositeKernel(kernel_node)) {
-      auto fg = GetValueNode<FuncGraphPtr>(kernel_node->input(kAnfPrimitiveIndex));
-      MS_EXCEPTION_IF_NULL(fg);
-      auto fg_attr_val = fg->get_attr(FUNC_GRAPH_FLAG_COMPOSITE);
-      if (fg_attr_val != nullptr) {
-        auto fg_attr = GetValue<std::string>(fg_attr_val);
-        is_ref |= fg_attr == kApplyMomentumOpName;
-      }
-    }
     if (AnfAlgo::GetOutputDeviceDataType(real_input_node, 0) == kTypeUnknown || is_ref) {
       std::vector<std::string> output_format = {selected_kernel_info.GetInputFormat(input_index)};
       builder->SetOutputsFormat(output_format);
