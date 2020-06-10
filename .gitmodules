@@ -14,5 +14,5 @@
 	path = graphengine
 	url = https://gitee.com/mindspore/graphengine.git
 [submodule "akg_standalone"]
-	path = akg_standalone
+	path = akg
 	url = https://gitee.com/mindspore/akg.git

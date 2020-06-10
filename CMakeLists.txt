@@ -68,7 +68,7 @@ include_directories(${PYTHON_INCLUDE_DIRS})
 
 set(MS_CCSRC_PATH ${CMAKE_SOURCE_DIR}/mindspore/ccsrc)
 set(MS_CCSRC_BUILD_PATH ${BUILD_PATH}/mindspore/mindspore/ccsrc)
-set(AKG_SRC "${CMAKE_SOURCE_DIR}/akg_standalone/mindspore/ccsrc/akg")
+set(AKG_SRC "${CMAKE_SOURCE_DIR}/akg/mindspore/ccsrc/akg")
 
 if (ENABLE_GE)
     link_directories(${CMAKE_SOURCE_DIR}/third_party/ge/lib)
@@ -86,7 +86,7 @@ endif()
 
 if (ENABLE_AKG AND ENABLE_D)
     add_subdirectory(${AKG_SRC})
-    set(TVM_DIR "${CMAKE_CURRENT_BINARY_DIR}/akg_standalone/mindspore/ccsrc/akg/incubator-tvm")
+    set(TVM_DIR "${CMAKE_CURRENT_BINARY_DIR}/akg/mindspore/ccsrc/akg/incubator-tvm")
     include_directories("${TVM_DIR}/include")
     include_directories("${TVM_DIR}")
     include_directories("${TVM_DIR}/src")

@@ -223,8 +223,8 @@ if (ENABLE_GPU)
 endif ()
 
 if (ENABLE_D AND ENABLE_AKG)
-    set (AKG_PATH ${CMAKE_SOURCE_DIR}/akg_standalone)
-    set (KTVM_PATH ${CMAKE_SOURCE_DIR}/build/mindspore/akg_standalone/mindspore/ccsrc/akg/incubator-tvm)
+    set (AKG_PATH ${CMAKE_SOURCE_DIR}/akg)
+    set (KTVM_PATH ${CMAKE_SOURCE_DIR}/build/mindspore/akg/mindspore/ccsrc/akg/incubator-tvm)
     install(
             DIRECTORY
                 ${AKG_PATH}/mindspore/akg
