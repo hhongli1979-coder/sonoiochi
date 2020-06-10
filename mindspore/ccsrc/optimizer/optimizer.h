@@ -133,7 +133,7 @@ class Optimizer : public std::enable_shared_from_this<Optimizer> {
   }
 
   FuncGraphPtr step(FuncGraphPtr func_graph, bool use_profile = true) {
-    if (!is_enable_opt_) {
+    if (!is_enable_) {
       return func_graph;
     }
     // Optimizer step counter;

@@ -66,9 +66,8 @@ std::string Vector2Str(const std::vector<T> &inputs) {
     (void)std::copy(inputs.begin(), inputs.end() - 1, std::ostream_iterator<T>(oss, ", "));
     oss << inputs.back();
     return oss.str();
-  } else {
-    return "";
   }
+  return "";
 }
 }  // namespace
 
