@@ -19,9 +19,9 @@
 #include <algorithm>
 #include <map>
 #include <memory>
-#include <pair>
 #include <string>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 #include <Python.h>
 #include "ir/func_graph.h"
