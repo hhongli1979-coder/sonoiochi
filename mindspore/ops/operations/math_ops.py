@@ -250,14 +250,12 @@ class _Reduce(PrimitiveWithInfer):
         input_shp = _infer_shape_reduce(input_shp, axis_v, self.keep_dims, self.name)
         value = None
         if input_x['value'] is not None:
-            prim_name = self.__class__.__name__
-            np_reduce_func = None
-            if prim_name == "ReduceSum":
-                np_reduce_func = np.sum
-            elif prim_name == "ReduceMax":
-                np_reduce_func = np.max
-            elif prim_name == "ReduceMin":
-                np_reduce_func = np.min
+            prim_map = {
+                'ReduceSum' : np.sum,
+                'ReduceMax' : np.max,
+                'ReduceMin' : np.min,
+            }
+            np_reduce_func = prim_map.get(self.name, None)
 
             if np_reduce_func is not None:
                 value = input_x['value'].asnumpy()
@@ -341,7 +339,6 @@ class ReduceSum(_Reduce):
     def __init__(self, keep_dims=False):
         """init ReduceSum"""
         super(ReduceSum, self).__init__(keep_dims)
-        self.init_prim_io_names(inputs=['x', 'axis'], outputs=['output'])
         self.__setattr_flag__ = True
 
 
@@ -417,7 +414,6 @@ class ReduceMax(_Reduce):
     def __init__(self, keep_dims=False):
         """ReduceMax"""
         super(ReduceMax, self).__init__(keep_dims)
-        self.init_prim_io_names(inputs=['x', 'axis'], outputs=['output'])
         self.__setattr_flag__ = True
 
 
@@ -452,7 +448,6 @@ class ReduceMin(_Reduce):
         >>> op = P.ReduceMin(keep_dims=True)
         >>> output = op(input_x, 1)
     """
-    pass
 
 
 class ReduceProd(_Reduce):
@@ -1350,7 +1345,6 @@ class Maximum(_MathBinaryOp):
             out = np.array(out, x.dtype)
             return Tensor(out)
         return None
-
 
 class RealDiv(_MathBinaryOp):
     """
