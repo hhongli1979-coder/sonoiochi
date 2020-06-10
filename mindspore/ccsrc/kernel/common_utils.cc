@@ -714,7 +714,7 @@ bool GetInputTensorValue(const AnfNodePtr &anf_node, size_t input_idx, nlohmann:
   MS_EXCEPTION_IF_NULL(node_json);
   auto cnode = anf_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  if (input_idx + 1 >= cnode->inputs().size()) {
+  if (input_idx + 1 >= cnode->size()) {
     MS_EXCEPTION(ArgumentError) << "input_idx [" << input_idx << "] is out of index of inputs of ["
                                 << cnode->inputs().size() << "][" << cnode->DebugString() << "]";
   }
@@ -741,7 +741,7 @@ bool GetInputTensorValue(const AnfNodePtr &anf_node, size_t input_idx, nlohmann:
     float *val = static_cast<float *>(data);
     MS_EXCEPTION_IF_NULL(val);
     (*node_json)["value"] = val[0];
-    MS_LOG(INFO) << "Value of tensor[" << cnode->DebugString() << "] is [float32][" << *val << "].";
+    MS_LOG(DEBUG) << "Value of tensor[" << cnode->DebugString() << "] is [float32][" << *val << "].";
     return true;
   } else if (type_id == kFloat16->type_id()) {
     float16 *val = static_cast<float16 *>(data);
@@ -755,10 +755,9 @@ bool GetInputTensorValue(const AnfNodePtr &anf_node, size_t input_idx, nlohmann:
     (*node_json)["value"] = val[0];
     MS_LOG(INFO) << "Value of tensor[" << cnode->DebugString() << "] is [int32][" << *val << "].";
     return true;
-  } else {
-    MS_LOG(ERROR) << "Unknown value type of tensor[" << cnode->DebugString() << "]";
-    return false;
   }
+  MS_LOG(ERROR) << "Unknown value type of tensor[" << cnode->DebugString() << "]";
+  return false;
 }
 
 void GetGraphRealOutput(const FuncGraphPtr &func_graph, std::vector<std::pair<AnfNodePtr, size_t>> *node_list) {
@@ -780,10 +779,9 @@ void GetGraphRealOutput(const FuncGraphPtr &func_graph, std::vector<std::pair<An
       node_list->push_back(in_with_idx);
     }
     return;
-  } else {
-    MS_EXCEPTION(ArgumentError) << "Unknown  output type: " << output->DebugString(2)
-                                << " of graph: " << func_graph->ToString();
   }
+   MS_EXCEPTION(ArgumentError) << "Unknown  output type: " << output->DebugString(2)
+                               << " of graph: " << func_graph->ToString();
 }
 }  // namespace kernel
 }  // namespace mindspore

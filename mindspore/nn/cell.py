@@ -764,9 +764,9 @@ class Cell:
 
 class Composite(Cell):
     def __init__(self, auto_prefix=True, pips=None):
-        super(Composite, self).__init__()
+        super(Composite, self).__init__(auto_prefix, pips)
         class_name = self.__class__.__name__
         self.add_flags(composite=class_name)
 
-    def construct(self, auto_prefix=True, pips=None):
+    def construct(self):
         raise NotImplementedError

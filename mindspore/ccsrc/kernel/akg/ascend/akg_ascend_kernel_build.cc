@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -256,11 +256,11 @@ bool AkgOpParallelBuild(const std::vector<std::pair<AkgAscendKernelBuilder, AnfN
   for (const auto &[builder, anf_node] : build_args) {
     MS_EXCEPTION_IF_NULL(anf_node);
     auto json_name = builder.json_name();
-    MS_LOG(INFO) << "Akg start compile op: " << json_name;
+    MS_LOG(DEBUG) << "Akg start compile op: " << json_name;
     auto cached_kernel_pack = tbe::TbeUtils::SearchCache(json_name, AkgKernelBuild::GetProcessor(anf_node));
     if (cached_kernel_pack != nullptr) {
-      MS_LOG(INFO) << "Use cached kernel, json_name_[" << json_name << "], fullname_with_scope["
-                   << anf_node->fullname_with_scope() << "].";
+      MS_LOG(DEBUG) << "Use cached kernel, json_name_[" << json_name << "], fullname_with_scope["
+                    << anf_node->fullname_with_scope() << "].";
       auto kernel_mod_ptr = std::make_shared<AkgKernelMod>(cached_kernel_pack);
       kernel_mod_ptr->SetInputSizeList(builder.input_size_list());
       kernel_mod_ptr->SetOutputSizeList(builder.output_size_list());
@@ -297,8 +297,8 @@ bool AkgOpParallelBuild(const std::vector<std::pair<AkgAscendKernelBuilder, AnfN
 
   p_func = PyObject_GetAttrString(p_module, kCompileAkgKernelParallelFunc);
   GenParallelCompileFuncArgs(jsons, &p_arg);
-  MS_LOG(INFO) << "Call function [" << kCompileAkgKernelParallelFunc << "], try to compile " << jsons.size()
-               << " Akg kernels parallelly.";
+  MS_LOG(DEBUG) << "Call function [" << kCompileAkgKernelParallelFunc << "], try to compile " << jsons.size()
+                << " Akg kernels parallelly.";
   p_res = PyEval_CallObject(p_func, p_arg);
   if (p_res == nullptr) {
     PyErr_Print();
@@ -326,7 +326,7 @@ bool AkgOpParallelBuild(const std::vector<std::pair<AkgAscendKernelBuilder, AnfN
     kernel_mod_ptr->SetInputSizeList(builder.input_size_list());
     kernel_mod_ptr->SetOutputSizeList(builder.output_size_list());
     AnfAlgo::SetKernelMod(kernel_mod_ptr, anf_node.get());
-    MS_LOG(INFO) << "Akg compile " << json_name << " kernel and insert cache successfully!";
+    MS_LOG(DEBUG) << "Akg compile " << json_name << " kernel and insert cache successfully!";
   }
 
   // Handle repeated nodes.

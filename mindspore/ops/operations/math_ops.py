@@ -452,11 +452,7 @@ class ReduceMin(_Reduce):
         >>> op = P.ReduceMin(keep_dims=True)
         >>> output = op(input_x, 1)
     """
-
-    @prim_attr_register
-    def __init__(self, keep_dims=False):
-        self.init_prim_io_names(inputs=['x'], outputs=['output'])
-        super(ReduceMin, self).__init__(keep_dims)
+    pass
 
 
 class ReduceProd(_Reduce):
@@ -1343,11 +1339,6 @@ class Maximum(_MathBinaryOp):
         [4.0, 5.0, 6.0]
     """
 
-    @prim_attr_register
-    def __init__(self):
-        """init Maximum"""
-        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
-
     def __call__(self, x, y):
         raise NotImplementedError
 
@@ -1359,30 +1350,6 @@ class Maximum(_MathBinaryOp):
             out = np.array(out, x.dtype)
             return Tensor(out)
         return None
-
-
-class MinimumGrad(_MathBinaryOp):
-    """Grad for minimum."""
-
-    @prim_attr_register
-    def __init__(self, grad_x=True, grad_y=True):
-        """Init MinimumGrad"""
-        self.init_prim_io_names(inputs=['x1', 'x2', 'grads'], outputs=['output'])
-
-    def __call__(self, x, y, dout):
-        raise NotImplementedError
-
-
-class MaximumGrad(_MathBinaryOp):
-    """Grad for maximum."""
-
-    @prim_attr_register
-    def __init__(self, grad_x=True, grad_y=True):
-        """Init MaximumGrad"""
-        self.init_prim_io_names(inputs=['x1', 'x2', 'grads'], outputs=['output'])
-
-    def __call__(self, x, y, dout):
-        raise NotImplementedError
 
 
 class RealDiv(_MathBinaryOp):
