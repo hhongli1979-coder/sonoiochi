@@ -1084,7 +1084,7 @@ TypeId AnfRuntimeAlgorithm::GetPrevNodeOutputPrecision(const AnfNodePtr &node, s
   auto kernel_with_index = VisitKernel(input_node, 0);
   if (!kernel_with_index.first->isa<CNode>()) {
     return kTypeUnknown;
-  } 
+  }
   return GetCNodeOutputPrecision(kernel_with_index.first, kernel_with_index.second);
 }
 }  // namespace session

@@ -17,6 +17,7 @@
 
 #include <vector>
 #include <memory>
+#include <utility>
 
 #include "utils/graph_utils.h"
 #include "pre_activate/common/helper.h"

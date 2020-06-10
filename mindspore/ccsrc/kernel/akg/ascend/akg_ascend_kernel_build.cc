@@ -153,7 +153,7 @@ bool AkgCceKernelBuilder::CollectFusedJson(const std::vector<AnfNodePtr> &anf_no
   nlohmann::json fused_node_json;
   std::vector<nlohmann::json> node_json_desc;
   std::transform(anf_nodes.begin(), anf_nodes.end(), std::back_inserter(node_json_desc),
-                 [&node_json_map](const &AnfNodePtr anf_node) {return node_json_map[anf_node]});
+                 [&node_json_map](const &AnfNodePtr anf_node) { return node_json_map[anf_node]; });
   fused_node_json[kOpDesc] = node_json_desc;
 
   nlohmann::json inputs_json;
