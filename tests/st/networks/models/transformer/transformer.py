@@ -59,7 +59,7 @@ def get_config(version='base', batch_size=1):
             input_mask_from_dataset=True,
             dtype=mstype.float32,
             compute_type=mstype.float16)
-    if version == 'base':
+    elif version == 'base':
         cfg = TransformerConfig(
             batch_size=96,
             seq_length=128,
