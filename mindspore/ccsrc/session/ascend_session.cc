@@ -448,8 +448,6 @@ void AscendSession::RunGraph(const GraphId &graph_id, const std::vector<tensor::
 
 void AscendSession::RunOpHardwareOptimize(const std::shared_ptr<session::KernelGraph> &kernel_graph) const {
   MS_LOG(INFO) << "Start";
-  // common process
-  opt::AscendCommonProcess(kernel_graph);
   // data layout optimization
   opt::RunOpAscendDataLayout(kernel_graph);
   // mixed precision optimization

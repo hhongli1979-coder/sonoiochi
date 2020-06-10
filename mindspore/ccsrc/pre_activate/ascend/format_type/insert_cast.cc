@@ -116,7 +116,7 @@ AnfNodePtr InsertCastForOutput(const FuncGraphPtr &func_graph, const CNodePtr &c
   return InsertCastForMultipleOutput(func_graph, cnode, need_insert_cast);
 }
 
-AnfNodePtr ProcessCompositeOp(const AnfNodePtr &node) {
+AnfNodePtr ProcessCompositeOp(const FuncGraphPtr &func_graph, const AnfNodePtr &node) {
   // insert cast for ops in composite.
   auto sub_graph = AnfAlgo::GetCNodeFuncGraphPtr(node);
   MS_EXCEPTION_IF_NULL(sub_graph);
@@ -180,7 +180,7 @@ const AnfNodePtr InsertCast::Process(const FuncGraphPtr &func_graph, const AnfNo
   }
 
   if (AnfAlgo::IsCompositeKernel(node)) {
-    return ProcessCompositeOp(node);
+    return ProcessCompositeOp(func_graph, node);
   } else {
     // insert cast for single op.
     AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), node);
