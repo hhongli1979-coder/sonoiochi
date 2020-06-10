@@ -224,7 +224,7 @@ endif ()
 
 if (ENABLE_D AND ENABLE_AKG)
     set (AKG_PATH ${CMAKE_SOURCE_DIR}/akg)
-    set (KTVM_PATH ${CMAKE_SOURCE_DIR}/build/mindspore/akg/mindspore/ccsrc/akg/incubator-tvm)
+    set (TVM_PATH ${CMAKE_SOURCE_DIR}/build/mindspore/akg/mindspore/ccsrc/akg/incubator-tvm)
     install(
             DIRECTORY
                 ${AKG_PATH}/mindspore/akg
@@ -233,8 +233,8 @@ if (ENABLE_D AND ENABLE_AKG)
     )
     install(
             DIRECTORY
-                ${KTVM_PATH}/topi/python/topi
-                ${KTVM_PATH}/python/tvm
+                ${TVM_PATH}/topi/python/topi
+                ${TVM_PATH}/python/tvm
             DESTINATION ${INSTALL_PY_DIR}/../akg
             COMPONENT mindspore
     )

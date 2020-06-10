@@ -310,10 +310,8 @@ build_mindspore()
     if [[ "X$USE_GLOG" = "Xon" ]]; then
         CMAKE_ARGS="${CMAKE_ARGS} -DUSE_GLOG=ON"
     fi
-    if [[ "X$ENABLE_AKG" = "Xon" ]]; then
-        if [[ "X$ENABLE_D" = "Xon" ]]; then
-            CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_AKG=ON"
-        fi
+    if [[ "X$ENABLE_AKG" = "Xon" ]] && [[ "X$ENABLE_D" = "Xon" ]]; then
+        CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_AKG=ON"
     fi
     echo "${CMAKE_ARGS}"
     if [[ "X$INC_BUILD" = "Xoff" ]]; then
@@ -457,10 +455,10 @@ cp -rf ${BUILD_PATH}/package/mindspore/lib ${BUILD_PATH}/../mindspore
 cp -rf ${BUILD_PATH}/package/mindspore/*.so ${BUILD_PATH}/../mindspore
 
 if [[ "X$ENABLE_AKG" = "Xon" ]] && [[ "X$ENABLE_D" = "Xon" ]]; then
-    so_build_dir=${BUILD_PATH}/package/mindspore/lib
+    so_lib_dir=${BUILD_PATH}/package/mindspore/lib
     akg_build_dir=${BUILD_PATH}/mindspore/akg/mindspore/ccsrc/akg
-    mkdir -p ${so_build_dir}
-    cp ${akg_build_dir}/*.so ${so_build_dir}
+    mkdir -p ${so_lib_dir}
+    cp ${akg_build_dir}/*.so ${so_lib_dir}
 fi
 
 echo "---------------- mindspore: build end   ----------------"
