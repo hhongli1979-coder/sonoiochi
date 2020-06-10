@@ -83,45 +83,41 @@ class MultiplyByZeroOrOne : public AnfVisitor {
   AnfNodePtr x_{nullptr};
 };
 
-// Support class used for checking if all values of a Tensor are equal `check_value`
+// Support class used for checking if all values of a Tensor are equal `check_value_`
 // Supported data types: double, float/float32, int/int32
 class CheckTensorConstant {
  public:
-  explicit CheckTensorConstant(int _check_value = 0) : check_value(_check_value) {}
+  explicit CheckTensorConstant(int _check_value = 0) : check_value_(_check_value) {}
   ~CheckTensorConstant() = default;
   bool IsTensorConstant(const ValuePtr &value) {
     if (!value->isa<tensor::Tensor>()) {
       return false;
     }
-    tensor::TensorPtr tensor_ptr = dyn_cast<tensor::Tensor>(value);
+    auto tensor_ptr = dyn_cast<tensor::Tensor>(value);
     TypeId tensor_type = tensor_ptr->Dtype()->type_id();
     if ((tensor_type == TypeId::kNumberTypeFloat32) || (tensor_type == TypeId::kNumberTypeFloat)) {
       float *data2 = reinterpret_cast<float *>(tensor_ptr->data_c());
       for (int i = 0; i < tensor_ptr->DataSize(); i++) {
-        if (fabs(data2[i] - check_value) > FLT_EPSILON) {
+        if (fabs(data2[i] - check_value_) > FLT_EPSILON) {
           return false;
         }
         return true;
       }
-    } else {
-      if (tensor_type == TypeId::kNumberTypeFloat64) {
-        double *data2 = reinterpret_cast<double *>(tensor_ptr->data_c());
-        for (int i = 0; i < tensor_ptr->DataSize(); i++) {
-          if (fabs(data2[i] - check_value) > DBL_EPSILON) {
-            return false;
-          }
-          return true;
+    } else if (tensor_type == TypeId::kNumberTypeFloat64) {
+      double *data2 = reinterpret_cast<double *>(tensor_ptr->data_c());
+      for (int i = 0; i < tensor_ptr->DataSize(); i++) {
+        if (fabs(data2[i] - check_value_) > DBL_EPSILON) {
+          return false;
         }
-      } else {
-        if ((tensor_type == TypeId::kNumberTypeInt32) || (tensor_type == TypeId::kNumberTypeInt)) {
-          int *data2 = reinterpret_cast<int *>(tensor_ptr->data_c());
-          for (int i = 0; i < tensor_ptr->DataSize(); i++) {
-            if (data2[i] != check_value) {
-              return false;
-            }
-            return true;
-          }
+        return true;
+      }
+    } else if ((tensor_type == TypeId::kNumberTypeInt32) || (tensor_type == TypeId::kNumberTypeInt)) {
+      int *data2 = reinterpret_cast<int *>(tensor_ptr->data_c());
+      for (int i = 0; i < tensor_ptr->DataSize(); i++) {
+        if (data2[i] != check_value_) {
+          return false;
         }
+        return true;
       }
     }
     // Un-support Data Types
@@ -132,7 +128,7 @@ class CheckTensorConstant {
     if (!value->isa<tensor::Tensor>()) {
       return false;
     }
-    tensor::TensorPtr tensor_ptr = dyn_cast<tensor::Tensor>(value);
+    auto tensor_ptr = dyn_cast<tensor::Tensor>(value);
     if ((tensor_ptr->DataSize() > 1) || (tensor_ptr->DataDim() > 0)) {
       return false;
     }
@@ -140,7 +136,7 @@ class CheckTensorConstant {
   }
 
  private:
-  int check_value;
+  int check_value_;
 };
 
 // {prim::kPrimMul, 0, X}, {prim::kPrimMul, X, 0}
@@ -181,10 +177,9 @@ class TensorMultiplyByZeroOrOne : public AnfVisitor {
       if (IsPrimitive(cnode->input(0), prim::kPrimZerosLikeTensor)) {
         is_zero_ = true;
         return;
-      } else {
-        x_ = node;
-        return;
       }
+      x_ = node;
+      return;
     }
     auto value = node->cast<ValueNodePtr>()->value();
     if (CheckTensorConstant(0).IsTensorConstant(value)) {
@@ -238,11 +233,11 @@ class TensorMultiplyByZeroOrOne : public AnfVisitor {
       return nullptr;
     }
 
-    abstract::AbstractTensorPtr tensor_abstract = node->abstract()->cast<abstract::AbstractTensorPtr>();
+    auto tensor_abstract = node->abstract()->cast<abstract::AbstractTensorPtr>();
     TypePtr tensor_type_ptr = tensor_abstract->element()->BuildType();
     std::vector<int> tensor_shape = tensor_abstract->shape()->shape();
 
-    tensor::TensorPtr new_tensor_ptr = std::make_shared<tensor::Tensor>(tensor_type_ptr->type_id(), tensor_shape);
+    auto new_tensor_ptr = std::make_shared<tensor::Tensor>(tensor_type_ptr->type_id(), tensor_shape);
     size_t mem_size = GetTypeByte(tensor_type_ptr) * IntToSize(new_tensor_ptr->ElementsNum());
     char *data = reinterpret_cast<char *>(new_tensor_ptr->data_c(true));
 
@@ -257,7 +252,7 @@ class TensorMultiplyByZeroOrOne : public AnfVisitor {
       if ((x->abstract() == nullptr) || !x->abstract()->isa<abstract::AbstractTensor>()) {
         return nullptr;
       }
-      abstract::AbstractTensorPtr x_abstract = x->abstract()->cast<abstract::AbstractTensorPtr>();
+      auto x_abstract = x->abstract()->cast<abstract::AbstractTensorPtr>();
       std::vector<int> x_shape = x_abstract->shape()->shape();
 
       if (x_shape != tensor_shape) {
@@ -274,7 +269,7 @@ class TensorMultiplyByZeroOrOne : public AnfVisitor {
       return nullptr;
     }
 
-    tensor::TensorPtr x_tensor_ptr = dyn_cast<tensor::Tensor>(x_value);
+    auto x_tensor_ptr = dyn_cast<tensor::Tensor>(x_value);
 
     if ((x_tensor_ptr->DataSize() > 1) && (x_tensor_ptr->DataSize() != new_tensor_ptr->DataSize())) {
       return nullptr;
@@ -447,19 +442,19 @@ class ConstantDuplicateMul : public AnfVisitor {
       return nullptr;
     }
 
-    auto value_1 = vnode_1->cast<ValueNodePtr>()->value();
-    auto value_2 = vnode_2->cast<ValueNodePtr>()->value();
+    auto value_1 = GetValueNode(vnode_1);
+    auto value_2 = GetValueNode(vnode_2);
 
     if (!value_1->isa<tensor::Tensor>() || !value_2->isa<tensor::Tensor>()) {
       return nullptr;
     }
 
-    tensor::TensorPtr tensor_ptr_1 = dyn_cast<tensor::Tensor>(value_1);
-    tensor::TensorPtr tensor_ptr_2 = dyn_cast<tensor::Tensor>(value_2);
+    auto tensor_ptr_1 = dyn_cast<tensor::Tensor>(value_1);
+    auto tensor_ptr_2 = dyn_cast<tensor::Tensor>(value_2);
 
-    abstract::AbstractTensorPtr tensor_1_abstract = vnode_1->abstract()->cast<abstract::AbstractTensorPtr>();
-    abstract::AbstractTensorPtr tensor_2_abstract = vnode_1->abstract()->cast<abstract::AbstractTensorPtr>();
-    abstract::AbstractTensorPtr tensor_3_abstract = node_3->abstract()->cast<abstract::AbstractTensorPtr>();
+    auto tensor_1_abstract = vnode_1->abstract()->cast<abstract::AbstractTensorPtr>();
+    auto tensor_2_abstract = vnode_1->abstract()->cast<abstract::AbstractTensorPtr>();
+    auto tensor_3_abstract = node_3->abstract()->cast<abstract::AbstractTensorPtr>();
 
     TypePtr tensor_1_type_ptr = tensor_1_abstract->element()->BuildType();
     TypePtr tensor_2_type_ptr = tensor_2_abstract->element()->BuildType();
@@ -470,8 +465,6 @@ class ConstantDuplicateMul : public AnfVisitor {
       return nullptr;
     }
 
-    // std::vector<int> tensor_1_shape = tensor_1_abstract->shape()->shape();
-    // std::vector<int> tensor_2_shape = tensor_2_abstract->shape()->shape();
     std::vector<int> tensor_out_shape = tensor_3_abstract->shape()->shape();
 
     int data_out_size = 1;
@@ -507,7 +500,7 @@ class ConstantDuplicateMul : public AnfVisitor {
       }
     }
 
-    tensor::TensorPtr new_tensor_ptr = std::make_shared<tensor::Tensor>(tensor_3_type_ptr->type_id(), tensor_out_shape);
+    auto new_tensor_ptr = std::make_shared<tensor::Tensor>(tensor_3_type_ptr->type_id(), tensor_out_shape);
     size_t mem_size = GetTypeByte(tensor_3_type_ptr) * IntToSize(new_tensor_ptr->ElementsNum());
     char *data = reinterpret_cast<char *>(new_tensor_ptr->data_c(true));
     memcpy(data, data_out, mem_size);
@@ -549,9 +542,8 @@ class ConstantDuplicateMul : public AnfVisitor {
     if (new_mul_tensor == nullptr) {
       auto ttmul = NewCNode({NewValueNode(PrimMul), tensor1, tensor2}, fg);
       return NewCNode({NewValueNode(PrimMul), c_p_node, ttmul}, fg);
-    } else {
-      return NewCNode({NewValueNode(PrimMul), c_p_node, new_mul_tensor}, fg);
     }
+    return NewCNode({NewValueNode(PrimMul), c_p_node, new_mul_tensor}, fg);
   }
 
   void Visit(const AnfNodePtr &node) override {

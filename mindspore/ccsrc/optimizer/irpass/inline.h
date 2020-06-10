@@ -122,16 +122,8 @@ class InlinerBase : public AnfVisitor {
     // Do not inline composite op to Cell.
     if (fg->has_attr(FUNC_GRAPH_FLAG_COMPOSITE) &&
         !node->func_graph()->has_attr(FUNC_GRAPH_FLAG_COMPOSITE)) {
-      auto &nodes = fg->nodes();
-      size_t cnode_count = 0;
-      for (auto &node : nodes) {
-        if (node->isa<CNode>()) {
-          cnode_count++;
-        }
-      }
-
       // If the composite op only contains a return node, we make it inlined.
-      if (cnode_count > 1) {
+      if (fg->nodes().size() - fg->parameter().size() > 1) {
         return nullptr;
       }
     }

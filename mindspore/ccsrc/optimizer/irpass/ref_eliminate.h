@@ -90,7 +90,6 @@ class GetMakeRefEliminater : public AnfVisitor {
 };
 
 // {prim::kPrimGetRefValue, {X}} -> X
-// {G, Xs}
 class GetRefValueEliminater : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {

@@ -162,7 +162,7 @@ inline bool IsCNodeGraph(const AnfNodePtr &node) {
 }
 
 // Check if CNode Input 0 is Func Graph of composite op.
-inline bool IsCNodeCompositeGraph(const AnfNodePtr &node) {
+inline bool IsCNodeComposite(const AnfNodePtr &node) {
   if (node == nullptr || !node->isa<CNode>()) {
     return false;
   }

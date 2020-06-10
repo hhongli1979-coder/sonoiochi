@@ -199,6 +199,12 @@ class AddNZeroFilter : public AnfVisitor {
 };
 
 // {PrimAddN, {kPrimMakeTuple, Xs}}
+// Akg don't support AddN(ValueNode, Tensor, ...), converted to TensorAdd.
+// case0: AddN(inputs)(inputs size < 2) -> error
+// case1: AddN(inputs)(all inputs is ValueNode) -> error
+// case2: AddN(inputs)(inputs size = 2) -> TensorAdd(Tensor, Tensor)
+// case3: AddN(ValueNode, Tensor, Tensor, ...)(has one ValueNode input)
+//   -> TensorAdd(ValueNode, AddN(Tensor, Tensor, ...))
 class AddNEliminater : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
@@ -233,11 +239,6 @@ class AddNEliminater : public AnfVisitor {
     }
   }
 
-  // case0: AddN(inputs)(inputs size < 2) -> error
-  // case1: AddN(inputs)(all inputs is ValueNode) -> error
-  // case2: AddN(inputs)(inputs size = 2) -> TensorAdd(Tensor, Tensor)
-  // case3: AddN(ValueNode, Tensor, Tensor, ...)(has one ValueNode input)
-  //   -> TensorAdd(ValueNode, AddN(Tensor, Tensor, ...))
   bool Process(const FuncGraphPtr &func_graph) {
     auto mng = func_graph->manager();
     MS_EXCEPTION_IF_NULL(mng);

@@ -113,6 +113,7 @@ VectorRef CompileGraph::SplitNodes(const FuncGraphPtr &graph) {
   VectorRef split;
   std::vector<AnfNodePtr> nodes = TopoSort(graph->get_return());
 
+  MS_LOG(DEBUG) << "Split all nodes size:" << nodes.size();
   for (auto &node : nodes) {
     MS_EXCEPTION_IF_NULL(node);
     if (IsCut(node)) {

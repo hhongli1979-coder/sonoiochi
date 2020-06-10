@@ -102,7 +102,7 @@ class IncorporateGetitem : public AnfVisitor {
     }
 
     auto &inputs = cnode->inputs();
-    if (IsCNodeCompositeGraph(cnode)) {
+    if (IsCNodeComposite(cnode)) {
       auto fg = GetValueNode<FuncGraphPtr>(inputs[0]);
       MS_EXCEPTION_IF_NULL(fg);
       // If composite has muti output, do not split.
@@ -123,7 +123,7 @@ class IncorporateGetitem : public AnfVisitor {
           fg_ = nullptr;
           return;
         }
-      } else if (IsCNodeCompositeGraph(output)) {
+      } else if (IsCNodeComposite(output)) {
         auto output_fg = GetValueNode<FuncGraphPtr>(output->cast<CNodePtr>()->input(0));
         MS_EXCEPTION_IF_NULL(output_fg);
         auto output_fg_output = output_fg->output();
@@ -249,7 +249,7 @@ class IncorporateGetitemFromParam : public AnfVisitor {
     auto node_fg = node->func_graph();
 
     for (size_t i = 1; i < inputs.size(); ++i) {
-      if (IsPrimitiveCNode(inputs[i], prim::kPrimMakeTuple) || IsCNodeCompositeGraph(inputs[i])) {
+      if (IsPrimitiveCNode(inputs[i], prim::kPrimMakeTuple) || IsCNodeComposite(inputs[i])) {
         Process(node_fg, cnode, parameters[i - 1], i - 1);
       } else {
         args_.push_back(inputs[i]);

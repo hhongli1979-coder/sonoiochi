@@ -30,7 +30,6 @@ TypeId GetPrimitivePrecision(const CNodePtr &cnode) {
   auto primitive = AnfAlgo::GetCNodePrimitive(cnode);
   MS_EXCEPTION_IF_NULL(primitive);
 
-  // todo: according context to choose except_type;
   TypeId except_type = kTypeUnknown;
   if (primitive->GetAttr(kAttrFixPrecision) != nullptr) {
     auto strExceptDtype = GetValue<std::string>(primitive->GetAttr(kAttrFixPrecision));
@@ -47,14 +46,14 @@ TypeId GetPrimitivePrecision(const CNodePtr &cnode) {
 }
 
 void ResetKernelBuildInfo(const CNodePtr &kernel_node) {
-  for (size_t input_index = 0; input_index < AnfAlgo::GetInputTensorNum(kernel_node); ++input_index) {
+  size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+  for (size_t input_index = 0; input_index < input_num; ++input_index) {
     auto input_kernel_node = AnfAlgo::GetInputNode(kernel_node, input_index);
     MS_EXCEPTION_IF_NULL(input_kernel_node);
     auto kernel_with_index = AnfAlgo::VisitKernel(input_kernel_node, 0);
     auto is_weight_boundary = [](const AnfNodePtr &node) -> bool {
-      if (node->isa<ValueNode>()) {
-        return true;
-      } else if (node->isa<Parameter>() && AnfAlgo::IsParameterWeight(node->cast<ParameterPtr>())) {
+      if (node->isa<ValueNode>() ||
+          (node->isa<Parameter>() && AnfAlgo::IsParameterWeight(node->cast<ParameterPtr>()))) {
         return true;
       }
       return false;
@@ -188,7 +187,8 @@ void GetDefaultFormat(const CNodePtr &kernel_node, std::string *default_format, 
   MS_EXCEPTION_IF_NULL(default_format);
   MS_EXCEPTION_IF_NULL(use_same_format);
   std::unordered_map<std::string, size_t> all_input_formats;
-  for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(kernel_node); ++i) {
+  size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+  for (size_t i = 0; i < input_num; ++i) {
     auto input_kernel_node = AnfAlgo::VisitKernel(kernel_node->input(i + 1), 0).first;
     MS_EXCEPTION_IF_NULL(input_kernel_node);
     if (!input_kernel_node->isa<Parameter>()) {
