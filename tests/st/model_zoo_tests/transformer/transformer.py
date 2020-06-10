@@ -207,12 +207,12 @@ def test_transformer_percision():
     assert np.allclose(loss_scale, expect_loss_scale, 0, 0)
 
     epoch_mseconds = np.array(time_monitor_callback.epoch_mseconds_list)[0]
-    expect_epoch_mseconds = 3267
+    expect_epoch_mseconds = 75365
     print("epoch mseconds: {}".format(epoch_mseconds))
     assert epoch_mseconds <= expect_epoch_mseconds + 5
 
     per_step_mseconds = np.array(time_monitor_callback.per_step_mseconds_list)[0]
-    expect_per_step_mseconds = 327
+    expect_per_step_mseconds = 753
     print("per step mseconds: {}".format(per_step_mseconds))
     assert per_step_mseconds <= expect_per_step_mseconds + 1
 
