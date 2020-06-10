@@ -37,7 +37,7 @@ from src.config import cfg
 from src.dataset import create_transformer_dataset
 from src.weight_init import weight_variable,  normal_weight
 from src.lr_schedule import create_dynamic_lr
-DATA_DIR=""
+DATA_DIR="/home/workspace/mindspore_dataset/transformer/test-mindrecord"
 
 def get_config(version='base', batch_size=1):
     """get config"""
@@ -188,7 +188,7 @@ def test_transformer_percision():
     dataset, repeat_count = create_transformer_dataset(epoch_count=epoch_size, 
                                                        do_shuffle="false",
                                                        enable_data_sink="false",
-                                                       dataset_path=DATA_PATH)
+                                                       dataset_path=DATA_DIR)
 
     netwithloss = TransformerNetworkWithLoss(config, True)
 
@@ -261,7 +261,7 @@ def test_transformer_performance():
     dataset, repeat_count = create_transformer_dataset(epoch_count=epoch_size, 
                                                        do_shuffle="false",
                                                        enable_data_sink="true",
-                                                       dataset_path=DATA_PATH)
+                                                       dataset_path=DATA_DIR)
 
     netwithloss = TransformerNetworkWithLoss(config, True)
 
