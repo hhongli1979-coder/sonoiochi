@@ -107,35 +107,9 @@ class GetRefValueEliminater : public AnfVisitor {
       }
     };
 
-    auto &inputs = node->cast<CNodePtr>()->inputs();
-    if (IsValueNode<FuncGraph>(inputs[0])) {
-      auto func_graph = GetValueNode<FuncGraphPtr>(inputs[0]);
-      if (func_graph == nullptr) {
-        return nullptr;
-      }
-      auto manager = func_graph->manager();
-      MS_EXCEPTION_IF_NULL(manager);
-
-      bool need_update = false;
-      for (auto &n : TopoSort(func_graph->get_return())) {
-        y_ = nullptr;
-        AnfVisitor::Match(prim::kPrimGetRefValue, {gety})(n);
-        if (y_ != nullptr) {
-          (void)manager->Replace(n, y_);
-          need_update = true;
-        }
-      }
-
-      if (!need_update) {
-        return nullptr;
-      } else {
-        return node;
-      }
-    } else {
-      y_ = nullptr;
-      AnfVisitor::Match(prim::kPrimGetRefValue, {gety})(node);
-      return y_;
-    }
+    y_ = nullptr;
+    AnfVisitor::Match(prim::kPrimGetRefValue, {gety})(node);
+    return y_;
   }
 
   void Visit(const AnfNodePtr &) override {}
