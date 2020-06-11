@@ -1,1 +1,0 @@
-../../../../mindspore/ccsrc/dataset/kernels/image/hwc_to_chw_op.h

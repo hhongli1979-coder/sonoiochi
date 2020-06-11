@@ -1,1 +1,0 @@
-../../../../mindspore/ccsrc/dataset/kernels/image/decode_op.cc

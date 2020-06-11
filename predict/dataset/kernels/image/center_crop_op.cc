@@ -1,1 +1,0 @@
-../../../../mindspore/ccsrc/dataset/kernels/image/center_crop_op.cc

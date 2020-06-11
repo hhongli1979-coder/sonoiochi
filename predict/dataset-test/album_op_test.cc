@@ -1,1 +1,0 @@
-../../tests/ut/cpp/dataset/album_op_test.cc

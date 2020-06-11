@@ -1,1 +1,0 @@
-../../tests/ut/cpp/dataset/center_crop_op_test.cc

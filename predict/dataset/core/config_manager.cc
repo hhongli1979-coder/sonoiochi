@@ -1,1 +1,0 @@
-../../../mindspore/ccsrc/dataset/core/config_manager.cc

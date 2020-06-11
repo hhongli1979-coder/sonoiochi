@@ -1,1 +1,0 @@
-../../../../../mindspore/ccsrc/dataset/engine/datasetops/source/image_folder_op.h

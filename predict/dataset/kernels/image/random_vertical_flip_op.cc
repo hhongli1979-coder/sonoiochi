@@ -1,1 +1,0 @@
-../../../../mindspore/ccsrc/dataset/kernels/image/random_vertical_flip_op.cc

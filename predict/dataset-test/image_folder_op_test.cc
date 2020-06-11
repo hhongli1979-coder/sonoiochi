@@ -1,1 +1,0 @@
-../../tests/ut/cpp/dataset/image_folder_op_test.cc

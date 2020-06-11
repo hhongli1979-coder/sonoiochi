@@ -1,1 +1,0 @@
-../../../../../mindspore/ccsrc/dataset/engine/datasetops/source/cifar_op.cc

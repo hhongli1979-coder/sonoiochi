@@ -1,1 +1,0 @@
-../../../../mindspore/ccsrc/dataset/kernels/image/random_crop_op.h

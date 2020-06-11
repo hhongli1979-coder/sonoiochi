@@ -1,1 +1,0 @@
-../../../../mindspore/ccsrc/dataset/kernels/image/normalize_op.cc

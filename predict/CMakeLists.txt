@@ -16,7 +16,6 @@ set(PREDICT_DIR ${CMAKE_CURRENT_SOURCE_DIR})
 set(PREDICT_BUILD_DIR ${CMAKE_CURRENT_SOURCE_DIR}/build)
 set(3RD_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../third_party)
 set(DOTEST_DIR ${PREDICT_BUILD_DIR}/test/doTest)
-set(ENABLE_ANDROID ON)
 
 include_directories(${3RD_DIR})
 include_directories(${3RD_DIR}/flatbuffers/include/)
@@ -37,25 +36,6 @@ if(ENABLE_PREDICT_ARM64 OR ENABLE_PREDICT_ARM32)
 
     add_subdirectory(${3RD_DIR}/securec ${CMAKE_BINARY_DIR}/securec)
     link_directories(${PREDICT_BUILD_DIR}/securec/src)
-
-    include_directories(${3RD_DIR}/eigen/)
-    include_directories(${3RD_DIR}/securec/include)
-    include_directories(${3RD_DIR}/json/include)
-
-    add_library(jpeg-turbo STATIC IMPORTED)
-    set_target_properties(jpeg-turbo PROPERTIES
-        IMPORTED_LOCATION ${3RD_DIR}/libjpeg-turbo/lib/libturbojpeg.a
-    )
-    include_directories(${3RD_DIR}/libjpeg-turbo/include)
-
-    add_subdirectory(${3RD_DIR}/eigen ${CMAKE_BINARY_DIR}/eigen)
-
-    set(nlohmann_json_DIR ${3RD_DIR}/json/build)
-    find_package(nlohmann_json REQUIRED)
-
-    set(OpenCV_DIR ${3RD_DIR}/opencv/build)
-    find_package(OpenCV REQUIRED)
-    include_directories(${OpenCV_INCLUDE_DIRS})
   else()
     message(FATAL_ERROR "please set ANDROID_NDK in environment variable for example: export ANDROID_NDK=/root/usr/android-ndk-r16b/")
   endif()
@@ -86,20 +66,6 @@ else()
     include(${PREDICT_DIR}/../cmake/dependency_gtest.cmake)
     link_directories(${PREDICT_BUILD_DIR}/googletest/googlemock/gtest)
   endif()
-
-  #uses mindspore utils.cmake
-
-  set(ENABLE_X86 ON)
-
-  include(${PREDICT_DIR}/../cmake/utils.cmake)
-
-  include(${PREDICT_DIR}/../cmake/external_libs/jpeg_turbo.cmake)
-
-  include(${PREDICT_DIR}/../cmake/external_libs/eigen.cmake)
-
-  include(${PREDICT_DIR}/../cmake/external_libs/json.cmake)
-
-  include(${PREDICT_DIR}/../cmake/external_libs/opencv.cmake)
 endif()
 
 if (CODE_COVERAGE)
@@ -107,9 +73,7 @@ if (CODE_COVERAGE)
 endif()
 
 add_subdirectory(common)
-add_subdirectory(dataset)
 add_subdirectory(src)
 add_subdirectory(benchmark)
 add_subdirectory(test)
 add_subdirectory(module)
-add_subdirectory(dataset-test)

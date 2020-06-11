@@ -1,1 +1,0 @@
-../../../../../mindspore/ccsrc/dataset/engine/datasetops/source/album_op.cc

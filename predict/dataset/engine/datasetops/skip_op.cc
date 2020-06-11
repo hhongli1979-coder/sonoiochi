@@ -1,1 +1,0 @@
-../../../../mindspore/ccsrc/dataset/engine/datasetops/skip_op.cc

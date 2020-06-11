@@ -1,1 +1,0 @@
-../../../../mindspore/ccsrc/dataset/kernels/image/pad_op.h

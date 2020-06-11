@@ -1,1 +1,0 @@
-../../../mindspore/ccsrc/dataset/core/global_context.cc
