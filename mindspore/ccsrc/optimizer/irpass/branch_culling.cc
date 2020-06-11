@@ -101,7 +101,7 @@ void RunSwitchNodeReplace(const FuncGraphManagerPtr &manager, std::vector<std::p
 
   for (auto &item : repl_node) {
     if (IsPrimitiveCNode(item.second, prim::kPrimReturn)) {
-        func_graph->set_output(item.second->cast<CNodePtr>()->input(1));
+      func_graph->set_output(item.second->cast<CNodePtr>()->input(1));
     } else if (!manager->Replace(item.first, item.second)) {
       MS_LOG(EXCEPTION) << "TransformGraphDependNode replace node failed original:" << item.first->DebugString(2)
                         << " to new: " << item.second->DebugString(2);

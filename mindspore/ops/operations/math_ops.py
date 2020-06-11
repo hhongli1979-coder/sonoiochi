@@ -15,8 +15,8 @@
 
 """Operators for math."""
 
-import numpy as np
 import copy
+import numpy as np
 from ... import context
 from ..._c_expression import signature_rw as sig_rw
 from ..._c_expression import signature_kind as sig_kind
