@@ -77,7 +77,7 @@ AnfNodePtr ConvertGetAttrToTupleGetItem(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(cons);
 
   auto dt = data->abstract();
-  if (!dt) {
+  if (dt != nullptr) {
     return nullptr;
   }
 
