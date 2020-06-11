@@ -14,7 +14,7 @@
 # ============================================================================
 
 """ resolved grad ops """
-from ..ops_resolver import ResolveOp
+from mindspore.ops.ops_resolver import ResolveOp
 
 ops_selector = ResolveOp.new_ops_selector("mindspore.ops.operations._grad_ops", "mindspore.nn.composite_ops")
 
