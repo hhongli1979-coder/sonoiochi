@@ -4,12 +4,6 @@ project(dataset-test)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fPIC -fvisibility=default")
 option(ENABLE_ASAN "Enable Google Sanitizer to find memory bugs" OFF)
 
-if (DEBUG_MODE)
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -g")
-option(ENABLE_ASAN "Enable Google Sanitizer to find memory bugs" ON)
-endif()
-
-set(CMAKE_CXX_STANDARD 17)
 if (ENABLE_ANDROID)
 add_compile_definitions(ENABLE_ANDROID)
 endif()
@@ -66,9 +60,9 @@ add_dependencies(dataset-test gtest)
 
 target_link_libraries(dataset-test dataset_lite mindspore_gvar gtest libsecurec.a)
 
-set(TEST_DIR ${MD_LITE_BUILD_DIR}/dataset-test)
-
+if (ENABLE_X86)
 add_custom_command(TARGET dataset-test POST_BUILD
-        COMMAND mkdir -pv ${TEST_DIR}/sdcard/data/
-        COMMAND cp -r ${MD_LITE_DIR}/dataset-test/data ${TEST_DIR}/sdcard/
-        COMMAND cp ${MD_LITE_DIR}/dataset-test/run_tests.sh ${TEST_DIR})
+        COMMAND mkdir -pv ${MD_LITE_BUILD_DIR}/dataset-test/sdcard/data/
+        COMMAND cp -r ${MD_LITE_DIR}/dataset-test/data ${MD_LITE_BUILD_DIR}/dataset-test/sdcard/
+        COMMAND cp ${MD_LITE_DIR}/dataset-test/run_tests.sh ${MD_LITE_BUILD_DIR}/dataset-test)
+endif()

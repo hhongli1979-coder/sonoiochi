@@ -8,8 +8,6 @@ set_property(SOURCE ${_CURRENT_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE
 # include log_level
 add_library(mindspore_gvar STATIC ${MD_LITE_DIR}/../mindspore/ccsrc/gvar/logging_level.cc)
 
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fPIC -fvisibility=default")
 option(ENABLE_ASAN "Enable Google Sanitizer to find memory bugs" OFF)
 
