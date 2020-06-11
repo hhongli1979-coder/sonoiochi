@@ -1,0 +1,1 @@
+../../../../mindspore/ccsrc/dataset/kernels/image/random_color_adjust_op.h

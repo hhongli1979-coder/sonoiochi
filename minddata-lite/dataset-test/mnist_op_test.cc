@@ -1,0 +1,1 @@
+../../tests/ut/cpp/dataset/mnist_op_test.cc

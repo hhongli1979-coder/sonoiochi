@@ -1,0 +1,1 @@
+../../../../mindspore/ccsrc/dataset/kernels/image/cut_out_op.cc

@@ -25,7 +25,7 @@ usage()
   echo "Usage:"
   echo "bash build.sh [-d] [-r] [-v] [-c on|off] [-t on|off] [-g on|off] [-h] [-b ge] [-m infer|train] \\"
   echo "              [-a on|off] [-Q on|off] [-p on|off] [-i] [-L] [-R] [-D on|off] [-j[n]] [-e gpu|d|cpu] \\"
-  echo "              [-P on|off] [-z [on|off]] [-M on|off] [-V 9.2|10.1] [-I] [-K]"
+  echo "              [-P on|off] [-z [on|off]] [-M on|off] [-V 9.2|10.1] [-I] [-l] [-K]"
   echo ""
   echo "Options:"
   echo "    -d Debug mode"
@@ -52,6 +52,7 @@ usage()
   echo "    -M Enable MPI and NCCL for GPU training, gpu default on"
   echo "    -V Specify the minimum required cuda version, default CUDA 9.2"
   echo "    -I Compile predict, default off"
+  echo "    -l Compile minddata-lite, default off"
   echo "    -K Compile with AKG, default off"
   echo "    -s Enable serving module, default off"
 }
@@ -95,7 +96,7 @@ checkopts()
   ENABLE_AKG="on"
   ENABLE_SERVING="off"
   # Process the options
-  while getopts 'drvj:c:t:hsb:a:g:p:ie:m:I:LRP:Q:D:zM:V:K:s' opt
+  while getopts 'drvj:c:t:hsb:a:g:p:ie:m:I:l:LRP:Q:D:zM:V:K:s' opt
   do
     OPTARG=$(echo ${OPTARG} | tr '[A-Z]' '[a-z]')
     case "${opt}" in
@@ -229,6 +230,17 @@ checkopts()
           PREDICT_PLATFORM="x86_64"
         else
           echo "-I parameter must be arm64 or x86_64"
+          exit 1
+        fi
+        ;;
+      l)
+        COMPILE_MINDDATA_LITE="on"
+        if [[ "$OPTARG" == "arm64" ]]; then
+          MINDDATA_LITE_PLATFORM="arm64"
+        elif [[ "$OPTARG" == "x86_64" ]]; then
+          MINDDATA_LITE_PLATFORM="x86_64"
+        else
+          echo "-l parameter must be arm64 or x86_64"
           exit 1
         fi
         ;;
@@ -480,8 +492,99 @@ build_predict()
     echo "success to build predict project!"
 }
 
+build_minddata_lite()
+{
+    echo "start build minddata-lite project"
+
+    git submodule update --init --recursive third_party/googletest
+
+    if [[ "$MINDDATA" == "arm64" ]]; then
+      git submodule update --init --recursive third_party/eigen
+      git submodule update --init --recursive third_party/json
+      git submodule update --init --recursive third_party/opencv
+      git submodule update --init --recursive third_party/libjpeg-turbo
+    fi
+
+    MD_LITE_BUILD_PATH="${BASEPATH}/minddata-lite/build/${MINDDATA_LITE_PLATFORM}"
+
+    if [[ "X$INC_BUILD" = "Xoff" ]]; then
+      rm -rf "${MD_LITE_BUILD_PATH}"
+    fi
+    mkdir -pv "${MD_LITE_BUILD_PATH}"
+
+    if [[ "$MINDDATA_LITE_PLATFORM" == "arm64" ]]; then
+      if [ "${ANDROID_NDK}" ]; then
+          echo -e "\e[31mANDROID_NDK_PATH=$ANDROID_NDK  \e[0m"
+      else
+          echo -e "\e[31mplease set ANDROID_NDK_PATH in environment variable for example: export ANDROID_NDK=/root/usr/android-ndk-r16b/ \e[0m"
+          exit 1
+      fi
+    fi
+
+    # check LLVM_PATH
+    if [ "${LLVM_PATH}" == "" ]; then
+        echo "Please set LLVM_PATH in env for example export LLVM_PATH=/xxxx/bin/llvm-config"
+        exit
+    fi
+
+    CMAKE_ANDROID_ARGS="-DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK}/build/cmake/android.toolchain.cmake" \
+            -DANDROID_NATIVE_API_LEVEL=android-19 -DANDROID_NDK="${ANDROID_NDK}" \
+            -DANDROID_TOOLCHAIN_NAME="aarch64-linux-android-clang" -DANDROID_STL="c++_shared" \
+            -DANDROID_ABI="arm64-v8a" -DANDROID_ALLOW_UNDEFINED_SYMBOLS=TRUE"
+
+    if [[ "$MINDDATA_LITE_PLATFORM" == "arm64" ]]; then
+      echo "buiding libjpeg-turbo..."
+      cd "${BASEPATH}/third_party/libjpeg-turbo"
+      mkdir -p build && cd build && cmake ${CMAKE_ANDROID_ARGS} -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_INSTALL_PREFIX="${BASEPATH}/third_party/libjpeg-turbo" .. && make -j$THREAD_NUM && make install
+
+      echo "buiding json..."
+      cd "${BASEPATH}/third_party/json"
+      mkdir -p build && cd build && cmake ${CMAKE_ANDROID_ARGS} .. && make -j$THREAD_NUM
+      
+      echo "buiding opencv..."
+      cd "${BASEPATH}/third_party/opencv"
+      mkdir -p build && cd build && cmake ${CMAKE_ANDROID_ARGS} -DBUILD_ANDROID_PROJECTS=OFF -DBUILD_ZLIB=ON .. && make -j$THREAD_NUM
+    fi
+
+    cd "${MD_LITE_BUILD_PATH}"
+    if [[ "$MINDDATA_LITE_PLATFORM" == "arm64" ]]; then
+      cmake ${CMAKE_ANDROID_ARGS} -DMINDDATA_LITE_PLATFORM="$MINDDATA_LITE_PLATFORM" ../..
+    elif [[ "$MINDDATA_LITE_PLATFORM" == "x86_64" ]]; then
+      cmake -DMINDDATA_LITE_PLATFORM="$MINDDATA_LITE_PLATFORM" ../..
+    fi
+
+    make ${VERBOSE} -j$THREAD_NUM
+    if [[ "$MINDDATA_LITE_PLATFORM" == "x86_64" ]]; then
+      cd "${MD_LITE_BUILD_PATH}/dataset-test" && ./run_tests.sh
+    fi
+
+    # copy securec include files
+    mkdir -p "${MD_LITE_BUILD_PATH}/output/include/securec/include"
+    cp "${BASEPATH}"/third_party/securec/include/* "${MD_LITE_BUILD_PATH}"/output/include/securec/include
+    
+    if [[ "$MINDDATA_LITE_PLATFORM" == "arm64" ]]; then
+      # copy libsc++ shared libaray
+      cp ${ANDROID_NDK}/sources/cxx-stl/llvm-libc++/libs/arm64-v8a/libc++_shared.so "${MD_LITE_BUILD_PATH}"/output/lib
+    fi
+
+    cd "${MD_LITE_BUILD_PATH}/output/"
+    if [[ "$MINDDATA_LITE_PLATFORM" == "x86_64" ]]; then
+      tar -cf MDLite-0.3.0-linux_x86_64.tar.gz include/ lib/ --warning=no-file-changed
+    elif [[ "$MINDDATA_LITE_PLATFORM" == "arm64" ]]; then
+      tar -cf MDLite-0.3.0-linux_aarch64.tar.gz include/ lib/ --warning=no-file-changed
+    fi
+    echo "success to build minddata-lite project!"
+}
+
+
+
 if [[ "X$COMPILE_PREDICT" = "Xon" ]]; then
     build_predict
+    echo "---------------- mindspore: build end   ----------------"
+    exit
+elif [[ "X$COMPILE_MINDDATA_LITE" = "Xon" ]]; then
+    build_minddata_lite
     echo "---------------- mindspore: build end   ----------------"
     exit
 else

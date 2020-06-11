@@ -1,0 +1,1 @@
+../../../../mindspore/ccsrc/dataset/kernels/image/rescale_op.h
