@@ -10,5 +10,6 @@ else()
     add_library(API OBJECT
                 datasets.cc
                 iterator.cc
+                transforms.cc
                )
 endif()

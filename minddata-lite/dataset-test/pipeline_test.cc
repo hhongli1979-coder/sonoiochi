@@ -25,6 +25,7 @@
 #include "gtest/gtest.h"
 #include "securec.h"
 #include "dataset/include/datasets.h"
+#include "dataset/include/transforms.h"
 
 using namespace mindspore::dataset;
 using mindspore::MsLogLevel::ERROR;
