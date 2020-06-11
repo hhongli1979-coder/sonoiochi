@@ -26,6 +26,7 @@
 #include "securec.h"
 #include "dataset/include/datasets.h"
 #include "dataset/include/transforms.h"
+#include "dataset/include/iterator.h"
 
 using namespace mindspore::dataset;
 using mindspore::MsLogLevel::ERROR;

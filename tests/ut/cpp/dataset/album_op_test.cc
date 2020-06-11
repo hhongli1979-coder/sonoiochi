@@ -36,6 +36,7 @@
 #include "utils/log_adapter.h"
 #include "securec.h"
 #include "dataset/include/datasets.h"
+#include "dataset/include/transforms.h"
 
 using namespace mindspore::dataset;
 using mindspore::MsLogLevel::ERROR;
@@ -115,7 +116,7 @@ TEST_F(MindDataTestAlbum, TestSequentialAlbumWithSchema) {
       i++;
       di.GetNextAsMap(&tensor_map);
     }
-    MS_LOG(INFO) << "got rows" << i << "\n"; 
+    MS_LOG(INFO) << "got rows" << i << "\n";
     EXPECT_TRUE(i == 14);
   }
 }
@@ -150,7 +151,7 @@ TEST_F(MindDataTestAlbum, TestSequentialAlbumWithSchemaNoOrder) {
 
 TEST_F(MindDataTestAlbum, TestSequentialAlbumWithSchemaFloat) {
   std::string folder_path = datasets_root_path_ + "/test_gen/images";
-  // add the priority column 
+  // add the priority column
   std::string schema_file = datasets_root_path_ + "/test_gen/floatSchema.json";
   auto tree = Build({AlbumSchema(16, 2, 32, folder_path, schema_file), Repeat(2)});
   tree->Prepare();
@@ -201,7 +202,7 @@ TEST_F(MindDataTestAlbum, TestSequentialAlbumWithFullSchema) {
       tensor_map["label"]->GetItemAt<int32_t>(&label, {});
       tensor_map["_priority"]->GetItemAt<double>(&priority, {});
       MS_LOG(DEBUG) << "row: " << i << "\t" << tensor_map["image"]->shape() << "label:" << label << "label shape"
-                    << tensor_map["label"]  << "priority: " << priority << " embedding : " << 
+                    << tensor_map["label"]  << "priority: " << priority << " embedding : " <<
 		    tensor_map["_embedding"]->shape() << "\n";
       i++;
       di.GetNextAsMap(&tensor_map);
@@ -215,7 +216,7 @@ TEST_F(MindDataTestAlbum, TestAlbumDatasetExample) {
   // Create a Album Dataset
   std::string folder_path = datasets_root_path_ + "/test_gen/images";
   std::string schema_file = datasets_root_path_ + "/test_gen/fullSchema.json";
-  std::vector<std::string> column_names = 
+  std::vector<std::string> column_names =
       {"image", "label", "id", "_priority", "_embedding", "_segmented_image", "_processed_image"};
   std::shared_ptr<Dataset> ds = Dataset::AlbumDataset(folder_path, schema_file, column_names, true);
   if (ds == nullptr) { EXPECT_TRUE(false); }
@@ -263,5 +264,3 @@ TEST_F(MindDataTestAlbum, TestAlbumDatasetExample) {
   // Manually terminate the pipeline
   iter->Stop();
 }
-
-
