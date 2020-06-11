@@ -188,8 +188,7 @@ FuncGraphPtr AnfRuntimeAlgorithm::GetCNodeFuncGraphPtr(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(value_node);
   auto value = value_node->value();
   MS_EXCEPTION_IF_NULL(value);
-  auto funcGraPtr = value->cast<FuncGraphPtr>();
-  return funcGraPtr;
+  return value->cast<FuncGraphPtr>();
 }
 
 std::string AnfRuntimeAlgorithm::GetCNodeName(const AnfNodePtr &node) {
@@ -1085,7 +1084,7 @@ TypeId AnfRuntimeAlgorithm::GetPrevNodeOutputPrecision(const AnfNodePtr &node, s
   if (!kernel_with_index.first->isa<CNode>()) {
     return kTypeUnknown;
   }
-  return GetCNodeOutputPrecision(kernel_with_index.first, kernel_with_index.second);
+  return GetCNodeOutputPrecision(kernel_with_index.first);
 }
 }  // namespace session
 }  // namespace mindspore

@@ -191,7 +191,7 @@ class AnfRuntimeAlgorithm {
   static bool IsSwitchCall(const CNodePtr &call_node);
   static bool IsWhileTrueGraph(const KernelGraphPtr &child_graph);
   // get fix output precision of cnode.
-  static TypeId GetCNodeOutputPrecision(const AnfNodePtr &node, size_t index);
+  static TypeId GetCNodeOutputPrecision(const AnfNodePtr &node);
   // get fix output precision from prev node, input_idx is the input index of current node related to prev node.
   static TypeId GetPrevNodeOutputPrecision(const AnfNodePtr &node, size_t input_idx);
 };

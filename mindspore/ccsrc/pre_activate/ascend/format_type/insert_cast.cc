@@ -54,7 +54,7 @@ AnfNodePtr InsertCastForMultipleOutput(const FuncGraphPtr &func_graph, const CNo
       const auto dev_fmt = AnfAlgo::GetOutputFormat(cnode, output_idx);
       TypeId origin_type(kTypeUnknown);
       if (func_graph->has_attr(FUNC_GRAPH_FLAG_COMPOSITE)) {
-        origin_type = AnfAlgo::GetCNodeOutputPrecision(cnode, output_idx);
+        origin_type = AnfAlgo::GetCNodeOutputPrecision(cnode);
       }
       origin_type = origin_type == kTypeUnknown ? infer_type : origin_type;
       const auto device_type = AnfAlgo::GetOutputDeviceDataType(cnode, output_idx);
@@ -98,7 +98,7 @@ AnfNodePtr InsertCastForOutput(const FuncGraphPtr &func_graph, const CNodePtr &c
     const auto infer_type = AnfAlgo::GetOutputInferDataType(cnode, 0);
     TypeId origin_type(kTypeUnknown);
     if (func_graph->has_attr(FUNC_GRAPH_FLAG_COMPOSITE)) {
-      origin_type = AnfAlgo::GetCNodeOutputPrecision(cnode, 0);
+      origin_type = AnfAlgo::GetCNodeOutputPrecision(cnode);
     }
     origin_type = origin_type == kTypeUnknown ? infer_type : origin_type;
     const TypeId device_type = AnfAlgo::GetOutputDeviceDataType(cnode, 0);
@@ -138,7 +138,7 @@ AnfNodePtr ProcessCompositeOp(const FuncGraphPtr &func_graph, const AnfNodePtr &
     auto iter = std::find_if(graph_rets.begin(), graph_rets.end(),
                              [&t](const std::pair<AnfNodePtr, size_t> &ret) { return ret.first == t; });
     if (iter != graph_rets.end()) {
-      auto t_fix_output_type = AnfAlgo::GetCNodeOutputPrecision(t, iter->second);
+      auto t_fix_output_type = AnfAlgo::GetCNodeOutputPrecision(t);
       auto t_output_type = AnfAlgo::GetOutputDeviceDataType(t, iter->second);
       auto graph_output_type = AnfAlgo::GetOutputDeviceDataType(node, iter - graph_rets.begin());
       if (t_fix_output_type == kTypeUnknown && t_output_type == graph_output_type) {

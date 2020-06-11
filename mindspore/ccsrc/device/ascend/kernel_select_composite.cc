@@ -457,7 +457,7 @@ void SetCompositeKernelInfo(const CNodePtr &kernel_node, const std::vector<std::
     graph_output_format.push_back(AnfAlgo::GetOutputFormat(output.first, output.second));
     TypeId output_type(kTypeUnknown);
     if (output.first->isa<CNode>()) {
-      output_type = AnfAlgo::GetCNodeOutputPrecision(output.first, output.second);
+      output_type = AnfAlgo::GetCNodeOutputPrecision(output.first);
     }
     if (output_type == kTypeUnknown) {
       output_type = AnfAlgo::GetOutputDeviceDataType(output.first, output.second);
