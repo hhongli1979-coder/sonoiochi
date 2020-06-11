@@ -182,7 +182,6 @@ void UpdateFracNZReduceOp(const CNodePtr &cnode) {
   }
 }
 
-
 void FillInputFormats(std::unordered_map<std::string, size_t> &all_input_formats, string &pre_format) {
   if (all_input_formats.count(pre_format)) {
     ++all_input_formats[pre_format];
@@ -431,8 +430,8 @@ void UpdateFormatsAndDtypes(const CNodePtr &kernel_node, const std::vector<AnfNo
     auto cnode = anf_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     kernel::KernelBuildInfo::KernelBuildInfoBuilder builder;
-    size_t input_num = AnfAlgo::GetInputTensorNum(cnode);
-    for (size_t j = 0; j < input_num; ++j) {
+    size_t cnode_input_num = AnfAlgo::GetInputTensorNum(cnode);
+    for (size_t j = 0; j < cnode_input_num; ++j) {
       auto input_node = cnode->input(j + 1);
       MS_EXCEPTION_IF_NULL(input_node);
       if (!IsValueNode<tensor::Tensor>(input_node)) {
