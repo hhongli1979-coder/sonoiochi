@@ -304,7 +304,7 @@ AnfNodePtr InsertTransOpForInput(const FuncGraphPtr &func_graph, const AnfNodePt
   return new_cnode;
 }
 
- bool is_weight_boundary(const AnfNodePtr &node) {
+bool is_weight_boundary(const AnfNodePtr &node) {
   if (node->isa<ValueNode>()) {
     return true;
   }
@@ -312,7 +312,7 @@ AnfNodePtr InsertTransOpForInput(const FuncGraphPtr &func_graph, const AnfNodePt
     return true;
   }
   return false;
-};
+}
 
 CNodePtr InsertCastForInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
