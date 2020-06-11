@@ -863,12 +863,12 @@ class Mul(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
     def __infer__(self, input_x, input_y):
-        x_shape = input_x['shape']
-        y_shape = input_y['shape']
-        out_shape = get_broadcast_shape(x_shape, y_shape, self.name)
         x_dtype = input_x['dtype']
         y_dtype = input_y['dtype']
         out_dtype = _MathBinaryOp.do_infer_dtype(x_dtype, y_dtype, mstype.number_type, self.name)
+        x_shape = input_x['shape']
+        y_shape = input_y['shape']
+        out_shape = get_broadcast_shape(x_shape, y_shape, self.name)
         x_value = input_x['value']
         y_value = input_y['value']
         def get_out_value():
