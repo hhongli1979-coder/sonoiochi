@@ -81,7 +81,7 @@ class IncorporateGetitem : public AnfVisitor {
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
     Reset();
     AnfVisitor::Match(prim::kPrimTupleGetItem, {IsCNode, IsValueNode<Int32Imm>})(node);
-    if (node->func_graph() == nullptr ||  idx_ == -1 || fg_ == nullptr) {
+    if (node->func_graph() == nullptr || idx_ == -1 || fg_ == nullptr) {
       return nullptr;
     }
 
@@ -102,7 +102,7 @@ class IncorporateGetitem : public AnfVisitor {
         if (real_output_cnt > 1) {
           return nullptr;
         }
-      } 
+      }
     }
 
     auto new_fg = getitem_transform_(fg_, idx_);
