@@ -89,9 +89,11 @@ class IncorporateGetitem : public AnfVisitor {
       // If composite has muti output, do not split.
       // some composite output has EnvInstance node or DeadCode node should split.
       auto output = fg_->output();
-      if (IsPrimitiveCNode(output, prim::kPrimMakeTuple>()) {
+      if (IsPrimitiveCNode(output, prim::kPrimMakeTuple) {
+        auto output_cnode = output->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(output_cnode);
         auto outputs = output_cnode->inputs();
-        int real_out_put_cnt = 0
+        int real_output_cnt = 0;
         for (size_t i = 1; i < outputs.size(); ++i) {
           if (IsCNode(outputs[i]) || IsValueNode<tensor::Tensor>(outputs[i]) || IsParam(outputs[i])) {
             real_output_cnt++;
@@ -118,7 +120,7 @@ class IncorporateGetitem : public AnfVisitor {
     (void)std::copy(inputs.begin() + 1, inputs.end(), std::back_inserter(args_));
   }
 
-void Visit(const ValueNodePtr &vnode) override {idx_ = GetValue<int>(value->value()); }
+void Visit(const ValueNodePtr &vnode) override {idx_ = GetValue<int>(vnode->value()); }
 
   void Reset() {
     idx_ = -1;
