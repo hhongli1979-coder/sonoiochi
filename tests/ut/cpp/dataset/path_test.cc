@@ -123,6 +123,6 @@ TEST_F(MindDataTestPath, Test2) {
 #ifndef ENABLE_ANDROID
   Path p9(ROOT_DIR + "/tmp/test_path");
   ASSERT_TRUE(p9.CreateDirectories().IsOk());
-  ASSERT_EQ(remove(ROOT_DIR + "/tmp/test_path"), 0);
+  ASSERT_EQ(remove((ROOT_DIR + "/tmp/test_path").c_str()), 0);
 #endif
 }

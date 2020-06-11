@@ -16,4 +16,5 @@ add_library(engine-datasetops-source OBJECT
     celeba_op.cc
     text_file_op.cc
     clue_op.cc
+    album_op.cc
     )

@@ -13,6 +13,7 @@ add_library(engine OBJECT
     data_buffer.cc
     data_schema.cc
     dataset_iterator.cc
+    data_helper.cc
     )
 target_include_directories(engine PRIVATE ${pybind11_INCLUDE_DIRS})
 
