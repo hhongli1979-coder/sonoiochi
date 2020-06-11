@@ -104,7 +104,6 @@ class IncorporateGetitem : public AnfVisitor {
     auto &inputs = cnode->inputs();
     if (IsCNodeComposite(cnode)) {
       auto fg = GetValueNode<FuncGraphPtr>(inputs[0]);
-      MS_EXCEPTION_IF_NULL(fg);
       // If composite has muti output, do not split.
       // some composite has EnvInstance node or DeadCode node.
       auto output = fg->output();
@@ -173,8 +172,6 @@ class IncorporateGetitem : public AnfVisitor {
 
 class IncorporateGetitemFromParam : public AnfVisitor {
  public:
-  IncorporateGetitemFromParam() {}
-
   void Process(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const AnfNodePtr &param, size_t input_idx) {
     auto mng = func_graph->manager();
     MS_EXCEPTION_IF_NULL(mng);
@@ -234,10 +231,14 @@ class IncorporateGetitemFromParam : public AnfVisitor {
     Reset();
 
     auto cnode = node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode);
+    if (cnode == nullptr) {
+      return nullptr;
+    }
     auto &inputs = cnode->inputs();
     auto fg = GetValueNode<FuncGraphPtr>(inputs[0]);
-    MS_EXCEPTION_IF_NULL(fg);
+    if (fg == nullptr) {
+      return nullptr;
+    }
     auto mng = fg->manager();
     MS_EXCEPTION_IF_NULL(mng);
     auto parameters = fg->parameters();
@@ -284,15 +285,15 @@ class IncorporateGetitemFromParam : public AnfVisitor {
 
         // update users of new parameter.
         for (auto &user : node_users[new_fg_parameters[param_i]]) {
-          tmp_idx_ = -1;
+          idx_ = -1;
           AnfVisitor::Match(prim::kPrimTupleGetItem, {IsParam, IsValueNode<Int32Imm>})(user.first);
-          if (tmp_idx_ == -1) {
+          if (idx_ == -1) {
             MS_LOG(ERROR) << "User of: " << new_fg_parameters[param_i]->DebugString()
                           << " must be tuple getitem here, but got: " << user.first->DebugString();
             return nullptr;
           }
 
-          if (input_i == IntToSize(tmp_idx_)) {
+          if (input_i == IntToSize(idx_)) {
             for (auto &sub_user : node_users[user.first]) {
               auto sub_user_cnode = sub_user.first->cast<CNodePtr>();
               MS_EXCEPTION_IF_NULL(sub_user_cnode);
@@ -315,24 +316,24 @@ class IncorporateGetitemFromParam : public AnfVisitor {
     return new_call;
   }
 
-  void Visit(const ValueNodePtr &vnode) override { tmp_idx_ = GetValue<int>(vnode->value()); }
+  void Visit(const ValueNodePtr &vnode) override { idx_ = GetValue<int>(vnode->value()); }
 
-  void Visit(const CNodePtr &cnode) {}
+  void Visit(const CNodePtr &cnode) override {}
 
   void Reset() {
     replace_parameters_.clear();
-    need_update_ = false;
     args_.clear();
     inputs_num_.clear();
-    tmp_idx_ = -1;
+    need_update_ = false;
+    idx_ = -1;
   }
 
  private:
   std::vector<bool> replace_parameters_{};
-  bool need_update_{false};
   std::vector<AnfNodePtr> args_{};
   std::vector<size_t> inputs_num_{};
-  int tmp_idx_{-1};
+  bool need_update_{false};
+  int idx_{-1};
 };
 
 // {prim::kPrimTupleGetItem, {{prim::kPrimSwitch, X, G1, G2}, Xs}, C}
