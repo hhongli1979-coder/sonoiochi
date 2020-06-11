@@ -293,6 +293,64 @@ def get_bprop_range(self):
     return bprop
 
 
+@bprop_getters.register(P.EmbeddingLookup)
+def get_bprop_embedding_lookup(self):
+    """Generate bprop for EmbeddingLookup"""
+    get_dtype = P.DType()
+    def bprop(x, indices, axis, offset, reduce_scatter_flag, split_num, out, dout):
+        if F.rank(dout) == 0:
+            dout = P.ExpandDims()(dout, -1)
+        if F.rank(indices) == 0:
+            indices = P.ExpandDims()(indices, -1)
+        x_shp = shape_op(x)
+        ind_shp = shape_op(indices)
+
+        if reduce_scatter_flag:
+            # Step 1: The backward operator of 'Concat'
+            after_concat_bp = ()
+            before_concat_shape = ()
+            before_concat_one_shape = shape_op(dout)
+            before_concat_one_shape[0] = before_concat_one_shape[0] / split_num
+            for j in range(split_num):
+                before_concat_shape = before_concat_shape + (before_concat_one_shape,)
+            before_concat = {'shape': before_concat_shape,
+                             'dtype': get_dtype(dout)}
+            # Step 1.1: There are 'split_num' partitions, and the partition is conducted along dimension 0.
+            out_offset = G.ConcatOffset(split_num, 0)(before_concat)
+            for i in range(split_num):
+                slice_out = P.Slice()(dout, out_offset[i], shape_op(before_concat[i]))
+                after_concat_bp = after_concat_bp + (slice_out,)
+
+            # Step 2: The backward operator of 'HostReduceScatter'
+            host_allgather = P.HostAllGather((0, 1, 2, 3, 4, 5, 6, 7))
+            after_reducescatter_bp = host_allgather(after_concat_bp)
+
+            # Step 3: The backward operator of 'StridedSlice'
+            look_up_out_shape = x_shp[:axis] + ind_shp + x_shp[axis + 1:]
+            ss_grad = G.StridedSliceGrad()
+            # End: 'dlook_up_out' is the result of look-up
+            dlook_up_out = ss_grad(after_reducescatter_bp, look_up_out_shape, [0], [look_up_out_shape[0]], [split_num])
+
+            actual_dout = dlook_up_out
+        else:
+            actual_dout = dout
+
+        out_shp = shape_op(actual_dout)
+        perm_1 = _generate_shape_index(out_shp, ind_shp, axis)
+        values_transpose = transpose(actual_dout, perm_1)
+        new_indices = indices - F.scalar_to_tensor(offset)
+        if axis == 0:
+            # Spare case
+            return (new_indices, actual_dout), zeros_like(indices), zeros_like(axis)
+        # Here, 'unsorted_segment_sum' relies on the fact that it returns 0 when index is negative and
+        # index is out of the range.
+        params_grad = unsorted_segment_sum(values_transpose, new_indices, shape_op(x)[axis])
+        # Example: out_shape:(3,2,3) axis 2 -> (1,2,0)
+        perm_2 = _generate_inverse_index(x_shp, axis)
+        params_grad = transpose(params_grad, perm_2)
+        return params_grad, zeros_like(indices), zeros_like(axis)
+    return bprop
+
 @bprop_getters.register(P.Pack)
 def get_bprop_pack(self):
     """Generate bprop for Pack"""
