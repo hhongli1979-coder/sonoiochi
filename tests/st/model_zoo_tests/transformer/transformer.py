@@ -175,9 +175,9 @@ def test_transformer_percision():
 
     callback = ModelCallback()
 
-    scale_manager = DynamicLossScaleManager(init_loss_scale=cfg.init_loss_scale_value,
+    scale_manager = DynamicLossScaleManager(init_loss_scale=4194304,
                                             scale_factor=cfg.scale_factor,
-                                            scale_window=cfg.scale_window)
+                                            scale_window=3)
     update_cell = scale_manager.get_update_cell()
     netwithgrads = TransformerTrainOneStepWithLossScaleCell(netwithloss, optimizer=optimizer,
                                                             scale_update_cell=update_cell)
@@ -189,20 +189,20 @@ def test_transformer_percision():
 
     # assertion occurs while the loss value, overflow state or loss_scale value is wrong
     loss_value = np.array(callback.loss_list)
-    assert np.allclose(loss_value[0], 11.241602, 0, 0.000005)
+    assert np.allclose(loss_value[0], 11.241601, 0, 0.000005)
 
-    expect_loss_value = [11.241602, 11.243225, 11.21745, 11.2041645, 11.197502,
-                        11.194958, 11.167209, 11.125777, 11.13634, 11.099272]
+    expect_loss_value = [11.241601, 11.243241, 11.217464, 11.204183, 11.213789,
+                        11.215362, 11.190522, 11.150371, 11.1918745, 11.16007]
     print("loss value: {}".format(loss_value))
     assert np.allclose(loss_value[0:10], expect_loss_value, 0, 0.0005)
 
     overflow = np.array(callback.overflow_list)
-    expect_overflow = [False, False, False, False, False, False, False, False, False, False]
+    expect_overflow = [False, False, False, True, False, False, False, True, False, False]
     print("overflow: {}".format(overflow))
     assert (overflow[0:10] == expect_overflow).all()
 
     loss_scale = np.array(callback.lossscale_list)
-    expect_loss_scale = [1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0]
+    expect_loss_scale = [4194304.0, 4194304.0, 8388608.0, 4194304.0, 4194304.0, 4194304.0, 8388608.0, 4194304.0, 4194304.0, 4194304.0]
     print("loss scale: {}".format(loss_scale))
     assert np.allclose(loss_scale[0:10], expect_loss_scale, 0, 0)
 
