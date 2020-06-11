@@ -20,6 +20,7 @@
 #include <vector>
 #include <memory>
 #include "kernel/ascend_kernel_mod.h"
+#include "kernel/tbe/tbe_utils.h"
 
 namespace mindspore {
 namespace kernel {
