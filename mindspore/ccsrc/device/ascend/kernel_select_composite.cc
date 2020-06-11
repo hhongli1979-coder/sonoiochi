@@ -237,7 +237,7 @@ void GetDefaultFormat(const CNodePtr &kernel_node, std::string *default_format, 
     *default_format = pairs.begin()->first;
   }
 
-  for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(kernel_node); ++i) {
+  for (size_t i = 0; i < input_num; ++i) {
     auto input_kernel_node = AnfAlgo::VisitKernel(kernel_node->input(i + 1), 0).first;
     MS_EXCEPTION_IF_NULL(input_kernel_node);
     if (!input_kernel_node->isa<Parameter>() ||
@@ -261,19 +261,20 @@ void UpdateCompositeInputsKernelInfo(const CNodePtr &kernel_node, const std::vec
   MS_EXCEPTION_IF_NULL(graph_input_type);
   // We set same format to all inputs of composite subgraph, and process this latter.
   // We set dtype to inputs of composite subgraph same as infer dtypes.
-  for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(kernel_node); ++i) {
+  size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+  for (size_t i = 0; i < input_num; ++i) {
     auto input_kernel_node = AnfAlgo::VisitKernel(kernel_node->input(i + 1), 0).first;
     MS_EXCEPTION_IF_NULL(input_kernel_node);
     if (use_same_format) {
-      bool canConvert = true;
+      bool can_convert = true;
       if (default_format == kOpFormat_FRAC_NZ) {
         auto infer_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, i);
         if (!CanConvertDefaultShapeToNZ(infer_shape)) {
           MS_LOG(WARNING) << "Shape can't be converted to frac nz shape, so use default format instead";
-          canConvert = false;
+          can_convert = false;
         }
       }
-      if (canConvert) {
+      if (can_convert) {
         graph_input_format->push_back(default_format);
       } else {
         graph_input_format->push_back(kOpFormat_DEFAULT);
@@ -303,7 +304,7 @@ void UpdateCompositeInputsKernelInfo(const CNodePtr &kernel_node, const std::vec
     graph_input_type->push_back(AnfAlgo::GetOutputInferDataType(input_kernel_node, 0));
   }
 
-  for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(kernel_node); ++i) {
+  for (size_t i = 0; i < input_num; ++i) {
     kernel::KernelBuildInfo::KernelBuildInfoBuilder builder;
     std::vector<std::string> outputs_format = {(*graph_input_format)[i]};
     std::vector<TypeId> outputs_device_type = {(*graph_input_type)[i]};
@@ -362,9 +363,14 @@ void UpdateFormatsAndDtypes(const CNodePtr &kernel_node, const std::vector<AnfNo
   MS_EXCEPTION_IF_NULL(graph_input_format);
   MS_EXCEPTION_IF_NULL(graph_input_type);
   // update graph input format and dtype use inner ops.
-  std::vector<bool> need_update(AnfAlgo::GetInputTensorNum(kernel_node), false);
+  size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+  if (graph_input_format->size() != input_num) {
+    MS_LOG(EXCEPTION) << "Graph input format size is not equal to input num of cnode[" << kernel_node->DebugString()
+                      << "], [%" << graph_input_format->size() << "] != [%" << input_num << "]";
+  }
+  std::vector<bool> need_update(input_num, false);
   auto &node_users = mng->node_users();
-  for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(kernel_node); ++i) {
+  for (size_t i = 0; i < input_num; ++i) {
     auto &input = input_list[i];
     auto iter = node_users.find(input);
     if (iter == node_users.end() || iter->second.empty()) {
@@ -399,7 +405,7 @@ void UpdateFormatsAndDtypes(const CNodePtr &kernel_node, const std::vector<AnfNo
     }
   }
 
-  for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(kernel_node); ++i) {
+  for (size_t i = 0; i < input_num; ++i) {
     if (!need_update[i]) {
       continue;
     }
@@ -425,7 +431,8 @@ void UpdateFormatsAndDtypes(const CNodePtr &kernel_node, const std::vector<AnfNo
     auto cnode = anf_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     kernel::KernelBuildInfo::KernelBuildInfoBuilder builder;
-    for (size_t j = 0; j < AnfAlgo::GetInputTensorNum(cnode); ++j) {
+    size_t input_num = AnfAlgo::GetInputTensorNum(cnode);
+    for (size_t j = 0; j < input_num; ++j) {
       auto input_node = cnode->input(j + 1);
       MS_EXCEPTION_IF_NULL(input_node);
       if (!IsValueNode<tensor::Tensor>(input_node)) {
