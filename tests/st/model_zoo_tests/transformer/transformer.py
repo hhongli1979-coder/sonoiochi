@@ -157,7 +157,7 @@ def test_transformer_percision():
     context.set_context(reserve_class_name_in_scope=False, enable_auto_mixed_precision=False)
     version = os.getenv('VERSION', 'large')
     batch_size = 96
-    epoch_size=1
+    epoch_size=3
     config = get_config(version=version, batch_size=batch_size)
     dataset, repeat_count = create_transformer_dataset(epoch_count=epoch_size, 
                                                        do_shuffle="false",
@@ -189,32 +189,32 @@ def test_transformer_percision():
 
     # assertion occurs while the loss value, overflow state or loss_scale value is wrong
     loss_value = np.array(callback.loss_list)
-#    assert np.allclose(loss_value[0], 10.713456, 0, 0.000005)
+    assert np.allclose(loss_value[0], 11.241602, 0, 0.000005)
 
-    expect_loss_value = [10.713456, 10.712404, 10.702799, 10.701973, 10.699727, 10.702712, 10.686322, 10.661466,
-                         10.643679, 10.633392]
+    expect_loss_value = [11.241602, 11.243225, 11.21745, 11.2041645, 11.197502,
+                        11.194958, 11.167209, 11.125777, 11.13634, 11.099272]
     print("loss value: {}".format(loss_value))
-#    assert np.allclose(loss_value, expect_loss_value, 0, 0.0005)
+    assert np.allclose(loss_value[0:10], expect_loss_value, 0, 0.0005)
 
     overflow = np.array(callback.overflow_list)
     expect_overflow = [False, False, False, False, False, False, False, False, False, False]
     print("overflow: {}".format(overflow))
-    assert (overflow == expect_overflow).all()
+    assert (overflow[0,10] == expect_overflow).all()
 
     loss_scale = np.array(callback.lossscale_list)
     expect_loss_scale = [1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0]
     print("loss scale: {}".format(loss_scale))
-    assert np.allclose(loss_scale, expect_loss_scale, 0, 0)
+    assert np.allclose(loss_scale[0:10], expect_loss_scale, 0, 0)
 
-    epoch_mseconds = np.array(time_monitor_callback.epoch_mseconds_list)[0]
-    expect_epoch_mseconds = 78050
+    epoch_mseconds = np.array(time_monitor_callback.epoch_mseconds_list)[2]
+    expect_epoch_mseconds = 3180
     print("epoch mseconds: {}".format(epoch_mseconds))
-#    assert epoch_mseconds <= expect_epoch_mseconds + 5
+    assert epoch_mseconds <= expect_epoch_mseconds + 20
 
-    per_step_mseconds = np.array(time_monitor_callback.per_step_mseconds_list)[0]
-    expect_per_step_mseconds = 7805
+    per_step_mseconds = np.array(time_monitor_callback.per_step_mseconds_list)[2]
+    expect_per_step_mseconds = 318
     print("per step mseconds: {}".format(per_step_mseconds))
-#    assert per_step_mseconds <= expect_per_step_mseconds + 1
+    assert per_step_mseconds <= expect_per_step_mseconds + 2
 
 if __name__ == '__main__':
     np.random.seed(1)
