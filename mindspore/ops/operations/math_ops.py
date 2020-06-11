@@ -251,9 +251,9 @@ class _Reduce(PrimitiveWithInfer):
         value = None
         if input_x['value'] is not None:
             prim_map = {
-                'ReduceSum' : np.sum,
-                'ReduceMax' : np.max,
-                'ReduceMin' : np.min,
+                'ReduceSum': np.sum,
+                'ReduceMax': np.max,
+                'ReduceMin': np.min,
             }
             np_reduce_func = prim_map.get(self.name, None)
 

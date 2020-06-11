@@ -780,8 +780,8 @@ void GetGraphRealOutput(const FuncGraphPtr &func_graph, std::vector<std::pair<An
     }
     return;
   }
-   MS_EXCEPTION(ArgumentError) << "Unknown  output type: " << output->DebugString(2)
-                               << " of graph: " << func_graph->ToString();
+  MS_EXCEPTION(ArgumentError) << "Unknown  output type: " << output->DebugString(2)
+                              << " of graph: " << func_graph->ToString();
 }
 }  // namespace kernel
 }  // namespace mindspore
