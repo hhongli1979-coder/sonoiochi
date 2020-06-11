@@ -6,7 +6,7 @@ from mindspore import Tensor, Parameter
 from mindspore.common.initializer import initializer
 from mindspore.nn import Cell
 from mindspore.ops import operations as P
-from mindspore.ops.operations.composite_ops import LambUpdateWithLR, LambNextMV
+from mindspore.nn.composite_ops import LambUpdateWithLR, LambNextMV
 from mindspore.ops import functional as F
 from mindspore.common import dtype as mstype
 
