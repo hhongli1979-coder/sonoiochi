@@ -149,7 +149,11 @@ class TimeMonitor(Callback):
         self.epoch_mseconds_list.append(epoch_mseconds)
         self.per_step_mseconds_list.append(epoch_mseconds / self.data_size)
 
-def test_transformer_percision():
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_transformer():
     """
     Transformer training.
     """
@@ -219,4 +223,4 @@ def test_transformer_percision():
 
 if __name__ == '__main__':
     np.random.seed(1)
-    test_transformer_percision()
+    test_transformer()
