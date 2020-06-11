@@ -17,6 +17,7 @@
 import time
 import argparse
 import os
+import pytest
 import numpy as np
 import mindspore.common.dtype as mstype
 from mindspore.common.tensor import Tensor
