@@ -971,6 +971,80 @@ class DepthwiseConv2dNative(PrimitiveWithInfer):
         validator.check_tensor_type_same(args, mstype.number_type, self.name)
         return x_dtype
 
+class AvgPool1D(PrimitiveWithInfer):
+    r"""
+    Average pooling for temporal data.
+
+    Applies a 1D average pooling over an input Tensor which can be regarded as a composition of 1D input planes.
+
+    Typically the input is of shape :math:`(N_{in}, C_{in}, H_{in}, W_{in})`, AvgPool1D outputs
+    regional average in the :math:`(W_{in})`-dimension. Given kernel size
+    :math:`ks = l_{ker}` and stride :math:`s = s_0`, the operation is as follows.
+
+    .. math::
+        \text{output}(N_i, C_j, H_k, l) = \frac{1}{l_{ker}} \sum_{n=0}^{l_{ker}-1}
+        \text{input}(N_i, C_j, H_k, s_0 \times l + n)
+
+    Args:
+        kernel_size (int): The size of kernel window used to take the average value, Default: 1.
+        stride (int): The distance of kernel moving, an int number that represents
+            the width of movement is strides, Default: 1.
+        pads (list): The padding list for both sides. The element should be non-negative int number.
+        ceil_mode: when True, will use `ceil` instead of `floor` to compute the output shape
+        count_include_pad: when True, will include the zero-padding in the averaging calculation
+
+    Inputs:
+        - **input** (Tensor) - Tensor of shape :math:`(N, C, H, W_{in})`.
+
+    Outputs:
+        Tensor of shape :math:`(N, C, H, W_{out})`.
+
+    Examples:
+        >>> pool = P.AvgPool1D(kernel_size=6, stride=1)
+        >>> x = Tensor(np.random.randint(0, 10, [1, 3, 1, 6]), mindspore.float32)
+        >>> output = pool(x)
+        >>> output.shape()
+        (1, 3, 1, 1)
+    """
+
+    @prim_attr_register
+    def __init__(self, kernel_size=1, stride=1, pads=(0, 0), ceil_mode=False, count_include_pad=True):
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
+        validator.check_value_type('kernel_size', kernel_size, [int], self.name)
+        validator.check_value_type('stride', stride, [int], self.name)
+        validator.check_integer("kernel_size", kernel_size, 1, Rel.GE, self.name)
+        validator.check_integer("stride", stride, 1, Rel.GE, self.name)
+
+        validator.check_value_type("pads", pads, [tuple, list], self.name)
+        validator.check_integer("pads len", len(pads), 2, Rel.EQ, self.name)
+        for pad in pads:
+            if not (isinstance(pad, int) and pad >= 0):
+                raise ValueError(f"For '{self.name}', pads element should be an non-negative int number ")
+
+        validator.check_value_type('ceil_mode', ceil_mode, [bool], self.name)
+        validator.check_value_type('count_include_pad', count_include_pad, [bool], self.name)
+
+    def infer_shape(self, x_shape):
+        validator.check_integer("x rank", len(x_shape), 4, Rel.EQ, self.name)
+        batch, channel, input_h, input_w = x_shape
+
+        out_w = (input_w + self.pads[0] + self.pads[2] - self.kernel_size) / self.stride + 1
+        if self.ceil_mode:
+            out_w = math.ceil(out_w)
+        else:
+            out_w = math.floor(out_w)
+        out_shape = [batch, channel, input_h, out_w]
+
+        for shape_value in out_shape:
+            if shape_value <= 0:
+                raise ValueError(f"For '{self.name}' The kernel size is not valid, "
+                                 f"please check it if is larger than data's shape size.")
+        return out_shape
+
+    def infer_dtype(self, x_dtype):
+        validator.check_subclass("input", x_dtype, mstype.tensor, self.name)
+        return x_dtype
+
 
 class _Pool(PrimitiveWithInfer):
     r"""
