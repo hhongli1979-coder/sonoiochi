@@ -94,7 +94,7 @@ std::string CNode::fullname_with_scope() {
       auto fg_flag = func_graph->get_attr(FUNC_GRAPH_FLAG_COMPOSITE);
       if (fg_flag != nullptr) {
         auto fg_name = GetValue<std::string>(fg_flag);
-        fullname_with_scope_ += "Composite_" + fg_name;
+        fullname_with_scope_ += "composite_" + fg_name;
       } else {
         fullname_with_scope_ += func_graph->ToString();
       }
