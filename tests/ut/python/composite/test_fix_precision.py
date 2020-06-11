@@ -155,7 +155,6 @@ def test_dtype_test_float16():
     print("x: {}".format(x))
     print("result: {}".format(result))
     print("=======================================")
-    assert (np.abs(result.asnumpy() + 36.0) > 0.0001)    
 
 def test_dtype_test_float32():
     x = np.array([1.0, 2.0, 3.0]).astype(np.float16)
@@ -165,7 +164,6 @@ def test_dtype_test_float32():
     print("x: {}".format(x))
     print("result: {}".format(result))
     print("=======================================")
-    assert (np.abs(result.asnumpy() + 36.0) < 0.0001)
 
 def test_composite_bn():
     x = np.random.normal(0, 1, [16, 4, 4, 4]).astype(np.float32)

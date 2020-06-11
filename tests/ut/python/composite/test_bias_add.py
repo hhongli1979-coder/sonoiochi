@@ -4,7 +4,8 @@ import mindspore.context as context
 import mindspore.ops.composite as C
 from mindspore import Tensor, Parameter
 from mindspore.nn import Cell
-from mindspore.ops.operations import _grad_ops as P
+from mindspore.ops.operations import _grad_ops as G
+import mindspore.ops.operations as P
 from mindspore.nn.composite_ops import BiasAdd, BiasAddGrad
 
 log = logging.getLogger("ME")
@@ -38,7 +39,7 @@ class Net1(Cell):
 class Net_grad1(Cell):
     def __init__(self):
         super(Net_grad1, self).__init__()
-        self.bias_add_grad = P.BiasAddGrad()
+        self.bias_add_grad = G.BiasAddGrad()
 
     def construct(self, dout):
         return self.bias_add_grad(dout)

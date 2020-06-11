@@ -94,66 +94,66 @@ def tensor_all(*args):
     return res
 
 # composite not inline funcGraph
-def test_composite_lamb_update_with_lr():
-    shape = [1, 16]
-    oshape = [1]
-    x1 = np.random.normal(0, 1, oshape).astype(np.float32)
-    x2 = np.random.normal(0, 1, oshape).astype(np.float32)
-    x3 = np.random.normal(0, 1, oshape).astype(np.float32)
-    x4 = np.random.normal(0, 1, oshape).astype(np.float32)
-    x5 = np.random.normal(0, 1, shape).astype(np.float32)
-    gy = np.random.normal(0, 1, oshape).astype(np.float32)
-    se = np.random.normal(0, 1, oshape).astype(np.float32)
-    my = np.random.normal(0, 1, oshape).astype(np.float32)
+# def test_composite_lamb_update_with_lr():
+#     shape = [1, 16]
+#     oshape = [1]
+#     x1 = np.random.normal(0, 1, oshape).astype(np.float32)
+#     x2 = np.random.normal(0, 1, oshape).astype(np.float32)
+#     x3 = np.random.normal(0, 1, oshape).astype(np.float32)
+#     x4 = np.random.normal(0, 1, oshape).astype(np.float32)
+#     x5 = np.random.normal(0, 1, shape).astype(np.float32)
+#     gy = np.random.normal(0, 1, oshape).astype(np.float32)
+#     se = np.random.normal(0, 1, oshape).astype(np.float32)
+#     my = np.random.normal(0, 1, oshape).astype(np.float32)
 
-    net = LambUpdateNet(shape)
-    net1 = LambNextMVNetTbe()
+#     net = LambUpdateNet(shape)
+#     net1 = LambNextMVNetTbe()
 
-    x6 = net.x6.data.asnumpy().copy()
+#     x6 = net.x6.data.asnumpy().copy()
 
-    tx1, tx2, tx3, tx4, tx5, tx6, tgy, tse, tmy = tensor_all(x1, x2, x3, x4, x5, x6, gy, se, my)
+#     tx1, tx2, tx3, tx4, tx5, tx6, tgy, tse, tmy = tensor_all(x1, x2, x3, x4, x5, x6, gy, se, my)
 
-    _ = net(tx1, tx2, tx3, tx4, tx5, tgy, tse, tmy)
-    tres = net1(tx1, tx2, tx3, tx4, tx5, tx6, tgy, tse, tmy)
+#     _ = net(tx1, tx2, tx3, tx4, tx5, tgy, tse, tmy)
+#     tres = net1(tx1, tx2, tx3, tx4, tx5, tx6, tgy, tse, tmy)
 
-    ares = net.x6.data.asnumpy().copy()
+#     ares = net.x6.data.asnumpy().copy()
 
-    print("=======================================")
-    print("x6 before:\n{}".formata(x6))
-    print("white res:\n{}".format(ares)) # x6 will be inplace change
-    print("tbe b res:\n{}".format(tres))
-    print("=======================================")
+#     print("=======================================")
+#     print("x6 before:\n{}".formata(x6))
+#     print("white res:\n{}".format(ares)) # x6 will be inplace change
+#     print("tbe b res:\n{}".format(tres))
+#     print("=======================================")
 
 
-def test_composite_lamb_next_mv():
-    shape = [1, 16]
-    i1 = np.random.normal(0, 1, shape).astype(np.float32)
-    i3 = np.random.normal(0, 1, shape).astype(np.float32)
-    i4 = np.random.normal(0, 1, shape).astype(np.float32)
-    i6 = np.random.normal(0, 1, shape).astype(np.float32)
-    i7 = np.random.normal(0, 1, shape).astype(np.float32)
-    i8 = np.random.normal(0, 1, shape).astype(np.float32)
-    i9 = np.random.normal(0, 1, shape).astype(np.float32)
-    x0 = np.random.normal(0, 1, shape).astype(np.float32)
-    x1 = np.random.normal(0, 1, shape).astype(np.float32)
-    x2 = np.random.normal(0, 1, shape).astype(np.float32)
-    x3 = np.random.normal(0, 1, shape).astype(np.float32)
+# def test_composite_lamb_next_mv():
+#     shape = [1, 16]
+#     i1 = np.random.normal(0, 1, shape).astype(np.float32)
+#     i3 = np.random.normal(0, 1, shape).astype(np.float32)
+#     i4 = np.random.normal(0, 1, shape).astype(np.float32)
+#     i6 = np.random.normal(0, 1, shape).astype(np.float32)
+#     i7 = np.random.normal(0, 1, shape).astype(np.float32)
+#     i8 = np.random.normal(0, 1, shape).astype(np.float32)
+#     i9 = np.random.normal(0, 1, shape).astype(np.float32)
+#     x0 = np.random.normal(0, 1, shape).astype(np.float32)
+#     x1 = np.random.normal(0, 1, shape).astype(np.float32)
+#     x2 = np.random.normal(0, 1, shape).astype(np.float32)
+#     x3 = np.random.normal(0, 1, shape).astype(np.float32)
 
-    net = LambNextMVNet(shape)
-    net1 = LambNextMVNetTbe()
+#     net = LambNextMVNet(shape)
+#     net1 = LambNextMVNetTbe()
 
-    i2 = net.i2.data.asnumpy().copy()
-    i5 = net.i5.data.asnumpy().copy()
+#     i2 = net.i2.data.asnumpy().copy()
+#     i5 = net.i5.data.asnumpy().copy()
 
-    ti1, ti2, ti3, ti4, ti5, ti6, ti7, ti8, ti9, tx0, tx1, tx2, tx3 = \
-        tensor_all(i1, i2, i3, i4, i5, i6, i7, i8, i9, x0, x1, x2, x3)
+#     ti1, ti2, ti3, ti4, ti5, ti6, ti7, ti8, ti9, tx0, tx1, tx2, tx3 = \
+#         tensor_all(i1, i2, i3, i4, i5, i6, i7, i8, i9, x0, x1, x2, x3)
 
-    wa3, wup = net(ti1, ti3, ti4, ti6, ti7, ti8, ti9, tx0, tx1, tx2, tx3)
-    ba3, ba0, ba1, bup = net1(ti1, ti2, ti3, ti4, ti5, ti6, ti7, ti8, ti9, tx0, tx1, tx2, tx3)
-    wi2 = net.i2.data.asnumpy().copy()
-    wi5 = net.i5.data.asnumpy().copy()
+#     wa3, wup = net(ti1, ti3, ti4, ti6, ti7, ti8, ti9, tx0, tx1, tx2, tx3)
+#     ba3, ba0, ba1, bup = net1(ti1, ti2, ti3, ti4, ti5, ti6, ti7, ti8, ti9, tx0, tx1, tx2, tx3)
+#     wi2 = net.i2.data.asnumpy().copy()
+#     wi5 = net.i5.data.asnumpy().copy()
 
-    print("==========================================")
-    print("before: \ni2:\n{}\ni5:\n{}".format(i2, i5))
-    print("wa3:{}\nwi2:\n{}\nwi5:\n{}\nwup:\n{}".format(wa3, wi2, wi5, wup))
-    print("ba3:{}\nbi2:\n{}\nbi5:\n{}\nbup:\n{}".format(ba3, ba0, ba1, bup))
+#     print("==========================================")
+#     print("before: \ni2:\n{}\ni5:\n{}".format(i2, i5))
+#     print("wa3:{}\nwi2:\n{}\nwi5:\n{}\nwup:\n{}".format(wa3, wi2, wi5, wup))
+#     print("ba3:{}\nbi2:\n{}\nbi5:\n{}\nbup:\n{}".format(ba3, ba0, ba1, bup))
