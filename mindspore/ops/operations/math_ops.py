@@ -16,6 +16,7 @@
 """Operators for math."""
 
 import numpy as np
+import copy
 from ... import context
 from ..._c_expression import signature_rw as sig_rw
 from ..._c_expression import signature_kind as sig_kind
@@ -753,7 +754,7 @@ class AddN(PrimitiveWithInfer):
         added = copy.deepcopy(inputs[0].asnumpy())
         for x in inputs[1:]:
             added += x.asnumpy()
-        out = np.array(added, inputs[0].dtype)
+        out = np.array(added, inputs[0].asnumpy().dtype)
         return Tensor(out)
 
 
