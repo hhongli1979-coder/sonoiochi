@@ -202,7 +202,8 @@ def test_transformer_percision():
     assert (overflow[0:10] == expect_overflow).all()
 
     loss_scale = np.array(callback.lossscale_list)
-    expect_loss_scale = [4194304.0, 4194304.0, 8388608.0, 4194304.0, 4194304.0, 4194304.0, 8388608.0, 4194304.0, 4194304.0, 4194304.0]
+    expect_loss_scale = [4194304.0, 4194304.0, 8388608.0, 4194304.0, 4194304.0, 
+                         4194304.0, 8388608.0, 4194304.0, 4194304.0, 4194304.0]
     print("loss scale: {}".format(loss_scale))
     assert np.allclose(loss_scale[0:10], expect_loss_scale, 0, 0)
 
