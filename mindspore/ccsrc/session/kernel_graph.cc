@@ -222,12 +222,12 @@ void KernelGraph::CheckLoop() {
   }
 }
 
-CNodePtr KernelGraph::NewCNode(const std::vector<AnfNodePtr> &inputs, bool initComposite) {
+CNodePtr KernelGraph::NewCNode(const std::vector<AnfNodePtr> &inputs, bool init_composite) {
   auto cnode = FuncGraph::NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(cnode);
   cnode->set_abstract(std::make_shared<abstract::AbstractNone>());
   // create kernel_info from new parameter
-  if (AnfAlgo::IsCompositeKernel(cnode) && initComposite) {
+  if (AnfAlgo::IsCompositeKernel(cnode) && init_composite) {
     auto func_graph = AnfAlgo::GetCNodeFuncGraphPtr(cnode);
     MS_EXCEPTION_IF_NULL(func_graph);
 

@@ -577,20 +577,13 @@ class PowerOneEliminate : public AnfVisitor {
     if (!IsValueNode<Scalar>(inputs[2])) {
       return nullptr;
     }
-    auto value_node = inputs[2]->cast<ValueNodePtr>();
-    MS_EXCEPTION_IF_NULL(value_node);
-    auto value = value_node->value();
-    MS_EXCEPTION_IF_NULL(value);
-    auto scalar = value->cast<ScalarPtr>();
-    MS_EXCEPTION_IF_NULL(scalar);
-
+    auto scalar = GetValueNode<ScalrPtr>(inputs[2]);
     if (scalar->isa<FloatImm>() && GetValue<float>(scalar) == 1.0) {
       return inputs[1];
     } else if (scalar->isa<IntergerImm>() && GetValue<int>(scalar) == 1) {
       return inputs[1];
-    } else {
-      return nullptr;
     }
+    return nullptr;
   }
 };
 

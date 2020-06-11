@@ -182,6 +182,15 @@ void UpdateFracNZReduceOp(const CNodePtr &cnode) {
   }
 }
 
+
+void FillInputFormats(std::unordered_map<std::string, size_t> &all_input_formats, string &pre_format) {
+  if (all_input_formats.count(pre_format)) {
+    ++all_input_formats[pre_format];
+  } else {
+    all_input_formats[pre_format] = 1;
+  }
+}
+
 void GetDefaultFormat(const CNodePtr &kernel_node, std::string *default_format, bool *use_same_format) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   MS_EXCEPTION_IF_NULL(default_format);
@@ -193,22 +202,14 @@ void GetDefaultFormat(const CNodePtr &kernel_node, std::string *default_format, 
     MS_EXCEPTION_IF_NULL(input_kernel_node);
     if (!input_kernel_node->isa<Parameter>()) {
       auto pre_format = AnfAlgo::GetPrevNodeOutputFormat(kernel_node, i);
-      if (all_input_formats.count(pre_format)) {
-        ++all_input_formats[pre_format];
-      } else {
-        all_input_formats[pre_format] = 1;
-      }
+      FillInputFormats(all_input_formats, pre_format);
       continue;
     }
     auto para = input_kernel_node->cast<ParameterPtr>();
     MS_EXCEPTION_IF_NULL(para);
     if (AnfAlgo::GetOutputDeviceDataType(para, 0) != kTypeUnknown) {
       auto pre_format = AnfAlgo::GetOutputFormat(para, 0);
-      if (all_input_formats.count(pre_format)) {
-        ++all_input_formats[pre_format];
-      } else {
-        all_input_formats[pre_format] = 1;
-      }
+      FillInputFormats(all_input_formats, pre_format);
       continue;
     }
     *use_same_format = false;
