@@ -18,10 +18,10 @@
 #define DATASET_API_DATASETS_H_
 
 #include <vector>
-#include <unordered_map>
 #include <memory>
 #include <set>
 #include "tensor.h"
+#include "iterator.h"
 
 namespace mindspore {
 namespace dataset {
@@ -30,38 +30,6 @@ namespace dataset {
 class DatasetOp;
 class TensorOp;
 class Sampler;
-class DataPipeline;
-
-using TensorRecord = std::unordered_map<std::string, std::shared_ptr<Tensor>>;
-
-
-// Abstract class for iterating over the dataset.
-class Iterator {
-public:
-
-  // Constructor
-  Iterator();
-
-  // Destructor
-  ~Iterator() = default;
-
-  // Method for building and launching the pipeline.
-  // @param ops - a vector of DatasetOp in the data pipeline.
-  // @return - a Status error code, returns OK if no error encountered.
-  Status BuildAndLaunchTree(std::vector<std::shared_ptr<DatasetOp>> ops);
-
-  // Function to get the next row from the data pipeline.
-  // @param row - the output tensor row.
-  void GetNextRow(TensorRecord *row);
-
-  // Function to shut down the data pipeline.
-  void Stop();
-
-private:
-  // Private member about the data pipeline.
-  std::shared_ptr<DataPipeline> pipeline_;
-};
-
 
 // Abstract class to represent a dataset in the data pipeline.
 class Dataset  : public std::enable_shared_from_this<Dataset> {
@@ -108,8 +76,8 @@ public:
   // Function to create a Album Dataset.
   // @notes The generated dataset is specified through setting a schema.
   // @param dataset_dir - Path to the root directory that contains the dataset.
-  // @param data_schema - Path to dataset schema file. 
-  // @param column_names - column names used to specify columns to load. 
+  // @param data_schema - Path to dataset schema file.
+  // @param column_names - column names used to specify columns to load.
   // @param decode - the option to decode the images in dataset
   // @param num_samples - The number of images to be included in the dataset,
   //                      default is to read all images.

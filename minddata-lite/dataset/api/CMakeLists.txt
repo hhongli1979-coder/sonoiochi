@@ -4,11 +4,11 @@ if (NOT ENABLE_ANDROID)
     add_library(API OBJECT
                 de_pipeline.cc
                 python_bindings.cc
-               )     
+               )
     target_include_directories(APItoPython PRIVATE ${pybind11_INCLUDE_DIRS})
 else()
     add_library(API OBJECT
                 datasets.cc
-                data_pipeline.cc
+                iterator.cc
                )
 endif()

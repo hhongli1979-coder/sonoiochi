@@ -35,61 +35,6 @@
 namespace mindspore {
 namespace dataset {
 
-// Constructor
-Iterator::Iterator() : pipeline_(nullptr) {}
-
-// Get the next row from the data pipeline.
-void Iterator::GetNextRow(TensorMap *row) {
-  Status rc = pipeline_->GetNextAsMap(row);
-  if (rc.IsError()) {
-    MS_LOG(ERROR) << "GetNextRow: Failed to get next row.";
-    row->clear();
-  }
-
-  return;
-}
-
-// Shut down the data pipeline.
-void Iterator::Stop() {
-  pipeline_.reset();
-}
-
-// Function to build and launch the execution tree.
-Status Iterator::BuildAndLaunchTree(std::vector<std::shared_ptr<DatasetOp>> ops) {
-  Status rc;
-
-  try {
-    pipeline_ = std::make_shared<DataPipeline>();
-
-  } catch (const std::exception &err) {
-    std::string err_msg = "BuildAndLaunchTree: Iterator exception caught on create: ";
-    err_msg += err.what();
-    RETURN_STATUS_UNEXPECTED(err_msg);
-  }
-
-
-  // Go through the list of DatasetOp and add it to the execution tree.
-  for (int i = 0; i < ops.size(); i++) {
-    // Add a node to the execution tree.
-    RETURN_IF_NOT_OK(pipeline_->AddNodeToTree(ops[i]));
-
-    // Link the child to parent relationship.
-    if (i > 0) {
-      RETURN_IF_NOT_OK(pipeline_->AddChildToParentNode(ops[i - 1], ops[i]));
-    }
-
-    // This is the root node.
-    if (i == ops.size() - 1) {
-      RETURN_IF_NOT_OK(pipeline_->AssignRootNode(ops[i]));
-    }
-  }
-
-  // Launch the execution tree.
-  RETURN_IF_NOT_OK(pipeline_->LaunchTreeExec());
-
-  return Status::OK();
-}
-
 // Function to create the iterator, which will build and launch the execution tree.
 std::shared_ptr<Iterator> Dataset::CreateIterator() {
   Status rc;
@@ -213,7 +158,7 @@ std::shared_ptr<Dataset> Dataset::MnistDataset(std::string dataset_dir,
   return dataset;
 }
 
-// Function to create a AlbumDataset. 
+// Function to create a AlbumDataset.
 
 std::shared_ptr<Dataset> Dataset::AlbumDataset(const std::string &dataset_dir,
 		                               const std::string &data_schema,
@@ -238,9 +183,9 @@ std::shared_ptr<Dataset> Dataset::AlbumDataset(const std::string &dataset_dir,
   std::shared_ptr<AlbumOp::Builder> builder = std::make_shared<AlbumOp::Builder>();
   (void)builder->SetAlbumDir(dataset_dir);
   (void)builder->SetSchemaFile(data_schema);
-  // By default we read in Json files 
+  // By default we read in Json files
   (void)builder->SetExtensions({".json"});
-  
+
 
   if (!column_names.empty()) {
     builder->SetColumnsToLoad(column_names);

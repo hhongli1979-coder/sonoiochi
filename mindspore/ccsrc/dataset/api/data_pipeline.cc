@@ -98,4 +98,3 @@ Status DataPipeline::GetNextAsMap(TensorMap *row) {
 
 }  // namespace dataset
 }  // namespace mindspore
-
