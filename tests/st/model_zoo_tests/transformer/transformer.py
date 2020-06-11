@@ -189,17 +189,17 @@ def test_transformer_percision():
 
     # assertion occurs while the loss value, overflow state or loss_scale value is wrong
     loss_value = np.array(callback.loss_list)
-    #assert np.allclose(loss_value[0], 11.241602, 0, 0.000005)
+    assert np.allclose(loss_value[0], 11.241602, 0, 0.000005)
 
     expect_loss_value = [11.241602, 11.243225, 11.21745, 11.2041645, 11.197502,
                         11.194958, 11.167209, 11.125777, 11.13634, 11.099272]
     print("loss value: {}".format(loss_value))
-    #assert np.allclose(loss_value[0:10], expect_loss_value, 0, 0.0005)
+    assert np.allclose(loss_value[0:10], expect_loss_value, 0, 0.0005)
 
     overflow = np.array(callback.overflow_list)
     expect_overflow = [False, False, False, False, False, False, False, False, False, False]
     print("overflow: {}".format(overflow))
-    assert (overflow[0,10] == expect_overflow).all()
+    assert (overflow[0:10] == expect_overflow).all()
 
     loss_scale = np.array(callback.lossscale_list)
     expect_loss_scale = [1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0, 1024.0]
