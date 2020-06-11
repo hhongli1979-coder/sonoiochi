@@ -89,7 +89,7 @@ class IncorporateGetitem : public AnfVisitor {
       // If composite has muti output, do not split.
       // some composite output has EnvInstance node or DeadCode node should split.
       auto output = fg_->output();
-      if (IsPrimitiveCNode(output, prim::kPrimMakeTuple) {
+      if (IsPrimitiveCNode(output, prim::kPrimMakeTuple)) {
         auto output_cnode = output->cast<CNodePtr>();
         MS_EXCEPTION_IF_NULL(output_cnode);
         auto outputs = output_cnode->inputs();

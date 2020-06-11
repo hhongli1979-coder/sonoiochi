@@ -1047,7 +1047,7 @@ bool AnfRuntimeAlgorithm::IsWhileTrueGraph(const KernelGraphPtr &child_graph) {
   return false;
 }
 
-TypeId AnfRuntimeAlgorithm::GetCNodeOutputPrecision(const AnfNodePtr &node, size_t) {
+TypeId AnfRuntimeAlgorithm::GetCNodeOutputPrecision(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto prim = AnfAlgo::GetCNodePrimitive(node);
   if (prim == nullptr) {
