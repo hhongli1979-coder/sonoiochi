@@ -23,10 +23,6 @@
 #include <vector>
 
 #include "optimizer/optimizer.h"
-#include "optimizer/irpass.h"
-#include "ir/visitor.h"
-#include "operator/ops.h"
-#include "utils/graph_utils.h"
 
 namespace mindspore {
 namespace opt {
@@ -55,4 +51,3 @@ class CompositeReuse {
 }  // namespace opt
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_OPTIMIZER_COMPOSITE_OP_REUSE_H
-
