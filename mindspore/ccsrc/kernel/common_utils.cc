@@ -783,5 +783,15 @@ void GetGraphRealOutput(const FuncGraphPtr &func_graph, std::vector<std::pair<An
   MS_EXCEPTION(ArgumentError) << "Unknown  output type: " << output->DebugString(2)
                               << " of graph: " << func_graph->ToString();
 }
+
+bool IsWeightBoundary(const AnfNodePtr &node) {
+  if (node->isa<ValueNode>()) {
+    return true;
+  }
+  if (node->isa<Parameter>() && AnfAlgo::IsParameterWeight(node->cast<ParameterPtr>())) {
+    return true;
+  }
+  return false;
+}
 }  // namespace kernel
 }  // namespace mindspore
