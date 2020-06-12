@@ -59,33 +59,6 @@ class Assign(PrimitiveWithInfer):
     def infer_dtype(self, variable, value):
         return variable
 
-class InplaceAssign(PrimitiveWithInfer):
-    """
-    InplaceAssign `Parameter` with a value.
-
-    Inputs:
-        - **variable** (Parameter) - The `Parameter`.
-        - **value** (Tensor) - The value to assign.
-
-    Outputs:
-        Tensor, has the same type as original `variable`.
-
-   """
-    #__mindspore_signature__ = (
-    #    ('x', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD),
-    #    ('y', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD),
-    #    ('z', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD)
-    #)
-    @prim_attr_register
-    def __init__(self):
-        self.init_prim_io_names(inputs=['x', 'y', 'z'], outputs=['output'])
-
-    def infer_shape(self, x, y, z):
-        return z
-
-    def infer_dtype(self, x, y, z):
-        return z
-
 
 class BoundingBoxEncode(PrimitiveWithInfer):
     """

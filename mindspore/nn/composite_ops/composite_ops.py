@@ -19,6 +19,7 @@ from mindspore.ops.primitive import constexpr
 from mindspore.ops.operations import _grad_ops as G
 from ..cell import Cell, Composite
 from ..._checkparam import ParamValidator as validator
+from mindspore.composite.multitype_ops.zeros_like_impl import zeros_like
 
 
 @constexpr
@@ -31,6 +32,34 @@ def _shape_infer(x_shape, num_feature):
         axes = (0,)
         re_shape = (1, num_feature)
     return axes, re_shape
+
+
+class _InplaceAssign(PrimitiveWithInfer):
+    """
+    InplaceAssign `Parameter` with a value.
+
+    Inputs:
+        - **variable** (Parameter) - The `Parameter`.
+        - **value** (Tensor) - The value to assign.
+
+    Outputs:
+        Tensor, has the same type as original `variable`.
+
+   """
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=['x', 'y', 'z'], outputs=['output'])
+
+    def infer_shape(self, x, y, z):
+        return z
+
+    def infer_dtype(self, x, y, z):
+        return z
+
+    def get_bprop(self):
+        def bprop(x, y, z, out, dout):
+            return (x, zeros_like(y), dout)
+        return bprop
 
 
 class MaximumGrad(Composite):
@@ -167,9 +196,9 @@ class ApplyMomentum(Composite):
                  gradient_scale=1.0):
         super(ApplyMomentum, self).__init__()
         self.gradient_scale = validator.check_type('gradient_scale', gradient_scale, [float])
-        self.fake_output_assign_1 = P.InplaceAssign()
+        self.fake_output_assign_1 = _InplaceAssign()
         self.fake_output_assign_1.add_prim_attr("fake_output", True)
-        self.fake_output_assign_2 = P.InplaceAssign()
+        self.fake_output_assign_2 = _InplaceAssign()
         self.fake_output_assign_2.add_prim_attr("fake_output", True)
 
     def construct(self, variable, accumulation, learning_rate, gradient, momentum):
@@ -868,7 +897,7 @@ class LambUpdateWithLR(Composite):
         self.max = P.Maximum()
         self.mul = P.Mul()
         self.sub = P.Sub()
-        self.fake_output_assign = P.InplaceAssign()
+        self.fake_output_assign = _InplaceAssign()
         self.fake_output_assign.add_prim_attr("fake_output", True)
 
     def construct(self, input0, input1, input2, input3, input4, input5, greater_y, select_e, minimum_y):
@@ -894,9 +923,9 @@ class LambNextMV(Composite):
         self.div = P.RealDiv()
         self.sqrt = P.Sqrt()
         self.rsqrt = P.Rsqrt()
-        self.fake_output_assign_1 = P.InplaceAssign()
+        self.fake_output_assign_1 = _InplaceAssign()
         self.fake_output_assign_1.add_prim_attr("fake_output", False)
-        self.fake_output_assign_2 = P.InplaceAssign()
+        self.fake_output_assign_2 = _InplaceAssign()
         self.fake_output_assign_2.add_prim_attr("fake_output", False)
 
 

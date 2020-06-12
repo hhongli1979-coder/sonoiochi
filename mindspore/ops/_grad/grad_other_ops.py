@@ -29,12 +29,6 @@ def get_bprop_assign(self):
         return (x, zeros_like(y))
     return bprop
 
-@bprop_getters.register(P.InplaceAssign)
-def get_bprop_inplace_assign(self):
-    """Generate bprop for InplaceAssign"""
-    def bprop(x, y, z, out, dout):
-        return (x, zeros_like(y), dout)
-    return bprop
 
 @bprop_getters.register(P.InvertPermutation)
 def get_bprop_invert_permutation(self):
