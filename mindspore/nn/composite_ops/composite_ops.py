@@ -15,11 +15,11 @@
 """composite ops"""
 import mindspore.common.dtype as DT
 from mindspore.ops import operations as P
-from mindspore.ops.primitive import constexpr
+from mindspore.ops.primitive import constexpr, PrimitiveWithInfer, prim_attr_register
+from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
 from mindspore.ops.operations import _grad_ops as G
 from ..cell import Cell, Composite
 from ..._checkparam import ParamValidator as validator
-from mindspore.composite.multitype_ops.zeros_like_impl import zeros_like
 
 
 @constexpr
