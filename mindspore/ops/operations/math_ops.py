@@ -262,7 +262,8 @@ class _Reduce(PrimitiveWithInfer):
                 value = input_x['value'].asnumpy()
                 if not axis_v:
                     axis_v = [i for i in range(len(input_x['shape']))]
-                value = np_reduce_func(value, tuple(axis_v), keepdims=self.keep_dims)
+                    axis_v = tuple(axis_v)
+                value = np_reduce_func(value, axis_v, keepdims=self.keep_dims)
                 value = np.array(value)
                 value = Tensor(value)
         return {'shape': input_shp,
