@@ -51,7 +51,7 @@ void ResetKernelBuildInfo(const CNodePtr &kernel_node) {
     auto input_kernel_node = AnfAlgo::GetInputNode(kernel_node, input_index);
     MS_EXCEPTION_IF_NULL(input_kernel_node);
     auto kernel_with_index = AnfAlgo::VisitKernel(input_kernel_node, 0);
-    if (!IsWeightBoundary(kernel_with_index.first)) {
+    if (!kernel::IsWeightBoundary(kernel_with_index.first)) {
       continue;
     }
     // reset format and dtype.
