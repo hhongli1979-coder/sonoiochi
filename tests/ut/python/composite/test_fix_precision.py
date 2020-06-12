@@ -9,7 +9,7 @@ from mindspore._checkparam import ParamValidator as validator
 from mindspore.ops import Primitive
 from mindspore._checkparam import Rel
 from mindspore.common.initializer import initializer
-from mindspore.nn.composite_ops.composite_ops import _InplaceAssign
+from mindspore.nn.composite_ops.composite_ops import InplaceAssign
 
 log = logging.getLogger("ME")
 log.setLevel(level=logging.DEBUG)
@@ -69,8 +69,8 @@ class FusedBatchNorm(Composite):
         self.add2 = P.TensorAdd()
         self.add3 = P.TensorAdd()
         self.add4 = P.TensorAdd()
-        self.inplaceAssign1 = _InplaceAssign()
-        self.inplaceAssign2 = _InplaceAssign()
+        self.inplaceAssign1 = InplaceAssign()
+        self.inplaceAssign2 = InplaceAssign()
         for _, value in vars(self).items():
             if isinstance(value, Primitive):
                 value.add_prim_attr("fix_precision", fix_precision)
@@ -130,8 +130,8 @@ class FusedBatchNorm(Composite):
 
         #outs = self.inplaceAssign1(moving_mean, _moving_mean, outs)
         #outs = self.inplaceAssign2(moving_variance, _moving_variance, outs)
-        outs = _InplaceAssign()(moving_mean, _moving_mean, outs)
-        outs = _InplaceAssign()(moving_variance, _moving_variance, outs)
+        outs = InplaceAssign()(moving_mean, _moving_mean, outs)
+        outs = InplaceAssign()(moving_variance, _moving_variance, outs)
         return outs
 
 

@@ -18,7 +18,7 @@ from mindspore.ops.op_info_register import op_info_register
 
 
 @op_info_register("""{
-    "op_name": "_InplaceAssign",
+    "op_name": "InplaceAssign",
     "imply_type": "AutoDiff",
     "fusion_type": "ELEMWISE",
     "attr": [
