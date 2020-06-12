@@ -33,7 +33,7 @@ num_one = Tensor(np.ones([1]), mstype.float32)
 lamb_opt = C.MultitypeFuncGraph("lamb_opt")
 
 
-@lamb_opt.register("Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", 
+@lamb_opt.register("Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor",
                    "Tensor", "Tensor", "Tensor", "Tensor", "Bool")
 def _update_run_op(beta1, beta2, eps, lr, weight_decay_tensor, global_step, param, m, v,
                    gradient, decay_flag):
@@ -117,8 +117,8 @@ def _update_run_op(beta1, beta2, eps, lr, weight_decay_tensor, global_step, para
 lamb_opt_graph_kernel = C.MultitypeFuncGraph("lamb_opt_graph_kernel")
 
 
-@lamb_opt_graph_kernel.register("Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor",
-                                "Tensor", "Bool")
+@lamb_opt_graph_kernel.register("Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor",
+                                "Tensor", "Tensor", "Tensor", "Tensor", "Bool")
 def _update_run_op_graph_kernel(beta1, beta2, eps, lr, weight_decay_tensor,
                                 global_step, param, m, v, gradient, decay_flag):
     """
