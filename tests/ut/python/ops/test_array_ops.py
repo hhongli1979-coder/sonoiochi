@@ -25,6 +25,7 @@ from mindspore import Tensor
 from mindspore.common import dtype as mstype
 from mindspore.nn import Cell
 from mindspore.ops import operations as P
+from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops import prim_attr_register
 from mindspore.ops.primitive import PrimitiveWithInfer
 import mindspore.context as context
@@ -244,24 +245,38 @@ class UnpackNet(Cell):
 
     def construct(self, x):
         return self.unpack(x)
+
+
 class SpaceToDepthNet(Cell):
     def __init__(self):
         super(SpaceToDepthNet, self).__init__()
         block_size = 2
-        self.space_to_depth = P.SpaceToDepth(block_size)
+        self.space_to_depth = inner.SpaceToDepth(block_size)
+        self.transpose = P.Transpose()
+        self.format_NHWC = (0, 2, 3, 1)
+        self.format_NCHW = (0, 3, 1, 2)
 
     def construct(self, x):
-        return self.space_to_depth(x)
+        x_transpose = self.transpose(x, self.format_NHWC)
+        ret = self.space_to_depth(x_transpose)
+        ret_transpose = self.transpose(ret, self.format_NCHW)
+        return ret_transpose
 
 
 class DepthToSpaceNet(Cell):
     def __init__(self):
         super(DepthToSpaceNet, self).__init__()
         block_size = 2
-        self.depth_to_space = P.DepthToSpace(block_size)
+        self.depth_to_space = inner.DepthToSpace(block_size)
+        self.transpose = P.Transpose()
+        self.format_NHWC = (0, 2, 3, 1)
+        self.format_NCHW = (0, 3, 1, 2)
 
     def construct(self, x):
-        return self.depth_to_space(x)
+        x_transpose = self.transpose(x, self.format_NHWC)
+        ret = self.depth_to_space(x_transpose)
+        ret_transpose = self.transpose(ret, self.format_NCHW)
+        return ret_transpose
 
 
 class BatchToSpaceNDNet(Cell):
@@ -298,7 +313,7 @@ class ConfusionMatrixNet(Cell):
 class RangeNet(Cell):
     def __init__(self):
         super(RangeNet, self).__init__()
-        self.range_ops = P.Range(1.0, 8.0, 2.0)
+        self.range_ops = inner.Range(1.0, 8.0, 2.0)
 
     def construct(self, x):
         return self.range_ops(x)

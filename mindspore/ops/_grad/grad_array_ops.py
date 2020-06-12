@@ -17,6 +17,7 @@
 
 from .. import operations as P
 from ..operations import _grad_ops as G
+from ..operations import _inner_ops as inner
 from ..composite.multitype_ops.zeros_like_impl import zeros_like
 from ..functional import broadcast_gradient_args
 from .. import functional as F
@@ -316,7 +317,7 @@ def get_bprop_sparse_gather_v2(self):
     return bprop
 
 
-@bprop_getters.register(P.Range)
+@bprop_getters.register(inner.Range)
 def get_bprop_range(self):
     """Generate bprop for Range"""
 
@@ -476,10 +477,10 @@ def get_bprop_argmin(self):
     return bprop
 
 
-@bprop_getters.register(P.SpaceToDepth)
+@bprop_getters.register(inner.SpaceToDepth)
 def get_bprop_space_to_depth(self):
     """Generate bprop for SpaceToDepth"""
-    op = P.DepthToSpace(self.block_size)
+    op = inner.DepthToSpace(self.block_size)
 
     def bprop(x, out, dout):
         return (op(dout),)
@@ -487,10 +488,10 @@ def get_bprop_space_to_depth(self):
     return bprop
 
 
-@bprop_getters.register(P.DepthToSpace)
+@bprop_getters.register(inner.DepthToSpace)
 def get_bprop_depth_to_space(self):
     """Generate bprop for DepthToSpace"""
-    op = P.SpaceToDepth(self.block_size)
+    op = inner.SpaceToDepth(self.block_size)
 
     def bprop(x, out, dout):
         return (op(dout),)
