@@ -127,8 +127,10 @@ TEST_F(MindDataTestMnistSampler, TestSequentialMnistRepeatResizeCentercrop) {
   Status rc = map_op_builder.Build(&map_op);
   EXPECT_TRUE(rc.IsOk());
 
-
-  auto tree = Build({CreateMnist(16, 2, 32, folder_path, false, nullptr, 10), Repeat(2), map_op});
+  int64_t num_samples = 10;
+  int64_t start_index = 0;
+  auto seq_sampler = std::make_shared<SequentialSampler>(num_samples, start_index);
+  auto tree = Build({CreateMnist(16, 2, 32, folder_path, false, std::move(seq_sampler)), Repeat(2), map_op});
   tree->Prepare();
   uint32_t res[] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
   rc = tree->Launch();
@@ -175,8 +177,10 @@ TEST_F(MindDataTestMnistSampler, TestMnistUniformAug) {
   Status rc = map_op_builder.Build(&map_op);
   EXPECT_TRUE(rc.IsOk());
 
-
-  auto tree = Build({CreateMnist(16, 2, 32, folder_path, false, nullptr, 10), Repeat(2), map_op});
+  int64_t num_samples = 10;
+  int64_t start_index = 0;
+  auto seq_sampler = std::make_shared<SequentialSampler>(num_samples, start_index);
+  auto tree = Build({CreateMnist(16, 2, 32, folder_path, false, std::move(seq_sampler)), Repeat(2), map_op});
   tree->Prepare();
   uint32_t res[] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
   rc = tree->Launch();
@@ -213,7 +217,10 @@ TEST_F(MindDataTestMnistSampler, TestSequentialMnistWithRepeatBatch) {
   // Example: python tests/dataset/data/prep_data.py
   std::string folder_path = datasets_root_path_ + "/testMnistData/";
   uint32_t batch_size = 2;
-  auto tree = Build({CreateMnist(16, 2, 32, folder_path, false, nullptr, 10), Repeat(2), Batch(batch_size)});
+  int64_t num_samples = 10;
+  int64_t start_index = 0;
+  auto seq_sampler = std::make_shared<SequentialSampler>(num_samples, start_index);
+  auto tree = Build({CreateMnist(16, 2, 32, folder_path, false, std::move(seq_sampler)), Repeat(2), Batch(batch_size)});
   tree->Prepare();
   uint32_t res[] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
   Status rc = tree->Launch();

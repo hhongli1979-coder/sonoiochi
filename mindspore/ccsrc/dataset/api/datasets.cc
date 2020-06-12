@@ -71,11 +71,6 @@ std::shared_ptr<Dataset> Dataset::ImageFolderDataset(std::string dataset_dir,
   std::shared_ptr<ImageFolderOp::Builder> builder = std::make_shared<ImageFolderOp::Builder>();
   (void)builder->SetImageFolderDir(dataset_dir);
 
-  // Check for any of the optional arguments is set.
-  if (num_samples != 0) {
-    (void)builder->SetNumSamples(num_samples);
-  }
-
   if (num_parallel_workers != 0) {
     (void)builder->SetNumWorkers(num_parallel_workers);
   }
@@ -124,11 +119,6 @@ std::shared_ptr<Dataset> Dataset::MnistDataset(std::string dataset_dir,
   // Create the builder.
   std::shared_ptr<MnistOp::Builder> builder = std::make_shared<MnistOp::Builder>();
   (void) builder->SetDir(dataset_dir);
-
-  // Check for any of the optional arguments is set.
-  if (num_samples != 0) {
-    (void) builder->SetNumSamples(num_samples);
-  }
 
   if (num_parallel_workers != 0) {
     (void) builder->SetNumWorkers(num_parallel_workers);

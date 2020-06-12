@@ -185,35 +185,35 @@ std::shared_ptr<Sampler> SelectSampler(int64_t num_samples,
         }
         else if (num_shards != -1 && shard_id != -1) {
             // If shuffle is not specified, sharding enabled, use distributed random sampler
-            return std::make_shared<DistributedSampler>(num_shards, shard_id, true);
+            return std::make_shared<DistributedSampler>(num_samples, num_shards, shard_id, true);
         }
         // If shuffle is not specified, sharding disabled, use random sampler
         else if (num_samples != -1) {
-            return std::make_shared<RandomSampler>(true, num_samples);
+            return std::make_shared<RandomSampler>(num_samples, true, true);
         }
         else {
-            return std::make_shared<RandomSampler>();
+            return std::make_shared<RandomSampler>(num_samples, false, true);
         }
     }
     else if (shuffle) {
         if (num_shards != -1 && shard_id != -1){
             // If shuffle enabled, sharding enabled, use distributed random sampler
-            return std::make_shared<DistributedSampler>(num_shards, shard_id, true);
+            return std::make_shared<DistributedSampler>(num_samples, num_shards, shard_id, true);
         }
         // If shuffle enabled, sharding disabled, use random sampler
         else if (num_samples != -1) {
-            return std::make_shared<RandomSampler>(true, num_samples);
+            return std::make_shared<RandomSampler>(num_samples, true, true);
         }
         else {
-          return std::make_shared<RandomSampler>();
+          return std::make_shared<RandomSampler>(num_samples, false, true);
         }
     }
     else if (num_shards != -1 && shard_id != -1) {
         // If shuffle disabled, sharding enabled, use distributed sequential sampler
-        return std::make_shared<DistributedSampler>(num_shards, shard_id, false);
+        return std::make_shared<DistributedSampler>(num_samples, num_shards, shard_id, false);
     }
     // If shuffle disabled, sharding disabled, use sequential sampler
-    return std::make_shared<SequentialSampler>();
+    return std::make_shared<SequentialSampler>(num_samples, 0);
   }
 
 }  // namespace dataset

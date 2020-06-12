@@ -22,6 +22,7 @@ include_directories(${MD_LITE_DIR}/../mindspore)
 include_directories(.)
 include_directories(./common)
 include_directories(${MD_LITE_DIR}/../mindspore/ccsrc)
+include_directories(${MD_LITE_DIR}/..)
 
 link_directories(${MD_LITE_DIR}/output/lib)
 link_directories(${MD_LITE_DIR}/build/dataset)
