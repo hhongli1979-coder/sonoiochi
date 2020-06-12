@@ -776,9 +776,10 @@ class InplaceAdd(PrimitiveWithInfer):
     """
     Adds v into specified rows of x. Computes y = x; y[i,] += v.
 
+    Args:
+        - **indices** (Union[int, tuple]) - The second input is a vector which indices into the left-most dimension of x.
     Inputs:
         - **input_x** (Tensor) - The first input is a tensor whose data type is number.
-        - **indices** (vector) - The second input is a vector which indices into the left-most dimension of x.
         - **input_v** (Tensor) - The third input is a tensor whose has the same dimension sizes as x except
         the first dimension, which must be the same as indices's size.
 
@@ -786,27 +787,39 @@ class InplaceAdd(PrimitiveWithInfer):
         Tensor, has the same shape and dtype as input.
 
     Examples:
-        >>> input_x = Tensor(np.array([[1, 2], [3, 4], [5, 6]]), mindspore.float32)
+
         >>> indices = [0, 1]
+        >>> input_x = Tensor(np.array([[1, 2], [3, 4], [5, 6]]), mindspore.float32)
         >>> input_v = Tensor(np.array([[0.5, 1.0], [1.0, 1.5]]), mindspore.float32)
-        >>> inplaceAdd = P.InplaceAdd()
-        >>> inplaceAdd(input_x, indices, input_v)
+        >>> inplaceAdd = P.InplaceAdd(indices)
+        >>> inplaceAdd(input_x, input_v)
         [[1.5 3.]
          [4. 5.5]
          [5. 6.]]
     """
 
     @prim_attr_register
-    def __init__(self):
-        """init Neg"""
-        self.init_prim_io_names(inputs=['x', 'indices', 'v'], outputs=['y'])
+    def __init__(self, indices):
+        """init InplaceAdd"""
+        self.init_prim_io_names(inputs=['x', 'v'], outputs=['y'])
+        self.indices = indices
 
-    def infer_shape(self, x_shape, indices_shape, v_shape):
+    def infer_shape(self, x_shape, v_shape):
+        validator.check("x", len(x_shape), "v", len(v_shape), Rel.EQ, self.name)
+        validator.check("size of indices", len(self.indices), "v's first dimension", v_shape[0],
+                        Rel.EQ, self.name)
+        for i in range(1, len(x_shape)):
+            validator.check("x's ith dimension", x_shape[i], "v's ith dimension", v_shape[i],
+                            Rel.EQ, self.name)
         return x_shape
 
-    def infer_dtype(self, x_dtype, indices_dtype, v_dtype):
+    def infer_dtype(self, x_dtype, v_dtype):
         args = {'x': x_dtype, 'v': v_dtype}
-        validator.check_tensor_type_same(args, mstype.number_type, self.name)
+        valid_type = [mstype.int32, mstype.float16, mstype.float32]
+        validator.check_tensor_type_same(args, valid_type, self.name)
+        validator.check_value_type('indices', self.indices, [list, tuple, int], self.name)
+        # set attribute
+        self.add_prim_attr("indices", self.indices)
         return x_dtype
 
 
@@ -836,15 +849,17 @@ class InplaceSub(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self):
-        """init Neg"""
+        """init InplaceSub"""
         self.init_prim_io_names(inputs=['x', 'indices', 'v'], outputs=['y'])
 
     def infer_shape(self, x_shape, indices_shape, v_shape):
         return x_shape
 
     def infer_dtype(self, x_dtype, indices_dtype, v_dtype):
+        validator.check_value_type('indices', indices_dtype, [list, tuple, int,], self.name)
+        valid_type = [mstype.int32, mstype.float16, mstype.float32]
         args = {'x': x_dtype, 'v': v_dtype}
-        validator.check_tensor_type_same(args, mstype.number_type, self.name)
+        validator.check_tensor_type_same(args, valid_type, self.name)
         return x_dtype
 
 
