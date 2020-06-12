@@ -33,47 +33,115 @@
 
 namespace mindspore {
 namespace kernel {
+namespace {
+constexpr auto kKernelLibFormat_FRAC_Z = "FRACTAL_Z";
+struct cmp {
+  bool operator()(const KernelBuildInfoPtr &a, const KernelBuildInfoPtr &b) { return a == b; }
+};
+
+bool CheckOpPattern(const std::vector<std::shared_ptr<KernelBuildInfo>> &kernel_info_list,
+                    kernel::OpPattern *op_pattern) {
+  if (kernel_info_list.empty()) {
+    return true;
+  }
+  MS_EXCEPTION_IF_NULL(kernel_info_list[0]);
+  MS_EXCEPTION_IF_NULL(op_pattern);
+  *op_pattern = kernel_info_list[0]->op_pattern();
+  for (auto &build_info : kernel_info_list) {
+    MS_EXCEPTION_IF_NULL(build_info);
+    if (*op_pattern != build_info->op_pattern()) {
+      return false;
+    }
+  }
+  return true;
+}
+
+std::shared_ptr<KernelBuildInfo> GenAgnosticBuildInfo(const CNodePtr &kernel_node,
+                                                      const std::shared_ptr<KernelBuildInfo> &build_info) {
+  std::shared_ptr<KernelBuildInfo::KernelBuildInfoBuilder> builder =
+    std::make_shared<KernelBuildInfo::KernelBuildInfoBuilder>(build_info);
+  std::vector<std::string> input_formats;
+  std::vector<std::string> output_formats;
+  if (build_info->GetInputNum() != build_info->GetOutputNum()) {
+    MS_LOG(EXCEPTION) << "kernel type of agnostic 's input size and output size should be equal,but the input size []"
+                      << build_info->GetInputNum() << "output size" << build_info->GetOutputNum();
+  }
+  for (size_t index = 0; index < build_info->GetInputNum(); ++index) {
+    auto format = AnfAlgo::GetPrevNodeOutputFormat(kernel_node, index);
+    input_formats.emplace_back(format);
+    output_formats.emplace_back(format);
+  }
+  builder->SetInputsFormat(input_formats);
+  builder->SetOutputsFormat(output_formats);
+  return builder->Build();
+}
+
+std::shared_ptr<KernelBuildInfo> GenBroadCastAndReduceInfo(const CNodePtr &kernel_node,
+                                                           const std::shared_ptr<KernelBuildInfo> &build_info,
+                                                           const std::string &format) {
+  std::shared_ptr<KernelBuildInfo::KernelBuildInfoBuilder> builder =
+    std::make_shared<KernelBuildInfo::KernelBuildInfoBuilder>(build_info);
+  for (size_t index = 0; index < build_info->GetInputNum(); ++index) {
+    builder->SetInputFormat(format, index);
+  }
+  for (size_t index = 0; index < build_info->GetOutputNum(); ++index) {
+    builder->SetOutputFormat(format, index);
+  }
+  // rectify the kernel build info when the pattern is broadcast(the input or output )
+  if (build_info->op_pattern() == kBroadcastPattern) {
+    for (size_t index = 0; index < AnfAlgo::GetInputTensorNum(kernel_node); ++index) {
+      if (AnfAlgo::IsScalarInput(kernel_node, index)) {
+        builder->SetInputFormat(kOpFormat_DEFAULT, index);
+      }
+    }
+    for (size_t index = 0; index < AnfAlgo::GetOutputTensorNum(kernel_node); ++index) {
+      if (AnfAlgo::IsScalarOutput(kernel_node, index)) {
+        builder->SetOutputFormat(kOpFormat_DEFAULT, index);
+      }
+    }
+  }
+  return builder->Build();
+}
+
+void RectifySpecialOpPatternKernelInfoList(const CNodePtr &kernel_node,
+                                           std::vector<std::shared_ptr<KernelBuildInfo>> *kernel_info_list) {
+  std::set<std::shared_ptr<KernelBuildInfo>, cmp> rectify_list;
+  const std::set<std::string> support_list = {kOpFormat_FRAC_NZ, kOpFormat_FRAC_Z, kOpFormat_C1HWNCoC0,
+                                              kOpFormat_NC1HWC0, kOpFormat_DEFAULT};
+  MS_EXCEPTION_IF_NULL(kernel_node);
+  MS_EXCEPTION_IF_NULL(kernel_info_list);
+  kernel::OpPattern op_pattern = kCommonPattern;
+  if (!CheckOpPattern(*kernel_info_list, &op_pattern)) {
+    MS_LOG(EXCEPTION) << "kernel info in the build list should have same op pattern!!!";
+  }
+  if (op_pattern == kCommonPattern || op_pattern == kDynamicFormatPattern) {
+    return;
+  }
+  for (auto &build_info : *kernel_info_list) {
+    MS_EXCEPTION_IF_NULL(build_info);
+    std::shared_ptr<KernelBuildInfo> new_build_info;
+    if (op_pattern == kFormatAgnosticPattern) {
+      new_build_info = GenAgnosticBuildInfo(kernel_node, build_info);
+    } else {
+      for (auto &format : support_list) {
+        new_build_info = GenBroadCastAndReduceInfo(kernel_node, build_info, format);
+      }
+    }
+    rectify_list.insert(new_build_info);
+  }
+  kernel_info_list->clear();
+  for (auto &build_info : rectify_list) {
+    kernel_info_list->emplace_back(build_info);
+  }
+}
+}  // namespace
 constexpr auto kName = "name";
 constexpr auto kDtype = "dtype";
 constexpr auto kFormat = "format";
 constexpr auto kPrefixInput = "input";
 constexpr auto kPrefixOutput = "output";
-const std::map<std::string, std::string> DYNAMIC_FORMAT_MAP = {{"NCHW", "DefaultFormat"},
-                                                               {"NHWC", "DefaultFormat"},
-                                                               {"ND", "DefaultFormat"},
-                                                               {"FRACTAL_Z", "FracZ"},
-                                                               {"NDHWC", "DefaultFormat"}};
-static const std::vector<std::string> CHECK_SUPPORTED_OPTYPE{
-  "MatMul", "BatchMatMul", "TopK", "InTopK", "Pack", "GatherNd", "UnsortedSegmentMinD", "UnsortedSegmentProdD", "Cast"};
-
-bool CheckSupported(const AnfNodePtr &anf_node, const KernelBuildInfoPtr &select_kernel_build_info) {
-  MS_EXCEPTION_IF_NULL(anf_node);
-  MS_EXCEPTION_IF_NULL(select_kernel_build_info);
-
-  std::string op_name = AnfAlgo::GetCNodeName(anf_node);
-  auto iter = std::find(CHECK_SUPPORTED_OPTYPE.begin(), CHECK_SUPPORTED_OPTYPE.end(), op_name);
-  if (iter == CHECK_SUPPORTED_OPTYPE.end()) {
-    MS_LOG(DEBUG) << "Op " << op_name << "this op does not need to check op supported.";
-    return true;
-  }
-
-  // replace kernel_info with current kernel info
-  auto ori_select_kernel_info = AnfAlgo::GetSelectKernelBuildInfo(anf_node);
-  AnfAlgo::SetSelectKernelBuildInfo(select_kernel_build_info, anf_node.get());
-
-  nlohmann::json kernel_json;
-  TbeKernelJsonCreator creator(CHECK_SUPPORTED);
-  bool ret = creator.GenTbeSingleKernelJson(anf_node, &kernel_json);
-  if (!ret) {
-    MS_LOG(DEBUG) << "GenTbeSingleKernelJson failed";
-    AnfAlgo::SetSelectKernelBuildInfo(ori_select_kernel_info, anf_node.get());
-    return false;
-  }
-
-  ret = TbePythonFuncs::CheckSupported(kernel_json);
-  AnfAlgo::SetSelectKernelBuildInfo(ori_select_kernel_info, anf_node.get());
-  return ret;
-}
+const std::map<std::string, std::string> DYNAMIC_FORMAT_MAP = {
+  {kOpFormat_NCHW, kOpFormat_DEFAULT}, {kOpFormat_ND, kOpFormat_DEFAULT}, {kKernelLibFormat_FRAC_Z, kOpFormat_FRAC_Z}};
 
 bool CheckJsonItemValidity(const nlohmann::json &json_obj, const std::string &key_name,
                            const std::vector<std::string> &keys) {
@@ -555,77 +623,6 @@ bool ParseMetadata(const CNodePtr &kernel_node, const std::shared_ptr<const OpIn
   return true;
 }
 
-bool IsShapeMatchFormat(const std::vector<size_t> &shape, const std::string &format) {
-  // if format is default, it remarkes support all format
-  if (kOpFormatList.find(format) == kOpFormatList.end()) {
-    MS_LOG(EXCEPTION) << "Got the unknown format " << format;
-  }
-  if (format == kOpFormat_DEFAULT) {
-    return true;
-  }
-  if (format == kOpFormat_NDHWC && shape.size() != kShape5dDims) {
-    return false;
-  }
-  // if shape size is 0, the shape will be a scalar
-  if (shape.empty()) {
-    return true;
-  }
-  if (shape.size() > kShape4dDims) {
-    return false;
-  }
-  if (format == kOpFormat_FRAC_NZ && shape.size() < 2) {
-    return false;
-  }
-  return true;
-}
-
-bool IsValidKernelInfo(const std::shared_ptr<CNode> &kernel_node, const kernel::KernelBuildInfo &kernel_build_info) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
-  const size_t kCAxis = 1;
-  for (size_t index = 0; index < kernel_build_info.GetOutputNum(); ++index) {
-    auto output_shape = AnfAlgo::GetOutputInferShape(kernel_node, index);
-    if (kernel_build_info.GetOutputFormat(index) == kOpFormat_FRACTAL_Z_C04) {
-      if (output_shape.size() != kShape4dDims || output_shape[kCAxis] > 4) {
-        return false;
-      }
-      return false;
-    }
-    if (!IsShapeMatchFormat(output_shape, kernel_build_info.GetOutputFormat(index))) {
-      return false;
-    }
-    if (kernel_name == "ReduceMean") {
-      auto keep_dims = AnfAlgo::GetNodeAttr<bool>(kernel_node, kAttrKeepDims);
-      if (!keep_dims && kernel_build_info.GetOutputFormat(index) != kOpFormat_DEFAULT) {
-        return false;
-      }
-    }
-  }
-  for (size_t index = 0; index < kernel_build_info.GetInputNum(); ++index) {
-    auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, index);
-    if (!IsShapeMatchFormat(input_shape, kernel_build_info.GetInputFormat(index))) {
-      return false;
-    }
-    if (kernel_build_info.GetInputFormat(index) == kOpFormat_FRACTAL_Z_C04) {
-      if (input_shape.size() != kShape4dDims || input_shape[kCAxis] > 4) {
-        return false;
-      }
-      return false;
-    }
-    if (kernel_name == "ReduceMean") {
-      auto keep_dims = AnfAlgo::GetNodeAttr<bool>(kernel_node, kAttrKeepDims);
-      if (!keep_dims && kernel_build_info.GetInputFormat(index) != kOpFormat_DEFAULT) {
-        return false;
-      }
-    }
-  }
-  if (AnfAlgo::GetCNodeName(kernel_node) == prim::kPrimCast->name()) {
-    return AnfAlgo::GetOutputInferDataType(kernel_node, 0) == kernel_build_info.GetOutputDeviceType(0) &&
-           AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, 0) == kernel_build_info.GetInputDeviceType(0);
-  }
-  return true;
-}
-
 void TbeMetadataInfo(const CNodePtr &kernel_node, std::vector<std::shared_ptr<KernelBuildInfo>> *kernel_info_list) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   MS_EXCEPTION_IF_NULL(kernel_info_list);
@@ -644,21 +641,8 @@ void TbeMetadataInfo(const CNodePtr &kernel_node, std::vector<std::shared_ptr<Ke
     MS_LOG(INFO) << "Tbe parsed metadata of op[" << op_name << "] failed.";
     return;
   }
-
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  for (const auto &parse_info : parse_info_list) {
-    if (IsValidKernelInfo(kernel_node, *(parse_info))) {
-      if (CheckSupported(kernel_node, parse_info)) {
-        kernel_info_list->push_back(parse_info);
-      } else {
-        MS_LOG(INFO) << "CheckSupported Failed for TBE op" << op_name << " kernel info.";
-      }
-    }
-    if (kernel_info_list->empty()) {
-      MS_LOG(DEBUG) << "Tbe dose not have op [" << op_name << "].";
-    }
-  }
+  RectifySpecialOpPatternKernelInfoList(kernel_node, &parse_info_list);
+  std::copy(parse_info_list.begin(), parse_info_list.end(), std::back_inserter(*kernel_info_list));
 }
 }  // namespace kernel
 }  // namespace mindspore

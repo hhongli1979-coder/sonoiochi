@@ -53,7 +53,6 @@ AnfNodePtr AddTransOpNodeToGraph(const FuncGraphPtr &func_graph, const AnfNodePt
   CNodePtr trans_data = nullptr;
   std::string input_format = is_insert_input ? kOpFormat_DEFAULT : AnfAlgo::GetOutputFormat(node, 0);
   std::string dst_format = is_insert_input ? AnfAlgo::GetInputFormat(node, 0) : kOpFormat_DEFAULT;
-  TypeId dtype = AnfAlgo::GetOutputDeviceDataType(node, 0);
   std::vector<kernel::Axis> padding_axis = AnfAlgo::GetOutputReshapeType(node, 0);
   MS_EXCEPTION_IF_NULL(node);
   // if insert transdata for input we need to change the input
@@ -62,8 +61,6 @@ AnfNodePtr AddTransOpNodeToGraph(const FuncGraphPtr &func_graph, const AnfNodePt
       MS_LOG(EXCEPTION) << "cannot insert a transdata node to a node's input which the node is not a cnode";
     }
     auto cnode = node->cast<CNodePtr>();
-    dtype = AnfAlgo::GetInputDeviceDataType(cnode, insert_index);
-    dst_format = AnfAlgo::GetInputFormat(cnode, insert_index);
     input_node = AnfAlgo::GetInputNode(cnode, insert_index);
     padding_axis = AnfAlgo::GetInputReshapeType(node, insert_index);
   }
@@ -94,7 +91,7 @@ AnfNodePtr AddTransOpNodeToGraph(const FuncGraphPtr &func_graph, const AnfNodePt
     trans_node = reshape_node;
   }
   // refresh the transdata's format to ori format & dst format
-  RefreshKernelBuildInfo(input_format, dst_format, dtype, trans_data, padding_axis);
+  RefreshKernelBuildInfo(input_format, dst_format, trans_data, padding_axis);
   return trans_node;
 }
 
@@ -165,7 +162,7 @@ AnfNodePtr InsertTransOpForMultipleOutput(const FuncGraphPtr &func_graph, const 
   return make_tuple;
 }
 }  // namespace
-void RefreshKernelBuildInfo(const std::string &input_format, const std::string &output_format, const TypeId device_type,
+void RefreshKernelBuildInfo(const std::string &input_format, const std::string &output_format,
                             const AnfNodePtr &trans_data, const std::vector<kernel::Axis> &reshape_type) {
   MS_EXCEPTION_IF_NULL(trans_data);
   MS_EXCEPTION_IF_NULL(trans_data->kernel_info());
@@ -175,8 +172,8 @@ void RefreshKernelBuildInfo(const std::string &input_format, const std::string &
   builder.SetInputReshapeType({reshape_type});
   builder.SetInputReshapeType({reshape_type});
   builder.SetOutputsFormat({output_format});
-  builder.SetInputsDeviceType({device_type});
-  builder.SetOutputsDeviceType({device_type});
+  builder.SetInputsDeviceType({ori_build_info->GetInputDeviceType(0)});
+  builder.SetOutputsDeviceType({ori_build_info->GetOutputDeviceType(0)});
   builder.SetKernelType(ori_build_info->kernel_type());
   builder.SetFusionType(ori_build_info->fusion_type());
   builder.SetProcessor(ori_build_info->processor());

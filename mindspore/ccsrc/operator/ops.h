@@ -141,6 +141,8 @@ extern const PrimitivePtr kPrimConcat;
 extern const PrimitivePtr kPrimSqueeze;
 extern const PrimitivePtr kPrimTranspose;
 extern const PrimitivePtr kPrimGatherV2;
+extern const PrimitivePtr kPrimGatherNd;
+extern const PrimitivePtr kPrimUnsortedSegmentProdD;
 extern const PrimitivePtr kPrimEmbeddingLookup;
 extern const PrimitivePtr kPrimEmbeddingLookupCommGrad;
 extern const PrimitivePtr kPrimSize;
@@ -180,7 +182,8 @@ extern const PrimitivePtr kPrimLessEqual;
 extern const PrimitivePtr kPrimCumSum;
 extern const PrimitivePtr kPrimCumProd;
 extern const PrimitivePtr kPrimSubscalar;
-
+extern const PrimitivePtr kPrimTopK;
+extern const PrimitivePtr kPrimInTopK;
 // NN
 extern const PrimitivePtr kPrimFlatten;
 extern const PrimitivePtr kPrimLogSoftmax;
