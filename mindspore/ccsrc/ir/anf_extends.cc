@@ -91,10 +91,10 @@ std::string CNode::fullname_with_scope() {
     } else {
       auto func_graph = input_value->cast<FuncGraphPtr>();
       MS_EXCEPTION_IF_NULL(func_graph);
-      auto fg_flag = func_graph->get_attr(FUNC_GRAPH_FLAG_COMPOSITE);
-      if (fg_flag != nullptr) {
-        auto fg_name = GetValue<std::string>(fg_flag);
-        fullname_with_scope_ += "composite_" + fg_name;
+      auto fg_attr = func_graph->get_attr(FUNC_GRAPH_FLAG_GRAPH_KERNEL);
+      if (fg_attr != nullptr) {
+        auto fg_name = GetValue<std::string>(fg_attr);
+        fullname_with_scope_ += "GraphKernel_" + fg_name;
       } else {
         fullname_with_scope_ += func_graph->ToString();
       }

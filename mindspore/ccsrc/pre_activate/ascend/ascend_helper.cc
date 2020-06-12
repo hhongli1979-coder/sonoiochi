@@ -314,7 +314,7 @@ CNodePtr InsertCastForInput(const FuncGraphPtr &func_graph, const CNodePtr &cnod
     auto cur_input = AnfAlgo::GetInputNode(cnode, input_index);
     auto kernel_with_index = AnfAlgo::VisitKernel(cur_input, 0);
     auto real_input_node = kernel_with_index.first;
-    if (kernel::IsWeightBoundary(real_input_node) || func_graph->has_attr(FUNC_GRAPH_FLAG_COMPOSITE)) {
+    if (kernel::IsWeightBoundary(real_input_node) || func_graph->has_attr(FUNC_GRAPH_FLAG_GRAPH_KERNEL)) {
       // weight
       origin_type = AnfAlgo::GetPrevNodeOutputPrecision(cnode, input_index);
       if (origin_type == kTypeUnknown) {
@@ -329,7 +329,7 @@ CNodePtr InsertCastForInput(const FuncGraphPtr &func_graph, const CNodePtr &cnod
     const TypeId device_type = AnfAlgo::GetInputDeviceDataType(cnode, input_index);
     // In composite, we check parameter,
     // the eliminate pass will not eliminate this case, so we just do not insert the noused cast.
-    if (func_graph->has_attr(FUNC_GRAPH_FLAG_COMPOSITE) && IsValueNode<tensor::Tensor>(cur_input)) {
+    if (func_graph->has_attr(FUNC_GRAPH_FLAG_GRAPH_KERNEL) && IsValueNode<tensor::Tensor>(cur_input)) {
       new_inputs.push_back(cur_input);
     } else if (origin_type != device_type) {
       auto cast =

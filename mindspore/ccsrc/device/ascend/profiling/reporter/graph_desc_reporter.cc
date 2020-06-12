@@ -24,8 +24,8 @@ namespace device {
 namespace ascend {
 void GraphDescReporter::ReportData() {
   for (const auto &node : cnode_list_) {
-    if (AnfAlgo::GetKernelType(node) != TBE_KERNEL) {
-      MS_LOG(WARNING) << "Skip non tbe kernel";
+    if (AnfAlgo::GetKernelType(node) != TBE_KERNEL && AnfAlgo::GetKernelType(node) != AKG_KERNEL) {
+      MS_LOG(WARNING) << "Skip non tbe/akg kernel";
       continue;
     }
     std::vector<DataElement> input_data_list;
