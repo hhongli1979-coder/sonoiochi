@@ -526,6 +526,23 @@ class _Executor:
         phase = 'export' + '.' + str(net.create_time)
         export_graph(file_name, file_format, phase)
 
+    def export_lite_model(self, exec_id, file_name, file_format='LITE', ir_type='lite_ir'):
+        """
+        Export graph.
+
+        Args:
+            :param exec_id: MindSpore compiled graph id
+            :param file_name: File name of model to export
+            :param file_format: MindSpore currently support 'GEIR', 'ONNX', 'LITE' format for exported model
+            :param ir_type: IR Type to export
+        """
+        if file_format == 'LITE':
+            if self._executor.has_compiled(exec_id) is False:
+                return None
+            return self._executor.export_lite_model(exec_id, file_name, ir_type)
+        else:
+            return None
+
 
 _executor = _Executor()
 _pynative_exec = _PynativeExecutor()

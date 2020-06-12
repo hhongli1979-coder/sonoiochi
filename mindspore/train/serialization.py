@@ -429,8 +429,12 @@ def export(net, *inputs, file_name, file_format='GEIR'):
             os.chmod(file_name, stat.S_IWUSR | stat.S_IRUSR)
             f.write(onnx_stream)
     elif file_format == 'LITE':  # file_format is 'LITE'
-        context.set_context(save_ms_model=True, save_ms_model_path=file_name)
-        net(*inputs)
+        phase_name = 'export_lite'
+        graph_id, _ = _executor.compile(net, *inputs, phase=phase_name, do_convert=False)
+        # context.set_context(save_ms_model=True, save_ms_model_path=file_name)
+        # _executor._get_func_graph_proto(graph_id)
+        _executor.export_lite_model(graph_id, file_name, file_format)
+        # net(*inputs)
     # restore network training mode
     if is_training:
         net.set_train(mode=True)

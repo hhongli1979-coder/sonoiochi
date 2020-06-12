@@ -26,6 +26,7 @@
 namespace mindspore {
 namespace predictmodel {
 using KernelGraphPtrNew = std::shared_ptr<mindspore::session::KernelGraph>;
+bool StepConvertFuncGraph(const FuncGraphPtr &kernel_graph_ptr);
 void StepConvertGraph(const KernelGraphPtrNew &kernel_graph_ptr);
 void StepConvertWeight(const std::vector<tensor::TensorPtr> &inputs);
 executor::TargetMode GetDeviceTarget(const std::string &device_target);
