@@ -179,6 +179,8 @@ TEST_F(MindDataTestPipeline, TestUniformAugWithOps) {
   iter->Stop();
 }
 
+// FIXME
+/*
 TEST_F(MindDataTestPipeline, TestAlbumDataset) {
   // Create a Album Dataset
   std::string folder_path = datasets_root_path_ + "/test_gen/images";
@@ -230,6 +232,8 @@ TEST_F(MindDataTestPipeline, TestAlbumDataset) {
   // Manually terminate the pipeline
   iter->Stop();
 }
+*/
+
 /*
 TEST_F(MindDataTestPipeline, TestImageFolderBatchAndRepeat) {
   // Create a ImageFolder Dataset

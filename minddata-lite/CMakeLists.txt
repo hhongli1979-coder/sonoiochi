@@ -15,6 +15,10 @@ set(MD_LITE_BUILD_DIR ${CMAKE_CURRENT_SOURCE_DIR}/build/${MINDDATA_LITE_PLATFORM
 set(3RD_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../third_party)
 set(ENABLE_ANDROID ON)
 
+if (NOT CMAKE_SYSTEM_NAME MATCHES "Windows" OR "Android")
+    add_compile_definitions(_GLIBCXX_USE_CXX11_ABI=0)
+endif ()
+
 if (DEBUG_MODE)
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -g")
   set(CMAKE_BUILD_TYPE "Debug")
@@ -69,28 +73,15 @@ if("${MINDDATA_LITE_PLATFORM}" STREQUAL "arm64")
   endif()
 
 else()
-  # include libsecurec.a x86
-  message("*********************minddata lite x86*********************")
-  if(EXISTS "${MD_LITE_DIR}/../build/mindspore/securec/src/libsecurec.a")
-    link_directories(${MD_LITE_DIR}/../build/mindspore/securec/src)
-  else()
-    include(${MD_LITE_DIR}/../cmake/dependency_securec.cmake)
-    link_directories(${MD_LITE_BUILD_DIR}/securec/src)
-  endif()
-
-  # include libgtest.so x86
-  if(EXISTS "${MD_LITE_DIR}/../build/googletest/googlemock/gtest/libgtest.so")
-    link_directories(${MD_LITE_DIR}/../build/googletest/googlemock/gtest)
-  else()
-    include(${MD_LITE_DIR}/../cmake/dependency_gtest.cmake)
-    link_directories(${MD_LITE_BUILD_DIR}/googletest/googlemock/gtest)
-  endif()
-
   #uses mindspore utils.cmake
 
   set(ENABLE_X86 ON)
 
+  include(${MD_LITE_DIR}/../cmake/dependency_securec.cmake)
+
   include(${MD_LITE_DIR}/../cmake/utils.cmake)
+
+  include(${MD_LITE_DIR}/../cmake/external_libs/gtest.cmake)
 
   include(${MD_LITE_DIR}/../cmake/external_libs/jpeg_turbo.cmake)
 

@@ -43,16 +43,17 @@ set(submodules
   $<TARGET_OBJECTS:kernels-data>
   $<TARGET_OBJECTS:API>
   $<TARGET_OBJECTS:engine-datasetops>
+  $<TARGET_OBJECTS:engine-perf>
   $<TARGET_OBJECTS:engine-datasetops-source>
   $<TARGET_OBJECTS:engine-datasetops-source-sampler>
   $<TARGET_OBJECTS:engine>
   $<TARGET_OBJECTS:core>)
 
-if (NOT ENABLE_X86)
-  set(submodules
-    ${submodules}
-    hello.cc)
-endif()
+#if (NOT ENABLE_X86)
+#  set(submodules
+#    ${submodules}
+#    hello.cc)
+#endif()
 
 add_library(dataset_lite
   SHARED
@@ -65,7 +66,7 @@ target_link_options(dataset_lite PRIVATE -Wl,-init,mindspore_log_init)
 if (ENABLE_X86)
   target_link_libraries(dataset_lite
     mindspore_gvar
-    securec
+    ${SECUREC_LIBRARY}
     mindspore::jpeg_turbo 
     mindspore::opencv_core 
     mindspore::opencv_imgcodecs
