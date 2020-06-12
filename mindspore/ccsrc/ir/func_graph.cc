@@ -161,6 +161,7 @@ bool FuncGraph::has_flag(const std::string &key) {
     if (iter->second->isa<BoolImm>()) {
       return GetValue<bool>(iter->second);
     }
+    MS_LOG(WARNING) << "key " << key << " is not a flag, please use has_attr function.";
   }
   return false;
 }

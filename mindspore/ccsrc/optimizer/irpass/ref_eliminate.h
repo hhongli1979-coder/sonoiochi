@@ -39,17 +39,6 @@ class MakeRefEliminater : public AnfVisitor {
       return true;
     };
 
-    auto uses = node->func_graph()->manager()->node_users()[node];
-    for (auto &use : uses) {
-      auto use_node = use.first;
-      if (use_node->isa<CNode>()) {
-        auto &inputs = use_node->cast<CNodePtr>()->inputs();
-        if (inputs.size() == 3 && IsValueNode<prim::MultitypeFuncGraph>(inputs[0])) {
-          return nullptr;
-        }
-      }
-    }
-
     AnfVisitor::Match(prim::kPrimMakeRef, {IsNode, gety, IsNode})(node);
     return y_;
   }
@@ -101,9 +90,8 @@ class GetRefValueEliminater : public AnfVisitor {
       if (node->isa<Parameter>()) {
         this->y_ = node;
         return true;
-      } else {
-        return false;
       }
+      return false;
     };
 
     y_ = nullptr;
