@@ -341,7 +341,7 @@ void AscendBackendCompositeOpt(const std::shared_ptr<session::KernelGraph> &kern
                                bool is_before_kernel_select) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (!(context_ptr->enable_mega())) {
+  if (!(context_ptr->enable_graph_kerel())) {
     return;
   }
   bool save_graphs = context_ptr->save_graphs_flag();
@@ -371,7 +371,7 @@ void AscendBackendFuseBasicOpt(const std::shared_ptr<session::KernelGraph> &kern
                                bool is_before_kernel_select) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (!(context_ptr->enable_mega())) {
+  if (!(context_ptr->enable_graph_kerel())) {
     return;
   }
   bool save_graphs = context_ptr->save_graphs_flag();
@@ -400,7 +400,7 @@ void AscendBackendFuseBasicOpt(const std::shared_ptr<session::KernelGraph> &kern
 void AscendBackendAddAtomicClean(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (!(context_ptr->enable_mega())) {
+  if (!(context_ptr->enable_graph_kerel())) {
     return;
   }
   bool save_graphs = context_ptr->save_graphs_flag();

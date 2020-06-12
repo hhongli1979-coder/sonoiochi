@@ -14,31 +14,37 @@
 # ============================================================================
 
 """ resolved grad ops """
-from mindspore.ops.ops_resolver import ResolveOp
+from mindspore.ops.op_selector import OpSelector
 
-ops_selector = ResolveOp.new_ops_selector("mindspore.ops.operations._grad_ops", "mindspore.nn.composite_ops")
+op_selector = OpSelector.new_ops_selector(
+    "mindspore.ops.operations._grad_ops", "mindspore.nn.composite_ops")
 
-@ops_selector
+
+@op_selector
 class MaximumGrad:
     def __call__(self, *args):
         pass
 
-@ops_selector
+
+@op_selector
 class MinimumGrad:
     def __call__(self, *args):
         pass
 
-@ops_selector
+
+@op_selector
 class AbsGrad:
     def __call__(self, *args):
         pass
 
-@ops_selector
+
+@op_selector
 class BiasAddGrad:
     def __call__(self, *args):
         pass
 
-@ops_selector
+
+@op_selector
 class TanhGrad:
     def __call__(self, *args):
         pass

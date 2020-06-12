@@ -21,21 +21,22 @@ import importlib
 import inspect
 from mindspore import context
 
-class ResolveOp:
+
+class OpSelector:
     """
     Works as a proxy.
     When CALLED on an instance of this class, resolve the parameter to the
     corresponding white block op or black block op.
 
     example:
-    ops_selector = ResolveOp.new_ops_selector("black.ops.pkg", "white.ops.pkg")
+    op_selector = OpSelector.new_ops_selector("black.ops.pkg", "white.ops.pkg")
 
-    @ops_selector
+    @op_selector
     class ReduceMean: pass
     """
-    WHITE_BLOCK = "W"
-    BLACK_BLOCK = "B"
-    DEFAULT_OP_TYPE = BLACK_BLOCK
+    GRAPH_KERNEL = "GraphKernel"
+    PRIMITIVE = "Primitive"
+    DEFAULT_OP_TYPE = PRIMITIVE
     KW_STR = "op_type"
 
     def __init__(self, op, config_optype, black_block_pkg, white_block_pkg):
@@ -45,14 +46,14 @@ class ResolveOp:
         self.black_block_pkg = black_block_pkg
 
     def __call__(self, *args, **kwargs):
-        _op_type = ResolveOp.DEFAULT_OP_TYPE
-        if context.get_context("enable_mega"):
-            if ResolveOp.KW_STR in kwargs:
-                _op_type = kwargs.get(ResolveOp.KW_STR)
-                kwargs.pop(ResolveOp.KW_STR, None)
+        _op_type = OpSelector.DEFAULT_OP_TYPE
+        if context.get_context("enable_graph_kerel"):
+            if OpSelector.KW_STR in kwargs:
+                _op_type = kwargs.get(OpSelector.KW_STR)
+                kwargs.pop(OpSelector.KW_STR, None)
             elif self.config_optype is not None:
                 _op_type = self.config_optype
-        if _op_type == ResolveOp.WHITE_BLOCK:
+        if _op_type == OpSelector.GRAPH_KERNEL:
             pkg = self.white_block_pkg
         else:
             pkg = self.black_block_pkg
@@ -63,14 +64,14 @@ class ResolveOp:
     def new_ops_selector(black_block_pkg, white_block_pkg):
         """
         A factory method to return an op selector
-        When the mega switch is on:
-            `context.get_context('enable_mega') == True`, we have 2 ways to control the op type:
-            (1). call the real op with an extra parameter `op_type='B'` or `op_type='W'`
-            (2). pass a parameter to the op selector, like `@op_selector('B')` or
-                 `@op_selector('W')`
-            (3). default op type is BLACK_BLOCK
+        When the GraphKernel switch is on:
+            `context.get_context('enable_graph_kerel') == True`, we have 2 ways to control the op type:
+            (1). call the real op with an extra parameter `op_type='Primitive'` or `op_type='GraphKernel'`
+            (2). pass a parameter to the op selector, like `@op_selector('Primitive')` or
+                 `@op_selector('GraphKernel')`
+            (3). default op type is PRIMITIVE
             The order of the highest priority to lowest priority is (1), (2), (3)
-        If the mega switch if off, then op_type will always be BLACK_BLOCK.
+        If the GraphKernel switch is off, then op_type will always be PRIMITIVE.
         """
         def op_selector(cls_or_optype):
 
@@ -87,9 +88,9 @@ class ResolveOp:
 
             if direct_op_type() is not None:
                 def deco_cls(_real_cls):
-                    return ResolveOp(_real_cls, direct_op_type(), _black_block_pkg, _white_block_pkg)
+                    return OpSelector(_real_cls, direct_op_type(), _black_block_pkg, _white_block_pkg)
                 return deco_cls
 
-            return ResolveOp(cls_or_optype, direct_op_type(), _black_block_pkg, _white_block_pkg)
+            return OpSelector(cls_or_optype, direct_op_type(), _black_block_pkg, _white_block_pkg)
 
         return op_selector

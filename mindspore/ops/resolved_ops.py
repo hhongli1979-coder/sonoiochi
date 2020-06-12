@@ -14,78 +14,95 @@
 # ============================================================================
 
 """ resolve ops """
-from mindspore.ops.ops_resolver import ResolveOp
+from mindspore.ops.op_selector import OpSelector
 
-ops_selector = ResolveOp.new_ops_selector("mindspore.ops.operations", "mindspore.nn.composite_ops")
-opt_selector = ResolveOp.new_ops_selector("mindspore.nn.optim", "mindspore.nn.composite_ops")
-nn_selector = ResolveOp.new_ops_selector("mindspore.nn", "mindspore.nn.composite_ops")
+op_selector = OpSelector.new_ops_selector(
+    "mindspore.ops.operations", "mindspore.nn.composite_ops")
+opt_selector = OpSelector.new_ops_selector(
+    "mindspore.nn.optim", "mindspore.nn.composite_ops")
+nn_selector = OpSelector.new_ops_selector(
+    "mindspore.nn", "mindspore.nn.composite_ops")
+
 
 @nn_selector
 class BatchNorm2d:
     def __call__(self, *args):
         pass
 
-@ops_selector
+
+@op_selector
 class ReLU:
     def __call__(self, *args):
         pass
 
-@ops_selector
+
+@op_selector
 class ReduceMean:
     def __call__(self, *args):
         pass
 
-@ops_selector
+
+@op_selector
 class BiasAdd:
     def __call__(self, *args):
         pass
 
-@ops_selector
+
+@op_selector
 class FusedBatchNorm:
     def __call__(self, *args):
         pass
 
-@ops_selector
+
+@op_selector
 class ApplyMomentum:
     def __call__(self, *args):
         pass
 
-@ops_selector
+
+@op_selector
 class SoftmaxCrossEntropyWithLogits:
     def __call__(self, *args):
         pass
 
-@ops_selector
+
+@op_selector
 class LogSoftmax:
     def __call__(self, *args):
         pass
 
-@ops_selector
+
+@op_selector
 class Tanh:
     def __call__(self, *args):
         pass
 
-@ops_selector
+
+@op_selector
 class Gelu:
     def __call__(self, *args):
         pass
 
-@ops_selector
+
+@op_selector
 class LayerNorm:
     def __call__(self, *args):
         pass
 
-@ops_selector
+
+@op_selector
 class Softmax:
     def __call__(self, *args):
         pass
 
-@ops_selector
+
+@op_selector
 class LambUpdateWithLR:
     def __call__(self, *args):
         pass
 
-@ops_selector
+
+@op_selector
 class LambNextMV:
     def __call__(self, *args):
         pass

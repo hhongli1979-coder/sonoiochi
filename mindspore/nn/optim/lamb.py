@@ -32,6 +32,7 @@ num_one = Tensor(np.ones([1]), mstype.float32)
 
 lamb_opt = C.MultitypeFuncGraph("lamb_opt")
 
+
 @lamb_opt.register("Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor",
                    "Tensor", "Bool")
 def _update_run_op(beta1, beta2, eps, lr, weight_decay_tensor, global_step, param, m, v,
@@ -74,9 +75,11 @@ def _update_run_op(beta1, beta2, eps, lr, weight_decay_tensor, global_step, para
     v_fp32 = op_cast(v, mstype.float32)
     gradient_fp32 = op_cast(gradient, mstype.float32)
 
-    next_m = op_mul(beta1, m_fp32) + op_mul(op_cast(num_one, mstype.float32) - beta1, gradient_fp32)
+    next_m = op_mul(beta1, m_fp32) + op_mul(op_cast(num_one,
+                                                    mstype.float32) - beta1, gradient_fp32)
 
-    next_v = op_mul(beta2, v_fp32) + op_mul(op_cast(num_one, mstype.float32) - beta2, op_square(gradient_fp32))
+    next_v = op_mul(beta2, v_fp32) + op_mul(op_cast(num_one,
+                                                    mstype.float32) - beta2, op_square(gradient_fp32))
 
     next_mm = next_m / (op_cast(num_one, mstype.float32)
                         - op_pow(beta1, op_cast(global_step + num_one, mstype.float32)))
@@ -85,7 +88,8 @@ def _update_run_op(beta1, beta2, eps, lr, weight_decay_tensor, global_step, para
     w_norm = op_norm(param_fp32)
     g_norm = op_norm(gradient_fp32)
 
-    g_norm_hat = op_norm(op_mul(next_mm, op_rsqrt(next_vv + eps)) + weight_decay_tensor * param_fp32)
+    g_norm_hat = op_norm(op_mul(next_mm, op_rsqrt(
+        next_vv + eps)) + weight_decay_tensor * param_fp32)
     zeros = F.zeros_like_tensor(w_norm)
     ones = op_fill(op_dtype(w_norm), op_shape(w_norm), 1.0)
     trust_ratio = op_select(
@@ -109,12 +113,14 @@ def _update_run_op(beta1, beta2, eps, lr, weight_decay_tensor, global_step, para
 
     return next_v
 
-lamb_opt_mega = C.MultitypeFuncGraph("lamb_opt_mega")
 
-@lamb_opt_mega.register("Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor",
-                        "Tensor", "Bool")
-def _update_run_op_mega(beta1, beta2, eps, lr, weight_decay_tensor,
-                        global_step, param, m, v, gradient, decay_flag):
+lamb_opt_graph_kernel = C.MultitypeFuncGraph("lamb_opt_graph_kernel")
+
+
+@lamb_opt_graph_kernel.register("Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor",
+                                "Tensor", "Bool")
+def _update_run_op_graph_kernel(beta1, beta2, eps, lr, weight_decay_tensor,
+                                global_step, param, m, v, gradient, decay_flag):
     """
     Update parameters.
 
@@ -176,10 +182,14 @@ def _check_param_value(decay_steps, warmup_steps, start_learning_rate,
                        end_learning_rate, power, beta1, beta2, eps, weight_decay, prim_name):
     """Check the type of inputs."""
     _ = warmup_steps
-    validator.check_float_positive('start_learning_rate', start_learning_rate, prim_name)
-    validator.check_float_legal_value('start_learning_rate', start_learning_rate, prim_name)
-    validator.check_value_type("end_learning_rate", end_learning_rate, [float], prim_name)
-    validator.check_float_legal_value('end_learning_rate', end_learning_rate, prim_name)
+    validator.check_float_positive(
+        'start_learning_rate', start_learning_rate, prim_name)
+    validator.check_float_legal_value(
+        'start_learning_rate', start_learning_rate, prim_name)
+    validator.check_value_type(
+        "end_learning_rate", end_learning_rate, [float], prim_name)
+    validator.check_float_legal_value(
+        'end_learning_rate', end_learning_rate, prim_name)
     validator.check_float_positive('power', power, prim_name)
     validator.check_float_legal_value('power', power, prim_name)
     validator.check_integer('decay_steps', decay_steps, 0, Rel.GT, prim_name)
@@ -187,11 +197,16 @@ def _check_param_value(decay_steps, warmup_steps, start_learning_rate,
     validator.check_value_type("beta1", beta1, [float], prim_name)
     validator.check_value_type("beta2", beta2, [float], prim_name)
     validator.check_value_type("eps", eps, [float], prim_name)
-    validator.check_value_type("weight_dacay", weight_decay, [float], prim_name)
-    validator.check_number_range("beta1", beta1, 0.0, 1.0, Rel.INC_NEITHER, prim_name)
-    validator.check_number_range("beta2", beta2, 0.0, 1.0, Rel.INC_NEITHER, prim_name)
-    validator.check_number_range("eps", eps, 0.0, float("inf"), Rel.INC_NEITHER, prim_name)
-    validator.check_number_range("weight_decay", weight_decay, 0.0, float("inf"), Rel.INC_LEFT, prim_name)
+    validator.check_value_type(
+        "weight_dacay", weight_decay, [float], prim_name)
+    validator.check_number_range(
+        "beta1", beta1, 0.0, 1.0, Rel.INC_NEITHER, prim_name)
+    validator.check_number_range(
+        "beta2", beta2, 0.0, 1.0, Rel.INC_NEITHER, prim_name)
+    validator.check_number_range(
+        "eps", eps, 0.0, float("inf"), Rel.INC_NEITHER, prim_name)
+    validator.check_number_range(
+        "weight_decay", weight_decay, 0.0, float("inf"), Rel.INC_LEFT, prim_name)
 
 
 class Lamb(Optimizer):
@@ -248,7 +263,8 @@ class Lamb(Optimizer):
 
         super(Lamb, self).__init__(start_learning_rate, params)
         if self.is_group:
-            raise RuntimeError(f"The {self.cls_name} optimizer cannot support group setting.")
+            raise RuntimeError(
+                f"The {self.cls_name} optimizer cannot support group setting.")
         _check_param_value(decay_steps, warmup_steps, start_learning_rate, end_learning_rate,
                            power, beta1, beta2, eps, weight_decay, self.cls_name)
 
@@ -260,14 +276,18 @@ class Lamb(Optimizer):
         if warmup_steps > 0:
             self.warmup_flag = True
         self.decay_steps = Tensor(np.array([decay_steps]).astype(np.float32))
-        self.start_learning_rate = Tensor(np.array([start_learning_rate]).astype(np.float32))
-        self.end_learning_rate = Tensor(np.array([end_learning_rate]).astype(np.float32))
-        self.diff_learning_rate = Tensor(np.array([start_learning_rate - end_learning_rate]).astype(np.float32))
+        self.start_learning_rate = Tensor(
+            np.array([start_learning_rate]).astype(np.float32))
+        self.end_learning_rate = Tensor(
+            np.array([end_learning_rate]).astype(np.float32))
+        self.diff_learning_rate = Tensor(
+            np.array([start_learning_rate - end_learning_rate]).astype(np.float32))
         self.power = power
         self.beta1 = Tensor(np.array([beta1]).astype(np.float32))
         self.beta2 = Tensor(np.array([beta2]).astype(np.float32))
         self.eps = Tensor(np.array([eps]).astype(np.float32))
-        self.weight_decay_tensor = Tensor(np.array([weight_decay]).astype(np.float32))
+        self.weight_decay_tensor = Tensor(
+            np.array([weight_decay]).astype(np.float32))
         self.params = self.parameters
         self.moments1 = self.params.clone(prefix="lamb_m", init='zeros')
         self.moments2 = self.params.clone(prefix="lamb_v", init='zeros')
@@ -279,19 +299,21 @@ class Lamb(Optimizer):
         self.greater = P.Greater()
         self.one = Tensor(np.array([1.0]).astype(np.float32))
         self.cast = P.Cast()
-        self.enable_mega = context.get_context("enable_mega")
+        self.enable_graph_kerel = context.get_context("enable_graph_kerel")
 
     def construct(self, gradients):
         step = self.min(self.global_step, self.decay_steps)
         p = step / self.decay_steps
-        lr = self.diff_learning_rate * self.pow(self.one - p, self.power) + self.end_learning_rate
+        lr = self.diff_learning_rate * \
+            self.pow(self.one - p, self.power) + self.end_learning_rate
         if self.warmup_flag:
             warmup_percent = self.global_step / self.warmup_steps
             warmup_lr = self.start_learning_rate * warmup_percent
-            is_warmup = self.cast(self.greater(self.warmup_steps, self.global_step), mstype.float32)
+            is_warmup = self.cast(self.greater(
+                self.warmup_steps, self.global_step), mstype.float32)
             lr = (self.one - is_warmup) * lr + is_warmup * warmup_lr
-        if self.enable_mega:
-            updated_velocity = self.hyper_map(F.partial(lamb_opt_mega,
+        if self.enable_graph_kerel:
+            updated_velocity = self.hyper_map(F.partial(lamb_opt_graph_kernel,
                                                         self.beta1, self.beta2, self.eps, lr,
                                                         self.weight_decay_tensor, self.global_step),
                                               self.params, self.moments1, self.moments2, gradients, self.decay_flag)

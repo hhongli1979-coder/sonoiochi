@@ -141,8 +141,8 @@ class MsContext {
   void set_profiling_options(const std::string &options) { profiling_options_ = options; }
   std::string profiling_options() const { return profiling_options_; }
 
-  void set_enable_mega(bool enable_mega) { enable_mega_ = enable_mega; }
-  bool enable_mega() const { return enable_mega_; }
+  void set_enable_graph_kerel(bool enable_graph_kerel) { enable_graph_kerel_ = enable_graph_kerel; }
+  bool enable_graph_kerel() const { return enable_graph_kerel_; }
 
  private:
   MsContext(const std::string &backend_policy, const std::string &target);
@@ -182,7 +182,7 @@ class MsContext {
   std::thread tdt_print_;
   bool profiling_mode_;
   std::string profiling_options_;
-  bool enable_mega_;
+  bool enable_graph_kernel_;
 };
 
 }  // namespace mindspore
