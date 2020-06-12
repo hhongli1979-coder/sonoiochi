@@ -1258,7 +1258,7 @@ class Minimum(_MathBinaryOp):
         >>> minimum(input_x, input_y)
         [1.0, 2.0, 3.0]
     """
-    
+
     def infer_value(self, x, y):
         if x is not None and y is not None:
             x = x.asnumpy()
