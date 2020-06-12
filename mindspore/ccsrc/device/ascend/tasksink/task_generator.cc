@@ -47,9 +47,11 @@ void TaskGenerator::LaunchAddrCleanKernel(const CNodePtr &anf_node_ptr, AddressP
     // set atomic clean addr
     if (AnfAlgo::HasNodeAttr(kAttrAutomicOutputIndexs, anf_node_ptr)) {
       auto clean_output_indexs = AnfAlgo::GetNodeAttr<std::vector<size_t>>(anf_node_ptr, kAttrAutomicOutputIndexs);
-      MS_EXCEPTION_IF_NULL(anf_node_ptr->func_graph());
-      MS_EXCEPTION_IF_NULL(anf_node_ptr->func_graph()->manager());
-      auto node_users = anf_node_ptr->func_graph()->manager()->node_users();
+      auto graph = anf_node_ptr->func_graph();
+      MS_EXCEPTION_IF_NULL(graph);
+      auto manager = graph->manager();
+      MS_EXCEPTION_IF_NULL(manager);
+      auto node_users = manager->node_users();
       if (node_users[anf_node_ptr].empty()) {
         MS_LOG(EXCEPTION) << "Node users of " << anf_node_ptr->ToString() << " is empty.";
       }
