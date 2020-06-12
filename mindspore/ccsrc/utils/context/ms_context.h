@@ -141,8 +141,8 @@ class MsContext {
   void set_profiling_options(const std::string &options) { profiling_options_ = options; }
   std::string profiling_options() const { return profiling_options_; }
 
-  void set_enable_graph_kerel(bool enable_graph_kerel) { enable_graph_kerel_ = enable_graph_kerel; }
-  bool enable_graph_kerel() const { return enable_graph_kerel_; }
+  void set_enable_graph_kernel(bool enable_graph_kernel) { enable_graph_kernel_ = enable_graph_kernel; }
+  bool enable_graph_kernel() const { return enable_graph_kernel_; }
 
  private:
   MsContext(const std::string &backend_policy, const std::string &target);

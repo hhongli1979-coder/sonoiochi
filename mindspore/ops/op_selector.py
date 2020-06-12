@@ -47,7 +47,7 @@ class OpSelector:
 
     def __call__(self, *args, **kwargs):
         _op_type = OpSelector.DEFAULT_OP_TYPE
-        if context.get_context("enable_graph_kerel"):
+        if context.get_context("enable_graph_kernel"):
             if OpSelector.KW_STR in kwargs:
                 _op_type = kwargs.get(OpSelector.KW_STR)
                 kwargs.pop(OpSelector.KW_STR, None)
@@ -65,7 +65,7 @@ class OpSelector:
         """
         A factory method to return an op selector
         When the GraphKernel switch is on:
-            `context.get_context('enable_graph_kerel') == True`, we have 2 ways to control the op type:
+            `context.get_context('enable_graph_kernel') == True`, we have 2 ways to control the op type:
             (1). call the real op with an extra parameter `op_type='Primitive'` or `op_type='GraphKernel'`
             (2). pass a parameter to the op selector, like `@op_selector('Primitive')` or
                  `@op_selector('GraphKernel')`

@@ -299,7 +299,7 @@ class Lamb(Optimizer):
         self.greater = P.Greater()
         self.one = Tensor(np.array([1.0]).astype(np.float32))
         self.cast = P.Cast()
-        self.enable_graph_kerel = context.get_context("enable_graph_kerel")
+        self.enable_graph_kernel = context.get_context("enable_graph_kernel")
 
     def construct(self, gradients):
         step = self.min(self.global_step, self.decay_steps)
@@ -312,7 +312,7 @@ class Lamb(Optimizer):
             is_warmup = self.cast(self.greater(
                 self.warmup_steps, self.global_step), mstype.float32)
             lr = (self.one - is_warmup) * lr + is_warmup * warmup_lr
-        if self.enable_graph_kerel:
+        if self.enable_graph_kernel:
             updated_velocity = self.hyper_map(F.partial(lamb_opt_graph_kernel,
                                                         self.beta1, self.beta2, self.eps, lr,
                                                         self.weight_decay_tensor, self.global_step),

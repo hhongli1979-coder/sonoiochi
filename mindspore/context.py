@@ -295,11 +295,11 @@ class _Context:
         self._context_handle.set_profiling_options(option)
 
     @property
-    def enable_graph_kerel(self):
+    def enable_graph_kernel(self):
         return self._context_handle.get_enable_graph_kernel()
 
-    @enable_graph_kerel.setter
-    def enable_graph_kerel(self, graph_kernel_switch_):
+    @enable_graph_kernel.setter
+    def enable_graph_kernel(self, graph_kernel_switch_):
         self._context_handle.set_enable_graph_kernel(graph_kernel_switch_)
 
     @property
