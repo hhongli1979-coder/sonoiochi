@@ -93,14 +93,10 @@ class IncorporateGetitem : public AnfVisitor {
         auto output_cnode = output->cast<CNodePtr>();
         MS_EXCEPTION_IF_NULL(output_cnode);
         auto outputs = output_cnode->inputs();
-        int real_output_cnt = 0;
         for (size_t i = 1; i < outputs.size(); ++i) {
           if (IsCNode(outputs[i]) || IsValueNode<tensor::Tensor>(outputs[i]) || IsParam(outputs[i])) {
-            real_output_cnt++;
+            return nullptr;
           }
-        }
-        if (real_output_cnt > 1) {
-          return nullptr;
         }
       }
     }
