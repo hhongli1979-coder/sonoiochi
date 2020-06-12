@@ -53,7 +53,7 @@ bool NodePass::Run(const FuncGraphPtr &func_graph) {
     if (new_node && IsValueNode<FuncGraph>(new_node)) {
       auto const_func_graph = GetValueNode<FuncGraphPtr>(new_node);
       MS_EXCEPTION_IF_NULL(const_func_graph);
-      if (!const_func_graph->has_attr(FUNC_GRAPH_FLAG_COMPOSITE)) {
+      if (!const_func_graph->has_attr(FUNC_GRAPH_FLAG_GRAPH_KERNEL)) {
         todo.push_back(const_func_graph->output());
       }
     } else if (new_node && new_node->isa<CNode>()) {

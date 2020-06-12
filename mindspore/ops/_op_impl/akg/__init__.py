@@ -75,6 +75,7 @@ from .sqrt import _sqrt_akg
 from .strided_slice import _strided_slice_akg
 from .sub import _sub_akg
 from .sum import _sum_akg
+from .trans_data import _trans_data_akg
 from .tile import _tile_akg
 from .zeros_like import _zeros_like_akg
 from .argmax import _argmax_akg

@@ -137,7 +137,18 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   unused_output_eliminate_ = MakeSubstitution(UnusedOutputEliminater(), "unused_output_eliminate", IsCNodeComposite);
 
   // AddN eliminate
-  addn_eliminate_ = MakeSubstitution(AddNEliminater(), "addn_eliminate", IsCNodeComposite);
+  auto addn_in_composite = [](const AnfNodePtr &node) -> bool {
+    if (!IsPrimitiveCNode(node, prim::kPrimAddN)) {
+      return false;
+    }
+
+    auto fg = node->func_graph();
+    if (fg == nullptr) {
+      return false;
+    }
+    return fg->has_attr(FUNC_GRAPH_FLAG_GRAPH_KERNEL);
+  };
+  addn_eliminate_ = MakeSubstitution(AddNEliminater(), "addn_eliminate", addn_in_composite);
 
   // Mark interface fusion
   mark_interface_fusion_ = MakeSubstitution(MarkInterfaceFusion(), "mark_interface_fusion", prim::kPrimSelect);

@@ -52,10 +52,10 @@ bool CompositeReuse::DoReplace(const FuncGraphManagerPtr manager) {
   bool changed = false;
   auto fgs = manager->func_graphs();
   for (FuncGraphPtr &fg : fgs) {
-    if (!fg->has_attr(FUNC_GRAPH_FLAG_COMPOSITE)) {
+    if (!fg->has_attr(FUNC_GRAPH_FLAG_GRAPH_KERNEL)) {
       continue;
     }
-    std::string key = GetValue<std::string>(fg->get_attr(FUNC_GRAPH_FLAG_COMPOSITE));
+    std::string key = GetValue<std::string>(fg->get_attr(FUNC_GRAPH_FLAG_GRAPH_KERNEL));
     if (composite_ops.find(key) != composite_ops.end()) {
       if (find(composite_ops[key].begin(), composite_ops[key].end(), fg) == composite_ops[key].end()) {
         FuncGraphPtr new_fg = nullptr;
