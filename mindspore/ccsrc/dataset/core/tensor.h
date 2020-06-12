@@ -186,9 +186,12 @@ class Tensor {
   static Status CreateTensor(std::shared_ptr<Tensor> *ptr, const T &item) {
     return CreateTensor<T>(ptr, {item}, TensorShape::CreateScalar());
   }
+
+#ifndef ENABLE_ANDROID
   // Create tensor from protobuf bytelist with uint8 or int8 types
   static Status CreateTensor(std::shared_ptr<Tensor> *ptr, const dataengine::BytesList &bytes_list,
                              const TensorShape &shape, const DataType &type, dsize_t pad_size);
+#endif
 
   static Status CreateTensor(std::shared_ptr<Tensor> *ptr, const std::string &path);
 

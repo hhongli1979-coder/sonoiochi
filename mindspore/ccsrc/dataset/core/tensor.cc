@@ -337,6 +337,7 @@ Status Tensor::CreateTensor(std::shared_ptr<Tensor> *ptr, const std::string &fil
   return Status::OK();
 }
 
+#ifndef ENABLE_ANDROID
 Status Tensor::CreateTensor(std::shared_ptr<Tensor> *ptr, const dataengine::BytesList &bytes_list,
                             const TensorShape &shape, const DataType &type, dsize_t pad_size) {
   RETURN_IF_NOT_OK(Tensor::CreateTensor(ptr, TensorImpl::kFlexible, shape, type));
@@ -366,6 +367,7 @@ Status Tensor::CreateTensor(std::shared_ptr<Tensor> *ptr, const dataengine::Byte
 
   return Status::OK();
 }
+#endif
 
 // Memcpy the given strided array's used part to consecutive memory
 // Consider a 3-d array
