@@ -23,9 +23,9 @@ matmul_op_info = TBERegOp("MatMul") \
     .compute_cost(10) \
     .kernel_name("matmul") \
     .partial_flag(True) \
-    .attr("offset_x", "optional", "int", "all") \
     .attr("transpose_x1", "required", "bool", "all") \
     .attr("transpose_x2", "required", "bool", "all") \
+    .attr("offset_x", "optional", "int", "all") \
     .input(0, "x1", False, "required", "all") \
     .input(1, "x2", False, "required", "all") \
     .input(2, "bias", False, "optional", "all") \
