@@ -47,7 +47,7 @@ constexpr auto kInputDesc = "input_desc";
 constexpr auto kOutputDesc = "output_desc";
 constexpr auto kTensorName = "tensor_name";
 constexpr auto kCompileAkgKernelParallelFunc = "compile_akg_kernel_parallel";
-constexpr auto kMultiProcModule = "mindspore._extends.parallel_compile.multi_compiler";
+constexpr auto kMultiProcModule = "mindspore._extends.parallel_compile.akg_compiler.multi_process_compiler";
 
 bool AkgAscendKernelBuilder::CollectJson(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);

@@ -51,13 +51,6 @@ void ResetKernelBuildInfo(const CNodePtr &kernel_node) {
     auto input_kernel_node = AnfAlgo::GetInputNode(kernel_node, input_index);
     MS_EXCEPTION_IF_NULL(input_kernel_node);
     auto kernel_with_index = AnfAlgo::VisitKernel(input_kernel_node, 0);
-    auto is_weight_boundary = [](const AnfNodePtr &node) -> bool {
-      if (node->isa<ValueNode>() ||
-          (node->isa<Parameter>() && AnfAlgo::IsParameterWeight(node->cast<ParameterPtr>()))) {
-        return true;
-      }
-      return false;
-    };
     if (!is_weight_boundary(kernel_with_index.first)) {
       continue;
     }

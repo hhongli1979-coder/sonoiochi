@@ -26,32 +26,13 @@ def _compile_akg_task(*json_strs):
     Parameters:
         json_strs: list. List contains multiple kernel infos, suitable for json compile api.
     """
-    akg_compiler = os.path.join(os.path.split(os.path.realpath(__file__))[0], "akg_compiler.py")
-    akg_env = get_akg_env()
+    akg_compiler = os.path.join(os.path.split(
+        os.path.realpath(__file__))[0], "compiler.py")
     for json_str in json_strs:
-        res = subprocess.run([sys.executable, akg_compiler, json_str], text=True, env=akg_env)
+        res = subprocess.run(
+            [sys.executable, akg_compiler, json_str], text=True)
         if res.returncode != 0:
             raise ValueError("Failed, args: {}!".format(json_str))
-
-def get_akg_env():
-    """
-    Get all environment variables for AKG runtime
-    """
-    ENV_PYTHONPATH = os.environ.get("PYTHONPATH")
-    if ENV_PYTHONPATH is None:
-        raise ValueError("Environment variable PYTHONPATH is not set")
-    AKG_PATH = os.path.join(os.path.split(os.path.realpath(__file__))[0], "..", "..", "..", "akg")
-    WHOLE_PYTHONPATH = AKG_PATH + ":" + ENV_PYTHONPATH
-    WHOLE_PATH = os.environ.get("PATH")
-    RUNTIME_MODE = os.getenv("RUNTIME_MODE", 'air_cloud')
-    MS_AKG_DUMP_IR = os.getenv("MS_AKG_DUMP_IR", 'off')
-    MS_AKG_DUMP_CCE = os.getenv("MS_AKG_DUMP_CCE", 'off')
-
-    return {"PYTHONPATH": WHOLE_PYTHONPATH,
-            "PATH": WHOLE_PATH,
-            "RUNTIME_MODE": RUNTIME_MODE,
-            "MS_AKG_DUMP_IR": MS_AKG_DUMP_IR,
-            "MS_AKG_DUMP_CCE": MS_AKG_DUMP_CCE}
 
 
 def compile_akg_kernel_parallel(json_infos, process, waitime):
