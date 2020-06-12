@@ -1258,15 +1258,7 @@ class Minimum(_MathBinaryOp):
         >>> minimum(input_x, input_y)
         [1.0, 2.0, 3.0]
     """
-
-    @prim_attr_register
-    def __init__(self):
-        """init Minimum"""
-        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
-
-    def __call__(self, x, y):
-        raise NotImplementedError
-
+    
     def infer_value(self, x, y):
         if x is not None and y is not None:
             x = x.asnumpy()
@@ -1302,9 +1294,6 @@ class Maximum(_MathBinaryOp):
         >>> maximum(input_x, input_y)
         [4.0, 5.0, 6.0]
     """
-
-    def __call__(self, x, y):
-        raise NotImplementedError
 
     def infer_value(self, x, y):
         if x is not None and y is not None:
