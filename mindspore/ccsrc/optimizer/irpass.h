@@ -173,7 +173,7 @@ inline bool IsCNodeComposite(const AnfNodePtr &node) {
     if (fg == nullptr) {
       return false;
     }
-    return fg->has_attr(FUNC_GRAPH_FLAG_COMPOSITE);
+    return fg->has_attr(FUNC_GRAPH_FLAG_GRAPH_KERNEL);
   }
   return false;
 }

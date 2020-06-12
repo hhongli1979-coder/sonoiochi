@@ -78,7 +78,7 @@ class Tanh:
         pass
 
 
-@op_selector
+@op_selector('GraphKernel')
 class Gelu:
     def __call__(self, *args):
         pass

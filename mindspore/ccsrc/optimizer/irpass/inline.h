@@ -118,7 +118,7 @@ class InlinerBase : public AnfVisitor {
       return nullptr;
     }
     // Do not inline composite op to Cell.
-    if (fg->has_attr(FUNC_GRAPH_FLAG_COMPOSITE) && !node->func_graph()->has_attr(FUNC_GRAPH_FLAG_COMPOSITE)) {
+    if (fg->has_attr(FUNC_GRAPH_FLAG_GRAPH_KERNEL) && !node->func_graph()->has_attr(FUNC_GRAPH_FLAG_GRAPH_KERNEL)) {
       // If the composite op only contains a return node, we make it inlined.
       if (fg->nodes().size() - fg->parameters().size() > 1) {
         return nullptr;

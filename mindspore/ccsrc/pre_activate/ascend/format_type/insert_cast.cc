@@ -53,7 +53,7 @@ AnfNodePtr InsertCastForMultipleOutput(const FuncGraphPtr &func_graph, const CNo
     if (need_insert_cast[output_idx]) {
       const auto dev_fmt = AnfAlgo::GetOutputFormat(cnode, output_idx);
       TypeId origin_type(kTypeUnknown);
-      if (func_graph->has_attr(FUNC_GRAPH_FLAG_COMPOSITE)) {
+      if (func_graph->has_attr(FUNC_GRAPH_FLAG_GRAPH_KERNEL)) {
         origin_type = AnfAlgo::GetCNodeOutputPrecision(cnode);
       }
       origin_type = origin_type == kTypeUnknown ? infer_type : origin_type;
@@ -97,7 +97,7 @@ AnfNodePtr InsertCastForOutput(const FuncGraphPtr &func_graph, const CNodePtr &c
     std::vector<size_t> origin_shape = AnfAlgo::GetOutputInferShape(cnode, 0);
     const auto infer_type = AnfAlgo::GetOutputInferDataType(cnode, 0);
     TypeId origin_type(kTypeUnknown);
-    if (func_graph->has_attr(FUNC_GRAPH_FLAG_COMPOSITE)) {
+    if (func_graph->has_attr(FUNC_GRAPH_FLAG_GRAPH_KERNEL)) {
       origin_type = AnfAlgo::GetCNodeOutputPrecision(cnode);
     }
     origin_type = origin_type == kTypeUnknown ? infer_type : origin_type;
@@ -181,15 +181,6 @@ const AnfNodePtr InsertCast::Process(const FuncGraphPtr &func_graph, const AnfNo
 
   if (AnfAlgo::IsCompositeKernel(node)) {
     return ProcessCompositeOp(func_graph, node);
-  } else {
-    // insert cast for single op.
-    AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), node);
-    // process input
-    CNodePtr cnode = node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode);
-    auto new_node = InsertCastForInput(func_graph, cnode);
-    // process output
-    return InsertCastForOutput(func_graph, new_node, std::vector<bool>(AnfAlgo::GetOutputTensorNum(new_node), true));
   }
   // insert cast for single op.
   AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), node);

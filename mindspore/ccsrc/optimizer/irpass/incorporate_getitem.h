@@ -85,7 +85,7 @@ class IncorporateGetitem : public AnfVisitor {
       return nullptr;
     }
 
-    if (fg_->has_attr(FUNC_GRAPH_FLAG_COMPOSITE)) {
+    if (fg_->has_attr(FUNC_GRAPH_FLAG_GRAPH_KERNEL)) {
       // If composite has muti output, do not split.
       // some composite output has EnvInstance node or DeadCode node should split.
       auto output = fg_->output();
