@@ -119,7 +119,7 @@ class IncorporateGetitem : public AnfVisitor {
     (void)std::copy(inputs.begin() + 1, inputs.end(), std::back_inserter(args_));
   }
 
-  void Visit(const ValueNodePtr &vnode) override {idx_ = GetValue<int>(vnode->value()); }
+  void Visit(const ValueNodePtr &vnode) override { idx_ = GetValue<int>(vnode->value()); }
 
   void Reset() {
     idx_ = -1;
