@@ -19,6 +19,7 @@
 
 #include <string>
 #include <sstream>
+#include <unordered_map>
 
 #include "session/anf_runtime_algorithm.h"
 #include "optimizer/optimizer.h"
