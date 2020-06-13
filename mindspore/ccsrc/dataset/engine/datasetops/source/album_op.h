@@ -100,14 +100,6 @@ class AlbumOp : public ParallelOp, public RandomAccessOp {
     }
 
     // Setter method
-    // @param int64_t num_samples
-    // @return Builder setter method returns reference to the builder.
-    Builder &SetNumSamples(int64_t num_samples) {
-      builder_num_samples_ = num_samples;
-      return *this;
-    }
-
-    // Setter method
     // @param std::shared_ptr<Sampler> sampler
     // @return Builder setter method returns reference to the builder.
     Builder &SetSampler(std::shared_ptr<Sampler> sampler) {
@@ -153,7 +145,6 @@ class AlbumOp : public ParallelOp, public RandomAccessOp {
     std::string builder_dir_;
     std::string builder_schema_file_;
     int32_t builder_num_workers_;
-    int64_t builder_num_samples_;
     int32_t builder_rows_per_buffer_;
     int32_t builder_op_connector_size_;
     std::set<std::string> builder_extensions_;
@@ -169,8 +160,8 @@ class AlbumOp : public ParallelOp, public RandomAccessOp {
   // @param std::set<std::string> exts - set of file extensions to read, if empty, read everything under the dir
   // @param td::unique_ptr<Sampler> sampler - sampler tells AlbumOp what to read
   AlbumOp(int32_t num_wkrs, int32_t rows_per_buffer, std::string file_dir, int32_t queue_size,
-                int64_t num_samples, bool do_decode, const std::set<std::string> &exts,
-                std::unique_ptr<DataSchema>, std::shared_ptr<Sampler> sampler);
+          bool do_decode, const std::set<std::string> &exts, std::unique_ptr<DataSchema>, 
+	  std::shared_ptr<Sampler> sampler);
 
   // Destructor.
   ~AlbumOp() = default;
@@ -189,16 +180,6 @@ class AlbumOp : public ParallelOp, public RandomAccessOp {
   // Worker thread: pulls IOBlock from IOBlockQueue, work on it then put buffer to mOutConnector
   // @return Status - The error code return
   Status operator()() override;
-
-  // Method derived from RandomAccess Op, enable Sampler to get numRows
-  // @param int64_t num - to return numRows
-  // @return Status - The error code return
-  Status GetNumSamples(int64_t *num) const override;
-
-  // Method derived from RandomAccess Op, enable Sampler to get total numRows in dataset
-  // @param int64_t num - to return numRows
-  // @return Status - The error code return
-  Status GetNumRowsInDataset(int64_t *num) const override;
 
   // A print method typically used for debugging
   // @param out
@@ -254,7 +235,6 @@ class AlbumOp : public ParallelOp, public RandomAccessOp {
 
   int32_t rows_per_buffer_;
   std::string folder_path_;  // directory of image folder
-  int64_t num_samples_;
   bool decode_;
   std::set<std::string> extensions_;  // extensions allowed
   std::unordered_map<std::string, int32_t> col_name_map_;

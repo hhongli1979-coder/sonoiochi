@@ -12,7 +12,7 @@ add_library(engine-datasetops-source OBJECT
     random_data_op.cc
     text_file_op.cc
     image_folder_op.cc
-    #album_op.cc
+    album_op.cc
     ${EXAMPLE_SRCS}
     ${FEATURE_SRCS}
     )

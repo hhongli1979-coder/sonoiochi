@@ -26,8 +26,7 @@
 namespace mindspore {
 namespace dataset {
 AlbumOp::Builder::Builder()
-    : builder_decode_(false), builder_num_samples_(0), builder_sampler_(nullptr),
-      builder_schema_file_("") {
+    : builder_decode_(false), builder_sampler_(nullptr), builder_schema_file_("") {
   std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
   builder_num_workers_ = cfg->num_parallel_workers();
   builder_rows_per_buffer_ = cfg->rows_per_buffer();
@@ -37,7 +36,9 @@ AlbumOp::Builder::Builder()
 Status AlbumOp::Builder::Build(std::shared_ptr<AlbumOp> *ptr) {
   RETURN_IF_NOT_OK(SanityCheck());
   if (builder_sampler_ == nullptr) {
-    builder_sampler_ = std::make_shared<SequentialSampler>();
+    int64_t num_samples = 0;  // default num samples of 0 means to sample entire set of data
+    int64_t start_index = 0;
+    builder_sampler_ = std::make_shared<SequentialSampler>(start_index, num_samples);
   }
 
   builder_schema_ = std::make_unique<DataSchema>();
@@ -55,9 +56,8 @@ Status AlbumOp::Builder::Build(std::shared_ptr<AlbumOp> *ptr) {
     builder_schema_->LoadSchemaFile(builder_schema_file_, builder_columns_to_load_);
   }
   *ptr = std::make_shared<AlbumOp>(builder_num_workers_, builder_rows_per_buffer_, builder_dir_,
-                                    builder_op_connector_size_, builder_num_samples_,
-                                    builder_decode_, builder_extensions_, std::move(builder_schema_), 
-			            std::move(builder_sampler_));
+                                    builder_op_connector_size_, builder_decode_, builder_extensions_, 
+				    std::move(builder_schema_), std::move(builder_sampler_));
   return Status::OK();
 }
 
@@ -70,17 +70,15 @@ Status AlbumOp::Builder::SanityCheck() {
 }
 
 AlbumOp::AlbumOp(int32_t num_wkrs, int32_t rows_per_buffer, std::string file_dir, int32_t queue_size,
-                             int64_t num_samples, bool do_decode, const std::set<std::string> &exts,
-                             std::unique_ptr<DataSchema> data_schema, std::shared_ptr<Sampler> sampler)
+                 bool do_decode, const std::set<std::string> &exts, std::unique_ptr<DataSchema> data_schema, 
+		 std::shared_ptr<Sampler> sampler)
     : ParallelOp(num_wkrs, queue_size),
       rows_per_buffer_(rows_per_buffer),
       folder_path_(file_dir),
-      num_samples_(num_samples),
       decode_(do_decode),
       extensions_(exts),
       data_schema_(std::move(data_schema)),
       sampler_(std::move(sampler)),
-      num_rows_(0),
       row_cnt_(0),
       buf_cnt_(0),
       sampler_ind_(0),
@@ -123,8 +121,6 @@ Status AlbumOp::PrescanMasterEntry() {
   
   std::sort(image_rows_.begin(), image_rows_.end(), StrComp);
   num_rows_ = image_rows_.size();
-  num_samples_ = (num_samples_ == 0 || num_samples_ > num_rows_) ? num_rows_ : num_samples_;
-
   return Status::OK();
 }
 
@@ -133,7 +129,7 @@ Status AlbumOp::operator()() {
   RETURN_IF_NOT_OK(this->PrescanMasterEntry());
   RETURN_IF_NOT_OK(LaunchThreadsAndInitOp());
   std::unique_ptr<DataBuffer> sampler_buffer;
-  RETURN_IF_NOT_OK(sampler_->GetNextBuffer(&sampler_buffer));
+  RETURN_IF_NOT_OK(sampler_->GetNextSample(&sampler_buffer));
   while (true) {  // each iterator is 1 epoch
     std::vector<int64_t> keys;
     keys.reserve(rows_per_buffer_);
@@ -144,7 +140,6 @@ Status AlbumOp::operator()() {
       if (sample_ids->type() != DataType(DataType::DE_INT64)) RETURN_STATUS_UNEXPECTED("Sampler Tensor isn't int64");
       for (auto itr = sample_ids->begin<int64_t>(); itr != sample_ids->end<int64_t>(); ++itr) {
         if ((*itr) >= num_rows_) continue;    // index out of bound, skipping
-        if (row_cnt_ >= num_samples_) break;  // enough row read, break for loop
         keys.push_back(*itr);
         row_cnt_++;
         if (row_cnt_ % rows_per_buffer_ == 0) {
@@ -153,7 +148,7 @@ Status AlbumOp::operator()() {
           keys.clear();
         }
       }
-      RETURN_IF_NOT_OK(sampler_->GetNextBuffer(&sampler_buffer));
+      RETURN_IF_NOT_OK(sampler_->GetNextSample(&sampler_buffer));
     }
     if (keys.empty() == false) {
       RETURN_IF_NOT_OK(
@@ -174,7 +169,7 @@ Status AlbumOp::operator()() {
         io_block_queues_[(buf_cnt_++) % num_workers_]->Add(std::make_unique<IOBlock>(IOBlock::kDeIoBlockFlagEoe)));
       RETURN_IF_NOT_OK(wp_.Wait());  // Master thread goes to sleep after it has made all the IOBlocks
       wp_.Clear();
-      RETURN_IF_NOT_OK(sampler_->GetNextBuffer(&sampler_buffer));
+      RETURN_IF_NOT_OK(sampler_->GetNextSample(&sampler_buffer));
     }
   }
 }
@@ -255,16 +250,11 @@ Status AlbumOp::LoadImageTensor(const std::string &image_file_path, uint32_t col
   }
   
   MS_LOG(INFO) << "Image folder Path found: " << image_file << ".";
-  int64_t num_elements = fs.seekg(0, std::ios::end).tellg();
-  (void)fs.seekg(0, std::ios::beg);
-  RETURN_IF_NOT_OK(Tensor::CreateTensor(&image, data_schema_->column(0).tensorImpl(),
-                                        TensorShape(std::vector<dsize_t>(1, num_elements)),
-                                        data_schema_->column(col_num).type(), nullptr));
-  // Newest code uses image->GetMutableBuffer()
-  (void)fs.read(reinterpret_cast<char *>(image->GetMutableBuffer()), num_elements);  fs.close();
+
   // check that the file is an image before decoding 
   bool valid = false;
   RETURN_IF_NOT_OK(CheckImageType(image_file, &valid));
+  RETURN_IF_NOT_OK(Tensor::CreateTensor(&image, image_file));
   if (decode_ && valid) {
     Status rc = Decode(image, &image);
     if (rc.IsError()) {
@@ -440,28 +430,6 @@ Status AlbumOp::Reset() {
 // hand shake with Sampler, allow Sampler to call RandomAccessOp's functions to get NumRows
 Status AlbumOp::InitSampler() {
   RETURN_IF_NOT_OK(sampler_->HandshakeRandomAccessOp(this));
-  return Status::OK();
-}
-
-// Derived from RandomAccessOp
-Status AlbumOp::GetNumSamples(int64_t *num) const {
-  if (num == nullptr || num_samples_ == 0) {
-    RETURN_STATUS_UNEXPECTED(
-      "There is no valid data matching the dataset API AlbumDataset.Please check file path or dataset API "
-      "validation first.");
-  }
-  (*num) = num_samples_;
-  return Status::OK();
-}
-
-// Derived from RandomAccessOp
-Status AlbumOp::GetNumRowsInDataset(int64_t *num) const {
-  if (num == nullptr || num_rows_ == 0) {
-    RETURN_STATUS_UNEXPECTED(
-      "There is no valid data matching the dataset API AlbumDataset.Please check file path or dataset API "
-      "validation first.");
-  }
-  (*num) = num_rows_;
   return Status::OK();
 }
 

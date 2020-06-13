@@ -44,7 +44,7 @@ SET(DE_UT_SRCS
   image_folder_op_test.cc
   pipeline_test.cc
   #FIXME
-  #album_op_test.cc
+  album_op_test.cc
 )
 
 if (NOT ENABLE_X86)

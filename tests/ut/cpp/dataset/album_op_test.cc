@@ -51,7 +51,6 @@ std::shared_ptr<ExecutionTree> Build(std::vector<std::shared_ptr<DatasetOp>> ops
 
 std::shared_ptr<AlbumOp> Album(int64_t num_works, int64_t rows, int64_t conns, std::string path,
                                            bool shuf = false, std::unique_ptr<Sampler> sampler = nullptr,
-                                           int64_t num_samples = 0,
                                            bool decode = false) {
   std::shared_ptr<AlbumOp> so;
   AlbumOp::Builder builder;
@@ -62,7 +61,6 @@ std::shared_ptr<AlbumOp> Album(int64_t num_works, int64_t rows, int64_t conns, s
                      .SetExtensions({".json"})
                      .SetSampler(std::move(sampler))
                      .SetDecode(decode)
-                     .SetNumSamples(num_samples)
                      .Build(&so);
   return so;
 }
@@ -70,7 +68,6 @@ std::shared_ptr<AlbumOp> Album(int64_t num_works, int64_t rows, int64_t conns, s
 std::shared_ptr<AlbumOp> AlbumSchema(int64_t num_works, int64_t rows, int64_t conns, std::string path,
                                        std::string schema_file, std::vector<std::string> column_names = {},
                                        bool shuf = false, std::unique_ptr<Sampler> sampler = nullptr,
-                                       int64_t num_samples = 0,
                                        bool decode = false) {
   std::shared_ptr<AlbumOp> so;
   AlbumOp::Builder builder;
@@ -83,7 +80,6 @@ std::shared_ptr<AlbumOp> AlbumSchema(int64_t num_works, int64_t rows, int64_t co
     .SetExtensions({".json"})
     .SetSampler(std::move(sampler))
     .SetDecode(decode)
-    .SetNumSamples(num_samples)
     .Build(&so);
   return so;
 }

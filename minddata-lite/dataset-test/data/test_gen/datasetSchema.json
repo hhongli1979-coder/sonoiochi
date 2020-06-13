@@ -1,4 +1,6 @@
 {
+  "datasetType": "IMAGENET",
+  "numRows": 2,
   "columns": {
     "image": {
       "type": "uint8",

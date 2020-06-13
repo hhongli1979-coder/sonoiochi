@@ -18,7 +18,7 @@
 #include "dataset/api/data_pipeline.h"
 #include "dataset/engine/dataset_iterator.h"
 #include "dataset/engine/datasetops/source/image_folder_op.h"
-//#include "dataset/engine/datasetops/source/album_op.h"
+#include "dataset/engine/datasetops/source/album_op.h"
 #include "dataset/engine/datasetops/source/mnist_op.h"
 #include "dataset/engine/datasetops/batch_op.h"
 #include "dataset/engine/datasetops/repeat_op.h"
@@ -141,8 +141,6 @@ std::shared_ptr<Dataset> Dataset::MnistDataset(std::string dataset_dir,
 }
 
 // Function to create a AlbumDataset.
-// FIXME
-/*
 std::shared_ptr<Dataset> Dataset::AlbumDataset(const std::string &dataset_dir,
 		                               const std::string &data_schema,
                                                const std::vector<std::string> &column_names,
@@ -176,11 +174,6 @@ std::shared_ptr<Dataset> Dataset::AlbumDataset(const std::string &dataset_dir,
 
   (void)builder->SetDecode(decode);
 
-  // Check for any of the optional arguments is set.
-  if (num_samples != 0) {
-    (void)builder->SetNumSamples(num_samples);
-  }
-
   if (num_parallel_workers != 0) {
     (void)builder->SetNumWorkers(num_parallel_workers);
   }
@@ -202,8 +195,6 @@ std::shared_ptr<Dataset> Dataset::AlbumDataset(const std::string &dataset_dir,
 
   return dataset;
 }
-*/
-
 
 // Function to create a BatchOp
 std::shared_ptr<Dataset> Dataset::Batch(int32_t batch_size, bool drop_remainder,
