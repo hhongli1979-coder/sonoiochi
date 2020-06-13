@@ -365,7 +365,10 @@ void AscendSession::BuildGraph(GraphId graph_id) {
 
 void AscendSession::CompileChildGraph(const KernelGraphPtr &child_graph) {
   MS_EXCEPTION_IF_NULL(child_graph);
-  opt::AscendBackendIRFusionOptimization(child_graph);
+  bool save_ms_model = MsContext::GetInstance()->save_ms_model_flag();
+  if (!save_ms_model) {
+    opt::AscendBackendIRFusionOptimization(child_graph);
+  }
   // select kernel build info
   SelectKernel(*child_graph);
   // convert kernel Graph to model
