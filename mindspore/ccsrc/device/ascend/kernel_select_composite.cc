@@ -175,14 +175,6 @@ void UpdateFracNZReduceOp(const CNodePtr &cnode) {
   }
 }
 
-void FillInputFormats(std::unordered_map<std::string, size_t> *all_input_formats, const string &pre_format) {
-  if (all_input_formats->count(pre_format)) {
-    ++(*all_input_formats)[pre_format];
-  } else {
-    (*all_input_formats)[pre_format] = 1;
-  }
-}
-
 void GetDefaultFormat(const CNodePtr &kernel_node, std::string *default_format, bool *use_same_format) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   MS_EXCEPTION_IF_NULL(default_format);
@@ -194,14 +186,14 @@ void GetDefaultFormat(const CNodePtr &kernel_node, std::string *default_format, 
     MS_EXCEPTION_IF_NULL(input_kernel_node);
     if (!input_kernel_node->isa<Parameter>()) {
       auto pre_format = AnfAlgo::GetPrevNodeOutputFormat(kernel_node, i);
-      FillInputFormats(&all_input_formats, pre_format);
+      ++all_input_formats[pre_format];
       continue;
     }
     auto para = input_kernel_node->cast<ParameterPtr>();
     MS_EXCEPTION_IF_NULL(para);
     if (AnfAlgo::GetOutputDeviceDataType(para, 0) != kTypeUnknown) {
       auto pre_format = AnfAlgo::GetOutputFormat(para, 0);
-      FillInputFormats(&all_input_formats, pre_format);
+      ++all_input_formats[pre_format];
       continue;
     }
     *use_same_format = false;
@@ -215,7 +207,7 @@ void GetDefaultFormat(const CNodePtr &kernel_node, std::string *default_format, 
     for (auto iter = all_input_formats.begin(); iter != all_input_formats.end(); ++iter) {
       pairs.push_back(std::make_pair(iter->first, iter->second));
     }
-    auto cmp_func = [=](const std::pair<std::string, size_t> &a, const std::pair<std::string, size_t> &b) {
+    auto cmp_func = [](const std::pair<std::string, size_t> &a, const std::pair<std::string, size_t> &b) {
       if (a.second != b.second) {
         return a.second > b.second;
       } else if (a.first == kOpFormat_DEFAULT) {

@@ -20,7 +20,6 @@
 #include <unordered_set>
 #include <deque>
 #include <algorithm>
-#include "debug/anf_ir_dump.h"
 
 #include "ir/anf.h"
 #include "ir/manager.h"
