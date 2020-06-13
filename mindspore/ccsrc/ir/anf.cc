@@ -111,7 +111,7 @@ bool IsPrimitiveCNode(const AnfNodePtr &node, const PrimitivePtr &value) {
   if (cnode == nullptr) {
     return false;
   }
-  if (value == nullptr) {
+  if (value != nullptr) {
     return cnode->IsApply(value);
   }
   const auto &prim = GetValueNode<PrimitivePtr>(cnode->input(0));
