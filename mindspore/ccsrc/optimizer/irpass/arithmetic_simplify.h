@@ -243,9 +243,9 @@ class TensorMultiplyByZeroOrOne : public AnfVisitor {
 
     if (x == nullptr) {
       std::memset(data, 0, mem_size);
-      auto new_cnode = NewValueNode(new_tensor_ptr);
-      new_cnode->set_abstract(new_tensor_ptr->ToAbstract());
-      return new_cnode;
+      auto new_vnode = NewValueNode(new_tensor_ptr);
+      new_vnode->set_abstract(new_tensor_ptr->ToAbstract());
+      return new_vnode;
     }
     // x is not nullptr
     if (x->isa<CNode>()) {
@@ -282,9 +282,9 @@ class TensorMultiplyByZeroOrOne : public AnfVisitor {
     } else {
       memcpy(source_data, data, mem_size);
     }
-    auto new_cnode = NewValueNode(new_tensor_ptr);
-    new_cnode->set_abstract(new_tensor_ptr->ToAbstract());
-    return new_cnode;
+    auto new_vnode = NewValueNode(new_tensor_ptr);
+    new_vnode->set_abstract(new_tensor_ptr->ToAbstract());
+    return new_vnode;
   }
 
  private:
@@ -505,10 +505,9 @@ class ConstantDuplicateMul : public AnfVisitor {
     char *data = reinterpret_cast<char *>(new_tensor_ptr->data_c(true));
     memcpy(data, data_out, mem_size);
 
-    auto new_cnode = NewValueNode(new_tensor_ptr);
-    new_cnode->set_abstract(new_tensor_ptr->ToAbstract());
-
-    return new_cnode;
+    auto new_vnode = NewValueNode(new_tensor_ptr);
+    new_vnode->set_abstract(new_tensor_ptr->ToAbstract());
+    return new_vnode;
   }
 
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
