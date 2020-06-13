@@ -107,7 +107,7 @@ void AddAtomicClean(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
         auto depend = kernel_graph->NewCNode({NewValueNode(prim::kPrimDepend), node->input(1), zero_node});
         std::vector<AnfNodePtr> new_input = node->inputs();
         new_input[1] = depend;
-        auto new_cnode = kernel_graph->NewCNode(new_input, false);
+        auto new_cnode = std::make_shared<CNode>(new_input, kernel_graph);
         // Set abstract
         new_cnode->set_abstract(node->abstract());
         // Set kernel info

@@ -176,7 +176,7 @@ ValuePtr FuncGraph::get_attr(const std::string &key) {
   return iter == attrs_.cend() ? nullptr : iter->second;
 }
 
-CNodePtr FuncGraph::NewCNode(const std::vector<AnfNodePtr> &inputs, bool) {
+CNodePtr FuncGraph::NewCNode(const std::vector<AnfNodePtr> &inputs) {
   CNodePtr cnode = std::make_shared<CNode>(inputs, shared_from_base<FuncGraph>());
   if (has_flag(GRAPH_FLAG_HAS_EFFECT)) {
     order_.push_back(cnode);

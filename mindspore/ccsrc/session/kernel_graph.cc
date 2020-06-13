@@ -222,11 +222,11 @@ void KernelGraph::CheckLoop() {
   }
 }
 
-CNodePtr KernelGraph::NewCNode(const std::vector<AnfNodePtr> &inputs, bool init_composite) {
+CNodePtr KernelGraph::NewCNode(const std::vector<AnfNodePtr> &inputs) {
   auto cnode = FuncGraph::NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(cnode);
   cnode->set_abstract(std::make_shared<abstract::AbstractNone>());
-  CreateKernelInfoFromNewParameter(init_composite, cnode);
+  CreateKernelInfoFromNewParameter(cnode);
 
   auto kernel_info = std::make_shared<device::KernelInfo>();
   std::vector<size_t> feature_map_input_indexs;
@@ -253,8 +253,8 @@ CNodePtr KernelGraph::NewCNode(const std::vector<AnfNodePtr> &inputs, bool init_
   return cnode;
 }
 
-void KernelGraph::CreateKernelInfoFromNewParameter(bool init_composite, const CNodePtr &cnode) {
-  if (!AnfAlgo::IsCompositeKernel(cnode) && init_composite) {
+void KernelGraph::CreateKernelInfoFromNewParameter(const CNodePtr &cnode) {
+  if (!AnfAlgo::IsCompositeKernel(cnode)) {
     return;
   }
   auto func_graph = AnfAlgo::GetCNodeFuncGraphPtr(cnode);
