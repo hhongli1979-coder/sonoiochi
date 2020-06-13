@@ -3,6 +3,8 @@ set_property(SOURCE ${_CURRENT_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE
 add_library(text-kernels OBJECT
         lookup_op.cc
         jieba_tokenizer_op.cc
-        unicode_char_tokenizer_op.cc
         ngram_op.cc
+        unicode_char_tokenizer_op.cc
+        unicode_script_tokenizer_op.cc
+        whitespace_tokenizer_op.cc
         )
