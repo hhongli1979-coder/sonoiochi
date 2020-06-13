@@ -52,33 +52,25 @@ class MarkInterfaceFusion : public AnfVisitor {
       auto cnode = node->cast<CNodePtr>();
       auto condition = cnode->input(1);
       std::string cmp;
-      if (IsPrimitiveCNode(condition, prim::kPrimGreaterEqual)) {
-        cmp = "GE";
-      } else if (IsPrimitiveCNode(condition, prim::kPrimLessEqual)) {
-        cmp = "LE";
-      } else if (IsPrimitiveCNode(condition, prim::kPrimGreater)) {
-        cmp = "GT";
-      } else if (IsPrimitiveCNode(condition, prim::kPrimLess)) {
-        cmp = "LT";
-      } else if (IsPrimitiveCNode(condition, prim::kPrimEqual)) {
-        cmp = "EQ";
-      } else if (IsPrimitiveCNode(condition, prim::kPrimNotEqual)) {
-        cmp = "NE";
-      }
-
-      // Mark Select and compare node
-      if (!cmp.empty()) {
-        auto cnt = GetFusionNumber();
-        AnfAlgo::SetNodeAttr("fusion", MakeValue("Select" + cmp + cnt), condition);
-        AnfAlgo::SetNodeAttr("fusion", MakeValue("Select" + cmp + cnt + "_end"), node);
-        for (size_t i = 1; i < cnode->inputs().size(); ++i) {
-          if (IsPrimitiveCNode(cnode->input(i), prim::kPrimZerosLike)) {
-            AnfAlgo::SetNodeAttr("fusion", MakeValue("Select" + cmp + cnt), cnode->input(i));
+      std::unordered_map<std::string, std::string> cmp_list = {{"GreaterEqual", "GE"}, {"Greater", "GT"},
+                                                               {"LessEqual", "LE"},    {"Less", "LT"},
+                                                               {"Equal", "EQ"},        {"NotEqual", "NE"}};
+      if (IsPrimitiveCNode(condition)) {
+        auto prim_name = GetCNodeFuncName(condition->cast<CNodePtr>());
+        if (cmp_list.count(prim_name) != 0) {
+          // Mark Select and compare node
+          cmp = cmp_list[prim_name];
+          auto cnt = GetFusionNumber();
+          AnfAlgo::SetNodeAttr("fusion", MakeValue("Select" + cmp + cnt), condition);
+          AnfAlgo::SetNodeAttr("fusion", MakeValue("Select" + cmp + cnt + "_end"), node);
+          for (size_t i = 1; i < cnode->inputs().size(); ++i) {
+            if (IsPrimitiveCNode(cnode->input(i), prim::kPrimZerosLike)) {
+              AnfAlgo::SetNodeAttr("fusion", MakeValue("Select" + cmp + cnt), cnode->input(i));
+            }
           }
         }
       }
     }
-
     return nullptr;
   }
 
