@@ -62,7 +62,7 @@ std::vector<PrimitivePtr> get_reduce_ops() {
   return reduce_ops;
 }
 
-void GetCompositeInfo(FuncGraphPtr fg, CompositeInfo info) {
+void GetCompositeInfo(const FuncGraphPtr fg, CompositeInfo& info) {
   MS_EXCEPTION_IF_NULL(fg);
   auto reduce_ops = get_reduce_ops();
   const auto &nodes = fg->nodes();
