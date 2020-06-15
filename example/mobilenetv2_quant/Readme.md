@@ -47,8 +47,6 @@ Dataset used: imagenet
   ├── eval.py
 ```
 
-Notation: Current hyperparameters only test on 4 cards while training, if want to use 8 cards for training, should change parameters like learning rate in 'src/config.py'.
-
 ## Training process
 
 ### Usage
@@ -84,7 +82,7 @@ epoch time: 138331.250, per step time: 221.330, avg loss: 3.917
 
 ``` 
 # infer example
-    Ascend: sh run_infer.sh Ascend ~/imagenet/val/ ~/train/mobilenet-200_625.ckpt
+    Ascend: sh run_infer.sh Ascend ~/imagenet/val/ ~/train/mobilenetV2-200.ckpt
 ```
 
 > checkpoint can be produced in training process. 
@@ -94,9 +92,86 @@ epoch time: 138331.250, per step time: 221.330, avg loss: 3.917
 Inference result will be stored in the example path, you can find result like the followings in `val.log`. 
 
 ``` 
-result: {'acc': 0.71976314102564111} ckpt=/path/to/checkpoint/mobilenet-200_625.ckpt
+result: {'acc': 0.723036858974359} ckpt=/path/to/checkpoint/mobilenetV2-240.ckpt
 ```
 
+# Model description
 
-# ModelZoo Homepage  
- [Link](https://gitee.com/mindspore/mindspore/tree/master/mindspore/model_zoo)  
+## Performance
+
+### Training Performance
+
+<table>
+<thead>
+<tr>
+<th>Parameters</th>
+<th>MobilenetV2</th>
+<th>MobilenetV2 Quant</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Resource</td>
+<td>Ascend 910 <br />
+	cpu:2.60GHz 56cores <br />
+	memory:314G <br />
+  card: 8
+</td>
+<td>Ascend 910 <br />
+	cpu:2.60GHz 56cores <br />
+	memory:314G <br />
+  card: 4
+</td>
+</tr>
+<tr>
+<td>uploaded Date</td>
+<td>05/06/2020</td>
+<td>06/12/2020</td>
+</tr>
+<tr>
+<td>MindSpore Version</td>
+<td>0.3.0</td>
+<td>0.3.0</td>
+</tr>
+<tr>
+<td>Dataset</td>
+<td>ImageNet</td>
+<td>ImageNet</td>
+</tr>
+<tr>
+<td>batch size</td>
+<td>256</td>
+<td>192</td>
+</tr>
+<tr>
+<td>Mixed Float</td>
+<td>True</td>
+<td>False</td>
+</tr>
+<tr>
+<td>Optimizer</td>
+<td>Momentum</td>
+<td>Momentum</td>
+</tr>
+<tr>
+<td>Loss Function</td>
+<td>CrossEntropyWithLabelSmooth</td>
+<td>CrossEntropyWithLabelSmooth</td>
+</tr>
+<tr>
+<td>Loss</td>
+<td>2.01(200 epoch)</td>
+<td>2.02(40 epoch)</td>
+</tr>
+<tr>
+<td>Eval Accuracy</td>
+<td>ACC1(72.3%)</td>
+<td>ACC1(72.3%)</td>
+</tr>
+<tr>
+<td>Total time</td>
+<td>6h</td>
+<td>12h</td>
+</tr>
+</tbody>
+</table>

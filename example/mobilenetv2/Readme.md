@@ -133,7 +133,7 @@ result: {'acc': 0.71976314102564111} ckpt=/path/to/checkpoint/mobilenet-200_625.
 | Dataset                    | ImageNet, 1.2W                | ImageNet, 1.2W            | ImageNet, 1.2W       |
 | batch_size                 |                               | 130(8P)                   |                      |
 | outputs                    |                               |                           |                      |
-| Accuracy                   |                               | ACC1[72.07%] ACC5[90.90%] |                      |
+| Accuracy                   | ACC1[72.3%]                   | ACC1[71.78%] ACC5[90.90%] |                      |
 | Speed                      |                               |                           |                      |
 | Total time                 |                               |                           |                      |
 | Model for inference        |                               |                           |                      |
