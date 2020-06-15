@@ -323,7 +323,9 @@ class OpAdapter : public BaseOpAdapter {
   Status UpdateSingleOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type) {
     MS_EXCEPTION_IF_NULL(type);
     std::string format = "NCHW";
-    if (op->GetOpType() == kExtractImagePatchesOpName) {
+    if (op->GetOpType() == kExtractImagePatchesOpName ||
+        op->GetOpType() == kDepthToSpaceOpName ||
+        op->GetOpType() == kSpaceToDepthOpName) {
       format = "NHWC";
     }
 
@@ -471,7 +473,9 @@ class OpAdapter : public BaseOpAdapter {
         if (desc == nullptr) {
           continue;
         }
-        if (op->GetOpType() == kExtractImagePatchesOpName) {
+        if (op->GetOpType() == kExtractImagePatchesOpName ||
+            op->GetOpType() == kDepthToSpaceOpName ||
+            op->GetOpType() == kSpaceToDepthOpName) {
           desc->SetFormat(ge::Format::FORMAT_NHWC);
         }
         it->second.update_input_desc(op, *desc);

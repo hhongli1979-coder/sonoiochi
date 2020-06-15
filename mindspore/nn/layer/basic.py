@@ -31,7 +31,8 @@ from ..cell import Cell
 from .activation import get_activation
 from ..._checkparam import Validator as validator
 
-__all__ = ['Dropout', 'Flatten', 'Dense', 'ClipByNorm', 'Norm', 'OneHot', 'Pad', 'Unfold']
+__all__ = ['Dropout', 'Flatten', 'Dense', 'ClipByNorm', 'Norm', 'OneHot', 'Pad',
+           'Unfold', 'DepthToSpace', 'SpaceToDepth']
 
 class Dropout(Cell):
     r"""
@@ -516,5 +517,95 @@ class Unfold(Cell):
     def construct(self, input_x):
         x_transpose = self.transpose(input_x, self.format_NHWC)
         ret = self.extract_image_patches(x_transpose)
+        ret_transpose = self.transpose(ret, self.format_NCHW)
+        return ret_transpose
+
+
+class SpaceToDepth(Cell):
+    r"""
+    Rearrange blocks of spatial data into depth.
+
+    The output tensor's `height` dimension is :math:`height / block\_size`.
+
+    The output tensor's `weight` dimension is :math:`weight / block\_size`.
+
+    The depth of output tensor is :math:`block\_size * block\_size * input\_depth`.
+
+    The input tensor's height and width must be divisible by `block_size`.
+    The data format is "NCHW".
+
+    Args:
+        block_size (int): The block size used to divide spatial data. It must be >= 2.
+
+    Inputs:
+        - **x** (Tensor) - The target tensor.
+
+    Outputs:
+        Tensor, the same type as `x`.
+
+    Examples:
+        >>> x = Tensor(np.random.rand(1,3,2,2), mindspore.float32)
+        >>> block_size = 2
+        >>> op = nn.SpaceToDepth(block_size)
+        >>> output = op(x)
+        >>> output.asnumpy().shape == (1,12,1,1)
+    """
+
+    def __init__(self, block_size):
+        super(SpaceToDepth, self).__init__()
+        self.space_to_depth = inner.SpaceToDepth(block_size)
+        self.transpose = P.Transpose()
+        self.format_NHWC = (0, 2, 3, 1)
+        self.format_NCHW = (0, 3, 1, 2)
+
+    def construct(self, input_x):
+        x_transpose = self.transpose(input_x, self.format_NHWC)
+        ret = self.space_to_depth(x_transpose)
+        ret_transpose = self.transpose(ret, self.format_NCHW)
+        return ret_transpose
+
+
+class DepthToSpace(Cell):
+    r"""
+    Rearrange blocks of depth data into spatial dimensions.
+
+    This is the reverse operation of SpaceToDepth.
+
+    The output tensor's `height` dimension is :math:`height * block\_size`.
+
+    The output tensor's `weight` dimension is :math:`weight * block\_size`.
+
+    The depth of output tensor is :math:`input\_depth / (block\_size * block\_size)`.
+
+    The input tensor's depth must be divisible by `block_size * block_size`.
+    The data format is "NCHW".
+
+    Args:
+        block_size (int): The block size used to divide depth data. It must be >= 2.
+
+    Inputs:
+        - **x** (Tensor) - The target tensor.
+
+    Outputs:
+        Tensor, the same type as `x`.
+
+    Examples:
+        >>> x = Tensor(np.random.rand(1,12,1,1), mindspore.float32)
+        >>> block_size = 2
+        >>> op = nn.DepthToSpace(block_size)
+        >>> output = op(x)
+        >>> output.asnumpy().shape == (1,3,2,2)
+    """
+
+    def __init__(self, block_size):
+        super(DepthToSpace, self).__init__()
+        self.depth_to_space = inner.DepthToSpace(block_size)
+        self.transpose = P.Transpose()
+        self.format_NHWC = (0, 2, 3, 1)
+        self.format_NCHW = (0, 3, 1, 2)
+
+    def construct(self, input_x):
+        x_transpose = self.transpose(input_x, self.format_NHWC)
+        ret = self.depth_to_space(x_transpose)
         ret_transpose = self.transpose(ret, self.format_NCHW)
         return ret_transpose
