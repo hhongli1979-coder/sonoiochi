@@ -169,9 +169,7 @@ class UnusedParasEliminater : public AnfVisitor {
       return nullptr;
     }
 
-    auto cnode = node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode);
-    auto &inputs = cnode->inputs();
+    auto &inputs = node->cast<CNodePtr>()->inputs();
     auto fg = GetValueNode<FuncGraphPtr>(inputs[0]);
     MS_EXCEPTION_IF_NULL(fg);
 
