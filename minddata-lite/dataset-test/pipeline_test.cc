@@ -179,8 +179,6 @@ TEST_F(MindDataTestPipeline, TestUniformAugWithOps) {
   iter->Stop();
 }
 
-// FIXME
-/*
 TEST_F(MindDataTestPipeline, TestAlbumDataset) {
   // Create a Album Dataset
   std::string folder_path = datasets_root_path_ + "/test_gen/images";
@@ -232,25 +230,27 @@ TEST_F(MindDataTestPipeline, TestAlbumDataset) {
   // Manually terminate the pipeline
   iter->Stop();
 }
-*/
 
-/*
 TEST_F(MindDataTestPipeline, TestImageFolderBatchAndRepeat) {
   // Create a ImageFolder Dataset
-  std::string folder_path = datasets_root_path_ + "/testImageFolderData/";
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
   std::shared_ptr<Dataset> ds = Dataset::ImageFolderDataset(folder_path, 10);
+  if (ds == nullptr) { EXPECT_TRUE(false); }
 
   // Create a Repeat operation on ds
   int32_t repeat_num = 2;
   ds = ds->Repeat(repeat_num);
+  if (ds == nullptr) { EXPECT_TRUE(false); }
 
   // Create a Batch operation on ds
   int32_t batch_size = 2;
   ds = ds->Batch(batch_size);
+  if (ds == nullptr) { EXPECT_TRUE(false); }
 
   // Create an iterator over the result of the above dataset
   // This will trigger the creation of the Execution Tree and launch it.
   std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  if (iter == nullptr) { EXPECT_TRUE(false); }
 
   // Iterate the dataset and get the each row
   std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
@@ -269,4 +269,4 @@ TEST_F(MindDataTestPipeline, TestImageFolderBatchAndRepeat) {
   // Manually terminate the pipeline
   iter->Stop();
 }
-*/
+

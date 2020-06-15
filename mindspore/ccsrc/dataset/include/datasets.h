@@ -41,24 +41,25 @@ public:
   ~Dataset() = default;
 
   // Function to create a ImageFolder Dataset.
-  // @notes The generated dataset has two columns ['image', 'label'].
+  // @notes A source dataset that reads images from a tree of directories.
+  //        All images within one folder have the same label.
+  //        The generated dataset has two columns ['image', 'label'].
   // @param dataset_dir - Path to the root directory that contains the dataset.
   // @param num_samples - The number of images to be included in the dataset,
   //                      default is to read all images.
   // @param num_parallel_workers - Number of workers used to read the data.
-  // @param map - a class name to label map
   // @param sampler - Object used to choose samples from the dataset.
+  // @param extensions - List of file extensions to be included in the dataset.
+  // @param class_indexing - A str-to-int mapping from folder name to index
+  // @param decode - Whether to decode the images after reading.
   // @return Shared pointer to the current Dataset.
   static std::shared_ptr<Dataset> ImageFolderDataset(std::string dataset_dir,
-                                               int64_t num_samples = 0,
-                                               int32_t num_parallel_workers = 0,
-                                               int32_t shuffle = -1,
-                                               std::shared_ptr<Sampler> sampler = nullptr,
-                                               const std::set<std::string> &extensions = {},
-                                               const std::map<std::string, int32_t> & class_indexing = {},
-                                               bool decode = false,
-                                               int32_t num_shards = 0,
-                                               int32_t shard_id = 0);
+                                                     int64_t num_samples = 0,
+                                                     int32_t num_parallel_workers = 0,
+                                                     std::shared_ptr<Sampler> sampler = nullptr,
+                                                     const std::set<std::string> &extensions = {},
+                                                     const std::map<std::string, int32_t> & class_indexing = {},
+                                                     bool decode = false);
 
   // Function to create a Mnist Dataset.
   // @notes The generated dataset has two columns ['image', 'label'].
@@ -85,9 +86,9 @@ public:
   // @param sampler - Object used to choose samples from the dataset.
   // @return Shared pointer to the current Dataset.
   static std::shared_ptr<Dataset> AlbumDataset(const std::string &dataset_dir,
-		                               const std::string &data_schema,
-					       const std::vector<std::string> &column_names = {},
-					       bool decode = false,
+                                               const std::string &data_schema,
+					                                     const std::vector<std::string> &column_names = {},
+					                                     bool decode = false,
                                                int64_t num_samples = 0,
                                                int32_t num_parallel_workers = 0,
                                                std::shared_ptr<Sampler> sampler = nullptr);

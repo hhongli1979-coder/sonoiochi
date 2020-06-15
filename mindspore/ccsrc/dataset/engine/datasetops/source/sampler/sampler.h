@@ -21,7 +21,6 @@
 #include <memory>
 #include <random>
 #include <vector>
-#include <set>
 
 #include "dataset/core/tensor.h"
 #include "dataset/engine/data_buffer.h"
@@ -158,18 +157,6 @@ class Sampler {
   std::unique_ptr<DataBuffer> child_ids_;
 };
 
-  // Create sampler based on user input.
-  //@param num_samples (int): Number of samples.
-  //@param input_sampler (Iterable / Sampler): Sampler from user.
-  //@param shuffle (int): Shuffle.
-  //@param num_shards (int): Number of shard for sharding.
-  //@param shard_id (int): Shard ID.
-  //@return shared_ptr<Sampler>: selected sampler subclass
-  std::shared_ptr<Sampler> SelectSampler(int64_t num_samples = -1,
-                            std::shared_ptr<Sampler> input_sampler = nullptr, 
-                            int32_t shuffle = -1,
-                            int32_t num_shards = -1,
-                            int32_t shard_id = -1);
 }  // namespace dataset
 }  // namespace mindspore
 

@@ -25,6 +25,7 @@
 #include "dataset/engine/datasetops/map_op.h"
 
 #include "dataset/engine/datasetops/source/sampler/sampler.h"
+#include "dataset/engine/datasetops/source/sampler/random_sampler.h"
 
 namespace mindspore {
 namespace dataset {
@@ -50,27 +51,43 @@ std::shared_ptr<Iterator> Dataset::CreateIterator() {
   return iter;
 }
 
+// Function to Create the default sampler.
+std::shared_ptr<Sampler> CreateSampler(int64_t num_samples) {
+  bool replacement = false;
+  bool shuffle = true;
+
+  if (num_samples != 0) {
+    replacement = true;
+  }
+
+  // Create a Random sampler as the default.
+  return (std::make_shared<RandomSampler>(num_samples, replacement, shuffle));
+}
+
 // Function to create a ImageFolderDataset.
 std::shared_ptr<Dataset> Dataset::ImageFolderDataset(std::string dataset_dir,
-                                               int64_t num_samples,
-                                               int32_t num_parallel_workers,
-                                               int32_t shuffle,
-                                               std::shared_ptr<Sampler> sampler,
-                                               const std::set<std::string> &extensions,
-                                               const std::map<std::string, int32_t> & class_indexing,
-                                               bool decode,
-                                               int32_t num_shards,
-                                               int32_t shard_id) {
+                                                     int64_t num_samples,
+                                                     int32_t num_parallel_workers,
+                                                     std::shared_ptr<Sampler> sampler,
+                                                     const std::set<std::string> &extensions,
+                                                     const std::map<std::string, int32_t> & class_indexing,
+                                                     bool decode) {
   // Do some validation on input
   if (dataset_dir.empty()) {
     MS_LOG(ERROR) << "No dataset path is specified.";
     return nullptr;
   }
 
+  // If user didn't pass in a sampler, then we create the default sampler.
+  if (sampler == nullptr) {
+    sampler = CreateSampler(num_samples);
+  }
+
   // Create the builder.
   std::shared_ptr<ImageFolderOp::Builder> builder = std::make_shared<ImageFolderOp::Builder>();
   (void)builder->SetImageFolderDir(dataset_dir);
 
+  // Check for any of the optional arguments is set.
   if (num_parallel_workers != 0) {
     (void)builder->SetNumWorkers(num_parallel_workers);
   }
@@ -87,7 +104,9 @@ std::shared_ptr<Dataset> Dataset::ImageFolderDataset(std::string dataset_dir,
     (void)builder->SetExtensions(extensions);
   }
 
-  (void)builder->SetSampler(SelectSampler(num_samples, sampler, shuffle, num_shards, shard_id));
+  if (sampler != nullptr) {
+    (void)builder->SetSampler(std::move(sampler));
+  }
 
   std::shared_ptr<ImageFolderOp> op;
   Status rc = builder->Build(&op);
@@ -116,15 +135,23 @@ std::shared_ptr<Dataset> Dataset::MnistDataset(std::string dataset_dir,
     return nullptr;
   }
 
+  // If user didn't pass in a sampler, then we create the default sampler.
+  if (sampler == nullptr) {
+    sampler = CreateSampler(num_samples);
+  }
+
   // Create the builder.
   std::shared_ptr<MnistOp::Builder> builder = std::make_shared<MnistOp::Builder>();
   (void) builder->SetDir(dataset_dir);
 
+  // Check for any of the optional arguments is set.
   if (num_parallel_workers != 0) {
     (void) builder->SetNumWorkers(num_parallel_workers);
   }
 
-  (void)builder->SetSampler(SelectSampler(num_samples, sampler));
+  if (sampler != nullptr) {
+    (void) builder->SetSampler(std::move(sampler));
+  }
 
   std::shared_ptr<MnistOp> op;
   rc = builder->Build(&op);
@@ -142,9 +169,9 @@ std::shared_ptr<Dataset> Dataset::MnistDataset(std::string dataset_dir,
 
 // Function to create a AlbumDataset.
 std::shared_ptr<Dataset> Dataset::AlbumDataset(const std::string &dataset_dir,
-		                               const std::string &data_schema,
+		                                           const std::string &data_schema,
                                                const std::vector<std::string> &column_names,
-					       bool decode,
+					                                     bool decode,
                                                int64_t num_samples,
                                                int32_t num_parallel_workers,
                                                std::shared_ptr<Sampler> sampler) {
@@ -159,6 +186,10 @@ std::shared_ptr<Dataset> Dataset::AlbumDataset(const std::string &dataset_dir,
     return nullptr;
   }
 
+  // If user didn't pass in a sampler, then we create the default sampler.
+  if (sampler == nullptr) {
+    sampler = CreateSampler(num_samples);
+  }
 
   // Create the builder.
   std::shared_ptr<AlbumOp::Builder> builder = std::make_shared<AlbumOp::Builder>();
@@ -173,6 +204,8 @@ std::shared_ptr<Dataset> Dataset::AlbumDataset(const std::string &dataset_dir,
   }
 
   (void)builder->SetDecode(decode);
+
+  // Check for any of the optional arguments is set.
 
   if (num_parallel_workers != 0) {
     (void)builder->SetNumWorkers(num_parallel_workers);

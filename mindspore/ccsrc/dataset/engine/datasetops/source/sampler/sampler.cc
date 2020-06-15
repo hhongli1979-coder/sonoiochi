@@ -15,9 +15,6 @@
  */
 #include "dataset/engine/datasetops/source/sampler/sampler.h"
 
-#include "dataset/engine/datasetops/source/sampler/distributed_sampler.h"
-#include "dataset/engine/datasetops/source/sampler/random_sampler.h"
-#include "dataset/engine/datasetops/source/sampler/sequential_sampler.h"
 #include <string>
 
 namespace mindspore {
@@ -172,49 +169,6 @@ Status Sampler::GetAssociatedChildId(int64_t *out_associated_id, int64_t id) {
   RETURN_IF_NOT_OK(sample_ids->GetItemAt<int64_t>(out_associated_id, {id}));
   return Status::OK();
 }
-
-std::shared_ptr<Sampler> SelectSampler(int64_t num_samples, 
-                          std::shared_ptr<Sampler> input_sampler,
-                          int32_t shuffle,
-                          int32_t num_shards, 
-                          int32_t shard_id) {
-    if (shuffle == -1) {
-        if (input_sampler != nullptr){
-            // If shuffle is not specified, user provided sampler, use user's sampler
-            return input_sampler;
-        }
-        else if (num_shards != -1 && shard_id != -1) {
-            // If shuffle is not specified, sharding enabled, use distributed random sampler
-            return std::make_shared<DistributedSampler>(num_samples, num_shards, shard_id, true);
-        }
-        // If shuffle is not specified, sharding disabled, use random sampler
-        else if (num_samples != -1) {
-            return std::make_shared<RandomSampler>(num_samples, true, true);
-        }
-        else {
-            return std::make_shared<RandomSampler>(num_samples, false, true);
-        }
-    }
-    else if (shuffle) {
-        if (num_shards != -1 && shard_id != -1){
-            // If shuffle enabled, sharding enabled, use distributed random sampler
-            return std::make_shared<DistributedSampler>(num_samples, num_shards, shard_id, true);
-        }
-        // If shuffle enabled, sharding disabled, use random sampler
-        else if (num_samples != -1) {
-            return std::make_shared<RandomSampler>(num_samples, true, true);
-        }
-        else {
-          return std::make_shared<RandomSampler>(num_samples, false, true);
-        }
-    }
-    else if (num_shards != -1 && shard_id != -1) {
-        // If shuffle disabled, sharding enabled, use distributed sequential sampler
-        return std::make_shared<DistributedSampler>(num_samples, num_shards, shard_id, false);
-    }
-    // If shuffle disabled, sharding disabled, use sequential sampler
-    return std::make_shared<SequentialSampler>(num_samples, 0);
-  }
 
 }  // namespace dataset
 }  // namespace mindspore
