@@ -25,8 +25,7 @@
 
 namespace mindspore {
 namespace dataset {
-AlbumOp::Builder::Builder()
-    : builder_decode_(false), builder_sampler_(nullptr), builder_schema_file_("") {
+AlbumOp::Builder::Builder() : builder_decode_(false), builder_sampler_(nullptr), builder_schema_file_("") {
   std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
   builder_num_workers_ = cfg->num_parallel_workers();
   builder_rows_per_buffer_ = cfg->rows_per_buffer();
@@ -56,8 +55,8 @@ Status AlbumOp::Builder::Build(std::shared_ptr<AlbumOp> *ptr) {
     builder_schema_->LoadSchemaFile(builder_schema_file_, builder_columns_to_load_);
   }
   *ptr = std::make_shared<AlbumOp>(builder_num_workers_, builder_rows_per_buffer_, builder_dir_,
-                                    builder_op_connector_size_, builder_decode_, builder_extensions_, 
-				    std::move(builder_schema_), std::move(builder_sampler_));
+                                   builder_op_connector_size_, builder_decode_, builder_extensions_,
+                                   std::move(builder_schema_), std::move(builder_sampler_));
   return Status::OK();
 }
 
@@ -69,9 +68,9 @@ Status AlbumOp::Builder::SanityCheck() {
   return err_msg.empty() ? Status::OK() : Status(StatusCode::kUnexpectedError, __LINE__, __FILE__, err_msg);
 }
 
-AlbumOp::AlbumOp(int32_t num_wkrs, int32_t rows_per_buffer, std::string file_dir, int32_t queue_size,
-                 bool do_decode, const std::set<std::string> &exts, std::unique_ptr<DataSchema> data_schema, 
-		 std::shared_ptr<Sampler> sampler)
+AlbumOp::AlbumOp(int32_t num_wkrs, int32_t rows_per_buffer, std::string file_dir, int32_t queue_size, bool do_decode,
+                 const std::set<std::string> &exts, std::unique_ptr<DataSchema> data_schema,
+	               std::shared_ptr<Sampler> sampler)
     : ParallelOp(num_wkrs, queue_size),
       rows_per_buffer_(rows_per_buffer),
       folder_path_(file_dir),
@@ -92,10 +91,10 @@ AlbumOp::AlbumOp(int32_t num_wkrs, int32_t rows_per_buffer, std::string file_dir
 
 // Helper function for string comparison
 bool StrComp(const std::string &a, const std::string &b) {
-	//returns 1 if string a is alphabetically 
-	//less than string b
-	//quite similar to strcmp operation
-	return a < b;
+  // returns 1 if string a is alphabetically
+  // less than string b
+  // quite similar to strcmp operation
+  return a < b;
 }
 
 // Master thread goes through the folder directory and gets all file names
@@ -108,7 +107,7 @@ Status AlbumOp::PrescanMasterEntry() {
     RETURN_STATUS_UNEXPECTED("Error unable to open: " + folder_path_);
   }
   MS_LOG(INFO) << "Image folder Path found: " << folder_path_ << ".";
-  
+
   while (dirItr->hasNext()) {
     Path file = dirItr->next();
     if (extensions_.empty() || extensions_.find(file.Extension()) != extensions_.end()) {
@@ -118,7 +117,7 @@ Status AlbumOp::PrescanMasterEntry() {
                    << ", extension: " << file.Extension() << ".";
     }
   }
-  
+
   std::sort(image_rows_.begin(), image_rows_.end(), StrComp);
   num_rows_ = image_rows_.size();
   return Status::OK();
@@ -139,7 +138,7 @@ Status AlbumOp::operator()() {
       std::shared_ptr<Tensor> sample_ids = sample_row[0];
       if (sample_ids->type() != DataType(DataType::DE_INT64)) RETURN_STATUS_UNEXPECTED("Sampler Tensor isn't int64");
       for (auto itr = sample_ids->begin<int64_t>(); itr != sample_ids->end<int64_t>(); ++itr) {
-        if ((*itr) >= num_rows_) continue;    // index out of bound, skipping
+        if ((*itr) >= num_rows_) continue;  // index out of bound, skipping
         keys.push_back(*itr);
         row_cnt_++;
         if (row_cnt_ % rows_per_buffer_ == 0) {
@@ -201,7 +200,7 @@ Status AlbumOp::WorkerEntry(int32_t worker_id) {
   RETURN_STATUS_UNEXPECTED("Unexpected nullptr received in worker");
 }
 
-// Only support JPEG/PNG/GIF/BMP 
+// Only support JPEG/PNG/GIF/BMP
 // Optimization: Could take in a tensor
 Status AlbumOp::CheckImageType(const std::string &file_name, bool *valid) {
   std::ifstream file_handle;
@@ -244,14 +243,14 @@ Status AlbumOp::LoadImageTensor(const std::string &image_file_path, uint32_t col
   std::string image_file = root.ParentPath() + "/" + image_file_path;
   fs.open(image_file, std::ios::binary | std::ios::in);
   if (fs.fail()) {
-    MS_LOG(INFO) << "Image file not found:" << image_file << "."; 
+    MS_LOG(INFO) << "Image file not found:" << image_file << ".";
     // If file doesn't exist, we don't flag this as error in input check, simply skip
     return Status::OK();
   }
-  
+
   MS_LOG(INFO) << "Image folder Path found: " << image_file << ".";
 
-  // check that the file is an image before decoding 
+  // check that the file is an image before decoding
   bool valid = false;
   RETURN_IF_NOT_OK(CheckImageType(image_file, &valid));
   RETURN_IF_NOT_OK(Tensor::CreateTensor(&image, image_file));
@@ -267,7 +266,6 @@ Status AlbumOp::LoadImageTensor(const std::string &image_file_path, uint32_t col
 }
 
 Status AlbumOp::LoadLabelTensor(const nlohmann::json &json_obj, uint32_t col_num, TensorRow *row) {
-  //std::shared_ptr<Tensor> label;
   // get the output shape first
   std::vector<int64_t> data;
   if (json_obj.empty()) return Status::OK();
@@ -280,8 +278,7 @@ Status AlbumOp::LoadLabelTensor(const nlohmann::json &json_obj, uint32_t col_num
   MS_LOG(INFO) << "Label found: " << data << ".";
   TensorShape label_shape = TensorShape::CreateScalar();
   label_shape.AppendDim(data.size());
-  std::shared_ptr<Tensor> label = std::make_shared<Tensor>(label_shape,
-                                                           data_schema_->column(col_num).type(),
+  std::shared_ptr<Tensor> label = std::make_shared<Tensor>(label_shape, data_schema_->column(col_num).type(),
                                                            reinterpret_cast<unsigned char *>(&data[0]));
   row->push_back(std::move(label));
   return Status::OK();
@@ -291,29 +288,28 @@ Status AlbumOp::LoadIDTensor(const std::string &file, uint32_t col_num, TensorRo
   // TODO: add try catch around atoi for overflow.
   // hack to get the file name without extension, the 1 is to get rid of the backslash character
   int64_t image_id = std::atoi(file.substr(1, file.find(".")).c_str());
-  std::shared_ptr<Tensor> id = std::make_shared<Tensor>(TensorShape::CreateScalar(),
-                                                        data_schema_->column(col_num).type(),
-                                                        reinterpret_cast<unsigned char *>(&image_id));
+  std::shared_ptr<Tensor> id = std::make_shared<Tensor>(
+    TensorShape::CreateScalar(), data_schema_->column(col_num).type(), reinterpret_cast<unsigned char *>(&image_id));
   MS_LOG(INFO) << "File ID " << image_id << ".";
   row->push_back(std::move(id));
   return Status::OK();
 }
 
-// Loads a tensor with float value, issue with float64, we don't have reverse look up to the type 
+// Loads a tensor with float value, issue with float64, we don't have reverse look up to the type
 // So we actually have to check what type we want to fill the tensor with.
-// Float64 doesn't work with reinterpret cast here. Otherwise we limit the float in the schema to 
+// Float64 doesn't work with reinterpret cast here. Otherwise we limit the float in the schema to
 // only be float32, seems like a weird limitation to impose
 Status AlbumOp::LoadFloatTensor(const nlohmann::json &json_obj, uint32_t col_num, TensorRow *row) {
-  double data = json_obj; 
-  // We don't create empty tensors today, 
+  double data = json_obj;
+  // We don't create empty tensors today,
   if (json_obj.empty()) return Status::OK();
 
   TensorShape float_shape = TensorShape::CreateScalar();
-  // use another tensor constructor for float value since reinterpret cast 
-  std::shared_ptr<Tensor> float_tensor = std::make_shared<Tensor>(TensorShape::CreateScalar(),
-                                                                  data_schema_->column(col_num).type());
+  // use another tensor constructor for float value since reinterpret cast
+  std::shared_ptr<Tensor> float_tensor =
+    std::make_shared<Tensor>(TensorShape::CreateScalar(), data_schema_->column(col_num).type());
   if (data_schema_->column(col_num).type() == DataType(DataType::DE_FLOAT64)) {
-    double data = json_obj; 
+    double data = json_obj;
     float_tensor->Fill<double>(data);
     MS_LOG(INFO) << "float found: " << json_obj << ".";
   } else if (data_schema_->column(col_num).type() == DataType(DataType::DE_FLOAT32)) {
@@ -323,13 +319,11 @@ Status AlbumOp::LoadFloatTensor(const nlohmann::json &json_obj, uint32_t col_num
   }
   row->push_back(std::move(float_tensor));
   return Status::OK();
-    
 }
 
-
 // Load 1 TensorRow (image,label) using 1 ImageColumns. 1 function call produces 1 TensorTow in a DataBuffer
-// possible optimization: the helper functions of LoadTensorRow should be optimized 
-// to take a reference to a column descriptor? 
+// possible optimization: the helper functions of LoadTensorRow should be optimized
+// to take a reference to a column descriptor?
 Status AlbumOp::LoadTensorRow(const std::string &file, TensorRow *row) {
   // testing here is to just print out file path
   (*row) = {};
@@ -350,34 +344,29 @@ Status AlbumOp::LoadTensorRow(const std::string &file, TensorRow *row) {
       int32_t columns = data_schema_->NumColumns();
 
       // loop over each column descriptor
-      for(int32_t i = 0; i < columns; i++) {
-        // get the name of the column
-        // std::string name = data_schema_->column(i)->name();
-        // get the datatype, if the tensor type is uint8 (char) then we read in dataset path
-        // alternatively, we could check the value type.
-        // currently reading value twice, TODO: optimize
-	std::string col_name = data_schema_->column(i).name();	
+      for (int32_t i = 0; i < columns; i++) {
+	      std::string col_name = data_schema_->column(i).name();
         MS_LOG(INFO) << "Column name: " << col_name << ".";
-        // special case to handle 
-	if (data_schema_->column(i).name() == "id") {
-	  // id is internal
-	  RETURN_IF_NOT_OK(LoadIDTensor(file, i, row));
-	} else {
-	  nlohmann::json column_value = js.at(data_schema_->column(i).name());
+        // special case to handle
+	      if (data_schema_->column(i).name() == "id") {
+	        // id is internal, special case to load from file
+	        RETURN_IF_NOT_OK(LoadIDTensor(file, i, row));
+        } else {
+          nlohmann::json column_value = js.at(data_schema_->column(i).name());
           if (column_value.is_string()) {
-	    // string means file name for now, for string tensor we will add a check for tensor type in future 
+            // string means file name for now, for string tensor we will add a check for tensor type in future
             std::string image_file_path = column_value;
             RETURN_IF_NOT_OK(LoadImageTensor(image_file_path, i, row));
-	  } else {
-            // TODO: create the tensor based off of column type for float support 
+          } else {
+            // TODO: create the tensor based off of column type for float support
             // append label tensor to tensor row
-	    // Better solution is to template the tensor load for datatype
-	    if (data_schema_->column(i).type() == DataType(DataType::DE_FLOAT32) || 
-	        data_schema_->column(i).type() == DataType(DataType::DE_FLOAT64)) {
+            // Better solution is to template the tensor load for datatype
+            if (data_schema_->column(i).type() == DataType(DataType::DE_FLOAT32) ||
+                data_schema_->column(i).type() == DataType(DataType::DE_FLOAT64)) {
               RETURN_IF_NOT_OK(LoadFloatTensor(column_value, i, row));
-	    } else {
+            } else {
               RETURN_IF_NOT_OK(LoadLabelTensor(column_value, i, row));
-	    }
+            }
           }
         }
       }
@@ -439,19 +428,14 @@ Status AlbumOp::LaunchThreadsAndInitOp() {
   }
   // Registers QueueList and individual Queues for interrupt services
   RETURN_IF_NOT_OK(io_block_queues_.Register(tree_->AllTasks()));
-  // RETURN_IF_NOT_OK(folder_name_queue_->Register(tree_->AllTasks()));
   RETURN_IF_NOT_OK(wp_.Register(tree_->AllTasks()));
   // The following code launch 3 threads group
   // 1) A thread that walks all folders and push the folder names to a util:Queue mFoldernameQueue.
   // 2) Workers that pull foldername from mFoldernameQueue, walk it and return the sorted images to mImagenameQueue
   // 3) Launch main workers that load DataBuffers by reading all images
-  // RETURN_IF_NOT_OK(tree_->AllTasks()->CreateAsyncTask("walk dir", std::bind(&AlbumOp::startAsyncWalk, this)));
-  RETURN_IF_NOT_OK(
-    tree_->LaunchWorkers(num_workers_, std::bind(&AlbumOp::WorkerEntry, this, std::placeholders::_1)));
+  RETURN_IF_NOT_OK(tree_->LaunchWorkers(num_workers_, std::bind(&AlbumOp::WorkerEntry, this, std::placeholders::_1)));
   TaskManager::FindMe()->Post();
-  // The order of the following 2 functions must not be changed!
-  // RETURN_IF_NOT_OK(this->PrescanMasterEntry());  // Master thread of pre-scan workers, blocking
-  RETURN_IF_NOT_OK(this->InitSampler());                     // pass numRows to Sampler
+  RETURN_IF_NOT_OK(this->InitSampler());  // pass numRows to Sampler
   return Status::OK();
 }
 }  // namespace dataset
