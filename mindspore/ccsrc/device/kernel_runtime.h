@@ -20,6 +20,7 @@
 #include <memory>
 #include <string>
 #include <map>
+#include <utility>
 
 #include "device/device_address.h"
 #include "ir/tensor.h"
@@ -105,6 +106,8 @@ class KernelRuntime {
 #endif
   void *stream_ = nullptr;
   std::shared_ptr<MemoryManager> mem_manager_{nullptr};
+  // <ptr, size>
+  std::vector<std::pair<uint8_t *, size_t>> hccl_address_;
 };
 using KernelRuntimePtr = std::shared_ptr<KernelRuntime>;
 }  // namespace device
