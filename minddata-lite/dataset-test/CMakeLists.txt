@@ -43,6 +43,8 @@ SET(DE_UT_SRCS
   random_crop_op_test.cc
   image_folder_op_test.cc
   pipeline_test.cc
+  random_vertical_flip_op_test.cc
+  random_horizontal_flip_op_test.cc
   #FIXME
   album_op_test.cc
 )

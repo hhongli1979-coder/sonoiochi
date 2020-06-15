@@ -81,8 +81,19 @@ namespace vision
   // @param num_ops - integer representing the number of OPs to be selected and applied.
   // @return Shared pointer to the current TensorOp.
   std::shared_ptr<TensorOp> UniformAug(std::vector<std::shared_ptr<TensorOp>> op_list, int32_t num_ops = 2);
-}
 
+  // Function to create a RandomHorizontalFlip TensorOp.
+  // @notes Tensor operation to perform random horizontal flip.
+  // @param probability - float representing the probability of flip.
+  // @return Shared pointer to the current TensorOp.
+  std::shared_ptr<TensorOp> RandomHorizontalFlip(float probability = 0);
+
+  // Function to create a RandomVerticalFlip TensorOp.
+  // @notes Tensor operation to perform random vertical flip.
+  // @param probability - float representing the probability of flip.
+  // @return Shared pointer to the current TensorOp.
+  std::shared_ptr<TensorOp> RandomVerticalFlip(float probability = 0);
+}
 }  // namespace dataset
 }  // namespace mindspore
 

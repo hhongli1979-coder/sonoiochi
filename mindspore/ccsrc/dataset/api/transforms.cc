@@ -21,6 +21,8 @@
 #include "dataset/kernels/image/random_crop_op.h"
 #include "dataset/kernels/image/center_crop_op.h"
 #include "dataset/kernels/image/uniform_aug_op.h"
+#include "dataset/kernels/image/random_horizontal_flip_op.h"
+#include "dataset/kernels/image/random_vertical_flip_op.h"
 
 namespace mindspore {
 namespace dataset {
@@ -143,6 +145,17 @@ namespace vision
     return tensor_op;
   }
 
+  // Function to create RandomHorizontalFlip.
+  std::shared_ptr<TensorOp> RandomHorizontalFlip(float probability) {
+    std::shared_ptr<RandomHorizontalFlipOp> tensor_op = std::make_shared<RandomHorizontalFlipOp>(probability);
+    return tensor_op;
+  }
+
+  // Function to create RandomVerticalFlip.
+  std::shared_ptr<TensorOp> RandomVerticalFlip(float probability) {
+    std::shared_ptr<RandomVerticalFlipOp> tensor_op = std::make_shared<RandomVerticalFlipOp>(probability);
+    return tensor_op;
+  }
 }  // namespace vision
 }  // namespace dataset
 }  // namespace mindspore
