@@ -25,23 +25,22 @@ cfg = edict({
     'task': 'NER',
     'num_labels': 41,
     'data_file': '/your/path/evaluation.tfrecord',
-    'schema_file': '/your/path/schema.json',
     'finetune_ckpt': '/your/path/your.ckpt',
     'use_crf': False,
     'clue_benchmark': False,
 })
 
 bert_net_cfg = BertConfig(
-    batch_size=16 if not cfg.clue_benchmark else 1,
-    seq_length=128,
-    vocab_size=21128,
-    hidden_size=768,
-    num_hidden_layers=12,
-    num_attention_heads=12,
-    intermediate_size=3072,
+    batch_size=16,
+    seq_length=512,
+    vocab_size=30522,
+    hidden_size=1024,
+    num_hidden_layers=24,
+    num_attention_heads=16,
+    intermediate_size=4096,
     hidden_act="gelu",
-    hidden_dropout_prob=0.0,
-    attention_probs_dropout_prob=0.0,
+    hidden_dropout_prob=0.1,
+    attention_probs_dropout_prob=0.1,
     max_position_embeddings=512,
     type_vocab_size=2,
     initializer_range=0.02,
@@ -50,4 +49,5 @@ bert_net_cfg = BertConfig(
     token_type_ids_from_dataset=True,
     dtype=mstype.float32,
     compute_type=mstype.float16,
+    enable_fused_layernorm=True
 )
