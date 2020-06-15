@@ -15,20 +15,72 @@
  */
 
 #include "minnie/tensor_minnie.h"
+#include "securec.h"
 
 namespace mindspore {
 namespace tensor {
-TensorMinnie &TensorMinnie::operator=(const TensorMinnie &tensor) {
+#define kMaxMallocSize = 1024 * 1024 * 100;
+Tensor::Tensor(const TypeId data_type, const std::vector<int> &shape) : MetaTensor(data_type, shape) {};
+
+Tensor::Tensor(const TypePtr &type_ptr, const std::vector<int> &shape) : MetaTensor(type_ptr, shape) {};
+
+Tensor::Tensor(const Tensor &tensor) : MetaTensor(tensor) {
+  // todo minnie if need deep copy?
+  this->data_type_ = tensor.data_type_;
+  this->shape_ = tensor.shape_;
+  auto ret = CopyTensorData(tensor);
+  if (0 != ret) {
+    MS_LOG(EXCEPTION) << "CopyTensorData error";
+  }
+};
+
+int Tensor::CopyTensorData(const Tensor &srcTensor) {
+  if (srcTensor.data_ == nullptr) {
+    MS_LOG(ERROR) << "data of srcTensor is nullptr";
+    return -1;
+  }
+  size_t data_size = this->Size();
+  MS_ASSERT(data_size == tensor.Size());
+  if (this->data_ == nullptr) {
+    if (data_size > kMaxMallocSize) {
+      MS_LOG(ERROR) << "Malloc size is too big while coping data, " << data_size << " bytes";
+      return -1;
+    }
+    this->data_ = malloc(data_size);
+  }
+  memcpy_s(this->data_, data_size, tensor.data_, tensor.Size());
+  return 0;
+}
+
+Tensor::~Tensor() {
+  free(this->data_);
+}
+
+Tensor &Tensor::operator=(const Tensor &tensor) {
   if (&tensor == this) {
     return *this;
   }
-  this->tensor_addr_ = tensor.tensor_addr();
-  this->tensor_size_ = tensor.tensor_size();
+  this->shape_ = tensor.shape_;
+  this->data_type_ = tensor.data_type_;
+  // todo minnie if need deep copy?
+  auto ret = CopyTensorData(tensor);
+  if (0 != ret) {
+    MS_LOG(EXCEPTION) << "CopyTensorData error";
+  }
   return *this;
 }
 
-bool TensorMinnie::operator==(const TensorMinnie &tensor) {
-  return tensor_addr_ == tensor.tensor_addr() && tensor_size_ == tensor.tensor_size();
+bool Tensor::operator==(const Tensor &tensor) {
+  return data_ == tensor.data_ && shape_ == tensor.shape_ && data_type_ == tensor.data_type_;
+}
+
+bool Tensor::operator==(const Value &other) const {
+  if (other.isa<Tensor>()) {
+    auto other_ = static_cast<const Tensor &>(other);
+    return *this == other_;
+  } else {
+    return false;
+  }
 }
 }  // namespace tensor
 }  // namespace mindspore

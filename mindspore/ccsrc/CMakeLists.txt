@@ -235,3 +235,7 @@ if (ENABLE_MINDDATA)
     add_subdirectory(mindrecord)
     add_subdirectory(dataset)
 endif ()
+
+if (BUILD_SERVER)
+    add_subdirectory(tools/lite/make)
+endif()

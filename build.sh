@@ -25,7 +25,7 @@ usage()
   echo "Usage:"
   echo "bash build.sh [-d] [-r] [-v] [-c on|off] [-t on|off] [-g on|off] [-h] [-b ge] [-m infer|train] \\"
   echo "              [-a on|off] [-Q on|off] [-p on|off] [-i] [-L] [-R] [-D on|off] [-j[n]] [-e gpu|d|cpu] \\"
-  echo "              [-P on|off] [-z [on|off]] [-M on|off] [-V 9.2|10.1] [-I] [-K]"
+  echo "              [-P on|off] [-z [on|off]] [-M on|off] [-V 9.2|10.1] [-I] [-K] [-n server|device|converter|none]"
   echo ""
   echo "Options:"
   echo "    -d Debug mode"
@@ -53,6 +53,7 @@ usage()
   echo "    -V Specify the minimum required cuda version, default CUDA 9.2"
   echo "    -I Compile predict, default off"
   echo "    -K Compile with AKG, default off"
+  echo "    -n Select minnie backend, default none"
 }
 
 # check value of input is 'on' or 'off'
@@ -92,9 +93,12 @@ checkopts()
   USE_GLOG="on"
   PREDICT_PLATFORM=""
   ENABLE_AKG="off"
+  BUILD_SERVER="off"
+  BUILD_DEVICE="off"
+  BUILD_CONVERTER="off"
 
   # Process the options
-  while getopts 'drvj:c:t:hsb:a:g:p:ie:m:I:LRP:Q:D:zM:V:K' opt
+  while getopts 'drvj:c:t:hsb:a:g:p:ie:m:I:LRP:Q:D:zM:V:Kn:' opt
   do
     OPTARG=$(echo ${OPTARG} | tr '[A-Z]' '[a-z]')
     case "${opt}" in
@@ -235,6 +239,28 @@ checkopts()
         ENABLE_AKG="on"
         echo "enable compile with akg"
         ;;
+      n)
+        if [[ "X$OPTARG" != "Xdevice" && "X$OPTARG" != "Xserver" && "X$OPTARG" != "Xconverter" && "X$OPTARG" != "Xnone" ]]; then
+          echo "Invalid value ${OPTARG} for option -n"
+          usage
+          exit 1
+        fi
+        if [[ "X$OPTARG" == "Xserver" ]]; then
+            BUILD_SERVER="on"
+            BUILD_DEVICE="off"
+            BUILD_CONVERTER="off"
+        fi
+        if [[ "X$OPTARG" == "Xdevice" ]]; then
+            BUILD_SERVER="off"
+            BUILD_DEVICE="on"
+            BUILD_CONVERTER="off"
+        fi
+        if [[ "X$OPTARG" == "Xconverter" ]]; then
+            BUILD_SERVER="off"
+            BUILD_DEVICE="off"
+            BUILD_CONVERTER="on"
+        fi
+        ;;
       *)
         echo "Unknown option ${opt}!"
         usage
@@ -262,6 +288,7 @@ build_mindspore()
     cd "${BUILD_PATH}/mindspore"
     CMAKE_ARGS="-DDEBUG_MODE=$DEBUG_MODE -DBUILD_PATH=$BUILD_PATH"
     CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_LOAD_ANF_IR=$ENABLE_LOAD_IR"
+    CMAKE_ARGS="${CMAKE_ARGS} -DBUILD_SERVER=$BUILD_SERVER -DBUILD_DEVICE=off -DBUILD_CONVERTER=off"
     if [[ "X$ENABLE_COVERAGE" = "Xon" ]]; then
       CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_COVERAGE=ON"
     fi
