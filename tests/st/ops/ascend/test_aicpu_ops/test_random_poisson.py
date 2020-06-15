@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2019 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,32 +12,42 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+import numpy as np
+
 import mindspore.context as context
 import mindspore.nn as nn
+from mindspore import Tensor
 from mindspore.ops import operations as P
-from mindspore.common import Tensor
 from mindspore.common import dtype as mstype
 
-
-context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
+context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 
 
 class Net(nn.Cell):
-    def __init__(self, shape=None, mean=0.0, stddev=1.0, seed=0):
+    def __init__(self, shape):
         super(Net, self).__init__()
-        self._mean = Tensor(mean, mstype.float32)
-        self._stddev = Tensor(stddev, mstype.float32)
-        self._normal = P.Normal(seed=seed)
-        self._shape = shape
+        self.poisson = P.Poisson()
+        self.shape = shape
 
-    def construct(self):
-        return self._normal(self._shape, self._mean, self._stddev)
+    def construct(self, mean):
+        return self.poisson(self.shape, mean)
 
 
-def test_net_3x2x4():
-    mean = 0.0
-    stddev = 1.0
-    seed = 0
-    net = Net((3, 2, 4), mean, stddev, seed)
-    out = net()
-    assert out.shape == (3, 2, 4)
+def test_net_1():
+    shape = (2, 16)
+    mean = np.array([5.0]).astype(np.float32)
+    net = Net(shape)
+    tmean = Tensor(mean)
+    output = net(tmean)
+    print(output.asnumpy())
+    assert output.shape == (2, 16)
+
+
+def test_net_2():
+    shape = (4, 1)
+    mean = np.array([5.0, 10.0]).astype(np.float32)
+    net = Net(shape)
+    tmean = Tensor(mean)
+    output = net(tmean)
+    print(output.asnumpy())
+    assert output.shape == (4, 2)

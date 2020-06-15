@@ -28,7 +28,7 @@ from .array_ops import (Argmax, Argmin, Cast, Concat, Pack, Unpack,
                         SameTypeShape, ScatterAdd, ScatterMax, ScatterUpdate,
                         ScalarToArray, ScalarToTensor, ScatterNd, ScatterNdUpdate, Select,
                         Shape, Size, Slice, Split,
-                        Squeeze, StridedSlice, Tile, TensorScatterUpdate,
+                        Squeeze, StridedSlice, StridedSliceV2, Tile, TensorScatterUpdate,
                         Transpose, TruncatedNormal, TupleToArray, UnsortedSegmentMin,
                         UnsortedSegmentSum, SpaceToDepth, DepthToSpace, SpaceToBatch, BatchToSpace,
                         SpaceToBatchND, BatchToSpaceND, BroadcastTo, InplaceUpdate, ReverseSequence)
@@ -54,7 +54,8 @@ from .math_ops import (Abs, ACos, Asin, Asinh, AddN, AccumulateNV2, AssignAdd, A
                        Sin, Sqrt, Rsqrt, BesselI0e, BesselI1e,
                        Square, Sub, TensorAdd, Sign, Round, SquareSumAll, Atan, Atanh, Cosh, Sinh, Eps)
 
-from .random_ops import (RandomChoiceWithMask, Normal)
+from .random_ops import (Normal, Gamma, Poisson, UniformInt, UniformReal,
+                         RandomChoiceWithMask)
 from .nn_ops import (LSTM, SGD, Adam, SparseApplyAdam, SparseApplyLazyAdam, ApplyMomentum, BatchNorm,
                      BiasAdd, Conv2D,
                      DepthwiseConv2dNative,
@@ -140,6 +141,7 @@ __all__ = [
     'Minimum',
     'Maximum',
     'StridedSlice',
+    'StridedSliceV2',
     'ReduceSum',
     'ReduceMean',
     'LayerNorm',
@@ -166,8 +168,12 @@ __all__ = [
     'HSwish',
     'HSigmoid',
     'Tanh',
-    'RandomChoiceWithMask',
     'Normal',
+    'Gamma',
+    'Poisson',
+    'UniformInt',
+    'UniformReal',
+    'RandomChoiceWithMask',
     'ResizeBilinear',
     'ScalarSummary',
     'ImageSummary',

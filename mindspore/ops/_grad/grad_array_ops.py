@@ -396,6 +396,22 @@ def get_bprop_strided_slice(self):
     return bprop
 
 
+@bprop_getters.register(P.StridedSliceV2)
+def get_bprop_strided_slice_v2(self):
+    """Generate bprop for StridedSlice"""
+    input_grad = G.StridedSliceGradV2(self.begin_mask,
+                                    self.end_mask,
+                                    self.ellipsis_mask,
+                                    self.new_axis_mask,
+                                    self.shrink_axis_mask)
+
+    def bprop(x, begin, end, strides, out, dout):
+        dx = input_grad(dout, shape_op(x), begin, end, strides)
+        return dx, zeros_like(begin), zeros_like(end), zeros_like(strides)
+
+    return bprop
+
+
 @bprop_getters.register(P.Eye)
 def get_bprop_eye(self):
     """Generate bprop for Eye"""
