@@ -20,56 +20,44 @@
 #include <memory>
 
 #include "ir/meta_tensor.h"
+#include "ir/dtype/type.h"
 
 namespace mindspore {
 namespace tensor {
-// definition of Tensor Minnie
-class TensorMinnie : public MetaTensor {
+class Tensor : public MetaTensor {
  public:
-  TensorMinnie() : MetaTensor() {}
-  ~TensorMinnie() override = default;
-  MS_DECLARE_PARENT(TensorMinnie, MetaTensor)
+  Tensor() : MetaTensor() {}
 
-  // brief Overloads operator = for TensorMinnie.
-  //
-  // The constructed TensorMinnie object has the same type and shape with tensor_base.
-  //
-  // param meta_tensor An existing TensorMinnie object.
-  virtual TensorMinnie &operator=(const TensorMinnie &tensor);
+  Tensor(const TypeId data_type, const std::vector<int> &shape);
 
-  // brief Compares two TensorMinnie objects.
-  //
-  // The constructed TensorMinnie object has the same type and shape with tensor_base.
-  //
-  // param meta_tensor The TensorMinnie object to be compared.
-  // return true: If having same type and shape, return true, or return false.
-  virtual bool operator==(const TensorMinnie &tensor);
+  Tensor(const TypePtr &type_ptr, const std::vector<int> &shape);
 
-  // brief Get the tensor's size for C++
-  //
-  // return size_t
-  size_t tensor_size() const { return tensor_size_; }
+  Tensor(const Tensor &tensor);
 
-  // brief Set Tensor data size for c++ type
-  void set_tensor_size(size_t size) { tensor_size_ = size; }
+  ~Tensor();
 
-  // brief Get Tensor data pointer for c++ type
-  //
-  // return The pointer to the object
-  void *tensor_addr() const { return tensor_addr_; }
+  int CopyTensorData(const Tensor &srcTensor);
 
-  // brief Set Tensor data pointer for c++ type
-  void set_tensor_addr(void *addr) { tensor_addr_ = addr; }
+  MS_DECLARE_PARENT(Tensor, MetaTensor)
+
+  virtual Tensor &operator=(const Tensor &tensor);
+
+  virtual bool operator==(const Tensor &tensor);
+
+  bool operator==(const Value &other) const override;
+
+  size_t Size() const { return MetaTensor::ElementsNum() * GetTypeByte(TypeIdToType(this->data_type_)); }
+
+  void *data() const { return data_; }
+
+  void set_data(void *data) { data_ = data; }
 
  protected:
-  // brief Data addr of the tensor.
-  void *tensor_addr_;
-
-  // brief Data size of the tensor.
-  size_t tensor_size_;
+  void *data_;
 };
 
-using TensorMinniePtr = std::shared_ptr<TensorMinnie>;
+using TensorPtr = std::shared_ptr<Tensor>;
+
 }  // namespace tensor
 }  // namespace mindspore
 
