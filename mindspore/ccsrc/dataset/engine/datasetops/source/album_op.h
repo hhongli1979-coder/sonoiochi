@@ -240,7 +240,6 @@ class AlbumOp : public ParallelOp, public RandomAccessOp {
   std::unordered_map<std::string, int32_t> col_name_map_;
   std::unique_ptr<DataSchema> data_schema_;
   std::shared_ptr<Sampler> sampler_;
-  int64_t num_rows_;  // total number of images in Album
   int64_t row_cnt_;
   int64_t buf_cnt_;
   int64_t sampler_ind_;
