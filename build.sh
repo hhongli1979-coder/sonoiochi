@@ -503,7 +503,7 @@ build_minddata_lite()
     CMAKE_ANDROID_ARGS="-DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK}/build/cmake/android.toolchain.cmake" \
             -DANDROID_NATIVE_API_LEVEL=android-19 -DANDROID_NDK="${ANDROID_NDK}" \
             -DANDROID_TOOLCHAIN_NAME="aarch64-linux-android-clang" -DANDROID_STL="c++_shared" \
-            -DANDROID_ABI="arm64-v8a" -DANDROID_ALLOW_UNDEFINED_SYMBOLS=TRUE -DDEBUG_MODE=$DEBUG_MODE "
+            -DANDROID_ABI="arm64-v8a" -DANDROID_ALLOW_UNDEFINED_SYMBOLS=TRUE"
 
     if [[ "$MINDDATA_LITE_PLATFORM" == "arm64" ]]; then
       echo "buiding libjpeg-turbo..."
@@ -522,9 +522,9 @@ build_minddata_lite()
 
     cd "${MD_LITE_BUILD_PATH}"
     if [[ "$MINDDATA_LITE_PLATFORM" == "arm64" ]]; then
-      cmake ${CMAKE_ANDROID_ARGS} -DMINDDATA_LITE_PLATFORM="$MINDDATA_LITE_PLATFORM" ../..
+      cmake ${CMAKE_ANDROID_ARGS} -DDEBUG_MODE=$DEBUG_MODE -DMINDDATA_LITE_PLATFORM="$MINDDATA_LITE_PLATFORM" ../..
     elif [[ "$MINDDATA_LITE_PLATFORM" == "x86_64" ]]; then
-      cmake -DMINDDATA_LITE_PLATFORM="$MINDDATA_LITE_PLATFORM" ../..
+      cmake -DDEBUG_MODE=$DEBUG_MODE -DMINDDATA_LITE_PLATFORM="$MINDDATA_LITE_PLATFORM" ../..
     fi
 
     make ${VERBOSE} -j$THREAD_NUM
