@@ -541,6 +541,11 @@ build_minddata_lite()
       cp ${ANDROID_NDK}/sources/cxx-stl/llvm-libc++/libs/arm64-v8a/libc++_shared.so "${MD_LITE_BUILD_PATH}"/output/lib
     fi
 
+    if [[ "$MINDDATA_LITE_PLATFORM" == "x86_64" ]]; then
+      # copy data to example folder
+      cp -r ${BASEPATH}/minddata-lite/dataset-test/data ${MD_LITE_BUILD_PATH}/dataset-example/
+    fi
+
     cd "${MD_LITE_BUILD_PATH}/output/"
     if [[ "$MINDDATA_LITE_PLATFORM" == "x86_64" ]]; then
       tar -cf MDLite-0.3.0-linux_x86_64.tar.gz include/ lib/ --warning=no-file-changed

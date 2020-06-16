@@ -41,10 +41,3 @@ foreach( example ${DE_EXAMPLE_SRCS} )
 
   target_link_libraries(${example_name} dataset_lite securec mindspore_gvar)
 endforeach()
-
-if (ENABLE_X86)
-add_custom_command(TARGET dataset-example POST_BUILD
-        COMMAND cp -r ${MD_LITE_DIR}/dataset-test/data ${MD_LITE_BUILD_DIR}/dataset-example/)
-endif()
-
-
