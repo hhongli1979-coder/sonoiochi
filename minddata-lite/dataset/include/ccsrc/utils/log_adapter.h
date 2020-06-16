@@ -1,1 +1,0 @@
-../../../../../mindspore/ccsrc/utils/log_adapter.h

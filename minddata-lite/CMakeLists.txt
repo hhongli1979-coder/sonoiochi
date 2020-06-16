@@ -94,3 +94,4 @@ endif()
 
 add_subdirectory(dataset)
 add_subdirectory(dataset-test)
+add_subdirectory(dataset-example)
