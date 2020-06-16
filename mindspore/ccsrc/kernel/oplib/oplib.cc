@@ -22,6 +22,7 @@
 #include "utils/log_adapter.h"
 #include "utils/overload.h"
 #include "utils/context/ms_context.h"
+#include <fstream>
 
 namespace mindspore {
 namespace kernel {
@@ -35,7 +36,7 @@ constexpr auto kKernelName = "kernel_name";
 constexpr auto kPartialFlag = "partial_flag";
 constexpr auto kReshapeType = "reshape_type";
 constexpr auto kOpPattern = "op_pattern";
-constexpr auto kDynamicFormat = "dynamicFormat";
+constexpr auto kDynamicFormat = "dynamic_format";
 constexpr auto kFormatAgnostic = "formatAgnostic";
 constexpr auto kBroadcast = "broadcast";
 constexpr auto kReduce = "reduce";
@@ -72,6 +73,14 @@ std::string ImplTypeToStr(OpImplyType impl_type) {
   }
 }
 bool OpLib::RegOp(const std::string &json_string, const std::string &impl_path) {
+#if 0
+    size_t len = json_string.size();
+
+    WriteFile(&len, sizeof(size_t));
+    WriteFile(json_string.c_str(),json_string.size());
+
+    printf("*****************RegOp::             %s\n",json_string.c_str());
+#endif
   bool ret = false;
   try {
     auto op_json = nlohmann::json::parse(json_string);
