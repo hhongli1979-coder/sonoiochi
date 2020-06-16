@@ -261,3 +261,4 @@ if __name__ == '__main__':
     test_zip_dataset()
     test_mnist_dataset()
     test_random_crop()
+    test_minddataset(CV_FILE_NAME)
