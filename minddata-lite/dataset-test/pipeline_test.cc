@@ -28,6 +28,7 @@
 #include "dataset/include/transforms.h"
 #include "dataset/include/iterator.h"
 #include "dataset/kernels/image/image_utils.h"
+#include "dataset/include/samplers.h"
 
 using namespace mindspore::dataset;
 using mindspore::MsLogLevel::ERROR;
@@ -318,6 +319,65 @@ TEST_F(MindDataTestPipeline, TestImageFolderBatchAndRepeat) {
   }
 
   EXPECT_TRUE(i == 10);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestImageFolderWithSamplers) {
+  std::shared_ptr<Sampler> sampler = CreateDistributedSampler(2, 1);
+  if (sampler == nullptr) { EXPECT_TRUE(false); }
+
+  sampler = CreatePKSampler(3);
+  if (sampler == nullptr) { EXPECT_TRUE(false); }
+
+  sampler = CreateRandomSampler(false, 12);
+  if (sampler == nullptr) { EXPECT_TRUE(false); }
+
+  sampler = CreateSequentialSampler(0, 12);
+  if (sampler == nullptr) { EXPECT_TRUE(false); }
+
+  std::vector<double> weights = {0.9, 0.8, 0.68, 0.7, 0.71, 0.6, 0.5, 0.4, 0.3, 0.5, 0.2, 0.1};
+  sampler = CreateWeightedRandomSampler(weights, 12);
+  if (sampler == nullptr) { EXPECT_TRUE(false); }
+
+  std::vector<int64_t> indices = {1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23};
+  sampler = CreateSubsetRandomSampler(indices);
+  if (sampler == nullptr) { EXPECT_TRUE(false); }
+
+  // Create a ImageFolder Dataset
+  std::string folder_path = datasets_root_path_ + "/testPK/data/";
+  std::shared_ptr<Dataset> ds = Dataset::ImageFolderDataset(folder_path, 0, 0, sampler);
+  if (ds == nullptr) { EXPECT_TRUE(false); }
+
+  // Create a Repeat operation on ds
+  int32_t repeat_num = 2;
+  ds = ds->Repeat(repeat_num);
+  if (ds == nullptr) { EXPECT_TRUE(false); }
+
+  // Create a Batch operation on ds
+  int32_t batch_size = 2;
+  ds = ds->Batch(batch_size);
+  if (ds == nullptr) { EXPECT_TRUE(false); }
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  if (iter == nullptr) { EXPECT_TRUE(false); }
+
+  // Iterate the dataset and get the each row
+  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  iter->GetNextRow(&row);
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    MS_LOG(INFO) << "Tensor image shape: " << image->shape();
+    iter->GetNextRow(&row);
+  }
+
+  EXPECT_TRUE(i == 12);
 
   // Manually terminate the pipeline
   iter->Stop();

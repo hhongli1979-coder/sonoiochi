@@ -11,5 +11,6 @@ else()
                 datasets.cc
                 iterator.cc
                 transforms.cc
+                samplers.cc
                )
 endif()
