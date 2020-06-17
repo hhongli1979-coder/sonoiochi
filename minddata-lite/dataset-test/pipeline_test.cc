@@ -325,29 +325,29 @@ TEST_F(MindDataTestPipeline, TestImageFolderBatchAndRepeat) {
 }
 
 TEST_F(MindDataTestPipeline, TestImageFolderWithSamplers) {
-  std::shared_ptr<Sampler> sampler = CreateDistributedSampler(2, 1);
-  if (sampler == nullptr) { EXPECT_TRUE(false); }
+  std::shared_ptr<Sampler> sampl = sampler::DistributedSampler(2, 1);
+  if (sampl == nullptr) { EXPECT_TRUE(false); }
 
-  sampler = CreatePKSampler(3);
-  if (sampler == nullptr) { EXPECT_TRUE(false); }
+  sampl = sampler::PKSampler(3);
+  if (sampl == nullptr) { EXPECT_TRUE(false); }
 
-  sampler = CreateRandomSampler(false, 12);
-  if (sampler == nullptr) { EXPECT_TRUE(false); }
+  sampl = sampler::RandomSampler(false, 12);
+  if (sampl == nullptr) { EXPECT_TRUE(false); }
 
-  sampler = CreateSequentialSampler(0, 12);
-  if (sampler == nullptr) { EXPECT_TRUE(false); }
+  sampl = sampler::SequentialSampler(0, 12);
+  if (sampl == nullptr) { EXPECT_TRUE(false); }
 
   std::vector<double> weights = {0.9, 0.8, 0.68, 0.7, 0.71, 0.6, 0.5, 0.4, 0.3, 0.5, 0.2, 0.1};
-  sampler = CreateWeightedRandomSampler(weights, 12);
-  if (sampler == nullptr) { EXPECT_TRUE(false); }
+  sampl = sampler::WeightedRandomSampler(weights, 12);
+  if (sampl == nullptr) { EXPECT_TRUE(false); }
 
   std::vector<int64_t> indices = {1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23};
-  sampler = CreateSubsetRandomSampler(indices);
-  if (sampler == nullptr) { EXPECT_TRUE(false); }
+  sampl = sampler::SubsetRandomSampler(indices);
+  if (sampl == nullptr) { EXPECT_TRUE(false); }
 
   // Create a ImageFolder Dataset
   std::string folder_path = datasets_root_path_ + "/testPK/data/";
-  std::shared_ptr<Dataset> ds = Dataset::ImageFolderDataset(folder_path, 0, 0, sampler);
+  std::shared_ptr<Dataset> ds = Dataset::ImageFolderDataset(folder_path, 0, 0, sampl);
   if (ds == nullptr) { EXPECT_TRUE(false); }
 
   // Create a Repeat operation on ds
