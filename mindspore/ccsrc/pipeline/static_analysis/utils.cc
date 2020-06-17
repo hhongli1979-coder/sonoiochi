@@ -57,11 +57,11 @@ ShapePtr ShapeJoin(const ShapePtr &shape1, const ShapePtr &shape2) {
   std::vector<int> dims;
   dims.resize(shape1->shape().size());
   for (std::size_t i = 0; i < shape1->shape().size(); i++) {
-    if (shape1->shape()[i] == shape2->shape()[i]) {
-      dims[i] = shape1->shape()[i];
-    } else {
-      dims[i] = Shape::SHP_ANY;
+    if (shape1->shape()[i] != shape2->shape()[i]) {
+      MS_EXCEPTION(ValueError) << "Shapes join failed at dim " << i << ", shape1 = " << shape1->ToString()
+                               << ", shape2 = " << shape2->ToString();
     }
+    dims[i] = shape1->shape()[i];
   }
   return std::make_shared<Shape>(dims);
 }
