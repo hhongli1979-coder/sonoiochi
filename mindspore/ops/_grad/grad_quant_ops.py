@@ -64,10 +64,12 @@ def get_bprop_batchnorm_fold(self):
 @bprop_getters.register(P.CorrectionMul)
 def get_bprop_correction_mul(self):
     """Generate bprop for CorrectionMul for Ascend and GPU"""
-    grad = P.CorrectionMulGrad(self.channel_axis)
+    grad_dx = P.CorrectionMulGrad(self.channel_axis)
+    grad_d_batch_std = P.CorrectionMulGrad(self.channel_axis)
 
     def bprop(x, batch_std, running_std, out, dout):
-        dx, d_batch_std = grad(dout, x, batch_std, running_std)
+        dx = grad_dx(dout, x, batch_std, running_std)
+        d_batch_std = grad_d_batch_std(dout, x, batch_std, running_std)
         return dx, d_batch_std, zeros_like(running_std)
 
     return bprop
