@@ -174,3 +174,22 @@ class UnicodeCharTokenizer(cde.UnicodeCharTokenizerOp):
     """
     Tokenize a scalar tensor of UTF-8 string to Unicode characters.
     """
+
+
+class WhitespaceTokenizer(cde.WhitespaceTokenizerOp):
+    """
+    Tokenize a scalar tensor of UTF-8 string on ICU defined whitespaces(such as: ' ', '\t', '\r', '\n').
+    """
+
+
+class UnicodeScriptTokenizer(cde.UnicodeScriptTokenizerOp):
+    """
+    Tokenize a scalar tensor of UTF-8 string on Unicode script boundaries.
+
+    Args:
+        keep_whitespace(bool, optional): If or not emit whitespace tokens (default False)
+    """
+
+    def __init__(self, keep_whitespace=False):
+        self.keep_whitespace = keep_whitespace
+        super().__init__(self.keep_whitespace)
