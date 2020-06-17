@@ -204,7 +204,7 @@ bool AkgAscendKernelBuilder::CollectFusedJson(const std::vector<AnfNodePtr> &anf
   json_name_ = "Fused_";
   auto fg = anf_nodes[0]->func_graph();
   MS_EXCEPTION_IF_NULL(fg);
-  auto attr_val = fg->get_attr(FUNC_GRAPH_FLAG_COMPOSITE);
+  auto attr_val = fg->get_attr(FUNC_GRAPH_FLAG_GRAPH_KERNEL);
   if (attr_val != nullptr) {
     auto fg_attr = GetValue<std::string>(attr_val);
     (void)json_name_.append(fg_attr).append("_");

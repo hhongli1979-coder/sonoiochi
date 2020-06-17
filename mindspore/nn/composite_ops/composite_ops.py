@@ -683,26 +683,28 @@ class Gelu(Composite):
         self.minimum = P.Minimum()
         self.div = P.RealDiv()
         self.mul = P.Mul()
-        self.CSVALUE = 0.044715
-        self.CSVALUE_A = 1.59576912
-        self.CSVALUE_5 = 0.3989422804
-        self.CSVALUE_3B = 0.2140644488
+        self.cast = P.Cast()
 
     def construct(self, input_x):
+        input_x = self.cast(input_x, DT.float32)
+        CSVALUE = self.cast(0.044715, DT.float32)
+        CSVALUE_A = self.cast(1.59576912, DT.float32)
+
         def _tanh_parameter_compute(data_x):
             """
             compute the parameter of tanh:
             return: result equal (x+0.044715*tf.pow(x,3))
             """
+            data_x = self.cast(data_x, DT.float32)
             mul_0 = self.mul(data_x, data_x)
             pow_0 = self.mul(mul_0, data_x)
-            mul_1 = self.mul(pow_0, self.CSVALUE)
+            mul_1 = self.mul(pow_0, CSVALUE)
             result = self.add(data_x, mul_1)
 
             return result
 
         tanh_parameter = _tanh_parameter_compute(input_x)
-        mul_0 = self.mul(tanh_parameter, 1.5957691)
+        mul_0 = self.mul(tanh_parameter, CSVALUE_A)
 
         mul_0_min = self.minimum(mul_0, 0.0)
         right_mul = self.exp(mul_0_min)
@@ -715,22 +717,27 @@ class Gelu(Composite):
         left_mul = self.div(input_x, mul_0_abs_neg_exp_add)
 
         result = self.mul(left_mul, right_mul)
+        result = self.cast(result, DT.float16)
         return result
 
     def bprop(self, input_x, out, dout):
-        """ register backprop function for Gelu """
-        data_x = input_x
-        data_gelu = out
-        data_dy = dout
+        data_x = self.cast(input_x, DT.float32)
+        data_gelu = self.cast(out, DT.float32)
+        data_dy = self.cast(dout, DT.float32)
+
+        CSVALUE = self.cast(0.044715, DT.float32)
+        CSVALUE_A = self.cast(1.59576912, DT.float32)
+        CSVALUE_3B = self.cast(0.2140644488, DT.float32)
 
         def _math_four_compute(data_x):
             """
             return: math_four equal 2*(np(sqrt(2 / np.pi)*(x + 0.044715*tf.pow(x, 3)))
             """
+            data_x = self.cast(data_x, DT.float32)
             datax_pow = data_x * data_x * data_x
-            datax_muls_c = self.mul(datax_pow, self.CSVALUE)
+            datax_muls_c = self.mul(datax_pow, CSVALUE)
             datax_addx = self.add(datax_muls_c, data_x)
-            datax_muls_s = self.mul(datax_addx, self.CSVALUE_A)
+            datax_muls_s = self.mul(datax_addx, CSVALUE_A)
 
             return datax_muls_s
 
@@ -743,8 +750,8 @@ class Gelu(Composite):
 
         # dividend part
         datax_pow = self.mul(data_x, data_x)
-        datax_pow_mul = self.mul(datax_pow, self.CSVALUE_3B)
-        datax_pow_mul_add = self.add(datax_pow_mul, self.CSVALUE_A)
+        datax_pow_mul = self.mul(datax_pow, CSVALUE_3B)
+        datax_pow_mul_add = self.add(datax_pow_mul, CSVALUE_A)
         data_gelu_mul = self.mul(data_gelu, datax_pow_mul_add)
         math_four_min_2 = self.mul(math_four_min, 2.0)
         div_right = self.mul(data_gelu_mul, math_four_abs_neg_exp)
@@ -758,8 +765,8 @@ class Gelu(Composite):
         res_grad = self.div(dividend, divisor)
 
         result = self.mul(res_grad, data_dy)
+        result = self.cast(result, DT.float16)
         return (result,)
-
 
 class Softmax(Composite):
     """

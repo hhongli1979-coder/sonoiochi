@@ -38,11 +38,12 @@ void SetAkgAttrsForFusedBN3(const AnfNodePtr &anf_node);
 void SetAkgAttrsForConvBN1(const AnfNodePtr &anf_node);
 void SetAkgAttrsForBN2AddRelu(const AnfNodePtr &anf_node);
 void SetAkgAttrsForBN2Relu(const AnfNodePtr &anf_node);
+void SetAkgAttrsForTransData(const AnfNodePtr &anf_node);
 
 const std::unordered_map<std::string, std::function<void(const AnfNodePtr &anf_node)>> kAkgKernelAttrsProcessMap = {
   {kFour2FiveOpName, SetAkgAttrsForFour2Five},
   {kFive2FourOpName, SetAkgAttrsForFive2Four},
-  {"Cast", SetAkgAttrsForCast},
+  {kCastOpName, SetAkgAttrsForCast},
   {kBNGrad1OpName, SetAkgAttrsForBNGrad1},
   {kBNGrad2OpName, SetAkgAttrsForBNGrad2},
   {kBNGrad3OpName, SetAkgAttrsForBNGrad3},
@@ -52,6 +53,7 @@ const std::unordered_map<std::string, std::function<void(const AnfNodePtr &anf_n
   {kConvBN1OpName, SetAkgAttrsForConvBN1},
   {kBN2AddReluOpName, SetAkgAttrsForBN2AddRelu},
   {kBN2ReLUOpName, SetAkgAttrsForBN2Relu},
+  {kTransDataOpName, SetAkgAttrsForTransData},
 };
 }  // namespace kernel
 }  // namespace mindspore
