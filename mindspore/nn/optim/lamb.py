@@ -165,15 +165,13 @@ def _update_run_op_graph_kernel(beta1, beta2, eps, lr, weight_decay_tensor,
         update = update + op_mul(weight_decay_tensor, param_fp32)
 
     w_norm = op_norm(param_fp32)
-    g_norm = op_norm(gradient_fp32)
     g_norm_hat = op_norm(add3)
 
     zeros = F.zeros_like_tensor(w_norm)
-    ones = op_fill(op_dtype(w_norm), op_shape(w_norm), 1.0)
     tens = op_fill(op_dtype(w_norm), op_shape(w_norm), 10.0)
 
-    next_param = CO.LambUpdateWithLR()(g_norm, w_norm, g_norm_hat, lr, update,
-                                       param, zeros, ones, tens)
+    next_param = CO.LambUpdateWithLR()(w_norm, g_norm_hat, lr, update,
+                                       param, zeros, tens)
     next_v = F.control_depend(add3, next_param)
     return next_v
 
