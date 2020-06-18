@@ -27,6 +27,7 @@
 #include "dataset/include/datasets.h"
 #include "dataset/include/transforms.h"
 #include "dataset/include/iterator.h"
+#include "dataset/kernels/image/image_utils.h"
 
 using namespace mindspore::dataset;
 using mindspore::MsLogLevel::ERROR;
@@ -317,6 +318,61 @@ TEST_F(MindDataTestPipeline, TestImageFolderBatchAndRepeat) {
   }
 
   EXPECT_TRUE(i == 10);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestPad) {
+  // Create a Album Dataset
+  std::string folder_path = datasets_root_path_ + "/test_gen/images";
+  std::string schema_file = datasets_root_path_ + "/test_gen/datasetSchema.json";
+  std::vector<std::string> column_names = {"image", "label", "id"};
+  std::shared_ptr<Dataset> ds = Dataset::AlbumDataset(folder_path, schema_file, column_names, true);
+  if (ds == nullptr) { EXPECT_TRUE(false); }
+
+  // Create a Repeat operation on ds
+  int32_t repeat_num = 2;
+  ds = ds->Repeat(repeat_num);
+  if (ds == nullptr) { EXPECT_TRUE(false); }
+
+  // Create objects for the tensor ops
+  std::shared_ptr<TensorOp> pad_op1 = vision::Pad({1, 2, 3, 4}, {0}, BorderType::kConstant);
+  if (pad_op1 == nullptr) { EXPECT_TRUE(false); }
+
+  std::shared_ptr<TensorOp> pad_op2 = vision::Pad({1}, {1, 1, 1}, BorderType::kEdge);
+  if (pad_op2 == nullptr) { EXPECT_TRUE(false); }
+
+  std::shared_ptr<TensorOp> pad_op3 = vision::Pad({1, 4}, {0}, BorderType::kSymmetric);
+  if (pad_op3 == nullptr) { EXPECT_TRUE(false); }
+
+  // Create a Map operation on ds
+  ds = ds->Map({pad_op1, pad_op2, pad_op3});
+  if (ds == nullptr) { EXPECT_TRUE(false); }
+
+  // Create a Batch operation on ds
+  int32_t batch_size = 1;
+  ds = ds->Batch(batch_size);
+  if (ds == nullptr) { EXPECT_TRUE(false); }
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  if (iter == nullptr) { EXPECT_TRUE(false); }
+
+  // Iterate the dataset and get the each row
+  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  iter->GetNextRow(&row);
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+  i++;
+  auto image = row["image"];
+  MS_LOG(INFO) << "Tensor image shape: " << image->shape();
+  iter->GetNextRow(&row);
+  }
+
+  EXPECT_TRUE(i == 14);
 
   // Manually terminate the pipeline
   iter->Stop();

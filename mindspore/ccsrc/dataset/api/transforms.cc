@@ -23,6 +23,7 @@
 #include "dataset/kernels/image/uniform_aug_op.h"
 #include "dataset/kernels/image/random_horizontal_flip_op.h"
 #include "dataset/kernels/image/random_vertical_flip_op.h"
+#include "dataset/kernels/image/pad_op.h"
 
 namespace mindspore {
 namespace dataset {
@@ -154,6 +155,57 @@ namespace vision
   // Function to create RandomVerticalFlip.
   std::shared_ptr<TensorOp> RandomVerticalFlip(float probability) {
     std::shared_ptr<RandomVerticalFlipOp> tensor_op = std::make_shared<RandomVerticalFlipOp>(probability);
+    return tensor_op;
+  }
+
+  // Function to create PadOp.
+  std::shared_ptr<TensorOp> Pad(std::vector<int32_t> padding, std::vector<uint8_t> fill_value,
+                                BorderType padding_mode) {
+    // Do some input validation.
+
+    if (padding.empty() || padding.size() == 3 || padding.size() > 4) {
+      MS_LOG(ERROR) << "Pad: padding vector has incorrect size: padding.size()";
+      return nullptr;
+    }
+
+    if (fill_value.empty() || (fill_value.size() != 1 && fill_value.size() != 3)) {
+      MS_LOG(ERROR) << "Pad: fill_value vector has incorrect size: fill_value.size()";
+      return nullptr;
+    }
+    int32_t pad_top, pad_bottom, pad_left,  pad_right;
+    switch (padding.size()) {
+      case 1:
+        pad_left = padding[0];
+        pad_top = padding[0];
+        pad_right = padding[0];
+        pad_bottom = padding[0];
+        break;
+      case 2:
+        pad_left = padding[0];
+        pad_top = padding[1];
+        pad_right = padding[0];
+        pad_bottom = padding[1];
+        break;
+      default:
+        pad_left = padding[0];
+        pad_top = padding[1];
+        pad_right = padding[2];
+        pad_bottom = padding[3];
+    }
+    uint8_t fill_r, fill_g, fill_b;
+
+    fill_r = fill_value[0];
+    fill_g = fill_value[0];
+    fill_b = fill_value[0];
+
+    if (fill_value.size() == 3) {
+      fill_r = fill_value[0];
+      fill_g = fill_value[1];
+      fill_b = fill_value[2];
+    }
+
+    std::shared_ptr<PadOp> tensor_op = std::make_shared<PadOp>(pad_top, pad_bottom, pad_left, pad_right,
+                                                               padding_mode, fill_r, fill_g, fill_b);
     return tensor_op;
   }
 }  // namespace vision
