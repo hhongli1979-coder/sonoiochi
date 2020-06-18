@@ -544,6 +544,8 @@ build_minddata_lite()
     if [[ "$MINDDATA_LITE_PLATFORM" == "x86_64" ]]; then
       # copy data to example folder
       cp -r ${BASEPATH}/minddata-lite/dataset-test/data ${MD_LITE_BUILD_PATH}/dataset-example/
+      mkdir -p ${MD_LITE_BUILD_PATH}/dataset-example/data/validation/
+      cp -r ${BASEPATH}/minddata-lite/dataset-example/tensor_data/* ${MD_LITE_BUILD_PATH}/dataset-example/data/validation/
     fi
 
     cd "${MD_LITE_BUILD_PATH}/output/"

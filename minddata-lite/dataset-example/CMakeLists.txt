@@ -30,11 +30,15 @@ SET(DE_EXAMPLE_SRCS
   album_dataset.cc
 )
 
+SET(DE_EXAMPLE_UTILS_SRCS
+  example-utils/tensor_validators.cc
+)
+
 add_custom_target(dataset-example)
 
 foreach( example ${DE_EXAMPLE_SRCS} )
   string( REPLACE ".cc" "" example_name ${example} )
-  add_executable(${example_name} ${example})
+  add_executable(${example_name} ${example} ${DE_EXAMPLE_UTILS_SRCS})
 
   add_dependencies(${example_name} dataset_lite)
   add_dependencies(dataset-example ${example_name})
