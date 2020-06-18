@@ -20,6 +20,7 @@
 #include <vector>
 #include <string>
 #include <memory>
+#include <unordered_set>
 
 #include "ir/anf.h"
 #include "ir/func_graph.h"
@@ -75,6 +76,13 @@ class SubstitutionList {
 
  private:
   bool ApplyTransform(const OptimizerPtr &optimizer, const AnfNodePtr &node, const SubstitutionPtr &transform) const;
+  bool RecursiveApplyTransform(const OptimizerPtr &optimizer, const AnfNodePtr &node,
+                               const SubstitutionPtr &transform) const;
+  bool RecursiveApplyTransform_(const OptimizerPtr &optimizer, const AnfNodePtr &node, const SubstitutionPtr &transform,
+                                const size_t &seen, std::vector<AnfNodePtr> *pending) const;
+  void ReplaceNode(const OptimizerPtr &optimizer, const FuncGraphManagerPtr &manager, const AnfNodePtr &node,
+                   const AnfNodePtr &new_node, const SubstitutionPtr &transform, const size_t &seen,
+                   std::vector<AnfNodePtr> *pending) const;
   std::vector<SubstitutionPtr> list_;
   // a flag to mark this list of Substitution can only be executed only once
   bool is_once_;

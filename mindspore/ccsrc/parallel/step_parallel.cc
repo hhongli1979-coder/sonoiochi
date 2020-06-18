@@ -1174,7 +1174,8 @@ std::pair<AnfNodePtr, int> FindParallelCareNode(const AnfNodePtr &node) {
   FuncGraphManagerPtr manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
   AnfNodeIndexSet node_set = manager->node_users()[node];
-  for (auto &node_pair : node_set) {
+  auto vector_nodes = SortCandidates(node_set);
+  for (auto &node_pair : vector_nodes) {
     CNodePtr cnode = node_pair.first->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     if (!IsValueNode<Primitive>(cnode->input(0))) {
@@ -2357,6 +2358,25 @@ std::vector<std::string> ExtractInputsTensorName(const CNodePtr &node) {
   }
 
   return name_inputs;
+}
+
+std::vector<std::pair<AnfNodePtr, int>> SortCandidates(const AnfNodeIndexSet &candidate_set) {
+  std::vector<std::pair<AnfNodePtr, int>> vector_candidates(candidate_set.begin(), candidate_set.end());
+  if (vector_candidates.size() <= 1) {
+    return vector_candidates;
+  }
+  auto it = vector_candidates[0];
+  if (it.first->func_graph() == nullptr) {
+    return vector_candidates;
+  }
+  auto sorted_nodes = TopoSort(it.first->func_graph()->get_return(), SuccIncoming, AlwaysInclude);
+  std::sort(vector_candidates.begin(), vector_candidates.end(), [&sorted_nodes](const auto &a, const auto &b) {
+    auto pos_a = std::find(sorted_nodes.begin(), sorted_nodes.end(), a.first);
+    auto pos_b = std::find(sorted_nodes.begin(), sorted_nodes.end(), b.first);
+    return std::distance(sorted_nodes.begin(), pos_a) < std::distance(sorted_nodes.begin(), pos_b);
+  });
+
+  return vector_candidates;
 }
 }  // namespace parallel
 }  // namespace mindspore
