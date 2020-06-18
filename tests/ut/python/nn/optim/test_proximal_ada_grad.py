@@ -36,6 +36,17 @@ class Net(nn.Cell):
         x = self.biasAdd(self.matmul(x, self.weight), self.bias)
         return x
 
+class NetWithSparseGatherV2(nn.cell):
+    """ NetWithSparseGatherV2 definition """
+    def __init__(self):
+        super(NetWithSparseGatherV2, self).__init__()
+        self.weight1 = Parameter(Tensor(np.ones([3, 1, 2]).astype(np.float32)), name='weight1', sparse_grad=True)
+        self.weight2 = Parameter(Tensor(np.ones([3, 1, 2]).astype(np.float32)), name='weight2')
+        self.axis = 0
+        self.gather = P.SparseGatherV2()
+
+    def construct(self. indices, label):
+        return self.gather(self.weight1, indices, self.axis) + self.weight2
 
 def test_proximal_ada_grad():
     """ test_proximal_ada_grad """
@@ -45,6 +56,18 @@ def test_proximal_ada_grad():
     net.set_train()
     loss = nn.SoftmaxCrossEntropyWithLogits()
     optimizer = ProximalAdagrad(net.trainable_params())
+    net_with_loss = WithLossCell(net, loss)
+    train_network = TrainOneStepCell(net_with_loss, optimizer)
+    _executor.compile(train_network, inputs, label)
+
+def test_sparse_proximal_ada_grad():
+    """ test_sparse_proximal_ada_grad """
+    indices = Tensor(np.array([0, 1]).astype(np.int32))
+    label = Tensor(np.zeros([2, 1, 2]).astype(np.float32))
+    net = Net()
+    net.set_train()
+    loss = nn.SoftmaxCrossEntropyWithLogits()
+    optimizer = SparseProximalAdagrad(net.trainable_params())
     net_with_loss = WithLossCell(net, loss)
     train_network = TrainOneStepCell(net_with_loss, optimizer)
     _executor.compile(train_network, inputs, label)
