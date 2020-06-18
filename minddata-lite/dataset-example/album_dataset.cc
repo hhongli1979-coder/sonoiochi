@@ -27,11 +27,11 @@ int main()
     int32_t original_seed = GlobalContext::config_manager()->seed();
     GlobalContext::config_manager()->set_seed(0);
     // Create a Album Dataset
-    string datasets_root_path_ = "./data";                                                  
+    string datasets_root_path_ = "./data";
     string folder_path = datasets_root_path_ + "/test_gen/images";
     string schema_file = datasets_root_path_ + "/test_gen/datasetSchema.json";
     vector<string> column_names = {"image", "label", "id"};
-    shared_ptr<Dataset> ds = Dataset::AlbumDataset(folder_path, schema_file, column_names, true);
+    shared_ptr<Dataset> ds = Dataset::Album(folder_path, schema_file, column_names, true);
 
     // Create a Repeat operation on ds
     int32_t repeat_num = 2;
@@ -48,7 +48,7 @@ int main()
     // Create a Batch operation on ds
     int32_t batch_size = 1;
     ds = ds->Batch(batch_size);
-    
+
 
     // Create an iterator over the result of the above dataset
     // This will trigger the creation of the Execution Tree and launch it.
@@ -57,7 +57,7 @@ int main()
     // Iterate the dataset and get the each row
     unordered_map<string, shared_ptr<Tensor>> row;
     iter->GetNextRow(&row);
-    
+
     uint64_t i = 0;
     while (row.size() != 0) {
         i++;
@@ -68,7 +68,7 @@ int main()
         if (!CompareTensor(expected_tensor, image)) {
             cout << "tensor are different, expected tensor is: " << tensor_name << endl;
             return 1;
-        } 
+        }
         int64_t id;
         row["id"]->GetSignedIntAt(&id, vector<dsize_t>(0));
         cout << "Tensor_" << i << "(id=" << id << ") passed validation" << endl;

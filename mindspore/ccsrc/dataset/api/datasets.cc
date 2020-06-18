@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <fstream>
+
 #include "dataset/include/datasets.h"
 #include "dataset/api/data_pipeline.h"
 #include "dataset/engine/dataset_iterator.h"
@@ -23,306 +25,306 @@
 #include "dataset/engine/datasetops/batch_op.h"
 #include "dataset/engine/datasetops/repeat_op.h"
 #include "dataset/engine/datasetops/map_op.h"
-
 #include "dataset/engine/datasetops/source/sampler/sampler.h"
 #include "dataset/engine/datasetops/source/sampler/random_sampler.h"
+
+#include "dataset/core/config_manager.h"
 
 namespace mindspore {
 namespace dataset {
 
+#define RETURN_NULL_IF_ERROR(_s)                \
+  do {                                          \
+    Status __rc = (_s);                         \
+    if (__rc.IsError()) {                       \
+      return nullptr;                           \
+    }                                           \
+  } while (false)
+
 // Function to create the iterator, which will build and launch the execution tree.
 std::shared_ptr<Iterator> Dataset::CreateIterator() {
-  Status rc;
   std::shared_ptr<Iterator> iter;
-
   try {
     iter = std::make_shared<Iterator>();
+    Status rc = iter->BuildAndLaunchTree(shared_from_this());
+    if (rc.IsError()) {
+      MS_LOG(ERROR) << "CreateIterator failed.";
+      return nullptr;
+    }
+
+    return iter;
   } catch (const std::exception &err) {
     MS_LOG(ERROR) << "CreateIterator: Iterator exception caught: " << err.what();
-    return nullptr;
-  }
-
-  rc = iter->BuildAndLaunchTree(this->GetDatasets());
-  if (rc.IsError()) {
-    MS_LOG(ERROR) << "CreateIterator failed.";
     return nullptr;
   }
 
   return iter;
 }
 
-// Function to Create the default sampler.
-std::shared_ptr<Sampler> CreateSampler(int64_t num_samples) {
-  bool replacement = false;
-  bool shuffle = true;
-
-  if (num_samples != 0) {
-    replacement = true;
-  }
-
-  // Create a Random sampler as the default.
-  return (std::make_shared<RandomSampler>(num_samples, replacement, shuffle));
+// Constructor
+Dataset::Dataset() {
+  // Fetch some default value from config manager
+  std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
+  num_workers_ = cfg->num_parallel_workers();
+  rows_per_buffer_ = cfg->rows_per_buffer();
+  connector_que_size_ = cfg->op_connector_size();
 }
 
 // Function to create a ImageFolderDataset.
-std::shared_ptr<Dataset> Dataset::ImageFolderDataset(std::string dataset_dir,
-                                                     int64_t num_samples,
-                                                     int32_t num_parallel_workers,
-                                                     std::shared_ptr<Sampler> sampler,
-                                                     const std::set<std::string> &extensions,
-                                                     const std::map<std::string, int32_t> & class_indexing,
-                                                     bool decode) {
-  // Do some validation on input
-  if (dataset_dir.empty()) {
-    MS_LOG(ERROR) << "No dataset path is specified.";
-    return nullptr;
-  }
+std::shared_ptr<Dataset> Dataset::ImageFolder(std::string dataset_dir,
+                                              bool decode,
+                                              std::shared_ptr<Sampler> sampler,
+                                              std::set<std::string> extensions,
+                                              std::map<std::string, int32_t> class_indexing) {
+  // This arg is exist in ImageFolderOp, but not externalized (in Python API). The default value is false.
+  bool recursive = false;
 
-  // If user didn't pass in a sampler, then we create the default sampler.
-  if (sampler == nullptr) {
-    sampler = CreateSampler(num_samples);
-  }
+  // Create logical representation of ImageFolderDataset.
+  auto ds = std::make_shared<ImageFolderDataset>(dataset_dir, decode, sampler, recursive, extensions, class_indexing);
 
-  // Create the builder.
-  std::shared_ptr<ImageFolderOp::Builder> builder = std::make_shared<ImageFolderOp::Builder>();
-  (void)builder->SetImageFolderDir(dataset_dir);
-
-  // Check for any of the optional arguments is set.
-  if (num_parallel_workers != 0) {
-    (void)builder->SetNumWorkers(num_parallel_workers);
-  }
-
-  if (decode != false) {
-    (void)builder->SetDecode(decode);
-  }
-
-  if (!class_indexing.empty()) {
-    (void)builder->SetClassIndex(class_indexing);
-  }
-
-  if (!extensions.empty()) {
-    (void)builder->SetExtensions(extensions);
-  }
-
-  if (sampler != nullptr) {
-    (void)builder->SetSampler(std::move(sampler));
-  }
-
-  std::shared_ptr<ImageFolderOp> op;
-  Status rc = builder->Build(&op);
-  if (rc.IsError()) {
-    MS_LOG(ERROR) << "Failed to construct ImageFolderDataset.";
-    return nullptr;
-  }
-
-  // Add myself to the list of Dataset.
-  std::shared_ptr<Dataset> dataset = std::make_shared<Dataset>();
-  dataset->AddNode(op);
-
-  return dataset;
+  // Call derived class validation method.
+  return ds->ValidateParams() ? ds : nullptr;
 }
 
 // Function to create a MnistDataset.
-std::shared_ptr<Dataset> Dataset::MnistDataset(std::string dataset_dir,
-                                               int64_t num_samples,
-                                               int32_t num_parallel_workers,
-                                               std::shared_ptr<Sampler> sampler) {
-  Status rc;
+std::shared_ptr<Dataset> Dataset::Mnist(std::string dataset_dir,
+                                        std::shared_ptr<Sampler> sampler) {
+  auto ds = std::make_shared<MnistDataset>(dataset_dir, sampler);
 
-  // Do some validation on input
-  if (dataset_dir.empty()) {
-    MS_LOG(ERROR) << "No dataset path is specified.";
-    return nullptr;
-  }
-
-  // If user didn't pass in a sampler, then we create the default sampler.
-  if (sampler == nullptr) {
-    sampler = CreateSampler(num_samples);
-  }
-
-  // Create the builder.
-  std::shared_ptr<MnistOp::Builder> builder = std::make_shared<MnistOp::Builder>();
-  (void) builder->SetDir(dataset_dir);
-
-  // Check for any of the optional arguments is set.
-  if (num_parallel_workers != 0) {
-    (void) builder->SetNumWorkers(num_parallel_workers);
-  }
-
-  if (sampler != nullptr) {
-    (void) builder->SetSampler(std::move(sampler));
-  }
-
-  std::shared_ptr<MnistOp> op;
-  rc = builder->Build(&op);
-  if (rc.IsError()) {
-    MS_LOG(ERROR) << "Failed to construct MnistDataset.";
-    return nullptr;
-  }
-
-  // Add myself to the list of Dataset.
-  std::shared_ptr<Dataset> dataset = std::make_shared<Dataset>();
-  dataset->AddNode(op);
-
-  return dataset;
+  // Call derived class validation method.
+  return ds->ValidateParams() ? ds : nullptr;
 }
 
 // Function to create a AlbumDataset.
-std::shared_ptr<Dataset> Dataset::AlbumDataset(const std::string &dataset_dir,
-		                                           const std::string &data_schema,
-                                               const std::vector<std::string> &column_names,
-					                                     bool decode,
-                                               int64_t num_samples,
-                                               int32_t num_parallel_workers,
-                                               std::shared_ptr<Sampler> sampler) {
-  // Do some validation on input
-  if (dataset_dir.empty()) {
-    MS_LOG(ERROR) << "No dataset path is specified.";
-    return nullptr;
-  }
+std::shared_ptr<Dataset> Dataset::Album(const std::string &dataset_dir,
+                                        const std::string &data_schema,
+                                        const std::vector<std::string> &column_names,
+                                        bool decode,
+                                        std::shared_ptr<Sampler> sampler) {
+  auto ds = std::make_shared<AlbumDataset>(dataset_dir, data_schema, column_names, decode, sampler);
 
-  if (data_schema.empty()) {
-    MS_LOG(ERROR) << "No dataset schema is specified.";
-    return nullptr;
-  }
-
-  // If user didn't pass in a sampler, then we create the default sampler.
-  if (sampler == nullptr) {
-    sampler = CreateSampler(num_samples);
-  }
-
-  // Create the builder.
-  std::shared_ptr<AlbumOp::Builder> builder = std::make_shared<AlbumOp::Builder>();
-  (void)builder->SetAlbumDir(dataset_dir);
-  (void)builder->SetSchemaFile(data_schema);
-  // By default we read in Json files
-  (void)builder->SetExtensions({".json"});
-
-
-  if (!column_names.empty()) {
-    builder->SetColumnsToLoad(column_names);
-  }
-
-  (void)builder->SetDecode(decode);
-
-  // Check for any of the optional arguments is set.
-
-  if (num_parallel_workers != 0) {
-    (void)builder->SetNumWorkers(num_parallel_workers);
-  }
-
-  if (sampler != nullptr) {
-    (void)builder->SetSampler(std::move(sampler));
-  }
-
-  std::shared_ptr<AlbumOp> op;
-  Status rc = builder->Build(&op);
-  if (rc.IsError()) {
-    MS_LOG(ERROR) << "Failed to construct MnistDataset.";
-    return nullptr;
-  }
-
-  // Add myself to the list of Dataset.
-  std::shared_ptr<Dataset> dataset = std::make_shared<Dataset>();
-  dataset->AddNode(op);
-
-  return dataset;
+  return ds->ValidateParams() ? ds : nullptr;
 }
 
 // Function to create a BatchOp
-std::shared_ptr<Dataset> Dataset::Batch(int32_t batch_size, bool drop_remainder,
-                                        int32_t num_parallel_workers) {
-  // Create the builder.
-  std::shared_ptr<BatchOp::Builder> builder = std::make_shared<BatchOp::Builder>(batch_size);
-  (void)builder->SetDrop(drop_remainder);
+std::shared_ptr<Dataset> Dataset::Batch(int32_t batch_size, bool drop_remainder) {
+  // Default values
+  std::vector<std::string> cols_to_map = {};
+  std::map<std::string, std::pair<TensorShape, std::shared_ptr<Tensor>>> pad_map;
+  bool pad = false;
+  auto ds = std::make_shared<BatchDataset>(batch_size, drop_remainder, pad, cols_to_map, pad_map);
 
-  // Check for optional parameters.
-  if (num_parallel_workers != 0) {
-    (void)builder->SetNumWorkers(num_parallel_workers);
-  }
-
-  std::shared_ptr<BatchOp> op;
-  Status rc = builder->Build(&op);
-  if (rc.IsError()) {
-    MS_LOG(ERROR) << "Failed to construct BatchOp.";
+  if (!ds->ValidateParams()) {
     return nullptr;
   }
 
-  // Add myself to the list of Dataset.
-  this->AddNode(op);
-  return shared_from_this();
+  ds->children.push_back(shared_from_this());
+
+  return ds;
 }
 
 // Function to create RepeatOp.
 std::shared_ptr<Dataset> Dataset::Repeat(int32_t count) {
-  // Do some validation on input
-  if (count <= 0 && count != 1) {
-    MS_LOG(ERROR) << "Repeat: invalid input, count: " << count;
+  // Workaround for repeat == 1, do not inject repeat.
+  if (count == 1) {
+    return shared_from_this();
+  }
+
+  auto ds = std::make_shared<RepeatDataset>(count);
+
+  if (!ds->ValidateParams()) {
     return nullptr;
   }
 
-  // If count is 1, we cannot add a RepeatOp since there is no repeating.
-  if (count != 1) {
-    std::shared_ptr<RepeatOp> op;
-    Status rc = RepeatOp::Builder(count).Build(&op);
+  ds->children.push_back(shared_from_this());
 
-    if (rc.IsError()) {
-      MS_LOG(ERROR) << "Failed to construct RepeatOp.";
-      return nullptr;
-    }
-
-    // Add myself to the list of Dataset.
-    this->AddNode(op);
-  }
-
-  return shared_from_this();
+  return ds;
 }
 
 // Function to create a MapOp.
 std::shared_ptr<Dataset> Dataset::Map(std::vector<std::shared_ptr<TensorOp>> operations,
                                       std::vector<std::string> input_columns,
-                                      std::vector<std::string> output_columns,
-                                      int32_t num_parallel_workers) {
-  // Do some input validation.
-  if (operations.empty()) {
-    MS_LOG(ERROR) << "MapOp: tensor operations specified is empty.";
+                                      std::vector<std::string> output_columns) {
+  auto ds = std::make_shared<MapDataset>(operations, input_columns, output_columns);
+
+  if (!ds->ValidateParams()) {
     return nullptr;
   }
 
-  // Create the builder.
-  std::shared_ptr<MapOp::Builder> builder = std::make_shared<MapOp::Builder>();
-  (void)builder->SetTensorFuncs(std::move(operations));
+  ds->children.push_back(shared_from_this());
 
-  // Check for optional arguments.
-  if (!input_columns.empty()) {
-    (void) builder->SetInColNames(input_columns);
-  }
-
-  if (!output_columns.empty()) {
-    (void) builder->SetOutColNames(output_columns);
-  }
-
-  if (num_parallel_workers != 0) {
-    (void)builder->SetNumWorkers(num_parallel_workers);
-  }
-
-  std::shared_ptr<MapOp> op;
-  Status rc = builder->Build(&op);
-  if (rc.IsError()) {
-    MS_LOG(ERROR) << "Failed to construct MapOp.";
-    return nullptr;
-  }
-
-  // Add myself to the list of DatasetOp.
-  this->AddNode(op);
-  return shared_from_this();
+  return ds;
 }
 
-// Function to retrieve list of dataset ops.
-std::vector<std::shared_ptr<DatasetOp>> Dataset::GetDatasets() {return datasets_;}
+std::shared_ptr<Sampler> CreateDefaultSampler() {
+    int32_t num_samples = 0;  // 0 means to sample all ids.
+    bool replacement = false;
+    bool reshuffle_at_epoch = true;
+    return std::make_shared<RandomSampler>(num_samples, replacement, reshuffle_at_epoch);
+}
 
-// Function to add a node to the execution tree.
-void Dataset::AddNode(std::shared_ptr<DatasetOp> op) {datasets_.push_back(op);}
+/* ####################################### Derived Dataset classes ################################# */
+
+ImageFolderDataset::ImageFolderDataset(std::string dataset_dir, bool decode, std::shared_ptr<Sampler> sampler,
+                                       bool recursive, std::set<std::string> extensions,
+                                       std::map<std::string, int32_t> class_indexing)
+  : dataset_dir_(dataset_dir), decode_(decode), sampler_(sampler), recursive_(recursive),
+    class_indexing_(class_indexing), exts_(extensions) {}
+
+bool ImageFolderDataset::ValidateParams() {
+  if (dataset_dir_.empty()) {
+    MS_LOG(ERROR) << "No dataset path is specified.";
+    return false;
+  }
+
+  return true;
+}
+
+std::shared_ptr<DatasetOp> ImageFolderDataset::Build() {
+  // If user does not specify Sampler, create a default sampler, i.e., RandomSampler.
+  if (sampler_ == nullptr) {
+    sampler_ = CreateDefaultSampler();
+  }
+
+  // Do internal Schema generation.
+  // This arg is exist in ImageFolderOp, but not externalized (in Python API).
+  std::unique_ptr<DataSchema> schema = std::make_unique<DataSchema>();
+  TensorShape scalar = TensorShape::CreateScalar();
+  RETURN_NULL_IF_ERROR(schema->AddColumn(ColDescriptor("image", DataType(DataType::DE_UINT8), TensorImpl::kFlexible,
+                                                       1)));
+  RETURN_NULL_IF_ERROR(schema->AddColumn(ColDescriptor("label", DataType(DataType::DE_INT32), TensorImpl::kFlexible, 0,
+                                                       &scalar)));
+
+  return std::make_shared<ImageFolderOp>(num_workers_, rows_per_buffer_, dataset_dir_, connector_que_size_,
+                                         recursive_, decode_, exts_, class_indexing_, std::move(schema),
+                                         std::move(sampler_));
+}
+
+MnistDataset::MnistDataset(std::string dataset_dir, std::shared_ptr<Sampler> sampler)
+  : dataset_dir_(dataset_dir), sampler_(sampler) {}
+
+bool MnistDataset::ValidateParams() {
+  if (dataset_dir_.empty()) {
+    MS_LOG(ERROR) << "No dataset path is specified.";
+    return false;
+  }
+
+  return true;
+}
+
+std::shared_ptr<DatasetOp> MnistDataset::Build() {
+  // If user does not specify Sampler, create a default sampler, i.e., RandomSampler.
+  if (sampler_ == nullptr) {
+    sampler_ = CreateDefaultSampler();
+  }
+
+  // Do internal Schema generation.
+  auto schema = std::make_unique<DataSchema>();
+  RETURN_NULL_IF_ERROR(schema->AddColumn(ColDescriptor("image", DataType(DataType::DE_UINT8), TensorImpl::kCv, 1)));
+  TensorShape scalar = TensorShape::CreateScalar();
+  RETURN_NULL_IF_ERROR(schema->AddColumn(ColDescriptor("label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 0,
+                                                       &scalar)));
+
+  return std::make_shared<MnistOp>(num_workers_, rows_per_buffer_, dataset_dir_, connector_que_size_,
+                                   std::move(schema), std::move(sampler_));
+}
+
+AlbumDataset::AlbumDataset(const std::string &dataset_dir, const std::string &data_schema,
+                           const std::vector<std::string> &column_names, bool decode, std::shared_ptr<Sampler> sampler)
+  : dataset_dir_(dataset_dir), schema_path_(data_schema), column_names_(column_names), decode_(decode),
+    sampler_(sampler) {}
+
+std::shared_ptr<DatasetOp> AlbumDataset::Build() {
+  // If user does not specify Sampler, create a default sampler, i.e., RandomSampler.
+  if (sampler_ == nullptr) {
+    sampler_ = CreateDefaultSampler();
+  }
+
+  auto schema = std::make_unique<DataSchema>();
+  std::ifstream file_handle;
+  RETURN_NULL_IF_ERROR(schema->LoadSchemaFile(schema_path_, column_names_));
+
+  // Argument that is not exposed to user in the API.
+  std::set<std::string> extensions = {};
+
+  return std::make_shared<AlbumOp>(num_workers_, rows_per_buffer_, dataset_dir_, connector_que_size_, decode_,
+                                   extensions, std::move(schema), std::move(sampler_));
+}
+
+bool AlbumDataset::ValidateParams() {
+  if (dataset_dir_.empty()) {
+    MS_LOG(ERROR) << "No dataset path is specified.";
+    return false;
+  }
+
+  if (schema_path_.empty()) {
+    MS_LOG(ERROR) << "No dataset schema is specified.";
+    return false;
+  } else {
+    std::ifstream file_handle;
+    file_handle.open(schema_path_, std::ios::binary | std::ios::in);
+    if (!file_handle.is_open()) {
+      MS_LOG(ERROR) << "Can not open schema file " << schema_path_;
+      return false;
+    }
+    file_handle.close();
+  }
+
+  return true;
+}
+
+BatchDataset::BatchDataset(int32_t batch_size, bool drop_remainder, bool pad, std::vector<std::string> cols_to_map,
+                           std::map<std::string, std::pair<TensorShape, std::shared_ptr<Tensor>>> pad_map)
+  : batch_size_(batch_size), drop_remainder_(drop_remainder), pad_(pad), cols_to_map_(cols_to_map),
+    pad_map_(pad_map) {};
+
+std::shared_ptr<DatasetOp> BatchDataset::Build() {
+  return std::make_shared<BatchOp>(batch_size_, drop_remainder_, pad_, connector_que_size_, num_workers_,
+                                   cols_to_map_, pad_map_);
+}
+
+bool BatchDataset::ValidateParams() {
+  if (batch_size_ <= 0) {
+    return false;
+  }
+
+  return true;
+}
+
+RepeatDataset::RepeatDataset(uint32_t count) : repeat_count_(count) {}
+
+std::shared_ptr<DatasetOp> RepeatDataset::Build() {
+  return std::make_shared<RepeatOp>(repeat_count_);
+}
+
+bool RepeatDataset::ValidateParams() {
+  if (repeat_count_ <= 0) {
+    return false;
+  }
+
+  return true;
+}
+MapDataset::MapDataset(std::vector<std::shared_ptr<TensorOp>> operations, std::vector<std::string> input_columns,
+                       std::vector<std::string> output_columns)
+  : operations_(operations), input_columns_(input_columns), output_columns_(output_columns) {};
+
+std::shared_ptr<DatasetOp> MapDataset::Build() {
+  // Currently default is true, and this is not exposed to user.
+  bool perf_mode = true;
+
+  return std::make_shared<MapOp>(input_columns_, output_columns_, operations_, num_workers_, connector_que_size_,
+                                 perf_mode);
+
+
+}
+
+bool MapDataset::ValidateParams() {
+  if (operations_.empty()) {
+    return false;
+  }
+
+  return true;
+}
 
 }  // namespace dataset
 }  // namespace mindspore

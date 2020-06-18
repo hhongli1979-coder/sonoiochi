@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef DATASET_API_ITERATOR_H_
-#define DATASET_API_ITERATOR_H_
+#ifndef DATASET_INCLUDE_ITERATOR_H_
+#define DATASET_INCLUDE_ITERATOR_H_
 
 #include <unordered_map>
 #include <memory>
@@ -30,6 +30,7 @@ namespace dataset {
 class ExecutionTree;
 class DatasetIterator;
 class DatasetOp;
+class Dataset;
 
 using TensorMap = std::unordered_map<std::string, std::shared_ptr<Tensor>>;
 
@@ -37,22 +38,22 @@ using TensorMap = std::unordered_map<std::string, std::shared_ptr<Tensor>>;
 class Iterator {
  public:
 
-  // Constructor
+  ///\brief Constructor
   Iterator() = default;
 
-  // Destructor
+  ///\brief Destructor
   ~Iterator() = default;
 
-  // Method for building and launching the pipeline.
-  // @param ops - a vector of DatasetOp in the data pipeline.
-  // @return - a Status error code, returns OK if no error encountered.
-  Status BuildAndLaunchTree(std::vector<std::shared_ptr<DatasetOp>> ops);
+  ///\brief Method for building and launching the pipeline.
+  ///\param[in] ops - a vector of DatasetOp in the data pipeline.
+  ///\return - a Status error code, returns OK if no error encountered.
+  Status BuildAndLaunchTree(std::shared_ptr<Dataset> ds);
 
-  // Function to get the next row from the data pipeline.
-  // @param row - the output tensor row.
+  ///\brief Function to get the next row from the data pipeline.
+  ///\param[out] row - the output tensor row.
   void GetNextRow(TensorMap *row);
 
-  // Function to shut down the data pipeline.
+  ///\brief Function to shut down the data pipeline.
   void Stop();
 
  private:
@@ -70,4 +71,4 @@ class Iterator {
 }  // namespace dataset
 }  // namespace mindspore
 
-#endif  // DATASET_API_ITERATOR_H_
+#endif  // DATASET_INCLUDE_ITERATOR_H_

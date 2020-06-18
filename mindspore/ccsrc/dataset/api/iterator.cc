@@ -15,6 +15,7 @@
  */
 #include "dataset/include/iterator.h"
 #include "dataset/core/client.h"
+#include "dataset/include/datasets.h"
 
 namespace mindspore {
 namespace dataset {
@@ -38,29 +39,43 @@ void Iterator::Stop() {
 }
 
 // Function to build and launch the execution tree.
-Status Iterator::BuildAndLaunchTree(std::vector<std::shared_ptr<DatasetOp>> ops) {
-  Status rc;
+Status Iterator::BuildAndLaunchTree(std::shared_ptr<Dataset> ds) {
   // One time init
+  Status rc;
   rc = GlobalInit();
   RETURN_IF_NOT_OK(rc);
 
   // Instantiate the execution tree
   tree_ = std::make_shared<ExecutionTree>();
 
-  // Go through the list of DatasetOp and add it to the execution tree.
-  for (int i = 0; i < ops.size(); i++) {
-    // Add a node to the execution tree.
-    RETURN_IF_NOT_OK(tree_->AssociateNode(ops[i]));
+  // Iterative BFS converting Dataset tree into runtime Execution tree.
+  std::queue<std::pair<std::shared_ptr<Dataset>, std::shared_ptr<DatasetOp>>> q;
 
-    // Link the child to parent relationship.
-    if (i > 0) {
-      RETURN_IF_NOT_OK(ops[i]->AddChild(ops[i - 1]));
+  if (ds != nullptr) {
+    // Convert the current root node.
+    auto root_op = ds->Build();
+    RETURN_UNEXPECTED_IF_NULL(root_op);
+
+    RETURN_IF_NOT_OK(tree_->AssociateNode(root_op));
+
+    q.push(std::make_pair(ds, root_op));
+
+    // Traverse down to the children and convert them.
+    while (!q.empty()) {
+      auto node_pair = q.front();
+      q.pop();
+      for (auto child : node_pair.first->children) {
+        auto child_op = child->Build();
+        RETURN_UNEXPECTED_IF_NULL(child_op);
+        RETURN_IF_NOT_OK(tree_->AssociateNode(child_op));
+
+        RETURN_IF_NOT_OK(node_pair.second->AddChild(child_op));
+
+        q.push(std::make_pair(child, child_op));
+      }
     }
 
-    // This is the root node.
-    if (i == ops.size() - 1) {
-      RETURN_IF_NOT_OK(tree_->AssignRoot(ops[i]));
-    }
+    RETURN_IF_NOT_OK(tree_->AssignRoot(root_op));
   }
 
   // Launch the execution tree.
@@ -68,13 +83,10 @@ Status Iterator::BuildAndLaunchTree(std::vector<std::shared_ptr<DatasetOp>> ops)
   RETURN_IF_NOT_OK(tree_->Launch());
 
   iterator_ = std::make_unique<DatasetIterator>(tree_);
-  if (iterator_ == nullptr) {
-    RETURN_STATUS_UNEXPECTED("Cannot create an Iterator.");
-  }
+  RETURN_UNEXPECTED_IF_NULL(iterator_);
 
-  return Status::OK();
+  return rc;
 }
-
 
 }  // namespace dataset
 }  // namespace mindspore

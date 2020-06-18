@@ -46,7 +46,6 @@ SET(DE_UT_SRCS
   random_vertical_flip_op_test.cc
   random_horizontal_flip_op_test.cc
   pad_op_test.cc
-  #FIXME
   album_op_test.cc
 )
 

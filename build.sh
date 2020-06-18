@@ -514,7 +514,7 @@ build_minddata_lite()
       echo "buiding json..."
       cd "${BASEPATH}/third_party/json"
       mkdir -p build && cd build && cmake ${CMAKE_ANDROID_ARGS} .. && make -j$THREAD_NUM
-      
+
       echo "buiding opencv..."
       cd "${BASEPATH}/third_party/opencv"
       mkdir -p build && cd build && cmake ${CMAKE_ANDROID_ARGS} -DBUILD_ANDROID_PROJECTS=OFF -DBUILD_ZLIB=ON .. && make -j$THREAD_NUM
@@ -535,7 +535,7 @@ build_minddata_lite()
     # copy securec include files
     mkdir -p "${MD_LITE_BUILD_PATH}/output/include/securec/include"
     cp "${BASEPATH}"/third_party/securec/include/* "${MD_LITE_BUILD_PATH}"/output/include/securec/include
-    
+
     if [[ "$MINDDATA_LITE_PLATFORM" == "arm64" ]]; then
       # copy libsc++ shared libaray
       cp ${ANDROID_NDK}/sources/cxx-stl/llvm-libc++/libs/arm64-v8a/libc++_shared.so "${MD_LITE_BUILD_PATH}"/output/lib
