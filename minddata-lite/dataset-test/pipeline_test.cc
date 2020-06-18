@@ -515,36 +515,36 @@ TEST_F(MindDataTestPipeline, TestPad) {
   std::string schema_file = datasets_root_path_ + "/test_gen/datasetSchema.json";
   std::vector<std::string> column_names = {"image", "label", "id"};
   std::shared_ptr<Dataset> ds = Dataset::AlbumDataset(folder_path, schema_file, column_names, true);
-  if (ds == nullptr) { EXPECT_TRUE(false); }
+  EXPECT_TRUE(ds != nullptr);
 
   // Create a Repeat operation on ds
   int32_t repeat_num = 2;
   ds = ds->Repeat(repeat_num);
-  if (ds == nullptr) { EXPECT_TRUE(false); }
+  EXPECT_TRUE(ds != nullptr);
 
   // Create objects for the tensor ops
   std::shared_ptr<TensorOp> pad_op1 = vision::Pad({1, 2, 3, 4}, {0}, BorderType::kConstant);
-  if (pad_op1 == nullptr) { EXPECT_TRUE(false); }
+  EXPECT_TRUE(pad_op1 != nullptr);
 
   std::shared_ptr<TensorOp> pad_op2 = vision::Pad({1}, {1, 1, 1}, BorderType::kEdge);
-  if (pad_op2 == nullptr) { EXPECT_TRUE(false); }
+  EXPECT_TRUE(pad_op2 != nullptr);
 
   std::shared_ptr<TensorOp> pad_op3 = vision::Pad({1, 4}, {0}, BorderType::kSymmetric);
-  if (pad_op3 == nullptr) { EXPECT_TRUE(false); }
+  EXPECT_TRUE(pad_op3 != nullptr);
 
   // Create a Map operation on ds
   ds = ds->Map({pad_op1, pad_op2, pad_op3});
-  if (ds == nullptr) { EXPECT_TRUE(false); }
+  EXPECT_TRUE(ds != nullptr);
 
   // Create a Batch operation on ds
   int32_t batch_size = 1;
   ds = ds->Batch(batch_size);
-  if (ds == nullptr) { EXPECT_TRUE(false); }
+  EXPECT_TRUE(ds != nullptr);
 
   // Create an iterator over the result of the above dataset
   // This will trigger the creation of the Execution Tree and launch it.
   std::shared_ptr<Iterator> iter = ds->CreateIterator();
-  if (iter == nullptr) { EXPECT_TRUE(false); }
+  EXPECT_TRUE(iter != nullptr);
 
   // Iterate the dataset and get the each row
   std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
