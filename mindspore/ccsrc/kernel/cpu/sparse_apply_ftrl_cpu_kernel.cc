@@ -58,7 +58,7 @@ void SparseApplyFtrlCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   }
   indices_size_ = indices_shape[0];
   if (grad_shape[0] != indices_size_) {
-    MS_LOG(ERROR) << "The first dimension of grad shape must be equal to indices";
+    MS_LOG(EXCEPTION) << "The first dimension of grad shape must be equal to indices";
   }
   lr_ = AnfAlgo::GetNodeAttr<float>(kernel_node, "lr");
   if (lr_ <= 0) {

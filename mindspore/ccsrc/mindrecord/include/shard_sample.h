@@ -48,10 +48,10 @@ class ShardSample : public ShardOperator {
   int numerator_;
   int denominator_;
   int partition_id_;
+  int no_of_samples_;
   std::shared_ptr<ShardShuffle> shuffle_op_;
 
  private:
-  int no_of_samples_;
   std::vector<int64_t> indices_;
   SamplerType sampler_type_;
 };

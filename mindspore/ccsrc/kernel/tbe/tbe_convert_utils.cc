@@ -63,21 +63,13 @@ const std::unordered_map<std::string, size_t> type_nbyte_maps = {
 
 const std::unordered_map<std::string, FusionType> fusion_type_maps = {
   {"CONVLUTION", FusionType::CONVLUTION}, {"ELEMWISE", FusionType::ELEMWISE}, {"COMMREDUCE", FusionType::COMMREDUCE},
-  {"SEGMENT", FusionType::SEGMENT},       {"OPAQUE", FusionType::OPAQUE},
+  {"SEGMENT", FusionType::SEGMENT},       {"DYNAMIC", FusionType::DYNAMIC},   {"OPAQUE", FusionType::OPAQUE},
 };
 
 TypeId DtypeToTypeId(const std::string &dtypes) {
   auto iter = type_str_id_maps.find(dtypes);
   if (iter == type_str_id_maps.end()) {
     MS_LOG(EXCEPTION) << "Illegal input device dtype: " << dtypes;
-  }
-  return iter->second;
-}
-
-std::string DtypeToString(const std::string &dtypes) {
-  auto iter = type_str_maps.find(dtypes);
-  if (iter == type_str_maps.end()) {
-    MS_LOG(EXCEPTION) << "Illegal input dtype: " << dtypes;
   }
   return iter->second;
 }
@@ -101,7 +93,7 @@ size_t GetDtypeNbyte(const std::string &dtypes) {
 FusionType GetFusionType(const std::string &pattern) {
   auto iter = fusion_type_maps.find(pattern);
   if (iter == fusion_type_maps.end()) {
-    MS_LOG(DEBUG) << "Illegal fusion pattern: " << pattern;
+    MS_LOG(INFO) << "Illegal fusion pattern: " << pattern;
     return UNKNOWN_FUSION_TYPE;
   }
   return iter->second;
@@ -115,7 +107,7 @@ std::string GetProcessor(const AnfNodePtr &anf_node) {
       device = kProcessorAiCore;
       break;
     default:
-      MS_LOG(DEBUG) << "Unknown processor type." << anf_node->fullname_with_scope();
+      MS_LOG(INFO) << "Unknown processor type." << anf_node->fullname_with_scope();
       break;
   }
   return device;

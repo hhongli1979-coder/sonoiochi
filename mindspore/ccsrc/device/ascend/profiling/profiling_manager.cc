@@ -28,6 +28,7 @@
 #include "utils/context/ms_context.h"
 #include "common/utils.h"
 #include "utils/convert_utils.h"
+#include "runtime/base.h"
 
 using std::vector;
 using Json = nlohmann::json;
@@ -159,6 +160,12 @@ bool ProfilingManager::StartupProfiling(uint32_t device_id) {
 
   MS_LOG(INFO) << "profiling config " << cfg;
 
+  auto ret = rtProfilerStart();
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(INFO) << "Call rtProfilerStart failed, ret:" << ret;
+    return false;
+  }
+
   // call profiling startup API
   ProfMgrCfg prof_cfg = {cfg};
   prof_handle_ = ProfMgrStartUp(&prof_cfg);
@@ -169,7 +176,7 @@ bool ProfilingManager::StartupProfiling(uint32_t device_id) {
   return true;
 }
 
-bool ProfilingManager::StopProfiling() const {
+bool ProfilingManager::StopProfiling() {
   MS_LOG(INFO) << "StopProfiling";
   if (!IsProfiling()) {
     MS_LOG(INFO) << "No need profiling. please export PROFILING_MODE and in train mode.";
@@ -180,12 +187,20 @@ bool ProfilingManager::StopProfiling() const {
     MS_LOG(INFO) << "report data end, ret = " << reporter->Flush();
   }
 
+  auto rt_ret = rtProfilerStop();
+  if (rt_ret != RT_ERROR_NONE) {
+    MS_LOG(ERROR) << "Call rtProfilerStop failed";
+    return false;
+  }
+
   if (prof_handle_ != nullptr) {
     int result = ProfMgrStop(prof_handle_);
     if (result != 0) {
       MS_LOG(ERROR) << "ProfMgr stop return fail:" << result << ".";
+      prof_handle_ = nullptr;
       return false;
     }
+    prof_handle_ = nullptr;
   }
 
   return true;

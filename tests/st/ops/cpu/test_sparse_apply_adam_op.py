@@ -21,6 +21,13 @@ from mindspore.common.parameter import Parameter
 from mindspore.ops import operations as P
 import mindspore.common.dtype as mstype
 
+beta1_power = 0.9
+beta2_power = 0.999
+lr = 0.001
+beta1 = 0.9
+beta2 = 0.999
+epsilon = 1e-8
+
 
 class Net(nn.Cell):
     def __init__(self):
@@ -30,7 +37,7 @@ class Net(nn.Cell):
         self.m = Parameter(Tensor(np.ones([3, 3, 3]).astype(np.float32)), name="m")
         self.v = Parameter(Tensor(np.ones([3, 3, 3]).astype(np.float32)), name="v")
 
-    def construct(self, beta1_power, beta2_power, lr, beta1, beta2, epsilon, grad, indices):
+    def construct(self, grad, indices):
         out = self.sparse_apply_adam(self.var, self.m, self.v, beta1_power, beta2_power, lr, beta1, beta2, epsilon,
                                      grad, indices)
         return out
@@ -42,5 +49,5 @@ def test_net():
 
     context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
     sparse_apply_adam = Net()
-    output = sparse_apply_adam(0.9, 0.999, 0.001, 0.9, 0.999, 1e-8, gradient, indices)
+    output = sparse_apply_adam(gradient, indices)
     print(output[0].asnumpy())

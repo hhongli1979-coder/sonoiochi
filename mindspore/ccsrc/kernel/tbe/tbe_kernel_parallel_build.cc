@@ -205,6 +205,20 @@ void ParallelBuildManager::PreTaskFinishProcess(int32_t task_id, const std::stri
   if (task_iter == pre_task_map_.end()) {
     MS_EXCEPTION(ArgumentError) << "can find pre task_id:" << task_id;
   }
+  auto node = task_iter->second;
+  auto builder =
+    std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>(AnfAlgo::GetSelectKernelBuildInfo(node));
+  std::string start_flag = "fusion_pattern_start";
+  std::string end_flag = "fusion_pattern_end";
+  int start = pre_build_result.find(start_flag);
+  int end = pre_build_result.find(end_flag);
+  if (start != -1 && end != -1) {
+    std::string result = pre_build_result.substr(start + start_flag.size(), end - start - start_flag.size());
+    transform(result.begin(), result.end(), result.begin(), ::toupper);
+    FusionType fusion_type = tbe::GetFusionType(result);
+    builder->SetFusionType(fusion_type);
+    AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), node.get());
+  }
   (void)pre_task_map_.erase(task_iter);
 }
 
@@ -220,7 +234,7 @@ std::pair<int32_t, KernelModPtr> ParallelBuildManager::TaskFinishProcess(int32_t
     if (set_kernel_mod) {
       MS_EXCEPTION(ArgumentError) << "build kernel name:" << task_iter->second.json_name << " failed.";
     } else {
-      MS_LOG(DEBUG) << "fusion build kernel name:" << task_iter->second.json_name << "failed.";
+      MS_LOG(INFO) << "fusion build kernel name:" << task_iter->second.json_name << "failed.";
       auto ret = std::make_pair(task_iter->second.scope_id, nullptr);
       (void)task_map_.erase(task_iter);
       return ret;
@@ -255,7 +269,7 @@ bool ParallelBuildManager::GenSameOpKernelMod() const {
     bool ret = SearchInCache(task_info.json_name, task_info.processor, task_info.input_size_list,
                              task_info.output_size_list, task_info.node);
     if (!ret) {
-      MS_LOG(DEBUG) << "can't find " << task_info.json_name << " in cache.";
+      MS_LOG(INFO) << "can't find " << task_info.json_name << " in cache.";
       return false;
     }
   }
