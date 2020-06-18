@@ -55,11 +55,9 @@ int main()
     shared_ptr<Iterator> iter = ds->CreateIterator();
 
     // Iterate the dataset and get the each row
-    unordered_map<string, shared_ptr<Tensor>> row;
-    iter->GetNextRow(&row);
-
+    
     uint64_t i = 0;
-    while (row.size() != 0) {
+    for (auto &row: *iter) {
         i++;
         auto image = row["image"];
         string tensor_name = datasets_root_path_ + "/validation/test_gen/tensor_" + to_string(i) + ".ts";
@@ -72,7 +70,6 @@ int main()
         int64_t id;
         row["id"]->GetSignedIntAt(&id, vector<dsize_t>(0));
         cout << "Tensor_" << i << "(id=" << id << ") passed validation" << endl;
-        iter->GetNextRow(&row);
     }
 
     // Manually terminate the pipeline

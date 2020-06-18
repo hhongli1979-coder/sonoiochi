@@ -45,16 +45,6 @@ const std::shared_ptr<Tensor> GetRawTensor(std::string filename) {
     return input;
 }
 
-void SaveRawTensor(const std::shared_ptr<Tensor> &tensor, std::string filename) {
-    try {
-        std::ofstream tmp(filename, std::ios::binary | std::ios::out);
-        tmp.write(reinterpret_cast<const char*>(tensor->GetBuffer()), tensor->SizeInBytes());
-        tmp.close();
-    } catch (...) {
-        MS_LOG(ERROR) << "Error in GetImageTensor.";
-    }
-}
-
 void SaveImageTensor(const std::shared_ptr<Tensor> &tensor, std::string filename) {
     if (tensor->Rank() != 3) {
         MS_LOG(ERROR) << "Tensor is not recognized as image";
@@ -64,6 +54,16 @@ void SaveImageTensor(const std::shared_ptr<Tensor> &tensor, std::string filename
     SwapRedAndBlue(tensor, &output);
     cv::Mat output_image_CV = CVTensor::AsCVTensor(std::move(output))->mat();
     cv::imwrite(filename, output_image_CV);
+}
+
+void SaveRawTensor(const std::shared_ptr<Tensor> &tensor, std::string filename) {
+    try {
+        std::ofstream tmp(filename, std::ios::binary | std::ios::out);
+        tmp.write(reinterpret_cast<const char*>(tensor->GetBuffer()), tensor->SizeInBytes());
+        tmp.close();
+    } catch (...) {
+        MS_LOG(ERROR) << "Error in GetImageTensor.";
+    }
 }
 
 bool CompareTensor(const std::shared_ptr<Tensor> &tensor1, const std::shared_ptr<Tensor> &tensor2) {

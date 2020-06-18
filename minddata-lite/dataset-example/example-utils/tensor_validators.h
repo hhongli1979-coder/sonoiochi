@@ -29,7 +29,7 @@ void SaveImageTensor(const std::shared_ptr<Tensor> &tensor, std::string filename
 void SaveRawTensor(const std::shared_ptr<Tensor> &tensor, std::string filename);
 
 // compare the raw data in two tensors.
-// If one wants to compare if two tensor is exact the same (i.e. have same shape, type), then use operator ==.
+// If one wants to compare if two tensors are exact the same (i.e. have same shape, type), then use operator ==.
 bool CompareTensor(const std::shared_ptr<Tensor> &tensor1, const std::shared_ptr<Tensor> &tensor2);
 
 #endif  // EXAMPLES_DATASET_TENSOR_VALIDATOR_H_
