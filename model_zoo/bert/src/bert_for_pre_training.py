@@ -36,8 +36,8 @@ clip_grad = C.MultitypeFuncGraph("clip_grad")
 
 
 # pylint: disable=consider-using-in
-@clip_grad.register("Number", "Number", "Tensor")
-def _clip_grad(clip_type, clip_value, grad):
+@clip_grad.register("Number", "Number", "Tensor", "Bool")
+def _clip_grad(clip_type, clip_value, grad, optim_filter):
     """
     Clip gradients.
 
@@ -45,11 +45,12 @@ def _clip_grad(clip_type, clip_value, grad):
         clip_type (int): The way to clip, 0 for 'value', 1 for 'norm'.
         clip_value (float): Specifies how much to clip.
         grad (tuple[Tensor]): Gradients.
+        optim_filter (bool): Applies clip or not.
 
     Outputs:
         tuple[Tensor], clipped gradients.
     """
-    if clip_type != 0 and clip_type != 1:
+    if (clip_type != 0 and clip_type != 1) or not optim_filter:
         return grad
     dt = F.dtype(grad)
     if clip_type == 0:
@@ -285,6 +286,7 @@ class BertTrainOneStepCell(nn.Cell):
 
         self.cast = P.Cast()
         self.hyper_map = C.HyperMap()
+        self.optim_filter = optimizer.optim_filter
 
     def set_sens(self, value):
         self.sens = value
@@ -316,7 +318,7 @@ class BertTrainOneStepCell(nn.Cell):
                                                  masked_lm_weights,
                                                  self.cast(F.tuple_to_array((self.sens,)),
                                                            mstype.float32))
-        grads = self.hyper_map(F.partial(clip_grad, GRADIENT_CLIP_TYPE, GRADIENT_CLIP_VALUE), grads)
+        grads = self.hyper_map(F.partial(clip_grad, GRADIENT_CLIP_TYPE, GRADIENT_CLIP_VALUE), grads, self.optim_filter)
         if self.reducer_flag:
             # apply grad reducer on grads
             grads = self.grad_reducer(grads)
@@ -380,6 +382,7 @@ class BertTrainOneStepWithLossScaleCell(nn.Cell):
             self.loss_scale = Parameter(Tensor(scale_update_cell.get_loss_scale(), dtype=mstype.float32),
                                         name="loss_scale")
         self.add_flags(has_effect=True)
+        self.optim_filter = optimizer.optim_filter
 
     def construct(self,
                   input_ids,
@@ -418,7 +421,7 @@ class BertTrainOneStepWithLossScaleCell(nn.Cell):
         # apply grad reducer on grads
         grads = self.grad_reducer(grads)
         grads = self.hyper_map(F.partial(grad_scale, scaling_sens * self.degree), grads)
-        grads = self.hyper_map(F.partial(clip_grad, GRADIENT_CLIP_TYPE, GRADIENT_CLIP_VALUE), grads)
+        grads = self.hyper_map(F.partial(clip_grad, GRADIENT_CLIP_TYPE, GRADIENT_CLIP_VALUE), grads, self.optim_filter)
         self.get_status(init)
         flag_sum = self.reduce_sum(init, (0,))
         if self.is_distributed:

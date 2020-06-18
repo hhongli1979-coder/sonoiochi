@@ -24,12 +24,12 @@ from .optimizer import Optimizer
 momentum_opt = C.MultitypeFuncGraph("momentum_opt")
 
 
-@momentum_opt.register("Function", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor")
-def _tensor_run_opt_ext(opt, momentum, learning_rate, gradient, weight, moment):
+@momentum_opt.register("Function", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Bool")
+def _tensor_run_opt_ext(opt, momentum, learning_rate, gradient, weight, moment, optim_filter):
     """Apply momentum optimizer to the weight parameter using Tensor."""
-    success = True
-    success = F.depend(success, opt(weight, moment, learning_rate, gradient, momentum))
-    return success
+    if optim_filter:
+        return opt(weight, moment, learning_rate, gradient, momentum)
+    return gradient
 
 
 class Momentum(Optimizer):
@@ -129,7 +129,12 @@ class Momentum(Optimizer):
         gradients = self.scale_grad(gradients)
         lr = self.get_lr()
         if self.is_group_lr:
-            success = self.hyper_map(F.partial(momentum_opt, self.opt, self.momentum), lr, gradients, params, moments)
+            optim_result = self.hyper_map(F.partial(momentum_opt, self.opt, self.momentum),
+                                          lr, gradients, params, moments, self.optim_filter)
         else:
-            success = self.hyper_map(F.partial(momentum_opt, self.opt, self.momentum, lr), gradients, params, moments)
-        return success
+            optim_result = self.hyper_map(F.partial(momentum_opt, self.opt, self.momentum, lr),
+                                          gradients, params, moments, self.optim_filter)
+        if self.use_parallel:
+            optim_result = self.broadcast_params(optim_result)
+
+        return optim_result

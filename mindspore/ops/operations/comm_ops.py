@@ -88,7 +88,7 @@ class AllReduce(PrimitiveWithInfer):
     """
 
     @prim_attr_register
-    def __init__(self, op=ReduceOp.SUM, group=GlobalComm.WORLD_COMM_GROUP):
+    def __init__(self, op=ReduceOp.SUM, group=GlobalComm.WORLD_COMM_GROUP, fusion=0):
         if not isinstance(op, type(ReduceOp.SUM)):
             raise TypeError("The operation of AllReduce should be str.")
         if op == ReduceOp.PROD:
@@ -97,7 +97,7 @@ class AllReduce(PrimitiveWithInfer):
             raise TypeError("The group of AllReduce should be str.")
         self.op = op
         self.add_prim_attr('group', _get_group(group))
-        self.add_prim_attr('fusion', 0)
+        self.add_prim_attr('fusion', fusion)
 
     def vm_impl(self, x):
         """Implement by vm mode."""
