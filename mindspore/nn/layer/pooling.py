@@ -21,6 +21,7 @@ from ... import context
 from ..cell import Cell
 from ..._checkparam import Rel
 
+__all__ = ['AvgPool2d', 'MaxPool2d', 'AvgPool1d']
 
 class _PoolNd(Cell):
     """N-D  AvgPool"""
@@ -112,7 +113,7 @@ class MaxPool2d(_PoolNd):
            [0. 0. 4. 0.]
            [1. 8. 7. 0.]]]]
         >>> output = pool(x)
-        >>> output.shape()
+        >>> output.shape
         (1, 2, 2, 2)
         >>> output
         [[[[7. 8.]
@@ -183,7 +184,7 @@ class AvgPool2d(_PoolNd):
         Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
 
     Examples:
-        >>> pool = nn.AvgPool2d(kernel_size=3, strides=1)
+        >>> pool = nn.AvgPool2d(kernel_size=3, stride=1)
         >>> x = Tensor(np.random.randint(0, 10, [1, 2, 4, 4]), mindspore.float32)
         [[[[5. 5. 9. 9.]
             [8. 4. 3. 0.]
@@ -194,7 +195,7 @@ class AvgPool2d(_PoolNd):
             [0. 8. 9. 7.]
             [2. 1. 4. 9.]]]]
         >>> output = pool(x)
-        >>> output.shape()
+        >>> output.shape
         (1, 2, 2, 2)
         >>> output
         [[[[4.888889  4.4444447]
@@ -259,7 +260,7 @@ class AvgPool1d(_PoolNd):
         >>> pool = nn.AvgPool1d(kernel_size=6, strides=1)
         >>> x = Tensor(np.random.randint(0, 10, [1, 3, 6]), mindspore.float32)
         >>> output = pool(x)
-        >>> output.shape()
+        >>> output.shape
         (1, 3, 1)
     """
 

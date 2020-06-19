@@ -65,11 +65,18 @@ const int kUnsignedInt4 = 4;
 
 enum LabelCategory { kSchemaLabel, kStatisticsLabel, kIndexLabel };
 
+const char kVersion[] = "3.0";
+const std::vector<std::string> kSupportedVersion = {"2.0", kVersion};
+
 enum ShardType {
   kNLP = 0,
   kCV = 1,
 };
 
+enum TaskType {
+  kCommonTask = 0,
+  kPaddedTask = 1,
+};
 enum SamplerType { kCustomTopNSampler, kCustomTopPercentSampler, kSubsetRandomSampler, kPKSampler };
 
 enum ShuffleType { kShuffleCategory, kShuffleSample };

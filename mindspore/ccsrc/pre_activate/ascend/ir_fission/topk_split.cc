@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "pre_activate/ascend/ir_fission/topk_split.h"
+#include <string>
 #include <vector>
 #include <memory>
 #include <unordered_set>
@@ -34,7 +35,7 @@ tensor::TensorPtr CreateTensor(const AnfNodePtr &node) {
   // 1 create tensor
   auto shape = AnfAlgo::GetPrevNodeOutputInferShape(node, 0);
   auto last_dim = shape[shape.size() - 1];
-  std::vector<int> indices_shape = {SizeToInt(last_dim)};
+  std::vector<int> indices_shape = {SizeToInt(last_dim * 2)};
   TensorTypePtr tensor_type = std::make_shared<TensorType>(kFloat16);
   MS_EXCEPTION_IF_NULL(tensor_type);
   tensor::DeviceInfo device_info{kOpFormat_DEFAULT, tensor_type};
@@ -49,7 +50,11 @@ tensor::TensorPtr CreateTensor(const AnfNodePtr &node) {
   for (size_t i = 0; i < last_dim; ++i) {
     half_data.emplace_back(Eigen::half(static_cast<float>(i)));
   }
-  auto elem_num = last_dim * kFloat16Len;
+  for (size_t i = 0; i < last_dim; ++i) {
+    auto gap = static_cast<int>(i) - static_cast<int>(Eigen::half(static_cast<float>(i)));
+    half_data.emplace_back(Eigen::half(static_cast<float>(gap)));
+  }
+  auto elem_num = last_dim * kFloat16Len * 2;
   auto ret_code = memcpy_s(data_ptr, static_cast<size_t>(indices_tensor->data().nbytes()), half_data.data(), elem_num);
   if (ret_code != 0) {
     MS_LOG(ERROR) << "Failed to copy data into Tensor.";
@@ -77,11 +82,38 @@ ValueNodePtr CreateValueNode(const AnfNodePtr &node) {
 
 kernel::KernelBuildInfoPtr CreateKernelBuildInfo() {
   kernel::KernelBuildInfo::KernelBuildInfoBuilder builder;
+  builder.SetKernelType(TBE_KERNEL);
+  builder.SetFusionType(kernel::OPAQUE);
+  builder.SetProcessor(kernel::AICORE);
   builder.SetInputsFormat({kOpFormat_DEFAULT, kOpFormat_DEFAULT});
   builder.SetOutputsFormat({kOpFormat_DEFAULT, kOpFormat_DEFAULT});
   builder.SetInputsDeviceType({kNumberTypeFloat16, kNumberTypeFloat16});
   builder.SetOutputsDeviceType({kNumberTypeFloat16, kNumberTypeInt32});
   return builder.Build();
+}
+
+bool CheckInputNamesSize(const CNodePtr &cnode) {
+  auto input_names_vec = AnfAlgo::GetNodeAttr<std::vector<std::string>>(cnode, kAttrInputNames);
+  if (input_names_vec.size() < kTopkIndexK + 1) {
+    MS_LOG(INFO) << "The input k of topk has been converted to attr";
+    return false;
+  }
+  return true;
+}
+
+bool CheckOutputShape(const AnfNodePtr &node) {
+  auto shape = AnfAlgo::GetPrevNodeOutputInferShape(node, 0);
+  if (shape.empty()) {
+    MS_LOG(INFO) << "The output shape of topk to split must not be empty";
+    return false;
+  }
+  auto last_dim = shape[shape.size() - 1];
+  const size_t kMaxFloat16 = 65500;
+  if (last_dim > kMaxFloat16) {
+    MS_LOG(INFO) << "The last dim is more than " << kMaxFloat16 << ", switch to aicpu ops.";
+    return false;
+  }
+  return true;
 }
 }  // namespace
 
@@ -99,6 +131,12 @@ const AnfNodePtr TopKSplit::Process(const FuncGraphPtr &func_graph, const AnfNod
   // set value node as topk's input
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
+  if (!CheckInputNamesSize(cnode)) {
+    return nullptr;
+  }
+  if (!CheckOutputShape(cnode)) {
+    return nullptr;
+  }
   // Copy a new node to check supported.
   std::vector<AnfNodePtr> new_inputs{NewValueNode(std::make_shared<Primitive>(kTopKOpName))};
   new_inputs.insert(new_inputs.end(), cnode->inputs().begin() + 1, cnode->inputs().end());
@@ -128,11 +166,13 @@ const AnfNodePtr TopKSplit::Process(const FuncGraphPtr &func_graph, const AnfNod
   auto indices_const = CreateValueNode(new_cnode);
   new_cnode->add_input(indices_const);
   MS_EXCEPTION_IF_NULL(supported_checker_);
-  if (!supported_checker_->CheckSupported(new_cnode, CreateKernelBuildInfo())) {
+  if (!supported_checker_->CheckAICoreSupported(new_cnode, CreateKernelBuildInfo())) {
+    MS_LOG(INFO) << "split topk failed, check to aicpu.";
     return nullptr;
   }
 
   if (kernel_graph != nullptr) {
+    MS_LOG(INFO) << "split topk success. use tbe aicore.";
     kernel_graph->AddValueNodeToGraph(indices_const);
   }
 

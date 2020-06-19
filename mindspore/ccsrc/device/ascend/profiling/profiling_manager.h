@@ -20,6 +20,7 @@
 #include <cstring>
 #include <string>
 #include <memory>
+#include "utils/context/ms_context.h"
 using std::map;
 using std::string;
 
@@ -38,11 +39,12 @@ class ProfilingManager {
   uint64_t GetJobId() const;
   bool ReportProfilingData(const map<uint32_t, string> &op_taskId_map) const;
   bool StartupProfiling(uint32_t device_id);
-  bool StopProfiling() const;
+  bool StopProfiling();
 
   inline bool IsProfiling() const {
-    const char *is_profiling = std::getenv("PROFILING_MODE");
-    return (is_profiling != nullptr && (strcmp("true", is_profiling) == 0));
+    auto context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context);
+    return context->enable_profiling();
   }
 
  protected:

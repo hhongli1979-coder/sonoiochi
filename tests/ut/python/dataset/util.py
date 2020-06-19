@@ -13,20 +13,27 @@
 # limitations under the License.
 # ==============================================================================
 
+import hashlib
 import json
 import os
-import hashlib
-import numpy as np
 import matplotlib.pyplot as plt
-#import jsbeautifier
+import numpy as np
+# import jsbeautifier
+import mindspore.dataset as ds
 from mindspore import log as logger
 
+# These are the column names defined in the testTFTestAllTypes dataset
 COLUMNS = ["col_1d", "col_2d", "col_3d", "col_binary", "col_float",
            "col_sint16", "col_sint32", "col_sint64"]
+# These are list of plot title in different visualize modes
+PLOT_TITLE_DICT = {
+    1: ["Original image", "Transformed image"],
+    2: ["c_transform image", "py_transform image"]
+}
 SAVE_JSON = False
 
 
-def save_golden(cur_dir, golden_ref_dir, result_dict):
+def _save_golden(cur_dir, golden_ref_dir, result_dict):
     """
     Save the dictionary values as the golden result in .npz file
     """
@@ -35,7 +42,7 @@ def save_golden(cur_dir, golden_ref_dir, result_dict):
     np.savez(golden_ref_dir, np.array(list(result_dict.values())))
 
 
-def save_golden_dict(cur_dir, golden_ref_dir, result_dict):
+def _save_golden_dict(cur_dir, golden_ref_dir, result_dict):
     """
     Save the dictionary (both keys and values) as the golden result in .npz file
     """
@@ -44,7 +51,7 @@ def save_golden_dict(cur_dir, golden_ref_dir, result_dict):
     np.savez(golden_ref_dir, np.array(list(result_dict.items())))
 
 
-def compare_to_golden(golden_ref_dir, result_dict):
+def _compare_to_golden(golden_ref_dir, result_dict):
     """
     Compare as numpy arrays the test result to the golden result
     """
@@ -53,16 +60,15 @@ def compare_to_golden(golden_ref_dir, result_dict):
     assert np.array_equal(test_array, golden_array)
 
 
-def compare_to_golden_dict(golden_ref_dir, result_dict):
+def _compare_to_golden_dict(golden_ref_dir, result_dict):
     """
     Compare as dictionaries the test result to the golden result
     """
     golden_array = np.load(golden_ref_dir, allow_pickle=True)['arr_0']
     np.testing.assert_equal(result_dict, dict(golden_array))
-    # assert result_dict == dict(golden_array)
 
 
-def save_json(filename, parameters, result_dict):
+def _save_json(filename, parameters, result_dict):
     """
     Save the result dictionary in json file
     """
@@ -78,6 +84,7 @@ def save_and_check(data, parameters, filename, generate_golden=False):
     """
     Save the dataset dictionary and compare (as numpy array) with golden file.
     Use create_dict_iterator to access the dataset.
+    Note: save_and_check() is deprecated; use save_and_check_dict().
     """
     num_iter = 0
     result_dict = {}
@@ -97,13 +104,13 @@ def save_and_check(data, parameters, filename, generate_golden=False):
     golden_ref_dir = os.path.join(cur_dir, "../../data/dataset", 'golden', filename)
     if generate_golden:
         # Save as the golden result
-        save_golden(cur_dir, golden_ref_dir, result_dict)
+        _save_golden(cur_dir, golden_ref_dir, result_dict)
 
-    compare_to_golden(golden_ref_dir, result_dict)
+    _compare_to_golden(golden_ref_dir, result_dict)
 
     if SAVE_JSON:
         # Save result to a json file for inspection
-        save_json(filename, parameters, result_dict)
+        _save_json(filename, parameters, result_dict)
 
 
 def save_and_check_dict(data, filename, generate_golden=False):
@@ -127,14 +134,14 @@ def save_and_check_dict(data, filename, generate_golden=False):
     golden_ref_dir = os.path.join(cur_dir, "../../data/dataset", 'golden', filename)
     if generate_golden:
         # Save as the golden result
-        save_golden_dict(cur_dir, golden_ref_dir, result_dict)
+        _save_golden_dict(cur_dir, golden_ref_dir, result_dict)
 
-    compare_to_golden_dict(golden_ref_dir, result_dict)
+    _compare_to_golden_dict(golden_ref_dir, result_dict)
 
     if SAVE_JSON:
         # Save result to a json file for inspection
         parameters = {"params": {}}
-        save_json(filename, parameters, result_dict)
+        _save_json(filename, parameters, result_dict)
 
 
 def save_and_check_md5(data, filename, generate_golden=False):
@@ -159,22 +166,21 @@ def save_and_check_md5(data, filename, generate_golden=False):
     golden_ref_dir = os.path.join(cur_dir, "../../data/dataset", 'golden', filename)
     if generate_golden:
         # Save as the golden result
-        save_golden_dict(cur_dir, golden_ref_dir, result_dict)
+        _save_golden_dict(cur_dir, golden_ref_dir, result_dict)
 
-    compare_to_golden_dict(golden_ref_dir, result_dict)
+    _compare_to_golden_dict(golden_ref_dir, result_dict)
 
 
-def ordered_save_and_check(data, parameters, filename, generate_golden=False):
+def save_and_check_tuple(data, parameters, filename, generate_golden=False):
     """
     Save the dataset dictionary and compare (as numpy array) with golden file.
     Use create_tuple_iterator to access the dataset.
     """
     num_iter = 0
-
     result_dict = {}
 
     for item in data.create_tuple_iterator():  # each data is a dictionary
-        for data_key in range(0, len(item)):
+        for data_key, _ in enumerate(item):
             if data_key not in result_dict:
                 result_dict[data_key] = []
             result_dict[data_key].append(item[data_key].tolist())
@@ -186,13 +192,13 @@ def ordered_save_and_check(data, parameters, filename, generate_golden=False):
     golden_ref_dir = os.path.join(cur_dir, "../../data/dataset", 'golden', filename)
     if generate_golden:
         # Save as the golden result
-        save_golden(cur_dir, golden_ref_dir, result_dict)
+        _save_golden(cur_dir, golden_ref_dir, result_dict)
 
-    compare_to_golden(golden_ref_dir, result_dict)
+    _compare_to_golden(golden_ref_dir, result_dict)
 
     if SAVE_JSON:
         # Save result to a json file for inspection
-        save_json(filename, parameters, result_dict)
+        _save_json(filename, parameters, result_dict)
 
 
 def diff_mse(in1, in2):
@@ -205,18 +211,76 @@ def diff_me(in1, in2):
     return mse / 255 * 100
 
 
-def visualize(image_original, image_transformed):
+def visualize_list(image_list_1, image_list_2, visualize_mode=1):
     """
-    visualizes the image using DE op and Numpy op
+    visualizes a list of images using DE op
     """
-    num = len(image_transformed)
+    plot_title = PLOT_TITLE_DICT[visualize_mode]
+    num = len(image_list_1)
     for i in range(num):
         plt.subplot(2, num, i + 1)
-        plt.imshow(image_original[i])
-        plt.title("Original image")
+        plt.imshow(image_list_1[i])
+        plt.title(plot_title[0])
 
         plt.subplot(2, num, i + num + 1)
-        plt.imshow(image_transformed[i])
-        plt.title("Transformed image")
+        plt.imshow(image_list_2[i])
+        plt.title(plot_title[1])
 
     plt.show()
+
+
+def visualize_image(image_original, image_de, mse=None, image_lib=None):
+    """
+    visualizes one example image with optional input: mse, image using 3rd party op.
+    If three images are passing in, different image is calculated by 2nd and 3rd images.
+    """
+    num = 2
+    if image_lib is not None:
+        num += 1
+    if mse is not None:
+        num += 1
+    plt.subplot(1, num, 1)
+    plt.imshow(image_original)
+    plt.title("Original image")
+
+    plt.subplot(1, num, 2)
+    plt.imshow(image_de)
+    plt.title("DE Op image")
+
+    if image_lib is not None:
+        plt.subplot(1, num, 3)
+        plt.imshow(image_lib)
+        plt.title("Lib Op image")
+        if mse is not None:
+            plt.subplot(1, num, 4)
+            plt.imshow(image_de - image_lib)
+            plt.title("Diff image,\n mse : {}".format(mse))
+    elif mse is not None:
+        plt.subplot(1, num, 3)
+        plt.imshow(image_original - image_de)
+        plt.title("Diff image,\n mse : {}".format(mse))
+
+    plt.show()
+
+
+def config_get_set_seed(seed_new):
+    """
+    Get and return the original configuration seed value.
+    Set the new configuration seed value.
+    """
+    seed_original = ds.config.get_seed()
+    ds.config.set_seed(seed_new)
+    logger.info("seed: original = {}  new = {} ".format(seed_original, seed_new))
+    return seed_original
+
+
+def config_get_set_num_parallel_workers(num_parallel_workers_new):
+    """
+    Get and return the original configuration num_parallel_workers value.
+    Set the new configuration num_parallel_workers value.
+    """
+    num_parallel_workers_original = ds.config.get_num_parallel_workers()
+    ds.config.set_num_parallel_workers(num_parallel_workers_new)
+    logger.info("num_parallel_workers: original = {}  new = {} ".format(num_parallel_workers_original,
+                                                                        num_parallel_workers_new))
+    return num_parallel_workers_original

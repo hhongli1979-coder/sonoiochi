@@ -13,14 +13,14 @@
 # limitations under the License.
 # ============================================================================
 import numpy as np
-from mindspore import Tensor
+
+import mindspore.context as context
 import mindspore.nn as nn
+from mindspore import Tensor
 from mindspore.nn import Dense, SoftmaxCrossEntropyWithLogits
 from mindspore.nn import TrainOneStepCell, WithLossCell
 
-import mindspore.context as context
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", impl_type="tbe")
-context.set_context(enable_task_sink=True)
 
 
 class Adam:
@@ -34,7 +34,7 @@ class Adam:
         self.epsilon = epsilon
 
     def train_mindspore_impl(self):
-        input = Tensor(np.random.randn(self.batch_num, self.input_channels).astype(np.float32))
+        input_ = Tensor(np.random.randn(self.batch_num, self.input_channels).astype(np.float32))
         weight_np = Tensor(np.random.randn(self.output_channels, self.input_channels).astype(np.float32))
         bias = Tensor(np.random.randn(self.output_channels).astype(np.float32))
 
@@ -44,29 +44,29 @@ class Adam:
         label = Tensor(label_np_onehot)
 
         ms_dense = Dense(in_channels=self.input_channels,
-                        out_channels=self.output_channels,
-                        weight_init=weight_np,
-                        bias_init=bias, has_bias=True)
+                         out_channels=self.output_channels,
+                         weight_init=weight_np,
+                         bias_init=bias, has_bias=True)
         criterion = SoftmaxCrossEntropyWithLogits()
         optimizer = nn.Adam(ms_dense.trainable_params(),
-                         learning_rate=1e-3,
-                         beta1=0.9, beta2=0.999, eps=self.epsilon,
-                         use_locking=False,
-                         use_nesterov=False, weight_decay=0.0,
-                         loss_scale=1.0)
+                            learning_rate=1e-3,
+                            beta1=0.9, beta2=0.999, eps=self.epsilon,
+                            use_locking=False,
+                            use_nesterov=False, weight_decay=0.0,
+                            loss_scale=1.0)
 
         net_with_criterion = WithLossCell(ms_dense, criterion)
         train_network = TrainOneStepCell(net_with_criterion, optimizer)
         train_network.set_train()
 
         print('MS Initialized!')
-        for i in range(self.epoch):
-            train_network(input, label)
-        output = ms_dense(input)
+        for _ in range(self.epoch):
+            train_network(input_, label)
+        output = ms_dense(input_)
         print("===============output=================", output)
         return output.asnumpy()
 
 
 def test_adam():
-    fact = Adam(batch_num=8, input_channels=20, output_channels=5, epoch=5, lr=0.1, weight_decay=0.0, epsilon= 1e-8)
+    fact = Adam(batch_num=8, input_channels=20, output_channels=5, epoch=5, lr=0.1, weight_decay=0.0, epsilon=1e-8)
     fact.train_mindspore_impl()

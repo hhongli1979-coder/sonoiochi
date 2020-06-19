@@ -12,15 +12,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License
 
+import numpy as np
+
 import mindspore as ms
 from mindspore import Tensor, Parameter, ParameterTuple, context
 from mindspore import nn
 from mindspore.common.api import _executor
 from mindspore.nn.optim import Adam, FTRL
-from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
-import numpy as np
+from mindspore.ops import operations as P
 
 
 class Net(nn.Cell):
@@ -74,7 +75,7 @@ class TrainStepWrap(nn.Cell):
         for params in self.trainable_params:
             weights_w.append(params)
             weights_d.append(params)
-        
+
         self.weights_w = ParameterTuple(weights_w)
         self.weights_d = ParameterTuple(weights_d)
         self.optimizer_w = FTRL(learning_rate=1e-2, params=self.weights_w,

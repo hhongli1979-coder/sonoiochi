@@ -13,15 +13,16 @@
 # limitations under the License.
 
 import numpy as np
-from mindspore import context
-from mindspore.context import set_auto_parallel_context, reset_auto_parallel_context
-import mindspore.nn as nn
-from mindspore.ops import operations as P
-from mindspore import Tensor, Parameter
-from tests.ut.python.ops.test_math_ops import VirtualLoss
+
 import mindspore as ms
+import mindspore.nn as nn
+from mindspore import Tensor, Parameter
+from mindspore import context
 from mindspore.common.api import _executor
+from mindspore.context import set_auto_parallel_context, reset_auto_parallel_context
 from mindspore.ops import composite as C
+from mindspore.ops import operations as P
+from tests.ut.python.ops.test_math_ops import VirtualLoss
 
 
 # model_parallel test
@@ -35,7 +36,6 @@ def test_six_matmul_save():
         def construct(self, x1, x6):
             predict = self.network(x1, x6)
             return self.loss(predict)
-
 
     class GradWrap(nn.Cell):
         def __init__(self, network):
@@ -86,6 +86,7 @@ def test_six_matmul_save():
     x6 = Tensor(np.ones([128, 32]), dtype=ms.float32)
     _executor.compile(net, x1, x6)
 
+
 # remove matmul2, add matmul7
 def test_six_matmul_load():
     class NetWithLoss(nn.Cell):
@@ -97,7 +98,6 @@ def test_six_matmul_load():
         def construct(self, x1, x6, x7):
             predict = self.network(x1, x6, x7)
             return self.loss(predict)
-
 
     class GradWrap(nn.Cell):
         def __init__(self, network):
@@ -148,6 +148,7 @@ def test_six_matmul_load():
     x7 = Tensor(np.ones([32, 32]), dtype=ms.float32)
     _executor.compile(net, x1, x6, x7)
 
+
 # model_parallel test
 def test_six_matmul_save_auto():
     class NetWithLoss(nn.Cell):
@@ -159,7 +160,6 @@ def test_six_matmul_save_auto():
         def construct(self, x1, x6):
             predict = self.network(x1, x6)
             return self.loss(predict)
-
 
     class GradWrap(nn.Cell):
         def __init__(self, network):
@@ -204,6 +204,7 @@ def test_six_matmul_save_auto():
     x6 = Tensor(np.ones([128, 32]), dtype=ms.float32)
     _executor.compile(net, x1, x6)
 
+
 # remove matmul2, add matmul7
 def test_six_matmul_load_auto():
     class NetWithLoss(nn.Cell):
@@ -215,7 +216,6 @@ def test_six_matmul_load_auto():
         def construct(self, x1, x6, x7):
             predict = self.network(x1, x6, x7)
             return self.loss(predict)
-
 
     class GradWrap(nn.Cell):
         def __init__(self, network):

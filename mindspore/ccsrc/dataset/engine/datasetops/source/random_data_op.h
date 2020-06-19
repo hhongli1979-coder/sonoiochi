@@ -43,7 +43,6 @@ class RandomDataOp : public ParallelOp {
   static constexpr int32_t kMaxNumColumns = 4;
   static constexpr int32_t kMaxRank = 4;
   static constexpr int32_t kMaxDimValue = 2048;
-  static constexpr int32_t kMaxDataType = (DataType::DE_UNKNOWN - 1);
   static constexpr int32_t kMaxTotalRows = 1024;
 
   // A nested builder class to aid in the construction of a RandomDataOp
@@ -189,6 +188,10 @@ class RandomDataOp : public ParallelOp {
    * Quick getter for total rows.
    */
   int64_t GetTotalRows() const { return total_rows_; }
+
+  // Op name getter
+  // @return Name of the current Op
+  std::string Name() const override { return "RandomDataOp"; }
 
  private:
   /**

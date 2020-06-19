@@ -16,17 +16,20 @@
 #include "session/kernel_graph.h"
 #include <algorithm>
 #include <queue>
-#include <stack>
 #include <unordered_set>
-#include "common/utils.h"
+#include <set>
 #include "operator/ops.h"
+#include "ir/param_value_py.h"
 #include "session/anf_runtime_algorithm.h"
 #include "device/kernel_info.h"
 #include "kernel/kernel_build_info.h"
+#include "device/kernel_runtime_manager.h"
 
 namespace mindspore {
 namespace session {
 namespace {
+constexpr auto kIsFeatureMapOutput = "IsFeatureMapOutput";
+constexpr auto kIsFeatureMapInputList = "IsFeatureMapInputList";
 void PushNoVisitedNode(const AnfNodePtr &node, std::queue<AnfNodePtr> *que,
                        std::unordered_set<AnfNodePtr> *visited_nodes) {
   MS_EXCEPTION_IF_NULL(que);
@@ -37,16 +40,35 @@ void PushNoVisitedNode(const AnfNodePtr &node, std::queue<AnfNodePtr> *que,
     MS_LOG(DEBUG) << "Push que:" << node->DebugString();
   }
 }
+
+std::vector<AnfNodePtr> GetCallRealOutputs(const AnfNodePtr &call_node) {
+  auto item_with_index = AnfAlgo::VisitKernelWithReturnType(call_node, 0);
+  MS_EXCEPTION_IF_NULL(item_with_index.first);
+  if (!AnfAlgo::CheckPrimitiveType(item_with_index.first, prim::kPrimCall)) {
+    return {item_with_index.first};
+  }
+  std::vector<AnfNodePtr> real_inputs;
+  auto child_graphs = AnfAlgo::GetCallNodeKernelGraph(item_with_index.first->cast<CNodePtr>());
+  for (const auto &child_graph : child_graphs) {
+    if (child_graph->get_output_null()) {
+      continue;
+    }
+    auto real_input = child_graph->output();
+    auto child_real_inputs = GetCallRealOutputs(real_input);
+    std::copy(child_real_inputs.begin(), child_real_inputs.end(), std::back_inserter(real_inputs));
+  }
+  return real_inputs;
+}
 }  // namespace
 std::vector<AnfNodePtr> KernelGraph::outputs() const {
-  MS_EXCEPTION_IF_NULL(output());
-  if (IsPrimitiveCNode(output(), prim::kPrimMakeTuple)) {
+  auto graph_output = output();
+  if (IsPrimitiveCNode(graph_output, prim::kPrimMakeTuple)) {
     auto make_tuple = output()->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(make_tuple);
     auto &inputs = make_tuple->inputs();
     return std::vector<AnfNodePtr>(inputs.begin() + 1, inputs.end());
   }
-  return std::vector<AnfNodePtr>();
+  return std::vector<AnfNodePtr>(1, graph_output);
 }
 
 void KernelGraph::VisitNodeDescendants(const AnfNodePtr &node, std::queue<AnfNodePtr> *visit_queue,
@@ -144,6 +166,21 @@ void KernelGraph::SetExecOrderByDefault() {
     }
   }
   CheckLoop();
+  // resort start label / end goto
+  std::vector<CNodePtr> re_order;
+  if (start_label_ != nullptr) {
+    re_order.push_back(start_label_);
+  }
+  for (auto &node : execution_order_) {
+    if (node == start_label_ || node == end_goto_) {
+      continue;
+    }
+    re_order.push_back(node);
+  }
+  if (end_goto_ != nullptr) {
+    re_order.push_back(end_goto_);
+  }
+  execution_order_ = re_order;
 }
 
 void KernelGraph::CheckLoop() {
@@ -180,11 +217,24 @@ CNodePtr KernelGraph::NewCNode(const std::vector<AnfNodePtr> &inputs) {
   cnode->set_abstract(std::make_shared<abstract::AbstractNone>());
   // create kernel_info from new parameter
   auto kernel_info = std::make_shared<device::KernelInfo>();
+  std::vector<size_t> feature_map_input_indexs;
   // if the node only has the primitive(such as getNext) or the node's input has a feature map input
   // then the node's output is a feature map output
-  if (inputs.size() == 1 || std::any_of(inputs.begin() + 1, inputs.end(),
-                                        [&](const AnfNodePtr &node) { return AnfAlgo::IsFeatureMapOutput(node); })) {
+  for (size_t index = 1; index < inputs.size(); ++index) {
+    auto node = inputs[index];
+    if (AnfAlgo::IsFeatureMapOutput(node)) {
+      feature_map_input_indexs.push_back(index);
+    }
+  }
+  if (AnfAlgo::GetCNodeName(cnode) == prim::kPrimCast->name()) {
+    AnfAlgo::SetNodeAttr(kIsBackendCast, MakeValue(false), cnode);
+  }
+  if (inputs.size() == 1 || !feature_map_input_indexs.empty()) {
     kernel_info->SetFeatureMapFlag(true);
+  }
+  if (AnfAlgo::IsRealCNodeKernel(cnode)) {
+    AnfAlgo::SetNodeAttr(kIsFeatureMapOutput, MakeValue(kernel_info->is_feature_map()), cnode);
+    AnfAlgo::SetNodeAttr(kIsFeatureMapInputList, MakeValue(feature_map_input_indexs), cnode);
   }
   cnode->set_kernel_info(kernel_info);
   AnfAlgo::SetGraphId(graph_id_, cnode.get());
@@ -217,7 +267,9 @@ ParameterPtr KernelGraph::NewParameter(const ParameterPtr &parameter) {
     new_parameter->set_abstract(parameter->abstract());
     new_parameter->set_name(parameter->name());
     if (AnfAlgo::IsParameterWeight(parameter)) {
-      new_parameter->set_default_param(parameter->default_param());
+      auto param_value = std::dynamic_pointer_cast<ParamValuePy>(parameter->default_param());
+      auto param_value_new = std::make_shared<ParamValuePy>(param_value->value());
+      new_parameter->set_default_param(param_value_new);
       kernel_info->SetFeatureMapFlag(false);
     } else {
       kernel_info->SetFeatureMapFlag(true);
@@ -293,9 +345,10 @@ ValueNodePtr KernelGraph::NewValueNode(const ValueNodePtr &value_node) {
   // create kernel_build_info for new value node
   auto kernel_build_info_builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
   // set the format of value_node to DEFAULT_FORMAT
-  kernel_build_info_builder->SetOutputsFormat(std::vector<std::string>{kOpFormat_DEFAULT});
+  auto output_tensor_num = AnfAlgo::GetOutputTensorNum(value_node);
+  kernel_build_info_builder->SetOutputsFormat(std::vector<std::string>(output_tensor_num, kOpFormat_DEFAULT));
   // set value node initial device data type = infer data type
-  std::vector<TypeId> types = std::vector<TypeId>(AnfAlgo::GetOutputTensorNum(value_node), kTypeUnknown);
+  std::vector<TypeId> types = std::vector<TypeId>(output_tensor_num, kTypeUnknown);
   kernel_build_info_builder->SetOutputsDeviceType(types);
   AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_builder->Build(), new_value_node.get());
   AnfAlgo::SetGraphId(graph_id_, new_value_node.get());
@@ -323,8 +376,9 @@ void KernelGraph::FrontBackendlMapAdd(const AnfNodePtr &front_anf, const AnfNode
 void KernelGraph::FrontBackendlMapUpdate(const AnfNodePtr &old_backend_anf, const AnfNodePtr &new_backend_anf) {
   MS_EXCEPTION_IF_NULL(old_backend_anf);
   MS_EXCEPTION_IF_NULL(new_backend_anf);
-  if (old_backend_anf.get() == new_backend_anf.get()) {
-    MS_LOG(EXCEPTION) << "old can't be same with new";
+  if (old_backend_anf == new_backend_anf) {
+    MS_LOG(DEBUG) << "old same with new:" << old_backend_anf->DebugString();
+    return;
   }
   if (backend_front_anf_map_.find(old_backend_anf) == backend_front_anf_map_.end()) {
     MS_LOG(DEBUG) << "old_backend_anf " << old_backend_anf->DebugString() << " is not exist in the map";
@@ -428,7 +482,13 @@ void KernelGraph::UpdateControlDependRelations(const std::vector<AnfNodePtr> &de
       depend_nodes = GetOutputNodes(depend_node);
     }
     for (auto &first_node : prior_nodes) {
+      if (AnfAlgo::CheckPrimitiveType(first_node, prim::kPrimControlDepend)) {
+        continue;
+      }
       for (auto &second_node : depend_nodes) {
+        if (AnfAlgo::CheckPrimitiveType(second_node, prim::kPrimControlDepend)) {
+          continue;
+        }
         MS_EXCEPTION_IF_NULL(first_node);
         MS_EXCEPTION_IF_NULL(second_node);
         MS_LOG(INFO) << "Add first node:" << first_node->DebugString() << ",second node:" << second_node->DebugString();
@@ -451,7 +511,7 @@ bool KernelGraph::HandleControlDependNode(const AnfNodePtr &node, std::queue<Anf
   }
   // set the control depend visited but don't push it into the que
   if (visited_nodes->find(node) != visited_nodes->end()) {
-    MS_LOG(EXCEPTION) << "control depend[" << node->DebugString() << "] has been handled before";
+    return true;
   }
   (void)visited_nodes->insert(cnode);
   // add a 0 depend num to keep the link relations to prepare for finding zero output nodes
@@ -527,37 +587,55 @@ bool KernelGraph::RemoveValueNodeFromGraph(const ValueNodePtr &value_node) {
   return false;
 }
 
-void KernelGraph::ReplaceNode(const AnfNodePtr &old_anf_node, AnfNodePtr new_anf_node) {
-  MS_EXCEPTION_IF_NULL(old_anf_node);
-  MS_EXCEPTION_IF_NULL(new_anf_node);
+void KernelGraph::ReplaceNode(NotNull<AnfNodePtr> old_anf_node, NotNull<AnfNodePtr> new_anf_node) {
   MS_EXCEPTION_IF_NULL(inputs_);
   auto it = node_output_edges_.find(old_anf_node);
-  if (it == node_output_edges_.end()) {
-    MS_LOG(EXCEPTION) << "Can't find anf node in node_output_edges map";
-  }
-  auto &outputs = it->second;
-  for (auto &output_node : outputs) {
-    auto output_cnode = output_node.first->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(output_cnode);
-    auto &output_node_inputs = output_cnode->inputs();
-    for (size_t i = 1; i < output_node_inputs.size(); i++) {
-      if (output_node_inputs[i] == old_anf_node) {
-        output_cnode->set_input(i, new_anf_node);
+  if (it != node_output_edges_.end()) {
+    const auto &outputs = it->second;
+    for (auto &output_node : outputs) {
+      MS_EXCEPTION_IF_NULL(output_node.first);
+      auto output_cnode = output_node.first->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(output_cnode);
+      auto &output_node_inputs = output_cnode->inputs();
+      // don't replace node if it is a control edge  => output_node.second == 0
+      if (output_node.second == 0) {
+        continue;
+      }
+      for (size_t i = 1; i < output_node_inputs.size(); i++) {
+        if (output_node_inputs[i] == old_anf_node.get()) {
+          output_cnode->set_input(i, new_anf_node);
+        }
+      }
+      // update graph inputs
+      for (size_t i = 0; i < inputs_->size(); i++) {
+        if ((*inputs_)[i] == old_anf_node.get()) {
+          MS_LOG(INFO) << "Replace input of graph:" << graph_id_ << ", old graph input: " << old_anf_node->DebugString()
+                       << ",new graph input:" << new_anf_node->DebugString();
+          (*inputs_)[i] = new_anf_node.get();
+          break;
+        }
       }
     }
-    // update graph inputs
-    for (size_t i = 0; i < inputs_->size(); i++) {
-      if ((*inputs_)[i] == old_anf_node) {
-        (*inputs_)[i] = new_anf_node;
-        break;
-      }
-    }
+    // update front to backend map
+    FrontBackendlMapUpdate(old_anf_node, new_anf_node);
+    // update output depend relations
+    node_output_edges_[new_anf_node.get()] = it->second;
+    (void)node_output_edges_.erase(old_anf_node);
   }
-  // update front to backend map
-  FrontBackendlMapUpdate(old_anf_node, new_anf_node);
-  // update output depend relations
-  node_output_edges_[new_anf_node] = it->second;
-  (void)node_output_edges_.erase(old_anf_node);
+  // update graph inputs in child graph
+  auto it_real_inputs = real_inputs_.find(old_anf_node);
+  if (it_real_inputs != real_inputs_.end()) {
+    // insert new parameter to map
+    auto iter = real_inputs_.find(new_anf_node);
+    if (iter != real_inputs_.end()) {
+      MS_LOG(WARNING) << new_anf_node->DebugString() << " already exist in real inputs, will be rewrited.";
+      iter->second = it_real_inputs->second;
+    } else {
+      real_inputs_[new_anf_node.get()] = it_real_inputs->second;
+    }
+    // erase old parameter in map
+    real_inputs_.erase(old_anf_node);
+  }
 }
 
 void KernelGraph::UpdateExecuteKernelStreamLabel() {
@@ -565,5 +643,126 @@ void KernelGraph::UpdateExecuteKernelStreamLabel() {
     AnfAlgo::SetStreamDistinctionLabel(stream_distinction_label_, kernel.get());
   }
 }
+
+std::vector<std::shared_ptr<KernelGraph>> KernelGraph::GetLeafGraphOrder() {
+  std::vector<std::shared_ptr<KernelGraph>> leaf_graph_order;
+  if (IsLeafGraph()) {
+    leaf_graph_order.push_back(shared_from_this()->cast<KernelGraphPtr>());
+  } else {
+    for (const auto &child_graph : child_graph_order_) {
+      MS_EXCEPTION_IF_NULL(child_graph);
+      auto child_leaf_graph_order = child_graph->GetLeafGraphOrder();
+      std::copy(child_leaf_graph_order.begin(), child_leaf_graph_order.end(), std::back_inserter(leaf_graph_order));
+    }
+  }
+  return leaf_graph_order;
+}
+
+bool KernelGraph::IsLeafGraph() const { return child_graph_order_.empty(); }
+
+std::vector<CNodePtr> KernelGraph::FindNodeByPrimitive(const PrimitivePtr &primitive) const {
+  std::vector<CNodePtr> result;
+  for (const auto &anf : execution_order_) {
+    if (AnfAlgo::CheckPrimitiveType(anf, primitive) && AnfAlgo::GetGraphId(anf.get()) == graph_id_) {
+      result.push_back(anf->cast<CNodePtr>());
+    }
+  }
+  return result;
+}
+
+void KernelGraph::SetRealInput(const AnfNodePtr &parameter, const AnfNodePtr &arg) {
+  MS_EXCEPTION_IF_NULL(parameter);
+  MS_EXCEPTION_IF_NULL(arg);
+  MS_LOG(INFO) << "parameter: " << parameter->DebugString() << ", real input : " << arg->DebugString();
+  MS_EXCEPTION_IF_NULL(parameter);
+  MS_EXCEPTION_IF_NULL(arg);
+  if (real_inputs_.find(parameter) == real_inputs_.end()) {
+    real_inputs_[parameter] = std::vector<AnfNodePtr>();
+  }
+  auto &args = real_inputs_[parameter];
+  (void)args.push_back(arg);
+}
+
+std::vector<AnfNodePtr> KernelGraph::GetRealInput(const AnfNodePtr &parameter) {
+  MS_EXCEPTION_IF_NULL(parameter);
+  auto iter = real_inputs_.find(parameter);
+  if (iter != real_inputs_.end()) {
+    return iter->second;
+  }
+  MS_LOG(EXCEPTION) << parameter->DebugString() << " not found.";
+}
+
+void KernelGraph::UpdateCallRealInput() {
+  MS_LOG(INFO) << "Update graph id: " << graph_id_;
+  std::map<AnfNodePtr, std::vector<AnfNodePtr>> real_inputs_map;
+  for (auto &it : real_inputs_) {
+    auto parameter = it.first;
+    MS_EXCEPTION_IF_NULL(parameter);
+    auto real_inputs = it.second;
+    std::vector<AnfNodePtr> new_real_inputs;
+    std::set<AnfNodePtr> erase_real_inputs;
+    for (auto &real_input : real_inputs) {
+      // if real input is a call node ,find the child graph output act as the new real input
+      auto item_with_index = AnfAlgo::VisitKernelWithReturnType(real_input, 0);
+      MS_EXCEPTION_IF_NULL(item_with_index.first);
+      if (AnfAlgo::CheckPrimitiveType(item_with_index.first, prim::kPrimCall)) {
+        (void)erase_real_inputs.insert(item_with_index.first);
+        new_real_inputs = GetCallRealOutputs(item_with_index.first);
+        continue;
+      }
+    }
+    for (auto &erase_node : erase_real_inputs) {
+      MS_LOG(INFO) << "paramter: " << parameter->DebugString() << " erase real input:" << erase_node->DebugString();
+      for (auto iter = real_inputs.begin(); iter != real_inputs.end();) {
+        if (*iter == erase_node) {
+          iter = real_inputs.erase(iter);
+        } else {
+          ++iter;
+        }
+      }
+    }
+    for (auto &new_real_input : new_real_inputs) {
+      MS_LOG(INFO) << "paramter: " << parameter->DebugString()
+                   << " insert real input:" << new_real_input->DebugString();
+      (void)real_inputs.push_back(new_real_input);
+    }
+    real_inputs_map[parameter] = real_inputs;
+  }
+  real_inputs_ = real_inputs_map;
+}
+
+void KernelGraph::PrintGraphExecuteOrder() const {
+  MS_LOG(INFO) << "graph:" << graph_id_ << "execution order";
+  for (size_t i = 0; i < execution_order_.size(); i++) {
+    CNodePtr cur_cnode_ptr = execution_order_[i];
+    MS_EXCEPTION_IF_NULL(cur_cnode_ptr);
+    std::string event_str;
+    std::string label_str;
+    if (AnfAlgo::HasNodeAttr(kAttrEventId, cur_cnode_ptr)) {
+      event_str = ", event_id[" + std::to_string(AnfAlgo::GetNodeAttr<uint32_t>(cur_cnode_ptr, kAttrEventId)) + "]";
+    }
+
+    if (AnfAlgo::HasNodeAttr(kAttrLabelIndex, cur_cnode_ptr)) {
+      label_str = ", label_id[" + std::to_string(AnfAlgo::GetNodeAttr<uint32_t>(cur_cnode_ptr, kAttrLabelIndex)) + "]";
+    }
+
+    if (AnfAlgo::HasNodeAttr(kAttrLabelSwitchList, cur_cnode_ptr)) {
+      auto label_list = AnfAlgo::GetNodeAttr<std::vector<uint32_t>>(cur_cnode_ptr, kAttrLabelSwitchList);
+      label_str = ", label_id[";
+      for (size_t j = 0; j < label_list.size(); ++j) {
+        label_str += std::to_string(label_list[j]) + (j + 1 < label_list.size() ? ", " : "]");
+      }
+    }
+
+    MS_LOG(INFO) << "index[" << i << "], node name[" << cur_cnode_ptr->fullname_with_scope() << "], logic id["
+                 << AnfAlgo::GetStreamDistinctionLabel(cur_cnode_ptr.get()) << "], stream id["
+                 << AnfAlgo::GetStreamId(cur_cnode_ptr) << "], node info[" << cur_cnode_ptr->DebugString() << "]"
+                 << event_str << label_str;
+  }
+}
+
+std::string KernelGraph::ToString() const { return std::string("kernel_graph_").append(std::to_string(graph_id_)); }
+
+KernelGraph::~KernelGraph() { device::KernelRuntimeManager::Instance().ClearGraphResource(graph_id_); }
 }  // namespace session
 }  // namespace mindspore

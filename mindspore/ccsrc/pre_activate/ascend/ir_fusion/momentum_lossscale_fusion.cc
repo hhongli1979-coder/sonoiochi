@@ -23,6 +23,7 @@
 namespace mindspore {
 namespace opt {
 namespace {
+constexpr size_t kAccumIndex = 1;
 bool CheckValueNodeInputOfMul(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<ValueNode>()) {
@@ -32,6 +33,7 @@ bool CheckValueNodeInputOfMul(const AnfNodePtr &node) {
   return mul_input_shape.empty() || (mul_input_shape.size() == 1 && mul_input_shape[0] == 1);
 }
 }  // namespace
+
 const BaseRef MomentumLossscaleFusion::DefinePattern() const {
   VarPtr Xs = std::make_shared<SeqVar>();
   VarPtr X0 = std::make_shared<Var>();

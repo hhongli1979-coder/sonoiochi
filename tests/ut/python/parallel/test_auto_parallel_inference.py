@@ -2,10 +2,11 @@ import numpy as np
 
 import mindspore.nn as nn
 from mindspore import Tensor, context
-from mindspore.ops import operations as P
-from mindspore.nn import WithLossCell, TrainOneStepCell
 from mindspore.nn import Momentum
+from mindspore.nn import WithLossCell, TrainOneStepCell
+from mindspore.ops import operations as P
 from mindspore.parallel._cost_model_context import set_cost_model_context
+
 
 class Net(nn.Cell):
     def __init__(self, input_ch, out_ch):
@@ -17,6 +18,7 @@ class Net(nn.Cell):
         x = self.dense(x)
         x = self.relu(x)
         return x
+
 
 def test_inference_phase():
     context.set_auto_parallel_context(device_num=8, global_rank=0)
@@ -32,5 +34,6 @@ def test_inference_phase():
     net_with_loss = WithLossCell(net, loss)
     train_network = TrainOneStepCell(net_with_loss, optimizer)
     train_network.set_train()
+    train_network.set_auto_parallel()
 
-    output = train_network(predict, label)
+    _ = train_network(predict, label)

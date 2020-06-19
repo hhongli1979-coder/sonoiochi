@@ -25,6 +25,7 @@
 #include "dataset/engine/data_buffer.h"
 #include "dataset/engine/db_connector.h"
 #include "dataset/engine/execution_tree.h"
+#include "dataset/engine/opt/pass.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
@@ -119,10 +120,10 @@ Status ProjectOp::operator()() { RETURN_STATUS_UNEXPECTED("Logic error. ProjectO
 
 int32_t ProjectOp::num_consumers() const {
   if (parent_.empty()) {
-    MS_LOG(INFO) << "Project operator, no parent node, assuming it's the root and returning 1.";
+    MS_LOG(DEBUG) << "Project operator, no parent node, assuming it's the root and returning 1.";
     return 1;
   } else if (parent_[0] == nullptr) {
-    MS_LOG(INFO) << "Project operator, pointer to the first parent is null. Returning 0.";
+    MS_LOG(DEBUG) << "Project operator, pointer to the first parent is null. Returning 0.";
     return 0;
   } else {
     return parent_[0]->num_consumers();
@@ -131,7 +132,7 @@ int32_t ProjectOp::num_consumers() const {
 
 int32_t ProjectOp::num_producers() const {
   if (child_.empty() || child_[0] == nullptr) {
-    MS_LOG(INFO) << "Project operator, pointer to child node is null. Returning 0.";
+    MS_LOG(DEBUG) << "Project operator, pointer to child node is null. Returning 0.";
     return 0;
   } else {
     return child_[0]->num_producers();
@@ -144,5 +145,11 @@ Status ProjectOp::EoeReceived(int32_t worker_id) {
 }
 
 Status ProjectOp::EofReceived(int32_t worker_id) { return Status::OK(); }
+
+// Visitor accept method for NodePass
+Status ProjectOp::Accept(NodePass *p, bool *modified) {
+  // Downcast shared pointer then call visitor
+  return p->RunOnNode(std::static_pointer_cast<ProjectOp>(shared_from_this()), modified);
+}
 }  // namespace dataset
 }  // namespace mindspore

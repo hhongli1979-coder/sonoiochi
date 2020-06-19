@@ -29,7 +29,7 @@
 #ifdef ENABLE_GE
 #include "transform/df_graph_manager.h"
 #endif
-#include "ir/meta_tensor.h"
+#include "ir/tensor.h"
 
 namespace mindspore {
 #ifdef ENABLE_GE
@@ -72,12 +72,17 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
   enable_mem_reuse_ = true;
   enable_gpu_summary_ = true;
   precompile_only_ = false;
-  auto_mixed_precision_flag_ = true;
+  auto_mixed_precision_flag_ = false;
   enable_pynative_infer_ = false;
+  enable_pynative_hook_ = false;
   enable_dynamic_mem_pool_ = true;
   graph_memory_max_size_ = "0";
   variable_memory_max_size_ = "0";
   enable_loop_sink_ = target == kAscendDevice || target == kDavinciDevice;
+  profiling_mode_ = false;
+  profiling_options_ = "training_trace";
+  check_bprop_flag_ = false;
+  max_device_memory_ = kDefaultMaxDeviceMemory;
 }
 
 std::shared_ptr<MsContext> MsContext::GetInstance() {
@@ -133,7 +138,6 @@ bool MsContext::set_device_target(const std::string &target) {
   } else {
     device_target_ = target;
   }
-  enable_loop_sink_ = device_target_ == kAscendDevice;
   MS_LOG(INFO) << "ms set context device target:" << target;
   return true;
 }
@@ -279,6 +283,14 @@ void MsContext::GetGeOptions(std::map<std::string, std::string> *ge_options) con
   (*ge_options)["device_id"] = "0";
   (*ge_options)["ge.exec.enableDump"] = std::to_string(enable_dump_);
   (*ge_options)["ge.exec.dumpPath"] = save_dump_path_;
+  (*ge_options)["ge.exec.dumpMode"] = "output";
+  MS_LOG(INFO) << "The enable dump state is " << std::to_string(enable_dump_) << " and save dump path is "
+               << save_dump_path_ << ".";
+  (*ge_options)["ge.exec.profilingMode"] = std::to_string(profiling_mode_);
+  if (profiling_mode_) {
+    (*ge_options)["ge.exec.profilingOptions"] = profiling_options_;
+  }
+
   // only not supported in ge
   auto tbe_plugin_path = common::GetEnv("ME_TBE_PLUGIN_PATH");
   if (!tbe_plugin_path.empty()) {
@@ -359,7 +371,11 @@ void MsContext::GetGeOptions(std::map<std::string, std::string> *ge_options) con
   }
 
   // Enable auto mixed precision according to the context options
-  (*ge_options)["ge.exec.auto_mix_precision"] = std::to_string(auto_mixed_precision_flag_);
+  if (auto_mixed_precision_flag_) {
+    (*ge_options)["ge.exec.precision_mode"] = "allow_mix_precision";
+  } else {
+    (*ge_options)["ge.exec.precision_mode"] = "allow_fp32_to_fp16";
+  }
   // Disable the global variable acc, only enable it whlie adding training graph in pipeline
   (*ge_options)["ge.exec.variable_acc"] = "0";
 #endif

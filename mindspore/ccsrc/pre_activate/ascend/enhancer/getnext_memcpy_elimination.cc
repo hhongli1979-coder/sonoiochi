@@ -39,7 +39,7 @@ const AnfNodePtr GetnextMemcpyElimination::Process(const FuncGraphPtr &graph, co
   }
 
   // 1. memcpy has attr kAttrLabelForInsertStreamActive
-  if (!AnfAlgo::HasNodeAttr(kAttrLabelForInsertStreamActive, node)) {
+  if (!AnfAlgo::HasNodeAttr(kAttrLabelForInsertStreamActive, memcpy_cnode)) {
     MS_LOG(DEBUG) << "node has no label_for_insert_stream_active attr";
     return nullptr;
   }
@@ -56,9 +56,12 @@ const AnfNodePtr GetnextMemcpyElimination::Process(const FuncGraphPtr &graph, co
     return nullptr;
   }
 
-  // 3. next_node has only one input which is memcpy's output
+  // 3. next_node is not nop node and it has only one input which is memcpy's output
   for (auto &item : next_nodes) {
     auto next_node = item.first->cast<CNodePtr>();
+    if (opt::IsNopNode(next_node)) {
+      return nullptr;
+    }
     if (next_node->inputs().size() != 2) {
       MS_LOG(DEBUG) << "next node has more than one input";
       return nullptr;

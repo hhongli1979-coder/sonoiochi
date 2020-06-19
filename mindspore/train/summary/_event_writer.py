@@ -38,6 +38,7 @@ class EventWriter(Process):
 
     def __init__(self, filepath: str, flush_interval: int) -> None:
         super().__init__()
+        _ = flush_interval
         with open(filepath, 'w'):
             os.chmod(filepath, stat.S_IWUSR | stat.S_IRUSR)
         self._writer = EventWriter_(filepath)
@@ -46,7 +47,7 @@ class EventWriter(Process):
 
     def run(self):
 
-        with Pool() as pool:
+        with Pool(min(cpu_count(), 32)) as pool:
             deq = deque()
             while True:
                 while deq and deq[0].ready():
@@ -85,6 +86,3 @@ class EventWriter(Process):
         """Close the writer."""
         self._queue.put(('END', None))
         self.join()
-
-    def __del__(self) -> None:
-        self.close()

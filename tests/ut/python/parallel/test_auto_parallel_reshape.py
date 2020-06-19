@@ -13,15 +13,16 @@
 # limitations under the License.
 
 import numpy as np
-from mindspore import context
-import mindspore.nn as nn
-from mindspore.ops import operations as P
-from mindspore import Tensor
-from tests.ut.python.ops.test_math_ops import VirtualLoss
+
 import mindspore as ms
+import mindspore.nn as nn
+from mindspore import Tensor
+from mindspore import context
 from mindspore.common.api import _executor
-from mindspore.ops import composite as C
 from mindspore.common.parameter import Parameter
+from mindspore.ops import composite as C
+from mindspore.ops import operations as P
+from tests.ut.python.ops.test_math_ops import VirtualLoss
 
 
 class NetWithLoss(nn.Cell):
@@ -34,6 +35,7 @@ class NetWithLoss(nn.Cell):
         predict = self.network(x)
         return self.loss(predict)
 
+
 class GradWrap(nn.Cell):
     def __init__(self, network):
         super(GradWrap, self).__init__()
@@ -42,7 +44,7 @@ class GradWrap(nn.Cell):
     def construct(self, x):
         return C.grad_all(self.network)(x)
 
-# core dump, step_auto_parallel should SetInputs for transpose axis
+
 def test_reshape_matmul():
     class Net(nn.Cell):
         def __init__(self):
@@ -58,12 +60,35 @@ def test_reshape_matmul():
 
     size = 8
     context.set_auto_parallel_context(device_num=size, global_rank=0)
-    x = Tensor(np.ones([8*size, 28, 1, 1]), dtype=ms.float32)
+    x = Tensor(np.ones([8 * size, 28, 1, 1]), dtype=ms.float32)
 
     net = GradWrap(NetWithLoss(Net()))
     context.set_auto_parallel_context(parallel_mode="auto_parallel")
     net.set_auto_parallel()
     _executor.compile(net, x)
+
+def test_reshape_reshape():
+    class Net(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.reshape = P.Reshape()
+            self.relu = P.ReLU()
+
+        def construct(self, x):
+            x = self.relu(x)
+            out = self.reshape(x, (64, 28))
+            out = self.reshape(out, (64, 28, 1))
+            return out
+
+    size = 8
+    context.set_auto_parallel_context(device_num=size, global_rank=0)
+    x = Tensor(np.ones([8 * size, 28, 1, 1]), dtype=ms.float32)
+
+    net = GradWrap(NetWithLoss(Net()))
+    context.set_auto_parallel_context(parallel_mode="auto_parallel")
+    net.set_auto_parallel()
+    _executor.compile(net, x)
+
 
 def test_reshape_auto_1():
     class Net(nn.Cell):
@@ -82,12 +107,13 @@ def test_reshape_auto_1():
 
     size = 8
     context.set_auto_parallel_context(device_num=size, global_rank=0)
-    x = Tensor(np.ones([8*size, 28, 1, 1]), dtype=ms.float32)
+    x = Tensor(np.ones([8 * size, 28, 1, 1]), dtype=ms.float32)
 
     net = GradWrap(NetWithLoss(Net()))
     context.set_auto_parallel_context(parallel_mode="auto_parallel")
     net.set_auto_parallel()
     _executor.compile(net, x)
+
 
 def test_reshape_auto_2():
     class Net(nn.Cell):
@@ -96,7 +122,7 @@ def test_reshape_auto_2():
             self.relu = P.ReLU()
             self.reshape = P.Reshape()
             self.matmul = P.MatMul()
-            self.add_weight =  Parameter(Tensor(np.ones([128, 32]), dtype=ms.float32), name="weight1")
+            self.add_weight = Parameter(Tensor(np.ones([128, 32]), dtype=ms.float32), name="weight1")
             self.matmul_weight = Parameter(Tensor(np.ones([28, 64]), dtype=ms.float32), name="weight")
 
         def construct(self, x):
@@ -109,12 +135,13 @@ def test_reshape_auto_2():
 
     size = 8
     context.set_auto_parallel_context(device_num=size, global_rank=0)
-    x = Tensor(np.ones([8*size, 28, 1, 1]), dtype=ms.float32)
+    x = Tensor(np.ones([8 * size, 28, 1, 1]), dtype=ms.float32)
 
     net = GradWrap(NetWithLoss(Net()))
     context.set_auto_parallel_context(parallel_mode="auto_parallel")
     net.set_auto_parallel()
     _executor.compile(net, x)
+
 
 def test_reshape_auto_3():
     class Net(nn.Cell):
@@ -133,12 +160,13 @@ def test_reshape_auto_3():
 
     size = 8
     context.set_auto_parallel_context(device_num=size, global_rank=0)
-    x = Tensor(np.ones([8*size, 28]), dtype=ms.float32)
+    x = Tensor(np.ones([8 * size, 28]), dtype=ms.float32)
 
     net = GradWrap(NetWithLoss(Net()))
     context.set_auto_parallel_context(parallel_mode="auto_parallel")
     net.set_auto_parallel()
     _executor.compile(net, x)
+
 
 def test_reshape_auto_4():
     class Net(nn.Cell):
@@ -147,7 +175,7 @@ def test_reshape_auto_4():
             self.relu = P.ReLU()
             self.reshape = P.Reshape()
             self.matmul = P.MatMul()
-            self.matmul_weight = Parameter(Tensor(np.ones([28*64]), dtype=ms.float32), name="weight")
+            self.matmul_weight = Parameter(Tensor(np.ones([28 * 64]), dtype=ms.float32), name="weight")
 
         def construct(self, x):
             out = self.relu(x)
@@ -158,7 +186,7 @@ def test_reshape_auto_4():
 
     size = 8
     context.set_auto_parallel_context(device_num=size, global_rank=0)
-    x = Tensor(np.ones([8*size, 28, 1, 1]), dtype=ms.float32)
+    x = Tensor(np.ones([8 * size, 28, 1, 1]), dtype=ms.float32)
 
     net = GradWrap(NetWithLoss(Net()))
     context.set_auto_parallel_context(parallel_mode="auto_parallel")
@@ -167,9 +195,9 @@ def test_reshape_auto_4():
 
 
 def test_reshape_auto_5():
-    class NetWithLoss(nn.Cell):
+    class NetWithLoss5(nn.Cell):
         def __init__(self, network):
-            super(NetWithLoss, self).__init__()
+            super(NetWithLoss5, self).__init__()
             self.loss = VirtualLoss()
             self.network = network
 
@@ -177,9 +205,9 @@ def test_reshape_auto_5():
             predict = self.network(x, y)
             return self.loss(predict)
 
-    class GradWrap(nn.Cell):
+    class GradWrap5(nn.Cell):
         def __init__(self, network):
-            super(GradWrap, self).__init__()
+            super(GradWrap5, self).__init__()
             self.network = network
 
         def construct(self, x, y):
@@ -192,33 +220,34 @@ def test_reshape_auto_5():
             self.mul = P.Mul()
             self.reshape = P.Reshape()
             self.reduce_sum = P.ReduceSum()
-            self.wide_w = Parameter(Tensor(np.ones([4, 1024*8, 64]), dtype=ms.float32), name="weight")
+            self.wide_w = Parameter(Tensor(np.ones([4, 1024 * 8, 64]), dtype=ms.float32), name="weight")
 
         def construct(self, x, y):
-            mask = self.reshape(y, (4, 1024*8, 1))
+            mask = self.reshape(y, (4, 1024 * 8, 1))
             w_id = self.relu(x)
             wx = self.mul(w_id, mask)
-            wide_out = self.reshape(self.reduce_sum(wx, 1), (-1,1))
+            wide_out = self.reshape(self.reduce_sum(wx, 1), (-1, 1))
             deep_id = x + self.wide_w
             vx = self.mul(deep_id, mask)
-            deep_in = self.reshape(vx, (-1, 1024*8*64))
+            deep_in = self.reshape(vx, (-1, 1024 * 8 * 64))
             out = wide_out + deep_in
             return out
 
     size = 8
     context.set_auto_parallel_context(device_num=size, global_rank=0)
-    x = Tensor(np.ones([4, 1024*size, 1]), dtype=ms.float32)
-    y = Tensor(np.ones([4, 1024*size,]), dtype=ms.float32)
+    x = Tensor(np.ones([4, 1024 * size, 1]), dtype=ms.float32)
+    y = Tensor(np.ones([4, 1024 * size,]), dtype=ms.float32)
 
-    net = GradWrap(NetWithLoss(Net()))
+    net = GradWrap5(NetWithLoss5(Net()))
     context.set_auto_parallel_context(parallel_mode="auto_parallel")
     net.set_auto_parallel()
     _executor.compile(net, x, y)
 
+
 def test_reshape_auto_6():
-    class NetWithLoss(nn.Cell):
+    class NetWithLoss6(nn.Cell):
         def __init__(self, network):
-            super(NetWithLoss, self).__init__()
+            super(NetWithLoss6, self).__init__()
             self.loss = VirtualLoss()
             self.network = network
 
@@ -226,9 +255,9 @@ def test_reshape_auto_6():
             predict = self.network(x, y)
             return self.loss(predict)
 
-    class GradWrap(nn.Cell):
+    class GradWrap6(nn.Cell):
         def __init__(self, network):
-            super(GradWrap, self).__init__()
+            super(GradWrap6, self).__init__()
             self.network = network
 
         def construct(self, x, y):
@@ -245,7 +274,7 @@ def test_reshape_auto_6():
 
         def construct(self, x, y):
             out1 = x + self.wide_w
-            w = self.reshape(self.wide_w, (4,1024))
+            w = self.reshape(self.wide_w, (4, 1024))
             out1 = self.reduce_mean(out1, 1)
             out1 = out1 - w
             out2 = self.mul(y, w)
@@ -257,7 +286,7 @@ def test_reshape_auto_6():
     x = Tensor(np.ones([4, 1024, 1]), dtype=ms.float32)
     y = Tensor(np.ones([4, 1024,]), dtype=ms.float32)
 
-    net = GradWrap(NetWithLoss(Net()))
+    net = GradWrap6(NetWithLoss6(Net()))
     context.set_auto_parallel_context(parallel_mode="auto_parallel")
     net.set_auto_parallel()
     _executor.compile(net, x, y)

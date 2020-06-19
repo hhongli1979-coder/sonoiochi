@@ -15,17 +15,17 @@
 """
 Testing Pad op in DE
 """
-import matplotlib.pyplot as plt
-import mindspore.dataset.transforms.vision.c_transforms as c_vision
 import numpy as np
+from util import diff_mse
 
 import mindspore.dataset as ds
+import mindspore.dataset.transforms.vision.c_transforms as c_vision
 import mindspore.dataset.transforms.vision.py_transforms as py_vision
 from mindspore import log as logger
-from util import diff_mse
 
 DATA_DIR = ["../data/dataset/test_tf_file_3_images/train-0000-of-0001.data"]
 SCHEMA_DIR = "../data/dataset/test_tf_file_3_images/datasetSchema.json"
+
 
 def test_pad_op():
     """
@@ -69,11 +69,13 @@ def test_pad_op():
         assert mse < 0.01
 
 
-def test_pad_grayscale(): 
+# pylint: disable=unnecessary-lambda
+def test_pad_grayscale():
     """
-    Tests that the pad works for grayscale images 
+    Tests that the pad works for grayscale images
     """
-    def channel_swap(image): 
+
+    def channel_swap(image):
         """
         Py func hack for our pytransforms to work with c transforms
         """
@@ -81,7 +83,7 @@ def test_pad_grayscale():
 
     transforms = [
         py_vision.Decode(),
-        py_vision.Grayscale(1), 
+        py_vision.Grayscale(1),
         py_vision.ToTensor(),
         (lambda image: channel_swap(image))
     ]
@@ -90,7 +92,7 @@ def test_pad_grayscale():
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
     data1 = data1.map(input_columns=["image"], operations=transform())
 
-    # if input is grayscale, the output dimensions should be single channel 
+    # if input is grayscale, the output dimensions should be single channel
     pad_gray = c_vision.Pad(100, fill_value=(20, 20, 20))
     data1 = data1.map(input_columns=["image"], operations=pad_gray)
     dataset_shape_1 = []
@@ -98,11 +100,11 @@ def test_pad_grayscale():
         c_image = item1["image"]
         dataset_shape_1.append(c_image.shape)
 
-    # Dataset for comparison 
+    # Dataset for comparison
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
     decode_op = c_vision.Decode()
 
-    # we use the same padding logic 
+    # we use the same padding logic
     ctrans = [decode_op, pad_gray]
     dataset_shape_2 = []
 
@@ -115,7 +117,7 @@ def test_pad_grayscale():
     for shape1, shape2 in zip(dataset_shape_1, dataset_shape_2):
         # validate that the first two dimensions are the same
         # we have a little inconsistency here because the third dimension is 1 after py_vision.Grayscale
-        assert (shape1[0:1] == shape2[0:1])
+        assert shape1[0:1] == shape2[0:1]
 
 
 if __name__ == "__main__":

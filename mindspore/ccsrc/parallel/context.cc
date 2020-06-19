@@ -22,12 +22,15 @@
 #include <memory>
 #include <numeric>
 #include <utility>
+#include <map>
 
 #include "common/utils.h"
 #include "parallel/device_manager.h"
 
 namespace mindspore {
 namespace parallel {
+static std::map<std::string, std::vector<int>> param_shapes;
+
 std::vector<std::string> PARALLEL_MODE_LIST = {STAND_ALONE, DATA_PARALLEL, HYBRID_PARALLEL, SEMI_AUTO_PARALLEL,
                                                AUTO_PARALLEL};
 std::vector<std::string> STRATEGY_SEARCH_MODE_LIST = {DYNAMIC_PROGRAMMING, RECURSIVE_PROGRAMMING};
@@ -45,6 +48,7 @@ ParallelContext::ParallelContext() { Reset(); }
 
 void ParallelContext::Reset() {
   mirror_mean_ = false;
+  full_batch_ = false;
   cast_before_mirror_ = true;
   loss_repeated_mean_ = true;
   device_num_ = 1;
@@ -71,6 +75,8 @@ void ParallelContext::set_global_rank(int32_t global_rank) {
 }
 
 void ParallelContext::set_mirror_mean(bool mirror_mean) { mirror_mean_ = mirror_mean; }
+
+void ParallelContext::set_full_batch(bool full_batch) { full_batch_ = full_batch; }
 
 void ParallelContext::set_cast_before_mirror(bool cast_before_mirror) { cast_before_mirror_ = cast_before_mirror; }
 
@@ -113,20 +119,79 @@ void ParallelContext::set_strategy_ckpt_save_file(const std::string &strategy_ck
   strategy_ckpt_save_file_ = strategy_ckpt_save_file;
 }
 
-void ParallelContext::set_all_reduce_fusion_split_indices(const std::vector<uint32_t> indices) {
-  all_reduce_fusion_split_indices_ = indices;
+void ParallelContext::SetAllReduceFusionSplitIndices(const std::vector<uint32_t> indices, const std::string &group) {
+  all_reduce_fusion_split_indices_[group] = indices;
 }
 
-const std::vector<uint32_t> ParallelContext::all_reduce_fusion_split_indices() const {
-  return all_reduce_fusion_split_indices_;
+const std::vector<uint32_t> ParallelContext::GetAllReduceFusionSplitIndices(const std::string &group) const {
+  auto iter = all_reduce_fusion_split_indices_.find(group);
+  if (iter != all_reduce_fusion_split_indices_.end()) {
+    return iter->second;
+  }
+  return {};
 }
 
-void ParallelContext::set_all_reduce_fusion_split_sizes(const std::vector<uint32_t> sizes) {
-  all_reduce_fusion_split_sizes_ = sizes;
+void ParallelContext::SetAllReduceFusionSplitSizes(const std::vector<uint32_t> sizes, const std::string &group) {
+  all_reduce_fusion_split_sizes_[group] = sizes;
 }
 
-const std::vector<uint32_t> ParallelContext::all_reduce_fusion_split_sizes() const {
-  return all_reduce_fusion_split_sizes_;
+const std::vector<uint32_t> ParallelContext::GetAllReduceFusionSplitSizes(const std::string &group) const {
+  auto iter = all_reduce_fusion_split_sizes_.find(group);
+  if (iter != all_reduce_fusion_split_sizes_.end()) {
+    return iter->second;
+  }
+  return {};
+}
+
+// Clear param_shapes before training in auto-parallel or semi-auto-parallel mode
+void ParallelParameterContextInit(const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  if (!func_graph->has_flag(AUTO_PARALLEL) || !func_graph->has_flag(TRAINING)) {
+    return;
+  }
+  param_shapes.clear();
+}
+
+// Restore the parameters' shape for evaluation/prediction in auto-parallel or semi-auto-parallel mode
+void ParallelParameterContextRestoreInNoTraining(const FuncGraphPtr &func_graph, const ParameterPtr &param_node,
+                                                 AbstractBasePtr ptr) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(param_node);
+  MS_EXCEPTION_IF_NULL(ptr);
+  if (!func_graph->has_flag(AUTO_PARALLEL) || (func_graph->flags().count(TRAINING) == 0) ||
+      func_graph->flags()[TRAINING]) {
+    return;
+  }
+
+  auto iter = param_shapes.find(param_node->name());
+  if (iter == param_shapes.end()) {
+    MS_LOG(WARNING) << "Can not found the shape for parameter " << param_node->name();
+    return;
+  }
+  std::vector<int> shape = iter->second;
+  std::shared_ptr<abstract::BaseShape> base_shape = std::make_shared<abstract::Shape>(shape);
+  ptr->set_shape(base_shape);
+  MS_LOG(DEBUG) << "The parameter name is " << param_node->name() << ", the shape is " << shape;
+}
+
+// Checkpoint the parameters' shape for training in auto-parallel or semi-auto-parallel mode
+void ParallelParameterContextCkptInTraining(const FuncGraphPtr &func_graph, const ParameterPtr &param_node,
+                                            const AbstractBasePtr &ptr) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(param_node);
+  MS_EXCEPTION_IF_NULL(ptr);
+  if (!func_graph->has_flag(AUTO_PARALLEL) || !func_graph->has_flag(TRAINING)) {
+    return;
+  }
+
+  std::vector<int> shape = dyn_cast<abstract::Shape>(ptr->GetShapeTrack())->shape();
+  auto ret = param_shapes.try_emplace(param_node->name(), shape);
+  if (!ret.second) {
+    MS_LOG(EXCEPTION) << "The shape for parameter name " << param_node->name() << " is existed";
+    return;
+  }
+
+  MS_LOG(DEBUG) << "The parameter name is " << param_node->name() << ", the shape is " << shape;
 }
 }  // namespace parallel
 }  // namespace mindspore

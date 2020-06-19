@@ -95,6 +95,11 @@ Status Edge::InitEdgeCost() {
                         << " failed, it may be caused by setting 'elementwise_op_strategy_follow' true. "
                            "Try to set 'elementwise_op_strategy_follow' false.";
     }
+    if (edge_name_.find(RESHAPE) != std::string::npos) {
+      MS_LOG(EXCEPTION) << "Generating cost for edge: " << edge_name_
+                        << " failed, it may be caused by setting different strategies for operators following Reshape. "
+                           "Try to fix that.";
+    }
     MS_LOG(EXCEPTION) << "Generating cost for edge: " << edge_name_ << " failed.";
   }
   return Status::SUCCESS;
@@ -298,6 +303,21 @@ Status Edge::CalculateMemoryCost() {
     }
   }
 
+  return SUCCESS;
+}
+
+Status Edge::CalculateMemoryCostForInference() {
+  // Currently, memory cost is NOT calculated for redistribution
+  if ((is_output_critical_ != 0) && (is_output_critical_ != 1)) {
+    MS_LOG(ERROR) << "Failure: unexpected output critical flag value: " << is_output_critical_;
+    return FAILED;
+  }
+  for (auto &cost_kv : cost_map_) {
+    auto &cost_v = cost_kv.second;
+    if (!cost_v.empty()) {
+      cost_v[0]->memory_with_reuse_ = 0;
+    }
+  }
   return SUCCESS;
 }
 }  // namespace parallel

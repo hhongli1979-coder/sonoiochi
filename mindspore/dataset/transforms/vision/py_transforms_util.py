@@ -455,6 +455,9 @@ def random_crop(img, size, padding, pad_if_needed, fill_value, padding_mode):
     def _input_to_factor(img, size):
         img_width, img_height = img.size
         height, width = size
+        if height > img_height or width > img_width:
+            raise ValueError("Crop size {} is larger than input image size {}".format(size, (img_height, img_width)))
+
         if width == img_width and height == img_height:
             return 0, 0, img_height, img_width
 
@@ -551,26 +554,28 @@ def adjust_hue(img, hue_factor):
     Returns:
         img (PIL Image), Hue adjusted image.
     """
-    if not -0.5 <= hue_factor <= 0.5:
-        raise ValueError('hue_factor {} is not in [-0.5, 0.5].'.format(hue_factor))
+    image = img
+    image_hue_factor = hue_factor
+    if not -0.5 <= image_hue_factor <= 0.5:
+        raise ValueError('image_hue_factor {} is not in [-0.5, 0.5].'.format(image_hue_factor))
 
-    if not is_pil(img):
-        raise TypeError(augment_error_message.format(type(img)))
+    if not is_pil(image):
+        raise TypeError(augment_error_message.format(type(image)))
 
-    input_mode = img.mode
-    if input_mode in {'L', '1', 'I', 'F'}:
-        return img
+    mode = image.mode
+    if mode in {'L', '1', 'I', 'F'}:
+        return image
 
-    h, s, v = img.convert('HSV').split()
+    hue, saturation, value = img.convert('HSV').split()
 
-    np_h = np.array(h, dtype=np.uint8)
+    np_hue = np.array(hue, dtype=np.uint8)
 
     with np.errstate(over='ignore'):
-        np_h += np.uint8(hue_factor * 255)
-    h = Image.fromarray(np_h, 'L')
+        np_hue += np.uint8(image_hue_factor * 255)
+    hue = Image.fromarray(np_hue, 'L')
 
-    img = Image.merge('HSV', (h, s, v)).convert(input_mode)
-    return img
+    image = Image.merge('HSV', (hue, saturation, value)).convert(mode)
+    return image
 
 
 def to_type(img, output_type):
@@ -1427,17 +1432,6 @@ def random_color(img, degrees):
     if not is_pil(img):
         raise TypeError('img should be PIL Image. Got {}'.format(type(img)))
 
-    if isinstance(degrees, (list, tuple)):
-        if len(degrees) != 2:
-            raise ValueError("Degrees must be a sequence length 2.")
-        if degrees[0] < 0:
-            raise ValueError("Degree value must be non-negative.")
-        if degrees[0] > degrees[1]:
-            raise ValueError("Degrees should be in (min,max) format. Got (max,min).")
-
-    else:
-        raise TypeError("Degrees must be a sequence in (min,max) format.")
-
     v = (degrees[1] - degrees[0]) * random.random() + degrees[0]
     return ImageEnhance.Color(img).enhance(v)
 
@@ -1458,17 +1452,6 @@ def random_sharpness(img, degrees):
 
     if not is_pil(img):
         raise TypeError('img should be PIL Image. Got {}'.format(type(img)))
-
-    if isinstance(degrees, (list, tuple)):
-        if len(degrees) != 2:
-            raise ValueError("Degrees must be a sequence length 2.")
-        if degrees[0] < 0:
-            raise ValueError("Degree value must be non-negative.")
-        if degrees[0] > degrees[1]:
-            raise ValueError("Degrees should be in (min,max) format. Got (max,min).")
-
-    else:
-        raise TypeError("Degrees must be a sequence in (min,max) format.")
 
     v = (degrees[1] - degrees[0]) * random.random() + degrees[0]
     return ImageEnhance.Sharpness(img).enhance(v)
@@ -1537,6 +1520,7 @@ def uniform_augment(img, transforms, num_ops):
     Uniformly select and apply a number of transforms sequentially from
     a list of transforms. Randomly assigns a probability to each transform for
     each image to decide whether apply it or not.
+    All the transforms in transform list must have the same input/output data type.
 
     Args:
         img: Image to be applied transformation.
@@ -1545,23 +1529,14 @@ def uniform_augment(img, transforms, num_ops):
 
     Returns:
         img, Transformed image.
+
     """
 
-    if transforms is None:
-        raise ValueError("transforms is not provided.")
-    if not isinstance(transforms, list):
-        raise ValueError("The transforms needs to be a list.")
-
-    if not isinstance(num_ops, int):
-        raise ValueError("Number of operations should be a positive integer.")
-    if num_ops < 1:
-        raise ValueError("Number of operators should equal or greater than one.")
-
-    for _ in range(num_ops):
-        AugmentOp = random.choice(transforms)
+    op_idx = np.random.choice(len(transforms), size=num_ops, replace=False)
+    for idx in op_idx:
+        AugmentOp = transforms[idx]
         pr = random.random()
         if random.random() < pr:
             img = AugmentOp(img.copy())
-        transforms.remove(AugmentOp)
 
     return img

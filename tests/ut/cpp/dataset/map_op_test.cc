@@ -55,8 +55,7 @@ class ThreeToOneOp : public TensorOp {
 
     uint32_t NumInput() override { return 3; }
     // Compute function that holds the actual implementation of the operation.
-    Status Compute(const std::vector<std::shared_ptr<Tensor>> &input,
-                   std::vector<std::shared_ptr<Tensor>> *output) override {
+    Status Compute(const TensorRow &input, TensorRow *output) override {
       output->push_back(input[0]);
       return Status::OK();
     };
@@ -74,8 +73,7 @@ class OneToThreeOp : public TensorOp {
 
     // Compute function that holds the actual implementation of the operation.
     // Simply pushing the same shared pointer of the first element of input vector three times.
-    Status Compute(const std::vector<std::shared_ptr<Tensor>> &input,
-                   std::vector<std::shared_ptr<Tensor>> *output) override {
+    Status Compute(const TensorRow &input, TensorRow *output) override {
       output->push_back(input[0]);
       output->push_back(input[0]);
       output->push_back(input[0]);
@@ -120,9 +118,8 @@ class MindDataTestMapOp : public UT::DatasetOpTesting {
 };
 
 std::shared_ptr<ImageFolderOp> ImageFolder(int64_t num_works, int64_t rows, int64_t conns, std::string path,
-                                           bool shuf = false, std::unique_ptr<Sampler> sampler = nullptr,
-                                           std::map<std::string, int32_t> map = {}, int64_t num_samples = 0,
-                                           bool decode = false);
+                                           bool shuf = false, std::shared_ptr<Sampler> sampler = nullptr,
+                                           std::map<std::string, int32_t> map = {}, bool decode = false);
 
 std::shared_ptr<ExecutionTree> Build(std::vector<std::shared_ptr<DatasetOp>> ops);
 
@@ -190,7 +187,7 @@ TEST_F(MindDataTestMapOp, TestByPosition) {
     EXPECT_EQ(tensor_list[i]->type(), golden_types[i]);
     EXPECT_EQ(tensor_list[i]->Rank(), golden_ranks[i]);
     EXPECT_EQ(tensor_list[i]->shape(), golden_shapes[i]);
-    EXPECT_NE(tensor_list[i]->StartAddr(), nullptr);
+    EXPECT_NE(tensor_list[i]->GetBuffer(), nullptr);
   }
 }
 
@@ -366,7 +363,7 @@ TEST_F(MindDataTestMapOp, Test1to3) {
       EXPECT_EQ(tensor_list[i]->type(), golden_types[i]);
       EXPECT_EQ(tensor_list[i]->Rank(), golden_ranks[i]);
       EXPECT_EQ(tensor_list[i]->shape(), golden_shapes[i]);
-      EXPECT_NE(tensor_list[i]->StartAddr(), nullptr);
+      EXPECT_NE(tensor_list[i]->GetBuffer(), nullptr);
     }
     rc = di.FetchNextTensorRow(&tensor_list);
     EXPECT_TRUE(rc.IsOk());
@@ -700,7 +697,7 @@ TEST_F(MindDataTestMapOp, ImageFolder_Decode_Repeat_Resize) {
     MS_LOG(DEBUG) << "row:" << i << "\tlabel:" << label << "\n";
     EXPECT_TRUE(img_class[(i % 44) / 11] == label);
     // Dump all the image into string, to be used as a comparison later.
-    result.append((char *) tensor_map["image"]->StartAddr(), (int64_t) tensor_map["image"]->Size());
+    result.append((char *)tensor_map["image"]->GetBuffer(), (int64_t)tensor_map["image"]->Size());
     di.GetNextAsMap(&tensor_map);
     i++;
   }
@@ -745,7 +742,7 @@ TEST_F(MindDataTestMapOp, ImageFolder_Decode_Repeat_Resize) {
     tensor_map["label"]->GetItemAt<int32_t>(&label, {});
     MS_LOG(DEBUG) << "row:" << i << "\tlabel:" << label << "\n";
     EXPECT_TRUE(img_class[(i % 44) / 11] == label);
-    result2.append((char *) tensor_map["image"]->StartAddr(), (int64_t) tensor_map["image"]->Size());
+    result2.append((char *)tensor_map["image"]->GetBuffer(), (int64_t)tensor_map["image"]->Size());
     di2.GetNextAsMap(&tensor_map);
     i++;
   }

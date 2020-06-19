@@ -15,24 +15,23 @@
 """ test math ops """
 import functools
 import numpy as np
+import pytest
+
 import mindspore as ms
+import mindspore.context as context
 import mindspore.nn as nn
-from mindspore.common.api import _executor
-from mindspore.common import dtype as mstype
-from mindspore.ops import prim_attr_register, PrimitiveWithInfer
 from mindspore import Tensor
+from mindspore.common import dtype as mstype
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
-from mindspore.ops import functional as F
-import mindspore.context as context
+from mindspore.ops import prim_attr_register, PrimitiveWithInfer
 from ..ut_filter import non_graph_engine
 from ....mindspore_test_framework.mindspore_test import mindspore_test
 from ....mindspore_test_framework.pipeline.forward.compile_forward \
     import pipeline_for_compile_forward_ge_graph_for_case_by_case_config
 from ....mindspore_test_framework.pipeline.forward.verify_exception \
     import pipeline_for_verify_exception_for_case_by_case_config
-import pytest
-
+context.set_context(mode=context.GRAPH_MODE)
 
 # pylint: disable=W0613
 # pylint: disable=W0231
@@ -102,10 +101,8 @@ def test_pow():
     result = testpow(input_tensor, power)
     assert np.all(result.asnumpy() == expect)
     net = PowNet()
-    with pytest.raises(TypeError):
-        net(input_tensor, True)
-    with pytest.raises(TypeError):
-        net(input_tensor, power2)
+    net(input_tensor, True)
+    net(input_tensor, power2)
 
 
 def test_exp():
@@ -305,8 +302,8 @@ class NetWithLossCumSum(nn.Cell):
         self.loss = VirtualLoss()
         self.network = network
 
-    def construct(self, input):
-        predict = self.network(input)
+    def construct(self, input_):
+        predict = self.network(input_)
         return self.loss(predict)
 
 
@@ -317,8 +314,8 @@ class GradWrapCumSum(nn.Cell):
         super(GradWrapCumSum, self).__init__()
         self.network = network
 
-    def construct(self, input):
-        return C.grad(self.network)(input)
+    def construct(self, input_):
+        return C.grad(self.network)(input_)
 
 
 class NetCumSum(nn.Cell):
@@ -329,8 +326,8 @@ class NetCumSum(nn.Cell):
         self.cumsum = P.CumSum()
         self.axis = 1
 
-    def construct(self, input):
-        return self.cumsum(input, self.axis)
+    def construct(self, input_):
+        return self.cumsum(input_, self.axis)
 
 
 class SignNet(nn.Cell):
@@ -341,6 +338,7 @@ class SignNet(nn.Cell):
     def construct(self, x):
         return self.sign(x)
 
+
 class AssignAdd(nn.Cell):
     def __init__(self):
         super().__init__()
@@ -350,6 +348,34 @@ class AssignAdd(nn.Cell):
     def construct(self, input_):
         self.inputdata = input_
         return self.op(self.inputdata, input_)
+
+
+class FloorNet(nn.Cell):
+    def __init__(self):
+        super(FloorNet, self).__init__()
+        self.floor = P.Floor()
+
+    def construct(self, x):
+        return self.floor(x)
+
+
+class Log1pNet(nn.Cell):
+    def __init__(self):
+        super(Log1pNet, self).__init__()
+        self.log1p = P.Log1p()
+
+    def construct(self, x):
+        return self.log1p(x)
+
+
+class ErfcNet(nn.Cell):
+    def __init__(self):
+        super(ErfcNet, self).__init__()
+        self.erfc = P.Erfc()
+
+    def construct(self, x):
+        return self.erfc(x)
+
 
 test_case_math_ops = [
     ('MatMulGrad', {
@@ -391,15 +417,27 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.array([[1., 0., -2.]], np.float32))],
         'desc_bprop': [Tensor(np.array([[1., 0., -2.]], np.float32))],
         'skip': ['backward']}),
+    ('Floor', {
+        'block': FloorNet(),
+        'desc_inputs': [Tensor(np.array([[1., 0., -2.]], np.float32))],
+        'desc_bprop': [Tensor(np.array([[1., 0., -2.]], np.float32))],
+        'skip': ['backward']}),
+    ('Log1p', {
+        'block': Log1pNet(),
+        'desc_inputs': [Tensor(np.array([[1.0, 2.0, 4.0]], np.float32))],
+        'desc_bprop': [Tensor(np.array([[1.0, 2.0, 4.0]], np.float32))],
+        'skip': ['backward']}),
+    ('Erfc', {
+        'block': ErfcNet(),
+        'desc_inputs': [Tensor(np.array([[1.0, 2.0, 4.0]], np.float32))],
+        'desc_bprop': [Tensor(np.array([[1.0, 2.0, 4.0]], np.float32))],
+    }),
 ]
 
 test_case_lists = [test_case_math_ops]
 test_exec_case = functools.reduce(lambda x, y: x + y, test_case_lists)
 # use -k to select certain testcast
 # pytest tests/python/ops/test_ops.py::test_backward -k LayerNorm
-
-
-import mindspore.context as context
 
 
 @non_graph_engine
@@ -423,7 +461,7 @@ raise_set = [
         'block': (lambda x: P.StridedSlice(new_axis_mask="1.1"), {'exception': TypeError}),
         'desc_inputs': [0]}),
     ('AssignAdd_Error', {
-        'block': (P.AssignAdd(), {'exception': TypeError}),
+        'block': (P.AssignAdd(), {'exception': IndexError}),
         'desc_inputs': [[1]]}),
 ]
 

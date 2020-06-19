@@ -13,12 +13,12 @@
 # limitations under the License.
 # ============================================================================
 
+import numpy as np
 import pytest
+
+import mindspore.context as context
 from mindspore import Tensor
 from mindspore.ops import operations as P
-import mindspore.nn as nn
-import numpy as np
-import mindspore.context as context
 
 
 @pytest.mark.level0
@@ -35,4 +35,3 @@ def test_sqrt():
     output_ms = P.Rsqrt()(Tensor(x_np))
     output_np = 1 / np.sqrt(x_np)
     assert np.allclose(output_ms.asnumpy(), output_np)
-

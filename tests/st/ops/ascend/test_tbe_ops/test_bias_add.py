@@ -12,19 +12,21 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-from mindspore import Tensor
-from mindspore.ops import operations as P
-import mindspore.nn as nn
-from mindspore.common.api import ms_function
 import numpy as np
+
 import mindspore.context as context
+import mindspore.nn as nn
+from mindspore import Tensor
 from mindspore.common.initializer import initializer
 from mindspore.common.parameter import Parameter
+from mindspore.ops import operations as P
+
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 
 
 class Net(nn.Cell):
     """Net definition"""
+
     def __init__(self,
                  output_channels,
                  bias_init='zeros',
@@ -33,7 +35,7 @@ class Net(nn.Cell):
         self.biasAdd = P.BiasAdd()
 
         if isinstance(bias_init, Tensor):
-            if bias_init.dim() != 1 or bias_init.shape()[0] != output_channels:
+            if bias_init.dim() != 1 or bias_init.shape[0] != output_channels:
                 raise ValueError("bias_init shape error")
 
         self.bias = Parameter(initializer(
@@ -51,4 +53,3 @@ def test_compile():
     # enable it when staging function is ready
     output = net(input_data)
     print(output.asnumpy())
-

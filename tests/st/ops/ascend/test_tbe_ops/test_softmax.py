@@ -12,27 +12,30 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+import numpy as np
+
+import mindspore.context as context
+import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.ops import operations as P
-import mindspore.nn as nn
-from mindspore.common.api import ms_function
-import numpy as np
-import mindspore.context as context
-from mindspore.common.initializer import initializer
-from mindspore.common.parameter import Parameter
+
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+
+
 class Net(nn.Cell):
     def __init__(self):
         super(Net, self).__init__()
         self.Softmax = P.Softmax()
-        
+
     def construct(self, x):
         return self.Softmax(x)
 
-x = np.array([[5, 1]]).astype(np.float32)
+
+arr_x = np.array([[5, 1]]).astype(np.float32)
+
 
 def test_net():
     softmax = Net()
-    output = softmax(Tensor(x))
-    print(x)
+    output = softmax(Tensor(arr_x))
+    print(arr_x)
     print(output.asnumpy())

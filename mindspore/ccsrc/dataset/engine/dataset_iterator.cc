@@ -83,7 +83,19 @@ Status IteratorBase::FetchNextTensorRow(TensorRow *out_row) {
 }
 
 // Constructor of the DatasetIterator
-DatasetIterator::DatasetIterator(std::shared_ptr<ExecutionTree> exe_tree) : IteratorBase(), root_(exe_tree->root()) {}
+DatasetIterator::DatasetIterator(std::shared_ptr<ExecutionTree> exe_tree)
+    : IteratorBase(),
+      root_(exe_tree->root()),
+      tracing_(nullptr),
+      cur_batch_num_(0),
+      cur_connector_size_(0),
+      cur_connector_capacity_(0) {
+  std::shared_ptr<Tracing> node;
+  Status s = exe_tree->GetProfilingManager()->GetTracingNode(kDatasetIteratorTracingName, &node);
+  if (s.IsOk()) {
+    tracing_ = std::dynamic_pointer_cast<DatasetIteratorTracing>(node);
+  }
+}
 
 DatasetIterator::~DatasetIterator() = default;
 
@@ -101,6 +113,10 @@ Status DatasetIterator::FetchNextTensorRow(TensorRow *out_row) {
 
   // Check if we need to get a new DataBuffer to iterate.
   if (curr_buffer_ == nullptr || curr_buffer_->NumRows() == 0) {
+    if (tracing_ != nullptr) {
+      cur_connector_size_ = root_->ConnectorSize();
+      cur_connector_capacity_ = root_->ConnectorCapacity();
+    }
     RETURN_IF_NOT_OK(root_->GetNextBuffer(&curr_buffer_));
 
     // Since GetNextBuffer was used rather than GetNextInput(), it means we need to manually
@@ -110,7 +126,7 @@ Status DatasetIterator::FetchNextTensorRow(TensorRow *out_row) {
     // An eoe buffer will be immediately followed by an eof buffer, which signals the shutdown of
     // all operators.
     if (curr_buffer_->eoe()) {
-      MS_LOG(INFO) << "End of data iteration. Fetch eof and then return empty row.";
+      MS_LOG(DEBUG) << "End of data iteration. Fetch eof and then return empty row.";
 
       // Before returning the last empty vector, fetch the eof buffer which should be the last
       // buffer, and then free it.
@@ -121,6 +137,8 @@ Status DatasetIterator::FetchNextTensorRow(TensorRow *out_row) {
       }
       eof_handled_ = true;
       curr_buffer_.reset();  // explicitly free the eof buffer
+      // Set tree to Finished state
+      root_->Tree()->SetFinished();
 
       return Status::OK();
     }
@@ -131,13 +149,18 @@ Status DatasetIterator::FetchNextTensorRow(TensorRow *out_row) {
       // flow of an eof up the pipeline by itself.
       eof_handled_ = true;
       curr_buffer_.reset();  // explicitly free the eof buffer
+      // Set tree to Finished state
+      root_->Tree()->SetFinished();
       return Status::OK();
     }
   }
 
   // If we got this far, now it's time to pop that next row for return to caller
   RETURN_IF_NOT_OK(curr_buffer_->PopRow(out_row));
-
+  if (tracing_ != nullptr) {
+    cur_batch_num_++;
+    tracing_->Record(CONNECTOR_DEPTH, cur_connector_capacity_, cur_batch_num_, cur_connector_size_);
+  }
   return Status::OK();
 }
 
@@ -199,13 +222,13 @@ Status ChildIterator::FetchNextTensorRow(TensorRow *out_row) {
     // Instead, if an eoe is picked up here, we simply return an empty vector and it's up to the
     // caller to decide what it wants to do next.
     if (curr_buffer_->eoe()) {
-      MS_LOG(INFO) << "Child iterator picked up EOE.";
+      MS_LOG(DEBUG) << "Child iterator picked up EOE.";
       end_epoch_ = true;
       return Status::OK();
     }
 
     if (curr_buffer_->eof()) {
-      MS_LOG(INFO) << "Child iterator picked up EOF.";
+      MS_LOG(DEBUG) << "Child iterator picked up EOF.";
       eof_handled_ = true;
       return Status::OK();
     }
@@ -226,10 +249,10 @@ Status ChildIterator::Drain() {
     // - drain (will not actually drain because you are already at the end of the iteration)
     // However, the next time after that, it will perform it's normal draining activities.
     end_epoch_ = false;
-    MS_LOG(INFO) << "No operation drain, already at end of epoch.";
+    MS_LOG(DEBUG) << "No operation drain, already at end of epoch.";
     return Status::OK();
   }
-  MS_LOG(INFO) << "Child draining buffers until eoe.";
+  MS_LOG(DEBUG) << "Child draining buffers until eoe.";
   // else we drain until eoe or eof, eof here is for sanity check
   while (!curr_buffer_->eoe() && !curr_buffer_->eof()) {
     RETURN_IF_NOT_OK(current_op_->GetNextInput(&curr_buffer_, worker_id_, child_idx_));

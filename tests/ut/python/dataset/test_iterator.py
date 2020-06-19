@@ -14,7 +14,7 @@
 # ==============================================================================
 import numpy as np
 import pytest
-import copy
+
 import mindspore.dataset as ds
 from mindspore.dataset.engine.iterators import ITERATORS_LIST, _cleanup
 

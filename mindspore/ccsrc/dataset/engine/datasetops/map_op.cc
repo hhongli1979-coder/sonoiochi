@@ -27,6 +27,7 @@
 #include "dataset/engine/data_buffer.h"
 #include "dataset/engine/db_connector.h"
 #include "dataset/engine/execution_tree.h"
+#include "dataset/engine/opt/pass.h"
 #include "dataset/kernels/tensor_op.h"
 #include "utils/log_adapter.h"
 #include "dataset/util/task_manager.h"
@@ -53,19 +54,20 @@ Status MapOp::Builder::sanityCheck() const {
 Status MapOp::Builder::Build(std::shared_ptr<MapOp> *ptr) {
   RETURN_IF_NOT_OK(sanityCheck());
   *ptr = std::make_shared<MapOp>(std::move(build_in_col_names_), std::move(build_out_col_names_),
-                                 std::move(build_tensor_funcs_), build_num_workers_, build_op_connector_size_,
-                                 build_perf_mode_);
+                                 std::move(build_tensor_funcs_), std::move(build_col_order_), build_num_workers_,
+                                 build_op_connector_size_, build_perf_mode_);
   return Status::OK();
 }
 
 // Constructor of MapOp
 MapOp::MapOp(const std::vector<std::string> &in_col_names, const std::vector<std::string> &out_col_names,
-             std::vector<std::shared_ptr<TensorOp>> tensor_funcs, int32_t num_workers, int32_t op_connector_size,
-             bool perf_mode)
+             std::vector<std::shared_ptr<TensorOp>> tensor_funcs, const std::vector<std::string> &columns_order,
+             int32_t num_workers, int32_t op_connector_size, bool perf_mode)
     : ParallelOp(num_workers, op_connector_size),
       tfuncs_(std::move(tensor_funcs)),
       in_columns_(in_col_names),
       out_columns_(out_col_names),
+      columns_order_(columns_order),
       perf_mode_(perf_mode) {
   // If caller didn't specify the out_col_names, assume they are same as the in_columns.
   if (out_columns_.empty() || out_columns_[0].empty()) {
@@ -292,7 +294,7 @@ Status MapOp::WorkerEntryInit(const DataBuffer *in_buf) {
 
       // Before we continue, issue a sanity check to make sure the input columns from user and the incoming
       // columns from child are correct
-      this->ValidateInColumns(current_name_id_map);
+      RETURN_IF_NOT_OK(this->ValidateInColumns(current_name_id_map));
 
       // initialize keep_input_columns, true means to keep the column.
       keep_input_columns_.resize(num_cols, true);
@@ -312,7 +314,7 @@ Status MapOp::WorkerEntryInit(const DataBuffer *in_buf) {
     }
   }  // mutex lock will release here
 
-  MS_LOG(INFO) << "Column name map for map op set: " << this->ColumnNameMapAsString();
+  MS_LOG(DEBUG) << "Column name map for map op set: " << this->ColumnNameMapAsString();
   return Status::OK();
 }
 
@@ -369,6 +371,12 @@ void MapOp::CreateFinalColMap(std::unordered_map<std::string, int32_t> *col_name
     // Set the base class final column id map result
     column_name_id_map_ = final_col_name_id_map;
   }
+}
+
+// Visitor accept method for NodePass
+Status MapOp::Accept(NodePass *p, bool *modified) {
+  // Downcast shared pointer then call visitor
+  return p->RunOnNode(std::static_pointer_cast<MapOp>(shared_from_this()), modified);
 }
 }  // namespace dataset
 }  // namespace mindspore

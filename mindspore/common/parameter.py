@@ -14,11 +14,15 @@
 # ============================================================================
 
 """Parameter for cell."""
-from copy import copy, deepcopy
-from .initializer import initializer
-from .tensor import Tensor
+import numbers
+from copy import copy
+from mindspore import context
+from . import dtype as mstype
+from .initializer import initializer, Initializer
+from .tensor import Tensor, MetaTensor
 from .._checkparam import _check_str_by_regular
 from ..parallel._utils import _set_clone_info, _CloneInfo
+from ..parallel._tensor import _get_slice_index
 
 __all__ = ['Parameter', 'ParameterTuple']
 
@@ -41,19 +45,25 @@ class Parameter:
         Each parameter of Cell is represented by Parameter class.
 
     Args:
-        default_input (Tensor): A parameter tensor.
+        default_input (Union[Tensor, Initializer]): Parameter data, when `default_input` is` Initializer`,
+            the data stored by Parameter is `MetaTensor`, otherwise it is `Tensor`.
         name (str): Name of the child parameter.
         requires_grad (bool): True if the parameter requires gradient. Default: True.
         layerwise_parallel (bool): A kind of model parallel mode. When layerwise_parallel is true in paralle mode,
             broadcast and gradients communication would not be applied on parameters. Default: False.
+        sparse_grad (bool): True if the parameter's gradient is sparse. Default: False.
     """
-    def __init__(self, default_input, name, requires_grad=True, layerwise_parallel=False):
+    def __init__(self, default_input, name, requires_grad=True, layerwise_parallel=False, sparse_grad=False):
         self.set_parameter_data(default_input)
         self.name = name
         self.requires_grad = requires_grad
         self.layerwise_parallel = layerwise_parallel
+        self.sparse_grad = sparse_grad
         self._is_init = False
+        self._sliced = False
         self.clone_info = _CloneInfo()
+        if context.get_context("mode") == context.PYNATIVE_MODE:
+            self.init_data()
 
     def __repr__(self):
         format_str = 'Parameter (name={name})'
@@ -90,6 +100,15 @@ class Parameter:
         self._name = name_
 
     @property
+    def sliced(self):
+        """Get slice status of the parameter."""
+        return self._sliced
+
+    @sliced.setter
+    def sliced(self, sliced_):
+        self._sliced = sliced_
+
+    @property
     def is_init(self):
         """Get init status of the parameter."""
         return self._is_init
@@ -121,9 +140,15 @@ class Parameter:
         x.name = prefix + '.' + x.name
         x.is_init = False
         if init != 'same':
-            shape = self.default_input.shape()
-            dtype = self.default_input.dtype()
-            x.default_input = initializer(init, shape=shape, dtype=dtype)
+            shape = self.default_input.shape
+            dtype = self.default_input.dtype
+            if isinstance(init, (str, Initializer, numbers.Number)):
+                x.init_mode = initializer(init, shape=shape, dtype=dtype)
+                x.default_input = MetaTensor(dtype, shape)
+                if context.get_context("mode") == context.PYNATIVE_MODE:
+                    x.init_data()
+            else:
+                x.default_input = initializer(init, shape=shape, dtype=dtype)
 
         x.clone_info = copy(self.clone_info)
         _set_clone_info(self.clone_info, x.clone_info)
@@ -151,28 +176,34 @@ class Parameter:
         self._requires_grad = value
 
     @property
+    def sparse_grad(self):
+        """Return whether the parameter's gradient is sparse."""
+        return self._sparse_grad
+
+    @sparse_grad.setter
+    def sparse_grad(self, value=True):
+        if not isinstance(value, bool):
+            raise TypeError("`sparse_grad` parameter must be bool type")
+        self._sparse_grad = value
+
+    @property
     def data(self):
         return self.default_input
 
     def __add__(self, other):
-        res = deepcopy(self)
-        res.default_input = res.default_input + other
-        return res
+        return self.default_input + other
 
     def __sub__(self, other):
-        res = deepcopy(self)
-        res.default_input = res.default_input - other
-        return res
+        return self.default_input - other
 
     def __mul__(self, other):
-        res = deepcopy(self)
-        res.default_input = res.default_input * other
-        return res
+        return self.default_input * other
 
     def __truediv__(self, other):
-        res = deepcopy(self)
-        res.default_input = res.default_input / other
-        return res
+        return self.default_input / other
+
+    def __setitem__(self, index, value):
+        return self
 
     def set_parameter_data(self, data):
         """Set `default_input` of current `Parameter`."""
@@ -181,9 +212,52 @@ class Parameter:
         if isinstance(data, Tensor):
             # make a copy of Tensor to init the parameter
             data = Tensor(data.asnumpy().copy())
+            data.init_flag = False
+        elif isinstance(data, Initializer):
+            self.init_mode = data
+            data = MetaTensor(self.init_mode.dtype, self.init_mode.shape)
+        elif isinstance(data, int):
+            data = Tensor(data, dtype=mstype.int32)
+        elif isinstance(data, float):
+            data = Tensor(data, dtype=mstype.float32)
         else:
             data = Tensor(data)
+            data.init_flag = False
+
         self.default_input = data
+
+
+    def init_data(self, layout=None, set_sliced=False):
+        """
+        Init data of the parameter.
+
+        Args:
+            layout (list[list[int]]): Parameter slice layout [dev_mat, tensor_map, slice_shape].
+
+                - dev_mat (list[int]): Device matrix.
+                - tensor_map (list[int]): Tensor map.
+                - slice_shape (list[int]): Shape of slice.
+            set_sliced (bool): True if should set parameter sliced after init the data of initializer.
+                Default: False.
+        """
+        if not isinstance(self.default_input, MetaTensor):
+            return
+        if layout is not None:
+            if not isinstance(layout, list):
+                raise TypeError("The layout should be list! layout is {}."
+                                .format(layout))
+            if len(layout) != 3:
+                raise ValueError("The length of layout must be 3! layout is {}."
+                                 .format(layout))
+            self.init_mode.shape = layout[2]
+            slice_index = int(_get_slice_index(layout[0], layout[1]))
+            self.default_input = self.init_mode.to_tensor(slice_index)
+        else:
+            self.default_input = self.init_mode.to_tensor()
+
+        self.init_mode = None
+        if set_sliced:
+            self.sliced = True
 
 
 class ParameterTuple(tuple):

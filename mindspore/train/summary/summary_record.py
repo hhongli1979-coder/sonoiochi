@@ -62,7 +62,7 @@ class SummaryRecord:
         It writes the event log to a file by executing the record method. In addition,
         if the SummaryRecord object is created and the summary operator is used in the network,
         even if the record method is not called, the event in the cache will be written to the
-        file at the end of execution or when the summary is closed.
+        file at the end of execution. Make sure to close the SummaryRecord object at the end.
 
     Args:
         log_dir (str): The log_dir is a directory location to save the summary.
@@ -77,8 +77,8 @@ class SummaryRecord:
         RuntimeError: If the log_dir can not be resolved to a canonicalized absolute pathname.
 
     Examples:
-        >>> summary_record = SummaryRecord(log_dir="/opt/log", queue_max_size=50, flush_time=6,
-        >>>                                file_prefix="xxx_", file_suffix="_yyy")
+        >>> with SummaryRecord(log_dir="/opt/log", file_prefix="xxx_", file_suffix="_yyy") as summary_record:
+        >>>     pass
     """
 
     def __init__(self,
@@ -88,6 +88,8 @@ class SummaryRecord:
                  file_prefix="events",
                  file_suffix="_MS",
                  network=None):
+
+        self._event_writer, self._closed = None, False
 
         _check_str_by_regular(file_prefix)
         _check_str_by_regular(file_suffix)
@@ -113,7 +115,6 @@ class SummaryRecord:
         self.suffix = file_suffix
         self.network = network
         self.has_graph = False
-        self._closed = False
 
         # create the summary writer file
         self.event_file_name = get_event_file_name(self.prefix, self.suffix)
@@ -121,8 +122,24 @@ class SummaryRecord:
             self.full_file_name = os.path.join(self.log_path, self.event_file_name)
         except Exception as ex:
             raise RuntimeError(ex)
-        self.event_writer = EventWriter(self.full_file_name, self.flush_time)
-        self.event_writer.write(package_init_event().SerializeToString())
+
+    def _init_event_writer(self):
+        """Init event writer and write metadata."""
+        event_writer = EventWriter(self.full_file_name, self.flush_time)
+        event_writer.write(package_init_event().SerializeToString())
+        return event_writer
+
+    def __enter__(self):
+        """Enter the context manager."""
+        if not self._event_writer:
+            self._event_writer = self._init_event_writer()
+        if self._closed:
+            raise ValueError('SummaryRecord has been closed.')
+        return self
+
+    def __exit__(self, extype, exvalue, traceback):
+        """Exit the context manager."""
+        self.close()
 
     def record(self, step, train_network=None):
         """
@@ -133,9 +150,8 @@ class SummaryRecord:
             train_network (Cell): The network that called the callback.
 
         Examples:
-            >>> summary_record = SummaryRecord(log_dir="/opt/log", queue_max_size=50, flush_time=6,
-            >>>                                file_prefix="xxx_", file_suffix="_yyy")
-            >>> summary_record.record(step=2)
+            >>> with SummaryRecord(log_dir="/opt/log", file_prefix="xxx_", file_suffix="_yyy") as summary_record:
+            >>>     summary_record.record(step=2)
 
         Returns:
             bool, whether the record process is successful or not.
@@ -147,6 +163,9 @@ class SummaryRecord:
         if not isinstance(step, int) or isinstance(step, bool):
             raise ValueError("`step` should be int")
         # Set the current summary of train step
+        if not self._event_writer:
+            self._event_writer = self._init_event_writer()
+            logger.warning('SummaryRecord should be used as context manager for a with statement.')
 
         if self.network is not None and not self.has_graph:
             graph_proto = self.network.get_func_graph_proto()
@@ -155,14 +174,14 @@ class SummaryRecord:
             if graph_proto is None:
                 logger.error("Failed to get proto for graph")
             else:
-                self.event_writer.write(package_graph_event(graph_proto).SerializeToString())
+                self._event_writer.write(package_graph_event(graph_proto).SerializeToString())
                 self.has_graph = True
                 if not _summary_tensor_cache:
                     return True
 
         data = _get_summary_tensor_data()
         if not data:
-            logger.error("The step(%r) does not have record data.", step)
+            logger.info("The step(%r) does not have record data.", step)
             return False
         if self.queue_max_size > 0 and len(data) > self.queue_max_size:
             logger.error("The size of data record is %r, which is greater than queue_max_size %r.", len(data),
@@ -173,7 +192,7 @@ class SummaryRecord:
         if not result:
             logger.error("The step(%r) summary data is invalid.", step)
             return False
-        self.event_writer.write((result, step))
+        self._event_writer.write((result, step))
         logger.debug("Send the summary data to scheduler for saving, step = %d", step)
         return True
 
@@ -183,9 +202,8 @@ class SummaryRecord:
         Get the full path of the log file.
 
         Examples:
-            >>> summary_record = SummaryRecord(log_dir="/opt/log", queue_max_size=50, flush_time=6,
-            >>>                                file_prefix="xxx_", file_suffix="_yyy")
-            >>> print(summary_record.log_dir)
+            >>> with SummaryRecord(log_dir="/opt/log", file_prefix="xxx_", file_suffix="_yyy") as summary_record:
+            >>>     print(summary_record.log_dir)
 
         Returns:
             String, the full path of log file.
@@ -199,28 +217,29 @@ class SummaryRecord:
         Call it to make sure that all pending events have been written to disk.
 
         Examples:
-            >>> summary_record = SummaryRecord(log_dir="/opt/log", queue_max_size=50, flush_time=6,
-            >>>                                file_prefix="xxx_", file_suffix="_yyy")
-            >>> summary_record.flush()
+            >>> with SummaryRecord(log_dir="/opt/log", file_prefix="xxx_", file_suffix="_yyy") as summary_record:
+            >>>     summary_record.flush()
         """
         if self._closed:
             logger.error("The record writer is closed and can not flush.")
-        else:
-            self.event_writer.flush()
+        elif self._event_writer:
+            self._event_writer.flush()
 
     def close(self):
         """
-        Flush all events and close summary records.
+        Flush all events and close summary records. Please use with statement to autoclose.
 
         Examples:
-            >>> summary_record = SummaryRecord(log_dir="/opt/log", queue_max_size=50, flush_time=6,
-            >>>                                file_prefix="xxx_", file_suffix="_yyy")
-            >>> summary_record.close()
+            >>> with SummaryRecord(log_dir="/opt/log", file_prefix="xxx_", file_suffix="_yyy") as summary_record:
+            >>>     pass # summary_record autoclosed
         """
-        if not self._closed:
+        if not self._closed and self._event_writer:
             # event writer flush and close
-            self.event_writer.close()
+            self._event_writer.close()
             self._closed = True
+
+    def __del__(self) -> None:
+        self.close()
 
     def _data_convert(self, summary):
         """Convert the data."""

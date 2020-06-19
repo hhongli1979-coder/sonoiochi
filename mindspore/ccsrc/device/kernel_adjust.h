@@ -26,7 +26,7 @@
 #include "session/kernel_graph.h"
 #include "kernel/kernel_build_info.h"
 #include "session/session_context.h"
-#include "ir/meta_tensor.h"
+#include "ir/tensor.h"
 #include "device/ascend/profiling/profiling_utils.h"
 #include "device/kernel_info.h"
 
@@ -51,10 +51,9 @@ class KernelAdjust {
     static KernelAdjust instance;
     return instance;
   }
-  void Reorder(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr);
+  void Reorder(const std::shared_ptr<session::KernelGraph> &kernel_graph);
   void InsertSwitchLoop(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr);
-  bool StepLoadCtrlInputs(const std::shared_ptr<session::Context> &context,
-                          const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr);
+  bool StepLoadCtrlInputs(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr);
   void Profiling(NotNull<session::KernelGraph *> kernel_graph_ptr);
   static bool NeedInsertSwitch();
   CNodePtr CreateStreamActiveOp(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr);

@@ -15,11 +15,13 @@
 
 import numpy as np
 import pytest
-from mindspore import Tensor
-from mindspore.ops import operations as P
-import mindspore.nn as nn
-from mindspore.common.api import ms_function
+
 import mindspore.context as context
+import mindspore.nn as nn
+from mindspore import Tensor
+from mindspore.common.api import ms_function
+from mindspore.ops import operations as P
+from mindspore.ops.operations import _quant_ops as Q
 
 context.set_context(device_target='GPU')
 
@@ -27,7 +29,7 @@ context.set_context(device_target='GPU')
 class Net(nn.Cell):
     def __init__(self):
         super(Net, self).__init__()
-        self.op = P.BatchNormFold2(100000)
+        self.op = Q.BatchNormFold2(100000)
 
     @ms_function
     def construct(self, x, beta, gamma, batch_std, batch_mean, running_std, running_mean, current_step):
@@ -67,8 +69,9 @@ def test_batchnrom_fold2():
     current_step = np.array([0]).astype('int32')
     output = net(Tensor(x), Tensor(beta), Tensor(gamma), Tensor(batch_std), Tensor(batch_mean),
                  Tensor(running_std), Tensor(running_mean), Tensor(current_step))
-    expect = (x + beta.reshape(-1, 1, 1) - (gamma * running_mean / running_std).reshape(-1, 1,
-                                                                                        1) if current_step >= freeze_bn else
+    expect = (x + beta.reshape(-1, 1,
+                               1) - (gamma * running_mean / running_std).reshape(-1, 1,
+                                                                                 1) if current_step >= freeze_bn else
               x * (running_std / batch_std).reshape(-1, 1, 1) + (beta - gamma * batch_mean / batch_std).reshape(-1, 1,
                                                                                                                 1))
     error = np.ones(shape=expect.shape) * 1.0e-6
@@ -79,8 +82,9 @@ def test_batchnrom_fold2():
     current_step = np.array([100000]).astype('int32')
     output = net(Tensor(x), Tensor(beta), Tensor(gamma), Tensor(batch_std), Tensor(batch_mean), Tensor(running_std),
                  Tensor(running_mean), Tensor(current_step))
-    expect = (x + beta.reshape(-1, 1, 1) - (gamma * running_mean / running_std).reshape(-1, 1,
-                                                                                        1) if current_step >= freeze_bn else
+    expect = (x + beta.reshape(-1, 1,
+                               1) - (gamma * running_mean / running_std).reshape(-1, 1,
+                                                                                 1) if current_step >= freeze_bn else
               x * (batch_std / running_std).reshape(-1, 1, 1) + (beta - gamma * batch_mean / batch_std).reshape(-1, 1,
                                                                                                                 1))
     error = np.ones(shape=expect.shape) * 1.0e-6

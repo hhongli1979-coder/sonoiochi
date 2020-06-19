@@ -71,11 +71,7 @@ class ReplaceApplicator : public AnfVisitor {
 using CriterionFuncType = std::function<bool(FuncGraphPtr, AnfNodePtr)>;
 
 bool IsTrivial(const FuncGraphPtr &fg, AnfNodePtr) {
-  auto &s = fg->nodes();
-  int n_cnode = std::count_if(s.begin(), s.end(), [](const AnfNodePtr &n) {
-    MS_EXCEPTION_IF_NULL(n);
-    return n->isa<CNode>();
-  });
+  auto n_cnode = fg->nodes().size() - fg->parameters().size();
   // There is at least one CNode(return, other_node).
   return n_cnode <= 2;
 }
@@ -167,7 +163,8 @@ class InlinerBase : public AnfVisitor {
     auto params = fg->parameters();
     auto old_size = params.size();
     if (old_size != new_params.size()) {
-      MS_LOG(EXCEPTION) << "Parameter size not match.";
+      MS_LOG(EXCEPTION) << "Parameter size not match." << old_size << " new " << new_params.size()
+                        << fg->output()->DebugString(10);
     }
     for (size_t i = 0; i < old_size; i++) {
       (void)mng->Replace(params[i], new_params[i]);

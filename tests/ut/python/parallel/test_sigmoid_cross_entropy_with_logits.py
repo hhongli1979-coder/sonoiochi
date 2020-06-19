@@ -13,11 +13,12 @@
 # limitations under the License.
 
 import numpy as np
+
 import mindspore as ms
 from mindspore import context, Tensor, Parameter
+from mindspore.common.api import _executor
 from mindspore.nn import Cell, TrainOneStepCell, Momentum
 from mindspore.ops import operations as P
-from mindspore.common.api import _executor
 
 
 class Net(Cell):
@@ -38,11 +39,11 @@ _w1 = Tensor(np.ones([128, 64]), dtype=ms.float32)
 _b = Tensor(np.ones([128, 64]), dtype=ms.float32)
 
 
-def compile(net):
+def compile_net(net):
     optimizer = Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
     train_net = TrainOneStepCell(net, optimizer)
     train_net.set_auto_parallel()
-    _executor.compile(train_net, _x,  _b)
+    _executor.compile(train_net, _x, _b)
     context.reset_auto_parallel_context()
 
 
@@ -51,7 +52,7 @@ def test_sigmoid_cross_entropy_with_logits_data_parallel():
     strategy1 = ((16, 1), (16, 1))
     strategy2 = ((16, 1), (16, 1))
     net = Net(_w1, strategy1, strategy2)
-    compile(net)
+    compile_net(net)
 
 
 def test_sigmoid_cross_entropy_with_logits_model_parallel():
@@ -59,7 +60,7 @@ def test_sigmoid_cross_entropy_with_logits_model_parallel():
     strategy1 = ((1, 16), (1, 16))
     strategy2 = ((1, 16), (1, 16))
     net = Net(_w1, strategy1, strategy2)
-    compile(net)
+    compile_net(net)
 
 
 def test_sigmoid_cross_entropy_with_logits_hybrid_parallel():
@@ -67,13 +68,13 @@ def test_sigmoid_cross_entropy_with_logits_hybrid_parallel():
     strategy1 = ((2, 8), (2, 8))
     strategy2 = ((2, 8), (2, 8))
     net = Net(_w1, strategy1, strategy2)
-    compile(net)
+    compile_net(net)
 
 
 def test_sigmoid_cross_entropy_with_logits_auto_parallel():
     context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=16, global_rank=0)
     net = Net(_w1)
-    compile(net)
+    compile_net(net)
 
 
 def test_sigmoid_cross_entropy_with_logits_repeat_calc():
@@ -81,4 +82,4 @@ def test_sigmoid_cross_entropy_with_logits_repeat_calc():
     strategy1 = ((2, 8), (2, 8))
     strategy2 = ((2, 2), (2, 2))
     net = Net(_w1, strategy1, strategy2)
-    compile(net)
+    compile_net(net)

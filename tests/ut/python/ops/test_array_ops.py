@@ -14,19 +14,21 @@
 # ============================================================================
 """ test array ops """
 import functools
-import pytest
 import numpy as np
+import pytest
+from mindspore._c_expression import signature_dtype as sig_dtype
+from mindspore._c_expression import signature_kind as sig_kind
+from mindspore._c_expression import signature_rw as sig_rw
+
 import mindspore as ms
 from mindspore import Tensor
+from mindspore.common import dtype as mstype
 from mindspore.nn import Cell
 from mindspore.ops import operations as P
+from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops import prim_attr_register
-from mindspore.common import dtype as mstype
-from mindspore.ops.primitive import Primitive, PrimitiveWithInfer
-from mindspore._c_expression import signature_dtype as sig_dtype
-from mindspore._c_expression import signature_rw as sig_rw
-from mindspore._c_expression import signature_kind as sig_kind
-
+from mindspore.ops.primitive import PrimitiveWithInfer
+import mindspore.context as context
 from ..ut_filter import non_graph_engine
 from ....mindspore_test_framework.mindspore_test import mindspore_test
 from ....mindspore_test_framework.pipeline.forward.compile_forward \
@@ -108,6 +110,7 @@ def test_argmin_invalid_output_type():
     with pytest.raises(TypeError):
         P.Argmin(-1, mstype.bool_)
 
+
 class CustomOP(PrimitiveWithInfer):
     __mindspore_signature__ = (sig_dtype.T, sig_dtype.T, sig_dtype.T1,
                                sig_dtype.T1, sig_dtype.T2, sig_dtype.T2,
@@ -146,9 +149,9 @@ class CustNet1(Cell):
         self.float1 = 5.1
 
     def construct(self):
-        x =self.op(self.t1, self.t1, self.int1,
-                   self.float1, self.int1, self.float1,
-                   self.t2, self.t1, self.int1)
+        x = self.op(self.t1, self.t1, self.int1,
+                    self.float1, self.int1, self.float1,
+                    self.t2, self.t1, self.int1)
         return x
 
 
@@ -226,6 +229,73 @@ class SpaceToBatchNet(Cell):
         return self.space_to_batch(x)
 
 
+class PackNet(Cell):
+    def __init__(self):
+        super(PackNet, self).__init__()
+        self.pack = P.Pack()
+
+    def construct(self, x):
+        return self.pack((x, x))
+
+
+class UnpackNet(Cell):
+    def __init__(self):
+        super(UnpackNet, self).__init__()
+        self.unpack = P.Unpack()
+
+    def construct(self, x):
+        return self.unpack(x)
+class SpaceToDepthNet(Cell):
+    def __init__(self):
+        super(SpaceToDepthNet, self).__init__()
+        block_size = 2
+        self.space_to_depth = P.SpaceToDepth(block_size)
+
+    def construct(self, x):
+        return self.space_to_depth(x)
+
+
+class DepthToSpaceNet(Cell):
+    def __init__(self):
+        super(DepthToSpaceNet, self).__init__()
+        block_size = 2
+        self.depth_to_space = P.DepthToSpace(block_size)
+
+    def construct(self, x):
+        return self.depth_to_space(x)
+
+
+class BatchToSpaceNDNet(Cell):
+    def __init__(self):
+        super(BatchToSpaceNDNet, self).__init__()
+        block_shape = [2, 2]
+        crops = [[0, 0], [0, 0]]
+        self.batch_to_space_nd = P.BatchToSpaceND(block_shape, crops)
+
+    def construct(self, x):
+        return self.batch_to_space_nd(x)
+
+
+class SpaceToBatchNDNet(Cell):
+    def __init__(self):
+        super(SpaceToBatchNDNet, self).__init__()
+        block_shape = [2, 2]
+        paddings = [[0, 0], [0, 0]]
+        self.space_to_batch_nd = P.SpaceToBatchND(block_shape, paddings)
+
+    def construct(self, x):
+        return self.space_to_batch_nd(x)
+
+
+class RangeNet(Cell):
+    def __init__(self):
+        super(RangeNet, self).__init__()
+        self.range_ops = inner.Range(1.0, 8.0, 2.0)
+
+    def construct(self, x):
+        return self.range_ops(x)
+
+
 test_case_array_ops = [
     ('CustNet1', {
         'block': CustNet1(),
@@ -248,6 +318,27 @@ test_case_array_ops = [
     ('SpaceToBatchNet', {
         'block': SpaceToBatchNet(),
         'desc_inputs': [Tensor(np.array([[[[1, 2], [3, 4]]]]).astype(np.float16))]}),
+    ('PackNet', {
+        'block': PackNet(),
+        'desc_inputs': [Tensor(np.array([[[1, 2], [3, 4]]]).astype(np.float16))]}),
+    ('UnpackNet', {
+        'block': UnpackNet(),
+        'desc_inputs': [Tensor(np.array([[1, 2], [3, 4]]).astype(np.float16))]}),
+    ('SpaceToDepthNet', {
+        'block': SpaceToDepthNet(),
+        'desc_inputs': [Tensor(np.random.rand(1, 3, 2, 2).astype(np.float16))]}),
+    ('DepthToSpaceNet', {
+        'block': DepthToSpaceNet(),
+        'desc_inputs': [Tensor(np.random.rand(1, 12, 1, 1).astype(np.float16))]}),
+    ('SpaceToBatchNDNet', {
+        'block': SpaceToBatchNDNet(),
+        'desc_inputs': [Tensor(np.random.rand(1, 1, 2, 2).astype(np.float16))]}),
+    ('BatchToSpaceNDNet', {
+        'block': BatchToSpaceNDNet(),
+        'desc_inputs': [Tensor(np.random.rand(4, 1, 1, 1).astype(np.float16))]}),
+    ('RangeNet', {
+        'block': RangeNet(),
+        'desc_inputs': [Tensor(np.array([1, 2, 3, 2]), ms.int32)]}),
 ]
 
 test_case_lists = [test_case_array_ops]
@@ -256,7 +347,6 @@ test_exec_case = functools.reduce(lambda x, y: x + y, test_case_lists)
 # pytest tests/python/ops/test_ops.py::test_backward -k LayerNorm
 
 
-import mindspore.context as context
 
 @non_graph_engine
 @mindspore_test(pipeline_for_compile_forward_ge_graph_for_case_by_case_config)

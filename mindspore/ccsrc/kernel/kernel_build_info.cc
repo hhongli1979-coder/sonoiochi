@@ -105,14 +105,19 @@ bool KernelBuildInfo::operator==(const KernelBuildInfo &other) const {
     return false;
   }
   if (inputs_format_ != other.inputs_format_ || outputs_format_ != other.outputs_format_) {
-    return false;
+    if (op_pattern_ != kFormatAgnosticPattern) {
+      return false;
+    } else {
+      MS_LOG(INFO) << "this kernel build info:" << this->ToString()
+                   << ", other kernel build info: " << other.ToString();
+    }
   }
   return !(inputs_device_type_ != other.inputs_device_type_ || outputs_device_type_ != other.outputs_device_type_);
 }
 
-bool KernelBuildInfo::IsInputDefaultPadding() const { return output_reshape_type_.empty(); }
+bool KernelBuildInfo::IsInputDefaultPadding() const { return input_reshape_type_.empty(); }
 
-bool KernelBuildInfo::IsOutputDefaultPadding() const { return input_reshape_type_.empty(); }
+bool KernelBuildInfo::IsOutputDefaultPadding() const { return output_reshape_type_.empty(); }
 
 void KernelBuildInfo::KernelBuildInfoBuilder::SetKernelType(const KernelType &kernel_type) {
   MS_EXCEPTION_IF_NULL(kernel_build_info_);
@@ -161,6 +166,26 @@ void KernelBuildInfo::KernelBuildInfoBuilder::SetOutputReshapeType(
   const std::vector<std::vector<Axis>> &output_reshape_type) {
   MS_EXCEPTION_IF_NULL(kernel_build_info_);
   kernel_build_info_->output_reshape_type_ = output_reshape_type;
+}
+
+void KernelBuildInfo::KernelBuildInfoBuilder::SetOpPattern(OpPattern pattern) {
+  MS_EXCEPTION_IF_NULL(kernel_build_info_);
+  kernel_build_info_->op_pattern_ = pattern;
+}
+void KernelBuildInfo::KernelBuildInfoBuilder::SetInputFormat(const std::string &format, size_t index) {
+  MS_EXCEPTION_IF_NULL(kernel_build_info_);
+  if (index >= kernel_build_info_->inputs_format_.size()) {
+    MS_LOG(EXCEPTION) << "index outof range!";
+  }
+  kernel_build_info_->inputs_format_[index] = format;
+}
+
+void KernelBuildInfo::KernelBuildInfoBuilder::SetOutputFormat(const std::string &format, size_t index) {
+  MS_EXCEPTION_IF_NULL(kernel_build_info_);
+  if (index >= kernel_build_info_->outputs_format_.size()) {
+    MS_LOG(EXCEPTION) << "index outof range!";
+  }
+  kernel_build_info_->outputs_format_[index] = format;
 }
 }  // namespace kernel
 }  // namespace mindspore

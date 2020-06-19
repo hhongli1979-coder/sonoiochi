@@ -27,7 +27,6 @@
 #include "kernel/gpu/kernel_constants.h"
 namespace mindspore {
 namespace kernel {
-
 template <typename T, typename S>
 class BroadcastOpGpuKernel : public GpuKernel {
  public:
@@ -40,7 +39,7 @@ class BroadcastOpGpuKernel : public GpuKernel {
   const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
-              const std::vector<AddressPtr> &outputs, uintptr_t stream_ptr) override {
+              const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
     T *lhs = GetDeviceAddress<T>(inputs, 0);
     T *rhs = GetDeviceAddress<T>(inputs, 1);
     S *output = GetDeviceAddress<S>(outputs, 0);
@@ -65,14 +64,19 @@ class BroadcastOpGpuKernel : public GpuKernel {
       MS_LOG(EXCEPTION) << "Broadcast operation not support dim greater than 4";
     }
 
-    for (size_t i = 0; i < shape1.size(); i++) {
-      lhs_shape_[i] = shape1[i];
-      rhs_shape_[i] = shape2[i];
+    for (size_t i = 0; i < shape3.size(); i++) {
       output_shape_[i] = shape3[i];
-
-      input1_num_ *= shape1[i];
-      input2_num_ *= shape2[i];
       output_num_ *= shape3[i];
+    }
+    int lhs_offset = shape3.size() - shape1.size();
+    for (size_t j = 0; j < shape1.size(); j++) {
+      lhs_shape_[j + lhs_offset] = shape1[j];
+      input1_num_ *= shape1[j];
+    }
+    int rhs_offset = shape3.size() - shape2.size();
+    for (size_t k = 0; k < shape2.size(); k++) {
+      rhs_shape_[k + rhs_offset] = shape2[k];
+      input2_num_ *= shape2[k];
     }
 
     InitSizeLists();
@@ -93,7 +97,8 @@ class BroadcastOpGpuKernel : public GpuKernel {
 
     static std::map<std::string, BroadcastOpType> kBroadcastTypeMap = {
       {"Greater", BROADCAST_TYPE_GREATER}, {"Less", BROADCAST_TYPE_LESS}, {"Maximum", BROADCAST_TYPE_MAXIMUM},
-      {"Minimum", BROADCAST_TYPE_MINIMUM}, {"Pow", BROADCAST_TYPE_POWER},
+      {"Minimum", BROADCAST_TYPE_MINIMUM}, {"Pow", BROADCAST_TYPE_POWER}, {"RealDiv", BROADCAST_TYPE_REALDIV},
+      {"Mul", BROADCAST_TYPE_MUL},         {"Sub", BROADCAST_TYPE_SUB},   {"TensorAdd", BROADCAST_TYPE_ADD},
     };
 
     auto iter = kBroadcastTypeMap.find(kernel_name);
@@ -105,6 +110,9 @@ class BroadcastOpGpuKernel : public GpuKernel {
   }
 
   bool IsBroadcast(const std::vector<size_t> &lhs, const std::vector<size_t> &rhs) {
+    if (lhs.size() != rhs.size()) {
+      return true;
+    }
     for (size_t i = 0; i < lhs.size(); i++) {
       if (lhs[i] != rhs[i]) {
         return true;
