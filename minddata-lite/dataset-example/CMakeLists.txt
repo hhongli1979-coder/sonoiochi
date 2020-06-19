@@ -28,10 +28,12 @@ link_directories(${MD_LITE_DIR}/build/dataset)
 
 SET(DE_EXAMPLE_SRCS
   album_dataset.cc
+  album_dataset_feed.cc
 )
 
 SET(DE_EXAMPLE_UTILS_SRCS
   example-utils/tensor_validators.cc
+  example-utils/mock_model.cc
 )
 
 add_custom_target(dataset-example)

@@ -18,6 +18,7 @@
 #include "transforms.h"
 #include "dataset/core/config_manager.h"
 #include "example-utils/tensor_validators.h"
+#include "example-utils/mock_model.h"
 
 using namespace std;
 using namespace mindspore::dataset;
@@ -49,29 +50,6 @@ int main()
     int32_t batch_size = 1;
     ds = ds->Batch(batch_size);
 
-
-    // Create an iterator over the result of the above dataset
-    // This will trigger the creation of the Execution Tree and launch it.
-    shared_ptr<Iterator> iter = ds->CreateIterator();
-
-    // Iterate the dataset and get the each row
-    
-    uint64_t i = 0;
-    for (auto &row: *iter) {
-        i++;
-        auto image = row["image"];
-        string tensor_name = datasets_root_path_ + "/validation/test_gen/tensor_" + to_string(i) + ".ts";
-        //SaveRawTensor(image, tensor_name);
-        shared_ptr<Tensor> expected_tensor = GetRawTensor(tensor_name);
-        if (!CompareTensor(expected_tensor, image)) {
-            cout << "tensor are different, expected tensor is: " << tensor_name << endl;
-            return 1;
-        }
-        int64_t id;
-        row["id"]->GetSignedIntAt(&id, vector<dsize_t>(0));
-        cout << "Tensor_" << i << "(id=" << id << ") passed validation" << endl;
-    }
-
-    // Manually terminate the pipeline
-    iter->Stop();
+    Model model;
+    model.train(ds);
 }
