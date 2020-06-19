@@ -40,6 +40,7 @@ SET(DE_UT_SRCS
   decode_op_test.cc
   normalize_op_test.cc
   center_crop_op_test.cc
+  cut_out_op_test.cc
   random_crop_op_test.cc
   image_folder_op_test.cc
   pipeline_test.cc

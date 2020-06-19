@@ -23,6 +23,7 @@
 #include "dataset/kernels/image/uniform_aug_op.h"
 #include "dataset/kernels/image/random_horizontal_flip_op.h"
 #include "dataset/kernels/image/random_vertical_flip_op.h"
+#include "dataset/kernels/image/cut_out_op.h"
 #include "dataset/kernels/image/pad_op.h"
 
 namespace mindspore {
@@ -208,6 +209,22 @@ namespace vision
                                                                padding_mode, fill_r, fill_g, fill_b);
     return tensor_op;
   }
+
+  // Function to create CutOutOp.
+  std::shared_ptr<TensorOp> CutOut(int32_t length, int32_t num_patches) {
+    // Do some input validation.
+    if (length < 0) {
+      MS_LOG(ERROR) << "CutOut: length cannot be negative";
+      return nullptr;
+    }
+    if (num_patches < 0) {
+      MS_LOG(ERROR) << "CutOut: number of patches cannot be negative";
+      return nullptr;
+    }
+
+    std::shared_ptr<CutOutOp> tensor_op = std::make_shared<CutOutOp>(length, length, num_patches, false, 0, 0, 0);
+    return tensor_op;
+}
 }  // namespace vision
 }  // namespace dataset
 }  // namespace mindspore

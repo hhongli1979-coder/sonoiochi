@@ -95,34 +95,45 @@ namespace vision
   // @return Shared pointer to the current TensorOp.
   std::shared_ptr<TensorOp> RandomVerticalFlip(float probability = 0);
 
-  /// Function to create a Pad TensorOp.
-  /// @notes Tensor operation to perform pad.
-  /// @param padding - A vector representing the number of pixels to pad the image.
-  ///                  If vector has one value, it pads all sides of the image with that value.
-  ///                  If vector has two values, it pads left and right with the first and
-  ///                  top and bottom with the second value.
-  ///                  If vector has four values, it pads left, top, right, and bottom with
-  ///                  those values respectively.
-  /// @param fill_value - A vector representing the pixel intensity of the borders if the padding_mode is
-  ///                     BorderType.kConstant. If 3 values are provided,
-  ///                     it is used to fill R, G, B channels respectively.
-  /// @param padding_mode - The method of padding (default=BorderType.kConstant).
-  ///                       Can be any of
-  ///                       [BorderType.kConstant, BorderType.kEdge, BorderType.kReflect, BorderType.kSymmetric].
+  /// \brief Function to create a Pad TensorOp.
   ///
-  ///                       - BorderType.kConstant, means it fills the border with constant values.
+  /// Pads the image according to padding parameters.
   ///
-  ///                       - BorderType.kEdge, means it pads with the last value on the edge.
-  ///
-  ///                       - BorderType.kReflect, means it reflects the values on the edge omitting the last
+  /// \param padding A vector representing the number of pixels to pad the image.
+  ///                If vector has one value, it pads all sides of the image with that value.
+  ///                If vector has two values, it pads left and right with the first and
+  ///                top and bottom with the second value.
+  ///                If vector has four values, it pads left, top, right, and bottom with
+  ///                those values respectively.
+  /// \param fill_value A vector representing the pixel intensity of the borders if the padding_mode is
+  ///                   BorderType.kConstant. If 3 values are provided,
+  ///                   it is used to fill R, G, B channels respectively.
+  /// \param padding_mode The method of padding (default=BorderType.kConstant).
+  ///                     Can be any of
+  ///                     [BorderType.kConstant, BorderType.kEdge, BorderType.kReflect, BorderType.kSymmetric].
+  ///                     - BorderType.kConstant, means it fills the border with constant values.
+  ///                     - BorderType.kEdge, means it pads with the last value on the edge.
+  ///                     - BorderType.kReflect, means it reflects the values on the edge omitting the last
+  ///                       value of edge.
+  ///                     - BorderType.kSymmetric, means it reflects the values on the edge repeating the last
   ///                         value of edge.
   ///
-  ///                       - BorderType.kSymmetric, means it reflects the values on the edge repeating the last
-  ///                         value of edge.
-  /// @return Shared pointer to the current TensorOp.
+  /// \retval Shared pointer to the current TensorOp.
+  ///
   std::shared_ptr<TensorOp> Pad(std::vector<int32_t> padding, std::vector<uint8_t> fill_value,
                                 BorderType padding_mode);
 
+
+  /// \brief Function to create a CutOut TensorOp.
+  ///
+  /// Randomly cut (mask) out a given number of square patches from the input image.
+  ///
+  /// \param length Integer representing the side length of each square patch.
+  /// \param num_patches Integer representing the number of patches to be cut out of an image.
+  ///
+  /// \retval Shared pointer to the current TensorOp.
+  ///
+  std::shared_ptr<TensorOp> CutOut(int32_t length, int32_t num_patches);
 }
 }  // namespace dataset
 }  // namespace mindspore
