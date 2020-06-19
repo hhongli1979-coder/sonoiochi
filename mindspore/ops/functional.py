@@ -77,6 +77,7 @@ gather = P.GatherV2()
 gather_nd = P.GatherNd()
 scatter_update = P.ScatterUpdate()
 scatter_nd_update = P.ScatterNdUpdate()
+tensor_scatter_nd_update = P.TensorScatterUpdate()
 pack = P.Pack()
 partial = P.Partial()
 # depend: mount a node to another node
