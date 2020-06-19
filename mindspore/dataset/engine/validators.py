@@ -22,7 +22,7 @@ from multiprocessing import cpu_count
 
 import numpy as np
 from mindspore._c_expression import typing
-
+from ..core.validator_helpers import parse_user_args, type_check, type_check_list, check_value, check_pos_int32
 from . import datasets
 from . import samplers
 
@@ -105,25 +105,20 @@ def check_param_type(param_list, param_dict, param_type):
                 check_type(param_dict.get(param_name), param_name, param_type)
 
 
-def check_positive_int32(param, param_name):
-    check_interval_closed(param, param_name, [1, INT32_MAX])
-
-
 def check_interval_closed(param, param_name, valid_range):
     if param < valid_range[0] or param > valid_range[1]:
         raise ValueError("The value of {0} exceeds the closed interval range {1}.".format(param_name, valid_range))
 
 
 def check_num_parallel_workers(value):
-    check_type(value, 'num_parallel_workers', int)
+    type_check(value, (int,), "num_parallel_workers")
     if value < 1 or value > cpu_count():
         raise ValueError("num_parallel_workers exceeds the boundary between 1 and {}!".format(cpu_count()))
 
 
 def check_num_samples(value):
-    check_type(value, 'num_samples', int)
-    if value < 0:
-        raise ValueError("num_samples cannot be less than 0!")
+    type_check(value, (int,), "num_samples")
+    check_value(value, [0, INT32_MAX])
 
 
 def check_dataset_dir(dataset_dir):
@@ -142,8 +137,7 @@ def check_sampler_shuffle_shard_options(param_dict):
     shuffle, sampler = param_dict.get('shuffle'), param_dict.get('sampler')
     num_shards, shard_id = param_dict.get('num_shards'), param_dict.get('shard_id')
 
-    if sampler is not None and not isinstance(sampler, (samplers.BuiltinSampler, samplers.Sampler)):
-        raise TypeError("sampler is not a valid Sampler type.")
+    type_check(sampler, (type(None), samplers.BuiltinSampler, samplers.Sampler), "sampler")
 
     if sampler is not None:
         if shuffle is not None:
@@ -153,7 +147,7 @@ def check_sampler_shuffle_shard_options(param_dict):
             raise RuntimeError("sampler and sharding cannot be specified at the same time.")
 
     if num_shards is not None:
-        check_positive_int32(num_shards, "num_shards")
+        check_pos_int32(num_shards)
         if shard_id is None:
             raise RuntimeError("num_shards is specified and currently requires shard_id as well.")
         if shard_id < 0 or shard_id >= num_shards:
@@ -184,13 +178,13 @@ def check_padding_options(param_dict):
     if padded_sample is None and num_padded is not None:
         raise RuntimeError("num_padded is specified but padded_sample is not.")
 
+
 def check_imagefolderdatasetv2(method):
     """A wrapper that wrap a parameter checker to the original Dataset(ImageFolderDatasetV2)."""
 
     @wraps(method)
     def new_method(*args, **kwargs):
         param_dict = make_param_dict(method, args, kwargs)
-
         nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
         nreq_param_bool = ['shuffle', 'decode']
         nreq_param_list = ['extensions']
@@ -530,7 +524,7 @@ def check_generatordataset(method):
             # These two parameters appear together.
             raise ValueError("num_shards and shard_id need to be passed in together")
         if num_shards is not None:
-            check_positive_int32(num_shards, "num_shards")
+            check_pos_int32(num_shards)
             if shard_id >= num_shards:
                 raise ValueError("shard_id should be less than num_shards")
 
@@ -566,34 +560,35 @@ def check_batch_size(batch_size):
 
 
 def check_count(count):
-    check_type(count, 'count', int)
+    type_check(count, (int,), "count")
     if (count <= 0 and count != -1) or count > INT32_MAX:
         raise ValueError("count should be either -1 or positive integer.")
 
 
 def check_columns(columns, name):
+    type_check(columns, (list, str), name)
     if isinstance(columns, list):
-        for column in columns:
-            if not isinstance(column, str):
-                raise TypeError("Each column in {0} should be of type str. Got {1}.".format(name, type(column)))
-    elif not isinstance(columns, str):
-        raise TypeError("{} should be either a list of strings or a single string.".format(name))
+        col_names = ["col_{0}".format(i) for i in range(len(columns))]
+        type_check_list(columns, (str,), col_names)
 
 
 def check_pad_info(key, val):
     """check the key and value pair of pad_info in batch"""
-    check_type(key, "key in pad_info", str)
+    type_check(key, (str,), "key in pad_info")
+
     if val is not None:
         assert len(val) == 2, "value of pad_info should be a tuple of size 2"
-        check_type(val, "value in pad_info", tuple)
+        type_check(val, (tuple,), "value in pad_info")
+
         if val[0] is not None:
-            check_type(val[0], "pad_shape", list)
+            type_check(val[0], (list,), "pad_shape")
+
             for dim in val[0]:
                 if dim is not None:
-                    check_type(dim, "dim in pad_shape", int)
+                    type_check(dim, (int,), "dim in pad_shape")
                     assert dim > 0, "pad shape should be positive integers"
         if val[1] is not None:
-            check_type(val[1], "pad_value", (int, float, str, bytes))
+            type_check(val[1], (int, float, str, bytes), "pad_value")
 
 
 def check_bucket_batch_by_length(method):
@@ -648,7 +643,8 @@ def check_bucket_batch_by_length(method):
             raise ValueError("bucket_batch_sizes should be a list of positive numbers.")
 
         if param_dict.get('pad_info') is not None:
-            check_type(param_dict["pad_info"], "pad_info", dict)
+            type_check(param_dict["pad_info"], (dict,), "pad_info")
+
             for k, v in param_dict.get('pad_info').items():
                 check_pad_info(k, v)
 
@@ -706,6 +702,7 @@ def check_batch(method):
 
     return new_method
 
+
 def check_sync_wait(method):
     """check the input arguments of sync_wait."""
 
@@ -723,6 +720,7 @@ def check_sync_wait(method):
         return method(*args, **kwargs)
 
     return new_method
+
 
 def check_shuffle(method):
     """check the input arguments of shuffle."""
@@ -793,14 +791,13 @@ def check_repeat(method):
     """check the input arguments of repeat."""
 
     @wraps(method)
-    def new_method(*args, **kwargs):
-        param_dict = make_param_dict(method, args, kwargs)
+    def new_method(self, *args, **kwargs):
+        [count], _ = parse_user_args(method, *args, **kwargs)
 
-        count = param_dict.get('count')
-        if count is not None:
-            check_count(count)
-
-        return method(*args, **kwargs)
+        type_check(count, (int, type(None)), "repeat")
+        if isinstance(count, int):
+            check_value(count, (-1, INT32_MAX))
+        return method(self, *args, **kwargs)
 
     return new_method
 
@@ -1108,31 +1105,26 @@ def check_gnn_graphdata(method):
 def check_gnn_list_or_ndarray(param, param_name):
     """Check if the input parameter is list or numpy.ndarray."""
 
+    type_check(param, (list, np.ndarray), param_name)
     if isinstance(param, list):
-        for m in param:
-            if not isinstance(m, int):
-                raise TypeError(
-                    "Each member in {0} should be of type int. Got {1}.".format(param_name, type(m)))
+        param_names = ["param_{0}".format(i) for i in range(len(param))]
+        type_check_list(param, (int,), param_names)
+
     elif isinstance(param, np.ndarray):
         if not param.dtype == np.int32:
             raise TypeError("Each member in {0} should be of type int32. Got {1}.".format(
                 param_name, param.dtype))
-    else:
-        raise TypeError("Wrong input type for {0}, should be list or numpy.ndarray, got {1}".format(
-            param_name, type(param)))
 
 
 def check_gnn_get_all_nodes(method):
     """A wrapper that wrap a parameter checker to the GNN `get_all_nodes` function."""
 
     @wraps(method)
-    def new_method(*args, **kwargs):
-        param_dict = make_param_dict(method, args, kwargs)
+    def new_method(self, *args, **kwargs):
+        [node_type], _ = parse_user_args(method, *args, **kwargs)
+        type_check(node_type, (int,), "node_type")
 
-        # check node_type; required argument
-        check_type(param_dict.get("node_type"), 'node_type', int)
-
-        return method(*args, **kwargs)
+        return method(self, *args, **kwargs)
 
     return new_method
 
@@ -1141,13 +1133,11 @@ def check_gnn_get_all_edges(method):
     """A wrapper that wrap a parameter checker to the GNN `get_all_edges` function."""
 
     @wraps(method)
-    def new_method(*args, **kwargs):
-        param_dict = make_param_dict(method, args, kwargs)
+    def new_method(self, *args, **kwargs):
+        [edge_type], _ = parse_user_args(method, *args, **kwargs)
+        type_check(edge_type, (int,), "edge_type")
 
-        # check node_type; required argument
-        check_type(param_dict.get("edge_type"), 'edge_type', int)
-
-        return method(*args, **kwargs)
+        return method(self, *args, **kwargs)
 
     return new_method
 
@@ -1156,13 +1146,11 @@ def check_gnn_get_nodes_from_edges(method):
     """A wrapper that wrap a parameter checker to the GNN `get_nodes_from_edges` function."""
 
     @wraps(method)
-    def new_method(*args, **kwargs):
-        param_dict = make_param_dict(method, args, kwargs)
+    def new_method(self, *args, **kwargs):
+        [edge_list], _ = parse_user_args(method, *args, **kwargs)
+        check_gnn_list_or_ndarray(edge_list, "edge_list")
 
-        # check edge_list; required argument
-        check_gnn_list_or_ndarray(param_dict.get("edge_list"), 'edge_list')
-
-        return method(*args, **kwargs)
+        return method(self, *args, **kwargs)
 
     return new_method
 
@@ -1171,16 +1159,14 @@ def check_gnn_get_all_neighbors(method):
     """A wrapper that wrap a parameter checker to the GNN `get_all_neighbors` function."""
 
     @wraps(method)
-    def new_method(*args, **kwargs):
-        param_dict = make_param_dict(method, args, kwargs)
+    def new_method(self, *args, **kwargs):
+        [node_list, neighbour_type], _ = parse_user_args(method, *args, **kwargs)
 
-        # check node_list; required argument
-        check_gnn_list_or_ndarray(param_dict.get("node_list"), 'node_list')
+        check_gnn_list_or_ndarray(node_list, 'node_list')
 
-        # check neighbor_type; required argument
-        check_type(param_dict.get("neighbor_type"), 'neighbor_type', int)
+        type_check(neighbour_type, (int,), "neighbour_type")
 
-        return method(*args, **kwargs)
+        return method(self, *args, **kwargs)
 
     return new_method
 
@@ -1293,26 +1279,21 @@ def check_gnn_get_node_feature(method):
     """A wrapper that wrap a parameter checker to the GNN `get_node_feature` function."""
 
     @wraps(method)
-    def new_method(*args, **kwargs):
-        param_dict = make_param_dict(method, args, kwargs)
+    def new_method(self, *args, **kwargs):
+        [node_list, feature_types], _ = parse_user_args(method, *args, **kwargs)
 
         # check node_list; required argument
-        node_list = param_dict.get("node_list")
+        type_check(node_list, (list, np.ndarray), "node_list")
         if isinstance(node_list, list):
             check_aligned_list(node_list, 'node_list', int)
         elif isinstance(node_list, np.ndarray):
             if not node_list.dtype == np.int32:
                 raise TypeError("Each member in {0} should be of type int32. Got {1}.".format(
                     node_list, node_list.dtype))
-        else:
-            raise TypeError("Wrong input type for {0}, should be list or numpy.ndarray, got {1}".format(
-                'node_list', type(node_list)))
 
-        # check feature_types; required argument
-        check_gnn_list_or_ndarray(param_dict.get(
-            "feature_types"), 'feature_types')
+        check_gnn_list_or_ndarray(feature_types, 'feature_types')
 
-        return method(*args, **kwargs)
+        return method(self, *args, **kwargs)
 
     return new_method
 
@@ -1321,22 +1302,18 @@ def check_numpyslicesdataset(method):
     """A wrapper that wrap a parameter checker to the original Dataset(NumpySlicesDataset)."""
 
     @wraps(method)
-    def new_method(*args, **kwargs):
-        param_dict = make_param_dict(method, args, kwargs)
-
+    def new_method(self, *args, **kwargs):
         # check data; required argument
-        data = param_dict.get('data')
-        if not isinstance(data, (list, tuple, dict, np.ndarray)):
-            raise TypeError("Unsupported data type: {}, only support some common python data type, "
-                            "like list, tuple, dict, and numpy array.".format(type(data)))
-        if isinstance(data, tuple) and not isinstance(data[0], (list, np.ndarray)):
-            raise TypeError("Unsupported data type: when input is tuple, only support some common python "
-                            "data type, like tuple of lists and tuple of numpy arrays.")
-        if not data:
-            raise ValueError("Input data is empty.")
+        _, user_args = parse_user_args(method, *args, **kwargs)
+
+        data = user_args.get("data")
+        column_names = user_args.get("column_names")
+
+        type_check(data, (list, tuple, dict, np.ndarray), "data")
+        if isinstance(data, tuple):
+            type_check(data[0], (list, np.ndarray), "data[0]")
 
         # check column_names
-        column_names = param_dict.get('column_names')
         if column_names is not None:
             check_columns(column_names, "column_names")
 
@@ -1357,6 +1334,6 @@ def check_numpyslicesdataset(method):
                     raise ValueError("Num of input column names is {0}, but required is {1} as data is list."
                                      .format(column_num, 1))
 
-        return method(*args, **kwargs)
+        return method(self, *args, **kwargs)
 
     return new_method
