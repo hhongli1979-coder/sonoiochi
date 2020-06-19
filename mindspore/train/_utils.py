@@ -13,13 +13,16 @@
 # limitations under the License.
 # ============================================================================
 """Train utility."""
+import logging
 import os
+
 import numpy as np
 from mindspore.common.tensor import Tensor
 from mindspore.common.dtype import dtype_to_nptype, pytype_to_dtype
 from mindspore.common import dtype as mstype
 from mindspore import log as logger
 from mindspore.common.api import _executor
+from .. import context
 
 from .lineage_pb2 import DatasetGraph, TrainLineage, EvaluationLineage, UserDefinedInfo
 
@@ -49,6 +52,8 @@ def _get_types_and_shapes(dataset):
 
 def _exec_datagraph(exec_dataset, dataset_size, phase='dataset'):
     """Initialize and execute the dataset graph."""
+    if context.get_context("device_target") == "GPU":
+        logging.warning("GPU does not support loop sink. So only one batch can sink at a time.")
     batch_size = exec_dataset.get_batch_size()
     input_indexs = exec_dataset.input_indexs
 
