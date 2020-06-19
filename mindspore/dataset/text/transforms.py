@@ -23,15 +23,19 @@ import mindspore._c_dataengine as cde
 
 from .utils import JiebaMode, NormalizeForm
 from .validators import check_lookup, check_jieba_add_dict, \
-    check_jieba_add_word, check_jieba_init, check_ngram
+    check_jieba_add_word, check_jieba_init, check_ngram, check_pair_truncate, \
+    check_to_number
+from ..core.datatypes import mstype_to_detype
 
 
 class Lookup(cde.LookupOp):
     """
-        Lookup operator that looks up a word to an id
+        Lookup operator that looks up a word to an id.
     Args:
-        vocab(Vocab): a Vocab object
-        unknown(None,int): default id to lookup a word that is out of vocab
+        vocab(Vocab): a Vocab object.
+        unknown(int, optional): default id to lookup a word that is out of vocab. If no argument is passed, 1 will be
+            used to be the default id which is the convention for unknown_token <unk>. Otherwise, user is strongly
+            encouraged to pass in the id for <unk> (default=None).
     """
 
     @check_lookup
@@ -45,16 +49,21 @@ class Lookup(cde.LookupOp):
 class Ngram(cde.NgramOp):
     """
     TensorOp to generate n-gram from a 1-D string Tensor
-    Refer to https://en.wikipedia.org/wiki/N-gram#Examples for an explanation of what n-gram is.
+    Refer to https://en.wikipedia.org/wiki/N-gram#Examples for an overview of what n-gram is and how it works.
+
     Args:
-        n(int or list):  n in n-gram, n >= 1. n is a list of positive integers, for e.g. n=[4,3], The result
-        would be a 4-gram followed by a 3-gram in the same tensor.
-        left_pad(tuple, optional): ("pad_token",pad_width). Padding performed on left side of the sequence. pad_width
-        will be capped at n-1. left_pad=("_",2) would pad left side of the sequence with "__". (Default is None)
-        right_pad(tuple, optional): ("pad_token",pad_width). Padding performed on right side of the sequence. pad_width
-        will be capped at n-1. right_pad=("-":2) would pad right side of the sequence with "--". (Default is None)
+        n([int, list]):  n in n-gram, n >= 1. n is a list of positive integers, for e.g. n=[4,3], The result
+            would be a 4-gram followed by a 3-gram in the same tensor. If number of words is not enough to make up for
+            a n-gram, an empty string would be returned. For e.g. 3 grams on ["mindspore","best"] would result in an
+            empty string be produced.
+        left_pad(tuple, optional): ("pad_token", pad_width). Padding performed on left side of the sequence. pad_width
+            will be capped at n-1. left_pad=("_",2) would pad left side of the sequence with "__" (Default is None).
+        right_pad(tuple, optional): ("pad_token", pad_width). Padding performed on right side of the sequence.
+            pad_width will be capped at n-1. right_pad=("-":2) would pad right side of the sequence with "--"
+            (Default is None).
         separator(str,optional): symbol used to join strings together. for e.g. if 2-gram the ["mindspore", "amazing"]
-        with separator="-" the result would be ["mindspore-amazing"]. (Default is None which means whitespace is used)
+            with separator="-" the result would be ["mindspore-amazing"] (Default is None which means whitespace is
+            used).
     """
 
     @check_ngram
@@ -344,3 +353,56 @@ if platform.system().lower() != 'windows':
             self.preserve_unused_token = preserve_unused_token
             super().__init__(self.vocab, self.suffix_indicator, self.max_bytes_per_token, self.unknown_token,
                              self.lower_case, self.keep_whitespace, self.normalization_form, self.preserve_unused_token)
+
+
+class TruncateSequencePair(cde.TruncateSequencePairOp):
+    """
+    Truncate a pair of rank-1 tensors such that the total length is less than max_length.
+
+    This operation takes two input tensors and returns two output Tenors.
+
+    Args:
+        max_length(int): Maximum length required.
+
+    Examples:
+        >>> # Data before
+        >>> # |  col1   |  col2   |
+        >>> # +---------+---------|
+        >>> # | [1,2,3] | [4,5]   |
+        >>> # +---------+---------+
+        >>> data = data.map(operations=TruncateSequencePair(4))
+        >>> # Data after
+        >>> # |  col1   |  col2   |
+        >>> # +---------+---------+
+        >>> # | [1,2]   | [4,5]   |
+        >>> # +---------+---------+
+    """
+
+    @check_pair_truncate
+    def __init__(self, max_length):
+        super().__init__(max_length)
+
+
+class ToNumber(cde.ToNumberOp):
+    """
+    Tensor operation to convert every element of a string tensor to a number.
+
+    Strings are casted according to the rules specified in the following links:
+    https://en.cppreference.com/w/cpp/string/basic_string/stof,
+    https://en.cppreference.com/w/cpp/string/basic_string/stoul,
+    except that any strings which represent negative numbers cannot be casted to an
+    unsigned integer type.
+
+    Args:
+        data_type (mindspore.dtype): mindspore.dtype to be casted to. Must be
+            a numeric type.
+
+    Raises:
+        RuntimeError: If strings are invalid to cast, or are out of range after being casted.
+    """
+
+    @check_to_number
+    def __init__(self, data_type):
+        data_type = mstype_to_detype(data_type)
+        self.data_type = str(data_type)
+        super().__init__(data_type)

@@ -17,5 +17,7 @@ add_library(text-kernels OBJECT
         unicode_char_tokenizer_op.cc
         ngram_op.cc
         wordpiece_tokenizer_op.cc
+        truncate_sequence_pair_op.cc
+        to_number_op.cc
         ${ICU_DEPEND_FILES}
         )
