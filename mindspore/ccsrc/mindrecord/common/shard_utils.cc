@@ -61,7 +61,7 @@ std::pair<MSRStatus, std::string> GetFileName(const std::string &path) {
   char real_path[PATH_MAX] = {0};
   char buf[PATH_MAX] = {0};
   if (strncpy_s(buf, PATH_MAX, common::SafeCStr(path), path.length()) != EOK) {
-    MS_LOG(ERROR) << "Securec func [strncpy_s] failed, path: " << path;
+    MS_LOG(ERROR) << "Securec func [strncpy_s] failed, path: " << common::SafeCStr(path);
     return {FAILED, ""};
   }
   char tmp[PATH_MAX] = {0};
@@ -79,7 +79,7 @@ std::pair<MSRStatus, std::string> GetFileName(const std::string &path) {
     return {FAILED, ""};
   }
   if (realpath(common::SafeCStr(path), real_path) == nullptr) {
-    MS_LOG(DEBUG) << "Path: " << path << "check successfully";
+    MS_LOG(DEBUG) << "Path: " << common::SafeCStr(path) << "check successfully";
   }
 #endif
   std::string s = real_path;
@@ -97,7 +97,7 @@ std::pair<MSRStatus, std::string> GetParentDir(const std::string &path) {
   char real_path[PATH_MAX] = {0};
   char buf[PATH_MAX] = {0};
   if (strncpy_s(buf, PATH_MAX, common::SafeCStr(path), path.length()) != EOK) {
-    MS_LOG(ERROR) << "Securec func [strncpy_s] failed, path: " << path;
+    MS_LOG(ERROR) << "Securec func [strncpy_s] failed, path: " << common::SafeCStr(path);
     return {FAILED, ""};
   }
   char tmp[PATH_MAX] = {0};
@@ -115,7 +115,7 @@ std::pair<MSRStatus, std::string> GetParentDir(const std::string &path) {
     return {FAILED, ""};
   }
   if (realpath(common::SafeCStr(path), real_path) == nullptr) {
-    MS_LOG(DEBUG) << "Path: " << path << "check successfully";
+    MS_LOG(DEBUG) << "Path: " << common::SafeCStr(path) << "check successfully";
   }
 #endif
   std::string s = real_path;
@@ -153,8 +153,20 @@ bool CheckIsValidUtf8(const std::string &str) {
 }
 
 bool IsLegalFile(const std::string &path) {
+  char resolved_path[PATH_MAX] = {0};
+#if defined(_WIN32) || defined(_WIN64)
+  if (_fullpath(resolved_path, common::SafeCStr(path), PATH_MAX) == nullptr) {
+    MS_LOG(ERROR) << "Invalid file path, path: " << common::SafeCStr(path);
+    return false;
+  }
+#else
+  if (realpath(common::SafeCStr(path), resolved_path) == nullptr) {
+    MS_LOG(ERROR) << "Invalid file path, path: " << common::SafeCStr(path);
+    return false;
+  }
+#endif
   struct stat s;
-  if (stat(common::SafeCStr(path), &s) == 0) {
+  if (stat(common::SafeCStr(resolved_path), &s) == 0) {
     if (s.st_mode & S_IFDIR) {
       return false;
     }
