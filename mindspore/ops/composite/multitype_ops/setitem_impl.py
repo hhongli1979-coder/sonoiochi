@@ -173,6 +173,27 @@ def _tensor_setitem_by_tensor_with_number(data, index, value):
     return _tensor_setitem_by_int_tensor_with_scalar(data, index, value)
 
 
+@setitem.register("Tensor", "Tensor", "Tuple")
+def _tensor_setitem_by_tensor_v2(data, index, value):
+    """
+    Tensor assignment.
+
+    Inputs:
+        data (Tensor): Assigned tensor.
+        index (Tensor): Tensor of bool type.
+        value (Tuple): Assignment value.
+
+    Outputs:
+        Tensor, element type and shape is same as data.
+    """
+    index_dtype = F.dtype(index)
+    check_dtype = const_utils.check_index_tensor_dtype(index_dtype, const_utils.TENSOR_SETITEM)
+    result = None
+    if check_dtype:
+        result = _tensor_setitem_by_tensor_with_tuple(data, index, value)
+    return result
+
+
 @setitem.register("Tensor", "Tuple", "Number")
 def _tensor_setitem_by_tuple_with_number(data, tuple_index, value):
     """
@@ -284,27 +305,6 @@ def _tensor_setitem_by_tuple_with_tuple(data, tuple_index, value):
                                                         value,
                                                         const_utils.SET_ITEM_BY_TUPLE_OF_TENSOR)
     return F.scatter_nd_update(data, indices, updates)
-
-
-@setitem.register("Tensor", "Tensor", "Tuple")
-def _tensor_setitem_by_tensor_v2(data, index, value):
-    """
-    Tensor assignment.
-
-    Inputs:
-        data (Tensor): Assigned tensor.
-        index (Tensor): Tensor of bool type.
-        value (Tuple): Assignment value.
-
-    Outputs:
-        Tensor, element type and shape is same as data.
-    """
-    index_dtype = F.dtype(index)
-    check_dtype = const_utils.check_index_tensor_dtype(index_dtype, const_utils.TENSOR_SETITEM)
-    result = None
-    if check_dtype:
-        result = _tensor_setitem_by_tensor_with_tuple(data, index, value)
-    return result
 
 
 @setitem.register("Tensor", "Slice", "Tensor")
@@ -469,7 +469,9 @@ def _tensor_setitem_by_tensor_with_tuple(data, index, value):
     """Set a tensor item by a tensor with a tuple."""
     updates = compile_utils.generate_updates_from_tuple(data, index, value,
                                                         const_utils.SET_ITEM_BY_ONE_TENSOR)
-    result = F.scatter_update(data, index, updates)
+    index = F.expand_dims(index, -1)
+    # index = F.pack((index,), -1)
+    result = F.tensor_scatter_nd_update(data, index, updates)
     return result
 
 
@@ -477,7 +479,8 @@ def _tensor_setitem_by_int_tensor_with_scalar(data, index, value):
     """Set a tensor item by a int tensor with a scalar."""
     updates = compile_utils.generate_updates_from_scalar(data, index, value,
                                                          const_utils.SET_ITEM_BY_ONE_TENSOR)
-    return F.scatter_update(data, index, updates)
+    index = F.expand_dims(index, -1)
+    return F.tensor_scatter_nd_update(data, index, updates)
 
 
 def _tensor_setitem_by_bool_tensor_with_scalar(data, index, value):
@@ -495,7 +498,8 @@ def _tensor_setitem_by_int_tensor_with_tensor(data, index, value):
     """Set a tensor item by a int tensor with a tensor."""
     updates = compile_utils.generate_updates_from_tensor(data, index, value,
                                                          const_utils.SET_ITEM_BY_ONE_TENSOR)
-    return F.scatter_update(data, index, updates)
+    index = F.expand_dims(index, -1)
+    return F.tensor_scatter_nd_update(data, index, updates)
 
 
 def _tensor_setitem_by_bool_tensor_with_tensor(data, index, value):
