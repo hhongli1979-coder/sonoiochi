@@ -250,13 +250,17 @@ class SummaryRecord:
         if self._mode == 'train':
             self._add_summary_tensor_data()
 
-        self._event_writer.write(self._consume_data_pool(step))
+        data_pool = self._consume_data_pool(step)
+        if not data_pool:
+            logger.info('The step(%s) has no summary data.', step)
+
+        self._event_writer.write(data_pool)
         return True
 
     def _add_summary_tensor_data(self):
         summary_data = _get_summary_tensor_data()
         if not summary_data:
-            logger.debug(f'No summary data bubbled from the network.')
+            logger.info('No summary data bubbled from the network.')
         for name, tensor in summary_data.items():
             tag, plugin = SummaryRecord._parse_from(name)
             if (tag, plugin) == (None, None):
