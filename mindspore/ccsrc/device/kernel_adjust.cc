@@ -41,16 +41,46 @@ void KernelAdjust::Reorder(const std::shared_ptr<session::KernelGraph> &kernel_g
   MS_EXCEPTION_IF_NULL(kernel_graph);
   const std::vector<CNodePtr> &origin_cnode_list = kernel_graph->execution_order();
   std::vector<CNodePtr> momentum_list;
+  std::vector<CNodePtr> cast_list;
   std::vector<CNodePtr> other_list;
+
   for (const auto &cnode : origin_cnode_list) {
-    if (kOptOperatorSet.find(AnfAlgo::GetCNodeName(cnode)) != kOptOperatorSet.end()) {
+    auto node_name = AnfAlgo::GetCNodeName(cnode);
+    if (kOptOperatorSet.find(node_name) != kOptOperatorSet.end()) {
       momentum_list.emplace_back(cnode);
+    } else if (node_name == prim::kPrimCast->name()) {
+      cast_list.emplace_back(cnode);
     } else {
       other_list.emplace_back(cnode);
     }
   }
   std::vector<CNodePtr> new_order_list;
   new_order_list.insert(new_order_list.end(), other_list.begin(), other_list.end());
+  if (!cast_list.empty()) {
+    std::reverse(cast_list.begin(), cast_list.end());
+  }
+  for (const auto &cast_node : cast_list) {
+    bool found_child = false;
+    for (auto iter = new_order_list.begin(); iter != new_order_list.end(); ++iter) {
+      const auto &cur_node = *iter;
+      const auto &cur_node_inputs = cur_node->inputs();
+      for (size_t i = 1; i < cur_node_inputs.size(); ++i) {
+        const auto &real_input = AnfAlgo::VisitKernel(cur_node_inputs[i], 0);
+        if (real_input.first == cast_node) {
+          found_child = true;
+          break;
+        }
+      }
+      if (found_child) {
+        new_order_list.insert(iter, cast_node);
+        break;
+      }
+    }
+    if (!found_child) {
+      MS_LOG(INFO) << "cast node can not find child: " << cast_node->DebugString();
+      new_order_list.emplace_back(cast_node);
+    }
+  }
   new_order_list.insert(new_order_list.end(), momentum_list.begin(), momentum_list.end());
   kernel_graph->set_execution_order(new_order_list);
 }
