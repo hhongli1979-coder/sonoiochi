@@ -127,6 +127,7 @@ def bprop_matmul(self):
             dw = mul2(dout, x)
         else:
             dw = mul2(x, dout)
+        dw = F.depend(dw, dx)
         return dx, dw
 
     return bprop
