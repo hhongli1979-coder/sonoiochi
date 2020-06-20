@@ -17,59 +17,40 @@
 #ifndef MINDSPORE_CCSRC_OPTIMIZER_IRPASS_TILE_ELIMINATE_H_
 #define MINDSPORE_CCSRC_OPTIMIZER_IRPASS_TILE_ELIMINATE_H_
 
-#include <vector>
 #include <algorithm>
+#include <vector>
 
+#include "ir/pattern_matcher.h"
 #include "optimizer/irpass.h"
 #include "optimizer/optimizer.h"
-#include "ir/visitor.h"
-#include "operator/ops.h"
 
 namespace mindspore {
 namespace opt {
 namespace irpass {
 // check if node is value tuple and all one. e.g. (1, 1, 1)
 // {PrimTile, X, MultiOne}
-class TileMultiplyByOne : public AnfVisitor {
+class TileMultiplyByOne : public OptimizerCaller {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    Reset();
-    AnfVisitor::Match(prim::kPrimTile, {IsNode, IsVNode})(node);
+    PatternNode<AnfNodePtr> x, y;
+    auto TileMultiLambda = [&node, &x, &y]() -> AnfNodePtr {
+      auto value = GetValueNode(y.GetNode(node));
+      auto elements = GetValue<std::vector<int>>(value);
+      if (elements.empty()) {
+        return nullptr;
+      }
 
-    // check pattern match
-    if (tuple_ == nullptr) {
+      auto cmp = std::all_of(elements.cbegin(), elements.cend(), [](int i) { return i == 1; });
+      if (cmp) {
+        return x.GetNode(node);
+      }
       return nullptr;
-    }
+    };
 
-    auto value = GetValueNode(tuple_);
-    auto elements = GetValue<std::vector<int>>(value);
-    if (elements.empty()) {
-      return nullptr;
-    }
-
-    auto cmp = std::all_of(elements.cbegin(), elements.cend(), [](int i) { return i == 1; });
-    if (cmp) {
-      return x_;
-    }
+    MATCH_REPLACE_LAMBDA_IF(node, PPrimitive(prim::kPrimTile, x, y), TileMultiLambda, y.CheckFunc(IsVNode, node));
 
     return nullptr;
   }
-
-  void Visit(const AnfNodePtr &node) override {
-    if (x_ == nullptr) {
-      x_ = node;
-    } else {
-      tuple_ = node;
-    }
-  }
-
-  void Reset() {
-    x_ = nullptr;
-    tuple_ = nullptr;
-  }
-
- private:
-  AnfNodePtr x_{nullptr}, tuple_{nullptr};
 };
 }  // namespace irpass
 }  // namespace opt
