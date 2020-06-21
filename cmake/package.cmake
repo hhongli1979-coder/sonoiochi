@@ -107,6 +107,15 @@ if (ENABLE_MINDDATA)
     endif()
 endif ()
 
+if (ENABLE_DATASET_ANDROID)
+  message("ANTHONY, package.cmake. Install base dir ${INSTALL_BASE_DIR}")
+    install(
+        TARGETS dataset-lib
+        DESTINATION ${INSTALL_BASE_DIR}
+        COMPONENT mindspore
+    )
+endif ()
+
 if (ENABLE_CPU)
     if (CMAKE_SYSTEM_NAME MATCHES "Linux")
         file(GLOB_RECURSE DNNL_LIB_LIST ${onednn_LIBPATH}/libdnnl${CMAKE_SHARED_LIBRARY_SUFFIX}*)

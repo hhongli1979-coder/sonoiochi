@@ -53,6 +53,7 @@ usage()
   echo "    -V Specify the minimum required cuda version, default CUDA 9.2"
   echo "    -I Compile predict, default off"
   echo "    -K Compile with AKG, default off"
+  echo "    -Z Compile dataset for Android, default off"
 }
 
 # check value of input is 'on' or 'off'
@@ -92,9 +93,10 @@ checkopts()
   USE_GLOG="on"
   PREDICT_PLATFORM=""
   ENABLE_AKG="off"
+  COMPILE_DATASET_ANDROID="off"
 
   # Process the options
-  while getopts 'drvj:c:t:hsb:a:g:p:ie:m:I:LRP:Q:D:zM:V:K' opt
+  while getopts 'drvj:c:t:hsb:a:g:p:ie:m:I:Z:LRP:Q:D:zM:V:K' opt
   do
     OPTARG=$(echo ${OPTARG} | tr '[A-Z]' '[a-z]')
     case "${opt}" in
@@ -235,6 +237,18 @@ checkopts()
         ENABLE_AKG="on"
         echo "enable compile with akg"
         ;;
+
+      Z)
+        COMPILE_DATASET_ANDROID="on"
+        if [[ "$OPTARG" == "arm64" ]]; then
+            ANDROID_ARCH="arm64"
+        elif [[ "$OPTARG" == "x86_64" ]]; then
+            ANDROID_ARCH="x86_64"
+        else
+            echo "-Z parameter must be arm64 or x86_64"
+            exit 1
+        fi
+        ;;
       *)
         echo "Unknown option ${opt}!"
         usage
@@ -307,6 +321,18 @@ build_mindspore()
     fi
     if [[ "X$COMPILE_MINDDATA" = "Xon" ]]; then
         CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_MINDDATA=ON"
+    fi
+    if [[ "X$COMPILE_DATASET_ANDROID" = "Xon" ]]; then
+        CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_DATASET_ANDROID=ON
+            -DCMAKE_TOOLCHAIN_FILE=${ANDROID_NDK}/build/cmake/android.toolchain.cmake \
+            -DANDROID_NATIVE_API_LEVEL=android-19 -DANDROID_NDK=${ANDROID_NDK} \
+            -DANDROID_TOOLCHAIN_NAME=aarch64-linux-android-clang -DANDROID_STL=c++_shared \
+            -DANDROID_ALLOW_UNDEFINED_SYMBOLS=TRUE"
+        if [[ "$ANDROID_ARCH" == "arm64" ]]; then
+            CMAKE_ARGS="${CMAKE_ARGS} -DANDROID_ABI=arm64-v8a"
+        elif [[ "$ANDROID_ARCH" == "x86_64" ]]; then
+            CMAKE_ARGS="${CMAKE_ARGS} -DANDROID_ABI=x86"
+        fi
     fi
     if [[ "X$USE_GLOG" = "Xon" ]]; then
         CMAKE_ARGS="${CMAKE_ARGS} -DUSE_GLOG=ON"
