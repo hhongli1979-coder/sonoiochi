@@ -21,11 +21,9 @@
 #include <memory>
 #include <algorithm>
 
-#include "optimizer/optimizer.h"
 #include "optimizer/irpass.h"
 #include "optimizer/irpass/prim_eliminate.h"
 #include "ir/visitor.h"
-#include "operator/ops.h"
 
 namespace mindspore {
 namespace opt {
@@ -34,52 +32,58 @@ namespace irpass {
 // {prim::kPrimScalarMul, 1, X}, {prim::kPrimScalarMul, X, 1}
 class MultiplyByZeroOrOne : public AnfVisitor {
  public:
-  MultiplyByZeroOrOne() : zero_(MakeValue(0)), one_(MakeValue(1)) {}
+  MultiplyByZeroOrOne();
   ~MultiplyByZeroOrOne() override = default;
 
-  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    Reset();
-    AnfVisitor::Match(prim::kPrimScalarMul)(node);
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
 
-    if (is_zero_) {
-      return NewValueNode(zero_);
-    }
-    if (is_one_) {
-      return x_;
-    }
-    return nullptr;
-  }
-
-  void Visit(const AnfNodePtr &node) override {
-    if (is_one_ || node->isa<CNode>()) {
-      x_ = node;
-      return;
-    }
-
-    AnfVisitor::Visit(node);
-    if (!is_one_) {
-      x_ = node;
-    }
-  }
-
-  void Visit(const ValueNodePtr &vnode) override {
-    auto value = vnode->value();
-    if (*value == *zero_) {
-      is_zero_ = true;
-    } else if (*value == *one_) {
-      is_one_ = true;
-    }
-  }
-
-  void Reset() {
-    x_ = nullptr;
-    is_one_ = false;
-    is_zero_ = false;
-  }
+  void Visit(const AnfNodePtr &node) override;
+  void Visit(const ValueNodePtr &vnode) override;
+  void Reset();
 
  private:
   bool is_zero_{false}, is_one_{false};
   ValuePtr zero_, one_;
+  AnfNodePtr x_{nullptr};
+};
+
+// Support class used for checking if all values of a Tensor are equal `check_value`
+// Supported data types: double, float/float32, int/int32
+class CheckTensorConstant {
+ public:
+  explicit CheckTensorConstant(int _check_value = 0) : check_value(_check_value) {}
+  ~CheckTensorConstant() = default;
+
+  bool IsTensorConstant(const ValuePtr &value);
+  bool IsTensorScalarConstant(const ValuePtr &value);
+
+ private:
+  int check_value;
+};
+
+// {prim::kPrimMul, 0, X}, {prim::kPrimMul, X, 0}
+// {prim::kPrimMul, 1, X}, {prim::kPrimMul, X, 1}
+class TensorMultiplyByZeroOrOne : public AnfVisitor {
+ public:
+  TensorMultiplyByZeroOrOne() : zero_(MakeValue(0)) {}
+  ~TensorMultiplyByZeroOrOne() override = default;
+
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
+
+  void Visit(const AnfNodePtr &node) override;
+  void Visit(const ValueNodePtr &vnode) override;
+  void Reset();
+  void *GetPointerToTensorData(const AnfNodePtr &node, bool writable = false);
+
+  // Make a new tensor (when possible) with the same shape as of `node`
+  // If x is nullptr then fill new tensor will "0"
+  // If x is a tensor with empty shape then fill new tensor with the single value of x
+  // If x is a tensor with same shape as `node` then return x as result
+  AnfNodePtr NewTensorFilledWithData(const AnfNodePtr &node, const AnfNodePtr &x = nullptr);
+
+ private:
+  bool is_zero_{false}, is_one_{false};
+  ValuePtr zero_;
   AnfNodePtr x_{nullptr};
 };
 
@@ -90,29 +94,10 @@ class AddByZero : public AnfVisitor {
   AddByZero() : zero_(MakeValue(0)) {}
   ~AddByZero() override = default;
 
-  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    Reset();
-    AnfVisitor::Match(prim::kPrimScalarAdd)(node);
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
 
-    if (is_zero_) {
-      return x_;
-    }
-    return nullptr;
-  }
-
-  void Visit(const AnfNodePtr &node) override {
-    if (node->isa<ValueNode>() && *GetValueNode(node) == *zero_) {
-      is_zero_ = true;
-      return;
-    }
-
-    x_ = node;
-  }
-
-  void Reset() {
-    x_ = nullptr;
-    is_zero_ = false;
-  }
+  void Visit(const AnfNodePtr &node) override;
+  void Reset();
 
  private:
   bool is_zero_{false};
@@ -124,29 +109,14 @@ class AddByZero : public AnfVisitor {
 // {prim::kPrimTensorAdd, X, {kPrimZerosLike, Y}}
 class TensorAddByZero : public AnfVisitor {
  public:
-  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    Reset();
-    AnfVisitor::Match(prim::kPrimTensorAdd)(node);
+  TensorAddByZero() {}
+  ~TensorAddByZero() override = default;
 
-    if (is_zero_) {
-      return x_;
-    }
-    return nullptr;
-  }
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
 
-  void Visit(const AnfNodePtr &node) override {
-    if (IsPrimitive(node, prim::kPrimZerosLike)) {
-      is_zero_ = true;
-      return;
-    }
-
-    x_ = node;
-  }
-
-  void Reset() {
-    x_ = nullptr;
-    is_zero_ = false;
-  }
+  void Visit(const AnfNodePtr &node) override;
+  void Visit(const ValueNodePtr &vnode) override;
+  void Reset();
 
  private:
   bool is_zero_{false};
@@ -156,76 +126,30 @@ class TensorAddByZero : public AnfVisitor {
 // {PrimMomentum, {kPrimZerosLike, X}, Y, Z, Xs}  -> {prim::kPrimMakeTuple, Z, Y}
 class OptUpdateZeroTensor : public AnfVisitor {
  public:
-  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    if (!IsPrimitiveCNode(node, prim::kPrimMomentum) || node->func_graph() == nullptr) {
-      return nullptr;
-    }
+  OptUpdateZeroTensor() {}
+  ~OptUpdateZeroTensor() override = default;
 
-    // {PrimMomentum, {...}, Y, Z, Xs}
-    auto &inputs = node->cast<CNodePtr>()->inputs();
-    if (inputs.size() < 4 || !IsPrimitiveCNode(inputs[1], prim::kPrimZerosLike)) {
-      return nullptr;
-    }
-    auto y = inputs[2];
-    auto z = inputs[3];
-
-    // {kPrimZerosLike, X}
-    if (inputs[1]->cast<CNodePtr>()->size() != 2) {
-      return nullptr;
-    }
-
-    // {prim::kPrimMakeTuple, Z, Y}
-    return node->func_graph()->NewCNode({NewValueNode(prim::kPrimMakeTuple), z, y});
-  }
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
 };
 
 // {prim::kPrimMul, Tensor1, {orim::kPrimMul, Tensor2, {...}}} ->
 // {prim::kPrimMul, {...}, {prim::kPrimMul, Tensor1, Tensor2}}
 class ConstantDuplicateMul : public AnfVisitor {
  public:
-  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    Reset();
-    // {prim::kPrimMul, Tensor1, {...}}
-    AnfVisitor::Match(prim::kPrimMul, {IsNode, IsNode})(node);
-    if (vnode_ == nullptr || cnode_ == nullptr) {
-      return nullptr;
-    }
-    auto tensor1 = vnode_;
-    auto mul = cnode_;
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
 
-    Reset();
-    // {prim::kPrimMul, Tensor2, {...}}
-    AnfVisitor::Match(prim::kPrimMul, {IsNode, IsNode})(mul);
-    if (vnode_ == nullptr || cnode_ == nullptr) {
-      return nullptr;
-    }
-    auto tensor2 = vnode_;
-    auto cnode = cnode_;
+  void Visit(const AnfNodePtr &node) override;
+  void Reset();
 
-    auto PrimMul = GetValueNode<PrimitivePtr>(mul->input(0));
-    auto fg = node->func_graph();
-    auto ttmul = NewCNode({NewValueNode(PrimMul), tensor1, tensor2}, fg);
-    return NewCNode({NewValueNode(PrimMul), cnode, ttmul}, fg);
-  }
-
-  void Visit(const AnfNodePtr &node) override {
-    if (IsValueNode<tensor::Tensor>(node)) {
-      vnode_ = node;
-    }
-
-    if (IsCNode(node)) {
-      cnode_ = node->cast<CNodePtr>();
-    }
-  }
-
-  void Reset() {
-    vnode_ = nullptr;
-    cnode_ = nullptr;
-  }
+  // Support function to multiply two constant tensors: partially support broadcasting shapes
+  template <typename T>
+  void Multiply(void *in_data_1, int in_data_1_size, void *in_data_2, int in_data_2_size, void **out_data,
+                int out_data_size);
+  AnfNodePtr MulConstantTensors(const AnfNodePtr &vnode_1, const AnfNodePtr &vnode_2, const AnfNodePtr &node_3);
 
  private:
   AnfNodePtr vnode_;
-  CNodePtr cnode_;
+  AnfNodePtr c_p_node_;
 };
 
 // grad = AllReduce(grad) / worker_number
@@ -238,96 +162,14 @@ class ConstantDuplicateMul : public AnfVisitor {
 // {prim::kPrimMul, {prim::kPrimAllReduce, {prim::kPrimAddN,{prim::kPrimMakeTuple, Z, X}}}, Y}
 class AdjustAllReduceMulAdd : public AnfVisitor {
  public:
-  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    Reset();
-    // {prim::kPrimAddN, Zs}
-    if (!IsPrimitiveCNode(node, prim::kPrimAddN)) {
-      return nullptr;
-    }
-    auto addn = node->cast<CNodePtr>();
-    if (addn->size() != 2) {
-      return nullptr;
-    }
-    AnfVisitor::Match(prim::kPrimMakeTuple, {IsNode, IsNode})(addn->input(1));
-    if (x_ == nullptr || y_ == nullptr || z_ == nullptr || all_reduce_fg_ == nullptr) {
-      return nullptr;
-    }
-    auto addn_maketuple = addn->input(1);
+  AdjustAllReduceMulAdd() {}
+  ~AdjustAllReduceMulAdd() override = default;
 
-    auto fg = all_reduce_fg_;
-    // addn inputs cross the graph, make the inputs same as allreduce node.
-    if (z_->isa<CNode>() && fg != z_->func_graph()) {
-      auto cnode_z = z_->cast<CNodePtr>();
-      z_ = NewCNode(cnode_z->inputs(), fg);
-    }
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
 
-    auto addn_op_node = addn->input(0);
-    auto make_tuple_op_node = addn->input(1)->cast<CNodePtr>()->input(0);
-
-    AnfNodePtr tuple = NewCNode({make_tuple_op_node, z_, x_}, fg);
-    AnfNodePtr add = NewCNode({addn_op_node, tuple}, fg);
-    AnfNodePtr all_reduce = NewCNode({all_reduce_, add}, fg);
-    AnfNodePtr mul = NewCNode({mul_, all_reduce, y_}, fg);
-    ProcessDependEdge(fg, addn_maketuple, all_reduce);
-    return mul;
-  }
-  void ProcessDependEdge(const FuncGraphPtr &fg, const AnfNodePtr &addn_maketuple, const AnfNodePtr &new_node) {
-    // If has dynamic loss scale.
-    auto &users_map = fg->manager()->node_users();
-    auto it = users_map.find(mul_cnode_);
-    if (it != users_map.end()) {
-      auto users = it->second;
-      for (auto &user_pair : users) {
-        auto node = user_pair.first;
-        if (node != addn_maketuple) {
-          if (IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
-            fg->manager()->SetEdge(node, user_pair.second, new_node);
-          }
-        }
-      }
-    }
-  }
-  void Visit(const AnfNodePtr &node) override {
-    if (level_ == 0) {
-      level_ = 1;
-      is_reduce_match_ = false;
-      // {prim::kPrimMul, {prim::kPrimAllReduce, X}, Y}
-      AnfVisitor::Match(prim::kPrimMul)(node);
-      level_ = 0;
-      if (is_reduce_match_) {
-        mul_ = node->cast<CNodePtr>()->input(0);
-        mul_cnode_ = node->cast<CNodePtr>();
-        y_ = tmp_;
-      } else {
-        z_ = node;
-      }
-    }
-
-    if (level_ == 1) {
-      // {prim::kPrimAllReduce, X}
-      if (IsPrimitiveCNode(node, prim::kPrimAllReduce)) {
-        auto cnode = node->cast<CNodePtr>();
-        if (cnode->size() > 1) {
-          all_reduce_ = cnode->input(0);
-          x_ = cnode->input(1);
-          is_reduce_match_ = true;
-          all_reduce_fg_ = cnode->func_graph();
-        }
-      } else {
-        tmp_ = node;
-      }
-    }
-  }
-
-  void Reset() {
-    level_ = 0;
-    is_reduce_match_ = false;
-    x_ = nullptr;
-    y_ = nullptr;
-    z_ = nullptr;
-    tmp_ = nullptr;
-    all_reduce_fg_ = nullptr;
-  }
+  void ProcessDependEdge(const FuncGraphPtr &fg, const AnfNodePtr &addn_maketuple, const AnfNodePtr &new_node);
+  void Visit(const AnfNodePtr &node) override;
+  void Reset();
 
  private:
   int level_{0};
@@ -337,42 +179,49 @@ class AdjustAllReduceMulAdd : public AnfVisitor {
   FuncGraphPtr all_reduce_fg_{nullptr};
 };
 
-class ArithmeticSimplify {
+class DummyMinMaxEliminate : public AnfVisitor {
  public:
-  ArithmeticSimplify()
-      : multiply_by_zero_or_one_(),
-        add_by_zero_(),
-        tensor_add_by_zero_(),
-        identity_(prim::kPrimIdentity),
-        opt_update_zero_tensor_(),
-        constant_duplicate_mul_() {
-    eliminaters_.emplace_back(multiply_by_zero_or_one_);
-    eliminaters_.emplace_back(add_by_zero_);
-    eliminaters_.emplace_back(tensor_add_by_zero_);
-    eliminaters_.emplace_back(identity_);
-    eliminaters_.emplace_back(opt_update_zero_tensor_);
-    eliminaters_.emplace_back(constant_duplicate_mul_);
-  }
+  DummyMinMaxEliminate() : upper_limit(FLT_MAX / 2.0), lower_limit(FLT_MIN / 2.0) {}
+  ~DummyMinMaxEliminate() override = default;
+
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
+
+  bool isNodeScalarMinFLT(const AnfNodePtr &node);
+  bool isValueScalarMinFLT(const float &value);
+  bool isNodeScalarMaxFLT(const AnfNodePtr &node);
+  bool isValueScalarMaxFLT(const float &value);
+
+ private:
+  // The limit to be used instead of FLT_MIN and FLT_MAX
+  float upper_limit, lower_limit;
+};
+
+class DummySelectEliminate : public AnfVisitor {
+ public:
+  DummySelectEliminate() {}
+  ~DummySelectEliminate() override = default;
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
+  bool isValueNodePositive(const AnfNodePtr &node);
+  bool isCNodePositive(const AnfNodePtr &node);
+};
+
+class ArithmeticSimplify : public AnfVisitor {
+ public:
+  ArithmeticSimplify();
   ~ArithmeticSimplify() = default;
 
-  AnfNodePtr operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) {
-    AnfNodePtr new_node;
-    for (auto &eliminater : eliminaters_) {
-      new_node = eliminater(optimizer, node);
-      if (new_node != nullptr) {
-        return new_node;
-      }
-    }
-    return nullptr;
-  }
+  AnfNodePtr operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) override;
 
  private:
   MultiplyByZeroOrOne multiply_by_zero_or_one_;
+  TensorMultiplyByZeroOrOne tensor_multiply_by_zero_or_one_;
   AddByZero add_by_zero_;
   TensorAddByZero tensor_add_by_zero_;
   PrimEliminater identity_;
   OptUpdateZeroTensor opt_update_zero_tensor_;
   ConstantDuplicateMul constant_duplicate_mul_;
+  DummyMinMaxEliminate dummy_min_max_;
+  DummySelectEliminate dummy_select_;
   std::vector<TransformFuncType> eliminaters_{};
 };
 }  // namespace irpass
