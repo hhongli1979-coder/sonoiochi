@@ -63,7 +63,7 @@ set(MINNIE_SRC
 set(MINNIE_SRC
         ${MINNIE_SRC}
         ${SRC_DIR}/kernel/kernel_build_info.cc
-    )
+        )
 # SESSION
 set(MINNIE_SRC
         ${MINNIE_SRC}
@@ -87,7 +87,7 @@ set(MINNIE_SRC
 set(MINNIE_SRC
         ${MINNIE_SRC}
         ${SRC_DIR}/tools/lite/fb_to_anf/minnie_build_graph.cc
-#        ${SRC_DIR}/utils/context/ms_context.cc
+        #        ${SRC_DIR}/utils/context/ms_context.cc
         )
 # ARM
 set(MINNIE_SRC
@@ -109,16 +109,20 @@ set(MINNIE_SRC
         ${SRC_DIR}/kernel/cpu/arm/uint8/concat_uint8.cc
         )
 
-if (ENABLE_FP16)
-    # fp16
-    set(MINNIE_SRC
-            ${MINNIE_SRC}
-            ${SRC_DIR}/kernel/cpu/arm/fp16/convolution_fp16.cc
-            )
-endif ()
-
+## interface
+set(MINNIE_SRC
+        ${MINNIE_SRC}
+        ${SRC_DIR}/session/lite/session.cc
+        )
 
 if (PLATFORM_ARM64 OR PLATFORM_ARM32)
+    # fp16
+    if (ENABLE_FP16)
+        set(MINNIE_SRC
+                ${MINNIE_SRC}
+                ${SRC_DIR}/kernel/cpu/arm/fp16/convolution_fp16.cc
+                )
+    endif ()
     # assembly
     set(ASSEMBLY_SRC
             ${ASSEMBLY_SRC}
@@ -129,11 +133,3 @@ if (PLATFORM_ARM64 OR PLATFORM_ARM32)
             ${ASSEMBLY_SRC}
             )
 endif()
-
-add_library(minnieir SHARED
-        ${MINNIE_SRC}
-        ## interface
-        ${SRC_DIR}/session/lite/session.cc
-        )
-#add_dependencies(minnieir minnie_fbs)
-target_link_libraries(minnieir ${SECUREC_LIBRARY})

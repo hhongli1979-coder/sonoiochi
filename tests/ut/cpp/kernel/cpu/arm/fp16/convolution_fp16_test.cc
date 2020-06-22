@@ -35,10 +35,10 @@ TEST_F(TestConvolutionFp16, test) {
   auto *output_data = new float16_t[64];
   auto *conv_param = mindspore::kernel::ConvParameter;
   Conv(input_data, packed_weight, bias_data, output_data, conv_param);
-  delete input_data;
+  delete[] input_data;
   delete packed_weight;
-  delete bias_data;
-  delete output_data;
+  delete[] bias_data;
+  delete[] output_data;
   delete conv_param;
   MS_LOG(INFO) << "TestConvolutionFp16 passed";
 }
