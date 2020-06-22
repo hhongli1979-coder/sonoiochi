@@ -28,9 +28,8 @@
 
 #include "tools/lite/common/flag_parser.h"
 #include "tools/lite/common/file_utils.h"
-#include "tools/lite/common/func_utils.h"
 #include "tools/lite/common/utils.h"
-//#include "tools/lite/schema/inner/ms_generated.h"
+#include "tools/lite/schema/inner/ms_generated.h"
 #include "include/inference.h"
 
 namespace mindspore::lite {
@@ -133,7 +132,7 @@ class MS_API Benchmark {
 #endif
  private:
   BenchmarkFlags *_flags;
-  std::shared_ptr<mindspore::inference::Session> session;
+  std::shared_ptr<mindspore::inference::MSSession> session;
   //  std::vector<Tensor *> msInputs;
   //  std::vector<tensor::TensorPtr> msInputs;
   //  std::map<std::string, std::vector<Tensor *>> msOutputs;

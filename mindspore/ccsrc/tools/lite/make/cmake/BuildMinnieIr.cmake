@@ -118,7 +118,7 @@ add_library(minnieir SHARED
         ${DEVICE_SRC}
         ${ARM_SRC}
         ## interface
-#        ${SRC_DIR}/session/inference.cc // todo
+        ${SRC_DIR}/session/lite/session.cc
         )
 #add_dependencies(minnieir minnie_fbs)
 target_link_libraries(minnieir ${SECUREC_LIBRARY})
