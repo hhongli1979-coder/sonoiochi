@@ -42,6 +42,7 @@ std::vector<PrimitivePtr> get_fusable_basic_ops(bool is_before_kernel_select) {
                                                  prim::kPrimExpandDims};
   if (!is_before_kernel_select) {
     fusable_basic_ops.push_back(prim::kPrimCast);
+    fusable_basic_ops.push_back(prim::KPrimTransData);
   }
   return fusable_basic_ops;
 }
@@ -72,6 +73,36 @@ std::vector<AnfNodePtr> FindFuseCNodes(const CNodePtr &cnode, bool is_before_ker
   }
   TopoSortForNodeList(&used_nodes);
   return used_nodes;
+}
+
+bool IsValidPattern(const std::vector<AnfNodePtr> &to_fuse_nodes) {
+  if (to_fuse_nodes.size() <= 1) {
+    return false;
+  }
+
+  for (const auto &node : to_fuse_nodes) {
+    if (!IsPrimitiveCNode(node, prim::KPrimTransData)) {
+      continue;
+    }
+
+    auto kernel_info = node->kernel_info_ptr();
+    if (kernel_info == nullptr) {
+      continue;
+    }
+    auto kernel_build_info = kernel_info->select_kernel_build_info();
+    if (kernel_build_info == nullptr) {
+      continue;
+    }
+
+    if (kernel_build_info->GetInputFormat(0) != kOpFormat_DEFAULT ||
+        kernel_build_info->GetOutputFormat(0) != kOpFormat_FRAC_NZ ||
+        kernel_build_info->GetInputDeviceType(0) != kNumberTypeFloat16 ||
+        kernel_build_info->GetOutputDeviceType(0) != kNumberTypeFloat16) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 void RemoveControlDependOut(const FuncGraphPtr &fg, AnfNodePtrList *outputs, const FuncGraphManagerPtr &mng) {
@@ -181,7 +212,7 @@ void FuseBasic(const std::shared_ptr<session::KernelGraph> &kernel_graph, const 
     }
 
     auto fuse_nodes = FindFuseCNodes(node, is_before_kernel_select);
-    if (fuse_nodes.size() <= 1) {
+    if (!IsValidPattern(fuse_nodes)) {
       continue;
     }
 
