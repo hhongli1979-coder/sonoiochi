@@ -465,3 +465,5 @@ cp -rf ${BUILD_PATH}/package/mindspore/lib ${BUILD_PATH}/../mindspore
 cp -rf ${BUILD_PATH}/package/mindspore/*.so ${BUILD_PATH}/../mindspore
 
 echo "---------------- mindspore: build end   ----------------"
+
+
