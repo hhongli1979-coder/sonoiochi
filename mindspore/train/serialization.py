@@ -15,6 +15,7 @@
 """Model and parameters serialization."""
 import os
 import stat
+from threading import Thread
 import numpy as np
 
 import mindspore.nn as nn
@@ -101,7 +102,29 @@ def _update_param(param, new_param):
         param.set_parameter_data(type(param.data)(new_param.data))
 
 
-def save_checkpoint(parameter_list, ckpoint_file_name):
+def _exec_save(ckpoint_file_name, data_list):
+    """Execute save checkpoint into file process."""
+    checkpoint_list = Checkpoint()
+
+    try:
+        for name, value in data_list.items():
+            param_value = checkpoint_list.value.add()
+            param_value.tag = name
+            param_tensor = param_value.tensor
+            param_tensor.dims.extend(value[0])
+            param_tensor.tensor_type = value[1]
+            param_tensor.tensor_content = value[2].tostring()
+
+        with open(ckpoint_file_name, "wb") as f:
+            f.write(checkpoint_list.SerializeToString())
+            os.chmod(ckpoint_file_name, stat.S_IRUSR)
+
+    except BaseException as e:
+        logger.error("Failed to save the checkpoint file %s.", ckpoint_file_name)
+        raise RuntimeError(e.__str__())
+
+
+def save_checkpoint(parameter_list, ckpoint_file_name, async_save=False):
     """
     Saves checkpoint info to a specified file.
 
@@ -109,37 +132,37 @@ def save_checkpoint(parameter_list, ckpoint_file_name):
         parameter_list (list): Parameters list, each element is a dict
                                like {"name":xx, "type":xx, "shape":xx, "data":xx}.
         ckpoint_file_name (str): Checkpoint file name.
+        async_save (bool): Whether asynchronous execute save checkpoint into file.
 
     Raises:
         RuntimeError: Failed to save the Checkpoint file.
     """
     logger.info("Execute save checkpoint process.")
-    checkpoint_list = Checkpoint()
 
-    try:
-        for param in parameter_list:
-            param_value = checkpoint_list.value.add()
-            param_value.tag = param["name"]
-            param_tensor = param_value.tensor
-            if isinstance(param["data"], Parameter):
-                param["data"].init_data()
-            param_data = param["data"].asnumpy().reshape(-1)
-            param_tensor.tensor_content = param_data.tostring()
-            param_tensor.tensor_type = str(param["data"].dtype)
+    data_list = {}
+    for param in parameter_list:
+        key = param["name"]
+        data_list[key] = []
+        if isinstance(param["data"], Parameter):
+            param["data"].init_data()
+        dims = []
+        if param['data'].shape == ():
+            dims.append(0)
+        else:
+            for dim in param['data'].shape:
+                dims.append(dim)
+        data_list[key].append(dims)
+        tensor_type = str(param["data"].dtype)
+        data_list[key].append(tensor_type)
+        data = param["data"].asnumpy().reshape(-1)
+        data_list[key].append(data)
 
-            if param['data'].shape == ():
-                param_tensor.dims.append(0)
-            else:
-                for dim in param['data'].shape:
-                    param_tensor.dims.append(dim)
+    if async_save:
+        thr = Thread(target=_exec_save, args=(ckpoint_file_name, data_list))
+        thr.start()
+    else:
+        _exec_save(ckpoint_file_name, data_list)
 
-        with open(ckpoint_file_name, "wb") as f:
-            f.write(checkpoint_list.SerializeToString())
-        os.chmod(ckpoint_file_name, stat.S_IRUSR)
-
-    except BaseException as e:
-        logger.error("Failed to save the checkpoint file %s.", ckpoint_file_name)
-        raise RuntimeError(e.__str__())
     logger.info("Save checkpoint process finish.")
 
 
@@ -303,7 +326,7 @@ def _save_graph(network, file_name):
         os.chmod(file_name, stat.S_IWUSR | stat.S_IRUSR)
 
 
-def _exec_save_checkpoint(train_network, ckpoint_file_name, integrated_save=True):
+def _exec_save_checkpoint(train_network, ckpoint_file_name, integrated_save=True, async_save=False):
     """
     Saves checkpoint for 'ms' backend.
 
@@ -311,6 +334,7 @@ def _exec_save_checkpoint(train_network, ckpoint_file_name, integrated_save=True
         train_network (Network): The train network for training.
         ckpoint_file_name (str): The name of checkpoint file.
         integrated_save (bool): Whether to intergrated save in automatic model parallel scene.
+        async_save (bool): Whether asynchronous execute save checkpoint into file.
     """
 
     param_dict = {}
@@ -334,7 +358,7 @@ def _exec_save_checkpoint(train_network, ckpoint_file_name, integrated_save=True
         each_param["data"] = param_data
         param_list.append(each_param)
 
-    save_checkpoint(param_list, ckpoint_file_name)
+    save_checkpoint(param_list, ckpoint_file_name, async_save)
 
 
 def _get_merged_param_data(net, param_name, param_data):
