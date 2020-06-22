@@ -32,6 +32,7 @@
 #include "ir/tensor.h"
 #include "ir/param_value_py.h"
 #include "utils/base_ref_extends.h"
+#include "ir/primitive.h"
 
 namespace mindspore {
 py::object BuiltinsToPyData(const Any &value);

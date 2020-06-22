@@ -20,7 +20,7 @@
 #include <vector>
 #include <memory>
 #include "kernel/kernel_build_info.h"
-#include "device/ascend/ascend_device_address.h"
+#include "device/device_address.h"
 #include "kernel/kernel.h"
 
 namespace mindspore {

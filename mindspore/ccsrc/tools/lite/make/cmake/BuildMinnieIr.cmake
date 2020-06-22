@@ -1,0 +1,124 @@
+#set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wl,-rpath,$ORIGIN:$ORIGIN/lib")
+#set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-format")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-return-type")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-unused-variable")
+#set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-sign-compare")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17")
+
+# add shared link library
+set(COMMON_SRC
+        ${SRC_DIR}/gvar/typeid_manager.cc
+        ${SRC_DIR}/gvar/logging_level.cc
+        ${SRC_DIR}/common/trans.cc
+        ${SRC_DIR}/common/lite/trans_extends.cc
+        ${SRC_DIR}/utils/any.cc
+        ${SRC_DIR}/utils/base_ref.cc
+        ${SRC_DIR}/utils/graph_utils.cc
+        ${SRC_DIR}/utils/log_adapter.cc
+        ${SRC_DIR}/utils/misc.cc
+        ${SRC_DIR}/utils/profile.cc
+        ${SRC_DIR}/utils/lite/graph_utils_extends.cc
+        ${SRC_DIR}/debug/info.cc
+        ${SRC_DIR}/debug/trace_base.cc
+        ${SRC_DIR}/debug/trace_info.cc
+        ${SRC_DIR}/debug/label.cc
+        ${SRC_DIR}/operator/ops.cc
+        ${SRC_DIR}/operator/lite/ops_extends.cc
+        ${SRC_DIR}/pybind_api/export_flags.cc
+        )
+
+set(IR_SRC
+        ${SRC_DIR}/ir/lite/anf_extends.cc
+        ${SRC_DIR}/ir/lite/dtype_extends.cc
+        ${SRC_DIR}/ir/lite/meta_tensor_extends.cc
+        ${SRC_DIR}/ir/lite/named_extends.cc
+        ${SRC_DIR}/ir/lite/tensor.cc
+        ${SRC_DIR}/ir/lite/value_extends.cc
+        ${SRC_DIR}/ir/lite/dtype/type_extends.cc
+        ${SRC_DIR}/ir/dtype/container.cc
+        ${SRC_DIR}/ir/dtype/number.cc
+        ${SRC_DIR}/ir/dtype/type.cc
+        ${SRC_DIR}/ir/dtype/empty.cc
+        ${SRC_DIR}/ir/dtype/ref.cc
+        ${SRC_DIR}/ir/anf.cc
+        ${SRC_DIR}/ir/base.cc
+        ${SRC_DIR}/ir/dtype.cc
+        ${SRC_DIR}/ir/func_graph.cc
+        ${SRC_DIR}/ir/manager.cc
+        ${SRC_DIR}/ir/named.cc
+        ${SRC_DIR}/ir/primitive_base.cc
+        ${SRC_DIR}/ir/scope.cc
+        ${SRC_DIR}/ir/meta_tensor.cc
+        ${SRC_DIR}/ir/value.cc
+        )
+
+set(PIPELINE_SRC
+        ${SRC_DIR}/pipeline/static_analysis/dshape.cc
+        )
+
+set(KERNEL_SRC
+        ${SRC_DIR}/kernel/kernel_build_info.cc
+    )
+
+set(SESSION_SRC
+        ${SRC_DIR}/session/lite/anf_runtime_algorithm_extends.cc
+        ${SRC_DIR}/session/lite/session_basic_extends.cc
+        ${SRC_DIR}/session/anf_runtime_algorithm.cc
+        ${SRC_DIR}/session/anf_runtime_algorithm.cc
+        ${SRC_DIR}/session/session_basic.cc
+        ${SRC_DIR}/session/mixed_session.cc
+        ${SRC_DIR}/session/kernel_graph.cc
+        ${SRC_DIR}/session/session_factory.cc
+        )
+
+set(DEVICE_SRC
+        ${SRC_DIR}/device/kernel_info.cc
+        ${SRC_DIR}/device/kernel_runtime.cc
+        ${SRC_DIR}/device/lite/kernel_runtime_extends.cc
+        )
+
+set(UTILS_SRC
+        ${SRC_DIR}/tools/lite/fb_to_anf/minnie_build_graph.cc
+#        ${SRC_DIR}/utils/context/ms_context.cc
+        )
+
+set(ARM_SRC
+        ${SRC_DIR}/kernel/cpu/cpu_kernel.cc
+        ${SRC_DIR}/kernel/cpu/arm/common/convolution_common.cc
+        ${SRC_DIR}/kernel/cpu/arm/common/pack.cc
+        ${SRC_DIR}/kernel/cpu/arm/fp32/convolution.cc
+        ${SRC_DIR}/kernel/cpu/arm/fp32/convolution_3x3.cc
+        ${SRC_DIR}/kernel/cpu/arm/fp32/convolution_winograd.cc
+        ${SRC_DIR}/kernel/cpu/arm/optimized/winograd_utils.cc
+        ${SRC_DIR}/kernel/cpu/arm/optimized/winograd_transform.cc
+        ${SRC_DIR}/kernel/cpu/arm/optimized/optimized_op.cc
+        ${SRC_DIR}/kernel/cpu/arm/quantization/quantize.cc
+        ${SRC_DIR}/kernel/cpu/arm/uint8/convolution_uint8.cc
+        ${SRC_DIR}/kernel/cpu/arm/uint8/convolution_3x3_uint8.cc
+        )
+
+if (PLATFORM_ARM64)
+    set(ASSEMBLY_SRC
+            ${ASSEMBLY_SRC}
+            ${SRC_DIR}/kernel/cpu/arm/fp32/assembly/arm64/IndirectGemm8x8.s)
+    set_property(SOURCE ${ASSEMBLY_SRC} PROPERTY LANGUAGE C)
+    add_compile_definitions(ENABLE_ARM)
+endif()
+
+add_library(minnieir SHARED
+        ${COMMON_SRC}
+        ${STUB_SRC}
+        ${IR_SRC}
+        ${UTILS_SRC}
+        ${PIPELINE_SRC}
+        ${KERNEL_SRC}
+        ${SESSION_SRC}
+        ${KERNEL_GRAPH_SRC}
+        ${ASSEMBLY_SRC}
+        ${DEVICE_SRC}
+        ${ARM_SRC}
+        ## interface
+#        ${SRC_DIR}/session/inference.cc // todo
+        )
+#add_dependencies(minnieir minnie_fbs)
+target_link_libraries(minnieir ${SECUREC_LIBRARY})

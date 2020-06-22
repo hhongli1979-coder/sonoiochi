@@ -26,7 +26,6 @@
 #include "ir/anf.h"
 #include "ir/dtype.h"
 #include "ir/base.h"
-#include "ir/primitive.h"
 #include "device/device_address.h"
 #include "kernel/kernel.h"
 #include "kernel/kernel_build_info.h"
@@ -38,6 +37,8 @@ namespace mindspore {
 namespace session {
 using AnfVisitFuncion = std::function<Any(const AnfNodePtr &node, int index)>;
 using KernelWithIndex = std::pair<AnfNodePtr, size_t>;
+using DeviceAddress = device::DeviceAddress;
+using DeviceAddressPtr = device::DeviceAddressPtr;
 class AnfRuntimeAlgorithm {
  public:
   // get input_anf_node's real kernel by recurse

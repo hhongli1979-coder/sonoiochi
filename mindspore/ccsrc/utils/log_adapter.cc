@@ -18,11 +18,14 @@
 
 #include <unistd.h>
 #include <map>
+#ifndef BUILD_DEVICE
 #include "pybind11/pybind11.h"
 #include "debug/trace.h"
+#endif
 
 // namespace to support utils module definition
 namespace mindspore {
+#ifndef BUILD_DEVICE
 #ifdef USE_GLOG
 static std::string GetTime() {
 #define BUFLEN 80
@@ -126,6 +129,23 @@ static int GetSlogLevel(MsLogLevel level) {
   }
 }
 #endif
+#endif
+
+const char *EnumStrForMsLogLevel(MsLogLevel level) {
+  if (level == DEBUG) {
+    return "DEBUG";
+  } else if (level == INFO) {
+    return "INFO";
+  } else if (level == WARNING) {
+    return "WARNING";
+  } else if (level == ERROR) {
+    return "ERROR";
+  } else if (level == EXCEPTION) {
+    return "EXCEPTION";
+  } else {
+    return "NO_LEVEL";
+  }
+}
 
 static std::string ExceptionTypeToString(ExceptionType type) {
 #define _TO_STRING(x) #x
@@ -183,6 +203,7 @@ static const char *GetSubModuleName(SubModuleId module_id) {
 }
 
 void LogWriter::OutputLog(const std::ostringstream &msg) const {
+#ifndef BUILD_DEVICE
 #ifdef USE_GLOG
   auto submodule_name = GetSubModuleName(submodule_);
   google::LogMessage("", 0, GetGlogLevel(log_level_)).stream()
@@ -194,6 +215,11 @@ void LogWriter::OutputLog(const std::ostringstream &msg) const {
   auto slog_module_id = (submodule_ == SM_MD ? MD : ME);
   Dlog(static_cast<int>(slog_module_id), GetSlogLevel(log_level_), "[%s:%d] %s] %s", location_.file_, location_.line_,
        location_.func_, str_msg.c_str());
+#endif
+#else
+  auto str_msg = msg.str();
+  printf("%s [%s:%d] %s] %s\n:", EnumStrForMsLogLevel(log_level_), location_.file_, location_.line_, location_.func_,
+         msg.str().c_str());
 #endif
 }
 
@@ -216,19 +242,36 @@ void LogWriter::operator^(const LogStream &stream) const {
   }
   oss << msg.str();
 
+  // todo(h00500767)
+#ifndef BUILD_DEVICE
   trace::TraceGraphEval();
   trace::GetEvalStackInfo(oss);
+#endif
 
   if (exception_type_ == IndexError) {
+#ifndef BUILD_DEVICE
     throw pybind11::index_error(oss.str());
+#else
+    throw - 1;
+#endif
   }
   if (exception_type_ == ValueError) {
+#ifndef BUILD_DEVICE
     throw pybind11::value_error(oss.str());
+#else
+    throw - 1;
+#endif
   }
   if (exception_type_ == TypeError) {
+#ifndef BUILD_DEVICE
     throw pybind11::type_error(oss.str());
+#else
+    throw - 1;
+#endif
   }
+#ifndef BUILD_DEVICE
   pybind11::pybind11_fail(oss.str());
+#endif
 }
 
 static std::string GetEnv(const std::string &envvar) {
@@ -438,7 +481,7 @@ bool ParseLogLevel(const std::string &str_level, MsLogLevel *ptr_level) {
 }
 
 static MsLogLevel GetGlobalLogLevel() {
-#ifdef USE_GLOG
+#if !defined(BUILD_DEVICE) && defined(USE_GLOG)
   return static_cast<MsLogLevel>(FLAGS_v);
 #else
   int log_level = WARNING;  // set default log level to WARNING
@@ -495,7 +538,7 @@ __attribute__((constructor)) void mindspore_log_init(void) {
 #else
 void mindspore_log_init(void) {
 #endif
-#ifdef USE_GLOG
+#if !defined(BUILD_DEVICE) && defined(USE_GLOG)
   // do not use glog predefined log prefix
   FLAGS_log_prefix = false;
   static bool is_glog_initialzed = false;

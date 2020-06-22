@@ -22,8 +22,7 @@
 #include <utility>
 #include <string>
 
-#include "ir/tensor.h"
-#include "pipeline/resource.h"
+#include "pipeline/resource_base.h"
 #include "utils/context/ms_context.h"
 namespace mindspore {
 namespace session {

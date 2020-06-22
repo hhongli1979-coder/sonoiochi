@@ -23,6 +23,7 @@
 
 #include "common/utils.h"
 #include "ir/func_graph.h"
+#include "ir/primitive_base.h"
 #include "parallel/ops_info/operator_info.h"
 #include "parallel/graph_util/graph_info.h"
 #include "parallel/strategy.h"

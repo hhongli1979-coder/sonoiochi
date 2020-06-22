@@ -22,7 +22,7 @@
 #include <sstream>
 #include <utility>
 
-#include "debug/trace.h"
+#include "debug/trace_base.h"
 #include "ir/manager.h"
 #include "operator/ops.h"
 #include "pybind_api/export_flags.h"

@@ -22,7 +22,11 @@
 #include <map>
 
 #include "device/device_address.h"
+#ifndef BUILD_DEVICE
 #include "ir/tensor.h"
+#else
+#include "ir/lite/tensor.h"
+#endif
 #include "predict/generator/utils/ir_model_util.h"
 #ifdef ENABLE_DUMP_E2E
 #include "debug/e2e_dump.h"

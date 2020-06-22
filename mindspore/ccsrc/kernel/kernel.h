@@ -18,17 +18,20 @@
 #include <vector>
 #include <string>
 #include <memory>
+#ifndef BUILD_DEVICE
 #include "nlohmann/json.hpp"
+#include "ir/tensor.h"
+#else
+#include "ir/lite/tensor.h"
+#endif
 #include "ir/anf.h"
 #include "ir/dtype.h"
 #include "utils/utils.h"
-#include "ir/tensor.h"
 #include "pipeline/static_analysis/dshape.h"
 #include "utils/log_adapter.h"
+#include "kernel_mod.h"
 
 namespace mindspore {
-enum KernelType : int { UNKNOWN_KERNEL_TYPE = 0, AUTO_DIFF_KERNEL, AICPU_KERNEL, RT_KERNEL, HCCL_KERNEL, TBE_KERNEL };
-
 namespace kernel {
 
 enum Axis : int {
@@ -103,34 +106,14 @@ class KernelPack {
 
  private:
   bool ReadFromJsonFileHelper(std::ifstream &kernelbin);
+#ifndef BUILD_DEVICE
   void ParseKernelJson(const nlohmann::json &js);
+#endif
   KernelJsonInfo kernel_json_info_;
   FlexArray *json_;
   FlexArray *kernel_;
 };
 using KernelPackPtr = std::shared_ptr<KernelPack>;
-
-/**
- * @brief base class for autotensor kernel and cce kernel.
- */
-struct Address {
-  void *addr;
-  size_t size;
-};
-using AddressPtr = std::shared_ptr<Address>;
-
-class KernelMod {
- public:
-  virtual const std::vector<size_t> &GetInputSizeList() const = 0;
-  virtual const std::vector<size_t> &GetOutputSizeList() const = 0;
-  virtual const std::vector<size_t> &GetWorkspaceSizeList() const = 0;
-  virtual bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                      const std::vector<AddressPtr> &outputs, void *stream_ptr) = 0;
-  virtual std::vector<size_t> GenParameters() { return {}; }
-
-  virtual ~KernelMod() = default;
-};
-using KernelModPtr = std::shared_ptr<KernelMod>;
 }  // namespace kernel
 }  // namespace mindspore
 

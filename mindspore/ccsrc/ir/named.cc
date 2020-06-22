@@ -15,7 +15,6 @@
  */
 
 #include "ir/named.h"
-#include "pipeline/static_analysis/abstract_value.h"
 
 namespace mindspore {
 bool Named::operator==(const Value &other) const {
@@ -26,13 +25,4 @@ bool Named::operator==(const Value &other) const {
     return false;
   }
 }
-
-abstract::AbstractBasePtr None::ToAbstract() { return std::make_shared<abstract::AbstractNone>(); }
-const NamedPtr kNone = std::make_shared<None>();
-
-abstract::AbstractBasePtr NullObj::ToAbstract() { return std::make_shared<abstract::AbstractNull>(); }
-const NamedPtr kNull = std::make_shared<NullObj>();
-
-abstract::AbstractBasePtr EllipsisObj::ToAbstract() { return std::make_shared<abstract::AbstractEllipsis>(); }
-const NamedPtr kEllipsis = std::make_shared<EllipsisObj>();
 }  // namespace mindspore

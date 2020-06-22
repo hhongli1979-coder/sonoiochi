@@ -1,0 +1,126 @@
+/**
+ * Copyright 2019 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#include <fcntl.h>
+#include <unistd.h>
+#include <climits>
+#include "tools/lite/common/file_utils.h"
+#include "utils/log_adapter.h"
+
+namespace mindspore {
+namespace lite {
+#define MAX_FILENAME_LEN 1024
+char *ReadFile(const char *file, size_t *size) {
+  if (file == nullptr) {
+    MS_LOG(ERROR) << "file is nullptr";
+    return nullptr;
+  }
+  MS_ASSERT(size != nullptr);
+  std::string realPath = RealPath(file);
+  std::ifstream ifs(realPath);
+  if (!ifs.good()) {
+    MS_LOG(ERROR) << "file: %s is not exist", realPath.c_str();
+    return nullptr;
+  }
+
+  if (!ifs.is_open()) {
+    MS_LOG(ERROR) << "file: %s open failed", realPath.c_str();
+    return nullptr;
+  }
+
+  ifs.seekg(0, std::ios::end);
+  *size = ifs.tellg();
+  std::unique_ptr<char> buf(new (std::nothrow) char[*size]);
+  if (buf == nullptr) {
+    MS_LOG(ERROR) << "malloc buf failed, file:%s", realPath.c_str();
+    ifs.close();
+    return nullptr;
+  }
+
+  ifs.seekg(0, std::ios::beg);
+  ifs.read(buf.get(), *size);
+  ifs.close();
+
+  return buf.release();
+}
+
+std::string RealPath(const char *path) {
+  if (path == nullptr) {
+    MS_LOG(ERROR) << "path is nullptr";
+    return "";
+  }
+  if ((strlen(path)) >= PATH_MAX) {
+    MS_LOG(ERROR) << "path is too long";
+    return "";
+  }
+
+  std::shared_ptr<char> resolvedPath(new (std::nothrow) char[PATH_MAX]{0});
+  if (resolvedPath == nullptr) {
+    MS_LOG(ERROR) << "new resolvedPath failed";
+    return "";
+  }
+
+  auto ret = realpath(path, resolvedPath.get());
+  if (ret == nullptr) {
+    MS_LOG(ERROR) << "Call realpath failed";
+    return "";
+  }
+  std::string res = resolvedPath.get();
+
+  return res;
+}
+
+std::string GetAndroidPackageName() {
+  static std::string packageName;
+
+  if (!packageName.empty()) {
+    return packageName;
+  }
+
+  char cmdline[MAX_FILENAME_LEN] = {0};
+  int fd = open("/proc/self/cmdline", O_RDONLY);
+
+  if (fd >= 0) {
+    char ch;
+    int i = 0;
+    while (read(fd, &ch, sizeof(ch)) > 0 && !isspace(ch)) {
+      if (':' == ch) {
+        break;
+      }
+
+      if (('/' == ch) || ('\\' == ch)) {
+        (void)memset(cmdline, 0, sizeof(cmdline));
+        i = 0;
+      } else {
+        cmdline[i] = ch;
+        i++;
+      }
+    }
+    close(fd);
+  }
+  packageName = std::string(cmdline);
+  return packageName;
+}
+
+std::string GetAndroidPackagePath() {
+  std::string packageName = GetAndroidPackageName();
+  if (packageName.empty()) {
+    return "./";
+  }
+  return "/data/data/" + packageName + '/';
+}
+
+}  // namespace lite
+}  // namespace mindspore

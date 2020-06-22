@@ -23,15 +23,20 @@
 #include <memory>
 #include <map>
 
-#include "utils/base_ref_extends.h"
 #include "session/session_context.h"
 #include "session/kernel_graph.h"
 #include "ir/anf.h"
+#ifndef BUILD_DEVICE
 #include "ir/tensor.h"
+#else
+#include "ir/lite/tensor.h"
+#endif
 #include "utils/any.h"
-#include "utils/contract.h"
+//#include "utils/contract.h"
+#ifndef BUILD_DEVICE
 #include "pynative/pynative_execute.h"
-#include "device/kernel_info.h"
+#endif
+//#include "device/kernel_info.h"
 
 namespace mindspore {
 using GraphId = uint32_t;
@@ -43,8 +48,10 @@ using CallBackFunc = uint32_t (*)(uint32_t graph_id,
 using AnyList = std::vector<Any>;
 using AnyListPtr = std::shared_ptr<AnyList>;
 
+#ifndef BUILD_DEVICE
 using OpRunInfo = pynative::OpExecInfo;
 using OpRunInfoPtr = std::shared_ptr<OpRunInfo>;
+#endif
 
 class SessionBasic {
  public:
@@ -65,12 +72,14 @@ class SessionBasic {
 
   virtual void RunGraph(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) = 0;
 
+#ifndef BUILD_DEVICE
   virtual void BuildOp(const OpRunInfo &, const GraphInfo &, const std::vector<tensor::TensorPtr> &input_tensors,
                        const std::vector<int> &tensors_mask) {}
 
   virtual py::tuple RunOp(const OpRunInfo &, const GraphInfo &, const std::vector<tensor::TensorPtr> &input_tensors) {
     return py::tuple();
   }
+#endif
 
   virtual void RegisterSummaryCallBackFunc(const CallBackFunc &callback);
 
@@ -105,10 +114,16 @@ class SessionBasic {
   // create graph output for RunOp
   void CreateOutputNode(const CNodePtr &cnode, const std::shared_ptr<KernelGraph> &graph);
   CNodePtr ConstructOutput(const AnfNodePtrList &outputs, const std::shared_ptr<KernelGraph> &graph);
+  bool ExistSummaryNode(const KernelGraph *graph);
+  ValueNodePtr CreateNewValueNode(const AnfNodePtr &anf, KernelGraph *graph);
+
+#ifndef BUILD_DEVICE
   // create a single run op graph
   std::shared_ptr<KernelGraph> ConstructSingleOpGraph(const OpRunInfo &op_run_info,
                                                       const std::vector<tensor::TensorPtr> &input_tensors,
                                                       const std::vector<int> &tensors_mask);
+#endif
+
   // trans BaseRef list to py::tuple
   BaseRef TransformBaseRefListToTuple(const BaseRef &base_ref);
   // create a new kernel graph and update the graph sum

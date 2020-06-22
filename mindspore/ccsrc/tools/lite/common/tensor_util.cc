@@ -1,0 +1,177 @@
+/**
+ * Copyright 2020 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include <cfloat>
+#include "common/utils.h"
+#include "tensor_util.h"
+#include "converter/common/graph_util.h"
+
+namespace mindspore {
+namespace lite {
+std::unique_ptr<QuantParamArrayT> CopyQuantParamArrayT(std::unique_ptr<QuantParamArrayT> &srcQuantParamArray) {
+  MS_ASSERT(srcQuantParamArray != nullptr);
+  auto dstQuantParamArrayT = std::unique_ptr<QuantParamArrayT>(new (std::nothrow) QuantParamArrayT());
+  if (dstQuantParamArrayT == nullptr) {
+    MS_LOGE("new dstQuantParamArrayT failed");
+    return nullptr;
+  }
+  for (size_t i = 0; i < srcQuantParamArray->param.size(); i++) {
+    auto &srcQuantParam = srcQuantParamArray->param.at(i);
+    MS_ASSERT(srcQuantParam != nullptr);
+    std::unique_ptr<QuantParamT> dstQuantParam(new (std::nothrow) QuantParamT());
+    if (dstQuantParam == nullptr) {
+      MS_LOGE("new dstQuantParam failed");
+      dstQuantParamArrayT.release();
+      return nullptr;
+    }
+    dstQuantParam->scale = srcQuantParam->scale;
+    dstQuantParam->zeroPoint = srcQuantParam->zeroPoint;
+    dstQuantParam->min = srcQuantParam->min;
+    dstQuantParam->max = srcQuantParam->max;
+    dstQuantParam->narrowRange = srcQuantParam->narrowRange;
+    dstQuantParam->numBits = srcQuantParam->numBits;
+    dstQuantParamArrayT->param.emplace_back(std::move(dstQuantParam));
+  }
+  return std::move(dstQuantParamArrayT);
+}
+
+std::unique_ptr<QuantParamArrayT> GetInTensorQuantParamArray(SubGraphDefT &subGraph, size_t tensorIdx) {
+  auto preNodeIdxes = GetLinkedPreIdx(subGraph, tensorIdx);
+  MS_ASSERT(preNodeIdxes.size() <= 1);
+  if (preNodeIdxes.empty()) {
+    MS_LOGD("the %zuth tensor has no preNode", tensorIdx);
+    return nullptr;
+  }
+  auto preNodeIdx = preNodeIdxes.front();
+  MS_ASSERT(preNodeIdx < subGraph.nodes.size());
+  auto &preNode = subGraph.nodes.at(preNodeIdx);
+  MS_ASSERT(preNode != nullptr);
+  MS_ASSERT(preNode->inputIndex.size() + preNode->outputIndex.size() == preNode->quantParam.size());
+  for (size_t i = 0; i < preNode->outputIndex.size(); i++) {
+    if (preNode->outputIndex.at(i) == tensorIdx) {
+      auto &quantPArray = preNode->quantParam.at(preNode->inputIndex.size() + i);
+      MS_ASSERT(quantPArray->param.size() == 1);  // only support prelayer
+      MS_ASSERT(quantPArray->param.front() != nullptr);
+      if (quantPArray->param.front()->min == FLT_MAX) {
+        MS_LOGD("the %zuth tensor's preNode's relative quantParam has not be inited", tensorIdx);
+        return nullptr;
+      } else {
+        return std::move(CopyQuantParamArrayT(quantPArray));
+      }
+    }
+  }
+  MS_ASSERT(false);
+  return nullptr;
+}
+
+std::unique_ptr<QuantParamArrayT> GetOutTensorQuantParamArray(SubGraphDefT &subGraph, size_t tensorIdx) {
+  auto postNodeIdxes = GetLinkedPostIdx(subGraph, tensorIdx);
+  if (postNodeIdxes.empty()) {
+    MS_LOGD("the %zuth tensor has no postNode", tensorIdx);
+    return nullptr;
+  }
+  // find one postNode which can give valid quantParamArray
+  for (auto postNodeIdx : postNodeIdxes) {
+    MS_ASSERT(postNodeIdx < subGraph.nodes.size());
+    auto &postNode = subGraph.nodes.at(postNodeIdx);
+    MS_ASSERT(postNode != nullptr);
+    MS_ASSERT(postNode->inputIndex.size() + postNode->outputIndex.size() == postNode->quantParam.size());
+    for (size_t i = 0; i < postNode->inputIndex.size(); i++) {
+      if (postNode->inputIndex.at(i) == tensorIdx) {
+        auto &quantPArray = postNode->quantParam.at(i);
+        MS_ASSERT(quantPArray->param.size() == 1);  // only support prelayer
+        MS_ASSERT(quantPArray->param.front() != nullptr);
+        // check if postNode has valid quantParam
+        if (quantPArray->param.front()->min == FLT_MAX) {
+          continue;
+        }
+        MS_ASSERT(subGraph.allTensors.size() > postNode->inputIndex.at(i));
+        auto &tensor = subGraph.allTensors.at(postNode->inputIndex.at(i));
+        MS_ASSERT(tensor != nullptr);
+        if (tensor->refCount == MSCONST_WEIGHT_REFCOUNT) {
+          continue;
+        }
+        // find valid quantParam return
+        auto paramArray = CopyQuantParamArrayT(quantPArray);
+        if (paramArray == nullptr) {
+          MS_LOGE("CopyQuantParamArrayT return nullptr");
+          return nullptr;
+        }
+        return std::move(paramArray);
+      }
+    }
+  }
+  return nullptr;
+}
+
+size_t GetElementSize(const TensorDefT &tensor) { return GetElementSize(tensor.dataType); }
+
+size_t GetElementSize(const DataType &dataType) {
+  switch (dataType) {
+    case DataType_DT_UINT8:
+      return sizeof(uint8_t);
+    case DataType_DT_INT32:
+      return sizeof(int32_t);
+    case DataType_DT_FLOAT:
+      return sizeof(float);
+    case DataType_DT_FLOAT16:
+      return sizeof(int16_t);
+    case DataType_DT_INT8:
+      return sizeof(int8_t);
+    case DataType_DT_UINT32:
+      return sizeof(uint32_t);
+    default:
+      return sizeof(float);
+  }
+}
+
+size_t GetShapeSize(const TensorDefT &tensor) {
+  auto shape = tensor.dims;
+  size_t shapeSize = 1;
+  for (auto dim : shape) {
+    shapeSize *= dim;
+  }
+  return shapeSize;
+}
+
+std::unique_ptr<TensorDefT> CopyTensorDefT(const std::unique_ptr<TensorDefT> &oldTensor) {
+  auto newTensor = std::unique_ptr<TensorDefT>(new (std::nothrow) TensorDefT);
+  if (newTensor == nullptr) {
+    MS_LOGE("new TensorDefT failed");
+    return nullptr;
+  }
+  newTensor->dims = oldTensor->dims;
+  newTensor->format = oldTensor->format;
+  newTensor->dataType = oldTensor->dataType;
+  newTensor->refCount = oldTensor->refCount;
+  newTensor->data = oldTensor->data;
+  return std::move(newTensor);
+}
+
+size_t GetRefCount(SubGraphDefT *subGraph, uint32_t tensorIdx) {
+  MS_ASSERT(subGraph != nullptr);
+  MS_ASSERT(subGraph->allTensors.size() > tensorIdx);
+  size_t refCount = 0;
+  for (auto &node : subGraph->nodes) {
+    MS_ASSERT(node != nullptr);
+    if (IsContain(node->inputIndex, tensorIdx)) {
+      refCount++;
+    }
+  }
+  return refCount;
+}
+}  // namespace lite
+}  // namespace mindspore

@@ -24,10 +24,12 @@
 #include <memory>
 #include "./overload.h"
 #include "./securec.h"
+#ifndef BUILD_DEVICE
 #ifdef USE_GLOG
 #include "glog/logging.h"
 #else
 #include "toolchain/slog.h"
+#endif
 #endif
 // NOTICE: when relative path of 'log_adapter.h' changed, macro 'LOG_HDR_FILE_REL_PATH' must be changed
 #define LOG_HDR_FILE_REL_PATH "mindspore/ccsrc/utils/log_adapter.h"
@@ -96,6 +98,8 @@ constexpr std::ostream &operator<<(std::ostream &stream, const T &value) {
 }
 
 enum MsLogLevel : int { DEBUG = 0, INFO, WARNING, ERROR, EXCEPTION };
+
+const char *EnumStrForMsLogLevel(MsLogLevel level);
 
 enum SubModuleId : int {
   SM_UNKNOWN = 0,  // unknown submodule

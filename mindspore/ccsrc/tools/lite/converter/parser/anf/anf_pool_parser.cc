@@ -1,0 +1,63 @@
+/**
+ * Copyright 2019 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#include "anf_pool_parser.h"
+#include "anf_node_parser_registry.h"
+#include "ir/func_graph.h"
+#include "ir/primitive.h"
+
+namespace mindspore::lite {
+int mindspore::lite::AnfPoolParser::Parse(mindspore::CNodePtr cnodePtr, NodeDefT *node, std::vector<NodeDefT *> *outputs) {
+  auto p = GetCNodePrimitive(cnodePtr);
+  auto attr = std::make_unique<PoolingT>();
+  if (p->instance_name() == "MaxPool") {
+    attr->poolingMode = PoolMode_MAX_POOLING;
+  } else if (p->instance_name() == "MeanPool") {
+    attr->poolingMode = PoolMode_MEAN_POOLING;
+  }
+
+  auto format = GetValue<std::string>(p->GetAttr("data_format"));
+  if (format == "NCHW") {
+    attr->format = 0;
+  } else if (format == "NHWC") {
+    attr->format = 1;
+  } else {
+    attr->format = 2;
+  }
+
+  auto pad_mode = GetValue<std::string>(p->GetAttr("padding"));
+  if (pad_mode == "VALID") {
+    attr->padMode = PadMode_VALID;
+  } else if (pad_mode == "SAME") {
+    attr->padMode = PadMode_SAME;
+  } else {
+    attr->padMode = PadMode_NOTSET;
+  }
+
+  auto kernel_size = GetValue<std::vector<int>>(p->GetAttr("ksize"));
+  attr->windowH = kernel_size[2];
+  attr->windowW = kernel_size[3];
+
+  auto stride = GetValue<std::vector<int>>(p->GetAttr("strides"));
+  attr->strideH = stride[2];
+  attr->strideW = stride[3];
+
+  node->attr.type = OpT_Pooling;
+  node->attr.value = attr.release();
+  node->nodeType = NodeType_CNODE;
+  return 0;
+}
+AnfNodeParserRegistrar anfMaxPoolParser("MaxPool", new AnfPoolParser());
+}

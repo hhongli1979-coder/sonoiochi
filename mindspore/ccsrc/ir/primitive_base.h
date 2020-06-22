@@ -24,9 +24,6 @@
 #include <tuple>
 
 #include "ir/dtype/type.h"
-#include "pybind11/pybind11.h"
-
-namespace py = pybind11;
 
 namespace mindspore {
 // Supported meta type

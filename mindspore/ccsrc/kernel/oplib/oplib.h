@@ -19,7 +19,9 @@
 #include <vector>
 #include <string>
 #include <memory>
-#include <nlohmann/json.hpp>
+#ifndef BUILD_DEVICE
+//#include <nlohmann/json.hpp>
+#endif
 #include "kernel/oplib/opinfo.h"
 
 namespace mindspore {

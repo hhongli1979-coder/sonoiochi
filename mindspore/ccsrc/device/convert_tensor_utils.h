@@ -19,7 +19,6 @@
 
 #include <iostream>
 #include <vector>
-#include "ir/tensor.h"
 
 namespace mindspore {
 namespace device {

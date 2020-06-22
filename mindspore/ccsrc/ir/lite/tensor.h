@@ -20,6 +20,7 @@
 #include <memory>
 #include <vector>
 #include "ir/meta_tensor.h"
+#include "include/ms_tensor.h"
 #include "ir/dtype/type.h"
 
 namespace mindspore {

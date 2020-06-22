@@ -17,7 +17,9 @@
 #include "kernel/kernel_build_info.h"
 #include <algorithm>
 #include "utils/log_adapter.h"
+#ifndef BUILD_DEVICE
 #include "debug/anf_ir_dump.h"
+#endif
 namespace mindspore {
 namespace kernel {
 std::string KernelBuildInfo::GetInputFormat(size_t input_index) const {
@@ -81,6 +83,7 @@ std::vector<Axis> KernelBuildInfo::GetOutputReshapeType(size_t output_index) con
 }
 
 std::string KernelBuildInfo::ToString() const {
+#ifndef BUILD_DEVICE
   std::ostringstream output_buffer;
   output_buffer << "(";
   for (size_t index = 0; index < GetInputNum(); ++index) {
@@ -98,6 +101,9 @@ std::string KernelBuildInfo::ToString() const {
   }
   output_buffer << ")";
   return output_buffer.str();
+#else
+  return "";
+#endif
 }
 
 bool KernelBuildInfo::operator==(const KernelBuildInfo &other) const {

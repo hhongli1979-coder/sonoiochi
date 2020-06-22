@@ -47,6 +47,34 @@ struct FormatArgs {
   TypeId src_data_type;
 };
 
+enum DataTypeTransMode {
+  FROM_FLOAT_TO_FLOAT16,
+  FROM_FLOAT_TO_INT32,
+  FROM_FLOAT16_TO_FLOAT,
+  FROM_FLOAT16_TO_INT32,
+  FROM_FLOAT16_TO_UINT8,
+  FROM_INT32_TO_FLOAT,
+  FROM_INT32_TO_FLOAT16,
+  FROM_INT32_TO_UINT8,
+  FROM_INT32_TO_INT8,
+  FROM_INT32_TO_BOOL,
+  FROM_UINT8_TO_FLOAT,
+  FROM_UINT8_TO_INT32,
+  FROM_UINT8_TO_FLOAT16,
+  FROM_INT8_TO_FLOAT,
+  FROM_INT8_TO_FLOAT16,
+  FROM_INT8_TO_INT32,
+  FROM_INT64_TO_INT32,
+  FROM_UINT16_TO_INT32,
+  FROM_BOOL_TO_FLOAT,
+  FROM_BOOL_TO_INT32,
+  FROM_BOOL_TO_UINT8,
+  FROM_BOOL_TO_FLOAT16,
+  FROM_FLOAT64_TO_FLOAT32,
+  FROM_FLOAT32_TO_FLOAT64
+};
+
+void CheckMemSize(const TypeIdArgs &args);
 size_t TypeIdSize(const TypeId data_type);
 size_t ShapeSize(const std::vector<size_t> &shape);
 size_t CubeSizeByType(const TypeId data_type);

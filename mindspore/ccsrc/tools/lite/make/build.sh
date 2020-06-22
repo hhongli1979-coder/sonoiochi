@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+
+set -e
+
+CUR_DIR=$(cd "$(dirname $0)"; pwd)
+BASE_DIR=${CUR_DIR}/../../../../../
+
+usage()
+{
+  echo "Usage:"
+  echo "bash build.sh [-d] [-a on|off] [-j[n]]"
+  echo ""
+  echo "Options:"
+  echo "    -d enable Debug"
+  echo "    -a Enable ARM, default off"
+  echo "    -j[n] Set the threads when building (Default: -j8)"
+}
+
+checkopts()
+{
+  # Init default values of build options
+  THREAD_NUM="8"
+  BUILD_TYPE="Release"
+  BUILD_DEVICE_ARM="off"
+
+  # Process the options
+  while getopts 'j:da' opt
+  do
+    OPTARG=$(echo ${OPTARG} | tr '[A-Z]' '[a-z]')
+    case "${opt}" in
+      d)
+        BUILD_TYPE="Debug"
+        echo "Build Debug version"
+        ;;
+      j)
+        THREAD_NUM=$OPTARG
+        ;;
+      a)
+        BUILD_DEVICE_ARM="on"
+        echo "Enable arm64"
+        ;;
+      *)
+        echo "Unknown option ${opt}!"
+        usage
+        exit 1
+    esac
+  done
+}
+
+checkopts "$@"
+echo "---------------- mindspore lite: build start ----------------"
+## flatbuffer
+cd ${BASE_DIR}
+git submodule update --init --recursive third_party/flatbuffers
+cd ${BASE_DIR}/third_party/flatbuffers
+rm -rf build && mkdir -pv build && cd build && cmake .. && make -j$THREAD_NUM
+FLATC="${BASE_DIR}"/third_party/flatbuffers/build/flatc
+FLAT_DIR="${BASE_DIR}/mindspore/ccsrc/tools/lite/schema"
+cd ${FLAT_DIR} && rm -rf "${FLAT_DIR}/inner" && mkdir -p "${FLAT_DIR}/inner"
+find . -name "*.fbs" -print0 | xargs -0 "${FLATC}" -c -b
+find . -name "*.fbs" -print0 | xargs -0 "${FLATC}" -c -b --reflect-types --gen-mutable --reflect-names --gen-object-api -o "${FLAT_DIR}/inner"
+
+cd ${CUR_DIR}
+rm -rf build
+mkdir -pv build
+cd build
+if [[ "${BUILD_DEVICE_ARM}" == "on" ]]; then
+    if [ "${ANDROID_NDK}" ]; then
+        echo -e "\e[31mANDROID_NDK_PATH=$ANDROID_NDK  \e[0m"
+    else
+        echo -e "\e[31mplease set ANDROID_NDK_PATH in environment variable for example: export ANDROID_NDK=/root/usr/android-ndk-r16b/ \e[0m"
+        exit 1
+    fi
+    cmake -DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK}/build/cmake/android.toolchain.cmake" -DANDROID_NATIVE_API_LEVEL="19"      \
+          -DANDROID_NDK="${ANDROID_NDK}" -DANDROID_ABI="arm64-v8a" -DANDROID_TOOLCHAIN_NAME="aarch64-linux-android-clang"  \
+          -DANDROID_STL="c++_shared" -DCMAKE_BUILD_TYPE="Release" -DBUILD_SERVER=off -DCMAKE_BUILD_TYPE=${BUILD_TYPE}      \
+          -DBUILD_DEVICE=on -DPLATFORM_ARM64=on -DBUILD_CONVERTER=off ..
+else
+    cmake -DBUILD_SERVER=off -DBUILD_DEVICE=on -DPLATFORM_ARM64=off -DBUILD_CONVERTER=off -DCMAKE_BUILD_TYPE=${BUILD_TYPE} ..
+fi
+VERBOSE=2 make -j$THREAD_NUM
+COMPILE_RET=$?
+if [[ "${COMPILE_RET}" -ne 0 ]]; then
+    echo "---------------- mindspore lite: build failed ----------------"
+else
+    echo "---------------- mindspore lite: build success ----------------"
+fi

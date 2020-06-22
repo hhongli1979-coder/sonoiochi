@@ -41,7 +41,7 @@ int Tensor::CopyTensorData(const Tensor &srcTensor) {
     return -1;
   }
   size_t data_size = this->Size();
-  MS_ASSERT(data_size == tensor.Size());
+  MS_ASSERT(data_size == srcTensor.Size());
   if (this->data_ == nullptr) {
     if (data_size > kMaxMallocSize) {
       MS_LOG(ERROR) << "Malloc size is too big while coping data, " << data_size << " bytes";
@@ -49,7 +49,7 @@ int Tensor::CopyTensorData(const Tensor &srcTensor) {
     }
     this->data_ = malloc(data_size);
   }
-  memcpy_s(this->data_, data_size, tensor.data_, tensor.Size());
+  memcpy_s(this->data_, data_size, srcTensor.data_, srcTensor.Size());
   return 0;
 }
 
@@ -146,7 +146,7 @@ size_t Tensor::Size() const {
 
 void *Tensor::MutableData() const {
   MS_ASSERT(this->tensor_impl_ != nullptr);
-  return this->tensor_impl_->data();
+  return this->tensor_impl_->Data();
 }
 }  // namespace inference
 }  // namespace mindspore

@@ -19,11 +19,14 @@
 #include <unordered_set>
 #include <set>
 #include "operator/ops.h"
-#include "ir/param_value_py.h"
 #include "session/anf_runtime_algorithm.h"
 #include "device/kernel_info.h"
 #include "kernel/kernel_build_info.h"
+#ifndef BUILD_DEVICE
+#include "ir/param_value_py.h"
+#include "pipeline/static_analysis/abstract_value.h"
 #include "device/kernel_runtime_manager.h"
+#endif
 
 namespace mindspore {
 namespace session {
@@ -212,6 +215,7 @@ void KernelGraph::CheckLoop() {
 }
 
 CNodePtr KernelGraph::NewCNode(const std::vector<AnfNodePtr> &inputs) {
+#ifndef BUILD_DEVICE
   auto cnode = FuncGraph::NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(cnode);
   cnode->set_abstract(std::make_shared<abstract::AbstractNone>());
@@ -239,6 +243,10 @@ CNodePtr KernelGraph::NewCNode(const std::vector<AnfNodePtr> &inputs) {
   cnode->set_kernel_info(kernel_info);
   AnfAlgo::SetGraphId(graph_id_, cnode.get());
   return cnode;
+#else
+  MS_LOG(ERROR) << "todo minnie NewCNode for minnie not implement, return nullptr";
+  return nullptr;
+#endif
 }
 
 CNodePtr KernelGraph::NewCNode(const CNodePtr &cnode) {
@@ -253,6 +261,7 @@ CNodePtr KernelGraph::NewCNode(const CNodePtr &cnode) {
 }
 
 ParameterPtr KernelGraph::NewParameter(const ParameterPtr &parameter) {
+#ifndef BUILD_DEVICE
   ParameterPtr new_parameter = add_parameter();
   MS_EXCEPTION_IF_NULL(new_parameter);
   // create kernel_info form new parameter
@@ -293,6 +302,10 @@ ParameterPtr KernelGraph::NewParameter(const ParameterPtr &parameter) {
   AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_builder->Build(), new_parameter.get());
   AnfAlgo::SetGraphId(graph_id_, new_parameter.get());
   return new_parameter;
+#else
+  MS_LOG(ERROR) << "todo minnie NewParameter for minnie not implement, return nullptr";
+  return nullptr;
+#endif
 }
 
 std::vector<AnfNodePtr> KernelGraph::SplitTupleValueNodeToNodeList(const ValueNodePtr &value_node) {
@@ -763,6 +776,11 @@ void KernelGraph::PrintGraphExecuteOrder() const {
 
 std::string KernelGraph::ToString() const { return std::string("kernel_graph_").append(std::to_string(graph_id_)); }
 
-KernelGraph::~KernelGraph() { device::KernelRuntimeManager::Instance().ClearGraphResource(graph_id_); }
+KernelGraph::~KernelGraph() {
+  // todo lite: ClearGraphResource only override in ascend
+#ifndef BUILD_DEVICE
+  device::KernelRuntimeManager::Instance().ClearGraphResource(graph_id_);
+#endif
+}
 }  // namespace session
 }  // namespace mindspore

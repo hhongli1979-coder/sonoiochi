@@ -1,0 +1,265 @@
+/**
+ * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
+ *
+ * Copyright 2019 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include <vector>
+#include <string>
+#include "tools/lite/fb_to_anf/minnie_build_graph.h"
+#include "tools/lite/schema/inner/ms_generated.h"
+#include "ir/dtype.h"
+//#include "minnie/param_value_minnie.h"
+#include "ir/primitive_base.h"
+
+namespace mindspore {
+namespace lite {
+PrimitivePtr SetConv2DAttr(const OpDef *nodedef) {
+  MS_EXCEPTION_IF_NULL(nodedef);
+  auto attrs = nodedef->attr_as_Conv2D();
+  auto prim = std::make_shared<Primitive>("Conv2D");
+  prim->set_instance_name("Conv2D");
+  if (attrs->format() == 0) {
+    prim->AddAttr("format", MakeValue<std::string>("NCHW"));
+  } else if (attrs->format() == 1) {
+    prim->AddAttr("format", MakeValue<std::string>("NHWC"));
+  }
+  prim->AddAttr("pad_list",
+                MakeValue<std::vector<int>>({attrs->padUp(), attrs->padDown(), attrs->padLeft(), attrs->padRight()}));
+  prim->AddAttr("kernel_size", MakeValue<std::vector<int>>({attrs->kernelH(), attrs->kernelW()}));
+  prim->AddAttr("stride", MakeValue<std::vector<int>>({1, 1, attrs->strideH(), attrs->strideW()}));
+  prim->AddAttr("out_channel", MakeValue<int>(attrs->channelOut()));
+  return prim;
+}
+
+PrimitivePtr SetActivationAttr(const OpDef *nodedef) {
+  MS_EXCEPTION_IF_NULL(nodedef);
+  auto attrs = nodedef->attr_as_Activation();
+  PrimitivePtr prim;
+  if (attrs->type() == ActivationType_RELU) {
+    prim = std::make_shared<Primitive>("ReLU");
+    prim->set_instance_name("ReLU");
+  }
+  return prim;
+}
+
+PrimitivePtr SetPoolingAttr(const OpDef *nodedef) {
+  MS_EXCEPTION_IF_NULL(nodedef);
+  auto attrs = nodedef->attr_as_Pooling();
+  PrimitivePtr prim;
+  if (attrs->poolingMode() == PoolMode_MAX_POOLING) {
+    prim = std::make_shared<Primitive>("MaxPool");
+    prim->set_instance_name("MaxPool");
+  } else if (attrs->poolingMode() == PoolMode_MEAN_POOLING) {
+    prim = std::make_shared<Primitive>("MeanPool");
+    prim->set_instance_name("MeanPool");
+  }
+
+  if (attrs->format() == 0) {
+    prim->AddAttr("format", MakeValue<std::string>("NCHW"));
+  } else if (attrs->format() == 1) {
+    prim->AddAttr("format", MakeValue<std::string>("NHWC"));
+  }
+
+  if (attrs->padMode() == PadMode_VALID) {
+    prim->AddAttr("padding", MakeValue<std::string>("VALID"));
+  } else if (attrs->padMode() == PadMode_SAME) {
+    prim->AddAttr("padding", MakeValue<std::string>("SAME"));
+  }
+  prim->AddAttr("ksize", MakeValue<std::vector<int>>({1, 1, attrs->windowH(), attrs->windowW()}));
+  prim->AddAttr("strides", MakeValue<std::vector<int>>({1, 1, attrs->strideH(), attrs->strideW()}));
+  return prim;
+}
+
+PrimitivePtr SetFlattenAttr(const OpDef *nodedef) {
+  MS_EXCEPTION_IF_NULL(nodedef);
+  auto prim = std::make_shared<Primitive>("Flatten");
+  prim->set_instance_name("Flatten");
+  return prim;
+}
+
+PrimitivePtr SetMatmulAttr(const OpDef *nodedef) {
+  MS_EXCEPTION_IF_NULL(nodedef);
+  auto attrs = nodedef->attr_as_MatMul();
+  auto prim = std::make_shared<Primitive>("Matmul");
+  prim->set_instance_name("Matmul");
+  prim->AddAttr("transpose_a", MakeValue<int>(attrs->transposeA()));
+  prim->AddAttr("transpose_b", MakeValue<int>(attrs->transposeB()));
+  return prim;
+}
+
+PrimitivePtr SetBiasAddAttr(const OpDef *nodedef) {
+  MS_EXCEPTION_IF_NULL(nodedef);
+  auto prim = std::make_shared<Primitive>("BiasAdd");
+  prim->set_instance_name("BiasAdd");
+  return prim;
+}
+
+MinnieBuildGraph::MinnieBuildGraph() {
+  anf_graph_ = std::make_shared<FuncGraph>();
+  vnodeConverters["Conv2D"] = SetConv2DAttr;
+  vnodeConverters["Activation"] = SetActivationAttr;
+  vnodeConverters["Pooling"] = SetPoolingAttr;
+  vnodeConverters["Flatten"] = SetFlattenAttr;
+  vnodeConverters["MatMul"] = SetMatmulAttr;
+  vnodeConverters["BiasAdd"] = SetBiasAddAttr;
+}
+
+MinnieBuildGraph::~MinnieBuildGraph() {}
+
+FuncGraphPtr MinnieBuildGraph::CreateFromBuf(const char *buf, size_t size) {
+  MS_EXCEPTION_IF_NULL(buf);
+  flatbuffers::Verifier verify((const uint8_t *)buf, size);
+  if (!VerifyGraphDefBuffer(verify)) {
+    MS_LOG(EXCEPTION) << "The buffer is invalid and fail to create graph.";
+  }
+  auto graph_def = GetGraphDef(buf);
+  Build(graph_def);
+  //  FbTest(graph_def);
+  return anf_graph_;
+}
+
+void MinnieBuildGraph::FbTest(const GraphDef *graph_def) {
+  auto node_def = graph_def->subgraphs()->begin()->nodes()->GetAs<OpDef>(3);
+  PrimitivePtr prim = ConverterOperatorAttr(node_def);
+  if (prim->GetAttr("format")) MS_LOG(INFO) << "find format";
+  if (prim->GetAttr("group")) MS_LOG(INFO) << "find group";
+}
+
+void MinnieBuildGraph::Build(const GraphDef *graph_def) {
+  MS_EXCEPTION_IF_NULL(graph_def);
+  for (size_t i = 0; i < graph_def->subgraphs()->begin()->nodes()->size(); i++) {
+    auto node_def = graph_def->subgraphs()->begin()->nodes()->GetAs<OpDef>(i);
+    auto node_name = std::string(node_def->name()->c_str());
+    if (GetNode(node_name)) {
+      continue;
+    }
+
+    AnfNodeType node_type;
+    // todo use old schema
+    //    ConverterNodeType(node_def->nodeType(), node_type);
+    if (node_type == PARAMETER_NODE) {
+      // todo use old schema
+      //      auto tensor_def = node_def->value()->GetAs<TensorDef>(0);
+      auto parameter = anf_graph_->add_parameter();
+      parameter->set_name(node_name);
+      //      ConverterTensor(tensor_def, parameter);
+      anf_graph_->add_parameter(parameter);
+      AddNode(node_name, parameter);
+    } else if (node_type == CNODE) {
+      PrimitivePtr prim = ConverterOperatorAttr(node_def);
+      auto value_node = NewValueNode(prim);
+      AddNode(node_name, value_node);
+
+      std::vector<AnfNodePtr> op_inputs = {value_node};
+      std::vector<unsigned int> input_indexes;
+      ConverterIndex(node_def->inputIndex(), &input_indexes);
+      for (unsigned int input_indexe : input_indexes) {
+        auto input_node = graph_def->subgraphs()->begin()->nodes()->GetAs<OpDef>(input_indexe);
+        auto node = GetNode(std::string(input_node->name()->c_str()));
+        if (!node) {
+          MS_LOG(EXCEPTION) << "Can't find input node.";
+        }
+        // todo: CheckInputNodeType, the first node should be op;
+        op_inputs.push_back(node);
+      }
+      auto cnode = anf_graph_->NewCNode(op_inputs);
+      AddNode(node_name, cnode);
+    }
+  }
+}
+
+void MinnieBuildGraph::ConverterIndex(const flatbuffers::Vector<unsigned int> *src_index,
+                                      std::vector<unsigned int> *dst_index) {
+  MS_EXCEPTION_IF_NULL(src_index);
+
+  dst_index->resize(src_index->size());
+  std::copy(src_index->begin(), src_index->end(), dst_index->begin());
+}
+
+void MinnieBuildGraph::ConverterNodeType(NodeType src, AnfNodeType &dst) {
+  auto s = EnumNameNodeType(src);
+  if (s == std::string("CNODE")) {
+    dst = CNODE;
+  } else if (s == std::string("ANODE")) {
+    dst = PARAMETER_NODE;
+  } else if (s == std::string("VNODE")) {
+    dst = VALUE_NODE;
+  } else {
+    MS_LOG(EXCEPTION) << "Convert node type error.";
+  }
+}
+
+void MinnieBuildGraph::ConverterFormat(const TensorDef *tensordef, std::string &format) {
+  MS_EXCEPTION_IF_NULL(tensordef);
+  format = tensordef->format();
+}
+
+void MinnieBuildGraph::ConverterTensor(const TensorDef *tensordef, ParameterPtr param) {
+  //  MS_EXCEPTION_IF_NULL(tensordef);
+  //
+  //  ParamValueMinniePtr param_value = std::make_shared<ParamValueMinnie>();
+  //  MS_EXCEPTION_IF_NULL(param_value);
+  //
+  //  if (tensordef->data() != nullptr) {
+  //    auto size = tensordef->data()->size();
+  //    char *tensor_data = new char[size]();
+  //    std::memcpy(tensor_data, tensordef->data()->data(), size);
+  //    MS_EXCEPTION_IF_NULL(tensor_data);
+  //    param_value->set_tensor_addr(tensor_data);
+  //    param_value->set_tensor_size(size);
+  //    param->set_default_param(param_value);
+  //  }
+  //
+  //  if (tensordef->dims() != nullptr) {
+  //    std::vector<int> shape;
+  //    for (size_t i = 0; i < tensordef->dims()->size(); ++i) {
+  //      shape.push_back(tensordef->dims()->data()[i]);
+  //    }
+  //    auto type_id = static_cast<TypeId>(tensordef->dataType());  // todo: check error
+  //    tensor::TensorPtr tensor_info = std::make_shared<tensor::Tensor>(TypeIdToType(type_id), shape);
+  //
+  //    //todo set shape info for tensor not support yet
+  ////    auto tensor_abstract = tensor_info->ToAbstract();
+  ////    MS_EXCEPTION_IF_NULL(tensor_abstract);
+  ////    param->set_abstract(tensor_abstract);
+  //  }
+}
+
+PrimitivePtr MinnieBuildGraph::ConverterOperatorAttr(const OpDef *nodedef) {
+  std::string opname = EnumNameOpT(nodedef->attr_type());
+  VNodeConverter set_op_attrs_func = vnodeConverters[opname];
+  auto prim = set_op_attrs_func(nodedef);
+  MS_EXCEPTION_IF_NULL(prim);
+  return prim;
+}
+
+AnfNodePtr MinnieBuildGraph::GetNode(std::string node_name) {
+  auto n = nodes_.find(node_name);
+  if (n == nodes_.end()) {
+    return nullptr;
+  }
+  return n->second;
+}
+
+void MinnieBuildGraph::AddNode(std::string node_name, AnfNodePtr node) { nodes_[node_name] = node; }
+
+int RunBuildAnfGraph(const char *buf, size_t size, FuncGraphPtr funcGraphPtr) {
+  MinnieBuildGraph minnieBuildGraph;
+  funcGraphPtr = minnieBuildGraph.CreateFromBuf(buf, size);
+  return RET_SUCCESS;
+}
+}  // namespace lite
+}  // namespace mindspore

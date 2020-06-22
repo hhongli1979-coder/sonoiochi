@@ -34,6 +34,8 @@
 #include "device/ascend/kernel_select_ascend.h"
 #include "runtime/base.h"
 #include "device/ascend/ascend_stream_assign.h"
+#include "pipeline/static_analysis/abstract_value.h"
+
 namespace mindspore {
 namespace device {
 using device::ascend::ProfilingUtils;

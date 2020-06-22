@@ -1,0 +1,57 @@
+/**
+ * Copyright 2020 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "tools/lite/converter/parser/tflite/tflite_fullyconnected_parser.h"
+
+namespace mindspore {
+namespace lite {
+STATUS TfliteFullyConnectedParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
+                                         const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
+                                         const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
+                                         const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
+                                         OpDefT *op, TensorCache *tensor_cache, bool quantizedModel) {
+  //MS_LOGD("parse TfliteFullyConnectedParser");
+  std::unique_ptr<FullConnectionT> attr(new FullConnectionT());
+
+  auto weight_index = tfliteOp->inputs[1];
+  const auto &weight_tensor = tfliteTensors[weight_index];
+
+  std::vector<tflite::TensorT *> weight_tensors{weight_tensor.get()};
+  if (RET_OK != ParseWeight(weight_tensors, tfliteModelBuffer, tensor_cache, Format_NHWC)) {
+    //MS_LOGE("parse weight failed");
+    return RET_ERROR;
+  }
+  if (tfliteOp->inputs.size() == 3) {
+    attr->hasBias = true;
+    auto bias_index = tfliteOp->inputs[2];
+    const auto &bias_tensor = tfliteTensors[bias_index];
+    std::vector<tflite::TensorT *> bias_tensors{bias_tensor.get()};
+    if (RET_OK != ParseBias(bias_tensors, tfliteModelBuffer, tensor_cache)) {
+      //MS_LOGE("parse bias failed");
+      return RET_ERROR;
+    }
+  }
+  attr->axis = 1;
+  if (op != nullptr) {
+    op->attr.type = OpT_FullConnection;
+    op->attr.value = attr.release();
+  }
+  return RET_OK;
+}
+
+TfliteNodeRegister g_tfliteFullyConnectedParser("FullyConnected", new TfliteFullyConnectedParser());
+}  // namespace lite
+}  // namespace mindspore

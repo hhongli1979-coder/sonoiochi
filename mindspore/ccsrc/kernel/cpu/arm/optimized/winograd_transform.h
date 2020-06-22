@@ -1,0 +1,91 @@
+/**
+ * Copyright 2019 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPTIMIZED_WINOGRAD_TRANSFORM_H
+#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPTIMIZED_WINOGRAD_TRANSFORM_H
+
+#ifdef ENABLE_ARM
+#include <arm_neon.h>
+#endif
+#include "kernel/cpu/arm/common/pack.h"
+#include "kernel/cpu/arm/optimized/winograd_utils.h"
+#include "kernel/cpu/arm/quantization/fixed_point.h"
+
+#define OUPUT_UNIT 2
+
+namespace mindspore::kernel {
+// for fp32 winograd filter/input/output transform
+void WinogradFilterTransPrepare(Packed *trans_matrix, int unit, int in_channel_block_num, int out_channel_block_num);
+
+void WinogradInputTransPrepare(Packed *trans_matrix, InputTransFucParam *input_trans_func_param,
+                               ConvParameter *conv_param, int output_unit);
+
+void WinogradOutputTransPrepare(OutputTransFucParam *out_trans_func_param, ConvParameter *conv_param, int output_unit);
+
+void WinogradSufficientInputUnit(const float *input_data, float *tmp_data, float *trans_input_data,
+                                 InputTransFucParam *input_trans_fuc_param, InputTransformUnitFunc trans_func);
+
+void WinogradInsufficientInputUnit(const float *input_data, float *insufficient_tmp_data, float *tmp_data,
+                                   float *trans_input_data, InputTransFucParam *input_trans_fuc_param,
+                                   InputTransformUnitFunc trans_func);
+
+void WinogradSufficientOutputUnit(const float *gemm_out, float *output_data, float *tmp_data,
+                                  OutputTransFucParam *out_trans_func_param, OutputTransformUnitFunc trans_func);
+
+void WinogradInSufficientOutputUnit(const float *gemm_out, float *output_data, float *insufficient_tmp_data,
+                                    float *tmp_data, OutputTransFucParam *out_trans_func_param,
+                                    OutputTransformUnitFunc trans_func);
+
+void WinogradInputTransform(const float *input_data, Packed *trans_input, float *tmp_data, float *insufficient_tmp_data,
+                            InputTransFucParam *input_trans_fuc_param);
+
+void WinogradFilterTransform(const float *weight_data, Packed *trans_weight, int kernel_unit, int input_unit,
+                             ConvParameter *conv_param);
+
+void WinogradOutputTransform(const float *gemm_out, float *tmp_out_data, float *tmp_data, float *insufficient_tmp_data,
+                             OutputTransFucParam *out_trans_func_param);
+
+// for fp32 convolution 3x3 filter/input/output transform
+void Conv3x3InputUnit(const float *tmp_data, float *trans_input_data, size_t step);
+
+void Conv3x3InputTransform(const float *input_data, float *trans_input, float *tmp_data, int start_index,
+                           int real_cal_num, int out_w_block, ConvParameter *conv_param);
+
+void Conv3x3FilterTransform(float *weight_data, float *trans_weight, int iC4, int output_channel, int kernel_plane);
+
+void Conv3x3OutputUnit(const float *gemm_out, const float *bias_data, float *output_data, bool h_not_bound,
+                       bool w_not_bound, int output_w, int real_num, ConvParameter *conv_param);
+
+void Conv3x3OutputTransform(const float *gemm_out, float *out_data, const float *bias_data, int start_index,
+                            int real_cal_num, int out_w_block, ConvParameter *conv_param);
+
+// for uint8 convolution 3x3 filter/input/output transform
+void Conv3x3InputUnit(int16_t *tmp_data, int16_t *trans_input_data, size_t step, int input_zp);
+
+void Conv3x3InputTransform(const uint8_t *input_data, int16_t *trans_input, int16_t *tmp_data, int start_index,
+                           int real_cal_num, int out_w_block, ConvParameter *conv_param);
+
+void Conv3x3FilterTransform(const int16_t *weight_data, int16_t *trans_weight, int iC8, int output_channel,
+                            int kernel_plane);
+
+void Conv3x3OutputUnit(const int32_t *gemm_out, const int32_t *bias_data, uint8_t *output_data, bool h_not_bound,
+                       bool w_not_bound, int output_w, int real_num, ConvParameter *conv_param);
+
+void Conv3x3OutputTransform(const int32_t *gemm_out, uint8_t *out_data, const int32_t *bias_data, int start_index,
+                            int real_cal_num, int out_w_block, ConvParameter *conv_param);
+}  // namespace mindspore::kernel
+
+#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPTIMIZED_WINOGRAD_TRANSFORM_H

@@ -4,6 +4,11 @@ mindspore/lib
 output
 *.ir
 
+# flatbuffer
+mindspore/ccsrc/tools/lite/schema/*.cc
+mindspore/ccsrc/tools/lite/schema/*.h
+mindspore/ccsrc/tools/lite/schema/inner
+
 # Cmake files
 CMakeFiles/
 cmake_install.cmake

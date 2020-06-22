@@ -22,6 +22,7 @@
 #include <memory>
 #include <string>
 
+#include "ir/primitive_base.h"
 #include "pipeline/static_analysis/abstract_value.h"
 #include "pipeline/static_analysis/analysis_context.h"
 #include "ir/meta_func_graph.h"

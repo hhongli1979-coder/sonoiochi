@@ -29,9 +29,12 @@
 #include <string>
 
 #include "ir/anf.h"
-#include "ir/primitive_base.h"
 #include "ir/scalar.h"
+#ifndef BUILD_DEVICE
 #include "ir/tensor.h"
+#else
+#include "ir/lite/tensor.h"
+#endif
 #include "debug/label.h"
 
 namespace mindspore {

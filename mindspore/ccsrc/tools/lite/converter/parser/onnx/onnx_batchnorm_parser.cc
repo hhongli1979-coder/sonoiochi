@@ -1,0 +1,41 @@
+/**
+ * Copyright 2019 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "tools/lite/converter/parser/onnx/onnx_batchnorm_parser.h"
+
+namespace mindspore {
+namespace lite {
+STATUS OnnxBatchNormParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, OpDefT *op) {
+  unique_ptr<FusedBatchNormT> attr(new FusedBatchNormT());
+  for (const auto &onnx_node_attr : onnx_node.attribute()) {
+    if (onnx_node_attr.name() == "epsilon") {
+      attr->epsilon = onnx_node_attr.f();
+    } else if (onnx_node_attr.name() == "momentum") {
+      attr->momentum = onnx_node_attr.f();
+    } else if (onnx_node_attr.name() == "spatial") {
+      attr->spatial = static_cast<int32_t>(onnx_node_attr.i());
+    }
+  }
+  if (op != nullptr) {
+    op->attr.type = OpT_FusedBatchNorm;
+    op->attr.value = attr.release();
+  }
+  return RET_OK;
+}
+
+OnnxNodeRegistrar g_onnxBatchNormParser("BatchNormalization", new OnnxBatchNormParser());
+}  // namespace lite
+}  // namespace mindspore

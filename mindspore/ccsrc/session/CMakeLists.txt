@@ -1,9 +1,16 @@
 file(GLOB_RECURSE _SESSION_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     "kernel_graph.cc"
     "session_basic.cc"
+    "session_basic_extends.cc"
     "session_factory.cc"
     "anf_runtime_algorithm.cc"
+    "anf_runtime_algorithm_extends.cc"
 )
+set(_SESSION_LITE_SRC_FILES
+        lite/anf_runtime_algorithm_extends.cc
+        lite/session_basic_extends.cc
+        )
+list(REMOVE_ITEM _SESSION_SRC_LIST ${_SESSION_LITE_SRC_FILES})
 
 if (ENABLE_GPU)
     file(GLOB_RECURSE _GPU_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
