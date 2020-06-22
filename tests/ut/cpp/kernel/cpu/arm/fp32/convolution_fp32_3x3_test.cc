@@ -14,16 +14,3 @@
  * limitations under the License.
  */
 
-#include "tools/lite/test/convolution_uint8_test.h"
-#include "tools/lite/test/convolution_uint8_3x3_test.h"
-#include "tools/lite/test/concat_uint8_test.h"
-#include "tools/lite/test/convolution_fp16_test.h"
-#include "tools/lite/test/convolution_fp16_3x3_test.h"
-#include "tools/lite/test/convolution_fp32_test.h"
-#include "tools/lite/test/convolution_fp32_3x3_test.h"
-#include "tools/lite/test/convolution_fp32_winograd_test.h"
-#include "tools/lite/test/concat_fp32_test.h"
-
-int main(int argc, const char **argv) {
-  return 0;
-}

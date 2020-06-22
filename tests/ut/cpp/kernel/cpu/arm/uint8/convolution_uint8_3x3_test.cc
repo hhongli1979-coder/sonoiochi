@@ -14,7 +14,4 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CONVOLUTION_FP32_3X3_TEST_H
-#define MINDSPORE_CONVOLUTION_FP32_3X3_TEST_H
 
-#endif  // MINDSPORE_CONVOLUTION_FP32_3X3_TEST_H

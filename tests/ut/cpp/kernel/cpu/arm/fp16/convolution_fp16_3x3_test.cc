@@ -14,4 +14,3 @@
  * limitations under the License.
  */
 
-#include "convolution_uint8_test.h"

@@ -14,7 +14,4 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CONCAT_FP32_TEST_H
-#define MINDSPORE_CONCAT_FP32_TEST_H
 
-#endif  // MINDSPORE_CONCAT_FP32_TEST_H

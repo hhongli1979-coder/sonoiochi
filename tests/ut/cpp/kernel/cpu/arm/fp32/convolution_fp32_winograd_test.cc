@@ -14,6 +14,4 @@
  * limitations under the License.
  */
 
-#include "convolution_fp16_test.h"
 
-namespace mindspore::lite {}
