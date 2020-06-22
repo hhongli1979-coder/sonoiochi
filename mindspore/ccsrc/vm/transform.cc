@@ -76,7 +76,7 @@ bool CompileGraph::IsCut(const AnfNodePtr &node) {
     MS_EXCEPTION_IF_NULL(fn);
     if (IsValueNode<FuncGraph>(fn)) {
       FuncGraphPtr fg = fn->cast<ValueNodePtr>()->value()->cast<FuncGraphPtr>();
-      if (fg->has_attr(FUNC_GRAPH_FLAG_COMPOSITE)) {
+      if (fg->has_attr(FUNC_GRAPH_FLAG_GRAPH_KERNEL)) {
         return false;
       }
     }
@@ -627,7 +627,7 @@ FinalVMPtr CompileGraphs::CompileAndLink(const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(prim_graph);
   FuncGraphSet graphs = prim_graph->manager()->func_graphs();
   for (auto g : graphs) {
-    if (g != graph && g != nullptr && !(g->has_attr(FUNC_GRAPH_FLAG_COMPOSITE))) {
+    if (g != graph && g != nullptr && !(g->has_attr(FUNC_GRAPH_FLAG_GRAPH_KERNEL))) {
       Compile(g);
     }
   }

@@ -400,6 +400,7 @@ void AscendSession::CompileChildGraph(const KernelGraphPtr &child_graph) {
   MS_EXCEPTION_IF_NULL(child_graph);
   opt::AscendBackendIRFusionOptimization(child_graph);
   opt::AscendBackendFuseBasicOpt(child_graph, true);
+  child_graph->SetExecOrderByDefault();
   opt::AscendBackendCompositeOpt(child_graph, true);
   child_graph->SetExecOrderByDefault();
   auto context_ptr = MsContext::GetInstance();
@@ -579,6 +580,7 @@ void AscendSession::HardwareOptimize(const std::shared_ptr<KernelGraph> &kernel_
   opt::AscendBackendOptimization(kernel_graph);
   opt::AscendCompositeCommonProcess(kernel_graph);
   opt::AscendBackendFuseBasicOpt(kernel_graph, false);
+  kernel_graph->SetExecOrderByDefault();
   opt::AscendBackendCompositeOpt(kernel_graph, false);
   opt::AscendBackendAddAtomicClean(kernel_graph);
   MS_EXCEPTION_IF_NULL(kernel_graph);
