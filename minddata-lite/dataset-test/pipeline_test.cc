@@ -578,7 +578,7 @@ TEST_F(MindDataTestPipeline, TestCutOut) {
   std::string folder_path = datasets_root_path_ + "/test_gen/images";
   std::string schema_file = datasets_root_path_ + "/test_gen/datasetSchema.json";
   std::vector<std::string> column_names = {"image", "label", "id"};
-  std::shared_ptr<Dataset> ds = Dataset::AlbumDataset(folder_path, schema_file, column_names, true);
+  std::shared_ptr<Dataset> ds = Dataset::Album(folder_path, schema_file, column_names, true);
   EXPECT_TRUE(ds != nullptr);
 
   // Create a Repeat operation on ds
