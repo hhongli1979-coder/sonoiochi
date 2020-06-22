@@ -6,7 +6,9 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-unused-variable")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17")
 
 # add shared link library
-set(COMMON_SRC
+# COMMON_SRC
+set(MINNIE_SRC
+        ${MINNIE_SRC}
         ${SRC_DIR}/gvar/typeid_manager.cc
         ${SRC_DIR}/gvar/logging_level.cc
         ${SRC_DIR}/common/trans.cc
@@ -26,8 +28,9 @@ set(COMMON_SRC
         ${SRC_DIR}/operator/lite/ops_extends.cc
         ${SRC_DIR}/pybind_api/export_flags.cc
         )
-
-set(IR_SRC
+# IR
+set(MINNIE_SRC
+        ${MINNIE_SRC}
         ${SRC_DIR}/ir/lite/anf_extends.cc
         ${SRC_DIR}/ir/lite/dtype_extends.cc
         ${SRC_DIR}/ir/lite/meta_tensor_extends.cc
@@ -51,16 +54,19 @@ set(IR_SRC
         ${SRC_DIR}/ir/meta_tensor.cc
         ${SRC_DIR}/ir/value.cc
         )
-
-set(PIPELINE_SRC
+# PIPELINE
+set(MINNIE_SRC
+        ${MINNIE_SRC}
         ${SRC_DIR}/pipeline/static_analysis/dshape.cc
         )
-
-set(KERNEL_SRC
+# KERNEL
+set(MINNIE_SRC
+        ${MINNIE_SRC}
         ${SRC_DIR}/kernel/kernel_build_info.cc
     )
-
-set(SESSION_SRC
+# SESSION
+set(MINNIE_SRC
+        ${MINNIE_SRC}
         ${SRC_DIR}/session/lite/anf_runtime_algorithm_extends.cc
         ${SRC_DIR}/session/lite/session_basic_extends.cc
         ${SRC_DIR}/session/anf_runtime_algorithm.cc
@@ -70,19 +76,22 @@ set(SESSION_SRC
         ${SRC_DIR}/session/kernel_graph.cc
         ${SRC_DIR}/session/session_factory.cc
         )
-
-set(DEVICE_SRC
+# DEVICE
+set(MINNIE_SRC
+        ${MINNIE_SRC}
         ${SRC_DIR}/device/kernel_info.cc
         ${SRC_DIR}/device/kernel_runtime.cc
         ${SRC_DIR}/device/lite/kernel_runtime_extends.cc
         )
-
-set(UTILS_SRC
+# UTILS
+set(MINNIE_SRC
+        ${MINNIE_SRC}
         ${SRC_DIR}/tools/lite/fb_to_anf/minnie_build_graph.cc
 #        ${SRC_DIR}/utils/context/ms_context.cc
         )
-
-set(ARM_SRC
+# ARM
+set(MINNIE_SRC
+        ${MINNIE_SRC}
         ${SRC_DIR}/kernel/cpu/cpu_kernel.cc
         ${SRC_DIR}/kernel/cpu/arm/common/convolution_common.cc
         ${SRC_DIR}/kernel/cpu/arm/common/pack.cc
@@ -100,34 +109,29 @@ set(ARM_SRC
         ${SRC_DIR}/kernel/cpu/arm/uint8/concat_uint8.cc
         )
 
-set(FP16_SRC
-        ${SRC_DIR}/kernel/cpu/arm/fp16/convolution_fp16.cc
-        )
+if (ENABLE_FP16)
+    # fp16
+    set(MINNIE_SRC
+            ${MINNIE_SRC}
+            ${SRC_DIR}/kernel/cpu/arm/fp16/convolution_fp16.cc
+            )
+endif ()
 
-if (PLATFORM_ARM64)
+
+if (PLATFORM_ARM64 OR PLATFORM_ARM32)
+    # assembly
     set(ASSEMBLY_SRC
             ${ASSEMBLY_SRC}
             ${SRC_DIR}/kernel/cpu/arm/fp32/assembly/arm64/IndirectGemm8x8.s)
     set_property(SOURCE ${ASSEMBLY_SRC} PROPERTY LANGUAGE C)
-    add_compile_definitions(ENABLE_ARM)
+    set(MINNIE_SRC
+            ${MINNIE_SRC}
+            ${ASSEMBLY_SRC}
+            )
 endif()
 
-if (ENABLE_FP16)
-    set(SRC_DIR ${SRC_DIR} ${FP16_SRC})
-endif ()
-
 add_library(minnieir SHARED
-        ${COMMON_SRC}
-        ${STUB_SRC}
-        ${IR_SRC}
-        ${UTILS_SRC}
-        ${PIPELINE_SRC}
-        ${KERNEL_SRC}
-        ${SESSION_SRC}
-        ${KERNEL_GRAPH_SRC}
-        ${ASSEMBLY_SRC}
-        ${DEVICE_SRC}
-        ${ARM_SRC}
+        ${MINNIE_SRC}
         ## interface
         ${SRC_DIR}/session/lite/session.cc
         )
