@@ -23,12 +23,6 @@ namespace mindspore::kernel {
 #define C4NUM 4
 #define C8NUM 8
 
-#ifdef ENABLE_FP16
-void Im2ColPack(float16_t *input_data, ConvParameter *conv_param, Packed *packed_input);
-
-void PackWeight(float16_t *weight_data, ConvParameter *conv_param, Packed *packed_weight);
-#endif
-
 struct Packed {
   bool packed_{};
   void *data_{};
@@ -39,6 +33,12 @@ struct Packed {
   // data type
   ~Packed();
 };
+
+#ifdef ENABLE_FP16
+void Im2ColPack(float16_t *input_data, ConvParameter *conv_param, Packed *packed_input);
+
+void PackWeight(float16_t *weight_data, ConvParameter *conv_param, Packed *packed_weight);
+#endif
 
 void Im2ColPack(float *input_data, ConvParameter *conv_param, Packed *packed_input);
 

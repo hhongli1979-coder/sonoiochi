@@ -20,6 +20,7 @@ option(BUILD_DEVICE "if build device" off)
 option(PLATFORM_ARM64 "if build device for arm64" off)
 option(PLATFORM_ARM32 "if build device for arm32" off)
 option(BUILD_CONVERTER "if build converter" on)
+option(ENABLE_FP16 "if build fp16 ops" off)
 
 if (ENABLE_D)
     add_compile_definitions(ENABLE_D)
@@ -38,6 +39,7 @@ if (BUILD_CONVERTER OR BUILD_SERVER)
             ${SRC_DIR}/utils/load_onnx/anf_model_parser.cc
             )
 endif()
+
 ### build fbs
 #if (BUILD_CONVERTER OR BUILD_DEVICE)
 #    # build fbs
@@ -46,6 +48,11 @@ endif()
 #    include_directories(${SRC_DIR}/schema/inner)
 #endif()
 ### build server benchmark
+
+if (ENABLE_FP16)
+    add_compile_definitions(ENABLE_FP16)
+endif ()
+
 if (BUILD_SERVER)
     if (BUILD_DEVICE)
         message(FATAL_ERROR "Fatal: Cannot build server and device at one time")
@@ -78,4 +85,5 @@ if (BUILD_DEVICE)
     add_compile_definitions(BUILD_DEVICE)
     include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/BuildMinnieIr.cmake)
     add_subdirectory(${SRC_DIR}/tools/lite/benchmark benchmark.out)
+    add_subdirectory(${SRC_DIR}/tools/lite/test test.out)
 endif()

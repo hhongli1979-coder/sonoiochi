@@ -89,12 +89,19 @@ set(ARM_SRC
         ${SRC_DIR}/kernel/cpu/arm/fp32/convolution.cc
         ${SRC_DIR}/kernel/cpu/arm/fp32/convolution_3x3.cc
         ${SRC_DIR}/kernel/cpu/arm/fp32/convolution_winograd.cc
+        ${SRC_DIR}/kernel/cpu/arm/fp32/concat.cc
+        ${SRC_DIR}/kernel/cpu/arm/fp32/reshape.cc
         ${SRC_DIR}/kernel/cpu/arm/optimized/winograd_utils.cc
         ${SRC_DIR}/kernel/cpu/arm/optimized/winograd_transform.cc
         ${SRC_DIR}/kernel/cpu/arm/optimized/optimized_op.cc
         ${SRC_DIR}/kernel/cpu/arm/quantization/quantize.cc
         ${SRC_DIR}/kernel/cpu/arm/uint8/convolution_uint8.cc
         ${SRC_DIR}/kernel/cpu/arm/uint8/convolution_3x3_uint8.cc
+        ${SRC_DIR}/kernel/cpu/arm/uint8/concat_uint8.cc
+        )
+
+set(FP16_SRC
+        ${SRC_DIR}/kernel/cpu/arm/fp16/convolution_fp16.cc
         )
 
 if (PLATFORM_ARM64)
@@ -104,6 +111,10 @@ if (PLATFORM_ARM64)
     set_property(SOURCE ${ASSEMBLY_SRC} PROPERTY LANGUAGE C)
     add_compile_definitions(ENABLE_ARM)
 endif()
+
+if (ENABLE_FP16)
+    set(SRC_DIR ${SRC_DIR} ${FP16_SRC})
+endif ()
 
 add_library(minnieir SHARED
         ${COMMON_SRC}
