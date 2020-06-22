@@ -539,6 +539,13 @@ build_minddata_lite()
     if [[ "$MINDDATA_LITE_PLATFORM" == "arm64" ]]; then
       # copy libsc++ shared libaray
       cp ${ANDROID_NDK}/sources/cxx-stl/llvm-libc++/libs/arm64-v8a/libc++_shared.so "${MD_LITE_BUILD_PATH}"/output/lib
+      # create Android test package
+      mkdir -pv ${MD_LITE_BUILD_PATH}/dataset-test/output/sdcard/data/
+      mkdir -pv ${MD_LITE_BUILD_PATH}/dataset-test/output/lib/
+      cp -r ${BASEPATH}/minddata-lite/dataset-test/data ${MD_LITE_BUILD_PATH}/dataset-test/output/sdcard/
+      cp ${MD_LITE_BUILD_PATH}/dataset/*.so ${MD_LITE_BUILD_PATH}/dataset-test/output/lib
+      cp ${MD_LITE_BUILD_PATH}/dataset-test/dataset-test ${MD_LITE_BUILD_PATH}/dataset-test/output/
+      cp ${BASEPATH}/minddata-lite/dataset-test/run_tests_arm64.sh ${MD_LITE_BUILD_PATH}/dataset-test/output/run_tests.sh
     fi
 
     if [[ "$MINDDATA_LITE_PLATFORM" == "x86_64" ]]; then

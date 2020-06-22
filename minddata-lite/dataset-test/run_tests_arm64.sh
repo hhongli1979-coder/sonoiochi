@@ -21,6 +21,10 @@ echo "$CUR_DIR"
 DOTEST_DIR="$CUR_DIR"
 export MSLOG=2
 
+# for Android, print logs in terminal
+export MSLOG_with_stdout="1"
+export LD_LIBRARY_PATH="$CUR_DIR/lib"
+
 if [ $# -gt 0 ]; then 
   ./dataset-test --gtest_filter=$1
 else

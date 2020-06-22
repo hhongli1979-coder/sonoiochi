@@ -72,5 +72,5 @@ if (ENABLE_X86)
 add_custom_command(TARGET dataset-test POST_BUILD
         COMMAND mkdir -pv ${MD_LITE_BUILD_DIR}/dataset-test/sdcard/data/
         COMMAND cp -r ${MD_LITE_DIR}/dataset-test/data ${MD_LITE_BUILD_DIR}/dataset-test/sdcard/
-        COMMAND cp ${MD_LITE_DIR}/dataset-test/run_tests.sh ${MD_LITE_BUILD_DIR}/dataset-test)
+        COMMAND cp ${MD_LITE_DIR}/dataset-test/run_tests_x86.sh ${MD_LITE_BUILD_DIR}/dataset-test/run_tests.sh)
 endif()

@@ -46,8 +46,6 @@ void CVOpCommon::SetUp() {
 std::string CVOpCommon::GetFilename() {
 //FIXME
 #ifndef ENABLE_ANDROID
-  std::string de_home = "/data/dataset";
-#elif ENABLE_X86
   std::string de_home = "./sdcard/data";
 #else
   std::string de_home = "/data/dataset-test/data";

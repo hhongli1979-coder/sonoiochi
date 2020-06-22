@@ -27,10 +27,8 @@ void DatasetOpTesting::SetUp() {
 //FIXME
 #ifndef ENABLE_ANDROID
   std::string install_home = "/data/dataset";
-#elif ENABLE_X86
-  std::string install_home = "./sdcard/data";
 #else
-  std::string install_home = "/data/dataset-test/data";
+  std::string install_home = "./sdcard/data";
 #endif
 
   datasets_root_path_ = install_home;
