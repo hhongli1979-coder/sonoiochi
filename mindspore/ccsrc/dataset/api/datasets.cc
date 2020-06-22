@@ -311,7 +311,8 @@ std::shared_ptr<DatasetOp> MapDataset::Build() {
   // Currently default is true, and this is not exposed to user.
   bool perf_mode = true;
 
-  return std::make_shared<MapOp>(input_columns_, output_columns_, operations_, num_workers_, connector_que_size_,
+  //FIXME TODO: add col_order in the C++ external API
+  return std::make_shared<MapOp>(input_columns_, output_columns_, operations_, std::vector<std::string>(), num_workers_, connector_que_size_,
                                  perf_mode);
 
 

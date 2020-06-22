@@ -25,6 +25,7 @@
 #include "dataset/core/data_type.h"
 #ifndef ENABLE_ANDROID
 #include "dataset/core/pybind_support.h"
+#endif
 #include "dataset/core/tensor.h"
 #include "dataset/core/tensor_shape.h"
 #include "dataset/kernels/data/type_cast_op.h"
