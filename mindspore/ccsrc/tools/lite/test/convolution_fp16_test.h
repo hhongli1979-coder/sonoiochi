@@ -17,9 +17,7 @@
 #ifndef MINNIE_TEST_CONVOLUTION_FP16_TEST_H_
 #define MINNIE_TEST_CONVOLUTION_FP16_TEST_H_
 
-#include "tools/lite/common/flag_parser.h"
 #include "tools/lite/common/file_utils.h"
-#include "tools/lite/common/func_utils.h"
 #include "tools/lite/common/utils.h"
 #include "include/inference.h"
 

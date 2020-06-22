@@ -227,20 +227,20 @@ void Conv(float16_t *input_data, Packed *packed_weight, const float16_t *bias_da
   Im2ColPack(input_data, conv_param, packed_input);
 
   // todo gemm part
-  float16 *gemm_input = (float16_t *)packed_input->data_;
-  float16 *gemm_weight = (float16_t *)packed_weight->data_;
-  float16 *gemm_output = output_data;
+  float16_t *gemm_input = (float16_t *)packed_input->data_;
+  float16_t *gemm_weight = (float16_t *)packed_weight->data_;
+  float16_t *gemm_output = output_data;
 
   delete packed_weight;
   delete packed_input;
 }
 
 // fp16 convolution winograd
-void ConvWinogard(float16 *input_data, float16 *weight_data, const float16 *bias_data, float16 *output_data,
+void ConvWinogard(float16_t *input_data, float16_t *weight_data, const float16_t *bias_data, float16_t *output_data,
                   ConvParameter *conv_param, int output_unit) {}
 
 // fp16 conv3x3
-void Conv3x3(float16 *input_data, float16 *transed_weight, const float16 *bias_data, float16 *output_data,
+void Conv3x3(float16_t *input_data, float16_t *transed_weight, const float16_t *bias_data, float16_t *output_data,
              ConvParameter *conv_param) {}
 #endif
 

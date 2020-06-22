@@ -8,13 +8,13 @@ BASE_DIR=${CUR_DIR}/../../../../../
 usage()
 {
   echo "Usage:"
-  echo "bash build.sh [-d] [-a arm64|arm32] [-j[n]] -[m]"
+  echo "bash build.sh [-d] [-a on|off] [-j[n]] [-f]"
   echo ""
   echo "Options:"
-  echo "    -d Enable Debug"
-  echo "    -m Enable Incremental compilation"
-  echo "    -a Select ARM platform, default off"
-  echo "    -j[n] Set the threads when building, default: -j8"
+  echo "    -d enable Debug"
+  echo "    -a Enable ARM, default off"
+  echo "    -j[n] Set the threads when building (Default: -j8)"
+  echo "    -f Compile fp16 ops"
 }
 
 checkopts()
@@ -24,9 +24,10 @@ checkopts()
   BUILD_TYPE="Release"
   BUILD_DEVICE_PLATFORM="off"
   MAKE_ONLY="off"
+  ENABLE_FP16="off"
 
   # Process the options
-  while getopts 'j:da:m' opt
+  while getopts 'j:da:mf' opt
   do
     OPTARG=$(echo ${OPTARG} | tr '[A-Z]' '[a-z]')
     case "${opt}" in
@@ -52,6 +53,10 @@ checkopts()
           echo "-I parameter must be arm64 or arm32"
           exit 1
         fi
+        ;;
+      f)
+        ENABLE_FP16="on"
+        echo "Enable fp16"
         ;;
       *)
         echo "Unknown option ${opt}!"

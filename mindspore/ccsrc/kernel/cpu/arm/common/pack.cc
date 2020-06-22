@@ -33,7 +33,7 @@ void PackWeight(float16_t *weight_data, ConvParameter *conv_param, Packed *packe
   packed_weight->data_size_ = pack_weight_size * sizeof(float16_t);
   packed_weight->data_ = malloc(pack_weight_size * sizeof(float16_t));
   memset(packed_weight->data_, 0 , pack_weight_size * sizeof(float16_t));
-  float16 *packed_weight_data = (float16_t *)(packed_weight->data_);
+  float16_t *packed_weight_data = (float16_t *)(packed_weight->data_);
 
   int unit_size = tile_num * inchannel_block;
   int block_size = pack_weight_size / kernel_block;
@@ -95,7 +95,7 @@ void Im2ColPack(float16_t *input_data, ConvParameter *conv_param, Packed *packed
   packed_input->data_size_ = packed_input_size * sizeof(float16_t);
   packed_input->data_ = malloc(packed_input_size * sizeof(float16_t));
   memset(packed_input->data_, 0, packed_input_size * sizeof(float16_t));
-  float16 *packed_input_data = (float16_t *)packed_input->data_;
+  float16_t *packed_input_data = (float16_t *)packed_input->data_;
 
   for (int b = 0; b < in_batch; b++) {
     for (int k = 0; k < out_block; k++) {

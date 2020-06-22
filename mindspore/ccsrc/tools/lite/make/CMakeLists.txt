@@ -86,5 +86,4 @@ if (BUILD_DEVICE)
     include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/BuildMinnieIr.cmake)
     add_subdirectory(${SRC_DIR}/tools/lite/benchmark benchmark.out)
     add_subdirectory(${SRC_DIR}/tools/lite/test test.out)
-
 endif()
