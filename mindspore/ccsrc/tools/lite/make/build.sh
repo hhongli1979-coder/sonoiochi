@@ -8,12 +8,13 @@ BASE_DIR=${CUR_DIR}/../../../../../
 usage()
 {
   echo "Usage:"
-  echo "bash build.sh [-d] [-a on|off] [-j[n]] [-f]"
+  echo "bash build.sh [-d] [-a arm64|arm32] [-j[n]] [-m] [-f]"
   echo ""
   echo "Options:"
-  echo "    -d enable Debug"
-  echo "    -a Enable ARM, default off"
-  echo "    -j[n] Set the threads when building (Default: -j8)"
+  echo "    -d Enable Debug"
+  echo "    -m Enable Incremental compilation"
+  echo "    -a Select ARM platform, default off"
+  echo "    -j[n] Set the threads when building, default: -j8"
   echo "    -f Compile fp16 ops"
 }
 
@@ -81,6 +82,7 @@ geneflat() {
     find . -name "*.fbs" -print0 | xargs -0 "${FLATC}" -c -b
     find . -name "*.fbs" -print0 | xargs -0 "${FLATC}" -c -b --reflect-types --gen-mutable --reflect-names --gen-object-api -o "${FLAT_DIR}/inner"
 }
+
 buildflat() {
     cd ${BASE_DIR}
     FLATC="${BASE_DIR}"/third_party/flatbuffers/build/flatc
@@ -93,6 +95,20 @@ buildflat() {
     if [[ "${MAKE_ONLY}" == "off" ]]; then
         geneflat
     fi
+}
+
+buildgtest() {
+    cd ${BASE_DIR}
+#    FLATC="${BASE_DIR}"/third_party/flatbuffers/build/flatc
+#    if [[ ! -f "${FLATC}" ]]; then
+        git submodule update --init --recursive third_party/googletest
+#        cd ${BASE_DIR}/third_party/googletest
+#        rm -rf build && mkdir -pv build && cd build && cmake .. && make -j$THREAD_NUM
+#        geneflat
+#    fi
+#    if [[ "${MAKE_ONLY}" == "off" ]]; then
+#        geneflat
+#    fi
 }
 
 buildlite() {
@@ -125,11 +141,9 @@ buildlite() {
 
 echo "---------------- mindspore lite: build start ----------------"
 checkopts "$@"
-
 buildflat
-
+buildgtest
 buildlite
-
 COMPILE_RET=$?
 if [[ "${COMPILE_RET}" -ne 0 ]]; then
     echo "---------------- mindspore lite: build failed ----------------"
