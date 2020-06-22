@@ -45,20 +45,20 @@ def check_lookup(method):
 
     @wraps(method)
     def new_method(self, *args, **kwargs):
-        vocab, unknown = (list(args) + 2 * [None])[:2]
+        vocab, unknown_token = (list(args) + 2 * [None])[:2]
         if "vocab" in kwargs:
             vocab = kwargs.get("vocab")
-        if "unknown" in kwargs:
-            unknown = kwargs.get("unknown")
-        if unknown is not None:
-            if not (isinstance(unknown, int) and unknown >= 0):
-                raise ValueError("unknown needs to be a non-negative integer.")
+        if "unknown_token" in kwargs:
+            unknown_token = kwargs.get("unknown_token")
+        if unknown_token is not None:
+            if not isinstance(unknown_token, str):
+                raise ValueError("unknown needs to be a string that exists in vocab.")
 
         if not isinstance(vocab, cde.Vocab):
             raise ValueError("vocab is not an instance of cde.Vocab.")
 
         kwargs["vocab"] = vocab
-        kwargs["unknown"] = unknown
+        kwargs["unknown_token"] = unknown_token
         return method(self, **kwargs)
 
     return new_method
