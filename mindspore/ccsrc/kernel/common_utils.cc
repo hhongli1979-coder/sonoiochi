@@ -612,8 +612,8 @@ void ReduceSparseGradient(const SparseGradient &origin_sparse_grad, SparseGradie
         end_index += outer_dim;
       }
       unique_grad->indices_[unique_indices_size] = index;
-      auto ret_code = memcpy_s(unique_grad->value_ + start_index, dst_len - start_index,
-                               origin_sparse_grad.value_ + sorted_indices[i].second, outer_dim);
+      auto ret_code = memcpy_s(unique_grad->value_ + start_index, (dst_len - start_index) * sizeof(float),
+                               origin_sparse_grad.value_ + sorted_indices[i].second, outer_dim * sizeof(float));
       if (ret_code != EOK) {
         MS_LOG(EXCEPTION) << "Failed to copy data!";
       }
