@@ -17,7 +17,6 @@
 #include <fstream>
 
 #include "dataset/include/datasets.h"
-#include "dataset/api/data_pipeline.h"
 #include "dataset/engine/dataset_iterator.h"
 #include "dataset/engine/datasetops/source/image_folder_op.h"
 #include "dataset/engine/datasetops/source/album_op.h"
