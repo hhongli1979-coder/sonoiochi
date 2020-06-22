@@ -50,12 +50,6 @@ Status PrinterPass::RunOnNode(std::shared_ptr<RenameOp> node, bool *modified) {
   return Status::OK();
 }
 
-Status PrinterPass::RunOnNode(std::shared_ptr<FilterOp> node, bool *modified) {
-  *modified = false;
-  std::cout << "Visiting FilterOp" << '\n';
-  return Status::OK();
-}
-
 Status PrinterPass::RunOnNode(std::shared_ptr<SkipOp> node, bool *modified) {
   *modified = false;
   std::cout << "Visiting SkipOp" << '\n';
@@ -64,6 +58,13 @@ Status PrinterPass::RunOnNode(std::shared_ptr<SkipOp> node, bool *modified) {
 Status PrinterPass::RunOnNode(std::shared_ptr<ShuffleOp> node, bool *modified) {
   *modified = false;
   std::cout << "Visiting ShuffleOp" << '\n';
+  return Status::OK();
+}
+
+#ifndef ENABLE_ANDROID
+Status PrinterPass::RunOnNode(std::shared_ptr<FilterOp> node, bool *modified) {
+  *modified = false;
+  std::cout << "Visiting FilterOp" << '\n';
   return Status::OK();
 }
 
@@ -83,6 +84,7 @@ Status PrinterPass::RunOnNode(std::shared_ptr<TFReaderOp> node, bool *modified) 
   std::cout << "Visiting TFReaderOp" << '\n';
   return Status::OK();
 }
+#endif
 
 Status PrinterPass::RunOnNode(std::shared_ptr<TakeOp> node, bool *modified) {
   *modified = false;
