@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,5 +13,34 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <iostream>
+#include <memory>
+#include "utils/log_adapter.h"
+#include "common/common_test.h"
+#include "kernel/cpu/arm/fp32/concat.h"
+#include "kernel/cpu/arm/optimized/optimized_op.h"
+#include "kernel/cpu/arm/common/pack.h"
+#include "kernel/cpu/arm/common/convolution_common.h"
 
+namespace mindspore {
+class TestConvolutionFp32 : public UT::Common {
+ public:
+  TestConvolutionFp32() {}
+};
 
+TEST_F(TestConvolutionFp32, Concat) {
+float **inputs = ;
+float *output_ptr = new float[64];
+int input_num = 2;
+int **input_shapes = ;
+int axis = 1;
+int *out_shape = new int[4];
+Concat(inputs, output_ptr, input_num, input_shapes, axis, out_shape);
+
+delete output_ptr;
+delete out_shape;
+delete input_shapes;
+delete inputs;
+MS_LOG(INFO) << "TestConvolutionFp16 Conv3x3 passed";
+}
+}  // namespace mindspore
