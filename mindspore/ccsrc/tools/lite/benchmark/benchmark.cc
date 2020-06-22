@@ -503,7 +503,7 @@ int Benchmark::RunBenchmark(const std::string &deviceType) {
     MS_LOG(ERROR) << "Load graph failed while running %s", modelName.c_str();
     return 1;
   }
-#ifdef MINNIE_ON_DEVICE
+#ifdef BUILD_DEVICE
   auto funcGraph = mindspore::inference::LoadModel(graphBuf, size, "cpu");
   if (funcGraph == nullptr) {
     MS_LOG(ERROR) << "Load model return nullptr";
@@ -522,7 +522,7 @@ int Benchmark::RunBenchmark(const std::string &deviceType) {
     MS_LOG(ERROR) << "Load model return nullptr";
     return 1;
   }
-  session = mindspore::inference::CreateSession(device, 1);
+  session = mindspore::inference::MSSession::CreateSession(device, 1);
   if (session == nullptr) {
     MS_LOG(ERROR) << "Create" << deviceType << " session return nullptr";
     return 1;
@@ -532,12 +532,11 @@ int Benchmark::RunBenchmark(const std::string &deviceType) {
     MS_LOG(INFO) << "GraphID:" << graphId;
 
     std::vector<float> z1 = {1.1, 2.1, 3.1, 4.1};
-    std::vector<std::shared_ptr<tensor::MSTensor> > inputs;
-    auto t1 = std::make_shared<tensor::MSTensor>(TypeId::kNumberTypeFloat32, std::vector<int>({1, 1, 2, 2}));
-
+    std::vector<std::shared_ptr<inference::MSTensor> > inputs;
+    auto t1 = inference::MSTensor::CreateTensor(TypeId::kNumberTypeFloat32, std::vector<int>({1, 1, 2, 2}));
     memcpy_s(t1->MutableData(), z1.size() * sizeof(float), z1.data(), z1.size() * sizeof(float));
 
-    auto t2 = std::make_shared<tensor::MSTensor>(TypeId::kNumberTypeFloat32, std::vector<int>({1, 1, 2, 2}));
+    auto t2 = inference::MSTensor::CreateTensor(TypeId::kNumberTypeFloat32, std::vector<int>({1, 1, 2, 2}));
     memcpy_s(t2->MutableData(), z1.size() * sizeof(float), z1.data(), z1.size() * sizeof(float));
 
     inputs.push_back(t1);
