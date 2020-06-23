@@ -470,7 +470,12 @@ void Tensor::Print(std::ostream &out) const {
     out << "[Data area is null]";
   }
 }
-Status Tensor::AllocateBuffer(const dsize_t &length) { return buf_.allocate(length); }
+Status Tensor::AllocateBuffer(const dsize_t &length) {
+  if (buf_.GetMutablePointer() == nullptr) {
+    return buf_.allocate(length);
+  }
+  return Status::OK();
+}
 const unsigned char *Tensor::GetBuffer() const {
   // This version cannot modify anything.  buf_.GetPointer() could possibly be null.
   return buf_.GetPointer();
