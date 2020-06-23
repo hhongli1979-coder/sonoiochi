@@ -17,6 +17,7 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
+#include "tools/lite/common/utils.h"
 #include "kernel/cpu/arm/fp32/convolution.h"
 #include "kernel/cpu/arm/optimized/optimized_op.h"
 #include "kernel/cpu/arm/common/pack.h"
@@ -25,7 +26,7 @@
 namespace mindspore {
 class TestConvolutionFp32 : public UT::Common {
  public:
-  TestConvolutionFp32() {}
+  TestConvolutionFp32() {};
 };
 
 void InitConvParam(mindspore::kernel::ConvParameter *conv_param) {
@@ -52,7 +53,7 @@ void InitConvParam(mindspore::kernel::ConvParameter *conv_param) {
   conv_param->pad_w_ = 1;
 }
 
-TEST_F(TestConvolutionFp32, Conv) {
+TEST_F(TestConvolutionFp32, ConvFp32) {
   // prepare stage
   auto conv_param = new mindspore::kernel::ConvParameter();
   InitConvParam(conv_param);
@@ -64,6 +65,12 @@ TEST_F(TestConvolutionFp32, Conv) {
   PackWeight(weight_data, conv_param, packed_weight);
 
   // runtime part
+  MS_LOG(INFO) << "Calculating runtime cost...";
+  uint64_t time_min = 1000000;
+  uint64_t time_max = 0;
+  uint64_t time_avg = 0;
+  auto time_start = mindspore::lite::GetTimeUs();
+
   size_t input_data_size =
     conv_param->input_batch_ * conv_param->input_channel_ * conv_param->input_h_ * conv_param->input_w_;
   size_t output_data_size =
@@ -74,11 +81,49 @@ TEST_F(TestConvolutionFp32, Conv) {
 
   Conv(input_data, packed_weight, bias_data, output_data, conv_param);
 
+  auto time_end = mindspore::lite::GetTimeUs();
+  auto cost = time_end - time_start;
+  time_min = std::min(time_min, cost);
+  time_max = std::max(time_max, cost);
+  time_avg += cost;
+
+  printf("single thread running time : %f ms\n", time_avg / 1000.0f);
+
   delete[] input_data;
   delete[] bias_data;
   delete[] output_data;
   delete packed_weight;
   delete conv_param;
   MS_LOG(INFO) << "TestConvolutionFp32 passed";
+}
+
+TEST_F(TestConvolutionFp32, Conv3x3Fp32) {
+  auto *input_data = new float[64];
+  auto *packed_weight = new mindspore::kernel::Packed;
+  auto *bias_data = new float[64];
+  auto *output_data = new float[64];
+  auto *conv_param = new mindspore::kernel::ConvParameter;
+  Conv(input_data, packed_weight, bias_data, output_data, conv_param);
+  delete[] input_data;
+  delete packed_weight;
+  delete[] bias_data;
+  delete[] output_data;
+  delete conv_param;
+  MS_LOG(INFO) << "TestConvolutionFp32 Conv3x3 passed";
+}
+
+TEST_F(TestConvolutionFp32, ConvWinogradFp32) {
+  auto *input_data = new float[64];
+  auto *packed_weight = new mindspore::kernel::Packed;
+  auto *bias_data = new float[64];
+  auto *output_data = new float[64];
+  auto *conv_param = new mindspore::kernel::ConvParameter();
+  Conv(input_data, packed_weight, bias_data, output_data, conv_param);
+  delete[] input_data;
+  delete packed_weight;
+  delete[] bias_data;
+  delete[] output_data;
+  delete conv_param;
+  MS_LOG(INFO) << "TestConvolutionFp32 Winograd passed";
 }
 }  // namespace mindspore

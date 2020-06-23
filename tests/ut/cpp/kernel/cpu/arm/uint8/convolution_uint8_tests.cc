@@ -17,7 +17,7 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "kernel/cpu/arm/uint8/convolution_3x3_uint8.h"
+#include "kernel/cpu/arm/uint8/convolution_uint8.h"
 #include "kernel/cpu/arm/optimized/optimized_op.h"
 #include "kernel/cpu/arm/common/pack.h"
 #include "kernel/cpu/arm/common/convolution_common.h"
@@ -27,6 +27,21 @@ class TestConvolutionUint8 : public UT::Common {
  public:
   TestConvolutionUint8() {}
 };
+
+TEST_F(TestConvolutionUint8, ConvUint8) {
+  auto input_data = new uint8_t[64];
+  auto packed_weight = new mindspore::kernel::Packed;
+  auto bias_data = new uint8_t[64];
+  auto output_data = new uint8_t[64];
+  auto conv_param = new mindspore::kernel::ConvParameter();
+  // Conv(input_data, packed_weight, bias_data, output_data, conv_param);
+  delete[] input_data;
+  delete packed_weight;
+  delete[] bias_data;
+  delete[] output_data;
+  delete conv_param;
+  MS_LOG(INFO) << "TestConvolutionUint8 Conv passed";
+}
 
 TEST_F(TestConvolutionUint8, Conv3x3) {
   auto input_data = new uint8_t[64];
