@@ -677,12 +677,12 @@ def get_bprop_binary_cross_entropy(self):
 @bprop_getters.register(P.Dropout)
 def get_bprop_dropout(self):
     """Grad definition for `Dropout` operation."""
-    grad = P.DropoutGrad(self.keep_prob)
+    grad = G.DropoutGrad(self.keep_prob)
 
     def bprop(x, out, dout):
-        _, mask = out
+        _, reserve, state = out
         dy, _ = dout
-        dx = grad(dy, mask)
+        dx = grad(dy, reserve, state)
         return (dx,)
 
     return bprop

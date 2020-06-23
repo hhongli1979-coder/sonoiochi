@@ -96,14 +96,14 @@ class Dropout(Cell):
         self.is_gpu = context.get_context('device_target') in ["GPU"]
 
         if self.is_gpu:
-            self.dropout = P.Dropout(keep_prob)
+            self.dropout = P.Dropout(keep_prob, self.seed0)
 
     def construct(self, x):
         if not self.training:
             return x
 
         if self.is_gpu:
-            out, _ = self.dropout(x)
+            out, _, _ = self.dropout(x)
             return out
 
         if self.keep_prob == 1:
