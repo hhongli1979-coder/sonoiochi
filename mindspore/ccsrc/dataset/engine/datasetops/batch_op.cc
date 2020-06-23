@@ -163,6 +163,9 @@ Status BatchOp::BatchRows(const std::unique_ptr<TensorQTable> *src, const std::u
     (*src)->pop_front();
     (*dest)->push_back(row);
     for (const auto &tensor : (*dest)->front()) {
+      if (tensor == nullptr) {
+	continue; 
+      }
       RETURN_IF_NOT_OK(tensor->ExpandDim(0));
     }
     return Status::OK();
@@ -172,6 +175,10 @@ Status BatchOp::BatchRows(const std::unique_ptr<TensorQTable> *src, const std::u
   auto num_columns = (*src)->front().size();
   for (size_t i = 0; i < num_columns; i++) {
     std::shared_ptr<Tensor> first_tensor = (*src)->at(0).at(i);  // first row, column i
+    if (first_tensor == nullptr) {
+      batched_row.emplace_back(nullptr);
+      continue;
+    }
     TensorShape first_shape = first_tensor->shape();
     DataType first_type = first_tensor->type();
     TensorShape new_shape = first_shape.PrependDim(static_cast<int64_t>(batch_size));
@@ -185,8 +192,8 @@ Status BatchOp::BatchRows(const std::unique_ptr<TensorQTable> *src, const std::u
         if (old_tensor->shape() == first_shape) {        // check the newly popped rows have the same dim as the first
           RETURN_IF_NOT_OK(new_tensor->InsertTensor({j++}, old_tensor));
         } else {
-          RETURN_STATUS_UNEXPECTED("[Batch ERROR] Inconsistent TensorShapes of Column " + std::to_string(i));
-        }
+            RETURN_STATUS_UNEXPECTED("[Batch ERROR] Inconsistent TensorShapes of Column " + std::to_string(i));
+        }	
       }
     } else {  // handle string column differently
       std::vector<std::string> strings;
