@@ -241,7 +241,67 @@ void ConvWinogard(float16_t *input_data, float16_t *weight_data, const float16_t
 
 // fp16 conv3x3
 void Conv3x3(float16_t *input_data, float16_t *transed_weight, const float16_t *bias_data, float16_t *output_data,
-             ConvParameter *conv_param) {}
+             ConvParameter *conv_param) {
+   // todo
+  int thread_count = 1;
+  int ic8 = UP_DIV(conv_param->input_channel_, C8NUM);
+  int oc8 = UP_DIV(conv_param->output_channel_, C8NUM);
+
+  size_t tile_buffer_size = thread_count * tile_num * 16 * ic8 * C8NUM * sizeof(float16_t);
+  float16_t *tile_buffer = (float16_t *)malloc(tile_buffer_size);
+  memset(tile_buffer, 0, tile_buffer_size);
+
+  size_t block_unit_buffer_size = thread_count * 4 * 4 * C8NUM * sizeof(float16_t);
+  float16_t *block_unit_buffer = (float16_t *)malloc(block_unit_buffer_size);
+  memset(block_unit_buffer, 0, block_unit_buffer_size);
+
+  size_t tmp_dst_buffer_size = thread_count * tile_num * 16 * oc8 * C8NUM * sizeof(float16_t);
+  float16_t *tmp_dst_buffer = (float16_t *)malloc(tmp_dst_buffer_size);
+  memset(tmp_dst_buffer, 0, tmp_dst_buffer_size);
+
+  int output_batch = conv_param->output_batch_;
+  int output_channel = conv_param->output_channel_;
+  int output_w = conv_param->output_w_;
+  int output_h = conv_param->output_h_;
+  size_t tmp_out_size = oc8 * C8NUM * output_batch * output_w * output_h * sizeof(float16_t);
+  float16_t *tmp_out = (float16_t *)malloc(tmp_out_size);
+  memset(tmp_out, 0, tmp_out_size);
+
+  int out_w_block = UP_DIV(conv_param->output_w_, OUPUT_UNIT);
+  int out_h_block = UP_DIV(conv_param->output_h_, OUPUT_UNIT);
+  int output_count = out_w_block * out_h_block;
+  int output_tile_count = UP_DIV(output_count, tile_num);
+
+  int input_batch = conv_param->input_batch_;
+  for (int batch = 0; batch < input_batch; batch++) {
+    // todo multi thread
+    for (int thread_id = 0; thread_id < output_tile_count; thread_id += thread_count) {
+      int start_index = thread_id * tile_num;
+      int real_cal_num = (output_count - start_index) < tile_num ? (output_count - tile_num) : tile_num;
+
+      // todo multi thread
+      /*      auto tmp_tile_buffer = tile_buffer + xxx;*/
+      Conv3x3InputTransform(input_data, tile_buffer, block_unit_buffer, start_index, real_cal_num, out_w_block,
+                            conv_param);
+      // todo GEMM
+      Conv3x3OutputTransform(tmp_dst_buffer, tmp_out, bias_data, start_index, real_cal_num, out_w_block, conv_param);
+    }
+  }
+
+  // get real output
+  for (int batch = 0; batch < output_batch; batch++) {
+    int batch_size = batch * output_channel * output_h * output_w;
+    for (int plane = 0; plane < output_w * output_h; plane++) {
+      int plane_size = batch_size + plane * output_channel;
+      memcpy(output_data + plane_size, tmp_out, output_channel * sizeof(float16_t));
+    }
+  }
+
+  free(tile_buffer);
+  free(block_unit_buffer);
+  free(tmp_dst_buffer);
+  free(tmp_out);
+}
 #endif
 
 // uint8 conv common

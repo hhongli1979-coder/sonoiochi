@@ -607,7 +607,7 @@ void Conv3x3InputTransform(const float *input_data, float *trans_input, float *t
           }
         }
       }
-      //todo
+      // todo
       // input transform
       int dst_ic4_offset = dst_plane_offset + ic * 8 * C4NUM;
       size_t dst_step = ic4 * C4NUM * 8;
@@ -957,7 +957,7 @@ void Conv3x3OutputUnit(const float *gemm_out, const float *bias_data, float *out
     float t13 = s13 - s23 - s33;
 
     float d00 = t00 + t01 + t02 + bias_ptr[0];
-    float d01 = t01 - t01 - t03+ bias_ptr[0];
+    float d01 = t01 - t01 - t03 + bias_ptr[0];
 
     float d10 = t10 + t11 + t12 + bias_ptr[0];
     float d11 = t11 - t11 - t13 + bias_ptr[0];
@@ -1004,6 +1004,23 @@ void Conv3x3OutputTransform(const float *gemm_out, float *out_data, const float 
     }
   }
 }
+
+#ifdef ENABLE_FP16
+// for fp16 convolution 3x3 filter/input/output transform
+void Conv3x3InputUnit(float16_t *tmp_data, float16_t *trans_input_data, size_t step, int input_zp) {}
+
+void Conv3x3InputTransform(const float16_t *input_data, float16_t *trans_input, float16_t *tmp_data, int start_index,
+                           int real_cal_num, int out_w_block, ConvParameter *conv_param) {}
+
+void Conv3x3FilterTransform(const float16_t *weight_data, float16_t *trans_weight, int iC8, int output_channel,
+                            int kernel_plane) {}
+
+void Conv3x3OutputUnit(const float16_t *gemm_out, const float16_t *bias_data, float16_t *output_data, bool h_not_bound,
+                       bool w_not_bound, int output_w, int real_num, ConvParameter *conv_param) {}
+
+void Conv3x3OutputTransform(const float16_t *gemm_out, float16_t *out_data, const float16_t *bias_data, int start_index,
+                            int real_cal_num, int out_w_block, ConvParameter *conv_param) {}
+#endif
 
 // uint8 conv3x3
 void AssignTmpBuffer(int ic, int input_channel, int input_width, int input_zp, int real_x_start, int real_x_end,

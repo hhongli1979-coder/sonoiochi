@@ -72,6 +72,23 @@ void Conv3x3OutputUnit(const float *gemm_out, const float *bias_data, float *out
 void Conv3x3OutputTransform(const float *gemm_out, float *out_data, const float *bias_data, int start_index,
                             int real_cal_num, int out_w_block, ConvParameter *conv_param);
 
+#ifdef ENABLE_FP16
+// for fp16 convolution 3x3 filter/input/output transform
+void Conv3x3InputUnit(float16_t *tmp_data, float16_t *trans_input_data, size_t step, int input_zp);
+
+void Conv3x3InputTransform(const float16_t *input_data, float16_t *trans_input, float16_t *tmp_data, int start_index,
+                           int real_cal_num, int out_w_block, ConvParameter *conv_param);
+
+void Conv3x3FilterTransform(const float16_t *weight_data, float16_t *trans_weight, int iC8, int output_channel,
+                            int kernel_plane);
+
+void Conv3x3OutputUnit(const float16_t *gemm_out, const float16_t *bias_data, float16_t *output_data, bool h_not_bound,
+                       bool w_not_bound, int output_w, int real_num, ConvParameter *conv_param);
+
+void Conv3x3OutputTransform(const float16_t *gemm_out, float16_t *out_data, const float16_t *bias_data, int start_index,
+                            int real_cal_num, int out_w_block, ConvParameter *conv_param);
+#endif
+
 // for uint8 convolution 3x3 filter/input/output transform
 void Conv3x3InputUnit(int16_t *tmp_data, int16_t *trans_input_data, size_t step, int input_zp);
 
