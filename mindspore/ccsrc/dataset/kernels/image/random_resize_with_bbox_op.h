@@ -30,13 +30,9 @@
 namespace mindspore {
 namespace dataset {
 class RandomResizeWithBBoxOp : public ResizeWithBBoxOp {
-
-  // Resize the input image to the given size using a randomly selected interpolation mode, and adjust the annotations accordingly
-
   public:
   // Default values, also used by python_bindings.cc
     static const int32_t kDefTargetWidth;
-
     explicit RandomResizeWithBBoxOp(int32_t size_1, int32_t size_2 = kDefTargetWidth) : ResizeWithBBoxOp(size_1, size_2) {
       random_generator_.seed(GetSeed());
   }
@@ -48,13 +44,12 @@ class RandomResizeWithBBoxOp : public ResizeWithBBoxOp {
   out << "RandomResizeWithBBoxOp: " << ResizeWithBBoxOp::size1_ << " " << ResizeWithBBoxOp::size2_;
   }
 
-  Status Compute(const std::vector<std::shared_ptr<Tensor>> &input, std::vector<std::shared_ptr<Tensor>> *output) override;
+  Status Compute(const TensorRow &input, TensorRow *output) override;
 
  private:
   std::mt19937 random_generator_;
   std::uniform_int_distribution<int> distribution_{0, 3};
-  };
-
+};
 }  // namespace dataset
 }  // namespace mindspore
 

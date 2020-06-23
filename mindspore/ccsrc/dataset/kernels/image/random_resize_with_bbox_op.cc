@@ -26,17 +26,15 @@ namespace mindspore {
 namespace dataset {
 const int32_t RandomResizeWithBBoxOp::kDefTargetWidth = 0;
 
-Status RandomResizeWithBBoxOp::Compute(const std::vector<std::shared_ptr<Tensor>> &input, std::vector<std::shared_ptr<Tensor>> *output) {
+Status RandomResizeWithBBoxOp::Compute(const TensorRow &input, TensorRow *output) {
  // Randomly selects from the following four interpolation methods
   // 0-bilinear, 1-nearest_neighbor, 2-bicubic, 3-area
-
-
   IO_CHECK_VECTOR(input, output);
   BOUNDING_BOX_CHECK(input);
   interpolation_ = static_cast<InterpolationMode>(distribution_(random_generator_));
 
-  return ResizeWithBBoxOp::Compute(input, output);
-
+  RETURN_IF_NOT_OK(return ResizeWithBBoxOp::Compute(input, output));
+  return Status::OK();
 }
 }  // namespace dataset
 }  // namespace mindspore

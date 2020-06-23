@@ -33,64 +33,28 @@
 namespace mindspore {
 namespace dataset {
 
-
-Status ResizeWithBBoxOp::Compute(const std::vector<std::shared_ptr<Tensor>> &input, std::vector<std::shared_ptr<Tensor>> *output) {
-
-
+Status ResizeWithBBoxOp::Compute(const TensorRow &input, TensorRow *output) {
   IO_CHECK_VECTOR(input, output);
   BOUNDING_BOX_CHECK(input);
+  CHECK_FAIL_RETURN_UNEXPECTED(input[0]->shape().Size() >= 2, "The shape of input is abnormal");
 
   int32_t input_h=input[0]->shape()[0];
   int32_t input_w=input[0]->shape()[1];
 
+  (*output).push_back(nullptr); // init memory for return vector
   (*output).push_back(nullptr);
-  (*output).push_back(nullptr);
+  (*output)[1] = std::move(input[1]);  // move boxes over to output
 
   std::shared_ptr<CVTensor> input_cv=CVTensor::AsCVTensor(std::move(input[0]));
 
-  Status stat = ResizeOp::Compute(std::static_pointer_cast<Tensor>(input_cv), &(*output)[0]);
+  RETURN_IF_NOT_OK(ResizeOp::Compute(std::static_pointer_cast<Tensor>(input_cv), &(*output)[0]));
 
   int32_t output_h=(*output)[0]->shape()[0]; //output height if ResizeWithBBox
   int32_t output_w=(*output)[0]->shape()[1]; //output height if ResizeWithBBox
 
-  /*
-  size_t numOfBBoxes = input[1]->shape()[0];
-  typedef unsigned int unit32_t;
-
-
-  for (int i = 0; i < numOfBBoxes; i++) {
-    unit32_t bbox_height = 0;
-    unit32_t bbox_width = 0;
-    unit32_t bbox_xmin = 0;
-    unit32_t bbox_ymin = 0;
-
-    input[1]->GetItemAt<unit32_t>(&bbox_xmin, {i, 0});
-    input[1]->GetItemAt<unit32_t>(&bbox_ymin, {i, 1});
-    input[1]->GetItemAt<unit32_t>(&bbox_width, {i, 2});
-    input[1]->GetItemAt<unit32_t>(&bbox_height, {i, 3});
-
-    unit32_t new_bbox_xmin = bbox_xmin * output_w / input_w;
-    unit32_t new_bbox_ymin = bbox_ymin * output_h / input_h;
-    unit32_t new_bbox_width = bbox_width * output_w / input_w;
-    unit32_t new_bbox_height = bbox_height * output_h / input_h;
-
-
-    input[1]->SetItemAt<unit32_t>({i, 0}, new_bbox_xmin);
-    input[1]->SetItemAt<unit32_t>({i, 1}, new_bbox_ymin);
-    input[1]->SetItemAt<unit32_t>({i, 2}, new_bbox_width);
-    input[1]->SetItemAt<unit32_t>({i, 3}, new_bbox_height);
-  }
-  */
-
   size_t bboxCount = input[1] -> shape()[0]; // number of rows in bbox tensor
-  UpdateBBoxesForResize(input[1], bboxCount, output_w, output_h, input_w, input_h);
-
-  (*output)[1]=std::move(input[1]); //moves boxes over to output
-
-  return stat;
-
-
+  RETURN_IF_NOT_OK(UpdateBBoxesForResize((*output)[1], bboxCount, output_w, output_h, input_w, input_h));
+  return Status::OK();
 }
-
 }  // namespace dataset
 }  // namespace mindspore
