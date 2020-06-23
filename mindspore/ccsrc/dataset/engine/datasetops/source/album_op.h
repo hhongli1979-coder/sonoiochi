@@ -197,22 +197,32 @@ class AlbumOp : public ParallelOp, public RandomAccessOp {
   Status InitSampler();
 
   /// Load image to tensor row
+  /// @param image_file - image name of file
+  /// @param col_num - column num in schema
+  /// @param row - tensor row to push to
   /// @return Status - The error code return
   Status LoadImageTensor(const std::string &image_file, uint32_t col_num, TensorRow *row);
 
   /// Load multi-dimensional label to tensor row
   /// @param json_obj- json object containing multi-dimensional label
+  /// @param col_num - column num in schema
+  /// @param row - tensor row to push to
   /// @return Status - The error code return
   Status LoadLabelTensor(const nlohmann::json &json_obj, uint32_t col_num, TensorRow *row);
 
   /// Load float value to tensor row
   /// @param json_obj - json object containing float
+  /// @param col_num - column num in schema
+  /// @param row - tensor row to push to
   /// @return Status - The error code return
   Status LoadFloatTensor(const nlohmann::json &json_obj, uint32_t col_num, TensorRow *row);
 
   /// Load id from file name to tensor row
+  /// @param file - the file name to get ID from
+  /// @param col_num - column num in schema
+  /// @param row - tensor row to push to
   /// @return Status - The error code return
-  Status LoadIDTensor(const std::string &file, uint32_t, TensorRow *row);
+  Status LoadIDTensor(const std::string &file, uint32_t col_num, TensorRow *row);
 
   /// Load a tensor row according to a json file
   /// @param ImageColumns file - json file location

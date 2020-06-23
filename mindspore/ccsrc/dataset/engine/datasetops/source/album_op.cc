@@ -345,27 +345,33 @@ Status AlbumOp::LoadTensorRow(const std::string &file, TensorRow *row) {
 
       // loop over each column descriptor
       for (int32_t i = 0; i < columns; i++) {
-	      std::string col_name = data_schema_->column(i).name();
-        MS_LOG(INFO) << "Column name: " << col_name << ".";
         // special case to handle
-	      if (data_schema_->column(i).name() == "id") {
-	        // id is internal, special case to load from file
-	        RETURN_IF_NOT_OK(LoadIDTensor(file, i, row));
+	if (data_schema_->column(i).name() == "id") {
+	  // id is internal, special case to load from file
+	  RETURN_IF_NOT_OK(LoadIDTensor(file, i, row));
         } else {
-          nlohmann::json column_value = js.at(data_schema_->column(i).name());
-          if (column_value.is_string()) {
-            // string means file name for now, for string tensor we will add a check for tensor type in future
-            std::string image_file_path = column_value;
-            RETURN_IF_NOT_OK(LoadImageTensor(image_file_path, i, row));
-          } else {
-            // TODO: create the tensor based off of column type for float support
-            // append label tensor to tensor row
-            // Better solution is to template the tensor load for datatype
-            if (data_schema_->column(i).type() == DataType(DataType::DE_FLOAT32) ||
-                data_schema_->column(i).type() == DataType(DataType::DE_FLOAT64)) {
-              RETURN_IF_NOT_OK(LoadFloatTensor(column_value, i, row));
+	  // find if key exists, insert placeholder nullptr if not found
+          if (js.find(data_schema_->column(i).name()) == js.end()) {
+            // iterator not found, push nullptr as placeholder
+            MS_LOG(INFO) << "Pushing null tensor for column: " << data_schema_->column(i).name() << ".";
+            row->push_back(nullptr);
+	  } else {
+            nlohmann::json column_value = js.at(data_schema_->column(i).name());
+            if (column_value.is_string()) {
+              // string means file name for now, for string tensor we will add a check for tensor type in future
+              std::string image_file_path = column_value;
+              RETURN_IF_NOT_OK(LoadImageTensor(image_file_path, i, row));
             } else {
               RETURN_IF_NOT_OK(LoadLabelTensor(column_value, i, row));
+              // TODO: create the tensor based off of column type for float support
+              // append label tensor to tensor row
+              // Better solution is to template the tensor load for datatype
+              if (data_schema_->column(i).type() == DataType(DataType::DE_FLOAT32) ||
+                  data_schema_->column(i).type() == DataType(DataType::DE_FLOAT64)) {
+                RETURN_IF_NOT_OK(LoadFloatTensor(column_value, i, row));
+              } else {
+                RETURN_IF_NOT_OK(LoadLabelTensor(column_value, i, row));
+              }
             }
           }
         }

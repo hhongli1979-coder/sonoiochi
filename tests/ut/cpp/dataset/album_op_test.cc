@@ -196,6 +196,9 @@ TEST_F(MindDataTestAlbum, TestSequentialAlbumWithFullSchema) {
     double priority = 0;
     while (tensor_map.size() != 0) {
       tensor_map["label"]->GetItemAt<int32_t>(&label, {});
+      if (tensor_map["segmented_image"] == nullptr) {
+        MS_LOG(DEBUG) << "empty tensor: "  << tensor_map["segmented_image"] << "\n"; 
+      }
       tensor_map["_priority"]->GetItemAt<double>(&priority, {});
       MS_LOG(DEBUG) << "row: " << i << "\t" << tensor_map["image"]->shape() << "label:" << label << "label shape"
                     << tensor_map["label"]  << "priority: " << priority << " embedding : " <<
