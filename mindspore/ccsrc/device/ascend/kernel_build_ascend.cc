@@ -130,9 +130,9 @@ static bool KernelBuildParallelCompile(const mindspore::session::KernelGraph *ke
   return tbe_ret && akg_ret;
 }
 
-static std::vector<int> CalCleanZerosSize(const CNodePtr &pre_node) {
+static std::vector<int64_t> CalCleanZerosSize(const CNodePtr &pre_node) {
   MS_EXCEPTION_IF_NULL(pre_node);
-  std::vector<int> clean_size_list;
+  std::vector<int64_t> clean_size_list;
   // clean output
   if (AnfAlgo::HasNodeAttr(kAttrAutomicOutputIndexs, pre_node)) {
     auto clean_output_indexs = AnfAlgo::GetNodeAttr<std::vector<size_t>>(pre_node, kAttrAutomicOutputIndexs);

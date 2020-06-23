@@ -105,7 +105,7 @@ void TaskGenerator::LaunchAddrCleanKernel(const CNodePtr &anf_node_ptr, AddressP
     }
     MS_LOG(INFO) << "AtomicAddClean clean workspace size" << clean_workspaces;
   }
-  auto clear_mems = AnfAlgo::GetNodeAttr<std::vector<int>>(anf_node_ptr, kAttrAutomicAddMemSize);
+  auto clear_mems = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(anf_node_ptr, kAttrAutomicAddMemSize);
   if (kernel_inputs->size() != clear_mems.size()) {
     MS_LOG(EXCEPTION) << "AtomicAddClean kernel inputs size not equal clear memory size,kerenl_inputs size:"
                       << kernel_inputs->size() << ",clean mem size" << clear_mems.size();
