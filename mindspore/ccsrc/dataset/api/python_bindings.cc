@@ -72,8 +72,12 @@
 #include "dataset/kernels/image/resize_op.h"
 #include "dataset/kernels/image/uniform_aug_op.h"
 <<<<<<< HEAD
+<<<<<<< HEAD
 #include "dataset/kernels/no_op.h"
 =======
+=======
+#include "dataset/kernels/no_op.h"
+>>>>>>> 58129003b76bb998f161c2d2673bc161caa9e759
 #include "dataset/kernels/image/resize_with_bbox_op.h"
 #include "dataset/kernels/data/type_cast_op.h"
 #include "dataset/engine/datasetops/source/cifar_op.h"
@@ -390,12 +394,19 @@ void bindTensorOps1(py::module *m) {
          py::arg("NumOps") = UniformAugOp::kDefNumOps);
 
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+
+>>>>>>> 58129003b76bb998f161c2d2673bc161caa9e759
   (void)py::class_<BoundingBoxAugmentOp, TensorOp, std::shared_ptr<BoundingBoxAugmentOp>>(
     *m, "BoundingBoxAugmentOp", "Tensor operation to apply a transformation on a random choice of bounding boxes.")
     .def(py::init<std::shared_ptr<TensorOp>, float>(), py::arg("transform"),
          py::arg("ratio") = BoundingBoxAugmentOp::kDefRatio);
+<<<<<<< HEAD
 =======
 >>>>>>> changing 2019 to 2020 in huawei lisence
+=======
+>>>>>>> 58129003b76bb998f161c2d2673bc161caa9e759
 
   (void)py::class_<ResizeBilinearOp, TensorOp, std::shared_ptr<ResizeBilinearOp>>(
     *m, "ResizeBilinearOp",
