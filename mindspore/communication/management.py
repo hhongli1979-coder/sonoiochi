@@ -17,14 +17,14 @@ from mindspore.parallel._auto_parallel_context import auto_parallel_context
 from ._comm_helper import Backend, _get_rank_helper, _get_size_helper, \
     _get_world_rank_from_group_rank_helper, _get_group_rank_from_world_rank_helper, \
     _create_group_helper, _destroy_group_helper, HCCL_WORLD_COMM_GROUP, NCCL_WORLD_COMM_GROUP, \
-    _get_local_rank_helper, _get_local_size_helper
+    MPI_WORLD_COMM_GROUP, _get_local_rank_helper, _get_local_size_helper
 from .._c_expression import init_hccl, finalize_hccl, init_gpu_collective
 
 
 __all__ = ["init", "release", "get_rank", "get_local_rank", "get_group_size",
            "get_local_rank_size", "get_world_rank_from_group_rank",
            "get_group_rank_from_world_rank", "create_group", "destroy_group",
-           "HCCL_WORLD_COMM_GROUP", "NCCL_WORLD_COMM_GROUP"]
+           "HCCL_WORLD_COMM_GROUP", "NCCL_WORLD_COMM_GROUP", "MPI_WORLD_COMM_GROUP"]
 
 DEFAULT_WORLD_COMM_GROUP = HCCL_WORLD_COMM_GROUP
 DEFAULT_BACKEND = Backend("hccl")
@@ -69,6 +69,9 @@ def init(backend_name="hccl"):
         init_gpu_collective()
         GlobalComm.BACKEND = Backend("nccl")
         GlobalComm.WORLD_COMM_GROUP = NCCL_WORLD_COMM_GROUP
+    elif backend_name == "mpi":
+        GlobalComm.BACKEND = Backend("mpi")
+        GlobalComm.WORLD_COMM_GROUP = MPI_WORLD_COMM_GROUP
     else:
         raise RuntimeError("Backend name {} is not supported.".format(backend_name))
 
