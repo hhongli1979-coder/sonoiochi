@@ -18,13 +18,13 @@
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_UINT8_CONVOLUTION_3X3_UINT8_H
 
 #include <vector>
-#include "kernel/lite_kernel.h"
+#include "kernel/cpu/arm/lite_kernel.h"
 #include "mindspore/ccsrc/kernel/cpu/arm/optimized/optimized_op.h"
 #include "mindspore/ccsrc/kernel/cpu/arm/quantization/quantize.h"
 #include "kernel/cpu/arm/optimized/winograd_transform.h"
 
 namespace mindspore::kernel {
-class Convolution3x3Uint8CPUKernel : public LiteKernelMod {
+class Convolution3x3Uint8CPUKernel : public cpu::arm::LiteKernelMod {
  public:
   Convolution3x3Uint8CPUKernel() = default;
   ~Convolution3x3Uint8CPUKernel() override {

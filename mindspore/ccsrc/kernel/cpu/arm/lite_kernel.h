@@ -17,14 +17,13 @@
 #define MINDSPORE_CCSRC_KERNEL_LITE_KERNEL_H_
 #include <vector>
 #include <string>
-#include "kernel_mod.h"
+#include "kernel/kernel_mod.h"
 #include "tools/lite/schema/inner/ms_generated.h"
 #include "utils/context/ms_context.h"
 #include "ir/lite/tensor.h"
 
 using mindspore::kernel::AddressPtr;
-namespace mindspore::kernel {
-class LiteKernelMod;
+namespace mindspore::kernel::cpu::arm {
 struct LiteKernel {
   void Init(lite::OpDef def);
   std::vector<tensor::Tensor *> inputs_;
@@ -54,7 +53,6 @@ class LiteKernelMod : public KernelMod {
 class LiteKernelModUtil {
   int SetInput(LiteKernelMod &kernelMod, std::vector<tensor::Tensor *> inputs);
 };
-
-}  // namespace mindspore::kernel
+}  // namespace mindspore::kernel::cpu::arm
 
 #endif  // MINDSPORE_CCSRC_KERNEL_LITE_KERNEL_H_

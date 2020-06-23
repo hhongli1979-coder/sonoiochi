@@ -36,8 +36,8 @@ TEST_F(TestConcatUint8, Concat) {
   int axis = 1 int *out_shape = new int[4];
   Concat(inputs, output_ptr, int input_num, input_shapes, axis, out_shape);
 
-  delete output_ptr;
-  delete out_shape;
+  delete[] output_ptr;
+  delete[] out_shape;
   delete input_shapes;
   delete inputs;
   MS_LOG(INFO) << "TestConcatUint8 passed";

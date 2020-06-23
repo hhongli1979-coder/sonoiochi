@@ -18,7 +18,7 @@
 #include "kernel/cpu/arm/optimized/winograd_transform.h"
 
 namespace mindspore::kernel {
-#ifdef ENABLE_ARM
+#ifdef ENABLE_ARM64
 extern "C" {
 void IndirectGemm8x8(float *gemm_input, float *gemm_weight, float *gemm_output, const float *bias_data, int conv_depth,
                      int output_offset);
