@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,28 +13,24 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_DEVICE_LITE__KERNEL_RUNTIME_H_
-#define MINDSPORE_CCSRC_DEVICE_LITE__KERNEL_RUNTIME_H_
 
-#include <vector>
-#include "kernel/lite_kernel.h"
+#ifndef ENTRY_LITE_GRAPH_H
+#define ENTRY_LITE_GRAPH_H
 
-namespace mindspore {
-namespace device {
-namespace cpu {
-//vector<LiteKernel> Build(GraphDef) {}
+#include "kernel/cpu/arm/lite_kernel.h"
 
-int ExecuteKernel(std::vector<kernel::LiteKernel *> kernels) {
-  for (auto kernel : kernels) {
-    // malloc output
-    // Launch
-    // free input
-  }
-  return 0;
-}
+namespace mindspore::device::cpu::arm {
+class Graph {
+ public:
+  Graph();
+  ~Graph();
+  std::vector<kernel::cpu::arm::LiteKernel *> get_kernels() const;
+  static Graph *CreateFromBuf(lite::GraphDef *graphDef);
+  
 
-}  // namespace cpu
-}  // namespace device
-}  // namespace mindspore
+protected:
+  std::vector<kernel::cpu::arm::LiteKernel *> kernels;
+};
+}  // namespace mindspore::device::cpu::arm
 
-#endif
+#endif  // ENTRY_LITE_GRAPH_H

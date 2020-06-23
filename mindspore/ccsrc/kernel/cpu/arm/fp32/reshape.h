@@ -18,13 +18,13 @@
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_RESHAPE_H
 
 #include <vector>
-#include "kernel/lite_kernel.h"
+#include "kernel/cpu/arm/lite_kernel.h"
 #include "kernel/cpu/arm/optimized/optimized_op.h"
 #include "ir/anf.h"
 #include "session/anf_runtime_algorithm.h"
 
 namespace mindspore::kernel {
-class ReshapeCPUKernel : public LiteKernelMod {
+class ReshapeCPUKernel : public cpu::arm::LiteKernelMod {
  public:
   ReshapeCPUKernel() = default;
   ~ReshapeCPUKernel() override {

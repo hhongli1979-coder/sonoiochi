@@ -79,6 +79,9 @@ set(MINNIE_SRC
 # DEVICE
 set(MINNIE_SRC
         ${MINNIE_SRC}
+        ${SRC_DIR}/device/cpu/arm/executor.cc
+        ${SRC_DIR}/device/cpu/arm/graph.cc
+        ${SRC_DIR}/device/cpu/arm/context.cc
         ${SRC_DIR}/device/kernel_info.cc
         ${SRC_DIR}/device/kernel_runtime.cc
         ${SRC_DIR}/device/lite/kernel_runtime_extends.cc
@@ -124,6 +127,9 @@ if (PLATFORM_ARM64 OR PLATFORM_ARM32)
                 ${SRC_DIR}/kernel/cpu/arm/fp16/convolution_3x3_fp16.cc
                 )
     endif ()
+endif()
+
+if (PLATFORM_ARM64)
     # assembly
     set(ASSEMBLY_SRC
             ${ASSEMBLY_SRC}

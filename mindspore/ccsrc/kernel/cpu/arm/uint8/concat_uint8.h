@@ -18,13 +18,13 @@
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_UINT8_CONCAT_UINT8_H
 
 #include <vector>
-#include "kernel/lite_kernel.h"
+#include "kernel/cpu/arm/lite_kernel.h"
 #include "mindspore/ccsrc/kernel/cpu/arm/optimized/optimized_op.h"
 #include "mindspore/ccsrc/kernel/cpu/arm/quantization/quantize.h"
 
 namespace mindspore {
 namespace kernel {
-class ConcatUint8CPUKernel : public LiteKernelMod {
+class ConcatUint8CPUKernel : public cpu::arm::LiteKernelMod {
  public:
   ConcatUint8CPUKernel() = default;
   ~ConcatUint8CPUKernel() override { delete quant_concat_parm_; };

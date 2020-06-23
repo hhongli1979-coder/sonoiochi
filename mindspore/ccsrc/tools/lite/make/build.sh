@@ -98,17 +98,8 @@ buildflat() {
 }
 
 buildgtest() {
-    cd ${BASE_DIR}
-#    FLATC="${BASE_DIR}"/third_party/flatbuffers/build/flatc
-#    if [[ ! -f "${FLATC}" ]]; then
-        git submodule update --init --recursive third_party/googletest
-#        cd ${BASE_DIR}/third_party/googletest
-#        rm -rf build && mkdir -pv build && cd build && cmake .. && make -j$THREAD_NUM
-#        geneflat
-#    fi
-#    if [[ "${MAKE_ONLY}" == "off" ]]; then
-#        geneflat
-#    fi
+    cd ${BASE_DIR}	
+    git submodule update --init --recursive third_party/googletest
 }
 
 buildlite() {
@@ -133,7 +124,6 @@ buildlite() {
             cmake -DBUILD_SERVER=off -DBUILD_DEVICE=on -DPLATFORM_ARM64=off -DBUILD_CONVERTER=off -DCMAKE_BUILD_TYPE=${BUILD_TYPE} ..
         fi
     else
-        echo ">>>>>>>><<<<<<<<<"
         cd ${CUR_DIR}/build
     fi
     VERBOSE=2 make -j$THREAD_NUM

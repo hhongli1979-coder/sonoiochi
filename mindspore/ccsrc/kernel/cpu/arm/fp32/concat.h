@@ -17,13 +17,13 @@
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_CONCAT_H
 
 #include <vector>
-#include "kernel/lite_kernel.h"
+#include "kernel/cpu/arm/lite_kernel.h"
 #include "kernel/cpu/arm/optimized/optimized_op.h"
 #include "ir/anf.h"
 #include "session/anf_runtime_algorithm.h"
 
 namespace mindspore::kernel {
-class ConcatCPUKernel : public LiteKernelMod {
+class ConcatCPUKernel : public cpu::arm::LiteKernelMod {
  public:
   ConcatCPUKernel() = default;
   ~ConcatCPUKernel() override {

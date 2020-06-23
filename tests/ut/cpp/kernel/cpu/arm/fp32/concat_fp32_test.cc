@@ -36,11 +36,10 @@ TEST_F(TestConcatFp32, Concat) {
   int axis = 1;
   int *out_shape = new int[4];
   Concat(inputs, output_ptr, input_num, input_shapes, axis, out_shape);
-
-  delete output_ptr;
-  delete out_shape;
+  delete[] output_ptr;
+  delete[] out_shape;
   delete input_shapes;
   delete inputs;
-  MS_LOG(INFO) << "TestConcatFp32 passed";
+  MS_LOG(INFO) << "TestConvolutionFp16 Conv3x3 passed";
 }
 }  // namespace mindspore

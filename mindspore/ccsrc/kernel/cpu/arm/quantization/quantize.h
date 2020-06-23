@@ -18,7 +18,7 @@
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_QUANTIZATION_QUANTIZE_H_
 
 #include <cstdint>
-#include "kernel/lite_kernel.h"
+#include "kernel/cpu/arm/lite_kernel.h"
 
 namespace mindspore::kernel {
 struct QuantArg {
