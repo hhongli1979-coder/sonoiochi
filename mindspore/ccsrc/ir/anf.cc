@@ -134,6 +134,7 @@ PrimitivePtr GetCNodePrimitive(const AnfNodePtr &node) {
 
 std::string GetCNodeFuncName(const CNodePtr cnode) {
   if (cnode->inputs().empty()) {
+    MS_LOG(DEBUG) << cnode->ToString() << "but empty.";
     return "";
   }
 
@@ -146,6 +147,7 @@ std::string GetCNodeFuncName(const CNodePtr cnode) {
     }
     return value->ToString();
   }
+  MS_LOG(DEBUG) << valuenode->ToString() << "not value but empty.";
   return "";
 }
 
