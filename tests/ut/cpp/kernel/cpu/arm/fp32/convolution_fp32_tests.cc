@@ -26,7 +26,7 @@
 namespace mindspore {
 class TestConvolutionFp32 : public UT::Common {
  public:
-  TestConvolutionFp32() {}
+  TestConvolutionFp32() {};
 };
 
 void InitConvParam(mindspore::kernel::ConvParameter *conv_param) {
@@ -53,7 +53,7 @@ void InitConvParam(mindspore::kernel::ConvParameter *conv_param) {
   conv_param->pad_w_ = 1;
 }
 
-TEST_F(TestConvolutionFp32, Conv) {
+TEST_F(TestConvolutionFp32, ConvFp32) {
   // prepare stage
   auto conv_param = new mindspore::kernel::ConvParameter();
   InitConvParam(conv_param);
@@ -95,5 +95,35 @@ TEST_F(TestConvolutionFp32, Conv) {
   delete packed_weight;
   delete conv_param;
   MS_LOG(INFO) << "TestConvolutionFp32 passed";
+}
+
+TEST_F(TestConvolutionFp32, Conv3x3Fp32) {
+  auto *input_data = new float[64];
+  auto *packed_weight = new mindspore::kernel::Packed;
+  auto *bias_data = new float[64];
+  auto *output_data = new float[64];
+  auto *conv_param = new mindspore::kernel::ConvParameter;
+  Conv(input_data, packed_weight, bias_data, output_data, conv_param);
+  delete[] input_data;
+  delete packed_weight;
+  delete[] bias_data;
+  delete[] output_data;
+  delete conv_param;
+  MS_LOG(INFO) << "TestConvolutionFp32 Conv3x3 passed";
+}
+
+TEST_F(TestConvolutionFp32, ConvWinogradFp32) {
+  auto *input_data = new float[64];
+  auto *packed_weight = new mindspore::kernel::Packed;
+  auto *bias_data = new float[64];
+  auto *output_data = new float[64];
+  auto *conv_param = new mindspore::kernel::ConvParameter();
+  Conv(input_data, packed_weight, bias_data, output_data, conv_param);
+  delete[] input_data;
+  delete packed_weight;
+  delete[] bias_data;
+  delete[] output_data;
+  delete conv_param;
+  MS_LOG(INFO) << "TestConvolutionFp32 Winograd passed";
 }
 }  // namespace mindspore

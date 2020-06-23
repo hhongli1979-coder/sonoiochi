@@ -17,7 +17,7 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "kernel/cpu/arm/fp16/convolution_fp16_3x3.h"
+#include "kernel/cpu/arm/fp16/convolution_fp16.h"
 #include "kernel/cpu/arm/optimized/optimized_op.h"
 #include "kernel/cpu/arm/common/pack.h"
 #include "kernel/cpu/arm/common/convolution_common.h"
@@ -25,8 +25,23 @@
 namespace mindspore {
 class TestConvolutionFp16 : public UT::Common {
  public:
-  TestConvolutionFp16() {}
+  TestConvolutionFp16() {};
 };
+
+TEST_F(TestConvolutionFp16, Conv) {
+  auto input_data = new float16_t[64];
+  auto packed_weight = new mindspore::kernel::Packed;
+  auto bias_data = new float16_t[64];
+  auto output_data = new float16_t[64];
+  auto conv_param = new mindspore::kernel::ConvParameter;
+  Conv(input_data, packed_weight, bias_data, output_data, conv_param);
+  delete[] input_data;
+  delete packed_weight;
+  delete[] bias_data;
+  delete[] output_data;
+  delete conv_param;
+  MS_LOG(INFO) << "TestConvolutionFp16 passed";
+}
 
 TEST_F(TestConvolutionFp16, Conv3x3) {
   auto *input_data = new float16_t[64];
@@ -42,4 +57,5 @@ TEST_F(TestConvolutionFp16, Conv3x3) {
   delete conv_param;
   MS_LOG(INFO) << "TestConvolutionFp16 Conv3x3 passed";
 }
+
 }  // namespace mindspore

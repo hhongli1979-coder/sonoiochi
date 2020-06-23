@@ -7,18 +7,14 @@ set(TEST_SRC
         ${MINNIE_SRC}
         ${TEST_DIR}/common/common_test.cc
         ${TEST_DIR}/common/test_lite_main.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/convolution_fp32_test.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/convolution_fp32_3x3_test.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/convolution_fp32_winograd_test.cc
-        ${TEST_DIR}/kernel/cpu/arm/uint8/convolution_uint8_test.cc
-        ${TEST_DIR}/kernel/cpu/arm/uint8/convolution_uint8_3x3_test.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/convolution_fp32_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/uint8/convolution_uint8_tests.cc
 )
 if (PLATFORM_ARM64 OR PLATFORM_ARM32)
     if (ENABLE_FP16)
         set(TEST_SRC
                 ${TEST_SRC}
-                ${TEST_DIR}/kernel/cpu/arm/fp16/convolution_fp16_test.cc
-                ${TEST_DIR}/kernel/cpu/arm/fp16/convolution_fp16_3x3_test.cc
+                ${TEST_DIR}/kernel/cpu/arm/fp16/convolution_fp16_tests.cc
                 )
     endif ()
 endif()
