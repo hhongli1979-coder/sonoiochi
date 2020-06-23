@@ -34,6 +34,7 @@
 #include "dataset/core/tensor_shape.h"
 #include "dataset/util/allocator.h"
 #include "dataset/util/de_error.h"
+#include "dataset/util/slice.h"
 #include "dataset/util/status.h"
 #include "proto/example.pb.h"
 
@@ -233,7 +234,7 @@ class Tensor {
   // @param index
   // @param value of type std::string
   Status SetItemAt(const std::vector<dsize_t> &index, const std::string &value) {
-    RETURN_UNEXPECTED_IF_NULL(data_);
+    RETURN_UNEXPECTED_IF_NULL(buf_.GetMutablePointer());
     uchar *ptr = nullptr;
     offset_t length = 0;
     RETURN_IF_NOT_OK(GetItemPtr(&ptr, index, &length));
@@ -259,16 +260,18 @@ class Tensor {
   template <typename T>
   Status Fill(const T &value) {
     CHECK_FAIL_RETURN_UNEXPECTED(type_ != DataType::DE_STRING, "Cannot use fill on tensor of strings.");
-    RETURN_IF_NOT_OK(AllocateBuffer(SizeInBytes()));
+    RETURN_IF_NOT_OK(buf_.allocate(SizeInBytes()));
     int64_t cellSize = type_.SizeInBytes();
-    if ((data_ != nullptr) && type_.IsCompatible<T>()) {
+    if (type_.IsCompatible<T>()) {
+      dataset::WritableSlice parent(buf_.GetMutablePointer(), buf_.GetSizeInBytes());
+      dataset::ReadableSlice src(&value, cellSize);
       for (dsize_t i = 0; i < Size(); i++) {
-        CHECK_FAIL_RETURN_UNEXPECTED(memcpy_s((data_ + i * cellSize), cellSize, &value, cellSize) == 0, "memcpy err");
+        dataset::WritableSlice dest(parent, i * cellSize, cellSize);
+        RETURN_IF_NOT_OK(dataset::WritableSlice::Copy(&dest, src));
       }
       return Status::OK();
     } else {
       std::string err;
-      err += (data_ == nullptr) ? "data_ is nullptr \t" : "";
       err += type_.IsCompatible<T>() ? "data type not compatible\t" : "";
       return Status(StatusCode::kUnexpectedError, err);
     }
@@ -287,8 +290,7 @@ class Tensor {
 
   // @return the number of bytes this tensor is needs
   dsize_t SizeInBytes() const {
-    if (data_end_ == nullptr) return type_.SizeInBytes() * shape_.NumOfElements();
-    return data_end_ - data_;
+    return (buf_.GetPointer() == nullptr) ? type_.SizeInBytes() * shape_.NumOfElements() : buf_.GetSizeInBytes();
   }
 
   // @return the rank of the tensor
@@ -572,7 +574,7 @@ class Tensor {
   template <typename T>
   TensorIterator<T> begin() {
     AllocateBuffer(SizeInBytes());
-    return TensorIterator<T>(data_);
+    return TensorIterator<T>(buf_.GetMutablePointer());
   }
 
   // Return a linear iterator that points to the place after the last element of the Tensor.
@@ -580,7 +582,7 @@ class Tensor {
   // @return TensorIterator
   template <typename T>
   TensorIterator<T> end() {
-    return TensorIterator<T>(data_end_);
+    return TensorIterator<T>(buf_.GetMutablePointer() + buf_.GetSizeInBytes());
   }
 
   // Copies the last dimension at `index` from Tensor `src` to this Tensor.
@@ -631,22 +633,18 @@ class Tensor {
   // Skip the offsets and returns the start of the buffer where the real strings is stored. Caller needs to check if the
   // tensor's type is a string, otherwise undefined address would be returned.
   // @return address of the first string of the tensor.
-  uchar *GetStringsBuffer() const { return data_ + kOffsetSize * shape_.NumOfElements() + kOffsetSize; }
+  uchar *GetStringsBuffer() const { return buf_.GetPointer() + kOffsetSize * shape_.NumOfElements() + kOffsetSize; }
 
   // all access to shape_ should be via shape
   TensorShape shape_;
   // data type of tensor
   DataType type_;
   // pointer to the start of the physical data
-  unsigned char *data_;
-  // An allocator for data_
-  CharAllocPtr data_allocator_;
-  // pointer to the end of the physical data
-  unsigned char *data_end_ = nullptr;
+  MemGuard<unsigned char, Allocator<unsigned char>> buf_;
 };
 template <>
 inline Tensor::TensorIterator<std::string_view> Tensor::end<std::string_view>() {
-  return TensorIterator<std::string_view>(data_, shape_.NumOfElements());
+  return TensorIterator<std::string_view>(buf_.GetMutablePointer(), shape_.NumOfElements());
 }
 }  // namespace dataset
 }  // namespace mindspore

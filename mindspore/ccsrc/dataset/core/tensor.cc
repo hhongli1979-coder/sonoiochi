@@ -51,11 +51,8 @@ namespace dataset {
     break;                                                                                      \
   }
 
-Tensor::Tensor(const TensorShape &shape, const DataType &type) : shape_(shape), type_(type), data_(nullptr) {
-  // grab the mem pool from global context and create the allocator for char data area
-  std::shared_ptr<MemoryPool> global_pool = GlobalContext::Instance()->mem_pool();
-  data_allocator_ = std::make_unique<Allocator<unsigned char>>(global_pool);
-}
+Tensor::Tensor(const TensorShape &shape, const DataType &type)
+    : shape_(shape), type_(type), buf_(Allocator<unsigned char>(GlobalContext::Instance()->mem_pool())) {}
 
 Tensor::Tensor(const TensorShape &shape, const DataType &type, const unsigned char *data) : Tensor(shape, type) {
   if (type.IsNumeric()) {
@@ -63,10 +60,12 @@ Tensor::Tensor(const TensorShape &shape, const DataType &type, const unsigned ch
     if (data != nullptr) {
       // Given the shape/type of this tensor, compute the data size and copy in the input bytes.
       int64_t byte_size = this->SizeInBytes();
-      Status s = this->AllocateBuffer(byte_size);  // Allocates data_ inside itself
-      if (s.IsOk() && data_ != nullptr) {
-        int ret_code = memcpy_s(data_, byte_size, data, byte_size);
-        if (ret_code != 0) {
+      Status s = this->AllocateBuffer(byte_size);  // Allocates buf_.GetPointer() inside itself
+      if (s.IsOk()) {
+        dataset::ReadableSlice src(data, byte_size);
+        dataset::WritableSlice dest(buf_.GetMutablePointer(), byte_size);
+        auto rc = WritableSlice::Copy(&dest, src);
+        if (rc.IsError()) {
           MS_LOG(ERROR) << "Failed to copy data into Tensor!";
         }
       } else {
@@ -82,25 +81,23 @@ Tensor::Tensor(const TensorShape &shape, const DataType &type, const unsigned ch
     : Tensor(shape, type) {
   // If the data pointer was given, then we can also populate the tensor with data
   if (data != nullptr) {
-    // Allocates data_ inside itself
+    // Allocates buf_.GetPointer() inside itself
     Status s = AllocateBuffer(length);
     if (s.IsError()) {
       MS_LOG(ERROR) << "Failed to create memory for Tensor!";
     }
-    if (data_ != nullptr) {
-      int ret_code = memcpy_s(data_, length, data, length);
-      if (ret_code != 0) {
+    if (buf_.GetMutablePointer()) {
+      dataset::ReadableSlice src(data, length);
+      dataset::WritableSlice dest(buf_.GetMutablePointer(), length);
+      auto rc = WritableSlice::Copy(&dest, src);
+      if (rc.IsError()) {
         MS_LOG(ERROR) << "Failed to copy data into Tensor!";
       }
     }
   }
 }
 
-Tensor::Tensor(Tensor &&other) noexcept
-    : shape_(other.shape()),
-      type_(other.type()),
-      data_(other.GetMutableBuffer()),
-      data_allocator_(std::move(other.data_allocator_)) {
+Tensor::Tensor(Tensor &&other) noexcept : shape_(other.shape()), type_(other.type()), buf_(std::move(other.buf_)) {
   other.Invalidate();
 }
 
@@ -108,9 +105,7 @@ Tensor &Tensor::operator=(Tensor &&other) noexcept {
   if (&other != this) {
     shape_ = other.shape();
     type_ = other.type();
-    data_ = other.GetMutableBuffer();
-    data_end_ = other.data_end_;
-    data_allocator_ = std::move(other.data_allocator_);
+    buf_ = std::move(other.buf_);
     other.Invalidate();
   }
   return *this;
@@ -125,35 +120,35 @@ Tensor::Tensor(const std::vector<std::string> &strings, const TensorShape &shape
   // offset array needs to store one offset var per element + 1 extra to get the length of the last string.
   // strings will be null-terminated --> need 1 extra byte per element
   dsize_t num_bytes = (kOffsetSize + 1) * shape_.NumOfElements() + kOffsetSize + total_length;
-
-  data_ = data_allocator_->allocate(num_bytes);
-
-  auto offset_arr = reinterpret_cast<offset_t *>(data_);
-  uchar *buf = GetStringsBuffer();
-
-  offset_t offset = buf - data_;  // the first string will start here
-  uint32_t i = 0;
-  for (const auto &str : strings) {
-    //  insert the start index of the string.
-    offset_arr[i++] = offset;
-    // total bytes are reduced by kOffsetSize
-    num_bytes -= kOffsetSize;
-    // insert actual string
-    int ret_code = memcpy_s(data_ + offset, num_bytes, common::SafeCStr(str), str.length() + 1);
-    if (ret_code != 0) MS_LOG(ERROR) << "Cannot copy string into Tensor";
-    //  next string will be stored right after the current one.
-    offset = offset + str.length() + 1;
-    // total bytes are reduced by the length of the string
-    num_bytes -= str.length() + 1;
+  auto rc = buf_.allocate(num_bytes);
+  if (rc.IsOk()) {
+    auto data = buf_.GetMutablePointer();
+    dataset::WritableSlice parent(data, num_bytes);
+    auto offset_arr = reinterpret_cast<offset_t *>(data);
+    uchar *buf = GetStringsBuffer();
+    offset_t offset = buf - data;  // the first string will start here
+    uint32_t i = 0;
+    for (const auto &str : strings) {
+      //  insert the start index of the string.
+      offset_arr[i++] = offset;
+      // total bytes are reduced by kOffsetSize
+      num_bytes -= kOffsetSize;
+      // insert actual string
+      dataset::ReadableSlice src(common::SafeCStr(str), str.length() + 1);
+      dataset::WritableSlice dest(parent, offset, src.GetSize());
+      auto rc2 = WritableSlice::Copy(&dest, src);
+      if (rc2.IsError()) MS_LOG(ERROR) << "Cannot copy string into Tensor";
+      //  next string will be stored right after the current one.
+      offset = offset + str.length() + 1;
+      // total bytes are reduced by the length of the string
+      num_bytes -= str.length() + 1;
+    }
+    // store one more offset value so we can get the length of the last string
+    // length[last_element] = offset_arr[last_element + 1] - offset_arr[last_element]
+    offset_arr[i] = offset;
+    DS_ASSERT(num_bytes == 0);
+    if (shape.known()) Tensor::Reshape(shape);
   }
-  // store one more offset value so we can get the length of the last string
-  // length[last_element] = offset_arr[last_element + 1] - offset_arr[last_element]
-  offset_arr[i] = offset;
-
-  this->data_end_ = data_ + offset_arr[i];
-
-  DS_ASSERT(num_bytes == 0);
-  if (shape.known()) Tensor::Reshape(shape);
 }
 Tensor::Tensor(const dataengine::BytesList &bytes_list, const TensorShape &shape)
     : Tensor(TensorShape({static_cast<dsize_t>(bytes_list.value_size())}), DataType(DataType::DE_STRING)) {
@@ -161,38 +156,38 @@ Tensor::Tensor(const dataengine::BytesList &bytes_list, const TensorShape &shape
   // offset array needs to store one offset var per element + 1 extra to get the length of the last string.
   // strings will be null-terminated --> need 1 extra byte per element
   dsize_t num_bytes = (kOffsetSize)*shape_.NumOfElements() + kOffsetSize + bytes_list.ByteSizeLong();
-
-  data_ = data_allocator_->allocate(num_bytes);
-
-  auto offset_arr = reinterpret_cast<offset_t *>(data_);
-  uchar *buf = GetStringsBuffer();
-
-  offset_t offset = buf - data_;  // the first string will start here
-  uint32_t i = 0;
-  for (; i < bytes_list.value_size(); i++) {
-    const std::string &str = bytes_list.value(i);
-    //  insert the start index of the string.
-    offset_arr[i] = offset;
-    // total bytes are reduced by kOffsetSize
-    num_bytes -= kOffsetSize;
-    // insert actual string
-    int ret_code = memcpy_s(data_ + offset, num_bytes, common::SafeCStr(str), str.length() + 1);
-    if (ret_code != 0) {
-      MS_LOG(ERROR) << "Cannot copy string into Tensor";
+  auto rc = buf_.allocate(num_bytes);
+  if (rc.IsOk()) {
+    auto data = buf_.GetMutablePointer();
+    dataset::WritableSlice parent(data, num_bytes);
+    auto offset_arr = reinterpret_cast<offset_t *>(data);
+    uchar *buf = GetStringsBuffer();
+    offset_t offset = buf - data;  // the first string will start here
+    uint32_t i = 0;
+    for (; i < bytes_list.value_size(); i++) {
+      const std::string &str = bytes_list.value(i);
+      //  insert the start index of the string.
+      offset_arr[i] = offset;
+      // total bytes are reduced by kOffsetSize
+      num_bytes -= kOffsetSize;
+      // insert actual string
+      dataset::ReadableSlice src(common::SafeCStr(str), str.length() + 1);
+      dataset::WritableSlice dest(parent, offset, src.GetSize());
+      auto rc2 = WritableSlice::Copy(&dest, src);
+      if (rc2.IsError()) {
+        MS_LOG(ERROR) << "Cannot copy string into Tensor";
+      }
+      //  next string will be stored right after the current one.
+      offset = offset + str.length() + 1;
+      // total bytes are reduced by the length of the string
+      num_bytes -= str.length() + 1;
     }
-    //  next string will be stored right after the current one.
-    offset = offset + str.length() + 1;
-    // total bytes are reduced by the length of the string
-    num_bytes -= str.length() + 1;
+    // store one more offset value so we can get the length of the last string
+    // length[last_element] = offset_arr[last_element + 1] - offset_arr[last_element]
+    offset_arr[i] = offset;
+    DS_ASSERT(num_bytes == 0);
+    if (shape.known()) Tensor::Reshape(shape);
   }
-  // store one more offset value so we can get the length of the last string
-  // length[last_element] = offset_arr[last_element + 1] - offset_arr[last_element]
-  offset_arr[i] = offset;
-
-  data_end_ = data_ + offset_arr[i];
-
-  DS_ASSERT(num_bytes == 0);
-  if (shape.known()) Tensor::Reshape(shape);
 }
 Status Tensor::CreateTensor(std::shared_ptr<Tensor> *ptr, TensorImpl tensor_impl, const TensorShape &shape,
                             DataType type, const unsigned char *data) {
@@ -260,15 +255,10 @@ Status Tensor::CreateTensor(std::shared_ptr<Tensor> *ptr, py::array arr) {
 
   if ((*ptr)->type_ == DataType::DE_UNKNOWN) RETURN_STATUS_UNEXPECTED("Invalid data type.");
 
-  std::shared_ptr<MemoryPool> global_pool = GlobalContext::Instance()->mem_pool();
-  (*ptr)->data_allocator_ = std::make_unique<Allocator<unsigned char>>(global_pool);
   int64_t byte_size = (*ptr)->SizeInBytes();
-  RETURN_IF_NOT_OK((*ptr)->AllocateBuffer(byte_size));
+  RETURN_IF_NOT_OK((*ptr)->buf_.allocate(byte_size));
 
   unsigned char *data = static_cast<unsigned char *>(arr.request().ptr);
-  if ((*ptr)->data_ == nullptr) {
-    RETURN_STATUS_UNEXPECTED("Failed to create memory for Tensor.");
-  }
 
   std::vector<dsize_t> strides;
   for (dsize_t i = 0; i < arr.ndim(); i++) {
@@ -287,12 +277,11 @@ Status Tensor::CreateTensor(std::shared_ptr<Tensor> *ptr, py::array arr) {
   }
 
   if (is_strided) {
-    RETURN_IF_NOT_OK(CopyStridedArray((*ptr)->data_, data, shape, strides, (*ptr)->type_.SizeInBytes()));
+    RETURN_IF_NOT_OK(CopyStridedArray((*ptr)->GetMutableBuffer(), data, shape, strides, (*ptr)->type_.SizeInBytes()));
   } else {
-    int ret_code = memcpy_s((*ptr)->data_, byte_size, data, byte_size);
-    if (ret_code != 0) {
-      RETURN_STATUS_UNEXPECTED("Failed to copy data into Tensor.");
-    }
+    dataset::ReadableSlice src(data, byte_size);
+    dataset::WritableSlice dest((*ptr)->GetMutableBuffer(), byte_size);
+    RETURN_IF_NOT_OK(WritableSlice::Copy(&dest, src));
   }
 
   return Status::OK();  // returns base-class shared_ptr
@@ -387,40 +376,26 @@ Status Tensor::CopyStridedArray(unsigned char *dst, unsigned char *src, std::vec
 
 // Name: Destructor
 // Description: Destructor
-Tensor::~Tensor() {
-  if (data_ != nullptr) {
-    if (data_allocator_ != nullptr) {
-      data_allocator_->deallocate(data_);
-      data_ = nullptr;
-      data_end_ = nullptr;
-    } else {
-      // If we didn't have an allocator, but data_ is not null then it must
-      // be a stand-alone tensor that used malloc directly.
-      free(data_);
-      data_ = nullptr;
-      data_end_ = nullptr;
-    }
-  }
-}
+Tensor::~Tensor() = default;
 
 bool Tensor::operator==(const Tensor &rhs) const {
-  // 1. different shape 2. different type 3. one data_ is nullptr and the other is not
-  if (shape_ != rhs.shape() || type_ != rhs.type_ || (data_ == nullptr && rhs.data_ != nullptr) ||
-      (data_ != nullptr && rhs.data_ == nullptr)) {
+  // 1. different shape 2. different type 3. one buf_.GetPointer() is nullptr and the other is not
+  if (shape_ != rhs.shape() || type_ != rhs.type_ || (buf_.GetPointer()== nullptr && rhs.buf_.GetPointer() != nullptr) ||
+      (buf_.GetPointer() != nullptr && rhs.buf_.GetPointer() == nullptr)) {
     return false;
   }
-  if (data_ == nullptr && rhs.data_ == nullptr) {
+  if (buf_.GetPointer() == nullptr && rhs.buf_.GetPointer() == nullptr) {
     return true;
   }
   // use mem compare to compare the two data, size are already verified
-  return memcmp(data_, rhs.data_, SizeInBytes()) == 0;
+  return memcmp(buf_.GetPointer(), rhs.buf_.GetPointer(), SizeInBytes()) == 0;
 }
 
 // Name: PrintItemAt()
 // Description: A function that print the value as specified by its index
 void Tensor::PrintItemAt(const std::vector<dsize_t> &index, std::ostream &out) const {
   Status rc;
-  DS_ASSERT(data_);
+  DS_ASSERT(buf_.GetPointer());
 
   switch (type_.value()) {
     CASE_PRINT_HEX(DataType::DE_BOOL, bool);
@@ -488,29 +463,16 @@ void Tensor::Print(std::ostream &out) const {
   out << "Tensor (shape: ";
   out << shape_;
   out << ", Type: " << type_ << ")\n";
-  if (data_) {
+  if (buf_.GetPointer()) {
     PrintRecursive(out, 0, std::vector<dsize_t>{});
   } else {
     out << "[Data area is null]";
   }
 }
-Status Tensor::AllocateBuffer(const dsize_t &length) {
-  if (data_ == nullptr) {
-    if (data_allocator_ != nullptr) {
-      data_ = data_allocator_->allocate(length);
-      RETURN_UNEXPECTED_IF_NULL(data_);
-      data_end_ = data_ + length;
-    } else {
-      data_ = static_cast<unsigned char *>(malloc(length));
-      data_end_ = data_ + length;
-      RETURN_UNEXPECTED_IF_NULL(data_);
-    }
-  }
-  return Status::OK();
-}
+Status Tensor::AllocateBuffer(const dsize_t &length) { return buf_.allocate(length); }
 const unsigned char *Tensor::GetBuffer() const {
-  // This version cannot modify anything.  data_ could possibly be null.
-  return data_;
+  // This version cannot modify anything.  buf_.GetPointer() could possibly be null.
+  return buf_.GetPointer();
 }
 
 unsigned char *Tensor::GetMutableBuffer() {
@@ -518,13 +480,13 @@ unsigned char *Tensor::GetMutableBuffer() {
     return nullptr;
   }
   // If the data area is already created, return the pointer to it
-  if (data_ != nullptr) {
-    return data_;
+  if (buf_.GetMutablePointer() != nullptr) {
+    return buf_.GetMutablePointer();
   } else {
     // If the data area is not created, then identify the memory size based
     // on the shape and type and allocate it.
     if (this->AllocateBuffer(this->SizeInBytes()).IsOk()) {
-      return data_;
+      return buf_.GetMutablePointer();
     } else {
       return nullptr;
     }
@@ -544,21 +506,19 @@ Status Tensor::Reshape(const TensorShape &shape) {
 void Tensor::Invalidate() {
   shape_ = TensorShape::CreateUnknownRankShape();
   type_ = DataType(DataType::DE_UNKNOWN);
-  data_ = nullptr;
-  data_end_ = nullptr;
-  data_allocator_ = nullptr;
+  buf_.deallocate();
 }
 
 template <typename T>
 Status Tensor::GetItemPtr(T **ptr, const std::vector<dsize_t> &index) const {
   if (type_.IsCompatible<T>()) {
-    if (data_ == nullptr) {
+    if (buf_.GetPointer() == nullptr) {
       std::string err = "Data is not allocated yet";
       RETURN_STATUS_UNEXPECTED(err);
     }
     dsize_t flat_idx;
     RETURN_IF_NOT_OK(shape_.ToFlatIndex(index, &flat_idx));
-    *ptr = reinterpret_cast<T *>(data_ + flat_idx * type_.SizeInBytes());
+    *ptr = reinterpret_cast<T *>(buf_.GetPointer() + flat_idx * type_.SizeInBytes());
 
     return Status::OK();
   } else {
@@ -569,7 +529,7 @@ Status Tensor::GetItemPtr(T **ptr, const std::vector<dsize_t> &index) const {
 
 Status Tensor::GetItemPtr(uchar **ptr, const std::vector<dsize_t> &index, offset_t *length) const {
   if (type_ == DataType::DE_STRING) {
-    if (data_ == nullptr) {
+    if (buf_.GetPointer() == nullptr) {
       std::string err = "Data is not allocated yet";
       RETURN_STATUS_UNEXPECTED(err);
     }
@@ -707,7 +667,7 @@ Status Tensor::GetBufferInfo(Tensor &t, py::buffer_info *out) {
 
 template <typename T>
 Status Tensor::GetItemAt(T *o, const std::vector<dsize_t> &index) const {
-  if (data_ == nullptr) {
+  if (buf_.GetPointer() == nullptr) {
     RETURN_STATUS_UNEXPECTED("Data is not allocated yet");
   }
   if (!type_.IsLooselyCompatible<T>()) {
@@ -732,7 +692,7 @@ Status Tensor::GetItemAt(T *o, const std::vector<dsize_t> &index) const {
 }
 
 Status Tensor::GetItemAt(std::string_view *o, const std::vector<dsize_t> &index) const {
-  RETURN_UNEXPECTED_IF_NULL(data_);
+  RETURN_UNEXPECTED_IF_NULL(buf_.GetPointer());
   RETURN_UNEXPECTED_IF_NULL(o);
   CHECK_FAIL_RETURN_UNEXPECTED(type_ == DataType::DE_STRING, "Tensor type is not a string");
 
@@ -745,32 +705,32 @@ Status Tensor::GetItemAt(std::string_view *o, const std::vector<dsize_t> &index)
 }
 // return data as numpy, should return status
 Status Tensor::GetDataAsNumpy(py::array *data) {
-  RETURN_UNEXPECTED_IF_NULL(data_);
+  RETURN_UNEXPECTED_IF_NULL(buf_.GetPointer());
   RETURN_UNEXPECTED_IF_NULL(data);
   if (type_ == DataType::DE_BOOL) {
-    *data = py::array_t<bool>(shape_.AsVector(), reinterpret_cast<bool *>(data_));
+    *data = py::array_t<bool>(shape_.AsVector(), reinterpret_cast<bool *>(buf_.GetPointer()));
   } else if (type_ == DataType::DE_INT8) {
-    *data = py::array_t<int8_t>(shape_.AsVector(), reinterpret_cast<int8_t *>(data_));
+    *data = py::array_t<int8_t>(shape_.AsVector(), reinterpret_cast<int8_t *>(buf_.GetPointer()));
   } else if (type_ == DataType::DE_INT16) {
-    *data = py::array_t<int16_t>(shape_.AsVector(), reinterpret_cast<int16_t *>(data_));
+    *data = py::array_t<int16_t>(shape_.AsVector(), reinterpret_cast<int16_t *>(buf_.GetPointer()));
   } else if (type_ == DataType::DE_INT32) {
-    *data = py::array_t<int32_t>(shape_.AsVector(), reinterpret_cast<int32_t *>(data_));
+    *data = py::array_t<int32_t>(shape_.AsVector(), reinterpret_cast<int32_t *>(buf_.GetPointer()));
   } else if (type_ == DataType::DE_INT64) {
-    *data = py::array_t<int64_t>(shape_.AsVector(), reinterpret_cast<int64_t *>(data_));
+    *data = py::array_t<int64_t>(shape_.AsVector(), reinterpret_cast<int64_t *>(buf_.GetPointer()));
   } else if (type_ == DataType::DE_UINT8) {
-    *data = py::array_t<uint8_t>(shape_.AsVector(), reinterpret_cast<uint8_t *>(data_));
+    *data = py::array_t<uint8_t>(shape_.AsVector(), reinterpret_cast<uint8_t *>(buf_.GetPointer()));
   } else if (type_ == DataType::DE_UINT16) {
-    *data = py::array_t<uint16_t>(shape_.AsVector(), reinterpret_cast<uint16_t *>(data_));
+    *data = py::array_t<uint16_t>(shape_.AsVector(), reinterpret_cast<uint16_t *>(buf_.GetPointer()));
   } else if (type_ == DataType::DE_UINT32) {
-    *data = py::array_t<uint32_t>(shape_.AsVector(), reinterpret_cast<uint32_t *>(data_));
+    *data = py::array_t<uint32_t>(shape_.AsVector(), reinterpret_cast<uint32_t *>(buf_.GetPointer()));
   } else if (type_ == DataType::DE_UINT64) {
-    *data = py::array_t<uint64_t>(shape_.AsVector(), reinterpret_cast<uint64_t *>(data_));
+    *data = py::array_t<uint64_t>(shape_.AsVector(), reinterpret_cast<uint64_t *>(buf_.GetPointer()));
   } else if (type_ == DataType::DE_FLOAT16) {
-    *data = py::array_t<float16>(shape_.AsVector(), reinterpret_cast<float16 *>(data_));
+    *data = py::array_t<float16>(shape_.AsVector(), reinterpret_cast<float16 *>(buf_.GetPointer()));
   } else if (type_ == DataType::DE_FLOAT32) {
-    *data = py::array_t<float>(shape_.AsVector(), reinterpret_cast<float *>(data_));
+    *data = py::array_t<float>(shape_.AsVector(), reinterpret_cast<float *>(buf_.GetPointer()));
   } else if (type_ == DataType::DE_FLOAT64) {
-    *data = py::array_t<double>(shape_.AsVector(), reinterpret_cast<double *>(data_));
+    *data = py::array_t<double>(shape_.AsVector(), reinterpret_cast<double *>(buf_.GetPointer()));
   } else if (type_ == DataType::DE_STRING) {
     GetDataAsNumpyStrings(data);
   } else {
@@ -787,23 +747,26 @@ Status Tensor::GetDataAsNumpyStrings(py::array *data) {
   // if all strings are empty, numpy stores a byte for each string |S1
   max = (max == 0 ? 1 : max);
   uint64_t total_size = shape_.NumOfElements() * max;
-  char *tmp_data = reinterpret_cast<char *>(data_allocator_->allocate(total_size));
-  if (tmp_data == nullptr) RETURN_STATUS_UNEXPECTED("Cannot create temp array.");
+  // Need some temporary memory (which will deallocate when goes out of scope).
+  MemGuard<char *> mem;
+  RETURN_IF_NOT_OK(mem.allocate(total_size));
+  auto tmp_data = mem.GetMutablePointer();
   int ret_code = memset_s(tmp_data, total_size, 0, total_size);
   CHECK_FAIL_RETURN_UNEXPECTED(ret_code == 0, "Failed to initialize temp memory");
 
   itr = begin<std::string_view>();
   uint64_t i = 0;
+  dataset::WritableSlice parent(tmp_data, total_size);
   for (; itr != end<std::string_view>(); itr++, i++) {
     if (!(*itr).empty()) {
-      ret_code = memcpy_s(tmp_data + i * max, total_size, (*itr).data(), (*itr).length());
-      CHECK_FAIL_RETURN_UNEXPECTED(ret_code == 0, "Failed to copy string data.");
+      dataset::ReadableSlice src((*itr).data(), (*itr).length());
+      dataset::WritableSlice dest(parent, i * max, src.GetSize());
+      RETURN_IF_NOT_OK(WritableSlice::Copy(&dest, src));
     }
   }
   auto strides = shape_.Strides();
   std::transform(strides.begin(), strides.end(), strides.begin(), [&max](const auto &s) { return s * max; });
   *data = py::array(py::dtype("S" + std::to_string(max)), shape_.AsVector(), strides, tmp_data);
-  data_allocator_->deallocate(reinterpret_cast<uchar *>(tmp_data));
   return Status::OK();
 }
 
@@ -811,7 +774,7 @@ void Tensor::Squeeze() { shape_ = shape_.Squeeze(); }
 
 template <typename T>
 Status Tensor::GetUnsignedIntAt(T *o, const std::vector<dsize_t> &index) const {
-  if (data_ == nullptr) {
+  if (buf_.GetPointer() == nullptr) {
     RETURN_STATUS_UNEXPECTED("Data is not allocated yet");
   }
   if (!type_.IsLooselyCompatible<T>()) {
@@ -852,7 +815,7 @@ Status Tensor::GetUnsignedIntAt(T *o, const std::vector<dsize_t> &index) const {
 
 template <typename T>
 Status Tensor::GetSignedIntAt(T *o, const std::vector<dsize_t> &index) const {
-  if (data_ == nullptr) {
+  if (buf_.GetPointer() == nullptr) {
     RETURN_STATUS_UNEXPECTED("Data is not allocated yet");
   }
   if (!type_.IsLooselyCompatible<T>()) {
@@ -893,7 +856,7 @@ Status Tensor::GetSignedIntAt(T *o, const std::vector<dsize_t> &index) const {
 
 template <typename T>
 Status Tensor::GetFloatAt(T *o, const std::vector<dsize_t> &index) const {
-  if (data_ == nullptr) {
+  if (buf_.GetPointer() == nullptr) {
     RETURN_STATUS_UNEXPECTED("Data is not allocated yet");
   }
   if (!type_.IsLooselyCompatible<T>()) {
@@ -927,12 +890,12 @@ Status Tensor::GetFloatAt(T *o, const std::vector<dsize_t> &index) const {
 }
 Status Tensor::GetStringAt(dsize_t index, uchar **string_start, offset_t *length) const {
   CHECK_FAIL_RETURN_UNEXPECTED(type_ == DataType::DE_STRING, "Type is not string");
-  RETURN_UNEXPECTED_IF_NULL(data_);
+  RETURN_UNEXPECTED_IF_NULL(buf_.GetPointer());
   RETURN_UNEXPECTED_IF_NULL(string_start);
   RETURN_UNEXPECTED_IF_NULL(length);
-  auto *offset_ptr = reinterpret_cast<offset_t *>(data_);  // offsets starts here
+  auto *offset_ptr = reinterpret_cast<offset_t *>(buf_.GetPointer());  // offsets starts here
   offset_t start = offset_ptr[index];
-  *string_start = data_ + start;
+  *string_start = buf_.GetPointer() + start;
   *length = offset_ptr[index + 1] - start - 1;  // -1 to skip the \0 from the string length
   return Status::OK();
 }
@@ -968,7 +931,7 @@ Status Tensor::SliceNumeric(std::shared_ptr<Tensor> *out, const std::vector<dsiz
   dsize_t dim_length = shape_[0];
   dsize_t type_size = type_.SizeInBytes();
   dsize_t src_start = HandleNeg(indices[0], dim_length);
-  uchar *dst_addr = (*out)->data_;
+  uchar *dst_addr = (*out)->buf_.GetPointer();
   dsize_t count = 1;
 
   for (dsize_t i = 0; i < indices.size(); i++) {
@@ -983,7 +946,7 @@ Status Tensor::SliceNumeric(std::shared_ptr<Tensor> *out, const std::vector<dsiz
         continue;
       }
     }
-    int return_code = memcpy_s(dst_addr + out_index * type_size, (*out)->SizeInBytes(), data_ + src_start * type_size,
+    int return_code = memcpy_s(dst_addr + out_index * type_size, (*out)->SizeInBytes(), buf_.GetPointer() + src_start * type_size,
                                count * type_size);
     CHECK_FAIL_RETURN_UNEXPECTED(return_code == 0, "memcpy_s failed in SliceNumeric");
     out_index += count;
