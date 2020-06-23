@@ -9,6 +9,7 @@ set(TEST_SRC
         ${TEST_DIR}/common/test_lite_main.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/convolution_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/uint8/convolution_uint8_tests.cc
+        ${TEST_DIR}../../../../mindspore/ccsrc/tools/lite/common/utils.cc
 )
 if (PLATFORM_ARM64 OR PLATFORM_ARM32)
     if (ENABLE_FP16)
