@@ -30,14 +30,28 @@ def create_bert_dataset(epoch_size=1, device_num=1, rank=0, do_shuffle="true", e
     repeat_count = epoch_size
     files = os.listdir(data_dir)
     data_files = []
+    dataset_format = ""
     for file_name in files:
-        if "tfrecord" in file_name:
+        if "tfrecord" in file_name:  # use TFRecord
             data_files.append(os.path.join(data_dir, file_name))
-    ds = de.TFRecordDataset(data_files, schema_dir if schema_dir != "" else None,
+            dataset_format = "tfrecord"
+        elif file_name.endswith("mindrecord"):  # use MindRecord
+            data_files.append(os.path.join(data_dir, file_name))
+            dataset_format = "mindrecord"
+    if dataset_format == "mindrecord":
+        ds = de.MindDataset(data_files,
                             columns_list=["input_ids", "input_mask", "segment_ids", "next_sentence_labels",
                                           "masked_lm_positions", "masked_lm_ids", "masked_lm_weights"],
-                            shuffle=(do_shuffle == "true"), num_shards=device_num, shard_id=rank,
-                            shard_equal_rows=True)
+                            shuffle=(do_shuffle == "true"), num_shards=device_num, shard_id=rank)
+    elif dataset_format == "tfrecord":
+        ds = de.TFRecordDataset(data_files, schema_dir if schema_dir != "" else None,
+                                columns_list=["input_ids", "input_mask", "segment_ids", "next_sentence_labels",
+                                              "masked_lm_positions", "masked_lm_ids", "masked_lm_weights"],
+                                shuffle=(do_shuffle == "true"), num_shards=device_num, shard_id=rank,
+                                shard_equal_rows=True)
+    else:
+        print("there is no valid dataset files to used. you should prepare mindrecord/tfrecord input files first.")
+        return ""
     ori_dataset_size = ds.get_dataset_size()
     print('origin dataset size: ', ori_dataset_size)
     new_size = ori_dataset_size
