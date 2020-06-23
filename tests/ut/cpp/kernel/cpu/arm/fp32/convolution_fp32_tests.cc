@@ -18,6 +18,7 @@
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 #include "tools/lite/common/utils.h"
+#include "tools/lite/common/file_utils.h"
 #include "kernel/cpu/arm/fp32/convolution.h"
 #include "kernel/cpu/arm/optimized/optimized_op.h"
 #include "kernel/cpu/arm/common/pack.h"
@@ -26,7 +27,7 @@
 namespace mindspore {
 class TestConvolutionFp32 : public UT::Common {
  public:
-  TestConvolutionFp32() {};
+  TestConvolutionFp32(){};
 };
 
 void InitConvParam(mindspore::kernel::ConvParameter *conv_param) {
@@ -58,39 +59,38 @@ TEST_F(TestConvolutionFp32, ConvFp32) {
   auto conv_param = new mindspore::kernel::ConvParameter();
   InitConvParam(conv_param);
 
-  size_t weight_data_size =
-    conv_param->kernel_h_ * conv_param->kernel_w_ * conv_param->input_channel_ * conv_param->output_channel_;
-  auto weight_data = new float[weight_data_size];
+  size_t weight_size;
+  std::string weight_path = "../../../../../../../tests/ut/cpp/kernel/cpu/arm/test_data/convfp32_weight_28_28_3_32.bin";
+  auto weight_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
   auto packed_weight = new mindspore::kernel::Packed;
   PackWeight(weight_data, conv_param, packed_weight);
 
   // runtime part
   MS_LOG(INFO) << "Calculating runtime cost...";
-  uint64_t time_min = 1000000;
-  uint64_t time_max = 0;
   uint64_t time_avg = 0;
   auto time_start = mindspore::lite::GetTimeUs();
 
-  size_t input_data_size =
-    conv_param->input_batch_ * conv_param->input_channel_ * conv_param->input_h_ * conv_param->input_w_;
   size_t output_data_size =
     conv_param->output_batch_ * conv_param->output_channel_ * conv_param->output_h_ * conv_param->output_w_;
-  auto input_data = new float[input_data_size];
-  auto bias_data = new float[conv_param->output_channel_];
+
+  size_t input_size;
+  std::string input_path = "../../../../../../../tests/ut/cpp/kernel/cpu/arm/test_data/convfp32_input_1_28_28_3.bin";
+  auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
+  auto bias_data = reinterpret_cast<float *>(malloc(conv_param->output_channel_ * sizeof(float)));
+  memset(bias_data, 1, conv_param->output_channel_ * sizeof(float));
   auto output_data = new float[output_data_size];
 
   Conv(input_data, packed_weight, bias_data, output_data, conv_param);
 
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;
-  time_min = std::min(time_min, cost);
-  time_max = std::max(time_max, cost);
   time_avg += cost;
 
   printf("single thread running time : %f ms\n", time_avg / 1000.0f);
 
-  delete[] input_data;
-  delete[] bias_data;
+  delete input_data;
+  delete weight_data;
+  free(bias_data);
   delete[] output_data;
   delete packed_weight;
   delete conv_param;
