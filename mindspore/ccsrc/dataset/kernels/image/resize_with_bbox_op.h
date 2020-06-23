@@ -30,9 +30,7 @@ namespace mindspore {
 namespace dataset {
 class ResizeWithBBoxOp : public ResizeOp {
  public:
-
-  // Resize the input image to the given size and adjust the annotations accordingly
-
+  //  Constructor for ResizeWithBBoxOp, with default value and passing to base class constructor
   explicit ResizeWithBBoxOp(int32_t size_1, int32_t size_2 = kDefWidth, InterpolationMode mInterpolation = kDefInterpolation)
     : ResizeOp(size_1, size_2, mInterpolation )  {}
 
@@ -40,8 +38,7 @@ class ResizeWithBBoxOp : public ResizeOp {
 
   void Print(std::ostream &out) const override { out << "ResizeWithBBoxOp: " << size1_ << " " << size2_; }
 
-  Status Compute(const std::vector<std::shared_ptr<Tensor>> &input, std::vector<std::shared_ptr<Tensor>> *output) override;
-
+  Status Compute(const TensorRow &input, TensorRow *output) override;
 };
 }  // namespace dataset
 }  // namespace mindspore
