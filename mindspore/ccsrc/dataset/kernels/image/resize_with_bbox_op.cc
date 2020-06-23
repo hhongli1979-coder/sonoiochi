@@ -36,7 +36,6 @@ namespace dataset {
 Status ResizeWithBBoxOp::Compute(const TensorRow &input, TensorRow *output) {
   IO_CHECK_VECTOR(input, output);
   BOUNDING_BOX_CHECK(input);
-  CHECK_FAIL_RETURN_UNEXPECTED(input[0]->shape().Size() >= 2, "The shape of input is abnormal");
 
   int32_t input_h=input[0]->shape()[0];
   int32_t input_w=input[0]->shape()[1];

@@ -32,8 +32,7 @@ Status RandomResizeWithBBoxOp::Compute(const TensorRow &input, TensorRow *output
   IO_CHECK_VECTOR(input, output);
   BOUNDING_BOX_CHECK(input);
   interpolation_ = static_cast<InterpolationMode>(distribution_(random_generator_));
-
-  RETURN_IF_NOT_OK(return ResizeWithBBoxOp::Compute(input, output));
+  RETURN_IF_NOT_OK( ResizeWithBBoxOp::Compute(input, output));
   return Status::OK();
 }
 }  // namespace dataset

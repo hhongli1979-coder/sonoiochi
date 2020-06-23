@@ -71,13 +71,7 @@
 #include "dataset/kernels/image/resize_bilinear_op.h"
 #include "dataset/kernels/image/resize_op.h"
 #include "dataset/kernels/image/uniform_aug_op.h"
-<<<<<<< HEAD
-<<<<<<< HEAD
 #include "dataset/kernels/no_op.h"
-=======
-=======
-#include "dataset/kernels/no_op.h"
->>>>>>> 58129003b76bb998f161c2d2673bc161caa9e759
 #include "dataset/kernels/image/resize_with_bbox_op.h"
 #include "dataset/kernels/data/type_cast_op.h"
 #include "dataset/engine/datasetops/source/cifar_op.h"
@@ -100,7 +94,6 @@
 #include "dataset/engine/datasetops/source/voc_op.h"
 #include "dataset/engine/gnn/graph.h"
 #include "dataset/kernels/data/to_float16_op.h"
->>>>>>> changing 2019 to 2020 in huawei lisence
 #include "dataset/text/kernels/jieba_tokenizer_op.h"
 #include "dataset/text/kernels/lookup_op.h"
 #include "dataset/text/kernels/ngram_op.h"
@@ -393,20 +386,10 @@ void bindTensorOps1(py::module *m) {
     .def(py::init<std::vector<std::shared_ptr<TensorOp>>, int32_t>(), py::arg("operations"),
          py::arg("NumOps") = UniformAugOp::kDefNumOps);
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-
->>>>>>> 58129003b76bb998f161c2d2673bc161caa9e759
   (void)py::class_<BoundingBoxAugmentOp, TensorOp, std::shared_ptr<BoundingBoxAugmentOp>>(
     *m, "BoundingBoxAugmentOp", "Tensor operation to apply a transformation on a random choice of bounding boxes.")
     .def(py::init<std::shared_ptr<TensorOp>, float>(), py::arg("transform"),
          py::arg("ratio") = BoundingBoxAugmentOp::kDefRatio);
-<<<<<<< HEAD
-=======
->>>>>>> changing 2019 to 2020 in huawei lisence
-=======
->>>>>>> 58129003b76bb998f161c2d2673bc161caa9e759
 
   (void)py::class_<ResizeBilinearOp, TensorOp, std::shared_ptr<ResizeBilinearOp>>(
     *m, "ResizeBilinearOp",
