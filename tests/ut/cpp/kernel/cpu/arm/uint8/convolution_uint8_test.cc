@@ -29,17 +29,17 @@ class TestConvolutionUint8 : public UT::Common {
 };
 
 TEST_F(TestConvolutionUint8, Conv) {
-auto *input_data = new uint8_t[64];
-auto *packed_weight = new mindspore::kernel::Packed;
-auto *bias_data = new uint8_t[64];
-auto *output_data = new uint8_t[64];
-auto *conv_param = new mindspore::kernel::ConvParameter();
-//Conv(input_data, packed_weight, bias_data, output_data, conv_param);
-delete input_data;
-delete packed_weight;
-delete bias_data;
-delete output_data;
-delete conv_param;
-MS_LOG(INFO) << "TestConvolutionFp16 passed";
+  auto input_data = new uint8_t[64];
+  auto packed_weight = new mindspore::kernel::Packed;
+  auto bias_data = new uint8_t[64];
+  auto output_data = new uint8_t[64];
+  auto conv_param = new mindspore::kernel::ConvParameter();
+  // Conv(input_data, packed_weight, bias_data, output_data, conv_param);
+  delete[] input_data;
+  delete packed_weight;
+  delete[] bias_data;
+  delete[] output_data;
+  delete conv_param;
+  MS_LOG(INFO) << "TestConvolutionUint8 Conv passed";
 }
 }  // namespace mindspore

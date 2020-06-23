@@ -28,18 +28,57 @@ class TestConvolutionFp32 : public UT::Common {
   TestConvolutionFp32() {}
 };
 
-TEST_F(TestConvolutionFp32, test) {
-  auto *input_data = new float[64];
-  auto *packed_weight = new mindspore::kernel::Packed;
-  auto *bias_data = new float[64];
-  auto *output_data = new float[64];
-  auto *conv_param = new mindspore::kernel::ConvParameter();
+void InitConvParam(mindspore::kernel::ConvParameter *conv_param) {
+  conv_param->input_batch_ = 1;
+  conv_param->input_h_ = 28;
+  conv_param->input_w_ = 28;
+  conv_param->input_channel_ = 3;
+
+  conv_param->output_batch_ = 1;
+  conv_param->output_h_ = 28;
+  conv_param->output_w_ = 28;
+  conv_param->output_channel_ = 32;
+
+  conv_param->kernel_h_ = 3;
+  conv_param->kernel_w_ = 3;
+
+  conv_param->stride_h_ = 1;
+  conv_param->stride_w_ = 1;
+
+  conv_param->dilation_h_ = 1;
+  conv_param->dilation_w_ = 1;
+
+  conv_param->pad_h_ = 1;
+  conv_param->pad_w_ = 1;
+}
+
+TEST_F(TestConvolutionFp32, Conv) {
+  // prepare stage
+  auto conv_param = new mindspore::kernel::ConvParameter();
+  InitConvParam(conv_param);
+
+  size_t weight_data_size =
+    conv_param->kernel_h_ * conv_param->kernel_w_ * conv_param->input_channel_ * conv_param->output_channel_;
+  auto weight_data = new float[weight_data_size];
+  auto packed_weight = new mindspore::kernel::Packed;
+  PackWeight(weight_data, conv_param, packed_weight);
+
+  // runtime part
+  size_t input_data_size =
+    conv_param->input_batch_ * conv_param->input_channel_ * conv_param->input_h_ * conv_param->input_w_;
+  size_t output_data_size =
+    conv_param->output_batch_ * conv_param->output_channel_ * conv_param->output_h_ * conv_param->output_w_;
+  auto input_data = new float[input_data_size];
+  auto bias_data = new float[conv_param->output_channel_];
+  auto output_data = new float[output_data_size];
+
   Conv(input_data, packed_weight, bias_data, output_data, conv_param);
+
   delete[] input_data;
-  delete packed_weight;
   delete[] bias_data;
   delete[] output_data;
+  delete packed_weight;
   delete conv_param;
-  MS_LOG(INFO) << "TestConvolutionFp16 passed";
+  MS_LOG(INFO) << "TestConvolutionFp32 passed";
 }
 }  // namespace mindspore

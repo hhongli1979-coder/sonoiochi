@@ -28,12 +28,12 @@ class TestConvolutionFp16 : public UT::Common {
   TestConvolutionFp16() {}
 };
 
-TEST_F(TestConvolutionFp16, test) {
-  auto *input_data = new float16_t[64];
-  auto *packed_weight = new mindspore::kernel::Packed;
-  auto *bias_data = new float16_t[64];
-  auto *output_data = new float16_t[64];
-  auto *conv_param = new mindspore::kernel::ConvParameter;
+TEST_F(TestConvolutionFp16, Conv) {
+  auto input_data = new float16_t[64];
+  auto packed_weight = new mindspore::kernel::Packed;
+  auto bias_data = new float16_t[64];
+  auto output_data = new float16_t[64];
+  auto conv_param = new mindspore::kernel::ConvParameter;
   Conv(input_data, packed_weight, bias_data, output_data, conv_param);
   delete[] input_data;
   delete packed_weight;

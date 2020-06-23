@@ -23,24 +23,23 @@
 #include "kernel/cpu/arm/common/convolution_common.h"
 
 namespace mindspore {
-class TestConvolutionUint8 : public UT::Common {
+class TestConcatUint8 : public UT::Common {
  public:
-  TestConvolutionUint8() {}
+  TestConcatUint8() {}
 };
 
-TEST_F(TestConvolutionUint8, Concat) {
-uint8_t **inputs = ;
-uint8_t *output_ptr = new float[64];
-int input_num = 2;
-int **input_shapes = ;
-int axis = 1
-int *out_shape = new int[4];
-Concat(inputs, output_ptr, int input_num, input_shapes, axis, out_shape);
+TEST_F(TestConcatUint8, Concat) {
+  uint8_t **inputs = ;
+  uint8_t *output_ptr = new uint8_t[64];
+  int input_num = 2;
+  int **input_shapes = ;
+  int axis = 1 int *out_shape = new int[4];
+  Concat(inputs, output_ptr, int input_num, input_shapes, axis, out_shape);
 
-delete output_ptr;
-delete out_shape;
-delete input_shapes;
-delete inputs;
-MS_LOG(INFO) << "TestConvolutionFp16 Conv3x3 passed";
+  delete output_ptr;
+  delete out_shape;
+  delete input_shapes;
+  delete inputs;
+  MS_LOG(INFO) << "TestConcatUint8 passed";
 }
 }  // namespace mindspore
