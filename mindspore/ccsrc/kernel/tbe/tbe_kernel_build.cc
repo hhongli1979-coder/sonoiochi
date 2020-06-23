@@ -64,6 +64,7 @@ constexpr auto kVTypeStr = "str";
 constexpr auto kVTypeBool = "bool";
 constexpr auto kVTypeFloat = "float";
 constexpr auto kVTypeListInt = "listInt";
+constexpr auto kVTypeListInt64 = "listInt64";
 constexpr auto kVTypeInt32 = "Int32";
 constexpr auto kVTypeListFloat = "listFloat";
 constexpr auto kVTypeListListInt = "listListInt";
@@ -418,6 +419,9 @@ void TbeKernelJsonCreator::ParseAttrValue(const std::string &type, const mindspo
     (*attr_obj)[kJValue] = attr_value;
   } else if (type == kVTypeFloat) {
     auto attr_value = GetValue<float>(value);
+    (*attr_obj)[kJValue] = attr_value;
+  } else if (type == kVTypeListInt64) {
+    auto attr_value = GetValue<std::vector<int64_t>>(value);
     (*attr_obj)[kJValue] = attr_value;
   } else if (type == kVTypeListInt) {
     std::vector<int> attr_value;

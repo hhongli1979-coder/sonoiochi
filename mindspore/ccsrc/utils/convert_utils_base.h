@@ -102,6 +102,17 @@ inline void IntMulWithOverflowCheck(int a, int b, int *c) {
   *c = out;
 }
 
+inline void SizetMulWithOverflowCheck(size_t a, size_t b, size_t *c) {
+  size_t out = a * b;
+  if (a != 0) {
+    bool ok = ((out / a) != b);
+    if (ok) {
+      MS_LOG(EXCEPTION) << "Mul: a(" << a << ") * b(" << b << ") result is overflow";
+    }
+  }
+  *c = out;
+}
+
 inline uint8_t *AddressOffset(void *address, size_t offset) {
   MS_EXCEPTION_IF_NULL(address);
   return static_cast<uint8_t *>(address) + offset;
