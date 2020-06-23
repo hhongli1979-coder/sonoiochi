@@ -21,11 +21,13 @@
 #include "dataset/engine/datasetops/source/image_folder_op.h"
 #include "dataset/engine/datasetops/source/album_op.h"
 #include "dataset/engine/datasetops/source/mnist_op.h"
+#include "dataset/engine/datasetops/source/cifar_op.h"
 #include "dataset/engine/datasetops/batch_op.h"
 #include "dataset/engine/datasetops/repeat_op.h"
 #include "dataset/engine/datasetops/map_op.h"
 #include "dataset/engine/datasetops/source/sampler/sampler.h"
 #include "dataset/engine/datasetops/source/sampler/random_sampler.h"
+#include "dataset/engine/datasetops/source/sampler/sequential_sampler.h"
 
 #include "dataset/core/config_manager.h"
 
@@ -155,11 +157,22 @@ std::shared_ptr<Dataset> Dataset::Map(std::vector<std::shared_ptr<TensorOp>> ope
   return ds;
 }
 
-std::shared_ptr<Sampler> CreateDefaultSampler() {
-    int32_t num_samples = 0;  // 0 means to sample all ids.
+// Function to create a Cifar10Dataset.
+std::shared_ptr<Dataset> Dataset::Cifar10(const std::string &dataset_dir, int32_t num_samples, int32_t num_workers,
+                                          bool shuffle, std::shared_ptr<Sampler> sampler) {
+  auto ds = std::make_shared<Cifar10Dataset>(dataset_dir, num_samples, num_workers, shuffle, sampler);
+
+  // Call derived class validation method.
+  return ds->ValidateParams() ? ds : nullptr;
+}
+
+std::shared_ptr<Sampler> CreateDefaultSampler(int32_t num_samples=0, bool shuffle_dataset=true) {
     bool replacement = false;
     bool reshuffle_at_epoch = true;
-    return std::make_shared<RandomSampler>(num_samples, replacement, reshuffle_at_epoch);
+    if (shuffle_dataset) //shuffling the dataset is equivalent to using RandomSampler
+      return std::make_shared<RandomSampler>(num_samples, replacement, reshuffle_at_epoch);
+    else
+      return std::make_shared<SequentialSampler>(0, num_samples);
 }
 
 /* ####################################### Derived Dataset classes ################################# */
@@ -324,6 +337,44 @@ bool MapDataset::ValidateParams() {
   }
 
   return true;
+}
+Cifar10Dataset::Cifar10Dataset(const std::string &dataset_dir, int32_t num_samples, int32_t num_workers,
+                               bool shuffle, std::shared_ptr<Sampler> sampler)
+  : dataset_dir_(dataset_dir), num_samples_(num_samples), num_workers_(num_workers), shuffle_(shuffle),
+      sampler_(sampler) {}
+
+bool Cifar10Dataset::ValidateParams() {
+  if (dataset_dir_.empty()) {
+    MS_LOG(ERROR) << "No dataset path is specified.";
+    return false;
+  }
+  if (num_workers_ <= 0) {
+    MS_LOG(ERROR) << "Number of workers must be greater than 0";
+    return false;
+  }
+  if (num_samples_ < 0) {
+    MS_LOG(ERROR) << "Number of samples cannot be negative";
+    return false;
+  }
+  return true;
+}
+
+std::shared_ptr<DatasetOp> Cifar10Dataset::Build() {
+
+  // If user does not specify Sampler, create a default sampler based on the shuffle variable.
+  if (sampler_ == nullptr) {
+    sampler_ = CreateDefaultSampler(num_samples_, shuffle_);
+  }
+
+  // Do internal Schema generation.
+  auto schema = std::make_unique<DataSchema>();
+  RETURN_NULL_IF_ERROR(schema->AddColumn(ColDescriptor("image", DataType(DataType::DE_UINT8), TensorImpl::kCv, 1)));
+  TensorShape scalar = TensorShape::CreateScalar();
+  RETURN_NULL_IF_ERROR(schema->AddColumn(ColDescriptor("label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 0,
+                                                       &scalar)));
+
+  return std::make_shared<CifarOp>(CifarOp::CifarType::kCifar10, num_workers_, rows_per_buffer_, dataset_dir_,
+                                   connector_que_size_, std::move(schema), std::move(sampler_));
 }
 
 }  // namespace dataset

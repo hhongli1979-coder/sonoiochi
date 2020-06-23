@@ -144,6 +144,19 @@ public:
   std::shared_ptr<Dataset> Map(std::vector<std::shared_ptr<TensorOp>> operations,
                                std::vector<std::string> input_columns = {},
                                std::vector<std::string> output_columns = {});
+
+  ///\brief Function to create a Cifar10 Dataset.
+  ///\notes The generated dataset has two columns ['image', 'label'].
+  ///\param[in] dataset_dir Path to the root directory that contains the dataset.
+  ///\param[in] num_samples The number of images to be included in the dataset.
+  ///\param[in] num_workers Number of parallel workers to read the data
+  ///\param[in] shuffle Whether to perform shuffle on the dataset.
+  ///\param[in] sampler Object used to choose samples from the dataset. If sampler is `nullptr`,
+  /// A `RandomSampler` or a 'SequentialSample' will be used based on the shuffle parameter.
+  ///\return Shared pointer to the current Dataset.
+  static std::shared_ptr<Dataset> Cifar10(const std::string &dataset_dir, int32_t num_samples, int32_t num_workers,
+                                          bool shuffle, std::shared_ptr<Sampler> sampler);
+
  protected:
   std::vector<std::shared_ptr<Dataset>> children;
   std::shared_ptr<Dataset> parent;
@@ -258,6 +271,25 @@ class MapDataset : public Dataset {
   std::vector<std::shared_ptr<TensorOp>> operations_;
   std::vector<std::string> input_columns_;
   std::vector<std::string> output_columns_;
+};
+
+class Cifar10Dataset : public Dataset {
+ public:
+  Cifar10Dataset(const std::string &dataset_dir, int32_t num_samples, int32_t num_workers, bool shuffle,
+                 std::shared_ptr<Sampler> sampler);
+
+  ~Cifar10Dataset() = default;
+
+  std::shared_ptr<DatasetOp> Build() override;
+
+  bool ValidateParams() override;
+
+ private:
+  std::string dataset_dir_;
+  int32_t num_samples_;
+  int32_t num_workers_;
+  bool shuffle_;
+  std::shared_ptr<Sampler> sampler_;
 };
 
 }  // namespace dataset
