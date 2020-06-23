@@ -54,6 +54,27 @@ void InitConvParam(mindspore::kernel::ConvParameter *conv_param) {
   conv_param->pad_w_ = 1;
 }
 
+void CompareOutput(float *output_data) {
+  size_t output_size;
+  std::string output_path = "../../../../../../../tests/ut/cpp/kernel/cpu/arm/test_data/convfp32_out_1_28_28_32.bin";
+  auto ground_truth = reinterpret_cast<float *>(mindspore::lite::ReadFile(output_path.c_str(), &output_size));
+  size_t output_num = output_size / sizeof(float);
+  printf("output num : %zu\n", output_num);
+
+  float error = 0;
+  for (size_t i = 0; i < output_num; i++) {
+    float abs = fabs(output_data[i] - ground_truth[i]);
+    if (abs > 0.00001) {
+      error += abs;
+    }
+  }
+  if (error < 0.0001) {
+    printf("output is equal to ground truth !");
+  } else {
+    printf("has accuracy error!");
+  }
+}
+
 TEST_F(TestConvolutionFp32, ConvFp32) {
   // prepare stage
   auto conv_param = new mindspore::kernel::ConvParameter();
@@ -66,7 +87,7 @@ TEST_F(TestConvolutionFp32, ConvFp32) {
   PackWeight(weight_data, conv_param, packed_weight);
 
   // runtime part
-  MS_LOG(INFO) << "Calculating runtime cost...";
+  printf("Calculating runtime cost...");
   uint64_t time_avg = 0;
   auto time_start = mindspore::lite::GetTimeUs();
 
@@ -85,8 +106,9 @@ TEST_F(TestConvolutionFp32, ConvFp32) {
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;
   time_avg += cost;
-
   printf("single thread running time : %f ms\n", time_avg / 1000.0f);
+
+  CompareOutput(output_data);
 
   delete input_data;
   delete weight_data;
