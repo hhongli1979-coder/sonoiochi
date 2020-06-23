@@ -68,10 +68,12 @@ void CompareOutput(float *output_data) {
       error += abs;
     }
   }
+  error /= output_num;
   if (error < 0.0001) {
-    printf("output is equal to ground truth !");
+    printf("output is equal to ground truth !\n");
   } else {
-    printf("has accuracy error!");
+    printf("has accuracy error!\n");
+    printf("%f\n", error);
   }
 }
 
@@ -87,7 +89,7 @@ TEST_F(TestConvolutionFp32, ConvFp32) {
   PackWeight(weight_data, conv_param, packed_weight);
 
   // runtime part
-  printf("Calculating runtime cost...");
+  printf("Calculating runtime cost...\n");
   uint64_t time_avg = 0;
   auto time_start = mindspore::lite::GetTimeUs();
 
