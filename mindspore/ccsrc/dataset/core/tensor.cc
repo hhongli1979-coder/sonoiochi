@@ -380,7 +380,8 @@ Tensor::~Tensor() = default;
 
 bool Tensor::operator==(const Tensor &rhs) const {
   // 1. different shape 2. different type 3. one buf_.GetPointer() is nullptr and the other is not
-  if (shape_ != rhs.shape() || type_ != rhs.type_ || (buf_.GetPointer()== nullptr && rhs.buf_.GetPointer() != nullptr) ||
+  if (shape_ != rhs.shape() || type_ != rhs.type_ ||
+      (buf_.GetPointer() == nullptr && rhs.buf_.GetPointer() != nullptr) ||
       (buf_.GetPointer() != nullptr && rhs.buf_.GetPointer() == nullptr)) {
     return false;
   }
@@ -946,8 +947,8 @@ Status Tensor::SliceNumeric(std::shared_ptr<Tensor> *out, const std::vector<dsiz
         continue;
       }
     }
-    int return_code = memcpy_s(dst_addr + out_index * type_size, (*out)->SizeInBytes(), buf_.GetPointer() + src_start * type_size,
-                               count * type_size);
+    int return_code = memcpy_s(dst_addr + out_index * type_size, (*out)->SizeInBytes(),
+                               buf_.GetPointer() + src_start * type_size, count * type_size);
     CHECK_FAIL_RETURN_UNEXPECTED(return_code == 0, "memcpy_s failed in SliceNumeric");
     out_index += count;
     if (i < indices.size() - 1) {
