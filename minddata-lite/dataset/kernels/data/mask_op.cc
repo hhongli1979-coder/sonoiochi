@@ -1,0 +1,1 @@
+../../../../mindspore/ccsrc/dataset/kernels/data/mask_op.cc

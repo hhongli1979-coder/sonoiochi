@@ -1,6 +1,6 @@
 file(GLOB_RECURSE _CURRENT_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "*.cc")
 set_property(SOURCE ${_CURRENT_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_MD)
-add_library(kernels-image OBJECT
+set(DATASET_KERNEL_IMAGE_SRC_FILES
     center_crop_op.cc
     cut_out_op.cc
     decode_op.cc
@@ -15,7 +15,6 @@ add_library(kernels-image OBJECT
     random_crop_op.cc
     random_crop_with_bbox_op.cc
     random_horizontal_flip_op.cc
-    random_horizontal_flip_bbox_op.cc
     bounding_box_augment_op.cc
     random_resize_op.cc
     random_rotation_op.cc
@@ -26,3 +25,11 @@ add_library(kernels-image OBJECT
     resize_op.cc
     uniform_aug_op.cc
     )
+
+if (NOT ENABLE_ANDROID)
+    set(DATASET_KERNEL_IMAGE_SRC_FILES
+        ${DATASET_KERNEL_IMAGE_SRC_FILES}
+        random_horizontal_flip_bbox_op.cc)
+endif()
+
+add_library(kernels-image OBJECT ${DATASET_KERNEL_IMAGE_SRC_FILES})
