@@ -42,7 +42,7 @@ class ConvolutionFP16CPUKernel : public LiteKernelMod {
   std::vector<size_t> output_shape_;
   ConvParameter *conv_param_{};
   // todo
-  float16 *weight_data;
+  float16_t *weight_data;
   Packed *packed_weight_;
 };
 }

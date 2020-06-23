@@ -121,6 +121,7 @@ if (PLATFORM_ARM64 OR PLATFORM_ARM32)
         set(MINNIE_SRC
                 ${MINNIE_SRC}
                 ${SRC_DIR}/kernel/cpu/arm/fp16/convolution_fp16.cc
+                ${SRC_DIR}/kernel/cpu/arm/fp16/convolution_3x3_fp16.cc
                 )
     endif ()
     # assembly
