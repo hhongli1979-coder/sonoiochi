@@ -28,7 +28,9 @@ def topi_nn_hsigmoid(x):
     Returns:
 
     """
-    return tvm.compute(x.shape, lambda *i: tvm.max(tvm.min((x(*i) * 2 + 5) / 10, tvm.const(1, x.dtype)), tvm.const(0, x.dtype)))
+    return tvm.compute(x.shape, lambda *i: tvm.max(tvm.min((x(*i) * 2 + 5) / 10, 
+                                                           tvm.const(1, x.dtype)), 
+                                                              tvm.const(0, x.dtype)))
 
 
 def HSigmoid(x):
