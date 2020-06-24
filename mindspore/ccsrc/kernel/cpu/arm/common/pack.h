@@ -39,6 +39,8 @@ void Im2ColPack(float16_t *input_data, ConvParameter *conv_param, Packed *packed
 
 void PackWeight(float16_t *weight_data, ConvParameter *conv_param, Packed *packed_weight);
 #endif
+void Im2ColPackUnit(float *input_data, ConvParameter *conv_param, float *packed_input, int real_cal_num,
+                    int block_index);
 
 void Im2ColPack(float *input_data, ConvParameter *conv_param, Packed *packed_input);
 
@@ -48,9 +50,9 @@ void PackWeight(float *weight_data, ConvParameter *conv_param, Packed *packed_we
 
 void PackWeight(uint8_t *weight_data, ConvParameter *conv_param, Packed *packed_weight);
 
-void PackWeightToC8(uint8_t *origin_weight_data, int16_t *packed_weight_data, ConvParameter *conv_param);
+void PackWeightToC8(const uint8_t *origin_weight_data, int16_t *packed_weight_data, ConvParameter *conv_param);
 
-void PackWeightToC4(float *origin_weight_data, float *packed_weight_data, ConvParameter *conv_param);
+void PackWeightToC4(const float *origin_weight_data, float *packed_weight_data, ConvParameter *conv_param);
 
 inline void Unpack(float *src_ptr, float *dst_ptr, int channel, int h, int w) {
   int cur = 0;
