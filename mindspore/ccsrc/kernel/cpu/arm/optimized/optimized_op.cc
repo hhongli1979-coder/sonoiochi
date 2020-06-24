@@ -18,16 +18,11 @@
 #include "kernel/cpu/arm/optimized/winograd_transform.h"
 
 namespace mindspore::kernel {
-#ifdef ENABLE_ARM64
+#ifdef __aarch64__
 extern "C" {
-void IndirectGemm8x8(float *gemm_input, float *gemm_weight, float *gemm_output, const float *bias_data, int conv_depth,
-                     int output_offset);
+    void IndirectGemmFp32_8x8(float *output, float *input, float *weight, const float *bias, size_t step, size_t ic4, size_t oc8, size_t offset);
 }
-#else
-void IndirectGemm8x8(float *gemm_input, float *gemm_weight, float *gemm_output, const float *bias_data, int conv_depth,
-                     int output_offset) {}
 #endif
-
 // fp32 conv common
 void Conv(float *input_data, Packed *packed_weight, const float *bias_data, float *output_data,
           ConvParameter *conv_param) {
@@ -50,29 +45,21 @@ void Conv(float *input_data, Packed *packed_weight, const float *bias_data, floa
   int channel_block = UP_DIV(in_channel, 4);
   int kernel_plane = kernel_h * kernel_w;
   int unit_size = kernel_plane * channel_block * 4;
-  // we take 8 conv blocks, to compute 8 channels of 8 outputs per loop
-  int oc_batches = UP_DIV(out_channel, 8);
   int batches = UP_DIV(out_h * out_w, 8);
-  int total_loops = oc_batches * batches;
   // we accumulate 4 channels per time for input blocks
-  int ic_batches = UP_DIV(in_channel, 4);
-  int conv_depth = kernel_h * kernel_w * ic_batches;
+  int ic4 = UP_DIV(in_channel, 4);
+  int oc8 = UP_DIV(out_channel, 8);
+  int conv_depth = kernel_h * kernel_w * ic4;
   // bytes from one output's i-th channel to the next output's i-th channel
   // we write 32 bytes per st1 instruction, after which the pointer in register will step 32B forward
-  int output_offset = (out_channel - 8) * sizeof(float);
+  int output_offset = out_channel * sizeof(float);
 
   int i = 0;
-  while (i++ < total_loops) {
-    IndirectGemm8x8(gemm_input, gemm_weight, gemm_output, bias_data, conv_depth, output_offset);
+  while (i++ < batches) {
+    IndirectGemmFp32_8x8(gemm_output, gemm_input, gemm_weight, bias_data, 1, conv_depth, oc8, output_offset);
     // please add offset instead of multiply by i
-    if (i % oc_batches != 0) {
-      gemm_weight += 8 * unit_size;
-      gemm_output += 8;
-    } else {
-      gemm_input += 8 * unit_size;
-      gemm_weight = (float *)packed_weight->data_;
-      gemm_output += 7 * out_channel + 8;
-    }
+    gemm_input += 8 * unit_size;
+    gemm_output += 8 * out_channel;
   }
 
   delete packed_weight;
