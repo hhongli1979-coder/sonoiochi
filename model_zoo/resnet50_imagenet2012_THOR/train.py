@@ -30,9 +30,9 @@ from model.model_thor import Model
 from model.resnet import resnet50
 from model.thor import THOR
 
-from config import config
-from crossentropy import CrossEntropy
-from dataset_imagenet import create_dataset
+from src.config import config
+from src.crossentropy import CrossEntropy
+from src.dataset_imagenet import create_dataset
 
 random.seed(1)
 np.random.seed(1)

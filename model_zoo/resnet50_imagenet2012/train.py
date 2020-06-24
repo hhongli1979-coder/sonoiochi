@@ -16,9 +16,9 @@
 import os
 import argparse
 import numpy as np
-from dataset import create_dataset
-from lr_generator import get_lr
-from config import config
+from src.dataset import create_dataset
+from src.lr_generator import get_lr
+from src.config import config
 from mindspore import context
 from mindspore import Tensor
 from mindspore.model_zoo.resnet import resnet50
@@ -33,7 +33,7 @@ from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.communication.management import init, get_rank, get_group_size
 import mindspore.nn as nn
 import mindspore.common.initializer as weight_init
-from crossentropy import CrossEntropy
+from src.crossentropy import CrossEntropy
 
 parser = argparse.ArgumentParser(description='Image classification')
 parser.add_argument('--run_distribute', type=bool, default=False, help='Run distribute')

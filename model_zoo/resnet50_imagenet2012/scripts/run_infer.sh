@@ -14,9 +14,9 @@
 # limitations under the License.
 # ============================================================================
 
-if [ $# != 1 ] && [ $# != 2 ]
+if [ $# != 2 ]
 then 
-    echo "Usage: sh run_standalone_train.sh [DATASET_PATH] [PRETRAINED_CKPT_PATH](optional)"
+    echo "Usage: sh run_infer.sh [DATASET_PATH] [CHECKPOINT_PATH]"
 exit 1
 fi
 
@@ -29,42 +29,36 @@ get_real_path(){
 }
 
 PATH1=$(get_real_path $1)
-if [ $# == 2 ]
-then
-    PATH2=$(get_real_path $2)
-fi
+PATH2=$(get_real_path $2)
 
-if [ ! -d "$PATH1" ]
+
+if [ ! -d $PATH1 ]
 then 
     echo "error: DATASET_PATH=$PATH1 is not a directory"
 exit 1
-fi
+fi 
 
-if [ $# == 2 ] && [ ! -f "$PATH2" ]
-then
-    echo "error: PRETRAINED_CKPT_PATH=$PATH2 is not a file"
+if [ ! -f $PATH2 ]
+then 
+    echo "error: CHECKPOINT_PATH=$PATH2 is not a file"
 exit 1
-fi
+fi 
 
 ulimit -u unlimited
 export DEVICE_NUM=1
 export DEVICE_ID=0
+export RANK_SIZE=$DEVICE_NUM
 export RANK_ID=0
 
-if [ -d "train" ];
+if [ -d "infer" ];
 then
-    rm -rf ./train
+    rm -rf ./infer
 fi
-mkdir ./train
-cp *.py ./train
-cp *.sh ./train
-cd ./train || exit
-echo "start training for device $DEVICE_ID"
+mkdir ./infer
+cp ../*.py ./infer
+cp -r ../src ./infer
+cd ./infer || exit
 env > env.log
-if [ $# == 1 ]
-then
-    python train.py --do_train=True --dataset_path=$PATH1 &> log &
-else
-    python train.py --do_train=True --dataset_path=$PATH1 --pre_trained=$PATH2 &> log &
-fi
+echo "start infering for device $DEVICE_ID"
+python eval.py --do_eval=True --dataset_path=$PATH1 --checkpoint_path=$PATH2 &> log &
 cd ..
