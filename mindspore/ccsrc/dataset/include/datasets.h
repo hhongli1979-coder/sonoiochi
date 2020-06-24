@@ -39,6 +39,7 @@ class MnistDataset;
 class BatchDataset;
 class RepeatDataset;
 class MapDataset;
+class ShuffleDataset;
 class DataSchema;
 
 /// \class Dataset datasets.h
@@ -149,6 +150,13 @@ public:
   std::shared_ptr<MapDataset> Map(std::vector<std::shared_ptr<TensorOp>> operations,
                                   std::vector<std::string> input_columns = {},
                                   std::vector<std::string> output_columns = {});
+
+  /// \brief Function to create a Shuffle Dataset
+  /// \notes Randomly shuffles the rows of this dataset
+  /// \param[in] buffer_size The size of the buffer (must be larger than 1) for shuffling
+  /// \return Shared pointer to the current ShuffleDataset
+  std::shared_ptr<ShuffleDataset> Shuffle(int32_t shuffle_size);
+
  protected:
   std::vector<std::shared_ptr<Dataset>> children;
   std::shared_ptr<Dataset> parent;
@@ -278,6 +286,23 @@ class RepeatDataset : public Dataset {
 
  private:
   uint32_t repeat_count_;
+
+};
+
+class ShuffleDataset : public Dataset {
+ public:
+  ShuffleDataset(int32_t shuffle_size, bool reset_every_epoch);
+
+  ~ShuffleDataset() = default;
+
+  std::shared_ptr<DatasetOp> Build() override;
+
+  bool ValidateParams() override;
+
+ private:
+  int32_t shuffle_size_;
+  uint32_t shuffle_seed_;
+  bool reset_every_epoch_;
 
 };
 

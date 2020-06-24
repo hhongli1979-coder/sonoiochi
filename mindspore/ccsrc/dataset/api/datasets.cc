@@ -18,16 +18,19 @@
 
 #include "dataset/include/datasets.h"
 #include "dataset/engine/dataset_iterator.h"
-#include "dataset/engine/datasetops/source/image_folder_op.h"
 #include "dataset/engine/datasetops/source/album_op.h"
+#include "dataset/engine/datasetops/source/image_folder_op.h"
 #include "dataset/engine/datasetops/source/mnist_op.h"
 #include "dataset/engine/datasetops/batch_op.h"
-#include "dataset/engine/datasetops/repeat_op.h"
 #include "dataset/engine/datasetops/map_op.h"
+#include "dataset/engine/datasetops/repeat_op.h"
+#include "dataset/engine/datasetops/shuffle_op.h"
+
 #include "dataset/engine/datasetops/source/sampler/sampler.h"
 #include "dataset/engine/datasetops/source/sampler/random_sampler.h"
 
 #include "dataset/core/config_manager.h"
+#include "dataset/util/random.h"
 
 namespace mindspore {
 namespace dataset {
@@ -141,7 +144,22 @@ std::shared_ptr<Dataset> Dataset::Repeat(int32_t count) {
 std::shared_ptr<MapDataset> Dataset::Map(std::vector<std::shared_ptr<TensorOp>> operations,
                                          std::vector<std::string> input_columns,
                                          std::vector<std::string> output_columns) {
+
   auto ds = std::make_shared<MapDataset>(operations, input_columns, output_columns);
+
+  if (!ds->ValidateParams()) {
+    return nullptr;
+  }
+
+  ds->children.push_back(shared_from_this());
+
+  return ds;
+}
+
+// Function to create a ShuffleOp
+std::shared_ptr<ShuffleDataset> Dataset::Shuffle(int32_t shuffle_size) {
+  // Pass in reshuffle_each_epoch with true
+  auto ds = std::make_shared<ShuffleDataset>(shuffle_size, true);
 
   if (!ds->ValidateParams()) {
     return nullptr;
@@ -273,7 +291,7 @@ bool AlbumDataset::ValidateParams() {
 BatchDataset::BatchDataset(int32_t batch_size, bool drop_remainder, bool pad, std::vector<std::string> cols_to_map,
                            std::map<std::string, std::pair<TensorShape, std::shared_ptr<Tensor>>> pad_map)
   : batch_size_(batch_size), drop_remainder_(drop_remainder), pad_(pad), cols_to_map_(cols_to_map),
-    pad_map_(pad_map) {};
+    pad_map_(pad_map) {}
 
 std::shared_ptr<DatasetOp> BatchDataset::Build() {
   return std::make_shared<BatchOp>(batch_size_, drop_remainder_, pad_, connector_que_size_, num_workers_,
@@ -301,9 +319,10 @@ bool RepeatDataset::ValidateParams() {
 
   return true;
 }
+
 MapDataset::MapDataset(std::vector<std::shared_ptr<TensorOp>> operations, std::vector<std::string> input_columns,
                        std::vector<std::string> output_columns)
-  : operations_(operations), input_columns_(input_columns), output_columns_(output_columns) {};
+  : operations_(operations), input_columns_(input_columns), output_columns_(output_columns) {}
 
 std::shared_ptr<DatasetOp> MapDataset::Build() {
   // Currently default is true, and this is not exposed to user.
@@ -313,11 +332,31 @@ std::shared_ptr<DatasetOp> MapDataset::Build() {
   //FIXME TODO: add col_order in the C++ external API
   return std::make_shared<MapOp>(input_columns_, output_columns_, operations_, column_order, num_workers_,
                                  connector_que_size_, perf_mode);
-
 }
 
 bool MapDataset::ValidateParams() {
   if (operations_.empty()) {
+    return false;
+  }
+
+  return true;
+}
+
+// Constructor for ShuffleDataset
+ShuffleDataset::ShuffleDataset(int32_t shuffle_size, bool reset_every_epoch)
+  : shuffle_size_(shuffle_size), shuffle_seed_(GetSeed()),
+    reset_every_epoch_(reset_every_epoch) {}
+
+// Function to build the ShuffleOp
+std::shared_ptr<DatasetOp> ShuffleDataset::Build() {
+  return std::make_shared<ShuffleOp>(shuffle_size_, shuffle_seed_, connector_que_size_,
+                                     reset_every_epoch_, rows_per_buffer_);
+}
+
+// Function to validate the parameters for ShuffleDataset
+bool ShuffleDataset::ValidateParams() {
+  if (shuffle_size_ <= 1) {
+    MS_LOG(ERROR) << "ShuffleDataset: Invalid input, shuffle_size: " << shuffle_size_;
     return false;
   }
 
