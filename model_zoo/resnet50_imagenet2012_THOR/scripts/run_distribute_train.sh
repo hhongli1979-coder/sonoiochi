@@ -32,6 +32,9 @@ then
 exit 1
 fi
 
+BASE_PATH=$(cd "`dirname $0`" || exit; pwd)
+cd $BASE_PATH/../ || exit
+
 ulimit -u unlimited
 export DEVICE_NUM=$3
 export RANK_SIZE=$3
@@ -44,8 +47,8 @@ do
     rm -rf ./train_parallel$i
     mkdir ./train_parallel$i
     cp *.py ./train_parallel$i
-    cp *.sh ./train_parallel$i
-    cp -r model ./train_parallel$i
+    cp -r ./src ./train_parallel$i
+    cp -r ./model ./train_parallel$i
     cd ./train_parallel$i || exit
     echo "start training for rank $RANK_ID, device $DEVICE_ID"
 

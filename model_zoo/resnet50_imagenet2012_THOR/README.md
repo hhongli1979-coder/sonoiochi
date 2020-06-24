@@ -22,13 +22,16 @@ This is an example of training ResNet-50 V1.5 with ImageNet2012 dataset by secon
 
 ```shell
 .
-├── crossentropy.py                 # CrossEntropy loss function
-├── config.py                       # parameter configuration
-├── dataset_imagenet.py             # data preprocessing
-├── eval.py                         # infer script
+├── README.md
+├── src
+    ├── crossentropy.py                 # CrossEntropy loss function
+    ├── config.py                       # parameter configuration
+    └── dataset_imagenet.py             # data preprocessing
+├── scripts
+    ├── run_distribute_train.sh         # launch distributed training(8 pcs)
+    └── run_infer.sh                    # launch infering
 ├── model                           # include model file of the optimizer
-├── run_distribute_train.sh         # launch distributed training(8 pcs)
-├── run_infer.sh                    # launch infering
+├── eval.py                         # infer script
 └── train.py                        # train script
 ```
 
