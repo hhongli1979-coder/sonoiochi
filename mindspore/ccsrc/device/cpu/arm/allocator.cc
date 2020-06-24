@@ -14,11 +14,10 @@
  * limitations under the License.
  */
 
-#include "device/cpu/allocator.h"
+#include "device/cpu/arm/allocator.h"
 #include "utils/log_adapter.h"
 
-namespace mindspore {
-namespace minnie {
+namespace mindspore::device::cpu::arm {
 std::shared_ptr<Allocator> Allocator::Create() { return std::shared_ptr<Allocator>(new DefaultAllocator()); }
 
 DefaultAllocator::DefaultAllocator() {}
@@ -119,5 +118,4 @@ void DefaultAllocator::Clear() {
   freeList.clear();
   UnLock();
 }
-}  // namespace minnie
-}  // namespace mindspore
+}  // namespace mindspore::device::cpu::arm

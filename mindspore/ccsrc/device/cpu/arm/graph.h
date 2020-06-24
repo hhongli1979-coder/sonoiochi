@@ -14,23 +14,42 @@
  * limitations under the License.
  */
 
-#ifndef ENTRY_LITE_GRAPH_H
-#define ENTRY_LITE_GRAPH_H
+#ifndef MINDSPORE_CCSRC_DEVICE_CPU_ARM_GRAPH_H_
+#define MINDSPORE_CCSRC_DEVICE_CPU_ARM_GRAPH_H_
 
 #include "kernel/cpu/arm/lite_kernel.h"
 
 namespace mindspore::device::cpu::arm {
+class SubGraph {
+ public:
+  SubGraph();
+  ~SubGraph();
+  static SubGraph *CreateSubGraph(const lite::SubGraphDef *subGraphDef);
+  std::vector<kernel::cpu::arm::LiteKernelMod *> get_kernels() const;
+
+ protected:
+  int Build(const lite::SubGraphDef *subGraphDef);
+
+ protected:
+  std::vector<kernel::cpu::arm::LiteKernelMod *> kernels;
+  std::vector<tensor::Tensor *> tensors;
+};
+
 class Graph {
  public:
   Graph();
   ~Graph();
-  std::vector<kernel::cpu::arm::LiteKernel *> get_kernels() const;
-  static Graph *CreateFromBuf(lite::GraphDef *graphDef);
-  
+  std::vector<kernel::cpu::arm::LiteKernelMod *> get_kernels() const;
+  static Graph *CreateGraph(const char *buf, size_t size);
 
-protected:
-  std::vector<kernel::cpu::arm::LiteKernel *> kernels;
+ protected:
+  int Build(const lite::GraphDef *graphDef);
+
+ protected:
+  std::string graphName;
+  std::vector<SubGraph *> subGraphs;
+
 };
 }  // namespace mindspore::device::cpu::arm
 
-#endif  // ENTRY_LITE_GRAPH_H
+#endif  // MINDSPORE_CCSRC_DEVICE_CPU_ARM_GRAPH_H_

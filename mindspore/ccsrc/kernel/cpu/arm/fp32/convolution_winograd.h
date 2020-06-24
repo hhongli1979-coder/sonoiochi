@@ -27,7 +27,7 @@ class ConvolutionWinogradCPUKernel : public cpu::arm::LiteKernelMod {
  public:
   ConvolutionWinogradCPUKernel() = default;
   ~ConvolutionWinogradCPUKernel() override { delete conv_param_; };
-  void InitKernel(const CNodePtr &kernel_node, MsContext ctx) override;
+  void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
 

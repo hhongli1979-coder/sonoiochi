@@ -15,6 +15,7 @@
  */
 
 #include "device/kernel_runtime.h"
+#include "common/trans.h"
 
 namespace mindspore {
 namespace device {

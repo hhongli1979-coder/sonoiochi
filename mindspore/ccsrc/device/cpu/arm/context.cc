@@ -14,4 +14,16 @@
  * limitations under the License.
  */
 
-#include "context.h"
+#include "device/cpu/arm/context.h"
+
+namespace mindspore::device::cpu::arm {
+Context::Context() { allocator = Allocator::Create(); }
+
+Context::~Context() = default;
+
+Context::Context(int threadNum, std::shared_ptr<Allocator> allocator, DeviceContext deviceCtx) {
+  this->allocator = std::move(allocator);
+  this->threadNum = threadNum;
+  this->deviceCtx = std::move(deviceCtx);
+}
+}

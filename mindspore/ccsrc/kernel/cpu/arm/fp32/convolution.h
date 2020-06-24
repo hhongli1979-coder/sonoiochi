@@ -29,7 +29,7 @@ class ConvolutionCPUKernel : public cpu::arm::LiteKernelMod {
     delete conv_param_;
     delete packed_weight_;
   };
-  void InitKernel(const CNodePtr &kernel_node, MsContext ctx) override;
+  void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
 

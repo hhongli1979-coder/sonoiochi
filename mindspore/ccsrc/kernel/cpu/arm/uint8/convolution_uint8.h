@@ -27,7 +27,7 @@ class ConvolutionUint8CPUKernel : public cpu::arm::LiteKernelMod {
  public:
   ConvolutionUint8CPUKernel() = default;
   ~ConvolutionUint8CPUKernel() override { delete conv_param_; };
-  void InitKernel(const CNodePtr &kernel_node, MsContext ctx) override;
+  void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
 

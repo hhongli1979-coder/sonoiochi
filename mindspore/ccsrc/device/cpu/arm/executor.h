@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_DEVICE_LITE__KERNEL_RUNTIME_H_
-#define MINDSPORE_CCSRC_DEVICE_LITE__KERNEL_RUNTIME_H_
+#ifndef MINDSPORE_CCSRC_DEVICE_CPU_ARM_EXECUTOR_H_
+#define MINDSPORE_CCSRC_DEVICE_CPU_ARM_EXECUTOR_H_
 
 #include <vector>
 #include "device/cpu/arm/graph.h"

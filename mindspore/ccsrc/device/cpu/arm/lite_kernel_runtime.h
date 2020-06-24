@@ -34,11 +34,11 @@ class LiteInferKernelRuntime : public KernelRuntime {
 
   bool Init() override { return true; }
   bool Run(session::KernelGraph *graph) override {
-    std::vector<kernel::cpu::arm::LiteKernel *> kernels;
+    std::vector<kernel::cpu::arm::LiteKernelMod *> kernels;
     auto nodes = kernel_graph->execution_order();
     for (const auto &node : nodes) {
       auto liteKernelMod = dynamic_cast<kernel::cpu::arm::LiteKernelMod *>(AnfAlgo::GetKernelMod(node));
-      kernels.emplace_back(liteKernelMod->GetKernel());
+      kernels.emplace_back(liteKernelMod);
     }
 //    auto ret = ExecuteKernel(kernels);
 //    return ret;
