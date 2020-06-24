@@ -26,8 +26,11 @@ namespace mindspore::kernel {
 class ConvolutionUint8CPUKernel : public cpu::arm::LiteKernelMod {
  public:
   ConvolutionUint8CPUKernel() = default;
-  ~ConvolutionUint8CPUKernel() override { delete conv_param_; };
-  void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
+  ~ConvolutionUint8CPUKernel() override {
+    delete conv_param_;
+    delete packed_weight_;
+  };
+  void InitKernel(const CNodePtr &kernel_node, MsContext ctx) override;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
 
@@ -39,6 +42,9 @@ class ConvolutionUint8CPUKernel : public cpu::arm::LiteKernelMod {
   std::vector<size_t> output_shape_;
 
   ConvParameter *conv_param_{};
+  // todo
+  uint8_t *weight_data;
+  Packed *packed_weight_;
 };
 }  // namespace mindspore::kernel
 

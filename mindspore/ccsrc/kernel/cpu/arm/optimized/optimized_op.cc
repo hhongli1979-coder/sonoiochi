@@ -268,21 +268,55 @@ void Conv(float16_t *input_data, Packed *packed_weight, const float16_t *bias_da
           ConvParameter *conv_param) {
   int kernel_h = conv_param->kernel_h_;
   int kernel_w = conv_param->kernel_w_;
+  int in_batch = conv_param->input_batch_;
   int in_channel = conv_param->input_channel_;
+  int in_h = conv_param->input_h_;
+  int in_w = conv_param->input_w_;
   int out_h = conv_param->output_h_;
   int out_w = conv_param->output_w_;
   int out_channel = conv_param->output_channel_;
 
-  // Do im2col with packing for input
+  // todo
+  int thread_count = 1;
+  int tile_n = 16;
+  int output_count = out_h * out_w;
+  int output_tile_count = UP_DIV(output_count, tile_n);
+
+  int inchannel_block = 8;
+  int channel_block = UP_DIV(in_channel, inchannel_block);
+  int kernel_plane = kernel_h * kernel_w;
+  int unit_size = kernel_plane * channel_block * inchannel_block;
+  int packed_input_size = output_tile_count * tile_n * unit_size;
+
   Packed *packed_input = new Packed;
-  Im2ColPack(input_data, conv_param, packed_input);
+  packed_input->data_size_ = in_batch * packed_input_size * sizeof(float16_t);
+  packed_input->data_ = malloc(in_batch * packed_input_size * sizeof(float16_t));
+  memset(packed_input->data_, 0, in_batch * packed_input_size * sizeof(float16_t));
 
-  // todo gemm part
-  float16_t *gemm_input = (float16_t *)packed_input->data_;
   float16_t *gemm_weight = (float16_t *)packed_weight->data_;
-  float16_t *gemm_output = output_data;
+  // we accumulate 4 channels per time for input blocks
+  int ic8 = UP_DIV(in_channel, 8);
+  int oc8 = UP_DIV(out_channel, 8);
+  int conv_depth = kernel_h * kernel_w * ic8;
+  // bytes from one output's i-th channel to the next output's i-th channel
+  // we write 32 bytes per st1 instruction, after which the pointer in register will step 32B forward
+  int output_offset = out_channel * sizeof(float16_t);
 
-  delete packed_weight;
+  for (int b = 0; b < in_batch; b++) {
+    int in_batch_offset = b * in_channel * in_h * in_w;
+    int out_batch_offset = b * out_channel * out_h * out_w;
+    int gemm_in_batch_offset = b * packed_input_size;
+    for (int thread_id = 0; thread_id < output_tile_count; thread_id += thread_count) {
+      int start_index = thread_id * tile_n;
+      int real_cal_num = (output_count - start_index) < tile_n ? (output_count - tile_n) : tile_n;
+      float16_t *gemm_input = (float16_t *)packed_input->data_ + thread_id * unit_size * tile_n + gemm_in_batch_offset;
+      Im2ColPackUnit(input_data + in_batch_offset, conv_param, gemm_input, real_cal_num, start_index);
+
+      float16_t *gemm_output = output_data + thread_id * tile_n * out_channel + out_batch_offset;
+      // gemm todo
+    }
+  }
+
   delete packed_input;
 }
 
@@ -352,12 +386,9 @@ void Conv3x3(float16_t *input_data, float16_t *transed_weight, const float16_t *
 #endif
 
 // uint8 conv common
-void Conv(uint8_t *input_data, uint8_t *weight_data, const int32_t *bias_data, uint8_t *output_data,
+void Conv(uint8_t *input_data, Packed *packed_weight, const int32_t *bias_data, uint8_t *output_data,
           ConvParameter *conv_param) {
-  // prepare packed weight
-  Packed *packed_weight = new Packed;
-  PackWeight(weight_data, conv_param, packed_weight);
-
+  // todo
   // Do im2col with packing for input
   Packed *packed_input = new Packed;
   Im2ColPack(input_data, conv_param, packed_input);
@@ -365,7 +396,6 @@ void Conv(uint8_t *input_data, uint8_t *weight_data, const int32_t *bias_data, u
   // Gemm part including bias add && activation fusion
   //  Gemm(packed_input, packed_weight, output_data, conv_param, bias_data);
 
-  delete packed_weight;
   delete packed_input;
 }
 

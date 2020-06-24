@@ -23,6 +23,7 @@ void ConvolutionUint8CPUKernel::InitKernel(const CNodePtr &kernel_node, MsContex
   InitQuantParam(conv_param_);
   uint8_t out_min = 0, out_max = 0;
   CalculateOutActivationRange(out_min, out_max, conv_param_);
+  PackWeight(weight_data, conv_param_, packed_weight_);
 }
 
 bool ConvolutionUint8CPUKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
@@ -42,7 +43,7 @@ bool ConvolutionUint8CPUKernel::Launch(const std::vector<AddressPtr> &inputs, co
   }
 
   auto output_addr = reinterpret_cast<uint8_t *>(outputs[0]->addr);
-  Conv(input_addr, weight_addr, bias_addr, output_addr, conv_param_);
+  Conv(input_addr, packed_weight_, bias_addr, output_addr, conv_param_);
 
   return true;
 }
