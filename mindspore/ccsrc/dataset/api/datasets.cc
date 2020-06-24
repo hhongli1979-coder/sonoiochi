@@ -70,11 +70,10 @@ Dataset::Dataset() {
 }
 
 // Function to create a ImageFolderDataset.
-std::shared_ptr<ImageFolderDataset> Dataset::ImageFolder(std::string dataset_dir,
-                                              bool decode,
-                                              std::shared_ptr<Sampler> sampler,
-                                              std::set<std::string> extensions,
-                                              std::map<std::string, int32_t> class_indexing) {
+std::shared_ptr<ImageFolderDataset> Dataset::ImageFolder(std::string dataset_dir, bool decode,
+                                                         std::shared_ptr<Sampler> sampler,
+                                                         std::set<std::string> extensions,
+                                                         std::map<std::string, int32_t> class_indexing) {
   // This arg is exist in ImageFolderOp, but not externalized (in Python API). The default value is false.
   bool recursive = false;
 
@@ -87,7 +86,7 @@ std::shared_ptr<ImageFolderDataset> Dataset::ImageFolder(std::string dataset_dir
 
 // Function to create a MnistDataset.
 std::shared_ptr<MnistDataset> Dataset::Mnist(std::string dataset_dir,
-                                        std::shared_ptr<Sampler> sampler) {
+                                             std::shared_ptr<Sampler> sampler) {
   auto ds = std::make_shared<MnistDataset>(dataset_dir, sampler);
 
   // Call derived class validation method.
@@ -95,11 +94,9 @@ std::shared_ptr<MnistDataset> Dataset::Mnist(std::string dataset_dir,
 }
 
 // Function to create a AlbumDataset.
-std::shared_ptr<AlbumDataset> Dataset::Album(const std::string &dataset_dir,
-                                        const std::string &data_schema,
-                                        const std::vector<std::string> &column_names,
-                                        bool decode,
-                                        std::shared_ptr<Sampler> sampler) {
+std::shared_ptr<AlbumDataset> Dataset::Album(const std::string &dataset_dir, const std::string &data_schema,
+                                             const std::vector<std::string> &column_names, bool decode,
+                                             std::shared_ptr<Sampler> sampler) {
   auto ds = std::make_shared<AlbumDataset>(dataset_dir, data_schema, column_names, decode, sampler);
 
   return ds->ValidateParams() ? ds : nullptr;
@@ -142,8 +139,8 @@ std::shared_ptr<Dataset> Dataset::Repeat(int32_t count) {
 
 // Function to create a Map dataset.
 std::shared_ptr<MapDataset> Dataset::Map(std::vector<std::shared_ptr<TensorOp>> operations,
-                                      std::vector<std::string> input_columns,
-                                      std::vector<std::string> output_columns) {
+                                         std::vector<std::string> input_columns,
+                                         std::vector<std::string> output_columns) {
   auto ds = std::make_shared<MapDataset>(operations, input_columns, output_columns);
 
   if (!ds->ValidateParams()) {
@@ -157,10 +154,10 @@ std::shared_ptr<MapDataset> Dataset::Map(std::vector<std::shared_ptr<TensorOp>> 
 
 // Helper function to create default RandomSampler.
 std::shared_ptr<Sampler> CreateDefaultSampler() {
-    int32_t num_samples = 0;  // 0 means to sample all ids.
-    bool replacement = false;
-    bool reshuffle_at_epoch = true;
-    return std::make_shared<RandomSampler>(num_samples, replacement, reshuffle_at_epoch);
+  int32_t num_samples = 0;  // 0 means to sample all ids.
+  bool replacement = false;
+  bool reshuffle_at_epoch = true;
+  return std::make_shared<RandomSampler>(num_samples, replacement, reshuffle_at_epoch);
 }
 
 /* ####################################### Derived Dataset classes ################################# */
@@ -311,11 +308,11 @@ MapDataset::MapDataset(std::vector<std::shared_ptr<TensorOp>> operations, std::v
 std::shared_ptr<DatasetOp> MapDataset::Build() {
   // Currently default is true, and this is not exposed to user.
   bool perf_mode = true;
+  std::vector<std::string> column_order;
 
   //FIXME TODO: add col_order in the C++ external API
-  return std::make_shared<MapOp>(input_columns_, output_columns_, operations_, std::vector<std::string>(), num_workers_, connector_que_size_,
-                                 perf_mode);
-
+  return std::make_shared<MapOp>(input_columns_, output_columns_, operations_, column_order, num_workers_,
+                                 connector_que_size_, perf_mode);
 
 }
 
