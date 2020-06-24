@@ -70,7 +70,7 @@ Dataset::Dataset() {
 }
 
 // Function to create a ImageFolderDataset.
-std::shared_ptr<Dataset> Dataset::ImageFolder(std::string dataset_dir,
+std::shared_ptr<ImageFolderDataset> Dataset::ImageFolder(std::string dataset_dir,
                                               bool decode,
                                               std::shared_ptr<Sampler> sampler,
                                               std::set<std::string> extensions,
@@ -86,7 +86,7 @@ std::shared_ptr<Dataset> Dataset::ImageFolder(std::string dataset_dir,
 }
 
 // Function to create a MnistDataset.
-std::shared_ptr<Dataset> Dataset::Mnist(std::string dataset_dir,
+std::shared_ptr<MnistDataset> Dataset::Mnist(std::string dataset_dir,
                                         std::shared_ptr<Sampler> sampler) {
   auto ds = std::make_shared<MnistDataset>(dataset_dir, sampler);
 
@@ -95,7 +95,7 @@ std::shared_ptr<Dataset> Dataset::Mnist(std::string dataset_dir,
 }
 
 // Function to create a AlbumDataset.
-std::shared_ptr<Dataset> Dataset::Album(const std::string &dataset_dir,
+std::shared_ptr<AlbumDataset> Dataset::Album(const std::string &dataset_dir,
                                         const std::string &data_schema,
                                         const std::vector<std::string> &column_names,
                                         bool decode,
@@ -105,8 +105,8 @@ std::shared_ptr<Dataset> Dataset::Album(const std::string &dataset_dir,
   return ds->ValidateParams() ? ds : nullptr;
 }
 
-// Function to create a BatchOp
-std::shared_ptr<Dataset> Dataset::Batch(int32_t batch_size, bool drop_remainder) {
+// Function to create a Batch dataset
+std::shared_ptr<BatchDataset> Dataset::Batch(int32_t batch_size, bool drop_remainder) {
   // Default values
   std::vector<std::string> cols_to_map = {};
   std::map<std::string, std::pair<TensorShape, std::shared_ptr<Tensor>>> pad_map;
@@ -122,7 +122,7 @@ std::shared_ptr<Dataset> Dataset::Batch(int32_t batch_size, bool drop_remainder)
   return ds;
 }
 
-// Function to create RepeatOp.
+// Function to create Repeat dataset.
 std::shared_ptr<Dataset> Dataset::Repeat(int32_t count) {
   // Workaround for repeat == 1, do not inject repeat.
   if (count == 1) {
@@ -140,8 +140,8 @@ std::shared_ptr<Dataset> Dataset::Repeat(int32_t count) {
   return ds;
 }
 
-// Function to create a MapOp.
-std::shared_ptr<Dataset> Dataset::Map(std::vector<std::shared_ptr<TensorOp>> operations,
+// Function to create a Map dataset.
+std::shared_ptr<MapDataset> Dataset::Map(std::vector<std::shared_ptr<TensorOp>> operations,
                                       std::vector<std::string> input_columns,
                                       std::vector<std::string> output_columns) {
   auto ds = std::make_shared<MapDataset>(operations, input_columns, output_columns);
@@ -155,6 +155,7 @@ std::shared_ptr<Dataset> Dataset::Map(std::vector<std::shared_ptr<TensorOp>> ope
   return ds;
 }
 
+// Helper function to create default RandomSampler.
 std::shared_ptr<Sampler> CreateDefaultSampler() {
     int32_t num_samples = 0;  // 0 means to sample all ids.
     bool replacement = false;
