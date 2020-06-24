@@ -44,6 +44,9 @@ then
 exit 1
 fi 
 
+BASE_PATH=$(cd "`dirname $0`" || exit; pwd)
+cd $BASE_PATH/../ || exit
+
 ulimit -u unlimited
 export DEVICE_NUM=1
 export DEVICE_ID=0
@@ -55,8 +58,8 @@ then
     rm -rf ./infer
 fi
 mkdir ./infer
-cp ../*.py ./infer
-cp -r ../src ./infer
+cp *.py ./infer
+cp -r ./src ./infer
 cd ./infer || exit
 env > env.log
 echo "start infering for device $DEVICE_ID"

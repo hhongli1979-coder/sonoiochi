@@ -46,6 +46,9 @@ then
 exit 1
 fi
 
+BASE_PATH=$(cd "`dirname $0`" || exit; pwd)
+cd $BASE_PATH/../ || exit
+
 ulimit -u unlimited
 export DEVICE_NUM=1
 export DEVICE_ID=0
@@ -56,8 +59,8 @@ then
     rm -rf ./train
 fi
 mkdir ./train
-cp ../*.py ./train
-cp -r ../src ./train
+cp *.py ./train
+cp -r ./src ./train
 cd ./train || exit
 echo "start training for device $DEVICE_ID"
 env > env.log
