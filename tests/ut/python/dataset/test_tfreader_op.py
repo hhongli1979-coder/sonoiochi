@@ -27,13 +27,14 @@ GENERATE_GOLDEN = False
 
 
 def test_case_tf_shape():
+    # rank 0 in schema isn't supported, rank is deprecated and no longer used
     schema_file = "../data/dataset/testTFTestAllTypes/datasetSchemaRank0.json"
     ds1 = ds.TFRecordDataset(FILES, schema_file)
     ds1 = ds1.batch(2)
     for data in ds1.create_dict_iterator():
         logger.info(data)
     output_shape = ds1.output_shapes()
-    assert len(output_shape[-1]) == 1
+    assert len(output_shape[-1]) == 2
 
 
 def test_case_tf_read_all_dataset():

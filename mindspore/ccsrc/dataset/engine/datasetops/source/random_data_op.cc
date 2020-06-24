@@ -138,7 +138,7 @@ Status RandomDataOp::GenerateSchema() {
 
     // Create the column descriptor
     std::string colName = "c" + std::to_string(i);
-    newCol = std::make_unique<ColDescriptor>(colName, DataType(newType), TensorImpl::kFlexible, rank, newShape.get());
+    newCol = std::make_unique<ColDescriptor>(colName, DataType(newType), TensorImpl::kFlexible, newShape.get());
 
     data_schema_->AddColumn(*newCol);
   }

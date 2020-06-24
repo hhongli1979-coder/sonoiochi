@@ -43,7 +43,6 @@ class MindDataTestRandomDataOp : public UT::DatasetOpTesting {
 //
 TEST_F(MindDataTestRandomDataOp, RandomDataOpBasic1) {
   Status rc;
-  int32_t rank = 0; // not used
   MS_LOG(INFO) << "UT test RandomDataOpBasic1";
 
   // Start with an empty execution tree
@@ -59,7 +58,6 @@ TEST_F(MindDataTestRandomDataOp, RandomDataOpBasic1) {
   ColDescriptor c1("image",
                    DataType(DataType::DE_INT8),
                    TensorImpl::kFlexible,
-                   rank,  // not used
                    &c1Shape);
 
   // Column 2 will just be a scalar label number
@@ -67,7 +65,6 @@ TEST_F(MindDataTestRandomDataOp, RandomDataOpBasic1) {
   ColDescriptor c2("label",
                    DataType(DataType::DE_UINT32),
                    TensorImpl::kFlexible,
-                   rank,
                    &c2Shape);
 
   testSchema->AddColumn(c1);

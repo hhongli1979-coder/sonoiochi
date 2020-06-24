@@ -47,13 +47,12 @@ namespace dataset {
   } while (false)
 
 // Constructor 1: Simple constructor that leaves things uninitialized.
-ColDescriptor::ColDescriptor()
-    : type_(DataType::DE_UNKNOWN), rank_(0), tensor_impl_(TensorImpl::kNone), tensor_shape_(nullptr) {}
+ColDescriptor::ColDescriptor() : type_(DataType::DE_UNKNOWN), tensor_impl_(TensorImpl::kNone), tensor_shape_(nullptr) {}
 
 // Constructor 2: Main constructor
-ColDescriptor::ColDescriptor(const std::string &col_name, DataType col_type, TensorImpl tensor_impl, int32_t rank,
+ColDescriptor::ColDescriptor(const std::string &col_name, DataType col_type, TensorImpl tensor_impl,
                              const TensorShape *in_shape)
-    : type_(col_type), rank_(rank), tensor_impl_(tensor_impl), col_name_(col_name) {
+    : type_(col_type), tensor_impl_(tensor_impl), col_name_(col_name) {
   // If a shape was provided, create unique pointer for it and copy construct it into
   // our shape.  Otherwise, set our shape to be empty.
   if (in_shape != nullptr) {
@@ -62,18 +61,11 @@ ColDescriptor::ColDescriptor(const std::string &col_name, DataType col_type, Ten
   } else {
     tensor_shape_ = nullptr;
   }
-  // If the user input a shape, then the rank of the input shape needs to match
-  // the input rank
-  if (in_shape != nullptr && in_shape->known() && in_shape->Size() != rank_) {
-    rank_ = in_shape->Size();
-    MS_LOG(WARNING) << "Rank does not match the number of dimensions in the provided shape."
-                    << " Overriding rank with the number of dimensions in the provided shape.";
-  }
 }
 
 // Explicit copy constructor is required
 ColDescriptor::ColDescriptor(const ColDescriptor &in_cd)
-    : type_(in_cd.type_), rank_(in_cd.rank_), tensor_impl_(in_cd.tensor_impl_), col_name_(in_cd.col_name_) {
+    : type_(in_cd.type_), tensor_impl_(in_cd.tensor_impl_), col_name_(in_cd.col_name_) {
   // If it has a tensor shape, make a copy of it with our own unique_ptr.
   tensor_shape_ = in_cd.hasShape() ? std::make_unique<TensorShape>(in_cd.shape()) : nullptr;
 }
@@ -82,7 +74,6 @@ ColDescriptor::ColDescriptor(const ColDescriptor &in_cd)
 ColDescriptor &ColDescriptor::operator=(const ColDescriptor &in_cd) {
   if (&in_cd != this) {
     type_ = in_cd.type_;
-    rank_ = in_cd.rank_;
     tensor_impl_ = in_cd.tensor_impl_;
     col_name_ = in_cd.col_name_;
     // If it has a tensor shape, make a copy of it with our own unique_ptr.
@@ -96,8 +87,7 @@ ColDescriptor::~ColDescriptor() = default;
 
 // A print method typically used for debugging
 void ColDescriptor::Print(std::ostream &out) const {
-  out << "  Name          : " << col_name_ << "\n  Type          : " << type_ << "\n  Rank          : " << rank_
-      << "\n  Shape         : (";
+  out << "  Name          : " << col_name_ << "\n  Type          : " << type_ << "\n  Shape         : (";
   if (tensor_shape_) {
     out << *tensor_shape_ << ")\n";
   } else {
@@ -113,12 +103,12 @@ Status ColDescriptor::MaterializeTensorShape(int32_t num_elements, TensorShape *
     RETURN_STATUS_UNEXPECTED("Unexpected null output shape argument.");
   }
 
+  if (num_elements <= 0) {
+    RETURN_STATUS_UNEXPECTED("Unexpected tensor shape creation of 0.");
+  }
+
   // If the shape is not given in this column, then we assume the shape will be: {numElements}
   if (tensor_shape_ == nullptr) {
-    if (this->rank() == 0 && num_elements == 1) {
-      *out_shape = TensorShape::CreateScalar();
-      return Status::OK();
-    }
     *out_shape = TensorShape({num_elements});
     return Status::OK();
   }
@@ -184,35 +174,7 @@ TensorShape ColDescriptor::shape() const {
 const char DataSchema::DEFAULT_DATA_SCHEMA_FILENAME[] = "datasetSchema.json";
 
 // Constructor 1: Simple constructor that leaves things uninitialized.
-DataSchema::DataSchema() : dataset_type_(DatasetType::kUnknown), num_rows_(0) {}
-
-DatasetType DataSchema::GetDatasetTYpeFromString(const std::string &type) const {
-  // Convert the string to a more easy to manage enum flavour of the buffer type.
-  if (type == "ARROW") {
-    return DatasetType::kArrow;
-  } else if (type == "TF") {
-    return DatasetType::kTf;
-  } else {
-    return DatasetType::kUnknown;
-  }
-}
-
-Status DataSchema::LoadDatasetType(const std::string &schema_file_path) {
-  try {
-    std::ifstream in(schema_file_path);
-    nlohmann::json js;
-    in >> js;
-    // First, get the column for the type of dataset.
-    dataset_type_str_ = js.value("datasetType", "");
-    dataset_type_ = GetDatasetTYpeFromString(dataset_type_str_);
-    dir_structure_ = js.value("directoryStructure", "");
-  }
-  // Catch any exception and convert to Status return code
-  catch (const std::exception &err) {
-    RETURN_STATUS_UNEXPECTED("Schema file failed to load");
-  }
-  return Status::OK();
-}
+DataSchema::DataSchema() : num_rows_(0) {}
 
 // Internal helper function. Parses the json schema file in any order and produces a schema that
 // does not follow any particular order (json standard does not enforce any ordering protocol).
@@ -300,7 +262,6 @@ static Status buildShape(const nlohmann::json &shapeVal, std::vector<dsize_t> *o
 
 // Internal helper function. Given the json tree for a given column, load it into our schema.
 Status DataSchema::ColumnLoad(nlohmann::json column_child_tree, const std::string &col_name) {
-  int32_t rank_value = -1;
   TensorImpl t_impl_value = TensorImpl::kFlexible;
   std::string name, type_str;
   std::vector<dsize_t> tmp_shape = {};
@@ -313,13 +274,13 @@ Status DataSchema::ColumnLoad(nlohmann::json column_child_tree, const std::strin
       name = it_child.value();
     } else if (it_child.key() == "type") {
       type_str = it_child.value();
-    } else if (it_child.key() == "rank") {
-      rank_value = it_child.value();
     } else if (it_child.key() == "t_impl") {
       STR_TO_TENSORIMPL(it_child.value(), t_impl_value);
     } else if (it_child.key() == "shape") {
       shape_field_exists = true;
       RETURN_IF_NOT_OK(buildShape(it_child.value(), &tmp_shape));
+    } else if (it_child.key() == "rank") {
+      // do nothing due to backward compatibility, rank needs to be removed from all schema
     } else {
       std::string err_msg = "Unexpected column attribute " + it_child.key() + " for column " + col_name;
       RETURN_STATUS_UNEXPECTED(err_msg);
@@ -344,18 +305,13 @@ Status DataSchema::ColumnLoad(nlohmann::json column_child_tree, const std::strin
     return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__,
                   "json schema file for column " + col_name + " has invalid or missing column type.");
 
-  // rank number is mandatory field
-  if (rank_value <= -1)
-    return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__,
-                  "json schema file for column " + col_name + " must define a positive rank value.");
-
   // Create the column descriptor for this column from the data we pulled from the json file
   TensorShape col_shape = TensorShape(tmp_shape);
   if (shape_field_exists)
-    (void)this->AddColumn(ColDescriptor(name, DataType(type_str), t_impl_value, rank_value, &col_shape));
+    (void)this->AddColumn(ColDescriptor(name, DataType(type_str), t_impl_value, &col_shape));
   else
     // Create a column descriptor that doesn't have a shape
-    (void)this->AddColumn(ColDescriptor(name, DataType(type_str), t_impl_value, rank_value));
+    (void)this->AddColumn(ColDescriptor(name, DataType(type_str), t_impl_value));
   return Status::OK();
 }
 
@@ -400,8 +356,6 @@ Status DataSchema::LoadSchemaString(const std::string &schema_json_string,
     nlohmann::json js = nlohmann::json::parse(schema_json_string);
     RETURN_IF_NOT_OK(PreLoadExceptionCheck(js));
     num_rows_ = js.value("numRows", 0);
-    dataset_type_str_ = js.value("datasetType", "");
-    dataset_type_ = GetDatasetTYpeFromString(dataset_type_str_);
     nlohmann::json column_tree = js.at("columns");
     if (column_tree.empty()) {
       RETURN_STATUS_UNEXPECTED("columns is null");
@@ -431,16 +385,10 @@ const ColDescriptor &DataSchema::column(int32_t idx) const {
 
 // A print method typically used for debugging
 void DataSchema::Print(std::ostream &out) const {
-  out << "Dataset type string : (";
-  if (dataset_type_str_.empty()) {
-    out << "none specified)\n";
-  } else {
-    out << dataset_type_str_ << ")\n";
-  }
+  out << "Dataset schema: (";
   for (const auto &col_desc : col_descs_) {
     out << col_desc << "\n";
   }
-  out << "Dataset type: " << static_cast<uint32_t>(dataset_type_) << "\n";
 }
 
 // Adds a column descriptor to the schema

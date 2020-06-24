@@ -4,7 +4,7 @@
   "columns": {
     "line": {
       "type": "string",
-      "rank": 0
+      "rank": 1
     },
     "words": {
       "type": "string",
@@ -12,7 +12,7 @@
     },
     "chinese": {
       "type": "string",
-      "rank": 0
+      "rank": 1
     }
   }
 }

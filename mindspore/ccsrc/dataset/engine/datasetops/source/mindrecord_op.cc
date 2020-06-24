@@ -165,18 +165,18 @@ Status MindRecordOp::Init() {
     std::string type_str = mindrecord::ColumnDataTypeNameNormalized[col_data_types[i]];
     DataType t_dtype = DataType(type_str);  // valid types: {"bytes", "string", "int32", "int64", "float32", "float64"}
 
-    if (col_data_types[i] == mindrecord::ColumnBytes) {  // rank = 1
-      col_desc = ColDescriptor(colname, t_dtype, TensorImpl::kFlexible, 1);
-    } else if (col_data_types[i] == mindrecord::ColumnString) {  // rank = 0
-      col_desc = ColDescriptor(colname, t_dtype, TensorImpl::kFlexible, 0);
+    if (col_data_types[i] == mindrecord::ColumnBytes) {
+      col_desc = ColDescriptor(colname, t_dtype, TensorImpl::kFlexible);
+    } else if (col_data_types[i] == mindrecord::ColumnString) {
+      col_desc = ColDescriptor(colname, t_dtype, TensorImpl::kFlexible);
     } else if (col_shapes[i].size() > 0) {
       std::vector<dsize_t> vec(col_shapes[i].size());  // temporary vector to hold shape
       (void)std::copy(col_shapes[i].begin(), col_shapes[i].end(), vec.begin());
       t_shape = TensorShape(vec);
-      col_desc = ColDescriptor(colname, t_dtype, TensorImpl::kFlexible, t_shape.Rank(), &t_shape);
+      col_desc = ColDescriptor(colname, t_dtype, TensorImpl::kFlexible, &t_shape);
     } else {  // unknown shape
       // create colDesc and add it to schema
-      col_desc = ColDescriptor(colname, t_dtype, TensorImpl::kFlexible, t_shape.Rank(), &t_shape);
+      col_desc = ColDescriptor(colname, t_dtype, TensorImpl::kFlexible, &t_shape);
     }
 
     colname_to_ind[colname] = data_schema_->NumColumns();

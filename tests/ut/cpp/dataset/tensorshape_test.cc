@@ -111,11 +111,10 @@ TEST_F(MindDataTestTensorShape, TestUnknown) {
 
 // Test materializing a TensorShape by calling method on a given column descriptor
 TEST_F(MindDataTestTensorShape, TestColDescriptor) {
-  int32_t rank = 0; // not used
   int32_t num_elements = 0;
 
   // Has no shape
-  ColDescriptor c1("col1", DataType(DataType::DE_INT8), TensorImpl::kFlexible, rank);
+  ColDescriptor c1("col1", DataType(DataType::DE_INT8), TensorImpl::kFlexible);
   TensorShape generated_shape1 = TensorShape::CreateUnknownRankShape();
   num_elements = 4;
   Status rc = c1.MaterializeTensorShape(num_elements, &generated_shape1);
@@ -125,7 +124,7 @@ TEST_F(MindDataTestTensorShape, TestColDescriptor) {
 
   // Has shape <DIM_UNKNOWN> i.e. <*>
   TensorShape requested_shape2({TensorShape::kDimUnknown});
-  ColDescriptor c2("col2", DataType(DataType::DE_INT8), TensorImpl::kFlexible, rank, &requested_shape2);
+  ColDescriptor c2("col2", DataType(DataType::DE_INT8), TensorImpl::kFlexible, &requested_shape2);
   TensorShape generated_shape2 = TensorShape::CreateUnknownRankShape();
   num_elements = 5;
   rc = c2.MaterializeTensorShape(num_elements, &generated_shape2);
@@ -135,7 +134,7 @@ TEST_F(MindDataTestTensorShape, TestColDescriptor) {
 
   // Compute unknown dimension <*,4>
   TensorShape requested_shape3({TensorShape::kDimUnknown, 4});
-  ColDescriptor c3("col3", DataType(DataType::DE_INT8), TensorImpl::kFlexible, rank, &requested_shape3);
+  ColDescriptor c3("col3", DataType(DataType::DE_INT8), TensorImpl::kFlexible, &requested_shape3);
   TensorShape generated_shape3 = TensorShape::CreateUnknownRankShape();
   num_elements = 12;
   rc = c3.MaterializeTensorShape(num_elements, &generated_shape3);
@@ -145,7 +144,7 @@ TEST_F(MindDataTestTensorShape, TestColDescriptor) {
 
   // Compute unknown dimension <3,*,4>
   TensorShape requested_shape4({3, TensorShape::kDimUnknown, 4});
-  ColDescriptor c4("col4", DataType(DataType::DE_INT8), TensorImpl::kFlexible, rank, &requested_shape4);
+  ColDescriptor c4("col4", DataType(DataType::DE_INT8), TensorImpl::kFlexible,  &requested_shape4);
   TensorShape generated_shape4 = TensorShape::CreateUnknownRankShape();
   num_elements = 24;
   rc = c4.MaterializeTensorShape(num_elements, &generated_shape4);
@@ -155,7 +154,7 @@ TEST_F(MindDataTestTensorShape, TestColDescriptor) {
 
   // requested and generated should be the same! <2,3,4>
   TensorShape requested_shape5({2, 3, 4});
-  ColDescriptor c5("col5", DataType(DataType::DE_INT8), TensorImpl::kFlexible, rank, &requested_shape5);
+  ColDescriptor c5("col5", DataType(DataType::DE_INT8), TensorImpl::kFlexible, &requested_shape5);
   TensorShape generated_shape5 = TensorShape::CreateUnknownRankShape();
   num_elements = 24;
   rc = c5.MaterializeTensorShape(num_elements, &generated_shape5);
@@ -165,7 +164,7 @@ TEST_F(MindDataTestTensorShape, TestColDescriptor) {
 
   // expect fail due to multiple unknown dimensions
   TensorShape requested_shape6({2, TensorShape::kDimUnknown, TensorShape::kDimUnknown});
-  ColDescriptor c6("col6", DataType(DataType::DE_INT8), TensorImpl::kFlexible, rank, &requested_shape6);
+  ColDescriptor c6("col6", DataType(DataType::DE_INT8), TensorImpl::kFlexible, &requested_shape6);
   TensorShape generated_shape6 = TensorShape::CreateUnknownRankShape();
   num_elements = 24;
   rc = c6.MaterializeTensorShape(num_elements, &generated_shape6);
@@ -173,7 +172,7 @@ TEST_F(MindDataTestTensorShape, TestColDescriptor) {
 
   // expect fail because the requested shape element count does not match with num elements
   TensorShape requested_shape7({2, 3, 3});
-  ColDescriptor c7("col7", DataType(DataType::DE_INT8), TensorImpl::kFlexible, rank, &requested_shape7);
+  ColDescriptor c7("col7", DataType(DataType::DE_INT8), TensorImpl::kFlexible, &requested_shape7);
   TensorShape generated_shape7 = TensorShape::CreateUnknownRankShape();
   num_elements = 24;
   rc = c7.MaterializeTensorShape(num_elements, &generated_shape7);

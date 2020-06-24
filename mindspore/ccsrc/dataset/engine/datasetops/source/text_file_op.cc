@@ -59,7 +59,7 @@ Status TextFileOp::Builder::Build(std::shared_ptr<TextFileOp> *op) {
 
   builder_schema_ = std::make_unique<DataSchema>();
   RETURN_IF_NOT_OK(
-    builder_schema_->AddColumn(ColDescriptor("text", DataType(DataType::DE_UINT8), TensorImpl::kFlexible, 1)));
+    builder_schema_->AddColumn(ColDescriptor("text", DataType(DataType::DE_UINT8), TensorImpl::kFlexible)));
 
   std::shared_ptr<TextFileOp> text_file_op = std::make_shared<TextFileOp>(
     builder_num_workers_, builder_rows_per_buffer_, builder_total_rows_, builder_worker_connector_size_,
