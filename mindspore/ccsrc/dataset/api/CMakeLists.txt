@@ -12,5 +12,6 @@ else(NOT ENABLE_ANDROID)
     iterator.cc
     transforms.cc
     samplers.cc
+    tensor_utils.cc
     )
 endif(NOT ENABLE_ANDROID)

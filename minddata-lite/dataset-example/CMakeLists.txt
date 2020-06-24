@@ -17,13 +17,11 @@ include_directories(${MD_LITE_DIR}/dataset/include)
 link_directories(${MD_LITE_DIR}/build/dataset)
 
 SET(DE_EXAMPLE_SRCS
-    hello.cc
-#  album_dataset.cc
-#  album_dataset_feed.cc
+  #album_dataset.cc
+  album_dataset_feed.cc
 )
 
 SET(DE_EXAMPLE_UTILS_SRCS
-#  example-utils/tensor_validators.cc
 #  example-utils/mock_model.cc
 )
 
