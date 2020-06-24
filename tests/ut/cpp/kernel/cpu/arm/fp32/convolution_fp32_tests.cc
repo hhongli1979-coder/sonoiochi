@@ -110,6 +110,12 @@ TEST_F(TestConvolutionFp32, ConvFp32) {
   time_avg += cost;
   printf("single thread running time : %f ms\n", time_avg / 1000.0f);
 
+  printf("==================output data=================\n");
+  for (int i = 0; i < 20; i++) {
+    std::cout << output_data[i] << " ,";
+  }
+  std::cout << std::endl;
+
   CompareOutput(output_data);
 
   delete input_data;

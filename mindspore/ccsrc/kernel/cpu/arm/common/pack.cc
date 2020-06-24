@@ -162,10 +162,10 @@ void PackWeight(float *weight_data, ConvParameter *conv_param, Packed *packed_we
   int kernel_block = UP_DIV(out_channel, tile_num);
   int channel_block = UP_DIV(in_channel, inchannel_block);
   int kernel_plane = kernel_h * kernel_w;
-  int kernel_size = kernel_plane * in_channel * out_channel;
   int pack_weight_size = kernel_block * channel_block * tile_num * inchannel_block * kernel_plane;
   packed_weight->data_size_ = pack_weight_size * sizeof(float);
   packed_weight->data_ = malloc(pack_weight_size * sizeof(float));
+  memset(packed_weight->data_, 0, pack_weight_size);
   float *packed_weight_data = (float *)(packed_weight->data_);
 
   int unit_size = tile_num * inchannel_block;
