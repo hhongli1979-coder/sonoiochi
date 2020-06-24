@@ -21,12 +21,13 @@ import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.common import dtype as mstype
 from mindspore.ops import operations as P
-import mindspore._ms_mpi as mpi
+from mindspore.communication.management import init, get_rank
 # run comand:
 # mpirun -output-filename log -merge-stderr-to-stdout -np 3 python test_reduce_scatter.py
 
 context.set_context(mode=context.GRAPH_MODE, device_target='CPU')
 context.set_mpi_config(enable_mpi=True)
+init("mpi")
 
 class Net(nn.Cell):
     def __init__(self):
@@ -50,7 +51,7 @@ def test_net_reduce_scatter():
     x = np.arange(12).astype(np.float32) * 0.1
     
     reducescatter = Net()
-    rankid = mpi.get_rank_id()
+    rankid = get_rank()
     print("self rankid:", rankid)
     output = reducescatter(Tensor(x, mstype.float32))
     print("output:\n", output)

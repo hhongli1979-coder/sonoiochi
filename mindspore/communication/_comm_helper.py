@@ -44,7 +44,7 @@ else:
 
 HCCL_WORLD_COMM_GROUP = "hccl_world_group"
 NCCL_WORLD_COMM_GROUP = "nccl_world_group"
-
+MPI_WORLD_COMM_GROUP = "mpi_world_group"
 
 class Backend:
     """
@@ -68,6 +68,7 @@ class Backend:
     UNDEFINED = "undefined"
     HCCL = "hccl"
     NCCL = "nccl"
+    MPI = "mpi"
 
     def __new__(cls, name):
         """Create instance object of Backend."""
@@ -162,6 +163,11 @@ def _get_rank_helper(group, backend):
             rank_id = mpi.get_rank_id()
         else:
             raise RuntimeError("Nccl doesn't support get_rank_id by user group now.")
+    elif backend == Backend.MPI:
+        if group == MPI_WORLD_COMM_GROUP:
+            rank_id = mpi.get_rank_id()
+        else:
+            raise RuntimeError("Mpi doesn't support get_rank_id by user group now.")
     else:
         raise ValueError("Invalid backend: '{}'".format(backend))
     return rank_id
