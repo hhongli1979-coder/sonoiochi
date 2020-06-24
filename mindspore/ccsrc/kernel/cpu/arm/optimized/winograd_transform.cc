@@ -1128,24 +1128,24 @@ void Conv3x3InputUnit(int16_t *tmp_data, int16_t *trans_input_data, size_t step,
   int16x8_t m33 = vsubq_s16(t31, t33);
 
   vst1q_s16(trans_input_data, m00);
-  vst1q_s16(trans_input_data + 8, m01);
-  vst1q_s16(trans_input_data + 2 * 8, m02);
-  vst1q_s16(trans_input_data + 3 * 8, m03);
+  vst1q_s16(trans_input_data + step, m01);
+  vst1q_s16(trans_input_data + 2 * step, m02);
+  vst1q_s16(trans_input_data + 3 * step, m03);
 
-  vst1q_s16(trans_input_data + 4 * 8, m10);
-  vst1q_s16(trans_input_data + 5 * 8, m11);
-  vst1q_s16(trans_input_data + 6 * 8, m12);
-  vst1q_s16(trans_input_data + 7 * 8, m13);
+  vst1q_s16(trans_input_data + 4 * step, m10);
+  vst1q_s16(trans_input_data + 5 * step, m11);
+  vst1q_s16(trans_input_data + 6 * step, m12);
+  vst1q_s16(trans_input_data + 7 * step, m13);
 
-  vst1q_s16(trans_input_data + step, m20);
-  vst1q_s16(trans_input_data + step + 8, m21);
-  vst1q_s16(trans_input_data + step + 2 * 8, m22);
-  vst1q_s16(trans_input_data + step + 3 * 8, m23);
+  vst1q_s16(trans_input_data + 8 * step, m20);
+  vst1q_s16(trans_input_data + 9 * step, m21);
+  vst1q_s16(trans_input_data + 10 * step, m22);
+  vst1q_s16(trans_input_data + 11 * step, m23);
 
-  vst1q_s16(trans_input_data + step + 4 * 8, m30);
-  vst1q_s16(trans_input_data + step + 5 * 8, m31);
-  vst1q_s16(trans_input_data + step + 6 * 8, m32);
-  vst1q_s16(trans_input_data + step + 7 * 8, m33);
+  vst1q_s16(trans_input_data + 12 * step, m30);
+  vst1q_s16(trans_input_data + 13 * step, m31);
+  vst1q_s16(trans_input_data + 14 * step, m32);
+  vst1q_s16(trans_input_data + 15 * step , m33);
 #else
   for (int i = 0; i < C8NUM; i++) {
     int16_t *local_ptr = tmp_data + i;
@@ -1210,24 +1210,24 @@ void Conv3x3InputUnit(int16_t *tmp_data, int16_t *trans_input_data, size_t step,
     int16_t m33 = t31 - t33;
 
     (trans_input_data + i)[0] = m00;
-    (trans_input_data + i + C8NUM)[0] = m01;
-    (trans_input_data + i + 2 * C8NUM)[0] = m02;
-    (trans_input_data + i + 3 * C8NUM)[0] = m03;
+    (trans_input_data + i + step)[0] = m01;
+    (trans_input_data + i + 2 * step)[0] = m02;
+    (trans_input_data + i + 3 * step)[0] = m03;
 
-    (trans_input_data + i + 4 * C8NUM)[0] = m10;
-    (trans_input_data + i + 5 * C8NUM)[0] = m11;
-    (trans_input_data + i + 6 * C8NUM)[0] = m12;
-    (trans_input_data + i + 7 * C8NUM)[0] = m13;
+    (trans_input_data + i + 4 * step)[0] = m10;
+    (trans_input_data + i + 5 * step)[0] = m11;
+    (trans_input_data + i + 6 * step)[0] = m12;
+    (trans_input_data + i + 7 * step)[0] = m13;
 
-    (trans_input_data + i + step)[0] = m20;
-    (trans_input_data + i + step + C8NUM)[0] = m21;
-    (trans_input_data + i + step + 2 * C8NUM)[0] = m22;
-    (trans_input_data + i + step + 3 * C8NUM)[0] = m23;
+    (trans_input_data + i + 8 * step)[0] = m20;
+    (trans_input_data + i + 9 * step)[0] = m21;
+    (trans_input_data + i + 10 * step)[0] = m22;
+    (trans_input_data + i + 11 * step)[0] = m23;
 
-    (trans_input_data + i + step + 4 * C8NUM)[0] = m30;
-    (trans_input_data + i + step + 5 * C8NUM)[0] = m31;
-    (trans_input_data + i + step + 6 * C8NUM)[0] = m32;
-    (trans_input_data + i + step + 7 * C8NUM)[0] = m33;
+    (trans_input_data + i + 12 * step)[0] = m30;
+    (trans_input_data + i + 13 * step)[0] = m31;
+    (trans_input_data + i + 14 * step)[0] = m32;
+    (trans_input_data + i + 15 * step)[0] = m33;
   }
 #endif
 }
@@ -1254,7 +1254,7 @@ void Conv3x3InputTransform(const uint8_t *input_data, int16_t *trans_input, int1
     int real_y_end = (origin_y + 4) < input_height ? 4 : (input_height - origin_y);
 
     int src_plane_offset = input_channel * (origin_y * input_width + origin_x);
-    int dst_plane_offset = cal_id * ic8 * C8NUM * 4 * 4;
+    int dst_plane_offset = cal_id * C8NUM;
     for (int ic = 0; ic < ic8; ic++) {
       // copy data from origin input to tmp buffer
       AssignTmpBuffer(ic, input_channel, input_width, input_zp, real_x_start, real_x_end, real_y_start, real_y_end,
@@ -1727,10 +1727,10 @@ void Conv3x3OutputUnit(const int32_t *gemm_out, const int32_t *bias_data, uint8_
     int32_t t13 = (s13 - s23 - s33) / 2;
 
     int32_t d00 = (t00 + t01 + t02) / 2 + bias_ptr[0];
-    int32_t d01 = (t01 - t01 - t03) / 2 + bias_ptr[0];
+    int32_t d01 = (t01 - t02 - t03) / 2 + bias_ptr[0];
 
     int32_t d10 = (t10 + t11 + t12) / 2 + bias_ptr[0];
-    int32_t d11 = (t11 - t11 - t13) / 2 + bias_ptr[0];
+    int32_t d11 = (t11 - t12 - t13) / 2 + bias_ptr[0];
 
     d00 = RoundingDivideByPOT(
       SaturatingRoundingDoublingHighMul(d00 * (1 << (unsigned int)left_shift), quant_multiplier), -right_shift);

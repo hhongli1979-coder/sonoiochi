@@ -121,10 +121,10 @@ void Im2ColPack(float16_t *input_data, ConvParameter *conv_param, Packed *packed
               continue;
             }
             int input_x_stride = input_y_stride + input_x * in_channel;
-            int input_plane_offset = tile_unit_offset + (j * kernel_w + n) * tile_num * inchannel_block * channel_block;
+            int input_plane_offset = tile_unit_offset + (j * kernel_w + n) * tile_num * inchannel_block;
             for (int m = 0; m < channel_block; m++) {
               int channel_block_stride = input_x_stride + m * inchannel_block;
-              int channel_block_offset = input_plane_offset + m * tile_num * inchannel_block;
+              int channel_block_offset = input_plane_offset + m * tile_num * inchannel_block * kernel_plane;
               for (int z = 0; z < inchannel_block; z++) {
                 float16_t *origin_data_ptr = input_data + channel_block_stride + z;
                 float16_t *packed_input_ptr = packed_input_data + channel_block_offset + z;

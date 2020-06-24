@@ -18,11 +18,61 @@
 #include "kernel/cpu/arm/optimized/winograd_transform.h"
 
 namespace mindspore::kernel {
-#ifdef __aarch64__
 extern "C" {
-    void IndirectGemmFp32_8x8(float *output, float *input, float *weight, const float *bias, size_t step, size_t ic4, size_t oc8, size_t offset);
-}
+#ifdef __aarch64__
+void IndirectGemmFp32_8x8(float *output, float *input, float *weight, const float *bias, size_t step, size_t ic4,
+                          size_t oc8, size_t offset);
+#elif ENABLE_ARM32
+void IndirectGemmInt16to32_8x4(int32_t *dst, const int16_t *src, const int16_t *weight, size_t ic8, size_t oc4,
+                                   size_t offset);
+#else
+void IndirectGemmFp32_8x8(float *output, float *input, float *weight, const float *bias, size_t step, size_t ic4,
+                          size_t oc8, size_t offset) {}
 #endif
+}
+
+void Conv3x3Uint8Gemm(int32_t *dst, const int16_t *src, const int16_t *weight, int oc, int ic8, size_t real_cal_num) {
+  int oc4 = UP_DIV(oc, 4);
+#ifdef ENABLE_ARM32
+  IndirectGemmInt16to32_8x4(dst, src, weight, ic8, oc4, oc4 * 4 * 16 * sizeof(int32_t));
+#else
+  for (int c = 0; c < oc4; c++) {
+    int filter_oc_offset = c * 16 * ic8 * C8NUM * C4NUM;
+    int dst_oc_offset = c * 16 * C4NUM;
+    for (int n = 0; n < real_cal_num; n++) {
+      int src_tile_offset = n * C8NUM;
+      int dst_tile_offset = dst_oc_offset + n * oc4 * C4NUM * 16;
+      for (int i = 0; i < 4; i++) {
+        int filter_h_offset = filter_oc_offset + i * 4 * ic8 * C8NUM * C4NUM;
+        int src_h_offset = src_tile_offset + i * C8NUM * ic8 * C8NUM * C4NUM;
+        int dst_h_offset = dst_tile_offset + i * 4 * 4;
+        for (int m = 0; m < 4; m++) {
+          int filter_w_offset = filter_h_offset + m * 4 * C8NUM * ic8;
+          int src_w_offset = src_h_offset + m * 8 * ic8 * C8NUM;
+          int dst_w_offset = dst_h_offset + m * C4NUM;
+
+          int32_t acc[4] = {0};
+          for (int z = 0; z < 4; z++) {
+            int filter_offset = filter_w_offset + z;
+            for (int j = 0; j < ic8; j++) {
+              int filter_c8_offset = filter_offset + j * 4 * 8;
+              int src_c8_offset = src_w_offset + j * 8 * 8;
+
+              for (int k = 0; k < 8; k++) {
+                const int16_t *w_ptr = weight + filter_c8_offset + k * 4;
+                const int16_t *input_ptr = src + src_c8_offset + k;
+                acc[z] += w_ptr[0] * input_ptr[0];
+              }
+            }
+            (dst + dst_w_offset + z)[0] = acc[z];
+          }
+        }
+      }
+    }
+  }
+#endif
+}
+
 // fp32 conv common
 void Conv(float *input_data, Packed *packed_weight, const float *bias_data, float *output_data,
           ConvParameter *conv_param) {
@@ -222,14 +272,10 @@ void Conv(float16_t *input_data, Packed *packed_weight, const float16_t *bias_da
   delete packed_input;
 }
 
-// fp16 convolution winograd
-void ConvWinogard(float16_t *input_data, float16_t *weight_data, const float16_t *bias_data, float16_t *output_data,
-                  ConvParameter *conv_param, int output_unit) {}
-
 // fp16 conv3x3
 void Conv3x3(float16_t *input_data, float16_t *transed_weight, const float16_t *bias_data, float16_t *output_data,
              ConvParameter *conv_param) {
-   // todo
+  // todo
   int thread_count = 1;
   int ic8 = UP_DIV(conv_param->input_channel_, C8NUM);
   int oc8 = UP_DIV(conv_param->output_channel_, C8NUM);
@@ -354,6 +400,8 @@ void Conv3x3(uint8_t *input_data, int16_t *transed_weight, const int32_t *bias_d
       Conv3x3InputTransform(input_data, tile_buffer, block_unit_buffer, start_index, real_cal_num, out_w_block,
                             conv_param);
       // todo GEMM
+      Conv3x3Uint8Gemm(tmp_dst_buffer, tile_buffer, transed_weight, output_channel, ic8, real_cal_num);
+
       Conv3x3OutputTransform(tmp_dst_buffer, tmp_out, bias_data, start_index, real_cal_num, out_w_block, conv_param);
     }
   }
