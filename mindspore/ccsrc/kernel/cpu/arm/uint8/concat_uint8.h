@@ -28,7 +28,7 @@ class ConcatUint8CPUKernel : public cpu::arm::LiteKernelMod {
  public:
   ConcatUint8CPUKernel() = default;
   ~ConcatUint8CPUKernel() override { delete quant_concat_parm_; };
-  void InitKernel(const CNodePtr &kernel_node, MsContext ctx) override;
+  void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
 

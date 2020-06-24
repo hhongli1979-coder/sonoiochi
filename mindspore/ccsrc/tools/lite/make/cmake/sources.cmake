@@ -82,6 +82,9 @@ set(MINNIE_SRC
         ${SRC_DIR}/device/cpu/arm/executor.cc
         ${SRC_DIR}/device/cpu/arm/graph.cc
         ${SRC_DIR}/device/cpu/arm/context.cc
+        ${SRC_DIR}/device/cpu/arm/op_factory.cc
+        ${SRC_DIR}/device/cpu/arm/op_registry.cc
+        ${SRC_DIR}/device/cpu/arm/allocator.cc
         ${SRC_DIR}/device/kernel_info.cc
         ${SRC_DIR}/device/kernel_runtime.cc
         ${SRC_DIR}/device/lite/kernel_runtime_extends.cc

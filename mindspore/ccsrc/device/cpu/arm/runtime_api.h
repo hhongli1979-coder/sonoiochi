@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINNIE_SRC_RUNTIME_RUNTIME_API_H_
-#define MINNIE_SRC_RUNTIME_RUNTIME_API_H_
+#ifndef MINDSPORE_CCSRC_DEVICE_CPU_ARM_RUNTIME_API_H_
+#define MINDSPORE_CCSRC_DEVICE_CPU_ARM_RUNTIME_API_H_
 #include <memory>
 
 #ifndef INTERNAL_API_DLL
@@ -49,4 +49,4 @@ INTERNAL_API_DLL void DoAllThreadBind(bool ifBind, int mode);
 #ifdef __cplusplus
 }
 #endif
-#endif  // MINNIE_SRC_RUNTIME_RUNTIME_API_H_
+#endif  // MINDSPORE_CCSRC_DEVICE_CPU_ARM_RUNTIME_API_H_

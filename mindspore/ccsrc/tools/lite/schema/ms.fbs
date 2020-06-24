@@ -37,7 +37,7 @@ table QuantParamArray {
 
 table TensorDef {
     // data type
-    dataType: DataType;
+    dataType: int;
     // shape
     dims: [int];
     format: Format;

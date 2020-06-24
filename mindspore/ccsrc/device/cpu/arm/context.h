@@ -14,13 +14,59 @@
  * limitations under the License.
  */
 
-#ifndef ENTRY_CONTEXT_H
-#define ENTRY_CONTEXT_H
-
-
-class context {
-
+#ifndef MINDSPORE_CCSRC_DEVICE_CPU_ARM_CONTEXT_H_
+#define MINDSPORE_CCSRC_DEVICE_CPU_ARM_CONTEXT_H_
+#include <string>
+#include "include/ms_tensor.h"
+#include "device/cpu/arm/allocator.h"
+namespace mindspore::device::cpu::arm {
+enum CpuBindMode {
+  MID_CPU = -1,   /**< bind mid cpu first */
+  HIGHER_CPU = 1, /**< bind higher cpu first */
+  NO_BIND = 0     /**< no bind */
 };
 
+typedef enum { DT_CPU, DT_GPU, DT_NPU } DeviceType;
 
-#endif //ENTRY_CONTEXT_H
+///\brief NPUContext defined by MindSpore predict
+typedef struct {
+  int freq{3};
+  int fmkType{0};
+  int modelType{0};
+  int deviceType{0};
+  std::string modelName = "default";
+} NPUContext;
+
+///\brief DeviceContext defined by MindSpore predict
+typedef struct {
+  DeviceType type;
+  //  DLContext primary;
+  NPUContext npuCtx;
+} DeviceContext;
+
+///\brief Context defined by MindSpore predict
+class MS_API Context {
+ public:
+  ///\brief Constructor of MindSpore predict context using default value for parameters
+  ///
+  ///\return Instance of MindSpore predict context.
+  Context();
+
+  ///\brief Constructor of MindSpore predict context using input value for parameters
+  ///
+  ///\param[in] threadNum Define the threadNum during the runtime.
+  ///\param[in] allocator Define the allocator for malloc.
+  ///\param[in] deviceCtx Define device information during the runtime.
+  Context(int threadNum, std::shared_ptr<Allocator> allocator, DeviceContext deviceCtx);
+
+  ///\brief Destructor of MindSpore predict context
+  virtual ~Context();
+
+ public:
+  DeviceContext deviceCtx;
+  int threadNum = 2;
+  std::shared_ptr<Allocator> allocator;
+  CpuBindMode cpuBindMode = MID_CPU;
+};
+}  // namespace mindspore::kernel::cpu::arm
+#endif  // MINDSPORE_CCSRC_DEVICE_CPU_ARM_CONTEXT_H_

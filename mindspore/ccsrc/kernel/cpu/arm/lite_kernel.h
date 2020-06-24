@@ -20,35 +20,54 @@
 #include "kernel/kernel_mod.h"
 #include "tools/lite/schema/inner/ms_generated.h"
 #include "utils/context/ms_context.h"
+#include "device/cpu/arm/context.h"
 #include "ir/lite/tensor.h"
 
 using mindspore::kernel::AddressPtr;
 namespace mindspore::kernel::cpu::arm {
-struct LiteKernel {
-  void Init(lite::OpDef def);
-  std::vector<tensor::Tensor *> inputs_;
-  std::vector<tensor::Tensor *> outputs_;
-  std::vector<LiteKernel *> in_kernel_;
-  std::vector<LiteKernel *> out_kernel_;
-  void Run();
-  void InferShape();
+enum OP_ARCH { kCPU, kGPU, kNPU, kInferShape };
+struct KernelDesc {
+  OP_ARCH arch;
+  lite::OpT type;
+
+  bool operator<(const KernelDesc &dst) const {
+    if (arch != dst.arch) {
+      return arch < dst.arch;
+    } else {
+      return type < dst.type;
+    }
+  }
+};
+
+struct OpParameter {
+  char *name;
 };
 
 class LiteKernelMod : public KernelMod {
  public:
-  virtual void InitKernel(const CNodePtr &kernel_node, MsContext ctx) = 0;
-  virtual void InitKernel(const lite::OpDef *kernel_node) = 0;
+  LiteKernelMod(OpParameter *opParameter) : opParameter(opParameter) {};
   virtual bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                       const std::vector<AddressPtr> &outputs, void *stream_ptr) = 0;
   virtual int InferShape() = 0;
   virtual int ReSize() = 0;
-  LiteKernel *GetKernel() { return this->kernel; }
+  virtual void Run() = 0;
 
  private:
-  std::string type_;
-  std::string name_;
-  LiteKernel *kernel;
+  const KernelDesc *desc;
+  OpParameter *opParameter;
+  std::vector<tensor::Tensor *> inputs_;
+  std::vector<tensor::Tensor *> outputs_;
+  std::vector<LiteKernelMod *> in_kernel_;
+  std::vector<LiteKernelMod *> out_kernel_;
 };
+
+typedef LiteKernelMod *(*KernelCreator)(const std::vector<tensor::Tensor *> &inputs,
+                                     const std::vector<tensor::Tensor *> &outputs, const lite::OpDef &opDef,
+                                     const device::cpu::arm::Context *ctx, const KernelDesc &desc);
+
+//typedef LiteKernelMod *(*KernelCreator)(const std::vector<tensor::Tensor *> &inputs,
+//                                        const std::vector<tensor::Tensor *> &outputs, const CNodePtr &node,
+//                                        const device::cpu::arm::Context *ctx, const KernelDesc &desc);
 
 class LiteKernelModUtil {
   int SetInput(LiteKernelMod &kernelMod, std::vector<tensor::Tensor *> inputs);

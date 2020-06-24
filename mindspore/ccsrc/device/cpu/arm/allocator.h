@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINNIE_SRC_RUNTIME_ALLOCATOR_H_
-#define MINNIE_SRC_RUNTIME_ALLOCATOR_H_
+#ifndef MINDSPORE_CCSRC_DEVICE_CPU_ARM_ALLOCATOR_H_
+#define MINDSPORE_CCSRC_DEVICE_CPU_ARM_ALLOCATOR_H_
 
 #include <memory>
 #include <string>
@@ -25,8 +25,7 @@
 #include <unordered_map>
 #include <unordered_set>
 
-namespace mindspore {
-namespace minnie {
+namespace mindspore::device::cpu::arm {
 struct AllocatorContext {
   int shiftFactor;
   bool lockFlag;
@@ -74,7 +73,6 @@ class DefaultAllocator : public Allocator {
 
 #define MAX_MALLOC_SIZE 500 * 1024 * 1024
 
-}  // namespace minnie
-}  // namespace mindspore
+}  // namespace mindspore::kernel::cpu::arm
 
-#endif  // MINNIE_SRC_RUNTIME_ALLOCATOR_H_
+#endif  // MINDSPORE_CCSRC_DEVICE_CPU_ARM_ALLOCATOR_H_

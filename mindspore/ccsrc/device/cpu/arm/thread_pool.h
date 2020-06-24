@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINNIE_SRC_RUNTIME_THREAD_POOL_H_
-#define MINNIE_SRC_RUNTIME_THREAD_POOL_H_
+#ifndef MINDSPORE_CCSRC_DEVICE_CPU_ARM_THREAD_POOL_H_
+#define MINDSPORE_CCSRC_DEVICE_CPU_ARM_THREAD_POOL_H_
 
 #include <mutex>
 #include <condition_variable>
@@ -127,4 +127,4 @@ class ThreadPool {
 }  // namespace minnie
 }  // namespace mindspore
 
-#endif  // MINNIE_SRC_RUNTIME_THREAD_POOL_H_
+#endif  // MINDSPORE_CCSRC_DEVICE_CPU_ARM_THREAD_POOL_H_

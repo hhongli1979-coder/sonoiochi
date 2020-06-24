@@ -2,6 +2,8 @@ file(GLOB_RECURSE DEVICE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "common/*
     "kernel_info.cc" "kernel_runtime.cc" "memory_manager.cc" "kernel_runtime_manager.cc" "convert_tensor_utils.cc" "kernel_runtime_extends.cc"
 )
 
+list(REMOVE_ITEM DEVICE_SRC_LIST "lite/kernel_runtime_extends.cc")
+
 if (ENABLE_GPU)
     list(APPEND DEVICE_SRC_LIST "gpu/distribution/collective_init.cc")
 else ()
@@ -17,6 +19,15 @@ if (ENABLE_CPU)
     if (NOT ENABLE_MPI)
         list(REMOVE_ITEM CPU_SRC_LIST "cpu/mpi/mpi_adapter.cc")
     endif ()
+    list(REMOVE_ITEM CPU_SRC_LIST
+            "cpu/arm/allocator.cc"
+            "cpu/arm/context.cc"
+            "cpu/arm/executor.cc"
+            "cpu/arm/graph.cc"
+            "cpu/arm/op_factory.cc"
+            "cpu/arm/op_registry.cc"
+            "cpu/arm/thread_pool.cc"
+            )
 endif ()
 
 if (ENABLE_MPI)

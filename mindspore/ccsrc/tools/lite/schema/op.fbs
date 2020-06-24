@@ -22,7 +22,7 @@ enum ResizeMethod: byte {
     NEAREST_NEIGHBOR = 1
 }
 
-enum DataType : int {
+/*enum DataType : int {
   DT_FLOAT = 0,
   DT_FLOAT16 = 1,
   DT_INT8 = 2,
@@ -33,7 +33,7 @@ enum DataType : int {
   DT_INT64 = 9,
   DT_UINT16 = 10,
   DT_UNDEFINED = 16
-}
+}*/
 
 enum Format : int {
     NCHW = 0,
@@ -437,7 +437,7 @@ table Stack {
 }
 
 table Range {
-    dType: DataType;
+    dType: int;
     start: int;
     limit: int;
     delta: int;
@@ -457,8 +457,8 @@ table Cast {
 }
 
 table QuantDTypeCast {
-    srcT: DataType;
-    dstT: DataType;
+    srcT: int;
+    dstT: int;
 }
 
 table Split {

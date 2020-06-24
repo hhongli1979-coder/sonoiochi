@@ -32,7 +32,7 @@ class Convolution3x3Uint8CPUKernel : public cpu::arm::LiteKernelMod {
     free(transformed_filter_addr_);
     free(new_bias_data_);
   };
-  void InitKernel(const CNodePtr &kernel_node, MsContext ctx) override;
+  void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
 
