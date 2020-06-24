@@ -22,14 +22,17 @@ This is an example of training ResNet-50 with ImageNet2012 dataset in MindSpore.
 
 ```shell
 .
-├── crossentropy.py                 # CrossEntropy loss function
-├── config.py                       # parameter configuration
-├── dataset.py                      # data preprocessing
+├── README.md
+├── src
+    ├── crossentropy.py                 # CrossEntropy loss function
+    ├── config.py                       # parameter configuration
+    ├── dataset.py                      # data preprocessing
+    └── lr_generator.py                 # generate learning rate for each step
+├── scripts
+    ├── run_distribute_train.sh         # launch distributed training(8 pcs)
+    ├── run_infer.sh                    # launch infering
+    └── run_standalone_train.sh         # launch standalone training(1 pcs)
 ├── eval.py                         # infer script
-├── lr_generator.py                 # generate learning rate for each step
-├── run_distribute_train.sh         # launch distributed training(8 pcs)
-├── run_infer.sh                    # launch infering
-├── run_standalone_train.sh         # launch standalone training(1 pcs)
 └── train.py                        # train script
 ```
 

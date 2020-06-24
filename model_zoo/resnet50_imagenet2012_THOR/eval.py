@@ -17,13 +17,13 @@ eval.
 """
 import os
 import argparse
-from dataset import create_dataset
-from config import config
+from src.dataset_imagenet import create_dataset
+from src.config import config
 from mindspore import context
 from mindspore.model_zoo.resnet import resnet50
 from mindspore.train.model import Model
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
-from crossentropy import CrossEntropy
+from src.crossentropy import CrossEntropy
 
 parser = argparse.ArgumentParser(description='Image classification')
 parser.add_argument('--run_distribute', type=bool, default=False, help='Run distribute')
@@ -32,24 +32,22 @@ parser.add_argument('--do_train', type=bool, default=False, help='Do train or no
 parser.add_argument('--do_eval', type=bool, default=True, help='Do eval or not.')
 parser.add_argument('--checkpoint_path', type=str, default=None, help='Checkpoint file path')
 parser.add_argument('--dataset_path', type=str, default=None, help='Dataset path')
-parser.add_argument('--device_target', type=str, default='Ascend', help='Device target')
 args_opt = parser.parse_args()
-target = args_opt.device_target
-context.set_context(mode=context.GRAPH_MODE, device_target=target, save_graphs=False)
-if target == "Ascend":
-    device_id = int(os.getenv('DEVICE_ID'))
-    context.set_context(device_id=device_id)
+
+device_id = int(os.getenv('DEVICE_ID'))
+
+context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=False)
+context.set_context(device_id=device_id)
 
 if __name__ == '__main__':
 
     net = resnet50(class_num=config.class_num)
-    if not config.use_label_smooth:
+    if not config.label_smooth:
         config.label_smooth_factor = 0.0
     loss = CrossEntropy(smooth_factor=config.label_smooth_factor, num_classes=config.class_num)
 
     if args_opt.do_eval:
-        dataset = create_dataset(dataset_path=args_opt.dataset_path, do_train=False, batch_size=config.batch_size,
-                                 target=target)
+        dataset = create_dataset(dataset_path=args_opt.dataset_path, do_train=False, batch_size=config.batch_size)
         step_size = dataset.get_dataset_size()
 
         if args_opt.checkpoint_path:
