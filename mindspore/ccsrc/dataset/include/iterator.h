@@ -20,8 +20,7 @@
 #include <unordered_map>
 #include <memory>
 #include <vector>
-
-#include "tensor.h"
+#include "status.h"
 
 namespace mindspore {
 namespace dataset {
@@ -31,6 +30,7 @@ class ExecutionTree;
 class DatasetIterator;
 class DatasetOp;
 class Dataset;
+class Tensor;
 
 using TensorMap = std::unordered_map<std::string, std::shared_ptr<Tensor>>;
 

@@ -20,7 +20,7 @@
 #include <vector>
 #include <memory>
 #include <set>
-#include "tensor.h"
+#include <map>
 #include "iterator.h"
 
 namespace mindspore {

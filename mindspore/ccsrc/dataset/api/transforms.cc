@@ -15,6 +15,7 @@
  */
 
 #include "dataset/include/transforms.h"
+#include "dataset/kernels/image/image_utils.h"
 #include "dataset/kernels/image/normalize_op.h"
 #include "dataset/kernels/image/decode_op.h"
 #include "dataset/kernels/image/resize_op.h"

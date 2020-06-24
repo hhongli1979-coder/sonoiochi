@@ -19,13 +19,13 @@
 
 #include <vector>
 #include <memory>
-#include "dataset/kernels/image/image_utils.h"
 
 namespace mindspore {
 namespace dataset {
 
 // Forward declare
 class TensorOp;
+enum class BorderType;
 
 // Transform operations for performing computer vision.
 namespace vision
