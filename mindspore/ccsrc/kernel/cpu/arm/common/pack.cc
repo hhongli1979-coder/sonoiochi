@@ -168,10 +168,6 @@ void PackWeight(float *weight_data, ConvParameter *conv_param, Packed *packed_we
   packed_weight->data_ = malloc(pack_weight_size * sizeof(float));
   float *packed_weight_data = (float *)(packed_weight->data_);
 
-  float *reset_weight_data = (float *)(malloc(pack_weight_size * sizeof(float)));
-  memset(reset_weight_data, 0, pack_weight_size * sizeof(float));
-  memcpy(reset_weight_data, weight_data, kernel_size * sizeof(float));
-
   int unit_size = tile_num * inchannel_block;
   int block_size = pack_weight_size / kernel_block;
 
@@ -181,14 +177,18 @@ void PackWeight(float *weight_data, ConvParameter *conv_param, Packed *packed_we
     for (int i = 0; i < channel_block; i++) {
       int channel_block_stride = kernel_plane_stride + i * inchannel_block * out_channel;
       int packed_channel_block_size = packed_kernel_plane_stride + i * unit_size;
-      for (int h = 0; h < inchannel_block; h++) {
+      int ic_remainder = in_channel - i * channel_block * inchannel_block;
+      int real_ic_num = ic_remainder < inchannel_block ? ic_remainder : inchannel_block;
+      for (int h = 0; h < real_ic_num; h++) {
         int block_stride = channel_block_stride + h * out_channel;
         int packed_block_stride = packed_channel_block_size + h * tile_num;
         for (int j = 0; j < kernel_block; j++) {
           int kernel_block_stride = block_stride + j * tile_num;
           int packed_kernel_block_size = packed_block_stride + j * block_size;
-          for (int k = 0; k < tile_num; k++) {
-            float *origin_data_ptr = reset_weight_data + kernel_block_stride + k;
+          int oc_remainder = out_channel - j * kernel_block * tile_num;
+          int real_oc_num = oc_remainder < tile_num ? oc_remainder : tile_num;
+          for (int k = 0; k < real_oc_num; k++) {
+            float *origin_data_ptr = weight_data + kernel_block_stride + k;
             float *packed_data_ptr = packed_weight_data + packed_kernel_block_size + k;
             *packed_data_ptr = *origin_data_ptr;
           }
@@ -197,7 +197,6 @@ void PackWeight(float *weight_data, ConvParameter *conv_param, Packed *packed_we
     }      // channel block loop
   }        // kernel plane loop
   packed_weight->packed_ = true;
-  free(reset_weight_data);
 }
 
 void PackWeight(uint8_t *weight_data, ConvParameter *conv_param, Packed *packed_weight) {
