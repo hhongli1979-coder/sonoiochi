@@ -52,7 +52,7 @@ void Conv3x3(float16_t *input_data, float16_t *transed_weight, const float16_t *
 #endif
 
 // uint8 convolution common
-void Conv(uint8_t *input_data, uint8_t *weight_data, const int32_t *bias_data, uint8_t *output_data,
+void Conv(uint8_t *input_data, Packed *packed_weight, const int32_t *bias_data, uint8_t *output_data,
           ConvParameter *conv_param);
 
 // uint8 convolution 3x3

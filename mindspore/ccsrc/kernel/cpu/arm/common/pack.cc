@@ -18,6 +18,55 @@
 
 namespace mindspore::kernel {
 #ifdef ENABLE_FP16
+void Im2ColPackUnit(float16_t *input_data, ConvParameter *conv_param, float16_t *packed_input, int real_cal_num,
+                    int block_index) {
+  // input format : nhwc
+  int kernel_h = conv_param->kernel_h_;
+  int kernel_w = conv_param->kernel_w_;
+  int stride_h = conv_param->stride_h_;
+  int stride_w = conv_param->stride_w_;
+  int pad_h = conv_param->pad_h_;
+  int pad_w = conv_param->pad_w_;
+  int dilation_h = conv_param->dilation_h_;
+  int dilation_w = conv_param->dilation_w_;
+  int in_channel = conv_param->input_channel_;
+  int in_h = conv_param->input_h_;
+  int in_w = conv_param->input_w_;
+  int out_w = conv_param->output_w_;
+  int channel_block = UP_DIV(in_channel, 8);
+  int kernel_plane = kernel_h * kernel_w;
+
+  for (int i = 0; i < real_cal_num; i++) {
+    int block_start = block_index + i;
+    int input_h = block_start / out_w * stride_h - pad_h;
+    int input_w = block_start % out_w * stride_w - pad_w;
+    for (int j = 0; j < kernel_h; j++) {
+      int input_y = input_h + j * dilation_h;
+      if (input_y < 0 || input_y >= in_h) {
+        continue;
+      }
+      int input_y_stride = input_y * in_w * in_channel;
+      for (int n = 0; n < kernel_w; n++) {
+        int input_x = input_w + n * dilation_w;
+        if (input_x < 0 || input_x >= in_w) {
+          continue;
+        }
+        int input_x_stride = input_y_stride + input_x * in_channel;
+        int input_plane_offset = (j * kernel_w + n) * real_cal_num * C8NUM;
+        for (int m = 0; m < channel_block; m++) {
+          int channel_block_stride = input_x_stride + m * C8NUM;
+          int channel_block_offset = input_plane_offset + m * real_cal_num * C8NUM * kernel_plane;
+          for (int z = 0; z < C8NUM; z++) {
+            float *origin_data_ptr = input_data + channel_block_stride + z;
+            float *packed_input_ptr = packed_input + channel_block_offset + z;
+            *packed_input_ptr = *origin_data_ptr;
+          }
+        }  // channel_block loop
+      }    // kernel_w loop
+    }      // kernel_h loop
+  }        // tile num loop
+}
+
 void PackWeight(float16_t *weight_data, ConvParameter *conv_param, Packed *packed_weight) {
   // original weight format : hwio
   int tile_num = 8;
@@ -200,6 +249,7 @@ void PackWeight(float *weight_data, ConvParameter *conv_param, Packed *packed_we
 }
 
 void PackWeight(uint8_t *weight_data, ConvParameter *conv_param, Packed *packed_weight) {
+  // todo
   // original weight format : hwio
   int tile_num = 4;
   int inchannel_block = 4;
@@ -367,6 +417,55 @@ void Im2ColPack(float *input_data, ConvParameter *conv_param, Packed *packed_inp
     }          // out block loop
   }            // input batch loop
   packed_input->packed_ = true;
+}
+
+void Im2ColPackUnit(uint8_t *input_data, ConvParameter *conv_param, uint8_t *packed_input, int real_cal_num,
+                    int block_index) {
+  // todo
+  // input format : nhwc
+  int kernel_h = conv_param->kernel_h_;
+  int kernel_w = conv_param->kernel_w_;
+  int stride_h = conv_param->stride_h_;
+  int stride_w = conv_param->stride_w_;
+  int pad_h = conv_param->pad_h_;
+  int pad_w = conv_param->pad_w_;
+  int dilation_h = conv_param->dilation_h_;
+  int dilation_w = conv_param->dilation_w_;
+  int in_channel = conv_param->input_channel_;
+  int in_h = conv_param->input_h_;
+  int in_w = conv_param->input_w_;
+  int out_w = conv_param->output_w_;
+  int channel_block = UP_DIV(in_channel, 4);
+
+  for (int i = 0; i < real_cal_num; i++) {
+    int block_start = block_index + i;
+    int input_h = block_start / out_w * stride_h - pad_h;
+    int input_w = block_start % out_w * stride_w - pad_w;
+    for (int j = 0; j < kernel_h; j++) {
+      int input_y = input_h + j * dilation_h;
+      if (input_y < 0 || input_y >= in_h) {
+        continue;
+      }
+      int input_y_stride = input_y * in_w * in_channel;
+      for (int n = 0; n < kernel_w; n++) {
+        int input_x = input_w + n * dilation_w;
+        if (input_x < 0 || input_x >= in_w) {
+          continue;
+        }
+        int input_x_stride = input_y_stride + input_x * in_channel;
+        int input_plane_offset = (j * kernel_w + n) * real_cal_num * C4NUM * channel_block;
+        for (int m = 0; m < channel_block; m++) {
+          int channel_block_stride = input_x_stride + m * C4NUM;
+          int channel_block_offset = input_plane_offset + m * real_cal_num * C4NUM;
+          for (int z = 0; z < C4NUM; z++) {
+            uint8_t *origin_data_ptr = input_data + channel_block_stride + z;
+            uint8_t *packed_input_ptr = packed_input + channel_block_offset + z;
+            *packed_input_ptr = *origin_data_ptr;
+          }
+        }  // channel_block loop
+      }    // kernel_w loop
+    }      // kernel_h loop
+  }        // tile num loop
 }
 
 void Im2ColPack(uint8_t *input_data, ConvParameter *conv_param, Packed *packed_input) {
