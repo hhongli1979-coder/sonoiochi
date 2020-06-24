@@ -227,7 +227,7 @@ class AddNEliminater : public AnfVisitor {
     bool changed = false;
     do {
       changed = false;
-      changed |= Process(new_fg);
+      changed = changed || Process(new_fg);
     } while (changed);
 
     if (!need_update_) {
@@ -315,7 +315,7 @@ class AddNEliminater : public AnfVisitor {
       }
     }
 
-    need_update_ |= changed;
+    need_update_ = need_update_ || changed;
     return changed;
   }
 
