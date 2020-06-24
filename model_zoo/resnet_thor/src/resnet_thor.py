@@ -19,7 +19,7 @@ import mindspore.nn as nn
 from mindspore.common.tensor import Tensor
 from mindspore.ops import operations as P
 
-from model.thor_layer import Conv2d_Thor, Dense_Thor
+from src.thor_layer import Conv2d_Thor, Dense_Thor
 
 
 def calculate_gain(nonlinearity, param=None):

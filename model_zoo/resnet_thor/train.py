@@ -26,13 +26,12 @@ from mindspore.parallel._auto_parallel_context import auto_parallel_context
 from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, LossMonitor, TimeMonitor
 from mindspore.train.loss_scale_manager import FixedLossScaleManager
 from mindspore.train.model import ParallelMode
-from model.model_thor import Model
-from model.resnet import resnet50
-from model.thor import THOR
-
-from config import config
-from crossentropy import CrossEntropy
-from dataset_imagenet import create_dataset
+from src.model_thor import Model
+from src.resnet_thor import resnet50
+from src.thor import THOR
+from src.config import config
+from src.crossentropy import CrossEntropy
+from src.dataset_imagenet import create_dataset
 
 random.seed(1)
 np.random.seed(1)
@@ -85,6 +84,9 @@ def get_model_damping(global_step, damping_init, decay_rate, total_epochs, steps
 
 
 if __name__ == '__main__':
+    if not os.path.exists(args_opt.dataset_path):
+        raise SystemExit("error: DATASET_PATH={} is not a directory.".format(args_opt.dataset_path))
+
     if not args_opt.do_eval and args_opt.run_distribute:
         context.set_auto_parallel_context(device_num=args_opt.device_num, parallel_mode=ParallelMode.DATA_PARALLEL,
                                           mirror_mean=True, parameter_broadcast=True)
