@@ -40,6 +40,7 @@ class BatchDataset;
 class RepeatDataset;
 class MapDataset;
 class ShuffleDataset;
+class Cifar10Dataset;
 class DataSchema;
 
 /// \class Dataset datasets.h
@@ -156,6 +157,16 @@ public:
   /// \param[in] buffer_size The size of the buffer (must be larger than 1) for shuffling
   /// \return Shared pointer to the current ShuffleDataset
   std::shared_ptr<ShuffleDataset> Shuffle(int32_t shuffle_size);
+
+  /// \brief Function to create a Cifar10 Dataset
+  /// \notes The generated dataset has two columns ['image', 'label']
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset
+  /// \param[in] num_samples The number of images to be included in the dataset
+  /// \param[in] sampler Object used to choose samples from the dataset. If sampler is `nullptr`, A `RandomSampler`
+  ///    will be used to randomly iterate the entire dataset
+  /// \return Shared pointer to the current Dataset
+  static std::shared_ptr<Cifar10Dataset> Cifar10(const std::string &dataset_dir, int32_t num_samples,
+                                                 std::shared_ptr<Sampler> sampler);
 
  protected:
   std::vector<std::shared_ptr<Dataset>> children;
@@ -327,6 +338,28 @@ class MapDataset : public Dataset {
   std::vector<std::shared_ptr<TensorOp>> operations_;
   std::vector<std::string> input_columns_;
   std::vector<std::string> output_columns_;
+};
+
+class Cifar10Dataset : public Dataset {
+ public:
+  /// \brief Constructor
+  Cifar10Dataset(const std::string &dataset_dir, int32_t num_samples, std::shared_ptr<Sampler> sampler);
+
+  /// \brief Destructor
+  ~Cifar10Dataset() = default;
+
+  /// \brief a base class override function to create a runtime dataset op object from this class
+  /// \return shared pointer to the newly created DatasetOp
+  std::shared_ptr<DatasetOp> Build() override;
+
+  /// \brief Parameters validation
+  /// \return bool true if all the params are valid
+  bool ValidateParams() override;
+
+ private:
+  std::string dataset_dir_;
+  int32_t num_samples_;
+  std::shared_ptr<Sampler> sampler_;
 };
 
 }  // namespace dataset
