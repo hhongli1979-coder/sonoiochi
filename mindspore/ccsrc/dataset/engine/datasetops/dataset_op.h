@@ -24,6 +24,7 @@
 #include "dataset/core/constants.h"
 #include "dataset/engine/db_connector.h"
 #include "dataset/util/status.h"
+#include "dataset/core/global_context.h"
 
 namespace mindspore {
 namespace dataset {

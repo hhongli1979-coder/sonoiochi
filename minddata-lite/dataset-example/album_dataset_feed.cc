@@ -52,11 +52,13 @@ int main()
     shared_ptr<Iterator> iter = ds->CreateIterator();
 
     // Iterate the dataset and get the each row
-    
+
     uint64_t i = 0;
     for (auto &row: *iter) {
         i++;
-        auto image = row["image"];
+        // 'auto' will work too, using explicit type to make it clear.
+        shared_ptr<Tensor> image = row["image"];
+        cout << "Image shape: " << image->shape() << endl;
         string tensor_name = "./image_" + to_string(i) + ".JPEG";
         SaveImageTensor(image, tensor_name);
         int64_t id=3;

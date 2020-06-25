@@ -30,9 +30,7 @@ namespace py = pybind11;
 #endif
 
 #include "dataset/core/constants.h"
-#include "dataset/core/global_context.h"
-#include "dataset/util/allocator.h"
-
+#include "dataset/util/status.h"
 
 namespace mindspore {
 namespace dataset {

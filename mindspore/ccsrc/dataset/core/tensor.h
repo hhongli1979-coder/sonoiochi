@@ -129,11 +129,7 @@ class Tensor {
   /// \param out [out] output tensor to be generated
   /// \param in [in] orginal tensor to be copied
   /// \return Status
-  static Status CreateTensor(std::shared_ptr<Tensor> *out, const std::shared_ptr<Tensor> &in) {
-    const TensorAlloc *alloc = GlobalContext::Instance()->tensor_allocator();
-    *out = std::allocate_shared<Tensor>(*alloc, in->shape(), in->type(), in->GetBuffer(), in->SizeInBytes());
-    return Status::OK();
-  }
+  static Status CreateTensor(std::shared_ptr<Tensor> *out, const std::shared_ptr<Tensor> &in);
 
 #ifndef ENABLE_ANDROID
   // A static factory method to create a Tensor from a given py::array.
