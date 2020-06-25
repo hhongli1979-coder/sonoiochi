@@ -25,6 +25,7 @@
 #include "dataset/kernels/image/random_horizontal_flip_op.h"
 #include "dataset/kernels/image/random_vertical_flip_op.h"
 #include "dataset/kernels/image/cut_out_op.h"
+#include "dataset/kernels/image/random_color_adjust_op.h"
 #include "dataset/kernels/image/pad_op.h"
 
 namespace mindspore {
@@ -226,6 +227,61 @@ namespace vision
     std::shared_ptr<CutOutOp> tensor_op = std::make_shared<CutOutOp>(length, length, num_patches, false, 0, 0, 0);
     return tensor_op;
 }
+
+  // Function to create RandomColorAdjustOp.
+  std::shared_ptr<TensorOp> RandomColorAdjust(std::vector<float> brightness, std::vector<float> contrast,
+                                              std::vector<float> saturation, std::vector<float> hue) {
+    // Do some input validation.
+    if (brightness.empty() || brightness.size() > 2) {
+      MS_LOG(ERROR) << "RandomColorAdjust: brightness must be a vector of one or two values";
+      return nullptr;
+    }
+    if (contrast.empty() || contrast.size() > 2) {
+      MS_LOG(ERROR) << "RandomColorAdjust: contrast must be a vector of one or two values";
+      return nullptr;
+    }
+    if (saturation.empty() || saturation.size() > 2) {
+      MS_LOG(ERROR) << "RandomColorAdjust: saturation must be a vector of one or two values";
+      return nullptr;
+    }
+    if (hue.empty() || hue.size() > 2) {
+      MS_LOG(ERROR) << "RandomColorAdjust: hue must be a vector of one or two values";
+      return nullptr;
+    }
+
+    float brightness_lb, brightness_ub, contrast_lb, contrast_ub, saturation_lb, saturation_ub, hue_lb, hue_ub;
+
+    brightness_lb = brightness[0];
+    brightness_ub = brightness[0];
+
+    if (brightness.size() == 2)
+      brightness_ub = brightness[1];
+
+    contrast_lb = contrast[0];
+    contrast_ub = contrast[0];
+
+    if (contrast.size() == 2)
+      contrast_ub = contrast[1];
+
+    saturation_lb = saturation[0];
+    saturation_ub = saturation[0];
+
+    if (saturation.size() == 2)
+      saturation_ub = saturation[1];
+
+    hue_lb = hue[0];
+    hue_ub = hue[0];
+
+    if (hue.size() == 2)
+      hue_ub = hue[1];
+
+    std::shared_ptr<RandomColorAdjustOp> tensor_op = std::make_shared<RandomColorAdjustOp>(brightness_lb, brightness_ub,
+                                                                                           contrast_lb, contrast_ub,
+                                                                                           saturation_lb, saturation_ub,
+                                                                                           hue_lb, hue_ub);
+    return tensor_op;
+}
+
 }  // namespace vision
 }  // namespace dataset
 }  // namespace mindspore

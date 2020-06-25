@@ -1,0 +1,1 @@
+../../tests/ut/cpp/dataset/random_color_adjust_op_test.cc
