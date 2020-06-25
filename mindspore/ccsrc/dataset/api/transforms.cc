@@ -25,6 +25,7 @@
 #include "dataset/kernels/image/random_horizontal_flip_op.h"
 #include "dataset/kernels/image/random_vertical_flip_op.h"
 #include "dataset/kernels/image/cut_out_op.h"
+#include "dataset/kernels/image/random_color_adjust_op.h"
 #include "dataset/kernels/image/pad_op.h"
 
 namespace mindspore {
@@ -139,6 +140,19 @@ std::shared_ptr<CutOutOperation> CutOut(int32_t length, int32_t num_patches) {
   return op;
 }
 
+// Function to create RandomColorAdjustOperation.
+std::shared_ptr<RandomColorAdjustOperation> RandomColorAdjust(std::vector<float> brightness,
+                                                              std::vector<float> contrast,
+                                                              std::vector<float> saturation,
+                                                              std::vector<float> hue) {
+  auto op = std::make_shared<RandomColorAdjustOperation>(brightness, contrast, saturation, hue);
+  // Input validation
+  if (!op->ValidateParams()) {
+    return nullptr;
+  }
+  return op;
+}
+
 /* ####################################### Derived TensorOperation classes ################################# */
 
 // NormalizeOperation
@@ -195,7 +209,7 @@ std::shared_ptr<TensorOp> ResizeOperation::Build() {
 // RandomCropOperation
 RandomCropOperation::RandomCropOperation(std::vector<int32_t> size, std::vector<int32_t> padding, bool pad_if_needed,
                                          std::vector<uint8_t> fill_value)
-    : size_(size), padding_(padding), pad_if_needed_(pad_if_needed), fill_value_(fill_value) {}
+  : size_(size), padding_(padding), pad_if_needed_(pad_if_needed), fill_value_(fill_value) {}
 
 bool RandomCropOperation::ValidateParams() {
   if (size_.empty() || size_.size() > 2) {
@@ -264,7 +278,7 @@ std::shared_ptr<TensorOp> CenterCropOperation::Build() {
 
 // UniformAugOperation
 UniformAugOperation::UniformAugOperation(std::vector<std::shared_ptr<TensorOperation>> op_list, int32_t num_ops)
-    : op_list_(op_list), num_ops_(num_ops) {}
+  : op_list_(op_list), num_ops_(num_ops) {}
 
 bool UniformAugOperation::ValidateParams() { return true; }
 
@@ -299,7 +313,7 @@ std::shared_ptr<TensorOp> RandomVerticalFlipOperation::Build() {
 
 // PadOperation
 PadOperation::PadOperation(std::vector<int32_t> padding, std::vector<uint8_t> fill_value, BorderType padding_mode)
-    : padding_(padding), fill_value_(fill_value), padding_mode_(padding_mode) {}
+  : padding_(padding), fill_value_(fill_value), padding_mode_(padding_mode) {}
 
 bool PadOperation::ValidateParams() {
   if (padding_.empty() || padding_.size() == 3 || padding_.size() > 4) {
@@ -369,6 +383,66 @@ bool CutOutOperation::ValidateParams() {
 
 std::shared_ptr<TensorOp> CutOutOperation::Build() {
   std::shared_ptr<CutOutOp> tensor_op = std::make_shared<CutOutOp>(length_, length_, num_patches_, false, 0, 0, 0);
+  return tensor_op;
+}
+
+// RandomColorAdjustOperation.
+RandomColorAdjustOperation::RandomColorAdjustOperation(std::vector<float> brightness, std::vector<float> contrast,
+                                                       std::vector<float> saturation, std::vector<float> hue)
+  : brightness_(brightness), contrast_(contrast), saturation_(saturation), hue_(hue) {}
+
+bool RandomColorAdjustOperation::ValidateParams() {
+    // Do some input validation.
+    if (brightness_.empty() || brightness_.size() > 2) {
+      MS_LOG(ERROR) << "RandomColorAdjust: brightness must be a vector of one or two values";
+      return false;
+    }
+    if (contrast_.empty() || contrast_.size() > 2) {
+      MS_LOG(ERROR) << "RandomColorAdjust: contrast must be a vector of one or two values";
+      return false;
+    }
+    if (saturation_.empty() || saturation_.size() > 2) {
+      MS_LOG(ERROR) << "RandomColorAdjust: saturation must be a vector of one or two values";
+      return false;
+    }
+    if (hue_.empty() || hue_.size() > 2) {
+      MS_LOG(ERROR) << "RandomColorAdjust: hue must be a vector of one or two values";
+      return false;
+    }
+    return true;
+}
+
+std::shared_ptr<TensorOp> RandomColorAdjustOperation::Build(){
+  float brightness_lb, brightness_ub, contrast_lb, contrast_ub, saturation_lb, saturation_ub, hue_lb, hue_ub;
+
+  brightness_lb = brightness_[0];
+  brightness_ub = brightness_[0];
+
+  if (brightness_.size() == 2)
+    brightness_ub = brightness_[1];
+
+  contrast_lb = contrast_[0];
+  contrast_ub = contrast_[0];
+
+  if (contrast_.size() == 2)
+    contrast_ub = contrast_[1];
+
+  saturation_lb = saturation_[0];
+  saturation_ub = saturation_[0];
+
+  if (saturation_.size() == 2)
+    saturation_ub = saturation_[1];
+
+  hue_lb = hue_[0];
+  hue_ub = hue_[0];
+
+  if (hue_.size() == 2)
+    hue_ub = hue_[1];
+
+  std::shared_ptr<RandomColorAdjustOp> tensor_op = std::make_shared<RandomColorAdjustOp>(brightness_lb, brightness_ub,
+                                                                                         contrast_lb, contrast_ub,
+                                                                                         saturation_lb, saturation_ub,
+                                                                                         hue_lb, hue_ub);
   return tensor_op;
 }
 

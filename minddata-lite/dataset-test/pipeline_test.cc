@@ -29,7 +29,7 @@
 #include "dataset/include/status.h"
 #include "dataset/include/transforms.h"
 #include "dataset/include/iterator.h"
-#include "dataset/kernels/image/image_utils.h"
+#include "dataset/core/constants.h"
 #include "dataset/include/samplers.h"
 
 using namespace mindspore::dataset::api;
@@ -535,13 +535,13 @@ TEST_F(MindDataTestPipeline, TestPad) {
   EXPECT_TRUE(ds != nullptr);
 
   // Create objects for the tensor ops
-  std::shared_ptr<TensorOperation> pad_op1 = vision::Pad({1, 2, 3, 4}, {0}, BorderType::kConstant);
+  std::shared_ptr<TensorOperation> pad_op1 = vision::Pad({1, 2, 3, 4}, {0}, BorderType::kSymmetric);
   EXPECT_TRUE(pad_op1 != nullptr);
 
   std::shared_ptr<TensorOperation> pad_op2 = vision::Pad({1}, {1, 1, 1}, BorderType::kEdge);
   EXPECT_TRUE(pad_op2 != nullptr);
 
-  std::shared_ptr<TensorOperation> pad_op3 = vision::Pad({1, 4}, {0}, BorderType::kSymmetric);
+  std::shared_ptr<TensorOperation> pad_op3 = vision::Pad({1, 4});
   EXPECT_TRUE(pad_op3 != nullptr);
 
   // Create a Map operation on ds
@@ -590,11 +590,14 @@ TEST_F(MindDataTestPipeline, TestCutOut) {
   EXPECT_TRUE(ds != nullptr);
 
   // Create objects for the tensor ops
-  std::shared_ptr<TensorOperation> cut_out = vision::CutOut(30, 5);
-  EXPECT_TRUE(cut_out != nullptr);
+  std::shared_ptr<TensorOperation> cut_out1 = vision::CutOut(30, 5);
+  EXPECT_TRUE(cut_out1!= nullptr);
+
+  std::shared_ptr<TensorOperation> cut_out2 = vision::CutOut(30);
+  EXPECT_TRUE(cut_out2 != nullptr);
 
   // Create a Map operation on ds
-  ds = ds->Map({cut_out});
+  ds = ds->Map({cut_out1, cut_out2});
   EXPECT_TRUE(ds != nullptr);
 
   // Create a Batch operation on ds
@@ -704,6 +707,66 @@ TEST_F(MindDataTestPipeline, TestCifar10Dataset) {
   }
 
   EXPECT_TRUE(i == 10);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestRandomColorAdjust) {
+  // Create a Album Dataset
+  std::string folder_path = datasets_root_path_ + "/test_gen/images";
+  std::string schema_file = datasets_root_path_ + "/test_gen/datasetSchema.json";
+  std::vector<std::string> column_names = {"image", "label", "id"};
+  std::shared_ptr<Dataset> ds = Dataset::Album(folder_path, schema_file, column_names, true);
+  EXPECT_TRUE(ds != nullptr);
+
+  // Create a Repeat operation on ds
+  int32_t repeat_num = 2;
+  ds = ds->Repeat(repeat_num);
+  EXPECT_TRUE(ds != nullptr);
+
+  // Create objects for the tensor ops
+  std::shared_ptr<TensorOperation> random_color_adjust1 = vision::RandomColorAdjust({1.0}, {0.0}, {0.5}, {0.5});
+  EXPECT_TRUE(random_color_adjust1 != nullptr);
+
+  std::shared_ptr<TensorOperation> random_color_adjust2 = vision::RandomColorAdjust({1.0, 1.0}, {0.0, 0.0}, {0.5, 0.5},
+                                                                                    {0.5, 0.5});
+  EXPECT_TRUE(random_color_adjust2 != nullptr);
+
+  std::shared_ptr<TensorOperation> random_color_adjust3 = vision::RandomColorAdjust({0.5, 1.0}, {0.0, 0.5}, {0.25, 0.5},
+                                                                             {0.25, 0.5});
+  EXPECT_TRUE(random_color_adjust3 != nullptr);
+
+  std::shared_ptr<TensorOperation> random_color_adjust4 = vision::RandomColorAdjust();
+  EXPECT_TRUE(random_color_adjust4 != nullptr);
+
+  // Create a Map operation on ds
+  ds = ds->Map({random_color_adjust1, random_color_adjust2, random_color_adjust3, random_color_adjust4});
+  EXPECT_TRUE(ds != nullptr);
+
+  // Create a Batch operation on ds
+  int32_t batch_size = 1;
+  ds = ds->Batch(batch_size);
+  EXPECT_TRUE(ds != nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_TRUE(iter != nullptr);
+
+  // Iterate the dataset and get the each row
+  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  iter->GetNextRow(&row);
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+  i++;
+  auto image = row["image"];
+  MS_LOG(INFO) << "Tensor image shape: " << image->shape();
+  iter->GetNextRow(&row);
+  }
+
+  EXPECT_TRUE(i == 14);
 
   // Manually terminate the pipeline
   iter->Stop();
