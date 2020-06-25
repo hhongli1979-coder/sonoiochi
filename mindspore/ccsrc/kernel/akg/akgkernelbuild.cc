@@ -281,7 +281,9 @@ bool AkgKernelBuild::CreateInputDescJson(const AnfNodePtr &anf_node, nlohmann::j
                       << "] as const tensor, shape: [" << Vector2Str(input_shape)
                       << "], value: " << input_desc_json[kValue];
 
-        input_shape.clear();
+        if (op_name != "BatchMatMul") {
+          input_shape.clear();
+        }
       }
       if (input_shape.empty()) {
         input_shape.push_back(1);
