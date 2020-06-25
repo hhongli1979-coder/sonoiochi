@@ -21,6 +21,7 @@
 #include <memory>
 #include <set>
 #include <map>
+#include "tensor.h"
 #include "iterator.h"
 
 namespace mindspore {
