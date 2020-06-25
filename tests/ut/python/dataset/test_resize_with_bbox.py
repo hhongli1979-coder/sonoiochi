@@ -13,16 +13,15 @@
 # limitations under the License.
 # ==============================================================================
 """
-Testing the random resize with bounding boxes op in DE
+Testing the resize with bounding boxes op in DE
 """
-import numpy as np
 import numpy as np
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.vision.c_transforms as c_vision
 
 from mindspore import log as logger
 from util import visualize_with_bounding_boxes, InvalidBBoxType, check_bad_bbox, \
-    config_get_set_seed, config_get_set_num_parallel_workers, save_and_check_md5
+    save_and_check_md5
 
 GENERATE_GOLDEN = False
 

@@ -16,7 +16,6 @@
 Testing the random resize with bounding boxes op in DE
 """
 import numpy as np
-import numpy as np
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.vision.c_transforms as c_vision
 
