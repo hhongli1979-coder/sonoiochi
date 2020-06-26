@@ -2,6 +2,7 @@ include_directories(${3RD_DIR}/securec/include)
 include_directories(${MD_LITE_DIR}/../mindspore/ccsrc)
 include_directories(${MD_LITE_DIR}/../mindspore)
 include_directories(${MD_LITE_DIR}/..)
+include_directories(${MD_LITE_DIR}/dataset/include)
 
 file(GLOB_RECURSE _CURRENT_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "*.cc")
 set_property(SOURCE ${_CURRENT_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_MD)
