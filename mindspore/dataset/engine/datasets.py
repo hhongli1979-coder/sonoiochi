@@ -33,7 +33,7 @@ import copy
 import numpy as np
 
 from mindspore._c_dataengine import DataType, TFReaderOp, ImageFolderOp, CifarOp, MnistOp, ManifestOp, \
-    MindRecordOp, TextFileOp, ClueOp, VOCOp, CocoOp, CBatchInfo
+    MindRecordOp, TextFileOp, VOCOp, CocoOp, CBatchInfo, FactoryOp
 from mindspore._c_expression import typing
 
 from mindspore import log as logger
@@ -44,7 +44,7 @@ from .validators import check_batch, check_shuffle, check_map, check_filter, che
     check_take, check_project, check_imagefolderdatasetv2, check_mnist_cifar_dataset, check_manifestdataset, \
     check_tfrecorddataset, check_vocdataset, check_cocodataset, check_celebadataset, check_minddataset, \
     check_generatordataset, check_sync_wait, check_zip_dataset, check_add_column, check_textfiledataset, check_concat, \
-    check_split, check_bucket_batch_by_length, check_cluedataset
+    check_split, check_bucket_batch_by_length, check_cluedataset, check_factorydataset
 from ..core.datatypes import mstype_to_detype, mstypelist_to_detypelist
 
 try:
@@ -1002,12 +1002,12 @@ class Dataset:
             dev_id = 0
             if isinstance(output_dataset, (Cifar10Dataset, Cifar100Dataset, GeneratorDataset, ImageFolderDatasetV2,
                                            ManifestDataset, MnistDataset, VOCDataset, CocoDataset, CelebADataset,
-                                           MindDataset)):
+                                           MindDataset, CLUEDataset)):
                 sampler = output_dataset.sampler
                 if isinstance(sampler, samplers.DistributedSampler):
                     dev_id = sampler.shard_id
                 return "", dev_id
-            if isinstance(output_dataset, (TFRecordDataset, TextFileDataset, CLUEDataset)):
+            if isinstance(output_dataset, (TFRecordDataset, TextFileDataset)):
                 if output_dataset.shard_id is not None:
                     dev_id = output_dataset.shard_id
                 return "", dev_id
@@ -1446,6 +1446,88 @@ class MappableDataset(SourceDataset):
 
         return tuple(splits)
 
+
+class FactoryDataset(SourceDataset):
+    """
+    A base dataset that supports multiple data formats
+
+    Args:
+        adapter_name (str): adapter name
+        adapter_args (dict): adapter arguments
+        num_samples (int, optional): The number of images to be included in the dataset
+            (default=None, all images).
+        num_parallel_workers (int, optional): Number of workers to read the data
+            (default=None, set in the config).
+        shuffle (bool, optional): Whether or not to perform shuffle on the dataset
+            (default=None, expected order behavior shown in the table).
+        sampler (Sampler, optional): Object used to choose samples from the
+            dataset (default=None, expected order behavior shown in the table).
+        num_shards (int, optional): Number of shards that the dataset should be divided
+            into (default=None).
+        shard_id (int, optional): The shard ID within num_shards (default=None). This
+            argument should be specified only when num_shards is also specified.
+
+    Raises:
+        RuntimeError: If sampler and shuffle are specified at the same time.
+        RuntimeError: If sampler and sharding are specified at the same time.
+        RuntimeError: If num_shards is specified but shard_id is None.
+        RuntimeError: If shard_id is specified but num_shards is None.
+        ValueError: If shard_id is invalid (< 0 or >= num_shards).
+    """
+
+    @check_factorydataset
+    def __init__(self, adapter_name, adapter_args, num_samples=None, num_parallel_workers=None,
+                 shuffle=None, sampler=None, num_shards=None, shard_id=None):
+        super().__init__(num_parallel_workers)
+
+        self.adapter_name = adapter_name
+        self.adapter_args = adapter_args
+        self.sampler = _select_sampler(num_samples, sampler, shuffle, num_shards, shard_id)
+        self.num_samples = num_samples
+        self.shuffle_level = shuffle
+        self.num_shards = num_shards
+        self.shard_id = shard_id
+
+    def get_args(self):
+        args = super().get_args()
+        args["adapter_name"] = self.adapter_name
+        args["adapter_args"] = self.adapter_args
+        args["num_samples"] = self.num_samples
+        args["sampler"] = self.sampler
+        args["shuffle"] = self.shuffle_level
+        args["num_shards"] = self.num_shards
+        args["shard_id"] = self.shard_id
+        return args
+
+    @check_split
+    def get_dataset_size(self):
+        """
+        Get the number of batches in an epoch.
+
+        Return:
+            Number, number of batches.
+        """
+        num_rows = FactoryOp.get_num_rows(self.adapter_name, self.adapter_args)
+        rows_per_shard = get_num_rows(num_rows, self.num_shards)
+        rows_from_sampler = self._get_sampler_dataset_size()
+
+        if rows_from_sampler is None:
+            return rows_per_shard
+
+        return min(rows_from_sampler, rows_per_shard)
+
+
+    def is_shuffled(self):
+        if self.shuffle_level is None:
+            return True
+
+        return self.shuffle_level or self.sampler.is_shuffled()
+
+    def is_sharded(self):
+        if self.num_shards is not None:
+            return self.num_shards > 1
+
+        return self.sampler.is_sharded()
 
 class DatasetOp(Dataset):
     """
@@ -4413,7 +4495,7 @@ class CelebADataset(MappableDataset):
         return self.sampler.is_sharded()
 
 
-class CLUEDataset(SourceDataset):
+class CLUEDataset(FactoryDataset):
     """
     A source dataset that reads and parses CLUE datasets.
     CLUE, the Chinese Language Understanding Evaluation Benchmark, a collection of datasets, baselines, pre-trained
@@ -4429,15 +4511,8 @@ class CLUEDataset(SourceDataset):
         num_samples (int, optional): number of samples(rows) to read (default=None, reads the full dataset).
         num_parallel_workers (int, optional): number of workers to read the data
             (default=None, number set in the config).
-        shuffle (bool, Shuffle level, optional): perform reshuffling of the data every epoch (default=Shuffle.GLOBAL).
-            If shuffle is False, no shuffling will be performed;
-            If shuffle is True, the behavior is the same as setting shuffle to be Shuffle.GLOBAL
-            Otherwise, there are two levels of shuffling:
-
-            - Shuffle.GLOBAL: Shuffle both the files and samples.
-
-            - Shuffle.FILES: Shuffle files only.
-
+        shuffle (bool, optional): Whether or not to perform shuffle on the dataset
+            (default=None, expected order behavior shown in the table).
         num_shards (int, optional): Number of shards that the dataset should be divided into (default=None).
         shard_id (int, optional): The shard ID within num_shards (default=None). This
             argument should be specified only when num_shards is also specified.
@@ -4451,11 +4526,12 @@ class CLUEDataset(SourceDataset):
 
     @check_cluedataset
     def __init__(self, dataset_files, task='AFQMC', usage='train', num_samples=None,
-                 num_parallel_workers=None, shuffle=Shuffle.GLOBAL, num_shards=None, shard_id=None):
-        super().__init__(num_parallel_workers)
+                 num_parallel_workers=None, shuffle=None, sampler=None, num_shards=None, shard_id=None):
         self.dataset_files = self._find_files(dataset_files)
         self.dataset_files.sort()
-        self.num_samples = num_samples
+        self.task = task
+        self.usage = usage
+
         self.task_dict = {
             'AFQMC': {
                 'train': {
@@ -4485,6 +4561,7 @@ class CLUEDataset(SourceDataset):
                     'sentence1': 'sentence1',
                     'sentence2': 'sentence2'
                 },
+
                 'eval': {
                     'sentence1': 'sentence1',
                     'sentence2': 'sentence2',
@@ -4574,60 +4651,15 @@ class CLUEDataset(SourceDataset):
                 }
             }
         }
-        self.cols_to_keyword = self.task_dict[task][usage]
+        cols_to_keyword = self.task_dict[task][usage]
 
-        if not isinstance(shuffle, (bool, Shuffle)):
-            raise TypeError("shuffle should be of boolean or enum 'Shuffle'.")
-        if not isinstance(shuffle, Shuffle):
-            if shuffle:
-                self.shuffle_level = Shuffle.GLOBAL
-                self.shuffle_files = True
-            else:
-                self.shuffle_level = None
-                self.shuffle_files = False
-        else:
-            self.shuffle_level = shuffle
-            self.shuffle_files = True
+        adapter_name = "ClueAdapter"
+        adapter_args = { "files" : self.dataset_files,
+                         "columns": cols_to_keyword
+        }
 
-        self.num_shards = num_shards
-        self.shard_id = shard_id
-
-    def get_args(self):
-        args = super().get_args()
-        args["dataset_files"] = self.dataset_files
-        args["num_samples"] = self.num_samples
-        if self.shuffle_files is not None:
-            args["shuffle_files"] = self.shuffle_files
-        args["shuffle_global"] = (self.shuffle_level == Shuffle.GLOBAL)
-        args["shuffle"] = self.shuffle_level
-        args["num_shards"] = self.num_shards
-        args["shard_id"] = self.shard_id
-        args["cols_to_keyword"] = self.cols_to_keyword
-        return args
-
-    def get_dataset_size(self):
-        """
-        Get the number of batches in an epoch.
-
-        Return:
-            Number, number of batches.
-        """
-        if self._dataset_size is None:
-            num_rows = ClueOp.get_num_rows(self.dataset_files)
-            num_rows = get_num_rows(num_rows, self.num_shards)
-            if self.num_samples is None:
-                return num_rows
-            return min(self.num_samples, num_rows)
-        return self._dataset_size
-
-    def is_shuffled(self):
-        return self.shuffle_files
-
-    def is_sharded(self):
-        if self.num_shards is not None:
-            return self.num_shards > 1
-
-        return False
+        super().__init__(adapter_name, adapter_args, num_samples,
+                         num_parallel_workers, shuffle, sampler, num_shards, shard_id)
 
 
 class TextFileDataset(SourceDataset):

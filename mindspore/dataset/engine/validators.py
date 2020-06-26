@@ -978,6 +978,33 @@ def check_add_column(method):
 
     return new_method
 
+def check_factorydataset(method):
+    """A wrapper that wrap a parameter checker to the original Dataset(FactoryDataset)."""
+
+    @wraps(method)
+    def new_method(*args, **kwargs):
+        param_dict = make_param_dict(method, args, kwargs)
+
+        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_bool = ['shuffle']
+        nreq_param_str = ['adpater_name']
+        nreq_param_dict = ['adapter_args']
+
+
+        check_param_type(nreq_param_int, param_dict, int)
+
+        check_param_type(nreq_param_bool, param_dict, bool)
+
+        check_param_type(nreq_param_str, param_dict, str)
+
+        check_param_type(nreq_param_dict, param_dict, dict)
+
+        check_sampler_shuffle_shard_options(param_dict)
+
+        return method(*args, **kwargs)
+
+    return new_method
+
 
 def check_cluedataset(method):
     """A wrapper that wrap a parameter checker to the original Dataset(CLUEDataset)."""
@@ -985,8 +1012,6 @@ def check_cluedataset(method):
     @wraps(method)
     def new_method(*args, **kwargs):
         param_dict = make_param_dict(method, args, kwargs)
-
-        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
 
         # check dataset_files; required argument
         dataset_files = param_dict.get('dataset_files')
@@ -1004,10 +1029,6 @@ def check_cluedataset(method):
         usage_param = param_dict.get('usage')
         if usage_param not in ['train', 'test', 'eval']:
             raise ValueError("usage should be train, test or eval")
-
-        check_param_type(nreq_param_int, param_dict, int)
-
-        check_sampler_shuffle_shard_options(param_dict)
 
         return method(*args, **kwargs)
 
