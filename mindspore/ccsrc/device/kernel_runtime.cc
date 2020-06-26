@@ -425,6 +425,8 @@ void KernelRuntime::AssignCommunicationNodeOutputMem(int flag, const AnfNodePtr 
     align_size_list.emplace_back(mem_size);
   }
   uint8_t *output_ptr = mem_manager_->MallocOutputMem(node, 0, flag, total_size);
+  hccl_address_.emplace_back(output_ptr, total_size);
+
   for (size_t j = 0; j < align_size_list.size(); ++j) {
     std::string output_format = AnfAlgo::GetOutputFormat(node, j);
     auto output_type = AnfAlgo::GetOutputDeviceDataType(node, j);
@@ -470,6 +472,8 @@ void KernelRuntime::AssignCommunicationNodeInputMem(const AnfNodePtr &node) {
     addr_size.emplace_back(address.get(), mem_size);
   }
   uint8_t *input_ptr = mem_manager_->MallocOutputMem(node, 0, kDynamicMem, total_size);
+  hccl_address_.emplace_back(input_ptr, total_size);
+
   for (const auto &iter : addr_size) {
     MS_EXCEPTION_IF_NULL(iter.first);
     iter.first->set_ptr(input_ptr);

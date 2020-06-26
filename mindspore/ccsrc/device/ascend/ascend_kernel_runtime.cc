@@ -508,6 +508,15 @@ void AscendKernelRuntime::DebugTaskIdName(GraphId graph_id) {
 }
 
 bool AscendKernelRuntime::RunTask(const session::KernelGraph *graph) {
+  // clean hccl address
+  for (auto pair : hccl_address_) {
+    auto ret = rtMemset(pair.first, pair.second, 0, pair.second);
+    if (ret != RT_ERROR_NONE) {
+      MS_LOG(ERROR) << "rtMemset failed";
+      return false;
+    }
+  }
+
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "RunTask start. GraphId:" << graph->graph_id();
 
