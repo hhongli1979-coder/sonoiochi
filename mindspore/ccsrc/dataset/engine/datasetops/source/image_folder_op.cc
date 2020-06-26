@@ -16,6 +16,7 @@
 #include "dataset/engine/datasetops/source/image_folder_op.h"
 #include <fstream>
 #include <iomanip>
+#include <queue>
 #include "common/utils.h"
 #include "dataset/core/config_manager.h"
 #include "dataset/core/tensor_shape.h"
@@ -77,9 +78,9 @@ ImageFolderOp::ImageFolderOp(int32_t num_wkrs, int32_t rows_per_buffer, std::str
       row_cnt_(0),
       buf_cnt_(0),
       sampler_ind_(0),
-      dirname_offset_(0) {
-  folder_name_queue_ = std::make_unique<Queue<std::string>>(num_wkrs * queue_size);
-  image_name_queue_ = std::make_unique<Queue<FolderImagesPair>>(num_wkrs * queue_size);
+      dirname_offset_(0),
+      all_guys_in_(0) {
+  folder_name_queue_ = std::make_unique<Queue<Path>>(num_wkrs * queue_size);
   io_block_queues_.Init(num_workers_, queue_size);
 }
 
@@ -88,38 +89,40 @@ ImageFolderOp::ImageFolderOp(int32_t num_wkrs, int32_t rows_per_buffer, std::str
 // Then consolidate 2 level shuffles together into 1 giant vector
 // calculate numRows then return
 Status ImageFolderOp::PrescanMasterEntry(const std::string &filedir) {
-  std::vector<FolderImagesPair> v;
-  int64_t cnt = 0;
-  while (cnt != num_workers_) {  // count number of end signals
-    FolderImagesPair p;
-    RETURN_IF_NOT_OK(image_name_queue_->PopFront(&p));
-    if (p == nullptr) {
-      cnt++;
-    } else {
-      v.push_back(p);
+  // Wait for all_ map is built.
+  RETURN_IF_NOT_OK(pre_scan_wp_.Wait());
+  // Now we build an index where the payload is the address of the Paths we saved in the map.
+  // All images are sorted (1) by folder and (2) by file name within each folder. The key is the row id which begins
+  // with 0.
+  int32_t label = 0;
+  row_id_type row_id = 0;
+  for (auto &folder_iterator : all_) {
+    auto &images = folder_iterator.second;
+    // Find out its label if explicitly set.
+    if (!class_index_.empty()) {
+      std::string class_name = folder_iterator.first.toString().substr(dirname_offset_ + 1);
+      label = class_index_[class_name];
     }
+    std::for_each(images->begin(), images->end(), [this, &row_id, &label](const Path &p) -> Status {
+      auto rc1 = file_index_.emplace(row_id, &p);
+      CHECK_FAIL_RETURN_UNEXPECTED(rc1.second, "Unable to insert row id " + std::to_string(row_id));
+      // TODO(jesse): The label_index_ is a mapping for row_id to its label. There are a lot of duplicate labels. We can
+      // use two level of mapping in the future to reduce memory consumption.
+      auto rc2 = label_index_.emplace(row_id, label);
+      CHECK_FAIL_RETURN_UNEXPECTED(rc2.second, "Unable to insert row id " + std::to_string(row_id));
+      ++row_id;
+      return Status::OK();
+    });
+    ++label;
   }
-  std::sort(v.begin(), v.end(),
-            [](const FolderImagesPair &lhs, const FolderImagesPair &rhs) { return lhs->first < rhs->first; });
-  // following loop puts the 2 level of shuffles together into 1 vector
-  for (size_t ind = 0; ind < v.size(); ++ind) {
-    while (v[ind]->second.empty() == false) {
-      MS_ASSERT(!(v[ind]->first.empty()));  // make sure that v[ind]->first.substr(1) is not out of bound
-      v[ind]->second.front()->second = class_index_.empty() ? ind : class_index_[v[ind]->first.substr(1)];
-      image_label_pairs_.push_back(v[ind]->second.front());
-      v[ind]->second.pop();
-    }
-  }
-  image_label_pairs_.shrink_to_fit();
-  num_rows_ = image_label_pairs_.size();
+  num_rows_ = row_id;
   if (num_rows_ == 0) {
     RETURN_STATUS_UNEXPECTED(
       "There is no valid data matching the dataset API ImageFolderDatasetV2.Please check file path or dataset "
       "API validation first.");
   }
   // free memory of two queues used for pre-scan
-  folder_name_queue_->Reset();
-  image_name_queue_->Reset();
+  folder_name_queue_.reset();
   return Status::OK();
 }
 
@@ -200,17 +203,19 @@ Status ImageFolderOp::WorkerEntry(int32_t worker_id) {
 }
 
 // Load 1 TensorRow (image,label) using 1 ImageLabelPair. 1 function call produces 1 TensorTow in a DataBuffer
-Status ImageFolderOp::LoadTensorRow(row_id_type row_id, ImageLabelPair pairPtr, TensorRow *trow) {
+Status ImageFolderOp::LoadTensorRow(row_id_type row_id, TensorRow *trow) {
   std::shared_ptr<Tensor> image, label;
+  auto label_value = label_index_[row_id];
   RETURN_IF_NOT_OK(Tensor::CreateTensor(&label, data_schema_->column(1).tensorImpl(), data_schema_->column(1).shape(),
                                         data_schema_->column(1).type(),
-                                        reinterpret_cast<unsigned char *>(&pairPtr->second)));
-  RETURN_IF_NOT_OK(Tensor::CreateTensor(&image, folder_path_ + (pairPtr->first)));
+                                        reinterpret_cast<unsigned char *>(&label_value)));
+  auto path_pointer = file_index_[row_id];
+  RETURN_IF_NOT_OK(Tensor::CreateTensor(&image, path_pointer->toString()));
 
   if (decode_ == true) {
     Status rc = Decode(image, &image);
     if (rc.IsError()) {
-      std::string err = "Fail to decode image:" + folder_path_ + (pairPtr->first);
+      std::string err = "Fail to decode image:" + path_pointer->toString();
       RETURN_STATUS_UNEXPECTED(err);
     }
   }
@@ -223,7 +228,7 @@ Status ImageFolderOp::LoadBuffer(const std::vector<int64_t> &keys, std::unique_p
   std::unique_ptr<TensorQTable> deq = std::make_unique<TensorQTable>();
   TensorRow trow;
   for (const int64_t &key : keys) {
-    RETURN_IF_NOT_OK(this->LoadTensorRow(key, image_label_pairs_[key], &trow));
+    RETURN_IF_NOT_OK(this->LoadTensorRow(key, &trow));
     deq->push_back(std::move(trow));
   }
   (*db)->set_tensor_table(std::move(deq));
@@ -262,11 +267,13 @@ Status ImageFolderOp::InitSampler() {
 
 // Derived from RandomAccessOp
 Status ImageFolderOp::GetClassIds(std::map<int32_t, std::vector<int64_t>> *cls_ids) const {
-  if (cls_ids == nullptr || !cls_ids->empty() || image_label_pairs_.empty()) {
+  if (cls_ids == nullptr || !cls_ids->empty() || label_index_.empty()) {
     RETURN_STATUS_UNEXPECTED("ImageLabelPair not set");
   }
-  for (size_t i = 0; i < image_label_pairs_.size(); ++i) {
-    (*cls_ids)[image_label_pairs_[i]->second].push_back(i);
+  for (auto &it : label_index_) {
+    auto row_id = it.first;
+    auto label = it.second;
+    (*cls_ids)[label].push_back(row_id);
   }
   for (auto &pair : (*cls_ids)) {
     pair.second.shrink_to_fit();
@@ -282,36 +289,41 @@ Status ImageFolderOp::GetClassIds(std::map<int32_t, std::vector<int64_t>> *cls_i
 // foldername is used for 2nd level sorting.
 // FYI: 1st level sorting: sort all images under the same directory.
 // FYI: 2nd level sorting: sort all folder names
-// push this pair to mImagenameQueue (which is again a Queue)
+// Move the result to all_ map
 Status ImageFolderOp::PrescanWorkerEntry(int32_t worker_id) {
   TaskManager::FindMe()->Post();
-  std::string folder_name;
-  RETURN_IF_NOT_OK(folder_name_queue_->PopFront(&folder_name));
-  while (folder_name.empty() == false) {
-    Path folder(folder_path_ + folder_name);
+  Path folder;
+  RETURN_IF_NOT_OK(folder_name_queue_->PopFront(&folder));
+  while (!folder.toString().empty()) {
     std::shared_ptr<Path::DirIterator> dirItr = Path::DirIterator::OpenDirectory(&folder);
-    if (folder.Exists() == false || dirItr == nullptr) {
-      RETURN_STATUS_UNEXPECTED("Error unable to open: " + folder_name);
+    if (!folder.Exists() || dirItr == nullptr) {
+      RETURN_STATUS_UNEXPECTED("Error unable to open: " + folder.toString());
     }
-    std::set<std::string> imgs;  // use this for ordering
+    auto imgs = std::make_unique<std::set<Path>>();  // use this for ordering
     while (dirItr->hasNext()) {
       Path file = dirItr->next();
       if (extensions_.empty() || extensions_.find(file.Extension()) != extensions_.end()) {
-        (void)imgs.insert(file.toString().substr(dirname_offset_));
+        auto r = imgs->emplace(std::move(file));
+        CHECK_FAIL_RETURN_UNEXPECTED(r.second, "Unable to insert");
       } else {
         MS_LOG(WARNING) << "Image folder operator unsupported file found: " << file.toString()
                         << ", extension: " << file.Extension() << ".";
       }
     }
-    FolderImagesPair p = std::make_shared<std::pair<std::string, std::queue<ImageLabelPair>>>();
-    p->first = folder_name;
-    for (const std::string &img : imgs) {
-      p->second.push(std::make_shared<std::pair<std::string, int32_t>>(img, 0));
+    // Put the folder->images into the all_ map. Enclose in a block with a lock guard for concurrency
+    // and it will unlock when it goes out of scope.
+    {
+      std::lock_guard<std::mutex> lck(map_mux_);
+      auto r = all_.emplace(std::move(folder), std::move(imgs));
+      CHECK_FAIL_RETURN_UNEXPECTED(r.second, "Unable to insert into map");
     }
-    RETURN_IF_NOT_OK(image_name_queue_->EmplaceBack(p));
-    RETURN_IF_NOT_OK(folder_name_queue_->PopFront(&folder_name));
+    RETURN_IF_NOT_OK(folder_name_queue_->PopFront(&folder));
   }
-  RETURN_IF_NOT_OK(image_name_queue_->EmplaceBack(nullptr));  // end signal
+  // Last guy out signal the master.
+  auto num_guys_in = all_guys_in_.fetch_add(1);
+  if (num_guys_in + 1 == num_workers_) {
+    pre_scan_wp_.Set();
+  }
   return Status::OK();
 }
 
@@ -325,7 +337,12 @@ Status ImageFolderOp::RecursiveWalkFolder(Path *dir) {
     if (subdir.IsDirectory()) {
       if (class_index_.empty() ||
           class_index_.find(subdir.toString().substr(dirname_offset_ + 1)) != class_index_.end()) {
-        RETURN_IF_NOT_OK(folder_name_queue_->EmplaceBack(subdir.toString().substr(dirname_offset_)));
+        // We can do a std::move(subdir) provided we don't do recursive. This avoids one extra memory copy.
+        if (recursive_) {
+          RETURN_IF_NOT_OK(folder_name_queue_->Add(subdir));
+        } else {
+          RETURN_IF_NOT_OK(folder_name_queue_->Add(std::move(subdir)));
+        }
       }
       if (recursive_ == true) {
         RETURN_IF_NOT_OK(RecursiveWalkFolder(&subdir));
@@ -345,7 +362,7 @@ Status ImageFolderOp::startAsyncWalk() {
   dirname_offset_ = folder_path_.length();
   RETURN_IF_NOT_OK(RecursiveWalkFolder(&dir));
   // send out num_workers_ end signal to mFoldernameQueue, 1 for each worker.
-  // Upon receiving end Signal, worker quits and set another end Signal to mImagenameQueue.
+  // Upon receiving end Signal, worker quits and wakes up the master thread.
   for (int32_t ind = 0; ind < num_workers_; ++ind) {
     RETURN_IF_NOT_OK(folder_name_queue_->EmplaceBack(""));  // end signal
   }
@@ -357,8 +374,8 @@ Status ImageFolderOp::LaunchThreadsAndInitOp() {
   // Registers QueueList and individual Queues for interrupt services
   RETURN_IF_NOT_OK(io_block_queues_.Register(tree_->AllTasks()));
   RETURN_IF_NOT_OK(folder_name_queue_->Register(tree_->AllTasks()));
-  RETURN_IF_NOT_OK(image_name_queue_->Register(tree_->AllTasks()));
   RETURN_IF_NOT_OK(wp_.Register(tree_->AllTasks()));
+  RETURN_IF_NOT_OK(pre_scan_wp_.Register(tree_->AllTasks()));
   // The following code launch 3 threads group
   // 1) A thread that walks all folders and push the folder names to a util:Queue mFoldernameQueue.
   // 2) Workers that pull foldername from mFoldernameQueue, walk it and return the sorted images to mImagenameQueue
