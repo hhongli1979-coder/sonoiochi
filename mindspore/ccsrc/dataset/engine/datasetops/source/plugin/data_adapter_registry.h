@@ -27,39 +27,39 @@ namespace mindspore {
 namespace dataset {
 
 #define REGISTER_DATA_ADAPTER(data_adapter_name_, create_func_) \
-    bool data_adapter_name_ ## _entry = DataAdapterRegistry<DataAdapter>::add(#data_adapter_name_, (create_func_))
+  bool data_adapter_name_##_entry = DataAdapterRegistry<DataAdapter>::add(#data_adapter_name_, (create_func_))
 
 template <typename T>
 class DataAdapterRegistry {
-  public:
-    typedef std::function<T*()> FactoryFunction;
-    typedef std::unordered_map<std::string, FactoryFunction> FactoryMap;
+ public:
+  typedef std::function<T *()> FactoryFunction;
+  typedef std::unordered_map<std::string, FactoryFunction> FactoryMap;
 
-    static bool add(const std::string& name, FactoryFunction fac) {
-      auto map = getFactoryMap();
-      if (map.find(name) != map.end()) {
-        return false;
-      }
-
-      getFactoryMap()[name] = fac;
-      return true;
+  static bool add(const std::string &name, FactoryFunction fac) {
+    auto map = getFactoryMap();
+    if (map.find(name) != map.end()) {
+      return false;
     }
 
-    static T* create(const std::string& name) {
-      auto map = getFactoryMap();
-      if (map.find(name) == map.end()) {
-        return nullptr;
-      }
+    getFactoryMap()[name] = fac;
+    return true;
+  }
 
-      return map[name]();
+  static T *create(const std::string &name) {
+    auto map = getFactoryMap();
+    if (map.find(name) == map.end()) {
+      return nullptr;
     }
 
-  private:
-    // Use Meyer's singleton to prevent SIOF
-    static FactoryMap& getFactoryMap() {
-      static FactoryMap map;
-      return map;
-    }
+    return map[name]();
+  }
+
+ private:
+  // Use Meyer's singleton to prevent SIOF
+  static FactoryMap &getFactoryMap() {
+    static FactoryMap map;
+    return map;
+  }
 };
 }  // namespace dataset
 }  // namespace mindspore
