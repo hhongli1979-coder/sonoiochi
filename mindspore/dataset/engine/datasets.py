@@ -1447,7 +1447,7 @@ class MappableDataset(SourceDataset):
         return tuple(splits)
 
 
-class FactoryDataset(SourceDataset):
+class FactoryDataset(MappableDataset):
     """
     A base dataset that supports multiple data formats
 
@@ -1499,7 +1499,6 @@ class FactoryDataset(SourceDataset):
         args["shard_id"] = self.shard_id
         return args
 
-    @check_split
     def get_dataset_size(self):
         """
         Get the number of batches in an epoch.
