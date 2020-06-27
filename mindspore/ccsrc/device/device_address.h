@@ -60,6 +60,7 @@ class DeviceAddress {
   virtual bool SyncHostToDevice(const std::vector<int> &shape, size_t size, TypeId type,
                                 const void *host_ptr) const = 0;
   const void *GetPtr() const { return ptr_; }
+  void *GetPtr() { return ptr_; }
   size_t GetSize() const { return size_; }
   std::string format() const { return format_; }
   TypeId type_id() const { return type_id_; }
