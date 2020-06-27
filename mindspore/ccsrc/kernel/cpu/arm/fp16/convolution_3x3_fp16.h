@@ -28,7 +28,8 @@ class Convolution3x3FP16CPUKernel : public LiteKernelMod {
   Convolution3x3FP16CPUKernel() = default;
   ~Convolution3x3FP16CPUKernel() override {
     delete conv_param_;
-    delete transed_weight_;
+    free(transed_weight_);
+    free(new_bias_data_);
   };
   void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
@@ -44,6 +45,9 @@ class Convolution3x3FP16CPUKernel : public LiteKernelMod {
   // todo
   float16_t *weight_data;
   float16_t *transed_weight_;
+  float16_t *new_bias_data_{};
+
+  void ProcessFilter(const CNodePtr &kernel_node);
 };
 }
 
