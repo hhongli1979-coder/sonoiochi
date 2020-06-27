@@ -20,9 +20,7 @@ from easydict import EasyDict as ed
 config = ed({
     "img_width": 1280,
     "img_height": 768,
-    "keep_ratio": False,
     "flip_ratio": 0.5,
-    "photo_ratio": 0.5,
     "expand_ratio": 1.0,
 
     # anchor
@@ -134,7 +132,6 @@ config = ed({
     "keep_checkpoint_max": 10,
     "save_checkpoint_path": "./checkpoint",
 
-    "mindrecord_dir": "../MindRecord_COCO_TRAIN",
     "coco_root": "./cocodataset/",
     "train_data_type": "train2017",
     "val_data_type": "val2017",

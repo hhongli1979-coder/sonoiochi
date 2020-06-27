@@ -14,9 +14,9 @@
 # limitations under the License.
 # ============================================================================
 
-if [ $# != 2 ]
+if [ $# != 3 ]
 then 
-    echo "Usage: sh run_train.sh [MINDSPORE_HCCL_CONFIG_PATH] [PRETRAINED_PATH]"
+    echo "Usage: sh run_train.sh [MINDSPORE_HCCL_CONFIG_PATH] [PRETRAINED_PATH] [MINDRECORD_DIR]"
 exit 1
 fi
 
@@ -29,18 +29,19 @@ get_real_path(){
 }
 PATH1=$(get_real_path $1)
 PATH2=$(get_real_path $2)
-
+PATH3=$(get_real_path $3)
 echo $PATH1
 echo $PATH2
+echo $PATH3
 
 if [ ! -f $PATH1 ]
-then 
+then
     echo "error: MINDSPORE_HCCL_CONFIG_PATH=$PATH1 is not a file"
 exit 1
-fi 
+fi
 
 if [ ! -f $PATH2 ]
-then 
+then
     echo "error: PRETRAINED_PATH=$PATH2 is not a file"
 exit 1
 fi
@@ -64,6 +65,6 @@ do
     echo "start training for rank $RANK_ID, device $DEVICE_ID"
     env > env.log
     python train.py --do_train=True  --device_id=$i --rank_id=$i --run_distribute=True --device_num=$DEVICE_NUM \
-                    --pre_trained=$PATH2 &> log &
+                    --pre_trained=$PATH2 --mindrecord_dir=$PATH3 &> log &
     cd ..
 done

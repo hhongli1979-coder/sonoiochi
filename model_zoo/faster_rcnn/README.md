@@ -13,14 +13,12 @@ FasterRcnn is a two-stage target detection network,This network uses a region pr
 - We use coco2017 as training dataset in this example by default, and you can also use your own datasets.
 
     1. If coco dataset is used. **Select dataset to coco when run script.**
-        Install Cython and pycocotool, and you can also install mmcv to process data.
+        Install Cython and pycocotool.
 
         ```
         pip install Cython
 
         pip install pycocotools
-
-        pip install mmcv
         ```
         And change the COCO_ROOT and other settings you need in `config.py`. The directory structure is as follows:
 
@@ -87,10 +85,10 @@ FasterRcnn is a two-stage target detection network,This network uses a region pr
 
 ```
 # distributed training
-sh run_distribute_train.sh [MINDSPORE_HCCL_CONFIG_PATH] [PRETRAINED_MODEL]
+sh run_distribute_train.sh [MINDSPORE_HCCL_CONFIG_PATH] [PRETRAINED_MODEL] [MINDRECORD_DIR]
  
 # standalone training
-sh run_standalone_train.sh [PRETRAINED_MODEL]
+sh run_standalone_train.sh [PRETRAINED_MODEL] [MINDRECORD_DIR]
 ```
  
 > About rank_table.json, you can refer to the [distributed training tutorial](https://www.mindspore.cn/tutorial/en/master/advanced_use/distributed_training.html).
@@ -111,13 +109,13 @@ epoch: 11 step: 7393, rpn_loss: 0.19849, rcnn_loss: 0.47827, rpn_cls_loss: 0.116
 epoch: 12 step: 7393, rpn_loss: 0.00691, rcnn_loss: 0.10168, rpn_cls_loss: 0.00529, rpn_reg_loss: 0.00162, rcnn_cls_loss: 0.05426, rcnn_reg_loss: 0.04745, total_loss: 0.10859
 ```
 
-### Infer
+### Eval
  
 #### Usage
  
 ```
-# infer
-sh run_infer.sh [VALIDATION_DATASET_PATH] [CHECKPOINT_PATH]
+# eval
+sh run_eval.sh [VALIDATION_DATASET_PATH] [CHECKPOINT_PATH] [MINDRECORD_DIR]
 ```
  
 > checkpoint can be produced in training process.

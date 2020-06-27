@@ -16,6 +16,7 @@
 """train FasterRcnn and get checkpoint files."""
 
 import os
+import sys
 import argparse
 import random
 import numpy as np
@@ -46,13 +47,15 @@ parser.add_argument("--run_distribute", type=bool, default=False, help="Run dist
 parser.add_argument("--do_train", type=bool, default=True, help="Do train or not, default is true.")
 parser.add_argument("--do_eval", type=bool, default=False, help="Do eval or not, default is false.")
 parser.add_argument("--dataset", type=str, default="coco", help="Dataset, default is coco.")
+parser.add_argument("--mindrecord_dir", type=str, default="../MindRecord_COCO_TRAIN",
+                    help="Mindrecord file path, default is ../MindRecord_COCO_TRAIN.")
 parser.add_argument("--pre_trained", type=str, default="", help="Pretrain file path.")
 parser.add_argument("--device_id", type=int, default=0, help="Device id, default is 0.")
 parser.add_argument("--device_num", type=int, default=1, help="Use device nums, default is 1.")
 parser.add_argument("--rank_id", type=int, default=0, help="Rank id, default is 0.")
 args_opt = parser.parse_args()
 
-context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=True, device_id=args_opt.device_id)
+context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", device_id=args_opt.device_id)
 
 if __name__ == '__main__':
     if not args_opt.do_eval and args_opt.run_distribute:
@@ -70,22 +73,25 @@ if __name__ == '__main__':
     # It will generate mindrecord file in args_opt.mindrecord_dir,
     # and the file name is FasterRcnn.mindrecord0, 1, ... file_num.
     prefix = "FasterRcnn.mindrecord"
-    mindrecord_dir = config.mindrecord_dir
+    mindrecord_dir = args_opt.mindrecord_dir
     mindrecord_file = os.path.join(mindrecord_dir, prefix + "0")
     if not os.path.exists(mindrecord_file):
+        if args_opt.run_distribute:
+            print("Please don't generate mindrecord parallel.")
+            sys.exit(0)
         if not os.path.isdir(mindrecord_dir):
             os.makedirs(mindrecord_dir)
         if args_opt.dataset == "coco":
             if os.path.isdir(config.coco_root):
                 print("Create Mindrecord.")
-                data_to_mindrecord_byte_image("coco", True, prefix)
+                data_to_mindrecord_byte_image("coco", True, prefix, mindrecord_dir)
                 print("Create Mindrecord Done, at {}".format(mindrecord_dir))
             else:
                 print("coco_root not exits.")
         else:
             if os.path.isdir(config.IMAGE_DIR) and os.path.exists(config.ANNO_PATH):
                 print("Create Mindrecord.")
-                data_to_mindrecord_byte_image("other", True, prefix)
+                data_to_mindrecord_byte_image("other", True, prefix, mindrecord_dir)
                 print("Create Mindrecord Done, at {}".format(mindrecord_dir))
             else:
                 print("IMAGE_DIR or ANNO_PATH not exits.")
