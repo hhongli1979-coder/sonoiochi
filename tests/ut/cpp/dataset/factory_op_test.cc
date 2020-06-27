@@ -20,6 +20,7 @@
 #include "dataset/core/client.h"
 #include "common/common.h"
 #include "common/utils.h"
+
 #include "gtest/gtest.h"
 #include "utils/log_adapter.h"
 #include "dataset/engine/datasetops/source/factory_op.h"
@@ -33,6 +34,31 @@ using mindspore::ExceptionType::NoExceptionType;
 using mindspore::MsLogLevel::INFO;
 
 class MindDataTestFactoryOp : public UT::DatasetOpTesting {};
+
+std::shared_ptr<BatchOp> Batch(int batch_size = 1, bool drop = false, int rows_per_buf = 2);
+
+std::shared_ptr<RepeatOp> Repeat(int repeat_cnt);
+
+std::shared_ptr<ExecutionTree> Build(std::vector<std::shared_ptr<DatasetOp>> ops);
+
+std::shared_ptr<FactoryOp> ImageFolderFactory(int64_t num_works, int64_t rows, int64_t conns, std::string path,
+                                              bool shuf = false, std::shared_ptr<Sampler> sampler = nullptr) {
+  const std::string args_str = "{ \"dataset_dir\":\"" + path + "\"}";
+  nlohmann::json daa = nlohmann::json::parse(args_str);
+
+  std::shared_ptr<FactoryOp> so;
+  FactoryOp::Builder builder;
+  Status rc = builder.SetDataAdapterName("ImageFolderAdapter")
+                .SetDataAdapterArgsByJson(daa)
+                .SetNumWorkers(num_works)
+                .SetRowsPerBuffer(rows)
+                .SetOpConnectorQueueSize(conns)
+                .SetSampler(std::move(sampler))
+                .Build(&so);
+  // TODO .SetExtensions({".jpg", ".JPEG"})
+  // .SetDecode(decode)
+  return so;
+}
 
 TEST_F(MindDataTestFactoryOp, TestFactoryBasic) {
   // Start with an empty execution tree
@@ -143,4 +169,31 @@ TEST_F(MindDataTestFactoryOp, TestTotalRows) {
   total_rows = 0;
   FactoryOp::CountTotalRowsByJson("ClueAdapter", daa_all, &total_rows);
   ASSERT_EQ(total_rows, 6);
+}
+
+TEST_F(MindDataTestFactoryOp, TestSequentialFactoryWithRepeat) {
+  std::string folder_path = datasets_root_path_ + "/testPK/data";
+  auto tree = Build({ImageFolderFactory(16, 2, 32, folder_path, false), Repeat(2)});
+  tree->Prepare();
+  int32_t res[] = {0, 1, 2, 3};
+  Status rc = tree->Launch();
+  if (rc.IsError()) {
+    MS_LOG(ERROR) << "Return code error detected during tree launch: " << common::SafeCStr(rc.ToString()) << ".";
+    EXPECT_TRUE(false);
+  } else {
+    DatasetIterator di(tree);
+    TensorMap tensor_map;
+    di.GetNextAsMap(&tensor_map);
+    EXPECT_TRUE(rc.IsOk());
+    uint64_t i = 0;
+    int32_t label = 0;
+    while (tensor_map.size() != 0) {
+      tensor_map["label"]->GetItemAt<int32_t>(&label, {});
+      EXPECT_TRUE(res[(i % 44) / 11] == label);
+      MS_LOG(DEBUG) << "row: " << i << "\t" << tensor_map["image"]->shape() << "label:" << label << "\n";
+      i++;
+      di.GetNextAsMap(&tensor_map);
+    }
+    EXPECT_TRUE(i == 88);
+  }
 }

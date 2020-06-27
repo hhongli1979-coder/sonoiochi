@@ -24,6 +24,7 @@
 #include "dataset/core/tensor.h"
 #include "dataset/engine/data_buffer.h"
 #include "dataset/engine/data_schema.h"
+#include "dataset/engine/execution_tree.h"
 #include "dataset/util/status.h"
 
 namespace mindspore {
@@ -40,6 +41,8 @@ class DataAdapter {
   /// @param worker_id worker id
   /// @return Status - The error code return
   virtual Status Open(const nlohmann::json &dataset_args, int32_t num_workers, int32_t worker_id) = 0;
+
+  virtual Status PreScan(ExecutionTree *tree, const int32_t &queue_size) { return Status::OK(); }
 
   /// Get configuration parameter
   /// @param conf data adapter configuration, json format
@@ -115,6 +118,12 @@ class DataAdapter {
     return Status::OK();
   }
 
+  /// Setter method
+  Status SetTree(ExecutionTree *tree) {
+    tree_ = tree;
+    return Status::OK();
+  }
+
  protected:
   int64_t num_rows_;        // Number of rows in data set
   DataSchema data_schema_;  // Schema of data set
@@ -123,6 +132,7 @@ class DataAdapter {
   bool do_shuffle_;         // If supporting shuffle
   bool do_shard_;           // If supporting  sharding
   bool do_sample_;          // If supporting sample
+  ExecutionTree *tree_;     // Execution tree
 
   std::vector<std::string> columns_to_load_;  // Columns to load from data set
 };

@@ -261,6 +261,7 @@ class FactoryOp : public ParallelOp, public RandomAccessOp {
   int64_t row_cnt_;                           // Total rows count
   int64_t buf_cnt_;                           // Buffer counter
   int64_t sampler_ind_;                       // Sample Indicator
+  int32_t queue_size_;                        // Queue size
   std::shared_ptr<DataSchema> data_schema_;   // Data schema for column typing
 
   bool data_adapter_mappable_;

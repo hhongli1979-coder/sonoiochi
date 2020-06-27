@@ -130,6 +130,7 @@ FactoryOp::FactoryOp(const std::string &data_adapter_name, const nlohmann::json 
       row_cnt_(0),
       buf_cnt_(0),
       sampler_ind_(0),
+      queue_size_(op_connector_queue_size),
       ended_worker_(0) {
   io_blk_queues_.Init(num_workers_, op_connector_queue_size);
 }
@@ -173,14 +174,13 @@ Status FactoryOp::InitDataAdapter(int32_t num_workers, DataAdapterType data_adap
   return Status::OK();
 }
 
-// Private helper method to encapsulate some common construction/reset tasks
 Status FactoryOp::Init() {
   RETURN_IF_NOT_OK(InitDataAdapter(num_workers_, kPrimaryDataAdapter));
   RETURN_IF_NOT_OK(ImportDataAdapterConf());
   RETURN_IF_NOT_OK(data_adapters_.front()->GetNumRows(&num_rows_));
   RETURN_IF_NOT_OK(data_adapters_.front()->GetSchema(&data_schema_));
 
-  MS_LOG(DEBUG) << "num_rows: " << num_rows_;
+  MS_LOG(DEBUG) << "num_rows in init: " << num_rows_;
   MS_LOG(DEBUG) << "data schema, # of columns: " << data_schema_->NumColumns();
   for (int32_t i = 0; i < data_schema_->NumColumns(); ++i) {
     column_name_id_map_[data_schema_->column(i).name()] = i;
@@ -370,6 +370,9 @@ Status FactoryOp::LaunchThreadAndInitOp() {
   if (tree_ == nullptr) {
     RETURN_STATUS_UNEXPECTED("tree_ not set");
   }
+  RETURN_IF_NOT_OK(data_adapters_.front()->PreScan(tree_, queue_size_));
+  RETURN_IF_NOT_OK(data_adapters_.front()->GetNumRows(&num_rows_));
+  MS_LOG(DEBUG) << "num_rows after pre-scan: " << num_rows_;
   if (!data_adapter_thread_safe_) {
     RETURN_IF_NOT_OK(InitDataAdapter(num_workers_, kSecondaryDataAdapter));
   }
