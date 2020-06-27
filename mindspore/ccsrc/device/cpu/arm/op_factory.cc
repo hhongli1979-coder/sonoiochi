@@ -17,6 +17,10 @@
 #include "device/cpu/arm/op_factory.h"
 #include "utils/log_adapter.h"
 
+using mindspore::kernel::cpu::arm::KernelDesc;
+using mindspore::kernel::cpu::arm::OP_ARCH;
+using mindspore::kernel::cpu::arm::LiteKernelMod;
+
 namespace mindspore::device::cpu::arm {
 OpFactory::OpFactory() = default;
 
@@ -27,12 +31,26 @@ OpFactory *OpFactory::GetInstance() {
   return &instance;
 }
 
-kernel::cpu::arm::LiteKernelMod *OpFactory::GetOp(const std::vector<tensor::Tensor *> &inputs,
-                                    const std::vector<tensor::Tensor *> &outputs, const lite::OpDef &opDef,
-                                    const Context *ctx, const kernel::cpu::arm::KernelDesc &desc) {
+LiteKernelMod *OpFactory::GetOp(const lite::OpDef &opDef, const Context *ctx) {
+  KernelDesc desc;
+  switch (ctx->deviceCtx.type) {
+    case DeviceType::DT_CPU:
+      desc.arch = OP_ARCH::kCPU;
+      break;
+    case DeviceType::DT_GPU:
+      desc.arch = OP_ARCH::kGPU;
+      break;
+    case DeviceType::DT_NPU:
+      desc.arch = OP_ARCH::kNPU;
+      break;
+    default:
+      MS_LOG(ERROR) << "Unsupported DeviceType: " << ctx->deviceCtx.type;
+      return nullptr;
+  }
+  desc.type = opDef.attr_type();
   auto creator = OpRegistry::GetInstance()->GetOpCreator(desc);
   if (creator != nullptr) {
-    auto op = creator(inputs, outputs, opDef, ctx, desc);
+    auto op = creator(opDef, ctx, desc);
     if (op != nullptr) {
       return op;
     } else {

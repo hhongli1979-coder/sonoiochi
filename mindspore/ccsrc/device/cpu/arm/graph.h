@@ -18,21 +18,24 @@
 #define MINDSPORE_CCSRC_DEVICE_CPU_ARM_GRAPH_H_
 
 #include "kernel/cpu/arm/lite_kernel.h"
+#include "device/cpu/arm/context.h"
 
 namespace mindspore::device::cpu::arm {
 class SubGraph {
  public:
   SubGraph();
   ~SubGraph();
-  static SubGraph *CreateSubGraph(const lite::SubGraphDef *subGraphDef);
+  static SubGraph *CreateSubGraph(const lite::SubGraphDef *subGraphDef, Context *context);
   std::vector<kernel::cpu::arm::LiteKernelMod *> get_kernels() const;
 
  protected:
-  int Build(const lite::SubGraphDef *subGraphDef);
+  int Build(const lite::SubGraphDef *subGraphDef, Context *context);
 
  protected:
   std::vector<kernel::cpu::arm::LiteKernelMod *> kernels;
   std::vector<tensor::Tensor *> tensors;
+  std::vector<tensor::Tensor *> graphInTensors;
+  std::vector<tensor::Tensor *> graphOutTensors;
 };
 
 class Graph {
@@ -40,10 +43,10 @@ class Graph {
   Graph();
   ~Graph();
   std::vector<kernel::cpu::arm::LiteKernelMod *> get_kernels() const;
-  static Graph *CreateGraph(const char *buf, size_t size);
+  static Graph *CreateGraph(const uint8_t *buf, size_t size, Context *context);
 
  protected:
-  int Build(const lite::GraphDef *graphDef);
+  int Build(const lite::GraphDef *graphDef, Context *context);
 
  protected:
   std::string graphName;
