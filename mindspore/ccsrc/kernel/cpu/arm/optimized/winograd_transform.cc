@@ -1009,9 +1009,354 @@ void Conv3x3OutputTransform(const float *gemm_out, float *out_data, const float 
 // for fp16 convolution 3x3 filter/input/output transform
 // F(4, 3)
 void Conv3x3InputUnit(float16_t *tmp_data, float16_t *trans_input_data, size_t step, int input_zp) {
-  // matrix
-  //   BT[4, 0, -5, 0, 1, 0 0, -4, -4, 1, 1, 0 0, 4, -4, -1, 1, 0 0, -2, -1, 2, 1, 0 0, 2, -1, -2, 1, 0 0, 4, 0, -5, 0,
-  //   1]
+  // matrix BT
+  // [4, 0, -5, 0, 1, 0
+  // 0, -4, -4, 1, 1, 0
+  // 0, 4, -4, -1, 1, 0
+  // 0, -2, -1, 2, 1, 0
+  // 0, 2, -1, -2, 1, 0
+  // 0, 4, 0, -5, 0, 1]
+
+#ifdef ENABLE_ARM
+  float16x8_t d00 = vld1q_f16(tmp_data);
+  float16x8_t d01 = vld1q_f16(tmp_data + 8);
+  float16x8_t d02 = vld1q_f16(tmp_data + 2 * 8);
+  float16x8_t d03 = vld1q_f16(tmp_data + 3 * 8);
+  float16x8_t d04 = vld1q_f16(tmp_data + 4 * 8);
+  float16x8_t d05 = vld1q_f16(tmp_data + 5 * 8);
+
+  float16x8_t d10 = vld1q_f16(tmp_data + 6 * 8);
+  float16x8_t d11 = vld1q_f16(tmp_data + 7 * 8);
+  float16x8_t d12 = vld1q_f16(tmp_data + 8 * 8);
+  float16x8_t d13 = vld1q_f16(tmp_data + 9 * 8);
+  float16x8_t d14 = vld1q_f16(tmp_data + 10 * 8);
+  float16x8_t d15 = vld1q_f16(tmp_data + 11 * 8);
+
+  float16x8_t d20 = vld1q_f16(tmp_data + 12 * 8);
+  float16x8_t d21 = vld1q_f16(tmp_data + 13 * 8);
+  float16x8_t d22 = vld1q_f16(tmp_data + 14 * 8);
+  float16x8_t d23 = vld1q_f16(tmp_data + 15 * 8);
+  float16x8_t d24 = vld1q_f16(tmp_data + 16 * 8);
+  float16x8_t d25 = vld1q_f16(tmp_data + 17 * 8);
+
+  float16x8_t d30 = vld1q_f16(tmp_data + 18 * 8);
+  float16x8_t d31 = vld1q_f16(tmp_data + 19 * 8);
+  float16x8_t d32 = vld1q_f16(tmp_data + 20 * 8);
+  float16x8_t d33 = vld1q_f16(tmp_data + 21 * 8);
+  float16x8_t d34 = vld1q_f16(tmp_data + 22 * 8);
+  float16x8_t d35 = vld1q_f16(tmp_data + 23 * 8);
+
+  float16x8_t d40 = vld1q_f16(tmp_data + 24 * 8);
+  float16x8_t d41 = vld1q_f16(tmp_data + 25 * 8);
+  float16x8_t d42 = vld1q_f16(tmp_data + 26 * 8);
+  float16x8_t d43 = vld1q_f16(tmp_data + 27 * 8);
+  float16x8_t d44 = vld1q_f16(tmp_data + 28 * 8);
+  float16x8_t d45 = vld1q_f16(tmp_data + 29 * 8);
+
+  float16x8_t d50 = vld1q_f16(tmp_data + 30 * 8);
+  float16x8_t d51 = vld1q_f16(tmp_data + 31 * 8);
+  float16x8_t d52 = vld1q_f16(tmp_data + 32 * 8);
+  float16x8_t d53 = vld1q_f16(tmp_data + 33 * 8);
+  float16x8_t d54 = vld1q_f16(tmp_data + 34 * 8);
+  float16x8_t d55 = vld1q_f16(tmp_data + 35 * 8);
+
+  float16x8_t t00 = vaddq_f16(vsubq_f16(vmulq_n_f16(d00, 4), vmulq_n_f16(d20, 5)), d40);
+  float16x8_t t01 = vaddq_f16(vsubq_f16(vmulq_n_f16(d01, 4), vmulq_n_f16(d21, 5)), d41);
+  float16x8_t t02 = vaddq_f16(vsubq_f16(vmulq_n_f16(d02, 4), vmulq_n_f16(d22, 5)), d42);
+  float16x8_t t03 = vaddq_f16(vsubq_f16(vmulq_n_f16(d03, 4), vmulq_n_f16(d23, 5)), d43);
+  float16x8_t t04 = vaddq_f16(vsubq_f16(vmulq_n_f16(d04, 4), vmulq_n_f16(d24, 5)), d44);
+  float16x8_t t05 = vaddq_f16(vsubq_f16(vmulq_n_f16(d05, 4), vmulq_n_f16(d25, 5)), d45);
+
+  float16x8_t t10 = vaddq_f16(vaddq_f16(vmulq_n_f16(vaddq_f16(d10, d20), -4), d30), d40);
+  float16x8_t t11 = vaddq_f16(vaddq_f16(vmulq_n_f16(vaddq_f16(d11, d21), -4), d31), d41);
+  float16x8_t t12 = vaddq_f16(vaddq_f16(vmulq_n_f16(vaddq_f16(d12, d22), -4), d32), d42);
+  float16x8_t t13 = vaddq_f16(vaddq_f16(vmulq_n_f16(vaddq_f16(d13, d23), -4), d33), d43);
+  float16x8_t t14 = vaddq_f16(vaddq_f16(vmulq_n_f16(vaddq_f16(d14, d24), -4), d34), d44);
+  float16x8_t t15 = vaddq_f16(vaddq_f16(vmulq_n_f16(vaddq_f16(d15, d25), -4), d35), d45);
+
+  float16x8_t t20 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(d10, d20), 4), d30), d40);
+  float16x8_t t21 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(d11, d21), 4), d31), d41);
+  float16x8_t t22 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(d12, d22), 4), d32), d42);
+  float16x8_t t23 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(d13, d23), 4), d33), d43);
+  float16x8_t t24 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(d14, d24), 4), d34), d44);
+  float16x8_t t25 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(d15, d25), 4), d35), d45);
+
+  float16x8_t t30 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(d30, d10), 2), d20), d40);
+  float16x8_t t31 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(d31, d11), 2), d21), d41);
+  float16x8_t t32 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(d32, d12), 2), d22), d42);
+  float16x8_t t33 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(d33, d13), 2), d23), d43);
+  float16x8_t t34 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(d34, d14), 2), d24), d44);
+  float16x8_t t35 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(d35, d15), 2), d25), d45);
+
+  float16x8_t t40 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(d10, d30), 2), d20), d40);
+  float16x8_t t41 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(d11, d31), 2), d21), d41);
+  float16x8_t t42 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(d12, d32), 2), d22), d42);
+  float16x8_t t43 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(d13, d33), 2), d23), d43);
+  float16x8_t t44 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(d14, d34), 2), d24), d44);
+  float16x8_t t45 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(d15, d35), 2), d25), d45);
+
+  float16x8_t t50 = vaddq_f16(vaddq_f16(vmulq_n_f16(d10, 4), vmulq_n_f16(d30, -5)), d50);
+  float16x8_t t51 = vaddq_f16(vaddq_f16(vmulq_n_f16(d11, 4), vmulq_n_f16(d31, -5)), d51);
+  float16x8_t t52 = vaddq_f16(vaddq_f16(vmulq_n_f16(d12, 4), vmulq_n_f16(d32, -5)), d52);
+  float16x8_t t53 = vaddq_f16(vaddq_f16(vmulq_n_f16(d13, 4), vmulq_n_f16(d33, -5)), d53);
+  float16x8_t t54 = vaddq_f16(vaddq_f16(vmulq_n_f16(d14, 4), vmulq_n_f16(d34, -5)), d54);
+  float16x8_t t55 = vaddq_f16(vaddq_f16(vmulq_n_f16(d15, 4), vmulq_n_f16(d35, -5)), d55);
+
+  float16x8_t m00 = vaddq_f16(vsubq_f16(vmulq_n_f16(t00, 4), vmulq_n_f16(t02, 5)), t04);
+  float16x8_t m01 = vaddq_f16(vaddq_f16(vmulq_n_f16(vaddq_f16(t01, t02), -4), t03), t04);
+  float16x8_t m02 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(t01, t02), 4), t03), t04);
+  float16x8_t m03 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(t03, t01), 2), t02), t04);
+  float16x8_t m04 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(t01, t03), 2), t02), t04);
+  float16x8_t m05 = vaddq_f16(vaddq_f16(vmulq_n_f16(t01, 4), vmulq_n_f16(t03, -5)), t05);
+
+  float16x8_t m10 = vaddq_f16(vsubq_f16(vmulq_n_f16(t10, 4), vmulq_n_f16(t12, 5)), t14);
+  float16x8_t m11 = vaddq_f16(vaddq_f16(vmulq_n_f16(vaddq_f16(t11, t12), -4), t13), t14);
+  float16x8_t m12 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(t11, t12), 4), t13), t14);
+  float16x8_t m13 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(t13, t11), 2), t12), t14);
+  float16x8_t m14 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(t11, t13), 2), t12), t14);
+  float16x8_t m15 = vaddq_f16(vaddq_f16(vmulq_n_f16(t11, 4), vmulq_n_f16(t13, -5)), t15);
+
+  float16x8_t m20 = vaddq_f16(vsubq_f16(vmulq_n_f16(t20, 4), vmulq_n_f16(t22, 5)), t24);
+  float16x8_t m21 = vaddq_f16(vaddq_f16(vmulq_n_f16(vaddq_f16(t21, t22), -4), t23), t24);
+  float16x8_t m22 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(t21, t22), 4), t23), t24);
+  float16x8_t m23 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(t23, t21), 2), t22), t24);
+  float16x8_t m24 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(t21, t23), 2), t22), t24);
+  float16x8_t m25 = vaddq_f16(vaddq_f16(vmulq_n_f16(t21, 4), vmulq_n_f16(t23, -5)), t25);
+
+  float16x8_t m30 = vaddq_f16(vsubq_f16(vmulq_n_f16(t30, 4), vmulq_n_f16(t32, 5)), t34);
+  float16x8_t m31 = vaddq_f16(vaddq_f16(vmulq_n_f16(vaddq_f16(t31, t32), -4), t33), t34);
+  float16x8_t m32 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(t31, t32), 4), t33), t34);
+  float16x8_t m33 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(t33, t31), 2), t32), t34);
+  float16x8_t m34 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(t31, t33), 2), t32), t34);
+  float16x8_t m35 = vaddq_f16(vaddq_f16(vmulq_n_f16(t31, 4), vmulq_n_f16(t33, -5)), t35);
+
+  float16x8_t m40 = vaddq_f16(vsubq_f16(vmulq_n_f16(t40, 4), vmulq_n_f16(t42, 5)), t44);
+  float16x8_t m41 = vaddq_f16(vaddq_f16(vmulq_n_f16(vaddq_f16(t41, t42), -4), t43), t44);
+  float16x8_t m42 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(t41, t42), 4), t43), t44);
+  float16x8_t m43 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(t43, t41), 2), t42), t44);
+  float16x8_t m44 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(t41, t43), 2), t42), t44);
+  float16x8_t m45 = vaddq_f16(vaddq_f16(vmulq_n_f16(t41, 4), vmulq_n_f16(t43, -5)), t45);
+
+  float16x8_t m50 = vaddq_f16(vsubq_f16(vmulq_n_f16(t50, 4), vmulq_n_f16(t52, 5)), t54);
+  float16x8_t m51 = vaddq_f16(vaddq_f16(vmulq_n_f16(vaddq_f16(t51, t52), -4), t53), t54);
+  float16x8_t m52 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(t51, t52), 4), t53), t54);
+  float16x8_t m53 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(t53, t51), 2), t52), t54);
+  float16x8_t m54 = vaddq_f16(vsubq_f16(vmulq_n_f16(vsubq_f16(t51, t53), 2), t52), t54);
+  float16x8_t m55 = vaddq_f16(vaddq_f16(vmulq_n_f16(t51, 4), vmulq_n_f16(t53, -5)), t55);
+
+  vst1q_f16(trans_input_data, m00);
+  vst1q_f16(trans_input_data + step, m01);
+  vst1q_f16(trans_input_data + 2 * step, m02);
+  vst1q_f16(trans_input_data + 3 * step, m03);
+  vst1q_f16(trans_input_data + 4 * step, m04);
+  vst1q_f16(trans_input_data + 5 * step, m05);
+
+  vst1q_f16(trans_input_data + 6 * step, m10);
+  vst1q_f16(trans_input_data + 7 * step, m11);
+  vst1q_f16(trans_input_data + 8 * step, m12);
+  vst1q_f16(trans_input_data + 9 * step, m13);
+  vst1q_f16(trans_input_data + 10 * step, m14);
+  vst1q_f16(trans_input_data + 11 * step, m15);
+
+  vst1q_f16(trans_input_data + 12 * step, m20);
+  vst1q_f16(trans_input_data + 13 * step, m21);
+  vst1q_f16(trans_input_data + 14 * step, m22);
+  vst1q_f16(trans_input_data + 15 * step, m23);
+  vst1q_f16(trans_input_data + 16 * step, m24);
+  vst1q_f16(trans_input_data + 17 * step, m25);
+
+  vst1q_f16(trans_input_data + 18 * step, m30);
+  vst1q_f16(trans_input_data + 19 * step, m31);
+  vst1q_f16(trans_input_data + 20 * step, m32);
+  vst1q_f16(trans_input_data + 21 * step, m33);
+  vst1q_f16(trans_input_data + 22 * step, m34);
+  vst1q_f16(trans_input_data + 23 * step, m35);
+
+  vst1q_f16(trans_input_data + 24 * step, m40);
+  vst1q_f16(trans_input_data + 25 * step, m41);
+  vst1q_f16(trans_input_data + 26 * step, m42);
+  vst1q_f16(trans_input_data + 27 * step, m43);
+  vst1q_f16(trans_input_data + 28 * step, m44);
+  vst1q_f16(trans_input_data + 29 * step, m45);
+
+  vst1q_f16(trans_input_data + 30 * step, m50);
+  vst1q_f16(trans_input_data + 31 * step, m51);
+  vst1q_f16(trans_input_data + 32 * step, m52);
+  vst1q_f16(trans_input_data + 33 * step, m53);
+  vst1q_f16(trans_input_data + 34 * step, m54);
+  vst1q_f16(trans_input_data + 35 * step, m55);
+#else
+  for (int i = 0; i < C8NUM; i++) {
+    float16_t *local_ptr = tmp_data + i;
+    float16_t d00 = local_ptr[0];
+    float16_t d01 = (local_ptr + C8NUM)[0];
+    float16_t d02 = (local_ptr + 2 * C8NUM)[0];
+    float16_t d03 = (local_ptr + 3 * C8NUM)[0];
+    float16_t d04 = (local_ptr + 4 * C8NUM)[0];
+    float16_t d05 = (local_ptr + 5 * C8NUM)[0];
+
+    float16_t d10 = (local_ptr + 6 * C8NUM)[0];
+    float16_t d11 = (local_ptr + 7 * C8NUM)[0];
+    float16_t d12 = (local_ptr + 8 * C8NUM)[0];
+    float16_t d13 = (local_ptr + 9 * C8NUM)[0];
+    float16_t d14 = (local_ptr + 10 * C8NUM)[0];
+    float16_t d15 = (local_ptr + 11 * C8NUM)[0];
+
+    float16_t d20 = (local_ptr + 12 * C8NUM)[0];
+    float16_t d21 = (local_ptr + 13 * C8NUM)[0];
+    float16_t d22 = (local_ptr + 14 * C8NUM)[0];
+    float16_t d23 = (local_ptr + 15 * C8NUM)[0];
+    float16_t d24 = (local_ptr + 16 * C8NUM)[0];
+    float16_t d25 = (local_ptr + 17 * C8NUM)[0];
+
+    float16_t d30 = (local_ptr + 18 * C8NUM)[0];
+    float16_t d31 = (local_ptr + 19 * C8NUM)[0];
+    float16_t d32 = (local_ptr + 20 * C8NUM)[0];
+    float16_t d33 = (local_ptr + 21 * C8NUM)[0];
+    float16_t d34 = (local_ptr + 22 * C8NUM)[0];
+    float16_t d35 = (local_ptr + 23 * C8NUM)[0];
+
+    float16_t d40 = (local_ptr + 24 * C8NUM)[0];
+    float16_t d41 = (local_ptr + 25 * C8NUM)[0];
+    float16_t d42 = (local_ptr + 26 * C8NUM)[0];
+    float16_t d43 = (local_ptr + 27 * C8NUM)[0];
+    float16_t d44 = (local_ptr + 28 * C8NUM)[0];
+    float16_t d45 = (local_ptr + 29 * C8NUM)[0];
+
+    float16_t d50 = (local_ptr + 30 * C8NUM)[0];
+    float16_t d51 = (local_ptr + 31 * C8NUM)[0];
+    float16_t d52 = (local_ptr + 32 * C8NUM)[0];
+    float16_t d53 = (local_ptr + 33 * C8NUM)[0];
+    float16_t d54 = (local_ptr + 34 * C8NUM)[0];
+    float16_t d55 = (local_ptr + 35 * C8NUM)[0];
+
+    float16_t t00 = d00 * 4 - d20 * 5 + d40;
+    float16_t t01 = d01 * 4 - d21 * 5 + d41;
+    float16_t t02 = d02 * 4 - d22 * 5 + d42;
+    float16_t t03 = d03 * 4 - d23 * 5 + d43;
+    float16_t t04 = d04 * 4 - d24 * 5 + d44;
+    float16_t t05 = d05 * 4 - d25 * 5 + d45;
+
+    float16_t t10 = (d10 + d20) * -4 + d30 + d40;
+    float16_t t11 = (d11 + d21) * -4 + d31 + d41;
+    float16_t t12 = (d12 + d22) * -4 + d32 + d42;
+    float16_t t13 = (d13 + d23) * -4 + d33 + d43;
+    float16_t t14 = (d14 + d24) * -4 + d34 + d44;
+    float16_t t15 = (d15 + d25) * -4 + d35 + d45;
+
+    float16_t t20 = (d10 - d20) * 4 - d30 + d40;
+    float16_t t21 = (d11 - d21) * 4 - d31 + d41;
+    float16_t t22 = (d12 - d22) * 4 - d32 + d42;
+    float16_t t23 = (d13 - d23) * 4 - d33 + d43;
+    float16_t t24 = (d14 - d24) * 4 - d34 + d44;
+    float16_t t25 = (d15 - d25) * 4 - d35 + d45;
+
+    float16_t t30 = (d30 - d10) * 2 - d20 + d40;
+    float16_t t31 = (d31 - d11) * 2 - d21 + d41;
+    float16_t t32 = (d32 - d12) * 2 - d22 + d42;
+    float16_t t33 = (d33 - d13) * 2 - d23 + d43;
+    float16_t t34 = (d34 - d14) * 2 - d24 + d44;
+    float16_t t35 = (d35 - d15) * 2 - d25 + d45;
+
+    float16_t t40 = (d10 - d30) * 2 - d20 + d40;
+    float16_t t41 = (d11 - d31) * 2 - d21 + d41;
+    float16_t t42 = (d12 - d32) * 2 - d22 + d42;
+    float16_t t43 = (d13 - d33) * 2 - d23 + d43;
+    float16_t t44 = (d14 - d34) * 2 - d24 + d44;
+    float16_t t45 = (d15 - d35) * 2 - d25 + d45;
+
+    float16_t t50 = d10 * 4 - d30 * 5 + d50;
+    float16_t t51 = d11 * 4 - d31 * 5 + d51;
+    float16_t t52 = d12 * 4 - d32 * 5 + d52;
+    float16_t t53 = d13 * 4 - d33 * 5 + d53;
+    float16_t t54 = d14 * 4 - d34 * 5 + d54;
+    float16_t t55 = d15 * 4 - d35 * 5 + d55;
+
+    float16_t m00 = 4 * t00 - 5 * t02 + t04;
+    float16_t m01 = (t01 + t02) * -4 + t03 + t04;
+    float16_t m02 = (t01 - t02) * 4 - t03 + t04;
+    float16_t m03 = (t03 - t01) * 2 - t02 + t04;
+    float16_t m04 = (t01 - t03) * 2 - t02 + t04;
+    float16_t m05 = 4 * t01 - 5 * t03 + t05;
+
+    float16_t m10 = 4 * t10 - 5 * t12 + t14;
+    float16_t m11 = (t11 + t12) * -4 + t13 + t14;
+    float16_t m12 = (t11 - t12) * 4 - t13 + t14;
+    float16_t m13 = (t13 - t11) * 2 - t12 + t14;
+    float16_t m14 = (t11 - t13) * 2 - t12 + t14;
+    float16_t m15 = 4 * t11 - 5 * t13 + t15;
+
+    float16_t m20 = 4 * t20 - 5 * t22 + t24;
+    float16_t m21 = (t21 + t22) * -4 + t23 + t24;
+    float16_t m22 = (t21 - t22) * 4 - t23 + t24;
+    float16_t m23 = (t23 - t21) * 2 - t22 + t24;
+    float16_t m24 = (t21 - t23) * 2 - t22 + t24;
+    float16_t m25 = 4 * t21 - 5 * t23 + t25;
+
+    float16_t m30 = 4 * t30 - 5 * t32 + t34;
+    float16_t m31 = (t31 + t32) * -4 + t33 + t34;
+    float16_t m32 = (t31 - t32) * 4 - t33 + t34;
+    float16_t m33 = (t33 - t31) * 2 - t32 + t34;
+    float16_t m34 = (t31 - t33) * 2 - t32 + t34;
+    float16_t m35 = 4 * t31 - 5 * t33 + t35;
+
+    float16_t m40 = 4 * t40 - 5 * t42 + t44;
+    float16_t m41 = (t41 + t42) * -4 + t43 + t44;
+    float16_t m42 = (t41 - t42) * 4 - t43 + t44;
+    float16_t m43 = (t43 - t41) * 2 - t42 + t44;
+    float16_t m44 = (t41 - t43) * 2 - t42 + t44;
+    float16_t m45 = 4 * t41 - 5 * t43 + t45;
+
+    float16_t m50 = 4 * t50 - 5 * t52 + t54;
+    float16_t m51 = (t51 + t52) * -4 + t53 + t54;
+    float16_t m52 = (t51 - t52) * 4 - t53 + t54;
+    float16_t m53 = (t53 - t51) * 2 - t52 + t54;
+    float16_t m54 = (t51 - t53) * 2 - t52 + t54;
+    float16_t m55 = 4 * t51 - 5 * t53 + t55;
+
+    (trans_input_data + i)[0] = m00;
+    (trans_input_data + i + step)[0] = m01;
+    (trans_input_data + i + 2 * step)[0] = m02;
+    (trans_input_data + i + 3 * step)[0] = m03;
+    (trans_input_data + i + 4 * step)[0] = m04;
+    (trans_input_data + i + 5 * step)[0] = m05;
+
+    (trans_input_data + i + 6 * step)[0] = m10;
+    (trans_input_data + i + 7 * step)[0] = m11;
+    (trans_input_data + i + 8 * step)[0] = m12;
+    (trans_input_data + i + 9 * step)[0] = m13;
+    (trans_input_data + i + 10 * step)[0] = m14;
+    (trans_input_data + i + 11 * step)[0] = m15;
+
+    (trans_input_data + i + 12 * step)[0] = m20;
+    (trans_input_data + i + 13 * step)[0] = m21;
+    (trans_input_data + i + 14 * step)[0] = m22;
+    (trans_input_data + i + 15 * step)[0] = m23;
+    (trans_input_data + i + 16 * step)[0] = m24;
+    (trans_input_data + i + 17 * step)[0] = m25;
+
+    (trans_input_data + i + 18 * step)[0] = m30;
+    (trans_input_data + i + 19 * step)[0] = m31;
+    (trans_input_data + i + 20 * step)[0] = m32;
+    (trans_input_data + i + 21 * step)[0] = m33;
+    (trans_input_data + i + 22 * step)[0] = m34;
+    (trans_input_data + i + 23 * step)[0] = m35;
+
+    (trans_input_data + i + 24 * step)[0] = m40;
+    (trans_input_data + i + 25 * step)[0] = m41;
+    (trans_input_data + i + 26 * step)[0] = m42;
+    (trans_input_data + i + 27 * step)[0] = m43;
+    (trans_input_data + i + 28 * step)[0] = m44;
+    (trans_input_data + i + 29 * step)[0] = m45;
+
+    (trans_input_data + i + 30 * step)[0] = m50;
+    (trans_input_data + i + 31 * step)[0] = m51;
+    (trans_input_data + i + 32 * step)[0] = m52;
+    (trans_input_data + i + 33 * step)[0] = m53;
+    (trans_input_data + i + 34 * step)[0] = m54;
+    (trans_input_data + i + 35 * step)[0] = m55;
+  }
+#endif
 }
 
 void Conv3x3InputTransform(const float16_t *input_data, float16_t *trans_input, float16_t *tmp_data, int start_index,
@@ -1596,7 +1941,248 @@ void Conv3x3FilterTransform(const float16_t *weight_data, float16_t *trans_weigh
 
 void Conv3x3OutputUnit(const float16_t *gemm_out, const float16_t *bias_data, float16_t *output_data, bool h_not_bound,
                        bool w_not_bound, int output_w, int real_num, ConvParameter *conv_param) {
-  // matrix AT[1, 1, 1, 1, 1, 0 0, 1, -1, 2, -2, 0 0, 1, 1, 4, 4, 0 0, 1, -1, 8, -8, 1]
+  // matrix AT
+  // [1, 1, 1, 1, 1,0
+  // 0, 1, -1, 2, -2, 0
+  // 0, 1, 1, 4, 4, 0
+  // 0, 1, -1, 8, -8, 1]
+  int new_output_channel = UP_DIV(conv_param->output_channel_, C8NUM) * C8NUM;
+
+#ifdef ENABLE_ARM
+  float16x8_t bias_ptr = vld1q_f16(bias_data);
+
+  float16x8_t s00 = vld1q_f16(gemm_out);
+  float16x8_t s01 = vld1q_f16(gemm_out + 8);
+  float16x8_t s02 = vld1q_f16(gemm_out + 2 * 8);
+  float16x8_t s03 = vld1q_f16(gemm_out + 3 * 8);
+  float16x8_t s04 = vld1q_f16(gemm_out + 4 * 8);
+  float16x8_t s05 = vld1q_f16(gemm_out + 5 * 8);
+
+  float16x8_t s10 = vld1q_f16(gemm_out + 6 * 8);
+  float16x8_t s11 = vld1q_f16(gemm_out + 7 * 8);
+  float16x8_t s12 = vld1q_f16(gemm_out + 8 * 8);
+  float16x8_t s13 = vld1q_f16(gemm_out + 9 * 8);
+  float16x8_t s14 = vld1q_f16(gemm_out + 10 * 8);
+  float16x8_t s15 = vld1q_f16(gemm_out + 11 * 8);
+
+  float16x8_t s20 = vld1q_f16(gemm_out + 12 * 8);
+  float16x8_t s21 = vld1q_f16(gemm_out + 13 * 8);
+  float16x8_t s22 = vld1q_f16(gemm_out + 14 * 8);
+  float16x8_t s23 = vld1q_f16(gemm_out + 15 * 8);
+  float16x8_t s24 = vld1q_f16(gemm_out + 16 * 8);
+  float16x8_t s25 = vld1q_f16(gemm_out + 17 * 8);
+
+  float16x8_t s30 = vld1q_f16(gemm_out + 18 * 8);
+  float16x8_t s31 = vld1q_f16(gemm_out + 19 * 8);
+  float16x8_t s32 = vld1q_f16(gemm_out + 20 * 8);
+  float16x8_t s33 = vld1q_f16(gemm_out + 21 * 8);
+  float16x8_t s34 = vld1q_f16(gemm_out + 22 * 8);
+  float16x8_t s35 = vld1q_f16(gemm_out + 23 * 8);
+
+  float16x8_t s40 = vld1q_f16(gemm_out + 24 * 8);
+  float16x8_t s41 = vld1q_f16(gemm_out + 25 * 8);
+  float16x8_t s42 = vld1q_f16(gemm_out + 26 * 8);
+  float16x8_t s43 = vld1q_f16(gemm_out + 27 * 8);
+  float16x8_t s44 = vld1q_f16(gemm_out + 28 * 8);
+  float16x8_t s45 = vld1q_f16(gemm_out + 29 * 8);
+
+  float16x8_t s50 = vld1q_f16(gemm_out + 30 * 8);
+  float16x8_t s51 = vld1q_f16(gemm_out + 31 * 8);
+  float16x8_t s52 = vld1q_f16(gemm_out + 32 * 8);
+  float16x8_t s53 = vld1q_f16(gemm_out + 33 * 8);
+  float16x8_t s54 = vld1q_f16(gemm_out + 34 * 8);
+  float16x8_t s55 = vld1q_f16(gemm_out + 35 * 8);
+
+  float16x8_t t00 = vaddq_f16(vaddq_f16(vaddq_f16(s00, s10), vaddq_f16(s20, s30)), s40);
+  float16x8_t t01 = vaddq_f16(vaddq_f16(vaddq_f16(s01, s11), vaddq_f16(s21, s31)), s41);
+  float16x8_t t02 = vaddq_f16(vaddq_f16(vaddq_f16(s02, s12), vaddq_f16(s22, s32)), s42);
+  float16x8_t t03 = vaddq_f16(vaddq_f16(vaddq_f16(s03, s13), vaddq_f16(s23, s33)), s43);
+  float16x8_t t04 = vaddq_f16(vaddq_f16(vaddq_f16(s04, s14), vaddq_f16(s24, s34)), s44);
+  float16x8_t t05 = vaddq_f16(vaddq_f16(vaddq_f16(s05, s15), vaddq_f16(s25, s35)), s45);
+
+  float16x8_t t10 = vaddq_f16(vsubq_s32(s10, s20), vmulq_n_f16(vsubq_s32(s30, s40), 2));
+  float16x8_t t11 = vaddq_f16(vsubq_s32(s11, s21), vmulq_n_f16(vsubq_s32(s31, s41), 2));
+  float16x8_t t12 = vaddq_f16(vsubq_s32(s12, s22), vmulq_n_f16(vsubq_s32(s32, s42), 2));
+  float16x8_t t13 = vaddq_f16(vsubq_s32(s13, s23), vmulq_n_f16(vsubq_s32(s33, s43), 2));
+  float16x8_t t14 = vaddq_f16(vsubq_s32(s14, s24), vmulq_n_f16(vsubq_s32(s34, s44), 2));
+  float16x8_t t15 = vaddq_f16(vsubq_s32(s15, s25), vmulq_n_f16(vsubq_s32(s35, s45), 2));
+
+  float16x8_t t20 = vaddq_f16(vaddq_f16(s10, s20), vmulq_n_f16(vaddq_f16(s30, s40), 4));
+  float16x8_t t21 = vaddq_f16(vaddq_f16(s11, s21), vmulq_n_f16(vaddq_f16(s31, s41), 4));
+  float16x8_t t22 = vaddq_f16(vaddq_f16(s12, s22), vmulq_n_f16(vaddq_f16(s32, s42), 4));
+  float16x8_t t23 = vaddq_f16(vaddq_f16(s13, s23), vmulq_n_f16(vaddq_f16(s33, s43), 4));
+  float16x8_t t24 = vaddq_f16(vaddq_f16(s14, s24), vmulq_n_f16(vaddq_f16(s34, s44), 4));
+  float16x8_t t25 = vaddq_f16(vaddq_f16(s15, s25), vmulq_n_f16(vaddq_f16(s35, s45), 4));
+
+  float16x8_t t30 = vaddq_f16(vaddq_f16(vsubq_s32(s10, s20), vmulq_n_f16(vsubq_f16(s30, s40), 8)), s50);
+  float16x8_t t31 = vaddq_f16(vaddq_f16(vsubq_s32(s11, s21), vmulq_n_f16(vsubq_f16(s31, s41), 8)), s51);
+  float16x8_t t32 = vaddq_f16(vaddq_f16(vsubq_s32(s12, s22), vmulq_n_f16(vsubq_f16(s32, s42), 8)), s52);
+  float16x8_t t33 = vaddq_f16(vaddq_f16(vsubq_s32(s13, s23), vmulq_n_f16(vsubq_f16(s33, s43), 8)), s53);
+  float16x8_t t34 = vaddq_f16(vaddq_f16(vsubq_s32(s14, s24), vmulq_n_f16(vsubq_f16(s34, s44), 8)), s54);
+  float16x8_t t35 = vaddq_f16(vaddq_f16(vsubq_s32(s15, s25), vmulq_n_f16(vsubq_f16(s35, s45), 8)), s55);
+
+  float16x8_t d00 = vaddq_f16(vaddq_f16(vaddq_f16(t00, t01), vaddq_f16(t02, t03)), t04);
+  float16x8_t d01 = vaddq_f16(vsubq_f16(t01, t02), vmulq_n_f16(vsubq_f16(t03, t04), 2));
+  float16x8_t d02 = vaddq_f16(vaddq_f16(t01, t02), vmulq_n_f16(vaddq_f16(t03, t05), 4));
+  float16x8_t d03 = vaddq_f16(vaddq_f16(vsubq_f16(t01, t02), vmulq_n_f16(vsubq_f16(t03, t04), 8)), t05);
+
+  float16x8_t d10 = vaddq_f16(vaddq_f16(vaddq_f16(t10, t11), vaddq_f16(t12, t13)), t14);
+  float16x8_t d11 = vaddq_f16(vsubq_f16(t11, t12), vmulq_n_f16(vsubq_f16(t13, t14), 2));
+  float16x8_t d11 = vaddq_f16(vaddq_f16(t11, t12), vmulq_n_f16(vaddq_f16(t13, t14), 4));
+  float16x8_t d11 = vaddq_f16(vaddq_f16(vsubq_f16(t11, t12), vmulq_n_f16(vsubq_f16(t13, t14), 8)), t15);
+
+    float16x8_t d20 = vaddq_f16(vaddq_f16(vaddq_f16(t20, t21), vaddq_f16(t22, t23)), t24);
+  float16x8_t d21 = vaddq_f16(vsubq_f16(t21, t22), vmulq_n_f16(vsubq_f16(t23, t24), 2));
+  float16x8_t d21 = vaddq_f16(vaddq_f16(t21, t22), vmulq_n_f16(vaddq_f16(t23, t24), 4));
+  float16x8_t d21 = vaddq_f16(vaddq_f16(vsubq_f16(t21, t22), vmulq_n_f16(vsubq_f16(t23, t24), 8)), t25);
+
+    float16x8_t d30 = vaddq_f16(vaddq_f16(vaddq_f16(t30, t31), vaddq_f16(t32, t33)), t34);
+  float16x8_t d31 = vaddq_f16(vsubq_f16(t31, t32), vmulq_n_f16(vsubq_f16(t33, t34), 2));
+  float16x8_t d31 = vaddq_f16(vaddq_f16(t31, t32), vmulq_n_f16(vaddq_f16(t33, t34), 4));
+  float16x8_t d31 = vaddq_f16(vaddq_f16(vsubq_f16(t31, t32), vmulq_n_f16(vsubq_f16(t33, t34), 8)), t35);
+
+  // todo
+  (output_data)[0] = d00[0];
+  (output_data + 1)[0] = d00[1];
+  (output_data + 2)[0] = d00[2];
+  (output_data + 3)[0] = d00[3];
+  (output_data + 4)[0] = d00[4];
+  (output_data + 5)[0] = d00[5];
+  (output_data + 6)[0] = d00[6];
+  (output_data + 7)[0] = d00[7];
+
+  if (w_not_bound) {
+    *(output_data + new_output_channel) = d01[0];
+    *(output_data + new_output_channel + 1) = d01[1];
+    *(output_data + new_output_channel + 2) = d01[2];
+    *(output_data + new_output_channel + 3) = d01[3];
+    *(output_data + new_output_channel + 4) = d01[4];
+    *(output_data + new_output_channel + 5) = d01[5];
+    *(output_data + new_output_channel + 6) = d01[6];
+    *(output_data + new_output_channel + 7) = d01[7];
+  }
+  if (h_not_bound) {
+    *(output_data + output_w * new_output_channel) = d10[0];
+    *(output_data + output_w * new_output_channel + 1) = d10[1];
+    *(output_data + output_w * new_output_channel + 2) = d10[2];
+    *(output_data + output_w * new_output_channel + 3) = d10[3];
+    if (w_not_bound) {
+      *(output_data + output_w * new_output_channel + new_output_channel) = d11[0];
+      *(output_data + output_w * new_output_channel + new_output_channel + 1) = d11[1];
+      *(output_data + output_w * new_output_channel + new_output_channel + 2) = d11[2];
+      *(output_data + output_w * new_output_channel + new_output_channel + 3) = d11[3];
+    }
+  }
+#else
+  for (int i = 0; i < C8NUM; i++) {
+    const float16_t *local_ptr = gemm_out + i;
+    const float16_t *bias_ptr = bias_data + i;
+
+    float16_t s00 = local_ptr[0];
+    float16_t s01 = (local_ptr + 8)[0];
+    float16_t s02 = (local_ptr + 2 * 8)[0];
+    float16_t s03 = (local_ptr + 3 * 8)[0];
+    float16_t s04 = (local_ptr + 4 * 8)[0];
+    float16_t s05 = (local_ptr + 5 * 8)[0];
+
+    float16_t s10 = (local_ptr + 6 * 8)[0];
+    float16_t s11 = (local_ptr + 7 * 8)[0];
+    float16_t s12 = (local_ptr + 8 * 8)[0];
+    float16_t s13 = (local_ptr + 9 * 8)[0];
+    float16_t s14 = (local_ptr + 10 * 8)[0];
+    float16_t s15 = (local_ptr + 11 * 8)[0];
+
+    float16_t s20 = (local_ptr + 12 * 8)[0];
+    float16_t s21 = (local_ptr + 13 * 8)[0];
+    float16_t s22 = (local_ptr + 14 * 8)[0];
+    float16_t s23 = (local_ptr + 15 * 8)[0];
+    float16_t s24 = (local_ptr + 16 * 8)[0];
+    float16_t s25 = (local_ptr + 17 * 8)[0];
+
+    float16_t s30 = (local_ptr + 18 * 8)[0];
+    float16_t s31 = (local_ptr + 19 * 8)[0];
+    float16_t s32 = (local_ptr + 20 * 8)[0];
+    float16_t s33 = (local_ptr + 21 * 8)[0];
+    float16_t s34 = (local_ptr + 22 * 8)[0];
+    float16_t s35 = (local_ptr + 23 * 8)[0];
+
+    float16_t s40 = (local_ptr + 24 * 8)[0];
+    float16_t s41 = (local_ptr + 25 * 8)[0];
+    float16_t s42 = (local_ptr + 26 * 8)[0];
+    float16_t s43 = (local_ptr + 27 * 8)[0];
+    float16_t s44 = (local_ptr + 28 * 8)[0];
+    float16_t s45 = (local_ptr + 29 * 8)[0];
+
+    float16_t s50 = (local_ptr + 30 * 8)[0];
+    float16_t s51 = (local_ptr + 31 * 8)[0];
+    float16_t s52 = (local_ptr + 32 * 8)[0];
+    float16_t s53 = (local_ptr + 33 * 8)[0];
+    float16_t s54 = (local_ptr + 34 * 8)[0];
+    float16_t s55 = (local_ptr + 35 * 8)[0];
+
+    float16_t t00 = s00 + s10 + s20 + s30 + s40;
+    float16_t t01 = s01 + s11 + s21 + s31 + s41;
+    float16_t t02 = s02 + s12 + s22 + s32 + s42;
+    float16_t t03 = s03 + s13 + s23 + s33 + s43;
+    float16_t t04 = s04 + s14 + s24 + s34 + s44;
+    float16_t t05 = s05 + s15 + s25 + s35 + s45;
+
+    float16_t t10 = (s10 - s20) + 2 * (s30 - s40);
+    float16_t t11 = (s11 - s21) + 2 * (s31 - s41);
+    float16_t t12 = (s12 - s22) + 2 * (s32 - s42);
+    float16_t t13 = (s13 - s23) + 2 * (s33 - s43);
+    float16_t t14 = (s14 - s24) + 2 * (s34 - s44);
+    float16_t t15 = (s15 - s25) + 2 * (s35 - s45);
+
+    float16_t t20 = (s10 + s20) + 4 * (s30 + s40);
+    float16_t t21 = (s11 + s21) + 4 * (s31 + s41);
+    float16_t t22 = (s12 + s22) + 4 * (s32 + s42);
+    float16_t t23 = (s13 + s23) + 4 * (s33 + s43);
+    float16_t t24 = (s14 + s24) + 4 * (s34 + s44);
+    float16_t t25 = (s15 + s25) + 4 * (s35 + s45);
+
+    float16_t t30 = (s10 - s20) + 8 * (s30 - s40) + s50;
+    float16_t t31 = (s11 - s21) + 8 * (s31 - s41) + s51;
+    float16_t t32 = (s12 - s22) + 8 * (s32 - s42) + s52;
+    float16_t t33 = (s13 - s23) + 8 * (s33 - s43) + s53;
+    float16_t t34 = (s14 - s24) + 8 * (s34 - s44) + s54;
+    float16_t t35 = (s15 - s25) + 8 * (s35 - s45) + s55;
+
+    float16_t d00 = (t00 + t01 + t02 + t03 + t04) + bias_ptr[0];
+    float16_t d01 = (t01 - t02) + 2 * (t03 - t04) + bias_ptr[0];
+    float16_t d02 = (t01 + t02) + 4 * (t03 + t04) + bias_ptr[0];
+    float16_t d03 = (t01 - t02) + 8 * (t03 - t04) + t05 + bias_ptr[0];
+
+    float16_t d10 = (t10 + t11 + t12 + t13 + t14) + bias_ptr[0];
+    float16_t d11 = (t11 - t12) + 2 * (t13 - t14) + bias_ptr[0];
+    float16_t d12 = (t11 + t12) + 4 * (t13 + t14) + bias_ptr[0];
+    float16_t d13 = (t11 - t12) + 8 * (t13 - t14) + t15 + bias_ptr[0];
+
+    float16_t d20 = (t20 + t21 + t22 + t23 + t24) + bias_ptr[0];
+    float16_t d21 = (t21 - t22) + 2 * (t23 - t24) + bias_ptr[0];
+    float16_t d22 = (t21 + t22) + 4 * (t23 + t24) + bias_ptr[0];
+    float16_t d23 = (t21 - t22) + 8 * (t23 - t24) + t25 + bias_ptr[0];
+
+    float16_t d30 = (t30 + t31 + t32 + t33 + t34) + bias_ptr[0];
+    float16_t d31 = (t31 - t32) + 2 * (t33 - t34) + bias_ptr[0];
+    float16_t d32 = (t31 + t32) + 4 * (t33 + t34) + bias_ptr[0];
+    float16_t d33 = (t31 - t32) + 8 * (t33 - t34) + t35 + bias_ptr[0];
+
+    // todo
+    (output_data + i)[0] = d00;
+    if (w_not_bound) {
+      (output_data + i + new_output_channel)[0] = d01;
+      (output_data + i + 2 * new_output_channel)[0] = d02;
+      (output_data + i + 3 * new_output_channel)[0] = d03;
+    }
+    if (h_not_bound) {
+      (output_data + i + output_w * new_output_channel)[0] = d10;
+      if (w_not_bound) {
+        (output_data + i + output_w * new_output_channel + new_output_channel)[0] = d11;
+      }
+    }
+  }
+#endif
 }
 
 void Conv3x3OutputTransform(const float16_t *gemm_out, float16_t *out_data, const float16_t *bias_data, int start_index,
