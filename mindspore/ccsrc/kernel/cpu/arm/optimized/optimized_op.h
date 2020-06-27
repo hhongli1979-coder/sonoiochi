@@ -42,10 +42,6 @@ void Conv3x3(float *input_data, float *transed_weight, const float *bias_data, f
 void Conv(float16_t *input_data, Packed *packed_weight, const float16_t *bias_data, float16_t *output_data,
           ConvParameter *conv_param);
 
-// fp16 convolution winograd
-void ConvWinogard(float16_t *input_data, float16_t *weight_data, const float16_t *bias_data, float16_t *output_data,
-                  ConvParameter *conv_param, int output_unit);
-
 // fp16 conv3x3
 void Conv3x3(float16_t *input_data, float16_t *transed_weight, const float16_t *bias_data, float16_t *output_data,
              ConvParameter *conv_param);
@@ -59,7 +55,7 @@ void Conv(uint8_t *input_data, Packed *packed_weight, const int32_t *bias_data, 
 void Conv3x3(uint8_t *input_data, int16_t *transed_weight, const int32_t *bias_data, uint8_t *output_data,
              ConvParameter *conv_param);
 
-void Concat(float **inputs, float *output_ptr, int input_num, int **input_shapes, int axis, int *out_shape);
+void Concat(float **inputs, float *output_ptr, int input_num, int **input_shapes, int axis, const int *out_shape);
 
 void Concat(uint8_t **inputs, uint8_t *output_ptr, QuantConcatParam *quant_concat_parm);
 

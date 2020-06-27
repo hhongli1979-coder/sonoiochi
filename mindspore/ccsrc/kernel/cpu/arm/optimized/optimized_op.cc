@@ -328,15 +328,15 @@ void Conv3x3(float16_t *input_data, float16_t *transed_weight, const float16_t *
   int ic8 = UP_DIV(conv_param->input_channel_, C8NUM);
   int oc8 = UP_DIV(conv_param->output_channel_, C8NUM);
 
-  size_t tile_buffer_size = thread_count * tile_num * 16 * ic8 * C8NUM * sizeof(float16_t);
+  size_t tile_buffer_size = thread_count * tile_num * 36 * ic8 * C8NUM * sizeof(float16_t);
   float16_t *tile_buffer = (float16_t *)malloc(tile_buffer_size);
   memset(tile_buffer, 0, tile_buffer_size);
 
-  size_t block_unit_buffer_size = thread_count * 4 * 4 * C8NUM * sizeof(float16_t);
+  size_t block_unit_buffer_size = thread_count * 6 * 6 * C8NUM * sizeof(float16_t);
   float16_t *block_unit_buffer = (float16_t *)malloc(block_unit_buffer_size);
   memset(block_unit_buffer, 0, block_unit_buffer_size);
 
-  size_t tmp_dst_buffer_size = thread_count * tile_num * 16 * oc8 * C8NUM * sizeof(float16_t);
+  size_t tmp_dst_buffer_size = thread_count * tile_num * 36 * oc8 * C8NUM * sizeof(float16_t);
   float16_t *tmp_dst_buffer = (float16_t *)malloc(tmp_dst_buffer_size);
   memset(tmp_dst_buffer, 0, tmp_dst_buffer_size);
 
@@ -348,8 +348,8 @@ void Conv3x3(float16_t *input_data, float16_t *transed_weight, const float16_t *
   float16_t *tmp_out = (float16_t *)malloc(tmp_out_size);
   memset(tmp_out, 0, tmp_out_size);
 
-  int out_w_block = UP_DIV(conv_param->output_w_, OUPUT_UNIT);
-  int out_h_block = UP_DIV(conv_param->output_h_, OUPUT_UNIT);
+  int out_w_block = UP_DIV(conv_param->output_w_, 4);
+  int out_h_block = UP_DIV(conv_param->output_h_, 4);
   int output_count = out_w_block * out_h_block;
   int output_tile_count = UP_DIV(output_count, tile_num);
 
@@ -465,7 +465,7 @@ void Conv3x3(uint8_t *input_data, int16_t *transed_weight, const int32_t *bias_d
   free(tmp_out);
 }
 
-void Concat(float **inputs, float *output_ptr, int input_num, int **input_shapes, int axis, int *out_shape) {
+void Concat(float **inputs, float *output_ptr, int input_num, int **input_shapes, int axis, const int *out_shape) {
   int out_concat_shape = out_shape[axis];
   int outter_size = 1, inner_size = 1;
   int output_dims = sizeof(*out_shape) / sizeof(int);

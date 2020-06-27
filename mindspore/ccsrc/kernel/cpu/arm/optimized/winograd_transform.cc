@@ -1007,16 +1007,597 @@ void Conv3x3OutputTransform(const float *gemm_out, float *out_data, const float 
 
 #ifdef ENABLE_FP16
 // for fp16 convolution 3x3 filter/input/output transform
-void Conv3x3InputUnit(float16_t *tmp_data, float16_t *trans_input_data, size_t step, int input_zp) {}
+// F(4, 3)
+void Conv3x3InputUnit(float16_t *tmp_data, float16_t *trans_input_data, size_t step, int input_zp) {
+  // matrix
+  //   BT[4, 0, -5, 0, 1, 0 0, -4, -4, 1, 1, 0 0, 4, -4, -1, 1, 0 0, -2, -1, 2, 1, 0 0, 2, -1, -2, 1, 0 0, 4, 0, -5, 0,
+  //   1]
+}
 
 void Conv3x3InputTransform(const float16_t *input_data, float16_t *trans_input, float16_t *tmp_data, int start_index,
                            int real_cal_num, int out_w_block, ConvParameter *conv_param) {}
 
 void Conv3x3FilterTransform(const float16_t *weight_data, float16_t *trans_weight, int iC8, int output_channel,
-                            int kernel_plane) {}
+                            int kernel_plane) {
+  // matrix G                       matrix GT
+  //[ 1/4,     0,     0            [1/4, -1/6, -1/6, 1/24,  1/24, 0
+  //  -1/6,  -1/6,  -1/6               0, -1/6,  1/6, 1/12, -1/12, 0
+  //  -1/6,   1/6,  -1/6               0, -1/6, -1/6,  1/6,   1/6, 1]
+  //  1/24,  1/12,   1/6
+  //  1/24, -1/12,   1/6
+  //     0,     0,     1]
+
+  int dst_step = iC8 * C8NUM * 8;
+  for (int o = 0; o < output_channel; o++) {
+    int oc8_block_num = o / C8NUM;
+    int oc8_block_rem = o % C8NUM;
+    int src_oc_offset = o * iC8 * C8NUM * kernel_plane;
+    int dst_oc_offset = oc8_block_num * C4NUM * iC8 * C8NUM * 36 + oc8_block_rem;
+    for (int i = 0; i < iC8; i++) {
+      auto src_ic8_ptr = weight_data + src_oc_offset + i * kernel_plane * C8NUM;
+      auto dst_ic8_ptr = trans_weight + dst_oc_offset + i * 6 * C8NUM;
+#ifdef ENABLE_ARM
+      float16x8_t g00 = vld1q_f16(src_ic8_ptr);
+      float16x8_t g01 = vld1q_f16(src_ic8_ptr + 8);
+      float16x8_t g02 = vld1q_f16(src_ic8_ptr + 2 * 8);
+      float16x8_t g10 = vld1q_f16(src_ic8_ptr + 3 * 8);
+      float16x8_t g11 = vld1q_f16(src_ic8_ptr + 4 * 8);
+      float16x8_t g12 = vld1q_f16(src_ic8_ptr + 5 * 8);
+      float16x8_t g20 = vld1q_f16(src_ic8_ptr + 6 * 8);
+      float16x8_t g21 = vld1q_f16(src_ic8_ptr + 7 * 8);
+      float16x8_t g22 = vld1q_f16(src_ic8_ptr + 8 * 8);
+
+      float16x8_t dst00 = vmulq_n_f16(g00, 0.25);
+      float16x8_t dst01 = vmulq_n_f16(g01, 0.25);
+      float16x8_t dst02 = vmulq_n_f16(g02, 0.25);
+
+      float16x8_t dst10 = vmulq_n_f16(vaddq_f16(vaddq_f16(g00, g10), g20), -0.1666666666666667);
+      float16x8_t dst11 = vmulq_n_f16(vaddq_f16(vaddq_f16(g01, g11), g21), -0.1666666666666667);
+      float16x8_t dst12 = vmulq_n_f16(vaddq_f16(vaddq_f16(g02, g12), g22), -0.1666666666666667);
+
+      float16x8_t dst20 = vmulq_n_f16(vaddq_f16(vsubq_f16(g00, g10), g20), -0.1666666666666667);
+      float16x8_t dst21 = vmulq_n_f16(vaddq_f16(vsubq_f16(g01, g11), g21), -0.1666666666666667);
+      float16x8_t dst22 = vmulq_n_f16(vaddq_f16(vsubq_f16(g02, g12), g22), -0.1666666666666667);
+
+      float16x8_t dst30 =
+        vaddq_f16((vaddq_f16(vmulq_n_f16(g00, 0.041666666666667), vmulq_n_f16(g01, 0.083333333333333))),
+                  vmulq_n_f16(g02, 0.1666666666666667));
+      float16x8_t dst31 =
+        vaddq_f16((vaddq_f16(vmulq_n_f16(g10, 0.041666666666667), vmulq_n_f16(g11, 0.083333333333333))),
+                  vmulq_n_f16(g12, 0.1666666666666667));
+      float16x8_t dst32 =
+        vaddq_f16((vaddq_f16(vmulq_n_f16(g20, 0.041666666666667), vmulq_n_f16(g21, 0.083333333333333))),
+                  vmulq_n_f16(g22, 0.1666666666666667));
+
+      float16x8_t dst40 =
+        vaddq_f16((vsubq_f16(vmulq_n_f16(g00, 0.041666666666667), vmulq_n_f16(g01, 0.083333333333333))),
+                  vmulq_n_f16(g02, 0.1666666666666667));
+      float16x8_t dst41 =
+        vaddq_f16((vsubq_f16(vmulq_n_f16(g10, 0.041666666666667), vmulq_n_f16(g11, 0.083333333333333))),
+                  vmulq_n_f16(g12, 0.1666666666666667));
+      float16x8_t dst42 =
+        vaddq_f16((vsubq_f16(vmulq_n_f16(g20, 0.041666666666667), vmulq_n_f16(g21, 0.083333333333333))),
+                  vmulq_n_f16(g22, 0.1666666666666667));
+
+      float16x8_t dst50 = g20;
+      float16x8_t dst51 = g21;
+      float16x8_t dst52 = g22;
+
+      float16x8_t m00 = vmulq_n_f16(dst00, 0.25);
+      float16x8_t m01 = vmulq_n_f16(vaddq_f16(vaddq_f16(dst00, dst01), dst02), -0.1666666666666667);
+      float16x8_t m02 = vmulq_n_f16(vaddq_f16(vsubq_f16(dst00, dst01), dst02), -0.1666666666666667);
+      float16x8_t m03 =
+        vaddq_f16(vaddq_f16(vmulq_n_f16(dst00, 0.041666666666667), vmulq_n_f16(dst01, 0.083333333333333)),
+                  vmulq_n_f16(dst02, 0.1666666666666667));
+      float16x8_t m04 =
+        vaddq_f16(vsubq_f16(vmulq_n_f16(dst00, 0.041666666666667), vmulq_n_f16(dst01, 0.083333333333333)),
+                  vmulq_n_f16(dst02, 0.1666666666666667));
+      float16x8_t m05 = dst02;
+
+      float16x8_t m10 = vmulq_n_s16(dst10, 0.25);
+      float16x8_t m11 = vmulq_n_f16(vaddq_f16(vaddq_f16(dst10, dst11), dst12), -0.1666666666666667);
+      float16x8_t m12 = vmulq_n_f16(vaddq_f16(vsubq_f16(dst10, dst11), dst12), -0.1666666666666667);
+      float16x8_t m13 =
+        vaddq_f16(vaddq_f16(vmulq_n_f16(dst10, 0.041666666666667), vmulq_n_f16(dst11, 0.083333333333333)),
+                  vmulq_n_f16(dst12, 0.1666666666666667));
+      float16x8_t m14 =
+        vaddq_f16(vsubq_f16(vmulq_n_f16(dst10, 0.041666666666667), vmulq_n_f16(dst11, 0.083333333333333)),
+                  vmulq_n_f16(dst12, 0.1666666666666667));
+      float16x8_t m15 = dst12;
+
+      float16x8_t m20 = vmulq_n_s16(dst20, 0.25);
+      float16x8_t m21 = vmulq_n_f16(vaddq_f16(vaddq_f16(dst20, dst21), dst22), -0.1666666666666667);
+      float16x8_t m22 = vmulq_n_f16(vaddq_f16(vsubq_f16(dst20, dst21), dst22), -0.1666666666666667);
+      float16x8_t m23 = m13 =
+        vaddq_f16(vaddq_f16(vmulq_n_f16(dst20, 0.041666666666667), vmulq_n_f16(dst21, 0.083333333333333)),
+                  vmulq_n_f16(dst22, 0.1666666666666667));
+      float16x8_t m24 =
+        vaddq_f16(vsubq_f16(vmulq_n_f16(dst20, 0.041666666666667), vmulq_n_f16(dst21, 0.083333333333333)),
+                  vmulq_n_f16(dst22, 0.1666666666666667));
+      float16x8_t m25 = dst22;
+
+      float16x8_t m30 = vmulq_n_s16(dst30, 0.25);
+      float16x8_t m31 = vmulq_n_f16(vaddq_f16(vaddq_f16(dst30, dst31), dst32), -0.1666666666666667);
+      float16x8_t m32 = vmulq_n_f16(vaddq_f16(vsubq_f16(dst30, dst31), dst32), -0.1666666666666667);
+      float16x8_t m33 =
+        vaddq_f16(vaddq_f16(vmulq_n_f16(dst30, 0.041666666666667), vmulq_n_f16(dst31, 0.083333333333333)),
+                  vmulq_n_f16(dst32, 0.1666666666666667));
+      float16x8_t m34 =
+        vaddq_f16(vsubq_f16(vmulq_n_f16(dst30, 0.041666666666667), vmulq_n_f16(dst31, 0.083333333333333)),
+                  vmulq_n_f16(dst32, 0.1666666666666667));
+      float16x8_t m35 = dst32;
+
+      float16x8_t m40 = vmulq_n_f16(dst40, 0.25);
+      float16x8_t m41 = vmulq_n_f16(vaddq_f16(vaddq_f16(dst40, dst41), dst42), -0.1666666666666667);
+      float16x8_t m42 = vmulq_n_f16(vaddq_f16(vsubq_f16(dst40, dst41), dst42), -0.1666666666666667);
+      float16x8_t m43 =
+        vaddq_f16(vaddq_f16(vmulq_n_f16(dst40, 0.041666666666667), vmulq_n_f16(dst41, 0.083333333333333)),
+                  vmulq_n_f16(dst42, 0.1666666666666667));
+      float16x8_t m44 =
+        vaddq_f16(vsubq_f16(vmulq_n_f16(dst40, 0.041666666666667), vmulq_n_f16(dst41, 0.083333333333333)),
+                  vmulq_n_f16(dst42, 0.1666666666666667));
+      float16x8_t m45 = dst42;
+
+      float16x8_t m50 = vmulq_n_f16(dst50, 0.25);
+      float16x8_t m51 = vmulq_n_f16(vaddq_f16(vaddq_f16(dst50, dst51), dst52), -0.1666666666666667);
+      float16x8_t m52 = vmulq_n_f16(vaddq_f16(vsubq_f16(dst50, dst51), dst52), -0.1666666666666667);
+      float16x8_t m53 =
+        vaddq_f16(vaddq_f16(vmulq_n_f16(dst50, 0.041666666666667), vmulq_n_f16(dst51, 0.083333333333333)),
+                  vmulq_n_f16(dst52, 0.1666666666666667));
+      float16x8_t m54 =
+        vaddq_f16(vsubq_f16(vmulq_n_f16(dst50, 0.041666666666667), vmulq_n_f16(dst51, 0.083333333333333)),
+                  vmulq_n_f16(dst52, 0.1666666666666667));
+      float16x8_t m55 = dst52;
+
+      dst_ic8_ptr[0] = m00[0];
+      dst_ic8_ptr[4] = m00[1];
+      dst_ic8_ptr[8] = m00[2];
+      dst_ic8_ptr[12] = m00[3];
+      dst_ic8_ptr[16] = m00[4];
+      dst_ic8_ptr[20] = m00[5];
+      dst_ic8_ptr[24] = m00[6];
+      dst_ic8_ptr[28] = m00[7];
+
+      dst_ic8_ptr[0 + dst_step] = m01[0];
+      dst_ic8_ptr[4 + dst_step] = m01[1];
+      dst_ic8_ptr[8 + dst_step] = m01[2];
+      dst_ic8_ptr[12 + dst_step] = m01[3];
+      dst_ic8_ptr[16 + dst_step] = m01[4];
+      dst_ic8_ptr[20 + dst_step] = m01[5];
+      dst_ic8_ptr[24 + dst_step] = m01[6];
+      dst_ic8_ptr[28 + dst_step] = m01[7];
+
+      dst_ic8_ptr[0 + 2 * dst_step] = m02[0];
+      dst_ic8_ptr[4 + 2 * dst_step] = m02[1];
+      dst_ic8_ptr[8 + 2 * dst_step] = m02[2];
+      dst_ic8_ptr[12 + 2 * dst_step] = m02[3];
+      dst_ic8_ptr[16 + 2 * dst_step] = m02[4];
+      dst_ic8_ptr[20 + 2 * dst_step] = m02[5];
+      dst_ic8_ptr[24 + 2 * dst_step] = m02[6];
+      dst_ic8_ptr[28 + 2 * dst_step] = m02[7];
+
+      dst_ic8_ptr[0 + 3 * dst_step] = m03[0];
+      dst_ic8_ptr[4 + 3 * dst_step] = m03[1];
+      dst_ic8_ptr[8 + 3 * dst_step] = m03[2];
+      dst_ic8_ptr[12 + 3 * dst_step] = m03[3];
+      dst_ic8_ptr[16 + 3 * dst_step] = m03[4];
+      dst_ic8_ptr[20 + 3 * dst_step] = m03[5];
+      dst_ic8_ptr[24 + 3 * dst_step] = m03[6];
+      dst_ic8_ptr[28 + 3 * dst_step] = m03[7];
+
+      dst_ic8_ptr[0 + 4 * dst_step] = m04[0];
+      dst_ic8_ptr[4 + 4 * dst_step] = m04[1];
+      dst_ic8_ptr[8 + 4 * dst_step] = m04[2];
+      dst_ic8_ptr[12 + 4 * dst_step] = m04[3];
+      dst_ic8_ptr[16 + 4 * dst_step] = m04[4];
+      dst_ic8_ptr[20 + 4 * dst_step] = m04[5];
+      dst_ic8_ptr[24 + 4 * dst_step] = m04[6];
+      dst_ic8_ptr[28 + 4 * dst_step] = m04[7];
+
+      dst_ic8_ptr[0 + 5 * dst_step] = m05[0];
+      dst_ic8_ptr[4 + 5 * dst_step] = m05[1];
+      dst_ic8_ptr[8 + 5 * dst_step] = m05[2];
+      dst_ic8_ptr[12 + 5 * dst_step] = m05[3];
+      dst_ic8_ptr[16 + 5 * dst_step] = m05[4];
+      dst_ic8_ptr[20 + 5 * dst_step] = m05[5];
+      dst_ic8_ptr[24 + 5 * dst_step] = m05[6];
+      dst_ic8_ptr[28 + 5 * dst_step] = m05[7];
+
+      dst_ic8_ptr[0 + 6 * dst_step] = m10[0];
+      dst_ic8_ptr[4 + 6 * dst_step] = m10[1];
+      dst_ic8_ptr[8 + 6 * dst_step] = m10[2];
+      dst_ic8_ptr[12 + 6 * dst_step] = m10[3];
+      dst_ic8_ptr[16 + 6 * dst_step] = m10[4];
+      dst_ic8_ptr[20 + 6 * dst_step] = m10[5];
+      dst_ic8_ptr[24 + 6 * dst_step] = m10[6];
+      dst_ic8_ptr[28 + 6 * dst_step] = m10[7];
+
+      dst_ic8_ptr[0 + 7 * dst_step] = m11[0];
+      dst_ic8_ptr[4 + 7 * dst_step] = m11[1];
+      dst_ic8_ptr[8 + 7 * dst_step] = m11[2];
+      dst_ic8_ptr[12 + 7 * dst_step] = m11[3];
+      dst_ic8_ptr[16 + 7 * dst_step] = m11[4];
+      dst_ic8_ptr[20 + 7 * dst_step] = m11[5];
+      dst_ic8_ptr[24 + 7 * dst_step] = m11[6];
+      dst_ic8_ptr[28 + 7 * dst_step] = m11[7];
+
+      dst_ic8_ptr[0 + 8 * dst_step] = m12[0];
+      dst_ic8_ptr[4 + 8 * dst_step] = m12[1];
+      dst_ic8_ptr[8 + 8 * dst_step] = m12[2];
+      dst_ic8_ptr[12 + 8 * dst_step] = m12[3];
+      dst_ic8_ptr[16 + 8 * dst_step] = m12[4];
+      dst_ic8_ptr[20 + 8 * dst_step] = m12[5];
+      dst_ic8_ptr[24 + 8 * dst_step] = m12[6];
+      dst_ic8_ptr[28 + 8 * dst_step] = m12[7];
+
+      dst_ic8_ptr[0 + 9 * dst_step] = m13[0];
+      dst_ic8_ptr[4 + 9 * dst_step] = m13[1];
+      dst_ic8_ptr[8 + 9 * dst_step] = m13[2];
+      dst_ic8_ptr[12 + 9 * dst_step] = m13[3];
+      dst_ic8_ptr[16 + 9 * dst_step] = m13[4];
+      dst_ic8_ptr[20 + 9 * dst_step] = m13[5];
+      dst_ic8_ptr[24 + 9 * dst_step] = m13[6];
+      dst_ic8_ptr[28 + 9 * dst_step] = m13[7];
+
+      dst_ic8_ptr[0 + 10 * dst_step] = m14[0];
+      dst_ic8_ptr[4 + 10 * dst_step] = m14[1];
+      dst_ic8_ptr[8 + 10 * dst_step] = m14[2];
+      dst_ic8_ptr[12 + 10 * dst_step] = m14[3];
+      dst_ic8_ptr[16 + 10 * dst_step] = m14[4];
+      dst_ic8_ptr[20 + 10 * dst_step] = m14[5];
+      dst_ic8_ptr[24 + 10 * dst_step] = m14[6];
+      dst_ic8_ptr[28 + 10 * dst_step] = m14[7];
+
+      dst_ic8_ptr[0 + 11 * dst_step] = m15[0];
+      dst_ic8_ptr[4 + 11 * dst_step] = m15[1];
+      dst_ic8_ptr[8 + 11 * dst_step] = m15[2];
+      dst_ic8_ptr[12 + 11 * dst_step] = m15[3];
+      dst_ic8_ptr[16 + 11 * dst_step] = m15[4];
+      dst_ic8_ptr[20 + 11 * dst_step] = m15[5];
+      dst_ic8_ptr[24 + 11 * dst_step] = m15[6];
+      dst_ic8_ptr[28 + 11 * dst_step] = m15[7];
+
+      dst_ic8_ptr[0 + 12 * dst_step] = m20[0];
+      dst_ic8_ptr[4 + 12 * dst_step] = m20[1];
+      dst_ic8_ptr[8 + 12 * dst_step] = m20[2];
+      dst_ic8_ptr[12 + 12 * dst_step] = m20[3];
+      dst_ic8_ptr[16 + 12 * dst_step] = m20[4];
+      dst_ic8_ptr[20 + 12 * dst_step] = m20[5];
+      dst_ic8_ptr[24 + 12 * dst_step] = m20[6];
+      dst_ic8_ptr[28 + 12 * dst_step] = m20[7];
+
+      dst_ic8_ptr[0 + 13 * dst_step] = m21[0];
+      dst_ic8_ptr[4 + 13 * dst_step] = m21[1];
+      dst_ic8_ptr[8 + 13 * dst_step] = m21[2];
+      dst_ic8_ptr[12 + 13 * dst_step] = m21[3];
+      dst_ic8_ptr[16 + 13 * dst_step] = m21[4];
+      dst_ic8_ptr[20 + 13 * dst_step] = m21[5];
+      dst_ic8_ptr[24 + 13 * dst_step] = m21[6];
+      dst_ic8_ptr[28 + 13 * dst_step] = m21[7];
+
+      dst_ic8_ptr[0 + 14 * dst_step] = m22[0];
+      dst_ic8_ptr[4 + 14 * dst_step] = m22[1];
+      dst_ic8_ptr[8 + 14 * dst_step] = m22[2];
+      dst_ic8_ptr[12 + 14 * dst_step] = m22[3];
+      dst_ic8_ptr[16 + 14 * dst_step] = m22[4];
+      dst_ic8_ptr[20 + 14 * dst_step] = m22[5];
+      dst_ic8_ptr[24 + 14 * dst_step] = m22[6];
+      dst_ic8_ptr[28 + 14 * dst_step] = m22[7];
+
+      dst_ic8_ptr[0 + 15 * dst_step] = m23[0];
+      dst_ic8_ptr[4 + 15 * dst_step] = m23[1];
+      dst_ic8_ptr[8 + 15 * dst_step] = m23[2];
+      dst_ic8_ptr[12 + 15 * dst_step] = m23[3];
+      dst_ic8_ptr[16 + 15 * dst_step] = m23[4];
+      dst_ic8_ptr[20 + 15 * dst_step] = m23[5];
+      dst_ic8_ptr[24 + 15 * dst_step] = m23[6];
+      dst_ic8_ptr[28 + 15 * dst_step] = m23[7];
+
+      dst_ic8_ptr[0 + 16 * dst_step] = m24[0];
+      dst_ic8_ptr[4 + 16 * dst_step] = m24[1];
+      dst_ic8_ptr[8 + 16 * dst_step] = m24[2];
+      dst_ic8_ptr[12 + 16 * dst_step] = m24[3];
+      dst_ic8_ptr[16 + 16 * dst_step] = m24[4];
+      dst_ic8_ptr[20 + 16 * dst_step] = m24[5];
+      dst_ic8_ptr[24 + 16 * dst_step] = m24[6];
+      dst_ic8_ptr[28 + 16 * dst_step] = m24[7];
+
+      dst_ic8_ptr[0 + 17 * dst_step] = m25[0];
+      dst_ic8_ptr[4 + 17 * dst_step] = m25[1];
+      dst_ic8_ptr[8 + 17 * dst_step] = m25[2];
+      dst_ic8_ptr[12 + 17 * dst_step] = m25[3];
+      dst_ic8_ptr[16 + 17 * dst_step] = m25[4];
+      dst_ic8_ptr[20 + 17 * dst_step] = m25[5];
+      dst_ic8_ptr[24 + 17 * dst_step] = m25[6];
+      dst_ic8_ptr[28 + 17 * dst_step] = m25[7];
+
+      dst_ic8_ptr[0 + 18 * dst_step] = m30[0];
+      dst_ic8_ptr[4 + 18 * dst_step] = m30[1];
+      dst_ic8_ptr[8 + 18 * dst_step] = m30[2];
+      dst_ic8_ptr[12 + 18 * dst_step] = m30[3];
+      dst_ic8_ptr[16 + 18 * dst_step] = m30[4];
+      dst_ic8_ptr[20 + 18 * dst_step] = m30[5];
+      dst_ic8_ptr[24 + 18 * dst_step] = m30[6];
+      dst_ic8_ptr[28 + 18 * dst_step] = m30[7];
+
+      dst_ic8_ptr[0 + 19 * dst_step] = m31[0];
+      dst_ic8_ptr[4 + 19 * dst_step] = m31[1];
+      dst_ic8_ptr[8 + 19 * dst_step] = m31[2];
+      dst_ic8_ptr[12 + 19 * dst_step] = m31[3];
+      dst_ic8_ptr[16 + 19 * dst_step] = m31[4];
+      dst_ic8_ptr[20 + 19 * dst_step] = m31[5];
+      dst_ic8_ptr[24 + 19 * dst_step] = m31[6];
+      dst_ic8_ptr[28 + 19 * dst_step] = m31[7];
+
+      dst_ic8_ptr[0 + 20 * dst_step] = m32[0];
+      dst_ic8_ptr[4 + 20 * dst_step] = m32[1];
+      dst_ic8_ptr[8 + 20 * dst_step] = m32[2];
+      dst_ic8_ptr[12 + 20 * dst_step] = m32[3];
+      dst_ic8_ptr[16 + 20 * dst_step] = m32[4];
+      dst_ic8_ptr[20 + 20 * dst_step] = m32[5];
+      dst_ic8_ptr[24 + 20 * dst_step] = m32[6];
+      dst_ic8_ptr[28 + 20 * dst_step] = m32[7];
+
+      dst_ic8_ptr[0 + 21 * dst_step] = m33[0];
+      dst_ic8_ptr[4 + 21 * dst_step] = m33[1];
+      dst_ic8_ptr[8 + 21 * dst_step] = m33[2];
+      dst_ic8_ptr[12 + 21 * dst_step] = m33[3];
+      dst_ic8_ptr[16 + 21 * dst_step] = m33[4];
+      dst_ic8_ptr[20 + 21 * dst_step] = m33[5];
+      dst_ic8_ptr[24 + 21 * dst_step] = m33[6];
+      dst_ic8_ptr[28 + 21 * dst_step] = m33[7];
+
+      dst_ic8_ptr[0 + 22 * dst_step] = m34[0];
+      dst_ic8_ptr[4 + 22 * dst_step] = m34[1];
+      dst_ic8_ptr[8 + 22 * dst_step] = m34[2];
+      dst_ic8_ptr[12 + 22 * dst_step] = m34[3];
+      dst_ic8_ptr[16 + 22 * dst_step] = m34[4];
+      dst_ic8_ptr[20 + 22 * dst_step] = m34[5];
+      dst_ic8_ptr[24 + 22 * dst_step] = m34[6];
+      dst_ic8_ptr[28 + 22 * dst_step] = m34[7];
+
+      dst_ic8_ptr[0 + 23 * dst_step] = m35[0];
+      dst_ic8_ptr[4 + 23 * dst_step] = m35[1];
+      dst_ic8_ptr[8 + 23 * dst_step] = m35[2];
+      dst_ic8_ptr[12 + 23 * dst_step] = m35[3];
+      dst_ic8_ptr[16 + 23 * dst_step] = m35[4];
+      dst_ic8_ptr[20 + 23 * dst_step] = m35[5];
+      dst_ic8_ptr[24 + 23 * dst_step] = m35[6];
+      dst_ic8_ptr[28 + 23 * dst_step] = m35[7];
+
+      dst_ic8_ptr[0 + 24 * dst_step] = m40[0];
+      dst_ic8_ptr[4 + 24 * dst_step] = m40[1];
+      dst_ic8_ptr[8 + 24 * dst_step] = m40[2];
+      dst_ic8_ptr[12 + 24 * dst_step] = m40[3];
+      dst_ic8_ptr[16 + 24 * dst_step] = m40[4];
+      dst_ic8_ptr[20 + 24 * dst_step] = m40[5];
+      dst_ic8_ptr[24 + 24 * dst_step] = m40[6];
+      dst_ic8_ptr[28 + 24 * dst_step] = m40[7];
+
+      dst_ic8_ptr[0 + 25 * dst_step] = m41[0];
+      dst_ic8_ptr[4 + 25 * dst_step] = m41[1];
+      dst_ic8_ptr[8 + 25 * dst_step] = m41[2];
+      dst_ic8_ptr[12 + 25 * dst_step] = m41[3];
+      dst_ic8_ptr[16 + 25 * dst_step] = m41[4];
+      dst_ic8_ptr[20 + 25 * dst_step] = m41[5];
+      dst_ic8_ptr[24 + 25 * dst_step] = m41[6];
+      dst_ic8_ptr[28 + 25 * dst_step] = m41[7];
+
+      dst_ic8_ptr[0 + 26 * dst_step] = m42[0];
+      dst_ic8_ptr[4 + 26 * dst_step] = m42[1];
+      dst_ic8_ptr[8 + 26 * dst_step] = m42[2];
+      dst_ic8_ptr[12 + 26 * dst_step] = m42[3];
+      dst_ic8_ptr[16 + 26 * dst_step] = m42[4];
+      dst_ic8_ptr[20 + 26 * dst_step] = m42[5];
+      dst_ic8_ptr[24 + 26 * dst_step] = m42[6];
+      dst_ic8_ptr[28 + 26 * dst_step] = m42[7];
+
+      dst_ic8_ptr[0 + 27 * dst_step] = m43[0];
+      dst_ic8_ptr[4 + 27 * dst_step] = m43[1];
+      dst_ic8_ptr[8 + 27 * dst_step] = m43[2];
+      dst_ic8_ptr[12 + 27 * dst_step] = m43[3];
+      dst_ic8_ptr[16 + 27 * dst_step] = m43[4];
+      dst_ic8_ptr[20 + 27 * dst_step] = m43[5];
+      dst_ic8_ptr[24 + 27 * dst_step] = m43[6];
+      dst_ic8_ptr[28 + 27 * dst_step] = m43[7];
+
+      dst_ic8_ptr[0 + 28 * dst_step] = m44[0];
+      dst_ic8_ptr[4 + 28 * dst_step] = m44[1];
+      dst_ic8_ptr[8 + 28 * dst_step] = m44[2];
+      dst_ic8_ptr[12 + 28 * dst_step] = m44[3];
+      dst_ic8_ptr[16 + 28 * dst_step] = m44[4];
+      dst_ic8_ptr[20 + 28 * dst_step] = m44[5];
+      dst_ic8_ptr[24 + 28 * dst_step] = m44[6];
+      dst_ic8_ptr[28 + 28 * dst_step] = m44[7];
+
+      dst_ic8_ptr[0 + 29 * dst_step] = m45[0];
+      dst_ic8_ptr[4 + 29 * dst_step] = m45[1];
+      dst_ic8_ptr[8 + 29 * dst_step] = m45[2];
+      dst_ic8_ptr[12 + 29 * dst_step] = m45[3];
+      dst_ic8_ptr[16 + 29 * dst_step] = m45[4];
+      dst_ic8_ptr[20 + 29 * dst_step] = m45[5];
+      dst_ic8_ptr[24 + 29 * dst_step] = m45[6];
+      dst_ic8_ptr[28 + 29 * dst_step] = m45[7];
+
+      dst_ic8_ptr[0 + 30 * dst_step] = m50[0];
+      dst_ic8_ptr[4 + 30 * dst_step] = m50[1];
+      dst_ic8_ptr[8 + 30 * dst_step] = m50[2];
+      dst_ic8_ptr[12 + 30 * dst_step] = m50[3];
+      dst_ic8_ptr[16 + 30 * dst_step] = m50[4];
+      dst_ic8_ptr[20 + 30 * dst_step] = m50[5];
+      dst_ic8_ptr[24 + 30 * dst_step] = m50[6];
+      dst_ic8_ptr[28 + 30 * dst_step] = m50[7];
+
+      dst_ic8_ptr[0 + 31 * dst_step] = m51[0];
+      dst_ic8_ptr[4 + 31 * dst_step] = m51[1];
+      dst_ic8_ptr[8 + 31 * dst_step] = m51[2];
+      dst_ic8_ptr[12 + 31 * dst_step] = m51[3];
+      dst_ic8_ptr[16 + 31 * dst_step] = m51[4];
+      dst_ic8_ptr[20 + 31 * dst_step] = m51[5];
+      dst_ic8_ptr[24 + 31 * dst_step] = m51[6];
+      dst_ic8_ptr[28 + 31 * dst_step] = m51[7];
+
+      dst_ic8_ptr[0 + 32 * dst_step] = m52[0];
+      dst_ic8_ptr[4 + 32 * dst_step] = m52[1];
+      dst_ic8_ptr[8 + 32 * dst_step] = m52[2];
+      dst_ic8_ptr[12 + 32 * dst_step] = m52[3];
+      dst_ic8_ptr[16 + 32 * dst_step] = m52[4];
+      dst_ic8_ptr[20 + 32 * dst_step] = m52[5];
+      dst_ic8_ptr[24 + 32 * dst_step] = m52[6];
+      dst_ic8_ptr[28 + 32 * dst_step] = m52[7];
+
+      dst_ic8_ptr[0 + 33 * dst_step] = m53[0];
+      dst_ic8_ptr[4 + 33 * dst_step] = m53[1];
+      dst_ic8_ptr[8 + 33 * dst_step] = m53[2];
+      dst_ic8_ptr[12 + 33 * dst_step] = m53[3];
+      dst_ic8_ptr[16 + 33 * dst_step] = m53[4];
+      dst_ic8_ptr[20 + 33 * dst_step] = m53[5];
+      dst_ic8_ptr[24 + 33 * dst_step] = m53[6];
+      dst_ic8_ptr[28 + 33 * dst_step] = m53[7];
+
+      dst_ic8_ptr[0 + 34 * dst_step] = m54[0];
+      dst_ic8_ptr[4 + 34 * dst_step] = m54[1];
+      dst_ic8_ptr[8 + 34 * dst_step] = m54[2];
+      dst_ic8_ptr[12 + 34 * dst_step] = m54[3];
+      dst_ic8_ptr[16 + 34 * dst_step] = m54[4];
+      dst_ic8_ptr[20 + 34 * dst_step] = m54[5];
+      dst_ic8_ptr[24 + 34 * dst_step] = m54[6];
+      dst_ic8_ptr[28 + 34 * dst_step] = m54[7];
+
+      dst_ic8_ptr[0 + 35 * dst_step] = m55[0];
+      dst_ic8_ptr[4 + 35 * dst_step] = m55[1];
+      dst_ic8_ptr[8 + 35 * dst_step] = m55[2];
+      dst_ic8_ptr[12 + 35 * dst_step] = m55[3];
+      dst_ic8_ptr[16 + 35 * dst_step] = m55[4];
+      dst_ic8_ptr[20 + 35 * dst_step] = m55[5];
+      dst_ic8_ptr[24 + 35 * dst_step] = m55[6];
+      dst_ic8_ptr[28 + 35 * dst_step] = m55[7];
+#else
+      for (int j = 0; j < C8NUM; j++) {
+        auto local_ptr = src_ic8_ptr + j;
+        float16_t dst00 = local_ptr[0] * 0.25f;
+        float16_t dst01 = (local_ptr + 8)[0] * 0.25f;
+        float16_t dst02 = (local_ptr + 16)[0] * 0.25f;
+
+        float16_t dst10 = (local_ptr[0] + (local_ptr + 24)[0] + (local_ptr + 48)[0]) * -0.1666666666666667f;
+        float16_t dst11 = ((local_ptr + 8)[0] + (local_ptr + 32)[0] + (local_ptr + 56)[0]) * -0.1666666666666667f;
+        float16_t dst12 = ((local_ptr + 16)[0] + (local_ptr + 40)[0] + (local_ptr + 64)[0]) * -0.1666666666666667f;
+
+        float16_t dst20 = (local_ptr[0] - (local_ptr + 8)[0] + (local_ptr + 16)[0]) * -0.1666666666666667f;
+        float16_t dst21 = ((local_ptr + 8)[0] - (local_ptr + 32)[0] + (local_ptr + 56)[0]) * -0.1666666666666667f;
+        float16_t dst22 = ((local_ptr + 16)[0] - (local_ptr + 40)[0] + (local_ptr + 64)[0]) * -0.1666666666666667f;
+
+        float16_t dst30 = local_ptr[0] * 0.041666666666667f + (local_ptr + 24)[0] * 0.083333333333333f +
+                          (local_ptr + 48)[0] * 0.1666666666666667f;
+        float16_t dst31 = (local_ptr + 8)[0] * 0.041666666666667f + (local_ptr + 32)[0] * 0.083333333333333f +
+                          (local_ptr + 56)[0] * 0.1666666666666667f;
+        float16_t dst32 = (local_ptr + 16)[0] * 0.041666666666667f + (local_ptr + 40)[0] * 0.083333333333333f +
+                          (local_ptr + 64)[0] * 0.1666666666666667f;
+
+        float16_t dst40 = local_ptr[0] * 0.041666666666667f - (local_ptr + 24)[0] * 0.083333333333333f +
+                          (local_ptr + 48)[0] * 0.1666666666666667f;
+        float16_t dst41 = (local_ptr + 8)[0] * 0.041666666666667f - (local_ptr + 32)[0] * 0.083333333333333f +
+                          (local_ptr + 56)[0] * 0.1666666666666667f;
+        float16_t dst42 = (local_ptr + 16)[0] * 0.041666666666667f - (local_ptr + 40)[0] * 0.083333333333333f +
+                          (local_ptr + 64)[0] * 0.1666666666666667f;
+
+        float16_t dst50 = (local_ptr + 48)[0];
+        float16_t dst51 = (local_ptr + 56)[0];
+        float16_t dst52 = (local_ptr + 64)[0];
+
+        float16_t m00 = dst00 * 0.25f;
+        float16_t m01 = (dst00 + dst01 + dst02) * -0.1666666666666667f;
+        float16_t m02 = (dst00 - dst01 + dst02) * -0.1666666666666667f;
+        float16_t m03 = dst00 * 0.041666666666667f + dst01 * 0.083333333333333f + dst02 * 0.1666666666666667f;
+        float16_t m04 = dst00 * 0.041666666666667f - dst01 * 0.083333333333333f + dst02 * 0.1666666666666667f;
+        float16_t m05 = dst02;
+
+        float16_t m10 = dst10 * 0.25f;
+        float16_t m11 = (dst10 + dst11 + dst12) * -0.1666666666666667f;
+        float16_t m12 = (dst10 - dst11 + dst12) * -0.1666666666666667f;
+        float16_t m13 = dst10 * 0.041666666666667f + dst11 * 0.083333333333333f + dst12 * 0.1666666666666667f;
+        float16_t m14 = dst10 * 0.041666666666667f - dst11 * 0.083333333333333f + dst12 * 0.1666666666666667f;
+        float16_t m15 = dst12;
+
+        float16_t m20 = dst20 * 0.25f;
+        float16_t m21 = (dst20 + dst21 + dst22) * -0.1666666666666667f;
+        float16_t m22 = (dst20 - dst21 + dst22) * -0.1666666666666667f;
+        float16_t m23 = dst20 * 0.041666666666667f + dst21 * 0.083333333333333f + dst22 * 0.1666666666666667f;
+        float16_t m24 = dst20 * 0.041666666666667f - dst21 * 0.083333333333333f + dst22 * 0.1666666666666667f;
+        float16_t m25 = dst22;
+
+        float16_t m30 = dst30 * 0.25f;
+        float16_t m31 = (dst30 + dst31 + dst32) * -0.1666666666666667f;
+        float16_t m32 = (dst30 - dst31 + dst32) * -0.1666666666666667f;
+        float16_t m33 = dst30 * 0.041666666666667f + dst31 * 0.083333333333333f + dst32 * 0.1666666666666667f;
+        float16_t m34 = dst30 * 0.041666666666667f - dst31 * 0.083333333333333f + dst32 * 0.1666666666666667f;
+        float16_t m35 = dst32;
+
+        float16_t m40 = dst40 * 0.25f;
+        float16_t m41 = (dst40 + dst41 + dst42) * -0.1666666666666667f;
+        float16_t m42 = (dst40 - dst41 + dst42) * -0.1666666666666667f;
+        float16_t m43 = dst40 * 0.041666666666667f + dst41 * 0.083333333333333f + dst42 * 0.1666666666666667f;
+        float16_t m44 = dst40 * 0.041666666666667f - dst41 * 0.083333333333333f + dst42 * 0.1666666666666667f;
+        float16_t m45 = dst42;
+
+        float16_t m50 = dst50 * 0.25f;
+        float16_t m51 = (dst50 + dst51 + dst52) * -0.1666666666666667f;
+        float16_t m52 = (dst50 - dst51 + dst52) * -0.1666666666666667f;
+        float16_t m53 = dst50 * 0.041666666666667f + dst51 * 0.083333333333333f + dst52 * 0.1666666666666667f;
+        float16_t m54 = dst50 * 0.041666666666667f - dst51 * 0.083333333333333f + dst52 * 0.1666666666666667f;
+        float16_t m55 = dst52;
+
+        *(dst_ic8_ptr + j * 8) = m00;
+        *(dst_ic8_ptr + j * 8 + dst_step) = m01;
+        *(dst_ic8_ptr + j * 8 + 2 * dst_step) = m02;
+        *(dst_ic8_ptr + j * 8 + 3 * dst_step) = m03;
+        *(dst_ic8_ptr + j * 8 + 4 * dst_step) = m04;
+        *(dst_ic8_ptr + j * 8 + 5 * dst_step) = m05;
+
+        *(dst_ic8_ptr + j * 8 + 6 * dst_step) = m10;
+        *(dst_ic8_ptr + j * 8 + 7 * dst_step) = m11;
+        *(dst_ic8_ptr + j * 8 + 8 * dst_step) = m12;
+        *(dst_ic8_ptr + j * 8 + 9 * dst_step) = m13;
+        *(dst_ic8_ptr + j * 8 + 10 * dst_step) = m14;
+        *(dst_ic8_ptr + j * 8 + 11 * dst_step) = m15;
+
+        *(dst_ic8_ptr + j * 8 + 12 * dst_step) = m20;
+        *(dst_ic8_ptr + j * 8 + 13 * dst_step) = m21;
+        *(dst_ic8_ptr + j * 8 + 14 * dst_step) = m22;
+        *(dst_ic8_ptr + j * 8 + 15 * dst_step) = m23;
+        *(dst_ic8_ptr + j * 8 + 16 * dst_step) = m24;
+        *(dst_ic8_ptr + j * 8 + 17 * dst_step) = m25;
+
+        *(dst_ic8_ptr + j * 8 + 18 * dst_step) = m30;
+        *(dst_ic8_ptr + j * 8 + 19 * dst_step) = m31;
+        *(dst_ic8_ptr + j * 8 + 20 * dst_step) = m32;
+        *(dst_ic8_ptr + j * 8 + 21 * dst_step) = m33;
+        *(dst_ic8_ptr + j * 8 + 22 * dst_step) = m34;
+        *(dst_ic8_ptr + j * 8 + 23 * dst_step) = m35;
+
+        *(dst_ic8_ptr + j * 8 + 24 * dst_step) = m40;
+        *(dst_ic8_ptr + j * 8 + 25 * dst_step) = m41;
+        *(dst_ic8_ptr + j * 8 + 26 * dst_step) = m42;
+        *(dst_ic8_ptr + j * 8 + 27 * dst_step) = m43;
+        *(dst_ic8_ptr + j * 8 + 28 * dst_step) = m44;
+        *(dst_ic8_ptr + j * 8 + 29 * dst_step) = m45;
+
+        *(dst_ic8_ptr + j * 8 + 30 * dst_step) = m50;
+        *(dst_ic8_ptr + j * 8 + 31 * dst_step) = m51;
+        *(dst_ic8_ptr + j * 8 + 32 * dst_step) = m52;
+        *(dst_ic8_ptr + j * 8 + 33 * dst_step) = m53;
+        *(dst_ic8_ptr + j * 8 + 34 * dst_step) = m54;
+        *(dst_ic8_ptr + j * 8 + 35 * dst_step) = m55;
+      }
+#endif
+    }
+  }
+}
 
 void Conv3x3OutputUnit(const float16_t *gemm_out, const float16_t *bias_data, float16_t *output_data, bool h_not_bound,
-                       bool w_not_bound, int output_w, int real_num, ConvParameter *conv_param) {}
+                       bool w_not_bound, int output_w, int real_num, ConvParameter *conv_param) {
+  // matrix AT[1, 1, 1, 1, 1, 0 0, 1, -1, 2, -2, 0 0, 1, 1, 4, 4, 0 0, 1, -1, 8, -8, 1]
+}
 
 void Conv3x3OutputTransform(const float16_t *gemm_out, float16_t *out_data, const float16_t *bias_data, int start_index,
                             int real_cal_num, int out_w_block, ConvParameter *conv_param) {}
@@ -1145,7 +1726,7 @@ void Conv3x3InputUnit(int16_t *tmp_data, int16_t *trans_input_data, size_t step,
   vst1q_s16(trans_input_data + 12 * step, m30);
   vst1q_s16(trans_input_data + 13 * step, m31);
   vst1q_s16(trans_input_data + 14 * step, m32);
-  vst1q_s16(trans_input_data + 15 * step , m33);
+  vst1q_s16(trans_input_data + 15 * step, m33);
 #else
   for (int i = 0; i < C8NUM; i++) {
     int16_t *local_ptr = tmp_data + i;
