@@ -249,8 +249,15 @@ class Optimizer(Cell):
             if dynamic_lr_length not in (lr_length, 0):
                 raise ValueError("The dynamic learning rate in group should be the same size.")
 
+            if not isinstance(group_param['params'], list):
+                raise TypeError("The group param should be a list of Parameter type.")
+
             if not group_param['params']:
                 raise ValueError("Optimizer got an empty group parameter list.")
+
+            if param in group_param['params']:
+                if not isinstance(param, Parameter):
+                    raise TypeError("The group param should be a list of Parameter type.")
 
             dynamic_lr_length = lr_length
         self.dynamic_lr_length = dynamic_lr_length
