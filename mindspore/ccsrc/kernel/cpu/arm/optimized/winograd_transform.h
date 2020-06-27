@@ -74,7 +74,7 @@ void Conv3x3OutputTransform(const float *gemm_out, float *out_data, const float 
 
 #ifdef ENABLE_FP16
 // for fp16 convolution 3x3 filter/input/output transform
-void Conv3x3InputUnit(float16_t *tmp_data, float16_t *trans_input_data, size_t step, int input_zp);
+void Conv3x3InputUnit(float16_t *tmp_data, float16_t *trans_input_data, size_t step);
 
 void Conv3x3InputTransform(const float16_t *input_data, float16_t *trans_input, float16_t *tmp_data, int start_index,
                            int real_cal_num, int out_w_block, ConvParameter *conv_param);

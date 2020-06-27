@@ -1008,7 +1008,31 @@ void Conv3x3OutputTransform(const float *gemm_out, float *out_data, const float 
 #ifdef ENABLE_FP16
 // for fp16 convolution 3x3 filter/input/output transform
 // F(4, 3)
-void Conv3x3InputUnit(float16_t *tmp_data, float16_t *trans_input_data, size_t step, int input_zp) {
+void AssignTmpBuffer(int ic, int input_channel, int input_width, int real_x_start, int real_x_end,
+                     int real_y_start, int real_y_end, int src_plane_offset, float16_t *tmp_data,
+                     const float16_t *input_data) {
+  // clear tmp buffer
+  memset(tmp_data, 0, 36 * 8 * sizeof(float16_t));
+
+  // get real input block with padding
+  int src_ic8_offset = src_plane_offset + ic * C8NUM;
+  for (int interval = real_y_start; interval < real_y_end; interval++) {
+    int src_y_offset = src_ic8_offset + interval * input_width * input_channel + real_x_start * input_channel;
+    int dst_y_offset = interval * 6 * C8NUM + real_x_start * C8NUM;
+    for (int j = 0; j < (real_x_end - real_x_start); j++) {
+      int src_x_offset = src_y_offset + j * input_channel;
+      int dst_x_offset = dst_y_offset + j * C8NUM;
+      float16_t *src_addr = (float16_t *)input_data + src_x_offset;
+      float16_t *dst_addr = tmp_data + dst_x_offset;
+      int remainder = (input_channel - ic * C8NUM) < C8NUM ? (input_channel - ic * C8NUM) : C8NUM;
+      for (int k = 0; k < remainder; k++) {
+        (dst_addr + k)[0] = (src_addr + k)[0];
+      }
+    }
+  }
+}
+
+void Conv3x3InputUnit(float16_t *tmp_data, float16_t *trans_input_data, size_t step) {
   // matrix BT
   // [4, 0, -5, 0, 1, 0
   // 0, -4, -4, 1, 1, 0
@@ -1360,7 +1384,39 @@ void Conv3x3InputUnit(float16_t *tmp_data, float16_t *trans_input_data, size_t s
 }
 
 void Conv3x3InputTransform(const float16_t *input_data, float16_t *trans_input, float16_t *tmp_data, int start_index,
-                           int real_cal_num, int out_w_block, ConvParameter *conv_param) {}
+                           int real_cal_num, int out_w_block, ConvParameter *conv_param) {
+   // input data format : nhwc
+  int input_channel = conv_param->input_channel_;
+  int input_width = conv_param->input_w_;
+  int input_height = conv_param->input_h_;
+  int pad_w = conv_param->pad_w_;
+  int pad_h = conv_param->pad_h_;
+  int ic8 = UP_DIV(input_channel, C8NUM);
+
+  for (int cal_id = 0; cal_id < real_cal_num; cal_id++) {
+    int x_id = start_index + cal_id;
+    int origin_x = (x_id % out_w_block) * 6 - pad_w;
+    int origin_y = (x_id / out_w_block) * 6 - pad_h;
+    int real_x_start = origin_x > 0 ? 0 : -origin_x;
+    int real_x_end = (origin_x + 6) < input_width ? 6 : (input_width - origin_x);
+    int real_y_start = origin_y > 0 ? 0 : -origin_y;
+    int real_y_end = (origin_y + 6) < input_height ? 6 : (input_height - origin_y);
+
+    int src_plane_offset = input_channel * (origin_y * input_width + origin_x);
+    int dst_plane_offset = cal_id * C8NUM;
+    for (int ic = 0; ic < ic8; ic++) {
+      // copy data from origin input to tmp buffer
+      AssignTmpBuffer(ic, input_channel, input_width, real_x_start, real_x_end, real_y_start, real_y_end,
+                      src_plane_offset, tmp_data, input_data);
+
+      // input transform
+      int dst_ic8_offset = dst_plane_offset + ic * 8 * C8NUM;
+      size_t dst_step = ic8 * C8NUM * 36;
+      float16_t *trans_input_ptr = trans_input + dst_ic8_offset;
+      Conv3x3InputUnit(tmp_data, trans_input_ptr, dst_step, input_zp);
+    }
+  }
+}
 
 void Conv3x3FilterTransform(const float16_t *weight_data, float16_t *trans_weight, int iC8, int output_channel,
                             int kernel_plane) {
@@ -2031,12 +2087,12 @@ void Conv3x3OutputUnit(const float16_t *gemm_out, const float16_t *bias_data, fl
   float16x8_t d11 = vaddq_f16(vaddq_f16(t11, t12), vmulq_n_f16(vaddq_f16(t13, t14), 4));
   float16x8_t d11 = vaddq_f16(vaddq_f16(vsubq_f16(t11, t12), vmulq_n_f16(vsubq_f16(t13, t14), 8)), t15);
 
-    float16x8_t d20 = vaddq_f16(vaddq_f16(vaddq_f16(t20, t21), vaddq_f16(t22, t23)), t24);
+  float16x8_t d20 = vaddq_f16(vaddq_f16(vaddq_f16(t20, t21), vaddq_f16(t22, t23)), t24);
   float16x8_t d21 = vaddq_f16(vsubq_f16(t21, t22), vmulq_n_f16(vsubq_f16(t23, t24), 2));
   float16x8_t d21 = vaddq_f16(vaddq_f16(t21, t22), vmulq_n_f16(vaddq_f16(t23, t24), 4));
   float16x8_t d21 = vaddq_f16(vaddq_f16(vsubq_f16(t21, t22), vmulq_n_f16(vsubq_f16(t23, t24), 8)), t25);
 
-    float16x8_t d30 = vaddq_f16(vaddq_f16(vaddq_f16(t30, t31), vaddq_f16(t32, t33)), t34);
+  float16x8_t d30 = vaddq_f16(vaddq_f16(vaddq_f16(t30, t31), vaddq_f16(t32, t33)), t34);
   float16x8_t d31 = vaddq_f16(vsubq_f16(t31, t32), vmulq_n_f16(vsubq_f16(t33, t34), 2));
   float16x8_t d31 = vaddq_f16(vaddq_f16(t31, t32), vmulq_n_f16(vaddq_f16(t33, t34), 4));
   float16x8_t d31 = vaddq_f16(vaddq_f16(vsubq_f16(t31, t32), vmulq_n_f16(vsubq_f16(t33, t34), 8)), t35);
@@ -2186,7 +2242,34 @@ void Conv3x3OutputUnit(const float16_t *gemm_out, const float16_t *bias_data, fl
 }
 
 void Conv3x3OutputTransform(const float16_t *gemm_out, float16_t *out_data, const float16_t *bias_data, int start_index,
-                            int real_cal_num, int out_w_block, ConvParameter *conv_param) {}
+                            int real_cal_num, int out_w_block, ConvParameter *conv_param) {
+   int output_channel = conv_param->output_channel_;
+  int output_w = conv_param->output_w_;
+  int output_h = conv_param->output_h_;
+  int oc8 = UP_DIV(output_channel, C8NUM);
+
+  for (int i = 0; i < real_cal_num; i++) {
+    int out_w_index = (start_index + i) % out_w_block;
+    int out_h_index = (start_index + i) / out_w_block;
+    int src_tile_offset = i * oc8 * C4NUM * 36;
+    int dst_tile_offset = output_channel * (out_w_index * 4 + out_h_index * 4 * output_w);
+
+    for (int j = 0; j < oc8; j++) {
+      int src_oc8_offset = src_tile_offset + j * 36 * C8NUM;
+      int dst_oc8_offset = dst_tile_offset + j * C8NUM;
+      const float16_t *src_ptr = gemm_out + src_oc8_offset;
+      const float16_t *bias_ptr = bias_data + j * C8NUM;
+      float16_t *dst_ptr = out_data + dst_oc8_offset;
+
+      // output transform
+      int real_num = (output_channel - j * C8NUM) < C8NUM ? (output_channel - j * C8NUM) : C8NUM;
+      // todo
+      bool w_not_bound = out_w_index * OUPUT_UNIT + 1 < output_w;
+      bool h_not_bound = out_h_index * OUPUT_UNIT + 1 < output_h;
+      Conv3x3OutputUnit(src_ptr, bias_ptr, dst_ptr, h_not_bound, w_not_bound, output_w, real_num, conv_param);
+    }
+  }
+}
 #endif
 
 // uint8 conv3x3
