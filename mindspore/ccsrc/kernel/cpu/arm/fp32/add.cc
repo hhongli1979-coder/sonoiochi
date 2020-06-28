@@ -18,9 +18,9 @@
 #include "tools/lite/schema/ms_generated.h"
 #include "device/cpu/arm/op_registry.h"
 
-using mindspore::device::cpu::arm::OpRegistrar;
-using mindspore::kernel::cpu::arm::OP_ARCH::kCPU;
-// using mindspore::device::cpu::arm::REG_OP;
+using mindspore::device::OpRegistrar;
+using mindspore::kernel::OP_ARCH::kCPU;
+// using mindspore::device::REG_OP;
 using mindspore::lite::OpT_Add;
 
 namespace mindspore::kernel {
@@ -46,10 +46,10 @@ int AddCPUKernel::ReSize() { return 0; }
 
 int AddCPUKernel::Run() { return 0; }
 
-kernel::cpu::arm::LiteKernelMod *CpuAddKernelCreator(const std::vector<const tensor::Tensor *> &inputs,
+kernel::LiteKernelMod *CpuAddKernelCreator(const std::vector<const tensor::Tensor *> &inputs,
                                                      const std::vector<const tensor::Tensor *> &outputs,
-                                                     const lite::OpDef &opDef, const device::cpu::arm::Context *ctx,
-                                                     const kernel::cpu::arm::KernelDesc &desc) {
+                                                     const lite::OpDef &opDef, const device::Context *ctx,
+                                                     const kernel::KernelDesc &desc) {
   MS_ASSERT(desc.type == lite::OpT_Add);
   auto *paramter = new AddParameter;
   paramter->name = opDef.name()->str().data();

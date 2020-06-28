@@ -23,12 +23,12 @@
 #include "ir/anf.h"
 #include "session/anf_runtime_algorithm.h"
 
-struct ReshapeParameter : public mindspore::kernel::cpu::arm::OpParameter {};
+struct ReshapeParameter : public mindspore::kernel::OpParameter {};
 
 namespace mindspore::kernel {
-class ReshapeCPUKernel : public cpu::arm::LiteKernelMod {
+class ReshapeCPUKernel : public LiteKernelMod {
  public:
-  explicit ReshapeCPUKernel(ReshapeParameter *parameter) : cpu::arm::LiteKernelMod(parameter){};
+  explicit ReshapeCPUKernel(ReshapeParameter *parameter) : LiteKernelMod(parameter){};
   ~ReshapeCPUKernel() override = default;
 
   int InferShape() override;

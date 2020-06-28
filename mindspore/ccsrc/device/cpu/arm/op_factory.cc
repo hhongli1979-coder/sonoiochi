@@ -17,11 +17,11 @@
 #include "device/cpu/arm/op_factory.h"
 #include "utils/log_adapter.h"
 
-using mindspore::kernel::cpu::arm::KernelDesc;
-using mindspore::kernel::cpu::arm::LiteKernelMod;
-using mindspore::kernel::cpu::arm::OP_ARCH;
+using mindspore::kernel::KernelDesc;
+using mindspore::kernel::LiteKernelMod;
+using mindspore::kernel::OP_ARCH;
 
-namespace mindspore::device::cpu::arm {
+namespace mindspore::device {
 OpFactory::OpFactory() = default;
 
 OpFactory::~OpFactory() = default;
@@ -64,4 +64,4 @@ LiteKernelMod *OpFactory::GetOp(const std::vector<const tensor::Tensor *> &input
     return nullptr;
   }
 }
-}  // namespace mindspore::device::cpu::arm
+}  // namespace mindspore::device

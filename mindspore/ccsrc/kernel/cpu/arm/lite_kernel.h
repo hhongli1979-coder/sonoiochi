@@ -24,7 +24,7 @@
 #include "ir/lite/tensor.h"
 
 using mindspore::kernel::AddressPtr;
-namespace mindspore::kernel::cpu::arm {
+namespace mindspore::kernel {
 enum OP_ARCH { kCPU, kGPU, kNPU, kInferShape };
 struct KernelDesc {
   OP_ARCH arch;
@@ -110,15 +110,15 @@ class LiteKernelMod : public KernelMod {
 
 typedef LiteKernelMod *(*KernelCreator)(const std::vector<const tensor::Tensor *> &inputs,
                                         const std::vector<const tensor::Tensor *> &outputs, const lite::OpDef &opDef,
-                                        const device::cpu::arm::Context *ctx, const KernelDesc &desc);
+                                        const device::Context *ctx, const KernelDesc &desc);
 
 // typedef LiteKernelMod *(*KernelCreator)(const std::vector<tensor::Tensor *> &inputs,
 //                                        const std::vector<tensor::Tensor *> &outputs, const CNodePtr &node,
-//                                        const device::cpu::arm::Context *ctx, const KernelDesc &desc);
+//                                        const device::Context *ctx, const KernelDesc &desc);
 
 class LiteKernelModUtil {
   int SetInput(LiteKernelMod &kernelMod, std::vector<tensor::Tensor *> inputs);
 };
-}  // namespace mindspore::kernel::cpu::arm
+}  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_CCSRC_KERNEL_LITE_KERNEL_H_

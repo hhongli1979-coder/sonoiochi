@@ -23,9 +23,9 @@
 #include "kernel/cpu/arm/optimized/winograd_transform.h"
 
 namespace mindspore::kernel {
-class Convolution3x3CPUKernel : public cpu::arm::LiteKernelMod {
+class Convolution3x3CPUKernel : public LiteKernelMod {
  public:
-  explicit Convolution3x3CPUKernel(ConvParameter *parameter) : cpu::arm::LiteKernelMod(parameter){};
+  explicit Convolution3x3CPUKernel(ConvParameter *parameter) : LiteKernelMod(parameter){};
   ~Convolution3x3CPUKernel() override {
     delete conv_param_;
     free(transformed_filter_addr_);

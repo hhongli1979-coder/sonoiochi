@@ -24,11 +24,11 @@
 
 namespace mindspore::kernel {
 
-struct AddParameter : public kernel::cpu::arm::OpParameter {};
+struct AddParameter : public kernel::OpParameter {};
 
-class AddCPUKernel : public cpu::arm::LiteKernelMod {
+class AddCPUKernel : public LiteKernelMod {
  public:
-  explicit AddCPUKernel(AddParameter *parameter) : cpu::arm::LiteKernelMod(parameter){};
+  explicit AddCPUKernel(AddParameter *parameter) : LiteKernelMod(parameter){};
   ~AddCPUKernel() override {
     delete output_shape_;
     free(input_sizes_);

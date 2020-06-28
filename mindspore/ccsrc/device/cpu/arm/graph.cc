@@ -18,9 +18,9 @@
 #include "utils/log_adapter.h"
 #include "device/cpu/arm/op_factory.h"
 
-using mindspore::kernel::cpu::arm::LiteKernelMod;
+using mindspore::kernel::LiteKernelMod;
 
-namespace mindspore::device::cpu::arm {
+namespace mindspore::device {
 Graph::Graph() = default;
 
 Graph::~Graph() = default;
@@ -232,4 +232,4 @@ int SubGraph::SortKernels() {
   } while (!queue.empty());
   return 0;
 }
-}  // namespace mindspore::device::cpu::arm
+}  // namespace mindspore::device

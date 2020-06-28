@@ -78,10 +78,10 @@ TEST_F(TestGraph, BuildGraph) {
   builder.Finish(offset);
   int size = builder.GetSize();
   auto *content = builder.GetBufferPointer();
-  mindspore::device::cpu::arm::Context context;
+  mindspore::device::Context context;
   context.allocator = nullptr;
-  context.deviceCtx.type = mindspore::device::cpu::arm::DeviceType::DT_CPU;
-  auto *graph = device::cpu::arm::Graph::CreateGraph(content, size, &context);
+  context.deviceCtx.type = mindspore::device::DeviceType::DT_CPU;
+  auto *graph = device::Graph::CreateGraph(content, size, &context);
   ASSERT_NE(nullptr, graph);
 }
 }  // namespace mindspore

@@ -25,7 +25,7 @@
 #include <unordered_map>
 #include <unordered_set>
 
-namespace mindspore::device::cpu::arm {
+namespace mindspore::device {
 struct AllocatorContext {
   int shiftFactor;
   bool lockFlag;
@@ -73,6 +73,6 @@ class DefaultAllocator : public Allocator {
 
 #define MAX_MALLOC_SIZE 500 * 1024 * 1024
 
-}  // namespace mindspore::kernel::cpu::arm
+}  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_CCSRC_DEVICE_CPU_ARM_ALLOCATOR_H_

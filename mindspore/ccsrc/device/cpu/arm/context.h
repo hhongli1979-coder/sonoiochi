@@ -19,7 +19,7 @@
 #include <string>
 #include "include/ms_tensor.h"
 #include "device/cpu/arm/allocator.h"
-namespace mindspore::device::cpu::arm {
+namespace mindspore::device {
 enum CpuBindMode {
   MID_CPU = -1,   /**< bind mid cpu first */
   HIGHER_CPU = 1, /**< bind higher cpu first */
@@ -68,5 +68,5 @@ class MS_API Context {
   std::shared_ptr<Allocator> allocator;
   CpuBindMode cpuBindMode = MID_CPU;
 };
-}  // namespace mindspore::kernel::cpu::arm
+}  // namespace mindspore::kernel
 #endif  // MINDSPORE_CCSRC_DEVICE_CPU_ARM_CONTEXT_H_

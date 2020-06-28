@@ -22,12 +22,12 @@
 #include "ir/anf.h"
 #include "session/anf_runtime_algorithm.h"
 
-struct ConcatParameter : public mindspore::kernel::cpu::arm::OpParameter {};
+struct ConcatParameter : public mindspore::kernel::OpParameter {};
 
 namespace mindspore::kernel {
-class ConcatCPUKernel : public cpu::arm::LiteKernelMod {
+class ConcatCPUKernel : public LiteKernelMod {
  public:
-  explicit ConcatCPUKernel(ConcatParameter *parameter) : cpu::arm::LiteKernelMod(parameter){};
+  explicit ConcatCPUKernel(ConcatParameter *parameter) : LiteKernelMod(parameter){};
   ~ConcatCPUKernel() override {
     delete output_shape_;
     free(input_sizes_);

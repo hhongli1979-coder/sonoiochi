@@ -47,7 +47,7 @@ struct ActivationType {
   char *type_{};
 };
 
-struct ConvParameter : public kernel::cpu::arm::OpParameter {
+struct ConvParameter : public kernel::OpParameter {
   int kernel_h_{};
   int kernel_w_{};
   int stride_h_{};

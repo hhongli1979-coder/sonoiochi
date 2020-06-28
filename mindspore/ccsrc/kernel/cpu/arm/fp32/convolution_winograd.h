@@ -23,9 +23,9 @@
 #include "kernel/cpu/arm/optimized/optimized_op.h"
 
 namespace mindspore::kernel {
-class ConvolutionWinogradCPUKernel : public cpu::arm::LiteKernelMod {
+class ConvolutionWinogradCPUKernel : public LiteKernelMod {
  public:
-  explicit ConvolutionWinogradCPUKernel(ConvParameter *parameter) : cpu::arm::LiteKernelMod(parameter){};
+  explicit ConvolutionWinogradCPUKernel(ConvParameter *parameter) : LiteKernelMod(parameter){};
   ~ConvolutionWinogradCPUKernel() override { delete conv_param_; };
   void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
 

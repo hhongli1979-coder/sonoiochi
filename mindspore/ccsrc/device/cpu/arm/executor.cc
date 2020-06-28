@@ -16,7 +16,7 @@
 
 #include "device/cpu/arm/executor.h"
 
-namespace mindspore::device::cpu::arm {
+namespace mindspore::device {
 
 
 int ExecuteKernels(const Graph &graph) {
@@ -41,4 +41,4 @@ int ExecuteKernels(const Graph &graph) {
   }
   return 0;
 }
-}  // namespace mindspore::device::cpu::arm
+}  // namespace mindspore::device

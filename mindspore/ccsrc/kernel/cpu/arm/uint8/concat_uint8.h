@@ -26,9 +26,9 @@
 #include "kernel/cpu/arm/fp32/concat.h"
 
 namespace mindspore::kernel {
-class ConcatUint8CPUKernel : public cpu::arm::LiteKernelMod {
+class ConcatUint8CPUKernel : public LiteKernelMod {
  public:
-  explicit ConcatUint8CPUKernel(ConcatParameter *parameter) : cpu::arm::LiteKernelMod(parameter){};
+  explicit ConcatUint8CPUKernel(ConcatParameter *parameter) : LiteKernelMod(parameter){};
   ~ConcatUint8CPUKernel() override { delete quant_concat_parm_; };
   void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
 
