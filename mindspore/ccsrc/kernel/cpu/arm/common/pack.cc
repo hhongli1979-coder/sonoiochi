@@ -355,7 +355,7 @@ void Im2ColPackUnit(float *input_data, ConvParameter *conv_param, float *packed_
           continue;
         }
         int input_x_stride = input_y_stride + input_x * in_channel;
-        int input_plane_offset = (j * kernel_w + n) * C8NUM * C4NUM * channel_block;
+        int input_plane_offset = (j * kernel_w + n) * C8NUM * C4NUM * channel_block + i * C4NUM * channel_block;
         for (int m = 0; m < channel_block; m++) {
           int channel_block_stride = input_x_stride + m * C4NUM;
           int channel_block_offset = input_plane_offset + m * C8NUM * C4NUM;
