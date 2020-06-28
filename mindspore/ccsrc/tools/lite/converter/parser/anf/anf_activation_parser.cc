@@ -19,7 +19,7 @@
 #include "ir/primitive.h"
 
 namespace mindspore::lite {
-int mindspore::lite::AnfActivitionParser::Parse(mindspore::CNodePtr cnodePtr, NodeDefT *node, std::vector<NodeDefT *> *outputs) {
+int mindspore::lite::AnfActivitionParser::Parse(mindspore::CNodePtr cnodePtr, OpDefT *node, std::vector<TensorDefT *> *outputs) {
   auto p = GetCNodePrimitive(cnodePtr);
   auto attr = std::make_unique<ActivationT>();
   if (p->name() == "ReLU") {
@@ -27,7 +27,6 @@ int mindspore::lite::AnfActivitionParser::Parse(mindspore::CNodePtr cnodePtr, No
   }
   node->attr.type = OpT_Activation;
   node->attr.value = attr.release();
-  node->nodeType = NodeType_CNODE;
   return 0;
 }
 AnfNodeParserRegistrar anfReluParser("ReLU", new AnfActivitionParser());

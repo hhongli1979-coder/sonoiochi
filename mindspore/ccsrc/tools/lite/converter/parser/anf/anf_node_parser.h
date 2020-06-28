@@ -24,7 +24,7 @@ class AnfNodeParser {
  public:
   AnfNodeParser() = default;
   virtual ~AnfNodeParser() = default;
-  virtual int Parse(CNodePtr cnodePtr, NodeDefT *node, std::vector<NodeDefT *> *outputs) = 0;
+  virtual int Parse(CNodePtr cnodePtr, OpDefT *node, std::vector<TensorDefT *> *outputs) = 0;
 };
 
 }  // namespace mindspore

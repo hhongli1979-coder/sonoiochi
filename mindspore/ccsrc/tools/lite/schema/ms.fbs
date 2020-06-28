@@ -161,7 +161,8 @@ union OpT {
     BatchNormFold,
     MulFold,
     AddFold,
-    SquaredDifference
+    SquaredDifference,
+    Flatten
 }
 
 enum QuantType: int {
