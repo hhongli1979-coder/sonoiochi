@@ -140,12 +140,6 @@ int SubGraph::Build(const lite::SubGraphDef *subGraphDef, Context *context) {
   uint32_t kernelCount = subGraphDef->nodes()->size();
   for (uint32_t i = 0; i < kernelCount; i++) {
     auto opDef = subGraphDef->nodes()->GetAs<lite::OpDef>(i);
-    auto *kernel = OpFactory::GetInstance()->GetOp(*opDef, context);
-    if (nullptr == kernel) {
-      MS_LOG(ERROR) << "Create kernel return nullptr, name: " << opDef->name()->str()
-                    << ", type: " << lite::EnumNameOpT(opDef->attr_type());
-      return -1;
-    }
     std::vector<const tensor::Tensor *> inputs;
     std::vector<const tensor::Tensor *> outputs;
     auto inIndexes = opDef->inputIndex();
@@ -156,11 +150,11 @@ int SubGraph::Build(const lite::SubGraphDef *subGraphDef, Context *context) {
     for (size_t j = 0; j < outIndexes->size(); j++) {
       outputs.emplace_back(this->tensors.at(size_t(outIndexes->GetAs<uint32_t>(j))));
     }
-    auto ret = kernel->Init(inputs, outputs);
-    if (0 != ret) {
-      MS_LOG(ERROR) << "Init kernel failed, name: " << opDef->name()->str()
+    auto *kernel = OpFactory::GetInstance()->GetOp(inputs, outputs, *opDef, context);
+    if (nullptr == kernel) {
+      MS_LOG(ERROR) << "Create kernel return nullptr, name: " << opDef->name()->str()
                     << ", type: " << lite::EnumNameOpT(opDef->attr_type());
-      return ret;
+      return -1;
     }
     kernels.emplace_back(kernel);
   }

@@ -36,7 +36,6 @@ class ConcatCPUKernel : public cpu::arm::LiteKernelMod {
   void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
-  int Init(std::vector<const tensor::Tensor *> inputs, std::vector<const tensor::Tensor *> outputs) override;
   int InferShape() = 0;
   int ReSize() = 0;
   void Run() = 0;
