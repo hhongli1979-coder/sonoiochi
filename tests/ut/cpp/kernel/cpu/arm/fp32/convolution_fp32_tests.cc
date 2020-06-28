@@ -100,12 +100,20 @@ TEST_F(TestConvolutionFp32, ConvFp32) {
   auto bias_data = reinterpret_cast<float *>(malloc(conv_param->output_channel_ * sizeof(float)));
   memset(bias_data, 0, conv_param->output_channel_ * sizeof(float));
 
-  auto time_start = mindspore::lite::GetTimeUs();
   auto output_data = new float[output_data_size];
-  Conv(input_data, packed_weight, bias_data, output_data, conv_param);
+  // warm up loop
+  for (int i = 0; i < 3; i++) {
+    Conv(input_data, packed_weight, bias_data, output_data, conv_param);
+  }
+
+  int loop_count = 20;
+  auto time_start = mindspore::lite::GetTimeUs();
+  for (int i = 0; i < loop_count; i++) {
+    Conv(input_data, packed_weight, bias_data, output_data, conv_param);
+  }
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;
-  time_avg += cost;
+  time_avg = cost / loop_count;
   printf("single thread running time : %f ms\n", time_avg / 1000.0f);
 
   printf("==================output data=================\n");

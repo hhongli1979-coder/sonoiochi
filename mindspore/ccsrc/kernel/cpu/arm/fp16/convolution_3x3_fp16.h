@@ -21,19 +21,23 @@
 #include <arm_neon.h>
 #include "kernel/lite_kernel.h"
 #include "kernel/cpu/arm/optimized/optimized_op.h"
+#include "ir/anf.h"
+#include "session/anf_runtime_algorithm.h"
 
-namespace mindspore::kernel{
+namespace mindspore::kernel {
 class Convolution3x3FP16CPUKernel : public LiteKernelMod {
  public:
-  Convolution3x3FP16CPUKernel() = default;
+  explicit Convolution3x3FP16CPUKernel(ConvParameter *parameter) : cpu::arm::LiteKernelMod(parameter){};
   ~Convolution3x3FP16CPUKernel() override {
     delete conv_param_;
     free(transed_weight_);
     free(new_bias_data_);
   };
   void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
+
+  int InferShape() override;
+  int ReSize() override;
+  void Run() override;
 
  private:
   uint8_t data_shape_{0};
@@ -49,6 +53,6 @@ class Convolution3x3FP16CPUKernel : public LiteKernelMod {
 
   void ProcessFilter(const CNodePtr &kernel_node);
 };
-}
+}  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP16_CONVOLUTION_3x3_FP16_H

@@ -24,11 +24,11 @@
 
 namespace mindspore::kernel {
 
-struct AddParamter : public kernel::cpu::arm::OpParameter {};
+struct AddParameter : public kernel::cpu::arm::OpParameter {};
 
 class AddCPUKernel : public cpu::arm::LiteKernelMod {
  public:
-  explicit AddCPUKernel(AddParamter *paramter) : cpu::arm::LiteKernelMod(paramter){};
+  explicit AddCPUKernel(AddParameter *parameter) : cpu::arm::LiteKernelMod(parameter){};
   ~AddCPUKernel() override {
     delete output_shape_;
     free(input_sizes_);
@@ -43,9 +43,9 @@ class AddCPUKernel : public cpu::arm::LiteKernelMod {
   };
   int Init(const std::vector<const tensor::Tensor *> &inputs,
            const std::vector<const tensor::Tensor *> &outputs) override;
-  int InferShape();
-  int ReSize();
-  void Run();
+  int InferShape() override ;
+  int ReSize() override ;
+  void Run() override ;
 
  private:
   uint8_t data_shape_{0};

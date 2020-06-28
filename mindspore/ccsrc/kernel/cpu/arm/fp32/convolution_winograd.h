@@ -25,11 +25,15 @@
 namespace mindspore::kernel {
 class ConvolutionWinogradCPUKernel : public cpu::arm::LiteKernelMod {
  public:
-  ConvolutionWinogradCPUKernel() = default;
+  explicit ConvolutionWinogradCPUKernel(ConvParameter *parameter) : cpu::arm::LiteKernelMod(parameter){};
   ~ConvolutionWinogradCPUKernel() override { delete conv_param_; };
   void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
+
+  int Init(const std::vector<const tensor::Tensor *> &inputs,
+           const std::vector<const tensor::Tensor *> &outputs) override {return 0;};
+  int InferShape() override;
+  int ReSize() override;
+  void Run() override;
 
  private:
   uint8_t data_shape_{0};

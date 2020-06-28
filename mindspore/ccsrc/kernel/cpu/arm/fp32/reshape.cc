@@ -15,15 +15,39 @@
  */
 
 #include "kernel/cpu/arm/fp32/reshape.h"
+#include "tools/lite/schema/ms_generated.h"
+#include "device/cpu/arm/op_registry.h"
+
+using mindspore::device::cpu::arm::OpRegistrar;
+using mindspore::kernel::cpu::arm::OP_ARCH::kCPU;
+// using mindspore::device::cpu::arm::REG_OP;
+using mindspore::lite::OpT_Reshape;
 
 namespace mindspore::kernel {
-bool ReshapeCPUKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                              const std::vector<AddressPtr> &outputs, void *stream_ptr) {
-  auto input_ptr = reinterpret_cast<float *>(inputs.at(0)->addr);
-  auto output_ptr = reinterpret_cast<float *>(outputs.at(0)->addr);
-  size_t data_size = inputs.at(0)->size;
-  Reshape(input_ptr, output_ptr, data_size);
+int ReshapeCPUKernel::InferShape() { return 0; }
 
-  return true;
+int ReshapeCPUKernel::ReSize() { return 0; }
+
+void ReshapeCPUKernel::Run() {
+  auto input_ptr = reinterpret_cast<float *>(inputs_.at(0)->Data());
+  auto output_ptr = reinterpret_cast<float *>(outputs_.at(0)->Data());
+  size_t data_size = inputs_.at(0)->Size();
+  Reshape(input_ptr, output_ptr, data_size);
+}
+
+kernel::cpu::arm::LiteKernelMod *CpuReshapeFp32KernelCreator(const std::vector<const tensor::Tensor *> &inputs,
+                                                          const std::vector<const tensor::Tensor *> &outputs,
+                                                          const lite::OpDef &opDef, const device::cpu::arm::Context *ctx,
+                                                          const kernel::cpu::arm::KernelDesc &desc) {
+  MS_ASSERT(desc.type == lite::OpT_Reshape);
+  auto *parameter = new ReshapeParameter;
+  parameter->name = opDef.name()->str().data();
+  auto *kernel = new ReshapeCPUKernel(parameter);
+  auto ret = kernel->Init(inputs, outputs);
+  if (0 != ret) {
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
+                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
+  }
+  return kernel;
 }
 }  // namespace mindspore::kernel

@@ -20,18 +20,24 @@
 #include <vector>
 #include "kernel/cpu/arm/lite_kernel.h"
 #include "kernel/cpu/arm/optimized/optimized_op.h"
+#include "ir/anf.h"
+#include "session/anf_runtime_algorithm.h"
 
 namespace mindspore::kernel {
 class ConvolutionCPUKernel : public cpu::arm::LiteKernelMod {
  public:
-  ConvolutionCPUKernel() = default;
+  explicit ConvolutionCPUKernel(ConvParameter *parameter) : cpu::arm::LiteKernelMod(parameter){};
   ~ConvolutionCPUKernel() override {
     delete conv_param_;
     delete packed_weight_;
   };
   void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
+
+  int Init(const std::vector<const tensor::Tensor *> &inputs,
+           const std::vector<const tensor::Tensor *> &outputs) override;
+  int InferShape() override;
+  int ReSize() override;
+  void Run() override;
 
  private:
   uint8_t data_shape_{0};

@@ -15,6 +15,13 @@
  */
 
 #include "kernel/cpu/arm/fp32/concat.h"
+#include "tools/lite/schema/ms_generated.h"
+#include "device/cpu/arm/op_registry.h"
+
+using mindspore::device::cpu::arm::OpRegistrar;
+using mindspore::kernel::cpu::arm::OP_ARCH::kCPU;
+// using mindspore::device::cpu::arm::REG_OP;
+using mindspore::lite::OpT_Concat;
 
 namespace mindspore::kernel {
 void ConcatCPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx) {
@@ -42,20 +49,39 @@ void ConcatCPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx) {
   }
 }
 
-bool ConcatCPUKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                             const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+int ConcatCPUKernel::InferShape() { return 0; }
+
+int ConcatCPUKernel::ReSize() { return 0; }
+
+void ConcatCPUKernel::Run() {
   float **inputs_array = (float **)malloc(sizeof(float *) * input_num_);
   for (size_t i = 0; i < input_num_; i++) {
     inputs_array[i] = (float *)malloc(sizeof(float) * input_sizes_[i]);
-    ::memcpy(inputs_array[i], inputs[i]->addr, sizeof(float) * input_sizes_[i]);
+    ::memcpy(inputs_array[i], inputs_.at(i)->Data(), sizeof(float) * input_sizes_[i]);
   }
-  auto output_addr = reinterpret_cast<float *>(outputs[0]->addr);
+  auto output_addr = reinterpret_cast<float *>(outputs_.at(0)->Data());
 
   Concat(inputs_array, output_addr, input_num_, input_shapes_, axis_, output_shape_);
   for (int i = 0; i < input_num_; i++) {
     free(*(inputs_array + i));
   }
-
-  return true;
 }
+
+kernel::cpu::arm::LiteKernelMod *CpuConcatFp32KernelCreator(const std::vector<const tensor::Tensor *> &inputs,
+                                                          const std::vector<const tensor::Tensor *> &outputs,
+                                                          const lite::OpDef &opDef, const device::cpu::arm::Context *ctx,
+                                                          const kernel::cpu::arm::KernelDesc &desc) {
+  MS_ASSERT(desc.type == lite::OpT_Concat);
+  auto *parameter = new ConcatParameter;
+  parameter->name = opDef.name()->str().data();
+  auto *kernel = new ConcatCPUKernel(parameter);
+  auto ret = kernel->Init(inputs, outputs);
+  if (0 != ret) {
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
+                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
+  }
+  return kernel;
+}
+
+REG_OP(kCPU, OpT_Concat, CpuConcatFp32KernelCreator)
 }  // namespace mindspore::kernel

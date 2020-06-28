@@ -25,15 +25,20 @@
 namespace mindspore::kernel {
 class Convolution3x3CPUKernel : public cpu::arm::LiteKernelMod {
  public:
-  Convolution3x3CPUKernel() = default;
+  explicit Convolution3x3CPUKernel(ConvParameter *parameter) : cpu::arm::LiteKernelMod(parameter){};
   ~Convolution3x3CPUKernel() override {
     delete conv_param_;
     free(transformed_filter_addr_);
     free(new_bias_data_);
   };
   void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
+  int Init(const std::vector<const tensor::Tensor *> &inputs,
+           const std::vector<const tensor::Tensor *> &outputs) override {
+    return 0;
+  };
+  int InferShape() override;
+  int ReSize() override;
+  void Run() override;
 
  private:
   std::vector<size_t> input_shape_;

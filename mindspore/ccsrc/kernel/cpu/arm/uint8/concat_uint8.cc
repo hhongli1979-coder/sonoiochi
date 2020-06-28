@@ -15,6 +15,13 @@
  */
 
 #include "kernel/cpu/arm/uint8/concat_uint8.h"
+#include "tools/lite/schema/ms_generated.h"
+#include "device/cpu/arm/op_registry.h"
+
+using mindspore::device::cpu::arm::OpRegistrar;
+using mindspore::kernel::cpu::arm::OP_ARCH::kCPU;
+// using mindspore::device::cpu::arm::REG_OP;
+using mindspore::lite::OpT_Concat;
 
 namespace mindspore {
 namespace kernel {
@@ -47,21 +54,39 @@ void ConcatUint8CPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx
   // todo set quant arg
 }
 
-bool ConcatUint8CPUKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                                  const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+int ConcatUint8CPUKernel::InferShape() { return 0; }
+
+int ConcatUint8CPUKernel::ReSize() { return 0; }
+
+void ConcatUint8CPUKernel::Run() {
   uint8_t **inputs_array = (uint8_t **)malloc(sizeof(uint8_t *) * quant_concat_parm_->input_num_);
   for (size_t i = 0; i < quant_concat_parm_->input_num_; i++) {
     inputs_array[i] = (uint8_t *)malloc(sizeof(uint8_t) * quant_concat_parm_->input_sizes_[i]);
-    ::memcpy(inputs_array[i], inputs[i]->addr, sizeof(uint8_t) * quant_concat_parm_->input_sizes_[i]);
+    ::memcpy(inputs_array[i], inputs_.at(i)->Data(), sizeof(uint8_t) * quant_concat_parm_->input_sizes_[i]);
   }
-  auto output_addr = reinterpret_cast<uint8_t *>(outputs[0]->addr);
+  auto output_addr = reinterpret_cast<uint8_t *>(outputs_.at(0)->Data());
 
   Concat(inputs_array, output_addr, quant_concat_parm_);
 
   for (int i = 0; i < quant_concat_parm_->input_num_; i++) {
     free(*(inputs_array + i));
   }
-  return true;
+}
+
+kernel::cpu::arm::LiteKernelMod *CpuConcatUint8KernelCreator(const std::vector<const tensor::Tensor *> &inputs,
+                                                            const std::vector<const tensor::Tensor *> &outputs,
+                                                            const lite::OpDef &opDef, const device::cpu::arm::Context *ctx,
+                                                            const kernel::cpu::arm::KernelDesc &desc) {
+  MS_ASSERT(desc.type == lite::OpT_Concat);
+  auto *parameter = new ConcatParameter;
+  parameter->name = opDef.name()->str().data();
+  auto *kernel = new ConcatUint8CPUKernel(parameter);
+  auto ret = kernel->Init(inputs, outputs);
+  if (0 != ret) {
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
+                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
+  }
+  return kernel;
 }
 
 }  // namespace kernel
