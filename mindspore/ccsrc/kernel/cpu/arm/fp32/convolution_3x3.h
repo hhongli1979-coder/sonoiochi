@@ -36,6 +36,7 @@ class Convolution3x3CPUKernel : public LiteKernelMod {
            const std::vector<const tensor::Tensor *> &outputs) override {
     return 0;
   };
+  
   int InferShape() override;
   int ReSize() override;
   int Run() override;

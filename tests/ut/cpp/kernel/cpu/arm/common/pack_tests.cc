@@ -99,6 +99,9 @@ TEST_F(TestPack, PackInputFp32) {
   }
   std::cout << std::endl;
 
+  std::string file_path = "./test_data/convfp32_packinput.txt";
+  mindspore::lite::WriteToTxt<float>(file_path, packed_data, in_batch * packed_input_size);
+
   delete input_data;
   delete conv_param;
   delete packed_input;

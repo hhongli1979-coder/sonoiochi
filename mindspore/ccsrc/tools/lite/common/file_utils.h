@@ -34,6 +34,11 @@ char *ReadFile(const char *file, size_t *size);
 
 std::string RealPath(const char *path);
 
+template <typename T>
+void WriteToTxt(std::string file_path, void *data, size_t element_size);
+
+int WriteToBin(std::string file_path, void *data, size_t size);
+
 std::string GetAndroidPackageName();
 std::string GetAndroidPackagePath();
 }  // namespace predict
