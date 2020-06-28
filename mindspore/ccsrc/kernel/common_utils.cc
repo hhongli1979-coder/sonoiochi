@@ -791,55 +791,53 @@ void GetValidKernelNodes(const FuncGraphPtr &func_graph, std::vector<AnfNodePtr>
   }
 }
 
-bool GetInputTensorValue(const AnfNodePtr &anf_node, size_t input_idx, nlohmann::json *const node_json) {
-  MS_EXCEPTION_IF_NULL(anf_node);
+bool GetInputTensorValue(const tensor::TensorPtr &tensor, nlohmann::json *const node_json) {
+  MS_EXCEPTION_IF_NULL(tensor);
   MS_EXCEPTION_IF_NULL(node_json);
-  auto cnode = anf_node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  if (input_idx + 1 >= cnode->size()) {
-    MS_EXCEPTION(ArgumentError) << "input_idx [" << input_idx << "] is out of index of inputs of ["
-                                << cnode->inputs().size() << "][" << cnode->DebugString() << "]";
-  }
 
-  auto input_node = cnode->input(input_idx + 1);
-  if (!IsValueNode<tensor::Tensor>(input_node)) {
-    return false;
-  }
-
-  auto tensor = GetValueNode<tensor::TensorPtr>(input_node);
-  if (tensor == nullptr) {
-    return false;
-  }
-
+  void *data = tensor->data_c();
   auto type_id = tensor->data_type();
-  auto *data = tensor->data_c();
-  MS_EXCEPTION_IF_NULL(data);
-  if (tensor->DataDim() > 1 || tensor->DataSize() != 1) {
-    // not const tensor.
-    MS_LOG(WARNING) << "We take first value of tensor whose datasize != 1, [" << input_node->DebugString(2) << "]";
-  }
-
+  int data_size = tensor->DataSize();
   if (type_id == kFloat32->type_id()) {
     float *val = static_cast<float *>(data);
     MS_EXCEPTION_IF_NULL(val);
-    (*node_json)["value"] = val[0];
-    MS_LOG(DEBUG) << "Value of tensor[" << cnode->DebugString() << "] is [float32][" << *val << "].";
+    auto first_value = val[0];
+    for (int i = 0; i < data_size; ++i) {
+      if (*val != first_value) {
+        return false;
+      }
+      val++;
+    }
+    (*node_json)["value"] = first_value;
     return true;
   } else if (type_id == kFloat16->type_id()) {
     float16 *val = static_cast<float16 *>(data);
     MS_EXCEPTION_IF_NULL(val);
-    (*node_json)["value"] = static_cast<float>(val[0]);
-    MS_LOG(INFO) << "Value of tensor[" << cnode->DebugString() << "] is [float16][" << *val << "].";
+    auto first_value = val[0];
+    for (int i = 0; i < data_size; ++i) {
+      if (*val != first_value) {
+        return false;
+      }
+      val++;
+    }
+    (*node_json)["value"] = static_cast<float>(first_value);
     return true;
   } else if (type_id == kInt32->type_id()) {
     int *val = static_cast<int *>(data);
     MS_EXCEPTION_IF_NULL(val);
-    (*node_json)["value"] = val[0];
-    MS_LOG(INFO) << "Value of tensor[" << cnode->DebugString() << "] is [int32][" << *val << "].";
+    auto first_value = val[0];
+    for (int i = 0; i < data_size; ++i) {
+      if (*val != first_value) {
+        return false;
+      }
+      val++;
+    }
+    (*node_json)["value"] = first_value;
     return true;
+  } else {
+    MS_LOG(INFO) << "Unknown value type of tensor, [" << TypeId2String(type_id) << "]";
+    return false;
   }
-  MS_LOG(ERROR) << "Unknown value type of tensor[" << cnode->DebugString() << "]";
-  return false;
 }
 
 void GetGraphRealOutput(const FuncGraphPtr &func_graph, std::vector<std::pair<AnfNodePtr, size_t>> *node_list) {
