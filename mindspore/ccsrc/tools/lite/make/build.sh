@@ -140,3 +140,5 @@ if [[ "${COMPILE_RET}" -ne 0 ]]; then
 else
     echo "---------------- mindspore lite: build success ----------------"
 fi
+
+cp ${BASE_DIR}/mindspore/ccsrc/tools/lite/make/build/test.out/lite-test ${BASE_DIR}/tests/ut/cpp/kernel/cpu/arm/
