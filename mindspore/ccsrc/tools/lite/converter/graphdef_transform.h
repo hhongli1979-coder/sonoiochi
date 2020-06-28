@@ -17,7 +17,7 @@
 #ifndef MS_GRAPHDEF_TRANSFORM_H
 #define MS_GRAPHDEF_TRANSFORM_H
 
-#include "optimizer.h"
+#include "tools/lite/converter/optimizer.h"
 //#include "quantizer/quantizer.h"
 #include "tools/lite/schema/inner/ms_generated.h"
 #include "tools/lite/common/storage.h"

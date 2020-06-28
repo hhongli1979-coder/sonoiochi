@@ -20,9 +20,9 @@
 #include <cstdlib>
 #include <unordered_map>
 #include <unordered_set>
+
+#include "tools/lite/common/errorcode.h"
 #include "tools/lite/schema/inner/ms_generated.h"
-//#include "include/errorcode.h"
-#include "schema/inner/ms_generated.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
@@ -84,18 +84,6 @@ STATUS ValidateFileStr(const std::string &modelFile, std::string fileType);
 std::string GetModelName(const std::string &modelFile);
 using NODE_ID = std::string;
 
-class OpGraphT : public OpGraph<OpNode> {
- public:
-  OpGraphT() {}
-
-  ~OpGraphT();
-
-  static OpGraphT *Build(const SubGraphDefT *subGraphDef);
-
- private:
-  int AddEdge(NODE_ID srcId, NODE_ID dstId);
-  int AddEdge(const OpDefT *srcNodeDef, const std::vector<std::unique_ptr<mindspore::lite::OpDefT>> *nodeDefs);
-};
 }  // namespace predict
 }  // namespace mindspore
 

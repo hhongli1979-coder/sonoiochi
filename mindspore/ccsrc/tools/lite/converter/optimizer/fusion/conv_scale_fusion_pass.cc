@@ -1,0 +1,122 @@
+/**
+ * Copyright 2019 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "conv_scale_fusion_pass.h"
+#include "securec/include/securec.h"
+#include "utils/log_adapter.h"
+#include "include/errorcode.h"
+#include "schema/inner/ms_generated.h"
+
+namespace mindspore {
+namespace predict {
+#define SCALE_OP_NO_BIAS_WEIGHT_NUM 1
+#define SCALE_OP_HAS_BIAS_WEIGHT_NUM 2
+
+#define SCALE_OP_SCALE_INDEX_IN_WEIGHT 0
+#define SCALE_OP_BIAS_INDEX_IN_WEIGHT 1
+
+STATUS ConvScaleFusionPass::DefinePattern() {
+  auto convOp = std::make_shared<PatternOp>();
+  convOp->id = kConvName;
+  convOp->types = {OpT_Conv2D, OpT_DepthwiseConv2D};
+  auto scaleOp = std::make_shared<PatternOp>();
+  scaleOp->id = DST_NAME;
+  scaleOp->types = {OpT_Scale};
+  scaleOp->left = convOp;
+
+  std::unique_ptr<FusionPattern> fusionPattern(new (std::nothrow) FusionPattern("ConvScaleFusion"));
+  if (fusionPattern == nullptr) {
+    MS_LOGE("new fusionPattern failed");
+    return RET_ERROR;
+  }
+  fusionPattern->AddPatternOp(convOp);
+  fusionPattern->AddPatternOp(scaleOp);
+  fusionPattern->Finish();
+
+  this->patterns.emplace_back(fusionPattern.release());
+
+  return RET_OK;
+}
+
+STATUS ConvScaleFusionPass::DoFusion(GraphDefT *graph, std::string patternName,
+                                     std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
+  return ConvScaleBiasFusionPass::DoFusion(graph, patternName, matchedPath);
+}
+
+STATUS ConvScaleFusionPass::Run(GraphDefT *graph) { return ConvScaleBiasFusionPass::Run(graph); }
+
+STATUS ConvScaleFusionPass::GetTransParam(GraphDefT *graph, std::shared_ptr<Path> scalePath, int32_t kernelNum) {
+  MS_ASSERT(graph != nullptr);
+  MS_ASSERT(scalePath != nullptr);
+
+  auto subGraph = graph->subgraphs.at(scalePath->subGraphIdx).get();
+  MS_ASSERT(subGraph != nullptr);
+  auto scaleNode = subGraph->nodes.at(scalePath->nodeIdx).get();
+  MS_ASSERT(scaleNode != nullptr);
+  auto scaleWeightTensorIdxes = scaleNode->inputIndex;
+  scaleWeightTensorIdxes.erase(scaleWeightTensorIdxes.begin());
+
+  TensorDefT *scaleTensor = nullptr;
+  TensorDefT *biasTensor = nullptr;
+
+  if (scaleWeightTensorIdxes.size() == SCALE_OP_NO_BIAS_WEIGHT_NUM) {
+    scaleTensor = subGraph->allTensors.at(scaleWeightTensorIdxes[SCALE_OP_SCALE_INDEX_IN_WEIGHT]).get();
+  } else if (scaleWeightTensorIdxes.size() == SCALE_OP_HAS_BIAS_WEIGHT_NUM) {
+    scaleTensor = subGraph->allTensors.at(scaleWeightTensorIdxes[SCALE_OP_SCALE_INDEX_IN_WEIGHT]).get();
+    biasTensor = subGraph->allTensors.at(scaleWeightTensorIdxes[SCALE_OP_BIAS_INDEX_IN_WEIGHT]).get();
+  } else {
+    MS_LOGE("Scale should has %d or %d weight tensors, current number of weight tensors %zu",
+            SCALE_OP_NO_BIAS_WEIGHT_NUM, SCALE_OP_HAS_BIAS_WEIGHT_NUM, scaleWeightTensorIdxes.size());
+    return RET_ERROR;
+  }
+
+  if (scaleTensor == nullptr) {
+    MS_LOGE("Scale's scale tensor is nullptr");
+    return RET_ERROR;
+  }
+
+  if (kernelNum != scaleTensor->data.size() * sizeof(uint8_t) / sizeof(float)) {
+    MS_LOGE("conv kernel num %u is expected to be equal to scale size(%lu)", kernelNum,
+            scaleTensor->data.size() * sizeof(uint8_t) / sizeof(float));
+    return RET_ERROR;
+  }
+
+  const float *scaleData = reinterpret_cast<float *>(scaleTensor->data.data());
+
+  if (0 != memcpy_s(transScale, kernelNum * sizeof(float), scaleData, kernelNum * sizeof(float))) {
+    MS_LOGE("memcpy_s transScale failed");
+    return RET_ERROR;
+  }
+
+  if (biasTensor != nullptr) {
+    if (kernelNum != biasTensor->data.size() * sizeof(uint8_t) / sizeof(float)) {
+      MS_LOGE("conv kernel num %u is expected to be equal to bias size(%lu)", kernelNum,
+              biasTensor->data.size() * sizeof(uint8_t) / sizeof(float));
+      return RET_ERROR;
+    }
+
+    const float *biasData = reinterpret_cast<float *>(biasTensor->data.data());
+
+    if (0 != memcpy_s(transBias, kernelNum * sizeof(float), biasData, kernelNum * sizeof(float))) {
+      MS_LOGE("memcpy_s transBias failed");
+      return RET_ERROR;
+    }
+  }
+
+  return RET_OK;
+}
+}  // namespace predict
+}  // namespace mindspore

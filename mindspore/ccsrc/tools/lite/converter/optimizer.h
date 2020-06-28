@@ -18,6 +18,7 @@
 #define MS_OPTIMIZER_H
 #include <vector>
 #include "tools/lite/schema/inner/ms_generated.h"
+#include "tools/lite/common/errorcode.h"
 
 namespace mindspore {
 namespace lite {
@@ -35,7 +36,7 @@ class GraphPass : public Pass<GraphDefT> {
 
   ~GraphPass() override = default;
 
-  STATUS Run(GraphDefT *graph) override = 0;
+  STATUS  Run(GraphDefT *graph) override = 0;
 
   // protected:
   //  GraphDefT *graphDefT = nullptr;
