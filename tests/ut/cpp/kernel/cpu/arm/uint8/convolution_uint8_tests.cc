@@ -30,7 +30,7 @@ class TestConvolutionUint8 : public UT::Common {
   TestConvolutionUint8() {}
 };
 
-void InitConvParam(mindspore::kernel::ConvParameter *conv_param) {
+void InitConvParamUint8(mindspore::kernel::ConvParameter *conv_param) {
   conv_param->input_batch_ = 1;
   conv_param->input_h_ = 28;
   conv_param->input_w_ = 28;
@@ -79,7 +79,7 @@ void CompareOutput(uint8_t *output_data) {
 
 TEST_F(TestConvolutionUint8, ConvUint8) {
   auto conv_param = new mindspore::kernel::ConvParameter();
-  InitConvParam(conv_param);
+  InitConvParamUint8(conv_param);
 
   size_t weight_size;
   std::string weight_path = "./test_data/convuint8_weight_3_3_3_32.bin";

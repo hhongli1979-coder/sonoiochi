@@ -30,7 +30,7 @@ class TestConvolutionFp16 : public UT::Common {
   TestConvolutionFp16(){};
 };
 
-void InitConvParam(mindspore::kernel::ConvParameter *conv_param) {
+void InitConvParamFp16(mindspore::kernel::ConvParameter *conv_param) {
   conv_param->input_batch_ = 1;
   conv_param->input_h_ = 28;
   conv_param->input_w_ = 28;
@@ -80,7 +80,7 @@ void CompareOutput(float16_t *output_data) {
 TEST_F(TestConvolutionFp16, Conv) {
   // prepare stage
   auto conv_param = new mindspore::kernel::ConvParameter();
-  InitConvParam(conv_param);
+  InitConvParamFp16(conv_param);
 
   size_t weight_size;
   std::string weight_path = "./test_data/convfp16_weight_3_3_3_32.bin";
