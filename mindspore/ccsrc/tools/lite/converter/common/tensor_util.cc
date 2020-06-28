@@ -117,21 +117,21 @@ std::unique_ptr<QuantParamArrayT> GetOutTensorQuantParamArray(SubGraphDefT &subG
   return nullptr;
 }
 
-size_t GetElementSize(const TensorDefT &tensor) { return GetElementSize(tensor.dataType); }
+size_t GetElementSize(const TensorDefT &tensor) { return GetElementSize(TypeId(tensor.dataType)); }
 
-size_t GetElementSize(const DataType &dataType) {
+size_t GetElementSize(const TypeId &dataType) {
   switch (dataType) {
-    case DataType_DT_UINT8:
+    case kNumberTypeUInt8:
       return sizeof(uint8_t);
-    case DataType_DT_INT32:
+    case kNumberTypeInt32:
       return sizeof(int32_t);
-    case DataType_DT_FLOAT:
+    case kNumberTypeFloat:
       return sizeof(float);
-    case DataType_DT_FLOAT16:
+    case kNumberTypeInt16:
       return sizeof(int16_t);
-    case DataType_DT_INT8:
+    case kNumberTypeInt8:
       return sizeof(int8_t);
-    case DataType_DT_UINT32:
+    case kNumberTypeUInt32:
       return sizeof(uint32_t);
     default:
       return sizeof(float);

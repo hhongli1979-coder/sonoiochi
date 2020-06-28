@@ -16,6 +16,7 @@
 
 #include "tools/lite/converter/parser/caffe/caffe_node_parser.h"
 #include "securec/include/securec.h"
+#include "ir/dtype/type_id.h"
 
 namespace mindspore {
 namespace lite {
@@ -28,7 +29,7 @@ TensorDefT *ConvertWeight(const caffe::BlobProto &proto) {
   std::vector<int32_t> shapeVec;
   ConvertShape(proto, &shapeVec);
   weight->dims = shapeVec;
-  weight->dataType = DataType_DT_FLOAT;
+  weight->dataType = kNumberTypeInt32;
 
   // cal Weight num
   int count = 1;

@@ -21,6 +21,7 @@
 #include <unordered_map>
 #include "tools/lite/schema/inner/ms_generated.h"
 #include "utils/log_adapter.h"
+#include "ir/dtype/type_id.h"
 
 
 namespace mindspore {
@@ -28,7 +29,7 @@ namespace lite {
 using STATUS = int;
 size_t GetElementSize(const TensorDefT &tensor);
 
-size_t GetElementSize(const DataType &dataType);
+size_t GetElementSize(const TypeId &dataType);
 
 size_t GetShapeSize(const TensorDefT &tensor);
 
