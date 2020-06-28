@@ -27,7 +27,6 @@
 #include "tools/lite/common/utils.h"
 #include "utils/log_adapter.h"
 
-
 namespace mindspore {
 namespace lite {
 char *ReadFile(const char *file, size_t *size);
@@ -35,13 +34,21 @@ char *ReadFile(const char *file, size_t *size);
 std::string RealPath(const char *path);
 
 template <typename T>
-void WriteToTxt(std::string file_path, void *data, size_t element_size);
+void WriteToTxt(std::string file_path, void *data, size_t element_size) {
+  std::ofstream out_file;
+  out_file.open(file_path, std::ios::out);
+  auto real_data = reinterpret_cast<T *>(data);
+  for (size_t i = 0; i < element_size; i++) {
+    out_file << real_data[i] << " ";
+  }
+  out_file.close();
+}
 
 int WriteToBin(std::string file_path, void *data, size_t size);
 
 std::string GetAndroidPackageName();
 std::string GetAndroidPackagePath();
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // PREDICT_COMMON_FILE_UTILS_H_

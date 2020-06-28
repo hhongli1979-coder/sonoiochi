@@ -83,17 +83,6 @@ std::string RealPath(const char *path) {
   return res;
 }
 
-template <typename T>
-void WriteToTxt(std::string file_path, void *data, size_t element_size) {
-  std::ofstream out_file;
-  out_file.open(file_path, std::ios::out);
-  auto real_data = reinterpret_cast<T *>(data);
-  for (size_t i = 0; i < element_size; i++) {
-    out_file << real_data[i] << " ";
-  }
-  out_file.close();
-}
-
 int WriteToBin(std::string file_path, void *data, size_t size) {
   std::ofstream out_file;
 
