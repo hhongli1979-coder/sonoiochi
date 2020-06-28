@@ -138,6 +138,9 @@ size_t KernelRuntime::CountNodeDeviceMemorySize(const mindspore::AnfNodePtr &nod
   }
   // scalar's output shape is a empty vector
   size_t tensor_size = std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>());
+  if (tensor_size == 0) {
+    return type_size;
+  }
   return tensor_size;
 }
 
