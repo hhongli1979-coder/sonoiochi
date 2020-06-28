@@ -66,7 +66,7 @@ int Convolution3x3Uint8CPUKernel::Run() {
     memset(zero_bias, 0, bias_size);
     bias_addr = zero_bias;
   } else {
-    MS_EXCEPTION(ValueError) << "inputs size should be 2 or 3.";
+    MS_LOG(ERROR) << "inputs size should be 2 or 3.";
   }
 
   // todo move to offline process
