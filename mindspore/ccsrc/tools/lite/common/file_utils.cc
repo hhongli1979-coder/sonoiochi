@@ -83,7 +83,7 @@ std::string RealPath(const char *path) {
   return res;
 }
 
-int WriteToBin(std::string file_path, void *data, size_t size) {
+int WriteToBin(const std::string& file_path, void *data, size_t size) {
   std::ofstream out_file;
 
   out_file.open(file_path.c_str(), std::ios::binary);

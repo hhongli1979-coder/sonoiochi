@@ -17,9 +17,9 @@
 #ifndef PREDICT_COMMON_FILE_UTILS_H_
 #define PREDICT_COMMON_FILE_UTILS_H_
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <time.h>
+#include <cstdio>
+#include <cstdlib>
+#include <ctime>
 #include <string>
 #include <iostream>
 #include <memory>
@@ -34,7 +34,7 @@ char *ReadFile(const char *file, size_t *size);
 std::string RealPath(const char *path);
 
 template <typename T>
-void WriteToTxt(std::string file_path, void *data, size_t element_size) {
+void WriteToTxt(const std::string& file_path, void *data, size_t element_size) {
   std::ofstream out_file;
   out_file.open(file_path, std::ios::out);
   auto real_data = reinterpret_cast<T *>(data);
@@ -44,7 +44,7 @@ void WriteToTxt(std::string file_path, void *data, size_t element_size) {
   out_file.close();
 }
 
-int WriteToBin(std::string file_path, void *data, size_t size);
+int WriteToBin(const std::string& file_path, void *data, size_t size);
 
 std::string GetAndroidPackageName();
 std::string GetAndroidPackagePath();
