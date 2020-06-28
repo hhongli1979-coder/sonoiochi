@@ -21,13 +21,13 @@ namespace mindspore::kernel {
 extern "C" {
 #ifdef __aarch64__
 void IndirectGemmFp32_8x8(float *output, float *input, float *weight, const float *bias, size_t step, size_t ic4,
-                          size_t oc8, size_t offset);
+                          size_t oc8, size_t offset, size_t mode);
 #elif ENABLE_ARM32
 void IndirectGemmInt16to32_8x4(int32_t *dst, const int16_t *src, const int16_t *weight, size_t ic8, size_t oc4,
                                size_t offset);
 #else
 void IndirectGemmFp32_8x8(float *output, float *input, float *weight, const float *bias, size_t step, size_t ic4,
-                          size_t oc8, size_t offset) {}
+                          size_t oc8, size_t offset,  size_t mode) {}
 #endif
 }
 
@@ -107,7 +107,7 @@ void Conv(float *input_data, Packed *packed_weight, const float *bias_data, floa
   // we accumulate 4 channels per time for input blocks
   int ic4 = UP_DIV(in_channel, 4);
   int oc8 = UP_DIV(out_channel, 8);
-  int conv_depth = kernel_h * kernel_w * ic4;
+  int conv_depth = kernel_h * kernel_w;
   // bytes from one output's i-th channel to the next output's i-th channel
   // we write 32 bytes per st1 instruction, after which the pointer in register will step 32B forward
   int output_offset = out_channel * sizeof(float);
@@ -123,7 +123,7 @@ void Conv(float *input_data, Packed *packed_weight, const float *bias_data, floa
       Im2ColPackUnit(input_data + in_batch_offset, conv_param, gemm_input, real_cal_num, start_index);
 
       float *gemm_output = output_data + thread_id * tile_n * out_channel + out_batch_offset;
-      IndirectGemmFp32_8x8(gemm_output, gemm_input, gemm_weight, bias_data, 1, conv_depth, oc8, output_offset);
+      IndirectGemmFp32_8x8(gemm_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel, output_offset, 0);
     }
   }
 
