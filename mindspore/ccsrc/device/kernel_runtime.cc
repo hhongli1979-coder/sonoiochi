@@ -137,8 +137,8 @@ void KernelRuntime::AssignMemory(session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(context_ptr);
   MS_EXCEPTION_IF_NULL(mem_manager_);
   mem_manager_->ResetDynamicMemory();
-  AssignStaticMemory(graph);
   AssignDynamicMemory(graph);
+  AssignStaticMemory(graph);
   UpdateRefNodeOutputMem(graph);
 }
 
@@ -440,6 +440,18 @@ DeviceAddressPtr KernelRuntime::PreAssignCNodeMemory(const AnfNodePtr &anf_node,
   return address;
 }
 
+DeviceAddressPtr KernelRuntime::PreAssignParameterMemory(const AnfNodePtr &anf_node, size_t index) {
+  MS_LOG(INFO) << "PreAssignParameterMemory index:" << index;
+  TypeId output_type_id = AnfAlgo::GetOutputDeviceDataType(anf_node, index);
+  if (output_type_id == kTypeUnknown) {
+    MS_LOG(WARNING) << "It is not suggested to use a lonely weight parameter as the output of graph";
+    output_type_id = AnfAlgo::GetOutputInferDataType(anf_node, index);
+  }
+  auto tensor_size = CountNodeDeviceMemorySize(anf_node, index);
+  auto address = CreateDeviceAddress(nullptr, tensor_size, AnfAlgo::GetOutputFormat(anf_node, index), output_type_id);
+  AnfAlgo::SetOutputAddr(address, index, anf_node.get());
+}
+
 void KernelRuntime::AssignCommunicationNodeInputMem(const AnfNodePtr &node) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -453,8 +465,16 @@ void KernelRuntime::AssignCommunicationNodeInputMem(const AnfNodePtr &node) {
     DeviceAddressPtr address = nullptr;
     if (input_node->isa<CNode>()) {
       address = PreAssignCNodeMemory(input_node, input_node_with_index.second);
+    } else if (input_node->isa<Parameter>()){
+      MS_LOG(WARNING) << "Communication op input isn't CNode";
+      auto input_param = input_node->cast<ParameterPtr>();
+      auto is_weight = AnfAlgo::IsParameterWeight(input_param);
+      if (is_weight) {
+        MS_LOG(EXCEPTION) << "Communication op not support weight as input";
+      }
+      address = PreAssignParameterMemory(input_node, input_node_with_index.second);
     } else {
-      MS_LOG(EXCEPTION) << "Communication node inputs only support CNode";
+      MS_LOG(EXCEPTION) << "Communication op input type only support CNode and Parameter(data)";
     }
     MS_EXCEPTION_IF_NULL(address);
     auto mem_size = mem_manager_->GetCommonAlignSize(address->size());
