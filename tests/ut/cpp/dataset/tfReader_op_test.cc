@@ -659,42 +659,44 @@ TEST_F(MindDataTestTFReaderOp, TestTFReaderBasicNoSchema) {
 }
 
 TEST_F(MindDataTestTFReaderOp, TestTotalRowsBasic) {
-  std::string tf_file = datasets_root_path_ + "/testTFTestAllTypes/test.data";
+  std::string tf_file = datasets_root_path_ + "/testTFTestAllTypes/cpp_test1.data";
 
   std::vector<std::string> filenames;
 
   for (int i = 0; i < 5; i++) {
-    filenames.push_back(tf_file);
+    std::string file = "/testTFTestAllTypes/cpp_test" + std::to_string(i + 1) + ".data";
+    filenames.push_back(datasets_root_path_ + file);
   }
 
   int64_t total_rows = 0;
-  TFReaderOp::CountTotalRows(&total_rows, filenames, 1);
+  std::map<std::string, int64_t> map;
+  TFReaderOp::CountTotalRows(&total_rows, filenames, &map, 1);
   ASSERT_EQ(total_rows, 60);
-  TFReaderOp::CountTotalRows(&total_rows, filenames, 2);
+  TFReaderOp::CountTotalRows(&total_rows, filenames, &map, 2);
   ASSERT_EQ(total_rows, 60);
-  TFReaderOp::CountTotalRows(&total_rows, filenames, 3);
+  TFReaderOp::CountTotalRows(&total_rows, filenames, &map, 3);
   ASSERT_EQ(total_rows, 60);
-  TFReaderOp::CountTotalRows(&total_rows, filenames, 4);
+  TFReaderOp::CountTotalRows(&total_rows, filenames, &map, 4);
   ASSERT_EQ(total_rows, 60);
-  TFReaderOp::CountTotalRows(&total_rows, filenames, 5);
+  TFReaderOp::CountTotalRows(&total_rows, filenames, &map, 5);
   ASSERT_EQ(total_rows, 60);
-  TFReaderOp::CountTotalRows(&total_rows, filenames, 6);
+  TFReaderOp::CountTotalRows(&total_rows, filenames, &map, 6);
   ASSERT_EQ(total_rows, 60);
-  TFReaderOp::CountTotalRows(&total_rows, filenames, 729);
+  TFReaderOp::CountTotalRows(&total_rows, filenames, &map, 729);
   ASSERT_EQ(total_rows, 60);
-  TFReaderOp::CountTotalRows(&total_rows, filenames, 1, true);
+  TFReaderOp::CountTotalRows(&total_rows, filenames, &map, 1, true);
   ASSERT_EQ(total_rows, 60);
-  TFReaderOp::CountTotalRows(&total_rows, filenames, 2, true);
+  TFReaderOp::CountTotalRows(&total_rows, filenames, &map, 2, true);
   ASSERT_EQ(total_rows, 60);
-  TFReaderOp::CountTotalRows(&total_rows, filenames, 3, true);
+  TFReaderOp::CountTotalRows(&total_rows, filenames, &map, 3, true);
   ASSERT_EQ(total_rows, 60);
-  TFReaderOp::CountTotalRows(&total_rows, filenames, 4, true);
+  TFReaderOp::CountTotalRows(&total_rows, filenames, &map, 4, true);
   ASSERT_EQ(total_rows, 60);
-  TFReaderOp::CountTotalRows(&total_rows, filenames, 5, true);
+  TFReaderOp::CountTotalRows(&total_rows, filenames, &map, 5, true);
   ASSERT_EQ(total_rows, 60);
-  TFReaderOp::CountTotalRows(&total_rows, filenames, 6, true);
+  TFReaderOp::CountTotalRows(&total_rows, filenames, &map, 6, true);
   ASSERT_EQ(total_rows, 60);
-  TFReaderOp::CountTotalRows(&total_rows, filenames, 729, true);
+  TFReaderOp::CountTotalRows(&total_rows, filenames, &map, 729, true);
   ASSERT_EQ(total_rows, 60);
 }
 

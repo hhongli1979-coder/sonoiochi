@@ -216,10 +216,12 @@ class TFReaderOp : public ParallelOp {
   // greater than the number of files, threads will be clamped to the number of files.
   // @param out_total_tows - output parameter which contains the total number of rows
   // @param filenames - a list of tf_file filenames.
+  // @param filename_rows - a map of tf_file filenames and their number of rows.
   // @param threads - number of threads to use to read the tf_file files.
   // @param estimate - estimate mode, under this mode each threads will sample a single file from each chunk
   // @return Status - the error code returned.
-  static Status CountTotalRows(int64_t *out_total_rows, const std::vector<std::string> &filenames, int64_t threads = 1,
+  static Status CountTotalRows(int64_t *out_total_rows, const std::vector<std::string> &filenames,
+                               std::map<std::string, int64_t> *filename_rows, int64_t threads = 1,
                                bool estimate = false);
 
   // Base-class override for NodePass visitor acceptor.
@@ -340,19 +342,18 @@ class TFReaderOp : public ParallelOp {
   // @param filenames - a list of tf data filenames.
   // @param begin - index of first file to read.
   // @param end - one greater than the index of the last file to read.
-  // @return int63_t - the total number of rows of files read.
-  static int64_t CountTotalRowsSectioned(const std::vector<std::string> &filenames, const int64_t begin,
-                                         const int64_t end);
+  // @return std::map<std::string, int64_t> - the total number of rows of each file read.
+  static std::map<std::string, int64_t> CountTotalRowsSectioned(const std::vector<std::string> &filenames,
+                                                                const int64_t begin, const int64_t end);
+
   // Fill IO block queue if shuffle is true
   // @param i_keys - shuffle keys.
   // @return Status - the error code returned.
   Status FillIOBlockShuffle(const std::vector<int64_t> &i_keys);
 
-  /**
-   * Fill IO block queue if shuffle is false
-   * @param i_keys - shuffle keys.
-   * @return Status - the error code returned.
-   */
+  // Fill IO block queue if shuffle is false
+  // @param i_keys - shuffle keys.
+  // @return Status - the error code returned.
   Status FillIOBlockNoShuffle();
 
   // Select file and push it to the block queue.

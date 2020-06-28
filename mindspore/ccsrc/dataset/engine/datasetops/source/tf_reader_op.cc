@@ -220,18 +220,14 @@ Status TFReaderOp::CalculateNumRowsPerShard() {
     return Status::OK();
   }
 
-  for (auto it = filename_index_->begin(); it != filename_index_->end(); ++it) {
-    std::vector<std::string> file(1, it.value());
-    int64_t num = CountTotalRowsSectioned(file, 0, 1);
-    filename_numrows_[it.value()] = num;
-    num_rows_ += num;
-  }
+  RETURN_IF_NOT_OK(CountTotalRows(&num_rows_, dataset_files_list_, &filename_numrows_, num_workers_));
   num_rows_per_shard_ = static_cast<int64_t>(std::ceil(num_rows_ * 1.0 / num_devices_));
   if (num_rows_per_shard_ == 0) {
     RETURN_STATUS_UNEXPECTED(
       "There is no valid data matching the dataset API TFRecordDataset.Please check file path or dataset API "
       "validation first.");
   }
+
   return Status::OK();
 }
 // Class functor operator () override.
@@ -918,14 +914,14 @@ Status TFReaderOp::CreateSchema(const std::string tf_file, std::vector<std::stri
   return Status::OK();
 }
 
-Status TFReaderOp::CountTotalRows(int64_t *out_total_rows, const std::vector<std::string> &filenames, int64_t threads,
-                                  bool estimate) {
+Status TFReaderOp::CountTotalRows(int64_t *out_total_rows, const std::vector<std::string> &filenames,
+                                  std::map<std::string, int64_t> *filename_rows, int64_t threads, bool estimate) {
   try {
     if (threads > filenames.size()) {
       threads = filenames.size();
     }
 
-    std::vector<std::future<int64_t>> async_results;
+    std::vector<std::future<std::map<std::string, int64_t>>> async_results;
 
     int64_t chunk_size = filenames.size() / threads;
     int64_t remainder = filenames.size() % threads;
@@ -952,7 +948,11 @@ Status TFReaderOp::CountTotalRows(int64_t *out_total_rows, const std::vector<std
 
     int64_t total_rows = 0;
     for (int i = 0; i < async_results.size(); i++) {
-      total_rows += async_results[i].get();
+      std::map<std::string, int64_t> results = async_results[i].get();
+      for (auto result : results) {
+        (*filename_rows)[result.first] = result.second;
+        total_rows += result.second;
+      }
     }
 
     if (estimate) {
@@ -971,15 +971,17 @@ Status TFReaderOp::CountTotalRows(int64_t *out_total_rows, const std::vector<std
   return Status::OK();
 }
 
-int64_t TFReaderOp::CountTotalRowsSectioned(const std::vector<std::string> &filenames, int64_t begin, int64_t end) {
+std::map<std::string, int64_t> TFReaderOp::CountTotalRowsSectioned(const std::vector<std::string> &filenames,
+                                                                   int64_t begin, int64_t end) {
   int64_t rows_read = 0;
+  std::map<std::string, int64_t> filename_rows;
   for (int i = begin; i < end; i++) {
     std::ifstream reader;
     reader.open(filenames[i]);
     if (!reader) {
       MS_LOG(DEBUG) << "TFReader operator failed to open file " << filenames[i] << ".";
     }
-
+    int64_t file_rows = 0;
     while (reader.peek() != EOF) {
       // read length
       int64_t record_length = 0;
@@ -995,10 +997,12 @@ int64_t TFReaderOp::CountTotalRowsSectioned(const std::vector<std::string> &file
       (void)reader.ignore(static_cast<std::streamsize>(sizeof(int32_t)));
 
       rows_read++;
+      file_rows++;
     }
+    filename_rows[filenames[i]] = file_rows;
   }
 
-  return rows_read;
+  return filename_rows;
 }
 
 // Visitor accept method for NodePass

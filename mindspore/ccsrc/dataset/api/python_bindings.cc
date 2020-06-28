@@ -169,7 +169,8 @@ void bindDatasetOps(py::module *m) {
       for (auto l : files) {
         !l.is_none() ? filenames.push_back(py::str(l)) : (void)filenames.emplace_back("");
       }
-      THROW_IF_ERROR(TFReaderOp::CountTotalRows(&count, filenames, numParallelWorkers, estimate));
+      std::map<std::string, int64_t> file_rows;
+      THROW_IF_ERROR(TFReaderOp::CountTotalRows(&count, filenames, &file_rows, numParallelWorkers, estimate));
       return count;
     });
 
