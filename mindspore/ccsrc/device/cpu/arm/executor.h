@@ -21,7 +21,7 @@
 #include "device/cpu/arm/graph.h"
 #include "tools/lite/schema/inner/ms_generated.h"
 
-namespace mindspore::device::cpu::arm {
+namespace mindspore::device {
 int ExecuteKernels(const Graph &graph);
-}  // namespace mindspore::device::cpu::arm
+}  // namespace mindspore::device
 #endif

@@ -27,7 +27,7 @@
 namespace mindspore::kernel {
 class Convolution3x3FP16CPUKernel : public LiteKernelMod {
  public:
-  explicit Convolution3x3FP16CPUKernel(ConvParameter *parameter) : cpu::arm::LiteKernelMod(parameter){};
+  explicit Convolution3x3FP16CPUKernel(ConvParameter *parameter) : LiteKernelMod(parameter){};
   ~Convolution3x3FP16CPUKernel() override {
     delete conv_param_;
     free(transed_weight_);

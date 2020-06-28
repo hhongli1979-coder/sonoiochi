@@ -17,11 +17,11 @@
 #include "device/cpu/arm/op_registry.h"
 #include "tools/lite/schema/ms_generated.h"
 
-using mindspore::kernel::cpu::arm::KernelCreator;
-using mindspore::kernel::cpu::arm::KernelDesc;
-using mindspore::kernel::cpu::arm::OP_ARCH;
+using mindspore::kernel::KernelCreator;
+using mindspore::kernel::KernelDesc;
+using mindspore::kernel::OP_ARCH;
 
-namespace mindspore::device::cpu::arm {
+namespace mindspore::device {
 OpRegistry::OpRegistry() {}
 
 OpRegistry::~OpRegistry() {}
@@ -49,4 +49,4 @@ void OpRegistry::RegOp(const OP_ARCH arch, const lite::OpT type, KernelCreator c
 bool OpRegistry::Merge(const std::unordered_map<KernelDesc, KernelCreator> &newCreators) { return false; }
 
 const std::map<KernelDesc, KernelCreator> &OpRegistry::GetOpCreators() { return creators; }
-}  // namespace mindspore::device::cpu::arm
+}  // namespace mindspore::device

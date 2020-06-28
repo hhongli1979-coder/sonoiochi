@@ -24,23 +24,23 @@
 #include "kernel/cpu/arm/lite_kernel.h"
 #include "tools/lite/schema/ms_generated.h"
 
-namespace mindspore::device::cpu::arm {
+namespace mindspore::device {
 class OpRegistry {
  public:
   OpRegistry();
   virtual ~OpRegistry();
 
   static OpRegistry *GetInstance();
-  virtual kernel::cpu::arm::KernelCreator GetOpCreator(const kernel::cpu::arm::KernelDesc &desc);
+  virtual kernel::KernelCreator GetOpCreator(const kernel::KernelDesc &desc);
 
-  const std::map<kernel::cpu::arm::KernelDesc, kernel::cpu::arm::KernelCreator> &GetOpCreators();
+  const std::map<kernel::KernelDesc, kernel::KernelCreator> &GetOpCreators();
 
-  void RegOp(kernel::cpu::arm::KernelDesc desc, kernel::cpu::arm::KernelCreator creator);
-  void RegOp(kernel::cpu::arm::OP_ARCH arch, lite::OpT type, kernel::cpu::arm::KernelCreator creator);
-  bool Merge(const std::unordered_map<kernel::cpu::arm::KernelDesc, kernel::cpu::arm::KernelCreator> &newCreators);
+  void RegOp(kernel::KernelDesc desc, kernel::KernelCreator creator);
+  void RegOp(kernel::OP_ARCH arch, lite::OpT type, kernel::KernelCreator creator);
+  bool Merge(const std::unordered_map<kernel::KernelDesc, kernel::KernelCreator> &newCreators);
 
  protected:
-  std::map<kernel::cpu::arm::KernelDesc, kernel::cpu::arm::KernelCreator> creators;
+  std::map<kernel::KernelDesc, kernel::KernelCreator> creators;
 };
 
 // template <>
@@ -53,16 +53,16 @@ class OpRegistry {
 
 class OpRegistrar {
  public:
-  OpRegistrar(const kernel::cpu::arm::KernelDesc &desc, kernel::cpu::arm::KernelCreator creator) {
+  OpRegistrar(const kernel::KernelDesc &desc, kernel::KernelCreator creator) {
     OpRegistry::GetInstance()->RegOp(desc, creator);
   }
 
-  OpRegistrar(const kernel::cpu::arm::OP_ARCH arch, const lite::OpT type, kernel::cpu::arm::KernelCreator creator) {
+  OpRegistrar(const kernel::OP_ARCH arch, const lite::OpT type, kernel::KernelCreator creator) {
     OpRegistry::GetInstance()->RegOp(arch, type, creator);
   }
 };
 
 #define REG_OP(arch, type, opCreater) static OpRegistrar g_##arch##type##OpReg(arch, type, opCreater);
-}  // namespace mindspore::device::cpu::arm
+}  // namespace mindspore::device
 
 #endif  // MINDSPORE_CCSRC_DEVICE_CPU_ARM_OP_REGISTRY_H_

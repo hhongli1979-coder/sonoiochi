@@ -24,17 +24,17 @@
 #include "ir/lite/tensor.h"
 #include "tools/lite/schema/ms_generated.h"
 
-namespace mindspore::device::cpu::arm {
+namespace mindspore::device {
 class OpFactory {
  public:
   OpFactory();
   virtual ~OpFactory();
 
   static OpFactory *GetInstance();
-  kernel::cpu::arm::LiteKernelMod *GetOp(const std::vector<const tensor::Tensor *> &inputs,
+  kernel::LiteKernelMod *GetOp(const std::vector<const tensor::Tensor *> &inputs,
                                          const std::vector<const tensor::Tensor *> &outputs, const lite::OpDef &opDef,
                                          const Context *ctx);
 };
-}  // namespace mindspore::device::cpu::arm
+}  // namespace mindspore::device
 
 #endif  // MINDSPORE_CCSRC_DEVICE_CPU_ARM_OP_FACTORY_H_

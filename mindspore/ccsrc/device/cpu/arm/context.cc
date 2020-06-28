@@ -16,7 +16,7 @@
 
 #include "device/cpu/arm/context.h"
 
-namespace mindspore::device::cpu::arm {
+namespace mindspore::device {
 Context::Context() { allocator = Allocator::Create(); }
 
 Context::~Context() = default;

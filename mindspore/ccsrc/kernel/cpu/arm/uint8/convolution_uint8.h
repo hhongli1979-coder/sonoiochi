@@ -25,9 +25,9 @@
 #include "session/anf_runtime_algorithm.h"
 
 namespace mindspore::kernel {
-class ConvolutionUint8CPUKernel : public cpu::arm::LiteKernelMod {
+class ConvolutionUint8CPUKernel : public LiteKernelMod {
  public:
-  explicit ConvolutionUint8CPUKernel(ConvParameter *parameter) : cpu::arm::LiteKernelMod(parameter){};
+  explicit ConvolutionUint8CPUKernel(ConvParameter *parameter) : LiteKernelMod(parameter){};
   ~ConvolutionUint8CPUKernel() override {
     delete conv_param_;
     delete packed_weight_;
