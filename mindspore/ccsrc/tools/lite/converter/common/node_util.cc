@@ -15,7 +15,7 @@
  */
 
 #include "tools/lite/converter/common/node_util.h"
-#include "tools/lite/lite_common/common.h"
+#include "tools/lite/common/common.h"
 #include "utils/log_adapter.h"
 #include "tools/lite/converter/common/graph_util.h"
 #include "tools/lite/converter/common/tensor_util.h"

@@ -14,29 +14,24 @@
  * limitations under the License.
  */
 
-#ifndef PREDICT_COMMON_FILE_UTILS_H_
-#define PREDICT_COMMON_FILE_UTILS_H_
+#ifndef PREDICT_COMMON_STORAGE_H_
+#define PREDICT_COMMON_STORAGE_H_
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <time.h>
-#include <string>
-#include <iostream>
-#include <memory>
 #include <fstream>
-#include "tools/lite/lite_common/utils.h"
-#include "utils/log_adapter.h"
-
+#include <string>
+#include "tools/lite/common/errorcode.h"
+#include "flatbuffers/flatbuffers.h"
+#include "tools/lite/schema/inner/ms_generated.h"
 
 namespace mindspore {
 namespace lite {
-char *ReadFile(const char *file, size_t *size);
+class Storage {
+ public:
+  int Save(const GraphDefT &graph, const std::string &outputPath);
 
-std::string RealPath(const char *path);
-
-std::string GetAndroidPackageName();
-std::string GetAndroidPackagePath();
+  GraphDefT *Load(const std::string &inputPath);
+};
 }  // namespace predict
 }  // namespace mindspore
 
-#endif  // PREDICT_COMMON_FILE_UTILS_H_
+#endif  // PREDICT_COMMON_STORAGE_H_

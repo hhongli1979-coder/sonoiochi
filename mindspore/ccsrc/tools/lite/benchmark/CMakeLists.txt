@@ -8,10 +8,9 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-sign-compare")
 
 # add shared link library
 set(COMMON_SRC
-        ${SRC_DIR}/tools/lite/lite_common/flag_parser.cc
-        ${SRC_DIR}/tools/lite/lite_common/file_utils.cc
-#        ${SRC_DIR}/tools/lite/common/func_utils.cc
-        ${SRC_DIR}/tools/lite/lite_common/utils.cc
+        ${SRC_DIR}/tools/lite/common/flag_parser.cc
+        ${SRC_DIR}/tools/lite/common/file_utils.cc
+        ${SRC_DIR}/tools/lite/common/utils.cc
         )
 
 add_executable(benchmark

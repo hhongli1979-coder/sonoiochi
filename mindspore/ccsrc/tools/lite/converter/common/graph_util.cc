@@ -19,7 +19,7 @@
 #include "tools/lite/converter/common/tensor_util.h"
 #include "tools/lite/converter/common/node_util.h"
 #include "utils/log_adapter.h"
-#include "tools/lite/lite_common/utils.h"
+#include "tools/lite/common/utils.h"
 
 #include <stdlib.h>
 #include <time.h>

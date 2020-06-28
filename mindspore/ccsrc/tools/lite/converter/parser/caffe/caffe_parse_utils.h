@@ -22,7 +22,7 @@
 #include "google/protobuf/message.h"
 
 #include "proto/caffe.pb.h"
-#include "tools/lite/lite_common/errorcode.h"
+#include "tools/lite/common/errorcode.h"
 #include "tools/lite/schema/inner/ms_generated.h"
 
 namespace mindspore {

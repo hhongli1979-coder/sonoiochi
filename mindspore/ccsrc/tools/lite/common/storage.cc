@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-#include "tools/lite/lite_common/storage.h"
+#include "tools/lite/common/storage.h"
 #include "flatbuffers/flatbuffers.h"
 #include "utils/log_adapter.h"
-#include "tools/lite/lite_common/file_utils.h"
+#include "tools/lite/common/file_utils.h"
 
 namespace mindspore {
 namespace lite {

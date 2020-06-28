@@ -16,9 +16,9 @@
 
 #include <fstream>
 #include <sstream>
-#include "tools/lite/lite_common/graph_util.h"
+#include "tools/lite/common/graph_util.h"
 #include "utils/log_adapter.h"
-#include "tools/lite/lite_common/errorcode.h"
+#include "tools/lite/common/errorcode.h"
 
 namespace mindspore {
 namespace lite {

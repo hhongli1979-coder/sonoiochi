@@ -19,7 +19,7 @@
 
 #include <string>
 #include <unordered_map>
-#include "tools/lite/lite_common/module_registry.h"
+#include "tools/lite/common/module_registry.h"
 #include "tools/lite/converter/common/node_util.h"
 #include "tools/lite/converter/parser/tflite/tflite_node_parser.h"
 

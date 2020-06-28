@@ -14,24 +14,25 @@
  * limitations under the License.
  */
 
-#ifndef PREDICT_COMMON_STORAGE_H_
-#define PREDICT_COMMON_STORAGE_H_
-
-#include <fstream>
+#include <iostream>
+#include <cstdlib>
+#include <climits>
 #include <string>
-#include "tools/lite/lite_common/errorcode.h"
-#include "flatbuffers/flatbuffers.h"
-#include "tools/lite/schema/inner/ms_generated.h"
+#include "tools/lite/common/errorcode.h"
+#include "tools/lite/common/mslog.h"
 
 namespace mindspore {
 namespace lite {
-class Storage {
- public:
-  int Save(const GraphDefT &graph, const std::string &outputPath);
+bool IsPrint(int level) {
+  static int env = static_cast<int>(std::strtol(std::getenv("MSLOG") ? std::getenv("MSLOG") : "2", nullptr, 0));
+  if (env == INT_MIN || env == INT_MAX) {
+    env = INFO;
+    // enable the SP for binscope checking
+    std::string errorStr = "env exceeded the value that type int is able to represent";
+    //MS_LOGE("%s", errorStr.c_str());
+  }
 
-  GraphDefT *Load(const std::string &inputPath);
-};
+  return level >= env;
+}
 }  // namespace predict
 }  // namespace mindspore
-
-#endif  // PREDICT_COMMON_STORAGE_H_
