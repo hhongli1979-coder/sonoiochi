@@ -83,6 +83,32 @@ std::string RealPath(const char *path) {
   return res;
 }
 
+template <typename T>
+void WriteToTxt(std::string file_path, void *data, size_t element_size) {
+  std::ofstream out_file;
+  out_file.open(file_path, std::ios::out);
+  auto real_data = reinterpret_cast<T *>(data);
+  for (size_t i = 0; i < element_size; i++) {
+    out_file << real_data[i] << " ";
+  }
+  out_file.close();
+}
+
+int WriteToBin(std::string file_path, void *data, size_t size) {
+  std::ofstream out_file;
+
+  out_file.open(file_path.c_str(), std::ios::binary);
+  if (!out_file.good()) {
+    return -1;
+  }
+
+  if (!out_file.is_open()) {
+    out_file.close();
+    return -1;
+  }
+  out_file.write(reinterpret_cast<char *>(data), size);
+  return 0;
+}
 //std::string GetAndroidPackageName() {
 //  static std::string packageName;
 //
