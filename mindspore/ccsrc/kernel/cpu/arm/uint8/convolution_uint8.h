@@ -21,18 +21,22 @@
 #include "kernel/cpu/arm/lite_kernel.h"
 #include "mindspore/ccsrc/kernel/cpu/arm/optimized/optimized_op.h"
 #include "mindspore/ccsrc/kernel/cpu/arm/quantization/quantize.h"
+#include "ir/anf.h"
+#include "session/anf_runtime_algorithm.h"
 
 namespace mindspore::kernel {
 class ConvolutionUint8CPUKernel : public cpu::arm::LiteKernelMod {
  public:
-  ConvolutionUint8CPUKernel() = default;
+  explicit ConvolutionUint8CPUKernel(ConvParameter *parameter) : cpu::arm::LiteKernelMod(parameter){};
   ~ConvolutionUint8CPUKernel() override {
     delete conv_param_;
     delete packed_weight_;
   };
   void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
+
+  int InferShape() override;
+  int ReSize() override;
+  void Run() override;
 
  private:
   uint8_t data_shape_{0};

@@ -51,9 +51,9 @@ kernel::cpu::arm::LiteKernelMod *CpuAddKernelCreator(const std::vector<const ten
                                                      const lite::OpDef &opDef, const device::cpu::arm::Context *ctx,
                                                      const kernel::cpu::arm::KernelDesc &desc) {
   MS_ASSERT(desc.type == lite::OpT_Add);
-  auto *paramter = new AddParamter;
-  paramter->name = opDef.name()->str().data();
-  auto *kernel = new AddCPUKernel(paramter);
+  auto *parameter = new AddParameter;
+  parameter->name = opDef.name()->str().data();
+  auto *kernel = new AddCPUKernel(parameter);
   auto ret = kernel->Init(inputs, outputs);
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()

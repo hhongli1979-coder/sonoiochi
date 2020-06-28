@@ -17,9 +17,7 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "tools/lite/common/utils.h"
 #include "tools/lite/common/file_utils.h"
-#include "kernel/cpu/arm/optimized/optimized_op.h"
 #include "kernel/cpu/arm/common/pack.h"
 #include "kernel/cpu/arm/common/convolution_common.h"
 

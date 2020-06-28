@@ -15,6 +15,13 @@
  */
 
 #include "kernel/cpu/arm/uint8/convolution_uint8.h"
+#include "tools/lite/schema/ms_generated.h"
+#include "device/cpu/arm/op_registry.h"
+
+using mindspore::device::cpu::arm::OpRegistrar;
+using mindspore::kernel::cpu::arm::OP_ARCH::kCPU;
+// using mindspore::device::cpu::arm::REG_OP;
+using mindspore::lite::OpT_Conv2D;
 
 namespace mindspore::kernel {
 void ConvolutionUint8CPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx) {
@@ -23,13 +30,16 @@ void ConvolutionUint8CPUKernel::InitKernel(const CNodePtr &kernel_node, MsContex
   PackWeight(weight_data, conv_param_, packed_weight_);
 }
 
-bool ConvolutionUint8CPUKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                                       const std::vector<AddressPtr> &outputs, void *stream_ptr) {
-  auto input_addr = reinterpret_cast<uint8_t *>(inputs[0]->addr);
+int ConvolutionUint8CPUKernel::InferShape() { return 0; }
+
+int ConvolutionUint8CPUKernel::ReSize() { return 0; }
+
+void ConvolutionUint8CPUKernel::Run() {
+  auto input_addr = reinterpret_cast<uint8_t *>(inputs_.at(0)->Data());
   int32_t *bias_addr = nullptr;
-  if (inputs.size() == 3) {
-    bias_addr = reinterpret_cast<int32_t *>(inputs[2]->addr);
-  } else if (inputs.size() == 2) {
+  if (inputs_.size() == 3) {
+    bias_addr = reinterpret_cast<int32_t *>(inputs_.at(2)->Data());
+  } else if (inputs_.size() == 2) {
     size_t bias_size = conv_param_->output_channel_ * sizeof(int32_t);
     auto zero_bias = static_cast<int32_t *>(malloc(bias_size));
     memset(zero_bias, 0, bias_size);
@@ -38,9 +48,24 @@ bool ConvolutionUint8CPUKernel::Launch(const std::vector<AddressPtr> &inputs, co
     MS_EXCEPTION(ValueError) << "inputs size should be 2 or 3.";
   }
 
-  auto output_addr = reinterpret_cast<uint8_t *>(outputs[0]->addr);
+  auto output_addr = reinterpret_cast<uint8_t *>(outputs_.at(0)->Data());
   Conv(input_addr, packed_weight_, bias_addr, output_addr, conv_param_);
-
-  return true;
 }
+
+kernel::cpu::arm::LiteKernelMod *CpuConvUint8KernelCreator(const std::vector<const tensor::Tensor *> &inputs,
+                                                              const std::vector<const tensor::Tensor *> &outputs,
+                                                              const lite::OpDef &opDef, const device::cpu::arm::Context *ctx,
+                                                              const kernel::cpu::arm::KernelDesc &desc) {
+  MS_ASSERT(desc.type == lite::OpT_Conv2D);
+  auto *parameter = new ConvParameter;
+  parameter->name = opDef.name()->str().data();
+  auto *kernel = new ConvolutionUint8CPUKernel(parameter);
+  auto ret = kernel->Init(inputs, outputs);
+  if (0 != ret) {
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
+                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
+  }
+  return kernel;
+}
+
 }  // namespace mindspore::kernel

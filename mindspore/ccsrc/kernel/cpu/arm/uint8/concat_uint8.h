@@ -21,22 +21,25 @@
 #include "kernel/cpu/arm/lite_kernel.h"
 #include "mindspore/ccsrc/kernel/cpu/arm/optimized/optimized_op.h"
 #include "mindspore/ccsrc/kernel/cpu/arm/quantization/quantize.h"
+#include "ir/anf.h"
+#include "session/anf_runtime_algorithm.h"
+#include "kernel/cpu/arm/fp32/concat.h"
 
-namespace mindspore {
-namespace kernel {
+namespace mindspore::kernel {
 class ConcatUint8CPUKernel : public cpu::arm::LiteKernelMod {
  public:
-  ConcatUint8CPUKernel() = default;
+  explicit ConcatUint8CPUKernel(ConcatParameter *parameter) : cpu::arm::LiteKernelMod(parameter){};
   ~ConcatUint8CPUKernel() override { delete quant_concat_parm_; };
   void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
+
+  int InferShape() override;
+  int ReSize() override;
+  void Run() override;
 
  private:
   uint8_t data_shape_{0};
   QuantConcatParam *quant_concat_parm_{};
 };
-}  // namespace kernel
-}  // namespace mindspore
+}  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_UINT8_CONCAT_UINT8_H

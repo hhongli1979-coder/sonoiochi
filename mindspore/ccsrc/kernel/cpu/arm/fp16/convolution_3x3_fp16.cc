@@ -15,9 +15,16 @@
  */
 
 #include "kernel/cpu/arm/fp16/convolution_3x3_fp16.h"
+#include "tools/lite/schema/ms_generated.h"
+#include "device/cpu/arm/op_registry.h"
+
+using mindspore::device::cpu::arm::OpRegistrar;
+using mindspore::kernel::cpu::arm::OP_ARCH::kCPU;
+// using mindspore::device::cpu::arm::REG_OP;
+using mindspore::lite::OpT_Conv2D;
 
 namespace mindspore::kernel {
-void ConvolutionFP16CPUKernel::ProcessFilter(const CNodePtr &kernel_node) {
+void Convolution3x3FP16CPUKernel::ProcessFilter(const CNodePtr &kernel_node) {
   auto input_channel = conv_param_->input_channel_;
   auto output_channel = conv_param_->output_channel_;
   auto kernel_plane = conv_param_->kernel_w_ * conv_param_->kernel_h_;
@@ -37,19 +44,23 @@ void ConvolutionFP16CPUKernel::ProcessFilter(const CNodePtr &kernel_node) {
   free(tmp_addr);
 }
 
-void ConvolutionFP16CPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx) {
+void Convolution3x3FP16CPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   InitConvParam(kernel_node, conv_param_);
   ProcessFilter(kernel_node);
 }
 
-bool ConvolutionFP16CPUKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                                      const std::vector<AddressPtr> &outputs, void *stream_ptr) {
-  auto input_addr = reinterpret_cast<float16_t *>(inputs[0]->addr);
+int Convolution3x3FP16CPUKernel::InferShape() { return 0; }
+
+int Convolution3x3FP16CPUKernel::ReSize() { return 0; }
+
+void Convolution3x3FP16CPUKernel::Run() {
+  auto input_tensor = inputs_.at(0);
+  auto input_addr = reinterpret_cast<float16_t *>(input_tensor->Data());
   float16_t *bias_addr = nullptr;
-  if (inputs.size() == 3) {
-    bias_addr = reinterpret_cast<float16_t *>(inputs[2]->addr);
-  } else if (inputs.size() == 2) {
+  if (inputs_.size() == 3) {
+    bias_addr = reinterpret_cast<float16_t *>(inputs_.at(2)->Data());
+  } else if (inputs_.size() == 2) {
     size_t bias_size = conv_param_->output_channel_ * sizeof(float16_t);
     auto zero_bias = static_cast<float16_t *>(malloc(bias_size));
     memset(zero_bias, 0, bias_size);
@@ -57,6 +68,7 @@ bool ConvolutionFP16CPUKernel::Launch(const std::vector<AddressPtr> &inputs, con
   } else {
     MS_EXCEPTION(ValueError) << "inputs size should be 2 or 3.";
   }
+  auto output_addr = reinterpret_cast<float16_t *>(outputs_.at(0)->Data());
 
   // todo move to offline process
   int output_channel = conv_param_->output_channel_;
@@ -65,10 +77,22 @@ bool ConvolutionFP16CPUKernel::Launch(const std::vector<AddressPtr> &inputs, con
   new_bias_data_ = (float16_t *)malloc(new_bias_size);
   memset(new_bias_data_, 0, new_bias_size);
   memcpy(new_bias_data_, bias_addr, output_channel * sizeof(float16_t));
-
-  auto output_addr = reinterpret_cast<float16_t *>(outputs[0]->addr);
   Conv3x3(input_addr, transformed_filter_addr_, new_bias_data_, output_addr, conv_param_);
+}
 
-  return true;
+kernel::cpu::arm::LiteKernelMod *CpuConv3x3Fp16KernelCreator(const std::vector<const tensor::Tensor *> &inputs,
+                                                          const std::vector<const tensor::Tensor *> &outputs,
+                                                          const lite::OpDef &opDef, const device::cpu::arm::Context *ctx,
+                                                          const kernel::cpu::arm::KernelDesc &desc) {
+  MS_ASSERT(desc.type == lite::OpT_Conv2D);
+  auto *parameter = new ConvParameter;
+  parameter->name = opDef.name()->str().data();
+  auto *kernel = new Convolution3x3FP16CPUKernel(parameter);
+  auto ret = kernel->Init(inputs, outputs);
+  if (0 != ret) {
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
+                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
+  }
+  return kernel;
 }
 }  // namespace mindspore::kernel

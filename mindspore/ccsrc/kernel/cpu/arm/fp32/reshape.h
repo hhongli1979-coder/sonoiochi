@@ -23,19 +23,21 @@
 #include "ir/anf.h"
 #include "session/anf_runtime_algorithm.h"
 
+struct ReshapeParameter : public mindspore::kernel::cpu::arm::OpParameter {};
+
 namespace mindspore::kernel {
 class ReshapeCPUKernel : public cpu::arm::LiteKernelMod {
  public:
-  ReshapeCPUKernel() = default;
-  ~ReshapeCPUKernel() override {
-  };
-  void InitKernel(const CNodePtr &kernel_node, MsContext ctx) {};
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
+  explicit ReshapeCPUKernel(ReshapeParameter *parameter) : cpu::arm::LiteKernelMod(parameter){};
+  ~ReshapeCPUKernel() override = default;
+
+  int InferShape() override;
+  int ReSize() override;
+  void Run() override;
 
  private:
   uint8_t data_shape_{0};
 };
-}
+}  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_RESHAPE_H
