@@ -48,7 +48,7 @@ class LiteKernelMod : public KernelMod {
  public:
   explicit LiteKernelMod(OpParameter *opParameter) : opParameter(opParameter){};
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                      const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
+              const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
     return false;
   };
   const std::vector<size_t> &GetInputSizeList() const override {
@@ -66,8 +66,7 @@ class LiteKernelMod : public KernelMod {
     return *ret;
   }
 
-  virtual int Init(const std::vector<const tensor::Tensor *> &inputs,
-                   const std::vector<const tensor::Tensor *> &outputs) {
+  virtual int Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) {
     return -1;
   }
 
@@ -75,29 +74,15 @@ class LiteKernelMod : public KernelMod {
   virtual int ReSize() { return -1; }
   virtual int Run() { return -1; }
 
-  std::vector<tensor::Tensor *> &get_outputs() {
-    return this->outputs_;
-  };
+  std::string name() { return this->opParameter->name; }
 
-  std::string name() {
-    return this->opParameter->name;
-  }
+  lite::OpT type() { return this->opParameter->type; }
 
-  lite::OpT type() {
-    return this->opParameter->type;
-  }
+  std::string type_str() { return lite::EnumNameOpT(this->opParameter->type); }
 
-  std::string type_str() {
-    return lite::EnumNameOpT(this->opParameter->type);
-  }
+  std::vector<tensor::Tensor *> &GetInputs() { return this->inputs_; }
 
-  std::vector<tensor::Tensor *> GetInputs() {
-    return this->inputs_;
-  }
-
-  std::vector<tensor::Tensor *> GetOutputs() {
-    return this->outputs_;
-  }
+  std::vector<tensor::Tensor *> &GetOutputs() { return this->outputs_; }
 
  protected:
   const KernelDesc *desc;
@@ -108,8 +93,8 @@ class LiteKernelMod : public KernelMod {
   std::vector<LiteKernelMod *> out_kernel_;
 };
 
-typedef LiteKernelMod *(*KernelCreator)(const std::vector<const tensor::Tensor *> &inputs,
-                                        const std::vector<const tensor::Tensor *> &outputs, const lite::OpDef &opDef,
+typedef LiteKernelMod *(*KernelCreator)(const std::vector<tensor::Tensor *> &inputs,
+                                        const std::vector<tensor::Tensor *> &outputs, const lite::OpDef &opDef,
                                         const device::Context *ctx, const KernelDesc &desc);
 
 // typedef LiteKernelMod *(*KernelCreator)(const std::vector<tensor::Tensor *> &inputs,

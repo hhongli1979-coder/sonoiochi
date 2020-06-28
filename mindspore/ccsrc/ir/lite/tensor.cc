@@ -157,6 +157,13 @@ size_t Tensor::Size() const {
 
 void *Tensor::MutableData() const {
   MS_ASSERT(this->tensor_impl_ != nullptr);
+  auto data = this->tensor_impl_->Data();
+  if (nullptr == data) {
+    auto ret = tensor_impl_->MallocData();
+    if (0 != ret) {
+      return nullptr;
+    }
+  }
   return this->tensor_impl_->Data();
 }
 }  // namespace inference

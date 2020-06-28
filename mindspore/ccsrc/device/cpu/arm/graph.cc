@@ -116,8 +116,6 @@ int SubGraph::Build(const lite::SubGraphDef *subGraphDef, Context *context) {
     MS_LOG(ERROR) << "SortKernels failed: " << ret;
     return ret;
   }
-
-  // free tensors
   return 0;
 }
 
@@ -157,18 +155,11 @@ int SubGraph::ConvertTensors(const lite::SubGraphDef *subGraphDef) {
         shape.push_back(1);
       }
       MS_ASSERT(data != nullptr);
-      auto *srcData = tensorDef->data()->data();
       MS_ASSERT(tensor->Size() == tensorDef->data()->size());
-      //      (void) memcpy(data, srcData, tensorDef->data()->size());
       // no copy data, do copy when call LiteKernel::Init
       tensor->SetData(const_cast<unsigned char *>(tensorDef->data()->data()));
     }
     this->tensors.emplace_back(tensor);
-  }
-  packedTensors.resize(tensors.size());
-  for (size_t i = 0; i < tensors.size(); i++) {
-    auto *srcTensor = tensors.at(i);
-    packedTensors.at(i) = new tensor::Tensor(srcTensor->type(), srcTensor->shape());
   }
   return 0;
 }
@@ -177,8 +168,8 @@ int SubGraph::ConvertKernels(const lite::SubGraphDef *subGraphDef, Context *cont
   uint32_t kernelCount = subGraphDef->nodes()->size();
   for (uint32_t i = 0; i < kernelCount; i++) {
     auto opDef = subGraphDef->nodes()->GetAs<lite::OpDef>(i);
-    std::vector<const tensor::Tensor *> inputs;
-    std::vector<const tensor::Tensor *> outputs;
+    std::vector<tensor::Tensor *> inputs;
+    std::vector<tensor::Tensor *> outputs;
     auto inIndexes = opDef->inputIndex();
     for (size_t j = 0; j < inIndexes->size(); j++) {
       inputs.emplace_back(this->tensors.at(size_t(inIndexes->GetAs<uint32_t>(j))));
@@ -201,20 +192,28 @@ int SubGraph::ConvertKernels(const lite::SubGraphDef *subGraphDef, Context *cont
 int SubGraph::InitGraphInOutTensor(const lite::SubGraphDef *subGraphDef) {
   for (size_t i = 0; i < subGraphDef->inputIndex()->size(); i++) {
     auto index = size_t(subGraphDef->inputIndex()->GetAs<uint32_t>(i));
-    MS_ASSERT(packedTensors.size() > index);
-    graphInTensors.push_back(packedTensors.at(index));
+    MS_ASSERT(tensors.size() > index);
+    auto *tensor = tensors.at(index);
+    MS_ASSERT(nullptr != tensor);
+    tensor->MallocData();
+    auto ret = tensor->MallocData();
+    if (0 != ret) {
+      MS_LOG(ERROR) << "Malloc tensor data failed: " << ret;
+      return ret;
+    }
+    graphInTensors.push_back(tensor);
   }
   for (size_t i = 0; i < subGraphDef->outputIndex()->size(); i++) {
     auto index = size_t(subGraphDef->outputIndex()->GetAs<uint32_t>(i));
-    MS_ASSERT(packedTensors.size() > index);
-    graphOutTensors.push_back(packedTensors.at(index));
+    MS_ASSERT(tensors.size() > index);
+    graphOutTensors.push_back(tensors.at(index));
   }
   return 0;
 }
 
 int SubGraph::SortKernels() {
   std::vector<tensor::Tensor *> sink_tensors;
-  for (auto *tensor : packedTensors) {
+  for (auto *tensor : tensors) {
     if (tensor->IsConst()) {
       sink_tensors.push_back(tensor);
     }

@@ -20,7 +20,6 @@
 #include <cstdlib>
 #include <unordered_map>
 #include <unordered_set>
-#include "tools/lite/common/graph_util.h"
 #include "tools/lite/schema/inner/ms_generated.h"
 //#include "include/errorcode.h"
 #include "schema/inner/ms_generated.h"

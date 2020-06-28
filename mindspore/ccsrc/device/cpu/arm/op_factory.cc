@@ -31,8 +31,8 @@ OpFactory *OpFactory::GetInstance() {
   return &instance;
 }
 
-LiteKernelMod *OpFactory::GetOp(const std::vector<const tensor::Tensor *> &inputs,
-                                const std::vector<const tensor::Tensor *> &outputs, const lite::OpDef &opDef,
+LiteKernelMod *OpFactory::GetOp(const std::vector<tensor::Tensor *> &inputs,
+                                const std::vector<tensor::Tensor *> &outputs, const lite::OpDef &opDef,
                                 const Context *ctx) {
   KernelDesc desc;
   switch (ctx->deviceCtx.type) {

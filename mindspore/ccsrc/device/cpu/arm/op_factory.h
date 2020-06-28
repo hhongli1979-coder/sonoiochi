@@ -31,8 +31,8 @@ class OpFactory {
   virtual ~OpFactory();
 
   static OpFactory *GetInstance();
-  kernel::LiteKernelMod *GetOp(const std::vector<const tensor::Tensor *> &inputs,
-                                         const std::vector<const tensor::Tensor *> &outputs, const lite::OpDef &opDef,
+  kernel::LiteKernelMod *GetOp(const std::vector<tensor::Tensor *> &inputs,
+                                         const std::vector<tensor::Tensor *> &outputs, const lite::OpDef &opDef,
                                          const Context *ctx);
 };
 }  // namespace mindspore::device

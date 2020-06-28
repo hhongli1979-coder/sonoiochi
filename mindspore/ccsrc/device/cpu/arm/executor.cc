@@ -24,9 +24,17 @@ int ExecuteKernels(const Graph &graph) {
   MS_ASSERT(1 <= graph.GetSubgraphs().size());
   auto *subGraph = graph.GetSubgraphs().front();
   MS_ASSERT(nullptr != subGraph);
+  auto &inputs = subGraph->GetInputs();
+  for (auto *tensor : inputs) {
+    if (nullptr == tensor->Data()) {
+      MS_LOG(ERROR) << "input tensor data has not inited";
+      return -1;
+    }
+  }
+
   for (auto *kernel : subGraph->GetKernels()) {
     MS_ASSERT(nullptr != kernel);
-    auto &outputs = kernel->get_outputs();
+    auto &outputs = kernel->GetOutputs();
     for (auto *output : outputs) {
       MS_ASSERT(nullptr != output);
       output->MallocData();

@@ -24,30 +24,80 @@ using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::OpT_Add;
 
 namespace mindspore::kernel {
-int AddCPUKernel::Init(const std::vector<const tensor::Tensor *> &inputs,
-                       const std::vector<const tensor::Tensor *> &outputs) {
-  for (const auto *srcTensor : inputs) {
-    auto *tensor = new tensor::Tensor();
-    tensor->CopyTensor(*srcTensor, false);
-    // todo copy data
+int AddCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs,
+                       const std::vector<tensor::Tensor *> &outputs) {
+  for (auto *tensor : inputs) {
+    auto *data = tensor->Data();
+    if (nullptr != data) {
+      auto ret = tensor->MallocData();
+      if (0 != ret) {
+        MS_LOG(ERROR) << "Malloc tensor data failed: " << ret;
+        return ret;
+      }
+      (void) memcpy(tensor->Data(), data, tensor->Size());
+      // do not free data, free by tensorDef
+    }
     this->inputs_.emplace_back(tensor);
   }
-  for (const auto *srcTensor : outputs) {
-    auto *tensor = new tensor::Tensor();
-    tensor->CopyTensor(*srcTensor, false);
+  for (auto *tensor : outputs) {
     this->outputs_.emplace_back(tensor);
   }
   return 0;
 }
 
-int AddCPUKernel::InferShape() { return 0; }
+int AddCPUKernel::InferShape() {
+  if (2 != this->inputs_.size()) {
+    MS_LOG(ERROR) << "Add should has two inputs";
+    return -1;
+  }
+  if (1 != this->outputs_.size()) {
+    MS_LOG(ERROR) << "Add should has one outputs";
+    return -1;
+  }
+  auto *inTensor0 = inputs_.front();
+  auto *inTensor1 = inputs_.at(1);
+  auto *outTensor = outputs_.front();
+  MS_ASSERT(inTensor0 != nullptr);
+  MS_ASSERT(inTensor1 != nullptr);
+  MS_ASSERT(outTensor != nullptr);
+  if (inTensor0->data_type() != inTensor1->data_type()) {
+    MS_LOG(ERROR) << "Input tensors of add should have same dataType";
+    return -1;
+  }
+  if (inTensor0->shape() != inTensor1->shape()) {
+    MS_LOG(ERROR) << "Input tensors of add should have same shape";
+    return -1;
+  }
+  outTensor->set_shape(inTensor0->shape());
+  outTensor->set_data_type(inTensor0->data_type());
+  return 0;
+}
 
 int AddCPUKernel::ReSize() { return 0; }
 
-int AddCPUKernel::Run() { return 0; }
+int AddCPUKernel::Run() {
+  MS_ASSERT(2 == this->inputs_.size());
+  MS_ASSERT(1 == this->outputs_.size());
+  auto *inTensor0 = inputs_.front();
+  auto *inTensor1 = inputs_.at(1);
+  auto *outTensor = outputs_.front();
+  auto inData0 = (float *)inTensor0->Data();
+  auto inData1 = (float *)inTensor1->Data();
+  auto outData = (float *)outTensor->Data();
+  MS_ASSERT(inTensor0 != nullptr);
+  MS_ASSERT(inTensor1 != nullptr);
+  MS_ASSERT(outTensor != nullptr);
+  MS_ASSERT(inData0 != nullptr);
+  MS_ASSERT(inData1 != nullptr);
+  MS_ASSERT(outData != nullptr);
+  for (size_t i = 0; i < inTensor0->ElementsNum(); i++) {
+    outData[i] = inData0[i] + inData1[i];
+  }
+  return 0;
+}
 
-kernel::LiteKernelMod *CpuAddKernelCreator(const std::vector<const tensor::Tensor *> &inputs,
-                                                     const std::vector<const tensor::Tensor *> &outputs,
+kernel::LiteKernelMod *CpuAddKernelCreator(const std::vector<tensor::Tensor *> &inputs,
+                                                     const std::vector<tensor::Tensor *> &outputs,
                                                      const lite::OpDef &opDef, const device::Context *ctx,
                                                      const kernel::KernelDesc &desc) {
   MS_ASSERT(desc.type == lite::OpT_Add);
