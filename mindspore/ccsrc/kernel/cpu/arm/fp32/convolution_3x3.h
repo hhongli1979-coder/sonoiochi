@@ -38,7 +38,7 @@ class Convolution3x3CPUKernel : public cpu::arm::LiteKernelMod {
   };
   int InferShape() override;
   int ReSize() override;
-  void Run() override;
+  int Run() override;
 
  private:
   std::vector<size_t> input_shape_;

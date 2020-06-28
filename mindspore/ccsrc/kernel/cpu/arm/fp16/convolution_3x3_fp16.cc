@@ -54,7 +54,7 @@ int Convolution3x3FP16CPUKernel::InferShape() { return 0; }
 
 int Convolution3x3FP16CPUKernel::ReSize() { return 0; }
 
-void Convolution3x3FP16CPUKernel::Run() {
+int Convolution3x3FP16CPUKernel::Run() {
   auto input_tensor = inputs_.at(0);
   auto input_addr = reinterpret_cast<float16_t *>(input_tensor->Data());
   float16_t *bias_addr = nullptr;
@@ -78,6 +78,7 @@ void Convolution3x3FP16CPUKernel::Run() {
   memset(new_bias_data_, 0, new_bias_size);
   memcpy(new_bias_data_, bias_addr, output_channel * sizeof(float16_t));
   Conv3x3(input_addr, transformed_filter_addr_, new_bias_data_, output_addr, conv_param_);
+  return 0;
 }
 
 kernel::cpu::arm::LiteKernelMod *CpuConv3x3Fp16KernelCreator(const std::vector<const tensor::Tensor *> &inputs,

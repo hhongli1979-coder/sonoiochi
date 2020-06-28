@@ -22,9 +22,11 @@
 namespace mindspore {
 namespace tensor {
 #define kMaxMallocSize 1024 * 1024 * 100
-Tensor::Tensor(const TypeId data_type, const std::vector<int> &shape) : MetaTensor(data_type, shape) {}
+Tensor::Tensor(const TypeId data_type, const std::vector<int> &shape, bool isConst)
+    : MetaTensor(data_type, shape), isConst(isConst) {}
 
-Tensor::Tensor(const TypePtr &type_ptr, const std::vector<int> &shape) : MetaTensor(type_ptr, shape) {}
+Tensor::Tensor(const TypePtr &type_ptr, const std::vector<int> &shape, bool isConst)
+    : MetaTensor(type_ptr, shape), isConst(isConst) {}
 
 Tensor::Tensor(const Tensor &tensor) : MetaTensor(tensor) {
   auto ret = CopyTensor(tensor, true);
@@ -54,8 +56,8 @@ int Tensor::CopyTensorData(const Tensor &srcTensor) {
 int Tensor::CopyTensor(const Tensor &srcTensor, bool copyData) {
   this->data_type_ = srcTensor.data_type_;
   this->shape_ = srcTensor.shape_;
+  this->isConst = srcTensor.isConst;
   if (copyData) {
-
     auto ret = CopyTensorData(srcTensor);
     if (0 != ret) {
       MS_LOG(EXCEPTION) << "CopyTensorData error";

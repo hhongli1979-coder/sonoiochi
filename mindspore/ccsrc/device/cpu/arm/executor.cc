@@ -20,10 +20,24 @@ namespace mindspore::device::cpu::arm {
 
 
 int ExecuteKernels(const Graph &graph) {
-  for (auto *kernel : graph.get_kernels()) {
-    // malloc output
-    // Launch
-    // free input
+  // todo support multi-subgraph
+  MS_ASSERT(1 <= graph.GetSubgraphs().size());
+  auto *subGraph = graph.GetSubgraphs().front();
+  MS_ASSERT(nullptr != subGraph);
+  for (auto *kernel : subGraph->GetKernels()) {
+    MS_ASSERT(nullptr != kernel);
+    auto &outputs = kernel->get_outputs();
+    for (auto *output : outputs) {
+      MS_ASSERT(nullptr != output);
+      output->MallocData();
+    }
+    auto ret = kernel->Run();
+    if (0 != ret) {
+      MS_LOG(ERROR) << "InferShape kernel failed, name: " << kernel->name()
+                    << ", type: " << kernel->type_str();
+      return ret;
+    }
+    // todo free input
   }
   return 0;
 }

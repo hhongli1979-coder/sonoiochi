@@ -44,19 +44,25 @@ int AddCPUKernel::InferShape() { return 0; }
 
 int AddCPUKernel::ReSize() { return 0; }
 
-void AddCPUKernel::Run() {}
+int AddCPUKernel::Run() { return 0; }
 
 kernel::cpu::arm::LiteKernelMod *CpuAddKernelCreator(const std::vector<const tensor::Tensor *> &inputs,
                                                      const std::vector<const tensor::Tensor *> &outputs,
                                                      const lite::OpDef &opDef, const device::cpu::arm::Context *ctx,
                                                      const kernel::cpu::arm::KernelDesc &desc) {
   MS_ASSERT(desc.type == lite::OpT_Add);
-  auto *parameter = new AddParameter;
-  parameter->name = opDef.name()->str().data();
-  auto *kernel = new AddCPUKernel(parameter);
+  auto *paramter = new AddParameter;
+  paramter->name = opDef.name()->str().data();
+  paramter->type = opDef.attr_type();
+  auto *kernel = new AddCPUKernel(paramter);
   auto ret = kernel->Init(inputs, outputs);
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
+                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
+  }
+  ret = kernel->InferShape();
+  if (0 != ret) {
+    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opDef.name()->str()
                   << ", type: " << lite::EnumNameOpT(opDef.attr_type());
   }
   return kernel;
