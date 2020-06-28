@@ -22,14 +22,24 @@ This is an example of training ResNet-50 V1.5 with ImageNet2012 dataset by secon
 
 ```shell
 .
-├── crossentropy.py                 # CrossEntropy loss function
-├── config.py                       # parameter configuration
-├── dataset_imagenet.py             # data preprocessing
-├── eval.py                         # infer script
-├── model                           # include model file of the optimizer
-├── run_distribute_train.sh         # launch distributed training(8 pcs)
-├── run_infer.sh                    # launch infering
-└── train.py                        # train script
+├── resnet_thor
+    ├── README.md
+    ├── src
+        ├── crossentropy.py                 # CrossEntropy loss function
+        ├── config.py                       # parameter configuration
+        ├── resnet50.py                     # resnet50 backbone
+        ├── dataset_helper.py               # dataset help for minddata dataset
+        ├── grad_reducer_thor.py            # grad reducer for thor
+        ├── model_thor.py                   # model
+        ├── resnet_thor.py                  # resnet50_thor backone
+        ├── thor.py                         # thor
+        ├── thor_layer.py                   # thor layer
+        └── dataset_imagenet.py             # data preprocessing
+    ├── scripts
+        ├── run_distribute_train.sh         # launch distributed training(8 pcs)
+        └── run_eval.sh                     # launch infering
+    ├── eval.py                             # infer script
+    └── train.py                            # train script
 ```
 
 
@@ -97,14 +107,14 @@ epoch: 5 step: 5004, loss is 3.3744206
 
 ```
 # infer
-Usage: sh run_infer.sh [DATASET_PATH] [CHECKPOINT_PATH]
+Usage: sh run_eval.sh [DATASET_PATH] [CHECKPOINT_PATH]
 ```
 
 #### Launch
 
 ```bash
 # infer with checkpoint
-sh run_infer.sh dataset/ilsvrc_eval train_parallel0/resnet-42_5004.ckpt
+sh run_eval.sh dataset/ilsvrc_eval train_parallel0/resnet-42_5004.ckpt
 ```
 
 > checkpoint can be produced in training process.
