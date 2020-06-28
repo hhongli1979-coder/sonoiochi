@@ -32,10 +32,13 @@
 #include "dataset/kernels/image/image_utils.h"
 #include "dataset/include/samplers.h"
 
-using namespace mindspore::dataset;
+using namespace mindspore::dataset::api;
 using mindspore::MsLogLevel::ERROR;
 using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::dataset::Tensor;
+using mindspore::dataset::Status;
+using mindspore::dataset::BorderType;
 
 
 class MindDataTestPipeline : public UT::DatasetOpTesting {
@@ -46,7 +49,7 @@ class MindDataTestPipeline : public UT::DatasetOpTesting {
 TEST_F(MindDataTestPipeline, TestBatchAndRepeat) {
   // Create a Mnist Dataset
   std::string folder_path = datasets_root_path_ + "/testMnistData/";
-  std::shared_ptr<Dataset> ds = Dataset::Mnist(folder_path, sampler::RandomSampler(false, 10));
+  std::shared_ptr<Dataset> ds = Dataset::Mnist(folder_path, RandomSampler(false, 10));
   EXPECT_TRUE(ds != nullptr);
 
   // Create a Repeat operation on ds
@@ -85,7 +88,7 @@ TEST_F(MindDataTestPipeline, TestBatchAndRepeat) {
 TEST_F(MindDataTestPipeline, TestTensorOpsAndMap) {
   // Create a Mnist Dataset
   std::string folder_path = datasets_root_path_ + "/testMnistData/";
-  std::shared_ptr<Dataset> ds = Dataset::Mnist(folder_path, sampler::RandomSampler(false, 20));
+  std::shared_ptr<Dataset> ds = Dataset::Mnist(folder_path, RandomSampler(false, 20));
   EXPECT_TRUE(ds != nullptr);
 
   // Create a Repeat operation on ds
@@ -135,7 +138,7 @@ TEST_F(MindDataTestPipeline, TestTensorOpsAndMap) {
 TEST_F(MindDataTestPipeline, TestUniformAugWithOps) {
   // Create a Mnist Dataset
   std::string folder_path = datasets_root_path_ + "/testMnistData/";
-  std::shared_ptr<Dataset> ds = Dataset::Mnist(folder_path, sampler::RandomSampler(false, 20));
+  std::shared_ptr<Dataset> ds = Dataset::Mnist(folder_path, RandomSampler(false, 20));
   EXPECT_TRUE(ds != nullptr);
 
   // Create a Repeat operation on ds
@@ -423,7 +426,7 @@ TEST_F(MindDataTestPipeline, TestAlbumDatasetUpdateExample) {
 TEST_F(MindDataTestPipeline, TestImageFolderBatchAndRepeat) {
   // Create a ImageFolder Dataset
   std::string folder_path = datasets_root_path_ + "/testPK/data/";
-  std::shared_ptr<Dataset> ds = Dataset::ImageFolder(folder_path, true, sampler::RandomSampler(false, 10));
+  std::shared_ptr<Dataset> ds = Dataset::ImageFolder(folder_path, true, RandomSampler(false, 10));
   EXPECT_TRUE(ds != nullptr);
 
   // Create a Repeat operation on ds
@@ -460,24 +463,24 @@ TEST_F(MindDataTestPipeline, TestImageFolderBatchAndRepeat) {
 }
 
 TEST_F(MindDataTestPipeline, TestImageFolderWithSamplers) {
-  std::shared_ptr<Sampler> sampl = sampler::DistributedSampler(2, 1);
+  std::shared_ptr<SamplerObj> sampl = DistributedSampler(2, 1);
   EXPECT_NE(sampl, nullptr);
 
-  sampl = sampler::PKSampler(3);
+  sampl = PKSampler(3);
   EXPECT_NE(sampl, nullptr);
 
-  sampl = sampler::RandomSampler(false, 12);
+  sampl = RandomSampler(false, 12);
   EXPECT_NE(sampl, nullptr);
 
-  sampl = sampler::SequentialSampler(0, 12);
+  sampl = SequentialSampler(0, 12);
   EXPECT_NE(sampl, nullptr);
 
   std::vector<double> weights = {0.9, 0.8, 0.68, 0.7, 0.71, 0.6, 0.5, 0.4, 0.3, 0.5, 0.2, 0.1};
-  sampl = sampler::WeightedRandomSampler(weights, 12);
+  sampl = WeightedRandomSampler(weights, 12);
   EXPECT_NE(sampl, nullptr);
 
   std::vector<int64_t> indices = {1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23};
-  sampl = sampler::SubsetRandomSampler(indices);
+  sampl = SubsetRandomSampler(indices);
   EXPECT_NE(sampl, nullptr);
 
   // Create a ImageFolder Dataset
@@ -625,7 +628,7 @@ TEST_F(MindDataTestPipeline, TestCutOut) {
 TEST_F(MindDataTestPipeline, TestShuffleDataset) {
   // Create a ImageFolder Dataset
   std::string folder_path = datasets_root_path_ + "/testPK/data/";
-  std::shared_ptr<Dataset> ds = Dataset::ImageFolder(folder_path, true, sampler::RandomSampler(false, 10));
+  std::shared_ptr<Dataset> ds = Dataset::ImageFolder(folder_path, true, RandomSampler(false, 10));
   EXPECT_TRUE(ds != nullptr);
 
   // Create a Shuffle operation on ds
@@ -670,7 +673,7 @@ TEST_F(MindDataTestPipeline, TestCifar10Dataset) {
 
   // Create a Cifar10 Dataset
   std::string folder_path = datasets_root_path_ + "/testCifar10Data/";
-  std::shared_ptr<Dataset> ds = Dataset::Cifar10(folder_path, 0, sampler::RandomSampler(false, 10));
+  std::shared_ptr<Dataset> ds = Dataset::Cifar10(folder_path, 0, RandomSampler(false, 10));
   EXPECT_TRUE(ds != nullptr);
 
   // Create a Repeat operation on ds

@@ -21,7 +21,7 @@
 #include "example-utils/mock_model.h"
 
 using namespace std;
-using namespace mindspore::dataset;
+using namespace mindspore::dataset::api;
 
 int main()
 {

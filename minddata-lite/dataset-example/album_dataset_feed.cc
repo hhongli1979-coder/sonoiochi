@@ -19,7 +19,8 @@
 #include "utils/tensor_utils.h"
 
 using namespace std;
-using namespace mindspore::dataset;
+using namespace mindspore::dataset::api;
+using mindspore::dataset::Tensor;
 
 int main()
 {

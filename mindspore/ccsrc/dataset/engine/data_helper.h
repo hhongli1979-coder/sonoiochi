@@ -30,33 +30,34 @@
 
 namespace mindspore {
 namespace dataset {
+namespace api {
 
 // simple class to to do data manipulation, contains helper function to update files in dataset
 class DataHelper {
  public:
   // Constructor
   // The takes in a file location
-  // @param schema_file_path - Filename to write to   
+  // @param schema_file_path - Filename to write to
   DataHelper(const std::string &file_name);
 
   // Destructor
   ~DataHelper();
 
-  // Update a json file field with a vector of integers 
-  // @param key - Key of field to write to 
-  // @param value - value array to be writte to file
-  // @param out_file - optional input for output file path 
-  // @return Status - The error code return  
-  Status UpdateArrayValue(const std::string &key, const std::vector<int32_t> &value, const std::string &out_file = "");
-
-  // Update a json file field with a string - To be implemented 
+  // Update a json file field with a vector of integers
   // @param key - Key of field to write to
   // @param value - value array to be writte to file
-  // @param out_file - optional input for output file path 
+  // @param out_file - optional input for output file path
+  // @return Status - The error code return
+  Status UpdateArrayValue(const std::string &key, const std::vector<int32_t> &value, const std::string &out_file = "");
+
+  // Update a json file field with a string - To be implemented
+  // @param key - Key of field to write to
+  // @param value - value array to be writte to file
+  // @param out_file - optional input for output file path
   // @return Status - The error code return
   Status UpdateStringValue(const std::string &key, const std::string &value, const std::string &out_file = "");
 
-  // Write a file with an image tensor - To be implemented 
+  // Write a file with an image tensor - To be implemented
   // @param out_file - Image file to write to
   // @param value - Image Tensor to be writte to file
   // @return Status - The error code return
@@ -75,9 +76,11 @@ class DataHelper {
     dh.Print(out);
     return out;
   }
-private:
+
+ private:
   std::string file_name_;
 };
+}  // namespace api
 }  // namespace dataset
 }  // namespace mindspore
 

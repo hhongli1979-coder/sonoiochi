@@ -18,6 +18,7 @@
 
 #include "dataset/include/datasets.h"
 #include "dataset/include/transforms.h"
+#include "dataset/include/samplers.h"
 #include "dataset/engine/dataset_iterator.h"
 #include "dataset/engine/datasetops/source/album_op.h"
 #include "dataset/engine/datasetops/source/image_folder_op.h"
@@ -35,6 +36,7 @@
 
 namespace mindspore {
 namespace dataset {
+namespace api {
 
 #define RETURN_NULL_IF_ERROR(_s) \
   do {                           \
@@ -75,7 +77,7 @@ Dataset::Dataset() {
 
 // Function to create a ImageFolderDataset.
 std::shared_ptr<ImageFolderDataset> Dataset::ImageFolder(std::string dataset_dir, bool decode,
-                                                         std::shared_ptr<Sampler> sampler,
+                                                         std::shared_ptr<SamplerObj> sampler,
                                                          std::set<std::string> extensions,
                                                          std::map<std::string, int32_t> class_indexing) {
   // This arg is exist in ImageFolderOp, but not externalized (in Python API). The default value is false.
@@ -89,7 +91,7 @@ std::shared_ptr<ImageFolderDataset> Dataset::ImageFolder(std::string dataset_dir
 }
 
 // Function to create a MnistDataset.
-std::shared_ptr<MnistDataset> Dataset::Mnist(std::string dataset_dir, std::shared_ptr<Sampler> sampler) {
+std::shared_ptr<MnistDataset> Dataset::Mnist(std::string dataset_dir, std::shared_ptr<SamplerObj> sampler) {
   auto ds = std::make_shared<MnistDataset>(dataset_dir, sampler);
 
   // Call derived class validation method.
@@ -99,7 +101,7 @@ std::shared_ptr<MnistDataset> Dataset::Mnist(std::string dataset_dir, std::share
 // Function to create a AlbumDataset.
 std::shared_ptr<AlbumDataset> Dataset::Album(const std::string &dataset_dir, const std::string &data_schema,
                                              const std::vector<std::string> &column_names, bool decode,
-                                             std::shared_ptr<Sampler> sampler) {
+                                             std::shared_ptr<SamplerObj> sampler) {
   auto ds = std::make_shared<AlbumDataset>(dataset_dir, data_schema, column_names, decode, sampler);
 
   return ds->ValidateParams() ? ds : nullptr;
@@ -171,7 +173,7 @@ std::shared_ptr<ShuffleDataset> Dataset::Shuffle(int32_t shuffle_size) {
 
 // Function to create a Cifar10Dataset.
 std::shared_ptr<Cifar10Dataset> Dataset::Cifar10(const std::string &dataset_dir, int32_t num_samples,
-                                                 std::shared_ptr<Sampler> sampler) {
+                                                 std::shared_ptr<SamplerObj> sampler) {
   auto ds = std::make_shared<Cifar10Dataset>(dataset_dir, num_samples, sampler);
 
   // Call derived class validation method.
@@ -179,16 +181,15 @@ std::shared_ptr<Cifar10Dataset> Dataset::Cifar10(const std::string &dataset_dir,
 }
 
 // Helper function to create default RandomSampler.
-std::shared_ptr<Sampler> CreateDefaultSampler() {
+std::shared_ptr<SamplerObj> CreateDefaultSampler() {
   int32_t num_samples = 0;  // 0 means to sample all ids.
   bool replacement = false;
-  bool reshuffle_at_epoch = true;
-  return std::make_shared<RandomSampler>(num_samples, replacement, reshuffle_at_epoch);
+  return std::make_shared<RandomSamplerObj>(replacement, num_samples);
 }
 
 /* ####################################### Derived Dataset classes ################################# */
 
-ImageFolderDataset::ImageFolderDataset(std::string dataset_dir, bool decode, std::shared_ptr<Sampler> sampler,
+ImageFolderDataset::ImageFolderDataset(std::string dataset_dir, bool decode, std::shared_ptr<SamplerObj> sampler,
                                        bool recursive, std::set<std::string> extensions,
                                        std::map<std::string, int32_t> class_indexing)
     : dataset_dir_(dataset_dir),
@@ -223,10 +224,11 @@ std::shared_ptr<DatasetOp> ImageFolderDataset::Build() {
     schema->AddColumn(ColDescriptor("label", DataType(DataType::DE_INT32), TensorImpl::kFlexible, 0, &scalar)));
 
   return std::make_shared<ImageFolderOp>(num_workers_, rows_per_buffer_, dataset_dir_, connector_que_size_, recursive_,
-                                         decode_, exts_, class_indexing_, std::move(schema), std::move(sampler_));
+                                         decode_, exts_, class_indexing_, std::move(schema),
+                                         std::move(sampler_->Build()));
 }
 
-MnistDataset::MnistDataset(std::string dataset_dir, std::shared_ptr<Sampler> sampler)
+MnistDataset::MnistDataset(std::string dataset_dir, std::shared_ptr<SamplerObj> sampler)
     : dataset_dir_(dataset_dir), sampler_(sampler) {}
 
 bool MnistDataset::ValidateParams() {
@@ -252,11 +254,12 @@ std::shared_ptr<DatasetOp> MnistDataset::Build() {
     schema->AddColumn(ColDescriptor("label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 0, &scalar)));
 
   return std::make_shared<MnistOp>(num_workers_, rows_per_buffer_, dataset_dir_, connector_que_size_, std::move(schema),
-                                   std::move(sampler_));
+                                   std::move(sampler_->Build()));
 }
 
 AlbumDataset::AlbumDataset(const std::string &dataset_dir, const std::string &data_schema,
-                           const std::vector<std::string> &column_names, bool decode, std::shared_ptr<Sampler> sampler)
+                           const std::vector<std::string> &column_names, bool decode,
+                           std::shared_ptr<SamplerObj> sampler)
     : dataset_dir_(dataset_dir),
       schema_path_(data_schema),
       column_names_(column_names),
@@ -277,7 +280,7 @@ std::shared_ptr<DatasetOp> AlbumDataset::Build() {
   std::set<std::string> extensions = {};
 
   return std::make_shared<AlbumOp>(num_workers_, rows_per_buffer_, dataset_dir_, connector_que_size_, decode_,
-                                   extensions, std::move(schema), std::move(sampler_));
+                                   extensions, std::move(schema), std::move(sampler_->Build()));
 }
 
 bool AlbumDataset::ValidateParams() {
@@ -384,7 +387,7 @@ bool ShuffleDataset::ValidateParams() {
 
   return true;
 }
-Cifar10Dataset::Cifar10Dataset(const std::string &dataset_dir, int32_t num_samples, std::shared_ptr<Sampler> sampler)
+Cifar10Dataset::Cifar10Dataset(const std::string &dataset_dir, int32_t num_samples, std::shared_ptr<SamplerObj> sampler)
     : dataset_dir_(dataset_dir), num_samples_(num_samples), sampler_(sampler) {}
 
 bool Cifar10Dataset::ValidateParams() {
@@ -413,8 +416,9 @@ std::shared_ptr<DatasetOp> Cifar10Dataset::Build() {
     schema->AddColumn(ColDescriptor("label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 0, &scalar)));
 
   return std::make_shared<CifarOp>(CifarOp::CifarType::kCifar10, num_workers_, rows_per_buffer_, dataset_dir_,
-                                   connector_que_size_, std::move(schema), std::move(sampler_));
+                                   connector_que_size_, std::move(schema), std::move(sampler_->Build()));
 }
 
+}  // namespace api
 }  // namespace dataset
 }  // namespace mindspore

@@ -29,8 +29,11 @@ namespace dataset {
 class ExecutionTree;
 class DatasetIterator;
 class DatasetOp;
-class Dataset;
 class Tensor;
+
+namespace api {
+
+class Dataset;
 
 using TensorMap = std::unordered_map<std::string, std::shared_ptr<Tensor>>;
 
@@ -106,6 +109,7 @@ class Iterator {
   std::unique_ptr<DatasetIterator> iterator_;
 };
 
+}  // namespace api
 }  // namespace dataset
 }  // namespace mindspore
 

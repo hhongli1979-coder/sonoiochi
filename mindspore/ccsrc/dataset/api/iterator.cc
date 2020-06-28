@@ -19,6 +19,7 @@
 
 namespace mindspore {
 namespace dataset {
+namespace api {
 
 // Get the next row from the data pipeline.
 void Iterator::GetNextRow(TensorMap *row) {
@@ -88,5 +89,6 @@ Status Iterator::BuildAndLaunchTree(std::shared_ptr<Dataset> ds) {
   return rc;
 }
 
+}  // namespace api
 }  // namespace dataset
 }  // namespace mindspore

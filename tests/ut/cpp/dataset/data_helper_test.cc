@@ -38,10 +38,12 @@
 
 // namespace common = mindspore::common;
 
-using namespace mindspore::dataset;
+using namespace mindspore::dataset::api;
 using mindspore::MsLogLevel::ERROR;
 using mindspore::ExceptionType::NoExceptionType;
 using mindspore::LogStream;
+using mindspore::dataset::Status;
+
 
 class MindDataTestDataHelper : public UT::DatasetOpTesting  {
  protected: 

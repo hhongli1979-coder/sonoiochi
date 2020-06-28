@@ -29,6 +29,7 @@
 
 namespace mindspore {
 namespace dataset {
+namespace api {
 
 TensorOperation::TensorOperation() {}
 
@@ -372,5 +373,6 @@ std::shared_ptr<TensorOp> CutOutOperation::Build() {
 }
 
 }  // namespace vision
+}  // namespace api
 }  // namespace dataset
 }  // namespace mindspore

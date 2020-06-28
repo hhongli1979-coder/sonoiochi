@@ -26,6 +26,7 @@ namespace dataset {
 class TensorOp;
 enum class BorderType;
 
+namespace api {
 // Abstract class to represent a dataset in the data pipeline.
 class TensorOperation : public std::enable_shared_from_this<TensorOperation> {
  public:
@@ -312,6 +313,7 @@ class CutOutOperation : public TensorOperation {
 };
 
 }  // namespace vision
+}  // namespace api
 }  // namespace dataset
 }  // namespace mindspore
 

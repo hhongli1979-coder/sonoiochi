@@ -31,44 +31,42 @@
 
 namespace mindspore {
 namespace dataset {
- // Constructor 1: Simple constructor that just saves a file name
- DataHelper::DataHelper(const std::string &file_name) : file_name_(file_name) {}
- 
- // Destructor
- DataHelper::~DataHelper() = default;
+namespace api {
+// Constructor 1: Simple constructor that just saves a file name
+DataHelper::DataHelper(const std::string &file_name) : file_name_(file_name) {}
 
- // A print method typically used for debugging
- void DataHelper::Print(std::ostream &out) const {
-   out << "  Name          : " << file_name_ << "\n";
- }
+// Destructor
+DataHelper::~DataHelper() = default;
 
-Status DataHelper::UpdateArrayValue(const std::string &key, const std::vector<int32_t> &value, const std::string &out_file) {
+// A print method typically used for debugging
+void DataHelper::Print(std::ostream &out) const { out << "  Name          : " << file_name_ << "\n"; }
+
+Status DataHelper::UpdateArrayValue(const std::string &key, const std::vector<int32_t> &value,
+                                    const std::string &out_file) {
   try {
     std::ifstream in(file_name_);
-    MS_LOG(INFO) << "Filename: " << file_name_  <<  ".";
+    MS_LOG(INFO) << "Filename: " << file_name_ << ".";
     nlohmann::json js;
     in >> js;
     in.close();
-    js[key] = value; 
-    MS_LOG(INFO) << "Write outfile is: " << js << "."; 
+    js[key] = value;
+    MS_LOG(INFO) << "Write outfile is: " << js << ".";
     std::ofstream o(file_name_, std::ofstream::trunc);
     o << js;
-    o.close(); 
+    o.close();
   }
   // Catch any exception and convert to Status return code
   catch (const std::exception &err) {
     RETURN_STATUS_UNEXPECTED("Update json failed ");
   }
-  return Status::OK(); 
+  return Status::OK();
 }
 
 Status DataHelper::UpdateStringValue(const std::string &key, const std::string &value, const std::string &out_file) {
   return Status::OK();
 }
 
-
-Status DataHelper::WriteImage(const std::string &key, const std::vector<int32_t> &value) {
-  return Status::OK();
-}
+Status DataHelper::WriteImage(const std::string &key, const std::vector<int32_t> &value) { return Status::OK(); }
+}  // namespace api
 }  // namespace dataset
 }  // namespace mindspore

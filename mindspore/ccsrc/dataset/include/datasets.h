@@ -23,17 +23,21 @@
 #include <map>
 #include "tensor.h"
 #include "iterator.h"
+#include "samplers.h"
 
 namespace mindspore {
 namespace dataset {
 
 // Forward declare
 class DatasetOp;
+class DataSchema;
 class Tensor;
 class TensorShape;
-class Sampler;
-class TensorOperation;
 
+namespace api {
+
+class TensorOperation;
+class SamplerObj;
 class AlbumDataset;
 class ImageFolderDataset;
 class MnistDataset;
@@ -42,12 +46,11 @@ class RepeatDataset;
 class MapDataset;
 class ShuffleDataset;
 class Cifar10Dataset;
-class DataSchema;
 
 /// \class Dataset datasets.h
 /// \brief A base class to represent a dataset in the data pipeline.
-class Dataset  : public std::enable_shared_from_this<Dataset> {
-public:
+class Dataset : public std::enable_shared_from_this<Dataset> {
+ public:
   friend class Iterator;
 
   /// \brief Constructor
@@ -87,9 +90,8 @@ public:
   /// \param[in] extensions File extensions to be read
   /// \param[in] class_indexing a class name to label map
   /// \return Shared pointer to the current ImageFolderDataset
-  static std::shared_ptr<ImageFolderDataset> ImageFolder(std::string dataset_dir,
-                                                         bool decode = false,
-                                                         std::shared_ptr<Sampler> sampler = nullptr,
+  static std::shared_ptr<ImageFolderDataset> ImageFolder(std::string dataset_dir, bool decode = false,
+                                                         std::shared_ptr<SamplerObj> sampler = nullptr,
                                                          std::set<std::string> extensions = {},
                                                          std::map<std::string, int32_t> class_indexing = {});
 
@@ -99,8 +101,7 @@ public:
   /// \param[in] sampler Object used to choose samples from the dataset. If sampler is `nullptr`,
   ///    A `RandomSampler` will be used to randomly iterate the entire dataset
   /// \return Shared pointer to the current MnistDataset
-  static std::shared_ptr<MnistDataset> Mnist(std::string dataset_dir,
-                                             std::shared_ptr<Sampler> sampler = nullptr);
+  static std::shared_ptr<MnistDataset> Mnist(std::string dataset_dir, std::shared_ptr<SamplerObj> sampler = nullptr);
 
   /// \brief Function to create an AlbumDataset
   /// \notes The generated dataset is specified through setting a schema
@@ -111,11 +112,9 @@ public:
   /// \param[in] sampler Object used to choose samples from the dataset. If sampler is `nullptr`,
   ///    A `RandomSampler` will be used to randomly iterate the entire dataset
   /// \return Shared pointer to the current AlbumDataset
-  static std::shared_ptr<AlbumDataset> Album(const std::string &dataset_dir,
-                                             const std::string &data_schema,
-                                             const std::vector<std::string> &column_names = {},
-                                             bool decode = false,
-                                             std::shared_ptr<Sampler> sampler = nullptr);
+  static std::shared_ptr<AlbumDataset> Album(const std::string &dataset_dir, const std::string &data_schema,
+                                             const std::vector<std::string> &column_names = {}, bool decode = false,
+                                             std::shared_ptr<SamplerObj> sampler = nullptr);
 
   /// \brief Function to create a BatchDataset
   /// \notes Combines batch_size number of consecutive rows into batches
@@ -167,7 +166,7 @@ public:
   ///    will be used to randomly iterate the entire dataset
   /// \return Shared pointer to the current Dataset
   static std::shared_ptr<Cifar10Dataset> Cifar10(const std::string &dataset_dir, int32_t num_samples,
-                                                 std::shared_ptr<Sampler> sampler);
+                                                 std::shared_ptr<SamplerObj> sampler);
 
  protected:
   std::vector<std::shared_ptr<Dataset>> children;
@@ -185,8 +184,8 @@ public:
 class ImageFolderDataset : public Dataset {
  public:
   /// \brief Constructor
-  ImageFolderDataset(std::string dataset_dir, bool decode, std::shared_ptr<Sampler> sampler, bool recursive,
-                      std::set<std::string> extensions, std::map<std::string, int32_t> class_indexing);
+  ImageFolderDataset(std::string dataset_dir, bool decode, std::shared_ptr<SamplerObj> sampler, bool recursive,
+                     std::set<std::string> extensions, std::map<std::string, int32_t> class_indexing);
 
   /// \brief Destructor
   ~ImageFolderDataset() = default;
@@ -203,7 +202,7 @@ class ImageFolderDataset : public Dataset {
   std::string dataset_dir_;
   bool decode_;
   bool recursive_;
-  std::shared_ptr<Sampler> sampler_;
+  std::shared_ptr<SamplerObj> sampler_;
   std::map<std::string, int32_t> class_indexing_;
   std::set<std::string> exts_;
 };
@@ -211,7 +210,7 @@ class ImageFolderDataset : public Dataset {
 class MnistDataset : public Dataset {
  public:
   /// \brief Constructor
-  MnistDataset(std::string dataset_dir, std::shared_ptr<Sampler> sampler);
+  MnistDataset(std::string dataset_dir, std::shared_ptr<SamplerObj> sampler);
 
   /// \brief Destructor
   ~MnistDataset() = default;
@@ -226,14 +225,14 @@ class MnistDataset : public Dataset {
 
  private:
   std::string dataset_dir_;
-  std::shared_ptr<Sampler> sampler_;
+  std::shared_ptr<SamplerObj> sampler_;
 };
 
 class AlbumDataset : public Dataset {
  public:
   /// \brief Constructor
   AlbumDataset(const std::string &dataset_dir, const std::string &data_schema,
-               const std::vector<std::string> &column_names, bool decode, std::shared_ptr<Sampler> sampler);
+               const std::vector<std::string> &column_names, bool decode, std::shared_ptr<SamplerObj> sampler);
 
   /// \brief Destructor
   ~AlbumDataset() = default;
@@ -251,7 +250,7 @@ class AlbumDataset : public Dataset {
   std::string schema_path_;
   std::vector<std::string> column_names_;
   bool decode_;
-  std::shared_ptr<Sampler> sampler_;
+  std::shared_ptr<SamplerObj> sampler_;
 };
 
 class BatchDataset : public Dataset {
@@ -277,7 +276,6 @@ class BatchDataset : public Dataset {
   bool pad_;
   std::vector<std::string> cols_to_map_;
   std::map<std::string, std::pair<TensorShape, std::shared_ptr<Tensor>>> pad_map_;
-
 };
 
 class RepeatDataset : public Dataset {
@@ -298,7 +296,6 @@ class RepeatDataset : public Dataset {
 
  private:
   uint32_t repeat_count_;
-
 };
 
 class ShuffleDataset : public Dataset {
@@ -315,7 +312,6 @@ class ShuffleDataset : public Dataset {
   int32_t shuffle_size_;
   uint32_t shuffle_seed_;
   bool reset_every_epoch_;
-
 };
 
 class MapDataset : public Dataset {
@@ -344,7 +340,7 @@ class MapDataset : public Dataset {
 class Cifar10Dataset : public Dataset {
  public:
   /// \brief Constructor
-  Cifar10Dataset(const std::string &dataset_dir, int32_t num_samples, std::shared_ptr<Sampler> sampler);
+  Cifar10Dataset(const std::string &dataset_dir, int32_t num_samples, std::shared_ptr<SamplerObj> sampler);
 
   /// \brief Destructor
   ~Cifar10Dataset() = default;
@@ -360,9 +356,10 @@ class Cifar10Dataset : public Dataset {
  private:
   std::string dataset_dir_;
   int32_t num_samples_;
-  std::shared_ptr<Sampler> sampler_;
+  std::shared_ptr<SamplerObj> sampler_;
 };
 
+}  // namespace api
 }  // namespace dataset
 }  // namespace mindspore
 

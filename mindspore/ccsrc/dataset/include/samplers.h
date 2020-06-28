@@ -20,17 +20,30 @@
 #include <vector>
 #include <memory>
 
-#include "dataset/engine/datasetops/source/sampler/sampler.h"
-#include "dataset/engine/datasetops/source/sampler/distributed_sampler.h"
-#include "dataset/engine/datasetops/source/sampler/random_sampler.h"
-#include "dataset/engine/datasetops/source/sampler/sequential_sampler.h"
-#include "dataset/engine/datasetops/source/sampler/subset_random_sampler.h"
-#include "dataset/engine/datasetops/source/sampler/weighted_random_sampler.h"
-#include "dataset/engine/datasetops/source/sampler/pk_sampler.h"
-
 namespace mindspore {
 namespace dataset {
-namespace sampler {
+
+// Internal Sampler class forward declaration
+class Sampler;
+
+namespace api {
+
+class SamplerObj : public std::enable_shared_from_this<SamplerObj> {
+ public:
+  SamplerObj();
+
+  ~SamplerObj() = default;
+
+  virtual std::shared_ptr<Sampler> Build() = 0;
+  virtual bool ValidateParams() = 0;
+};
+
+class DistributedSamplerObj;
+class PKSamplerObj;
+class RandomSamplerObj;
+class SequentialSamplerObj;
+class SubsetRandomSamplerObj;
+class WeightedRandomSamplerObj;
 
 /// Function to create a Distributed Sampler.
 /// @notes A Sampler that access a shard of the dataset.
@@ -40,8 +53,8 @@ namespace sampler {
 /// @param num_samples - The number of samples to draw (default to all elements).
 /// @param seed - The seed in use when shuffle is true.
 /// @return Shared pointer to the current Sampler.
-std::shared_ptr<Sampler> DistributedSampler(int64_t num_shards, int64_t shard_id, bool shuffle = true,
-                                            int64_t num_samples = 0, uint32_t seed = 1);
+std::shared_ptr<DistributedSamplerObj> DistributedSampler(int64_t num_shards, int64_t shard_id, bool shuffle = true,
+                                                          int64_t num_samples = 0, uint32_t seed = 1);
 
 /// Function to create a PK Sampler.
 /// @notes Samples K elements for each P class in the dataset.
@@ -50,28 +63,29 @@ std::shared_ptr<Sampler> DistributedSampler(int64_t num_shards, int64_t shard_id
 /// @param shuffle - If true, the class IDs are shuffled.
 /// @param num_samples - The number of samples to draw (default to all elements).
 /// @return Shared pointer to the current Sampler.
-std::shared_ptr<Sampler> PKSampler(int64_t num_val, bool shuffle = false, int64_t num_samples = 0);
+std::shared_ptr<PKSamplerObj> PKSampler(int64_t num_val, bool shuffle = false, int64_t num_samples = 0);
 
 /// Function to create a Random Sampler.
 /// @notes Samples the elements randomly.
 /// @param replacement - If True, put the sample ID back for the next draw.
 /// @param num_samples - The number of samples to draw (default to all elements).
 /// @return Shared pointer to the current Sampler.
-std::shared_ptr<Sampler> RandomSampler(bool replacement = false, int64_t num_samples = 0);
+std::shared_ptr<RandomSamplerObj> RandomSampler(bool replacement = false, int64_t num_samples = 0);
 
 /// Function to create a Sequential Sampler.
 /// @notes Samples the dataset elements sequentially, same as not having a sampler.
 /// @param start_index - Index to start sampling at (dafault to start at first id).
 /// @param num_samples - The number of samples to draw (default to all elements).
 /// @return Shared pointer to the current Sampler.
-std::shared_ptr<Sampler> SequentialSampler(int64_t start_index = 0, int64_t num_samples = 0);
+std::shared_ptr<SequentialSamplerObj> SequentialSampler(int64_t start_index = 0, int64_t num_samples = 0);
 
 /// Function to create a Subset Random Sampler.
 /// @notes Samples the elements randomly from a sequence of indices.
 /// @param indices - A vector sequence of indices.
 /// @param num_samples - The number of samples to draw (default to all elements).
 /// @return Shared pointer to the current Sampler.
-std::shared_ptr<Sampler> SubsetRandomSampler(const std::vector<int64_t> &indices, int64_t num_samples = 0);
+std::shared_ptr<SubsetRandomSamplerObj> SubsetRandomSampler(const std::vector<int64_t> &indices,
+                                                            int64_t num_samples = 0);
 
 /// Function to create a Weighted Random Sampler.
 /// @notes Samples the elements from [0, len(weights) - 1] randomly with the given
@@ -80,10 +94,106 @@ std::shared_ptr<Sampler> SubsetRandomSampler(const std::vector<int64_t> &indices
 /// @param num_samples - The number of samples to draw (default to all elements).
 /// @param replacement - If True, put the sample ID back for the next draw.
 /// @return Shared pointer to the current Sampler.
-std::shared_ptr<Sampler> WeightedRandomSampler(const std::vector<double> &weights, int64_t num_samples = 0,
-                                               bool replacement = true);
+std::shared_ptr<WeightedRandomSamplerObj> WeightedRandomSampler(const std::vector<double> &weights,
+                                                                int64_t num_samples = 0, bool replacement = true);
 
-}  // namespace sampler
+/* ####################################### Derived Sampler classes ################################# */
+class DistributedSamplerObj : public SamplerObj {
+ public:
+  DistributedSamplerObj(int64_t num_shards, int64_t shard_id, bool shuffle, int64_t num_samples, uint32_t seed);
+
+  ~DistributedSamplerObj() = default;
+
+  std::shared_ptr<Sampler> Build() override;
+
+  bool ValidateParams() override;
+
+ private:
+  int64_t num_shards_;
+  int64_t shard_id_;
+  bool shuffle_;
+  int64_t num_samples_;
+  uint32_t seed_;
+};
+
+class PKSamplerObj : public SamplerObj {
+ public:
+  PKSamplerObj(int64_t num_val, bool shuffle, int64_t num_samples);
+
+  ~PKSamplerObj() = default;
+
+  std::shared_ptr<Sampler> Build() override;
+
+  bool ValidateParams() override;
+
+ private:
+  int64_t num_val_;
+  bool shuffle_;
+  int64_t num_samples_;
+};
+
+class RandomSamplerObj : public SamplerObj {
+ public:
+  RandomSamplerObj(bool replacement, int64_t num_samples);
+
+  ~RandomSamplerObj() = default;
+
+  std::shared_ptr<Sampler> Build() override;
+
+  bool ValidateParams() override;
+
+ private:
+  bool replacement_;
+  int64_t num_samples_;
+};
+
+class SequentialSamplerObj : public SamplerObj {
+ public:
+  SequentialSamplerObj(int64_t start_index, int64_t num_samples);
+
+  ~SequentialSamplerObj() = default;
+
+  std::shared_ptr<Sampler> Build() override;
+
+  bool ValidateParams() override;
+
+ private:
+  int64_t start_index_;
+  int64_t num_samples_;
+};
+
+class SubsetRandomSamplerObj : public SamplerObj {
+ public:
+  SubsetRandomSamplerObj(const std::vector<int64_t> &indices, int64_t num_samples);
+
+  ~SubsetRandomSamplerObj() = default;
+
+  std::shared_ptr<Sampler> Build() override;
+
+  bool ValidateParams() override;
+
+ private:
+  const std::vector<int64_t> &indices_;
+  int64_t num_samples_;
+};
+
+class WeightedRandomSamplerObj : public SamplerObj {
+ public:
+  WeightedRandomSamplerObj(const std::vector<double> &weights, int64_t num_samples = 0, bool replacement = true);
+
+  ~WeightedRandomSamplerObj() = default;
+
+  std::shared_ptr<Sampler> Build() override;
+
+  bool ValidateParams() override;
+
+ private:
+  const std::vector<double> &weights_;
+  int64_t num_samples_;
+  bool replacement_;
+};
+
+}  // namespace api
 }  // namespace dataset
 }  // namespace mindspore
 
