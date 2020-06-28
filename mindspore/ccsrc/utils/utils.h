@@ -138,6 +138,7 @@ constexpr auto kApplyRMSPropOpname = "ApplyRMSProp";
 constexpr auto kCumsumOpName = "Cumsum";
 constexpr auto kInplaceAddOpName = "InplaceAdd";
 constexpr auto kInplaceSubOpName = "InplaceSub";
+constexpr auto kSelectV2OpName = "SelectV2";
 constexpr auto kResizeBilinearV2OpName = "kResizeBilinearV2";
 constexpr auto kReduceProdOpName = "ReduceProd";
 constexpr auto kCumprodOpName = "Cumprod";

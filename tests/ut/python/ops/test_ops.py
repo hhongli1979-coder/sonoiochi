@@ -879,6 +879,11 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.array([[True, False, False], [False, True, True]])),
                         [2, 3], [2, 3]],
         'desc_bprop': [[2, 3]]}),
+    ('SelectV2', {
+        'block': P.SelectV2(),
+        'desc_inputs': [Tensor(np.array([[True, False, False], [False, True, True]])),
+                        [2, 3], [2, 3]],
+        'desc_bprop': [[2, 3]]}),
     ('Rank', {
         'block': P.Rank(),
         'desc_inputs': [[2, 3]],
