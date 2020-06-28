@@ -37,7 +37,7 @@ int ConvolutionCPUKernel::InferShape() { return 0; }
 
 int ConvolutionCPUKernel::ReSize() { return 0; }
 
-void ConvolutionCPUKernel::Run() {
+int ConvolutionCPUKernel::Run() {
   auto input_tensor = inputs_.at(0);
   auto input_addr = reinterpret_cast<float *>(input_tensor->Data());
   float *bias_addr = nullptr;
@@ -54,6 +54,7 @@ void ConvolutionCPUKernel::Run() {
   auto output_addr = reinterpret_cast<float *>(outputs_.at(0)->Data());
 
   Conv(input_addr, packed_weight_, bias_addr, output_addr, conv_param_);
+  return 0;
 }
 
 kernel::cpu::arm::LiteKernelMod *CpuConvFp32KernelCreator(const std::vector<const tensor::Tensor *> &inputs,

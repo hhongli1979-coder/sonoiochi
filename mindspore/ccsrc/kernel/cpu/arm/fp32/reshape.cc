@@ -28,11 +28,12 @@ int ReshapeCPUKernel::InferShape() { return 0; }
 
 int ReshapeCPUKernel::ReSize() { return 0; }
 
-void ReshapeCPUKernel::Run() {
+int ReshapeCPUKernel::Run() {
   auto input_ptr = reinterpret_cast<float *>(inputs_.at(0)->Data());
   auto output_ptr = reinterpret_cast<float *>(outputs_.at(0)->Data());
   size_t data_size = inputs_.at(0)->Size();
   Reshape(input_ptr, output_ptr, data_size);
+  return 0;
 }
 
 kernel::cpu::arm::LiteKernelMod *CpuReshapeFp32KernelCreator(const std::vector<const tensor::Tensor *> &inputs,

@@ -36,7 +36,7 @@ int ConvolutionWinogradCPUKernel::InferShape() { return 0; }
 
 int ConvolutionWinogradCPUKernel::ReSize() { return 0; }
 
-void ConvolutionWinogradCPUKernel::Run() {
+int ConvolutionWinogradCPUKernel::Run() {
   auto input_tensor = inputs_.at(0);
   auto input_addr = reinterpret_cast<float *>(input_tensor->Data());
   auto weight_addr = reinterpret_cast<float *>(inputs_.at(1)->Data());
@@ -54,6 +54,7 @@ void ConvolutionWinogradCPUKernel::Run() {
   auto output_addr = reinterpret_cast<float *>(outputs_.at(0)->Data());
 
   ConvWinogard(input_addr, weight_addr, bias_addr, output_addr, conv_param_, output_unit);
+  return 0;
 }
 
 kernel::cpu::arm::LiteKernelMod *CpuConvWinogradFp32KernelCreator(const std::vector<const tensor::Tensor *> &inputs,

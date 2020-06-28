@@ -25,9 +25,7 @@ Graph::Graph() = default;
 
 Graph::~Graph() = default;
 
-std::vector<LiteKernelMod *> Graph::get_kernels() const {
-  //  return this->kernels;
-}
+std::vector<SubGraph *> Graph::GetSubgraphs() const { return this->subGraphs; }
 
 Graph *Graph::CreateGraph(const uint8_t *buf, size_t size, Context *context) {
   if (buf == nullptr) {
@@ -65,6 +63,7 @@ int Graph::Build(const lite::GraphDef *graphDef, Context *context) {
     }
     this->subGraphs.emplace_back(subGraph);
   }
+  // free graphbuf ?
   return 0;
 }
 
@@ -86,14 +85,53 @@ SubGraph *SubGraph::CreateSubGraph(const lite::SubGraphDef *subGraphDef, Context
   return subGraph.release();
 }
 
-std::vector<LiteKernelMod *> SubGraph::get_kernels() const { return this->kernels; }
+std::vector<LiteKernelMod *> SubGraph::GetKernels() const { return this->kernels; }
 
 int SubGraph::Build(const lite::SubGraphDef *subGraphDef, Context *context) {
   if (subGraphDef == nullptr) {
     MS_LOG(ERROR) << "The input subGraphDef is nullptr.";
     return -1;
   }
-  // tensors // todo reorderd tensors
+
+  auto ret = ConvertTensors(subGraphDef);
+  if (0 != ret) {
+    MS_LOG(ERROR) << "ConvertTensors failed: " << ret;
+    return ret;
+  }
+
+  ret = ConvertKernels(subGraphDef, context);
+  if (0 != ret) {
+    MS_LOG(ERROR) << "ConvertKernels failed: " << ret;
+    return ret;
+  }
+
+  ret = InitGraphInOutTensor(subGraphDef);
+  if (0 != ret) {
+    MS_LOG(ERROR) << "InitGraphInOutTensor failed: " << ret;
+    return ret;
+  }
+
+  ret = SortKernels();
+  if (0 != ret) {
+    MS_LOG(ERROR) << "SortKernels failed: " << ret;
+    return ret;
+  }
+
+  // free tensors
+  return 0;
+}
+
+template <typename T>
+bool IsContain(const std::vector<T> &vec, T element) {
+  for (auto iter = vec.begin(); iter != vec.end(); iter++) {
+    if (*iter == element) {
+      return true;
+    }
+  }
+  return false;
+}
+
+int SubGraph::ConvertTensors(const lite::SubGraphDef *subGraphDef) {
   uint32_t tensorCount = subGraphDef->allTensors()->size();
   for (uint32_t i = 0; i < tensorCount; i++) {
     auto *tensorDef = subGraphDef->allTensors()->GetAs<lite::TensorDef>(i);
@@ -112,7 +150,7 @@ int SubGraph::Build(const lite::SubGraphDef *subGraphDef, Context *context) {
       }
     }
     int dataType = tensorDef->dataType();
-    auto *tensor = new tensor::Tensor(TypeId(dataType), shape);
+    auto *tensor = new tensor::Tensor(TypeId(dataType), shape, tensorDef->refCount() == lite::MSCONST_WEIGHT_REFCOUNT);
     if (tensorDef->refCount() == lite::MSCONST_WEIGHT_REFCOUNT && tensorDef->data() != nullptr &&
         tensorDef->data()->size() > 0) {
       if (shape.empty()) {
@@ -127,16 +165,15 @@ int SubGraph::Build(const lite::SubGraphDef *subGraphDef, Context *context) {
     }
     this->tensors.emplace_back(tensor);
   }
-  // graph in out
-  auto graphInIndexes = subGraphDef->inputIndex();
-  for (size_t i = 0; i < graphInIndexes->size(); i++) {
-    graphInTensors.emplace_back(this->tensors.at(size_t(graphInIndexes->GetAs<uint32_t>(i))));
+  packedTensors.resize(tensors.size());
+  for (size_t i = 0; i < tensors.size(); i++) {
+    auto *srcTensor = tensors.at(i);
+    packedTensors.at(i) = new tensor::Tensor(srcTensor->type(), srcTensor->shape());
   }
-  auto graphOutIndexes = subGraphDef->outputIndex();
-  for (size_t i = 0; i < graphOutIndexes->size(); i++) {
-    graphOutTensors.emplace_back(this->tensors.at(size_t(graphOutIndexes->GetAs<uint32_t>(i))));
-  }
-  // node
+  return 0;
+}
+
+int SubGraph::ConvertKernels(const lite::SubGraphDef *subGraphDef, Context *context) {
   uint32_t kernelCount = subGraphDef->nodes()->size();
   for (uint32_t i = 0; i < kernelCount; i++) {
     auto opDef = subGraphDef->nodes()->GetAs<lite::OpDef>(i);
@@ -158,6 +195,41 @@ int SubGraph::Build(const lite::SubGraphDef *subGraphDef, Context *context) {
     }
     kernels.emplace_back(kernel);
   }
+  return 0;
+}
+
+int SubGraph::InitGraphInOutTensor(const lite::SubGraphDef *subGraphDef) {
+  for (size_t i = 0; i < subGraphDef->inputIndex()->size(); i++) {
+    auto index = size_t(subGraphDef->inputIndex()->GetAs<uint32_t>(i));
+    MS_ASSERT(packedTensors.size() > index);
+    graphInTensors.push_back(packedTensors.at(index));
+  }
+  for (size_t i = 0; i < subGraphDef->outputIndex()->size(); i++) {
+    auto index = size_t(subGraphDef->outputIndex()->GetAs<uint32_t>(i));
+    MS_ASSERT(packedTensors.size() > index);
+    graphOutTensors.push_back(packedTensors.at(index));
+  }
+  return 0;
+}
+
+int SubGraph::SortKernels() {
+  std::vector<tensor::Tensor *> sink_tensors;
+  for (auto *tensor : packedTensors) {
+    if (tensor->IsConst()) {
+      sink_tensors.push_back(tensor);
+    }
+  }
+  std::vector<tensor::Tensor *> queue;
+  do {
+    for (auto *kernel : kernels) {
+      bool isRunnable = true;
+      for (auto *inTensor : kernel->GetInputs()) {
+        if (!IsContain(sink_tensors, inTensor)) {
+          // todo
+        }
+      }
+    }
+  } while (!queue.empty());
   return 0;
 }
 }  // namespace mindspore::device::cpu::arm

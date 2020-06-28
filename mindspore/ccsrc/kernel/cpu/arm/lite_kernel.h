@@ -41,6 +41,7 @@ struct KernelDesc {
 
 struct OpParameter {
   char *name;
+  lite::OpT type;
 };
 
 class LiteKernelMod : public KernelMod {
@@ -51,24 +52,52 @@ class LiteKernelMod : public KernelMod {
     return false;
   };
   const std::vector<size_t> &GetInputSizeList() const override {
-    std::vector<size_t> ret;
-    return std::move(ret);
+    auto *ret = new std::vector<size_t>(0);
+    return *ret;
   }
+
   const std::vector<size_t> &GetOutputSizeList() const override {
-    std::vector<size_t> ret;
-    return std::move(ret);
+    auto *ret = new std::vector<size_t>(0);
+    return *ret;
   }
+
   const std::vector<size_t> &GetWorkspaceSizeList() const override {
-    std::vector<size_t> ret;
-    return std::move(ret);
+    auto *ret = new std::vector<size_t>(0);
+    return *ret;
   }
+
   virtual int Init(const std::vector<const tensor::Tensor *> &inputs,
                    const std::vector<const tensor::Tensor *> &outputs) {
     return -1;
+  }
+
+  virtual int InferShape() { return -1; }
+  virtual int ReSize() { return -1; }
+  virtual int Run() { return -1; }
+
+  std::vector<tensor::Tensor *> &get_outputs() {
+    return this->outputs_;
   };
-  virtual int InferShape() { return -1; };
-  virtual int ReSize() { return -1; };
-  virtual void Run(){};
+
+  std::string name() {
+    return this->opParameter->name;
+  }
+
+  lite::OpT type() {
+    return this->opParameter->type;
+  }
+
+  std::string type_str() {
+    return lite::EnumNameOpT(this->opParameter->type);
+  }
+
+  std::vector<tensor::Tensor *> GetInputs() {
+    return this->inputs_;
+  }
+
+  std::vector<tensor::Tensor *> GetOutputs() {
+    return this->outputs_;
+  }
 
  protected:
   const KernelDesc *desc;

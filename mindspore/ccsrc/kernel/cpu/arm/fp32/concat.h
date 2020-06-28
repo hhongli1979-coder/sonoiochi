@@ -38,7 +38,7 @@ class ConcatCPUKernel : public cpu::arm::LiteKernelMod {
   void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
   int InferShape() override;
   int ReSize() override;
-  void Run() override;
+  int Run() override;
 
  private:
   uint8_t data_shape_{0};

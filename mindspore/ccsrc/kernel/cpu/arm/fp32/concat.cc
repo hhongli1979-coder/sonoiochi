@@ -53,7 +53,7 @@ int ConcatCPUKernel::InferShape() { return 0; }
 
 int ConcatCPUKernel::ReSize() { return 0; }
 
-void ConcatCPUKernel::Run() {
+int ConcatCPUKernel::Run() {
   float **inputs_array = (float **)malloc(sizeof(float *) * input_num_);
   for (size_t i = 0; i < input_num_; i++) {
     inputs_array[i] = (float *)malloc(sizeof(float) * input_sizes_[i]);
@@ -65,6 +65,7 @@ void ConcatCPUKernel::Run() {
   for (int i = 0; i < input_num_; i++) {
     free(*(inputs_array + i));
   }
+  return 0;
 }
 
 kernel::cpu::arm::LiteKernelMod *CpuConcatFp32KernelCreator(const std::vector<const tensor::Tensor *> &inputs,

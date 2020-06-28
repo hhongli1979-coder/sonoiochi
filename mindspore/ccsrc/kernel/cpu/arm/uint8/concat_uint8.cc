@@ -58,7 +58,7 @@ int ConcatUint8CPUKernel::InferShape() { return 0; }
 
 int ConcatUint8CPUKernel::ReSize() { return 0; }
 
-void ConcatUint8CPUKernel::Run() {
+int ConcatUint8CPUKernel::Run() {
   uint8_t **inputs_array = (uint8_t **)malloc(sizeof(uint8_t *) * quant_concat_parm_->input_num_);
   for (size_t i = 0; i < quant_concat_parm_->input_num_; i++) {
     inputs_array[i] = (uint8_t *)malloc(sizeof(uint8_t) * quant_concat_parm_->input_sizes_[i]);
@@ -71,6 +71,7 @@ void ConcatUint8CPUKernel::Run() {
   for (int i = 0; i < quant_concat_parm_->input_num_; i++) {
     free(*(inputs_array + i));
   }
+  return 0;
 }
 
 kernel::cpu::arm::LiteKernelMod *CpuConcatUint8KernelCreator(const std::vector<const tensor::Tensor *> &inputs,

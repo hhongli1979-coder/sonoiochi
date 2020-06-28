@@ -29,9 +29,9 @@ class Tensor : public MetaTensor {
  public:
   Tensor() : MetaTensor() {}
 
-  Tensor(const TypeId data_type, const std::vector<int> &shape);
+  Tensor(const TypeId data_type, const std::vector<int> &shape, bool isConst = false);
 
-  Tensor(const TypePtr &type_ptr, const std::vector<int> &shape);
+  Tensor(const TypePtr &type_ptr, const std::vector<int> &shape, bool isConst = false);
 
   Tensor(const Tensor &tensor);
 
@@ -77,8 +77,17 @@ class Tensor : public MetaTensor {
     this->data_ = data;
   }
 
+  bool IsConst() {
+    return this->isConst;
+  }
+
+  void SetConst(bool isConst) {
+    this->isConst = isConst;
+  }
+
  protected:
-  void *data_;
+  void *data_ = nullptr;
+  bool isConst = false;
 };
 
 using TensorPtr = std::shared_ptr<Tensor>;

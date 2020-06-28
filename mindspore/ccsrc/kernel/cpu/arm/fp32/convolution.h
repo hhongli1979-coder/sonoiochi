@@ -37,7 +37,7 @@ class ConvolutionCPUKernel : public cpu::arm::LiteKernelMod {
            const std::vector<const tensor::Tensor *> &outputs) override;
   int InferShape() override;
   int ReSize() override;
-  void Run() override;
+  int Run() override;
 
  private:
   uint8_t data_shape_{0};

@@ -34,7 +34,7 @@ class ConcatUint8CPUKernel : public cpu::arm::LiteKernelMod {
 
   int InferShape() override;
   int ReSize() override;
-  void Run() override;
+  int Run() override;
 
  private:
   uint8_t data_shape_{0};
