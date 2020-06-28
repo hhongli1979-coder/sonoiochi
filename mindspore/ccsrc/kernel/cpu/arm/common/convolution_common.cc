@@ -47,10 +47,11 @@ void InitConvParam(const CNodePtr &kernel_node, ConvParameter *conv_param) {
   conv_param->pad_h_ = pad[1];
   conv_param->pad_w_ = pad[2];
 
-  conv_param->pad_mode_ = const_cast<char *>(AnfAlgo::GetNodeAttr<std::string>(kernel_node, "pad_mode").c_str());
+  auto anf_pad_mode = const_cast<char *>(AnfAlgo::GetNodeAttr<std::string>(kernel_node, "pad_mode").c_str());
   std::string pad_same = "pad_same";
   // todo
-  if (conv_param->pad_mode_ == pad_same) {
+  if (anf_pad_mode == pad_same) {
+    conv_param->pad_mode_ == lite::PadMode_SAME;
     conv_param->pad_h_ = ((conv_param->output_h_ - 1) * conv_param->stride_h_ +
                           (conv_param->kernel_h_ - 1) * conv_param->dilation_h_ + 1 - conv_param->input_h_) /
                          2;
