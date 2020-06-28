@@ -31,9 +31,52 @@ void ConvolutionCPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx
 }
 
 int ConvolutionCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs,
-                               const std::vector<tensor::Tensor *> &outputs) {}
+                               const std::vector<tensor::Tensor *> &outputs) {
+}
 
-int ConvolutionCPUKernel::InferShape() { return 0; }
+int ConvolutionCPUKernel::InferShape() {
+  // init conv param first before invoke this function
+  if (2 != this->inputs_.size() && 3 != this->inputs_.size()) {
+    MS_LOG(ERROR) << "Add should has two or three inputs";
+    return -1;
+  }
+  if (1 != this->outputs_.size()) {
+    MS_LOG(ERROR) << "Add should has one outputs";
+    return -1;
+  }
+  auto *input_tensor = inputs_.front();
+  auto *bias_tensor = inputs_.at(1);
+  auto *outTensor = outputs_.front();
+  MS_ASSERT(input_tensor != nullptr);
+  MS_ASSERT(outTensor != nullptr);
+
+  int input_w = conv_param_->input_w_;
+  int input_h = conv_param_->input_h_;
+  int kernel_w = conv_param_->kernel_w_;
+  int kernel_h = conv_param_->kernel_h_;
+  int stride_w = conv_param_->stride_w_;
+  int stride_h = conv_param_->stride_h_;
+  int dilate_w = conv_param_->dilation_w_;
+  int dilate_h = conv_param_->dilation_h_;
+  int output_w = 0, output_h = 0;
+  int pad_w = 0, pad_h = 0;
+
+  if (conv_param_->pad_mode_ == lite::PadMode_SAME) {
+    output_w = ceil(input_w / stride_w);
+    output_h= ceil(input_h / stride_h);
+  } else {
+    output_w = ceil((input_w + pad_w + pad_w - (kernel_w - 1) * dilate_w) / stride_w);
+    output_h = ceil((input_h + pad_h + pad_h - (kernel_h - 1) * dilate_h) / stride_h);
+  }
+
+  std::vector<int> out_shape(input_tensor->shape());
+  out_shape.at(1) = output_h;
+  out_shape.at(2) = output_w;
+  out_shape.at(3) = bias_tensor->ElementsNum();
+  outTensor->set_shape(out_shape);
+  outTensor->set_data_type(input_tensor->data_type());
+  return 0;
+}
 
 int ConvolutionCPUKernel::ReSize() { return 0; }
 
@@ -58,9 +101,8 @@ int ConvolutionCPUKernel::Run() {
 }
 
 kernel::LiteKernelMod *CpuConvFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                     const std::vector<tensor::Tensor *> &outputs,
-                                                     const lite::OpDef &opDef, const device::Context *ctx,
-                                                     const kernel::KernelDesc &desc) {
+                                                const std::vector<tensor::Tensor *> &outputs, const lite::OpDef &opDef,
+                                                const device::Context *ctx, const kernel::KernelDesc &desc) {
   MS_ASSERT(desc.type == lite::OpT_Conv2D);
   auto *parameter = new ConvParameter;
   parameter->name = opDef.name()->str().data();
