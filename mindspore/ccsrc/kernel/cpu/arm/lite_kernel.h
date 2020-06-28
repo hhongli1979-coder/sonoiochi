@@ -45,7 +45,8 @@ struct OpParameter {
 
 class LiteKernelMod : public KernelMod {
  public:
-  LiteKernelMod(OpParameter *opParameter) : opParameter(opParameter) {};
+  LiteKernelMod(OpParameter *opParameter) : opParameter(opParameter){};
+  virtual int Init(std::vector<const tensor::Tensor *> inputs, std::vector<const tensor::Tensor *> outputs) = 0;
   virtual bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                       const std::vector<AddressPtr> &outputs, void *stream_ptr) = 0;
   virtual int InferShape() = 0;
@@ -61,11 +62,10 @@ class LiteKernelMod : public KernelMod {
   std::vector<LiteKernelMod *> out_kernel_;
 };
 
-typedef LiteKernelMod *(*KernelCreator)(const std::vector<tensor::Tensor *> &inputs,
-                                     const std::vector<tensor::Tensor *> &outputs, const lite::OpDef &opDef,
-                                     const device::cpu::arm::Context *ctx, const KernelDesc &desc);
+typedef LiteKernelMod *(*KernelCreator)(const lite::OpDef &opDef, const device::cpu::arm::Context *ctx,
+                                        const KernelDesc &desc);
 
-//typedef LiteKernelMod *(*KernelCreator)(const std::vector<tensor::Tensor *> &inputs,
+// typedef LiteKernelMod *(*KernelCreator)(const std::vector<tensor::Tensor *> &inputs,
 //                                        const std::vector<tensor::Tensor *> &outputs, const CNodePtr &node,
 //                                        const device::cpu::arm::Context *ctx, const KernelDesc &desc);
 

@@ -31,9 +31,7 @@ class OpFactory {
   virtual ~OpFactory();
 
   static OpFactory *GetInstance();
-  kernel::cpu::arm::LiteKernelMod *GetOp(const std::vector<tensor::Tensor *> &inputs,
-                                      const std::vector<tensor::Tensor *> &outputs, const lite::OpDef &opDef,
-                                      const Context *ctx, const kernel::cpu::arm::KernelDesc &desc);
+  kernel::cpu::arm::LiteKernelMod *GetOp(const lite::OpDef &opDef, const Context *ctx);
 };
 }  // namespace mindspore::device::cpu::arm
 

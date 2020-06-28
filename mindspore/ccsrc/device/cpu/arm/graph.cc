@@ -16,6 +16,7 @@
 
 #include "device/cpu/arm/graph.h"
 #include "utils/log_adapter.h"
+#include "device/cpu/arm/op_factory.h"
 
 using mindspore::kernel::cpu::arm::LiteKernelMod;
 
@@ -25,10 +26,10 @@ Graph::Graph() = default;
 Graph::~Graph() = default;
 
 std::vector<LiteKernelMod *> Graph::get_kernels() const {
-//  return this->kernels;
+  //  return this->kernels;
 }
 
-Graph *Graph::CreateGraph(const char *buf, size_t size) {
+Graph *Graph::CreateGraph(const uint8_t *buf, size_t size, Context *context) {
   if (buf == nullptr) {
     MS_LOG(ERROR) << "The input buffer is nullptr.";
     return nullptr;
@@ -42,7 +43,7 @@ Graph *Graph::CreateGraph(const char *buf, size_t size) {
 
   auto graphDef = lite::GetGraphDef(buf);
   auto graph = std::make_unique<Graph>();
-  auto ret = graph->Build(graphDef);
+  auto ret = graph->Build(graphDef, context);
   if (0 != ret) {
     MS_LOG(ERROR) << "Build Graph failed.";
     return nullptr;
@@ -50,14 +51,14 @@ Graph *Graph::CreateGraph(const char *buf, size_t size) {
   return graph.release();
 }
 
-int Graph::Build(const lite::GraphDef *graphDef) {
+int Graph::Build(const lite::GraphDef *graphDef, Context *context) {
   if (graphDef == nullptr) {
     MS_LOG(ERROR) << "The input graphDef is nullptr.";
     return -1;
   }
 
   for (size_t i = 0; i < graphDef->subgraphs()->size(); i++) {
-    auto *subGraph = SubGraph::CreateSubGraph(graphDef->subgraphs()->GetAs<lite::SubGraphDef>(i));
+    auto *subGraph = SubGraph::CreateSubGraph(graphDef->subgraphs()->GetAs<lite::SubGraphDef>(i), context);
     if (nullptr == subGraph) {
       MS_LOG(ERROR) << "CreateSubGraph return nullptr";
       return -1;
@@ -71,13 +72,13 @@ SubGraph::SubGraph() = default;
 
 SubGraph::~SubGraph() = default;
 
-SubGraph *SubGraph::CreateSubGraph(const lite::SubGraphDef *subGraphDef) {
+SubGraph *SubGraph::CreateSubGraph(const lite::SubGraphDef *subGraphDef, Context *context) {
   if (subGraphDef == nullptr) {
     MS_LOG(ERROR) << "The input subGraphDef is nullptr.";
     return nullptr;
   }
   auto subGraph = std::make_unique<SubGraph>();
-  auto ret = subGraph->Build(subGraphDef);
+  auto ret = subGraph->Build(subGraphDef, context);
   if (0 != ret) {
     MS_LOG(ERROR) << "Build SubGraph failed.";
     return nullptr;
@@ -85,16 +86,14 @@ SubGraph *SubGraph::CreateSubGraph(const lite::SubGraphDef *subGraphDef) {
   return subGraph.release();
 }
 
-std::vector<LiteKernelMod *> SubGraph::get_kernels() const {
-  return this->kernels;
-}
+std::vector<LiteKernelMod *> SubGraph::get_kernels() const { return this->kernels; }
 
-int SubGraph::Build(const lite::SubGraphDef *subGraphDef) {
+int SubGraph::Build(const lite::SubGraphDef *subGraphDef, Context *context) {
   if (subGraphDef == nullptr) {
     MS_LOG(ERROR) << "The input subGraphDef is nullptr.";
     return -1;
   }
-  // tensors
+  // tensors // todo reorderd tensors
   uint32_t tensorCount = subGraphDef->allTensors()->size();
   for (uint32_t i = 0; i < tensorCount; i++) {
     auto *tensorDef = subGraphDef->allTensors()->GetAs<lite::TensorDef>(i);
@@ -112,19 +111,59 @@ int SubGraph::Build(const lite::SubGraphDef *subGraphDef) {
         }
       }
     }
-    auto dataType = tensorDef->dataType();
-    auto *tensor = new tensor::Tensor();
-
+    int dataType = tensorDef->dataType();
+    auto *tensor = new tensor::Tensor(TypeId(dataType), shape);
+    if (tensorDef->refCount() == lite::MSCONST_WEIGHT_REFCOUNT && tensorDef->data() != nullptr &&
+        tensorDef->data()->size() > 0) {
+      if (shape.empty()) {
+        shape.push_back(1);
+      }
+      MS_ASSERT(data != nullptr);
+      auto *srcData = tensorDef->data()->data();
+      MS_ASSERT(tensor->Size() == tensorDef->data()->size());
+      //      (void) memcpy(data, srcData, tensorDef->data()->size());
+      // no copy data, do copy when call LiteKernel::Init
+      tensor->SetData(const_cast<unsigned char *>(tensorDef->data()->data()));
+    }
+    this->tensors.emplace_back(tensor);
   }
   // graph in out
+  auto graphInIndexes = subGraphDef->inputIndex();
+  for (size_t i = 0; i < graphInIndexes->size(); i++) {
+    graphInTensors.emplace_back(this->tensors.at(size_t(graphInIndexes->GetAs<uint32_t>(i))));
+  }
+  auto graphOutIndexes = subGraphDef->outputIndex();
+  for (size_t i = 0; i < graphOutIndexes->size(); i++) {
+    graphOutTensors.emplace_back(this->tensors.at(size_t(graphOutIndexes->GetAs<uint32_t>(i))));
+  }
   // node
   uint32_t kernelCount = subGraphDef->nodes()->size();
   for (uint32_t i = 0; i < kernelCount; i++) {
     auto opDef = subGraphDef->nodes()->GetAs<lite::OpDef>(i);
-//    auto *liteKernelMod = new LiteKernelMod(nullptr);
-//    liteKernelMod->name = opDef->name()->str();
+    auto *kernel = OpFactory::GetInstance()->GetOp(*opDef, context);
+    if (nullptr == kernel) {
+      MS_LOG(ERROR) << "Create kernel return nullptr, name: " << opDef->name()->str()
+                    << ", type: " << lite::EnumNameOpT(opDef->attr_type());
+      return -1;
+    }
+    std::vector<const tensor::Tensor *> inputs;
+    std::vector<const tensor::Tensor *> outputs;
+    auto inIndexes = opDef->inputIndex();
+    for (size_t j = 0; j < inIndexes->size(); j++) {
+      inputs.emplace_back(this->tensors.at(size_t(inIndexes->GetAs<uint32_t>(j))));
+    }
+    auto outIndexes = opDef->outputIndex();
+    for (size_t j = 0; j < outIndexes->size(); j++) {
+      outputs.emplace_back(this->tensors.at(size_t(outIndexes->GetAs<uint32_t>(j))));
+    }
+    auto ret = kernel->Init(inputs, outputs);
+    if (0 != ret) {
+      MS_LOG(ERROR) << "Init kernel failed, name: " << opDef->name()->str()
+                    << ", type: " << lite::EnumNameOpT(opDef->attr_type());
+      return ret;
+    }
+    kernels.emplace_back(kernel);
   }
-
   return 0;
 }
 }  // namespace mindspore::device::cpu::arm

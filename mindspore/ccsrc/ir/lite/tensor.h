@@ -39,6 +39,8 @@ class Tensor : public MetaTensor {
 
   int CopyTensorData(const Tensor &srcTensor);
 
+  int CopyTensor(const Tensor &srcTensor, bool copyData = false);
+
   MS_DECLARE_PARENT(Tensor, MetaTensor)
 
   virtual Tensor &operator=(const Tensor &tensor);
@@ -49,7 +51,31 @@ class Tensor : public MetaTensor {
 
   size_t Size() const { return MetaTensor::ElementsNum() * GetTypeByte(TypeIdToType(this->data_type_)); }
 
-  void *Data() const { return data_; }
+  int MallocData() {
+    if (nullptr != this->data_) {
+      return 0;
+    }
+    this->data_ = malloc(this->Size());
+    if (nullptr == this->data_) {
+      MS_LOG(ERROR) << "Malloc tensor data failed";
+      return -1;
+    }
+    return 0;
+  }
+
+  void *Data() {
+    if (nullptr == this->data_) {
+      auto ret = this->MallocData();
+      if (0 != ret) {
+        return nullptr;
+      }
+    }
+    return data_;
+  }
+
+  void SetData(void *data) {
+    this->data_ = data;
+  }
 
  protected:
   void *data_;

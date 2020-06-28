@@ -98,21 +98,21 @@ set(MINNIE_SRC
 # ARM
 set(MINNIE_SRC
         ${MINNIE_SRC}
-        ${SRC_DIR}/kernel/cpu/cpu_kernel.cc
-        ${SRC_DIR}/kernel/cpu/arm/common/convolution_common.cc
-        ${SRC_DIR}/kernel/cpu/arm/common/pack.cc
-        ${SRC_DIR}/kernel/cpu/arm/fp32/convolution.cc
-        ${SRC_DIR}/kernel/cpu/arm/fp32/convolution_3x3.cc
-        ${SRC_DIR}/kernel/cpu/arm/fp32/convolution_winograd.cc
-        ${SRC_DIR}/kernel/cpu/arm/fp32/concat.cc
-        ${SRC_DIR}/kernel/cpu/arm/fp32/reshape.cc
-        ${SRC_DIR}/kernel/cpu/arm/optimized/winograd_utils.cc
-        ${SRC_DIR}/kernel/cpu/arm/optimized/winograd_transform.cc
-        ${SRC_DIR}/kernel/cpu/arm/optimized/optimized_op.cc
-        ${SRC_DIR}/kernel/cpu/arm/quantization/quantize.cc
-        ${SRC_DIR}/kernel/cpu/arm/uint8/convolution_uint8.cc
-        ${SRC_DIR}/kernel/cpu/arm/uint8/convolution_3x3_uint8.cc
-        ${SRC_DIR}/kernel/cpu/arm/uint8/concat_uint8.cc
+#        ${SRC_DIR}/kernel/cpu/cpu_kernel.cc
+#        ${SRC_DIR}/kernel/cpu/arm/common/convolution_common.cc
+#        ${SRC_DIR}/kernel/cpu/arm/common/pack.cc
+        ${SRC_DIR}/kernel/cpu/arm/fp32/add.cc
+#        ${SRC_DIR}/kernel/cpu/arm/fp32/convolution_3x3.cc
+#        ${SRC_DIR}/kernel/cpu/arm/fp32/convolution_winograd.cc
+#        ${SRC_DIR}/kernel/cpu/arm/fp32/concat.cc
+#        ${SRC_DIR}/kernel/cpu/arm/fp32/reshape.cc
+#        ${SRC_DIR}/kernel/cpu/arm/optimized/winograd_utils.cc
+#        ${SRC_DIR}/kernel/cpu/arm/optimized/winograd_transform.cc
+#        ${SRC_DIR}/kernel/cpu/arm/optimized/optimized_op.cc
+#        ${SRC_DIR}/kernel/cpu/arm/quantization/quantize.cc
+#        ${SRC_DIR}/kernel/cpu/arm/uint8/convolution_uint8.cc
+#        ${SRC_DIR}/kernel/cpu/arm/uint8/convolution_3x3_uint8.cc
+#        ${SRC_DIR}/kernel/cpu/arm/uint8/concat_uint8.cc
         )
 
 ## interface

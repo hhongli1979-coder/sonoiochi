@@ -27,9 +27,7 @@ Tensor::Tensor(const TypeId data_type, const std::vector<int> &shape) : MetaTens
 Tensor::Tensor(const TypePtr &type_ptr, const std::vector<int> &shape) : MetaTensor(type_ptr, shape) {}
 
 Tensor::Tensor(const Tensor &tensor) : MetaTensor(tensor) {
-  this->data_type_ = tensor.data_type_;
-  this->shape_ = tensor.shape_;
-  auto ret = CopyTensorData(tensor);
+  auto ret = CopyTensor(tensor, true);
   if (0 != ret) {
     MS_LOG(EXCEPTION) << "CopyTensorData error";
   }
@@ -53,6 +51,19 @@ int Tensor::CopyTensorData(const Tensor &srcTensor) {
   return 0;
 }
 
+int Tensor::CopyTensor(const Tensor &srcTensor, bool copyData) {
+  this->data_type_ = srcTensor.data_type_;
+  this->shape_ = srcTensor.shape_;
+  if (copyData) {
+
+    auto ret = CopyTensorData(srcTensor);
+    if (0 != ret) {
+      MS_LOG(EXCEPTION) << "CopyTensorData error";
+    }
+  }
+  return 0;
+}
+
 Tensor::~Tensor() {
   if (nullptr != this->data_) {
     free(this->data_);
@@ -63,9 +74,7 @@ Tensor &Tensor::operator=(const Tensor &tensor) {
   if (&tensor == this) {
     return *this;
   }
-  this->shape_ = tensor.shape_;
-  this->data_type_ = tensor.data_type_;
-  auto ret = CopyTensorData(tensor);
+  auto ret = CopyTensor(tensor, true);
   if (0 != ret) {
     MS_LOG(EXCEPTION) << "CopyTensorData error";
   }
