@@ -17,7 +17,7 @@
 #include "kernel/cpu/arm/fp32/add.h"
 
 namespace mindspore::kernel {
-//void AddCPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx) {
+// void AddCPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx) {
 //  axis_ = AnfAlgo::GetNodeAttr<int>(kernel_node, "axis");
 //  input_num_ = AnfAlgo::GetInputTensorNum(kernel_node);
 //  input_sizes_ = (int *)malloc(sizeof(int) * input_num_);
@@ -42,7 +42,7 @@ namespace mindspore::kernel {
 //  }
 //}
 //
-//bool AddCPUKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+// bool AddCPUKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
 //                             const std::vector<AddressPtr> &outputs, void *stream_ptr) {
 //  float **inputs_array = (float **)malloc(sizeof(float *) * input_num_);
 //  for (size_t i = 0; i < input_num_; i++) {
@@ -59,26 +59,31 @@ namespace mindspore::kernel {
 //  return true;
 //}
 
-int AddCPUKernel::Init(std::vector<const tensor::Tensor *> inputs, std::vector<const tensor::Tensor *> outputs) {
+int AddCPUKernel::Init(const std::vector<const tensor::Tensor *> &inputs,
+                       const std::vector<const tensor::Tensor *> &outputs) {
   for (const auto *srcTensor : inputs) {
     auto *tensor = new tensor::Tensor();
     tensor->CopyTensor(*srcTensor, true);
-
   }
   return 0;
 }
 
-int AddCPUKernel::InferShape() {
-  return 0;
+int AddCPUKernel::InferShape() { return 0; }
+
+int AddCPUKernel::ReSize() { return 0; }
+
+void AddCPUKernel::Run() {}
+
+static kernel::cpu::arm::LiteKernelMod *CpuAddKernelCreator(const std::vector<const tensor::Tensor *> &inputs,
+                                                            const std::vector<const tensor::Tensor *> &outputs,
+                                                            const lite::OpDef &opDef,
+                                                            const device::cpu::arm::Context *ctx,
+                                                            const kernel::cpu::arm::KernelDesc &desc) {
+  MS_ASSERT(desc.type == lite::OpT_Add);
+  auto *paramter = new AddParamter;
+  paramter->name = opDef.name()->str().data();
+  auto *kernel = new AddCPUKernel(paramter);
+  auto ret = kernel->Init(inputs, outputs);
 }
-
-int AddCPUKernel::ReSize() {
-  return 0;
-}
-
-void AddCPUKernel::Run() {
-
-}
-
 
 }  // namespace mindspore::kernel

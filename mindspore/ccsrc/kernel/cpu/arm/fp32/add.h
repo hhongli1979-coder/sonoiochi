@@ -23,9 +23,12 @@
 #include "session/anf_runtime_algorithm.h"
 
 namespace mindspore::kernel {
+
+struct AddParamter : public kernel::cpu::arm::OpParameter {};
+
 class AddCPUKernel : public cpu::arm::LiteKernelMod {
  public:
-  AddCPUKernel() : cpu::arm::LiteKernelMod(nullptr) {};
+  explicit AddCPUKernel(AddParamter *paramter) : cpu::arm::LiteKernelMod(paramter){};
   ~AddCPUKernel() override {
     delete output_shape_;
     free(input_sizes_);
@@ -33,10 +36,13 @@ class AddCPUKernel : public cpu::arm::LiteKernelMod {
       free(*(input_shapes_ + i));
     }
   };
-  void InitKernel(const CNodePtr &kernel_node, MsContext ctx) {};
+  void InitKernel(const CNodePtr &kernel_node, MsContext ctx){};
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs, void *stream_ptr) override { return false; };
-  int Init(std::vector<const tensor::Tensor *> inputs, std::vector<const tensor::Tensor *> outputs) override;
+              const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
+    return false;
+  };
+  int Init(const std::vector<const tensor::Tensor *> &inputs,
+           const std::vector<const tensor::Tensor *> &outputs) override;
   int InferShape();
   int ReSize();
   void Run();

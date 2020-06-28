@@ -45,13 +45,26 @@ struct OpParameter {
 
 class LiteKernelMod : public KernelMod {
  public:
-  LiteKernelMod(OpParameter *opParameter) : opParameter(opParameter){};
-  virtual int Init(std::vector<const tensor::Tensor *> inputs, std::vector<const tensor::Tensor *> outputs) = 0;
+  explicit LiteKernelMod(OpParameter *opParameter) : opParameter(opParameter){};
   virtual bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                      const std::vector<AddressPtr> &outputs, void *stream_ptr) = 0;
-  virtual int InferShape() = 0;
-  virtual int ReSize() = 0;
-  virtual void Run() = 0;
+                      const std::vector<AddressPtr> &outputs, void *stream_ptr) { return false; };
+  virtual const std::vector<size_t> &GetInputSizeList() const override {
+    std::vector<size_t> ret;
+    return std::move(ret);
+  }
+  virtual const std::vector<size_t> &GetOutputSizeList() const override {
+    std::vector<size_t> ret;
+    return std::move(ret);
+  }
+  virtual const std::vector<size_t> &GetWorkspaceSizeList() const override {
+    std::vector<size_t> ret;
+    return std::move(ret);
+  }
+  virtual int Init(const std::vector<const tensor::Tensor *> &inputs,
+                   const std::vector<const tensor::Tensor *> &outputs) { return -1; };
+  virtual int InferShape() { return -1; };
+  virtual int ReSize() { return -1; };
+  virtual void Run() {};
 
  private:
   const KernelDesc *desc;
@@ -62,8 +75,9 @@ class LiteKernelMod : public KernelMod {
   std::vector<LiteKernelMod *> out_kernel_;
 };
 
-typedef LiteKernelMod *(*KernelCreator)(const lite::OpDef &opDef, const device::cpu::arm::Context *ctx,
-                                        const KernelDesc &desc);
+typedef LiteKernelMod *(*KernelCreator)(const std::vector<const tensor::Tensor *> inputs,
+                                        const std::vector<const tensor::Tensor *> outputs, const lite::OpDef &opDef,
+                                        const device::cpu::arm::Context *ctx, const KernelDesc &desc);
 
 // typedef LiteKernelMod *(*KernelCreator)(const std::vector<tensor::Tensor *> &inputs,
 //                                        const std::vector<tensor::Tensor *> &outputs, const CNodePtr &node,

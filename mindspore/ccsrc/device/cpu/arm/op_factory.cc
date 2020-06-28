@@ -18,8 +18,8 @@
 #include "utils/log_adapter.h"
 
 using mindspore::kernel::cpu::arm::KernelDesc;
-using mindspore::kernel::cpu::arm::OP_ARCH;
 using mindspore::kernel::cpu::arm::LiteKernelMod;
+using mindspore::kernel::cpu::arm::OP_ARCH;
 
 namespace mindspore::device::cpu::arm {
 OpFactory::OpFactory() = default;
@@ -31,7 +31,9 @@ OpFactory *OpFactory::GetInstance() {
   return &instance;
 }
 
-LiteKernelMod *OpFactory::GetOp(const lite::OpDef &opDef, const Context *ctx) {
+LiteKernelMod *OpFactory::GetOp(const std::vector<const tensor::Tensor *> &inputs,
+                                const std::vector<const tensor::Tensor *> &outputs, const lite::OpDef &opDef,
+                                const Context *ctx) {
   KernelDesc desc;
   switch (ctx->deviceCtx.type) {
     case DeviceType::DT_CPU:
@@ -50,7 +52,7 @@ LiteKernelMod *OpFactory::GetOp(const lite::OpDef &opDef, const Context *ctx) {
   desc.type = opDef.attr_type();
   auto creator = OpRegistry::GetInstance()->GetOpCreator(desc);
   if (creator != nullptr) {
-    auto op = creator(opDef, ctx, desc);
+    auto op = creator(inputs, outputs, opDef, ctx, desc);
     if (op != nullptr) {
       return op;
     } else {
