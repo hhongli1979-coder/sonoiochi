@@ -19,7 +19,7 @@
 #include "ir/primitive.h"
 
 namespace mindspore::lite {
-int mindspore::lite::AnfPoolParser::Parse(mindspore::CNodePtr cnodePtr, NodeDefT *node, std::vector<NodeDefT *> *outputs) {
+int mindspore::lite::AnfPoolParser::Parse(mindspore::CNodePtr cnodePtr, OpDefT *node, std::vector<TensorDefT *> *outputs) {
   auto p = GetCNodePrimitive(cnodePtr);
   auto attr = std::make_unique<PoolingT>();
   if (p->instance_name() == "MaxPool") {
@@ -30,11 +30,11 @@ int mindspore::lite::AnfPoolParser::Parse(mindspore::CNodePtr cnodePtr, NodeDefT
 
   auto format = GetValue<std::string>(p->GetAttr("data_format"));
   if (format == "NCHW") {
-    attr->format = 0;
+    attr->format = Format_NCHW;
   } else if (format == "NHWC") {
-    attr->format = 1;
+    attr->format = Format_NHWC;
   } else {
-    attr->format = 2;
+    attr->format = Format_NUM_OF_FORMAT;
   }
 
   auto pad_mode = GetValue<std::string>(p->GetAttr("padding"));
@@ -56,7 +56,6 @@ int mindspore::lite::AnfPoolParser::Parse(mindspore::CNodePtr cnodePtr, NodeDefT
 
   node->attr.type = OpT_Pooling;
   node->attr.value = attr.release();
-  node->nodeType = NodeType_CNODE;
   return 0;
 }
 AnfNodeParserRegistrar anfMaxPoolParser("MaxPool", new AnfPoolParser());

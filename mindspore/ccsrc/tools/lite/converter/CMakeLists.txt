@@ -24,6 +24,8 @@ file(GLOB_RECURSE CONVERTER_COMMON_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../common/file_utils.cc"
         "../common/storage.cc"
         "../common/graph_util.cc"
+#        "../../../utils/load_onnx/anf_converter.cc"
+#        "../../../utils/load_onnx/anf_model_parser.cc"
         )
 
 add_library(_converter_common_obj OBJECT ${CONVERTER_COMMON_SRC})
@@ -35,19 +37,29 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
 
 add_library(_converter_obj OBJECT ${CONVERTER_SRC})
 
+file(GLOB_RECURSE CONVERTER_UTILS_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
+    "../../../utils/load_onnx/anf_converter.cc"
+    "../../../utils/load_onnx/anf_model_parser.cc"
+)
+
+#add_library(_converter_utils_obj OBJECT ${CONVERTER_UTILS_SRC})
+
+
 add_subdirectory(parser/caffe)
+add_subdirectory(parser/anf)
 add_subdirectory(common)
+
 #list(APPEND SUB_OBJECTS_SRC $<TARGET_OBJECTS:_converter_obj>)
 #list(APPEND SUB_OBJECTS_SRC $<TARGET_OBJECTS:_converter_common_obj>)
 #list(APPEND SUB_OBJECTS_SRC $<TARGET_OBJECTS:caffe_parser_mid>)
-add_executable(converter_lite main.cc)
+add_executable(converter_lite main.cc ${CONVERTER_UTILS_SRC})
 #target_link_libraries(converter_lite _converter_obj _converter_common_obj caffe_parser_mid)
 #add_executable(converter _converter_obj _converter_common_obj caffe_parser_mid)
-add_dependencies(converter_lite  convert_onnx_proto _converter_obj _converter_common_obj caffe_parser_mid converter_common_mid)
+add_dependencies(converter_lite  convert_onnx_proto _converter_obj _converter_common_obj caffe_parser_mid anf_parser_mid converter_common_mid)
 #add_dependencies(converter_lite minnie_fbs convert_onnx_proto _converter_obj _converter_common_obj caffe_parser_mid)
 
 # # add link library
-target_link_libraries(converter_lite PRIVATE _converter_obj _converter_common_obj caffe_parser_mid ${PYTHON_LIB} ${SECUREC_LIBRARY} mindspore mindspore_gvar ${PYTHON_LIBRARIES} mindspore::protobuf converter_common_mid mindspore::glog)
+target_link_libraries(converter_lite PRIVATE _converter_obj _converter_common_obj caffe_parser_mid anf_parser_mid ${PYTHON_LIB} ${SECUREC_LIBRARY} mindspore mindspore_gvar ${PYTHON_LIBRARIES} mindspore::protobuf converter_common_mid mindspore::glog)
 
 # if (USE_GLOG)
 #     target_link_libraries(converter PRIVATE mindspore::glog)

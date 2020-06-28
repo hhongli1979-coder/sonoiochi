@@ -19,13 +19,13 @@
 #include <mindspore/ccsrc/pipeline/static_analysis/abstract_value.h>
 #include "anf_to_fb.h"
 #include "anf_node_parser_registry.h"
-#include "ir/lite/param_value_minnie.h"
 #include "ir/param_value_py.h"
 #include "ir/primitive.h"
 
 namespace mindspore::lite {
 int AnfToFb::Convert(mindspore::FuncGraph &funcGraph, GraphDefT *graph) {
   auto cnodes = funcGraph.GetOrderedCnodes();
+  auto subGraph = std::make_unique<SubGraphDefT>();
   for (const auto &cnode : cnodes) {
     auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
     std::string opType = primitive->name();
@@ -33,21 +33,22 @@ int AnfToFb::Convert(mindspore::FuncGraph &funcGraph, GraphDefT *graph) {
     if (nodeParser == nullptr) {
       return 1;
     }
-    auto node = std::make_unique<NodeDefT>();
+    auto node = std::make_unique<OpDefT>();
     node->name = cnode->fullname_with_scope();
     node->fmkType = FmkType_MS;
-    std::vector<NodeDefT *> outputs;
+    std::vector<TensorDefT *> outputs;
     nodeParser->Parse(cnode, node.get(), &outputs);
-    SetOpInputNode(cnode, graph, node.get());
-    SetOpOutputNode(outputs, graph, node.get());
-    graph->nodes.emplace_back(std::move(node));
+    SetOpInputNode(cnode, subGraph.get(), node.get());
+    SetOpOutputNode(outputs, subGraph.get(), node.get());
+    subGraph->nodes.emplace_back(std::move(node));
   }
-  graph->inputIndex = {0};
-  graph->outputIndex = {2};
+  subGraph->inputIndex = {0};
+  subGraph->outputIndex = {2};
+  graph->subgraphs.emplace_back(subGraph.release());
   return 0;
 }
 
-void AnfToFb::SetOpInputNode(CNodePtr cnode, GraphDefT *graph, NodeDefT *fbNode) {
+void AnfToFb::SetOpInputNode(CNodePtr cnode, SubGraphDefT *graph, OpDefT *fbNode) {
   if (cnode->inputs().size() <= 1) {
     return;
   }
@@ -68,10 +69,6 @@ void AnfToFb::SetOpInputNode(CNodePtr cnode, GraphDefT *graph, NodeDefT *fbNode)
         fbNode->inputIndex.emplace_back(nodeIdMap[paramNode->name()]);
         continue;
       }
-      auto paramFbNode = std::make_unique<NodeDefT>();
-      paramFbNode->name = paramNode->fullname_with_scope();
-      paramFbNode->fmkType = FmkType_MS;
-      paramFbNode->nodeType = NodeType_ANODE;
       auto paramTensor = std::make_unique<TensorDefT>();
       auto abstract = std::dynamic_pointer_cast<abstract::AbstractTensor>(paramNode->abstract());
       if (abstract != nullptr) {
@@ -83,36 +80,30 @@ void AnfToFb::SetOpInputNode(CNodePtr cnode, GraphDefT *graph, NodeDefT *fbNode)
         paramTensor->data.resize(paramArray.size());
         memcpy(paramTensor->data.data(), paramArray.data(), paramArray.size());
       }
-      paramFbNode->value.emplace_back(std::move(paramTensor));
-      nodeIdMap[paramFbNode->name] = graph->nodes.size();
-      fbNode->inputIndex.emplace_back(graph->nodes.size());
-      graph->nodes.emplace_back(std::move(paramFbNode));
+      nodeIdMap[paramNode->fullname_with_scope()] = graph->allTensors.size();
+      fbNode->inputIndex.emplace_back(graph->allTensors.size());
+      graph->allTensors.emplace_back(std::move(paramTensor));
     }
   }
 }
 
-void AnfToFb::SetOpOutputNode(std::vector<NodeDefT *> outputNodes, GraphDefT *graph, NodeDefT *cnode) {
+void AnfToFb::SetOpOutputNode(std::vector<TensorDefT *> outputTensors, SubGraphDefT *graph, OpDefT *cnode) {
   std::string cnodeName = cnode->name;
-  if (!outputNodes.empty()) {
+  if (!outputTensors.empty()) {
     int i = 0;
-    for (auto outputNode : outputNodes) {
+    for (auto outputTensor : outputTensors) {
       std::string name = cnodeName + "_o:" + std::to_string(i);
-      nodeIdMap[name] = graph->nodes.size();
-      cnode->outputIndex.emplace_back(graph->nodes.size());
-      graph->nodes.emplace_back(outputNode);
+      nodeIdMap[name] = graph->allTensors.size();
+      cnode->outputIndex.emplace_back(graph->allTensors.size());
+      graph->allTensors.emplace_back(outputTensor);
       i++;
     }
     return;
   }
   auto msTensor = new TensorDefT();
-  auto outputNode = new NodeDefT();
-  outputNode->name = cnodeName + "_o";
-  outputNode->value.emplace_back(msTensor);
-  outputNode->fmkType = FmkType_MS;
-  outputNode->nodeType = NodeType_ANODE;
-  cnode->outputIndex.emplace_back(graph->nodes.size());
-  nodeIdMap[cnodeName] = graph->nodes.size();
-  graph->nodes.emplace_back(outputNode);
+  cnode->outputIndex.emplace_back(graph->allTensors.size());
+  nodeIdMap[cnodeName] = graph->allTensors.size();
+  graph->allTensors.emplace_back(msTensor);
 }
 
 int RunAnfToFb(FuncGraph &funcGraph, GraphDefT *graph) {

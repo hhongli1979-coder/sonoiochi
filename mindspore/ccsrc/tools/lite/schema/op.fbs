@@ -121,6 +121,9 @@ table Maximum {
 table Minimum {
 }
 
+table Flatten {
+}
+
 table Concat {
     axis: int;
     n: int;

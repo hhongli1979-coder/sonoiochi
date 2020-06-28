@@ -21,7 +21,7 @@ class AnfMatmulParser : public AnfNodeParser{
  public:
   AnfMatmulParser() = default;
   ~AnfMatmulParser() override = default;
-  int Parse(CNodePtr cnodePtr, NodeDefT *node, std::vector<NodeDefT *> *outputs) override;
+  int Parse(CNodePtr cnodePtr, OpDefT *node, std::vector<TensorDefT *> *outputs) override;
 };
 }
 

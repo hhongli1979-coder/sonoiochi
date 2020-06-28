@@ -22,7 +22,7 @@
 
 #include "utils/log_adapter.h"
 #include "utils/load_onnx/anf_converter.h"
-//#include "tools/lite/converter/parser/anf/anf_to_fb.h"
+#include "tools/lite/converter/parser/anf/anf_to_fb.h"
 #include "tools/lite/common/storage.h"
 #include "parser/caffe/caffe_converter.h"
 //#include "parser/onnx/onnx_converter.h"
@@ -88,16 +88,16 @@ int RunConverter(int argc, const char **argv) {
 //      TfliteConverter tfLiteConverter;
 //      fb_graph = tfLiteConverter.Convert(flags);
 //    } break;
-//    case FmkType_MS: {
-//      size_t size = 0;
-//      char *graphBuf = ReadFile(flags->modelFile.c_str(), &size);
-//      if (graphBuf == nullptr) {
-//        MS_LOG(ERROR) << "Load graph failed while running %s", modelName.c_str();
-//        return 1;
-//      }
-//      auto anf_graph = lite::AnfConverter::RunAnfConverter(graphBuf, size);
-//      status = RunAnfToFb(*anf_graph, fb_graph);
-//    }
+    case FmkType_MS: {
+      size_t size = 0;
+      char *graphBuf = ReadFile(flags->modelFile.c_str(), &size);
+      if (graphBuf == nullptr) {
+        MS_LOG(ERROR) << "Load graph failed while running %s", modelName.c_str();
+        return 1;
+      }
+      auto anf_graph = lite::AnfConverter::RunAnfConverter(graphBuf, size);
+      status = lite::RunAnfToFb(*anf_graph, fb_graph);
+    }
     default: {
       MS_LOG(ERROR) << "Unsupported fmkType: " << flags->fmk;
       return 1;

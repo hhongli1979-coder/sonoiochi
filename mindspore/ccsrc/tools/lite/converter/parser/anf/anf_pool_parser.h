@@ -21,7 +21,7 @@ class AnfPoolParser : public AnfNodeParser{
  public:
   AnfPoolParser() = default;
   ~AnfPoolParser() override = default;
-  int Parse(CNodePtr cnodePtr, NodeDefT *node, std::vector<NodeDefT *> *outputs) override;
+  int Parse(CNodePtr cnodePtr, OpDefT *node, std::vector<TensorDefT *> *outputs) override;
 };
 }
 

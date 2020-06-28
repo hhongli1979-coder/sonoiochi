@@ -111,7 +111,7 @@ endif()
 
 ## make sub objects
 set(SUB_COMP 
-    transform pre_activate parallel pipeline device kernel common debug gvar ir onnx operator optimizer predict
+    transform pre_activate parallel pipeline device kernel common debug gvar ir onnx operator optimizer
     pybind_api pynative session utils vm
 )
 

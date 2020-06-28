@@ -23,17 +23,17 @@
 #include "ir/primitive.h"
 
 namespace mindspore::lite {
-int mindspore::lite::AnfConvParser::Parse(mindspore::CNodePtr cnodePtr, NodeDefT *node, std::vector<NodeDefT *> *outputs) {
+int mindspore::lite::AnfConvParser::Parse(mindspore::CNodePtr cnodePtr, OpDefT *node, std::vector<TensorDefT *> *outputs) {
   auto p = GetCNodePrimitive(cnodePtr);
   auto attr = std::make_unique<Conv2DT>();
   attr->group = GetValue<int>(p->GetAttr("group"));
   auto format = GetValue<std::string>(p->GetAttr("data_format"));
   if (format == "NCHW") {
-    attr->format = 0;
+    attr->format = Format_NCHW;
   } else if (format == "NHWC") {
-    attr->format = 1;
+    attr->format = Format_NHWC;
   } else {
-    attr->format = 2;
+    attr->format = Format_NUM_OF_FORMAT;
   }
   auto pad_list = GetValue<std::vector<int>>(p->GetAttr("pad_list"));
   attr->padUp = pad_list[0];
@@ -65,7 +65,6 @@ int mindspore::lite::AnfConvParser::Parse(mindspore::CNodePtr cnodePtr, NodeDefT
   }
   node->attr.type = OpT_Conv2D;
   node->attr.value = attr.release();
-  node->nodeType = NodeType_CNODE;
   return 0;
 }
 

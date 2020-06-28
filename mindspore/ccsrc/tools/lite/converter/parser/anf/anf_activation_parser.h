@@ -21,7 +21,7 @@ class AnfActivitionParser : public AnfNodeParser{
  public:
   AnfActivitionParser() = default;
   ~AnfActivitionParser() override = default;
-  int Parse(CNodePtr cnodePtr, NodeDefT *node, std::vector<NodeDefT *> *outputs) override;
+  int Parse(CNodePtr cnodePtr, OpDefT *node, std::vector<TensorDefT *> *outputs) override;
 };
 }
 
