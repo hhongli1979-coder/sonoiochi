@@ -20,7 +20,7 @@
 #include "optimizer.h"
 //#include "quantizer/quantizer.h"
 #include "tools/lite/schema/inner/ms_generated.h"
-#include "tools/lite/lite_common/storage.h"
+#include "tools/lite/common/storage.h"
 #include "converter_flags.h"
 
 namespace mindspore {

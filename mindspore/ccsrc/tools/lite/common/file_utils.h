@@ -14,13 +14,29 @@
  * limitations under the License.
  */
 
-#include "tools/lite/lite_common/module_registry.h"
+#ifndef PREDICT_COMMON_FILE_UTILS_H_
+#define PREDICT_COMMON_FILE_UTILS_H_
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+#include <string>
+#include <iostream>
+#include <memory>
+#include <fstream>
+#include "tools/lite/common/utils.h"
+#include "utils/log_adapter.h"
+
 
 namespace mindspore {
 namespace lite {
-ModuleRegistry *GetRegistryInstance() {
-  static ModuleRegistry registry;
-  return &registry;
-}
+char *ReadFile(const char *file, size_t *size);
+
+std::string RealPath(const char *path);
+
+std::string GetAndroidPackageName();
+std::string GetAndroidPackagePath();
 }  // namespace predict
 }  // namespace mindspore
+
+#endif  // PREDICT_COMMON_FILE_UTILS_H_

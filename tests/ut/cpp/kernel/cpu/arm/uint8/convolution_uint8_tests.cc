@@ -17,8 +17,8 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "tools/lite/lite_common/utils.h"
-#include "tools/lite/lite_common/file_utils.h"
+#include "tools/lite/common/utils.h"
+#include "tools/lite/common/file_utils.h"
 #include "kernel/cpu/arm/uint8/convolution_uint8.h"
 #include "kernel/cpu/arm/optimized/optimized_op.h"
 #include "kernel/cpu/arm/quantization/quantize.h"

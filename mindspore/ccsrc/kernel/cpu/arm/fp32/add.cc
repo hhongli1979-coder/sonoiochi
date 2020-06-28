@@ -15,55 +15,27 @@
  */
 
 #include "kernel/cpu/arm/fp32/add.h"
+#include "tools/lite/schema/ms_generated.h"
+#include "device/cpu/arm/op_registry.h"
+
+using mindspore::device::cpu::arm::OpRegistrar;
+using mindspore::kernel::cpu::arm::OP_ARCH::kCPU;
+// using mindspore::device::cpu::arm::REG_OP;
+using mindspore::lite::OpT_Add;
 
 namespace mindspore::kernel {
-// void AddCPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx) {
-//  axis_ = AnfAlgo::GetNodeAttr<int>(kernel_node, "axis");
-//  input_num_ = AnfAlgo::GetInputTensorNum(kernel_node);
-//  input_sizes_ = (int *)malloc(sizeof(int) * input_num_);
-//  ::memset(input_sizes_, 1, sizeof(int) * input_num_);
-//  input_shapes_ = (int **)malloc(sizeof(int *) * input_num_);
-//
-//  for (size_t i = 0; i < input_num_; i++) {
-//    auto input_shape = AnfAlgo::GetInputDeviceShape(kernel_node, i);
-//    size_t input_shape_dim = input_shape.size();
-//    input_shapes_[i] = (int *)malloc(sizeof(int) * input_shape_dim);
-//    for (size_t j = 0; j < input_shape_dim; j++) {
-//      input_shapes_[i][j] = input_shape[j];
-//      input_sizes_[i] *= input_shape[j];
-//    }
-//  }
-//
-//  std::vector<size_t> dst_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
-//  auto shape_dim = dst_shape.size();
-//  output_shape_ = new int[shape_dim];
-//  for (size_t i = 0; i < shape_dim; i++) {
-//    output_shape_[i] = dst_shape[i];
-//  }
-//}
-//
-// bool AddCPUKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-//                             const std::vector<AddressPtr> &outputs, void *stream_ptr) {
-//  float **inputs_array = (float **)malloc(sizeof(float *) * input_num_);
-//  for (size_t i = 0; i < input_num_; i++) {
-//    inputs_array[i] = (float *)malloc(sizeof(float) * input_sizes_[i]);
-//    ::memcpy(inputs_array[i], inputs[i]->addr, sizeof(float) * input_sizes_[i]);
-//  }
-//  auto output_addr = reinterpret_cast<float *>(outputs[0]->addr);
-//
-//  Concat(inputs_array, output_addr, input_num_, input_shapes_, axis_, output_shape_);
-//  for (int i = 0; i < input_num_; i++) {
-//    free(*(inputs_array + i));
-//  }
-//
-//  return true;
-//}
-
 int AddCPUKernel::Init(const std::vector<const tensor::Tensor *> &inputs,
                        const std::vector<const tensor::Tensor *> &outputs) {
   for (const auto *srcTensor : inputs) {
     auto *tensor = new tensor::Tensor();
-    tensor->CopyTensor(*srcTensor, true);
+    tensor->CopyTensor(*srcTensor, false);
+    // todo copy data
+    this->inputs_.emplace_back(tensor);
+  }
+  for (const auto *srcTensor : outputs) {
+    auto *tensor = new tensor::Tensor();
+    tensor->CopyTensor(*srcTensor, false);
+    this->outputs_.emplace_back(tensor);
   }
   return 0;
 }
@@ -74,16 +46,21 @@ int AddCPUKernel::ReSize() { return 0; }
 
 void AddCPUKernel::Run() {}
 
-static kernel::cpu::arm::LiteKernelMod *CpuAddKernelCreator(const std::vector<const tensor::Tensor *> &inputs,
-                                                            const std::vector<const tensor::Tensor *> &outputs,
-                                                            const lite::OpDef &opDef,
-                                                            const device::cpu::arm::Context *ctx,
-                                                            const kernel::cpu::arm::KernelDesc &desc) {
+kernel::cpu::arm::LiteKernelMod *CpuAddKernelCreator(const std::vector<const tensor::Tensor *> &inputs,
+                                                     const std::vector<const tensor::Tensor *> &outputs,
+                                                     const lite::OpDef &opDef, const device::cpu::arm::Context *ctx,
+                                                     const kernel::cpu::arm::KernelDesc &desc) {
   MS_ASSERT(desc.type == lite::OpT_Add);
   auto *paramter = new AddParamter;
   paramter->name = opDef.name()->str().data();
   auto *kernel = new AddCPUKernel(paramter);
   auto ret = kernel->Init(inputs, outputs);
+  if (0 != ret) {
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
+                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
+  }
+  return kernel;
 }
 
+REG_OP(kCPU, OpT_Add, CpuAddKernelCreator)
 }  // namespace mindspore::kernel

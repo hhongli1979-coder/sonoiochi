@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "tools/lite/lite_common/image_utils.h"
+#include "tools/lite/common/image_utils.h"
 
 namespace mindspore {
 namespace lite {

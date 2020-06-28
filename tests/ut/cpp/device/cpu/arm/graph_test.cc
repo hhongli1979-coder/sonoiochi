@@ -82,5 +82,6 @@ TEST_F(TestGraph, BuildGraph) {
   context.allocator = nullptr;
   context.deviceCtx.type = mindspore::device::cpu::arm::DeviceType::DT_CPU;
   auto *graph = device::cpu::arm::Graph::CreateGraph(content, size, &context);
+  ASSERT_NE(nullptr, graph);
 }
 }  // namespace mindspore

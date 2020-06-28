@@ -22,7 +22,7 @@
 #include <unordered_map>
 #include <memory>
 #include "proto/caffe.pb.h"
-#include "tools/lite/lite_common/errorcode.h"
+#include "tools/lite/common/errorcode.h"
 
 namespace mindspore {
 namespace lite {

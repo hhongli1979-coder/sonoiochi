@@ -18,9 +18,9 @@
 #define MINDSPORE_PREDICT_NODE_UTIL_H
 
 #include "tools/lite/schema/inner/ms_generated.h"
-#include "tools/lite/lite_common/common.h"
+#include "tools/lite/common/common.h"
 #include "utils/log_adapter.h"
-#include "tools/lite/lite_common/errorcode.h"
+#include "tools/lite/common/errorcode.h"
 #include <securec/include/securec.h>
 
 namespace mindspore {

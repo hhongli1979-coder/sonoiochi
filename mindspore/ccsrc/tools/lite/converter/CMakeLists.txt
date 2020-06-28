@@ -20,13 +20,13 @@ add_library(convert_onnx_proto STATIC ${CONVERTER_PROTOSRCS})
 
 
 file(GLOB_RECURSE CONVERTER_COMMON_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-        "../lite_common/flag_parser.cc"
-        "../lite_common/file_utils.cc"
-        "../lite_common/storage.cc"
-        "../lite_common/graph_util.cc"
+        "../common/flag_parser.cc"
+        "../common/file_utils.cc"
+        "../common/storage.cc"
+        "../common/graph_util.cc"
         )
 
-add_library(_converter_lite_common_obj OBJECT ${CONVERTER_COMMON_SRC})
+add_library(_converter_common_obj OBJECT ${CONVERTER_COMMON_SRC})
 
 file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     "converter.cc"
@@ -43,11 +43,11 @@ add_subdirectory(common)
 add_executable(converter_lite main.cc)
 #target_link_libraries(converter_lite _converter_obj _converter_common_obj caffe_parser_mid)
 #add_executable(converter _converter_obj _converter_common_obj caffe_parser_mid)
-add_dependencies(converter_lite  convert_onnx_proto _converter_obj _converter_lite_common_obj caffe_parser_mid converter_common_mid)
+add_dependencies(converter_lite  convert_onnx_proto _converter_obj _converter_common_obj caffe_parser_mid converter_common_mid)
 #add_dependencies(converter_lite minnie_fbs convert_onnx_proto _converter_obj _converter_common_obj caffe_parser_mid)
 
 # # add link library
-target_link_libraries(converter_lite PRIVATE _converter_obj _converter_lite_common_obj caffe_parser_mid ${PYTHON_LIB} ${SECUREC_LIBRARY} mindspore mindspore_gvar ${PYTHON_LIBRARIES} mindspore::protobuf converter_common_mid mindspore::glog)
+target_link_libraries(converter_lite PRIVATE _converter_obj _converter_common_obj caffe_parser_mid ${PYTHON_LIB} ${SECUREC_LIBRARY} mindspore mindspore_gvar ${PYTHON_LIBRARIES} mindspore::protobuf converter_common_mid mindspore::glog)
 
 # if (USE_GLOG)
 #     target_link_libraries(converter PRIVATE mindspore::glog)

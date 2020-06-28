@@ -15,7 +15,7 @@
  */
 
 #include <cfloat>
-#include "tools/lite/lite_common/utils.h"
+#include "tools/lite/common/utils.h"
 #include "tools/lite/converter/common/tensor_util.h"
 #include "tools/lite/converter/common/graph_util.h"
 

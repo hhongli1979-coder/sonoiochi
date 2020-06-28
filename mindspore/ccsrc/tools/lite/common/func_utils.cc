@@ -23,7 +23,7 @@
 #define __STDC_FORMAT_MACROS
 #include <inttypes.h>
 #undef __STDC_FORMAT_MACROS
-#include "tools/lite/lite_common/func_utils.h"
+#include "tools/lite/common/func_utils.h"
 
 namespace mindspore {
 namespace lite {

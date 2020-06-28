@@ -14,25 +14,16 @@
  * limitations under the License.
  */
 
-#include <iostream>
-#include <cstdlib>
-#include <climits>
-#include <string>
-#include "tools/lite/lite_common/errorcode.h"
-#include "tools/lite/lite_common/mslog.h"
+#ifndef PREDICT_COMMON_FUNC_UTILS_H_
+#define PREDICT_COMMON_FUNC_UTILS_H_
+
+#include "tools/lite/common/errorcode.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace lite {
-bool IsPrint(int level) {
-  static int env = static_cast<int>(std::strtol(std::getenv("MSLOG") ? std::getenv("MSLOG") : "2", nullptr, 0));
-  if (env == INT_MIN || env == INT_MAX) {
-    env = INFO;
-    // enable the SP for binscope checking
-    std::string errorStr = "env exceeded the value that type int is able to represent";
-    //MS_LOGE("%s", errorStr.c_str());
-  }
-
-  return level >= env;
-}
+void CoreDumpTraceFunc(int iSignum);
 }  // namespace predict
 }  // namespace mindspore
+
+#endif  // PREDICT_COMMON_FUNC_UTILS_H_

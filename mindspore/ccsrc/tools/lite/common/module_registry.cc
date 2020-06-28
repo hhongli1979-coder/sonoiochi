@@ -14,16 +14,13 @@
  * limitations under the License.
  */
 
-#ifndef PREDICT_COMMON_FUNC_UTILS_H_
-#define PREDICT_COMMON_FUNC_UTILS_H_
-
-#include "tools/lite/lite_common/errorcode.h"
-#include "utils/log_adapter.h"
+#include "tools/lite/common/module_registry.h"
 
 namespace mindspore {
 namespace lite {
-void CoreDumpTraceFunc(int iSignum);
+ModuleRegistry *GetRegistryInstance() {
+  static ModuleRegistry registry;
+  return &registry;
+}
 }  // namespace predict
 }  // namespace mindspore
-
-#endif  // PREDICT_COMMON_FUNC_UTILS_H_

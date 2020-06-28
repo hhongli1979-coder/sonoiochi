@@ -43,17 +43,19 @@ class OpRegistry {
   std::map<kernel::cpu::arm::KernelDesc, kernel::cpu::arm::KernelCreator> creators;
 };
 
-//template <>
-//class Module<OpRegistry> : public ModuleBase {
+// template <>
+// class Module<OpRegistry> : public ModuleBase {
 // public:
 //  virtual OpRegistry *GetInstance() = 0;
 //};
 //
-//const char MODULE_REG_NAME_OP_REGISTRY[] = "op_registry";
+// const char MODULE_REG_NAME_OP_REGISTRY[] = "op_registry";
 
 class OpRegistrar {
  public:
-  OpRegistrar(const kernel::cpu::arm::KernelDesc &desc, kernel::cpu::arm::KernelCreator creator) { OpRegistry::GetInstance()->RegOp(desc, creator); }
+  OpRegistrar(const kernel::cpu::arm::KernelDesc &desc, kernel::cpu::arm::KernelCreator creator) {
+    OpRegistry::GetInstance()->RegOp(desc, creator);
+  }
 
   OpRegistrar(const kernel::cpu::arm::OP_ARCH arch, const lite::OpT type, kernel::cpu::arm::KernelCreator creator) {
     OpRegistry::GetInstance()->RegOp(arch, type, creator);

@@ -16,14 +16,14 @@
 
 #include <vector>
 #include "tools/lite/converter/converter.h"
-#include "tools/lite/lite_common/common.h"
-#include "tools/lite/lite_common/file_utils.h"
+#include "tools/lite/common/common.h"
+#include "tools/lite/common/file_utils.h"
 #include "ir/func_graph.h"
 
 #include "utils/log_adapter.h"
 #include "utils/load_onnx/anf_converter.h"
 //#include "tools/lite/converter/parser/anf/anf_to_fb.h"
-#include "tools/lite/lite_common/storage.h"
+#include "tools/lite/common/storage.h"
 #include "parser/caffe/caffe_converter.h"
 //#include "parser/onnx/onnx_converter.h"
 //#include "parser/tflite/tflite_converter.h"

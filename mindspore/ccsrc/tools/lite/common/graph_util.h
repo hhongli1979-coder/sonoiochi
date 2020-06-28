@@ -22,7 +22,7 @@
 #include <unordered_set>
 #include <vector>
 #include <memory>
-#include "tools/lite/lite_common/utils.h"
+#include "tools/lite/common/utils.h"
 #include "tools/lite/schema/ms_generated.h"
 
 namespace mindspore {
