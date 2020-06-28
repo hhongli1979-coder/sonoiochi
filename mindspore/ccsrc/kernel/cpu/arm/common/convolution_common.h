@@ -34,14 +34,14 @@ namespace mindspore::kernel {
 #define BLOCK 4
 #define TILE_NUM 8
 
-#ifdef BUILD_TEST
 #ifdef ENABLE_ARM
 #define MS_EXCEPTION(LEVEL) \
   __android_log_print(ANDROID_LOG_ERROR, "OPTEST", "|%d|%s[%d]|: Error!", getpid(), __func__, __LINE__)
 #else
 #define MS_EXCEPTION(LEVEL) printf("ERROR OPTEST |%d|%s[%d]|: Error!", getpid(), __func__, __LINE__)
 #endif
-#endif
+
+using mindspore::lite::PadMode;
 
 struct ActivationType {
   char *type_{};
@@ -57,7 +57,7 @@ struct ConvParameter : public kernel::OpParameter {
   int pad_h_{};
   int pad_w_{};
   int n_dim_{};
-  char *pad_mode_{};
+  PadMode pad_mode_{};
   int input_batch_{};
   int input_h_{};
   int input_w_{};
@@ -103,9 +103,6 @@ inline void ConvPostFunc(float *src_data, const float *bias_data, int out_channe
 }
 
 void InitQuantParam(ConvParameter *conv_param);
-
-void FetchInputs(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs, float *input_addr,
-                 float *weight_addr, float *bias_addr, float *output_addr, ConvParameter *conv_param);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_COMMON_CONVOLUTION_COMMON_H_

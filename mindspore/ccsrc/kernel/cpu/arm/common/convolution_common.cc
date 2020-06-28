@@ -79,21 +79,4 @@ void CalculateOutActivationRange(uint8_t &out_min, uint8_t &out_max, ConvParamet
   conv_param->quant_arg_->out_act_min_ = minimum;
   conv_param->quant_arg_->out_act_max_ = maximum;
 }
-
-// void FetchInputs(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs, float *input_addr,
-//                 float *weight_addr, float *bias_addr, float *output_addr, ConvParameter *conv_param) {
-//  input_addr = reinterpret_cast<float *>(inputs[0]->addr);
-//  weight_addr = reinterpret_cast<float *>(inputs[1]->addr);
-//  if (inputs.size() == 3) {
-//    bias_addr = reinterpret_cast<float *>(inputs[2]->addr);
-//  } else if (inputs.size() == 2) {
-//    size_t bias_size = conv_param->output_channel_ * sizeof(float);
-//    auto zero_bias = static_cast<float *>(malloc(bias_size));
-//    memset(zero_bias, 0, bias_size);
-//    bias_addr = zero_bias;
-//  } else {
-//    MS_EXCEPTION(ValueError) << "inputs size should be 2 or 3.";
-//  }
-//  output_addr = reinterpret_cast<float *>(outputs[0]->addr);
-//}
 }  // namespace mindspore::kernel
