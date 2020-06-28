@@ -27,6 +27,12 @@ class SubGraph {
   ~SubGraph();
   static SubGraph *CreateSubGraph(const lite::SubGraphDef *subGraphDef, Context *context);
   std::vector<kernel::LiteKernelMod *> GetKernels() const;
+  std::vector<tensor::Tensor *> &GetInputs() {
+    return this->graphInTensors;
+  }
+  std::vector<tensor::Tensor *> &GetOutputs() {
+    return this->graphOutTensors;
+  }
 
  protected:
   int Build(const lite::SubGraphDef *subGraphDef, Context *context);
@@ -38,17 +44,28 @@ class SubGraph {
  protected:
   std::vector<kernel::LiteKernelMod *> kernels;
   std::vector<tensor::Tensor *> tensors;
-  std::vector<tensor::Tensor *> packedTensors;
-  std::vector<const tensor::Tensor *> graphInTensors;
-  std::vector<const tensor::Tensor *> graphOutTensors;
+  std::vector<tensor::Tensor *> graphInTensors;
+  std::vector<tensor::Tensor *> graphOutTensors;
 };
 
 class Graph {
  public:
   Graph();
   ~Graph();
-  std::vector<device::SubGraph *> GetSubgraphs() const;
   static Graph *CreateGraph(const uint8_t *buf, size_t size, Context *context);
+  std::vector<device::SubGraph *> GetSubgraphs() const;
+  std::vector<tensor::Tensor *> &GetInputs() {
+    // todo support multi subgraph
+    MS_ASSERT(1 <= this->subGraphs.size());
+    auto *subGraph = this->subGraphs.front();
+    return subGraph->GetInputs();
+  }
+  std::vector<tensor::Tensor *> &GetOutputs() {
+    // todo support multi subgraph
+    MS_ASSERT(1 <= this->subGraphs.size());
+    auto *subGraph = this->subGraphs.front();
+    return subGraph->GetOutputs();
+  }
 
  protected:
   int Build(const lite::GraphDef *graphDef, Context *context);

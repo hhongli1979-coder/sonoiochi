@@ -30,8 +30,8 @@ void ConvolutionCPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx
   PackWeight(weight_data, conv_param_, packed_weight_);
 }
 
-int ConvolutionCPUKernel::Init(const std::vector<const tensor::Tensor *> &inputs,
-                               const std::vector<const tensor::Tensor *> &outputs) {}
+int ConvolutionCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs,
+                               const std::vector<tensor::Tensor *> &outputs) {}
 
 int ConvolutionCPUKernel::InferShape() { return 0; }
 
@@ -57,8 +57,8 @@ int ConvolutionCPUKernel::Run() {
   return 0;
 }
 
-kernel::LiteKernelMod *CpuConvFp32KernelCreator(const std::vector<const tensor::Tensor *> &inputs,
-                                                     const std::vector<const tensor::Tensor *> &outputs,
+kernel::LiteKernelMod *CpuConvFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
+                                                     const std::vector<tensor::Tensor *> &outputs,
                                                      const lite::OpDef &opDef, const device::Context *ctx,
                                                      const kernel::KernelDesc &desc) {
   MS_ASSERT(desc.type == lite::OpT_Conv2D);

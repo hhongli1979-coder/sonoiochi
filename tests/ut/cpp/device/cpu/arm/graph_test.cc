@@ -19,6 +19,7 @@
 #include "common/common_test.h"
 #include "utils/log_adapter.h"
 #include "device/cpu/arm/graph.h"
+#include "device/cpu/arm/executor.h"
 #include "tools/lite/schema/inner/ms_generated.h"
 
 namespace mindspore {
@@ -42,7 +43,7 @@ TEST_F(TestGraph, BuildGraph) {
   node->fmkType = lite::FmkType_CAFFE;
   msSubgraph->nodes.emplace_back(std::move(node));
 
-  msSubgraph->inputIndex = {0, 1};
+  msSubgraph->inputIndex = {0};
   msSubgraph->outputIndex = {2};
 
   auto input0 = std::make_unique<lite::TensorDefT>();
@@ -51,7 +52,6 @@ TEST_F(TestGraph, BuildGraph) {
   input0->dataType = TypeId::kNumberTypeFloat;
   input0->dims = {1, 1, 2, 2};
   input0->offset = -1;
-  input0->data.resize(0);
   msSubgraph->allTensors.emplace_back(std::move(input0));
 
   auto input1 = std::make_unique<lite::TensorDefT>();
@@ -60,16 +60,14 @@ TEST_F(TestGraph, BuildGraph) {
   input1->dataType = TypeId::kNumberTypeFloat;
   input1->dims = {1, 1, 2, 2};
   input1->offset = -1;
-  input1->data.resize(4);
+  input1->data.resize(16);
   msSubgraph->allTensors.emplace_back(std::move(input1));
 
   auto output = std::make_unique<lite::TensorDefT>();
   output->refCount = 0;
   output->format = lite::Format_NCHW;
-  output->dataType = TypeId::kNumberTypeFloat;
   output->dims = {1, 1, 2, 2};
   output->offset = -1;
-  output->data.resize(4);
   msSubgraph->allTensors.emplace_back(std::move(output));
   msGraph->subgraphs.emplace_back(std::move(msSubgraph));
 
@@ -83,5 +81,22 @@ TEST_F(TestGraph, BuildGraph) {
   context.deviceCtx.type = mindspore::device::DeviceType::DT_CPU;
   auto *graph = device::Graph::CreateGraph(content, size, &context);
   ASSERT_NE(nullptr, graph);
+  auto &inputs = graph->GetInputs();
+  for (auto *tensor : inputs) {
+    memset(tensor->Data(), 0, tensor->Size());
+  }
+  auto ret = mindspore::device::ExecuteKernels(*graph);
+  ASSERT_EQ(0, ret);
+  auto &outputs = graph->GetOutputs();
+  ASSERT_EQ(1, outputs.size());
+  auto *outputTensor = outputs.front();
+  ASSERT_NE(nullptr, outputTensor);
+  ASSERT_EQ(16, outputTensor->Size());
+  ASSERT_EQ(4, outputTensor->ElementsNum());
+  auto *outData = (float *)outputTensor->Data();
+  for (size_t i = 0; i < outputTensor->ElementsNum(); i++) {
+    MS_LOG(INFO) << "OutData[" << i << "]=" << outData[i];
+    ASSERT_EQ(0, outData[i]);
+  }
 }
 }  // namespace mindspore

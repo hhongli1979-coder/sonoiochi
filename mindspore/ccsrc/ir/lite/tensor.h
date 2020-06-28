@@ -64,12 +64,6 @@ class Tensor : public MetaTensor {
   }
 
   void *Data() {
-    if (nullptr == this->data_) {
-      auto ret = this->MallocData();
-      if (0 != ret) {
-        return nullptr;
-      }
-    }
     return data_;
   }
 

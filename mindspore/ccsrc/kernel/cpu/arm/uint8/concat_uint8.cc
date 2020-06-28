@@ -74,8 +74,8 @@ int ConcatUint8CPUKernel::Run() {
   return 0;
 }
 
-kernel::LiteKernelMod *CpuConcatUint8KernelCreator(const std::vector<const tensor::Tensor *> &inputs,
-                                                            const std::vector<const tensor::Tensor *> &outputs,
+kernel::LiteKernelMod *CpuConcatUint8KernelCreator(const std::vector<tensor::Tensor *> &inputs,
+                                                            const std::vector<tensor::Tensor *> &outputs,
                                                             const lite::OpDef &opDef, const device::Context *ctx,
                                                             const kernel::KernelDesc &desc) {
   MS_ASSERT(desc.type == lite::OpT_Concat);
