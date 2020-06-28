@@ -94,10 +94,10 @@ TEST_F(MindDataTestPipeline, TestTensorOpsAndMap) {
   EXPECT_TRUE(ds != nullptr);
 
   // Create objects for the tensor ops
-  std::shared_ptr<TensorOp> resize_op = vision::Resize({32, 32});
+  std::shared_ptr<TensorOperation> resize_op = vision::Resize({32, 32});
   EXPECT_TRUE(resize_op != nullptr);
 
-  std::shared_ptr<TensorOp> center_crop_op = vision::CenterCrop({16, 16});
+  std::shared_ptr<TensorOperation> center_crop_op = vision::CenterCrop({16, 16});
   EXPECT_TRUE(center_crop_op != nullptr);
 
   // Create a Map operation on ds
@@ -144,16 +144,16 @@ TEST_F(MindDataTestPipeline, TestUniformAugWithOps) {
   EXPECT_TRUE(ds != nullptr);
 
   // Create objects for the tensor ops
-  std::shared_ptr<TensorOp> resize_op = vision::Resize({32, 32});
+  std::shared_ptr<TensorOperation> resize_op = vision::Resize({32, 32});
   EXPECT_TRUE(resize_op != nullptr);
 
-  std::shared_ptr<TensorOp> random_crop_op = vision::RandomCrop({28, 28});
+  std::shared_ptr<TensorOperation> random_crop_op = vision::RandomCrop({28, 28});
   EXPECT_TRUE(random_crop_op != nullptr);
 
-  std::shared_ptr<TensorOp> center_crop_op = vision::CenterCrop({16, 16});
+  std::shared_ptr<TensorOperation> center_crop_op = vision::CenterCrop({16, 16});
   EXPECT_TRUE(center_crop_op != nullptr);
 
-  std::shared_ptr<TensorOp> uniform_aug_op = vision::UniformAug({random_crop_op, center_crop_op}, 2);
+  std::shared_ptr<TensorOperation> uniform_aug_op = vision::UniformAug({random_crop_op, center_crop_op}, 2);
   EXPECT_TRUE(uniform_aug_op != nullptr);
 
   // Create a Map operation on ds
@@ -197,10 +197,10 @@ TEST_F(MindDataTestPipeline, TestRandomFlip) {
   EXPECT_TRUE(ds != nullptr);
 
   // Create objects for the tensor ops
-  std::shared_ptr<TensorOp> random_vertical_flip_op = vision::RandomVerticalFlip(0.5);
+  std::shared_ptr<TensorOperation> random_vertical_flip_op = vision::RandomVerticalFlip(0.5);
   EXPECT_TRUE(random_vertical_flip_op != nullptr);
 
-  std::shared_ptr<TensorOp> random_horizontal_flip_op = vision::RandomHorizontalFlip(0.5);
+  std::shared_ptr<TensorOperation> random_horizontal_flip_op = vision::RandomHorizontalFlip(0.5);
   EXPECT_TRUE(random_horizontal_flip_op != nullptr);
 
   // Create a Map operation on ds
@@ -249,10 +249,10 @@ TEST_F(MindDataTestPipeline, TestAlbumDataset) {
   EXPECT_TRUE(ds != nullptr);
 
   // Create objects for the tensor ops
-  std::shared_ptr<TensorOp> resize_op = vision::Resize({32, 32});
+  std::shared_ptr<TensorOperation> resize_op = vision::Resize({32, 32});
   EXPECT_TRUE(resize_op != nullptr);
 
-  std::shared_ptr<TensorOp> center_crop_op = vision::CenterCrop({16, 16});
+  std::shared_ptr<TensorOperation> center_crop_op = vision::CenterCrop({16, 16});
   EXPECT_TRUE(center_crop_op != nullptr);
 
   // Create a Map operation on ds
@@ -315,10 +315,10 @@ TEST_F(MindDataTestPipeline, TestAlbumDatasetExample) {
   EXPECT_TRUE(ds != nullptr);
 
   // Create objects for the tensor ops
-  std::shared_ptr<TensorOp> resize_op = vision::Resize({32, 32});
+  std::shared_ptr<TensorOperation> resize_op = vision::Resize({32, 32});
   EXPECT_TRUE(resize_op != nullptr);
 
-  std::shared_ptr<TensorOp> center_crop_op = vision::CenterCrop({16, 16});
+  std::shared_ptr<TensorOperation> center_crop_op = vision::CenterCrop({16, 16});
   EXPECT_TRUE(center_crop_op != nullptr);
 
   // Create a Map operation on ds
@@ -372,10 +372,10 @@ TEST_F(MindDataTestPipeline, TestAlbumDatasetUpdateExample) {
   EXPECT_TRUE(ds != nullptr);
 
   // Create objects for the tensor ops
-  std::shared_ptr<TensorOp> resize_op = vision::Resize({32, 32});
+  std::shared_ptr<TensorOperation> resize_op = vision::Resize({32, 32});
   EXPECT_TRUE(resize_op != nullptr);
 
-  std::shared_ptr<TensorOp> center_crop_op = vision::CenterCrop({16, 16});
+  std::shared_ptr<TensorOperation> center_crop_op = vision::CenterCrop({16, 16});
   EXPECT_TRUE(center_crop_op != nullptr);
 
   // Create a Map operation on ds
@@ -532,13 +532,13 @@ TEST_F(MindDataTestPipeline, TestPad) {
   EXPECT_TRUE(ds != nullptr);
 
   // Create objects for the tensor ops
-  std::shared_ptr<TensorOp> pad_op1 = vision::Pad({1, 2, 3, 4}, {0}, BorderType::kConstant);
+  std::shared_ptr<TensorOperation> pad_op1 = vision::Pad({1, 2, 3, 4}, {0}, BorderType::kConstant);
   EXPECT_TRUE(pad_op1 != nullptr);
 
-  std::shared_ptr<TensorOp> pad_op2 = vision::Pad({1}, {1, 1, 1}, BorderType::kEdge);
+  std::shared_ptr<TensorOperation> pad_op2 = vision::Pad({1}, {1, 1, 1}, BorderType::kEdge);
   EXPECT_TRUE(pad_op2 != nullptr);
 
-  std::shared_ptr<TensorOp> pad_op3 = vision::Pad({1, 4}, {0}, BorderType::kSymmetric);
+  std::shared_ptr<TensorOperation> pad_op3 = vision::Pad({1, 4}, {0}, BorderType::kSymmetric);
   EXPECT_TRUE(pad_op3 != nullptr);
 
   // Create a Map operation on ds
@@ -587,7 +587,7 @@ TEST_F(MindDataTestPipeline, TestCutOut) {
   EXPECT_TRUE(ds != nullptr);
 
   // Create objects for the tensor ops
-  std::shared_ptr<TensorOp> cut_out = vision::CutOut(30, 5);
+  std::shared_ptr<TensorOperation> cut_out = vision::CutOut(30, 5);
   EXPECT_TRUE(cut_out != nullptr);
 
   // Create a Map operation on ds

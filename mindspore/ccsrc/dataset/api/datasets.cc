@@ -17,6 +17,7 @@
 #include <fstream>
 
 #include "dataset/include/datasets.h"
+#include "dataset/include/transforms.h"
 #include "dataset/engine/dataset_iterator.h"
 #include "dataset/engine/datasetops/source/album_op.h"
 #include "dataset/engine/datasetops/source/image_folder_op.h"
@@ -26,7 +27,6 @@
 #include "dataset/engine/datasetops/map_op.h"
 #include "dataset/engine/datasetops/repeat_op.h"
 #include "dataset/engine/datasetops/shuffle_op.h"
-
 #include "dataset/engine/datasetops/source/sampler/sampler.h"
 #include "dataset/engine/datasetops/source/sampler/random_sampler.h"
 
@@ -36,12 +36,12 @@
 namespace mindspore {
 namespace dataset {
 
-#define RETURN_NULL_IF_ERROR(_s)                \
-  do {                                          \
-    Status __rc = (_s);                         \
-    if (__rc.IsError()) {                       \
-      return nullptr;                           \
-    }                                           \
+#define RETURN_NULL_IF_ERROR(_s) \
+  do {                           \
+    Status __rc = (_s);          \
+    if (__rc.IsError()) {        \
+      return nullptr;            \
+    }                            \
   } while (false)
 
 // Function to create the iterator, which will build and launch the execution tree.
@@ -89,8 +89,7 @@ std::shared_ptr<ImageFolderDataset> Dataset::ImageFolder(std::string dataset_dir
 }
 
 // Function to create a MnistDataset.
-std::shared_ptr<MnistDataset> Dataset::Mnist(std::string dataset_dir,
-                                             std::shared_ptr<Sampler> sampler) {
+std::shared_ptr<MnistDataset> Dataset::Mnist(std::string dataset_dir, std::shared_ptr<Sampler> sampler) {
   auto ds = std::make_shared<MnistDataset>(dataset_dir, sampler);
 
   // Call derived class validation method.
@@ -142,10 +141,9 @@ std::shared_ptr<Dataset> Dataset::Repeat(int32_t count) {
 }
 
 // Function to create a Map dataset.
-std::shared_ptr<MapDataset> Dataset::Map(std::vector<std::shared_ptr<TensorOp>> operations,
+std::shared_ptr<MapDataset> Dataset::Map(std::vector<std::shared_ptr<TensorOperation>> operations,
                                          std::vector<std::string> input_columns,
                                          std::vector<std::string> output_columns) {
-
   auto ds = std::make_shared<MapDataset>(operations, input_columns, output_columns);
 
   if (!ds->ValidateParams()) {
@@ -193,8 +191,12 @@ std::shared_ptr<Sampler> CreateDefaultSampler() {
 ImageFolderDataset::ImageFolderDataset(std::string dataset_dir, bool decode, std::shared_ptr<Sampler> sampler,
                                        bool recursive, std::set<std::string> extensions,
                                        std::map<std::string, int32_t> class_indexing)
-  : dataset_dir_(dataset_dir), decode_(decode), sampler_(sampler), recursive_(recursive),
-    class_indexing_(class_indexing), exts_(extensions) {}
+    : dataset_dir_(dataset_dir),
+      decode_(decode),
+      sampler_(sampler),
+      recursive_(recursive),
+      class_indexing_(class_indexing),
+      exts_(extensions) {}
 
 bool ImageFolderDataset::ValidateParams() {
   if (dataset_dir_.empty()) {
@@ -215,18 +217,17 @@ std::shared_ptr<DatasetOp> ImageFolderDataset::Build() {
   // This arg is exist in ImageFolderOp, but not externalized (in Python API).
   std::unique_ptr<DataSchema> schema = std::make_unique<DataSchema>();
   TensorShape scalar = TensorShape::CreateScalar();
-  RETURN_NULL_IF_ERROR(schema->AddColumn(ColDescriptor("image", DataType(DataType::DE_UINT8), TensorImpl::kFlexible,
-                                                       1)));
-  RETURN_NULL_IF_ERROR(schema->AddColumn(ColDescriptor("label", DataType(DataType::DE_INT32), TensorImpl::kFlexible, 0,
-                                                       &scalar)));
+  RETURN_NULL_IF_ERROR(
+    schema->AddColumn(ColDescriptor("image", DataType(DataType::DE_UINT8), TensorImpl::kFlexible, 1)));
+  RETURN_NULL_IF_ERROR(
+    schema->AddColumn(ColDescriptor("label", DataType(DataType::DE_INT32), TensorImpl::kFlexible, 0, &scalar)));
 
-  return std::make_shared<ImageFolderOp>(num_workers_, rows_per_buffer_, dataset_dir_, connector_que_size_,
-                                         recursive_, decode_, exts_, class_indexing_, std::move(schema),
-                                         std::move(sampler_));
+  return std::make_shared<ImageFolderOp>(num_workers_, rows_per_buffer_, dataset_dir_, connector_que_size_, recursive_,
+                                         decode_, exts_, class_indexing_, std::move(schema), std::move(sampler_));
 }
 
 MnistDataset::MnistDataset(std::string dataset_dir, std::shared_ptr<Sampler> sampler)
-  : dataset_dir_(dataset_dir), sampler_(sampler) {}
+    : dataset_dir_(dataset_dir), sampler_(sampler) {}
 
 bool MnistDataset::ValidateParams() {
   if (dataset_dir_.empty()) {
@@ -247,17 +248,20 @@ std::shared_ptr<DatasetOp> MnistDataset::Build() {
   auto schema = std::make_unique<DataSchema>();
   RETURN_NULL_IF_ERROR(schema->AddColumn(ColDescriptor("image", DataType(DataType::DE_UINT8), TensorImpl::kCv, 1)));
   TensorShape scalar = TensorShape::CreateScalar();
-  RETURN_NULL_IF_ERROR(schema->AddColumn(ColDescriptor("label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 0,
-                                                       &scalar)));
+  RETURN_NULL_IF_ERROR(
+    schema->AddColumn(ColDescriptor("label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 0, &scalar)));
 
-  return std::make_shared<MnistOp>(num_workers_, rows_per_buffer_, dataset_dir_, connector_que_size_,
-                                   std::move(schema), std::move(sampler_));
+  return std::make_shared<MnistOp>(num_workers_, rows_per_buffer_, dataset_dir_, connector_que_size_, std::move(schema),
+                                   std::move(sampler_));
 }
 
 AlbumDataset::AlbumDataset(const std::string &dataset_dir, const std::string &data_schema,
                            const std::vector<std::string> &column_names, bool decode, std::shared_ptr<Sampler> sampler)
-  : dataset_dir_(dataset_dir), schema_path_(data_schema), column_names_(column_names), decode_(decode),
-    sampler_(sampler) {}
+    : dataset_dir_(dataset_dir),
+      schema_path_(data_schema),
+      column_names_(column_names),
+      decode_(decode),
+      sampler_(sampler) {}
 
 std::shared_ptr<DatasetOp> AlbumDataset::Build() {
   // If user does not specify Sampler, create a default sampler, i.e., RandomSampler.
@@ -300,12 +304,15 @@ bool AlbumDataset::ValidateParams() {
 
 BatchDataset::BatchDataset(int32_t batch_size, bool drop_remainder, bool pad, std::vector<std::string> cols_to_map,
                            std::map<std::string, std::pair<TensorShape, std::shared_ptr<Tensor>>> pad_map)
-  : batch_size_(batch_size), drop_remainder_(drop_remainder), pad_(pad), cols_to_map_(cols_to_map),
-    pad_map_(pad_map) {}
+    : batch_size_(batch_size),
+      drop_remainder_(drop_remainder),
+      pad_(pad),
+      cols_to_map_(cols_to_map),
+      pad_map_(pad_map){};
 
 std::shared_ptr<DatasetOp> BatchDataset::Build() {
-  return std::make_shared<BatchOp>(batch_size_, drop_remainder_, pad_, connector_que_size_, num_workers_,
-                                   cols_to_map_, pad_map_);
+  return std::make_shared<BatchOp>(batch_size_, drop_remainder_, pad_, connector_que_size_, num_workers_, cols_to_map_,
+                                   pad_map_);
 }
 
 bool BatchDataset::ValidateParams() {
@@ -318,9 +325,7 @@ bool BatchDataset::ValidateParams() {
 
 RepeatDataset::RepeatDataset(uint32_t count) : repeat_count_(count) {}
 
-std::shared_ptr<DatasetOp> RepeatDataset::Build() {
-  return std::make_shared<RepeatOp>(repeat_count_);
-}
+std::shared_ptr<DatasetOp> RepeatDataset::Build() { return std::make_shared<RepeatOp>(repeat_count_); }
 
 bool RepeatDataset::ValidateParams() {
   if (repeat_count_ <= 0) {
@@ -329,18 +334,26 @@ bool RepeatDataset::ValidateParams() {
 
   return true;
 }
-
-MapDataset::MapDataset(std::vector<std::shared_ptr<TensorOp>> operations, std::vector<std::string> input_columns,
+MapDataset::MapDataset(std::vector<std::shared_ptr<TensorOperation>> operations, std::vector<std::string> input_columns,
                        std::vector<std::string> output_columns)
-  : operations_(operations), input_columns_(input_columns), output_columns_(output_columns) {}
+    : operations_(operations), input_columns_(input_columns), output_columns_(output_columns){};
 
 std::shared_ptr<DatasetOp> MapDataset::Build() {
   // Currently default is true, and this is not exposed to user.
   bool perf_mode = true;
-  std::vector<std::string> column_order;
 
-  //FIXME TODO: add col_order in the C++ external API
-  return std::make_shared<MapOp>(input_columns_, output_columns_, operations_, column_order, num_workers_,
+  std::vector<std::shared_ptr<TensorOp>> tensor_ops;
+
+  // Build tensorOp from tensorOperation vector
+  // This is to ensure each iterator hold its own copy of the tensorOp objects.
+  for (auto &operation : operations_) {
+    tensor_ops.push_back(operation->Build());
+  }
+
+  // This parameter will be removed with next rebase
+  std::vector<std::string> col_orders;
+
+  return std::make_shared<MapOp>(input_columns_, output_columns_, tensor_ops, col_orders, num_workers_,
                                  connector_que_size_, perf_mode);
 }
 
@@ -354,13 +367,12 @@ bool MapDataset::ValidateParams() {
 
 // Constructor for ShuffleDataset
 ShuffleDataset::ShuffleDataset(int32_t shuffle_size, bool reset_every_epoch)
-  : shuffle_size_(shuffle_size), shuffle_seed_(GetSeed()),
-    reset_every_epoch_(reset_every_epoch) {}
+    : shuffle_size_(shuffle_size), shuffle_seed_(GetSeed()), reset_every_epoch_(reset_every_epoch) {}
 
 // Function to build the ShuffleOp
 std::shared_ptr<DatasetOp> ShuffleDataset::Build() {
-  return std::make_shared<ShuffleOp>(shuffle_size_, shuffle_seed_, connector_que_size_,
-                                     reset_every_epoch_, rows_per_buffer_);
+  return std::make_shared<ShuffleOp>(shuffle_size_, shuffle_seed_, connector_que_size_, reset_every_epoch_,
+                                     rows_per_buffer_);
 }
 
 // Function to validate the parameters for ShuffleDataset
@@ -373,7 +385,7 @@ bool ShuffleDataset::ValidateParams() {
   return true;
 }
 Cifar10Dataset::Cifar10Dataset(const std::string &dataset_dir, int32_t num_samples, std::shared_ptr<Sampler> sampler)
-  : dataset_dir_(dataset_dir), num_samples_(num_samples), sampler_(sampler) {}
+    : dataset_dir_(dataset_dir), num_samples_(num_samples), sampler_(sampler) {}
 
 bool Cifar10Dataset::ValidateParams() {
   if (dataset_dir_.empty()) {
@@ -388,7 +400,6 @@ bool Cifar10Dataset::ValidateParams() {
 }
 
 std::shared_ptr<DatasetOp> Cifar10Dataset::Build() {
-
   // If user does not specify Sampler, create a default sampler based on the shuffle variable.
   if (sampler_ == nullptr) {
     sampler_ = CreateDefaultSampler();
@@ -398,8 +409,8 @@ std::shared_ptr<DatasetOp> Cifar10Dataset::Build() {
   auto schema = std::make_unique<DataSchema>();
   RETURN_NULL_IF_ERROR(schema->AddColumn(ColDescriptor("image", DataType(DataType::DE_UINT8), TensorImpl::kCv, 1)));
   TensorShape scalar = TensorShape::CreateScalar();
-  RETURN_NULL_IF_ERROR(schema->AddColumn(ColDescriptor("label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 0,
-                                                       &scalar)));
+  RETURN_NULL_IF_ERROR(
+    schema->AddColumn(ColDescriptor("label", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 0, &scalar)));
 
   return std::make_shared<CifarOp>(CifarOp::CifarType::kCifar10, num_workers_, rows_per_buffer_, dataset_dir_,
                                    connector_que_size_, std::move(schema), std::move(sampler_));

@@ -35,9 +35,9 @@ int main()
     ds = ds->Repeat(repeat_num);
 
     // Create objects for the tensor ops
-    shared_ptr<TensorOp> resize_op = vision::Resize({256});
+    shared_ptr<TensorOperation> resize_op = vision::Resize({256});
 
-    shared_ptr<TensorOp> center_crop_op = vision::CenterCrop({224});
+    shared_ptr<TensorOperation> center_crop_op = vision::CenterCrop({224});
 
     // Create a Map operation on ds
     ds = ds->Map({resize_op, center_crop_op});

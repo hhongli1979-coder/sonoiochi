@@ -37,7 +37,6 @@ using TensorMap = std::unordered_map<std::string, std::shared_ptr<Tensor>>;
 // Abstract class for iterating over the dataset.
 class Iterator {
  public:
-
   ///\brief Constructor
   Iterator() = default;
 
@@ -82,14 +81,14 @@ class Iterator {
         cur_row_ = nullptr;
       }
       return *this;
-    }  // prefix ++ overload
+    }                                             // prefix ++ overload
     TensorMap &operator*() { return *cur_row_; }  // dereference operator
     TensorMap *operator->() { return cur_row_; }
 
     bool operator!=(const _Iterator &rhs) { return cur_row_ != rhs.cur_row_; }
 
    private:
-    int ind_;            // the cur node our Iterator points to
+    int ind_;  // the cur node our Iterator points to
     Iterator *lt_;
     TensorMap *cur_row_;
   };
@@ -99,16 +98,13 @@ class Iterator {
   _Iterator end() { return _Iterator(nullptr); }
 
  private:
-
   // Runtime tree.
   // Use shared_ptr instead of unique_ptr because the DatasetIterator constructor takes in a shared_ptr type.
   std::shared_ptr<ExecutionTree> tree_;
 
   // Runtime iterator
   std::unique_ptr<DatasetIterator> iterator_;
-
 };
-
 
 }  // namespace dataset
 }  // namespace mindspore

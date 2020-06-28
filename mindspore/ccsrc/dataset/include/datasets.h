@@ -29,10 +29,10 @@ namespace dataset {
 
 // Forward declare
 class DatasetOp;
-class TensorOp;
 class Tensor;
 class TensorShape;
 class Sampler;
+class TensorOperation;
 
 class AlbumDataset;
 class ImageFolderDataset;
@@ -149,7 +149,7 @@ public:
   ///    last operation. The default output_columns will have the same
   ///    name as the input columns, i.e., the columns will be replaced
   /// \return Shared pointer to the current MapDataset
-  std::shared_ptr<MapDataset> Map(std::vector<std::shared_ptr<TensorOp>> operations,
+  std::shared_ptr<MapDataset> Map(std::vector<std::shared_ptr<TensorOperation>> operations,
                                   std::vector<std::string> input_columns = {},
                                   std::vector<std::string> output_columns = {});
 
@@ -321,7 +321,7 @@ class ShuffleDataset : public Dataset {
 class MapDataset : public Dataset {
  public:
   /// \brief Constructor
-  MapDataset(std::vector<std::shared_ptr<TensorOp>> operations, std::vector<std::string> input_columns = {},
+  MapDataset(std::vector<std::shared_ptr<TensorOperation>> operations, std::vector<std::string> input_columns = {},
              std::vector<std::string> output_columns = {});
 
   /// \brief Destructor
@@ -336,7 +336,7 @@ class MapDataset : public Dataset {
   bool ValidateParams() override;
 
  private:
-  std::vector<std::shared_ptr<TensorOp>> operations_;
+  std::vector<std::shared_ptr<TensorOperation>> operations_;
   std::vector<std::string> input_columns_;
   std::vector<std::string> output_columns_;
 };

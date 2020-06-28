@@ -30,202 +30,347 @@
 namespace mindspore {
 namespace dataset {
 
+TensorOperation::TensorOperation() {}
+
 // Transform operations for computer vision.
-namespace vision
-{
-  // Function to create NormalizeOp.
-  std::shared_ptr<TensorOp> Normalize(std::vector<float> mean, std::vector<float> std) {
-    // Do some input validation.
-    if (mean.size() != 3) {
-      MS_LOG(ERROR) << "Normalize: mean vector has incorrect size: " << mean.size();
-      return nullptr;
-    }
+namespace vision {
 
-    if (std.size() != 3) {
-      MS_LOG(ERROR) << "Normalize: std vector has incorrect size: " << std.size();
-      return nullptr;
-    }
-
-    std::shared_ptr<NormalizeOp> tensor_op = std::make_shared<NormalizeOp>(mean[0], mean[1], mean[2],
-                                                                           std[0], std[1], std[2]);
-    return tensor_op;
+// Function to create NormalizeOperation.
+std::shared_ptr<NormalizeOperation> Normalize(std::vector<float> mean, std::vector<float> std) {
+  auto op = std::make_shared<NormalizeOperation>(mean, std);
+  // Input validation
+  if (!op->ValidateParams()) {
+    return nullptr;
   }
-
-  // Function to create DecodeOp.
-  std::shared_ptr<TensorOp> Decode(bool rgb) {
-    std::shared_ptr<DecodeOp> tensor_op = std::make_shared<DecodeOp>(rgb);
-    return tensor_op;
-  }
-
-  // Function to create ResizeOp.
-  std::shared_ptr<TensorOp> Resize(std::vector<int32_t> size) {
-    // Do some input validation.
-    if (size.empty() || size.size() > 2) {
-      MS_LOG(ERROR) << "Resize: size vector has incorrect size: " << size.size();
-      return nullptr;
-    }
-
-    int32_t height = size[0];
-    int32_t width = 0;
-
-    // User specified the width value.
-    if (size.size() == 2) {
-      width = size[1];
-    }
-
-    std::shared_ptr<ResizeOp> tensor_op = std::make_shared<ResizeOp>(height, width);
-    return tensor_op;
-  }
-
-  // Function to create RandomCropOp.
-  std::shared_ptr<TensorOp> RandomCrop(std::vector<int32_t> size,
-                                       std::vector<int32_t> padding,
-                                       bool pad_if_needed,
-                                       std::vector<uint8_t> fill_value) {
-    // Do some input validation.
-    if (size.empty() || size.size() > 2) {
-      MS_LOG(ERROR) << "RandomCrop: size vector has incorrect size: " << size.size();
-      return nullptr;
-    }
-
-    if (padding.empty() || padding.size() != 4) {
-      MS_LOG(ERROR) << "RandomCrop: padding vector has incorrect size: padding.size()";
-      return nullptr;
-    }
-
-    if (fill_value.empty() || fill_value.size() != 3) {
-      MS_LOG(ERROR) << "RandomCrop: fill_value vector has incorrect size: fill_value.size()";
-      return nullptr;
-    }
-
-    int32_t crop_height = size[0];
-    int32_t crop_width = 0;
-
-    int32_t pad_top = padding[0];
-    int32_t pad_bottom = padding[1];
-    int32_t pad_left = padding[2];
-    int32_t pad_right = padding[3];
-
-    uint8_t fill_r = fill_value[0];
-    uint8_t fill_g = fill_value[1];
-    uint8_t fill_b = fill_value[2];
-
-    // User has specified the crop_width value.
-    if (size.size() == 2) {
-      crop_width = size[1];
-    }
-
-    std::shared_ptr<RandomCropOp> tensor_op = std::make_shared<RandomCropOp>(crop_height, crop_width,
-                                                                             pad_top, pad_bottom, pad_left, pad_right,
-                                                                             BorderType::kConstant, pad_if_needed,
-                                                                             fill_r, fill_g, fill_b);
-    return tensor_op;
-  }
-
-  // Function to create CenterCropOp.
-  std::shared_ptr<TensorOp> CenterCrop(std::vector<int32_t> size) {
-    // Do some input validation.
-    if (size.empty() || size.size() > 2) {
-      MS_LOG(ERROR) << "CenterCrop: size vector has incorrect size.";
-      return nullptr;
-    }
-
-    int32_t crop_height = size[0];
-    int32_t crop_width = 0;
-
-    // User has specified crop_width.
-    if (size.size() == 2) {
-      crop_width = size[1];
-    }
-
-    std::shared_ptr<CenterCropOp> tensor_op = std::make_shared<CenterCropOp>(crop_height, crop_width);
-    return tensor_op;
-  }
-
-  // Function to create UniformAugOp.
-  std::shared_ptr<TensorOp> UniformAug(std::vector<std::shared_ptr<TensorOp>> op_list, int32_t num_ops) {
-    std::shared_ptr<UniformAugOp> tensor_op = std::make_shared<UniformAugOp>(op_list, num_ops);
-    return tensor_op;
-  }
-
-  // Function to create RandomHorizontalFlip.
-  std::shared_ptr<TensorOp> RandomHorizontalFlip(float probability) {
-    std::shared_ptr<RandomHorizontalFlipOp> tensor_op = std::make_shared<RandomHorizontalFlipOp>(probability);
-    return tensor_op;
-  }
-
-  // Function to create RandomVerticalFlip.
-  std::shared_ptr<TensorOp> RandomVerticalFlip(float probability) {
-    std::shared_ptr<RandomVerticalFlipOp> tensor_op = std::make_shared<RandomVerticalFlipOp>(probability);
-    return tensor_op;
-  }
-
-  // Function to create PadOp.
-  std::shared_ptr<TensorOp> Pad(std::vector<int32_t> padding, std::vector<uint8_t> fill_value,
-                                BorderType padding_mode) {
-    // Do some input validation.
-
-    if (padding.empty() || padding.size() == 3 || padding.size() > 4) {
-      MS_LOG(ERROR) << "Pad: padding vector has incorrect size: padding.size()";
-      return nullptr;
-    }
-
-    if (fill_value.empty() || (fill_value.size() != 1 && fill_value.size() != 3)) {
-      MS_LOG(ERROR) << "Pad: fill_value vector has incorrect size: fill_value.size()";
-      return nullptr;
-    }
-    int32_t pad_top, pad_bottom, pad_left,  pad_right;
-    switch (padding.size()) {
-      case 1:
-        pad_left = padding[0];
-        pad_top = padding[0];
-        pad_right = padding[0];
-        pad_bottom = padding[0];
-        break;
-      case 2:
-        pad_left = padding[0];
-        pad_top = padding[1];
-        pad_right = padding[0];
-        pad_bottom = padding[1];
-        break;
-      default:
-        pad_left = padding[0];
-        pad_top = padding[1];
-        pad_right = padding[2];
-        pad_bottom = padding[3];
-    }
-    uint8_t fill_r, fill_g, fill_b;
-
-    fill_r = fill_value[0];
-    fill_g = fill_value[0];
-    fill_b = fill_value[0];
-
-    if (fill_value.size() == 3) {
-      fill_r = fill_value[0];
-      fill_g = fill_value[1];
-      fill_b = fill_value[2];
-    }
-
-    std::shared_ptr<PadOp> tensor_op = std::make_shared<PadOp>(pad_top, pad_bottom, pad_left, pad_right,
-                                                               padding_mode, fill_r, fill_g, fill_b);
-    return tensor_op;
-  }
-
-  // Function to create CutOutOp.
-  std::shared_ptr<TensorOp> CutOut(int32_t length, int32_t num_patches) {
-    // Do some input validation.
-    if (length < 0) {
-      MS_LOG(ERROR) << "CutOut: length cannot be negative";
-      return nullptr;
-    }
-    if (num_patches < 0) {
-      MS_LOG(ERROR) << "CutOut: number of patches cannot be negative";
-      return nullptr;
-    }
-
-    std::shared_ptr<CutOutOp> tensor_op = std::make_shared<CutOutOp>(length, length, num_patches, false, 0, 0, 0);
-    return tensor_op;
+  return op;
 }
+
+// Function to create DecodeOperation.
+std::shared_ptr<DecodeOperation> Decode(bool rgb) {
+  auto op = std::make_shared<DecodeOperation>(rgb);
+  // Input validation
+  if (!op->ValidateParams()) {
+    return nullptr;
+  }
+  return op;
+}
+
+// Function to create ResizeOperation.
+std::shared_ptr<ResizeOperation> Resize(std::vector<int32_t> size) {
+  auto op = std::make_shared<ResizeOperation>(size);
+  // Input validation
+  if (!op->ValidateParams()) {
+    return nullptr;
+  }
+  return op;
+}
+
+// Function to create RandomCropOperation.
+std::shared_ptr<RandomCropOperation> RandomCrop(std::vector<int32_t> size, std::vector<int32_t> padding,
+                                                bool pad_if_needed, std::vector<uint8_t> fill_value) {
+  auto op = std::make_shared<RandomCropOperation>(size);
+  // Input validation
+  if (!op->ValidateParams()) {
+    return nullptr;
+  }
+  return op;
+}
+
+// Function to create CenterCropOperation.
+std::shared_ptr<CenterCropOperation> CenterCrop(std::vector<int32_t> size) {
+  auto op = std::make_shared<CenterCropOperation>(size);
+  // Input validation
+  if (!op->ValidateParams()) {
+    return nullptr;
+  }
+  return op;
+}
+
+// Function to create UniformAugOperation.
+std::shared_ptr<UniformAugOperation> UniformAug(std::vector<std::shared_ptr<TensorOperation>> op_list,
+                                                int32_t num_ops) {
+  auto op = std::make_shared<UniformAugOperation>(op_list, num_ops);
+  // Input validation
+  if (!op->ValidateParams()) {
+    return nullptr;
+  }
+  return op;
+}
+
+// Function to create RandomHorizontalFlipOperation.
+std::shared_ptr<RandomHorizontalFlipOperation> RandomHorizontalFlip(float probability) {
+  auto op = std::make_shared<RandomHorizontalFlipOperation>(probability);
+  // Input validation
+  if (!op->ValidateParams()) {
+    return nullptr;
+  }
+  return op;
+}
+
+// Function to create RandomVerticalFlipOperation.
+std::shared_ptr<RandomVerticalFlipOperation> RandomVerticalFlip(float probability) {
+  auto op = std::make_shared<RandomVerticalFlipOperation>(probability);
+  // Input validation
+  if (!op->ValidateParams()) {
+    return nullptr;
+  }
+  return op;
+}
+
+// Function to create PadOperation.
+std::shared_ptr<PadOperation> Pad(std::vector<int32_t> padding, std::vector<uint8_t> fill_value,
+                                  BorderType padding_mode) {
+  auto op = std::make_shared<PadOperation>(padding, fill_value, padding_mode);
+  // Input validation
+  if (!op->ValidateParams()) {
+    return nullptr;
+  }
+  return op;
+}
+
+// Function to create CutOutOp.
+std::shared_ptr<CutOutOperation> CutOut(int32_t length, int32_t num_patches) {
+  auto op = std::make_shared<CutOutOperation>(length, num_patches);
+  // Input validation
+  if (!op->ValidateParams()) {
+    return nullptr;
+  }
+  return op;
+}
+
+/* ####################################### Derived TensorOperation classes ################################# */
+
+// NormalizeOperation
+NormalizeOperation::NormalizeOperation(std::vector<float> mean, std::vector<float> std) : mean_(mean), std_(std) {}
+
+bool NormalizeOperation::ValidateParams() {
+  if (mean_.size() != 3) {
+    MS_LOG(ERROR) << "Normalize: mean vector has incorrect size: " << mean_.size();
+    return false;
+  }
+
+  if (std_.size() != 3) {
+    MS_LOG(ERROR) << "Normalize: std vector has incorrect size: " << std_.size();
+    return false;
+  }
+
+  return true;
+}
+
+std::shared_ptr<TensorOp> NormalizeOperation::Build() {
+  return std::make_shared<NormalizeOp>(mean_[0], mean_[1], mean_[2], std_[0], std_[1], std_[2]);
+}
+
+// DecodeOperation
+DecodeOperation::DecodeOperation(bool rgb) : rgb_(rgb) {}
+
+bool DecodeOperation::ValidateParams() { return true; }
+
+std::shared_ptr<TensorOp> DecodeOperation::Build() { return std::make_shared<DecodeOp>(rgb_); }
+
+// ResizeOperation
+ResizeOperation::ResizeOperation(std::vector<int32_t> size) : size_(size) {}
+
+bool ResizeOperation::ValidateParams() {
+  if (size_.empty() || size_.size() > 2) {
+    MS_LOG(ERROR) << "Resize: size vector has incorrect size: " << size_.size();
+    return false;
+  }
+  return true;
+}
+
+std::shared_ptr<TensorOp> ResizeOperation::Build() {
+  int32_t height = size_[0];
+  int32_t width = 0;
+
+  // User specified the width value.
+  if (size_.size() == 2) {
+    width = size_[1];
+  }
+
+  return std::make_shared<ResizeOp>(height, width);
+}
+
+// RandomCropOperation
+RandomCropOperation::RandomCropOperation(std::vector<int32_t> size, std::vector<int32_t> padding, bool pad_if_needed,
+                                         std::vector<uint8_t> fill_value)
+    : size_(size), padding_(padding), pad_if_needed_(pad_if_needed), fill_value_(fill_value) {}
+
+bool RandomCropOperation::ValidateParams() {
+  if (size_.empty() || size_.size() > 2) {
+    MS_LOG(ERROR) << "RandomCrop: size vector has incorrect size: " << size_.size();
+    return false;
+  }
+
+  if (padding_.empty() || padding_.size() != 4) {
+    MS_LOG(ERROR) << "RandomCrop: padding vector has incorrect size: padding.size()";
+    return false;
+  }
+
+  if (fill_value_.empty() || fill_value_.size() != 3) {
+    MS_LOG(ERROR) << "RandomCrop: fill_value vector has incorrect size: fill_value.size()";
+    return false;
+  }
+  return true;
+}
+
+std::shared_ptr<TensorOp> RandomCropOperation::Build() {
+  int32_t crop_height = size_[0];
+  int32_t crop_width = 0;
+
+  int32_t pad_top = padding_[0];
+  int32_t pad_bottom = padding_[1];
+  int32_t pad_left = padding_[2];
+  int32_t pad_right = padding_[3];
+
+  uint8_t fill_r = fill_value_[0];
+  uint8_t fill_g = fill_value_[1];
+  uint8_t fill_b = fill_value_[2];
+
+  // User has specified the crop_width value.
+  if (size_.size() == 2) {
+    crop_width = size_[1];
+  }
+
+  auto tensor_op = std::make_shared<RandomCropOp>(crop_height, crop_width, pad_top, pad_bottom, pad_left, pad_right,
+                                                  BorderType::kConstant, pad_if_needed_, fill_r, fill_g, fill_b);
+  return tensor_op;
+}
+
+// CenterCropOperation
+CenterCropOperation::CenterCropOperation(std::vector<int32_t> size) : size_(size) {}
+
+bool CenterCropOperation::ValidateParams() {
+  if (size_.empty() || size_.size() > 2) {
+    MS_LOG(ERROR) << "CenterCrop: size vector has incorrect size.";
+    return false;
+  }
+  return true;
+}
+
+std::shared_ptr<TensorOp> CenterCropOperation::Build() {
+  int32_t crop_height = size_[0];
+  int32_t crop_width = 0;
+
+  // User has specified crop_width.
+  if (size_.size() == 2) {
+    crop_width = size_[1];
+  }
+
+  std::shared_ptr<CenterCropOp> tensor_op = std::make_shared<CenterCropOp>(crop_height, crop_width);
+  return tensor_op;
+}
+
+// UniformAugOperation
+UniformAugOperation::UniformAugOperation(std::vector<std::shared_ptr<TensorOperation>> op_list, int32_t num_ops)
+    : op_list_(op_list), num_ops_(num_ops) {}
+
+bool UniformAugOperation::ValidateParams() { return true; }
+
+std::shared_ptr<TensorOp> UniformAugOperation::Build() {
+  std::vector<std::shared_ptr<TensorOp>> tensor_ops;
+  for (auto &op : op_list_) {
+    tensor_ops.push_back(op->Build());
+  }
+  std::shared_ptr<UniformAugOp> tensor_op = std::make_shared<UniformAugOp>(tensor_ops, num_ops_);
+  return tensor_op;
+}
+
+// RandomHorizontalFlipOperation
+RandomHorizontalFlipOperation::RandomHorizontalFlipOperation(float probability) : probability_(probability) {}
+
+bool RandomHorizontalFlipOperation::ValidateParams() { return true; }
+
+std::shared_ptr<TensorOp> RandomHorizontalFlipOperation::Build() {
+  std::shared_ptr<RandomHorizontalFlipOp> tensor_op = std::make_shared<RandomHorizontalFlipOp>(probability_);
+  return tensor_op;
+}
+
+// RandomVerticalFlipOperation
+RandomVerticalFlipOperation::RandomVerticalFlipOperation(float probability) : probability_(probability) {}
+
+bool RandomVerticalFlipOperation::ValidateParams() { return true; }
+
+std::shared_ptr<TensorOp> RandomVerticalFlipOperation::Build() {
+  std::shared_ptr<RandomVerticalFlipOp> tensor_op = std::make_shared<RandomVerticalFlipOp>(probability_);
+  return tensor_op;
+}
+
+// PadOperation
+PadOperation::PadOperation(std::vector<int32_t> padding, std::vector<uint8_t> fill_value, BorderType padding_mode)
+    : padding_(padding), fill_value_(fill_value), padding_mode_(padding_mode) {}
+
+bool PadOperation::ValidateParams() {
+  if (padding_.empty() || padding_.size() == 3 || padding_.size() > 4) {
+    MS_LOG(ERROR) << "Pad: padding vector has incorrect size: padding.size()";
+    return false;
+  }
+
+  if (fill_value_.empty() || (fill_value_.size() != 1 && fill_value_.size() != 3)) {
+    MS_LOG(ERROR) << "Pad: fill_value vector has incorrect size: fill_value.size()";
+    return false;
+  }
+  return true;
+}
+
+std::shared_ptr<TensorOp> PadOperation::Build() {
+  int32_t pad_top, pad_bottom, pad_left, pad_right;
+  switch (padding_.size()) {
+    case 1:
+      pad_left = padding_[0];
+      pad_top = padding_[0];
+      pad_right = padding_[0];
+      pad_bottom = padding_[0];
+      break;
+    case 2:
+      pad_left = padding_[0];
+      pad_top = padding_[1];
+      pad_right = padding_[0];
+      pad_bottom = padding_[1];
+      break;
+    default:
+      pad_left = padding_[0];
+      pad_top = padding_[1];
+      pad_right = padding_[2];
+      pad_bottom = padding_[3];
+  }
+  uint8_t fill_r, fill_g, fill_b;
+
+  fill_r = fill_value_[0];
+  fill_g = fill_value_[0];
+  fill_b = fill_value_[0];
+
+  if (fill_value_.size() == 3) {
+    fill_r = fill_value_[0];
+    fill_g = fill_value_[1];
+    fill_b = fill_value_[2];
+  }
+
+  std::shared_ptr<PadOp> tensor_op =
+    std::make_shared<PadOp>(pad_top, pad_bottom, pad_left, pad_right, padding_mode_, fill_r, fill_g, fill_b);
+  return tensor_op;
+}
+
+// CutOutOperation
+CutOutOperation::CutOutOperation(int32_t length, int32_t num_patches) : length_(length), num_patches_(num_patches) {}
+
+bool CutOutOperation::ValidateParams() {
+  if (length_ < 0) {
+    MS_LOG(ERROR) << "CutOut: length cannot be negative";
+    return false;
+  }
+  if (num_patches_ < 0) {
+    MS_LOG(ERROR) << "CutOut: number of patches cannot be negative";
+    return false;
+  }
+  return true;
+}
+
+std::shared_ptr<TensorOp> CutOutOperation::Build() {
+  std::shared_ptr<CutOutOp> tensor_op = std::make_shared<CutOutOp>(length_, length_, num_patches_, false, 0, 0, 0);
+  return tensor_op;
+}
+
 }  // namespace vision
 }  // namespace dataset
 }  // namespace mindspore

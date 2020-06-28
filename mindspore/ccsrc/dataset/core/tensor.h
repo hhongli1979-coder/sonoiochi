@@ -46,7 +46,7 @@ namespace py = pybind11;
 namespace mindspore {
 namespace dataset {
 class Tensor;
-template<typename T>
+template <typename T>
 class Allocator;
 
 using CharAllocPtr = std::unique_ptr<Allocator<unsigned char>>;

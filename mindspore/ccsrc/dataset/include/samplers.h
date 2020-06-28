@@ -32,66 +32,59 @@ namespace mindspore {
 namespace dataset {
 namespace sampler {
 
-  /// Function to create a Distributed Sampler.
-  /// @notes A Sampler that access a shard of the dataset.
-  /// @param num_shards - Number of shards to divide the dataset into.
-  /// @param shard_id - Shard ID of the current shard within num_shards.
-  /// @param shuffle - If true, the indices are shuffled.
-  /// @param num_samples - The number of samples to draw (default to all elements).
-  /// @param seed - The seed in use when shuffle is true.
-  /// @return Shared pointer to the current Sampler.
-  std::shared_ptr<Sampler> DistributedSampler(int64_t num_shards, int64_t shard_id,
-                                              bool shuffle = true,
-                                              int64_t num_samples = 0,
-                                              uint32_t seed = 1);
+/// Function to create a Distributed Sampler.
+/// @notes A Sampler that access a shard of the dataset.
+/// @param num_shards - Number of shards to divide the dataset into.
+/// @param shard_id - Shard ID of the current shard within num_shards.
+/// @param shuffle - If true, the indices are shuffled.
+/// @param num_samples - The number of samples to draw (default to all elements).
+/// @param seed - The seed in use when shuffle is true.
+/// @return Shared pointer to the current Sampler.
+std::shared_ptr<Sampler> DistributedSampler(int64_t num_shards, int64_t shard_id, bool shuffle = true,
+                                            int64_t num_samples = 0, uint32_t seed = 1);
 
-  /// Function to create a PK Sampler.
-  /// @notes Samples K elements for each P class in the dataset.
-  ///        This will sample all classes.
-  /// @param num_val - Number of elements to sample for each class.
-  /// @param shuffle - If true, the class IDs are shuffled.
-  /// @param num_samples - The number of samples to draw (default to all elements).
-  /// @return Shared pointer to the current Sampler.
-  std::shared_ptr<Sampler> PKSampler(int64_t num_val, bool shuffle = false,
-                                     int64_t num_samples = 0);
+/// Function to create a PK Sampler.
+/// @notes Samples K elements for each P class in the dataset.
+///        This will sample all classes.
+/// @param num_val - Number of elements to sample for each class.
+/// @param shuffle - If true, the class IDs are shuffled.
+/// @param num_samples - The number of samples to draw (default to all elements).
+/// @return Shared pointer to the current Sampler.
+std::shared_ptr<Sampler> PKSampler(int64_t num_val, bool shuffle = false, int64_t num_samples = 0);
 
-  /// Function to create a Random Sampler.
-  /// @notes Samples the elements randomly.
-  /// @param replacement - If True, put the sample ID back for the next draw.
-  /// @param num_samples - The number of samples to draw (default to all elements).
-  /// @return Shared pointer to the current Sampler.
-  std::shared_ptr<Sampler> RandomSampler(bool replacement = false,
-                                         int64_t num_samples = 0);
+/// Function to create a Random Sampler.
+/// @notes Samples the elements randomly.
+/// @param replacement - If True, put the sample ID back for the next draw.
+/// @param num_samples - The number of samples to draw (default to all elements).
+/// @return Shared pointer to the current Sampler.
+std::shared_ptr<Sampler> RandomSampler(bool replacement = false, int64_t num_samples = 0);
 
-  /// Function to create a Sequential Sampler.
-  /// @notes Samples the dataset elements sequentially, same as not having a sampler.
-  /// @param start_index - Index to start sampling at (dafault to start at first id).
-  /// @param num_samples - The number of samples to draw (default to all elements).
-  /// @return Shared pointer to the current Sampler.
-  std::shared_ptr<Sampler> SequentialSampler(int64_t start_index = 0,
-                                             int64_t num_samples = 0);
+/// Function to create a Sequential Sampler.
+/// @notes Samples the dataset elements sequentially, same as not having a sampler.
+/// @param start_index - Index to start sampling at (dafault to start at first id).
+/// @param num_samples - The number of samples to draw (default to all elements).
+/// @return Shared pointer to the current Sampler.
+std::shared_ptr<Sampler> SequentialSampler(int64_t start_index = 0, int64_t num_samples = 0);
 
-  /// Function to create a Subset Random Sampler.
-  /// @notes Samples the elements randomly from a sequence of indices.
-  /// @param indices - A vector sequence of indices.
-  /// @param num_samples - The number of samples to draw (default to all elements).
-  /// @return Shared pointer to the current Sampler.
-  std::shared_ptr<Sampler> SubsetRandomSampler(const std::vector<int64_t> &indices,
-                                               int64_t num_samples = 0);
+/// Function to create a Subset Random Sampler.
+/// @notes Samples the elements randomly from a sequence of indices.
+/// @param indices - A vector sequence of indices.
+/// @param num_samples - The number of samples to draw (default to all elements).
+/// @return Shared pointer to the current Sampler.
+std::shared_ptr<Sampler> SubsetRandomSampler(const std::vector<int64_t> &indices, int64_t num_samples = 0);
 
-  /// Function to create a Weighted Random Sampler.
-  /// @notes Samples the elements from [0, len(weights) - 1] randomly with the given
-  ///        weights (probabilities).
-  /// @param weights - A vector sequence of weights, not necessarily summing up to 1.
-  /// @param num_samples - The number of samples to draw (default to all elements).
-  /// @param replacement - If True, put the sample ID back for the next draw.
-  /// @return Shared pointer to the current Sampler.
-  std::shared_ptr<Sampler> WeightedRandomSampler(const std::vector<double> &weights,
-                                                 int64_t num_samples = 0,
-                                                 bool replacement = true);
+/// Function to create a Weighted Random Sampler.
+/// @notes Samples the elements from [0, len(weights) - 1] randomly with the given
+///        weights (probabilities).
+/// @param weights - A vector sequence of weights, not necessarily summing up to 1.
+/// @param num_samples - The number of samples to draw (default to all elements).
+/// @param replacement - If True, put the sample ID back for the next draw.
+/// @return Shared pointer to the current Sampler.
+std::shared_ptr<Sampler> WeightedRandomSampler(const std::vector<double> &weights, int64_t num_samples = 0,
+                                               bool replacement = true);
 
 }  // namespace sampler
 }  // namespace dataset
 }  // namespace mindspore
 
-#endif // DATASET_API_SAMPLERS_H_
+#endif  // DATASET_API_SAMPLERS_H_
