@@ -19,7 +19,7 @@
 
 #include <functional>
 #include <string>
-#include "tools/lite/schema/ms_generated.h"
+#include "tools/lite/schema/inner/ms_generated.h"
 
 namespace mindspore {
 namespace lite {
