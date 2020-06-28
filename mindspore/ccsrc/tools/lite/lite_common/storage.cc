@@ -14,12 +14,13 @@
  * limitations under the License.
  */
 
-#include "tools/lite/common/storage.h"
+#include "tools/lite/lite_common/storage.h"
 #include "flatbuffers/flatbuffers.h"
-#include "tools/lite/common/file_utils.h"
 #include "utils/log_adapter.h"
+#include "tools/lite/lite_common/file_utils.h"
 
-namespace mindspore::lite {
+namespace mindspore {
+namespace lite {
 int Storage::Save(const GraphDefT &graph, const std::string &outputPath) {
   flatbuffers::FlatBufferBuilder builder(1024);
   auto offset = GraphDef::Pack(builder, &graph);
@@ -28,40 +29,36 @@ int Storage::Save(const GraphDefT &graph, const std::string &outputPath) {
   auto content = builder.GetBufferPointer();
   if (content == nullptr) {
     MS_LOG(ERROR) << "GetBufferPointer nullptr";
-    return 0;
-  }
-  std::string tmpPath = outputPath + ".ms";
-  std::string realPath = RealPath(tmpPath.c_str());
-  if (realPath.empty()) {
-    MS_LOG(ERROR) << "Output file path '" << outputPath.c_str() << "' is not valid";
-    return 0;
+    return RET_ERROR;
   }
 
-  std::ofstream output(realPath, std::ofstream::binary);
+  std::ofstream output(outputPath + ".ms", std::ofstream::binary);
   if (!output.is_open()) {
     MS_LOG(ERROR) << "ofstream open failed";
-    return 0;
+    return RET_ERROR;
   }
+
   output.write((const char *)content, size);
   output.close();
-  return 0;
+  return RET_OK;
 }
 
 GraphDefT *Storage::Load(const std::string &inputPath) {
   size_t size;
   auto buf = ReadFile(inputPath.c_str(), &size);
   if (buf == nullptr) {
-    MS_LOG(ERROR) << "the file buffer is nullptr";
+    //MS_LOG(ERROR)("the file buffer is nullptr");
     return nullptr;
   }
 
   flatbuffers::Verifier verify((const uint8_t *)buf, size);
-  if (!VerifyGraphDefBuffer(verify)) {
-    MS_LOG(ERROR) << "the buffer is invalid and fail to create graph";
+  if (false == VerifyGraphDefBuffer(verify)) {
+    //MS_LOG(ERROR)("the buffer is invalid and fail to create graph");
     return nullptr;
   }
 
-  auto graphDefT = UnPackGraphDef(buf);
+  auto graphDefT = mindspore::lite::UnPackGraphDef(buf);
   return graphDefT.release();
 }
-}  // namespace mindspore::lite
+}  // namespace predict
+}  // namespace mindspore

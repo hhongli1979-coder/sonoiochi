@@ -20,7 +20,7 @@
 #include <string>
 #include <memory>
 #include "tools/lite/converter/converter.h"
-#include "common/module_registry.h"
+#include "tools/lite/lite_common/module_registry.h"
 #include "tools/lite/converter/parser/tflite/tflite_model_parser.h"
 #include "tools/lite/converter/graphdef_transform.h"
 

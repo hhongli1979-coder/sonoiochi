@@ -19,7 +19,7 @@
 
 #include <string>
 #include <unordered_map>
-#include "tools/lite/common/module_registry.h"
+#include "tools/lite/lite_common/module_registry.h"
 #include "build/mindspore/proto/onnx.pb.h"
 #include "tools/lite/converter/parser/onnx/onnx_node_parser.h"
 

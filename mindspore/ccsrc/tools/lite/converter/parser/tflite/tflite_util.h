@@ -17,8 +17,8 @@
 #ifndef MS_TFLITE_UTIL_H
 #define MS_TFLITE_UTIL_H
 
-#include <common/errorcode.h>
-#include "common/mslog.h"
+
+#include "utils/log_adapter.h"
 #include "tools/lite/schema/inner/ms_generated.h"
 #include "build/converter/proto/tflite/schema_generated.h"
 
@@ -28,7 +28,7 @@ namespace mindspore {
 namespace lite {
 predict::PadMode GetPadMode(tflite::Padding tflite_padmode);
 
-size_t GetDataTypeSize(const mindspore::predict::DataType &data_type);
+size_t GetDataTypeSize(const mindspore::lite::DataType &data_type);
 
 ActivationType GetActivationFunctionType(tflite::ActivationFunctionType tfliteAFType);
 

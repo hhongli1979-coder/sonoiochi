@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,13 +14,16 @@
  * limitations under the License.
  */
 
-#ifndef MINNIE_COMMON_FUNC_UTILS_H_
-#define MINNIE_COMMON_FUNC_UTILS_H_
+#ifndef MINDSPORE_PREDICT_IMAGE_UTILS_H
+#define MINDSPORE_PREDICT_IMAGE_UTILS_H
+
+#include <string>
+#include "include/tensor.h"
 
 namespace mindspore {
 namespace lite {
-void CoreDumpTraceFunc(int iSignum);
-}  // namespace lite
+Tensor *ReadImage(const std::string &path, DataType dt, Format format, int cvFlags);
+}  // namespace predict
 }  // namespace mindspore
 
-#endif  // MINNIE_COMMON_FUNC_UTILS_H_
+#endif  // MINDSPORE_PREDICT_IMAGE_UTILS_H

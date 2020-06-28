@@ -19,11 +19,13 @@
 
 #include <cmath>
 #include <unordered_map>
-#include "ms_generated.h"
-#include "common/errorcode.h"
+#include "tools/lite/schema/inner/ms_generated.h"
+#include "utils/log_adapter.h"
+
 
 namespace mindspore {
 namespace lite {
+using STATUS = int;
 size_t GetElementSize(const TensorDefT &tensor);
 
 size_t GetElementSize(const DataType &dataType);
@@ -96,7 +98,7 @@ class TensorCache {
   std::vector<int> graphInputs;
   int index = -1;
 };
-}  // namespace lite
+}  // namespace predict
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_TENSOR_UTIL_H

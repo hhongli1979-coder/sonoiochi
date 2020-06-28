@@ -20,14 +20,15 @@
 #include <cstdlib>
 #include <unordered_map>
 #include <unordered_set>
-#include <common/graph_util.h>
-
-#include "include/errorcode.h"
+#include "tools/lite/lite_common/graph_util.h"
 #include "tools/lite/schema/inner/ms_generated.h"
-#include "common/mslog.h"
+//#include "include/errorcode.h"
+#include "schema/inner/ms_generated.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
+using STATUS = int;
 enum InsertPlace { kBefore, kAfter };
 
 using NodeIter = std::vector<std::unique_ptr<OpDefT>>::iterator;
@@ -94,7 +95,7 @@ class OpGraphT : public OpGraph<OpNode> {
 
  private:
   int AddEdge(NODE_ID srcId, NODE_ID dstId);
-  int AddEdge(const OpDefT *srcNodeDef, const std::vector<std::unique_ptr<mindspore::predict::OpDefT>> *nodeDefs);
+  int AddEdge(const OpDefT *srcNodeDef, const std::vector<std::unique_ptr<mindspore::lite::OpDefT>> *nodeDefs);
 };
 }  // namespace predict
 }  // namespace mindspore

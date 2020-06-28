@@ -23,9 +23,7 @@
 #define __STDC_FORMAT_MACROS
 #include <inttypes.h>
 #undef __STDC_FORMAT_MACROS
-#include <csignal>
-#include "tools/lite/common/func_utils.h"
-#include "utils/log_adapter.h"
+#include "tools/lite/lite_common/func_utils.h"
 
 namespace mindspore {
 namespace lite {
@@ -53,15 +51,8 @@ _Unwind_Reason_Code PrintTraceArm(_Unwind_Context *ctx, void *d) {
 }
 #endif
 
-inline void KillProcess(const std::string &ret) {
-  MS_LOG(ERROR) << "mindspore Exit Tip:" << ret;
-  if (raise(SIGKILL) != 0) {
-    MS_LOG(ERROR) << "Send SIGKILL to kill process failed";
-  }
-}
-
 void CoreDumpTraceFunc(int iSignum) {
-  MS_LOG(ERROR) << "----- start get backtrace info -----";
+  MS_PRINT_ERROR("----- start get backtrace info -----");
 #if MS_USE_ARM
   int depth = 0;
   _Unwind_Backtrace(&PrintTraceArm, &depth);
@@ -76,7 +67,7 @@ void CoreDumpTraceFunc(int iSignum) {
     KillProcess("Get backtrace depth failed");
     return;
   }
-  MS_LOG(ERROR) << "Current stack depth is" << iStackDepth;
+  MS_PRINT_ERROR("Current stack depth is %d", iStackDepth);
   ppStrings = backtrace_symbols(apBuffer, iStackDepth);
   if (nullptr == ppStrings) {
     KillProcess("Get backtrace_symbols failed");
@@ -84,12 +75,12 @@ void CoreDumpTraceFunc(int iSignum) {
   }
 
   for (int iLoop = 0; iLoop < iStackDepth; iLoop++) {
-    MS_LOG(ERROR) << ppStrings[iLoop];
+    MS_PRINT_ERROR("%s \n", ppStrings[iLoop]);
   }
 #endif
-  MS_LOG(ERROR) << "----- finish get backtrace info -----";
+  MS_PRINT_ERROR("----- finish get backtrace info -----");
   KillProcess("Exit after core dump");
   return;  // try exit 1
 }
-}  // namespace lite
+}  // namespace predict
 }  // namespace mindspore

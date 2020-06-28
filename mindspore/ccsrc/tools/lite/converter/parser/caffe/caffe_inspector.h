@@ -21,8 +21,8 @@
 #include <string>
 #include <unordered_map>
 #include <memory>
-#include "proto/caffe/caffe.pb.h"
-#include "common/errorcode.h"
+#include "proto/caffe.pb.h"
+#include "tools/lite/lite_common/errorcode.h"
 
 namespace mindspore {
 namespace lite {

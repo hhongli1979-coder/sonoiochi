@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINNIE_COMMON_UTILS_H_
-#define MINNIE_COMMON_UTILS_H_
+#ifndef PREDICT_COMMON_UTILS_H_
+#define PREDICT_COMMON_UTILS_H_
 
 #include <stdint.h>
 #include <ctime>
@@ -24,7 +24,8 @@
 #include <set>
 #include <string>
 #include "utils/log_adapter.h"
-#include "tools/lite/common/option.h"
+#include "tools/lite/lite_common/option.h"
+#include "tools/lite/lite_common/errorcode.h"
 
 namespace mindspore {
 namespace lite {
@@ -184,7 +185,7 @@ inline Option<bool> GenericParseValue(const std::string &value) {
 
   return Option<bool>(None());
 }
-}  // namespace lite
+}  // namespace predict
 }  // namespace mindspore
 
-#endif  // MINNIE_COMMON_UTILS_H_
+#endif  // PREDICT_COMMON_UTILS_H_

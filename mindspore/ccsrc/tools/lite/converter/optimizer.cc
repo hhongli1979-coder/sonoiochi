@@ -15,7 +15,7 @@
  */
 
 #include "optimizer.h"
-#include "common/mslog.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace lite {
@@ -54,7 +54,7 @@ STATUS Optimizer::Run(GraphDefT *graphDefT) {
       for (auto pass : this->nodePasses) {
         status = pass->Run(new GraphNode(subGraph.get(), opDef.get()));
         if (status != RET_OK && status != RET_NO_CHANGE) {
-          MS_LOGE("Run NodePass failed");
+          MS_LOG(ERROR) << "Run NodePass failed";
           return status;
         } else {
           if (status == RET_OK) {
@@ -67,7 +67,7 @@ STATUS Optimizer::Run(GraphDefT *graphDefT) {
   for (auto pass : this->graphPasses) {
     status = pass->Run(graphDefT);
     if (status != RET_OK && status != RET_NO_CHANGE) {
-      MS_LOGE("Run GraphPass failed");
+      MS_LOG(ERROR) << "Run GraphPass failed";
       return status;
     } else {
       if (status == RET_OK) {

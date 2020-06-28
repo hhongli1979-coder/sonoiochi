@@ -17,8 +17,7 @@
 #ifndef PREDICT_TFLITE_NODE_PARSER_H
 #define PREDICT_TFLITE_NODE_PARSER_H
 
-#include "common/mslog.h"
-#include "common/errorcode.h"
+#include "utils/log_adapter.h"
 #include "tools/lite/schema/inner/ms_generated.h"
 #include "tools/lite/converter/parser/tflite/tflite_util.h"
 #include "build/tools/lite/converter/proto/tflite/schema_generated.h"
@@ -46,7 +45,7 @@ class TfliteNodeParser {
                    const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer, TensorCache *tensor_cache);
 
   STATUS CopyTfliteTensorData(const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                              const tflite::TensorT *tflite_tensor, mindspore::predict::TensorDefT *tensor);
+                              const tflite::TensorT *tflite_tensor, mindspore::lite::TensorDefT *tensor);
 
   DataType GetTfliteDataType(const tflite::TensorType &tflite_data_type);
 

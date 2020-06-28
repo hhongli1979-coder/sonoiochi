@@ -17,9 +17,9 @@
 #ifndef CONVERTER_FLAGS_H
 #define CONVERTER_FLAGS_H
 
-#include "tools/lite/common/flag_parser.h"
+#include "tools/lite/lite_common/flag_parser.h"
 #include "tools/lite/schema/inner/ms_generated.h"
-#include "schema/inner/op_generated.h"
+#include "tools/lite/schema/inner/op_generated.h"
 
 namespace mindspore {
 namespace lite {

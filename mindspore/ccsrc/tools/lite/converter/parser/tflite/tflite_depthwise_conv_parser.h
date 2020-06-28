@@ -33,7 +33,7 @@ class TfliteDepthwiseConv2DParser : public TfliteNodeParser {
                TensorCache *tensor_cache, bool quantizedModel) override;
 
  private:
-  STATUS ParseGroupDepthwiseConv(mindspore::predict::OpDefT *op, std::unique_ptr<DepthwiseConv2DT> &attr,
+  STATUS ParseGroupDepthwiseConv(mindspore::lite::OpDefT *op, std::unique_ptr<DepthwiseConv2DT> &attr,
                                  const std::unique_ptr<tflite::TensorT> &weightTensor, TensorCache *tensor_cache);
 };
 }  // namespace lite

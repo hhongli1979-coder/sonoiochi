@@ -14,11 +14,12 @@
  * limitations under the License.
  */
 
-#ifndef MINNIE_COMMON_OPTION_H_
-#define MINNIE_COMMON_OPTION_H_
+#ifndef PREDICT_COMMON_OPTION_H_
+#define PREDICT_COMMON_OPTION_H_
 
 #include <type_traits>
 #include <utility>
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace lite {
@@ -112,7 +113,7 @@ class Option {
   T data;
   State state;
 };
-}  // namespace lite
+}  // namespace predict
 }  // namespace mindspore
 
-#endif  // MINNIE_COMMON_OPTION_H_
+#endif  // PREDICT_COMMON_OPTION_H_

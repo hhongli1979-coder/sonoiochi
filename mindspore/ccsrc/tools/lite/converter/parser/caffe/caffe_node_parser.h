@@ -23,10 +23,11 @@
 #include "tools/lite/schema/inner/ms_generated.h"
 #include "proto/caffe.pb.h"
 #include "caffe_node_parser.h"
-#include "common/errorcode.h"
+#include "tools/lite/lite_common/errorcode.h"
 
 namespace mindspore {
 namespace lite {
+
 class CaffeNodeParser {
  public:
   explicit CaffeNodeParser(const std::string &nodeName) : name(nodeName) {}

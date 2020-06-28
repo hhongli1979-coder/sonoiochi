@@ -16,7 +16,7 @@
 
 #include <cmath>
 #include "caffe_batchnorm_parser.h"
-#include "common/tensor_util.h"
+#include "tools/lite/converter/common/tensor_util.h"
 
 #define CAFFE_BATCH_NORM_ESP_DEFAULT_FLOAT 0.00001
 #define CAFFE_BATCH_NORM_ESP_DEFAULT_DIFF_FLOAT 0.000000001
@@ -26,6 +26,7 @@ static const int CAFFE_BATCHNORMAL_TOP_SIZE = 1;
 
 namespace mindspore {
 namespace lite {
+using STATUS = int;
 STATUS CaffeBatchNormParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, OpDefT *op,
                                    std::vector<TensorDefT *> *weightVec) {
   op->name = proto.name();
@@ -36,14 +37,14 @@ STATUS CaffeBatchNormParser::Parse(const caffe::LayerParameter &proto, const caf
   // check bottom size
   if (proto.bottom_size() != CAFFE_BATCHNORMAL_BOTTOM_SIZE) {
     //MS_LOGE("Layer %s bottom numbers is error, it must be %d, but is %d", proto.name().c_str(),
-            CAFFE_BATCHNORMAL_BOTTOM_SIZE, proto.bottom_size());
+    //        CAFFE_BATCHNORMAL_BOTTOM_SIZE, proto.bottom_size());
     return RET_ERROR;
   }
 
   // check top size
   if (proto.top_size() != CAFFE_BATCHNORMAL_TOP_SIZE) {
     //MS_LOGE("Layer %s top numbers is error, it must be %d, but is %d", proto.name().c_str(), CAFFE_BATCHNORMAL_TOP_SIZE,
-            proto.top_size());
+    //        proto.top_size());
     return RET_ERROR;
   }
 

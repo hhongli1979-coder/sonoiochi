@@ -24,8 +24,7 @@
 #include "securec/include/securec.h"
 #include "tools/lite/converter/model_parser.h"
 #include "tools/lite/converter/parser/onnx/onnx_node_parser_registry.h"
-#include "common/tensor_util.h"
-#include "common/errorcode.h"
+#include "tools/lite/converter/common/tensor_util.h"
 #include <google/protobuf/io/coded_stream.h>
 #include <google/protobuf/io/zero_copy_stream_impl.h>
 #include <google/protobuf/text_format.h>

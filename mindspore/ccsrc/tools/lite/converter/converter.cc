@@ -15,17 +15,18 @@
  */
 
 #include <vector>
-#include "tools/lite/common/common.h"
-#include "tools/lite/common/file_utils.h"
-#include "ir/func_graph.h"
 #include "tools/lite/converter/converter.h"
+#include "tools/lite/lite_common/common.h"
+#include "tools/lite/lite_common/file_utils.h"
+#include "ir/func_graph.h"
+
 #include "utils/log_adapter.h"
 #include "utils/load_onnx/anf_converter.h"
-#include "tools/lite/converter/parser/anf/anf_to_fb.h"
-#include "tools/lite/common/storage.h"
-//#include "parser/caffe/caffe_converter.h"
-#include "parser/onnx/onnx_converter.h"
-#include "parser/tflite/tflite_converter.h"
+//#include "tools/lite/converter/parser/anf/anf_to_fb.h"
+#include "tools/lite/lite_common/storage.h"
+#include "parser/caffe/caffe_converter.h"
+//#include "parser/onnx/onnx_converter.h"
+//#include "parser/tflite/tflite_converter.h"
 using namespace std;
 
 namespace mindspore {
@@ -34,17 +35,17 @@ Converter::Converter() = default;
 
 Converter::~Converter() = default;
 
-// GraphDefT *Converter::Convert(const converter::Flags *flag) {
-//  // parse the model and weight file to generate inference data structure
-//  const std::string modelFile = flag->modelFile;
-//  const std::string weightFile = flag->weightFile;
-//  GraphDefT *graph = modelParser->Parse(modelFile, weightFile);
-//  if (graph == nullptr) {
-//    MS_LOG(ERROR) << "Parser model return nullptr";
-//    return nullptr;
-//  }
-//  // GraphDefTransform is for graph optimization(e.g., operation fusion) and
-//  // quantization
+GraphDefT *Converter::Convert(const converter::Flags *flag) {
+ // parse the model and weight file to generate inference data structure
+ const std::string modelFile = flag->modelFile;
+ const std::string weightFile = flag->weightFile;
+ GraphDefT *graph = modelParser->Parse(modelFile, weightFile);
+ if (graph == nullptr) {
+   MS_LOG(ERROR) << "Parser model return nullptr";
+   return nullptr;
+ }
+ // GraphDefTransform is for graph optimization(e.g., operation fusion) and
+ // quantization
 //  transform->SetGraphDef(graph);
 //  transform->CreateQuantizer(flag);
 //  auto status = transform->Transform(*flag);
@@ -52,8 +53,8 @@ Converter::~Converter() = default;
 //    MS_LOG(ERROR) << "Transform model failed %d", status;
 //    return nullptr;
 //  }
-//  return graph;
-//}
+ return graph;
+}
 
 int RunConverter(int argc, const char **argv) {
   auto flags = new converter::Flags;
@@ -65,7 +66,6 @@ int RunConverter(int argc, const char **argv) {
   // Load graph
   std::string modelName = flags->modelFile.substr(flags->modelFile.find_last_of(DELIM_SLASH) + 1);
   MS_LOG(INFO) << "start reading model file";
-
   //  if (status == RET_SUCCESS_EXIT) {
   //    return 0;
   //  }
@@ -75,32 +75,34 @@ int RunConverter(int argc, const char **argv) {
   //  }
   GraphDefT *fb_graph = nullptr;
   switch (flags->fmk) {
-      //    case FmkType_CAFFE: {
-      //      CaffeConverter caffeConverter;
-      //      fb_graph = caffeConverter.Convert(flags);
-      //    } break;
-    case FmkType_ONNX: {
-      OnnxConverter onnxConverter;
-      fb_graph = onnxConverter.Convert(flags);
-    } break;
-    case FmkType_TFLITE: {
-      TfliteConverter tfLiteConverter;
-      fb_graph = tfLiteConverter.Convert(flags);
-    } break;
-    case FmkType_MS: {
-      size_t size = 0;
-      char *graphBuf = ReadFile(flags->modelFile.c_str(), &size);
-      if (graphBuf == nullptr) {
-        MS_LOG(ERROR) << "Load graph failed while running %s", modelName.c_str();
-        return 1;
-      }
-      auto anf_graph = lite::AnfConverter::RunAnfConverter(graphBuf, size);
-      status = RunAnfToFb(*anf_graph, fb_graph);
-    }
+      case FmkType_CAFFE: {
+        MS_LOG(INFO) << "Enter Caffe";
+        CaffeConverter caffeConverter;
+        fb_graph = caffeConverter.Convert(flags);
+      } break;
+//    case FmkType_ONNX: {
+//      OnnxConverter onnxConverter;
+//      fb_graph = onnxConverter.Convert(flags);
+//    } break;
+//    case FmkType_TFLITE: {
+//      TfliteConverter tfLiteConverter;
+//      fb_graph = tfLiteConverter.Convert(flags);
+//    } break;
+//    case FmkType_MS: {
+//      size_t size = 0;
+//      char *graphBuf = ReadFile(flags->modelFile.c_str(), &size);
+//      if (graphBuf == nullptr) {
+//        MS_LOG(ERROR) << "Load graph failed while running %s", modelName.c_str();
+//        return 1;
+//      }
+//      auto anf_graph = lite::AnfConverter::RunAnfConverter(graphBuf, size);
+//      status = RunAnfToFb(*anf_graph, fb_graph);
+//    }
     default: {
       MS_LOG(ERROR) << "Unsupported fmkType: " << flags->fmk;
       return 1;
     }
+
   }
   ////   save graph to file
   Storage storage;

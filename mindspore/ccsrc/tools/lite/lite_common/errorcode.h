@@ -29,6 +29,7 @@ constexpr int RET_ERROR = -1;         /**< Common error code. */
 constexpr int RET_NULL_PTR = -2;      /**< NULL pointer returned.*/
 constexpr int RET_PARAM_INVALID = -3; /**< Invalid parameter.*/
 constexpr int RET_NO_CHANGE = -4;     /**< No change. */
+constexpr int RET_SUCCESS_EXIT = -5;  /**< No error but exit. */
 
 /* Executor error code, range: [-101,-200] */
 constexpr int RET_OUT_OF_TENSOR_RANGE = -101; /**< Failed to checking range. */
@@ -39,14 +40,14 @@ constexpr int RET_REENTRANT_ERROR = -103;     /**< Exist executor running. */
 constexpr int RET_GRAPH_FILE_ERR = -201; /**< Failed to verify graph file. */
 
 /* Node error code, range: [-301,-400] */
-constexpr int RET_NOT_FIND_OP = -301;        /**< Failed to find OP. */
-constexpr int RET_INVALID_OP_NAME = -302;    /**< Invalid OP name. */
-constexpr int RET_INVALID_OP_ATTR = -303;    /**< Invalid OP attr. */
-constexpr int RET_OP_EXECUTE_FAILURE = -304; /**< Failed to execution OP. */
+constexpr int RET_NOT_FIND_OP = -301;        /**< Failed to find operator. */
+constexpr int RET_INVALID_OP_NAME = -302;    /**< Invalid operator name. */
+constexpr int RET_INVALID_OP_ATTR = -303;    /**< Invalid operator attr. */
+constexpr int RET_OP_EXECUTE_FAILURE = -304; /**< Failed to execution operator. */
 
 /* Tensor error code, range: [-401,-500] */
 constexpr int RET_FORMAT_ERR = -401; /**< Failed to checking tensor format. */
-}  // namespace lite
+}  // namespace predict
 }  // namespace mindspore
 
 #endif  // PREDICT_INCLUDE_ERRORCODE_H_

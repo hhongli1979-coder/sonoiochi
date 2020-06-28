@@ -16,7 +16,7 @@
 #ifdef __ANDROID__
 #include <sys/auxv.h>
 #endif
-#include "tools/lite/common/utils.h"
+#include "tools/lite/lite_common/utils.h"
 
 namespace mindspore {
 namespace lite {
@@ -256,5 +256,5 @@ uint32_t getHwCap(int hwcap_type) {
   return ret;
 }
 #endif
-}  // namespace lite
+}  // namespace predict
 }  // namespace mindspore

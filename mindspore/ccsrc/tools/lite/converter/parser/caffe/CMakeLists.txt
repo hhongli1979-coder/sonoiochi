@@ -1,5 +1,7 @@
-file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/../../proto/caffe/caffe.proto" DESTINATION ${CMAKE_BINARY_DIR}/proto)
-file(GLOB CAFFE_PROTO "" ${CMAKE_BINARY_DIR}/proto/caffe.proto)
+file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/caffe.proto" DESTINATION ${CMAKE_BINARY_DIR}/tools/lite/converter/proto)
+include_directories(${CMAKE_BINARY_DIR}/tools/lite/converter)
+
+file(GLOB CAFFE_PROTO "" ${CMAKE_BINARY_DIR}/tools/lite/converter/proto/*.proto)
 ms_protobuf_generate(CAFFE_PROTO_SRCS CAFFE_PROTO_HDRS ${CAFFE_PROTO})
 add_library(caffe_proto STATIC ${CAFFE_PROTO_SRCS})
 set_target_properties(caffe_proto PROPERTIES COMPILE_FLAGS "-Wno-unused-variable")
@@ -60,4 +62,6 @@ add_library(caffe_parser_mid OBJECT
         ${CMAKE_CURRENT_SOURCE_DIR}/caffe_interp_parser.h)
 
 add_dependencies(caffe_parser_mid caffe_proto)
+set_target_properties(caffe_parser_mid PROPERTIES COMPILE_FLAGS "-Wno-unused-variable")
 target_link_libraries(caffe_parser_mid caffe_proto)
+message("===============end caffe=========================")

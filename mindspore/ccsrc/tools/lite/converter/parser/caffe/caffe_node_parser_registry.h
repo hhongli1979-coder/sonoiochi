@@ -19,9 +19,8 @@
 
 #include <string>
 #include <unordered_map>
-#include "common/module_registry.h"
+#include "tools/lite/lite_common/module_registry.h"
 #include "tools/lite/converter/parser/caffe/caffe_node_parser.h"
-#include "common/errorcode.h"
 #include "proto/caffe.pb.h"
 
 namespace mindspore::lite {

@@ -20,7 +20,7 @@
 namespace mindspore {
 namespace lite {
 STATUS TfliteNodeParser::CopyTfliteTensorData(const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                       const tflite::TensorT *tflite_tensor, mindspore::predict::TensorDefT *tensor) {
+                                       const tflite::TensorT *tflite_tensor, mindspore::lite::TensorDefT *tensor) {
   auto count = 1;
   std::for_each(tflite_tensor->shape.begin(), tflite_tensor->shape.end(), [&](int32_t sha) { count *= sha; });
   auto data_size = count * GetDataTypeSize(tensor->dataType);
@@ -41,7 +41,7 @@ STATUS TfliteNodeParser::CopyTfliteTensorData(const std::vector<std::unique_ptr<
 
 STATUS TfliteNodeParser::ParseWeight(const std::vector<tflite::TensorT *> &weight_tenosrs,
                                      const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                     mindspore::predict::TensorCache *tensor_cache, Format format) {
+                                     mindspore::lite::TensorCache *tensor_cache, Format format) {
   for (const auto &weight_tensor : weight_tenosrs) {
     auto idx = tensor_cache->FindTensor(weight_tensor->name);
     if (idx < 0) {
@@ -84,12 +84,12 @@ STATUS TfliteNodeParser::ParseBias(const std::vector<tflite::TensorT *> &bias_te
 }
 
 DataType TfliteNodeParser::GetTfliteDataType(const tflite::TensorType &tflite_data_type) {
-  static std::unordered_map<int, mindspore::predict::DataType> type_map = {
-    {tflite::TensorType_FLOAT32, mindspore::predict::DataType_DT_FLOAT},
-    {tflite::TensorType_FLOAT16, mindspore::predict::DataType_DT_FLOAT16},
-    {tflite::TensorType_INT32, mindspore::predict::DataType_DT_INT32},
-    {tflite::TensorType_UINT8, mindspore::predict::DataType_DT_UINT8},
-    {tflite::TensorType_INT16, mindspore::predict::DataType_DT_INT16},
+  static std::unordered_map<int, mindspore::lite::DataType> type_map = {
+    {tflite::TensorType_FLOAT32, mindspore::lite::DataType_DT_FLOAT},
+    {tflite::TensorType_FLOAT16, mindspore::lite::DataType_DT_FLOAT16},
+    {tflite::TensorType_INT32, mindspore::lite::DataType_DT_INT32},
+    {tflite::TensorType_UINT8, mindspore::lite::DataType_DT_UINT8},
+    {tflite::TensorType_INT16, mindspore::lite::DataType_DT_INT16},
   };
   auto iter = type_map.find(tflite_data_type);
   if (iter == type_map.end()) {

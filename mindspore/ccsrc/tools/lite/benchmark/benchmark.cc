@@ -19,7 +19,7 @@
 #undef __STDC_FORMAT_MACROS
 #include <cmath>
 #include "tools/lite/benchmark/benchmark.h"
-#include "tools/lite/common/common.h"
+#include "tools/lite/lite_common/common.h"
 #include "include/inference.h"
 #include "include/ms_tensor.h"
 #include "utils/log_adapter.h"

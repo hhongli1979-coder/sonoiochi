@@ -1,6 +1,10 @@
 file(GLOB_RECURSE DEVICE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "common/*.cc"
     "kernel_info.cc" "kernel_runtime.cc" "memory_manager.cc" "kernel_runtime_manager.cc" "convert_tensor_utils.cc" "kernel_runtime_extends.cc"
 )
+file(GLOB_RECURSE _DEVICE_LITE_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
+        lite/*.cc
+)
+list(REMOVE_ITEM DEVICE_SRC_LIST ${_DEVICE_LITE_SRC_FILES})
 
 list(REMOVE_ITEM DEVICE_SRC_LIST "lite/kernel_runtime_extends.cc")
 
@@ -16,6 +20,10 @@ endif ()
 
 if (ENABLE_CPU)
     file(GLOB_RECURSE CPU_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "cpu/*.cc")
+    file(GLOB_RECURSE _ARM_LITE_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
+            cpu/arm/*.cc
+            )
+    list(REMOVE_ITEM CPU_SRC_LIST ${_ARM_LITE_SRC_FILES})
     if (NOT ENABLE_MPI)
         list(REMOVE_ITEM CPU_SRC_LIST "cpu/mpi/mpi_adapter.cc")
     endif ()
@@ -70,3 +78,4 @@ endif ()
 set_property(SOURCE ${DEVICE_SRC_LIST} ${D_SRC_LIST} ${CPU_SRC_LIST}
     PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_DEVICE)
 add_library(_mindspore_device_obj OBJECT ${DEVICE_SRC_LIST} ${D_SRC_LIST} ${CPU_SRC_LIST})
+set_target_properties(_mindspore_device_obj PROPERTIES COMPILE_FLAGS "-Wno-unused-variable")

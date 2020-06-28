@@ -24,10 +24,10 @@
 #define MSPREDICT_API __attribute__((visibility("default")))
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 class ModuleBase {
  public:
-  virtual ~ModuleBase() = default;
+  virtual ~ModuleBase() {}
 };
 
 template <typename T>
@@ -35,13 +35,18 @@ class Module;
 
 class ModuleRegistry {
  public:
-  ModuleRegistry() = default;
+  ModuleRegistry() {}
 
-  virtual ~ModuleRegistry() = default;
+  virtual ~ModuleRegistry() {}
 
   template <class T>
-  bool Register(const std::string &name, const T &t) {
-    modules[name] = &t;
+  bool Register(const std::string &name, T *t) {
+    if (t == nullptr) {
+      //MS_LOGE("t is nullptr");
+      return false;
+    }
+    modules[name] = t;
+
     return true;
   }
 
@@ -51,7 +56,7 @@ class ModuleRegistry {
     if (it == modules.end()) {
       return nullptr;
     }
-    auto *module = (Module<T> *)it->second;
+    Module<T> *module = (Module<T> *)it->second;
     if (module == nullptr) {
       return nullptr;
     } else {
@@ -65,7 +70,7 @@ class ModuleRegistry {
     if (it == modules.end()) {
       return nullptr;
     }
-    auto *module = (Module<T> *)it->second;
+    Module<T> *module = (Module<T> *)it->second;
     if (module == nullptr) {
       return nullptr;
     } else {
@@ -74,7 +79,7 @@ class ModuleRegistry {
   }
 
  protected:
-  std::unordered_map<std::string, const ModuleBase *> modules;
+  std::unordered_map<std::string, ModuleBase *> modules;
 };
 
 ModuleRegistry *GetRegistryInstance() MSPREDICT_API;
@@ -82,14 +87,11 @@ ModuleRegistry *GetRegistryInstance() MSPREDICT_API;
 template <class T>
 class ModuleRegistrar {
  public:
-  ModuleRegistrar(const std::string &name, const T &module) {
+  ModuleRegistrar(const std::string &name, T *module) {
+    MS_ASSERT(module != nullptr);
     auto registryInstance = GetRegistryInstance();
-    if (registryInstance == nullptr) {
-      MS_LOG(WARNING) << "registryInstance is nullptr.";
-
-    } else {
-      registryInstance->Register(name, module);
-    }
+    MS_ASSERT(registryInstance != nullptr);
+    registryInstance->Register(name, module);
   }
 };
 }  // namespace predict

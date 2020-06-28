@@ -59,7 +59,7 @@ if(ENABLE_GPU)
 endif ()
 
 ## make flatuffer files
-include_directories("${CMAKE_BINARY_DIR}/predict/schema/inner")
+#include_directories("${CMAKE_BINARY_DIR}/predict/schema/inner")
 file(GLOB_RECURSE FLATBUFFER_IN RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "predict/schema/*.fbs")
 set(FLATBUFFER_OU "${CMAKE_BINARY_DIR}/predict/schema/inner")
 ms_build_flatbuffers("${FLATBUFFER_IN}" "${FLATBUFFER_IN}" flat_input "${FLATBUFFER_OU}")
@@ -263,3 +263,6 @@ else()
         set_target_properties(inference PROPERTIES MACOSX_RPATH ON)
     endif ()
 endif()
+
+#build convert
+add_subdirectory(tools/lite/converter)

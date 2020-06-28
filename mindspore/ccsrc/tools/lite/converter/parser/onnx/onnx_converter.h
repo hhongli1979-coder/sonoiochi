@@ -19,7 +19,7 @@
 #include <string>
 #include <memory>
 #include "tools/lite/converter/converter.h"
-#include "tools/lite/common/module_registry.h"
+#include "tools/lite/lite_common/module_registry.h"
 #include "tools/lite/converter/parser/onnx/onnx_model_parser.h"
 #include "tools/lite/converter/graphdef_transform.h"
 

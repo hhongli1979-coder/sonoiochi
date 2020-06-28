@@ -51,15 +51,15 @@ std::string GetMSOpType(tflite::BuiltinOperator tfliteOpType) {
   return iter->second;
 }
 
-std::map<int, mindspore::predict::DataType> type_map = {
-  {tflite::TensorType_FLOAT32, mindspore::predict::DataType_DT_FLOAT},
-  {tflite::TensorType_FLOAT16, mindspore::predict::DataType_DT_FLOAT16},
-  {tflite::TensorType_INT32, mindspore::predict::DataType_DT_INT32},
-  {tflite::TensorType_UINT8, mindspore::predict::DataType_DT_UINT8},
-  {tflite::TensorType_INT16, mindspore::predict::DataType_DT_INT16},
+std::map<int, mindspore::lite::DataType> type_map = {
+  {tflite::TensorType_FLOAT32, mindspore::lite::DataType_DT_FLOAT},
+  {tflite::TensorType_FLOAT16, mindspore::lite::DataType_DT_FLOAT16},
+  {tflite::TensorType_INT32, mindspore::lite::DataType_DT_INT32},
+  {tflite::TensorType_UINT8, mindspore::lite::DataType_DT_UINT8},
+  {tflite::TensorType_INT16, mindspore::lite::DataType_DT_INT16},
 };
 
-mindspore::predict::DataType GetTfliteDataType(const tflite::TensorType &tflite_data_type) {
+mindspore::lite::DataType GetTfliteDataType(const tflite::TensorType &tflite_data_type) {
   auto iter = type_map.find(tflite_data_type);
   if (iter == type_map.end()) {
     return DataType_DT_UNDEFINED;
@@ -77,19 +77,19 @@ PadMode GetPadMode(tflite::Padding tflite_padmode) {
   }
 }
 
-size_t GetDataTypeSize(const mindspore::predict::DataType &data_type) {
+size_t GetDataTypeSize(const mindspore::lite::DataType &data_type) {
   switch (data_type) {
-    case mindspore::predict::DataType_DT_FLOAT:
+    case mindspore::lite::DataType_DT_FLOAT:
       return sizeof(float);
-    case mindspore::predict::DataType_DT_FLOAT16:
+    case mindspore::lite::DataType_DT_FLOAT16:
       return sizeof(float) >> 1;
-    case mindspore::predict::DataType_DT_INT8:
+    case mindspore::lite::DataType_DT_INT8:
       return sizeof(int8_t);
-    case mindspore::predict::DataType_DT_INT32:
+    case mindspore::lite::DataType_DT_INT32:
       return sizeof(int);
-    case mindspore::predict::DataType_DT_UINT8:
+    case mindspore::lite::DataType_DT_UINT8:
       return sizeof(uint8_t);
-    case mindspore::predict::DataType_DT_UINT32:
+    case mindspore::lite::DataType_DT_UINT32:
       return sizeof(uint32_t);
     default:
       //MS_LOGE("unsupport datatype");

@@ -15,7 +15,7 @@
  */
 
 #include "tools/lite/converter/parser/caffe/caffe_inspector.h"
-#include "common/mslog.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace lite {

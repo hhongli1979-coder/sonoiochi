@@ -17,7 +17,7 @@
 #ifndef MS_ONNX_NODE_PARSER_H
 #define MS_ONNX_NODE_PARSER_H
 
-#include "common/errorcode.h"
+
 #include "proto/onnx.pb.h"
 #include "google/protobuf/message.h"
 #include "tools/lite/schema/inner/ms_generated.h"

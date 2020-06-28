@@ -19,7 +19,7 @@
 
 namespace mindspore {
 namespace lite {
-STATUS TfliteDepthwiseConv2DParser::ParseGroupDepthwiseConv(mindspore::predict::OpDefT *op,
+STATUS TfliteDepthwiseConv2DParser::ParseGroupDepthwiseConv(mindspore::lite::OpDefT *op,
                                                             std::unique_ptr<DepthwiseConv2DT> &attr,
                                                             const std::unique_ptr<tflite::TensorT> &weightTensor,
                                                             TensorCache *tensor_cache) {

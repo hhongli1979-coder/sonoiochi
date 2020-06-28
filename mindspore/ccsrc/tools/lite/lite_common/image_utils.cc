@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,23 +14,12 @@
  * limitations under the License.
  */
 
-#ifndef MINNIE_COMMON_STORAGE_H_
-#define MINNIE_COMMON_STORAGE_H_
-
-#include <fstream>
-#include <string>
-#include "flatbuffers/flatbuffers.h"
-#include "tools/lite/schema/inner/ms_generated.h"
+#include "tools/lite/lite_common/image_utils.h"
 
 namespace mindspore {
 namespace lite {
-class Storage {
- public:
-  int Save(const GraphDefT &graph, const std::string &outputPath);
-
-  GraphDefT *Load(const std::string &inputPath);
-};
-}  // namespace lite
+Tensor *ReadImage(const std::string &path, DataType dt, Format format, int cvFlags) {
+  return nullptr;
+}
+}  // namespace predict
 }  // namespace mindspore
-
-#endif  // MINNIE_COMMON_STORAGE_H_

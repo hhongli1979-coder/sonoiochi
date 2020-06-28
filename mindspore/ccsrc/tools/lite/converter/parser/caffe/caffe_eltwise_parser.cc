@@ -32,7 +32,7 @@ STATUS CaffeEltwiseParser::Parse(const caffe::LayerParameter &proto, const caffe
 
   if (eltwiseParam.coeff_size() != 0 && eltwiseParam.coeff_size() != proto.bottom_size()) {
     //MS_LOGE("Coeff size(%d) check fail, Eltwise Layer takes one coefficient per bottom blob.",
-            eltwiseParam.coeff_size());
+    //        eltwiseParam.coeff_size());
     return RET_PARAM_INVALID;
   }
 

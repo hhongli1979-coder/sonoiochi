@@ -15,9 +15,9 @@
  */
 
 #include <cfloat>
-#include "common/utils.h"
-#include "tensor_util.h"
-#include "converter/common/graph_util.h"
+#include "tools/lite/lite_common/utils.h"
+#include "tools/lite/converter/common/tensor_util.h"
+#include "tools/lite/converter/common/graph_util.h"
 
 namespace mindspore {
 namespace lite {
@@ -25,7 +25,7 @@ std::unique_ptr<QuantParamArrayT> CopyQuantParamArrayT(std::unique_ptr<QuantPara
   MS_ASSERT(srcQuantParamArray != nullptr);
   auto dstQuantParamArrayT = std::unique_ptr<QuantParamArrayT>(new (std::nothrow) QuantParamArrayT());
   if (dstQuantParamArrayT == nullptr) {
-    MS_LOGE("new dstQuantParamArrayT failed");
+    //MS_LOG(ERROR)("new dstQuantParamArrayT failed");
     return nullptr;
   }
   for (size_t i = 0; i < srcQuantParamArray->param.size(); i++) {
@@ -33,7 +33,7 @@ std::unique_ptr<QuantParamArrayT> CopyQuantParamArrayT(std::unique_ptr<QuantPara
     MS_ASSERT(srcQuantParam != nullptr);
     std::unique_ptr<QuantParamT> dstQuantParam(new (std::nothrow) QuantParamT());
     if (dstQuantParam == nullptr) {
-      MS_LOGE("new dstQuantParam failed");
+      //MS_LOG(ERROR)("new dstQuantParam failed");
       dstQuantParamArrayT.release();
       return nullptr;
     }
@@ -52,7 +52,7 @@ std::unique_ptr<QuantParamArrayT> GetInTensorQuantParamArray(SubGraphDefT &subGr
   auto preNodeIdxes = GetLinkedPreIdx(subGraph, tensorIdx);
   MS_ASSERT(preNodeIdxes.size() <= 1);
   if (preNodeIdxes.empty()) {
-    MS_LOGD("the %zuth tensor has no preNode", tensorIdx);
+    //MS_LOGD("the %zuth tensor has no preNode", tensorIdx);
     return nullptr;
   }
   auto preNodeIdx = preNodeIdxes.front();
@@ -66,7 +66,7 @@ std::unique_ptr<QuantParamArrayT> GetInTensorQuantParamArray(SubGraphDefT &subGr
       MS_ASSERT(quantPArray->param.size() == 1);  // only support prelayer
       MS_ASSERT(quantPArray->param.front() != nullptr);
       if (quantPArray->param.front()->min == FLT_MAX) {
-        MS_LOGD("the %zuth tensor's preNode's relative quantParam has not be inited", tensorIdx);
+        //MS_LOGD("the %zuth tensor's preNode's relative quantParam has not be inited", tensorIdx);
         return nullptr;
       } else {
         return std::move(CopyQuantParamArrayT(quantPArray));
@@ -80,7 +80,7 @@ std::unique_ptr<QuantParamArrayT> GetInTensorQuantParamArray(SubGraphDefT &subGr
 std::unique_ptr<QuantParamArrayT> GetOutTensorQuantParamArray(SubGraphDefT &subGraph, size_t tensorIdx) {
   auto postNodeIdxes = GetLinkedPostIdx(subGraph, tensorIdx);
   if (postNodeIdxes.empty()) {
-    MS_LOGD("the %zuth tensor has no postNode", tensorIdx);
+    //MS_LOGD("the %zuth tensor has no postNode", tensorIdx);
     return nullptr;
   }
   // find one postNode which can give valid quantParamArray
@@ -107,7 +107,7 @@ std::unique_ptr<QuantParamArrayT> GetOutTensorQuantParamArray(SubGraphDefT &subG
         // find valid quantParam return
         auto paramArray = CopyQuantParamArrayT(quantPArray);
         if (paramArray == nullptr) {
-          MS_LOGE("CopyQuantParamArrayT return nullptr");
+          //MS_LOG(ERROR)("CopyQuantParamArrayT return nullptr");
           return nullptr;
         }
         return std::move(paramArray);
@@ -150,7 +150,7 @@ size_t GetShapeSize(const TensorDefT &tensor) {
 std::unique_ptr<TensorDefT> CopyTensorDefT(const std::unique_ptr<TensorDefT> &oldTensor) {
   auto newTensor = std::unique_ptr<TensorDefT>(new (std::nothrow) TensorDefT);
   if (newTensor == nullptr) {
-    MS_LOGE("new TensorDefT failed");
+    //MS_LOG(ERROR)("new TensorDefT failed");
     return nullptr;
   }
   newTensor->dims = oldTensor->dims;
@@ -173,5 +173,5 @@ size_t GetRefCount(SubGraphDefT *subGraph, uint32_t tensorIdx) {
   }
   return refCount;
 }
-}  // namespace lite
+}  // namespace predict
 }  // namespace mindspore

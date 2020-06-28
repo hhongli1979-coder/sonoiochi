@@ -20,7 +20,7 @@
 #include <vector>
 #include "caffe_node_parser.h"
 #include "caffe_node_parser_registry.h"
-#include "common/errorcode.h"
+
 
 namespace mindspore {
 namespace lite {

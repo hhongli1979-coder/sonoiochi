@@ -20,7 +20,7 @@
 #include "optimizer.h"
 //#include "quantizer/quantizer.h"
 #include "tools/lite/schema/inner/ms_generated.h"
-#include "common/storage.h"
+#include "tools/lite/lite_common/storage.h"
 #include "converter_flags.h"
 
 namespace mindspore {
@@ -34,12 +34,12 @@ class GraphDefTransform {
   GraphDefTransform();
   virtual ~GraphDefTransform();
   virtual int Transform(const converter::Flags &ctx);
-  void SetGraphDef(mindspore::predict::GraphDefT *dstDef);
-  inline mindspore::predict::GraphDefT *GetOutput() { return graphDefT; };
+  void SetGraphDef(mindspore::lite::GraphDefT *dstDef);
+  inline mindspore::lite::GraphDefT *GetOutput() { return graphDefT; };
   void CreateQuantizer(const converter::Flags *flags);
 
  protected:
-  mindspore::predict::GraphDefT *graphDefT = nullptr;
+  mindspore::lite::GraphDefT *graphDefT = nullptr;
   Optimizer *optimizer = nullptr;
 
   //  std::unique_ptr<Quantizer> mQuantizer;

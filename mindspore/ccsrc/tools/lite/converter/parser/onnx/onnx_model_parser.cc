@@ -24,17 +24,17 @@ namespace lite {
 OnnxModelParser::OnnxModelParser() = default;
 OnnxModelParser::~OnnxModelParser() = default;
 
-const static std::unordered_map<int, mindspore::predict::DataType> TYPE_MAP = {
-  {onnx::TensorProto_DataType_INT8, mindspore::predict::DataType_DT_INT8},
-  {onnx::TensorProto_DataType_UINT8, mindspore::predict::DataType_DT_UINT8},
-  {onnx::TensorProto_DataType_INT16, mindspore::predict::DataType_DT_INT16},
-  {onnx::TensorProto_DataType_INT32, mindspore::predict::DataType_DT_INT32},
-  {onnx::TensorProto_DataType_UINT32, mindspore::predict::DataType_DT_UINT32},
-  {onnx::TensorProto_DataType_INT64, mindspore::predict::DataType_DT_INT64},
-  {onnx::TensorProto_DataType_FLOAT16, mindspore::predict::DataType_DT_FLOAT16},
-  {onnx::TensorProto_DataType_FLOAT, mindspore::predict::DataType_DT_FLOAT}};
+const static std::unordered_map<int, mindspore::lite::DataType> TYPE_MAP = {
+  {onnx::TensorProto_DataType_INT8, mindspore::lite::DataType_DT_INT8},
+  {onnx::TensorProto_DataType_UINT8, mindspore::lite::DataType_DT_UINT8},
+  {onnx::TensorProto_DataType_INT16, mindspore::lite::DataType_DT_INT16},
+  {onnx::TensorProto_DataType_INT32, mindspore::lite::DataType_DT_INT32},
+  {onnx::TensorProto_DataType_UINT32, mindspore::lite::DataType_DT_UINT32},
+  {onnx::TensorProto_DataType_INT64, mindspore::lite::DataType_DT_INT64},
+  {onnx::TensorProto_DataType_FLOAT16, mindspore::lite::DataType_DT_FLOAT16},
+  {onnx::TensorProto_DataType_FLOAT, mindspore::lite::DataType_DT_FLOAT}};
 
-mindspore::predict::DataType OnnxModelParser::GetDateTypeFromOnnx(onnx::TensorProto_DataType onnx_type) {
+mindspore::lite::DataType OnnxModelParser::GetDateTypeFromOnnx(onnx::TensorProto_DataType onnx_type) {
   auto iter = TYPE_MAP.find(onnx_type);
   if (iter == TYPE_MAP.end()) {
     return DataType_DT_UNDEFINED;
@@ -256,7 +256,7 @@ STATUS OnnxModelParser::ParseOnnxNodeToDstOp(const onnx::GraphProto &onnx_graph,
 }
 
 void OnnxModelParser::SetOpQuantParams(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node,
-                                       mindspore::predict::OpDefT *dst_op, TensorCache *tensor_cache) {
+                                       mindspore::lite::OpDefT *dst_op, TensorCache *tensor_cache) {
   MS_ASSERT(dst_op != nullptr);
   MS_ASSERT(tensor_cache != nullptr);
   std::vector<string> quant_node_name;
@@ -279,12 +279,12 @@ void OnnxModelParser::SetOpQuantParams(const onnx::GraphProto &onnx_graph, const
   }
   size_t findQuantParams = 0;
   for (const auto &node : quant_node) {
-    std::unique_ptr<mindspore::predict::QuantParamT> quant_param(new (std::nothrow) QuantParamT());
+    std::unique_ptr<mindspore::lite::QuantParamT> quant_param(new (std::nothrow) QuantParamT());
     if (quant_param == nullptr) {
       //MS_LOGE("new QuantParamT failed, node: %s", dst_op->name.c_str());
       return;
     }
-    std::unique_ptr<mindspore::predict::QuantParamArrayT> quant_param_array(new (std::nothrow) QuantParamArrayT());
+    std::unique_ptr<mindspore::lite::QuantParamArrayT> quant_param_array(new (std::nothrow) QuantParamArrayT());
     if (quant_param == nullptr) {
       //MS_LOGE("new QuantParamArrayT failed, node: %s", dst_op->name.c_str());
       return;
@@ -319,7 +319,7 @@ void OnnxModelParser::SetOpQuantParams(const onnx::GraphProto &onnx_graph, const
 }
 
 STATUS OnnxModelParser::ParseOnnxNodeAttr(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node,
-                                          const string &onnx_op_type, mindspore::predict::OpDefT *dst_op) {
+                                          const string &onnx_op_type, mindspore::lite::OpDefT *dst_op) {
   auto node_parser = OnnxNodeParserRegistry::GetInstance()->GetNodeParser(onnx_op_type);
   if (node_parser == nullptr) {
     //MS_LOGE("not find %s, node parser is nullptr", onnx_op_type.c_str());
@@ -372,7 +372,7 @@ STATUS OnnxModelParser::SetOpOutputIndex(const std::vector<string> &node_outputs
 }
 
 STATUS OnnxModelParser::CopyOnnxTensorData(const onnx::TensorProto &onnx_const_value,
-                                           mindspore::predict::TensorDefT *tensor) {
+                                           mindspore::lite::TensorDefT *tensor) {
   size_t data_count = 1;
   std::for_each(tensor->dims.begin(), tensor->dims.end(), [&data_count](int dim) { data_count *= dim; });
   size_t data_size = 0;

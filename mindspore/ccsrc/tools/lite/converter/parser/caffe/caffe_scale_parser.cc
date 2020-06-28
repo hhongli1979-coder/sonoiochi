@@ -28,7 +28,7 @@ STATUS CaffeScaleParser::Parse(const caffe::LayerParameter &proto, const caffe::
 
   if (weight.blobs_size() + weight.bottom_size() < 2) {
     //MS_LOGE("Scale bottom size:%d, blobs size:%d invalid in layer %s", weight.bottom_size(), weight.blobs_size(),
-            weight.name().c_str());
+    //        weight.name().c_str());
     return RET_ERROR;
   }
 

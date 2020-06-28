@@ -15,22 +15,22 @@
  */
 
 #include "tools/lite/schema/inner/ms_generated.h"
-#include "converter/common/graph_util.h"
-#include "converter/common/tensor_util.h"
-#include "converter/common/node_util.h"
-#include "common/mslog.h"
-#include "common/utils.h"
-#include "tools/lite/schema/inner/ms_generated.h"
+#include "tools/lite/converter/common/graph_util.h"
+#include "tools/lite/converter/common/tensor_util.h"
+#include "tools/lite/converter/common/node_util.h"
+#include "utils/log_adapter.h"
+#include "tools/lite/lite_common/utils.h"
+
 #include <stdlib.h>
 #include <time.h>
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 OpDefCopyer GetSimpleOpCopyer() {
   return [](std::unique_ptr<OpDefT> &inOpDef) -> std::unique_ptr<OpDefT> {
     std::unique_ptr<OpDefT> newOpDef(new (std::nothrow) OpDefT);
     if (newOpDef == nullptr) {
-      MS_LOGE("new OpDefT failed");
+      //MS_LOG(ERROR)("new OpDefT failed");
       return nullptr;
     }
     newOpDef->name = inOpDef->name;
@@ -42,7 +42,7 @@ OpDefCopyer GetSimpleOpCopyer() {
       auto &quantParam = inOpDef->quantParam.at(i);
       auto quantParamCopy = CopyQuantParamArrayT(quantParam);
       if (quantParamCopy == nullptr) {
-        MS_LOGE("CopyQuantParamArray return nullptr, node: %s", inOpDef->name.c_str());
+        //MS_LOG(ERROR)("CopyQuantParamArray return nullptr, node: %s", inOpDef->name.c_str());
         return nullptr;
       }
       newOpDef->quantParam.emplace_back(std::move(quantParamCopy));
@@ -142,11 +142,11 @@ STATUS IsolateNode(SubGraphDefT *subGraph, OpDefT *node) {
   auto outputTensorIdxes = node->outputIndex;
   auto preNodeIdxes = GetInputNodeIdx(*subGraph, nodeIdx);
   if (inputTensorIdxes.empty()) {
-    MS_LOGE("Node %s should has no inputs", node->name.c_str());
+    //MS_LOG(ERROR)("Node %s should has no inputs", node->name.c_str());
     return RET_ERROR;
   }
   if (outputTensorIdxes.size() != 1) {
-    MS_LOGE("FakeQuantNode %s should has 1 output, in fact: %zu", node->name.c_str(), outputTensorIdxes.size());
+    //MS_LOG(ERROR)("FakeQuantNode %s should has 1 output, in fact: %zu", node->name.c_str(), outputTensorIdxes.size());
     return RET_ERROR;
   }
   auto inDataTensorIdx = inputTensorIdxes.front();
@@ -190,7 +190,7 @@ STATUS IsolateNode(SubGraphDefT *subGraph, OpDefT *node) {
 STATUS IsolateOneWayNode(GraphDefT *graph, size_t subGraphIdx, size_t nodeIdx, bool removeTensor) {
   MS_ASSERT(graph != nullptr);
   if (graph->subgraphs.size() <= subGraphIdx) {
-    MS_LOGE("subGraphIdx out of range: %zu", subGraphIdx);
+    //MS_LOG(ERROR)("subGraphIdx out of range: %zu", subGraphIdx);
     return RET_PARAM_INVALID;
   }
   return IsolateOneWayNode(graph->subgraphs.at(subGraphIdx).get(), nodeIdx, removeTensor);
@@ -199,7 +199,7 @@ STATUS IsolateOneWayNode(GraphDefT *graph, size_t subGraphIdx, size_t nodeIdx, b
 STATUS IsolateOneWayNode(SubGraphDefT *subGraph, size_t nodeIdx, bool removeTensor) {
   MS_ASSERT(subGraph != nullptr);
   if (subGraph->nodes.size() <= nodeIdx) {
-    MS_LOGE("nodeIdx out of range: %zu", nodeIdx);
+    //MS_LOG(ERROR)("nodeIdx out of range: %zu", nodeIdx);
     return RET_PARAM_INVALID;
   }
 
@@ -208,11 +208,11 @@ STATUS IsolateOneWayNode(SubGraphDefT *subGraph, size_t nodeIdx, bool removeTens
   auto outputTensorIdxes = node->outputIndex;
   auto preNodeIdxes = GetInputNodeIdx(*subGraph, nodeIdx);
   if (preNodeIdxes.size() > 1 || outputTensorIdxes.size() > 1) {
-    MS_LOGE("Only support node who has no more than one input and one output");
+    //MS_LOG(ERROR)("Only support node who has no more than one input and one output");
     return RET_ERROR;
   }
   if (inputTensorIdxes.empty()) {
-    MS_LOGE("Error, %zuth node has no input tensor", nodeIdx);
+    //MS_LOG(ERROR)("Error, %zuth node has no input tensor", nodeIdx);
     return RET_ERROR;
   }
   auto inDataTensorIdx = inputTensorIdxes.front();
@@ -248,7 +248,7 @@ STATUS IsolateOneWayNode(SubGraphDefT *subGraph, size_t nodeIdx, bool removeTens
     // remove all node's outputTensors
     auto status = RemoveTensor(subGraph, outputTensorIdxes);
     if (status != RET_OK) {
-      MS_LOGE("RemoveOutputTensors of node %s failed", node->name.c_str());
+      //MS_LOG(ERROR)("RemoveOutputTensors of node %s failed", node->name.c_str());
       return RET_ERROR;
     }
   }
@@ -271,7 +271,7 @@ STATUS IsolateOneWayNode(SubGraphDefT *subGraph, OpDefT *node, bool removeTensor
     }
   }
   if (!isSubNode) {
-    MS_LOGE("Node %s is not in subGraph %s", node->name.c_str(), subGraph->name.c_str());
+    //MS_LOG(ERROR)("Node %s is not in subGraph %s", node->name.c_str(), subGraph->name.c_str());
     return RET_PARAM_INVALID;
   } else {
     return IsolateOneWayNode(subGraph, nodeIdx, removeTensor);
@@ -343,7 +343,7 @@ STATUS UpdateNodeIndex(OpDefT *node, uint32_t deleteIdx) {
 
 STATUS AddTensor2Node(SubGraphDefT *subGraph, uint32_t nodeIdx, std::unique_ptr<TensorDefT> tensor, InsertPlace place) {
   if (nodeIdx >= subGraph->nodes.size()) {
-    MS_LOGE("nodeIdx out of range: %du", nodeIdx);
+    //MS_LOG(ERROR)("nodeIdx out of range: %du", nodeIdx);
     return RET_PARAM_INVALID;
   }
   subGraph->allTensors.emplace_back(std::move(tensor));
@@ -360,16 +360,16 @@ STATUS AddTensor2Node(SubGraphDefT *subGraph, uint32_t nodeIdx, std::unique_ptr<
 STATUS ReplaceTensorOfNode(SubGraphDefT *subGraph, uint32_t nodeIdx, uint32_t inTensorIdx,
                            std::unique_ptr<TensorDefT> tensor) {
   if (nodeIdx >= subGraph->nodes.size()) {
-    MS_LOGE("nodeIdx out of range: %du", nodeIdx);
+    //MS_LOG(ERROR)("nodeIdx out of range: %du", nodeIdx);
     return RET_PARAM_INVALID;
   }
   auto node = subGraph->nodes.at(nodeIdx).get();
   if (inTensorIdx >= subGraph->allTensors.size()) {
-    MS_LOGE("inTensorIdx out of range: %du", nodeIdx);
+    //MS_LOG(ERROR)("inTensorIdx out of range: %du", nodeIdx);
     return RET_PARAM_INVALID;
   }
   if (!IsContain(node->inputIndex, inTensorIdx)) {
-    MS_LOGE("inTensorIdx(%du) is not a inputIdx of node(%du)", inTensorIdx, nodeIdx);
+    //MS_LOG(ERROR)("inTensorIdx(%du) is not a inputIdx of node(%du)", inTensorIdx, nodeIdx);
     return RET_PARAM_INVALID;
   }
   subGraph->allTensors.at(inTensorIdx).swap(tensor);
@@ -379,7 +379,7 @@ STATUS ReplaceTensorOfNode(SubGraphDefT *subGraph, uint32_t nodeIdx, uint32_t in
 NodeIter InsertNode(std::unique_ptr<SubGraphDefT> &subGraph, uint32_t existNodeIdx, InsertPlace place,
                     size_t inoutIndex, std::unique_ptr<OpDefT> toAddNode, STATUS &errorCode, OpDefCopyer opDefCopyer) {
   if (existNodeIdx >= subGraph->nodes.size()) {
-    MS_LOGE("nodeIdx out of range: %du", existNodeIdx);
+    //MS_LOG(ERROR)("nodeIdx out of range: %du", existNodeIdx);
     return subGraph->nodes.end();
   }
   auto nodeIter = subGraph->nodes.begin() + existNodeIdx;
@@ -396,7 +396,7 @@ NodeIter InsertNode(std::unique_ptr<SubGraphDefT> &subGraph, NodeIter existNodeI
   } else if (place == kAfter) {
     return InsertNodeAfter(subGraph, existNodeIter, inoutIndexIdx, std::move(toAddNode), errorCode, opDefCopyer);
   } else {
-    MS_LOGE("Invalid InsertPlace : %d", place);
+    //MS_LOG(ERROR)("Invalid InsertPlace : %d", place);
     return subGraph->nodes.end();
   }
 }
@@ -416,7 +416,7 @@ NodeIter InsertNodeBefore(std::unique_ptr<SubGraphDefT> &subGraph, NodeIter exis
     MS_ASSERT(preTensor != nullptr);
     auto toAddTensor = CopyTensorDefT(preTensor);
     if (toAddTensor == nullptr) {
-      MS_LOGE("Copy TensorDefT failed");
+      //MS_LOG(ERROR)("Copy TensorDefT failed");
       errorCode = RET_NULL_PTR;
       return subGraph->nodes.end();
     }
@@ -426,7 +426,7 @@ NodeIter InsertNodeBefore(std::unique_ptr<SubGraphDefT> &subGraph, NodeIter exis
     size_t toAddTensorIdx = subGraph->allTensors.size() - 1;
     auto toAddNode = opDefCopyer(toAddNodeIn);
     if (toAddNode == nullptr) {
-      MS_LOGE("copy toAddNodeIn failed");
+      //MS_LOG(ERROR)("copy toAddNodeIn failed");
       errorCode = RET_NULL_PTR;
       return subGraph->nodes.end();
     }
@@ -454,14 +454,14 @@ NodeIter InsertNodeBefore(std::unique_ptr<SubGraphDefT> &subGraph, NodeIter exis
       auto toAddTensor = CopyTensorDefT(preTensor);
       if (toAddTensor == nullptr) {
         errorCode = RET_NULL_PTR;
-        MS_LOGE("Copy TensorDefT failed");
+        //MS_LOG(ERROR)("Copy TensorDefT failed");
         return subGraph->nodes.end();
       }
       subGraph->allTensors.emplace_back(std::move(toAddTensor));
       size_t toAddTensorIdx = subGraph->allTensors.size() - 1;
       auto toAddNode = opDefCopyer(toAddNodeIn);
       if (toAddNode == nullptr) {
-        MS_LOGE("copy toAddNodeIn failed");
+        //MS_LOG(ERROR)("copy toAddNodeIn failed");
         errorCode = RET_NULL_PTR;
         return subGraph->nodes.end();
       }
@@ -502,7 +502,7 @@ NodeIter InsertNodeAfter(std::unique_ptr<SubGraphDefT> &subGraph, NodeIter exist
     MS_ASSERT(postTensor != nullptr);
     auto toAddTensor = CopyTensorDefT(postTensor);
     if (toAddTensor == nullptr) {
-      MS_LOGE("Copy TensorDefT failed");
+      //MS_LOG(ERROR)("Copy TensorDefT failed");
       errorCode = RET_NULL_PTR;
       return subGraph->nodes.end();
     }
@@ -510,7 +510,7 @@ NodeIter InsertNodeAfter(std::unique_ptr<SubGraphDefT> &subGraph, NodeIter exist
     size_t toAddTensorIdx = subGraph->allTensors.size() - 1;
     auto toAddNode = opDefCopyer(toAddNodeIn);
     if (toAddNode == nullptr) {
-      MS_LOGE("copy toAddNodeIn failed");
+      //MS_LOG(ERROR)("copy toAddNodeIn failed");
       errorCode = RET_NULL_PTR;
       return subGraph->nodes.end();
     }
@@ -537,7 +537,7 @@ NodeIter InsertNodeAfter(std::unique_ptr<SubGraphDefT> &subGraph, NodeIter exist
       MS_ASSERT(postTensor != nullptr);
       auto toAddTensor = CopyTensorDefT(postTensor);
       if (toAddTensor == nullptr) {
-        MS_LOGE("Copy TensorDefT failed");
+        //MS_LOG(ERROR)("Copy TensorDefT failed");
         errorCode = RET_NULL_PTR;
         return subGraph->nodes.end();
       }
@@ -545,7 +545,7 @@ NodeIter InsertNodeAfter(std::unique_ptr<SubGraphDefT> &subGraph, NodeIter exist
       size_t toAddTensorIdx = subGraph->allTensors.size() - 1;
       auto toAddNode = opDefCopyer(toAddNodeIn);
       if (toAddNode == nullptr) {
-        MS_LOGE("copy toAddNodeIn failed");
+        //MS_LOG(ERROR)("copy toAddNodeIn failed");
         errorCode = RET_NULL_PTR;
         return subGraph->nodes.end();
       }
@@ -597,12 +597,12 @@ std::string GetModelName(const std::string &modelFile) {
 
 OpGraphT *OpGraphT::Build(const SubGraphDefT *subGraphDef) {
   if (subGraphDef == nullptr) {
-    MS_LOGE("subGraphDef is nullptr");
+    //MS_LOG(ERROR)("subGraphDef is nullptr");
     return nullptr;
   }
   auto graph = std::unique_ptr<OpGraphT>(new OpGraphT());
   if (graph == nullptr) {
-    MS_LOGE("malloc opgraph failed");
+    //MS_LOG(ERROR)("malloc opgraph failed");
     return nullptr;
   }
 
@@ -611,7 +611,7 @@ OpGraphT *OpGraphT::Build(const SubGraphDefT *subGraphDef) {
   for (auto &opDef : opDefs) {
     auto ret = graph->AddEdge(opDef.get(), &opDefs);
     if (ret != RET_OK) {
-      MS_LOGE("%s add edge failed. ret:%d", opDef->name.c_str(), ret);
+      //MS_LOG(ERROR)("%s add edge failed. ret:%d", opDef->name.c_str(), ret);
       return nullptr;
     }
   }
@@ -619,8 +619,8 @@ OpGraphT *OpGraphT::Build(const SubGraphDefT *subGraphDef) {
   return graph.release();
 }
 
-int OpGraphT::AddEdge(const mindspore::predict::OpDefT *srcNodeDef,
-                      const std::vector<std::unique_ptr<mindspore::predict::OpDefT>> *nodeDefs) {
+int OpGraphT::AddEdge(const mindspore::lite::OpDefT *srcNodeDef,
+                      const std::vector<std::unique_ptr<mindspore::lite::OpDefT>> *nodeDefs) {
   MS_ASSERT(srcNodeDef != nullptr);
   MS_ASSERT(nodeDefs != nullptr);
   NODE_ID srcId = std::string(srcNodeDef->name);
@@ -650,13 +650,13 @@ int OpGraphT::AddEdge(const mindspore::predict::OpDefT *srcNodeDef,
 int OpGraphT::AddEdge(NODE_ID srcId, NODE_ID dstId) {
   auto srcNode = AddNode(srcId);
   if (srcNode == nullptr) {
-    MS_LOGE("add srcNode failed");
+    //MS_LOG(ERROR)("add srcNode failed");
     return RET_ERROR;
   }
   srcNode->AddOutEdge(dstId);
   auto dstNode = AddNode(dstId);
   if (dstNode == nullptr) {
-    MS_LOGE("add dstNode failed");
+    //MS_LOG(ERROR)("add dstNode failed");
     return RET_ERROR;
   }
   dstNode->AddInEdge(srcId);

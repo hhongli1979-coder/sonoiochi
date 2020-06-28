@@ -14,28 +14,18 @@
  * limitations under the License.
  */
 
-#ifndef MINNIE_COMMON_FILE_UTILS_H_
-#define MINNIE_COMMON_FILE_UTILS_H_
+#ifndef PREDICT_COMMON_OP_UTILS_H_
+#define PREDICT_COMMON_OP_UTILS_H_
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <time.h>
+#include <functional>
 #include <string>
-#include <iostream>
-#include <memory>
-#include <fstream>
-#include "tools/lite/common/utils.h"
-#include "utils/log_adapter.h"
+#include "tools/lite/schema/ms_generated.h"
 
 namespace mindspore {
 namespace lite {
-char *ReadFile(const char *file, size_t *size);
-
-std::string RealPath(const char *path);
-
-std::string GetAndroidPackageName();
-std::string GetAndroidPackagePath();
-}  // namespace lite
+inline OpT GetOpType(const OpDef &opDef) { return opDef.attr_type(); }
+inline std::string GetOpTypeName(const OpDef &opDef) { return EnumNameOpT(GetOpType(opDef)); }
+}  // namespace predict
 }  // namespace mindspore
 
-#endif  // MINNIE_COMMON_FILE_UTILS_H_
+#endif  // PREDICT_COMMON_OP_TYPES_H_

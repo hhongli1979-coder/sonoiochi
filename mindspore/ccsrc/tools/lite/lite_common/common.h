@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINNIE_COMMON_COMMON_H_
-#define MINNIE_COMMON_COMMON_H_
+#ifndef PREDICT_COMMON_COMMON_H_
+#define PREDICT_COMMON_COMMON_H_
 
 #include <string>
 
@@ -55,8 +55,8 @@ static const char CALIB_NORM[] = "NORM";
 // dims
 static const int32_t DIM_DEFAULT_SIZE = 4;
 
-// static const Format DEFAULT_FORMAT = Format_NCHW;
-}  // namespace lite
+static const Format DEFAULT_FORMAT = Format_NCHW;
+}  // namespace predict
 }  // namespace mindspore
 
-#endif  // MINNIE_COMMON_COMMON_H_
+#endif  // PREDICT_COMMON_COMMON_H_

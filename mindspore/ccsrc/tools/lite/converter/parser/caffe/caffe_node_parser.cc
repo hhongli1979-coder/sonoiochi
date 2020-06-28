@@ -54,7 +54,7 @@ TensorDefT *ConvertWeight(const caffe::BlobProto &proto) {
     // datatype double
     if (count != proto.double_data_size()) {
       //MS_LOGE("Convert weight fail, Blob size does not match shape size, shape size:%d, blob size:%d", count,
-              proto.double_data_size());
+      //        proto.double_data_size());
       return nullptr;
     }
 
@@ -67,7 +67,7 @@ TensorDefT *ConvertWeight(const caffe::BlobProto &proto) {
     // datatype float
     if (count != proto.data_size()) {
       //MS_LOGE("Convert weight fail, Blob size does not match shape size, shape size:%d, blob.data_size:%d", count,
-              proto.data_size());
+      //       proto.data_size());
       return nullptr;
     }
     weight->data.resize(count * sizeof(float));

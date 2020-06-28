@@ -15,7 +15,7 @@
  */
 
 #include "graphdef_transform.h"
-#include "common/mslog.h"
+#include "utils/log_adapter.h"
 #include "common/op_utils.h"
 #include "converter/converter_flags.h"
 #include <iostream>
@@ -71,7 +71,7 @@ GraphDefTransform::GraphDefTransform() = default;
 
 GraphDefTransform::~GraphDefTransform() = default;
 
-void GraphDefTransform::SetGraphDef(mindspore::predict::GraphDefT *_dstDef) { graphDefT = _dstDef; }
+void GraphDefTransform::SetGraphDef(mindspore::lite::GraphDefT *_dstDef) { graphDefT = _dstDef; }
 
 void GraphDefTransform::CreateQuantizer(const converter::Flags *flags) {
   auto type = flags->quantType;
@@ -115,7 +115,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     }
     status = onnxModelOptimizer.Run(graphDefT);
     if (status != RET_OK) {
-      MS_LOGE("Run onnxQuantModelOptimizer graphPasses Failed");
+      MS_LOG(ERROR)<< "Run onnxQuantModelOptimizer graphPasses Failed";
       return status;
     }
   }
@@ -126,7 +126,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     bnFoldFusionOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
     status = bnFoldFusionOptimizer.Run(graphDefT);
     if (status != RET_OK && status != RET_NO_CHANGE) {
-      MS_LOGE("Run bnFoldFusionOptimizer graphPasses Failed");
+      MS_LOG(ERROR)<<"Run bnFoldFusionOptimizer graphPasses Failed";
       return status;
     }
   }
@@ -138,7 +138,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     matmulFusionOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
     status = matmulFusionOptimizer.Run(graphDefT);
     if (status != RET_OK && status != RET_NO_CHANGE) {
-      MS_LOGE("Run matmulFusionOptimizer graphPasses Failed");
+      MS_LOG(ERROR)<<"Run matmulFusionOptimizer graphPasses Failed";
       return status;
     }
   }
@@ -148,7 +148,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     topologicalSortOptimizer.AddPass(new (std::nothrow) TopologicalSortPass());
     status = topologicalSortOptimizer.Run(graphDefT);
     if (status != RET_OK) {
-      MS_LOGE("Run topologicalSortOptimizer graphPasses Failed");
+      MS_LOG(ERROR)<<"Run topologicalSortOptimizer graphPasses Failed";
       return status;
     }
     Optimizer constFoldOptimizer;
@@ -170,7 +170,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     constFoldOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
     status = constFoldOptimizer.Run(graphDefT);
     if (status != RET_OK && status != RET_NO_CHANGE) {
-      MS_LOGE("Run constFoldOptimizer graphPasses Failed");
+      MS_LOG(ERROR) << "Run constFoldOptimizer graphPasses Failed";
       return status;
     }
   }
@@ -178,7 +178,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
   if (mQuantizer != nullptr) {
     status = mQuantizer->RemoveFakeQuant();
     if (status != RET_OK) {
-      MS_LOGE("RemoveFakeQuant failed!");
+      MS_LOG(ERROR) << "RemoveFakeQuant failed!";
       return status;
     }
   }
@@ -189,7 +189,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     modelInputFormatPreProcess.AddPass(new (std::nothrow) ModelInputFormatPreProcessPass());
     status = modelInputFormatPreProcess.Run(graphDefT);
     if (status != RET_OK && status != RET_NO_CHANGE) {
-      MS_LOGE("Run modelFormatPreProcess graphPasses Failed");
+      MS_LOG(ERROR) << "Run modelFormatPreProcess graphPasses Failed";
       return status;
     }
   }
@@ -199,7 +199,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     Optimizer weightFormatOptimizer;
     auto weightFormatPass = new (std::nothrow) WeightFormatPass();
     if (weightFormatPass == nullptr) {
-      MS_LOGE("new weightFormatPass failed");
+      MS_LOG(ERROR) << "new weightFormatPass failed";
       return RET_ERROR;
     }
     weightFormatPass->SetQuantType(ctx.quantType);
@@ -207,7 +207,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     weightFormatOptimizer.AddPass(weightFormatPass);
     status = weightFormatOptimizer.Run(graphDefT);
     if (status != RET_OK && status != RET_NO_CHANGE) {
-      MS_LOGE("Run weightFormatOptimizer graphPasses Failed");
+      MS_LOG(ERROR) << "Run weightFormatOptimizer graphPasses Failed";
       return status;
     }
   }
@@ -222,7 +222,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     fusionOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
     status = fusionOptimizer.Run(graphDefT);
     if (status != RET_OK && status != RET_NO_CHANGE) {
-      MS_LOGE("Run fusionOptimizer graphPasses Failed");
+      MS_LOG(ERROR) << "Run fusionOptimizer graphPasses Failed";
       return status;
     }
   }
@@ -232,7 +232,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
 #if defined(FORMAT_TRANS)
     auto formatTransPass = new (std::nothrow) FormatTransPass();
     if (formatTransPass == nullptr) {
-      MS_LOGE("new formatTransPass failed");
+      MS_LOG(ERROR) << "new formatTransPass failed";
       return RET_ERROR;
     }
     formatTransPass->SetQuantType(ctx.quantType);
@@ -242,7 +242,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     if (ctx.fmk == FmkType_TF || ctx.fmk == FmkType_TFLITE) {
       auto formatTransPass = new (std::nothrow) TFFormatTransPass();
       if (formatTransPass == nullptr) {
-        MS_LOGE("new TFformatTransPass failed");
+        MS_LOG(ERROR) << "new TFformatTransPass failed";
         return RET_ERROR;
       }
       formatTransOptimizer.AddPass(formatTransPass);
@@ -256,7 +256,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     }
     status = formatTransOptimizer.Run(graphDefT);
     if (status != RET_OK && status != RET_NO_CHANGE) {
-      MS_LOGE("Run formatTransOptimizer graphPasses Failed");
+      MS_LOG(ERROR) << "Run formatTransOptimizer graphPasses Failed";
       return status;
     }
   }
@@ -266,7 +266,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     topologicalOptimizer.AddPass(new (std::nothrow) TopologicalSortPass());
     status = topologicalOptimizer.Run(graphDefT);
     if (status != RET_OK && status != RET_NO_CHANGE) {
-      MS_LOGE("Run topologicalOptimizer graphPasses Failed");
+      MS_LOG(ERROR)<< "Run topologicalOptimizer graphPasses Failed";
       return status;
     }
 
@@ -274,7 +274,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
           this->graphDefT->subgraphs.front()->nodes.front()->quantType == QuantType_AwareTrainning)) {
       status = mQuantizer->GenerateQuantParam();
       if (status != RET_OK) {
-        MS_LOGE("GenerateQuantParam failed!");
+        MS_LOG(ERROR) << "GenerateQuantParam failed!";
         return status;
       }
     }
@@ -283,7 +283,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
   if (mQuantizer != nullptr) {
     status = mQuantizer->DoQuantize();
     if (status != RET_OK) {
-      MS_LOGE("DoQuantize failed!");
+      MS_LOG(ERROR) << "DoQuantize failed!";
       return status;
     }
   }
@@ -293,7 +293,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     Optimizer quantNodeOptimizer;
     auto dTypeTransPass = new (std::nothrow) DTypeTransPass();
     if (dTypeTransPass == nullptr) {
-      MS_LOGE("new dTypeTransPass failed")
+      MS_LOG(ERROR) << "new dTypeTransPass failed";
       return RET_ERROR;
     }
     dTypeTransPass->SetInputDataDType(ctx.inputInferenceType);
@@ -302,7 +302,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     quantNodeOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
     status = quantNodeOptimizer.Run(graphDefT);
     if (status != RET_OK && status != RET_NO_CHANGE) {
-      MS_LOGE("Run quantNodeOptimizer graphPasses Failed");
+      MS_LOG(ERROR) << "Run quantNodeOptimizer graphPasses Failed";
       return status;
     }
   }
@@ -312,7 +312,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     topologicalOptimizer.AddPass(new (std::nothrow) TopologicalSortPass());
     status = topologicalOptimizer.Run(graphDefT);
     if (status != RET_OK && status != RET_NO_CHANGE) {
-      MS_LOGE("Run topologicalOptimizer graphPasses Failed");
+      MS_LOG(ERROR) << "Run topologicalOptimizer graphPasses Failed";
       return status;
     }
   }

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "tools/lite/common/flag_parser.h"
+#include "tools/lite/lite_common/flag_parser.h"
 
 namespace mindspore {
 namespace lite {
@@ -134,7 +134,7 @@ Option<std::string> FlagParser::InnerParseFlags(std::multimap<std::string, Optio
 
 void Replaceall(std::string *str, const std::string &oldValue, const std::string &newValue) {
   if (str == nullptr) {
-    MS_LOG(ERROR) << "Input str is nullptr";
+    //MS_LOG(ERROR)("Input str is nullptr");
     return;
   }
   while (true) {
@@ -175,5 +175,5 @@ std::string FlagParser::Usage(const Option<std::string> &usgMsg) const {
   // paramters
   return usageString + helpLine + usageLine;
 }
-}  // namespace lite
+}  // namespace predict
 }  // namespace mindspore

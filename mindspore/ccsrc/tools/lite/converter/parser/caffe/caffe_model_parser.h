@@ -23,8 +23,7 @@
 #include <set>
 #include "tools/lite/converter/model_parser.h"
 #include "proto/caffe.pb.h"
-#include "common/errorcode.h"
-#include "common/tensor_util.h"
+#include "tools/lite/converter/common/tensor_util.h"
 
 namespace mindspore {
 namespace lite {

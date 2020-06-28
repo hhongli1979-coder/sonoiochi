@@ -19,7 +19,7 @@
 #include "tools/lite/converter/common/graph_util.h"
 #include "common/storage.h"
 #include "flatbuffers/flatbuffers.h"
-#include "common/mslog.h"
+#include "utils/log_adapter.h"
 #include "common/file_utils.h"
 
 namespace mindspore {
@@ -73,8 +73,8 @@ STATUS TfliteModelParser::ParseTfliteQuantParams(const std::unique_ptr<tflite::S
         tflite_tensor->quantization->min.empty() && tflite_tensor->quantization->max.empty()) {
       continue;
     }
-    std::unique_ptr<mindspore::predict::QuantParamArrayT> quant_param_array(new QuantParamArrayT());
-    std::unique_ptr<mindspore::predict::QuantParamT> quant_param(new QuantParamT());
+    std::unique_ptr<mindspore::lite::QuantParamArrayT> quant_param_array(new QuantParamArrayT());
+    std::unique_ptr<mindspore::lite::QuantParamT> quant_param(new QuantParamT());
     if (!tflite_tensor->quantization->scale.empty()) {
       quant_param->scale = tflite_tensor->quantization->scale[0];
     }
@@ -130,8 +130,8 @@ STATUS TfliteModelParser::SetOpInputIdx(const std::unique_ptr<tflite::SubGraphT>
 
 STATUS TfliteModelParser::ParseOp(const std::unique_ptr<tflite::ModelT> &tflite_model,
                                   const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
-                                  mindspore::predict::SubGraphDefT *subGraph,
-                                  mindspore::predict::TensorCache *tensorCache) {
+                                  mindspore::lite::SubGraphDefT *subGraph,
+                                  mindspore::lite::TensorCache *tensorCache) {
   auto i = 0;
   for (const auto &tflite_op : tflite_subgraph->operators) {
     auto opType = GetTfliteNodeType(tflite_op, tflite_model);
@@ -183,8 +183,8 @@ void TfliteModelParser::SetInputTensor(const unique_ptr<tflite::ModelT> &tflite_
   }
 }
 
-void TfliteModelParser::SetGraphTensorIndex(const mindspore::predict::TensorCache &tensorCache,
-                                            mindspore::predict::SubGraphDefT *subGraphDef) {
+void TfliteModelParser::SetGraphTensorIndex(const mindspore::lite::TensorCache &tensorCache,
+                                            mindspore::lite::SubGraphDefT *subGraphDef) {
   auto opGraph = OpGraphT::Build(subGraphDef);
   auto graphInputs = tensorCache.GetGraphInputs();
   auto graphOutputs = opGraph->GetOutputNode();

@@ -27,10 +27,9 @@
 #include <google/protobuf/text_format.h>
 
 #include "securec/include/securec.h"
-#include "common/errorcode.h"
 #include "tools/lite/converter/model_parser.h"
 #include "tflite_node_parser_registry.h"
-#include "common/tensor_util.h"
+#include "tools/lite/converter/common/tensor_util.h"
 
 using namespace tflite;
 
@@ -42,7 +41,7 @@ class TfliteModelParser : public ModelParser {
 
   virtual ~TfliteModelParser();
 
-  mindspore::predict::GraphDefT *Parse(const std::string &modelFile, const std::string &weightFile) override;
+  mindspore::lite::GraphDefT *Parse(const std::string &modelFile, const std::string &weightFile) override;
 
  private:
   std::unique_ptr<tflite::ModelT> ReadTfliteModelFromFlat(const char *buf);
@@ -50,8 +49,8 @@ class TfliteModelParser : public ModelParser {
   void SetInputTensor(const unique_ptr<tflite::ModelT> &tflite_model,
                       const unique_ptr<tflite::SubGraphT> &tflite_subgraph, TensorCache *tensor_cache);
 
-  void SetGraphTensorIndex(const mindspore::predict::TensorCache &tensorCache,
-                           mindspore::predict::SubGraphDefT *subGraphDef);
+  void SetGraphTensorIndex(const mindspore::lite::TensorCache &tensorCache,
+                           mindspore::lite::SubGraphDefT *subGraphDef);
 
   STATUS ParseOp(const std::unique_ptr<tflite::ModelT> &tflite_model,
                  const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph, SubGraphDefT *sub_graph,
