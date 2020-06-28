@@ -21,6 +21,7 @@
 #include "tools/lite/common/file_utils.h"
 #include "kernel/cpu/arm/uint8/convolution_uint8.h"
 #include "kernel/cpu/arm/optimized/optimized_op.h"
+#include "kernel/cpu/arm/quantization/quantize.h"
 #include "kernel/cpu/arm/common/pack.h"
 #include "kernel/cpu/arm/common/convolution_common.h"
 
@@ -52,6 +53,43 @@ void InitConvParamUint8(mindspore::kernel::ConvParameter *conv_param) {
 
   conv_param->pad_h_ = 1;
   conv_param->pad_w_ = 1;
+
+  conv_param->quant_arg_ = new kernel::QuantArg;
+  int *in_zp = new int[1];
+  in_zp[0] = 2;
+  conv_param->quant_arg_->input_zero_point_ = in_zp;
+  double *input_scale = new double[1];
+  input_scale[0] = 0.452523673;
+  conv_param->quant_arg_->input_scale_ = input_scale;
+  int *filter_zp = new int[1];
+  filter_zp[0] = 3;
+  conv_param->quant_arg_->weight_zero_point_ = filter_zp;
+  double *filter_scale = new double[1];
+  filter_scale[0] = 0.85734625965;
+  conv_param->quant_arg_->weight_scale_ = filter_scale;
+  int *out_zp = new int[1];
+  out_zp[0] = 45;
+  conv_param->quant_arg_->output_zero_point_ = out_zp;
+  double *out_scale = new double[1];
+  out_scale[0] = 0.64375824;
+  conv_param->quant_arg_->output_scale_ = out_scale;
+  double *real_multiplier = new double[1];
+  real_multiplier[0] = filter_scale[0] * input_scale[0] / out_scale[0];
+  conv_param->quant_arg_->real_multiplier_ = real_multiplier;
+
+  int shift;
+  kernel::QuantizeMultiplierSmallerThanOne(real_multiplier[0], &conv_param->quant_arg_->quant_multiplier_, &shift);
+  shift = -shift;
+  if (shift < 0) {
+    conv_param->quant_arg_->left_shift_ = 0;
+    conv_param->quant_arg_->right_shift_ = shift;
+  } else {
+    conv_param->quant_arg_->left_shift_ = shift;
+    conv_param->quant_arg_->right_shift_ = 0;
+  }
+
+  conv_param->quant_arg_->out_act_min_ = std::numeric_limits<uint8_t>::min();
+  conv_param->quant_arg_->out_act_max_ = std::numeric_limits<uint8_t>::max();
 }
 
 void CompareOutput(uint8_t *output_data) {

@@ -20,16 +20,12 @@ namespace mindspore::kernel {
 void ConvolutionUint8CPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   InitConvParam(kernel_node, conv_param_);
-  InitQuantParam(conv_param_);
-  uint8_t out_min = 0, out_max = 0;
-  CalculateOutActivationRange(out_min, out_max, conv_param_);
   PackWeight(weight_data, conv_param_, packed_weight_);
 }
 
 bool ConvolutionUint8CPUKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                                        const std::vector<AddressPtr> &outputs, void *stream_ptr) {
   auto input_addr = reinterpret_cast<uint8_t *>(inputs[0]->addr);
-  auto weight_addr = reinterpret_cast<uint8_t *>(inputs[1]->addr);
   int32_t *bias_addr = nullptr;
   if (inputs.size() == 3) {
     bias_addr = reinterpret_cast<int32_t *>(inputs[2]->addr);
