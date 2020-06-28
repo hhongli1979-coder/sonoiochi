@@ -19,7 +19,7 @@
 namespace mindspore::device {
 
 
-int ExecuteKernels(const Graph &graph) {
+int ExecuteKernels(const Graph &graph, Allocator *allocator) {
   // todo support multi-subgraph
   MS_ASSERT(1 <= graph.GetSubgraphs().size());
   auto *subGraph = graph.GetSubgraphs().front();
@@ -37,7 +37,7 @@ int ExecuteKernels(const Graph &graph) {
     auto &outputs = kernel->GetOutputs();
     for (auto *output : outputs) {
       MS_ASSERT(nullptr != output);
-      output->MallocData();
+      output->MallocData(allocator);
     }
     auto ret = kernel->Run();
     if (0 != ret) {

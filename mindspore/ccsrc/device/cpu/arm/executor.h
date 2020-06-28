@@ -19,9 +19,10 @@
 
 #include <vector>
 #include "device/cpu/arm/graph.h"
+#include "device/cpu/arm/allocator.h"
 #include "tools/lite/schema/inner/ms_generated.h"
 
 namespace mindspore::device {
-int ExecuteKernels(const Graph &graph);
+int ExecuteKernels(const Graph &graph, Allocator *allocator = nullptr);
 }  // namespace mindspore::device
 #endif
