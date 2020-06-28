@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_QUANTIZATION_QUANTIZE_H_
 
 #include <cstdint>
+#include <cmath>
 #include "kernel/cpu/arm/lite_kernel.h"
 
 namespace mindspore::kernel {
@@ -50,5 +51,34 @@ struct QuantConcatParam {
   int output_zp_;
   ~QuantConcatParam();
 };
+
+inline void QuantizeMultiplier(double double_multiplier, int32_t *quantized_multiplier,
+                               int *shift) {
+  if (quantized_multiplier == nullptr || shift == nullptr) {
+    return;
+  }
+  if (double_multiplier == 0.) {
+    *quantized_multiplier = 0;
+    * shift =0;
+    return;
+  }
+  const double q = std::frexp(double_multiplier, shift);
+  auto q_fixed = static_cast<int64_t>(round(q * (1ll << 31)));
+  if (q_fixed == (1ll << 31)) {
+    q_fixed /= 2;
+    ++*shift;
+  }
+  *quantized_multiplier = static_cast<int32_t>(q_fixed);
+}
+
+inline void QuantizeMultiplierSmallerThanOne(double double_multiplier, int32_t *quantized_multiplier,
+                                             int *right_shift) {
+  if (quantized_multiplier == nullptr || right_shift == nullptr) {
+    return;
+  }
+  int shift;
+  QuantizeMultiplier(double_multiplier, quantized_multiplier, &shift);
+  *right_shift = -shift;
+}
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_QUANTIZATION_QUANTIZE_H_
