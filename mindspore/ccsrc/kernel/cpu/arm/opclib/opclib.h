@@ -24,7 +24,7 @@
 #include "kernel/cpu/arm/common/op_attribute.h"
 
 namespace mindspore::kernel {
-#define tile_num 4
+#define tile_num 8
 
 // fp32 convolution common (im2col+gemm)
 void Conv(float *input_data, Packed *packed_weight, const float *bias_data, float *output_data,
