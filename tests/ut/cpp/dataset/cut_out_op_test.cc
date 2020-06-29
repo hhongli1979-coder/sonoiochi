@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "../../../../minddata-lite/dataset-test/common/common.h"
-#include "../../../../minddata-lite/dataset-test/common/cvop_common.h"
+#include "common/common.h"
+#include "common/cvop_common.h"
 #include "dataset/kernels/image/cut_out_op.h"
 #include "utils/log_adapter.h"
 
