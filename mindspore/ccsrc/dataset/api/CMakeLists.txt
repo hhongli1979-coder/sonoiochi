@@ -1,12 +1,12 @@
 file(GLOB_RECURSE _CURRENT_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "*.cc")
 set_property(SOURCE ${_CURRENT_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_MD)
-if (NOT ENABLE_ANDROID)
+if (ENABLE_PYTHON)
   add_library(APItoPython OBJECT
     de_pipeline.cc
     python_bindings.cc
     )
   target_include_directories(APItoPython PRIVATE ${pybind11_INCLUDE_DIRS})
-else(NOT ENABLE_ANDROID)
+else()
   add_library(API OBJECT
     datasets.cc
     iterator.cc
@@ -14,4 +14,4 @@ else(NOT ENABLE_ANDROID)
     samplers.cc
     tensor_utils.cc
     )
-endif(NOT ENABLE_ANDROID)
+endif()

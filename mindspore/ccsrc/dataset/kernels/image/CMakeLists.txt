@@ -26,7 +26,7 @@ set(DATASET_KERNEL_IMAGE_SRC_FILES
     uniform_aug_op.cc
     )
 
-if (NOT ENABLE_ANDROID)
+if (ENABLE_PYTHON)
     set(DATASET_KERNEL_IMAGE_SRC_FILES
         ${DATASET_KERNEL_IMAGE_SRC_FILES}
         random_horizontal_flip_bbox_op.cc)

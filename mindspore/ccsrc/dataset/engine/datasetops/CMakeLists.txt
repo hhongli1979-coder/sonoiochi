@@ -20,7 +20,7 @@ set(DATASET_ENGINE_DATASETOPS_SRC_FILES
     concat_op.cc 
     )
 
-if (NOT ENABLE_ANDROID)
+if (ENABLE_PYTHON)
     set(DATASET_ENGINE_DATASETOPS_SRC_FILES
         ${DATASET_ENGINE_DATASETOPS_SRC_FILES}
         bucket_batch_by_length_op.cc
