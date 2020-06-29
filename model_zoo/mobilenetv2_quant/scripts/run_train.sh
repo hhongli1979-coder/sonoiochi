@@ -16,7 +16,7 @@
 
 run_ascend()
 {
-    if [ $2 -lt 1 ] && [ $2 -gt 9 ]
+    if [ $2 -lt 1 ] && [ $2 -gt 8 ]
     then
         echo "error: DEVICE_NUM=$2 is not in (1-9)"
     exit 1
@@ -43,14 +43,13 @@ run_ascend()
             --training_script=${BASEPATH}/../train.py \
             --dataset_path=$5 \
             --pre_trained=$6 \
-            --quantization_aware=$7 \
             --device_target=$1 &> train.log &  # dataset train folder
 }
 
-if [ $# -gt 7 ] || [ $# -lt 4 ]
+if [ $# -gt 6 ] || [ $# -lt 4 ]
 then
     echo "Usage:\n \
-          Ascend: sh run_train.sh Ascend [DEVICE_NUM] [SERVER_IP(x.x.x.x)] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [DATASET_PATH] [CKPT_PATH] [QUANTIZATION]\n \
+          Ascend: sh run_train.sh Ascend [DEVICE_NUM] [SERVER_IP(x.x.x.x)] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [DATASET_PATH] [CKPT_PATH]\n \
           "
 exit 1
 fi
@@ -58,6 +57,6 @@ fi
 if [ $1 = "Ascend" ] ; then
     run_ascend "$@"
 else
-    echo "not support device target"
+    echo "Unsupported device target."
 fi;
 

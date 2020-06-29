@@ -21,6 +21,27 @@ config_ascend = ed({
     "num_classes": 1000,
     "image_height": 224,
     "image_width": 224,
+    "batch_size": 256,
+    "data_load_mode": "mindrecord",
+    "epoch_size": 200,
+    "start_epoch": 1,
+    "warmup_epochs": 4,
+    "lr": 0.4,
+    "momentum": 0.9,
+    "weight_decay": 4e-5,
+    "label_smooth": 0.1,
+    "loss_scale": 1024,
+    "save_checkpoint": True,
+    "save_checkpoint_epochs": 1,
+    "keep_checkpoint_max": 200,
+    "save_checkpoint_path": "./checkpoint",
+    "quantization_aware": False,
+})
+
+config_ascend_quant = ed({
+    "num_classes": 1000,
+    "image_height": 224,
+    "image_width": 224,
     "batch_size": 192,
     "data_load_mode": "mindrecord",
     "epoch_size": 60,
@@ -35,4 +56,5 @@ config_ascend = ed({
     "save_checkpoint_epochs": 1,
     "keep_checkpoint_max": 200,
     "save_checkpoint_path": "./checkpoint",
+    "quantization_aware": True,
 })

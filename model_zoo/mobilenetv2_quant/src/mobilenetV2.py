@@ -20,7 +20,7 @@ import mindspore.nn as nn
 from mindspore.ops import operations as P
 from mindspore import Tensor
 
-__all__ = ['mobilenetV2_quant']
+__all__ = ['mobilenetV2']
 
 
 def _make_divisible(v, divisor, min_value=None):
@@ -132,7 +132,7 @@ class InvertedResidual(nn.Cell):
         return out
 
 
-class mobilenetV2_quant(nn.Cell):
+class mobilenetV2(nn.Cell):
     """
     mobilenetV2 fusion architecture.
 
@@ -146,12 +146,12 @@ class mobilenetV2_quant(nn.Cell):
         Tensor, output tensor.
 
     Examples:
-        >>> mobilenetV2_quant(num_classes=1000)
+        >>> mobilenetV2(num_classes=1000)
     """
 
     def __init__(self, num_classes=1000, width_mult=1.,
                  has_dropout=False, inverted_residual_setting=None, round_nearest=8):
-        super(mobilenetV2_fusion, self).__init__()
+        super(mobilenetV2, self).__init__()
         block = InvertedResidual
         input_channel = 32
         last_channel = 1280

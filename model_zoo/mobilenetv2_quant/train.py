@@ -22,7 +22,6 @@ import numpy as np
 from mindspore import context
 from mindspore import Tensor
 from mindspore import nn
-from mindspore.nn.optim.momentum import Momentum
 from mindspore.nn.loss.loss import _Loss
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
@@ -36,8 +35,8 @@ import mindspore.dataset.engine as de
 
 from src.dataset import create_dataset
 from src.lr_generator import get_lr
-from src.config import config_ascend
-from src.mobilenetV2_quant import mobilenetV2_quant
+from src.config import config_ascend, config_ascend_quant
+from src.mobilenetV2 import mobilenetV2
 
 random.seed(1)
 np.random.seed(1)
@@ -152,55 +151,59 @@ class Monitor(Callback):
 
 if __name__ == '__main__':
     # train on ascend
-    print("train args: ", args_opt)
-    print("cfg: ", config_ascend)
+    config = config_ascend_quant if args_opt.quantization_aware else config_ascend
+    print("training args: {}".format(args_opt))
+    print("training configure: {}".format(config))
     print("parallel args: rank_id {}, device_id {}, rank_size {}".format(rank_id, device_id, rank_size))
-    epoch_size = config_ascend.epoch_size
+    epoch_size = config.epoch_size
 
     # distribute init
     if run_distribute:
         context.set_auto_parallel_context(device_num=rank_size,
                                           parallel_mode=ParallelMode.DATA_PARALLEL,
-                                          parameter_broadcast=True, mirror_mean=True)
+                                          parameter_broadcast=True,
+                                          mirror_mean=True)
         init()
 
     # define network
-    network = mobilenetV2_fusion(num_classes=config_ascend.num_classes)
+    network = mobilenetV2(num_classes=config.num_classes)
     # define loss
-    if config_ascend.label_smooth > 0:
-        loss = CrossEntropyWithLabelSmooth(smooth_factor=config_ascend.label_smooth,
-                                           num_classes=config_ascend.num_classes)
+    if config.label_smooth > 0:
+        loss = CrossEntropyWithLabelSmooth(smooth_factor=config.label_smooth, num_classes=config.num_classes)
     else:
         loss = nn.SoftmaxCrossEntropyWithLogits(is_grad=False, sparse=True, reduction='mean')
     # define dataset
     dataset = create_dataset(dataset_path=args_opt.dataset_path,
                              do_train=True,
-                             config=config_ascend,
+                             config=config,
                              device_target=args_opt.device_target,
                              repeat_num=epoch_size,
-                             batch_size=config_ascend.batch_size)
+                             batch_size=config.batch_size)
     step_size = dataset.get_dataset_size()
-
     # load pre trained ckpt
     if args_opt.pre_trained:
         param_dict = load_checkpoint(args_opt.pre_trained)
         load_param_into_net(network, param_dict)
 
     # convert fusion network to quantization aware network
-    if args_opt.quantization_aware:
-        network = quant.convert_quant_network(network, bn_fold=True, per_channel=[True, False], symmetric=[True, False])
+    if config.quantization_aware:
+        network = quant.convert_quant_network(network,
+                                              bn_fold=True,
+                                              per_channel=[True, False],
+                                              symmetric=[True, False])
 
     # get learning rate
-    lr = Tensor(get_lr(global_step=config_ascend.start_epoch * step_size,
+    lr = Tensor(get_lr(global_step=config.start_epoch * step_size,
                        lr_init=0,
                        lr_end=0,
-                       lr_max=config_ascend.lr,
-                       warmup_epochs=config_ascend.warmup_epochs,
-                       total_epochs=epoch_size + config_ascend.start_epoch,
+                       lr_max=config.lr,
+                       warmup_epochs=config.warmup_epochs,
+                       total_epochs=epoch_size + config.start_epoch,
                        steps_per_epoch=step_size))
+
     # define optimization
-    opt = Momentum(filter(lambda x: x.requires_grad, network.get_parameters()), lr, config_ascend.momentum,
-                   config_ascend.weight_decay)
+    opt = nn.Momentum(filter(lambda x: x.requires_grad, network.get_parameters()), lr, config.momentum,
+                      config.weight_decay)
     # define model
     model = Model(network, loss_fn=loss, optimizer=opt)
 
@@ -208,10 +211,11 @@ if __name__ == '__main__':
     callback = None
     if rank_id == 0:
         callback = [Monitor(lr_init=lr.asnumpy())]
-        if config_ascend.save_checkpoint:
-            config_ck = CheckpointConfig(save_checkpoint_steps=config_ascend.save_checkpoint_epochs * step_size,
-                                         keep_checkpoint_max=config_ascend.keep_checkpoint_max)
-            ckpt_cb = ModelCheckpoint(prefix="mobilenetV2", directory=config_ascend.save_checkpoint_path,
+        if config.save_checkpoint:
+            config_ck = CheckpointConfig(save_checkpoint_steps=config.save_checkpoint_epochs * step_size,
+                                         keep_checkpoint_max=config.keep_checkpoint_max)
+            ckpt_cb = ModelCheckpoint(prefix="mobilenetV2",
+                                      directory=config.save_checkpoint_path,
                                       config=config_ck)
             callback += [ckpt_cb]
     model.train(epoch_size, dataset, callbacks=callback)

@@ -15,7 +15,7 @@
 # ============================================================================
 if [ $# != 4 ]
 then
-    echo "Ascend: sh run_infer.sh [PLATFORM] [DATASET_PATH] [CHECKPOINT_PATH] [QUANTIZATION]"
+    echo "Ascend: sh run_infer.sh [PLATFORM] [DATASET_PATH] [CHECKPOINT_PATH]"
 exit 1
 fi
 
@@ -50,5 +50,4 @@ python ${BASEPATH}/../eval.py \
         --device_target=$1 \
         --dataset_path=$2 \
         --checkpoint_path=$3 \
-        --quantization_aware=$4 \
         &> infer.log &  # dataset val folder path

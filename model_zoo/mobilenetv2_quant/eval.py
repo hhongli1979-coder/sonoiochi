@@ -24,7 +24,7 @@ from mindspore.train.model import Model
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.train.quant import quant
 
-from src.mobilenetV2_quant import mobilenetV2_quant
+from src.mobilenetV2 import mobilenetV2
 from src.dataset import create_dataset
 from src.config import config_ascend
 
@@ -47,7 +47,7 @@ if __name__ == '__main__':
         raise ValueError("Unsupported device target: {}.".format(args_opt.device_target))
 
     # define fusion network
-    network = mobilenetV2_fusion(num_classes=config_device_target.num_classes)
+    network = mobilenetV2(num_classes=config_device_target.num_classes)
     if args_opt.quantization_aware:
         # convert fusion network to quantization aware network
         network = quant.convert_quant_network(network, bn_fold=True, per_channel=[True, False], symmetric=[True, False])
