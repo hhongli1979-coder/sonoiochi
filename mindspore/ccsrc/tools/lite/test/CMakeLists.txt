@@ -11,6 +11,7 @@ set(TEST_SRC
         ${TEST_DIR}/kernel/cpu/arm/common/pack_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/fullconnection_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/bias_fp32_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/pooling_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/convolution_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/activation_fp32_test.cc
         ${TEST_DIR}/kernel/cpu/arm/uint8/convolution_uint8_tests.cc
