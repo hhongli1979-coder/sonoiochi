@@ -24,6 +24,79 @@ using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::OpT_Pooling;
 
 namespace mindspore::kernel {
+int PoolingCPUKernel::TfPadding(int input_w, int input_h, int &output_w, int &output_h) {
+  auto stride_w = ((PoolingParameter *)opParameter)->stride_w_;
+  auto stride_h = ((PoolingParameter *)opParameter)->stride_h_;
+  auto window_w = ((PoolingParameter *)opParameter)->window_w_;
+  auto window_h = ((PoolingParameter *)opParameter)->window_h_;
+  auto pad_up = ((PoolingParameter *)opParameter)->pad_u_;
+  auto pad_down = ((PoolingParameter *)opParameter)->pad_d_;
+  auto pad_left = ((PoolingParameter *)opParameter)->pad_l_;
+  auto pad_right = ((PoolingParameter *)opParameter)->pad_r_;
+  if (*((PoolingParameter *)opParameter)->pad_mode_ == lite::PadMode_SAME) {
+    output_w = ceil(input_w / stride_w);
+    output_h = ceil(input_h / stride_h);
+  } else {
+    output_w = ceil((input_w + pad_left + pad_right - window_w + 1) / stride_w);
+    output_h = ceil((input_h + pad_up + pad_down - window_h + 1) / stride_h);
+  }
+  return 0;
+}
+
+int PoolingCPUKernel::CaffePadding(int input_w, int input_h, int &output_w, int &output_h) {
+  auto round_mode = ((PoolingParameter *)opParameter)->round_mode_;
+  auto stride_w = ((PoolingParameter *)opParameter)->stride_w_;
+  auto stride_h = ((PoolingParameter *)opParameter)->stride_h_;
+  auto window_w = ((PoolingParameter *)opParameter)->window_w_;
+  auto window_h = ((PoolingParameter *)opParameter)->window_h_;
+  auto pad_up = ((PoolingParameter *)opParameter)->pad_u_;
+  auto pad_down = ((PoolingParameter *)opParameter)->pad_d_;
+  auto pad_left = ((PoolingParameter *)opParameter)->pad_l_;
+  auto pad_right = ((PoolingParameter *)opParameter)->pad_r_;
+
+  if (*round_mode == lite::RoundMode_FLOOR && false) {
+    output_w = floor((input_w + pad_left + pad_right - window_w) / stride_w + 1);
+    output_h = floor((input_h + pad_up + pad_down - window_h) / stride_h + 1);
+  } else if (*round_mode == lite::RoundMode_CEIL || true) {
+    output_w = ceil((input_w + pad_left + pad_right - window_w) / stride_w + 1);
+    output_h = ceil((input_h + pad_up + pad_down - window_h) / stride_h + 1);
+  } else {
+    MS_LOG(ERROR) << "round mode not support.";
+  }
+
+  if (pad_left > 0 || pad_up > 0) {
+    if ((output_w - 1) * stride_w >= input_w + pad_left) {
+      --output_w;
+    }
+    if ((output_h - 1) * stride_h >= input_h + pad_up) {
+      --output_h;
+    }
+  }
+  return 0;
+}
+
+int PoolingCPUKernel::OnnxPadding(int input_w, int input_h, int &output_w, int &output_h) {
+  auto round_mode = ((PoolingParameter *)opParameter)->round_mode_;
+  auto stride_w = ((PoolingParameter *)opParameter)->stride_w_;
+  auto stride_h = ((PoolingParameter *)opParameter)->stride_h_;
+  auto window_w = ((PoolingParameter *)opParameter)->window_w_;
+  auto window_h = ((PoolingParameter *)opParameter)->window_h_;
+  auto pad_up = ((PoolingParameter *)opParameter)->pad_u_;
+  auto pad_down = ((PoolingParameter *)opParameter)->pad_d_;
+  auto pad_left = ((PoolingParameter *)opParameter)->pad_l_;
+  auto pad_right = ((PoolingParameter *)opParameter)->pad_r_;
+
+  if (*round_mode == lite::RoundMode_FLOOR) {
+    output_w = floor((input_w + pad_left + pad_right - window_w) / stride_w + 1);
+    output_h = floor((input_h + pad_up + pad_down - window_h) / stride_h + 1);
+  } else if (*round_mode == lite::RoundMode_CEIL) {
+    MS_LOG(ERROR) << "RoundMode_CEIL mode not support.";
+  } else {
+    MS_LOG(ERROR) << "OnnxPadding round mode not support.";
+  }
+  return 0;
+}
+
 int PoolingCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) {
   for (auto *tensor : inputs) {
     auto *data = tensor->Data();
@@ -45,8 +118,41 @@ int PoolingCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs, const st
 }
 
 int PoolingCPUKernel::InferShape() {
-  auto input = inputs_.front();
-  int input_w = ((ConvParameter *)opParameter)->input_w_;
+  // assume init parameter before call this function
+  auto *in_tensor = inputs_.front();
+  int input_w = ((PoolingParameter *)opParameter)->input_w_;
+  int input_h = ((PoolingParameter *)opParameter)->input_h_;
+
+  if (((PoolingParameter *)opParameter)->global_) {
+    ((PoolingParameter *)opParameter)->window_w_ = input_w;
+    ((PoolingParameter *)opParameter)->window_h_ = input_h;
+  }
+
+  auto *out_tensor = outputs_.front();
+  int output_w = 0, output_h = 0;
+  auto fmk_type = *((PoolingParameter *)opParameter)->fmk_type_;
+  switch (fmk_type) {
+    case lite::FmkType_TF:
+      break;
+    case lite::FmkType_CAFFE:
+      CaffePadding(input_w, input_h, output_w, output_h);
+      break;
+    case lite::FmkType_ONNX:
+      OnnxPadding(input_w, input_h, output_w, output_h);
+      break;
+    case lite::FmkType_MS:
+      break;
+    case lite::FmkType_TFLITE:
+      TfPadding(input_w, input_h, output_w, output_h);
+      break;
+    default:
+      MS_LOG(ERROR) << "Not support this framework.";
+  }
+  std::vector<int> out_shape{in_tensor->shape()};
+  out_shape.at(1) = output_h;
+  out_shape.at(2) = output_w;
+  out_tensor->set_shape(out_shape);
+  out_tensor->set_data_type(in_tensor->data_type());
   return 0;
 }
 
@@ -56,7 +162,7 @@ int PoolingCPUKernel::Run() {
   auto input_ptr = reinterpret_cast<float *>(inputs_.at(0)->Data());
   auto output_ptr = reinterpret_cast<float *>(outputs_.at(0)->Data());
   size_t data_size = inputs_.at(0)->Size();
-  if (*((PoolingParameter*)opParameter)->pool_mode_ == lite::PoolMode_MAX_POOLING) {
+  if (*((PoolingParameter *)opParameter)->pool_mode_ == lite::PoolMode_MAX_POOLING) {
     MaxPooling(input_ptr, output_ptr, data_size);
   } else {
     AvgPooling(input_ptr, output_ptr, data_size);
