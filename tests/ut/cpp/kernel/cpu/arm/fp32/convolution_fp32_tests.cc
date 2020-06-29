@@ -69,7 +69,7 @@ void CompareOutput(float *output_data) {
   }
   error /= output_num;
   if (error < 0.0001) {
-    printf("output is equal to ground truth !\n");
+    printf("Congratulations!! Output is equal to ground truth !\n");
   } else {
     printf("has accuracy error!\n");
     printf("%f\n", error);
