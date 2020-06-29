@@ -19,7 +19,7 @@
 
 #include <vector>
 #include "kernel/cpu/arm/opclib/winograd_utils.h"
-#include "kernel/cpu/arm/opclib/optimized_op.h"
+#include "kernel/cpu/arm/opclib/conv.h"
 
 namespace mindspore::kernel {
 class ConvolutionWinogradCPUKernel : public LiteKernelMod {

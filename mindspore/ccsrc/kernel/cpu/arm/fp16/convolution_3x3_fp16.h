@@ -19,7 +19,7 @@
 
 #include <vector>
 #include <arm_neon.h>
-#include "kernel/cpu/arm/opclib/optimized_op.h"
+#include "kernel/cpu/arm/opclib/conv.h"
 
 namespace mindspore::kernel {
 class Convolution3x3FP16CPUKernel : public LiteKernelMod {

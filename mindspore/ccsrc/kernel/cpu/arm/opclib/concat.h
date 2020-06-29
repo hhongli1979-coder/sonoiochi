@@ -17,4 +17,12 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_CONCAT_H
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_CONCAT_H
 
+#include "kernel/cpu/arm/common/op_attribute.h"
+
+namespace mindspore::kernel{
+void Concat(float **inputs, float *output_ptr, int input_num, int **input_shapes, int axis, const int *out_shape);
+
+void Concat(uint8_t **inputs, uint8_t *output_ptr, QuantConcatParam *quant_concat_parm);
+}
+
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_CONCAT_H

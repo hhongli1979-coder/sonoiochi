@@ -14,4 +14,38 @@
  * limitations under the License.
  */
 
-#include "concat.h"
+#include "kernel/cpu/arm/opclib/concat.h"
+
+namespace mindspore::kernel {
+void Concat(float **inputs, float *output_ptr, int input_num, int **input_shapes, int axis, const int *out_shape) {
+  int out_concat_shape = out_shape[axis];
+  int outter_size = 1, inner_size = 1;
+  int output_dims = sizeof(*out_shape) / sizeof(int);
+  for (int i = 0; i < axis; i++) {
+    outter_size *= out_shape[i];
+  }
+  for (int j = axis + 1; j < output_dims; j++) {
+    inner_size *= out_shape[j];
+  }
+
+  for (int j = 0; j < input_num; j++) {
+    int in_concat_shape = input_shapes[j][axis];
+    int in_copy_size = in_concat_shape * inner_size;
+    int dst_num_offset = j * in_copy_size;
+    for (int i = 0; i < outter_size; i++) {
+      int dst_outter_offset = i * out_concat_shape * inner_size;
+      int src_outter_offset = i * in_copy_size;
+      float *src = inputs[j] + src_outter_offset;
+      float *dst = output_ptr + dst_outter_offset + dst_num_offset;
+      memcpy(dst, src, in_copy_size * sizeof(float));
+    }
+  }
+}
+
+void Concat(uint8_t **inputs, uint8_t *output_ptr, QuantConcatParam *quant_concat_parm) {
+  float output_inverse_scale = 1.f / quant_concat_parm->output_scale_;
+  int input_num = quant_concat_parm->input_num_;
+  for (int i = 0; i < input_num; i++) {
+  }
+}
+}  // namespace mindspore::kernel
