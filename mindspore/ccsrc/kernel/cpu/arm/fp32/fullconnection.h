@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_FULLCONNECTION_H_
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_FULLCONNECTION_H_
 
-#include "kernel/cpu/arm/opclib/optimized_op.h"
+#include "kernel/cpu/arm/common/op_attribute.h"
 
 struct FcParameter : public mindspore::kernel::OpParameter {};
 

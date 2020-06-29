@@ -18,7 +18,7 @@
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_UINT8_CONVOLUTION_3X3_UINT8_H
 
 #include <vector>
-#include "kernel/cpu/arm/opclib/optimized_op.h"
+#include "kernel/cpu/arm/opclib/conv.h"
 #include "kernel/cpu/arm/opclib/winograd_transform.h"
 
 namespace mindspore::kernel {

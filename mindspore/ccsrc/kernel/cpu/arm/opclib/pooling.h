@@ -17,4 +17,12 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_POOLING_H
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_POOLING_H
 
+#include "kernel/cpu/arm/common/op_attribute.h"
+
+namespace mindspore::kernel{
+void AvgPooling(float *input_ptr, float *output_ptr, size_t data_size, PoolingParameter *pooling_param);
+
+void MaxPooling(float *input_ptr, float *output_ptr, size_t data_size, PoolingParameter *pooling_param);
+}
+
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_POOLING_H

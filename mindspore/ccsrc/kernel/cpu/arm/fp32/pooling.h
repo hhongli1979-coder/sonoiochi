@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_POOLING_H
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_POOLING_H
 
-#include "kernel/cpu/arm/opclib/optimized_op.h"
+#include "kernel/cpu/arm/opclib/pooling.h"
 
 namespace mindspore::kernel {
 using mindspore::lite::FmkType;

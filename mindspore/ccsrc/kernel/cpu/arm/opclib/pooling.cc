@@ -14,4 +14,12 @@
  * limitations under the License.
  */
 
-#include "pooling.h"
+#include "kernel/cpu/arm/opclib/pooling.h"
+
+namespace mindspore::kernel {
+void AvgPooling(float *input_ptr, float *output_ptr, size_t data_size, PoolingParameter *pooling_param) {}
+
+void MaxPooling(float *input_ptr, float *output_ptr, size_t data_size, PoolingParameter *pooling_param) {
+  int output_w = pooling_param->output_w_;
+}
+}  // namespace mindspore::kernel

@@ -18,7 +18,7 @@
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_CONVOLUTION_H_
 
 #include <vector>
-#include "kernel/cpu/arm/opclib/optimized_op.h"
+#include "kernel/cpu/arm/opclib/conv.h"
 
 namespace mindspore::kernel {
 class ConvolutionCPUKernel : public LiteKernelMod {
