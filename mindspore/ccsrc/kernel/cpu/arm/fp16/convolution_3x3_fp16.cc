@@ -38,7 +38,7 @@ void Convolution3x3FP16CPUKernel::ProcessFilter(const CNodePtr &kernel_node) {
   transformed_filter_addr_ = (float16_t *)malloc(transformed_size);
   memset(transformed_filter_addr_, 0, transformed_size);
 
-  PackWeightToC8(filter_addr_,tmp_addr, conv_param_);
+  PackWeightToC8(filter_addr_, tmp_addr, conv_param_);
   Conv3x3FilterTransform(tmp_addr, transformed_filter_addr_, iC8, output_channel, kernel_plane);
 
   free(tmp_addr);
@@ -48,6 +48,27 @@ void Convolution3x3FP16CPUKernel::InitKernel(const CNodePtr &kernel_node, MsCont
   MS_EXCEPTION_IF_NULL(kernel_node);
   InitConvParam(kernel_node, conv_param_);
   ProcessFilter(kernel_node);
+}
+
+int Convolution3x3FP16CPUKernel::Init(const std::vector<tensor::Tensor *> &inputs,
+                                      const std::vector<tensor::Tensor *> &outputs) {
+  for (auto *tensor : inputs) {
+    auto *data = tensor->Data();
+    if (nullptr != data) {
+      auto ret = tensor->MallocData();
+      if (0 != ret) {
+        MS_LOG(ERROR) << "Malloc tensor data failed: " << ret;
+        return ret;
+      }
+      (void)memcpy(tensor->Data(), data, tensor->Size());
+      // do not free data, free by tensorDef
+    }
+    this->inputs_.emplace_back(tensor);
+  }
+  for (auto *tensor : outputs) {
+    this->outputs_.emplace_back(tensor);
+  }
+  return 0;
 }
 
 int Convolution3x3FP16CPUKernel::InferShape() { return 0; }
@@ -82,12 +103,13 @@ int Convolution3x3FP16CPUKernel::Run() {
 }
 
 kernel::LiteKernelMod *CpuConv3x3Fp16KernelCreator(const std::vector<const tensor::Tensor *> &inputs,
-                                                          const std::vector<const tensor::Tensor *> &outputs,
-                                                          const lite::OpDef &opDef, const device::Context *ctx,
-                                                          const kernel::KernelDesc &desc) {
+                                                   const std::vector<const tensor::Tensor *> &outputs,
+                                                   const lite::OpDef &opDef, const device::Context *ctx,
+                                                   const kernel::KernelDesc &desc) {
   MS_ASSERT(desc.type == lite::OpT_Conv2D);
   auto *parameter = new ConvParameter;
   parameter->name = opDef.name()->str().data();
+  parameter->type = opDef.attr_type();
   auto *kernel = new Convolution3x3FP16CPUKernel(parameter);
   auto ret = kernel->Init(inputs, outputs);
   if (0 != ret) {

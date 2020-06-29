@@ -27,7 +27,7 @@ void IndirectGemmInt16to32_8x4(int32_t *dst, const int16_t *src, const int16_t *
                                size_t offset);
 #else
 void IndirectGemmFp32_8x8(float *output, float *input, float *weight, const float *bias, size_t step, size_t ic4,
-                          size_t oc8, size_t offset,  size_t mode) {}
+                          size_t oc8, size_t offset, size_t mode) {}
 #endif
 }
 
@@ -123,7 +123,8 @@ void Conv(float *input_data, Packed *packed_weight, const float *bias_data, floa
       Im2ColPackUnit(input_data + in_batch_offset, conv_param, gemm_input, real_cal_num, start_index);
 
       float *gemm_output = output_data + thread_id * tile_n * out_channel + out_batch_offset;
-      IndirectGemmFp32_8x8(gemm_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel, output_offset, 0);
+      IndirectGemmFp32_8x8(gemm_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel, output_offset,
+                           0);
     }
   }
 
@@ -500,4 +501,8 @@ void Concat(uint8_t **inputs, uint8_t *output_ptr, QuantConcatParam *quant_conca
 void Reshape(float *input_ptr, float *output_ptr, size_t data_size) { memcpy(output_ptr, input_ptr, data_size); }
 
 void Reshape(uint8_t *input_ptr, uint8_t *output_ptr, size_t data_size) {}
+
+void AvgPooling(float *input_ptr, float *output_ptr, size_t data_size) {}
+
+void MaxPooling(float *input_ptr, float *output_ptr, size_t data_size) {}
 }  // namespace mindspore::kernel

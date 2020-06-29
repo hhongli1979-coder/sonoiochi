@@ -162,7 +162,7 @@ std::string FlagParser::Usage(const Option<std::string> &usgMsg) const {
     // parameter line
     std::string thisLine = flag->second.isBoolean ? " --[no-]" + flagName : " --" + flagName + "=VALUE";
     if (++i <= flags.size()) {
-      // add paramter help message of each line
+      // add parameter help message of each line
       thisLine += " " + helpInfo;
       Replaceall(&helpInfo, "\n\r", "\n");
       usageLine += thisLine + "\n";
@@ -171,8 +171,8 @@ std::string FlagParser::Usage(const Option<std::string> &usgMsg) const {
       helpLine = thisLine + " " + helpInfo + "\n";
     }
   }
-  // total usage is brief of usage+ breif of bin + help message + brief of
-  // paramters
+  // total usage is brief of usage+ brief of bin + help message + brief of
+  // parameters
   return usageString + helpLine + usageLine;
 }
 }  // namespace predict
