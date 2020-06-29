@@ -17,9 +17,10 @@
 #include <cstring>
 #include "kernel/cpu/arm/common/convolution_common.h"
 
-namespace mindspore::kernel {
-ConvParameter::~ConvParameter() { delete quant_arg_; }
+using mindspore::lite::ActivationType;
+using mindspore::lite::PadMode;
 
+namespace mindspore::kernel {
 void InitConvParam(const CNodePtr &kernel_node, ConvParameter *conv_param) {
   // assume format NHWC
   MS_EXCEPTION_IF_NULL(kernel_node);
@@ -51,7 +52,7 @@ void InitConvParam(const CNodePtr &kernel_node, ConvParameter *conv_param) {
   std::string pad_same = "pad_same";
   // todo
   if (anf_pad_mode == pad_same) {
-    conv_param->pad_mode_ = lite::PadMode_SAME;
+//    conv_param->pad_mode_ = pad_same.c_str();
     conv_param->pad_h_ = ((conv_param->output_h_ - 1) * conv_param->stride_h_ +
                           (conv_param->kernel_h_ - 1) * conv_param->dilation_h_ + 1 - conv_param->input_h_) /
                          2;
@@ -86,7 +87,7 @@ void ConvInferShape(ConvParameter *param, int input_h, int input_w, int *output_
   int dilate_h = param->dilation_h_;
   int pad_w = 0, pad_h = 0;
 
-  if (param->pad_mode_ == lite::PadMode_SAME) {
+  if (param->pad_mode_ == "pad_same") {
     *output_w = ceil(input_w / stride_w);
     *output_h = ceil(input_h / stride_h);
     param->pad_w_ = ((*output_w - 1) * stride_w + (kernel_w - 1) * dilate_w + 1 - input_w) / 2;
@@ -103,9 +104,11 @@ void CalculateOutActivationRange(uint8_t &out_min, uint8_t &out_max, ConvParamet
   auto maximum = std::numeric_limits<uint8_t>::max();
 
   auto act_type = conv_param->act_type_;
-  if (act_type == lite::ActivationType_RELU) {
+  ActivationType lite_act_type;
+  std::string act_type_name = "relu";
+  if (act_type == act_type_name) {
   }
-  conv_param->quant_arg_->out_act_min_ = minimum;
-  conv_param->quant_arg_->out_act_max_ = maximum;
+  conv_param->quant_arg_.out_act_min_ = minimum;
+  conv_param->quant_arg_.out_act_max_ = maximum;
 }
 }  // namespace mindspore::kernel

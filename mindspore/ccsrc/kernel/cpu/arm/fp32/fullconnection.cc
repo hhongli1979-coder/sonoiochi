@@ -57,7 +57,7 @@ int FullconnectionCPUKernel::Run() {
 }
 
 void FullconnectionCPUKernel::InitFcPrarm(const std::vector<tensor::Tensor *> &inputs, const lite::OpDef &opDef) {
-  fc_param->name = opDef.name()->str().data();
+//  fc_param->name = opDef.name()->str().data();
   auto param = opDef.attr_as_FullConnection();
   fc_param->b_transpose_ = true;
   fc_param->a_transpose_ = false;

@@ -64,7 +64,7 @@ kernel::LiteKernelMod *CpuActivationFp32KernelCreator(const std::vector<tensor::
                                                       const kernel::KernelDesc &desc) {
   MS_ASSERT(desc.type == lite::OpT_Activation);
   auto *param = new ActivationParameter;
-  param->name = opDef.name()->str().data();
+//  param->name = opDef.name()->str().data();
   param->activation_type_ = opDef.attr_as_Activation()->type();
   auto *kernel = new ActivationCPUKernel(param);
   auto ret = kernel->Init(inputs, outputs);

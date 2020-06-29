@@ -36,7 +36,6 @@ int SoftmaxCPUKernel::InferShape() {
   auto in_dims = in_shape.size();
   int ele_size = 1;
   ((SoftmaxParameter *)opParameter)->n_dim_ = in_dims;
-  ((SoftmaxParameter *)opParameter)->input_shape_ = new int[in_dims];
   for (size_t i = 0; i < in_dims; i++) {
     ((SoftmaxParameter *)opParameter)->input_shape_[i] = in_shape[i];
     ele_size *= in_shape[i];
@@ -67,8 +66,8 @@ kernel::LiteKernelMod *CpuSoftmaxFp32KernelCreator(const std::vector<tensor::Ten
                                                    const kernel::KernelDesc &desc) {
   MS_ASSERT(desc.type == lite::OpT_SoftMax);
   auto *parameter = new SoftmaxParameter;
-  parameter->name = opDef.name()->str().data();
-  parameter->type = opDef.attr_type();
+//  parameter->name = opDef.name()->str().data();
+//  parameter->type = opDef.attr_type();
   auto *kernel = new SoftmaxCPUKernel(parameter);
   PopulateParameter(parameter, opDef);
 

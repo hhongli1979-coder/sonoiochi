@@ -21,10 +21,10 @@
 #include <arm_neon.h>
 #endif
 #include "kernel/cpu/arm/opclib/matrix_table.h"
-#include "kernel/cpu/cpu_kernel.h"
-#include "kernel/cpu/arm/common/convolution_common.h"
+#include "kernel/cpu/arm/opclib/op_attribute.h"
 
-namespace mindspore::kernel {
+#define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
+
 using InputTransformUnitFunc = void (*)(const float *src_data, float *dst_data, int src_step, int dst_step);
 using OutputTransformUnitFunc = void (*)(const float *src_data, float *dst_data, int src_step, int dst_step);
 
@@ -110,6 +110,5 @@ int SelectOutputUnit(ConvParameter *conv_param);
 InputTransformUnitFunc GetInputTransFunc(int input_unit);
 
 OutputTransformUnitFunc GetOutputTransFunc(int input_unit, int output_unit);
-}  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_WINOGRAD_UTILS_H_

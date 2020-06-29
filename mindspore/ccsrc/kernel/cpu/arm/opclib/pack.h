@@ -17,11 +17,12 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_COMMON_PACK_H
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_COMMON_PACK_H
 
-#include "kernel/cpu/arm/common/convolution_common.h"
+#include "kernel/cpu/arm/opclib/op_attribute.h"
 
-namespace mindspore::kernel {
 #define C4NUM 4
 #define C8NUM 8
+#define BLOCK 4
+#define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
 
 struct Packed {
   bool packed_{};
@@ -73,7 +74,5 @@ inline void Unpack(float *src_ptr, float *dst_ptr, int channel, int h, int w) {
     }
   }
 }
-
-}  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_COMMON_PACK_H

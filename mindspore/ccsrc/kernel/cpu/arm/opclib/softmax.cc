@@ -17,7 +17,6 @@
 #include "kernel/cpu/arm/opclib/opclib.h"
 #include <cmath>
 
-namespace mindspore::kernel {
 // output = exp(input) / reduce_sum(exp(input), axis)
 void Softmax(float *input_ptr, float *output_ptr, SoftmaxParameter *parameter) {
   int32_t axis = parameter->axis_;
@@ -59,4 +58,3 @@ void Softmax(float *input_ptr, float *output_ptr, SoftmaxParameter *parameter) {
 
   free(exp_data);
 }
-}  // namespace mindspore::kernel

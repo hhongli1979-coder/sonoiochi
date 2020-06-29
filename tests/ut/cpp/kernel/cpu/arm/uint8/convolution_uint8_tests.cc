@@ -29,7 +29,7 @@ class TestConvolutionUint8 : public UT::Common {
   TestConvolutionUint8() {}
 };
 
-void InitConvParamUint8(mindspore::kernel::ConvParameter *conv_param) {
+void InitConvParamUint8(ConvParameter *conv_param) {
   conv_param->input_batch_ = 1;
   conv_param->input_h_ = 28;
   conv_param->input_w_ = 28;
@@ -52,42 +52,41 @@ void InitConvParamUint8(mindspore::kernel::ConvParameter *conv_param) {
   conv_param->pad_h_ = 1;
   conv_param->pad_w_ = 1;
 
-  conv_param->quant_arg_ = new kernel::QuantArg;
   int *in_zp = new int[1];
   in_zp[0] = 2;
-  conv_param->quant_arg_->input_zero_point_ = in_zp;
+  conv_param->quant_arg_.input_zero_point_ = in_zp;
   double *input_scale = new double[1];
   input_scale[0] = 0.452523673;
-  conv_param->quant_arg_->input_scale_ = input_scale;
+  conv_param->quant_arg_.input_scale_ = input_scale;
   int *filter_zp = new int[1];
   filter_zp[0] = 3;
-  conv_param->quant_arg_->weight_zero_point_ = filter_zp;
+  conv_param->quant_arg_.weight_zero_point_ = filter_zp;
   double *filter_scale = new double[1];
   filter_scale[0] = 0.85734625965;
-  conv_param->quant_arg_->weight_scale_ = filter_scale;
+  conv_param->quant_arg_.weight_scale_ = filter_scale;
   int *out_zp = new int[1];
   out_zp[0] = 45;
-  conv_param->quant_arg_->output_zero_point_ = out_zp;
+  conv_param->quant_arg_.output_zero_point_ = out_zp;
   double *out_scale = new double[1];
   out_scale[0] = 0.64375824;
-  conv_param->quant_arg_->output_scale_ = out_scale;
+  conv_param->quant_arg_.output_scale_ = out_scale;
   double *real_multiplier = new double[1];
   real_multiplier[0] = filter_scale[0] * input_scale[0] / out_scale[0];
-  conv_param->quant_arg_->real_multiplier_ = real_multiplier;
+  conv_param->quant_arg_.real_multiplier_ = real_multiplier;
 
   int shift;
-  kernel::QuantizeMultiplierSmallerThanOne(real_multiplier[0], &conv_param->quant_arg_->quant_multiplier_, &shift);
+  QuantizeMultiplierSmallerThanOne(real_multiplier[0], &conv_param->quant_arg_.quant_multiplier_, &shift);
   shift = -shift;
   if (shift < 0) {
-    conv_param->quant_arg_->left_shift_ = 0;
-    conv_param->quant_arg_->right_shift_ = shift;
+    conv_param->quant_arg_.left_shift_ = 0;
+    conv_param->quant_arg_.right_shift_ = shift;
   } else {
-    conv_param->quant_arg_->left_shift_ = shift;
-    conv_param->quant_arg_->right_shift_ = 0;
+    conv_param->quant_arg_.left_shift_ = shift;
+    conv_param->quant_arg_.right_shift_ = 0;
   }
 
-  conv_param->quant_arg_->out_act_min_ = std::numeric_limits<uint8_t>::min();
-  conv_param->quant_arg_->out_act_max_ = std::numeric_limits<uint8_t>::max();
+  conv_param->quant_arg_.out_act_min_ = std::numeric_limits<uint8_t>::min();
+  conv_param->quant_arg_.out_act_max_ = std::numeric_limits<uint8_t>::max();
 }
 
 void CompareOutput(uint8_t *output_data) {
@@ -114,13 +113,13 @@ void CompareOutput(uint8_t *output_data) {
 }
 
 TEST_F(TestConvolutionUint8, ConvUint8) {
-  auto conv_param = new mindspore::kernel::ConvParameter();
+  auto conv_param = new ConvParameter();
   InitConvParamUint8(conv_param);
 
   size_t weight_size;
   std::string weight_path = "./test_data/convuint8_weight_3_3_3_32.bin";
   auto weight_data = reinterpret_cast<uint8_t *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
-  auto packed_weight = new mindspore::kernel::Packed;
+  auto packed_weight = new Packed;
   PackWeight(weight_data, conv_param, packed_weight);
 
   // runtime part
@@ -163,10 +162,10 @@ TEST_F(TestConvolutionUint8, ConvUint8) {
 
 TEST_F(TestConvolutionUint8, Conv3x3) {
   auto input_data = new uint8_t[64];
-  auto packed_weight = new mindspore::kernel::Packed;
+  auto packed_weight = new Packed;
   auto bias_data = new uint8_t[64];
   auto output_data = new uint8_t[64];
-  auto conv_param = new mindspore::kernel::ConvParameter();
+  auto conv_param = new ConvParameter();
   // Conv(input_data, packed_weight, bias_data, output_data, conv_param);
   delete[] input_data;
   delete packed_weight;

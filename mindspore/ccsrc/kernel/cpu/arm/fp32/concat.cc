@@ -79,8 +79,8 @@ kernel::LiteKernelMod *CpuConcatFp32KernelCreator(const std::vector<tensor::Tens
                                                   const kernel::KernelDesc &desc) {
   MS_ASSERT(desc.type == lite::OpT_Concat);
   auto *parameter = new ConcatParameter;
-  parameter->name = opDef.name()->str().data();
-  parameter->type = opDef.attr_type();
+//  parameter->name = opDef.name()->str().data();
+//  parameter->type = opDef.attr_type();
   auto *kernel = new ConcatCPUKernel(parameter);
   auto ret = kernel->InferShape();
   if (0 != ret) {

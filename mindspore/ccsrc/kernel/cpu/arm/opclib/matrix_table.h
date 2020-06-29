@@ -17,8 +17,6 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_ARMCPU_OPTIMIZED_MATRIX_TABLE_H_
 #define MINDSPORE_CCSRC_KERNEL_ARMCPU_OPTIMIZED_MATRIX_TABLE_H_
 
-namespace mindspore {
-namespace kernel {
 inline void MatrixG4x2(float *matrix_data) {
   matrix_data[0] = 1.0f;
   matrix_data[1] = 0.0f;
@@ -509,7 +507,5 @@ inline void MatrixGT7x8(float *matrix_data) {
   matrix_data[54] = 11.390625f;
   matrix_data[55] = 1.0f;
 }
-} // namespace kernel
-}  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_KERNEL_ARMCPU_OPTIMIZED_MATRIX_TABLE_H_

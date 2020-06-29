@@ -51,7 +51,7 @@ void CompareBiasOutput(float *output_data, int size) {
 }
 
 TEST_F(TestBiasFp32, test1) {
-  auto bias_param = new mindspore::kernel::BiasParameter();
+  auto bias_param = new BiasParameter();
 
   std::vector<float> in = {1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12,
                            13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24}; /* 2x3x1x4 NHWC */

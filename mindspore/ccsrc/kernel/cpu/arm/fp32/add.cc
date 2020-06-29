@@ -87,8 +87,8 @@ kernel::LiteKernelMod *CpuAddKernelCreator(const std::vector<tensor::Tensor *> &
                                                      const kernel::KernelDesc &desc) {
   MS_ASSERT(desc.type == lite::OpT_Add);
   auto *parameter = new AddParameter;
-  parameter->name = opDef.name()->str().data();
-  parameter->type = opDef.attr_type();
+//  parameter->name = opDef.name()->str().data();
+//  parameter->type = opDef.attr_type();
   auto *kernel = new AddCPUKernel(parameter);
   auto ret = kernel->InferShape();
   if (0 != ret) {

@@ -47,8 +47,8 @@ kernel::LiteKernelMod *CpuReshapeFp32KernelCreator(const std::vector<tensor::Ten
                                                    const kernel::KernelDesc &desc) {
   MS_ASSERT(desc.type == lite::OpT_Reshape);
   auto *parameter = new ReshapeParameter;
-  parameter->name = opDef.name()->str().data();
-  parameter->type = opDef.attr_type();
+//  parameter->name = opDef.name()->str().data();
+//  parameter->type = opDef.attr_type();
   auto *kernel = new ReshapeCPUKernel(parameter);
   auto ret = kernel->InferShape();
   if (0 != ret) {

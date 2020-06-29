@@ -17,7 +17,6 @@
 #include "kernel/cpu/arm/opclib/opclib.h"
 #include "kernel/cpu/arm/opclib/winograd_transform.h"
 
-namespace mindspore::kernel {
 extern "C" {
 #ifdef __aarch64__
 void IndirectGemmFp32_8x8(float *output, float *input, float *weight, const float *bias, size_t step, size_t ic4,
@@ -184,8 +183,10 @@ void ConvWinogard(float *input_data, float *weight_data, const float *bias_data,
 
   // unpack output data
   Unpack(tmp_out_data, output_data, channel_out, output_h, output_w);
-  // post processing (bias add, relu, relu6)
-  ConvPostFunc(output_data, bias_data, channel_out, conv_param->fp_out_act_min_, conv_param->fp_out_act_max_);
+
+  // todo
+//  // post processing (bias add, relu, relu6)
+//  ConvPostFunc(output_data, bias_data, channel_out, conv_param->fp_out_act_min_, conv_param->fp_out_act_max_);
 
   // finally, free tmp buffer
   delete input_trans_func_param;
@@ -500,4 +501,4 @@ void DwConv(const float *input_data, const float *weight_data, const float *bias
     }
   }
 }
-}  // namespace mindspore::kernel
+

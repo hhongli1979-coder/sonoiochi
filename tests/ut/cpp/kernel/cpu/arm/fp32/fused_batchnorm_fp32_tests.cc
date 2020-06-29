@@ -27,13 +27,13 @@ class TestFusedBatchnormFp32 : public UT::Common {
   TestFusedBatchnormFp32(){};
 };
 
-void InitFusedBatchnormParam(mindspore::kernel::FusedBatchNormParameter *fused_batchnorm_param) {
+void InitFusedBatchnormParam(FusedBatchNormParameter *fused_batchnorm_param) {
   fused_batchnorm_param->epsilon_ = 0.001f;
 }
 
 TEST_F(TestFusedBatchnormFp32, FusedBatchnormFp32) {
   // prepare stage
-  auto fused_batchnorm_param = new mindspore::kernel::FusedBatchNormParameter();
+  auto fused_batchnorm_param = new FusedBatchNormParameter();
   InitFusedBatchnormParam(fused_batchnorm_param);
 
   float **ptr = (float **)malloc(sizeof(float *) * 5);
@@ -50,7 +50,7 @@ TEST_F(TestFusedBatchnormFp32, FusedBatchnormFp32) {
   int input_shape[] = {1, 28, 28, 9};
   auto output_data = new float[1 * 28 * 28 * 9];
 
-  mindspore::kernel::FusedBatchNorm(ptr[0], ptr[1], ptr[2], ptr[3], ptr[4], input_shape,
+  FusedBatchNorm(ptr[0], ptr[1], ptr[2], ptr[3], ptr[4], input_shape,
                                     fused_batchnorm_param->epsilon_, output_data);
 
   printf("==================output data=================\n");

@@ -18,13 +18,16 @@
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_CONVOLUTION_WINOGRAD_H_
 
 #include <vector>
+#include "kernel/cpu/arm/lite_kernel.h"
+#include "ir/anf.h"
+#include "session/anf_runtime_algorithm.h"
 #include "kernel/cpu/arm/opclib/winograd_utils.h"
 #include "kernel/cpu/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {
 class ConvolutionWinogradCPUKernel : public LiteKernelMod {
  public:
-  explicit ConvolutionWinogradCPUKernel(ConvParameter *parameter) : LiteKernelMod(parameter){};
+  explicit ConvolutionWinogradCPUKernel(ConvParameter *parameter) : LiteKernelMod(){};
   ~ConvolutionWinogradCPUKernel() override { delete conv_param_; };
   void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
 

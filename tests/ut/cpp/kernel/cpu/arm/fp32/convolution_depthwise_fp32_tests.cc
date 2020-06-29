@@ -27,7 +27,7 @@ class TestConvolutionDwFp32 : public UT::Common {
   TestConvolutionDwFp32(){};
 };
 
-void InitConvDwParam(mindspore::kernel::ConvParameter *conv_param) {
+void InitConvDwParam(ConvParameter *conv_param) {
   conv_param->input_batch_ = 1;
   conv_param->input_h_ = 24;
   conv_param->input_w_ = 24;
@@ -53,7 +53,7 @@ void InitConvDwParam(mindspore::kernel::ConvParameter *conv_param) {
 
 TEST_F(TestConvolutionDwFp32, ConvFp32) {
   // prepare stage
-  auto conv_param = new mindspore::kernel::ConvParameter();
+  auto conv_param = new ConvParameter();
   InitConvDwParam(conv_param);
 
   size_t weight_size;

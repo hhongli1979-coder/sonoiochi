@@ -24,7 +24,7 @@
 namespace mindspore::kernel {
 class ConvolutionDepthwiseCPUKernel : public LiteKernelMod {
  public:
-  explicit ConvolutionDepthwiseCPUKernel(ConvParameter *parameter) : LiteKernelMod(parameter) {
+  explicit ConvolutionDepthwiseCPUKernel(ConvParameter *parameter) : LiteKernelMod() {
     conv_param_ = (ConvParameter *)parameter;
   };
   ~ConvolutionDepthwiseCPUKernel() override { delete conv_param_; };

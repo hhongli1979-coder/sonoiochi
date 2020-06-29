@@ -14,10 +14,9 @@
  * limitations under the License.
  */
 
+#include <cstdio>
 #include "kernel/cpu/arm/opclib/winograd_utils.h"
 
-namespace mindspore {
-namespace kernel {
 #define MIN_UNIT 2
 #define MAX_UNIT 8
 
@@ -70,15 +69,11 @@ void ChooseMatrixG(Matrix *matrix_g, Matrix *matrix_gt) {
     MatrixG8x7(matrix_g_data);
     MatrixGT7x8(matrix_gt_data);
   } else {
-    MS_LOG(ERROR) << "Unsupported input unit or kernel unit.";
+    printf("Unsupported input unit or kernel unit.");
   }
 }
 
 void MatrixMultiply(const float *matrix_a, const float *matrix_b, float *matrix_c, int m, int k, int n, bool row) {
-  MS_EXCEPTION_IF_NULL(matrix_a);
-  MS_EXCEPTION_IF_NULL(matrix_b);
-  MS_EXCEPTION_IF_NULL(matrix_c);
-
   // row-major implementation
   int count = 0;
   for (int h = 0; h < m; h++) {
@@ -115,7 +110,7 @@ void InputTransform4x4Unit(const float *src_data, float *dst_data, int src_step,
   vst1q_f32(dst_data + 2 * dst_step, dst_2);
   vst1q_f32(dst_data + 3 * dst_step, dst_3);
 #else
-  MS_LOG(ERROR) << "Only has implement on arm.";
+  printf("Only has implement on arm.");
 #endif
 }
 
@@ -144,7 +139,7 @@ void InputTransform8x8Unit(const float *src_data, float *dst_data, int src_step,
   vst1q_f32(dst_data + 2 * dst_step, dst_2);
   vst1q_f32(dst_data + 3 * dst_step, dst_3);
 #else
-  MS_LOG(ERROR) << "Only has implement on arm.";
+  printf("Only has implement on arm.");
 #endif
 }
 
@@ -162,7 +157,7 @@ void OutputTransform4x2Unit(const float *src_data, float *dst_data, int src_step
   vst1q_f32(dst_data + 0 * dst_step, dst_0);
   vst1q_f32(dst_data + 1 * dst_step, dst_1);
 #else
-  MS_LOG(ERROR) << "Only has implement on arm.";
+  printf("Only has implement on arm.");
 #endif
 }
 
@@ -229,7 +224,7 @@ InputTransformUnitFunc GetInputTransFunc(int input_unit) {
   } else if (input_unit == 8) {
     return InputTransform8x8Unit;
   } else {
-    MS_LOG(ERROR) << "Only support 4 or 8 for input unit.";
+    printf("Only support 4 or 8 for input unit.");
     return nullptr;
   }
 }
@@ -242,9 +237,7 @@ OutputTransformUnitFunc GetOutputTransFunc(int input_unit, int output_unit) {
   } else if (input_unit == 8) {
     return outputTransformUnit[output_unit];
   } else {
-    MS_LOG(ERROR) << ".";
+   printf(".");
     return nullptr;
   }
 }
-}  // namespace kernel
-}  // namespace mindspore

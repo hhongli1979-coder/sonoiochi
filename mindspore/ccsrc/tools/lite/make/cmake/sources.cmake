@@ -100,7 +100,7 @@ set(MINNIE_SRC
         ${MINNIE_SRC}
 #        ${SRC_DIR}/kernel/cpu/cpu_kernel.cc
         ${SRC_DIR}/kernel/cpu/arm/common/convolution_common.cc
-        ${SRC_DIR}/kernel/cpu/arm/common/pack.cc
+        ${SRC_DIR}/kernel/cpu/arm/opclib/pack.cc
         ${SRC_DIR}/kernel/cpu/arm/fp32/add.cc
         ${SRC_DIR}/kernel/cpu/arm/fp32/convolution.cc
         ${SRC_DIR}/kernel/cpu/arm/fp32/convolution_3x3.cc
@@ -123,7 +123,7 @@ set(MINNIE_SRC
         ${SRC_DIR}/kernel/cpu/arm/opclib/winograd_transform.cc
         ${SRC_DIR}/kernel/cpu/arm/opclib/conv.cc
         ${SRC_DIR}/kernel/cpu/arm/opclib/arithmetic.cc
-        ${SRC_DIR}/kernel/cpu/arm/quantization/quantize.cc
+        ${SRC_DIR}/kernel/cpu/arm/opclib/quantization/quantize.cc
         ${SRC_DIR}/kernel/cpu/arm/uint8/convolution_uint8.cc
         ${SRC_DIR}/kernel/cpu/arm/uint8/convolution_3x3_uint8.cc
         ${SRC_DIR}/kernel/cpu/arm/uint8/concat_uint8.cc

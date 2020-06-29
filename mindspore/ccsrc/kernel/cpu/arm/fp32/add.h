@@ -17,12 +17,15 @@
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_ADD_H
 
 #include <vector>
-#include "kernel/cpu/arm/common/op_attribute.h"
+#include "kernel/cpu/arm/lite_kernel.h"
+#include "ir/anf.h"
+#include "session/anf_runtime_algorithm.h"
+#include "mindspore/ccsrc/kernel/cpu/arm/opclib/op_attribute.h"
 
 namespace mindspore::kernel {
 class AddCPUKernel : public LiteKernelMod {
  public:
-  explicit AddCPUKernel(AddParameter *parameter) : LiteKernelMod(parameter){};
+  explicit AddCPUKernel(AddParameter *parameter) : LiteKernelMod(){};
   ~AddCPUKernel() override {
     delete output_shape_;
     free(input_sizes_);

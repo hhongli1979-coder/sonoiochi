@@ -29,7 +29,7 @@ class TestPoolingFp32 : public UT::Common {
   TestPoolingFp32(){};
 };
 
-void InitPoolingParamFP32(mindspore::kernel::PoolingParameter *pooling_param) {
+void InitPoolingParamFP32(PoolingParameter *pooling_param) {
   pooling_param->input_batch_ = 1;
   pooling_param->input_h_ = 28;
   pooling_param->input_w_ = 28;
@@ -54,9 +54,8 @@ void InitPoolingParamFP32(mindspore::kernel::PoolingParameter *pooling_param) {
 
 TEST_F(TestPoolingFp32, AvgPoolingFp32) {
   // prepare stage
-  auto pooling_param = new mindspore::kernel::PoolingParameter();
+  auto pooling_param = new PoolingParameter();
   InitPoolingParamFP32(pooling_param);
-  pooling_param->pool_mode_ = lite::PoolMode_MEAN_POOLING;
 
   // runtime part
   printf("Calculating runtime cost...\n");
@@ -71,13 +70,13 @@ TEST_F(TestPoolingFp32, AvgPoolingFp32) {
   auto output_data = new float[output_data_size];
   // warm up loop
   for (int i = 0; i < 3; i++) {
-    kernel::AvgPooling(input_data, output_data, pooling_param);
+    AvgPooling(input_data, output_data, pooling_param);
   }
 
   int loop_count = 100;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
-    kernel::AvgPooling(input_data, output_data, pooling_param);
+    AvgPooling(input_data, output_data, pooling_param);
   }
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;
@@ -100,9 +99,8 @@ TEST_F(TestPoolingFp32, AvgPoolingFp32) {
 
 TEST_F(TestPoolingFp32, MaxPoolingFp32) {
   // prepare stage
-  auto pooling_param = new mindspore::kernel::PoolingParameter();
+  auto pooling_param = new PoolingParameter();
   InitPoolingParamFP32(pooling_param);
-  pooling_param->pool_mode_ = lite::PoolMode_MAX_POOLING;
 
   // runtime part
   printf("Calculating runtime cost...\n");
@@ -117,13 +115,13 @@ TEST_F(TestPoolingFp32, MaxPoolingFp32) {
   auto output_data = new float[output_data_size];
   // warm up loop
   for (int i = 0; i < 3; i++) {
-    kernel::MaxPooling(input_data, output_data, pooling_param);
+    MaxPooling(input_data, output_data, pooling_param);
   }
 
   int loop_count = 100;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
-    kernel::MaxPooling(input_data, output_data, pooling_param);
+    MaxPooling(input_data, output_data, pooling_param);
   }
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;

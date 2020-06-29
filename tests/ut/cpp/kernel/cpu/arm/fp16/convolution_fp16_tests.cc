@@ -78,13 +78,13 @@ void CompareOutput(float16_t *output_data) {
 
 TEST_F(TestConvolutionFp16, Conv) {
   // prepare stage
-  auto conv_param = new mindspore::kernel::ConvParameter();
+  auto conv_param = new ConvParameter();
   InitConvParamFp16(conv_param);
 
   size_t weight_size;
   std::string weight_path = "./test_data/convfp16_weight_3_3_3_32.bin";
   auto weight_data = reinterpret_cast<float16_t *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
-  auto packed_weight = new mindspore::kernel::Packed;
+  auto packed_weight = new Packed;
   PackWeight(weight_data, conv_param, packed_weight);
 
   // runtime part
@@ -127,10 +127,10 @@ TEST_F(TestConvolutionFp16, Conv) {
 
 TEST_F(TestConvolutionFp16, Conv3x3) {
   auto *input_data = new float16_t[64];
-  auto *packed_weight = new mindspore::kernel::Packed;
+  auto *packed_weight = new Packed;
   auto *bias_data = new float16_t[64];
   auto *output_data = new float16_t[64];
-  auto *conv_param = new mindspore::kernel::ConvParameter;
+  auto *conv_param = new ConvParameter;
   Conv(input_data, packed_weight, bias_data, output_data, conv_param);
   delete[] input_data;
   delete packed_weight;

@@ -16,12 +16,15 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_CONCAT_H
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_CONCAT_H
 
+#include "kernel/cpu/arm/lite_kernel.h"
+#include "ir/anf.h"
+#include "session/anf_runtime_algorithm.h"
 #include "kernel/cpu/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {
 class ConcatCPUKernel : public LiteKernelMod {
  public:
-  explicit ConcatCPUKernel(ConcatParameter *parameter) : LiteKernelMod(parameter){};
+  explicit ConcatCPUKernel(ConcatParameter *parameter) : LiteKernelMod(){};
   ~ConcatCPUKernel() override {
     delete output_shape_;
     free(input_sizes_);

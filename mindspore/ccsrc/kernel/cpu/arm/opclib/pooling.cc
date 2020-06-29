@@ -16,7 +16,6 @@
 
 #include "kernel/cpu/arm/opclib/opclib.h"
 
-namespace mindspore::kernel {
 void AvgPooling(const float *input_ptr, float *output_ptr, PoolingParameter *pooling_param) {
   int stride_w = pooling_param->stride_w_;
   int stride_h = pooling_param->stride_h_;
@@ -108,4 +107,3 @@ void MaxPooling(const float *input_ptr, float *output_ptr, PoolingParameter *poo
     }    // out_plane loop
   }      // out_batch loop
 }
-}  // namespace mindspore::kernel

@@ -17,12 +17,15 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_RESHAPE_H
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_RESHAPE_H
 
+#include "kernel/cpu/arm/lite_kernel.h"
+#include "ir/anf.h"
+#include "session/anf_runtime_algorithm.h"
 #include "kernel/cpu/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {
 class ReshapeCPUKernel : public LiteKernelMod {
  public:
-  explicit ReshapeCPUKernel(ReshapeParameter *parameter) : LiteKernelMod(parameter){};
+  explicit ReshapeCPUKernel(ReshapeParameter *parameter) : LiteKernelMod(){};
   ~ReshapeCPUKernel() override = default;
 
   int Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) override;
