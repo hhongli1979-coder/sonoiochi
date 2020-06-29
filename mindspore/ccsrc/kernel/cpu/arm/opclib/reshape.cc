@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/arm/opclib/reshape.h"
+#include "kernel/cpu/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {
 void Reshape(float *input_ptr, float *output_ptr, size_t data_size) { memcpy(output_ptr, input_ptr, data_size); }

@@ -78,4 +78,6 @@ kernel::LiteKernelMod *CpuReshapeFp32KernelCreator(const std::vector<tensor::Ten
   }
   return kernel;
 }
+
+REG_OP(kCPU, OpT_Reshape, CpuReshapeFp32KernelCreator)
 }  // namespace mindspore::kernel

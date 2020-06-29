@@ -14,14 +14,13 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_OPTIMIZED_OP_H
-#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_OPTIMIZED_OP_H
+#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_OPCLIB_H
+#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_OPCLIB_H
 
 #ifdef MS_USE_NEON
 #include <arm_neon.h>
 #endif
 #include "kernel/cpu/arm/common/pack.h"
-#include "kernel/cpu/arm/fp32/pooling.h"
 #include "kernel/cpu/arm/common/op_attribute.h"
 
 namespace mindspore::kernel {
@@ -56,6 +55,18 @@ void Conv(uint8_t *input_data, Packed *packed_weight, const int32_t *bias_data, 
 // uint8 convolution 3x3
 void Conv3x3(uint8_t *input_data, int16_t *transed_weight, const int32_t *bias_data, uint8_t *output_data,
              ConvParameter *conv_param);
+
+void Concat(float **inputs, float *output_ptr, int input_num, int **input_shapes, int axis, const int *out_shape);
+
+void Concat(uint8_t **inputs, uint8_t *output_ptr, QuantConcatParam *quant_concat_parm);
+
+void AvgPooling(float *input_ptr, float *output_ptr, size_t data_size, PoolingParameter *pooling_param);
+
+void MaxPooling(float *input_ptr, float *output_ptr, size_t data_size, PoolingParameter *pooling_param);
+
+void Reshape(float *input_ptr, float *output_ptr, size_t data_size);
+
+void Reshape(uint8_t *input_ptr, uint8_t *output_ptr, size_t data_size);
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_OPTIMIZED_OP_H
+#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_OPCLIB_H

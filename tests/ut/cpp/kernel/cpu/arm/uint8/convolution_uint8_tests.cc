@@ -20,7 +20,7 @@
 #include "tools/lite/common/utils.h"
 #include "tools/lite/common/file_utils.h"
 #include "kernel/cpu/arm/uint8/convolution_uint8.h"
-#include "kernel/cpu/arm/opclib/conv.h"
+#include "kernel/cpu/arm/opclib/opclib.h"
 
 namespace mindspore {
 class TestConvolutionUint8 : public UT::Common {

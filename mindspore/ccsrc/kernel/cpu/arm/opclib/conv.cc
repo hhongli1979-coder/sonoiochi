@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/arm/opclib/conv.h"
+#include "kernel/cpu/arm/opclib/opclib.h"
 #include "kernel/cpu/arm/opclib/winograd_transform.h"
 
 namespace mindspore::kernel {

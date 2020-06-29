@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_RESHAPE_H
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_RESHAPE_H
 
-#include "kernel/cpu/arm/opclib/reshape.h"
+#include "kernel/cpu/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {
 class ReshapeCPUKernel : public LiteKernelMod {
