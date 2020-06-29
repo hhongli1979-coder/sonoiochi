@@ -21,13 +21,13 @@ namespace mindspore::kernel {
 extern "C" {
 #ifdef __aarch64__
 void IndirectGemmFp32_8x8(float *output, float *input, float *weight, const float *bias, size_t step, size_t ic4,
-                          size_t oc8, size_t offset, size_t mode);
+                          size_t oc8, size_t offset, size_t mode, size_t relu, size_t relu6);
 #elif ENABLE_ARM32
 void IndirectGemmInt16to32_8x4(int32_t *dst, const int16_t *src, const int16_t *weight, size_t ic8, size_t oc4,
                                size_t offset);
 #else
 void IndirectGemmFp32_8x8(float *output, float *input, float *weight, const float *bias, size_t step, size_t ic4,
-                          size_t oc8, size_t offset, size_t mode) {}
+                          size_t oc8, size_t offset, size_t mode, size_t relu, size_t relu6) {}
 #endif
 }
 
@@ -124,7 +124,7 @@ void Conv(float *input_data, Packed *packed_weight, const float *bias_data, floa
 
       float *gemm_output = output_data + thread_id * tile_n * out_channel + out_batch_offset;
       IndirectGemmFp32_8x8(gemm_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel, output_offset,
-                           0);
+                           0, 0, 0);
     }
   }
 
@@ -244,6 +244,8 @@ void Conv3x3(float *input_data, float *transed_weight, const float *bias_data, f
       Conv3x3InputTransform(input_data, tile_buffer, block_unit_buffer, start_index, real_cal_num, out_w_block,
                             conv_param);
       // todo GEMM
+      IndirectGemmFp32_8x8(tmp_dst_buffer, tile_buffer, transed_weight, NULL, 16, ic4, output_channel,
+                           UP_DIV(output_channel, 8) * 128  *sizeof(float), 1, 0, 0);
       Conv3x3OutputTransform(tmp_dst_buffer, tmp_out, bias_data, start_index, real_cal_num, out_w_block, conv_param);
     }
   }

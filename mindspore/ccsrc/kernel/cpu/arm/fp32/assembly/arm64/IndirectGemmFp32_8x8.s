@@ -9,14 +9,19 @@
 
 // void IndirectGemmFp32_8x8(float *output, float *input, float *weight, float *bias,
 //     size_t kSize, size_t ic4, size_t oc8, size_t offset, size_t mode, size_t relu, size_t relu6);
-// x0: output, x1: input, x2: weight, x3: bias, x4: kSize, x5: ic4, x6: oc, x7: offset, x8:mode
+// x0: output, x1: input, x2: weight, x3: bias, x4: kSize, x5: ic4, x6: oc, x7: offset
+// x8:mode, x9: relu, x10: relu6
 // mode = 0 for general gemm, where one conv unit is accumulated into 1 output
-// mode = 1 for winograd, where one conv unit is accumulated into kw*kh output
+// mode = 1 for winograd, where one conv unit is accumulated into kw*kh outputs
 IndirectGemmFp32_8x8:
 
     .macro INIT_BIAS
+        dup v16.4s, wzr
+        dup v17.4s, wzr
+        cbz x3, InitBias
         ld1 {v16.4s}, [x3], #16
         ld1 {v17.4s}, [x3], #16
+    InitBias:
         mov v18.8b, v16.8b
         mov v19.8b, v17.8b
         mov v20.8b, v16.8b
@@ -34,7 +39,10 @@ IndirectGemmFp32_8x8:
     .endm
 
     .macro INIT_BIAS_HALF
+        dup v16.4s, wzr
+        cbz x3, InitBiasHalf
         ld1 {v16.4s}, [x3], #16
+    InitBiasHalf:
         mov v18.8b, v16.8b
         mov v20.8b, v16.8b
         mov v22.8b, v16.8b
@@ -55,24 +63,26 @@ IndirectGemmFp32_8x8:
     st1 {v12.4s, v13.4s, v14.4s, v15.4s}, [sp], #64
 
     ldr x8, [sp, #0]
+    ldr x9, [sp, #8]
+    ldr x10, [sp, #16]
 
     cmp x8, #0
-    bne IndirectGemm
+    bne IndirectGemmStart
 
     mul x5, x4, x5
     mov x4, #1
 
-IndirectGemm:
+IndirectGemmStart:
 
     cmp x6, #4
-    ble LoopStartHalf
+    ble LoopOcHalf
 
-    LoopStart:
+    LoopOc:
 
         mov x14, x4
         mov x12, x1
 
-        LoopKw:
+        LoopKsize:
 
             mov x11, x0
             INIT_BIAS
@@ -248,6 +258,46 @@ IndirectGemm:
                 // prefetching is not prefered while writing results in spite of cache missings
                 // you could try prfm pstl2strm
                 // there are almost no benefits observed though
+                cbz x9, WriteStart
+                dup v0.4s, wzr
+                fmax v16.4s, v16.4s ,v0.4s
+                fmax v17.4s, v17.4s ,v0.4s
+                fmax v18.4s, v18.4s ,v0.4s
+                fmax v19.4s, v19.4s ,v0.4s
+                fmax v20.4s, v20.4s ,v0.4s
+                fmax v21.4s, v21.4s ,v0.4s
+                fmax v22.4s, v22.4s ,v0.4s
+                fmax v23.4s, v23.4s ,v0.4s
+                fmax v24.4s, v24.4s ,v0.4s
+                fmax v25.4s, v25.4s ,v0.4s
+                fmax v26.4s, v26.4s ,v0.4s
+                fmax v27.4s, v27.4s ,v0.4s
+                fmax v28.4s, v28.4s ,v0.4s
+                fmax v29.4s, v29.4s ,v0.4s
+                fmax v30.4s, v30.4s ,v0.4s
+                fmax v31.4s, v31.4s ,v0.4s
+
+                cbz x10, WriteStart
+                movi v1.4s, #6
+                scvtf v1.4s, v1.4s
+                fmin v16.4s, v16.4s ,v1.4s
+                fmin v17.4s, v17.4s ,v1.4s
+                fmin v18.4s, v18.4s ,v1.4s
+                fmin v19.4s, v19.4s ,v1.4s
+                fmin v20.4s, v20.4s ,v1.4s
+                fmin v21.4s, v21.4s ,v1.4s
+                fmin v22.4s, v22.4s ,v1.4s
+                fmin v23.4s, v23.4s ,v1.4s
+                fmin v24.4s, v24.4s ,v1.4s
+                fmin v25.4s, v25.4s ,v1.4s
+                fmin v26.4s, v26.4s ,v1.4s
+                fmin v27.4s, v27.4s ,v1.4s
+                fmin v28.4s, v28.4s ,v1.4s
+                fmin v29.4s, v29.4s ,v1.4s
+                fmin v30.4s, v30.4s ,v1.4s
+                fmin v31.4s, v31.4s ,v1.4s
+
+            WriteStart:
                 cmp x6, #5
                 beq Write5
                 cmp x6, #6
@@ -376,20 +426,20 @@ IndirectGemm:
 
             subs x14, x14, #1
             add x0, x0, #32
-            bne LoopKw
+            bne LoopKsize
 
         subs x6, x6, #8
         ble LoopOcEnd
         cmp x6, #4
-        bgt LoopStart
+        bgt LoopOc
 
-    LoopStartHalf:
+    LoopOcHalf:
         mov x18, #32
 
         mov x14, x4
         mov x12, x1
 
-        LoopKwHalf:
+        LoopKsizeHalf:
 
             mov x11, x0
             INIT_BIAS_HALF
@@ -506,6 +556,30 @@ IndirectGemm:
                 fmla v28.4s, v14.4s, v6.s[3]
                 fmla v30.4s, v14.4s, v7.s[3]
 
+                cbz x9, WriteStartHalf
+                dup v0.4s, wzr
+                fmax v16.4s, v16.4s ,v0.4s
+                fmax v18.4s, v18.4s ,v0.4s
+                fmax v20.4s, v20.4s ,v0.4s
+                fmax v22.4s, v22.4s ,v0.4s
+                fmax v24.4s, v24.4s ,v0.4s
+                fmax v26.4s, v26.4s ,v0.4s
+                fmax v28.4s, v28.4s ,v0.4s
+                fmax v30.4s, v30.4s ,v0.4s
+
+                cbz x10, WriteStartHalf
+                movi v1.4s, #6
+                scvtf v1.4s, v1.4s
+                fmin v16.4s, v16.4s ,v1.4s
+                fmin v18.4s, v18.4s ,v1.4s
+                fmin v20.4s, v20.4s ,v1.4s
+                fmin v22.4s, v22.4s ,v1.4s
+                fmin v24.4s, v24.4s ,v1.4s
+                fmin v26.4s, v26.4s ,v1.4s
+                fmin v28.4s, v28.4s ,v1.4s
+                fmin v30.4s, v30.4s ,v1.4s
+
+            WriteStartHalf:
                 cmp x6, #1
                 beq Write1
                 cmp x6, #2
@@ -514,7 +588,7 @@ IndirectGemm:
                 beq Write3
                 b Write4
 
-        Write1:
+            Write1:
                 str s16, [x11]
                 add x11, x11, x7
                 str s18, [x11]
@@ -531,7 +605,7 @@ IndirectGemm:
                 add x11, x11, x7
                 str s30, [x11]
                 b WriteEnd
-        Write2:
+            Write2:
                 dup s17, v16.s[1]
                 stp s16, s17, [x11]
                 add x11, x11, x7
@@ -556,7 +630,7 @@ IndirectGemm:
                 dup s31, v30.s[1]
                 stp s30, s31, [x11]
                 b WriteEnd
-        Write3:
+            Write3:
                 dup s17, v16.s[1]
                 stp s16, s17, [x11]
                 add x17, x11, #8
@@ -614,7 +688,7 @@ IndirectGemm:
 
             subs x14, x14, #1
             add x0, x0, #32
-            bne LoopKwHalf
+            bne LoopKsizeHalf
 
 LoopOcEnd:
 
