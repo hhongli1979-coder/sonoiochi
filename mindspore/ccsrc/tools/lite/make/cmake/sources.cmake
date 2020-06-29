@@ -122,6 +122,7 @@ set(MINNIE_SRC
         ${SRC_DIR}/kernel/cpu/arm/opclib/winograd_utils.cc
         ${SRC_DIR}/kernel/cpu/arm/opclib/winograd_transform.cc
         ${SRC_DIR}/kernel/cpu/arm/opclib/conv.cc
+        ${SRC_DIR}/kernel/cpu/arm/opclib/arithmetic.cc
         ${SRC_DIR}/kernel/cpu/arm/quantization/quantize.cc
         ${SRC_DIR}/kernel/cpu/arm/uint8/convolution_uint8.cc
         ${SRC_DIR}/kernel/cpu/arm/uint8/convolution_3x3_uint8.cc

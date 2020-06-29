@@ -120,5 +120,5 @@ kernel::LiteKernelMod *CpuAddKernelCreator(const std::vector<tensor::Tensor *> &
   return kernel;
 }
 
-REG_OP(kCPU, OpT_Add, CpuAddKernelCreator)
+//REG_OP(kCPU, OpT_Add, CpuAddKernelCreator)
 }  // namespace mindspore::kernel
