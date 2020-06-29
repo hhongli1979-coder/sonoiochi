@@ -64,6 +64,8 @@ int ConvolutionCPUKernel::InferShape() {
   if (conv_param_->pad_mode_ == lite::PadMode_SAME) {
     output_w = ceil(input_w / stride_w);
     output_h= ceil(input_h / stride_h);
+    conv_param_->pad_w_ = ((output_w - 1) * stride_w + (kernel_w - 1) * dilate_w + 1 - input_w) / 2;
+    conv_param_->pad_h_ = ((output_h - 1) * stride_h + (kernel_h - 1) * dilate_h + 1 - input_h) / 2;
   } else {
     output_w = ceil((input_w + pad_w + pad_w - (kernel_w - 1) * dilate_w) / stride_w);
     output_h = ceil((input_h + pad_h + pad_h - (kernel_h - 1) * dilate_h) / stride_h);
