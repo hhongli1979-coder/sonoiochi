@@ -32,6 +32,27 @@ void ConvolutionWinogradCPUKernel::InitKernel(const CNodePtr &kernel_node, MsCon
   SelectOutputUnit(conv_param_);
 }
 
+int ConvolutionWinogradCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs,
+                                       const std::vector<tensor::Tensor *> &outputs) {
+  for (auto *tensor : inputs) {
+    auto *data = tensor->Data();
+    if (nullptr != data) {
+      auto ret = tensor->MallocData();
+      if (0 != ret) {
+        MS_LOG(ERROR) << "Malloc tensor data failed: " << ret;
+        return ret;
+      }
+      (void)memcpy(tensor->Data(), data, tensor->Size());
+      // do not free data, free by tensorDef
+    }
+    this->inputs_.emplace_back(tensor);
+  }
+  for (auto *tensor : outputs) {
+    this->outputs_.emplace_back(tensor);
+  }
+  return 0;
+}
+
 int ConvolutionWinogradCPUKernel::InferShape() { return 0; }
 
 int ConvolutionWinogradCPUKernel::ReSize() { return 0; }
@@ -58,12 +79,13 @@ int ConvolutionWinogradCPUKernel::Run() {
 }
 
 kernel::LiteKernelMod *CpuConvWinogradFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                          const std::vector<tensor::Tensor *> &outputs,
-                                                          const lite::OpDef &opDef, const device::Context *ctx,
-                                                          const kernel::KernelDesc &desc) {
+                                                        const std::vector<tensor::Tensor *> &outputs,
+                                                        const lite::OpDef &opDef, const device::Context *ctx,
+                                                        const kernel::KernelDesc &desc) {
   MS_ASSERT(desc.type == lite::OpT_Conv2D);
   auto *parameter = new ConvParameter;
   parameter->name = opDef.name()->str().data();
+  parameter->type = opDef.attr_type();
   auto *kernel = new ConvolutionWinogradCPUKernel(parameter);
   auto ret = kernel->Init(inputs, outputs);
   if (0 != ret) {

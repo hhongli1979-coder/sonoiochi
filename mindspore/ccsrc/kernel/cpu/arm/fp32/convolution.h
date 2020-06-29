@@ -33,8 +33,7 @@ class ConvolutionCPUKernel : public LiteKernelMod {
   };
   void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
 
-  int Init(const std::vector<tensor::Tensor *> &inputs,
-           const std::vector<tensor::Tensor *> &outputs) override;
+  int Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) override;
   int InferShape() override;
   int ReSize() override;
   int Run() override;

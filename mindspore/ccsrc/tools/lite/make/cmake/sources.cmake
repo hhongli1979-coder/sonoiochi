@@ -107,6 +107,7 @@ set(MINNIE_SRC
         ${SRC_DIR}/kernel/cpu/arm/fp32/convolution_winograd.cc
         ${SRC_DIR}/kernel/cpu/arm/fp32/concat.cc
         ${SRC_DIR}/kernel/cpu/arm/fp32/reshape.cc
+        ${SRC_DIR}/kernel/cpu/arm/fp32/pooling.cc
         ${SRC_DIR}/kernel/cpu/arm/optimized/winograd_utils.cc
         ${SRC_DIR}/kernel/cpu/arm/optimized/winograd_transform.cc
         ${SRC_DIR}/kernel/cpu/arm/optimized/optimized_op.cc

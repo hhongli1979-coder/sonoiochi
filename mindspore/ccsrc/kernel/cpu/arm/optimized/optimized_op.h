@@ -62,6 +62,10 @@ void Concat(uint8_t **inputs, uint8_t *output_ptr, QuantConcatParam *quant_conca
 void Reshape(float *input_ptr, float *output_ptr, size_t data_size);
 
 void Reshape(uint8_t *input_ptr, uint8_t *output_ptr, size_t data_size);
+
+void AvgPooling(float *input_ptr, float *output_ptr, size_t data_size);
+
+void MaxPooling(float *input_ptr, float *output_ptr, size_t data_size);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPTIMIZED_OPTIMIZED_OP_H

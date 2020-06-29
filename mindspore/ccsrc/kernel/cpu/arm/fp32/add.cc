@@ -101,10 +101,10 @@ kernel::LiteKernelMod *CpuAddKernelCreator(const std::vector<tensor::Tensor *> &
                                                      const lite::OpDef &opDef, const device::Context *ctx,
                                                      const kernel::KernelDesc &desc) {
   MS_ASSERT(desc.type == lite::OpT_Add);
-  auto *paramter = new AddParameter;
-  paramter->name = opDef.name()->str().data();
-  paramter->type = opDef.attr_type();
-  auto *kernel = new AddCPUKernel(paramter);
+  auto *parameter = new AddParameter;
+  parameter->name = opDef.name()->str().data();
+  parameter->type = opDef.attr_type();
+  auto *kernel = new AddCPUKernel(parameter);
   auto ret = kernel->Init(inputs, outputs);
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()

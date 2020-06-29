@@ -32,6 +32,23 @@ void ConvolutionCPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx
 
 int ConvolutionCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs,
                                const std::vector<tensor::Tensor *> &outputs) {
+  for (auto *tensor : inputs) {
+    auto *data = tensor->Data();
+    if (nullptr != data) {
+      auto ret = tensor->MallocData();
+      if (0 != ret) {
+        MS_LOG(ERROR) << "Malloc tensor data failed: " << ret;
+        return ret;
+      }
+      (void)memcpy(tensor->Data(), data, tensor->Size());
+      // do not free data, free by tensorDef
+    }
+    this->inputs_.emplace_back(tensor);
+  }
+  for (auto *tensor : outputs) {
+    this->outputs_.emplace_back(tensor);
+  }
+  return 0;
 }
 
 int ConvolutionCPUKernel::InferShape() {
@@ -63,7 +80,7 @@ int ConvolutionCPUKernel::InferShape() {
 
   if (conv_param_->pad_mode_ == lite::PadMode_SAME) {
     output_w = ceil(input_w / stride_w);
-    output_h= ceil(input_h / stride_h);
+    output_h = ceil(input_h / stride_h);
     conv_param_->pad_w_ = ((output_w - 1) * stride_w + (kernel_w - 1) * dilate_w + 1 - input_w) / 2;
     conv_param_->pad_h_ = ((output_h - 1) * stride_h + (kernel_h - 1) * dilate_h + 1 - input_h) / 2;
   } else {
@@ -108,6 +125,7 @@ kernel::LiteKernelMod *CpuConvFp32KernelCreator(const std::vector<tensor::Tensor
   MS_ASSERT(desc.type == lite::OpT_Conv2D);
   auto *parameter = new ConvParameter;
   parameter->name = opDef.name()->str().data();
+  parameter->type = opDef.attr_type();
   auto *kernel = new ConvolutionCPUKernel(parameter);
   auto ret = kernel->Init(inputs, outputs);
   if (0 != ret) {

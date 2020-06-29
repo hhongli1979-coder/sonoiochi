@@ -54,6 +54,27 @@ void ConcatUint8CPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx
   // todo set quant arg
 }
 
+int ConcatUint8CPUKernel::Init(const std::vector<tensor::Tensor *> &inputs,
+                               const std::vector<tensor::Tensor *> &outputs) {
+  for (auto *tensor : inputs) {
+    auto *data = tensor->Data();
+    if (nullptr != data) {
+      auto ret = tensor->MallocData();
+      if (0 != ret) {
+        MS_LOG(ERROR) << "Malloc tensor data failed: " << ret;
+        return ret;
+      }
+      (void)memcpy(tensor->Data(), data, tensor->Size());
+      // do not free data, free by tensorDef
+    }
+    this->inputs_.emplace_back(tensor);
+  }
+  for (auto *tensor : outputs) {
+    this->outputs_.emplace_back(tensor);
+  }
+  return 0;
+}
+
 int ConcatUint8CPUKernel::InferShape() { return 0; }
 
 int ConcatUint8CPUKernel::ReSize() { return 0; }
@@ -75,12 +96,13 @@ int ConcatUint8CPUKernel::Run() {
 }
 
 kernel::LiteKernelMod *CpuConcatUint8KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                            const std::vector<tensor::Tensor *> &outputs,
-                                                            const lite::OpDef &opDef, const device::Context *ctx,
-                                                            const kernel::KernelDesc &desc) {
+                                                   const std::vector<tensor::Tensor *> &outputs,
+                                                   const lite::OpDef &opDef, const device::Context *ctx,
+                                                   const kernel::KernelDesc &desc) {
   MS_ASSERT(desc.type == lite::OpT_Concat);
   auto *parameter = new ConcatParameter;
   parameter->name = opDef.name()->str().data();
+  parameter->type = opDef.attr_type();
   auto *kernel = new ConcatUint8CPUKernel(parameter);
   auto ret = kernel->Init(inputs, outputs);
   if (0 != ret) {
