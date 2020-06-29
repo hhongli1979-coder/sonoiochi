@@ -20,8 +20,10 @@ from mindspore import Tensor
 from mindspore.nn import FakeQuantWithMinMax, Conv2dBatchNormQuant
 
 _ema_decay = 0.999
-_symmetric = False
+_symmetric = True
 _fake = True
+_per_channel = True
+
 
 def _weight_variable(shape, factor=0.01):
     init_value = np.random.randn(*shape).astype(np.float32) * factor
@@ -64,6 +66,7 @@ def _fc(in_channel, out_channel):
     weight = _weight_variable(weight_shape)
     return nn.Dense(in_channel, out_channel, has_bias=True, weight_init=weight, bias_init=0)
 
+
 class ConvBNReLU(nn.Cell):
     """
     Convolution/Depthwise fused with Batchnorm and ReLU block definition.
@@ -81,17 +84,19 @@ class ConvBNReLU(nn.Cell):
     Examples:
         >>> ConvBNReLU(16, 256, kernel_size=1, stride=1, groups=1)
     """
+
     def __init__(self, in_planes, out_planes, kernel_size=3, stride=1, groups=1):
         super(ConvBNReLU, self).__init__()
         padding = (kernel_size - 1) // 2
         conv = Conv2dBatchNormQuant(in_planes, out_planes, kernel_size, stride, pad_mode='pad', padding=padding,
-                                    group=groups, fake=_fake)
+                                    group=groups, fake=_fake, per_channel=_per_channel, symmetric=_symmetric)
         layers = [conv, nn.ReLUQuant()] if _fake else [conv, nn.ReLU()]
         self.features = nn.SequentialCell(layers)
 
     def construct(self, x):
         output = self.features(x)
         return output
+
 
 class ResidualBlock(nn.Cell):
     """
@@ -119,10 +124,13 @@ class ResidualBlock(nn.Cell):
         channel = out_channel // self.expansion
         self.conv1 = ConvBNReLU(in_channel, channel, kernel_size=1, stride=1)
         self.conv2 = ConvBNReLU(channel, channel, kernel_size=3, stride=stride)
-        self.conv3 = nn.SequentialCell([Conv2dBatchNormQuant(channel, out_channel, fake=_fake,
+        self.conv3 = nn.SequentialCell([Conv2dBatchNormQuant(channel, out_channel, fake=_fake, per_channel=_per_channel,
+                                                             symmetric=_symmetric,
                                                              kernel_size=1, stride=1, pad_mode='same', padding=0),
                                         FakeQuantWithMinMax(ema=True, ema_decay=_ema_decay, symmetric=False)
                                         ]) if _fake else Conv2dBatchNormQuant(channel, out_channel, fake=_fake,
+                                                                              per_channel=_per_channel,
+                                                                              symmetric=_symmetric,
                                                                               kernel_size=1, stride=1,
                                                                               pad_mode='same', padding=0)
 
@@ -134,18 +142,22 @@ class ResidualBlock(nn.Cell):
 
         if self.down_sample:
             self.down_sample_layer = nn.SequentialCell([Conv2dBatchNormQuant(in_channel, out_channel,
+                                                                             per_channel=_per_channel,
+                                                                             symmetric=_symmetric,
                                                                              kernel_size=1, stride=stride,
                                                                              pad_mode='same', padding=0),
                                                         FakeQuantWithMinMax(ema=True, ema_decay=_ema_decay,
                                                                             symmetric=False)
                                                         ]) if _fake else Conv2dBatchNormQuant(in_channel, out_channel,
                                                                                               fake=_fake,
+                                                                                              per_channel=_per_channel,
+                                                                                              symmetric=_symmetric,
                                                                                               kernel_size=1,
                                                                                               stride=stride,
                                                                                               pad_mode='same',
                                                                                               padding=0)
-        self.add = P.TensorAdd()
-        self.fake = FakeQuantWithMinMax(ema=True, ema_decay=_ema_decay, symmetric=False)
+        self.add = nn.TensorAddQuant()
+        self.relu = P.ReLU()
 
     def construct(self, x):
         identity = x
@@ -157,9 +169,7 @@ class ResidualBlock(nn.Cell):
             identity = self.down_sample_layer(identity)
 
         out = self.add(out, identity)
-        out = P.ReLU()(out)
-        if _fake:
-            out = self.fake(out)
+        out = self.relu(out)
 
         return out
 
@@ -225,7 +235,9 @@ class ResNet(nn.Cell):
 
         self.mean = P.ReduceMean(keep_dims=True)
         self.flatten = nn.Flatten()
-        self.end_point = nn.Dense(out_channels[3], num_classes, has_bias=True)
+        self.end_point = nn.DenseQuant(out_channels[3], num_classes, has_bias=True, per_channel=_per_channel,
+                                       symmetric=_symmetric)
+        self.output_fake = nn.FakeQuantWithMinMax(ema=True, ema_decay=_ema_decay)
 
     def _make_layer(self, block, layer_num, in_channel, out_channel, stride):
         """
@@ -267,7 +279,7 @@ class ResNet(nn.Cell):
         out = self.mean(c5, (2, 3))
         out = self.flatten(out)
         out = self.end_point(out)
-
+        out = self.output_fake(out)
         return out
 
 
@@ -290,6 +302,7 @@ def resnet50_quant(class_num=10):
                   [256, 512, 1024, 2048],
                   [1, 2, 2, 2],
                   class_num)
+
 
 def resnet101_quant(class_num=1001):
     """
