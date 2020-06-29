@@ -34,13 +34,6 @@ namespace mindspore::kernel {
 #define BLOCK 4
 #define TILE_NUM 8
 
-#ifdef ENABLE_ARM
-#define MS_EXCEPTION(LEVEL) \
-  __android_log_print(ANDROID_LOG_ERROR, "OPTEST", "|%d|%s[%d]|: Error!", getpid(), __func__, __LINE__)
-#else
-#define MS_EXCEPTION(LEVEL) printf("ERROR OPTEST |%d|%s[%d]|: Error!", getpid(), __func__, __LINE__)
-#endif
-
 using mindspore::lite::PadMode;
 
 struct ActivationType {

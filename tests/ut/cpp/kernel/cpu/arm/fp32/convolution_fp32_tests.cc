@@ -106,7 +106,7 @@ TEST_F(TestConvolutionFp32, ConvFp32) {
     Conv(input_data, packed_weight, bias_data, output_data, conv_param);
   }
 
-  int loop_count = 20;
+  int loop_count = 100;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
     Conv(input_data, packed_weight, bias_data, output_data, conv_param);

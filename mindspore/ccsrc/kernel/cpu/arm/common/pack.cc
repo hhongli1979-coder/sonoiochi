@@ -258,7 +258,7 @@ void PackWeight(float *weight_data, ConvParameter *conv_param, Packed *packed_we
         for (int j = 0; j < kernel_block; j++) {
           int kernel_block_stride = block_stride + j * tile_num;
           int packed_kernel_block_size = packed_block_stride + j * block_size;
-          int oc_remainder = out_channel - j * kernel_block * tile_num;
+          int oc_remainder = out_channel - j * tile_num;
           int real_oc_num = oc_remainder < tile_num ? oc_remainder : tile_num;
           for (int k = 0; k < real_oc_num; k++) {
             float *origin_data_ptr = weight_data + kernel_block_stride + k;
