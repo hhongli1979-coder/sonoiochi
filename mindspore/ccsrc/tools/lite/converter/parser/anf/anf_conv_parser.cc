@@ -72,9 +72,6 @@ int mindspore::lite::AnfConvParser::Parse(mindspore::CNodePtr cnodePtr, OpDefT *
     attr->padMode = PadMode_NOTSET;
   }
   node->attr.type = OpT_Conv2D;
-  if (group > 1) {
-    node->attr.type = OpT_DepthwiseConv2D;
-  }
   node->attr.value = attr.release();
   return 0;
 }
