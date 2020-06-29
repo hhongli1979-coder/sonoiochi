@@ -22,22 +22,11 @@
 struct FcParameter : public mindspore::kernel::OpParameter {};
 
 namespace mindspore::kernel {
-
-struct FullconnectionParam : public kernel::OpParameter {
-  int row_{};
-  int col_{};
-  int deep_{};
-  bool has_bias_{};
-  bool a_transpose_{};
-  bool b_transpose_{};
-  ~FullconnectionParam();
-};
-
-void fc(float *a_ptr, float *b_ptr, float *bias_ptr, float *out, FullconnectionParam *fc_param);
+void fc(float *a_ptr, float *b_ptr, float *bias_ptr, float *out, FullconnectionParameter *fc_param);
 
 class FullconnectionCPUKernel : public LiteKernelMod {
  public:
-  explicit FullconnectionCPUKernel(FullconnectionParam *parameter) : LiteKernelMod(parameter){};
+  explicit FullconnectionCPUKernel(FullconnectionParameter *parameter) : LiteKernelMod(parameter){};
   ~FullconnectionCPUKernel() override = default;
 
   int Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) override;
@@ -46,10 +35,10 @@ class FullconnectionCPUKernel : public LiteKernelMod {
   int Run() override;
 
  public:
-  void InitFcPrarm(const std::vector<const tensor::Tensor *> &inputs, const lite::OpDef &opDef);
+  void InitFcPrarm(const std::vector<tensor::Tensor *> &inputs, const lite::OpDef &opDef);
 
  private:
-  FullconnectionParam *fc_param;
+  FullconnectionParameter *fc_param;
 };
 }  // namespace mindspore::kernel
 

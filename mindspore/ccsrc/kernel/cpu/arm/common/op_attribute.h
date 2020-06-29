@@ -65,6 +65,20 @@ struct AddParameter : public kernel::OpParameter {};
 
 struct ConcatParameter : public mindspore::kernel::OpParameter {};
 
+struct FullconnectionParameter : public kernel::OpParameter {
+  int row_{};
+  int col_{};
+  int deep_{};
+  bool has_bias_{};
+  bool a_transpose_{}; /* false :  row-major  */
+  bool b_transpose_{}; /* true  :  col-major  */
+  ~FullconnectionParameter() {}
+};
+
+struct BiasParameter : public kernel::OpParameter {
+  ~BiasParameter() {}
+};
+
 struct PoolingParameter : public mindspore::kernel::OpParameter {
   bool global_{};
   int window_w_{};
@@ -91,6 +105,6 @@ struct PoolingParameter : public mindspore::kernel::OpParameter {
 };
 
 struct ReshapeParameter : public mindspore::kernel::OpParameter {};
-}
+}  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_COMMON_OP_ATTRIBUTE_H
