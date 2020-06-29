@@ -269,3 +269,61 @@ def test_while_grad():
     end = Tensor(np.array(4), dtype=ms.int32)
     x = Tensor(np.random.randn(4, 4, 4).astype(np.float32), dtype=ms.float32)
     out = net(idx, end, x)
+
+
+
+
+def test_while_with_param_forward():
+    class MyWhileNet(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.max = P.ReduceMax()
+            self.param = Parameter(Tensor(np.arange(4 * 4 * 4).reshape((4, 4, 4)), ms.float32), name="x")
+            self.zero = Tensor(0, ms.float32)
+        def construct(self, idx, end, x):
+            out = self.zero
+            while idx < end:
+                part = x[idx, :, :]
+                max_num = self.max(part)
+                x[idx, :, 0:2] = max_num
+                out = out + x + self.param
+            return out
+        
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=True)
+    net = MyWhileNet()
+    idx = Tensor(np.array(0), dtype=ms.int32)
+    end = Tensor(np.array(4), dtype=ms.int32)
+    x = Tensor(np.random.randn(4, 4, 4).astype(np.float32), dtype=ms.float32)
+    out = net(idx, end, x)
+
+def test_while_with_param_grad():
+    class MyWhileNet(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.max = P.ReduceMax()
+            self.param = Parameter(Tensor(np.arange(4 * 4 * 4).reshape((4, 4, 4)), ms.float32), name="x")
+            self.zero = Tensor(0, ms.float32)
+        def construct(self, idx, end, x):
+            out = self.zero
+            while idx < end:
+                part = x[idx, :, :]
+                max_num = self.max(part)
+                x[idx, :, 0:2] = max_num
+                out = out + x + self.param
+            return out
+    
+    class GradNet(nn.Cell):
+        def __init__(self, net):
+            super(GradNet, self).__init__()
+            self.net = net
+
+        def construct(self, *inputs):
+            return C.grad_all(self.net)(*inputs)
+        
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=True)
+    while_net = MyWhileNet()
+    net = GradNet(while_net)
+    idx = Tensor(np.array(0), dtype=ms.int32)
+    end = Tensor(np.array(4), dtype=ms.int32)
+    x = Tensor(np.random.randn(4, 4, 4).astype(np.float32), dtype=ms.float32)
+    out = net(idx, end, x)
