@@ -20,7 +20,7 @@
 #include "tools/lite/common/utils.h"
 #include "tools/lite/common/file_utils.h"
 #include "kernel/cpu/arm/fp16/convolution_fp16.h"
-#include "kernel/cpu/arm/opclib/conv.h"
+#include "kernel/cpu/arm/opclib/opclib.h"
 
 namespace mindspore {
 class TestConvolutionFp16 : public UT::Common {

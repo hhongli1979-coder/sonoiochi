@@ -20,7 +20,7 @@
 #include "tools/lite/common/utils.h"
 #include "tools/lite/common/file_utils.h"
 #include "kernel/cpu/arm/fp32/convolution.h"
-#include "kernel/cpu/arm/opclib/conv.h"
+#include "kernel/cpu/arm/opclib/opclib.h"
 
 namespace mindspore {
 class TestConvolutionFp32 : public UT::Common {
@@ -28,7 +28,7 @@ class TestConvolutionFp32 : public UT::Common {
   TestConvolutionFp32(){};
 };
 
-void InitConvParam(mindspore::kernel::ConvParameter *conv_param) {
+void InitConvParamFP32(mindspore::kernel::ConvParameter *conv_param) {
   conv_param->input_batch_ = 1;
   conv_param->input_h_ = 28;
   conv_param->input_w_ = 28;
@@ -78,7 +78,7 @@ void CompareOutput(float *output_data) {
 TEST_F(TestConvolutionFp32, ConvFp32) {
   // prepare stage
   auto conv_param = new mindspore::kernel::ConvParameter();
-  InitConvParam(conv_param);
+  InitConvParamFP32(conv_param);
 
   size_t weight_size;
   std::string weight_path = "./test_data/convfp32_weight_3_3_3_32.bin";

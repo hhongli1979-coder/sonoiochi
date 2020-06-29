@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_CONCAT_H
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_CONCAT_H
 
-#include "kernel/cpu/arm/opclib/concat.h"
+#include "kernel/cpu/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {
 class ConcatCPUKernel : public LiteKernelMod {

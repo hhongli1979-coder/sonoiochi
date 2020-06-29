@@ -18,7 +18,7 @@
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_UINT8_CONVOLUTION_UINT8_H_
 
 #include <vector>
-#include "kernel/cpu/arm/opclib/conv.h"
+#include "kernel/cpu/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {
 class ConvolutionUint8CPUKernel : public LiteKernelMod {

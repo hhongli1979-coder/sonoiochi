@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/arm/opclib/concat.h"
+#include "kernel/cpu/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {
 void Concat(float **inputs, float *output_ptr, int input_num, int **input_shapes, int axis, const int *out_shape) {

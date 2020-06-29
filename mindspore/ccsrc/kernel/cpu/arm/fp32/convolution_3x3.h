@@ -18,7 +18,7 @@
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_CONVOLUTION_3X3_H_
 
 #include <vector>
-#include "kernel/cpu/arm/opclib/conv.h"
+#include "kernel/cpu/arm/opclib/opclib.h"
 #include "kernel/cpu/arm/opclib/winograd_transform.h"
 
 namespace mindspore::kernel {

@@ -211,4 +211,6 @@ kernel::LiteKernelMod *CpuPoolingFp32KernelCreator(const std::vector<tensor::Ten
   }
   return kernel;
 }
+
+REG_OP(kCPU, OpT_Pooling, CpuPoolingFp32KernelCreator)
 }  // namespace mindspore::kernel

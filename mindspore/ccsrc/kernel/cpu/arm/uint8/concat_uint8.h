@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_UINT8_CONCAT_UINT8_H
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_UINT8_CONCAT_UINT8_H
 
-#include "kernel/cpu/arm/opclib/concat.h"
+#include "kernel/cpu/arm/opclib/opclib.h"
 #include "kernel/cpu/arm/fp32/concat.h"
 
 namespace mindspore::kernel {

@@ -18,7 +18,7 @@
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 #include "kernel/cpu/arm/fp32/concat.h"
-#include "kernel/cpu/arm/opclib/concat.h"
+#include "kernel/cpu/arm/opclib/opclib.h"
 
 namespace mindspore {
 class TestConcatFp32 : public UT::Common {
