@@ -113,8 +113,9 @@ int RunConverter(int argc, const char **argv) {
 
       //anf -> fb: int RunAnfToFb(FuncGraph &funcGraph, GraphDefT *graph)
       AnfToFb anfToFb;
-      GraphDefT *out_graph = nullptr;
-      int ret = anfToFb.Convert(*new_graph, out_graph);
+      GraphDefT *out_graph = new GraphDefT;
+      status = anfToFb.Convert(*new_graph, out_graph);
+      break;
     }
     default: {
       MS_LOG(ERROR) << "Unsupported fmkType: " << flags->fmk;

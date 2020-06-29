@@ -38,7 +38,7 @@ class MSANFModelParser {
   bool MSANFParseModelConfigureInfo(const onnx::ModelProto &model_proto);
 
   std::string GetProducerName() { return producer_name_; }
-  std::string GetProducerVersion() { return producer_version_; }
+  std::string GetProducerVersion() { return model_version_; }
   int GetIrVersion() { return ir_version_; }
   int GetOpsetVersion() { return opset_version_; }
 
@@ -65,7 +65,7 @@ class MSANFModelParser {
   bool ObtainValueNodeInTypeForm(const string &value_node_name, const onnx::TensorProto &attr_tensor);
 
   std::string producer_name_;
-  std::string producer_version_;
+  std::string model_version_;
   int ir_version_{};
   int opset_version_{};
   std::unordered_map<std::string, AnfNodePtr> anfnode_build_map_;
