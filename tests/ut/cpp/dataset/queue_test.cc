@@ -39,7 +39,7 @@ class RefCount {
  public:
   RefCount() : v_(nullptr) {}
   explicit RefCount(int x) : v_(std::make_shared<int>(x)) {}
-  explicit RefCount(const RefCount &o) : v_(o.v_) {}
+  RefCount(const RefCount &o) : v_(o.v_) {}
   ~RefCount() {
     MS_LOG(DEBUG) << "Destructor of RefCount called" << std::endl;
     gRefCountDestructorCalled++;
@@ -129,7 +129,7 @@ void test4() {
   // Pass a structure along the queue.
   Queue<RefCount> que(3);
   RefCount a(3);
-  Status rc = que.Add(a);
+  Status rc = que.Add(std::move(a));
   ASSERT_TRUE(rc.IsOk());
   RefCount b;
   rc = que.PopFront(&b);

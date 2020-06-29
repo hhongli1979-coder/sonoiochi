@@ -44,7 +44,7 @@ class DbConnector : public Connector<std::unique_ptr<DataBuffer>> {
   // @note The caller of this add method should use std::move to pass the ownership to DbConnector.
   // @param worker_id The id of a worker thread calling this method.
   // @param el A rvalue reference to an element to be passed/added/pushed.
-  Status Add(int32_t worker_id, std::unique_ptr<DataBuffer> &&el) noexcept {
+  Status Add(int32_t worker_id, std::unique_ptr<DataBuffer> el) noexcept {
     return (Connector<std::unique_ptr<DataBuffer>>::Push(worker_id, std::move(el)));
   }
 

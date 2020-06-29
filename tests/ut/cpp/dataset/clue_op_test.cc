@@ -101,9 +101,10 @@ TEST_F(MindDataTestCLUEOp, TestTotalRows) {
   files.push_back(tf_file1);
   int64_t total_rows = 0;
   ClueOp::CountAllFileRows(files, &total_rows);
+  std::cout << "ClueOp::CountAllFileRows(files, &total_rows);" << std::endl;
   ASSERT_EQ(total_rows, 3);
   files.clear();
-
+  std::cout << "files.clear();" << std::endl;
   files.push_back(tf_file2);
   ClueOp::CountAllFileRows(files, &total_rows);
   ASSERT_EQ(total_rows, 3);

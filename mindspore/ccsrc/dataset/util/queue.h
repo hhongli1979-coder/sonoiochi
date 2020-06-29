@@ -60,33 +60,16 @@ class Queue {
     if (sz_ > 0) {
       // We allocate a block of memory and then call the default constructor for each slot. Maybe simpler to call
       // new[] but we want to control where the memory is allocated from.
-      arr_ = alloc_.allocate(sz_);
-      for (uint64_t i = 0; i < sz_; i++) {
-        std::allocator_traits<Allocator<T>>::construct(alloc_, &(arr_[i]));
-      }
+      arr_ = std::make_unique<T[]>(sz_);
     }
   }
 
-  explicit Queue(int sz)
-      : sz_(sz),
-        arr_(nullptr),
-        head_(0),
-        tail_(0),
-        my_name_(std::move(Services::GetUniqueID())),
-        alloc_(Services::GetInstance().GetServiceMemPool()) {
+  explicit Queue(int sz) : sz_(sz), arr_(nullptr), head_(0), tail_(0), my_name_(std::move(Services::GetUniqueID())) {
     Init();
     MS_LOG(DEBUG) << "Create Q with uuid " << my_name_ << " of size " << sz_ << ".";
   }
 
-  virtual ~Queue() {
-    ResetQue();
-    if (arr_) {
-      // Simply free the pointer. Since there is nothing in the queue. We don't want to invoke the destructor
-      // of T in each slot.
-      alloc_.deallocate(arr_);
-      arr_ = nullptr;
-    }
-  }
+  virtual ~Queue() { ResetQue(); }
 
   int size() const {
     int v = tail_ - head_;
@@ -100,7 +83,7 @@ class Queue {
   void Reset() { ResetQue(); }
 
   // Producer
-  Status Add(const_reference ele) noexcept {
+  /*Status Add(const_reference ele) noexcept {
     std::unique_lock<std::mutex> _lock(mux_);
     // Block when full
     Status rc = full_cv_.Wait(&_lock, [this]() -> bool { return (size() != capacity()); });
@@ -113,15 +96,15 @@ class Queue {
       empty_cv_.Interrupt();
     }
     return rc;
-  }
+  }*/
 
-  Status Add(T &&ele) noexcept {
+  Status Add(T ele) noexcept {
     std::unique_lock<std::mutex> _lock(mux_);
     // Block when full
     Status rc = full_cv_.Wait(&_lock, [this]() -> bool { return (size() != capacity()); });
     if (rc.IsOk()) {
       uint32_t k = tail_++ % sz_;
-      arr_[k] = std::forward<T>(ele);
+      arr_[k] = std::move(ele);
       empty_cv_.NotifyAll();
       _lock.unlock();
     } else {
@@ -134,10 +117,14 @@ class Queue {
   Status EmplaceBack(Ts &&... args) noexcept {
     std::unique_lock<std::mutex> _lock(mux_);
     // Block when full
+
     Status rc = full_cv_.Wait(&_lock, [this]() -> bool { return (size() != capacity()); });
+
     if (rc.IsOk()) {
       uint32_t k = tail_++ % sz_;
+
       new (&(arr_[k])) T(std::forward<Ts>(args)...);
+
       empty_cv_.NotifyAll();
       _lock.unlock();
     } else {
@@ -154,9 +141,6 @@ class Queue {
     if (rc.IsOk()) {
       uint32_t k = head_++ % sz_;
       *p = std::move(arr_[k]);
-      if (std::is_destructible<T>::value) {
-        arr_[k].~T();
-      }
       full_cv_.NotifyAll();
       _lock.unlock();
     } else {
@@ -168,12 +152,6 @@ class Queue {
   void ResetQue() noexcept {
     std::unique_lock<std::mutex> _lock(mux_);
     // If there are elements in the queue, invoke its destructor one by one.
-    if (!empty() && std::is_destructible<T>::value) {
-      for (uint64_t i = head_; i < tail_; i++) {
-        uint32_t k = i % sz_;
-        arr_[k].~T();
-      }
-    }
     empty_cv_.ResetIntrpState();
     full_cv_.ResetIntrpState();
     head_ = 0;
@@ -192,14 +170,13 @@ class Queue {
 
  private:
   uint64_t sz_;
-  pointer arr_;
+  std::unique_ptr<T[]> arr_;
   uint64_t head_;
   uint64_t tail_;
   std::string my_name_;
   std::mutex mux_;
   CondVar empty_cv_;
   CondVar full_cv_;
-  Allocator<T> alloc_;
 };
 
 // A container of queues with [] operator accessors.  Basically this is a wrapper over of a vector of queues

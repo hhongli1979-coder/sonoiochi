@@ -110,24 +110,13 @@ class Connector {
 
   // Add an element into the DbConnector without the overhead of synchronization.
   // It may block when the internal queue is full.
-  // The element passed to this function will be copied into the internal queue.
-  // @param worker_id The id of a worker thread calling this method.
-  // @param el A const lvalue element to be passed/added/pushed.
-  Status Push(int32_t worker_id, const T &el) noexcept {
-    DS_ASSERT(worker_id < static_cast<int32_t>(queues_.size()));
-    DS_ASSERT(queues_[worker_id] != nullptr);
-    return (queues_[worker_id]->Add(el));
-  }
-
-  // Add an element into the DbConnector without the overhead of synchronization.
-  // It may block when the internal queue is full.
   // The element passed to this function will be forwarded into the internal queue.
   // @param worker_id The id of a worker thread calling this method.
   // @param el An element to be passed/added/pushed.
-  virtual Status Push(int32_t worker_id, T &&el) noexcept {
+  virtual Status Push(int32_t worker_id, T el) noexcept {
     DS_ASSERT(worker_id < static_cast<int32_t>(queues_.size()));
     DS_ASSERT(queues_[worker_id] != nullptr);
-    return (queues_[worker_id]->Add(std::forward<T>(el)));
+    return queues_[worker_id]->Add(std::move(el));
   }
 
   // Resets the internal index tracking of the queue so that it can be used again with new inputs,
