@@ -110,6 +110,7 @@ set(MINNIE_SRC
         ${SRC_DIR}/kernel/cpu/arm/fp32/concat.cc
         ${SRC_DIR}/kernel/cpu/arm/fp32/reshape.cc
         ${SRC_DIR}/kernel/cpu/arm/fp32/pooling.cc
+        ${SRC_DIR}/kernel/cpu/arm/fp32/activation.cc
         ${SRC_DIR}/kernel/cpu/arm/opclib/reshape.cc
         ${SRC_DIR}/kernel/cpu/arm/opclib/concat.cc
         ${SRC_DIR}/kernel/cpu/arm/opclib/pooling.cc
