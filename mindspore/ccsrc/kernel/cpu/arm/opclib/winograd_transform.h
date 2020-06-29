@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPTIMIZED_WINOGRAD_TRANSFORM_H
-#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPTIMIZED_WINOGRAD_TRANSFORM_H
+#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_WINOGRAD_TRANSFORM_H
+#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_WINOGRAD_TRANSFORM_H
 
 #ifdef ENABLE_ARM
 #include <arm_neon.h>
 #endif
 #include "kernel/cpu/arm/common/pack.h"
-#include "kernel/cpu/arm/optimized/winograd_utils.h"
+#include "kernel/cpu/arm/opclib/winograd_utils.h"
 #include "kernel/cpu/arm/quantization/fixed_point.h"
 
 #define OUPUT_UNIT 2
@@ -105,4 +105,4 @@ void Conv3x3OutputTransform(const int32_t *gemm_out, uint8_t *out_data, const in
                             int real_cal_num, int out_w_block, ConvParameter *conv_param);
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPTIMIZED_WINOGRAD_TRANSFORM_H
+#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_WINOGRAD_TRANSFORM_H

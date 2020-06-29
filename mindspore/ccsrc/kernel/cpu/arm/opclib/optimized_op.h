@@ -13,14 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPTIMIZED_OPTIMIZED_OP_H
-#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPTIMIZED_OPTIMIZED_OP_H
+
+#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_OPTIMIZED_OP_H
+#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_OPTIMIZED_OP_H
 
 #ifdef MS_USE_NEON
 #include <arm_neon.h>
 #endif
 #include "kernel/cpu/arm/common/pack.h"
-#include "kernel/cpu/arm/quantization/quantize.h"
+#include "kernel/cpu/arm/fp32/pooling.h"
+#include "kernel/cpu/arm/common/op_attribute.h"
 
 namespace mindspore::kernel {
 #define tile_num 4
@@ -63,9 +65,9 @@ void Reshape(float *input_ptr, float *output_ptr, size_t data_size);
 
 void Reshape(uint8_t *input_ptr, uint8_t *output_ptr, size_t data_size);
 
-void AvgPooling(float *input_ptr, float *output_ptr, size_t data_size);
+void AvgPooling(float *input_ptr, float *output_ptr, size_t data_size, PoolingParameter *pooling_param);
 
-void MaxPooling(float *input_ptr, float *output_ptr, size_t data_size);
+void MaxPooling(float *input_ptr, float *output_ptr, size_t data_size, PoolingParameter *pooling_param);
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPTIMIZED_OPTIMIZED_OP_H
+#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_OPTIMIZED_OP_H

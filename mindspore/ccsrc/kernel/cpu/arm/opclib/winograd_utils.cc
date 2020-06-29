@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/arm/optimized/winograd_utils.h"
+#include "kernel/cpu/arm/opclib/winograd_utils.h"
 
 namespace mindspore {
 namespace kernel {

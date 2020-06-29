@@ -109,9 +109,12 @@ set(MINNIE_SRC
         ${SRC_DIR}/kernel/cpu/arm/fp32/concat.cc
         ${SRC_DIR}/kernel/cpu/arm/fp32/reshape.cc
         ${SRC_DIR}/kernel/cpu/arm/fp32/pooling.cc
-        ${SRC_DIR}/kernel/cpu/arm/optimized/winograd_utils.cc
-        ${SRC_DIR}/kernel/cpu/arm/optimized/winograd_transform.cc
-        ${SRC_DIR}/kernel/cpu/arm/optimized/optimized_op.cc
+        ${SRC_DIR}/kernel/cpu/arm/opclib/reshape.cc
+        ${SRC_DIR}/kernel/cpu/arm/opclib/concat.cc
+        ${SRC_DIR}/kernel/cpu/arm/opclib/pooling.cc
+        ${SRC_DIR}/kernel/cpu/arm/opclib/winograd_utils.cc
+        ${SRC_DIR}/kernel/cpu/arm/opclib/winograd_transform.cc
+        ${SRC_DIR}/kernel/cpu/arm/opclib/optimized_op.cc
         ${SRC_DIR}/kernel/cpu/arm/quantization/quantize.cc
         ${SRC_DIR}/kernel/cpu/arm/uint8/convolution_uint8.cc
         ${SRC_DIR}/kernel/cpu/arm/uint8/convolution_3x3_uint8.cc

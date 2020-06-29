@@ -18,11 +18,7 @@
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_UINT8_CONVOLUTION_UINT8_H_
 
 #include <vector>
-#include "kernel/cpu/arm/lite_kernel.h"
-#include "mindspore/ccsrc/kernel/cpu/arm/optimized/optimized_op.h"
-#include "mindspore/ccsrc/kernel/cpu/arm/quantization/quantize.h"
-#include "ir/anf.h"
-#include "session/anf_runtime_algorithm.h"
+#include "kernel/cpu/arm/opclib/optimized_op.h"
 
 namespace mindspore::kernel {
 class ConvolutionUint8CPUKernel : public LiteKernelMod {

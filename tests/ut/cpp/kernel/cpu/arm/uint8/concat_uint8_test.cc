@@ -18,7 +18,7 @@
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 #include "kernel/cpu/arm/uint8/concat_uint8.h"
-#include "kernel/cpu/arm/optimized/optimized_op.h"
+#include "kernel/cpu/arm/opclib/optimized_op.h"
 #include "kernel/cpu/arm/common/pack.h"
 #include "kernel/cpu/arm/common/convolution_common.h"
 

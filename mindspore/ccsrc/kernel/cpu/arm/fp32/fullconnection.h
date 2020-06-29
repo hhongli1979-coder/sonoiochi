@@ -17,10 +17,7 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_FULLCONNECTION_H_
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_FULLCONNECTION_H_
 
-#include "ir/anf.h"
-#include "kernel/cpu/arm/lite_kernel.h"
-#include "kernel/cpu/arm/optimized/optimized_op.h"
-#include "session/anf_runtime_algorithm.h"
+#include "kernel/cpu/arm/opclib/optimized_op.h"
 
 struct FcParameter : public mindspore::kernel::OpParameter {};
 

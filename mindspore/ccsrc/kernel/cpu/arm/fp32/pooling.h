@@ -17,11 +17,7 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_POOLING_H
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_POOLING_H
 
-#include <vector>
-#include "kernel/cpu/arm/lite_kernel.h"
-#include "kernel/cpu/arm/optimized/optimized_op.h"
-#include "ir/anf.h"
-#include "session/anf_runtime_algorithm.h"
+#include "kernel/cpu/arm/opclib/optimized_op.h"
 
 namespace mindspore::kernel {
 using mindspore::lite::FmkType;
@@ -29,29 +25,6 @@ using mindspore::lite::PadMode;
 using mindspore::lite::PoolMode;
 using mindspore::lite::QuantType;
 using mindspore::lite::RoundMode;
-
-struct PoolingParameter : public mindspore::kernel::OpParameter {
-  bool global_{};
-  int window_w_{};
-  int window_h_{};
-  int input_w_{};
-  int input_h_{};
-  int input_batch_{};
-  int input_channel_{};
-  int output_w_{};
-  int output_h_{};
-  PadMode *pad_mode_{};
-  int pad_u_{};
-  int pad_d_{};
-  int pad_l_{};
-  int pad_r_{};
-  int stride_w_{};
-  int stride_h_{};
-  PoolMode *pool_mode_{};
-  RoundMode *round_mode_{};
-  FmkType *fmk_type_{};
-  QuantType *quant_type_{};
-};
 
 class PoolingCPUKernel : public LiteKernelMod {
  public:

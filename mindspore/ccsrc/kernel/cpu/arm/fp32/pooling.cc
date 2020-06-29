@@ -163,9 +163,9 @@ int PoolingCPUKernel::Run() {
   auto output_ptr = reinterpret_cast<float *>(outputs_.at(0)->Data());
   size_t data_size = inputs_.at(0)->Size();
   if (*((PoolingParameter *)opParameter)->pool_mode_ == lite::PoolMode_MAX_POOLING) {
-    MaxPooling(input_ptr, output_ptr, data_size);
+    MaxPooling(input_ptr, output_ptr, data_size, (PoolingParameter *)opParameter);
   } else {
-    AvgPooling(input_ptr, output_ptr, data_size);
+    AvgPooling(input_ptr, output_ptr, data_size, (PoolingParameter *)opParameter);
   }
   return 0;
 }
