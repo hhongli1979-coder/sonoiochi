@@ -75,7 +75,7 @@ class Sampler {
   virtual Status GetNextSample(std::unique_ptr<DataBuffer> *out_buffer) = 0;
 
   // This function only called by python layer. Not needed by Android.
-  #ifndef ENABLE_ANDROID
+  #ifdef ENABLE_PYTHON
   // return all ids in one epoch as a numpy array, then call reset
   Status GetAllIdsThenReset(py::array *data);
   #endif

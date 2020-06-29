@@ -29,7 +29,7 @@
 #include "dataset/core/constants.h"
 #include "dataset/core/cv_tensor.h"
 #include "dataset/core/global_context.h"
-#ifndef ENABLE_ANDROID
+#ifdef ENABLE_PYTHON
 #include "dataset/core/pybind_support.h"
 namespace py = pybind11;
 #endif
@@ -236,7 +236,7 @@ Status Tensor::CreateTensor(std::shared_ptr<Tensor> *out, const std::shared_ptr<
   return Status::OK();
 }
 
-#ifndef ENABLE_ANDROID
+#ifdef ENABLE_PYTHON
 Status Tensor::CreateTensorFromNumpyString(std::shared_ptr<Tensor> *ptr, py::array arr) {
   std::vector<dsize_t> shape;
   for (dsize_t i = 0; i < arr.ndim(); i++) {
@@ -708,7 +708,7 @@ std::vector<dsize_t> Tensor::Strides() {
   return strides;
 }
 
-#ifndef ENABLE_ANDROID
+#ifdef ENABLE_PYTHON
 Status Tensor::GetBufferInfo(Tensor &t, py::buffer_info *out) {
   CHECK_FAIL_RETURN_UNEXPECTED(t.type().IsNumeric(), "Cannot use GetBufferInfo on tensor of strings.");
 
@@ -765,7 +765,7 @@ Status Tensor::GetItemAt(std::string_view *o, const std::vector<dsize_t> &index)
   return Status::OK();
 }
 
-#ifndef ENABLE_ANDROID
+#ifdef ENABLE_PYTHON
 // return data as numpy, should return status
 Status Tensor::GetDataAsNumpy(py::array *data) {
   RETURN_UNEXPECTED_IF_NULL(data_);

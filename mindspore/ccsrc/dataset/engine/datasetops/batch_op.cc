@@ -19,7 +19,7 @@
 #include <iomanip>
 
 #include "common/utils.h"
-#ifndef ENABLE_ANDROID
+#ifdef ENABLE_PYTHON
 #include "dataset/core/pybind_support.h"
 #endif
 #include "dataset/engine/data_buffer.h"
@@ -40,7 +40,7 @@ BatchOp::Builder::Builder(int32_t batch_size) : builder_drop_(false), builder_pa
 
 Status BatchOp::Builder::Build(std::shared_ptr<BatchOp> *ptr) {
   RETURN_IF_NOT_OK(SanityCheck());
-#ifndef ENABLE_ANDROID
+#ifdef ENABLE_PYTHON
   *ptr = std::make_shared<BatchOp>(builder_batch_size_, builder_drop_, builder_pad_, builder_op_connector_size_,
                                    builder_num_workers_, builder_cols_to_map_, builder_batch_size_func_,
                                    builder_batch_map_func_, builder_pad_map_);
@@ -59,7 +59,7 @@ Status BatchOp::Builder::SanityCheck() {
   return err.empty() ? Status::OK() : Status(StatusCode::kUnexpectedError, __LINE__, __FILE__, common::SafeCStr(err));
 }
 
-#ifndef ENABLE_ANDROID
+#ifdef ENABLE_PYTHON
 BatchOp::BatchOp(int32_t batch_size, bool drop, bool pad, int32_t op_queue_size, int32_t num_workers,
                  const std::vector<std::string> &cols_to_map, py::function batch_size_func, py::function batch_map_func,
                  PadInfo pad_map)
@@ -235,7 +235,7 @@ Status BatchOp::WorkerEntry(int32_t workerId) {
 Status BatchOp::MakeBatchedBuffer(std::pair<std::unique_ptr<TensorQTable>, CBatchInfo> table_pair,
                                   std::unique_ptr<DataBuffer> *db) {
   RETURN_UNEXPECTED_IF_NULL(table_pair.first);
-#ifndef ENABLE_ANDROID
+#ifdef ENABLE_PYTHON
   if (!pyfunc_column_names_.empty()) RETURN_IF_NOT_OK(MapColumns(&table_pair));               // pass it through pyfunc
 #endif
   if (pad_) RETURN_IF_NOT_OK(PadColumns(&table_pair.first, pad_info_, column_name_id_map_));  // do padding if needed
@@ -260,7 +260,7 @@ Status BatchOp::EoeReceived(int32_t) {
   return Status::OK();
 }
 
-#ifndef ENABLE_ANDROID
+#ifdef ENABLE_PYTHON
 Status BatchOp::MapColumns(std::pair<std::unique_ptr<TensorQTable>, CBatchInfo> *table_pair) {
   TensorBatchTable input_table;
   input_table.reserve(pyfunc_column_names_.size());
@@ -294,7 +294,7 @@ Status BatchOp::MapColumns(std::pair<std::unique_ptr<TensorQTable>, CBatchInfo> 
 #endif
 
 Status BatchOp::GetBatchSize(int32_t *batch_size, CBatchInfo info) {
-#ifndef ENABLE_ANDROID
+#ifdef ENABLE_PYTHON
   if (batch_size_func_ != nullptr) {
     RETURN_IF_NOT_OK(InvokeBatchSizeFunc(batch_size, info));
   } else {
@@ -306,7 +306,7 @@ Status BatchOp::GetBatchSize(int32_t *batch_size, CBatchInfo info) {
   return Status::OK();
 }
 
-#ifndef ENABLE_ANDROID
+#ifdef ENABLE_PYTHON
 Status BatchOp::InvokeBatchSizeFunc(int32_t *batch_size, CBatchInfo info) {
   {
     // Acquire Python GIL

@@ -19,9 +19,9 @@
 #include "dataset/engine/opt/pre/global_shuffle.h"
 #include "dataset/engine/execution_tree.h"
 #include "dataset/engine/datasetops/shuffle_op.h"
+#include "dataset/engine/datasetops/source/clue_op.h"
 #ifndef ENABLE_ANDROID
 #include "dataset/engine/datasetops/source/tf_reader_op.h"
-#include "dataset/engine/datasetops/source/clue_op.h"
 #endif
 #include "dataset/engine/datasetops/source/text_file_op.h"
 
@@ -31,8 +31,8 @@ namespace dataset {
 Status GlobalShufflePass::RunOnTree(ExecutionTree *tree, bool *modified) {
 #ifndef ENABLE_ANDROID
   std::vector<std::shared_ptr<TFReaderOp>> tf_readers;
-  std::vector<std::shared_ptr<ClueOp>> clues;
 #endif
+  std::vector<std::shared_ptr<ClueOp>> clues;
   std::vector<std::shared_ptr<TextFileOp>> text_files;
 
   // Pass 1, search for all sources which requires global shuffle
@@ -44,13 +44,13 @@ Status GlobalShufflePass::RunOnTree(ExecutionTree *tree, bool *modified) {
         continue;
       }
     }
+#endif
     if (auto ptr = std::dynamic_pointer_cast<ClueOp>(op.shared_from_this())) {
       if (ptr->RequireGlobalShuffle()) {
         clues.push_back(ptr);
         continue;
       }
     }
-#endif
     if (auto ptr = std::dynamic_pointer_cast<TextFileOp>(op.shared_from_this())) {
       if (ptr->RequireGlobalShuffle()) {
         text_files.push_back(ptr);
@@ -73,7 +73,7 @@ Status GlobalShufflePass::RunOnTree(ExecutionTree *tree, bool *modified) {
     RETURN_IF_NOT_OK(tree->AssociateNode(op));
     RETURN_IF_NOT_OK(node->InsertAsParent(op));
   }
-
+#endif
   for (auto node : clues) {
     std::shared_ptr<ShuffleOp::Builder> builder = std::make_shared<ShuffleOp::Builder>();
     int64_t total_rows = 0;
@@ -85,7 +85,6 @@ Status GlobalShufflePass::RunOnTree(ExecutionTree *tree, bool *modified) {
     RETURN_IF_NOT_OK(tree->AssociateNode(op));
     RETURN_IF_NOT_OK(node->InsertAsParent(op));
   }
-#endif
 
   for (auto node : text_files) {
     std::shared_ptr<ShuffleOp::Builder> builder = std::make_shared<ShuffleOp::Builder>();

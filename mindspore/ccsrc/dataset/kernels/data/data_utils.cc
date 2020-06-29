@@ -23,7 +23,7 @@
 
 #include "dataset/core/constants.h"
 #include "dataset/core/data_type.h"
-#ifndef ENABLE_ANDROID
+#ifdef ENABLE_PYTHON
 #include "dataset/core/pybind_support.h"
 #endif
 #include "dataset/core/tensor.h"

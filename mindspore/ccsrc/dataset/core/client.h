@@ -25,13 +25,15 @@
 #include "dataset/core/tensor_shape.h"
 #include "dataset/engine/data_schema.h"
 #include "dataset/engine/dataset_iterator.h"
-// FIXME, temp comment out the engine
 #ifndef ENABLE_ANDROID
+#include "dataset/engine/datasetops/source/mindrecord_op.h"
+#include "dataset/engine/datasetops/source/tf_reader_op.h"
+#endif
+
+#ifdef ENABLE_PYTHON
 #include "dataset/engine/datasetops/barrier_op.h"
 #include "dataset/engine/datasetops/filter_op.h"
 #include "dataset/engine/datasetops/source/generator_op.h"
-#include "dataset/engine/datasetops/source/mindrecord_op.h"
-#include "dataset/engine/datasetops/source/tf_reader_op.h"
 #include "dataset/engine/datasetops/build_vocab_op.h"
 #endif
 

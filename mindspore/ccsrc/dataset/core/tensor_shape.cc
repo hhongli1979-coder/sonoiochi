@@ -224,7 +224,7 @@ TensorShape TensorShape::AppendDim(dsize_t dim) const {
   return TensorShape(vec);
 }
 
-#ifndef ENABLE_ANDROID
+#ifdef ENABLE_PYTHON
 py::list TensorShape::AsPyList() {
   py::list list;
   for (auto i : raw_shape_) {

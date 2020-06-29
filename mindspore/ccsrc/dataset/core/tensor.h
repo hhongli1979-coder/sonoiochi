@@ -26,7 +26,7 @@
 #undef HAVE_STDLIB_H
 #endif
 
-#ifndef ENABLE_ANDROID
+#ifdef ENABLE_PYTHON
 #include "pybind11/numpy.h"
 #include "pybind11/pybind11.h"
 #include "pybind11/stl.h"
@@ -41,6 +41,9 @@
 
 #ifndef ENABLE_ANDROID
 #include "proto/example.pb.h"
+#endif
+
+#ifdef ENABLE_PYTHON
 namespace py = pybind11;
 #endif
 namespace mindspore {
@@ -131,7 +134,7 @@ class Tensor {
   /// \return Status
   static Status CreateTensor(std::shared_ptr<Tensor> *out, const std::shared_ptr<Tensor> &in);
 
-#ifndef ENABLE_ANDROID
+#ifdef ENABLE_PYTHON
   // A static factory method to create a Tensor from a given py::array.
   // @param ptr output argument to hold the created Tensor
   // @param arr py::array
@@ -390,7 +393,7 @@ class Tensor {
   // Slice string tensors
   Status SliceString(std::shared_ptr<Tensor> *out, const std::vector<dsize_t> &indices);
 
-#ifndef ENABLE_ANDROID
+#ifdef ENABLE_PYTHON
   // Constructs numpy array from input tensor
   // @param data this data is the location of python data
   // @return Status code

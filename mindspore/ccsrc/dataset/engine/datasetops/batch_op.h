@@ -89,7 +89,7 @@ class BatchOp : public ParallelOp {
       return *this;
     }
 
-#ifndef ENABLE_ANDROID
+#ifdef ENABLE_PYTHON
     // set columns to perform map on
     // @param const std::vector<std::string> & cols_to_map - name of columns to perform map on
     // @return Builder & reference to builder class object
@@ -123,7 +123,7 @@ class BatchOp : public ParallelOp {
     int32_t builder_op_connector_size_;
     std::vector<std::string> builder_cols_to_map_;
     PadInfo builder_pad_map_;
-#ifndef ENABLE_ANDROID
+#ifdef ENABLE_PYTHON
     py::function builder_batch_size_func_;
     py::function builder_batch_map_func_;
 #endif
@@ -148,7 +148,7 @@ class BatchOp : public ParallelOp {
     const int64_t get_epoch_num() const { return epoch_num_; }
   };
 
-#ifndef ENABLE_ANDROID
+#ifdef ENABLE_PYTHON
   // BatchOp constructor
   // @param int32_t batch_size
   // @param bool drop
@@ -229,7 +229,7 @@ class BatchOp : public ParallelOp {
   Status MakeBatchedBuffer(std::pair<std::unique_ptr<TensorQTable>, CBatchInfo> table_pair,
                            std::unique_ptr<DataBuffer> *db);
 
-#ifndef ENABLE_ANDROID
+#ifdef ENABLE_PYTHON
   // Function that calls pyfunc to perform map on batch
   // @param (std::pair<std::unique_ptr<TensorQTable>, batch_stats> *table_pair - contains un-batched tensor
   // @return Status - The error code return
@@ -259,7 +259,7 @@ class BatchOp : public ParallelOp {
   // @return Status - The error code return
   Status LaunchThreadsAndInitOp();
 
-#ifndef ENABLE_ANDROID
+#ifdef ENABLE_PYTHON
   // Invoke batch size function with current BatchInfo to generate batch size.
   // @return Status - The error code return
   Status InvokeBatchSizeFunc(int32_t *batch_size, CBatchInfo info);
@@ -276,7 +276,7 @@ class BatchOp : public ParallelOp {
   PadInfo pad_info_;                               // column names to perform padding on
   std::unique_ptr<ChildIterator> child_iterator_;  // child iterator for fetching TensorRows 1 by 1
   QueueList<std::pair<std::unique_ptr<TensorQTable>, CBatchInfo>> worker_queues_;  // internal queue for syncing worker
-#ifndef ENABLE_ANDROID
+#ifdef ENABLE_PYTHON
   py::function batch_size_func_;  // Function pointer of batch size function
   py::function batch_map_func_;   // Function pointer of per batch map function
 #endif

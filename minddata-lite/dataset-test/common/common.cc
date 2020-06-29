@@ -24,7 +24,6 @@ extern "C" {
 
 
 void DatasetOpTesting::SetUp() {
-//FIXME
 #ifndef ENABLE_ANDROID
   std::string install_home = "/data/dataset";
 #else

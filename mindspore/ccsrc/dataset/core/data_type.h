@@ -19,7 +19,7 @@
 #include <opencv2/core/hal/interface.h>
 
 #include <string>
-#ifndef ENABLE_ANDROID
+#ifdef ENABLE_PYTHON
 #include "pybind11/numpy.h"
 #include "pybind11/pybind11.h"
 #include "dataset/core/pybind_support.h"
@@ -60,7 +60,7 @@ class DataType {
     const uint8_t cvType_;                      // OpenCv matching type
   };
 
-#ifndef ENABLE_ANDROID
+#ifdef ENABLE_PYTHON
   static inline const TypeInfo kTypeInfo[] = {
     // name, sizeInBytes, pybindTypem formatDescriptor, openCV
     {"unknown", 0, "object", "", kCVInvalidType},                                        // DE_UNKNOWN
@@ -172,7 +172,7 @@ class DataType {
   template <typename T>
   static DataType FromCType();
 
-#ifndef ENABLE_ANDROID
+#ifdef ENABLE_PYTHON
   // Convert from DataType to Pybind type
   // @return
   py::dtype AsNumpyType() const;

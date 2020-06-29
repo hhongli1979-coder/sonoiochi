@@ -24,13 +24,17 @@
 
 #include <opencv2/core/mat.hpp>
 
-#ifndef ENABLE_ANDROID
+#ifdef ENABLE_PYTHON
 #include "pybind11/pybind11.h"
 namespace py = pybind11;
 #endif
 
 #include "dataset/core/constants.h"
 #include "dataset/util/status.h"
+#ifndef ENABLE_ANDROID
+#include "dataset/core/global_context.h"
+#include "dataset/util/allocator.h"
+#endif
 
 namespace mindspore {
 namespace dataset {
@@ -66,7 +70,7 @@ class TensorShape {
   // @param shape
   TensorShape(const TensorShape &shape);
 
-#ifndef ENABLE_ANDROID
+#ifdef ENABLE_PYTHON
   // construct a TensorShape via a python list
   // @param py::list l - a list object from python
   explicit TensorShape(py::list l);
@@ -152,7 +156,7 @@ class TensorShape {
     return out;
   }
 
-#ifndef ENABLE_ANDROID
+#ifdef ENABLE_PYTHON
   py::list AsPyList();
 #endif
 

@@ -1,6 +1,9 @@
 cmake_minimum_required(VERSION 3.14)
 project (MindSpore)
 
+# default to be on
+add_compile_definitions(ENABLE_PYTHON)
+
 if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 7.3.0)
     message(FATAL_ERROR "GCC vesion ${CMAKE_CXX_COMPILER_VERSION} must not be less than 7.3.0")
 endif ()

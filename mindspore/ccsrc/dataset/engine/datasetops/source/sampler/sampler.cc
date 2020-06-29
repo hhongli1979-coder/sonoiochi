@@ -88,7 +88,7 @@ void Sampler::Print(std::ostream &out, bool show_all) const {
   }
 }
 
-#ifndef ENABLE_ANDROID
+#ifdef ENABLE_PYTHON
 Status Sampler::GetAllIdsThenReset(py::array *data) {
   std::unique_ptr<DataBuffer> db;
   std::shared_ptr<Tensor> sample_ids;

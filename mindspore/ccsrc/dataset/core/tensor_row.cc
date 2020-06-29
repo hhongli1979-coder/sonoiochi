@@ -18,7 +18,7 @@
 
 #include "dataset/core/tensor_row.h"
 
-#ifndef ENABLE_ANDROID
+#ifdef ENABLE_PYTHON
 namespace py = pybind11;
 #endif
 namespace mindspore {
