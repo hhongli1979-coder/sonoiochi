@@ -50,6 +50,8 @@ int ActivationCPUKernel::Run() {
     Relu6(input_addr, length, output_addr);
   } else if (type_ == ActivationType_LEAKY_RELU) {
     LRelu(input_addr, length, output_addr, alpha_);
+  } else if (type_ == lite::ActivationType_SIGMOID) {
+    Sigmoid(input_addr, length, output_addr);
   } else {
     MS_LOG(ERROR) << "Activation type error";
   }
