@@ -42,15 +42,15 @@ run_ascend()
             --server_id=$3 \
             --training_script=${BASEPATH}/../train.py \
             --dataset_path=$5 \
-            --pre_trained=$6 \
-            --quantization_aware=$7 \
+            --quantization_aware=$6 \
+            --pre_trained=$7 \
             --device_target=$1 &> train.log &  # dataset train folder
 }
 
 if [ $# -gt 7 ] || [ $# -lt 4 ]
 then
     echo "Usage:\n \
-          Ascend: sh run_train.sh Ascend [DEVICE_NUM] [SERVER_IP(x.x.x.x)] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [DATASET_PATH] [CKPT_PATH] [QUANTIZATION]\n \
+          Ascend: sh run_train.sh Ascend [DEVICE_NUM] [SERVER_IP(x.x.x.x)] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [DATASET_PATH] [QUANTIZATION] [CKPT_PATH]\n \
           "
 exit 1
 fi

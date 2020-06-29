@@ -62,52 +62,95 @@ Dataset use: ImageNet
 
 ## Training process
 
-### Usage
+### Train model
 
-- Ascend: sh run_train.sh Ascend [DEVICE_NUM] [SERVER_IP(x.x.x.x)] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [DATASET_PATH] [CKPT_PATH]
+Define a MindSpore fusion model using `nn.Conv2dBnAct` and `nn.DenseBnAct`.
 
+Now we can start training. Usage:
 
-### Launch
+sh run_train.sh Ascend [DEVICE_NUM] [SERVER_IP(x.x.x.x)] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [DATASET_PATH] [QUANTIZATION] [CKPT_PATH]
 
-``` 
-# training example
-  Ascend: sh run_train.sh Ascend 4 192.168.0.1 0,1,2,3 ~/imagenet/train/ ~/mobilenet.ckpt
+```bash
+>>> sh run_train.sh Ascend 4 192.168.0.1 0,1,2,3 ~/imagenet/train/ False ~/mobilenet.ckpt
 ```
 
-### Result
+After all the following we will get the loss value of each step as following:
 
-Training result will be stored in the example path. Checkpoints will be stored at `. /checkpoint` by default, and training log  will be redirected to `./train/train.log` like followings. 
-
-``` 
-epoch: [  0/200], step:[  624/  625], loss:[5.258/5.258], time:[140412.236], lr:[0.100]
-epoch time: 140522.500, per step time: 224.836, avg loss: 5.258
-epoch: [  1/200], step:[  624/  625], loss:[3.917/3.917], time:[138221.250], lr:[0.200]
-epoch time: 138331.250, per step time: 221.330, avg loss: 3.917
+```bash
+>>> Epoch: [  1/  10] step: [  1/900], loss: [2.3040/2.5234], time: [1.300234]
+>>> ...
+>>> Epoch: [200/200] step: [900/900], loss: [0.0113/0.0223], time: [1.300234]
+>>> Epoch: [200/200] step: [900/900], loss: [0.0334/0.0223], time: [1.300234]
+>>> Epoch: [200/200] step: [900/900], loss: [0.0233/0.0223], time: [1.300234]
 ```
 
-## Eval process
+### Evaluate model
 
-### Usage
+Training result will be stored in the example path. Checkpoints will be stored at `. /checkpoint` by default, and training log  will be redirected to `./train/train.log`.
 
-- Ascend: sh run_infer.sh Ascend [DATASET_PATH] [CHECKPOINT_PATH]
+Usage:
 
-### Launch
+sh run_infer.sh Ascend [DATASET_PATH] [CHECKPOINT_PATH] [QUANTIZATION]
 
-``` 
-# infer example
-    Ascend: sh run_infer.sh Ascend ~/imagenet/val/ ~/train/mobilenet-200_625.ckpt
+```bash
+>>> sh run_infer.sh Ascend ~/imagenet/val/ ~/train/mobilenet-200_625.ckpt False
 ```
 
-> checkpoint can be produced in training process. 
-
-### Result
-
-Inference result will be stored in the example path, you can find result like the followings in `val.log`. 
+Checkpoint can be produced in training process. Inference result will be stored in the example path, you can find result like the followings in `val.log`. 
 
 ``` 
 result: {'acc': 0.71976314102564111} ckpt=/path/to/checkpoint/mobilenet-200_625.ckpt
 ```
 
+## Train quantization aware model
+
+### train quantization aware model
+
+Usage:
+
+sh run_train.sh Ascend [DEVICE_NUM] [SERVER_IP(x.x.x.x)] [VISIABLE_DEVICES(0,1,2,3,4,5,6,7)] [DATASET_PATH] [CKPT_PATH] [QUANTIZATION]
+
+```bash
+python train_quant.py --data_path MNIST_Data --device_target Ascend --ckpt_path checkpoint_lenet.ckpt
+```
+
+After all the following we will get the loss value of each step as following:
+
+```bash
+>>> Epoch: [  1/ 10] step: [  1/ 900], loss: [2.3040/2.5234], time: [1.300234]
+>>> ...
+>>> Epoch: [ 9/ 10] step: [887/ 900], loss: [0.0113/0.0223], time: [1.300234]
+>>> Epoch: [ 9/ 10] step: [888/ 900], loss: [0.0334/0.0223], time: [1.300234]
+>>> Epoch: [ 9/ 10] step: [889/ 900], loss: [0.0233/0.0223], time: [1.300234]
+```
+
+### Evaluate quantization aware model
+
+Procedure of quantization aware model evaluation is different from normal. Because the checkpoint was create by quantization aware model, so we need to load fusion model checkpoint before convert fusion model to quantization aware model.
+
+```python
+# define funsion network
+network = LeNet5Fusion(cfg.num_classes)
+
+# load quantization aware network checkpoint
+param_dict = load_checkpoint(args.ckpt_path)
+load_param_into_net(network, param_dict)
+
+# convert funsion netwrok to quantization aware network
+network = quant.convert_quant_network(network)
+```
+
+Also, you can just run this command insread.
+
+```python
+python eval_quant.py --data_path MNIST_Data --device_target Ascend --ckpt_path checkpoint_lenet.ckpt
+```
+
+The top1 accuracy would display on shell.
+
+```bash
+>>> Accuracy: 98.54.
+```
 
 # ModelZoo Homepage  
  [Link](https://gitee.com/mindspore/mindspore/tree/master/mindspore/model_zoo)

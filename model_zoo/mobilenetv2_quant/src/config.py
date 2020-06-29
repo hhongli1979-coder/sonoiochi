@@ -35,4 +35,5 @@ config_ascend = ed({
     "save_checkpoint_epochs": 1,
     "keep_checkpoint_max": 200,
     "save_checkpoint_path": "./checkpoint",
+    ""
 })
