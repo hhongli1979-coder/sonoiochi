@@ -20,13 +20,13 @@
 #include "ir/anf.h"
 #include "session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/op_attribute.h"
+#include "src/backend/arm/opclib/arithmetic.h"
+#include "src/backend/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {
-void biasadd(float *in, float *bias, float *out, int data_size, int bias_size);
-
 class BiasCPUKernel : public LiteKernelMod {
  public:
-  explicit BiasCPUKernel(BiasParameter *parameter) : LiteKernelMod(){};
+  explicit BiasCPUKernel(ArithmeticParameter *parameter) : LiteKernelMod(){};
   ~BiasCPUKernel() override = default;
 
   int Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) override;
@@ -35,7 +35,7 @@ class BiasCPUKernel : public LiteKernelMod {
   int Run() override;
 
  private:
-  BiasParameter *bias_param;
+  ArithmeticParameter *bias_param;
 };
 }  // namespace mindspore::kernel
 

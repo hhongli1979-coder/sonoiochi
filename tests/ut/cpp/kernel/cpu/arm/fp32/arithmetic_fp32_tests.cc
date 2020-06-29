@@ -1,0 +1,132 @@
+/**
+ * Copyright 2020 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#include <iostream>
+#include <memory>
+#include "utils/log_adapter.h"
+#include "common/common_test.h"
+#include "kernel/cpu/arm/common/common_func.h"
+#include "kernel/cpu/arm/fp32/arithmetic.h"
+
+namespace mindspore {
+
+class TestArithmeticTestFp32 : public UT::Common {
+ public:
+  TestArithmeticTestFp32(){};
+};
+
+void CompareArithmeticOutput(float *output_data, float *correct_data, int size) {
+  printf("CompareArithmeticOutput outout:\n");
+  for (int i = 0; i < size && i < 30; i++) {
+    std::cout << output_data[i] << ", ";
+  }
+  std::cout << std::endl;
+
+  float error = 0;
+  for (size_t i = 0; i < size; i++) {
+    float abs = fabs(output_data[i] - correct_data[i]);
+    error = (abs > 0.00001) ? (error + abs) : (error);
+  }
+  error /= size;
+  if (error > 0.0001) {
+    printf("%f\n", error);
+    EXPECT_EQ(0, 1);
+  }
+}
+
+TEST_F(TestArithmeticTestFp32, Add) {
+  auto add_param = new ArithmeticParameter();
+  add_param->ndim_ = 4;
+  add_param->in_shape0_[0] = 1;
+  add_param->in_shape0_[1] = 2;
+  add_param->in_shape0_[2] = 3;
+  add_param->in_shape0_[3] = 4;
+  add_param->in_shape1_[0] = 1;
+  add_param->in_shape1_[1] = 1;
+  add_param->in_shape1_[2] = 1;
+  add_param->in_shape1_[3] = 4;
+  add_param->out_shape_[0] = 1;
+  add_param->out_shape_[1] = 2;
+  add_param->out_shape_[2] = 3;
+  add_param->out_shape_[3] = 4;
+
+  /* 1x2x3x4 NHWC */
+  std::vector<float> in = {12.216284, 3.3466918,  15.327419, 5.234958,  0.804376,   9.952188,  14.727955,  -8.080715,
+                           13.71383,  8.055829,   6.5845337, -9.25232,  -4.24519,   11.550042, 9.262012,   1.2780352,
+                           6.7263746, -3.9301445, 3.764492,  -8.602078, -3.3558068, 13.619035, -2.6694393, 3.2008505};
+  auto in_ptr = in.data();
+  std::vector<float> add = {0.9035316, 0.022212252, 0.3038014, 0.3478275};
+  auto add_ptr = add.data();
+  std::vector<float> correct_out = {13.119816,  3.368904,   15.631221,  5.5827856, 1.7079077, 9.9744,
+                                    15.031756,  -7.7328877, 14.617362,  8.078041,  6.888335,  -8.904492,
+                                    -3.3416586, 11.572254,  9.565813,   1.6258626, 7.629906,  -3.9079323,
+                                    4.0682936,  -8.254251,  -2.4522753, 13.641247, -2.365638, 3.548678};
+  auto correct_out_ptr = correct_out.data();
+
+  size_t size = 1 * 2 * 3 * 4;
+  auto out = new float[size];
+
+  auto tile_data0 = new float[size];
+  auto tile_data1 = new float[size];
+  BroadcastAdd(in_ptr, add_ptr, tile_data0, tile_data1, out, size, add_param);
+
+  CompareArithmeticOutput(out, correct_out_ptr, size);
+
+  delete[] out;
+  delete add_param;
+}
+
+TEST_F(TestArithmeticTestFp32, Mul) {
+  auto mul_param = new ArithmeticParameter();
+  mul_param->ndim_ = 4;
+  mul_param->in_shape0_[0] = 1;
+  mul_param->in_shape0_[1] = 2;
+  mul_param->in_shape0_[2] = 3;
+  mul_param->in_shape0_[3] = 4;
+  mul_param->in_shape1_[0] = 1;
+  mul_param->in_shape1_[1] = 1;
+  mul_param->in_shape1_[2] = 1;
+  mul_param->in_shape1_[3] = 4;
+  mul_param->out_shape_[0] = 1;
+  mul_param->out_shape_[1] = 2;
+  mul_param->out_shape_[2] = 3;
+  mul_param->out_shape_[3] = 4;
+
+  /* 1x2x3x4 NHWC */
+  std::vector<float> in = {12.216284, 3.3466918,  15.327419, 5.234958,  0.804376,   9.952188,  14.727955,  -8.080715,
+                           13.71383,  8.055829,   6.5845337, -9.25232,  -4.24519,   11.550042, 9.262012,   1.2780352,
+                           6.7263746, -3.9301445, 3.764492,  -8.602078, -3.3558068, 13.619035, -2.6694393, 3.2008505};
+  auto in_ptr = in.data();
+  std::vector<float> add = {0.16771512, 0.7336843, 0.6768286, 0.4453379};
+  auto add_ptr = add.data();
+  std::vector<float> correct_out = {2.0488555,   2.4554152,  10.374036,   2.3313253, 0.13490601, 7.3017635,
+                                    9.968302,    -3.5986485, 2.3000166,   5.910435,  4.4566007,  -4.120409,
+                                    -0.71198255, 8.474085,   6.2687945,   0.5691575, 1.1281147,  -2.8834853,
+                                    2.547916,    -3.8308315, -0.56281954, 9.992072,  -1.8067529, 1.42546};
+  auto correct_out_ptr = correct_out.data();
+
+  size_t size = 1 * 2 * 3 * 4;
+  auto out = new float[size];
+
+  auto tile_data0 = new float[size];
+  auto tile_data1 = new float[size];
+  BroadcastMul(in_ptr, add_ptr, tile_data0, tile_data1, out, size, mul_param);
+
+  CompareArithmeticOutput(out, correct_out_ptr, size);
+
+  delete[] out;
+  delete mul_param;
+}
+}  // namespace mindspore

@@ -29,12 +29,12 @@ class TestFcFp32 : public UT::Common {
 
 void CompareFcOutput(float *output_data, int size) {
   printf("TestFcFp32::FcFp32 outout:\n");
-  for (int i = 0; i < size; i++) {
+  for (int i = 0; i < size && i < 20; i++) {
     std::cout << output_data[i] << ", ";
   }
   std::cout << std::endl;
 
-  std::vector<float> out = {10038, 20032, 10101, 20086};
+  std::vector<float> out = {1.6157111, -0.98469573, 0.6098231, 1.1649342, -1.2334653, 0.404779};
   auto ground_truth = out.data();
 
   float error = 0;
@@ -52,30 +52,33 @@ void CompareFcOutput(float *output_data, int size) {
 }
 
 TEST_F(TestFcFp32, FcFp32) {
-  // prepare stage
+  /*   input_nhwc      weight    bias   ->   output */
+  /*     2x2x1x4        3x8       3     ->    2x3  */
   auto *fc_param = new FullconnectionParameter();
 
   fc_param->a_transpose_ = false;
   fc_param->b_transpose_ = true;
   fc_param->row_ = 2;
-  fc_param->col_ = 2;
-  fc_param->deep_ = 3;
+  fc_param->col_ = 3;
+  fc_param->deep_ = 8;
+  size_t out_size = 6;
 
-  std::vector<float> a = {1, 2, 3, 4, 5, 6};
+  std::vector<float> a = {-3.2366564, -4.7733846, -7.8329225, 16.146885, 5.060793,  -6.1471,  -1.7680453, -6.5721383,
+                          17.87506,   -5.1192183, 10.742863,  1.4536934, 19.693445, 19.45783, 5.063163,   0.5234792};
   auto a_ptr = a.data();
-  std::vector<float> b = {9, 7, 5, 8, 6, 4};
+  std::vector<float> b = {-0.0024438887, 0.0006738146, -0.008169129, 0.0021510671,  -0.012470592,   -0.0053063435,
+                          0.006050155,   0.008656233,  0.012911413,  -0.0028635843, -0.00034080597, -0.0010622552,
+                          -0.012254699,  -0.01312836,  0.0025241964, -0.004706142,  0.002451482,    -0.009558459,
+                          0.004481974,   0.0033251503, -0.011705584, -0.001720293,  -0.0039410214,  -0.0073637343};
   auto b_ptr = b.data();
-  std::vector<float> bias = {10000, 20000};
+  std::vector<float> bias = {1.6103756, -0.9872417, 0.546849};
   auto bias_ptr = bias.data();
 
-  size_t size = 4;
-  auto out = new float[size];
-
-  kernel::fc(a_ptr, b_ptr, bias_ptr, out, fc_param);
-
-  CompareFcOutput(out, 4);
+  auto out = new float[out_size];
+  fc(a_ptr, b_ptr, bias_ptr, out, fc_param);
+  CompareFcOutput(out, out_size);
 
   delete[] out;
   delete fc_param;
-}
+}  // namespace mindspore
 }  // namespace mindspore

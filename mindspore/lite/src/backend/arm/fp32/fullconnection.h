@@ -23,8 +23,6 @@
 #include "src/backend/arm/opclib/fullconnection.h"
 
 namespace mindspore::kernel {
-void fc(float *a_ptr, float *b_ptr, float *bias_ptr, float *out, FullconnectionParameter *fc_param);
-
 class FullconnectionCPUKernel : public LiteKernelMod {
  public:
   explicit FullconnectionCPUKernel(FullconnectionParameter *parameter) : LiteKernelMod(){};

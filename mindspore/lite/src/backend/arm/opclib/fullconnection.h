@@ -14,19 +14,21 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FC_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FC_H
-#include "src/backend/arm/opclib/op_base.h"
+#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_FC_H_
+#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_FC_H_
+
+#include "op_base.h"
 
 struct FullconnectionParameter {
-    OpParameter op_parameter;
-    int row_{};
-    int col_{};
-    int deep_{};
-    bool has_bias_{};
-    bool a_transpose_{}; /* false :  row-major  */
-    bool b_transpose_{}; /* true  :  col-major  */
+  OpParameter op_parameter;
+  int row_{};
+  int col_{};
+  int deep_{};
+  int axis_{};
+  bool has_bias_{};
+  bool a_transpose_{}; /* false :  row-major  */
+  bool b_transpose_{}; /* true  :  col-major  */
 };
 
-
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FC_H
+void fc(float *a_ptr, float *b_ptr, float *bias_ptr, float *out, FullconnectionParameter *fc_param);
+#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_FC_H_

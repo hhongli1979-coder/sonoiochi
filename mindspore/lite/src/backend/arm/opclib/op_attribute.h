@@ -19,17 +19,5 @@
 
 #include "src/backend/arm/opclib/op_base.h"
 
-// TODO delete
-struct AddParameter {
-  OpParameter op_parameter;
-};
-
-
-
-struct BiasParameter {
-  OpParameter op_parameter;
-  ~BiasParameter() {}
-};
-
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OP_ATTRIBUTE_H

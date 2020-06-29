@@ -34,8 +34,9 @@ void CompareBiasOutput(float *output_data, int size) {
   }
   std::cout << std::endl;
 
-  std::vector<float> out = {10001, 20002, 30003, 40004, 10005, 20006, 30007, 40008, 10009, 20010, 30011, 40012,
-                            10013, 20014, 30015, 40016, 10017, 20018, 30019, 40020, 10021, 20022, 30023, 40024};
+  std::vector<float> out = {12.346177, 3.6027682,  15.976167, 5.5791183, 0.9342689,  10.208263, 15.376702,  -7.736555,
+                            13.843723, 8.311905,   7.233281,  -8.90816,  -4.1152973, 11.806118, 9.910759,   1.622195,
+                            6.8562675, -3.6740682, 4.4132395, -8.257918, -3.225914,  13.875111, -2.0206919, 3.5450103};
   auto ground_truth = out.data();
 
   float error = 0;
@@ -51,17 +52,30 @@ void CompareBiasOutput(float *output_data, int size) {
 }
 
 TEST_F(TestBiasFp32, test1) {
-  auto bias_param = new BiasParameter();
+  auto bias_param = new ArithmeticParameter();
+  int dims[] = {1, 2, 3, 4};
+  bias_param->ndim_ = 4;
+  for (int i = 0; i < 4; i++) {
+    bias_param->in_shape0_[i] = dims[i];
+    bias_param->in_shape1_[i] = 1;
+    bias_param->out_shape_[i] = dims[i];
+  }
+  bias_param->in_shape1_[3] = dims[3];
 
-  std::vector<float> in = {1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12,
-                           13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24}; /* 2x3x1x4 NHWC */
+  /* 1x2x3x4 NHWC */
+  std::vector<float> in = {12.216284, 3.3466918,  15.327419, 5.234958,  0.804376,   9.952188,  14.727955,  -8.080715,
+                           13.71383,  8.055829,   6.5845337, -9.25232,  -4.24519,   11.550042, 9.262012,   1.2780352,
+                           6.7263746, -3.9301445, 3.764492,  -8.602078, -3.3558068, 13.619035, -2.6694393, 3.2008505};
   auto in_ptr = in.data();
-  std::vector<float> bias = {10000, 20000, 30000, 40000};
+  std::vector<float> bias = {0.1298929, 0.2560763, 0.6487473, 0.34415987};
   auto bias_ptr = bias.data();
 
-  size_t size = 24;
+  size_t size = 1 * 2 * 3 * 4;
   auto out = new float[size];
-  kernel::biasadd(in_ptr, bias_ptr, out, size, bias.size());
+
+  auto tile_in = new float[size];
+  auto tile_bias = new float[size];
+  BroadcastAdd(in_ptr, bias_ptr, tile_in, tile_bias, out, size, bias_param);
   CompareBiasOutput(out, size);
 
   delete[] out;
