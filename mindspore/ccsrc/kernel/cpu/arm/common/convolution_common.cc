@@ -66,6 +66,15 @@ void InitConvParam(const CNodePtr &kernel_node, ConvParameter *conv_param) {
   CalculateOutActivationRange(out_min, out_max, conv_param);
 }
 
+void InitConvParam(ConvParameter *conv_param) {
+  // assume format NHWC
+  // todo
+  // set quant param if data type is uint8
+  InitQuantParam(conv_param);
+  uint8_t out_min = 0, out_max = 0;
+  CalculateOutActivationRange(out_min, out_max, conv_param);
+}
+
 void InitQuantParam(ConvParameter *conv_param) {}
 
 void CalculateOutActivationRange(uint8_t &out_min, uint8_t &out_max, ConvParameter *conv_param) {
@@ -73,9 +82,8 @@ void CalculateOutActivationRange(uint8_t &out_min, uint8_t &out_max, ConvParamet
   auto minimum = std::numeric_limits<uint8_t>::min();
   auto maximum = std::numeric_limits<uint8_t>::max();
 
-  std::string act = "relu";
   auto act_type = conv_param->act_type_;
-  if (act_type->type_ == act.c_str()) {
+  if (act_type == lite::ActivationType_RELU) {
   }
   conv_param->quant_arg_->out_act_min_ = minimum;
   conv_param->quant_arg_->out_act_max_ = maximum;

@@ -33,7 +33,7 @@ int PoolingCPUKernel::TfPadding(int input_w, int input_h, int &output_w, int &ou
   auto pad_down = ((PoolingParameter *)opParameter)->pad_d_;
   auto pad_left = ((PoolingParameter *)opParameter)->pad_l_;
   auto pad_right = ((PoolingParameter *)opParameter)->pad_r_;
-  if (*((PoolingParameter *)opParameter)->pad_mode_ == lite::PadMode_SAME) {
+  if (((PoolingParameter *)opParameter)->pad_mode_ == lite::PadMode_SAME) {
     output_w = ceil(input_w / stride_w);
     output_h = ceil(input_h / stride_h);
   } else {
@@ -54,10 +54,10 @@ int PoolingCPUKernel::CaffePadding(int input_w, int input_h, int &output_w, int 
   auto pad_left = ((PoolingParameter *)opParameter)->pad_l_;
   auto pad_right = ((PoolingParameter *)opParameter)->pad_r_;
 
-  if (*round_mode == lite::RoundMode_FLOOR && false) {
+  if (round_mode == lite::RoundMode_FLOOR && false) {
     output_w = floor((input_w + pad_left + pad_right - window_w) / stride_w + 1);
     output_h = floor((input_h + pad_up + pad_down - window_h) / stride_h + 1);
-  } else if (*round_mode == lite::RoundMode_CEIL || true) {
+  } else if (round_mode == lite::RoundMode_CEIL || true) {
     output_w = ceil((input_w + pad_left + pad_right - window_w) / stride_w + 1);
     output_h = ceil((input_h + pad_up + pad_down - window_h) / stride_h + 1);
   } else {
@@ -86,10 +86,10 @@ int PoolingCPUKernel::OnnxPadding(int input_w, int input_h, int &output_w, int &
   auto pad_left = ((PoolingParameter *)opParameter)->pad_l_;
   auto pad_right = ((PoolingParameter *)opParameter)->pad_r_;
 
-  if (*round_mode == lite::RoundMode_FLOOR) {
+  if (round_mode == lite::RoundMode_FLOOR) {
     output_w = floor((input_w + pad_left + pad_right - window_w) / stride_w + 1);
     output_h = floor((input_h + pad_up + pad_down - window_h) / stride_h + 1);
-  } else if (*round_mode == lite::RoundMode_CEIL) {
+  } else if (round_mode == lite::RoundMode_CEIL) {
     MS_LOG(ERROR) << "RoundMode_CEIL mode not support.";
   } else {
     MS_LOG(ERROR) << "OnnxPadding round mode not support.";
@@ -119,8 +119,9 @@ int PoolingCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs, const st
 
 int PoolingCPUKernel::InferShape() {
   auto *in_tensor = inputs_.front();
-  int input_w = ((PoolingParameter *)opParameter)->input_w_;
-  int input_h = ((PoolingParameter *)opParameter)->input_h_;
+  auto in_shape = in_tensor->shape();
+  int input_h = in_shape.at(1);
+  int input_w = in_shape.at(2);
 
   if (((PoolingParameter *)opParameter)->global_) {
     ((PoolingParameter *)opParameter)->window_w_ = input_w;
@@ -161,12 +162,29 @@ int PoolingCPUKernel::Run() {
   auto input_ptr = reinterpret_cast<float *>(inputs_.at(0)->Data());
   auto output_ptr = reinterpret_cast<float *>(outputs_.at(0)->Data());
   size_t data_size = inputs_.at(0)->Size();
-  if (*((PoolingParameter *)opParameter)->pool_mode_ == lite::PoolMode_MAX_POOLING) {
+  if (((PoolingParameter *)opParameter)->pool_mode_ == lite::PoolMode_MAX_POOLING) {
     MaxPooling(input_ptr, output_ptr, data_size, (PoolingParameter *)opParameter);
   } else {
     AvgPooling(input_ptr, output_ptr, data_size, (PoolingParameter *)opParameter);
   }
   return 0;
+}
+
+static void PopulateParameter(PoolingParameter *parameter, const lite::OpDef &opDef) {
+    auto pooling_attr = opDef.attr_as_Pooling();
+    parameter->global_ = pooling_attr->global();
+    parameter->window_w_ = pooling_attr->windowW();
+    parameter->window_h_ = pooling_attr->windowH();
+    // todo format
+    parameter->pad_mode_ = pooling_attr->padMode();
+    parameter->pad_u_ = pooling_attr->padUp();
+    parameter->pad_d_ = pooling_attr->padDown();
+    parameter->pad_l_ = pooling_attr->padLeft();
+    parameter->pad_r_ = pooling_attr->padRight();
+    parameter->stride_w_ = pooling_attr->strideW();
+    parameter->stride_h_ = pooling_attr->strideH();
+    parameter->pool_mode_ = pooling_attr->poolingMode();
+    parameter->round_mode_ = pooling_attr->roundMode();
 }
 
 kernel::LiteKernelMod *CpuPoolingFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -177,6 +195,8 @@ kernel::LiteKernelMod *CpuPoolingFp32KernelCreator(const std::vector<tensor::Ten
   auto *parameter = new PoolingParameter;
   parameter->name = opDef.name()->str().data();
   parameter->type = opDef.attr_type();
+  PopulateParameter(parameter, opDef);
+
   auto *kernel = new PoolingCPUKernel(parameter);
   auto ret = kernel->InferShape();
   if (0 != ret) {

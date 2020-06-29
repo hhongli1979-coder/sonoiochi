@@ -26,8 +26,8 @@ using mindspore::lite::OpT_Conv2D;
 namespace mindspore::kernel {
 void ConvolutionCPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  InitConvParam(kernel_node, conv_param_);
-  PackWeight(weight_data, conv_param_, packed_weight_);
+  InitConvParam(kernel_node, (ConvParameter *)opParameter);
+  PackWeight(weight_data, (ConvParameter *)opParameter, packed_weight_);
 }
 
 int ConvolutionCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs,
@@ -48,6 +48,11 @@ int ConvolutionCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs,
   for (auto *tensor : outputs) {
     this->outputs_.emplace_back(tensor);
   }
+
+  InitConvParam((ConvParameter *)opParameter);
+  auto origin_weight = reinterpret_cast<float *>(inputs.at(1)->Data());
+  packed_weight_ = new Packed;
+  PackWeight(origin_weight, (ConvParameter *)opParameter, packed_weight_);
   return 0;
 }
 
@@ -62,12 +67,13 @@ int ConvolutionCPUKernel::InferShape() {
   }
   auto *input_tensor = inputs_.front();
   auto *bias_tensor = inputs_.at(1);
-  auto *outTensor = outputs_.front();
+  auto *out_tensor = outputs_.front();
   MS_ASSERT(input_tensor != nullptr);
-  MS_ASSERT(outTensor != nullptr);
+  MS_ASSERT(out_tensor != nullptr);
 
-  int input_w = ((ConvParameter *)opParameter)->input_w_;
-  int input_h = ((ConvParameter *)opParameter)->input_h_;
+  auto in_shape = input_tensor->shape();
+  int input_h = in_shape.at(1);
+  int input_w = in_shape.at(2);
   int kernel_w = ((ConvParameter *)opParameter)->kernel_w_;
   int kernel_h = ((ConvParameter *)opParameter)->kernel_h_;
   int stride_w = ((ConvParameter *)opParameter)->stride_w_;
@@ -91,8 +97,8 @@ int ConvolutionCPUKernel::InferShape() {
   out_shape.at(1) = output_h;
   out_shape.at(2) = output_w;
   out_shape.at(3) = bias_tensor->ElementsNum();
-  outTensor->set_shape(out_shape);
-  outTensor->set_data_type(input_tensor->data_type());
+  out_tensor->set_shape(out_shape);
+  out_tensor->set_data_type(input_tensor->data_type());
   return 0;
 }
 
@@ -118,6 +124,28 @@ int ConvolutionCPUKernel::Run() {
   return 0;
 }
 
+static void PopulateParameter(ConvParameter *parameter, const lite::OpDef &opDef) {
+  auto conv_attr = opDef.attr_as_Conv2D();
+//  VT_FORMAT = 4,
+//  VT_GROUP = 6,
+//  VT_HASBIAS = 34,
+//  VT_ACTIVATIONTYPE = 36
+  parameter->input_channel_ = conv_attr->channelIn();
+  parameter->output_channel_ = conv_attr->channelOut();
+  parameter->kernel_h_ = conv_attr->kernelH();
+  parameter->kernel_w_ = conv_attr->kernelW();
+  // todo format, group
+  parameter->stride_h_ = conv_attr->strideH();
+  parameter->stride_w_ = conv_attr->strideW();
+  parameter->pad_mode_ = conv_attr->padMode();
+  // todo pad up, down , left, right
+  parameter->pad_h_ = conv_attr->padUp();
+  parameter->pad_w_ = conv_attr->padLeft();
+  parameter->dilation_h_ = conv_attr->dilateH();
+  parameter->dilation_w_ = conv_attr->dilateW();
+  parameter->act_type_ = conv_attr->activationType();
+}
+
 kernel::LiteKernelMod *CpuConvFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                 const std::vector<tensor::Tensor *> &outputs, const lite::OpDef &opDef,
                                                 const device::Context *ctx, const kernel::KernelDesc &desc) {
@@ -125,6 +153,8 @@ kernel::LiteKernelMod *CpuConvFp32KernelCreator(const std::vector<tensor::Tensor
   auto *parameter = new ConvParameter;
   parameter->name = opDef.name()->str().data();
   parameter->type = opDef.attr_type();
+  PopulateParameter(parameter, opDef);
+
   auto *kernel = new ConvolutionCPUKernel(parameter);
   auto ret = kernel->InferShape();
   if (0 != ret) {

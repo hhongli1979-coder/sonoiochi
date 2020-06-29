@@ -17,7 +17,6 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_CONVOLUTION_H_
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_CONVOLUTION_H_
 
-#include <vector>
 #include "kernel/cpu/arm/opclib/conv.h"
 
 namespace mindspore::kernel {
@@ -25,7 +24,6 @@ class ConvolutionCPUKernel : public LiteKernelMod {
  public:
   explicit ConvolutionCPUKernel(ConvParameter *parameter) : LiteKernelMod(parameter){};
   ~ConvolutionCPUKernel() override {
-    delete conv_param_;
     delete packed_weight_;
   };
   void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
@@ -36,15 +34,9 @@ class ConvolutionCPUKernel : public LiteKernelMod {
   int Run() override;
 
  private:
-  uint8_t data_shape_{0};
-  std::vector<size_t> input_shape_;
-  std::vector<size_t> weight_shape_;
-  std::vector<size_t> bias_shape_;
-  std::vector<size_t> output_shape_;
-  ConvParameter *conv_param_{};
-  // todo
-  float *weight_data;
-  Packed *packed_weight_;
+  Packed *packed_weight_{};
+  //todo delete later
+  float *weight_data{};
 };
 }  // namespace mindspore::kernel
 
