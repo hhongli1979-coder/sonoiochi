@@ -60,9 +60,9 @@ void Concat(float **inputs, float *output_ptr, int input_num, int **input_shapes
 
 void Concat(uint8_t **inputs, uint8_t *output_ptr, QuantConcatParam *quant_concat_parm);
 
-void AvgPooling(float *input_ptr, float *output_ptr, size_t data_size, PoolingParameter *pooling_param);
+void AvgPooling(const float *input_ptr, float *output_ptr, PoolingParameter *pooling_param);
 
-void MaxPooling(float *input_ptr, float *output_ptr, size_t data_size, PoolingParameter *pooling_param);
+void MaxPooling(const float *input_ptr, float *output_ptr, PoolingParameter *pooling_param);
 
 void Reshape(float *input_ptr, float *output_ptr, size_t data_size);
 

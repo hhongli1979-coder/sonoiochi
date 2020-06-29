@@ -161,11 +161,10 @@ int PoolingCPUKernel::ReSize() { return 0; }
 int PoolingCPUKernel::Run() {
   auto input_ptr = reinterpret_cast<float *>(inputs_.at(0)->Data());
   auto output_ptr = reinterpret_cast<float *>(outputs_.at(0)->Data());
-  size_t data_size = inputs_.at(0)->Size();
   if (((PoolingParameter *)opParameter)->pool_mode_ == lite::PoolMode_MAX_POOLING) {
-    MaxPooling(input_ptr, output_ptr, data_size, (PoolingParameter *)opParameter);
+    MaxPooling(input_ptr, output_ptr, (PoolingParameter *)opParameter);
   } else {
-    AvgPooling(input_ptr, output_ptr, data_size, (PoolingParameter *)opParameter);
+    AvgPooling(input_ptr, output_ptr, (PoolingParameter *)opParameter);
   }
   return 0;
 }
