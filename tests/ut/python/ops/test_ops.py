@@ -1120,10 +1120,6 @@ test_case_nn_ops = [
         'block': G.ReluGrad(),
         'desc_inputs': [[1, 3, 4, 4], [1, 3, 4, 4]],
         'skip': ['backward']}),
-    ('Softsign', {
-        'block': P.Softsign(),
-        'desc_inputs': [[1, 3, 4, 4]],
-        'skip': ['backward']}),
     ('Softplus', {
         'block': P.Softplus(),
         'desc_inputs': [[1, 3, 4, 4]],
@@ -1353,6 +1349,10 @@ test_case_nn_ops = [
     }),
     ('Softmax', {
         'block': P.Softmax(),
+        'desc_inputs': [[5, 5]],
+        'desc_bprop': [[5, 5]]}),
+    ('Softsign', {
+        'block': P.Softsign(),
         'desc_inputs': [[5, 5]],
         'desc_bprop': [[5, 5]]}),
     ('DepthwiseConv2dNative_1', {
