@@ -65,7 +65,7 @@ int ConvolutionWinogradCPUKernel::Run() {
   if (inputs_.size() == 3) {
     bias_addr = reinterpret_cast<float *>(inputs_.at(2)->Data());
   } else if (inputs_.size() == 2) {
-    size_t bias_size = conv_param_->output_channel_ * sizeof(float);
+    size_t bias_size = ((ConvParameter *)opParameter)->output_channel_ * sizeof(float);
     auto zero_bias = static_cast<float *>(malloc(bias_size));
     memset(zero_bias, 0, bias_size);
     bias_addr = zero_bias;
@@ -74,7 +74,7 @@ int ConvolutionWinogradCPUKernel::Run() {
   }
   auto output_addr = reinterpret_cast<float *>(outputs_.at(0)->Data());
 
-  ConvWinogard(input_addr, weight_addr, bias_addr, output_addr, conv_param_, output_unit);
+  ConvWinogard(input_addr, weight_addr, bias_addr, output_addr, ((ConvParameter *)opParameter), output_unit);
   return 0;
 }
 

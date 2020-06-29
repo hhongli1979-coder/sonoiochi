@@ -40,8 +40,8 @@ struct KernelDesc {
 };
 
 struct OpParameter {
-  char *name;
-  lite::OpT type;
+  char *name{};
+  lite::OpT type{};
 };
 
 class LiteKernelMod : public KernelMod {

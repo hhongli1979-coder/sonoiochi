@@ -44,7 +44,11 @@ int PoolingCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs, const st
   return 0;
 }
 
-int PoolingCPUKernel::InferShape() { return 0; }
+int PoolingCPUKernel::InferShape() {
+  auto input = inputs_.front();
+  int input_w = ((ConvParameter *)opParameter)->input_w_;
+  return 0;
+}
 
 int PoolingCPUKernel::ReSize() { return 0; }
 
@@ -52,7 +56,11 @@ int PoolingCPUKernel::Run() {
   auto input_ptr = reinterpret_cast<float *>(inputs_.at(0)->Data());
   auto output_ptr = reinterpret_cast<float *>(outputs_.at(0)->Data());
   size_t data_size = inputs_.at(0)->Size();
-  Reshape(input_ptr, output_ptr, data_size);
+  if (*((PoolingParameter*)opParameter)->pool_mode_ == lite::PoolMode_MAX_POOLING) {
+    MaxPooling(input_ptr, output_ptr, data_size);
+  } else {
+    AvgPooling(input_ptr, output_ptr, data_size);
+  }
   return 0;
 }
 
@@ -60,7 +68,7 @@ kernel::LiteKernelMod *CpuPoolingFp32KernelCreator(const std::vector<tensor::Ten
                                                    const std::vector<tensor::Tensor *> &outputs,
                                                    const lite::OpDef &opDef, const device::Context *ctx,
                                                    const kernel::KernelDesc &desc) {
-  MS_ASSERT(desc.type == lite::OpT_Reshape);
+  MS_ASSERT(desc.type == lite::OpT_Pooling);
   auto *parameter = new PoolingParameter;
   parameter->name = opDef.name()->str().data();
   parameter->type = opDef.attr_type();
