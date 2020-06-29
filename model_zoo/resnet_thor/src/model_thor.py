@@ -32,7 +32,7 @@ from mindspore.train import amp
 from mindspore.train.callback import _InternalCallbackParam, RunContext, _CallbackManager
 from mindspore.train.parallel_utils import ParallelMode
 
-from model.dataset_helper import DatasetHelper
+from src.dataset_helper import DatasetHelper
 
 
 def _convert_type(types):

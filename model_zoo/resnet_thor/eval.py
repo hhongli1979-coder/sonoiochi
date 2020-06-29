@@ -17,13 +17,15 @@ eval.
 """
 import os
 import argparse
-from dataset_imagenet import create_dataset
-from config import config
+
 from mindspore import context
-from mindspore.model_zoo.resnet import resnet50
 from mindspore.train.model import Model
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
-from crossentropy import CrossEntropy
+
+from src.dataset_imagenet import create_dataset
+from src.config import config
+from src.crossentropy import CrossEntropy
+from src.resnet50 import resnet50
 
 parser = argparse.ArgumentParser(description='Image classification')
 parser.add_argument('--run_distribute', type=bool, default=False, help='Run distribute')
