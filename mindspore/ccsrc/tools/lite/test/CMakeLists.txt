@@ -9,6 +9,7 @@ set(TEST_SRC
         ${TEST_DIR}/common/test_lite_main.cc
         ${TEST_DIR}/device/cpu/arm/graph_test.cc
         ${TEST_DIR}/kernel/cpu/arm/common/pack_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/fullconnection_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/convolution_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/uint8/convolution_uint8_tests.cc
         ${TEST_DIR}../../../../mindspore/ccsrc/tools/lite/common/utils.cc

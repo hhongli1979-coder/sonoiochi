@@ -1,0 +1,58 @@
+/**
+ * Copyright 2019 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_FULLCONNECTION_H_
+#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_FULLCONNECTION_H_
+
+#include "ir/anf.h"
+#include "kernel/cpu/arm/lite_kernel.h"
+#include "kernel/cpu/arm/optimized/optimized_op.h"
+#include "session/anf_runtime_algorithm.h"
+
+struct FcParameter : public mindspore::kernel::OpParameter {};
+
+namespace mindspore::kernel {
+
+struct FullconnectionParam : public kernel::OpParameter {
+  int row_{};
+  int col_{};
+  int deep_{};
+  bool has_bias_{};
+  bool a_transpose_{};
+  bool b_transpose_{};
+  ~FullconnectionParam();
+};
+
+void fc(float *a_ptr, float *b_ptr, float *bias_ptr, float *out, FullconnectionParam *fc_param);
+
+class FullconnectionCPUKernel : public LiteKernelMod {
+ public:
+  explicit FullconnectionCPUKernel(FullconnectionParam *parameter) : LiteKernelMod(parameter){};
+  ~FullconnectionCPUKernel() override = default;
+
+  int InferShape() override;
+  int ReSize() override;
+  int Run() override;
+
+ public:
+  void InitFcPrarm(const std::vector<const tensor::Tensor *> &inputs, const lite::OpDef &opDef);
+
+ private:
+  FullconnectionParam *fc_param;
+};
+}  // namespace mindspore::kernel
+
+#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_FULLCONNECTION_H_
