@@ -472,12 +472,12 @@ bool MSANFModelParser::MSANFParseModelConfigureInfo(const onnx::ModelProto &mode
   producer_name_ = model_proto.producer_name();
   MS_LOG(INFO) << "producer_name :" << producer_name_;
 
-  if (!model_proto.has_producer_version()) {
+  if (!model_proto.has_model_version()) {
     MS_LOG(ERROR) << "Parse model producer version from pb file failed!";
     return false;
   }
-  producer_version_ = model_proto.producer_version();
-  MS_LOG(INFO) << "producer_version : " << producer_version_;
+  model_version_ = model_proto.model_version();
+  MS_LOG(INFO) << "producer_version : " << model_version_;
 
   if (!model_proto.has_ir_version()) {
     MS_LOG(ERROR) << "Parse model version from pb file failed!";
@@ -485,14 +485,6 @@ bool MSANFModelParser::MSANFParseModelConfigureInfo(const onnx::ModelProto &mode
   }
   ir_version_ = model_proto.ir_version();
   MS_LOG(INFO) << "ir_version :" << ir_version_;
-
-  const onnx::OperatorSetIdProto &opset_proto = model_proto.opset_import(0);
-  if (!opset_proto.has_version()) {
-    MS_LOG(ERROR) << "Parse opset version from pb file failed!";
-    return false;
-  }
-  opset_version_ = opset_proto.version();
-  MS_LOG(INFO) << "opset_version : " << opset_version_;
   return true;
 }
 
