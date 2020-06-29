@@ -77,6 +77,26 @@ void InitConvParam(ConvParameter *conv_param) {
 
 void InitQuantParam(ConvParameter *conv_param) {}
 
+void ConvInferShape(ConvParameter *param, int input_h, int input_w, int *output_h, int *output_w) {
+  int kernel_w = param->kernel_w_;
+  int kernel_h = param->kernel_h_;
+  int stride_w = param->stride_w_;
+  int stride_h = param->stride_h_;
+  int dilate_w = param->dilation_w_;
+  int dilate_h = param->dilation_h_;
+  int pad_w = 0, pad_h = 0;
+
+  if (param->pad_mode_ == lite::PadMode_SAME) {
+    *output_w = ceil(input_w / stride_w);
+    *output_h = ceil(input_h / stride_h);
+    param->pad_w_ = ((*output_w - 1) * stride_w + (kernel_w - 1) * dilate_w + 1 - input_w) / 2;
+    param->pad_h_ = ((*output_h - 1) * stride_h + (kernel_h - 1) * dilate_h + 1 - input_h) / 2;
+  } else {
+    *output_w = ceil((input_w + pad_w + pad_w - (kernel_w - 1) * dilate_w) / stride_w);
+    *output_h = ceil((input_h + pad_h + pad_h - (kernel_h - 1) * dilate_h) / stride_h);
+  }
+}
+
 void CalculateOutActivationRange(uint8_t &out_min, uint8_t &out_max, ConvParameter *conv_param) {
   // todo activation fusion
   auto minimum = std::numeric_limits<uint8_t>::min();

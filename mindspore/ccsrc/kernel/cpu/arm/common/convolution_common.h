@@ -32,9 +32,9 @@ namespace mindspore::kernel {
 #define BLOCK 4
 #define TILE_NUM 8
 
+using mindspore::lite::FmkType;
 using mindspore::lite::PadMode;
 using mindspore::lite::QuantType;
-using mindspore::lite::FmkType;
 
 void InitConvParam(const CNodePtr &kernel_node, ConvParameter *conv_param);
 
@@ -67,6 +67,8 @@ inline void ConvPostFunc(float *src_data, const float *bias_data, int out_channe
 }
 
 void InitQuantParam(ConvParameter *conv_param);
+
+void ConvInferShape(ConvParameter *param, int input_h, int input_w, int *output_h, int *output_w);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_COMMON_CONVOLUTION_COMMON_H_

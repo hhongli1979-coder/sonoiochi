@@ -37,9 +37,22 @@ void FusedBatchnormCPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext 
 }
 
 int FusedBatchnormCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs,
-                                  const std::vector<tensor::Tensor *> &outputs) {}
+                                  const std::vector<tensor::Tensor *> &outputs) {
+  LiteKernelMod::Init(inputs, outputs);
+  input_shape_ = (int *)malloc(sizeof(int) * inputs[0]->shape().size());
+  memcpy(input_shape_, inputs[0]->shape().data(), inputs[0]->shape().size() * sizeof(int));
+  return 0;
+}
 
-int FusedBatchnormCPUKernel::InferShape() { return 0; }
+int FusedBatchnormCPUKernel::InferShape() {
+  if (inputs_.size() != 5) {
+    MS_LOG(ERROR) << "FusedBatchnorm should have 5 inputs.";
+    return -1;
+  }
+  outputs_[0]->set_shape(inputs_[0]->shape());
+  outputs_[0]->set_data_type(inputs_[0]->data_type());
+  return 0;
+}
 
 int FusedBatchnormCPUKernel::ReSize() { return 0; }
 
@@ -63,8 +76,17 @@ kernel::LiteKernelMod *CpuFusedBatchnormKernelCreator(const std::vector<tensor::
   MS_ASSERT(desc.type == lite::OpT_FusedBatchNorm);
   auto *parameter = new FusedBatchNormParameter;
   parameter->name = opDef.name()->str().data();
-  auto *kernel = new FusedBatchnormCPUKernel(parameter);  // todo param
-  auto ret = kernel->Init(inputs, outputs);
+  auto fused_bathnorm_attr = opDef.attr_as_FusedBatchNorm();
+  parameter->epsilon_ = fused_bathnorm_attr->epsilon();
+  auto *kernel = new FusedBatchnormCPUKernel(parameter);
+
+  auto ret = kernel->InferShape();
+  if (0 != ret) {
+    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opDef.name()->str()
+                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
+  }
+
+  ret = kernel->Init(inputs, outputs);
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
                   << ", type: " << lite::EnumNameOpT(opDef.attr_type());
