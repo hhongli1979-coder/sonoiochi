@@ -25,9 +25,9 @@ using mindspore::lite::OpT_Conv2D;
 
 namespace mindspore::kernel {
 void Convolution3x3FP16CPUKernel::ProcessFilter(const CNodePtr &kernel_node) {
-  auto input_channel = conv_param_->input_channel_;
-  auto output_channel = conv_param_->output_channel_;
-  auto kernel_plane = conv_param_->kernel_w_ * conv_param_->kernel_h_;
+  auto input_channel = ((ConvParameter *)opParameter)->input_channel_;
+  auto output_channel = ((ConvParameter *)opParameter)->output_channel_;
+  auto kernel_plane = ((ConvParameter *)opParameter)->kernel_w_ * ((ConvParameter *)opParameter)->kernel_h_;
   int iC8 = UP_DIV(input_channel, C8NUM);
   int oC8 = UP_DIV(output_channel, C8NUM);
 
@@ -38,7 +38,7 @@ void Convolution3x3FP16CPUKernel::ProcessFilter(const CNodePtr &kernel_node) {
   transformed_filter_addr_ = (float16_t *)malloc(transformed_size);
   memset(transformed_filter_addr_, 0, transformed_size);
 
-  PackWeightToC8(filter_addr_, tmp_addr, conv_param_);
+  PackWeightToC8(filter_addr_, tmp_addr, ((ConvParameter *)opParameter));
   Conv3x3FilterTransform(tmp_addr, transformed_filter_addr_, iC8, output_channel, kernel_plane);
 
   free(tmp_addr);
@@ -82,7 +82,7 @@ int Convolution3x3FP16CPUKernel::Run() {
   if (inputs_.size() == 3) {
     bias_addr = reinterpret_cast<float16_t *>(inputs_.at(2)->Data());
   } else if (inputs_.size() == 2) {
-    size_t bias_size = conv_param_->output_channel_ * sizeof(float16_t);
+    size_t bias_size = ((ConvParameter *)opParameter)->output_channel_ * sizeof(float16_t);
     auto zero_bias = static_cast<float16_t *>(malloc(bias_size));
     memset(zero_bias, 0, bias_size);
     bias_addr = zero_bias;
@@ -92,13 +92,13 @@ int Convolution3x3FP16CPUKernel::Run() {
   auto output_addr = reinterpret_cast<float16_t *>(outputs_.at(0)->Data());
 
   // todo move to offline process
-  int output_channel = conv_param_->output_channel_;
+  int output_channel = ((ConvParameter *)opParameter)->output_channel_;
   int oc8 = UP_DIV(output_channel, C8NUM);
   int new_bias_size = oc8 * C8NUM * sizeof(float16_t);
   new_bias_data_ = (float16_t *)malloc(new_bias_size);
   memset(new_bias_data_, 0, new_bias_size);
   memcpy(new_bias_data_, bias_addr, output_channel * sizeof(float16_t));
-  Conv3x3(input_addr, transformed_filter_addr_, new_bias_data_, output_addr, conv_param_);
+  Conv3x3(input_addr, transformed_filter_addr_, new_bias_data_, output_addr, ((ConvParameter *)opParameter));
   return 0;
 }
 

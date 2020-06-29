@@ -35,6 +35,8 @@ namespace mindspore::kernel {
 #define TILE_NUM 8
 
 using mindspore::lite::PadMode;
+using mindspore::lite::QuantType;
+using mindspore::lite::FmkType;
 
 struct ActivationType {
   char *type_{};
@@ -63,6 +65,8 @@ struct ConvParameter : public kernel::OpParameter {
   float fp_out_act_max_{};
   QuantArg *quant_arg_{};
   ActivationType *act_type_{};
+  FmkType *fmk_type_{};
+  QuantType *quant_type_{};
   ~ConvParameter();
 };
 

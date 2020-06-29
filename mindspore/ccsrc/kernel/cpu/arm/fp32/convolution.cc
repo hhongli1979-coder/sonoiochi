@@ -67,22 +67,22 @@ int ConvolutionCPUKernel::InferShape() {
   MS_ASSERT(input_tensor != nullptr);
   MS_ASSERT(outTensor != nullptr);
 
-  int input_w = conv_param_->input_w_;
-  int input_h = conv_param_->input_h_;
-  int kernel_w = conv_param_->kernel_w_;
-  int kernel_h = conv_param_->kernel_h_;
-  int stride_w = conv_param_->stride_w_;
-  int stride_h = conv_param_->stride_h_;
-  int dilate_w = conv_param_->dilation_w_;
-  int dilate_h = conv_param_->dilation_h_;
+  int input_w = ((ConvParameter *)opParameter)->input_w_;
+  int input_h = ((ConvParameter *)opParameter)->input_h_;
+  int kernel_w = ((ConvParameter *)opParameter)->kernel_w_;
+  int kernel_h = ((ConvParameter *)opParameter)->kernel_h_;
+  int stride_w = ((ConvParameter *)opParameter)->stride_w_;
+  int stride_h = ((ConvParameter *)opParameter)->stride_h_;
+  int dilate_w = ((ConvParameter *)opParameter)->dilation_w_;
+  int dilate_h = ((ConvParameter *)opParameter)->dilation_h_;
   int output_w = 0, output_h = 0;
   int pad_w = 0, pad_h = 0;
 
-  if (conv_param_->pad_mode_ == lite::PadMode_SAME) {
+  if (((ConvParameter *)opParameter)->pad_mode_ == lite::PadMode_SAME) {
     output_w = ceil(input_w / stride_w);
     output_h = ceil(input_h / stride_h);
-    conv_param_->pad_w_ = ((output_w - 1) * stride_w + (kernel_w - 1) * dilate_w + 1 - input_w) / 2;
-    conv_param_->pad_h_ = ((output_h - 1) * stride_h + (kernel_h - 1) * dilate_h + 1 - input_h) / 2;
+    ((ConvParameter *)opParameter)->pad_w_ = ((output_w - 1) * stride_w + (kernel_w - 1) * dilate_w + 1 - input_w) / 2;
+    ((ConvParameter *)opParameter)->pad_h_ = ((output_h - 1) * stride_h + (kernel_h - 1) * dilate_h + 1 - input_h) / 2;
   } else {
     output_w = ceil((input_w + pad_w + pad_w - (kernel_w - 1) * dilate_w) / stride_w);
     output_h = ceil((input_h + pad_h + pad_h - (kernel_h - 1) * dilate_h) / stride_h);
@@ -106,7 +106,7 @@ int ConvolutionCPUKernel::Run() {
   if (inputs_.size() == 3) {
     bias_addr = reinterpret_cast<float *>(inputs_.at(2)->Data());
   } else if (inputs_.size() == 2) {
-    size_t bias_size = conv_param_->output_channel_ * sizeof(float);
+    size_t bias_size = ((ConvParameter *)opParameter)->output_channel_ * sizeof(float);
     auto zero_bias = static_cast<float *>(malloc(bias_size));
     memset(zero_bias, 0, bias_size);
     bias_addr = zero_bias;
@@ -115,7 +115,7 @@ int ConvolutionCPUKernel::Run() {
   }
   auto output_addr = reinterpret_cast<float *>(outputs_.at(0)->Data());
 
-  Conv(input_addr, packed_weight_, bias_addr, output_addr, conv_param_);
+  Conv(input_addr, packed_weight_, bias_addr, output_addr, ((ConvParameter *)opParameter));
   return 0;
 }
 

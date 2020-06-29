@@ -23,13 +23,28 @@
 #include "ir/anf.h"
 #include "session/anf_runtime_algorithm.h"
 
+namespace mindspore::kernel {
+using mindspore::lite::PadMode;
+using mindspore::lite::PoolMode;
+using mindspore::lite::RoundMode;
+using mindspore::lite::QuantType;
+using mindspore::lite::FmkType;
+
 struct PoolingParameter : public mindspore::kernel::OpParameter {
-  bool global_;
-  int pad_w_;
-  int pad_h_;
+  bool global_{};
+  PadMode *pad_mode_{};
+  int pad_u_{};
+  int pad_d_{};
+  int pad_l_{};
+  int pad_r_{};
+  int stride_w_{};
+  int stride_h_{};
+  PoolMode *pool_mode_{};
+  RoundMode *round_mode_{};
+  FmkType *fmk_type_{};
+  QuantType *quant_type_{};
 };
 
-namespace mindspore::kernel {
 class PoolingCPUKernel : public LiteKernelMod {
  public:
   explicit PoolingCPUKernel(PoolingParameter *parameter) : LiteKernelMod(parameter){};

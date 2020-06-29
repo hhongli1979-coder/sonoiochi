@@ -61,7 +61,7 @@ int ConvolutionUint8CPUKernel::Run() {
   if (inputs_.size() == 3) {
     bias_addr = reinterpret_cast<int32_t *>(inputs_.at(2)->Data());
   } else if (inputs_.size() == 2) {
-    size_t bias_size = conv_param_->output_channel_ * sizeof(int32_t);
+    size_t bias_size = ((ConvParameter *)opParameter)->output_channel_ * sizeof(int32_t);
     auto zero_bias = static_cast<int32_t *>(malloc(bias_size));
     memset(zero_bias, 0, bias_size);
     bias_addr = zero_bias;
@@ -70,7 +70,7 @@ int ConvolutionUint8CPUKernel::Run() {
   }
 
   auto output_addr = reinterpret_cast<uint8_t *>(outputs_.at(0)->Data());
-  Conv(input_addr, packed_weight_, bias_addr, output_addr, conv_param_);
+  Conv(input_addr, packed_weight_, bias_addr, output_addr, ((ConvParameter *)opParameter));
   return 0;
 }
 
