@@ -19,8 +19,8 @@
 #ifndef MINDSPORE_ANF_TO_FB_H
 #define MINDSPORE_ANF_TO_FB_H
 
-#include <mindspore/ccsrc/ir/func_graph.h>
-#include <mindspore/ccsrc/tools/lite/schema/inner/ms_generated.h>
+#include "ir/func_graph.h"
+#include "tools/lite/schema/inner/ms_generated.h"
 namespace mindspore::lite {
 class AnfToFb {
  public:

@@ -19,9 +19,11 @@
 
 #include <string>
 #include "tools/lite/schema/inner/ms_generated.h"
-//#include "tools/lite/converter/graphdef_transform.h"
+//#include "tools/converter/graphdef_transform.h"
 #include "tools/lite/converter/model_parser.h"
 #include "tools/lite/converter/converter_flags.h"
+
+#include "tools/lite/converter/anf_transform.h"
 
 namespace mindspore {
 namespace lite {
@@ -33,7 +35,7 @@ class Converter {
 
  protected:
   ModelParser *modelParser;
-  //GraphDefTransform *transform;
+  //  GraphDefTransform *transform;
 };
 
 int RunConverter(int argc, const char **argv);

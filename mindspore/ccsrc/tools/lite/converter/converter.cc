@@ -29,6 +29,9 @@
 //#include "parser/tflite/tflite_converter.h"
 using namespace std;
 
+#include "tools/lite/converter/anf_transform.h"
+#include "tools/lite/converter/parser/anf/anf_to_fb.h"
+
 namespace mindspore {
 namespace lite {
 Converter::Converter() = default;
@@ -50,7 +53,7 @@ GraphDefT *Converter::Convert(const converter::Flags *flag) {
 //  transform->CreateQuantizer(flag);
 //  auto status = transform->Transform(*flag);
 //  if (status != 0) {
-//    MS_LOG(ERROR) << "Transform model failed " << status;
+//    MS_LOG(ERROR) << "Transform model failed %d", status;
 //    return nullptr;
 //  }
  return graph;
@@ -96,7 +99,22 @@ int RunConverter(int argc, const char **argv) {
         return 1;
       }
       auto anf_graph = lite::AnfConverter::RunAnfConverter(graphBuf, size);
-      status = lite::RunAnfToFb(*anf_graph, fb_graph);
+      //status = lite::RunAnfToFb(*anf_graph, fb_graph);
+
+      ///////////////// here
+      // fb -> anf: int RunBuildAnfGraph(const char *buf, size_t size, FuncGraphPtr old_graph)
+      //MinnieBuildGraph minnieBuildGraph;
+      //minnieBuildGraph.Build(graph);
+      //auto old_graph = minnieBuildGraph.CreateFromBuf(buf, size);
+
+      // anf_transform: Transform(const FuncGraphPtr kg, FuncGraphPtr new_graph)
+      AnfTransform anfTransformer;
+      FuncGraphPtr new_graph = anfTransformer.Transform(anf_graph);
+
+      //anf -> fb: int RunAnfToFb(FuncGraph &funcGraph, GraphDefT *graph)
+      AnfToFb anfToFb;
+      GraphDefT *out_graph = nullptr;
+      int ret = anfToFb.Convert(*new_graph, out_graph);
     }
     default: {
       MS_LOG(ERROR) << "Unsupported fmkType: " << flags->fmk;
