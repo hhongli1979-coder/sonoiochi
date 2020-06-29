@@ -43,6 +43,7 @@ class FullconnectionCPUKernel : public LiteKernelMod {
   explicit FullconnectionCPUKernel(FullconnectionParam *parameter) : LiteKernelMod(parameter){};
   ~FullconnectionCPUKernel() override = default;
 
+  int Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) override;
   int InferShape() override;
   int ReSize() override;
   int Run() override;

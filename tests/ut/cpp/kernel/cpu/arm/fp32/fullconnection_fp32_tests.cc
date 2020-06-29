@@ -27,14 +27,6 @@ class TestFcFp32 : public UT::Common {
   TestFcFp32(){};
 };
 
-void InitFcParam(mindspore::kernel::FullconnectionParam *fc_param) {
-  fc_param->a_transpose_ = false;
-  fc_param->b_transpose_ = false;
-  fc_param->row_ = 2;
-  fc_param->col_ = 2;
-  fc_param->deep_ = 3;
-}
-
 void CompareFcOutput(float *output_data, int size) {
   printf("TestFcFp32::FcFp32 outout:\n");
   for (int i = 0; i < size; i++) {
@@ -62,11 +54,16 @@ void CompareFcOutput(float *output_data, int size) {
 TEST_F(TestFcFp32, FcFp32) {
   // prepare stage
   auto fc_param = new mindspore::kernel::FullconnectionParam();
-  InitFcParam(fc_param);
+
+  fc_param->a_transpose_ = false;
+  fc_param->b_transpose_ = true;
+  fc_param->row_ = 2;
+  fc_param->col_ = 2;
+  fc_param->deep_ = 3;
 
   std::vector<float> a = {1, 2, 3, 4, 5, 6};
   auto a_ptr = a.data();
-  std::vector<float> b = {9, 8, 7, 6, 5, 4};
+  std::vector<float> b = {9, 7, 5, 8, 6, 4};
   auto b_ptr = b.data();
   std::vector<float> bias = {10000, 20000};
   auto bias_ptr = bias.data();

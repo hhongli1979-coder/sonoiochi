@@ -69,6 +69,11 @@ void FullconnectionCPUKernel::InitFcPrarm(const std::vector<const tensor::Tensor
   return;
 }
 
+int FullconnectionCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs,
+                                  const std::vector<tensor::Tensor *> &outputs) {
+  return 1;
+}
+
 kernel::LiteKernelMod *CpuFullConnectionFp32KernelCreator(const std::vector<const tensor::Tensor *> &inputs,
                                                           const std::vector<const tensor::Tensor *> &outputs,
                                                           const lite::OpDef &opDef, const device::Context *ctx,
@@ -78,13 +83,13 @@ kernel::LiteKernelMod *CpuFullConnectionFp32KernelCreator(const std::vector<cons
   auto *kernel = new FullconnectionCPUKernel(fc_param);
 
   kernel->InitFcPrarm(inputs, opDef);
-  auto ret = kernel->Init(inputs, outputs);
-  if (0 != ret) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
-                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
-  }
+  //auto ret = kernel->Init(inputs, outputs);
+//  if (0 != ret) {
+//    MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
+//                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
+//  }
   return kernel;
 }
 
-REG_OP(kCPU, OpT_FullConnection, CpuFullConnectionFp32KernelCreator)
+//REG_OP(kCPU, OpT_FullConnection, CpuFullConnectionFp32KernelCreator)
 }  // namespace mindspore::kernel
