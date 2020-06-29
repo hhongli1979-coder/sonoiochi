@@ -94,7 +94,7 @@ int ConvolutionCPUKernel::Run() {
     memset(zero_bias, 0, bias_size);
     bias_addr = zero_bias;
   } else {
-    MS_EXCEPTION(ValueError) << "inputs size should be 2 or 3.";
+    MS_LOG(ERROR) << "inputs size should be 2 or 3.";
   }
   auto output_addr = reinterpret_cast<float *>(outputs_.at(0)->Data());
 
