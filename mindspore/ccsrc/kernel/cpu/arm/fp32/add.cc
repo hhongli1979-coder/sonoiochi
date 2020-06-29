@@ -105,16 +105,18 @@ kernel::LiteKernelMod *CpuAddKernelCreator(const std::vector<tensor::Tensor *> &
   parameter->name = opDef.name()->str().data();
   parameter->type = opDef.attr_type();
   auto *kernel = new AddCPUKernel(parameter);
-  auto ret = kernel->Init(inputs, outputs);
-  if (0 != ret) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
-                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
-  }
-  ret = kernel->InferShape();
+  auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opDef.name()->str()
                   << ", type: " << lite::EnumNameOpT(opDef.attr_type());
   }
+
+  ret = kernel->Init(inputs, outputs);
+  if (0 != ret) {
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
+                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
+  }
+
   return kernel;
 }
 

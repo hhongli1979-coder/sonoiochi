@@ -118,7 +118,6 @@ int PoolingCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs, const st
 }
 
 int PoolingCPUKernel::InferShape() {
-  // assume init parameter before call this function
   auto *in_tensor = inputs_.front();
   int input_w = ((PoolingParameter *)opParameter)->input_w_;
   int input_h = ((PoolingParameter *)opParameter)->input_h_;
@@ -179,7 +178,13 @@ kernel::LiteKernelMod *CpuPoolingFp32KernelCreator(const std::vector<tensor::Ten
   parameter->name = opDef.name()->str().data();
   parameter->type = opDef.attr_type();
   auto *kernel = new PoolingCPUKernel(parameter);
-  auto ret = kernel->Init(inputs, outputs);
+  auto ret = kernel->InferShape();
+  if (0 != ret) {
+    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opDef.name()->str()
+                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
+  }
+
+  ret = kernel->Init(inputs, outputs);
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
                   << ", type: " << lite::EnumNameOpT(opDef.attr_type());

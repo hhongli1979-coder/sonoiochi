@@ -52,7 +52,6 @@ int ConvolutionCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs,
 }
 
 int ConvolutionCPUKernel::InferShape() {
-  // init conv param first before invoke this function
   if (2 != this->inputs_.size() && 3 != this->inputs_.size()) {
     MS_LOG(ERROR) << "Add should has two or three inputs";
     return -1;
@@ -127,7 +126,13 @@ kernel::LiteKernelMod *CpuConvFp32KernelCreator(const std::vector<tensor::Tensor
   parameter->name = opDef.name()->str().data();
   parameter->type = opDef.attr_type();
   auto *kernel = new ConvolutionCPUKernel(parameter);
-  auto ret = kernel->Init(inputs, outputs);
+  auto ret = kernel->InferShape();
+  if (0 != ret) {
+    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opDef.name()->str()
+                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
+  }
+
+  ret = kernel->Init(inputs, outputs);
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
                   << ", type: " << lite::EnumNameOpT(opDef.attr_type());
