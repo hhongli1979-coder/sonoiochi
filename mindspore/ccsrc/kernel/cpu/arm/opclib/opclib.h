@@ -56,6 +56,9 @@ void Conv(uint8_t *input_data, Packed *packed_weight, const int32_t *bias_data, 
 void Conv3x3(uint8_t *input_data, int16_t *transed_weight, const int32_t *bias_data, uint8_t *output_data,
              ConvParameter *conv_param);
 
+void DwConv(const float *input_data, const float *weight_data, const float *bias_data, float *output_data,
+            ConvParameter *conv_param);
+
 void Concat(float **inputs, float *output_ptr, int input_num, int **input_shapes, int axis, const int *out_shape);
 
 void Concat(uint8_t **inputs, uint8_t *output_ptr, QuantConcatParam *quant_concat_parm);
@@ -69,6 +72,9 @@ void Reshape(float *input_ptr, float *output_ptr, size_t data_size);
 void Reshape(uint8_t *input_ptr, uint8_t *output_ptr, size_t data_size);
 
 void Softmax(float *input_ptr, float *output_ptr, SoftmaxParameter *parameter);
+
+void FusedBatchNorm(const float *input_ptr, const float *scale_ptr, const float *offest_ptr, const float *mean_ptr,
+                    const float *variance_ptr, int *input_shapes, float epsilon, float *output_ptr);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_OPCLIB_H
