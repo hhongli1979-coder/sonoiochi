@@ -32,7 +32,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     "converter.cc"
     "converter_flags.cc"
 #    "graphdef_transform.cc"
-        "anf_transform.cc"
+    "anf_transform.cc"
     "optimizer.cc"
 )
 add_library(_converter_obj OBJECT ${CONVERTER_SRC})
@@ -55,7 +55,7 @@ add_subdirectory(common)
 add_executable(converter_lite main.cc ${CONVERTER_UTILS_SRC})
 #target_link_libraries(converter_lite _converter_obj _converter_common_obj caffe_parser_mid)
 #add_executable(converter _converter_obj _converter_common_obj caffe_parser_mid)
-add_dependencies(converter_lite  convert_onnx_proto _converter_obj _converter_common_obj caffe_parser_mid anf_parser_mid converter_common_mid)
+add_dependencies(converter_lite  convert_onnx_proto _converter_obj _converter_common_obj caffe_parser_mid anf_parser_mid converter_common_mid minnie_fbs)
 #add_dependencies(converter_lite minnie_fbs convert_onnx_proto _converter_obj _converter_common_obj caffe_parser_mid)
 # # add link library
 

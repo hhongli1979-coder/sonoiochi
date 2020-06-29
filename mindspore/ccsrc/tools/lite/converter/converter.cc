@@ -53,7 +53,7 @@ GraphDefT *Converter::Convert(const converter::Flags *flag) {
 //  transform->CreateQuantizer(flag);
 //  auto status = transform->Transform(*flag);
 //  if (status != 0) {
-//    MS_LOG(ERROR) << "Transform model failed %d", status;
+//    MS_LOG(ERROR) << "Transform model failed " << status;
 //    return nullptr;
 //  }
  return graph;
