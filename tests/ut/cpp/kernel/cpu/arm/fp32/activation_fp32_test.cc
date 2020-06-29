@@ -19,7 +19,6 @@
 #include "common/common_test.h"
 #include "kernel/cpu/arm/fp32/activation.h"
 
-
 namespace mindspore {
 class TestActivationFp32 : public UT::Common {
  public:
@@ -58,4 +57,17 @@ TEST_F(TestActivationFp32, LReluFp32) {
   MS_LOG(INFO) << "TestActivationFp32 passed";
 }
 
+TEST_F(TestActivationFp32, SigmoidFp32) {
+  float input[8] = {0, 1, 2, 3, 4, 5, 6, 7};
+  float output[8] = {0};
+  mindspore::kernel::Sigmoid(input, 8, output);
+
+  // expect output {0.5, 0.731059, 0.880797, 0.952574, 0.982014, 0.993307, 0.997527, 0.999089};
+  printf("==================output data=================\n");
+  for (int i = 0; i < 8; ++i) {
+    std::cout << output[i] << " ";
+  }
+  std::cout << std::endl;
+  MS_LOG(INFO) << "TestSigmoidFp32 passed";
 }
+}  // namespace mindspore

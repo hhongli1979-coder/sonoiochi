@@ -47,6 +47,12 @@ inline void LRelu(const float *src, int length, float *dst, float alpha) {
   }
 }
 
+inline void Sigmoid(const float *src, int length, float *dst) {
+  for (int i = 0; i < length; ++i) {
+    dst[i] = 1.0f / (1.0f + exp(-src[i]));
+  }
+}
+
 struct ActivationParameter : public kernel::OpParameter {
   ActivationType activation_type_{};
   float alpha_{0.01};
