@@ -16,17 +16,17 @@
 
 #ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_BIAS_H_
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_BIAS_H_
-
-#include "kernel/cpu/arm/common/op_attribute.h"
-
-struct FcParameter : public mindspore::kernel::OpParameter {};
+#include "kernel/cpu/arm/lite_kernel.h"
+#include "ir/anf.h"
+#include "session/anf_runtime_algorithm.h"
+#include "mindspore/ccsrc/kernel/cpu/arm/opclib/op_attribute.h"
 
 namespace mindspore::kernel {
 void biasadd(float *in, float *bias, float *out, int data_size, int bias_size);
 
 class BiasCPUKernel : public LiteKernelMod {
  public:
-  explicit BiasCPUKernel(BiasParameter *parameter) : LiteKernelMod(parameter){};
+  explicit BiasCPUKernel(BiasParameter *parameter) : LiteKernelMod(){};
   ~BiasCPUKernel() override = default;
 
   int Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) override;

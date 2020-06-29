@@ -102,13 +102,13 @@ static void InitConvDwParameter(ConvParameter *parameter, const lite::OpDef &opD
   // todo format, group
   parameter->stride_h_ = conv_attr->strideH();
   parameter->stride_w_ = conv_attr->strideW();
-  parameter->pad_mode_ = conv_attr->padMode();
+//  parameter->pad_mode_ = conv_attr->padMode();
   // todo pad up, down , left, right
   parameter->pad_h_ = conv_attr->padUp();
   parameter->pad_w_ = conv_attr->padLeft();
   parameter->dilation_h_ = conv_attr->dilateH();
   parameter->dilation_w_ = conv_attr->dilateW();
-  parameter->act_type_ = conv_attr->activationType();
+//  parameter->act_type_ = conv_attr->activationType();
 }
 
 kernel::LiteKernelMod *CpuConvDwFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -117,7 +117,7 @@ kernel::LiteKernelMod *CpuConvDwFp32KernelCreator(const std::vector<tensor::Tens
                                                   const kernel::KernelDesc &desc) {
   MS_ASSERT(desc.type == lite::OpT_DepthwiseConv2D);
   auto *parameter = new ConvParameter;
-  parameter->name = opDef.name()->str().data();
+//  parameter->name = opDef.name()->str().data();
   InitConvDwParameter(parameter, opDef);
   auto *kernel = new ConvolutionDepthwiseCPUKernel(parameter);
   auto ret = kernel->InferShape();

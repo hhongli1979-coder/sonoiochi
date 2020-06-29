@@ -56,7 +56,7 @@ kernel::LiteKernelMod *CpuBiasFp32KernelCreator(const std::vector<tensor::Tensor
                                                 const device::Context *ctx, const kernel::KernelDesc &desc) {
   MS_ASSERT(desc.type == lite::OpT_BiasAdd);
   auto *bias_param = new BiasParameter;
-  bias_param->name = opDef.name()->str().data();
+//  bias_param->name = opDef.name()->str().data();
   auto *kernel = new BiasCPUKernel(bias_param);
 
   auto ret = kernel->InferShape();

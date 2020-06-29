@@ -18,13 +18,16 @@
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_CONVOLUTION_3X3_H_
 
 #include <vector>
+#include "kernel/cpu/arm/lite_kernel.h"
+#include "ir/anf.h"
+#include "session/anf_runtime_algorithm.h"
 #include "kernel/cpu/arm/opclib/opclib.h"
 #include "kernel/cpu/arm/opclib/winograd_transform.h"
 
 namespace mindspore::kernel {
 class Convolution3x3CPUKernel : public LiteKernelMod {
  public:
-  explicit Convolution3x3CPUKernel(ConvParameter *parameter) : LiteKernelMod(parameter){};
+  explicit Convolution3x3CPUKernel(ConvParameter *parameter) : LiteKernelMod(){};
   ~Convolution3x3CPUKernel() override {
     delete conv_param_;
     free(transformed_filter_addr_);

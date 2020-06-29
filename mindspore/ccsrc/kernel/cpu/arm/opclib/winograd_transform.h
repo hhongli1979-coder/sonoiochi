@@ -20,13 +20,14 @@
 #ifdef ENABLE_ARM
 #include <arm_neon.h>
 #endif
-#include "kernel/cpu/arm/common/pack.h"
+#include <string.h>
+#include "pack.h"
 #include "kernel/cpu/arm/opclib/winograd_utils.h"
-#include "kernel/cpu/arm/quantization/fixed_point.h"
+#include "mindspore/ccsrc/kernel/cpu/arm/opclib/quantization/fixed_point.h"
 
 #define OUPUT_UNIT 2
+#define TILE_NUM 8
 
-namespace mindspore::kernel {
 // for fp32 winograd filter/input/output transform
 void WinogradFilterTransPrepare(Packed *trans_matrix, int unit, int in_channel_block_num, int out_channel_block_num);
 
@@ -103,6 +104,5 @@ void Conv3x3OutputUnit(const int32_t *gemm_out, const int32_t *bias_data, uint8_
 
 void Conv3x3OutputTransform(const int32_t *gemm_out, uint8_t *out_data, const int32_t *bias_data, int start_index,
                             int real_cal_num, int out_w_block, ConvParameter *conv_param);
-}  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_WINOGRAD_TRANSFORM_H

@@ -17,12 +17,15 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_SOFTMAX_H
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_SOFTMAX_H
 
+#include "kernel/cpu/arm/lite_kernel.h"
+#include "ir/anf.h"
+#include "session/anf_runtime_algorithm.h"
 #include "kernel/cpu/arm/opclib/opclib.h"
 
 namespace mindspore::kernel{
 class SoftmaxCPUKernel : public LiteKernelMod {
  public:
-  explicit SoftmaxCPUKernel(SoftmaxParameter *parameter) : LiteKernelMod(parameter){};
+  explicit SoftmaxCPUKernel(SoftmaxParameter *parameter) : LiteKernelMod(){};
   ~SoftmaxCPUKernel() override = default;
 
   int Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) override;

@@ -20,10 +20,10 @@
 #ifdef MS_USE_NEON
 #include <arm_neon.h>
 #endif
-#include "kernel/cpu/arm/common/pack.h"
-#include "kernel/cpu/arm/common/op_attribute.h"
+#include "pack.h"
+#include "op_attribute.h"
+#include "kernel/cpu/arm/opclib/winograd_transform.h"
 
-namespace mindspore::kernel {
 #define tile_num 8
 
 // fp32 convolution common (im2col+gemm)
@@ -75,6 +75,5 @@ void Softmax(float *input_ptr, float *output_ptr, SoftmaxParameter *parameter);
 
 void FusedBatchNorm(const float *input_ptr, const float *scale_ptr, const float *offest_ptr, const float *mean_ptr,
                     const float *variance_ptr, int *input_shapes, float epsilon, float *output_ptr);
-}  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_OPCLIB_H

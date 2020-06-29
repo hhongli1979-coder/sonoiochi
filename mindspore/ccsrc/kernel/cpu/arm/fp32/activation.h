@@ -53,7 +53,8 @@ inline void Sigmoid(const float *src, int length, float *dst) {
   }
 }
 
-struct ActivationParameter : public kernel::OpParameter {
+// todo
+struct ActivationParameter {
   ActivationType activation_type_{};
   float alpha_{0.01};
 };
@@ -61,7 +62,7 @@ struct ActivationParameter : public kernel::OpParameter {
 class ActivationCPUKernel : public LiteKernelMod {
  public:
   explicit ActivationCPUKernel(ActivationParameter *param)
-      : LiteKernelMod(param), type_(param->activation_type_), alpha_(param->alpha_){};
+      : LiteKernelMod(), type_(param->activation_type_), alpha_(param->alpha_){};
   ~ActivationCPUKernel() override{};
   void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
 

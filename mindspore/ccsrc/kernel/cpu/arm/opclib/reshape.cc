@@ -16,8 +16,6 @@
 
 #include "kernel/cpu/arm/opclib/opclib.h"
 
-namespace mindspore::kernel {
 void Reshape(float *input_ptr, float *output_ptr, size_t data_size) { memcpy(output_ptr, input_ptr, data_size); }
 
 void Reshape(uint8_t *input_ptr, uint8_t *output_ptr, size_t data_size) {}
-}  // namespace mindspore::kernel

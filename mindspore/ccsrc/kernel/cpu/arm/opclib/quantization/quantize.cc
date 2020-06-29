@@ -14,9 +14,8 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/arm/quantization/quantize.h"
+#include "quantize.h"
 
-namespace mindspore::kernel {
 QuantArg::~QuantArg() {
   delete input_zero_point_;
   delete input_scale_;
@@ -36,4 +35,3 @@ QuantConcatParam::~QuantConcatParam() {
   delete inputs_scale_;
   delete inputs_zp_;
 }
-}  // namespace mindspore::kernel

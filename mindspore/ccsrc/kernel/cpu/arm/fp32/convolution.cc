@@ -17,6 +17,7 @@
 #include "kernel/cpu/arm/fp32/convolution.h"
 #include "tools/lite/schema/ms_generated.h"
 #include "device/cpu/arm/op_registry.h"
+#include "kernel/cpu/arm/common/convolution_common.h"
 
 using mindspore::device::OpRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
@@ -59,6 +60,7 @@ int ConvolutionCPUKernel::InferShape() {
   int input_h = in_shape.at(1);
   int input_w = in_shape.at(2);
   int output_w = 0, output_h = 0;
+
   ConvInferShape((ConvParameter *)opParameter, input_h, input_w, &output_h, &output_w);
 
   std::vector<int> out_shape {input_tensor->shape()};
@@ -105,13 +107,13 @@ static void PopulateParameter(ConvParameter *parameter, const lite::OpDef &opDef
   // todo format, group
   parameter->stride_h_ = conv_attr->strideH();
   parameter->stride_w_ = conv_attr->strideW();
-  parameter->pad_mode_ = conv_attr->padMode();
+//  parameter->pad_mode_ = conv_attr->padMode();
   // todo pad up, down , left, right
   parameter->pad_h_ = conv_attr->padUp();
   parameter->pad_w_ = conv_attr->padLeft();
   parameter->dilation_h_ = conv_attr->dilateH();
   parameter->dilation_w_ = conv_attr->dilateW();
-  parameter->act_type_ = conv_attr->activationType();
+//  parameter->act_type_ = conv_attr->activationType();
 }
 
 kernel::LiteKernelMod *CpuConvFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -119,8 +121,8 @@ kernel::LiteKernelMod *CpuConvFp32KernelCreator(const std::vector<tensor::Tensor
                                                 const device::Context *ctx, const kernel::KernelDesc &desc) {
   MS_ASSERT(desc.type == lite::OpT_Conv2D);
   auto *parameter = new ConvParameter;
-  parameter->name = opDef.name()->str().data();
-  parameter->type = opDef.attr_type();
+//  parameter->name = opDef.name()->str().data();
+//  parameter->type = opDef.attr_type();
   PopulateParameter(parameter, opDef);
 
   auto *kernel = new ConvolutionCPUKernel(parameter);

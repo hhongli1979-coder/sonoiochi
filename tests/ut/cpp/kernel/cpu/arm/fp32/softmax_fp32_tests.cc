@@ -29,17 +29,20 @@ class TestSoftmaxFp32 : public UT::Common {
   TestSoftmaxFp32(){};
 };
 
-void InitSoftmaxParamFP32(mindspore::kernel::SoftmaxParameter *softmax_param) {
+void InitSoftmaxParamFP32(SoftmaxParameter *softmax_param) {
   softmax_param->axis_ = 1;
   softmax_param->n_dim_ = 4;
   softmax_param->element_size_ = 2352;
-  std::vector<int> input_shape{1, 28, 28, 3};
-  softmax_param->input_shape_ = input_shape.data();
+  softmax_param->input_shape_[0] = 1;
+  softmax_param->input_shape_[1] = 28;
+  softmax_param->input_shape_[2] = 28;
+  softmax_param->input_shape_[3] = 3;
+
 }
 
 TEST_F(TestSoftmaxFp32, SoftmaxFp32) {
   // prepare stage
-  auto softmax_param = new mindspore::kernel::SoftmaxParameter();
+  auto softmax_param = new SoftmaxParameter();
   InitSoftmaxParamFP32(softmax_param);
 
   // runtime part
@@ -54,13 +57,13 @@ TEST_F(TestSoftmaxFp32, SoftmaxFp32) {
   auto output_data = new float[output_data_size];
   // warm up loop
   for (int i = 0; i < 3; i++) {
-    kernel::Softmax(input_data, output_data, softmax_param);
+    Softmax(input_data, output_data, softmax_param);
   }
 
   int loop_count = 100;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
-    kernel::Softmax(input_data, output_data, softmax_param);
+    Softmax(input_data, output_data, softmax_param);
   }
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;

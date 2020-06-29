@@ -24,7 +24,7 @@
 namespace mindspore::kernel {
 class FusedBatchnormCPUKernel : public LiteKernelMod {
  public:
-  explicit FusedBatchnormCPUKernel(FusedBatchNormParameter *parameter) : LiteKernelMod(parameter) {
+  explicit FusedBatchnormCPUKernel(FusedBatchNormParameter *parameter) : LiteKernelMod() {
     fused_batchnorm_param_ = (FusedBatchNormParameter *)parameter;
   };
   ~FusedBatchnormCPUKernel() override { delete fused_batchnorm_param_; };

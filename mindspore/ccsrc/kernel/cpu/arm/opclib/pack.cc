@@ -14,9 +14,10 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/arm/common/pack.h"
+#include <string.h>
+#include <stdlib.h>
+#include "pack.h"
 
-namespace mindspore::kernel {
 Packed::~Packed() {
   if (data_ != nullptr) {
     free(data_);
@@ -499,7 +500,7 @@ void PackWeightToC8(const uint8_t *origin_weight_data, int16_t *packed_weight_da
   int input_channel = conv_param->input_channel_;
   int ic8 = UP_DIV(input_channel, C8NUM);
   int output_channel = conv_param->output_channel_;
-  int filter_zp = conv_param->quant_arg_->weight_zero_point_[0];
+  int filter_zp = conv_param->quant_arg_.weight_zero_point_[0];
   int kernel_plane = conv_param->kernel_h_ * conv_param->kernel_w_;
 
   for (int k = 0; k < kernel_plane; k++) {
@@ -542,4 +543,3 @@ void PackWeightToC4(const float *origin_weight_data, float *packed_weight_data, 
     }
   }
 }
-}  // namespace mindspore::kernel

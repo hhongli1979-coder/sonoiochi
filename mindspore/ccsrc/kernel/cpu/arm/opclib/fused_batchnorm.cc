@@ -16,7 +16,6 @@
 
 #include "kernel/cpu/arm/opclib/opclib.h"
 
-namespace mindspore::kernel {
 void FusedBatchNorm(const float *input_ptr, const float *scale_ptr, const float *offest_ptr, const float *mean_ptr,
                     const float *variance_ptr, int *input_shapes, float epsilon, float *output_ptr) {
   int channel = input_shapes[3];
@@ -32,4 +31,3 @@ void FusedBatchNorm(const float *input_ptr, const float *scale_ptr, const float 
     }
   }
 }
-}  // namespace mindspore::kernel

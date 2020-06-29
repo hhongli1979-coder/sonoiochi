@@ -17,12 +17,11 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_ARTITHMETIC_PARAMETER_H_
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_ARTITHMETIC_PARAMETER_H_
 
-#include "kernel/cpu/arm/lite_kernel.h"
-
+#include "op_attribute.h"
 
 // For Add, Sub, Mul ops.
 struct ArithmeticParameter {
-    mindspore::kernel::OpParameter op_parameter;
+    OpParameter op_parameter;
     bool broadcasting_;
     size_t ndim_;
     int in_shape0_[5];

@@ -16,7 +16,6 @@
 
 #include "kernel/cpu/arm/opclib/winograd_transform.h"
 
-namespace mindspore::kernel {
 // fp32 conv winograd
 void WinogradFilterTransPrepare(Packed *trans_matrix, int unit, int in_channel_block_num, int out_channel_block_num) {
   auto trans_matrix_data_size =
@@ -2490,8 +2489,8 @@ void Conv3x3InputTransform(const uint8_t *input_data, int16_t *trans_input, int1
   int input_height = conv_param->input_h_;
   int pad_w = conv_param->pad_w_;
   int pad_h = conv_param->pad_h_;
-  QuantArg *quant_arg = conv_param->quant_arg_;
-  int input_zp = quant_arg->input_zero_point_[0];
+  QuantArg quant_arg = conv_param->quant_arg_;
+  int input_zp = quant_arg.input_zero_point_[0];
   int ic8 = UP_DIV(input_channel, C8NUM);
 
   for (int cal_id = 0; cal_id < real_cal_num; cal_id++) {
@@ -2800,12 +2799,12 @@ void Conv3x3FilterTransform(const int16_t *weight_data, int16_t *trans_weight, i
 
 void Conv3x3OutputUnit(const int32_t *gemm_out, const int32_t *bias_data, uint8_t *output_data, bool h_not_bound,
                        bool w_not_bound, int output_w, int real_num, ConvParameter *conv_param) {
-  int left_shift = conv_param->quant_arg_->left_shift_;
-  int right_shift = conv_param->quant_arg_->right_shift_;
-  int quant_multiplier = conv_param->quant_arg_->quant_multiplier_;
-  int output_zp = conv_param->quant_arg_->output_zero_point_[0];
-  int out_min = conv_param->quant_arg_->out_act_min_;
-  int out_max = conv_param->quant_arg_->out_act_max_;
+  int left_shift = conv_param->quant_arg_.left_shift_;
+  int right_shift = conv_param->quant_arg_.right_shift_;
+  int quant_multiplier = conv_param->quant_arg_.quant_multiplier_;
+  int output_zp = conv_param->quant_arg_.output_zero_point_[0];
+  int out_min = conv_param->quant_arg_.out_act_min_;
+  int out_max = conv_param->quant_arg_.out_act_max_;
   int new_output_channel = UP_DIV(conv_param->output_channel_, C4NUM) * C4NUM;
 
 #ifdef ENABLE_ARM
@@ -3048,4 +3047,3 @@ void Conv3x3OutputTransform(const int32_t *gemm_out, uint8_t *out_data, const in
     }
   }
 }
-}  // namespace mindspore::kernel

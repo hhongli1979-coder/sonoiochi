@@ -75,7 +75,7 @@ kernel::LiteKernelMod *CpuFusedBatchnormKernelCreator(const std::vector<tensor::
                                                       const kernel::KernelDesc &desc) {
   MS_ASSERT(desc.type == lite::OpT_FusedBatchNorm);
   auto *parameter = new FusedBatchNormParameter;
-  parameter->name = opDef.name()->str().data();
+//  parameter->name = opDef.name()->str().data();
   auto fused_bathnorm_attr = opDef.attr_as_FusedBatchNorm();
   parameter->epsilon_ = fused_bathnorm_attr->epsilon();
   auto *kernel = new FusedBatchnormCPUKernel(parameter);

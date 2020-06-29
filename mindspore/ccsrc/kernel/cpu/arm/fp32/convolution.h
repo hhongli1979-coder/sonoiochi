@@ -17,12 +17,15 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_CONVOLUTION_H_
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_CONVOLUTION_H_
 
+#include "kernel/cpu/arm/lite_kernel.h"
+#include "ir/anf.h"
+#include "session/anf_runtime_algorithm.h"
 #include "kernel/cpu/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {
 class ConvolutionCPUKernel : public LiteKernelMod {
  public:
-  explicit ConvolutionCPUKernel(ConvParameter *parameter) : LiteKernelMod(parameter){};
+  explicit ConvolutionCPUKernel(ConvParameter *parameter) : LiteKernelMod(){};
   ~ConvolutionCPUKernel() override {
     delete packed_weight_;
   };
