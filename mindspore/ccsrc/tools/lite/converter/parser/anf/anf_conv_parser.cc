@@ -25,8 +25,16 @@
 namespace mindspore::lite {
 int mindspore::lite::AnfConvParser::Parse(mindspore::CNodePtr cnodePtr, OpDefT *node, std::vector<TensorDefT *> *outputs) {
   auto p = GetCNodePrimitive(cnodePtr);
-  auto attr = std::make_unique<Conv2DT>();
-  attr->group = GetValue<int>(p->GetAttr("group"));
+  int group = GetValue<int>(p->GetAttr("group"));
+ 
+  std::unique_ptr<flatbuffers::NativeTable> attr;
+  if (group > 1) {
+    attr = std::make_unique<DepthwiseConv2DT>();
+  } else {
+    attr = std::make_unique<Conv2DT>();
+  }
+
+  attr->group = group;
   auto format = GetValue<std::string>(p->GetAttr("data_format"));
   if (format == "NCHW") {
     attr->format = Format_NCHW;
@@ -64,6 +72,9 @@ int mindspore::lite::AnfConvParser::Parse(mindspore::CNodePtr cnodePtr, OpDefT *
     attr->padMode = PadMode_NOTSET;
   }
   node->attr.type = OpT_Conv2D;
+  if (group > 1) {
+    node->attr.type = OpT_DepthwiseConv2D;
+  }
   node->attr.value = attr.release();
   return 0;
 }

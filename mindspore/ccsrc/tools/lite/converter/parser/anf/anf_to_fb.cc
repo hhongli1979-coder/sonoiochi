@@ -29,13 +29,8 @@ int AnfToFb::Convert(mindspore::FuncGraph &funcGraph, GraphDefT *graph) {
   for (const auto &cnode : cnodes) {
     auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
     std::string opType = primitive->name();
-    if (opType == "return") {
-      break;
-    }
-
     auto nodeParser = AnfNodeParserRegistry::GetInstance()->GetNodeParser(opType);
     if (nodeParser == nullptr) {
-      MS_LOG(ERROR) << "Find op parser failed, opType: " << opType;
       return 1;
     }
     auto node = std::make_unique<OpDefT>();
