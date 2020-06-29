@@ -114,6 +114,10 @@ struct SoftmaxParameter : public mindspore::kernel::OpParameter {
     }
   }
 };
+
+struct FusedBatchNormParameter : public mindspore::kernel::OpParameter {
+  float epsilon_;
+};
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_COMMON_OP_ATTRIBUTE_H
