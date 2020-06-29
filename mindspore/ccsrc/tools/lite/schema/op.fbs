@@ -130,7 +130,7 @@ table Concat {
 }
 
 table SoftMax {
-    axis: [int];
+    axis: int;
 }
 
 table Activation {
