@@ -70,7 +70,7 @@ void ChooseMatrixG(Matrix *matrix_g, Matrix *matrix_gt) {
     MatrixG8x7(matrix_g_data);
     MatrixGT7x8(matrix_gt_data);
   } else {
-    MS_EXCEPTION(ValueError) << "Unsupported input unit or kernel unit.";
+    MS_LOG(ERROR) << "Unsupported input unit or kernel unit.";
   }
 }
 
@@ -115,7 +115,7 @@ void InputTransform4x4Unit(const float *src_data, float *dst_data, int src_step,
   vst1q_f32(dst_data + 2 * dst_step, dst_2);
   vst1q_f32(dst_data + 3 * dst_step, dst_3);
 #else
-  MS_EXCEPTION(ValueError) << "Only has implement on arm.";
+  MS_LOG(ERROR) << "Only has implement on arm.";
 #endif
 }
 
@@ -144,7 +144,7 @@ void InputTransform8x8Unit(const float *src_data, float *dst_data, int src_step,
   vst1q_f32(dst_data + 2 * dst_step, dst_2);
   vst1q_f32(dst_data + 3 * dst_step, dst_3);
 #else
-  MS_EXCEPTION(ValueError) << "Only has implement on arm.";
+  MS_LOG(ERROR) << "Only has implement on arm.";
 #endif
 }
 
@@ -162,7 +162,7 @@ void OutputTransform4x2Unit(const float *src_data, float *dst_data, int src_step
   vst1q_f32(dst_data + 0 * dst_step, dst_0);
   vst1q_f32(dst_data + 1 * dst_step, dst_1);
 #else
-  MS_EXCEPTION(ValueError) << "Only has implement on arm.";
+  MS_LOG(ERROR) << "Only has implement on arm.";
 #endif
 }
 
@@ -229,7 +229,7 @@ InputTransformUnitFunc GetInputTransFunc(int input_unit) {
   } else if (input_unit == 8) {
     return InputTransform8x8Unit;
   } else {
-    MS_EXCEPTION(ValueError) << "Only support 4 or 8 for input unit.";
+    MS_LOG(ERROR) << "Only support 4 or 8 for input unit.";
     return nullptr;
   }
 }
@@ -242,7 +242,7 @@ OutputTransformUnitFunc GetOutputTransFunc(int input_unit, int output_unit) {
   } else if (input_unit == 8) {
     return outputTransformUnit[output_unit];
   } else {
-    MS_EXCEPTION(ValueError) << ".";
+    MS_LOG(ERROR) << ".";
     return nullptr;
   }
 }

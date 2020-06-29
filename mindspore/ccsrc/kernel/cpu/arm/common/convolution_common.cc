@@ -51,7 +51,7 @@ void InitConvParam(const CNodePtr &kernel_node, ConvParameter *conv_param) {
   std::string pad_same = "pad_same";
   // todo
   if (anf_pad_mode == pad_same) {
-    conv_param->pad_mode_ == lite::PadMode_SAME;
+    conv_param->pad_mode_ = lite::PadMode_SAME;
     conv_param->pad_h_ = ((conv_param->output_h_ - 1) * conv_param->stride_h_ +
                           (conv_param->kernel_h_ - 1) * conv_param->dilation_h_ + 1 - conv_param->input_h_) /
                          2;
