@@ -102,6 +102,18 @@ struct PoolingParameter : public mindspore::kernel::OpParameter {
 };
 
 struct ReshapeParameter : public mindspore::kernel::OpParameter {};
+
+struct SoftmaxParameter : public mindspore::kernel::OpParameter {
+  int32_t axis_{};
+  int element_size_{};
+  int n_dim_{};
+  int *input_shape_{};
+  ~SoftmaxParameter() {
+    if (input_shape_ != nullptr) {
+      delete input_shape_;
+    }
+  }
+};
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_COMMON_OP_ATTRIBUTE_H

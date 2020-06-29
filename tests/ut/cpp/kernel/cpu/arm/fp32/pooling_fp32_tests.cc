@@ -52,52 +52,6 @@ void InitPoolingParamFP32(mindspore::kernel::PoolingParameter *pooling_param) {
   pooling_param->pad_r_ = 1;
 }
 
-void AvgPoolingCompareOutput(float *output_data) {
-  size_t output_size;
-  std::string output_path = "./test_data/avgpoolingfp32_out_1_28_28_3.bin";
-  auto ground_truth = reinterpret_cast<float *>(mindspore::lite::ReadFile(output_path.c_str(), &output_size));
-  size_t output_num = output_size / sizeof(float);
-  printf("output num : %zu\n", output_num);
-
-  float error = 0;
-  for (size_t i = 0; i < output_num; i++) {
-    float abs = fabs(output_data[i] - ground_truth[i]);
-    if (abs > 0.00001) {
-      error += abs;
-    }
-  }
-  error /= output_num;
-  if (error < 0.0001) {
-    printf("Congratulations!! Output is equal to ground truth !\n");
-  } else {
-    printf("has accuracy error!\n");
-    printf("%f\n", error);
-  }
-}
-
-void MaxPoolingCompareOutput(float *output_data) {
-  size_t output_size;
-  std::string output_path = "./test_data/maxpoolingfp32_out_1_28_28_3.bin";
-  auto ground_truth = reinterpret_cast<float *>(mindspore::lite::ReadFile(output_path.c_str(), &output_size));
-  size_t output_num = output_size / sizeof(float);
-  printf("output num : %zu\n", output_num);
-
-  float error = 0;
-  for (size_t i = 0; i < output_num; i++) {
-    float abs = fabs(output_data[i] - ground_truth[i]);
-    if (abs > 0.00001) {
-      error += abs;
-    }
-  }
-  error /= output_num;
-  if (error < 0.0001) {
-    printf("Congratulations!! Output is equal to ground truth !\n");
-  } else {
-    printf("has accuracy error!\n");
-    printf("%f\n", error);
-  }
-}
-
 TEST_F(TestPoolingFp32, AvgPoolingFp32) {
   // prepare stage
   auto pooling_param = new mindspore::kernel::PoolingParameter();
@@ -135,8 +89,8 @@ TEST_F(TestPoolingFp32, AvgPoolingFp32) {
     std::cout << output_data[i] << " ,";
   }
   std::cout << std::endl;
-
-  AvgPoolingCompareOutput(output_data);
+  std::string output_path = "./test_data/avgpoolingfp32_out_1_28_28_3.bin";
+  lite::CompareOutput(output_data, output_path);
 
   delete input_data;
   delete[] output_data;
@@ -182,7 +136,8 @@ TEST_F(TestPoolingFp32, MaxPoolingFp32) {
   }
   std::cout << std::endl;
 
-  MaxPoolingCompareOutput(output_data);
+  std::string output_path = "./test_data/maxpoolingfp32_out_1_28_28_3.bin";
+  lite::CompareOutput(output_data, output_path);
 
   delete input_data;
   delete[] output_data;

@@ -53,29 +53,6 @@ void InitConvParamFP32(mindspore::kernel::ConvParameter *conv_param) {
   conv_param->pad_w_ = 1;
 }
 
-void CompareOutput(float *output_data) {
-  size_t output_size;
-  std::string output_path = "./test_data/convfp32_out_1_28_28_32.bin";
-  auto ground_truth = reinterpret_cast<float *>(mindspore::lite::ReadFile(output_path.c_str(), &output_size));
-  size_t output_num = output_size / sizeof(float);
-  printf("output num : %zu\n", output_num);
-
-  float error = 0;
-  for (size_t i = 0; i < output_num; i++) {
-    float abs = fabs(output_data[i] - ground_truth[i]);
-    if (abs > 0.00001) {
-      error += abs;
-    }
-  }
-  error /= output_num;
-  if (error < 0.0001) {
-    printf("Congratulations!! Output is equal to ground truth !\n");
-  } else {
-    printf("has accuracy error!\n");
-    printf("%f\n", error);
-  }
-}
-
 TEST_F(TestConvolutionFp32, ConvFp32) {
   // prepare stage
   auto conv_param = new mindspore::kernel::ConvParameter();
@@ -121,7 +98,8 @@ TEST_F(TestConvolutionFp32, ConvFp32) {
   }
   std::cout << std::endl;
 
-  CompareOutput(output_data);
+  std::string output_path = "./test_data/convfp32_out_1_28_28_32.bin";
+  lite::CompareOutput(output_data, output_path);
 
   delete input_data;
   delete weight_data;
