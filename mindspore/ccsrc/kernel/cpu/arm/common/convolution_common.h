@@ -25,9 +25,7 @@
 #include <arm_neon.h>
 #include <android/log.h>
 #endif
-#include "ir/anf.h"
-#include "session/anf_runtime_algorithm.h"
-#include "kernel/cpu/arm/quantization/quantize.h"
+#include "kernel/cpu/arm/common/op_attribute.h"
 
 namespace mindspore::kernel {
 #define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
@@ -37,38 +35,6 @@ namespace mindspore::kernel {
 using mindspore::lite::PadMode;
 using mindspore::lite::QuantType;
 using mindspore::lite::FmkType;
-
-struct ActivationType {
-  char *type_{};
-};
-
-struct ConvParameter : public kernel::OpParameter {
-  int kernel_h_{};
-  int kernel_w_{};
-  int stride_h_{};
-  int stride_w_{};
-  int dilation_h_{};
-  int dilation_w_{};
-  int pad_h_{};
-  int pad_w_{};
-  int n_dim_{};
-  PadMode pad_mode_{};
-  int input_batch_{};
-  int input_h_{};
-  int input_w_{};
-  int input_channel_{};
-  int output_batch_{};
-  int output_h_{};
-  int output_w_{};
-  int output_channel_{};
-  float fp_out_act_min_{};
-  float fp_out_act_max_{};
-  QuantArg *quant_arg_{};
-  ActivationType *act_type_{};
-  FmkType *fmk_type_{};
-  QuantType *quant_type_{};
-  ~ConvParameter();
-};
 
 void InitConvParam(const CNodePtr &kernel_node, ConvParameter *conv_param);
 

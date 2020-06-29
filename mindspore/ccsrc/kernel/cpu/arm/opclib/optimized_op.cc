@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/arm/optimized/optimized_op.h"
-#include "kernel/cpu/arm/optimized/winograd_transform.h"
+#include "kernel/cpu/arm/opclib/optimized_op.h"
+#include "kernel/cpu/arm/opclib/winograd_transform.h"
 
 namespace mindspore::kernel {
 extern "C" {
@@ -502,7 +502,9 @@ void Reshape(float *input_ptr, float *output_ptr, size_t data_size) { memcpy(out
 
 void Reshape(uint8_t *input_ptr, uint8_t *output_ptr, size_t data_size) {}
 
-void AvgPooling(float *input_ptr, float *output_ptr, size_t data_size) {}
+void AvgPooling(float *input_ptr, float *output_ptr, size_t data_size, PoolingParameter *pooling_param) {}
 
-void MaxPooling(float *input_ptr, float *output_ptr, size_t data_size) {}
+void MaxPooling(float *input_ptr, float *output_ptr, size_t data_size, PoolingParameter *pooling_param) {
+  int output_w = pooling_param->output_w_;
+}
 }  // namespace mindspore::kernel

@@ -18,9 +18,8 @@
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_CONVOLUTION_WINOGRAD_H_
 
 #include <vector>
-#include "kernel/cpu/arm/lite_kernel.h"
-#include "mindspore/ccsrc/kernel/cpu/arm/optimized/winograd_utils.h"
-#include "kernel/cpu/arm/optimized/optimized_op.h"
+#include "kernel/cpu/arm/opclib/winograd_utils.h"
+#include "kernel/cpu/arm/opclib/optimized_op.h"
 
 namespace mindspore::kernel {
 class ConvolutionWinogradCPUKernel : public LiteKernelMod {

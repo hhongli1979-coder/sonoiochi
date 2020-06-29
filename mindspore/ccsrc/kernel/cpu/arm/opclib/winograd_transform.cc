@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/arm/optimized/winograd_transform.h"
+#include "kernel/cpu/arm/opclib/winograd_transform.h"
 
 namespace mindspore::kernel {
 // fp32 conv winograd

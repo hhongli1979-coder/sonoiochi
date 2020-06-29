@@ -88,7 +88,7 @@ int ConvolutionCPUKernel::InferShape() {
     output_h = ceil((input_h + pad_h + pad_h - (kernel_h - 1) * dilate_h) / stride_h);
   }
 
-  std::vector<int> out_shape(input_tensor->shape());
+  std::vector<int> out_shape {input_tensor->shape()};
   out_shape.at(1) = output_h;
   out_shape.at(2) = output_w;
   out_shape.at(3) = bias_tensor->ElementsNum();

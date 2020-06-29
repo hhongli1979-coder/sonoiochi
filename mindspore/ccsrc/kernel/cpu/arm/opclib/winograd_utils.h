@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPTIMIZED_WINOGRAD_UTILS_H_
-#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPTIMIZED_WINOGRAD_UTILS_H_
+#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_WINOGRAD_UTILS_H_
+#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_WINOGRAD_UTILS_H_
 
 #ifdef ENABLE_ARM
 #include <arm_neon.h>
 #endif
-#include "kernel/cpu/arm/optimized/matrix_table.h"
+#include "kernel/cpu/arm/opclib/matrix_table.h"
 #include "kernel/cpu/cpu_kernel.h"
 #include "kernel/cpu/arm/common/convolution_common.h"
 
@@ -112,4 +112,4 @@ InputTransformUnitFunc GetInputTransFunc(int input_unit);
 OutputTransformUnitFunc GetOutputTransFunc(int input_unit, int output_unit);
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPTIMIZED_WINOGRAD_UTILS_H_
+#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_WINOGRAD_UTILS_H_

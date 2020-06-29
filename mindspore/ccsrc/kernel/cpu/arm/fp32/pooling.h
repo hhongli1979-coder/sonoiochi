@@ -17,38 +17,23 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_POOLING_H
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_POOLING_H
 
-#include <vector>
-#include "kernel/cpu/arm/lite_kernel.h"
-#include "kernel/cpu/arm/optimized/optimized_op.h"
-#include "ir/anf.h"
-#include "session/anf_runtime_algorithm.h"
+#include "kernel/cpu/arm/opclib/optimized_op.h"
 
 namespace mindspore::kernel {
+using mindspore::lite::FmkType;
 using mindspore::lite::PadMode;
 using mindspore::lite::PoolMode;
-using mindspore::lite::RoundMode;
 using mindspore::lite::QuantType;
-using mindspore::lite::FmkType;
-
-struct PoolingParameter : public mindspore::kernel::OpParameter {
-  bool global_{};
-  PadMode *pad_mode_{};
-  int pad_u_{};
-  int pad_d_{};
-  int pad_l_{};
-  int pad_r_{};
-  int stride_w_{};
-  int stride_h_{};
-  PoolMode *pool_mode_{};
-  RoundMode *round_mode_{};
-  FmkType *fmk_type_{};
-  QuantType *quant_type_{};
-};
+using mindspore::lite::RoundMode;
 
 class PoolingCPUKernel : public LiteKernelMod {
  public:
   explicit PoolingCPUKernel(PoolingParameter *parameter) : LiteKernelMod(parameter){};
   ~PoolingCPUKernel() override = default;
+
+  int TfPadding(int input_w, int input_h, int &output_w, int &output_h);
+  int CaffePadding(int input_w, int input_h, int &output_w, int &output_h);
+  int OnnxPadding(int input_w, int input_h, int &output_w, int &output_h);
 
   int Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) override;
   int InferShape() override;

@@ -17,13 +17,7 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_RESHAPE_H
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_RESHAPE_H
 
-#include <vector>
-#include "kernel/cpu/arm/lite_kernel.h"
-#include "kernel/cpu/arm/optimized/optimized_op.h"
-#include "ir/anf.h"
-#include "session/anf_runtime_algorithm.h"
-
-struct ReshapeParameter : public mindspore::kernel::OpParameter {};
+#include "kernel/cpu/arm/opclib/optimized_op.h"
 
 namespace mindspore::kernel {
 class ReshapeCPUKernel : public LiteKernelMod {

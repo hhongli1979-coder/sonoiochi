@@ -17,12 +17,7 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_UINT8_CONCAT_UINT8_H
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_UINT8_CONCAT_UINT8_H
 
-#include <vector>
-#include "kernel/cpu/arm/lite_kernel.h"
-#include "mindspore/ccsrc/kernel/cpu/arm/optimized/optimized_op.h"
-#include "mindspore/ccsrc/kernel/cpu/arm/quantization/quantize.h"
-#include "ir/anf.h"
-#include "session/anf_runtime_algorithm.h"
+#include "kernel/cpu/arm/opclib/optimized_op.h"
 #include "kernel/cpu/arm/fp32/concat.h"
 
 namespace mindspore::kernel {
