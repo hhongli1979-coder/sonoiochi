@@ -38,14 +38,15 @@ using mindspore::lite::FmkType;
 
 void InitConvParam(const CNodePtr &kernel_node, ConvParameter *conv_param);
 
+void InitConvParam(ConvParameter *conv_param);
+
 inline void CalculateOutActivationRange(float &out_min, float &out_max, ConvParameter *conv_param) {
-  std::vector<std::string> act = {"relu", "relu6", "none"};
   auto minimum = std::numeric_limits<float>::min();
   auto maximum = std::numeric_limits<float>::max();
   auto act_type = conv_param->act_type_;
-  if (act_type->type_ == act[0].c_str()) {
+  if (act_type == lite::ActivationType_RELU) {
     minimum = minimum > 0 ? minimum : 0;
-  } else if (act_type->type_ == act[1].c_str()) {
+  } else if (act_type == lite::ActivationType_RELU6) {
     minimum = minimum > 0 ? minimum : 0;
     maximum = maximum < 6 ? maximum : 6;
   } else {

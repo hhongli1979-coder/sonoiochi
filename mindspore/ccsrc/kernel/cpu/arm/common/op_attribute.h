@@ -28,10 +28,7 @@ using mindspore::lite::PadMode;
 using mindspore::lite::PoolMode;
 using mindspore::lite::QuantType;
 using mindspore::lite::RoundMode;
-
-struct ActivationType {
-  char *type_{};
-};
+using mindspore::lite::ActivationType;
 
 struct ConvParameter : public kernel::OpParameter {
   int kernel_h_{};
@@ -55,7 +52,7 @@ struct ConvParameter : public kernel::OpParameter {
   float fp_out_act_min_{};
   float fp_out_act_max_{};
   QuantArg *quant_arg_{};
-  ActivationType *act_type_{};
+  ActivationType act_type_{};
   FmkType *fmk_type_{};
   QuantType *quant_type_{};
   ~ConvParameter();
@@ -77,15 +74,15 @@ struct PoolingParameter : public mindspore::kernel::OpParameter {
   int output_h_{};
   int output_batch_{};
   int output_channel_{};
-  PadMode *pad_mode_{};
+  PadMode pad_mode_{};
   int pad_u_{};
   int pad_d_{};
   int pad_l_{};
   int pad_r_{};
   int stride_w_{};
   int stride_h_{};
-  PoolMode *pool_mode_{};
-  RoundMode *round_mode_{};
+  PoolMode pool_mode_{};
+  RoundMode round_mode_{};
   FmkType *fmk_type_{};
   QuantType *quant_type_{};
 };
