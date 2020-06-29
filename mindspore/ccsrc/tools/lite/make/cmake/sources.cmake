@@ -106,6 +106,7 @@ set(MINNIE_SRC
         ${SRC_DIR}/kernel/cpu/arm/fp32/convolution_3x3.cc
         ${SRC_DIR}/kernel/cpu/arm/fp32/convolution_winograd.cc
         ${SRC_DIR}/kernel/cpu/arm/fp32/fullconnection.cc
+        ${SRC_DIR}/kernel/cpu/arm/fp32/bias.cc
         ${SRC_DIR}/kernel/cpu/arm/fp32/concat.cc
         ${SRC_DIR}/kernel/cpu/arm/fp32/reshape.cc
         ${SRC_DIR}/kernel/cpu/arm/fp32/pooling.cc

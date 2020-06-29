@@ -53,7 +53,7 @@ void CompareFcOutput(float *output_data, int size) {
 
 TEST_F(TestFcFp32, FcFp32) {
   // prepare stage
-  auto fc_param = new mindspore::kernel::FullconnectionParam();
+  auto *fc_param = new mindspore::kernel::FullconnectionParameter();
 
   fc_param->a_transpose_ = false;
   fc_param->b_transpose_ = true;
@@ -75,7 +75,7 @@ TEST_F(TestFcFp32, FcFp32) {
 
   CompareFcOutput(out, 4);
 
-  // delete[] out;
-  // delete fc_param;
+  delete[] out;
+  delete fc_param;
 }
 }  // namespace mindspore

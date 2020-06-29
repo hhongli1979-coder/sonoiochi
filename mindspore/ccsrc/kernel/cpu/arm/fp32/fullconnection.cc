@@ -23,8 +23,7 @@ using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::OpT_FullConnection;
 
 namespace mindspore::kernel {
-
-void fc(float *a_ptr, float *b_ptr, float *bias_ptr, float *out, FullconnectionParam *fc_param) {
+void fc(float *a_ptr, float *b_ptr, float *bias_ptr, float *out, FullconnectionParameter *fc_param) {
   int row = fc_param->row_;
   int col = fc_param->col_;
   int deep = fc_param->deep_;
@@ -57,7 +56,7 @@ int FullconnectionCPUKernel::Run() {
   return 0;
 }
 
-void FullconnectionCPUKernel::InitFcPrarm(const std::vector<const tensor::Tensor *> &inputs, const lite::OpDef &opDef) {
+void FullconnectionCPUKernel::InitFcPrarm(const std::vector<tensor::Tensor *> &inputs, const lite::OpDef &opDef) {
   fc_param->name = opDef.name()->str().data();
   auto param = opDef.attr_as_FullConnection();
   fc_param->b_transpose_ = true;
@@ -71,25 +70,48 @@ void FullconnectionCPUKernel::InitFcPrarm(const std::vector<const tensor::Tensor
 
 int FullconnectionCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs,
                                   const std::vector<tensor::Tensor *> &outputs) {
-  return 1;
+  for (auto *tensor : inputs) {
+    auto *data = tensor->Data();
+    if (nullptr != data) {
+      auto ret = tensor->MallocData();
+      if (0 != ret) {
+        MS_LOG(ERROR) << "Malloc tensor data failed: " << ret;
+        return ret;
+      }
+      (void)memcpy(tensor->Data(), data, tensor->Size());
+      // do not free data, free by tensorDef
+    }
+    this->inputs_.emplace_back(tensor);
+  }
+  for (auto *tensor : outputs) {
+    this->outputs_.emplace_back(tensor);
+  }
+  return 0;
 }
 
-kernel::LiteKernelMod *CpuFullConnectionFp32KernelCreator(const std::vector<const tensor::Tensor *> &inputs,
-                                                          const std::vector<const tensor::Tensor *> &outputs,
+kernel::LiteKernelMod *CpuFullConnectionFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
+                                                          const std::vector<tensor::Tensor *> &outputs,
                                                           const lite::OpDef &opDef, const device::Context *ctx,
                                                           const kernel::KernelDesc &desc) {
   MS_ASSERT(desc.type == lite::OpT_FullConnection);
-  auto *fc_param = new FullconnectionParam;
+  auto *fc_param = new FullconnectionParameter;
   auto *kernel = new FullconnectionCPUKernel(fc_param);
 
   kernel->InitFcPrarm(inputs, opDef);
-  //auto ret = kernel->Init(inputs, outputs);
-//  if (0 != ret) {
-//    MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
-//                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
-//  }
+
+  auto ret = kernel->InferShape();
+  if (0 != ret) {
+    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opDef.name()->str()
+                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
+  }
+
+  ret = kernel->Init(inputs, outputs);
+  if (0 != ret) {
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
+                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
+  }
   return kernel;
 }
 
-//REG_OP(kCPU, OpT_FullConnection, CpuFullConnectionFp32KernelCreator)
+REG_OP(kCPU, OpT_FullConnection, CpuFullConnectionFp32KernelCreator)
 }  // namespace mindspore::kernel
