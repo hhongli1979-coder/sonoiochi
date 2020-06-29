@@ -866,7 +866,7 @@ OUTPUT_MAP(RangeD) = {{0, OUTPUT_DESC(y)}};
 
 // AvgPool1D
 INPUT_MAP(AvgPool1D) = {{1, INPUT_DESC(x)}};
-ATTR_MAP(AvgPool1D) = {{"kernel_size", ATTR_DESC(kernel_size, AnyTraits<int>())},
+ATTR_MAP(AvgPool1D) = {{"ksize", ATTR_DESC(ksize, AnyTraits<int>())},
                        {"stride", ATTR_DESC(stride, AnyTraits<int>())},
                        {"pads", ATTR_DESC(pads, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
                        {"ceil_mode", ATTR_DESC(ceil_mode, AnyTraits<bool>())},

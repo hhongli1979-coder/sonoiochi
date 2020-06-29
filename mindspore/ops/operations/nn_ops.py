@@ -986,7 +986,7 @@ class AvgPool1D(PrimitiveWithInfer):
         \text{input}(N_i, C_j, H_k, s_0 \times l + n)
 
     Args:
-        kernel_size (int): The size of kernel window used to take the average value, Default: 1.
+        ksize (int): The size of kernel window used to take the average value, Default: 1.
         stride (int): The distance of kernel moving, an int number that represents
             the width of movement is strides, Default: 1.
         pads (list): The padding list for both sides. The element should be non-negative int number.
@@ -1000,7 +1000,7 @@ class AvgPool1D(PrimitiveWithInfer):
         Tensor of shape :math:`(N, C, H, W_{out})`.
 
     Examples:
-        >>> pool = P.AvgPool1D(kernel_size=6, stride=1)
+        >>> pool = P.AvgPool1D(ksize=6, stride=1)
         >>> x = Tensor(np.random.randint(0, 10, [1, 3, 1, 6]), mindspore.float32)
         >>> output = pool(x)
         >>> output.shape()
@@ -1008,11 +1008,11 @@ class AvgPool1D(PrimitiveWithInfer):
     """
 
     @prim_attr_register
-    def __init__(self, kernel_size=1, stride=1, pads=(0, 0), ceil_mode=False, count_include_pad=True):
+    def __init__(self, ksize=1, stride=1, pads=(0, 0), ceil_mode=False, count_include_pad=True):
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
-        validator.check_value_type('kernel_size', kernel_size, [int], self.name)
+        validator.check_value_type('ksize', ksize, [int], self.name)
         validator.check_value_type('stride', stride, [int], self.name)
-        validator.check_integer("kernel_size", kernel_size, 1, Rel.GE, self.name)
+        validator.check_integer("ksize", ksize, 1, Rel.GE, self.name)
         validator.check_integer("stride", stride, 1, Rel.GE, self.name)
 
         validator.check_value_type("pads", pads, [tuple, list], self.name)
@@ -1028,7 +1028,7 @@ class AvgPool1D(PrimitiveWithInfer):
         validator.check_integer("x rank", len(x_shape), 4, Rel.EQ, self.name)
         batch, channel, input_h, input_w = x_shape
 
-        out_w = (input_w + self.pads[0] + self.pads[2] - self.kernel_size) / self.stride + 1
+        out_w = (input_w + self.pads[0] + self.pads[2] - self.ksize) / self.stride + 1
         if self.ceil_mode:
             out_w = math.ceil(out_w)
         else:
