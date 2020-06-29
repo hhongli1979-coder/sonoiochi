@@ -31,22 +31,7 @@ void ActivationCPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx)
 
 int ActivationCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs,
                               const std::vector<tensor::Tensor *> &outputs) {
-  for (auto *tensor : inputs) {
-    auto *data = tensor->Data();
-    if (nullptr != data) {
-      auto ret = tensor->MallocData();
-      if (0 != ret) {
-        MS_LOG(ERROR) << "Malloc tensor data failed: " << ret;
-        return ret;
-      }
-      (void)memcpy(tensor->Data(), data, tensor->Size());
-      // do not free data, free by tensorDef
-    }
-    this->inputs_.emplace_back(tensor);
-  }
-  for (auto *tensor : outputs) {
-    this->outputs_.emplace_back(tensor);
-  }
+  LiteKernelMod::Init(inputs, outputs);
   return 0;
 }
 
