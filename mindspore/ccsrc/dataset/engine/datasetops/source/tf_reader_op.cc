@@ -911,8 +911,7 @@ Status TFReaderOp::CreateSchema(const std::string tf_file, std::vector<std::stri
           "trying to make schema, tf_file column list type enum does not match any known DE type");
     }
 
-    RETURN_IF_NOT_OK(
-      data_schema_->AddColumn(ColDescriptor(column_name, DataType(column_type), TensorImpl::kFlexible, 1)));
+    RETURN_IF_NOT_OK(data_schema_->AddColumn(ColDescriptor(column_name, DataType(column_type), TensorImpl::kFlexible)));
   }
 
   return Status::OK();

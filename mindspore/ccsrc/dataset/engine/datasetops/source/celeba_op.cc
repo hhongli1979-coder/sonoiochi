@@ -45,10 +45,10 @@ Status CelebAOp::Builder::Build(std::shared_ptr<CelebAOp> *op) {
 
   builder_schema_ = std::make_unique<DataSchema>();
   RETURN_IF_NOT_OK(
-    builder_schema_->AddColumn(ColDescriptor("image", DataType(DataType::DE_UINT8), TensorImpl::kFlexible, 1)));
+    builder_schema_->AddColumn(ColDescriptor("image", DataType(DataType::DE_UINT8), TensorImpl::kFlexible)));
   // label is like this:0 1 0 0 1......
   RETURN_IF_NOT_OK(
-    builder_schema_->AddColumn(ColDescriptor("attr", DataType(DataType::DE_UINT32), TensorImpl::kFlexible, 1)));
+    builder_schema_->AddColumn(ColDescriptor("attr", DataType(DataType::DE_UINT32), TensorImpl::kFlexible)));
   *op = std::make_shared<CelebAOp>(builder_num_workers_, builder_rows_per_buffer_, builder_dir_,
                                    builder_op_connector_size_, builder_decode_, builder_dataset_type_,
                                    builder_extensions_, std::move(builder_schema_), std::move(builder_sampler_));

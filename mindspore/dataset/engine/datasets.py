@@ -3917,9 +3917,6 @@ class Schema:
 
         if shape is not None:
             new_column["shape"] = shape
-            new_column["rank"] = len(shape)
-        else:
-            new_column["rank"] = 1
         self.columns.append(new_column)
 
     def to_json(self):
@@ -4019,8 +4016,6 @@ class Schema:
             else:
                 raise RuntimeError("Unknown field %s" % k)
 
-        if self.dataset_type is None:
-            raise RuntimeError("DatasetType field is missing.")
         if self.columns is None:
             raise RuntimeError("Columns are missing.")
         if self.num_rows is not None:
