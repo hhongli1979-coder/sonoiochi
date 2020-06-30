@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/arm/opclib/opclib.h"
 #include <cmath>
+#include "kernel/cpu/arm/opclib/opclib.h"
 
 // output = exp(input) / reduce_sum(exp(input), axis)
 void Softmax(float *input_ptr, float *output_ptr, SoftmaxParameter *parameter) {
@@ -43,7 +43,7 @@ void Softmax(float *input_ptr, float *output_ptr, SoftmaxParameter *parameter) {
       float reduce_sum = 0;
       for (int k = 0; k < input_shape[axis]; k++) {
         int in_reduce_axis_offset = in_inner_offset + k * inner_size;
-        reduce_sum += *(input_ptr + in_reduce_axis_offset);
+        reduce_sum += *(exp_data + in_reduce_axis_offset);
       }
       for (int k = 0; k < input_shape[axis]; k++) {
         int out_reduce_axis_offset = in_inner_offset + k * inner_size;
@@ -53,7 +53,7 @@ void Softmax(float *input_ptr, float *output_ptr, SoftmaxParameter *parameter) {
   }
 
   for (int i = 0; i < ele_size; i++) {
-    output_ptr[i] /= exp_data[i];
+    output_ptr[i] = exp_data[i] / output_ptr[i];
   }
 
   free(exp_data);
