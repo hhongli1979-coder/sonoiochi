@@ -20,11 +20,11 @@
 #include "src/backend/arm/opclib/op_base.h"
 
 struct SoftmaxParameter {
-    OpParameter op_parameter;
+    OpParameter op_parameter{};
     int32_t axis_{};
     int element_size_{};
     int n_dim_{};
-    int input_shape_[5];
+    int input_shape_[5]{};
 };
 
 void Softmax(float *input_ptr, float *output_ptr, SoftmaxParameter *parameter);
