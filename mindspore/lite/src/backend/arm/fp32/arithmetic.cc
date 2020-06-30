@@ -48,12 +48,14 @@ int ArithmeticCPUKernel::InferShape() {
 
   //  if (tensor0->data_type() != tensor1->data_type()) {
   ////    MS_LOG(ERROR) << "All inputs should have same dataType, " << tensor0->data_type() << " vs " <<
-  ///tensor1->data_type() /                  << ", nodeName: " << name;
+  /// tensor1->data_type() /                  << ", nodeName: " << name;
   //    return -1;
   //  }
 
   auto inShape0 = tensor0->shape();
   auto inShape1 = tensor1->shape();
+  arithmeticParameter_->ndim_ = inShape0.size();
+
   if (inShape0.size() < inShape1.size()) {
     arithmeticParameter_->ndim_ = inShape1.size();
     auto fillDimNum = inShape1.size() - inShape0.size();
@@ -134,7 +136,6 @@ kernel::LiteKernelMod *CpuArithmeticFp32KernelCreator(const std::vector<tensor::
                                                       const std::vector<tensor::Tensor *> &outputs,
                                                       const OpParameter *opParameter, const lite::Context *ctx,
                                                       const kernel::KernelDesc &desc) {
-
   // parameter->op_parameter.name = opDef.name()->str().data();
   //  parameter->op_parameter.type = lite::EnumNameOpT(opDef.attr_type();
   auto *kernel = new ArithmeticCPUKernel((OpParameter *)opParameter, inputs, outputs);
