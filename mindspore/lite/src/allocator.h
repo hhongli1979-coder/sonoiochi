@@ -73,6 +73,6 @@ class DefaultAllocator : public Allocator {
 
 #define MAX_MALLOC_SIZE 500 * 1024 * 1024
 
-}  // namespace mindspore::kernel
+}  // namespace mindspore::device
 
 #endif  // MINDSPORE_CCSRC_DEVICE_CPU_ARM_ALLOCATOR_H_

@@ -36,7 +36,7 @@ class GraphPass : public Pass<GraphDefT> {
 
   ~GraphPass() override = default;
 
-  STATUS  Run(GraphDefT *graph) override = 0;
+  STATUS Run(GraphDefT *graph) override = 0;
 
   // protected:
   //  GraphDefT *graphDefT = nullptr;

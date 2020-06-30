@@ -27,7 +27,9 @@ class ModelParser {
 
   virtual ~ModelParser() {}
 
-  virtual mindspore::lite::GraphDefT *Parse(const std::string &modelFile, const std::string &weightFile) { return nullptr; };
+  virtual mindspore::lite::GraphDefT *Parse(const std::string &modelFile, const std::string &weightFile) {
+    return nullptr;
+  };
   virtual FuncGraphPtr Parse2Anf(const std::string &modelFile, const std::string &weightFile) { return nullptr; };
 };
 }  // namespace mindspore::lite

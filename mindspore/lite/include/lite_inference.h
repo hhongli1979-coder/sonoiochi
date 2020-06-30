@@ -36,7 +36,6 @@ class MS_API Session {
 
   virtual std::vector<mindspore::inference::MSTensor *> RunGraph(
     const std::vector<mindspore::inference::MSTensor *> &inputs) = 0;
-
 };
 
 const mindspore::lite::GraphDef *LoadModel(const char *buf, size_t size);

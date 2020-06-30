@@ -38,8 +38,8 @@ FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr old_graph) {
   return old_graph;
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
-  //auto pass1 = std::make_shared<opt::MatmulBiasaddFusion>();
-  //pm->AddPass(pass1);
+  // auto pass1 = std::make_shared<opt::MatmulBiasaddFusion>();
+  // pm->AddPass(pass1);
   auto pass2 = std::make_shared<opt::ConvBnReluFusion>();
   pm->AddPass(pass2);
   optimizer->AddPassManager(pm);

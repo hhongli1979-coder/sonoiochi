@@ -71,7 +71,7 @@ STATUS FormatTransPass::DoModelInputFormatTrans(GraphDefT *graph) {
             STATUS status = RET_OK;
             iter = InsertFormatTransNode(subGraph, iter, kBefore, inputIndexIdx, kNHWC2NCHW, status);
             if (status != RET_OK) {
-              //MS_LOGE("InsertNchw2NhwcNode before %s failed", (*iter)->name.c_str());
+              // MS_LOGE("InsertNchw2NhwcNode before %s failed", (*iter)->name.c_str());
               return status;
             }
             // set first tensor format to nchw
@@ -139,7 +139,7 @@ STATUS FormatTransPass::DoNodeInoutFormatTrans(GraphDefT *graph) {
       auto &node = *iter;
       auto nodeName = node->name;
       if (node->inputIndex.size() < kMinInputNum) {
-        MS_LOG(ERROR) << "Op should have " << kMinInputNum <<" input tensor at least";
+        MS_LOG(ERROR) << "Op should have " << kMinInputNum << " input tensor at least";
         return RET_ERROR;
       }
       if (node->outputIndex.size() != kOutputNum) {
@@ -176,7 +176,7 @@ NodeIter FormatTransPass::InsertFormatTransNode(std::unique_ptr<SubGraphDefT> &s
   }
   auto transNode = std::unique_ptr<OpDefT>(new (std::nothrow) OpDefT);
   if (transNode == nullptr) {
-    //MS_LOGE("new TransNode failed");
+    // MS_LOGE("new TransNode failed");
     errorCode = RET_ERROR;
     return subGraph->nodes.end();
   }
@@ -192,7 +192,7 @@ NodeIter FormatTransPass::InsertFormatTransNode(std::unique_ptr<SubGraphDefT> &s
   return InsertNode(subGraph, existNodeIter, place, inoutIdx, std::move(transNode), errorCode);
 }
 
-//void FormatTransPass::SetQuantType(QuantType quantType) { this->quantType = quantType; }
+// void FormatTransPass::SetQuantType(QuantType quantType) { this->quantType = quantType; }
 
 void FormatTransPass::SetFmk(FmkType fmkType) { this->fmkType = fmkType; }
 

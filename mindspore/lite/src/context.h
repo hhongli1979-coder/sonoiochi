@@ -68,5 +68,5 @@ class MS_API Context {
   std::shared_ptr<Allocator> allocator;
   CpuBindMode cpuBindMode = MID_CPU;
 };
-}  // namespace mindspore::kernel
+}  // namespace mindspore::device
 #endif  // MINDSPORE_CCSRC_DEVICE_CPU_ARM_CONTEXT_H_

@@ -70,7 +70,8 @@ STATUS TopologicalSortPass::TopologicalSortInSubGraph(std::unique_ptr<SubGraphDe
     opQueue.pop();
   }
   if (newNodes.size() != oldNodes.size()) {
-    MS_LOG(ERROR) << "Unknow error in TopologicalSort, oldNodesSize: " << oldNodes.size() << ", newNodesSize: " << newNodes.size();
+    MS_LOG(ERROR) << "Unknow error in TopologicalSort, oldNodesSize: " << oldNodes.size()
+                  << ", newNodesSize: " << newNodes.size();
     return RET_ERROR;
   }
   subGraph->nodes.swap(newNodes);

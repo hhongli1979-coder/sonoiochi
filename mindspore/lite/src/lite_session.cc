@@ -18,8 +18,8 @@
 #include "mindspore/lite/src/op_factory.h"
 #include "mindspore/lite/src/lite_session.h"
 
-using mindspore::kernel::LiteKernelMod;
 using mindspore::device::Context;
+using mindspore::kernel::LiteKernelMod;
 
 namespace mindspore::lite::inference {
 
@@ -48,7 +48,6 @@ Session *Session::CreateSession(Context *context) {
   return session;
 }
 int LiteInferenceSession::Init(Context *context) {
-
   context_ = context;
   return 0;
 }

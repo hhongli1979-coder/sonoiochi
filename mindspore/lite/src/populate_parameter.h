@@ -25,7 +25,6 @@
 namespace mindspore::kernel {
 OpParameter *PopulateParameter(const lite::OpDef &opDef);
 
-OpParameter *PopulateParameter(const CNodePtr &cnodePtr);
+OpParameter *PopulateParameter(const CNodePtr &cNode);
 }  // namespace mindspore::kernel
-
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_POPULATE_PARAMETER_H
