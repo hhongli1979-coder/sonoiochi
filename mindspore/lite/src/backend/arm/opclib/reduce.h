@@ -21,8 +21,14 @@
 struct ReduceParameter {
   OpParameter op_parameter;
   bool keep_dims_;
-  std::vector<int> axes_;
-  char mode_[100];
+  int axes_[8];
+  int num_axes_;
+  int mode_;
 };
+
+void ReduceMeanByAxes(const float *input_data, int *input_iter, const int *input_dims, int input_num_dims,
+                      const int *axes, int num_axes, float *output_data, const int *output_dims, int output_num_dims);
+
+float ReduceMeanAll(const float *src, int size);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_REDUCE_H

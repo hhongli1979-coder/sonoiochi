@@ -381,11 +381,12 @@ ReduceParameter *PopulateReduceParameter(const lite::OpDef &opDef) {
   auto reduce = opDef.attr_as_Reduce();
   parameter->keep_dims_ = reduce->keepDims();
   auto axisVector = reduce->axes();
+  int i = 0;
   for (auto iter = axisVector->begin(); iter != axisVector->end(); iter++) {
-    parameter->axes_.emplace_back(*iter);
+    parameter->axes_[i++] = *iter;
   }
-  // todo
-  //  parameter->mode_ = reduce->mode();
+  parameter->num_axes_ = axisVector->size();
+  parameter->mode_ = static_cast<int>(reduce->mode());
   return parameter.release();
 }
 

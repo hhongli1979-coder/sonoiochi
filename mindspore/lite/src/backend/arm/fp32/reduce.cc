@@ -16,108 +16,36 @@
 
 #include "src/backend/arm/fp32/reduce.h"
 #include "schema/ms_generated.h"
-#include "schema/op_generated.h"
-#include "tools/lite/common/utils.h"
 #include "src/op_registry.h"
 
 using mindspore::device::OpRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::OpT_Reduce;
+using mindspore::lite::ReduceMode;
 using mindspore::lite::ReduceMode_ReduceMean;
 
 namespace mindspore::kernel {
-void CopyData(float *inputPtr, float *outputPtr, std::vector<int32_t> inputDims) {
-  int shapeSize = 1;
-  for (int i = 0; i < inputDims.size(); i++) {
-    shapeSize *= inputDims[i];
-  }
-
-  (void)memcpy(outputPtr, inputPtr, shapeSize * sizeof(float));
-  delete[] inputPtr;
-  inputPtr = nullptr;
-}
-
-tensor::Tensor *ReduceByAxis(float *inputPtr, std::vector<int32_t> &inputDims, int nDim, int axis) {
-  auto tmpDims = inputDims;
-  for (auto index = 0; index < tmpDims.size(); index++) {
-    if (index == axis) {
-      tmpDims.at(index) = 1;
-    }
-  }
-
-  auto tmpOutBuffer = new (std::nothrow) tensor::Tensor(kNumberTypeFloat32, tmpDims);
-  tmpOutBuffer->MallocData();
-  auto tmpOutBufferPtr = static_cast<float *>(tmpOutBuffer->Data());
-  (void)memset(tmpOutBufferPtr, 0, tmpOutBuffer->Size());
-
-  // calculate outer size
-  int outerSize = 1;
-  for (int i = axis - 1; i >= 0; i--) {
-    outerSize *= inputDims.at(i);
-  }
-
-  // calculate inner size
-  int innerSize = 1;
-  for (int i = axis + 1; i < nDim; i++) {
-    innerSize *= inputDims.at(i);
-  }
-
-  // for loops
-  // todo can do parallel
-  for (auto j = 0; j < outerSize; j++) {
-    for (auto k = 0; k < innerSize; k++) {
-      float reduceResult = 0;
-      for (auto i = 0; i < inputDims.at(axis); i++) {
-        auto inputZ = inputPtr + j * inputDims.at(axis) * innerSize + innerSize * i + k;
-        reduceResult += inputZ[0];
-      }
-      reduceResult /= inputDims.at(axis);
-      auto tmpZ = tmpOutBufferPtr + j * innerSize + k;
-      tmpZ[0] = reduceResult;
-    }
-  }
-
-  // Update new input dims
-  for (auto index = 0; index < inputDims.size(); index++) {
-    if (index == axis) {
-      inputDims.at(index) = 1;
-    }
-  }
-
-  return tmpOutBuffer;
-}
-
-float ReduceAll(const float *src, int length) {
-  float sum = 0;
-  for (int i = 0; i < length; ++i) {
-    sum += src[i];
-  }
-  return sum / length;
-}
-
 void ReduceCPUKernel::ReduceMean() {
-  auto input_addr = reinterpret_cast<float *>(inputs_.at(0)->Data());
+  auto input_data = reinterpret_cast<float *>(inputs_.at(0)->Data());
   auto input_size = inputs_.at(0)->Size();
-  auto inputDims = inputs_.at(0)->shape();
-  int nDim = inputDims.size();
-  auto output_addr = reinterpret_cast<float *>(outputs_.at(0)->Data());
-  auto output_size = outputs_.at(0)->Size();
+  int input_dims[8] = {0};
+  int input_iter[8] = {0};
+  auto tmp_dims = inputs_.at(0)->shape();
+  memcpy(input_dims, &tmp_dims[0], tmp_dims.size() * sizeof(int));
+  int input_num_dims = tmp_dims.size();
+  auto output_data = reinterpret_cast<float *>(outputs_.at(0)->Data());
+  int output_dims[8] = {0};
+  tmp_dims = outputs_.at(0)->shape();
+  memcpy(output_dims, &tmp_dims[0], tmp_dims.size() * sizeof(int));
+  int output_num_dims = tmp_dims.size();
 
-  if (axes_.empty()) {
-    // reduce all dimensions if axis is none
-    output_addr[0] = ReduceAll(input_addr, input_size);
-  } else {
+  if (num_axes_) {
     // reduce selected axes respectively
-    float *tmp_addr = nullptr;
-    for (auto axis : axes_) {
-      auto tmpOutBuffer = ReduceByAxis(input_addr, inputDims, nDim, axis);
-      tmp_addr = static_cast<float *>(tmpOutBuffer->Data());
-      tmpOutBuffer->SetData(nullptr);
-      delete tmpOutBuffer;
-    }  // axes-loop
-
-    // copy final tmp data to output
-    CopyData(tmp_addr, output_addr, inputDims);
+    ReduceMeanByAxes(input_data, input_iter, input_dims, input_num_dims, axes_, num_axes_, output_data, output_dims,
+                     output_num_dims);
+  } else {
+    // reduce all dimensions if axis is none
+    output_data[0] = ReduceMeanAll(input_data, input_size);
   }
 }
 
@@ -137,7 +65,15 @@ int ReduceCPUKernel::InferShape() {
   auto inShape = inTensor->shape();
   std::vector<int32_t> outShape;
   for (size_t i = 0; i < inShape.size(); i++) {
-    if (mindspore::lite::IsContain(axes_, (int32_t)i)) {
+    bool is_axis = false;
+    for (int idx = 0; idx < num_axes_; ++idx) {
+      if (axes_[idx] == i) {
+        is_axis = true;
+        break;
+      }
+    }
+
+    if (is_axis) {
       if (keep_dims_) {
         outShape.push_back(1);
       }
@@ -153,7 +89,7 @@ int ReduceCPUKernel::InferShape() {
 int ReduceCPUKernel::ReSize() { return 0; }
 
 int ReduceCPUKernel::Run() {
-  if (mode_ == ReduceMode_ReduceMean) {
+  if (static_cast<ReduceMode>(mode_) == ReduceMode_ReduceMean) {
     ReduceMean();
   } else {
     MS_LOG(ERROR) << "Reduce mode error!";
@@ -167,8 +103,6 @@ kernel::LiteKernelMod *CpuReduceFp32KernelCreator(const std::vector<tensor::Tens
                                                   const kernel::KernelDesc &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == lite::OpT_Reduce);
-  //  parameter->name = opDef.name()->str().data();
-  //  parameter->type = opDef.attr_type();
   auto *kernel = new ReduceCPUKernel((ReduceParameter *)opParameter);
   auto ret = kernel->InferShape();
   if (0 != ret) {

@@ -23,13 +23,16 @@
 #include "session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/reduce.h"
 
-using mindspore::lite::ReduceMode;
-
 namespace mindspore::kernel {
 class ReduceCPUKernel : public LiteKernelMod {
  public:
   explicit ReduceCPUKernel(ReduceParameter *param)
-      : LiteKernelMod((OpParameter *)param), keep_dims_(param->keep_dims_), axes_(param->axes_){};  // todo reducemode
+      : LiteKernelMod((OpParameter *)param),
+        keep_dims_(param->keep_dims_),
+        num_axes_(param->num_axes_),
+        mode_(param->mode_) {
+    memcpy(axes_, param->axes_, sizeof(param->axes_));
+  };
   ~ReduceCPUKernel() override{};
   void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
 
@@ -40,12 +43,10 @@ class ReduceCPUKernel : public LiteKernelMod {
   void ReduceMean();
 
  private:
-  uint8_t data_shape_{0};
-  std::vector<size_t> input_shape_;
-  std::vector<size_t> output_shape_;
   bool keep_dims_;
-  std::vector<int32_t> axes_;
-  ReduceMode mode_;
+  int axes_[8];
+  int num_axes_;
+  int mode_;
 };
 }  // namespace mindspore::kernel
 
