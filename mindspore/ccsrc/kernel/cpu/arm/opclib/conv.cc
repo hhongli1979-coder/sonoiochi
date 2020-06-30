@@ -246,7 +246,7 @@ void Conv3x3(float *input_data, float *transed_weight, const float *bias_data, f
                             conv_param);
       // todo GEMM
       IndirectGemmFp32_8x8(tmp_dst_buffer, tile_buffer, transed_weight, NULL, 16, ic4, output_channel,
-                           UP_DIV(output_channel, 8) * 128  *sizeof(float), 1, 0, 0);
+                           UP_DIV(output_channel, 8) * 128 * sizeof(float), 1, 0, 0);
       Conv3x3OutputTransform(tmp_dst_buffer, tmp_out, bias_data, start_index, real_cal_num, out_w_block, conv_param);
     }
   }
@@ -489,7 +489,9 @@ void DwConv(const float *input_data, const float *weight_data, const float *bias
                                     ih * conv_param->input_w_ * conv_param->input_channel_ +
                                     iw * conv_param->input_channel_ + c;
                   auto weight_offest =
-                    kh * conv_param->kernel_w_ * conv_param->output_channel_ + kw * conv_param->output_channel_ + c;
+                    kh * conv_param->kernel_w_ * conv_param->output_channel_ + kw * conv_param->output_channel_ + c; // ic = gruop
+//                  auto weight_offest =
+//                    c * conv_param->kernel_h_ * conv_param->kernel_w_ + kh * conv_param->kernel_w_ + kw; // oc = group
                   output_data[dst_offest] += input_data[src_offest] * weight_data[weight_offest];
                 }
               }
