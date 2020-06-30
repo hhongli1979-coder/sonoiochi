@@ -96,7 +96,7 @@ kernel::LiteKernelMod *CpuConv3x3Uint8KernelCreator(const std::vector<tensor::Te
   MS_ASSERT(desc.type == lite::OpT_Conv2D);
   //  parameter->name = opDef.name()->str().data();
   //  parameter->type = opDef.attr_type();
-  auto *kernel = new Convolution3x3Uint8CPUKernel((ConvParameter *)opParameter);
+  auto *kernel = new Convolution3x3Uint8CPUKernel((OpParameter *)opParameter);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name

@@ -29,7 +29,7 @@ namespace mindspore::kernel {
 class ReduceCPUKernel : public LiteKernelMod {
  public:
   explicit ReduceCPUKernel(ReduceParameter *param)
-      : LiteKernelMod(), keep_dims_(param->keep_dims_), axes_(param->axes_) {}; // todo reducemode
+      : LiteKernelMod((OpParameter *)param), keep_dims_(param->keep_dims_), axes_(param->axes_){};  // todo reducemode
   ~ReduceCPUKernel() override{};
   void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
 

@@ -24,7 +24,7 @@
 namespace mindspore::kernel {
 class ConvolutionFP16CPUKernel : public LiteKernelMod {
  public:
-  explicit ConvolutionFP16CPUKernel(ConvParameter *parameter) : LiteKernelMod(parameter){};
+  explicit ConvolutionFP16CPUKernel(OpParameter *parameter) : LiteKernelMod(parameter){};
   ~ConvolutionFP16CPUKernel() override {
     delete conv_param_;
     delete packed_weight_;

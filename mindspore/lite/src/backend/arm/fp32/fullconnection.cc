@@ -102,7 +102,7 @@ kernel::LiteKernelMod *CpuFullConnectionFp32KernelCreator(const std::vector<tens
                                                           const OpParameter *opParameter, const device::Context *ctx,
                                                           const kernel::KernelDesc &desc) {
   MS_ASSERT(desc.type == lite::OpT_FullConnection);
-  auto *kernel = new FullconnectionCPUKernel((FullconnectionParameter *)opParameter);
+  auto *kernel = new FullconnectionCPUKernel((OpParameter *)opParameter);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name

@@ -25,7 +25,7 @@
 namespace mindspore::kernel{
 class SoftmaxCPUKernel : public LiteKernelMod {
  public:
-  explicit SoftmaxCPUKernel(SoftmaxParameter *parameter) : LiteKernelMod(){};
+  explicit SoftmaxCPUKernel(OpParameter *parameter) : LiteKernelMod(parameter){};
   ~SoftmaxCPUKernel() override = default;
 
   int Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) override;

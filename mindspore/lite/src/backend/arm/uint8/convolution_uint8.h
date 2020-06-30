@@ -26,7 +26,7 @@
 namespace mindspore::kernel {
 class ConvolutionUint8CPUKernel : public LiteKernelMod {
  public:
-  explicit ConvolutionUint8CPUKernel(ConvParameter *parameter) : LiteKernelMod(){};
+  explicit ConvolutionUint8CPUKernel(OpParameter *parameter) : LiteKernelMod(parameter){};
   ~ConvolutionUint8CPUKernel() override {
     delete conv_param_;
     delete packed_weight_;

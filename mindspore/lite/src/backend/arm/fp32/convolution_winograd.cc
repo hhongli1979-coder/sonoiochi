@@ -71,7 +71,7 @@ kernel::LiteKernelMod *CpuConvWinogradFp32KernelCreator(const std::vector<tensor
   MS_ASSERT(desc.type == lite::OpT_Conv2D);
   //  parameter->name = opDef.name()->str().data();
   //  parameter->type = opDef.attr_type();
-  auto *kernel = new ConvolutionWinogradCPUKernel((ConvParameter *)opParameter);
+  auto *kernel = new ConvolutionWinogradCPUKernel((OpParameter *)opParameter);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name

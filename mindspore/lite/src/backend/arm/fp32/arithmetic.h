@@ -34,7 +34,7 @@ class ArithmeticCPUKernel : public LiteKernelMod {
                                          float *output, int element_size, ArithmeticParameter *param);
 
  public:
-  explicit ArithmeticCPUKernel(ArithmeticParameter *parameter) : LiteKernelMod() {
+  explicit ArithmeticCPUKernel(OpParameter *parameter) : LiteKernelMod(parameter) {
     switch (parameter->op_parameter.type) {
       case OpT_Mul:
         arithmetic_run_ = ElementMul;

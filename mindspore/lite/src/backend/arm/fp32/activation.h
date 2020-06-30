@@ -62,7 +62,7 @@ struct ActivationParameter {
 class ActivationCPUKernel : public LiteKernelMod {
  public:
   explicit ActivationCPUKernel(ActivationParameter *param)
-      : LiteKernelMod(), type_(param->activation_type_), alpha_(param->alpha_){};
+      : LiteKernelMod((OpParameter *)param), type_(param->activation_type_), alpha_(param->alpha_){};
   ~ActivationCPUKernel() override{};
   void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
 

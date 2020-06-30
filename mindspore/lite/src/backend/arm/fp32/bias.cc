@@ -84,7 +84,7 @@ kernel::LiteKernelMod *CpuBiasFp32KernelCreator(const std::vector<tensor::Tensor
   MS_ASSERT(desc.type == lite::OpT_BiasAdd);
   //  parameter->name = opDef.name()->str().data();
   //  parameter->type = opDef.attr_type();
-  auto *kernel = new BiasCPUKernel((ArithmeticParameter *)opParameter);
+  auto *kernel = new BiasCPUKernel((OpParameter *)opParameter);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
