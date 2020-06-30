@@ -130,8 +130,8 @@ STATUS FormatTransPass::DoNodeInoutFormatTrans(GraphDefT *graph) {
         if (!IsContain(GetNhwcOpList(), GetOpType(**iter))) {
           continue;
         }
-        beforeNodeType = kNHWC2NCHW;
-        afterNodeType = kNCHW2NHWC;
+        beforeNodeType = kNCHW2NHWC;
+        afterNodeType =  kNHWC2NCHW;
       } else {
         MS_LOG(ERROR) << "Unsupported fmk: " << fmkType;
         return RET_ERROR;
