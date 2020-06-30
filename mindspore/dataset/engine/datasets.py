@@ -46,6 +46,7 @@ from .validators import check_batch, check_shuffle, check_map, check_filter, che
     check_generatordataset, check_sync_wait, check_zip_dataset, check_add_column, check_textfiledataset, check_concat, \
     check_split, check_bucket_batch_by_length, check_cluedataset
 from ..core.datatypes import mstype_to_detype, mstypelist_to_detypelist
+from ..core.configuration import config
 
 try:
     context = import_module("mindspore.context")
@@ -136,7 +137,10 @@ class Dataset:
     def __init__(self, num_parallel_workers=None):
         self.children = []
         self.parent = []
-        self.num_parallel_workers = num_parallel_workers
+        if num_parallel_workers is None:
+            self.num_parallel_workers = config.get_num_parallel_workers()
+        else:
+            self.num_parallel_workers = num_parallel_workers
         self._device_iter = 0
         self._input_indexs = ()
         self._output_types = None
