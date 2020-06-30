@@ -127,7 +127,9 @@ int ArithmeticCPUKernel::Run() {
     delete[] tile_data0;
     delete[] tile_data1;
   } else {
-    arithmetic_run_(input0_data, input1_data1, output_data, element_num);
+    if (arithmetic_run_) {
+      arithmetic_run_(input0_data, input1_data1, output_data, element_num);
+    }
   }
   return 0;
 }

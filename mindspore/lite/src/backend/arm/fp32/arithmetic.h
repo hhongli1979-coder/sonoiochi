@@ -51,6 +51,7 @@ class ArithmeticCPUKernel : public LiteKernelMod {
         arithmetic_broadcast_run_ = BroadcastSub;
         break;
       default:
+          std::cout << "********************************8ArithmeticCPUKernel8" << std::endl;
         break;
     }
     arithmeticParameter_ = (ArithmeticParameter *)parameter;
