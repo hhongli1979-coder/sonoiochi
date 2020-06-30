@@ -23,10 +23,6 @@
 #include "mindspore/ccsrc/pre_activate/ascend/ir_fusion/matmul_biasadd_fusion.h"
 #include "mindspore/ccsrc/pre_activate/ascend/lite/conv_bn_relu_fusion.h"
 
-//#include "aware_quantizer.h"
-//#include "weight_quantizer.h"
-//#include "post_training.h"
-
 #include "converter.h"
 
 using std::string;
@@ -39,6 +35,7 @@ AnfTransform::~AnfTransform() = default;
 void AnfTransform::SetGraphDef(mindspore::lite::GraphDefT *_dstDef) { graphDefT = _dstDef; }
 
 FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr old_graph) {
+  return old_graph;
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
   //auto pass1 = std::make_shared<opt::MatmulBiasaddFusion>();

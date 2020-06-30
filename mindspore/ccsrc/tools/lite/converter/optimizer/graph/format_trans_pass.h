@@ -18,10 +18,10 @@
 #define MINDSPORE_PREDICT_FORMAT_TRANS_PASS_H
 
 #include "tools/lite/converter/optimizer.h"
-#include "converter/common/graph_util.h"
+#include "tools/lite/converter/common/graph_util.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 enum FormatTransNodeType { kNCHW2NHWC, kNHWC2NCHW };
 
 class FormatTransPass : public GraphPass {
@@ -49,7 +49,7 @@ class FormatTransPass : public GraphPass {
   QuantType quantType = QuantType_QUANT_NONE;
   FmkType fmkType = FmkType_TF;
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_FORMAT_TRANS_PASS_H

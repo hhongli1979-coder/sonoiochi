@@ -25,8 +25,8 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-void MatrixAdd(float *C, const float *A, const float *B, size_t widthC4, size_t cStride, size_t aStride,
-               size_t bStride, size_t height);
+void MatrixAdd(const float* matDataA, const float* matDataB, float* matDataC,
+ size_t aStride, size_t bStride, size_t cStride, size_t width, size_t height);
 
 #ifdef __cplusplus
 }

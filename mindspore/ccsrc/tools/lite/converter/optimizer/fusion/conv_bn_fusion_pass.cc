@@ -22,7 +22,7 @@
 #include "utils/log_adapter.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 #define CAFFE_BATCHNORM_OP_WEIGHT_NUM 2
 #define TF_BATCHNORM_OP_WEIGHT_NUM 4
 #define CAFFE_BATCHNORM_MEAN_INDEX 0
@@ -218,5 +218,5 @@ STATUS ConvBNFusionPass::GetBnEpsilon(GraphDefT *graph, std::shared_ptr<Path> bn
   }
   return RET_OK;
 }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

@@ -42,6 +42,9 @@ else()
     endforeach ()
 endif()
 
+file(GLOB_RECURSE LITE_UT_SRCS ./device/cpu/arm/*.cc ./kernel/cpu/arm/*.cc)
+list(REMOVE_ITEM UT_SRCS ${LITE_UT_SRCS})
+
 file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/ir/*.cc"
         "../../../mindspore/ccsrc/common/*.cc"

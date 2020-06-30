@@ -18,7 +18,7 @@
 #include "src/operator/cpu/creator/slice.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 // todo  if slice op has placeholder tensor
 STATUS SliceConstFoldPass::Run(GraphNode *graphNode) { return ConstFoldPass::Run(graphNode); }
 
@@ -61,5 +61,5 @@ STATUS SliceConstFoldPass::DoFold(SubGraphDefT *subGraph, OpDefT *node) {
   CopyTensor2TensorDefT(outputs.front(), this->outputTensor);
   return RET_OK;
 }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

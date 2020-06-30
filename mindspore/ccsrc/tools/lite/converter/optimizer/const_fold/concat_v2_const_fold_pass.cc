@@ -18,7 +18,7 @@
 #include "src/operator/cpu/creator/concat.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 using namespace std;
 
 STATUS ConcatV2ConstFoldPass::Run(GraphNode *graphNode) { return ConstFoldPass::Run(graphNode); }
@@ -62,5 +62,5 @@ STATUS ConcatV2ConstFoldPass::DoFold(SubGraphDefT *subGraph, OpDefT *node) {
   CopyTensor2TensorDefT(outputs.front(), this->outputTensor);
   return RET_OK;
 }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

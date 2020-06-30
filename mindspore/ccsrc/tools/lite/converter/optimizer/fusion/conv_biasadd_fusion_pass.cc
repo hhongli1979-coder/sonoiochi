@@ -25,7 +25,7 @@
 #include "common/op_utils.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 #define CONV_BIASADD_MATCH_PATH_LEN 2
 #define BIASADD_OP_BIAS_INDEX_IN_WEIGHT 0
 #define BIASADD_OP_INPUT_NUM 2
@@ -275,5 +275,5 @@ ConvBiasAddFusionPass::~ConvBiasAddFusionPass() {
   }
 }
 
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

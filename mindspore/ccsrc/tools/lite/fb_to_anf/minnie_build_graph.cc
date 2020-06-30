@@ -27,6 +27,7 @@
 namespace mindspore {
 namespace lite {
 PrimitivePtr SetConv2DAttr(const OpDef *nodedef) {
+  MS_LOG(ERROR) << "get into conv2d";
   MS_EXCEPTION_IF_NULL(nodedef);
   auto attrs = nodedef->attr_as_Conv2D();
   PrimitivePtr prim;
@@ -47,6 +48,8 @@ PrimitivePtr SetConv2DAttr(const OpDef *nodedef) {
   prim->AddAttr("kernel_size", MakeValue<std::vector<int>>({attrs->kernelH(), attrs->kernelW()}));
   prim->AddAttr("stride", MakeValue<std::vector<int>>({1, 1, attrs->strideH(), attrs->strideW()}));
   prim->AddAttr("out_channel", MakeValue<int>(attrs->channelOut()));
+  MS_LOG(ERROR) << "get out conv2d";
+
   return prim;
 }
 
@@ -185,7 +188,7 @@ void MinnieBuildGraph::FbTest(const GraphDef *graph_def) {
   if (prim->GetAttr("group")) MS_LOG(INFO) << "find group";
 }
 
-void MinnieBuildGraph::Build(const GraphDef *graph_def) {
+FuncGraphPtr MinnieBuildGraph::Build(const GraphDef *graph_def) {
   MS_EXCEPTION_IF_NULL(graph_def);
   for (size_t i = 0; i < graph_def->subgraphs()->begin()->nodes()->size(); i++) {
     auto node_def = graph_def->subgraphs()->begin()->nodes()->GetAs<OpDef>(i);
@@ -223,9 +226,11 @@ void MinnieBuildGraph::Build(const GraphDef *graph_def) {
         op_inputs.push_back(node);
       }
       auto cnode = anf_graph_->NewCNode(op_inputs);
+      cnode->set_fullname_with_scope(node_name);
       AddNode(node_name, cnode);
     }
   }
+  return anf_graph_;
 }
 
 void MinnieBuildGraph::ConverterIndex(const flatbuffers::Vector<unsigned int> *src_index,
@@ -287,6 +292,7 @@ void MinnieBuildGraph::ConverterTensor(const TensorDef *tensordef, ParameterPtr 
 
 PrimitivePtr MinnieBuildGraph::ConverterOperatorAttr(const OpDef *nodedef) {
   std::string opname = EnumNameOpT(nodedef->attr_type());
+  MS_LOG(ERROR) << opname;
   VNodeConverter set_op_attrs_func = vnodeConverters[opname];
   auto prim = set_op_attrs_func(nodedef);
   MS_EXCEPTION_IF_NULL(prim);

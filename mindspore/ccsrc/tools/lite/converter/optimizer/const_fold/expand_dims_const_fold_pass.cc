@@ -19,7 +19,7 @@
 #include "src/operator/cpu/creator/expand_dim.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 STATUS ExpandDimsConstFoldPass::Run(GraphNode *graphNode) { return ConstFoldPass::Run(graphNode); }
 
 STATUS ExpandDimsConstFoldPass::CreateOp(SubGraphDefT *subGraph, OpDefT *node) {
@@ -61,5 +61,5 @@ STATUS ExpandDimsConstFoldPass::DoFold(SubGraphDefT *subGraph, OpDefT *node) {
   CopyTensor2TensorDefT(outputs.front(), this->outputTensor);
   return RET_OK;
 }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

@@ -31,7 +31,7 @@ set_target_properties(_converter_common_obj PROPERTIES COMPILE_FLAGS "-Wno-unuse
 file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     "converter.cc"
     "converter_flags.cc"
-#    "graphdef_transform.cc"
+    "graphdef_transform.cc"
     "anf_transform.cc"
     "optimizer.cc"
 )
@@ -47,6 +47,7 @@ file(GLOB_RECURSE CONVERTER_UTILS_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
 
 add_subdirectory(parser/caffe)
 add_subdirectory(parser/anf)
+add_subdirectory(optimizer)
 add_subdirectory(common)
 
 #list(APPEND SUB_OBJECTS_SRC $<TARGET_OBJECTS:_converter_obj>)
@@ -61,7 +62,22 @@ add_dependencies(converter_lite  convert_onnx_proto _converter_obj _converter_co
 
 include_directories(../pre_activate)
 
-target_link_libraries(converter_lite PRIVATE _converter_obj _converter_common_obj caffe_parser_mid anf_parser_mid ${PYTHON_LIB} ${SECUREC_LIBRARY} mindspore mindspore_gvar ${PYTHON_LIBRARIES} mindspore::protobuf converter_common_mid mindspore::glog _mindspore_pre_activate_obj)
+target_link_libraries(converter_lite PRIVATE
+        _converter_obj
+        _converter_common_obj
+        caffe_parser_mid
+        anf_parser_mid
+        node_mid
+        graph_pass_mid
+        fusion_mid
+        ${PYTHON_LIB}
+        ${SECUREC_LIBRARY}
+        mindspore
+        mindspore_gvar
+        ${PYTHON_LIBRARIES}
+        mindspore::protobuf
+        converter_common_mid
+        mindspore::glog)
 
 # if (USE_GLOG)
 #     target_link_libraries(converter PRIVATE mindspore::glog)

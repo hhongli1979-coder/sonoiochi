@@ -17,12 +17,15 @@
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_ADD_H
 
 #include <vector>
-#include "kernel/cpu/arm/common/op_attribute.h"
+#include "kernel/cpu/arm/lite_kernel.h"
+#include "ir/anf.h"
+#include "session/anf_runtime_algorithm.h"
+#include "mindspore/ccsrc/kernel/cpu/arm/opclib/op_attribute.h"
 
 namespace mindspore::kernel {
 class AddCPUKernel : public LiteKernelMod {
  public:
-  explicit AddCPUKernel(AddParameter *parameter) : LiteKernelMod(parameter){};
+  explicit AddCPUKernel(AddParameter *parameter) : LiteKernelMod(){};
   ~AddCPUKernel() override {
     delete output_shape_;
     free(input_sizes_);
@@ -35,7 +38,8 @@ class AddCPUKernel : public LiteKernelMod {
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
     return false;
   };
-  int Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) override;
+  int Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs,
+           device::Context *context = nullptr) override;
   int InferShape() override;
   int ReSize() override;
   int Run() override;

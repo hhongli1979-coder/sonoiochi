@@ -22,7 +22,7 @@
 #include "securec/include/securec.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 class TileConstFoldPass : public ConstFoldPass {
  public:
   TileConstFoldPass() : ConstFoldPass(OpT_Tile){};
@@ -35,7 +35,7 @@ class TileConstFoldPass : public ConstFoldPass {
 
   STATUS DoFold(SubGraphDefT *subGraph, OpDefT *node) override;
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_TILE_CONST_FOLD_PASS_H

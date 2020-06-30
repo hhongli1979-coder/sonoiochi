@@ -23,7 +23,7 @@
 #include "converter/common/tensor_util.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 enum DTypeTransNodeType { kUint8ToFP32, kFP32ToUint8 };
 
 class DTypeTransPass : public GraphPass {
@@ -83,7 +83,7 @@ class DTypeTransPass : public GraphPass {
     return std::move(newOpDef);
   };
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_DTYPE_TRANS_PASS_H

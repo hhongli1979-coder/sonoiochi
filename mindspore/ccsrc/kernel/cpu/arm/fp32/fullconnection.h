@@ -17,16 +17,17 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_FULLCONNECTION_H_
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_FULLCONNECTION_H_
 
-#include "kernel/cpu/arm/common/op_attribute.h"
-
-struct FcParameter : public mindspore::kernel::OpParameter {};
+#include "kernel/cpu/arm/lite_kernel.h"
+#include "ir/anf.h"
+#include "session/anf_runtime_algorithm.h"
+#include "mindspore/ccsrc/kernel/cpu/arm/opclib/op_attribute.h"
 
 namespace mindspore::kernel {
 void fc(float *a_ptr, float *b_ptr, float *bias_ptr, float *out, FullconnectionParameter *fc_param);
 
 class FullconnectionCPUKernel : public LiteKernelMod {
  public:
-  explicit FullconnectionCPUKernel(FullconnectionParameter *parameter) : LiteKernelMod(parameter){};
+  explicit FullconnectionCPUKernel(FullconnectionParameter *parameter) : LiteKernelMod(){};
   ~FullconnectionCPUKernel() override = default;
 
   int Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) override;

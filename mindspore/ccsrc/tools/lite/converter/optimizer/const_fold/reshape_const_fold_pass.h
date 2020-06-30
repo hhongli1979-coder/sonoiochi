@@ -20,7 +20,7 @@
 #include "converter/optimizer/const_fold/const_fold_pass.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 class ReshapeConstFoldPass : public ConstFoldPass {
  public:
   ReshapeConstFoldPass() : ConstFoldPass(OpT_Reshape){};
@@ -36,7 +36,7 @@ class ReshapeConstFoldPass : public ConstFoldPass {
  private:
   STATUS CalNewShape(const TensorDefT &inTensor, std::vector<int64_t> &outShape);
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_RESHAPE_CONST_FOLD_PASS_H

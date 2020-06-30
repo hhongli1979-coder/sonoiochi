@@ -21,7 +21,7 @@
 #include "converter/optimizer/const_fold/const_fold_pass.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 class RangeConstFoldPass : public ConstFoldPass {
  public:
   RangeConstFoldPass() : ConstFoldPass(OpT_Range){};
@@ -34,7 +34,7 @@ class RangeConstFoldPass : public ConstFoldPass {
 
   STATUS DoFold(SubGraphDefT *subGraph, OpDefT *node) override;
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_RANGE_CONST_FOLD_PASS_H

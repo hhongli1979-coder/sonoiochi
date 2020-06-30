@@ -18,12 +18,15 @@
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_UINT8_CONVOLUTION_UINT8_H_
 
 #include <vector>
+#include "kernel/cpu/arm/lite_kernel.h"
+#include "ir/anf.h"
+#include "session/anf_runtime_algorithm.h"
 #include "kernel/cpu/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {
 class ConvolutionUint8CPUKernel : public LiteKernelMod {
  public:
-  explicit ConvolutionUint8CPUKernel(ConvParameter *parameter) : LiteKernelMod(parameter){};
+  explicit ConvolutionUint8CPUKernel(ConvParameter *parameter) : LiteKernelMod(){};
   ~ConvolutionUint8CPUKernel() override {
     delete conv_param_;
     delete packed_weight_;

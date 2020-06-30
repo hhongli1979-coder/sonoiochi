@@ -21,7 +21,7 @@
 #include "converter/common/graph_util.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 constexpr const char *MATMUL_NAME = "MATMUL";
 
 class MatMulBiasAddFusionPass : public FusionPass {
@@ -72,7 +72,7 @@ class MatMulBiasAddFusionPass : public FusionPass {
     return std::move(newOpDef);
   };
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_MATMUL_BIASADD_FUSION_PASS_H

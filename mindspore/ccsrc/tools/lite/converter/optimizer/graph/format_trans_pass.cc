@@ -14,15 +14,15 @@
  * limitations under the License.
  */
 
-#include "format_trans_pass.h"
-#include "converter/common/converter_op_utils.h"
-#include "converter/common/node_util.h"
+#include "tools/lite/converter/optimizer/graph/format_trans_pass.h"
+#include "tools/lite/converter/common/converter_op_utils.h"
+#include "tools/lite/converter/common/node_util.h"
 #include "utils/log_adapter.h"
-#include "common/common.h"
-#include "common/utils.h"
+#include "tools/lite/common/common.h"
+#include "tools/lite/common/utils.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 #define kMinInputNum 1
 #define kOutputNum 1
 
@@ -33,12 +33,12 @@ STATUS FormatTransPass::Run(GraphDefT *graph) {
   MS_ASSERT(graph != nullptr);
   auto status = DoModelInputFormatTrans(graph);
   if (status != RET_OK) {
-    MS_LOGE("DoModelInputFormatTrans failed : %d", status);
+//    //MS_LOGE("DoModelInputFormatTrans failed : %d", status);
     return status;
   }
   status = DoNodeInoutFormatTrans(graph);
   if (status != RET_OK) {
-    MS_LOGE("DoNodeInoutFormatTrans failed : %d", status);
+//    //MS_LOGE("DoNodeInoutFormatTrans failed : %d", status);
     return status;
   }
   return RET_OK;
@@ -71,7 +71,7 @@ STATUS FormatTransPass::DoModelInputFormatTrans(GraphDefT *graph) {
             STATUS status = RET_OK;
             iter = InsertFormatTransNode(subGraph, iter, kBefore, inputIndexIdx, kNCHW2NHWC, status);
             if (status != RET_OK) {
-              MS_LOGE("InsertNchw2NhwcNode before %s failed", (*iter)->name.c_str());
+              //MS_LOGE("InsertNchw2NhwcNode before %s failed", (*iter)->name.c_str());
               return status;
             }
             // set first tensor format to nchw
@@ -127,29 +127,29 @@ STATUS FormatTransPass::DoNodeInoutFormatTrans(GraphDefT *graph) {
         beforeNodeType = kNCHW2NHWC;
         afterNodeType = kNHWC2NCHW;
       } else {
-        MS_LOGE("Unsupported fmk: %d", fmkType);
+        //MS_LOGE("Unsupported fmk: %d", fmkType);
         return RET_ERROR;
       }
       auto &node = *iter;
       auto nodeName = node->name;
       if (node->inputIndex.size() < kMinInputNum) {
-        MS_LOGE("Op should have %u input tensor at least", kMinInputNum);
+        //MS_LOGE("Op should have %u input tensor at least", kMinInputNum);
         return RET_ERROR;
       }
       if (node->outputIndex.size() != kOutputNum) {
-        MS_LOGE("Op should have %u output tensor", kOutputNum);
+        //MS_LOGE("Op should have %u output tensor", kOutputNum);
         return RET_ERROR;
       }
       STATUS status;
       iter = InsertFormatTransNode(subGraph, iter, kBefore, 0, beforeNodeType, status);
       if (status != RET_OK) {
-        MS_LOGE("InsertNhwc2NchwNode before %s failed", nodeName.c_str());
+        //MS_LOGE("InsertNhwc2NchwNode before %s failed", nodeName.c_str());
         return RET_ERROR;
       }
 
       iter = InsertFormatTransNode(subGraph, iter, kAfter, 0, afterNodeType, status);
       if (status != RET_OK) {
-        MS_LOGE("InsertNchw2NhwcNode after %s failed", nodeName.c_str());
+        //MS_LOGE("InsertNchw2NhwcNode after %s failed", nodeName.c_str());
         return RET_ERROR;
       }
     }
@@ -170,7 +170,7 @@ NodeIter FormatTransPass::InsertFormatTransNode(std::unique_ptr<SubGraphDefT> &s
   }
   auto transNode = std::unique_ptr<OpDefT>(new (std::nothrow) OpDefT);
   if (transNode == nullptr) {
-    MS_LOGE("new TransNode failed");
+    //MS_LOGE("new TransNode failed");
     errorCode = RET_ERROR;
     return subGraph->nodes.end();
   }
@@ -190,5 +190,5 @@ void FormatTransPass::SetQuantType(QuantType quantType) { this->quantType = quan
 
 void FormatTransPass::SetFmk(FmkType fmkType) { this->fmkType = fmkType; }
 
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

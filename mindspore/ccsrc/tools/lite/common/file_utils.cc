@@ -16,6 +16,7 @@
 #include "stdlib.h"
 #include <fcntl.h>
 #include <climits>
+#include <cmath>
 #include "tools/lite/common/file_utils.h"
 #include "securec/include/securec.h"
 
@@ -97,6 +98,28 @@ int WriteToBin(const std::string& file_path, void *data, size_t size) {
   }
   out_file.write(reinterpret_cast<char *>(data), size);
   return 0;
+}
+
+void CompareOutput(float *output_data, std::string file_path) {
+  size_t output_size;
+  auto ground_truth = reinterpret_cast<float *>(mindspore::lite::ReadFile(file_path.c_str(), &output_size));
+  size_t output_num = output_size / sizeof(float);
+  printf("output num : %zu\n", output_num);
+
+  float error = 0;
+  for (size_t i = 0; i < output_num; i++) {
+    float abs = fabs(output_data[i] - ground_truth[i]);
+    if (abs > 0.00001) {
+      error += abs;
+    }
+  }
+  error /= output_num;
+  if (error < 0.0001) {
+    printf("Congratulations!! Output is equal to ground truth !\n");
+  } else {
+    printf("has accuracy error!\n");
+    printf("%f\n", error);
+  }
 }
 //std::string GetAndroidPackageName() {
 //  static std::string packageName;

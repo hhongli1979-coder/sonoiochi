@@ -14,9 +14,10 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/arm/common/pack.h"
+#include <cstring>
+#include <cstdlib>
+#include "kernel/cpu/arm/opclib/pack.h"
 
-namespace mindspore::kernel {
 Packed::~Packed() {
   if (data_ != nullptr) {
     free(data_);
@@ -225,7 +226,7 @@ void Im2ColPack(float16_t *input_data, ConvParameter *conv_param, Packed *packed
 #endif
 
 void PackWeight(float *weight_data, ConvParameter *conv_param, Packed *packed_weight) {
-  // original weight format : hwio
+  // original weight format : ohwi
   int tile_num = 8;
   int inchannel_block = 4;
   int kernel_h = conv_param->kernel_h_;
@@ -245,23 +246,23 @@ void PackWeight(float *weight_data, ConvParameter *conv_param, Packed *packed_we
   int block_size = pack_weight_size / kernel_block;
 
   for (int m = 0; m < kernel_plane; m++) {
-    int kernel_plane_stride = m * out_channel * in_channel;
+    int kernel_plane_stride = m * in_channel;
     int packed_kernel_plane_stride = m * unit_size * channel_block;
     for (int i = 0; i < channel_block; i++) {
-      int channel_block_stride = kernel_plane_stride + i * inchannel_block * out_channel;
+      int channel_block_stride = kernel_plane_stride + i * inchannel_block;
       int packed_channel_block_size = packed_kernel_plane_stride + i * unit_size;
       int ic_remainder = in_channel - i * channel_block * inchannel_block;
       int real_ic_num = ic_remainder < inchannel_block ? ic_remainder : inchannel_block;
       for (int h = 0; h < real_ic_num; h++) {
-        int block_stride = channel_block_stride + h * out_channel;
+        int block_stride = channel_block_stride + h;
         int packed_block_stride = packed_channel_block_size + h * tile_num;
         for (int j = 0; j < kernel_block; j++) {
-          int kernel_block_stride = block_stride + j * tile_num;
+          int kernel_block_stride = block_stride + j * tile_num * kernel_plane * in_channel;
           int packed_kernel_block_size = packed_block_stride + j * block_size;
           int oc_remainder = out_channel - j * tile_num;
           int real_oc_num = oc_remainder < tile_num ? oc_remainder : tile_num;
           for (int k = 0; k < real_oc_num; k++) {
-            float *origin_data_ptr = weight_data + kernel_block_stride + k;
+            float *origin_data_ptr = weight_data + kernel_block_stride + k * kernel_plane * in_channel;
             float *packed_data_ptr = packed_weight_data + packed_kernel_block_size + k;
             *packed_data_ptr = *origin_data_ptr;
           }
@@ -499,7 +500,7 @@ void PackWeightToC8(const uint8_t *origin_weight_data, int16_t *packed_weight_da
   int input_channel = conv_param->input_channel_;
   int ic8 = UP_DIV(input_channel, C8NUM);
   int output_channel = conv_param->output_channel_;
-  int filter_zp = conv_param->quant_arg_->weight_zero_point_[0];
+  int filter_zp = conv_param->quant_arg_.weight_zero_point_[0];
   int kernel_plane = conv_param->kernel_h_ * conv_param->kernel_w_;
 
   for (int k = 0; k < kernel_plane; k++) {
@@ -542,4 +543,3 @@ void PackWeightToC4(const float *origin_weight_data, float *packed_weight_data, 
     }
   }
 }
-}  // namespace mindspore::kernel

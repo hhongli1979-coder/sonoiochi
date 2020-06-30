@@ -25,7 +25,7 @@ Graph::Graph() = default;
 
 Graph::~Graph() = default;
 
-std::vector<SubGraph *> Graph::GetSubgraphs() const { return this->subGraphs; }
+std::vector<OrderedKernels *> Graph::GetSubgraphs() const { return this->subGraphs; }
 
 Graph *Graph::CreateGraph(const uint8_t *buf, size_t size, Context *context) {
   if (buf == nullptr) {
@@ -56,9 +56,9 @@ int Graph::Build(const lite::GraphDef *graphDef, Context *context) {
   }
 
   for (size_t i = 0; i < graphDef->subgraphs()->size(); i++) {
-    auto *subGraph = SubGraph::CreateSubGraph(graphDef->subgraphs()->GetAs<lite::SubGraphDef>(i), context);
+    auto *subGraph = OrderedKernels::CreateFromSubGraphDef(graphDef->subgraphs()->GetAs<lite::SubGraphDef>(i), context);
     if (nullptr == subGraph) {
-      MS_LOG(ERROR) << "CreateSubGraph return nullptr";
+      MS_LOG(ERROR) << "CreateFromSubGraphDef return nullptr";
       return -1;
     }
     this->subGraphs.emplace_back(subGraph);
@@ -67,16 +67,40 @@ int Graph::Build(const lite::GraphDef *graphDef, Context *context) {
   return 0;
 }
 
-SubGraph::SubGraph() = default;
+OrderedKernels::OrderedKernels() = default;
 
-SubGraph::~SubGraph() = default;
+OrderedKernels::~OrderedKernels() = default;
 
-SubGraph *SubGraph::CreateSubGraph(const lite::SubGraphDef *subGraphDef, Context *context) {
+OrderedKernels *OrderedKernels::CreateFromBuf(const uint8_t *buf, size_t size, Context *context) {
+  if (buf == nullptr) {
+    MS_LOG(ERROR) << "The input buffer is nullptr.";
+    return nullptr;
+  }
+
+  flatbuffers::Verifier verifier((const uint8_t *)(buf), size);
+  if (!lite::VerifyGraphDefBuffer(verifier)) {
+    MS_LOG(ERROR) << "The input buffer is not a valid flatbuffer.";
+    return nullptr;
+  }
+
+  auto *graphDef = lite::GetGraphDef(buf);
+  auto graph = std::make_unique<Graph>();
+  
+  auto *subGraphDef = graphDef->subgraphs()->GetAs<lite::SubGraphDefT>(0);
+  auto ret = graph->Build(graphDef, context);
+  if (0 != ret) {
+    MS_LOG(ERROR) << "Build Graph failed.";
+    return nullptr;
+  }
+  return graph.release();
+}
+
+OrderedKernels *OrderedKernels::CreateFromSubGraphDef(const lite::SubGraphDef *subGraphDef, Context *context) {
   if (subGraphDef == nullptr) {
     MS_LOG(ERROR) << "The input subGraphDef is nullptr.";
     return nullptr;
   }
-  auto subGraph = std::make_unique<SubGraph>();
+  auto subGraph = std::make_unique<OrderedKernels>();
   auto ret = subGraph->Build(subGraphDef, context);
   if (0 != ret) {
     MS_LOG(ERROR) << "Build SubGraph failed.";
@@ -85,9 +109,9 @@ SubGraph *SubGraph::CreateSubGraph(const lite::SubGraphDef *subGraphDef, Context
   return subGraph.release();
 }
 
-std::vector<LiteKernelMod *> SubGraph::GetKernels() const { return this->kernels; }
+std::vector<LiteKernelMod *> OrderedKernels::GetKernels() const { return this->kernels; }
 
-int SubGraph::Build(const lite::SubGraphDef *subGraphDef, Context *context) {
+int OrderedKernels::Build(const lite::SubGraphDef *subGraphDef, Context *context) {
   if (subGraphDef == nullptr) {
     MS_LOG(ERROR) << "The input subGraphDef is nullptr.";
     return -1;
@@ -129,7 +153,7 @@ bool IsContain(const std::vector<T> &vec, T element) {
   return false;
 }
 
-int SubGraph::ConvertTensors(const lite::SubGraphDef *subGraphDef) {
+int OrderedKernels::ConvertTensors(const lite::SubGraphDef *subGraphDef) {
   uint32_t tensorCount = subGraphDef->allTensors()->size();
   for (uint32_t i = 0; i < tensorCount; i++) {
     auto *tensorDef = subGraphDef->allTensors()->GetAs<lite::TensorDef>(i);
@@ -164,7 +188,7 @@ int SubGraph::ConvertTensors(const lite::SubGraphDef *subGraphDef) {
   return 0;
 }
 
-int SubGraph::ConvertKernels(const lite::SubGraphDef *subGraphDef, Context *context) {
+int OrderedKernels::ConvertKernels(const lite::SubGraphDef *subGraphDef, Context *context) {
   uint32_t kernelCount = subGraphDef->nodes()->size();
   for (uint32_t i = 0; i < kernelCount; i++) {
     auto opDef = subGraphDef->nodes()->GetAs<lite::OpDef>(i);
@@ -189,7 +213,7 @@ int SubGraph::ConvertKernels(const lite::SubGraphDef *subGraphDef, Context *cont
   return 0;
 }
 
-int SubGraph::InitGraphInOutTensor(const lite::SubGraphDef *subGraphDef) {
+int OrderedKernels::InitGraphInOutTensor(const lite::SubGraphDef *subGraphDef) {
   for (size_t i = 0; i < subGraphDef->inputIndex()->size(); i++) {
     auto index = size_t(subGraphDef->inputIndex()->GetAs<uint32_t>(i));
     MS_ASSERT(tensors.size() > index);
@@ -201,17 +225,17 @@ int SubGraph::InitGraphInOutTensor(const lite::SubGraphDef *subGraphDef) {
       MS_LOG(ERROR) << "Malloc tensor data failed: " << ret;
       return ret;
     }
-    graphInTensors.push_back(tensor);
+    inTensors.push_back(tensor);
   }
   for (size_t i = 0; i < subGraphDef->outputIndex()->size(); i++) {
     auto index = size_t(subGraphDef->outputIndex()->GetAs<uint32_t>(i));
     MS_ASSERT(tensors.size() > index);
-    graphOutTensors.push_back(tensors.at(index));
+    outTensors.push_back(tensors.at(index));
   }
   return 0;
 }
 
-int SubGraph::SortKernels() {
+int OrderedKernels::SortKernels() {
   std::vector<tensor::Tensor *> sink_tensors;
   for (auto *tensor : tensors) {
     if (tensor->IsConst()) {

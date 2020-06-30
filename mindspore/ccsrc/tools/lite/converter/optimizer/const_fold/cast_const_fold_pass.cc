@@ -21,7 +21,7 @@
 #define CAST_OUTPUT_NUM 1
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 STATUS CastConstFoldPass::Run(GraphNode *graphNode) { return ConstFoldPass::Run(graphNode); }
 
 STATUS CastConstFoldPass::CreateOp(SubGraphDefT *subGraph, OpDefT *node) {
@@ -63,5 +63,5 @@ STATUS CastConstFoldPass::DoFold(SubGraphDefT *subGraph, OpDefT *node) {
   CopyTensor2TensorDefT(outputs.front(), this->outputTensor);
   return RET_OK;
 }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

@@ -18,10 +18,10 @@
 #define MINDSPORE_PREDICT_TOPOLOGICAL_SORT_PASS_H
 
 #include "tools/lite/converter/optimizer.h"
-#include "converter/common/graph_util.h"
+#include "tools/lite/converter/common/graph_util.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 class TopologicalSortPass : public GraphPass {
  public:
   TopologicalSortPass() = default;
@@ -35,7 +35,7 @@ class TopologicalSortPass : public GraphPass {
 
   bool IsNodeNonDepend(std::unique_ptr<OpDefT> &node, std::vector<size_t> &sinkedTensorIdxes);
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_TOPOLOGICAL_SORT_PASS_H

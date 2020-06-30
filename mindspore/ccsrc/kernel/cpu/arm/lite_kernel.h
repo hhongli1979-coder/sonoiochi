@@ -22,6 +22,7 @@
 #include "utils/context/ms_context.h"
 #include "device/cpu/arm/context.h"
 #include "ir/lite/tensor.h"
+#include "kernel/cpu/arm/opclib/op_attribute.h"
 
 using mindspore::kernel::AddressPtr;
 namespace mindspore::kernel {
@@ -39,35 +40,45 @@ struct KernelDesc {
   }
 };
 
-struct OpParameter {
-  char *name{};
-  lite::OpT type{};
-};
-
 class LiteKernelMod : public KernelMod {
  public:
+  // todo delete later
+  LiteKernelMod() {};
   explicit LiteKernelMod(OpParameter *opParameter) : opParameter(opParameter){};
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
     return false;
   };
   const std::vector<size_t> &GetInputSizeList() const override {
-    auto *ret = new std::vector<size_t>(0);
-    return *ret;
+    return {};
   }
 
   const std::vector<size_t> &GetOutputSizeList() const override {
-    auto *ret = new std::vector<size_t>(0);
-    return *ret;
+    return {};
   }
 
   const std::vector<size_t> &GetWorkspaceSizeList() const override {
-    auto *ret = new std::vector<size_t>(0);
-    return *ret;
+    return {};
   }
 
   virtual int Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) {
-    return -1;
+    for (auto *tensor : inputs) {
+      auto *data = tensor->Data();
+      if (nullptr != data) {
+        auto ret = tensor->MallocData();
+        if (0 != ret) {
+          MS_LOG(ERROR) << "Malloc tensor data failed: " << ret;
+          return ret;
+        }
+        (void)memcpy(tensor->Data(), data, tensor->Size());
+        // do not free data, free by tensorDef
+      }
+      this->inputs_.emplace_back(tensor);
+    }
+    for (auto *tensor : outputs) {
+      this->outputs_.emplace_back(tensor);
+    }
+    return 1;
   }
 
   virtual int InferShape() { return -1; }
@@ -76,9 +87,9 @@ class LiteKernelMod : public KernelMod {
 
   std::string name() { return this->opParameter->name; }
 
-  lite::OpT type() { return this->opParameter->type; }
+  lite::OpT type() { return (lite::OpT)this->opParameter->type; }
 
-  std::string type_str() { return lite::EnumNameOpT(this->opParameter->type); }
+  std::string type_str() { return lite::EnumNameOpT((lite::OpT)this->opParameter->type); }
 
   std::vector<tensor::Tensor *> &GetInputs() { return this->inputs_; }
 

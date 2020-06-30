@@ -35,10 +35,10 @@ class MinnieBuildGraph {
   ~MinnieBuildGraph();
 
   FuncGraphPtr CreateFromBuf(const char *buf, size_t size);
+  FuncGraphPtr Build(const GraphDef *graph_def);
 
  private:
   void FbTest(const GraphDef *graph_def);
-  void Build(const GraphDef *graph_def);
   void ConverterIndex(const flatbuffers::Vector<unsigned int> *src_index, std::vector<unsigned int> *dst_index);
   void ConverterNodeType(NodeType src, AnfNodeType &dst);
   void ConverterFormat(const TensorDef *tensordef, std::string &format);

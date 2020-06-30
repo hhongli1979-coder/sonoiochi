@@ -29,7 +29,7 @@
 #include "schema/inner/ms_generated.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 STATUS FormatTransNodeQuantParamFillPass::Run(GraphDefT *graph) {
   MS_ASSERT(graph != nullptr);
   for (auto &subGraph : graph->subgraphs) {
@@ -69,5 +69,5 @@ STATUS FormatTransNodeQuantParamFillPass::Run(GraphDefT *graph) {
   }
   return RET_OK;
 }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

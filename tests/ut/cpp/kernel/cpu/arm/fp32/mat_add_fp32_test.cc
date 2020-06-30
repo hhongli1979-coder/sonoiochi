@@ -33,7 +33,7 @@ uint64_t GetTimeUs() {
   return retval;
 }
 
-void MNNMatrixAddTest(float *C, const float *A, const float *B, size_t widthC4, size_t cStride, size_t aStride,
+void MatrixAddC(float *C, const float *A, const float *B, size_t widthC4, size_t cStride, size_t aStride,
                       size_t bStride, size_t height) {
   for (int y = 0; y < height; ++y) {
     auto a = A + aStride * y;
@@ -52,13 +52,17 @@ class TestMatAddFp32 : public UT::Common {
   TestMatAddFp32() {}
 };
 
-TEST_F(TestMatAddFp32, test) {
+TEST_F(TestMatAddFp32, MatAdd) {
   // 3*8
   size_t h = 3;
   size_t w = 16;
   size_t w4 = w / 4;
   float *a = (float *)malloc(sizeof(float) * h * w);
   float *b = (float *)malloc(sizeof(float) * h * w);
+  for (auto i = 0; i < h * w; i++) {
+    a[i] = i;
+    b[i] = i;
+  }
   float *c = (float *)malloc(sizeof(float) * h * w);
   float *c2 = (float *)malloc(sizeof(float) * h * w);
 
@@ -68,14 +72,23 @@ TEST_F(TestMatAddFp32, test) {
   size_t loop = 1000;
   auto t1 = GetTimeUs();
   while (loop-- > 0) {
-    MNNMatrixAddTest(c, a, b, w4, cS, aS, bS, h);
+    MatrixAddC(c, a, b, w4, cS, aS, bS, h);
   }
 
-  std::cout << "c: " << (GetTimeUs() - t1) / 1000.0 << std::endl;
-
+  std::cout << "MatrixAddC: " << (GetTimeUs() - t1) / 1000.0 << ", c10: " << c[10] << std::endl;
+  loop = 1000;
+  c[10] = 0;
   t1 = GetTimeUs();
   while (loop-- > 0) {
-    MatrixAdd(c, a, b, w4, cS, aS, bS, h);
+    MatrixAdd(a, b, c2, aS, bS, cS, w, h);
   }
+  std::cout << "MatrixAdd: " << (GetTimeUs() - t1) / 1000.0 << ", c10: " << c2[10] << std::endl;
+  for (auto i = 0; i < h * w; i++) {
+    EXPECT_EQ(c[i], c2[i]);
+  }
+  free(a);
+  free(b);
+  free(c);
+  free(c2);
 }
 }  // namespace mindspore

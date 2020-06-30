@@ -18,7 +18,7 @@
 #include "converter/common/tensor_util.h"
 #include <deque>
 namespace mindspore {
-namespace predict {
+namespace lite {
 TransformAxisRegister *TransformAxisRegister::getInstance() {
   static TransformAxisRegister _instance;
   return &_instance;
@@ -417,5 +417,5 @@ STATUS TFFormatTransPass::SetInputTensorToNchw(GraphDefT *graph) {
   return RET_OK;
 }
 
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

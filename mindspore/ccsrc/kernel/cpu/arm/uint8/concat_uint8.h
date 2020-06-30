@@ -17,13 +17,15 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_UINT8_CONCAT_UINT8_H
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_UINT8_CONCAT_UINT8_H
 
+#include "kernel/cpu/arm/lite_kernel.h"
+#include "ir/anf.h"
+#include "session/anf_runtime_algorithm.h"
 #include "kernel/cpu/arm/opclib/opclib.h"
-#include "kernel/cpu/arm/fp32/concat.h"
 
 namespace mindspore::kernel {
 class ConcatUint8CPUKernel : public LiteKernelMod {
  public:
-  explicit ConcatUint8CPUKernel(ConcatParameter *parameter) : LiteKernelMod(parameter){};
+  explicit ConcatUint8CPUKernel(ConcatParameter *parameter) : LiteKernelMod(){};
   ~ConcatUint8CPUKernel() override { delete quant_concat_parm_; };
   void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
 

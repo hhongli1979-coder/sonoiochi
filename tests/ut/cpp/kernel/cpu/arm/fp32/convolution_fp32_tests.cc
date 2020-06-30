@@ -29,7 +29,7 @@ class TestConvolutionFp32 : public UT::Common {
   TestConvolutionFp32(){};
 };
 
-void InitConvParamFP32(mindspore::kernel::ConvParameter *conv_param) {
+void InitConvParamFP32(ConvParameter *conv_param) {
   conv_param->input_batch_ = 1;
   conv_param->input_h_ = 28;
   conv_param->input_w_ = 28;
@@ -53,38 +53,15 @@ void InitConvParamFP32(mindspore::kernel::ConvParameter *conv_param) {
   conv_param->pad_w_ = 1;
 }
 
-void CompareOutput(float *output_data) {
-  size_t output_size;
-  std::string output_path = "./test_data/convfp32_out_1_28_28_32.bin";
-  auto ground_truth = reinterpret_cast<float *>(mindspore::lite::ReadFile(output_path.c_str(), &output_size));
-  size_t output_num = output_size / sizeof(float);
-  printf("output num : %zu\n", output_num);
-
-  float error = 0;
-  for (size_t i = 0; i < output_num; i++) {
-    float abs = fabs(output_data[i] - ground_truth[i]);
-    if (abs > 0.00001) {
-      error += abs;
-    }
-  }
-  error /= output_num;
-  if (error < 0.0001) {
-    printf("Congratulations!! Output is equal to ground truth !\n");
-  } else {
-    printf("has accuracy error!\n");
-    printf("%f\n", error);
-  }
-}
-
 TEST_F(TestConvolutionFp32, ConvFp32) {
   // prepare stage
-  auto conv_param = new mindspore::kernel::ConvParameter();
+  auto conv_param = new ConvParameter();
   InitConvParamFP32(conv_param);
 
   size_t weight_size;
-  std::string weight_path = "./test_data/convfp32_weight_3_3_3_32.bin";
+  std::string weight_path = "./test_data/conv/convfp32_weight_32_3_3_3.bin";
   auto weight_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
-  auto packed_weight = new mindspore::kernel::Packed;
+  auto packed_weight = new Packed;
   PackWeight(weight_data, conv_param, packed_weight);
 
   // runtime part
@@ -94,7 +71,7 @@ TEST_F(TestConvolutionFp32, ConvFp32) {
     conv_param->output_batch_ * conv_param->output_channel_ * conv_param->output_h_ * conv_param->output_w_;
 
   size_t input_size;
-  std::string input_path = "./test_data/convfp32_input_1_28_28_3.bin";
+  std::string input_path = "./test_data/conv/convfp32_input_1_28_28_3.bin";
   auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
   auto bias_data = reinterpret_cast<float *>(malloc(conv_param->output_channel_ * sizeof(float)));
   memset(bias_data, 0, conv_param->output_channel_ * sizeof(float));
@@ -121,7 +98,8 @@ TEST_F(TestConvolutionFp32, ConvFp32) {
   }
   std::cout << std::endl;
 
-  CompareOutput(output_data);
+  std::string output_path = "./test_data/conv/convfp32_out_1_28_28_32.bin";
+  lite::CompareOutput(output_data, output_path);
 
   delete input_data;
   delete weight_data;
@@ -134,10 +112,10 @@ TEST_F(TestConvolutionFp32, ConvFp32) {
 
 TEST_F(TestConvolutionFp32, Conv3x3Fp32) {
   auto *input_data = new float[64];
-  auto *packed_weight = new mindspore::kernel::Packed;
+  auto *packed_weight = new Packed;
   auto *bias_data = new float[64];
   auto *output_data = new float[64];
-  auto *conv_param = new mindspore::kernel::ConvParameter;
+  auto *conv_param = new ConvParameter;
   Conv(input_data, packed_weight, bias_data, output_data, conv_param);
   delete[] input_data;
   delete packed_weight;
@@ -149,10 +127,10 @@ TEST_F(TestConvolutionFp32, Conv3x3Fp32) {
 
 TEST_F(TestConvolutionFp32, ConvWinogradFp32) {
   auto *input_data = new float[64];
-  auto *packed_weight = new mindspore::kernel::Packed;
+  auto *packed_weight = new Packed;
   auto *bias_data = new float[64];
   auto *output_data = new float[64];
-  auto *conv_param = new mindspore::kernel::ConvParameter();
+  auto *conv_param = new ConvParameter();
   Conv(input_data, packed_weight, bias_data, output_data, conv_param);
   delete[] input_data;
   delete packed_weight;

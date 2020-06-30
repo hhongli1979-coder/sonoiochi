@@ -22,6 +22,7 @@
 #include "mindspore/ccsrc/device/kernel_info.h"
 #include "mindspore/ccsrc/device/ascend/ascend_device_address.h"
 #include "utils/utils.h"
+#include "pipeline/static_analysis/abstract_value.h"
 
 namespace mindspore {
 namespace session {

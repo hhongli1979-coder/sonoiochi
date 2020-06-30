@@ -24,7 +24,7 @@
 #include "converter/common/tensor_util.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 STATUS OnnxUnQuantNodeQuantParamFillPass::Run(GraphDefT *graph) {
   MS_ASSERT(graph != nullptr);
   for (auto &subGraph : graph->subgraphs) {
@@ -79,5 +79,5 @@ STATUS OnnxUnQuantNodeQuantParamFillPass::Run(GraphDefT *graph) {
     return RET_OK;
   }
 }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

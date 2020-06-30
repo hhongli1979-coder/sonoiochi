@@ -16,7 +16,6 @@
 
 #include "kernel/cpu/arm/opclib/opclib.h"
 
-namespace mindspore::kernel {
 void Concat(float **inputs, float *output_ptr, int input_num, int **input_shapes, int axis, const int *out_shape) {
   int out_concat_shape = out_shape[axis];
   int outter_size = 1, inner_size = 1;
@@ -48,4 +47,3 @@ void Concat(uint8_t **inputs, uint8_t *output_ptr, QuantConcatParam *quant_conca
   for (int i = 0; i < input_num; i++) {
   }
 }
-}  // namespace mindspore::kernel

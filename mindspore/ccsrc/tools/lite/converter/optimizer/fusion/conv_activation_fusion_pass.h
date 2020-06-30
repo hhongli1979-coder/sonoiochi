@@ -20,7 +20,7 @@
 #include "fusion_pass.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 class ConvActivationFusionPass : public FusionPass {
  public:
   ConvActivationFusionPass() = default;
@@ -41,7 +41,7 @@ class ConvActivationFusionPass : public FusionPass {
  protected:
   ActivationType activationType = ActivationType_RELU;
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_CONV_ACTIVATION_FUSION_PASS_H

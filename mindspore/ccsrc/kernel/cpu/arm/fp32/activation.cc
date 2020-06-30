@@ -31,22 +31,7 @@ void ActivationCPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx)
 
 int ActivationCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs,
                               const std::vector<tensor::Tensor *> &outputs) {
-  for (auto *tensor : inputs) {
-    auto *data = tensor->Data();
-    if (nullptr != data) {
-      auto ret = tensor->MallocData();
-      if (0 != ret) {
-        MS_LOG(ERROR) << "Malloc tensor data failed: " << ret;
-        return ret;
-      }
-      (void)memcpy(tensor->Data(), data, tensor->Size());
-      // do not free data, free by tensorDef
-    }
-    this->inputs_.emplace_back(tensor);
-  }
-  for (auto *tensor : outputs) {
-    this->outputs_.emplace_back(tensor);
-  }
+  LiteKernelMod::Init(inputs, outputs);
   return 0;
 }
 
@@ -65,6 +50,8 @@ int ActivationCPUKernel::Run() {
     Relu6(input_addr, length, output_addr);
   } else if (type_ == ActivationType_LEAKY_RELU) {
     LRelu(input_addr, length, output_addr, alpha_);
+  } else if (type_ == lite::ActivationType_SIGMOID) {
+    Sigmoid(input_addr, length, output_addr);
   } else {
     MS_LOG(ERROR) << "Activation type error";
   }
@@ -77,7 +64,7 @@ kernel::LiteKernelMod *CpuActivationFp32KernelCreator(const std::vector<tensor::
                                                       const kernel::KernelDesc &desc) {
   MS_ASSERT(desc.type == lite::OpT_Activation);
   auto *param = new ActivationParameter;
-  param->name = opDef.name()->str().data();
+//  param->name = opDef.name()->str().data();
   param->activation_type_ = opDef.attr_as_Activation()->type();
   auto *kernel = new ActivationCPUKernel(param);
   auto ret = kernel->Init(inputs, outputs);

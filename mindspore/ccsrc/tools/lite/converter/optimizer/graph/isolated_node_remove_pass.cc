@@ -18,16 +18,16 @@
 #include <algorithm>
 #include <cassert>
 
-#include "converter/optimizer/graph/isolated_node_remove_pass.h"
+#include "tools/lite/converter/optimizer/graph/isolated_node_remove_pass.h"
 #include "utils/log_adapter.h"
-#include "converter/common/converter_op_utils.h"
+#include "tools/lite/converter/common/converter_op_utils.h"
 #include "common/utils.h"
-#include "converter/common/graph_util.h"
+#include "tools/lite/converter/common/graph_util.h"
 #include "include/errorcode.h"
-#include "schema/inner/ms_generated.h"
+#include "tools/lite/schema/inner/ms_generated.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 STATUS IsolatedNodeRemovePass::Run(GraphDefT *graph) {
   MS_ASSERT(graph != nullptr);
   bool ifChanged = false;
@@ -43,5 +43,5 @@ STATUS IsolatedNodeRemovePass::Run(GraphDefT *graph) {
   }
   return ifChanged ? RET_OK : RET_NO_CHANGE;
 }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

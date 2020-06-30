@@ -19,9 +19,8 @@
 
 #include <cstdint>
 #include <cmath>
-#include "kernel/cpu/arm/lite_kernel.h"
+#include <stdlib.h>
 
-namespace mindspore::kernel {
 struct QuantArg {
   int *input_zero_point_{};  // store per layer or per channel value
   double *input_scale_{};
@@ -80,5 +79,5 @@ inline void QuantizeMultiplierSmallerThanOne(double double_multiplier, int32_t *
   QuantizeMultiplier(double_multiplier, quantized_multiplier, &shift);
   *right_shift = -shift;
 }
-}  // namespace mindspore::kernel
+
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_QUANTIZATION_QUANTIZE_H_

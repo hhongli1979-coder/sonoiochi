@@ -21,7 +21,7 @@
 #include "src/operator/cpu/creator/mul.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 STATUS MulConstFoldPass::Run(GraphNode *graphNode) { return ConstFoldPass::Run(graphNode); }
 
 STATUS MulConstFoldPass::CreateOp(SubGraphDefT *subGraph, OpDefT *node) {
@@ -96,5 +96,5 @@ STATUS MulConstFoldPass::DoFold(SubGraphDefT *subGraph, OpDefT *node) {
 
   return RET_OK;
 }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

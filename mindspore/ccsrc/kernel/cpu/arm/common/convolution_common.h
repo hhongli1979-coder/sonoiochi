@@ -25,16 +25,18 @@
 #include <arm_neon.h>
 #include <android/log.h>
 #endif
-#include "kernel/cpu/arm/common/op_attribute.h"
+#include "kernel/cpu/arm/lite_kernel.h"
+#include "ir/anf.h"
+#include "session/anf_runtime_algorithm.h"
+#include "mindspore/ccsrc/kernel/cpu/arm/opclib/op_attribute.h"
 
 namespace mindspore::kernel {
 #define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
 #define BLOCK 4
-#define TILE_NUM 8
 
+using mindspore::lite::FmkType;
 using mindspore::lite::PadMode;
 using mindspore::lite::QuantType;
-using mindspore::lite::FmkType;
 
 void InitConvParam(const CNodePtr &kernel_node, ConvParameter *conv_param);
 
@@ -44,9 +46,9 @@ inline void CalculateOutActivationRange(float &out_min, float &out_max, ConvPara
   auto minimum = std::numeric_limits<float>::min();
   auto maximum = std::numeric_limits<float>::max();
   auto act_type = conv_param->act_type_;
-  if (act_type == lite::ActivationType_RELU) {
+  if (act_type == "relu") {
     minimum = minimum > 0 ? minimum : 0;
-  } else if (act_type == lite::ActivationType_RELU6) {
+  } else if (act_type == "relu6") {
     minimum = minimum > 0 ? minimum : 0;
     maximum = maximum < 6 ? maximum : 6;
   } else {
@@ -67,6 +69,8 @@ inline void ConvPostFunc(float *src_data, const float *bias_data, int out_channe
 }
 
 void InitQuantParam(ConvParameter *conv_param);
+
+void ConvInferShape(ConvParameter *param, int input_h, int input_w, int *output_h, int *output_w);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_COMMON_CONVOLUTION_COMMON_H_

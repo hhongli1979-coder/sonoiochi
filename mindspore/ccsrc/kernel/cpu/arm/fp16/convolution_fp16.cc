@@ -17,6 +17,7 @@
 #include "kernel/cpu/arm/fp16/convolution_fp16.h"
 #include "tools/lite/schema/ms_generated.h"
 #include "device/cpu/arm/op_registry.h"
+#include "kernel/cpu/arm/common/convolution_common.h"
 
 using mindspore::device::OpRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;

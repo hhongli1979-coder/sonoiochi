@@ -860,7 +860,7 @@ table Operator {
 
 // The root type, defining a subgraph, which typically represents an entire
 // model.
-table SubGraph {
+table OrderedKernels {
   // A list of all tensors used in this subgraph.
   tensors:[Tensor];
 
@@ -904,7 +904,7 @@ table Model {
 
   // All the subgraphs of the model. The 0th is assumed to be the main
   // model.
-  subgraphs:[SubGraph];
+  subgraphs:[OrderedKernels];
 
   // A description of the model.
   description:string;

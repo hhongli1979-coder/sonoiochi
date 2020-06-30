@@ -17,6 +17,7 @@
 #include "kernel/cpu/arm/fp32/convolution_winograd.h"
 #include "tools/lite/schema/ms_generated.h"
 #include "device/cpu/arm/op_registry.h"
+#include "kernel/cpu/arm/common/convolution_common.h"
 
 using mindspore::device::OpRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
@@ -34,22 +35,7 @@ void ConvolutionWinogradCPUKernel::InitKernel(const CNodePtr &kernel_node, MsCon
 
 int ConvolutionWinogradCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs,
                                        const std::vector<tensor::Tensor *> &outputs) {
-  for (auto *tensor : inputs) {
-    auto *data = tensor->Data();
-    if (nullptr != data) {
-      auto ret = tensor->MallocData();
-      if (0 != ret) {
-        MS_LOG(ERROR) << "Malloc tensor data failed: " << ret;
-        return ret;
-      }
-      (void)memcpy(tensor->Data(), data, tensor->Size());
-      // do not free data, free by tensorDef
-    }
-    this->inputs_.emplace_back(tensor);
-  }
-  for (auto *tensor : outputs) {
-    this->outputs_.emplace_back(tensor);
-  }
+  LiteKernelMod::Init(inputs, outputs);
   return 0;
 }
 
@@ -84,8 +70,8 @@ kernel::LiteKernelMod *CpuConvWinogradFp32KernelCreator(const std::vector<tensor
                                                         const kernel::KernelDesc &desc) {
   MS_ASSERT(desc.type == lite::OpT_Conv2D);
   auto *parameter = new ConvParameter;
-  parameter->name = opDef.name()->str().data();
-  parameter->type = opDef.attr_type();
+//  parameter->name = opDef.name()->str().data();
+//  parameter->type = opDef.attr_type();
   auto *kernel = new ConvolutionWinogradCPUKernel(parameter);
   auto ret = kernel->InferShape();
   if (0 != ret) {

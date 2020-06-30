@@ -33,7 +33,7 @@ int PoolingCPUKernel::TfPadding(int input_w, int input_h, int &output_w, int &ou
   auto pad_down = ((PoolingParameter *)opParameter)->pad_d_;
   auto pad_left = ((PoolingParameter *)opParameter)->pad_l_;
   auto pad_right = ((PoolingParameter *)opParameter)->pad_r_;
-  if (((PoolingParameter *)opParameter)->pad_mode_ == lite::PadMode_SAME) {
+  if (((PoolingParameter *)opParameter)->pad_mode_ == "pad_same") {
     output_w = ceil(input_w / stride_w);
     output_h = ceil(input_h / stride_h);
   } else {
@@ -53,11 +53,12 @@ int PoolingCPUKernel::CaffePadding(int input_w, int input_h, int &output_w, int 
   auto pad_down = ((PoolingParameter *)opParameter)->pad_d_;
   auto pad_left = ((PoolingParameter *)opParameter)->pad_l_;
   auto pad_right = ((PoolingParameter *)opParameter)->pad_r_;
-
-  if (round_mode == lite::RoundMode_FLOOR && false) {
+  std::string round_floor = "round_floor";
+  std::string round_ceil = "round_ceil";
+  if (round_mode == round_floor.c_str() && false) {
     output_w = floor((input_w + pad_left + pad_right - window_w) / stride_w + 1);
     output_h = floor((input_h + pad_up + pad_down - window_h) / stride_h + 1);
-  } else if (round_mode == lite::RoundMode_CEIL || true) {
+  } else if (round_mode == round_ceil.c_str() || true) {
     output_w = ceil((input_w + pad_left + pad_right - window_w) / stride_w + 1);
     output_h = ceil((input_h + pad_up + pad_down - window_h) / stride_h + 1);
   } else {
@@ -85,11 +86,10 @@ int PoolingCPUKernel::OnnxPadding(int input_w, int input_h, int &output_w, int &
   auto pad_down = ((PoolingParameter *)opParameter)->pad_d_;
   auto pad_left = ((PoolingParameter *)opParameter)->pad_l_;
   auto pad_right = ((PoolingParameter *)opParameter)->pad_r_;
-
-  if (round_mode == lite::RoundMode_FLOOR) {
+  if (round_mode == "round_floor") {
     output_w = floor((input_w + pad_left + pad_right - window_w) / stride_w + 1);
     output_h = floor((input_h + pad_up + pad_down - window_h) / stride_h + 1);
-  } else if (round_mode == lite::RoundMode_CEIL) {
+  } else if (round_mode == "round_ceil") {
     MS_LOG(ERROR) << "RoundMode_CEIL mode not support.";
   } else {
     MS_LOG(ERROR) << "OnnxPadding round mode not support.";
@@ -98,22 +98,7 @@ int PoolingCPUKernel::OnnxPadding(int input_w, int input_h, int &output_w, int &
 }
 
 int PoolingCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) {
-  for (auto *tensor : inputs) {
-    auto *data = tensor->Data();
-    if (nullptr != data) {
-      auto ret = tensor->MallocData();
-      if (0 != ret) {
-        MS_LOG(ERROR) << "Malloc tensor data failed: " << ret;
-        return ret;
-      }
-      (void)memcpy(tensor->Data(), data, tensor->Size());
-      // do not free data, free by tensorDef
-    }
-    this->inputs_.emplace_back(tensor);
-  }
-  for (auto *tensor : outputs) {
-    this->outputs_.emplace_back(tensor);
-  }
+  LiteKernelMod::Init(inputs, outputs);
   return 0;
 }
 
@@ -161,7 +146,8 @@ int PoolingCPUKernel::ReSize() { return 0; }
 int PoolingCPUKernel::Run() {
   auto input_ptr = reinterpret_cast<float *>(inputs_.at(0)->Data());
   auto output_ptr = reinterpret_cast<float *>(outputs_.at(0)->Data());
-  if (((PoolingParameter *)opParameter)->pool_mode_ == lite::PoolMode_MAX_POOLING) {
+  std::string max_pool = "max_pool";
+  if (((PoolingParameter *)opParameter)->pool_mode_ == max_pool.c_str()) {
     MaxPooling(input_ptr, output_ptr, (PoolingParameter *)opParameter);
   } else {
     AvgPooling(input_ptr, output_ptr, (PoolingParameter *)opParameter);
@@ -170,20 +156,63 @@ int PoolingCPUKernel::Run() {
 }
 
 static void PopulateParameter(PoolingParameter *parameter, const lite::OpDef &opDef) {
-    auto pooling_attr = opDef.attr_as_Pooling();
-    parameter->global_ = pooling_attr->global();
-    parameter->window_w_ = pooling_attr->windowW();
-    parameter->window_h_ = pooling_attr->windowH();
-    // todo format
-    parameter->pad_mode_ = pooling_attr->padMode();
-    parameter->pad_u_ = pooling_attr->padUp();
-    parameter->pad_d_ = pooling_attr->padDown();
-    parameter->pad_l_ = pooling_attr->padLeft();
-    parameter->pad_r_ = pooling_attr->padRight();
-    parameter->stride_w_ = pooling_attr->strideW();
-    parameter->stride_h_ = pooling_attr->strideH();
-    parameter->pool_mode_ = pooling_attr->poolingMode();
-    parameter->round_mode_ = pooling_attr->roundMode();
+  auto pooling_attr = opDef.attr_as_Pooling();
+  parameter->global_ = pooling_attr->global();
+  parameter->window_w_ = pooling_attr->windowW();
+  parameter->window_h_ = pooling_attr->windowH();
+  // todo format
+  std::string pad_same = "pad_same";
+  std::string pad_valid = "pad_valid";
+  std::string pad_caffe = "pad_caffe";
+  auto pad_mode = pooling_attr->padMode();
+  switch (pad_mode) {
+    case lite::PadMode_NOTSET:
+      break;
+    case lite::PadMode_SAME:
+      memcpy(parameter->pad_mode_, pad_same.c_str(), (pad_same.length() + 1) * sizeof(char));
+      break;
+    case lite::PadMode_VALID:
+      memcpy(parameter->pad_mode_, pad_valid.c_str(), (pad_valid.length() + 1) * sizeof(char));
+      break;
+    case lite::PadMode_CAFFE:
+      memcpy(parameter->pad_mode_, pad_caffe.c_str(), (pad_caffe.length() + 1) * sizeof(char));
+      break;
+    default:
+      break;
+  }
+
+  parameter->pad_u_ = pooling_attr->padUp();
+  parameter->pad_d_ = pooling_attr->padDown();
+  parameter->pad_l_ = pooling_attr->padLeft();
+  parameter->pad_r_ = pooling_attr->padRight();
+  parameter->stride_w_ = pooling_attr->strideW();
+  parameter->stride_h_ = pooling_attr->strideH();
+  std::string max_pool = "max_pool";
+  std::string avg_pool = "avg_pool";
+  auto pool_mode = pooling_attr->poolingMode();
+  switch (pool_mode) {
+    case lite::PoolMode_MAX_POOLING:
+      memcpy(parameter->pool_mode_, max_pool.c_str(), (max_pool.length() + 1) * sizeof(char));
+      break;
+    case lite::PoolMode_MEAN_POOLING:
+      memcpy(parameter->pool_mode_, avg_pool.c_str(), (avg_pool.length() + 1) * sizeof(char));
+      break;
+    default:
+      break;
+  }
+  std::string round_floor = "round_floor";
+  std::string round_ceil = "round_ceil";
+  auto round_mode = pooling_attr->roundMode();
+  switch (round_mode) {
+    case lite::RoundMode_FLOOR:
+      memcpy(parameter->round_mode_, round_floor.c_str(), (round_floor.length() + 1) * sizeof(char));
+      break;
+    case lite::RoundMode_CEIL:
+      memcpy(parameter->round_mode_, round_ceil.c_str(), (round_ceil.length() + 1) * sizeof(char));
+      break;
+    default:
+      break;
+  }
 }
 
 kernel::LiteKernelMod *CpuPoolingFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -192,8 +221,8 @@ kernel::LiteKernelMod *CpuPoolingFp32KernelCreator(const std::vector<tensor::Ten
                                                    const kernel::KernelDesc &desc) {
   MS_ASSERT(desc.type == lite::OpT_Pooling);
   auto *parameter = new PoolingParameter;
-  parameter->name = opDef.name()->str().data();
-  parameter->type = opDef.attr_type();
+  //  parameter->name = opDef.name()->str().data();
+  //  parameter->type = opDef.attr_type();
   PopulateParameter(parameter, opDef);
 
   auto *kernel = new PoolingCPUKernel(parameter);

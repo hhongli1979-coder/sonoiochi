@@ -21,35 +21,35 @@
 
 #include "fusion_pass.h"
 #include "utils/log_adapter.h"
-#include "common/op_utils.h"
-#include "common/utils.h"
-#include "converter/common/graph_util.h"
+#include "tools/lite/common/op_utils.h"
+#include "tools/lite/common/utils.h"
+#include "tools/lite/converter/common/graph_util.h"
 #include "include/errorcode.h"
-#include "schema/inner/ms_generated.h"
+#include "tools/lite/schema/inner/ms_generated.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 STATUS FusionPass::Run(GraphDefT *graph) {
   auto ret = DefinePattern();
   if (ret != RET_OK) {
-    MS_LOGE("DefinePattern Error %d", ret);
+    //MS_LOGE("DefinePattern Error %d", ret);
     return ret;
   }
   for (auto pattern : patterns) {
     if (pattern == nullptr) {
-      MS_LOGE("FusionPattern has not been set");
+      //MS_LOGE("FusionPattern has not been set");
       return RET_PARAM_INVALID;
     }
 
     if (!pattern->Check()) {
-      MS_LOGE("FusionPattern is invaild");
+      //MS_LOGE("FusionPattern is invaild");
       return RET_PARAM_INVALID;
     }
   }
 
   ret = MatchPatterns(graph);
   if (ret != RET_OK) {
-    MS_LOGE("MatchPattern Error %d", ret);
+    //MS_LOGE("MatchPattern Error %d", ret);
     return ret;
   }
 
@@ -58,7 +58,7 @@ STATUS FusionPass::Run(GraphDefT *graph) {
   } else {
     ret = Fuse(graph);
     if (ret != RET_OK && ret != RET_NO_CHANGE) {
-      MS_LOGE("Fuse Error %d", ret);
+      //MS_LOGE("Fuse Error %d", ret);
     }
     return ret;
   }
@@ -71,7 +71,7 @@ STATUS FusionPass::MatchPatterns(GraphDefT *graph) {
   for (size_t i = 0; i < graph->subgraphs.size(); i++) {
     status = MatchPatternsInSubGraph(graph, i);
     if (status != RET_OK) {
-      MS_LOGE("MatchPatternsInSubGraph failed: %d", status);
+      //MS_LOGE("MatchPatternsInSubGraph failed: %d", status);
       return status;
     }
   }
@@ -108,7 +108,7 @@ STATUS FusionPass::MatchPatternsInSubGraph(GraphDefT *graph, size_t subGraphIdx)
   for (auto pattern : patterns) {
     status = MatchOnePatternInSubGraph(graph, subGraphIdx, pattern);
     if (status != RET_OK) {
-      MS_LOGE("MatchOnePatternInSubGraph failed: %d", status);
+      //MS_LOGE("MatchOnePatternInSubGraph failed: %d", status);
       return status;
     }
   }
@@ -123,7 +123,7 @@ STATUS FusionPass::MatchOnePatternInSubGraph(GraphDefT *graph, size_t subGraphId
   //  std::vector<std::unordered_map<std::string, Path *>> patternMatchPaths;
   auto outputOp = pattern->GetPatternOp(pattern->GetOutput());
   if (outputOp == nullptr) {
-    MS_LOGE("Can not find the output of the pattern");
+    //MS_LOGE("Can not find the output of the pattern");
     return RET_NULL_PTR;
   }
   MS_ASSERT(outputOp->isTail);
@@ -310,7 +310,7 @@ STATUS FusionPass::Fuse(GraphDefT *graph) {
     for (auto &matchedPath : iter->second) {
       ret = DoFusion(graph, iter->first, matchedPath);
       if (ret != RET_OK && ret != RET_NO_CHANGE) {
-        MS_LOGE("DoFusion Error %d", ret);
+        //MS_LOGE("DoFusion Error %d", ret);
         return ret;
       } else {
         if (ret == RET_OK) {
@@ -348,8 +348,8 @@ void FusionPass::MergeNodeAttrFromPost(std::unique_ptr<OpDefT> &dstOp, std::uniq
     return;  // postNode has no quantParam, no need merge
   }
 
-  if (dstQuantParamArray != nullptr && dstQuantParamArray->param.size() != 1 ||
-      dstQuantParamArray->param.front() != nullptr && dstQuantParamArray->param.front()->min != FLT_MAX) {
+  if ((dstQuantParamArray != nullptr && dstQuantParamArray->param.size() != 1) ||
+    (dstQuantParamArray->param.front() != nullptr && dstQuantParamArray->param.front()->min != FLT_MAX)) {
     return;  // dstNode has quantParam, no need merge
   }
 
@@ -357,7 +357,7 @@ void FusionPass::MergeNodeAttrFromPost(std::unique_ptr<OpDefT> &dstOp, std::uniq
   dstQuantParamArray->param.front()->max = postQuantParamArray->param.front()->max;
   dstQuantParamArray->param.front()->scale = postQuantParamArray->param.front()->scale;
   dstQuantParamArray->param.front()->zeroPoint = postQuantParamArray->param.front()->zeroPoint;
-  MS_LOGD("merge quantParam from %s to %s", postOp->name.c_str(), dstOp->name.c_str());
+  //MS_LOGD("merge quantParam from %s to %s", postOp->name.c_str(), dstOp->name.c_str());
 }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

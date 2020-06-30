@@ -19,7 +19,7 @@
 #include "src/operator/cpu/creator/add.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 using namespace std;
 
 STATUS AddConstFoldPass::Run(GraphNode *graphNode) { return ConstFoldPass::Run(graphNode); }
@@ -94,5 +94,5 @@ STATUS AddConstFoldPass::DoFold(SubGraphDefT *subGraph, OpDefT *node) {
   CopyTensor2TensorDefT(outputs.front(), this->outputTensor);
   return RET_OK;
 }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

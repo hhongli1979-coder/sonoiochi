@@ -17,20 +17,15 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_COMMON_OP_ATTRIBUTE_H
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_COMMON_OP_ATTRIBUTE_H
 
-#include "kernel/cpu/arm/lite_kernel.h"
-#include "kernel/cpu/arm/quantization/quantize.h"
-#include "ir/anf.h"
-#include "session/anf_runtime_algorithm.h"
+#include "mindspore/ccsrc/kernel/cpu/arm/opclib/quantization/quantize.h"
 
-namespace mindspore::kernel {
-using mindspore::lite::FmkType;
-using mindspore::lite::PadMode;
-using mindspore::lite::PoolMode;
-using mindspore::lite::QuantType;
-using mindspore::lite::RoundMode;
-using mindspore::lite::ActivationType;
+struct OpParameter {
+  char *name{};
+  int type;
+};
 
-struct ConvParameter : public kernel::OpParameter {
+struct ConvParameter {
+  OpParameter op_parameter;
   int kernel_h_{};
   int kernel_w_{};
   int stride_h_{};
@@ -40,7 +35,7 @@ struct ConvParameter : public kernel::OpParameter {
   int pad_h_{};
   int pad_w_{};
   int n_dim_{};
-  PadMode pad_mode_{};
+  char pad_mode_[100];
   int input_batch_{};
   int input_h_{};
   int input_w_{};
@@ -51,18 +46,23 @@ struct ConvParameter : public kernel::OpParameter {
   int output_channel_{};
   float fp_out_act_min_{};
   float fp_out_act_max_{};
-  QuantArg *quant_arg_{};
-  ActivationType act_type_{};
-  FmkType *fmk_type_{};
-  QuantType *quant_type_{};
-  ~ConvParameter();
+  QuantArg quant_arg_{};
+  char act_type_[100];
+  char fmk_type_[100];
+  char quant_type_[100];
+  ~ConvParameter() {}
 };
 
-struct AddParameter : public kernel::OpParameter {};
+struct AddParameter {
+  OpParameter op_parameter;
+};
 
-struct ConcatParameter : public mindspore::kernel::OpParameter {};
+struct ConcatParameter {
+  OpParameter op_parameter;
+};
 
-struct FullconnectionParameter : public kernel::OpParameter {
+struct FullconnectionParameter {
+  OpParameter op_parameter;
   int row_{};
   int col_{};
   int deep_{};
@@ -72,11 +72,13 @@ struct FullconnectionParameter : public kernel::OpParameter {
   ~FullconnectionParameter() {}
 };
 
-struct BiasParameter : public kernel::OpParameter {
+struct BiasParameter {
+  OpParameter op_parameter;
   ~BiasParameter() {}
 };
 
-struct PoolingParameter : public mindspore::kernel::OpParameter {
+struct PoolingParameter {
+  OpParameter op_parameter;
   bool global_{};
   int window_w_{};
   int window_h_{};
@@ -88,20 +90,36 @@ struct PoolingParameter : public mindspore::kernel::OpParameter {
   int output_h_{};
   int output_batch_{};
   int output_channel_{};
-  PadMode pad_mode_{};
+  char pad_mode_[100];
   int pad_u_{};
   int pad_d_{};
   int pad_l_{};
   int pad_r_{};
   int stride_w_{};
   int stride_h_{};
-  PoolMode pool_mode_{};
-  RoundMode round_mode_{};
-  FmkType *fmk_type_{};
-  QuantType *quant_type_{};
+  char pool_mode_[100];
+  char round_mode_[100];
+  char fmk_type_[100];
+  char quant_type_[100];
 };
 
-struct ReshapeParameter : public mindspore::kernel::OpParameter {};
-}  // namespace mindspore::kernel
+struct ReshapeParameter {
+  OpParameter op_parameter;
+};
+
+struct SoftmaxParameter {
+  OpParameter op_parameter;
+  int32_t axis_{};
+  int element_size_{};
+  int n_dim_{};
+  int input_shape_[5];
+  ~SoftmaxParameter() {}
+};
+
+struct FusedBatchNormParameter {
+  OpParameter op_parameter;
+  float epsilon_;
+};
+
 
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_COMMON_OP_ATTRIBUTE_H

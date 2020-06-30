@@ -19,7 +19,7 @@
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 #include "tools/lite/common/file_utils.h"
-#include "kernel/cpu/arm/common/pack.h"
+#include "mindspore/ccsrc/kernel/cpu/arm/opclib/pack.h"
 #include "kernel/cpu/arm/common/convolution_common.h"
 
 namespace mindspore {
@@ -28,7 +28,7 @@ class TestPack : public UT::Common {
   TestPack(){};
 };
 
-void InitConvParamPack(mindspore::kernel::ConvParameter *conv_param) {
+void InitConvParamPack(ConvParameter *conv_param) {
   conv_param->input_batch_ = 1;
   conv_param->input_h_ = 28;
   conv_param->input_w_ = 28;
@@ -54,9 +54,9 @@ void InitConvParamPack(mindspore::kernel::ConvParameter *conv_param) {
 
 TEST_F(TestPack, PackInputFp32) {
   size_t input_size;
-  std::string input_path = "./test_data/convfp32_input_1_28_28_3.bin";
+  std::string input_path = "./test_data/conv/convfp32_input_1_28_28_3.bin";
   auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
-  auto conv_param = new kernel::ConvParameter;
+  auto conv_param = new ConvParameter;
   InitConvParamPack(conv_param);
   int kernel_h = conv_param->kernel_h_;
   int kernel_w = conv_param->kernel_w_;
@@ -78,7 +78,7 @@ TEST_F(TestPack, PackInputFp32) {
   int unit_size = kernel_plane * channel_block * inchannel_block;
   int packed_input_size = output_tile_count * tile_n * unit_size;
 
-  auto packed_input = new kernel::Packed;
+  auto packed_input = new Packed;
   packed_input->data_size_ = in_batch * packed_input_size * sizeof(float);
   packed_input->data_ = malloc(in_batch * packed_input_size * sizeof(float));
   memset(packed_input->data_, 0, in_batch * packed_input_size * sizeof(float));
@@ -100,8 +100,8 @@ TEST_F(TestPack, PackInputFp32) {
   }
   std::cout << std::endl;
 
-  std::string file_path = "./test_data/convfp32_packinput.txt";
-  mindspore::lite::WriteToTxt<float>(file_path, packed_data, in_batch * packed_input_size);
+  std::string file_path = "./test_data/conv/convfp32_packinput.txt";
+  //mindspore::lite::WriteToTxt<float>(file_path, packed_data, in_batch * packed_input_size);
 
   delete input_data;
   delete conv_param;
@@ -111,10 +111,10 @@ TEST_F(TestPack, PackInputFp32) {
 
 TEST_F(TestPack, PackWeightFp32) {
   size_t weight_size;
-  std::string weight_path = "./test_data/convfp32_weight_3_3_3_32.bin";
+  std::string weight_path = "./test_data/conv/convfp32_weight_32_3_3_3.bin";
   auto weight_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
-  auto packed_weight = new mindspore::kernel::Packed;
-  auto conv_param = new kernel::ConvParameter;
+  auto packed_weight = new Packed;
+  auto conv_param = new ConvParameter;
   InitConvParamPack(conv_param);
 
   PackWeight(weight_data, conv_param, packed_weight);
@@ -215,9 +215,9 @@ TEST_F(TestPack, PackWeightFp16) {
 TEST_F(TestPack, PackInputUint8) {
   //todo
   size_t input_size;
-  std::string input_path = "./test_data/convuint8_input_1_28_28_3.bin";
+  std::string input_path = "./test_data/conv/convuint8_input_1_28_28_3.bin";
   auto input_data = reinterpret_cast<uint8_t *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
-  auto conv_param = new kernel::ConvParameter;
+  auto conv_param = new ConvParameter;
   InitConvParamPack(conv_param);
   int kernel_h = conv_param->kernel_h_;
   int kernel_w = conv_param->kernel_w_;
@@ -239,7 +239,7 @@ TEST_F(TestPack, PackInputUint8) {
   int unit_size = kernel_plane * channel_block * inchannel_block;
   int packed_input_size = output_tile_count * tile_n * unit_size;
 
-  auto packed_input = new kernel::Packed;
+  auto packed_input = new Packed;
   packed_input->data_size_ = in_batch * packed_input_size * sizeof(uint8_t);
   packed_input->data_ = malloc(in_batch * packed_input_size * sizeof(uint8_t));
   memset(packed_input->data_, 0, in_batch * packed_input_size * sizeof(uint8_t));
@@ -269,10 +269,10 @@ TEST_F(TestPack, PackInputUint8) {
 
 TEST_F(TestPack, PackWeightUint8) {
   size_t weight_size;
-  std::string weight_path = "./test_data/convuint8_weight_3_3_3_32.bin";
+  std::string weight_path = "./test_data/conv/convuint8_weight_32_3_3_3.bin";
   auto weight_data = reinterpret_cast<uint8_t *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
-  auto packed_weight = new mindspore::kernel::Packed;
-  auto conv_param = new kernel::ConvParameter;
+  auto packed_weight = new Packed;
+  auto conv_param = new ConvParameter;
   InitConvParamPack(conv_param);
 
   PackWeight(weight_data, conv_param, packed_weight);

@@ -17,6 +17,9 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_POOLING_H
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_POOLING_H
 
+#include "kernel/cpu/arm/lite_kernel.h"
+#include "ir/anf.h"
+#include "session/anf_runtime_algorithm.h"
 #include "kernel/cpu/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {
@@ -28,7 +31,7 @@ using mindspore::lite::RoundMode;
 
 class PoolingCPUKernel : public LiteKernelMod {
  public:
-  explicit PoolingCPUKernel(PoolingParameter *parameter) : LiteKernelMod(parameter){};
+  explicit PoolingCPUKernel(PoolingParameter *parameter) : LiteKernelMod(){};
   ~PoolingCPUKernel() override = default;
 
   int TfPadding(int input_w, int input_h, int &output_w, int &output_h);

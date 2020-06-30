@@ -16,20 +16,20 @@
 
 #include <queue>
 
-#include "topological_sort_pass.h"
-#include "converter/common/converter_op_utils.h"
+#include "tools/lite/converter/optimizer/graph/topological_sort_pass.h"
+#include "tools/lite/converter/common/converter_op_utils.h"
 #include "utils/log_adapter.h"
-#include "common/common.h"
-#include "common/utils.h"
+#include "tools/lite/common/common.h"
+#include "tools/lite/common/utils.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 STATUS TopologicalSortPass::Run(GraphDefT *graph) {
   MS_ASSERT(graph != nullptr);
   for (auto &subGraph : graph->subgraphs) {
     auto status = TopologicalSortInSubGraph(subGraph);
     if (status != RET_OK) {
-      MS_LOGE("TopologicalSortInSubGraph %s failed", subGraph->name.c_str());
+      //MS_LOGE("TopologicalSortInSubGraph %s failed", subGraph->name.c_str());
       return status;
     }
   }
@@ -70,7 +70,7 @@ STATUS TopologicalSortPass::TopologicalSortInSubGraph(std::unique_ptr<SubGraphDe
     opQueue.pop();
   }
   if (newNodes.size() != oldNodes.size()) {
-    MS_LOGE("Unknow error in TopologicalSort, oldNodesSize: %zu, newNodesSize: %zu", oldNodes.size(), newNodes.size());
+    //MS_LOGE("Unknow error in TopologicalSort, oldNodesSize: %zu, newNodesSize: %zu", oldNodes.size(), newNodes.size());
     return RET_ERROR;
   }
   subGraph->nodes.swap(newNodes);
@@ -85,5 +85,5 @@ bool TopologicalSortPass::IsNodeNonDepend(std::unique_ptr<OpDefT> &node, std::ve
   }
   return true;
 }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

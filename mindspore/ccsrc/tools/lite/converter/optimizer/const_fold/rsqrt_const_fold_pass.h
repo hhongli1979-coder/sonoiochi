@@ -21,7 +21,7 @@
 #include <cmath>
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 class RsqrtConstFoldPass : public ConstFoldPass {
  public:
   RsqrtConstFoldPass() : ConstFoldPass(OpT_Rsqrt){};
@@ -34,7 +34,7 @@ class RsqrtConstFoldPass : public ConstFoldPass {
 
   STATUS DoFold(SubGraphDefT *subGraph, OpDefT *node) override;
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_RSQRT_CONST_FOLD_PASS_H
