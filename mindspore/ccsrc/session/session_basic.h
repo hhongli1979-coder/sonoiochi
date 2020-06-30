@@ -102,6 +102,7 @@ class SessionBasic {
 #ifdef ENABLE_DEBUGGER
   // set debugger
   void SetDebugger() {
+    std::cout << "set debugger " << std::endl;
     debugger_ = Debugger::GetInstance();
     debugger_->Init(device_id_);
   }

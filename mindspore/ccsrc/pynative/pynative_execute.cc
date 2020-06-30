@@ -999,8 +999,9 @@ void PynativeExecutor::GradNetInner(const GradOperationPtr &grad, const py::obje
   MS_LOG(DEBUG) << "Start opt";
 
   // Create backend and session
-  resource_->results()[pipeline::kBackend] = compile::CreateBackend();
-
+  auto my_ptr = compile::CreateBackend();
+  my_ptr->SetDebugger();
+  resource_->results()[pipeline::kBackend] = my_ptr;
   graph_map_[cell_id] = g;
   PynativeOptimizeAction(resource_);
   TaskEmitAction(resource_);
