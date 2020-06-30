@@ -208,7 +208,7 @@ void Conv3x3(float *input_data, float *transed_weight, const float *bias_data, f
   int ic4 = UP_DIV(conv_param->input_channel_, C4NUM);
   int oc4 = UP_DIV(conv_param->output_channel_, C4NUM);
 
-  size_t tile_buffer_size = thread_count * tile_num * 16 * ic4 * C4NUM * sizeof(float);
+  size_t tile_buffer_size = thread_count * TILE_NUM * 16 * ic4 * C4NUM * sizeof(float);
   float *tile_buffer = (float *)malloc(tile_buffer_size);
   memset(tile_buffer, 0, tile_buffer_size);
 
@@ -216,7 +216,7 @@ void Conv3x3(float *input_data, float *transed_weight, const float *bias_data, f
   float *block_unit_buffer = (float *)malloc(block_unit_buffer_size);
   memset(block_unit_buffer, 0, block_unit_buffer_size);
 
-  size_t tmp_dst_buffer_size = thread_count * tile_num * 16 * oc4 * C4NUM * sizeof(float);
+  size_t tmp_dst_buffer_size = thread_count * TILE_NUM * 16 * oc4 * C4NUM * sizeof(float);
   float *tmp_dst_buffer = (float *)malloc(tmp_dst_buffer_size);
   memset(tmp_dst_buffer, 0, tmp_dst_buffer_size);
 
@@ -231,14 +231,14 @@ void Conv3x3(float *input_data, float *transed_weight, const float *bias_data, f
   int out_w_block = UP_DIV(conv_param->output_w_, OUPUT_UNIT);
   int out_h_block = UP_DIV(conv_param->output_h_, OUPUT_UNIT);
   int output_count = out_w_block * out_h_block;
-  int output_tile_count = UP_DIV(output_count, tile_num);
+  int output_tile_count = UP_DIV(output_count, TILE_NUM);
 
   int input_batch = conv_param->input_batch_;
   for (int batch = 0; batch < input_batch; batch++) {
     // todo multi thread
     for (int thread_id = 0; thread_id < output_tile_count; thread_id += thread_count) {
-      int start_index = thread_id * tile_num;
-      int real_cal_num = (output_count - start_index) < tile_num ? (output_count - tile_num) : tile_num;
+      int start_index = thread_id * TILE_NUM;
+      int real_cal_num = (output_count - start_index) < TILE_NUM ? (output_count - TILE_NUM) : TILE_NUM;
 
       // todo multi thread
       /*      auto tmp_tile_buffer = tile_buffer + xxx;*/
@@ -332,7 +332,7 @@ void Conv3x3(float16_t *input_data, float16_t *transed_weight, const float16_t *
   int ic8 = UP_DIV(conv_param->input_channel_, C8NUM);
   int oc8 = UP_DIV(conv_param->output_channel_, C8NUM);
 
-  size_t tile_buffer_size = thread_count * tile_num * 36 * ic8 * C8NUM * sizeof(float16_t);
+  size_t tile_buffer_size = thread_count * TILE_NUM * 36 * ic8 * C8NUM * sizeof(float16_t);
   float16_t *tile_buffer = (float16_t *)malloc(tile_buffer_size);
   memset(tile_buffer, 0, tile_buffer_size);
 
@@ -340,7 +340,7 @@ void Conv3x3(float16_t *input_data, float16_t *transed_weight, const float16_t *
   float16_t *block_unit_buffer = (float16_t *)malloc(block_unit_buffer_size);
   memset(block_unit_buffer, 0, block_unit_buffer_size);
 
-  size_t tmp_dst_buffer_size = thread_count * tile_num * 36 * oc8 * C8NUM * sizeof(float16_t);
+  size_t tmp_dst_buffer_size = thread_count * TILE_NUM * 36 * oc8 * C8NUM * sizeof(float16_t);
   float16_t *tmp_dst_buffer = (float16_t *)malloc(tmp_dst_buffer_size);
   memset(tmp_dst_buffer, 0, tmp_dst_buffer_size);
 
@@ -355,14 +355,14 @@ void Conv3x3(float16_t *input_data, float16_t *transed_weight, const float16_t *
   int out_w_block = UP_DIV(conv_param->output_w_, 4);
   int out_h_block = UP_DIV(conv_param->output_h_, 4);
   int output_count = out_w_block * out_h_block;
-  int output_tile_count = UP_DIV(output_count, tile_num);
+  int output_tile_count = UP_DIV(output_count, TILE_NUM);
 
   int input_batch = conv_param->input_batch_;
   for (int batch = 0; batch < input_batch; batch++) {
     // todo multi thread
     for (int thread_id = 0; thread_id < output_tile_count; thread_id += thread_count) {
-      int start_index = thread_id * tile_num;
-      int real_cal_num = (output_count - start_index) < tile_num ? (output_count - tile_num) : tile_num;
+      int start_index = thread_id * TILE_NUM;
+      int real_cal_num = (output_count - start_index) < TILE_NUM ? (output_count - TILE_NUM) : TILE_NUM;
 
       // todo multi thread
       /*      auto tmp_tile_buffer = tile_buffer + xxx;*/
@@ -375,7 +375,7 @@ void Conv3x3(float16_t *input_data, float16_t *transed_weight, const float16_t *
 
   // get real output
   for (int batch = 0; batch < output_batch; batch++) {
-    int batch_size = batch * output_channel * output_h * output_w;
+    int batch_size = batch * output_channel * output_h * output_w;sources.cmake
     for (int plane = 0; plane < output_w * output_h; plane++) {
       int plane_size = batch_size + plane * output_channel;
       memcpy(output_data + plane_size, tmp_out, output_channel * sizeof(float16_t));
@@ -411,7 +411,7 @@ void Conv3x3(uint8_t *input_data, int16_t *transed_weight, const int32_t *bias_d
   int ic8 = UP_DIV(conv_param->input_channel_, C8NUM);
   int oc4 = UP_DIV(conv_param->output_channel_, C4NUM);
 
-  size_t tile_buffer_size = thread_count * tile_num * 16 * ic8 * C8NUM * sizeof(int16_t);
+  size_t tile_buffer_size = thread_count * TILE_NUM * 16 * ic8 * C8NUM * sizeof(int16_t);
   int16_t *tile_buffer = (int16_t *)malloc(tile_buffer_size);
   memset(tile_buffer, 0, tile_buffer_size);
 
@@ -419,7 +419,7 @@ void Conv3x3(uint8_t *input_data, int16_t *transed_weight, const int32_t *bias_d
   int16_t *block_unit_buffer = (int16_t *)malloc(block_unit_buffer_size);
   memset(block_unit_buffer, 0, block_unit_buffer_size);
 
-  size_t tmp_dst_buffer_size = thread_count * tile_num * 16 * oc4 * C4NUM * sizeof(int32_t);
+  size_t tmp_dst_buffer_size = thread_count * TILE_NUM * 16 * oc4 * C4NUM * sizeof(int32_t);
   int32_t *tmp_dst_buffer = (int32_t *)malloc(tmp_dst_buffer_size);
   memset(tmp_dst_buffer, 0, tmp_dst_buffer_size);
 
@@ -434,14 +434,14 @@ void Conv3x3(uint8_t *input_data, int16_t *transed_weight, const int32_t *bias_d
   int out_w_block = UP_DIV(conv_param->output_w_, OUPUT_UNIT);
   int out_h_block = UP_DIV(conv_param->output_h_, OUPUT_UNIT);
   int output_count = out_w_block * out_h_block;
-  int output_tile_count = UP_DIV(output_count, tile_num);
+  int output_tile_count = UP_DIV(output_count, TILE_NUM);
 
   int input_batch = conv_param->input_batch_;
   for (int batch = 0; batch < input_batch; batch++) {
     // todo multi thread
     for (int thread_id = 0; thread_id < output_tile_count; thread_id += thread_count) {
-      int start_index = thread_id * tile_num;
-      int real_cal_num = (output_count - start_index) < tile_num ? (output_count - tile_num) : tile_num;
+      int start_index = thread_id * TILE_NUM;
+      int real_cal_num = (output_count - start_index) < TILE_NUM ? (output_count - TILE_NUM) : TILE_NUM;
 
       // todo multi thread
       /*      auto tmp_tile_buffer = tile_buffer + xxx;*/

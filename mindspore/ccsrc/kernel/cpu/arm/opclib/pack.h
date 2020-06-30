@@ -17,23 +17,12 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_COMMON_PACK_H
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_COMMON_PACK_H
 
-#include "kernel/cpu/arm/opclib/op_attribute.h"
+#include "mindspore/ccsrc/kernel/cpu/arm/opclib/conv_parameter.h"
 
 #define C4NUM 4
 #define C8NUM 8
 #define BLOCK 4
 #define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
-
-struct Packed {
-  bool packed_{};
-  void *data_{};
-  int n_dim_{};
-  int *stride_{};
-  int *shape_{};
-  size_t data_size_{};
-  // data type
-  ~Packed();
-};
 
 #ifdef ENABLE_FP16
 void Im2ColPackUnit(float16_t *input_data, ConvParameter *conv_param, float16_t *packed_input, int real_cal_num,

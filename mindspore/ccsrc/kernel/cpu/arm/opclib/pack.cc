@@ -18,16 +18,7 @@
 #include <cstdlib>
 #include "kernel/cpu/arm/opclib/pack.h"
 
-Packed::~Packed() {
-  if (data_ != nullptr) {
-    free(data_);
-    data_ = nullptr;
-  }
-  delete[] shape_;
-  shape_ = nullptr;
-  delete[] stride_;
-  stride_ = nullptr;
-}
+
 
 #ifdef ENABLE_FP16
 void Im2ColPackUnit(float16_t *input_data, ConvParameter *conv_param, float16_t *packed_input, int real_cal_num,

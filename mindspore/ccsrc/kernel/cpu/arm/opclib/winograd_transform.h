@@ -21,12 +21,14 @@
 #include <arm_neon.h>
 #endif
 #include <string.h>
-#include "pack.h"
+#include "kernel/cpu/arm/opclib/pack.h"
+#include "kernel/cpu/arm/opclib/conv.h"
+
 #include "kernel/cpu/arm/opclib/winograd_utils.h"
 #include "mindspore/ccsrc/kernel/cpu/arm/opclib/quantization/fixed_point.h"
 
 #define OUPUT_UNIT 2
-#define TILE_NUM 8
+
 
 // for fp32 winograd filter/input/output transform
 void WinogradFilterTransPrepare(Packed *trans_matrix, int unit, int in_channel_block_num, int out_channel_block_num);

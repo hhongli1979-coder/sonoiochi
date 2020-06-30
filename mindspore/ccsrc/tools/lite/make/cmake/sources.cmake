@@ -84,11 +84,11 @@ set(MINNIE_SRC
         ${SRC_DIR}/device/cpu/arm/context.cc
         ${SRC_DIR}/device/cpu/arm/op_factory.cc
         ${SRC_DIR}/device/cpu/arm/op_registry.cc
-        ${SRC_DIR}/device/cpu/arm/runtime/allocator.cc
-        ${SRC_DIR}/device/cpu/arm/runtime/thread_pool.cc
-        ${SRC_DIR}/device/cpu/arm/runtime/runtime_api.cc
-        ${SRC_DIR}/device/cpu/arm/common/ms_collection.cc
-        ${SRC_DIR}/device/cpu/arm/common/ms_atomic.cc
+        ${SRC_DIR}/device/cpu/arm/allocator.cc
+   #     ${SRC_DIR}/device/cpu/arm/runtime/thread_pool.cc
+  #      ${SRC_DIR}/device/cpu/arm/runtime/runtime_api.cc
+#        ${SRC_DIR}/device/cpu/arm/common/ms_collection.cc
+ #       ${SRC_DIR}/device/cpu/arm/common/ms_atomic.cc
         ${SRC_DIR}/device/kernel_info.cc
         ${SRC_DIR}/device/kernel_runtime.cc
         ${SRC_DIR}/device/lite/kernel_runtime_extends.cc
@@ -103,7 +103,7 @@ set(MINNIE_SRC
         ${MINNIE_SRC}
         ${SRC_DIR}/kernel/cpu/arm/common/convolution_common.cc
         ${SRC_DIR}/kernel/cpu/arm/opclib/pack.cc
-        ${SRC_DIR}/kernel/cpu/arm/fp32/add.cc
+    #    ${SRC_DIR}/kernel/cpu/arm/fp32/add.cc
         ${SRC_DIR}/kernel/cpu/arm/fp32/convolution.cc
         ${SRC_DIR}/kernel/cpu/arm/fp32/convolution_3x3.cc
         ${SRC_DIR}/kernel/cpu/arm/fp32/convolution_winograd.cc

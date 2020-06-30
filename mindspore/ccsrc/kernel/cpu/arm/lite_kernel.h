@@ -50,7 +50,7 @@ class LiteKernelMod : public KernelMod {
     return false;
   };
   const std::vector<size_t> &GetInputSizeList() const override {
-    return {};
+      return {};
   }
 
   const std::vector<size_t> &GetOutputSizeList() const override {

@@ -28,7 +28,7 @@
 #include "kernel/cpu/arm/lite_kernel.h"
 #include "ir/anf.h"
 #include "session/anf_runtime_algorithm.h"
-#include "mindspore/ccsrc/kernel/cpu/arm/opclib/op_attribute.h"
+#include "mindspore/ccsrc/kernel/cpu/arm/opclib/conv.h"
 
 namespace mindspore::kernel {
 #define UP_DIV(x, y) (((x) + (y) - (1)) / (y))

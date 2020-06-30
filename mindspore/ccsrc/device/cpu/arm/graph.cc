@@ -70,30 +70,30 @@ int Graph::Build(const lite::GraphDef *graphDef, Context *context) {
 OrderedKernels::OrderedKernels() = default;
 
 OrderedKernels::~OrderedKernels() = default;
-
-OrderedKernels *OrderedKernels::CreateFromBuf(const uint8_t *buf, size_t size, Context *context) {
-  if (buf == nullptr) {
-    MS_LOG(ERROR) << "The input buffer is nullptr.";
-    return nullptr;
-  }
-
-  flatbuffers::Verifier verifier((const uint8_t *)(buf), size);
-  if (!lite::VerifyGraphDefBuffer(verifier)) {
-    MS_LOG(ERROR) << "The input buffer is not a valid flatbuffer.";
-    return nullptr;
-  }
-
-  auto *graphDef = lite::GetGraphDef(buf);
-  auto graph = std::make_unique<Graph>();
-  
-  auto *subGraphDef = graphDef->subgraphs()->GetAs<lite::SubGraphDefT>(0);
-  auto ret = graph->Build(graphDef, context);
-  if (0 != ret) {
-    MS_LOG(ERROR) << "Build Graph failed.";
-    return nullptr;
-  }
-  return graph.release();
-}
+//
+//OrderedKernels *OrderedKernels::CreateFromBuf(const uint8_t *buf, size_t size, Context *context) {
+//  if (buf == nullptr) {
+//    MS_LOG(ERROR) << "The input buffer is nullptr.";
+//    return nullptr;
+//  }
+//
+//  flatbuffers::Verifier verifier((const uint8_t *)(buf), size);
+//  if (!lite::VerifyGraphDefBuffer(verifier)) {
+//    MS_LOG(ERROR) << "The input buffer is not a valid flatbuffer.";
+//    return nullptr;
+//  }
+//
+//  auto *graphDef = lite::GetGraphDef(buf);
+//  auto graph = std::make_unique<Graph>();
+//
+//  auto *subGraphDef = graphDef->subgraphs()->GetAs<lite::SubGraphDefT>(0);
+//  auto ret = graph->Build(graphDef, context);
+//  if (0 != ret) {
+//    MS_LOG(ERROR) << "Build Graph failed.";
+//    return nullptr;
+//  }
+//  return graph.release();
+//}
 
 OrderedKernels *OrderedKernels::CreateFromSubGraphDef(const lite::SubGraphDef *subGraphDef, Context *context) {
   if (subGraphDef == nullptr) {

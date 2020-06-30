@@ -19,24 +19,6 @@
 
 #include "op_attribute.h"
 
-// For Add, Sub, Mul ops.
-struct ArithmeticParameter {
-    OpParameter op_parameter;
-    bool broadcasting_;
-    size_t ndim_;
-    int in_shape0_[5];
-    int in_shape1_[5];
-    int out_shape_[5];
-
-    int in_strides0_[5];
-    int in_strides1_[5];
-    int out_strides_[5];
-
-    int multiples0_[5];
-    int multiples1_[5];
-
-};
-
 
 
 

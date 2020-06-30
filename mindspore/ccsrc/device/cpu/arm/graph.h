@@ -25,7 +25,7 @@ class OrderedKernels {
  public:
   OrderedKernels();
   ~OrderedKernels();
-  static OrderedKernels *CreateFromBuf(const uint8_t *buf, size_t size, Context *context);
+//  static OrderedKernels *CreateFromBuf(const uint8_t *buf, size_t size, Context *context);
   static OrderedKernels *CreateFromSubGraphDef(const lite::SubGraphDef *subGraphDef, Context *context);
   std::vector<kernel::LiteKernelMod *> GetKernels() const;
   std::vector<tensor::Tensor *> &GetInputs() {

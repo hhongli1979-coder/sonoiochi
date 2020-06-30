@@ -19,7 +19,27 @@
 #ifdef MS_USE_NEON
 #include <arm_neon.h>
 #endif
-#include "kernel/cpu/arm/opclib/arithmetic_parameter.h"
+#include "kernel/cpu/arm/opclib/op_base.h"
+
+
+// For Add, Sub, Mul ops.
+struct ArithmeticParameter {
+    OpParameter op_parameter;
+    bool broadcasting_;
+    size_t ndim_;
+    int in_shape0_[5];
+    int in_shape1_[5];
+    int out_shape_[5];
+
+    int in_strides0_[5];
+    int in_strides1_[5];
+    int out_strides_[5];
+
+    int multiples0_[5];
+    int multiples1_[5];
+
+};
+
 
 void ElementMul(float *input0, float *input1, float *output, int element_size);
 void BroadcastMul(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,

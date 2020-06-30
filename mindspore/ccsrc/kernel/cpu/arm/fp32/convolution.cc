@@ -139,30 +139,31 @@ kernel::LiteKernelMod *CpuConvFp32KernelCreator(const std::vector<tensor::Tensor
   }
   return kernel;
 }
-
-kernel::LiteKernelMod *CpuConvFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                const std::vector<tensor::Tensor *> &outputs, const CNodePtr opDef,
-                                                const device::Context *ctx, const kernel::KernelDesc &desc) {
-  MS_ASSERT(desc.type == lite::OpT_Conv2D);
-  auto *parameter = new ConvParameter;
-  parameter->name = opDef.name()->str().data();
-  parameter->type = opDef.attr_type();
-  PopulateParameter(parameter, opDef);
-
-  auto *kernel = new ConvolutionCPUKernel(parameter);
-  auto ret = kernel->InferShape();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opDef.name()->str()
-                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
-  }
-
-  ret = kernel->Init(inputs, outputs);
-  if (0 != ret) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
-                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
-  }
-  return kernel;
-}
+//
+//kernel::LiteKernelMod *CpuConvFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
+//                                                const std::vector<tensor::Tensor *> &outputs, const CNodePtr opDef,
+//                                                const device::Context *ctx, const kernel::KernelDesc &desc) {
+//  MS_ASSERT(desc.type == lite::OpT_Conv2D);
+//  auto *parameter = new ConvParameter;
+// // parameter->name = opDef.name()->str().data();
+//
+//  parameter->type = (int)opDef.attr_type();
+//  PopulateParameter(parameter, opDef);
+//
+//  auto *kernel = new ConvolutionCPUKernel(parameter);
+//  auto ret = kernel->InferShape();
+//  if (0 != ret) {
+//    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opDef.name()->str()
+//                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
+//  }
+//
+//  ret = kernel->Init(inputs, outputs);
+//  if (0 != ret) {
+//    MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
+//                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
+//  }
+//  return kernel;
+//}
 
 REG_OP(kCPU, OpT_Conv2D, CpuConvFp32KernelCreator)
 }  // namespace mindspore::kernel

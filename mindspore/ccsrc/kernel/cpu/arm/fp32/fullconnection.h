@@ -20,7 +20,7 @@
 #include "kernel/cpu/arm/lite_kernel.h"
 #include "ir/anf.h"
 #include "session/anf_runtime_algorithm.h"
-#include "mindspore/ccsrc/kernel/cpu/arm/opclib/op_attribute.h"
+#include "mindspore/ccsrc/kernel/cpu/arm/opclib/fullconnection.h"
 
 namespace mindspore::kernel {
 void fc(float *a_ptr, float *b_ptr, float *bias_ptr, float *out, FullconnectionParameter *fc_param);
