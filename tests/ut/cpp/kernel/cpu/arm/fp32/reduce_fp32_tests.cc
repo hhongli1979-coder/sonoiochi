@@ -17,8 +17,8 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "kernel/cpu/arm/common/common_func.h"
-#include "kernel/cpu/arm/fp32/reduce.h"
+#include "common/common_test.h"
+#include "mindspore/lite/src/backend/arm/opclib/reduce.h"
 
 namespace mindspore {
 
@@ -79,4 +79,21 @@ TEST_F(TestReduceFp32, mean) {
   delete[] out;
 //  delete bias_param;
 }
+
+TEST_F(TestReduceFp32, mean2) {
+  float input_data[24] = {1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0,
+                          9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0,
+                          17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0};
+  int input_shape[4] = {2, 2, 3, 2};
+  float output_data[4] = {0};
+  int output_shape[4] = {2, 1, 1, 2};
+  int input_iter[4] = {0};
+  int axes[2] = {1, 2};
+  float label[4] = {6, 7, 18, 19};
+  ReduceMeanByAxes(input_data, input_iter, input_shape, 4, axes, 2, output_data, output_shape, 4);
+
+  CompareReduceOutput(output_data, label, 4);
+}
+
+
 }  // namespace mindspore
