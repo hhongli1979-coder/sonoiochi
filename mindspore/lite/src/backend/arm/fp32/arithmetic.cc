@@ -14,11 +14,10 @@
  * limitations under the License.
  */
 
-#include "src/backend/arm/fp32/mul.h"
 #include "schema/ms_generated.h"
 #include "src/op_registry.h"
-#include "kernel/cpu/arm/fp32/arithmetic.h"
-#include "device/cpu/arm/op_registry.h"
+#include "src/backend/arm/fp32/arithmetic.h"
+#include "src/op_registry.h"
 
 using mindspore::lite::OpRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
@@ -31,26 +30,26 @@ int ArithmeticCPUKernel::Init() {
 }
 
 int ArithmeticCPUKernel::InferShape() {
-  if (inputs.size() != kArithOpInputNum) {
-        MS_LOG(ERROR) << "The number of input must be " << kArithOpInputNum << ", nodeName: " << name)
+  if (inputs_.size() != kArithOpInputNum) {
+//        MS_LOG(ERROR) << "The number of input must be " << kArithOpInputNum << ", nodeName: " << name)
         return -1;
   }
-  if (outputs.size() != kArithOpOutputNum) {
-    MS_LOG(ERROR) << "The number of output must be " << kArithOpOutputNum << ", nodeName: " << name;
-    return -1;
-  }
-  auto tensor0 = inputs[0];
-  auto tensor1 = inputs[1];
-  auto outTensor = outputs.front();
+//  if (outputs_.size() != kArithOpOutputNum) {
+////    MS_LOG(ERROR) << "The number of output must be " << kArithOpOutputNum << ", nodeName: " << name;
+//    return -1;
+//  }
+  auto tensor0 = inputs_[0];
+  auto tensor1 = inputs_[1];
+  auto outTensor = outputs_.front();
 
   MS_ASSERT(tensor0 != nullptr);
   MS_ASSERT(tensor1 != nullptr);
   MS_ASSERT(outTensor != nullptr);
 
   if (tensor0->data_type() != tensor1->data_type()) {
-    MS_LOG(ERROR) << "All inputs should have same dataType, " << tensor0->data_type() << " vs " << tensor1->data_type()
-                  << ", nodeName: " << name;
-    return RET_ERROR;
+//    MS_LOG(ERROR) << "All inputs should have same dataType, " << tensor0->data_type() << " vs " << tensor1->data_type()
+//                  << ", nodeName: " << name;
+    return -1;
   }
 
   auto inShape0 = tensor0->shape();
@@ -82,6 +81,7 @@ int ArithmeticCPUKernel::InferShape() {
   }
 
   parameter->broadcasting_ = false;
+  std::vector<int> out_shape{parameter->ndim_};
   for (size_t i = 0; i < parameter->ndim_; i++) {
     if (parameter->in_shape0_[i] != parameter->in_shape1_[i]) {
       parameter->broadcasting_ = true;
@@ -91,30 +91,30 @@ int ArithmeticCPUKernel::InferShape() {
       } else if (parameter->in_shape1_[i] == 1) {
         parameter->out_shape_[i] = parameter->in_shape0_[i];
       } else {
-        MS_LOG(ERROR) << "shapes of input tensors can not be broadCasted, node name: " << name;
-        return RET_ERROR;
+//        MS_LOG(ERROR) << "shapes of input tensors can not be broadCasted, node name: " << name;
+        return -1;
       }
     } else {
       parameter->out_shape_[i] = parameter->in_shape0_[i];
     }
+    out_shape.at(i) = parameter->out_shape_[i];
   }
-
-  outTensor->SetDims(outShape);
+  outTensor->set_shape(out_shape);
   outTensor->set_data_type(tensor0->data_type());
-  if (tensor0->GetNDim() >= tensor1->GetNDim()) {
-    outTensor->SetFormat(tensor0->GetFormat());
-  } else {
-    outTensor->SetFormat(tensor1->GetFormat());
-  }
+//  if (tensor0->GetNDim() >= tensor1->GetNDim()) {
+//    outTensor->SetFormat(tensor0->GetFormat());
+//  } else {
+//    outTensor->SetFormat(tensor1->GetFormat());
+//  }
   return 0;
 }
 
 int ArithmeticCPUKernel::ReSize() { return 0; }
 
 int ArithmeticCPUKernel::Run() {
-  auto input0_data = reinterpret_cast<float *>(inputs_[0]->MutableData());
-  auto input1_data1 = reinterpret_cast<float *>(inputs_[1]->MutableData());
-  auto output_data = reinterpret_cast<float *>(outputs_[0]->MutableData());
+  auto input0_data = reinterpret_cast<float *>(inputs_[0]->Data());
+  auto input1_data1 = reinterpret_cast<float *>(inputs_[1]->Data());
+  auto output_data = reinterpret_cast<float *>(outputs_[0]->Data());
   auto element_num = outputs_[0]->ElementsNum();
   if (parameter->broadcasting_) {
     // TODO alloc from alloctor
@@ -129,18 +129,18 @@ int ArithmeticCPUKernel::Run() {
   return 0;
 }
 
-kernel::LiteKernelMod *CpuArithmeticFp32KernelCreator(const std::vector<const tensor::Tensor *> &inputs,
-                                                      const std::vector<const tensor::Tensor *> &outputs,
+kernel::LiteKernelMod *CpuArithmeticFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
+                                                      const std::vector<tensor::Tensor *> &outputs,
                                                       const OpParameter *opParameter, const lite::Context *ctx,
                                                       const kernel::KernelDesc &desc) {
   auto *parameter = new ArithmeticParameter();
   // parameter->op_parameter.name = opDef.name()->str().data();
-  parameter->op_parameter.type = lite::EnumNameOpT(opDef.attr_type();
-  auto *kernel = new ArithmeticCPUKernel(opDef, parameter);
+//  parameter->op_parameter.type = lite::EnumNameOpT(opDef.attr_type();
+  auto *kernel = new ArithmeticCPUKernel((OpParameter*)parameter, inputs, outputs);
   auto ret = kernel->Init();
   if (0 != ret) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
-                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
+  //  MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
+   //               << ", type: " << lite::EnumNameOpT(opDef.attr_type());
     delete kernel;
     return nullptr;
   }
