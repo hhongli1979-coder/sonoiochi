@@ -32,6 +32,7 @@ class TrainSession : public SessionBasic {
     SessionBasic::Init(device_id);
     context_ = std::make_shared<Context>(kCPUDevice, device_id);
   }
+  std::shared_ptr<KernelGraph> FooConstructKernelGraph(const FuncGraphPtr &func_graph);
   GraphId CompileGraph(NotNull<FuncGraphPtr> func_graph) override;
   GraphId CompileGraph(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) override;
   GraphId CompileGraph(const char *model_buf, size_t size);

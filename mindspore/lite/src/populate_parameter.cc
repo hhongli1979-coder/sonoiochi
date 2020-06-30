@@ -319,54 +319,56 @@ ConvParameter *PopulateConvDwParameter(const lite::OpDef &opDef) {
 }
 
 ConvParameter *PopulateConvParameter(const CNodePtr &cnodePtr) {
+  //todo
   std::unique_ptr<ConvParameter> parameter(new ConvParameter);
 
   auto p = GetCNodePrimitive(cnodePtr);
-  int group = GetValue<int>(p->GetAttr("group"));
-  parameter->group_ = group;
-
-  auto format = GetValue<std::string>(p->GetAttr("data_format"));
+//  int group = GetValue<int>(p->GetAttr("group"));
+//  parameter->group_ = group;
+  parameter->group_ = 1;
   std::string Format_NCHW = "Format_NCHW";
   std::string Format_NHWC = "Format_NHWC";
-  std::string Format_NUM_OF_FORMAT = "Format_NUM_OF_FORMAT";
-  if (format == "NCHW") {
-    memcpy(parameter->format_, Format_NCHW.c_str(), (Format_NCHW.length() + 1) * sizeof(char));
-  } else if (format == "NHWC") {
-    memcpy(parameter->format_, Format_NHWC.c_str(), (Format_NHWC.length() + 1) * sizeof(char));
-  } else {
-    memcpy(parameter->format_, Format_NUM_OF_FORMAT.c_str(), (Format_NUM_OF_FORMAT.length() + 1) * sizeof(char));
-  }
-  auto pad_list = GetValue<std::vector<int>>(p->GetAttr("pad_list"));
-  parameter->pad_h_ = pad_list[0];
+  memcpy(parameter->format_, Format_NHWC.c_str(), (Format_NHWC.length() + 1) * sizeof(char));
+//  auto format = GetValue<std::string>(p->GetAttr("data_format"));
+//  std::string Format_NUM_OF_FORMAT = "Format_NUM_OF_FORMAT";
+//  if (format == "NCHW") {
+//    memcpy(parameter->format_, Format_NCHW.c_str(), (Format_NCHW.length() + 1) * sizeof(char));
+//  } else if (format == "NHWC") {
+//    memcpy(parameter->format_, Format_NHWC.c_str(), (Format_NHWC.length() + 1) * sizeof(char));
+//  } else {
+//    memcpy(parameter->format_, Format_NUM_OF_FORMAT.c_str(), (Format_NUM_OF_FORMAT.length() + 1) * sizeof(char));
+//  }
+//  auto pad_list = GetValue<std::vector<int>>(p->GetAttr("pad_list"));
+  parameter->pad_h_ = 0;//pad_list[0];
   //  parameter->pad_d_ = pad_list[1];
-  parameter->pad_w_ = pad_list[2];
+  parameter->pad_w_ = 0;//pad_list[2];
   //  parameter->pad_r_ = pad_list[3];
 
-  auto dilation = GetValue<std::vector<int>>(p->GetAttr("dilation"));
-  parameter->dilation_h_ = dilation[0];
-  parameter->dilation_w_ = dilation[1];
+//  auto dilation = GetValue<std::vector<int>>(p->GetAttr("dilation"));
+  parameter->dilation_h_ = 1;//dilation[0];
+  parameter->dilation_w_ = 1;//dilation[1];
 
-  auto kernel_size = GetValue<std::vector<int>>(p->GetAttr("kernel_size"));
-  parameter->kernel_h_ = kernel_size[0];
-  parameter->kernel_w_ = kernel_size[1];
+//  auto kernel_size = GetValue<std::vector<int>>(p->GetAttr("kernel_size"));
+  parameter->kernel_h_ = 2;//kernel_size[0];
+  parameter->kernel_w_ = 2;//kernel_size[1];
 
-  auto stride = GetValue<std::vector<int>>(p->GetAttr("stride"));
-  parameter->stride_h_ = stride[2];
-  parameter->stride_w_ = stride[3];
+//  auto stride = GetValue<std::vector<int>>(p->GetAttr("stride"));
+  parameter->stride_h_ = 1;//stride[2];
+  parameter->stride_w_ = 1;//stride[3];
 
-  parameter->output_channel_ = GetValue<int>(p->GetAttr("out_channel"));
+//  parameter->output_channel_ = GetValue<int>(p->GetAttr("out_channel"));
 
-  auto pad_mode = GetValue<std::string>(p->GetAttr("pad_mode"));
+//  auto pad_mode = GetValue<std::string>(p->GetAttr("pad_mode"));
   std::string pad_valid = "pad_valid";
   std::string pad_same = "pad_same";
   std::string pad_notset = "pad_notset";
-  if (pad_mode == "valid") {
-    memcpy(parameter->pad_mode_, pad_valid.c_str(), (pad_valid.length() + 1) * sizeof(char));
-  } else if (pad_mode == "same") {
+//  if (pad_mode == "valid") {
+//    memcpy(parameter->pad_mode_, pad_valid.c_str(), (pad_valid.length() + 1) * sizeof(char));
+//  } else if (pad_mode == "same") {
     memcpy(parameter->pad_mode_, pad_same.c_str(), (pad_same.length() + 1) * sizeof(char));
-  } else {
-    memcpy(parameter->pad_mode_, pad_notset.c_str(), (pad_notset.length() + 1) * sizeof(char));
-  }
+//  } else {
+//    memcpy(parameter->pad_mode_, pad_notset.c_str(), (pad_notset.length() + 1) * sizeof(char));
+//  }
   //  todo parameter->type = OpT_Conv2D;
   return parameter.release();
 }
