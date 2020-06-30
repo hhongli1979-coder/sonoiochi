@@ -33,22 +33,6 @@ void ConvolutionFP16CPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext
 
 int ConvolutionFP16CPUKernel::Init(const std::vector<tensor::Tensor *> &inputs,
                                    const std::vector<tensor::Tensor *> &outputs) {
-  for (auto *tensor : inputs) {
-    auto *data = tensor->Data();
-    if (nullptr != data) {
-      auto ret = tensor->MallocData();
-      if (0 != ret) {
-        MS_LOG(ERROR) << "Malloc tensor data failed: " << ret;
-        return ret;
-      }
-      (void)memcpy(tensor->Data(), data, tensor->Size());
-      // do not free data, free by tensorDef
-    }
-    this->inputs_.emplace_back(tensor);
-  }
-  for (auto *tensor : outputs) {
-    this->outputs_.emplace_back(tensor);
-  }
   return 0;
 }
 
@@ -78,7 +62,7 @@ int ConvolutionFP16CPUKernel::Run() {
 
 kernel::LiteKernelMod *CpuConvFp16KernelCreator(const std::vector<const tensor::Tensor *> &inputs,
                                                 const std::vector<const tensor::Tensor *> &outputs,
-                                                const lite::OpDef &opDef, const device::Context *ctx,
+                                                const OpParameter *opParameter, const device::Context *ctx,
                                                 const kernel::KernelDesc &desc) {
   MS_ASSERT(desc.type == lite::OpT_Conv2D);
   auto *parameter = new ConvParameter;

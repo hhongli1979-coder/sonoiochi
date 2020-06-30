@@ -15,7 +15,7 @@
  */
 
 #include "kernel/cpu/arm/opclib/arithmetic.h"
-#include <cstring>
+#include <string.h>
 
 void TileOneDimension(float *inData, float *outData, int dim, size_t ndim, int *inShape, int *inStrides,
                       int *outStrides, int *multiple) {

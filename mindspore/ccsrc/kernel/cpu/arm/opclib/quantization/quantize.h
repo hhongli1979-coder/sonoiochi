@@ -17,8 +17,8 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_QUANTIZATION_QUANTIZE_H_
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_QUANTIZATION_QUANTIZE_H_
 
-#include <cstdint>
-#include <cmath>
+#include <stdint.h>
+#include <math.h>
 #include <stdlib.h>
 
 struct QuantArg {
@@ -61,7 +61,7 @@ inline void QuantizeMultiplier(double double_multiplier, int32_t *quantized_mult
     * shift =0;
     return;
   }
-  const double q = std::frexp(double_multiplier, shift);
+  const double q = frexp(double_multiplier, shift);
   auto q_fixed = static_cast<int64_t>(round(q * (1ll << 31)));
   if (q_fixed == (1ll << 31)) {
     q_fixed /= 2;

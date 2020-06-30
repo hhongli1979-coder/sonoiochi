@@ -130,7 +130,7 @@ int ArithmeticCPUKernel::Run() {
 
 kernel::LiteKernelMod *CpuArithmeticFp32KernelCreator(const std::vector<const tensor::Tensor *> &inputs,
                                                       const std::vector<const tensor::Tensor *> &outputs,
-                                                      const lite::OpDef &opDef, const device::Context *ctx,
+                                                      const OpParameter *opParameter, const device::Context *ctx,
                                                       const kernel::KernelDesc &desc) {
   auto *parameter = new ArithmeticParameter();
   // parameter->op_parameter.name = opDef.name()->str().data();

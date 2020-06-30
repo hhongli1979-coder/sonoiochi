@@ -33,7 +33,6 @@ void ConvolutionCPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx
 
 int ConvolutionCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs,
                                const std::vector<tensor::Tensor *> &outputs) {
-  LiteKernelMod::Init(inputs, outputs);
   InitConvParam((ConvParameter *)opParameter);
   auto origin_weight = reinterpret_cast<float *>(inputs.at(1)->Data());
   packed_weight_ = new Packed;
@@ -63,7 +62,7 @@ int ConvolutionCPUKernel::InferShape() {
 
   ConvInferShape((ConvParameter *)opParameter, input_h, input_w, &output_h, &output_w);
 
-  std::vector<int> out_shape {input_tensor->shape()};
+  std::vector<int> out_shape{input_tensor->shape()};
   out_shape.at(1) = output_h;
   out_shape.at(2) = output_w;
   out_shape.at(3) = bias_tensor->ElementsNum();
@@ -94,76 +93,28 @@ int ConvolutionCPUKernel::Run() {
   return 0;
 }
 
-static void PopulateParameter(ConvParameter *parameter, const lite::OpDef &opDef) {
-  auto conv_attr = opDef.attr_as_Conv2D();
-//  VT_FORMAT = 4,
-//  VT_GROUP = 6,
-//  VT_HASBIAS = 34,
-//  VT_ACTIVATIONTYPE = 36
-  parameter->input_channel_ = conv_attr->channelIn();
-  parameter->output_channel_ = conv_attr->channelOut();
-  parameter->kernel_h_ = conv_attr->kernelH();
-  parameter->kernel_w_ = conv_attr->kernelW();
-  // todo format, group
-  parameter->stride_h_ = conv_attr->strideH();
-  parameter->stride_w_ = conv_attr->strideW();
-//  parameter->pad_mode_ = conv_attr->padMode();
-  // todo pad up, down , left, right
-  parameter->pad_h_ = conv_attr->padUp();
-  parameter->pad_w_ = conv_attr->padLeft();
-  parameter->dilation_h_ = conv_attr->dilateH();
-  parameter->dilation_w_ = conv_attr->dilateW();
-//  parameter->act_type_ = conv_attr->activationType();
-}
-
 kernel::LiteKernelMod *CpuConvFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                const std::vector<tensor::Tensor *> &outputs, const lite::OpDef &opDef,
-                                                const device::Context *ctx, const kernel::KernelDesc &desc) {
+                                                const std::vector<tensor::Tensor *> &outputs,
+                                                const OpParameter *opParameter, const device::Context *ctx,
+                                                const kernel::KernelDesc &desc) {
+  MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == lite::OpT_Conv2D);
-  auto *parameter = new ConvParameter;
-//  parameter->name = opDef.name()->str().data();
-//  parameter->type = opDef.attr_type();
-  PopulateParameter(parameter, opDef);
-
-  auto *kernel = new ConvolutionCPUKernel(parameter);
+  //  parameter->name = opDef.name()->str().data();
+  //  parameter->type = opDef.attr_type();
+  auto *kernel = new ConvolutionCPUKernel((ConvParameter *)opParameter);
   auto ret = kernel->InferShape();
   if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opDef.name()->str()
-                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
+    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
+                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
   }
 
   ret = kernel->Init(inputs, outputs);
   if (0 != ret) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
-                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
+                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
   }
   return kernel;
 }
-//
-//kernel::LiteKernelMod *CpuConvFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-//                                                const std::vector<tensor::Tensor *> &outputs, const CNodePtr opDef,
-//                                                const device::Context *ctx, const kernel::KernelDesc &desc) {
-//  MS_ASSERT(desc.type == lite::OpT_Conv2D);
-//  auto *parameter = new ConvParameter;
-// // parameter->name = opDef.name()->str().data();
-//
-//  parameter->type = (int)opDef.attr_type();
-//  PopulateParameter(parameter, opDef);
-//
-//  auto *kernel = new ConvolutionCPUKernel(parameter);
-//  auto ret = kernel->InferShape();
-//  if (0 != ret) {
-//    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opDef.name()->str()
-//                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
-//  }
-//
-//  ret = kernel->Init(inputs, outputs);
-//  if (0 != ret) {
-//    MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
-//                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
-//  }
-//  return kernel;
-//}
 
 REG_OP(kCPU, OpT_Conv2D, CpuConvFp32KernelCreator)
 }  // namespace mindspore::kernel

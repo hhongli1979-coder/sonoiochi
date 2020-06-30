@@ -31,7 +31,6 @@ void ConvolutionDepthwiseCPUKernel::InitKernel(const CNodePtr &kernel_node, MsCo
 
 int ConvolutionDepthwiseCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs,
                                         const std::vector<tensor::Tensor *> &outputs) {
-  LiteKernelMod::Init(inputs, outputs);
   auto in_tensor = inputs[0];
   conv_param_->input_batch_ = in_tensor->shape()[0];
   conv_param_->input_h_ = in_tensor->shape()[1];
@@ -95,41 +94,25 @@ int ConvolutionDepthwiseCPUKernel::Run() {
   return 0;
 }
 
-static void InitConvDwParameter(ConvParameter *parameter, const lite::OpDef &opDef) {
-  auto conv_attr = opDef.attr_as_DepthwiseConv2D();
-  parameter->kernel_h_ = conv_attr->kernelH();
-  parameter->kernel_w_ = conv_attr->kernelW();
-  // todo format, group
-  parameter->stride_h_ = conv_attr->strideH();
-  parameter->stride_w_ = conv_attr->strideW();
-//  parameter->pad_mode_ = conv_attr->padMode();
-  // todo pad up, down , left, right
-  parameter->pad_h_ = conv_attr->padUp();
-  parameter->pad_w_ = conv_attr->padLeft();
-  parameter->dilation_h_ = conv_attr->dilateH();
-  parameter->dilation_w_ = conv_attr->dilateW();
-//  parameter->act_type_ = conv_attr->activationType();
-}
-
 kernel::LiteKernelMod *CpuConvDwFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                   const std::vector<tensor::Tensor *> &outputs,
-                                                  const lite::OpDef &opDef, const device::Context *ctx,
+                                                  const OpParameter *opParameter, const device::Context *ctx,
                                                   const kernel::KernelDesc &desc) {
-  MS_ASSERT(desc.type == lite::OpT_DepthwiseConv2D);
-  auto *parameter = new ConvParameter;
-//  parameter->name = opDef.name()->str().data();
-  InitConvDwParameter(parameter, opDef);
-  auto *kernel = new ConvolutionDepthwiseCPUKernel(parameter);
+  MS_ASSERT(opParameter != nullptr);
+  MS_ASSERT(desc.type == lite::OpT_Conv2D);
+  //  parameter->name = opDef.name()->str().data();
+  //  parameter->type = opDef.attr_type();
+  auto *kernel = new ConvolutionDepthwiseCPUKernel((ConvParameter *)opParameter);
   auto ret = kernel->InferShape();
   if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opDef.name()->str()
-                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
+    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
+                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
   }
 
   ret = kernel->Init(inputs, outputs);
   if (0 != ret) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
-                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
+                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
   }
   return kernel;
 }

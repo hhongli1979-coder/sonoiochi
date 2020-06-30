@@ -124,24 +124,24 @@ PrimitivePtr SetSigmoidAttr(const OpDef *nodedef) {
   return prim;
 }
 
-PrimitivePtr SetReduceAttr(const OpDef *nodedef) {
-  MS_EXCEPTION_IF_NULL(nodedef);
-  PrimitivePtr prim;
-  auto attrs = nodedef->attr_as_Reduce();
+//PrimitivePtr SetReduceAttr(const OpDef *nodedef) {
+//  MS_EXCEPTION_IF_NULL(nodedef);
+//  PrimitivePtr prim;
+//  auto attrs = nodedef->attr_as_Reduce();
+//
+//    prim->set_instance_name("ReduceMean");
+//  }
+//  return prim;
+//}
 
-    prim->set_instance_name("ReduceMean");
-  } 
-  return prim;
-}
-
-PrimitivePtr SetBatchNormAttr(const OpDef *nodedef) {
-  MS_EXCEPTION_IF_NULL(nodedef);
-  auto attrs = nodedef->attr_as_BatchNorm();
-  auto prim = std::make_shared<Primitive>("BatchNorm");
-  prim->AddAttr("is_training", MakeValue<bool>(attrs->is_training()));
-  prim->set_instance_name("BatchNorm");
-  return prim;
-}
+//PrimitivePtr SetBatchNormAttr(const OpDef *nodedef) {
+//  MS_EXCEPTION_IF_NULL(nodedef);
+//  auto attrs = nodedef->attr_as_BatchNorm();
+//  auto prim = std::make_shared<Primitive>("BatchNorm");
+//  prim->AddAttr("is_training", MakeValue<bool>(attrs->is_training()));
+//  prim->set_instance_name("BatchNorm");
+//  return prim;
+//}
 
 PrimitivePtr SetBiasAddAttr(const OpDef *nodedef) {
   MS_EXCEPTION_IF_NULL(nodedef);
