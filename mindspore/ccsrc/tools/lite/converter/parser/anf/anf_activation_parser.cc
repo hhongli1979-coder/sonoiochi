@@ -31,5 +31,6 @@ int mindspore::lite::AnfActivationParser::Parse(mindspore::CNodePtr cnodePtr, Op
   node->attr.value = attr.release();
   return 0;
 }
-AnfNodeParserRegistrar anfActivationParser("Activation", new AnfActivationParser());
+AnfNodeParserRegistrar anfReLUParser("ReLU", new AnfActivationParser());
+AnfNodeParserRegistrar anfSigmoidParser("Sigmoid", new AnfActivationParser());
 }
