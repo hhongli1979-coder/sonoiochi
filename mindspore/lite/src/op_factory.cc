@@ -97,7 +97,7 @@ LiteKernelMod *OpFactory::GetOp(const std::vector<tensor::Tensor *> &inputs,
   if (!IsValueNode<Primitive>(cnode)) {
     MS_LOG(EXCEPTION) << "Op node is not primitive: " << cnode->ToString();
   }
-  const PrimitivePtr &prim = GetValueNode<PrimitivePtr>(cnode);
+  const PrimitivePtr &prim = GetValueNode<PrimitivePtr>(cnode->input(0));
   desc.type = switch_map[prim->name()];
   auto parameter = kernel::PopulateParameter(cnode);
   auto creator = OpRegistry::GetInstance()->GetOpCreator(desc);

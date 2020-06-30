@@ -32,7 +32,10 @@ void ConvolutionCPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx
 }
 
 int ConvolutionCPUKernel::Init() {
-  InitConvParam((ConvParameter *)opParameter);
+  auto conv_param = (ConvParameter *)opParameter;
+  conv_param->input_channel_ = this->inputs_.at(1)->shape().at(3);
+  conv_param->output_channel_ = this->inputs_.at(1)->shape().at(0);
+  InitConvParam(conv_param);
   auto origin_weight = reinterpret_cast<float *>(inputs_.at(1)->Data());
   packed_weight_ = new Packed;
   PackWeight(origin_weight, (ConvParameter *)opParameter, packed_weight_);

@@ -52,7 +52,7 @@ class MinnieBuildGraph {
   FuncGraphPtr anf_graph_;
 };
 
-int RunBuildAnfGraph(const char *buf, size_t size, FuncGraphPtr funcGraphPtr);
+FuncGraphPtr RunBuildAnfGraph(const char *buf, size_t size);
 }  // namespace mindspore::lite
 
 #endif  // MINDSPORE_CCSRC_IR_MINNIE_BUILD_GRAPH_H_
