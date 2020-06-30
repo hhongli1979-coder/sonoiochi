@@ -18,17 +18,17 @@
 #include <memory>
 #include "common/common_test.h"
 #include "utils/log_adapter.h"
-#include "mindspore/lite/src/graph.h"
+#include "mindspore/lite/src/lite_inference.h"
 #include "mindspore/lite/src/executor.h"
 #include "mindspore/lite/schema/inner/ms_generated.h"
 
 namespace mindspore {
-class TestGraph : public UT::Common {
+class TestLiteInference : public UT::Common {
  public:
-  TestGraph() {}
+  TestLiteInference() {}
 };
 
-TEST_F(TestGraph, BuildGraph) {
+TEST_F(TestLiteInference, BuildGraph) {
   auto msGraph = std::make_shared<lite::GraphDefT>();
   msGraph->name = "graph";
   auto msSubgraph = std::make_unique<lite::SubGraphDefT>();
@@ -70,33 +70,31 @@ TEST_F(TestGraph, BuildGraph) {
   output->offset = -1;
   msSubgraph->allTensors.emplace_back(std::move(output));
   msGraph->subgraphs.emplace_back(std::move(msSubgraph));
-//
-//  flatbuffers::FlatBufferBuilder builder(1024);
-//  auto offset = lite::GraphDef::Pack(builder, msGraph.get());
-//  builder.Finish(offset);
-//  int size = builder.GetSize();
-//  auto *content = builder.GetBufferPointer();
-//  mindspore::device::Context context;
-//  context.allocator = nullptr;
-//  context.deviceCtx.type = mindspore::device::DeviceType::DT_CPU;
-//  auto *graph = device::OrderedKernels::CreateFromSubGraphDef(content, size, &context);
-//  ASSERT_NE(nullptr, graph);
-//  auto &inputs = graph->GetInputs();
-//  for (auto *tensor : inputs) {
-//    memset(tensor->Data(), 0, tensor->Size());
-//  }
-//  auto ret = mindspore::device::ExecuteKernels(*graph);
-//  ASSERT_EQ(0, ret);
-//  auto &outputs = graph->GetOutputs();
-//  ASSERT_EQ(1, outputs.size());
-//  auto *outputTensor = outputs.front();
-//  ASSERT_NE(nullptr, outputTensor);
-//  ASSERT_EQ(16, outputTensor->Size());
-//  ASSERT_EQ(4, outputTensor->ElementsNum());
-//  auto *outData = (float *)outputTensor->Data();
-//  for (size_t i = 0; i < outputTensor->ElementsNum(); i++) {
-//    MS_LOG(INFO) << "OutData[" << i << "]=" << outData[i];
-//    ASSERT_EQ(0, outData[i]);
-//  }
+
+  flatbuffers::FlatBufferBuilder builder(1024);
+  auto offset = lite::GraphDef::Pack(builder, msGraph.get());
+  builder.Finish(offset);
+  int size = builder.GetSize();
+  auto *content = builder.GetBufferPointer();
+  mindspore::device::Context context;
+  context.allocator = nullptr;
+  context.deviceCtx.type = mindspore::device::DeviceType::DT_CPU;
+
+  auto graph = mindspore::lite::inference::LoadModel((char*)content, size);
+
+  auto session = mindspore::lite::inference::Session::CreateSession(&context);
+
+  std::vector<float> z1 = {1.1, 2.1, 3.1, 4.1};
+  std::vector<inference::MSTensor*> inputs;
+  auto t1 = inference::MSTensor::CreateTensor(TypeId::kNumberTypeFloat32, std::vector<int>({1, 1, 2, 2}));
+  memcpy_s(t1->MutableData(), z1.size() * sizeof(float), z1.data(), z1.size() * sizeof(float));
+
+  auto t2 = inference::MSTensor::CreateTensor(TypeId::kNumberTypeFloat32, std::vector<int>({1, 1, 2, 2}));
+  memcpy_s(t2->MutableData(), z1.size() * sizeof(float), z1.data(), z1.size() * sizeof(float));
+
+  inputs.push_back(t1);
+  inputs.push_back(t1);
+  //    VectorRef *outputs = new VectorRef();
+  auto outputs = session->RunGraph(inputs);
 }
 }  // namespace mindspore
