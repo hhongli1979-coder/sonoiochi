@@ -56,6 +56,11 @@ struct ConvParameter {
     int dilation_w_{};
     int pad_h_{};
     int pad_w_{};
+    int pad_u_{};
+    int pad_d_{};
+    int pad_l_{};
+    int pad_r_{};
+    int group_{};
     int n_dim_{};
     char pad_mode_[100];
     int input_batch_{};
@@ -71,6 +76,7 @@ struct ConvParameter {
     QuantArg quant_arg_{};
     char act_type_[100];
     char fmk_type_[100];
+    char format_[100];
     char quant_type_[100];
 };
 

@@ -20,9 +20,12 @@
 #include "schema/inner/ms_generated.h"
 #include "ir/anf.h"
 #include "backend/arm/opclib/op_base.h"
+#include "ir/anf.h"
 
 namespace mindspore::kernel {
-OpParameter* PopulateParameter(const lite::OpDef &opDef);
-OpParameter* PopulateParameter(const CNodePtr &cNode);
-}
+OpParameter *PopulateParameter(const lite::OpDef &opDef);
+
+OpParameter *PopulateParameter(const CNodePtr &cnodePtr);
+}  // namespace mindspore::kernel
+
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_POPULATE_PARAMETER_H
