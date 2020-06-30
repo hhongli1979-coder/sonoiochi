@@ -97,7 +97,12 @@ int RunConverter(int argc, const char **argv) {
       return 1;
     }
   }
-  ////   save graph to file
+  if (fb_graph == nullptr) {
+    MS_LOG(ERROR) << "Convert model return nullptr";
+    return 1;
+  }
+
+  //   save graph to file
   Storage storage;
   status = storage.Save(*fb_graph, flags->outputFile);
   if (status != 0) {

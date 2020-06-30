@@ -32,7 +32,7 @@ class FormatTransPass : public GraphPass {
 
   STATUS Run(GraphDefT *graph) override;
 
-  void SetQuantType(QuantType quantType);
+//  void SetQuantType(QuantType quantType);
 
   void SetFmk(FmkType fmkType);
 
