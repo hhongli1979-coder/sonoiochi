@@ -13,8 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_KERNEL_LITE_KERNEL_H_
-#define MINDSPORE_CCSRC_KERNEL_LITE_KERNEL_H_
+
+#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_LITE_KERNEL_H_
+#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_LITE_KERNEL_H_
 #include <vector>
 #include <string>
 #include "kernel/kernel_mod.h"
@@ -43,44 +44,20 @@ struct KernelDesc {
 class LiteKernelMod : public KernelMod {
  public:
   // todo delete later
-  LiteKernelMod() {};
+  LiteKernelMod(){};
   explicit LiteKernelMod(OpParameter *opParameter) : opParameter(opParameter){};
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
     return false;
   };
-  const std::vector<size_t> &GetInputSizeList() const override {
-      return {};
-  }
 
-  const std::vector<size_t> &GetOutputSizeList() const override {
-    return {};
-  }
+  const std::vector<size_t> &GetInputSizeList() const override { return {}; }
 
-  const std::vector<size_t> &GetWorkspaceSizeList() const override {
-    return {};
-  }
+  const std::vector<size_t> &GetOutputSizeList() const override { return {}; }
 
-  virtual int Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) {
-    for (auto *tensor : inputs) {
-      auto *data = tensor->Data();
-      if (nullptr != data) {
-        auto ret = tensor->MallocData();
-        if (0 != ret) {
-          MS_LOG(ERROR) << "Malloc tensor data failed: " << ret;
-          return ret;
-        }
-        (void)memcpy(tensor->Data(), data, tensor->Size());
-        // do not free data, free by tensorDef
-      }
-      this->inputs_.emplace_back(tensor);
-    }
-    for (auto *tensor : outputs) {
-      this->outputs_.emplace_back(tensor);
-    }
-    return 1;
-  }
+  const std::vector<size_t> &GetWorkspaceSizeList() const override { return {}; }
 
+  virtual int Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) = 0;
   virtual int InferShape() { return -1; }
   virtual int ReSize() { return -1; }
   virtual int Run() { return -1; }
@@ -105,7 +82,7 @@ class LiteKernelMod : public KernelMod {
 };
 
 typedef LiteKernelMod *(*KernelCreator)(const std::vector<tensor::Tensor *> &inputs,
-                                        const std::vector<tensor::Tensor *> &outputs, const lite::OpDef &opDef,
+                                        const std::vector<tensor::Tensor *> &outputs, const OpParameter *opParameter,
                                         const device::Context *ctx, const KernelDesc &desc);
 
 // typedef LiteKernelMod *(*KernelCreator)(const std::vector<tensor::Tensor *> &inputs,
@@ -117,4 +94,4 @@ class LiteKernelModUtil {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_CCSRC_KERNEL_LITE_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_LITE_KERNEL_H_

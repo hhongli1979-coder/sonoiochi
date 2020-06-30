@@ -16,6 +16,7 @@
 
 #include "device/cpu/arm/op_factory.h"
 #include "utils/log_adapter.h"
+#include "kernel/cpu/arm/populate_parameter.h"
 
 using mindspore::kernel::KernelDesc;
 using mindspore::kernel::LiteKernelMod;
@@ -50,9 +51,10 @@ LiteKernelMod *OpFactory::GetOp(const std::vector<tensor::Tensor *> &inputs,
       return nullptr;
   }
   desc.type = opDef.attr_type();
+  auto parameter = kernel::PopulateParameter(opDef);
   auto creator = OpRegistry::GetInstance()->GetOpCreator(desc);
   if (creator != nullptr) {
-    auto op = creator(inputs, outputs, opDef, ctx, desc);
+    auto op = creator(inputs, outputs, parameter, ctx, desc);
     if (op != nullptr) {
       return op;
     } else {

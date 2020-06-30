@@ -20,7 +20,6 @@
 #include "tools/lite/common/utils.h"
 #include "device/cpu/arm/op_registry.h"
 
-
 using mindspore::device::OpRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::OpT_Reduce;
@@ -121,30 +120,15 @@ void ReduceCPUKernel::ReduceMean() {
     CopyData(tmp_addr, output_addr, inputDims);
   }
 }
+
 void ReduceCPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx) { MS_EXCEPTION_IF_NULL(kernel_node); }
 
 int ReduceCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) {
-  for (auto *tensor : inputs) {
-    auto *data = tensor->Data();
-    if (nullptr != data) {
-      auto ret = tensor->MallocData();
-      if (0 != ret) {
-        MS_LOG(ERROR) << "Malloc tensor data failed: " << ret;
-        return ret;
-      }
-      (void)memcpy(tensor->Data(), data, tensor->Size());
-      // do not free data, free by tensorDef
-    }
-    this->inputs_.emplace_back(tensor);
-  }
-  for (auto *tensor : outputs) {
-    this->outputs_.emplace_back(tensor);
-  }
   return 0;
 }
 
 int ReduceCPUKernel::InferShape() {
-  MS_ASSERT(inputs_.size() ，KReduceInputNum);
+  MS_ASSERT(inputs_.size() == KReduceInputNum);
   auto &inTensor = inputs_.at(0);
   MS_ASSERT(inTensor != nullptr);
   auto &outTensor = outputs_.at(0);
@@ -179,27 +163,23 @@ int ReduceCPUKernel::Run() {
 
 kernel::LiteKernelMod *CpuReduceFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                   const std::vector<tensor::Tensor *> &outputs,
-                                                  const lite::OpDef &opDef, const device::Context *ctx,
+                                                  const OpParameter *opParameter, const device::Context *ctx,
                                                   const kernel::KernelDesc &desc) {
+  MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == lite::OpT_Reduce);
-  auto *param = new ReduceParameter;
-  auto reduce = opDef.attr_as_Reduce();
-  param->keep_dims_ = reduce->keepDims();
-  auto axisVector = reduce->axes();
-  for (auto iter = axisVector->begin(); iter != axisVector->end(); iter++) {
-    param->axes_.emplace_back(*iter);
-  }
-  param->mode_ = reduce->mode();
-  auto *kernel = new ReduceCPUKernel(param);
+  //  parameter->name = opDef.name()->str().data();
+  //  parameter->type = opDef.attr_type();
+  auto *kernel = new ReduceCPUKernel((ReduceParameter *)opParameter);
   auto ret = kernel->InferShape();
   if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opDef.name()->str()
-                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
+    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
+                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
   }
+
   ret = kernel->Init(inputs, outputs);
   if (0 != ret) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
-                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
+                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
   }
   return kernel;
 }

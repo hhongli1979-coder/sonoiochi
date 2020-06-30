@@ -25,7 +25,6 @@ using mindspore::lite::OpT_Reshape;
 
 namespace mindspore::kernel {
 int ReshapeCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) {
-  LiteKernelMod::Init(inputs, outputs);
   return 0;
 }
 
@@ -43,23 +42,23 @@ int ReshapeCPUKernel::Run() {
 
 kernel::LiteKernelMod *CpuReshapeFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                    const std::vector<tensor::Tensor *> &outputs,
-                                                   const lite::OpDef &opDef, const device::Context *ctx,
+                                                   const OpParameter *opParameter, const device::Context *ctx,
                                                    const kernel::KernelDesc &desc) {
+  MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == lite::OpT_Reshape);
-  auto *parameter = new ReshapeParameter;
-//  parameter->name = opDef.name()->str().data();
-//  parameter->type = opDef.attr_type();
-  auto *kernel = new ReshapeCPUKernel(parameter);
+  //  parameter->name = opDef.name()->str().data();
+  //  parameter->type = opDef.attr_type();
+  auto *kernel = new ReshapeCPUKernel((ReshapeParameter *)opParameter);
   auto ret = kernel->InferShape();
   if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opDef.name()->str()
-                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
+    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
+                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
   }
 
   ret = kernel->Init(inputs, outputs);
   if (0 != ret) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
-                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
+                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
   }
   return kernel;
 }

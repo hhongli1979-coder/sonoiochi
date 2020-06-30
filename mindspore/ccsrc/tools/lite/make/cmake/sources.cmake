@@ -101,6 +101,7 @@ set(MINNIE_SRC
 # ARM
 set(MINNIE_SRC
         ${MINNIE_SRC}
+        ${SRC_DIR}/kernel/cpu/arm/populate_parameter.cc
         ${SRC_DIR}/kernel/cpu/arm/common/convolution_common.cc
         ${SRC_DIR}/kernel/cpu/arm/opclib/pack.cc
     #    ${SRC_DIR}/kernel/cpu/arm/fp32/add.cc

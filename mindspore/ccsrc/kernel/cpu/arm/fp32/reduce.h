@@ -21,20 +21,15 @@
 #include "kernel/cpu/arm/lite_kernel.h"
 #include "ir/anf.h"
 #include "session/anf_runtime_algorithm.h"
+#include "kernel/cpu/arm/opclib/reduce.h"
 
 using mindspore::lite::ReduceMode;
 
 namespace mindspore::kernel {
-struct ReduceParameter {
-  bool keep_dims_;
-  std::vector<int> axes_;
-  ReduceMode mode_;
-};
-
 class ReduceCPUKernel : public LiteKernelMod {
  public:
   explicit ReduceCPUKernel(ReduceParameter *param)
-      : LiteKernelMod(), keep_dims_(param->keep_dims_), axes_(param->axes_), mode_(param->mode_){};
+      : LiteKernelMod(), keep_dims_(param->keep_dims_), axes_(param->axes_) {}; // todo reducemode
   ~ReduceCPUKernel() override{};
   void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
 
