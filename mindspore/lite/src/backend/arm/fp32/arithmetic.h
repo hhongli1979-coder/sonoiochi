@@ -34,8 +34,9 @@ class ArithmeticCPUKernel : public LiteKernelMod {
                                          float *output, int element_size, ArithmeticParameter *param);
 
  public:
-  explicit ArithmeticCPUKernel(OpParameter *parameter) : LiteKernelMod(parameter) {
-    switch (parameter->op_parameter.type) {
+  explicit ArithmeticCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+                               const std::vector<tensor::Tensor *> &outputs) : LiteKernelMod(parameter, inputs, outputs) {
+    switch (parameter->type) {
       case OpT_Mul:
         arithmetic_run_ = ElementMul;
         arithmetic_broadcast_run_ = BroadcastMul;
