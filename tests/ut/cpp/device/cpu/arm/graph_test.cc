@@ -151,7 +151,7 @@ TEST_F(TestLiteInference, BuildGraph) {
     //    VectorRef *outputs = new VectorRef();
     auto outputs = session->RunGraph(inputs);
 #else
-  auto file = "./wefficientnet_b0.ms";
+  auto file = "./efficientnet_b0.ms";
   size_t model_size;
 
   char *modelbuf = ReadModelFile(file, &model_size);
