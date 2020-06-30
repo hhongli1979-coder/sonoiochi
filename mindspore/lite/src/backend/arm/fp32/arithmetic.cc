@@ -68,8 +68,7 @@ int ArithmeticCPUKernel::InferShape() {
       }
       arithmeticParameter_->in_shape1_[i] = inShape1[i];
     }
-  }
-  if (inShape0.size() > inShape1.size()) {
+  } else if (inShape0.size() > inShape1.size()) {
     arithmeticParameter_->ndim_ = inShape0.size();
     int j = 0;
     auto fillDimNum = inShape0.size() - inShape1.size();
@@ -79,6 +78,12 @@ int ArithmeticCPUKernel::InferShape() {
       } else {
         arithmeticParameter_->in_shape1_[i] = inShape1[j++];
       }
+      arithmeticParameter_->in_shape0_[i] = inShape0[i];
+    }
+  } else {
+    for (int i = 0; i < inShape0.size(); i++) {
+      arithmeticParameter_->in_shape1_[i] = inShape1[i];
+
       arithmeticParameter_->in_shape0_[i] = inShape0[i];
     }
   }
@@ -94,6 +99,7 @@ int ArithmeticCPUKernel::InferShape() {
       } else if (arithmeticParameter_->in_shape1_[i] == 1) {
         arithmeticParameter_->out_shape_[i] = arithmeticParameter_->in_shape0_[i];
       } else {
+
         MS_LOG(ERROR) << "shapes of input tensors can not be broadCasted";
         return -1;
       }

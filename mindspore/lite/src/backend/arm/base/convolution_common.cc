@@ -50,8 +50,9 @@ void InitConvParam(const CNodePtr &kernel_node, ConvParameter *conv_param) {
 
   auto anf_pad_mode = const_cast<char *>(AnfAlgo::GetNodeAttr<std::string>(kernel_node, "pad_mode").c_str());
   std::string pad_same = "pad_same";
+
   // todo
-  if (anf_pad_mode == pad_same) {
+  if (std::string(anf_pad_mode) == pad_same) {
 //    conv_param->pad_mode_ = pad_same.c_str();
     conv_param->pad_h_ = ((conv_param->output_h_ - 1) * conv_param->stride_h_ +
                           (conv_param->kernel_h_ - 1) * conv_param->dilation_h_ + 1 - conv_param->input_h_) /
@@ -87,14 +88,14 @@ void ConvInferShape(ConvParameter *param, int input_h, int input_w, int *output_
   int dilate_h = param->dilation_h_;
   int pad_w = 0, pad_h = 0;
 
-  if (param->pad_mode_ == "pad_same") {
-    *output_w = ceil(input_w / stride_w);
-    *output_h = ceil(input_h / stride_h);
+  if (std::string(param->pad_mode_) == "pad_same") {
+    *output_w = ceil((float)input_w / (float)stride_w);
+    *output_h = ceil((float)(float)input_h / (float)stride_h);
     param->pad_w_ = ((*output_w - 1) * stride_w + (kernel_w - 1) * dilate_w + 1 - input_w) / 2;
     param->pad_h_ = ((*output_h - 1) * stride_h + (kernel_h - 1) * dilate_h + 1 - input_h) / 2;
   } else {
-    *output_w = ceil((input_w + pad_w + pad_w - (kernel_w - 1) * dilate_w) / stride_w);
-    *output_h = ceil((input_h + pad_h + pad_h - (kernel_h - 1) * dilate_h) / stride_h);
+    *output_w = ceil(((float)input_w + pad_w + pad_w - ((float)kernel_w - 1) * (float)dilate_w) / (float)stride_w);
+    *output_h = ceil(((float)input_h + pad_h + pad_h - ((float)kernel_h - 1) * (float)dilate_h) / (float)stride_h);
   }
 }
 
