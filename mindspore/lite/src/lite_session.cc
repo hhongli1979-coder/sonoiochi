@@ -129,7 +129,7 @@ int LiteInferenceSession::ConvertTensors(const lite::SubGraphDef *subGraphDef) {
       }
     }
     int dataType = tensorDef->dataType();
-    auto *tensor = new tensor::Tensor(TypeId(dataType), shape, tensorDef->refCount() == lite::MSCONST_WEIGHT_REFCOUNT);
+    auto *tensor = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape, tensorDef->refCount() == lite::MSCONST_WEIGHT_REFCOUNT);
     if (tensorDef->refCount() == lite::MSCONST_WEIGHT_REFCOUNT && tensorDef->data() != nullptr &&
         tensorDef->data()->size() > 0) {
       if (shape.empty()) {

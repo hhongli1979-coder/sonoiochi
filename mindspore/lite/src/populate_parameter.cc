@@ -27,6 +27,7 @@
 #include "backend/arm/opclib/reduce.h"
 #include "backend/arm/opclib/activation.h"
 #include "backend/arm/opclib/arithmetic.h"
+#include "backend/arm/opclib/fused_batchnorm.h"
 
 namespace mindspore::kernel {
 PoolingParameter *PopulatePoolingParam(const lite::OpDef &opDef) {
@@ -383,10 +384,10 @@ ReduceParameter *PopulateReduceParameter(const lite::OpDef &opDef) {
   parameter->keep_dims_ = reduce->keepDims();
   auto axisVector = reduce->axes();
   int i = 0;
-//  for (auto iter = axisVector->begin(); iter != axisVector->end(); iter++) {
-//    parameter->axes_[i++] = *iter;
-//  }
-  parameter->num_axes_ = 0;//axisVector->size();
+  //  for (auto iter = axisVector->begin(); iter != axisVector->end(); iter++) {
+  //    parameter->axes_[i++] = *iter;
+  //  }
+  parameter->num_axes_ = 0;  // axisVector->size();
   parameter->mode_ = static_cast<int>(reduce->mode());
   return parameter.release();
 }
@@ -395,6 +396,12 @@ ActivationParameter *PopulateActivationParameter(const lite::OpDef &opDef) {
   std::unique_ptr<ActivationParameter> parameter(new ActivationParameter);
   auto activation = opDef.attr_as_Activation();
   parameter->type_ = static_cast<int>(activation->type());
+  return parameter.release();
+}
+FusedBatchNormParameter *PopulateFusedBatchNorm(const lite::OpDef &opDef) {
+  std::unique_ptr<FusedBatchNormParameter> parameter(new FusedBatchNormParameter);
+  auto param = opDef.attr_as_FusedBatchNorm();
+  parameter->epsilon_ = param->epsilon();
   return parameter.release();
 }
 
@@ -413,13 +420,15 @@ OpParameter *PopulateParameter(const lite::OpDef &opDef) {
       return reinterpret_cast<OpParameter *>(PopulatePoolingParam(opDef));
     case lite::OpT_DepthwiseConv2D:
       return reinterpret_cast<OpParameter *>(PopulateConvDwParameter(opDef));
+    case lite::OpT_FusedBatchNorm:
+      return reinterpret_cast<OpParameter *>(PopulateFusedBatchNorm(opDef));
     case lite::OpT_FullConnection:
       return reinterpret_cast<OpParameter *>(PopulateFullconnectionParameter(opDef));
-      case lite::OpT_Mul:
-      case lite::OpT_Add:
-      case lite::OpT_Sub:
-      case lite::OpT_BiasAdd:
-          return reinterpret_cast<OpParameter *>(new ArithmeticParameter());
+    case lite::OpT_Mul:
+    case lite::OpT_Add:
+    case lite::OpT_Sub:
+    case lite::OpT_BiasAdd:
+      return reinterpret_cast<OpParameter *>(new ArithmeticParameter());
     default:
       break;
   }
