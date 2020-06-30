@@ -54,7 +54,7 @@ void InitConvParamPack(ConvParameter *conv_param) {
 
 TEST_F(TestPack, PackInputFp32) {
   size_t input_size;
-  std::string input_path = "./test_data/convfp32_input_1_28_28_3.bin";
+  std::string input_path = "./test_data/conv/convfp32_input_1_28_28_3.bin";
   auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
   auto conv_param = new ConvParameter;
   InitConvParamPack(conv_param);
@@ -100,8 +100,8 @@ TEST_F(TestPack, PackInputFp32) {
   }
   std::cout << std::endl;
 
-  std::string file_path = "./test_data/convfp32_packinput.txt";
-  mindspore::lite::WriteToTxt<float>(file_path, packed_data, in_batch * packed_input_size);
+  std::string file_path = "./test_data/conv/convfp32_packinput.txt";
+  //mindspore::lite::WriteToTxt<float>(file_path, packed_data, in_batch * packed_input_size);
 
   delete input_data;
   delete conv_param;
@@ -111,7 +111,7 @@ TEST_F(TestPack, PackInputFp32) {
 
 TEST_F(TestPack, PackWeightFp32) {
   size_t weight_size;
-  std::string weight_path = "./test_data/convfp32_weight_3_3_3_32.bin";
+  std::string weight_path = "./test_data/conv/convfp32_weight_32_3_3_3.bin";
   auto weight_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
   auto packed_weight = new Packed;
   auto conv_param = new ConvParameter;
@@ -215,7 +215,7 @@ TEST_F(TestPack, PackWeightFp16) {
 TEST_F(TestPack, PackInputUint8) {
   //todo
   size_t input_size;
-  std::string input_path = "./test_data/convuint8_input_1_28_28_3.bin";
+  std::string input_path = "./test_data/conv/convuint8_input_1_28_28_3.bin";
   auto input_data = reinterpret_cast<uint8_t *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
   auto conv_param = new ConvParameter;
   InitConvParamPack(conv_param);
@@ -269,7 +269,7 @@ TEST_F(TestPack, PackInputUint8) {
 
 TEST_F(TestPack, PackWeightUint8) {
   size_t weight_size;
-  std::string weight_path = "./test_data/convuint8_weight_3_3_3_32.bin";
+  std::string weight_path = "./test_data/conv/convuint8_weight_32_3_3_3.bin";
   auto weight_data = reinterpret_cast<uint8_t *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
   auto packed_weight = new Packed;
   auto conv_param = new ConvParameter;
