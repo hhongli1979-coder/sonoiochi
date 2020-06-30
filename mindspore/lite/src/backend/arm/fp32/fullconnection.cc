@@ -23,26 +23,47 @@ using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::OpT_FullConnection;
 
 namespace mindspore::kernel {
-void fc(float *a_ptr, float *b_ptr, float *bias_ptr, float *out, FullconnectionParameter *fc_param) {
-  int row = fc_param->row_;
-  int col = fc_param->col_;
-  int deep = fc_param->deep_;
-  int current, a_index, b_index;
-  for (int ro = 0; ro < row; ro++) {
-    for (int co = 0; co < col; co++) {
-      current = 0;
-      for (int i = 0; i < deep; i++) {
-        a_index = (fc_param->a_transpose_) ? (i * row + ro) : (ro * deep + i);
-        b_index = (fc_param->b_transpose_) ? (co * deep + i) : (i * col + co);
-        current += a_ptr[a_index] * b_ptr[b_index];
-      }
-      out[ro * col + co] = current + bias_ptr[co];
+
+int FullconnectionCPUKernel::InferShape() {
+  auto in0_shape = inputs_[0]->shape();
+  auto in1_shape = inputs_[1]->shape();
+
+  if (((fc_param->has_bias_) && (inputs_.size() != 3)) || ((!fc_param->has_bias_) && (inputs_.size() != 2))) {
+    MS_LOG(ERROR) << "Input tensors num error";
+    return -1;
+  }
+
+  if (fc_param->axis_ < 1 || fc_param->axis_ > in0_shape.size()) {
+    MS_LOG(ERROR) << "axis invalid";
+    return -1;
+  }
+
+  /* in0[M,K]  in1[N, K]  b[N]*/
+  int new_k = 1;
+  for (int i = fc_param->axis_; i < in0_shape.size(); i++) {
+    new_k *= in0_shape[i];
+  }
+
+  if (new_k != in1_shape[1]) {
+    MS_LOG(ERROR) << "Input1 size invalid";
+    return -1;
+  }
+
+  if (fc_param->has_bias_) {
+    if (inputs_[2]->shape()[0] != in1_shape[0]) {
+      MS_LOG(ERROR) << "bias size invalid";
+      return -1;
     }
   }
-  return;
-}
 
-int FullconnectionCPUKernel::InferShape() { return 0; }
+  std::vector<int> out_shape{inputs_[0]->shape()};
+  out_shape.resize(fc_param->axis_ + 1);
+  out_shape[fc_param->axis_] = in1_shape[0];
+  outputs_[0]->set_shape(out_shape);
+  outputs_[0]->set_data_type(inputs_[0]->data_type());
+
+  return 0;
+}
 
 int FullconnectionCPUKernel::ReSize() { return 0; }
 
@@ -54,6 +75,18 @@ int FullconnectionCPUKernel::Run() {
   size_t data_size = inputs_.at(0)->Size();
   fc(a_ptr, b_ptr, bias_ptr, output_ptr, fc_param);
   return 0;
+}
+
+void FullconnectionCPUKernel::InitFcPrarm(const std::vector<tensor::Tensor *> &inputs, const lite::OpDef &opDef) {
+//  fc_param->name = opDef.name()->str().data();
+  auto param = opDef.attr_as_FullConnection();
+  fc_param->a_transpose_ = false; /* row major */
+  fc_param->b_transpose_ = true;  /* col major */
+  fc_param->has_bias_ = param->hasBias();
+  fc_param->row_ = (inputs[0]->shape())[0];
+  fc_param->col_ = (inputs[1]->shape())[1];
+  fc_param->deep_ = (inputs[1]->shape())[0];
+  return;
 }
 
 int FullconnectionCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs,

@@ -36,9 +36,7 @@ struct ArithmeticParameter {
 
     int multiples0_[5];
     int multiples1_[5];
-
 };
-
 
 void ElementMul(float *input0, float *input1, float *output, int element_size);
 void BroadcastMul(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,

@@ -20,16 +20,21 @@
 #include <vector>
 #include "src/lite_kernel.h"
 #include "src/backend/arm/opclib/arithmetic.h"
+#include "tools/lite/schema/ms_generated.h"
 #include "ir/anf.h"
 
+using mindspore::lite::OpT_Add;
+using mindspore::lite::OpT_Mul;
+using mindspore::lite::OpT_Sub;
+
 namespace mindspore::kernel {
-class MulCPUKernel : public LiteKernelMod {
-  typedef void (*ArithmeticRun)(float *input0, float *input1, float *output, size_t element_size);
+class ArithmeticCPUKernel : public LiteKernelMod {
+  typedef void (*ArithmeticRun)(float *input0, float *input1, float *output, int element_size);
   typedef void (*ArithmeticBroadcastRun)(float *input0, float *input1, float *tile_input0, float *tile_input1,
-                                         float *output, size_t element_size, ArithmeticParameter *param);
+                                         float *output, int element_size, ArithmeticParameter *param);
 
  public:
-  explicit MulCPUKernel(const lite::OpDef &opDef, ArithmeticParameter *parameter) : LiteKernelMod(parameter) {
+  explicit ArithmeticCPUKernel(ArithmeticParameter *parameter) : LiteKernelMod() {
     switch (parameter->op_parameter.type) {
       case OpT_Mul:
         arithmetic_run_ = ElementMul;
@@ -46,12 +51,11 @@ class MulCPUKernel : public LiteKernelMod {
       default:
         break;
     }
-  }
-  ~MulCPUKernel() override{};
+  };
+  ~ArithmeticCPUKernel() override{};
   void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
 
-  int Init(const std::vector<const tensor::Tensor *> &inputs,
-           const std::vector<const tensor::Tensor *> &outputs) override;
+  int Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) override;
   int InferShape() override;
   int ReSize() override;
   int Run() override;

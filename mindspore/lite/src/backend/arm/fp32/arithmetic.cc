@@ -17,16 +17,18 @@
 #include "src/backend/arm/fp32/mul.h"
 #include "schema/ms_generated.h"
 #include "src/op_registry.h"
+#include "kernel/cpu/arm/fp32/arithmetic.h"
+#include "device/cpu/arm/op_registry.h"
 
 using mindspore::device::OpRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
-// using mindspore::device::REG_OP;
+
 #define kArithOpInputNum 2
 namespace mindspore::kernel {
-
-int ArithmeticCPUKernel::Init(const std::vector<const tensor::Tensor *> &inputs,
-                              const std::vector<const tensor::Tensor *> &outputs) {
+int ArithmeticCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs,
+                              const std::vector<tensor::Tensor *> &outputs) {
   InferShape();
+  return 0;
 }
 
 int ArithmeticCPUKernel::InferShape() {

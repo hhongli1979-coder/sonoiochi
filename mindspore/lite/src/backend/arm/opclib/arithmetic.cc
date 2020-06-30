@@ -20,13 +20,11 @@
 void TileOneDimension(float *inData, float *outData, int dim, size_t ndim, int *inShape, int *inStrides,
                       int *outStrides, int *multiple) {
   int srcDimSize = inShape[dim];
-
   if (dim == ndim - 1) {
     for (int i = 0; i < multiple[dim]; i++) {
       memcpy(outData, inData, srcDimSize * sizeof(float));
       outData += srcDimSize;
     }
-
     return;
   }
   for (size_t i = 0; i < srcDimSize; i++) {
@@ -48,7 +46,7 @@ void ComputeStrides(int *shape, int *strides, int ndim) {
 void TileDimensions(float *data0, float *data1, float *tile_data0, float *tile_data1, ArithmeticParameter *param) {
   for (auto i = 0; i < param->ndim_; i++) {
     param->multiples0_[i] = param->out_shape_[i] / param->in_shape0_[i];
-    param->multiples0_[i] = param->out_shape_[i] / param->in_shape0_[i];
+    param->multiples1_[i] = param->out_shape_[i] / param->in_shape1_[i];
   }
   // cal strides
   ComputeStrides(param->in_shape0_, param->in_strides0_, param->ndim_);
@@ -70,7 +68,7 @@ void ElementMul(float *input0, float *input1, float *output, int element_size) {
 
 void BroadcastMul(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output, int element_size,
                   ArithmeticParameter *param) {
-  TileDimensions(tile_input0, tile_input1, input0, input1, param);
+  TileDimensions(input0, input1, tile_input0, tile_input1, param);
   ElementMul(tile_input0, tile_input1, output, element_size);
 }
 
@@ -82,7 +80,8 @@ void ElementAdd(float *input0, float *input1, float *output, int element_size) {
 
 void BroadcastAdd(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output, int element_size,
                   ArithmeticParameter *param) {
-  TileDimensions(tile_input0, tile_input1, input0, input1, param);
+  TileDimensions(input0, input1, tile_input0, tile_input1, param);
+
   ElementAdd(tile_input0, tile_input1, output, element_size);
 }
 
