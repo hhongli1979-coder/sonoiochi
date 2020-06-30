@@ -27,52 +27,86 @@ int mindspore::lite::AnfConvParser::Parse(mindspore::CNodePtr cnodePtr, OpDefT *
   auto p = GetCNodePrimitive(cnodePtr);
   int group = GetValue<int>(p->GetAttr("group"));
  
-  //std::unique_ptr<flatbuffers::NativeTable> attr;
-  //if (group > 1) {
-  //  attr = std::make_unique<DepthwiseConv2DT>();
-  //} else {
+  if (group > 1) {
+    auto attr = std::make_unique<DepthwiseConv2DT>();
+    auto format = GetValue<std::string>(p->GetAttr("data_format"));
+    if (format == "NCHW") {
+      attr->format = Format_NCHW;
+    } else if (format == "NHWC") {
+      attr->format = Format_NHWC;
+    } else {
+      attr->format = Format_NUM_OF_FORMAT;
+    }
+    auto pad_list = GetValue<std::vector<int>>(p->GetAttr("pad_list"));
+    attr->padUp = pad_list[0];
+    attr->padDown = pad_list[1];
+    attr->padLeft = pad_list[2];
+    attr->padRight = pad_list[3];
+
+    auto dilation = GetValue<std::vector<int>>(p->GetAttr("dilation"));
+    attr->dilateH = dilation[0];
+    attr->dilateW = dilation[1];
+
+    auto kernel_size = GetValue<std::vector<int>>(p->GetAttr("kernel_size"));
+    attr->kernelH = kernel_size[0];
+    attr->kernelW = kernel_size[1];
+
+    auto stride = GetValue<std::vector<int>>(p->GetAttr("stride"));
+    attr->strideH = stride[2];
+    attr->strideW = stride[3];
+
+    auto pad_mode = GetValue<std::string>(p->GetAttr("pad_mode"));
+    if (pad_mode == "valid") {
+      attr->padMode = PadMode_VALID;
+    } else if (pad_mode == "same") {
+      attr->padMode = PadMode_SAME;
+    } else {
+      attr->padMode = PadMode_NOTSET;
+    }
+    node->attr.type = OpT_Conv2D;
+    node->attr.value = attr.release();
+  } else {
     auto attr = std::make_unique<Conv2DT>();
-  //}
+    attr->group = group;
+    auto format = GetValue<std::string>(p->GetAttr("data_format"));
+    if (format == "NCHW") {
+      attr->format = Format_NCHW;
+    } else if (format == "NHWC") {
+      attr->format = Format_NHWC;
+    } else {
+      attr->format = Format_NUM_OF_FORMAT;
+    }
+    auto pad_list = GetValue<std::vector<int>>(p->GetAttr("pad_list"));
+    attr->padUp = pad_list[0];
+    attr->padDown = pad_list[1];
+    attr->padLeft = pad_list[2];
+    attr->padRight = pad_list[3];
 
-  attr->group = group;
-  auto format = GetValue<std::string>(p->GetAttr("data_format"));
-  if (format == "NCHW") {
-    attr->format = Format_NCHW;
-  } else if (format == "NHWC") {
-    attr->format = Format_NHWC;
-  } else {
-    attr->format = Format_NUM_OF_FORMAT;
+    auto dilation = GetValue<std::vector<int>>(p->GetAttr("dilation"));
+    attr->dilateH = dilation[0];
+    attr->dilateW = dilation[1];
+
+    auto kernel_size = GetValue<std::vector<int>>(p->GetAttr("kernel_size"));
+    attr->kernelH = kernel_size[0];
+    attr->kernelW = kernel_size[1];
+
+    auto stride = GetValue<std::vector<int>>(p->GetAttr("stride"));
+    attr->strideH = stride[2];
+    attr->strideW = stride[3];
+
+    attr->channelOut = GetValue<int>(p->GetAttr("out_channel"));
+
+    auto pad_mode = GetValue<std::string>(p->GetAttr("pad_mode"));
+    if (pad_mode == "valid") {
+      attr->padMode = PadMode_VALID;
+    } else if (pad_mode == "same") {
+      attr->padMode = PadMode_SAME;
+    } else {
+      attr->padMode = PadMode_NOTSET;
+    }
+    node->attr.type = OpT_Conv2D;
+    node->attr.value = attr.release();
   }
-  auto pad_list = GetValue<std::vector<int>>(p->GetAttr("pad_list"));
-  attr->padUp = pad_list[0];
-  attr->padDown = pad_list[1];
-  attr->padLeft = pad_list[2];
-  attr->padRight = pad_list[3];
-
-  auto dilation = GetValue<std::vector<int>>(p->GetAttr("dilation"));
-  attr->dilateH = dilation[0];
-  attr->dilateW = dilation[1];
-
-  auto kernel_size = GetValue<std::vector<int>>(p->GetAttr("kernel_size"));
-  attr->kernelH = kernel_size[0];
-  attr->kernelW = kernel_size[1];
-
-  auto stride = GetValue<std::vector<int>>(p->GetAttr("stride"));
-  attr->strideH = stride[2];
-  attr->strideW = stride[3];
-
-  attr->channelOut = GetValue<int>(p->GetAttr("out_channel"));
-
-  auto pad_mode = GetValue<std::string>(p->GetAttr("pad_mode"));
-  if (pad_mode == "valid") {
-    attr->padMode = PadMode_VALID;
-  } else if (pad_mode == "same") {
-    attr->padMode = PadMode_SAME;
-  } else {
-    attr->padMode = PadMode_NOTSET;
-  }
-  node->attr.type = OpT_Conv2D;
-  node->attr.value = attr.release();
   return 0;
 }
 

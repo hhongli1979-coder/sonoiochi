@@ -18,7 +18,7 @@
 #define MINDSPORE_ANF_NODE_PARSER_H
 
 #include "ir/anf.h"
-#include "tools/lite/schema/inner/ms_generated.h"
+#include "mindspore/lite/schema/inner/ms_generated.h"
 namespace mindspore::lite {
 class AnfNodeParser {
  public:
