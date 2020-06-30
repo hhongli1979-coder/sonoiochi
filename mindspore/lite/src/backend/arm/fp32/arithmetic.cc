@@ -134,10 +134,10 @@ kernel::LiteKernelMod *CpuArithmeticFp32KernelCreator(const std::vector<tensor::
                                                       const std::vector<tensor::Tensor *> &outputs,
                                                       const OpParameter *opParameter, const lite::Context *ctx,
                                                       const kernel::KernelDesc &desc) {
-  auto *parameter = new ArithmeticParameter();
+
   // parameter->op_parameter.name = opDef.name()->str().data();
   //  parameter->op_parameter.type = lite::EnumNameOpT(opDef.attr_type();
-  auto *kernel = new ArithmeticCPUKernel((OpParameter *)parameter, inputs, outputs);
+  auto *kernel = new ArithmeticCPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->Init();
   if (0 != ret) {
     //  MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()

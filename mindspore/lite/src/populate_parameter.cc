@@ -26,7 +26,7 @@
 #include "backend/arm/opclib/softmax.h"
 #include "backend/arm/opclib/reduce.h"
 #include "backend/arm/opclib/activation.h"
-#include "backend/arm/opclib/arithmetic_parameter.h"
+#include "backend/arm/opclib/arithmetic.h"
 
 namespace mindspore::kernel {
 PoolingParameter *PopulatePoolingParam(const lite::OpDef &opDef) {
@@ -415,6 +415,11 @@ OpParameter *PopulateParameter(const lite::OpDef &opDef) {
       return reinterpret_cast<OpParameter *>(PopulateConvDwParameter(opDef));
     case lite::OpT_FullConnection:
       return reinterpret_cast<OpParameter *>(PopulateFullconnectionParameter(opDef));
+      case lite::OpT_Mul:
+      case lite::OpT_Add:
+      case lite::OpT_Sub:
+      case lite::OpT_BiasAdd:
+          return reinterpret_cast<OpParameter *>(new ArithmeticParameter());
     default:
       break;
   }
