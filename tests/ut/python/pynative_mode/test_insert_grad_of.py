@@ -165,3 +165,5 @@ def test_cell_assign():
     input_x = Tensor(np.ones([2, 2], np.float32))
     input_y = Tensor(np.ones([2, 2], np.float32))
     GradNetWrap(Mul())(input_x, input_y)
+    # revert to PYNATIVE_NODE
+    context.set_context(mode=context.PYNATIVE_MODE, save_graphs=False)

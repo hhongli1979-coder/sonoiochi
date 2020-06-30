@@ -114,7 +114,7 @@ void Cloner::CloneValueNode(const AnfNodePtr &node, const FuncGraphPtr &target) 
   ValueNodePtr new_const = NewValueNode(target);
   ScopePtr scope = (node->scope() != kDefaultScope) ? node->scope() : this->scope();
   new_const->set_scope(scope);
-  new_const->set_abstract(node->abstract());
+  // Abstract of new_const should derived from target which is a copy of FuncGraph in node.
   repl_node_[node] = new_const;
   TraceManager::EndTrace();
 }
@@ -618,7 +618,8 @@ FuncGraphPtr TransformableClone(const FuncGraphPtr &func_graph, const TraceInfoP
   (void)std::for_each(parameters.begin(), parameters.end(), [&new_func_graph](const AnfNodePtr &param) -> void {
     MS_EXCEPTION_IF_NULL(param);
     TraceManager::DebugTrace(std::make_shared<TraceCopy>(param->debug_info()));
-    (void)new_func_graph->add_parameter();
+    auto new_param = new_func_graph->add_parameter();
+    new_param->set_abstract(param->abstract());
     TraceManager::EndTrace();
   });
 

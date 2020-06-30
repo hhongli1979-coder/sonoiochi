@@ -38,8 +38,8 @@ std::string Keyword::ToString() const {
   } else {
     MS_EXCEPTION_IF_NULL(value_);
     buffer << "Keyword[";
-    buffer << "key : " << key_;
-    buffer << "value : " << value_->ToString();
+    buffer << "key: " << key_;
+    buffer << " value: " << value_->ToString();
     buffer << "]";
   }
   return buffer.str();

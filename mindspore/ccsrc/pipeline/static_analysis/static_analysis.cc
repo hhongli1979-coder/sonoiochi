@@ -176,7 +176,7 @@ EvalResultPtr AnalysisEngine::Eval(const AnfNodeConfigPtr &conf) {
   MS_LOG(DEBUG) << "Begin Eval NodeConfig " << conf->ToString();
   MS_EXCEPTION_IF_NULL(node);
   if (node->abstract() != nullptr) {
-    MS_LOG(DEBUG) << "Return old abstract: " << node->DebugString();
+    MS_LOG(DEBUG) << "Return node: " << node->DebugString() << " with old abstract: " << node->abstract()->ToString();
     eval_result = std::make_shared<EvalResult>(node->abstract(), std::make_shared<AttrValueMap>());
   } else if (node->isa<ValueNode>()) {
     auto value_node = node->cast<ValueNodePtr>();
@@ -187,6 +187,10 @@ EvalResultPtr AnalysisEngine::Eval(const AnfNodeConfigPtr &conf) {
     eval_result = EvalCNode(cnode, conf);
     trace::TraceEvalCNodeLeave();
   } else {
+    if (node->isa<Parameter>()) {
+      MS_LOG(EXCEPTION) << "Illegal AnfNode for evaluating, " << node->DebugString()
+                        << ". graph: " << node->func_graph()->ToString();
+    }
     MS_LOG(EXCEPTION) << "Illegal AnfNode for evaluating, " << node->DebugString()
                       << ". NodeInfo: " << trace::GetDebugInfo(node->debug_info());
   }
@@ -427,8 +431,11 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<PartialAbstr
   return partial_evaluator;
 }
 
-EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<TypedPrimitiveAbstractClosure> &) {
-  MS_LOG(EXCEPTION) << "Should not be called ";
+EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<TypedPrimitiveAbstractClosure> &func) {
+  MS_EXCEPTION_IF_NULL(func);
+  std::shared_ptr<VirtualEvaluator> virtual_evaluator =
+    std::make_shared<VirtualEvaluator>(func->args_spec_list(), func->output());
+  return virtual_evaluator;
 }
 
 // Forward to specific subclass of FunctionWrapper.

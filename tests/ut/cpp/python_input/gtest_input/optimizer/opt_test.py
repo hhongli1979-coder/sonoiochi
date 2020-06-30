@@ -132,8 +132,8 @@ def cost(x):
 J = Primitive('J')
 
 
-def test_expendJ(x):
-    """ test_expendJ """
+def test_expandJ(x):
+    """ test_expandJ """
     return J(cost)(x)
 
 
@@ -793,7 +793,7 @@ def test_incorporate_getitem_through_switch(tag):
 def test_incorporate_call(tag):
     """ test_incorporate_call """
     fns = FnDict()
-    f1 = Primitive('f1')
+    f1 = scalar_mul
 
     @fns
     def before(x, y):
@@ -821,8 +821,8 @@ def test_incorporate_call(tag):
 def test_incorporate_call_through_switch(tag):
     """ test_incorporate_call_through_switch """
     fns = FnDict()
-    f1 = Primitive('f1')
-    f2 = Primitive('f2')
+    f1 = scalar_mul
+    f2 = scalar_mul
     scalar_gt = Primitive('scalar_gt')
     identity = Primitive('identity')
 

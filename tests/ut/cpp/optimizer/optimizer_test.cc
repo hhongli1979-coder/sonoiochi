@@ -38,7 +38,7 @@ class TestOptOptimizer : public UT::Common {
 };
 
 TEST_F(TestOptOptimizer, test_step_opt) {
-  FuncGraphPtr before = getPyFun("test_expendJ");
+  FuncGraphPtr before = getPyFun("test_expandJ");
 
   ASSERT_TRUE(nullptr != before);
   pipeline::ResourcePtr res = std::make_shared<pipeline::Resource>();

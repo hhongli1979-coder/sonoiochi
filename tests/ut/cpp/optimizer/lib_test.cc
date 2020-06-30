@@ -27,6 +27,7 @@
 #include "ir/visitor.h"
 #include "operator/ops.h"
 #include "optimizer/irpass.h"
+#include "optimizer/optimizer.h"
 #include "pipeline/resource.h"
 #include "debug/draw.h"
 #include "pipeline/parse/data_converter.h"
@@ -86,8 +87,8 @@ class TestOptLib : public UT::Common {
   irpass::OptimizeIRPassLib irpass;
 };
 
-TEST_F(TestOptLib, test_expendJ) {
-  FuncGraphPtr before = getPyFun("test_expendJ");
+TEST_F(TestOptLib, test_expandJ) {
+  FuncGraphPtr before = getPyFun("test_expandJ");
 
   ASSERT_TRUE(nullptr != before);
 
@@ -447,19 +448,27 @@ TEST_F(TestOptLib, test_incorporate_call) {
   FuncGraphPtr before = getPyFun.CallAndParseRet("test_incorporate_call", "before");
   FuncGraphPtr after = getPyFun.CallAndParseRet("test_incorporate_call", "after");
 
+  pipeline::ResourcePtr res = std::make_shared<pipeline::Resource>();
+  auto abs_scalar = abstract::FromValue(1, true);
+  abstract::AbstractBasePtrList args_spec{abs_scalar, abs_scalar};
+  auto renormed_before = pipeline::Renormalize(res, before, args_spec);
   auto patterns = std::vector<SubstitutionPtr>({irpass.incorporate_call_});
-  ASSERT_TRUE(CheckOpt(before, after, patterns));
+  ASSERT_TRUE(CheckOpt(renormed_before, after, patterns));
 }
 
 TEST_F(TestOptLib, test_incorporate_call_through_switch) {
   FuncGraphPtr before = getPyFun.CallAndParseRet("test_incorporate_call_through_switch", "before");
   FuncGraphPtr after = getPyFun.CallAndParseRet("test_incorporate_call_through_switch", "after");
+  pipeline::ResourcePtr res = std::make_shared<pipeline::Resource>();
+  auto abs_scalar = abstract::FromValue(1, true);
+  abstract::AbstractBasePtrList args_spec{abs_scalar, abs_scalar, abs_scalar};
+  auto renormed_before = pipeline::Renormalize(res, before, args_spec);
   auto patterns = std::vector<SubstitutionPtr>({
     irpass.incorporate_call_switch_,
     irpass.incorporate_call_,
     irpass.arithmetic_simplify_,
   });
-  ASSERT_TRUE(CheckOpt(before, after, patterns));
+  ASSERT_TRUE(CheckOpt(renormed_before, after, patterns));
 }
 
 TEST_F(TestOptLib, test_float_tuple_getitem_through_switch) {

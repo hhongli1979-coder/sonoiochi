@@ -21,10 +21,12 @@
 #include <algorithm>
 #include <memory>
 
+#include "ir/base.h"
 #include "optimizer/irpass.h"
 #include "optimizer/optimizer.h"
 #include "ir/visitor.h"
 #include "operator/ops.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {
@@ -49,13 +51,13 @@ class MergeAddN : public AnfVisitor {
 
     auto fg = node->func_graph();
     // {PrimAddNClass}
-    auto addn_node = fg->NewCNode({NewValueNode(PrimAddN_)});
+    auto addn = fg->NewCNode({NewValueNode(PrimAddN_)});
 
     // {prim::kPrimMakeTuple, Xs, Ys}, {prim::kPrimMakeTuple, Ys, Xs}
     (void)args_.insert(args_.begin(), NewValueNode(prim::kPrimMakeTuple));
     auto make_node = fg->NewCNode(args_);
 
-    return fg->NewCNode({addn_node, make_node});
+    return fg->NewCNode({addn, make_node});
   }
 
   void Visit(const CNodePtr &cnode) override {
@@ -157,13 +159,18 @@ class AddNZeroFilter : public AnfVisitor {
       return Xs_[0];
     }
 
-    if (!has_zero_like_) {
+    // {AddN, make_tuple(Xs)} which Xs are ValueNode as AddN can infer value;
+    bool all_is_value_node = std::all_of(filtered_Xs_.cbegin(), filtered_Xs_.cend(),
+                                         [](const AnfNodePtr &filtered_node) { return IsVNode(filtered_node); });
+    if (!has_zero_like_ && !all_is_value_node) {
       return nullptr;
     }
 
     auto fg = node->func_graph();
+    // {PrimAddNClass}
     auto addn = fg->NewCNode({NewValueNode(PrimAddN_)});
     auto make_tuple = fg->NewCNode(filtered_Xs_);
+
     return fg->NewCNode({addn, make_tuple});
   }
 

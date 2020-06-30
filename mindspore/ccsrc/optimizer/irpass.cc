@@ -41,6 +41,7 @@
 #include "optimizer/irpass/symbol_resolver.h"
 #include "optimizer/irpass/tile_eliminate.h"
 #include "optimizer/irpass/transpose_eliminate.h"
+#include "optimizer/irpass/prim_eval_value.h"
 #include "optimizer/opt.h"
 #include "optimizer/irpass/indexed_slices_eliminate.h"
 
@@ -159,6 +160,8 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   indexed_slices_eliminate_ = MakeSubstitution(
     std::make_shared<IndexedSlicesEliminater>(), "indexed_slices_eliminate",
     {prim::kPrimIndexedSlicesGetIndices, prim::kPrimIndexedSlicesGetValues, prim::kPrimIndexedSlicesGetDenseShape});
+
+  prim_eval_value_ = MakeSubstitution(std::make_shared<PrimEvalValue>(), "prim_eval_value", IsCNodePrimitive);
 }
 
 ResolveIRPassLib::ResolveIRPassLib() {

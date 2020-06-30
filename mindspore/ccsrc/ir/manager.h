@@ -95,9 +95,30 @@ enum EdgeProcessDirection { kDecEdge = -1, kIncEdge = 1 };
 
 using CNodeIndexPair = std::pair<AnfNodePtr, int>;
 using CNodeIndexPairPtr = std::shared_ptr<CNodeIndexPair>;
+
+class ConditionalTrackedNodes final {
+ public:
+  ConditionalTrackedNodes() = default;
+  ~ConditionalTrackedNodes() = default;
+
+  void AddNode(AnfNodePtr n);
+  void DropNode(AnfNodePtr n);
+  void TrackOn() { is_track_on_ = true; }
+  void TrackOff() { is_track_on_ = false; }
+  void SwitchOn() { is_conditional_on_ = true; }
+  void SwitchOff() { is_conditional_on_ = false; }
+  void Clear() { tracked_nodes_.clear(); }
+  const AnfNodeSet &tracked_nodes() const { return tracked_nodes_; }
+
+ private:
+  AnfNodeSet tracked_nodes_;
+  bool is_conditional_on_ = false;
+  bool is_track_on_ = false;
+};
+
 using FuncGraphToFuncGraphSetMap = OrderedMap<FuncGraphPtr, FuncGraphSet>;
 
-// analysis base class, graphs analysis which need dynamic compute by DepCollector in each read
+// analysis base class, graphs analysis which need dynamic compute by DepComputer in each read
 class DepComputer {
  public:
   explicit DepComputer(const FuncGraphManager *manager);
@@ -330,6 +351,8 @@ class FuncGraphManager : public std::enable_shared_from_this<FuncGraphManager> {
 
   FVTotalMap &free_variables_total() const;
 
+  const AnfNodeSet &conditional_tracked_nodes() const { return conditional_tracked_nodes_->tracked_nodes(); }
+
   FuncGraphSet &func_graph_parents_total(const FuncGraphPtr &fg) const;
 
   FuncGraphSet &scopes(const FuncGraphPtr &fg) const;
@@ -353,6 +376,7 @@ class FuncGraphManager : public std::enable_shared_from_this<FuncGraphManager> {
   NodeUsersMap node_users_;
   AnfNodeSet all_nodes_;  // managed nodes
 
+  std::shared_ptr<ConditionalTrackedNodes> conditional_tracked_nodes_;
   // Dynamic Analysis
   std::shared_ptr<ParentComputer> func_graph_parent_;
 

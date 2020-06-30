@@ -34,6 +34,7 @@ using StandardPrimitiveEvalImpl = AbstractBasePtr (*)(const AnalysisEnginePtr &,
 struct StandartPrimitiveImplReg {
   StandardPrimitiveEvalImpl impl_;  // Implement function of Primitive.
   bool in_white_list_;              // true if this Primitive in white list, else false.
+  bool can_eval_const_value;        // true if this Primitive can eval value from constant inputs;
 };
 
 using PrimitiveEvalImplMap =
@@ -119,6 +120,8 @@ class MixedPrecisionCastEvaluator : public Evaluator {
 };
 
 bool IsInWhiteList(PrimitivePtr primitive);
+bool CanEvalValue(const PrimitivePtr &primitive);
+
 StandardPrimitiveEvalImpl GetPrimitiveInferImpl(const PrimitivePtr &primitive);
 
 using ValuePtrList = std::vector<ValuePtr>;

@@ -118,8 +118,9 @@ class FuncGraphSpecializer : public std::enable_shared_from_this<FuncGraphSpecia
   // Build a specialized node from given argvals;
   AnfNodePtr BuildSpecializedNode(const AnfNodePtr &node, const AbstractBasePtr &abs,
                                   const AbstractBasePtrList &argvals);
-  AnfNodePtr BuildSpecializedNodeInner(const AbstractBasePtr &abs, const AbstractFunctionPtr &func,
-                                       const AbstractBasePtrList &args, SpecializeStatusCode *errcode);
+  AnfNodePtr BuildSpecializedNodeInner(const AnfNodePtr &node, const AbstractBasePtr &abs,
+                                       const AbstractFunctionPtr &func, const AbstractBasePtrList &args,
+                                       SpecializeStatusCode *errcode);
 
   // Find the unique argument values which can be used to specialize a primitive or graph function.
   SpecializeStatusCode FindUniqueArgvals(const AbstractFunctionPtr &fn, const EvaluatorPtr &eval,
@@ -130,6 +131,12 @@ class FuncGraphSpecializer : public std::enable_shared_from_this<FuncGraphSpecia
   // Try to build unique argvals from the broaded arg vals if it is unique.
   std::pair<AbstractBasePtrList, AbstractBasePtr> BuildFromBroadedArgsVal(const EvaluatorPtr &eval);
 };
+
+AnfNodePtr BuildSpecializedNode(const AnalysisEnginePtr &engine, const AnfNodePtr &func_node,
+                                const AbstractFunctionPtr &func, const AbstractBasePtrList &args,
+                                const AbstractBasePtr &output_abs);
+AnfNodePtr BuildReplacedNode(const AnalysisEnginePtr &engine, const AnfNodeConfigPtr &conf, const AbstractBasePtr &ival,
+                             const AttrValueMapPtr &attrs);
 }  // namespace abstract
 }  // namespace mindspore
 #endif  // PIPELINE_STATIC_ANALYSIS_SPECIALIZE_H_

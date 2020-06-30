@@ -49,7 +49,7 @@ class PrintTupleWrapper : public AnfVisitor {
     auto &inputs = cnode->inputs();
     (void)args.insert(args.end(), inputs.begin() + 1, inputs.end());
 
-    // {prim::kPrinMakeTuple, Xs}
+    // {prim::kPrimMakeTuple, Xs}
     auto fg = node->func_graph();
     auto tuple = NewCNode(args, fg);
     auto print = GetValueNode<PrimitivePtr>(cnode->input(0));
