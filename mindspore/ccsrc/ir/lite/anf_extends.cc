@@ -31,7 +31,12 @@ std::string AnfNode::ToString() const { return "ToString is not implemented"; }
 
 OperatorInfoPtr CNode::set_operator_info(const OperatorInfoPtr &operator_info) { return nullptr; }
 
-std::string CNode::fullname_with_scope() { return "fullname_with_scope is not implemented"; }
+std::string CNode::fullname_with_scope() {
+  if (!fullname_with_scope_.empty()) {
+    return fullname_with_scope_;
+  }
+  return "fullname_with_scope is not implemented";
+}
 
 void CNode::accept(AnfVisitor *v) {}
 void ValueNode::accept(AnfVisitor *v) {}

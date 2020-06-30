@@ -18,11 +18,12 @@
 #include <memory>
 #include "tests/ut/cpp/common/common_test.h"
 #include "utils/log_adapter.h"
-#include "mindspore/lite/src/executor.h"
 #include "mindspore/lite/schema/inner/ms_generated.h"
 #include "mindspore/lite/schema/inner/op_generated.h"
-#include "mindspore/lite/src/fb_to_anf/minnie_build_graph.h"
 #include "tools/lite/common/file_utils.h"
+#include "utils/context/ms_context.h"
+
+#include "include/inference.h"
 
 namespace mindspore {
 class TestGraph : public UT::Common {
@@ -64,9 +65,6 @@ TEST_F(TestGraph, LoadGraph) {
   input0->format = lite::Format_NCHW;
   input0->dataType = TypeId::kNumberTypeFloat;
   input0->dims = {1, 1, 5, 5};
-  input0->data.resize(sizeof(float) * 25);
-  std::vector<float> input_data = {1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5};
-  memcpy(input0->data.data(), input_data.data(), sizeof(int) * 25);
   input0->offset = -1;
   msSubgraph->allTensors.emplace_back(std::move(input0));
 
@@ -92,10 +90,25 @@ TEST_F(TestGraph, LoadGraph) {
   flatbuffers::FlatBufferBuilder builder(1024);
   auto offset = lite::GraphDef::Pack(builder, msGraph.get());
   builder.Finish(offset);
-  auto *content = builder.GetBufferPointer();
+  size_t size = builder.GetSize();
+  const char *content = (char *)builder.GetBufferPointer();
+  const std::string strstub = "";
 
-  auto graphDef = lite::GetGraphDef(content);
-  lite::MinnieBuildGraph minnieBuildGraph;
-  auto anfGraph = minnieBuildGraph.Build(graphDef);
+  auto func_graph = inference::LoadModel(content, size, strstub);
+  ASSERT_NE(nullptr, func_graph);
+  auto session = inference::MSSession::CreateSession(kCPUDevice, 0);
+  ASSERT_NE(nullptr, session);
+  auto graphId = session->CompileGraph(func_graph);
+
+  auto inTensor =
+    std::shared_ptr<inference::MSTensor>(inference::MSTensor::CreateTensor(TypeId::kNumberTypeFloat, {1, 1, 5, 5}));
+  ASSERT_NE(nullptr, inTensor);
+  ASSERT_EQ(sizeof(int) * 25, inTensor->Size());
+  auto data = inTensor->MutableData();
+  std::vector<float> input_data = {1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5};
+  memcpy(data, input_data.data(), sizeof(int) * 25);
+  std::vector<std::shared_ptr<inference::MSTensor>> inputs;
+  inputs.emplace_back(inTensor);
+  auto outputs = session->RunGraph(graphId, inputs);
 }
 }  // namespace mindspore

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <sstream>
 #include "src/session.h"
 #include "utils/base_ref.h"
 #include "src/fb_to_anf/minnie_build_graph.h"
@@ -38,6 +39,7 @@ MultiTensor Session::RunGraph(uint32_t graph_id, const std::vector<std::shared_p
 
 
   std::vector<tensor::TensorPtr> inTensors;
+  inTensors.resize(inputs.size());
   bool has_error = false;
   std::transform(inputs.begin(), inputs.end(), inTensors.begin(),
                  [&has_error](const std::shared_ptr<inference::MSTensor> &tensor_ptr) -> tensor::TensorPtr {
@@ -62,18 +64,28 @@ MultiTensor Session::RunGraph(uint32_t graph_id, const std::vector<std::shared_p
   std::vector<tensor::TensorPtr> outputs;
   session::TrainSession *train_session = dynamic_cast<session::TrainSession *>(session_impl_.get());
   train_session->RunGraph(graph_id, inTensors, &outputs);
+  MS_LOG(ERROR) << "Output: ";
+  std::ostringstream oss;
+  for (size_t i = 0; i < outputs.size(); i++) {
+    auto tensor = outputs.at(i);
+    oss << "tensor" << i << ":";
+    MS_ASSERT(tensor->data_type() == TypeId::kNumberTypeFloat);
+    auto data = (float*)tensor->Data();
+    for (size_t j = 0; j < tensor->ElementsNum(); j++) {
+      oss << " " << data[j];
+    }
+    MS_LOG(ERROR) << oss.str();
+  }
 
   std::vector<std::vector<std::shared_ptr<inference::MSTensor>>> ret;
   return ret;
 }
 
 FuncGraphPtr LoadModel(const char *model_buf, size_t size, const std::string &device) {
-  auto anf_graph = std::make_shared<FuncGraph>();
-  lite::RunBuildAnfGraph(model_buf, size, anf_graph);
-  return anf_graph;
+  return lite::RunBuildAnfGraph(model_buf, size);
 }
 
-std::shared_ptr<Session> CreateSession(const std::string &device, uint32_t device_id) {
+std::shared_ptr<MSSession> MSSession::CreateSession(const std::string &device, uint32_t device_id) {
   auto trainSession = session::SessionFactory::Get().Create(device);
   //nullptr
   auto session = std::make_shared<mindspore::inference::Session>(trainSession);
