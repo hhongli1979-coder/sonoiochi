@@ -13,8 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
+#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+#include <string>
 #include <iostream>
+#include <memory>
+#include <fstream>
 #include <memory>
 #include "common/common_test.h"
 #include "utils/log_adapter.h"
@@ -27,6 +32,55 @@ class TestLiteInference : public UT::Common {
  public:
   TestLiteInference() {}
 };
+
+std::string RealPath(const char *path) {
+  if (path == nullptr) {
+    return "";
+  }
+  if ((strlen(path)) >= PATH_MAX) {
+    return "";
+  }
+
+  std::shared_ptr<char> resolvedPath(new (std::nothrow) char[PATH_MAX]{0});
+  if (resolvedPath == nullptr) {
+    return "";
+  }
+
+  auto ret = realpath(path, resolvedPath.get());
+  if (ret == nullptr) {
+    return "";
+  }
+  return resolvedPath.get();
+}
+
+char *ReadModelFile(const char *file, size_t *size) {
+  if (file == nullptr) {
+    return nullptr;
+  }
+  MS_ASSERT(size != nullptr);
+  std::ifstream ifs(RealPath(file));
+  if (!ifs.good()) {
+    return nullptr;
+  }
+
+  if (!ifs.is_open()) {
+    return nullptr;
+  }
+
+  ifs.seekg(0, std::ios::end);
+  *size = ifs.tellg();
+  std::unique_ptr<char> buf(new (std::nothrow) char[*size]);
+  if (buf == nullptr) {
+    ifs.close();
+    return nullptr;
+  }
+
+  ifs.seekg(0, std::ios::beg);
+  ifs.read(buf.get(), *size);
+  ifs.close();
+
+  return buf.release();
+}
 
 TEST_F(TestLiteInference, BuildGraph) {
   auto msGraph = std::make_shared<lite::GraphDefT>();
@@ -79,22 +133,37 @@ TEST_F(TestLiteInference, BuildGraph) {
   mindspore::device::Context context;
   context.allocator = nullptr;
   context.deviceCtx.type = mindspore::device::DeviceType::DT_CPU;
+#if 0
+    auto graph = mindspore::lite::inference::LoadModel((char *)content, size);
 
-  auto graph = mindspore::lite::inference::LoadModel((char*)content, size);
+    auto session = mindspore::lite::inference::Session::CreateSession(&context);
+
+    std::vector<float> z1 = {1.1, 2.1, 3.1, 4.1};
+    std::vector<inference::MSTensor *> inputs;
+    auto t1 = inference::MSTensor::CreateTensor(TypeId::kNumberTypeFloat32, std::vector<int>({1, 1, 2, 2}));
+    memcpy_s(t1->MutableData(), z1.size() * sizeof(float), z1.data(), z1.size() * sizeof(float));
+
+    auto t2 = inference::MSTensor::CreateTensor(TypeId::kNumberTypeFloat32, std::vector<int>({1, 1, 2, 2}));
+    memcpy_s(t2->MutableData(), z1.size() * sizeof(float), z1.data(), z1.size() * sizeof(float));
+
+    inputs.push_back(t1);
+    inputs.push_back(t1);
+    //    VectorRef *outputs = new VectorRef();
+    auto outputs = session->RunGraph(inputs);
+#else
+  auto file = "./wefficientnet_b0.ms";
+  size_t model_size;
+
+  char *modelbuf = ReadModelFile(file, &model_size);
+  auto graph = mindspore::lite::inference::LoadModel(modelbuf, model_size);
 
   auto session = mindspore::lite::inference::Session::CreateSession(&context);
 
-  std::vector<float> z1 = {1.1, 2.1, 3.1, 4.1};
-  std::vector<inference::MSTensor*> inputs;
-  auto t1 = inference::MSTensor::CreateTensor(TypeId::kNumberTypeFloat32, std::vector<int>({1, 1, 2, 2}));
-  memcpy_s(t1->MutableData(), z1.size() * sizeof(float), z1.data(), z1.size() * sizeof(float));
-
-  auto t2 = inference::MSTensor::CreateTensor(TypeId::kNumberTypeFloat32, std::vector<int>({1, 1, 2, 2}));
-  memcpy_s(t2->MutableData(), z1.size() * sizeof(float), z1.data(), z1.size() * sizeof(float));
+  std::vector<inference::MSTensor *> inputs;
+  auto t1 = inference::MSTensor::CreateTensor(TypeId::kNumberTypeFloat32, std::vector<int>({1, 3, 244, 244}));
 
   inputs.push_back(t1);
-  inputs.push_back(t1);
-  //    VectorRef *outputs = new VectorRef();
   auto outputs = session->RunGraph(inputs);
+#endif
 }
 }  // namespace mindspore
