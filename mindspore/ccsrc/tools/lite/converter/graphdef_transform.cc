@@ -56,6 +56,7 @@
 //#include "tools/lite/converter/optimizer/graph/onnx_bn_node_output_reduce_pass.h"
 //#include "tools/lite/converter/optimizer/graph/onnx_unquant_node_quant_param_fill_pass.h"
 #include "tools/lite/converter/optimizer/graph/isolated_node_remove_pass.h"
+#include "tools/lite/converter/optimizer/graph/unused_node_remove_pass.h"
 #include "tools/lite/converter/optimizer/graph/format_fullop_trans_pass.h"
 #include "tools/lite/converter/optimizer/graph/topological_sort_pass.h"
 //#include "aware_quantizer.h"
@@ -73,7 +74,7 @@ GraphDefTransform::~GraphDefTransform() = default;
 
 void GraphDefTransform::SetGraphDef(mindspore::lite::GraphDefT *_dstDef) { graphDefT = _dstDef; }
 
-//void GraphDefTransform::CreateQuantizer(const converter::Flags *flags) {
+// void GraphDefTransform::CreateQuantizer(const converter::Flags *flags) {
 //  auto type = flags->quantType;
 //  switch (type) {
 //    case QuantType::QuantType_AwareTrainning: {
@@ -102,97 +103,97 @@ void GraphDefTransform::SetGraphDef(mindspore::lite::GraphDefT *_dstDef) { graph
 
 int GraphDefTransform::Transform(const converter::Flags &ctx) {
   STATUS status;
-//  // onnx quant dequant transpose node remove, bn node output tensor reduce to one
-//  if (ctx.fmk == FmkType_ONNX) {
-//    Optimizer onnxModelOptimizer;
-//    if (ctx.quantType == QuantType_AwareTrainning) {
-//      onnxModelOptimizer.AddPass(new (std::nothrow) OnnxUnQuantNodeQuantParamFillPass());
-//      onnxModelOptimizer.AddPass(new (std::nothrow) OnnxBNNodeOutputReducePass());
-//      onnxModelOptimizer.AddPass(new (std::nothrow) OnnxUnusedNodeRemovePass());
-//      onnxModelOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
-//    } else {
-//      onnxModelOptimizer.AddPass(new (std::nothrow) OnnxUnusedQuantParamRemovePass());
-//    }
-//    status = onnxModelOptimizer.Run(graphDefT);
-//    if (status != RET_OK) {
-//      MS_LOG(ERROR)<< "Run onnxQuantModelOptimizer graphPasses Failed";
-//      return status;
-//    }
-//  }
-//  // fusion batchNormFold for mindspore
-//  if (ctx.fmk == FmkType_MS && ctx.quantType == QuantType_AwareTrainning) {
-//    Optimizer bnFoldFusionOptimizer;
-//    bnFoldFusionOptimizer.AddPass(new (std::nothrow) BatchNormFoldFusionPass());
-//    bnFoldFusionOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
-//    status = bnFoldFusionOptimizer.Run(graphDefT);
-//    if (status != RET_OK && status != RET_NO_CHANGE) {
-//      MS_LOG(ERROR)<<"Run bnFoldFusionOptimizer graphPasses Failed";
-//      return status;
-//    }
-//  }
-//  // fusion matmul and biasadd for tf-awareing-quant
-//  if ((ctx.fmk == FmkType_TF && ctx.quantType == QuantType_AwareTrainning) ||
-//      (ctx.fmk == FmkType_TFLITE && ctx.quantType == QuantType_AwareTrainning)) {
-//    Optimizer matmulFusionOptimizer;
-//    matmulFusionOptimizer.AddPass(new (std::nothrow) MatMulBiasAddFusionPass());
-//    matmulFusionOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
-//    status = matmulFusionOptimizer.Run(graphDefT);
-//    if (status != RET_OK && status != RET_NO_CHANGE) {
-//      MS_LOG(ERROR)<<"Run matmulFusionOptimizer graphPasses Failed";
-//      return status;
-//    }
-//  }
-//  // constant folding
-//  {
-//    Optimizer topologicalSortOptimizer;
-//    topologicalSortOptimizer.AddPass(new (std::nothrow) TopologicalSortPass());
-//    status = topologicalSortOptimizer.Run(graphDefT);
-//    if (status != RET_OK) {
-//      MS_LOG(ERROR)<<"Run topologicalSortOptimizer graphPasses Failed";
-//      return status;
-//    }
-//    Optimizer constFoldOptimizer;
-//    constFoldOptimizer.AddPass(new (std::nothrow) AddConstFoldPass());
-//    constFoldOptimizer.AddPass(new (std::nothrow) CastConstFoldPass());
-//    constFoldOptimizer.AddPass(new (std::nothrow) ConcatV2ConstFoldPass());
-//    constFoldOptimizer.AddPass(new (std::nothrow) ExpandDimsConstFoldPass());
-//    constFoldOptimizer.AddPass(new (std::nothrow) MulConstFoldPass());
-//    constFoldOptimizer.AddPass(new (std::nothrow) RangeConstFoldPass());
-//    constFoldOptimizer.AddPass(new (std::nothrow) ReshapeConstFoldPass());
-//    constFoldOptimizer.AddPass(new (std::nothrow) RsqrtConstFoldPass());
-//    constFoldOptimizer.AddPass(new (std::nothrow) ShapeConstFoldPass());
-//    constFoldOptimizer.AddPass(new (std::nothrow) SliceConstFoldPass());
-//    constFoldOptimizer.AddPass(new (std::nothrow) StackConstFoldPass());
-//    constFoldOptimizer.AddPass(new (std::nothrow) StridedSliceConstFoldPass());
-//    constFoldOptimizer.AddPass(new (std::nothrow) SubConstFoldPass());
-//    constFoldOptimizer.AddPass(new (std::nothrow) TileConstFoldPass());
-//    constFoldOptimizer.AddPass(new (std::nothrow) TransposeConstFoldPass());
-//    constFoldOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
-//    status = constFoldOptimizer.Run(graphDefT);
-//    if (status != RET_OK && status != RET_NO_CHANGE) {
-//      MS_LOG(ERROR) << "Run constFoldOptimizer graphPasses Failed";
-//      return status;
-//    }
-//  }
-//
-//  if (mQuantizer != nullptr) {
-//    status = mQuantizer->RemoveFakeQuant();
-//    if (status != RET_OK) {
-//      MS_LOG(ERROR) << "RemoveFakeQuant failed!";
-//      return status;
-//    }
-//  }
+  //  // onnx quant dequant transpose node remove, bn node output tensor reduce to one
+  //  if (ctx.fmk == FmkType_ONNX) {
+  //    Optimizer onnxModelOptimizer;
+  //    if (ctx.quantType == QuantType_AwareTrainning) {
+  //      onnxModelOptimizer.AddPass(new (std::nothrow) OnnxUnQuantNodeQuantParamFillPass());
+  //      onnxModelOptimizer.AddPass(new (std::nothrow) OnnxBNNodeOutputReducePass());
+  //      onnxModelOptimizer.AddPass(new (std::nothrow) OnnxUnusedNodeRemovePass());
+  //      onnxModelOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
+  //    } else {
+  //      onnxModelOptimizer.AddPass(new (std::nothrow) OnnxUnusedQuantParamRemovePass());
+  //    }
+  //    status = onnxModelOptimizer.Run(graphDefT);
+  //    if (status != RET_OK) {
+  //      MS_LOG(ERROR)<< "Run onnxQuantModelOptimizer graphPasses Failed";
+  //      return status;
+  //    }
+  //  }
+  //  // fusion batchNormFold for mindspore
+  //  if (ctx.fmk == FmkType_MS && ctx.quantType == QuantType_AwareTrainning) {
+  //    Optimizer bnFoldFusionOptimizer;
+  //    bnFoldFusionOptimizer.AddPass(new (std::nothrow) BatchNormFoldFusionPass());
+  //    bnFoldFusionOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
+  //    status = bnFoldFusionOptimizer.Run(graphDefT);
+  //    if (status != RET_OK && status != RET_NO_CHANGE) {
+  //      MS_LOG(ERROR)<<"Run bnFoldFusionOptimizer graphPasses Failed";
+  //      return status;
+  //    }
+  //  }
+  //  // fusion matmul and biasadd for tf-awareing-quant
+  //  if ((ctx.fmk == FmkType_TF && ctx.quantType == QuantType_AwareTrainning) ||
+  //      (ctx.fmk == FmkType_TFLITE && ctx.quantType == QuantType_AwareTrainning)) {
+  //    Optimizer matmulFusionOptimizer;
+  //    matmulFusionOptimizer.AddPass(new (std::nothrow) MatMulBiasAddFusionPass());
+  //    matmulFusionOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
+  //    status = matmulFusionOptimizer.Run(graphDefT);
+  //    if (status != RET_OK && status != RET_NO_CHANGE) {
+  //      MS_LOG(ERROR)<<"Run matmulFusionOptimizer graphPasses Failed";
+  //      return status;
+  //    }
+  //  }
+  //  // constant folding
+  //  {
+  //    Optimizer topologicalSortOptimizer;
+  //    topologicalSortOptimizer.AddPass(new (std::nothrow) TopologicalSortPass());
+  //    status = topologicalSortOptimizer.Run(graphDefT);
+  //    if (status != RET_OK) {
+  //      MS_LOG(ERROR)<<"Run topologicalSortOptimizer graphPasses Failed";
+  //      return status;
+  //    }
+  //    Optimizer constFoldOptimizer;
+  //    constFoldOptimizer.AddPass(new (std::nothrow) AddConstFoldPass());
+  //    constFoldOptimizer.AddPass(new (std::nothrow) CastConstFoldPass());
+  //    constFoldOptimizer.AddPass(new (std::nothrow) ConcatV2ConstFoldPass());
+  //    constFoldOptimizer.AddPass(new (std::nothrow) ExpandDimsConstFoldPass());
+  //    constFoldOptimizer.AddPass(new (std::nothrow) MulConstFoldPass());
+  //    constFoldOptimizer.AddPass(new (std::nothrow) RangeConstFoldPass());
+  //    constFoldOptimizer.AddPass(new (std::nothrow) ReshapeConstFoldPass());
+  //    constFoldOptimizer.AddPass(new (std::nothrow) RsqrtConstFoldPass());
+  //    constFoldOptimizer.AddPass(new (std::nothrow) ShapeConstFoldPass());
+  //    constFoldOptimizer.AddPass(new (std::nothrow) SliceConstFoldPass());
+  //    constFoldOptimizer.AddPass(new (std::nothrow) StackConstFoldPass());
+  //    constFoldOptimizer.AddPass(new (std::nothrow) StridedSliceConstFoldPass());
+  //    constFoldOptimizer.AddPass(new (std::nothrow) SubConstFoldPass());
+  //    constFoldOptimizer.AddPass(new (std::nothrow) TileConstFoldPass());
+  //    constFoldOptimizer.AddPass(new (std::nothrow) TransposeConstFoldPass());
+  //    constFoldOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
+  //    status = constFoldOptimizer.Run(graphDefT);
+  //    if (status != RET_OK && status != RET_NO_CHANGE) {
+  //      MS_LOG(ERROR) << "Run constFoldOptimizer graphPasses Failed";
+  //      return status;
+  //    }
+  //  }
+  //
+  //  if (mQuantizer != nullptr) {
+  //    status = mQuantizer->RemoveFakeQuant();
+  //    if (status != RET_OK) {
+  //      MS_LOG(ERROR) << "RemoveFakeQuant failed!";
+  //      return status;
+  //    }
+  //  }
 
   // convert the format of graph input tensors to NCHW, and change that dims, for caffe
-//  if (ctx.formatTrans && ctx.fmk == FmkType_CAFFE) {
-//    Optimizer modelInputFormatPreProcess;
-//    modelInputFormatPreProcess.AddPass(new (std::nothrow) ModelInputFormatPreProcessPass());
-//    status = modelInputFormatPreProcess.Run(graphDefT);
-//    if (status != RET_OK && status != RET_NO_CHANGE) {
-//      MS_LOG(ERROR) << "Run modelFormatPreProcess graphPasses Failed";
-//      return status;
-//    }
-//  }
+  //  if (ctx.formatTrans && ctx.fmk == FmkType_CAFFE) {
+  //    Optimizer modelInputFormatPreProcess;
+  //    modelInputFormatPreProcess.AddPass(new (std::nothrow) ModelInputFormatPreProcessPass());
+  //    status = modelInputFormatPreProcess.Run(graphDefT);
+  //    if (status != RET_OK && status != RET_NO_CHANGE) {
+  //      MS_LOG(ERROR) << "Run modelFormatPreProcess graphPasses Failed";
+  //      return status;
+  //    }
+  //  }
 
   // weight format trans
   if (ctx.formatTrans) {
@@ -202,7 +203,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
       MS_LOG(ERROR) << "new weightFormatPass failed";
       return RET_ERROR;
     }
-//    weightFormatPass->SetQuantType(ctx.quantType);
+    //    weightFormatPass->SetQuantType(ctx.quantType);
     weightFormatPass->SetFmkType(ctx.fmk);
     weightFormatOptimizer.AddPass(weightFormatPass);
     status = weightFormatOptimizer.Run(graphDefT);
@@ -211,21 +212,21 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
       return status;
     }
   }
-//  // fusion
-//  {
-//    Optimizer fusionOptimizer;
-//    fusionOptimizer.AddPass(new (std::nothrow) ConvBiasAddFusionPass());
-//    fusionOptimizer.AddPass(new (std::nothrow) ConvBNFusionPass());
-//    fusionOptimizer.AddPass(new (std::nothrow) ConvScaleFusionPass());
-//    fusionOptimizer.AddPass(new (std::nothrow) ConvReluFusionPass());
-//    fusionOptimizer.AddPass(new (std::nothrow) ConvRelu6FusionPass());
-//    fusionOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
-//    status = fusionOptimizer.Run(graphDefT);
-//    if (status != RET_OK && status != RET_NO_CHANGE) {
-//      MS_LOG(ERROR) << "Run fusionOptimizer graphPasses Failed";
-//      return status;
-//    }
-//  }
+  //  // fusion
+  //  {
+  //    Optimizer fusionOptimizer;
+  //    fusionOptimizer.AddPass(new (std::nothrow) ConvBiasAddFusionPass());
+  //    fusionOptimizer.AddPass(new (std::nothrow) ConvBNFusionPass());
+  //    fusionOptimizer.AddPass(new (std::nothrow) ConvScaleFusionPass());
+  //    fusionOptimizer.AddPass(new (std::nothrow) ConvReluFusionPass());
+  //    fusionOptimizer.AddPass(new (std::nothrow) ConvRelu6FusionPass());
+  //    fusionOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
+  //    status = fusionOptimizer.Run(graphDefT);
+  //    if (status != RET_OK && status != RET_NO_CHANGE) {
+  //      MS_LOG(ERROR) << "Run fusionOptimizer graphPasses Failed";
+  //      return status;
+  //    }
+  //  }
   // format transform
   if (ctx.formatTrans) {
     Optimizer formatTransOptimizer;
@@ -235,7 +236,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
       MS_LOG(ERROR) << "new formatTransPass failed";
       return RET_ERROR;
     }
-//    formatTransPass->SetQuantType(ctx.quantType);
+    //    formatTransPass->SetQuantType(ctx.quantType);
     formatTransPass->SetFmk(ctx.fmk);
     formatTransOptimizer.AddPass(formatTransPass);
 #else
@@ -251,9 +252,9 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     formatTransOptimizer.AddPass(new (std::nothrow) FormatTransFusionPass());
     formatTransOptimizer.AddPass(new (std::nothrow) FormatFullOpPass());
     formatTransOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
-//    if (ctx.quantType == QuantType_AwareTrainning) {
-//      formatTransOptimizer.AddPass(new (std::nothrow) FormatTransNodeQuantParamFillPass());
-//    }
+    //    if (ctx.quantType == QuantType_AwareTrainning) {
+    //      formatTransOptimizer.AddPass(new (std::nothrow) FormatTransNodeQuantParamFillPass());
+    //    }
     status = formatTransOptimizer.Run(graphDefT);
     if (status != RET_OK && status != RET_NO_CHANGE) {
       MS_LOG(ERROR) << "Run formatTransOptimizer graphPasses Failed";
@@ -261,51 +262,61 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     }
   }
   // generate and infer quant parameters
-//  if (mQuantizer != nullptr) {
-//    Optimizer topologicalOptimizer;
-//    topologicalOptimizer.AddPass(new (std::nothrow) TopologicalSortPass());
-//    status = topologicalOptimizer.Run(graphDefT);
-//    if (status != RET_OK && status != RET_NO_CHANGE) {
-//      MS_LOG(ERROR)<< "Run topologicalOptimizer graphPasses Failed";
-//      return status;
-//    }
-//
-//    if (!(this->graphDefT->subgraphs.front()->nodes.front()->fmkType == FmkType_TFLITE &&
-//          this->graphDefT->subgraphs.front()->nodes.front()->quantType == QuantType_AwareTrainning)) {
-//      status = mQuantizer->GenerateQuantParam();
-//      if (status != RET_OK) {
-//        MS_LOG(ERROR) << "GenerateQuantParam failed!";
-//        return status;
-//      }
-//    }
-//  }
-//  // do quantization
-//  if (mQuantizer != nullptr) {
-//    status = mQuantizer->DoQuantize();
-//    if (status != RET_OK) {
-//      MS_LOG(ERROR) << "DoQuantize failed!";
-//      return status;
-//    }
-//  }
+  //  if (mQuantizer != nullptr) {
+  //    Optimizer topologicalOptimizer;
+  //    topologicalOptimizer.AddPass(new (std::nothrow) TopologicalSortPass());
+  //    status = topologicalOptimizer.Run(graphDefT);
+  //    if (status != RET_OK && status != RET_NO_CHANGE) {
+  //      MS_LOG(ERROR)<< "Run topologicalOptimizer graphPasses Failed";
+  //      return status;
+  //    }
+  //
+  //    if (!(this->graphDefT->subgraphs.front()->nodes.front()->fmkType == FmkType_TFLITE &&
+  //          this->graphDefT->subgraphs.front()->nodes.front()->quantType == QuantType_AwareTrainning)) {
+  //      status = mQuantizer->GenerateQuantParam();
+  //      if (status != RET_OK) {
+  //        MS_LOG(ERROR) << "GenerateQuantParam failed!";
+  //        return status;
+  //      }
+  //    }
+  //  }
+  //  // do quantization
+  //  if (mQuantizer != nullptr) {
+  //    status = mQuantizer->DoQuantize();
+  //    if (status != RET_OK) {
+  //      MS_LOG(ERROR) << "DoQuantize failed!";
+  //      return status;
+  //    }
+  //  }
 
-//  // insert quantNode and deQuantNode
-//  if (ctx.quantType == QuantType_AwareTrainning) {
-//    Optimizer quantNodeOptimizer;
-//    auto dTypeTransPass = new (std::nothrow) DTypeTransPass();
-//    if (dTypeTransPass == nullptr) {
-//      MS_LOG(ERROR) << "new dTypeTransPass failed";
-//      return RET_ERROR;
-//    }
-//    dTypeTransPass->SetInputDataDType(ctx.inputInferenceType);
-//    quantNodeOptimizer.AddPass(dTypeTransPass);
-//    quantNodeOptimizer.AddPass(new (std::nothrow) QuantCastFusionPass());
-//    quantNodeOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
-//    status = quantNodeOptimizer.Run(graphDefT);
-//    if (status != RET_OK && status != RET_NO_CHANGE) {
-//      MS_LOG(ERROR) << "Run quantNodeOptimizer graphPasses Failed";
-//      return status;
-//    }
-//  }
+  //  // insert quantNode and deQuantNode
+  //  if (ctx.quantType == QuantType_AwareTrainning) {
+  //    Optimizer quantNodeOptimizer;
+  //    auto dTypeTransPass = new (std::nothrow) DTypeTransPass();
+  //    if (dTypeTransPass == nullptr) {
+  //      MS_LOG(ERROR) << "new dTypeTransPass failed";
+  //      return RET_ERROR;
+  //    }
+  //    dTypeTransPass->SetInputDataDType(ctx.inputInferenceType);
+  //    quantNodeOptimizer.AddPass(dTypeTransPass);
+  //    quantNodeOptimizer.AddPass(new (std::nothrow) QuantCastFusionPass());
+  //    quantNodeOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
+  //    status = quantNodeOptimizer.Run(graphDefT);
+  //    if (status != RET_OK && status != RET_NO_CHANGE) {
+  //      MS_LOG(ERROR) << "Run quantNodeOptimizer graphPasses Failed";
+  //      return status;
+  //    }
+  //  }
+  {
+    Optimizer unusedOpRemoveOptimizer;
+    auto unusedNodeRemovePass = new UnusedNodeRemovePass();
+    unusedOpRemoveOptimizer.AddPass(unusedNodeRemovePass);
+    status = unusedOpRemoveOptimizer.Run(graphDefT);
+    if (status != RET_OK && status != RET_NO_CHANGE) {
+      MS_LOG(ERROR) << "Run unusedOpRemoveOptimizer graphPasses Failed";
+      return status;
+    }
+  }
   // topological sorting
   {
     Optimizer topologicalOptimizer;

@@ -36,42 +36,42 @@ Converter::Converter() = default;
 Converter::~Converter() = default;
 
 GraphDefT *Converter::Convert(const converter::Flags *flag) {
-// // parse the model and weight file to generate inference data structure
-// const std::string modelFile = flag->modelFile;
-// const std::string weightFile = flag->weightFile;
-// GraphDefT *graph = modelParser->Parse(modelFile, weightFile);
-// if (graph == nullptr) {
-//   MS_LOG(ERROR) << "Parser model return nullptr";
-//   return nullptr;
-// }
+  // // parse the model and weight file to generate inference data structure
+  // const std::string modelFile = flag->modelFile;
+  // const std::string weightFile = flag->weightFile;
+  // GraphDefT *graph = modelParser->Parse(modelFile, weightFile);
+  // if (graph == nullptr) {
+  //   MS_LOG(ERROR) << "Parser model return nullptr";
+  //   return nullptr;
+  // }
   // parser
-   const std::string modelFile = flag->modelFile;
-   const std::string weightFile = flag->weightFile;
-   auto anf_graph = modelParser->Parse2Anf(modelFile, weightFile);
+  const std::string modelFile = flag->modelFile;
+  const std::string weightFile = flag->weightFile;
+  auto anf_graph = modelParser->Parse2Anf(modelFile, weightFile);
   // anf passes
-    AnfTransform anfTransformer;
-    FuncGraphPtr new_graph = anfTransformer.Transform(anf_graph);
-    if (new_graph == nullptr) {
-      MS_LOG(ERROR) << "RunAnfTransform failed";
-      return nullptr;
-    }
-    // anf 2 fb
-    auto *graphDef = new lite::GraphDefT();
-    auto status = lite::RunAnfToFb(*new_graph, graphDef);
+  AnfTransform anfTransformer;
+  FuncGraphPtr new_graph = anfTransformer.Transform(anf_graph);
+  if (new_graph == nullptr) {
+    MS_LOG(ERROR) << "RunAnfTransform failed";
+    return nullptr;
+  }
+  // anf 2 fb
+  auto *graphDef = new lite::GraphDefT();
+  auto status = lite::RunAnfToFb(*new_graph, graphDef);
   if (status != 0) {
     MS_LOG(ERROR) << "ANFTransform model failed " << status;
     return nullptr;
   }
 
- // fb passes
+  // fb passes
   transform->SetGraphDef(graphDef);
-//  transform->CreateQuantizer(flag);
+  //  transform->CreateQuantizer(flag);
   status = transform->Transform(*flag);
   if (status != 0) {
     MS_LOG(ERROR) << "FBTransform model failed " << status;
     return nullptr;
   }
- return graphDef;
+  return graphDef;
 }
 
 int RunConverter(int argc, const char **argv) {
@@ -93,18 +93,18 @@ int RunConverter(int argc, const char **argv) {
   //  }
   GraphDefT *fb_graph = nullptr;
   switch (flags->fmk) {
-      case FmkType_CAFFE: {
-        CaffeConverter caffeConverter;
-        fb_graph = caffeConverter.Convert(flags);
-      } break;
-//    case FmkType_ONNX: {
-//      OnnxConverter onnxConverter;
-//      fb_graph = onnxConverter.Convert(flags);
-//    } break;
-//    case FmkType_TFLITE: {
-//      TfliteConverter tfLiteConverter;
-//      fb_graph = tfLiteConverter.Convert(flags);
-//    } break;
+    case FmkType_CAFFE: {
+      CaffeConverter caffeConverter;
+      fb_graph = caffeConverter.Convert(flags);
+    } break;
+      //    case FmkType_ONNX: {
+      //      OnnxConverter onnxConverter;
+      //      fb_graph = onnxConverter.Convert(flags);
+      //    } break;
+      //    case FmkType_TFLITE: {
+      //      TfliteConverter tfLiteConverter;
+      //      fb_graph = tfLiteConverter.Convert(flags);
+      //    } break;
     case FmkType_MS: {
       AnfConverter anfConverter;
       fb_graph = anfConverter.Convert(flags);

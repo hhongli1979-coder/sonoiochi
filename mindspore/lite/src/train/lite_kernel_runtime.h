@@ -40,8 +40,8 @@ class LiteInferKernelRuntime : public KernelRuntime {
       auto liteKernelMod = dynamic_cast<kernel::LiteKernelMod *>(AnfAlgo::GetKernelMod(node));
       kernels.emplace_back(liteKernelMod);
     }
-//    auto ret = ExecuteKernel(kernels);
-//    return ret;
+    //    auto ret = ExecuteKernel(kernels);
+    //    return ret;
     return false;
   }
   void AssignKernelAddress(session::KernelGraph *graph){};

@@ -26,4 +26,4 @@ Context::Context(int threadNum, std::shared_ptr<Allocator> allocator, DeviceCont
   this->threadNum = threadNum;
   this->deviceCtx = std::move(deviceCtx);
 }
-}
+}  // namespace mindspore::device
