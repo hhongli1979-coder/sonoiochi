@@ -19,25 +19,25 @@
 #include "src/backend/arm/fp32/arithmetic.h"
 #include "src/op_registry.h"
 
-using mindspore::lite::OpRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
+using mindspore::lite::OpRegistrar;
 
 #define kArithOpInputNum 2
 namespace mindspore::kernel {
 int ArithmeticCPUKernel::Init() {
-  InferShape();
-  return 0;
+  auto ret = InferShape();
+  return ret;
 }
 
 int ArithmeticCPUKernel::InferShape() {
   if (inputs_.size() != kArithOpInputNum) {
-//        MS_LOG(ERROR) << "The number of input must be " << kArithOpInputNum << ", nodeName: " << name)
-        return -1;
+    //        MS_LOG(ERROR) << "The number of input must be " << kArithOpInputNum << ", nodeName: " << name)
+    return -1;
   }
-//  if (outputs_.size() != kArithOpOutputNum) {
-////    MS_LOG(ERROR) << "The number of output must be " << kArithOpOutputNum << ", nodeName: " << name;
-//    return -1;
-//  }
+  //  if (outputs_.size() != kArithOpOutputNum) {
+  ////    MS_LOG(ERROR) << "The number of output must be " << kArithOpOutputNum << ", nodeName: " << name;
+  //    return -1;
+  //  }
   auto tensor0 = inputs_[0];
   auto tensor1 = inputs_[1];
   auto outTensor = outputs_.front();
@@ -46,66 +46,66 @@ int ArithmeticCPUKernel::InferShape() {
   MS_ASSERT(tensor1 != nullptr);
   MS_ASSERT(outTensor != nullptr);
 
-  if (tensor0->data_type() != tensor1->data_type()) {
-//    MS_LOG(ERROR) << "All inputs should have same dataType, " << tensor0->data_type() << " vs " << tensor1->data_type()
-//                  << ", nodeName: " << name;
-    return -1;
-  }
+  //  if (tensor0->data_type() != tensor1->data_type()) {
+  ////    MS_LOG(ERROR) << "All inputs should have same dataType, " << tensor0->data_type() << " vs " <<
+  ///tensor1->data_type() /                  << ", nodeName: " << name;
+  //    return -1;
+  //  }
 
   auto inShape0 = tensor0->shape();
   auto inShape1 = tensor1->shape();
   if (inShape0.size() < inShape1.size()) {
-    parameter->ndim_ = inShape1.size();
+    arithmeticParameter_->ndim_ = inShape1.size();
     auto fillDimNum = inShape1.size() - inShape0.size();
     for (int i = 0; i < inShape1.size(); i++) {
       if (i < fillDimNum) {
-        parameter->in_shape0_[i] = 1;
+        arithmeticParameter_->in_shape0_[i] = 1;
       } else {
-        parameter->in_shape0_[i] = inShape0[i - fillDimNum];
+        arithmeticParameter_->in_shape0_[i] = inShape0[i - fillDimNum];
       }
-      parameter->in_shape1_[i] = inShape1[i];
+      arithmeticParameter_->in_shape1_[i] = inShape1[i];
     }
   }
   if (inShape0.size() > inShape1.size()) {
-    parameter->ndim_ = inShape0.size();
+    arithmeticParameter_->ndim_ = inShape0.size();
 
     auto fillDimNum = inShape0.size() - inShape1.size();
     for (int i = 0; i < inShape0.size(); i++) {
       if (i < fillDimNum) {
-        parameter->in_shape1_[i] = 1;
+        arithmeticParameter_->in_shape1_[i] = 1;
       } else {
-        parameter->in_shape1_[i] = inShape1[i - fillDimNum];
+        arithmeticParameter_->in_shape1_[i] = inShape1[i - fillDimNum];
       }
-      parameter->in_shape0_[i] = inShape0[i];
+      arithmeticParameter_->in_shape0_[i] = inShape0[i];
     }
   }
 
-  parameter->broadcasting_ = false;
-  std::vector<int> out_shape{(int)parameter->ndim_};
-  for (size_t i = 0; i < parameter->ndim_; i++) {
-    if (parameter->in_shape0_[i] != parameter->in_shape1_[i]) {
-      parameter->broadcasting_ = true;
+  arithmeticParameter_->broadcasting_ = false;
+  std::vector<int> out_shape;
+  for (size_t i = 0; i < arithmeticParameter_->ndim_; i++) {
+    if (arithmeticParameter_->in_shape0_[i] != arithmeticParameter_->in_shape1_[i]) {
+      arithmeticParameter_->broadcasting_ = true;
 
-      if (parameter->in_shape0_[i] == 1) {
-        parameter->out_shape_[i] = parameter->in_shape1_[i];
-      } else if (parameter->in_shape1_[i] == 1) {
-        parameter->out_shape_[i] = parameter->in_shape0_[i];
+      if (arithmeticParameter_->in_shape0_[i] == 1) {
+        arithmeticParameter_->out_shape_[i] = arithmeticParameter_->in_shape1_[i];
+      } else if (arithmeticParameter_->in_shape1_[i] == 1) {
+        arithmeticParameter_->out_shape_[i] = arithmeticParameter_->in_shape0_[i];
       } else {
-//        MS_LOG(ERROR) << "shapes of input tensors can not be broadCasted, node name: " << name;
+        MS_LOG(ERROR) << "shapes of input tensors can not be broadCasted";
         return -1;
       }
     } else {
-      parameter->out_shape_[i] = parameter->in_shape0_[i];
+      arithmeticParameter_->out_shape_[i] = arithmeticParameter_->in_shape0_[i];
     }
-    out_shape.at(i) = parameter->out_shape_[i];
+    out_shape.push_back(arithmeticParameter_->out_shape_[i]);
   }
   outTensor->set_shape(out_shape);
   outTensor->set_data_type(tensor0->data_type());
-//  if (tensor0->GetNDim() >= tensor1->GetNDim()) {
-//    outTensor->SetFormat(tensor0->GetFormat());
-//  } else {
-//    outTensor->SetFormat(tensor1->GetFormat());
-//  }
+  //  if (tensor0->GetNDim() >= tensor1->GetNDim()) {
+  //    outTensor->SetFormat(tensor0->GetFormat());
+  //  } else {
+  //    outTensor->SetFormat(tensor1->GetFormat());
+  //  }
   return 0;
 }
 
@@ -116,11 +116,12 @@ int ArithmeticCPUKernel::Run() {
   auto input1_data1 = reinterpret_cast<float *>(inputs_[1]->Data());
   auto output_data = reinterpret_cast<float *>(outputs_[0]->Data());
   auto element_num = outputs_[0]->ElementsNum();
-  if (parameter->broadcasting_) {
+  if (arithmeticParameter_->broadcasting_) {
     // TODO alloc from alloctor
     auto tile_data0 = new float[element_num];
     auto tile_data1 = new float[element_num];
-    arithmetic_broadcast_run_(input0_data, input1_data1, tile_data0, tile_data1, output_data, element_num, parameter);
+    arithmetic_broadcast_run_(input0_data, input1_data1, tile_data0, tile_data1, output_data, element_num,
+                              arithmeticParameter_);
     delete[] tile_data0;
     delete[] tile_data1;
   } else {
@@ -135,12 +136,12 @@ kernel::LiteKernelMod *CpuArithmeticFp32KernelCreator(const std::vector<tensor::
                                                       const kernel::KernelDesc &desc) {
   auto *parameter = new ArithmeticParameter();
   // parameter->op_parameter.name = opDef.name()->str().data();
-//  parameter->op_parameter.type = lite::EnumNameOpT(opDef.attr_type();
-  auto *kernel = new ArithmeticCPUKernel((OpParameter*)parameter, inputs, outputs);
+  //  parameter->op_parameter.type = lite::EnumNameOpT(opDef.attr_type();
+  auto *kernel = new ArithmeticCPUKernel((OpParameter *)parameter, inputs, outputs);
   auto ret = kernel->Init();
   if (0 != ret) {
-  //  MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
-   //               << ", type: " << lite::EnumNameOpT(opDef.attr_type());
+    //  MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
+    //               << ", type: " << lite::EnumNameOpT(opDef.attr_type());
     delete kernel;
     return nullptr;
   }

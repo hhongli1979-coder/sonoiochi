@@ -28,7 +28,9 @@ class BiasCPUKernel : public LiteKernelMod {
  public:
   explicit BiasCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                          const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernelMod(parameter, inputs, outputs){};
+      : LiteKernelMod(parameter, inputs, outputs){
+      bias_param = (ArithmeticParameter*)parameter;
+  };
   ~BiasCPUKernel() override = default;
 
   int Init() override;
