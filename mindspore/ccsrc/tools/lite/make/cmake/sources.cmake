@@ -153,8 +153,8 @@ if (PLATFORM_ARM64)
     # assembly
     set(ASSEMBLY_SRC
             ${ASSEMBLY_SRC}
-            ${SRC_DIR}/kernel/cpu/arm/fp32/assembly/arm64/IndirectGemmFp32_8x8.s
-            ${SRC_DIR}/kernel/cpu/arm/fp16/assembly/arm64/IndirectGemmFp16_16x8.s)
+            ${SRC_DIR}/kernel/cpu/arm/opclib/assembly/arm64/IndirectGemmFp32_8x8.s
+            ${SRC_DIR}/kernel/cpu/arm/opclib/assembly/arm64/IndirectGemmFp16_16x8.s)
     set_property(SOURCE ${ASSEMBLY_SRC} PROPERTY LANGUAGE C)
     set(MINNIE_SRC
             ${MINNIE_SRC}
@@ -166,7 +166,7 @@ if (PLATFORM_ARM32)
     # assembly
     set(ASSEMBLY_SRC
             ${ASSEMBLY_SRC}
-            ${SRC_DIR}/kernel/cpu/arm/uint8/assembly/arm32/IndirectGemmInt16to32_8x4.s)
+            ${SRC_DIR}/kernel/cpu/arm/opclib/assembly/arm32/IndirectGemmInt16to32_8x4.s)
     set_property(SOURCE ${ASSEMBLY_SRC} PROPERTY LANGUAGE C)
     set(MINNIE_SRC
             ${MINNIE_SRC}
