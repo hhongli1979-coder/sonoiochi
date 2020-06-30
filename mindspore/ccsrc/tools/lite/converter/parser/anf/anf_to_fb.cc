@@ -59,6 +59,7 @@ int AnfToFb::Convert(mindspore::FuncGraph &funcGraph, GraphDefT *graph) {
     for (auto input : node->inputIndex) {
       auto tensor = subGraph->allTensors[input].get();
       if (tensor->data.empty()) {
+        tensor->refCount = lite::MSCONST_WEIGHT_REFCOUNT;
         subGraph->inputIndex.emplace_back(input);
       }
     }
@@ -93,6 +94,7 @@ void AnfToFb::SetOpInputNode(const CNodePtr& cnode, SubGraphDefT *graph, OpDefT 
       auto paramTensor = std::make_unique<TensorDefT>();
       auto abstract = std::dynamic_pointer_cast<abstract::AbstractTensor>(paramNode->abstract());
       paramTensor->dataType = paramNode->Type()->type_id();
+      paramTensor->refCount = lite::MSCONST_WEIGHT_REFCOUNT;
       if (abstract != nullptr) {
         paramTensor->dims = abstract->shape()->shape();
       }

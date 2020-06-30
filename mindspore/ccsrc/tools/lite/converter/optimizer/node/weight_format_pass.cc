@@ -334,7 +334,10 @@ int WeightFormatPass::NonQuantDataFormatTrans(GraphNode *graphNode) {
   auto weightIndex = node->inputIndex.at(1);
   MS_ASSERT(subGraph->allTensors.size() > weightIndex);
   auto &weightTensor = subGraph->allTensors[weightIndex];
-  MS_ASSERT(weightTensor->dataType == -22); //DataType_DT_FLOAT);
+  if (weightTensor->dataType != TypeId::kNumberTypeFloat) {
+    MS_LOG(ERROR) << "weight tensor data should be float";
+//    return -1;
+  }
   STATUS status;
   if (opType == OpT_Conv2D) {                   // weight should be KCHW
     if (weightTensor->format == Format_KCHW) {  // from caffe or onnx or ms

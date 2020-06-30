@@ -29,7 +29,7 @@ STATUS TopologicalSortPass::Run(GraphDefT *graph) {
   for (auto &subGraph : graph->subgraphs) {
     auto status = TopologicalSortInSubGraph(subGraph);
     if (status != RET_OK) {
-      //MS_LOGE("TopologicalSortInSubGraph %s failed", subGraph->name.c_str());
+      MS_LOG(ERROR) << "TopologicalSortInSubGraph " << subGraph->name << " failed";
       return status;
     }
   }
@@ -70,7 +70,7 @@ STATUS TopologicalSortPass::TopologicalSortInSubGraph(std::unique_ptr<SubGraphDe
     opQueue.pop();
   }
   if (newNodes.size() != oldNodes.size()) {
-    //MS_LOGE("Unknow error in TopologicalSort, oldNodesSize: %zu, newNodesSize: %zu", oldNodes.size(), newNodes.size());
+    MS_LOG(ERROR) << "Unknow error in TopologicalSort, oldNodesSize: " << oldNodes.size() << ", newNodesSize: " << newNodes.size();
     return RET_ERROR;
   }
   subGraph->nodes.swap(newNodes);
