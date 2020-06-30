@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include "mindspore/ccsrc/session/anf_runtime_algorithm.h"
+#include "mindspore/ccsrc/operator/ops.h"
 #include "src/populate_parameter.h"
 #include "backend/arm/opclib/op_attribute.h"
 #include "backend/arm/opclib/conv.h"
@@ -100,7 +102,7 @@ FullconnectionParameter *PopulateFullconnectionParameter(const lite::OpDef &opDe
 
 ConvParameter *PopulateConvParameter(const lite::OpDef &opDef) {
   std::unique_ptr<ConvParameter> parameter(new ConvParameter);
-  auto conv_attr = opDef.attr_as_DepthwiseConv2D();
+  auto conv_attr = opDef.attr_as_Conv2D();
   parameter->kernel_h_ = conv_attr->kernelH();
   parameter->kernel_w_ = conv_attr->kernelW();
   // todo format, group
@@ -206,8 +208,165 @@ ConvParameter *PopulateConvParameter(const lite::OpDef &opDef) {
   return parameter.release();
 }
 
-ConvParameter *PopulateConvParameter(const CNodePtr &cNode) {
-  return nullptr;
+ConvParameter *PopulateConvDwParameter(const lite::OpDef &opDef) {
+  std::unique_ptr<ConvParameter> parameter(new ConvParameter);
+  auto conv_attr = opDef.attr_as_DeDepthwiseConv2D();
+  parameter->kernel_h_ = conv_attr->kernelH();
+  parameter->kernel_w_ = conv_attr->kernelW();
+  // todo format, group
+  parameter->stride_h_ = conv_attr->strideH();
+  parameter->stride_w_ = conv_attr->strideW();
+  std::string pad_same = "pad_same";
+  std::string pad_valid = "pad_valid";
+  std::string pad_caffe = "pad_caffe";
+  auto pad_mode = conv_attr->padMode();
+  switch (pad_mode) {
+    case lite::PadMode_NOTSET:
+      break;
+    case lite::PadMode_SAME:
+      memcpy(parameter->pad_mode_, pad_same.c_str(), (pad_same.length() + 1) * sizeof(char));
+      break;
+    case lite::PadMode_VALID:
+      memcpy(parameter->pad_mode_, pad_valid.c_str(), (pad_valid.length() + 1) * sizeof(char));
+      break;
+    case lite::PadMode_CAFFE:
+      memcpy(parameter->pad_mode_, pad_caffe.c_str(), (pad_caffe.length() + 1) * sizeof(char));
+      break;
+    default:
+      break;
+  }
+  // todo pad up, down , left, right
+  parameter->pad_h_ = conv_attr->padUp();
+  parameter->pad_w_ = conv_attr->padLeft();
+  parameter->dilation_h_ = conv_attr->dilateH();
+  parameter->dilation_w_ = conv_attr->dilateW();
+  std::string no_act = "no_act";
+  std::string relu = "relu";
+  std::string sigmoid = "sigmoid";
+  std::string relu6 = "relu6";
+  std::string elu = "elu";
+  std::string leaky_relu = "leaky_relu";
+  std::string abs = "abs";
+  std::string relu1 = "relu1";
+  std::string softsign = "softsign";
+  std::string softplus = "softplus";
+  std::string tanh = "tanh";
+  std::string selu = "selu";
+  std::string hswish = "hswish";
+  std::string hsigmoid = "hsigmoid";
+  std::string thresholdrelu = "thresholdrelu";
+  std::string linear = "linear";
+  std::string unknown = "unknown";
+  auto act_type = conv_attr->activationType();
+  switch (act_type) {
+    case lite::ActivationType_NO_ACTIVATION:
+      memcpy(parameter->act_type_, no_act.c_str(), (no_act.length() + 1) * sizeof(char));
+      break;
+    case lite::ActivationType_RELU:
+      memcpy(parameter->act_type_, relu.c_str(), (relu.length() + 1) * sizeof(char));
+      break;
+    case lite::ActivationType_SIGMOID:
+      memcpy(parameter->act_type_, sigmoid.c_str(), (sigmoid.length() + 1) * sizeof(char));
+      break;
+    case lite::ActivationType_RELU6:
+      memcpy(parameter->act_type_, relu6.c_str(), (relu6.length() + 1) * sizeof(char));
+      break;
+    case lite::ActivationType_ELU:
+      memcpy(parameter->act_type_, elu.c_str(), (elu.length() + 1) * sizeof(char));
+      break;
+    case lite::ActivationType_LEAKY_RELU:
+      memcpy(parameter->act_type_, leaky_relu.c_str(), (leaky_relu.length() + 1) * sizeof(char));
+      break;
+    case lite::ActivationType_ABS:
+      memcpy(parameter->act_type_, abs.c_str(), (abs.length() + 1) * sizeof(char));
+      break;
+    case lite::ActivationType_RELU1:
+      memcpy(parameter->act_type_, relu1.c_str(), (relu1.length() + 1) * sizeof(char));
+      break;
+    case lite::ActivationType_SOFTSIGN:
+      memcpy(parameter->act_type_, softsign.c_str(), (softsign.length() + 1) * sizeof(char));
+      break;
+    case lite::ActivationType_SOFTPLUS:
+      memcpy(parameter->act_type_, softplus.c_str(), (softplus.length() + 1) * sizeof(char));
+      break;
+    case lite::ActivationType_TANH:
+      memcpy(parameter->act_type_, tanh.c_str(), (tanh.length() + 1) * sizeof(char));
+      break;
+    case lite::ActivationType_SELU:
+      memcpy(parameter->act_type_, selu.c_str(), (selu.length() + 1) * sizeof(char));
+      break;
+    case lite::ActivationType_HSWISH:
+      memcpy(parameter->act_type_, hswish.c_str(), (hswish.length() + 1) * sizeof(char));
+      break;
+    case lite::ActivationType_HSIGMOID:
+      memcpy(parameter->act_type_, hsigmoid.c_str(), (hsigmoid.length() + 1) * sizeof(char));
+      break;
+    case lite::ActivationType_THRESHOLDRELU:
+      memcpy(parameter->act_type_, thresholdrelu.c_str(), (thresholdrelu.length() + 1) * sizeof(char));
+      break;
+    case lite::ActivationType_LINEAR:
+      memcpy(parameter->act_type_, linear.c_str(), (linear.length() + 1) * sizeof(char));
+      break;
+    case lite::ActivationType_UNKNOW:
+      memcpy(parameter->act_type_, unknown.c_str(), (unknown.length() + 1) * sizeof(char));
+      break;
+    default:
+      break;
+  }
+  return parameter.release();
+}
+
+ConvParameter *PopulateConvParameter(const CNodePtr &cnodePtr) {
+  std::unique_ptr<ConvParameter> parameter(new ConvParameter);
+
+  auto p = GetCNodePrimitive(cnodePtr);
+  int group = GetValue<int>(p->GetAttr("group"));
+  parameter->group_ = group;
+
+  auto format = GetValue<std::string>(p->GetAttr("data_format"));
+  std::string Format_NCHW = "Format_NCHW";
+  std::string Format_NHWC = "Format_NHWC";
+  std::string Format_NUM_OF_FORMAT = "Format_NUM_OF_FORMAT";
+  if (format == "NCHW") {
+    memcpy(parameter->format_, Format_NCHW.c_str(), (Format_NCHW.length() + 1) * sizeof(char));
+  } else if (format == "NHWC") {
+    memcpy(parameter->format_, Format_NHWC.c_str(), (Format_NHWC.length() + 1) * sizeof(char));
+  } else {
+    memcpy(parameter->format_, Format_NUM_OF_FORMAT.c_str(), (Format_NUM_OF_FORMAT.length() + 1) * sizeof(char));
+  }
+  auto pad_list = GetValue<std::vector<int>>(p->GetAttr("pad_list"));
+  parameter->pad_h_ = pad_list[0];
+  //  parameter->pad_d_ = pad_list[1];
+  parameter->pad_w_ = pad_list[2];
+  //  parameter->pad_r_ = pad_list[3];
+
+  auto dilation = GetValue<std::vector<int>>(p->GetAttr("dilation"));
+  parameter->dilation_h_ = dilation[0];
+  parameter->dilation_w_ = dilation[1];
+
+  auto kernel_size = GetValue<std::vector<int>>(p->GetAttr("kernel_size"));
+  parameter->kernel_h_ = kernel_size[0];
+  parameter->kernel_w_ = kernel_size[1];
+
+  auto stride = GetValue<std::vector<int>>(p->GetAttr("stride"));
+  parameter->stride_h_ = stride[2];
+  parameter->stride_w_ = stride[3];
+
+  parameter->output_channel_ = GetValue<int>(p->GetAttr("out_channel"));
+
+  auto pad_mode = GetValue<std::string>(p->GetAttr("pad_mode"));
+  std::string pad_valid = "pad_valid";
+  std::string pad_same = "pad_same";
+  std::string pad_notset = "pad_notset";
+  if (pad_mode == "valid") {
+    memcpy(parameter->pad_mode_, pad_valid.c_str(), (pad_valid.length() + 1) * sizeof(char));
+  } else if (pad_mode == "same") {
+    memcpy(parameter->pad_mode_, pad_same.c_str(), (pad_same.length() + 1) * sizeof(char));
+  } else {
+    memcpy(parameter->pad_mode_, pad_notset.c_str(), (pad_notset.length() + 1) * sizeof(char));
+  }
+  //  todo parameter->type = OpT_Conv2D;
+  return parameter.release();
 }
 
 SoftmaxParameter *PopulateSoftmaxParameter(const lite::OpDef &opDef) {
@@ -244,7 +403,7 @@ OpParameter *PopulateParameter(const lite::OpDef &opDef) {
     case lite::OpT_Pooling:
       return reinterpret_cast<OpParameter *>(PopulatePoolingParam(opDef));
     case lite::OpT_DepthwiseConv2D:
-      return reinterpret_cast<OpParameter *>(PopulateConvParameter(opDef));
+      return reinterpret_cast<OpParameter *>(PopulateConvDwParameter(opDef));
     case lite::OpT_FullConnection:
       return reinterpret_cast<OpParameter *>(PopulateFullconnectionParameter(opDef));
     default:
@@ -253,13 +412,10 @@ OpParameter *PopulateParameter(const lite::OpDef &opDef) {
   return nullptr;
 }
 
-OpParameter* PopulateParameter(const CNodePtr &cNode) {
-  auto op_type = lite::OpT_Conv2D;
-  switch (op_type) {
-    case lite::OpT_Conv2D:
-      return reinterpret_cast<OpParameter *>(PopulateConvParameter(cNode));
-    default:
-      break;
+OpParameter *PopulateParameter(const CNodePtr &cnodePtr) {
+  auto p = GetCNodePrimitive(cnodePtr);
+  if (IsPrimitiveCNode(cnodePtr, prim::kPrimConv2D)) {
+    return reinterpret_cast<OpParameter *>(PopulateConvParameter(cnodePtr));
   }
   return nullptr;
 }
