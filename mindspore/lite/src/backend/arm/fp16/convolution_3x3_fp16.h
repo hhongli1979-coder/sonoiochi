@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP16_CONVOLUTION_3x3_FP16_H
-#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP16_CONVOLUTION_3x3_FP16_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP16_CONVOLUTION_3x3_FP16_H
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP16_CONVOLUTION_3x3_FP16_H
 
 #include <vector>
 #include <arm_neon.h>
@@ -53,4 +53,4 @@ class Convolution3x3FP16CPUKernel : public LiteKernelMod {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP16_CONVOLUTION_3x3_FP16_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP16_CONVOLUTION_3x3_FP16_H

@@ -13,13 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPTIMIZED_ARITHMETIC_H
-#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPTIMIZED_ARITHMETIC_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_H
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_H
 
 #ifdef MS_USE_NEON
 #include <arm_neon.h>
 #endif
-#include "op_base.h"
+#include "src/backend/arm/opclib/op_base.h"
 
 // For Add, Sub, Mul ops.
 struct ArithmeticParameter {
@@ -50,4 +50,4 @@ void BroadcastAdd(float *input0, float *input1, float *tile_input0, float *tile_
 void ElementSub(float *input0, float *input1, float *output, int element_size);
 void BroadcastSub(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
                   int element_size, ArithmeticParameter *param);
-#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPTIMIZED_OPTIMIZED_OP_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_H

@@ -16,7 +16,7 @@
 
 #include <cstring>
 #include <cstdlib>
-#include "pack.h"
+#include "src/backend/arm/opclib/pack.h"
 
 #ifdef ENABLE_FP16
 void Im2ColPackUnit(float16_t *input_data, ConvParameter *conv_param, float16_t *packed_input, int real_cal_num,

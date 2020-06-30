@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_FULLCONNECTION_H_
-#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_FULLCONNECTION_H_
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_FULLCONNECTION_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_FULLCONNECTION_H_
 
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
@@ -43,4 +43,4 @@ class FullconnectionCPUKernel : public LiteKernelMod {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_FULLCONNECTION_H_
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_FULLCONNECTION_H_

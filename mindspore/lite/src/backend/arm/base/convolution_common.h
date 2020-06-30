@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_COMMON_CONVOLUTION_COMMON_H_
-#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_COMMON_CONVOLUTION_COMMON_H_
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_CONVOLUTION_COMMON_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_CONVOLUTION_COMMON_H_
 
 #include <vector>
 #include <string>
@@ -73,4 +73,4 @@ void InitQuantParam(ConvParameter *conv_param);
 void ConvInferShape(ConvParameter *param, int input_h, int input_w, int *output_h, int *output_w);
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_COMMON_CONVOLUTION_COMMON_H_
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_CONVOLUTION_COMMON_H_

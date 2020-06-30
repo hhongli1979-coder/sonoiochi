@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_CONV_H
-#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_CONV_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_H
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_H
 
 #ifdef MS_USE_NEON
 #include <arm_neon.h>
 #endif
-#include "pack.h"
-#include "conv_parameter.h"
+#include "src/backend/arm/opclib/pack.h"
+#include "src/backend/arm/opclib/conv_parameter.h"
 
 // fp32 convolution common (im2col+gemm)
 void Conv(float *input_data, Packed *packed_weight, const float *bias_data, float *output_data,
@@ -56,4 +56,4 @@ void Conv3x3(uint8_t *input_data, int16_t *transed_weight, const int32_t *bias_d
 void DwConv(const float *input_data, const float *weight_data, const float *bias_data, float *output_data,
             ConvParameter *conv_param);
 
-#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_CONV_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_H

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "opclib.h"
+#include "src/backend/arm/opclib/opclib.h"
 
 void AvgPooling(const float *input_ptr, float *output_ptr, PoolingParameter *pooling_param) {
   int stride_w = pooling_param->stride_w_;

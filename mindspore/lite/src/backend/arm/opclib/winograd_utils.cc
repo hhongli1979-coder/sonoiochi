@@ -15,7 +15,7 @@
  */
 
 #include <cstdio>
-#include "winograd_utils.h"
+#include "src/backend/arm/opclib/winograd_utils.h"
 
 #define MIN_UNIT 2
 #define MAX_UNIT 8

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_COMMON_FUNC_COMMON_H_
-#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_COMMON_FUNC_COMMON_H_
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_COMMON_COMMON_FUNC_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_COMMON_COMMON_FUNC_H_
 
 #include <stdint.h>
 #include <stdio.h>
@@ -32,4 +32,4 @@ void MatrixAdd(const float* matDataA, const float* matDataB, float* matDataC,
 }
 #endif
 
-#endif /* MINDSPORE_CCSRC_KERNEL_CPU_ARM_COMMON_FUNC_COMMON_H_ */
+#endif /* MINDSPORE_LITE_SRC_BACKEND_ARM_COMMON_COMMON_FUNC_H_ */

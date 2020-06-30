@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_COMMON_PACK_H
-#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_COMMON_PACK_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_PACK_H
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_PACK_H
 
-#include "conv_parameter.h"
+#include "src/backend/arm/opclib/conv_parameter.h"
 
 #define C4NUM 4
 #define C8NUM 8
@@ -64,4 +64,4 @@ inline void Unpack(float *src_ptr, float *dst_ptr, int channel, int h, int w) {
   }
 }
 
-#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_COMMON_PACK_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_PACK_H

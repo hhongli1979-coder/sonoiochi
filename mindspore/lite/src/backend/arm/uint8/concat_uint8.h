@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_UINT8_CONCAT_UINT8_H
-#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_UINT8_CONCAT_UINT8_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_UINT8_CONCAT_UINT8_H
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_UINT8_CONCAT_UINT8_H
 
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
@@ -40,4 +40,4 @@ class ConcatUint8CPUKernel : public LiteKernelMod {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_UINT8_CONCAT_UINT8_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_UINT8_CONCAT_UINT8_H
