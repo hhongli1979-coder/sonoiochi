@@ -24,7 +24,6 @@ int mindspore::lite::AnfReduceMeanParser::Parse(mindspore::CNodePtr cnodePtr, Op
   auto p = GetCNodePrimitive(cnodePtr);
   auto attr = std::make_unique<ReduceT>();
   attr->mode = ReduceMode_ReduceMean;
-  auto p = GetCNodePrimitive(cnodePtr);
 
   attr->keepDims = GetValue<bool>(p->GetAttr("keep_dims"));
   attr->axes = GetValue<std::vector<int>>(p->GetAttr("shape"));
