@@ -30,7 +30,7 @@
 #include "converter/quantizer/quantize_util.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 STATUS OnnxUnusedQuantParamRemovePass::Run(GraphDefT *graph) {
   MS_ASSERT(graph != nullptr);
   for (auto &subGraph : graph->subgraphs) {
@@ -48,5 +48,5 @@ STATUS OnnxUnusedQuantParamRemovePass::Run(GraphDefT *graph) {
   }
   return RET_OK;
 }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

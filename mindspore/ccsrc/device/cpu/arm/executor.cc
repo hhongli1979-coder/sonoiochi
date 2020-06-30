@@ -17,8 +17,6 @@
 #include "device/cpu/arm/executor.h"
 
 namespace mindspore::device {
-
-
 int ExecuteKernels(const Graph &graph, Allocator *allocator) {
   // todo support multi-subgraph
   MS_ASSERT(1 <= graph.GetSubgraphs().size());

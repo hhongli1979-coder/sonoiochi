@@ -19,7 +19,7 @@
 #include "src/operator/cpu/creator/tile.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 STATUS TileConstFoldPass::Run(GraphNode *graphNode) { return ConstFoldPass::Run(graphNode); }
 
 STATUS TileConstFoldPass::CreateOp(SubGraphDefT *subGraph, OpDefT *node) {
@@ -61,5 +61,5 @@ STATUS TileConstFoldPass::DoFold(SubGraphDefT *subGraph, OpDefT *node) {
   CopyTensor2TensorDefT(outputs.front(), this->outputTensor);
   return RET_OK;
 }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

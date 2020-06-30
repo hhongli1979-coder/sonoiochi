@@ -19,42 +19,42 @@
 #include "tools/lite/common/op_utils.h"
 #include "tools/lite/converter/converter_flags.h"
 #include <iostream>
-#include "tools/lite/converter/optimizer/fusion/conv_bn_fusion_pass.h"
-#include "tools/lite/converter/optimizer/fusion/conv_scale_fusion_pass.h"
-#include "tools/lite/converter/optimizer/fusion/conv_relu_fusion_pass.h"
-#include "tools/lite/converter/optimizer/fusion/conv_relu6_fusion_pass.h"
-#include "tools/lite/converter/optimizer/fusion/conv_biasadd_fusion_pass.h"
-#include "tools/lite/converter/optimizer/fusion/matmul_biasadd_fusion_pass.h"
+//#include "tools/lite/converter/optimizer/fusion/conv_bn_fusion_pass.h"
+//#include "tools/lite/converter/optimizer/fusion/conv_scale_fusion_pass.h"
+//#include "tools/lite/converter/optimizer/fusion/conv_relu_fusion_pass.h"
+//#include "tools/lite/converter/optimizer/fusion/conv_relu6_fusion_pass.h"
+//#include "tools/lite/converter/optimizer/fusion/conv_biasadd_fusion_pass.h"
+//#include "tools/lite/converter/optimizer/fusion/matmul_biasadd_fusion_pass.h"
 #include "tools/lite/converter/optimizer/fusion/format_trans_fusion_pass.h"
-#include "tools/lite/converter/optimizer/fusion/quant_cast_fusion_pass.h"
-#include "tools/lite/converter/optimizer/fusion/batchnorm_fold_fusion_pass.h"
-
-#include "tools/lite/converter/optimizer/const_fold/add_const_fold_pass.h"
-#include "tools/lite/converter/optimizer/const_fold/cast_const_fold_pass.h"
-#include "tools/lite/converter/optimizer/const_fold/concat_v2_const_fold_pass.h"
-#include "tools/lite/converter/optimizer/const_fold/expand_dims_const_fold_pass.h"
-#include "tools/lite/converter/optimizer/const_fold/mul_const_fold_pass.h"
-#include "tools/lite/converter/optimizer/const_fold/range_const_fold_pass.h"
-#include "tools/lite/converter/optimizer/const_fold/reshape_const_fold_pass.h"
-#include "tools/lite/converter/optimizer/const_fold/rsqrt_const_fold_pass.h"
-#include "tools/lite/converter/optimizer/const_fold/shape_const_fold_pass.h"
-#include "tools/lite/converter/optimizer/const_fold/slice_const_fold_pass.h"
-#include "tools/lite/converter/optimizer/const_fold/stack_const_fold_pass.h"
-#include "tools/lite/converter/optimizer/const_fold/strided_slice_const_fold_pass.h"
-#include "tools/lite/converter/optimizer/const_fold/sub_const_fold_pass.h"
-#include "tools/lite/converter/optimizer/const_fold/tile_const_fold_pass.h"
-#include "tools/lite/converter/optimizer/const_fold/transpose_const_fold_pass.h"
-
+//#include "tools/lite/converter/optimizer/fusion/quant_cast_fusion_pass.h"
+//#include "tools/lite/converter/optimizer/fusion/batchnorm_fold_fusion_pass.h"
+//
+//#include "tools/lite/converter/optimizer/const_fold/add_const_fold_pass.h"
+//#include "tools/lite/converter/optimizer/const_fold/cast_const_fold_pass.h"
+//#include "tools/lite/converter/optimizer/const_fold/concat_v2_const_fold_pass.h"
+//#include "tools/lite/converter/optimizer/const_fold/expand_dims_const_fold_pass.h"
+//#include "tools/lite/converter/optimizer/const_fold/mul_const_fold_pass.h"
+//#include "tools/lite/converter/optimizer/const_fold/range_const_fold_pass.h"
+//#include "tools/lite/converter/optimizer/const_fold/reshape_const_fold_pass.h"
+//#include "tools/lite/converter/optimizer/const_fold/rsqrt_const_fold_pass.h"
+//#include "tools/lite/converter/optimizer/const_fold/shape_const_fold_pass.h"
+//#include "tools/lite/converter/optimizer/const_fold/slice_const_fold_pass.h"
+//#include "tools/lite/converter/optimizer/const_fold/stack_const_fold_pass.h"
+//#include "tools/lite/converter/optimizer/const_fold/strided_slice_const_fold_pass.h"
+//#include "tools/lite/converter/optimizer/const_fold/sub_const_fold_pass.h"
+//#include "tools/lite/converter/optimizer/const_fold/tile_const_fold_pass.h"
+//#include "tools/lite/converter/optimizer/const_fold/transpose_const_fold_pass.h"
+//
 #include "tools/lite/converter/optimizer/node/weight_format_pass.h"
-#include "tools/lite/converter/optimizer/graph/tf_format_trans_pass.h"
+//#include "tools/lite/converter/optimizer/graph/tf_format_trans_pass.h"
 #include "tools/lite/converter/optimizer/graph/format_trans_pass.h"
-#include "tools/lite/converter/optimizer/graph/format_trans_quant_param_fill_pass.h"
-#include "tools/lite/converter/optimizer/graph/dtype_trans_pass.h"
-#include "tools/lite/converter/optimizer/graph/model_input_format_preprocess_pass.h"
-#include "tools/lite/converter/optimizer/graph/onnx_unused_node_remove_pass.h"
-#include "tools/lite/converter/optimizer/graph/onnx_unused_quant_param_remove_pass.h"
-#include "tools/lite/converter/optimizer/graph/onnx_bn_node_output_reduce_pass.h"
-#include "tools/lite/converter/optimizer/graph/onnx_unquant_node_quant_param_fill_pass.h"
+//#include "tools/lite/converter/optimizer/graph/format_trans_quant_param_fill_pass.h"
+//#include "tools/lite/converter/optimizer/graph/dtype_trans_pass.h"
+//#include "tools/lite/converter/optimizer/graph/model_input_format_preprocess_pass.h"
+//#include "tools/lite/converter/optimizer/graph/onnx_unused_node_remove_pass.h"
+//#include "tools/lite/converter/optimizer/graph/onnx_unused_quant_param_remove_pass.h"
+//#include "tools/lite/converter/optimizer/graph/onnx_bn_node_output_reduce_pass.h"
+//#include "tools/lite/converter/optimizer/graph/onnx_unquant_node_quant_param_fill_pass.h"
 #include "tools/lite/converter/optimizer/graph/isolated_node_remove_pass.h"
 #include "tools/lite/converter/optimizer/graph/format_fullop_trans_pass.h"
 #include "tools/lite/converter/optimizer/graph/topological_sort_pass.h"
@@ -184,15 +184,15 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
 //  }
 
   // convert the format of graph input tensors to NCHW, and change that dims, for caffe
-  if (ctx.formatTrans && ctx.fmk == FmkType_CAFFE) {
-    Optimizer modelInputFormatPreProcess;
-    modelInputFormatPreProcess.AddPass(new (std::nothrow) ModelInputFormatPreProcessPass());
-    status = modelInputFormatPreProcess.Run(graphDefT);
-    if (status != RET_OK && status != RET_NO_CHANGE) {
-      MS_LOG(ERROR) << "Run modelFormatPreProcess graphPasses Failed";
-      return status;
-    }
-  }
+//  if (ctx.formatTrans && ctx.fmk == FmkType_CAFFE) {
+//    Optimizer modelInputFormatPreProcess;
+//    modelInputFormatPreProcess.AddPass(new (std::nothrow) ModelInputFormatPreProcessPass());
+//    status = modelInputFormatPreProcess.Run(graphDefT);
+//    if (status != RET_OK && status != RET_NO_CHANGE) {
+//      MS_LOG(ERROR) << "Run modelFormatPreProcess graphPasses Failed";
+//      return status;
+//    }
+//  }
 
   // weight format trans
   if (ctx.formatTrans) {
@@ -202,7 +202,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
       MS_LOG(ERROR) << "new weightFormatPass failed";
       return RET_ERROR;
     }
-    weightFormatPass->SetQuantType(ctx.quantType);
+//    weightFormatPass->SetQuantType(ctx.quantType);
     weightFormatPass->SetFmkType(ctx.fmk);
     weightFormatOptimizer.AddPass(weightFormatPass);
     status = weightFormatOptimizer.Run(graphDefT);
@@ -235,7 +235,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
       MS_LOG(ERROR) << "new formatTransPass failed";
       return RET_ERROR;
     }
-    formatTransPass->SetQuantType(ctx.quantType);
+//    formatTransPass->SetQuantType(ctx.quantType);
     formatTransPass->SetFmk(ctx.fmk);
     formatTransOptimizer.AddPass(formatTransPass);
 #else
@@ -251,9 +251,9 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     formatTransOptimizer.AddPass(new (std::nothrow) FormatTransFusionPass());
     formatTransOptimizer.AddPass(new (std::nothrow) FormatFullOpPass());
     formatTransOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
-    if (ctx.quantType == QuantType_AwareTrainning) {
-      formatTransOptimizer.AddPass(new (std::nothrow) FormatTransNodeQuantParamFillPass());
-    }
+//    if (ctx.quantType == QuantType_AwareTrainning) {
+//      formatTransOptimizer.AddPass(new (std::nothrow) FormatTransNodeQuantParamFillPass());
+//    }
     status = formatTransOptimizer.Run(graphDefT);
     if (status != RET_OK && status != RET_NO_CHANGE) {
       MS_LOG(ERROR) << "Run formatTransOptimizer graphPasses Failed";

@@ -24,7 +24,7 @@
 #include "converter/common/graph_util.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 STATUS OnnxBNNodeOutputReducePass::Run(GraphDefT *graph) {
   MS_ASSERT(graph != nullptr);
   for (auto &subGraph : graph->subgraphs) {
@@ -46,5 +46,5 @@ STATUS OnnxBNNodeOutputReducePass::Run(GraphDefT *graph) {
   }
   return RET_OK;
 }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

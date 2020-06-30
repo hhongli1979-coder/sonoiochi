@@ -17,11 +17,11 @@
 #include <utility>
 #include "fusion_pattern.h"
 #include "utils/log_adapter.h"
-#include "common/utils.h"
+#include "tools/lite/common/utils.h"
 #include "include/errorcode.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 using namespace std;
 
 FusionPattern::FusionPattern(string name) { this->name = std::move(name); }
@@ -39,18 +39,18 @@ FusionPattern &FusionPattern::AddPatternOp(const string &id, const initializer_l
 
 FusionPattern &FusionPattern::AddPatternOp(const string &id, const vector<OpT> &types) {
   if (id.empty()) {
-    MS_LOGE("Id cannot be empty");
+    //MS_LOGE("Id cannot be empty");
     hasError = true;
   }
 
   if (GetPatternOp(id) != nullptr) {
-    MS_LOGE("Id repeated. (id:%s)", id.c_str());
+    //MS_LOGE("Id repeated. (id:%s)", id.c_str());
     hasError = true;
   }
 
   std::shared_ptr<PatternOp> op(new PatternOp());
   if (op == nullptr) {
-    MS_LOGE("new an object failed");
+    //MS_LOGE("new an object failed");
     hasError = true;
   }
 
@@ -76,12 +76,12 @@ FusionPattern &FusionPattern::RemovePatternOp(const string &id) {
 
 bool FusionPattern::Check() {
   if (hasError) {
-    MS_LOGE("Has Error in previous Func");
+    //MS_LOGE("Has Error in previous Func");
     return false;
   }
 
   if (GetPatternOp(this->outputOpId) == nullptr) {
-    MS_LOGE("Can not find the output of the pattern");
+    //MS_LOGE("Can not find the output of the pattern");
     return false;
   }
 
@@ -130,7 +130,7 @@ FusionPattern &FusionPattern::Finish() {
   std::vector<std::string> inputNodeIds;
   for (auto patternOp : ops) {
     if (IsContain(ids, patternOp->id)) {
-      MS_LOGE("Duplicate id find: %s", patternOp->id.c_str());
+      //MS_LOGE("Duplicate id find: %s", patternOp->id.c_str());
       hasError = true;
       return *this;
     }
@@ -153,12 +153,12 @@ FusionPattern &FusionPattern::Finish() {
     }
   }
   if (ids.size() > 1) {
-    MS_LOGE("Multi-output node find, only support pattern with one output");
+    //MS_LOGE("Multi-output node find, only support pattern with one output");
     hasError = true;
     return *this;
   }
   if (ids.empty()) {
-    MS_LOGE("No output node find, only support pattern with one output");
+    //MS_LOGE("No output node find, only support pattern with one output");
     hasError = true;
     return *this;
   }
@@ -176,5 +176,5 @@ FusionPattern &FusionPattern::Finish() {
 }
 
 std::string FusionPattern::GetName() { return this->name; }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

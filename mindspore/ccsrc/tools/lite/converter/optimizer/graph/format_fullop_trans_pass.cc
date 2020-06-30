@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-#include "converter/optimizer/graph/format_fullop_trans_pass.h"
+#include "tools/lite/converter/optimizer/graph/format_fullop_trans_pass.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 /* full op : 1. buildin op support C4 and NHWC
  *           2. only support fp32
  *           3. only support pb model
@@ -28,7 +28,7 @@ namespace predict {
 
 STATUS FormatFullOpPass::Run(GraphDefT *graph) {
   if (graph == nullptr) {
-    MS_LOGE("FormatFullOpPass input graph nullptr!");
+    //MS_LOGE("FormatFullOpPass input graph nullptr!");
     return RET_NULL_PTR;
   }
 
@@ -130,5 +130,5 @@ STATUS FormatFullOpPass::Run(GraphDefT *graph) {
   return is_model_change ? RET_OK : RET_NO_CHANGE;
 }
 
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

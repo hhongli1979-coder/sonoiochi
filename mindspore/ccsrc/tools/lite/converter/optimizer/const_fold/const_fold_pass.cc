@@ -19,7 +19,7 @@
 #include "converter/common/graph_util.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 STATUS ConstFoldPass::Run(GraphNode *graphNode) {
   MS_ASSERT(graphNode != nullptr);
   auto subGraph = graphNode->subGraph;
@@ -201,5 +201,5 @@ void ConstFoldPass::FreeTensors() {
   }
   outputs.clear();
 }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

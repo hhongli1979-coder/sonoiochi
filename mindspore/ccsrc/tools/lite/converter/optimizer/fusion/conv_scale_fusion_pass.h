@@ -20,7 +20,7 @@
 #include "conv_scale_bias_fusion_pass.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 class ConvScaleFusionPass : public ConvScaleBiasFusionPass {
  public:
   ConvScaleFusionPass() = default;
@@ -37,7 +37,7 @@ class ConvScaleFusionPass : public ConvScaleBiasFusionPass {
  private:
   STATUS GetTransParam(GraphDefT *graph, std::shared_ptr<Path> scalePath, int32_t kernelNum) override;
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_CONV_SCALE_FUSION_PASS_H

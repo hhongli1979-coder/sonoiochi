@@ -19,7 +19,7 @@
 #include "src/operator/cpu/creator/transpose.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 using namespace std;
 
 STATUS TransposeConstFoldPass::Run(GraphNode *graphNode) { return ConstFoldPass::Run(graphNode); }
@@ -63,5 +63,5 @@ STATUS TransposeConstFoldPass::DoFold(SubGraphDefT *subGraph, OpDefT *node) {
   CopyTensor2TensorDefT(outputs.front(), this->outputTensor);
   return RET_OK;
 }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

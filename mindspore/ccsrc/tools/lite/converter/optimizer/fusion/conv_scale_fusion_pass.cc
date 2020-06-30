@@ -21,7 +21,7 @@
 #include "schema/inner/ms_generated.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 #define SCALE_OP_NO_BIAS_WEIGHT_NUM 1
 #define SCALE_OP_HAS_BIAS_WEIGHT_NUM 2
 
@@ -118,5 +118,5 @@ STATUS ConvScaleFusionPass::GetTransParam(GraphDefT *graph, std::shared_ptr<Path
 
   return RET_OK;
 }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

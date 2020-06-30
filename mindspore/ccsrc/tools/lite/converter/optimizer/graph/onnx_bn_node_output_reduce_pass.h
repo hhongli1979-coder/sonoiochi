@@ -21,7 +21,7 @@
 #include "tools/lite/converter/optimizer.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 class OnnxBNNodeOutputReducePass : public GraphPass {
  public:
   OnnxBNNodeOutputReducePass() = default;
@@ -30,7 +30,7 @@ class OnnxBNNodeOutputReducePass : public GraphPass {
 
   STATUS Run(GraphDefT *graph) override;
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_ONNX_BN_NODE_OUTPUT_REDUCE_PASS_H

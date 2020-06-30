@@ -18,12 +18,12 @@
 #define MINDSPORE_PREDICT_FUSION_PASS_H
 
 #include <unordered_map>
-#include "converter/common/converter_op_utils.h"
+#include "tools/lite/converter/common/converter_op_utils.h"
 #include "tools/lite/converter/optimizer.h"
 #include "fusion_pattern.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 #define CONV_OP_NO_BIAS_WEIGHT_NUM 1
 #define CONV_OP_HAS_BIAS_WEIGHT_NUM 2
 #define CONV_OP_NO_BIAS_INPUT_NUM 2
@@ -77,7 +77,7 @@ class FusionPass : public GraphPass {
   // {name of pattern, vector<{name of pattern node, path}>}
   std::map<std::string, std::vector<std::unordered_map<std::string, std::shared_ptr<Path>>>> mapedMatchedPaths;
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_FUSION_PASS_H

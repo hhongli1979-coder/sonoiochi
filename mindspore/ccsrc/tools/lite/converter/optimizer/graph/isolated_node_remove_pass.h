@@ -21,7 +21,7 @@
 #include "tools/lite/converter/optimizer.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 class IsolatedNodeRemovePass : public GraphPass {
  public:
   IsolatedNodeRemovePass() = default;
@@ -30,7 +30,7 @@ class IsolatedNodeRemovePass : public GraphPass {
 
   STATUS Run(GraphDefT *graph) override;
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_ISOLATED_NODE_REMOVE_PASS_H

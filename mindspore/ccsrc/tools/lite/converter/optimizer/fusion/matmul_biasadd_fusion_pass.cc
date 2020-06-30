@@ -24,7 +24,7 @@
 #include "common/op_utils.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 #define MATMUL_BIASADD_MATCH_PATH_LEN 2
 #define BIASADD_OP_BIAS_INDEX 1
 #define BIASADD_OP_INPUT_NUM 2
@@ -218,5 +218,5 @@ STATUS MatMulBiasAddFusionPass::AddFullConnectionBiasTensor(std::shared_ptr<Path
 }
 
 MatMulBiasAddFusionPass::~MatMulBiasAddFusionPass() = default;
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

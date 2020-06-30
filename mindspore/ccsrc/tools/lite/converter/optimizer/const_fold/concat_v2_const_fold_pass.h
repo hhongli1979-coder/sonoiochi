@@ -23,7 +23,7 @@
 #include "securec/include/securec.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 class ConcatV2ConstFoldPass : public ConstFoldPass {
  public:
   ConcatV2ConstFoldPass() : ConstFoldPass(OpT_Concat){};
@@ -103,7 +103,7 @@ class ConcatV2ConstFoldPass : public ConstFoldPass {
     return RET_OK;
   }
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_CONCAT_V2_CONST_FOLD_PASS_H

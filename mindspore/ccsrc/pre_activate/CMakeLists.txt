@@ -3,7 +3,7 @@ file(GLOB_RECURSE _PREACTIVATE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     "mem_reuse/*.cc"
     "pass/*.cc"
     "gpu/*.cc"
-        "../pre_activate/ascend/lite/*.cc"
+    "ascend/lite/*.cc"
         )
 
 if (ENABLE_D)

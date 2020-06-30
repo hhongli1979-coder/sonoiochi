@@ -24,10 +24,10 @@
 #include <map>
 #include <memory>
 #include "utils/log_adapter.h"
-#include "schema/inner/ms_generated.h"
+#include "tools/lite/schema/inner/ms_generated.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 struct Path {
  public:
   Path(int32_t subGraphIdx, int32_t nodeIdx) : subGraphIdx(subGraphIdx), nodeIdx(nodeIdx){};
@@ -133,7 +133,7 @@ class FusionPattern {
 
   bool hasError = false;
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_FUSION_PATTERN_H

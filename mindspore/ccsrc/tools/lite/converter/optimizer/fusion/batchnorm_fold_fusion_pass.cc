@@ -24,7 +24,7 @@
 #include "common/op_utils.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 #define kBatchNormFoldFusionPathLen6 6
 #define kBatchNormFoldFusionPathLen7 7
 
@@ -492,5 +492,5 @@ BatchNormFoldFusionPass::~BatchNormFoldFusionPass() {
     newBiasTensor = nullptr;
   }
 }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

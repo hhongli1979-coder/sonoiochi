@@ -16,7 +16,7 @@
 #include "common/op_utils.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 using namespace std;
 
 #define CONV_SCALE_BIAS_MATCH_PATH_LEN 2
@@ -355,5 +355,5 @@ ConvScaleBiasFusionPass::~ConvScaleBiasFusionPass() {
   }
 }
 
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

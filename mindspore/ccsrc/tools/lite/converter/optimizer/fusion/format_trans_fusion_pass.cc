@@ -18,12 +18,12 @@
 #include "utils/log_adapter.h"
 #include "securec/include/securec.h"
 #include "utils/log_adapter.h"
-#include "converter/common/graph_util.h"
+#include "tools/lite/converter/common/graph_util.h"
 #include "include/errorcode.h"
-#include "schema/inner/ms_generated.h"
+#include "tools/lite/schema/inner/ms_generated.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 #define kFormatTransMatchPathLen2 2
 #define kFormatTransMatchPathLen3 3
 
@@ -41,7 +41,7 @@ STATUS FormatTransFusionPass::DefinePattern() {
     std::unique_ptr<FusionPattern> nc2NhAndNh2NcFusionPattern(new (std::nothrow)
                                                                 FusionPattern(kNc2NhAndNh2NcFusionPattern));
     if (nc2NhAndNh2NcFusionPattern == nullptr) {
-      MS_LOGE("new %s failed", kNc2NhAndNh2NcFusionPattern);
+      //MS_LOGE("new %s failed", kNc2NhAndNh2NcFusionPattern);
       return RET_ERROR;
     }
     nc2NhAndNh2NcFusionPattern->AddPatternOp(nc2nhOp);
@@ -65,7 +65,7 @@ STATUS FormatTransFusionPass::DefinePattern() {
     nh2ncOp->left = passOp;
     std::unique_ptr<FusionPattern> nc2NhAndNh2NcPassFusionPattern(new FusionPattern(kNc2NhAndNh2NcPassFusionPattern));
     if (nc2NhAndNh2NcPassFusionPattern == nullptr) {
-      MS_LOGE("new %s failed", kNc2NhAndNh2NcPassFusionPattern);
+      //MS_LOGE("new %s failed", kNc2NhAndNh2NcPassFusionPattern);
       return RET_ERROR;
     }
     nc2NhAndNh2NcPassFusionPattern->AddPatternOp(nc2nhOp);
@@ -87,7 +87,7 @@ STATUS FormatTransFusionPass::DefinePattern() {
     std::unique_ptr<FusionPattern> nh2NcAndNc2NhFusionPattern(new (std::nothrow)
                                                                 FusionPattern(kNh2NcAndNc2NhFusionPattern));
     if (nh2NcAndNc2NhFusionPattern == nullptr) {
-      MS_LOGE("new %s failed", kNh2NcAndNc2NhFusionPattern);
+      //MS_LOGE("new %s failed", kNh2NcAndNc2NhFusionPattern);
       return RET_ERROR;
     }
     nh2NcAndNc2NhFusionPattern->AddPatternOp(nh2ncOp);
@@ -112,7 +112,7 @@ STATUS FormatTransFusionPass::DefinePattern() {
     std::unique_ptr<FusionPattern> nh2NcAndNc2NhPassFusionPattern(new (std::nothrow)
                                                                     FusionPattern(kNh2NcAndNc2NhPassFusionPattern));
     if (nh2NcAndNc2NhPassFusionPattern == nullptr) {
-      MS_LOGE("new %s failed", kNh2NcAndNc2NhPassFusionPattern);
+      //MS_LOGE("new %s failed", kNh2NcAndNc2NhPassFusionPattern);
       return RET_ERROR;
     }
     nh2NcAndNc2NhPassFusionPattern->AddPatternOp(nh2ncOp);
@@ -130,8 +130,8 @@ STATUS FormatTransFusionPass::DoFusion(GraphDefT *graph, std::string patternName
                                        std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   MS_ASSERT(graph != nullptr);
   if (matchedPath.size() != kFormatTransMatchPathLen2 && matchedPath.size() != kFormatTransMatchPathLen3) {
-    MS_LOGE("Format-Transform-Fusion should have %d or %d NodeIndex in matchedPair", kFormatTransMatchPathLen2,
-            kFormatTransMatchPathLen3);
+    //MS_LOGE("Format-Transform-Fusion should have %d or %d NodeIndex in matchedPair", kFormatTransMatchPathLen2,
+//            kFormatTransMatchPathLen3);
     return RET_PARAM_INVALID;
   }
 
@@ -166,19 +166,19 @@ STATUS FormatTransFusionPass::DoFusion(GraphDefT *graph, std::string patternName
 
   auto status = IsolateOneWayNode(subGraph, srcPath->nodeIdx);
   if (status != RET_OK) {
-    MS_LOGE("IsolateOneWayNode failed, subGraph: %zu, node: %s, error: %d", srcPath->subGraphIdx, srcNode->name.c_str(),
-            status);
+    //MS_LOGE("IsolateOneWayNode failed, subGraph: %zu, node: %s, error: %d", srcPath->subGraphIdx, srcNode->name.c_str(),
+//            status);
     return status;
   }
 
   status = IsolateOneWayNode(subGraph, dstPath->nodeIdx);
   if (status != RET_OK) {
-    MS_LOGE("IsolateOneWayNode failed, subGraph: %zu, node: %s, error: %d", dstPath->subGraphIdx, dstNode->name.c_str(),
-            status);
+    //MS_LOGE("IsolateOneWayNode failed, subGraph: %zu, node: %s, error: %d", dstPath->subGraphIdx, dstNode->name.c_str(),
+//            status);
     return status;
   }
 
   return RET_OK;
 }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

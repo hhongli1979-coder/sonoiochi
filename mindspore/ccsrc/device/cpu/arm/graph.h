@@ -21,17 +21,18 @@
 #include "device/cpu/arm/context.h"
 
 namespace mindspore::device {
-class SubGraph {
+class OrderedKernels {
  public:
-  SubGraph();
-  ~SubGraph();
-  static SubGraph *CreateSubGraph(const lite::SubGraphDef *subGraphDef, Context *context);
+  OrderedKernels();
+  ~OrderedKernels();
+  static OrderedKernels *CreateFromBuf(const uint8_t *buf, size_t size, Context *context);
+  static OrderedKernels *CreateFromSubGraphDef(const lite::SubGraphDef *subGraphDef, Context *context);
   std::vector<kernel::LiteKernelMod *> GetKernels() const;
   std::vector<tensor::Tensor *> &GetInputs() {
-    return this->graphInTensors;
+    return this->inTensors;
   }
   std::vector<tensor::Tensor *> &GetOutputs() {
-    return this->graphOutTensors;
+    return this->outTensors;
   }
 
  protected:
@@ -44,16 +45,17 @@ class SubGraph {
  protected:
   std::vector<kernel::LiteKernelMod *> kernels;
   std::vector<tensor::Tensor *> tensors;
-  std::vector<tensor::Tensor *> graphInTensors;
-  std::vector<tensor::Tensor *> graphOutTensors;
+  std::vector<tensor::Tensor *> inTensors;
+  std::vector<tensor::Tensor *> outTensors;
 };
 
+// todo
 class Graph {
  public:
   Graph();
   ~Graph();
   static Graph *CreateGraph(const uint8_t *buf, size_t size, Context *context);
-  std::vector<device::SubGraph *> GetSubgraphs() const;
+  std::vector<device::OrderedKernels *> GetSubgraphs() const;
   std::vector<tensor::Tensor *> &GetInputs() {
     // todo support multi subgraph
     MS_ASSERT(1 <= this->subGraphs.size());
@@ -72,7 +74,7 @@ class Graph {
 
  protected:
   std::string graphName;
-  std::vector<SubGraph *> subGraphs;
+  std::vector<OrderedKernels *> subGraphs;
 
 };
 }  // namespace mindspore::device

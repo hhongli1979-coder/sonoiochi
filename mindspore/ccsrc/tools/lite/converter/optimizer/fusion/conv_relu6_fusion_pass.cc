@@ -19,7 +19,7 @@
 #include "schema/inner/ms_generated.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 STATUS ConvRelu6FusionPass::DefinePattern() { return ConvActivationFusionPass::DefinePattern(); }
 
 STATUS ConvRelu6FusionPass::SetActivationType() {
@@ -34,5 +34,5 @@ STATUS ConvRelu6FusionPass::DoFusion(GraphDefT *graph, std::string patternName,
 
 STATUS ConvRelu6FusionPass::Run(GraphDefT *graph) { return ConvActivationFusionPass::Run(graph); }
 
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

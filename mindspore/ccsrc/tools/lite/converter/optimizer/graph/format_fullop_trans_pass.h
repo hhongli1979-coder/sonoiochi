@@ -20,23 +20,23 @@
 #include <queue>
 #include <algorithm>
 #include "utils/log_adapter.h"
-#include "common/utils.h"
+#include "tools/lite/common/utils.h"
 #include "include/errorcode.h"
-#include "schema/inner/ms_generated.h"
+#include "tools/lite/schema/inner/ms_generated.h"
 #include "tools/lite/converter/optimizer.h"
-#include "converter/common/node_util.h"
-#include "converter/common/converter_op_utils.h"
-#include "converter/common/graph_util.h"
+#include "tools/lite/converter/common/node_util.h"
+#include "tools/lite/converter/common/converter_op_utils.h"
+#include "tools/lite/converter/common/graph_util.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 class FormatFullOpPass : public GraphPass {
  public:
   FormatFullOpPass() = default;
   ~FormatFullOpPass() override = default;
   STATUS Run(GraphDefT *graph) override;
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_FORMAT_FULLOP_TRANS_PASS_H
