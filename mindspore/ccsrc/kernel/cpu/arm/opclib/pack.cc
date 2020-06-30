@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-#include <string.h>
-#include <stdlib.h>
-#include "pack.h"
+#include <cstring>
+#include <cstdlib>
+#include "kernel/cpu/arm/opclib/pack.h"
 
 Packed::~Packed() {
   if (data_ != nullptr) {
@@ -226,7 +226,7 @@ void Im2ColPack(float16_t *input_data, ConvParameter *conv_param, Packed *packed
 #endif
 
 void PackWeight(float *weight_data, ConvParameter *conv_param, Packed *packed_weight) {
-  // original weight format : hwio
+  // original weight format : ohwi
   int tile_num = 8;
   int inchannel_block = 4;
   int kernel_h = conv_param->kernel_h_;
@@ -246,23 +246,23 @@ void PackWeight(float *weight_data, ConvParameter *conv_param, Packed *packed_we
   int block_size = pack_weight_size / kernel_block;
 
   for (int m = 0; m < kernel_plane; m++) {
-    int kernel_plane_stride = m * out_channel * in_channel;
+    int kernel_plane_stride = m * in_channel;
     int packed_kernel_plane_stride = m * unit_size * channel_block;
     for (int i = 0; i < channel_block; i++) {
-      int channel_block_stride = kernel_plane_stride + i * inchannel_block * out_channel;
+      int channel_block_stride = kernel_plane_stride + i * inchannel_block;
       int packed_channel_block_size = packed_kernel_plane_stride + i * unit_size;
       int ic_remainder = in_channel - i * channel_block * inchannel_block;
       int real_ic_num = ic_remainder < inchannel_block ? ic_remainder : inchannel_block;
       for (int h = 0; h < real_ic_num; h++) {
-        int block_stride = channel_block_stride + h * out_channel;
+        int block_stride = channel_block_stride + h;
         int packed_block_stride = packed_channel_block_size + h * tile_num;
         for (int j = 0; j < kernel_block; j++) {
-          int kernel_block_stride = block_stride + j * tile_num;
+          int kernel_block_stride = block_stride + j * tile_num * kernel_plane * in_channel;
           int packed_kernel_block_size = packed_block_stride + j * block_size;
           int oc_remainder = out_channel - j * tile_num;
           int real_oc_num = oc_remainder < tile_num ? oc_remainder : tile_num;
           for (int k = 0; k < real_oc_num; k++) {
-            float *origin_data_ptr = weight_data + kernel_block_stride + k;
+            float *origin_data_ptr = weight_data + kernel_block_stride + k * kernel_plane * in_channel;
             float *packed_data_ptr = packed_weight_data + packed_kernel_block_size + k;
             *packed_data_ptr = *origin_data_ptr;
           }
@@ -272,6 +272,54 @@ void PackWeight(float *weight_data, ConvParameter *conv_param, Packed *packed_we
   }        // kernel plane loop
   packed_weight->packed_ = true;
 }
+
+//void PackWeight(float *weight_data, ConvParameter *conv_param, Packed *packed_weight) {
+//  // original weight format : hwio
+//  int tile_num = 8;
+//  int inchannel_block = 4;
+//  int kernel_h = conv_param->kernel_h_;
+//  int kernel_w = conv_param->kernel_w_;
+//  int in_channel = conv_param->input_channel_;
+//  int out_channel = conv_param->output_channel_;
+//  int kernel_block = UP_DIV(out_channel, tile_num);
+//  int channel_block = UP_DIV(in_channel, inchannel_block);
+//  int kernel_plane = kernel_h * kernel_w;
+//  int pack_weight_size = kernel_block * channel_block * tile_num * inchannel_block * kernel_plane;
+//  packed_weight->data_size_ = pack_weight_size * sizeof(float);
+//  packed_weight->data_ = malloc(pack_weight_size * sizeof(float));
+//  memset(packed_weight->data_, 0, pack_weight_size);
+//  float *packed_weight_data = (float *)(packed_weight->data_);
+//
+//  int unit_size = tile_num * inchannel_block;
+//  int block_size = pack_weight_size / kernel_block;
+//
+//  for (int m = 0; m < kernel_plane; m++) {
+//    int kernel_plane_stride = m * out_channel * in_channel;
+//    int packed_kernel_plane_stride = m * unit_size * channel_block;
+//    for (int i = 0; i < channel_block; i++) {
+//      int channel_block_stride = kernel_plane_stride + i * inchannel_block * out_channel;
+//      int packed_channel_block_size = packed_kernel_plane_stride + i * unit_size;
+//      int ic_remainder = in_channel - i * channel_block * inchannel_block;
+//      int real_ic_num = ic_remainder < inchannel_block ? ic_remainder : inchannel_block;
+//      for (int h = 0; h < real_ic_num; h++) {
+//        int block_stride = channel_block_stride + h * out_channel;
+//        int packed_block_stride = packed_channel_block_size + h * tile_num;
+//        for (int j = 0; j < kernel_block; j++) {
+//          int kernel_block_stride = block_stride + j * tile_num;
+//          int packed_kernel_block_size = packed_block_stride + j * block_size;
+//          int oc_remainder = out_channel - j * tile_num;
+//          int real_oc_num = oc_remainder < tile_num ? oc_remainder : tile_num;
+//          for (int k = 0; k < real_oc_num; k++) {
+//            float *origin_data_ptr = weight_data + kernel_block_stride + k;
+//            float *packed_data_ptr = packed_weight_data + packed_kernel_block_size + k;
+//            *packed_data_ptr = *origin_data_ptr;
+//          }
+//        }  // kernel block loop
+//      }    // inchannel block loop
+//    }      // channel block loop
+//  }        // kernel plane loop
+//  packed_weight->packed_ = true;
+//}
 
 void PackWeight(uint8_t *weight_data, ConvParameter *conv_param, Packed *packed_weight) {
   // todo

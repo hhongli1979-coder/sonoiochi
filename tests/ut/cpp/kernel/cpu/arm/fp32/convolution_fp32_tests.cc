@@ -59,7 +59,7 @@ TEST_F(TestConvolutionFp32, ConvFp32) {
   InitConvParamFP32(conv_param);
 
   size_t weight_size;
-  std::string weight_path = "./test_data/convfp32_weight_3_3_3_32.bin";
+  std::string weight_path = "./test_data/convfp32_weight_32_3_3_3.bin";
   auto weight_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
   auto packed_weight = new Packed;
   PackWeight(weight_data, conv_param, packed_weight);
