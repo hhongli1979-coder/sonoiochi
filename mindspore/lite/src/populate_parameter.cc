@@ -405,6 +405,12 @@ FusedBatchNormParameter *PopulateFusedBatchNorm(const lite::OpDef &opDef) {
   return parameter.release();
 }
 
+ArithmeticParameter *PopulateArithmetic(const lite::OpDef &opDef) {
+  std::unique_ptr<ArithmeticParameter> parameter(new ArithmeticParameter);
+  parameter->op_parameter.type = opDef.attr_type();
+  return parameter.release();
+}
+
 OpParameter *PopulateParameter(const lite::OpDef &opDef) {
   auto op_type = opDef.attr_type();
   switch (op_type) {
@@ -428,7 +434,7 @@ OpParameter *PopulateParameter(const lite::OpDef &opDef) {
     case lite::OpT_Add:
     case lite::OpT_Sub:
     case lite::OpT_BiasAdd:
-      return reinterpret_cast<OpParameter *>(new ArithmeticParameter());
+      return reinterpret_cast<OpParameter *>(PopulateArithmetic(opDef));
     default:
       break;
   }
