@@ -30,8 +30,14 @@ PrimitivePtr SetConv2DAttr(const OpDef *nodedef) {
   MS_LOG(ERROR) << "get into conv2d";
   MS_EXCEPTION_IF_NULL(nodedef);
   auto attrs = nodedef->attr_as_Conv2D();
-  auto prim = std::make_shared<Primitive>("Conv2D");
-  prim->set_instance_name("Conv2D");
+  PrimitivePtr prim;
+  if (attrs->group() > 1) {
+    prim = std::make_shared<Primitive>("DepthwiseConv2D");
+    prim->set_instance_name("DepthwiseConv2D");
+  } else {
+    prim = std::make_shared<Primitive>("Conv2D");
+    prim->set_instance_name("Conv2D");
+  }
   if (attrs->format() == 0) {
     prim->AddAttr("format", MakeValue<std::string>("NCHW"));
   } else if (attrs->format() == 1) {
@@ -103,10 +109,51 @@ PrimitivePtr SetMatmulAttr(const OpDef *nodedef) {
   return prim;
 }
 
+PrimitivePtr SetMulAttr(const OpDef *nodedef) {
+  MS_EXCEPTION_IF_NULL(nodedef);
+  auto attrs = nodedef->attr_as_Mul();
+  auto prim = std::make_shared<Primitive>("Mul");
+  prim->set_instance_name("Mul");
+  return prim;
+}
+
+PrimitivePtr SetSigmoidAttr(const OpDef *nodedef) {
+  MS_EXCEPTION_IF_NULL(nodedef);
+  auto prim = std::make_shared<Primitive>("Sigmoid");
+  prim->set_instance_name("Sigmoid");
+  return prim;
+}
+
+PrimitivePtr SetReduceAttr(const OpDef *nodedef) {
+  MS_EXCEPTION_IF_NULL(nodedef);
+  PrimitivePtr prim;
+  auto attrs = nodedef->attr_as_Reduce();
+
+    prim->set_instance_name("ReduceMean");
+  } 
+  return prim;
+}
+
+PrimitivePtr SetBatchNormAttr(const OpDef *nodedef) {
+  MS_EXCEPTION_IF_NULL(nodedef);
+  auto attrs = nodedef->attr_as_BatchNorm();
+  auto prim = std::make_shared<Primitive>("BatchNorm");
+  prim->AddAttr("is_training", MakeValue<bool>(attrs->is_training()));
+  prim->set_instance_name("BatchNorm");
+  return prim;
+}
+
 PrimitivePtr SetBiasAddAttr(const OpDef *nodedef) {
   MS_EXCEPTION_IF_NULL(nodedef);
   auto prim = std::make_shared<Primitive>("BiasAdd");
   prim->set_instance_name("BiasAdd");
+  return prim;
+}
+
+PrimitivePtr SetAddAttr(const OpDef *nodedef) {
+  MS_EXCEPTION_IF_NULL(nodedef);
+  auto prim = std::make_shared<Primitive>("Add");
+  prim->set_instance_name("Add");
   return prim;
 }
 

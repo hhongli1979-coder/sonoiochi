@@ -17,10 +17,10 @@
 #define MINDSPORE_ANF_ACTIVATION_PARSER_H
 #include "anf_node_parser.h"
 namespace mindspore::lite {
-class AnfActivitionParser : public AnfNodeParser{
+class AnfActivationParser : public AnfNodeParser{
  public:
-  AnfActivitionParser() = default;
-  ~AnfActivitionParser() override = default;
+  AnfActivationParser() = default;
+  ~AnfActivationParser() override = default;
   int Parse(CNodePtr cnodePtr, OpDefT *node, std::vector<TensorDefT *> *outputs) override;
 };
 }

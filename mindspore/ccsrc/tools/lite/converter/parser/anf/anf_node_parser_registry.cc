@@ -29,7 +29,7 @@ AnfNodeParserRegistry *AnfNodeParserRegistry::GetInstance() {
   instance.SetNodeParser("Conv2D", new AnfConvParser());
   instance.SetNodeParser("MatMul", new AnfMatmulParser());
   instance.SetNodeParser("MaxPool", new AnfPoolParser());
-  instance.SetNodeParser("ReLU", new AnfActivitionParser());
+  instance.SetNodeParser("ReLU", new AnfActivationParser());
   instance.SetNodeParser("Flatten", new AnfFlattenParser());
   return &instance;
 }
