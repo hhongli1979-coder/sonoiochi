@@ -19,8 +19,8 @@
 #include "src/op_registry.h"
 #include "src/backend/arm/base/convolution_common.h"
 
-using mindspore::lite::OpRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
+using mindspore::lite::OpRegistrar;
 // using mindspore::lite::REG_OP;
 using mindspore::lite::OpT_Conv2D;
 
@@ -89,6 +89,7 @@ int ConvolutionCPUKernel::Run() {
   auto output_addr = reinterpret_cast<float *>(outputs_.at(0)->Data());
 
   Conv(input_addr, packed_weight_, bias_addr, output_addr, ((ConvParameter *)opParameter));
+  std::cout << "run succ" << std::endl;
   return 0;
 }
 

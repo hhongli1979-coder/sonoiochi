@@ -45,12 +45,17 @@ class LiteInferenceSession : public Session {
     // reset refcount
     ExecuteKernels(kernels, context_->allocator.get());
     // TODO: copy output
+    std::vector<mindspore::inference::MSTensor *> out;
+    for (auto t : outTensors) {
+      auto outTensor = mindspore::lite::MSTensor::CreateTensor(t->data_type(), t->shape());
+      memcpy(outTensor->MutableData(), t->data(), t->size());
+      out.push_back(outTensor);
+    }
+    // std::vector<tensor::Tensor *> outputTensor = outTensors;
 
-    std::vector<tensor::Tensor *> outputTensor = outTensors;
+    // Tensor(std::shared_ptr<tensor::Tensor> tensor_ptr);
 
-     // Tensor(std::shared_ptr<tensor::Tensor> tensor_ptr);
-
-    return {};
+    return out;
   }
 
  protected:
