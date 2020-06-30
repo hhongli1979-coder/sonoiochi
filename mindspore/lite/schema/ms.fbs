@@ -162,7 +162,8 @@ union OpT {
     MulFold,
     AddFold,
     SquaredDifference,
-    Flatten
+    Flatten,
+    TupleGetItem
 }
 
 enum QuantType: int {
