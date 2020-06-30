@@ -235,7 +235,7 @@ TEST_F(TestGraph, LoadGraph) {
   mindspore::lite::Context context;
   context.allocator = nullptr;
   context.deviceCtx.type = mindspore::lite::DeviceType::DT_CPU;
-  auto graph = mindspore::lite::inference::LoadModel(content, model_size);
+  auto graph = mindspore::lite::inference::LoadModel(content, size);
   session->CompileGraph(graph);
   auto session = mindspore::lite::inference::Session::CreateSession(&context);
   session->CompileGraph(graph);

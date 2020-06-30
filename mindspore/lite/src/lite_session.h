@@ -48,7 +48,7 @@ class LiteInferenceSession : public Session {
     std::vector<mindspore::inference::MSTensor *> out;
     for (auto t : outTensors) {
       auto outTensor = mindspore::inference::MSTensor::CreateTensor(t->data_type(), t->shape());
-      memcpy(outTensor->MutableData(), t->data(), t->size());
+      memcpy(outTensor->MutableData(), t->MutableData(), t->size());
       out.push_back(outTensor);
     }
     // std::vector<tensor::Tensor *> outputTensor = outTensors;
