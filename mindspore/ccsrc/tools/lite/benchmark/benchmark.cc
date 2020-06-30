@@ -23,8 +23,8 @@
 #include "include/inference.h"
 #include "include/ms_tensor.h"
 #include "utils/log_adapter.h"
-#include "device/cpu/arm/graph.h"
-#include "device/cpu/arm/context.h"
+#include "mindspore/lite/src/graph.h"
+#include "mindspore/lite/src/context.h"
 
 namespace mindspore {
 namespace lite {

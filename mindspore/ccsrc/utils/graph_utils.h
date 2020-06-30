@@ -33,7 +33,7 @@
 #ifndef BUILD_DEVICE
 #include "ir/tensor.h"
 #else
-#include "ir/lite/tensor.h"
+#include "mindspore/lite/src/ir/tensor.h"
 #endif
 #include "debug/label.h"
 

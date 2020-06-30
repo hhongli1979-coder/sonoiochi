@@ -18,8 +18,8 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "kernel/cpu/arm/uint8/concat_uint8.h"
-#include "kernel/cpu/arm/opclib/opclib.h"
+#include "mindspore/lite/src/backend/arm/uint8/concat_uint8.h"
+#include "mindspore/lite/src/backend/arm/opclib/opclib.h"
 
 namespace mindspore {
 class TestConcatUint8 : public UT::Common {

@@ -22,7 +22,7 @@
 #include "ir/func_graph.h"
 #include "ir/anf.h"
 #include "ir/base.h"
-#include "tools/lite/schema/inner/ms_generated.h"
+#include "mindspore/lite/schema/inner/ms_generated.h"
 
 namespace mindspore::lite {
 

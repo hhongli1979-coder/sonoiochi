@@ -21,7 +21,7 @@
 #include <iostream>
 
 #include "mindspore/ccsrc/pre_activate/ascend/ir_fusion/matmul_biasadd_fusion.h"
-#include "mindspore/ccsrc/pre_activate/ascend/lite/conv_bn_relu_fusion.h"
+#include "mindspore/lite/src/pass/conv_bn_relu_fusion.h"
 
 #include "converter.h"
 

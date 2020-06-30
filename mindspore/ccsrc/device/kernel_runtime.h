@@ -25,7 +25,7 @@
 #ifndef BUILD_DEVICE
 #include "ir/tensor.h"
 #else
-#include "ir/lite/tensor.h"
+#include "mindspore/lite/src/ir/tensor.h"
 #endif
 #include "predict/generator/utils/ir_model_util.h"
 #ifdef ENABLE_DUMP_E2E

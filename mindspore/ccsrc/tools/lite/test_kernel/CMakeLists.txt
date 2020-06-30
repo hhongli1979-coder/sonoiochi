@@ -1,7 +1,7 @@
 include_directories(${PYTHON_INCLUDE_DIRS})
-include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../../../kernel/cpu/arm/common/)
-include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../../../kernel/cpu/arm/fp32/)
-include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../../../kernel/cpu/arm/opclib/)
+include_directories(../../../../lite/src/backend/arm/common/)
+include_directories(../../../../lite/src/backend/arm/fp32/)
+include_directories(../../../../lite/src/backend/arm/opclib/)
 
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wl,-rpath,$ORIGIN:$ORIGIN/lib")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-format")

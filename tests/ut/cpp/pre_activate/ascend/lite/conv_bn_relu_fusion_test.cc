@@ -15,8 +15,7 @@
  */
 #include "common/backend_common_test.h"
 #include "common/py_func_graph_fetcher.h"
-#include "pre_activate/ascend/lite/conv_bn_relu_fusion.h"
-
+#include "mindspore/lite/src/pass/conv_bn_relu_fusion.h"
 
 namespace mindspore {
 namespace opt {

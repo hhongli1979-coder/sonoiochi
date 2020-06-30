@@ -18,9 +18,9 @@
 #include <memory>
 #include "common/common_test.h"
 #include "utils/log_adapter.h"
-#include "device/cpu/arm/graph.h"
-#include "device/cpu/arm/executor.h"
-#include "tools/lite/schema/inner/ms_generated.h"
+#include "mindspore/lite/src/graph.h"
+#include "mindspore/lite/src/executor.h"
+#include "mindspore/lite/schema/inner/ms_generated.h"
 
 namespace mindspore {
 class TestGraph : public UT::Common {

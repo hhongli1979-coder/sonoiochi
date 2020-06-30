@@ -17,7 +17,7 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "kernel/cpu/arm/fp32/activation.h"
+#include "mindspore/lite/src/backend/arm/fp32/activation.h"
 
 namespace mindspore {
 class TestActivationFp32 : public UT::Common {
