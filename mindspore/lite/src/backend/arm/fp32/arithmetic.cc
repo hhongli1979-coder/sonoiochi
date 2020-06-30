@@ -25,8 +25,7 @@ using mindspore::kernel::OP_ARCH::kCPU;
 
 #define kArithOpInputNum 2
 namespace mindspore::kernel {
-int ArithmeticCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs,
-                              const std::vector<tensor::Tensor *> &outputs) {
+int ArithmeticCPUKernel::Init() {
   InferShape();
   return 0;
 }
@@ -138,7 +137,7 @@ kernel::LiteKernelMod *CpuArithmeticFp32KernelCreator(const std::vector<const te
   // parameter->op_parameter.name = opDef.name()->str().data();
   parameter->op_parameter.type = lite::EnumNameOpT(opDef.attr_type();
   auto *kernel = new ArithmeticCPUKernel(opDef, parameter);
-  auto ret = kernel->Init(inputs, outputs);
+  auto ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
                   << ", type: " << lite::EnumNameOpT(opDef.attr_type());

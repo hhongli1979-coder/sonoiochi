@@ -24,9 +24,7 @@ using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::OpT_SoftMax;
 
 namespace mindspore::kernel {
-int SoftmaxCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) {
-  return 0;
-}
+int SoftmaxCPUKernel::Init() { return 0; }
 
 int SoftmaxCPUKernel::InferShape() {
   auto input_tensor = inputs_.front();
@@ -62,14 +60,14 @@ kernel::LiteKernelMod *CpuSoftmaxFp32KernelCreator(const std::vector<tensor::Ten
   MS_ASSERT(desc.type == lite::OpT_SoftMax);
   //  parameter->name = opDef.name()->str().data();
   //  parameter->type = opDef.attr_type();
-  auto *kernel = new SoftmaxCPUKernel((OpParameter *)opParameter);
+  auto *kernel = new SoftmaxCPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
   }
 
-  ret = kernel->Init(inputs, outputs);
+  ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));

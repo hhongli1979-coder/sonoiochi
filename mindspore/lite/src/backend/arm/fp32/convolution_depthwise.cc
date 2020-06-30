@@ -29,14 +29,13 @@ void ConvolutionDepthwiseCPUKernel::InitKernel(const CNodePtr &kernel_node, MsCo
   InitConvParam(kernel_node, conv_param_);
 }
 
-int ConvolutionDepthwiseCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs,
-                                        const std::vector<tensor::Tensor *> &outputs) {
-  auto in_tensor = inputs[0];
+int ConvolutionDepthwiseCPUKernel::Init() {
+  auto in_tensor = inputs_[0];
   conv_param_->input_batch_ = in_tensor->shape()[0];
   conv_param_->input_h_ = in_tensor->shape()[1];
   conv_param_->input_w_ = in_tensor->shape()[2];
   conv_param_->input_channel_ = in_tensor->shape()[3];
-  auto out_tensor = outputs[0];
+  auto out_tensor = outputs_[0];
   conv_param_->output_batch_ = out_tensor->shape()[0];
   conv_param_->output_h_ = out_tensor->shape()[1];
   conv_param_->output_w_ = out_tensor->shape()[2];
@@ -57,7 +56,7 @@ int ConvolutionDepthwiseCPUKernel::InferShape() {
   int output_w = 0, output_h = 0;
   ConvInferShape(conv_param_, input_h, input_w, &output_h, &output_w);
 
-  std::vector<int> out_shape {input_tensor->shape()};
+  std::vector<int> out_shape{input_tensor->shape()};
   out_shape.at(1) = output_h;
   out_shape.at(2) = output_w;
   out_shape.at(3) = bias_tensor->ElementsNum();
@@ -102,14 +101,14 @@ kernel::LiteKernelMod *CpuConvDwFp32KernelCreator(const std::vector<tensor::Tens
   MS_ASSERT(desc.type == lite::OpT_Conv2D);
   //  parameter->name = opDef.name()->str().data();
   //  parameter->type = opDef.attr_type();
-  auto *kernel = new ConvolutionDepthwiseCPUKernel((OpParameter *)opParameter);
+  auto *kernel = new ConvolutionDepthwiseCPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
   }
 
-  ret = kernel->Init(inputs, outputs);
+  ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));

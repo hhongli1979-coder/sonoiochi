@@ -49,9 +49,7 @@ void ConcatCPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx) {
   }
 }
 
-int ConcatCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) {
-  return 0;
-}
+int ConcatCPUKernel::Init() { return 0; }
 
 int ConcatCPUKernel::InferShape() { return 0; }
 
@@ -80,14 +78,14 @@ kernel::LiteKernelMod *CpuConcatFp32KernelCreator(const std::vector<tensor::Tens
   MS_ASSERT(desc.type == lite::OpT_Concat);
   //  parameter->name = opDef.name()->str().data();
   //  parameter->type = opDef.attr_type();
-  auto *kernel = new ConcatCPUKernel((OpParameter *)opParameter);
+  auto *kernel = new ConcatCPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
   }
 
-  ret = kernel->Init(inputs, outputs);
+  ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));

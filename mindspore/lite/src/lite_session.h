@@ -45,7 +45,11 @@ class LiteInferenceSession : public Session {
     // reset refcount
     ExecuteKernels(kernels, context_->allocator.get());
     // TODO: copy output
+
     std::vector<tensor::Tensor *> outputTensor = outTensors;
+
+     // Tensor(std::shared_ptr<tensor::Tensor> tensor_ptr);
+
     return {};
   }
 

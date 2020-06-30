@@ -31,10 +31,9 @@ void ConvolutionCPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx
   PackWeight(weight_data, (ConvParameter *)opParameter, packed_weight_);
 }
 
-int ConvolutionCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs,
-                               const std::vector<tensor::Tensor *> &outputs) {
+int ConvolutionCPUKernel::Init() {
   InitConvParam((ConvParameter *)opParameter);
-  auto origin_weight = reinterpret_cast<float *>(inputs.at(1)->Data());
+  auto origin_weight = reinterpret_cast<float *>(inputs_.at(1)->Data());
   packed_weight_ = new Packed;
   PackWeight(origin_weight, (ConvParameter *)opParameter, packed_weight_);
   return 0;
@@ -101,14 +100,14 @@ kernel::LiteKernelMod *CpuConvFp32KernelCreator(const std::vector<tensor::Tensor
   MS_ASSERT(desc.type == lite::OpT_Conv2D);
   //  parameter->name = opDef.name()->str().data();
   //  parameter->type = opDef.attr_type();
-  auto *kernel = new ConvolutionCPUKernel((OpParameter *)opParameter);
+  auto *kernel = new ConvolutionCPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
   }
 
-  ret = kernel->Init(inputs, outputs);
+  ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));

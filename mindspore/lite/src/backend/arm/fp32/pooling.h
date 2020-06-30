@@ -31,14 +31,16 @@ using mindspore::lite::RoundMode;
 
 class PoolingCPUKernel : public LiteKernelMod {
  public:
-  explicit PoolingCPUKernel(OpParameter *parameter) : LiteKernelMod(parameter){};
+  explicit PoolingCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+                            const std::vector<tensor::Tensor *> &outputs)
+      : LiteKernelMod(parameter, inputs, outputs){};
   ~PoolingCPUKernel() override = default;
 
   int TfPadding(int input_w, int input_h, int &output_w, int &output_h);
   int CaffePadding(int input_w, int input_h, int &output_w, int &output_h);
   int OnnxPadding(int input_w, int input_h, int &output_w, int &output_h);
 
-  int Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) override;
+  int Init() override;
   int InferShape() override;
   int ReSize() override;
   int Run() override;

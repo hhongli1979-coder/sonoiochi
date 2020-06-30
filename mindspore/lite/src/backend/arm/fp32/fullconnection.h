@@ -25,10 +25,12 @@
 namespace mindspore::kernel {
 class FullconnectionCPUKernel : public LiteKernelMod {
  public:
-  explicit FullconnectionCPUKernel(OpParameter *parameter) : LiteKernelMod(parameter){};
+  explicit FullconnectionCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+                                   const std::vector<tensor::Tensor *> &outputs)
+      : LiteKernelMod(parameter, inputs, outputs){};
   ~FullconnectionCPUKernel() override = default;
 
-  int Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) override;
+  int Init() override;
   int InferShape() override;
   int ReSize() override;
   int Run() override;

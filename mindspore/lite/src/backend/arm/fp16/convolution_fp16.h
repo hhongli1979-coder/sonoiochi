@@ -24,14 +24,16 @@
 namespace mindspore::kernel {
 class ConvolutionFP16CPUKernel : public LiteKernelMod {
  public:
-  explicit ConvolutionFP16CPUKernel(OpParameter *parameter) : LiteKernelMod(parameter){};
+  explicit ConvolutionFP16CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+                                    const std::vector<tensor::Tensor *> &outputs)
+      : LiteKernelMod(parameter, inputs, outputs){};
   ~ConvolutionFP16CPUKernel() override {
     delete conv_param_;
     delete packed_weight_;
   };
   void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
 
-  int Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) override;
+  int Init() override;
   int InferShape() override;
   int ReSize() override;
   int Run() override;

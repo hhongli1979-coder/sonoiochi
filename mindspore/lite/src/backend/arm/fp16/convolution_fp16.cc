@@ -31,10 +31,7 @@ void ConvolutionFP16CPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext
   PackWeight(weight_data, conv_param_, packed_weight_);
 }
 
-int ConvolutionFP16CPUKernel::Init(const std::vector<tensor::Tensor *> &inputs,
-                                   const std::vector<tensor::Tensor *> &outputs) {
-  return 0;
-}
+int ConvolutionFP16CPUKernel::Init() { return 0; }
 
 int ConvolutionFP16CPUKernel::InferShape() { return 0; }
 
@@ -68,14 +65,14 @@ kernel::LiteKernelMod *CpuConvFp16KernelCreator(const std::vector<const tensor::
   auto *parameter = new ConvParameter;
   parameter->name = opDef.name()->str().data();
   parameter->type = opDef.attr_type();
-  auto *kernel = new ConvolutionFP16CPUKernel(parameter);
+  auto *kernel = new ConvolutionFP16CPUKernel(parameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opDef.name()->str()
                   << ", type: " << lite::EnumNameOpT(opDef.attr_type());
   }
 
-  ret = kernel->Init(inputs, outputs);
+  ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
                   << ", type: " << lite::EnumNameOpT(opDef.attr_type());

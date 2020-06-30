@@ -43,7 +43,13 @@ struct KernelDesc {
 
 class LiteKernelMod : public KernelMod {
  public:
-  explicit LiteKernelMod(OpParameter *opParameter) : opParameter(opParameter){};
+  explicit LiteKernelMod(OpParameter *opParameter, const std::vector<tensor::Tensor *> &inputs,
+                         const std::vector<tensor::Tensor *> &outputs)
+      : opParameter(opParameter) {
+    SetInputs(inputs);
+    SetOutputs(outputs);
+  };
+
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
     return false;
@@ -55,7 +61,7 @@ class LiteKernelMod : public KernelMod {
 
   const std::vector<size_t> &GetWorkspaceSizeList() const override { return {}; }
 
-  virtual int Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) = 0;
+  virtual int Init() = 0;
   virtual int InferShape() { return -1; }
   virtual int ReSize() { return -1; }
   virtual int Run() { return -1; }
@@ -65,6 +71,10 @@ class LiteKernelMod : public KernelMod {
   lite::OpT type() { return (lite::OpT)this->opParameter->type; }
 
   std::string type_str() { return lite::EnumNameOpT((lite::OpT)this->opParameter->type); }
+
+  void SetInputs(const std::vector<tensor::Tensor *> inputs) { this->inputs_ = inputs; }
+
+  void SetOutputs(const std::vector<tensor::Tensor *> outputs) { this->outputs_ = outputs; }
 
   std::vector<tensor::Tensor *> &GetInputs() { return this->inputs_; }
 

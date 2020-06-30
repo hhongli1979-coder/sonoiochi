@@ -22,13 +22,15 @@
 #include "session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/opclib.h"
 
-namespace mindspore::kernel{
+namespace mindspore::kernel {
 class SoftmaxCPUKernel : public LiteKernelMod {
  public:
-  explicit SoftmaxCPUKernel(OpParameter *parameter) : LiteKernelMod(parameter){};
+  explicit SoftmaxCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+                            const std::vector<tensor::Tensor *> &outputs)
+      : LiteKernelMod(parameter, inputs, outputs){};
   ~SoftmaxCPUKernel() override = default;
 
-  int Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) override;
+  int Init() override;
   int InferShape() override;
   int ReSize() override;
   int Run() override;
@@ -36,6 +38,6 @@ class SoftmaxCPUKernel : public LiteKernelMod {
  private:
   uint8_t data_shape_{0};
 };
-}
+}  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SOFTMAX_H

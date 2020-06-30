@@ -24,12 +24,14 @@
 namespace mindspore::kernel {
 class FusedBatchnormCPUKernel : public LiteKernelMod {
  public:
-  explicit FusedBatchnormCPUKernel(OpParameter *parameter) : LiteKernelMod(parameter) {
+  explicit FusedBatchnormCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+                                   const std::vector<tensor::Tensor *> &outputs)
+      : LiteKernelMod(parameter, inputs, outputs) {
     fused_batchnorm_param_ = (FusedBatchNormParameter *)parameter;
   };
   ~FusedBatchnormCPUKernel() override { delete fused_batchnorm_param_; };
   void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
-  int Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) override;
+  int Init() override;
   int InferShape() override;
   int ReSize() override;
   int Run() override;

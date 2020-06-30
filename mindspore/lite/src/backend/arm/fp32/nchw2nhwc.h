@@ -26,10 +26,12 @@
 namespace mindspore::kernel {
 class Nchw2NhwcCPUKernel : public LiteKernelMod {
  public:
-  explicit Nchw2NhwcCPUKernel(OpParameter *parameter) : LiteKernelMod(parameter){};
+  explicit Nchw2NhwcCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+                              const std::vector<tensor::Tensor *> &outputs)
+      : LiteKernelMod(parameter, inputs, outputs){};
   ~Nchw2NhwcCPUKernel() override = default;
 
-  int Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) override;
+  int Init() override;
   int InferShape() override;
   int ReSize() override;
   int Run() override;

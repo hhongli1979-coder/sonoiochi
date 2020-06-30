@@ -26,12 +26,13 @@
 namespace mindspore::kernel {
 class ActivationCPUKernel : public LiteKernelMod {
  public:
-  explicit ActivationCPUKernel(ActivationParameter *param)
-      : LiteKernelMod((OpParameter *)param), type_(param->type_), alpha_(param->alpha_){};
+  explicit ActivationCPUKernel(ActivationParameter *param, const std::vector<tensor::Tensor *> &inputs,
+                               const std::vector<tensor::Tensor *> &outputs)
+      : LiteKernelMod((OpParameter *)param, inputs, outputs), type_(param->type_), alpha_(param->alpha_){};
   ~ActivationCPUKernel() override{};
   void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
 
-  int Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) override;
+  int Init() override;
   int InferShape() override;
   int ReSize() override;
   int Run() override;

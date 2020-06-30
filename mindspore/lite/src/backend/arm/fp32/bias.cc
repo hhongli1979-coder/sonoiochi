@@ -42,7 +42,7 @@ int BiasCPUKernel::InferShape() {
     MS_LOG(ERROR) << "Input tensors of add should have same dataType";
     return -1;
   }
-  if ((in0->shape())[3] = in1->shape()[0]) {
+  if ((in0->shape())[3] == in1->shape()[0]) {
     MS_LOG(ERROR) << "input1 should have channel size of input0";
     return -1;
   }
@@ -64,7 +64,7 @@ int BiasCPUKernel::Run() {
   return 0;
 }
 
-int BiasCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) {
+int BiasCPUKernel::Init() {
   auto dims = inputs_[0]->shape();
   bias_param->ndim_ = 4;
   for (int i = 0; i < 4; i++) {
@@ -84,14 +84,14 @@ kernel::LiteKernelMod *CpuBiasFp32KernelCreator(const std::vector<tensor::Tensor
   MS_ASSERT(desc.type == lite::OpT_BiasAdd);
   //  parameter->name = opDef.name()->str().data();
   //  parameter->type = opDef.attr_type();
-  auto *kernel = new BiasCPUKernel((OpParameter *)opParameter);
+  auto *kernel = new BiasCPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
   }
 
-  ret = kernel->Init(inputs, outputs);
+  ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));

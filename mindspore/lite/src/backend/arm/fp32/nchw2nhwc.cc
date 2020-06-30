@@ -23,8 +23,7 @@ using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::OpT_Nchw2Nhwc;
 
 namespace mindspore::kernel {
-int Nchw2NhwcCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs,
-                             const std::vector<tensor::Tensor *> &outputs) {
+int Nchw2NhwcCPUKernel::Init() {
   return 0;
 }
 
@@ -58,14 +57,14 @@ kernel::LiteKernelMod *CpuNchw2NhwcFp32KernelCreator(const std::vector<tensor::T
                                                       const kernel::KernelDesc &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == lite::OpT_Nchw2Nhwc);
-  auto *kernel = new Nchw2NhwcCPUKernel((OpParameter *)opParameter);
+  auto *kernel = new Nchw2NhwcCPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
   }
 
-  ret = kernel->Init(inputs, outputs);
+  ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));

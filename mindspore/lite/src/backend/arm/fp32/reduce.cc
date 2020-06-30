@@ -51,9 +51,7 @@ void ReduceCPUKernel::ReduceMean() {
 
 void ReduceCPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx) { MS_EXCEPTION_IF_NULL(kernel_node); }
 
-int ReduceCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) {
-  return 0;
-}
+int ReduceCPUKernel::Init() { return 0; }
 
 int ReduceCPUKernel::InferShape() {
   MS_ASSERT(inputs_.size() == KReduceInputNum);
@@ -103,14 +101,14 @@ kernel::LiteKernelMod *CpuReduceFp32KernelCreator(const std::vector<tensor::Tens
                                                   const kernel::KernelDesc &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == lite::OpT_Reduce);
-  auto *kernel = new ReduceCPUKernel((ReduceParameter *)opParameter);
+  auto *kernel = new ReduceCPUKernel((ReduceParameter *)opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
   }
 
-  ret = kernel->Init(inputs, outputs);
+  ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));

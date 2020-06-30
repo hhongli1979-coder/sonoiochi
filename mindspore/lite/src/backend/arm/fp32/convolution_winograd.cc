@@ -33,10 +33,7 @@ void ConvolutionWinogradCPUKernel::InitKernel(const CNodePtr &kernel_node, MsCon
   SelectOutputUnit(conv_param_);
 }
 
-int ConvolutionWinogradCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs,
-                                       const std::vector<tensor::Tensor *> &outputs) {
-  return 0;
-}
+int ConvolutionWinogradCPUKernel::Init() { return 0; }
 
 int ConvolutionWinogradCPUKernel::InferShape() { return 0; }
 
@@ -71,14 +68,14 @@ kernel::LiteKernelMod *CpuConvWinogradFp32KernelCreator(const std::vector<tensor
   MS_ASSERT(desc.type == lite::OpT_Conv2D);
   //  parameter->name = opDef.name()->str().data();
   //  parameter->type = opDef.attr_type();
-  auto *kernel = new ConvolutionWinogradCPUKernel((OpParameter *)opParameter);
+  auto *kernel = new ConvolutionWinogradCPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
   }
 
-  ret = kernel->Init(inputs, outputs);
+  ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));

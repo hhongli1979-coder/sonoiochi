@@ -30,10 +30,7 @@ using mindspore::lite::OpT;
 namespace mindspore::kernel {
 void ActivationCPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx) { MS_EXCEPTION_IF_NULL(kernel_node); }
 
-int ActivationCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs,
-                              const std::vector<tensor::Tensor *> &outputs) {
-  return 0;
-}
+int ActivationCPUKernel::Init() { return 0; }
 
 int ActivationCPUKernel::InferShape() { return 0; }
 
@@ -65,14 +62,14 @@ kernel::LiteKernelMod *CpuActivationFp32KernelCreator(const std::vector<tensor::
                                                       const kernel::KernelDesc &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == lite::OpT_Activation);
-  auto *kernel = new ActivationCPUKernel((ActivationParameter *)opParameter);
+  auto *kernel = new ActivationCPUKernel((ActivationParameter *)opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
   }
 
-  ret = kernel->Init(inputs, outputs);
+  ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));

@@ -36,10 +36,9 @@ void FusedBatchnormCPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext 
   }
 }
 
-int FusedBatchnormCPUKernel::Init(const std::vector<tensor::Tensor *> &inputs,
-                                  const std::vector<tensor::Tensor *> &outputs) {
-  input_shape_ = (int *)malloc(sizeof(int) * inputs[0]->shape().size());
-  memcpy(input_shape_, inputs[0]->shape().data(), inputs[0]->shape().size() * sizeof(int));
+int FusedBatchnormCPUKernel::Init() {
+  input_shape_ = (int *)malloc(sizeof(int) * inputs_[0]->shape().size());
+  memcpy(input_shape_, inputs_[0]->shape().data(), inputs_[0]->shape().size() * sizeof(int));
   return 0;
 }
 
@@ -76,14 +75,14 @@ kernel::LiteKernelMod *CpuFusedBatchnormKernelCreator(const std::vector<tensor::
   MS_ASSERT(desc.type == lite::OpT_FusedBatchNorm);
   //  parameter->name = opDef.name()->str().data();
   //  parameter->type = opDef.attr_type();
-  auto *kernel = new FusedBatchnormCPUKernel((OpParameter *)opParameter);
+  auto *kernel = new FusedBatchnormCPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
   }
 
-  ret = kernel->Init(inputs, outputs);
+  ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
