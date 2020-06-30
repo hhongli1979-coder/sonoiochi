@@ -22,7 +22,7 @@
 #include "mindspore/lite/schema/inner/ms_generated.h"
 #include "ir/dtype.h"
 #include "ir/primitive_base.h"
-#include "ir/lite/param_value_lite.h"
+#include "mindspore/lite/src/param_value_lite.h"
 
 namespace mindspore {
 namespace lite {
