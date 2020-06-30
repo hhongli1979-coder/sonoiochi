@@ -194,7 +194,7 @@ TEST_F(TestLiteInference, Conv) {
 
   msSubgraph->inputIndex = {0};
   msSubgraph->outputIndex = {2};
-  //MS_LOG(ERROR) << "OutData";
+  // MS_LOG(ERROR) << "OutData";
 
   auto input0 = std::make_unique<lite::TensorDefT>();
   input0->refCount = lite::MSCONST_WEIGHT_REFCOUNT;
@@ -234,7 +234,7 @@ TEST_F(TestLiteInference, Conv) {
   mindspore::lite::Context context;
   context.allocator = nullptr;
   context.deviceCtx.type = mindspore::lite::DeviceType::DT_CPU;
-  auto graph = mindspore::lite::inference::LoadModel((char*)content, size);
+  auto graph = mindspore::lite::inference::LoadModel((char *)content, size);
   auto session = mindspore::lite::inference::Session::CreateSession(&context);
   session->CompileGraph(graph);
   std::vector<inference::MSTensor *> inputs;
