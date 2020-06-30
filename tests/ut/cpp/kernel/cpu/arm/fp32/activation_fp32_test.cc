@@ -17,7 +17,7 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "mindspore/lite/src/backend/arm/fp32/activation.h"
+#include "mindspore/lite/src/backend/arm/opclib/activation.h"
 
 namespace mindspore {
 class TestActivationFp32 : public UT::Common {
@@ -28,7 +28,7 @@ class TestActivationFp32 : public UT::Common {
 TEST_F(TestActivationFp32, ReluFp32) {
   float input[8] = {-3, -2, -1, 0, 1, 5, 6, 7};
   float output[8] = {0};
-  mindspore::kernel::Relu(input, 8, output);
+  Relu(input, 8, output);
   float expect[8] = {0, 0, 0, 0, 1, 5, 6, 7};
   for (int i = 0; i < 8; ++i) {
     ASSERT_EQ(output[i], expect[i]);
@@ -38,7 +38,7 @@ TEST_F(TestActivationFp32, ReluFp32) {
 TEST_F(TestActivationFp32, Relu6Fp32) {
   float input[8] = {-3, -2, -1, 0, 1, 5, 6, 7};
   float output[8] = {0};
-  mindspore::kernel::Relu6(input, 8, output);
+  Relu6(input, 8, output);
   float expect[8] = {0, 0, 0, 0, 1, 5, 6, 6};
   for (int i = 0; i < 8; ++i) {
     ASSERT_EQ(output[i], expect[i]);
@@ -49,7 +49,7 @@ TEST_F(TestActivationFp32, Relu6Fp32) {
 TEST_F(TestActivationFp32, LReluFp32) {
   float input[8] = {-3, -2, -1, 0, 1, 5, 6, 7};
   float output[8] = {0};
-  mindspore::kernel::LRelu(input, 8, output, 0.01);
+  LRelu(input, 8, output, 0.01);
   float expect[8] = {-0.03, -0.02, -0.01, 0, 1, 5, 6, 7};
   for (int i = 0; i < 8; ++i) {
     ASSERT_EQ(output[i], expect[i]);
@@ -60,7 +60,7 @@ TEST_F(TestActivationFp32, LReluFp32) {
 TEST_F(TestActivationFp32, SigmoidFp32) {
   float input[8] = {0, 1, 2, 3, 4, 5, 6, 7};
   float output[8] = {0};
-  mindspore::kernel::Sigmoid(input, 8, output);
+  Sigmoid(input, 8, output);
 
   // expect output {0.5, 0.731059, 0.880797, 0.952574, 0.982014, 0.993307, 0.997527, 0.999089};
   printf("==================output data=================\n");

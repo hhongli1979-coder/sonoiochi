@@ -25,6 +25,7 @@
 #include "backend/arm/opclib/reshape.h"
 #include "backend/arm/opclib/softmax.h"
 #include "backend/arm/opclib/reduce.h"
+#include "backend/arm/opclib/activation.h"
 #include "backend/arm/opclib/arithmetic_parameter.h"
 
 namespace mindspore::kernel {
@@ -390,13 +391,20 @@ ReduceParameter *PopulateReduceParameter(const lite::OpDef &opDef) {
   return parameter.release();
 }
 
+ActivationParameter *PopulateActivationParameter(const lite::OpDef &opDef) {
+  std::unique_ptr<ActivationParameter> parameter(new ActivationParameter);
+  auto activation = opDef.attr_as_Activation();
+  parameter->type_ = static_cast<int>(activation->type());
+  return parameter.release();
+}
+
 OpParameter *PopulateParameter(const lite::OpDef &opDef) {
   auto op_type = opDef.attr_type();
   switch (op_type) {
     case lite::OpT_SoftMax:
       return reinterpret_cast<OpParameter *>(PopulateSoftmaxParameter(opDef));
     case lite::OpT_Activation:
-      break;
+      return reinterpret_cast<OpParameter *>(PopulateActivationParameter(opDef));
     case lite::OpT_Conv2D:
       return reinterpret_cast<OpParameter *>(PopulateConvParameter(opDef));
     case lite::OpT_Reduce:

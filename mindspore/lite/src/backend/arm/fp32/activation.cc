@@ -25,6 +25,7 @@ using mindspore::lite::ActivationType_LEAKY_RELU;
 using mindspore::lite::ActivationType_RELU;
 using mindspore::lite::ActivationType_RELU6;
 using mindspore::lite::OpT_Activation;
+using mindspore::lite::OpT;
 
 namespace mindspore::kernel {
 void ActivationCPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx) { MS_EXCEPTION_IF_NULL(kernel_node); }
@@ -42,14 +43,15 @@ int ActivationCPUKernel::Run() {
   auto input_addr = reinterpret_cast<float *>(inputs_.at(0)->Data());
   auto output_addr = reinterpret_cast<float *>(outputs_.at(0)->Data());
   auto length = inputs_.at(0)->Size();
+  auto type = static_cast<OpT>(type_);
 
-  if (type_ == ActivationType_RELU) {
+  if (type == ActivationType_RELU) {
     Relu(input_addr, length, output_addr);
-  } else if (type_ == ActivationType_RELU6) {
+  } else if (type == ActivationType_RELU6) {
     Relu6(input_addr, length, output_addr);
-  } else if (type_ == ActivationType_LEAKY_RELU) {
+  } else if (type == ActivationType_LEAKY_RELU) {
     LRelu(input_addr, length, output_addr, alpha_);
-  } else if (type_ == lite::ActivationType_SIGMOID) {
+  } else if (type == lite::ActivationType_SIGMOID) {
     Sigmoid(input_addr, length, output_addr);
   } else {
     MS_LOG(ERROR) << "Activation type error";
@@ -63,8 +65,6 @@ kernel::LiteKernelMod *CpuActivationFp32KernelCreator(const std::vector<tensor::
                                                       const kernel::KernelDesc &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == lite::OpT_Activation);
-  //  parameter->name = opDef.name()->str().data();
-  //  parameter->type = opDef.attr_type();
   auto *kernel = new ActivationCPUKernel((ActivationParameter *)opParameter);
   auto ret = kernel->InferShape();
   if (0 != ret) {
