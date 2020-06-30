@@ -60,6 +60,7 @@ add_dependencies(kernels-data core)
 add_dependencies(kernels core)
 add_dependencies(engine-datasetops-source core)
 add_dependencies(engine-datasetops-source-sampler core)
+add_dependencies(engine-datasetops-source-plugin core)
 add_dependencies(engine-datasetops core)
 add_dependencies(engine-opt core)
 add_dependencies(engine-perf core)
@@ -81,6 +82,7 @@ set(submodules
     $<TARGET_OBJECTS:APItoPython>
     $<TARGET_OBJECTS:engine-datasetops-source>
     $<TARGET_OBJECTS:engine-datasetops-source-sampler>
+    $<TARGET_OBJECTS:engine-datasetops-source-plugin>
     $<TARGET_OBJECTS:engine-gnn>
     $<TARGET_OBJECTS:engine-perf>
     $<TARGET_OBJECTS:engine-datasetops>

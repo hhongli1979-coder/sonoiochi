@@ -353,7 +353,6 @@ def test_clue_to_device():
     data = data.to_device()
     data.send()
 
-
 if __name__ == "__main__":
     test_clue()
     test_clue_afqmc()

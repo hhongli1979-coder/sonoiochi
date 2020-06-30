@@ -163,7 +163,7 @@ class Iterator:
         elif isinstance(dataset, de.BuildVocabDataset):
             op_type = OpName.BUILDVOCAB
         elif isinstance(dataset, de.CLUEDataset):
-            op_type = OpName.CLUE
+            op_type = OpName.FACTORY
         else:
             raise ValueError("Unsupported DatasetOp")
 
