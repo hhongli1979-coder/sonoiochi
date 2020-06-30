@@ -27,10 +27,6 @@ if (ENABLE_CPU)
         list(REMOVE_ITEM CPU_SRC_LIST "cpu/reduce_scatter_cpu_kernel.cc")
         list(REMOVE_ITEM CPU_SRC_LIST "cpu/embedding_look_up_comm_grad_cpu_kernel.cc")
     endif ()
-	file(GLOB_RECURSE _KERNEL_LITE_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-			cpu/arm/*.cc
-			)
-	list(REMOVE_ITEM CPU_SRC_LIST ${_KERNEL_LITE_SRC_FILES})
 endif ()
 
 if (ENABLE_GPU)

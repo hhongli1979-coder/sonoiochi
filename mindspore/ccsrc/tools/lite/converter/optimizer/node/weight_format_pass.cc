@@ -44,7 +44,7 @@ int WeightFormatPass::Run(GraphNode *graphNode) {
   return 0;
 }
 
-void WeightFormatPass::SetQuantType(QuantType quantType) { this->quantType = quantType; }
+//void WeightFormatPass::SetQuantType(QuantType quantType) { this->quantType = quantType; }
 
 void WeightFormatPass::SetFmkType(FmkType fmkType) { this->fmkType = fmkType; }
 
@@ -83,6 +83,33 @@ int WeightFormatPass::ShapeFormatTrans(GraphNode *graphNode) {
           weightTensor->format = Format_KCHW;
         } else {
           weightTensor->format = Format_CKHW;
+        }
+      } break;
+      default: {
+        MS_LOG(ERROR) <<"Invalid opType: %d, node: " << opType, node->name.c_str();
+        return -1;
+      }
+    }
+    return 0;
+  } else if (fmkType == FmkType_MS) {
+    switch (node->quantType) {
+      case QuantType_AwareTrainning: {
+        if (opType == OpT_Conv2D || opType == OpT_DepthwiseConv2D) {
+          weightTensor->format = Format_HWCK;
+        } else {
+          weightTensor->format = Format_HWKC;
+        }
+      } break;
+      case QuantType_QUANT_NONE: {
+        // conv [filter_height, filter_width, in_channels, out_channels]
+        // depthwise [filter_height, filter_width, in_channels, channel_multiplier]
+        if (opType == OpT_Conv2D) {
+          weightTensor->format = Format_KCHW;
+        } else if (opType == OpT_DepthwiseConv2D) {
+          weightTensor->format = Format_CKHW;
+        } else {
+          MS_LOG(ERROR) << "Unsupported opType: " << EnumNameOpT(opType) << ", node: " << node->name;
+          return -1;
         }
       } break;
       default: {
@@ -307,30 +334,28 @@ int WeightFormatPass::NonQuantDataFormatTrans(GraphNode *graphNode) {
   auto weightIndex = node->inputIndex.at(1);
   MS_ASSERT(subGraph->allTensors.size() > weightIndex);
   auto &weightTensor = subGraph->allTensors[weightIndex];
-  MS_ASSERT(weightTensor->dataType == -22); //DataType_DT_FLOAT);
+  if (weightTensor->dataType != TypeId::kNumberTypeFloat) {
+    MS_LOG(ERROR) << "weight tensor data should be float";
+//    return -1;
+  }
   STATUS status;
   if (opType == OpT_Conv2D) {                   // weight should be KCHW
-    if (weightTensor->format == Format_KCHW) {  // from caffe or onnx
-      return 0;
-    } else if (weightTensor->format == Format_HWCK) {  // from tf
-      status = TransFilterFormat<float>(weightTensor.get(), kHWCK2KCHW);
+    if (weightTensor->format == Format_KCHW) {  // from caffe or onnx or ms
+      status = TransFilterFormat<float>(weightTensor.get(), kKCHW2KHWC);
     } else {
       MS_LOG(ERROR) <<"Unsupported weightTensor format: " << weightTensor->format;
       return -1;
     }
     if (status == 0) {
-      node->attr.AsConv2D()->format = Format_NCHW;
-      weightTensor->format = Format_KCHW;
+      node->attr.AsConv2D()->format = Format_NHWC;
+      weightTensor->format = Format_KHWC;
     } else {
-//      MS_LOG(WARNING) <<"TransFilter %sToKCHW failed, node : " << (weightTensor->format == Format_HWCK) ? "HWCK" : "NHWC",
-//              node->name.c_str();
+      MS_LOG(WARNING) <<"TransFilter " << ((weightTensor->format == Format_HWCK) ? "HWCK" : "NHWC") << "ToKCHW failed, node : " << node->name.c_str();
       // todo(00445839): consider varible weight condition
     }
   } else if (opType == OpT_DepthwiseConv2D) {   // weight should be CKHW
-    if (weightTensor->format == Format_CKHW) {  // from caffe or onnx
-      return 0;
-    } else if (weightTensor->format == Format_HWCK) {  // from tf
-      status = TransFilterFormat<float>(weightTensor.get(), kHWCK2CKHW);
+    if (weightTensor->format == Format_CKHW) {  // from caffe or onnx or ms
+      status = TransFilterFormat<float>(weightTensor.get(), kCKHW2KHWC);
     } else {
       MS_LOG(ERROR) <<"Unsupported weightTensor format: " << weightTensor->format;
       return -1;
@@ -342,7 +367,8 @@ int WeightFormatPass::NonQuantDataFormatTrans(GraphNode *graphNode) {
       MS_LOG(WARNING) <<"TransFilter HWCKToCKHW failed, node : " << node->name.c_str();
       // todo(00445839): consider varible weight condition
     }
-  } else if (opType == OpT_DeConv2D) {          // weight should be KCHW
+  }
+  else if (opType == OpT_DeConv2D) {          // weight should be KCHW
     if (weightTensor->format == Format_KCHW) {  // from caffe or onnx
       return 0;
     } else if (weightTensor->format == Format_HWKC) {  // from tf
@@ -358,7 +384,8 @@ int WeightFormatPass::NonQuantDataFormatTrans(GraphNode *graphNode) {
       MS_LOG(WARNING) <<"TransFilter HWKCToKCHW failed, node : " << node->name.c_str();
       // todo(00445839): consider varible weight condition
     }
-  } else if (opType == OpT_DeDepthwiseConv2D) {  // weight should be CKHW
+  }
+  else if (opType == OpT_DeDepthwiseConv2D) {  // weight should be CKHW
     if (weightTensor->format == Format_CKHW) {   // from caffe
       return 0;
     } else if (weightTensor->format == Format_HWKC) {  // from tf or onnx

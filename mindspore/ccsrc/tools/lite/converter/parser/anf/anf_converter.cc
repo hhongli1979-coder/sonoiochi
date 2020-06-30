@@ -20,7 +20,7 @@ namespace mindspore {
 namespace lite {
 AnfConverter::AnfConverter() {
   modelParser = new AnfModelParser();
-  //transform = new GraphDefTransform();
+  transform = new GraphDefTransform();
 }
 
 AnfConverter::~AnfConverter() {}

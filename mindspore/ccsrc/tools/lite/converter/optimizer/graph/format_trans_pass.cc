@@ -27,25 +27,25 @@ namespace lite {
 #define kOutputNum 1
 
 STATUS FormatTransPass::Run(GraphDefT *graph) {
-  if (fmkType == FmkType_MS) {
+  if (fmkType == FmkType_TF) {
     return RET_OK;
   }
   MS_ASSERT(graph != nullptr);
   auto status = DoModelInputFormatTrans(graph);
   if (status != RET_OK) {
-//    //MS_LOGE("DoModelInputFormatTrans failed : %d", status);
+    MS_LOG(ERROR) << "DoModelInputFormatTrans failed : " << status;
     return status;
   }
   status = DoNodeInoutFormatTrans(graph);
   if (status != RET_OK) {
-//    //MS_LOGE("DoNodeInoutFormatTrans failed : %d", status);
+    MS_LOG(ERROR) << "DoNodeInoutFormatTrans failed : " << status;
     return status;
   }
   return RET_OK;
 }
 
 STATUS FormatTransPass::DoModelInputFormatTrans(GraphDefT *graph) {
-  if (fmkType != FmkType_TF && fmkType != FmkType_TFLITE) {
+  if (fmkType == FmkType_TF || fmkType == FmkType_TFLITE) {
     return RET_OK;
   }
   MS_ASSERT(graph != nullptr);
@@ -69,7 +69,7 @@ STATUS FormatTransPass::DoModelInputFormatTrans(GraphDefT *graph) {
         for (size_t inputIndexIdx = 0; inputIndexIdx < node->inputIndex.size(); inputIndexIdx++) {
           if (node->inputIndex.at(inputIndexIdx) == inputIdx) {
             STATUS status = RET_OK;
-            iter = InsertFormatTransNode(subGraph, iter, kBefore, inputIndexIdx, kNCHW2NHWC, status);
+            iter = InsertFormatTransNode(subGraph, iter, kBefore, inputIndexIdx, kNHWC2NCHW, status);
             if (status != RET_OK) {
               //MS_LOGE("InsertNchw2NhwcNode before %s failed", (*iter)->name.c_str());
               return status;
@@ -80,7 +80,7 @@ STATUS FormatTransPass::DoModelInputFormatTrans(GraphDefT *graph) {
             MS_ASSERT(transNode->inputIndex.size() == 1);
             MS_ASSERT(subGraph->allTensors.size() > transNode->inputIndex.front());
             auto &graphInTensor = subGraph->allTensors.at(transNode->inputIndex.front());
-            graphInTensor->format = Format_NCHW;
+            graphInTensor->format = Format_NHWC;
             break;
           }
         }
@@ -106,11 +106,11 @@ STATUS FormatTransPass::DoNodeInoutFormatTrans(GraphDefT *graph) {
           if (IsContain(GetUint8NhwcOpList(), GetOpType(**iter))) {  // uint8NhwcOp only support nhwc
             continue;
           }
-          if (!IsContain(GetNchwOpList(), GetOpType(**iter))) {
+          if (!IsContain(GetNhwcOpList(), GetOpType(**iter))) {
             continue;
           }
         } else {
-          if (!IsContain(GetNchwOpList(), GetOpType(**iter))) {
+          if (!IsContain(GetNhwcOpList(), GetOpType(**iter))) {
             continue;
           }
         }
@@ -126,30 +126,36 @@ STATUS FormatTransPass::DoNodeInoutFormatTrans(GraphDefT *graph) {
         }
         beforeNodeType = kNCHW2NHWC;
         afterNodeType = kNHWC2NCHW;
+      } else if (fmkType == FmkType_MS) {
+        if (!IsContain(GetNhwcOpList(), GetOpType(**iter))) {
+          continue;
+        }
+        beforeNodeType = kNHWC2NCHW;
+        afterNodeType = kNCHW2NHWC;
       } else {
-        //MS_LOGE("Unsupported fmk: %d", fmkType);
+        MS_LOG(ERROR) << "Unsupported fmk: " << fmkType;
         return RET_ERROR;
       }
       auto &node = *iter;
       auto nodeName = node->name;
       if (node->inputIndex.size() < kMinInputNum) {
-        //MS_LOGE("Op should have %u input tensor at least", kMinInputNum);
+        MS_LOG(ERROR) << "Op should have " << kMinInputNum <<" input tensor at least";
         return RET_ERROR;
       }
       if (node->outputIndex.size() != kOutputNum) {
-        //MS_LOGE("Op should have %u output tensor", kOutputNum);
+        MS_LOG(ERROR) << "Op should have " << kOutputNum << " output tensor";
         return RET_ERROR;
       }
       STATUS status;
       iter = InsertFormatTransNode(subGraph, iter, kBefore, 0, beforeNodeType, status);
       if (status != RET_OK) {
-        //MS_LOGE("InsertNhwc2NchwNode before %s failed", nodeName.c_str());
+        MS_LOG(ERROR) << "InsertNhwc2NchwNode before " << nodeName << "failed";
         return RET_ERROR;
       }
 
       iter = InsertFormatTransNode(subGraph, iter, kAfter, 0, afterNodeType, status);
       if (status != RET_OK) {
-        //MS_LOGE("InsertNchw2NhwcNode after %s failed", nodeName.c_str());
+        MS_LOG(ERROR) << "InsertNhwc2NchwNode after " << nodeName << "failed";
         return RET_ERROR;
       }
     }
@@ -186,7 +192,7 @@ NodeIter FormatTransPass::InsertFormatTransNode(std::unique_ptr<SubGraphDefT> &s
   return InsertNode(subGraph, existNodeIter, place, inoutIdx, std::move(transNode), errorCode);
 }
 
-void FormatTransPass::SetQuantType(QuantType quantType) { this->quantType = quantType; }
+//void FormatTransPass::SetQuantType(QuantType quantType) { this->quantType = quantType; }
 
 void FormatTransPass::SetFmk(FmkType fmkType) { this->fmkType = fmkType; }
 

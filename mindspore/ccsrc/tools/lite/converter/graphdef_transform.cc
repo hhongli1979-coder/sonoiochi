@@ -229,7 +229,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
   // format transform
   if (ctx.formatTrans) {
     Optimizer formatTransOptimizer;
-#if defined(FORMAT_TRANS)
+#ifndef FORMAT_TRANS
     auto formatTransPass = new (std::nothrow) FormatTransPass();
     if (formatTransPass == nullptr) {
       MS_LOG(ERROR) << "new formatTransPass failed";

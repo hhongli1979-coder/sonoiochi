@@ -90,7 +90,7 @@ STATUS BroadCastQuantParam(std::unique_ptr<SubGraphDefT> &subGraph, std::unique_
   return RET_OK;
 }
 
-static const std::vector<OpT> nchwOpList = {OpT_Conv2D,  OpT_DeConv2D, OpT_DepthwiseConv2D, OpT_DeDepthwiseConv2D,
+static const std::vector<OpT> nhwcOpList = {OpT_Conv2D,  OpT_DeConv2D, OpT_DepthwiseConv2D, OpT_DeDepthwiseConv2D,
                                             OpT_Pooling, OpT_Resize, OpT_FusedBatchNorm};
 
 static const std::vector<OpT> fp32FullOpList = {OpT_Concat, OpT_Add, OpT_Floor};  // fp32 ops support C4 and nhwc in fp32
@@ -102,7 +102,7 @@ static const std::vector<OpT> uint8OpList = {OpT_Nchw2Nhwc, OpT_Nhwc2Nchw, OpT_C
 
 std::vector<OpT> Getfp32FullOpList() { return fp32FullOpList; }
 
-std::vector<OpT> GetNchwOpList() { return nchwOpList; }
+std::vector<OpT> GetNhwcOpList() { return nhwcOpList; }
 
 std::vector<OpT> GetUint8NhwcOpList() { return uint8NeedNhwcOpList; }
 

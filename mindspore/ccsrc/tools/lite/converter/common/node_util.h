@@ -28,7 +28,7 @@ namespace lite {
 using STATUS = int;
 STATUS BroadCastQuantParam(std::unique_ptr<SubGraphDefT> &subGraph, std::unique_ptr<OpDefT> &node);
 
-std::vector<OpT> GetNchwOpList();
+std::vector<OpT> GetNhwcOpList();
 
 std::vector<OpT> Getfp32FullOpList();
 
@@ -52,6 +52,8 @@ class NodeUtils {
 // todo check this
 enum kTransFilterType {
   kKCHW2HWCK,
+  kKCHW2KHWC,
+  kCKHW2KHWC,
   kCKHW2HWCK,
   kKCHW2HWKC,
   kCKHW2HWKC,
@@ -70,12 +72,12 @@ enum kTransFilterType {
 static STATUS GetFilterDim(std::vector<int32_t> &oriDims, kTransFilterType type, int32_t &filterK, int32_t &filterC,
                            int32_t &filterH, int32_t &filterW) {
   MS_ASSERT(oriDims.size() == 4);
-  if (type == kKCHW2HWCK || type == kKCHW2HWKC) {
+  if (type == kKCHW2HWCK || type == kKCHW2HWKC || type == kKCHW2KHWC) {
     filterK = oriDims.at(KCHW_K);
     filterC = oriDims.at(KCHW_C);
     filterH = oriDims.at(KCHW_H);
     filterW = oriDims.at(KCHW_W);
-  } else if (type == kCKHW2HWCK || type == kCKHW2HWKC) {
+  } else if (type == kCKHW2HWCK || type == kCKHW2HWKC || type == kCKHW2KHWC) {
     filterC = oriDims.at(CKHW_C);
     filterK = oriDims.at(CKHW_K);
     filterH = oriDims.at(CKHW_H);
@@ -106,7 +108,7 @@ static STATUS GetFilterDim(std::vector<int32_t> &oriDims, kTransFilterType type,
     filterW = oriDims.at(KHWC_W);
     filterC = oriDims.at(KHWC_C);
   } else {
-    //MS_LOG(ERROR)("Unsupported transFilterType: %d", type);
+    MS_LOG(ERROR) << "Unsupported transFilterType: " << type;
     return RET_ERROR;
   }
   return RET_OK;
@@ -125,8 +127,10 @@ static STATUS SetFilterDim(TensorDefT *tensor, kTransFilterType type, int32_t fi
     tensor->dims = {filterC, filterK, filterH, filterW};
   } else if (type == kKHWC2CHWK) {
     tensor->dims = {filterC, filterH, filterW, filterK};
+  } else if (type == kKCHW2KHWC || type == kCKHW2KHWC) {
+    tensor->dims = {filterK, filterH, filterW, filterC};
   } else {
-    //MS_LOG(ERROR)("Unsupported transFilterType: %d", type);
+    MS_LOG(ERROR) << "Unsupported transFilterType: " << type;
     return RET_ERROR;
   }
   return RET_OK;
@@ -184,6 +188,7 @@ static STATUS TransFilterData(TensorDefT *tensor, kTransFilterType type, int32_t
       }
     } break;
     case kKCHW2HWCK:
+    case kKCHW2KHWC:
     case kKCHW2HWKC: {
       for (int k = 0; k < filterK; ++k) {
         for (int c = 0; c < filterC; ++c) {
@@ -193,6 +198,9 @@ static STATUS TransFilterData(TensorDefT *tensor, kTransFilterType type, int32_t
               if (type == kKCHW2HWCK) {
                 p2Buff =
                   buf.get() + ((h * filterW * filterC * filterK) + (w * filterC * filterK) + (c * filterK) + (k));
+              } else if (type == kKCHW2KHWC) {
+                  p2Buff =
+                          buf.get() + ((k * filterH * filterW * filterC) + (h * filterW * filterC) + (w * filterC) + (c));
               } else {
                 p2Buff =
                   buf.get() + ((h * filterW * filterK * filterC) + (w * filterK * filterC) + (k * filterC) + (c));
@@ -204,6 +212,7 @@ static STATUS TransFilterData(TensorDefT *tensor, kTransFilterType type, int32_t
       }
     } break;
     case kCKHW2HWCK:
+    case kCKHW2KHWC:
     case kCKHW2HWKC: {
       for (int c = 0; c < filterC; ++c) {
         for (int k = 0; k < filterK; ++k) {
@@ -213,6 +222,9 @@ static STATUS TransFilterData(TensorDefT *tensor, kTransFilterType type, int32_t
               if (type == kCKHW2HWCK) {
                 p2Buff =
                   buf.get() + ((h * filterW * filterC * filterK) + (w * filterC * filterK) + (c * filterK) + (k));
+              } else if (type == kKCHW2KHWC) {
+                  p2Buff =
+                          buf.get() + ((k * filterH * filterW * filterC) + (h * filterW * filterK) + (w * filterC) + (c));
               } else {
                 p2Buff =
                   buf.get() + ((h * filterW * filterK * filterC) + (w * filterK * filterC) + (k * filterC) + (c));
