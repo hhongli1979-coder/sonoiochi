@@ -29,8 +29,20 @@ int AnfToFb::Convert(mindspore::FuncGraph &funcGraph, GraphDefT *graph) {
   for (const auto &cnode : cnodes) {
     auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
     std::string opType = primitive->name();
+    if (opType == "return") {
+      // set graph outputs tensors
+      auto inputNode = cnode->input(1);
+      if (inputNode->isa<CNode>()) {
+        std::string inputName = inputNode->fullname_with_scope();
+        auto graphOutput = nodeIdMap[inputName];
+        subGraph->outputIndex.emplace_back(graphOutput);
+      }
+      break;
+    }
+
     auto nodeParser = AnfNodeParserRegistry::GetInstance()->GetNodeParser(opType);
     if (nodeParser == nullptr) {
+      MS_LOG(ERROR) << "Find op parser failed, opType: " << opType;
       return 1;
     }
     auto node = std::make_unique<OpDefT>();
@@ -42,20 +54,29 @@ int AnfToFb::Convert(mindspore::FuncGraph &funcGraph, GraphDefT *graph) {
     SetOpOutputNode(outputs, subGraph.get(), node.get());
     subGraph->nodes.emplace_back(std::move(node));
   }
-  subGraph->inputIndex = {0};
-  subGraph->outputIndex = {2};
+  // set graph input tensors
+  for (auto node : graphInputNodes) {
+    for (auto input : node->inputIndex) {
+      auto tensor = subGraph->allTensors[input].get();
+      if (tensor->data.empty()) {
+        subGraph->inputIndex.emplace_back(input);
+      }
+    }
+  }
   graph->subgraphs.emplace_back(subGraph.release());
   return 0;
 }
 
-void AnfToFb::SetOpInputNode(CNodePtr cnode, SubGraphDefT *graph, OpDefT *fbNode) {
+void AnfToFb::SetOpInputNode(const CNodePtr& cnode, SubGraphDefT *graph, OpDefT *fbNode) {
   if (cnode->inputs().size() <= 1) {
     return;
   }
   std::string cnodeName = GetCNodePrimitive(cnode->cast<CNodePtr>())->name();
+  bool isGraphInput = true;
   for (int i = 1; i < (int)cnode->inputs().size(); i++) {
     auto inputNode = cnode->input(i);
     if (inputNode->isa<CNode>()) {
+      isGraphInput = false;
       std::string inputName = inputNode->fullname_with_scope();
       if (nodeIdMap.find(inputName) != nodeIdMap.end()) {
         fbNode->inputIndex.emplace_back(nodeIdMap[inputName]);
@@ -85,9 +106,13 @@ void AnfToFb::SetOpInputNode(CNodePtr cnode, SubGraphDefT *graph, OpDefT *fbNode
       graph->allTensors.emplace_back(std::move(paramTensor));
     }
   }
+
+  if (isGraphInput) {
+    graphInputNodes.emplace_back(fbNode);
+  }
 }
 
-void AnfToFb::SetOpOutputNode(std::vector<TensorDefT *> outputTensors, SubGraphDefT *graph, OpDefT *cnode) {
+void AnfToFb::SetOpOutputNode(const std::vector<TensorDefT *>& outputTensors, SubGraphDefT *graph, OpDefT *cnode) {
   std::string cnodeName = cnode->name;
   if (!outputTensors.empty()) {
     int i = 0;
