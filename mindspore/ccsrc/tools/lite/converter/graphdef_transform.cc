@@ -309,8 +309,8 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
   //  }
   {
     Optimizer unusedOpRemoveOptimizer;
-    auto unusedNodeRemovePass = new UnusedNodeRemovePass();
-    unusedOpRemoveOptimizer.AddPass(unusedNodeRemovePass);
+    unusedOpRemoveOptimizer.AddPass(new UnusedNodeRemovePass());
+    unusedOpRemoveOptimizer.AddPass(new IsolatedNodeRemovePass());
     status = unusedOpRemoveOptimizer.Run(graphDefT);
     if (status != RET_OK && status != RET_NO_CHANGE) {
       MS_LOG(ERROR) << "Run unusedOpRemoveOptimizer graphPasses Failed";

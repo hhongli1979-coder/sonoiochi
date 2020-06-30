@@ -32,12 +32,16 @@ STATUS UnusedNodeRemovePass::Run(GraphDefT *graph) {
   MS_ASSERT(graph != nullptr);
   bool ifChanged = false;
   for (auto &subGraph : graph->subgraphs) {
-    for (auto iter = subGraph->nodes.begin(); iter != subGraph->nodes.end();) {
-      if ((*iter)->attr.type == OpT_TupleGetItem) {
+    for (size_t i = 0; i < subGraph->nodes.size(); i++) {
+      auto &node = subGraph->nodes.at(i);
+      if (node->attr.type == OpT_TupleGetItem) {
         ifChanged = true;
-        iter = subGraph->nodes.erase(iter);
-      } else {
-        iter++;
+        auto status = IsolateOneWayNode(subGraph.get(), i);
+        if (status != RET_OK) {
+          MS_LOG(ERROR) << "IsolateOneWayNode failed, subGraph: " << subGraph->name << ", node: " << node->name
+                        << ", error: " << status;
+          return status;
+        }
       }
     }
   }
