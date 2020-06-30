@@ -154,66 +154,6 @@ int PoolingCPUKernel::Run() {
   return 0;
 }
 
-static void PopulateParameter(PoolingParameter *parameter, const lite::OpDef &opDef) {
-  auto pooling_attr = opDef.attr_as_Pooling();
-  parameter->global_ = pooling_attr->global();
-  parameter->window_w_ = pooling_attr->windowW();
-  parameter->window_h_ = pooling_attr->windowH();
-  // todo format
-  std::string pad_same = "pad_same";
-  std::string pad_valid = "pad_valid";
-  std::string pad_caffe = "pad_caffe";
-  auto pad_mode = pooling_attr->padMode();
-  switch (pad_mode) {
-    case lite::PadMode_NOTSET:
-      break;
-    case lite::PadMode_SAME:
-      memcpy(parameter->pad_mode_, pad_same.c_str(), (pad_same.length() + 1) * sizeof(char));
-      break;
-    case lite::PadMode_VALID:
-      memcpy(parameter->pad_mode_, pad_valid.c_str(), (pad_valid.length() + 1) * sizeof(char));
-      break;
-    case lite::PadMode_CAFFE:
-      memcpy(parameter->pad_mode_, pad_caffe.c_str(), (pad_caffe.length() + 1) * sizeof(char));
-      break;
-    default:
-      break;
-  }
-
-  parameter->pad_u_ = pooling_attr->padUp();
-  parameter->pad_d_ = pooling_attr->padDown();
-  parameter->pad_l_ = pooling_attr->padLeft();
-  parameter->pad_r_ = pooling_attr->padRight();
-  parameter->stride_w_ = pooling_attr->strideW();
-  parameter->stride_h_ = pooling_attr->strideH();
-  std::string max_pool = "max_pool";
-  std::string avg_pool = "avg_pool";
-  auto pool_mode = pooling_attr->poolingMode();
-  switch (pool_mode) {
-    case lite::PoolMode_MAX_POOLING:
-      memcpy(parameter->pool_mode_, max_pool.c_str(), (max_pool.length() + 1) * sizeof(char));
-      break;
-    case lite::PoolMode_MEAN_POOLING:
-      memcpy(parameter->pool_mode_, avg_pool.c_str(), (avg_pool.length() + 1) * sizeof(char));
-      break;
-    default:
-      break;
-  }
-  std::string round_floor = "round_floor";
-  std::string round_ceil = "round_ceil";
-  auto round_mode = pooling_attr->roundMode();
-  switch (round_mode) {
-    case lite::RoundMode_FLOOR:
-      memcpy(parameter->round_mode_, round_floor.c_str(), (round_floor.length() + 1) * sizeof(char));
-      break;
-    case lite::RoundMode_CEIL:
-      memcpy(parameter->round_mode_, round_ceil.c_str(), (round_ceil.length() + 1) * sizeof(char));
-      break;
-    default:
-      break;
-  }
-}
-
 kernel::LiteKernelMod *CpuPoolingFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                    const std::vector<tensor::Tensor *> &outputs,
                                                    const OpParameter *opParameter, const device::Context *ctx,
