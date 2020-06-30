@@ -21,7 +21,7 @@ set(TEST_SRC
         ${TEST_DIR}/kernel/cpu/arm/uint8/convolution_uint8_tests.cc
         ${TEST_DIR}../../../../mindspore/ccsrc/tools/lite/common/utils.cc
         ${TEST_DIR}../../../../mindspore/ccsrc/tools/lite/common/file_utils.cc
-        ${TEST_DIR}../../../../mindspore/ccsrc/tools/lite/fb_to_anf/minnie_build_graph.cc
+        ${TEST_DIR}../../../../mindspore/lite/src/fb_to_anf/minnie_build_graph.cc
         ${TEST_DIR}/device/cpu/load_graph_test.cc
 )
 if (PLATFORM_ARM64 OR PLATFORM_ARM32)

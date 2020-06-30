@@ -16,7 +16,7 @@
 
 #include "src/session.h"
 #include "utils/base_ref.h"
-#include "tools/lite/fb_to_anf/minnie_build_graph.h"
+#include "src/fb_to_anf/minnie_build_graph.h"
 #include "operator/ops.h"
 
 namespace mindspore::inference {

@@ -99,7 +99,7 @@ set(MINNIE_SRC
 # UTILS
 set(MINNIE_SRC
         ${MINNIE_SRC}
-        ${SRC_DIR}/tools/lite/fb_to_anf/minnie_build_graph.cc
+        ${SRC_DIR}/../lite/src/fb_to_anf/minnie_build_graph.cc
         )
 # ARM
 set(MINNIE_SRC

@@ -44,10 +44,10 @@ class MinnieBuildGraph {
   void ConverterFormat(const TensorDef *tensordef, std::string &format);
   void ConverterTensor(const TensorDef *tensordef, ParameterPtr param);
   PrimitivePtr ConverterOperatorAttr(const OpDef *nodedef);
-  AnfNodePtr GetNode(std::string node_name);
-  void AddNode(std::string node_name, AnfNodePtr node);
+  AnfNodePtr GetNode(int tensor_id);
+  void AddNode(int tensor_id, AnfNodePtr node);
 
-  std::unordered_map<std::string, AnfNodePtr> nodes_;
+  std::unordered_map<int, AnfNodePtr> nodes_;
   std::unordered_map<std::string, VNodeConverter> vnodeConverters;
   FuncGraphPtr anf_graph_;
 };

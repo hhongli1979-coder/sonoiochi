@@ -18,8 +18,10 @@
 #define MINDSPORE_CCSRC_MINNIE_PARAM_VALUE_LITE_H_
 
 #include <memory>
+#include <utility>
 
 #include "ir/anf.h"
+#include "ir/dtype/type_id.h"
 
 namespace mindspore {
 class ParamValueLite : public ParamValue {
@@ -33,9 +35,17 @@ class ParamValueLite : public ParamValue {
   void *tensor_addr() const { return tensor_addr_; }
   void set_tensor_addr(void *addr) { tensor_addr_ = addr; }
 
+  std::vector<size_t> tensor_shape() const { return tensor_shape_; }
+  void set_tensor_shape(std::vector<size_t> tensor_shape) { tensor_shape_ = std::move(tensor_shape); }
+
+  TypeId tensor_type() const { return type_id_; }
+  void set_tensor_type(TypeId type_id) { type_id_ = type_id; }
+
  private:
   void *tensor_addr_;
   size_t tensor_size_;
+  std::vector<size_t> tensor_shape_;
+  TypeId type_id_;
 };
 
 using ParamValueLitePtr = std::shared_ptr<ParamValueLite>;

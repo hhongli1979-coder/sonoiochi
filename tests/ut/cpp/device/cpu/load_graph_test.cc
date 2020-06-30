@@ -20,7 +20,8 @@
 #include "utils/log_adapter.h"
 #include "mindspore/lite/src/executor.h"
 #include "mindspore/lite/schema/inner/ms_generated.h"
-#include "tools/lite/fb_to_anf/minnie_build_graph.h"
+#include "mindspore/lite/schema/inner/op_generated.h"
+#include "mindspore/lite/src/fb_to_anf/minnie_build_graph.h"
 #include "tools/lite/common/file_utils.h"
 
 namespace mindspore {
@@ -39,7 +40,17 @@ TEST_F(TestGraph, LoadGraph) {
   node->inputIndex = {0, 1};
   node->outputIndex = {2};
   node->attr.type = lite::OpT_Conv2D;
-  node->attr.value = new lite::Conv2DT;
+  auto attr = new lite::Conv2DT;
+  attr->padMode = lite::PadMode_SAME;
+  attr->channelIn = 1;
+  attr->channelOut = 1;
+  attr->format = lite::Format_NHWC;
+  attr->strideH = 1;
+  attr->strideW = 1;
+  attr->kernelH = 2;
+  attr->kernelW = 2;
+
+  node->attr.value = attr;
   node->name = "Conv2D";
   node->fmkType = lite::FmkType_CAFFE;
   msSubgraph->nodes.emplace_back(std::move(node));
@@ -52,23 +63,28 @@ TEST_F(TestGraph, LoadGraph) {
   input0->refCount = lite::MSCONST_WEIGHT_REFCOUNT;
   input0->format = lite::Format_NCHW;
   input0->dataType = TypeId::kNumberTypeFloat;
-  input0->dims = {1, 1, 2, 2};
+  input0->dims = {1, 1, 5, 5};
+  input0->data.resize(sizeof(float) * 25);
+  std::vector<float> input_data = {1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5};
+  memcpy(input0->data.data(), input_data.data(), sizeof(int) * 25);
   input0->offset = -1;
   msSubgraph->allTensors.emplace_back(std::move(input0));
 
-  auto input1 = std::make_unique<lite::TensorDefT>();
-  input1->refCount = lite::MSCONST_WEIGHT_REFCOUNT;
-  input1->format = lite::Format_NCHW;
-  input1->dataType = TypeId::kNumberTypeFloat;
-  input1->dims = {1, 1, 2, 2};
-  input1->offset = -1;
-  input1->data.resize(16);
-  msSubgraph->allTensors.emplace_back(std::move(input1));
+  auto weight = std::make_unique<lite::TensorDefT>();
+  weight->refCount = lite::MSCONST_WEIGHT_REFCOUNT;
+  weight->format = lite::Format_KHWC;
+  weight->dataType = TypeId::kNumberTypeFloat;
+  weight->dims = {1, 2, 2, 1};
+  weight->data.resize(sizeof(float) * 4);
+  std::vector<float> weight_data = {1, 2, 3, 4};
+  memcpy(weight->data.data(), weight_data.data(), sizeof(int) * 4);
+  weight->offset = -1;
+  msSubgraph->allTensors.emplace_back(std::move(weight));
 
   auto output = std::make_unique<lite::TensorDefT>();
   output->refCount = 0;
   output->format = lite::Format_NCHW;
-  output->dims = {1, 1, 2, 2};
+  output->dims = {1, 1, 5, 5};
   output->offset = -1;
   msSubgraph->allTensors.emplace_back(std::move(output));
   msGraph->subgraphs.emplace_back(std::move(msSubgraph));
@@ -76,29 +92,10 @@ TEST_F(TestGraph, LoadGraph) {
   flatbuffers::FlatBufferBuilder builder(1024);
   auto offset = lite::GraphDef::Pack(builder, msGraph.get());
   builder.Finish(offset);
-  int size = builder.GetSize();
   auto *content = builder.GetBufferPointer();
-  mindspore::device::Context context;
-  context.allocator = nullptr;
-  context.deviceCtx.type = mindspore::device::DeviceType::DT_CPU;
-//  auto *graph = device::Graph::CreateGraph(content, size, &context);
-//  ASSERT_NE(nullptr, graph);
-//  auto &inputs = graph->GetInputs();
-//  for (auto *tensor : inputs) {
-//    memset(tensor->Data(), 0, tensor->Size());
-//  }
-//  auto ret = mindspore::device::ExecuteKernels(*graph);
-//  ASSERT_EQ(0, ret);
-//  auto &outputs = graph->GetOutputs();
-//  ASSERT_EQ(1, outputs.size());
-//  auto *outputTensor = outputs.front();
-//  ASSERT_NE(nullptr, outputTensor);
-//  ASSERT_EQ(16, outputTensor->Size());
-//  ASSERT_EQ(4, outputTensor->ElementsNum());
-//  auto *outData = (float *)outputTensor->Data();
-//  for (size_t i = 0; i < outputTensor->ElementsNum(); i++) {
-//    MS_LOG(INFO) << "OutData[" << i << "]=" << outData[i];
-//    ASSERT_EQ(0, outData[i]);
-//  }
+
+  auto graphDef = lite::GetGraphDef(content);
+  lite::MinnieBuildGraph minnieBuildGraph;
+  auto anfGraph = minnieBuildGraph.Build(graphDef);
 }
 }  // namespace mindspore
