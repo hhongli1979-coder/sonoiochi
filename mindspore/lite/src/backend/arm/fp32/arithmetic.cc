@@ -122,13 +122,44 @@ int ArithmeticCPUKernel::Run() {
     // TODO alloc from alloctor
     auto tile_data0 = new float[element_num];
     auto tile_data1 = new float[element_num];
-    arithmetic_broadcast_run_(input0_data, input1_data1, tile_data0, tile_data1, output_data, element_num,
-                              arithmeticParameter_);
+    //    arithmetic_broadcast_run_(input0_data, input1_data1, tile_data0, tile_data1, output_data, element_num,
+    //                              arithmeticParameter_);
+    // TODO
+    switch (arithmeticParameter_->op_parameter.type) {
+      case OpT_Mul:
+        BroadcastMul(input0_data, input1_data1, tile_data0, tile_data1, output_data, element_num, arithmeticParameter_);
+        break;
+      case OpT_Add:
+        BroadcastAdd(input0_data, input1_data1, tile_data0, tile_data1, output_data, element_num, arithmeticParameter_);
+        break;
+      case OpT_Sub:
+        BroadcastSub(input0_data, input1_data1, tile_data0, tile_data1, output_data, element_num, arithmeticParameter_);
+        break;
+      default:
+        std::cout << "********************************8ArithmeticCPUKernel8" << std::endl;
+        break;
+    }
     delete[] tile_data0;
     delete[] tile_data1;
   } else {
-    if (arithmetic_run_) {
-      arithmetic_run_(input0_data, input1_data1, output_data, element_num);
+    //    if (arithmetic_run_) {
+    //      arithmetic_run_(input0_data, input1_data1, output_data, element_num);
+    //    }
+    // TODO
+
+    switch (arithmeticParameter_->op_parameter.type) {
+      case OpT_Mul:
+        ElementMul(input0_data, input1_data1, output_data, element_num);
+        break;
+      case OpT_Add:
+        ElementAdd(input0_data, input1_data1, output_data, element_num);
+        break;
+      case OpT_Sub:
+        ElementSub(input0_data, input1_data1, output_data, element_num);
+        break;
+      default:
+        std::cout << "********************************8ArithmeticCPUKernel8" << std::endl;
+        break;
     }
   }
   return 0;
