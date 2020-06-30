@@ -20,10 +20,6 @@ endif ()
 
 if (ENABLE_CPU)
     file(GLOB_RECURSE CPU_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "cpu/*.cc")
-    file(GLOB_RECURSE _ARM_LITE_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-            cpu/arm/*.cc
-            )
-    list(REMOVE_ITEM CPU_SRC_LIST ${_ARM_LITE_SRC_FILES})
     if (NOT ENABLE_MPI)
         list(REMOVE_ITEM CPU_SRC_LIST "cpu/mpi/mpi_adapter.cc")
     endif ()
