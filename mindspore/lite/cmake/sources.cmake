@@ -72,7 +72,7 @@ set(MINNIE_SRC
         ${SRC_DIR}/session/anf_runtime_algorithm.cc
         ${SRC_DIR}/session/anf_runtime_algorithm.cc
         ${SRC_DIR}/session/session_basic.cc
-        ${SRC_DIR}/session/mixed_session.cc
+      #  ${SRC_DIR}/session/mixed_session.cc
         ${SRC_DIR}/session/kernel_graph.cc
         ${SRC_DIR}/session/session_factory.cc
         )
@@ -81,6 +81,7 @@ set(MINNIE_SRC
         ${MINNIE_SRC}
         ${SRC_DIR}/../lite/src/executor.cc
         ${SRC_DIR}/../lite/src/lite_session.cc
+        ${SRC_DIR}/../lite/src/train_session.cc
         ${SRC_DIR}/../lite/src/context.cc
         ${SRC_DIR}/../lite/src/op_factory.cc
         ${SRC_DIR}/../lite/src/op_registry.cc
