@@ -17,20 +17,10 @@
 #include "src/executor.h"
 
 namespace mindspore::device {
-int ExecuteKernels(const Graph &graph, Allocator *allocator) {
-  // todo support multi-subgraph
-  MS_ASSERT(1 <= graph.GetSubgraphs().size());
-  auto *subGraph = graph.GetSubgraphs().front();
-  MS_ASSERT(nullptr != subGraph);
-  auto &inputs = subGraph->GetInputs();
-  for (auto *tensor : inputs) {
-    if (nullptr == tensor->Data()) {
-      MS_LOG(ERROR) << "input tensor data has not inited";
-      return -1;
-    }
-  }
+int ExecuteKernels(std::vector<kernel::LiteKernelMod *> &kernels, Allocator *allocator) {
 
-  for (auto *kernel : subGraph->GetKernels()) {
+
+  for (auto *kernel : kernels) {
     MS_ASSERT(nullptr != kernel);
     auto &outputs = kernel->GetOutputs();
     for (auto *output : outputs) {

@@ -1,0 +1,68 @@
+/**
+ * Copyright 2020 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#ifndef MINDSPORE_CCSRC_DEVICE_CPU_ARM_GRAPH_H_
+#define MINDSPORE_CCSRC_DEVICE_CPU_ARM_GRAPH_H_
+
+#include "src/lite_kernel.h"
+#include "src/context.h"
+#include "src/executor.h"
+
+#include "schema/inner/ms_generated.h"
+#include "src/lite_inference.h"
+
+namespace mindspore::lite::inference {
+
+class LiteInferenceSession : public Session {
+ public:
+  LiteInferenceSession();
+  ~LiteInferenceSession();
+  int Init(mindspore::device::Context *context);
+  int CompileGraph(const mindspore::lite::GraphDef *graphdef);
+  std::vector<kernel::LiteKernelMod *> GetKernels() const;
+  std::vector<tensor::Tensor *> &GetInputs() { return this->inTensors; }
+  std::vector<tensor::Tensor *> &GetOutputs() { return this->outTensors; }
+
+  std::vector<mindspore::inference::MSTensor *> RunGraph(const std::vector<mindspore::inference::MSTensor *> &inputs) {
+    // TODO: check input
+    for (size_t i = 0; i < inputs.size(); i++) {
+      inTensors[i]->SetData(inputs[i]->MutableData());
+    }
+    // reset refcount
+    ExecuteKernels(kernels, context_->allocator.get());
+    // TODO: copy output
+    std::vector<tensor::Tensor *> outputTensor = outTensors;
+    return {};
+  }
+
+ protected:
+  int CompileGraph(const lite::SubGraphDef *subGraphDef, mindspore::device::Context *context);
+  int ConvertTensors(const lite::SubGraphDef *subGraphDef);
+  int ConvertKernels(const lite::SubGraphDef *subGraphDef, mindspore::device::Context *context);
+  int InitGraphInOutTensor(const lite::SubGraphDef *subGraphDef);
+  int SortKernels();
+
+ protected:
+  std::vector<kernel::LiteKernelMod *> kernels;
+  std::vector<tensor::Tensor *> tensors;
+  std::vector<tensor::Tensor *> inTensors;
+  std::vector<tensor::Tensor *> outTensors;
+  mindspore::device::Context *context_;
+};
+
+}  // namespace mindspore::lite::inference
+
+#endif  // MINDSPORE_CCSRC_DEVICE_CPU_ARM_GRAPH_H_

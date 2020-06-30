@@ -23,6 +23,6 @@
 #include "schema/inner/ms_generated.h"
 
 namespace mindspore::device {
-int ExecuteKernels(const Graph &graph, Allocator *allocator = nullptr);
+int ExecuteKernels(std::vector<kernel::LiteKernelMod *> &kernels, Allocator *allocator = nullptr);
 }  // namespace mindspore::device
 #endif

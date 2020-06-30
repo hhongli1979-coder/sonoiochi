@@ -80,7 +80,7 @@ set(MINNIE_SRC
 set(MINNIE_SRC
         ${MINNIE_SRC}
         ${SRC_DIR}/../lite/src/executor.cc
-        ${SRC_DIR}/../lite/src/graph.cc
+        ${SRC_DIR}/../lite/src/lite_session.cc
         ${SRC_DIR}/../lite/src/context.cc
         ${SRC_DIR}/../lite/src/op_factory.cc
         ${SRC_DIR}/../lite/src/op_registry.cc
