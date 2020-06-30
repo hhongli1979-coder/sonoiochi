@@ -51,7 +51,7 @@ TEST_F(TestSoftmaxFp32, SoftmaxFp32) {
   size_t output_data_size = softmax_param->element_size_;
 
   size_t input_size;
-  std::string input_path = "./test_data/convfp32_input_1_28_28_3.bin";
+  std::string input_path = "./test_data/conv/convfp32_input_1_28_28_3.bin";
   auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
 
   auto output_data = new float[output_data_size];
@@ -76,7 +76,7 @@ TEST_F(TestSoftmaxFp32, SoftmaxFp32) {
   }
   std::cout << std::endl;
 
-  std::string output_path = "./test_data/softmaxfp32_out_1_28_28_3.bin";
+  std::string output_path = "./test_data/softmax/softmaxfp32_out_1_28_28_3.bin";
   lite::CompareOutput(output_data, output_path);
 
   delete input_data;

@@ -55,7 +55,7 @@ void InitConvParamFp16(mindspore::kernel::ConvParameter *conv_param) {
 
 void CompareOutput(float16_t *output_data) {
   size_t output_size;
-  std::string output_path = "./test_data/convfp16_out_1_28_28_32.bin";
+  std::string output_path = "./test_data/conv/convfp16_out_1_28_28_32.bin";
   auto ground_truth = reinterpret_cast<float16_t *>(mindspore::lite::ReadFile(output_path.c_str(), &output_size));
   size_t output_num = output_size / sizeof(float16_t);
   printf("output num : %zu\n", output_num);
@@ -82,7 +82,7 @@ TEST_F(TestConvolutionFp16, Conv) {
   InitConvParamFp16(conv_param);
 
   size_t weight_size;
-  std::string weight_path = "./test_data/convfp16_weight_3_3_3_32.bin";
+  std::string weight_path = "./test_data/conv/convfp16_weight_32_3_3_3.bin";
   auto weight_data = reinterpret_cast<float16_t *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
   auto packed_weight = new Packed;
   PackWeight(weight_data, conv_param, packed_weight);
@@ -94,7 +94,7 @@ TEST_F(TestConvolutionFp16, Conv) {
     conv_param->output_batch_ * conv_param->output_channel_ * conv_param->output_h_ * conv_param->output_w_;
 
   size_t input_size;
-  std::string input_path = "./test_data/convfp16_input_1_28_28_3.bin";
+  std::string input_path = "./test_data/conv/convfp16_input_1_28_28_3.bin";
   auto input_data = reinterpret_cast<float16_t *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
   auto bias_data = reinterpret_cast<float16_t *>(malloc(conv_param->output_channel_ * sizeof(float16_t)));
   memset(bias_data, 0, conv_param->output_channel_ * sizeof(float16_t));

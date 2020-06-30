@@ -64,7 +64,7 @@ TEST_F(TestPoolingFp32, AvgPoolingFp32) {
     pooling_param->output_batch_ * pooling_param->output_channel_ * pooling_param->output_h_ * pooling_param->output_w_;
 
   size_t input_size;
-  std::string input_path = "./test_data/convfp32_input_1_28_28_3.bin";
+  std::string input_path = "./test_data/conv/convfp32_input_1_28_28_3.bin";
   auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
 
   auto output_data = new float[output_data_size];
@@ -88,7 +88,7 @@ TEST_F(TestPoolingFp32, AvgPoolingFp32) {
     std::cout << output_data[i] << " ,";
   }
   std::cout << std::endl;
-  std::string output_path = "./test_data/avgpoolingfp32_out_1_28_28_3.bin";
+  std::string output_path = "./test_data/pooling/avgpoolingfp32_out_1_28_28_3.bin";
   lite::CompareOutput(output_data, output_path);
 
   delete input_data;
@@ -109,7 +109,7 @@ TEST_F(TestPoolingFp32, MaxPoolingFp32) {
     pooling_param->output_batch_ * pooling_param->output_channel_ * pooling_param->output_h_ * pooling_param->output_w_;
 
   size_t input_size;
-  std::string input_path = "./test_data/convfp32_input_1_28_28_3.bin";
+  std::string input_path = "./test_data/conv/convfp32_input_1_28_28_3.bin";
   auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
 
   auto output_data = new float[output_data_size];
@@ -134,7 +134,7 @@ TEST_F(TestPoolingFp32, MaxPoolingFp32) {
   }
   std::cout << std::endl;
 
-  std::string output_path = "./test_data/maxpoolingfp32_out_1_28_28_3.bin";
+  std::string output_path = "./test_data/pooling/maxpoolingfp32_out_1_28_28_3.bin";
   lite::CompareOutput(output_data, output_path);
 
   delete input_data;
