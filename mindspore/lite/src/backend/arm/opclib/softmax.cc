@@ -15,7 +15,7 @@
  */
 
 #include <cmath>
-#include "opclib.h"
+#include "src/backend/arm/opclib/opclib.h"
 
 // output = exp(input) / reduce_sum(exp(input), axis)
 void Softmax(float *input_ptr, float *output_ptr, SoftmaxParameter *parameter) {

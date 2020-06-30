@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_ACTIVATION_H_
-#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_ACTIVATION_H_
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_ACTIVATION_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_ACTIVATION_H_
 
 #include <vector>
 #include "src/lite_kernel.h"
@@ -80,4 +80,4 @@ class ActivationCPUKernel : public LiteKernelMod {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_ACTIVATION_H_
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_ACTIVATION_H_

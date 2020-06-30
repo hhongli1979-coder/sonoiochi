@@ -14,13 +14,14 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_COMMON_OP_BASE_H
-#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_COMMON_OP_BASE_H
-#include "mindspore/lite/src/backend/arm/opclib/quantization/quantize.h"
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OP_BASE_H
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OP_BASE_H
+
+#include "src/backend/arm/opclib/quantization/quantize.h"
 
 struct OpParameter {
   char name[100];
   int type;
 };
 
-#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_COMMON_OP_BASE_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OP_BASE_H

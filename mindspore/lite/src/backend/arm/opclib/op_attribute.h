@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_COMMON_OP_ATTRIBUTE_H
-#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_COMMON_OP_ATTRIBUTE_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OP_ATTRIBUTE_H
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OP_ATTRIBUTE_H
 
-#include "op_base.h"
+#include "src/backend/arm/opclib/op_base.h"
 
 // TODO delete
 struct AddParameter {
@@ -32,4 +32,4 @@ struct BiasParameter {
 };
 
 
-#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_COMMON_OP_ATTRIBUTE_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OP_ATTRIBUTE_H

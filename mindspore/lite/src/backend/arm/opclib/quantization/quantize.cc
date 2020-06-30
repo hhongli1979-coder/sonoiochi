@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "quantize.h"
+#include "src/backend/arm/opclib/quantization/quantize.h"
 
 QuantArg::~QuantArg() {
   delete input_zero_point_;

@@ -22,7 +22,7 @@
 #include <string>
 #include "include/ms_tensor.h"
 #include "context.h"
-#include "tools/lite/schema/inner/ms_generated.h"
+#include "schema/inner/ms_generated.h"
 
 namespace mindspore::lite::inference {
 

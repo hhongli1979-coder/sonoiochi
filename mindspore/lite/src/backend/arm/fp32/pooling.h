@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_POOLING_H
-#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_POOLING_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_POOLING_H
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_POOLING_H
 
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
@@ -48,4 +48,4 @@ class PoolingCPUKernel : public LiteKernelMod {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_POOLING_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_POOLING_H
