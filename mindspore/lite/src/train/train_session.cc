@@ -134,20 +134,33 @@ GraphId TrainSession::CompileGraph(NotNull<FuncGraphPtr> func_graph) {
   MS_LOG(INFO) << "Compile graph " << graph_id << " success";
   return graph_id;
 }
-void TrainSession::RunGraph(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) {
-  auto &kernel_graph = graphs_[graph_id];
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-  MS_LOG(INFO) << "Bind input output address";
-  runtime_.BindInputOutput(kernel_graph.get(), inputs, outputs);
-  MS_LOG(INFO) << "Run graph start";
-  auto execution_order = kernel_graph->execution_order();
-  Reorder(&execution_order);
-  kernel_graph->set_execution_order(execution_order);
-  bool ret = runtime_.Run(kernel_graph.get());
-  if (!ret) {
-    MS_LOG(EXCEPTION) << "Run graph failed";
-  }
-  MS_LOG(INFO) << "Run graph end";
+void TrainSession::RunGraph(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, std::vector<tensor::TensorPtr> *outputs) {
+    auto &kernel_graph = graphs_[graph_id];
+    MS_EXCEPTION_IF_NULL(kernel_graph);
+    MS_LOG(INFO) << "Bind input output address";
+    auto in_nodes = kernel_graph->inputs();
+    for (const auto &node : in_nodes) {
+      auto liteKernelMod = dynamic_cast<kernel::LiteKernelMod *>(AnfAlgo::GetKernelMod(node));
+      std::vector<tensor::Tensor *> input_tensosr = liteKernelMod->GetInputs();
+      for (size_t i = 0; i < input_tensosr.size(); ++i) {
+        input_tensosr[i]->SetData(inputs[i]->Data());
+      }
+
+      std::vector<tensor::Tensor *> output_tensosr = liteKernelMod->GetOutputs();
+      for (size_t i = 0; i < output_tensosr.size(); ++i) {
+        tensor::TensorPtr out_tensor(output_tensosr[i]);
+        outputs->push_back(out_tensor);
+      }
+    }
+      MS_LOG(INFO) << "Run graph start";
+      auto execution_order = kernel_graph->execution_order();
+      Reorder(&execution_order);
+      kernel_graph->set_execution_order(execution_order);
+      bool ret = runtime_.Run(kernel_graph.get());
+      if (!ret) {
+        MS_LOG(EXCEPTION) << "Run graph failed";
+      }
+      MS_LOG(INFO) << "Run graph end";
 }
 
 void TrainSession::SetKernelInfo(const KernelGraph *kernel_graph) {
@@ -215,7 +228,9 @@ void TrainSession::BuildKernel(const KernelGraph *kernel_graph) {
         return;
       }
       cnode_list_conut++;
-      //      kernels.emplace_back(kernel);
+      auto kernel_info = Conv2D_node[cnode_list_conut]->kernel_info();
+      std::shared_ptr<kernel::LiteKernelMod>  kernel_mod(kernel);
+      kernel_info->set_kernel_mod(kernel_mod);
     }
   }
 }

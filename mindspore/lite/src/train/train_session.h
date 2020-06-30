@@ -35,7 +35,8 @@ class TrainSession : public SessionBasic {
   GraphId CompileGraph(NotNull<FuncGraphPtr> func_graph) override;
   GraphId CompileGraph(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) override;
   GraphId CompileGraph(const char *model_buf, size_t size);
-  void RunGraph(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) override;
+  void RunGraph(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) override {};
+  void RunGraph(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, std::vector<tensor::TensorPtr> *outputs);
 
  private:
   void SetKernelInfo(const KernelGraph *kernel_graph);

@@ -19,7 +19,7 @@
 #include "src/fb_to_anf/minnie_build_graph.h"
 #include "operator/ops.h"
 #include "session/session_factory.h"
-
+#include "mindspore/lite/src/train/train_session.h"
 namespace mindspore::inference {
 int Session::Init(const std::string &device, uint32_t device_id) {
   MS_LOG(ERROR) << "TODO InitSession for device, return nullptr";
@@ -35,7 +35,34 @@ uint32_t Session::CompileGraph(const FuncGraphPtr funcGraphPtr) {
 }
 
 MultiTensor Session::RunGraph(uint32_t graph_id, const std::vector<std::shared_ptr<inference::MSTensor>> &inputs) {
-  MS_LOG(ERROR) << "TODO RunGraph for minnie, return empty vector";
+
+
+  std::vector<tensor::TensorPtr> inTensors;
+  bool has_error = false;
+  std::transform(inputs.begin(), inputs.end(), inTensors.begin(),
+                 [&has_error](const std::shared_ptr<inference::MSTensor> &tensor_ptr) -> tensor::TensorPtr {
+                     if (tensor_ptr == nullptr) {
+                       MS_LOG(WARNING) << "input MSTensor is nullptr, return nullptr";
+                       has_error = true;
+                       return nullptr;
+                     }
+                     auto tensor = static_cast<inference::Tensor *>(tensor_ptr.get());
+                     if (tensor == nullptr) {
+                       MS_LOG(ERROR) << "Can not cast input MSTensor to tensor";
+                       has_error = true;
+                       return nullptr;
+                     }
+                     return tensor->tensor();
+                 });
+  if (has_error) {
+    MS_LOG(ERROR) << "Init Tensor failed, returning empty result";
+    std::vector<std::vector<std::shared_ptr<inference::MSTensor>>> multiTensor;
+    return multiTensor;
+  }
+  std::vector<tensor::TensorPtr> outputs;
+  session::TrainSession *train_session = dynamic_cast<session::TrainSession *>(session_impl_.get());
+  train_session->RunGraph(graph_id, inTensors, &outputs);
+
   std::vector<std::vector<std::shared_ptr<inference::MSTensor>>> ret;
   return ret;
 }
