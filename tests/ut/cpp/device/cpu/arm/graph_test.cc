@@ -83,7 +83,7 @@ char *ReadModelFile(const char *file, size_t *size) {
   return buf.release();
 }
 
-TEST_F(TestLiteInference, BuildGraph) {
+TEST_F(TestLiteInference, Net) {
   auto msGraph = std::make_shared<lite::GraphDefT>();
   msGraph->name = "graph";
   auto msSubgraph = std::make_unique<lite::SubGraphDefT>();
