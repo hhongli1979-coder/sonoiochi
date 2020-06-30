@@ -41,7 +41,7 @@ add_library(_converter_obj OBJECT ${CONVERTER_SRC})
 file(GLOB_RECURSE CONVERTER_UTILS_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     "../../../utils/load_onnx/anf_converter.cc"
     "../../../utils/load_onnx/anf_model_parser.cc"
-    "../fb_to_anf/minnie_build_graph.cc"
+    "../../../../lite/src/fb_to_anf/minnie_build_graph.cc"
 )
 
 #add_library(_converter_utils_obj OBJECT ${CONVERTER_UTILS_SRC})

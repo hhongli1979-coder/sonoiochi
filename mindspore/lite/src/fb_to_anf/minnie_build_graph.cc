@@ -18,10 +18,9 @@
 
 #include <vector>
 #include <string>
-#include "tools/lite/fb_to_anf/minnie_build_graph.h"
+#include "minnie_build_graph.h"
 #include "mindspore/lite/schema/inner/ms_generated.h"
 #include "ir/dtype.h"
-//#include "minnie/param_value_minnie.h"
 #include "ir/primitive_base.h"
 #include "ir/lite/param_value_lite.h"
 
