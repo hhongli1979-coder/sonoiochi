@@ -18,9 +18,9 @@
 #define MINDSPORE_CCSRC_DEVICE_CPU_ARM_EXECUTOR_H_
 
 #include <vector>
-#include "src/graph.h"
-#include "src/allocator.h"
-#include "schema/inner/ms_generated.h"
+#include "mindspore/lite/src/allocator.h"
+#include "mindspore/lite/src/lite_kernel.h"
+#include "mindspore/lite/schema/inner/ms_generated.h"
 
 namespace mindspore::device {
 int ExecuteKernels(std::vector<kernel::LiteKernelMod *> &kernels, Allocator *allocator = nullptr);

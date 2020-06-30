@@ -206,6 +206,10 @@ ConvParameter *PopulateConvParameter(const lite::OpDef &opDef) {
   return parameter.release();
 }
 
+ConvParameter *PopulateConvParameter(const CNodePtr &cNode) {
+  return nullptr;
+}
+
 SoftmaxParameter *PopulateSoftmaxParameter(const lite::OpDef &opDef) {
   auto softmax_attr = opDef.attr_as_SoftMax();
   std::unique_ptr<SoftmaxParameter> parameter(new SoftmaxParameter);
@@ -243,6 +247,17 @@ OpParameter *PopulateParameter(const lite::OpDef &opDef) {
       return reinterpret_cast<OpParameter *>(PopulateConvParameter(opDef));
     case lite::OpT_FullConnection:
       return reinterpret_cast<OpParameter *>(PopulateFullconnectionParameter(opDef));
+    default:
+      break;
+  }
+  return nullptr;
+}
+
+OpParameter* PopulateParameter(const CNodePtr &cNode) {
+  auto op_type = lite::OpT_Conv2D;
+  switch (op_type) {
+    case lite::OpT_Conv2D:
+      return reinterpret_cast<OpParameter *>(PopulateConvParameter(cNode));
     default:
       break;
   }

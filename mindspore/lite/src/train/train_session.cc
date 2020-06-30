@@ -14,15 +14,13 @@
  * limitations under the License.
  */
 
-#include "src/train_session.h"
 #include <algorithm>
+#include "mindspore/lite/src/train/train_session.h"
 #include "ir/meta_tensor.h"
 #include "ir/anf.h"
 #include "kernel/kernel.h"
 #include "common/utils.h"
 #include "session/anf_runtime_algorithm.h"
-//#include "predict/predict.h"
-//#include "kernel/cpu/cpu_kernel_factory.h"
 
 namespace mindspore {
 namespace session {

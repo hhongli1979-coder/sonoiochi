@@ -15,8 +15,9 @@
  */
 
 #include "utils/log_adapter.h"
-#include "src/op_factory.h"
-#include "src/lite_session.h"
+#include "mindspore/lite/src/op_factory.h"
+#include "mindspore/lite/src/lite_session.h"
+
 using mindspore::kernel::LiteKernelMod;
 using mindspore::device::Context;
 

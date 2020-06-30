@@ -21,8 +21,8 @@
 #include "src/context.h"
 #include "src/executor.h"
 
-#include "schema/inner/ms_generated.h"
-#include "src/lite_inference.h"
+#include "mindspore/lite/schema/inner/ms_generated.h"
+#include "mindspore/lite/include/lite_inference.h"
 
 namespace mindspore::lite::inference {
 

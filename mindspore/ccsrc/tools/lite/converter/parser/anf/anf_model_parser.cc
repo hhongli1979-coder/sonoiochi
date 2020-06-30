@@ -57,5 +57,21 @@ GraphDefT *AnfModelParser::Parse(const std::string &modelFile, const std::string
 
   return graphDef;
 }
+
+FuncGraphPtr AnfModelParser::Parse2Anf(const std::string &modelFile, const std::string &weightFile) {
+  size_t size = 0;
+  char *graphBuf = ReadFile(modelFile.c_str(), &size);
+  if (graphBuf == nullptr) {
+    MS_LOG(ERROR) << "Load graph failed";
+    return nullptr;
+  }
+  // load onnx
+  auto anf_graph = lite::AnfConverter::RunAnfConverter(graphBuf, size);
+  if (anf_graph == nullptr) {
+    MS_LOG(ERROR) << "RunAnfConverter failed";
+    return nullptr;
+  }
+  return anf_graph;
+}
 }  // namespace lite
 }  // namespace mindspore

@@ -32,6 +32,7 @@ class AnfModelParser : public ModelParser {
   virtual ~AnfModelParser();
 
   mindspore::lite::GraphDefT *Parse(const std::string &modelFile, const std::string &weightFile) override;
+  FuncGraphPtr Parse2Anf(const std::string &modelFile, const std::string &weightFile) override;
 };
 }  // namespace lite
 }  // namespace mindspore
