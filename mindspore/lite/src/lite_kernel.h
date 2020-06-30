@@ -91,11 +91,11 @@ class LiteKernelMod : public KernelMod {
 
 typedef LiteKernelMod *(*KernelCreator)(const std::vector<tensor::Tensor *> &inputs,
                                         const std::vector<tensor::Tensor *> &outputs, const OpParameter *opParameter,
-                                        const device::Context *ctx, const KernelDesc &desc);
+                                        const lite::Context *ctx, const KernelDesc &desc);
 
 // typedef LiteKernelMod *(*KernelCreator)(const std::vector<tensor::Tensor *> &inputs,
 //                                        const std::vector<tensor::Tensor *> &outputs, const CNodePtr &node,
-//                                        const device::Context *ctx, const KernelDesc &desc);
+//                                        const lite::Context *ctx, const KernelDesc &desc);
 
 class LiteKernelModUtil {
   int SetInput(LiteKernelMod &kernelMod, std::vector<tensor::Tensor *> inputs);

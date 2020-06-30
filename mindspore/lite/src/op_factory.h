@@ -24,7 +24,7 @@
 #include "ir/tensor.h"
 #include "schema/ms_generated.h"
 
-namespace mindspore::device {
+namespace mindspore::lite {
 class OpFactory {
  public:
   OpFactory();
@@ -38,6 +38,6 @@ class OpFactory {
   kernel::LiteKernelMod *GetOp(const std::vector<tensor::Tensor *> &inputs,
                                const std::vector<tensor::Tensor *> &outputs, const CNodePtr &cNode, const Context *ctx);
 };
-}  // namespace mindspore::device
+}  // namespace mindspore::lite
 
 #endif  // MINDSPORE_CCSRC_DEVICE_CPU_ARM_OP_FACTORY_H_

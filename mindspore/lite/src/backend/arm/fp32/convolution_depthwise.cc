@@ -19,7 +19,7 @@
 #include "src/op_registry.h"
 #include "src/backend/arm/opclib/opclib.h"
 
-using mindspore::device::OpRegistrar;
+using mindspore::lite::OpRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::OpT_DepthwiseConv2D;
 
@@ -95,7 +95,7 @@ int ConvolutionDepthwiseCPUKernel::Run() {
 
 kernel::LiteKernelMod *CpuConvDwFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                   const std::vector<tensor::Tensor *> &outputs,
-                                                  const OpParameter *opParameter, const device::Context *ctx,
+                                                  const OpParameter *opParameter, const lite::Context *ctx,
                                                   const kernel::KernelDesc &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == lite::OpT_Conv2D);

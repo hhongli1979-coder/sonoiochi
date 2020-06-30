@@ -24,10 +24,11 @@
 #include "src/allocator.h"
 #include "src/executor.h"
 #include "device/kernel_runtime.h"
+#include "device/device_address.h"
 #include "src/lite_kernel.h"
 #include "session/kernel_graph.h"
-namespace mindspore::device::cpu {
-class LiteInferKernelRuntime : public KernelRuntime {
+namespace mindspore::lite::cpu {
+class LiteInferKernelRuntime : public device::KernelRuntime {
  public:
   LiteInferKernelRuntime() = default;
   ~LiteInferKernelRuntime() override = default;
@@ -50,7 +51,7 @@ class LiteInferKernelRuntime : public KernelRuntime {
 
  protected:
   bool SyncStream() override { return true; };
-  DeviceAddressPtr CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
+  device::DeviceAddressPtr CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
                                        TypeId type_id) override {
     return nullptr;
   };
@@ -61,6 +62,6 @@ class LiteInferKernelRuntime : public KernelRuntime {
   KernelGraphPtr kernel_graph;
 };
 
-}  // namespace mindspore::device::cpu
+}  // namespace mindspore::lite::cpu
 
 #endif  // MINDSPORE_CCSRC_DEVICE_CPU_CPU_KERNEL_RUNTIME_H_

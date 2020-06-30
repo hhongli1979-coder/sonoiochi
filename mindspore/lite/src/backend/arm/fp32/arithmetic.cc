@@ -20,7 +20,7 @@
 #include "kernel/cpu/arm/fp32/arithmetic.h"
 #include "device/cpu/arm/op_registry.h"
 
-using mindspore::device::OpRegistrar;
+using mindspore::lite::OpRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
 
 #define kArithOpInputNum 2
@@ -131,7 +131,7 @@ int ArithmeticCPUKernel::Run() {
 
 kernel::LiteKernelMod *CpuArithmeticFp32KernelCreator(const std::vector<const tensor::Tensor *> &inputs,
                                                       const std::vector<const tensor::Tensor *> &outputs,
-                                                      const OpParameter *opParameter, const device::Context *ctx,
+                                                      const OpParameter *opParameter, const lite::Context *ctx,
                                                       const kernel::KernelDesc &desc) {
   auto *parameter = new ArithmeticParameter();
   // parameter->op_parameter.name = opDef.name()->str().data();

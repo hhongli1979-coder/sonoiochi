@@ -18,6 +18,7 @@
 #include "utils/base_ref.h"
 #include "src/fb_to_anf/minnie_build_graph.h"
 #include "operator/ops.h"
+#include "session/session_factory.h"
 
 namespace mindspore::inference {
 int Session::Init(const std::string &device, uint32_t device_id) {
@@ -25,9 +26,12 @@ int Session::Init(const std::string &device, uint32_t device_id) {
   return 0;
 }
 
+Session::Session(std::shared_ptr<session::SessionBasic> session_basic) {
+  this->session_impl_ = session_basic;
+}
+
 uint32_t Session::CompileGraph(const FuncGraphPtr funcGraphPtr) {
-  MS_LOG(ERROR) << "TODO CompileGraph for minnie, return 1";
-  return 1;
+  return session_impl_->CompileGraph(NOT_NULL(funcGraphPtr));
 }
 
 MultiTensor Session::RunGraph(uint32_t graph_id, const std::vector<std::shared_ptr<inference::MSTensor>> &inputs) {
@@ -43,7 +47,9 @@ FuncGraphPtr LoadModel(const char *model_buf, size_t size, const std::string &de
 }
 
 std::shared_ptr<Session> CreateSession(const std::string &device, uint32_t device_id) {
-  MS_LOG(ERROR) << "TODO CreateSession for device, return nullptr";
-  return nullptr;
+  auto trainSession = session::SessionFactory::Get().Create(device);
+  //nullptr
+  auto session = std::make_shared<mindspore::inference::Session>(trainSession);
+  return session;
 }
 }  // namespace mindspore::inference

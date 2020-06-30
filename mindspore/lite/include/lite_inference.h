@@ -30,7 +30,7 @@ class MS_API Session {
  public:
   Session() = default;
 
-  static Session *CreateSession(mindspore::device::Context *context);
+  static Session *CreateSession(mindspore::lite::Context *context);
 
   virtual int CompileGraph(const mindspore::lite::GraphDef *graphdef) = 0;
 
