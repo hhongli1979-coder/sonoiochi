@@ -157,7 +157,6 @@ TEST_F(TestLiteInference, BuildGraph) {
 
   char *modelbuf = ReadModelFile(file, &model_size);
   auto graph = mindspore::lite::inference::LoadModel(modelbuf, model_size);
-  session->CompileGraph(graph);
   auto session = mindspore::lite::inference::Session::CreateSession(&context);
   session->CompileGraph(graph);
   std::vector<inference::MSTensor *> inputs;
@@ -168,7 +167,7 @@ TEST_F(TestLiteInference, BuildGraph) {
 #endif
 }
 
-TEST_F(TestGraph, LoadGraph) {
+TEST_F(TestLiteInference, Conv) {
   auto msGraph = std::make_shared<lite::GraphDefT>();
   msGraph->name = "graph";
   auto msSubgraph = std::make_unique<lite::SubGraphDefT>();
@@ -235,8 +234,7 @@ TEST_F(TestGraph, LoadGraph) {
   mindspore::lite::Context context;
   context.allocator = nullptr;
   context.deviceCtx.type = mindspore::lite::DeviceType::DT_CPU;
-  auto graph = mindspore::lite::inference::LoadModel(content, size);
-  session->CompileGraph(graph);
+  auto graph = mindspore::lite::inference::LoadModel((char*)content, size);
   auto session = mindspore::lite::inference::Session::CreateSession(&context);
   session->CompileGraph(graph);
   std::vector<inference::MSTensor *> inputs;
