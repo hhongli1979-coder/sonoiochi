@@ -14,4 +14,4 @@
  * limitations under the License.
  */
 
-#include "reduce.h"
+#include "src/backend/arm/opclib/reduce.h"

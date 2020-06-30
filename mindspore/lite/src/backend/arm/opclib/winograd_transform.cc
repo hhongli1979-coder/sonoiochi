@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "winograd_transform.h"
+#include "src/backend/arm/opclib/winograd_transform.h"
 
 // fp32 conv winograd
 void WinogradFilterTransPrepare(Packed *trans_matrix, int unit, int in_channel_block_num, int out_channel_block_num) {

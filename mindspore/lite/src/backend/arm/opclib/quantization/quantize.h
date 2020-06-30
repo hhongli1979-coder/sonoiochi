@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_QUANTIZATION_QUANTIZE_H_
-#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_QUANTIZATION_QUANTIZE_H_
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_QUANTIZATION_QUANTIZE_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_QUANTIZATION_QUANTIZE_H_
 
 #include <stdint.h>
 #include <math.h>
@@ -80,4 +80,4 @@ inline void QuantizeMultiplierSmallerThanOne(double double_multiplier, int32_t *
   *right_shift = -shift;
 }
 
-#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_QUANTIZATION_QUANTIZE_H_
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_QUANTIZATION_QUANTIZE_H_

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "opclib.h"
-#include "winograd_transform.h"
+#include "src/backend/arm/opclib/opclib.h"
+#include "src/backend/arm/opclib/winograd_transform.h"
 
 extern "C" {
 #ifdef __aarch64__

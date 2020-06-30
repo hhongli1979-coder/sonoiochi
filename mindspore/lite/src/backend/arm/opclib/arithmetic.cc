@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "arithmetic.h"
 #include <string.h>
+#include "src/backend/arm/opclib/arithmetic.h"
 
 void TileOneDimension(float *inData, float *outData, int dim, size_t ndim, int *inShape, int *inStrides,
                       int *outStrides, int *multiple) {

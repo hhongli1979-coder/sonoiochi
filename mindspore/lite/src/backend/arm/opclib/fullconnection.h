@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_FC_H
-#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_FC_H
-#include "op_base.h"
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FC_H
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FC_H
+#include "src/backend/arm/opclib/op_base.h"
 
 struct FullconnectionParameter {
     OpParameter op_parameter;
@@ -29,4 +29,4 @@ struct FullconnectionParameter {
 };
 
 
-#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_FC_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FC_H

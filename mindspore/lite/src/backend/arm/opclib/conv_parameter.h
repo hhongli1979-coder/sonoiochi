@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_CONV_PARAMETER_H
-#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_CONV_PARAMETER_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_PARAMETER_H
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_PARAMETER_H
 
 #ifdef MS_USE_NEON
 #include <arm_neon.h>
 #endif
-#include "op_base.h"
+#include "src/backend/arm/opclib/op_base.h"
 
 //#define tile_num 8
 #define TILE_NUM 8
@@ -75,4 +75,4 @@ struct ConvParameter {
 };
 
 
-#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_CONV_PARAMETER_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_PARAMETER_H

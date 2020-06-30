@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_POOLING_H
-#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_POOLING_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_POOLING_H
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_POOLING_H
 
-#include "op_base.h"
+#include "src/backend/arm/opclib/op_base.h"
 
 struct PoolingParameter {
     OpParameter op_parameter;
@@ -50,4 +50,4 @@ void AvgPooling(const float *input_ptr, float *output_ptr, PoolingParameter *poo
 
 void MaxPooling(const float *input_ptr, float *output_ptr, PoolingParameter *pooling_param);
 
-#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_POOLING_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_POOLING_H

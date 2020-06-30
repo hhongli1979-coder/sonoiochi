@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_CONVOLUTION_3X3_H_
-#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_CONVOLUTION_3X3_H_
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CONVOLUTION_3X3_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CONVOLUTION_3X3_H_
 
 #include <vector>
 #include "src/lite_kernel.h"
@@ -54,4 +54,4 @@ class Convolution3x3CPUKernel : public LiteKernelMod {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_CONVOLUTION_3X3_H_
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CONVOLUTION_3X3_H_

@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_WINOGRAD_UTILS_H_
-#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_WINOGRAD_UTILS_H_
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_WINOGRAD_UTILS_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_WINOGRAD_UTILS_H_
 
 #ifdef ENABLE_ARM
 #include <arm_neon.h>
 #endif
-#include "matrix_table.h"
-#include "conv.h"
+#include "src/backend/arm/opclib/matrix_table.h"
+#include "src/backend/arm/opclib/conv.h"
 
 #define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
 
@@ -111,4 +111,4 @@ InputTransformUnitFunc GetInputTransFunc(int input_unit);
 
 OutputTransformUnitFunc GetOutputTransFunc(int input_unit, int output_unit);
 
-#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_WINOGRAD_UTILS_H_
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_WINOGRAD_UTILS_H_

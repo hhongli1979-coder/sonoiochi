@@ -14,21 +14,21 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_OPCLIB_H
-#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_OPCLIB_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OPCLIB_H
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OPCLIB_H
 
 #ifdef MS_USE_NEON
 #include <arm_neon.h>
 #endif
-#include "pack.h"
-#include "op_attribute.h"
-#include "winograd_transform.h"
-#include "conv.h"
-#include "concat.h"
-#include "fullconnection.h"
-#include "pooling.h"
-#include "reshape.h"
-#include "softmax.h"
-#include "fused_batchnorm.h"
+#include "src/backend/arm/opclib/pack.h"
+#include "src/backend/arm/opclib/op_attribute.h"
+#include "src/backend/arm/opclib/winograd_transform.h"
+#include "src/backend/arm/opclib/conv.h"
+#include "src/backend/arm/opclib/concat.h"
+#include "src/backend/arm/opclib/fullconnection.h"
+#include "src/backend/arm/opclib/pooling.h"
+#include "src/backend/arm/opclib/reshape.h"
+#include "src/backend/arm/opclib/softmax.h"
+#include "src/backend/arm/opclib/fused_batchnorm.h"
 
-#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_OPCLIB_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OPCLIB_H

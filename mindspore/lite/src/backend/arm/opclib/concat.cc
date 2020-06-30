@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "opclib.h"
+#include "src/backend/arm/opclib/opclib.h"
 
 void Concat(float **inputs, float *output_ptr, int input_num, int **input_shapes, int axis, const int *out_shape) {
   int out_concat_shape = out_shape[axis];
