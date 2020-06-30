@@ -79,16 +79,6 @@ def test_shuffle():
         for t1, t2 in zip(d1, d2):
             assert np.array_equal(t1, t2)
 
-    ds.config.set_seed(1)
-    TRAIN_FILE = '../data/dataset/testCLUE/afqmc/train.json'
-    data1 = ds.CLUEDataset(TRAIN_FILE, task='AFQMC', usage='train', shuffle=ds.Shuffle.GLOBAL)
-    data2 = ds.CLUEDataset(TRAIN_FILE, task='AFQMC', usage='train', shuffle=ds.Shuffle.FILES)
-    data2 = data2.shuffle(10000)
-
-    for d1, d2 in zip(data1, data2):
-        for t1, t2 in zip(d1, d2):
-            assert np.array_equal(t1, t2)
-
 
 if __name__ == "__main__":
     test_map_reorder0()

@@ -60,13 +60,13 @@ enum OpName {
   kManifest,
   kVoc,
   kCoco,
+  kFactory,
   kCifar10,
   kCifar100,
   kCelebA,
   kRandomData,
   kTextFile,
-  kBuildVocab,
-  kClue
+  kBuildVocab
 };
 
 // The C++ binder class that we expose to the python script.
@@ -153,6 +153,8 @@ class DEPipeline {
 
   Status ParseCifar10Op(const py::dict &args, std::shared_ptr<DatasetOp> *top, std::shared_ptr<DatasetOp> *bottom);
 
+  Status ParseFactoryOp(const py::dict &args, std::shared_ptr<DatasetOp> *ptr, std::shared_ptr<DatasetOp> *bottom);
+
   Status ParseCifar100Op(const py::dict &args, std::shared_ptr<DatasetOp> *top, std::shared_ptr<DatasetOp> *bottom);
 
   Status ParseRandomDataOp(const py::dict &args, std::shared_ptr<DatasetOp> *top, std::shared_ptr<DatasetOp> *bottom);
@@ -170,8 +172,6 @@ class DEPipeline {
   Status ParseTextFileOp(const py::dict &args, std::shared_ptr<DatasetOp> *top, std::shared_ptr<DatasetOp> *bottom);
 
   Status ParseBuildVocabOp(const py::dict &args, std::shared_ptr<DatasetOp> *top, std::shared_ptr<DatasetOp> *bottom);
-
-  Status ParseClueOp(const py::dict &args, std::shared_ptr<DatasetOp> *top, std::shared_ptr<DatasetOp> *bottom);
 
  private:
   // Execution tree that links the dataset operators.
