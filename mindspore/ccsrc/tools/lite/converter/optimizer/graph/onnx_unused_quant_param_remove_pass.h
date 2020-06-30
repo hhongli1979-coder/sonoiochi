@@ -21,7 +21,7 @@
 #include "tools/lite/converter/optimizer.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 class OnnxUnusedQuantParamRemovePass : public GraphPass {
  public:
   OnnxUnusedQuantParamRemovePass() = default;
@@ -30,7 +30,7 @@ class OnnxUnusedQuantParamRemovePass : public GraphPass {
 
   STATUS Run(GraphDefT *graph) override;
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_ONNX_UNUSED_QUNAT_NODE_REMOVE_PASS_H

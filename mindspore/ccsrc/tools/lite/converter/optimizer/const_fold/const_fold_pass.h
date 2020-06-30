@@ -25,7 +25,7 @@
 #include "src/op.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 class ConstFoldPass : public NodePass {
  public:
   explicit ConstFoldPass(OpT opType) : opType(opType){};
@@ -57,7 +57,7 @@ class ConstFoldPass : public NodePass {
   std::vector<Tensor *> outputs;
   OpBase *op = nullptr;
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_CONST_FOLD_PASS_H

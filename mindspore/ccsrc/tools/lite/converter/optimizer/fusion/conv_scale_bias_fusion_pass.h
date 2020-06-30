@@ -11,7 +11,7 @@
 #include "fusion_pass.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 struct BNWeightTensors {
   TensorDefT *meanTensor = nullptr;
   TensorDefT *varianceTensor = nullptr;
@@ -57,7 +57,7 @@ class ConvScaleBiasFusionPass : public FusionPass {
   std::unique_ptr<TensorDefT> newWeightTensor = nullptr;
   std::unique_ptr<TensorDefT> newBiasTensor = nullptr;
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_CONV_SCALE_BIAS_FUSION_PASS_H

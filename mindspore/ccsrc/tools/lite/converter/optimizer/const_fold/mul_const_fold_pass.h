@@ -21,7 +21,7 @@
 #include "converter/common/tensor_util.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 class MulConstFoldPass : public ConstFoldPass {
  public:
   MulConstFoldPass() : ConstFoldPass(OpT_Mul){};
@@ -34,7 +34,7 @@ class MulConstFoldPass : public ConstFoldPass {
 
   STATUS DoFold(SubGraphDefT *subGraph, OpDefT *node) override;
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_MUL_CONST_FOLD_PASS_H

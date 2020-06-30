@@ -22,6 +22,7 @@
 #include "ir/meta_tensor.h"
 #include "include/ms_tensor.h"
 #include "ir/dtype/type.h"
+#include "device/cpu/arm/allocator.h"
 
 namespace mindspore {
 namespace tensor {
@@ -51,15 +52,20 @@ class Tensor : public MetaTensor {
 
   size_t Size() const { return MetaTensor::ElementsNum() * GetTypeByte(TypeIdToType(this->data_type_)); }
 
-  int MallocData() {
+  int MallocData(device::Allocator *allocator = nullptr) {
     if (nullptr != this->data_) {
       return 0;
     }
-    this->data_ = malloc(this->Size());
+    if (nullptr == allocator) {
+      this->data_ = malloc(this->Size());
+    } else {
+      this->data_ = allocator->Malloc(this->Size());
+    }
     if (nullptr == this->data_) {
       MS_LOG(ERROR) << "Malloc tensor data failed";
       return -1;
     }
+
     return 0;
   }
 

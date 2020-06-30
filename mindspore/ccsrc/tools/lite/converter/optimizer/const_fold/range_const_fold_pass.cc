@@ -19,7 +19,7 @@
 #include "src/operator/cpu/creator/range.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 #define kRangeOutputNum 1
 
 STATUS RangeConstFoldPass::Run(GraphNode *graphNode) { return ConstFoldPass::Run(graphNode); }
@@ -63,5 +63,5 @@ STATUS RangeConstFoldPass::DoFold(SubGraphDefT *subGraph, OpDefT *node) {
   CopyTensor2TensorDefT(outputs.front(), this->outputTensor);
   return RET_OK;
 }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

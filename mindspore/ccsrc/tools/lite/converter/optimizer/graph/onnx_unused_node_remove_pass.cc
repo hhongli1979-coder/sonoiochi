@@ -31,7 +31,7 @@
 #include "onnx_unused_node_remove_pass.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 STATUS OnnxUnusedNodeRemovePass::Run(GraphDefT *graph) {
   MS_ASSERT(graph != nullptr);
   auto status = DeQuantNodeRemove(graph);
@@ -177,5 +177,5 @@ STATUS OnnxUnusedNodeRemovePass::TransposeNodeRemove(GraphDefT *graph) {
   }
   return RET_OK;
 }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

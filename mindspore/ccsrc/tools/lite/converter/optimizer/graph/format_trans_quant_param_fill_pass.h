@@ -21,7 +21,7 @@
 #include "tools/lite/converter/optimizer.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 class FormatTransNodeQuantParamFillPass : public GraphPass {
  public:
   FormatTransNodeQuantParamFillPass() = default;
@@ -30,7 +30,7 @@ class FormatTransNodeQuantParamFillPass : public GraphPass {
 
   STATUS Run(GraphDefT *graph) override;
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_FORMAT_TRANS_NODE_QUANT_PARAM_FILL_PASS_H

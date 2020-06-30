@@ -20,7 +20,7 @@
 #include "conv_activation_fusion_pass.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 class ConvRelu6FusionPass : public ConvActivationFusionPass {
  public:
   ConvRelu6FusionPass() = default;
@@ -36,7 +36,7 @@ class ConvRelu6FusionPass : public ConvActivationFusionPass {
 
   STATUS Run(GraphDefT *graph) override;
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_CONV_RELU6_FUSION_PASS_H

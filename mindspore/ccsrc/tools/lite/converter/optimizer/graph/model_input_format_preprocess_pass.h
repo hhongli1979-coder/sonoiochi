@@ -31,7 +31,7 @@ class ModelInputFormatPreProcessPass : public GraphPass {
 
   STATUS Run(GraphDefT *graph) override;
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_MODEL_FORMAT_PREPROCESS_PASS_H

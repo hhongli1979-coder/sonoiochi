@@ -20,7 +20,7 @@
 #include "fusion_pass.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 constexpr const char *kFormatTransNc2NhOp = "FormatTransNc2NhOp";
 constexpr const char *kFormatTransNh2NcOp = "FormatTransNh2NcOp";
 constexpr const char *kFormatTransPassOp = "FormatTransPassOp";
@@ -42,7 +42,7 @@ class FormatTransFusionPass : public FusionPass {
 
   STATUS Run(GraphDefT *graph) override;
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_FORMAT_TRANS_FUSION_PASS_H

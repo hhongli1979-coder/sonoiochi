@@ -25,7 +25,7 @@
 #include "common/common.h"
 #include "common/utils.h"
 namespace mindspore {
-namespace predict {
+namespace lite {
 template <typename T>
 T Transform(T axis) {
   T raxis;
@@ -311,7 +311,7 @@ class TFFormatTransPass : public GraphPass {
  private:
   size_t id;
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_FORMAT_TRANS_PASS_H

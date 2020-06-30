@@ -20,7 +20,7 @@
 #include "fusion_pass.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 class ConvBiasAddFusionPass : public FusionPass {
  public:
   ConvBiasAddFusionPass() = default;
@@ -42,7 +42,7 @@ class ConvBiasAddFusionPass : public FusionPass {
   float *newBiasData = nullptr;
   std::unique_ptr<TensorDefT> newBiasTensor = nullptr;
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_CONV_BIASADD_FUSION_PASS_H

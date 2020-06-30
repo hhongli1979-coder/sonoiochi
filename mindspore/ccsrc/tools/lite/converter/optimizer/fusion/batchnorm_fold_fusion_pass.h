@@ -20,7 +20,7 @@
 #include "fusion_pass.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 // input = input
 // weight = SimQuantPerChannel(weight * gamma / sigma)
 // bias = beta - gamma * mi / sigma
@@ -78,7 +78,7 @@ class BatchNormFoldFusionPass : public FusionPass {
   std::string withPrePatternName = "BNFoldFusionWithPre";
   std::string noPrePatternName = "BNFoldFusionNoPre";
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_BATCHNORM_FOLD_FUSION_PASS_H

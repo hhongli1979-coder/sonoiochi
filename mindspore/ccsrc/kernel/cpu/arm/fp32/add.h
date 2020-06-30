@@ -38,7 +38,8 @@ class AddCPUKernel : public LiteKernelMod {
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
     return false;
   };
-  int Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) override;
+  int Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs,
+           device::Context *context = nullptr) override;
   int InferShape() override;
   int ReSize() override;
   int Run() override;

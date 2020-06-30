@@ -22,7 +22,7 @@
 #include "common/op_utils.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 #define CONV_ACTIVATION_MATCH_PATH_LEN 2
 
 STATUS ConvActivationFusionPass::DefinePattern() {
@@ -95,5 +95,5 @@ STATUS ConvActivationFusionPass::Run(GraphDefT *graph) {
   return FusionPass::Run(graph);
 }
 
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

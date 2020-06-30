@@ -19,7 +19,7 @@
 #include "schema/inner/ms_generated.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 STATUS ConvReluFusionPass::DoFusion(GraphDefT *graph, std::string patternName,
                                     std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   return ConvActivationFusionPass::DoFusion(graph, patternName, matchedPath);
@@ -33,5 +33,5 @@ STATUS ConvReluFusionPass::SetActivationType() {
 }
 
 STATUS ConvReluFusionPass::DefinePattern() { return ConvActivationFusionPass::DefinePattern(); }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

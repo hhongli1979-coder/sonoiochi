@@ -21,7 +21,7 @@
 #include "utils/log_adapter.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 class WeightFormatPass : public NodePass {
  public:
   WeightFormatPass() = default;
@@ -32,25 +32,25 @@ class WeightFormatPass : public NodePass {
 
   void SetFmkType(FmkType fmkType);
 
-  STATUS Run(GraphNode *graphNode) override;
+  int Run(GraphNode *graphNode) override;
 
  private:
   // correct weightTensor->Format
-  STATUS ShapeFormatTrans(GraphNode *graphNode);
+  int ShapeFormatTrans(GraphNode *graphNode);
 
   // transform weightTensor data and format
   // if quant : conv transform dataFormat to NHWC, weight format to HWCK
   // if quant : depth transform dataFormat to NCHW, weight format to CKHW
-  STATUS QuantDataFormatTrans(GraphNode *graphNode);
+  int QuantDataFormatTrans(GraphNode *graphNode);
 
   // if no quant : transform dataFormat to NCHW, weight format to KCHW/CKHW
-  STATUS NonQuantDataFormatTrans(GraphNode *graphNode);
+  int NonQuantDataFormatTrans(GraphNode *graphNode);
 
  private:
   QuantType quantType = QuantType_QUANT_NONE;
   FmkType fmkType = FmkType_TF;
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_WEIGHT_FORMAT_PASS_H

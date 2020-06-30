@@ -1,0 +1,36 @@
+/**
+ * Copyright 2019 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#ifndef MINDSPORE_CCSRC_TOOLS_LITE_CONVERTER_PARSER_ANF_ANF_CONVERTER_H_
+#define MINDSPORE_CCSRC_TOOLS_LITE_CONVERTER_PARSER_ANF_ANF_CONVERTER_H_
+
+#include <string>
+#include <memory>
+#include "tools/lite/converter/converter.h"
+#include "tools/lite/common/module_registry.h"
+#include "tools/lite/converter/parser/anf/anf_model_parser.h"
+#include "tools/lite/converter/graphdef_transform.h"
+
+namespace mindspore::lite {
+class AnfConverter : public Converter {
+ public:
+  AnfConverter();
+
+  virtual ~AnfConverter();
+};
+}  // namespace mindspore
+
+#endif  // MINDSPORE_CCSRC_TOOLS_LITE_CONVERTER_PARSER_ANF_ANF_CONVERTER_H_

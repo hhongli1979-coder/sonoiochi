@@ -22,7 +22,7 @@
 #include "common/utils.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 #define kMinInputNum 1
 #define kOutputNum 1
 
@@ -280,5 +280,5 @@ std::unique_ptr<QuantParamArrayT> DTypeTransPass::GetQuantParam(std::unique_ptr<
 }
 
 void DTypeTransPass::SetInputDataDType(DataType dataType) { this->inputDataDType = dataType; }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

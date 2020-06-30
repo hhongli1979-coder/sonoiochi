@@ -79,7 +79,7 @@ TEST_F(TestGraph, BuildGraph) {
   mindspore::device::Context context;
   context.allocator = nullptr;
   context.deviceCtx.type = mindspore::device::DeviceType::DT_CPU;
-  auto *graph = device::Graph::CreateGraph(content, size, &context);
+  auto *orderedKernels = device::OrderedKernels::CreateFromSubGraphDef(content, size, &context);
   ASSERT_NE(nullptr, graph);
   auto &inputs = graph->GetInputs();
   for (auto *tensor : inputs) {

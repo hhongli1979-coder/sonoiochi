@@ -20,7 +20,7 @@
 #include "fusion_pass.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 constexpr const char *kQuantCastSrcOp = "QuantCastSrcOp";
 constexpr const char *kFormatTransOp = "FormatTransOp";
 constexpr const char *kQuantCastDstOp = "QuantCastDstOp";
@@ -41,7 +41,7 @@ class QuantCastFusionPass : public FusionPass {
 
   STATUS Run(GraphDefT *graph) override;
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_QUANT_CAST_FUSION_PASS_H

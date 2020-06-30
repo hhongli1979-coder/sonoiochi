@@ -23,7 +23,7 @@
 #include "schema/inner/ms_generated.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 #define kQuantCastMatchPathLen2 2
 #define kQuantCastMatchPathLen3 3
 
@@ -135,5 +135,5 @@ STATUS QuantCastFusionPass::DefinePattern() {
   }
   return RET_OK;
 }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

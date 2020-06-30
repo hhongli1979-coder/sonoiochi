@@ -21,16 +21,13 @@
 #include "ir/func_graph.h"
 
 #include "utils/log_adapter.h"
-#include "utils/load_onnx/anf_converter.h"
 #include "tools/lite/converter/parser/anf/anf_to_fb.h"
 #include "tools/lite/common/storage.h"
 #include "parser/caffe/caffe_converter.h"
+#include "parser/anf/anf_converter.h"
 //#include "parser/onnx/onnx_converter.h"
 //#include "parser/tflite/tflite_converter.h"
 using namespace std;
-
-#include "tools/lite/converter/anf_transform.h"
-#include "tools/lite/converter/parser/anf/anf_to_fb.h"
 
 namespace mindspore {
 namespace lite {
@@ -49,13 +46,13 @@ GraphDefT *Converter::Convert(const converter::Flags *flag) {
  }
  // GraphDefTransform is for graph optimization(e.g., operation fusion) and
  // quantization
-//  transform->SetGraphDef(graph);
+  transform->SetGraphDef(graph);
 //  transform->CreateQuantizer(flag);
-//  auto status = transform->Transform(*flag);
-//  if (status != 0) {
-//    MS_LOG(ERROR) << "Transform model failed " << status;
-//    return nullptr;
-//  }
+  auto status = transform->Transform(*flag);
+  if (status != 0) {
+    MS_LOG(ERROR) << "Transform model failed " << status;
+    return nullptr;
+  }
  return graph;
 }
 
@@ -79,7 +76,6 @@ int RunConverter(int argc, const char **argv) {
   GraphDefT *fb_graph = nullptr;
   switch (flags->fmk) {
       case FmkType_CAFFE: {
-        MS_LOG(INFO) << "Enter Caffe";
         CaffeConverter caffeConverter;
         fb_graph = caffeConverter.Convert(flags);
       } break;
@@ -92,36 +88,14 @@ int RunConverter(int argc, const char **argv) {
 //      fb_graph = tfLiteConverter.Convert(flags);
 //    } break;
     case FmkType_MS: {
-      size_t size = 0;
-      char *graphBuf = ReadFile(flags->modelFile.c_str(), &size);
-      if (graphBuf == nullptr) {
-        MS_LOG(ERROR) << "Load graph failed while running %s", modelName.c_str();
-        return 1;
-      }
-      auto anf_graph = lite::AnfConverter::RunAnfConverter(graphBuf, size);
-      //status = lite::RunAnfToFb(*anf_graph, fb_graph);
-
-      ///////////////// here
-      // fb -> anf: int RunBuildAnfGraph(const char *buf, size_t size, FuncGraphPtr old_graph)
-      //MinnieBuildGraph minnieBuildGraph;
-      //minnieBuildGraph.Build(graph);
-      //auto old_graph = minnieBuildGraph.CreateFromBuf(buf, size);
-
-      // anf_transform: Transform(const FuncGraphPtr kg, FuncGraphPtr new_graph)
-      AnfTransform anfTransformer;
-      FuncGraphPtr new_graph = anfTransformer.Transform(anf_graph);
-
-      //anf -> fb: int RunAnfToFb(FuncGraph &funcGraph, GraphDefT *graph)
-      AnfToFb anfToFb;
-      fb_graph = new GraphDefT;
-      status = anfToFb.Convert(*new_graph, fb_graph);
+      AnfConverter anfConverter;
+      fb_graph = anfConverter.Convert(flags);
       break;
     }
     default: {
       MS_LOG(ERROR) << "Unsupported fmkType: " << flags->fmk;
       return 1;
     }
-
   }
   ////   save graph to file
   Storage storage;

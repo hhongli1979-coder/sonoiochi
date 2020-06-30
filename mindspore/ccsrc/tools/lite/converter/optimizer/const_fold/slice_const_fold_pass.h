@@ -20,7 +20,7 @@
 #include "converter/optimizer/const_fold/const_fold_pass.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 // This Op only supports 1-4D cases
 class SliceConstFoldPass : public ConstFoldPass {
  public:
@@ -34,7 +34,7 @@ class SliceConstFoldPass : public ConstFoldPass {
 
   STATUS DoFold(SubGraphDefT *subGraph, OpDefT *node) override;
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_SLICE_CONST_FOLD_PASS_H

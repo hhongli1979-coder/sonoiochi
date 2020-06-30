@@ -44,5 +44,5 @@ STATUS ModelInputFormatPreProcessPass::Run(GraphDefT *graph) {
   }
   return RET_OK;
 }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

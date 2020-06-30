@@ -21,7 +21,7 @@
 #include "tools/lite/converter/optimizer.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 class OnnxUnusedNodeRemovePass : public GraphPass {
  public:
   OnnxUnusedNodeRemovePass() = default;
@@ -37,7 +37,7 @@ class OnnxUnusedNodeRemovePass : public GraphPass {
 
   STATUS TransposeNodeRemove(GraphDefT *graph);
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_ONNX_UNUSED_NODE_REMOVE_PASS_H
