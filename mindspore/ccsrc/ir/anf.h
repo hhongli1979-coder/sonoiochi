@@ -21,6 +21,7 @@
 
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 #include <memory>
 #include <unordered_map>
@@ -150,7 +151,8 @@ class AnfNode : public Base {
   BaseShapePtr Shape() const;
 
   std::size_t hash() const override { return this->hash_(this); }
-  virtual std::string fullname_with_scope() { return ""; }
+  virtual std::string fullname_with_scope() { return fullname_with_scope_; }
+  void set_fullname_with_scope(std::string fullname_with_scope) {fullname_with_scope_ = std::move(fullname_with_scope);}
 
   virtual std::string DebugString(int recursive_level = 1) const { return ToString(); }
   virtual std::string DebugString(bool recursive) const { return DebugString(recursive ? 1 : 0); }
