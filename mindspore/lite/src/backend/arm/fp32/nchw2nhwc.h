@@ -13,44 +13,26 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_ADD_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_ADD_H
 
-#include <vector>
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_NCHW2NHWC_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_NCHW2NHWC_H_
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 #include "session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/op_attribute.h"
+#include "src/backend/arm/opclib/opclib.h"
+#include "src/backend/arm/opclib/nchw2nhwc.h"
 
 namespace mindspore::kernel {
-class AddCPUKernel : public LiteKernelMod {
+class Nchw2NhwcCPUKernel : public LiteKernelMod {
  public:
-  explicit AddCPUKernel(OpParameter *parameter) : LiteKernelMod(parameter){};
-  ~AddCPUKernel() override {
-    delete output_shape_;
-    free(input_sizes_);
-    for (size_t i = 0; i < input_num_; i++) {
-      free(*(input_shapes_ + i));
-    }
-  };
-  void InitKernel(const CNodePtr &kernel_node, MsContext ctx){};
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
-    return false;
-  };
+  explicit Nchw2NhwcCPUKernel(OpParameter *parameter) : LiteKernelMod(parameter){};
+  ~Nchw2NhwcCPUKernel() override = default;
+
   int Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) override;
   int InferShape() override;
   int ReSize() override;
   int Run() override;
-
- private:
-  uint8_t data_shape_{0};
-  int *input_sizes_{};
-  int **input_shapes_{};
-  int *output_shape_{};
-  int axis_;
-  size_t input_num_;
 };
 }  // namespace mindspore::kernel
-
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_ADD_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_NCHW2NHWC_H_

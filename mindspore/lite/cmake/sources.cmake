@@ -116,6 +116,8 @@ set(MINNIE_SRC
         ${SRC_DIR}/../lite/src/backend/arm/fp32/reshape.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/pooling.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/activation.cc
+        ${SRC_DIR}/../lite/src/backend/arm/fp32/nchw2nhwc.cc
+        ${SRC_DIR}/../lite/src/backend/arm/fp32/nhwc2nchw.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/reduce.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/softmax.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/convolution_depthwise.cc
@@ -124,6 +126,8 @@ set(MINNIE_SRC
         ${SRC_DIR}/../lite/src/backend/arm/opclib/concat.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/pooling.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/softmax.cc
+        ${SRC_DIR}/../lite/src/backend/arm/opclib/nchw2nhwc.cc
+        ${SRC_DIR}/../lite/src/backend/arm/opclib/nhwc2nchw.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/fused_batchnorm.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/winograd_utils.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/winograd_transform.cc
