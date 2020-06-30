@@ -21,7 +21,7 @@
 #include "session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/opclib.h"
 
-using mindspore::device::OpRegistrar;
+using mindspore::lite::OpRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::OpT_FusedBatchNorm;
 
@@ -69,7 +69,7 @@ int FusedBatchnormCPUKernel::Run() {
 
 kernel::LiteKernelMod *CpuFusedBatchnormKernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                       const std::vector<tensor::Tensor *> &outputs,
-                                                      const OpParameter *opParameter, const device::Context *ctx,
+                                                      const OpParameter *opParameter, const lite::Context *ctx,
                                                       const kernel::KernelDesc &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == lite::OpT_FusedBatchNorm);

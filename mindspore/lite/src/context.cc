@@ -16,7 +16,7 @@
 
 #include "src/context.h"
 
-namespace mindspore::device {
+namespace mindspore::lite {
 Context::Context() { allocator = Allocator::Create(); }
 
 Context::~Context() = default;
@@ -26,4 +26,4 @@ Context::Context(int threadNum, std::shared_ptr<Allocator> allocator, DeviceCont
   this->threadNum = threadNum;
   this->deviceCtx = std::move(deviceCtx);
 }
-}  // namespace mindspore::device
+}  // namespace mindspore::lite

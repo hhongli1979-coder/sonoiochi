@@ -16,7 +16,7 @@
 
 #include "mindspore/lite/src/executor.h"
 
-namespace mindspore::device {
+namespace mindspore::lite {
 int ExecuteKernels(std::vector<kernel::LiteKernelMod *> &kernels, Allocator *allocator) {
   for (auto *kernel : kernels) {
     MS_ASSERT(nullptr != kernel);
@@ -34,4 +34,4 @@ int ExecuteKernels(std::vector<kernel::LiteKernelMod *> &kernels, Allocator *all
   }
   return 0;
 }
-}  // namespace mindspore::device
+}  // namespace mindspore::lite

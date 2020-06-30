@@ -40,7 +40,14 @@ class TrainSession : public SessionBasic {
  private:
   void SetKernelInfo(const KernelGraph *kernel_graph);
   void BuildKernel(const KernelGraph *kernel_graph);
-  device::cpu::LiteInferKernelRuntime runtime_;
+  lite::cpu::LiteInferKernelRuntime runtime_;
+  struct kernel_relation {
+      std::string node_full_name;
+      std::vector<tensor::Tensor *> input_tensor;
+      std::vector<tensor::Tensor *> output_tensor;
+      bool is_conv2D = false;
+      CNodePtr cnode;
+  };
 };
 MS_REG_SESSION(kCPUDevice, TrainSession);
 }  // namespace session

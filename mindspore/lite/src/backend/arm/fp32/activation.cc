@@ -19,7 +19,7 @@
 #include "schema/op_generated.h"
 #include "src/op_registry.h"
 
-using mindspore::device::OpRegistrar;
+using mindspore::lite::OpRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::ActivationType_LEAKY_RELU;
 using mindspore::lite::ActivationType_RELU;
@@ -58,7 +58,7 @@ int ActivationCPUKernel::Run() {
 
 kernel::LiteKernelMod *CpuActivationFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                       const std::vector<tensor::Tensor *> &outputs,
-                                                      const OpParameter *opParameter, const device::Context *ctx,
+                                                      const OpParameter *opParameter, const lite::Context *ctx,
                                                       const kernel::KernelDesc &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == lite::OpT_Activation);

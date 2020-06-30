@@ -71,7 +71,7 @@ void CreateOutputsOfBn2Relu(const FuncGraphPtr &func_graph, const std::vector<An
   }
   auto bn2_relu = func_graph->NewCNode(bn2_relu_inputs);
   MS_EXCEPTION_IF_NULL(bn2_relu);
-  auto kernel_info = std::make_shared<device::KernelInfo>();
+  auto kernel_info = std::make_shared<lite::KernelInfo>();
   MS_EXCEPTION_IF_NULL(kernel_info);
   bn2_relu->set_kernel_info(kernel_info);
   auto types = {AnfAlgo::GetOutputInferDataType(relu_node, 0), AnfAlgo::GetOutputInferDataType(bn_node, 1),

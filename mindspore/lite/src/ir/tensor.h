@@ -52,7 +52,7 @@ class Tensor : public MetaTensor {
 
   size_t Size() const { return MetaTensor::ElementsNum() * GetTypeByte(TypeIdToType(this->data_type_)); }
 
-  int MallocData(device::Allocator *allocator = nullptr) {
+  int MallocData(lite::Allocator *allocator = nullptr) {
     if (nullptr != this->data_) {
       return 0;
     }

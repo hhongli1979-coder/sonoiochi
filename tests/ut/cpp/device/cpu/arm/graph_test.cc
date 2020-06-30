@@ -131,9 +131,9 @@ TEST_F(TestLiteInference, BuildGraph) {
   builder.Finish(offset);
   int size = builder.GetSize();
   auto *content = builder.GetBufferPointer();
-  mindspore::device::Context context;
+  mindspore::lite::Context context;
   context.allocator = nullptr;
-  context.deviceCtx.type = mindspore::device::DeviceType::DT_CPU;
+  context.deviceCtx.type = mindspore::lite::DeviceType::DT_CPU;
 #if 0
     auto graph = mindspore::lite::inference::LoadModel((char *)content, size);
 

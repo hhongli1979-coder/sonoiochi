@@ -18,7 +18,7 @@
 #include "mindspore/lite/src/op_factory.h"
 #include "mindspore/lite/src/lite_session.h"
 
-using mindspore::device::Context;
+using mindspore::lite::Context;
 using mindspore::kernel::LiteKernelMod;
 
 namespace mindspore::lite::inference {
@@ -159,7 +159,7 @@ int LiteInferenceSession::ConvertKernels(const lite::SubGraphDef *subGraphDef, C
     for (size_t j = 0; j < outIndexes->size(); j++) {
       outputs.emplace_back(this->tensors.at(size_t(outIndexes->GetAs<uint32_t>(j))));
     }
-    auto *kernel = device::OpFactory::GetInstance()->GetOp(inputs, outputs, *opDef, context);
+    auto *kernel = lite::OpFactory::GetInstance()->GetOp(inputs, outputs, *opDef, context);
     if (nullptr == kernel) {
       MS_LOG(ERROR) << "Create kernel return nullptr, name: " << opDef->name()->str()
                     << ", type: " << lite::EnumNameOpT(opDef->attr_type());

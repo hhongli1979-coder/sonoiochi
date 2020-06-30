@@ -30,7 +30,7 @@ class LiteInferenceSession : public Session {
  public:
   LiteInferenceSession();
   ~LiteInferenceSession();
-  int Init(mindspore::device::Context *context);
+  int Init(mindspore::lite::Context *context);
   int CompileGraph(const mindspore::lite::GraphDef *graphdef);
   std::vector<kernel::LiteKernelMod *> GetKernels() const;
   std::vector<tensor::Tensor *> &GetInputs() { return this->inTensors; }
@@ -54,9 +54,9 @@ class LiteInferenceSession : public Session {
   }
 
  protected:
-  int CompileGraph(const lite::SubGraphDef *subGraphDef, mindspore::device::Context *context);
+  int CompileGraph(const lite::SubGraphDef *subGraphDef, mindspore::lite::Context *context);
   int ConvertTensors(const lite::SubGraphDef *subGraphDef);
-  int ConvertKernels(const lite::SubGraphDef *subGraphDef, mindspore::device::Context *context);
+  int ConvertKernels(const lite::SubGraphDef *subGraphDef, mindspore::lite::Context *context);
   int InitGraphInOutTensor(const lite::SubGraphDef *subGraphDef);
   int SortKernels();
 
@@ -65,7 +65,7 @@ class LiteInferenceSession : public Session {
   std::vector<tensor::Tensor *> tensors;
   std::vector<tensor::Tensor *> inTensors;
   std::vector<tensor::Tensor *> outTensors;
-  mindspore::device::Context *context_;
+  mindspore::lite::Context *context_;
 };
 
 }  // namespace mindspore::lite::inference

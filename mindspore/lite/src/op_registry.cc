@@ -21,7 +21,7 @@ using mindspore::kernel::KernelCreator;
 using mindspore::kernel::KernelDesc;
 using mindspore::kernel::OP_ARCH;
 
-namespace mindspore::device {
+namespace mindspore::lite {
 OpRegistry::OpRegistry() {}
 
 OpRegistry::~OpRegistry() {}
@@ -49,4 +49,4 @@ void OpRegistry::RegOp(const OP_ARCH arch, const lite::OpT type, KernelCreator c
 bool OpRegistry::Merge(const std::unordered_map<KernelDesc, KernelCreator> &newCreators) { return false; }
 
 const std::map<KernelDesc, KernelCreator> &OpRegistry::GetOpCreators() { return creators; }
-}  // namespace mindspore::device
+}  // namespace mindspore::lite

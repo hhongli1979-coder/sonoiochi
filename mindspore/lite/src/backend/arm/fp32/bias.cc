@@ -18,7 +18,7 @@
 #include "schema/ms_generated.h"
 #include "src/op_registry.h"
 
-using mindspore::device::OpRegistrar;
+using mindspore::lite::OpRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::OpT_BiasAdd;
 
@@ -78,7 +78,7 @@ int BiasCPUKernel::Init() {
 
 kernel::LiteKernelMod *CpuBiasFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                 const std::vector<tensor::Tensor *> &outputs,
-                                                const OpParameter *opParameter, const device::Context *ctx,
+                                                const OpParameter *opParameter, const lite::Context *ctx,
                                                 const kernel::KernelDesc &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == lite::OpT_BiasAdd);

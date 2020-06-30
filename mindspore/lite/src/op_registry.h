@@ -24,7 +24,7 @@
 #include "src/lite_kernel.h"
 #include "schema/ms_generated.h"
 
-namespace mindspore::device {
+namespace mindspore::lite {
 class OpRegistry {
  public:
   OpRegistry();
@@ -63,6 +63,6 @@ class OpRegistrar {
 };
 
 #define REG_OP(arch, type, opCreater) static OpRegistrar g_##arch##type##OpReg(arch, type, opCreater);
-}  // namespace mindspore::device
+}  // namespace mindspore::lite
 
 #endif  // MINDSPORE_CCSRC_DEVICE_CPU_ARM_OP_REGISTRY_H_

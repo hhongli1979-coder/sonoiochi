@@ -17,7 +17,7 @@
 #include "src/allocator.h"
 #include "utils/log_adapter.h"
 
-namespace mindspore::device {
+namespace mindspore::lite {
 std::shared_ptr<Allocator> Allocator::Create() { return std::shared_ptr<Allocator>(new DefaultAllocator()); }
 
 DefaultAllocator::DefaultAllocator() {}
@@ -118,4 +118,4 @@ void DefaultAllocator::Clear() {
   freeList.clear();
   UnLock();
 }
-}  // namespace mindspore::device
+}  // namespace mindspore::lite
