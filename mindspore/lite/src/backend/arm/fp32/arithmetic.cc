@@ -81,7 +81,7 @@ int ArithmeticCPUKernel::InferShape() {
   }
 
   parameter->broadcasting_ = false;
-  std::vector<int> out_shape{parameter->ndim_};
+  std::vector<int> out_shape{(int)parameter->ndim_};
   for (size_t i = 0; i < parameter->ndim_; i++) {
     if (parameter->in_shape0_[i] != parameter->in_shape1_[i]) {
       parameter->broadcasting_ = true;

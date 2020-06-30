@@ -20,7 +20,7 @@
 #include <vector>
 #include "src/lite_kernel.h"
 #include "src/backend/arm/opclib/arithmetic.h"
-#include "tools/lite/schema/ms_generated.h"
+#include "schema/ms_generated.h"
 #include "ir/anf.h"
 
 using mindspore::lite::OpT_Add;

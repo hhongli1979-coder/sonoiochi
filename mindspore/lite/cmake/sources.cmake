@@ -122,6 +122,7 @@ set(MINNIE_SRC
         ${SRC_DIR}/../lite/src/backend/arm/fp32/softmax.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/convolution_depthwise.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/fused_batchnorm.cc
+        ${SRC_DIR}/../lite/src/backend/arm/fp32/arithmetic.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/reshape.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/concat.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/pooling.cc
