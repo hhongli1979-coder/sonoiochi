@@ -38,6 +38,7 @@ class LiteInferenceSession : public Session {
 
   std::vector<mindspore::inference::MSTensor *> RunGraph(const std::vector<mindspore::inference::MSTensor *> &inputs) {
     // TODO: check input
+    std::cout << inputs.size() << ", inTensors " << inTensors.size() << std::endl;
     for (size_t i = 0; i < inputs.size(); i++) {
       inTensors[i]->SetData(inputs[i]->MutableData());
     }
