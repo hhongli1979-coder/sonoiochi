@@ -32,7 +32,10 @@ void ActivationCPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx)
 
 int ActivationCPUKernel::Init() { return 0; }
 
-int ActivationCPUKernel::InferShape() { return 0; }
+int ActivationCPUKernel::InferShape() {
+    outputs_[0]->set_shape(inputs_[0]->shape());
+    return 0;
+}
 
 int ActivationCPUKernel::ReSize() { return 0; }
 
