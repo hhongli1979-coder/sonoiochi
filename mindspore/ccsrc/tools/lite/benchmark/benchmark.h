@@ -29,7 +29,7 @@
 #include "tools/lite/common/flag_parser.h"
 #include "tools/lite/common/file_utils.h"
 #include "tools/lite/common/utils.h"
-#include "tools/lite/schema/inner/ms_generated.h"
+#include "mindspore/lite/schema/inner/ms_generated.h"
 #include "include/inference.h"
 
 namespace mindspore::lite {

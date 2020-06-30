@@ -22,7 +22,7 @@
 #include "nlohmann/json.hpp"
 #include "ir/tensor.h"
 #else
-#include "ir/lite/tensor.h"
+#include "mindspore/lite/src/ir/tensor.h"
 #endif
 #include "ir/anf.h"
 #include "ir/dtype.h"

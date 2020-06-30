@@ -1,0 +1,133 @@
+/**
+ * Copyright 2020 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#ifndef MINDSPORE_CCSRC_IR_LITE_TENSOR_H_
+#define MINDSPORE_CCSRC_IR_LITE_TENSOR_H_
+
+#include <memory>
+#include <vector>
+#include "ir/meta_tensor.h"
+#include "include/ms_tensor.h"
+#include "ir/dtype/type.h"
+#include "src/allocator.h"
+
+namespace mindspore {
+namespace tensor {
+class Tensor : public MetaTensor {
+ public:
+  Tensor() : MetaTensor() {}
+
+  Tensor(const TypeId data_type, const std::vector<int> &shape, bool isConst = false);
+
+  Tensor(const TypePtr &type_ptr, const std::vector<int> &shape, bool isConst = false);
+
+  Tensor(const Tensor &tensor);
+
+  ~Tensor();
+
+  int CopyTensorData(const Tensor &srcTensor);
+
+  int CopyTensor(const Tensor &srcTensor, bool copyData = false);
+
+  MS_DECLARE_PARENT(Tensor, MetaTensor)
+
+  virtual Tensor &operator=(const Tensor &tensor);
+
+  virtual bool operator==(const Tensor &tensor);
+
+  bool operator==(const Value &other) const override;
+
+  size_t Size() const { return MetaTensor::ElementsNum() * GetTypeByte(TypeIdToType(this->data_type_)); }
+
+  int MallocData(device::Allocator *allocator = nullptr) {
+    if (nullptr != this->data_) {
+      return 0;
+    }
+    if (nullptr == allocator) {
+      this->data_ = malloc(this->Size());
+    } else {
+      this->data_ = allocator->Malloc(this->Size());
+    }
+    if (nullptr == this->data_) {
+      MS_LOG(ERROR) << "Malloc tensor data failed";
+      return -1;
+    }
+
+    return 0;
+  }
+
+  void *Data() {
+    return data_;
+  }
+
+  void SetData(void *data) {
+    this->data_ = data;
+  }
+
+  bool IsConst() {
+    return this->isConst;
+  }
+
+  void SetConst(bool isConst) {
+    this->isConst = isConst;
+  }
+
+ protected:
+  void *data_ = nullptr;
+  bool isConst = false;
+};
+
+using TensorPtr = std::shared_ptr<Tensor>;
+}  // namespace tensor
+
+namespace inference {
+class Tensor : public MSTensor {
+ public:
+  Tensor();
+
+  Tensor(TypeId data_type, const std::vector<int> &shape);
+
+  explicit Tensor(std::shared_ptr<tensor::Tensor> tensor_ptr);
+
+  ~Tensor() = default;
+
+  TypeId data_type() const override;
+
+  TypeId set_data_type(const TypeId data_type) override;
+
+  std::vector<int> shape() const override;
+
+  size_t set_shape(const std::vector<int> &shape) override;
+
+  int DimensionSize(size_t index) const override;
+
+  int ElementsNum() const override;
+
+  std::size_t hash() const override;
+
+  std::shared_ptr<tensor::Tensor> tensor() const;
+
+  size_t Size() const override;
+
+  void *MutableData() const override;
+
+ protected:
+  std::shared_ptr<tensor::Tensor> tensor_impl_;
+};
+}  // namespace inference
+}  // namespace mindspore
+
+#endif  // MINDSPORE_CCSRC_IR_LITE_TENSOR_H_

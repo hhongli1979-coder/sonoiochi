@@ -20,7 +20,7 @@
 #include <vector>
 #include "session/session_basic.h"
 #include "session/kernel_graph.h"
-#include "device/cpu/arm/lite_kernel_runtime.h"
+#include "mindspore/lite/src/lite_kernel_runtime.h"
 #include "session/session_factory.h"
 namespace mindspore {
 namespace session {

@@ -17,7 +17,7 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "kernel/cpu/arm/common/common_func.h"
+#include "mindspore/lite/src/backend/arm/common/common_func.h"
 
 namespace mindspore {
 

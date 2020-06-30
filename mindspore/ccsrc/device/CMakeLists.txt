@@ -28,13 +28,13 @@ if (ENABLE_CPU)
         list(REMOVE_ITEM CPU_SRC_LIST "cpu/mpi/mpi_adapter.cc")
     endif ()
     list(REMOVE_ITEM CPU_SRC_LIST
-            "cpu/arm/allocator.cc"
-            "cpu/arm/context.cc"
-            "cpu/arm/executor.cc"
-            "cpu/arm/graph.cc"
-            "cpu/arm/op_factory.cc"
-            "cpu/arm/op_registry.cc"
-            "cpu/arm/thread_pool.cc"
+            "../../lite/src/allocator.cc"
+            "../../lite/src/context.cc"
+            "../../lite/src/executor.cc"
+            "../../lite/src/graph.cc"
+            "../../lite/src/op_factory.cc"
+            "../../lite/src/op_registry.cc"
+            "../../lite/src/thread_pool.cc"
             )
 endif ()
 

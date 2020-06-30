@@ -18,8 +18,8 @@
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 #include "tools/lite/common/file_utils.h"
-#include "kernel/cpu/arm/common/convolution_common.h"
-#include "kernel/cpu/arm/opclib/opclib.h"
+#include "mindspore/lite/src/backend/arm/base/convolution_common.h"
+#include "mindspore/lite/src/backend/arm/opclib/opclib.h"
 
 namespace mindspore {
 class TestConvolutionDwFp32 : public UT::Common {

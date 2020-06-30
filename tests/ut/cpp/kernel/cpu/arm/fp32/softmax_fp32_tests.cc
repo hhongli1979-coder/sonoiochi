@@ -20,8 +20,8 @@
 #include "common/common_test.h"
 #include "tools/lite/common/utils.h"
 #include "tools/lite/common/file_utils.h"
-#include "kernel/cpu/arm/fp32/softmax.h"
-#include "kernel/cpu/arm/opclib/opclib.h"
+#include "mindspore/lite/src/backend/arm/fp32/softmax.h"
+#include "mindspore/lite/src/backend/arm/opclib/opclib.h"
 
 namespace mindspore {
 class TestSoftmaxFp32 : public UT::Common {
