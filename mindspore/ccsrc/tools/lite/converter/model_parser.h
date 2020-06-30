@@ -18,6 +18,7 @@
 #define MS_MODEL_PARSER_H
 #include <google/protobuf/message.h>
 #include "tools/lite/schema/inner/ms_generated.h"
+#include "ir/anf.h"
 
 namespace mindspore::lite {
 class ModelParser {
@@ -26,7 +27,8 @@ class ModelParser {
 
   virtual ~ModelParser() {}
 
-  virtual mindspore::lite::GraphDefT *Parse(const std::string &modelFile, const std::string &weightFile) = 0;
+  virtual mindspore::lite::GraphDefT *Parse(const std::string &modelFile, const std::string &weightFile) { return nullptr; };
+  virtual FuncGraphPtr Parse2Anf(const std::string &modelFile, const std::string &weightFile) { return nullptr; };
 };
 }  // namespace mindspore::lite
 

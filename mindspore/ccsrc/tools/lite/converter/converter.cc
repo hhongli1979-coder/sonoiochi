@@ -36,24 +36,42 @@ Converter::Converter() = default;
 Converter::~Converter() = default;
 
 GraphDefT *Converter::Convert(const converter::Flags *flag) {
- // parse the model and weight file to generate inference data structure
- const std::string modelFile = flag->modelFile;
- const std::string weightFile = flag->weightFile;
- GraphDefT *graph = modelParser->Parse(modelFile, weightFile);
- if (graph == nullptr) {
-   MS_LOG(ERROR) << "Parser model return nullptr";
-   return nullptr;
- }
- // GraphDefTransform is for graph optimization(e.g., operation fusion) and
- // quantization
-  transform->SetGraphDef(graph);
-//  transform->CreateQuantizer(flag);
-  auto status = transform->Transform(*flag);
+// // parse the model and weight file to generate inference data structure
+// const std::string modelFile = flag->modelFile;
+// const std::string weightFile = flag->weightFile;
+// GraphDefT *graph = modelParser->Parse(modelFile, weightFile);
+// if (graph == nullptr) {
+//   MS_LOG(ERROR) << "Parser model return nullptr";
+//   return nullptr;
+// }
+  // parser
+   const std::string modelFile = flag->modelFile;
+   const std::string weightFile = flag->weightFile;
+   auto anf_graph = modelParser->Parse2Anf(modelFile, weightFile);
+  // anf passes
+    AnfTransform anfTransformer;
+    FuncGraphPtr new_graph = anfTransformer.Transform(anf_graph);
+    if (new_graph == nullptr) {
+      MS_LOG(ERROR) << "RunAnfTransform failed";
+      return nullptr;
+    }
+    // anf 2 fb
+    auto *graphDef = new lite::GraphDefT();
+    auto status = lite::RunAnfToFb(*new_graph, graphDef);
   if (status != 0) {
-    MS_LOG(ERROR) << "Transform model failed " << status;
+    MS_LOG(ERROR) << "ANFTransform model failed " << status;
     return nullptr;
   }
- return graph;
+
+ // fb passes
+  transform->SetGraphDef(graphDef);
+//  transform->CreateQuantizer(flag);
+  status = transform->Transform(*flag);
+  if (status != 0) {
+    MS_LOG(ERROR) << "FBTransform model failed " << status;
+    return nullptr;
+  }
+ return graphDef;
 }
 
 int RunConverter(int argc, const char **argv) {

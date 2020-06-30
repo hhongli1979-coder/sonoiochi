@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "src/executor.h"
+#include "mindspore/lite/src/executor.h"
 
 namespace mindspore::device {
 int ExecuteKernels(std::vector<kernel::LiteKernelMod *> &kernels, Allocator *allocator) {

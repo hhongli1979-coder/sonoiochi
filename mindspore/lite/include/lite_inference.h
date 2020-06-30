@@ -21,8 +21,8 @@
 #include <vector>
 #include <string>
 #include "include/ms_tensor.h"
-#include "context.h"
-#include "schema/inner/ms_generated.h"
+#include "mindspore/lite/src/context.h"
+#include "mindspore/lite/schema/inner/ms_generated.h"
 
 namespace mindspore::lite::inference {
 

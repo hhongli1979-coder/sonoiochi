@@ -16,9 +16,8 @@
 
 #include <iostream>
 #include <memory>
-#include "common/common_test.h"
+#include "tests/ut/cpp/common/common_test.h"
 #include "utils/log_adapter.h"
-#include "mindspore/lite/src/graph.h"
 #include "mindspore/lite/src/executor.h"
 #include "mindspore/lite/schema/inner/ms_generated.h"
 #include "tools/lite/fb_to_anf/minnie_build_graph.h"

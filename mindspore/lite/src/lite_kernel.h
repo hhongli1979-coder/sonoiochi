@@ -19,11 +19,11 @@
 #include <vector>
 #include <string>
 #include "kernel/kernel_mod.h"
-#include "schema/inner/ms_generated.h"
+#include "mindspore/lite/schema/inner/ms_generated.h"
 #include "utils/context/ms_context.h"
-#include "src/context.h"
-#include "src/ir/tensor.h"
-#include "src/backend/arm/opclib/op_attribute.h"
+#include "mindspore/lite/src/context.h"
+#include "mindspore/lite/src/ir/tensor.h"
+#include "mindspore/lite/src/backend/arm/opclib/op_attribute.h"
 
 using mindspore::kernel::AddressPtr;
 namespace mindspore::kernel {

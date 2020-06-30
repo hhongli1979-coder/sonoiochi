@@ -42,7 +42,7 @@ else()
     endforeach ()
 endif()
 
-file(GLOB_RECURSE LITE_UT_SRCS ./device/cpu/arm/*.cc ./kernel/cpu/arm/*.cc)
+file(GLOB_RECURSE LITE_UT_SRCS ./device/cpu/arm/* .cc./device/cpu/load_graph_test.cc ./kernel/cpu/arm/*.cc)
 list(REMOVE_ITEM UT_SRCS ${LITE_UT_SRCS})
 
 file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
