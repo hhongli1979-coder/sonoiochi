@@ -27,7 +27,7 @@
 namespace mindspore::kernel {
 class ConvolutionWinogradCPUKernel : public LiteKernelMod {
  public:
-  explicit ConvolutionWinogradCPUKernel(ConvParameter *parameter) : LiteKernelMod(){};
+  explicit ConvolutionWinogradCPUKernel(OpParameter *parameter) : LiteKernelMod(parameter){};
   ~ConvolutionWinogradCPUKernel() override { delete conv_param_; };
   void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
 

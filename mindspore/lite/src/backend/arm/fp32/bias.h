@@ -26,7 +26,7 @@
 namespace mindspore::kernel {
 class BiasCPUKernel : public LiteKernelMod {
  public:
-  explicit BiasCPUKernel(ArithmeticParameter *parameter) : LiteKernelMod(){};
+  explicit BiasCPUKernel(OpParameter *parameter) : LiteKernelMod(parameter){};
   ~BiasCPUKernel() override = default;
 
   int Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) override;

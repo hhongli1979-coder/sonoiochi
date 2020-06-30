@@ -43,8 +43,6 @@ struct KernelDesc {
 
 class LiteKernelMod : public KernelMod {
  public:
-  // todo delete later
-  LiteKernelMod(){};
   explicit LiteKernelMod(OpParameter *opParameter) : opParameter(opParameter){};
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {

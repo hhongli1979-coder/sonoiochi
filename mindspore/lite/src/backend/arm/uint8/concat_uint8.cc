@@ -87,7 +87,7 @@ kernel::LiteKernelMod *CpuConcatUint8KernelCreator(const std::vector<tensor::Ten
   MS_ASSERT(desc.type == lite::OpT_Concat);
   //  parameter->name = opDef.name()->str().data();
   //  parameter->type = opDef.attr_type();
-  auto *kernel = new ConcatUint8CPUKernel((ConcatParameter *)opParameter);
+  auto *kernel = new ConcatUint8CPUKernel((OpParameter *)opParameter);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name

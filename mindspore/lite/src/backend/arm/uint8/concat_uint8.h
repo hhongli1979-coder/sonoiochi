@@ -25,7 +25,7 @@
 namespace mindspore::kernel {
 class ConcatUint8CPUKernel : public LiteKernelMod {
  public:
-  explicit ConcatUint8CPUKernel(ConcatParameter *parameter) : LiteKernelMod(){};
+  explicit ConcatUint8CPUKernel(OpParameter *parameter) : LiteKernelMod(parameter){};
   ~ConcatUint8CPUKernel() override { delete quant_concat_parm_; };
   void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
 

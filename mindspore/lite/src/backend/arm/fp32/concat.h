@@ -24,7 +24,7 @@
 namespace mindspore::kernel {
 class ConcatCPUKernel : public LiteKernelMod {
  public:
-  explicit ConcatCPUKernel(ConcatParameter *parameter) : LiteKernelMod(){};
+  explicit ConcatCPUKernel(OpParameter *parameter) : LiteKernelMod(parameter){};
   ~ConcatCPUKernel() override {
     delete output_shape_;
     free(input_sizes_);
