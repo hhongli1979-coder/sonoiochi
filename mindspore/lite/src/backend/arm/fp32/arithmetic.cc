@@ -59,24 +59,25 @@ int ArithmeticCPUKernel::InferShape() {
   if (inShape0.size() < inShape1.size()) {
     arithmeticParameter_->ndim_ = inShape1.size();
     auto fillDimNum = inShape1.size() - inShape0.size();
+    int j = 0;
     for (int i = 0; i < inShape1.size(); i++) {
       if (i < fillDimNum) {
         arithmeticParameter_->in_shape0_[i] = 1;
       } else {
-        arithmeticParameter_->in_shape0_[i] = inShape0[i - fillDimNum];
+        arithmeticParameter_->in_shape0_[i] = inShape0[j++];
       }
       arithmeticParameter_->in_shape1_[i] = inShape1[i];
     }
   }
   if (inShape0.size() > inShape1.size()) {
     arithmeticParameter_->ndim_ = inShape0.size();
-
+    int j = 0;
     auto fillDimNum = inShape0.size() - inShape1.size();
     for (int i = 0; i < inShape0.size(); i++) {
       if (i < fillDimNum) {
         arithmeticParameter_->in_shape1_[i] = 1;
       } else {
-        arithmeticParameter_->in_shape1_[i] = inShape1[i - fillDimNum];
+        arithmeticParameter_->in_shape1_[i] = inShape1[j++];
       }
       arithmeticParameter_->in_shape0_[i] = inShape0[i];
     }
