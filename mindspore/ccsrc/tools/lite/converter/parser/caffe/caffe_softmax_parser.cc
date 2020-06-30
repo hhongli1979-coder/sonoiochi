@@ -27,9 +27,9 @@ STATUS CaffeSoftmaxParser::Parse(const caffe::LayerParameter &proto, const caffe
     if (proto.softmax_param().axis() == -1) {
       //MS_LOGE("axis with -1 may lead to calculation errors when input less than 4 dims.");
     }
-    attr->axis.push_back(proto.softmax_param().axis());
+    attr->axis = proto.softmax_param().axis();
   } else {
-    attr->axis.push_back(CAFFE_SOFTMAX_DEFAULT_AXIS);
+    attr->axis = CAFFE_SOFTMAX_DEFAULT_AXIS;
   }
   op->attr.value = attr.release();
   op->attr.type = OpT_SoftMax;

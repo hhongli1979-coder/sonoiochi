@@ -92,14 +92,15 @@ void AnfToFb::SetOpInputNode(const CNodePtr& cnode, SubGraphDefT *graph, OpDefT 
       }
       auto paramTensor = std::make_unique<TensorDefT>();
       auto abstract = std::dynamic_pointer_cast<abstract::AbstractTensor>(paramNode->abstract());
+      paramTensor->dataType = paramNode->Type()->type_id();
       if (abstract != nullptr) {
         paramTensor->dims = abstract->shape()->shape();
       }
       auto paramValue = std::dynamic_pointer_cast<ParamValuePy>(paramNode->default_param());
       if (paramValue != nullptr) {
         auto paramArray = (py::array)paramValue->value();
-        paramTensor->data.resize(paramArray.size());
-        memcpy(paramTensor->data.data(), paramArray.data(), paramArray.size());
+        paramTensor->data.resize(paramArray.nbytes());
+        memcpy(paramTensor->data.data(), paramArray.data(), paramArray.nbytes());
       }
       nodeIdMap[paramNode->fullname_with_scope()] = graph->allTensors.size();
       fbNode->inputIndex.emplace_back(graph->allTensors.size());
