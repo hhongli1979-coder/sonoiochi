@@ -25,10 +25,11 @@ namespace mindspore::lite {
 class AnfToFb {
  public:
   int Convert(FuncGraph &funcGraph, GraphDefT *graph);
-  void SetOpOutputNode(std::vector<TensorDefT *> outputTensors, SubGraphDefT *graph, OpDefT *cnode);
-  void SetOpInputNode(CNodePtr cnode, SubGraphDefT *subGraph, OpDefT *fbNode);
+  void SetOpOutputNode(const std::vector<TensorDefT *>& outputTensors, SubGraphDefT *graph, OpDefT *cnode);
+  void SetOpInputNode(const CNodePtr& cnode, SubGraphDefT *subGraph, OpDefT *fbNode);
  private:
   std::map<std::string, int> nodeIdMap;
+  std::vector<OpDefT *> graphInputNodes;
 };
 
 int RunAnfToFb(FuncGraph &funcGraph, GraphDefT *graph);
