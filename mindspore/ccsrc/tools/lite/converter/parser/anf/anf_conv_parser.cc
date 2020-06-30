@@ -27,12 +27,12 @@ int mindspore::lite::AnfConvParser::Parse(mindspore::CNodePtr cnodePtr, OpDefT *
   auto p = GetCNodePrimitive(cnodePtr);
   int group = GetValue<int>(p->GetAttr("group"));
  
-  std::unique_ptr<flatbuffers::NativeTable> attr;
-  if (group > 1) {
-    attr = std::make_unique<DepthwiseConv2DT>();
-  } else {
-    attr = std::make_unique<Conv2DT>();
-  }
+  //std::unique_ptr<flatbuffers::NativeTable> attr;
+  //if (group > 1) {
+  //  attr = std::make_unique<DepthwiseConv2DT>();
+  //} else {
+    auto attr = std::make_unique<Conv2DT>();
+  //}
 
   attr->group = group;
   auto format = GetValue<std::string>(p->GetAttr("data_format"));

@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "anf_activation_parser.h"
+#include "anf_reducemean_parser.h"
 #include "anf_node_parser_registry.h"
 #include "ir/func_graph.h"
 #include "ir/primitive.h"
@@ -22,7 +22,7 @@ namespace mindspore::lite {
 int mindspore::lite::AnfReduceMeanParser::Parse(mindspore::CNodePtr cnodePtr, OpDefT *node, std::vector<TensorDefT *> *outputs) {
   auto p = GetCNodePrimitive(cnodePtr);
   auto attr = std::make_unique<ReduceT>();
-  attr->type = ReduceType_REDUCE_MEAN;
+  attr->mode = ReduceMode_ReduceMean;
   node->attr.type = OpT_Reduce;
   node->attr.value = attr.release();
   return 0;

@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "anf_activation_parser.h"
+#include "anf_mul_parser.h"
 #include "anf_node_parser_registry.h"
 #include "ir/func_graph.h"
 #include "ir/primitive.h"
