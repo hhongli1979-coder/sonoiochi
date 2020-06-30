@@ -113,8 +113,8 @@ int RunConverter(int argc, const char **argv) {
 
       //anf -> fb: int RunAnfToFb(FuncGraph &funcGraph, GraphDefT *graph)
       AnfToFb anfToFb;
-      GraphDefT *out_graph = new GraphDefT;
-      status = anfToFb.Convert(*new_graph, out_graph);
+      fb_graph = new GraphDefT;
+      status = anfToFb.Convert(*new_graph, fb_graph);
       break;
     }
     default: {
