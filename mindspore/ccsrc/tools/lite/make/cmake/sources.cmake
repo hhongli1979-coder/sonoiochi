@@ -113,6 +113,7 @@ set(MINNIE_SRC
         ${SRC_DIR}/kernel/cpu/arm/fp32/reshape.cc
         ${SRC_DIR}/kernel/cpu/arm/fp32/pooling.cc
         ${SRC_DIR}/kernel/cpu/arm/fp32/activation.cc
+        ${SRC_DIR}/kernel/cpu/arm/fp32/reduce.cc
         ${SRC_DIR}/kernel/cpu/arm/fp32/softmax.cc
         ${SRC_DIR}/kernel/cpu/arm/fp32/convolution_depthwise.cc
         ${SRC_DIR}/kernel/cpu/arm/fp32/fused_batchnorm.cc
