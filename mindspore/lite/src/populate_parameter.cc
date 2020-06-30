@@ -433,8 +433,9 @@ OpParameter *PopulateParameter(const lite::OpDef &opDef) {
     case lite::OpT_Mul:
     case lite::OpT_Add:
     case lite::OpT_Sub:
+	   return reinterpret_cast<OpParameter *>(PopulateArithmetic(opDef));
     case lite::OpT_BiasAdd:
-      return reinterpret_cast<OpParameter *>(PopulateArithmetic(opDef));
+      return reinterpret_cast<OpParameter *>(new ArithmeticParameter());
     default:
       break;
   }
