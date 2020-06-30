@@ -25,7 +25,7 @@
 namespace mindspore::kernel {
 class AddCPUKernel : public LiteKernelMod {
  public:
-  explicit AddCPUKernel(AddParameter *parameter) : LiteKernelMod(){};
+  explicit AddCPUKernel(OpParameter *parameter) : LiteKernelMod(parameter){};
   ~AddCPUKernel() override {
     delete output_shape_;
     free(input_sizes_);

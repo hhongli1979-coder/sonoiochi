@@ -31,7 +31,7 @@ using mindspore::lite::RoundMode;
 
 class PoolingCPUKernel : public LiteKernelMod {
  public:
-  explicit PoolingCPUKernel(PoolingParameter *parameter) : LiteKernelMod(){};
+  explicit PoolingCPUKernel(OpParameter *parameter) : LiteKernelMod(parameter){};
   ~PoolingCPUKernel() override = default;
 
   int TfPadding(int input_w, int input_h, int &output_w, int &output_h);

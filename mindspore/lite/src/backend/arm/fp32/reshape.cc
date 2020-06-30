@@ -48,7 +48,7 @@ kernel::LiteKernelMod *CpuReshapeFp32KernelCreator(const std::vector<tensor::Ten
   MS_ASSERT(desc.type == lite::OpT_Reshape);
   //  parameter->name = opDef.name()->str().data();
   //  parameter->type = opDef.attr_type();
-  auto *kernel = new ReshapeCPUKernel((ReshapeParameter *)opParameter);
+  auto *kernel = new ReshapeCPUKernel((OpParameter *)opParameter);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name

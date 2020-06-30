@@ -26,7 +26,7 @@
 namespace mindspore::kernel {
 class Convolution3x3Uint8CPUKernel : public LiteKernelMod {
  public:
-  explicit Convolution3x3Uint8CPUKernel(ConvParameter *parameter) : LiteKernelMod(){};
+  explicit Convolution3x3Uint8CPUKernel(OpParameter *parameter) : LiteKernelMod(parameter){};
   ~Convolution3x3Uint8CPUKernel() override {
     delete conv_param_;
     free(transformed_filter_addr_);

@@ -76,7 +76,7 @@ kernel::LiteKernelMod *CpuFusedBatchnormKernelCreator(const std::vector<tensor::
   MS_ASSERT(desc.type == lite::OpT_FusedBatchNorm);
   //  parameter->name = opDef.name()->str().data();
   //  parameter->type = opDef.attr_type();
-  auto *kernel = new FusedBatchnormCPUKernel((FusedBatchNormParameter *)opParameter);
+  auto *kernel = new FusedBatchnormCPUKernel((OpParameter *)opParameter);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name

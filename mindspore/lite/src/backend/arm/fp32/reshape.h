@@ -25,7 +25,7 @@
 namespace mindspore::kernel {
 class ReshapeCPUKernel : public LiteKernelMod {
  public:
-  explicit ReshapeCPUKernel(ReshapeParameter *parameter) : LiteKernelMod(){};
+  explicit ReshapeCPUKernel(OpParameter *parameter) : LiteKernelMod(parameter){};
   ~ReshapeCPUKernel() override = default;
 
   int Init(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs) override;
