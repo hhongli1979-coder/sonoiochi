@@ -27,7 +27,7 @@ int Nhwc2NchwCPUKernel::Init() { return 0; }
 
 int Nhwc2NchwCPUKernel::InferShape() {
   auto nhwc_shape = inputs_[0]->shape();
-  std::vector<int> nchw_shape{nchw_shape};
+  std::vector<int> nchw_shape{nhwc_shape};
   nchw_shape[0] = nhwc_shape[0];
   nchw_shape[1] = nhwc_shape[3];
   nchw_shape[2] = nhwc_shape[1];

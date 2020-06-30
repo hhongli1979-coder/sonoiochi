@@ -26,7 +26,7 @@ int mindspore::lite::AnfReduceMeanParser::Parse(mindspore::CNodePtr cnodePtr, Op
   attr->mode = ReduceMode_ReduceMean;
 
   attr->keepDims = GetValue<bool>(p->GetAttr("keep_dims"));
-  attr->axes = GetValue<std::vector<int>>(p->GetAttr("shape"));
+  //attr->axes = GetValue<std::vector<int>>(p->GetAttr("shape"));
   node->attr.type = OpT_Reduce;
   node->attr.value = attr.release();
   return 0;
