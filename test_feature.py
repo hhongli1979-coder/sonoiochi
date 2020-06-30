@@ -361,3 +361,34 @@ def test_while_with_param_basic_grad():
     x = Tensor(np.random.randn(4, 4, 4).astype(np.float32), dtype=ms.float32)
     out = net(idx, end, x)
 
+
+def test_while_with_param_if_by_if_grad():
+    class MyIfByIfNet(nn.Cell):
+        def __init__(self): 
+            super().__init__()
+            self.max = P.ReduceMax()
+            self.param = Parameter(Tensor(np.arange(4 * 4 * 4).reshape((4, 4, 4)), ms.float32), name="x")
+            self.zero = Tensor(np.zeros(([4,4,4])), ms.float32)
+        def construct(self, a, b, x):
+            out = self.zero
+            if a < b:
+                out = out + x + self.param
+            elif a == b:
+                out = out + x + self.param
+            return out
+    
+    class GradNet(nn.Cell):
+        def __init__(self, net):
+            super(GradNet, self).__init__()
+            self.net = net
+
+        def construct(self, *inputs):
+            return C.grad_all(self.net)(*inputs)
+        
+    #context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=True)
+    if_net = MyIfByIfNet()
+    net = GradNet(if_net)
+    idx = Tensor(np.array(0), dtype=ms.int32)
+    end = Tensor(np.array(4), dtype=ms.int32)
+    x = Tensor(np.random.randn(4, 4, 4).astype(np.float32), dtype=ms.float32)
+    out = net(idx, end, x)
