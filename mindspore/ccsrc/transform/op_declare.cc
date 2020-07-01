@@ -864,6 +864,15 @@ ATTR_MAP(RangeD) = {{"start", ATTR_DESC(start, AnyTraits<float>())},
                     {"delta", ATTR_DESC(delta, AnyTraits<float>())}};
 OUTPUT_MAP(RangeD) = {{0, OUTPUT_DESC(y)}};
 
+// AvgPool1D
+INPUT_MAP(AvgPool1D) = {{1, INPUT_DESC(x)}};
+ATTR_MAP(AvgPool1D) = {{"ksize", ATTR_DESC(ksize, AnyTraits<int>())},
+                       {"stride", ATTR_DESC(stride, AnyTraits<int>())},
+                       {"pads", ATTR_DESC(pads, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
+                       {"ceil_mode", ATTR_DESC(ceil_mode, AnyTraits<bool>())},
+                       {"count_include_pad", ATTR_DESC(ceil_mode, AnyTraits<bool>())}};
+OUTPUT_MAP(AvgPool1D) = {{0, OUTPUT_DESC(y)}};
+
 // Neg
 INPUT_MAP(Neg) = {{1, INPUT_DESC(x)}};
 ATTR_MAP(Neg) = EMPTY_ATTR_MAP;
