@@ -26,14 +26,13 @@ set(TEST_SRC
         ${TEST_DIR}../../../../mindspore/lite/src/fb_to_anf/minnie_build_graph.cc
         ${TEST_DIR}/device/cpu/load_graph_test.cc
 )
-if (PLATFORM_ARM64 OR PLATFORM_ARM32)
-    if (ENABLE_FP16)
-        set(TEST_SRC
-                ${TEST_SRC}
-                ${TEST_DIR}/kernel/cpu/arm/fp16/convolution_fp16_tests.cc
-                )
-    endif ()
-endif()
+
+if (ENABLE_FP16)
+    set(TEST_SRC
+            ${TEST_SRC}
+            ${TEST_DIR}/kernel/cpu/arm/fp16/convolution_fp16_tests.cc)
+endif ()
+
 
 add_executable(lite-test ${TEST_SRC})
 #add_dependencies(minnieir minnie_fbs)

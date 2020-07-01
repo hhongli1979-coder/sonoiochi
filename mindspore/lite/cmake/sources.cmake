@@ -148,16 +148,20 @@ set(MINNIE_SRC
         ${SRC_DIR}/../lite/src/session.cc
         )
 
-if (PLATFORM_ARM64 OR PLATFORM_ARM32)
-    # fp16
-    if (ENABLE_FP16)
-        set(MINNIE_SRC
-                ${MINNIE_SRC}
-                ${SRC_DIR}/../lite/src/backend/arm/fp16/convolution_fp16.cc
-                ${SRC_DIR}/../lite/src/backend/arm/fp16/convolution_3x3_fp16.cc
-                )
-    endif ()
-endif()
+
+# fp16
+if (ENABLE_FP16)
+    set(MINNIE_SRC
+            ${MINNIE_SRC}
+            ${SRC_DIR}/../lite/src/backend/arm/fp16/convolution_fp16.cc
+            ${SRC_DIR}/../lite/src/backend/arm/fp16/convolution_3x3_fp16.cc
+            )
+    set(ASSEMBLY_SRC
+            ${ASSEMBLY_SRC}
+            ${SRC_DIR}/../lite/src/backend/arm/opclib/assembly/arm64/IndirectGemmFp16_16x8.s
+            )
+endif ()
+
 
 if (PLATFORM_ARM64)
     # assembly

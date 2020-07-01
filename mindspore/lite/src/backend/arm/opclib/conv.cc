@@ -21,7 +21,7 @@ extern "C" {
 void IndirectGemmFp32_8x8(float *output, float *input, float *weight, const float *bias, size_t step, size_t ic4,
                           size_t oc8, size_t offset, size_t mode, size_t relu, size_t relu6);
 #ifdef ENABLE_FP16
-void IndirectGemmFp16_16x8(float16_t *output, float16_t *input, float16_t *weight, float_16_t *bias, size_t step,
+void IndirectGemmFp16_16x8(float16_t *output, float16_t *input, float16_t *weight, float16_t *bias, size_t step,
                            size_t ic8, size_t oc8, size_t offset, size_t relu, size_t relu6);
 #endif
 #elif ENABLE_ARM32
@@ -334,12 +334,12 @@ void Conv(float16_t *input_data, Packed *packed_weight, const float16_t *bias_da
       if (out_res_num == tile_n) {
         float16_t *gemm_output = output_data + out_offset;
         IndirectGemmFp16_16x8(gemm_output, gemm_input, gemm_weight, bias_data, conv_depth, ic8, out_channel,
-                              output_offset, 0, 0, 0);
+                              output_offset, 0, 0);
       } else {
         // res part
         float16_t *tmp_output = (float16_t *)malloc(tile_n * out_channel * sizeof(float16_t));
         IndirectGemmFp16_16x8(tmp_output, gemm_input, gemm_weight, bias_data, conv_depth, ic8, out_channel,
-                              output_offset, 0, 0, 0);
+                              output_offset, 0, 0);
         memcpy(output_data + out_offset, tmp_output, out_res_num * out_channel * sizeof(float16_t));
         free(tmp_output);
       }
