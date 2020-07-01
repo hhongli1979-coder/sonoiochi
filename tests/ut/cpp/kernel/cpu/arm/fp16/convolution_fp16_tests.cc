@@ -61,14 +61,34 @@ TEST_F(TestConvolutionFp16, Conv) {
   size_t weight_size;
   std::string weight_path = "./test_data/conv/convfp32_weight_32_3_3_3.bin";
   auto weight_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
+  std::cout << "==============fp32 weight data===========" << std::endl;
+  for (int i = 0; i < 20; i++) {
+    std::cout << weight_data[i] << ", ";
+  }
+  std::cout << std::endl;
+
+  std::cout << "weight data size: " << weight_size / sizeof(float) << std::endl;
+
   int weight_ele_size = weight_size / sizeof(float);
   auto fp16_weight_data = new float16_t[weight_ele_size];
   for (int i = 0; i < weight_ele_size; i++) {
     fp16_weight_data[i] = (float16_t)weight_data[i];
   }
 
+  std::cout << "==============fp16 weight data===========" << std::endl;
+  for (int i = 0; i < 20; i++) {
+    std::cout << fp16_weight_data[i] << ", ";
+  }
+  std::cout << std::endl;
+
   auto packed_weight = new Packed;
   PackWeight(fp16_weight_data, conv_param, packed_weight);
+
+  std::cout << "==============fp16 packed weight data===========" << std::endl;
+  for (int i = 0; i < 20; i++) {
+    std::cout << (float16_t *)packed_weight->data_[i] << ", ";
+  }
+  std::cout << std::endl;
 
   // runtime part
   printf("Calculating runtime cost...\n");
@@ -79,11 +99,23 @@ TEST_F(TestConvolutionFp16, Conv) {
   size_t input_size;
   std::string input_path = "./test_data/conv/convfp32_input_1_28_28_3.bin";
   auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
+  std::cout << "==============fp32 input data===========" << std::endl;
+  for (int i = 0; i < 20; i++) {
+    std::cout << input_data[i] << ", ";
+  }
+  std::cout << std::endl;
+
   int input_ele_size = input_size / sizeof(float);
   auto fp16_input_data = new float16_t[input_ele_size];
   for (int i = 0; i < input_ele_size; i++) {
     fp16_input_data[i] = (float16_t)input_data[i];
   }
+
+  std::cout << "==============fp16 input data===========" << std::endl;
+  for (int i = 0; i < 20; i++) {
+    std::cout << fp16_input_data[i] << ", ";
+  }
+  std::cout << std::endl;
 
   auto bias_data = reinterpret_cast<float16_t *>(malloc(conv_param->output_channel_ * sizeof(float16_t)));
   memset(bias_data, 0, conv_param->output_channel_ * sizeof(float16_t));
@@ -103,6 +135,12 @@ TEST_F(TestConvolutionFp16, Conv) {
   auto cost = time_end - time_start;
   time_avg = cost / loop_count;
   printf("single thread running time : %f ms\n", time_avg / 1000.0f);
+
+  std::cout << "==============fp16 output data===========" << std::endl;
+  for (int i = 0; i < 20; i++) {
+    std::cout << output_data[i] << ", ";
+  }
+  std::cout << std::endl;
 
   auto fp32_output_data = new float[output_data_size];
   for(int i = 0; i < output_data_size; i++) {
