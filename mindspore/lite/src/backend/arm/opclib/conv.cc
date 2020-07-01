@@ -318,7 +318,7 @@ void Conv(float16_t *input_data, Packed *packed_weight, const float16_t *bias_da
   // bytes from one output's i-th channel to the next output's i-th channel
   // we write 32 bytes per st1 instruction, after which the pointer in register will step 32B forward
   int output_offset = out_channel * sizeof(float16_t);
-s
+
   for (int b = 0; b < in_batch; b++) {
     int in_batch_offset = b * in_channel * in_h * in_w;
     int out_batch_offset = b * out_channel * out_h * out_w;
