@@ -123,26 +123,20 @@ void Conv(float *input_data, Packed *packed_weight, const float *bias_data, floa
       float *gemm_input = (float *)packed_input->data_ + thread_id * unit_size * tile_n + gemm_in_batch_offset;
       Im2ColPackUnit(input_data + in_batch_offset, conv_param, gemm_input, real_cal_num, start_index);
 
+      int out_res_num = output_count - start_index;
       int out_offset = thread_id * tile_n * out_channel + out_batch_offset;
-      if (thread_id == output_tile_count - 2) {
-        // res part
-        int res_num = output_count - start_index;
-        if (res_num == tile_n) {
-          float *gemm_output = output_data + out_offset;
-          IndirectGemmFp32_8x8(gemm_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel,
-                               output_offset, 0, 0, 0);
-        } else {
-          float *tmp_output = (float *)malloc(tile_n * out_channel * sizeof(float));
-          IndirectGemmFp32_8x8(tmp_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel,
-                               output_offset, 0, 0, 0);
-          memcpy(output_data + out_offset, tmp_output, res_num * out_channel * sizeof(float));
-          free(tmp_output);
-        }
-      } else {
-        // complete unit part
+
+      if (out_res_num == tile_n) {
         float *gemm_output = output_data + out_offset;
         IndirectGemmFp32_8x8(gemm_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel,
                              output_offset, 0, 0, 0);
+      } else {
+        // res part
+        float *tmp_output = (float *)malloc(tile_n * out_channel * sizeof(float));
+        IndirectGemmFp32_8x8(tmp_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel,
+                             output_offset, 0, 0, 0);
+        memcpy(output_data + out_offset, tmp_output, out_res_num * out_channel * sizeof(float));
+        free(tmp_output);
       }
     }
   }
@@ -324,7 +318,7 @@ void Conv(float16_t *input_data, Packed *packed_weight, const float16_t *bias_da
   // bytes from one output's i-th channel to the next output's i-th channel
   // we write 32 bytes per st1 instruction, after which the pointer in register will step 32B forward
   int output_offset = out_channel * sizeof(float16_t);
-
+s
   for (int b = 0; b < in_batch; b++) {
     int in_batch_offset = b * in_channel * in_h * in_w;
     int out_batch_offset = b * out_channel * out_h * out_w;
@@ -335,24 +329,19 @@ void Conv(float16_t *input_data, Packed *packed_weight, const float16_t *bias_da
       float16_t *gemm_input = (float16_t *)packed_input->data_ + thread_id * unit_size * tile_n + gemm_in_batch_offset;
       Im2ColPackUnit(input_data + in_batch_offset, conv_param, gemm_input, real_cal_num, start_index);
 
+      int out_res_num = output_count - start_index;
       int out_offset = thread_id * tile_n * out_channel + out_batch_offset;
-      if (thread_id == output_tile_count - 2) {
-        int res_num = output_count - start_index;
-        if (res_num == tile_n) {
-          float16_t *gemm_output = output_data + out_offset;
-          IndirectGemmFp16_16x8(gemm_output, gemm_input, gemm_weight, bias_data, conv_depth, ic8, out_channel,
-                                output_offset, 0, 0, 0);
-        } else {
-          float16_t *tmp_output = (float16_t *)malloc(tile_n * out_channel * sizeof(float16_t));
-          IndirectGemmFp16_16x8(tmp_output, gemm_input, gemm_weight, bias_data, conv_depth, ic8, out_channel,
-                                output_offset, 0, 0, 0);
-          memcpy(output_data + out_offset, tmp_output, res_num * out_channel * sizeof(float16_t));
-          free(tmp_output);
-        }
-      } else {
+      if (out_res_num == tile_n) {
         float16_t *gemm_output = output_data + out_offset;
         IndirectGemmFp16_16x8(gemm_output, gemm_input, gemm_weight, bias_data, conv_depth, ic8, out_channel,
                               output_offset, 0, 0, 0);
+      } else {
+        // res part
+        float16_t *tmp_output = (float16_t *)malloc(tile_n * out_channel * sizeof(float16_t));
+        IndirectGemmFp16_16x8(tmp_output, gemm_input, gemm_weight, bias_data, conv_depth, ic8, out_channel,
+                              output_offset, 0, 0, 0);
+        memcpy(output_data + out_offset, tmp_output, out_res_num * out_channel * sizeof(float16_t));
+        free(tmp_output);
       }
     }
   }
