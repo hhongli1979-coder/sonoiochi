@@ -101,7 +101,7 @@ TEST_F(TestPack, PackInputFp32) {
   std::cout << std::endl;
 
   std::string file_path = "./test_data/conv/convfp32_packinput.txt";
-  //mindspore::lite::WriteToTxt<float>(file_path, packed_data, in_batch * packed_input_size);
+  // mindspore::lite::WriteToTxt<float>(file_path, packed_data, in_batch * packed_input_size);
 
   delete input_data;
   delete conv_param;
@@ -136,8 +136,14 @@ TEST_F(TestPack, PackWeightFp32) {
 TEST_F(TestPack, PackInputFp16) {
   // todo
   size_t input_size;
-  std::string input_path = "./test_data/convfp16_input_1_28_28_3.bin";
-  auto input_data = reinterpret_cast<float16_t *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
+  std::string input_path = "./test_data/convfp32_input_1_28_28_3.bin";
+  auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
+  int input_ele_size = input_size / sizeof(float);
+  auto fp16_input_data = new float16_t[input_ele_size];
+  for (int i = 0; i < input_ele_size; i++) {
+    fp16_input_data[i] = (float16_t)input_data[i];
+  }
+
   auto conv_param = new ConvParameter;
   InitConvParamPack(conv_param);
   int kernel_h = conv_param->kernel_h_;
@@ -172,7 +178,7 @@ TEST_F(TestPack, PackInputFp16) {
       int start_index = thread_id * tile_n;
       int real_cal_num = (output_count - start_index) < tile_n ? (output_count - tile_n) : tile_n;
       float16_t *gemm_input = (float16_t *)packed_input->data_ + thread_id * unit_size * tile_n + gemm_in_batch_offset;
-      Im2ColPackUnit(input_data + in_batch_offset, conv_param, gemm_input, real_cal_num, start_index);
+      Im2ColPackUnit(fp16_input_data + in_batch_offset, conv_param, gemm_input, real_cal_num, start_index);
     }
   }
   auto packed_data = reinterpret_cast<float16_t *>(packed_input->data_);
@@ -183,6 +189,7 @@ TEST_F(TestPack, PackInputFp16) {
   std::cout << std::endl;
 
   delete input_data;
+  delete[] fp16_input_data;
   delete conv_param;
   delete packed_input;
   MS_LOG(INFO) << "TestPackInputFp16 passed";
@@ -190,13 +197,19 @@ TEST_F(TestPack, PackInputFp16) {
 
 TEST_F(TestPack, PackWeightFp16) {
   size_t weight_size;
-  std::string weight_path = "./test_data/convfp16_weight_32_3_3_3.bin";
-  auto weight_data = reinterpret_cast<float16_t *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
+  std::string weight_path = "./test_data/convfp32_weight_32_3_3_3.bin";
+  auto weight_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
+  int weight_ele_size = weight_size / sizeof(float);
+  auto fp16_weight_data = new float16_t[weight_ele_size];
+  for (int i = 0; i < weight_ele_size; i++) {
+    fp16_weight_data[i] = (float16_t)weight_data[i];
+  }
+
   auto packed_weight = new Packed;
   auto conv_param = new ConvParameter;
   InitConvParamPack(conv_param);
 
-  PackWeight(weight_data, conv_param, packed_weight);
+  PackWeight(fp16_weight_data, conv_param, packed_weight);
 
   auto packed_data = reinterpret_cast<float16_t *>(packed_weight->data_);
   printf("==================output data=================\n");
@@ -207,13 +220,14 @@ TEST_F(TestPack, PackWeightFp16) {
 
   delete packed_weight;
   delete conv_param;
+  delete[] fp16_weight_data;
 
   MS_LOG(INFO) << "TestPackWeightFp16 passed";
 }
 #endif
 
 TEST_F(TestPack, PackInputUint8) {
-  //todo
+  // todo
   size_t input_size;
   std::string input_path = "./test_data/conv/convuint8_input_1_28_28_3.bin";
   auto input_data = reinterpret_cast<uint8_t *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
