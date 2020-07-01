@@ -60,8 +60,8 @@ void Im2ColPackUnit(float16_t *input_data, ConvParameter *conv_param, float16_t 
           int in_channel_remainder = in_channel - m * C8NUM;
           in_channel_remainder = in_channel_remainder < C8NUM ? in_channel_remainder : C8NUM;
           for (int z = 0; z < in_channel_remainder; z++) {
-            float *origin_data_ptr = input_data + channel_block_stride + z;
-            float *packed_input_ptr = packed_input + channel_block_offset + z;
+            float16_t *origin_data_ptr = input_data + channel_block_stride + z;
+            float16_t *packed_input_ptr = packed_input + channel_block_offset + z;
             *packed_input_ptr = *origin_data_ptr;
           }
         }  // channel_block loop

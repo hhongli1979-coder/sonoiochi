@@ -7,7 +7,7 @@
 .type IndirectGemmFp16_16x8, %function
 #endif
 
-// void IndirectGemmFp16_16x8(float16_t *output, float16_t *input, float16_t *weight, float_16_t *bias,
+// void IndirectGemmFp16_16x8(float16_t *output, float16_t *input, float16_t *weight, float16_t *bias,
 //                                                                 size_t step, size_t ic8, size_t oc8, size_t offset, size_t relu, size_t relu6);
 // x0: output, x1: input, x2: weight, x3: bias, x4: step, x5: ic8, x6: oc8, x7: offset, x8:relu, x9: relu6
 // compute 8 channel for 16 outputs

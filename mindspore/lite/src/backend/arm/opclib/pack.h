@@ -17,6 +17,9 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_PACK_H
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_PACK_H
 
+#ifdef MS_USE_NEON
+#include <arm_neon.h>
+#endif
 #include "src/backend/arm/opclib/conv_parameter.h"
 
 #define C4NUM 4
