@@ -125,6 +125,7 @@ void Conv(float *input_data, Packed *packed_weight, const float *bias_data, floa
 
       int out_offset = thread_id * tile_n * out_channel + out_batch_offset;
       if (thread_id == output_tile_count - 2) {
+        // res part
         int res_num = output_count - start_index;
         if (res_num == tile_n) {
           float *gemm_output = output_data + out_offset;
@@ -137,6 +138,11 @@ void Conv(float *input_data, Packed *packed_weight, const float *bias_data, floa
           memcpy(output_data + out_offset, tmp_output, res_num * out_channel * sizeof(float));
           free(tmp_output);
         }
+      } else {
+        // complete unit part
+        float *gemm_output = output_data + out_offset;
+        IndirectGemmFp32_8x8(gemm_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel,
+                             output_offset, 0, 0, 0);
       }
     }
   }
@@ -335,14 +341,18 @@ void Conv(float16_t *input_data, Packed *packed_weight, const float16_t *bias_da
         if (res_num == tile_n) {
           float16_t *gemm_output = output_data + out_offset;
           IndirectGemmFp16_16x8(gemm_output, gemm_input, gemm_weight, bias_data, conv_depth, ic8, out_channel,
-                               output_offset, 0, 0, 0);
+                                output_offset, 0, 0, 0);
         } else {
           float16_t *tmp_output = (float16_t *)malloc(tile_n * out_channel * sizeof(float16_t));
           IndirectGemmFp16_16x8(tmp_output, gemm_input, gemm_weight, bias_data, conv_depth, ic8, out_channel,
-                               output_offset, 0, 0, 0);
+                                output_offset, 0, 0, 0);
           memcpy(output_data + out_offset, tmp_output, res_num * out_channel * sizeof(float16_t));
           free(tmp_output);
         }
+      } else {
+        float16_t *gemm_output = output_data + out_offset;
+        IndirectGemmFp16_16x8(gemm_output, gemm_input, gemm_weight, bias_data, conv_depth, ic8, out_channel,
+                              output_offset, 0, 0, 0);
       }
     }
   }
