@@ -25,12 +25,6 @@ using mindspore::lite::OpRegistrar;
 using mindspore::lite::OpT_Conv2D;
 
 namespace mindspore::kernel {
-void ConvolutionCPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  InitConvParam(kernel_node, (ConvParameter *)opParameter);
-  PackWeight(weight_data, (ConvParameter *)opParameter, packed_weight_);
-}
-
 int ConvolutionCPUKernel::Init() {
   auto conv_param = (ConvParameter *)opParameter;
   conv_param->input_channel_ = this->inputs_.at(1)->shape().at(3);

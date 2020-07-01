@@ -29,7 +29,6 @@ class ConvolutionCPUKernel : public LiteKernelMod {
                                 const std::vector<tensor::Tensor *> &outputs)
       : LiteKernelMod(parameter, inputs, outputs){};
   ~ConvolutionCPUKernel() override { delete packed_weight_; };
-  void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
 
   int Init() override;
   int InferShape() override;

@@ -31,7 +31,6 @@ class ConvolutionFP16CPUKernel : public LiteKernelMod {
     delete conv_param_;
     delete packed_weight_;
   };
-  void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
 
   int Init() override;
   int InferShape() override;

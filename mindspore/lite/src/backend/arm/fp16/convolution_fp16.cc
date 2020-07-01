@@ -25,15 +25,43 @@ using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::OpT_Conv2D;
 
 namespace mindspore::kernel {
-void ConvolutionFP16CPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  InitConvParam(kernel_node, conv_param_);
-  PackWeight(weight_data, conv_param_, packed_weight_);
-}
+int ConvolutionFP16CPUKernel::Init() { auto conv_param = (ConvParameter *)opParameter;
+  conv_param->input_channel_ = this->inputs_.at(1)->shape().at(3);
+  conv_param->output_channel_ = this->inputs_.at(1)->shape().at(0);
+  InitConvParam(conv_param);
+  auto origin_weight = reinterpret_cast<float *>(inputs_.at(1)->Data());
+  packed_weight_ = new Packed;
+  PackWeight(origin_weight, (ConvParameter *)opParameter, packed_weight_);
+  return 0; }
 
-int ConvolutionFP16CPUKernel::Init() { return 0; }
+int ConvolutionFP16CPUKernel::InferShape() {  if (2 != this->inputs_.size() && 3 != this->inputs_.size()) {
+    MS_LOG(ERROR) << "Add should has two or three inputs";
+    return -1;
+  }
+  if (1 != this->outputs_.size()) {
+    MS_LOG(ERROR) << "Add should has one outputs";
+    return -1;
+  }
+  auto *input_tensor = inputs_.front();
+  auto *weight_tensor = inputs_.at(1);
+  auto *out_tensor = outputs_.front();
+  MS_ASSERT(input_tensor != nullptr);
+  MS_ASSERT(out_tensor != nullptr);
 
-int ConvolutionFP16CPUKernel::InferShape() { return 0; }
+  auto in_shape = input_tensor->shape();
+  int input_h = in_shape.at(1);
+  int input_w = in_shape.at(2);
+  int output_w = 0, output_h = 0;
+
+  ConvInferShape((ConvParameter *)opParameter, input_h, input_w, &output_h, &output_w);
+
+  std::vector<int> out_shape{input_tensor->shape()};
+  out_shape.at(1) = output_h;
+  out_shape.at(2) = output_w;
+  out_shape.at(3) = weight_tensor->shape()[3];
+  out_tensor->set_shape(out_shape);
+  out_tensor->set_data_type(input_tensor->data_type());
+  return 0; }
 
 int ConvolutionFP16CPUKernel::ReSize() { return 0; }
 
