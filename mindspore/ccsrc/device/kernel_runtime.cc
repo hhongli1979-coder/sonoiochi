@@ -332,8 +332,8 @@ void KernelRuntime::AssignStaticMemoryInput(const session::KernelGraph *graph) {
         output_type_id = AnfAlgo::GetOutputInferDataType(item, index);
       }
       auto tensor_size = CountNodeDeviceMemorySize(item, index);
-      auto ptr = mem_manager_->MallocMem(kStaticMem, tensor_size);
-      auto address = CreateDeviceAddress(ptr, tensor_size, AnfAlgo::GetOutputFormat(item, index), output_type_id);
+      auto address = CreateDeviceAddress(nullptr, tensor_size, AnfAlgo::GetOutputFormat(item, index), output_type_id);
+      mem_manager_->MallocStaticMemFromMemPool(address, tensor_size);
       AnfAlgo::SetOutputAddr(address, index, item.get());
     }
   }
@@ -507,7 +507,9 @@ void KernelRuntime::AssignNodeOutputMem(int flag, const AnfNodePtr &node, int in
     }
     std::string output_format = AnfAlgo::GetOutputFormat(node, i);
     auto output_type = AnfAlgo::GetOutputDeviceDataType(node, i);
-    AnfAlgo::SetOutputAddr(CreateDeviceAddress(ptr, output_sizes[i], output_format, output_type), i, node.get());
+    auto address = CreateDeviceAddress(ptr, output_sizes[i], output_format, output_type);
+    address->from_mem_pool_ = flag == kStaticMem;
+    AnfAlgo::SetOutputAddr(address, i, node.get());
   }
 }
 
@@ -538,9 +540,8 @@ void KernelRuntime::AssignValueNodeTensor(const ValueNodePtr &value_node, const 
       MS_LOG(EXCEPTION) << "Malloc value node device memory failed !";
     }
   } else {
-    auto ptr = mem_manager_->MallocMem(kStaticMem, node_size);
-    address = CreateDeviceAddress(ptr, node_size, output_format, output_type_id);
-    MS_EXCEPTION_IF_NULL(address);
+    address = CreateDeviceAddress(nullptr, node_size, output_format, output_type_id);
+    mem_manager_->MallocStaticMemFromMemPool(address, node_size);
   }
   AnfAlgo::SetOutputAddr(address, output_idx, value_node.get());
   if (!address->SyncHostToDevice(trans::GetRuntimePaddingShape(value_node, 0), tensor_size, tensor->data_type(),
@@ -577,9 +578,8 @@ void KernelRuntime::AssignStaticMemoryValueNode(session::KernelGraph *graph) {
           MS_LOG(EXCEPTION) << "Malloc value node device memory failed !";
         }
       } else {
-        auto ptr = mem_manager_->MallocMem(kStaticMem, tensor_size);
-        address = CreateDeviceAddress(ptr, tensor_size, kOpFormat_DEFAULT, kNumberTypeUInt8);
-        MS_EXCEPTION_IF_NULL(address);
+        address = CreateDeviceAddress(nullptr, tensor_size, kOpFormat_DEFAULT, kNumberTypeUInt8);
+        mem_manager_->MallocStaticMemFromMemPool(address, tensor_size);
       }
       AnfAlgo::SetOutputAddr(address, 0, value_node.get());
       std::vector<int> shape = {1, SizeToInt(tensor_size)};

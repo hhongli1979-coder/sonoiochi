@@ -86,6 +86,11 @@ void AscendMemoryManager::FreeDeviceMemory() {
   }
 }
 
+uint8_t *AscendMemoryManager::MallocStaticMem(size_t size, bool communication_mem) {
+  auto ptr = AscendMemoryPool::GetInstance().AllocTensorMem(size, communication_mem);
+  return AddressOffset(ptr, 0);
+}
+
 void *AscendMemoryManager::MallocMemFromMemPool(size_t size) {
   return AscendMemoryPool::GetInstance().AllocTensorMem(size);
 }

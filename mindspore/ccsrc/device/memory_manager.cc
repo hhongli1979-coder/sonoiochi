@@ -143,6 +143,14 @@ uint8_t *MemoryManager::MallocDynamicMem(size_t size, bool communication_mem) {
   }
 }
 
+void MemoryManager::MallocStaticMemFromMemPool(const DeviceAddressPtr &address, size_t size) {
+  auto ptr = MallocStaticMem(size, false);
+  MS_EXCEPTION_IF_NULL(ptr);
+  MS_EXCEPTION_IF_NULL(address);
+  address->ptr_ = ptr;
+  address->from_mem_pool_ = true;
+}
+
 bool MemoryManager::MallocMemFromMemPool(const DeviceAddressPtr address, size_t size) {
   auto device_ptr = MallocMemFromMemPool(size);
   if (!device_ptr) {
