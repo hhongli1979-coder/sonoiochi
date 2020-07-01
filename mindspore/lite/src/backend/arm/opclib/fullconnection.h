@@ -21,13 +21,13 @@
 
 struct FullconnectionParameter {
   OpParameter op_parameter;
-  int row_{};
-  int col_{};
-  int deep_{};
-  int axis_{};
-  bool has_bias_{};
-  bool a_transpose_{}; /* false :  row-major  */
-  bool b_transpose_{}; /* true  :  col-major  */
+  int row_;
+  int col_;
+  int deep_;
+  int axis_;
+  bool has_bias_;
+  bool a_transpose_; /* false :  row-major  */
+  bool b_transpose_; /* true  :  col-major  */
 };
 
 void fc(float *a_ptr, float *b_ptr, float *bias_ptr, float *out, FullconnectionParameter *fc_param);

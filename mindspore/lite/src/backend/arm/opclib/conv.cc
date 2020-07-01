@@ -14,13 +14,16 @@
  * limitations under the License.
  */
 
-#include "src/backend/arm/opclib/opclib.h"
 #include "src/backend/arm/opclib/winograd_transform.h"
 
 extern "C" {
 #ifdef __aarch64__
 void IndirectGemmFp32_8x8(float *output, float *input, float *weight, const float *bias, size_t step, size_t ic4,
                           size_t oc8, size_t offset, size_t mode, size_t relu, size_t relu6);
+#ifdef ENABLE_FP16
+void IndirectGemmFp16_16x8(float16_t *output, float16_t *input, float16_t *weight, float_16_t *bias, size_t step,
+                           size_t ic8, size_t oc8, size_t offset, size_t relu, size_t relu6);
+#endif
 #elif ENABLE_ARM32
 void IndirectGemmInt16to32_8x4(int32_t *dst, const int16_t *src, const int16_t *weight, size_t ic8, size_t oc4,
                                size_t offset);
@@ -105,7 +108,6 @@ void Conv(float *input_data, Packed *packed_weight, const float *bias_data, floa
   float *gemm_weight = (float *)packed_weight->data_;
   // we accumulate 4 channels per time for input blocks
   int ic4 = UP_DIV(in_channel, 4);
-  int oc8 = UP_DIV(out_channel, 8);
   int conv_depth = kernel_h * kernel_w;
   // bytes from one output's i-th channel to the next output's i-th channel
   // we write 32 bytes per st1 instruction, after which the pointer in register will step 32B forward
@@ -121,9 +123,21 @@ void Conv(float *input_data, Packed *packed_weight, const float *bias_data, floa
       float *gemm_input = (float *)packed_input->data_ + thread_id * unit_size * tile_n + gemm_in_batch_offset;
       Im2ColPackUnit(input_data + in_batch_offset, conv_param, gemm_input, real_cal_num, start_index);
 
-      float *gemm_output = output_data + thread_id * tile_n * out_channel + out_batch_offset;
-      IndirectGemmFp32_8x8(gemm_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel, output_offset,
-                           0, 0, 0);
+      int out_offset = thread_id * tile_n * out_channel + out_batch_offset;
+      if (thread_id == output_tile_count - 2) {
+        int res_num = output_count - start_index;
+        if (res_num == tile_n) {
+          float *gemm_output = output_data + out_offset;
+          IndirectGemmFp32_8x8(gemm_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel,
+                               output_offset, 0, 0, 0);
+        } else {
+          float *tmp_output = (float *)malloc(tile_n * out_channel * sizeof(float));
+          IndirectGemmFp32_8x8(tmp_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel,
+                               output_offset, 0, 0, 0);
+          memcpy(output_data + out_offset, tmp_output, res_num * out_channel * sizeof(float));
+          free(tmp_output);
+        }
+      }
     }
   }
 
@@ -185,8 +199,8 @@ void ConvWinogard(float *input_data, float *weight_data, const float *bias_data,
   Unpack(tmp_out_data, output_data, channel_out, output_h, output_w);
 
   // todo
-//  // post processing (bias add, relu, relu6)
-//  ConvPostFunc(output_data, bias_data, channel_out, conv_param->fp_out_act_min_, conv_param->fp_out_act_max_);
+  //  // post processing (bias add, relu, relu6)
+  //  ConvPostFunc(output_data, bias_data, channel_out, conv_param->fp_out_act_min_, conv_param->fp_out_act_max_);
 
   // finally, free tmp buffer
   delete input_trans_func_param;
@@ -298,9 +312,8 @@ void Conv(float16_t *input_data, Packed *packed_weight, const float16_t *bias_da
   memset(packed_input->data_, 0, in_batch * packed_input_size * sizeof(float16_t));
 
   float16_t *gemm_weight = (float16_t *)packed_weight->data_;
-  // we accumulate 4 channels per time for input blocks
+  // we accumulate 8 channels per time for input blocks
   int ic8 = UP_DIV(in_channel, 8);
-  int oc8 = UP_DIV(out_channel, 8);
   int conv_depth = kernel_h * kernel_w * ic8;
   // bytes from one output's i-th channel to the next output's i-th channel
   // we write 32 bytes per st1 instruction, after which the pointer in register will step 32B forward
@@ -316,8 +329,21 @@ void Conv(float16_t *input_data, Packed *packed_weight, const float16_t *bias_da
       float16_t *gemm_input = (float16_t *)packed_input->data_ + thread_id * unit_size * tile_n + gemm_in_batch_offset;
       Im2ColPackUnit(input_data + in_batch_offset, conv_param, gemm_input, real_cal_num, start_index);
 
-      float16_t *gemm_output = output_data + thread_id * tile_n * out_channel + out_batch_offset;
-      // gemm todo
+      int out_offset = thread_id * tile_n * out_channel + out_batch_offset;
+      if (thread_id == output_tile_count - 2) {
+        int res_num = output_count - start_index;
+        if (res_num == tile_n) {
+          float16_t *gemm_output = output_data + out_offset;
+          IndirectGemmFp16_16x8(gemm_output, gemm_input, gemm_weight, bias_data, conv_depth, ic8, out_channel,
+                               output_offset, 0, 0, 0);
+        } else {
+          float16_t *tmp_output = (float16_t *)malloc(tile_n * out_channel * sizeof(float16_t));
+          IndirectGemmFp16_16x8(tmp_output, gemm_input, gemm_weight, bias_data, conv_depth, ic8, out_channel,
+                               output_offset, 0, 0, 0);
+          memcpy(output_data + out_offset, tmp_output, res_num * out_channel * sizeof(float16_t));
+          free(tmp_output);
+        }
+      }
     }
   }
 
@@ -375,8 +401,8 @@ void Conv3x3(float16_t *input_data, float16_t *transed_weight, const float16_t *
 
   // get real output
   for (int batch = 0; batch < output_batch; batch++) {
-    int batch_size = batch * output_channel * output_h * output_w;sources.cmake
-    for (int plane = 0; plane < output_w * output_h; plane++) {
+    int batch_size = batch * output_channel * output_h * output_w;
+    sources.cmake for (int plane = 0; plane < output_w * output_h; plane++) {
       int plane_size = batch_size + plane * output_channel;
       memcpy(output_data + plane_size, tmp_out, output_channel * sizeof(float16_t));
     }
@@ -488,10 +514,11 @@ void DwConv(const float *input_data, const float *weight_data, const float *bias
                   auto src_offest = b * conv_param->input_h_ * conv_param->input_w_ * conv_param->input_channel_ +
                                     ih * conv_param->input_w_ * conv_param->input_channel_ +
                                     iw * conv_param->input_channel_ + c;
-                  auto weight_offest =
-                    kh * conv_param->kernel_w_ * conv_param->output_channel_ + kw * conv_param->output_channel_ + c; // ic = gruop
-//                  auto weight_offest =
-//                    c * conv_param->kernel_h_ * conv_param->kernel_w_ + kh * conv_param->kernel_w_ + kw; // oc = group
+                  auto weight_offest = kh * conv_param->kernel_w_ * conv_param->output_channel_ +
+                                       kw * conv_param->output_channel_ + c;  // ic = gruop
+                                                                              //                  auto weight_offest =
+                  //                    c * conv_param->kernel_h_ * conv_param->kernel_w_ + kh * conv_param->kernel_w_ +
+                  //                    kw; // oc = group
                   output_data[dst_offest] += input_data[src_offest] * weight_data[weight_offest];
                 }
               }
@@ -503,4 +530,3 @@ void DwConv(const float *input_data, const float *weight_data, const float *bias
     }
   }
 }
-
