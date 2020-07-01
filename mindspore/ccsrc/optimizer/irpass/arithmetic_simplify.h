@@ -210,10 +210,10 @@ class TensorMultiplyBase : public AnfVisitor {
     char *source_data = reinterpret_cast<char *>(GetPointerToTensorData(x));
     if (x_tensor_ptr->DataSize() == 1) {
       for (int i = 0; i < new_tensor_ptr->ElementsNum(); i++) {
-        memcpy(source_data, data + i * GetTypeByte(tensor_type_ptr), GetTypeByte(tensor_type_ptr));
+        memcpy(data + i * GetTypeByte(tensor_type_ptr), source_data, GetTypeByte(tensor_type_ptr));
       }
     } else {
-      memcpy(source_data, data, mem_size);
+      memcpy(data, source_data, mem_size);
     }
     auto new_vnode = NewValueNode(new_tensor_ptr);
     new_vnode->set_abstract(new_tensor_ptr->ToAbstract());
