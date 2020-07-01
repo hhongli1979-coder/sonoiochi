@@ -19,22 +19,25 @@
 #include "src/op_registry.h"
 #include "src/backend/arm/base/convolution_common.h"
 
-using mindspore::lite::OpRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
+using mindspore::lite::OpRegistrar;
 // using mindspore::lite::REG_OP;
 using mindspore::lite::OpT_Conv2D;
 
 namespace mindspore::kernel {
-int ConvolutionFP16CPUKernel::Init() { auto conv_param = (ConvParameter *)opParameter;
+int ConvolutionFP16CPUKernel::Init() {
+  auto conv_param = (ConvParameter *)opParameter;
   conv_param->input_channel_ = this->inputs_.at(1)->shape().at(3);
   conv_param->output_channel_ = this->inputs_.at(1)->shape().at(0);
   InitConvParam(conv_param);
   auto origin_weight = reinterpret_cast<float *>(inputs_.at(1)->Data());
   packed_weight_ = new Packed;
   PackWeight(origin_weight, (ConvParameter *)opParameter, packed_weight_);
-  return 0; }
+  return 0;
+}
 
-int ConvolutionFP16CPUKernel::InferShape() {  if (2 != this->inputs_.size() && 3 != this->inputs_.size()) {
+int ConvolutionFP16CPUKernel::InferShape() {
+  if (2 != this->inputs_.size() && 3 != this->inputs_.size()) {
     MS_LOG(ERROR) << "Add should has two or three inputs";
     return -1;
   }
@@ -61,7 +64,8 @@ int ConvolutionFP16CPUKernel::InferShape() {  if (2 != this->inputs_.size() && 3
   out_shape.at(3) = weight_tensor->shape()[3];
   out_tensor->set_shape(out_shape);
   out_tensor->set_data_type(input_tensor->data_type());
-  return 0; }
+  return 0;
+}
 
 int ConvolutionFP16CPUKernel::ReSize() { return 0; }
 
@@ -85,25 +89,25 @@ int ConvolutionFP16CPUKernel::Run() {
   return 0;
 }
 
-kernel::LiteKernelMod *CpuConvFp16KernelCreator(const std::vector<const tensor::Tensor *> &inputs,
-                                                const std::vector<const tensor::Tensor *> &outputs,
+kernel::LiteKernelMod *CpuConvFp16KernelCreator(const std::vector<tensor::Tensor *> &inputs,
+                                                const std::vector<tensor::Tensor *> &outputs,
                                                 const OpParameter *opParameter, const lite::Context *ctx,
                                                 const kernel::KernelDesc &desc) {
+  MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == lite::OpT_Conv2D);
-  auto *parameter = new ConvParameter;
-  parameter->name = opDef.name()->str().data();
-  parameter->type = opDef.attr_type();
-  auto *kernel = new ConvolutionFP16CPUKernel(parameter, inputs, outputs);
+  //  parameter->name = opDef.name()->str().data();
+  //  parameter->type = opDef.attr_type();
+  auto *kernel = new ConvolutionFP16CPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opDef.name()->str()
-                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
+    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
+                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
   }
 
   ret = kernel->Init();
   if (0 != ret) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
-                  << ", type: " << lite::EnumNameOpT(opDef.attr_type());
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
+                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
   }
   return kernel;
 }

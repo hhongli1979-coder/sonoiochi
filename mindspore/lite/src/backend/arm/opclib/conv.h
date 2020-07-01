@@ -37,7 +37,7 @@ void Conv3x3(float *input_data, float *transed_weight, const float *bias_data, f
 
 #ifdef ENABLE_FP16
 // fp16 convolution common (im2col+gemm)
-void Conv(float16_t *input_data, Packed *packed_weight, const float16_t *bias_data, float16_t *output_data,
+void Conv(float16_t *input_data, Packed *packed_weight, float16_t *bias_data, float16_t *output_data,
           ConvParameter *conv_param);
 
 // fp16 conv3x3

@@ -17,9 +17,11 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP16_CONVOLUTION_FP16_H
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP16_CONVOLUTION_FP16_H
 
-#include <vector>
 #include <arm_neon.h>
 #include "src/backend/arm/opclib/opclib.h"
+#include "src/lite_kernel.h"
+#include "ir/anf.h"
+#include "session/anf_runtime_algorithm.h"
 
 namespace mindspore::kernel {
 class ConvolutionFP16CPUKernel : public LiteKernelMod {
@@ -39,10 +41,6 @@ class ConvolutionFP16CPUKernel : public LiteKernelMod {
 
  private:
   uint8_t data_shape_{0};
-  std::vector<size_t> input_shape_;
-  std::vector<size_t> weight_shape_;
-  std::vector<size_t> bias_shape_;
-  std::vector<size_t> output_shape_;
   ConvParameter *conv_param_{};
   // todo
   float16_t *weight_data;

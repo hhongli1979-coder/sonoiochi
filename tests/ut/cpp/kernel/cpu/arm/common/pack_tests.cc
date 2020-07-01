@@ -138,7 +138,7 @@ TEST_F(TestPack, PackInputFp16) {
   size_t input_size;
   std::string input_path = "./test_data/convfp16_input_1_28_28_3.bin";
   auto input_data = reinterpret_cast<float16_t *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
-  auto conv_param = new kernel::ConvParameter;
+  auto conv_param = new ConvParameter;
   InitConvParamPack(conv_param);
   int kernel_h = conv_param->kernel_h_;
   int kernel_w = conv_param->kernel_w_;
@@ -160,7 +160,7 @@ TEST_F(TestPack, PackInputFp16) {
   int unit_size = kernel_plane * channel_block * inchannel_block;
   int packed_input_size = output_tile_count * tile_n * unit_size;
 
-  auto packed_input = new kernel::Packed;
+  auto packed_input = new Packed;
   packed_input->data_size_ = in_batch * packed_input_size * sizeof(float16_t);
   packed_input->data_ = malloc(in_batch * packed_input_size * sizeof(float16_t));
   memset(packed_input->data_, 0, in_batch * packed_input_size * sizeof(float16_t));
@@ -190,10 +190,10 @@ TEST_F(TestPack, PackInputFp16) {
 
 TEST_F(TestPack, PackWeightFp16) {
   size_t weight_size;
-  std::string weight_path = "./test_data/convfp16_weight_3_3_3_32.bin";
+  std::string weight_path = "./test_data/convfp16_weight_32_3_3_3.bin";
   auto weight_data = reinterpret_cast<float16_t *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
-  auto packed_weight = new mindspore::kernel::Packed;
-  auto conv_param = new kernel::ConvParameter;
+  auto packed_weight = new Packed;
+  auto conv_param = new ConvParameter;
   InitConvParamPack(conv_param);
 
   PackWeight(weight_data, conv_param, packed_weight);

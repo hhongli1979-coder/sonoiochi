@@ -20,7 +20,6 @@
 #include "schema/inner/ms_generated.h"
 #include "ir/anf.h"
 #include "backend/arm/opclib/op_base.h"
-#include "ir/anf.h"
 
 namespace mindspore::kernel {
 OpParameter *PopulateParameter(const lite::OpDef &opDef);

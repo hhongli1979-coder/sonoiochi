@@ -18,7 +18,7 @@
 #include "mindspore/ccsrc/operator/ops.h"
 #include "src/populate_parameter.h"
 #include "backend/arm/opclib/op_attribute.h"
-#include "backend/arm/opclib/conv.h"
+#include "backend/arm/opclib/conv_parameter.h"
 #include "backend/arm/opclib/pooling.h"
 #include "backend/arm/opclib/concat.h"
 #include "backend/arm/opclib/fullconnection.h"
