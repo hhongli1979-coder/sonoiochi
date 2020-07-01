@@ -44,8 +44,9 @@ class PrimEvalValue : public AnfVisitor {
     if (!abstract::CanEvalValue(prim)) {
       return nullptr;
     }
-    bool all_is_value_node =
-      std::all_of(inputs.cbegin() + 1, inputs.cend(), [](const AnfNodePtr &inp) { return IsVNode(inp); });
+    bool all_is_value_node = std::all_of(inputs.cbegin() + 1, inputs.cend(), [](const AnfNodePtr &inp) {
+      return IsValueNode<Scalar>(inp) || IsValueNode<tensor::Tensor>(inp);
+    });
 
     if (!all_is_value_node) {
       return nullptr;
