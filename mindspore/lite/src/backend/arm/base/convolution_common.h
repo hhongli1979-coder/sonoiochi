@@ -42,21 +42,6 @@ void InitConvParam(const CNodePtr &kernel_node, ConvParameter *conv_param);
 
 void InitConvParam(ConvParameter *conv_param);
 
-inline void CalculateOutActivationRange(float &out_min, float &out_max, ConvParameter *conv_param) {
-  auto minimum = std::numeric_limits<float>::min();
-  auto maximum = std::numeric_limits<float>::max();
-  auto act_type = conv_param->act_type_;
-  if (act_type == "relu") {
-    minimum = minimum > 0 ? minimum : 0;
-  } else if (act_type == "relu6") {
-    minimum = minimum > 0 ? minimum : 0;
-    maximum = maximum < 6 ? maximum : 6;
-  } else {
-  }
-  conv_param->fp_out_act_min_ = minimum;
-  conv_param->fp_out_act_max_ = maximum;
-}
-
 void CalculateOutActivationRange(uint8_t &out_min, uint8_t &out_max, ConvParameter *conv_param);
 
 inline void ConvPostFunc(float *src_data, const float *bias_data, int out_channel, float fp_out_act_min,

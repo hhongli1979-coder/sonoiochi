@@ -17,7 +17,6 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CONVOLUTION_3X3_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CONVOLUTION_3X3_H_
 
-#include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 #include "session/anf_runtime_algorithm.h"
@@ -31,11 +30,9 @@ class Convolution3x3CPUKernel : public LiteKernelMod {
                                    const std::vector<tensor::Tensor *> &outputs)
       : LiteKernelMod(parameter, inputs, outputs){};
   ~Convolution3x3CPUKernel() override {
-    delete conv_param_;
     free(transformed_filter_addr_);
     free(new_bias_data_);
   };
-  void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
 
   int Init() override;
   int InferShape() override;
@@ -43,17 +40,10 @@ class Convolution3x3CPUKernel : public LiteKernelMod {
   int Run() override;
 
  private:
-  std::vector<size_t> input_shape_;
-  std::vector<size_t> weight_shape_;
-  std::vector<size_t> bias_shape_;
-  std::vector<size_t> output_shape_;
-  float *filter_addr_{};
   float *transformed_filter_addr_{};
   float *new_bias_data_{};
-  ConvParameter *conv_param_{};
-
-  void ProcessFilter(const CNodePtr &kernel_node);
 };
+void ProcessFilter(float *origin_weight, float *dst_weight, ConvParameter *conv_param);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CONVOLUTION_3X3_H_
