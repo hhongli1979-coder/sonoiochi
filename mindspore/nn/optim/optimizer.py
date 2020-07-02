@@ -19,7 +19,7 @@ import numpy as np
 
 import mindspore
 from mindspore.ops import functional as F, composite as C, operations as P
-from mindspore.nn.cell import Cell
+import mindspore.nn as nn
 from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.common.initializer import initializer
 from mindspore.common.tensor import Tensor
@@ -30,11 +30,12 @@ from mindspore import log as logger
 from mindspore.parallel._utils import _get_global_rank, _get_device_num, _get_parallel_mode
 from mindspore.parallel._auto_parallel_context import auto_parallel_context
 from mindspore.train.parallel_utils import ParallelMode
+from mindspore.nn.learning_rate_schedule import LearningRateSchedule
 
 __all__ = ['Optimizer']
 
 
-class Optimizer(Cell):
+class Optimizer(nn.Cell):
     """
     Base class for all optimizers.
 
@@ -54,15 +55,7 @@ class Optimizer(Cell):
         To improve parameter groups performance, the customized order of parameters can be supported.
 
     Args:
-        learning_rate (Union[float, Tensor, Iterable]): A value for the learning rate. When the learning_rate is
-                                                        Iterable or a Tensor and the dims of the Tensor is 1,
-                                                        use dynamic learning rate, then the i-th step will
-                                                        take the i-th value as the learning rate.
-                                                        When the learning_rate is float or learning_rate is a Tensor
-                                                        but the dims of the Tensor is 0, use fixed learning rate.
-                                                        Other cases are not supported. It should be equal to or greater
-                                                        than 0. If the type of `learning_rate` input is int, it will be
-                                                        converted to float.
+        learning_rate (Union[float, Iterator, Tensor, Cell]): A value for the learning rate.
         parameters (Union[list[Parameter], list[dict]]): When the `parameters` is a list of `Parameter` which will be
             updated, the element in `parameters` should be class `Parameter`. When the `parameters` is a list of `dict`,
             the "params", "lr", "weight_decay" and "order_params" are the keys can be parsed.
@@ -119,18 +112,21 @@ class Optimizer(Cell):
             learning_rate = float(learning_rate)
         if isinstance(learning_rate, float):
             self.dynamic_lr = False
-            self.gather = None
             self.assignadd = None
             self.global_step = None
-            self.scalar_lr = learning_rate
-        else:
+            learning_rate = Parameter(Tensor(learning_rate, mstype.float32), name='learning_rate')
+        elif isinstance(learning_rate, nn.Cell):
             self.dynamic_lr = True
-            self.gather = P.GatherV2()
             self.assignadd = P.AssignAdd()
             self.global_step = Parameter(initializer(0, [1], mindspore.int32), name='global_step')
-            self.scalar_lr = None
+        elif isinstance(learning_rate, Iterable) or isinstance(learning_rate, Tensor):
+            self.dynamic_lr = True
+            self.assignadd = P.AssignAdd()
+            self.global_step = Parameter(initializer(0, [1], mindspore.int32), name='global_step')
+            learning_rate = _IteratorLearningRate(learning_rate, 'learning_rate')
+        else:
+            raise TypeError("lr type error")
 
-        learning_rate = self._get_single_lr(learning_rate)
         if isinstance(parameters[0], dict):
             self.is_group = True
             self.group_params = []
@@ -139,9 +135,9 @@ class Optimizer(Cell):
             self._init_group_params(parameters, learning_rate, weight_decay)
 
         if self.is_group_lr:
-            self.learning_rate = ParameterTuple(self.group_lr)
+            self.learning_rate = nn.CellList(self.group_lr)
         else:
-            self.learning_rate = Parameter(learning_rate, name="learning_rate")
+            self.learning_rate = learning_rate
 
         if self.is_group:
             self.parameters = ParameterTuple(self.group_params)
@@ -224,25 +220,6 @@ class Optimizer(Cell):
 
         return gradients
 
-    def _get_single_lr(self, learning_rate):
-        """Get learning rate in Tensor type."""
-        if isinstance(learning_rate, float):
-            validator.check_number_range("learning rate", learning_rate, 0.0, float("inf"), Rel.INC_LEFT, self.cls_name)
-            lr = Tensor(learning_rate, mstype.float32)
-        elif isinstance(learning_rate, Iterable):
-            lr = Tensor(np.array(list(learning_rate)).astype(np.float32))
-        elif isinstance(learning_rate, Tensor):
-            if learning_rate.dim() > 1:
-                raise ValueError("Learning rate should be a 0 or 1 dim `Tensor`,"
-                                 f"but got {learning_rate.dim()}.")
-            if learning_rate.dim() == 1 and learning_rate.size() < 2:
-                logger.warning("If want to use the dynamic learning rate, please make sure that the number "
-                               "of elements in the list, tuple or tensor passed is greater than 1.")
-            lr = learning_rate
-        else:
-            raise TypeError("Learning rate should be float, Tensor or Iterable.")
-        return lr
-
     def _check_group_params(self, parameters):
         """Check group params."""
         parse_keys = ['params', 'lr', 'weight_decay', 'order_params']
@@ -269,13 +246,8 @@ class Optimizer(Cell):
     def _parse_group_params(self, parameters, learning_rate):
         """Parse group params."""
         self._check_group_params(parameters)
-        if self.dynamic_lr:
-            dynamic_lr_length = learning_rate.size()
-        else:
-            dynamic_lr_length = 0
 
         for group_param in parameters:
-            lr_length = dynamic_lr_length
             if 'order_params' in group_param.keys():
                 if len(group_param.keys()) > 1:
                     raise ValueError("The order params dict in group parameters should "
@@ -287,47 +259,37 @@ class Optimizer(Cell):
 
             if 'lr' in group_param.keys():
                 self.is_group_lr = True
-                self._get_single_lr(group_param['lr'])
-                if isinstance(group_param['lr'], Iterable):
-                    lr_length = len(group_param['lr'])
+                #TODO: check lr in groups
+                if isinstance(group_param['lr'], nn.Cell):
                     self.dynamic_lr = True
-                elif isinstance(group_param['lr'], Tensor):
-                    lr_length = group_param['lr'].size()
-                    self.dynamic_lr = True
-
-            if dynamic_lr_length not in (lr_length, 0):
-                raise ValueError("The dynamic learning rate in group should be the same size.")
-
-            dynamic_lr_length = lr_length
-        self.dynamic_lr_length = dynamic_lr_length
+            #TODO: "The dynamic learning rate in group should be the same size."
 
     def _init_group_params(self, parameters, learning_rate, weight_decay):
         """Init learning rate or weight decay in group params."""
         origin_dynamic_lr = self.dynamic_lr
         self._parse_group_params(parameters, learning_rate)
         if self.dynamic_lr and not origin_dynamic_lr:
-            self.gather = P.GatherV2()
+            learning_rate = _ConvertToCell(learning_rate)
             self.assignadd = P.AssignAdd()
             self.global_step = Parameter(initializer(0, [1], mindspore.int32), name='global_step')
 
         params_store = []
-        for group_param in parameters:
+        for group_num, group_param in enumerate(parameters):
             if 'order_params' in group_param.keys():
                 ordered_parameters = group_param['order_params']
                 continue
 
             self.group_params += group_param['params']
             if 'lr' in group_param.keys():
-                params_dynamic_lr = isinstance(group_param['lr'], (Iterable, Tensor))
-                if self.dynamic_lr and not params_dynamic_lr:
-                    lr = Tensor(np.array([group_param['lr']] * self.dynamic_lr_length).astype(np.float32))
-                else:
-                    lr = self._get_single_lr(group_param['lr'])
+                lr = group_param['lr']
             else:
-                if self.dynamic_lr and not origin_dynamic_lr:
-                    lr = Tensor(np.array([self.scalar_lr] * self.dynamic_lr_length).astype(np.float32))
-                else:
-                    lr = learning_rate
+                lr = learning_rate
+
+            if self.dynamic_lr:
+                if isinstance(learning_rate, float):
+                    lr = _ConvertToCell(lr)
+                elif isinstance(lr, Iterable) or isinstance(lr, Tensor):
+                    lr = _IteratorLearningRate(lr, 'learning_rate_group_' + str(group_num))
 
             if 'weight_decay' in group_param.keys():
                 validator.check_float_legal_value('weight_decay', group_param['weight_decay'], None)
@@ -347,7 +309,7 @@ class Optimizer(Cell):
                     raise RuntimeError(f"The {param.name} parameter has appeared in parameter groups.")
 
                 params_store.append(param.name)
-                self.group_lr.append(Parameter(lr, name="lr_" + param.name))
+                self.group_lr.append(lr)
                 self.group_weight_decay.append(weight_decay_)
 
         if self.is_group_params_ordered:
@@ -383,16 +345,16 @@ class Optimizer(Cell):
             lr = self.learning_rate
             if self.dynamic_lr:
                 lr = ()
-                for i in range(self.param_length):
-                    current_dynamic_lr = self.gather(self.learning_rate[i], self.global_step, 0)
+                for learning_rate in self.learning_rate:
+                    current_dynamic_lr = learning_rate(self.global_step)
                     lr += (current_dynamic_lr,)
                 F.control_depend(lr, self.assignadd(self.global_step, 1))
-
         else:
             lr = self.learning_rate
             if self.dynamic_lr:
-                lr = self.gather(self.learning_rate, self.global_step, 0)
+                lr = self.learning_rate(self.global_step)
                 F.control_depend(lr, self.assignadd(self.global_step, 1))
+
         return lr
 
     def get_lr_parameter(self, param):
@@ -518,3 +480,34 @@ def tensor_grad_scale_with_sparse(scale, grad):
     if scale == 1.0:
         return grad
     return grad[0], grad[1] * scale, grad[2]
+
+
+class _ConvertToCell(nn.Cell):
+    def __init__(self, learning_rate):
+        super(_ConvertToCell, self).__init__()
+        self.learning_rate = learning_rate
+
+    def construct(self, global_step):
+        return self.learning_rate
+
+
+class _IteratorLearningRate(LearningRateSchedule):
+    def __init__(self, learning_rate, name):
+        super(LearningRateSchedule, self).__init__()
+        if isinstance(learning_rate, Iterable):
+            lr = Tensor(np.array(list(learning_rate)).astype(np.float32))
+        elif isinstance(learning_rate, Tensor):
+            if learning_rate.dim() > 1:
+                raise ValueError("Learning rate should be a 0 or 1 dim `Tensor`, but got {learning_rate.dim()}.")
+            if learning_rate.dim() == 1 and learning_rate.size() < 2:
+                logger.warning("If want to use the dynamic learning rate, please make sure that the number "
+                               "of elements in the list, tuple or tensor passed is greater than 1.")
+            lr = learning_rate
+        else:
+            raise TypeError("Learning rate should be float, Tensor or Iterable.")
+
+        self.learning_rate = Parameter(lr, name)
+        self.gather = P.GatherV2()
+
+    def construct(self, global_step):
+        return self.gather(self.learning_rate, global_step, 0)
