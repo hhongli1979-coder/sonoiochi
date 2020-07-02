@@ -71,7 +71,7 @@ STATUS FormatTransPass::DoModelInputFormatTrans(GraphDefT *graph) {
             STATUS status = RET_OK;
             iter = InsertFormatTransNode(subGraph, iter, kBefore, inputIndexIdx, kNHWC2NCHW, status);
             if (status != RET_OK) {
-              // MS_LOGE("InsertNchw2NhwcNode before %s failed", (*iter)->name.c_str());
+               MS_LOG(ERROR) << "InsertNchw2NhwcNode before " << (*iter)->name << " failed";
               return status;
             }
             // set first tensor format to nchw
@@ -81,6 +81,9 @@ STATUS FormatTransPass::DoModelInputFormatTrans(GraphDefT *graph) {
             MS_ASSERT(subGraph->allTensors.size() > transNode->inputIndex.front());
             auto &graphInTensor = subGraph->allTensors.at(transNode->inputIndex.front());
             graphInTensor->format = Format_NHWC;
+            // assume parser not reformat shape
+            auto oldDims = graphInTensor->dims;
+            graphInTensor->dims = {oldDims[NCHW_N], oldDims[NCHW_H], oldDims[NCHW_W], oldDims[NCHW_C]};
             break;
           }
         }
