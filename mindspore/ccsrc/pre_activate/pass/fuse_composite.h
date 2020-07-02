@@ -31,20 +31,29 @@ enum CompositeType {
   REDUCE,       // contain reduce ops
   CUBE,         // contain cube ops
 };
+
 struct CompositeInfo {
   CompositeType op_type = ELEWISE;
   bool is_before_kernel_select = false;
   int reduce_op_num = 0;
   int cal_step = 0;
+  CNodePtr base_node = nullptr; // the base_node fuse the forward and backword node;
+  std::string graph_kernel_name = "";
 };
 
 // when reduce composite's cal step is greater than this number, not fuse
 const int MAX_REDUCE_OP_FUSION_CAL_STEP = 5;
 // when reduce composite contain reduce op num is greater than this number, not fuse
 const int MAX_REDUCE_OP_FUSION_REDUCE_NUM = 2;
+// when composite fuse composite the cal step is greate than this number, not fuse
+const int MAX_COMPOSITE_OP_FUSION_CAL_STEP = 15;
 
 const std::set<std::string> composite_black_list = {"BNTrainingUpdateSum", "ApplyMomentum", "LayerNormForward",
                                                     "LambNextMV", "LambUpdateWithLR"};
+
+std::vector<PrimitivePtr> get_reduce_ops();
+
+void UpdateCompositeInfo(CompositeInfo *info, const AnfNodePtr &node);
 
 std::vector<AnfNodePtr> RemoveCircle(const std::vector<AnfNodePtr> &fused_op, bool is_backward = true);
 

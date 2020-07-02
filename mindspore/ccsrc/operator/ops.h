@@ -156,7 +156,7 @@ extern const PrimitivePtr kPrimConcatOffset;
 extern const PrimitivePtr kPrimReshape;
 extern const PrimitivePtr kPrimTile;
 extern const PrimitivePtr kPrimAddN;
-extern const PrimitivePtr KPrimTransData;
+extern const PrimitivePtr kPrimTransData;
 extern const PrimitivePtr kPrimNMSWithMask;
 extern const PrimitivePtr kPrimPad;
 extern const PrimitivePtr kPrimRealDiv;

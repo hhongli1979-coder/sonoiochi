@@ -200,6 +200,12 @@ std::string AnfRuntimeAlgorithm::GetCNodeName(const AnfNodePtr &node) {
     }
     auto func_graph = AnfAlgo::GetCNodeFuncGraphPtr(node);
     MS_EXCEPTION_IF_NULL(func_graph);
+    // If cnode is graph kernel node, return graph kernel name
+    if (func_graph->has_attr(FUNC_GRAPH_FLAG_GRAPH_KERNEL)) {
+      std::string fg_name = "GraphKernel_";
+      fg_name += GetValue<std::string>(func_graph->get_attr(FUNC_GRAPH_FLAG_GRAPH_KERNEL));
+      return fg_name;
+    }
     return func_graph->ToString();
   }
   MS_LOG(EXCEPTION) << "Unknown anf node type " << node->DebugString();
@@ -836,7 +842,7 @@ bool AnfRuntimeAlgorithm::IsCompositeKernel(const AnfNodePtr &node) {
 
   auto func_graph = GetValueNode<FuncGraphPtr>(input);
   MS_EXCEPTION_IF_NULL(func_graph);
-  return func_graph->has_attr(FUNC_GRAPH_FLAG_COMPOSITE);
+  return func_graph->has_attr(FUNC_GRAPH_FLAG_GRAPH_KERNEL);
 }
 
 bool AnfRuntimeAlgorithm::IsParameterWeight(const ParameterPtr &node) {

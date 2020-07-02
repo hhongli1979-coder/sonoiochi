@@ -375,7 +375,7 @@ CNodePtr SessionBasic::CreateNewCNode(const CNodePtr &cnode, bool valid_input, K
   } else {
     auto fg = AnfAlgo::GetCNodeFuncGraphPtr(cnode);
     MS_EXCEPTION_IF_NULL(fg);
-    auto new_fg = BasicClone(fg);
+    auto new_fg = BasicClone(fg, true, true);
     cnode_inputs.push_back(std::make_shared<ValueNode>(new_fg));
   }
   // if has multiple depends,only select first depend as parameter

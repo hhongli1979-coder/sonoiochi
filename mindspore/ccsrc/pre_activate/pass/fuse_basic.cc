@@ -39,14 +39,44 @@ namespace opt {
 namespace {
 std::vector<PrimitivePtr> get_fusable_basic_ops(bool is_before_kernel_select) {
   std::vector<PrimitivePtr> fusable_basic_ops = {prim::kPrimTensorAdd, prim::kPrimMul, prim::kPrimSub,
-                                                 prim::kPrimExpandDims};
+                                                 prim::kPrimExpandDims, prim::kPrimReduceSum};
   if (!is_before_kernel_select) {
     fusable_basic_ops.push_back(prim::kPrimCast);
+    fusable_basic_ops.push_back(prim::kPrimTransData);
   }
   return fusable_basic_ops;
 }
 
-IncludeType IncludeFusedBasicOpForward(const AnfNodePtr &cur_node, const CompositeInfo &info, const AnfNodePtr &node) {
+bool IsFuse(const CompositeInfo *info, const AnfNodePtr &node) {
+  if (info->cal_step + 1 >= MAX_COMPOSITE_OP_FUSION_CAL_STEP) {
+    return false;
+  }
+
+  auto reduce_ops = get_reduce_ops();
+  bool is_reduce_op = std::any_of(reduce_ops.begin(), reduce_ops.end(),
+                                  [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
+  if (info->op_type == REDUCE && is_reduce_op) {
+    return false;
+  }
+
+  // transdata only can fuse cast
+  if (IsPrimitiveCNode(info->base_node, prim::kPrimTransData) && 
+      !(IsPrimitiveCNode(node, prim::kPrimCast))) {
+    return false;
+  }
+
+  if (IsPrimitiveCNode(node, prim::kPrimTransData)) {
+    return false;
+  }
+  
+  std::cout<<"===fuse basic name==="<<info->graph_kernel_name<<std::endl;
+  auto fusable_basic_ops = get_fusable_basic_ops(info->is_before_kernel_select);
+  bool is_fusable = std::any_of(fusable_basic_ops.begin(), fusable_basic_ops.end(),
+                                [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
+  return is_fusable;
+}
+
+IncludeType IncludeFusedBasicOpForward(const AnfNodePtr &cur_node, CompositeInfo *info, const AnfNodePtr &node) {
   if (cur_node == node) {
     return FOLLOW;
   }
@@ -54,24 +84,63 @@ IncludeType IncludeFusedBasicOpForward(const AnfNodePtr &cur_node, const Composi
     return EXCLUDE;
   }
 
-  auto fusable_basic_ops = get_fusable_basic_ops(info.is_before_kernel_select);
-  bool is_fusable = std::any_of(fusable_basic_ops.begin(), fusable_basic_ops.end(),
-                                [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
-
+  bool is_fusable = IsFuse(info, node);
+  if (is_fusable) {
+    UpdateCompositeInfo(info, node);
+  }
   return is_fusable ? FOLLOW : EXCLUDE;
 }
 
 std::vector<AnfNodePtr> FindFuseCNodes(const CNodePtr &cnode, bool is_before_kernel_select) {
   CompositeInfo info;
   info.is_before_kernel_select = is_before_kernel_select;
+  info.cal_step = 1;
+  info.base_node = cnode;
+  info.graph_kernel_name = AnfAlgo::GetCNodePrimitive(cnode)->name();
+  auto reduce_ops = get_reduce_ops();
+  bool is_reduce_op = std::any_of(reduce_ops.begin(), reduce_ops.end(),
+                                  [&cnode](const PrimitivePtr &prim) { return IsPrimitiveCNode(cnode, prim); });
+  if (is_reduce_op) {
+    info.op_type = REDUCE;
+  }
   // Search fusable nodes according input direction.
-  auto include_func_forward = std::bind(IncludeFusedBasicOpForward, cnode, info, std::placeholders::_1);
+  auto include_func_forward = std::bind(IncludeFusedBasicOpForward, cnode, &info, std::placeholders::_1);
   auto used_nodes = DeepLinkedGraphSearch(cnode, include_func_forward);
   if (used_nodes.size() > 1) {
     used_nodes = RemoveCircle(used_nodes, false);
   }
   TopoSortForNodeList(&used_nodes);
   return used_nodes;
+}
+
+bool IsValidPattern(const std::vector<AnfNodePtr> &to_fuse_nodes) {
+  if (to_fuse_nodes.size() <= 1) {
+    return false;
+  }
+
+  for (const auto &node : to_fuse_nodes) {
+    if (!IsPrimitiveCNode(node, prim::kPrimTransData)) {
+      continue;
+    }
+
+    auto kernel_info = node->kernel_info_ptr();
+    if (kernel_info == nullptr) {
+      continue;
+    }
+    auto kernel_build_info = kernel_info->select_kernel_build_info();
+    if (kernel_build_info == nullptr) {
+      continue;
+    }
+
+    if (kernel_build_info->GetInputFormat(0) != kOpFormat_DEFAULT ||
+        kernel_build_info->GetOutputFormat(0) != kOpFormat_FRAC_NZ ||
+        kernel_build_info->GetInputDeviceType(0) != kNumberTypeFloat16 ||
+        kernel_build_info->GetOutputDeviceType(0) != kNumberTypeFloat16) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 void RemoveControlDependOut(const FuncGraphPtr &fg, AnfNodePtrList *outputs, const FuncGraphManagerPtr &mng) {
@@ -181,7 +250,7 @@ void FuseBasic(const std::shared_ptr<session::KernelGraph> &kernel_graph, const 
     }
 
     auto fuse_nodes = FindFuseCNodes(node, is_before_kernel_select);
-    if (fuse_nodes.size() <= 1) {
+    if (!IsValidPattern(fuse_nodes)) {
       continue;
     }
 
@@ -200,7 +269,7 @@ void FuseBasic(const std::shared_ptr<session::KernelGraph> &kernel_graph, const 
       fuse_op_name += AnfAlgo::GetCNodePrimitive(fuse_node)->name() + "_";
     }
     fused_ops->insert(fuse_nodes.begin(), fuse_nodes.end());
-    fg->set_attr(FUNC_GRAPH_FLAG_COMPOSITE, MakeValue(fuse_op_name));
+    fg->set_attr(FUNC_GRAPH_FLAG_GRAPH_KERNEL, MakeValue(fuse_op_name));
   }
 }
 }  // namespace
