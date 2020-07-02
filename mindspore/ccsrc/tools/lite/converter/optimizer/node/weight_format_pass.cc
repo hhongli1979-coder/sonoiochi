@@ -106,7 +106,7 @@ int WeightFormatPass::ShapeFormatTrans(GraphNode *graphNode) {
         if (opType == OpT_Conv2D) {
           weightTensor->format = Format_KCHW;
         } else if (opType == OpT_DepthwiseConv2D) {
-          weightTensor->format = Format_CKHW;
+          weightTensor->format = Format_KCHW;
         } else {
           MS_LOG(ERROR) << "Unsupported opType: " << EnumNameOpT(opType) << ", node: " << node->name;
           return -1;
@@ -358,7 +358,9 @@ int WeightFormatPass::NonQuantDataFormatTrans(GraphNode *graphNode) {
     }
   } else if (opType == OpT_DepthwiseConv2D) {   // weight should be CKHW
     if (weightTensor->format == Format_CKHW) {  // from caffe or onnx or ms
-      status = TransFilterFormat<float>(weightTensor.get(), kCKHW2KHWC);
+        status = TransFilterFormat<float>(weightTensor.get(), kCKHW2KHWC);
+    } else if (weightTensor->format == Format_KCHW) {
+        status = TransFilterFormat<float>(weightTensor.get(), kKCHW2KHWC);
     } else {
       MS_LOG(ERROR) << "Unsupported weightTensor format: " << weightTensor->format;
       return -1;

@@ -63,7 +63,7 @@ int mindspore::lite::AnfConvParser::Parse(mindspore::CNodePtr cnodePtr, OpDefT *
     } else {
       attr->padMode = PadMode_NOTSET;
     }
-    node->attr.type = OpT_Conv2D;
+    node->attr.type = OpT_DepthwiseConv2D;
     node->attr.value = attr.release();
   } else {
     auto attr = std::make_unique<Conv2DT>();
