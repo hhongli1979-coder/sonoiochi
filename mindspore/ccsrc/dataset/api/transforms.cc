@@ -24,6 +24,7 @@
 #include "dataset/kernels/image/uniform_aug_op.h"
 #include "dataset/kernels/image/random_horizontal_flip_op.h"
 #include "dataset/kernels/image/random_vertical_flip_op.h"
+#include "dataset/kernels/image/random_rotation_op.h"
 #include "dataset/kernels/image/cut_out_op.h"
 #include "dataset/kernels/image/random_color_adjust_op.h"
 #include "dataset/kernels/image/pad_op.h"
@@ -112,6 +113,19 @@ std::shared_ptr<RandomHorizontalFlipOperation> RandomHorizontalFlip(float probab
 // Function to create RandomVerticalFlipOperation.
 std::shared_ptr<RandomVerticalFlipOperation> RandomVerticalFlip(float probability) {
   auto op = std::make_shared<RandomVerticalFlipOperation>(probability);
+  // Input validation
+  if (!op->ValidateParams()) {
+    return nullptr;
+  }
+  return op;
+}
+
+// Function to create RandomRotationOperation.
+std::shared_ptr<RandomRotationOperation> RandomRotation(std::vector<float> degrees,
+                    InterpolationMode interpolation_mode, std::vector<float> center, bool expand,
+                    std::vector<uint8_t> fill_value) {
+  auto op = std::make_shared<RandomRotationOperation>(degrees, interpolation_mode,
+                                                          center, expand, fill_value);
   // Input validation
   if (!op->ValidateParams()) {
     return nullptr;
@@ -308,6 +322,36 @@ bool RandomVerticalFlipOperation::ValidateParams() { return true; }
 
 std::shared_ptr<TensorOp> RandomVerticalFlipOperation::Build() {
   std::shared_ptr<RandomVerticalFlipOp> tensor_op = std::make_shared<RandomVerticalFlipOp>(probability_);
+  return tensor_op;
+}
+
+// Function to create RandomRotationOperation.
+RandomRotationOperation::RandomRotationOperation(std::vector<float> degrees,
+                    InterpolationMode interpolation_mode, std::vector<float> center, bool expand,
+                    std::vector<uint8_t> fill_value) :
+                    degrees_(degrees), interpolation_mode_(interpolation_mode), center_(center),
+                    expand_(expand), fill_value_(fill_value) {}
+
+bool RandomRotationOperation::ValidateParams() {
+  if (degrees_.empty() || degrees_.size() != 2) {
+    MS_LOG(ERROR) << "RandomRotation: degrees vector has incorrect size: degrees.size()";
+    return false;
+  }
+  if (center_.empty() || center_.size() != 2) {
+    MS_LOG(ERROR) << "RandomRotation: center vector has incorrect size: center.size()";
+    return false;
+  }
+  if (fill_value_.empty() || fill_value_.size() != 3) {
+    MS_LOG(ERROR) << "RandomRotation: fill_value vector has incorrect size: fill_value.size()";
+    return false;
+  }
+  return true;
+}
+
+std::shared_ptr<TensorOp> RandomRotationOperation::Build() {
+  std::shared_ptr<RandomRotationOp> tensor_op = std::make_shared<RandomRotationOp>(degrees_[0], degrees_[1],
+                                                        center_[0], center_[1], interpolation_mode_,
+                                                        expand_, fill_value_[0], fill_value_[1], fill_value_[2]);
   return tensor_op;
 }
 

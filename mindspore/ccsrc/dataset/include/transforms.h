@@ -54,6 +54,7 @@ class CenterCropOperation;
 class UniformAugOperation;
 class RandomHorizontalFlipOperation;
 class RandomVerticalFlipOperation;
+class RandomRotationOperation;
 class PadOperation;
 class CutOutOperation;
 class RandomColorAdjustOperation;
@@ -122,6 +123,19 @@ std::shared_ptr<RandomHorizontalFlipOperation> RandomHorizontalFlip(float probab
 // @param probability - float representing the probability of flip.
 // @return Shared pointer to the current TensorOperation.
 std::shared_ptr<RandomVerticalFlipOperation> RandomVerticalFlip(float probability = 0);
+
+/// \brief Function to create a RandomRotation TensorOp
+/// \notes Rotates the image according to parameters
+/// \param[in] degrees A float vector size 2, representing the starting and ending degree
+/// \param[in] interpolation_mode An enum for the mode of interpolation
+/// \param[in] center A float vector size 2, representing the x and y center of rotation.
+/// \param[in] expand A boolean representing whether the image is expanded after rotation
+/// \param[in] fill_value A uint8_t vector size 3, representing the rgb value of the fill color
+/// \return Shared pointer to the current TensorOp
+std::shared_ptr<RandomRotationOperation> RandomRotation(std::vector<float> degrees,
+                                          InterpolationMode interpolation_mode = InterpolationMode::kNearestNeighbour,
+                                          std::vector<float> center = {-1,-1},
+                                          bool expand = false, std::vector<uint8_t> fill_value = {0,0,0});
 
 /// \brief Function to create a Pad TensorOp
 /// \notes Pads the image according to padding parameters
@@ -286,6 +300,25 @@ class RandomVerticalFlipOperation : public TensorOperation {
 
  private:
   float probability_;
+};
+
+class RandomRotationOperation : public TensorOperation {
+ public:
+  RandomRotationOperation(std::vector<float> degrees, InterpolationMode interpolation_mode,
+                          std::vector<float> center, bool expand, std::vector<uint8_t> fill_value);
+
+  ~RandomRotationOperation() = default;
+
+  std::shared_ptr<TensorOp> Build() override;
+
+  bool ValidateParams() override;
+
+ private:
+  std::vector<float> degrees_;
+  InterpolationMode interpolation_mode_;
+  std::vector<float> center_;
+  bool expand_;
+  std::vector<uint8_t> fill_value_;
 };
 
 class PadOperation : public TensorOperation {
