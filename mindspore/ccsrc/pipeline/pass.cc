@@ -310,8 +310,8 @@ static std::unordered_map<std::string, std::shared_ptr<Optimizer>> g_pass_opts =
 void InitOpt(const ResourcePtr &res) {
   if (g_pass_opts.size() == 0) {
     opt::irpass::OptimizeIRPassLib irpass;
-    g_pass_opts["opt_a"] = Optimizer::MakeOptimizer("opt_a", res, GetOptPassesA(irpass));
-    g_pass_opts["opt_a_pynative"] = Optimizer::MakeOptimizer("opt_a", res, GetOptPassesAPynative(irpass));
+    g_pass_opts["opt_a"] = Optimizer::MakeOptimizer("opt_a", res, GetOptPassesA(irpass), false, true);
+    g_pass_opts["opt_a_pynative"] = Optimizer::MakeOptimizer("opt_a", res, GetOptPassesAPynative(irpass), false, true);
     g_pass_opts["opt_b"] = Optimizer::MakeOptimizer("opt_b", res, GetOptPassesB(irpass), false, true);
     g_pass_opts["opt_graph_kernel_a"] =
       Optimizer::MakeOptimizer("opt_graph_kernel_a", res, GetOptPassesGraphKernelA(irpass), true);

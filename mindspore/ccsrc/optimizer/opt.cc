@@ -24,6 +24,7 @@
 #include "ir/anf.h"
 #include "ir/manager.h"
 #include "optimizer/optimizer.h"
+#include "pipeline/static_analysis/abstract_value.h"
 #include "pipeline/static_analysis/partial_renormalization.h"
 #include "utils/log_adapter.h"
 #include "utils/ordered_set.h"
@@ -91,9 +92,14 @@ AnfNodePtr Substitution::operator()(const OptimizerPtr &optimizer, const AnfNode
       if (result->abstract() == nullptr) {
         optimizer->add_node_to_renormalize(result);
       }
+      if (node->abstract() != nullptr && result->abstract() != nullptr) {
+        auto abs_undetermined_tid = abstract::AbstractUndetermined().tid();
+        if ((node->abstract()->tid() == abs_undetermined_tid) && (result->abstract()->tid() != abs_undetermined_tid)) {
+          optimizer->add_node_to_renormalize(result);
+        }
+      }
     }
   }
-
   return result;
 }
 

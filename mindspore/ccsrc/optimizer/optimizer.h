@@ -162,10 +162,6 @@ class Optimizer : public std::enable_shared_from_this<Optimizer> {
               resource_ptr->manager()->conditional_tracked_nodes_->TrackOff();
             }
             if (opt.is_renormalize()) {
-              if (!require_renorm) {
-                return;
-              }
-              MS_LOG(DEBUG) << "Full renormalization";
               if (resource_ptr != nullptr) {
                 // StepParallel may replace the AbstractValue of the parameters of func_graph,
                 // So generate the args_spec from parameters.
@@ -175,15 +171,20 @@ class Optimizer : public std::enable_shared_from_this<Optimizer> {
                     std::transform(func_graph->parameters().begin(), func_graph->parameters().end(),
                                    std::back_inserter(maybe_new_args_spec),
                                    [](AnfNodePtr param) -> AbstractBasePtr { return param->abstract(); });
+                    MS_LOG(DEBUG) << "Full renormalization";
                     func_graph = pipeline::Renormalize(resource_ptr, func_graph, maybe_new_args_spec);
                     clear_untyped_nodes();
                   } else {
                     MS_LOG(INFO) << "Optimizer::step: Skipping Renormalize because untyped_nodes_ is empty.";
                   }
                 } else {
+                  if (!require_renorm) {
+                    return;
+                  }
                   std::transform(func_graph->parameters().begin(), func_graph->parameters().end(),
                                  std::back_inserter(maybe_new_args_spec),
                                  [](AnfNodePtr param) -> AbstractBasePtr { return param->abstract(); });
+                  MS_LOG(DEBUG) << "Full renormalization";
                   func_graph = pipeline::Renormalize(resource_ptr, func_graph, maybe_new_args_spec);
                 }
               }
@@ -208,7 +209,9 @@ class Optimizer : public std::enable_shared_from_this<Optimizer> {
           }
         }
       };
-      use_profile ? (WITH(MsProfile::GetProfile()->Lap(counter++)) run_runc) : run_runc();
+      use_profile ? (WITH(MsProfile::GetProfile()->Lap(counter)) run_runc) : run_runc();
+      // Increase the counter either user_profile or not.
+      counter++;
 
       if (run_only_once_) {
         break;
