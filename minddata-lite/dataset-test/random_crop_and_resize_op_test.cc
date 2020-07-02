@@ -1,0 +1,1 @@
+../../tests/ut/cpp/dataset/random_crop_and_resize_op_test.cc
