@@ -34,7 +34,7 @@ parser.add_argument('--dataset_path', type=str, default=None, help='Dataset path
 parser.add_argument('--device_target', type=str, default='Ascend', help='Device target')
 args_opt = parser.parse_args()
 
-context.set_context(mode=context.GRAPH_MODE, device_target=args_opt.device_target, save_graphs=False)
+context.set_context(mode=context.GRAPH_MODE, device_target=args_opt.device_target)
 config = config_quant if quant_set.quantization_aware else config_noquant
 
 if args_opt.device_target == "Ascend":

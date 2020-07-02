@@ -104,7 +104,7 @@ class TrainStepWarp(nn.Cell):
 
 def test_double_subgraphs():
     cost_model_context.set_cost_model_context(multi_subgraphs=True)
-    context.set_context(save_graphs=True)
+    context.set_ras_context(save_graphs=True)
     context.set_auto_parallel_context(device_num=8, global_rank=0)
     net = TrainStepWarp(NetWithLoss(Net()))
     context.set_auto_parallel_context(parallel_mode="auto_parallel")

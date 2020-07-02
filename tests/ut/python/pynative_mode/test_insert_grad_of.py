@@ -132,7 +132,8 @@ def test_print_shape_type():
 
 
 def test_cell_assign():
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
+    context.set_context(mode=context.GRAPH_MODE)
+    context.set_ras_context(save_graphs=True)
 
     class GradNetWrap(nn.Cell):
         """ GradNetWrap definition """

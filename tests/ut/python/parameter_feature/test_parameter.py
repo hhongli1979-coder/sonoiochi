@@ -20,8 +20,8 @@ from mindspore import Tensor, Parameter
 from mindspore.nn import Cell
 from mindspore.ops import operations as P
 
-context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
-
+context.set_context(mode=context.GRAPH_MODE)
+context.set_ras_context(save_graphs=True)
 
 def test_parser_three_default_mixed_args_subnet():
     class SubNetDefaultMixedArgs(Cell):

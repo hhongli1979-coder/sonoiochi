@@ -90,7 +90,7 @@ def test_virtualdataset_cell_3_inputs():
             return out
 
     net = GradWrap(VirtualDatasetCellTriple(NetWithLoss(Net(None, None, None))))
-    context.set_context(save_graphs=True)
+    context.set_ras_context(save_graphs=True)
     context.set_auto_parallel_context(parallel_mode="auto_parallel")
     context.set_auto_parallel_context(device_num=8, global_rank=0)
     x = Tensor(np.ones([128, 32]), dtype=ms.float32)

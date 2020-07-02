@@ -67,41 +67,40 @@ def test_device_target():
 def test_dump_target():
     """ test_dump_target """
     with pytest.raises(TypeError):
-        context.set_context(save_dump_path=1)
-    context.set_context(enable_dump=False)
-    assert not context.get_context("enable_dump")
-    context.set_context(enable_dump=True)
-    assert context.get_context("enable_dump")
-    assert context.get_context("save_dump_path") == "."
+        context.set_ras_context(save_dump_path=1)
+    context.set_ras_context(enable_dump=False)
+    assert not context.get_ras_context("enable_dump")
+    context.set_ras_context(enable_dump=True)
+    assert context.get_ras_context("enable_dump")
+    assert context.get_ras_context("save_dump_path") == "."
 
 
 def test_enable_profiling():
     """ test_profiling_mode """
     with pytest.raises(TypeError):
-        context.set_context(enable_profiling=1)
+        context.set_ras_context(enable_profiling=1)
     with pytest.raises(TypeError):
-        context.set_context(enable_profiling="1")
-    context.set_context(enable_profiling=True)
-    assert context.get_context("enable_profiling") is True
-    context.set_context(enable_profiling=False)
-    assert context.get_context("enable_profiling") is False
+        context.set_ras_context(enable_profiling="1")
+    context.set_ras_context(enable_profiling=True)
+    assert context.get_ras_context("enable_profiling") is True
+    context.set_ras_context(enable_profiling=False)
+    assert context.get_ras_context("enable_profiling") is False
 
 
 def test_profiling_options():
     """ test_profiling_options """
     with pytest.raises(TypeError):
-        context.set_context(profiling_options=True)
+        context.set_ras_context(profiling_options=True)
     with pytest.raises(TypeError):
-        context.set_context(profiling_options=1)
+        context.set_ras_context(profiling_options=1)
     with pytest.raises(ValueError):
-        context.set_context(profiling_options="training_")
+        context.set_ras_context(profiling_options="training_")
     with pytest.raises(ValueError):
-        context.set_context(profiling_options="training_trace:op_trace")
-    context.set_context(profiling_options="training_trace")
-    assert context.get_context("profiling_options") == "training_trace"
-    context.set_context(profiling_options="training_trace:task_trace")
-    assert context.get_context("profiling_options") == "training_trace:task_trace"
-
+        context.set_ras_context(profiling_options="training_trace:op_trace")
+    context.set_ras_context(profiling_options="training_trace")
+    assert context.get_ras_context("profiling_options") == "training_trace"
+    context.set_ras_context(profiling_options="training_trace:task_trace")
+    assert context.get_ras_context("profiling_options") == "training_trace:task_trace"
 
 def test_variable_memory_max_size():
     """test_variable_memory_max_size"""
@@ -121,12 +120,13 @@ def test_variable_memory_max_size():
 def test_set_context():
     """ test_set_context """
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend",
-                        device_id=0, save_graphs=True, save_graphs_path="mindspore_ir_path")
+                        device_id=0)
+    context.set_ras_context(save_graphs=True, save_graphs_path="mindspore_ir_path")
     assert context.get_context("device_id") == 0
     assert context.get_context("device_target") == "Ascend"
-    assert context.get_context("save_graphs")
+    assert context.get_ras_context("save_graphs")
     assert os.path.exists("mindspore_ir_path")
-    assert context.get_context("save_graphs_path").find("mindspore_ir_path") > 0
+    assert context.get_ras_context("save_graphs_path").find("mindspore_ir_path") > 0
     assert context.get_context("mode") == context.GRAPH_MODE
 
     context.set_context(mode=context.PYNATIVE_MODE)

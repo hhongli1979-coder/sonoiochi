@@ -97,7 +97,7 @@ def test_embeddinglookup_reducescatter_false_grad():
 
 
 def test_embeddinglookup_reducescatter_true_grad():
-    context.set_context(save_graphs=True)
+    context.set_ras_context(save_graphs=True)
     shape = [64, 8]
     offset = 8
     reduce_scatter_flag = True

@@ -91,7 +91,7 @@ def all_to_all_common(strategy1):
 
 def test_all_to_all():
     strategy1 = ((8, 1),)
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=False)
+    context.set_context(mode=context.GRAPH_MODE)
     _reset_op_id()
     strategys = all_to_all_common(strategy1)
     print(strategys)
@@ -104,7 +104,6 @@ def test_all_to_all():
                    'Default/network-_VirtualDatasetCell/_backbone-WithLossCell/_backbone-AllToAllNet/MatMul-op0': [
                        [1, 1], [1, 8]]}
     assert strategys == expect_dict
-    context.set_context(save_graphs=False)
 
 
 if __name__ == '__main__':

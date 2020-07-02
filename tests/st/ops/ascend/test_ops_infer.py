@@ -21,8 +21,8 @@ from mindspore import Tensor
 from mindspore.ops import operations as P
 from mindspore import context
 
-context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
-
+context.set_context(mode=context.GRAPH_MODE)
+context.set_ras_context(save_graphs=True)
 
 def test_cast_op_attr():
     class CastNet(nn.Cell):
