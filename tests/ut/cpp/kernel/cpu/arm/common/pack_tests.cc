@@ -136,7 +136,7 @@ TEST_F(TestPack, PackWeightFp32) {
 TEST_F(TestPack, PackInputFp16) {
   // todo
   size_t input_size;
-  std::string input_path = "./test_data/convfp32_input_1_28_28_3.bin";
+  std::string input_path = "./test_data/conv/convfp32_input_1_28_28_3.bin";
   auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
   int input_ele_size = input_size / sizeof(float);
   auto fp16_input_data = new float16_t[input_ele_size];
@@ -197,7 +197,7 @@ TEST_F(TestPack, PackInputFp16) {
 
 TEST_F(TestPack, PackWeightFp16) {
   size_t weight_size;
-  std::string weight_path = "./test_data/convfp32_weight_32_3_3_3.bin";
+  std::string weight_path = "./test_data/conv/convfp32_weight_32_3_3_3.bin";
   auto weight_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
   int weight_ele_size = weight_size / sizeof(float);
   auto fp16_weight_data = new float16_t[weight_ele_size];

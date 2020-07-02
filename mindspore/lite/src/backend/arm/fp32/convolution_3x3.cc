@@ -19,41 +19,73 @@
 #include "src/op_registry.h"
 #include "src/backend/arm/base/convolution_common.h"
 
-using mindspore::lite::OpRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
+using mindspore::lite::OpRegistrar;
 // using mindspore::lite::REG_OP;
 using mindspore::lite::OpT_Conv2D;
 
 namespace mindspore::kernel {
-void Convolution3x3CPUKernel::ProcessFilter(const CNodePtr &kernel_node) {
-  auto input_channel = ((ConvParameter *)opParameter)->input_channel_;
-  auto output_channel = ((ConvParameter *)opParameter)->output_channel_;
-  auto kernel_plane = ((ConvParameter *)opParameter)->kernel_w_ * ((ConvParameter *)opParameter)->kernel_h_;
+void ProcessFilter(float *origin_weight, float *dst_weight, ConvParameter *conv_param) {
+  auto input_channel = conv_param->input_channel_;
+  auto output_channel = conv_param->output_channel_;
+  auto kernel_plane = conv_param->kernel_w_ * conv_param->kernel_h_;
   int iC4 = UP_DIV(input_channel, C4NUM);
-  int oC4 = UP_DIV(output_channel, C4NUM);
 
   size_t tmp_size = output_channel * iC4 * C4NUM * kernel_plane * sizeof(float);
   auto tmp_addr = (float *)malloc(tmp_size);
   memset(tmp_addr, 0, tmp_size);
-  size_t transformed_size = iC4 * C4NUM * oC4 * C4NUM * 16 * sizeof(float);
-  transformed_filter_addr_ = (float *)malloc(transformed_size);
-  memset(transformed_filter_addr_, 0, transformed_size);
 
-  PackWeightToC4(filter_addr_, tmp_addr, ((ConvParameter *)opParameter));
-  Conv3x3FilterTransform(tmp_addr, transformed_filter_addr_, iC4, output_channel, kernel_plane);
+  PackWeightToC4(origin_weight, tmp_addr, conv_param);
+  Conv3x3FilterTransform(tmp_addr, dst_weight, iC4, output_channel, kernel_plane);
 
   free(tmp_addr);
 }
 
-void Convolution3x3CPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  InitConvParam(kernel_node, conv_param_);
-  ProcessFilter(kernel_node);
+int Convolution3x3CPUKernel::Init() {
+  // todo another initialization
+  auto input_channel = ((ConvParameter*)opParameter)->input_channel_;
+  auto output_channel = ((ConvParameter*)opParameter)->output_channel_;
+  int iC4 = UP_DIV(input_channel, C4NUM);
+  int oC4 = UP_DIV(output_channel, C4NUM);
+  size_t transformed_size = iC4 * C4NUM * oC4 * C4NUM * 16 * sizeof(float);
+  transformed_filter_addr_ = (float *)malloc(transformed_size);
+  memset(transformed_filter_addr_, 0, transformed_size);
+
+  auto weight_data = reinterpret_cast<float*>(inputs_.at(1)->Data());
+  ProcessFilter(weight_data, transformed_filter_addr_, (ConvParameter *)opParameter);
+  return 0;
 }
 
-int Convolution3x3CPUKernel::Init() { return 0; }
+int Convolution3x3CPUKernel::InferShape() {
+  if (2 != this->inputs_.size() && 3 != this->inputs_.size()) {
+    MS_LOG(ERROR) << "Add should has two or three inputs";
+    return -1;
+  }
+  if (1 != this->outputs_.size()) {
+    MS_LOG(ERROR) << "Add should has one outputs";
+    return -1;
+  }
+  auto *input_tensor = inputs_.front();
+  auto *weight_tensor = inputs_.at(1);
+  auto *out_tensor = outputs_.front();
+  MS_ASSERT(input_tensor != nullptr);
+  MS_ASSERT(out_tensor != nullptr);
 
-int Convolution3x3CPUKernel::InferShape() { return 0; }
+  auto in_shape = input_tensor->shape();
+  int input_h = in_shape.at(1);
+  int input_w = in_shape.at(2);
+  int output_w = 0, output_h = 0;
+
+  ConvInferShape((ConvParameter *)opParameter, input_h, input_w, &output_h, &output_w);
+
+  std::vector<int> out_shape{input_tensor->shape()};
+  out_shape.at(1) = output_h;
+  out_shape.at(2) = output_w;
+  out_shape.at(3) = weight_tensor->shape()[3];
+  out_tensor->set_shape(out_shape);
+  out_tensor->set_data_type(input_tensor->data_type());
+  return 0;
+}
 
 int Convolution3x3CPUKernel::ReSize() { return 0; }
 

@@ -66,8 +66,6 @@ struct ConvParameter {
     int output_h_;
     int output_w_;
     int output_channel_;
-    float fp_out_act_min_;
-    float fp_out_act_max_;
     QuantArg quant_arg_;
     char act_type_[100];
     char fmk_type_[100];

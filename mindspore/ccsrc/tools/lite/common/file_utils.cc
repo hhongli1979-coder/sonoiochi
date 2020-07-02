@@ -114,11 +114,12 @@ void CompareOutput(float *output_data, std::string file_path) {
     }
   }
   error /= output_num;
-  if (error < 0.0001) {
+  if (error < 0.005) {
     printf("Congratulations!! Output is equal to ground truth !\n");
+    printf("bias: %f %%\n", error * 100);
   } else {
     printf("has accuracy error!\n");
-    printf("%f\n", error);
+    printf("%f %%\n", error * 100);
   }
 }
 //std::string GetAndroidPackageName() {

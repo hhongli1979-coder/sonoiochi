@@ -27,8 +27,6 @@ using mindspore::lite::OpT_Conv2D;
 namespace mindspore::kernel {
 void ConvolutionWinogradCPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  float out_min = 0.0f, out_max = 0.0f;
-  CalculateOutActivationRange(out_min, out_max, conv_param_);
   InitConvParam(kernel_node, conv_param_);
   SelectOutputUnit(conv_param_);
 }

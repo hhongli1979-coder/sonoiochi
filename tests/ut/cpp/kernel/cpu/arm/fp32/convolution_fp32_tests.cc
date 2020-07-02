@@ -21,6 +21,7 @@
 #include "tools/lite/common/utils.h"
 #include "tools/lite/common/file_utils.h"
 #include "mindspore/lite/src/backend/arm/fp32/convolution.h"
+#include "mindspore/lite/src/backend/arm/fp32/convolution_3x3.h"
 #include "mindspore/lite/src/backend/arm/opclib/opclib.h"
 
 namespace mindspore {
@@ -111,16 +112,72 @@ TEST_F(TestConvolutionFp32, ConvFp32) {
 }
 
 TEST_F(TestConvolutionFp32, Conv3x3Fp32) {
-  auto *input_data = new float[64];
-  auto *packed_weight = new Packed;
-  auto *bias_data = new float[64];
-  auto *output_data = new float[64];
-  auto *conv_param = new ConvParameter;
-  Conv(input_data, packed_weight, bias_data, output_data, conv_param);
-  delete[] input_data;
-  delete packed_weight;
-  delete[] bias_data;
+  // prepare stage
+  auto conv_param = new ConvParameter();
+  InitConvParamFP32(conv_param);
+
+  size_t weight_size;
+  std::string weight_path = "./test_data/conv/convfp32_weight_32_3_3_3.bin";
+  auto weight_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
+  std::cout << "=========origin_weight_data=========== " << std::endl;
+  for (int i = 0; i < 50; i++) {
+    std::cout << weight_data[i] << " ,";
+  }
+  std::cout << std::endl;
+
+  size_t transformed_size = 1 * C4NUM * 8 * C4NUM * 16 * sizeof(float);
+  auto transformed_weight_data = new float[transformed_size];
+  memset(transformed_weight_data, 0, transformed_size);
+  kernel::ProcessFilter(weight_data, transformed_weight_data, conv_param);
+
+  std::cout << "=========transformed_weight_data=========== " << std::endl;
+  for (int i = 0; i < 50; i++) {
+    std::cout << transformed_weight_data[i] << " ,";
+  }
+  std::cout << std::endl;
+
+  // runtime part
+  printf("Calculating runtime cost...\n");
+  uint64_t time_avg = 0;
+  size_t output_data_size =
+    conv_param->output_batch_ * conv_param->output_channel_ * conv_param->output_h_ * conv_param->output_w_;
+
+  size_t input_size;
+  std::string input_path = "./test_data/conv/convfp32_input_1_28_28_3.bin";
+  auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
+  auto bias_data = reinterpret_cast<float *>(malloc(UP_DIV(conv_param->output_channel_, 4) * sizeof(float)));
+  memset(bias_data, 0, UP_DIV(conv_param->output_channel_, 4) * sizeof(float));
+
+  auto output_data = new float[output_data_size];
+  // warm up loop
+  for (int i = 0; i < 3; i++) {
+    Conv3x3(input_data, transformed_weight_data, bias_data, output_data, conv_param);
+  }
+
+  int loop_count = 100;
+  auto time_start = mindspore::lite::GetTimeUs();
+  for (int i = 0; i < loop_count; i++) {
+    Conv3x3(input_data, transformed_weight_data, bias_data, output_data, conv_param);
+  }
+  auto time_end = mindspore::lite::GetTimeUs();
+  auto cost = time_end - time_start;
+  time_avg = cost / loop_count;
+  printf("single thread running time : %f ms\n", time_avg / 1000.0f);
+
+  printf("==================output data=================\n");
+  for (int i = 0; i < 20; i++) {
+    std::cout << output_data[i] << " ,";
+  }
+  std::cout << std::endl;
+
+  std::string output_path = "./test_data/conv/convfp32_out_1_28_28_32.bin";
+  lite::CompareOutput(output_data, output_path);
+
+  delete input_data;
+  delete weight_data;
+  free(bias_data);
   delete[] output_data;
+  delete[] transformed_weight_data;
   delete conv_param;
   MS_LOG(INFO) << "TestConvolutionFp32 Conv3x3 passed";
 }

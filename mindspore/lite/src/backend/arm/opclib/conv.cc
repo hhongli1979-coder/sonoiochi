@@ -31,6 +31,41 @@ void IndirectGemmFp32_8x8(float *output, float *input, float *weight, const floa
 #endif
 }
 
+#ifdef ENABLE_FP16
+void IndirectGemmFp16(float16_t *output, float16_t *input, float16_t *weight, float16_t *bias, size_t step, size_t ic4,
+                      size_t out_channel, size_t relu, size_t relu6) {
+  int tile_n = 16;
+  int out_channel_block = 8;
+  int oc8 = UP_DIV(out_channel, 8);
+  for (int i = 0; i < out_channel; i++) {
+    int oc8_block = i / 8;
+    int oc8_res = i % 8;
+    int weight_oc_offset = oc8_block * step * ic4 * C4NUM * C8NUM + oc8_res;
+    for (int k = 0; k < tile_n; k++) {
+      int input_tile_offset = k * C4NUM;
+      int out_tile_offset = i + k * out_channel;
+
+      float16_t tmp_out = 0;
+      for (int n = 0; n < step; n++) {
+        int input_kw_offset = input_tile_offset + n * tile_n * ic4 * C4NUM;
+        int weight_kw_offset = weight_oc_offset + n * ic4 * C4NUM * C8NUM;
+        for (int j = 0; j < ic4; j++) {
+          int input_ic4_offset = input_kw_offset + j * tile_n * C4NUM;
+          int weight_ic4_offset = weight_kw_offset + j * C4NUM * C8NUM;
+          for (int m = 0; m < C4NUM; m++) {
+            int input_c4_offset = input_ic4_offset + m;
+            int weight_c4_offset = weight_ic4_offset + m * C8NUM;
+            tmp_out += (input + input_c4_offset)[0] * (weight + weight_c4_offset)[0];
+          }
+        }
+      }
+
+      (output + out_tile_offset)[0] = tmp_out;
+    }
+  }
+}
+#endif
+
 void Conv3x3Uint8Gemm(int32_t *dst, const int16_t *src, const int16_t *weight, int oc, int ic8, size_t real_cal_num) {
   int oc4 = UP_DIV(oc, 4);
 #ifdef ENABLE_ARM32
@@ -121,10 +156,8 @@ void Conv(float *input_data, Packed *packed_weight, const float *bias_data, floa
       float *gemm_input = (float *)packed_input->data_ + thread_id * unit_size * tile_n + gemm_in_batch_offset;
       Im2ColPackUnit(input_data + in_batch_offset, conv_param, gemm_input, real_cal_num, start_index);
 
-      int out_res_num = output_count - start_index;
       int out_offset = thread_id * tile_n * out_channel + out_batch_offset;
-
-      if (out_res_num == tile_n) {
+      if (real_cal_num == tile_n) {
         float *gemm_output = output_data + out_offset;
         IndirectGemmFp32_8x8(gemm_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel,
                              output_offset, 0, 0, 0);
@@ -133,7 +166,7 @@ void Conv(float *input_data, Packed *packed_weight, const float *bias_data, floa
         float *tmp_output = (float *)malloc(tile_n * out_channel * sizeof(float));
         IndirectGemmFp32_8x8(tmp_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel,
                              output_offset, 0, 0, 0);
-        memcpy(output_data + out_offset, tmp_output, out_res_num * out_channel * sizeof(float));
+        memcpy(output_data + out_offset, tmp_output, real_cal_num * out_channel * sizeof(float));
         free(tmp_output);
       }
     }
@@ -250,7 +283,7 @@ void Conv3x3(float *input_data, float *transed_weight, const float *bias_data, f
     // todo multi thread
     for (int thread_id = 0; thread_id < output_tile_count; thread_id += thread_count) {
       int start_index = thread_id * TILE_NUM;
-      int real_cal_num = (output_count - start_index) < TILE_NUM ? (output_count - TILE_NUM) : TILE_NUM;
+      int real_cal_num = (output_count - start_index) < TILE_NUM ? (output_count - start_index) : TILE_NUM;
 
       // todo multi thread
       /*      auto tmp_tile_buffer = tile_buffer + xxx;*/
@@ -298,7 +331,7 @@ void Conv(float16_t *input_data, Packed *packed_weight, float16_t *bias_data, fl
   int output_count = out_h * out_w;
   int output_tile_count = UP_DIV(output_count, tile_n);
 
-  int inchannel_block = 8;
+  int inchannel_block = 4;
   int channel_block = UP_DIV(in_channel, inchannel_block);
   int kernel_plane = kernel_h * kernel_w;
   int unit_size = kernel_plane * channel_block * inchannel_block;
@@ -310,9 +343,9 @@ void Conv(float16_t *input_data, Packed *packed_weight, float16_t *bias_data, fl
   memset(packed_input->data_, 0, in_batch * packed_input_size * sizeof(float16_t));
 
   float16_t *gemm_weight = (float16_t *)packed_weight->data_;
-  // we accumulate 8 channels per time for input blocks
-  int ic8 = UP_DIV(in_channel, 8);
-  int conv_depth = kernel_h * kernel_w * ic8;
+  // we accumulate 4 channels per time for input blocks
+  int ic4 = UP_DIV(in_channel, 4);
+  int conv_depth = kernel_h * kernel_w;
   // bytes from one output's i-th channel to the next output's i-th channel
   // we write 32 bytes per st1 instruction, after which the pointer in register will step 32B forward
   int output_offset = out_channel * sizeof(float16_t);
@@ -327,20 +360,32 @@ void Conv(float16_t *input_data, Packed *packed_weight, float16_t *bias_data, fl
       float16_t *gemm_input = (float16_t *)packed_input->data_ + thread_id * unit_size * tile_n + gemm_in_batch_offset;
       Im2ColPackUnit(input_data + in_batch_offset, conv_param, gemm_input, real_cal_num, start_index);
 
-      int out_res_num = output_count - start_index;
       int out_offset = thread_id * tile_n * out_channel + out_batch_offset;
-      if (out_res_num == tile_n) {
+      if (real_cal_num == tile_n) {
         float16_t *gemm_output = output_data + out_offset;
-        IndirectGemmFp16_16x8(gemm_output, gemm_input, gemm_weight, bias_data, conv_depth, ic8, out_channel,
-                              output_offset, 0, 0);
+        IndirectGemmFp16(gemm_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel,
+                         0, 0);
       } else {
         // res part
         float16_t *tmp_output = (float16_t *)malloc(tile_n * out_channel * sizeof(float16_t));
-        IndirectGemmFp16_16x8(tmp_output, gemm_input, gemm_weight, bias_data, conv_depth, ic8, out_channel,
-                              output_offset, 0, 0);
-        memcpy(output_data + out_offset, tmp_output, out_res_num * out_channel * sizeof(float16_t));
+        IndirectGemmFp16(tmp_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel, 0,
+                         0);
+        memcpy(output_data + out_offset, tmp_output, real_cal_num * out_channel * sizeof(float16_t));
         free(tmp_output);
       }
+
+      //      if (out_res_num == tile_n) {
+      //        float16_t *gemm_output = output_data + out_offset;
+      //        IndirectGemmFp16_16x8(gemm_output, gemm_input, gemm_weight, bias_data, conv_depth, ic8, out_channel,
+      //                              output_offset, 0, 0);
+      //      } else {
+      //        // res part
+      //        float16_t *tmp_output = (float16_t *)malloc(tile_n * out_channel * sizeof(float16_t));
+      //        IndirectGemmFp16_16x8(tmp_output, gemm_input, gemm_weight, bias_data, conv_depth, ic8, out_channel,
+      //                              output_offset, 0, 0);
+      //        memcpy(output_data + out_offset, tmp_output, out_res_num * out_channel * sizeof(float16_t));
+      //        free(tmp_output);
+      //      }
     }
   }
 
@@ -348,7 +393,7 @@ void Conv(float16_t *input_data, Packed *packed_weight, float16_t *bias_data, fl
 }
 
 // fp16 conv3x3
-//void Conv3x3(float16_t *input_data, float16_t *transed_weight, const float16_t *bias_data, float16_t *output_data,
+// void Conv3x3(float16_t *input_data, float16_t *transed_weight, const float16_t *bias_data, float16_t *output_data,
 //             ConvParameter *conv_param) {
 //  // todo
 //  int thread_count = 1;
@@ -418,7 +463,6 @@ void Conv(uint8_t *input_data, Packed *packed_weight, const int32_t *bias_data, 
   // todo
   // Do im2col with packing for input
   Packed *packed_input = new Packed;
-  Im2ColPack(input_data, conv_param, packed_input);
 
   // Gemm part including bias add && activation fusion
   //  Gemm(packed_input, packed_weight, output_data, conv_param, bias_data);
@@ -464,7 +508,7 @@ void Conv3x3(uint8_t *input_data, int16_t *transed_weight, const int32_t *bias_d
     // todo multi thread
     for (int thread_id = 0; thread_id < output_tile_count; thread_id += thread_count) {
       int start_index = thread_id * TILE_NUM;
-      int real_cal_num = (output_count - start_index) < TILE_NUM ? (output_count - TILE_NUM) : TILE_NUM;
+      int real_cal_num = (output_count - start_index) < TILE_NUM ? (output_count - start_index) : TILE_NUM;
 
       // todo multi thread
       /*      auto tmp_tile_buffer = tile_buffer + xxx;*/
