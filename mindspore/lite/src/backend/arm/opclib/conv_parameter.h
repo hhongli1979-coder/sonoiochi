@@ -29,8 +29,7 @@ struct Packed {
     bool packed_;
     void *data_;
     int n_dim_;
-    int *stride_;
-    int *shape_;
+
     size_t data_size_;
     // data type
     ~Packed() {
@@ -38,10 +37,6 @@ struct Packed {
             free(data_);
             data_ = nullptr;
         }
-        delete[] shape_;
-        shape_ = nullptr;
-        delete[] stride_;
-        stride_ = nullptr;
     }
 };
 
