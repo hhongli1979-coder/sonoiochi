@@ -403,7 +403,7 @@ def test_with_param_if_by_if_grad_parameter():
         def construct(self, a, b, x):
             out = self.zero
             if a < b:
-                out = out + x + self.param
+                out = out + x + self.param * 2
             if a == b:
                 out = out+ x*3 + self.param
             return out
@@ -416,7 +416,37 @@ def test_with_param_if_by_if_grad_parameter():
         def construct(self, *inputs):
             return C.grad_by_list(self.net, self.weights)(*inputs)
         
-    #context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=True)
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=True)
+    if_net = MyIfByIfNet()
+    net = GradNet(if_net)
+    idx = Tensor(np.array(0), dtype=ms.int32)
+    end = Tensor(np.array(4), dtype=ms.int32)
+    x = Tensor(np.random.randn(4, 4, 4).astype(np.float32), dtype=ms.float32)
+    out = net(idx, end, x)
+
+
+def test_with_param_if_by_if_grad_param_excute_null():
+    class MyIfByIfNet(nn.Cell):
+        def __init__(self): 
+            super().__init__()
+            self.max = P.ReduceMax()
+            self.param = Parameter(Tensor(np.arange(4 * 4 * 4).reshape((4, 4, 4)), ms.float32), name="x")
+            self.zero = Tensor(np.zeros(([4,4,4])), ms.float32)
+        def construct(self, a, b, x):
+            out = self.zero
+            if a < b:
+                out = out + x + self.param * 2
+            return out
+    
+    class GradNet(nn.Cell):
+        def __init__(self, net):
+            super(GradNet, self).__init__()
+            self.net = net
+            self.weights = ParameterTuple(net.trainable_params())
+        def construct(self, *inputs):
+            return C.grad_by_list(self.net, self.weights)(*inputs)
+        
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=True)
     if_net = MyIfByIfNet()
     net = GradNet(if_net)
     idx = Tensor(np.array(0), dtype=ms.int32)

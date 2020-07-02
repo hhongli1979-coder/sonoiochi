@@ -681,6 +681,7 @@ void AnfExporter::ExportFuncGraph(const std::string &filename, const std::vector
 
 #ifdef ENABLE_DUMP_IR
 void ExportIR(const std::string &filename, const std::string &id, const FuncGraphPtr &func_graph) {
+  return;
   if (func_graph == nullptr) {
     return;
   }
@@ -693,6 +694,7 @@ void ExportIR(const std::string &filename, const std::string &id, const FuncGrap
 }
 
 void ExportIR(const std::string &filename, const std::vector<TaggedGraph> &graphs) {
+  return;
   AnfExporter exporter("", false);
   ChangeFileMode(filename, S_IRWXU);
   exporter.ExportFuncGraph(filename, graphs);
