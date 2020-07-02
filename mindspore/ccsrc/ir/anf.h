@@ -154,6 +154,9 @@ class AnfNode : public Base {
   virtual std::string fullname_with_scope() { return fullname_with_scope_; }
   void set_fullname_with_scope(std::string fullname_with_scope) {fullname_with_scope_ = std::move(fullname_with_scope);}
 
+  std::vector<int> lite_shape() { return lite_shape_;}
+  void set_lite_shape(std::vector<int> lite_shape) {lite_shape_ = lite_shape;}
+
   virtual std::string DebugString(int recursive_level = 1) const { return ToString(); }
   virtual std::string DebugString(bool recursive) const { return DebugString(recursive ? 1 : 0); }
   std::string ToString() const override;
@@ -185,6 +188,7 @@ class AnfNode : public Base {
   std::hash<const AnfNode *> hash_;
   ScopePtr scope_;
   KernelInfoDevicePtr kernel_info_;
+  std::vector<int> lite_shape_;
 };
 
 // CNode represents the complex node with a set of arguments.
