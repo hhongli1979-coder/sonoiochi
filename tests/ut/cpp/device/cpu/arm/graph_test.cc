@@ -160,7 +160,7 @@ TEST_F(TestLiteInference, Net) {
   auto session = mindspore::lite::inference::Session::CreateSession(&context);
   session->CompileGraph(graph);
   std::vector<inference::MSTensor *> inputs;
-  auto t1 = inference::MSTensor::CreateTensor(TypeId::kNumberTypeFloat32, std::vector<int>({1, 3, 244, 244}));
+  auto t1 = inference::MSTensor::CreateTensor(TypeId::kNumberTypeFloat32, std::vector<int>({1, 244, 244, 3}));
 
   inputs.push_back(t1);
   auto outputs = session->RunGraph(inputs);

@@ -86,7 +86,8 @@ void ConvInferShape(ConvParameter *param, int input_h, int input_w, int *output_
   int stride_h = param->stride_h_;
   int dilate_w = param->dilation_w_;
   int dilate_h = param->dilation_h_;
-  int pad_w = 0, pad_h = 0;
+  int pad_w = param->pad_w_;
+  int pad_h = param->pad_h_;
 
   if (std::string(param->pad_mode_) == "pad_same") {
     *output_w = ceil((float)input_w / (float)stride_w);

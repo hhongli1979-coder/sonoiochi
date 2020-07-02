@@ -42,7 +42,7 @@ int ActivationCPUKernel::ReSize() { return 0; }
 int ActivationCPUKernel::Run() {
   auto input_addr = reinterpret_cast<float *>(inputs_.at(0)->Data());
   auto output_addr = reinterpret_cast<float *>(outputs_.at(0)->Data());
-  auto length = inputs_.at(0)->Size();
+  auto length = inputs_.at(0)->ElementsNum();
 
   if (type_ == ActivationType_RELU) {
     Relu(input_addr, length, output_addr);

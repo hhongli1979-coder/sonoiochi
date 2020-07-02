@@ -213,7 +213,7 @@ ConvParameter *PopulateConvParameter(const lite::OpDef &opDef) {
 
 ConvParameter *PopulateConvDwParameter(const lite::OpDef &opDef) {
   std::unique_ptr<ConvParameter> parameter(new ConvParameter);
-  auto conv_attr = opDef.attr_as_DeDepthwiseConv2D();
+  auto conv_attr = opDef.attr_as_DepthwiseConv2D();
   parameter->kernel_h_ = conv_attr->kernelH();
   parameter->kernel_w_ = conv_attr->kernelW();
   // todo format, group

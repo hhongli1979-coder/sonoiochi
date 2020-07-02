@@ -27,9 +27,9 @@ using mindspore::lite::OpT_Conv2D;
 namespace mindspore::kernel {
 int ConvolutionCPUKernel::Init() {
   auto conv_param = (ConvParameter *)opParameter;
+  InitConvParam(conv_param);
   conv_param->input_channel_ = this->inputs_.at(1)->shape().at(3);
   conv_param->output_channel_ = this->inputs_.at(1)->shape().at(0);
-  InitConvParam(conv_param);
   auto origin_weight = reinterpret_cast<float *>(inputs_.at(1)->Data());
   packed_weight_ = new Packed;
   PackWeight(origin_weight, (ConvParameter *)opParameter, packed_weight_);
@@ -61,7 +61,7 @@ int ConvolutionCPUKernel::InferShape() {
   std::vector<int> out_shape{input_tensor->shape()};
   out_shape.at(1) = output_h;
   out_shape.at(2) = output_w;
-  out_shape.at(3) = weight_tensor->shape()[3];
+  out_shape.at(3) = weight_tensor->shape()[0];
   out_tensor->set_shape(out_shape);
   out_tensor->set_data_type(input_tensor->data_type());
   return 0;

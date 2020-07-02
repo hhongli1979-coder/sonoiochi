@@ -57,10 +57,12 @@ int BiasCPUKernel::Run() {
   auto in = reinterpret_cast<float *>(inputs_.at(0)->Data());
   auto bias = reinterpret_cast<float *>(inputs_.at(1)->Data());
   auto out = reinterpret_cast<float *>(outputs_.at(0)->Data());
-  size_t data_size = inputs_.at(0)->Size();
+  size_t data_size = inputs_.at(0)->ElementsNum();
   auto tile_in = new float[data_size];
   auto tile_bias = new float[data_size];
   BroadcastAdd(in, bias, tile_in, tile_bias, out, data_size, bias_param);
+  delete []tile_in;
+  delete []tile_bias;
   return 0;
 }
 

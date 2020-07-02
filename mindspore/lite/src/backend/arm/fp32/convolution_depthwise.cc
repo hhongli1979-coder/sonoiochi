@@ -45,7 +45,7 @@ int ConvolutionDepthwiseCPUKernel::Init() {
 
 int ConvolutionDepthwiseCPUKernel::InferShape() {
   auto *input_tensor = inputs_.front();
-  auto *bias_tensor = inputs_.at(1);
+  auto *weight_tensor = inputs_.at(1);
   auto *out_tensor = outputs_.front();
   MS_ASSERT(input_tensor != nullptr);
   MS_ASSERT(out_tensor != nullptr);
@@ -59,7 +59,7 @@ int ConvolutionDepthwiseCPUKernel::InferShape() {
   std::vector<int> out_shape{input_tensor->shape()};
   out_shape.at(1) = output_h;
   out_shape.at(2) = output_w;
-  out_shape.at(3) = bias_tensor->ElementsNum();
+  out_shape.at(3) = weight_tensor->shape()[0];
   out_tensor->set_shape(out_shape);
   out_tensor->set_data_type(input_tensor->data_type());
   return 0;

@@ -27,7 +27,7 @@ int ExecuteKernels(std::vector<kernel::LiteKernelMod *> &kernels, Allocator *all
     }
     auto ret = kernel->Run();
     if (0 != ret) {
-      MS_LOG(ERROR) << "InferShape kernel failed, name: " << kernel->name() << ", type: " << kernel->type_str();
+      MS_LOG(ERROR) << "run kernel failed, name: " << kernel->name() << ", type: " << kernel->type_str();
       return ret;
     }
     // todo free input
