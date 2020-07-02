@@ -94,7 +94,7 @@ LiteKernelMod *OpFactory::GetOp(const std::vector<tensor::Tensor *> &inputs,
       return nullptr;
   }
 
-  if (!IsValueNode<Primitive>(cnode)) {
+  if (!IsValueNode<Primitive>(cnode->input(0))) {
     MS_LOG(EXCEPTION) << "Op node is not primitive: " << cnode->ToString();
   }
   const PrimitivePtr &prim = GetValueNode<PrimitivePtr>(cnode->input(0));

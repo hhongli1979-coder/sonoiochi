@@ -63,7 +63,7 @@ TEST_F(TestGraph, LoadGraph) {
   auto input0 = std::make_unique<lite::TensorDefT>();
   input0->refCount = lite::MSCONST_WEIGHT_REFCOUNT;
   input0->format = lite::Format_NCHW;
-  input0->dataType = TypeId::kNumberTypeFloat;
+  input0->dataType = TypeId::kNumberTypeFloat32;
   input0->dims = {1, 1, 5, 5};
   input0->offset = -1;
   msSubgraph->allTensors.emplace_back(std::move(input0));
@@ -71,7 +71,7 @@ TEST_F(TestGraph, LoadGraph) {
   auto weight = std::make_unique<lite::TensorDefT>();
   weight->refCount = lite::MSCONST_WEIGHT_REFCOUNT;
   weight->format = lite::Format_KHWC;
-  weight->dataType = TypeId::kNumberTypeFloat;
+  weight->dataType = TypeId::kNumberTypeFloat32;
   weight->dims = {1, 2, 2, 1};
   weight->data.resize(sizeof(float) * 4);
   std::vector<float> weight_data = {1, 2, 3, 4};
@@ -82,6 +82,7 @@ TEST_F(TestGraph, LoadGraph) {
   auto output = std::make_unique<lite::TensorDefT>();
   output->refCount = 0;
   output->format = lite::Format_NCHW;
+  output->dataType = TypeId::kNumberTypeFloat32;
   output->dims = {1, 1, 5, 5};
   output->offset = -1;
   msSubgraph->allTensors.emplace_back(std::move(output));
@@ -101,7 +102,7 @@ TEST_F(TestGraph, LoadGraph) {
   auto graphId = session->CompileGraph(func_graph);
 
   auto inTensor =
-    std::shared_ptr<inference::MSTensor>(inference::MSTensor::CreateTensor(TypeId::kNumberTypeFloat, {1, 1, 5, 5}));
+    std::shared_ptr<inference::MSTensor>(inference::MSTensor::CreateTensor(TypeId::kNumberTypeFloat32, {1, 1, 5, 5}));
   ASSERT_NE(nullptr, inTensor);
   ASSERT_EQ(sizeof(int) * 25, inTensor->Size());
   auto data = inTensor->MutableData();

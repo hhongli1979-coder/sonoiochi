@@ -166,7 +166,10 @@ class AnfNode : public Base {
     return os;
   }
   size_t seen_{0};
-
+  void SetLiteShape(std::vector<int> shape) {lite_shape_ = shape;}
+  std::vector<int> LiteShape() {return lite_shape_;}
+  void SetLiteType(TypePtr type) {lite_type_ = type;}
+  TypePtr LiteType() {return lite_type_;}
  protected:
   // Hold a weak ref to Graph as Graph also hold ref to AnfNode.
   // Otherwise, func_graph_ and AnfNode will make a reference cycle.
@@ -175,6 +178,8 @@ class AnfNode : public Base {
   AbstractBasePtr intermediate_abstract_;
   NodeDebugInfoPtr debug_info_;
   std::string fullname_with_scope_;
+  std::vector<int> lite_shape_;
+  TypePtr lite_type_;
 
  private:
   std::hash<const AnfNode *> hash_;
