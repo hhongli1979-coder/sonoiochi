@@ -43,15 +43,14 @@ int ActivationCPUKernel::Run() {
   auto input_addr = reinterpret_cast<float *>(inputs_.at(0)->Data());
   auto output_addr = reinterpret_cast<float *>(outputs_.at(0)->Data());
   auto length = inputs_.at(0)->Size();
-  auto type = static_cast<OpT>(type_);
 
-  if (type == ActivationType_RELU) {
+  if (type_ == ActivationType_RELU) {
     Relu(input_addr, length, output_addr);
-  } else if (type == ActivationType_RELU6) {
+  } else if (type_ == ActivationType_RELU6) {
     Relu6(input_addr, length, output_addr);
-  } else if (type == ActivationType_LEAKY_RELU) {
+  } else if (type_ == ActivationType_LEAKY_RELU) {
     LRelu(input_addr, length, output_addr, alpha_);
-  } else if (type == lite::ActivationType_SIGMOID) {
+  } else if (type_ == lite::ActivationType_SIGMOID) {
     Sigmoid(input_addr, length, output_addr);
   } else {
     MS_LOG(ERROR) << "Activation type error";
