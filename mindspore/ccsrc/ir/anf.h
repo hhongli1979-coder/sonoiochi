@@ -212,6 +212,7 @@ class CNode : public AnfNode {
   void add_input(const AnfNodePtr &input) { inputs_.push_back(input); }
   void set_input(size_t i, const AnfNodePtr &input);
   void set_inputs(const std::vector<AnfNodePtr> &inputs) { inputs_ = inputs; }
+  void clear_inputs() { inputs_.clear(); }
 
   bool stop_gradient() const { return stop_gradient_; }
   void set_stop_gradient(bool stop_gradient) { stop_gradient_ = stop_gradient; }
