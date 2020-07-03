@@ -20,8 +20,10 @@ extern "C" {
 #ifdef __aarch64__
 void IndirectGemmFp32_8x8(float *output, float *input, float *weight, const float *bias, size_t step, size_t ic4,
                           size_t oc8, size_t offset, size_t mode, size_t relu, size_t relu6);
+#ifdef ENABLE_FP16
 void IndirectGemmFp16_16x8(float16_t *output, float16_t *input, float16_t *weight, float16_t *bias, size_t step,
-                           size_t ic8, size_t oc8, size_t offset, size_t relu, size_t relu6);
+                           size_t ic4, size_t oc8, size_t offset, size_t relu, size_t relu6);
+#endif
 #elif ENABLE_ARM32
 void IndirectGemmInt16to32_8x4(int32_t *dst, const int16_t *src, const int16_t *weight, size_t ic8, size_t oc4,
                                size_t offset);
@@ -32,11 +34,12 @@ void IndirectGemmFp32_8x8(float *output, float *input, float *weight, const floa
 }
 
 #ifdef ENABLE_FP16
-void IndirectGemmFp16(float16_t *output, float16_t *input, float16_t *weight, float16_t *bias, size_t step, size_t ic4,
-                      size_t out_channel, size_t relu, size_t relu6) {
+#ifndef __aarch64__
+void IndirectGemmFp16_16x8(float16_t *output, float16_t *input, float16_t *weight, float16_t *bias, size_t step, size_t ic4,
+                      size_t out_channel, size_t offset, size_t relu, size_t relu6) {
   int tile_n = 16;
   int out_channel_block = 8;
-  int oc8 = UP_DIV(out_channel, 8);
+  int oc8 = UP_DIV(out_channel, out_channel_block);
   for (int i = 0; i < out_channel; i++) {
     int oc8_block = i / 8;
     int oc8_res = i % 8;
@@ -64,6 +67,7 @@ void IndirectGemmFp16(float16_t *output, float16_t *input, float16_t *weight, fl
     }
   }
 }
+#endif
 #endif
 
 void Conv3x3Uint8Gemm(int32_t *dst, const int16_t *src, const int16_t *weight, int oc, int ic8, size_t real_cal_num) {
@@ -353,6 +357,7 @@ void Conv(float16_t *input_data, Packed *packed_weight, float16_t *bias_data, fl
   float16_t *gemm_weight = (float16_t *)packed_weight->data_;
   // we accumulate 4 channels per time for input blocks
   int ic4 = UP_DIV(in_channel, 4);
+  int oc8 = UP_DIV(in_channel, 8);
   int conv_depth = kernel_h * kernel_w;
   // bytes from one output's i-th channel to the next output's i-th channel
   // we write 32 bytes per st1 instruction, after which the pointer in register will step 32B forward
@@ -371,13 +376,13 @@ void Conv(float16_t *input_data, Packed *packed_weight, float16_t *bias_data, fl
       int out_offset = thread_id * tile_n * out_channel + out_batch_offset;
       if (real_cal_num == tile_n) {
         float16_t *gemm_output = output_data + out_offset;
-        IndirectGemmFp16(gemm_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel,
-                         0, 0);
+        IndirectGemmFp16_16x8(gemm_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel,
+                         UP_DIV(out_channel, 8) * 8 * sizeof(float16_t), 0, 0);
       } else {
         // res part
         float16_t *tmp_output = (float16_t *)malloc(tile_n * out_channel * sizeof(float16_t));
-        IndirectGemmFp16(tmp_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel, 0,
-                         0);
+        IndirectGemmFp16_16x8(tmp_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel, 
+                         UP_DIV(out_channel, 8) * 8 * sizeof(float16_t), 0, 0);
         memcpy(output_data + out_offset, tmp_output, real_cal_num * out_channel * sizeof(float16_t));
         free(tmp_output);
       }
