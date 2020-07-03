@@ -61,12 +61,26 @@ Status ClueAdapter::GetNextById(const int64_t &row_id, TensorRow *tensor_row, in
 }
 
 Status ClueAdapter::ParseArgs(const nlohmann::json &args) {
-  for (const auto &f : args["files"]) {
-    file_paths_.push_back(f);
+  try {
+    for (const auto &f : args["files"]) {
+      file_paths_.push_back(f);
+    }
+  } catch (const std::exception &err) {
+    RETURN_STATUS_UNEXPECTED("Failed to get dataset files");
+  }
+  if (file_paths_.empty()) {
+    RETURN_STATUS_UNEXPECTED("Dataset file list is empty");
   }
 
-  for (const auto &el : args["columns"].items()) {
-    cols_to_keyword_[el.key()] = split(el.value(), '/');
+  try {
+    for (const auto &el : args["columns"].items()) {
+      cols_to_keyword_[el.key()] = split(el.value(), '/');
+    }
+  } catch (const std::exception &err) {
+    RETURN_STATUS_UNEXPECTED("Failed to parse columns");
+  }
+  if (cols_to_keyword_.empty()) {
+    RETURN_STATUS_UNEXPECTED("Column list is empty");
   }
   return Status::OK();
 }

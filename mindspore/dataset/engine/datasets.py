@@ -44,7 +44,7 @@ from .validators import check_batch, check_shuffle, check_map, check_filter, che
     check_take, check_project, check_imagefolderdatasetv2, check_mnist_cifar_dataset, check_manifestdataset, \
     check_tfrecorddataset, check_vocdataset, check_cocodataset, check_celebadataset, check_minddataset, \
     check_generatordataset, check_sync_wait, check_zip_dataset, check_add_column, check_textfiledataset, check_concat, \
-    check_split, check_bucket_batch_by_length, check_cluedataset, check_factorydataset
+    check_split, check_bucket_batch_by_length, check_factorydataset
 from ..core.datatypes import mstype_to_detype, mstypelist_to_detypelist
 
 try:
@@ -4662,7 +4662,6 @@ class CLUEDataset(FactoryDataset):
         >>> dataset = ds.CLUEDataset(dataset_files=dataset_files, task='AFQMC', usage='train')
     """
 
-    @check_cluedataset
     def __init__(self, dataset_files, task='AFQMC', usage='train', num_samples=None,
                  num_parallel_workers=None, shuffle=None, sampler=None, num_shards=None, shard_id=None):
         self.dataset_files = self._find_files(dataset_files)
