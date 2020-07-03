@@ -89,7 +89,8 @@ std::shared_ptr<FuncGraph> AnfConverter::RunAnfConverter(const std::string &file
   }
 
   if (ValidateFileStr(modelFile, ".pb") != 0) {
-    MS_LOG(EXCEPTION) << "INPUT ILLEGAL: modelFile must be *.pb";
+    MS_LOG(ERROR) << "INPUT ILLEGAL: modelFile must be *.pb";
+    return nullptr;
   }
 
   onnx::ModelProto model_;
@@ -107,7 +108,8 @@ std::shared_ptr<FuncGraph> AnfConverter::RunAnfConverter(const char *buf, const 
   std::string str((const char *)buf, buf_size);
   onnx::ModelProto model_;
   if (!model_.ParseFromString(str)) {
-    MS_LOG(EXCEPTION) << "Parse model from buffer fail!";
+    MS_LOG(ERROR) << "Parse model from buffer fail!";
+    return nullptr;
   }
   MSANFModelParser model_parser;
   FuncGraphPtr dstgraph_ptr = model_parser.Parse(model_);

@@ -265,4 +265,4 @@ else()
 endif()
 
 #build convert
-add_subdirectory(tools/lite/converter)
+add_subdirectory(tools/lite/export_lite)

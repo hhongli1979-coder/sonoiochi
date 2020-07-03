@@ -1,0 +1,165 @@
+/**
+ * Copyright 2019 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "mindspore/lite/tools/converter/common/node_util.h"
+#include "mindspore/lite/tools/common/common.h"
+#include "utils/log_adapter.h"
+#include "mindspore/lite/tools/converter/common/graph_util.h"
+#include "mindspore/lite/tools/converter/common/tensor_util.h"
+
+namespace mindspore {
+namespace lite {
+STATUS BroadCastQuantParam(std::unique_ptr<SubGraphDefT> &subGraph, std::unique_ptr<OpDefT> &node) {
+  MS_ASSERT(subGraph != nullptr);
+  MS_ASSERT(node != nullptr);
+  // set quantParam to preNode
+  for (size_t i = 0; i < node->inputIndex.size(); i++) {
+    auto preNodeIdexes = GetInputNodeIdx(*(subGraph.get()), *(node.get()), i);
+    for (auto preNodeIdx : preNodeIdexes) {
+      MS_ASSERT(subGraph->nodes.size() > preNodeIdx);
+      auto &preNode = subGraph->nodes.at(preNodeIdx);
+      MS_ASSERT(preNode != nullptr);
+      // if preNode is not init, it maybe not a quantNode, so skip
+      if (preNode->inputIndex.size() + preNode->outputIndex.size() != preNode->quantParam.size()) {
+        continue;
+      }
+      auto preNodeOutputIndexes = preNode->outputIndex;
+      int32_t currentNodeIndexInPre = -1;
+      for (auto index : preNodeOutputIndexes) {
+        currentNodeIndexInPre++;
+        if (index == node->inputIndex.at(i)) {
+          break;
+        }
+      }
+      MS_ASSERT(currentNodeIndexInPre != -1);
+      MS_ASSERT(node->quantParam.size() > i);
+      MS_ASSERT(node->quantParam.at(i) != nullptr);
+      auto quantParamArrayCopy = CopyQuantParamArrayT(node->quantParam.at(i));
+      if (quantParamArrayCopy == nullptr) {
+        //MS_LOG(ERROR)("CopyQuantParamArray return nullptr, node: %s", node->name.c_str());
+        return RET_ERROR;
+      }
+      preNode->quantParam.at(preNode->inputIndex.size() + currentNodeIndexInPre) =
+        std::move(CopyQuantParamArrayT(quantParamArrayCopy));
+    }
+  }
+
+  // set quantParam to postNode
+  for (size_t i = 0; i < node->outputIndex.size(); i++) {
+    auto postNodeIdexes = GetOutputNodeIdx(*(subGraph.get()), *(node.get()), i);
+    for (auto postNodeIdx : postNodeIdexes) {
+      MS_ASSERT(subGraph->nodes.size() > postNodeIdx);
+      auto &postNode = subGraph->nodes.at(postNodeIdx);
+      MS_ASSERT(postNode != nullptr);
+      // if postNode is not init, it maybe not a quantNode, so skip
+      if (postNode->inputIndex.size() + postNode->outputIndex.size() != postNode->quantParam.size()) {
+        continue;
+      }
+      auto postNodeInputIndexes = postNode->inputIndex;
+      int32_t currentNodeIndexInPost = -1;
+      for (auto index : postNodeInputIndexes) {
+        currentNodeIndexInPost++;
+        if (index == node->outputIndex.at(i)) {
+          break;
+        }
+      }
+      MS_ASSERT(currentNodeIndexInPost != -1);
+      MS_ASSERT(node->quantParam.size() > node->inputIndex.size() + i);
+      MS_ASSERT(node->quantParam.at(node->inputIndex.size() + i) != nullptr);
+      auto quantParamArrayCopy = CopyQuantParamArrayT(node->quantParam.at(node->inputIndex.size() + i));
+      if (quantParamArrayCopy == nullptr) {
+        //MS_LOG(ERROR)("CopyQuantParamArray return nullptr, node: %s", node->name.c_str());
+        return RET_ERROR;
+      }
+      postNode->quantParam.at(currentNodeIndexInPost) = std::move(CopyQuantParamArrayT(quantParamArrayCopy));
+    }
+  }
+  return RET_OK;
+}
+
+static const std::vector<OpT> nhwcOpList = {OpT_Conv2D,  OpT_DeConv2D, OpT_DepthwiseConv2D, OpT_DeDepthwiseConv2D,
+                                            OpT_Pooling, OpT_Resize, OpT_FusedBatchNorm};
+
+static const std::vector<OpT> fp32FullOpList = {OpT_Concat, OpT_Add, OpT_Floor};  // fp32 ops support C4 and nhwc in fp32
+
+static const std::vector<OpT> uint8NeedNhwcOpList = {};
+
+static const std::vector<OpT> uint8OpList = {OpT_Nchw2Nhwc, OpT_Nhwc2Nchw, OpT_Conv2D,  OpT_DepthwiseConv2D, OpT_Add,
+                                             OpT_Pooling,   OpT_Concat,    OpT_SoftMax, OpT_Reshape, OpT_Activation};
+
+std::vector<OpT> Getfp32FullOpList() { return fp32FullOpList; }
+
+std::vector<OpT> GetNhwcOpList() { return nhwcOpList; }
+
+std::vector<OpT> GetUint8NhwcOpList() { return uint8NeedNhwcOpList; }
+
+std::vector<OpT> GetUint8OpList() { return uint8OpList; }
+
+STATUS NodeUtils::ConvertDims(mindspore::lite::Format src_format, const std::vector<int32_t> &src_dims,
+                              mindspore::lite::Format dst_format, std::vector<int32_t> *dst_dims) {
+  if ((src_dims.size() != DIM_DEFAULT_SIZE && src_dims.size() != 3) || src_format == dst_format) {
+    //MS_LOG(ERROR)("Convert format , src size %lu <3 or src format is equal to dst format,not need convert", src_dims.size());
+    *dst_dims = src_dims;
+    return RET_PARAM_INVALID;
+  }
+
+  std::vector<int32_t> nchw_dim;
+  switch (src_format) {
+    case Format_NCHW:
+      nchw_dim = src_dims;
+      break;
+    case Format_NHWC:
+      if (src_dims.size() == DIM_DEFAULT_SIZE) {
+        nchw_dim.push_back(src_dims[NHWC_N]);
+        nchw_dim.push_back(src_dims[NHWC_C]);
+        nchw_dim.push_back(src_dims[NHWC_H]);
+        nchw_dim.push_back(src_dims[NHWC_W]);
+      } else {
+        nchw_dim.push_back(src_dims[HWC_C]);
+        nchw_dim.push_back(src_dims[HWC_H]);
+        nchw_dim.push_back(src_dims[HWC_W]);
+      }
+      break;
+    default:
+      //MS_LOG(ERROR)("Not support src format: %d", src_format);
+      return RET_ERROR;
+  }
+
+  if (nchw_dim.size() == 0) {
+    //MS_LOG(ERROR)("Param nchw_dim is empty!");
+    return RET_ERROR;
+  }
+
+  switch (dst_format) {
+    case Format_NCHW:
+      *dst_dims = nchw_dim;
+      break;
+    case Format_NHWC:
+      if (src_dims.size() == DIM_DEFAULT_SIZE) {
+        dst_dims->push_back(nchw_dim[NCHW_N]);
+        dst_dims->push_back(nchw_dim[NCHW_H]);
+        dst_dims->push_back(nchw_dim[NCHW_W]);
+        dst_dims->push_back(nchw_dim[NCHW_C]);
+      }
+      break;
+    default:
+      //MS_LOG(ERROR)("Not support dst format: %d", dst_format);
+      return RET_ERROR;
+  }
+  return RET_OK;
+}
+}  // namespace predict
+}  // namespace mindspore

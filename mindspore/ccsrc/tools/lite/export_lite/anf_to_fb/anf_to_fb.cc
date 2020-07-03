@@ -1,0 +1,142 @@
+/**
+ * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
+ *
+ * Copyright 2019 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include <mindspore/ccsrc/pipeline/static_analysis/abstract_value.h>
+#include "anf_to_fb.h"
+#include "anf_node_parser_registry.h"
+#include "ir/param_value_py.h"
+#include "ir/primitive.h"
+
+namespace mindspore::lite {
+GraphDefT *AnfToFb::Convert(mindspore::FuncGraph &funcGraph) {
+  auto cnodes = funcGraph.GetOrderedCnodes();
+  auto subGraph = std::make_unique<SubGraphDefT>();
+  for (const auto &cnode : cnodes) {
+    auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
+    std::string opType = primitive->name();
+    if (opType == "return") {
+      // set graph outputs tensors
+      auto inputNode = cnode->input(1);
+      if (inputNode->isa<CNode>()) {
+        std::string inputName = inputNode->fullname_with_scope();
+        auto graphOutput = nodeIdMap[inputName];
+        subGraph->outputIndex.emplace_back(graphOutput);
+      }
+      break;
+    }
+
+    auto nodeParser = AnfNodeParserRegistry::GetInstance()->GetNodeParser(opType);
+    if (nodeParser == nullptr) {
+      MS_LOG(ERROR) << "Find op parser failed, opType: " << opType;
+      return nullptr;
+    }
+    auto node = std::make_unique<OpDefT>();
+    node->name = cnode->fullname_with_scope();
+    node->fmkType = FmkType_MS;
+    std::vector<TensorDefT *> outputs;
+    nodeParser->Parse(cnode, node.get(), &outputs);
+    SetOpInputNode(cnode, subGraph.get(), node.get());
+    SetOpOutputNode(outputs, subGraph.get(), node.get());
+    subGraph->nodes.emplace_back(std::move(node));
+  }
+  // set graph input tensors
+  for (auto node : graphInputNodes) {
+    for (auto input : node->inputIndex) {
+      auto tensor = subGraph->allTensors[input].get();
+      if (tensor->data.empty()) {
+        tensor->refCount = lite::MSCONST_WEIGHT_REFCOUNT;
+        subGraph->inputIndex.emplace_back(input);
+      }
+    }
+  }
+  auto graph = std::make_unique<GraphDefT>();
+  graph->subgraphs.emplace_back(subGraph.release());
+  return graph.release();
+}
+
+void AnfToFb::SetOpInputNode(const CNodePtr& cnode, SubGraphDefT *graph, OpDefT *fbNode) {
+  if (cnode->inputs().size() <= 1) {
+    return;
+  }
+  std::string cnodeName = GetCNodePrimitive(cnode->cast<CNodePtr>())->name();
+  bool isGraphInput = true;
+  for (int i = 1; i < (int)cnode->inputs().size(); i++) {
+    auto inputNode = cnode->input(i);
+    if (inputNode->isa<CNode>()) {
+      isGraphInput = false;
+      std::string inputName = inputNode->fullname_with_scope();
+      if (nodeIdMap.find(inputName) != nodeIdMap.end()) {
+        fbNode->inputIndex.emplace_back(nodeIdMap[inputName]);
+      }
+    } else if (inputNode->isa<Parameter>()) {
+      auto paramNode = inputNode->cast<ParameterPtr>();
+      if (paramNode->name().empty()) {
+        paramNode->set_name(cnodeName + "_i:" + std::to_string(i-1));
+      }
+      if (nodeIdMap.find(paramNode->name()) != nodeIdMap.end()) {
+        fbNode->inputIndex.emplace_back(nodeIdMap[paramNode->name()]);
+        continue;
+      }
+      auto paramTensor = std::make_unique<TensorDefT>();
+      auto abstract = std::dynamic_pointer_cast<abstract::AbstractTensor>(paramNode->abstract());
+      paramTensor->dataType = paramNode->Type()->type_id();
+      paramTensor->refCount = lite::MSCONST_WEIGHT_REFCOUNT;
+      if (abstract != nullptr) {
+        paramTensor->dims = abstract->shape()->shape();
+      }
+      auto paramValue = std::dynamic_pointer_cast<ParamValuePy>(paramNode->default_param());
+      if (paramValue != nullptr) {
+        auto paramArray = (py::array)paramValue->value();
+        paramTensor->data.resize(paramArray.nbytes());
+        memcpy(paramTensor->data.data(), paramArray.data(), paramArray.nbytes());
+      }
+      nodeIdMap[paramNode->fullname_with_scope()] = graph->allTensors.size();
+      fbNode->inputIndex.emplace_back(graph->allTensors.size());
+      graph->allTensors.emplace_back(std::move(paramTensor));
+    }
+  }
+
+  if (isGraphInput) {
+    graphInputNodes.emplace_back(fbNode);
+  }
+}
+
+void AnfToFb::SetOpOutputNode(const std::vector<TensorDefT *>& outputTensors, SubGraphDefT *graph, OpDefT *cnode) {
+  std::string cnodeName = cnode->name;
+  if (!outputTensors.empty()) {
+    int i = 0;
+    for (auto outputTensor : outputTensors) {
+      std::string name = cnodeName + "_o:" + std::to_string(i);
+      nodeIdMap[name] = graph->allTensors.size();
+      cnode->outputIndex.emplace_back(graph->allTensors.size());
+      graph->allTensors.emplace_back(outputTensor);
+      i++;
+    }
+    return;
+  }
+  auto msTensor = new TensorDefT();
+  cnode->outputIndex.emplace_back(graph->allTensors.size());
+  nodeIdMap[cnodeName] = graph->allTensors.size();
+  graph->allTensors.emplace_back(msTensor);
+}
+
+GraphDefT *RunAnfToFb(FuncGraphPtr funcGraph) {
+  AnfToFb anfToFb;
+  return anfToFb.Convert(*funcGraph);
+}
+}  // namespace mindspore::lite
