@@ -233,11 +233,10 @@ FuncGraphPtr MetaFuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, cons
     generated_func_graph = meta_func_graph_->GenerateFuncGraph(args_spec_list);
   }
 
-  FuncGraphPtr cloned_func_graph = BasicClone(generated_func_graph);
-  func_graph_cache_[args_spec_list] = cloned_func_graph;
+  func_graph_cache_[args_spec_list] = generated_func_graph;
   MS_EXCEPTION_IF_NULL(engine);
-  engine->func_graph_manager()->AddFuncGraph(cloned_func_graph);
-  return cloned_func_graph;
+  engine->func_graph_manager()->AddFuncGraph(generated_func_graph);
+  return generated_func_graph;
 }
 
 EvalResultPtr Evaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list, AnfNodeConfigPtr out_conf) {
