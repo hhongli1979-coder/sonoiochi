@@ -102,6 +102,8 @@ FullconnectionParameter *PopulateFullconnectionParameter(const lite::OpDef &opDe
   parameter->b_transpose_ = true;
   parameter->a_transpose_ = false;
   parameter->has_bias_ = param->hasBias();
+  parameter->minf_ = -FLT_MAX;
+  parameter->maxf_ = FLT_MAX;
   return parameter.release();
 }
 

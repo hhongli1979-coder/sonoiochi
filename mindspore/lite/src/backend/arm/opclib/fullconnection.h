@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,17 +18,26 @@
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_FC_H_
 
 #include "op_base.h"
+#include "op_comm.h"
 
 struct FullconnectionParameter {
   OpParameter op_parameter;
   int row_;
   int col_;
+  int row_8_;
+  int col_8_;
   int deep_;
   int axis_;
+  float minf_;
+  float maxf_;
   bool has_bias_;
   bool a_transpose_; /* false :  row-major  */
   bool b_transpose_; /* true  :  col-major  */
 };
 
-void fc(float *a_ptr, float *b_ptr, float *bias_ptr, float *out, FullconnectionParameter *fc_param);
+void MS8x8Matmul(const float *a, const float *b, float *dst, const float *bias, int dep, int minf, int maxf);
+void RowMajor2Row8Major(float *src_ptr, float *dst_ptr, int row, int col);
+void RowMajor2Col8Major(float *src_ptr, float *dst_ptr, int row, int col);
+void RowCol8x8Major2RowMajor(float *src_ptr, float *dst_ptr, int row, int col);
+void fc(float *a_ptr, float *b_ptr, float *bias_ptr, float *dst_ptr, FullconnectionParameter *fc_param);
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_FC_H_
