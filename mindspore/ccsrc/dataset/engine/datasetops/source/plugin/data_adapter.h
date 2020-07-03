@@ -37,11 +37,9 @@ class DataAdapter {
       : num_rows_(0),
         data_schema_({}),
         num_workers_(1),
-        worker_id_(0),
         do_shuffle_(false),
         do_shard_(false),
         do_sample_(false),
-        tree_(nullptr),
         columns_to_load_({}) {}
 
   // Default destructor
@@ -52,9 +50,7 @@ class DataAdapter {
   /// @param num_workers number of workers
   /// @param worker_id worker id
   /// @return Status - The error code return
-  virtual Status Open(const nlohmann::json &dataset_args, int32_t num_workers, int32_t worker_id) = 0;
-
-  virtual Status PreScan(ExecutionTree *tree, const int32_t &queue_size) { return Status::OK(); }
+  virtual Status Open(const nlohmann::json &dataset_args, int32_t num_workers) = 0;
 
   /// Get configuration parameter
   /// @param conf data adapter configuration, json format
@@ -75,12 +71,6 @@ class DataAdapter {
   /// @param worker_id worker id
   /// @return Status - The error code return
   virtual Status GetNextById(const int64_t &row_id, TensorRow *tensor_row, int32_t worker_id) { return Status::OK(); }
-
-  /// Open data adapter
-  /// @param tensor_row  row data with tensor format
-  /// @param worker_id worker id
-  /// @return Status - The error code return
-  virtual Status GetNext(TensorRow *tensor_row, int32_t worker_id) { return Status::OK(); }
 
   /// Count total rows
   /// @param data_adapter_args data adapter arguments
@@ -130,17 +120,10 @@ class DataAdapter {
     return Status::OK();
   }
 
-  /// Setter method
-  Status SetTree(ExecutionTree *tree) {
-    tree_ = tree;
-    return Status::OK();
-  }
-
  protected:
   int64_t num_rows_;                          // Number of rows in data set
   DataSchema data_schema_;                    // Schema of data set
   int32_t num_workers_;                       // Number of workers
-  int32_t worker_id_;                         // Worker ID
   bool do_shuffle_;                           // If supporting shuffle
   bool do_shard_;                             // If supporting  sharding
   bool do_sample_;                            // If supporting sample

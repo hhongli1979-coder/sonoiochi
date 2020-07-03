@@ -122,9 +122,6 @@ FactoryOp::FactoryOp(const std::string &data_adapter_name, const nlohmann::json 
       rows_per_buffer_(rows_per_buffer),
       sampler_(std::move(sampler)),
       columns_to_load_(std::move(columns_to_load)),
-      data_adapter_mappable_(false),
-      data_adapter_thread_safe_(false),
-      data_adapter_multi_workers_(false),
       data_adapter_do_shuffle_(false),
       data_adapter_do_shard_(false),
       data_adapter_do_sample_(false),
@@ -137,19 +134,16 @@ FactoryOp::FactoryOp(const std::string &data_adapter_name, const nlohmann::json 
 }
 
 Status FactoryOp::ImportDataAdapterConf() {
-  if (data_adapters_.empty()) {
+  if (data_adapter_ == nullptr) {
     RETURN_STATUS_UNEXPECTED("Data Adapter not exists, failed to get conf.");
   }
   std::shared_ptr<std::string> conf;
-  RETURN_IF_NOT_OK(data_adapters_.front()->GetConfiguration(&conf));
+  RETURN_IF_NOT_OK(data_adapter_->GetConfiguration(&conf));
   nlohmann::json row = nlohmann::json::parse(*conf);
 
-  data_adapter_mappable_ = row["mappable"].get<bool>();
   data_adapter_do_shuffle_ = row["hasShuffle"].get<bool>();
   data_adapter_do_shard_ = row["hasShard"].get<bool>();
   data_adapter_do_sample_ = row["hasSample"].get<bool>();
-  data_adapter_thread_safe_ = (row.find("threadSafe") != row.end() ? row["threadSafe"].get<bool>() : false);
-  data_adapter_multi_workers_ = (row.find("multiWorkers") != row.end() ? row["multiWorkers"].get<bool>() : false);
 
   return Status::OK();
 }
@@ -162,24 +156,12 @@ Status FactoryOp::MakeDataAdapter(const std::string &data_adapter_name, std::sha
   return Status::OK();
 }
 
-Status FactoryOp::InitDataAdapter(int32_t num_workers, DataAdapterType data_adapter_type) {
-  uint32_t i_start = data_adapter_type == kPrimaryDataAdapter ? 0 : 1;
-  uint32_t i_end = data_adapter_type == kPrimaryDataAdapter ? 1 : num_workers;
-  for (uint32_t i = i_start; i < i_end; i++) {
-    std::shared_ptr<DataAdapter> data_adapter;
-    RETURN_IF_NOT_OK(MakeDataAdapter(data_adapter_name_, &data_adapter));
-    data_adapters_.push_back(data_adapter);
-    RETURN_IF_NOT_OK(data_adapters_.back()->Open(data_adapter_args_, num_workers_, i));
-  }
-
-  return Status::OK();
-}
-
 Status FactoryOp::Init() {
-  RETURN_IF_NOT_OK(InitDataAdapter(num_workers_, kPrimaryDataAdapter));
+  RETURN_IF_NOT_OK(MakeDataAdapter(data_adapter_name_, &data_adapter_));
+  RETURN_IF_NOT_OK(data_adapter_->Open(data_adapter_args_, num_workers_));
   RETURN_IF_NOT_OK(ImportDataAdapterConf());
-  RETURN_IF_NOT_OK(data_adapters_.front()->GetNumRows(&num_rows_));
-  RETURN_IF_NOT_OK(data_adapters_.front()->GetSchema(&data_schema_));
+  RETURN_IF_NOT_OK(data_adapter_->GetNumRows(&num_rows_));
+  RETURN_IF_NOT_OK(data_adapter_->GetSchema(&data_schema_));
 
   MS_LOG(DEBUG) << "num_rows in init: " << num_rows_;
   MS_LOG(DEBUG) << "data schema, # of columns: " << data_schema_->NumColumns();
@@ -234,9 +216,7 @@ Status FactoryOp::WorkerEntry(int32_t worker_id) {
     if (keys.empty()) {
       int32_t ended_worker_in_point = ++ended_worker_;
       if (ended_worker_in_point >= num_workers_) {
-        for (const auto &adapter : data_adapters_) {
-          RETURN_IF_NOT_OK(adapter->Close());
-        }
+        RETURN_IF_NOT_OK(data_adapter_->Close());
       }
       return Status::OK();  // empty key is a quit signal for workers
     }
@@ -256,38 +236,11 @@ Status FactoryOp::FillBufferFromAdapter(const std::vector<int64_t> &keys, std::u
                                         int32_t worker_id, const int64_t &buffer_id) {
   *fetched_buffer = std::make_unique<DataBuffer>(buffer_id, DataBuffer::kDeBFlagNone);
   std::unique_ptr<TensorQTable> tensor_table = std::make_unique<TensorQTable>();
-  auto &adapter = data_adapter_thread_safe_ ? data_adapters_.front() : data_adapters_[worker_id];
-  if (data_adapter_mappable_) {
-    // Mappable dataset
-    for (const int64_t &row_id : keys) {
-      TensorRow tensor_row;
-      RETURN_IF_NOT_OK(adapter->GetNextById(row_id, &tensor_row, worker_id));
-      if (tensor_row.empty()) break;
-      tensor_table->push_back(std::move(tensor_row));
-    }
-  } else if (data_adapter_multi_workers_) {
-    // Non-appable dataset, and data adpater can figure out worker
-    for (const int64_t &row_id : keys) {
-      TensorRow tensor_row;
-      RETURN_IF_NOT_OK(adapter->GetNext(&tensor_row, worker_id));
-      if (tensor_row.empty()) break;
-      tensor_table->push_back(std::move(tensor_row));
-    }
-  } else {
-    // Non-appable dataset, and data adpater can NOT figure out worker
-    for (const int64_t &row_id : keys) {
-      TensorRow tensor_row;
-      for (uint32_t i = 0; i < num_workers_; i++) {
-        TensorRow tensor_row_tmp;
-        RETURN_IF_NOT_OK(adapter->GetNext(&tensor_row_tmp, worker_id));
-        if (tensor_row_tmp.empty()) break;
-        if (i == worker_id) {
-          tensor_row = std::move(tensor_row_tmp);
-        }
-      }
-      if (tensor_row.empty()) break;
-      tensor_table->push_back(std::move(tensor_row));
-    }
+  for (const int64_t &row_id : keys) {
+    TensorRow tensor_row;
+    RETURN_IF_NOT_OK(data_adapter_->GetNextById(row_id, &tensor_row, worker_id));
+    if (tensor_row.empty()) break;
+    tensor_table->push_back(std::move(tensor_row));
   }
 
   // Replace the TensorTable in DataBuffer with the new one.
@@ -303,7 +256,7 @@ Status FactoryOp::operator()() {
   RETURN_IF_NOT_OK(LaunchThreadAndInitOp());
   // Compute how many buffers we would need to accomplish rowsPerBuffer
 
-  RETURN_IF_NOT_OK(data_adapters_.front()->GetNumRows(&num_rows_));
+  RETURN_IF_NOT_OK(data_adapter_->GetNumRows(&num_rows_));
 
   std::unique_ptr<DataBuffer> sampler_buffer;
   RETURN_IF_NOT_OK(sampler_->GetNextSample(&sampler_buffer));
@@ -358,9 +311,7 @@ Status FactoryOp::operator()() {
 Status FactoryOp::Reset() {
   RETURN_IF_NOT_OK(sampler_->ResetSampler());
   row_cnt_ = 0;
-  for (const auto &adapter : data_adapters_) {
-    RETURN_IF_NOT_OK(adapter->Reset());
-  }
+  RETURN_IF_NOT_OK(data_adapter_->Reset());
   data_adapter_wait_post_.Set();
   return Status::OK();
 }
@@ -374,12 +325,6 @@ Status FactoryOp::InitSampler() {
 Status FactoryOp::LaunchThreadAndInitOp() {
   if (tree_ == nullptr) {
     RETURN_STATUS_UNEXPECTED("tree_ not set");
-  }
-  RETURN_IF_NOT_OK(data_adapters_.front()->PreScan(tree_, queue_size_));
-  RETURN_IF_NOT_OK(data_adapters_.front()->GetNumRows(&num_rows_));
-  MS_LOG(DEBUG) << "num_rows after pre-scan: " << num_rows_;
-  if (!data_adapter_thread_safe_) {
-    RETURN_IF_NOT_OK(InitDataAdapter(num_workers_, kSecondaryDataAdapter));
   }
 
   RETURN_IF_NOT_OK(io_blk_queues_.Register(tree_->AllTasks()));

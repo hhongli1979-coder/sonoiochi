@@ -24,9 +24,8 @@
 namespace mindspore {
 namespace dataset {
 
-Status ClueAdapter::Open(const nlohmann::json &args, int32_t num_workers, int32_t worker_id) {
+Status ClueAdapter::Open(const nlohmann::json &args, int32_t num_workers) {
   num_workers_ = num_workers;
-  worker_id_ = worker_id;
   RETURN_IF_NOT_OK(ParseArgs(args));
   RETURN_IF_NOT_OK(InitFileStream());
   RETURN_IF_NOT_OK(InitSchema());

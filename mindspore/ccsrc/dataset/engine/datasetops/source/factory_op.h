@@ -43,14 +43,6 @@ class DataAdapter;
 
 class FactoryOp : public ParallelOp, public RandomAccessOp {
  public:
-  // The number of data adpaters can be:
-  //   1. One adapter, if data adapter is thread safe
-  //   2. The nubmer of workers, if data adapter is not thread safe
-  // In case 2, the first adapter is kicked off when initialization,
-  //   while the others are invoked when launching threads.
-  //   2-phase is named as 'kPrimaryDataAdapter' and 'kSecondaryDataAdapter'
-  enum DataAdapterType { kPrimaryDataAdapter, kSecondaryDataAdapter };
-
   // The nested builder class inside of the FactoryOp is used to help manage all of the arguments
   // for constructing it.  Use the builder by setting each argument with the provided set methods,
   // and then finally call the build method to execute the actual construction.
@@ -246,12 +238,6 @@ class FactoryOp : public ParallelOp, public RandomAccessOp {
   /// \return Status - The error code return
   static Status MakeDataAdapter(const std::string &data_adapter_name, std::shared_ptr<DataAdapter> *data_adapter);
 
-  /// Initialize data adapter
-  /// \param num_workers number of workers
-  /// \param data_adapter_type data adapter type
-  /// \return Status - The error code return
-  Status InitDataAdapter(int32_t num_workers, DataAdapterType data_adapter_type);
-
   std::string data_adapter_name_;             // Data adapter name
   nlohmann::json data_adapter_args_;          // Data adapter arguments
   int32_t rows_per_buffer_;                   // The number of requested rows per buffer.
@@ -263,19 +249,14 @@ class FactoryOp : public ParallelOp, public RandomAccessOp {
   int32_t queue_size_;                        // Queue size
   std::shared_ptr<DataSchema> data_schema_;   // Data schema for column typing
 
-  bool data_adapter_mappable_;
-  bool data_adapter_thread_safe_;
-  bool data_adapter_multi_workers_;
   bool data_adapter_do_shuffle_;
   bool data_adapter_do_shard_;
   bool data_adapter_do_sample_;
 
-  std::vector<std::shared_ptr<DataAdapter>> data_adapters_;  // data adapter pointer
-
+  std::shared_ptr<DataAdapter> data_adapter_;          // data adapter pointer
   WaitPost data_adapter_wait_post_;                    // Sync signal in-between threads
   QueueList<std::unique_ptr<IOBlock>> io_blk_queues_;  // message queue
-
-  std::atomic<int32_t> ended_worker_;  // Counter of ended worker
+  std::atomic<int32_t> ended_worker_;                  // Counter of ended worker
 };
 }  // namespace dataset
 }  // namespace mindspore

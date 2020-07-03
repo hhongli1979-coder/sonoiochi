@@ -36,7 +36,7 @@ class ClueAdapter final : public DataAdapter {
   // default destructor
   ~ClueAdapter() final = default;
 
-  Status Open(const nlohmann::json &dataset_args, int32_t num_workers, int32_t worker_id) override;
+  Status Open(const nlohmann::json &dataset_args, int32_t num_workers) override;
 
   Status Close() override;
 
@@ -57,9 +57,7 @@ class ClueAdapter final : public DataAdapter {
     //                   involve multiple instances.
     //     multiWorkers: if data adapter can retrieve data by worker. For
     //                   non-mappable data only.
-    std::string confString =
-      R"({ "mappable":true, "hasShuffle":false, "hasShard":false,"hasSample":false,
-                       "threadSafe": true})";
+    std::string confString = R"({ "hasShuffle":false, "hasShard":false,"hasSample":false})";
     *conf = std::make_shared<std::string>(confString);
     return Status::OK();
   }
