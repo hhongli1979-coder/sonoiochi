@@ -38,17 +38,13 @@ PrimitivePtr SetConv2DAttr(const OpDef *nodedef) {
     prim = std::make_shared<Primitive>("Conv2D");
     prim->set_instance_name("Conv2D");
   }
-  if (attrs->format() == 0) {
-    prim->AddAttr("format", MakeValue<std::string>("NCHW"));
-  } else if (attrs->format() == 1) {
-    prim->AddAttr("format", MakeValue<std::string>("NHWC"));
-  }
-  prim->AddAttr("pad_list",
-                MakeValue<std::vector<int>>({attrs->padUp(), attrs->padDown(), attrs->padLeft(), attrs->padRight()}));
-  prim->AddAttr("kernel_size", MakeValue<std::vector<int>>({attrs->kernelH(), attrs->kernelW()}));
-  prim->AddAttr("stride", MakeValue<std::vector<int>>({1, 1, attrs->strideH(), attrs->strideW()}));
-  prim->AddAttr("out_channel", MakeValue<int>(attrs->channelOut()));
-
+  prim->set_lite_attr("format", new Format(attrs->format()));
+  prim->set_lite_attr("pad_mode", new PadMode(attrs->padMode()));
+  prim->set_lite_attr("pad_list", new std::vector<int>({attrs->padUp(), attrs->padDown(), attrs->padLeft(), attrs->padRight()}));
+  prim->set_lite_attr("dilation", new std::vector<int>({attrs->dilateH(), attrs->kernelW()}));
+  prim->set_lite_attr("kernel_size", new std::vector<int>({attrs->kernelH(), attrs->kernelW()}));
+  prim->set_lite_attr("stride", new std::vector<int>({1, 1, attrs->strideH(), attrs->strideW()}));
+  prim->set_lite_attr("out_channel", new int(attrs->channelOut()));
   return prim;
 }
 
@@ -75,19 +71,10 @@ PrimitivePtr SetPoolingAttr(const OpDef *nodedef) {
     prim->set_instance_name("MeanPool");
   }
 
-  if (attrs->format() == 0) {
-    prim->AddAttr("format", MakeValue<std::string>("NCHW"));
-  } else if (attrs->format() == 1) {
-    prim->AddAttr("format", MakeValue<std::string>("NHWC"));
-  }
-
-  if (attrs->padMode() == PadMode_VALID) {
-    prim->AddAttr("padding", MakeValue<std::string>("VALID"));
-  } else if (attrs->padMode() == PadMode_SAME) {
-    prim->AddAttr("padding", MakeValue<std::string>("SAME"));
-  }
-  prim->AddAttr("ksize", MakeValue<std::vector<int>>({1, 1, attrs->windowH(), attrs->windowW()}));
-  prim->AddAttr("strides", MakeValue<std::vector<int>>({1, 1, attrs->strideH(), attrs->strideW()}));
+  prim->set_lite_attr("format", new Format(attrs->format()));
+  prim->set_lite_attr("pad_mode", new PadMode(attrs->padMode()));
+  prim->set_lite_attr("ksize", new std::vector<int>({1, 1, attrs->windowH(), attrs->windowW()}));
+  prim->set_lite_attr("strides", new std::vector<int>({1, 1, attrs->strideH(), attrs->strideW()}));
   return prim;
 }
 
@@ -103,8 +90,8 @@ PrimitivePtr SetMatmulAttr(const OpDef *nodedef) {
   auto attrs = nodedef->attr_as_MatMul();
   auto prim = std::make_shared<Primitive>("Matmul");
   prim->set_instance_name("Matmul");
-  prim->AddAttr("transpose_a", MakeValue<int>(attrs->transposeA()));
-  prim->AddAttr("transpose_b", MakeValue<int>(attrs->transposeB()));
+  prim->set_lite_attr("transpose_a", new int(attrs->transposeA()));
+  prim->set_lite_attr("transpose_b", new int(attrs->transposeB()));
   return prim;
 }
 
