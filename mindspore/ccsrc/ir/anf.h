@@ -188,7 +188,6 @@ class AnfNode : public Base {
   std::hash<const AnfNode *> hash_;
   ScopePtr scope_;
   KernelInfoDevicePtr kernel_info_;
-  std::vector<int> lite_shape_;
 };
 
 // CNode represents the complex node with a set of arguments.
