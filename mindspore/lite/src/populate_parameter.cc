@@ -330,6 +330,27 @@ ConvParameter *PopulateConvParameter(const CNodePtr &cnodePtr) {
   std::string Format_NCHW = "Format_NCHW";
   std::string Format_NHWC = "Format_NHWC";
   memcpy(parameter->format_, Format_NHWC.c_str(), (Format_NHWC.length() + 1) * sizeof(char));
+  parameter->input_batch_ = 1;
+  parameter->input_h_ = 28;
+  parameter->input_w_ = 28;
+  parameter->input_channel_ = 3;
+
+  parameter->output_batch_ = 1;
+  parameter->output_h_ = 28;
+  parameter->output_w_ = 28;
+  parameter->output_channel_ = 32;
+
+  parameter->kernel_h_ = 3;
+  parameter->kernel_w_ = 3;
+
+  parameter->stride_h_ = 1;
+  parameter->stride_w_ = 1;
+
+  parameter->dilation_h_ = 1;
+  parameter->dilation_w_ = 1;
+
+  parameter->pad_h_ = 1;
+  parameter->pad_w_ = 1;
   //  auto format = GetValue<std::string>(p->GetAttr("data_format"));
   //  std::string Format_NUM_OF_FORMAT = "Format_NUM_OF_FORMAT";
   //  if (format == "NCHW") {
@@ -340,23 +361,24 @@ ConvParameter *PopulateConvParameter(const CNodePtr &cnodePtr) {
   //    memcpy(parameter->format_, Format_NUM_OF_FORMAT.c_str(), (Format_NUM_OF_FORMAT.length() + 1) * sizeof(char));
   //  }
   //  auto pad_list = GetValue<std::vector<int>>(p->GetAttr("pad_list"));
-  parameter->pad_h_ = 0;  // pad_list[0];
-  //  parameter->pad_d_ = pad_list[1];
-  parameter->pad_w_ = 0;  // pad_list[2];
-  //  parameter->pad_r_ = pad_list[3];
-
-  //  auto dilation = GetValue<std::vector<int>>(p->GetAttr("dilation"));
-  parameter->dilation_h_ = 1;  // dilation[0];
-  parameter->dilation_w_ = 1;  // dilation[1];
-
-  //  auto kernel_size = GetValue<std::vector<int>>(p->GetAttr("kernel_size"));
-  parameter->kernel_h_ = 2;  // kernel_size[0];
-  parameter->kernel_w_ = 2;  // kernel_size[1];
-
-  //  auto stride = GetValue<std::vector<int>>(p->GetAttr("stride"));
-  parameter->stride_h_ = 1;  // stride[2];
-  parameter->stride_w_ = 1;  // stride[3];
-
+//  parameter->pad_h_ = 0;  // pad_list[0];
+//  //  parameter->pad_d_ = pad_list[1];
+//  parameter->pad_w_ = 0;  // pad_list[2];
+//  //  parameter->pad_r_ = pad_list[3];
+//
+//  //  auto dilation = GetValue<std::vector<int>>(p->GetAttr("dilation"));
+//  parameter->dilation_h_ = 0;  // dilation[0];
+//  parameter->dilation_w_ = 0;  // dilation[1];
+//
+//  //  auto kernel_size = GetValue<std::vector<int>>(p->GetAttr("kernel_size"));
+//  parameter->kernel_h_ = 2;  // kernel_size[0];
+//  parameter->kernel_w_ = 2;  // kernel_size[1];
+//
+//  //  auto stride = GetValue<std::vector<int>>(p->GetAttr("stride"));
+//  parameter->stride_h_ = 1;  // stride[2];
+//  parameter->stride_w_ = 1;  // stride[3];
+//  parameter->input_channel_ = 1;
+//  parameter->output_channel_ = 1;
   //  parameter->output_channel_ = GetValue<int>(p->GetAttr("out_channel"));
 
   //  auto pad_mode = GetValue<std::string>(p->GetAttr("pad_mode"));
