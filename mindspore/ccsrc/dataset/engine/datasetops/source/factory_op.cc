@@ -15,6 +15,7 @@
  */
 
 #include "dataset/engine/datasetops/source/factory_op.h"
+
 #include <algorithm>
 #include <cstdint>
 #include <iomanip>
@@ -233,7 +234,9 @@ Status FactoryOp::WorkerEntry(int32_t worker_id) {
     if (keys.empty()) {
       int32_t ended_worker_in_point = ++ended_worker_;
       if (ended_worker_in_point >= num_workers_) {
-        for (const auto &adapter : data_adapters_) adapter->Close();
+        for (const auto &adapter : data_adapters_) {
+          RETURN_IF_NOT_OK(adapter->Close());
+        }
       }
       return Status::OK();  // empty key is a quit signal for workers
     }
@@ -355,7 +358,9 @@ Status FactoryOp::operator()() {
 Status FactoryOp::Reset() {
   RETURN_IF_NOT_OK(sampler_->ResetSampler());
   row_cnt_ = 0;
-  for (const auto &adapter : data_adapters_) adapter->Reset();
+  for (const auto &adapter : data_adapters_) {
+    RETURN_IF_NOT_OK(adapter->Reset());
+  }
   data_adapter_wait_post_.Set();
   return Status::OK();
 }

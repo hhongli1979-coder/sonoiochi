@@ -62,11 +62,11 @@ Status ClueAdapter::GetNextById(const int64_t &row_id, TensorRow *tensor_row, in
 }
 
 Status ClueAdapter::ParseArgs(const nlohmann::json &args) {
-  for (auto &f : args["files"]) {
+  for (const auto &f : args["files"]) {
     file_paths_.push_back(f);
   }
 
-  for (auto &el : args["columns"].items()) {
+  for (const auto &el : args["columns"].items()) {
     cols_to_keyword_[el.key()] = split(el.value(), '/');
   }
   return Status::OK();
