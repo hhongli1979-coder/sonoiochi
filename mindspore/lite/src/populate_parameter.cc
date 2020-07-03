@@ -30,19 +30,9 @@
 #include "backend/arm/opclib/arithmetic.h"
 #include "backend/arm/opclib/fused_batchnorm.h"
 #include "backend/arm/opclib/power.h"
-
+#include "mindspore/lite/schema/op_generated.h"
+#include "mindspore/lite/schema/op_type_generated.h"
 namespace mindspore::kernel {
-static enum format_switch : int {
-      Format_NCHW = 1,
-      Format_NHWC,
-      Format_NUM_OF_FORMAT,
-};
-
-static enum pad_switch : int {
-      pad_valid = 1,
-      pad_same,
-      pad_notset,
-};
 PoolingParameter *PopulatePoolingParam(const lite::OpDef &opDef) {
   auto pooling_attr = opDef.attr_as_Pooling();
   std::unique_ptr<PoolingParameter> parameter(new PoolingParameter);
@@ -340,13 +330,13 @@ ConvParameter *PopulateConvParameter(const CNodePtr &cnodePtr) {
   parameter->group_ = *group;
 
   auto format = reinterpret_cast<int *>(p->GetLiteAttr("data_format"));
-  if ((*format) == format_switch::Format_NCHW) {
+  if ((*format) == Format::Format_NCHW) {
     std::string Format_NCHW = "Format_NCHW";
     memcpy(parameter->format_, Format_NCHW.c_str(), (Format_NCHW.length() + 1) * sizeof(char));
-  } else if ((*format) == format_switch::Format_NHWC) {
+  } else if ((*format) == Format::Format_NHWC) {
     std::string Format_NHWC = "Format_NHWC";
     memcpy(parameter->format_, Format_NHWC.c_str(), (Format_NHWC.length() + 1) * sizeof(char));
-  } else if ( (*format) == format_switch::Format_NUM_OF_FORMAT) {
+  } else if ( (*format) == Format::Format_NUM_OF_FORMAT) {
     std::string Format_NUM_OF_FORMAT = "Format_NUM_OF_FORMAT";
     memcpy(parameter->format_, Format_NUM_OF_FORMAT.c_str(), (Format_NUM_OF_FORMAT.length() + 1) * sizeof(char));
   }
@@ -372,13 +362,13 @@ ConvParameter *PopulateConvParameter(const CNodePtr &cnodePtr) {
 
   auto pad_mode =reinterpret_cast<int *>(p->GetLiteAttr("pad_mode"));
 
-  if ( (*pad_mode) == pad_switch::pad_valid) {
+  if ( (*pad_mode) == lite::PadMode::PadMode_VALID) {
     std::string pad_valid = "pad_valid";
     memcpy(parameter->pad_mode_, pad_valid.c_str(), (pad_valid.length() + 1) * sizeof(char));
-  } else if ((*pad_mode) ==  pad_switch::pad_same) {
+  } else if ((*pad_mode) ==  lite::PadMode::PadMode_SAME) {
     std::string pad_same = "pad_same";
     memcpy(parameter->pad_mode_, pad_same.c_str(), (pad_same.length() + 1) * sizeof(char));
-  } else if ((*pad_mode) == pad_switch::pad_notset) {
+  } else if ((*pad_mode) == lite::PadMode::PadMode_NOTSET) {
     std::string pad_notset = "pad_notset";
     memcpy(parameter->pad_mode_, pad_notset.c_str(), (pad_notset.length() + 1) * sizeof(char));
   }
