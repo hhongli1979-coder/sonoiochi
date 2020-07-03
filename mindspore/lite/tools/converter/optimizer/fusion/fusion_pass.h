@@ -1,0 +1,83 @@
+/**
+ * Copyright 2019 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#ifndef MINDSPORE_PREDICT_FUSION_PASS_H
+#define MINDSPORE_PREDICT_FUSION_PASS_H
+
+#include <unordered_map>
+#include "mindspore/lite/tools/converter/common/converter_op_utils.h"
+#include "mindspore/lite/tools/converter/optimizer.h"
+#include "fusion_pattern.h"
+
+namespace mindspore {
+namespace lite {
+#define CONV_OP_NO_BIAS_WEIGHT_NUM 1
+#define CONV_OP_HAS_BIAS_WEIGHT_NUM 2
+#define CONV_OP_NO_BIAS_INPUT_NUM 2
+#define CONV_OP_HAS_BIAS_INPUT_NUM 3
+
+#define CONV_OP_FILTER_INDEX_IN_WEIGHT 0
+#define CONV_OP_BIAS_INDEX_IN_WEIGHT 1
+#define CONV_OP_FILTER_INDEX_IN_INPUT 1
+#define CONV_OP_BIAS_INDEX_IN_INPUT 2
+
+#define CONV_FILTER_SHAPE_SIZE 4
+
+// PatternOp Ids
+constexpr const char *kConvName = "CONVOLUTION";
+constexpr const char *DST_NAME = "DESTINATION";
+constexpr const char *ACTIVATION_NAME = "ACTIVATION";
+constexpr const char *BIASADD_NAME = "BIASADD";
+
+class FusionPass : public GraphPass {
+ public:
+  FusionPass() = default;
+
+  ~FusionPass() override;
+
+  virtual STATUS DefinePattern() = 0;
+
+  STATUS Run(GraphDefT *graph) override;
+
+  virtual STATUS DoFusion(GraphDefT *graph, std::string patternName,
+                          std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) = 0;
+
+ protected:
+  STATUS MatchPatterns(GraphDefT *graph);
+
+  STATUS MatchPatternsInSubGraph(GraphDefT *graph, size_t subGraphIdx);
+
+  STATUS MatchOnePatternInSubGraph(GraphDefT *graph, size_t subGraphIdx, FusionPattern *pattern);
+
+  bool MatchTree(GraphDefT *graph, size_t subGraphIdx, size_t nodeIdx, const std::shared_ptr<PatternOp> &target,
+                 std::vector<size_t> &sinkIdes, std::vector<size_t> &pathSinkIdes);
+
+  bool CheckMatch(GraphDefT *graph, size_t subGraphIdx, std::shared_ptr<PatternOp> patternOp);
+
+  void MergeNodeAttrFromPost(std::unique_ptr<OpDefT> &dstOp, std::unique_ptr<OpDefT> &postOp, size_t dstOpOutIdx = 0);
+
+  STATUS Fuse(GraphDefT *graph);
+
+ protected:
+  std::vector<FusionPattern *> patterns;
+  std::map<std::string, std::vector<std::shared_ptr<PatternOp>>> matchedPaths;
+  // {name of pattern, vector<{name of pattern node, path}>}
+  std::map<std::string, std::vector<std::unordered_map<std::string, std::shared_ptr<Path>>>> mapedMatchedPaths;
+};
+}  // namespace lite
+}  // namespace mindspore
+
+#endif  // MINDSPORE_PREDICT_FUSION_PASS_H

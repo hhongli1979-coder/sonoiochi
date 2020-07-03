@@ -8,6 +8,8 @@ output
 mindspore/ccsrc/tools/lite/schema/*.cc
 mindspore/ccsrc/tools/lite/schema/*.h
 mindspore/ccsrc/tools/lite/schema/inner
+mindspore/lite/tools/converter/schema/inner
+mindspore/lite/tools/converter/schema/*.h
 
 # Cmake files
 CMakeFiles/

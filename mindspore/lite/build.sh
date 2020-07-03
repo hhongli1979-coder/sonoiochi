@@ -8,10 +8,11 @@ BASE_DIR=${CUR_DIR}/../../
 usage()
 {
   echo "Usage:"
-  echo "bash build.sh [-d] [-a arm64|arm32] [-j[n]] [-m] [-f]"
+  echo "bash build.sh [-d] [-a arm64|arm32] [-j[n]] [-m] [-f] [-c]"
   echo ""
   echo "Options:"
   echo "    -d Enable Debug"
+  echo "    -c Enable compile converter, default off"
   echo "    -m Enable Incremental compilation"
   echo "    -a Select ARM platform, default off"
   echo "    -j[n] Set the threads when building, default: -j8"
@@ -26,9 +27,10 @@ checkopts()
   BUILD_DEVICE_PLATFORM="off"
   MAKE_ONLY="off"
   ENABLE_FP16="off"
+  ENABLE_CONVERTER="off"
 
   # Process the options
-  while getopts 'j:da:mf' opt
+  while getopts 'j:da:mfc' opt
   do
     OPTARG=$(echo ${OPTARG} | tr '[A-Z]' '[a-z]')
     case "${opt}" in
@@ -55,6 +57,10 @@ checkopts()
           exit 1
         fi
         ;;
+      c)
+        ENABLE_CONVERTER="on"
+        echo "Enable converter"
+        ;;
       f)
         ENABLE_FP16="on"
         echo "Enable fp16"
@@ -76,24 +82,50 @@ checkndk() {
     fi
 }
 
-geneflat() {
+gene_flatbuffer() {
     FLAT_DIR="${BASE_DIR}/mindspore/lite/schema"
+    cd ${FLAT_DIR} && rm -rf "${FLAT_DIR}/inner" && mkdir -p "${FLAT_DIR}/inner"
+    find . -name "*.fbs" -print0 | xargs -0 "${FLATC}" -c -b
+    find . -name "*.fbs" -print0 | xargs -0 "${FLATC}" -c -b --reflect-types --gen-mutable --reflect-names --gen-object-api -o "${FLAT_DIR}/inner"
+
+    FLAT_DIR="${BASE_DIR}/mindspore/lite/tools/converter/schema"
     cd ${FLAT_DIR} && rm -rf "${FLAT_DIR}/inner" && mkdir -p "${FLAT_DIR}/inner"
     find . -name "*.fbs" -print0 | xargs -0 "${FLATC}" -c -b
     find . -name "*.fbs" -print0 | xargs -0 "${FLATC}" -c -b --reflect-types --gen-mutable --reflect-names --gen-object-api -o "${FLAT_DIR}/inner"
 }
 
-buildflat() {
+build_flatbuffer() {
     cd ${BASE_DIR}
     FLATC="${BASE_DIR}"/third_party/flatbuffers/build/flatc
     if [[ ! -f "${FLATC}" ]]; then
         git submodule update --init --recursive third_party/flatbuffers
         cd ${BASE_DIR}/third_party/flatbuffers
         rm -rf build && mkdir -pv build && cd build && cmake .. && make -j$THREAD_NUM
-        geneflat
+        gene_flatbuffer
     fi
     if [[ "${MAKE_ONLY}" == "off" ]]; then
-        geneflat
+        gene_flatbuffer
+    fi
+}
+
+gene_protobuf() {
+    PROTO_SRC_DIR="${BASE_DIR}/mindspore/lite/tools/converter/proto"
+    find ${PROTO_SRC_DIR} -name *.proto | xargs "${PROTOC}" -I"${PROTO_SRC_DIR}" --cpp_out="${PROTO_SRC_DIR}"
+}
+
+build_protobuf() {
+    cd ${BASE_DIR}
+    PROTOC="${BASE_DIR}"/third_party/protobuf/build/bin/protoc
+    if [[ ! -f "${PROTOC}" ]]; then
+        git submodule update --init --recursive third_party/protobuf
+        cd ${BASE_DIR}/third_party/protobuf
+        rm -rf build && mkdir -pv build && ./autogen.sh
+        ./configure --prefix=${BASE_DIR}/third_party/protobuf/build
+        make clean && make -j$THREAD_NUM && make install
+        gene_protobuf
+    fi
+    if [[ "${MAKE_ONLY}" == "off" ]]; then
+        gene_protobuf
     fi
 }
 
@@ -121,7 +153,7 @@ buildlite() {
                   -DANDROID_STL="c++_shared" -DCMAKE_BUILD_TYPE="Release" -DBUILD_SERVER=off -DCMAKE_BUILD_TYPE=${BUILD_TYPE}      \
                   -DBUILD_DEVICE=on -DPLATFORM_ARM32=on -DMS_USE_NEON=on -DBUILD_CONVERTER=off ..
         else
-            cmake -DBUILD_SERVER=off -DBUILD_DEVICE=on -DPLATFORM_ARM64=off -DBUILD_CONVERTER=off -DCMAKE_BUILD_TYPE=${BUILD_TYPE} ..
+            cmake -DBUILD_SERVER=off -DBUILD_DEVICE=on -DPLATFORM_ARM64=off -DBUILD_CONVERTER=${ENABLE_CONVERTER} -DCMAKE_BUILD_TYPE=${BUILD_TYPE} ..
         fi
     else
         cd ${CUR_DIR}/build
@@ -131,7 +163,10 @@ buildlite() {
 
 echo "---------------- mindspore lite: build start ----------------"
 checkopts "$@"
-buildflat
+build_flatbuffer
+if [[ "${ENABLE_CONVERTER}" == "on" ]]; then
+  build_protobuf
+fi
 buildgtest
 buildlite
 COMPILE_RET=$?
