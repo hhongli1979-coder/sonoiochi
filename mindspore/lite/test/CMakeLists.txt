@@ -24,7 +24,7 @@ set(TEST_SRC
         ${TEST_DIR}../../../../mindspore/ccsrc/tools/lite/common/utils.cc
         ${TEST_DIR}../../../../mindspore/ccsrc/tools/lite/common/file_utils.cc
         ${TEST_DIR}../../../../mindspore/lite/src/fb_to_anf/minnie_build_graph.cc
-        ${TEST_DIR}/device/cpu/load_graph_test.cc
+        ${TEST_DIR}/device/cpu/arm/train_test.cc
 )
 
 if (ENABLE_FP16)
