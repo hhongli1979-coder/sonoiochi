@@ -520,17 +520,6 @@ class AbstractRef : public AbstractBase {
   AbstractBasePtr ref_origin_;
 };
 using AbstractRefPtr = std::shared_ptr<AbstractRef>;
-
-struct AbstractBasePtrListHasher {
-  std::size_t operator()(const AbstractBasePtrList &args_spec_list) const;
-};
-
-struct AbstractBasePtrListEqual {
-  bool operator()(const AbstractBasePtrList &lhs, const AbstractBasePtrList &rhs) const;
-};
-
-std::size_t AbstractBasePtrListHash(const AbstractBasePtrList &args_spec_list);
-bool AbstractBasePtrListDeepEqual(const AbstractBasePtrList &lhs, const AbstractBasePtrList &rhs);
 }  // namespace abstract
 }  // namespace mindspore
 #endif  // PIPELINE_STATIC_ANALYSIS_ABSTRACT_VALUE_H_
