@@ -46,12 +46,10 @@ def test_hypermap_if():
 
 def test_hypermap_value():
     class Net(Cell):
-        """DictNet1 definition"""
+        """Net definition"""
 
         def __init__(self):
             super(Net, self).__init__()
-            self.max = P.Maximum()
-            self.min = P.Minimum()
             self._list = [22, 66, 88, 111]
 
         def construct(self):

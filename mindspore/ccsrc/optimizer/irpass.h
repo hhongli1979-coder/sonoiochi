@@ -19,7 +19,7 @@
 
 #include <memory>
 
-#include "optimizer/optimizer.h"
+#include "ir/anf.h"
 #include "optimizer/opt.h"
 #include "ir/visitor.h"
 
@@ -107,6 +107,8 @@ class OptimizeIRPassLib {
 
   // IndexedSlices Eliminate
   SubstitutionPtr indexed_slices_eliminate_;
+  // Eval value from all value node;
+  SubstitutionPtr prim_eval_value_;
 };
 
 // the collection of irpass for resolve action
@@ -132,6 +134,19 @@ inline bool IsNode(const AnfNodePtr &) { return true; }
 inline bool IsCNode(const AnfNodePtr &node) {
   if (node != nullptr) {
     return node->isa<CNode>();
+  }
+  return false;
+}
+
+inline bool IsCNodePrimitive(const AnfNodePtr &node) {
+  if (node != nullptr) {
+    auto cnode = node->cast<CNodePtr>();
+    if (cnode != nullptr) {
+      if (cnode->size() > 0) {
+        const auto &prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+        return prim != nullptr;
+      }
+    }
   }
   return false;
 }

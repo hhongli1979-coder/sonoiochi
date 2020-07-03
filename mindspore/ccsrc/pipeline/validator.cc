@@ -73,7 +73,7 @@ void ValidateAbstract(const AnfNodePtr &node) {
   }
   if (ptrBase->isa<AbstractClass>() || ptrBase->isa<AbstractJTagged>()) {
     // Validate a type.
-    MS_LOG(EXCEPTION) << "Illegal type in the graph: " << ptrBase->ToString();
+    MS_LOG(EXCEPTION) << "Node " << node->DebugString() << " has illegal type in the graph: " << ptrBase->ToString();
   }
   if (ptrBase->isa<AbstractScalar>()) {
     TypePtr ptrType = ptrBase->GetTypeTrack();
@@ -82,7 +82,8 @@ void ValidateAbstract(const AnfNodePtr &node) {
       // only send string in external
       if (!IsValueNode<StringImm>(node)) {
         // Validate a type.
-        MS_LOG(EXCEPTION) << "Illegal type in the graph: " << ptrBase->ToString();
+        MS_LOG(EXCEPTION) << "Node " << node->DebugString()
+                          << " has illegal type in the graph: " << ptrBase->ToString();
       }
     }
     return;
@@ -104,7 +105,7 @@ void ValidateAbstract(const AnfNodePtr &node) {
   }
 
   // Other types show exception
-  MS_LOG(EXCEPTION) << "Illegal type in the graph: " << ptrBase->ToString();
+  MS_LOG(EXCEPTION) << "Node " << node->DebugString() << " has illegal type in the graph: " << ptrBase->ToString();
 }
 
 void Validate(const FuncGraphPtr &fg) {

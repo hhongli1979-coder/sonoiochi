@@ -229,10 +229,7 @@ class HyperMap(HyperMap_):
 
     def __init__(self, ops=None):
         self.ops = ops
-        if ops:
-            HyperMap_.__init__(self, ops)
-        else:
-            HyperMap_.__init__(self)
+        HyperMap_.__init__(self, ops)
 
     def __call__(self, *args):
         func = self.ops

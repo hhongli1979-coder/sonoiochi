@@ -48,19 +48,30 @@ static AbstractBasePtr Reabs(const AbstractBasePtr &t) {
     auto abs_class = dyn_cast<AbstractClass>(t);
     AbstractBasePtrList baselist;
     auto attributes = abs_class->attributes();
-    (void)std::transform(attributes.begin(), attributes.end(), std::back_inserter(baselist),
+    (void)std::transform(attributes.cbegin(), attributes.cend(), std::back_inserter(baselist),
                          [](const AbstractAttribute &item) { return item.second; });
     res = std::make_shared<AbstractTuple>(baselist);
   } else if (t->isa<AbstractDictionary>()) {
     auto abs_dict = dyn_cast<AbstractDictionary>(t);
     AbstractBasePtrList baselist;
     auto elements = abs_dict->elements();
-    (void)std::transform(elements.begin(), elements.end(), std::back_inserter(baselist),
-                         [](const AbstractAttribute &item) { return item.second; });
+    (void)std::transform(elements.cbegin(), elements.cend(), std::back_inserter(baselist),
+                         [](const AbstractAttribute &item) { return Reabs(item.second); });
     res = std::make_shared<AbstractTuple>(baselist);
   } else if (t->isa<AbstractList>()) {
-    auto abs_dict = dyn_cast<AbstractList>(t);
-    res = std::make_shared<AbstractTuple>(abs_dict->elements());
+    AbstractBasePtrList baselist;
+    auto abs_list = dyn_cast<AbstractList>(t);
+    auto elements = abs_list->elements();
+    (void)std::transform(elements.cbegin(), elements.cend(), std::back_inserter(baselist),
+                         [](const AbstractBasePtr &item) { return Reabs(item); });
+    res = std::make_shared<AbstractTuple>(baselist);
+  } else if (t->isa<AbstractTuple>()) {
+    AbstractBasePtrList baselist;
+    auto abs_tuple = dyn_cast<AbstractTuple>(t);
+    auto elements = abs_tuple->elements();
+    (void)std::transform(elements.cbegin(), elements.cend(), std::back_inserter(baselist),
+                         [](const AbstractBasePtr &item) { return Reabs(item); });
+    res = std::make_shared<AbstractTuple>(baselist);
   }
   return res;
 }
@@ -376,7 +387,11 @@ bool SimplifyDataStructures(const FuncGraphPtr &root, const FuncGraphManagerPtr 
 
   for (auto &node : manager->all_nodes()) {
     auto ret = Reabs(node->abstract());
-    node->set_abstract(ret);
+    if (ret != node->abstract()) {
+      MS_LOG(DEBUG) << "Reset " << node->DebugString() << " abstract from " << node->abstract()->ToString() << " to "
+                    << ret->ToString();
+      node->set_abstract(ret);
+    }
   }
   return changed;
 }

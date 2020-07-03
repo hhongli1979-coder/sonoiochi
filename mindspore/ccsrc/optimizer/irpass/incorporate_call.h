@@ -28,6 +28,7 @@
 #include "ir/func_graph.h"
 #include "ir/func_graph_cloner.h"
 #include "operator/ops.h"
+#include "pipeline/static_analysis/abstract_value.h"
 
 namespace mindspore {
 namespace opt {
@@ -38,29 +39,34 @@ class CallOutputTransform {
   CallOutputTransform() : cache_() {}
   ~CallOutputTransform() = default;
 
-  FuncGraphPtr operator()(const FuncGraphPtr &fg, size_t nargs) {
+  FuncGraphPtr operator()(const FuncGraphPtr &fg, const abstract::AbstractBasePtrList &args_spec) {
     if (cache_.find(fg) == cache_.end()) {
       cache_[fg] = {};
     }
 
     auto &cache = cache_[fg];
-    if (cache.find(nargs) == cache.end()) {
+    if (cache.find(args_spec) == cache.end()) {
       FuncGraphPtr new_fg = TransformableClone(fg, std::make_shared<TraceTransform>("call"));
 
       std::vector<AnfNodePtr> new_items;
       new_items.push_back(new_fg->output());
-      for (size_t i = 0; i < nargs; i++) {
-        new_items.push_back(new_fg->add_parameter());
+      for (auto &arg_spec : args_spec) {
+        auto param = new_fg->add_parameter();
+        param->set_abstract(arg_spec);
+        new_items.push_back(param);
       }
       new_fg->set_output(new_fg->NewCNode(new_items));
 
-      cache[nargs] = new_fg;
+      cache[args_spec] = new_fg;
     }
-    return cache[nargs];
+    return cache[args_spec];
   }
 
  private:
-  std::unordered_map<FuncGraphPtr, std::unordered_map<size_t, FuncGraphPtr>> cache_;
+  std::unordered_map<FuncGraphPtr,
+                     std::unordered_map<abstract::AbstractBasePtrList, FuncGraphPtr,
+                                        abstract::AbstractBasePtrListHasher, abstract::AbstractBasePtrListEqual>>
+    cache_;
 };
 }  // namespace internal
 
@@ -87,8 +93,11 @@ class IncorporateCall : public AnfVisitor {
     }
 
     auto xs_size = Xs_.size();
+    abstract::AbstractBasePtrList args_spec;
+    (void)std::transform(inputs.cbegin() + 1, inputs.cend(), std::back_inserter(args_spec),
+                         [](auto &inp) -> abstract::AbstractBasePtr { return inp->abstract(); });
     auto ys_size = inputs.size() - 1;
-    auto new_fg = call_output_transform_(fg_, ys_size);
+    auto new_fg = call_output_transform_(fg_, args_spec);
 
     std::vector<AnfNodePtr> args;
     args.push_back(NewValueNode(new_fg));
@@ -159,8 +168,11 @@ class IncorporateCallSwitch : public AnfVisitor {
     auto fg = node->func_graph();
     auto xs_size = inputs_x.size() - 1;
     auto ys_size = inputs.size() - 1;
-    auto new_g1 = call_output_transform_(g1_, ys_size);
-    auto new_g2 = call_output_transform_(g2_, ys_size);
+    abstract::AbstractBasePtrList args_spec;
+    (void)std::transform(inputs.cbegin() + 1, inputs.cend(), std::back_inserter(args_spec),
+                         [](auto &inp) -> abstract::AbstractBasePtr { return inp->abstract(); });
+    auto new_g1 = call_output_transform_(g1_, args_spec);
+    auto new_g2 = call_output_transform_(g2_, args_spec);
     auto sw_node = fg->NewCNode({NewValueNode(prim::kPrimSwitch), x_, NewValueNode(new_g1), NewValueNode(new_g2)});
 
     std::vector<AnfNodePtr> args{sw_node};

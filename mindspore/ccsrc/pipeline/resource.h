@@ -103,6 +103,8 @@ class Resource : public ResourceBase {
   // ExecutorPy::Compile() can be called multiple times, so cache
   // should be cleared.
   void Clean();
+  // non global resource, no need to clean.
+  void set_cleaned(bool cleaned) { is_cleaned_ = cleaned; }
 
  private:
   abstract::AnalysisEnginePtr engine_;

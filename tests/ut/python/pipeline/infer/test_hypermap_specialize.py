@@ -12,45 +12,37 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-""" test_hypermap_partial """
-import numpy as np
+""" test_hypermap_specialize """
 
-import mindspore.common.dtype as mstype
 import mindspore.nn as nn
-from mindspore import Tensor, context
+from mindspore import context
 from mindspore.common.api import ms_function
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
-from mindspore.ops import operations as P
 
 context.set_context(mode=context.GRAPH_MODE)
 
-
-def test_hypermap_specialize_param():
+def test_hypermap_specialize_int():
     class Net(nn.Cell):
         """ Net definition """
 
         def __init__(self):
             super(Net, self).__init__()
-            self.mul = P.Mul()
 
         def construct(self, x, y):
-            ret = self.mul(x, y)
+            ret = x * y
             return ret
 
-    factor1 = Tensor(5, dtype=mstype.int32)
-    x = Tensor(np.ones([1]).astype(np.int32))
-    y = Tensor(np.ones([2]).astype(np.int32))
+    factor1 = 5
+    y = 2
     net = Net()
     hypermap = C.HyperMap()
 
     @ms_function
-    def hypermap_specialize_param():
-        ret1 = hypermap(F.partial(net, factor1), (x, y))
-        # List will be converted to Tuple in SimlifyDataStructurePass.
-        ret2 = hypermap(F.partial(net, factor1), [x, y])
-        return ret1, ret2
+    def hypermap_specialize_int():
+        ret1 = hypermap(F.partial(net, factor1), y)
+        return ret1
 
-    expected_ret = (Tensor(np.full(1, 5).astype(np.int32)), Tensor(np.full(2, 5).astype(np.int32)))
-    ret = hypermap_specialize_param()
-    assert ret == (expected_ret, expected_ret)
+    expected_ret = 10
+    ret = hypermap_specialize_int()
+    assert ret == expected_ret

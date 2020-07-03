@@ -32,6 +32,7 @@
 #include "debug/anf_ir_utils.h"
 #include "debug/trace.h"
 #include "optimizer/opt.h"
+#include "optimizer/irpass.h"
 #include "pipeline/resource.h"
 #include "pipeline/action.h"
 #include "utils/context/ms_context.h"
@@ -43,10 +44,12 @@ using OptimizeGraphFunc = std::function<bool(const FuncGraphPtr &func_graph, con
 class OptPassConfig {
  public:
   explicit OptPassConfig(const OptimizeGraphFunc &func) : func_(func) {}
-  explicit OptPassConfig(const std::vector<SubstitutionPtr> &list, bool is_once = false)
-      : list_(list), is_once_(is_once) {}
-  OptPassConfig(const std::initializer_list<SubstitutionPtr> &list, bool is_once = false)
-      : list_(list), is_once_(is_once) {}
+  explicit OptPassConfig(const std::vector<SubstitutionPtr> &list, bool is_once = false,
+                         bool can_partial_renorm = false)
+      : list_(list), is_once_(is_once), can_partial_renorm_(can_partial_renorm) {}
+  OptPassConfig(const std::initializer_list<SubstitutionPtr> &list, bool is_once = false,
+                bool can_partial_renorm = false)
+      : list_(list), is_once_(is_once), can_partial_renorm_(can_partial_renorm) {}
   ~OptPassConfig() = default;
 
   const std::vector<SubstitutionPtr> &list() const { return list_; }
@@ -56,6 +59,7 @@ class OptPassConfig {
   const bool is_renormalize() const { return is_renormalize_; }
 
   const bool is_once() const { return is_once_; }
+  const bool can_partial_renorm() const { return can_partial_renorm_; }
 
  private:
   OptPassConfig() : is_renormalize_(true) {}
@@ -64,11 +68,13 @@ class OptPassConfig {
   std::vector<SubstitutionPtr> list_;
   bool is_renormalize_{false};
   bool is_once_{false};
+  bool can_partial_renorm_{false};
 };
 
 class OptPass {
  public:
-  explicit OptPass(const OptimizeGraphFunc &func) : pass_func_(func) {}
+  explicit OptPass(const OptimizeGraphFunc &func, bool can_partial_renorm = false)
+      : pass_func_(func), can_partial_renorm_(can_partial_renorm) {}
   ~OptPass() = default;
 
   bool operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &optimizer) const {
@@ -77,12 +83,14 @@ class OptPass {
 
   static OptPass Renormalize() { return OptPass(); }
   const bool is_renormalize() const { return is_renormalize_; }
+  const bool can_partial_renorm() const { return can_partial_renorm_; }
 
  private:
   OptPass() : is_renormalize_(true) {}
 
   OptimizeGraphFunc pass_func_;
   bool is_renormalize_{false};
+  bool can_partial_renorm_;
 };
 using OptPassGroupMap = std::vector<std::pair<std::string, OptPassConfig>>;
 
@@ -108,11 +116,11 @@ class Optimizer : public std::enable_shared_from_this<Optimizer> {
 
       if (config.list().size() > 0) {
         OptimizeGraphFunc func = SubstitutionList(config.list(), config.is_once());
-        passes_.push_back(OptPass(func));
+        passes_.push_back(OptPass(func, config.can_partial_renorm()));
         continue;
       }
 
-      passes_.push_back(OptPass(config.func()));
+      passes_.push_back(OptPass(config.func(), config.can_partial_renorm()));
     }
 
     if (passes_.size() == 1) {
@@ -142,11 +150,18 @@ class Optimizer : public std::enable_shared_from_this<Optimizer> {
     while (changes) {
       changes = false;
       auto run_runc = [&counter, &func_graph, &changes, use_profile, this]() {
+        bool require_renorm = false;
         for (size_t i = 0; i < passes_.size(); ++i) {
           const OptPass &opt = passes_[i];
-          auto opt_func = [&func_graph, &changes, &opt, this]() {
+          MS_LOG(DEBUG) << name_ << " round " << counter << " OptPass " << pass_names_[i] << " start.";
+          auto opt_func = [&func_graph, &changes, &opt, &require_renorm, this]() {
+            auto resource_ptr = std::dynamic_pointer_cast<pipeline::Resource>(resource_);
+            if (opt.can_partial_renorm()) {
+              resource_ptr->manager()->conditional_tracked_nodes_->TrackOn();
+            } else {
+              resource_ptr->manager()->conditional_tracked_nodes_->TrackOff();
+            }
             if (opt.is_renormalize()) {
-              auto resource_ptr = std::dynamic_pointer_cast<pipeline::Resource>(resource_);
               if (resource_ptr != nullptr) {
                 // StepParallel may replace the AbstractValue of the parameters of func_graph,
                 // So generate the args_spec from parameters.
@@ -156,25 +171,35 @@ class Optimizer : public std::enable_shared_from_this<Optimizer> {
                     std::transform(func_graph->parameters().begin(), func_graph->parameters().end(),
                                    std::back_inserter(maybe_new_args_spec),
                                    [](AnfNodePtr param) -> AbstractBasePtr { return param->abstract(); });
+                    MS_LOG(DEBUG) << "Full renormalization";
                     func_graph = pipeline::Renormalize(resource_ptr, func_graph, maybe_new_args_spec);
                     clear_untyped_nodes();
                   } else {
                     MS_LOG(INFO) << "Optimizer::step: Skipping Renormalize because untyped_nodes_ is empty.";
                   }
                 } else {
+                  if (!require_renorm) {
+                    return;
+                  }
                   std::transform(func_graph->parameters().begin(), func_graph->parameters().end(),
                                  std::back_inserter(maybe_new_args_spec),
                                  [](AnfNodePtr param) -> AbstractBasePtr { return param->abstract(); });
+                  MS_LOG(DEBUG) << "Full renormalization";
                   func_graph = pipeline::Renormalize(resource_ptr, func_graph, maybe_new_args_spec);
                 }
               }
             } else if (opt(func_graph, shared_from_this())) {
               changes = true;
+              if (!opt.can_partial_renorm()) {
+                require_renorm = true;
+                MS_LOG(DEBUG) << "Need full renormalization";
+              }
             }
+            resource_ptr->manager()->conditional_tracked_nodes_->TrackOff();
           };
           use_profile ? (WITH(MsProfile::GetProfile()->Step(pass_names_[i])) opt_func) : opt_func();
+          MS_LOG(DEBUG) << "The opt " << name_ << " round " << counter << " OptPass " << pass_names_[i] << " end.";
           if (IS_OUTPUT_ON(mindspore::DEBUG) && MsContext::GetInstance()->save_graphs_flag()) {
-            MS_LOG(DEBUG) << "The opt " << name_ << " round " << counter << " OptPass " << pass_names_[i] << " end.";
             auto fg_name =
               "opt_substep_" + name_ + "_r" + std::to_string(counter) + "_" + std::to_string(i) + "_" + pass_names_[i];
             func_graph->DumpFuncGraph(fg_name);
@@ -184,7 +209,9 @@ class Optimizer : public std::enable_shared_from_this<Optimizer> {
           }
         }
       };
-      use_profile ? (WITH(MsProfile::GetProfile()->Lap(counter++)) run_runc) : run_runc();
+      use_profile ? (WITH(MsProfile::GetProfile()->Lap(counter)) run_runc) : run_runc();
+      // Increase the counter either user_profile or not.
+      counter++;
 
       if (run_only_once_) {
         break;

@@ -23,6 +23,7 @@
 #include "ir/func_graph.h"
 #include "ir/func_graph_cloner.h"
 #include "operator/ops.h"
+#include "pipeline/static_analysis/abstract_value.h"
 
 namespace mindspore {
 namespace opt {

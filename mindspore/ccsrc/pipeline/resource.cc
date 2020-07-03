@@ -242,6 +242,9 @@ Any Resource::GetMethodPtr(const TypeId &type, const std::string &name) {
 }
 
 void Resource::Clean() {
+  if (is_cleaned_) {
+    return;
+  }
   // AbstractTensor->elements() will be saved in AbstractBasePtrList
   args_spec_.clear();
   input_ = py::none();

@@ -28,6 +28,7 @@
 #include "utils/any.h"
 #include "utils/utils.h"
 #include "utils/context/ms_context.h"
+#include "debug/anf_ir_dump.h"
 #include "operator/ops.h"
 #include "operator/composite/composite.h"
 #include "operator/composite/do_signature.h"
@@ -1008,6 +1009,7 @@ void PynativeExecutor::GradNetInner(const GradOperationPtr &grad, const py::obje
   TaskEmitAction(resource_);
   ExecuteAction(resource_);
   resource_->Clean();
+  resource_->set_cleaned(false);
   ad::CleanRes();
   pipeline::ReclaimOptimizer();
 }

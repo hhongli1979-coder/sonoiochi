@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <functional>
 
+#include "ir/anf.h"
 #include "ir/func_graph_cloner.h"
 #include "debug/anf_ir_utils.h"
 #include "pipeline/parse/parse_base.h"
@@ -39,6 +40,7 @@
 #include "parallel/step_parallel.h"
 #include "parallel/step_auto_parallel.h"
 #include "parallel/allreduce_fusion/step_allreduce_fusion.h"
+#include "pipeline/static_analysis/partial_renormalization.h"
 #include "utils/any.h"
 #include "utils/log_adapter.h"
 
@@ -55,22 +57,104 @@ bool SimplifyDataStructuresPass(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res->func_graph());
 
   FuncGraphPtr func_graph = res->func_graph();
-  bool changed = opt::SimplifyDataStructures(func_graph, res->manager());
+  res->manager()->conditional_tracked_nodes_->TrackOn();
+  res->manager()->conditional_tracked_nodes_->SwitchOn();
+  (void)opt::SimplifyDataStructures(func_graph, res->manager());
+  res->manager()->conditional_tracked_nodes_->SwitchOff();
+  res->manager()->conditional_tracked_nodes_->TrackOff();
 
   abstract::AbstractBasePtrList args_spec;
   auto parameters = func_graph->parameters();
   (void)std::transform(parameters.begin(), parameters.end(), std::back_inserter(args_spec),
                        [](const AnfNodePtr &p) -> AbstractBasePtr { return p->abstract(); });
-  if (changed) {
-    FuncGraphPtr new_fg = Renormalize(res, func_graph, args_spec);
-    res->set_func_graph(new_fg);
-  }
+  auto partial_renormalization = std::make_shared<mindspore::abstract::PartialRenormalization>(res->manager());
+  partial_renormalization->Renormalize();
+  res->set_func_graph(func_graph);
   res->set_args_spec(args_spec);
   return true;
 }
 
 namespace {
 OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
+  opt::OptPassConfig a_1 = opt::OptPassConfig(
+    {
+      irpass.switch_simplify_,
+
+      // Safe inlining
+      irpass.inline_,
+      irpass.partial_eliminate_,
+      irpass.replace_applicator_,
+
+      // Specialization
+      irpass.specialize_transform_,
+
+      // Miscellaneous
+      irpass.item_tuple_eliminate_,
+      irpass.env_get_item_eliminate_,
+      irpass.cast_eliminate_,
+      irpass.reshape_eliminate_,
+      irpass.reduce_eliminate_,
+      irpass.tile_eliminate_,
+      irpass.transpose_eliminate_,
+      irpass.minmaximum_grad_,
+      irpass.get_make_ref_eliminate_,
+
+      // Arithmetic simplifications
+      irpass.arithmetic_simplify_,
+      irpass.addn_zero_filter_,
+      irpass.adjust_all_reduce_mul_add_,
+
+      // Safe inlining
+      irpass.inline_,
+      irpass.prim_eval_value_,
+    },
+    false, true);
+  opt::OptPassConfig a_2 = opt::OptPassConfig(
+    {
+      irpass.merge_addn_,
+      irpass.float_tuple_getitem_switch_,
+      irpass.float_env_getitem_switch_,
+      irpass.incorporate_getitem_set_,
+      irpass.incorporate_call_,
+      irpass.incorporate_call_switch_,
+      irpass.incorporate_env_getitem_,
+      irpass.incorporate_env_getitem_switch_,
+      irpass.new_env_get_item_,
+    },
+    false, true);
+  opt::OptPassConfig a_3 = opt::OptPassConfig(
+    {
+      irpass.arithmetic_simplify2_,
+      irpass.same_eliminate_,
+      irpass.check_bprop_eliminate_,
+      irpass.replace_applicator_,
+      irpass.prim_eval_value_,
+    },
+    false, true);
+  opt::OptPassConfig virtual_dataset = opt::OptPassConfig({irpass.virtual_dataset_eliminate_}, false, true);
+  opt::OptPassConfig grad = opt::OptPassConfig({irpass.expand_jprim_}, true);
+  opt::irpass::ResolveIRPassLib resolve_irpass;
+
+  opt::OptPassConfig resolve_pass =
+    opt::OptPassConfig({resolve_irpass.resolver_resolve_, resolve_irpass.resolver_getattr_,
+                        irpass.get_make_ref_eliminate_, irpass.replace_old_param_});
+
+  OptPassGroupMap map_a({{"a_1", a_1},
+                         {"a_2", a_2},
+                         {"auto_parallel", opt::OptPassConfig(parallel::StepAutoParallel)},
+                         {"parallel", opt::OptPassConfig(parallel::StepParallel)},
+                         {"allreduce_fusion", opt::OptPassConfig(parallel::StepAllreduceFusion)},
+                         {"virtual_dataset", virtual_dataset},
+                         {"grad", grad},
+                         {"resolve", resolve_pass},
+                         {"renormalize", opt::OptPassConfig::Renormalize()},
+                         {"cse", opt::OptPassConfig(opt::CSE(false))},
+                         {"a_3", a_3}});
+
+  return map_a;
+}
+
+OptPassGroupMap GetOptPassesAPynative(const opt::irpass::OptimizeIRPassLib &irpass) {
   opt::OptPassConfig a_1 = opt::OptPassConfig({
     irpass.switch_simplify_,
 
@@ -120,7 +204,6 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
     irpass.replace_applicator_,
   });
   opt::OptPassConfig virtual_dataset = opt::OptPassConfig({irpass.virtual_dataset_eliminate_});
-  opt::OptPassConfig grad = opt::OptPassConfig({irpass.expand_jprim_}, true);
   opt::irpass::ResolveIRPassLib resolve_irpass;
 
   opt::OptPassConfig resolve_pass =
@@ -133,7 +216,6 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
                          {"parallel", opt::OptPassConfig(parallel::StepParallel)},
                          {"allreduce_fusion", opt::OptPassConfig(parallel::StepAllreduceFusion)},
                          {"virtual_dataset", virtual_dataset},
-                         {"grad", grad},
                          {"resolve", resolve_pass},
                          {"renormalize", opt::OptPassConfig::Renormalize()},
                          {"cse", opt::OptPassConfig(opt::CSE(false))},
@@ -228,7 +310,8 @@ static std::unordered_map<std::string, std::shared_ptr<Optimizer>> g_pass_opts =
 void InitOpt(const ResourcePtr &res) {
   if (g_pass_opts.size() == 0) {
     opt::irpass::OptimizeIRPassLib irpass;
-    g_pass_opts["opt_a"] = Optimizer::MakeOptimizer("opt_a", res, GetOptPassesA(irpass));
+    g_pass_opts["opt_a"] = Optimizer::MakeOptimizer("opt_a", res, GetOptPassesA(irpass), false, true);
+    g_pass_opts["opt_a_pynative"] = Optimizer::MakeOptimizer("opt_a", res, GetOptPassesAPynative(irpass), false, true);
     g_pass_opts["opt_b"] = Optimizer::MakeOptimizer("opt_b", res, GetOptPassesB(irpass), false, true);
     g_pass_opts["opt_graph_kernel_a"] =
       Optimizer::MakeOptimizer("opt_graph_kernel_a", res, GetOptPassesGraphKernelA(irpass), true);
@@ -273,6 +356,7 @@ bool OptPassGroup(const ResourcePtr &res, const std::string &name) {
 }
 
 bool OptPassAGroup(const ResourcePtr &res) { return OptPassGroup(res, "opt_a"); }
+bool OptPassAGroupPynative(const ResourcePtr &res) { return OptPassGroup(res, "opt_a_pynative"); }
 bool OptPassBGroup(const ResourcePtr &res) { return OptPassGroup(res, "opt_b"); }
 bool OptPassGraphKernelGroupA(const ResourcePtr &res) { return OptPassGroup(res, "opt_graph_kernel_a"); }
 bool OptPassGraphKernelGroupB(const ResourcePtr &res) { return OptPassGroup(res, "opt_graph_kernel_b"); }
@@ -337,6 +421,7 @@ std::vector<PassItem> kGePasses = {{"simplify_data_structures", SimplifyDataStru
                                    {"opt_prepare", PrepareGroup},
                                    {"cconv", CconvPass}};
 
-std::vector<PassItem> kPynativePasses = {{"opt_a", OptPassAGroup}, {"opt_b", OptPassBGroup}, {"cconv", CconvPass}};
+std::vector<PassItem> kPynativePasses = {
+  {"opt_a", OptPassAGroupPynative}, {"opt_b", OptPassBGroup}, {"cconv", CconvPass}};
 }  // namespace pipeline
 }  // namespace mindspore

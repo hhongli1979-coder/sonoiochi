@@ -22,10 +22,12 @@
 #include <vector>
 
 #include "ir/optimizer_caller.h"
+#include "ir/value.h"
 #include "ir/visitor.h"
 #include "operator/ops.h"
 #include "optimizer/irpass.h"
 #include "optimizer/optimizer.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace opt {
@@ -140,7 +142,10 @@ class SetitemEliminater : public AnfVisitor {
   void Visit(const CNodePtr &cnode) override {
     if (IsPrimitiveCNode(cnode, prim::kPrimMakeTuple)) {
       auto &inputs = cnode->inputs();
-      (void)std::copy(inputs.begin(), inputs.end(), std::back_inserter(args_));
+      auto new_make_tuple = NewValueNode(prim::kPrimMakeTuple);
+      MS_EXCEPTION_IF_NULL(new_make_tuple);
+      args_.push_back(new_make_tuple);
+      (void)std::copy(inputs.cbegin() + 1, inputs.cend(), std::back_inserter(args_));
     }
   }
 

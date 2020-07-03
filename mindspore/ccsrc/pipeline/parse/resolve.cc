@@ -27,8 +27,9 @@
 #include "pipeline/parse/python_adapter.h"
 #include "utils/any.h"
 #include "operator/ops.h"
-#include "optimizer/opt.h"
 #include "optimizer/irpass.h"
+#include "optimizer/opt.h"
+#include "optimizer/optimizer.h"
 #include "./common.h"
 
 namespace mindspore {
@@ -307,7 +308,8 @@ bool ResolveAll(const FuncGraphManagerPtr &manager) {
   // should not use pipeline::Resource as Resource::Clean will clean some
   // global variable such as ScopeManager, it will cause JExpandedGraphs::GetBprop
   // fail as valid scope has been cleaned.
-  auto res = std::make_shared<pipeline::ResourceBase>();
+  auto res = std::make_shared<pipeline::Resource>();
+  res->set_cleaned(true);
   res->set_manager(manager);
 
   auto roots = manager->roots();

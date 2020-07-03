@@ -43,6 +43,9 @@ AnalysisContextPtr AnalysisContext::NewContext(AnalysisContextPtr parent, FuncGr
 
 AnalysisContextPtr AnalysisContext::NewFuncGraphContext(const FuncGraphPtr &func_graph,
                                                         const AbstractBasePtrList &args_spec_list) {
+  if (is_free_context_) {
+    return shared_from_this();
+  }
   FuncGraphPtr graph_parent = func_graph->parent();
   auto iter = parent_cache_.find(graph_parent);
   AnalysisContextPtr parent_context = nullptr;
@@ -65,6 +68,9 @@ AnalysisContextPtr AnalysisContext::NewFuncGraphContext(const FuncGraphPtr &func
 }
 
 AnalysisContextPtr AnalysisContext::Filter(const FuncGraphPtr &func_graph) {
+  if (is_free_context_) {
+    return shared_from_this();
+  }
   auto p_iter = parent_cache_.find(func_graph);
   AnalysisContextPtr parent_context = nullptr;
   if (p_iter != parent_cache_.end()) {
@@ -108,7 +114,7 @@ AnalysisContextPtr AnalysisContext::DummyContext() {
 }
 
 bool AnalysisContext::IsDummyContext() {
-  if (parent_ == nullptr && func_graph_ == nullptr && args_spec_list_.empty()) {
+  if (parent_ == nullptr && func_graph_ == nullptr && args_spec_list_.empty() && !is_free_context_) {
     return true;
   }
   return false;
@@ -116,6 +122,14 @@ bool AnalysisContext::IsDummyContext() {
 
 const AnalysisContextPtr kDummyAnalysisContext =
   std::make_shared<AnalysisContext>(nullptr, nullptr, AbstractBasePtrList());
+
+AnalysisContextPtr AnalysisContext::FreeContext() {
+  static const AnalysisContextPtr free_context =
+    std::make_shared<AnalysisContext>(nullptr, nullptr, AbstractBasePtrList(), true);
+  return free_context;
+}
+
+bool AnalysisContext::IsFreeContext() { return is_free_context_; }
 
 bool AnalysisContext::operator==(const AnalysisContext &other) const {
   if (func_graph_ != other.func_graph_) {
@@ -126,6 +140,9 @@ bool AnalysisContext::operator==(const AnalysisContext &other) const {
     return false;
   }
 
+  if (is_free_context_ != other.is_free_context_) {
+    return false;
+  }
   if (((parent_ == nullptr) && (other.parent_ != nullptr)) || ((parent_ != nullptr) && (other.parent_ == nullptr))) {
     return false;
   }

@@ -24,6 +24,8 @@
 #include "ir/anf.h"
 #include "ir/manager.h"
 #include "optimizer/optimizer.h"
+#include "pipeline/static_analysis/abstract_value.h"
+#include "pipeline/static_analysis/partial_renormalization.h"
 #include "utils/log_adapter.h"
 #include "utils/ordered_set.h"
 
@@ -90,9 +92,14 @@ AnfNodePtr Substitution::operator()(const OptimizerPtr &optimizer, const AnfNode
       if (result->abstract() == nullptr) {
         optimizer->add_node_to_renormalize(result);
       }
+      if (node->abstract() != nullptr && result->abstract() != nullptr) {
+        auto abs_undetermined_tid = abstract::AbstractUndetermined().tid();
+        if ((node->abstract()->tid() == abs_undetermined_tid) && (result->abstract()->tid() != abs_undetermined_tid)) {
+          optimizer->add_node_to_renormalize(result);
+        }
+      }
     }
   }
-
   return result;
 }
 
@@ -146,7 +153,14 @@ bool SubstitutionList::ApplyTransform(const OptimizerPtr &optimizer, const AnfNo
 #ifdef ENABLE_PROFILE
         double t = GetTime();
 #endif
+        MS_LOG(DEBUG) << "After transform " << transform->name_ << ", replace node " << node->DebugString()
+                      << " with new_node: " << ret->DebugString();
+        manager->conditional_tracked_nodes_->SwitchOn();
         (void)manager->Replace(node, ret);
+        manager->conditional_tracked_nodes_->SwitchOff();
+        auto partial_renormalization = std::make_shared<mindspore::abstract::PartialRenormalization>(manager);
+        partial_renormalization->Renormalize();
+
 #ifdef ENABLE_PROFILE
         MsProfile::StatTime("replace." + transform->name_, GetTime() - t);
 #endif

@@ -26,7 +26,7 @@ from mindspore.ops import operations as P
 context.set_context(mode=context.GRAPH_MODE)
 
 
-def Xtest_arg_dict():
+def test_arg_dict():
     class DictNet(Cell):
         """DictNet definition"""
 

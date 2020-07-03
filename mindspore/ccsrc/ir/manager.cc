@@ -81,6 +81,7 @@ void FuncGraphManager::Reset() {
   node_users_ = NodeUsersMap();
 
   signals_ = std::make_shared<Signals>();
+  conditional_tracked_nodes_ = std::make_shared<ConditionalTrackedNodes>();
 
   func_graph_parents_total_ = std::make_shared<FuncGraphParentsTotalComputer>(this);
   func_graph_parent_ = std::make_shared<ParentComputer>(this);
@@ -373,6 +374,7 @@ void FuncGraphManager::AcquireNodes(const std::vector<AnfNodePtr> &nodes) {
     if (fg != nullptr) {
       fg->AddNode(node);
     }
+    conditional_tracked_nodes_->AddNode(node);
     ProcessInputs(node, kIncEdge);
   }
 }
@@ -396,11 +398,11 @@ FuncGraphSetPtr FuncGraphManager::MaybeDropNodes(const std::vector<AnfNodePtr> &
     if (IsValueNode<FuncGraph>(node)) {
       auto fg = GetValueNode<FuncGraphPtr>(node);
       func_graphs_to_check->add(fg);
-      MS_LOG(DEBUG) << "Set value of node " << node->DebugString() << " from func graph " << fg->ToString()
-                    << " to null";
+      MS_LOG(DEBUG) << "Drop ValueNode(FuncGraph) " << node.get() << ", " << node->DebugString();
     }
     ProcessInputs(node, kDecEdge);
     (void)all_nodes_.erase(node);
+    conditional_tracked_nodes_->DropNode(node);
     if (node->func_graph() != nullptr) {
       node->func_graph()->DropNode(node);
     }
@@ -448,6 +450,7 @@ void FuncGraphManager::MoveAllCNodeDropGraph(FuncGraphPtr source, FuncGraphPtr t
   DropEdge(source_return, index, source_output);
   (void)all_nodes_.erase(source_return);
   (void)node_users_.erase(source_return);
+  conditional_tracked_nodes_->DropNode(source_return);
   source->DropNode(source_return);
   for (auto &node : source->nodes()) {
     node->set_func_graph(target);
@@ -631,6 +634,22 @@ void FuncGraphTransaction::Commit() {
   std::vector<Change> changes;
   changes_.swap(changes);
   manager_->CommitChanges(changes);
+}
+
+void ConditionalTrackedNodes::AddNode(AnfNodePtr n) {
+  if (!is_conditional_on_ || !is_track_on_) {
+    return;
+  }
+  if (n->abstract() == nullptr) {
+    tracked_nodes_.insert(n);
+  }
+}
+
+void ConditionalTrackedNodes::DropNode(AnfNodePtr n) {
+  if (!is_conditional_on_ || !is_track_on_) {
+    return;
+  }
+  tracked_nodes_.erase(n);
 }
 
 DepComputer::DepComputer(const FuncGraphManager *const manager) : manager_(manager) {

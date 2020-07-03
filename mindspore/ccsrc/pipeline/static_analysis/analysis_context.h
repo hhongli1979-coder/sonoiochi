@@ -34,10 +34,11 @@ using ArgsSpecToAnalysisContextMap =
   std::unordered_map<AbstractBasePtrList, AnalysisContextWeakPtr, AbstractBasePtrListHasher, AbstractBasePtrListEqual>;
 
 // AnalysisContext will be stored in Config in AnalysisCache.
-class AnalysisContext {
+class AnalysisContext : public std::enable_shared_from_this<AnalysisContext> {
  public:
-  AnalysisContext(const AnalysisContextPtr &parent, const FuncGraphPtr &fg, const AbstractBasePtrList &args_spec_list)
-      : parent_(parent), func_graph_(fg), args_spec_list_(args_spec_list) {
+  AnalysisContext(const AnalysisContextPtr &parent, const FuncGraphPtr &fg, const AbstractBasePtrList &args_spec_list,
+                  bool is_free_context = false)
+      : parent_(parent), func_graph_(fg), args_spec_list_(args_spec_list), is_free_context_(is_free_context) {
     if (parent_ != nullptr) {
       parent_cache_ = parent_->parent_cache_;
     }
@@ -57,6 +58,8 @@ class AnalysisContext {
   std::size_t hash();
   static AnalysisContextPtr DummyContext();
   bool IsDummyContext();
+  static AnalysisContextPtr FreeContext();
+  bool IsFreeContext();
   FuncGraphPtr func_graph() const { return func_graph_; }
   AnalysisContextPtr parent() const { return parent_; }
   std::string ToString() const;
@@ -69,6 +72,7 @@ class AnalysisContext {
   AbstractBasePtrList args_spec_list_;
   std::unordered_map<FuncGraphPtr, AnalysisContextWeakPtr> parent_cache_;
   std::unordered_map<FuncGraphPtr, ArgsSpecToAnalysisContextMap> children_cache_;
+  bool is_free_context_{false};
 };
 
 struct ContextHasher {
