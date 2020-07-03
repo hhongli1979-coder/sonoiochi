@@ -37,7 +37,7 @@ def test_from_list_tutorial():
 
 
 def test_from_file_tutorial():
-    vocab = text.Vocab.from_file(VOCAB_FILE, ",", None, ["<pad>", "<unk>"], True)
+    vocab = text.Vocab.from_file(VOCAB_FILE, ",", -1, ["<pad>", "<unk>"], True)
     lookup = text.Lookup(vocab)
     data = ds.TextFileDataset(DATA_FILE, shuffle=False)
     data = data.map(input_columns=["text"], operations=lookup)
@@ -80,8 +80,8 @@ def test_from_list():
     # test normal operations
     assert test_config("w1 w2 w3 s1 s2", ["w1", "w2", "w3"], ["s1", "s2"], True) == [2, 3, 4, 0, 1]
     assert test_config("w1 w2 w3 s1 s2", ["w1", "w2", "w3"], ["s1", "s2"], False) == [0, 1, 2, 3, 4]
-    assert test_config("w3 w2 w1", ["w1", "w2", "w3"], None, True) == [2, 1, 0]
-    assert test_config("w3 w2 w1", ["w1", "w2", "w3"], None, False) == [2, 1, 0]
+    assert test_config("w3 w2 w1", ["w1", "w2", "w3"], [], True) == [2, 1, 0]
+    assert test_config("w3 w2 w1", ["w1", "w2", "w3"], [], False) == [2, 1, 0]
 
     # test exceptions
     assert "word_list contains duplicate" in test_config("w1", ["w1", "w1"], [], True)
@@ -97,7 +97,7 @@ def test_from_file():
     def test_config(lookup_str, vocab_size, special_tokens, special_first):
         try:
             vocab = text.Vocab.from_file(SIMPLE_VOCAB_FILE, vocab_size=vocab_size, special_tokens=special_tokens,
-                                         special_first=special_first)
+                                         special_first=special_first, delimiter="")
             data = ds.GeneratorDataset(gen(lookup_str), column_names=["text"])
             data = data.map(input_columns=["text"], operations=text.Lookup(vocab))
             res = []
@@ -108,13 +108,13 @@ def test_from_file():
             return str(e)
 
     # test special tokens are prepended
-    assert test_config("w1 w2 w3 s1 s2 s3", None, ["s1", "s2", "s3"], True) == [3, 4, 5, 0, 1, 2]
+    assert test_config("w1 w2 w3 s1 s2 s3", -1, ["s1", "s2", "s3"], True) == [3, 4, 5, 0, 1, 2]
     # test special tokens are appended
-    assert test_config("w1 w2 w3 s1 s2 s3", None, ["s1", "s2", "s3"], False) == [0, 1, 2, 8, 9, 10]
+    assert test_config("w1 w2 w3 s1 s2 s3", -1, ["s1", "s2", "s3"], False) == [0, 1, 2, 8, 9, 10]
     # test special tokens are prepended when not all words in file are used
     assert test_config("w1 w2 w3 s1 s2 s3", 3, ["s1", "s2", "s3"], False) == [0, 1, 2, 3, 4, 5]
     # text exception special_words contains duplicate words
-    assert "special_tokens contains duplicate" in test_config("w1", None, ["s1", "s1"], True)
+    assert "special_tokens contains duplicate" in test_config("w1", -1, ["s1", "s1"], True)
 
 
 if __name__ == '__main__':
