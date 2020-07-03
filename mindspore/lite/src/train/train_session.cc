@@ -21,7 +21,7 @@
 #include "common/utils.h"
 #include "ir/anf.h"
 #include "mindspore/lite/src/ir/tensor.h"
-//#include "kernel/kernel.h"
+#include "kernel/kernel.h"
 
 #include "session/anf_runtime_algorithm.h"
 

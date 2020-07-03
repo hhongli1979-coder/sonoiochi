@@ -15,6 +15,7 @@
  */
 
 #include "mindspore/ccsrc/session/anf_runtime_algorithm.h"
+#include "ir/primitive_base.h"
 #include "mindspore/ccsrc/operator/ops.h"
 #include "src/populate_parameter.h"
 #include "backend/arm/opclib/op_attribute.h"
@@ -29,7 +30,8 @@
 #include "backend/arm/opclib/arithmetic.h"
 #include "backend/arm/opclib/fused_batchnorm.h"
 #include "backend/arm/opclib/power.h"
-
+#include "mindspore/lite/schema/op_generated.h"
+#include "mindspore/lite/schema/op_type_generated.h"
 namespace mindspore::kernel {
 PoolingParameter *PopulatePoolingParam(const lite::OpDef &opDef) {
   auto pooling_attr = opDef.attr_as_Pooling();
@@ -324,75 +326,52 @@ ConvParameter *PopulateConvParameter(const CNodePtr &cnodePtr) {
   std::unique_ptr<ConvParameter> parameter(new ConvParameter);
 
   auto p = GetCNodePrimitive(cnodePtr);
-  //  int group = GetValue<int>(p->GetAttr("group"));
-  //  parameter->group_ = group;
-  parameter->group_ = 1;
-  std::string Format_NCHW = "Format_NCHW";
-  std::string Format_NHWC = "Format_NHWC";
-  memcpy(parameter->format_, Format_NHWC.c_str(), (Format_NHWC.length() + 1) * sizeof(char));
-  parameter->input_batch_ = 1;
-  parameter->input_h_ = 28;
-  parameter->input_w_ = 28;
-  parameter->input_channel_ = 3;
+  auto group = reinterpret_cast<int *>(p->GetLiteAttr("group"));
+  parameter->group_ = *group;
 
-  parameter->output_batch_ = 1;
-  parameter->output_h_ = 28;
-  parameter->output_w_ = 28;
-  parameter->output_channel_ = 32;
+  auto format = reinterpret_cast<int *>(p->GetLiteAttr("data_format"));
+  if ((*format) == Format::Format_NCHW) {
+    std::string Format_NCHW = "Format_NCHW";
+    memcpy(parameter->format_, Format_NCHW.c_str(), (Format_NCHW.length() + 1) * sizeof(char));
+  } else if ((*format) == Format::Format_NHWC) {
+    std::string Format_NHWC = "Format_NHWC";
+    memcpy(parameter->format_, Format_NHWC.c_str(), (Format_NHWC.length() + 1) * sizeof(char));
+  } else if ( (*format) == Format::Format_NUM_OF_FORMAT) {
+    std::string Format_NUM_OF_FORMAT = "Format_NUM_OF_FORMAT";
+    memcpy(parameter->format_, Format_NUM_OF_FORMAT.c_str(), (Format_NUM_OF_FORMAT.length() + 1) * sizeof(char));
+  }
+  auto pad_list = reinterpret_cast<std::vector<int> *>(p->GetLiteAttr("pad_list"));
+  parameter->pad_h_ = pad_list->at(0);  // pad_list[0];
+  parameter->pad_w_ = pad_list->at(2);  // pad_list[2];
 
-  parameter->kernel_h_ = 3;
-  parameter->kernel_w_ = 3;
 
-  parameter->stride_h_ = 1;
-  parameter->stride_w_ = 1;
+  auto dilation = reinterpret_cast<std::vector<int> *>(p->GetLiteAttr("dilation"));
+  parameter->dilation_h_ = dilation->at(0);  // dilation[0];
+  parameter->dilation_w_ = dilation->at(1);  // dilation[1];
 
-  parameter->dilation_h_ = 1;
-  parameter->dilation_w_ = 1;
+  auto kernel_size = reinterpret_cast<std::vector<int> *>(p->GetLiteAttr("kernel_size"));
+  parameter->kernel_h_ = kernel_size->at(2);  // kernel_size[0];
+  parameter->kernel_w_ = kernel_size->at(3);  // kernel_size[1];
 
-  parameter->pad_h_ = 1;
-  parameter->pad_w_ = 1;
-  //  auto format = GetValue<std::string>(p->GetAttr("data_format"));
-  //  std::string Format_NUM_OF_FORMAT = "Format_NUM_OF_FORMAT";
-  //  if (format == "NCHW") {
-  //    memcpy(parameter->format_, Format_NCHW.c_str(), (Format_NCHW.length() + 1) * sizeof(char));
-  //  } else if (format == "NHWC") {
-  //    memcpy(parameter->format_, Format_NHWC.c_str(), (Format_NHWC.length() + 1) * sizeof(char));
-  //  } else {
-  //    memcpy(parameter->format_, Format_NUM_OF_FORMAT.c_str(), (Format_NUM_OF_FORMAT.length() + 1) * sizeof(char));
-  //  }
-  //  auto pad_list = GetValue<std::vector<int>>(p->GetAttr("pad_list"));
-//  parameter->pad_h_ = 0;  // pad_list[0];
-//  //  parameter->pad_d_ = pad_list[1];
-//  parameter->pad_w_ = 0;  // pad_list[2];
-//  //  parameter->pad_r_ = pad_list[3];
-//
-//  //  auto dilation = GetValue<std::vector<int>>(p->GetAttr("dilation"));
-//  parameter->dilation_h_ = 0;  // dilation[0];
-//  parameter->dilation_w_ = 0;  // dilation[1];
-//
-//  //  auto kernel_size = GetValue<std::vector<int>>(p->GetAttr("kernel_size"));
-//  parameter->kernel_h_ = 2;  // kernel_size[0];
-//  parameter->kernel_w_ = 2;  // kernel_size[1];
-//
-//  //  auto stride = GetValue<std::vector<int>>(p->GetAttr("stride"));
-//  parameter->stride_h_ = 1;  // stride[2];
-//  parameter->stride_w_ = 1;  // stride[3];
-//  parameter->input_channel_ = 1;
-//  parameter->output_channel_ = 1;
-  //  parameter->output_channel_ = GetValue<int>(p->GetAttr("out_channel"));
+   auto stride = reinterpret_cast<std::vector<int> *>(p->GetLiteAttr("stride"));
+  parameter->stride_h_ = stride->at(2);  // stride[2];
+  parameter->stride_w_ = stride->at(3);  // stride[3];
 
-  //  auto pad_mode = GetValue<std::string>(p->GetAttr("pad_mode"));
-  std::string pad_valid = "pad_valid";
-  std::string pad_same = "pad_same";
-  std::string pad_notset = "pad_notset";
-  //  if (pad_mode == "valid") {
-  //    memcpy(parameter->pad_mode_, pad_valid.c_str(), (pad_valid.length() + 1) * sizeof(char));
-  //  } else if (pad_mode == "same") {
-  memcpy(parameter->pad_mode_, pad_same.c_str(), (pad_same.length() + 1) * sizeof(char));
-  //  } else {
-  //    memcpy(parameter->pad_mode_, pad_notset.c_str(), (pad_notset.length() + 1) * sizeof(char));
-  //  }
-  //  todo parameter->type = OpT_Conv2D;
+  auto out_channel = reinterpret_cast<int *>(p->GetLiteAttr("out_channel"));
+  parameter->output_channel_ = *out_channel;
+
+  auto pad_mode =reinterpret_cast<int *>(p->GetLiteAttr("pad_mode"));
+
+  if ( (*pad_mode) == lite::PadMode::PadMode_VALID) {
+    std::string pad_valid = "pad_valid";
+    memcpy(parameter->pad_mode_, pad_valid.c_str(), (pad_valid.length() + 1) * sizeof(char));
+  } else if ((*pad_mode) ==  lite::PadMode::PadMode_SAME) {
+    std::string pad_same = "pad_same";
+    memcpy(parameter->pad_mode_, pad_same.c_str(), (pad_same.length() + 1) * sizeof(char));
+  } else if ((*pad_mode) == lite::PadMode::PadMode_NOTSET) {
+    std::string pad_notset = "pad_notset";
+    memcpy(parameter->pad_mode_, pad_notset.c_str(), (pad_notset.length() + 1) * sizeof(char));
+  }
   return parameter.release();
 }
 
