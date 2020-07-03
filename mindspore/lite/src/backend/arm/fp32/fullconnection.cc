@@ -77,18 +77,6 @@ int FullconnectionCPUKernel::Run() {
   return 0;
 }
 
-void FullconnectionCPUKernel::InitFcPrarm(const std::vector<tensor::Tensor *> &inputs, const lite::OpDef &opDef) {
-  //  fc_param->name = opDef.name()->str().data();
-  auto param = opDef.attr_as_FullConnection();
-  fc_param->a_transpose_ = false; /* row major */
-  fc_param->b_transpose_ = true;  /* col major */
-  fc_param->has_bias_ = param->hasBias();
-  fc_param->row_ = (inputs[0]->shape())[0];
-  fc_param->col_ = (inputs[1]->shape())[1];
-  fc_param->deep_ = (inputs[1]->shape())[0];
-  return;
-}
-
 int FullconnectionCPUKernel::Init() {
   ((FullconnectionParameter *)opParameter)->row_ = (inputs_[0]->shape())[0];
   ((FullconnectionParameter *)opParameter)->col_ = (inputs_[1]->shape())[1];

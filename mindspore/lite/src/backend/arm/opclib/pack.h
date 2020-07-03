@@ -26,6 +26,7 @@
 #define C8NUM 8
 #define BLOCK 4
 #define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
+#define UP_ROUND(x, y) (((x) + (y) - (1)) / (y) * (y))
 
 #ifdef ENABLE_FP16
 void Im2ColPackUnit(float16_t *input_data, ConvParameter *conv_param, float16_t *packed_input, int real_cal_num,
@@ -42,6 +43,14 @@ void Im2ColPackUnit(float *input_data, ConvParameter *conv_param, float *packed_
 
 void Im2ColPackUnit(uint8_t *input_data, ConvParameter *conv_param, uint8_t *packed_input, int real_cal_num,
                     int block_index);
+
+void Im2ColPack(uint8_t *input_data, ConvParameter *conv_param, Packed *packed_input);
+
+void StrassenPackA(const float *src, float *dst, int row, int col, int stride);
+
+void StrassenPackB(const float *src, float *dst, int row, int col, int stride);
+
+void StrassenUnPackC(const float *src, float *dst, int row, int col, int stride);
 
 void PackWeight(float *weight_data, ConvParameter *conv_param, Packed *packed_weight);
 

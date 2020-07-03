@@ -47,7 +47,7 @@ void CompareReduceOutput(float *output_data, float *correct_data, int size) {
 
 TEST_F(TestReduceFp32, mean) {
   /* 1x10x5x3 NHWC */
-  std::vector<float> in = {
+  float in[150] = {
     -6.8705225,  18.785519,  4.738136,   5.2003164,  18.693192,  10.478849,   13.207816,  14.547525,    -2.463245,
     16.373732,   10.386665,  5.250492,   0.67944604, 14.005342,  8.292553,    15.941206,  16.350254,    16.360395,
     18.126734,   -4.8542986, -0.3277349, 15.816879,  16.86696,   1.1949161,   -6.658995,  -0.014035196, 16.676104,
@@ -65,25 +65,24 @@ TEST_F(TestReduceFp32, mean) {
     2.8391354,   -9.711816,  10.943332,  11.313605,  16.508589,  -0.98405874, 19.56895,   3.4000857,    15.187727,
     12.16866,    18.936277,  -9.407921,  17.087927,  -4.343323,  -0.75818324, 5.8866625,  17.818565,    18.874617,
     3.798477,    -6.8831224, 18.47383,   7.504647,   -1.527123,  14.116447};
-  auto in_ptr = in.data();
-  std::vector<float> correct = {9.296971, 9.193004,  5.025509, 7.241071,  5.010511,  4.4712043, 5.3867683, 8.0666485,
-                                7.178788, 4.4612384, 7.136682, 1.2022958, 7.7111945, 0.5222269, 11.0076275};
-  auto correct_ptr = correct.data();
+  float correct[15] = {9.296971, 9.193004,  5.025509, 7.241071,  5.010511,  4.4712043, 5.3867683, 8.0666485,
+                       7.178788, 4.4612384, 7.136682, 1.2022958, 7.7111945, 0.5222269, 11.0076275};
 
-//  auto  = new BiasParameter();
+  int input_shape[4] = {1, 10, 5, 3};
+  float output_data[4] = {0};
+  int output_shape[4] = {1, 1, 5, 3};
+  int input_iter[4] = {0};
+  int axes[1] = {1};
   size_t size = 1 * 5 * 3;
-  auto out = new float[size];
-  //    kernel::biasadd(in_ptr, bias_ptr, out, size, bias.size());
-  // CompareReduceOutput(out, correct_ptr, size);
+  float out[size] = {0};
 
-  delete[] out;
-//  delete bias_param;
+  ReduceMeanByAxes(in, input_iter, input_shape, 4, axes, 1, out, output_shape, 4);
+  CompareReduceOutput(out, correct, size);
 }
 
 TEST_F(TestReduceFp32, mean2) {
-  float input_data[24] = {1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0,
-                          9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0,
-                          17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0};
+  float input_data[24] = {1.0,  2.0,  3.0,  4.0,  5.0,  6.0,  7.0,  8.0,  9.0,  10.0, 11.0, 12.0,
+                          13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0};
   int input_shape[4] = {2, 2, 3, 2};
   float output_data[4] = {0};
   int output_shape[4] = {2, 1, 1, 2};
@@ -94,6 +93,5 @@ TEST_F(TestReduceFp32, mean2) {
 
   CompareReduceOutput(output_data, label, 4);
 }
-
 
 }  // namespace mindspore
