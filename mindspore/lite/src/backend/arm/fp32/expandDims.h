@@ -24,11 +24,11 @@
 #include "ir/anf.h"
 
 namespace mindspore::kernel {
-class ExpandDimsCPUKernel : public LiteKernelMod {
+class ExpandDimsCPUKernel : public LiteKernel {
  public:
   explicit ExpandDimsCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
   const std::vector<tensor::Tensor *> &outputs)
-  : LiteKernelMod(parameter, inputs, outputs){};
+  : LiteKernel(parameter, inputs, outputs){};
   ~ExpandDimsCPUKernel() override = default;
 
   int Init() override;
