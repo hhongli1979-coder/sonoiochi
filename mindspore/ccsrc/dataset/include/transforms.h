@@ -58,6 +58,7 @@ class RandomRotationOperation;
 class PadOperation;
 class CutOutOperation;
 class RandomColorAdjustOperation;
+class RandomResizedCropOperation;
 
 // Function to create a Normalize TensorOperation.
 // @notes Normalize the input image with respect to mean and standard deviation.
@@ -156,32 +157,48 @@ std::shared_ptr<RandomRotationOperation> RandomRotation(std::vector<float> degre
 ///    - BorderType.kReflect, means it reflects the values on the edge omitting the last value of edge
 ///    - BorderType.kSymmetric, means it reflects the values on the edge repeating the last value of edge
 /// \return Shared pointer to the current TensorOp
-std::shared_ptr<PadOperation> Pad(std::vector<int32_t> padding, std::vector<uint8_t> fill_value={0},
-                                  BorderType padding_mode=BorderType::kConstant);
+std::shared_ptr<PadOperation> Pad(std::vector<int32_t> padding, std::vector<uint8_t> fill_value = {0},
+                                  BorderType padding_mode = BorderType::kConstant);
 
 /// \brief Function to create a CutOut TensorOp
 /// \notes Randomly cut (mask) out a given number of square patches from the input image
 /// \param[in] length Integer representing the side length of each square patch
 /// \param[in] num_patches Integer representing the number of patches to be cut out of an image
 /// \return Shared pointer to the current TensorOp
-std::shared_ptr<CutOutOperation> CutOut(int32_t length, int32_t num_patches=1);
+std::shared_ptr<CutOutOperation> CutOut(int32_t length, int32_t num_patches = 1);
 
 /// \brief Randomly adjust the brightness, contrast, saturation, and hue of the input image
 /// \param[in] brightness Brightness adjustment factor. Must be a vector of one or two values
-///     if it's a vector of two values it needs to be in the form of [min, max]. Default value is {1, 1}
+///    if it's a vector of two values it needs to be in the form of [min, max]. Default value is {1, 1}
 /// \param[in] contrast Contrast adjustment factor. Must be a vector of one or two values
-///     if it's a vector of two values it needs to be in the form of [min, max]. Default value is {1, 1}
+///    if it's a vector of two values it needs to be in the form of [min, max]. Default value is {1, 1}
 /// \param[in] saturation Saturation adjustment factor. Must be a vector of one or two values
-///     if it's a vector of two values it needs to be in the form of [min, max]. Default value is {1, 1}
+///    if it's a vector of two values it needs to be in the form of [min, max]. Default value is {1, 1}
 /// \param[in] hue Brightness adjustment factor. Must be a vector of one or two values
-///     if it's a vector of two values it must be in the form of [min, max] where -0.5 <= min <= max <= 0.5
-///     Default value is {0, 0}
+///    if it's a vector of two values it must be in the form of [min, max] where -0.5 <= min <= max <= 0.5
+///    Default value is {0, 0}
 /// \return Shared pointer to the current TensorOp
-std::shared_ptr<RandomColorAdjustOperation> RandomColorAdjust(std::vector<float> brightness={1.0, 1.0},
-                                                              std::vector<float> contrast={1.0, 1.0},
-                                                              std::vector<float> saturation={1.0, 1.0},
-                                                              std::vector<float> hue={0.0, 0.0});
+std::shared_ptr<RandomColorAdjustOperation> RandomColorAdjust(std::vector<float> brightness = {1.0, 1.0},
+                                                              std::vector<float> contrast = {1.0, 1.0},
+                                                              std::vector<float> saturation = {1.0, 1.0},
+                                                              std::vector<float> hue = {0.0, 0.0});
 
+/// \brief Crops the image to a random size and aspect ratio
+/// \param[in] size A vector representing the output size of the cropped image. If the vector has one value then
+///    it will be used for both height and with otherwise the vector should be in the form of (height, width)
+/// \param[in] scale A vector in the form of (min, max) that is used to randomly select a scale
+/// \param[in] ratio A vector in the form of (min, max) that is used to randomly select a ratio
+/// \param[in] interpolation image interpolation mode. It can be any of kLinear, kNearestNeighbour, kCubic, kArea
+/// \param[in] max_attempts The maximum number of times to propose a valid crop area. If exceeded then center crop
+///    is used instead
+/// \return Shared pointer to the current TensorOp
+std::shared_ptr<RandomResizedCropOperation> RandomResizedCrop(std::vector<int32_t> size,
+                                                              std::pair<float, float> scale = std::make_pair(0.08, 1.0),
+                                                              std::pair<float, float> ratio =
+                                                              std::make_pair(3.0 / 4.0, 4.0 / 3.0),
+                                                              InterpolationMode interpolation =
+                                                              InterpolationMode::kLinear,
+                                                              int32_t max_attempts = 10);
 /* ####################################### Derived TensorOperation classes ################################# */
 
 class NormalizeOperation : public TensorOperation {
@@ -323,8 +340,8 @@ class RandomRotationOperation : public TensorOperation {
 
 class PadOperation : public TensorOperation {
  public:
-  PadOperation(std::vector<int32_t> padding, std::vector<uint8_t> fill_value={0},
-               BorderType padding_mode=BorderType::kConstant);
+  PadOperation(std::vector<int32_t> padding, std::vector<uint8_t> fill_value = {0},
+               BorderType padding_mode = BorderType::kConstant);
 
   ~PadOperation() = default;
 
@@ -340,7 +357,7 @@ class PadOperation : public TensorOperation {
 
 class CutOutOperation : public TensorOperation {
  public:
-  CutOutOperation(int32_t length, int32_t num_patches=1);
+  CutOutOperation(int32_t length, int32_t num_patches = 1);
 
   ~CutOutOperation() = default;
 
@@ -355,8 +372,8 @@ class CutOutOperation : public TensorOperation {
 
 class RandomColorAdjustOperation : public TensorOperation {
  public:
-  RandomColorAdjustOperation(std::vector<float> brightness={1.0, 1.0}, std::vector<float> contrast={1.0, 1.0},
-                             std::vector<float> saturation={1.0, 1.0}, std::vector<float> hue={0.0, 0.0});
+  RandomColorAdjustOperation(std::vector<float> brightness = {1.0, 1.0}, std::vector<float> contrast = {1.0, 1.0},
+                             std::vector<float> saturation = {1.0, 1.0}, std::vector<float> hue = {0.0, 0.0});
 
   ~RandomColorAdjustOperation() = default;
 
@@ -369,6 +386,30 @@ class RandomColorAdjustOperation : public TensorOperation {
   std::vector<float> contrast_;
   std::vector<float> saturation_;
   std::vector<float> hue_;
+};
+
+class RandomResizedCropOperation : public TensorOperation {
+ public:
+  RandomResizedCropOperation(std::vector<int32_t> size,
+                             std::pair<float, float> scale = std::make_pair(0.08, 1.0),
+                             std::pair<float, float> ratio =
+                             std::make_pair(3.0 / 4.0, 4.0 / 3.0),
+                             InterpolationMode interpolation =
+                             InterpolationMode::kLinear,
+                             int32_t max_attempts = 10);
+
+  ~RandomResizedCropOperation() = default;
+
+  std::shared_ptr<TensorOp> Build() override;
+
+  bool ValidateParams() override;
+
+ private:
+  std::vector<int32_t> size_;
+  std::pair<float, float> scale_;
+  std::pair<float, float> ratio_;
+  InterpolationMode interpolation_;
+  int32_t max_attempts_;
 };
 
 }  // namespace vision

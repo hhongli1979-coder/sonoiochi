@@ -24,6 +24,7 @@
 #include "dataset/kernels/image/uniform_aug_op.h"
 #include "dataset/kernels/image/random_horizontal_flip_op.h"
 #include "dataset/kernels/image/random_vertical_flip_op.h"
+#include "dataset/kernels/image/random_crop_and_resize_op.h"
 #include "dataset/kernels/image/random_rotation_op.h"
 #include "dataset/kernels/image/cut_out_op.h"
 #include "dataset/kernels/image/random_color_adjust_op.h"
@@ -160,6 +161,18 @@ std::shared_ptr<RandomColorAdjustOperation> RandomColorAdjust(std::vector<float>
                                                               std::vector<float> saturation,
                                                               std::vector<float> hue) {
   auto op = std::make_shared<RandomColorAdjustOperation>(brightness, contrast, saturation, hue);
+  // Input validation
+  if (!op->ValidateParams()) {
+    return nullptr;
+  }
+  return op;
+}
+
+// Function to create RandomResizedCrop.
+std::shared_ptr<RandomResizedCropOperation> RandomResizedCrop(std::vector<int32_t> size, std::pair<float, float> scale,
+                                                              std::pair<float, float> ratio,
+                                                              InterpolationMode interpolation, int32_t max_attempts) {
+  auto op = std::make_shared<RandomResizedCropOperation>(size, scale, ratio, interpolation, max_attempts);
   // Input validation
   if (!op->ValidateParams()) {
     return nullptr;
@@ -487,6 +500,42 @@ std::shared_ptr<TensorOp> RandomColorAdjustOperation::Build(){
                                                                                          contrast_lb, contrast_ub,
                                                                                          saturation_lb, saturation_ub,
                                                                                          hue_lb, hue_ub);
+  return tensor_op;
+}
+
+// RandomResizedCropOperation.
+RandomResizedCropOperation::RandomResizedCropOperation(std::vector<int32_t> size, std::pair<float, float> scale,
+                                                       std::pair<float, float> ratio, InterpolationMode interpolation,
+                                                       int32_t max_attempts)
+  : size_(size), scale_(scale), ratio_(ratio), interpolation_(interpolation), max_attempts_(max_attempts) {}
+
+bool RandomResizedCropOperation::ValidateParams() {
+  // Do some input validation.
+  if (size_.empty() || size_.size() > 2) {
+    MS_LOG(ERROR) << "RandomResizedCrop: size must be a vector of one or two values";
+    return false;
+  }
+  if (max_attempts_ <= 0) {
+    MS_LOG(ERROR) << "RandomResizedCrop: max_attempts must be a positive integer";
+    return false;
+  }
+  return true;
+}
+
+std::shared_ptr<TensorOp> RandomResizedCropOperation::Build(){
+  int32_t width, height;
+  width = size_[0];
+  height = size_[0];
+  if (size_.size() == 2){
+    width = size_[1];
+  }
+  std::shared_ptr<RandomCropAndResizeOp> tensor_op = std::make_shared<RandomCropAndResizeOp>(height, width,
+                                                                                             scale_.first,
+                                                                                             scale_.second,
+                                                                                             ratio_.first,
+                                                                                             ratio_.second,
+                                                                                             interpolation_,
+                                                                                             max_attempts_);
   return tensor_op;
 }
 

@@ -39,6 +39,7 @@ using mindspore::LogStream;
 using mindspore::dataset::Tensor;
 using mindspore::dataset::Status;
 using mindspore::dataset::BorderType;
+using mindspore::dataset::InterpolationMode;
 
 
 class MindDataTestPipeline : public UT::DatasetOpTesting {
@@ -813,6 +814,60 @@ TEST_F(MindDataTestPipeline, TestRandomRotation) {
     auto image = row["image"];
     MS_LOG(INFO) << "Tensor image shape: " << image->shape();
     iter->GetNextRow(&row);
+  }
+
+  EXPECT_TRUE(i == 14);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+TEST_F(MindDataTestPipeline, TestRandomResizedCrop) {
+  // Create a Album Dataset
+  std::string folder_path = datasets_root_path_ + "/test_gen/images";
+  std::string schema_file = datasets_root_path_ + "/test_gen/datasetSchema.json";
+  std::vector<std::string> column_names = {"image", "label", "id"};
+  std::shared_ptr<Dataset> ds = Dataset::Album(folder_path, schema_file, column_names, true);
+  EXPECT_TRUE(ds != nullptr);
+
+  // Create a Repeat operation on ds
+  int32_t repeat_num = 2;
+  ds = ds->Repeat(repeat_num);
+  EXPECT_TRUE(ds != nullptr);
+
+  // Create objects for the tensor ops
+  std::shared_ptr<TensorOperation> random_resized_crop1 = vision::RandomResizedCrop({10, 40}, std::make_pair(0.5, 1.5),
+                                                                                    std::make_pair(0.75, 1.25),
+                                                                                    InterpolationMode::kCubic, 12);
+  EXPECT_TRUE(random_resized_crop1 != nullptr);
+
+  std::shared_ptr<TensorOperation> random_resized_crop2 = vision::RandomResizedCrop({50});
+  EXPECT_TRUE(random_resized_crop2 != nullptr);
+
+  // Create a Map operation on ds
+  ds = ds->Map({random_resized_crop1, random_resized_crop2});
+  EXPECT_TRUE(ds != nullptr);
+
+  // Create a Batch operation on ds
+  int32_t batch_size = 1;
+  ds = ds->Batch(batch_size);
+  EXPECT_TRUE(ds != nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_TRUE(iter != nullptr);
+
+  // Iterate the dataset and get the each row
+  std::unordered_map<std::string, std::shared_ptr<Tensor>> row;
+  iter->GetNextRow(&row);
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+  i++;
+  auto image = row["image"];
+  MS_LOG(INFO) << "Tensor image shape: " << image->shape();
+  iter->GetNextRow(&row);
   }
 
   EXPECT_TRUE(i == 14);

@@ -47,6 +47,7 @@ SET(DE_UT_SRCS
   random_vertical_flip_op_test.cc
   random_horizontal_flip_op_test.cc
   random_color_adjust_op_test.cc
+  random_crop_and_resize_op_test.cc
   pad_op_test.cc
   album_op_test.cc
 )
