@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -543,24 +543,24 @@ void Conv3x3InputUnit(const float *tmp_data, float *trans_input_data, size_t ste
     float m33 = t31 - t33;
 
     (trans_input_data + i)[0] = m00;
-    (trans_input_data + i + C4NUM)[0] = m01;
-    (trans_input_data + i + 2 * C4NUM)[0] = m02;
-    (trans_input_data + i + 3 * C4NUM)[0] = m03;
+    (trans_input_data + i + step)[0] = m01;
+    (trans_input_data + i + 2 * step)[0] = m02;
+    (trans_input_data + i + 3 * step)[0] = m03;
 
-    (trans_input_data + i + 4 * C4NUM)[0] = m10;
-    (trans_input_data + i + 5 * C4NUM)[0] = m11;
-    (trans_input_data + i + 6 * C4NUM)[0] = m12;
-    (trans_input_data + i + 7 * C4NUM)[0] = m13;
+    (trans_input_data + i + 4 * step)[0] = m10;
+    (trans_input_data + i + 5 * step)[0] = m11;
+    (trans_input_data + i + 6 * step)[0] = m12;
+    (trans_input_data + i + 7 * step)[0] = m13;
 
-    (trans_input_data + i + step)[0] = m20;
-    (trans_input_data + i + step + C4NUM)[0] = m21;
-    (trans_input_data + i + step + 2 * C4NUM)[0] = m22;
-    (trans_input_data + i + step + 3 * C4NUM)[0] = m23;
+    (trans_input_data + i + 8 * step)[0] = m20;
+    (trans_input_data + i + 9 * step)[0] = m21;
+    (trans_input_data + i + 10 * step)[0] = m22;
+    (trans_input_data + i + 11 * step)[0] = m23;
 
-    (trans_input_data + i + step + 4 * C4NUM)[0] = m30;
-    (trans_input_data + i + step + 5 * C4NUM)[0] = m31;
-    (trans_input_data + i + step + 6 * C4NUM)[0] = m32;
-    (trans_input_data + i + step + 7 * C4NUM)[0] = m33;
+    (trans_input_data + i + 12 * step)[0] = m30;
+    (trans_input_data + i + 13 * step)[0] = m31;
+    (trans_input_data + i + 14 * step)[0] = m32;
+    (trans_input_data + i + 15 * step)[0] = m33;
   }
 #endif
 }
@@ -585,7 +585,7 @@ void Conv3x3InputTransform(const float *input_data, float *trans_input, float *t
     int real_y_end = (origin_y + 4) < input_height ? 4 : (input_height - origin_y);
 
     int src_plane_offset = input_channel * (origin_y * input_width + origin_x);
-    int dst_plane_offset = cal_id * ic4 * C4NUM * 4 * 4;
+    int dst_plane_offset = cal_id * C4NUM;
     for (int ic = 0; ic < ic4; ic++) {
       // clear tmp buffer
       memset(tmp_data, 0, 4 * 4 * C4NUM * sizeof(float));
@@ -606,6 +606,7 @@ void Conv3x3InputTransform(const float *input_data, float *trans_input, float *t
           }
         }
       }
+
       // todo
       // input transform
       int dst_ic4_offset = dst_plane_offset + ic * 8 * C4NUM;
@@ -779,7 +780,7 @@ void Conv3x3FilterTransform(float *weight_data, float *trans_weight, int iC4, in
         float dst12 = 0.5f * (local_ptr + 8)[0] + 0.5f * (local_ptr + 20)[0] + 0.5f * (local_ptr + 32)[0];
 
         float dst20 = 0.5f * local_ptr[0] - 0.5f * (local_ptr + 12)[0] + 0.5f * (local_ptr + 24)[0];
-        float dst21 = 0.5f * (local_ptr + 8)[0] - 0.5f * (local_ptr + 16)[0] + 0.5f * (local_ptr + 28)[0];
+        float dst21 = 0.5f * (local_ptr + 4)[0] - 0.5f * (local_ptr + 16)[0] + 0.5f * (local_ptr + 28)[0];
         float dst22 = 0.5f * (local_ptr + 8)[0] - 0.5f * (local_ptr + 20)[0] + 0.5f * (local_ptr + 32)[0];
 
         float dst30 = (local_ptr + 24)[0];
@@ -832,8 +833,7 @@ void Conv3x3FilterTransform(float *weight_data, float *trans_weight, int iC4, in
 }
 
 void Conv3x3OutputUnit(const float *gemm_out, const float *bias_data, float *output_data, bool h_not_bound,
-                       bool w_not_bound, int output_w, int real_num, ConvParameter *conv_param) {
-  int new_output_channel = UP_DIV(conv_param->output_channel_, C4NUM) * C4NUM;
+                       bool w_not_bound, int output_w, ConvParameter *conv_param) {
 #ifdef ENABLE_ARM
   float32x4_t bias_ptr = vld1q_f32(bias_data);
 
@@ -903,21 +903,21 @@ void Conv3x3OutputUnit(const float *gemm_out, const float *bias_data, float *out
   (output_data + 3)[0] = d00[3];
 
   if (w_not_bound) {
-    *(output_data + new_output_channel) = d01[0];
-    *(output_data + new_output_channel + 1) = d01[1];
-    *(output_data + new_output_channel + 2) = d01[2];
-    *(output_data + new_output_channel + 3) = d01[3];
+    *(output_data + 4) = d01[0];
+    *(output_data + 5) = d01[1];
+    *(output_data + 6) = d01[2];
+    *(output_data + 7) = d01[3];
   }
   if (h_not_bound) {
-    *(output_data + output_w * new_output_channel) = d10[0];
-    *(output_data + output_w * new_output_channel + 1) = d10[1];
-    *(output_data + output_w * new_output_channel + 2) = d10[2];
-    *(output_data + output_w * new_output_channel + 3) = d10[3];
+    *(output_data + output_w * 4) = d10[0];
+    *(output_data + output_w * 4 + 1) = d10[1];
+    *(output_data + output_w * 4 + 2) = d10[2];
+    *(output_data + output_w * 4 + 3) = d10[3];
     if (w_not_bound) {
-      *(output_data + output_w * new_output_channel + new_output_channel) = d11[0];
-      *(output_data + output_w * new_output_channel + new_output_channel + 1) = d11[1];
-      *(output_data + output_w * new_output_channel + new_output_channel + 2) = d11[2];
-      *(output_data + output_w * new_output_channel + new_output_channel + 3) = d11[3];
+      *(output_data + output_w * 4 + 4) = d11[0];
+      *(output_data + output_w * 4 + 5) = d11[1];
+      *(output_data + output_w * 4 + 6) = d11[2];
+      *(output_data + output_w * 4 + 7) = d11[3];
     }
   }
 #else
@@ -956,19 +956,19 @@ void Conv3x3OutputUnit(const float *gemm_out, const float *bias_data, float *out
     float t13 = s13 - s23 - s33;
 
     float d00 = t00 + t01 + t02 + bias_ptr[0];
-    float d01 = t01 - t01 - t03 + bias_ptr[0];
+    float d01 = t01 - t02 - t03 + bias_ptr[0];
 
     float d10 = t10 + t11 + t12 + bias_ptr[0];
-    float d11 = t11 - t11 - t13 + bias_ptr[0];
+    float d11 = t11 - t12 - t13 + bias_ptr[0];
 
     (output_data + i)[0] = d00;
     if (w_not_bound) {
-      (output_data + i + new_output_channel)[0] = d01;
+      (output_data + i + 4)[0] = d01;
     }
     if (h_not_bound) {
-      (output_data + i + output_w * new_output_channel)[0] = d10;
+      (output_data + i + output_w * 4)[0] = d10;
       if (w_not_bound) {
-        (output_data + i + output_w * new_output_channel + new_output_channel)[0] = d11;
+        (output_data + i + output_w * 4 + 4)[0] = d11;
       }
     }
   }
@@ -986,20 +986,19 @@ void Conv3x3OutputTransform(const float *gemm_out, float *out_data, const float 
     int out_w_index = (start_index + i) % out_w_block;
     int out_h_index = (start_index + i) / out_w_block;
     int src_tile_offset = i * oc4 * C4NUM * 16;
-    int dst_tile_offset = output_channel * (out_w_index * OUPUT_UNIT + out_h_index * OUPUT_UNIT * output_w);
+    int dst_tile_offset = 4 * (out_w_index * OUPUT_UNIT + out_h_index * OUPUT_UNIT * output_w);
 
     for (int j = 0; j < oc4; j++) {
       int src_oc4_offset = src_tile_offset + j * 16 * C4NUM;
-      int dst_oc4_offset = dst_tile_offset + j * C4NUM;
+      int dst_oc4_offset = dst_tile_offset + j * C4NUM * output_h * output_w;
       const float *src_ptr = gemm_out + src_oc4_offset;
       const float *bias_ptr = bias_data + j * C4NUM;
       float *dst_ptr = out_data + dst_oc4_offset;
 
       // output transform
-      int real_num = (output_channel - j * C4NUM) < C4NUM ? (output_channel - j * C4NUM) : C4NUM;
       bool w_not_bound = out_w_index * OUPUT_UNIT + 1 < output_w;
       bool h_not_bound = out_h_index * OUPUT_UNIT + 1 < output_h;
-      Conv3x3OutputUnit(src_ptr, bias_ptr, dst_ptr, h_not_bound, w_not_bound, output_w, real_num, conv_param);
+      Conv3x3OutputUnit(src_ptr, bias_ptr, dst_ptr, h_not_bound, w_not_bound, output_w, conv_param);
     }
   }
 }
