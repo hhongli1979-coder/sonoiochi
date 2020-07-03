@@ -125,7 +125,9 @@ set(MINNIE_SRC
         ${SRC_DIR}/../lite/src/backend/arm/fp32/convolution_depthwise.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/fused_batchnorm.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/arithmetic.cc
+        ${SRC_DIR}/../lite/src/backend/arm/fp32/arithmetic_self.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/power.cc
+        ${SRC_DIR}/../lite/src/backend/arm/fp32/expandDims.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/reshape.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/concat.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/pooling.cc
@@ -141,6 +143,8 @@ set(MINNIE_SRC
         ${SRC_DIR}/../lite/src/backend/arm/opclib/fullconnection.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/quantization/quantize.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/reduce.cc
+        ${SRC_DIR}/../lite/src/backend/arm/opclib/expandDims.cc
+        ${SRC_DIR}/../lite/src/backend/arm/opclib/arithmetic_self.cc
         ${SRC_DIR}/../lite/src/backend/arm/uint8/convolution_uint8.cc
         ${SRC_DIR}/../lite/src/backend/arm/uint8/convolution_3x3_uint8.cc
         ${SRC_DIR}/../lite/src/backend/arm/uint8/concat_uint8.cc
