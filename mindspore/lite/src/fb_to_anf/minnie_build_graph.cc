@@ -39,6 +39,7 @@ PrimitivePtr SetConv2DAttr(const OpDef *nodedef) {
     prim->set_instance_name("Conv2D");
   }
 
+  prim->set_attr("group", MakeValue<int>(attrs->group()));
   if (attrs->format() == 0) {
     prim->set_attr("format", MakeValue<std::string>("NCHW"));
   } else if (attrs->format() == 1) {
