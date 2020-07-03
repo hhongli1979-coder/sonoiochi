@@ -154,9 +154,6 @@ class AnfNode : public Base {
   virtual std::string fullname_with_scope() { return fullname_with_scope_; }
   void set_fullname_with_scope(std::string fullname_with_scope) {fullname_with_scope_ = std::move(fullname_with_scope);}
 
-  std::vector<int> lite_shape() { return lite_shape_;}
-  void set_lite_shape(std::vector<int> lite_shape) {lite_shape_ = lite_shape;}
-
   virtual std::string DebugString(int recursive_level = 1) const { return ToString(); }
   virtual std::string DebugString(bool recursive) const { return DebugString(recursive ? 1 : 0); }
   std::string ToString() const override;
@@ -169,10 +166,6 @@ class AnfNode : public Base {
     return os;
   }
   size_t seen_{0};
-  void SetLiteShape(std::vector<int> shape) {lite_shape_ = shape;}
-  std::vector<int> LiteShape() {return lite_shape_;}
-  void SetLiteType(TypePtr type) {lite_type_ = type;}
-  TypePtr LiteType() {return lite_type_;}
  protected:
   // Hold a weak ref to Graph as Graph also hold ref to AnfNode.
   // Otherwise, func_graph_ and AnfNode will make a reference cycle.
@@ -181,8 +174,6 @@ class AnfNode : public Base {
   AbstractBasePtr intermediate_abstract_;
   NodeDebugInfoPtr debug_info_;
   std::string fullname_with_scope_;
-  std::vector<int> lite_shape_;
-  TypePtr lite_type_;
 
  private:
   std::hash<const AnfNode *> hash_;

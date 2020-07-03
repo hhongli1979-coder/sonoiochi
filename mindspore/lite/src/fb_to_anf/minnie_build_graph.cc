@@ -24,6 +24,7 @@
 #include "ir/primitive_base.h"
 #include "mindspore/lite/src/param_value_lite.h"
 #include "operator/ops.h"
+#include "pipeline/static_analysis/abstract_base.h"
 
 namespace mindspore {
 namespace lite {
@@ -39,6 +40,7 @@ PrimitivePtr SetConv2DAttr(const OpDef *nodedef) {
     prim->set_instance_name("Conv2D");
   }
 
+  prim->set_attr("group", MakeValue<int>(attrs->group()));
   if (attrs->format() == 0) {
     prim->set_attr("format", MakeValue<std::string>("NCHW"));
   } else if (attrs->format() == 1) {
@@ -52,15 +54,15 @@ PrimitivePtr SetConv2DAttr(const OpDef *nodedef) {
     prim->set_attr("pad_mode", MakeValue<std::string>("pad_valid"));
   }
 
-  std::vector<int> pad_list = {attrs->padUp(), attrs->padDown(), attrs->padLeft(),  attrs->padRight()};
+  std::vector<int> pad_list = {attrs->padUp(), attrs->padDown(), attrs->padLeft(), attrs->padRight()};
   prim->set_attr("pad_list", MakeValue<std::vector<int>>(pad_list));
-  std::vector<int> dilate = {attrs->dilateH(), attrs->kernelW()};
+  std::vector<int> dilate = {attrs->dilateH(), attrs->dilateW()};
   prim->set_attr("dilation", MakeValue<std::vector<int>>(dilate));
   std::vector<int> kernel_size = {attrs->kernelH(), attrs->kernelW()};
   prim->set_attr("kernel_size", MakeValue<std::vector<int>>(kernel_size));
   std::vector<int> stride = {1, 1, attrs->strideH(), attrs->strideW()};
   prim->set_attr("stride", MakeValue<std::vector<int>>(stride));
-  prim->set_attr("out_channel",MakeValue<int>(attrs->channelOut()));
+  prim->set_attr("out_channel", MakeValue<int>(attrs->channelOut()));
   prim->set_attr("group", MakeValue<int>(attrs->group()));
   return prim;
 }
@@ -233,7 +235,6 @@ FuncGraphPtr MinnieBuildGraph::Build(const GraphDef *graph_def) {
     auto cnode = anf_graph_->NewCNode(op_inputs);
     auto node_name = std::string(node_def->name()->c_str());
     cnode->set_fullname_with_scope(node_name);
-    cnode->SetLiteType(TypeIdToType(TypeId::kNumberTypeFloat32));
     AddNode(tensor_id, cnode);
   }
   std::vector<AnfNodePtr> op_inputs;
@@ -320,12 +321,10 @@ void MinnieBuildGraph::ConverterTensor(const TensorDef *tensordef, ParameterPtr 
       shape.push_back(tensordef->dims()->data()[i]);
     }
     auto type_id = static_cast<TypeId>(tensordef->dataType());  // todo: check error
-    tensor::TensorPtr tensor_info = std::make_shared<tensor::Tensor>(type_id, shape);
-
-    // todo set shape info for tensor not support yet
-    // auto tensor_abstract = tensor_info->ToAbstract();
-    // MS_EXCEPTION_IF_NULL(tensor_abstract);
-    // param->set_abstract(tensor_abstract);
+    auto abstractBase = std::make_shared<abstract::AbstractBase>();
+    abstractBase->set_type(std::make_shared<Type>(type_id));
+    abstractBase->set_shape(std::make_shared<abstract::Shape>(shape));
+    param->set_abstract(abstractBase);
 
     param_value->set_tensor_shape(shape);
     param_value->set_tensor_type(type_id);
@@ -335,7 +334,6 @@ void MinnieBuildGraph::ConverterTensor(const TensorDef *tensordef, ParameterPtr 
 
 PrimitivePtr MinnieBuildGraph::ConverterOperatorAttr(const OpDef *nodedef) {
   std::string opname = EnumNameOpT(nodedef->attr_type());
-  MS_LOG(ERROR) << opname;
   VNodeConverter set_op_attrs_func = vnodeConverters[opname];
   auto prim = set_op_attrs_func(nodedef);
   MS_EXCEPTION_IF_NULL(prim);
@@ -356,21 +354,13 @@ int TestFuncGraphBuild(const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   auto node_return = graph->get_return();
   std::vector<AnfNodePtr> node_list = TopoSort(node_return);
-  MS_LOG(ERROR) << "node_list size is : " << node_list.size();
   for (auto &node : node_list) {
     if (node->isa<CNode>()) {
       auto node_CN = node->cast<CNodePtr>();
-      MS_LOG(ERROR) << "CN node: " << node_CN->input(0)->ToString() << ", input size :" << node_CN->size();
     } else if (node->isa<Parameter>()) {
       auto node_Para = node->cast<ParameterPtr>();
-      if (node_Para->has_default()) {
-        MS_LOG(ERROR) << "Parameter node: " << node_Para->name() << "has default value!";
-      } else {
-        MS_LOG(ERROR) << "Parameter node: " << node_Para->name();
-      }
     } else if (node->isa<ValueNode>()) {
       auto node_Value = node->cast<ValueNodePtr>();
-      MS_LOG(ERROR) << "Value node: " << node_Value->ToString();
     }
   }
   return 0;
