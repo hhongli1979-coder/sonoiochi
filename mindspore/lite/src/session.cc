@@ -36,8 +36,6 @@ uint32_t Session::CompileGraph(const FuncGraphPtr funcGraphPtr) {
 }
 
 MultiTensor Session::RunGraph(uint32_t graph_id, const std::vector<std::shared_ptr<inference::MSTensor>> &inputs) {
-
-
   std::vector<tensor::TensorPtr> inTensors;
   inTensors.resize(inputs.size());
   bool has_error = false;
@@ -64,20 +62,17 @@ MultiTensor Session::RunGraph(uint32_t graph_id, const std::vector<std::shared_p
   std::vector<tensor::TensorPtr> outputs;
   session::TrainSession *train_session = dynamic_cast<session::TrainSession *>(session_impl_.get());
   train_session->RunGraph(graph_id, inTensors, &outputs);
-  MS_LOG(ERROR) << "Output: ";
-  std::ostringstream oss;
-  for (size_t i = 0; i < outputs.size(); i++) {
-    auto tensor = outputs.at(i);
-    oss << "tensor" << i << ":";
-    MS_ASSERT(tensor->data_type() == TypeId::kNumberTypeFloat);
-    auto data = (float*)tensor->Data();
-    for (size_t j = 0; j < tensor->ElementsNum(); j++) {
-      oss << " " << data[j];
-    }
-    MS_LOG(ERROR) << oss.str();
-  }
 
   std::vector<std::vector<std::shared_ptr<inference::MSTensor>>> ret;
+  std::vector<std::shared_ptr<inference::MSTensor>> singleRet;
+  for (const auto &output : outputs) {
+    auto msTensor = std::shared_ptr<inference::MSTensor>(MSTensor::CreateTensor(output->data_type(), output->shape()));
+    auto *dstData = msTensor->MutableData();
+    auto *srcData = output->Data();
+    memcpy(dstData, srcData, msTensor->Size());
+    singleRet.emplace_back(msTensor);
+  }
+  ret.emplace_back(singleRet);
   return ret;
 }
 
