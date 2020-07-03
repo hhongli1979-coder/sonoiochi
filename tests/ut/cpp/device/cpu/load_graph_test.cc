@@ -164,8 +164,7 @@ TEST_F(TestGraph, LoadGraph) {
   //================================================================
   size_t weight_size;
   std::string weight_path =
-      "~/codelib/serving/mindspore/tests/ut/cpp/device/cpu/arm/test_data/conv/"
-      "convfp32_weight_32_3_3_3.bin";
+      "./ut/cpp/kernel/cpu/arm/test_data/conv/convfp32_weight_32_3_3_3.bin";
   auto weight_data_temp =
       reinterpret_cast<float *>(ReadFile(weight_path.c_str(), &weight_size));
   weight->data.resize(sizeof(float) * 32 * 3 * 3 * 3);
@@ -199,15 +198,14 @@ TEST_F(TestGraph, LoadGraph) {
 
   auto inTensor =
       std::shared_ptr<inference::MSTensor>(inference::MSTensor::CreateTensor(
-          TypeId::kNumberTypeFloat32, {1, 1, 5, 5}));
+          TypeId::kNumberTypeFloat32, {1, 28, 28, 3}));
   ASSERT_NE(nullptr, inTensor);
-  ASSERT_EQ(sizeof(int) * 25, inTensor->Size());
+  ASSERT_EQ(sizeof(int) * (28*28*3), inTensor->Size());
   auto data = inTensor->MutableData();
   //===================================================
   size_t input_size;
   std::string input_path =
-      "~/codelib/serving/mindspore/tests/ut/cpp/device/cpu/arm/test_data/conv/"
-      "convfp32_input_1_28_28_3.bin";
+      "./ut/cpp/kernel/cpu/arm/test_data/conv/convfp32_input_1_28_28_3.bin";
   auto input_data =
       reinterpret_cast<float *>(ReadFile(input_path.c_str(), &input_size));
   //===================================================
@@ -215,5 +213,24 @@ TEST_F(TestGraph, LoadGraph) {
   std::vector<std::shared_ptr<inference::MSTensor>> inputs;
   inputs.emplace_back(inTensor);
   auto outputs = session->RunGraph(graphId, inputs);
+  ASSERT_EQ(1, outputs.size());
+  ASSERT_EQ(1, outputs.front().size());
+  auto runOutput = outputs.front().front();
+  ASSERT_NE(nullptr, runOutput);
+  ASSERT_EQ(28*28*32, runOutput->ElementsNum());
+  ASSERT_EQ(TypeId::kNumberTypeFloat32, runOutput->data_type());
+  auto *outData = reinterpret_cast<float *>(runOutput->MutableData());
+  //===================================================
+  size_t output_size;
+  std::string output_path =
+    "./ut/cpp/kernel/cpu/arm/test_data/conv/convfp32_out_1_28_28_32.bin";
+  auto output_data =
+    reinterpret_cast<float *>(ReadFile(output_path.c_str(), &output_size));
+  //===================================================
+  ASSERT_EQ(output_size, runOutput->Size());
+  for (size_t i = 0; i < runOutput->ElementsNum(); i++) {
+    ASSERT_EQ(output_data[i], outData[i]);
+  }
+  MS_LOG(INFO) << "Passed";
 }
 }  // namespace mindspore
