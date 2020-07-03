@@ -322,56 +322,36 @@ ConvParameter *PopulateConvDwParameter(const lite::OpDef &opDef) {
 }
 
 ConvParameter *PopulateConvParameter(const CNodePtr &cnodePtr) {
-  // todo
   std::unique_ptr<ConvParameter> parameter(new ConvParameter);
-
   auto p = GetCNodePrimitive(cnodePtr);
-  auto group = reinterpret_cast<int *>(p->GetLiteAttr("group"));
-  parameter->group_ = *group;
 
-  auto format = reinterpret_cast<int *>(p->GetLiteAttr("data_format"));
-  if ((*format) == Format::Format_NCHW) {
-    std::string Format_NCHW = "Format_NCHW";
-    memcpy(parameter->format_, Format_NCHW.c_str(), (Format_NCHW.length() + 1) * sizeof(char));
-  } else if ((*format) == Format::Format_NHWC) {
-    std::string Format_NHWC = "Format_NHWC";
-    memcpy(parameter->format_, Format_NHWC.c_str(), (Format_NHWC.length() + 1) * sizeof(char));
-  } else if ( (*format) == Format::Format_NUM_OF_FORMAT) {
-    std::string Format_NUM_OF_FORMAT = "Format_NUM_OF_FORMAT";
-    memcpy(parameter->format_, Format_NUM_OF_FORMAT.c_str(), (Format_NUM_OF_FORMAT.length() + 1) * sizeof(char));
-  }
-  auto pad_list = reinterpret_cast<std::vector<int> *>(p->GetLiteAttr("pad_list"));
-  parameter->pad_h_ = pad_list->at(0);  // pad_list[0];
-  parameter->pad_w_ = pad_list->at(2);  // pad_list[2];
+  auto group = GetValue<int>(p->GetAttr("group"));
+  parameter->group_ = group;
 
+  auto format = GetValue<std::string>(p->GetAttr("format"));
+  memcpy(parameter->format_, format.c_str(), (format.length() + 1) * sizeof(char));
 
-  auto dilation = reinterpret_cast<std::vector<int> *>(p->GetLiteAttr("dilation"));
-  parameter->dilation_h_ = dilation->at(0);  // dilation[0];
-  parameter->dilation_w_ = dilation->at(1);  // dilation[1];
+  auto pad_list = GetValue<std::vector<int>>(p->GetAttr("pad_list"));
+  parameter->pad_h_ = pad_list.at(0);  // pad_list[0];
+  parameter->pad_w_ = pad_list.at(2);  // pad_list[2];
 
-  auto kernel_size = reinterpret_cast<std::vector<int> *>(p->GetLiteAttr("kernel_size"));
-  parameter->kernel_h_ = kernel_size->at(2);  // kernel_size[0];
-  parameter->kernel_w_ = kernel_size->at(3);  // kernel_size[1];
+  auto dilation = GetValue<std::vector<int>>(p->GetAttr("dilation"));
+  parameter->dilation_h_ = dilation.at(0);  // dilation[0];
+  parameter->dilation_w_ = dilation.at(1);  // dilation[1];
 
-   auto stride = reinterpret_cast<std::vector<int> *>(p->GetLiteAttr("stride"));
-  parameter->stride_h_ = stride->at(2);  // stride[2];
-  parameter->stride_w_ = stride->at(3);  // stride[3];
+  auto kernel_size = GetValue<std::vector<int>>(p->GetAttr("kernel_size"));
+  parameter->kernel_h_ = kernel_size.at(0);  // kernel_size[0];
+  parameter->kernel_w_ = kernel_size.at(1);  // kernel_size[1];
 
-  auto out_channel = reinterpret_cast<int *>(p->GetLiteAttr("out_channel"));
-  parameter->output_channel_ = *out_channel;
+   auto stride = GetValue<std::vector<int>>(p->GetAttr("stride"));
+  parameter->stride_h_ = stride.at(2);  // stride[2];
+  parameter->stride_w_ = stride.at(3);  // stride[3];
 
-  auto pad_mode =reinterpret_cast<int *>(p->GetLiteAttr("pad_mode"));
+  auto out_channel = GetValue<int>(p->GetAttr("out_channel"));
+  parameter->output_channel_ = out_channel;
 
-  if ( (*pad_mode) == lite::PadMode::PadMode_VALID) {
-    std::string pad_valid = "pad_valid";
-    memcpy(parameter->pad_mode_, pad_valid.c_str(), (pad_valid.length() + 1) * sizeof(char));
-  } else if ((*pad_mode) ==  lite::PadMode::PadMode_SAME) {
-    std::string pad_same = "pad_same";
-    memcpy(parameter->pad_mode_, pad_same.c_str(), (pad_same.length() + 1) * sizeof(char));
-  } else if ((*pad_mode) == lite::PadMode::PadMode_NOTSET) {
-    std::string pad_notset = "pad_notset";
-    memcpy(parameter->pad_mode_, pad_notset.c_str(), (pad_notset.length() + 1) * sizeof(char));
-  }
+  auto pad_mode =GetValue<std::string>(p->GetAttr("pad_mode"));
+  memcpy(parameter->pad_mode_, pad_mode.c_str(), (pad_mode.length() + 1) * sizeof(char));
   return parameter.release();
 }
 
