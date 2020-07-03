@@ -35,7 +35,7 @@ using mindspore::lite::OpT_LogicalNot;
 
 
 namespace mindspore::kernel {
-class ArithmeticSelfCPUKernel : public LiteKernelMod {
+class ArithmeticSelfCPUKernel : public LiteKernel {
   typedef void (*ArithmeticSelfRun)(float *input, float *output, int element_size);
   //typedef void (*ArithmeticSelfBroadcastRun)(float *input, float *tile_input,
   //                                      float *output, int element_size, ArithmeticSelfParameter *param);
@@ -43,7 +43,7 @@ class ArithmeticSelfCPUKernel : public LiteKernelMod {
  public:
   explicit ArithmeticSelfCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                    const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernelMod(parameter, inputs, outputs) {
+      : LiteKernel(parameter, inputs, outputs) {
     switch (parameter->type) {
       case OpT_Abs:
         arithmeticSelf_run_ = ElementAbs;
@@ -78,7 +78,6 @@ class ArithmeticSelfCPUKernel : public LiteKernelMod {
     arithmeticSelfParameter_ = (ArithmeticSelfParameter *)parameter;
   }
   ~ArithmeticSelfCPUKernel() override{};
-  void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
 
   int Init() override;
   int InferShape() override;

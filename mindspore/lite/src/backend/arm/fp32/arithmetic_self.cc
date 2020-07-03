@@ -75,10 +75,12 @@ int ArithmeticSelfCPUKernel::Run() {
   return 0;
 }
 
-kernel::LiteKernelMod *CpuArithmeticSelfFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
+kernel::LiteKernel *CpuArithmeticSelfFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                       const std::vector<tensor::Tensor *> &outputs,
                                                       const OpParameter *opParameter, const lite::Context *ctx,
                                                       const kernel::KernelDesc &desc) {
+
+  MS_ASSERT(opParameter != nullptr);
 
   auto *kernel = new ArithmeticSelfCPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->Init();
