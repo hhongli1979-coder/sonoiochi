@@ -137,6 +137,8 @@ TEST_F(TestGraph, LoadGraph) {
   attr->strideW = 1;
   attr->kernelH = 3;
   attr->kernelW = 3;
+  attr->dilateH = 1;
+  attr->dilateW = 1;
 
   node->attr.value = attr;
   node->name = "Conv2D";
@@ -164,7 +166,7 @@ TEST_F(TestGraph, LoadGraph) {
   //================================================================
   size_t weight_size;
   std::string weight_path =
-      "/home/yankai/codelib/serving/mindspore/tests/ut/cpp/kernel/cpu/arm/test_data/conv/convfp32_weight_32_3_3_3.bin";
+      "./convfp32_weight_32_3_3_3.bin";
   auto weight_data_temp =
       reinterpret_cast<float *>(ReadFile(weight_path.c_str(), &weight_size));
   weight->data.resize(sizeof(float) * 32 * 3 * 3 * 3);
@@ -205,7 +207,7 @@ TEST_F(TestGraph, LoadGraph) {
   //===================================================
   size_t input_size;
   std::string input_path =
-      "/home/yankai/codelib/serving/mindspore/tests/ut/cpp/kernel/cpu/arm/test_data/conv/convfp32_input_1_28_28_3.bin";
+      "./convfp32_input_1_28_28_3.bin";
   auto input_data =
       reinterpret_cast<float *>(ReadFile(input_path.c_str(), &input_size));
   //===================================================
@@ -223,7 +225,7 @@ TEST_F(TestGraph, LoadGraph) {
   //===================================================
   size_t output_size;
   std::string output_path =
-    "/home/yankai/codelib/serving/mindspore/tests/ut/cpp/kernel/cpu/arm/test_data/conv/convfp32_out_1_28_28_32.bin";
+    "./convfp32_out_1_28_28_32.bin";
   auto output_data =
     reinterpret_cast<float *>(ReadFile(output_path.c_str(), &output_size));
   //===================================================

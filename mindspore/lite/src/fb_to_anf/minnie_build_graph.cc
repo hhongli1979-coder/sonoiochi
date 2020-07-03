@@ -234,7 +234,7 @@ FuncGraphPtr MinnieBuildGraph::Build(const GraphDef *graph_def) {
     auto cnode = anf_graph_->NewCNode(op_inputs);
     auto node_name = std::string(node_def->name()->c_str());
     cnode->set_fullname_with_scope(node_name);
-    cnode->SetLiteType(TypeIdToType(TypeId::kNumberTypeFloat32));
+//    cnode->SetLiteType(TypeIdToType(TypeId::kNumberTypeFloat32));
     AddNode(tensor_id, cnode);
   }
   std::vector<AnfNodePtr> op_inputs;
@@ -324,9 +324,9 @@ void MinnieBuildGraph::ConverterTensor(const TensorDef *tensordef, ParameterPtr 
     tensor::TensorPtr tensor_info = std::make_shared<tensor::Tensor>(type_id, shape);
 
     // todo set shape info for tensor not support yet
-    // auto tensor_abstract = tensor_info->ToAbstract();
-    // MS_EXCEPTION_IF_NULL(tensor_abstract);
-    // param->set_abstract(tensor_abstract);
+     auto tensor_abstract = tensor_info->ToAbstract();
+     MS_EXCEPTION_IF_NULL(tensor_abstract);
+     param->set_abstract(tensor_abstract);
 
     param_value->set_tensor_shape(shape);
     param_value->set_tensor_type(type_id);

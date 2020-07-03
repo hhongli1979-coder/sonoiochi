@@ -58,6 +58,7 @@ set(MINNIE_SRC
 set(MINNIE_SRC
         ${MINNIE_SRC}
         ${SRC_DIR}/pipeline/static_analysis/dshape.cc
+        ${SRC_DIR}/pipeline/lite/static_analysis/abstract_base.cc
         )
 # KERNEL
 set(MINNIE_SRC

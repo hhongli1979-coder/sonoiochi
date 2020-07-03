@@ -28,7 +28,11 @@ namespace mindspore::kernel {
 int ConvolutionCPUKernel::Init() {
   auto conv_param = (ConvParameter *)opParameter;
   InitConvParam(conv_param);
-  conv_param->input_channel_ = this->inputs_.at(1)->shape().at(3);
+  conv_param->output_batch_ = this->outputs_.front()->shape().at(0);
+  conv_param->input_batch_ = this->inputs_.front()->shape().at(0);
+  conv_param->input_h_ = this->inputs_.front()->shape().at(1);
+  conv_param->input_w_ = this->inputs_.front()->shape().at(2);
+  conv_param->input_channel_ = this->inputs_.front()->shape().at(3);
   conv_param->output_channel_ = this->inputs_.at(1)->shape().at(0);
   auto origin_weight = reinterpret_cast<float *>(inputs_.at(1)->Data());
   packed_weight_ = new Packed;
@@ -64,6 +68,9 @@ int ConvolutionCPUKernel::InferShape() {
   out_shape.at(3) = weight_tensor->shape()[0];
   out_tensor->set_shape(out_shape);
   out_tensor->set_data_type(input_tensor->data_type());
+  auto conv_param = (ConvParameter *)opParameter;
+  conv_param->output_h_ = output_h;
+  conv_param->output_w_ = output_w;
   return 0;
 }
 
