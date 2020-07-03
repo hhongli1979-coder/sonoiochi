@@ -31,9 +31,7 @@
 #include "common/trans.h"
 #include "utils/context/ms_context.h"
 #include "utils/base_ref_extends.h"
-#ifdef ENABLE_DEBUGGER
-#include "debug/debugger/debugger.h"
-#endif
+#include "debug/tensor_load.h"
 
 namespace mindspore {
 namespace session {
@@ -223,6 +221,7 @@ void GPUSession::RunGraph(const GraphId &graph_id, const std::vector<tensor::Ten
     // Run graph on GPU
     Execute(kernel_graph);
   }
+  LoadTensor(kernel_graph);
   // Get result from GPU
   UpdateOutputs(kernel_graph, outputs, inputs);
   // Summary
@@ -264,12 +263,12 @@ py::tuple GPUSession::RunOp(const OpRunInfo &op_run_info, const GraphInfo &graph
   auto kernel_graph = run_op_graphs_[graph_info];
   MS_EXCEPTION_IF_NULL(kernel_graph);
 #ifdef ENABLE_DEBUGGER
-/*  if (debugger_) {
-    std::cout << "pre execute " << std::endl;
-    debugger_->PreExecute(kernel_graph);
-  } else {
-    std::cout << "pre execute, debugger is false " << std::endl;
-  }*/
+//  if (debugger_) {
+//    std::cout << "pre execute " << std::endl;
+//    debugger_->PreExecute(kernel_graph);
+//  } else {
+//    std::cout << "pre execute, debugger is false " << std::endl;
+//  }
 #endif
   // Remove NoOp from execution graph
   opt::RemoveNopNode(kernel_graph.get());
@@ -278,6 +277,7 @@ py::tuple GPUSession::RunOp(const OpRunInfo &op_run_info, const GraphInfo &graph
   // Execute the computation
   LoadInputData(kernel_graph, input_tensors);
   Execute(kernel_graph);
+//  LoadTensor(kernel_graph);
   // Fetch outputs
   VectorRef outputs;
   UpdateOutputs(kernel_graph, &outputs, input_tensors);
@@ -291,16 +291,33 @@ py::tuple GPUSession::RunOp(const OpRunInfo &op_run_info, const GraphInfo &graph
   py::tuple tuple_tensors = py::cast<py::tuple>(tuple_obj);
   std::cout << "in RunOp 2" << std::endl;
 #ifdef ENABLE_DEBUGGER
-/*  if (debugger_) {
-    std::cout << "post execute " << std::endl;
-    debugger_->PostExecute();
-  } else {
-    std::cout << "post execute, debugger is false " << std::endl;
-  }*/
+//  if (debugger_) {
+//    std::cout << "post execute " << std::endl;
+//    debugger_->PostExecute();
+//  } else {
+//    std::cout << "post execute, debugger is false " << std::endl;
+//  }
 #endif
   RunOpClearMemory(kernel_graph.get());
   return tuple_tensors;
 }
+
+void GPUSession::LoadTensor(const std::shared_ptr<KernelGraph> &kernel_graph) const {
+  MS_LOG(INFO) << "Start!";
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+#ifdef ENABLE_DEBUGGER
+  auto runtime_instance = device::KernelRuntimeManager::Instance().GetSingleKernelRuntime(kGPUDevice, device_id_);
+  MS_EXCEPTION_IF_NULL(runtime_instance);
+  DebugServices *debug_services = debugger_->get_debug_services();
+  TensorLoader *tensor_loader = debug_services->get_tensor_loader();
+  tensor_loader->EmptyTensor();
+  uint32_t iter_num = tensor_loader->GetIterNum();
+  tensor_loader->set_iter_num(++iter_num);
+  (void)runtime_instance->LoadData(kernel_graph.get(), debugger_.get());
+#endif
+  MS_LOG(INFO) << "Finish!";
+}
+
 }  // namespace gpu
 }  // namespace session
 }  // namespace mindspore
