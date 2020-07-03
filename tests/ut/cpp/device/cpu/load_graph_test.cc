@@ -130,8 +130,8 @@ TEST_F(TestGraph, LoadGraph) {
   node->attr.type = lite::OpT_Conv2D;
   auto attr = new lite::Conv2DT;
   attr->padMode = lite::PadMode_SAME;
-  attr->channelIn = 1;
-  attr->channelOut = 1;
+  attr->channelIn = 3;
+  attr->channelOut = 32;
   attr->format = lite::Format_NHWC;
   attr->strideH = 1;
   attr->strideW = 1;
@@ -164,7 +164,7 @@ TEST_F(TestGraph, LoadGraph) {
   //================================================================
   size_t weight_size;
   std::string weight_path =
-      "./ut/cpp/kernel/cpu/arm/test_data/conv/convfp32_weight_32_3_3_3.bin";
+      "/home/yankai/codelib/serving/mindspore/tests/ut/cpp/kernel/cpu/arm/test_data/conv/convfp32_weight_32_3_3_3.bin";
   auto weight_data_temp =
       reinterpret_cast<float *>(ReadFile(weight_path.c_str(), &weight_size));
   weight->data.resize(sizeof(float) * 32 * 3 * 3 * 3);
@@ -205,7 +205,7 @@ TEST_F(TestGraph, LoadGraph) {
   //===================================================
   size_t input_size;
   std::string input_path =
-      "./ut/cpp/kernel/cpu/arm/test_data/conv/convfp32_input_1_28_28_3.bin";
+      "/home/yankai/codelib/serving/mindspore/tests/ut/cpp/kernel/cpu/arm/test_data/conv/convfp32_input_1_28_28_3.bin";
   auto input_data =
       reinterpret_cast<float *>(ReadFile(input_path.c_str(), &input_size));
   //===================================================
@@ -223,7 +223,7 @@ TEST_F(TestGraph, LoadGraph) {
   //===================================================
   size_t output_size;
   std::string output_path =
-    "./ut/cpp/kernel/cpu/arm/test_data/conv/convfp32_out_1_28_28_32.bin";
+    "/home/yankai/codelib/serving/mindspore/tests/ut/cpp/kernel/cpu/arm/test_data/conv/convfp32_out_1_28_28_32.bin";
   auto output_data =
     reinterpret_cast<float *>(ReadFile(output_path.c_str(), &output_size));
   //===================================================

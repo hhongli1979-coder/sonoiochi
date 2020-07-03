@@ -38,13 +38,30 @@ PrimitivePtr SetConv2DAttr(const OpDef *nodedef) {
     prim = std::make_shared<Primitive>("Conv2D");
     prim->set_instance_name("Conv2D");
   }
-  prim->set_lite_attr("format", new Format(attrs->format()));
-  prim->set_lite_attr("pad_mode", new PadMode(attrs->padMode()));
-  prim->set_lite_attr("pad_list", new std::vector<int>({attrs->padUp(), attrs->padDown(), attrs->padLeft(), attrs->padRight()}));
-  prim->set_lite_attr("dilation", new std::vector<int>({attrs->dilateH(), attrs->kernelW()}));
-  prim->set_lite_attr("kernel_size", new std::vector<int>({attrs->kernelH(), attrs->kernelW()}));
-  prim->set_lite_attr("stride", new std::vector<int>({1, 1, attrs->strideH(), attrs->strideW()}));
-  prim->set_lite_attr("out_channel", new int(attrs->channelOut()));
+
+  if (attrs->format() == 0) {
+    prim->set_attr("format", MakeValue<std::string>("NCHW"));
+  } else if (attrs->format() == 1) {
+    prim->set_attr("format", MakeValue<std::string>("NHWC"));
+  }
+  if (attrs->padMode() == PadMode::PadMode_NOTSET) {
+    prim->set_attr("pad_mode", MakeValue<std::string>("pad_notset"));
+  } else if (attrs->padMode() == PadMode::PadMode_SAME) {
+    prim->set_attr("pad_mode", MakeValue<std::string>("pad_same"));
+  } else if (attrs->padMode() == PadMode::PadMode_VALID) {
+    prim->set_attr("pad_mode", MakeValue<std::string>("pad_valid"));
+  }
+
+  std::vector<int> pad_list = {attrs->padUp(), attrs->padDown(), attrs->padLeft(),  attrs->padRight()};
+  prim->set_attr("pad_list", MakeValue<std::vector<int>>(pad_list));
+  std::vector<int> dilate = {attrs->dilateH(), attrs->kernelW()};
+  prim->set_attr("dilation", MakeValue<std::vector<int>>(dilate));
+  std::vector<int> kernel_size = {attrs->kernelH(), attrs->kernelW()};
+  prim->set_attr("kernel_size", MakeValue<std::vector<int>>(kernel_size));
+  std::vector<int> stride = {1, 1, attrs->strideH(), attrs->strideW()};
+  prim->set_attr("stride", MakeValue<std::vector<int>>(stride));
+  prim->set_attr("out_channel",MakeValue<int>(attrs->channelOut()));
+  prim->set_attr("group", MakeValue<int>(attrs->group()));
   return prim;
 }
 
