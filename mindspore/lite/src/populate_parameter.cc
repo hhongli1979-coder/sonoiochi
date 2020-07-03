@@ -457,6 +457,7 @@ OpParameter *PopulateParameter(const lite::OpDef &opDef) {
     case lite::OpT_Square:
     case lite::OpT_Sqrt:
     case lite::OpT_Rsqrt:
+    case lite::OpT_LogicalNot:
       return reinterpret_cast<OpParameter *>(PopulateArithmeticSelf(opDef));
     default:
       break;
