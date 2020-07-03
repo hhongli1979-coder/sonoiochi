@@ -28,36 +28,10 @@
 #include "utils/log_adapter.h"
 
 namespace mindspore {
-class TestGraph : public UT::Common {
+class TrainTest : public UT::Common {
  public:
-  TestGraph() {}
+  TrainTest() {}
 };
-// std::string RealPath(const char *path) {
-//  if (path == nullptr) {
-//    MS_LOG(ERROR) << "path is nullptr";
-//    return "";
-//  }
-//  if ((strlen(path)) >= PATH_MAX) {
-//    MS_LOG(ERROR) << "path is too long";
-//    return "";
-//  }
-//  MS_LOG(INFO) << "=====string lens: ====" << strlen(path);
-//  std::shared_ptr<char> resolvedPath(new (std::nothrow) char[PATH_MAX]{0});
-//  if (resolvedPath == nullptr) {
-//    MS_LOG(ERROR)<< "new resolvedPath failed";
-//    return "";
-//  }
-//  MS_LOG(INFO) << "=====real path : " << std::string(path);
-//  std::string realPath = realpath(path, resolvedPath.get());
-//  if (realPath.empty()) {
-//    MS_LOG(ERROR) << "Proto file path is  not valid";
-//    return "";
-//  }
-//  MS_LOG(INFO) << "=====string lens: ====" << strlen(path);
-//  std::string res = resolvedPath.get();
-//
-//  return res;
-//}
 
 char *ReadFile(const char *file, size_t *size) {
   if (file == nullptr) {
@@ -118,7 +92,7 @@ void CompareOutput(float *output_data, std::string file_path) {
   }
 }
 
-TEST_F(TestGraph, LoadGraph) {
+TEST_F(TrainTest, LoadGraph) {
   auto msGraph = std::make_shared<lite::GraphDefT>();
   msGraph->name = "graph";
   auto msSubgraph = std::make_unique<lite::SubGraphDefT>();
