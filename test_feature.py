@@ -26,7 +26,7 @@ from mindspore.ops import functional as F
 from mindspore.ops import operations as P
 from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.common import ms_function
-
+from tests.vm_impl.math_ops_vm_impl import *
 context.set_context(save_graphs=True)
 
 
@@ -160,7 +160,7 @@ def test_assign_one_number():
         def __init__(self):
             super(TensorSetItemNumber, self).__init__()
             self.const = Tensor(np.ones((6, 7, 8)), ms.float32)
-            self.param = Parameter(Tensor(np.arange(6 * 7 * 8).reshape((6, 7, 8)), ms.float32), name="x")
+            self.param = Parameter(Tensor(np.arange(6 * 7 * 8).reshape((6, 7, 8)), ms.float32), name="weight")
             self.value = 99.0
 
         def construct(self, index_0, index_1):
@@ -278,7 +278,7 @@ def test_while_with_param_forward():
         def __init__(self):
             super().__init__()
             self.max = P.ReduceMax()
-            self.param = Parameter(Tensor(np.arange(2 * 2 * 2).reshape((2, 2, 2)), ms.float32), name="x")
+            self.param = Parameter(Tensor(np.arange(2 * 2 * 2).reshape((2, 2, 2)), ms.float32), name="weight")
             self.zero = Tensor(np.zeros(([2,2,2])), ms.float32)
         def construct(self, idx, end, x):
             out = self.zero
@@ -302,7 +302,7 @@ def test_while_with_param_grad():
         def __init__(self):
             super().__init__()
             self.max = P.ReduceMax()
-            self.param = Parameter(Tensor(np.arange(2 * 2 * 2).reshape((2, 2, 2)), ms.float32), name="x")
+            self.param = Parameter(Tensor(np.arange(2 * 2 * 2).reshape((2, 2, 2)), ms.float32), name="weight")
             self.zero = Tensor(np.zeros(([2,2,2])), ms.float32)
         def construct(self, idx, end, x):
             out = self.zero
@@ -336,7 +336,7 @@ def test_while_with_param_basic_grad():
         def __init__(self):
             super().__init__()
             self.max = P.ReduceMax()
-            self.param = Parameter(Tensor(np.arange(2 * 2 * 2).reshape((2, 2, 2)), ms.float32), name="x")
+            self.param = Parameter(Tensor(np.arange(2 * 2 * 2).reshape((2, 2, 2)), ms.float32), name="weight")
             self.zero = Tensor(np.zeros(([2,2,2])), ms.float32)
         def construct(self, idx, end, x):
             out = self.zero
@@ -353,7 +353,7 @@ def test_while_with_param_basic_grad():
         def construct(self, *inputs):
             return C.grad_all(self.net)(*inputs)
         
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=True)
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend", save_graphs=True)
     while_net = MyWhileNet()
     net = GradNet(while_net)
     idx = Tensor(np.array(0), dtype=ms.int32)
@@ -361,13 +361,36 @@ def test_while_with_param_basic_grad():
     x = Tensor(np.random.randn(2, 2, 2).astype(np.float32), dtype=ms.float32)
     out = net(idx, end, x)
 
+def test_with_param_if_by_if_forward():
+    class MyIfByIfNet(nn.Cell):
+        def __init__(self): 
+            super().__init__()
+            self.max = P.ReduceMax()
+            self.param = Parameter(Tensor(np.arange(2 * 2 * 2).reshape((2, 2, 2)), ms.float32), name="weight")
+            self.zero = Tensor(np.zeros(([2,2,2])), ms.float32)
+            
+        def construct(self, a, b, x):
+            out = self.zero
+            if a < b:
+                out = out + x + self.param
+            if a == b:
+                out = out+ x*3 + self.param
+            return out
+        
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=True)
+    if_net = MyIfByIfNet()
+    net = if_net
+    idx = Tensor(np.array(0), dtype=ms.int32)
+    end = Tensor(np.array(4), dtype=ms.int32)
+    x = Tensor(np.random.randn(2, 2, 2).astype(np.float32), dtype=ms.float32)
+    out = net(idx, end, x)
 
 def test_with_param_if_by_if_grad():
     class MyIfByIfNet(nn.Cell):
         def __init__(self): 
             super().__init__()
             self.max = P.ReduceMax()
-            self.param = Parameter(Tensor(np.arange(2 * 2 * 2).reshape((2, 2, 2)), ms.float32), name="x")
+            self.param = Parameter(Tensor(np.arange(2 * 2 * 2).reshape((2, 2, 2)), ms.float32), name="weight")
             self.zero = Tensor(np.zeros(([2,2,2])), ms.float32)
         def construct(self, a, b, x):
             out = self.zero
@@ -398,7 +421,7 @@ def test_with_param_if_by_if_grad_parameter():
         def __init__(self): 
             super().__init__()
             self.max = P.ReduceMax()
-            self.param = Parameter(Tensor(np.arange(2 * 2 * 2).reshape((2, 2, 2)), ms.float32), name="x")
+            self.param = Parameter(Tensor(np.arange(2 * 2 * 2).reshape((2, 2, 2)), ms.float32), name="weight")
             self.zero = Tensor(np.zeros(([2,2,2])), ms.float32)
         def construct(self, a, b, x):
             out = self.zero
@@ -430,7 +453,7 @@ def test_with_param_if_by_if_grad_param_excute_null():
         def __init__(self): 
             super().__init__()
             self.max = P.ReduceMax()
-            self.param = Parameter(Tensor(np.arange(2 * 2 * 2).reshape((2, 2, 2)), ms.float32), name="x")
+            self.param = Parameter(Tensor(np.arange(2 * 2 * 2).reshape((2, 2, 2)), ms.float32), name="weight")
             self.zero = Tensor(np.zeros(([2,2,2])), ms.float32)
         def construct(self, a, b, x):
             out = self.zero
@@ -459,7 +482,7 @@ def test_if_by_if_return_inside_grad():
         def __init__(self): 
             super().__init__()
             self.max = P.ReduceMax()
-            self.param = Parameter(Tensor(np.arange(2 * 2 * 2).reshape((2, 2, 2)), ms.float32), name="x")
+            self.param = Parameter(Tensor(np.arange(2 * 2 * 2).reshape((2, 2, 2)), ms.float32), name="weight")
             self.zero = Tensor(np.zeros(([2,2,2])), ms.float32)
         def construct(self, a, b, x):
             out = self.zero

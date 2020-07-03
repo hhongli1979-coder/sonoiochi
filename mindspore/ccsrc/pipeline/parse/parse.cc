@@ -924,6 +924,7 @@ FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object
 
   TraceManager::DebugTrace(std::make_shared<TraceIfStmtAfterBranch>(block->func_graph()->debug_info()));
   FunctionBlockPtr after_block = MakeFunctionBlock(*this);
+  after_block->func_graph()->set_flag(FUNC_GRAPH_FLAG_NOT_INLINE, true);
   TraceManager::EndTrace();
 
   // process the if-true branch

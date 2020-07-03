@@ -167,8 +167,8 @@ class _Context:
             self._context_switches.push(True, None)
         else:
             if self.enable_debug_runtime:
-                self.set_backend_policy("ge")
-            self._context_switches.push(False, None)
+                self.set_backend_policy("vm")
+            self._context_switches.push(True, None)
 
     def set_backend_policy(self, policy):
         success = self._context_handle.set_backend_policy(policy)
