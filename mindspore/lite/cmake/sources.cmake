@@ -77,10 +77,12 @@ set(MINNIE_SRC
         ${SRC_DIR}/../lite/src/context.cc
         ${SRC_DIR}/../lite/src/executor.cc
         ${SRC_DIR}/../lite/src/lite_session.cc
+        ${SRC_DIR}/../lite/src/lite_kernel.cc
         ${SRC_DIR}/../lite/src/op_factory.cc
         ${SRC_DIR}/../lite/src/op_registry.cc
         ${SRC_DIR}/../lite/src/populate_parameter.cc
         ${SRC_DIR}/../lite/src/session.cc
+        ${SRC_DIR}/../lite/src/train/lite_kernel_runtime.cc
         ${SRC_DIR}/../lite/src/train/train_session.cc
         #     ${SRC_DIR}/device/cpu/arm/runtime/thread_pool.cc
   #      ${SRC_DIR}/device/cpu/arm/runtime/runtime_api.cc
@@ -116,6 +118,7 @@ set(MINNIE_SRC
         ${SRC_DIR}/../lite/src/backend/arm/fp32/fullconnection.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/bias.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/concat.cc
+        ${SRC_DIR}/../lite/src/backend/arm/fp32/matmul.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/reshape.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/pooling.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/activation.cc

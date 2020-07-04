@@ -74,7 +74,6 @@ FuncGraphPtr LoadModel(const char *model_buf, size_t size, const std::string &de
 
 std::shared_ptr<MSSession> MSSession::CreateSession(const std::string &device, uint32_t device_id) {
   auto trainSession = session::SessionFactory::Get().Create(device);
-  // nullptr
   auto session = std::make_shared<mindspore::inference::Session>(trainSession);
   return session;
 }

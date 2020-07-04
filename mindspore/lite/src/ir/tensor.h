@@ -23,6 +23,7 @@
 #include "include/ms_tensor.h"
 #include "ir/dtype/type.h"
 #include "src/allocator.h"
+#include "mindspore/lite/schema/ms_generated.h"
 
 namespace mindspore {
 namespace tensor {
@@ -69,6 +70,19 @@ class Tensor : public MetaTensor {
     return 0;
   }
 
+  int FreeData(lite::Allocator *allocator = nullptr) {
+    if (nullptr == this->data_) {
+      return 0;
+    }
+    if (nullptr == allocator) {
+      free (this->data_);
+    } else {
+      allocator->Free(this->data_);
+    }
+
+    return 0;
+  }
+
   void *Data() {
     return data_;
   }
@@ -83,11 +97,25 @@ class Tensor : public MetaTensor {
 
   void SetConst(bool isConst) {
     this->isConst = isConst;
+    this->refCount = lite::MSCONST_WEIGHT_REFCOUNT;
+  }
+
+  size_t RefCount() {
+    return this->refCount;
+  }
+
+  void SetRefCount(size_t refCount) {
+    this->refCount = refCount;
+  }
+
+  void decRefCount() {
+    this->refCount--;
   }
 
  protected:
   void *data_ = nullptr;
   bool isConst = false;
+  size_t refCount = 0;
 };
 
 using TensorPtr = std::shared_ptr<Tensor>;

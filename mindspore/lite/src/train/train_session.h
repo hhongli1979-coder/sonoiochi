@@ -28,7 +28,6 @@ struct KernelRelation {
     std::string node_full_name;
     std::vector<tensor::Tensor *> input_tensor;
     std::vector<tensor::Tensor *> output_tensor;
-    bool is_conv2D = false;
     CNodePtr cnode;
 };
 
@@ -49,7 +48,7 @@ class TrainSession : public SessionBasic {
  private:
   int BuildKernelInputAndOutputFromFuncGraph(const KernelGraphPtr &kernel_graph);
   void SetKernelInfo(const KernelGraph *kernel_graph);
-  void BuildKernel(const KernelGraph *kernel_graph);
+  int BuildKernel(const KernelGraph *kernel_graph);
   lite::LiteInferKernelRuntime runtime_;
   std::map<std::string, KernelRelation> kernel_relation_infos_;
 };
