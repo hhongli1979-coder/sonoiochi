@@ -26,13 +26,13 @@
 
 namespace mindspore {
 namespace opt {
-class KernelSelect {
+class KernelSelect : public device::ascend::KernelSelecter{
  public:
   KernelSelect() = default;
   virtual ~KernelSelect() = default;
-  virtual void SelectKernel(const CNodePtr &cnode) { device::ascend::SelectKernelInfo(cnode); }
+  virtual void SelectKernel(const CNodePtr &cnode) { device::ascend::KernelSelecter::SelectKernelInfo(cnode); }
 };
-using KernelSelectPtr = std::shared_ptr<KernelSelect>;
+using KernelSelectPtr = std::shared_ptr<device::ascend::KernelSelecter>;
 
 class SupportedChecker {
  public:

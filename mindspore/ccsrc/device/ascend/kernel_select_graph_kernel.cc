@@ -95,7 +95,6 @@ void UpdateKernelInfo(const std::vector<AnfNodePtr> &node_list) {
           auto selected_kernel_info_ptr = kernel_info_list[index];
           ResetKernelBuildInfo(cnode);
           AnfAlgo::SetSelectKernelBuildInfo(selected_kernel_info_ptr, cnode.get());
-          SetTensorDeviceInfo(*selected_kernel_info_ptr, cnode);
           break;
         }
     }
@@ -298,9 +297,9 @@ void UpdateInputsKernelInfo(const CNodePtr &kernel_node, const std::vector<AnfNo
   }
 }
 
-void UpdateEquivFormat(const std::vector<std::pair<AnfNodePtr, size_t>> &output_index,
-                       const std::vector<AnfNodePtr> &node_list, const FuncGraphPtr &func_graph,
-                       const FuncGraphManagerPtr &mng) {
+void KernelSelecter::UpdateEquivFormat(const std::vector<std::pair<AnfNodePtr, size_t>> &output_index,
+                                       const std::vector<AnfNodePtr> &node_list, const FuncGraphPtr &func_graph,
+                                       const FuncGraphManagerPtr &mng) {
   MS_EXCEPTION_IF_NULL(mng);
   for (size_t i = 0; i < node_list.size(); ++i) {
     // select nodes in subgraph.
@@ -391,10 +390,11 @@ void CheckFormatsAndDtypes(const CNodePtr &kernel_node, const std::vector<AnfNod
   }
 }
 
-void UpdateFormatsAndDtypes(const CNodePtr &kernel_node, const std::vector<AnfNodePtr> &node_list,
-                            const std::vector<AnfNodePtr> &input_list, const std::vector<bool> &need_update,
-                            const std::vector<std::string> &graph_input_format,
-                            const std::vector<TypeId> &graph_input_type) {
+void KernelSelecter::UpdateFormatsAndDtypes(const CNodePtr &kernel_node, const std::vector<AnfNodePtr> &node_list,
+                                            const std::vector<AnfNodePtr> &input_list,
+                                            const std::vector<bool> &need_update,
+                                            const std::vector<std::string> &graph_input_format,
+                                            const std::vector<TypeId> &graph_input_type) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   // update graph input format and dtype use inner ops.
   size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
@@ -474,10 +474,9 @@ void SetGraphKernelInfo(const CNodePtr &kernel_node, const std::vector<std::pair
   auto graph_selected_info = graph_info_builder.Build();
   MS_EXCEPTION_IF_NULL(graph_selected_info);
   AnfAlgo::SetSelectKernelBuildInfo(graph_selected_info, kernel_node.get());
-  SetTensorDeviceInfo(*graph_selected_info, kernel_node);
 }
 
-void SelectGraphKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &func_graph) {
+void KernelSelecter::SelectGraphKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   MS_EXCEPTION_IF_NULL(func_graph);
 

@@ -438,7 +438,7 @@ void AscendSession::CompileChildGraph(const KernelGraphPtr &child_graph) {
     DumpIR(file_path, child_graph);
   }
   // select kernel build info
-  SelectKernel(*child_graph);
+  SelectKernel(child_graph);
   if (save_graphs) {
     std::string file_path =
       save_graphs_path + "/" + "select_kernel_after" + "_graph_" + std::to_string(child_graph->graph_id()) + ".ir";
@@ -543,7 +543,7 @@ void AscendSession::BuildOp(const OpRunInfo &op_run_info, const GraphInfo &graph
   MS_EXCEPTION_IF_NULL(graph);
   opt::RunOpAscendBackendIRFusionOptimization(graph);
   // kernel select
-  SelectKernel(*graph);
+  SelectKernel(graph);
   // optimize
   RunOpHardwareOptimize(graph);
   // init runtime resource
@@ -583,12 +583,15 @@ py::tuple AscendSession::RunOp(const OpRunInfo &op_run_info, const GraphInfo &gr
 }
 
 // compile graph steps
-void AscendSession::SelectKernel(const KernelGraph &kernel_graph) const {
+void AscendSession::SelectKernel(const KernelGraphPtr &kernel_graph) const {
   MS_LOG(INFO) << "Start!";
   size_t raise_precision_count = 0;
   size_t reduce_precision_count = 0;
-  for (const auto &cnode : kernel_graph.execution_order()) {
-    auto status = device::ascend::SelectKernelInfo(cnode);
+  auto exec_list = kernel_graph->execution_order();
+  std::list<CNodePtr> weight_out_nodes;
+  for (const auto &cnode : exec_list) {
+    auto kernel_selecter = device::ascend::KernelSelecter();
+    auto status = kernel_selecter.SelectKernelInfo(cnode);
     if (status == device::ascend::kStatusRaisePrecision) {
       raise_precision_count++;
     } else if (status == device::ascend::kStatusReducePrecision) {

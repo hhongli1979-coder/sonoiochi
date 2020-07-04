@@ -62,6 +62,8 @@ class KernelInfo {
   void set_stream_distinction_label(uint32_t stream_distinction_label) {
     stream_distinction_label_ = stream_distinction_label;
   }
+  bool is_reused_node() const { return is_resued_node_; }
+  void SetReusedFlag(bool is_reused_node) { is_reused_node = is_resued_node_; }
   void set_graph_id(uint32_t graph_id) { graph_id_ = graph_id; }
   uint32_t graph_id() const { return graph_id_; }
   bool operator==(const KernelInfo &other) const;
@@ -79,6 +81,7 @@ class KernelInfo {
   uint32_t stream_distinction_label_;
   // record which graph the node belong to
   uint32_t graph_id_;
+  bool is_resued_node_;
 };
 }  // namespace device
 }  // namespace mindspore

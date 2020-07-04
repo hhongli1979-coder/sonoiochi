@@ -397,7 +397,7 @@ ParameterPtr KernelGraph::NewParameter(const ParameterPtr &parameter) {
   std::vector<TypeId> init_data_type = {};
   for (size_t i = 0; i < output_tensor_num; i++) {
     TypeId infer_data_type = AnfAlgo::GetOutputInferDataType(new_parameter, i);
-    init_data_type.push_back(AnfAlgo::IsParameterWeight(new_parameter) ? kTypeUnknown : infer_data_type);
+    init_data_type.push_back(infer_data_type);
   }
   // set the format of parameter to DEFAULT_FORMAT
   kernel_build_info_builder->SetOutputsFormat(std::vector<std::string>(output_tensor_num, kOpFormat_DEFAULT));
@@ -435,7 +435,7 @@ std::vector<AnfNodePtr> KernelGraph::SplitTupleValueNodeToNodeList(const ValueNo
     // set the format of value_node to DEFAULT_FORMAT
     kernel_build_info_builder->SetOutputsFormat({kOpFormat_DEFAULT});
     // set value node initial device data type = infer data type
-    kernel_build_info_builder->SetOutputsDeviceType({kTypeUnknown});
+    kernel_build_info_builder->SetOutputsDeviceType({AnfAlgo::GetOutputInferDataType(value_node, index)});
     AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_builder->Build(), new_value_node.get());
     AnfAlgo::SetGraphId(graph_id_, new_value_node.get());
     AddValueNodeToGraph(new_value_node);
