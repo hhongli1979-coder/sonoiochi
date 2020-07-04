@@ -32,6 +32,9 @@
 #include "backend/arm/opclib/power.h"
 #include "mindspore/lite/schema/op_generated.h"
 #include "mindspore/lite/schema/op_type_generated.h"
+#include "backend/arm/opclib/arg_min_max.h"
+#include "backend/arm/opclib/cast.h"
+
 namespace mindspore::kernel {
 PoolingParameter *PopulatePoolingParam(const lite::OpDef &opDef) {
   auto pooling_attr = opDef.attr_as_Pooling();
@@ -406,6 +409,27 @@ PowerParameter *PopulatePowerParameter(const lite::OpDef &opDef) {
   return parameter.release();
 }
 
+ArgMinMaxParameter *PopulateArgMinMaxParam(const lite::OpDef &opDef) {
+  std::unique_ptr<ArgMinMaxParameter> parameter = std::make_unique<ArgMinMaxParameter>();
+  auto param = opDef.attr_as_ArgMax();
+  parameter->op_parameter_.type = opDef.attr_type();
+  parameter->axis_ = param->axis();
+  parameter->topk_ = param->topK();
+  parameter->axis_type_ = param->axisType();
+  parameter->out_value_ = param->outMaxValue();
+  parameter->keep_dims_ = param->keepDims();
+  return parameter.release();
+}
+
+CastParameter *PopulateCastParam(const lite::OpDef &opDef) {
+  std::unique_ptr<CastParameter> parameter = std::make_unique<CastParameter>();
+  auto param = opDef.attr_as_Cast();
+  parameter->op_parameter_.type = opDef.attr_type();
+  parameter->src_type_ = param->srcT();
+  parameter->dst_type_ = param->dstT();
+  return parameter.release();
+}
+
 OpParameter *PopulateParameter(const lite::OpDef &opDef) {
   auto op_type = opDef.attr_type();
   switch (op_type) {
@@ -433,6 +457,11 @@ OpParameter *PopulateParameter(const lite::OpDef &opDef) {
       return reinterpret_cast<OpParameter *>(PopulateArithmetic(opDef));
     case lite::OpT_BiasAdd:
       return reinterpret_cast<OpParameter *>(new ArithmeticParameter());
+    case lite::OpT_ArgMax:
+    case lite::OpT_ArgMin:
+      return reinterpret_cast<OpParameter *>(PopulateArgMinMaxParam(opDef));
+    case lite::OpT_Cast:
+      return reinterpret_cast<OpParameter *>(PopulateCastParam(opDef));
     default:
       break;
   }
