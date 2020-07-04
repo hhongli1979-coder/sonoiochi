@@ -24,11 +24,11 @@
 #include "src/backend/arm/opclib/activation.h"
 
 namespace mindspore::kernel {
-class ActivationCPUKernel : public LiteKernelMod {
+class ActivationCPUKernel : public LiteKernel {
  public:
   explicit ActivationCPUKernel(ActivationParameter *param, const std::vector<tensor::Tensor *> &inputs,
                                const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernelMod((OpParameter *)param, inputs, outputs), type_(param->type_), alpha_(param->alpha_){};
+      : LiteKernel((OpParameter *)param, inputs, outputs), type_(param->type_), alpha_(param->alpha_){};
   ~ActivationCPUKernel() override{};
   void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
 

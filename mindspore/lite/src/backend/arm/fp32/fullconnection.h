@@ -23,11 +23,11 @@
 #include "src/backend/arm/opclib/fullconnection.h"
 
 namespace mindspore::kernel {
-class FullconnectionCPUKernel : public LiteKernelMod {
+class FullconnectionCPUKernel : public LiteKernel {
  public:
   explicit FullconnectionCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                    const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernelMod(parameter, inputs, outputs){};
+      : LiteKernel(parameter, inputs, outputs){};
   ~FullconnectionCPUKernel() override = default;
 
   int Init() override;

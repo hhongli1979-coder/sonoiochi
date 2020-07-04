@@ -23,11 +23,11 @@
 #include "src/backend/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {
-class ConcatUint8CPUKernel : public LiteKernelMod {
+class ConcatUint8CPUKernel : public LiteKernel {
  public:
   explicit ConcatUint8CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                 const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernelMod(parameter, inputs, outputs){};
+      : LiteKernel(parameter, inputs, outputs){};
   ~ConcatUint8CPUKernel() override { delete quant_concat_parm_; };
   void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
 

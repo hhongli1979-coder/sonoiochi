@@ -24,11 +24,11 @@
 #include "src/backend/arm/opclib/winograd_transform.h"
 
 namespace mindspore::kernel {
-class Convolution3x3CPUKernel : public LiteKernelMod {
+class Convolution3x3CPUKernel : public LiteKernel {
  public:
   explicit Convolution3x3CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                    const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernelMod(parameter, inputs, outputs){};
+      : LiteKernel(parameter, inputs, outputs){};
   ~Convolution3x3CPUKernel() override {
     free(transformed_filter_addr_);
     free(new_bias_data_);

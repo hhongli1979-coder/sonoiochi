@@ -28,7 +28,7 @@ using mindspore::lite::OpT_Mul;
 using mindspore::lite::OpT_Sub;
 
 namespace mindspore::kernel {
-class ArithmeticCPUKernel : public LiteKernelMod {
+class ArithmeticCPUKernel : public LiteKernel {
   typedef void (*ArithmeticRun)(float *input0, float *input1, float *output, int element_size);
   typedef void (*ArithmeticBroadcastRun)(float *input0, float *input1, float *tile_input0, float *tile_input1,
                                          float *output, int element_size, ArithmeticParameter *param);
@@ -36,7 +36,7 @@ class ArithmeticCPUKernel : public LiteKernelMod {
  public:
   explicit ArithmeticCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernelMod(parameter, inputs, outputs) {
+      : LiteKernel(parameter, inputs, outputs) {
     switch (parameter->type) {
       case OpT_Mul:
         arithmetic_run_ = ElementMul;

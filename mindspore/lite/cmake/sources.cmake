@@ -13,13 +13,6 @@ set(MINNIE_SRC
         ${SRC_DIR}/gvar/logging_level.cc
         ${SRC_DIR}/common/trans.cc
         ${SRC_DIR}/common/lite/trans_extends.cc
-        ${SRC_DIR}/utils/any.cc
-        ${SRC_DIR}/utils/base_ref.cc
-        ${SRC_DIR}/utils/graph_utils.cc
-        ${SRC_DIR}/utils/log_adapter.cc
-        ${SRC_DIR}/utils/misc.cc
-        ${SRC_DIR}/utils/profile.cc
-        ${SRC_DIR}/utils/lite/graph_utils_extends.cc
         ${SRC_DIR}/debug/info.cc
         ${SRC_DIR}/debug/trace_base.cc
         ${SRC_DIR}/debug/trace_info.cc
@@ -101,6 +94,14 @@ set(MINNIE_SRC
 set(MINNIE_SRC
         ${MINNIE_SRC}
         ${SRC_DIR}/../lite/src/fb_to_anf/minnie_build_graph.cc
+        ${SRC_DIR}/utils/any.cc
+        ${SRC_DIR}/utils/base_ref.cc
+        ${SRC_DIR}/utils/base_ref_utils.cc
+        ${SRC_DIR}/utils/graph_utils.cc
+        ${SRC_DIR}/utils/log_adapter.cc
+        ${SRC_DIR}/utils/misc.cc
+        ${SRC_DIR}/utils/profile.cc
+        ${SRC_DIR}/utils/lite/graph_utils_extends.cc
         )
 # ARM
 set(MINNIE_SRC

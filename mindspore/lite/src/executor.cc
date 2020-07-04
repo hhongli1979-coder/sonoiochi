@@ -17,7 +17,7 @@
 #include "mindspore/lite/src/executor.h"
 
 namespace mindspore::lite {
-int ExecuteKernels(std::vector<kernel::LiteKernelMod *> &kernels, Allocator *allocator) {
+int ExecuteKernels(std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator) {
   for (auto *kernel : kernels) {
     MS_ASSERT(nullptr != kernel);
     auto &outputs = kernel->GetOutputs();
@@ -30,7 +30,7 @@ int ExecuteKernels(std::vector<kernel::LiteKernelMod *> &kernels, Allocator *all
       MS_LOG(ERROR) << "run kernel failed, name: " << kernel->name() << ", type: " << kernel->type_str();
       return ret;
     }
-    // todo free input
+    // todo free input(hangangqiang)
   }
   return 0;
 }

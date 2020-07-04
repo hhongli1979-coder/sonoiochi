@@ -32,7 +32,7 @@ class LiteInferenceSession : public Session {
   ~LiteInferenceSession();
   int Init(mindspore::lite::Context *context);
   int CompileGraph(const mindspore::lite::GraphDef *graphdef);
-  std::vector<kernel::LiteKernelMod *> GetKernels() const;
+  std::vector<kernel::LiteKernel *> GetKernels() const;
   std::vector<tensor::Tensor *> &GetInputs() { return this->inTensors; }
   std::vector<tensor::Tensor *> &GetOutputs() { return this->outTensors; }
 
@@ -66,7 +66,7 @@ class LiteInferenceSession : public Session {
   int SortKernels();
 
  protected:
-  std::vector<kernel::LiteKernelMod *> kernels;
+  std::vector<kernel::LiteKernel *> kernels;
   std::vector<tensor::Tensor *> tensors;
   std::vector<tensor::Tensor *> inTensors;
   std::vector<tensor::Tensor *> outTensors;

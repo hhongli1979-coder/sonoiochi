@@ -24,11 +24,11 @@
 #include "src/backend/arm/opclib/nhwc2nchw.h"
 
 namespace mindspore::kernel {
-class Nhwc2NchwCPUKernel : public LiteKernelMod {
+class Nhwc2NchwCPUKernel : public LiteKernel {
  public:
   explicit Nhwc2NchwCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                               const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernelMod(parameter, inputs, outputs){};
+      : LiteKernel(parameter, inputs, outputs){};
   ~Nhwc2NchwCPUKernel() override = default;
 
   int Init() override;

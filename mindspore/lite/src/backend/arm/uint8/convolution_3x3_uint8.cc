@@ -85,7 +85,7 @@ int Convolution3x3Uint8CPUKernel::Run() {
   return 0;
 }
 
-kernel::LiteKernelMod *CpuConv3x3Uint8KernelCreator(const std::vector<tensor::Tensor *> &inputs,
+kernel::LiteKernel *CpuConv3x3Uint8KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                     const std::vector<tensor::Tensor *> &outputs,
                                                     const OpParameter *opParameter, const lite::Context *ctx,
                                                     const kernel::KernelDesc &desc) {

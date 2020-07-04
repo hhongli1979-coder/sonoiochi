@@ -19,7 +19,7 @@
 #include "mindspore/lite/src/lite_session.h"
 
 using mindspore::lite::Context;
-using mindspore::kernel::LiteKernelMod;
+using mindspore::lite::Context;
 
 namespace mindspore::lite::inference {
 
@@ -66,7 +66,7 @@ int LiteInferenceSession::CompileGraph(const mindspore::lite::GraphDef *graphDef
   return 0;
 }
 
-std::vector<LiteKernelMod *> LiteInferenceSession::GetKernels() const { return this->kernels; }
+std::vector<kernel::LiteKernel *> LiteInferenceSession::GetKernels() const { return this->kernels; }
 
 int LiteInferenceSession::CompileGraph(const lite::SubGraphDef *subGraphDef, Context *context) {
   if (subGraphDef == nullptr) {

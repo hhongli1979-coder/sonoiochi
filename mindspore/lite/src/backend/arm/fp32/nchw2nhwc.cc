@@ -51,7 +51,7 @@ int Nchw2NhwcCPUKernel::Run() {
   return 0;
 }
 
-kernel::LiteKernelMod *CpuNchw2NhwcFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
+kernel::LiteKernel *CpuNchw2NhwcFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                       const std::vector<tensor::Tensor *> &outputs,
                                                       const OpParameter *opParameter, const lite::Context *ctx,
                                                       const kernel::KernelDesc &desc) {

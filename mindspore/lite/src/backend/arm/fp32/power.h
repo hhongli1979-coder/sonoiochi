@@ -24,11 +24,11 @@
 #include "src/backend/arm/opclib/power.h"
 
 namespace mindspore::kernel {
-class PowerCPUKernel : public LiteKernelMod {
+class PowerCPUKernel : public LiteKernel {
  public:
   explicit PowerCPUKernel(PowerParameter *param, const std::vector<tensor::Tensor *> &inputs,
                           const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernelMod((OpParameter *)param, inputs, outputs),
+      : LiteKernel((OpParameter *)param, inputs, outputs),
         power_(param->power_),
         scale_(param->scale_),
         shift_(param->shift_){};

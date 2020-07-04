@@ -27,41 +27,60 @@
 #include "device/device_address.h"
 #include "src/lite_kernel.h"
 #include "session/kernel_graph.h"
-namespace mindspore::lite::cpu {
+namespace mindspore::lite {
 class LiteInferKernelRuntime : public device::KernelRuntime {
  public:
   LiteInferKernelRuntime() = default;
   ~LiteInferKernelRuntime() override = default;
 
   bool Init() override { return true; }
+
   bool Run(session::KernelGraph *graph) override {
-    std::vector<kernel::LiteKernelMod *> kernels;
-    auto nodes = kernel_graph->execution_order();
+    MS_EXCEPTION_IF_NULL(graph);
+    std::vector<kernel::LiteKernel *> kernels;
+    auto nodes = graph->execution_order();
     for (const auto &node : nodes) {
-      auto liteKernelMod = dynamic_cast<kernel::LiteKernelMod *>(AnfAlgo::GetKernelMod(node));
-      kernels.emplace_back(liteKernelMod);
+      auto liteKernel = dynamic_cast<kernel::LiteKernel *>(AnfAlgo::GetKernelMod(node));
+      if (liteKernel == nullptr) {
+        continue;
+      }
+      kernels.emplace_back(liteKernel);
     }
-    //    auto ret = ExecuteKernel(kernels);
-    //    return ret;
-    return false;
+    auto ret = ExecuteKernels(kernels);
+    return 0 == ret;
   }
+
   void AssignKernelAddress(session::KernelGraph *graph){};
+
   void BindInputOutput(const session::KernelGraph *graph, const std::vector<tensor::TensorPtr> &inputs,
-                       VectorRef *outputs){};
+                       VectorRef *outputs) {
+    MS_EXCEPTION_IF_NULL(graph);
+    auto execution_order = graph->execution_order();
+    // todo(yankai)
+    auto liteKernel = dynamic_cast<kernel::LiteKernel *>(AnfAlgo::GetKernelMod(execution_order.front()));
+    auto input_tensor = liteKernel->GetInputs();
+    for (size_t i = 0; i < input_tensor.size(); ++i) {
+      if (input_tensor[i]->IsConst() && input_tensor[i]->Data() != nullptr) {
+        continue;
+      }
+      input_tensor[i]->SetData(inputs[i]->Data());
+    }
+
+    auto output_tensors = liteKernel->GetOutputs();
+    for (auto output_tensor : output_tensors) {
+      tensor::TensorPtr output_tensor_ptr(output_tensor);
+      outputs->push_back(output_tensor_ptr);
+    }
+  };
 
  protected:
   bool SyncStream() override { return true; };
   device::DeviceAddressPtr CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
-                                       TypeId type_id) override {
+                                               TypeId type_id) override {
     return nullptr;
   };
-
- private:
-  //  minnie::Allocator *mem_allocator;
-  std::vector<Tensor *> all_tensors;
-  KernelGraphPtr kernel_graph;
 };
 
-}  // namespace mindspore::lite::cpu
+}  // namespace mindspore::lite
 
 #endif  // MINDSPORE_CCSRC_DEVICE_CPU_CPU_KERNEL_RUNTIME_H_

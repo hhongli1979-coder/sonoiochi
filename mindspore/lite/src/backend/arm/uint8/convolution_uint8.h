@@ -24,11 +24,11 @@
 #include "src/backend/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {
-class ConvolutionUint8CPUKernel : public LiteKernelMod {
+class ConvolutionUint8CPUKernel : public LiteKernel {
  public:
   explicit ConvolutionUint8CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                      const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernelMod(parameter, inputs, outputs){};
+      : LiteKernel(parameter, inputs, outputs){};
   ~ConvolutionUint8CPUKernel() override {
     delete conv_param_;
     delete packed_weight_;

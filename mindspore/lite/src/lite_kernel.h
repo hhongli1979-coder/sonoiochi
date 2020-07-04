@@ -41,9 +41,9 @@ struct KernelDesc {
   }
 };
 
-class LiteKernelMod : public KernelMod {
+class LiteKernel : public KernelMod {
  public:
-  explicit LiteKernelMod(OpParameter *opParameter, const std::vector<tensor::Tensor *> &inputs,
+  explicit LiteKernel(OpParameter *opParameter, const std::vector<tensor::Tensor *> &inputs,
                          const std::vector<tensor::Tensor *> &outputs)
       : opParameter(opParameter) {
     SetInputs(inputs);
@@ -85,11 +85,11 @@ class LiteKernelMod : public KernelMod {
   OpParameter *opParameter;
   std::vector<tensor::Tensor *> inputs_;
   std::vector<tensor::Tensor *> outputs_;
-  std::vector<LiteKernelMod *> in_kernel_;
-  std::vector<LiteKernelMod *> out_kernel_;
+  std::vector<LiteKernel *> in_kernel_;
+  std::vector<LiteKernel *> out_kernel_;
 };
 
-typedef LiteKernelMod *(*KernelCreator)(const std::vector<tensor::Tensor *> &inputs,
+typedef LiteKernel *(*KernelCreator)(const std::vector<tensor::Tensor *> &inputs,
                                         const std::vector<tensor::Tensor *> &outputs, const OpParameter *opParameter,
                                         const lite::Context *ctx, const KernelDesc &desc);
 
@@ -98,7 +98,7 @@ typedef LiteKernelMod *(*KernelCreator)(const std::vector<tensor::Tensor *> &inp
 //                                        const lite::Context *ctx, const KernelDesc &desc);
 
 class LiteKernelModUtil {
-  int SetInput(LiteKernelMod &kernelMod, std::vector<tensor::Tensor *> inputs);
+  int SetInput(LiteKernel &kernelMod, std::vector<tensor::Tensor *> inputs);
 };
 }  // namespace mindspore::kernel
 

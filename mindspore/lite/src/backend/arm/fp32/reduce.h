@@ -24,11 +24,11 @@
 #include "src/backend/arm/opclib/reduce.h"
 
 namespace mindspore::kernel {
-class ReduceCPUKernel : public LiteKernelMod {
+class ReduceCPUKernel : public LiteKernel {
  public:
   explicit ReduceCPUKernel(ReduceParameter *param, const std::vector<tensor::Tensor *> &inputs,
                            const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernelMod((OpParameter *)param, inputs, outputs),
+      : LiteKernel((OpParameter *)param, inputs, outputs),
         keep_dims_(param->keep_dims_),
         num_axes_(param->num_axes_),
         mode_(param->mode_) {

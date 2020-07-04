@@ -23,11 +23,11 @@
 #include "src/backend/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {
-class SoftmaxCPUKernel : public LiteKernelMod {
+class SoftmaxCPUKernel : public LiteKernel {
  public:
   explicit SoftmaxCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                             const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernelMod(parameter, inputs, outputs){};
+      : LiteKernel(parameter, inputs, outputs){};
   ~SoftmaxCPUKernel() override = default;
 
   int Init() override;
