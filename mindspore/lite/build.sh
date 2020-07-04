@@ -144,16 +144,16 @@ buildlite() {
             checkndk
             cmake -DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK}/build/cmake/android.toolchain.cmake" -DANDROID_NATIVE_API_LEVEL="19"      \
                   -DANDROID_NDK="${ANDROID_NDK}" -DANDROID_ABI="arm64-v8a" -DANDROID_TOOLCHAIN_NAME="aarch64-linux-android-clang"  \
-                  -DANDROID_STL="c++_shared" -DCMAKE_BUILD_TYPE="Release" -DBUILD_SERVER=off -DCMAKE_BUILD_TYPE=${BUILD_TYPE}      \
+                  -DANDROID_STL="c++_shared" -DCMAKE_BUILD_TYPE="Release" -DCMAKE_BUILD_TYPE=${BUILD_TYPE}                         \
                   -DBUILD_DEVICE=on -DPLATFORM_ARM64=on -DBUILD_CONVERTER=off -DMS_USE_NEON=on -DENABLE_FP16="${ENABLE_FP16}" ..
         elif [[ "${BUILD_DEVICE_PLATFORM}" == "arm32" ]]; then
             checkndk
             cmake -DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK}/build/cmake/android.toolchain.cmake" -DANDROID_NATIVE_API_LEVEL="19"      \
                   -DANDROID_NDK="${ANDROID_NDK}" -DANDROID_ABI="armeabi-v7a" -DANDROID_TOOLCHAIN_NAME="clang"                      \
-                  -DANDROID_STL="c++_shared" -DCMAKE_BUILD_TYPE="Release" -DBUILD_SERVER=off -DCMAKE_BUILD_TYPE=${BUILD_TYPE}      \
+                  -DANDROID_STL="c++_shared" -DCMAKE_BUILD_TYPE="Release" -DCMAKE_BUILD_TYPE=${BUILD_TYPE}                         \
                   -DBUILD_DEVICE=on -DPLATFORM_ARM32=on -DMS_USE_NEON=on -DBUILD_CONVERTER=off ..
         else
-            cmake -DBUILD_SERVER=off -DBUILD_DEVICE=on -DPLATFORM_ARM64=off -DBUILD_CONVERTER=${ENABLE_CONVERTER} -DCMAKE_BUILD_TYPE=${BUILD_TYPE} ..
+            cmake -DBUILD_DEVICE=on -DPLATFORM_ARM64=off -DBUILD_CONVERTER=${ENABLE_CONVERTER} -DCMAKE_BUILD_TYPE=${BUILD_TYPE} ..
         fi
     else
         cd ${CUR_DIR}/build

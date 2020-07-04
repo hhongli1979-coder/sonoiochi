@@ -64,7 +64,7 @@ int TrainSession::BuildKernelInputAndOutputFromFuncGraph(const KernelGraphPtr &k
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
-    kernel_relation.node_full_name = cnode->fullname_with_scope();
+    kernel_relation.node_full_name = cnode->fullname_wicommth_scope();
     kernel_relation.cnode = cnode;
     auto *out_tensor = new tensor::Tensor(GetAnfNodeOutTypeId(cnode), GetAnfNodeOutDims(cnode), false);
     kernel_relation.output_tensor.push_back(out_tensor);

@@ -28,7 +28,6 @@ struct KernelRelation {
     std::string node_full_name;
     std::vector<tensor::Tensor *> input_tensor;
     std::vector<tensor::Tensor *> output_tensor;
-    bool is_conv2D = false;
     CNodePtr cnode;
 };
 

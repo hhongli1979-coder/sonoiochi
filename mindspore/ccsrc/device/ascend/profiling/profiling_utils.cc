@@ -24,6 +24,7 @@
 #include "utils/utils.h"
 #include "device/ascend/profiling/reporter/task_desc_reporter.h"
 #include "utils/context/ms_context.h"
+#include "pipeline/static_analysis/abstract_value.h"
 
 namespace mindspore {
 namespace device {

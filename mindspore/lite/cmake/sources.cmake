@@ -77,10 +77,12 @@ set(MINNIE_SRC
         ${SRC_DIR}/../lite/src/context.cc
         ${SRC_DIR}/../lite/src/executor.cc
         ${SRC_DIR}/../lite/src/lite_session.cc
+        ${SRC_DIR}/../lite/src/lite_kernel.cc
         ${SRC_DIR}/../lite/src/op_factory.cc
         ${SRC_DIR}/../lite/src/op_registry.cc
         ${SRC_DIR}/../lite/src/populate_parameter.cc
         ${SRC_DIR}/../lite/src/session.cc
+        ${SRC_DIR}/../lite/src/train/lite_kernel_runtime.cc
         ${SRC_DIR}/../lite/src/train/train_session.cc
         #     ${SRC_DIR}/device/cpu/arm/runtime/thread_pool.cc
   #      ${SRC_DIR}/device/cpu/arm/runtime/runtime_api.cc

@@ -120,7 +120,6 @@ TEST_F(TrainTest, LoadGraph) {
 
   msSubgraph->inputIndex = {0};
   msSubgraph->outputIndex = {2};
-  MS_LOG(ERROR) << "OutData";
 
   auto input0 = std::make_unique<lite::TensorDefT>();
   input0->refCount = lite::MSCONST_WEIGHT_REFCOUNT;
