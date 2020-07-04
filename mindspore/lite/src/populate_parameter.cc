@@ -36,8 +36,6 @@
 #include "backend/arm/opclib/arithmetic_self.h"
 #include "backend/arm/opclib/arg_min_max.h"
 #include "backend/arm/opclib/cast.h"
-#include "backend/arm/opclib/expandDims.h"
-#include "backend/arm/opclib/arithmetic_self.h"
 
 namespace mindspore::kernel {
 
@@ -492,18 +490,6 @@ OpParameter *PopulateParameter(const lite::OpDef &opDef) {
       return reinterpret_cast<OpParameter *>(PopulateArgMinMaxParam(opDef));
     case lite::OpT_Cast:
       return reinterpret_cast<OpParameter *>(PopulateCastParam(opDef));
-    case lite::OpT_ExpandDims:
-      return reinterpret_cast<OpParameter *>(PopulateExpandDimsParam(opDef));
-    case lite::OpT_Abs:
-    case lite::OpT_Cos:
-    case lite::OpT_Sin:
-    case lite::OpT_Exp:
-    case lite::OpT_Log:
-    case lite::OpT_Square:
-    case lite::OpT_Sqrt:
-    case lite::OpT_Rsqrt:
-    case lite::OpT_logicalNot:
-      return reinterpret_cast<OpParameter *>(PopulateArithmeticSelf(opDef));
     default:
       break;
   }
