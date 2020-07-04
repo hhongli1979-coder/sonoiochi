@@ -16,7 +16,7 @@
 
 #include "mindspore/lite/src/train/lite_kernel_runtime.h"
 namespace mindspore::lite {
-std::vector<CNodePtr> GetGraphInputs(std::vector<CNodePtr> execution_order) {
+std::vector<CNodePtr> LiteInferKernelRuntime::GetGraphInputs(std::vector<CNodePtr> &execution_order) {
   std::vector<CNodePtr> graph_inputs;
   for (const auto &cnode : execution_order) {
     bool is_graph_inputs = true;
@@ -74,7 +74,7 @@ bool LiteInferKernelRuntime::Run(session::KernelGraph *graph) {
     }
     kernels.emplace_back(liteKernel);
   }
-  kernel::LiteKernelUtil::TopoKernels(kernels);
+  kernel::LiteKernelUtil::TopoSortKernels(kernels);
   auto ret = ExecuteKernels(kernels);
   return 0 == ret;
 }

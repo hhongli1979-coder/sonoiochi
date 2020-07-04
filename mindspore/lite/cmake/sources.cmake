@@ -118,6 +118,7 @@ set(MINNIE_SRC
         ${SRC_DIR}/../lite/src/backend/arm/fp32/fullconnection.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/bias.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/concat.cc
+        ${SRC_DIR}/../lite/src/backend/arm/fp32/matmul.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/reshape.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/pooling.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/activation.cc

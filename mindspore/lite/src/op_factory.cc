@@ -29,6 +29,7 @@ using mindspore::kernel::OP_ARCH;
 namespace mindspore::lite {
 static std::map<std::string, mindspore::lite::OpT> switch_map = {
   {"Conv2D", OpT_Conv2D},
+  {"Matmul", OpT_MatMul},
 };
 
 OpFactory::OpFactory() = default;

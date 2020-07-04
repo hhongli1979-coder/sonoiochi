@@ -43,6 +43,7 @@ class LiteInferKernelRuntime : public device::KernelRuntime {
   void AssignKernelAddress(session::KernelGraph *graph) {};
 
  protected:
+  std::vector<CNodePtr> GetGraphInputs(std::vector<CNodePtr> &execution_order);
   bool SyncStream() override { return true; };
   device::DeviceAddressPtr CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
                                                TypeId type_id) override {

@@ -18,6 +18,7 @@
 
 namespace mindspore::lite {
 int ExecuteKernels(std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator) {
+  kernel::LiteKernelUtil::InitTensorRefCount(kernels);
   for (auto *kernel : kernels) {
     MS_ASSERT(nullptr != kernel);
     auto &outputs = kernel->GetOutputs();
@@ -30,7 +31,13 @@ int ExecuteKernels(std::vector<kernel::LiteKernel *> &kernels, Allocator *alloca
       MS_LOG(ERROR) << "run kernel failed, name: " << kernel->name() << ", type: " << kernel->type_str();
       return ret;
     }
-    // todo free input(hangangqiang)
+    for (auto input_kernel : kernel->GetInKernels()) {
+      MS_EXCEPTION_IF_NULL(input_kernel);
+      auto ret = input_kernel->DecOutTensorRefCount(allocator);
+      if (0 != ret) {
+        MS_LOG(WARNING) << "DecOutTensorRefCount for kernel" << kernel->name() << " failed";
+      }
+    }
   }
   return 0;
 }

@@ -61,7 +61,7 @@ class LiteKernel : public KernelMod {
 
   const std::vector<size_t> &GetWorkspaceSizeList() const override { return {}; }
 
-  virtual int Init() = 0;
+  virtual int Init() { return -1; };
   virtual int InferShape() { return -1; }
   virtual int ReSize() { return -1; }
   virtual int Run() { return -1; }
@@ -84,6 +84,12 @@ class LiteKernel : public KernelMod {
 
   void AddOutKernel(LiteKernel *kernel) { this->out_kernel_.emplace_back(kernel); }
 
+  std::vector<LiteKernel *> &GetInKernels() { return this->in_kernel_; }
+
+  void InitOutTensorRefCount();
+
+  int DecOutTensorRefCount(lite::Allocator *allocator = nullptr);
+
  protected:
   const KernelDesc *desc;
   OpParameter *opParameter;
@@ -99,7 +105,9 @@ typedef LiteKernel *(*KernelCreator)(const std::vector<tensor::Tensor *> &inputs
 
 class LiteKernelUtil {
  public:
-  static void TopoKernels(std::vector<kernel::LiteKernel *> &kernels);
+  static void TopoSortKernels(std::vector<kernel::LiteKernel *> &kernels);
+
+  static void InitTensorRefCount(std::vector<kernel::LiteKernel *> &kernels);
 
   static int SetInput(LiteKernel &kernelMod, std::vector<tensor::Tensor *> inputs);
 };

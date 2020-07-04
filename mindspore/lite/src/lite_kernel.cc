@@ -18,9 +18,32 @@
 #include "mindspore/lite/tools/common/utils.h"
 
 namespace mindspore::kernel {
-void LiteKernelUtil::TopoKernels(std::vector<kernel::LiteKernel *> &kernels) {
+void LiteKernel::InitOutTensorRefCount() {
+  for (auto *tensor : this->outputs_) {
+    tensor->SetRefCount(this->out_kernel_.size());
+  }
+}
+
+int LiteKernel::DecOutTensorRefCount(lite::Allocator *allocator) {
+  for (auto *tensor : this->outputs_) {
+    tensor->decRefCount();
+    if (0 == tensor->RefCount()) {
+      auto ret = tensor->FreeData(allocator);
+      if (0 != ret) {
+        MS_LOG(ERROR) << "Free tensor data failed";
+        return ret;
+      }
+    }
+  }
+  return 0;
+}
+
+void LiteKernelUtil::TopoSortKernels(std::vector<kernel::LiteKernel *> &kernels) {
   for (auto *kernel : kernels) {
     for (auto *search_kernel : kernels) {
+      if (search_kernel == kernel) {
+        continue;
+      }
       for (auto *tensor : kernel->GetInputs()) {
         if (lite::IsContain(search_kernel->GetOutputs(), tensor)) {
           kernel->AddInKernel(search_kernel);
@@ -32,6 +55,12 @@ void LiteKernelUtil::TopoKernels(std::vector<kernel::LiteKernel *> &kernels) {
         }
       }
     }
+  }
+}
+
+void LiteKernelUtil::InitTensorRefCount(std::vector<kernel::LiteKernel *> &kernels) {
+  for (auto *kernel : kernels) {
+    kernel->InitOutTensorRefCount();
   }
 }
 

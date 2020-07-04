@@ -63,7 +63,6 @@ class LiteInferenceSession : public Session {
   int ConvertTensors(const lite::SubGraphDef *subGraphDef);
   int ConvertKernels(const lite::SubGraphDef *subGraphDef, mindspore::lite::Context *context);
   int InitGraphInOutTensor(const lite::SubGraphDef *subGraphDef);
-  int SortKernels();
 
  protected:
   std::vector<kernel::LiteKernel *> kernels;
