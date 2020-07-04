@@ -22,11 +22,11 @@
 #include "src/backend/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {
-class ConcatCPUKernel : public LiteKernelMod {
+class ConcatCPUKernel : public LiteKernel {
  public:
   explicit ConcatCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                            const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernelMod(parameter, inputs, outputs){};
+      : LiteKernel(parameter, inputs, outputs){};
   ~ConcatCPUKernel() override {
     delete output_shape_;
     free(input_sizes_);

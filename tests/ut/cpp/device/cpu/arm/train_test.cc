@@ -70,8 +70,7 @@ char *ReadFile(const char *file, size_t *size) {
 
 void CompareOutput(float *output_data, std::string file_path) {
   size_t output_size;
-  auto ground_truth =
-      reinterpret_cast<float *>(ReadFile(file_path.c_str(), &output_size));
+  auto ground_truth = reinterpret_cast<float *>(ReadFile(file_path.c_str(), &output_size));
   size_t output_num = 1 * 32 * 28 * 28;  // output_size / sizeof(float);
   printf("output num : %zu\n", output_num);
 
@@ -92,7 +91,7 @@ void CompareOutput(float *output_data, std::string file_path) {
   }
 }
 
-TEST_F(TrainTest, LoadGraph) {
+TEST_F(TrainTest, TestConvNode) {
   auto msGraph = std::make_shared<lite::GraphDefT>();
   msGraph->name = "graph";
   auto msSubgraph = std::make_unique<lite::SubGraphDefT>();
@@ -121,7 +120,6 @@ TEST_F(TrainTest, LoadGraph) {
 
   msSubgraph->inputIndex = {0};
   msSubgraph->outputIndex = {2};
-  MS_LOG(ERROR) << "OutData";
 
   auto input0 = std::make_unique<lite::TensorDefT>();
   input0->refCount = lite::MSCONST_WEIGHT_REFCOUNT;
@@ -139,10 +137,9 @@ TEST_F(TrainTest, LoadGraph) {
 
   //================================================================
   size_t weight_size;
-  std::string weight_path =
-      "./convfp32_weight_32_3_3_3.bin";
-  auto weight_data_temp =
-      reinterpret_cast<float *>(ReadFile(weight_path.c_str(), &weight_size));
+  std::string weight_path = "./convfp32_weight_32_3_3_3.bin";
+  auto weight_data_temp = reinterpret_cast<float *>(ReadFile(weight_path.c_str(), &weight_size));
+  ASSERT_NE(nullptr, weight_data_temp);
   weight->data.resize(sizeof(float) * 32 * 3 * 3 * 3);
 
   //================================================================
@@ -173,17 +170,15 @@ TEST_F(TrainTest, LoadGraph) {
   auto graphId = session->CompileGraph(func_graph);
 
   auto inTensor =
-      std::shared_ptr<inference::MSTensor>(inference::MSTensor::CreateTensor(
-          TypeId::kNumberTypeFloat32, {1, 28, 28, 3}));
+    std::shared_ptr<inference::MSTensor>(inference::MSTensor::CreateTensor(TypeId::kNumberTypeFloat32, {1, 28, 28, 3}));
   ASSERT_NE(nullptr, inTensor);
-  ASSERT_EQ(sizeof(int) * (28*28*3), inTensor->Size());
+  ASSERT_EQ(sizeof(float) * (28 * 28 * 3), inTensor->Size());
   auto data = inTensor->MutableData();
   //===================================================
   size_t input_size;
-  std::string input_path =
-      "./convfp32_input_1_28_28_3.bin";
-  auto input_data =
-      reinterpret_cast<float *>(ReadFile(input_path.c_str(), &input_size));
+  std::string input_path = "./convfp32_input_1_28_28_3.bin";
+  auto input_data = reinterpret_cast<float *>(ReadFile(input_path.c_str(), &input_size));
+  ASSERT_NE(nullptr, input_data);
   //===================================================
   memcpy(data, input_data, input_size);
   std::vector<std::shared_ptr<inference::MSTensor>> inputs;
@@ -193,20 +188,156 @@ TEST_F(TrainTest, LoadGraph) {
   ASSERT_EQ(1, outputs.front().size());
   auto runOutput = outputs.front().front();
   ASSERT_NE(nullptr, runOutput);
-  ASSERT_EQ(28*28*32, runOutput->ElementsNum());
+  ASSERT_EQ(28 * 28 * 32, runOutput->ElementsNum());
   ASSERT_EQ(TypeId::kNumberTypeFloat32, runOutput->data_type());
   auto *outData = reinterpret_cast<float *>(runOutput->MutableData());
   //===================================================
   size_t output_size;
-  std::string output_path =
-    "./convfp32_out_1_28_28_32.bin";
-  auto output_data =
-    reinterpret_cast<float *>(ReadFile(output_path.c_str(), &output_size));
+  std::string output_path = "./convfp32_out_1_28_28_32.bin";
+  auto output_data = reinterpret_cast<float *>(ReadFile(output_path.c_str(), &output_size));
+  ASSERT_NE(nullptr, output_data);
   //===================================================
   ASSERT_EQ(output_size, runOutput->Size());
   for (size_t i = 0; i < runOutput->ElementsNum(); i++) {
     ASSERT_EQ(output_data[i], outData[i]);
   }
+  MS_LOG(INFO) << "Passed";
+}
+
+TEST_F(TrainTest, TestMultiNode) {
+  auto msGraph = std::make_shared<lite::GraphDefT>();
+  msGraph->name = "graph";
+  auto msSubgraph = std::make_unique<lite::SubGraphDefT>();
+  msSubgraph->name = "subGraph";
+
+  auto conv = std::make_unique<lite::OpDefT>();
+  conv->inputIndex = {0, 1};
+  conv->outputIndex = {2};
+  conv->attr.type = lite::OpT_Conv2D;
+  auto conv_attr = new lite::Conv2DT;
+  conv_attr->padMode = lite::PadMode_SAME;
+  conv_attr->format = lite::Format_NHWC;
+  conv_attr->strideH = 1;
+  conv_attr->strideW = 1;
+  conv_attr->kernelH = 3;
+  conv_attr->kernelW = 3;
+  conv_attr->dilateH = 1;
+  conv_attr->dilateW = 1;
+
+  conv->attr.value = conv_attr;
+  conv->name = "Conv2D";
+  conv->fmkType = lite::FmkType_CAFFE;
+  msSubgraph->nodes.emplace_back(std::move(conv));
+
+  auto matMul1 = std::make_unique<lite::OpDefT>();
+  matMul1->inputIndex = {2, 3};
+  matMul1->outputIndex = {4};
+  matMul1->attr.type = lite::OpT_MatMul;
+  auto matMul_attr1 = new lite::MatMulT;
+  matMul_attr1->transposeA = false;
+  matMul_attr1->transposeB = true;
+  matMul1->attr.value = matMul_attr1;
+  matMul1->name = "matmul1";
+  matMul1->fmkType = lite::FmkType_CAFFE;
+  msSubgraph->nodes.emplace_back(std::move(matMul1));
+
+  auto matMul2 = std::make_unique<lite::OpDefT>();
+  matMul2->inputIndex = {4, 5};
+  matMul2->outputIndex = {6};
+  matMul2->attr.type = lite::OpT_MatMul;
+  auto matMul_attr2 = new lite::MatMulT;
+  matMul_attr2->transposeA = false;
+  matMul_attr2->transposeB = true;
+  matMul2->attr.value = matMul_attr2;
+  matMul2->name = "matmul2";
+  matMul2->fmkType = lite::FmkType_CAFFE;
+  msSubgraph->nodes.emplace_back(std::move(matMul2));
+
+  msSubgraph->inputIndex = {0};
+  msSubgraph->outputIndex = {6};
+
+  auto input0 = std::make_unique<lite::TensorDefT>();
+  input0->refCount = lite::MSCONST_WEIGHT_REFCOUNT;
+  input0->format = lite::Format_NHWC;
+  input0->dataType = TypeId::kNumberTypeFloat32;
+  input0->dims = {1, 5, 5, 3};
+  input0->offset = -1;
+  msSubgraph->allTensors.emplace_back(std::move(input0));
+
+  auto conv_weight = std::make_unique<lite::TensorDefT>();
+  conv_weight->refCount = lite::MSCONST_WEIGHT_REFCOUNT;
+  conv_weight->format = lite::Format_KHWC;
+  conv_weight->dataType = TypeId::kNumberTypeFloat32;
+  conv_weight->dims = {8, 3, 3, 3};
+  conv_weight->data.resize(8*3*3*3*sizeof(float));
+  msSubgraph->allTensors.emplace_back(std::move(conv_weight));
+
+  auto conv_output = std::make_unique<lite::TensorDefT>();
+  conv_output->refCount = 0;
+  conv_output->format = lite::Format_NHWC;
+  conv_output->dataType = TypeId::kNumberTypeFloat32;
+  conv_output->dims = {1, 5, 5, 8};
+  msSubgraph->allTensors.emplace_back(std::move(conv_output));
+
+  auto add_weight = std::make_unique<lite::TensorDefT>();
+  add_weight->refCount = lite::MSCONST_WEIGHT_REFCOUNT;
+  add_weight->format = lite::Format_NHWC;
+  add_weight->dataType = TypeId::kNumberTypeFloat32;
+  add_weight->dims = {1, 5, 5, 8};
+  add_weight->data.resize(5*5*8*sizeof(float));
+  msSubgraph->allTensors.emplace_back(std::move(add_weight));
+
+  auto add_output = std::make_unique<lite::TensorDefT>();
+  add_output->refCount = 0;
+  add_output->format = lite::Format_NHWC;
+  add_output->dataType = TypeId::kNumberTypeFloat32;
+  add_output->dims = {1, 5, 5, 8};
+  msSubgraph->allTensors.emplace_back(std::move(add_output));
+
+  auto mul_weight = std::make_unique<lite::TensorDefT>();
+  mul_weight->refCount = lite::MSCONST_WEIGHT_REFCOUNT;
+  mul_weight->format = lite::Format_NHWC;
+  mul_weight->dataType = TypeId::kNumberTypeFloat32;
+  mul_weight->dims = {1, 5, 5, 8};
+  mul_weight->data.resize(5*5*8*sizeof(float));
+  msSubgraph->allTensors.emplace_back(std::move(mul_weight));
+
+  auto mul_output = std::make_unique<lite::TensorDefT>();
+  mul_output->refCount = 0;
+  mul_output->format = lite::Format_NHWC;
+  mul_output->dataType = TypeId::kNumberTypeFloat32;
+  mul_output->dims = {1, 5, 5, 8};
+  msSubgraph->allTensors.emplace_back(std::move(mul_output));
+  msGraph->subgraphs.emplace_back(std::move(msSubgraph));
+
+  flatbuffers::FlatBufferBuilder builder(1024);
+  auto offset = lite::GraphDef::Pack(builder, msGraph.get());
+  builder.Finish(offset);
+  size_t size = builder.GetSize();
+  const char *content = (char *)builder.GetBufferPointer();
+  const std::string strstub = "";
+
+  auto func_graph = inference::LoadModel(content, size, strstub);
+  ASSERT_NE(nullptr, func_graph);
+  auto session = inference::MSSession::CreateSession(kCPUDevice, 0);
+  ASSERT_NE(nullptr, session);
+  auto graphId = session->CompileGraph(func_graph);
+
+  auto inTensor =
+    std::shared_ptr<inference::MSTensor>(inference::MSTensor::CreateTensor(TypeId::kNumberTypeFloat32, {1, 5, 5, 3}));
+  ASSERT_NE(nullptr, inTensor);
+  ASSERT_EQ(sizeof(float) * (5 * 5 * 3), inTensor->Size());
+  (void)inTensor->MutableData();
+
+  std::vector<std::shared_ptr<inference::MSTensor>> inputs;
+  inputs.emplace_back(inTensor);
+  auto outputs = session->RunGraph(graphId, inputs);
+  ASSERT_EQ(1, outputs.size());
+  ASSERT_EQ(1, outputs.front().size());
+  auto runOutput = outputs.front().front();
+  ASSERT_NE(nullptr, runOutput);
+  ASSERT_EQ(5 * 5 * 8, runOutput->ElementsNum());
+  ASSERT_EQ(TypeId::kNumberTypeFloat32, runOutput->data_type());
   MS_LOG(INFO) << "Passed";
 }
 }  // namespace mindspore

@@ -58,7 +58,7 @@ int ActivationCPUKernel::Run() {
   return 0;
 }
 
-kernel::LiteKernelMod *CpuActivationFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
+kernel::LiteKernel *CpuActivationFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                       const std::vector<tensor::Tensor *> &outputs,
                                                       const OpParameter *opParameter, const lite::Context *ctx,
                                                       const kernel::KernelDesc &desc) {

@@ -70,7 +70,7 @@ int ConcatCPUKernel::Run() {
   return 0;
 }
 
-kernel::LiteKernelMod *CpuConcatFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
+kernel::LiteKernel *CpuConcatFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                   const std::vector<tensor::Tensor *> &outputs,
                                                   const OpParameter *opParameter, const lite::Context *ctx,
                                                   const kernel::KernelDesc &desc) {

@@ -13,13 +13,6 @@ set(MINNIE_SRC
         ${SRC_DIR}/gvar/logging_level.cc
         ${SRC_DIR}/common/trans.cc
         ${SRC_DIR}/common/lite/trans_extends.cc
-        ${SRC_DIR}/utils/any.cc
-        ${SRC_DIR}/utils/base_ref.cc
-        ${SRC_DIR}/utils/graph_utils.cc
-        ${SRC_DIR}/utils/log_adapter.cc
-        ${SRC_DIR}/utils/misc.cc
-        ${SRC_DIR}/utils/profile.cc
-        ${SRC_DIR}/utils/lite/graph_utils_extends.cc
         ${SRC_DIR}/debug/info.cc
         ${SRC_DIR}/debug/trace_base.cc
         ${SRC_DIR}/debug/trace_info.cc
@@ -84,10 +77,12 @@ set(MINNIE_SRC
         ${SRC_DIR}/../lite/src/context.cc
         ${SRC_DIR}/../lite/src/executor.cc
         ${SRC_DIR}/../lite/src/lite_session.cc
+        ${SRC_DIR}/../lite/src/lite_kernel.cc
         ${SRC_DIR}/../lite/src/op_factory.cc
         ${SRC_DIR}/../lite/src/op_registry.cc
         ${SRC_DIR}/../lite/src/populate_parameter.cc
         ${SRC_DIR}/../lite/src/session.cc
+        ${SRC_DIR}/../lite/src/train/lite_kernel_runtime.cc
         ${SRC_DIR}/../lite/src/train/train_session.cc
         #     ${SRC_DIR}/device/cpu/arm/runtime/thread_pool.cc
   #      ${SRC_DIR}/device/cpu/arm/runtime/runtime_api.cc
@@ -101,6 +96,14 @@ set(MINNIE_SRC
 set(MINNIE_SRC
         ${MINNIE_SRC}
         ${SRC_DIR}/../lite/src/fb_to_anf/minnie_build_graph.cc
+        ${SRC_DIR}/utils/any.cc
+        ${SRC_DIR}/utils/base_ref.cc
+        ${SRC_DIR}/utils/base_ref_utils.cc
+        ${SRC_DIR}/utils/graph_utils.cc
+        ${SRC_DIR}/utils/log_adapter.cc
+        ${SRC_DIR}/utils/misc.cc
+        ${SRC_DIR}/utils/profile.cc
+        ${SRC_DIR}/utils/lite/graph_utils_extends.cc
         )
 # ARM
 set(MINNIE_SRC
@@ -115,6 +118,7 @@ set(MINNIE_SRC
         ${SRC_DIR}/../lite/src/backend/arm/fp32/fullconnection.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/bias.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/concat.cc
+        ${SRC_DIR}/../lite/src/backend/arm/fp32/matmul.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/reshape.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/pooling.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/activation.cc
@@ -128,6 +132,8 @@ set(MINNIE_SRC
         ${SRC_DIR}/../lite/src/backend/arm/fp32/arithmetic_self.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/power.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/expandDims.cc
+        ${SRC_DIR}/../lite/src/backend/arm/fp32/argminmax.cc
+        ${SRC_DIR}/../lite/src/backend/arm/fp32/cast.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/reshape.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/concat.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/pooling.cc
@@ -145,6 +151,8 @@ set(MINNIE_SRC
         ${SRC_DIR}/../lite/src/backend/arm/opclib/reduce.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/expandDims.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/arithmetic_self.cc
+        ${SRC_DIR}/../lite/src/backend/arm/opclib/arg_min_max.cc
+        ${SRC_DIR}/../lite/src/backend/arm/opclib/cast.cc
         ${SRC_DIR}/../lite/src/backend/arm/uint8/convolution_uint8.cc
         ${SRC_DIR}/../lite/src/backend/arm/uint8/convolution_3x3_uint8.cc
         ${SRC_DIR}/../lite/src/backend/arm/uint8/concat_uint8.cc

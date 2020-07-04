@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,8 +18,8 @@
 #include "schema/ms_generated.h"
 #include "src/op_registry.h"
 
-using mindspore::lite::OpRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
+using mindspore::lite::OpRegistrar;
 using mindspore::lite::OpT_FullConnection;
 
 namespace mindspore::kernel {
@@ -68,23 +68,58 @@ int FullconnectionCPUKernel::InferShape() {
 int FullconnectionCPUKernel::ReSize() { return 0; }
 
 int FullconnectionCPUKernel::Run() {
+  auto fc_param = ((FullconnectionParameter *)opParameter);
+
   auto a_ptr = reinterpret_cast<float *>(inputs_.at(0)->Data());
   auto b_ptr = reinterpret_cast<float *>(inputs_.at(1)->Data());
   auto bias_ptr = reinterpret_cast<float *>(inputs_.at(2)->Data());
   auto output_ptr = reinterpret_cast<float *>(outputs_.at(0)->Data());
-  size_t data_size = inputs_.at(0)->Size();
-  fc(a_ptr, b_ptr, bias_ptr, output_ptr, fc_param);
+
+  if (fc_param->a_transpose_) {
+    RowMajor2Row8Major(a_ptr, a_c8_ptr_, fc_param->deep_, fc_param->row_);
+  } else {
+    RowMajor2Col8Major(a_ptr, a_c8_ptr_, fc_param->row_, fc_param->deep_);
+  }
+
+  if (fc_param->b_transpose_) {
+    RowMajor2Col8Major(b_ptr, b_r8_ptr_, fc_param->col_, fc_param->deep_);
+  } else {
+    RowMajor2Row8Major(b_ptr, b_r8_ptr_, fc_param->deep_, fc_param->col_);
+  }
+
+  fc(a_c8_ptr_, b_r8_ptr_, bias_ptr, c_c8x8_ptr_, fc_param);
+
+  RowCol8x8Major2RowMajor(c_c8x8_ptr_, output_ptr, fc_param->row_, fc_param->col_);
   return 0;
 }
 
 int FullconnectionCPUKernel::Init() {
-  ((FullconnectionParameter *)opParameter)->row_ = (inputs_[0]->shape())[0];
-  ((FullconnectionParameter *)opParameter)->col_ = (inputs_[1]->shape())[1];
-  ((FullconnectionParameter *)opParameter)->deep_ = (inputs_[1]->shape())[0];
+  auto fc_param = ((FullconnectionParameter *)opParameter);
+  fc_param->row_ = (inputs_[0]->shape())[0];
+  fc_param->col_ = (inputs_[1]->shape())[1];
+  fc_param->deep_ = (inputs_[1]->shape())[0];
+
+  fc_param->row_8_ = ROUND_UP(fc_param->row_, 8);
+  fc_param->col_8_ = ROUND_UP(fc_param->col_, 8);
+
+  bias_ptr_ = (float *)malloc(fc_param->col_8_ * sizeof(float));
+  memset(bias_ptr_, 0, fc_param->col_8_ * sizeof(float));
+  if (inputs_.size() == 3) {
+    memcpy(bias_ptr_, inputs_[2]->Data(), fc_param->col_ * sizeof(float));
+  }
+
+  a_c8_ptr_ = (float *)malloc(fc_param->row_8_ * fc_param->deep_ * sizeof(float));
+  memset(a_c8_ptr_, 0, fc_param->row_8_ * fc_param->deep_ * sizeof(float));
+
+  b_r8_ptr_ = (float *)malloc(fc_param->col_8_ * fc_param->deep_ * sizeof(float));
+  memset(b_r8_ptr_, 0, fc_param->col_8_ * fc_param->deep_ * sizeof(float));
+
+  c_c8x8_ptr_ = (float *)malloc(fc_param->row_8_ * fc_param->col_8_ * sizeof(float));
+  memset(c_c8x8_ptr_, 0, fc_param->row_8_ * fc_param->col_8_ * sizeof(float));
   return 0;
 }
 
-kernel::LiteKernelMod *CpuFullConnectionFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
+kernel::LiteKernel *CpuFullConnectionFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                           const std::vector<tensor::Tensor *> &outputs,
                                                           const OpParameter *opParameter, const lite::Context *ctx,
                                                           const kernel::KernelDesc &desc) {

@@ -23,11 +23,11 @@
 #include "src/backend/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {
-class ReshapeCPUKernel : public LiteKernelMod {
+class ReshapeCPUKernel : public LiteKernel {
  public:
   explicit ReshapeCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                             const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernelMod(parameter, inputs, outputs){};
+      : LiteKernel(parameter, inputs, outputs){};
   ~ReshapeCPUKernel() override = default;
 
   int Init() override;

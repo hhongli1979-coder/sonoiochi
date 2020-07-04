@@ -22,11 +22,11 @@
 #include "src/backend/arm/base/convolution_common.h"
 
 namespace mindspore::kernel {
-class ConvolutionDepthwiseCPUKernel : public LiteKernelMod {
+class ConvolutionDepthwiseCPUKernel : public LiteKernel {
  public:
   explicit ConvolutionDepthwiseCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                          const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernelMod(parameter, inputs, outputs) {
+      : LiteKernel(parameter, inputs, outputs) {
     conv_param_ = (ConvParameter *)parameter;
   };
   ~ConvolutionDepthwiseCPUKernel() override { delete conv_param_; };

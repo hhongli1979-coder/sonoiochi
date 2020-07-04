@@ -29,6 +29,7 @@
 #include "operator/ops.h"
 #include "device/kernel_info.h"
 #include "utils/context/ms_context.h"
+#include "pipeline/static_analysis/abstract_value.h"
 
 namespace mindspore {
 namespace opt {

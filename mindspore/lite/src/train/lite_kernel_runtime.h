@@ -27,41 +27,30 @@
 #include "device/device_address.h"
 #include "src/lite_kernel.h"
 #include "session/kernel_graph.h"
-namespace mindspore::lite::cpu {
+namespace mindspore::lite {
 class LiteInferKernelRuntime : public device::KernelRuntime {
  public:
   LiteInferKernelRuntime() = default;
   ~LiteInferKernelRuntime() override = default;
 
   bool Init() override { return true; }
-  bool Run(session::KernelGraph *graph) override {
-    std::vector<kernel::LiteKernelMod *> kernels;
-    auto nodes = kernel_graph->execution_order();
-    for (const auto &node : nodes) {
-      auto liteKernelMod = dynamic_cast<kernel::LiteKernelMod *>(AnfAlgo::GetKernelMod(node));
-      kernels.emplace_back(liteKernelMod);
-    }
-    //    auto ret = ExecuteKernel(kernels);
-    //    return ret;
-    return false;
-  }
-  void AssignKernelAddress(session::KernelGraph *graph){};
+
   void BindInputOutput(const session::KernelGraph *graph, const std::vector<tensor::TensorPtr> &inputs,
-                       VectorRef *outputs){};
+                       VectorRef *outputs);
+
+  bool Run(session::KernelGraph *graph) override;
+
+  void AssignKernelAddress(session::KernelGraph *graph) {};
 
  protected:
+  std::vector<CNodePtr> GetGraphInputs(std::vector<CNodePtr> &execution_order);
   bool SyncStream() override { return true; };
   device::DeviceAddressPtr CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
-                                       TypeId type_id) override {
+                                               TypeId type_id) override {
     return nullptr;
   };
-
- private:
-  //  minnie::Allocator *mem_allocator;
-  std::vector<Tensor *> all_tensors;
-  KernelGraphPtr kernel_graph;
 };
 
-}  // namespace mindspore::lite::cpu
+}  // namespace mindspore::lite
 
 #endif  // MINDSPORE_CCSRC_DEVICE_CPU_CPU_KERNEL_RUNTIME_H_

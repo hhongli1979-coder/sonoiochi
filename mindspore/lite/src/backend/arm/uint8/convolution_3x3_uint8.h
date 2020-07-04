@@ -24,11 +24,11 @@
 #include "src/backend/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {
-class Convolution3x3Uint8CPUKernel : public LiteKernelMod {
+class Convolution3x3Uint8CPUKernel : public LiteKernel {
  public:
   explicit Convolution3x3Uint8CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                         const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernelMod(parameter, inputs, outputs){};
+      : LiteKernel(parameter, inputs, outputs){};
   ~Convolution3x3Uint8CPUKernel() override {
     delete conv_param_;
     free(transformed_filter_addr_);

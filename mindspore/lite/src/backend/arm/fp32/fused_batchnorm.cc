@@ -67,7 +67,7 @@ int FusedBatchnormCPUKernel::Run() {
   return 0;
 }
 
-kernel::LiteKernelMod *CpuFusedBatchnormKernelCreator(const std::vector<tensor::Tensor *> &inputs,
+kernel::LiteKernel *CpuFusedBatchnormKernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                       const std::vector<tensor::Tensor *> &outputs,
                                                       const OpParameter *opParameter, const lite::Context *ctx,
                                                       const kernel::KernelDesc &desc) {

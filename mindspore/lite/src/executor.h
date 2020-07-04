@@ -23,6 +23,6 @@
 #include "mindspore/lite/schema/inner/ms_generated.h"
 
 namespace mindspore::lite {
-int ExecuteKernels(std::vector<kernel::LiteKernelMod *> &kernels, Allocator *allocator = nullptr);
+int ExecuteKernels(std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator = nullptr);
 }  // namespace mindspore::lite
 #endif

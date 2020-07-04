@@ -28,9 +28,9 @@ struct KernelRelation {
     std::string node_full_name;
     std::vector<tensor::Tensor *> input_tensor;
     std::vector<tensor::Tensor *> output_tensor;
-    bool is_conv2D = false;
     CNodePtr cnode;
 };
+
 class TrainSession : public SessionBasic {
  public:
   TrainSession() : SessionBasic(){};
@@ -39,20 +39,18 @@ class TrainSession : public SessionBasic {
     SessionBasic::Init(device_id);
     context_ = std::make_shared<Context>(kCPUDevice, device_id);
   }
-  std::shared_ptr<KernelGraph> FooConstructKernelGraph(const FuncGraphPtr &func_graph);
+  std::shared_ptr<KernelGraph> ConstructKernelGraph(const FuncGraphPtr &func_graph) override;
   GraphId CompileGraph(NotNull<FuncGraphPtr> func_graph) override;
   GraphId CompileGraph(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) override;
   GraphId CompileGraph(const char *model_buf, size_t size);
-  void RunGraph(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) override {};
-  void RunGraph(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, std::vector<tensor::TensorPtr> *outputs);
+  void RunGraph(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) override;
 
  private:
   int BuildKernelInputAndOutputFromFuncGraph(const KernelGraphPtr &kernel_graph);
   void SetKernelInfo(const KernelGraph *kernel_graph);
-  void BuildKernel(const KernelGraph *kernel_graph);
-  lite::cpu::LiteInferKernelRuntime runtime_;
+  int BuildKernel(const KernelGraph *kernel_graph);
+  lite::LiteInferKernelRuntime runtime_;
   std::map<std::string, KernelRelation> kernel_relation_infos_;
-
 };
 MS_REG_SESSION(kCPUDevice, TrainSession);
 }  // namespace session

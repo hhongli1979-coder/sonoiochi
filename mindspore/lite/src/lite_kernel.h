@@ -41,13 +41,13 @@ struct KernelDesc {
   }
 };
 
-class LiteKernelMod : public KernelMod {
+class LiteKernel : public KernelMod {
  public:
-  explicit LiteKernelMod(OpParameter *opParameter, const std::vector<tensor::Tensor *> &inputs,
-                         const std::vector<tensor::Tensor *> &outputs)
-      : opParameter(opParameter) {
-    SetInputs(inputs);
-    SetOutputs(outputs);
+  explicit LiteKernel(OpParameter *opParameter, const std::vector<tensor::Tensor *> &inputs,
+                      const std::vector<tensor::Tensor *> &outputs)
+      : opParameter(opParameter), inputs_(inputs), outputs_(outputs) {
+    this->in_kernel_.clear();
+    this->out_kernel_.clear();
   };
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
@@ -61,7 +61,7 @@ class LiteKernelMod : public KernelMod {
 
   const std::vector<size_t> &GetWorkspaceSizeList() const override { return {}; }
 
-  virtual int Init() = 0;
+  virtual int Init() { return -1; };
   virtual int InferShape() { return -1; }
   virtual int ReSize() { return -1; }
   virtual int Run() { return -1; }
@@ -72,33 +72,44 @@ class LiteKernelMod : public KernelMod {
 
   std::string type_str() { return lite::EnumNameOpT((lite::OpT)this->opParameter->type); }
 
-  void SetInputs(const std::vector<tensor::Tensor *> inputs) { this->inputs_ = inputs; }
+  void SetInputs(const std::vector<tensor::Tensor *> &inputs) { this->inputs_ = inputs; }
 
-  void SetOutputs(const std::vector<tensor::Tensor *> outputs) { this->outputs_ = outputs; }
+  void SetOutputs(const std::vector<tensor::Tensor *> &outputs) { this->outputs_ = outputs; }
 
   std::vector<tensor::Tensor *> &GetInputs() { return this->inputs_; }
 
   std::vector<tensor::Tensor *> &GetOutputs() { return this->outputs_; }
+
+  void AddInKernel(LiteKernel *kernel) { this->in_kernel_.emplace_back(kernel); }
+
+  void AddOutKernel(LiteKernel *kernel) { this->out_kernel_.emplace_back(kernel); }
+
+  std::vector<LiteKernel *> &GetInKernels() { return this->in_kernel_; }
+
+  void InitOutTensorRefCount();
+
+  int DecOutTensorRefCount(lite::Allocator *allocator = nullptr);
 
  protected:
   const KernelDesc *desc;
   OpParameter *opParameter;
   std::vector<tensor::Tensor *> inputs_;
   std::vector<tensor::Tensor *> outputs_;
-  std::vector<LiteKernelMod *> in_kernel_;
-  std::vector<LiteKernelMod *> out_kernel_;
+  std::vector<LiteKernel *> in_kernel_;
+  std::vector<LiteKernel *> out_kernel_;
 };
 
-typedef LiteKernelMod *(*KernelCreator)(const std::vector<tensor::Tensor *> &inputs,
-                                        const std::vector<tensor::Tensor *> &outputs, const OpParameter *opParameter,
-                                        const lite::Context *ctx, const KernelDesc &desc);
+typedef LiteKernel *(*KernelCreator)(const std::vector<tensor::Tensor *> &inputs,
+                                     const std::vector<tensor::Tensor *> &outputs, const OpParameter *opParameter,
+                                     const lite::Context *ctx, const KernelDesc &desc);
 
-// typedef LiteKernelMod *(*KernelCreator)(const std::vector<tensor::Tensor *> &inputs,
-//                                        const std::vector<tensor::Tensor *> &outputs, const CNodePtr &node,
-//                                        const lite::Context *ctx, const KernelDesc &desc);
+class LiteKernelUtil {
+ public:
+  static void TopoSortKernels(std::vector<kernel::LiteKernel *> &kernels);
 
-class LiteKernelModUtil {
-  int SetInput(LiteKernelMod &kernelMod, std::vector<tensor::Tensor *> inputs);
+  static void InitTensorRefCount(std::vector<kernel::LiteKernel *> &kernels);
+
+  static int SetInput(LiteKernel &kernelMod, std::vector<tensor::Tensor *> inputs);
 };
 }  // namespace mindspore::kernel
 

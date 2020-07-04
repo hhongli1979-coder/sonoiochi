@@ -23,12 +23,13 @@
 #include "ir/primitive_base.h"
 
 using mindspore::kernel::KernelDesc;
-using mindspore::kernel::LiteKernelMod;
+using mindspore::kernel::LiteKernel;
 using mindspore::kernel::OP_ARCH;
 
 namespace mindspore::lite {
 static std::map<std::string, mindspore::lite::OpT> switch_map = {
   {"Conv2D", OpT_Conv2D},
+  {"Matmul", OpT_MatMul},
 };
 
 OpFactory::OpFactory() = default;
@@ -40,7 +41,7 @@ OpFactory *OpFactory::GetInstance() {
   return &instance;
 }
 
-LiteKernelMod *OpFactory::GetOp(const std::vector<tensor::Tensor *> &inputs,
+LiteKernel *OpFactory::GetOp(const std::vector<tensor::Tensor *> &inputs,
                                 const std::vector<tensor::Tensor *> &outputs, const lite::OpDef &opDef,
                                 const Context *ctx) {
   KernelDesc desc;
@@ -75,7 +76,7 @@ LiteKernelMod *OpFactory::GetOp(const std::vector<tensor::Tensor *> &inputs,
   }
 }
 
-LiteKernelMod *OpFactory::GetOp(const std::vector<tensor::Tensor *> &inputs,
+LiteKernel *OpFactory::GetOp(const std::vector<tensor::Tensor *> &inputs,
                                 const std::vector<tensor::Tensor *> &outputs, const CNodePtr &cnode,
                                 const Context *ctx) {
   KernelDesc desc;

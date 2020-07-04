@@ -61,6 +61,10 @@ TEST_F(TestFcFp32, FcFp32) {
   fc_param->row_ = 2;
   fc_param->col_ = 3;
   fc_param->deep_ = 8;
+  fc_param->row_8_ = 8;
+  fc_param->col_8_ = 8;
+  fc_param->minf_ = -FLT_MAX;
+  fc_param->maxf_ = FLT_MAX;
   size_t out_size = 6;
 
   std::vector<float> a = {-3.2366564, -4.7733846, -7.8329225, 16.146885, 5.060793,  -6.1471,  -1.7680453, -6.5721383,
@@ -75,7 +79,30 @@ TEST_F(TestFcFp32, FcFp32) {
   auto bias_ptr = bias.data();
 
   auto out = new float[out_size];
-  fc(a_ptr, b_ptr, bias_ptr, out, fc_param);
+
+  auto bias_c = new float[fc_param->col_8_];
+  memset(bias_c, 0, fc_param->col_8_ * sizeof(float));
+  memcpy(bias_c, bias_ptr, fc_param->col_ * sizeof(float));
+
+  auto a_c8_ptr_ = new float[fc_param->row_8_ * fc_param->deep_];
+  auto b_r8_ptr_ = new float[fc_param->col_8_ * fc_param->deep_];
+  auto c_c8x8_ptr_ = new float[fc_param->col_8_ * fc_param->row_8_];
+
+  if (fc_param->a_transpose_) {
+    RowMajor2Row8Major(a_ptr, a_c8_ptr_, fc_param->deep_, fc_param->row_);
+  } else {
+    RowMajor2Col8Major(a_ptr, a_c8_ptr_, fc_param->row_, fc_param->deep_);
+  }
+
+  if (fc_param->b_transpose_) {
+    RowMajor2Col8Major(b_ptr, b_r8_ptr_, fc_param->col_, fc_param->deep_);
+  } else {
+    RowMajor2Row8Major(b_ptr, b_r8_ptr_, fc_param->deep_, fc_param->col_);
+  }
+
+  fc(a_c8_ptr_, b_r8_ptr_, bias_c, c_c8x8_ptr_, fc_param);
+  RowCol8x8Major2RowMajor(c_c8x8_ptr_, out, fc_param->row_, fc_param->col_);
+
   CompareFcOutput(out, out_size);
 
   delete[] out;

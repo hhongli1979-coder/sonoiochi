@@ -19,7 +19,7 @@
 #include "mindspore/lite/src/lite_session.h"
 
 using mindspore::lite::Context;
-using mindspore::kernel::LiteKernelMod;
+using mindspore::lite::Context;
 
 namespace mindspore::lite::inference {
 
@@ -66,7 +66,7 @@ int LiteInferenceSession::CompileGraph(const mindspore::lite::GraphDef *graphDef
   return 0;
 }
 
-std::vector<LiteKernelMod *> LiteInferenceSession::GetKernels() const { return this->kernels; }
+std::vector<kernel::LiteKernel *> LiteInferenceSession::GetKernels() const { return this->kernels; }
 
 int LiteInferenceSession::CompileGraph(const lite::SubGraphDef *subGraphDef, Context *context) {
   if (subGraphDef == nullptr) {
@@ -89,12 +89,6 @@ int LiteInferenceSession::CompileGraph(const lite::SubGraphDef *subGraphDef, Con
   ret = InitGraphInOutTensor(subGraphDef);
   if (0 != ret) {
     MS_LOG(ERROR) << "InitGraphInOutTensor failed: " << ret;
-    return ret;
-  }
-
-  ret = SortKernels();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "SortKernels failed: " << ret;
     return ret;
   }
   return 0;
@@ -189,27 +183,6 @@ int LiteInferenceSession::InitGraphInOutTensor(const lite::SubGraphDef *subGraph
     MS_ASSERT(tensors.size() > index);
     outTensors.push_back(tensors.at(index));
   }
-  return 0;
-}
-
-int LiteInferenceSession::SortKernels() {
-  std::vector<tensor::Tensor *> sink_tensors;
-  for (auto *tensor : tensors) {
-    if (tensor->IsConst()) {
-      sink_tensors.push_back(tensor);
-    }
-  }
-  std::vector<tensor::Tensor *> queue;
-  do {
-    for (auto *kernel : kernels) {
-      bool isRunnable = true;
-      for (auto *inTensor : kernel->GetInputs()) {
-        if (!IsContain(sink_tensors, inTensor)) {
-          // todo
-        }
-      }
-    }
-  } while (!queue.empty());
   return 0;
 }
 }  // namespace mindspore::lite::inference

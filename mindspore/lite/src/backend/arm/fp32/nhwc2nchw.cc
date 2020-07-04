@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -48,7 +48,7 @@ int Nhwc2NchwCPUKernel::Run() {
   return 0;
 }
 
-kernel::LiteKernelMod *CpuNhwc2NchwFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
+kernel::LiteKernel *CpuNhwc2NchwFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                      const std::vector<tensor::Tensor *> &outputs,
                                                      const OpParameter *opParameter, const lite::Context *ctx,
                                                      const kernel::KernelDesc &desc) {

@@ -29,11 +29,11 @@ using mindspore::lite::PoolMode;
 using mindspore::lite::QuantType;
 using mindspore::lite::RoundMode;
 
-class PoolingCPUKernel : public LiteKernelMod {
+class PoolingCPUKernel : public LiteKernel {
  public:
   explicit PoolingCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                             const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernelMod(parameter, inputs, outputs){};
+      : LiteKernel(parameter, inputs, outputs){};
   ~PoolingCPUKernel() override = default;
 
   int TfPadding(int input_w, int input_h, int &output_w, int &output_h);

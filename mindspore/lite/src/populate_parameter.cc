@@ -34,6 +34,9 @@
 #include "mindspore/lite/schema/op_type_generated.h"
 #include "backend/arm/opclib/expandDims.h"
 #include "backend/arm/opclib/arithmetic_self.h"
+#include "backend/arm/opclib/arg_min_max.h"
+#include "backend/arm/opclib/cast.h"
+
 namespace mindspore::kernel {
 
 ExpandDimsParameter *PopulateExpandDimsParam(const lite::OpDef &opDef){
@@ -112,6 +115,8 @@ FullconnectionParameter *PopulateFullconnectionParameter(const lite::OpDef &opDe
   parameter->b_transpose_ = true;
   parameter->a_transpose_ = false;
   parameter->has_bias_ = param->hasBias();
+  parameter->minf_ = -FLT_MAX;
+  parameter->maxf_ = FLT_MAX;
   return parameter.release();
 }
 
@@ -420,6 +425,27 @@ PowerParameter *PopulatePowerParameter(const lite::OpDef &opDef) {
   return parameter.release();
 }
 
+ArgMinMaxParameter *PopulateArgMinMaxParam(const lite::OpDef &opDef) {
+  std::unique_ptr<ArgMinMaxParameter> parameter = std::make_unique<ArgMinMaxParameter>();
+  auto param = opDef.attr_as_ArgMax();
+  parameter->op_parameter_.type = opDef.attr_type();
+  parameter->axis_ = param->axis();
+  parameter->topk_ = param->topK();
+  parameter->axis_type_ = param->axisType();
+  parameter->out_value_ = param->outMaxValue();
+  parameter->keep_dims_ = param->keepDims();
+  return parameter.release();
+}
+
+CastParameter *PopulateCastParam(const lite::OpDef &opDef) {
+  std::unique_ptr<CastParameter> parameter = std::make_unique<CastParameter>();
+  auto param = opDef.attr_as_Cast();
+  parameter->op_parameter_.type = opDef.attr_type();
+  parameter->src_type_ = param->srcT();
+  parameter->dst_type_ = param->dstT();
+  return parameter.release();
+}
+
 OpParameter *PopulateParameter(const lite::OpDef &opDef) {
   auto op_type = opDef.attr_type();
   switch (op_type) {
@@ -459,6 +485,11 @@ OpParameter *PopulateParameter(const lite::OpDef &opDef) {
     case lite::OpT_Rsqrt:
     case lite::OpT_LogicalNot:
       return reinterpret_cast<OpParameter *>(PopulateArithmeticSelf(opDef));
+    case lite::OpT_ArgMax:
+    case lite::OpT_ArgMin:
+      return reinterpret_cast<OpParameter *>(PopulateArgMinMaxParam(opDef));
+    case lite::OpT_Cast:
+      return reinterpret_cast<OpParameter *>(PopulateCastParam(opDef));
     default:
       break;
   }

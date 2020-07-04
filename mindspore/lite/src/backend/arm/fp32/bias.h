@@ -24,11 +24,11 @@
 #include "src/backend/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {
-class BiasCPUKernel : public LiteKernelMod {
+class BiasCPUKernel : public LiteKernel {
  public:
   explicit BiasCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                          const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernelMod(parameter, inputs, outputs){
+      : LiteKernel(parameter, inputs, outputs){
       bias_param = (ArithmeticParameter*)parameter;
   };
   ~BiasCPUKernel() override = default;

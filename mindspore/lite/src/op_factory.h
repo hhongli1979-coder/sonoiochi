@@ -31,11 +31,11 @@ class OpFactory {
   virtual ~OpFactory();
 
   static OpFactory *GetInstance();
-  kernel::LiteKernelMod *GetOp(const std::vector<tensor::Tensor *> &inputs,
+  kernel::LiteKernel *GetOp(const std::vector<tensor::Tensor *> &inputs,
                                const std::vector<tensor::Tensor *> &outputs, const lite::OpDef &opDef,
                                const Context *ctx);
 
-  kernel::LiteKernelMod *GetOp(const std::vector<tensor::Tensor *> &inputs,
+  kernel::LiteKernel *GetOp(const std::vector<tensor::Tensor *> &inputs,
                                const std::vector<tensor::Tensor *> &outputs, const CNodePtr &cNode, const Context *ctx);
 };
 }  // namespace mindspore::lite

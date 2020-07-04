@@ -78,7 +78,7 @@ int BiasCPUKernel::Init() {
   return 0;
 }
 
-kernel::LiteKernelMod *CpuBiasFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
+kernel::LiteKernel *CpuBiasFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                 const std::vector<tensor::Tensor *> &outputs,
                                                 const OpParameter *opParameter, const lite::Context *ctx,
                                                 const kernel::KernelDesc &desc) {

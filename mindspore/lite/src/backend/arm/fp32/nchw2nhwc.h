@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,11 +24,11 @@
 #include "src/backend/arm/opclib/nchw2nhwc.h"
 
 namespace mindspore::kernel {
-class Nchw2NhwcCPUKernel : public LiteKernelMod {
+class Nchw2NhwcCPUKernel : public LiteKernel {
  public:
   explicit Nchw2NhwcCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                               const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernelMod(parameter, inputs, outputs){};
+      : LiteKernel(parameter, inputs, outputs){};
   ~Nchw2NhwcCPUKernel() override = default;
 
   int Init() override;

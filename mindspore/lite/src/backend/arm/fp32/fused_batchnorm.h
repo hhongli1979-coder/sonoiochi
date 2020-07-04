@@ -22,11 +22,11 @@
 #include "src/backend/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {
-class FusedBatchnormCPUKernel : public LiteKernelMod {
+class FusedBatchnormCPUKernel : public LiteKernel {
  public:
   explicit FusedBatchnormCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                    const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernelMod(parameter, inputs, outputs) {
+      : LiteKernel(parameter, inputs, outputs) {
     fused_batchnorm_param_ = (FusedBatchNormParameter *)parameter;
   };
   ~FusedBatchnormCPUKernel() override { delete fused_batchnorm_param_; };
