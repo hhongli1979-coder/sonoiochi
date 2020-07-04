@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,8 +27,15 @@ class FullconnectionCPUKernel : public LiteKernel {
  public:
   explicit FullconnectionCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                    const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs){};
-  ~FullconnectionCPUKernel() override = default;
+      : LiteKernel(parameter, inputs, outputs) {
+    fc_param = (FullconnectionParameter *)parameter;
+  };
+  ~FullconnectionCPUKernel() override {
+    free(a_c8_ptr_);
+    free(b_r8_ptr_);
+    free(c_c8x8_ptr_);
+    free(bias_ptr_);
+  };
 
   int Init() override;
   int InferShape() override;
@@ -40,6 +47,7 @@ class FullconnectionCPUKernel : public LiteKernel {
 
  private:
   FullconnectionParameter *fc_param;
+  float *a_c8_ptr_, *b_r8_ptr_, *c_c8x8_ptr_, *bias_ptr_;
 };
 }  // namespace mindspore::kernel
 
