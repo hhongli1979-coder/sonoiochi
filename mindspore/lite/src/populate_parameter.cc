@@ -32,6 +32,8 @@
 #include "backend/arm/opclib/power.h"
 #include "mindspore/lite/schema/op_generated.h"
 #include "mindspore/lite/schema/op_type_generated.h"
+#include "backend/arm/opclib/expandDims.h"
+#include "backend/arm/opclib/arithmetic_self.h"
 #include "backend/arm/opclib/arg_min_max.h"
 #include "backend/arm/opclib/cast.h"
 #include "backend/arm/opclib/expandDims.h"
@@ -473,6 +475,18 @@ OpParameter *PopulateParameter(const lite::OpDef &opDef) {
       return reinterpret_cast<OpParameter *>(PopulateArithmetic(opDef));
     case lite::OpT_BiasAdd:
       return reinterpret_cast<OpParameter *>(new ArithmeticParameter());
+    case lite::OpT_ExpandDims:
+      return reinterpret_cast<OpParameter *>(PopulateExpandDimsParam(opDef));
+    case lite::OpT_Abs:
+    case lite::OpT_Cos:
+    case lite::OpT_Sin:
+    case lite::OpT_Exp:
+    case lite::OpT_Log:
+    case lite::OpT_Square:
+    case lite::OpT_Sqrt:
+    case lite::OpT_Rsqrt:
+    case lite::OpT_LogicalNot:
+      return reinterpret_cast<OpParameter *>(PopulateArithmeticSelf(opDef));
     case lite::OpT_ArgMax:
     case lite::OpT_ArgMin:
       return reinterpret_cast<OpParameter *>(PopulateArgMinMaxParam(opDef));

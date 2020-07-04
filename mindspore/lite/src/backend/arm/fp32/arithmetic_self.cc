@@ -29,6 +29,7 @@ int ArithmeticSelfCPUKernel::Init() {
 }
 
 int ArithmeticSelfCPUKernel::InferShape() {
+
   outputs_[0]->set_shape(inputs_[0]->shape());
   return 0;
 }
@@ -79,6 +80,7 @@ kernel::LiteKernel *CpuArithmeticSelfFp32KernelCreator(const std::vector<tensor:
                                                       const OpParameter *opParameter, const lite::Context *ctx,
                                                       const kernel::KernelDesc &desc) {
   MS_ASSERT(opParameter != nullptr);
+
   auto *kernel = new ArithmeticSelfCPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->Init();
   if (0 != ret) {
