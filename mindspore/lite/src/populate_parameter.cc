@@ -34,8 +34,18 @@
 #include "mindspore/lite/schema/op_type_generated.h"
 #include "backend/arm/opclib/arg_min_max.h"
 #include "backend/arm/opclib/cast.h"
+#include "backend/arm/opclib/expandDims.h"
+#include "backend/arm/opclib/arithmetic_self.h"
 
 namespace mindspore::kernel {
+
+ExpandDimsParameter *PopulateExpandDimsParam(const lite::OpDef &opDef){
+  auto param = opDef.attr_as_ExpandDims();
+  std::unique_ptr<ExpandDimsParameter> parameter(new ExpandDimsParameter);
+  parameter->dim = param->dim();
+  return parameter.release();
+}
+
 PoolingParameter *PopulatePoolingParam(const lite::OpDef &opDef) {
   auto pooling_attr = opDef.attr_as_Pooling();
   std::unique_ptr<PoolingParameter> parameter(new PoolingParameter);
@@ -400,6 +410,12 @@ ArithmeticParameter *PopulateArithmetic(const lite::OpDef &opDef) {
   return parameter.release();
 }
 
+ArithmeticSelfParameter *PopulateArithmeticSelf(const lite::OpDef &opDef) {
+  std::unique_ptr<ArithmeticSelfParameter> parameter(new ArithmeticSelfParameter);
+  parameter->op_parameter.type = opDef.attr_type();
+  return parameter.release();
+}
+
 PowerParameter *PopulatePowerParameter(const lite::OpDef &opDef) {
   std::unique_ptr<PowerParameter> parameter(new PowerParameter);
   auto power = opDef.attr_as_Power();
@@ -462,6 +478,18 @@ OpParameter *PopulateParameter(const lite::OpDef &opDef) {
       return reinterpret_cast<OpParameter *>(PopulateArgMinMaxParam(opDef));
     case lite::OpT_Cast:
       return reinterpret_cast<OpParameter *>(PopulateCastParam(opDef));
+    case lite::OpT_ExpandDims:
+      return reinterpret_cast<OpParameter *>(PopulateExpandDimsParam(opDef));
+    case lite::OpT_Abs:
+    case lite::OpT_Cos:
+    case lite::OpT_Sin:
+    case lite::OpT_Exp:
+    case lite::OpT_Log:
+    case lite::OpT_Square:
+    case lite::OpT_Sqrt:
+    case lite::OpT_Rsqrt:
+    case lite::OpT_logicalNot:
+      return reinterpret_cast<OpParameter *>(PopulateArithmeticSelf(opDef));
     default:
       break;
   }
