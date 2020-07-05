@@ -18,6 +18,7 @@
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 #include "common/common_test.h"
+#include "mindspore/lite/tools/common/file_utils.h"
 #include "mindspore/lite/src/backend/arm/opclib/reduce.h"
 
 namespace mindspore {
@@ -26,24 +27,6 @@ class TestReduceFp32 : public UT::Common {
  public:
   TestReduceFp32(){};
 };
-
-void CompareReduceOutput(float *output_data, float *correct_data, int size) {
-  for (int i = 0; i < size && i < 30; i++) {
-    std::cout << output_data[i] << ", ";
-  }
-  std::cout << std::endl;
-
-  float error = 0;
-  for (size_t i = 0; i < size; i++) {
-    float abs = fabs(output_data[i] - correct_data[i]);
-    error = (abs > 0.00001) ? (error + abs) : (error);
-  }
-  error /= size;
-  if (error > 0.0001) {
-    printf("%f\n", error);
-    EXPECT_EQ(0, 1);
-  }
-}
 
 TEST_F(TestReduceFp32, mean) {
   /* 1x10x5x3 NHWC */
@@ -74,10 +57,10 @@ TEST_F(TestReduceFp32, mean) {
   int input_iter[4] = {0};
   int axes[1] = {1};
   size_t size = 1 * 5 * 3;
-//  float out[size] = {0};
-//
-//  ReduceMeanByAxes(in, input_iter, input_shape, 4, axes, 1, out, output_shape, 4);
-//  CompareReduceOutput(out, correct, size);
+  float out[size] = {0};
+
+  ReduceMeanByAxes(in, input_iter, input_shape, 4, axes, 1, out, output_shape, 4);
+  EXPECT_EQ(0, lite::CompareOutputData(out, correct, size));
 }
 
 TEST_F(TestReduceFp32, mean2) {
@@ -90,8 +73,7 @@ TEST_F(TestReduceFp32, mean2) {
   int axes[2] = {1, 2};
   float label[4] = {6, 7, 18, 19};
   ReduceMeanByAxes(input_data, input_iter, input_shape, 4, axes, 2, output_data, output_shape, 4);
-
-  CompareReduceOutput(output_data, label, 4);
+  EXPECT_EQ(0, lite::CompareOutputData(output_data, label, 4));
 }
 
 }  // namespace mindspore
