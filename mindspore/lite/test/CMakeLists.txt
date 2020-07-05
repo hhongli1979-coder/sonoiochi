@@ -20,6 +20,7 @@ set(TEST_SRC
         ${TEST_DIR}/kernel/cpu/arm/fp32/convolution_depthwise_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/fused_batchnorm_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/reduce_fp32_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/mat_add_fp32_test.cc
         ${TEST_DIR}/kernel/cpu/arm/uint8/convolution_uint8_tests.cc
 #        ${TEST_DIR}/kernel/cpu/arm/uint8/arg_min_max_fp32_tests.cc
         ${TEST_DIR}../../../../mindspore/ccsrc/tools/lite/common/utils.cc
