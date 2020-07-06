@@ -25,6 +25,7 @@ add_library(_converter_obj OBJECT ${CONVERTER_SRC})
 
 add_subdirectory(parser/caffe)
 add_subdirectory(parser/ms)
+add_subdirectory(parser/tflite)
 add_subdirectory(optimizer)
 add_subdirectory(common)
 
@@ -37,6 +38,7 @@ target_link_libraries(converter_lite PRIVATE
         _converter_obj
         _converter_common_obj
         converter_common_mid
+        tflite_parser_mid
         caffe_parser_mid
         ms_parser_mid
         node_mid

@@ -24,6 +24,7 @@
 #include "mindspore/lite/tools/common/errorcode.h"
 #include "mindspore/lite/schema/inner/ms_generated.h"
 #include "utils/log_adapter.h"
+#include "mindspore/lite/tools/common/graph_util.h"
 
 namespace mindspore {
 namespace lite {
@@ -82,7 +83,16 @@ NodeIter InsertNodeAfter(std::unique_ptr<SubGraphDefT> &subGraph, NodeIter exist
 
 STATUS ValidateFileStr(const std::string &modelFile, std::string fileType);
 std::string GetModelName(const std::string &modelFile);
-using NODE_ID = std::string;
+
+class OpGraphT : public OpGraph<OpNode> {
+public:
+  OpGraphT() {}
+  ~OpGraphT();
+  static OpGraphT *Build(const SubGraphDefT *subGraphDef);
+private:
+    int AddEdge(NODE_ID srcId, NODE_ID dstId);
+    int AddEdge(const OpDefT *srcNodeDef, const std::vector<std::unique_ptr<mindspore::lite::OpDefT>> *nodeDefs);
+};
 
 }  // namespace predict
 }  // namespace mindspore

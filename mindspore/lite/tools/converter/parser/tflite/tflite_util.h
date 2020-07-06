@@ -20,21 +20,23 @@
 
 #include "utils/log_adapter.h"
 #include "mindspore/lite/schema/inner/ms_generated.h"
-#include "build/converter/proto/tflite/schema_generated.h"
+#include "mindspore/lite/tools/converter/schema/inner/schema_generated.h"
+#include "mindspore/lite/schema/inner/op_generated.h"
+#include "mindspore/ccsrc/ir/dtype/type_id.h"
 
 using namespace std;
 
 namespace mindspore {
 namespace lite {
-predict::PadMode GetPadMode(tflite::Padding tflite_padmode);
+lite::PadMode GetPadMode(tflite::Padding tflite_padmode);
 
-size_t GetDataTypeSize(const mindspore::lite::DataType &data_type);
+size_t GetDataTypeSize(const TypeId &data_type);
 
 ActivationType GetActivationFunctionType(tflite::ActivationFunctionType tfliteAFType);
 
 std::string GetMSOpType(tflite::BuiltinOperator tfliteOpType);
 
-DataType GetTfliteDataType(const tflite::TensorType &tflite_data_type);
+TypeId GetTfliteDataType(const tflite::TensorType &tflite_data_type);
 }  // namespace lite
 }  // namespace mindspore
 
