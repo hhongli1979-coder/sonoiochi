@@ -219,11 +219,11 @@ TEST_F(TestConvolutionFp32, Conv1x1) {
   int out_size = 4 * 2 * 5;
   auto out = new float[out_size];
 
-  //  CommonMatMul(in, weight, out, bias, matmul_param);
-  //  {
-  //    auto ptr = out;
-  //    printf("%f %f %f %f , %f %f %f %f\n", ptr[0], ptr[1], ptr[2], ptr[3], ptr[4], ptr[5], ptr[6], ptr[7]);
-  //  }
+  CommonMatMul(in, weight, out, bias, matmul_param);
+  {
+    auto ptr = out;
+    printf("%f %f %f %f , %f %f %f %f\n", ptr[0], ptr[1], ptr[2], ptr[3], ptr[4], ptr[5], ptr[6], ptr[7]);
+  }
   //  EXPECT_EQ(0, lite::CompareOutputData(out, corr, out_size));
 
   delete[] out;

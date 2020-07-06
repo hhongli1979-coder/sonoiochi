@@ -18,7 +18,6 @@
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 #include "mindspore/lite/tools/common/file_utils.h"
-#include "mindspore/lite/src/backend/arm/common/common_func.h"
 #include "mindspore/lite/src/backend/arm/fp32/bias.h"
 
 namespace mindspore {
