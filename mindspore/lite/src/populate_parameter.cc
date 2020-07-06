@@ -30,6 +30,8 @@
 #include "backend/arm/opclib/arithmetic.h"
 #include "backend/arm/opclib/fused_batchnorm.h"
 #include "backend/arm/opclib/power.h"
+#include "backend/arm/opclib/range.h"
+#include "backend/arm/opclib/local_response_norm.h"
 #include "mindspore/lite/schema/op_generated.h"
 #include "mindspore/lite/schema/op_type_generated.h"
 #include "backend/arm/opclib/arg_min_max.h"
@@ -430,6 +432,26 @@ CastParameter *PopulateCastParam(const lite::OpDef &opDef) {
   return parameter.release();
 }
 
+LocalResponseNormParameter *PopulateLocalResponseNormParameter(const lite::OpDef &opDef) {
+  auto local_response_norm_attr = opDef.attr_as_LocalResponseNormalization();
+  std::unique_ptr<LocalResponseNormParameter> parameter(new LocalResponseNormParameter);
+  parameter->depth_radius_ = local_response_norm_attr->depth_radius();
+  parameter->bias_ = local_response_norm_attr->bias();
+  parameter->alpha_ = local_response_norm_attr->alpha();
+  parameter->beta_ = local_response_norm_attr->beta();
+  return parameter.release();
+}
+
+RangeParameter *PopulateRangeParameter(const lite::OpDef &opDef) {
+  auto range_attr = opDef.attr_as_Range();
+  std::unique_ptr<RangeParameter> parameter(new RangeParameter);
+  parameter->start_ = range_attr->start();
+  parameter->limit_ = range_attr->limit();
+  parameter->delta_ = range_attr->delta();
+  parameter->dType_ = range_attr->dType();
+  return parameter.release();
+}
+
 OpParameter *PopulateParameter(const lite::OpDef &opDef) {
   auto op_type = opDef.attr_type();
   switch (op_type) {
@@ -451,6 +473,10 @@ OpParameter *PopulateParameter(const lite::OpDef &opDef) {
       return reinterpret_cast<OpParameter *>(PopulateFullconnectionParameter(opDef));
     case lite::OpT_Power:
       return reinterpret_cast<OpParameter *>(PopulatePowerParameter(opDef));
+    case lite::OpT_LocalResponseNormalization:
+      return reinterpret_cast<OpParameter *>(PopulateLocalResponseNormParameter(opDef));
+    case lite::OpT_Range:
+      return reinterpret_cast<OpParameter *>(PopulateRangeParameter(opDef));
     case lite::OpT_Mul:
     case lite::OpT_Add:
     case lite::OpT_Sub:
