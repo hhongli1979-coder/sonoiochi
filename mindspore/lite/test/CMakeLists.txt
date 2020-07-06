@@ -26,6 +26,7 @@ set(TEST_SRC
         ${TEST_DIR}/kernel/cpu/arm/fp32/strassen_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/uint8/convolution_uint8_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/arg_min_max_fp32_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/arithmetic_self_fp32_test.cc
         ${TEST_DIR}../../../../mindspore/ccsrc/tools/lite/common/utils.cc
         ${LITE_DIR}/tools/common/file_utils.cc
         ${LITE_DIR}/src/fb_to_anf/minnie_build_graph.cc
