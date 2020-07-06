@@ -153,6 +153,7 @@ set(MINNIE_SRC
         ${SRC_DIR}/../lite/src/backend/arm/opclib/arithmetic_self.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/arg_min_max.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/cast.cc
+        ${SRC_DIR}/../lite/src/backend/arm/opclib/common_func.cc
         ${SRC_DIR}/../lite/src/backend/arm/uint8/convolution_uint8.cc
         ${SRC_DIR}/../lite/src/backend/arm/uint8/convolution_3x3_uint8.cc
         ${SRC_DIR}/../lite/src/backend/arm/uint8/concat_uint8.cc
@@ -179,6 +180,7 @@ if (PLATFORM_ARM64)
     # assembly
     set(ASSEMBLY_SRC
             ${ASSEMBLY_SRC}
+            ${SRC_DIR}/../lite/src/backend/arm/opclib/assembly/arm64/matrix_add.S
             ${SRC_DIR}/../lite/src/backend/arm/opclib/assembly/arm64/IndirectGemmFp32_8x8.s
             ${SRC_DIR}/../lite/src/backend/arm/opclib/assembly/arm64/IndirectGemmFp16_16x8.s)
     set_property(SOURCE ${ASSEMBLY_SRC} PROPERTY LANGUAGE C)

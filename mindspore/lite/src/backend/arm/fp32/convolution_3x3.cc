@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,13 +30,14 @@ void ProcessFilter(float *origin_weight, float *dst_weight, ConvParameter *conv_
   auto output_channel = conv_param->output_channel_;
   auto kernel_plane = conv_param->kernel_w_ * conv_param->kernel_h_;
   int iC4 = UP_DIV(input_channel, C4NUM);
+  int oc4 = UP_DIV(output_channel, 4);
 
-  size_t tmp_size = output_channel * iC4 * C4NUM * kernel_plane * sizeof(float);
+  size_t tmp_size = oc4 * C4NUM * iC4 * C4NUM * kernel_plane * sizeof(float);
   auto tmp_addr = (float *)malloc(tmp_size);
   memset(tmp_addr, 0, tmp_size);
 
   PackWeightToC4(origin_weight, tmp_addr, conv_param);
-  Conv3x3FilterTransform(tmp_addr, dst_weight, iC4, output_channel, kernel_plane);
+  Conv3x3Fp32FilterTransform(tmp_addr, dst_weight, iC4, output_channel, kernel_plane);
 
   free(tmp_addr);
 }
@@ -113,7 +114,7 @@ int Convolution3x3CPUKernel::Run() {
   memset(new_bias_data_, 0, new_bias_size);
   memcpy(new_bias_data_, bias_addr, output_channel * sizeof(float));
 
-  Conv3x3(input_addr, transformed_filter_addr_, new_bias_data_, output_addr, ((ConvParameter *)opParameter));
+  Conv3x3Fp32(input_addr, transformed_filter_addr_, new_bias_data_, output_addr, ((ConvParameter *)opParameter));
   return 0;
 }
 

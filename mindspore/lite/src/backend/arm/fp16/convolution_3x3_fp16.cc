@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -80,7 +80,7 @@ int Convolution3x3FP16CPUKernel::Run() {
   new_bias_data_ = (float16_t *)malloc(new_bias_size);
   memset(new_bias_data_, 0, new_bias_size);
   memcpy(new_bias_data_, bias_addr, output_channel * sizeof(float16_t));
-  Conv3x3(input_addr, transformed_filter_addr_, new_bias_data_, output_addr, ((ConvParameter *)opParameter));
+  Conv3x3Fp16(input_addr, transformed_filter_addr_, new_bias_data_, output_addr, ((ConvParameter *)opParameter));
   return 0;
 }
 

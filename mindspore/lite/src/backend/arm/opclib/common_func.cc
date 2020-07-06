@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,22 +14,11 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_COMMON_COMMON_FUNC_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_COMMON_COMMON_FUNC_H_
+#include "src/backend/arm/opclib/common_func.h"
 
-#include <stdint.h>
-#include <stdio.h>
-#include <string.h>
-
-
-#ifdef __cplusplus
-extern "C" {
-#endif
-void MatrixAdd(const float* matDataA, const float* matDataB, float* matDataC,
- size_t aStride, size_t bStride, size_t cStride, size_t width, size_t height);
-
-#ifdef __cplusplus
+#ifndef __aarch64__
+void MatrixAdd(const float *matDataA, const float *matDataB, float *matDataC, size_t aStride, size_t bStride,
+               size_t cStride, size_t width, size_t height) {
+  return;
 }
 #endif
-
-#endif /* MINDSPORE_LITE_SRC_BACKEND_ARM_COMMON_COMMON_FUNC_H_ */

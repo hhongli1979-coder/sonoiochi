@@ -17,6 +17,7 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
+#include "mindspore/lite/tools/common/file_utils.h"
 #include "kernel/cpu/arm/common/common_func.h"
 #include "kernel/cpu/arm/fp32/arithmetic.h"
 
@@ -26,25 +27,6 @@ class TestArithmeticTestFp32 : public UT::Common {
  public:
   TestArithmeticTestFp32(){};
 };
-
-void CompareArithmeticOutput(float *output_data, float *correct_data, int size) {
-  printf("CompareArithmeticOutput outout:\n");
-  for (int i = 0; i < size && i < 30; i++) {
-    std::cout << output_data[i] << ", ";
-  }
-  std::cout << std::endl;
-
-  float error = 0;
-  for (size_t i = 0; i < size; i++) {
-    float abs = fabs(output_data[i] - correct_data[i]);
-    error = (abs > 0.00001) ? (error + abs) : (error);
-  }
-  error /= size;
-  if (error > 0.0001) {
-    printf("%f\n", error);
-    EXPECT_EQ(0, 1);
-  }
-}
 
 TEST_F(TestArithmeticTestFp32, Add) {
   auto add_param = new ArithmeticParameter();
@@ -81,8 +63,7 @@ TEST_F(TestArithmeticTestFp32, Add) {
   auto tile_data0 = new float[size];
   auto tile_data1 = new float[size];
   BroadcastAdd(in_ptr, add_ptr, tile_data0, tile_data1, out, size, add_param);
-
-  CompareArithmeticOutput(out, correct_out_ptr, size);
+  EXPECT_EQ(0, lite::CompareOutputData((out, correct_out_ptr, size));
 
   delete[] out;
   delete add_param;
@@ -123,8 +104,7 @@ TEST_F(TestArithmeticTestFp32, Mul) {
   auto tile_data0 = new float[size];
   auto tile_data1 = new float[size];
   BroadcastMul(in_ptr, add_ptr, tile_data0, tile_data1, out, size, mul_param);
-
-  CompareArithmeticOutput(out, correct_out_ptr, size);
+  EXPECT_EQ(0, lite::CompareOutputData((out, correct_out_ptr, size));
 
   delete[] out;
   delete mul_param;

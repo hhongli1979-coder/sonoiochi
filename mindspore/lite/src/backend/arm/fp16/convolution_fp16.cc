@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -85,7 +85,7 @@ int ConvolutionFP16CPUKernel::Run() {
   }
   auto output_addr = reinterpret_cast<float16_t *>(outputs_.at(0)->Data());
 
-  Conv(input_addr, packed_weight_, bias_addr, output_addr, ((ConvParameter *)opParameter));
+  ConvFp16(input_addr, packed_weight_, bias_addr, output_addr, ((ConvParameter *)opParameter));
   return 0;
 }
 

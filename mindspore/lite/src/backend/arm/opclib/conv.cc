@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,14 +29,49 @@ void IndirectGemmInt16to32_8x4(int32_t *dst, const int16_t *src, const int16_t *
                                size_t offset);
 #else
 void IndirectGemmFp32_8x8(float *output, float *input, float *weight, const float *bias, size_t step, size_t ic4,
-                          size_t oc8, size_t offset, size_t mode, size_t relu, size_t relu6) {}
+                          size_t output_channel, size_t offset, size_t mode, size_t relu, size_t relu6) {
+  int tile_num = 8;
+  if (mode) {
+    for (int i = 0; i < tile_num; i++) {
+      int input_tile_offset = i * C4NUM;
+      int output_tile_offset = i * output_channel * 16;
+      for (int j = 0; j < output_channel; j++) {
+        int oc4_block = j / 4;
+        int oc4_res = j % 4;
+        int weight_oc_offset = oc4_block * 16 * ic4 * C4NUM * 4 + oc4_res;
+        // todo nc4hw4 -> nhwc
+        int out_oc_offset = output_tile_offset + oc4_block * 16 * C4NUM + oc4_res;
+
+        for (int n = 0; n < step; n++) {
+          int input_kw_offset = input_tile_offset + n * ic4 * C4NUM * tile_num;
+          int weight_kw_offset = weight_oc_offset + n * ic4 * C4NUM * 4;
+          int output_kw_offset = out_oc_offset + n * C4NUM;
+          float acc = 0;
+
+          for (int k = 0; k < ic4; k++) {
+            int input_ic4_offset = input_kw_offset + k * tile_num * C4NUM;
+            int weight_ic4_offset = weight_kw_offset + k * C4NUM * 4;
+            for (int m = 0; m < 4; m++) {
+              int input_ic_offset = input_ic4_offset + m;
+              int weight_ic_offset = weight_ic4_offset + m * 4;
+              acc += (weight + weight_ic_offset)[0] * (input + input_ic_offset)[0];
+            }
+          }
+
+          (output + output_kw_offset)[0] = acc;
+        }
+      }
+    }
+  } else {
+  }
+}
 #endif
 }
 
 #ifdef ENABLE_FP16
 #ifndef __aarch64__
-void IndirectGemmFp16_16x8(float16_t *output, float16_t *input, float16_t *weight, float16_t *bias, size_t step, size_t ic4,
-                      size_t out_channel, size_t offset, size_t relu, size_t relu6) {
+void IndirectGemmFp16_16x8(float16_t *output, float16_t *input, float16_t *weight, float16_t *bias, size_t step,
+                           size_t ic4, size_t out_channel, size_t offset, size_t relu, size_t relu6) {
   int tile_n = 16;
   int out_channel_block = 8;
   int oc8 = UP_DIV(out_channel, out_channel_block);
@@ -113,8 +148,8 @@ void Conv3x3Uint8Gemm(int32_t *dst, const int16_t *src, const int16_t *weight, i
 }
 
 // fp32 conv common
-void Conv(float *input_data, Packed *packed_weight, const float *bias_data, float *output_data,
-          ConvParameter *conv_param) {
+void ConvFp32(float *input_data, Packed *packed_weight, const float *bias_data, float *output_data,
+              ConvParameter *conv_param) {
   int kernel_h = conv_param->kernel_h_;
   int kernel_w = conv_param->kernel_w_;
   int in_batch = conv_param->input_batch_;
@@ -180,16 +215,16 @@ void Conv(float *input_data, Packed *packed_weight, const float *bias_data, floa
 }
 
 // fp32 conv1x1 strassen matmul
-void Conv1x1(const float *input_data, const float *weight_data, const float *bias_data, float *output_data,
-             ConvParameter *conv_param, MatMulParameter *matmul_param) {
+void Conv1x1Fp32(const float *input_data, const float *weight_data, const float *bias_data, float *output_data,
+                 ConvParameter *conv_param, MatMulParameter *matmul_param) {
   StrassenMatmul(input_data, weight_data, output_data, bias_data, matmul_param, 5, 0);
   //  ConvPostFunc(output_data, bias_data, conv_param->output_channel_, conv_param->fp_out_act_min_,
   //               conv_param->fp_out_act_max_);
 }
 
 // fp32 conv winograd
-void ConvWinogard(float *input_data, float *weight_data, const float *bias_data, float *output_data,
-                  ConvParameter *conv_param, int output_unit) {
+void ConvWinogardFp32(float *input_data, float *weight_data, const float *bias_data, float *output_data,
+                      ConvParameter *conv_param, int output_unit) {
   int channel_in = conv_param->input_channel_;
   int channel_out = conv_param->output_channel_;
   int input_h = conv_param->input_h_;
@@ -238,8 +273,8 @@ void ConvWinogard(float *input_data, float *weight_data, const float *bias_data,
   WinogradOutputTransPrepare(out_trans_func_param, conv_param, output_unit);
   WinogradOutputTransform(gemm_out, tmp_out_data, tmp_data, insufficient_tmp_data, out_trans_func_param);
 
-  // unpack output data
-  Unpack(tmp_out_data, output_data, channel_out, output_h, output_w);
+  //  // unpack output data
+  //  Unpack(tmp_out_data, output_data, channel_out, output_h, output_w);
 
   // todo
   //  // post processing (bias add, relu, relu6)
@@ -258,8 +293,8 @@ void ConvWinogard(float *input_data, float *weight_data, const float *bias_data,
 }
 
 // fp32 conv3x3
-void Conv3x3(float *input_data, float *transed_weight, const float *bias_data, float *output_data,
-             ConvParameter *conv_param) {
+void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_data, float *output_data,
+                 ConvParameter *conv_param) {
   // todo
   int thread_count = 1;
   int ic4 = UP_DIV(conv_param->input_channel_, C4NUM);
@@ -299,22 +334,23 @@ void Conv3x3(float *input_data, float *transed_weight, const float *bias_data, f
 
       // todo multi thread
       /*      auto tmp_tile_buffer = tile_buffer + xxx;*/
-      Conv3x3InputTransform(input_data, tile_buffer, block_unit_buffer, start_index, real_cal_num, out_w_block,
-                            conv_param);
+      Conv3x3Fp32InputTransform(input_data, tile_buffer, block_unit_buffer, start_index, real_cal_num, out_w_block,
+                                conv_param);
+
       // todo GEMM
-      IndirectGemmFp32_8x8(tmp_dst_buffer, tile_buffer, transed_weight, NULL, 16, ic4, output_channel,
-                           UP_DIV(output_channel, 8) * 128 * sizeof(float), 1, 0, 0);
-      Conv3x3OutputTransform(tmp_dst_buffer, tmp_out, bias_data, start_index, real_cal_num, out_w_block, conv_param);
+      IndirectGemmFp32_8x8(tmp_dst_buffer, tile_buffer, transed_weight, NULL, 16, ic4, UP_DIV(output_channel, 4) * 4,
+                           UP_DIV(output_channel, 4) * 64 * sizeof(float), 1, 0, 0);
+
+      Conv3x3Fp32OutputTransform(tmp_dst_buffer, tmp_out, bias_data, start_index, real_cal_num, out_w_block,
+                                 conv_param);
     }
   }
 
   // get real output
   for (int batch = 0; batch < output_batch; batch++) {
-    int batch_size = batch * output_channel * output_h * output_w;
-    for (int plane = 0; plane < output_w * output_h; plane++) {
-      int plane_size = batch_size + plane * output_channel;
-      memcpy(output_data + plane_size, tmp_out, output_channel * sizeof(uint8_t));
-    }
+    // todo
+    // int batch_size = batch * output_channel * output_h * output_w;
+    UnpackToHwc(tmp_out, output_data, output_channel, output_h, output_w);
   }
 
   free(tile_buffer);
@@ -325,8 +361,8 @@ void Conv3x3(float *input_data, float *transed_weight, const float *bias_data, f
 
 #ifdef ENABLE_FP16
 // fp16 convolution common (im2col+gemm)
-void Conv(float16_t *input_data, Packed *packed_weight, float16_t *bias_data, float16_t *output_data,
-          ConvParameter *conv_param) {
+void ConvFp16(float16_t *input_data, Packed *packed_weight, float16_t *bias_data, float16_t *output_data,
+              ConvParameter *conv_param) {
   int kernel_h = conv_param->kernel_h_;
   int kernel_w = conv_param->kernel_w_;
   int in_batch = conv_param->input_batch_;
@@ -377,12 +413,12 @@ void Conv(float16_t *input_data, Packed *packed_weight, float16_t *bias_data, fl
       if (real_cal_num == tile_n) {
         float16_t *gemm_output = output_data + out_offset;
         IndirectGemmFp16_16x8(gemm_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel,
-                         UP_DIV(out_channel, 8) * 8 * sizeof(float16_t), 0, 0);
+                              UP_DIV(out_channel, 8) * 8 * sizeof(float16_t), 0, 0);
       } else {
         // res part
         float16_t *tmp_output = (float16_t *)malloc(tile_n * out_channel * sizeof(float16_t));
-        IndirectGemmFp16_16x8(tmp_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel, 
-                         UP_DIV(out_channel, 8) * 8 * sizeof(float16_t), 0, 0);
+        IndirectGemmFp16_16x8(tmp_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel,
+                              UP_DIV(out_channel, 8) * 8 * sizeof(float16_t), 0, 0);
         memcpy(output_data + out_offset, tmp_output, real_cal_num * out_channel * sizeof(float16_t));
         free(tmp_output);
       }
@@ -406,7 +442,8 @@ void Conv(float16_t *input_data, Packed *packed_weight, float16_t *bias_data, fl
 }
 
 // fp16 conv3x3
-// void Conv3x3(float16_t *input_data, float16_t *transed_weight, const float16_t *bias_data, float16_t *output_data,
+// void Conv3x3Fp16(float16_t *input_data, float16_t *transed_weight, const float16_t *bias_data, float16_t
+// *output_data,
 //             ConvParameter *conv_param) {
 //  // todo
 //  int thread_count = 1;
@@ -471,8 +508,8 @@ void Conv(float16_t *input_data, Packed *packed_weight, float16_t *bias_data, fl
 #endif
 
 // uint8 conv common
-void Conv(uint8_t *input_data, Packed *packed_weight, const int32_t *bias_data, uint8_t *output_data,
-          ConvParameter *conv_param) {
+void ConvUint8(uint8_t *input_data, Packed *packed_weight, const int32_t *bias_data, uint8_t *output_data,
+               ConvParameter *conv_param) {
   // todo
   // Do im2col with packing for input
   Packed *packed_input = new Packed;
@@ -484,8 +521,8 @@ void Conv(uint8_t *input_data, Packed *packed_weight, const int32_t *bias_data, 
 }
 
 // uint8 convolution 3x3
-void Conv3x3(uint8_t *input_data, int16_t *transed_weight, const int32_t *bias_data, uint8_t *output_data,
-             ConvParameter *conv_param) {
+void Conv3x3Uint8(uint8_t *input_data, int16_t *transed_weight, const int32_t *bias_data, uint8_t *output_data,
+                  ConvParameter *conv_param) {
   // todo
   int thread_count = 1;
   int ic8 = UP_DIV(conv_param->input_channel_, C8NUM);
@@ -525,12 +562,13 @@ void Conv3x3(uint8_t *input_data, int16_t *transed_weight, const int32_t *bias_d
 
       // todo multi thread
       /*      auto tmp_tile_buffer = tile_buffer + xxx;*/
-      Conv3x3InputTransform(input_data, tile_buffer, block_unit_buffer, start_index, real_cal_num, out_w_block,
-                            conv_param);
+      Conv3x3Uint8InputTransform(input_data, tile_buffer, block_unit_buffer, start_index, real_cal_num, out_w_block,
+                                 conv_param);
       // todo GEMM
       Conv3x3Uint8Gemm(tmp_dst_buffer, tile_buffer, transed_weight, output_channel, ic8, real_cal_num);
 
-      Conv3x3OutputTransform(tmp_dst_buffer, tmp_out, bias_data, start_index, real_cal_num, out_w_block, conv_param);
+      Conv3x3Uint8OutputTransform(tmp_dst_buffer, tmp_out, bias_data, start_index, real_cal_num, out_w_block,
+                                  conv_param);
     }
   }
 

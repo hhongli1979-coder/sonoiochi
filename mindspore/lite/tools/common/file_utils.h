@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -46,6 +46,7 @@ void WriteToTxt(const std::string& file_path, void *data, size_t element_size) {
 
 int WriteToBin(const std::string& file_path, void *data, size_t size);
 
+int CompareOutputData(float *output_data, float *correct_data, int data_size);
 void CompareOutput(float *output_data, std::string file_path);
 
 std::string GetAndroidPackageName();

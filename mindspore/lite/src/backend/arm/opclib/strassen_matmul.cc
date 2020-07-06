@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,12 +18,30 @@
 
 #ifdef ENABLE_ARM
 extern "C" {
-void IndirectGemm8x8(float *gemm_input, float *gemm_weight, float *gemm_output, const float *bias_data, int conv_depth,
-                     int weight_stride, int output_offset);
+void IndirectGemmFp32_8x8(float *output, float *input, float *weight, const float *bias, size_t step, size_t ic4,
+                          size_t oc8, size_t offset, size_t mode, size_t relu, size_t relu6);
 }
 #else
-void IndirectGemm8x8(float *gemm_input, float *gemm_weight, float *gemm_output, const float *bias_data, int conv_depth,
-                     int weight_stride, int output_offset) {}
+void IndirectGemmFp32_8x8(float *output, float *input, float *weight, const float *bias, size_t step, size_t ic4,
+                          size_t oc8, size_t offset, size_t mode, size_t relu, size_t relu6) {
+  //  for (int row = 0; row < 8; row++) {
+  //    for (int col = 0; col < 8; col++) {
+  //      int c_index = col * 8 + row;
+  //      dst[c_index] = 0;
+  //      for (int d = 0; d < deep; d++) {
+  //        int a_index = d * 8 + row;
+  //        int b_index = d * 8 + col;
+  //        dst[c_index] += a[a_index] * b[b_index];
+  //        if (row == 1 && col == 0) {
+  //        }
+  //      }
+  //      dst[c_index] += bias[col];
+  //      dst[c_index] = MSMIN(maxf, dst[c_index]);
+  //      dst[c_index] = MSMAX(minf, dst[c_index]);
+  //    }
+  //  }
+  return;
+}
 
 #endif
 
@@ -70,7 +88,18 @@ void CommonMatMul(const float *a_ptr, const float *b_ptr, float *c_ptr, const fl
   size = UP_ROUND(matmul_param->c_row_, FP32_MATMUL_STEP) * UP_ROUND(matmul_param->c_col_, FP32_MATMUL_STEP);
   c_host = (float *)malloc(size * sizeof(float));
   memset(c_host, 0, size * sizeof(float));
-
+  {
+    auto ptr = a_ptr;
+    printf("%f %f %f %f , %f %f %f %f\n", ptr[0], ptr[1], ptr[2], ptr[3], ptr[4], ptr[5], ptr[6], ptr[7]);
+  }
+  {
+    auto ptr = b_ptr;
+    printf("%f %f %f %f , %f %f %f %f\n", ptr[0], ptr[1], ptr[2], ptr[3], ptr[4], ptr[5], ptr[6], ptr[7]);
+  }
+  {
+    auto ptr = bias_ptr;
+    printf("%f %f %f %f , %f %f %f %f\n", ptr[0], ptr[1], ptr[2], ptr[3], ptr[4], ptr[5], ptr[6], ptr[7]);
+  }
   StrassenPackA(a_ptr, a_host, matmul_param->a_row_, matmul_param->a_col_, matmul_param->a_stride_);
   StrassenPackB(b_ptr, b_host, matmul_param->b_row_, matmul_param->b_col_, matmul_param->a_stride_);
 

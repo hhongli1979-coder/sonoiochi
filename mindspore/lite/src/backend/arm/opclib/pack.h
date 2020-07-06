@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -60,13 +60,25 @@ void PackWeightToC8(const uint8_t *origin_weight_data, int16_t *packed_weight_da
 
 void PackWeightToC4(const float *origin_weight_data, float *packed_weight_data, ConvParameter *conv_param);
 
-inline void Unpack(float *src_ptr, float *dst_ptr, int channel, int h, int w) {
+inline void UnpackToChw(float *src_ptr, float *dst_ptr, int channel, int h, int w) {
   int cur = 0;
   for (int i = 0; i < channel; i++) {
     auto plane = i / BLOCK;
     auto offset = i % BLOCK;
     auto src_plane = plane * h * w * BLOCK + src_ptr;
     for (int j = 0; j < h * w; j++) {
+      dst_ptr[cur++] = src_plane[j * BLOCK + offset];
+    }
+  }
+}
+
+inline void UnpackToHwc(float *src_ptr, float *dst_ptr, int channel, int h, int w) {
+  int cur = 0;
+  for (int j = 0; j < h * w; j++) {
+    for (int i = 0; i < channel; i++) {
+      auto plane = i / BLOCK;
+      auto offset = i % BLOCK;
+      auto src_plane = plane * h * w * BLOCK + src_ptr;
       dst_ptr[cur++] = src_plane[j * BLOCK + offset];
     }
   }

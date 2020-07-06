@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -54,7 +54,7 @@ int ConvolutionWinogradCPUKernel::Run() {
   }
   auto output_addr = reinterpret_cast<float *>(outputs_.at(0)->Data());
 
-  ConvWinogard(input_addr, weight_addr, bias_addr, output_addr, ((ConvParameter *)opParameter), output_unit);
+  ConvWinogardFp32(input_addr, weight_addr, bias_addr, output_addr, ((ConvParameter *)opParameter), output_unit);
   return 0;
 }
 

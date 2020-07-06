@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,12 +20,15 @@
 #include <memory.h>
 #include "src/backend/arm/opclib/pack.h"
 #include "src/backend/arm/opclib/op_base.h"
+#include "src/backend/arm/opclib/op_comm.h"
 
 #define FP32_MATMUL_UINT BLOCK
 #define FP32_MATMUL_STEP TILE_NUM
 #define FP32_STRASSEN_MAX_RECURSION 5
 
 struct MatMulParameter {
+  OpParameter op_parameter;
+  ActivationTypeEnum activationType_{};
   int a_row_{};    /*  h * w    */
   int a_col_{};    /*  inc      */
   int a_stride_{}; /*  inc      */

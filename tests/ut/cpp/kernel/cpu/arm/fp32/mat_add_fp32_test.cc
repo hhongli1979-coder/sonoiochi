@@ -17,7 +17,7 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "mindspore/lite/src/backend/arm/common/common_func.h"
+#include "mindspore/lite/src/backend/arm/opclib/common_func.h"
 
 namespace mindspore {
 
@@ -33,16 +33,14 @@ uint64_t GetTimeUs() {
   return retval;
 }
 
-void MatrixAddC(float *C, const float *A, const float *B, size_t widthC4, size_t cStride, size_t aStride,
-                      size_t bStride, size_t height) {
+void MatrixAddC(float *C, const float *A, const float *B, size_t width, size_t cStride, size_t aStride, size_t bStride,
+                size_t height) {
   for (int y = 0; y < height; ++y) {
     auto a = A + aStride * y;
     auto b = B + bStride * y;
     auto c = C + cStride * y;
-    for (int x = 0; x < widthC4; ++x) {
-      for (int j = 0; j < 4; ++j) {
-        c[4 * x + j] = a[4 * x + j] + b[4 * x + j];
-      }
+    for (int x = 0; x < width; ++x) {
+      c[x] = a[x] + b[x];
     }
   }
 }
@@ -55,7 +53,7 @@ class TestMatAddFp32 : public UT::Common {
 TEST_F(TestMatAddFp32, MatAdd) {
   // 3*8
   size_t h = 3;
-  size_t w = 16;
+  size_t w = 19;
   size_t w4 = w / 4;
   float *a = (float *)malloc(sizeof(float) * h * w);
   float *b = (float *)malloc(sizeof(float) * h * w);
@@ -72,18 +70,19 @@ TEST_F(TestMatAddFp32, MatAdd) {
   size_t loop = 1000;
   auto t1 = GetTimeUs();
   while (loop-- > 0) {
-    MatrixAddC(c, a, b, w4, cS, aS, bS, h);
+    MatrixAddC(c, a, b, w, cS, aS, bS, h);
   }
 
   std::cout << "MatrixAddC: " << (GetTimeUs() - t1) / 1000.0 << ", c10: " << c[10] << std::endl;
   loop = 1000;
-  c[10] = 0;
+  // c[10] = 0;
   t1 = GetTimeUs();
   while (loop-- > 0) {
     MatrixAdd(a, b, c2, aS, bS, cS, w, h);
   }
   std::cout << "MatrixAdd: " << (GetTimeUs() - t1) / 1000.0 << ", c10: " << c2[10] << std::endl;
   for (auto i = 0; i < h * w; i++) {
+    // std::cout << i << ": c[i] " <<  c[i]  << ": c2[i] "  << c2[i]  << std::endl;
     EXPECT_EQ(c[i], c2[i]);
   }
   free(a);

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -40,7 +40,7 @@ void Convolution3x3Uint8CPUKernel::ProcessFilter(const CNodePtr &kernel_node) {
   memset(transformed_filter_addr_, 0, transformed_size);
 
   PackWeightToC8(filter_addr_, tmp_addr, ((ConvParameter *)opParameter));
-  Conv3x3FilterTransform(tmp_addr, transformed_filter_addr_, iC8, output_channel, kernel_plane);
+  Conv3x3Uint8FilterTransform(tmp_addr, transformed_filter_addr_, iC8, output_channel, kernel_plane);
 
   free(tmp_addr);
 }
@@ -81,7 +81,7 @@ int Convolution3x3Uint8CPUKernel::Run() {
   memcpy(new_bias_data_, bias_addr, output_channel * sizeof(int32_t));
 
   auto output_addr = reinterpret_cast<uint8_t *>(outputs_.at(0)->Data());
-  Conv3x3(input_addr, transformed_filter_addr_, new_bias_data_, output_addr, ((ConvParameter *)opParameter));
+  Conv3x3Uint8(input_addr, transformed_filter_addr_, new_bias_data_, output_addr, ((ConvParameter *)opParameter));
   return 0;
 }
 
