@@ -24,7 +24,7 @@
 #include <memory>
 #include "tests/ut/cpp/common/common_test.h"
 #include "utils/log_adapter.h"
-#include "mindspore/lite/include/lite_inference.h"
+#include "mindspore/lite/include/lite_session.h"
 #include "mindspore/lite/src/executor.h"
 #include "mindspore/lite/schema/inner/ms_generated.h"
 

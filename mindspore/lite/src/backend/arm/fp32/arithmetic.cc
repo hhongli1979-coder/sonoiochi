@@ -15,9 +15,9 @@
  */
 
 #include "schema/ms_generated.h"
-#include "src/op_registry.h"
+#include "src/kernel_registry.h"
 #include "src/backend/arm/fp32/arithmetic.h"
-#include "src/op_registry.h"
+#include "src/kernel_registry.h"
 
 using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::OpRegistrar;
@@ -143,7 +143,7 @@ int ArithmeticCPUKernel::Run() {
 kernel::LiteKernel *CpuArithmeticFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                       const std::vector<tensor::Tensor *> &outputs,
                                                       const OpParameter *opParameter, const lite::Context *ctx,
-                                                      const kernel::KernelDesc &desc) {
+                                                      const kernel::KernelKey &desc) {
   // parameter->op_parameter.name = opDef.name()->str().data();
   //  parameter->op_parameter.type = lite::EnumNameOpT(opDef.attr_type();
   auto *kernel = new ArithmeticCPUKernel((OpParameter *)opParameter, inputs, outputs);

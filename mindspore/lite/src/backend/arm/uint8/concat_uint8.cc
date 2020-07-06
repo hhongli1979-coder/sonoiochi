@@ -16,7 +16,7 @@
 
 #include "src/backend/arm/uint8/concat_uint8.h"
 #include "schema/ms_generated.h"
-#include "src/op_registry.h"
+#include "src/kernel_registry.h"
 
 using mindspore::lite::OpRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
@@ -79,7 +79,7 @@ int ConcatUint8CPUKernel::Run() {
 kernel::LiteKernel *CpuConcatUint8KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                    const std::vector<tensor::Tensor *> &outputs,
                                                    const OpParameter *opParameter, const lite::Context *ctx,
-                                                   const kernel::KernelDesc &desc) {
+                                                   const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == lite::OpT_Concat);
   //  parameter->name = opDef.name()->str().data();

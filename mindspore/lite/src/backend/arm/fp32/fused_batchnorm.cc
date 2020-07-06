@@ -17,7 +17,7 @@
 #include <cmath>
 #include "src/backend/arm/fp32/fused_batchnorm.h"
 #include "schema/ms_generated.h"
-#include "src/op_registry.h"
+#include "src/kernel_registry.h"
 #include "session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/opclib.h"
 
@@ -70,7 +70,7 @@ int FusedBatchnormCPUKernel::Run() {
 kernel::LiteKernel *CpuFusedBatchnormKernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                       const std::vector<tensor::Tensor *> &outputs,
                                                       const OpParameter *opParameter, const lite::Context *ctx,
-                                                      const kernel::KernelDesc &desc) {
+                                                      const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == lite::OpT_FusedBatchNorm);
   //  parameter->name = opDef.name()->str().data();

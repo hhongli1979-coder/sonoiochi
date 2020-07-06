@@ -23,6 +23,7 @@ option(ENABLE_FP16 "if build fp16 ops" off)
 
 include(${TOP_DIR}/cmake/dependency_securec.cmake)
 add_compile_definitions(BUILD_DEVICE)
+add_compile_definitions(SUPPORT_TRAIN)
 
 if (ENABLE_FP16)
     add_compile_definitions(ENABLE_FP16)

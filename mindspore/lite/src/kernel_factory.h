@@ -19,18 +19,18 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "src/op_registry.h"
+#include "src/kernel_registry.h"
 #include "src/context.h"
 #include "ir/tensor.h"
 #include "schema/ms_generated.h"
 
 namespace mindspore::lite {
-class OpFactory {
+class KernelFactory {
  public:
-  OpFactory();
-  virtual ~OpFactory();
+  KernelFactory();
+  virtual ~KernelFactory();
 
-  static OpFactory *GetInstance();
+  static KernelFactory *GetInstance();
   kernel::LiteKernel *GetOp(const std::vector<tensor::Tensor *> &inputs,
                                const std::vector<tensor::Tensor *> &outputs, const lite::OpDef &opDef,
                                const Context *ctx);

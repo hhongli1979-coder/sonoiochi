@@ -14,24 +14,28 @@
  * limitations under the License.
  */
 
-#include "src/op_registry.h"
+#include "src/kernel_registry.h"
 #include "schema/ms_generated.h"
 
 using mindspore::kernel::KernelCreator;
-using mindspore::kernel::KernelDesc;
+using mindspore::kernel::KernelKey;
 using mindspore::kernel::OP_ARCH;
 
 namespace mindspore::lite {
-OpRegistry::OpRegistry() {}
+//build in kernel
+REG_OP(xxx);
 
-OpRegistry::~OpRegistry() {}
 
-OpRegistry *OpRegistry::GetInstance() {
-  static OpRegistry instance;
+KernelRegistry::KernelRegistry() {}y
+
+KernelRegistry::~KernelRegistry() {}
+
+KernelRegistry *KernelRegistry::GetInstance() {
+  static KernelRegistry instance;
   return &instance;
 }
 
-KernelCreator OpRegistry::GetOpCreator(const KernelDesc &desc) {
+KernelCreator KernelRegistry::GetOpCreator(const KernelKey &desc) {
   auto it = creators.find(desc);
   if (it != creators.end()) {
     return it->second;
@@ -39,14 +43,14 @@ KernelCreator OpRegistry::GetOpCreator(const KernelDesc &desc) {
   return nullptr;
 }
 
-void OpRegistry::RegOp(const KernelDesc desc, KernelCreator creator) { creators[desc] = creator; }
+void KernelRegistry::RegOp(const KernelKey desc, KernelCreator creator) { creators[desc] = creator; }
 
-void OpRegistry::RegOp(const OP_ARCH arch, const lite::OpT type, KernelCreator creator) {
-  KernelDesc desc = {arch, type};
+void KernelRegistry::RegOp(const OP_ARCH arch, const lite::OpT type, KernelCreator creator) {
+  KernelKey desc = {arch, type};
   creators[desc] = creator;
 }
 
-bool OpRegistry::Merge(const std::unordered_map<KernelDesc, KernelCreator> &newCreators) { return false; }
+bool KernelRegistry::Merge(const std::unordered_map<KernelKey, KernelCreator> &newCreators) { return false; }
 
-const std::map<KernelDesc, KernelCreator> &OpRegistry::GetOpCreators() { return creators; }
+const std::map<KernelKey, KernelCreator> &KernelRegistry::GetOpCreators() { return creators; }
 }  // namespace mindspore::lite
