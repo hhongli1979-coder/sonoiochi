@@ -619,12 +619,12 @@ void Conv3x3Fp32InputTransform(const float *input_data, float *trans_input, floa
 
 void Conv3x3Fp32FilterTransform(float *weight_data, float *trans_weight, int iC4, int output_channel,
                                 int kernel_plane) {
-  int dst_step = iC4 * C4NUM * 4;
+  int dst_step = iC4 * C4NUM * 8;
   for (int o = 0; o < output_channel; o++) {
-    int oc4_block_num = o / C4NUM;
-    int oc4_block_rem = o % C4NUM;
+    int oc8_block_num = o / C8NUM;
+    int oc8_block_rem = o % C8NUM;
     int src_oc_offset = o * iC4 * C4NUM * kernel_plane;
-    int dst_oc_offset = oc4_block_num * C4NUM * iC4 * C4NUM * 16 + oc4_block_rem;
+    int dst_oc_offset = oc8_block_num * C8NUM * iC4 * C4NUM * 16 + oc8_block_rem;
     for (int i = 0; i < iC4; i++) {
       float *src_ic4_ptr = weight_data + src_oc_offset + i * kernel_plane * C4NUM;
       float *dst_ic4_ptr = trans_weight + dst_oc_offset + i * 4 * C4NUM;
@@ -690,84 +690,84 @@ void Conv3x3Fp32FilterTransform(float *weight_data, float *trans_weight, int iC4
       float32x4_t m33 = dst32;
 
       dst_ic4_ptr[0] = m00[0];
-      dst_ic4_ptr[4] = m00[1];
-      dst_ic4_ptr[8] = m00[2];
-      dst_ic4_ptr[12] = m00[3];
+      dst_ic4_ptr[8] = m00[1];
+      dst_ic4_ptr[16] = m00[2];
+      dst_ic4_ptr[24] = m00[3];
 
       dst_ic4_ptr[0 + dst_step] = m01[0];
-      dst_ic4_ptr[4 + dst_step] = m01[1];
-      dst_ic4_ptr[8 + dst_step] = m01[2];
-      dst_ic4_ptr[12 + dst_step] = m01[3];
+      dst_ic4_ptr[8 + dst_step] = m01[1];
+      dst_ic4_ptr[16 + dst_step] = m01[2];
+      dst_ic4_ptr[24 + dst_step] = m01[3];
 
       dst_ic4_ptr[0 + 2 * dst_step] = m02[0];
-      dst_ic4_ptr[4 + 2 * dst_step] = m02[1];
-      dst_ic4_ptr[8 + 2 * dst_step] = m02[2];
-      dst_ic4_ptr[12 + 2 * dst_step] = m02[3];
+      dst_ic4_ptr[8 + 2 * dst_step] = m02[1];
+      dst_ic4_ptr[16 + 2 * dst_step] = m02[2];
+      dst_ic4_ptr[24 + 2 * dst_step] = m02[3];
 
       dst_ic4_ptr[0 + 3 * dst_step] = m03[0];
-      dst_ic4_ptr[4 + 3 * dst_step] = m03[1];
-      dst_ic4_ptr[8 + 3 * dst_step] = m03[2];
-      dst_ic4_ptr[12 + 3 * dst_step] = m03[3];
+      dst_ic4_ptr[8 + 3 * dst_step] = m03[1];
+      dst_ic4_ptr[16 + 3 * dst_step] = m03[2];
+      dst_ic4_ptr[24 + 3 * dst_step] = m03[3];
 
       dst_ic4_ptr[0 + 4 * dst_step] = m10[0];
-      dst_ic4_ptr[4 + 4 * dst_step] = m10[1];
-      dst_ic4_ptr[8 + 4 * dst_step] = m10[2];
-      dst_ic4_ptr[12 + 4 * dst_step] = m10[3];
+      dst_ic4_ptr[8 + 4 * dst_step] = m10[1];
+      dst_ic4_ptr[16 + 4 * dst_step] = m10[2];
+      dst_ic4_ptr[24 + 4 * dst_step] = m10[3];
 
       dst_ic4_ptr[0 + 5 * dst_step] = m11[0];
-      dst_ic4_ptr[4 + 5 * dst_step] = m11[1];
-      dst_ic4_ptr[8 + 5 * dst_step] = m11[2];
-      dst_ic4_ptr[12 + 5 * dst_step] = m11[3];
+      dst_ic4_ptr[8 + 5 * dst_step] = m11[1];
+      dst_ic4_ptr[16 + 5 * dst_step] = m11[2];
+      dst_ic4_ptr[24 + 5 * dst_step] = m11[3];
 
       dst_ic4_ptr[0 + 6 * dst_step] = m12[0];
-      dst_ic4_ptr[4 + 6 * dst_step] = m12[1];
-      dst_ic4_ptr[8 + 6 * dst_step] = m12[2];
-      dst_ic4_ptr[12 + 6 * dst_step] = m12[3];
+      dst_ic4_ptr[8 + 6 * dst_step] = m12[1];
+      dst_ic4_ptr[16 + 6 * dst_step] = m12[2];
+      dst_ic4_ptr[24 + 6 * dst_step] = m12[3];
 
       dst_ic4_ptr[0 + 7 * dst_step] = m13[0];
-      dst_ic4_ptr[4 + 7 * dst_step] = m13[1];
-      dst_ic4_ptr[8 + 7 * dst_step] = m13[2];
-      dst_ic4_ptr[12 + 7 * dst_step] = m13[3];
+      dst_ic4_ptr[8 + 7 * dst_step] = m13[1];
+      dst_ic4_ptr[16 + 7 * dst_step] = m13[2];
+      dst_ic4_ptr[24 + 7 * dst_step] = m13[3];
 
       dst_ic4_ptr[0 + 8 * dst_step] = m20[0];
-      dst_ic4_ptr[4 + 8 * dst_step] = m20[1];
-      dst_ic4_ptr[8 + 8 * dst_step] = m20[2];
-      dst_ic4_ptr[12 + 8 * dst_step] = m20[3];
+      dst_ic4_ptr[8 + 8 * dst_step] = m20[1];
+      dst_ic4_ptr[16 + 8 * dst_step] = m20[2];
+      dst_ic4_ptr[24 + 8 * dst_step] = m20[3];
 
       dst_ic4_ptr[0 + 9 * dst_step] = m21[0];
-      dst_ic4_ptr[4 + 9 * dst_step] = m21[1];
-      dst_ic4_ptr[8 + 9 * dst_step] = m21[2];
-      dst_ic4_ptr[12 + 9 * dst_step] = m21[3];
+      dst_ic4_ptr[8 + 9 * dst_step] = m21[1];
+      dst_ic4_ptr[16 + 9 * dst_step] = m21[2];
+      dst_ic4_ptr[24 + 9 * dst_step] = m21[3];
 
       dst_ic4_ptr[0 + 10 * dst_step] = m22[0];
-      dst_ic4_ptr[4 + 10 * dst_step] = m22[1];
-      dst_ic4_ptr[8 + 10 * dst_step] = m22[2];
-      dst_ic4_ptr[12 + 10 * dst_step] = m22[3];
+      dst_ic4_ptr[8 + 10 * dst_step] = m22[1];
+      dst_ic4_ptr[16 + 10 * dst_step] = m22[2];
+      dst_ic4_ptr[24 + 10 * dst_step] = m22[3];
 
       dst_ic4_ptr[0 + 11 * dst_step] = m23[0];
-      dst_ic4_ptr[4 + 11 * dst_step] = m23[1];
-      dst_ic4_ptr[8 + 11 * dst_step] = m23[2];
-      dst_ic4_ptr[12 + 11 * dst_step] = m23[3];
+      dst_ic4_ptr[8 + 11 * dst_step] = m23[1];
+      dst_ic4_ptr[16 + 11 * dst_step] = m23[2];
+      dst_ic4_ptr[24 + 11 * dst_step] = m23[3];
 
       dst_ic4_ptr[0 + 12 * dst_step] = m30[0];
-      dst_ic4_ptr[4 + 12 * dst_step] = m30[1];
-      dst_ic4_ptr[8 + 12 * dst_step] = m30[2];
-      dst_ic4_ptr[12 + 12 * dst_step] = m30[3];
+      dst_ic4_ptr[8 + 12 * dst_step] = m30[1];
+      dst_ic4_ptr[16 + 12 * dst_step] = m30[2];
+      dst_ic4_ptr[24 + 12 * dst_step] = m30[3];
 
       dst_ic4_ptr[0 + 13 * dst_step] = m31[0];
-      dst_ic4_ptr[4 + 13 * dst_step] = m31[1];
-      dst_ic4_ptr[8 + 13 * dst_step] = m31[2];
-      dst_ic4_ptr[12 + 13 * dst_step] = m31[3];
+      dst_ic4_ptr[8 + 13 * dst_step] = m31[1];
+      dst_ic4_ptr[16 + 13 * dst_step] = m31[2];
+      dst_ic4_ptr[24 + 13 * dst_step] = m31[3];
 
       dst_ic4_ptr[0 + 14 * dst_step] = m32[0];
-      dst_ic4_ptr[4 + 14 * dst_step] = m32[1];
-      dst_ic4_ptr[8 + 14 * dst_step] = m32[2];
-      dst_ic4_ptr[12 + 14 * dst_step] = m32[3];
+      dst_ic4_ptr[8 + 14 * dst_step] = m32[1];
+      dst_ic4_ptr[16 + 14 * dst_step] = m32[2];
+      dst_ic4_ptr[24 + 14 * dst_step] = m32[3];
 
       dst_ic4_ptr[0 + 15 * dst_step] = m33[0];
-      dst_ic4_ptr[4 + 15 * dst_step] = m33[1];
-      dst_ic4_ptr[8 + 15 * dst_step] = m33[2];
-      dst_ic4_ptr[12 + 15 * dst_step] = m33[3];
+      dst_ic4_ptr[8 + 15 * dst_step] = m33[1];
+      dst_ic4_ptr[16 + 15 * dst_step] = m33[2];
+      dst_ic4_ptr[24 + 15 * dst_step] = m33[3];
 #else
       for (int j = 0; j < C4NUM; j++) {
         float *local_ptr = src_ic4_ptr + j;
@@ -807,25 +807,25 @@ void Conv3x3Fp32FilterTransform(float *weight_data, float *trans_weight, int iC4
         float m32 = 0.5f * dst30 - 0.5f * dst31 + 0.5f * dst32;
         float m33 = dst32;
 
-        *(dst_ic4_ptr + j * 4) = m00;
-        *(dst_ic4_ptr + j * 4 + dst_step) = m01;
-        *(dst_ic4_ptr + j * 4 + 2 * dst_step) = m02;
-        *(dst_ic4_ptr + j * 4 + 3 * dst_step) = m03;
+        *(dst_ic4_ptr + j * 8) = m00;
+        *(dst_ic4_ptr + j * 8 + dst_step) = m01;
+        *(dst_ic4_ptr + j * 8 + 2 * dst_step) = m02;
+        *(dst_ic4_ptr + j * 8 + 3 * dst_step) = m03;
 
-        *(dst_ic4_ptr + j * 4 + 4 * dst_step) = m10;
-        *(dst_ic4_ptr + j * 4 + 5 * dst_step) = m11;
-        *(dst_ic4_ptr + j * 4 + 6 * dst_step) = m12;
-        *(dst_ic4_ptr + j * 4 + 7 * dst_step) = m13;
+        *(dst_ic4_ptr + j * 8 + 4 * dst_step) = m10;
+        *(dst_ic4_ptr + j * 8 + 5 * dst_step) = m11;
+        *(dst_ic4_ptr + j * 8 + 6 * dst_step) = m12;
+        *(dst_ic4_ptr + j * 8 + 7 * dst_step) = m13;
 
-        *(dst_ic4_ptr + j * 4 + 8 * dst_step) = m20;
-        *(dst_ic4_ptr + j * 4 + 9 * dst_step) = m21;
-        *(dst_ic4_ptr + j * 4 + 10 * dst_step) = m22;
-        *(dst_ic4_ptr + j * 4 + 11 * dst_step) = m23;
+        *(dst_ic4_ptr + j * 8 + 8 * dst_step) = m20;
+        *(dst_ic4_ptr + j * 8 + 9 * dst_step) = m21;
+        *(dst_ic4_ptr + j * 8 + 10 * dst_step) = m22;
+        *(dst_ic4_ptr + j * 8 + 11 * dst_step) = m23;
 
-        *(dst_ic4_ptr + j * 4 + 12 * dst_step) = m30;
-        *(dst_ic4_ptr + j * 4 + 13 * dst_step) = m31;
-        *(dst_ic4_ptr + j * 4 + 14 * dst_step) = m32;
-        *(dst_ic4_ptr + j * 4 + 15 * dst_step) = m33;
+        *(dst_ic4_ptr + j * 8 + 12 * dst_step) = m30;
+        *(dst_ic4_ptr + j * 8 + 13 * dst_step) = m31;
+        *(dst_ic4_ptr + j * 8 + 14 * dst_step) = m32;
+        *(dst_ic4_ptr + j * 8 + 15 * dst_step) = m33;
       }
 #endif
     }
@@ -925,29 +925,29 @@ void Conv3x3Fp32OutputUnit(const float *gemm_out, const float *bias_data, float 
     }
   }
 #else
-  for (int i = 0; i < C4NUM; i++) {
+  for (int i = 0; i < C8NUM; i++) {
     const float *local_ptr = gemm_out + i;
     const float *bias_ptr = bias_data + i;
 
     float s00 = local_ptr[0];
-    float s01 = (local_ptr + 4)[0];
-    float s02 = (local_ptr + 8)[0];
-    float s03 = (local_ptr + 12)[0];
+    float s01 = (local_ptr + 8)[0];
+    float s02 = (local_ptr + 16)[0];
+    float s03 = (local_ptr + 24)[0];
 
-    float s10 = (local_ptr + 16)[0];
-    float s11 = (local_ptr + 20)[0];
-    float s12 = (local_ptr + 24)[0];
-    float s13 = (local_ptr + 28)[0];
+    float s10 = (local_ptr + 32)[0];
+    float s11 = (local_ptr + 40)[0];
+    float s12 = (local_ptr + 48)[0];
+    float s13 = (local_ptr + 56)[0];
 
-    float s20 = (local_ptr + 32)[0];
-    float s21 = (local_ptr + 36)[0];
-    float s22 = (local_ptr + 40)[0];
-    float s23 = (local_ptr + 44)[0];
+    float s20 = (local_ptr + 64)[0];
+    float s21 = (local_ptr + 72)[0];
+    float s22 = (local_ptr + 80)[0];
+    float s23 = (local_ptr + 88)[0];
 
-    float s30 = (local_ptr + 48)[0];
-    float s31 = (local_ptr + 52)[0];
-    float s32 = (local_ptr + 56)[0];
-    float s33 = (local_ptr + 60)[0];
+    float s30 = (local_ptr + 96)[0];
+    float s31 = (local_ptr + 104)[0];
+    float s32 = (local_ptr + 112)[0];
+    float s33 = (local_ptr + 120)[0];
 
     float t00 = s00 + s10 + s20;
     float t01 = s01 + s11 + s21;
@@ -967,12 +967,12 @@ void Conv3x3Fp32OutputUnit(const float *gemm_out, const float *bias_data, float 
 
     (output_data + i)[0] = d00;
     if (w_not_bound) {
-      (output_data + i + 4)[0] = d01;
+      (output_data + i + 8)[0] = d01;
     }
     if (h_not_bound) {
-      (output_data + i + output_w * 4)[0] = d10;
+      (output_data + i + output_w * 8)[0] = d10;
       if (w_not_bound) {
-        (output_data + i + output_w * 4 + 4)[0] = d11;
+        (output_data + i + output_w * 8 + 8)[0] = d11;
       }
     }
   }
@@ -1037,20 +1037,20 @@ void Conv3x3Fp32OutputTransform(const float *gemm_out, float *out_data, const fl
   int output_channel = conv_param->output_channel_;
   int output_w = conv_param->output_w_;
   int output_h = conv_param->output_h_;
-  int oc4 = UP_DIV(output_channel, C4NUM);
+  int oc8 = UP_DIV(output_channel, C8NUM);
 
   for (int i = 0; i < real_cal_num; i++) {
     int out_w_index = (start_index + i) % out_w_block;
     int out_h_index = (start_index + i) / out_w_block;
-    int src_tile_offset = i * oc4 * C4NUM * 16;
-    int dst_tile_offset = 4 * (out_w_index * OUPUT_UNIT + out_h_index * OUPUT_UNIT * output_w);
+    int src_tile_offset = i * oc8 * C8NUM * 16;
+    int dst_tile_offset = 8 * (out_w_index * OUPUT_UNIT + out_h_index * OUPUT_UNIT * output_w);
 
-    for (int j = 0; j < oc4; j++) {
-      int src_oc4_offset = src_tile_offset + j * 16 * C4NUM;
-      int dst_oc4_offset = dst_tile_offset + j * C4NUM * output_h * output_w;
-      const float *src_ptr = gemm_out + src_oc4_offset;
-      const float *bias_ptr = bias_data + j * C4NUM;
-      float *dst_ptr = out_data + dst_oc4_offset;
+    for (int j = 0; j < oc8; j++) {
+      int src_oc8_offset = src_tile_offset + j * 16 * C8NUM;
+      int dst_oc8_offset = dst_tile_offset + j * C8NUM * output_h * output_w;
+      const float *src_ptr = gemm_out + src_oc8_offset;
+      const float *bias_ptr = bias_data + j * C8NUM;
+      float *dst_ptr = out_data + dst_oc8_offset;
 
       // output transform
       bool w_not_bound = out_w_index * OUPUT_UNIT + 1 < output_w;

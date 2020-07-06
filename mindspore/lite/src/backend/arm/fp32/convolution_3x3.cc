@@ -30,9 +30,9 @@ void ProcessFilter(float *origin_weight, float *dst_weight, ConvParameter *conv_
   auto output_channel = conv_param->output_channel_;
   auto kernel_plane = conv_param->kernel_w_ * conv_param->kernel_h_;
   int iC4 = UP_DIV(input_channel, C4NUM);
-  int oc4 = UP_DIV(output_channel, 4);
+  int oc8 = UP_DIV(output_channel, 8);
 
-  size_t tmp_size = oc4 * C4NUM * iC4 * C4NUM * kernel_plane * sizeof(float);
+  size_t tmp_size = oc8 * C8NUM * iC4 * C4NUM * kernel_plane * sizeof(float);
   auto tmp_addr = (float *)malloc(tmp_size);
   memset(tmp_addr, 0, tmp_size);
 
