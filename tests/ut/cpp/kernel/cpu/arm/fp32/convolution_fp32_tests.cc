@@ -147,7 +147,7 @@ TEST_F(TestConvolutionFp32, Conv3x3Fp32) {
       Conv3x3Fp32(input_data, transformed_weight_data, bias_data, output_data, conv_param);
     }
 
-  int loop_count = 1;
+  int loop_count = 20;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
     Conv3x3Fp32(input_data, transformed_weight_data, bias_data, output_data, conv_param);

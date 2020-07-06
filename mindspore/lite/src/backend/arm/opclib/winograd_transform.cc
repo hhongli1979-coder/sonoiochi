@@ -833,7 +833,7 @@ void Conv3x3Fp32FilterTransform(float *weight_data, float *trans_weight, int iC4
 }
 
 void Conv3x3Fp32OutputUnit(const float *gemm_out, const float *bias_data, float *output_data, bool h_not_bound,
-                           bool w_not_bound, int output_w) {
+                           bool w_not_bound, int output_w, int res_oc, int step) {
 #ifdef ENABLE_ARM
   float32x4_t bias_ptr = vld1q_f32(bias_data);
 
@@ -972,6 +972,59 @@ void Conv3x3Fp32OutputUnit(const float *gemm_out, const float *bias_data, float 
       }
     }
   }
+//  int oc4 = UP_DIV(step, 4);
+//  int new_oc = oc4 * 4;
+//  for (int i = 0; i < res_oc; i++) {
+//    const float *local_ptr = gemm_out + i;
+//    const float *bias_ptr = bias_data + i;
+//
+//    float s00 = local_ptr[0];
+//    float s01 = (local_ptr + new_oc)[0];
+//    float s02 = (local_ptr + 2 * new_oc)[0];
+//    float s03 = (local_ptr + 3 * new_oc)[0];
+//
+//    float s10 = (local_ptr + 4 * new_oc)[0];
+//    float s11 = (local_ptr + 5 * new_oc)[0];
+//    float s12 = (local_ptr + 6 * new_oc)[0];
+//    float s13 = (local_ptr + 7 * new_oc)[0];
+//
+//    float s20 = (local_ptr + 8 * new_oc)[0];
+//    float s21 = (local_ptr + 9 * new_oc)[0];
+//    float s22 = (local_ptr + 10 * new_oc)[0];
+//    float s23 = (local_ptr + 11 * new_oc)[0];
+//
+//    float s30 = (local_ptr + 12 * new_oc)[0];
+//    float s31 = (local_ptr + 13 * new_oc)[0];
+//    float s32 = (local_ptr + 14 * new_oc)[0];
+//    float s33 = (local_ptr + 15 * new_oc)[0];
+//
+//    float t00 = s00 + s10 + s20;
+//    float t01 = s01 + s11 + s21;
+//    float t02 = s02 + s12 + s22;
+//    float t03 = s03 + s13 + s23;
+//
+//    float t10 = s10 - s20 - s30;
+//    float t11 = s11 - s21 - s31;
+//    float t12 = s12 - s22 - s32;
+//    float t13 = s13 - s23 - s33;
+//
+//    float d00 = t00 + t01 + t02 + bias_ptr[0];
+//    float d01 = t01 - t02 - t03 + bias_ptr[0];
+//
+//    float d10 = t10 + t11 + t12 + bias_ptr[0];
+//    float d11 = t11 - t12 - t13 + bias_ptr[0];
+//
+//    (output_data + i)[0] = d00;
+//    if (w_not_bound) {
+//      (output_data + i + step)[0] = d01;
+//    }
+//    if (h_not_bound) {
+//      (output_data + i + output_w * step)[0] = d10;
+//      if (w_not_bound) {
+//        (output_data + i + output_w * step + step)[0] = d11;
+//      }
+//    }
+//}
 #endif
 }
 
@@ -998,9 +1051,30 @@ void Conv3x3Fp32OutputTransform(const float *gemm_out, float *out_data, const fl
       // output transform
       bool w_not_bound = out_w_index * OUPUT_UNIT + 1 < output_w;
       bool h_not_bound = out_h_index * OUPUT_UNIT + 1 < output_h;
-      Conv3x3Fp32OutputUnit(src_ptr, bias_ptr, dst_ptr, h_not_bound, w_not_bound, output_w);
+      Conv3x3Fp32OutputUnit(src_ptr, bias_ptr, dst_ptr, h_not_bound, w_not_bound, output_w, 0, 0);
     }
   }
+  //  for (int i = 0; i < real_cal_num; i++) {
+  //    int out_w_index = (start_index + i) % out_w_block;
+  //    int out_h_index = (start_index + i) / out_w_block;
+  //    int src_tile_offset = i * oc4 * C4NUM * 16;
+  //    int dst_tile_offset = output_channel * (out_w_index * OUPUT_UNIT + out_h_index * OUPUT_UNIT * output_w);
+  //
+  //    for (int j = 0; j < oc4; j++) {
+  //      int src_oc4_offset = src_tile_offset + j * C4NUM;
+  //      int dst_oc4_offset = dst_tile_offset + j * C4NUM;
+  //      int res_oc = output_channel - j * C4NUM;
+  //      const float *src_ptr = gemm_out + src_oc4_offset;
+  //      const float *bias_ptr = bias_data + j * C4NUM;
+  //      float *dst_ptr = out_data + dst_oc4_offset;
+  //
+  //      // output transform
+  //      int step = output_channel;
+  //      bool w_not_bound = out_w_index * OUPUT_UNIT + 1 < output_w;
+  //      bool h_not_bound = out_h_index * OUPUT_UNIT + 1 < output_h;
+  //      Conv3x3Fp32OutputUnit(src_ptr, bias_ptr, dst_ptr, h_not_bound, w_not_bound, output_w, res_oc, step);
+  //    }
+  //  }
 }
 
 #ifdef ENABLE_FP16

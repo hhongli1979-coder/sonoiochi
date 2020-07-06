@@ -62,6 +62,36 @@ void IndirectGemmFp32_8x8(float *output, float *input, float *weight, const floa
         }
       }
     }
+    //    for (int i = 0; i < tile_num; i++) {
+    //      int input_tile_offset = i * C4NUM;
+    //      int output_tile_offset = i * output_channel * 16;
+    //      for (int j = 0; j < output_channel; j++) {
+    //        int oc4_block = j / 4;
+    //        int oc4_res = j % 4;
+    //        int weight_oc_offset = oc4_block * 16 * ic4 * C4NUM * 4 + oc4_res;
+    //        // todo nc4hw4 -> nhwc
+    //        int out_oc_offset = output_tile_offset + j;
+    //
+    //        for (int n = 0; n < step; n++) {
+    //          int input_kw_offset = input_tile_offset + n * ic4 * C4NUM * tile_num;
+    //          int weight_kw_offset = weight_oc_offset + n * ic4 * C4NUM * 4;
+    //          int output_kw_offset = out_oc_offset + n * output_channel;
+    //          float acc = 0;
+    //
+    //          for (int k = 0; k < ic4; k++) {
+    //            int input_ic4_offset = input_kw_offset + k * tile_num * C4NUM;
+    //            int weight_ic4_offset = weight_kw_offset + k * C4NUM * 4;
+    //            for (int m = 0; m < 4; m++) {
+    //              int input_ic_offset = input_ic4_offset + m;
+    //              int weight_ic_offset = weight_ic4_offset + m * 4;
+    //              acc += (weight + weight_ic_offset)[0] * (input + input_ic_offset)[0];
+    //            }
+    //          }
+    //
+    //          (output + output_kw_offset)[0] = acc;
+    //        }
+    //      }
+    //    }
   } else {
   }
 }
@@ -343,6 +373,8 @@ void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_dat
 
       Conv3x3Fp32OutputTransform(tmp_dst_buffer, tmp_out, bias_data, start_index, real_cal_num, out_w_block,
                                  conv_param);
+      //      Conv3x3Fp32OutputTransform(tmp_dst_buffer, output_data, bias_data, start_index, real_cal_num, out_w_block,
+      //                                 conv_param);
     }
   }
 
@@ -481,13 +513,13 @@ void Conv3x3Fp16(float16_t *input_data, float16_t *transed_weight, const float16
 
   // get real output
   // todo
-//  for (int batch = 0; batch < output_batch; batch++) {
-//    int batch_size = batch * output_channel * output_h * output_w;
-//    for (int plane = 0; plane < output_w * output_h; plane++) {
-//      int plane_size = batch_size + plane * output_channel;
-//      memcpy(output_data + plane_size, tmp_out, output_channel * sizeof(float16_t));
-//    }
-//  }
+  //  for (int batch = 0; batch < output_batch; batch++) {
+  //    int batch_size = batch * output_channel * output_h * output_w;
+  //    for (int plane = 0; plane < output_w * output_h; plane++) {
+  //      int plane_size = batch_size + plane * output_channel;
+  //      memcpy(output_data + plane_size, tmp_out, output_channel * sizeof(float16_t));
+  //    }
+  //  }
 
   free(tile_buffer);
   free(block_unit_buffer);

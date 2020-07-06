@@ -69,7 +69,7 @@ void Conv3x3Fp32InputTransform(const float *input_data, float *trans_input, floa
 void Conv3x3Fp32FilterTransform(float *weight_data, float *trans_weight, int iC4, int output_channel, int kernel_plane);
 
 void Conv3x3Fp32OutputUnit(const float *gemm_out, const float *bias_data, float *output_data, bool h_not_bound,
-                       bool w_not_bound, int output_w);
+                       bool w_not_bound, int output_w, int res_oc, int step);
 
 void Conv3x3Fp32OutputTransform(const float *gemm_out, float *out_data, const float *bias_data, int start_index,
                             int real_cal_num, int out_w_block, ConvParameter *conv_param);
