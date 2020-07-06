@@ -18,14 +18,12 @@
 #include "schema/ms_generated.h"
 #include "src/op_registry.h"
 
-using mindspore::lite::OpRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
+using mindspore::lite::OpRegistrar;
 using mindspore::lite::OpT_Nchw2Nhwc;
 
 namespace mindspore::kernel {
-int Nchw2NhwcCPUKernel::Init() {
-  return 0;
-}
+int Nchw2NhwcCPUKernel::Init() { return 0; }
 
 int Nchw2NhwcCPUKernel::InferShape() {
   auto nchw_shape = inputs_[0]->shape();
@@ -36,7 +34,7 @@ int Nchw2NhwcCPUKernel::InferShape() {
   nhwc_shape[3] = nchw_shape[1];
 
   outputs_[0]->set_shape(nhwc_shape);
-  outputs_[0]->set_data_type( inputs_[0]->data_type());
+  outputs_[0]->set_data_type(inputs_[0]->data_type());
   return 0;
 }
 
@@ -52,9 +50,9 @@ int Nchw2NhwcCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuNchw2NhwcFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                      const std::vector<tensor::Tensor *> &outputs,
-                                                      const OpParameter *opParameter, const lite::Context *ctx,
-                                                      const kernel::KernelDesc &desc) {
+                                                  const std::vector<tensor::Tensor *> &outputs,
+                                                  const OpParameter *opParameter, const lite::Context *ctx,
+                                                  const kernel::KernelDesc &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == lite::OpT_Nchw2Nhwc);
   auto *kernel = new Nchw2NhwcCPUKernel((OpParameter *)opParameter, inputs, outputs);
@@ -62,12 +60,16 @@ kernel::LiteKernel *CpuNchw2NhwcFp32KernelCreator(const std::vector<tensor::Tens
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+    delete kernel;
+    return nullptr;
   }
 
   ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+    delete kernel;
+    return nullptr;
   }
   return kernel;
 }

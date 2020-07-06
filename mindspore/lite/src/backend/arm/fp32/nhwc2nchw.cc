@@ -18,8 +18,8 @@
 #include "schema/ms_generated.h"
 #include "src/op_registry.h"
 
-using mindspore::lite::OpRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
+using mindspore::lite::OpRegistrar;
 using mindspore::lite::OpT_Nhwc2Nchw;
 
 namespace mindspore::kernel {
@@ -49,9 +49,9 @@ int Nhwc2NchwCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuNhwc2NchwFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                     const std::vector<tensor::Tensor *> &outputs,
-                                                     const OpParameter *opParameter, const lite::Context *ctx,
-                                                     const kernel::KernelDesc &desc) {
+                                                  const std::vector<tensor::Tensor *> &outputs,
+                                                  const OpParameter *opParameter, const lite::Context *ctx,
+                                                  const kernel::KernelDesc &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == lite::OpT_Nhwc2Nchw);
   auto *kernel = new Nhwc2NchwCPUKernel((OpParameter *)opParameter, inputs, outputs);
@@ -59,12 +59,16 @@ kernel::LiteKernel *CpuNhwc2NchwFp32KernelCreator(const std::vector<tensor::Tens
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+    delete kernel;
+    return nullptr;
   }
 
   ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+    delete kernel;
+    return nullptr;
   }
   return kernel;
 }

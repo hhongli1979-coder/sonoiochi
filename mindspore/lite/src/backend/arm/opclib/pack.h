@@ -21,12 +21,7 @@
 #include <arm_neon.h>
 #endif
 #include "src/backend/arm/opclib/conv_parameter.h"
-
-#define C4NUM 4
-#define C8NUM 8
-#define BLOCK 4
-#define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
-#define UP_ROUND(x, y) (((x) + (y) - (1)) / (y) * (y))
+#include "src/backend/arm/opclib/op_comm.h"
 
 #ifdef ENABLE_FP16
 void Im2ColPackUnit(float16_t *input_data, ConvParameter *conv_param, float16_t *packed_input, int real_cal_num,

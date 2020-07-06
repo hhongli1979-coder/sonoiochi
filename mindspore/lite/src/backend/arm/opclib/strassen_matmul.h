@@ -21,6 +21,7 @@
 #include "src/backend/arm/opclib/pack.h"
 #include "src/backend/arm/opclib/op_base.h"
 #include "src/backend/arm/opclib/op_comm.h"
+#include "src/backend/arm/opclib/common_func.h"
 
 #define FP32_MATMUL_UINT BLOCK
 #define FP32_MATMUL_STEP TILE_NUM
@@ -34,7 +35,7 @@ struct MatMulParameter {
   int a_stride_{}; /*  inc      */
   int b_row_{};    /*  inc      */
   int b_col_{};    /*  oc       */
-  int b_stride_{}; /*  oc       */
+  int b_stride_{}; /*  ic       */
   int c_row_{};    /*  h * w    */
   int c_col_{};    /*  oc       */
   int c_stride_{}; /*  oc       */
@@ -45,6 +46,7 @@ void StrassenMatmul(const float *a_ptr, const float *b_ptr, float *c_ptr, const 
 
 void RecMatmul(const float *a_ptr, const float *b_ptr, float *c_ptr, const float *bias_ptr,
                MatMulParameter *matmul_param, int max_recursion, int cur_recursion);
+/* row-major X col-major */
 void CommonMatMul(const float *a_ptr, const float *b_ptr, float *c_ptr, const float *bias_ptr,
                   MatMulParameter *Matmul_param);
 

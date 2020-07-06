@@ -99,8 +99,8 @@ int FullconnectionCPUKernel::Init() {
   fc_param->col_ = (inputs_[1]->shape())[1];
   fc_param->deep_ = (inputs_[1]->shape())[0];
 
-  fc_param->row_8_ = ROUND_UP(fc_param->row_, 8);
-  fc_param->col_8_ = ROUND_UP(fc_param->col_, 8);
+  fc_param->row_8_ = UP_ROUND(fc_param->row_, 8);
+  fc_param->col_8_ = UP_ROUND(fc_param->col_, 8);
 
   bias_ptr_ = (float *)malloc(fc_param->col_8_ * sizeof(float));
   memset(bias_ptr_, 0, fc_param->col_8_ * sizeof(float));
@@ -120,21 +120,25 @@ int FullconnectionCPUKernel::Init() {
 }
 
 kernel::LiteKernel *CpuFullConnectionFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                          const std::vector<tensor::Tensor *> &outputs,
-                                                          const OpParameter *opParameter, const lite::Context *ctx,
-                                                          const kernel::KernelDesc &desc) {
+                                                       const std::vector<tensor::Tensor *> &outputs,
+                                                       const OpParameter *opParameter, const lite::Context *ctx,
+                                                       const kernel::KernelDesc &desc) {
   MS_ASSERT(desc.type == lite::OpT_FullConnection);
   auto *kernel = new FullconnectionCPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+    delete kernel;
+    return nullptr;
   }
 
   ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+    delete kernel;
+    return nullptr;
   }
   return kernel;
 }

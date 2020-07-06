@@ -20,10 +20,14 @@
 #include <float.h>
 #include <iostream>
 
+#define C4NUM 4
+#define C8NUM 8
+#define BLOCK 4
+
 #define MSMIN(x, y) ((x) < (y) ? (x) : (y))
 #define MSMAX(x, y) ((x) > (y) ? (x) : (y))
 
 #define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
-#define ROUND_UP(x, y) (((x) + (y) - (1)) / ((y) * (y)))
+#define UP_ROUND(x, y) (((x) + (y) - (1)) / (y) * (y))
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OP_COMM_H_

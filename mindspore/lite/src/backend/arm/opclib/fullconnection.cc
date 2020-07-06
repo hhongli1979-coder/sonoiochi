@@ -60,7 +60,7 @@ void RowMajor2Col8Major(float *src_ptr, float *dst_ptr, int row, int col) {
 }
 
 void RowCol8x8Major2RowMajor(float *src_ptr, float *dst_ptr, int row, int col) {
-  int col8 = ROUND_UP(col, 8);
+  int col8 = UP_ROUND(col, 8);
   for (int r = 0; r < row; r++) {
     int rd8 = r / 8;
     int rm8 = r % 8;

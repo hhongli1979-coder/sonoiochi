@@ -20,15 +20,15 @@ namespace mindspore::kernel {
 
 void InitConv1x1MatmulParam(ConvParameter *conv_param, MatMulParameter *matmul_param) {
   matmul_param->a_row_ = conv_param->output_h_ * conv_param->output_w_;
-  matmul_param->a_col_ = UP_DIV(conv_param->input_channel_, FP32_MATMUL_UINT);
-  matmul_param->a_stride_ = conv_param->output_channel_;
+  matmul_param->a_col_ = conv_param->input_channel_;
+  matmul_param->a_stride_ = conv_param->input_channel_;
 
-  matmul_param->b_row_ = UP_DIV(conv_param->input_channel_, FP32_MATMUL_UINT);
-  matmul_param->b_col_ = UP_DIV(conv_param->output_channel_, FP32_MATMUL_STEP);
-  matmul_param->b_stride_ = conv_param->output_channel_;
+  matmul_param->b_row_ = conv_param->input_channel_;
+  matmul_param->b_col_ = conv_param->output_channel_;
+  matmul_param->b_stride_ = conv_param->input_channel_;
 
   matmul_param->c_row_ = conv_param->output_h_ * conv_param->output_w_;
-  matmul_param->c_col_ = UP_DIV(conv_param->output_channel_, FP32_MATMUL_STEP);
+  matmul_param->c_col_ = conv_param->output_channel_;
   matmul_param->c_stride_ = conv_param->output_channel_;
   return;
 }

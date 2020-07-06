@@ -21,6 +21,7 @@
 #include <arm_neon.h>
 #endif
 #include "src/backend/arm/opclib/pack.h"
+#include "src/backend/arm/opclib/common_func.h"
 #include "src/backend/arm/opclib/conv_parameter.h"
 #include "src/backend/arm/opclib/strassen_matmul.h"
 
