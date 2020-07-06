@@ -22,15 +22,29 @@
 #include <vector>
 
 #include "ir/optimizer_caller.h"
+#include "ir/pattern_matcher.h"
 #include "ir/visitor.h"
-#include "operator/ops.h"
 #include "optimizer/irpass.h"
 #include "optimizer/irpass/prim_eliminate.h"
-#include "optimizer/optimizer.h"
 
 namespace mindspore {
 namespace opt {
 namespace irpass {
+
+class MathSimplify : public OptimizerCaller {
+ public:
+  MathSimplify() {}
+  ~MathSimplify() = default;
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
+};
+
+class MathSimplify2 : public OptimizerCaller {
+ public:
+  MathSimplify2() {}
+  ~MathSimplify2() = default;
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
+};
+
 // {prim::kPrimScalarMul, 0, X}, {prim::kPrimScalarMul, X, 0}
 // {prim::kPrimScalarMul, 1, X}, {prim::kPrimScalarMul, X, 1}
 class MultiplyByZeroOrOne : public AnfVisitor {
@@ -208,15 +222,18 @@ class ArithmeticSimplify : public OptimizerCaller {
         identity_(std::make_shared<PrimEliminater>(prim::kPrimIdentity)),
         opt_update_zero_tensor_(std::make_shared<OptUpdateZeroTensor>()),
         constant_duplicate_mul_(std::make_shared<ConstantDuplicateMul>()),
-        power_one_(std::make_shared<PowerOneEliminate>()) {
-    eliminaters_.emplace_back(multiply_by_zero_or_one_);
-    eliminaters_.emplace_back(tensor_multiply_by_one_);
-    eliminaters_.emplace_back(add_by_zero_);
-    eliminaters_.emplace_back(tensor_add_by_zero_);
-    eliminaters_.emplace_back(identity_);
-    eliminaters_.emplace_back(opt_update_zero_tensor_);
-    eliminaters_.emplace_back(constant_duplicate_mul_);
-    eliminaters_.emplace_back(power_one_);
+        power_one_(std::make_shared<PowerOneEliminate>()),
+        math_simplify_(std::make_shared<MathSimplify>()) {
+    // eliminaters_.emplace_back(multiply_by_zero_or_one_);
+    // eliminaters_.emplace_back(tensor_multiply_by_one_);
+    // eliminaters_.emplace_back(add_by_zero_);
+    // eliminaters_.emplace_back(tensor_add_by_zero_);
+    // eliminaters_.emplace_back(identity_);
+    // eliminaters_.emplace_back(opt_update_zero_tensor_);
+    // eliminaters_.emplace_back(constant_duplicate_mul_);
+    // eliminaters_.emplace_back(power_one_);
+    eliminaters_.emplace_back(math_simplify_);
+
   }
   ~ArithmeticSimplify() = default;
 
@@ -231,6 +248,7 @@ class ArithmeticSimplify : public OptimizerCaller {
   OptimizerCallerPtr opt_update_zero_tensor_;
   OptimizerCallerPtr constant_duplicate_mul_;
   OptimizerCallerPtr power_one_;
+  OptimizerCallerPtr math_simplify_;
 
   std::vector<OptimizerCallerPtr> eliminaters_{};
 };
@@ -242,15 +260,19 @@ class ArithmeticSimplify : public OptimizerCaller {
 // ArithmeticSimplify and deferred until step_parallel.
 class ArithmeticSimplify2 : public OptimizerCaller {
  public:
-  ArithmeticSimplify2() : tensor_multiply_by_zero_(std::make_shared<TensorMultiplyByZero>()) {
-    eliminaters_.emplace_back(tensor_multiply_by_zero_);
+  // ArithmeticSimplify2() : tensor_multiply_by_zero_(std::make_shared<TensorMultiplyByZero>()) {
+  ArithmeticSimplify2() : math_simplify_2(std::make_shared<MathSimplify2>()) {
+    // eliminaters_.emplace_back(tensor_multiply_by_zero_);
+    eliminaters_.emplace_back(math_simplify_2);
   }
   ~ArithmeticSimplify2() = default;
 
   AnfNodePtr operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) override;
 
  private:
-  OptimizerCallerPtr tensor_multiply_by_zero_;
+  // OptimizerCallerPtr tensor_multiply_by_zero_;
+  OptimizerCallerPtr math_simplify_2;
+
   std::vector<OptimizerCallerPtr> eliminaters_{};
 };
 }  // namespace irpass
