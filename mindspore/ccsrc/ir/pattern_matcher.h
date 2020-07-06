@@ -91,10 +91,7 @@ template <typename T, typename T2>
 class PBinOperation : public PBase<PBinOperation<T, T2> > {
  public:
   PBinOperation(const PrimitivePtr &prim, const T &x, const T2 &y, bool is_commutative = false)
-    : prim_(prim),
-      x_(x),
-      y_(y),
-      is_commutative_(is_commutative) {}
+      : prim_(prim), x_(x), y_(y), is_commutative_(is_commutative) {}
 
   AnfNodePtr GetNode(const AnfNodePtr &node) const {
     AnfNodePtr lhs = x_.GetNode(node->func_graph());
@@ -271,7 +268,7 @@ class PPrimitive : public PBase<PPrimitive<TArgs...> > {
     is_commutative_ = is_commutative;
     return *this;
   }
-  
+
   void Reset() const {
     tuple_utils::PTupleResetCapture reset;
     tuple_utils::apply_func_tuple(&reset, args_);
@@ -288,15 +285,12 @@ class PPrimitive : public PBase<PPrimitive<TArgs...> > {
 /// or a non-specified one (any_value = true).
 /// It can be configured to capture a scalar constant as well (is_scalar_ = true)
 ///
-template<typename T = AnfNodePtr>
+template <typename T = AnfNodePtr>
 class PConstant : public PBase<PConstant<T> > {
  public:
   explicit PConstant(const AnfNodePtr &as_node, const bool any_value = true, const int check_value = 0,
                       const bool is_scalar = false)
-    : captured_node_(as_node),
-      any_value_(any_value),
-      check_value_(check_value),
-      is_scalar_(is_scalar) {}
+      : captured_node_(as_node), any_value_(any_value), check_value_(check_value), is_scalar_(is_scalar) {}
     
   // Sets as_node_ as the node received as argument to produce a same-shape node with GetNode
   const PConstant<T> &WithShapeAs(const AnfNodePtr &node) const {
@@ -524,8 +518,7 @@ class PConstant : public PBase<PConstant<T> > {
     return MulConstantTensors(vnode_1, vnode_2, node_3);
   }
 
-  AnfNodePtr MulConstantTensors(const AnfNodePtr &vnode_1, const AnfNodePtr &vnode_2,
-                                                      const AnfNodePtr &node_3) const {
+  AnfNodePtr MulConstantTensors(const AnfNodePtr &vnode_1, const AnfNodePtr &vnode_2, const AnfNodePtr &node_3) const {
     if (!vnode_1->isa<ValueNode>() || !vnode_2->isa<ValueNode>() || (vnode_1->abstract() == nullptr) ||
         (vnode_2->abstract() == nullptr) || (node_3->abstract() == nullptr)) {
       return nullptr;
@@ -569,12 +562,12 @@ class PConstant : public PBase<PConstant<T> > {
 
     if ((tensor_3_type_ptr->type_id() == TypeId::kNumberTypeFloat32) ||
         (tensor_3_type_ptr->type_id() == TypeId::kNumberTypeFloat)) {
-      Multiply<float>(tensor_ptr_1->data_c(), tensor_ptr_1->DataSize(), tensor_ptr_2->data_c(), tensor_ptr_2->DataSize(),
-                      &data_out, data_out_size);
+      Multiply<float>(tensor_ptr_1->data_c(), tensor_ptr_1->DataSize(), tensor_ptr_2->data_c(),
+                      tensor_ptr_2->DataSize(), &data_out, data_out_size);
     } else {
       if (tensor_3_type_ptr->type_id() == TypeId::kNumberTypeFloat64) {
         Multiply<double>(tensor_ptr_1->data_c(), tensor_ptr_1->DataSize(), tensor_ptr_2->data_c(),
-                        tensor_ptr_2->DataSize(), &data_out, data_out_size);
+                         tensor_ptr_2->DataSize(), &data_out, data_out_size);
       } else {
         if ((tensor_3_type_ptr->type_id() == TypeId::kNumberTypeInt32) ||
             (tensor_3_type_ptr->type_id() == TypeId::kNumberTypeInt)) {
@@ -607,7 +600,6 @@ class PConstant : public PBase<PConstant<T> > {
   mutable bool captured_{false};
   mutable bool changed_shape_{false};
 };
-
 
 // Macro for binary operation functions
 #define BIN_OPERATION_PATTERN(Operator, MSPrimitive, Commutative)                   \
