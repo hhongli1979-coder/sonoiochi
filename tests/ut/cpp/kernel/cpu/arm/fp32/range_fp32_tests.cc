@@ -35,23 +35,20 @@ TEST_F(TestRangeFp32, RangeFp32) {
   float *output = (float *)malloc(sizeof(float) * size);
   float *expect_output = (float *)malloc(sizeof(float) * size);
 
-int index = 0;
-  for(int i = start; i < limit; i+=delta){
+  int index = 0;
+  for (int i = start; i < limit; i += delta) {
     expect_output[index++] = (float)i;
   }
 
   Range(output, start, limit, delta);
 
-  std::cout << "RangeOutput outout:\n";
-  for (int i = 0; i < size; i++) {
-    printf("%f ", output[i]);
+  for (size_t i = 0; i < size; i++) {
+    float abs = fabs(output[i] - expect_output[i]);
+    ASSERT_LE(abs, 0.00001);
   }
 
-  for(int i = 0; i<size; i++){
-    EXPECT_EQ(output[i], expect_output[i]);
-  }
-  
   free(output);
+  free(expect_output);
 }
 
 }  // namespace mindspore
