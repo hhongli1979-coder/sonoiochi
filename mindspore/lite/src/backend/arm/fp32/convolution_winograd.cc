@@ -16,7 +16,7 @@
 
 #include "src/backend/arm/fp32/convolution_winograd.h"
 #include "schema/ms_generated.h"
-#include "src/op_registry.h"
+#include "src/kernel_registry.h"
 #include "src/backend/arm/base/convolution_common.h"
 
 using mindspore::kernel::OP_ARCH::kCPU;
@@ -59,9 +59,9 @@ int ConvolutionWinogradCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuConvWinogradFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                     const std::vector<tensor::Tensor *> &outputs,
-                                                     const OpParameter *opParameter, const lite::Context *ctx,
-                                                     const kernel::KernelDesc &desc) {
+                                                        const std::vector<tensor::Tensor *> &outputs,
+                                                        const OpParameter *opParameter, const lite::Context *ctx,
+                                                        const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == lite::OpT_Conv2D);
   //  parameter->name = opDef.name()->str().data();

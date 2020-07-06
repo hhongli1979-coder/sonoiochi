@@ -15,13 +15,10 @@
  */
 
 #include "utils/log_adapter.h"
-#include "mindspore/lite/src/op_factory.h"
-#include "mindspore/lite/src/lite_session.h"
+#include "mindspore/lite/src/kernel_factory.h"
+#include "mindspore/lite/include/lite_session.h"
 
-using mindspore::lite::Context;
-using mindspore::lite::Context;
-
-namespace mindspore::lite::inference {
+namespace mindspore::lite {
 
 const mindspore::lite::GraphDef *LoadModel(const char *buf, size_t size) {
   if (buf == nullptr) {
@@ -153,7 +150,7 @@ int LiteInferenceSession::ConvertKernels(const lite::SubGraphDef *subGraphDef, C
     for (size_t j = 0; j < outIndexes->size(); j++) {
       outputs.emplace_back(this->tensors.at(size_t(outIndexes->GetAs<uint32_t>(j))));
     }
-    auto *kernel = lite::OpFactory::GetInstance()->GetOp(inputs, outputs, *opDef, context);
+    auto *kernel = lite::KernelFactory::GetInstance()->GetOp(inputs, outputs, *opDef, context);
     if (nullptr == kernel) {
       MS_LOG(ERROR) << "Create kernel return nullptr, name: " << opDef->name()->str()
                     << ", type: " << lite::EnumNameOpT(opDef->attr_type());

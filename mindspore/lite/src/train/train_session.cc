@@ -16,7 +16,7 @@
 
 #include <algorithm>
 #include "mindspore/lite/src/train/train_session.h"
-#include "mindspore/lite/src/op_factory.h"
+#include "mindspore/lite/src/kernel_factory.h"
 #include "mindspore/lite/src/param_value_lite.h"
 #include "common/utils.h"
 #include "ir/anf.h"
@@ -185,7 +185,7 @@ int TrainSession::BuildKernel(const KernelGraph *kernel_graph) {
     }
     lite::Context context;
     context.deviceCtx.type = lite::DeviceType::DT_CPU;
-    auto *kernel = lite::OpFactory::GetInstance()->GetOp(anf_register.input_tensor, anf_register.output_tensor,
+    auto *kernel = lite::KernelFactory::GetInstance()->GetOp(anf_register.input_tensor, anf_register.output_tensor,
                                                          anf_register.cnode, &context);
     if (nullptr == kernel) {
       MS_LOG(ERROR) << "Create kernel return nullptr, name: " << kernel_name;

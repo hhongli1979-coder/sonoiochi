@@ -30,7 +30,7 @@ class ConvolutionCPUKernel : public LiteKernel {
       : LiteKernel(parameter, inputs, outputs){};
   ~ConvolutionCPUKernel() override { delete packed_weight_; };
 
-  int Init() override;
+  int Init();
   int InferShape() override;
   int ReSize() override;
   int Run() override;

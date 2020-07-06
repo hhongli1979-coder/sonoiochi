@@ -16,7 +16,7 @@
 
 #include "src/backend/arm/fp32/convolution_3x3.h"
 #include "schema/ms_generated.h"
-#include "src/op_registry.h"
+#include "src/kernel_registry.h"
 #include "src/backend/arm/base/convolution_common.h"
 
 using mindspore::kernel::OP_ARCH::kCPU;
@@ -119,9 +119,9 @@ int Convolution3x3CPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuConv3x3Fp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                const std::vector<tensor::Tensor *> &outputs,
-                                                const OpParameter *opParameter, const lite::Context *ctx,
-                                                const kernel::KernelDesc &desc) {
+                                                   const std::vector<tensor::Tensor *> &outputs,
+                                                   const OpParameter *opParameter, const lite::Context *ctx,
+                                                   const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == lite::OpT_Conv2D);
   //  parameter->name = opDef.name()->str().data();

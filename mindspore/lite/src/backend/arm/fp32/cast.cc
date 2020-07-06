@@ -15,7 +15,7 @@
  */
 #include "src/backend/arm/fp32/cast.h"
 #include "schema/ms_generated.h"
-#include "src/op_registry.h"
+#include "src/kernel_registry.h"
 #include "session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/cast.h"
 
@@ -77,7 +77,7 @@ int CastCPUKernel::Run() {
 kernel::LiteKernel *CpuCastFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                   const std::vector<tensor::Tensor *> &outputs,
                                                   const OpParameter *opParameter, const lite::Context *ctx,
-                                                  const kernel::KernelDesc &desc) {
+                                                  const kernel::KernelKey &desc) {
   MS_EXCEPTION_IF_NULL(opParameter);
   auto *kernel = new CastCPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->InferShape();

@@ -18,8 +18,8 @@
 
 #include <vector>
 #include <string>
-#include "minnie_build_graph.h"
-#include "mindspore/lite/schema/inner/ms_generated.h"
+#include "mindspore/lite/src/fb_to_anf/minnie_build_graph.h"
+#include "mindspore/lite/schema/anf_ir_generated.h"
 #include "ir/dtype.h"
 #include "ir/primitive_base.h"
 #include "mindspore/lite/src/param_value_lite.h"
@@ -163,214 +163,206 @@ PrimitivePtr SetAddAttr(const OpDef *nodedef) {
 }
 
 MinnieBuildGraph::MinnieBuildGraph() {
-  anf_graph_ = std::make_shared<FuncGraph>();
-  vnodeConverters["Conv2D"] = SetConv2DAttr;
-  vnodeConverters["Activation"] = SetActivationAttr;
-  vnodeConverters["Pooling"] = SetPoolingAttr;
-  vnodeConverters["Flatten"] = SetFlattenAttr;
-  vnodeConverters["MatMul"] = SetMatmulAttr;
-  vnodeConverters["BiasAdd"] = SetBiasAddAttr;
+  anf_graph_ = new FuncGraph();
+//  vnodeConverters["Conv2D"] = SetConv2DAttr;
+//  vnodeConverters["Activation"] = SetActivationAttr;
+//  vnodeConverters["Pooling"] = SetPoolingAttr;
+//  vnodeConverters["Flatten"] = SetFlattenAttr;
+//  vnodeConverters["MatMul"] = SetMatmulAttr;
+//  vnodeConverters["BiasAdd"] = SetBiasAddAttr;
 }
 
-MinnieBuildGraph::~MinnieBuildGraph() {}
+MinnieBuildGraph::~MinnieBuildGraph() = default;
 
-FuncGraphPtr MinnieBuildGraph::CreateFromBuf(const char *buf, size_t size) {
+FuncGraph *MinnieBuildGraph::CreateFromBuf(const char *buf, size_t size) {
   MS_EXCEPTION_IF_NULL(buf);
   flatbuffers::Verifier verify((const uint8_t *)buf, size);
-  if (!VerifyGraphDefBuffer(verify)) {
+  if (!schema::VerifyMetaGraphBuffer(verify)) {
     MS_LOG(EXCEPTION) << "The buffer is invalid and fail to create graph.";
   }
-  auto graph_def = GetGraphDef(buf);
-  Build(graph_def);
+  auto meta_graph = schema::GetMetaGraph(buf);
+  return CreateFromMetaGraph(meta_graph);
+}
+
+FuncGraph *MinnieBuildGraph::CreateFromMetaGraph(const schema::MetaGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  Build(graph);
   //  FbTest(graph_def);
   return anf_graph_;
 }
 
-void MinnieBuildGraph::FbTest(const GraphDef *graph_def) {
-  auto node_def = graph_def->subgraphs()->begin()->nodes()->GetAs<OpDef>(3);
-  PrimitivePtr prim = ConverterOperatorAttr(node_def);
-  if (prim->GetAttr("format")) MS_LOG(INFO) << "find format";
-  if (prim->GetAttr("group")) MS_LOG(INFO) << "find group";
-}
+//void MinnieBuildGraph::FbTest(const GraphDef *graph_def) {
+//  auto node_def = graph_def->subgraphs()->begin()->nodes()->GetAs<OpDef>(3);
+//  PrimitivePtr prim = ConverterOperatorAttr(node_def);
+//  if (prim->GetAttr("format")) MS_LOG(INFO) << "find format";
+//  if (prim->GetAttr("group")) MS_LOG(INFO) << "find group";
+//}
 
-FuncGraphPtr MinnieBuildGraph::Build(const GraphDef *graph_def) {
-  MS_EXCEPTION_IF_NULL(graph_def);
-  auto sub_graph = graph_def->subgraphs()->begin();
-  std::vector<unsigned int> graph_inputs;
-  ConverterIndex(sub_graph->inputIndex(), &graph_inputs);
-  for (size_t i = 0; i < sub_graph->nodes()->size(); i++) {
-    auto node_def = sub_graph->nodes()->GetAs<OpDef>(i);
-    auto tensor_id = node_def->outputIndex()->data()[0];
-    if (GetNode(tensor_id)) {
-      continue;
-    }
-
-    PrimitivePtr prim = ConverterOperatorAttr(node_def);
-    auto value_node = NewValueNode(prim);
-    AddNode(tensor_id, value_node);
-
-    std::vector<AnfNodePtr> op_inputs = {value_node};
-    std::vector<unsigned int> input_indexes;
-    ConverterIndex(node_def->inputIndex(), &input_indexes);
-    for (unsigned int input_indexe : input_indexes) {
-      auto *tensorDef = sub_graph->allTensors()->GetAs<lite::TensorDef>(input_indexe);
-      if (tensorDef == nullptr) {
-        MS_LOG(ERROR) << i << "th tensorDef in subGraphDef is nullptr";
-        return nullptr;
-      }
-      if (tensorDef->refCount() == lite::MSCONST_WEIGHT_REFCOUNT ||
-          std::find(graph_inputs.begin(), graph_inputs.end(), input_indexe) != graph_inputs.end()) {
-        auto parameter = anf_graph_->add_parameter();
-        ConverterTensor(tensorDef, parameter);
-        op_inputs.push_back(parameter);
-      } else {
-        auto node = GetNode(input_indexe);
-        if (!node) {
-          MS_LOG(EXCEPTION) << "Can't find input node.";
-        }
-        // todo: CheckInputNodeType, the first node should be op;
-        op_inputs.push_back(node);
-      }
-    }
-    auto cnode = anf_graph_->NewCNode(op_inputs);
-    auto node_name = std::string(node_def->name()->c_str());
-    cnode->set_fullname_with_scope(node_name);
-    AddNode(tensor_id, cnode);
-  }
-  std::vector<AnfNodePtr> op_inputs;
-  auto value_node = NewValueNode(prim::kPrimReturn);
-  op_inputs.push_back(value_node);
-  auto tensor_id = sub_graph->outputIndex()->data()[0];
-  op_inputs.push_back(GetNode(tensor_id));
-  auto cnode = anf_graph_->NewCNode(op_inputs);
-  cnode->set_fullname_with_scope("return");
-  anf_graph_->set_return(cnode);
+FuncGraph *MinnieBuildGraph::Build(const schema::MetaGraph *meta_graph) {
+  MS_EXCEPTION_IF_NULL(meta_graph);
+//  auto sub_graph = meta_graph->subgraphs()->begin();
+//  std::vector<unsigned int> graph_inputs;
+//  ConverterIndex(sub_graph->inputIndex(), &graph_inputs);
+//  for (size_t i = 0; i < sub_graph->nodes()->size(); i++) {
+//    auto node_def = sub_graph->nodes()->GetAs<OpDef>(i);
+//    auto tensor_id = node_def->outputIndex()->data()[0];
+//    if (GetNode(tensor_id)) {
+//      continue;
+//    }
+//
+//    PrimitivePtr prim = ConverterOperatorAttr(node_def);
+//    auto value_node = NewValueNode(prim);
+//    AddNode(tensor_id, value_node);
+//
+//    std::vector<AnfNodePtr> op_inputs = {value_node};
+//    std::vector<unsigned int> input_indexes;
+//    ConverterIndex(node_def->inputIndex(), &input_indexes);
+//    for (unsigned int input_indexe : input_indexes) {
+//      auto *tensorDef = sub_graph->allTensors()->GetAs<lite::TensorDef>(input_indexe);
+//      if (tensorDef == nullptr) {
+//        MS_LOG(ERROR) << i << "th tensorDef in subGraphDef is nullptr";
+//        return nullptr;
+//      }
+//      if (tensorDef->refCount() == lite::MSCONST_WEIGHT_REFCOUNT ||
+//          std::find(graph_inputs.begin(), graph_inputs.end(), input_indexe) != graph_inputs.end()) {
+//        auto parameter = anf_graph_->add_parameter();
+//        ConverterTensor(tensorDef, parameter);
+//        op_inputs.push_back(parameter);
+//      } else {
+//        auto node = GetNode(input_indexe);
+//        if (!node) {
+//          MS_LOG(EXCEPTION) << "Can't find input node.";
+//        }
+//        // todo: CheckInputNodeType, the first node should be op;
+//        op_inputs.push_back(node);
+//      }
+//    }
+//    auto cnode = anf_graph_->NewCNode(op_inputs);
+//    auto node_name = std::string(node_def->name()->c_str());
+//    cnode->set_fullname_with_scope(node_name);
+//    AddNode(tensor_id, cnode);
+//  }
+//  std::vector<AnfNodePtr> op_inputs;
+//  auto value_node = NewValueNode(prim::kPrimReturn);
+//  op_inputs.push_back(value_node);
+//  auto tensor_id = sub_graph->outputIndex()->data()[0];
+//  op_inputs.push_back(GetNode(tensor_id));
+//  auto cnode = anf_graph_->NewCNode(op_inputs);
+//  cnode->set_fullname_with_scope("return");
+//  anf_graph_->set_return(cnode);
   return anf_graph_;
 }
 
-void MinnieBuildGraph::ConverterIndex(const flatbuffers::Vector<unsigned int> *src_index,
-                                      std::vector<unsigned int> *dst_index) {
-  MS_EXCEPTION_IF_NULL(src_index);
+//void MinnieBuildGraph::ConverterIndex(const flatbuffers::Vector<unsigned int> *src_index,
+//                                      std::vector<unsigned int> *dst_index) {
+//  MS_EXCEPTION_IF_NULL(src_index);
+//
+//  dst_index->resize(src_index->size());
+//  std::copy(src_index->begin(), src_index->end(), dst_index->begin());
+//}
+//
+//void MinnieBuildGraph::ConverterNodeType(NodeType src, AnfNodeType &dst) {
+//  auto s = EnumNameNodeType(src);
+//  if (s == std::string("CNODE")) {
+//    dst = CNODE;
+//  } else if (s == std::string("ANODE")) {
+//    dst = PARAMETER_NODE;
+//  } else if (s == std::string("VNODE")) {
+//    dst = VALUE_NODE;
+//  } else {
+//    MS_LOG(EXCEPTION) << "Convert node type error.";
+//  }
+//}
+//
+//void MinnieBuildGraph::ConverterFormat(const TensorDef *tensordef, std::string &format) {
+//  MS_EXCEPTION_IF_NULL(tensordef);
+//  format = tensordef->format();
+//}
+//
+//void MinnieBuildGraph::ConverterTensor(const TensorDef *tensordef, ParameterPtr param) {
+//  //    MS_EXCEPTION_IF_NULL(tensordef);
+//  //
+//  //    ParamValueLitePtr param_value = std::make_shared<ParamValueLite>();
+//  //    MS_EXCEPTION_IF_NULL(param_value);
+//  //
+//  //    if (tensordef->data() != nullptr) {
+//  //      auto size = tensordef->data()->size();
+//  //      char *tensor_data = new char[size]();
+//  //      std::memcpy(tensor_data, tensordef->data()->data(), size);
+//  //      MS_EXCEPTION_IF_NULL(tensor_data);
+//  //      param_value->set_tensor_addr(tensor_data);
+//  //      param_value->set_tensor_size(size);
+//  //    }
+//  //
+//  //    if (tensordef->dims() != nullptr) {
+//  //      std::vector<int> shape;
+//  //      for (size_t i = 0; i < tensordef->dims()->size(); ++i) {
+//  //        shape.push_back(tensordef->dims()->data()[i]);
+//  //      }
+//  //      auto type_id = static_cast<TypeId>(tensordef->dataType());  // todo: check error
+//  //
+//  //      param_value->set_tensor_shape(shape);
+//  //      param_value->set_tensor_type(type_id);
+//  //    }
+//  //    param->set_default_param(param_value);
+//
+//  MS_EXCEPTION_IF_NULL(tensordef);
+//
+//  ParamValueLitePtr param_value = std::make_shared<ParamValueLite>();
+//  MS_EXCEPTION_IF_NULL(param_value);
+//
+//  if (tensordef->data() != nullptr) {
+//    auto size = tensordef->data()->size();
+//    char *tensor_data = new char[size]();
+//    std::memcpy(tensor_data, tensordef->data()->data(), size);
+//    MS_EXCEPTION_IF_NULL(tensor_data);
+//    param_value->set_tensor_addr(tensor_data);
+//    param_value->set_tensor_size(size);
+//  }
+//
+//  if (tensordef->dims() != nullptr) {
+//    std::vector<int> shape;
+//    for (size_t i = 0; i < tensordef->dims()->size(); ++i) {
+//      shape.push_back(tensordef->dims()->data()[i]);
+//    }
+//    auto type_id = static_cast<TypeId>(tensordef->dataType());  // todo: check error
+//    auto abstractBase = std::make_shared<abstract::AbstractBase>();
+//    abstractBase->set_type(std::make_shared<Type>(type_id));
+//    abstractBase->set_shape(std::make_shared<abstract::Shape>(shape));
+//    param->set_abstract(abstractBase);
+//
+//    param_value->set_tensor_shape(shape);
+//    param_value->set_tensor_type(type_id);
+//  }
+//  param->set_default_param(param_value);
+//}
+//
+//PrimitivePtr MinnieBuildGraph::ConverterOperatorAttr(const OpDef *nodedef) {
+//  std::string opname = EnumNameOpT(nodedef->attr_type());
+//  VNodeConverter set_op_attrs_func = vnodeConverters[opname];
+//  auto prim = set_op_attrs_func(nodedef);
+//  MS_EXCEPTION_IF_NULL(prim);
+//  return prim;
+//}
+//
+//AnfNodePtr MinnieBuildGraph::GetNode(int tensor_id) {
+//  auto n = nodes_.find(tensor_id);
+//  if (n == nodes_.end()) {
+//    return nullptr;
+//  }
+//  return n->second;
+//}
+//
+//void MinnieBuildGraph::AddNode(int tensor_id, AnfNodePtr node) { nodes_[tensor_id] = node; }
 
-  dst_index->resize(src_index->size());
-  std::copy(src_index->begin(), src_index->end(), dst_index->begin());
-}
-
-void MinnieBuildGraph::ConverterNodeType(NodeType src, AnfNodeType &dst) {
-  auto s = EnumNameNodeType(src);
-  if (s == std::string("CNODE")) {
-    dst = CNODE;
-  } else if (s == std::string("ANODE")) {
-    dst = PARAMETER_NODE;
-  } else if (s == std::string("VNODE")) {
-    dst = VALUE_NODE;
-  } else {
-    MS_LOG(EXCEPTION) << "Convert node type error.";
-  }
-}
-
-void MinnieBuildGraph::ConverterFormat(const TensorDef *tensordef, std::string &format) {
-  MS_EXCEPTION_IF_NULL(tensordef);
-  format = tensordef->format();
-}
-
-void MinnieBuildGraph::ConverterTensor(const TensorDef *tensordef, ParameterPtr param) {
-  //    MS_EXCEPTION_IF_NULL(tensordef);
-  //
-  //    ParamValueLitePtr param_value = std::make_shared<ParamValueLite>();
-  //    MS_EXCEPTION_IF_NULL(param_value);
-  //
-  //    if (tensordef->data() != nullptr) {
-  //      auto size = tensordef->data()->size();
-  //      char *tensor_data = new char[size]();
-  //      std::memcpy(tensor_data, tensordef->data()->data(), size);
-  //      MS_EXCEPTION_IF_NULL(tensor_data);
-  //      param_value->set_tensor_addr(tensor_data);
-  //      param_value->set_tensor_size(size);
-  //    }
-  //
-  //    if (tensordef->dims() != nullptr) {
-  //      std::vector<int> shape;
-  //      for (size_t i = 0; i < tensordef->dims()->size(); ++i) {
-  //        shape.push_back(tensordef->dims()->data()[i]);
-  //      }
-  //      auto type_id = static_cast<TypeId>(tensordef->dataType());  // todo: check error
-  //
-  //      param_value->set_tensor_shape(shape);
-  //      param_value->set_tensor_type(type_id);
-  //    }
-  //    param->set_default_param(param_value);
-
-  MS_EXCEPTION_IF_NULL(tensordef);
-
-  ParamValueLitePtr param_value = std::make_shared<ParamValueLite>();
-  MS_EXCEPTION_IF_NULL(param_value);
-
-  if (tensordef->data() != nullptr) {
-    auto size = tensordef->data()->size();
-    char *tensor_data = new char[size]();
-    std::memcpy(tensor_data, tensordef->data()->data(), size);
-    MS_EXCEPTION_IF_NULL(tensor_data);
-    param_value->set_tensor_addr(tensor_data);
-    param_value->set_tensor_size(size);
-  }
-
-  if (tensordef->dims() != nullptr) {
-    std::vector<int> shape;
-    for (size_t i = 0; i < tensordef->dims()->size(); ++i) {
-      shape.push_back(tensordef->dims()->data()[i]);
-    }
-    auto type_id = static_cast<TypeId>(tensordef->dataType());  // todo: check error
-    auto abstractBase = std::make_shared<abstract::AbstractBase>();
-    abstractBase->set_type(std::make_shared<Type>(type_id));
-    abstractBase->set_shape(std::make_shared<abstract::Shape>(shape));
-    param->set_abstract(abstractBase);
-
-    param_value->set_tensor_shape(shape);
-    param_value->set_tensor_type(type_id);
-  }
-  param->set_default_param(param_value);
-}
-
-PrimitivePtr MinnieBuildGraph::ConverterOperatorAttr(const OpDef *nodedef) {
-  std::string opname = EnumNameOpT(nodedef->attr_type());
-  VNodeConverter set_op_attrs_func = vnodeConverters[opname];
-  auto prim = set_op_attrs_func(nodedef);
-  MS_EXCEPTION_IF_NULL(prim);
-  return prim;
-}
-
-AnfNodePtr MinnieBuildGraph::GetNode(int tensor_id) {
-  auto n = nodes_.find(tensor_id);
-  if (n == nodes_.end()) {
-    return nullptr;
-  }
-  return n->second;
-}
-
-void MinnieBuildGraph::AddNode(int tensor_id, AnfNodePtr node) { nodes_[tensor_id] = node; }
-
-int TestFuncGraphBuild(const FuncGraphPtr &graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  auto node_return = graph->get_return();
-  std::vector<AnfNodePtr> node_list = TopoSort(node_return);
-  for (auto &node : node_list) {
-    if (node->isa<CNode>()) {
-      auto node_CN = node->cast<CNodePtr>();
-    } else if (node->isa<Parameter>()) {
-      auto node_Para = node->cast<ParameterPtr>();
-    } else if (node->isa<ValueNode>()) {
-      auto node_Value = node->cast<ValueNodePtr>();
-    }
-  }
-  return 0;
-}
-
-FuncGraphPtr RunBuildAnfGraph(const char *buf, size_t size) {
+FuncGraph *RunBuildAnfGraph(const char *buf, size_t size) {
   MinnieBuildGraph minnieBuildGraph;
-  auto graph = minnieBuildGraph.CreateFromBuf(buf, size);
-  TestFuncGraphBuild(graph);
-  return graph;
+  return minnieBuildGraph.CreateFromBuf(buf, size);
+}
+
+FuncGraph *RunBuildAnfGraph(const schema::MetaGraph *graph) {
+  MinnieBuildGraph minnieBuildGraph;
+  return minnieBuildGraph.CreateFromMetaGraph(graph);
 }
 }  // namespace lite
 }  // namespace mindspore

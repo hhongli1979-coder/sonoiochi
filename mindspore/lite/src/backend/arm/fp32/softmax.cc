@@ -16,7 +16,7 @@
 
 #include "src/backend/arm/fp32/softmax.h"
 #include "schema/ms_generated.h"
-#include "src/op_registry.h"
+#include "src/kernel_registry.h"
 
 using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::OpRegistrar;
@@ -53,9 +53,9 @@ int SoftmaxCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuSoftmaxFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                const std::vector<tensor::Tensor *> &outputs,
-                                                const OpParameter *opParameter, const lite::Context *ctx,
-                                                const kernel::KernelDesc &desc) {
+                                                   const std::vector<tensor::Tensor *> &outputs,
+                                                   const OpParameter *opParameter, const lite::Context *ctx,
+                                                   const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == lite::OpT_SoftMax);
   //  parameter->name = opDef.name()->str().data();

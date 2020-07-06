@@ -16,7 +16,7 @@
 
 #include "src/backend/arm/fp16/convolution_3x3_fp16.h"
 #include "schema/ms_generated.h"
-#include "src/op_registry.h"
+#include "src/kernel_registry.h"
 #include "src/backend/arm/base/convolution_common.h"
 
 using mindspore::kernel::OP_ARCH::kCPU;
