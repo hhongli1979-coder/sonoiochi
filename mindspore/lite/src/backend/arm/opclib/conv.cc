@@ -351,7 +351,7 @@ void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_dat
   for (int batch = 0; batch < output_batch; batch++) {
     // todo
     // int batch_size = batch * output_channel * output_h * output_w;
-    UnpackToHwc(tmp_out, output_data, output_channel, output_h, output_w);
+    C8UnpackToHwc(tmp_out, output_data, output_channel, output_h, output_w);
   }
 
   free(tile_buffer);

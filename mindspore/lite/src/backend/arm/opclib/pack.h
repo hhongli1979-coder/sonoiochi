@@ -67,7 +67,7 @@ inline void UnpackToChw(float *src_ptr, float *dst_ptr, int channel, int h, int 
   }
 }
 
-inline void UnpackToHwc(float *src_ptr, float *dst_ptr, int channel, int h, int w) {
+inline void C8UnpackToHwc(float *src_ptr, float *dst_ptr, int channel, int h, int w) {
   int cur = 0;
   for (int j = 0; j < h * w; j++) {
     for (int i = 0; i < channel; i++) {
