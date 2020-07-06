@@ -18,6 +18,10 @@
 #include "pipeline/static_analysis/abstract_function.h"
 
 namespace mindspore {
+abstract::AbstractBasePtr Primitive::ToAbstract() {
+  auto prim_func = std::make_shared<abstract::PrimitiveAbstractClosure>(shared_from_base<Primitive>(), nullptr);
+  return prim_func;
+}
 abstract::AbstractBasePtr Primitive::ToPrimAbstract(const AnfNodePtr &anf_node) {
   auto prim_func = std::make_shared<abstract::PrimitiveAbstractClosure>(shared_from_base<Primitive>(), anf_node);
   return prim_func;

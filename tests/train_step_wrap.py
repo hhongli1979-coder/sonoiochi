@@ -26,7 +26,8 @@ class TrainStepWrap(nn.Cell):
     """
 
     def __init__(self, network):
-        super(TrainStepWrap, self).__init__()
+        super(TrainStepWrap, self).__init__(auto_prefix=False)
+        C.add_flags(network.__class__.construct, defer_inline=True)
         self.network = network
         self.network.set_train()
         self.weights = ParameterTuple(network.trainable_params())

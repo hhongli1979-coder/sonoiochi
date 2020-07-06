@@ -131,6 +131,10 @@ const char *ObjectIdLabel(const TypeId &v) {
       return "kObjectTypeSymbolicKeyType";
     case kObjectTypeEnvType:
       return "kObjectTypeEnvType";
+    case kObjectTypeParamDictType:
+      return "kObjectTypeParamDictType";
+    case kObjectTypeCellType:
+      return "kObjectTypeCellType";
     case kObjectTypeRefKey:
       return "kObjectTypeRefKey";
     case kObjectTypeRef:

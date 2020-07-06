@@ -92,7 +92,7 @@ def test_dict_set_or_get_item():
     net = DictNet()
     with pytest.raises(TypeError) as ex:
         net()
-    assert "'self.dict_' should be a Parameter" in str(ex.value)
+    assert "`self.dict_` should be a Parameter" in str(ex.value)
 
 
 def test_dict_set_or_get_item_2():
@@ -136,11 +136,11 @@ def test_dict_set_or_get_item_3():
             if self.dict_["y"] == 3:
                 self.dict_["x"] = self.tensor
             return self.dict_["x"]
-
+    context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
     net = DictNet()
     with pytest.raises(TypeError) as ex:
         net()
-    assert "'self.dict_' should be a Parameter" in str(ex.value)
+    assert "`self.dict_` should be a Parameter" in str(ex.value)
 
 
 def test_dict_set_item():

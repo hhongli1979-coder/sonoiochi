@@ -64,8 +64,15 @@ AnfNodePtr FunctionBlock::ReadVariable(const std::string &var) {
       MS_EXCEPTION_IF_NULL(block);
       return block->ReadVariable(var);
     } else if (prev_blocks_.empty()) {
-      // get namespace and make Reslove
-      return MakeResolveSymbol(var);
+      // Failed to find the name.
+      AnfNodePtr output_node = nullptr;
+      if (var.rfind("self.", 0) == 0) {
+        output_node =
+          func_graph()->NewCNode({NewValueNode(prim::kPrimGetAttr), ReadVariable("self"), NewValueNode(var.substr(5))});
+      } else {
+        output_node = MakeResolveSymbol(var);
+      }
+      return output_node;
     }
   }
   // If have more than one predecessor blocks then build a phi node.
@@ -109,15 +116,6 @@ AnfNodePtr FunctionBlock::MakeResolveClassMember(std::string attr) {
 
 // Make a resolve node for symbol string
 AnfNodePtr FunctionBlock::MakeResolveSymbol(const std::string &value) {
-  if (value.compare(0, strlen("self."), "self.") == 0) {
-    auto start = value.find_first_of('.') + 1;
-    if (start >= value.size()) {
-      MS_LOG(ERROR) << "Find invalid resolve symbol str: " << value;
-      return nullptr;
-    }
-    auto bits_str = value.substr(start);
-    return MakeResolveClassMember(bits_str);
-  }
   py::tuple namespace_var = parser_.ast()->CallParserObjMethod(PYTHON_PARSE_GET_NAMESPACE_SYMBOL, value);
 
   NameSpacePtr name_space = std::make_shared<NameSpace>(RESOLVE_NAMESPACE_NAME_SYMBOL_STR, namespace_var[0]);

@@ -239,5 +239,38 @@ AbstractBasePtr InferImplIsConstant(const AnalysisEnginePtr &, const PrimitivePt
   ValuePtr v = args_spec_list[0]->BuildValue();
   return std::make_shared<AbstractScalar>(!v->isa<AnyValue>());
 }
+
+AbstractBasePtr InferImplCellSetAttr(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                     const AbstractBasePtrList &args_spec_list) {
+  // only for set on self
+  // statement: self.x = y
+  // Inputs: self, x, y
+  if (args_spec_list.size() != 3) {
+    MS_LOG(EXCEPTION) << "set_attr input size should be 3 but " << args_spec_list.size();
+  }
+  AbstractCellPtr cls = CheckArg<AbstractCell>("__FUNC__", args_spec_list, 0);
+  ValuePtr item_v = args_spec_list[1]->BuildValue();
+
+  // If item_v is an attribute, get abstract value from AbstractCell
+  MS_EXCEPTION_IF_NULL(item_v);
+  if (!item_v->isa<StringImm>()) {
+    MS_LOG(EXCEPTION) << "Attribute type error";
+  }
+  std::string item_name = item_v->cast<StringImmPtr>()->value();
+  MS_LOG(DEBUG) << "Cell name: " << cls->tag()->name();
+  MS_LOG(DEBUG) << "Cell attr item name: " << item_name;
+  MS_LOG(DEBUG) << "Cell attrs: " << cls->AttrToString();
+
+  AbstractBasePtr attr = cls->GetAttribute(item_name);
+  if (!attr->isa<AbstractRef>()) {
+    MS_EXCEPTION(TypeError) << "Only Parameter of cell can be change. So `self." << item_name
+                            << "` should be a Parameter.";
+  }
+  if (!(*(attr->cast<AbstractRefPtr>()->ref()) == *(args_spec_list[2]))) {
+    MS_EXCEPTION(TypeError) << "Assign on Parameter should not change the type or shape of original Parameter";
+  }
+  return cls;
+}
+
 }  // namespace abstract
 }  // namespace mindspore

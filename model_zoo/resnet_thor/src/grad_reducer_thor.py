@@ -115,8 +115,8 @@ class DistributedGradReducerThor(Cell):
         >>> class TrainingWrapper(nn.Cell):
         >>>     def __init__(self, network, optimizer, sens=1.0):
         >>>         super(TrainingWrapper, self).__init__(auto_prefix=False)
+        >>>         C.add_flags(network.__class__.construct, defer_inline=True)
         >>>         self.network = network
-        >>>         self.network.add_flags(defer_inline=True)
         >>>         self.weights = ParameterTuple(network.trainable_params())
         >>>         self.optimizer = optimizer
         >>>         self.grad = C.GradOperation('grad', get_by_list=True, sens_param=True)

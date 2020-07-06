@@ -164,9 +164,9 @@ class TrainOneStepCell(Cell):
     """
     def __init__(self, network, optimizer, sens=1.0):
         super(TrainOneStepCell, self).__init__(auto_prefix=False)
+        C.add_flags(network.__class__.construct, defer_inline=True)
         self.network = network
         self.network.set_grad()
-        self.network.add_flags(defer_inline=True)
         self.weights = optimizer.parameters
         self.optimizer = optimizer
         self.grad = C.GradOperation('grad', get_by_list=True, sens_param=True)

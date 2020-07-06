@@ -223,6 +223,7 @@ def test_model_build_abnormal_string():
 
 def test_model_init():
     """ test_model_init_error """
+    context.set_context(device_target="Ascend")
     train_dataset = get_dataset()
     eval_dataset = get_dataset()
 

@@ -923,7 +923,7 @@ std::vector<AnfNodePtr> PynativeExecutor::GetWeightsArgs(const py::object &weigh
         AnfNodePtr make_ref = NewValueNode(prim::kPrimMakeRef);
         auto refkey = std::make_shared<RefKey>(para_node->cast<ParameterPtr>()->name());
         AnfNodePtr ref_key_node = NewValueNode(refkey);
-        AnfNodePtr ref_node = df_builder_->NewCNode({make_ref, ref_key_node, value, para_node});
+        AnfNodePtr ref_node = df_builder_->NewCNode({make_ref, ref_key_node, para_node});
 
         w_args.push_back(ref_node);
       }
@@ -1075,7 +1075,7 @@ FuncGraphPtr PynativeExecutor::GradGraph(FuncGraphPtr g, const GradOperationPtr 
   df_builder_->set_flag(FUNC_GRAPH_FLAG_CORE, true);
   df_builder_->debug_info()->set_name(ss.str());
 
-  auto df = grad_op->GetGrad(NewValueNode(g), nullptr, top_g_->parameters(), weights);
+  auto df = grad_op->GetGrad(NewValueNode(g), nullptr, top_g_, weights);
   std::vector<AnfNodePtr> inputs = {NewValueNode(df)};
   for (size_t i = 0; i < arg_size; ++i) {
     inputs.push_back(df_builder_->parameters()[i]);

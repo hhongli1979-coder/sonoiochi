@@ -116,6 +116,7 @@ extern const PrimitivePtr kPrimDictGetItem;
 extern const PrimitivePtr kPrimDictSetItem;
 extern const PrimitivePtr kPrimListAppend;
 extern const PrimitivePtr kPrimGetAttr;
+extern const PrimitivePtr kPrimCellSetAttr;
 extern const PrimitivePtr kPrimTupleLen;
 extern const PrimitivePtr kPrimDictLen;
 extern const PrimitivePtr kPrimListLen;
@@ -246,7 +247,18 @@ extern const PrimitivePtr kPrimFakeQuantPerLayer;
 extern const PrimitivePtr kPrimFakeQuantPerChannel;
 extern const PrimitivePtr kPrimApplyRMSProp;
 
+// cell related
+extern const PrimitivePtr kPrimCellGetAttr;
+
+extern const PrimitivePtr kPrimMakeParamDict;
+extern const PrimitivePtr kPrimParamDictMerge;
+extern const PrimitivePtr kPrimParamDictGetItem;
+
+extern const PrimitivePtr kPrimSetParams;
+extern const PrimitivePtr kPrimGetParams;
+
 // Other Miscellaneous
+extern const PrimitivePtr kPrimPartial;
 extern const PrimitivePtr kPrimIdentity;
 extern const PrimitivePtr kPrimPartial;
 extern const PrimitivePtr kPrimJ;
@@ -257,7 +269,6 @@ extern const PrimitivePtr kPrimMakeRefKey;
 extern const PrimitivePtr kPrimMakeRef;
 extern const PrimitivePtr kPrimGetRefKey;
 extern const PrimitivePtr kPrimGetRefValue;
-extern const PrimitivePtr kPrimGetRefOrigin;
 extern const PrimitivePtr kPrimInsertGradientOf;
 extern const PrimitivePtr kPrimHookBackward;
 extern const PrimitivePtr kPrimPrintShapeType;

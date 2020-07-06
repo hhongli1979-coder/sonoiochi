@@ -17,6 +17,7 @@
 from .. import functional as F
 from ..composite import multitype_ops as C
 from .grad_base import bprops
+from ...common import dtype as mstype
 
 # Unused parameters are placeholders.
 
@@ -247,3 +248,25 @@ def _fprop_switch_layer(index, layers):
     def _bprop_switch_layer(dout):
         return dout, C.zeros_like(index), ()
     return F.switch_layer(index, layers), _bprop_switch_layer
+
+@bprops.register("get_params")
+def bprop_get_params(cell, out, dout):
+    """Backpropagator for primitive `get_params`."""
+    return (dout,)
+
+
+@bprops.register("cell_getattr")
+def bprop_cell_getattr(cell, key, out, dout):
+    """Backpropagator for primitive `cell_getattr`."""
+    if F.issubclass_(F.typeof(dout), mstype.tuple_):
+        dout_reduce = dout[0]
+        for x in dout[1:]:
+            dout_reduce = F.param_dict_merge(out, x)
+        return (dout_reduce, key)
+    return (dout, key)
+
+
+@bprops.register("param_dict_get_item")
+def bprop_param_dict_get_item(dic, key, out, dout):
+    """Backpropagator for primitive `param_dict_get_item`."""
+    return (F.make_param_dict(key, dout), key)

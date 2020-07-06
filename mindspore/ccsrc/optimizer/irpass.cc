@@ -43,6 +43,7 @@
 #include "optimizer/irpass/transpose_eliminate.h"
 #include "optimizer/opt.h"
 #include "optimizer/irpass/indexed_slices_eliminate.h"
+#include "optimizer/irpass/cell_op_eliminate.h"
 
 namespace mindspore {
 namespace opt {
@@ -93,14 +94,18 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   // Ref eliminate
   make_ref_eliminate_ =
     MakeSubstitution(std::make_shared<MakeRefEliminater>(), "make_ref_eliminate", prim::kPrimMakeRef);
-  get_ref_param_eliminate_ = MakeSubstitution(std::make_shared<GetRefParamEliminater>(), "get_ref_param_eliminate",
-                                              {prim::kPrimGetRefValue, prim::kPrimGetRefOrigin});
+  get_ref_param_eliminate_ =
+    MakeSubstitution(std::make_shared<GetRefParamEliminater>(), "get_ref_param_eliminate", prim::kPrimGetRefValue);
   get_make_ref_eliminate_ = MakeSubstitution(std::make_shared<GetMakeRefEliminater>(), "get_make_ref_eliminate",
-                                             {prim::kPrimGetRefKey, prim::kPrimGetRefValue, prim::kPrimGetRefOrigin});
+                                             {prim::kPrimGetRefKey, prim::kPrimGetRefValue});
 
   replace_refkey_by_param_ = MakeSubstitution(std::make_shared<ReplaceRefkeyByParam>(), "replace_refkey_by_param",
                                               IsValueNode<RefKey>, opt::FORCE_RENORM);
   replace_old_param_ = MakeSubstitution(std::make_shared<ReplaceOldParam>(), "replace_old_param", IsParam);
+  cell_op_eliminate_ = MakeSubstitution(std::make_shared<CellOpEliminate>(), "cell_op_eliminate",
+                                        {prim::kPrimGetParams, prim::kPrimCellGetAttr, prim::kPrimCellSetAttr,
+                                         prim::kPrimParamDictMerge, prim::kPrimParamDictGetItem});
+
   // Gradient transforms
   expand_jprim_ = MakeSubstitution(std::make_shared<ExpandJPrim>(), "expand_jprim", prim::kPrimJ);
   minmaximum_grad_ = MakeSubstitution(std::make_shared<MinMaximumGrad>(), "minmaximum_grad", prim::kPrimTupleGetItem);

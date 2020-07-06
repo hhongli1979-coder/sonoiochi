@@ -143,6 +143,19 @@ def _add_env(x, y):
     """
     return F.env_add(x, y)
 
+@_add_backward.register("ParamDictType", "ParamDictType")
+def _add_param_dict(x, y):
+    """
+    Adds two ParamDictType variables.
+
+    Args:
+        x (ParamDictType): x
+        y (ParamDictType): y
+
+    Returns:
+        ParamDictType, equal to x + y.
+    """
+    return F.param_dict_merge(x, y)
 
 @add.register("Tuple", "Tuple")
 def _add_tuple(x, y):

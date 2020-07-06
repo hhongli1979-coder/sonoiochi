@@ -18,6 +18,7 @@ import numpy as np
 import mindspore.common.dtype as mstype
 import mindspore.nn as nn
 from mindspore.ops import operations as P
+from mindspore.ops.composite import add_flags
 from mindspore.common.tensor import Tensor
 
 INF = 1. * 1e9
@@ -240,6 +241,7 @@ class BeamSearchDecoder(nn.Cell):
         cur_input_ids = self.reshape(state_seq, (self.batch_size*self.beam_width, -1))
         return cur_input_ids, state_log_probs, state_seq, state_finished, state_length
 
+    @add_flags(loop_can_unroll=True)
     def construct(self, enc_states, enc_attention_mask):
         cur_input_ids = self.start_ids
         # beam search states

@@ -244,6 +244,35 @@ class EnvType : public Object {
 };
 using EnvTypePtr = std::shared_ptr<EnvType>;
 
+class ParamDictType : public Object {
+ public:
+  ParamDictType() : Object(kObjectTypeParamDictType) {}
+  ~ParamDictType() override = default;
+  MS_DECLARE_PARENT(ParamDictType, Object)
+
+  TypePtr DeepCopy() const override { return std::make_shared<ParamDictType>(); }
+  std::string ToReprString() const override { return "param_dict_type"; }
+  std::string DumpText() const override { return "ParamDictType"; }
+};
+using ParamDictTypePtr = std::shared_ptr<ParamDictType>;
+
+class CellType : public Object {
+ public:
+  CellType() : Object(kObjectTypeCellType), tag_() {}
+  explicit CellType(const std::string &key) : Object(kObjectTypeCellType), tag_(key) {}
+  ~CellType() override = default;
+  MS_DECLARE_PARENT(CellType, Object)
+
+  TypePtr DeepCopy() const override { return std::make_shared<CellType>(); }
+  std::string ToString() const override;
+  std::string ToReprString() const override { return "cell_type"; }
+  std::string DumpText() const override { return "CellType"; }
+
+ private:
+  std::string tag_;
+};
+using CellTypePtr = std::shared_ptr<CellType>;
+
 class TypeType : public Type {
  public:
   TypeType() : Type(kMetaTypeTypeType) {}
@@ -322,6 +351,7 @@ struct TypeListEqual {
 
 extern const TypePtr kTypeExternal;
 extern const TypePtr kTypeEnv;
+extern const TypePtr kParamDictType;
 extern const TypePtr kTypeType;
 extern const TypePtr kString;
 extern const TypePtr kList;

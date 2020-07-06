@@ -182,7 +182,10 @@ void KPrim::CheckBprop(const FuncGraphPtr &bprop_fg, const string &prim_to_check
   if (!check_bprop_flag) {
     return;
   }
-
+  static std::set<std::string> white_list = {"cell_getattr", "get_params", "param_dict_get_item"};
+  if (white_list.find(prim_to_check) != white_list.end()) {
+    return;
+  }
   // bprop_fg has been checked in caller
   auto check_bprop_class = prim::GetPythonOps("CheckBprop", "mindspore.ops.operations.other_ops");
   MS_EXCEPTION_IF_NULL(check_bprop_class);
