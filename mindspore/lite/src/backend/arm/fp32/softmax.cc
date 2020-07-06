@@ -18,8 +18,8 @@
 #include "schema/ms_generated.h"
 #include "src/op_registry.h"
 
-using mindspore::lite::OpRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
+using mindspore::lite::OpRegistrar;
 // using mindspore::lite::REG_OP;
 using mindspore::lite::OpT_SoftMax;
 
@@ -53,9 +53,9 @@ int SoftmaxCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuSoftmaxFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                   const std::vector<tensor::Tensor *> &outputs,
-                                                   const OpParameter *opParameter, const lite::Context *ctx,
-                                                   const kernel::KernelDesc &desc) {
+                                                const std::vector<tensor::Tensor *> &outputs,
+                                                const OpParameter *opParameter, const lite::Context *ctx,
+                                                const kernel::KernelDesc &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == lite::OpT_SoftMax);
   //  parameter->name = opDef.name()->str().data();
@@ -65,12 +65,16 @@ kernel::LiteKernel *CpuSoftmaxFp32KernelCreator(const std::vector<tensor::Tensor
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+    delete kernel;
+    return nullptr;
   }
 
   ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+    delete kernel;
+    return nullptr;
   }
   return kernel;
 }

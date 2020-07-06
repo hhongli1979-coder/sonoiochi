@@ -24,11 +24,11 @@
 #include "session/anf_runtime_algorithm.h"
 
 namespace mindspore::kernel {
-class ConvolutionFP16CPUKernel : public LiteKernelMod {
+class ConvolutionFP16CPUKernel : public LiteKernel {
  public:
   explicit ConvolutionFP16CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                     const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernelMod(parameter, inputs, outputs){};
+      : LiteKernel(parameter, inputs, outputs){};
   ~ConvolutionFP16CPUKernel() override {
     delete conv_param_;
     delete packed_weight_;
