@@ -63,7 +63,7 @@ void IndirectGemmFp16_16x8(float16_t *output, float16_t *input, float16_t *weigh
     }
   }
 }
-
+#endif
 void IndirectGemmFp16_16x8_tmp(float16_t *output, float16_t *input, float16_t *weight, const float16_t *bias,
                                size_t step, size_t ic8, size_t output_channel, size_t offset, size_t mode, size_t relu,
                                size_t relu6) {
@@ -85,7 +85,7 @@ void IndirectGemmFp16_16x8_tmp(float16_t *output, float16_t *input, float16_t *w
           int output_kw_offset = out_oc_offset + n * C8NUM;
           float acc = 0;
 
-          for (int k = 0; k < ic08; k++) {
+          for (int k = 0; k < ic8; k++) {
             int input_ic8_offset = input_kw_offset + k * tile_num * C8NUM;
             int weight_ic8_offset = weight_kw_offset + k * C8NUM * 8;
             for (int m = 0; m < 8; m++) {
@@ -102,7 +102,6 @@ void IndirectGemmFp16_16x8_tmp(float16_t *output, float16_t *input, float16_t *w
   } else {
   }
 }
-#endif
 #endif
 
 void Conv3x3Uint8Gemm(int32_t *dst, const int16_t *src, const int16_t *weight, int oc, int ic8, size_t real_cal_num) {
@@ -298,7 +297,7 @@ void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_dat
   // todo
   int thread_count = 1;
   int ic4 = UP_DIV(conv_param->input_channel_, C4NUM);
-  int oc4 = UP_DIV(conv_param->output_channel_, C4NUM);
+  int oc8 = UP_DIV(conv_param->output_channel_, C8NUM);
 
   size_t tile_buffer_size = thread_count * TILE_NUM * 16 * ic4 * C4NUM * sizeof(float);
   float *tile_buffer = (float *)malloc(tile_buffer_size);
@@ -308,7 +307,7 @@ void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_dat
   float *block_unit_buffer = (float *)malloc(block_unit_buffer_size);
   memset(block_unit_buffer, 0, block_unit_buffer_size);
 
-  size_t tmp_dst_buffer_size = thread_count * TILE_NUM * 16 * oc4 * C4NUM * sizeof(float);
+  size_t tmp_dst_buffer_size = thread_count * TILE_NUM * 16 * oc8 * C8NUM * sizeof(float);
   float *tmp_dst_buffer = (float *)malloc(tmp_dst_buffer_size);
   memset(tmp_dst_buffer, 0, tmp_dst_buffer_size);
 
@@ -316,7 +315,7 @@ void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_dat
   int output_channel = conv_param->output_channel_;
   int output_w = conv_param->output_w_;
   int output_h = conv_param->output_h_;
-  size_t tmp_out_size = oc4 * C4NUM * output_batch * output_w * output_h * sizeof(float);
+  size_t tmp_out_size = oc8 * C8NUM * output_batch * output_w * output_h * sizeof(float);
   float *tmp_out = (float *)malloc(tmp_out_size);
   memset(tmp_out, 0, tmp_out_size);
 
@@ -338,7 +337,7 @@ void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_dat
                                 conv_param);
 
       // todo GEMM
-      IndirectGemmFp32_8x8(tmp_dst_buffer, tile_buffer, transed_weight, NULL, 16, ic4, UP_DIV(output_channel, 4) * 4,
+      IndirectGemmFp32_8x8(tmp_dst_buffer, tile_buffer, transed_weight, NULL, 16, ic4, UP_DIV(output_channel, 8) * 8,
                            UP_DIV(output_channel, 4) * 64 * sizeof(float), 1, 0, 0);
 
       Conv3x3Fp32OutputTransform(tmp_dst_buffer, tmp_out, bias_data, start_index, real_cal_num, out_w_block,

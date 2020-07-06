@@ -28,7 +28,7 @@ extern "C" {
 void MatrixAdd(const float *matDataA, const float *matDataB, float *matDataC, size_t aStride, size_t bStride,
                size_t cStride, size_t width, size_t height);
 void IndirectGemmFp32_8x8(float *output, const float *input, const float *weight, const float *bias, size_t step,
-                          size_t ic4, size_t oc8, size_t offset, size_t mode, size_t relu, size_t relu6);
+                          size_t ic4, size_t output_channel, size_t offset, size_t mode, size_t relu, size_t relu6);
 #ifdef __cplusplus
 }
 #endif

@@ -71,10 +71,10 @@ inline void UnpackToHwc(float *src_ptr, float *dst_ptr, int channel, int h, int 
   int cur = 0;
   for (int j = 0; j < h * w; j++) {
     for (int i = 0; i < channel; i++) {
-      auto plane = i / BLOCK;
-      auto offset = i % BLOCK;
-      auto src_plane = plane * h * w * BLOCK + src_ptr;
-      dst_ptr[cur++] = src_plane[j * BLOCK + offset];
+      auto plane = i / 8;
+      auto offset = i % 8;
+      auto src_plane = plane * h * w * 8 + src_ptr;
+      dst_ptr[cur++] = src_plane[j * 8 + offset];
     }
   }
 }

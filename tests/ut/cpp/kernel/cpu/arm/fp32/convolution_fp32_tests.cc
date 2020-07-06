@@ -138,8 +138,8 @@ TEST_F(TestConvolutionFp32, Conv3x3Fp32) {
   size_t input_size;
   std::string input_path = "./test_data/conv/convfp32_input_1_28_28_3.bin";
   auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
-  auto bias_data = reinterpret_cast<float *>(malloc(UP_DIV(conv_param->output_channel_, 4) * 4 * sizeof(float)));
-  memset(bias_data, 0, UP_DIV(conv_param->output_channel_, 4) * 4 * sizeof(float));
+  auto bias_data = reinterpret_cast<float *>(malloc(UP_DIV(conv_param->output_channel_, 8) * 8 * sizeof(float)));
+  memset(bias_data, 0, UP_DIV(conv_param->output_channel_, 8) * 8 * sizeof(float));
 
   auto output_data = new float[output_data_size];
     // warm up loop
