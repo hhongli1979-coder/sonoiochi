@@ -54,7 +54,7 @@ int ConvolutionWinogradCPUKernel::Run() {
   }
   auto output_addr = reinterpret_cast<float *>(outputs_.at(0)->Data());
 
-  ConvWinogard(input_addr, weight_addr, bias_addr, output_addr, ((ConvParameter *)opParameter), output_unit);
+  ConvWinogardFp32(input_addr, weight_addr, bias_addr, output_addr, ((ConvParameter *)opParameter), output_unit);
   return 0;
 }
 

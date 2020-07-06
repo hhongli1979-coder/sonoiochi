@@ -16,7 +16,9 @@
 
 #include "src/backend/arm/opclib/common_func.h"
 
+#ifndef __aarch64__
 void MatrixAdd(const float *matDataA, const float *matDataB, float *matDataC, size_t aStride, size_t bStride,
                size_t cStride, size_t width, size_t height) {
   return;
 }
+#endif

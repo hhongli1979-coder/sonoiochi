@@ -129,7 +129,9 @@ set(MINNIE_SRC
         ${SRC_DIR}/../lite/src/backend/arm/fp32/convolution_depthwise.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/fused_batchnorm.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/arithmetic.cc
+        ${SRC_DIR}/../lite/src/backend/arm/fp32/arithmetic_self.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/power.cc
+        ${SRC_DIR}/../lite/src/backend/arm/fp32/expandDims.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/argminmax.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/cast.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/range.cc
@@ -149,6 +151,8 @@ set(MINNIE_SRC
         ${SRC_DIR}/../lite/src/backend/arm/opclib/fullconnection.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/quantization/quantize.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/reduce.cc
+        ${SRC_DIR}/../lite/src/backend/arm/opclib/expandDims.cc
+        ${SRC_DIR}/../lite/src/backend/arm/opclib/arithmetic_self.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/arg_min_max.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/cast.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/common_func.cc

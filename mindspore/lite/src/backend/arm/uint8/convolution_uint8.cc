@@ -52,7 +52,7 @@ int ConvolutionUint8CPUKernel::Run() {
   }
 
   auto output_addr = reinterpret_cast<uint8_t *>(outputs_.at(0)->Data());
-  Conv(input_addr, packed_weight_, bias_addr, output_addr, ((ConvParameter *)opParameter));
+  ConvUint8(input_addr, packed_weight_, bias_addr, output_addr, ((ConvParameter *)opParameter));
   return 0;
 }
 
