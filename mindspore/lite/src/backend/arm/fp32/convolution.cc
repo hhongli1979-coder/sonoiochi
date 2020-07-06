@@ -92,7 +92,7 @@ int ConvolutionCPUKernel::Run() {
   }
   auto output_addr = reinterpret_cast<float *>(outputs_.at(0)->Data());
 
-  Conv(input_addr, packed_weight_, bias_addr, output_addr, ((ConvParameter *)opParameter));
+  ConvFp32(input_addr, packed_weight_, bias_addr, output_addr, ((ConvParameter *)opParameter));
   std::cout << "run succ" << std::endl;
   return 0;
 }

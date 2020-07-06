@@ -124,7 +124,7 @@ TEST_F(TestConvolutionFp16, Conv) {
 
   // warmup
   for (int i = 0; i < 3; i++) {
-    Conv(fp16_input_data, packed_weight, bias_data, output_data, conv_param);
+    ConvFp16(fp16_input_data, packed_weight, bias_data, output_data, conv_param);
   }
 
   int loop_count = 100;

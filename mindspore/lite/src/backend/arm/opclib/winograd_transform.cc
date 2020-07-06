@@ -398,7 +398,7 @@ void WinogradOutputTransform(const float *gemm_out, float *tmp_out_data, float *
 }
 
 // fp32 conv3x3
-void Conv3x3InputUnit(const float *tmp_data, float *trans_input_data, size_t step) {
+void Conv3x3Fp32InputUnit(const float *tmp_data, float *trans_input_data, size_t step) {
 #ifdef ENABLE_ARM
   float32x4_t d00 = vld1q_f32(tmp_data);
   float32x4_t d01 = vld1q_f32(tmp_data + 4);
@@ -565,7 +565,7 @@ void Conv3x3InputUnit(const float *tmp_data, float *trans_input_data, size_t ste
 #endif
 }
 
-void Conv3x3InputTransform(const float *input_data, float *trans_input, float *tmp_data, int start_index,
+void Conv3x3Fp32InputTransform(const float *input_data, float *trans_input, float *tmp_data, int start_index,
                            int real_cal_num, int out_w_block, ConvParameter *conv_param) {
   // input data format : nhwc
   int input_channel = conv_param->input_channel_;
@@ -612,12 +612,12 @@ void Conv3x3InputTransform(const float *input_data, float *trans_input, float *t
       int dst_ic4_offset = dst_plane_offset + ic * 8 * C4NUM;
       size_t dst_step = ic4 * C4NUM * 8;
       float *trans_input_ptr = trans_input + dst_ic4_offset;
-      Conv3x3InputUnit(tmp_data, trans_input_ptr, dst_step);
+      Conv3x3Fp32InputUnit(tmp_data, trans_input_ptr, dst_step);
     }
   }
 }
 
-void Conv3x3FilterTransform(float *weight_data, float *trans_weight, int iC4, int output_channel, int kernel_plane) {
+void Conv3x3Fp32FilterTransform(float *weight_data, float *trans_weight, int iC4, int output_channel, int kernel_plane) {
   int dst_step = iC4 * C4NUM * 4;
   for (int o = 0; o < output_channel; o++) {
     int oc4_block_num = o / C4NUM;
@@ -832,7 +832,7 @@ void Conv3x3FilterTransform(float *weight_data, float *trans_weight, int iC4, in
   }
 }
 
-void Conv3x3OutputUnit(const float *gemm_out, const float *bias_data, float *output_data, bool h_not_bound,
+void Conv3x3Fp32OutputUnit(const float *gemm_out, const float *bias_data, float *output_data, bool h_not_bound,
                        bool w_not_bound, int output_w, ConvParameter *conv_param) {
 #ifdef ENABLE_ARM
   float32x4_t bias_ptr = vld1q_f32(bias_data);
@@ -975,7 +975,7 @@ void Conv3x3OutputUnit(const float *gemm_out, const float *bias_data, float *out
 #endif
 }
 
-void Conv3x3OutputTransform(const float *gemm_out, float *out_data, const float *bias_data, int start_index,
+void Conv3x3Fp32OutputTransform(const float *gemm_out, float *out_data, const float *bias_data, int start_index,
                             int real_cal_num, int out_w_block, ConvParameter *conv_param) {
   int output_channel = conv_param->output_channel_;
   int output_w = conv_param->output_w_;
@@ -998,7 +998,7 @@ void Conv3x3OutputTransform(const float *gemm_out, float *out_data, const float 
       // output transform
       bool w_not_bound = out_w_index * OUPUT_UNIT + 1 < output_w;
       bool h_not_bound = out_h_index * OUPUT_UNIT + 1 < output_h;
-      Conv3x3OutputUnit(src_ptr, bias_ptr, dst_ptr, h_not_bound, w_not_bound, output_w, conv_param);
+      Conv3x3Fp32OutputUnit(src_ptr, bias_ptr, dst_ptr, h_not_bound, w_not_bound, output_w, conv_param);
     }
   }
 }
@@ -1028,7 +1028,7 @@ void AssignTmpBuffer(int ic, int input_channel, int input_width, int input_zp, i
   }
 }
 
-void Conv3x3InputUnit(int16_t *tmp_data, int16_t *trans_input_data, size_t step, int input_zp) {
+void Conv3x3Uint8InputUnit(int16_t *tmp_data, int16_t *trans_input_data, size_t step, int input_zp) {
 #ifdef ENABLE_ARM
   int16x8_t zp = vdupq_n_s16(input_zp);
 
@@ -1213,7 +1213,7 @@ void Conv3x3InputUnit(int16_t *tmp_data, int16_t *trans_input_data, size_t step,
 #endif
 }
 
-void Conv3x3InputTransform(const uint8_t *input_data, int16_t *trans_input, int16_t *tmp_data, int start_index,
+void Conv3x3Uint8InputTransform(const uint8_t *input_data, int16_t *trans_input, int16_t *tmp_data, int start_index,
                            int real_cal_num, int out_w_block, ConvParameter *conv_param) {
   // input data format : nhwc
   int input_channel = conv_param->input_channel_;
@@ -1245,12 +1245,12 @@ void Conv3x3InputTransform(const uint8_t *input_data, int16_t *trans_input, int1
       int dst_ic8_offset = dst_plane_offset + ic * 8 * C8NUM;
       size_t dst_step = ic8 * C8NUM * 8;
       int16_t *trans_input_ptr = trans_input + dst_ic8_offset;
-      Conv3x3InputUnit(tmp_data, trans_input_ptr, dst_step, input_zp);
+      Conv3x3Uint8InputUnit(tmp_data, trans_input_ptr, dst_step, input_zp);
     }
   }
 }
 
-void Conv3x3FilterTransform(const int16_t *weight_data, int16_t *trans_weight, int iC8, int output_channel,
+void Conv3x3Uint8FilterTransform(const int16_t *weight_data, int16_t *trans_weight, int iC8, int output_channel,
                             int kernel_plane) {
   int dst_step = iC8 * C8NUM * 4;
   for (int o = 0; o < output_channel; o++) {
@@ -1529,7 +1529,7 @@ void Conv3x3FilterTransform(const int16_t *weight_data, int16_t *trans_weight, i
   }
 }
 
-void Conv3x3OutputUnit(const int32_t *gemm_out, const int32_t *bias_data, uint8_t *output_data, bool h_not_bound,
+void Conv3x3Uint8OutputUnit(const int32_t *gemm_out, const int32_t *bias_data, uint8_t *output_data, bool h_not_bound,
                        bool w_not_bound, int output_w, int real_num, ConvParameter *conv_param) {
   int left_shift = conv_param->quant_arg_.left_shift_;
   int right_shift = conv_param->quant_arg_.right_shift_;
@@ -1751,7 +1751,7 @@ void Conv3x3OutputUnit(const int32_t *gemm_out, const int32_t *bias_data, uint8_
 #endif
 }
 
-void Conv3x3OutputTransform(const int32_t *gemm_out, uint8_t *out_data, const int32_t *bias_data, int start_index,
+void Conv3x3Uint8OutputTransform(const int32_t *gemm_out, uint8_t *out_data, const int32_t *bias_data, int start_index,
                             int real_cal_num, int out_w_block, ConvParameter *conv_param) {
   int output_channel = conv_param->output_channel_;
   int output_w = conv_param->output_w_;
@@ -1775,7 +1775,7 @@ void Conv3x3OutputTransform(const int32_t *gemm_out, uint8_t *out_data, const in
       int real_num = (output_channel - j * C4NUM) < C4NUM ? (output_channel - j * C4NUM) : C4NUM;
       bool w_not_bound = out_w_index * OUPUT_UNIT + 1 < output_w;
       bool h_not_bound = out_h_index * OUPUT_UNIT + 1 < output_h;
-      Conv3x3OutputUnit(src_ptr, bias_ptr, dst_ptr, h_not_bound, w_not_bound, output_w, real_num, conv_param);
+      Conv3x3Uint8OutputUnit(src_ptr, bias_ptr, dst_ptr, h_not_bound, w_not_bound, output_w, real_num, conv_param);
     }
   }
 }

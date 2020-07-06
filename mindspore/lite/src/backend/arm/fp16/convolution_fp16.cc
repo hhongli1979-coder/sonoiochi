@@ -85,7 +85,7 @@ int ConvolutionFP16CPUKernel::Run() {
   }
   auto output_addr = reinterpret_cast<float16_t *>(outputs_.at(0)->Data());
 
-  Conv(input_addr, packed_weight_, bias_addr, output_addr, ((ConvParameter *)opParameter));
+  ConvFp16(input_addr, packed_weight_, bias_addr, output_addr, ((ConvParameter *)opParameter));
   return 0;
 }
 
