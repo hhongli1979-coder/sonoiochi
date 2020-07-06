@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-
+#include "src/backend/arm/opclib/opclib.h"
 #include "src/backend/arm/opclib/expandDims.h"
 
 void ExpandDims(float *input_ptr, float *output_ptr, size_t data_size) {
