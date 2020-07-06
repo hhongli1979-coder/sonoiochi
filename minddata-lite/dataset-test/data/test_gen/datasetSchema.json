@@ -1,18 +1,13 @@
 {
-  "datasetType": "IMAGENET",
-  "numRows": 2,
   "columns": {
     "image": {
-      "type": "uint8",
-      "rank": 1
+      "type": "uint8"
     },
     "label" : {
-      "type": "int32",
-      "rank": 1
+      "type": "int32"
     },
     "id" : {
-      "type": "int64",
-      "rank": 0
+      "type": "int64"
     }
   }
 }
