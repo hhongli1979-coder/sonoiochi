@@ -63,7 +63,7 @@ void IndirectGemmFp16_16x8(float16_t *output, float16_t *input, float16_t *weigh
     }
   }
 }
-
+#endif
 void IndirectGemmFp16_16x8_tmp(float16_t *output, float16_t *input, float16_t *weight, const float16_t *bias,
                                size_t step, size_t ic8, size_t output_channel, size_t offset, size_t mode, size_t relu,
                                size_t relu6) {
@@ -85,7 +85,7 @@ void IndirectGemmFp16_16x8_tmp(float16_t *output, float16_t *input, float16_t *w
           int output_kw_offset = out_oc_offset + n * C8NUM;
           float acc = 0;
 
-          for (int k = 0; k < ic08; k++) {
+          for (int k = 0; k < ic8; k++) {
             int input_ic8_offset = input_kw_offset + k * tile_num * C8NUM;
             int weight_ic8_offset = weight_kw_offset + k * C8NUM * 8;
             for (int m = 0; m < 8; m++) {
@@ -102,7 +102,6 @@ void IndirectGemmFp16_16x8_tmp(float16_t *output, float16_t *input, float16_t *w
   } else {
   }
 }
-#endif
 #endif
 
 void Conv3x3Uint8Gemm(int32_t *dst, const int16_t *src, const int16_t *weight, int oc, int ic8, size_t real_cal_num) {
