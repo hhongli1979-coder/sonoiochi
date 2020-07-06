@@ -514,7 +514,7 @@ class PConstant : public PBase<PConstant<T> > {
     return;
   }
 
-  AnfNodePtr MulWithPatternConst(const PConstant<T> &vpnode_2, const AnfNodePtr &node_3) const {
+  AnfNodePtr MulByPatternConst(const PConstant<T> &vpnode_2, const AnfNodePtr &node_3) const {
     AnfNodePtr vnode_1 = this->GetNode(captured_node_);
     AnfNodePtr vnode_2 = vpnode_2.GetNode(captured_node_);
     return MulConstantTensors(vnode_1, vnode_2, node_3);

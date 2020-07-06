@@ -38,12 +38,13 @@ AnfNodePtr MathSimplify::operator()(const OptimizerPtr &, const AnfNodePtr &node
   PConstant zero_scalar_(node, false, 0);
   PConstant const_(node);
   PConstant const_2(node);
+  PConstant any_const(node);
 
   MATCH_REPLACE(node, x + zero_, x);                                              // Add by zero
+  MATCH_REPLACE(node, x + zero_scalar_, x);                                       // Add by zero
   MATCH_REPLACE(node, PPrimitive(prim::kPrimScalarAdd, zero_scalar_, x), x);      // Add by zero scalar
   MATCH_REPLACE(node, PPrimitive(prim::kPrimScalarAdd, x, zero_scalar_), x);      // Add by zero scalar
-  MATCH_REPLACE(node, x + PPrimitive(prim::kPrimZerosLike, y), x);                // Add by zero
-  MATCH_REPLACE(node, x * one_, x);                                               // Multiply by one
+  MATCH_REPLACE_IF(node, x * one_, x, x.CheckFunc(IsVNode, node));                // Multiply by one
   MATCH_REPLACE(node, PPrimitive(prim::kPrimScalarMul, one_scalar_, x), x);       // Multiply by one scalar
   MATCH_REPLACE(node, PPrimitive(prim::kPrimScalarMul, x, one_scalar_), x);       // Multiply by one scalar
   MATCH_REPLACE(node, x * zero_, zero_);                                          // Multiply by zero
@@ -56,7 +57,7 @@ AnfNodePtr MathSimplify::operator()(const OptimizerPtr &, const AnfNodePtr &node
 
   // ConstantDuplicateMul
   auto const_dup_lambda = [&node, &x, &const_, &const_2]() -> AnfNodePtr {
-    auto new_mul_tensor = const_.MulWithPatternConst(const_2, x.GetNode(node));
+    auto new_mul_tensor = const_.MulByPatternConst(const_2, x.GetNode(node));
     auto mul_node = node->cast<CNodePtr>()->inputs()[0];
     if (new_mul_tensor == nullptr) {
       auto ttmul = NewCNode({mul_node, const_.GetNode(node), const_2.GetNode(node)}, node->func_graph());
@@ -82,11 +83,8 @@ AnfNodePtr MathSimplify::operator()(const OptimizerPtr &, const AnfNodePtr &node
 
 AnfNodePtr MathSimplify2::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
   PatternNode x, y;
-  PConstant one_(node, false, 1);
   PConstant zero_(node, false, 0);
 
-  MATCH_REPLACE(node, x * one_, x);                                     // Multiply by one
-  MATCH_REPLACE(node, x + PPrimitive(prim::kPrimZerosLike, y), x);      // Add by zero
   MATCH_REPLACE(node, x * zero_, zero_);                                // Multiply by zero
   MATCH_REPLACE(node, x * PPrimitive(prim::kPrimZerosLike, y), zero_);  // Multiply by zero
 
@@ -223,6 +221,7 @@ AnfNodePtr TensorMultiplyBase::NewTensorFilledWithData(const AnfNodePtr &node, c
   }
   // x is not nullptr
   if (x->isa<CNode>()) {
+    std::cout<<"IT IS A CNODE"<<std::endl;
     if ((x->abstract() == nullptr) || !x->abstract()->isa<abstract::AbstractTensor>()) {
       return nullptr;
     }
@@ -230,12 +229,16 @@ AnfNodePtr TensorMultiplyBase::NewTensorFilledWithData(const AnfNodePtr &node, c
     std::vector<int> x_shape = x_abstract->shape()->shape();
 
     if (x_shape != tensor_shape) {
+    std::cout<<"IT IS different shape"<<std::endl;
+
       return nullptr;
     }
     return x;
   }
 
   if (!x->isa<ValueNode>()) {
+    std::cout<<"IT IS A value node"<<std::endl;
+
     return nullptr;
   }
   auto x_value = x->cast<ValueNodePtr>()->value();
@@ -258,6 +261,8 @@ AnfNodePtr TensorMultiplyBase::NewTensorFilledWithData(const AnfNodePtr &node, c
   }
   auto new_vnode = NewValueNode(new_tensor_ptr);
   new_vnode->set_abstract(new_tensor_ptr->ToAbstract());
+    std::cout<<"IT IS A new node"<<std::endl;
+
   return new_vnode;
 }
 
@@ -322,6 +327,7 @@ AnfNodePtr TensorMultiplyByOne::operator()(const OptimizerPtr &, const AnfNodePt
   AnfVisitor::Match(prim::kPrimMul)(node);
 
   if (is_one_) {
+    std::cout<<"======================"<<std::endl<<"x:"<<x_->DebugString(2)<<std::endl;
     return NewTensorFilledWithData(node, x_);
   }
   return nullptr;

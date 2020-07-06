@@ -269,7 +269,7 @@ class ArithmeticSimplify2 : public OptimizerCaller {
   AnfNodePtr operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) override;
 
  private:
-  // OptimizerCallerPtr tensor_multiply_by_zero_;
+  OptimizerCallerPtr tensor_multiply_by_zero_;
   OptimizerCallerPtr math_simplify_2;
 
   std::vector<OptimizerCallerPtr> eliminaters_{};
