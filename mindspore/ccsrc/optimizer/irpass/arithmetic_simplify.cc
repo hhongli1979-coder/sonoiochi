@@ -221,7 +221,6 @@ AnfNodePtr TensorMultiplyBase::NewTensorFilledWithData(const AnfNodePtr &node, c
   }
   // x is not nullptr
   if (x->isa<CNode>()) {
-    std::cout<<"IT IS A CNODE"<<std::endl;
     if ((x->abstract() == nullptr) || !x->abstract()->isa<abstract::AbstractTensor>()) {
       return nullptr;
     }
@@ -229,16 +228,12 @@ AnfNodePtr TensorMultiplyBase::NewTensorFilledWithData(const AnfNodePtr &node, c
     std::vector<int> x_shape = x_abstract->shape()->shape();
 
     if (x_shape != tensor_shape) {
-    std::cout<<"IT IS different shape"<<std::endl;
-
       return nullptr;
     }
     return x;
   }
 
   if (!x->isa<ValueNode>()) {
-    std::cout<<"IT IS A value node"<<std::endl;
-
     return nullptr;
   }
   auto x_value = x->cast<ValueNodePtr>()->value();
@@ -261,8 +256,6 @@ AnfNodePtr TensorMultiplyBase::NewTensorFilledWithData(const AnfNodePtr &node, c
   }
   auto new_vnode = NewValueNode(new_tensor_ptr);
   new_vnode->set_abstract(new_tensor_ptr->ToAbstract());
-    std::cout<<"IT IS A new node"<<std::endl;
-
   return new_vnode;
 }
 
@@ -327,7 +320,6 @@ AnfNodePtr TensorMultiplyByOne::operator()(const OptimizerPtr &, const AnfNodePt
   AnfVisitor::Match(prim::kPrimMul)(node);
 
   if (is_one_) {
-    std::cout<<"======================"<<std::endl<<"x:"<<x_->DebugString(2)<<std::endl;
     return NewTensorFilledWithData(node, x_);
   }
   return nullptr;
