@@ -31,13 +31,26 @@ TEST_F(TestRangeFp32, RangeFp32) {
   int start = 23;
   int limit = 500;
   int delta = 7;
-  float *output = (float *)malloc(sizeof(float) * 100);
+  int size = (limit - start) / delta + 1;
+  float *output = (float *)malloc(sizeof(float) * size);
+  float *expect_output = (float *)malloc(sizeof(float) * size);
+
+int index = 0;
+  for(int i = start; i < limit; i+=delta){
+    expect_output[index++] = (float)i;
+  }
 
   Range(output, start, limit, delta);
-  int size = (limit - start) / delta + 1;
+
+  std::cout << "RangeOutput outout:\n";
   for (int i = 0; i < size; i++) {
     printf("%f ", output[i]);
   }
+
+  for(int i = 0; i<size; i++){
+    EXPECT_EQ(output[i], expect_output[i]);
+  }
+  
   free(output);
 }
 

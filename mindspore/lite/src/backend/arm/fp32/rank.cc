@@ -45,9 +45,9 @@ int RankCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuRankFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                const std::vector<tensor::Tensor *> &outputs,
-                                                const OpParameter *opParameter, const lite::Context *ctx,
-                                                const kernel::KernelDesc &desc) {
+                                             const std::vector<tensor::Tensor *> &outputs,
+                                             const OpParameter *opParameter, const lite::Context *ctx,
+                                             const kernel::KernelDesc &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == lite::OpT_Rank);
 
@@ -57,12 +57,16 @@ kernel::LiteKernel *CpuRankFp32KernelCreator(const std::vector<tensor::Tensor *>
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+    delete kernel;
+    return nullptr;
   }
 
   ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+    delete kernel;
+    return nullptr;
   }
   return kernel;
 }
