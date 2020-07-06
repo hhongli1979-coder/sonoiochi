@@ -137,7 +137,7 @@ TEST_F(TestConvolutionUint8, ConvUint8) {
 
   auto time_start = mindspore::lite::GetTimeUs();
   auto output_data = new uint8_t[output_data_size];
-  Conv(input_data, packed_weight, bias_data, output_data, conv_param);
+  ConvUint8(input_data, packed_weight, bias_data, output_data, conv_param);
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;
   time_avg += cost;

@@ -37,7 +37,7 @@ void ProcessFilter(float *origin_weight, float *dst_weight, ConvParameter *conv_
   memset(tmp_addr, 0, tmp_size);
 
   PackWeightToC4(origin_weight, tmp_addr, conv_param);
-  Conv3x3FilterTransform(tmp_addr, dst_weight, iC4, output_channel, kernel_plane);
+  Conv3x3Fp32FilterTransform(tmp_addr, dst_weight, iC4, output_channel, kernel_plane);
 
   free(tmp_addr);
 }
@@ -114,7 +114,7 @@ int Convolution3x3CPUKernel::Run() {
   memset(new_bias_data_, 0, new_bias_size);
   memcpy(new_bias_data_, bias_addr, output_channel * sizeof(float));
 
-  Conv3x3(input_addr, transformed_filter_addr_, new_bias_data_, output_addr, ((ConvParameter *)opParameter));
+  Conv3x3Fp32(input_addr, transformed_filter_addr_, new_bias_data_, output_addr, ((ConvParameter *)opParameter));
   return 0;
 }
 

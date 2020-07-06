@@ -81,13 +81,13 @@ TEST_F(TestConvolutionFp32, ConvFp32) {
   auto output_data = new float[output_data_size];
   // warm up loop
   for (int i = 0; i < 3; i++) {
-    Conv(input_data, packed_weight, bias_data, output_data, conv_param);
+    ConvFp32(input_data, packed_weight, bias_data, output_data, conv_param);
   }
 
   int loop_count = 100;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
-    Conv(input_data, packed_weight, bias_data, output_data, conv_param);
+    ConvFp32(input_data, packed_weight, bias_data, output_data, conv_param);
   }
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;
@@ -144,13 +144,13 @@ TEST_F(TestConvolutionFp32, Conv3x3Fp32) {
   auto output_data = new float[output_data_size];
     // warm up loop
     for (int i = 0; i < 3; i++) {
-      Conv3x3(input_data, transformed_weight_data, bias_data, output_data, conv_param);
+      Conv3x3Fp32(input_data, transformed_weight_data, bias_data, output_data, conv_param);
     }
 
   int loop_count = 1;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
-    Conv3x3(input_data, transformed_weight_data, bias_data, output_data, conv_param);
+    Conv3x3Fp32(input_data, transformed_weight_data, bias_data, output_data, conv_param);
   }
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;
@@ -181,7 +181,7 @@ TEST_F(TestConvolutionFp32, ConvWinogradFp32) {
   auto *bias_data = new float[64];
   auto *output_data = new float[64];
   auto *conv_param = new ConvParameter();
-  Conv(input_data, packed_weight, bias_data, output_data, conv_param);
+  ConvFp32(input_data, packed_weight, bias_data, output_data, conv_param);
   delete[] input_data;
   delete packed_weight;
   delete[] bias_data;
