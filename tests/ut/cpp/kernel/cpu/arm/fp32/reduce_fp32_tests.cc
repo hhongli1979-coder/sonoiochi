@@ -56,11 +56,11 @@ TEST_F(TestReduceFp32, mean) {
   int output_shape[4] = {1, 1, 5, 3};
   int input_iter[4] = {0};
   int axes[1] = {1};
-  size_t size = 1 * 5 * 3;
-  float out[size] = {0};
+  int size = 1 * 5 * 3;
+  float out[15] = {0};
 
   ReduceMeanByAxes(in, input_iter, input_shape, 4, axes, 1, out, output_shape, 4);
-  EXPECT_EQ(0, lite::CompareOutputData(out, correct, size));
+  EXPECT_EQ(0, lite::CompareOutputData(out, correct, 15));
 }
 
 TEST_F(TestReduceFp32, mean2) {

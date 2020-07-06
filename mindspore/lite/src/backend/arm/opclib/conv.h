@@ -26,37 +26,37 @@
 
 // fp32 convolution common (im2col+gemm)
 void ConvFp32(float *input_data, Packed *packed_weight, const float *bias_data, float *output_data,
-          ConvParameter *conv_param);
+              ConvParameter *conv_param);
 
 // fp32 conv1x1 strassen matmul
-void Conv1x1(const float *input_data, const float *weight_data, const float *bias_data, float *output_data,
-             ConvParameter *conv_param, MatMulParameter *matmul_param);
+void Conv1x1Fp32(const float *input_data, const float *weight_data, const float *bias_data, float *output_data,
+                 ConvParameter *conv_param, MatMulParameter *matmul_param);
 
 // fp32 convolution winograd
 void ConvWinogardFp32(float *input_data, float *weight_data, const float *bias_data, float *output_data,
-                  ConvParameter *conv_param, int output_unit);
+                      ConvParameter *conv_param, int output_unit);
 
 // fp32 conv3x3
 void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_data, float *output_data,
-             ConvParameter *conv_param);
+                 ConvParameter *conv_param);
 
 #ifdef ENABLE_FP16
 // fp16 convolution common (im2col+gemm)
 void ConvFp16(float16_t *input_data, Packed *packed_weight, float16_t *bias_data, float16_t *output_data,
-          ConvParameter *conv_param);
+              ConvParameter *conv_param);
 
 // fp16 conv3x3
 void Conv3x3Fp16(float16_t *input_data, float16_t *transed_weight, const float16_t *bias_data, float16_t *output_data,
-             ConvParameter *conv_param);
+                 ConvParameter *conv_param);
 #endif
 
 // uint8 convolution common
 void ConvUint8(uint8_t *input_data, Packed *packed_weight, const int32_t *bias_data, uint8_t *output_data,
-          ConvParameter *conv_param);
+               ConvParameter *conv_param);
 
 // uint8 convolution 3x3
 void Conv3x3Uint8(uint8_t *input_data, int16_t *transed_weight, const int32_t *bias_data, uint8_t *output_data,
-             ConvParameter *conv_param);
+                  ConvParameter *conv_param);
 
 void DwConv(const float *input_data, const float *weight_data, const float *bias_data, float *output_data,
             ConvParameter *conv_param);
