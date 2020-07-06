@@ -32,7 +32,7 @@ void ElementCos(float *input, float *output, int element_size) {
   }
 }
 
-//exp:
+//exp:  todo assembly
 void ElementExp(float *input, float *output, int element_size) {
   for (int i = 0; i < element_size; i++) {
     output[i] = expf(input[i]);

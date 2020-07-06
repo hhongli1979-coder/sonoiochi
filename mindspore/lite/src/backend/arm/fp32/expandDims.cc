@@ -79,12 +79,16 @@ kernel::LiteKernel *CpuExpandsDimsFp32KernelCreator(const std::vector<tensor::Te
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+    delete kernel;
+    return nullptr;
   }
 
   ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+    delete kernel;
+    return nullptr;
   }
 
   return kernel;

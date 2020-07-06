@@ -40,37 +40,9 @@ int ArithmeticSelfCPUKernel::Run() {
   auto input_data = reinterpret_cast<float *>(inputs_[0]->Data());
   auto output_data = reinterpret_cast<float *>(outputs_[0]->Data());
   auto element_num = outputs_[0]->ElementsNum();
-  switch (arithmeticSelfParameter_->op_parameter.type) {
-    case OpT_Abs:
-      ElementAbs(input_data, output_data, element_num);
-      break;
-    case OpT_Cos:
-      ElementCos(input_data, output_data, element_num);
-      break;
-    case OpT_Exp:
-      ElementExp(input_data, output_data, element_num);
-      break;
-    case OpT_Log:
-      ElementLog(input_data, output_data, element_num);
-      break;
-    case OpT_Square:
-      ElementSquare(input_data, output_data, element_num);
-      break;
-    case OpT_Sqrt:
-      ElementSqrt(input_data, output_data, element_num);
-      break;
-    case OpT_Rsqrt:
-      ElementRsqrt(input_data, output_data, element_num);
-      break;
-    case OpT_Sin:
-      ElementSin(input_data, output_data, element_num);
-      break;
-    case OpT_LogicalNot:
-      ElementLogicalNot(input_data, output_data, element_num);
-      break;
-    default:
-      std::cout << "********************************8ArithmeticSelfCPUKernel8" << std::endl;
-      break;
+
+  if (arithmeticSelf_run_) {
+    arithmeticSelf_run_(input_data, output_data, element_num);
   }
   return 0;
 }
@@ -84,8 +56,8 @@ kernel::LiteKernel *CpuArithmeticSelfFp32KernelCreator(const std::vector<tensor:
   auto *kernel = new ArithmeticSelfCPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->Init();
   if (0 != ret) {
-      //MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
-      //             << ", type: " << lite::EnumNameOpT(opDef.attr_type());
+    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
+                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
     delete kernel;
     return nullptr;
   }
