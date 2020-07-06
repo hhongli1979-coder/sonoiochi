@@ -153,6 +153,8 @@ extern const PrimitivePtr kPrimSize;
 extern const PrimitivePtr kPrimArgMax;
 extern const PrimitivePtr kPrimPack;
 extern const PrimitivePtr kPrimUnpack;
+extern const PrimitivePtr kPrimUnique;
+extern const PrimitivePtr kPrimUniqueGrad;
 extern const PrimitivePtr kPrimUnsortedSegmentMin;
 extern const PrimitivePtr kPrimUnsortedSegmentSum;
 extern const PrimitivePtr kPrimConcatOffset;

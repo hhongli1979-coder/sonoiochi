@@ -18,9 +18,10 @@
 from ...common import dtype as mstype
 from ..._checkparam import Validator as validator
 from ..._checkparam import Rel
-from ..primitive import Primitive, PrimitiveWithInfer, prim_attr_register
+from ..primitive import Primitive, PrimitiveWithInfer, prim_attr_register, support_dyn_shape
 
 
+@support_dyn_shape
 class ControlDepend(Primitive):
     """
     Adds control dependency relation between source and destination operation.

@@ -17,6 +17,7 @@
 #include "ir/primitive.h"
 
 #include <utility>
+#include "frontend/operator/ops.h"
 
 namespace mindspore {
 bool Primitive::operator==(const Value &other) const {
@@ -68,4 +69,18 @@ std::string Primitive::GetAttrsText() const {
 
   return oss.str();
 }
+void DynShapePrimSet::AddPrimToSet(const std::string &prim_name) { prims_.insert(prim_name); }
+
+bool DynShapePrimSet::ContainsPrim(const std::string &prim_name) { return prims_.count(prim_name) > 0; }
+
+void DynShapePrimSet::InitPrimSet() {
+  prims_ = {prim::kPrimReturn->name(),     prim::kPrimMakeTuple->name(),     prim::kPrimTupleSetItem->name(),
+            prim::kPrimTypeOf->name(),     prim::kPrimArraySetItem->name(),  prim::kPrimDictSetItem->name(),
+            prim::kPrimEmbed->name(),      prim::kPrimEnvSetItem->name(),    prim::kPrimEnvAdd->name(),
+            prim::kPrimListAppend->name(), prim::kPrimListSetItem->name(),   prim::kPrimMakeTuple->name(),
+            prim::kPrimMakeList->name(),   prim::kPrimMakeRef->name(),       prim::kPrimMakeRefKey->name(),
+            prim::kPrimPrint->name(),      prim::kPrimPrintShapeType->name()};
+}
+
+void RegisterDynShapePrim(const std::string &prim_name) { DynShapePrimSet::GetInstance().AddPrimToSet(prim_name); }
 }  // namespace mindspore

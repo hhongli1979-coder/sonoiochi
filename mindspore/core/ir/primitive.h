@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_IR_PRIMITIVE_H_
 
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 #include <memory>
 #include <string>
@@ -148,5 +149,30 @@ struct PrimitiveHasher {
     return prim->Hash();
   }
 };
+
+class DynShapePrimSet {
+ private:
+  DynShapePrimSet() { InitPrimSet(); }
+
+ public:
+  ~DynShapePrimSet() = default;
+
+  static DynShapePrimSet &GetInstance() {
+    static DynShapePrimSet dynamic_shape_prim_set;
+    return dynamic_shape_prim_set;
+  }
+
+  void AddPrimToSet(const std::string &prim_name);
+
+  bool ContainsPrim(const std::string &prim_name);
+
+  void InitPrimSet();
+
+ private:
+  std::unordered_set<std::string> prims_;
+};
+
+void RegisterDynShapePrim(const std::string &prim_name);
+
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_IR_PRIMITIVE_H_

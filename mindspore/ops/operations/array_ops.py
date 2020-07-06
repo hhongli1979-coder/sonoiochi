@@ -31,7 +31,7 @@ from ...common.tensor import Tensor
 from ...common.parameter import Parameter
 from ..operations.math_ops import _infer_shape_reduce
 from .._utils import get_concat_offset
-from ..primitive import Primitive, PrimitiveWithInfer, prim_attr_register, _run_op
+from ..primitive import Primitive, PrimitiveWithInfer, prim_attr_register, support_dyn_shape, _run_op
 from ..._c_expression import signature_rw as sig_rw
 from ..._c_expression import signature_kind as sig_kind
 from ..._c_expression import signature_dtype as sig_dtype
@@ -79,6 +79,7 @@ def _check_infer_attr_reduce(axis, keep_dims, prim_name):
             validator.check_value_type('axis[%d]' % index, value, [int], prim_name)
 
 
+@support_dyn_shape
 class ExpandDims(PrimitiveWithInfer):
     """
     Adds an additional dimension at the given axis.
@@ -200,6 +201,7 @@ class SameTypeShape(PrimitiveWithInfer):
         return x
 
 
+@support_dyn_shape
 class Cast(PrimitiveWithInfer):
     """
     Returns a tensor with the new specified data type.
@@ -335,6 +337,7 @@ class IsInstance(PrimitiveWithInfer):
         return out
 
 
+@support_dyn_shape
 class Reshape(PrimitiveWithInfer):
     """
     Reshapes input tensor with the same values based on a given shape tuple.
@@ -402,6 +405,7 @@ class Reshape(PrimitiveWithInfer):
         return out
 
 
+@support_dyn_shape
 class Shape(Primitive):
     """
     Returns the shape of input tensor.
@@ -482,6 +486,7 @@ class Squeeze(PrimitiveWithInfer):
         return x_dtype
 
 
+@support_dyn_shape
 class Transpose(PrimitiveWithInfer):
     """
     Permutes the dimensions of input tensor according to input perm.
@@ -535,6 +540,29 @@ class Transpose(PrimitiveWithInfer):
         return out
 
 
+class Unique(Primitive):
+    """
+    Returns the unique elements of input tensor and also return a tensor containing the index of each value of input
+    tensor corresponding to the output unique tensor.
+
+    Inputs:
+        - **x** (Tensor) - The input tensor.
+
+    Outputs:
+        Tuple, containing tensor objects `(y, idx)`, `y` is a tensor has the same type as `x`, `idx` is a tensor
+        containing indices of elements in the input coressponding to the output tensor.
+
+    Examples:
+        >>> x = Tensor(np.array([1, 2, 5, 2]), mindspore.float32)
+        >>> out = P.Unique()(x)
+        (Tensor([1, 2, 5], mindspore.int32), Tensor([0, 1, 2, 1], mindspore.float32))
+    """
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=['x'], outputs=['output'])
+
+
+@support_dyn_shape
 class GatherV2(PrimitiveWithInfer):
     """
     Returns a slice of input tensor based on the specified indices and axis.
@@ -661,6 +689,7 @@ class Split(PrimitiveWithInfer):
         return out
 
 
+@support_dyn_shape
 class Rank(PrimitiveWithInfer):
     """
     Returns the rank of a tensor.
@@ -731,6 +760,7 @@ class TruncatedNormal(PrimitiveWithInfer):
         return out
 
 
+@support_dyn_shape
 class Size(PrimitiveWithInfer):
     r"""
     Returns the elements count size of a tensor.
@@ -840,6 +870,7 @@ class OnesLike(PrimitiveWithInfer):
         return x_dtype
 
 
+@support_dyn_shape
 class ZerosLike(PrimitiveWithInfer):
     """
     Creates a new tensor. All elements value are 0.
@@ -1311,6 +1342,7 @@ class Tile(PrimitiveWithInfer):
                 'value': value}
 
 
+@support_dyn_shape
 class UnsortedSegmentSum(PrimitiveWithInfer):
     r"""
     Computes the sum along segments of a tensor.
@@ -1363,7 +1395,7 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
             validator.check("ids[%d]" % i, value, 'input[%d]' % i, x_shp[i], Rel.EQ, self.name)
         num_segments_v = num_segments['value']
         validator.check_value_type('num_segments', num_segments_v, [int], self.name)
-        validator.check_integer("num_segments", num_segments_v, 0, Rel.GT, self.name)
+        # validator.check_integer("num_segments", num_segments_v, 0, Rel.GT, self.name)
         shp = [num_segments_v]
         shp += x_shp[segment_ids_shp_len:]
         out = {'shape': shp,
@@ -1472,6 +1504,7 @@ class UnsortedSegmentProd(PrimitiveWithInfer):
         return out
 
 
+@support_dyn_shape
 class Concat(PrimitiveWithInfer):
     r"""
     Concat tensor in specified axis.
@@ -1759,6 +1792,7 @@ class Slice(PrimitiveWithInfer):
                 'value': None}
 
 
+@support_dyn_shape
 class Select(PrimitiveWithInfer):
     r"""
 
@@ -3247,6 +3281,7 @@ class TransShape(PrimitiveWithInfer):
                 'value': None}
 
 
+@support_dyn_shape
 class EmbeddingLookup(PrimitiveWithInfer):
     """
     Returns a slice of input tensor based on the specified indices.

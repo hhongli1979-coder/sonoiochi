@@ -30,7 +30,7 @@ Note:
       https://gitee.com/mindspore/mindspore/blob/master/mindspore/ops/functional.py
 """
 
-from .primitive import Primitive, PrimitiveWithInfer, prim_attr_register
+from .primitive import Primitive, PrimitiveWithInfer, prim_attr_register, support_dyn_shape
 from .vm_impl_registry import get_vm_impl_fn, vm_impl_registry
 from .op_info_register import op_info_register, AkgGpuRegOp, AkgAscendRegOp, AiCPURegOp, TBERegOp, DataType
 from .primitive import constexpr
@@ -38,7 +38,7 @@ from .._c_expression import signature_rw, signature_kind
 
 __primitive__ = [
     "prim_attr_register", "Primitive", "PrimitiveWithInfer",
-    "signature_rw", "signature_kind"
+    "signature_rw", "signature_kind", "support_dyn_shape"
 ]
 
 __all__ = ["get_vm_impl_fn", "vm_impl_registry",
