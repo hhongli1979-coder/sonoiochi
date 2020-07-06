@@ -120,22 +120,14 @@ TEST_F(TestConvolutionFp32, Conv3x3Fp32) {
   size_t weight_size;
   std::string weight_path = "./test_data/conv/convfp32_weight_32_3_3_3.bin";
   auto weight_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
-  std::cout << "=========origin_weight_data=========== " << std::endl;
-  for (int i = 0; i < 50; i++) {
-    std::cout << weight_data[i] << " ,";
-  }
-  std::cout << std::endl;
 
-  size_t transformed_size = 1 * C4NUM * 8 * C4NUM * 16 * sizeof(float);
+  size_t transformed_size = 1 * C4NUM * 8 * C4NUM * 16;
   auto transformed_weight_data = new float[transformed_size];
-  memset(transformed_weight_data, 0, transformed_size);
+  memset(transformed_weight_data, 0, transformed_size * sizeof(float));
   kernel::ProcessFilter(weight_data, transformed_weight_data, conv_param);
 
-  std::cout << "=========transformed_weight_data=========== " << std::endl;
-  for (int i = 0; i < 50; i++) {
-    std::cout << transformed_weight_data[i] << " ,";
-  }
-  std::cout << std::endl;
+  std::string file_path = "./test_data/conv/conv3x3fp32_trans_weight.txt";
+  //  mindspore::lite::WriteToTxt<float>(file_path, transformed_weight_data, transformed_size);
 
   // runtime part
   printf("Calculating runtime cost...\n");
@@ -146,16 +138,16 @@ TEST_F(TestConvolutionFp32, Conv3x3Fp32) {
   size_t input_size;
   std::string input_path = "./test_data/conv/convfp32_input_1_28_28_3.bin";
   auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
-  auto bias_data = reinterpret_cast<float *>(malloc(UP_DIV(conv_param->output_channel_, 4) * sizeof(float)));
-  memset(bias_data, 0, UP_DIV(conv_param->output_channel_, 4) * sizeof(float));
+  auto bias_data = reinterpret_cast<float *>(malloc(UP_DIV(conv_param->output_channel_, 4) * 4 * sizeof(float)));
+  memset(bias_data, 0, UP_DIV(conv_param->output_channel_, 4) * 4 * sizeof(float));
 
   auto output_data = new float[output_data_size];
-  // warm up loop
-  for (int i = 0; i < 3; i++) {
-    Conv3x3(input_data, transformed_weight_data, bias_data, output_data, conv_param);
-  }
+    // warm up loop
+    for (int i = 0; i < 3; i++) {
+      Conv3x3(input_data, transformed_weight_data, bias_data, output_data, conv_param);
+    }
 
-  int loop_count = 100;
+  int loop_count = 1;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
     Conv3x3(input_data, transformed_weight_data, bias_data, output_data, conv_param);

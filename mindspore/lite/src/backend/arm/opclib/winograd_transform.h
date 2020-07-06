@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -69,7 +69,7 @@ void Conv3x3InputTransform(const float *input_data, float *trans_input, float *t
 void Conv3x3FilterTransform(float *weight_data, float *trans_weight, int iC4, int output_channel, int kernel_plane);
 
 void Conv3x3OutputUnit(const float *gemm_out, const float *bias_data, float *output_data, bool h_not_bound,
-                       bool w_not_bound, int output_w, int real_num, ConvParameter *conv_param);
+                       bool w_not_bound, int output_w, ConvParameter *conv_param);
 
 void Conv3x3OutputTransform(const float *gemm_out, float *out_data, const float *bias_data, int start_index,
                             int real_cal_num, int out_w_block, ConvParameter *conv_param);

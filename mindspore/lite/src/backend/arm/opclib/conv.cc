@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,7 +29,42 @@ void IndirectGemmInt16to32_8x4(int32_t *dst, const int16_t *src, const int16_t *
                                size_t offset);
 #else
 void IndirectGemmFp32_8x8(float *output, float *input, float *weight, const float *bias, size_t step, size_t ic4,
-                          size_t oc8, size_t offset, size_t mode, size_t relu, size_t relu6) {}
+                          size_t output_channel, size_t offset, size_t mode, size_t relu, size_t relu6) {
+  int tile_num = 8;
+  if (mode) {
+    for (int i = 0; i < tile_num; i++) {
+      int input_tile_offset = i * C4NUM;
+      int output_tile_offset = i * output_channel * 16;
+      for (int j = 0; j < output_channel; j++) {
+        int oc4_block = j / 4;
+        int oc4_res = j % 4;
+        int weight_oc_offset = oc4_block * 16 * ic4 * C4NUM * 4 + oc4_res;
+        // todo nc4hw4 -> nhwc
+        int out_oc_offset = output_tile_offset + oc4_block * 16 * C4NUM + oc4_res;
+
+        for (int n = 0; n < step; n++) {
+          int input_kw_offset = input_tile_offset + n * ic4 * C4NUM * tile_num;
+          int weight_kw_offset = weight_oc_offset + n * ic4 * C4NUM * 4;
+          int output_kw_offset = out_oc_offset + n * C4NUM;
+          float acc = 0;
+
+          for (int k = 0; k < ic4; k++) {
+            int input_ic4_offset = input_kw_offset + k * tile_num * C4NUM;
+            int weight_ic4_offset = weight_kw_offset + k * C4NUM * 4;
+            for (int m = 0; m < 4; m++) {
+              int input_ic_offset = input_ic4_offset + m;
+              int weight_ic_offset = weight_ic4_offset + m * 4;
+              acc += (weight + weight_ic_offset)[0] * (input + input_ic_offset)[0];
+            }
+          }
+
+          (output + output_kw_offset)[0] = acc;
+        }
+      }
+    }
+  } else {
+  }
+}
 #endif
 }
 
@@ -238,8 +273,8 @@ void ConvWinogard(float *input_data, float *weight_data, const float *bias_data,
   WinogradOutputTransPrepare(out_trans_func_param, conv_param, output_unit);
   WinogradOutputTransform(gemm_out, tmp_out_data, tmp_data, insufficient_tmp_data, out_trans_func_param);
 
-  // unpack output data
-  Unpack(tmp_out_data, output_data, channel_out, output_h, output_w);
+//  // unpack output data
+//  Unpack(tmp_out_data, output_data, channel_out, output_h, output_w);
 
   // todo
   //  // post processing (bias add, relu, relu6)
@@ -301,20 +336,20 @@ void Conv3x3(float *input_data, float *transed_weight, const float *bias_data, f
       /*      auto tmp_tile_buffer = tile_buffer + xxx;*/
       Conv3x3InputTransform(input_data, tile_buffer, block_unit_buffer, start_index, real_cal_num, out_w_block,
                             conv_param);
+
       // todo GEMM
-      IndirectGemmFp32_8x8(tmp_dst_buffer, tile_buffer, transed_weight, NULL, 16, ic4, output_channel,
-                           UP_DIV(output_channel, 8) * 128 * sizeof(float), 1, 0, 0);
+      IndirectGemmFp32_8x8(tmp_dst_buffer, tile_buffer, transed_weight, NULL, 16, ic4, UP_DIV(output_channel, 4) * 4,
+                           UP_DIV(output_channel, 4) * 64 * sizeof(float), 1, 0, 0);
+
       Conv3x3OutputTransform(tmp_dst_buffer, tmp_out, bias_data, start_index, real_cal_num, out_w_block, conv_param);
     }
   }
 
   // get real output
   for (int batch = 0; batch < output_batch; batch++) {
-    int batch_size = batch * output_channel * output_h * output_w;
-    for (int plane = 0; plane < output_w * output_h; plane++) {
-      int plane_size = batch_size + plane * output_channel;
-      memcpy(output_data + plane_size, tmp_out, output_channel * sizeof(uint8_t));
-    }
+    // todo
+    // int batch_size = batch * output_channel * output_h * output_w;
+    UnpackToHwc(tmp_out, output_data, output_channel, output_h, output_w);
   }
 
   free(tile_buffer);
