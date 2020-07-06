@@ -16,7 +16,7 @@
 
 #include "src/backend/arm/fp32/argminmax.h"
 #include "schema/ms_generated.h"
-#include "src/op_registry.h"
+#include "src/kernel_registry.h"
 #include "session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/arg_min_max.h"
 
@@ -78,7 +78,7 @@ int ArgMinMaxCPUKernel::Run() {
 kernel::LiteKernel *CpuArgMaxFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                   const std::vector<tensor::Tensor *> &outputs,
                                                   const OpParameter *opParameter, const lite::Context *ctx,
-                                                  const kernel::KernelDesc &desc) {
+                                                  const kernel::KernelKey &desc) {
   MS_EXCEPTION_IF_NULL(opParameter);
   MS_ASSERT(desc.type == OpT_ArgMax);
   auto *kernel = new ArgMinMaxCPUKernel((OpParameter *)opParameter, inputs, outputs, true);
@@ -99,7 +99,7 @@ kernel::LiteKernel *CpuArgMaxFp32KernelCreator(const std::vector<tensor::Tensor 
 kernel::LiteKernel *CpuArgMinFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                   const std::vector<tensor::Tensor *> &outputs,
                                                   const OpParameter *opParameter, const lite::Context *ctx,
-                                                  const kernel::KernelDesc &desc) {
+                                                  const kernel::KernelKey &desc) {
   MS_EXCEPTION_IF_NULL(opParameter);
   MS_ASSERT(desc.type == OpT_ArgMin);
   auto *kernel = new ArgMinMaxCPUKernel((OpParameter *)opParameter, inputs, outputs, false);

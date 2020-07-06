@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "mindspore/lite/src/op_factory.h"
+#include "mindspore/lite/src/kernel_factory.h"
 #include <map>
 #include <string>
 #include "utils/log_adapter.h"
@@ -22,7 +22,7 @@
 #include "schema/inner/ms_generated.h"
 #include "ir/primitive_base.h"
 
-using mindspore::kernel::KernelDesc;
+using mindspore::kernel::KernelKey;
 using mindspore::kernel::LiteKernel;
 using mindspore::kernel::OP_ARCH;
 
@@ -32,19 +32,19 @@ static std::map<std::string, mindspore::lite::OpT> switch_map = {
   {"Matmul", OpT_MatMul},
 };
 
-OpFactory::OpFactory() = default;
+KernelFactory::KernelFactory() = default;
 
-OpFactory::~OpFactory() = default;
+KernelFactory::~KernelFactory() = default;
 
-OpFactory *OpFactory::GetInstance() {
-  static OpFactory instance;
+KernelFactory *KernelFactory::GetInstance() {
+  static KernelFactory instance;
   return &instance;
 }
 
-LiteKernel *OpFactory::GetOp(const std::vector<tensor::Tensor *> &inputs,
+LiteKernel *KernelFactory::GetOp(const std::vector<tensor::Tensor *> &inputs,
                                 const std::vector<tensor::Tensor *> &outputs, const lite::OpDef &opDef,
                                 const Context *ctx) {
-  KernelDesc desc;
+  KernelKey desc;
   switch (ctx->deviceCtx.type) {
     case DeviceType::DT_CPU:
       desc.arch = OP_ARCH::kCPU;
@@ -61,7 +61,7 @@ LiteKernel *OpFactory::GetOp(const std::vector<tensor::Tensor *> &inputs,
   }
   desc.type = opDef.attr_type();
   auto parameter = kernel::PopulateParameter(opDef);
-  auto creator = OpRegistry::GetInstance()->GetOpCreator(desc);
+  auto creator = KernelRegistry::GetInstance()->GetOpCreator(desc);
   if (creator != nullptr) {
     auto op = creator(inputs, outputs, parameter, ctx, desc);
     if (op != nullptr) {
@@ -76,10 +76,10 @@ LiteKernel *OpFactory::GetOp(const std::vector<tensor::Tensor *> &inputs,
   }
 }
 
-LiteKernel *OpFactory::GetOp(const std::vector<tensor::Tensor *> &inputs,
+LiteKernel *KernelFactory::GetOp(const std::vector<tensor::Tensor *> &inputs,
                                 const std::vector<tensor::Tensor *> &outputs, const CNodePtr &cnode,
                                 const Context *ctx) {
-  KernelDesc desc;
+  KernelKey desc;
   switch (ctx->deviceCtx.type) {
     case DeviceType::DT_CPU:
       desc.arch = OP_ARCH::kCPU;
@@ -101,7 +101,7 @@ LiteKernel *OpFactory::GetOp(const std::vector<tensor::Tensor *> &inputs,
   const PrimitivePtr &prim = GetValueNode<PrimitivePtr>(cnode->input(0));
   desc.type = switch_map[prim->name()];
   auto parameter = kernel::PopulateParameter(cnode);
-  auto creator = OpRegistry::GetInstance()->GetOpCreator(desc);
+  auto creator = KernelRegistry::GetInstance()->GetOpCreator(desc);
   if (creator != nullptr) {
     auto op = creator(inputs, outputs, parameter, ctx, desc);
     if (op != nullptr) {

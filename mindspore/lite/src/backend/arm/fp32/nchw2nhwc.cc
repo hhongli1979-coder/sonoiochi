@@ -16,7 +16,7 @@
 
 #include "nchw2nhwc.h"
 #include "schema/ms_generated.h"
-#include "src/op_registry.h"
+#include "src/kernel_registry.h"
 
 using mindspore::lite::OpRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
@@ -54,7 +54,7 @@ int Nchw2NhwcCPUKernel::Run() {
 kernel::LiteKernel *CpuNchw2NhwcFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                       const std::vector<tensor::Tensor *> &outputs,
                                                       const OpParameter *opParameter, const lite::Context *ctx,
-                                                      const kernel::KernelDesc &desc) {
+                                                      const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == lite::OpT_Nchw2Nhwc);
   auto *kernel = new Nchw2NhwcCPUKernel((OpParameter *)opParameter, inputs, outputs);

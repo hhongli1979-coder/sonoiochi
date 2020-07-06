@@ -119,14 +119,12 @@ class Tensor : public MetaTensor {
 };
 
 using TensorPtr = std::shared_ptr<Tensor>;
-}  // namespace tensor
 
-namespace inference {
-class Tensor : public MSTensor {
+class LiteTensor : public MSTensor {
  public:
-  Tensor();
+  LiteTensor();
 
-  Tensor(TypeId data_type, const std::vector<int> &shape);
+  LiteTensor(TypeId data_type, const std::vector<int> &shape);
 
   explicit Tensor(std::shared_ptr<tensor::Tensor> tensor_ptr);
 

@@ -24,7 +24,7 @@
 
 namespace mindspore {
 #define MS_API __attribute__((visibility("default")))
-namespace inference {
+namespace tensor {
 class MS_API MSTensor {
  public:
   MSTensor() = default;

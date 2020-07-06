@@ -28,8 +28,8 @@ if (ENABLE_CPU)
             "../../lite/src/context.cc"
             "../../lite/src/executor.cc"
             "../../lite/src/graph.cc"
-            "../../lite/src/op_factory.cc"
-            "../../lite/src/op_registry.cc"
+            "../../lite/src/kernel_factory.cc"
+            "../../lite/src/kernel_registry.cc"
             "../../lite/src/thread_pool.cc"
             )
 endif ()

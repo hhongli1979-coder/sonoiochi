@@ -21,24 +21,30 @@
 #include <vector>
 #include <string>
 #include "include/ms_tensor.h"
+#include "mindspore/lite/include/model.h"
 #include "mindspore/lite/src/context.h"
-#include "mindspore/lite/schema/inner/ms_generated.h"
+#include "mindspore/lite/schema/anf_ir_generated.h"
 
-namespace mindspore::lite::inference {
+namespace mindspore::lite {
+using GraphId = int32_t;
+#define InvalidGraphId -1
 
-class MS_API Session {
+class MS_API LiteSession {
  public:
-  Session() = default;
+  LiteSession() = default;
 
-  static Session *CreateSession(mindspore::lite::Context *context);
+  virtual ~LiteSession() = default;
 
-  virtual int CompileGraph(const mindspore::lite::GraphDef *graphdef) = 0;
+  static LiteSession *CreateSession(lite::Context *context);
 
-  virtual std::vector<mindspore::inference::MSTensor *> RunGraph(
-    const std::vector<mindspore::inference::MSTensor *> &inputs) = 0;
+  virtual GraphId CompileGraph(const Model *model);
+
+  virtual std::vector<tensor::MSTensor *> GetInputs(GraphId &graphId);
+
+  virtual std::vector<mindspore::tensor::MSTensor *> RunGraph(GraphId &graphId);
+
+  virtual std::vector<tensor::MSTensor *> GetOutputs(GraphId &graphId);
 };
 
-const mindspore::lite::GraphDef *LoadModel(const char *buf, size_t size);
-
-}  // namespace mindspore::lite::inference
+}  // namespace mindspore::lite
 #endif  // MINDSPORE_INCLUDE_MS_LITE_INFERENCE_H

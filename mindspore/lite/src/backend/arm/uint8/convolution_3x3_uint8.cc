@@ -16,7 +16,7 @@
 
 #include "src/backend/arm/uint8/convolution_3x3_uint8.h"
 #include "schema/ms_generated.h"
-#include "src/op_registry.h"
+#include "src/kernel_registry.h"
 #include "src/backend/arm/base/convolution_common.h"
 
 using mindspore::lite::OpRegistrar;
@@ -88,7 +88,7 @@ int Convolution3x3Uint8CPUKernel::Run() {
 kernel::LiteKernel *CpuConv3x3Uint8KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                     const std::vector<tensor::Tensor *> &outputs,
                                                     const OpParameter *opParameter, const lite::Context *ctx,
-                                                    const kernel::KernelDesc &desc) {
+                                                    const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == lite::OpT_Conv2D);
   //  parameter->name = opDef.name()->str().data();

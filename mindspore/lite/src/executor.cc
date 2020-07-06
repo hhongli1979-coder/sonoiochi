@@ -17,7 +17,7 @@
 #include "mindspore/lite/src/executor.h"
 
 namespace mindspore::lite {
-int ExecuteKernels(std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator) {
+int Executor::Run(std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator) {
   kernel::LiteKernelUtil::InitTensorRefCount(kernels);
   for (auto *kernel : kernels) {
     MS_ASSERT(nullptr != kernel);
