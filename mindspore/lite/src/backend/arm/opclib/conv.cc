@@ -132,6 +132,45 @@ void IndirectGemmFp16_16x8(float16_t *output, float16_t *input, float16_t *weigh
     }
   }
 }
+
+void IndirectGemmFp16_16x8_tmp(float16_t *output, float16_t *input, float16_t *weight, const float16_t *bias,
+                               size_t step, size_t ic8, size_t output_channel, size_t offset, size_t mode, size_t relu,
+                               size_t relu6) {
+  int tile_num = 16;
+  if (mode) {
+    for (int i = 0; i < tile_num; i++) {
+      int input_tile_offset = i * C8NUM;
+      int output_tile_offset = i * output_channel * 36;
+      for (int j = 0; j < output_channel; j++) {
+        int oc8_block = j / 8;
+        int oc8_res = j % 8;
+        int weight_oc_offset = oc8_block * 36 * ic8 * C8NUM * 8 + oc8_res;
+        // todo nc4hw4 -> nhwc
+        int out_oc_offset = output_tile_offset + oc8_block * 36 * C8NUM + oc8_res;
+
+        for (int n = 0; n < step; n++) {
+          int input_kw_offset = input_tile_offset + n * ic8 * C8NUM * tile_num;
+          int weight_kw_offset = weight_oc_offset + n * ic8 * C8NUM * 8;
+          int output_kw_offset = out_oc_offset + n * C8NUM;
+          float acc = 0;
+
+          for (int k = 0; k < ic08; k++) {
+            int input_ic8_offset = input_kw_offset + k * tile_num * C8NUM;
+            int weight_ic8_offset = weight_kw_offset + k * C8NUM * 8;
+            for (int m = 0; m < 8; m++) {
+              int input_ic_offset = input_ic8_offset + m;
+              int weight_ic_offset = weight_ic8_offset + m * 8;
+              acc += (weight + weight_ic_offset)[0] * (input + input_ic_offset)[0];
+            }
+          }
+
+          (output + output_kw_offset)[0] = acc;
+        }
+      }
+    }
+  } else {
+  }
+}
 #endif
 #endif
 
@@ -485,14 +524,15 @@ void Conv3x3Fp16(float16_t *input_data, float16_t *transed_weight, const float16
   int output_channel = conv_param->output_channel_;
   int output_w = conv_param->output_w_;
   int output_h = conv_param->output_h_;
-  size_t tmp_out_size = oc8 * C8NUM * output_batch * output_w * output_h * sizeof(float16_t);
-  float16_t *tmp_out = (float16_t *)malloc(tmp_out_size);
-  memset(tmp_out, 0, tmp_out_size);
 
   int out_w_block = UP_DIV(conv_param->output_w_, 4);
   int out_h_block = UP_DIV(conv_param->output_h_, 4);
   int output_count = out_w_block * out_h_block;
   int output_tile_count = UP_DIV(output_count, tile_num);
+
+  size_t tmp_out_size = oc8 * C8NUM * output_batch * out_w_block * out_h_block * 16 * sizeof(float16_t);
+  float16_t *tmp_out = (float16_t *)malloc(tmp_out_size);
+  memset(tmp_out, 0, tmp_out_size);
 
   int input_batch = conv_param->input_batch_;
   for (int batch = 0; batch < input_batch; batch++) {
@@ -505,7 +545,11 @@ void Conv3x3Fp16(float16_t *input_data, float16_t *transed_weight, const float16
       /*      auto tmp_tile_buffer = tile_buffer + xxx;*/
       Conv3x3Fp16InputTransform(input_data, tile_buffer, block_unit_buffer, start_index, real_cal_num, out_w_block,
                                 conv_param);
+
       // todo GEMM
+      IndirectGemmFp16_16x8_tmp(tmp_dst_buffer, tile_buffer, transed_weight, NULL, 36, ic8,
+                                UP_DIV(output_channel, 8) * 8, UP_DIV(output_channel, 4) * 64 * sizeof(float), 1, 0, 0);
+
       Conv3x3Fp16OutputTransform(tmp_dst_buffer, tmp_out, bias_data, start_index, real_cal_num, out_w_block,
                                  conv_param);
     }
@@ -513,13 +557,20 @@ void Conv3x3Fp16(float16_t *input_data, float16_t *transed_weight, const float16
 
   // get real output
   // todo
-  //  for (int batch = 0; batch < output_batch; batch++) {
-  //    int batch_size = batch * output_channel * output_h * output_w;
-  //    for (int plane = 0; plane < output_w * output_h; plane++) {
-  //      int plane_size = batch_size + plane * output_channel;
-  //      memcpy(output_data + plane_size, tmp_out, output_channel * sizeof(float16_t));
-  //    }
-  //  }
+  for (int batch = 0; batch < output_batch; batch++) {
+    int batch_size = batch * output_channel * output_h * output_w;
+    for (int h = 0; h < output_h; h++) {
+      for (int w = 0; w < output_w; w++) {
+        for (int c = 0; c < output_channel; c++) {
+          int oc8_block = c / 8;
+          int oc8_res = c % 8;
+          int src_offset = oc8_block * 8 * out_w_block * out_h_block * 16 + 8 * (h * out_w_block * 4 + w) + oc8_res;
+          int dst_offset = (h * output_w + w) * output_channel + c;
+          (output_data + dst_offset)[0] = (tmp_out + src_offset)[0];
+        }
+      }
+    }
+  }
 
   free(tile_buffer);
   free(block_unit_buffer);
@@ -629,7 +680,7 @@ void DwConv(const float *input_data, const float *weight_data, const float *bias
                                     iw * conv_param->input_channel_ + c;
                   auto weight_offest = kh * conv_param->kernel_w_ * conv_param->output_channel_ +
                                        kw * conv_param->output_channel_ + c;  // ic = gruop
-                                                                              //                  auto weight_offest =
+                  //                  auto weight_offest =
                   //                    c * conv_param->kernel_h_ * conv_param->kernel_w_ + kh * conv_param->kernel_w_ +
                   //                    kw; // oc = group
                   output_data[dst_offest] += input_data[src_offest] * weight_data[weight_offest];
