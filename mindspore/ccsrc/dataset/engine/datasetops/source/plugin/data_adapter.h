@@ -74,9 +74,19 @@ class DataAdapter {
 
   /// Count total rows
   /// @param data_adapter_args data adapter arguments
-  /// @param count count of rows
+  /// @param count_class_rows row counts by class
   /// @return Status - The error code return
-  virtual Status CountTotalRows(const nlohmann::json &dataset_args, int64_t *count) { return Status::OK(); }
+  virtual Status CountRowsByClass(const nlohmann::json &dataset_args, std::vector<int64_t> *count_class_rows) {
+    return Status::OK();
+  }
+
+  /// Count total rows
+  /// @param data_adapter_args data adapter arguments
+  /// @param class_names class name list
+  /// @return Status - The error code return
+  virtual Status GetClassName(const nlohmann::json &dataset_args, std::vector<std::string> *class_names) {
+    return Status::OK();
+  }
 
   /// Getter method
   Status GetNumRows(int64_t *count) const {

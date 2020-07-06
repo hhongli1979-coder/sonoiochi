@@ -347,7 +347,9 @@ Status FactoryOp::CountTotalRowsByJson(const std::string &data_adapter_name,
                                        const nlohmann::json &data_adapter_args_json, int64_t *count) {
   std::shared_ptr<DataAdapter> data_adapter;
   RETURN_IF_NOT_OK(MakeDataAdapter(data_adapter_name, &data_adapter));
-  RETURN_IF_NOT_OK(data_adapter->CountTotalRows(data_adapter_args_json, count));
+  std::vector<int64_t> count_class_rows;
+  RETURN_IF_NOT_OK(data_adapter->CountRowsByClass(data_adapter_args_json, &count_class_rows));
+  *count = std::accumulate(count_class_rows.begin(), count_class_rows.end(), 0);
   return Status::OK();
 }
 

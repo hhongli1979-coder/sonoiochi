@@ -42,7 +42,7 @@ class ClueAdapter final : public DataAdapter {
 
   Status GetNextById(const int64_t &row_id, TensorRow *tensor_row, int32_t worker_id) override;
 
-  Status CountTotalRows(const nlohmann::json &dataset_args, int64_t *count) override;
+  Status CountRowsByClass(const nlohmann::json &dataset_args, std::vector<int64_t> *count_class_rows) override;
 
   static DataAdapter *create() { return new ClueAdapter(); }
 

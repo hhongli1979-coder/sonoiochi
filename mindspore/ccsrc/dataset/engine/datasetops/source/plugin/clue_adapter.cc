@@ -198,11 +198,11 @@ Status ClueAdapter::ScanFile(ScanFileOption scan_file_option) {
   return Status::OK();
 }
 
-Status ClueAdapter::CountTotalRows(const nlohmann::json &args, int64_t *count) {
-  RETURN_IF_NOT_OK(ParseArgs(args));
+Status ClueAdapter::CountRowsByClass(const nlohmann::json &dataset_args, std::vector<int64_t> *count_class_rows) {
+  RETURN_IF_NOT_OK(ParseArgs(dataset_args));
   RETURN_IF_NOT_OK(InitFileStream());
   RETURN_IF_NOT_OK(ScanFile(kSkipIndex));
-  *count = num_rows_;
+  count_class_rows->push_back(num_rows_);
   RETURN_IF_NOT_OK(Close());
   return Status::OK();
 }
