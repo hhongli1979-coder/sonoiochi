@@ -19,19 +19,21 @@
 
 #include <arm_neon.h>
 #include "src/backend/arm/opclib/opclib.h"
+#include "src/lite_kernel.h"
+#include "ir/anf.h"
+#include "session/anf_runtime_algorithm.h"
+#include "src/backend/arm/opclib/winograd_transform.h"
 
 namespace mindspore::kernel {
-class Convolution3x3FP16CPUKernel : public LiteKernelMod {
+class Convolution3x3FP16CPUKernel : public LiteKernel {
  public:
   explicit Convolution3x3FP16CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                        const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernelMod(parameter, inputs, outputs){};
+      : LiteKernel(parameter, inputs, outputs){};
   ~Convolution3x3FP16CPUKernel() override {
-    delete conv_param_;
-    free(transed_weight_);
+    free(transformed_filter_addr_);
     free(new_bias_data_);
   };
-  void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
 
   int Init() override;
   int InferShape() override;
@@ -39,16 +41,10 @@ class Convolution3x3FP16CPUKernel : public LiteKernelMod {
   int Run() override;
 
  private:
-  uint8_t data_shape_{0};
-  ConvParameter *conv_param_{};
-  // todo
-  float16_t *weight_data;
-  float16_t *transed_weight_;
-  float *transformed_filter_addr_{};
+  float16_t *transformed_filter_addr_{};
   float16_t *new_bias_data_{};
-
-  void ProcessFilter(const CNodePtr &kernel_node);
 };
+void ProcessFilterFp16(float16_t *origin_weight, float16_t *dst_weight, ConvParameter *conv_param);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP16_CONVOLUTION_3x3_FP16_H

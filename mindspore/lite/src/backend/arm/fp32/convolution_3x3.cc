@@ -43,16 +43,16 @@ void ProcessFilter(float *origin_weight, float *dst_weight, ConvParameter *conv_
 }
 
 int Convolution3x3CPUKernel::Init() {
-  // todo another initialization
-  auto input_channel = ((ConvParameter*)opParameter)->input_channel_;
-  auto output_channel = ((ConvParameter*)opParameter)->output_channel_;
+  // todo other initialization
+  auto input_channel = ((ConvParameter *)opParameter)->input_channel_;
+  auto output_channel = ((ConvParameter *)opParameter)->output_channel_;
   int iC4 = UP_DIV(input_channel, C4NUM);
   int oC4 = UP_DIV(output_channel, C4NUM);
   size_t transformed_size = iC4 * C4NUM * oC4 * C4NUM * 16 * sizeof(float);
   transformed_filter_addr_ = (float *)malloc(transformed_size);
   memset(transformed_filter_addr_, 0, transformed_size);
 
-  auto weight_data = reinterpret_cast<float*>(inputs_.at(1)->Data());
+  auto weight_data = reinterpret_cast<float *>(inputs_.at(1)->Data());
   ProcessFilter(weight_data, transformed_filter_addr_, (ConvParameter *)opParameter);
   return 0;
 }
@@ -119,9 +119,9 @@ int Convolution3x3CPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuConv3x3Fp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                   const std::vector<tensor::Tensor *> &outputs,
-                                                   const OpParameter *opParameter, const lite::Context *ctx,
-                                                   const kernel::KernelDesc &desc) {
+                                                const std::vector<tensor::Tensor *> &outputs,
+                                                const OpParameter *opParameter, const lite::Context *ctx,
+                                                const kernel::KernelDesc &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == lite::OpT_Conv2D);
   //  parameter->name = opDef.name()->str().data();
@@ -131,12 +131,16 @@ kernel::LiteKernel *CpuConv3x3Fp32KernelCreator(const std::vector<tensor::Tensor
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+    delete kernel;
+    return nullptr;
   }
 
   ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+    delete kernel;
+    return nullptr;
   }
   return kernel;
 }
