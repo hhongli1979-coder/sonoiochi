@@ -27,8 +27,8 @@ namespace mindspore::kernel {
 class ExpandDimsCPUKernel : public LiteKernel {
  public:
   explicit ExpandDimsCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-  const std::vector<tensor::Tensor *> &outputs)
-  : LiteKernel(parameter, inputs, outputs){};
+                               const std::vector<tensor::Tensor *> &outputs)
+      : LiteKernel(parameter, inputs, outputs) {};
   ~ExpandDimsCPUKernel() override = default;
 
   int Init() override;
@@ -39,6 +39,6 @@ class ExpandDimsCPUKernel : public LiteKernel {
  private:
   ExpandDimsParameter *expandDims_param;
 };
-} //mindspore::kernel
+}  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_EXPANDDIMS_H

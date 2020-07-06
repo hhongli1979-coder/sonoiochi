@@ -22,8 +22,12 @@
 using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 
-#define kArithOpInputNum 2
 namespace mindspore::kernel {
+namespace {
+constexpr int kArithOpInputNum = 2;
+constexpr int kArithOpOutputNum = 1;
+}  // namespace
+
 int ArithmeticCPUKernel::Init() {
   auto ret = InferShape();
   return ret;
@@ -31,13 +35,13 @@ int ArithmeticCPUKernel::Init() {
 
 int ArithmeticCPUKernel::InferShape() {
   if (inputs_.size() != kArithOpInputNum) {
-    //        MS_LOG(ERROR) << "The number of input must be " << kArithOpInputNum << ", nodeName: " << name)
+    MS_LOG(ERROR) << "The number of input must be " << kArithOpInputNum;
     return -1;
   }
-  //  if (outputs_.size() != kArithOpOutputNum) {
-  ////    MS_LOG(ERROR) << "The number of output must be " << kArithOpOutputNum << ", nodeName: " << name;
-  //    return -1;
-  //  }
+  if (outputs_.size() != kArithOpOutputNum) {
+    MS_LOG(ERROR) << "The number of output must be " << kArithOpOutputNum;
+    return -1;
+  }
   auto tensor0 = inputs_[0];
   auto tensor1 = inputs_[1];
   auto outTensor = outputs_.front();
@@ -108,11 +112,6 @@ int ArithmeticCPUKernel::InferShape() {
   }
   outTensor->set_shape(out_shape);
   outTensor->set_data_type(tensor0->data_type());
-  //  if (tensor0->GetNDim() >= tensor1->GetNDim()) {
-  //    outTensor->SetFormat(tensor0->GetFormat());
-  //  } else {
-  //    outTensor->SetFormat(tensor1->GetFormat());
-  //  }
   return 0;
 }
 
@@ -141,16 +140,18 @@ int ArithmeticCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuArithmeticFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                      const std::vector<tensor::Tensor *> &outputs,
-                                                      OpParameter *opParameter, const lite::Context *ctx,
-                                                      const kernel::KernelKey &desc) {
-  // parameter->op_parameter.name = opDef.name()->str().data();
-  //  parameter->op_parameter.type = schema::EnumNamePrimitiveType(opDef.attr_type();
+                                                   const std::vector<tensor::Tensor *> &outputs,
+                                                   OpParameter *opParameter, const lite::Context *ctx,
+                                                   const kernel::KernelKey &desc) {
+  MS_EXCEPTION_IF_NULL(opParameter);
+  if (opParameter == nullptr) {
+    return nullptr;
+  }
   auto *kernel = new ArithmeticCPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->Init();
-  if (0 != ret) {
-    //  MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
-    //               << ", type: " << schema::EnumNamePrimitiveType(opDef.attr_type());
+  if (ret != 0) {
+    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;
     return nullptr;
   }
@@ -160,4 +161,5 @@ kernel::LiteKernel *CpuArithmeticFp32KernelCreator(const std::vector<tensor::Ten
 REG_OP(kCPU, PrimitiveType_Mul, CpuArithmeticFp32KernelCreator)
 REG_OP(kCPU, PrimitiveType_Add, CpuArithmeticFp32KernelCreator)
 REG_OP(kCPU, PrimitiveType_Sub, CpuArithmeticFp32KernelCreator)
+REG_OP(kCPU, PrimitiveType_Div, CpuArithmeticFp32KernelCreator)
 }  // namespace mindspore::kernel

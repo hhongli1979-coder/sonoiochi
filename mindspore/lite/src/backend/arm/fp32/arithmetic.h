@@ -24,6 +24,7 @@
 #include "ir/anf.h"
 
 using mindspore::schema::PrimitiveType_Add;
+using mindspore::schema::PrimitiveType_Div;
 using mindspore::schema::PrimitiveType_Mul;
 using mindspore::schema::PrimitiveType_Sub;
 
@@ -50,13 +51,17 @@ class ArithmeticCPUKernel : public LiteKernel {
         arithmetic_run_ = ElementSub;
         arithmetic_broadcast_run_ = BroadcastSub;
         break;
+      case PrimitiveType_Div:
+        arithmetic_run_ = ElementDiv;
+        arithmetic_broadcast_run_ = BroadcastDiv;
+        break;
       default:
-          std::cout << "********************************8ArithmeticCPUKernel8" << std::endl;
+        MS_LOG(ERROR) << "Error Operator type " << parameter->type;
         break;
     }
     arithmeticParameter_ = (ArithmeticParameter *)parameter;
   };
-  ~ArithmeticCPUKernel() override{};
+  ~ArithmeticCPUKernel() override {};
   void InitKernel(const CNodePtr &kernel_node);
 
   int Init() override;

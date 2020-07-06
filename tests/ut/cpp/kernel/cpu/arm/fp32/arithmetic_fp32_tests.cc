@@ -18,8 +18,7 @@
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 #include "mindspore/lite/tools/common/file_utils.h"
-#include "kernel/cpu/arm/common/common_func.h"
-#include "kernel/cpu/arm/fp32/arithmetic.h"
+#include "mindspore/lite/src/backend/arm/opclib/arithmetic.h"
 
 namespace mindspore {
 
@@ -28,7 +27,7 @@ class TestArithmeticTestFp32 : public UT::Common {
   TestArithmeticTestFp32(){};
 };
 
-TEST_F(TestArithmeticTestFp32, Add) {
+TEST_F(TestArithmeticTestFp32, AddTest) {
   auto add_param = new ArithmeticParameter();
   add_param->ndim_ = 4;
   add_param->in_shape0_[0] = 1;
@@ -57,19 +56,19 @@ TEST_F(TestArithmeticTestFp32, Add) {
                                     4.0682936,  -8.254251,  -2.4522753, 13.641247, -2.365638, 3.548678};
   auto correct_out_ptr = correct_out.data();
 
-  size_t size = 1 * 2 * 3 * 4;
+  int size = 1 * 2 * 3 * 4;
   auto out = new float[size];
 
   auto tile_data0 = new float[size];
   auto tile_data1 = new float[size];
   BroadcastAdd(in_ptr, add_ptr, tile_data0, tile_data1, out, size, add_param);
-  EXPECT_EQ(0, lite::CompareOutputData((out, correct_out_ptr, size));
+  CompareOutputData(out, correct_out_ptr, size, 0.00001);
 
   delete[] out;
   delete add_param;
 }
 
-TEST_F(TestArithmeticTestFp32, Mul) {
+TEST_F(TestArithmeticTestFp32, MulTest) {
   auto mul_param = new ArithmeticParameter();
   mul_param->ndim_ = 4;
   mul_param->in_shape0_[0] = 1;
@@ -98,15 +97,57 @@ TEST_F(TestArithmeticTestFp32, Mul) {
                                     2.547916,    -3.8308315, -0.56281954, 9.992072,  -1.8067529, 1.42546};
   auto correct_out_ptr = correct_out.data();
 
-  size_t size = 1 * 2 * 3 * 4;
+  int size = 1 * 2 * 3 * 4;
   auto out = new float[size];
 
   auto tile_data0 = new float[size];
   auto tile_data1 = new float[size];
   BroadcastMul(in_ptr, add_ptr, tile_data0, tile_data1, out, size, mul_param);
-  EXPECT_EQ(0, lite::CompareOutputData((out, correct_out_ptr, size));
+  CompareOutputData(out, correct_out_ptr, size, 0.00001);
 
   delete[] out;
   delete mul_param;
 }
+
+TEST_F(TestArithmeticTestFp32, DivTest) {
+  auto div_param = new ArithmeticParameter();
+  div_param->ndim_ = 4;
+  div_param->in_shape0_[0] = 1;
+  div_param->in_shape0_[1] = 2;
+  div_param->in_shape0_[2] = 3;
+  div_param->in_shape0_[3] = 4;
+  div_param->in_shape1_[0] = 1;
+  div_param->in_shape1_[1] = 1;
+  div_param->in_shape1_[2] = 1;
+  div_param->in_shape1_[3] = 4;
+  div_param->out_shape_[0] = 1;
+  div_param->out_shape_[1] = 2;
+  div_param->out_shape_[2] = 3;
+  div_param->out_shape_[3] = 4;
+
+  /* 1x2x3x4 NHWC */
+  std::vector<float> in = {12.216284, 3.3466918,  15.327419, 5.234958,  0.804376,   9.952188,  14.727955,  -8.080715,
+                           13.71383,  8.055829,   6.5845337, -9.25232,  -4.24519,   11.550042, 9.262012,   1.2780352,
+                           6.7263746, -3.9301445, 3.764492,  -8.602078, -3.3558068, 13.619035, -2.6694393, 3.2008505};
+  auto in_ptr = in.data();
+  std::vector<float> add = {1.6771512, -7.336843, 0.6768286, 4.453379};
+  auto add_ptr = add.data();
+  std::vector<float> correct_out = {7.28394912,  -0.45614875, 22.64593872, 1.17550247,  0.47960852,  -1.35646735,
+                                    21.76024329, -1.8145132,  8.17685967,  -1.09799665, 9.72850985,  -2.07759546,
+                                    -2.53119099, -1.5742523,  13.68442764, 0.28698101,  4.01059523,  0.53567243,
+                                    5.56195764,  -1.93158453, -2.000897,   -1.85625275, -3.94404034, 0.71874648};
+  auto correct_out_ptr = correct_out.data();
+
+  int size = 1 * 2 * 3 * 4;
+  auto out = new float[size];
+
+  auto tile_data0 = new float[size];
+  auto tile_data1 = new float[size];
+  BroadcastDiv(in_ptr, add_ptr, tile_data0, tile_data1, out, size, div_param);
+  CompareOutputData(out, correct_out_ptr, size, 0.00001);
+
+  delete[] out;
+  delete div_param;
+}
+
 }  // namespace mindspore
