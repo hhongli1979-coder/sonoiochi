@@ -233,7 +233,6 @@ class ArithmeticSimplify : public OptimizerCaller {
     // eliminaters_.emplace_back(constant_duplicate_mul_);
     // eliminaters_.emplace_back(power_one_);
     eliminaters_.emplace_back(math_simplify_);
-
   }
   ~ArithmeticSimplify() = default;
 

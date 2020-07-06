@@ -17,6 +17,8 @@
 #ifndef MINDSPORE_CCSRC_IR_PATTERN_MATCHER_H_
 #define MINDSPORE_CCSRC_IR_PATTERN_MATCHER_H_
 
+#include <memory>
+#include <functional>
 #include <tuple>
 #include <vector>
 
