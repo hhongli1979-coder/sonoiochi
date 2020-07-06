@@ -897,27 +897,31 @@ void Conv3x3Fp32OutputUnit(const float *gemm_out, const float *bias_data, float 
   d11 = vaddq_f32(d11, t13);
   d11 = vaddq_f32(d11, bias_ptr);
 
-  (output_data)[0] = d00[0];
-  (output_data + 1)[0] = d00[1];
-  (output_data + 2)[0] = d00[2];
-  (output_data + 3)[0] = d00[3];
+  vst1q_f32(output_data, d00);
+  //  (output_data)[0] = d00[0];
+  //  (output_data + 1)[0] = d00[1];
+  //  (output_data + 2)[0] = d00[2];
+  //  (output_data + 3)[0] = d00[3];
 
   if (w_not_bound) {
-    *(output_data + 4) = d01[0];
-    *(output_data + 5) = d01[1];
-    *(output_data + 6) = d01[2];
-    *(output_data + 7) = d01[3];
+    vst1q_f32(output_data + 4, d01);
+    //    *(output_data + 4) = d01[0];
+    //    *(output_data + 5) = d01[1];
+    //    *(output_data + 6) = d01[2];
+    //    *(output_data + 7) = d01[3];
   }
   if (h_not_bound) {
-    *(output_data + output_w * 4) = d10[0];
-    *(output_data + output_w * 4 + 1) = d10[1];
-    *(output_data + output_w * 4 + 2) = d10[2];
-    *(output_data + output_w * 4 + 3) = d10[3];
+    vst1q_f32(output_data + output_w * 4, d10);
+    //    *(output_data + output_w * 4) = d10[0];
+    //    *(output_data + output_w * 4 + 1) = d10[1];
+    //    *(output_data + output_w * 4 + 2) = d10[2];
+    //    *(output_data + output_w * 4 + 3) = d10[3];
     if (w_not_bound) {
-      *(output_data + output_w * 4 + 4) = d11[0];
-      *(output_data + output_w * 4 + 5) = d11[1];
-      *(output_data + output_w * 4 + 6) = d11[2];
-      *(output_data + output_w * 4 + 7) = d11[3];
+      vst1q_f32(output_data + output_w * 4 + 4, d11);
+      //      *(output_data + output_w * 4 + 4) = d11[0];
+      //      *(output_data + output_w * 4 + 5) = d11[1];
+      //      *(output_data + output_w * 4 + 6) = d11[2];
+      //      *(output_data + output_w * 4 + 7) = d11[3];
     }
   }
 #else
@@ -1450,7 +1454,7 @@ void Conv3x3Fp16FilterTransform(const float16_t *weight_data, float16_t *trans_w
 }
 
 void Conv3x3Fp16OutputUnit(const float16_t *gemm_out, const float16_t *bias_data, float16_t *output_data,
-                           bool h_not_bound, bool w_not_bound, int output_w) {
+                           int output_w) {
   float16x8_t bias_ptr = vld1q_f16(bias_data);
 
   float16x8_t s00 = vld1q_f16(gemm_out);
@@ -1543,33 +1547,25 @@ void Conv3x3Fp16OutputUnit(const float16_t *gemm_out, const float16_t *bias_data
   float16x8_t d32 = vaddq_f16(vaddq_f16(t31, t32), vmulq_n_f16(vaddq_f16(t33, t34), 4));
   float16x8_t d33 = vaddq_f16(vaddq_f16(vsubq_f16(t31, t32), vmulq_n_f16(vsubq_f16(t33, t34), 8)), t35);
 
-  (output_data)[0] = d00[0];
-  (output_data + 1)[0] = d00[1];
-  (output_data + 2)[0] = d00[2];
-  (output_data + 3)[0] = d00[3];
-  (output_data + 4)[0] = d00[4];
-  (output_data + 5)[0] = d00[5];
-  (output_data + 6)[0] = d00[6];
-  (output_data + 7)[0] = d00[7];
+  vst1q_f16(output_data, d00);
+  vst1q_f16(output_data + 8, d01);
+  vst1q_f16(output_data + 16, d02);
+  vst1q_f16(output_data + 24, d03);
 
-  if (w_not_bound) {
-    *(output_data + 4) = d01[0];
-    *(output_data + 5) = d01[1];
-    *(output_data + 6) = d01[2];
-    *(output_data + 7) = d01[3];
-  }
-  if (h_not_bound) {
-    *(output_data + output_w * 4) = d10[0];
-    *(output_data + output_w * 4 + 1) = d10[1];
-    *(output_data + output_w * 4 + 2) = d10[2];
-    *(output_data + output_w * 4 + 3) = d10[3];
-    if (w_not_bound) {
-      *(output_data + output_w * 4 + 4) = d11[0];
-      *(output_data + output_w * 4 + 5) = d11[1];
-      *(output_data + output_w * 4 + 6) = d11[2];
-      *(output_data + output_w * 4 + 7) = d11[3];
-    }
-  }
+  vst1q_f16(output_data + output_w * 8, d10);
+  vst1q_f16(output_data + output_w * 8 + 8, d11);
+  vst1q_f16(output_data + output_w * 8 + 16, d12);
+  vst1q_f16(output_data + output_w * 8 + 24, d13);
+
+  vst1q_f16(output_data + 2 * output_w * 8, d20);
+  vst1q_f16(output_data + 2 * output_w * 8 + 8, d21);
+  vst1q_f16(output_data + 2 * output_w * 8 + 16, d22);
+  vst1q_f16(output_data + 2 * output_w * 8 + 24, d23);
+
+  vst1q_f16(output_data + 3 * output_w * 8, d30);
+  vst1q_f16(output_data + 3 * output_w * 8 + 8, d31);
+  vst1q_f16(output_data + 3 * output_w * 8 + 16, d32);
+  vst1q_f16(output_data + 3 * output_w * 8 + 24, d33);
 }
 
 void Conv3x3Fp16OutputTransform(const float16_t *gemm_out, float16_t *out_data, const float16_t *bias_data,
@@ -1593,9 +1589,7 @@ void Conv3x3Fp16OutputTransform(const float16_t *gemm_out, float16_t *out_data, 
       float16_t *dst_ptr = out_data + dst_oc8_offset;
 
       // output transform
-      bool w_not_bound = out_w_index * 4 + 1 < output_w;
-      bool h_not_bound = out_h_index * 4 + 1 < output_h;
-      Conv3x3Fp16OutputUnit(src_ptr, bias_ptr, dst_ptr, h_not_bound, w_not_bound, output_w);
+      Conv3x3Fp16OutputUnit(src_ptr, bias_ptr, dst_ptr, output_w);
     }
   }
 }
