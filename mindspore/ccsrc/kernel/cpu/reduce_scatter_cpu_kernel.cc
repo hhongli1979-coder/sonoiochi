@@ -36,7 +36,8 @@ void ReduceScatterCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   if (ranks_group != nullptr) {
     ranks_group_ = GetValue<std::vector<int>>(ranks_group);
   } else {
-    MS_LOG(EXCEPTION) << "Miss attribute " << kRanksGroup;
+    MS_LOG(EXCEPTION) << "aaaaaa aaaaaa aaaaaa aaaaaaa aaaaaaaaa aaaaaMiss attribute  kjkkkkkkkkkkkkk" << kRanksGroup
+                      << "type:" << op_type_;
   }
 }
 
