@@ -242,7 +242,7 @@ void PackWeight(uint8_t *weight_data, ConvParameter *conv_param, Packed *packed_
 }
 
 void StrassenPackA(const float *src, float *dst, int row, int col, int stride) {
-  /* row major  ->  row 4x8 major */
+  /* row major  ->  row 4x8 major (block-row-first) */
   int col4 = UP_ROUND(col, 4);
   for (int r = 0; r < row; r++) {
     int r8mod = r % 8;
@@ -257,12 +257,13 @@ void StrassenPackA(const float *src, float *dst, int row, int col, int stride) {
 }
 
 void StrassenPackB(const float *src, float *dst, int row, int col, int stride) {
-  /* row major  ->  row 8 major */
+  /* col major  ->  row 8 major (row-up-4) */
+  int row4 = UP_ROUND(row, 4);
   for (int r = 0; r < row; r++) {
     for (int c = 0; c < col; c++) {
       int c8mod = c % 8;
       int c8div = c / 8;
-      dst[c8div * row * 8 + r * 8 + c8mod] = src[r * stride + c];
+      dst[c8div * row4 * 8 + r * 8 + c8mod] = src[c * stride + r];
     }
   }
   return;

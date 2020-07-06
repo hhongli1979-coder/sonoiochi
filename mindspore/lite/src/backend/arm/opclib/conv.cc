@@ -18,8 +18,6 @@
 
 extern "C" {
 #ifdef __aarch64__
-void IndirectGemmFp32_8x8(float *output, float *input, float *weight, const float *bias, size_t step, size_t ic4,
-                          size_t oc8, size_t offset, size_t mode, size_t relu, size_t relu6);
 #ifdef ENABLE_FP16
 void IndirectGemmFp16_16x8(float16_t *output, float16_t *input, float16_t *weight, float16_t *bias, size_t step,
                            size_t ic4, size_t oc8, size_t offset, size_t relu, size_t relu6);
@@ -28,73 +26,6 @@ void IndirectGemmFp16_16x8(float16_t *output, float16_t *input, float16_t *weigh
 void IndirectGemmInt16to32_8x4(int32_t *dst, const int16_t *src, const int16_t *weight, size_t ic8, size_t oc4,
                                size_t offset);
 #else
-void IndirectGemmFp32_8x8(float *output, float *input, float *weight, const float *bias, size_t step, size_t ic4,
-                          size_t output_channel, size_t offset, size_t mode, size_t relu, size_t relu6) {
-  int tile_num = 8;
-  if (mode) {
-    for (int i = 0; i < tile_num; i++) {
-      int input_tile_offset = i * C4NUM;
-      int output_tile_offset = i * output_channel * 16;
-      for (int j = 0; j < output_channel; j++) {
-        int oc4_block = j / 4;
-        int oc4_res = j % 4;
-        int weight_oc_offset = oc4_block * 16 * ic4 * C4NUM * 4 + oc4_res;
-        // todo nc4hw4 -> nhwc
-        int out_oc_offset = output_tile_offset + oc4_block * 16 * C4NUM + oc4_res;
-
-        for (int n = 0; n < step; n++) {
-          int input_kw_offset = input_tile_offset + n * ic4 * C4NUM * tile_num;
-          int weight_kw_offset = weight_oc_offset + n * ic4 * C4NUM * 4;
-          int output_kw_offset = out_oc_offset + n * C4NUM;
-          float acc = 0;
-
-          for (int k = 0; k < ic4; k++) {
-            int input_ic4_offset = input_kw_offset + k * tile_num * C4NUM;
-            int weight_ic4_offset = weight_kw_offset + k * C4NUM * 4;
-            for (int m = 0; m < 4; m++) {
-              int input_ic_offset = input_ic4_offset + m;
-              int weight_ic_offset = weight_ic4_offset + m * 4;
-              acc += (weight + weight_ic_offset)[0] * (input + input_ic_offset)[0];
-            }
-          }
-
-          (output + output_kw_offset)[0] = acc;
-        }
-      }
-    }
-    //    for (int i = 0; i < tile_num; i++) {
-    //      int input_tile_offset = i * C4NUM;
-    //      int output_tile_offset = i * output_channel * 16;
-    //      for (int j = 0; j < output_channel; j++) {
-    //        int oc4_block = j / 4;
-    //        int oc4_res = j % 4;
-    //        int weight_oc_offset = oc4_block * 16 * ic4 * C4NUM * 4 + oc4_res;
-    //        // todo nc4hw4 -> nhwc
-    //        int out_oc_offset = output_tile_offset + j;
-    //
-    //        for (int n = 0; n < step; n++) {
-    //          int input_kw_offset = input_tile_offset + n * ic4 * C4NUM * tile_num;
-    //          int weight_kw_offset = weight_oc_offset + n * ic4 * C4NUM * 4;
-    //          int output_kw_offset = out_oc_offset + n * output_channel;
-    //          float acc = 0;
-    //
-    //          for (int k = 0; k < ic4; k++) {
-    //            int input_ic4_offset = input_kw_offset + k * tile_num * C4NUM;
-    //            int weight_ic4_offset = weight_kw_offset + k * C4NUM * 4;
-    //            for (int m = 0; m < 4; m++) {
-    //              int input_ic_offset = input_ic4_offset + m;
-    //              int weight_ic_offset = weight_ic4_offset + m * 4;
-    //              acc += (weight + weight_ic_offset)[0] * (input + input_ic_offset)[0];
-    //            }
-    //          }
-    //
-    //          (output + output_kw_offset)[0] = acc;
-    //        }
-    //      }
-    //    }
-  } else {
-  }
-}
 #endif
 }
 

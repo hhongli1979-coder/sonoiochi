@@ -20,13 +20,15 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include "src/backend/arm/opclib/op_comm.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 void MatrixAdd(const float *matDataA, const float *matDataB, float *matDataC, size_t aStride, size_t bStride,
                size_t cStride, size_t width, size_t height);
-
+void IndirectGemmFp32_8x8(float *output, const float *input, const float *weight, const float *bias, size_t step,
+                          size_t ic4, size_t oc8, size_t offset, size_t mode, size_t relu, size_t relu6);
 #ifdef __cplusplus
 }
 #endif
