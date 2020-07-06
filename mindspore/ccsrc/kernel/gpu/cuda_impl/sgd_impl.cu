@@ -47,26 +47,32 @@
   T *param,
   T *accum,
   T *stat) {
-   for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < (size); i += blockDim.x * gridDim.x) {
-      if (weight_decay == static_cast<T>(0)) {
-        grad[i] = grad[i] + param[i] * weight_decay[0];
-      }
+  for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < (size); i += blockDim.x * gridDim.x) {
+    T grad_new = grad[i];
+    if (weight_decay != static_cast<T>(0)) {
+      grad_new += param[i] * weight_decay;
+    }
 
-      T accum_t = accum[i] * momentum[0] * grad_damp;
-      if (dampening != static_cast<T>(0)) {
-        accum_t = accum_t - grad[i] * (1 - stat[i]) * dampening;
+    if (momentum[0] != static_cast<T>(0)) {
+      if (stat[i] == static_cast<T>(0)) {
+        accum[i] = grad_new;
+        stat[i] = 0;
+      }
+      else {
+        accum[i] = accum[i] * momentum[0] + (1.0 - dampening) * grad_new;
       }
 
       if (nesterov) {
-        T parameter_delta = grad[i] * lr[0] + accum_t * momentum[0] * lr[0];
-        param[i] = param[i] - parameter_delta;
+        grad_new += accum[i] * momentum[0];
       }
       else {
-        T parameter_delta = accum_t * lr[0];
-        param[i] = param[i] - parameter_delta;
+        grad_new = accum[i];
       }
-   }
- }
+    }
+
+    param[i] -= lr[0] * grad_new;
+  }
+}
 
  template <typename T>
  void SGD(const int size,
