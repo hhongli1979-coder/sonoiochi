@@ -20,6 +20,7 @@
 #include <memory.h>
 #include "src/backend/arm/opclib/pack.h"
 #include "src/backend/arm/opclib/op_base.h"
+#include "src/backend/arm/opclib/op_comm.h"
 
 #define FP32_MATMUL_UINT BLOCK
 #define FP32_MATMUL_STEP TILE_NUM

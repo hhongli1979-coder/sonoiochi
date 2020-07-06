@@ -34,9 +34,9 @@ void InitConv1x1MatmulParam(ConvParameter *conv_param, MatMulParameter *matmul_p
 }
 
 int Convolution1x1CPUKernel::Init() {
-//  MS_EXCEPTION_IF_NULL(kernel_node);
-//  InitConvParam(conv_param_);
-//  PackWeight(weight_data, conv_param_, packed_weight_);
+  //  MS_EXCEPTION_IF_NULL(kernel_node);
+  //  InitConvParam(conv_param_);
+  //  PackWeight(weight_data, conv_param_, packed_weight_);
   InitConv1x1MatmulParam(conv_param_, matmul_param_);
 }
 
@@ -55,7 +55,7 @@ int Convolution1x1CPUKernel::Run() {
     MS_EXCEPTION(ValueError) << "inputs size should be 2 or 3.";
   }
   auto output_addr = reinterpret_cast<float *>(outputs_[0]->Data());
-  Conv1x1(input_addr, packed_weight_, bias_addr, output_addr, conv_param_, matmul_param_);
+  Conv1x1Fp32(input_addr, packed_weight_, bias_addr, output_addr, conv_param_, matmul_param_);
   return true;
 }
 }  // namespace mindspore::kernel
