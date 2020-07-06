@@ -289,9 +289,9 @@ template <typename T = AnfNodePtr>
 class PConstant : public PBase<PConstant<T> > {
  public:
   explicit PConstant(const AnfNodePtr &as_node, const bool any_value = true, const int check_value = 0,
-                      const bool is_scalar = false)
+                     const bool is_scalar = false)
       : captured_node_(as_node), any_value_(any_value), check_value_(check_value), is_scalar_(is_scalar) {}
-    
+
   // Sets as_node_ as the node received as argument to produce a same-shape node with GetNode
   const PConstant<T> &WithShapeAs(const AnfNodePtr &node) const {
     captured_node_ = node;
