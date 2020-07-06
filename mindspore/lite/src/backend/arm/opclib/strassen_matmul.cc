@@ -36,7 +36,6 @@ void GemmMatMul(const float *gemm_a_ptr, const float *gemm_b_ptr, float *dst_ptr
       const float *a = gemm_a_ptr + r * deep4;
       const float *b = gemm_b_ptr + c * deep4;
       float *dst = dst_ptr + r * c_stride + c;
-
       IndirectGemmFp32_8x8(dst, a, b, bias, 1, deep4, real_col, c_stride, 1, relu, relu6);
     }
   }
@@ -73,7 +72,7 @@ void CommonMatMul(const float *a_ptr, const float *b_ptr, float *c_ptr, const fl
   StrassenPackA(a_ptr, a_host, matmul_param->a_row_, matmul_param->a_col_, matmul_param->a_stride_);
   StrassenPackB(b_ptr, b_host, matmul_param->b_row_, matmul_param->b_col_, matmul_param->b_stride_);
 
-  GemmMatMul(a_host, b_host, c_ptr, bias_ptr, matmul_param->a_row_, matmul_param->b_row_, matmul_param->b_col_,
+  GemmMatMul(a_host, b_host, c_ptr, bias_ptr, matmul_param->c_row_, matmul_param->c_col_, matmul_param->a_col_,
              matmul_param->c_stride_, matmul_param->activationType_);
 
   free(a_host);
