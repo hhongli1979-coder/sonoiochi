@@ -14,9 +14,10 @@
  * limitations under the License.
  */
 
-#include <map>
-#include "mindspore/lite/tools/converter/parser/tflite/tflite_util.h"
 
+#include "mindspore/lite/tools/converter/parser/tflite/tflite_util.h"
+#include <map>
+#include "utils/log_adapter.h"
 using namespace std;
 
 namespace mindspore {
@@ -51,48 +52,48 @@ std::string GetMSOpType(tflite::BuiltinOperator tfliteOpType) {
   return iter->second;
 }
 
-std::map<int, mindspore::lite::DataType> type_map = {
-  {tflite::TensorType_FLOAT32, mindspore::lite::DataType_DT_FLOAT},
-  {tflite::TensorType_FLOAT16, mindspore::lite::DataType_DT_FLOAT16},
-  {tflite::TensorType_INT32, mindspore::lite::DataType_DT_INT32},
-  {tflite::TensorType_UINT8, mindspore::lite::DataType_DT_UINT8},
-  {tflite::TensorType_INT16, mindspore::lite::DataType_DT_INT16},
+std::map<int, TypeId> type_map = {
+  {tflite::TensorType_FLOAT32, TypeId::kNumberTypeFloat32},
+  {tflite::TensorType_FLOAT16, TypeId::kNumberTypeFloat16},
+  {tflite::TensorType_INT32,   TypeId::kNumberTypeInt32},
+  {tflite::TensorType_UINT8,   TypeId::kNumberTypeUInt8},
+  {tflite::TensorType_INT16,   TypeId::kNumberTypeInt16},
 };
 
-mindspore::lite::DataType GetTfliteDataType(const tflite::TensorType &tflite_data_type) {
+TypeId GetTfliteDataType(const tflite::TensorType &tflite_data_type) {
   auto iter = type_map.find(tflite_data_type);
   if (iter == type_map.end()) {
-    return DataType_DT_UNDEFINED;
+    return kTypeUnknown;
   }
   return iter->second;
 }
 
 PadMode GetPadMode(tflite::Padding tflite_padmode) {
   if (tflite_padmode == tflite::Padding_SAME) {
-    return predict::PadMode_SAME;
+    return lite::PadMode_SAME;
   } else if (tflite_padmode == tflite::Padding_VALID) {
-    return predict::PadMode_VALID;
+    return lite::PadMode_VALID;
   } else {
-    return predict::PadMode_NOTSET;
+    return lite::PadMode_NOTSET;
   }
 }
 
-size_t GetDataTypeSize(const mindspore::lite::DataType &data_type) {
+size_t GetDataTypeSize(const TypeId &data_type) {
   switch (data_type) {
-    case mindspore::lite::DataType_DT_FLOAT:
+    case TypeId::kNumberTypeFloat32:
       return sizeof(float);
-    case mindspore::lite::DataType_DT_FLOAT16:
+    case TypeId::kNumberTypeFloat16:
       return sizeof(float) >> 1;
-    case mindspore::lite::DataType_DT_INT8:
+    case TypeId::kNumberTypeInt8:
       return sizeof(int8_t);
-    case mindspore::lite::DataType_DT_INT32:
+    case TypeId::kNumberTypeInt32:
       return sizeof(int);
-    case mindspore::lite::DataType_DT_UINT8:
+    case TypeId::kNumberTypeUInt8:
       return sizeof(uint8_t);
-    case mindspore::lite::DataType_DT_UINT32:
+    case TypeId::kNumberTypeUInt32:
       return sizeof(uint32_t);
     default:
-      //MS_LOGE("unsupport datatype");
+      MS_LOG(ERROR) << "unsupport datatype";
   }
 }
 }  // namespace lite

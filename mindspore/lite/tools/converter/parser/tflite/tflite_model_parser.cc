@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-#include <fstream>
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_model_parser.h"
+#include <fstream>
 #include "mindspore/lite/tools/converter/common/graph_util.h"
-#include "common/storage.h"
+#include "mindspore/lite/tools/common/storage.h"
 #include "flatbuffers/flatbuffers.h"
 #include "utils/log_adapter.h"
-#include "common/file_utils.h"
+#include "mindspore/lite/tools/common/file_utils.h"
 
 namespace mindspore {
 namespace lite {

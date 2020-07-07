@@ -42,7 +42,7 @@ STATUS TfliteDepthwiseConv2DParser::ParseGroupDepthwiseConv(mindspore::lite::OpD
 
   auto weightTensorIndex = tensor_cache->FindTensor(weightTensor->name);
   auto liteWeightTensor = tensor_cache->GetCachedTensor()[weightTensorIndex];
-  if (liteWeightTensor->dataType == DataType_DT_UINT8) {
+  if (liteWeightTensor->dataType == TypeId::kNumberTypeUInt8) {
     // convert weight format KHWC -> CHWK
     auto status = TransFilterFormat<uint8_t>(liteWeightTensor, kKHWC2CHWK);
     if (status != RET_OK) {

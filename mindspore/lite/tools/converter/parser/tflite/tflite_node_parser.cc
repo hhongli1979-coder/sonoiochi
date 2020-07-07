@@ -16,6 +16,7 @@
 
 #include "securec/include/securec.h"
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_node_parser.h"
+#include "mindspore/lite/tools/common/errorcode.h"
 
 namespace mindspore {
 namespace lite {
@@ -23,7 +24,7 @@ STATUS TfliteNodeParser::CopyTfliteTensorData(const std::vector<std::unique_ptr<
                                        const tflite::TensorT *tflite_tensor, mindspore::lite::TensorDefT *tensor) {
   auto count = 1;
   std::for_each(tflite_tensor->shape.begin(), tflite_tensor->shape.end(), [&](int32_t sha) { count *= sha; });
-  auto data_size = count * GetDataTypeSize(tensor->dataType);
+  auto data_size = count * GetDataTypeSize(TypeId(tensor->dataType));
   auto buffer_idx = tflite_tensor->buffer;
   if (!tfliteModelBuffer[buffer_idx]->data.empty()) {
     tensor->data.resize(data_size);
@@ -83,17 +84,17 @@ STATUS TfliteNodeParser::ParseBias(const std::vector<tflite::TensorT *> &bias_te
   return RET_OK;
 }
 
-DataType TfliteNodeParser::GetTfliteDataType(const tflite::TensorType &tflite_data_type) {
-  static std::unordered_map<int, mindspore::lite::DataType> type_map = {
-    {tflite::TensorType_FLOAT32, mindspore::lite::DataType_DT_FLOAT},
-    {tflite::TensorType_FLOAT16, mindspore::lite::DataType_DT_FLOAT16},
-    {tflite::TensorType_INT32, mindspore::lite::DataType_DT_INT32},
-    {tflite::TensorType_UINT8, mindspore::lite::DataType_DT_UINT8},
-    {tflite::TensorType_INT16, mindspore::lite::DataType_DT_INT16},
+TypeId TfliteNodeParser::GetTfliteDataType(const tflite::TensorType &tflite_data_type) {
+  static std::unordered_map<int, TypeId> type_map = {
+    {tflite::TensorType_FLOAT32, TypeId::kNumberTypeFloat32},
+    {tflite::TensorType_FLOAT16, TypeId::kNumberTypeFloat16},
+    {tflite::TensorType_INT32,   TypeId::kNumberTypeInt32},
+    {tflite::TensorType_UINT8,   TypeId::kNumberTypeUInt8},
+    {tflite::TensorType_INT16,   TypeId::kNumberTypeInt16},
   };
   auto iter = type_map.find(tflite_data_type);
   if (iter == type_map.end()) {
-    return DataType_DT_UNDEFINED;
+    return kTypeUnknown;
   }
   return iter->second;
 }

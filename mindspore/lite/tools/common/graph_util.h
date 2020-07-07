@@ -23,7 +23,7 @@
 #include <vector>
 #include <memory>
 #include "mindspore/lite/tools/common/utils.h"
-#include "mindspore/lite/tools/schema/ms_generated.h"
+#include "mindspore/lite/schema/ms_generated.h"
 
 namespace mindspore {
 namespace lite {
@@ -31,11 +31,11 @@ using NODE_ID = std::string;
 class OpNode {
 public:
     explicit OpNode(const NODE_ID &nodeId) : id(nodeId) {}
-    NODE_ID ID();
-    void AddInEdge(NODE_ID nodeId);
-    void AddOutEdge(NODE_ID nodeId);
-    std::unordered_set<NODE_ID> GetAllInEdges();
-    std::unordered_set<NODE_ID> GetAllOutEdges();
+    NODE_ID ID() { return id; };
+    void AddInEdge(NODE_ID nodeId) { inEdges.insert(nodeId); }
+    void AddOutEdge(NODE_ID nodeId) { outEdges.insert(nodeId); }
+    std::unordered_set<NODE_ID> GetAllInEdges() { return inEdges; }
+    std::unordered_set<NODE_ID> GetAllOutEdges() { return outEdges; }
 
 protected:
     NODE_ID id;

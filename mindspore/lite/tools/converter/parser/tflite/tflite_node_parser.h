@@ -20,9 +20,9 @@
 #include "utils/log_adapter.h"
 #include "mindspore/lite/schema/inner/ms_generated.h"
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_util.h"
-#include "build/mindspore/lite/tools/converter/proto/tflite/schema_generated.h"
+#include "mindspore/lite/tools/converter/schema/inner/schema_generated.h"
 #include "mindspore/lite/tools/converter/common/tensor_util.h"
-
+#include "mindspore/ccsrc/ir/dtype/type_id.h"
 namespace mindspore {
 namespace lite {
 class TfliteNodeParser {
@@ -47,7 +47,7 @@ class TfliteNodeParser {
   STATUS CopyTfliteTensorData(const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
                               const tflite::TensorT *tflite_tensor, mindspore::lite::TensorDefT *tensor);
 
-  DataType GetTfliteDataType(const tflite::TensorType &tflite_data_type);
+  TypeId GetTfliteDataType(const tflite::TensorType &tflite_data_type);
 
  protected:
   bool isQuantizedModel();
