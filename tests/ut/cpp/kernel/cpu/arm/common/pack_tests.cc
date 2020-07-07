@@ -90,7 +90,7 @@ TEST_F(TestPack, PackInputFp32) {
       int start_index = thread_id * tile_n;
       int real_cal_num = (output_count - start_index) < tile_n ? (output_count - tile_n) : tile_n;
       float *gemm_input = (float *)packed_input->data_ + thread_id * unit_size * tile_n + gemm_in_batch_offset;
-      Im2ColPackUnit(input_data + in_batch_offset, conv_param, gemm_input, real_cal_num, start_index);
+      Im2ColPackUnitFp32(input_data + in_batch_offset, conv_param, gemm_input, real_cal_num, start_index);
     }
   }
   auto packed_data = reinterpret_cast<float *>(packed_input->data_);
@@ -117,7 +117,7 @@ TEST_F(TestPack, PackWeightFp32) {
   auto conv_param = new ConvParameter;
   InitConvParamPack(conv_param);
 
-  PackWeight(weight_data, conv_param, packed_weight);
+  PackWeightFp32(weight_data, conv_param, packed_weight);
 
   auto packed_data = reinterpret_cast<float *>(packed_weight->data_);
   printf("==================output data=================\n");
@@ -178,7 +178,7 @@ TEST_F(TestPack, PackInputFp16) {
       int start_index = thread_id * tile_n;
       int real_cal_num = (output_count - start_index) < tile_n ? (output_count - tile_n) : tile_n;
       float16_t *gemm_input = (float16_t *)packed_input->data_ + thread_id * unit_size * tile_n + gemm_in_batch_offset;
-      Im2ColPackUnit(fp16_input_data + in_batch_offset, conv_param, gemm_input, real_cal_num, start_index);
+      Im2ColPackUnitFp16(fp16_input_data + in_batch_offset, conv_param, gemm_input, real_cal_num, start_index);
     }
   }
   auto packed_data = reinterpret_cast<float16_t *>(packed_input->data_);
@@ -209,7 +209,7 @@ TEST_F(TestPack, PackWeightFp16) {
   auto conv_param = new ConvParameter;
   InitConvParamPack(conv_param);
 
-  PackWeight(fp16_weight_data, conv_param, packed_weight);
+  PackWeightFp16(fp16_weight_data, conv_param, packed_weight);
 
   auto packed_data = reinterpret_cast<float16_t *>(packed_weight->data_);
   printf("==================output data=================\n");
@@ -265,7 +265,7 @@ TEST_F(TestPack, PackInputUint8) {
       int start_index = thread_id * tile_n;
       int real_cal_num = (output_count - start_index) < tile_n ? (output_count - tile_n) : tile_n;
       uint8_t *gemm_input = (uint8_t *)packed_input->data_ + thread_id * unit_size * tile_n + gemm_in_batch_offset;
-      Im2ColPackUnit(input_data + in_batch_offset, conv_param, gemm_input, real_cal_num, start_index);
+      Im2ColPackUnitUint8(input_data + in_batch_offset, conv_param, gemm_input, real_cal_num, start_index);
     }
   }
   auto packed_data = reinterpret_cast<uint8_t *>(packed_input->data_);
@@ -289,7 +289,7 @@ TEST_F(TestPack, PackWeightUint8) {
   auto conv_param = new ConvParameter;
   InitConvParamPack(conv_param);
 
-  PackWeight(weight_data, conv_param, packed_weight);
+  PackWeightUint8(weight_data, conv_param, packed_weight);
 
   auto packed_data = reinterpret_cast<uint8_t *>(packed_weight->data_);
   printf("==================output data=================\n");

@@ -83,7 +83,7 @@ TEST_F(TestConvolutionFp16, Conv) {
   std::cout << std::endl;
 
   auto packed_weight = new Packed;
-  PackWeight(fp16_weight_data, conv_param, packed_weight);
+  PackWeightFp16(fp16_weight_data, conv_param, packed_weight);
 
   float16_t *packed_weight_data = (float16_t *)packed_weight->data_;
   std::cout << "==============fp16 packed weight data===========" << std::endl;
