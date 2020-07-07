@@ -22,8 +22,8 @@
 #include "ir/meta_tensor.h"
 #include "include/ms_tensor.h"
 #include "ir/dtype/type.h"
-#include "src/allocator.h"
-#include "mindspore/lite/schema/ms_generated.h"
+#include "src/runtime/allocator.h"
+#include "mindspore/lite/schema/anf_ir_generated.h"
 
 namespace mindspore {
 namespace tensor {
@@ -31,9 +31,11 @@ class Tensor : public MetaTensor {
  public:
   Tensor() : MetaTensor() {}
 
-  Tensor(const TypeId data_type, const std::vector<int> &shape, bool isConst = false);
+  Tensor(const TypeId data_type, const std::vector<int> &shape,
+         schema::NodeType tensorType = schema::NodeType_Parameter);
 
-  Tensor(const TypePtr &type_ptr, const std::vector<int> &shape, bool isConst = false);
+  Tensor(const TypePtr &type_ptr, const std::vector<int> &shape,
+         schema::NodeType tensorType = schema::NodeType_Parameter);
 
   Tensor(const Tensor &tensor);
 
@@ -75,7 +77,7 @@ class Tensor : public MetaTensor {
       return 0;
     }
     if (nullptr == allocator) {
-      free (this->data_);
+      free(this->data_);
     } else {
       allocator->Free(this->data_);
     }
@@ -83,42 +85,24 @@ class Tensor : public MetaTensor {
     return 0;
   }
 
-  void *Data() {
-    return data_;
-  }
+  void *Data() { return data_; }
 
-  void SetData(void *data) {
-    this->data_ = data;
-  }
+  void SetData(void *data) { this->data_ = data; }
 
-  bool IsConst() {
-    return this->isConst;
-  }
+  schema::NodeType TensorType() { return this->tensorType; }
 
-  void SetConst(bool isConst) {
-    this->isConst = isConst;
-    this->refCount = lite::MSCONST_WEIGHT_REFCOUNT;
-  }
+  size_t RefCount() { return this->refCount; }
 
-  size_t RefCount() {
-    return this->refCount;
-  }
+  void SetRefCount(size_t refCount) { this->refCount = refCount; }
 
-  void SetRefCount(size_t refCount) {
-    this->refCount = refCount;
-  }
-
-  void decRefCount() {
-    this->refCount--;
-  }
+  void decRefCount() { this->refCount--; }
 
  protected:
   void *data_ = nullptr;
-  bool isConst = false;
+  schema::NodeType tensorType;
+  //  bool isConst = false;
   size_t refCount = 0;
 };
-
-using TensorPtr = std::shared_ptr<Tensor>;
 
 class LiteTensor : public MSTensor {
  public:
@@ -126,9 +110,9 @@ class LiteTensor : public MSTensor {
 
   LiteTensor(TypeId data_type, const std::vector<int> &shape);
 
-  explicit Tensor(std::shared_ptr<tensor::Tensor> tensor_ptr);
+  explicit LiteTensor(std::shared_ptr<tensor::Tensor> tensor_ptr);
 
-  ~Tensor() = default;
+  ~LiteTensor() = default;
 
   TypeId data_type() const override;
 
@@ -153,7 +137,9 @@ class LiteTensor : public MSTensor {
  protected:
   std::shared_ptr<tensor::Tensor> tensor_impl_;
 };
-}  // namespace inference
+
+using TensorPtr = std::shared_ptr<Tensor>;
+}  // namespace tensor
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_IR_LITE_TENSOR_H_

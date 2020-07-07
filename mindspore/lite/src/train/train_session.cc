@@ -64,13 +64,15 @@ int TrainSession::BuildKernelInputAndOutputFromFuncGraph(const KernelGraphPtr &k
     auto cnode = node->cast<CNodePtr>();
     kernel_relation.node_full_name = cnode->fullname_with_scope();
     kernel_relation.cnode = cnode;
-    auto *out_tensor = new tensor::Tensor(GetAnfNodeOutTypeId(cnode), GetAnfNodeOutDims(cnode), false);
+    auto *out_tensor =
+      new tensor::Tensor(GetAnfNodeOutTypeId(cnode), GetAnfNodeOutDims(cnode), schema::NodeType_Parameter);
     kernel_relation.output_tensor.push_back(out_tensor);
     tensor::Tensor *tensor_ptr = nullptr;
     for (size_t index = 1; index < cnode->inputs().size(); ++index) {
       if (cnode->input(index)->isa<CNode>()) {
         auto input_cnode = cnode->input(index)->cast<CNodePtr>();
-//        tensor_ptr = new tensor::Tensor(GetAnfNodeOutTypeId(input_cnode), GetAnfNodeOutDims(input_cnode), false);
+        //        tensor_ptr = new tensor::Tensor(GetAnfNodeOutTypeId(input_cnode), GetAnfNodeOutDims(input_cnode),
+        //        false);
         auto input_kernel_relation = kernel_relation_infos_[input_cnode->fullname_with_scope()];
         // todo not support multi-outputs kernel sudo as spilt
         tensor_ptr = input_kernel_relation.output_tensor.front();
@@ -79,14 +81,14 @@ int TrainSession::BuildKernelInputAndOutputFromFuncGraph(const KernelGraphPtr &k
         auto para = input_parameter->default_param();
         auto param_value = std::dynamic_pointer_cast<ParamValueLite>(para);
         auto dims = param_value->tensor_shape();
-        tensor_ptr = new tensor::Tensor(param_value->tensor_type(), dims, true);
+        tensor_ptr = new tensor::Tensor(param_value->tensor_type(), dims, schema::NodeType_ValueNode);
         if (param_value->tensor_size() != 0) {
           tensor_ptr->SetData(param_value->tensor_addr());
         }
       } else if (cnode->input(index)->isa<ValueNode>()) {
         auto input_valuenode = cnode->input(index)->cast<ValueNodePtr>();
-        tensor_ptr =
-          new tensor::Tensor(GetAnfNodeOutTypeId(input_valuenode), GetAnfNodeOutDims(input_valuenode), false);
+        tensor_ptr = new tensor::Tensor(GetAnfNodeOutTypeId(input_valuenode), GetAnfNodeOutDims(input_valuenode),
+                                        schema::NodeType_Parameter);
         // todo(yankai)
       } else {
         MS_ASSERT(false);
@@ -134,7 +136,7 @@ GraphId TrainSession::CompileGraph(NotNull<FuncGraphPtr> func_graph) {
   MS_LOG(INFO) << "Set kernel info";
   SetKernelInfo(graph.get());
 
-  (void) BuildKernelInputAndOutputFromFuncGraph(graph);
+  (void)BuildKernelInputAndOutputFromFuncGraph(graph);
   MS_LOG(INFO) << "Build kernel";
   auto ret = BuildKernel(graph.get());
   if (0 != ret) {
@@ -158,7 +160,7 @@ void TrainSession::RunGraph(const GraphId &graph_id, const std::vector<tensor::T
   kernel_graph->set_execution_order(execution_order);
   MS_LOG(INFO) << "Run graph start";
   auto ret = runtime_.Run(kernel_graph.get());
-  if(!ret) {
+  if (!ret) {
     MS_LOG(EXCEPTION) << "Run graph failed";
   }
   MS_LOG(INFO) << "Run graph end";
@@ -186,7 +188,7 @@ int TrainSession::BuildKernel(const KernelGraph *kernel_graph) {
     lite::Context context;
     context.deviceCtx.type = lite::DeviceType::DT_CPU;
     auto *kernel = lite::KernelFactory::GetInstance()->GetOp(anf_register.input_tensor, anf_register.output_tensor,
-                                                         anf_register.cnode, &context);
+                                                             anf_register.cnode, &context);
     if (nullptr == kernel) {
       MS_LOG(ERROR) << "Create kernel return nullptr, name: " << kernel_name;
       return -1;

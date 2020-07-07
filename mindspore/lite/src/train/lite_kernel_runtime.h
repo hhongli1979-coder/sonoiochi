@@ -21,7 +21,7 @@
 #include <vector>
 #include <string>
 #include <unordered_map>
-#include "src/allocator.h"
+#include "src/runtime/allocator.h"
 #include "src/executor.h"
 #include "device/kernel_runtime.h"
 #include "device/device_address.h"

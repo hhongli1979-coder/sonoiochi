@@ -34,13 +34,12 @@ namespace mindspore::kernel {
 #define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
 #define BLOCK 4
 
-using mindspore::lite::FmkType;
-using mindspore::lite::PadMode;
-using mindspore::lite::QuantType;
+using mindspore::schema::PadMode;
+using mindspore::schema::QuantType;
 
 void InitConvParam(const CNodePtr &kernel_node, ConvParameter *conv_param);
 
-void InitConvParam(ConvParameter *conv_param);
+void InitQuantConvParam(ConvParameter *param);
 
 void CalculateOutActivationRange(uint8_t &out_min, uint8_t &out_max, ConvParameter *conv_param);
 

@@ -18,11 +18,11 @@
 #define MINDSPORE_CCSRC_DEVICE_CPU_ARM_OP_FACTORY_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
-#include "src/kernel_registry.h"
-#include "src/context.h"
-#include "ir/tensor.h"
-#include "schema/ms_generated.h"
+#include "mindspore/lite/src/lite_kernel.h"
+#include "mindspore/lite/src/kernel_registry.h"
+#include "mindspore/lite/include/context.h"
+#include "mindspore/lite/src/ir/tensor.h"
+#include "mindspore/lite/schema/anf_ir_generated.h"
 
 namespace mindspore::lite {
 class KernelFactory {
@@ -32,7 +32,7 @@ class KernelFactory {
 
   static KernelFactory *GetInstance();
   kernel::LiteKernel *GetOp(const std::vector<tensor::Tensor *> &inputs,
-                               const std::vector<tensor::Tensor *> &outputs, const lite::OpDef &opDef,
+                               const std::vector<tensor::Tensor *> &outputs, const lite::Primitive *primitive,
                                const Context *ctx);
 
   kernel::LiteKernel *GetOp(const std::vector<tensor::Tensor *> &inputs,

@@ -66,21 +66,22 @@ set(MINNIE_SRC
         ${SRC_DIR}/session/anf_runtime_algorithm.cc
         ${SRC_DIR}/session/anf_runtime_algorithm.cc
         ${SRC_DIR}/session/session_basic.cc
-      #  ${SRC_DIR}/session/mixed_session.cc
         ${SRC_DIR}/session/kernel_graph.cc
         ${SRC_DIR}/session/session_factory.cc
         )
 # DEVICE
 set(MINNIE_SRC
         ${MINNIE_SRC}
-        ${SRC_DIR}/../lite/src/allocator.cc
+        ${SRC_DIR}/../lite/src/runtime/allocator.cc
+        ${SRC_DIR}/../lite/src/runtime/runtime_api.cc
+        ${SRC_DIR}/../lite/src/runtime/thread_pool.cc
+        ${SRC_DIR}/../lite/src/runtime/workspace_pool.cc
         ${SRC_DIR}/../lite/src/context.cc
         ${SRC_DIR}/../lite/src/executor.cc
         ${SRC_DIR}/../lite/src/lite_session.cc
         ${SRC_DIR}/../lite/src/lite_kernel.cc
         ${SRC_DIR}/../lite/src/kernel_factory.cc
         ${SRC_DIR}/../lite/src/kernel_registry.cc
-        ${SRC_DIR}/../lite/src/populate_parameter.cc
 #        ${SRC_DIR}/../lite/src/session.cc
         ${SRC_DIR}/../lite/src/train/lite_kernel_runtime.cc
         ${SRC_DIR}/../lite/src/train/train_session.cc
@@ -95,7 +96,7 @@ set(MINNIE_SRC
 # UTILS
 set(MINNIE_SRC
         ${MINNIE_SRC}
-        ${SRC_DIR}/../lite/src/fb_to_anf/minnie_build_graph.cc
+        ${SRC_DIR}/../lite/src/load_anf/load_anf.cc
         ${SRC_DIR}/utils/any.cc
         ${SRC_DIR}/utils/base_ref.cc
         ${SRC_DIR}/utils/base_ref_utils.cc
@@ -147,8 +148,8 @@ set(MINNIE_SRC
         ${SRC_DIR}/../lite/src/backend/arm/opclib/strassen_matmul.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/winograd_transform.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/conv.cc
-        ${SRC_DIR}/../lite/src/backend/arm/opclib/arithmetic.cc
-        ${SRC_DIR}/../lite/src/backend/arm/opclib/fullconnection.cc
+#        ${SRC_DIR}/../lite/src/backend/arm/opclib/arithmetic.cc
+#        ${SRC_DIR}/../lite/src/backend/arm/opclib/fullconnection.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/quantization/quantize.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/reduce.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/expandDims.cc

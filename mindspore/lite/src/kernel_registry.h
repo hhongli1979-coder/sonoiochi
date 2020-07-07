@@ -20,9 +20,8 @@
 #include <map>
 #include <string>
 #include <unordered_map>
-//#include "common/module_registry.h"
 #include "src/lite_kernel.h"
-#include "schema/ms_generated.h"
+#include "schema/anf_ir_generated.h"
 
 namespace mindspore::lite {
 class KernelRegistry {
@@ -36,20 +35,12 @@ class KernelRegistry {
   const std::map<kernel::KernelKey, kernel::KernelCreator> &GetOpCreators();
 
   void RegOp(kernel::KernelKey desc, kernel::KernelCreator creator);
-  void RegOp(kernel::OP_ARCH arch, lite::OpT type, kernel::KernelCreator creator);
+  void RegOp(kernel::OP_ARCH arch, schema::Primitive type, kernel::KernelCreator creator);
   bool Merge(const std::unordered_map<kernel::KernelKey, kernel::KernelCreator> &newCreators);
 
  protected:
   std::map<kernel::KernelKey, kernel::KernelCreator> creators;
 };
-
-// template <>
-// class Module<OpRegistry> : public ModuleBase {
-// public:
-//  virtual OpRegistry *GetInstance() = 0;
-//};
-//
-// const char MODULE_REG_NAME_OP_REGISTRY[] = "op_registry";
 
 class OpRegistrar {
  public:
@@ -57,8 +48,8 @@ class OpRegistrar {
     KernelRegistry::GetInstance()->RegOp(desc, creator);
   }
 
-  OpRegistrar(const kernel::OP_ARCH arch, const lite::OpT type, kernel::KernelCreator creator) {
-    KernelRegistry::GetInstance()->RegOp(arch, type, creator);
+  OpRegistrar(const kernel::OP_ARCH arch, const schema::Primitive primitive, kernel::KernelCreator creator) {
+    KernelRegistry::GetInstance()->RegOp(arch, primitive, creator);
   }
 };
 
