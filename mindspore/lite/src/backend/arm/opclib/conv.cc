@@ -198,12 +198,12 @@ void ConvFp32(float *input_data, Packed *packed_weight, const float *bias_data, 
       if (real_cal_num == tile_n) {
         float *gemm_output = output_data + out_offset;
         IndirectGemmFp32_8x8(gemm_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel,
-                             output_offset, 0, 0, 0);
+                             output_offset, 0, 0, 0, 0);
       } else {
         // res part
         float *tmp_output = (float *)malloc(tile_n * out_channel * sizeof(float));
         IndirectGemmFp32_8x8(tmp_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel,
-                             output_offset, 0, 0, 0);
+                             output_offset, 0, 0, 0, 0);
         memcpy(output_data + out_offset, tmp_output, real_cal_num * out_channel * sizeof(float));
         free(tmp_output);
       }
@@ -338,7 +338,7 @@ void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_dat
 
       // todo GEMM
       IndirectGemmFp32_8x8(tmp_dst_buffer, tile_buffer, transed_weight, NULL, 16, ic4, UP_DIV(output_channel, 4) * 4,
-                           UP_DIV(output_channel, 4) * 64 * sizeof(float), 1, 0, 0);
+                           UP_DIV(output_channel, 4) * 64 * sizeof(float), 1, 1, 0, 0);
 
       Conv3x3Fp32OutputTransform(tmp_dst_buffer, tmp_out, bias_data, start_index, real_cal_num, out_w_block,
                                  conv_param);

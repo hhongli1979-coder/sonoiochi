@@ -23,29 +23,9 @@ void MatrixAdd(const float *matDataA, const float *matDataB, float *matDataC, si
 }
 
 void IndirectGemmFp32_8x8(float *output, const float *input, const float *weight, const float *bias, size_t step,
-                          size_t ic4, size_t output_channel, size_t offset, size_t mode, size_t relu, size_t relu6) {
-//#ifdef strassen_matmul
-//  for (int r = 0; r < 8; r++) {
-//    for (int c = 0; c < output_channel; c++) {
-//      float value = 0;
-//      for (int deep = 0; deep < ic4; deep++) {
-//        int d4mod = deep % 4;
-//        int d4div = deep / 4;
-//        int a_index = d4div * 4 * 8 + r * 4 + d4mod;
-//        int b_index = 8 * deep + c;
-//        value += input[a_index] * weight[b_index];
-//      }
-//      value = value + bias[c];
-//      value = (relu) ? (MSMAX(0, value)) : (value);
-//      value = (relu6) ? (MSMIN(6, MSMAX(0, value))) : (value);
-//      output[r * offset + c] = value;
-//    }
-//  }
-//#endif
-//
-//#ifdef conv3x3
+                          size_t ic4, size_t output_channel, size_t offset, size_t mode, size_t writeC4, size_t relu, size_t relu6) {
   int tile_num = 8;
-  if (mode) {
+  if (mode && writeC4) {
     for (int i = 0; i < tile_num; i++) {
       int input_tile_offset = i * C4NUM;
       int output_tile_offset = i * output_channel * 16;
@@ -78,7 +58,23 @@ void IndirectGemmFp32_8x8(float *output, const float *input, const float *weight
         }
       }
     }
-  } else {
+  } else if (mode) {
+    for (int r = 0; r < 8; r++) {
+      for (int c = 0; c < output_channel; c++) {
+        float value = 0;
+        for (int deep = 0; deep < ic4; deep++) {
+          int d4mod = deep % 4;
+          int d4div = deep / 4;
+          int a_index = d4div * 4 * 8 + r * 4 + d4mod;
+          int b_index = 8 * deep + c;
+          value += input[a_index] * weight[b_index];
+        }
+        value = value + bias[c];
+        value = (relu) ? (MSMAX(0, value)) : (value);
+        value = (relu6) ? (MSMIN(6, MSMAX(0, value))) : (value);
+        output[r * offset + c] = value;
+      }
+    }
   }
 //#endif
 }
