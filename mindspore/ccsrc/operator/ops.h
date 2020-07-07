@@ -171,6 +171,7 @@ extern const PrimitivePtr kPrimExpandDims;
 // Maths
 extern const PrimitivePtr kPrimTensorAdd;
 extern const PrimitivePtr kPrimMatMul;
+extern const PrimitivePtr kPrimMatMulV2;
 extern const PrimitivePtr kPrimBatchMatMul;
 extern const PrimitivePtr kPrimMaximumGrad;
 extern const PrimitivePtr kPrimMinimumGrad;
