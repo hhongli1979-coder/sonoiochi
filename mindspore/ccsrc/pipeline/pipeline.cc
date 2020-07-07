@@ -423,7 +423,6 @@ void ExecutorPy::GetGeBackendPolicy() const {
 
 bool ExecutorPy::CompileInner(const py::object &obj, const py::tuple &args, const py::object &phase, bool use_vm) {
   MS_LOG(DEBUG) << "Start ExecutorPy compile!";
-  std::cout << "************* Start ExecutorPy compile!";
   if ((!py::isinstance<py::str>(phase))) {
     MS_LOG(ERROR) << "Arg phase must be string.";
     return false;
@@ -452,9 +451,7 @@ bool ExecutorPy::CompileInner(const py::object &obj, const py::tuple &args, cons
     backend_ptr->SetDebugger();
     resource->results()[kBackend] = backend_ptr;
     p_actions = VmPipeline();
-    std::cout << "**************** ok ************" << std::endl;
   } else {
-    std::cout << "**************** crap ************" << std::endl;
     p_actions = GePipeline();
   }
 
