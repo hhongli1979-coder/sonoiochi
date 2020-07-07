@@ -29,15 +29,15 @@ void ProcessFilterFp16(float16_t *origin_weight, float16_t *dst_weight, ConvPara
   auto input_channel = conv_param->input_channel_;
   auto output_channel = conv_param->output_channel_;
   auto kernel_plane = conv_param->kernel_w_ * conv_param->kernel_h_;
-  int iC8 = UP_DIV(input_channel, C8NUM);
+  int iC4 = UP_DIV(input_channel, C4NUM);
   int oC8 = UP_DIV(output_channel, C8NUM);
 
-  size_t tmp_size = output_channel * iC8 * C8NUM * kernel_plane * sizeof(float16_t);
+  size_t tmp_size = output_channel * iC4 * C4NUM * kernel_plane * sizeof(float16_t);
   auto tmp_addr = (float16_t *)malloc(tmp_size);
   memset(tmp_addr, 0, tmp_size);
 
-  PackWeightToC8(origin_weight, tmp_addr, conv_param);
-  Conv3x3Fp16FilterTransform(tmp_addr, dst_weight, iC8, output_channel, kernel_plane);
+  PackWeightToC4Fp16(origin_weight, tmp_addr, conv_param);
+  Conv3x3Fp16FilterTransform(tmp_addr, dst_weight, iC4, output_channel, kernel_plane);
 
   free(tmp_addr);
 }
