@@ -17,7 +17,6 @@
 #include "src/backend/arm/fp32/convolution.h"
 #include "schema/anf_ir_generated.h"
 #include "src/kernel_factory.h"
-#include "src/backend/arm/base/convolution_common.h"
 
 using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -27,62 +26,27 @@ using mindspore::schema::PrimitiveType_Conv2D;
 namespace mindspore::kernel {
 int ConvolutionCPUKernel::Init() {
   auto conv_param = (ConvParameter *)opParameter;
-  InitConvParam(conv_param);
-  conv_param->output_batch_ = this->outputs_.front()->shape().at(0);
-  conv_param->input_batch_ = this->inputs_.front()->shape().at(0);
-  conv_param->input_h_ = this->inputs_.front()->shape().at(1);
-  conv_param->input_w_ = this->inputs_.front()->shape().at(2);
-  conv_param->input_channel_ = this->inputs_.front()->shape().at(3);
-  conv_param->output_channel_ = this->inputs_.at(1)->shape().at(0);
-  auto origin_weight = reinterpret_cast<float *>(inputs_.at(1)->Data());
+  conv_param->output_batch_ = this->outputs_.front()->shape().at(kNHWC_N);
+  conv_param->input_batch_ = this->inputs_.front()->shape().at(kNHWC_N);
+  conv_param->input_h_ = this->inputs_.front()->shape().at(kNHWC_H);
+  conv_param->input_w_ = this->inputs_.front()->shape().at(kNHWC_W);
+  conv_param->input_channel_ = this->inputs_.front()->shape().at(kNHWC_C);
+  conv_param->output_channel_ = this->inputs_.at(kWeightIndex)->shape().at(kNHWC_N);
+  auto origin_weight = reinterpret_cast<float *>(inputs_.at(kWeightIndex)->Data());
   packed_weight_ = new Packed;
   PackWeightFp32(origin_weight, (ConvParameter *)opParameter, packed_weight_);
-  return 0;
-}
-
-int ConvolutionCPUKernel::InferShape() {
-  if (2 != this->inputs_.size() && 3 != this->inputs_.size()) {
-    MS_LOG(ERROR) << "Add should has two or three inputs";
-    return -1;
-  }
-  if (1 != this->outputs_.size()) {
-    MS_LOG(ERROR) << "Add should has one outputs";
-    return -1;
-  }
-  auto *input_tensor = inputs_.front();
-  auto *weight_tensor = inputs_.at(1);
-  auto *out_tensor = outputs_.front();
-  MS_ASSERT(input_tensor != nullptr);
-  MS_ASSERT(out_tensor != nullptr);
-
-  auto in_shape = input_tensor->shape();
-  int input_h = in_shape.at(1);
-  int input_w = in_shape.at(2);
-  int output_w = 0, output_h = 0;
-
-  ConvInferShape((ConvParameter *)opParameter, input_h, input_w, &output_h, &output_w);
-
-  std::vector<int> out_shape{input_tensor->shape()};
-  out_shape.at(1) = output_h;
-  out_shape.at(2) = output_w;
-  out_shape.at(3) = weight_tensor->shape()[0];
-  out_tensor->set_shape(out_shape);
-  out_tensor->set_data_type(input_tensor->data_type());
-  auto conv_param = (ConvParameter *)opParameter;
-  conv_param->output_h_ = output_h;
-  conv_param->output_w_ = output_w;
   return 0;
 }
 
 int ConvolutionCPUKernel::ReSize() { return 0; }
 
 int ConvolutionCPUKernel::Run() {
-  auto input_tensor = inputs_.at(0);
+  auto input_tensor = inputs_.at(kInputIndex);
   auto input_addr = reinterpret_cast<float *>(input_tensor->Data());
   float *bias_addr = nullptr;
-  if (inputs_.size() == 3) {
-    bias_addr = reinterpret_cast<float *>(inputs_.at(2)->Data());
-  } else if (inputs_.size() == 2) {
+  if (inputs_.size() == kInputSize2) {
+    bias_addr = reinterpret_cast<float *>(inputs_.at(kBiasIndex)->Data());
+  } else if (inputs_.size() == kInputSize1) {
     size_t bias_size = ((ConvParameter *)opParameter)->output_channel_ * sizeof(float);
     auto zero_bias = static_cast<float *>(malloc(bias_size));
     memset(zero_bias, 0, bias_size);
@@ -90,7 +54,7 @@ int ConvolutionCPUKernel::Run() {
   } else {
     MS_LOG(ERROR) << "inputs size should be 2 or 3.";
   }
-  auto output_addr = reinterpret_cast<float *>(outputs_.at(0)->Data());
+  auto output_addr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
 
   ConvFp32(input_addr, packed_weight_, bias_addr, output_addr, ((ConvParameter *)opParameter));
   std::cout << "run succ" << std::endl;
@@ -98,9 +62,8 @@ int ConvolutionCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuConvFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                             const std::vector<tensor::Tensor *> &outputs,
-                                             OpParameter *opParameter, const lite::Context *ctx,
-                                             const kernel::KernelKey &desc) {
+                                             const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                             const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Conv2D);
   //  parameter->name = opDef.name()->str().data();

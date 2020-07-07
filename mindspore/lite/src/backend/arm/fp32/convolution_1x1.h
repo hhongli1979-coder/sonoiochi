@@ -26,13 +26,13 @@
 #include "src/backend/arm/opclib/op_comm.h"
 #include "src/backend/arm/opclib/winograd_transform.h"
 #include "src/backend/arm/opclib/strassen_matmul.h"
-#include "src/backend/arm/base/convolution_common.h"
+#include "src/backend/arm/base/convolution_base.h"
 
 namespace mindspore::kernel {
-class Convolution1x1CPUKernel : public LiteKernel {
+class Convolution1x1CPUKernel : public ConvolutionBaseCPUKernel {
   explicit Convolution1x1CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                    const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {
+      : ConvolutionBaseCPUKernel(parameter, inputs, outputs) {
     conv_param_ = ((ConvParameter *)opParameter);
   };
   ~Convolution1x1CPUKernel() {
@@ -46,7 +46,6 @@ class Convolution1x1CPUKernel : public LiteKernel {
 
   int Init() override;
   int Run() override;
-  int InferShape() override;
   int ReSize() override;
 
  private:

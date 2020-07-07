@@ -21,24 +21,22 @@
 #include "ir/anf.h"
 #include "session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/opclib.h"
+#include "src/backend/arm/base/convolution_base.h"
 
 namespace mindspore::kernel {
-class ConvolutionCPUKernel : public LiteKernel {
+class ConvolutionCPUKernel : public ConvolutionBaseCPUKernel {
  public:
   ConvolutionCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                        const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs){};
+      : ConvolutionBaseCPUKernel(parameter, inputs, outputs) {};
   ~ConvolutionCPUKernel() override { delete packed_weight_; };
 
   int Init() override;
-  int InferShape() override;
   int ReSize() override;
   int Run() override;
 
  private:
   Packed *packed_weight_{};
-  // todo delete later
-  float *weight_data{};
 };
 }  // namespace mindspore::kernel
 

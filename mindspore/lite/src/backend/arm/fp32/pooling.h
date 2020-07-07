@@ -32,7 +32,7 @@ class PoolingCPUKernel : public LiteKernel {
  public:
   explicit PoolingCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                             const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs){};
+      : LiteKernel(parameter, inputs, outputs) {};
   ~PoolingCPUKernel() override = default;
 
   int TfPadding(int input_w, int input_h, int &output_w, int &output_h);

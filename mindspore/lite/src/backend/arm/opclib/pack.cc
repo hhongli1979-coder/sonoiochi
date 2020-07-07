@@ -412,12 +412,36 @@ void Im2ColPackUnitUint8(uint8_t *input_data, ConvParameter *conv_param, uint8_t
   }        // tile num loop
 }
 
+void PackInputToC8Uint8(const uint8_t *input_data, int16_t *packed_input, ConvParameter *conv_param) {
+  int in_batch = conv_param->input_batch_;
+  int in_channel = conv_param->input_channel_;
+  int in_h = conv_param->input_h_;
+  int in_w = conv_param->input_w_;
+  int ic8 = UP_DIV(in_channel, 8);
+
+  for (int b = 0; b < in_batch; b++) {
+    int src_batch_offset = b * in_channel * in_h * in_w;
+    int dst_batch_offset = b * ic8 * 8 * in_h * in_w;
+    for (int c = 0; c < in_channel; c++) {
+      int ic8_block = c / 8;
+      int ic8_res = c % 8;
+      int src_c_offset = src_batch_offset + c;
+      int dst_c_offset = dst_batch_offset + ic8_block * 8 * in_h * in_w + ic8_res;
+      for (int k = 0; k < in_w * in_h; k++) {
+        int src_plane_offset = src_c_offset + k * in_channel;
+        int dst_plane_offset = dst_c_offset + k * 8;
+        (packed_input + dst_plane_offset)[0] = (int16_t)(input_data + src_plane_offset)[0];
+      }
+    }
+  }
+}
+
 void PackWeightToC8Uint8(const uint8_t *origin_weight_data, int16_t *packed_weight_data, ConvParameter *conv_param) {
   // origin weight format : ohwi
   int input_channel = conv_param->input_channel_;
   int ic8 = UP_DIV(input_channel, C8NUM);
   int output_channel = conv_param->output_channel_;
-  int filter_zp = conv_param->quant_arg_.weight_zero_point_[0];
+  int filter_zp = conv_param->quant_arg_.weight_zero_point_;
   int kernel_plane = conv_param->kernel_h_ * conv_param->kernel_w_;
 
   for (int k = 0; k < kernel_plane; k++) {

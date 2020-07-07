@@ -14,58 +14,44 @@
  * limitations under the License.
  */
 
-#include <cstring>
-#include "src/backend/arm/base/convolution_common.h"
+#include "src/backend/arm/base/convolution_base.h"
 
 using mindspore::schema::ActivationType;
 using mindspore::schema::PadMode;
 
 namespace mindspore::kernel {
-void InitConvParam(const CNodePtr &kernel_node, ConvParameter *conv_param) {
-  // assume format NHWC
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  std::vector<size_t> src_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  conv_param->input_batch_ = src_shape[0];
-  conv_param->input_h_ = src_shape[1];
-  conv_param->input_w_ = src_shape[2];
-  conv_param->input_channel_ = src_shape[3];
-  std::vector<size_t> dst_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
-  conv_param->output_batch_ = dst_shape[0];
-  conv_param->output_h_ = dst_shape[1];
-  conv_param->output_w_ = dst_shape[2];
-  conv_param->output_channel_ = dst_shape[3];
-
-  std::vector<size_t> weight_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
-  conv_param->kernel_h_ = weight_shape[1];
-  conv_param->kernel_w_ = weight_shape[2];
-  auto stride = AnfAlgo::GetNodeAttr<std::vector<int>>(kernel_node, "stride");
-  conv_param->stride_h_ = stride[1];
-  conv_param->stride_w_ = stride[2];
-  auto dilation = AnfAlgo::GetNodeAttr<std::vector<int>>(kernel_node, "dilation");
-  conv_param->dilation_h_ = dilation[1];
-  conv_param->dilation_w_ = dilation[2];
-  auto pad = AnfAlgo::GetNodeAttr<std::vector<int>>(kernel_node, "pad");
-  conv_param->pad_h_ = pad[1];
-  conv_param->pad_w_ = pad[2];
-
-  auto anf_pad_mode = const_cast<char *>(AnfAlgo::GetNodeAttr<std::string>(kernel_node, "pad_mode").c_str());
-  std::string pad_same = "pad_same";
-
-  // todo
-  if (std::string(anf_pad_mode) == pad_same) {
-    //    conv_param->pad_mode_ = pad_same.c_str();
-    conv_param->pad_h_ = ((conv_param->output_h_ - 1) * conv_param->stride_h_ +
-                          (conv_param->kernel_h_ - 1) * conv_param->dilation_h_ + 1 - conv_param->input_h_) /
-                         2;
-    conv_param->pad_w_ = ((conv_param->output_w_ - 1) * conv_param->stride_w_ +
-                          (conv_param->kernel_w_ - 1) * conv_param->dilation_w_ + 1 - conv_param->input_w_) /
-                         2;
+int ConvolutionBaseCPUKernel::InferShape() {
+  if (kInputSize1 != this->inputs_.size() && kInputSize2 != this->inputs_.size()) {
+    MS_LOG(ERROR) << "Add should has two or three inputs";
+    return -1;
   }
-  // todo
-  // set quant param if data type is uint8
-  InitQuantParam(conv_param);
-  uint8_t out_min = 0, out_max = 0;
-  CalculateOutActivationRange(out_min, out_max, conv_param);
+  if (1 != this->outputs_.size()) {
+    MS_LOG(ERROR) << "Add should has one outputs";
+    return -1;
+  }
+  auto *input_tensor = inputs_.front();
+  auto *weight_tensor = inputs_.at(kWeightIndex);
+  auto *out_tensor = outputs_.front();
+  MS_ASSERT(input_tensor != nullptr);
+  MS_ASSERT(out_tensor != nullptr);
+
+  auto in_shape = input_tensor->shape();
+  int input_h = in_shape.at(kNHWC_H);
+  int input_w = in_shape.at(kNHWC_W);
+  int output_w = 0, output_h = 0;
+
+  ConvInferShape((ConvParameter *)opParameter, input_h, input_w, &output_h, &output_w);
+
+  std::vector<int> out_shape{input_tensor->shape()};
+  out_shape.at(kNHWC_H) = output_h;
+  out_shape.at(kNHWC_W) = output_w;
+  out_shape.at(kNHWC_C) = weight_tensor->shape()[kNHWC_N];
+  out_tensor->set_shape(out_shape);
+  out_tensor->set_data_type(input_tensor->data_type());
+  auto conv_param = (ConvParameter *)opParameter;
+  conv_param->output_h_ = output_h;
+  conv_param->output_w_ = output_w;
+  return 0;
 }
 
 void InitConvParam(ConvParameter *conv_param) {

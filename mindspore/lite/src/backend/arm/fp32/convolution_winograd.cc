@@ -17,7 +17,6 @@
 #include "src/backend/arm/fp32/convolution_winograd.h"
 #include "schema/anf_ir_generated.h"
 #include "src/kernel_registry.h"
-#include "src/backend/arm/base/convolution_common.h"
 
 using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -25,34 +24,22 @@ using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_Conv2D;
 
 namespace mindspore::kernel {
-void ConvolutionWinogradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  InitConvParam(kernel_node, conv_param_);
-  SelectOutputUnit(conv_param_);
-}
+//void ConvolutionWinogradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
+//  MS_EXCEPTION_IF_NULL(kernel_node);
+//  InitConvParam(kernel_node, conv_param_);
+//  SelectOutputUnit(conv_param_);
+//}
 
 int ConvolutionWinogradCPUKernel::Init() { return 0; }
-
-int ConvolutionWinogradCPUKernel::InferShape() { return 0; }
 
 int ConvolutionWinogradCPUKernel::ReSize() { return 0; }
 
 int ConvolutionWinogradCPUKernel::Run() {
-  auto input_tensor = inputs_.at(0);
+  auto input_tensor = inputs_.at(kInputIndex);
   auto input_addr = reinterpret_cast<float *>(input_tensor->Data());
-  auto weight_addr = reinterpret_cast<float *>(inputs_.at(1)->Data());
+  auto weight_addr = reinterpret_cast<float *>(inputs_.at(kWeightIndex)->Data());
   float *bias_addr = nullptr;
-  if (inputs_.size() == 3) {
-    bias_addr = reinterpret_cast<float *>(inputs_.at(2)->Data());
-  } else if (inputs_.size() == 2) {
-    size_t bias_size = ((ConvParameter *)opParameter)->output_channel_ * sizeof(float);
-    auto zero_bias = static_cast<float *>(malloc(bias_size));
-    memset(zero_bias, 0, bias_size);
-    bias_addr = zero_bias;
-  } else {
-    MS_LOG(ERROR) << "inputs size should be 2 or 3.";
-  }
-  auto output_addr = reinterpret_cast<float *>(outputs_.at(0)->Data());
+  auto output_addr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
 
   ConvWinogardFp32(input_addr, weight_addr, bias_addr, output_addr, ((ConvParameter *)opParameter), output_unit);
   return 0;

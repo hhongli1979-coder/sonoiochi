@@ -27,16 +27,13 @@ class SoftmaxCPUKernel : public LiteKernel {
  public:
   explicit SoftmaxCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                             const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs){};
+      : LiteKernel(parameter, inputs, outputs) {};
   ~SoftmaxCPUKernel() override = default;
 
   int Init() override;
   int InferShape() override;
   int ReSize() override;
   int Run() override;
-
- private:
-  uint8_t data_shape_{0};
 };
 }  // namespace mindspore::kernel
 

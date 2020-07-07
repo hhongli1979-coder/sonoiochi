@@ -19,21 +19,6 @@
 namespace mindspore::kernel {
 int Convolution1x1CPUKernel::ReSize() { return 0; }
 
-int Convolution1x1CPUKernel::InferShape() {
-  auto *input_tensor = inputs_.front();
-  auto *weight_tensor = inputs_.at(1);
-  auto *out_tensor = outputs_.front();
-  auto in_shape = input_tensor->shape();
-
-  int output_w = 0, output_h = 0;
-  ConvInferShape((ConvParameter *)opParameter, in_shape.at(1), in_shape.at(2), &output_h, &output_w);
-
-  std::vector<int> out_shape = {in_shape.at(0), output_h, output_w, weight_tensor->shape()[0]};
-  out_tensor->set_shape(out_shape);
-  out_tensor->set_data_type(input_tensor->data_type());
-  return 0;
-}
-
 void Convolution1x1CPUKernel::InitConv1x1MatmulParam() {
   matmul_param_ = new StrassenMatMulParameter();
   matmul_param_->row_ = conv_param_->output_h_ * conv_param_->output_w_;

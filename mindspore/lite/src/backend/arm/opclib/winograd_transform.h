@@ -92,7 +92,7 @@ void Conv3x3Fp16OutputTransform(const float16_t *gemm_out, float16_t *out_data, 
 // for uint8 convolution 3x3 filter/input/output transform
 void Conv3x3Uint8InputUnit(int16_t *tmp_data, int16_t *trans_input_data, size_t step, int input_zp);
 
-void Conv3x3Uint8InputTransform(const uint8_t *input_data, int16_t *trans_input, int16_t *tmp_data, int start_index,
+void Conv3x3Uint8InputTransform(const int16_t *input_data, int16_t *trans_input, int16_t *tmp_data, int start_index,
                                 int real_cal_num, int out_w_block, ConvParameter *conv_param);
 
 void Conv3x3Uint8FilterTransform(const int16_t *weight_data, int16_t *trans_weight, int iC8, int output_channel,

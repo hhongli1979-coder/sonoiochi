@@ -27,7 +27,7 @@ class ConcatUint8CPUKernel : public LiteKernel {
  public:
   explicit ConcatUint8CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                 const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs){};
+      : LiteKernel(parameter, inputs, outputs) {};
   ~ConcatUint8CPUKernel() override { delete quant_concat_parm_; };
   void InitKernel(const CNodePtr &kernel_node);
 
@@ -37,7 +37,6 @@ class ConcatUint8CPUKernel : public LiteKernel {
   int Run() override;
 
  private:
-  uint8_t data_shape_{0};
   QuantConcatParam *quant_concat_parm_{};
 };
 }  // namespace mindspore::kernel

@@ -1224,18 +1224,18 @@ void Conv3x3Fp16FilterTransform(const float16_t *weight_data, float16_t *trans_w
       float16x4_t dst22 = vmul_n_f16(vsub_f16(vadd_f16(g02, g22), g12), -0.1666666666667);
 
       float16x4_t dst30 = vadd_f16(vmul_n_f16(g10, 0.08333333333333),
-                                    vadd_f16(vmul_n_f16(g00, 0.04166666666667), vmul_n_f16(g20, 0.1666666666667)));
+                                   vadd_f16(vmul_n_f16(g00, 0.04166666666667), vmul_n_f16(g20, 0.1666666666667)));
       float16x4_t dst31 = vadd_f16(vmul_n_f16(g11, 0.08333333333333),
-                                    vadd_f16(vmul_n_f16(g01, 0.04166666666667), vmul_n_f16(g21, 0.1666666666667)));
+                                   vadd_f16(vmul_n_f16(g01, 0.04166666666667), vmul_n_f16(g21, 0.1666666666667)));
       float16x4_t dst32 = vadd_f16(vmul_n_f16(g12, 0.08333333333333),
-                                    vadd_f16(vmul_n_f16(g02, 0.04166666666667), vmul_n_f16(g22, 0.1666666666667)));
+                                   vadd_f16(vmul_n_f16(g02, 0.04166666666667), vmul_n_f16(g22, 0.1666666666667)));
 
       float16x4_t dst40 = vsub_f16(vadd_f16(vmul_n_f16(g00, 0.04166666666667), vmul_n_f16(g20, 0.1666666666667)),
-                                    vmul_n_f16(g10, 0.08333333333333));
+                                   vmul_n_f16(g10, 0.08333333333333));
       float16x4_t dst41 = vsub_f16(vadd_f16(vmul_n_f16(g01, 0.04166666666667), vmul_n_f16(g21, 0.1666666666667)),
-                                    vmul_n_f16(g11, 0.08333333333333));
+                                   vmul_n_f16(g11, 0.08333333333333));
       float16x4_t dst42 = vsub_f16(vadd_f16(vmul_n_f16(g02, 0.04166666666667), vmul_n_f16(g22, 0.1666666666667)),
-                                    vmul_n_f16(g12, 0.08333333333333));
+                                   vmul_n_f16(g12, 0.08333333333333));
 
       float16x4_t dst50 = g20;
       float16x4_t dst51 = g21;
@@ -1245,54 +1245,54 @@ void Conv3x3Fp16FilterTransform(const float16_t *weight_data, float16_t *trans_w
       float16x4_t m01 = vmul_n_f16(vadd_f16(dst00, vadd_f16(dst01, dst02)), -0.1666666666667);
       float16x4_t m02 = vmul_n_f16(vsub_f16(vadd_f16(dst00, dst02), dst01), -0.1666666666667);
       float16x4_t m03 = vadd_f16(vmul_n_f16(dst01, 0.08333333333333),
-                                  vadd_f16(vmul_n_f16(dst00, 0.04166666666667), vmul_n_f16(dst02, 0.1666666666667)));
+                                 vadd_f16(vmul_n_f16(dst00, 0.04166666666667), vmul_n_f16(dst02, 0.1666666666667)));
       float16x4_t m04 = vsub_f16(vadd_f16(vmul_n_f16(dst00, 0.04166666666667), vmul_n_f16(dst02, 0.1666666666667)),
-                                  vmul_n_f16(dst01, 0.08333333333333));
+                                 vmul_n_f16(dst01, 0.08333333333333));
       float16x4_t m05 = dst02;
 
       float16x4_t m10 = vmul_n_f16(dst10, 0.25);
       float16x4_t m11 = vmul_n_f16(vadd_f16(dst10, vadd_f16(dst11, dst12)), -0.1666666666667);
       float16x4_t m12 = vmul_n_f16(vsub_f16(vadd_f16(dst10, dst12), dst11), -0.1666666666667);
       float16x4_t m13 = vadd_f16(vmul_n_f16(dst11, 0.08333333333333),
-                                  vadd_f16(vmul_n_f16(dst10, 0.04166666666667), vmul_n_f16(dst12, 0.1666666666667)));
+                                 vadd_f16(vmul_n_f16(dst10, 0.04166666666667), vmul_n_f16(dst12, 0.1666666666667)));
       float16x4_t m14 = vsub_f16(vadd_f16(vmul_n_f16(dst10, 0.04166666666667), vmul_n_f16(dst12, 0.1666666666667)),
-                                  vmul_n_f16(dst11, 0.08333333333333));
+                                 vmul_n_f16(dst11, 0.08333333333333));
       float16x4_t m15 = dst12;
 
       float16x4_t m20 = vmul_n_f16(dst20, 0.25);
       float16x4_t m21 = vmul_n_f16(vadd_f16(dst20, vadd_f16(dst21, dst22)), -0.1666666666667);
       float16x4_t m22 = vmul_n_f16(vsub_f16(vadd_f16(dst20, dst22), dst21), -0.1666666666667);
       float16x4_t m23 = vadd_f16(vmul_n_f16(dst21, 0.08333333333333),
-                                  vadd_f16(vmul_n_f16(dst20, 0.04166666666667), vmul_n_f16(dst22, 0.1666666666667)));
+                                 vadd_f16(vmul_n_f16(dst20, 0.04166666666667), vmul_n_f16(dst22, 0.1666666666667)));
       float16x4_t m24 = vsub_f16(vadd_f16(vmul_n_f16(dst20, 0.04166666666667), vmul_n_f16(dst22, 0.1666666666667)),
-                                  vmul_n_f16(dst21, 0.08333333333333));
+                                 vmul_n_f16(dst21, 0.08333333333333));
       float16x4_t m25 = dst22;
 
       float16x4_t m30 = vmul_n_f16(dst30, 0.25);
       float16x4_t m31 = vmul_n_f16(vadd_f16(dst30, vadd_f16(dst31, dst32)), -0.1666666666667);
       float16x4_t m32 = vmul_n_f16(vsub_f16(vadd_f16(dst30, dst32), dst31), -0.1666666666667);
       float16x4_t m33 = vadd_f16(vmul_n_f16(dst31, 0.08333333333333),
-                                  vadd_f16(vmul_n_f16(dst30, 0.04166666666667), vmul_n_f16(dst32, 0.1666666666667)));
+                                 vadd_f16(vmul_n_f16(dst30, 0.04166666666667), vmul_n_f16(dst32, 0.1666666666667)));
       float16x4_t m34 = vsub_f16(vadd_f16(vmul_n_f16(dst30, 0.04166666666667), vmul_n_f16(dst32, 0.1666666666667)),
-                                  vmul_n_f16(dst31, 0.08333333333333));
+                                 vmul_n_f16(dst31, 0.08333333333333));
       float16x4_t m35 = dst32;
 
       float16x4_t m40 = vmul_n_f16(dst40, 0.25);
       float16x4_t m41 = vmul_n_f16(vadd_f16(dst40, vadd_f16(dst41, dst42)), -0.1666666666667);
       float16x4_t m42 = vmul_n_f16(vsub_f16(vadd_f16(dst40, dst42), dst41), -0.1666666666667);
       float16x4_t m43 = vadd_f16(vmul_n_f16(dst41, 0.08333333333333),
-                                  vadd_f16(vmul_n_f16(dst40, 0.04166666666667), vmul_n_f16(dst42, 0.1666666666667)));
+                                 vadd_f16(vmul_n_f16(dst40, 0.04166666666667), vmul_n_f16(dst42, 0.1666666666667)));
       float16x4_t m44 = vsub_f16(vadd_f16(vmul_n_f16(dst40, 0.04166666666667), vmul_n_f16(dst42, 0.1666666666667)),
-                                  vmul_n_f16(dst41, 0.08333333333333));
+                                 vmul_n_f16(dst41, 0.08333333333333));
       float16x4_t m45 = dst42;
 
       float16x4_t m50 = vmul_n_f16(dst50, 0.25);
       float16x4_t m51 = vmul_n_f16(vadd_f16(dst50, vadd_f16(dst51, dst52)), -0.1666666666667);
       float16x4_t m52 = vmul_n_f16(vsub_f16(vadd_f16(dst50, dst52), dst51), -0.1666666666667);
       float16x4_t m53 = vadd_f16(vmul_n_f16(dst51, 0.08333333333333),
-                                  vadd_f16(vmul_n_f16(dst50, 0.04166666666667), vmul_n_f16(dst52, 0.1666666666667)));
+                                 vadd_f16(vmul_n_f16(dst50, 0.04166666666667), vmul_n_f16(dst52, 0.1666666666667)));
       float16x4_t m54 = vsub_f16(vadd_f16(vmul_n_f16(dst50, 0.04166666666667), vmul_n_f16(dst52, 0.1666666666667)),
-                                  vmul_n_f16(dst51, 0.08333333333333));
+                                 vmul_n_f16(dst51, 0.08333333333333));
       float16x4_t m55 = dst52;
 
       for (int i = 0; i < 4; i++) {
@@ -1480,30 +1480,6 @@ void Conv3x3Fp16OutputTransform(const float16_t *gemm_out, float16_t *out_data, 
 #endif
 
 // uint8 conv3x3
-void AssignTmpBuffer(int ic, int input_channel, int input_width, int input_zp, int real_x_start, int real_x_end,
-                     int real_y_start, int real_y_end, int src_plane_offset, int16_t *tmp_data,
-                     const uint8_t *input_data) {
-  // clear tmp buffer
-  for (int i = 0; i < 16 * 8; i++) tmp_data[i] = input_zp;
-
-  // get real input block with padding
-  int src_ic8_offset = src_plane_offset + ic * C8NUM;
-  for (int interval = real_y_start; interval < real_y_end; interval++) {
-    int src_y_offset = src_ic8_offset + interval * input_width * input_channel + real_x_start * input_channel;
-    int dst_y_offset = interval * 4 * C8NUM + real_x_start * C8NUM;
-    for (int j = 0; j < (real_x_end - real_x_start); j++) {
-      int src_x_offset = src_y_offset + j * input_channel;
-      int dst_x_offset = dst_y_offset + j * C8NUM;
-      int16_t *src_addr = (int16_t *)input_data + src_x_offset;
-      int16_t *dst_addr = tmp_data + dst_x_offset;
-      int remainder = (input_channel - ic * C8NUM) < C8NUM ? (input_channel - ic * C8NUM) : C8NUM;
-      for (int k = 0; k < remainder; k++) {
-        (dst_addr + k)[0] = (src_addr + k)[0];
-      }
-    }
-  }
-}
-
 void Conv3x3Uint8InputUnit(int16_t *tmp_data, int16_t *trans_input_data, size_t step, int input_zp) {
 #ifdef ENABLE_ARM
   int16x8_t zp = vdupq_n_s16(input_zp);
@@ -1673,7 +1649,7 @@ void Conv3x3Uint8InputUnit(int16_t *tmp_data, int16_t *trans_input_data, size_t 
 #endif
 }
 
-void Conv3x3Uint8InputTransform(const uint8_t *input_data, int16_t *trans_input, int16_t *tmp_data, int start_index,
+void Conv3x3Uint8InputTransform(const int16_t *input_data, int16_t *trans_input, int16_t *tmp_data, int start_index,
                                 int real_cal_num, int out_w_block, ConvParameter *conv_param) {
   // input data format : nhwc
   int input_channel = conv_param->input_channel_;
@@ -1682,7 +1658,7 @@ void Conv3x3Uint8InputTransform(const uint8_t *input_data, int16_t *trans_input,
   int pad_w = conv_param->pad_w_;
   int pad_h = conv_param->pad_h_;
   QuantArg quant_arg = conv_param->quant_arg_;
-  int input_zp = quant_arg.input_zero_point_[0];
+  int input_zp = quant_arg.input_zero_point_;
   int ic8 = UP_DIV(input_channel, C8NUM);
 
   for (int cal_id = 0; cal_id < real_cal_num; cal_id++) {
@@ -1698,9 +1674,14 @@ void Conv3x3Uint8InputTransform(const uint8_t *input_data, int16_t *trans_input,
     int dst_plane_offset = cal_id * C8NUM;
     for (int ic = 0; ic < ic8; ic++) {
       // copy data from origin input to tmp buffer
-      AssignTmpBuffer(ic, input_channel, input_width, input_zp, real_x_start, real_x_end, real_y_start, real_y_end,
-                      src_plane_offset, tmp_data, input_data);
+      for (int i = 0; i < 16 * 8; i++) tmp_data[i] = input_zp;
 
+      int src_c8_offset = src_plane_offset + ic * 8 * input_height * input_width;
+      for (int j = real_y_start; j < real_y_end; j++) {
+        const int16_t *src = input_data + src_c8_offset + j * 8 * input_width + 8 * real_x_start;
+        int16_t *dst = tmp_data + 8 * 4 * j + 8 * real_x_start;
+        memcpy(dst, src, (real_x_end - real_x_start) * 8 * sizeof(int16_t));
+      }
       // input transform
       int dst_ic8_offset = dst_plane_offset + ic * 8 * C8NUM;
       size_t dst_step = ic8 * C8NUM * 8;
@@ -1980,7 +1961,7 @@ void Conv3x3Uint8OutputUnit(const int32_t *gemm_out, const int32_t *bias_data, u
   int left_shift = conv_param->quant_arg_.left_shift_;
   int right_shift = conv_param->quant_arg_.right_shift_;
   int quant_multiplier = conv_param->quant_arg_.quant_multiplier_;
-  int output_zp = conv_param->quant_arg_.output_zero_point_[0];
+  int output_zp = conv_param->quant_arg_.output_zero_point_;
   int out_min = conv_param->quant_arg_.out_act_min_;
   int out_max = conv_param->quant_arg_.out_act_max_;
 
@@ -2171,11 +2152,11 @@ void Conv3x3Uint8OutputTransform(const int32_t *gemm_out, uint8_t *out_data, con
     int out_w_index = (start_index + i) % out_w_block;
     int out_h_index = (start_index + i) / out_w_block;
     int src_tile_offset = i * oc4 * C4NUM * 16;
-    int dst_tile_offset = output_channel * (out_w_index * OUPUT_UNIT + out_h_index * OUPUT_UNIT * output_w);
+    int dst_tile_offset = C4NUM * (out_w_index * OUPUT_UNIT + out_h_index * OUPUT_UNIT * output_w);
 
     for (int j = 0; j < oc4; j++) {
       int src_oc4_offset = src_tile_offset + j * 16 * C4NUM;
-      int dst_oc4_offset = dst_tile_offset + j * C4NUM;
+      int dst_oc4_offset = dst_tile_offset + j * C4NUM * output_h * output_w;
       const int32_t *src_ptr = gemm_out + src_oc4_offset;
       const int32_t *bias_ptr = bias_data + j * C4NUM;
       uint8_t *dst_ptr = out_data + dst_oc4_offset;

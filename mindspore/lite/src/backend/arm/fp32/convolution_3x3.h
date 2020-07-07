@@ -21,21 +21,21 @@
 #include "ir/anf.h"
 #include "session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/opclib.h"
+#include "src/backend/arm/base/convolution_base.h"
 #include "src/backend/arm/opclib/winograd_transform.h"
 
 namespace mindspore::kernel {
-class Convolution3x3CPUKernel : public LiteKernel {
+class Convolution3x3CPUKernel : public ConvolutionBaseCPUKernel {
  public:
   Convolution3x3CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                           const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs){};
+      : ConvolutionBaseCPUKernel(parameter, inputs, outputs) {};
   ~Convolution3x3CPUKernel() override {
     free(transformed_filter_addr_);
     free(bias_data_);
   };
 
   int Init() override;
-  int InferShape() override;
   int ReSize() override;
   int Run() override;
 

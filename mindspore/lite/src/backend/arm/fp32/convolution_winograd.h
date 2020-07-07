@@ -23,27 +23,21 @@
 #include "session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/winograd_utils.h"
 #include "src/backend/arm/opclib/opclib.h"
+#include "src/backend/arm/base/convolution_base.h"
 
 namespace mindspore::kernel {
-class ConvolutionWinogradCPUKernel : public LiteKernel {
+class ConvolutionWinogradCPUKernel : public ConvolutionBaseCPUKernel {
  public:
   explicit ConvolutionWinogradCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                         const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs){};
+      : ConvolutionBaseCPUKernel(parameter, inputs, outputs) {};
   ~ConvolutionWinogradCPUKernel() override { delete conv_param_; };
-  void InitKernel(const CNodePtr &kernel_node);
 
   int Init() override;
-  int InferShape() override;
   int ReSize() override;
   int Run() override;
 
  private:
-  uint8_t data_shape_{0};
-  std::vector<size_t> input_shape_;
-  std::vector<size_t> weight_shape_;
-  std::vector<size_t> bias_shape_;
-  std::vector<size_t> output_shape_;
   int output_unit{};
   ConvParameter *conv_param_{};
 };

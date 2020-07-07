@@ -42,6 +42,8 @@ struct Packed {
 
 struct ConvParameter {
   OpParameter op_parameter;
+  QuantArg quant_arg_;
+  ActivationTypeEnum act_type_;
   int kernel_h_;
   int kernel_w_;
   int stride_h_;
@@ -56,7 +58,6 @@ struct ConvParameter {
   int pad_r_;
   int group_;
   int n_dim_;
-  char pad_mode_[100];
   int input_batch_;
   int input_h_;
   int input_w_;
@@ -65,8 +66,7 @@ struct ConvParameter {
   int output_h_;
   int output_w_;
   int output_channel_;
-  QuantArg quant_arg_;
-  ActivationTypeEnum act_type_;
+  char pad_mode_[100];
   char fmk_type_[100];
   char format_[100];
   char quant_type_[100];
