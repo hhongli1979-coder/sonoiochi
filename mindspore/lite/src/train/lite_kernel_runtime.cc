@@ -42,7 +42,7 @@ void LiteInferKernelRuntime::BindInputOutput(const session::KernelGraph *graph,
   for (const auto &graph_input : graph_inputs) {
     auto liteKernel = dynamic_cast<kernel::LiteKernel *>(AnfAlgo::GetKernelMod(graph_input));
     for (auto input_tensor : liteKernel->GetInputs()) {
-      if (input_tensor->IsConst() && input_tensor->Data() != nullptr) {
+      if (schema::NodeType_ValueNode == input_tensor->TensorType() && input_tensor->Data() != nullptr) {
         continue;
       }
       input_tensor->SetData(inputs[input_count]->Data());
@@ -75,7 +75,7 @@ bool LiteInferKernelRuntime::Run(session::KernelGraph *graph) {
     kernels.emplace_back(liteKernel);
   }
   kernel::LiteKernelUtil::TopoSortKernels(kernels);
-  auto ret = ExecuteKernels(kernels);
+  auto ret = Executor::Run(kernels);
   return 0 == ret;
 }
 }  // namespace mindspore::lite

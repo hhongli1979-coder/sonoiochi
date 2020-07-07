@@ -15,18 +15,19 @@
  */
 
 #include "src/kernel_registry.h"
-#include "schema/ms_generated.h"
+#include "mindspore/lite/src/backend/arm/fp32/convolution.h"
 
 using mindspore::kernel::KernelCreator;
 using mindspore::kernel::KernelKey;
 using mindspore::kernel::OP_ARCH;
+using mindspore::kernel::OP_ARCH::kCPU;
+using mindspore::schema::Primitive_Conv2D;
 
 namespace mindspore::lite {
 //build in kernel
-REG_OP(xxx);
+//REG_OP(kCPU, Primitive_Conv2D, CpuConvFp32KernelCreator)
 
-
-KernelRegistry::KernelRegistry() {}y
+KernelRegistry::KernelRegistry() {}
 
 KernelRegistry::~KernelRegistry() {}
 
@@ -45,7 +46,7 @@ KernelCreator KernelRegistry::GetOpCreator(const KernelKey &desc) {
 
 void KernelRegistry::RegOp(const KernelKey desc, KernelCreator creator) { creators[desc] = creator; }
 
-void KernelRegistry::RegOp(const OP_ARCH arch, const lite::OpT type, KernelCreator creator) {
+void KernelRegistry::RegOp(const OP_ARCH arch, const schema::Primitive type, KernelCreator creator) {
   KernelKey desc = {arch, type};
   creators[desc] = creator;
 }

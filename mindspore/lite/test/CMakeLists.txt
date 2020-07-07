@@ -9,24 +9,24 @@ set(TEST_SRC
         ${TEST_DIR}/common/common_test.cc
         ${TEST_DIR}/common/test_lite_main.cc
         ${TEST_DIR}/device/cpu/arm/graph_test.cc
-        ${TEST_DIR}/kernel/cpu/arm/common/pack_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/fullconnection_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/bias_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/reduce_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/pooling_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/data_trans_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/softmax_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/convolution_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/activation_fp32_test.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/convolution_depthwise_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/fused_batchnorm_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/reduce_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/mat_add_fp32_test.cc
-        ${TEST_DIR}/kernel/cpu/arm/uint8/convolution_uint8_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/arg_min_max_fp32_tests.cc
+#        ${TEST_DIR}/kernel/cpu/arm/common/pack_tests.cc
+#        ${TEST_DIR}/kernel/cpu/arm/fp32/fullconnection_fp32_tests.cc
+#        ${TEST_DIR}/kernel/cpu/arm/fp32/bias_fp32_tests.cc
+#        ${TEST_DIR}/kernel/cpu/arm/fp32/reduce_fp32_tests.cc
+#        ${TEST_DIR}/kernel/cpu/arm/fp32/pooling_fp32_tests.cc
+#        ${TEST_DIR}/kernel/cpu/arm/fp32/data_trans_fp32_tests.cc
+#        ${TEST_DIR}/kernel/cpu/arm/fp32/softmax_fp32_tests.cc
+#        ${TEST_DIR}/kernel/cpu/arm/fp32/convolution_fp32_tests.cc
+#        ${TEST_DIR}/kernel/cpu/arm/fp32/activation_fp32_test.cc
+#        ${TEST_DIR}/kernel/cpu/arm/fp32/convolution_depthwise_fp32_tests.cc
+#        ${TEST_DIR}/kernel/cpu/arm/fp32/fused_batchnorm_fp32_tests.cc
+#        ${TEST_DIR}/kernel/cpu/arm/fp32/reduce_fp32_tests.cc
+#        ${TEST_DIR}/kernel/cpu/arm/fp32/mat_add_fp32_test.cc
+#        ${TEST_DIR}/kernel/cpu/arm/uint8/convolution_uint8_tests.cc
+#        ${TEST_DIR}/kernel/cpu/arm/fp32/arg_min_max_fp32_tests.cc
         ${TEST_DIR}../../../../mindspore/ccsrc/tools/lite/common/utils.cc
         ${LITE_DIR}/tools/common/file_utils.cc
-        ${LITE_DIR}/src/fb_to_anf/minnie_build_graph.cc
+        ${LITE_DIR}/src/load_anf/load_anf.cc
         ${TEST_DIR}/device/cpu/arm/train_test.cc
 )
 

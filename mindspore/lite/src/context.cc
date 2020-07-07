@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "src/context.h"
+#include "include/context.h"
 
 namespace mindspore::lite {
 Context::Context() { allocator = Allocator::Create(); }

@@ -25,11 +25,11 @@
 namespace mindspore::kernel {
 class FullconnectionCPUKernel : public LiteKernel {
  public:
-  explicit FullconnectionCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+  explicit FullconnectionCPUKernel(schema::Primitive *primitive, const std::vector<tensor::Tensor *> &inputs,
                                    const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {
-    fc_param = (FullconnectionParameter *)parameter;
-  };
+      : LiteKernel(primitive, inputs, outputs){
+          //    fc_param = (FullconnectionParameter *)parameter;
+        };
   ~FullconnectionCPUKernel() override {
     free(a_c8_ptr_);
     free(b_r8_ptr_);
@@ -37,10 +37,12 @@ class FullconnectionCPUKernel : public LiteKernel {
     free(bias_ptr_);
   };
 
-  int Init() override;
   int InferShape() override;
   int ReSize() override;
   int Run() override;
+
+ private:
+  int Init();
 
  public:
   void InitFcPrarm(const std::vector<tensor::Tensor *> &inputs, const lite::OpDef &opDef);

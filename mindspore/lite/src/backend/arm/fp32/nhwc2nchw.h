@@ -26,15 +26,17 @@
 namespace mindspore::kernel {
 class Nhwc2NchwCPUKernel : public LiteKernel {
  public:
-  explicit Nhwc2NchwCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+  explicit Nhwc2NchwCPUKernel(schema::Primitive *primitive, const std::vector<tensor::Tensor *> &inputs,
                               const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs){};
+      : LiteKernel(primitive, inputs, outputs){};
   ~Nhwc2NchwCPUKernel() override = default;
 
-  int Init() override;
   int InferShape() override;
   int ReSize() override;
   int Run() override;
+
+ private:
+  int Init();
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_NHWC2NCHW_H_

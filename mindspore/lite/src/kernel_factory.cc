@@ -19,7 +19,7 @@
 #include <string>
 #include "utils/log_adapter.h"
 #include "src/populate_parameter.h"
-#include "schema/inner/ms_generated.h"
+#include "schema/anf_ir_generated.h"
 #include "ir/primitive_base.h"
 
 using mindspore::kernel::KernelKey;
@@ -27,9 +27,9 @@ using mindspore::kernel::LiteKernel;
 using mindspore::kernel::OP_ARCH;
 
 namespace mindspore::lite {
-static std::map<std::string, mindspore::lite::OpT> switch_map = {
-  {"Conv2D", OpT_Conv2D},
-  {"Matmul", OpT_MatMul},
+static std::map<std::string, schema::Primitive> switch_map = {
+  {"Conv2D", schema::Primitive_Conv2D},
+  {"Matmul", schema::Primitive_MatMul},
 };
 
 KernelFactory::KernelFactory() = default;
@@ -42,8 +42,9 @@ KernelFactory *KernelFactory::GetInstance() {
 }
 
 LiteKernel *KernelFactory::GetOp(const std::vector<tensor::Tensor *> &inputs,
-                                const std::vector<tensor::Tensor *> &outputs, const lite::OpDef &opDef,
+                                const std::vector<tensor::Tensor *> &outputs, const lite::Primitive *primitive,
                                 const Context *ctx) {
+  MS_EXCEPTION_IF_NULL(primitive);
   KernelKey desc;
   switch (ctx->deviceCtx.type) {
     case DeviceType::DT_CPU:
@@ -59,19 +60,18 @@ LiteKernel *KernelFactory::GetOp(const std::vector<tensor::Tensor *> &inputs,
       MS_LOG(ERROR) << "Unsupported DeviceType: " << ctx->deviceCtx.type;
       return nullptr;
   }
-  desc.type = opDef.attr_type();
-  auto parameter = kernel::PopulateParameter(opDef);
+  desc.type = primitive->Type();
   auto creator = KernelRegistry::GetInstance()->GetOpCreator(desc);
   if (creator != nullptr) {
-    auto op = creator(inputs, outputs, parameter, ctx, desc);
-    if (op != nullptr) {
-      return op;
+    auto *kernel = creator(inputs, outputs, primitive, ctx, desc);
+    if (kernel != nullptr) {
+      return kernel;
     } else {
-      MS_LOG(ERROR) << "Creator kernel failed for " << lite::EnumNameOpT(desc.type);
+      MS_LOG(ERROR) << "Creator kernel failed for " << schema::EnumNamePrimitive(desc.type);
       return nullptr;
     }
   } else {
-    MS_LOG(ERROR) << "Can not find OpCreator for " << lite::EnumNameOpT(desc.type);
+    MS_LOG(ERROR) << "Can not find OpCreator for " << schema::EnumNamePrimitive(desc.type);
     return nullptr;
   }
 }
@@ -95,23 +95,23 @@ LiteKernel *KernelFactory::GetOp(const std::vector<tensor::Tensor *> &inputs,
       return nullptr;
   }
 
-  if (!IsValueNode<Primitive>(cnode->input(0))) {
+  if (!IsValueNode<mindspore::Primitive>(cnode->input(0))) {
     MS_LOG(EXCEPTION) << "Op node is not primitive: " << cnode->ToString();
   }
   const PrimitivePtr &prim = GetValueNode<PrimitivePtr>(cnode->input(0));
   desc.type = switch_map[prim->name()];
-  auto parameter = kernel::PopulateParameter(cnode);
+  auto *primitive = kernel::PopulatePrimitive(cnode);
   auto creator = KernelRegistry::GetInstance()->GetOpCreator(desc);
   if (creator != nullptr) {
-    auto op = creator(inputs, outputs, parameter, ctx, desc);
+    auto op = creator(inputs, outputs, primitive, ctx, desc);
     if (op != nullptr) {
       return op;
     } else {
-      MS_LOG(ERROR) << "Creator kernel failed for " << lite::EnumNameOpT(desc.type);
+      MS_LOG(ERROR) << "Creator kernel failed for " << schema::EnumNamePrimitive(desc.type);
       return nullptr;
     }
   } else {
-    MS_LOG(ERROR) << "Can not find OpCreator for " << lite::EnumNameOpT(desc.type);
+    MS_LOG(ERROR) << "Can not find OpCreator for " << schema::EnumNamePrimitive(desc.type);
     return nullptr;
   }
 }

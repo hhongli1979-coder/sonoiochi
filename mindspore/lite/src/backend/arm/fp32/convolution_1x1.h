@@ -25,9 +25,9 @@
 #include "src/backend/arm/opclib/winograd_transform.h"
 namespace mindspore::kernel {
 class Convolution1x1CPUKernel : public LiteKernel {
-  explicit Convolution1x1CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+  explicit Convolution1x1CPUKernel(schema::Primitive *primitive, const std::vector<tensor::Tensor *> &inputs,
                                    const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs){};
+      : LiteKernel(primitive, inputs, outputs){};
   ~Convolution1x1CPUKernel() override {
     delete conv_param_;
     delete matmul_param_;
@@ -35,10 +35,12 @@ class Convolution1x1CPUKernel : public LiteKernel {
     free(weight_data);
   };
 
-  int Init() override;
   int InferShape() override { return 0; }
   int ReSize() override { return 0; }
   int Run() override;
+
+ private:
+  int Init();
 
  private:
   ConvParameter *conv_param_;
