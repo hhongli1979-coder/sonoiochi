@@ -30,6 +30,67 @@
 namespace mindspore {
 namespace opt {
 namespace irpass {
+AnfNodePtr MathSimplify::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
+  PatternNode x, y, z, xs;
+  PConstant one_(node, false, 1);
+  PConstant one_scalar_(node, false, 1, true);
+  PConstant zero_(node, false, 0);
+  PConstant zero_scalar_(node, false, 0);
+  PConstant const_(node);
+  PConstant const_2(node);
+  PConstant any_const(node);
+
+  MATCH_REPLACE(node, x + zero_, x);                                                         // Add by zero
+  MATCH_REPLACE(node, x + zero_scalar_, x);                                                  // Add by zero
+  MATCH_REPLACE(node, PPrimitive(prim::kPrimScalarAdd, zero_scalar_, x), x);                 // Scalar Add by zero
+  MATCH_REPLACE(node, PPrimitive(prim::kPrimScalarAdd, x, zero_scalar_), x);                 // Scalar Add by zero
+  MATCH_REPLACE_IF(node, x * one_, any_const.WithValueOf(x), x.CheckFunc(IsVNode, node));    // Multiply by one
+  MATCH_REPLACE(node, PPrimitive(prim::kPrimScalarMul, one_scalar_, x), x);                  // Scalar Mul by one
+  MATCH_REPLACE(node, PPrimitive(prim::kPrimScalarMul, x, one_scalar_), x);                  // Scalar Mul by one
+  MATCH_REPLACE(node, x * zero_, zero_);                                                     // Multiply by zero
+  MATCH_REPLACE(node, PPrimitive(prim::kPrimScalarMul, zero_scalar_, x), zero_.NewValue());  // Scalar Mul by zero
+  MATCH_REPLACE(node, PPrimitive(prim::kPrimScalarMul, x, zero_scalar_), zero_.NewValue());  // Scalar Mul by zero
+  MATCH_REPLACE(node, x * PPrimitive(prim::kPrimZerosLike, y), zero_);                       // Multiply by zero
+
+  // Prim Eliminate (identity)
+  MATCH_REPLACE(node, PPrimitive(prim::kPrimIdentity, x), x);
+
+  // ConstantDuplicateMul
+  auto const_dup_lambda = [&node, &x, &const_, &const_2]() -> AnfNodePtr {
+    auto new_mul_tensor = const_.MulByPatternConst(const_2, x.GetNode(node));
+    auto mul_node = node->cast<CNodePtr>()->inputs()[0];
+    if (new_mul_tensor == nullptr) {
+      auto ttmul = NewCNode({mul_node, const_.GetNode(node), const_2.GetNode(node)}, node->func_graph());
+      return NewCNode({mul_node, x.GetNode(node), ttmul}, node->func_graph());
+    }
+    return NewCNode({mul_node, x.GetNode(node), new_mul_tensor}, node->func_graph());
+  };
+  MATCH_REPLACE_LAMBDA(node, const_ * (const_2 * x), const_dup_lambda);
+
+  if (node->func_graph() == nullptr) {
+    return nullptr;
+  }
+
+  // OptUpdateZeroTensor
+  MATCH_REPLACE(node, PPrimitive(prim::kPrimMomentum, PPrimitive(prim::kPrimZerosLike, x), y, z, xs),
+                PPrimitive(prim::kPrimMakeTuple, z, y));
+
+  // PowerOneEliminate
+  MATCH_REPLACE(node, PPrimitive(prim::kPrimPow, x, one_scalar_), x);
+
+  return nullptr;
+}
+
+AnfNodePtr MathSimplify2::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
+  PatternNode x, y;
+  PConstant zero_(node, false, 0);
+
+  MATCH_REPLACE(node, x * zero_, zero_);                                // Multiply by zero
+  MATCH_REPLACE(node, x * PPrimitive(prim::kPrimZerosLike, y), zero_);  // Multiply by zero
+
+  return nullptr;
+}
+
 // {prim::kPrimScalarMul, 0, X}, {prim::kPrimScalarMul, X, 0}
 // {prim::kPrimScalarMul, 1, X}, {prim::kPrimScalarMul, X, 1}
 AnfNodePtr MultiplyByZeroOrOne::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
