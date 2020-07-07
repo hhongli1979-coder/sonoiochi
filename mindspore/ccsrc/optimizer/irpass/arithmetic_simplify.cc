@@ -40,17 +40,17 @@ AnfNodePtr MathSimplify::operator()(const OptimizerPtr &, const AnfNodePtr &node
   PConstant const_2(node);
   PConstant any_const(node);
 
-  MATCH_REPLACE(node, x + zero_, x);                                              // Add by zero
-  MATCH_REPLACE(node, x + zero_scalar_, x);                                       // Add by zero
-  MATCH_REPLACE(node, PPrimitive(prim::kPrimScalarAdd, zero_scalar_, x), x);      // Add by zero scalar
-  MATCH_REPLACE(node, PPrimitive(prim::kPrimScalarAdd, x, zero_scalar_), x);      // Add by zero scalar
-  MATCH_REPLACE_IF(node, x * one_, x, x.CheckFunc(IsVNode, node));                // Multiply by one
-  MATCH_REPLACE(node, PPrimitive(prim::kPrimScalarMul, one_scalar_, x), x);       // Multiply by one scalar
-  MATCH_REPLACE(node, PPrimitive(prim::kPrimScalarMul, x, one_scalar_), x);       // Multiply by one scalar
-  MATCH_REPLACE(node, x * zero_, zero_);                                          // Multiply by zero
-  MATCH_REPLACE(node, PPrimitive(prim::kPrimScalarMul, zero_scalar_, x), zero_);  // Multiply by zero scalar
-  MATCH_REPLACE(node, PPrimitive(prim::kPrimScalarMul, x, zero_scalar_), zero_);  // Multiply by zero scalar
-  MATCH_REPLACE(node, x * PPrimitive(prim::kPrimZerosLike, y), zero_);            // Multiply by zero
+  MATCH_REPLACE(node, x + zero_, x);                                                         // Add by zero
+  MATCH_REPLACE(node, x + zero_scalar_, x);                                                  // Add by zero
+  MATCH_REPLACE(node, PPrimitive(prim::kPrimScalarAdd, zero_scalar_, x), x);                 // Scalar Add by zero scalar
+  MATCH_REPLACE(node, PPrimitive(prim::kPrimScalarAdd, x, zero_scalar_), x);                 // Scalar Add by zero scalar
+  MATCH_REPLACE_IF(node, x * one_, any_const.WithValueOf(x), x.CheckFunc(IsVNode, node));    // Multiply by one
+  MATCH_REPLACE(node, PPrimitive(prim::kPrimScalarMul, one_scalar_, x), x);                  // Scalar Multiply by one scalar
+  MATCH_REPLACE(node, PPrimitive(prim::kPrimScalarMul, x, one_scalar_), x);                  // Scalar Multiply by one scalar
+  MATCH_REPLACE(node, x * zero_, zero_);                                                     // Multiply by zero
+  MATCH_REPLACE(node, PPrimitive(prim::kPrimScalarMul, zero_scalar_, x), zero_.NewValue());  // Scalar Multiply by zero scalar
+  MATCH_REPLACE(node, PPrimitive(prim::kPrimScalarMul, x, zero_scalar_), zero_.NewValue());  // Scalar Multiply by zero scalar
+  MATCH_REPLACE(node, x * PPrimitive(prim::kPrimZerosLike, y), zero_);                       // Multiply by zero
 
   // Prim Eliminate (identity)
   MATCH_REPLACE(node, PPrimitive(prim::kPrimIdentity, x), x);

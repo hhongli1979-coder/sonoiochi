@@ -292,27 +292,50 @@ class PConstant : public PBase<PConstant<T> > {
  public:
   explicit PConstant(const AnfNodePtr &as_node, const bool any_value = true, const int check_value = 0,
                      const bool is_scalar = false)
-      : captured_node_(as_node), any_value_(any_value), check_value_(check_value), is_scalar_(is_scalar) {}
+      : as_node_(as_node), captured_node_(as_node), any_value_(any_value), check_value_(check_value),
+        is_scalar_(is_scalar) {}
 
   // Sets as_node_ as the node received as argument to produce a same-shape node with GetNode
   const PConstant<T> &WithShapeAs(const AnfNodePtr &node) const {
-    captured_node_ = node;
+    as_node_ = node;
     changed_shape_ = true;
     return *this;
   }
 
-  AnfNodePtr GetNode(const AnfNodePtr &node) const {
-    /// Return a new Value node if the node was initialized to have a specific value
-    /// even if it wasn't captured. Usually for zero constants.
-    /// If the shape was changed, use the new shape.
-    if (!any_value_ && (changed_shape_ || !captured_)) {
-      return NewTensorFilledWithData(captured_node_, check_value_);
+  /// Sets captured_node_ as the node captured by the Pattern received as argument
+  /// to produce a new node with its contents when calling GetNode.
+  const PConstant<T> &WithValueOf(const PatternNode<T> &pnode) const {
+    if (!any_value_) {
+      MS_EXCEPTION(ValueError) << "Must use a PConstant with `any_value = true` to use the value of another node.";
     }
-    // If this token didn't capture a node, throw exception
-    if (!captured_) {
-      MS_EXCEPTION(ValueError) << "A Pattern wasn't captured for this Token before the call to GetNode.";
-    }
+    captured_node_ = pnode.GetNode(captured_node_);
+    changed_shape_ = true;
+    return *this;
+  }
 
+  /// Create a new Value Node filled up with check_value.
+  /// This function must be used immediately before GetNode to avoid replacing the expected result.
+  const PConstant<T> &NewValue() const {
+    auto value_node_ = MakeValue(check_value_);
+    captured_node_ = NewValueNode(value_node_);
+    is_new_value_node_ = true;
+    return *this;
+  } 
+
+  AnfNodePtr GetNode(const AnfNodePtr &node) const {
+    // If a NewValueNode was requested (using NewValue function) then return that created node.
+    if (is_new_value_node_) {
+      return captured_node_;
+    }
+    /// Return a new Value node if the node was initialized to have a specific value
+    /// even if it wasn't captured. Usually for zero constants (x - x => zero).
+    /// If the shape was changed, use the new shape.
+    if (changed_shape_ || !captured_) {
+      if (!any_value_) { 
+        return NewTensorFilledWithData(as_node_, check_value_);
+      }
+      return NewTensorFilledWithData(as_node_, captured_node_);
+    }
     return captured_node_;
   }
 
@@ -324,8 +347,16 @@ class PConstant : public PBase<PConstant<T> > {
         captured_ = true;
         return true;
       }
+
       auto value = node->cast<ValueNodePtr>()->value();
       if ((is_scalar_ && IsTensorScalarConstant(value)) || (!is_scalar_ && IsTensorConstant(value))) {
+        captured_node_ = node;
+        captured_ = true;
+        return true;
+      }
+
+      auto value_node_ = MakeValue(check_value_);
+      if (*GetValueNode(node) == *value_node_) {
         captured_node_ = node;
         captured_ = true;
         return true;
@@ -337,6 +368,7 @@ class PConstant : public PBase<PConstant<T> > {
   void Reset() const {
     captured_ = false;
     changed_shape_ = false;
+    is_new_value_node_ = false;
   }
 
   // Support function used for checking if all values of a Tensor are equal to `check_value_`
@@ -595,10 +627,12 @@ class PConstant : public PBase<PConstant<T> > {
   using Internal = const PConstant<T> &;
 
  protected:
+  mutable AnfNodePtr as_node_;
   mutable AnfNodePtr captured_node_;
   bool any_value_{true};
-  int check_value_;
+  int check_value_{0};
   bool is_scalar_{false};
+  mutable bool is_new_value_node_{false};
   mutable bool captured_{false};
   mutable bool changed_shape_{false};
 };
