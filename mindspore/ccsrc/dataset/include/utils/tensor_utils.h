@@ -19,7 +19,6 @@
 #include <memory>
 #include "dataset/core/constants.h"
 #include "tensor.h"
-#include "unsupported/Eigen/CXX11/Tensor"
 
 namespace mindspore {
 namespace dataset {
@@ -40,16 +39,6 @@ void SaveRawTensor(const std::shared_ptr<Tensor> &tensor, std::string filename);
 bool CompareTensor(const std::shared_ptr<Tensor> &tensor1, const std::shared_ptr<Tensor> &tensor2);
 
 void GetItemAt(const std::shared_ptr<Tensor> &tensor, int64_t *o, const std::vector<dsize_t> &index);
-
-
-//only support uint8_t now
-//TODO: add compile time type for Tensor?
-template<typename... Dims>
-auto ConverToEigenTensor(const std::shared_ptr<Tensor> &tensor, Dims... dims) {
-    constexpr int rank = sizeof... (Dims);
-    return Eigen::TensorMap<Eigen::Tensor<const uint8_t, rank>>(tensor->GetBuffer(), {dims...});
-}
-
 
 }  // namespace dataset
 }  // namespace mindspore

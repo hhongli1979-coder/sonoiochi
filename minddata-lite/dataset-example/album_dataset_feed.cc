@@ -66,11 +66,6 @@ int main()
         GetItemAt(row["id"], &id, {});
         //row["id"]->GetItemAt(&id, vector<dsize_t>(0));
         cout << "Tensor_" << i << "(id=" << id << ")" << endl;
-        Eigen::Tensor<uint8_t, 3> image_tensor = ConverToEigenTensor(image, 224, 224, 3);
-        for (int ind = 0; ind < 9; ++ind) {
-           cout << (int)image_tensor(ind,0,0) << ", "; 
-        }
-        cout << (int)image_tensor(9,0,0) << endl;
     }
 
     // Manually terminate the pipeline
