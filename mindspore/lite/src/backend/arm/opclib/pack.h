@@ -89,4 +89,16 @@ inline void C4UnpackToHwcFp32(float *src_ptr, float *dst_ptr, int channel, int h
   }
 }
 
+inline void C4UnpackToHwcUint8(uint8_t *src_ptr, uint8_t *dst_ptr, int channel, int h, int w) {
+  int cur = 0;
+  for (int j = 0; j < h * w; j++) {
+    for (int i = 0; i < channel; i++) {
+      auto plane = i / 4;
+      auto offset = i % 4;
+      auto src_plane = plane * h * w * 4 + src_ptr;
+      dst_ptr[cur++] = src_plane[j * 4 + offset];
+    }
+  }
+}
+
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_PACK_H

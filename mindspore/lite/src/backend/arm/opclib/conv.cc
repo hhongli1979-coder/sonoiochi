@@ -576,11 +576,9 @@ void Conv3x3Uint8(uint8_t *input_data, int16_t *transed_weight, const int32_t *b
 
   // get real output
   for (int batch = 0; batch < output_batch; batch++) {
-    int batch_size = batch * output_channel * output_h * output_w;
-    for (int plane = 0; plane < output_w * output_h; plane++) {
-      int plane_size = batch_size + plane * output_channel;
-      memcpy(output_data + plane_size, tmp_out, output_channel * sizeof(uint8_t));
-    }
+    // todo
+    // int batch_size = batch * output_channel * output_h * output_w;
+    C4UnpackToHwcUint8(tmp_out, output_data, output_channel, output_h, output_w);
   }
 
   free(tile_buffer);
