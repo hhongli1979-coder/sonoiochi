@@ -79,7 +79,12 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
   auto_mixed_precision_flag_ = false;
   enable_pynative_infer_ = false;
   enable_pynative_hook_ = false;
+#ifdef ENABLE_DEBUGGER
+  enable_dynamic_mem_pool_ = false;
+#else
   enable_dynamic_mem_pool_ = true;
+#endif
+
   graph_memory_max_size_ = "0";
   variable_memory_max_size_ = "0";
   enable_loop_sink_ = target == kAscendDevice || target == kDavinciDevice;
