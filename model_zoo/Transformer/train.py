@@ -103,7 +103,9 @@ def argparse_init():
     parser.add_argument("--save_checkpoint_num", type=int, default=30, help="Save checkpoint numbers, default is 30.")
     parser.add_argument("--save_checkpoint_path", type=str, default="./checkpoint/", help="Save checkpoint file path, "
                                                                                           "default is ./checkpoint/")
-    parser.add_argument("--data_path", type=str, default="", help="Data path, it is better to use absolute path")
+    parser.add_argument("--data_path", type=str, default="", help="Data path, it is better to use absolute path.")
+    parser.add_argument("--num_samples", type=int, default=0, help="Number of samples to be included in dataset, "
+                                                                   "default is 0, means all samples.")
     return parser
 
 def run_transformer_train():
@@ -128,7 +130,7 @@ def run_transformer_train():
     dataset, repeat_count = create_transformer_dataset(epoch_count=args.epoch_size, rank_size=device_num,
                                                        rank_id=rank_id, do_shuffle=args.do_shuffle,
                                                        enable_data_sink=args.enable_data_sink,
-                                                       dataset_path=args.data_path)
+                                                       dataset_path=args.data_path, num_samples=args.num_samples)
 
     netwithloss = TransformerNetworkWithLoss(transformer_net_cfg, True)
 
