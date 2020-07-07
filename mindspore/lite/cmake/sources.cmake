@@ -78,6 +78,7 @@ set(MINNIE_SRC
         ${SRC_DIR}/../lite/src/runtime/workspace_pool.cc
         ${SRC_DIR}/../lite/src/context.cc
         ${SRC_DIR}/../lite/src/executor.cc
+        ${SRC_DIR}/../lite/src/scheduler.cc
         ${SRC_DIR}/../lite/src/lite_session.cc
         ${SRC_DIR}/../lite/src/lite_kernel.cc
         ${SRC_DIR}/../lite/src/kernel_factory.cc

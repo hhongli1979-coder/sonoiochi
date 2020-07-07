@@ -19,7 +19,6 @@
 #include <vector>
 #include <string>
 #include "kernel/kernel_mod.h"
-//#include "utils/context/ms_context.h"
 #include "include/context.h"
 #include "src/ir/tensor.h"
 #include "src/ops/ops.h"
@@ -30,7 +29,7 @@ namespace mindspore::kernel {
 enum OP_ARCH { kCPU, kGPU, kNPU, kInferShape };
 struct KernelKey {
   OP_ARCH arch;
-  schema::Primitive type;
+  schema::PrimitiveT type;
 
   bool operator<(const KernelKey &dst) const {
     if (arch != dst.arch) {
@@ -43,9 +42,10 @@ struct KernelKey {
 
 class LiteKernel : public KernelMod {
  public:
-  explicit LiteKernel(const lite::Primitive *primitive, const std::vector<tensor::Tensor *> &inputs,
+  LiteKernel() = default;
+  explicit LiteKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                       const std::vector<tensor::Tensor *> &outputs)
-      : primitive(primitive), inputs_(inputs), outputs_(outputs) {
+      : opParameter(parameter), inputs_(inputs), outputs_(outputs) {
     this->in_kernel_.clear();
     this->out_kernel_.clear();
   };
@@ -67,9 +67,9 @@ class LiteKernel : public KernelMod {
 
   std::string Name() { return this->name; }
 
-  //    lite::OpT type() { return (lite::OpT)this->opParameter->type; }
-  //
-  //  std::string type_str() { return lite::EnumNameOpT((lite::OpT)this->opParameter->type); }
+  schema::PrimitiveT type() { return (schema::PrimitiveT)this->opParameter->type; }
+
+  std::string type_str() { return schema::EnumNamePrimitiveT((schema::PrimitiveT)this->opParameter->type); }
 
   void SetInputs(const std::vector<tensor::Tensor *> &inputs) { this->inputs_ = inputs; }
 
@@ -90,22 +90,24 @@ class LiteKernel : public KernelMod {
   int DecOutTensorRefCount(lite::Allocator *allocator = nullptr);
 
  protected:
-  const KernelKey *desc;
+  const KernelKey *desc = nullptr;
   std::string name;
-  //  OpParameter *opParameter;
-  const lite::Primitive *primitive;
+  OpParameter *opParameter = nullptr;
   std::vector<tensor::Tensor *> inputs_;
   std::vector<tensor::Tensor *> outputs_;
   std::vector<LiteKernel *> in_kernel_;
   std::vector<LiteKernel *> out_kernel_;
 };
 
-class SubgraphKernel : public LiteKernel {
+class SubGraphKernel : public LiteKernel {
+ public:
+  SubGraphKernel(std::vector<LiteKernel *> kernels) : kernels(kernels){};
+
   std::vector<LiteKernel *> kernels;
 };
 
 typedef LiteKernel *(*KernelCreator)(const std::vector<tensor::Tensor *> &inputs,
-                                     const std::vector<tensor::Tensor *> &outputs, const lite::Primitive *primitive,
+                                     const std::vector<tensor::Tensor *> &outputs, OpParameter *parameter,
                                      const lite::Context *ctx, const KernelKey &desc);
 
 class LiteKernelUtil {

@@ -1,3 +1,19 @@
+/**
+ * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 #ifndef LITE_OPS_H
 #define LITE_OPS_H
 
@@ -6,17 +22,20 @@
 namespace mindspore::lite {
 class Primitive {
  public:
-  explicit Primitive(schema::Primitive type, const void *primitive) :type(type), primitive(primitive) {};
-  schema::Primitive Type() const { return this->type; }
-  const void *Value() const { return this->primitive; }
+  explicit Primitive(schema::Primitive *primitive) : primitive(primitive){};
+  schema::PrimitiveT Type() const { return this->primitive->value_type(); }
+  const void *Attribute() const { return this->primitive->value(); }
+
  protected:
-  schema::Primitive type;
-  const void *primitive;
+  schema::Primitive *primitive;
 };
 
 class Conv2D : public Primitive {
  public:
-  explicit Conv2D(schema::Primitive type, const schema::Conv2D *primitive) : Primitive(type, primitive) {};
+  explicit Conv2D(schema::Primitive *primitive) : Primitive(primitive){};
+
+  const schema::Conv2D *Conv2DAttribute() const { return this->primitive->value_as_Conv2D(); }
+
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_);
 };
 }  // namespace mindspore::lite

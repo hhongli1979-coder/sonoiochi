@@ -348,47 +348,6 @@ ConvParameter *PopulateConvDwParameter(const schema::CNode &cNode) {
   return parameter.release();
 }
 
-lite::Conv2D *PopulateConv2DPrimitive(const CNodePtr &cnodePtr) {
-  flatbuffers::FlatBufferBuilder builder;
-  schema::Conv2DBuilder conv2DBuilder(builder);
-  auto p = GetCNodePrimitive(cnodePtr);
-
-  auto group = GetValue<int>(p->GetAttr("group"));
-  conv2DBuilder.add_group(group);
-
-  auto format = GetValue<int>(p->GetAttr("format"));
-  conv2DBuilder.add_format(schema::Format(format));
-
-  auto pad_mode =GetValue<int>(p->GetAttr("pad_mode"));
-  conv2DBuilder.add_padMode(schema::PadMode(pad_mode));
-
-  auto pad_list = GetValue<std::vector<int>>(p->GetAttr("pad_list"));
-  conv2DBuilder.add_padUp(pad_list.at(0));
-  conv2DBuilder.add_padDown(pad_list.at(1));
-  conv2DBuilder.add_padLeft(pad_list.at(2));
-  conv2DBuilder.add_padRight(pad_list.at(3));
-
-  auto dilation = GetValue<std::vector<int>>(p->GetAttr("dilation"));
-  conv2DBuilder.add_dilateH(dilation.at(0));
-  conv2DBuilder.add_dilateW(dilation.at(1));
-
-  auto kernel_size = GetValue<std::vector<int>>(p->GetAttr("kernel_size"));
-  conv2DBuilder.add_kernelH(kernel_size.at(0));
-  conv2DBuilder.add_kernelW(kernel_size.at(1));
-
-   auto stride = GetValue<std::vector<int>>(p->GetAttr("stride"));
-  conv2DBuilder.add_strideH(stride.at(2));
-  conv2DBuilder.add_strideW(stride.at(3));
-
-  auto out_channel = GetValue<int>(p->GetAttr("out_channel"));
-  conv2DBuilder.add_channelOut(out_channel);
-  auto conv2DOffset = conv2DBuilder.Finish();
-  builder.Finish(conv2DOffset);
-  auto *conv2D = flatbuffers::GetRoot<schema::Conv2D>(builder.GetBufferPointer());
-  lite::Conv2D *conv2DPrimitive = new lite::Conv2D(schema::Primitive_Conv2D, conv2D);
-  return conv2DPrimitive;
-}
-
 SoftmaxParameter *PopulateSoftmaxParameter(const schema::CNode &cNode) {
   auto softmax_primitive = cNode.primitive_as_SoftMax();
   std::unique_ptr<SoftmaxParameter> parameter(new SoftmaxParameter);

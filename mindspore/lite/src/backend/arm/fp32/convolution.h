@@ -25,11 +25,9 @@
 namespace mindspore::kernel {
 class ConvolutionCPUKernel : public LiteKernel {
  public:
-  explicit ConvolutionCPUKernel(const lite::Primitive *primitive, const std::vector<tensor::Tensor *> &inputs,
+  explicit ConvolutionCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                 const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(primitive, inputs, outputs){
-          Init(primitive);
-        };
+      : LiteKernel(parameter, inputs, outputs) {};
   ~ConvolutionCPUKernel() override { delete packed_weight_; };
 
   int InferShape();
@@ -37,10 +35,9 @@ class ConvolutionCPUKernel : public LiteKernel {
   int Run() override;
 
  private:
-  void Init(const lite::Primitive *primitive);
+  int Init();
 
  private:
-  ConvParameter *conv_param_;
   Packed *packed_weight_{};
   // todo delete later
   float *weight_data{};
