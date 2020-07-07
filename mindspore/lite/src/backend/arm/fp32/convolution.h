@@ -25,8 +25,8 @@
 namespace mindspore::kernel {
 class ConvolutionCPUKernel : public LiteKernel {
  public:
-  explicit ConvolutionCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                                const std::vector<tensor::Tensor *> &outputs)
+  ConvolutionCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+                       const std::vector<tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs){};
   ~ConvolutionCPUKernel() override { delete packed_weight_; };
 

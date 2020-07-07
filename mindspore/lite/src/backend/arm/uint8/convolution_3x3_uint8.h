@@ -22,19 +22,18 @@
 #include "ir/anf.h"
 #include "session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/opclib.h"
+#include "src/backend/arm/opclib/winograd_transform.h"
 
 namespace mindspore::kernel {
 class Convolution3x3Uint8CPUKernel : public LiteKernel {
  public:
-  explicit Convolution3x3Uint8CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                                        const std::vector<tensor::Tensor *> &outputs)
+  Convolution3x3Uint8CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+                               const std::vector<tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs){};
   ~Convolution3x3Uint8CPUKernel() override {
-    delete conv_param_;
     free(transformed_filter_addr_);
-    free(new_bias_data_);
+    free(bias_data_);
   };
-  void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
 
   int Init() override;
   int InferShape() override;
@@ -42,18 +41,10 @@ class Convolution3x3Uint8CPUKernel : public LiteKernel {
   int Run() override;
 
  private:
-  uint8_t data_shape_{0};
-  std::vector<size_t> input_shape_;
-  std::vector<size_t> weight_shape_;
-  std::vector<size_t> bias_shape_;
-  std::vector<size_t> output_shape_;
-  ConvParameter *conv_param_{};
-  uint8_t *filter_addr_{};
   int16_t *transformed_filter_addr_{};
-  int32_t *new_bias_data_{};
-
-  void ProcessFilter(const CNodePtr &kernel_node);
+  int32_t *bias_data_{};
 };
+void ProcessFilterUint8(uint8_t *origin_weight, int16_t *dst_weight, ConvParameter *conv_param);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_UINT8_CONVOLUTION_3X3_UINT8_H

@@ -52,6 +52,16 @@ int Convolution3x3CPUKernel::Init() {
   transformed_filter_addr_ = (float *)malloc(transformed_size);
   memset(transformed_filter_addr_, 0, transformed_size);
 
+  int new_bias_size = oC4 * C4NUM * sizeof(float);
+  bias_data_ = reinterpret_cast<float *>(malloc(new_bias_size));
+  memset(bias_data_, 0, new_bias_size);
+  if (inputs_.size() == 3) {
+    auto ori_bias_addr = reinterpret_cast<float *>(inputs_.at(2)->Data());
+    memcpy(bias_data_, ori_bias_addr, output_channel * sizeof(float));
+  } else {
+    MS_ASSERT(inputs_.size() == 2);
+  }
+
   auto weight_data = reinterpret_cast<float *>(inputs_.at(1)->Data());
   ProcessFilter(weight_data, transformed_filter_addr_, (ConvParameter *)opParameter);
   return 0;
@@ -93,28 +103,9 @@ int Convolution3x3CPUKernel::ReSize() { return 0; }
 int Convolution3x3CPUKernel::Run() {
   auto input_tensor = inputs_.at(0);
   auto input_addr = reinterpret_cast<float *>(input_tensor->Data());
-  float *bias_addr = nullptr;
-  if (inputs_.size() == 3) {
-    bias_addr = reinterpret_cast<float *>(inputs_.at(2)->Data());
-  } else if (inputs_.size() == 2) {
-    size_t bias_size = ((ConvParameter *)opParameter)->output_channel_ * sizeof(float);
-    auto zero_bias = static_cast<float *>(malloc(bias_size));
-    memset(zero_bias, 0, bias_size);
-    bias_addr = zero_bias;
-  } else {
-    MS_LOG(ERROR) << "inputs size should be 2 or 3.";
-  }
   auto output_addr = reinterpret_cast<float *>(outputs_.at(0)->Data());
 
-  // todo move to offline process
-  int output_channel = ((ConvParameter *)opParameter)->output_channel_;
-  int oc4 = UP_DIV(output_channel, C4NUM);
-  int new_bias_size = oc4 * C4NUM * sizeof(float);
-  new_bias_data_ = (float *)malloc(new_bias_size);
-  memset(new_bias_data_, 0, new_bias_size);
-  memcpy(new_bias_data_, bias_addr, output_channel * sizeof(float));
-
-  Conv3x3Fp32(input_addr, transformed_filter_addr_, new_bias_data_, output_addr, ((ConvParameter *)opParameter));
+  Conv3x3Fp32(input_addr, transformed_filter_addr_, bias_data_, output_addr, ((ConvParameter *)opParameter));
   return 0;
 }
 
