@@ -28,9 +28,9 @@ IndirectGemmInt16to32_8x4:
     LoopOc:
         mov x6, #16
         mov x12, x1
+        mov x8, x0
 
         LoopKsize:
-            mov x8, x0
 
             INIT_ZERO
 
@@ -140,7 +140,7 @@ IndirectGemmInt16to32_8x4:
                 smlal v26.4s, v16.4h, v2.h[0]
                 smlal v27.4s, v16.4h, v3.h[0]
 
-                subs x5, x5, #1
+                subs x7, x7, #1
                 bne LoopIc
 
             LoopIcEnd:
@@ -165,8 +165,9 @@ IndirectGemmInt16to32_8x4:
                 smlal v26.4s, v18.4h, v6.h[4]
                 smlal v27.4s, v18.4h, v7.h[4]
                 smlal2 v26.4s, v18.8h, v6.h[5]
-                st1 {v24.8h}, [x8], x5
+                st1 {v24.8h}, [x0], x5
                 smlal2 v27.4s, v18.8h, v7.h[5]
+                mov x8, x0
                 smlal v26.4s, v19.4h, v6.h[6]
                 st1 {v25.8h}, [x8], x5
                 smlal v27.4s, v19.4h, v7.h[6]
@@ -218,7 +219,6 @@ IndirectGemmInt16to32_8x4:
                 st1 {v30.4s}, [x8], x5
                 st1 {v31.4s}, [x8]
 
-            add x0, x0, #16
             subs x6, x6, #1
             bne LoopKsize
 
