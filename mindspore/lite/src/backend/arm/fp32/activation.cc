@@ -15,20 +15,18 @@
  */
 
 #include "src/backend/arm/fp32/activation.h"
-#include "schema/ms_generated.h"
-#include "schema/op_generated.h"
+#include "schema/anf_ir_generated.h"
 #include "src/kernel_registry.h"
 
 using mindspore::lite::OpRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
-using mindspore::lite::ActivationType_LEAKY_RELU;
-using mindspore::lite::ActivationType_RELU;
-using mindspore::lite::ActivationType_RELU6;
-using mindspore::lite::OpT_Activation;
-using mindspore::lite::OpT;
+using mindspore::schema::ActivationType_LEAKY_RELU;
+using mindspore::schema::ActivationType_RELU;
+using mindspore::schema::ActivationType_RELU6;
+using mindspore::schema::PrimitiveType_Activation;
 
 namespace mindspore::kernel {
-void ActivationCPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx) { MS_EXCEPTION_IF_NULL(kernel_node); }
+void ActivationCPUKernel::InitKernel(const CNodePtr &kernel_node) { MS_EXCEPTION_IF_NULL(kernel_node); }
 
 int ActivationCPUKernel::Init() { return 0; }
 
@@ -50,7 +48,7 @@ int ActivationCPUKernel::Run() {
     Relu6(input_addr, length, output_addr);
   } else if (type_ == ActivationType_LEAKY_RELU) {
     LRelu(input_addr, length, output_addr, alpha_);
-  } else if (type_ == lite::ActivationType_SIGMOID) {
+  } else if (type_ == schema::ActivationType_SIGMOID) {
     Sigmoid(input_addr, length, output_addr);
   } else {
     MS_LOG(ERROR) << "Activation type error";
@@ -60,24 +58,24 @@ int ActivationCPUKernel::Run() {
 
 kernel::LiteKernel *CpuActivationFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                       const std::vector<tensor::Tensor *> &outputs,
-                                                      const OpParameter *opParameter, const lite::Context *ctx,
+                                                      OpParameter *opParameter, const lite::Context *ctx,
                                                       const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
-  MS_ASSERT(desc.type == lite::OpT_Activation);
-  auto *kernel = new ActivationCPUKernel((ActivationParameter *)opParameter, inputs, outputs);
+  MS_ASSERT(desc.type == schema::PrimitiveType_Activation);
+  auto *kernel = new ActivationCPUKernel(opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
   }
 
   ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
-                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
   }
   return kernel;
 }
 
-REG_OP(kCPU, OpT_Activation, CpuActivationFp32KernelCreator)
+REG_OP(kCPU, PrimitiveType_Activation, CpuActivationFp32KernelCreator)
 }  // namespace mindspore::kernel

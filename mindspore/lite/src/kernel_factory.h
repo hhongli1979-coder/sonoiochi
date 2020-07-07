@@ -32,7 +32,7 @@ class KernelFactory {
 
   static KernelFactory *GetInstance();
   kernel::LiteKernel *GetOp(const std::vector<tensor::Tensor *> &inputs,
-                               const std::vector<tensor::Tensor *> &outputs, const lite::Primitive *primitive,
+                               const std::vector<tensor::Tensor *> &outputs, const schema::CNode *cNode,
                                const Context *ctx);
 
   kernel::LiteKernel *GetOp(const std::vector<tensor::Tensor *> &inputs,

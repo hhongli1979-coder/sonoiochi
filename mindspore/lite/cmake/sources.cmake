@@ -1,8 +1,5 @@
-#set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wl,-rpath,$ORIGIN:$ORIGIN/lib")
-#set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-format")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-return-type")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-unused-variable")
-#set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-sign-compare")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17")
 
 # add shared link library
@@ -83,7 +80,6 @@ set(MINNIE_SRC
         ${SRC_DIR}/../lite/src/lite_kernel.cc
         ${SRC_DIR}/../lite/src/kernel_factory.cc
         ${SRC_DIR}/../lite/src/kernel_registry.cc
-#        ${SRC_DIR}/../lite/src/session.cc
         ${SRC_DIR}/../lite/src/train/lite_kernel_runtime.cc
         ${SRC_DIR}/../lite/src/train/train_session.cc
         #     ${SRC_DIR}/device/cpu/arm/runtime/thread_pool.cc
@@ -97,7 +93,7 @@ set(MINNIE_SRC
 # UTILS
 set(MINNIE_SRC
         ${MINNIE_SRC}
-        ${SRC_DIR}/../lite/src/load_anf/load_anf.cc
+#        ${SRC_DIR}/../lite/src/load_anf/load_anf.cc
         ${SRC_DIR}/utils/any.cc
         ${SRC_DIR}/utils/base_ref.cc
         ${SRC_DIR}/utils/base_ref_utils.cc
@@ -149,8 +145,8 @@ set(MINNIE_SRC
         ${SRC_DIR}/../lite/src/backend/arm/opclib/strassen_matmul.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/winograd_transform.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/conv.cc
-#        ${SRC_DIR}/../lite/src/backend/arm/opclib/arithmetic.cc
-#        ${SRC_DIR}/../lite/src/backend/arm/opclib/fullconnection.cc
+        ${SRC_DIR}/../lite/src/backend/arm/opclib/arithmetic.cc
+        ${SRC_DIR}/../lite/src/backend/arm/opclib/fullconnection.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/quantization/quantize.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/reduce.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/expandDims.cc

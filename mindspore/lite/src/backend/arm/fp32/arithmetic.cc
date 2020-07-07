@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "schema/ms_generated.h"
+#include "schema/anf_ir_generated.h"
 #include "src/kernel_registry.h"
 #include "src/backend/arm/fp32/arithmetic.h"
 #include "src/kernel_registry.h"
@@ -142,22 +142,22 @@ int ArithmeticCPUKernel::Run() {
 
 kernel::LiteKernel *CpuArithmeticFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                       const std::vector<tensor::Tensor *> &outputs,
-                                                      const OpParameter *opParameter, const lite::Context *ctx,
+                                                      OpParameter *opParameter, const lite::Context *ctx,
                                                       const kernel::KernelKey &desc) {
   // parameter->op_parameter.name = opDef.name()->str().data();
-  //  parameter->op_parameter.type = lite::EnumNameOpT(opDef.attr_type();
+  //  parameter->op_parameter.type = schema::EnumNamePrimitiveType(opDef.attr_type();
   auto *kernel = new ArithmeticCPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->Init();
   if (0 != ret) {
     //  MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
-    //               << ", type: " << lite::EnumNameOpT(opDef.attr_type());
+    //               << ", type: " << schema::EnumNamePrimitiveType(opDef.attr_type());
     delete kernel;
     return nullptr;
   }
   return kernel;
 }
 
-REG_OP(kCPU, OpT_Mul, CpuArithmeticFp32KernelCreator)
-REG_OP(kCPU, OpT_Add, CpuArithmeticFp32KernelCreator)
-REG_OP(kCPU, OpT_Sub, CpuArithmeticFp32KernelCreator)
+REG_OP(kCPU, PrimitiveType_Mul, CpuArithmeticFp32KernelCreator)
+REG_OP(kCPU, PrimitiveType_Add, CpuArithmeticFp32KernelCreator)
+REG_OP(kCPU, PrimitiveType_Sub, CpuArithmeticFp32KernelCreator)
 }  // namespace mindspore::kernel

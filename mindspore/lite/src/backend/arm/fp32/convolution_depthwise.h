@@ -24,19 +24,17 @@
 namespace mindspore::kernel {
 class ConvolutionDepthwiseCPUKernel : public LiteKernel {
  public:
-  explicit ConvolutionDepthwiseCPUKernel(schema::Primitive *primitive, const std::vector<tensor::Tensor *> &inputs,
+  explicit ConvolutionDepthwiseCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                          const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(primitive, inputs, outputs) {
+      : LiteKernel(parameter, inputs, outputs) {
 //    conv_param_ = (ConvParameter *)parameter;
   };
   ~ConvolutionDepthwiseCPUKernel() override { delete conv_param_; };
-  void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
+  void InitKernel(const CNodePtr &kernel_node);
+  int Init() override;
   int InferShape() override;
   int ReSize() override;
   int Run() override;
-
- private:
-  int Init();
 
  private:
   ConvParameter *conv_param_{};

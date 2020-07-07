@@ -420,7 +420,7 @@ IntegerType SaturatingRoundingMultiplyByPOT(IntegerType x) {
 //   m = tIntegerBits
 // and
 //   n = NumberOfBits(tRawType) - (m + 1)
-// Note that the (m + 1) in the above line is because we adopt the convention
+// Note that the (m + 1) in the above line is because we adPrimitiveT the convention
 // that we count the integer bits exclusively of the sign bit; so (m + 1) is
 // the total number of integer bits inclusive of the sign bit.
 //

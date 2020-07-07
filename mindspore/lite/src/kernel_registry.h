@@ -35,7 +35,7 @@ class KernelRegistry {
   const std::map<kernel::KernelKey, kernel::KernelCreator> &GetOpCreators();
 
   void RegOp(kernel::KernelKey desc, kernel::KernelCreator creator);
-  void RegOp(kernel::OP_ARCH arch, schema::Primitive type, kernel::KernelCreator creator);
+  void RegOp(kernel::OP_ARCH arch, schema::PrimitiveType type, kernel::KernelCreator creator);
   bool Merge(const std::unordered_map<kernel::KernelKey, kernel::KernelCreator> &newCreators);
 
  protected:
@@ -48,8 +48,8 @@ class OpRegistrar {
     KernelRegistry::GetInstance()->RegOp(desc, creator);
   }
 
-  OpRegistrar(const kernel::OP_ARCH arch, const schema::Primitive primitive, kernel::KernelCreator creator) {
-    KernelRegistry::GetInstance()->RegOp(arch, primitive, creator);
+  OpRegistrar(const kernel::OP_ARCH arch, const schema::PrimitiveType type, kernel::KernelCreator creator) {
+    KernelRegistry::GetInstance()->RegOp(arch, type, creator);
   }
 };
 

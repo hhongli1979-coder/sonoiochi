@@ -15,12 +15,12 @@
  */
 
 #include "src/backend/arm/fp32/matmul.h"
-#include "schema/ms_generated.h"
+#include "schema/anf_ir_generated.h"
 #include "src/kernel_registry.h"
 
 using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::OpRegistrar;
-using mindspore::lite::OpT_MatMul;
+using mindspore::schema::PrimitiveType_MatMul;
 
 namespace mindspore::kernel {
 
@@ -34,23 +34,23 @@ int MatmulCPUKernel::Init() { return 0; }
 
 kernel::LiteKernel *CpuMatmulFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                const std::vector<tensor::Tensor *> &outputs,
-                                               const OpParameter *opParameter, const lite::Context *ctx,
+                                               OpParameter *opParameter, const lite::Context *ctx,
                                                const kernel::KernelKey &desc) {
-  MS_ASSERT(desc.type == lite::OpT_MatMul);
+  MS_ASSERT(desc.type == schema::PrimitiveType_MatMul);
   auto *kernel = new MatmulCPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
   }
 
   ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
-                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
   }
   return kernel;
 }
 
-REG_OP(kCPU, OpT_MatMul, CpuMatmulFp32KernelCreator)
+REG_OP(kCPU, PrimitiveType_MatMul, CpuMatmulFp32KernelCreator)
 }  // namespace mindspore::kernel

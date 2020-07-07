@@ -29,7 +29,7 @@ set(TEST_SRC
         ${TEST_DIR}/kernel/cpu/arm/fp32/arithmetic_self_fp32_test.cc
         ${TEST_DIR}../../../../mindspore/ccsrc/tools/lite/common/utils.cc
         ${LITE_DIR}/tools/common/file_utils.cc
-        ${LITE_DIR}/src/load_anf/load_anf.cc
+#        ${LITE_DIR}/src/load_anf/load_anf.cc
         ${TEST_DIR}/device/cpu/arm/train_test.cc
 )
 

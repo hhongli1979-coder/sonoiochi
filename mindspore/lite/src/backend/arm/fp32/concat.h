@@ -24,9 +24,9 @@
 namespace mindspore::kernel {
 class ConcatCPUKernel : public LiteKernel {
  public:
-  explicit ConcatCPUKernel(schema::Primitive *primitive, const std::vector<tensor::Tensor *> &inputs,
+  explicit ConcatCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                            const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(primitive, inputs, outputs){};
+      : LiteKernel(parameter, inputs, outputs){};
   ~ConcatCPUKernel() override {
     delete output_shape_;
     free(input_sizes_);
@@ -34,14 +34,12 @@ class ConcatCPUKernel : public LiteKernel {
       free(*(input_shapes_ + i));
     }
   };
-  void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
+  void InitKernel(const CNodePtr &kernel_node);
 
+  int Init() override;
   int InferShape() override;
   int ReSize() override;
   int Run() override;
-
- private:
-  int Init();
 
  private:
   uint8_t data_shape_{0};

@@ -26,15 +26,15 @@
 namespace mindspore::kernel {
 class Convolution3x3Uint8CPUKernel : public LiteKernel {
  public:
-  explicit Convolution3x3Uint8CPUKernel(schema::Primitive *primitive, const std::vector<tensor::Tensor *> &inputs,
+  explicit Convolution3x3Uint8CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                         const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(primitive, inputs, outputs){};
+      : LiteKernel(parameter, inputs, outputs){};
   ~Convolution3x3Uint8CPUKernel() override {
     delete conv_param_;
     free(transformed_filter_addr_);
     free(new_bias_data_);
   };
-  void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
+  void InitKernel(const CNodePtr &kernel_node);
 
   int Init() override;
   int InferShape() override;

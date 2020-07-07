@@ -29,7 +29,7 @@ namespace mindspore::kernel {
 enum OP_ARCH { kCPU, kGPU, kNPU, kInferShape };
 struct KernelKey {
   OP_ARCH arch;
-  schema::PrimitiveT type;
+  schema::PrimitiveType type;
 
   bool operator<(const KernelKey &dst) const {
     if (arch != dst.arch) {
@@ -62,14 +62,16 @@ class LiteKernel : public KernelMod {
   const std::vector<size_t> &GetWorkspaceSizeList() const override { return {}; }
 
   virtual int Prepare() { return -1; };
+  virtual int Init() { return -1; };
+  virtual int InferShape() { return -1; };
   virtual int ReSize() { return -1; }
   virtual int Run() { return -1; }
 
   std::string Name() { return this->name; }
 
-  schema::PrimitiveT type() { return (schema::PrimitiveT)this->opParameter->type; }
+  schema::PrimitiveType type() { return (schema::PrimitiveType)this->opParameter->type; }
 
-  std::string type_str() { return schema::EnumNamePrimitiveT((schema::PrimitiveT)this->opParameter->type); }
+  std::string type_str() { return schema::EnumNamePrimitiveType((schema::PrimitiveType)this->opParameter->type); }
 
   void SetInputs(const std::vector<tensor::Tensor *> &inputs) { this->inputs_ = inputs; }
 

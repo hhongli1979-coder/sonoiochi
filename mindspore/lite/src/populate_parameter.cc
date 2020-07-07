@@ -14,52 +14,33 @@
  * limitations under the License.
  */
 
-#include "mindspore/ccsrc/session/anf_runtime_algorithm.h"
-#include "ir/primitive_base.h"
-#include "mindspore/ccsrc/operator/ops.h"
-#include "src/populate_parameter.h"
-#include "backend/arm/opclib/op_attribute.h"
 #include "backend/arm/opclib/conv_parameter.h"
 #include "backend/arm/opclib/pooling.h"
-#include "backend/arm/opclib/concat.h"
 #include "backend/arm/opclib/fullconnection.h"
-#include "backend/arm/opclib/reshape.h"
 #include "backend/arm/opclib/softmax.h"
 #include "backend/arm/opclib/reduce.h"
 #include "backend/arm/opclib/activation.h"
 #include "backend/arm/opclib/arithmetic.h"
 #include "backend/arm/opclib/fused_batchnorm.h"
 #include "backend/arm/opclib/power.h"
-<<<<<<< HEAD
 #include "backend/arm/opclib/range.h"
 #include "backend/arm/opclib/local_response_norm.h"
-#include "mindspore/lite/schema/op_generated.h"
-#include "mindspore/lite/schema/op_type_generated.h"
 #include "backend/arm/opclib/expandDims.h"
 #include "backend/arm/opclib/arithmetic_self.h"
-=======
 #include "schema/anf_ir_generated.h"
-#include "src/ops/ops.h"
->>>>>>> change fbs
 #include "backend/arm/opclib/arg_min_max.h"
 #include "backend/arm/opclib/cast.h"
 
 namespace mindspore::kernel {
-<<<<<<< HEAD
-
-ExpandDimsParameter *PopulateExpandDimsParam(const lite::OpDef &opDef){
-  auto param = opDef.attr_as_ExpandDims();
+ExpandDimsParameter *PopulateExpandDimsParam(const schema::CNode &cNode){
+  auto param = cNode.primitive()->value_as_ExpandDims();
   std::unique_ptr<ExpandDimsParameter> parameter(new ExpandDimsParameter);
   parameter->dim = param->dim();
   return parameter.release();
 }
 
-PoolingParameter *PopulatePoolingParam(const lite::OpDef &opDef) {
-  auto pooling_attr = opDef.attr_as_Pooling();
-=======
 PoolingParameter *PopulatePoolingParam(const schema::CNode &cNode) {
-  auto pooling_primitive = cNode.primitive_as_Pooling();
->>>>>>> change fbs
+  auto pooling_primitive = cNode.primitive()->value_as_Pooling();
   std::unique_ptr<PoolingParameter> parameter(new PoolingParameter);
   parameter->global_ = pooling_primitive->global();
   parameter->window_w_ = pooling_primitive->windowW();
@@ -122,7 +103,7 @@ PoolingParameter *PopulatePoolingParam(const schema::CNode &cNode) {
 }
 
 FullconnectionParameter *PopulateFullconnectionParameter(const schema::CNode &cNode) {
-  auto param = cNode.primitive_as_FullConnection();
+  auto param = cNode.primitive()->value_as_FullConnection();
   std::unique_ptr<FullconnectionParameter> parameter(new FullconnectionParameter);
   parameter->b_transpose_ = true;
   parameter->a_transpose_ = false;
@@ -134,7 +115,7 @@ FullconnectionParameter *PopulateFullconnectionParameter(const schema::CNode &cN
 
 ConvParameter *PopulateConvParameter(const schema::CNode &cNode) {
   std::unique_ptr<ConvParameter> parameter(new ConvParameter);
-  auto conv_primitive = cNode.primitive_as_Conv2D();
+  auto conv_primitive = cNode.primitive()->value_as_Conv2D();
   parameter->kernel_h_ = conv_primitive->kernelH();
   parameter->kernel_w_ = conv_primitive->kernelW();
   // todo format, group
@@ -242,7 +223,7 @@ ConvParameter *PopulateConvParameter(const schema::CNode &cNode) {
 
 ConvParameter *PopulateConvDwParameter(const schema::CNode &cNode) {
   std::unique_ptr<ConvParameter> parameter(new ConvParameter);
-  auto conv_primitive = cNode.primitive_as_DepthwiseConv2D();
+  auto conv_primitive = cNode.primitive()->value_as_DepthwiseConv2D();
   parameter->kernel_h_ = conv_primitive->kernelH();
   parameter->kernel_w_ = conv_primitive->kernelW();
   // todo format, group
@@ -349,7 +330,7 @@ ConvParameter *PopulateConvDwParameter(const schema::CNode &cNode) {
 }
 
 SoftmaxParameter *PopulateSoftmaxParameter(const schema::CNode &cNode) {
-  auto softmax_primitive = cNode.primitive_as_SoftMax();
+  auto softmax_primitive = cNode.primitive()->value_as_SoftMax();
   std::unique_ptr<SoftmaxParameter> parameter(new SoftmaxParameter);
   parameter->axis_ = softmax_primitive->axis();
   return parameter.release();
@@ -357,7 +338,7 @@ SoftmaxParameter *PopulateSoftmaxParameter(const schema::CNode &cNode) {
 
 ReduceParameter *PopulateReduceParameter(const schema::CNode &cNode) {
   std::unique_ptr<ReduceParameter> parameter(new ReduceParameter);
-  auto reduce = cNode.primitive_as_Reduce();
+  auto reduce = cNode.primitive()->value_as_Reduce();
   parameter->keep_dims_ = reduce->keepDims();
   auto axisVector = reduce->axes();
   int i = 0;
@@ -371,36 +352,32 @@ ReduceParameter *PopulateReduceParameter(const schema::CNode &cNode) {
 
 ActivationParameter *PopulateActivationParameter(const schema::CNode &cNode) {
   std::unique_ptr<ActivationParameter> parameter(new ActivationParameter);
-  auto activation = cNode.primitive_as_Activation();
+  auto activation = cNode.primitive()->value_as_Activation();
   parameter->type_ = static_cast<int>(activation->type());
   return parameter.release();
 }
 FusedBatchNormParameter *PopulateFusedBatchNorm(const schema::CNode &cNode) {
   std::unique_ptr<FusedBatchNormParameter> parameter(new FusedBatchNormParameter);
-  auto param = cNode.primitive_as_FusedBatchNorm();
+  auto param = cNode.primitive()->value_as_FusedBatchNorm();
   parameter->epsilon_ = param->epsilon();
   return parameter.release();
 }
 
 ArithmeticParameter *PopulateArithmetic(const schema::CNode &cNode) {
   std::unique_ptr<ArithmeticParameter> parameter(new ArithmeticParameter);
-  parameter->op_parameter.type = cNode.primitive_type();
+  parameter->op_parameter.type = cNode.primitive()->value_type();
   return parameter.release();
 }
 
-<<<<<<< HEAD
-ArithmeticSelfParameter *PopulateArithmeticSelf(const lite::OpDef &opDef) {
+ArithmeticSelfParameter *PopulateArithmeticSelf(const schema::CNode &cNode) {
   std::unique_ptr<ArithmeticSelfParameter> parameter(new ArithmeticSelfParameter);
-  parameter->op_parameter.type = opDef.attr_type();
+  parameter->op_parameter.type = cNode.primitive()->value_type();
   return parameter.release();
 }
 
-PowerParameter *PopulatePowerParameter(const lite::OpDef &opDef) {
-=======
 PowerParameter *PopulatePowerParameter(const schema::CNode &cNode) {
->>>>>>> change fbs
   std::unique_ptr<PowerParameter> parameter(new PowerParameter);
-  auto power = cNode.primitive_as_Power();
+  auto power = cNode.primitive()->value_as_Power();
   parameter->power_ = power->power();
   parameter->scale_ = power->scale();
   parameter->shift_ = power->shift();
@@ -409,8 +386,8 @@ PowerParameter *PopulatePowerParameter(const schema::CNode &cNode) {
 
 ArgMinMaxParameter *PopulateArgMinMaxParam(const schema::CNode &cNode) {
   std::unique_ptr<ArgMinMaxParameter> parameter = std::make_unique<ArgMinMaxParameter>();
-  auto param = cNode.primitive_as_ArgMax();
-  parameter->op_parameter_.type = cNode.primitive_type();
+  auto param = cNode.primitive()->value_as_ArgMax();
+  parameter->op_parameter_.type = cNode.primitive()->value_type();
   parameter->axis_ = param->axis();
   parameter->topk_ = param->topK();
   parameter->axis_type_ = param->axisType();
@@ -421,16 +398,15 @@ ArgMinMaxParameter *PopulateArgMinMaxParam(const schema::CNode &cNode) {
 
 CastParameter *PopulateCastParam(const schema::CNode &cNode) {
   std::unique_ptr<CastParameter> parameter = std::make_unique<CastParameter>();
-  auto param = cNode.primitive_as_Cast();
-  parameter->op_parameter_.type = cNode.primitive_type();
+  auto param = cNode.primitive()->value_as_Cast();
+  parameter->op_parameter_.type = cNode.primitive()->value_type();
   parameter->src_type_ = param->srcT();
   parameter->dst_type_ = param->dstT();
   return parameter.release();
 }
 
-<<<<<<< HEAD
-LocalResponseNormParameter *PopulateLocalResponseNormParameter(const lite::OpDef &opDef) {
-  auto local_response_norm_attr = opDef.attr_as_LocalResponseNormalization();
+LocalResponseNormParameter *PopulateLocalResponseNormParameter(const schema::CNode &cNode) {
+  auto local_response_norm_attr = cNode.primitive()->value_as_LocalResponseNormalization();
   std::unique_ptr<LocalResponseNormParameter> parameter(new LocalResponseNormParameter);
   parameter->depth_radius_ = local_response_norm_attr->depth_radius();
   parameter->bias_ = local_response_norm_attr->bias();
@@ -439,8 +415,8 @@ LocalResponseNormParameter *PopulateLocalResponseNormParameter(const lite::OpDef
   return parameter.release();
 }
 
-RangeParameter *PopulateRangeParameter(const lite::OpDef &opDef) {
-  auto range_attr = opDef.attr_as_Range();
+RangeParameter *PopulateRangeParameter(const schema::CNode &cNode) {
+  auto range_attr = cNode.primitive()->value_as_Range();
   std::unique_ptr<RangeParameter> parameter(new RangeParameter);
   parameter->start_ = range_attr->start();
   parameter->limit_ = range_attr->limit();
@@ -449,98 +425,56 @@ RangeParameter *PopulateRangeParameter(const lite::OpDef &opDef) {
   return parameter.release();
 }
 
-OpParameter *PopulateParameter(const lite::OpDef &opDef) {
-  auto op_type = opDef.attr_type();
-  switch (op_type) {
-    case lite::OpT_SoftMax:
-      return reinterpret_cast<OpParameter *>(PopulateSoftmaxParameter(opDef));
-    case lite::OpT_Activation:
-      return reinterpret_cast<OpParameter *>(PopulateActivationParameter(opDef));
-    case lite::OpT_Conv2D:
-      return reinterpret_cast<OpParameter *>(PopulateConvParameter(opDef));
-    case lite::OpT_Reduce:
-      return reinterpret_cast<OpParameter *>(PopulateReduceParameter(opDef));
-    case lite::OpT_Pooling:
-      return reinterpret_cast<OpParameter *>(PopulatePoolingParam(opDef));
-    case lite::OpT_DepthwiseConv2D:
-      return reinterpret_cast<OpParameter *>(PopulateConvDwParameter(opDef));
-    case lite::OpT_FusedBatchNorm:
-      return reinterpret_cast<OpParameter *>(PopulateFusedBatchNorm(opDef));
-    case lite::OpT_FullConnection:
-      return reinterpret_cast<OpParameter *>(PopulateFullconnectionParameter(opDef));
-    case lite::OpT_Power:
-      return reinterpret_cast<OpParameter *>(PopulatePowerParameter(opDef));
-    case lite::OpT_LocalResponseNormalization:
-      return reinterpret_cast<OpParameter *>(PopulateLocalResponseNormParameter(opDef));
-    case lite::OpT_Range:
-      return reinterpret_cast<OpParameter *>(PopulateRangeParameter(opDef));
-    case lite::OpT_Mul:
-    case lite::OpT_Add:
-    case lite::OpT_Sub:
-      return reinterpret_cast<OpParameter *>(PopulateArithmetic(opDef));
-    case lite::OpT_BiasAdd:
-      return reinterpret_cast<OpParameter *>(new ArithmeticParameter());
-    case lite::OpT_ExpandDims:
-      return reinterpret_cast<OpParameter *>(PopulateExpandDimsParam(opDef));
-    case lite::OpT_Abs:
-    case lite::OpT_Cos:
-    case lite::OpT_Sin:
-    case lite::OpT_Exp:
-    case lite::OpT_Log:
-    case lite::OpT_Square:
-    case lite::OpT_Sqrt:
-    case lite::OpT_Rsqrt:
-    case lite::OpT_LogicalNot:
-      return reinterpret_cast<OpParameter *>(PopulateArithmeticSelf(opDef));
-    case lite::OpT_ArgMax:
-    case lite::OpT_ArgMin:
-      return reinterpret_cast<OpParameter *>(PopulateArgMinMaxParam(opDef));
-    case lite::OpT_Cast:
-      return reinterpret_cast<OpParameter *>(PopulateCastParam(opDef));
-=======
 OpParameter *PopulateParameter(const schema::CNode &cNode) {
-  auto op_type = cNode.primitive_type();
+  auto op_type = cNode.primitive()->value_type();
   switch (op_type) {
-    case schema::Primitive_SoftMax:
+    case schema::PrimitiveType_SoftMax:
       return reinterpret_cast<OpParameter *>(PopulateSoftmaxParameter(cNode));
-    case schema::Primitive_Activation:
+    case schema::PrimitiveType_Activation:
       return reinterpret_cast<OpParameter *>(PopulateActivationParameter(cNode));
-    case schema::Primitive_Conv2D:
+    case schema::PrimitiveType_Conv2D:
       return reinterpret_cast<OpParameter *>(PopulateConvParameter(cNode));
-    case schema::Primitive_Reduce:
+    case schema::PrimitiveType_Reduce:
       return reinterpret_cast<OpParameter *>(PopulateReduceParameter(cNode));
-    case schema::Primitive_Pooling:
+    case schema::PrimitiveType_Pooling:
       return reinterpret_cast<OpParameter *>(PopulatePoolingParam(cNode));
-    case schema::Primitive_DepthwiseConv2D:
+    case schema::PrimitiveType_DepthwiseConv2D:
       return reinterpret_cast<OpParameter *>(PopulateConvDwParameter(cNode));
-    case schema::Primitive_FusedBatchNorm:
+    case schema::PrimitiveType_FusedBatchNorm:
       return reinterpret_cast<OpParameter *>(PopulateFusedBatchNorm(cNode));
-    case schema::Primitive_FullConnection:
+    case schema::PrimitiveType_FullConnection:
       return reinterpret_cast<OpParameter *>(PopulateFullconnectionParameter(cNode));
-    case schema::Primitive_Power:
+    case schema::PrimitiveType_Power:
       return reinterpret_cast<OpParameter *>(PopulatePowerParameter(cNode));
-    case schema::Primitive_Mul:
-    case schema::Primitive_Add:
-    case schema::Primitive_Sub:
+    case schema::PrimitiveType_LocalResponseNormalization:
+      return reinterpret_cast<OpParameter *>(PopulateLocalResponseNormParameter(cNode));
+    case schema::PrimitiveType_Range:
+      return reinterpret_cast<OpParameter *>(PopulateRangeParameter(cNode));
+    case schema::PrimitiveType_Mul:
+    case schema::PrimitiveType_Add:
+    case schema::PrimitiveType_Sub:
       return reinterpret_cast<OpParameter *>(PopulateArithmetic(cNode));
-    case schema::Primitive_BiasAdd:
+    case schema::PrimitiveType_BiasAdd:
       return reinterpret_cast<OpParameter *>(new ArithmeticParameter());
-    case schema::Primitive_ArgMax:
-    case schema::Primitive_ArgMin:
+    case schema::PrimitiveType_ExpandDims:
+      return reinterpret_cast<OpParameter *>(PopulateExpandDimsParam(cNode));
+    case schema::PrimitiveType_Abs:
+    case schema::PrimitiveType_Cos:
+    case schema::PrimitiveType_Sin:
+    case schema::PrimitiveType_Exp:
+    case schema::PrimitiveType_Log:
+    case schema::PrimitiveType_Square:
+    case schema::PrimitiveType_Sqrt:
+    case schema::PrimitiveType_Rsqrt:
+    case schema::PrimitiveType_LogicalNot:
+      return reinterpret_cast<OpParameter *>(PopulateArithmeticSelf(cNode));
+    case schema::PrimitiveType_ArgMax:
+    case schema::PrimitiveType_ArgMin:
       return reinterpret_cast<OpParameter *>(PopulateArgMinMaxParam(cNode));
-    case schema::Primitive_Cast:
+    case schema::PrimitiveType_Cast:
       return reinterpret_cast<OpParameter *>(PopulateCastParam(cNode));
->>>>>>> change fbs
     default:
       break;
-  }
-  return nullptr;
-}
-
-lite::Primitive *PopulatePrimitive(const CNodePtr &cnodePtr) {
-  auto p = GetCNodePrimitive(cnodePtr);
-  if (IsPrimitiveCNode(cnodePtr, prim::kPrimConv2D)) {
-    return PopulateConv2DPrimitive(cnodePtr);
   }
   return nullptr;
 }

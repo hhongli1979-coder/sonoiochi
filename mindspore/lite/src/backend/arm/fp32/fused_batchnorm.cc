@@ -16,17 +16,17 @@
 
 #include <cmath>
 #include "src/backend/arm/fp32/fused_batchnorm.h"
-#include "schema/ms_generated.h"
+#include "schema/anf_ir_generated.h"
 #include "src/kernel_registry.h"
 #include "session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/opclib.h"
 
 using mindspore::lite::OpRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
-using mindspore::lite::OpT_FusedBatchNorm;
+using mindspore::schema::PrimitiveType_FusedBatchNorm;
 
 namespace mindspore::kernel {
-void FusedBatchnormCPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx) {
+void FusedBatchnormCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   auto input_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
   size_t input_shape_dim = input_shape.size();
@@ -69,26 +69,26 @@ int FusedBatchnormCPUKernel::Run() {
 
 kernel::LiteKernel *CpuFusedBatchnormKernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                       const std::vector<tensor::Tensor *> &outputs,
-                                                      const OpParameter *opParameter, const lite::Context *ctx,
+                                                      OpParameter *opParameter, const lite::Context *ctx,
                                                       const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
-  MS_ASSERT(desc.type == lite::OpT_FusedBatchNorm);
+  MS_ASSERT(desc.type == schema::PrimitiveType_FusedBatchNorm);
   //  parameter->name = opDef.name()->str().data();
   //  parameter->type = opDef.attr_type();
   auto *kernel = new FusedBatchnormCPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
   }
 
   ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
-                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
   }
   return kernel;
 }
 
-REG_OP(kCPU, OpT_FusedBatchNorm, CpuFusedBatchnormKernelCreator)
+REG_OP(kCPU, PrimitiveType_FusedBatchNorm, CpuFusedBatchnormKernelCreator)
 }  // namespace mindspore::kernel

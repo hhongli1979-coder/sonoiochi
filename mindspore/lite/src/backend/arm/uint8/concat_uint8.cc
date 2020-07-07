@@ -15,17 +15,17 @@
  */
 
 #include "src/backend/arm/uint8/concat_uint8.h"
-#include "schema/ms_generated.h"
+#include "schema/anf_ir_generated.h"
 #include "src/kernel_registry.h"
 
 using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::OpRegistrar;
 // using mindspore::lite::REG_OP;
-using mindspore::lite::OpT_Concat;
+using mindspore::schema::PrimitiveType_Concat;
 
 namespace mindspore {
 namespace kernel {
-void ConcatUint8CPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx) {
+void ConcatUint8CPUKernel::InitKernel(const CNodePtr &kernel_node) {
   quant_concat_parm_ = new QuantConcatParam;
   quant_concat_parm_->axis_ = AnfAlgo::GetNodeAttr<int>(kernel_node, "axis");
   auto input_num = AnfAlgo::GetInputTensorNum(kernel_node);
@@ -78,17 +78,17 @@ int ConcatUint8CPUKernel::Run() {
 
 kernel::LiteKernel *CpuConcatUint8KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                    const std::vector<tensor::Tensor *> &outputs,
-                                                   const OpParameter *opParameter, const lite::Context *ctx,
+                                                   OpParameter *opParameter, const lite::Context *ctx,
                                                    const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
-  MS_ASSERT(desc.type == lite::OpT_Concat);
+  MS_ASSERT(desc.type == schema::PrimitiveType_Concat);
   //  parameter->name = opDef.name()->str().data();
   //  parameter->type = opDef.attr_type();
   auto *kernel = new ConcatUint8CPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;
     return nullptr;
   }
@@ -96,7 +96,7 @@ kernel::LiteKernel *CpuConcatUint8KernelCreator(const std::vector<tensor::Tensor
   ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
-                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;
     return nullptr;
   }

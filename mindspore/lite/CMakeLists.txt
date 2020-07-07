@@ -5,7 +5,7 @@ if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_
     message(FATAL_ERROR "GCC vesion ${CMAKE_CXX_COMPILER_VERSION} must not be less than 7.3.0")
 endif ()
 
-set(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../)
+set(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 set(SRC_DIR ${TOP_DIR}/mindspore/ccsrc)
 include_directories(${TOP_DIR})
 include_directories(${SRC_DIR})

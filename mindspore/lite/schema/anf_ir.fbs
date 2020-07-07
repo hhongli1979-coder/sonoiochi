@@ -46,7 +46,7 @@ table Tensor {
     quantParams: [QuantParam];
 }
 
-union PrimitiveT {
+union PrimitiveType {
     Concat,
     SoftMax,
     Activation,
@@ -174,7 +174,7 @@ enum QuantType: int {
 }
 
 table Primitive {
-    value: PrimitiveT;
+    value: PrimitiveType;
 }
 
 table CNode {

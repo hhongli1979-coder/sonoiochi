@@ -21,7 +21,7 @@
 
 using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::OpRegistrar;
-using mindspore::schema::PrimitiveT_Conv2D;
+using mindspore::schema::PrimitiveType_Conv2D;
 
 namespace mindspore::kernel {
 int ConvolutionCPUKernel::Init() {
@@ -98,17 +98,17 @@ int ConvolutionCPUKernel::Run() {
 
 kernel::LiteKernel *CpuConvFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                              const std::vector<tensor::Tensor *> &outputs,
-                                             const OpParameter *opParameter, const lite::Context *ctx,
-                                             const kernel::KernelDesc &desc) {
+                                             OpParameter *opParameter, const lite::Context *ctx,
+                                             const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
-  MS_ASSERT(desc.type == lite::OpT_Conv2D);
+  MS_ASSERT(desc.type == schema::PrimitiveType_Conv2D);
   //  parameter->name = opDef.name()->str().data();
   //  parameter->type = opDef.attr_type();
   auto *kernel = new ConvolutionCPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;
     return nullptr;
   }
@@ -116,12 +116,12 @@ kernel::LiteKernel *CpuConvFp32KernelCreator(const std::vector<tensor::Tensor *>
   ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
-                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;
     return nullptr;
   }
   return kernel;
 }
 
-REG_OP(kCPU, OpT_Conv2D, CpuConvFp32KernelCreator)
+REG_OP(kCPU, PrimitiveType_Conv2D, CpuConvFp32KernelCreator)
 }  // namespace mindspore::kernel

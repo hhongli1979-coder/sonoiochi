@@ -21,7 +21,7 @@ using mindspore::kernel::KernelCreator;
 using mindspore::kernel::KernelKey;
 using mindspore::kernel::OP_ARCH;
 using mindspore::kernel::OP_ARCH::kCPU;
-using mindspore::schema::Primitive_Conv2D;
+using mindspore::schema::PrimitiveType_Conv2D;
 
 namespace mindspore::lite {
 //build in kernel
@@ -46,7 +46,7 @@ KernelCreator KernelRegistry::GetOpCreator(const KernelKey &desc) {
 
 void KernelRegistry::RegOp(const KernelKey desc, KernelCreator creator) { creators[desc] = creator; }
 
-void KernelRegistry::RegOp(const OP_ARCH arch, const schema::Primitive type, KernelCreator creator) {
+void KernelRegistry::RegOp(const OP_ARCH arch, const schema::PrimitiveType type, KernelCreator creator) {
   KernelKey desc = {arch, type};
   creators[desc] = creator;
 }

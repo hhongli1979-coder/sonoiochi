@@ -23,7 +23,7 @@ namespace mindspore::lite {
 class Primitive {
  public:
   explicit Primitive(schema::Primitive *primitive) : primitive(primitive){};
-  schema::PrimitiveT Type() const { return this->primitive->value_type(); }
+  schema::PrimitiveType Type() const { return this->primitive->value_type(); }
   const void *Attribute() const { return this->primitive->value(); }
 
  protected:

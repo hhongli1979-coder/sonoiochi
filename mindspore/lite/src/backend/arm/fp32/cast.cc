@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 #include "src/backend/arm/fp32/cast.h"
-#include "schema/ms_generated.h"
+#include "schema/anf_ir_generated.h"
 #include "src/kernel_registry.h"
 #include "session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/cast.h"
 
 using mindspore::lite::OpRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
-using mindspore::lite::OpT_Cast;
+using mindspore::schema::PrimitiveType_Cast;
 
 namespace mindspore::kernel {
 namespace {
@@ -76,23 +76,23 @@ int CastCPUKernel::Run() {
 
 kernel::LiteKernel *CpuCastFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                   const std::vector<tensor::Tensor *> &outputs,
-                                                  const OpParameter *opParameter, const lite::Context *ctx,
+                                                  OpParameter *opParameter, const lite::Context *ctx,
                                                   const kernel::KernelKey &desc) {
   MS_EXCEPTION_IF_NULL(opParameter);
   auto *kernel = new CastCPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
   }
 
   ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
-                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
   }
   return kernel;
 }
 
-REG_OP(kCPU, OpT_Cast, CpuCastFp32KernelCreator)
+REG_OP(kCPU, PrimitiveType_Cast, CpuCastFp32KernelCreator)
 }  // namespace mindspore::kernel

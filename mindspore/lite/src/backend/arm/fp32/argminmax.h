@@ -24,18 +24,16 @@
 namespace mindspore::kernel {
 class ArgMinMaxCPUKernel : public LiteKernel {
  public:
-  ArgMinMaxCPUKernel(schema::Primitive *primitive, const std::vector<tensor::Tensor *> &inputs,
+  ArgMinMaxCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                      const std::vector<tensor::Tensor *> &outputs, bool get_max)
-      : LiteKernel(primitive, inputs, outputs), get_max_(get_max) {}
+      : LiteKernel(parameter, inputs, outputs), get_max_(get_max) {}
 
   ~ArgMinMaxCPUKernel() = default;
 
+  int Init() override;
   int InferShape() override;
   int ReSize() override { return 0; };
   int Run() override;
-
- private:
-  int Init();
 
  private:
   int axis_;

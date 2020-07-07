@@ -26,21 +26,21 @@
 namespace mindspore::kernel {
 class PowerCPUKernel : public LiteKernel {
  public:
-  explicit PowerCPUKernel(schema::Primitive *param, const std::vector<tensor::Tensor *> &inputs,
+  explicit PowerCPUKernel(OpParameter *param, const std::vector<tensor::Tensor *> &inputs,
                           const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(param, inputs, outputs) {};//,
-        //power_(param->power_),
-        //scale_(param->scale_),
-        //shift_(param->shift_){};
+      : LiteKernel(param, inputs, outputs) {
+    auto powerParam = (PowerParameter *)(param);
+    power_ = powerParam->power_;
+    scale_ = powerParam->scale_;
+    shift_ = powerParam->shift_;
+  };
   ~PowerCPUKernel() override{};
-  void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
+  void InitKernel(const CNodePtr &kernel_node);
 
+  int Init() override;
   int InferShape() override;
   int ReSize() override;
   int Run() override;
-
- private:
-  int Init();
 
  private:
   float power_;

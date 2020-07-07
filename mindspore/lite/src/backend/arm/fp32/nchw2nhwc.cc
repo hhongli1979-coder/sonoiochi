@@ -15,12 +15,12 @@
  */
 
 #include "nchw2nhwc.h"
-#include "schema/ms_generated.h"
+#include "schema/anf_ir_generated.h"
 #include "src/kernel_registry.h"
 
 using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::OpRegistrar;
-using mindspore::lite::OpT_Nchw2Nhwc;
+using mindspore::schema::PrimitiveType_Nchw2Nhwc;
 
 namespace mindspore::kernel {
 int Nchw2NhwcCPUKernel::Init() { return 0; }
@@ -51,15 +51,15 @@ int Nchw2NhwcCPUKernel::Run() {
 
 kernel::LiteKernel *CpuNchw2NhwcFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                       const std::vector<tensor::Tensor *> &outputs,
-                                                      const OpParameter *opParameter, const lite::Context *ctx,
+                                                      OpParameter *opParameter, const lite::Context *ctx,
                                                       const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
-  MS_ASSERT(desc.type == lite::OpT_Nchw2Nhwc);
+  MS_ASSERT(desc.type == schema::PrimitiveType_Nchw2Nhwc);
   auto *kernel = new Nchw2NhwcCPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;
     return nullptr;
   }
@@ -67,12 +67,12 @@ kernel::LiteKernel *CpuNchw2NhwcFp32KernelCreator(const std::vector<tensor::Tens
   ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
-                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;
     return nullptr;
   }
   return kernel;
 }
 
-REG_OP(kCPU, OpT_Nchw2Nhwc, CpuNchw2NhwcFp32KernelCreator)
+REG_OP(kCPU, PrimitiveType_Nchw2Nhwc, CpuNchw2NhwcFp32KernelCreator)
 }  // namespace mindspore::kernel

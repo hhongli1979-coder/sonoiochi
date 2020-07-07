@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-#include "schema/ms_generated.h"
-#include "src/op_registry.h"
+#include "schema/anf_ir_generated.h"
+#include "src/kernel_registry.h"
 #include "src/backend/arm/fp32/arithmetic_self.h"
-#include "src/op_registry.h"
+#include "src/kernel_registry.h"
 
 using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::OpRegistrar;
@@ -49,28 +49,28 @@ int ArithmeticSelfCPUKernel::Run() {
 
 kernel::LiteKernel *CpuArithmeticSelfFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                       const std::vector<tensor::Tensor *> &outputs,
-                                                      const OpParameter *opParameter, const lite::Context *ctx,
-                                                      const kernel::KernelDesc &desc) {
+                                                      OpParameter *opParameter, const lite::Context *ctx,
+                                                      const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
 
   auto *kernel = new ArithmeticSelfCPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;
     return nullptr;
   }
   return kernel;
 }
 
-REG_OP(kCPU, OpT_Abs, CpuArithmeticSelfFp32KernelCreator)
-REG_OP(kCPU, OpT_Cos, CpuArithmeticSelfFp32KernelCreator)
-REG_OP(kCPU, OpT_Exp, CpuArithmeticSelfFp32KernelCreator)
-REG_OP(kCPU, OpT_Log, CpuArithmeticSelfFp32KernelCreator)
-REG_OP(kCPU, OpT_Square, CpuArithmeticSelfFp32KernelCreator)
-REG_OP(kCPU, OpT_Sqrt, CpuArithmeticSelfFp32KernelCreator)
-REG_OP(kCPU, OpT_Rsqrt, CpuArithmeticSelfFp32KernelCreator)
-REG_OP(kCPU, OpT_Sin, CpuArithmeticSelfFp32KernelCreator)
-REG_OP(kCPU, OpT_LogicalNot, CpuArithmeticSelfFp32KernelCreator)
+REG_OP(kCPU, PrimitiveType_Abs, CpuArithmeticSelfFp32KernelCreator)
+REG_OP(kCPU, PrimitiveType_Cos, CpuArithmeticSelfFp32KernelCreator)
+REG_OP(kCPU, PrimitiveType_Exp, CpuArithmeticSelfFp32KernelCreator)
+REG_OP(kCPU, PrimitiveType_Log, CpuArithmeticSelfFp32KernelCreator)
+REG_OP(kCPU, PrimitiveType_Square, CpuArithmeticSelfFp32KernelCreator)
+REG_OP(kCPU, PrimitiveType_Sqrt, CpuArithmeticSelfFp32KernelCreator)
+REG_OP(kCPU, PrimitiveType_Rsqrt, CpuArithmeticSelfFp32KernelCreator)
+REG_OP(kCPU, PrimitiveType_Sin, CpuArithmeticSelfFp32KernelCreator)
+REG_OP(kCPU, PrimitiveType_LogicalNot, CpuArithmeticSelfFp32KernelCreator)
 }//mindspore::kernel

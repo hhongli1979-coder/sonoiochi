@@ -15,13 +15,13 @@
 */
 
 #include "src/backend/arm/fp32/expandDims.h"
-#include "schema/ms_generated.h"
-#include "src/op_registry.h"
+#include "schema/anf_ir_generated.h"
+#include "src/kernel_registry.h"
 
 using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::OpRegistrar;
 // using mindspore::lite::REG_OP;
-using mindspore::lite::OpT_ExpandDims;
+using mindspore::schema::PrimitiveType_ExpandDims;
 
 namespace mindspore::kernel {
 
@@ -70,15 +70,15 @@ int ExpandDimsCPUKernel::Run() {
 
 kernel::LiteKernel *CpuExpandsDimsFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                        const std::vector<tensor::Tensor *> &outputs,
-                                                       const OpParameter *opParameter, const lite::Context *ctx,
-                                                       const kernel::KernelDesc &desc) {
+                                                       OpParameter *opParameter, const lite::Context *ctx,
+                                                       const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
-  MS_ASSERT(desc.type == lite::OpT_ExpandDims);
+  MS_ASSERT(desc.type == schema::PrimitiveType_ExpandDims);
   auto *kernel = new ExpandDimsCPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;
     return nullptr;
   }
@@ -86,7 +86,7 @@ kernel::LiteKernel *CpuExpandsDimsFp32KernelCreator(const std::vector<tensor::Te
   ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
-                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;
     return nullptr;
   }
@@ -94,5 +94,5 @@ kernel::LiteKernel *CpuExpandsDimsFp32KernelCreator(const std::vector<tensor::Te
   return kernel;
 }
 
-REG_OP(kCPU, OpT_ExpandDims, CpuExpandsDimsFp32KernelCreator)
+REG_OP(kCPU, PrimitiveType_ExpandDims, CpuExpandsDimsFp32KernelCreator)
 }//mindspore::kernel

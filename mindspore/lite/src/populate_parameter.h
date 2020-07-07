@@ -23,10 +23,8 @@
 #include "backend/arm/opclib/op_base.h"
 
 namespace mindspore::kernel {
-OpParameter *PopulateParameter(const schema::CNode &cNode);
+OpParameter *PopulateParameter(const schema::CNode *cNode);
 
 OpParameter *PopulateParameter(const CNodePtr &cNode);
-
-lite::Primitive *PopulatePrimitive(const CNodePtr &cnodePtr);
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_POPULATE_PARAMETER_H
