@@ -25,63 +25,86 @@ using mindspore::lite::OpRegistrar;
 using mindspore::lite::OpT_Conv2D;
 
 namespace mindspore::kernel {
-void Convolution3x3Uint8CPUKernel::ProcessFilter(const CNodePtr &kernel_node) {
-  auto input_channel = ((ConvParameter *)opParameter)->input_channel_;
-  auto output_channel = ((ConvParameter *)opParameter)->output_channel_;
-  auto kernel_plane = ((ConvParameter *)opParameter)->kernel_w_ * ((ConvParameter *)opParameter)->kernel_h_;
+void ProcessFilterUint8(uint8_t *origin_weight, int16_t *dst_weight, ConvParameter *conv_param) {
+  auto input_channel = conv_param->input_channel_;
+  auto output_channel = conv_param->output_channel_;
+  auto kernel_plane = conv_param->kernel_w_ * conv_param->kernel_h_;
   int iC8 = UP_DIV(input_channel, C8NUM);
   int oC4 = UP_DIV(output_channel, C4NUM);
 
-  size_t tmp_size = output_channel * iC8 * C8NUM * kernel_plane * sizeof(int16_t);
+  size_t tmp_size = oC4 * C4NUM * iC8 * C8NUM * kernel_plane * sizeof(int16_t);
   auto tmp_addr = (int16_t *)malloc(tmp_size);
   memset(tmp_addr, 0, tmp_size);
-  size_t transformed_size = iC8 * C8NUM * oC4 * C4NUM * 16 * sizeof(int16_t);
-  transformed_filter_addr_ = (int16_t *)malloc(transformed_size);
-  memset(transformed_filter_addr_, 0, transformed_size);
 
-  PackWeightToC8Uint8(filter_addr_, tmp_addr, ((ConvParameter *)opParameter));
-  Conv3x3Uint8FilterTransform(tmp_addr, transformed_filter_addr_, iC8, output_channel, kernel_plane);
+  PackWeightToC8Uint8(origin_weight, tmp_addr, conv_param);
+  Conv3x3Uint8FilterTransform(tmp_addr, dst_weight, iC8, output_channel, kernel_plane);
 
   free(tmp_addr);
 }
 
-void Convolution3x3Uint8CPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  InitConvParam(kernel_node, conv_param_);
-  // todo
-  ProcessFilter(kernel_node);
+int Convolution3x3Uint8CPUKernel::Init() {
+  // todo other initialization
+  auto input_channel = ((ConvParameter *)opParameter)->input_channel_;
+  auto output_channel = ((ConvParameter *)opParameter)->output_channel_;
+  int iC4 = UP_DIV(input_channel, C4NUM);
+  int oC4 = UP_DIV(output_channel, C4NUM);
+  size_t transformed_size = iC4 * C4NUM * oC4 * C4NUM * 16 * sizeof(float);
+  transformed_filter_addr_ = (int16_t *)malloc(transformed_size);
+  memset(transformed_filter_addr_, 0, transformed_size);
+
+  int new_bias_size = oC4 * C4NUM * sizeof(int32_t);
+  bias_data_ = reinterpret_cast<int32_t *>(malloc(new_bias_size));
+  memset(bias_data_, 0, new_bias_size);
+  if (inputs_.size() == 3) {
+    auto ori_bias_addr = reinterpret_cast<int32_t *>(inputs_.at(2)->Data());
+    memcpy(bias_data_, ori_bias_addr, output_channel * sizeof(int32_t));
+  } else {
+    MS_ASSERT(inputs_.size() == 2);
+  }
+
+  auto weight_data = reinterpret_cast<uint8_t *>(inputs_.at(1)->Data());
+  ProcessFilterUint8(weight_data, transformed_filter_addr_, (ConvParameter *)opParameter);
+  return 0;
 }
 
-int Convolution3x3Uint8CPUKernel::Init() { return 0; }
+int Convolution3x3Uint8CPUKernel::InferShape() {
+  if (2 != this->inputs_.size() && 3 != this->inputs_.size()) {
+    MS_LOG(ERROR) << "Add should has two or three inputs";
+    return -1;
+  }
+  if (1 != this->outputs_.size()) {
+    MS_LOG(ERROR) << "Add should has one outputs";
+    return -1;
+  }
+  auto *input_tensor = inputs_.front();
+  auto *weight_tensor = inputs_.at(1);
+  auto *out_tensor = outputs_.front();
+  MS_ASSERT(input_tensor != nullptr);
+  MS_ASSERT(out_tensor != nullptr);
 
-int Convolution3x3Uint8CPUKernel::InferShape() { return 0; }
+  auto in_shape = input_tensor->shape();
+  int input_h = in_shape.at(1);
+  int input_w = in_shape.at(2);
+  int output_w = 0, output_h = 0;
+
+  ConvInferShape((ConvParameter *)opParameter, input_h, input_w, &output_h, &output_w);
+
+  std::vector<int> out_shape{input_tensor->shape()};
+  out_shape.at(1) = output_h;
+  out_shape.at(2) = output_w;
+  out_shape.at(3) = weight_tensor->shape()[3];
+  out_tensor->set_shape(out_shape);
+  out_tensor->set_data_type(input_tensor->data_type());
+  return 0;
+}
 
 int Convolution3x3Uint8CPUKernel::ReSize() { return 0; }
 
 int Convolution3x3Uint8CPUKernel::Run() {
   auto input_addr = reinterpret_cast<uint8_t *>(inputs_.at(0)->Data());
-  int32_t *bias_addr = nullptr;
-  if (inputs_.size() == 3) {
-    bias_addr = reinterpret_cast<int32_t *>(inputs_.at(2)->Data());
-  } else if (inputs_.size() == 2) {
-    size_t bias_size = ((ConvParameter *)opParameter)->output_channel_ * sizeof(int32_t);
-    auto zero_bias = static_cast<int32_t *>(malloc(bias_size));
-    memset(zero_bias, 0, bias_size);
-    bias_addr = zero_bias;
-  } else {
-    MS_LOG(ERROR) << "inputs size should be 2 or 3.";
-  }
-
-  // todo move to offline process
-  int output_channel = ((ConvParameter *)opParameter)->output_channel_;
-  int oc4 = UP_DIV(output_channel, C4NUM);
-  int new_bias_size = oc4 * C4NUM * sizeof(int32_t);
-  new_bias_data_ = (int32_t *)malloc(new_bias_size);
-  memset(new_bias_data_, 0, new_bias_size);
-  memcpy(new_bias_data_, bias_addr, output_channel * sizeof(int32_t));
-
   auto output_addr = reinterpret_cast<uint8_t *>(outputs_.at(0)->Data());
-  Conv3x3Uint8(input_addr, transformed_filter_addr_, new_bias_data_, output_addr, ((ConvParameter *)opParameter));
+
+  Conv3x3Uint8(input_addr, transformed_filter_addr_, bias_data_, output_addr, ((ConvParameter *)opParameter));
   return 0;
 }
 
