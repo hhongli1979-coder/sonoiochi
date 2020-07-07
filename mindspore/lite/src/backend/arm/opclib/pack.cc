@@ -141,6 +141,30 @@ void PackWeightToC8(const float16_t *origin_weight_data, float16_t *packed_weigh
     }
   }
 }
+
+void PackWeightToC4Fp16(const float16_t *origin_weight_data, float16_t *packed_weight_data, ConvParameter *conv_param) {
+  // origin weight format : ohwi
+  int input_channel = conv_param->input_channel_;
+  int ic4 = UP_DIV(input_channel, C4NUM);
+  int output_channel = conv_param->output_channel_;
+  int kernel_plane = conv_param->kernel_h_ * conv_param->kernel_w_;
+
+  for (int k = 0; k < kernel_plane; k++) {
+    int src_kernel_offset = k * input_channel;
+    int dst_kernel_offset = k * C4NUM;
+    for (int o = 0; o < output_channel; o++) {
+      int src_oc_offset = src_kernel_offset + o * kernel_plane * input_channel;
+      int dst_oc_offset = dst_kernel_offset + o * ic4 * kernel_plane * C4NUM;
+      for (int i = 0; i < input_channel; i++) {
+        int c4_block_num = i / C4NUM;
+        int c4_block_rem = i % C4NUM;
+        int src_ic_offset = src_oc_offset + i;
+        int dst_ic_offset = dst_oc_offset + c4_block_num * kernel_plane * C4NUM + c4_block_rem;
+        (packed_weight_data + dst_ic_offset)[0] = (origin_weight_data + src_ic_offset)[0];
+      }
+    }
+  }
+}
 #endif
 
 void PackWeight(float *weight_data, ConvParameter *conv_param, Packed *packed_weight) {

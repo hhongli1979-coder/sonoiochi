@@ -32,6 +32,8 @@ void Im2ColPack(float16_t *input_data, ConvParameter *conv_param, Packed *packed
 void PackWeight(float16_t *weight_data, ConvParameter *conv_param, Packed *packed_weight);
 
 void PackWeightToC8(const float16_t *origin_weight_data, float16_t *packed_weight_data, ConvParameter *conv_param);
+
+void PackWeightToC4Fp16(const float16_t *origin_weight_data, float16_t *packed_weight_data, ConvParameter *conv_param);
 #endif
 void Im2ColPackUnit(float *input_data, ConvParameter *conv_param, float *packed_input, int real_cal_num,
                     int block_index);

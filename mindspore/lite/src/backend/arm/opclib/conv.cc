@@ -65,32 +65,32 @@ void IndirectGemmFp16_16x8(float16_t *output, float16_t *input, float16_t *weigh
 }
 #endif
 void IndirectGemmFp16_16x8_tmp(float16_t *output, float16_t *input, float16_t *weight, const float16_t *bias,
-                               size_t step, size_t ic8, size_t output_channel, size_t offset, size_t mode, size_t relu,
+                               size_t step, size_t ic4, size_t output_channel, size_t offset, size_t mode, size_t relu,
                                size_t relu6) {
   int tile_num = 16;
   if (mode) {
     for (int i = 0; i < tile_num; i++) {
-      int input_tile_offset = i * C8NUM;
+      int input_tile_offset = i * C4NUM;
       int output_tile_offset = i * output_channel * 36;
       for (int j = 0; j < output_channel; j++) {
         int oc8_block = j / 8;
         int oc8_res = j % 8;
-        int weight_oc_offset = oc8_block * 36 * ic8 * C8NUM * 8 + oc8_res;
+        int weight_oc_offset = oc8_block * 36 * ic4 * C4NUM * 8 + oc8_res;
         // todo nc4hw4 -> nhwc
         int out_oc_offset = output_tile_offset + oc8_block * 36 * C8NUM + oc8_res;
 
         for (int n = 0; n < step; n++) {
-          int input_kw_offset = input_tile_offset + n * ic8 * C8NUM * tile_num;
-          int weight_kw_offset = weight_oc_offset + n * ic8 * C8NUM * 8;
+          int input_kw_offset = input_tile_offset + n * ic4 * C4NUM * tile_num;
+          int weight_kw_offset = weight_oc_offset + n * ic4 * C4NUM * 8;
           int output_kw_offset = out_oc_offset + n * C8NUM;
-          float acc = 0;
+          float16_t acc = 0;
 
-          for (int k = 0; k < ic8; k++) {
-            int input_ic8_offset = input_kw_offset + k * tile_num * C8NUM;
-            int weight_ic8_offset = weight_kw_offset + k * C8NUM * 8;
-            for (int m = 0; m < 8; m++) {
-              int input_ic_offset = input_ic8_offset + m;
-              int weight_ic_offset = weight_ic8_offset + m * 8;
+          for (int k = 0; k < ic4; k++) {
+            int input_ic4_offset = input_kw_offset + k * tile_num * C4NUM;
+            int weight_ic4_offset = weight_kw_offset + k * C4NUM * 8;
+            for (int m = 0; m < 4; m++) {
+              int input_ic_offset = input_ic4_offset + m;
+              int weight_ic_offset = weight_ic4_offset + m * 8;
               acc += (weight + weight_ic_offset)[0] * (input + input_ic_offset)[0];
             }
           }
@@ -435,14 +435,14 @@ void Conv3x3Fp16(float16_t *input_data, float16_t *transed_weight, const float16
   // todo
   int thread_count = 1;
   int tile_num = 16;
-  int ic8 = UP_DIV(conv_param->input_channel_, C8NUM);
+  int ic4 = UP_DIV(conv_param->input_channel_, C4NUM);
   int oc8 = UP_DIV(conv_param->output_channel_, C8NUM);
 
-  size_t tile_buffer_size = thread_count * tile_num * 36 * ic8 * C8NUM * sizeof(float16_t);
+  size_t tile_buffer_size = thread_count * tile_num * 36 * ic4 * C4NUM * sizeof(float16_t);
   float16_t *tile_buffer = (float16_t *)malloc(tile_buffer_size);
   memset(tile_buffer, 0, tile_buffer_size);
 
-  size_t block_unit_buffer_size = thread_count * 6 * 6 * C8NUM * sizeof(float16_t);
+  size_t block_unit_buffer_size = thread_count * 6 * 6 * C4NUM * sizeof(float16_t);
   float16_t *block_unit_buffer = (float16_t *)malloc(block_unit_buffer_size);
   memset(block_unit_buffer, 0, block_unit_buffer_size);
 
@@ -469,7 +469,7 @@ void Conv3x3Fp16(float16_t *input_data, float16_t *transed_weight, const float16
     // todo multi thread
     for (int thread_id = 0; thread_id < output_tile_count; thread_id += thread_count) {
       int start_index = thread_id * tile_num;
-      int real_cal_num = (output_count - start_index) < tile_num ? (output_count - tile_num) : tile_num;
+      int real_cal_num = (output_count - start_index) < tile_num ? (output_count - start_index) : tile_num;
 
       // todo multi thread
       /*      auto tmp_tile_buffer = tile_buffer + xxx;*/
@@ -477,7 +477,7 @@ void Conv3x3Fp16(float16_t *input_data, float16_t *transed_weight, const float16
                                 conv_param);
 
       // todo GEMM
-      IndirectGemmFp16_16x8_tmp(tmp_dst_buffer, tile_buffer, transed_weight, NULL, 36, ic8,
+      IndirectGemmFp16_16x8_tmp(tmp_dst_buffer, tile_buffer, transed_weight, NULL, 36, ic4,
                                 UP_DIV(output_channel, 8) * 8, UP_DIV(output_channel, 4) * 64 * sizeof(float), 1, 0, 0);
 
       Conv3x3Fp16OutputTransform(tmp_dst_buffer, tmp_out, bias_data, start_index, real_cal_num, out_w_block,
