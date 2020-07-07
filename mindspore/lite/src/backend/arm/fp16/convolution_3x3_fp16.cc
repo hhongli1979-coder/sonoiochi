@@ -105,7 +105,7 @@ int Convolution3x3FP16CPUKernel::Run() {
   auto input_addr = reinterpret_cast<float16_t *>(input_tensor->Data());
   auto output_addr = reinterpret_cast<float16_t *>(outputs_.at(0)->Data());
 
-  Conv3x3Fp16(input_addr, transformed_filter_addr_, new_bias_data_, output_addr, ((ConvParameter *)opParameter));
+  Conv3x3Fp16(input_addr, transformed_filter_addr_, bias_data_, output_addr, ((ConvParameter *)opParameter));
   return 0;
 }
 
