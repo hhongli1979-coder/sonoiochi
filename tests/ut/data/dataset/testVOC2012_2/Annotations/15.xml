@@ -18,10 +18,10 @@
 		<truncated>0</truncated>
 		<difficult>0</difficult>
 		<bndbox>
-			<xmin>1168</xmin>
-			<ymin>405</ymin>
-			<xmax>3270</xmax>
-			<ymax>2022</ymax>
+			<xmin>1168.34</xmin>
+			<ymin>405.98</ymin>
+			<xmax>3270.12</xmax>
+			<ymax>2022.34</ymax>
 		</bndbox>
 	</object>
 </annotation>
