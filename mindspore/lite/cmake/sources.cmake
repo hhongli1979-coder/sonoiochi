@@ -186,7 +186,8 @@ if (PLATFORM_ARM64)
             ${ASSEMBLY_SRC}
             ${SRC_DIR}/../lite/src/backend/arm/opclib/assembly/arm64/matrix_add.S
             ${SRC_DIR}/../lite/src/backend/arm/opclib/assembly/arm64/IndirectGemmFp32_8x8.s
-            ${SRC_DIR}/../lite/src/backend/arm/opclib/assembly/arm64/IndirectGemmFp16_16x8.s)
+            ${SRC_DIR}/../lite/src/backend/arm/opclib/assembly/arm64/IndirectGemmFp16_16x8.s
+            ${SRC_DIR}/../lite/src/backend/arm/opclib/assembly/arm64/IndirectGemmInt16to32_8x4.s)
     set_property(SOURCE ${ASSEMBLY_SRC} PROPERTY LANGUAGE C)
     set(MINNIE_SRC
             ${MINNIE_SRC}
