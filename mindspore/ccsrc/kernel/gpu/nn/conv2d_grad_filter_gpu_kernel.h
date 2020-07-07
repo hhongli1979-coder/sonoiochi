@@ -132,10 +132,8 @@ class ConvGradFilterGpuBkwKernel : public GpuKernel {
         "GetConvolution2dDescriptor failed");
       x_desc_real = x_desc_;
     }
-    if (cudnn_data_type_ == CUDNN_DATA_HALF) {
-      CHECK_CUDNN_RET_WITH_EXCEPT(cudnnSetConvolutionMathType(conv_desc_, CUDNN_TENSOR_OP_MATH),
-                                  "cudnnSetConvolutionMathType failed.")
-    }
+    CHECK_CUDNN_RET_WITH_EXCEPT(cudnnSetConvolutionMathType(conv_desc_, CUDNN_TENSOR_OP_MATH_ALLOW_CONVERSION),
+                                "cudnnSetConvolutionMathType failed.");
     SelectAlgorithm(x_desc_real);
     InitSizeLists();
     return true;
