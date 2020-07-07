@@ -512,12 +512,66 @@ void Conv3x3Fp16(float16_t *input_data, float16_t *transed_weight, const float16
 // uint8 conv common
 void ConvUint8(uint8_t *input_data, Packed *packed_weight, const int32_t *bias_data, uint8_t *output_data,
                ConvParameter *conv_param) {
-  // todo
-  // Do im2col with packing for input
-  Packed *packed_input = new Packed;
+  int kernel_h = conv_param->kernel_h_;
+  int kernel_w = conv_param->kernel_w_;
+  int in_batch = conv_param->input_batch_;
+  int in_channel = conv_param->input_channel_;
+  int in_h = conv_param->input_h_;
+  int in_w = conv_param->input_w_;
+  int out_h = conv_param->output_h_;
+  int out_w = conv_param->output_w_;
+  int out_channel = conv_param->output_channel_;
 
-  // Gemm part including bias add && activation fusion
-  //  Gemm(packed_input, packed_weight, output_data, conv_param, bias_data);
+  // todo
+  int thread_count = 1;
+  int tile_n = 8;
+  int output_count = out_h * out_w;
+  int output_tile_count = UP_DIV(output_count, tile_n);
+
+  int inchannel_block = 4;
+  int channel_block = UP_DIV(in_channel, inchannel_block);
+  int kernel_plane = kernel_h * kernel_w;
+  int unit_size = kernel_plane * channel_block * inchannel_block;
+  int packed_input_size = output_tile_count * tile_n * unit_size;
+
+  Packed *packed_input = new Packed;
+  packed_input->data_size_ = in_batch * packed_input_size * sizeof(uint8_t);
+  packed_input->data_ = malloc(in_batch * packed_input_size * sizeof(uint8_t));
+  memset(packed_input->data_, 0, in_batch * packed_input_size * sizeof(uint8_t));
+
+  float *gemm_weight = (float *)packed_weight->data_;
+  // we accumulate 4 channels per time for input blocks
+  int ic4 = UP_DIV(in_channel, 4);
+  int conv_depth = kernel_h * kernel_w;
+  // bytes from one output's i-th channel to the next output's i-th channel
+  // we write 32 bytes per st1 instruction, after which the pointer in register will step 32B forward
+  int output_offset = out_channel * sizeof(uint8_t);
+
+  for (int b = 0; b < in_batch; b++) {
+    int in_batch_offset = b * in_channel * in_h * in_w;
+    int out_batch_offset = b * out_channel * out_h * out_w;
+    int gemm_in_batch_offset = b * packed_input_size;
+    for (int thread_id = 0; thread_id < output_tile_count; thread_id += thread_count) {
+      int start_index = thread_id * tile_n;
+      int real_cal_num = (output_count - start_index) < tile_n ? (output_count - tile_n) : tile_n;
+      uint8_t *gemm_input = (uint8_t *)packed_input->data_ + thread_id * unit_size * tile_n + gemm_in_batch_offset;
+      Im2ColPackUnitUint8(input_data + in_batch_offset, conv_param, gemm_input, real_cal_num, start_index);
+
+      int out_offset = thread_id * tile_n * out_channel + out_batch_offset;
+      if (real_cal_num == tile_n) {
+        uint8_t *gemm_output = output_data + out_offset;
+//        IndirectGemmFp32_8x8(gemm_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel,
+//                             output_offset, 0, 0, 0, 0);
+      } else {
+        // res part
+        uint8_t *tmp_output = (uint8_t *)malloc(tile_n * out_channel * sizeof(uint8_t));
+//        IndirectGemmFp32_8x8(tmp_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel,
+//                             output_offset, 0, 0, 0, 0);
+        memcpy(output_data + out_offset, tmp_output, real_cal_num * out_channel * sizeof(uint8_t));
+        free(tmp_output);
+      }
+    }
+  }
 
   delete packed_input;
 }
