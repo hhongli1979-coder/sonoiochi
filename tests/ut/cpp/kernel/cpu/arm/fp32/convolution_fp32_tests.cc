@@ -64,7 +64,7 @@ TEST_F(TestConvolutionFp32, ConvFp32) {
   std::string weight_path = "./test_data/conv/convfp32_weight_32_3_3_3.bin";
   auto weight_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
   auto packed_weight = new Packed;
-  PackWeight(weight_data, conv_param, packed_weight);
+  PackWeightFp32(weight_data, conv_param, packed_weight);
 
   // runtime part
   printf("Calculating runtime cost...\n");

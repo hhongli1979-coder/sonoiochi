@@ -36,7 +36,7 @@ int ConvolutionCPUKernel::Init() {
   conv_param->output_channel_ = this->inputs_.at(1)->shape().at(0);
   auto origin_weight = reinterpret_cast<float *>(inputs_.at(1)->Data());
   packed_weight_ = new Packed;
-  PackWeight(origin_weight, (ConvParameter *)opParameter, packed_weight_);
+  PackWeightFp32(origin_weight, (ConvParameter *)opParameter, packed_weight_);
   return 0;
 }
 

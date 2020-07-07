@@ -24,24 +24,20 @@
 #include "src/backend/arm/opclib/op_comm.h"
 
 #ifdef ENABLE_FP16
-void Im2ColPackUnit(float16_t *input_data, ConvParameter *conv_param, float16_t *packed_input, int real_cal_num,
-                    int block_index);
+void Im2ColPackUnitFp16(float16_t *input_data, ConvParameter *conv_param, float16_t *packed_input, int real_cal_num,
+                        int block_index);
 
-void Im2ColPack(float16_t *input_data, ConvParameter *conv_param, Packed *packed_input);
+void PackWeightFp16(float16_t *weight_data, ConvParameter *conv_param, Packed *packed_weight);
 
-void PackWeight(float16_t *weight_data, ConvParameter *conv_param, Packed *packed_weight);
-
-void PackWeightToC8(const float16_t *origin_weight_data, float16_t *packed_weight_data, ConvParameter *conv_param);
+void PackWeightToC8Fp16(const float16_t *origin_weight_data, float16_t *packed_weight_data, ConvParameter *conv_param);
 
 void PackWeightToC4Fp16(const float16_t *origin_weight_data, float16_t *packed_weight_data, ConvParameter *conv_param);
 #endif
-void Im2ColPackUnit(float *input_data, ConvParameter *conv_param, float *packed_input, int real_cal_num,
-                    int block_index);
+void Im2ColPackUnitFp32(float *input_data, ConvParameter *conv_param, float *packed_input, int real_cal_num,
+                        int block_index);
 
-void Im2ColPackUnit(uint8_t *input_data, ConvParameter *conv_param, uint8_t *packed_input, int real_cal_num,
-                    int block_index);
-
-void Im2ColPack(uint8_t *input_data, ConvParameter *conv_param, Packed *packed_input);
+void Im2ColPackUnitUint8(uint8_t *input_data, ConvParameter *conv_param, uint8_t *packed_input, int real_cal_num,
+                         int block_index);
 
 void StrassenPackA(const float *src, float *dst, int row, int col, int stride);
 
@@ -49,15 +45,15 @@ void StrassenPackB(const float *src, float *dst, int row, int col, int stride);
 
 void StrassenUnPackC(const float *src, float *dst, int row, int col, int stride);
 
-void PackWeight(float *weight_data, ConvParameter *conv_param, Packed *packed_weight);
+void PackWeightFp32(float *weight_data, ConvParameter *conv_param, Packed *packed_weight);
 
-void PackWeight(uint8_t *weight_data, ConvParameter *conv_param, Packed *packed_weight);
+void PackWeightUint8(uint8_t *weight_data, ConvParameter *conv_param, Packed *packed_weight);
 
-void PackWeightToC8(const uint8_t *origin_weight_data, int16_t *packed_weight_data, ConvParameter *conv_param);
+void PackWeightToC8Uint8(const uint8_t *origin_weight_data, int16_t *packed_weight_data, ConvParameter *conv_param);
 
-void PackWeightToC4(const float *origin_weight_data, float *packed_weight_data, ConvParameter *conv_param);
+void PackWeightToC4Fp32(const float *origin_weight_data, float *packed_weight_data, ConvParameter *conv_param);
 
-inline void UnpackToChw(float *src_ptr, float *dst_ptr, int channel, int h, int w) {
+inline void UnpackToChwFp32(float *src_ptr, float *dst_ptr, int channel, int h, int w) {
   int cur = 0;
   for (int i = 0; i < channel; i++) {
     auto plane = i / BLOCK;
@@ -69,7 +65,7 @@ inline void UnpackToChw(float *src_ptr, float *dst_ptr, int channel, int h, int 
   }
 }
 
-inline void C8UnpackToHwc(float *src_ptr, float *dst_ptr, int channel, int h, int w) {
+inline void C8UnpackToHwcFp32(float *src_ptr, float *dst_ptr, int channel, int h, int w) {
   int cur = 0;
   for (int j = 0; j < h * w; j++) {
     for (int i = 0; i < channel; i++) {
@@ -77,6 +73,18 @@ inline void C8UnpackToHwc(float *src_ptr, float *dst_ptr, int channel, int h, in
       auto offset = i % 8;
       auto src_plane = plane * h * w * 8 + src_ptr;
       dst_ptr[cur++] = src_plane[j * 8 + offset];
+    }
+  }
+}
+
+inline void C4UnpackToHwcFp32(float *src_ptr, float *dst_ptr, int channel, int h, int w) {
+  int cur = 0;
+  for (int j = 0; j < h * w; j++) {
+    for (int i = 0; i < channel; i++) {
+      auto plane = i / 4;
+      auto offset = i % 4;
+      auto src_plane = plane * h * w * 4 + src_ptr;
+      dst_ptr[cur++] = src_plane[j * 4 + offset];
     }
   }
 }

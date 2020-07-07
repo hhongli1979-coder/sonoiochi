@@ -19,8 +19,8 @@
 #include "src/backend/arm/opclib/pack.h"
 
 #ifdef ENABLE_FP16
-void Im2ColPackUnit(float16_t *input_data, ConvParameter *conv_param, float16_t *packed_input, int real_cal_num,
-                    int block_index) {
+void Im2ColPackUnitFp16(float16_t *input_data, ConvParameter *conv_param, float16_t *packed_input, int real_cal_num,
+                        int block_index) {
   // input format : nhwc
   int kernel_h = conv_param->kernel_h_;
   int kernel_w = conv_param->kernel_w_;
@@ -70,7 +70,7 @@ void Im2ColPackUnit(float16_t *input_data, ConvParameter *conv_param, float16_t 
   }        // tile num loop
 }
 
-void PackWeight(float16_t *weight_data, ConvParameter *conv_param, Packed *packed_weight) {
+void PackWeightFp16(float16_t *weight_data, ConvParameter *conv_param, Packed *packed_weight) {
   // original weight format : ohwi
   int tile_num = 8;
   int inchannel_block = 4;
@@ -118,7 +118,7 @@ void PackWeight(float16_t *weight_data, ConvParameter *conv_param, Packed *packe
   packed_weight->packed_ = true;
 }
 
-void PackWeightToC8(const float16_t *origin_weight_data, float16_t *packed_weight_data, ConvParameter *conv_param) {
+void PackWeightToC8Fp16(const float16_t *origin_weight_data, float16_t *packed_weight_data, ConvParameter *conv_param) {
   // origin weight format : ohwi
   int input_channel = conv_param->input_channel_;
   int ic8 = UP_DIV(input_channel, C8NUM);
@@ -167,7 +167,7 @@ void PackWeightToC4Fp16(const float16_t *origin_weight_data, float16_t *packed_w
 }
 #endif
 
-void PackWeight(float *weight_data, ConvParameter *conv_param, Packed *packed_weight) {
+void PackWeightFp32(float *weight_data, ConvParameter *conv_param, Packed *packed_weight) {
   // original weight format : ohwi
   int tile_num = 8;
   int inchannel_block = 4;
@@ -215,7 +215,7 @@ void PackWeight(float *weight_data, ConvParameter *conv_param, Packed *packed_we
   packed_weight->packed_ = true;
 }
 
-void PackWeight(uint8_t *weight_data, ConvParameter *conv_param, Packed *packed_weight) {
+void PackWeightUint8(uint8_t *weight_data, ConvParameter *conv_param, Packed *packed_weight) {
   // todo
   // original weight format : ohwi
   int tile_num = 4;
@@ -308,8 +308,8 @@ void StrassenUnPackC(const float *src, float *dst, int row, int col, int stride)
   return;
 }
 
-void Im2ColPackUnit(float *input_data, ConvParameter *conv_param, float *packed_input, int real_cal_num,
-                    int block_index) {
+void Im2ColPackUnitFp32(float *input_data, ConvParameter *conv_param, float *packed_input, int real_cal_num,
+                        int block_index) {
   // input format : nhwc
   int kernel_h = conv_param->kernel_h_;
   int kernel_w = conv_param->kernel_w_;
@@ -358,8 +358,8 @@ void Im2ColPackUnit(float *input_data, ConvParameter *conv_param, float *packed_
   }        // tile num loop
 }
 
-void Im2ColPackUnit(uint8_t *input_data, ConvParameter *conv_param, uint8_t *packed_input, int real_cal_num,
-                    int block_index) {
+void Im2ColPackUnitUint8(uint8_t *input_data, ConvParameter *conv_param, uint8_t *packed_input, int real_cal_num,
+                         int block_index) {
   // todo
   // input format : nhwc
   int kernel_h = conv_param->kernel_h_;
@@ -407,7 +407,7 @@ void Im2ColPackUnit(uint8_t *input_data, ConvParameter *conv_param, uint8_t *pac
   }        // tile num loop
 }
 
-void PackWeightToC8(const uint8_t *origin_weight_data, int16_t *packed_weight_data, ConvParameter *conv_param) {
+void PackWeightToC8Uint8(const uint8_t *origin_weight_data, int16_t *packed_weight_data, ConvParameter *conv_param) {
   // origin weight format : ohwi
   int input_channel = conv_param->input_channel_;
   int ic8 = UP_DIV(input_channel, C8NUM);
@@ -432,7 +432,7 @@ void PackWeightToC8(const uint8_t *origin_weight_data, int16_t *packed_weight_da
   }
 }
 
-void PackWeightToC4(const float *origin_weight_data, float *packed_weight_data, ConvParameter *conv_param) {
+void PackWeightToC4Fp32(const float *origin_weight_data, float *packed_weight_data, ConvParameter *conv_param) {
   // origin weight format : ohwi
   int input_channel = conv_param->input_channel_;
   int ic4 = UP_DIV(input_channel, C4NUM);

@@ -36,7 +36,7 @@ void ProcessFilter(float *origin_weight, float *dst_weight, ConvParameter *conv_
   auto tmp_addr = (float *)malloc(tmp_size);
   memset(tmp_addr, 0, tmp_size);
 
-  PackWeightToC4(origin_weight, tmp_addr, conv_param);
+  PackWeightToC4Fp32(origin_weight, tmp_addr, conv_param);
   Conv3x3Fp32FilterTransform(tmp_addr, dst_weight, iC4, output_channel, kernel_plane);
 
   free(tmp_addr);

@@ -120,7 +120,7 @@ TEST_F(TestConvolutionUint8, ConvUint8) {
   std::string weight_path = "./test_data/convuint8_weight_3_3_3_32.bin";
   auto weight_data = reinterpret_cast<uint8_t *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
   auto packed_weight = new Packed;
-  PackWeight(weight_data, conv_param, packed_weight);
+  PackWeightUint8(weight_data, conv_param, packed_weight);
 
   // runtime part
   printf("Calculating runtime cost...\n");

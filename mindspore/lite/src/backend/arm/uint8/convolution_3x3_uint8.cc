@@ -39,7 +39,7 @@ void Convolution3x3Uint8CPUKernel::ProcessFilter(const CNodePtr &kernel_node) {
   transformed_filter_addr_ = (int16_t *)malloc(transformed_size);
   memset(transformed_filter_addr_, 0, transformed_size);
 
-  PackWeightToC8(filter_addr_, tmp_addr, ((ConvParameter *)opParameter));
+  PackWeightToC8Uint8(filter_addr_, tmp_addr, ((ConvParameter *)opParameter));
   Conv3x3Uint8FilterTransform(tmp_addr, transformed_filter_addr_, iC8, output_channel, kernel_plane);
 
   free(tmp_addr);

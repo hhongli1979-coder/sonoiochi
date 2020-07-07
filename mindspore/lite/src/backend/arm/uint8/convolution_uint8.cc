@@ -28,7 +28,7 @@ namespace mindspore::kernel {
 void ConvolutionUint8CPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   InitConvParam(kernel_node, conv_param_);
-  PackWeight(weight_data, conv_param_, packed_weight_);
+  PackWeightUint8(weight_data, conv_param_, packed_weight_);
 }
 
 int ConvolutionUint8CPUKernel::Init() { return 0; }
