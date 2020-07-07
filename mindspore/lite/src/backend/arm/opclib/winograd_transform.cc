@@ -1508,41 +1508,25 @@ void Conv3x3Uint8InputUnit(int16_t *tmp_data, int16_t *trans_input_data, size_t 
 #ifdef ENABLE_ARM
   int16x8_t zp = vdupq_n_s16(input_zp);
 
-  int16x8_t d00 = vld1q_s16(tmp_data);
-  d00 = vsubq_s16(d00, zp);
-  int16x8_t d01 = vld1q_s16(tmp_data + 8);
-  d01 = vsubq_s16(d01, zp);
-  int16x8_t d02 = vld1q_s16(tmp_data + 2 * 8);
-  d02 = vsubq_s16(d02, zp);
-  int16x8_t d03 = vld1q_s16(tmp_data + 3 * 8);
-  d03 = vsubq_s16(d03, zp);
+  int16x8_t d00 = vsubq_s16(vld1q_s16(tmp_data), zp);
+  int16x8_t d01 = vsubq_s16(vld1q_s16(tmp_data + 8), zp);
+  int16x8_t d02 = vsubq_s16(vld1q_s16(tmp_data + 2 * 8), zp);
+  int16x8_t d03 = vsubq_s16(vld1q_s16(tmp_data + 3 * 8), zp);
 
-  int16x8_t d10 = vld1q_s16(tmp_data + 4 * 8);
-  d10 = vsubq_s16(d10, zp);
-  int16x8_t d11 = vld1q_s16(tmp_data + 5 * 8);
-  d11 = vsubq_s16(d11, zp);
-  int16x8_t d12 = vld1q_s16(tmp_data + 6 * 8);
-  d12 = vsubq_s16(d12, zp);
-  int16x8_t d13 = vld1q_s16(tmp_data + 7 * 8);
-  d13 = vsubq_s16(d13, zp);
+  int16x8_t d10 = vsubq_s16(vld1q_s16(tmp_data + 4 * 8), zp);
+  int16x8_t d11 = vsubq_s16(vld1q_s16(tmp_data + 5 * 8), zp);
+  int16x8_t d12 = vsubq_s16(vld1q_s16(tmp_data + 6 * 8), zp);
+  int16x8_t d13 = vsubq_s16(vld1q_s16(tmp_data + 7 * 8), zp);
 
-  int16x8_t d20 = vld1q_s16(tmp_data + 8 * 8);
-  d20 = vsubq_s16(d20, zp);
-  int16x8_t d21 = vld1q_s16(tmp_data + 9 * 8);
-  d21 = vsubq_s16(d21, zp);
-  int16x8_t d22 = vld1q_s16(tmp_data + 10 * 8);
-  d22 = vsubq_s16(d22, zp);
-  int16x8_t d23 = vld1q_s16(tmp_data + 11 * 8);
-  d23 = vsubq_s16(d23, zp);
+  int16x8_t d20 = vsubq_s16(vld1q_s16(tmp_data + 8 * 8), zp);
+  int16x8_t d21 = vsubq_s16(vld1q_s16(tmp_data + 9 * 8), zp);
+  int16x8_t d22 = vsubq_s16(vld1q_s16(tmp_data + 10 * 8), zp);
+  int16x8_t d23 = vsubq_s16(vld1q_s16(tmp_data + 11 * 8), zp);
 
-  int16x8_t d30 = vld1q_s16(tmp_data + 12 * 8);
-  d30 = vsubq_s16(d30, zp);
-  int16x8_t d31 = vld1q_s16(tmp_data + 13 * 8);
-  d31 = vsubq_s16(d31, zp);
-  int16x8_t d32 = vld1q_s16(tmp_data + 14 * 8);
-  d32 = vsubq_s16(d32, zp);
-  int16x8_t d33 = vld1q_s16(tmp_data + 15 * 8);
-  d33 = vsubq_s16(d33, zp);
+  int16x8_t d30 = vsubq_s16(vld1q_s16(tmp_data + 12 * 8), zp);
+  int16x8_t d31 = vsubq_s16(vld1q_s16(tmp_data + 13 * 8), zp);
+  int16x8_t d32 = vsubq_s16(vld1q_s16(tmp_data + 14 * 8), zp);
+  int16x8_t d33 = vsubq_s16(vld1q_s16(tmp_data + 15 * 8), zp);
 
   int16x8_t t00 = vsubq_s16(d00, d20);
   int16x8_t t01 = vsubq_s16(d01, d21);
@@ -1752,50 +1736,36 @@ void Conv3x3Uint8FilterTransform(const int16_t *weight_data, int16_t *trans_weig
       int16x8_t dst01 = vmulq_n_s16(g01, 2);
       int16x8_t dst02 = vmulq_n_s16(g02, 2);
 
-      int16x8_t dst10 = vaddq_s16(g00, g10);
-      dst10 = vaddq_s16(dst10, g20);
-      int16x8_t dst11 = vaddq_s16(g01, g11);
-      dst11 = vaddq_s16(dst11, g21);
-      int16x8_t dst12 = vaddq_s16(g02, g12);
-      dst12 = vaddq_s16(dst12, g22);
+      int16x8_t dst10 = vaddq_s16(vaddq_s16(g00, g10), g20);
+      int16x8_t dst11 = vaddq_s16(vaddq_s16(g01, g11), g21);
+      int16x8_t dst12 = vaddq_s16(vaddq_s16(g02, g12), g22);
 
-      int16x8_t dst20 = vsubq_s16(g00, g10);
-      dst20 = vaddq_s16(dst20, g20);
-      int16x8_t dst21 = vsubq_s16(g01, g11);
-      dst21 = vaddq_s16(dst21, g21);
-      int16x8_t dst22 = vsubq_s16(g02, g12);
-      dst22 = vaddq_s16(dst22, g22);
+      int16x8_t dst20 = vaddq_s16(vsubq_s16(g00, g10), g20);
+      int16x8_t dst21 = vaddq_s16(vsubq_s16(g01, g11), g21);
+      int16x8_t dst22 = vaddq_s16(vsubq_s16(g02, g12), g22);
 
       int16x8_t dst30 = vmulq_n_s16(g20, 2);
       int16x8_t dst31 = vmulq_n_s16(g21, 2);
       int16x8_t dst32 = vmulq_n_s16(g22, 2);
 
       int16x8_t m00 = vmulq_n_s16(dst00, 2);
-      int16x8_t m01 = vaddq_s16(dst00, dst01);
-      m01 = vaddq_s16(m01, dst02);
-      int16x8_t m02 = vsubq_s16(dst00, dst01);
-      m02 = vaddq_s16(m02, dst02);
+      int16x8_t m01 = vaddq_s16(vaddq_s16(dst00, dst01), dst02);
+      int16x8_t m02 = vaddq_s16(vsubq_s16(dst00, dst01), dst02);
       int16x8_t m03 = vmulq_n_s16(dst02, 2);
 
       int16x8_t m10 = vmulq_n_s16(dst10, 2);
-      int16x8_t m11 = vaddq_s16(dst10, dst11);
-      m11 = vaddq_s16(m11, dst12);
-      int16x8_t m12 = vsubq_s16(dst10, dst11);
-      m12 = vaddq_s16(m12, dst12);
+      int16x8_t m11 = vaddq_s16(vaddq_s16(dst10, dst11), dst12);
+      int16x8_t m12 = vaddq_s16(vsubq_s16(dst10, dst11), dst12);
       int16x8_t m13 = vmulq_n_s16(dst12, 2);
 
       int16x8_t m20 = vmulq_n_s16(dst20, 2);
-      int16x8_t m21 = vaddq_s16(dst20, dst21);
-      m21 = vaddq_s16(m21, dst22);
-      int16x8_t m22 = vsubq_s16(dst20, dst21);
-      m22 = vaddq_s16(m22, dst22);
+      int16x8_t m21 = vaddq_s16(vaddq_s16(dst20, dst21), dst22);
+      int16x8_t m22 = vaddq_s16(vsubq_s16(dst20, dst21), dst22);
       int16x8_t m23 = vmulq_n_s16(dst22, 2);
 
       int16x8_t m30 = vmulq_n_s16(dst30, 2);
-      int16x8_t m31 = vaddq_s16(dst30, dst31);
-      m31 = vaddq_s16(m31, dst32);
-      int16x8_t m32 = vsubq_s16(dst30, dst31);
-      m32 = vaddq_s16(m32, dst32);
+      int16x8_t m31 = vaddq_s16(vaddq_s16(dst30, dst31), dst32);
+      int16x8_t m32 = vaddq_s16(vsubq_s16(dst30, dst31), dst32);
       int16x8_t m33 = vmulq_n_s16(dst32, 2);
 
       dst_ic8_ptr[0] = m00[0];
@@ -2013,7 +1983,6 @@ void Conv3x3Uint8OutputUnit(const int32_t *gemm_out, const int32_t *bias_data, u
   int output_zp = conv_param->quant_arg_.output_zero_point_[0];
   int out_min = conv_param->quant_arg_.out_act_min_;
   int out_max = conv_param->quant_arg_.out_act_max_;
-  int new_output_channel = UP_DIV(conv_param->output_channel_, C4NUM) * C4NUM;
 
 #ifdef ENABLE_ARM
   int32x4_t bias_ptr = vld1q_s32(bias_data);
@@ -2038,57 +2007,21 @@ void Conv3x3Uint8OutputUnit(const int32_t *gemm_out, const int32_t *bias_data, u
   int32x4_t s32 = vld1q_s32(gemm_out + 56);
   int32x4_t s33 = vld1q_s32(gemm_out + 60);
 
-  int32x4_t t00 = vaddq_s32(s00, s10);
-  t00 = vaddq_s32(t00, s20);
-  t00 = vshrq_n_s32(t00, 1);
+  int32x4_t t00 = vshrq_n_s32(vaddq_s32(vaddq_s32(s00, s10), s20), 1);
+  int32x4_t t01 = vshrq_n_s32(vaddq_s32(vaddq_s32(s01, s11), s21), 1);
+  int32x4_t t02 = vshrq_n_s32(vaddq_s32(vaddq_s32(s02, s12), s22), 1);
+  int32x4_t t03 = vshrq_n_s32(vaddq_s32(vaddq_s32(s03, s13), s23), 1);
 
-  int32x4_t t01 = vaddq_s32(s01, s11);
-  t01 = vaddq_s32(t01, s21);
-  t01 = vshrq_n_s32(t01, 1);
+  int32x4_t t10 = vshrq_n_s32(vsubq_s32(vsubq_s32(s10, s20), s30), 1);
+  int32x4_t t11 = vshrq_n_s32(vsubq_s32(vsubq_s32(s11, s21), s31), 1);
+  int32x4_t t12 = vshrq_n_s32(vsubq_s32(vsubq_s32(s12, s22), s32), 1);
+  int32x4_t t13 = vshrq_n_s32(vsubq_s32(vsubq_s32(s13, s23), s33), 1);
 
-  int32x4_t t02 = vaddq_s32(s02, s12);
-  t02 = vaddq_s32(t02, s22);
-  t02 = vshrq_n_s32(t02, 1);
+  int32x4_t d00 = vaddq_s32(vshrq_n_s32(vaddq_s32(vaddq_s32(t00, t01), t02), 1), bias_ptr);
+  int32x4_t d01 = vaddq_s32(vshrq_n_s32(vaddq_s32(vaddq_s32(t01, t02), t03), 1), bias_ptr);
 
-  int32x4_t t03 = vaddq_s32(s03, s13);
-  t03 = vaddq_s32(t03, s23);
-  t03 = vshrq_n_s32(t03, 1);
-
-  int32x4_t t10 = vsubq_s32(s10, s20);
-  t10 = vsubq_s32(t10, s30);
-  t10 = vshrq_n_s32(t10, 1);
-
-  int32x4_t t11 = vsubq_s32(s11, s21);
-  t11 = vsubq_s32(t11, s31);
-  t11 = vshrq_n_s32(t11, 1);
-
-  int32x4_t t12 = vsubq_s32(s12, s22);
-  t12 = vsubq_s32(t12, s32);
-  t12 = vshrq_n_s32(t12, 1);
-
-  int32x4_t t13 = vsubq_s32(s13, s23);
-  t13 = vsubq_s32(t13, s33);
-  t13 = vshrq_n_s32(t13, 1);
-
-  int32x4_t d00 = vaddq_s32(t00, t01);
-  d00 = vaddq_s32(d00, t02);
-  d00 = vshrq_n_s32(d00, 1);
-  d00 = vaddq_s32(d00, bias_ptr);
-
-  int32x4_t d01 = vaddq_s32(t01, t02);
-  d01 = vaddq_s32(d01, t03);
-  d01 = vshrq_n_s32(d01, 1);
-  d01 = vaddq_s32(d01, bias_ptr);
-
-  int32x4_t d10 = vaddq_s32(t10, t11);
-  d10 = vaddq_s32(d10, t12);
-  d10 = vshrq_n_s32(d10, 1);
-  d10 = vaddq_s32(d10, bias_ptr);
-
-  int32x4_t d11 = vaddq_s32(t11, t12);
-  d11 = vaddq_s32(d11, t13);
-  d11 = vshrq_n_s32(d11, 1);
-  d11 = vaddq_s32(d11, bias_ptr);
+  int32x4_t d10 = vaddq_s32(vshrq_n_s32(vaddq_s32(vaddq_s32(t10, t11), t12), 1), bias_ptr);
+  int32x4_t d11 = vaddq_s32(vshrq_n_s32(vaddq_s32(vaddq_s32(t11, t12), t13), 1), bias_ptr);
 
   int32x4_t out_multiplier = vdupq_n_s32(quant_multiplier);
   int32x4_t out_zp = vdupq_n_s32(output_zp);
@@ -2131,21 +2064,21 @@ void Conv3x3Uint8OutputUnit(const int32_t *gemm_out, const int32_t *bias_data, u
   (output_data + 3)[0] = (uint8_t)d00[3];
 
   if (w_not_bound) {
-    *(output_data + new_output_channel) = (uint8_t)d01[0];
-    *(output_data + new_output_channel + 1) = (uint8_t)d01[1];
-    *(output_data + new_output_channel + 2) = (uint8_t)d01[2];
-    *(output_data + new_output_channel + 3) = (uint8_t)d01[3];
+    *(output_data + 4) = (uint8_t)d01[0];
+    *(output_data + 5) = (uint8_t)d01[1];
+    *(output_data + 6) = (uint8_t)d01[2];
+    *(output_data + 7) = (uint8_t)d01[3];
   }
   if (h_not_bound) {
-    *(output_data + output_w * new_output_channel) = (uint8_t)d10[0];
-    *(output_data + output_w * new_output_channel + 1) = (uint8_t)d10[1];
-    *(output_data + output_w * new_output_channel + 2) = (uint8_t)d10[2];
-    *(output_data + output_w * new_output_channel + 3) = (uint8_t)d10[3];
+    *(output_data + output_w * 4) = (uint8_t)d10[0];
+    *(output_data + output_w * 4 + 1) = (uint8_t)d10[1];
+    *(output_data + output_w * 4 + 2) = (uint8_t)d10[2];
+    *(output_data + output_w * 4 + 3) = (uint8_t)d10[3];
     if (w_not_bound) {
-      *(output_data + output_w * new_output_channel + new_output_channel) = (uint8_t)d11[0];
-      *(output_data + output_w * new_output_channel + new_output_channel + 1) = (uint8_t)d11[1];
-      *(output_data + output_w * new_output_channel + new_output_channel + 2) = (uint8_t)d11[2];
-      *(output_data + output_w * new_output_channel + new_output_channel + 3) = (uint8_t)d11[3];
+      *(output_data + output_w * 4 + 4) = (uint8_t)d11[0];
+      *(output_data + output_w * 4 + 5) = (uint8_t)d11[1];
+      *(output_data + output_w * 4 + 6) = (uint8_t)d11[2];
+      *(output_data + output_w * 4 + 7) = (uint8_t)d11[3];
     }
   }
 #else
@@ -2215,12 +2148,12 @@ void Conv3x3Uint8OutputUnit(const int32_t *gemm_out, const int32_t *bias_data, u
 
     (output_data + i)[0] = (uint8_t)d00;
     if (w_not_bound) {
-      (output_data + i + new_output_channel)[0] = (uint8_t)d01;
+      (output_data + i + 4)[0] = (uint8_t)d01;
     }
     if (h_not_bound) {
-      (output_data + i + output_w * new_output_channel)[0] = (uint8_t)d10;
+      (output_data + i + output_w * 4)[0] = (uint8_t)d10;
       if (w_not_bound) {
-        (output_data + i + output_w * new_output_channel + new_output_channel)[0] = (uint8_t)d11;
+        (output_data + i + output_w * 4 + 4)[0] = (uint8_t)d11;
       }
     }
   }
