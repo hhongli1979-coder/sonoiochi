@@ -68,8 +68,6 @@ int FullconnectionCPUKernel::InferShape() {
 int FullconnectionCPUKernel::ReSize() { return 0; }
 
 int FullconnectionCPUKernel::Run() {
-  auto fc_param = ((FullconnectionParameter *)opParameter);
-
   auto a_ptr = reinterpret_cast<float *>(inputs_.at(0)->Data());
   auto b_ptr = reinterpret_cast<float *>(inputs_.at(1)->Data());
   auto bias_ptr = reinterpret_cast<float *>(inputs_.at(2)->Data());
@@ -94,7 +92,6 @@ int FullconnectionCPUKernel::Run() {
 }
 
 int FullconnectionCPUKernel::Init() {
-  auto fc_param = ((FullconnectionParameter *)opParameter);
   fc_param->row_ = (inputs_[0]->shape())[0];
   fc_param->col_ = (inputs_[1]->shape())[1];
   fc_param->deep_ = (inputs_[1]->shape())[0];

@@ -21,6 +21,7 @@
 #include <arm_neon.h>
 #endif
 #include "src/backend/arm/opclib/pack.h"
+#include "src/backend/arm/opclib/op_base.h"
 #include "src/backend/arm/opclib/common_func.h"
 #include "src/backend/arm/opclib/conv_parameter.h"
 #include "src/backend/arm/opclib/strassen_matmul.h"
@@ -31,7 +32,7 @@ void ConvFp32(float *input_data, Packed *packed_weight, const float *bias_data, 
 
 // fp32 conv1x1 strassen matmul
 void Conv1x1Fp32(const float *input_data, const float *weight_data, const float *bias_data, float *output_data,
-                 ConvParameter *conv_param, MatMulParameter *matmul_param);
+                 ConvParameter *conv_param, StrassenMatMulParameter *matmul_param);
 
 // fp32 convolution winograd
 void ConvWinogardFp32(float *input_data, float *weight_data, const float *bias_data, float *output_data,

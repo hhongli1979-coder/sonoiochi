@@ -16,6 +16,7 @@
 
 #include "ir/anf.h"
 #include "operator/ops.h"
+#include "backend/arm/opclib/op_base.h"
 #include "backend/arm/opclib/conv_parameter.h"
 #include "backend/arm/opclib/pooling.h"
 #include "backend/arm/opclib/fullconnection.h"
@@ -35,7 +36,67 @@
 #include "utils/log_adapter.h"
 
 namespace mindspore::kernel {
-ExpandDimsParameter *PopulateExpandDimsParam(const schema::CNode &cNode){
+ActivationTypeEnum InitActType(schema::ActivationType act_type) {
+  ActivationTypeEnum activationTypeEnum = ACTIVATION_UNKNOW;
+  switch (act_type) {
+    case schema::ActivationType_NO_ACTIVATION:
+      activationTypeEnum = ACTIVATION_NONE;
+      break;
+    case schema::ActivationType_RELU:
+      activationTypeEnum = ACTIVATION_RELU;
+      break;
+    case schema::ActivationType_SIGMOID:
+      activationTypeEnum = ACTIVATION_SIGMOID;
+      break;
+    case schema::ActivationType_RELU6:
+      activationTypeEnum = ACTIVATION_RELU6;
+      break;
+    case schema::ActivationType_ELU:
+      activationTypeEnum = ACTIVATION_ELU;
+      break;
+    case schema::ActivationType_LEAKY_RELU:
+      activationTypeEnum = ACTIVATION_LEAKY_RELU;
+      break;
+    case schema::ActivationType_ABS:
+      activationTypeEnum = ACTIVATION_ABS;
+      break;
+    case schema::ActivationType_RELU1:
+      activationTypeEnum = ACTIVATION_RELU1;
+      break;
+    case schema::ActivationType_SOFTSIGN:
+      activationTypeEnum = ACTIVATION_SOFTSIGN;
+      break;
+    case schema::ActivationType_SOFTPLUS:
+      activationTypeEnum = ACTIVATION_SOFTPLUS;
+      break;
+    case schema::ActivationType_TANH:
+      activationTypeEnum = ACTIVATION_TANH;
+      break;
+    case schema::ActivationType_SELU:
+      activationTypeEnum = ACTIVATION_SELU;
+      break;
+    case schema::ActivationType_HSWISH:
+      activationTypeEnum = ACTIVATION_HSWISH;
+      break;
+    case schema::ActivationType_HSIGMOID:
+      activationTypeEnum = ACTIVATION_HSIGMOID;
+      break;
+    case schema::ActivationType_THRESHOLDRELU:
+      activationTypeEnum = ACTIVATION_THRESHOLDRELU;
+      break;
+    case schema::ActivationType_LINEAR:
+      activationTypeEnum = ACTIVATION_LINEAR;
+      break;
+    case schema::ActivationType_UNKNOW:
+      activationTypeEnum = ACTIVATION_UNKNOW;
+      break;
+    default:
+      break;
+  }
+  return activationTypeEnum;
+}
+
+ExpandDimsParameter *PopulateExpandDimsParam(const schema::CNode &cNode) {
   auto param = cNode.primitive()->value_as_ExpandDims();
   std::unique_ptr<ExpandDimsParameter> parameter(new ExpandDimsParameter);
   parameter->dim = param->dim();
@@ -148,79 +209,8 @@ ConvParameter *PopulateConvParameter(const schema::CNode &cNode) {
   parameter->pad_w_ = conv_primitive->padLeft();
   parameter->dilation_h_ = conv_primitive->dilateH();
   parameter->dilation_w_ = conv_primitive->dilateW();
-  std::string no_act = "no_act";
-  std::string relu = "relu";
-  std::string sigmoid = "sigmoid";
-  std::string relu6 = "relu6";
-  std::string elu = "elu";
-  std::string leaky_relu = "leaky_relu";
-  std::string abs = "abs";
-  std::string relu1 = "relu1";
-  std::string softsign = "softsign";
-  std::string softplus = "softplus";
-  std::string tanh = "tanh";
-  std::string selu = "selu";
-  std::string hswish = "hswish";
-  std::string hsigmoid = "hsigmoid";
-  std::string thresholdrelu = "thresholdrelu";
-  std::string linear = "linear";
-  std::string unknown = "unknown";
   auto act_type = conv_primitive->activationType();
-  switch (act_type) {
-    case schema::ActivationType_NO_ACTIVATION:
-      memcpy(parameter->act_type_, no_act.c_str(), (no_act.length() + 1) * sizeof(char));
-      break;
-    case schema::ActivationType_RELU:
-      memcpy(parameter->act_type_, relu.c_str(), (relu.length() + 1) * sizeof(char));
-      break;
-    case schema::ActivationType_SIGMOID:
-      memcpy(parameter->act_type_, sigmoid.c_str(), (sigmoid.length() + 1) * sizeof(char));
-      break;
-    case schema::ActivationType_RELU6:
-      memcpy(parameter->act_type_, relu6.c_str(), (relu6.length() + 1) * sizeof(char));
-      break;
-    case schema::ActivationType_ELU:
-      memcpy(parameter->act_type_, elu.c_str(), (elu.length() + 1) * sizeof(char));
-      break;
-    case schema::ActivationType_LEAKY_RELU:
-      memcpy(parameter->act_type_, leaky_relu.c_str(), (leaky_relu.length() + 1) * sizeof(char));
-      break;
-    case schema::ActivationType_ABS:
-      memcpy(parameter->act_type_, abs.c_str(), (abs.length() + 1) * sizeof(char));
-      break;
-    case schema::ActivationType_RELU1:
-      memcpy(parameter->act_type_, relu1.c_str(), (relu1.length() + 1) * sizeof(char));
-      break;
-    case schema::ActivationType_SOFTSIGN:
-      memcpy(parameter->act_type_, softsign.c_str(), (softsign.length() + 1) * sizeof(char));
-      break;
-    case schema::ActivationType_SOFTPLUS:
-      memcpy(parameter->act_type_, softplus.c_str(), (softplus.length() + 1) * sizeof(char));
-      break;
-    case schema::ActivationType_TANH:
-      memcpy(parameter->act_type_, tanh.c_str(), (tanh.length() + 1) * sizeof(char));
-      break;
-    case schema::ActivationType_SELU:
-      memcpy(parameter->act_type_, selu.c_str(), (selu.length() + 1) * sizeof(char));
-      break;
-    case schema::ActivationType_HSWISH:
-      memcpy(parameter->act_type_, hswish.c_str(), (hswish.length() + 1) * sizeof(char));
-      break;
-    case schema::ActivationType_HSIGMOID:
-      memcpy(parameter->act_type_, hsigmoid.c_str(), (hsigmoid.length() + 1) * sizeof(char));
-      break;
-    case schema::ActivationType_THRESHOLDRELU:
-      memcpy(parameter->act_type_, thresholdrelu.c_str(), (thresholdrelu.length() + 1) * sizeof(char));
-      break;
-    case schema::ActivationType_LINEAR:
-      memcpy(parameter->act_type_, linear.c_str(), (linear.length() + 1) * sizeof(char));
-      break;
-    case schema::ActivationType_UNKNOW:
-      memcpy(parameter->act_type_, unknown.c_str(), (unknown.length() + 1) * sizeof(char));
-      break;
-    default:
-      break;
-  }
+  parameter->act_type_ = InitActType(act_type);
   return parameter.release();
 }
 
@@ -256,79 +246,8 @@ ConvParameter *PopulateConvDwParameter(const schema::CNode &cNode) {
   parameter->pad_w_ = conv_primitive->padLeft();
   parameter->dilation_h_ = conv_primitive->dilateH();
   parameter->dilation_w_ = conv_primitive->dilateW();
-  std::string no_act = "no_act";
-  std::string relu = "relu";
-  std::string sigmoid = "sigmoid";
-  std::string relu6 = "relu6";
-  std::string elu = "elu";
-  std::string leaky_relu = "leaky_relu";
-  std::string abs = "abs";
-  std::string relu1 = "relu1";
-  std::string softsign = "softsign";
-  std::string softplus = "softplus";
-  std::string tanh = "tanh";
-  std::string selu = "selu";
-  std::string hswish = "hswish";
-  std::string hsigmoid = "hsigmoid";
-  std::string thresholdrelu = "thresholdrelu";
-  std::string linear = "linear";
-  std::string unknown = "unknown";
   auto act_type = conv_primitive->activationType();
-  switch (act_type) {
-    case schema::ActivationType_NO_ACTIVATION:
-      memcpy(parameter->act_type_, no_act.c_str(), (no_act.length() + 1) * sizeof(char));
-      break;
-    case schema::ActivationType_RELU:
-      memcpy(parameter->act_type_, relu.c_str(), (relu.length() + 1) * sizeof(char));
-      break;
-    case schema::ActivationType_SIGMOID:
-      memcpy(parameter->act_type_, sigmoid.c_str(), (sigmoid.length() + 1) * sizeof(char));
-      break;
-    case schema::ActivationType_RELU6:
-      memcpy(parameter->act_type_, relu6.c_str(), (relu6.length() + 1) * sizeof(char));
-      break;
-    case schema::ActivationType_ELU:
-      memcpy(parameter->act_type_, elu.c_str(), (elu.length() + 1) * sizeof(char));
-      break;
-    case schema::ActivationType_LEAKY_RELU:
-      memcpy(parameter->act_type_, leaky_relu.c_str(), (leaky_relu.length() + 1) * sizeof(char));
-      break;
-    case schema::ActivationType_ABS:
-      memcpy(parameter->act_type_, abs.c_str(), (abs.length() + 1) * sizeof(char));
-      break;
-    case schema::ActivationType_RELU1:
-      memcpy(parameter->act_type_, relu1.c_str(), (relu1.length() + 1) * sizeof(char));
-      break;
-    case schema::ActivationType_SOFTSIGN:
-      memcpy(parameter->act_type_, softsign.c_str(), (softsign.length() + 1) * sizeof(char));
-      break;
-    case schema::ActivationType_SOFTPLUS:
-      memcpy(parameter->act_type_, softplus.c_str(), (softplus.length() + 1) * sizeof(char));
-      break;
-    case schema::ActivationType_TANH:
-      memcpy(parameter->act_type_, tanh.c_str(), (tanh.length() + 1) * sizeof(char));
-      break;
-    case schema::ActivationType_SELU:
-      memcpy(parameter->act_type_, selu.c_str(), (selu.length() + 1) * sizeof(char));
-      break;
-    case schema::ActivationType_HSWISH:
-      memcpy(parameter->act_type_, hswish.c_str(), (hswish.length() + 1) * sizeof(char));
-      break;
-    case schema::ActivationType_HSIGMOID:
-      memcpy(parameter->act_type_, hsigmoid.c_str(), (hsigmoid.length() + 1) * sizeof(char));
-      break;
-    case schema::ActivationType_THRESHOLDRELU:
-      memcpy(parameter->act_type_, thresholdrelu.c_str(), (thresholdrelu.length() + 1) * sizeof(char));
-      break;
-    case schema::ActivationType_LINEAR:
-      memcpy(parameter->act_type_, linear.c_str(), (linear.length() + 1) * sizeof(char));
-      break;
-    case schema::ActivationType_UNKNOW:
-      memcpy(parameter->act_type_, unknown.c_str(), (unknown.length() + 1) * sizeof(char));
-      break;
-    default:
-      break;
-  }
+  parameter->act_type_ = InitActType(act_type);
   return parameter.release();
 }
 
@@ -484,37 +403,37 @@ OpParameter *PopulateParameter(const schema::CNode *cNode) {
 }
 
 ConvParameter *PopulateConvParameter(const CNodePtr &cnodePtr) {
-//  std::unique_ptr<ConvParameter> parameter(new ConvParameter);
-//  auto p = GetCNodePrimitive(cnodePtr);
-//
-//  auto group = GetValue<int>(p->GetAttr("group"));
-//  parameter->group_ = group;
-//
-//  auto format = GetValue<std::string>(p->GetAttr("format"));
-//  memcpy(parameter->format_, format.c_str(), (format.length() + 1) * sizeof(char));
-//
-//  auto pad_list = GetValue<std::vector<int>>(p->GetAttr("pad_list"));
-//  parameter->pad_h_ = pad_list.at(0);  // pad_list[0];
-//  parameter->pad_w_ = pad_list.at(2);  // pad_list[2];
-//
-//  auto dilation = GetValue<std::vector<int>>(p->GetAttr("dilation"));
-//  parameter->dilation_h_ = dilation.at(0);  // dilation[0];
-//  parameter->dilation_w_ = dilation.at(1);  // dilation[1];
-//
-//  auto kernel_size = GetValue<std::vector<int>>(p->GetAttr("kernel_size"));
-//  parameter->kernel_h_ = kernel_size.at(0);  // kernel_size[0];
-//  parameter->kernel_w_ = kernel_size.at(1);  // kernel_size[1];
-//
-//  auto stride = GetValue<std::vector<int>>(p->GetAttr("stride"));
-//  parameter->stride_h_ = stride.at(2);  // stride[2];
-//  parameter->stride_w_ = stride.at(3);  // stride[3];
-//
-//  auto out_channel = GetValue<int>(p->GetAttr("out_channel"));
-//  parameter->output_channel_ = out_channel;
-//
-//  auto pad_mode =GetValue<std::string>(p->GetAttr("pad_mode"));
-//  memcpy(parameter->pad_mode_, pad_mode.c_str(), (pad_mode.length() + 1) * sizeof(char));
-//  return parameter.release();
+  //  std::unique_ptr<ConvParameter> parameter(new ConvParameter);
+  //  auto p = GetCNodePrimitive(cnodePtr);
+  //
+  //  auto group = GetValue<int>(p->GetAttr("group"));
+  //  parameter->group_ = group;
+  //
+  //  auto format = GetValue<std::string>(p->GetAttr("format"));
+  //  memcpy(parameter->format_, format.c_str(), (format.length() + 1) * sizeof(char));
+  //
+  //  auto pad_list = GetValue<std::vector<int>>(p->GetAttr("pad_list"));
+  //  parameter->pad_h_ = pad_list.at(0);  // pad_list[0];
+  //  parameter->pad_w_ = pad_list.at(2);  // pad_list[2];
+  //
+  //  auto dilation = GetValue<std::vector<int>>(p->GetAttr("dilation"));
+  //  parameter->dilation_h_ = dilation.at(0);  // dilation[0];
+  //  parameter->dilation_w_ = dilation.at(1);  // dilation[1];
+  //
+  //  auto kernel_size = GetValue<std::vector<int>>(p->GetAttr("kernel_size"));
+  //  parameter->kernel_h_ = kernel_size.at(0);  // kernel_size[0];
+  //  parameter->kernel_w_ = kernel_size.at(1);  // kernel_size[1];
+  //
+  //  auto stride = GetValue<std::vector<int>>(p->GetAttr("stride"));
+  //  parameter->stride_h_ = stride.at(2);  // stride[2];
+  //  parameter->stride_w_ = stride.at(3);  // stride[3];
+  //
+  //  auto out_channel = GetValue<int>(p->GetAttr("out_channel"));
+  //  parameter->output_channel_ = out_channel;
+  //
+  //  auto pad_mode =GetValue<std::string>(p->GetAttr("pad_mode"));
+  //  memcpy(parameter->pad_mode_, pad_mode.c_str(), (pad_mode.length() + 1) * sizeof(char));
+  //  return parameter.release();
   return nullptr;
 }
 

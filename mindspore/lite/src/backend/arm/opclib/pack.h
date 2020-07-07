@@ -39,11 +39,11 @@ void Im2ColPackUnitFp32(float *input_data, ConvParameter *conv_param, float *pac
 void Im2ColPackUnitUint8(uint8_t *input_data, ConvParameter *conv_param, uint8_t *packed_input, int real_cal_num,
                          int block_index);
 
+void Conv1x1InputPackFp32(const float *src, float *dst, ConvParameter *conv_param);
+
 void StrassenPackA(const float *src, float *dst, int row, int col, int stride);
 
 void StrassenPackB(const float *src, float *dst, int row, int col, int stride);
-
-void StrassenUnPackC(const float *src, float *dst, int row, int col, int stride);
 
 void PackWeightFp32(float *weight_data, ConvParameter *conv_param, Packed *packed_weight);
 

@@ -22,28 +22,45 @@
 #include "ir/anf.h"
 #include "session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/opclib.h"
+#include "src/backend/arm/opclib/op_base.h"
+#include "src/backend/arm/opclib/op_comm.h"
 #include "src/backend/arm/opclib/winograd_transform.h"
+#include "src/backend/arm/opclib/strassen_matmul.h"
+#include "src/backend/arm/base/convolution_common.h"
+
 namespace mindspore::kernel {
 class Convolution1x1CPUKernel : public LiteKernel {
   explicit Convolution1x1CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                    const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs){};
-  ~Convolution1x1CPUKernel() override {
-    delete conv_param_;
+      : LiteKernel(parameter, inputs, outputs) {
+    conv_param_ = ((ConvParameter *)opParameter);
+  };
+  ~Convolution1x1CPUKernel() {
     delete matmul_param_;
-    free(packed_weight_);
-    free(weight_data);
+    free(bias_ptr_);
+    if (pre_trans_input_) {
+      free(input_ptr_);
+      //      free(output_ptr_);
+    }
   };
 
   int Init() override;
-  int InferShape() override { return 0; }
-  int ReSize() override { return 0; }
   int Run() override;
+  int InferShape() override;
+  int ReSize() override;
 
  private:
+  void InitConv1x1Param();
+  void InitConv1x1Bias();
+  void InitConv1x1MatmulParam();
+  void Pre1x1Trans(float *src_input, float *src_output);
+
+ private:
+  int thread_count_;
   ConvParameter *conv_param_;
-  MatMulParameter *matmul_param_;
-  float *weight_data, *packed_weight_;
+  StrassenMatMulParameter *matmul_param_;
+  bool pre_trans_input_;
+  float *bias_ptr_, *input_ptr_, *output_ptr_;
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CONVOLUTION_1X1_H_

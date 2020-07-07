@@ -21,14 +21,21 @@
 #include <stdio.h>
 #include <string.h>
 #include "src/backend/arm/opclib/op_comm.h"
+#include "src/backend/arm/opclib/conv_parameter.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-void MatrixAdd(const float *matDataA, const float *matDataB, float *matDataC, size_t aStride, size_t bStride,
-               size_t cStride, size_t width, size_t height);
+
+void PostConvFunc(float *output_ptr, const float *bias_ptr, ConvParameter *conv_param);
+void MatrixAdd(const float *a_ptr, const float *b_ptr, float *dst, size_t a_stride, size_t b_stride, size_t c_stride,
+               size_t row, size_t col);
+void MatrixSub(const float *a_ptr, const float *b_ptr, float *dst, size_t a_stride, size_t b_stride, size_t c_stride,
+               size_t row, size_t col);
+void MatrixMulAdd(float *m11, float *m12, float *m21, float *m22, float *tmp, size_t stride, size_t row, size_t col);
 void IndirectGemmFp32_8x8(float *output, const float *input, const float *weight, const float *bias, size_t step,
-                          size_t ic4, size_t output_channel, size_t offset, size_t mode, size_t writeC4, size_t relu, size_t relu6);
+                          size_t ic4, size_t output_channel, size_t offset, size_t mode, size_t writeC4, size_t relu,
+                          size_t relu6);
 #ifdef __cplusplus
 }
 #endif

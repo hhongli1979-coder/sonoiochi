@@ -265,6 +265,26 @@ void PackWeightUint8(uint8_t *weight_data, ConvParameter *conv_param, Packed *pa
   free(reset_weight_data);
 }
 
+void Conv1x1InputPackFp32(const float *src, float *dst, ConvParameter *conv_param) {
+  for (int dst_h = 0; dst_h < conv_param->output_h_; dst_h++) {
+    int src_h = dst_h * conv_param->stride_h_ - conv_param->pad_h_;
+    if (src_h < 0 || src_h >= conv_param->input_h_) {
+      continue;
+    }
+    const float *src_h_ptr = src + src_h * conv_param->input_w_ * conv_param->input_channel_;
+    float *dst_h_ptr = dst + dst_h * conv_param->output_w_ * conv_param->input_channel_;
+    for (int dst_w = 0; dst_w < conv_param->output_w_; dst_w++) {
+      int src_w = dst_w * conv_param->stride_w_ - conv_param->pad_w_;
+      if (src_w < 0 || src_w >= conv_param->input_w_) {
+        continue;
+      }
+      memcpy(dst_h_ptr + dst_w * conv_param->input_channel_, src_h_ptr + src_w * conv_param->input_channel_,
+             conv_param->input_channel_ * sizeof(float));
+    }
+  }
+  return;
+}
+
 void StrassenPackA(const float *src, float *dst, int row, int col, int stride) {
   /* row major  ->  row 4x8 major (block-row-first) */
   int col4 = UP_ROUND(col, 4);
@@ -288,21 +308,6 @@ void StrassenPackB(const float *src, float *dst, int row, int col, int stride) {
       int c8mod = c % 8;
       int c8div = c / 8;
       dst[c8div * row4 * 8 + r * 8 + c8mod] = src[c * stride + r];
-    }
-  }
-  return;
-}
-
-void StrassenUnPackC(const float *src, float *dst, int row, int col, int stride) {
-  /* row 8x8 major  ->  row major */
-  int col8 = UP_ROUND(col, 8);
-  for (int r = 0; r < row; r++) {
-    int r8mod = r % 8;
-    int r8div = r / 8;
-    for (int c = 0; c < col; c++) {
-      int c8mod = c % 8;
-      int c8div = c / 8;
-      dst[r * stride + c] = src[r8div * col8 * 8 + c8div * 8 * 8 + r8mod * 8 + c8mod];
     }
   }
   return;

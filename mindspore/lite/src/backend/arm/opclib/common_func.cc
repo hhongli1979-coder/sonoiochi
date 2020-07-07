@@ -17,13 +17,22 @@
 #include "src/backend/arm/opclib/common_func.h"
 
 #ifndef __aarch64__
-void MatrixAdd(const float *matDataA, const float *matDataB, float *matDataC, size_t aStride, size_t bStride,
-               size_t cStride, size_t width, size_t height) {
+void MatrixAdd(const float *a_ptr, const float *b_ptr, float *dst, size_t a_stride, size_t b_stride, size_t c_stride,
+               size_t row, size_t col) {
+  for (int r = 0; r < row; r++) {
+    for (int c = 0; c < col; c++) {
+      int a_index = r * a_stride + c;
+      int b_index = r * b_stride + c;
+      int c_index = r * c_stride + c;
+      dst[c_index] = a_ptr[a_index] + b_ptr[b_index];
+    }
+  }
   return;
 }
 
 void IndirectGemmFp32_8x8(float *output, const float *input, const float *weight, const float *bias, size_t step,
-                          size_t ic4, size_t output_channel, size_t offset, size_t mode, size_t writeC4, size_t relu, size_t relu6) {
+                          size_t ic4, size_t output_channel, size_t offset, size_t mode, size_t writeC4, size_t relu,
+                          size_t relu6) {
   int tile_num = 8;
   if (mode && writeC4) {
     for (int i = 0; i < tile_num; i++) {
@@ -69,13 +78,45 @@ void IndirectGemmFp32_8x8(float *output, const float *input, const float *weight
           int b_index = 8 * deep + c;
           value += input[a_index] * weight[b_index];
         }
-        value = value + bias[c];
-        value = (relu) ? (MSMAX(0, value)) : (value);
-        value = (relu6) ? (MSMIN(6, MSMAX(0, value))) : (value);
         output[r * offset + c] = value;
       }
     }
   }
-//#endif
 }
 #endif
+
+void PostConvFunc(float *output_ptr, const float *bias_ptr, ConvParameter *conv_param) {
+  bool relu = (conv_param->act_type_ == ACTIVATION_RELU);
+  bool relu6 = (conv_param->act_type_ == ACTIVATION_RELU6);
+  for (int hw = 0; hw < (conv_param->output_h_ * conv_param->output_w_); hw++) {
+    for (int oc = 0; oc < conv_param->output_channel_; oc++) {
+      int index = hw * conv_param->output_channel_ + oc;
+      output_ptr[index] = output_ptr[index] + bias_ptr[oc];
+      output_ptr[index] = (relu) ? (MSMAX(0, output_ptr[index])) : (output_ptr[index]);
+      output_ptr[index] = (relu6) ? (MSMIN(6, MSMAX(0, output_ptr[index]))) : (output_ptr[index]);
+    }
+  }
+  return;
+}
+
+void MatrixSub(const float *a_ptr, const float *b_ptr, float *dst, size_t a_stride, size_t b_stride, size_t c_stride,
+               size_t row, size_t col) {
+  for (int r = 0; r < row; r++) {
+    for (int c = 0; c < col; c++) {
+      int a_index = r * a_stride + c;
+      int b_index = r * b_stride + c;
+      int c_index = r * c_stride + c;
+      dst[c_index] = a_ptr[a_index] - b_ptr[b_index];
+    }
+  }
+  return;
+}
+
+void MatrixMulAdd(float *m11, float *m12, float *m21, float *m22, float *tmp, size_t stride, size_t row, size_t col) {
+  MatrixAdd(m11, m12, tmp, stride, stride, stride, row, col);
+  MatrixAdd(m21, m12, m21, stride, stride, stride, row, col);
+  MatrixAdd(m12, m22, m12, stride, stride, stride, row, col);
+  MatrixAdd(m22, m22, m21, stride, stride, stride, row, col);
+  MatrixAdd(m12, m11, m12, stride, stride, stride, row, col);
+  return;
+}
