@@ -5,11 +5,12 @@ output
 *.ir
 
 # flatbuffer
-mindspore/ccsrc/tools/lite/schema/*.cc
-mindspore/ccsrc/tools/lite/schema/*.h
-mindspore/ccsrc/tools/lite/schema/inner
 mindspore/lite/tools/converter/schema/inner
 mindspore/lite/tools/converter/schema/*.h
+mindspore/lite/tools/converter/proto/*.h
+mindspore/lite/tools/converter/proto/*.cc
+mindspore/lite/schema/*.h
+mindspore/lite/schema/inner
 
 # Cmake files
 CMakeFiles/
