@@ -36,7 +36,7 @@ void GemmMatMul(const float *gemm_a_ptr, const float *gemm_b_ptr, float *dst_ptr
       const float *a = gemm_a_ptr + r * deep4;
       const float *b = gemm_b_ptr + c * deep4;
       float *dst = dst_ptr + r * c_stride + c;
-      IndirectGemmFp32_8x8(dst, a, b, bias, 1, deep4, real_col, c_stride, 1, relu, relu6);
+      IndirectGemmFp32_8x8(dst, a, b, bias, 1, deep4, real_col, c_stride, 1, 0, relu, relu6);
     }
   }
   return;

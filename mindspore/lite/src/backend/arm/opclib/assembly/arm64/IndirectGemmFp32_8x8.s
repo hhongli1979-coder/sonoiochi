@@ -8,11 +8,11 @@
 #endif
 
 // void IndirectGemmFp32_8x8(float *output, float *input, float *weight, float *bias,
-//     size_t kSize, size_t ic4, size_t oc8, size_t offset, size_t mode, size_t relu, size_t relu6);
+//     size_t kSize, size_t ic4, size_t oc8, size_t offset, size_t mode, size_t writeC4, size_t relu, size_t relu6);
 // x0: output, x1: input, x2: weight, x3: bias, x4: kSize, x5: ic4, x6: oc, x7: offset
-// x8:mode, x9: relu, x10: relu6
-// mode = 0 for general gemm, where one conv unit is accumulated into 1 output
-// mode = 1 for winograd, where one conv unit is accumulated into kw*kh outputs
+// x8:mode, x9: writeMode, x10: relu, x11:relu6
+// mode = 0 for general convolution, where one conv unit is a row
+// mode = 1 for winograd/common gemm, where the total channels of one input is a row
 IndirectGemmFp32_8x8:
 
     .macro INIT_BIAS
@@ -22,20 +22,20 @@ IndirectGemmFp32_8x8:
         ld1 {v16.4s}, [x3], #16
         ld1 {v17.4s}, [x3], #16
     InitBias:
-        mov v18.4s, v16.4s
-        mov v19.4s, v17.4s
-        mov v20.4s, v16.4s
-        mov v21.4s, v17.4s
-        mov v22.4s, v16.4s
-        mov v23.4s, v17.4s
-        mov v24.4s, v16.4s
-        mov v25.4s, v17.4s
-        mov v26.4s, v16.4s
-        mov v27.4s, v17.4s
-        mov v28.4s, v16.4s
-        mov v29.4s, v17.4s
-        mov v30.4s, v16.4s
-        mov v31.4s, v17.4s
+        mov v18.8b, v16.8b
+        mov v19.8b, v17.8b
+        mov v20.8b, v16.8b
+        mov v21.8b, v17.8b
+        mov v22.8b, v16.8b
+        mov v23.8b, v17.8b
+        mov v24.8b, v16.8b
+        mov v25.8b, v17.8b
+        mov v26.8b, v16.8b
+        mov v27.8b, v17.8b
+        mov v28.8b, v16.8b
+        mov v29.8b, v17.8b
+        mov v30.8b, v16.8b
+        mov v31.8b, v17.8b
     .endm
 
     .macro INIT_BIAS_HALF
@@ -43,13 +43,13 @@ IndirectGemmFp32_8x8:
         cbz x3, InitBiasHalf
         ld1 {v16.4s}, [x3], #16
     InitBiasHalf:
-        mov v18.4s, v16.4s
-        mov v20.4s, v16.4s
-        mov v22.4s, v16.4s
-        mov v24.4s, v16.4s
-        mov v26.4s, v16.4s
-        mov v28.4s, v16.4s
-        mov v30.4s, v16.4s
+        mov v18.8b, v16.8b
+        mov v20.8b, v16.8b
+        mov v22.8b, v16.8b
+        mov v24.8b, v16.8b
+        mov v26.8b, v16.8b
+        mov v28.8b, v16.8b
+        mov v30.8b, v16.8b
     .endm
 
     // registers v8 ~ v15 must be preserved by a callee across subroutine calls, according to
@@ -63,13 +63,19 @@ IndirectGemmFp32_8x8:
     ldr x8, [sp, #0]
     ldr x9, [sp, #8]
     ldr x10, [sp, #16]
+    ldr x11, [sp, #24]
 
-    cbnz x8, IndirectGemmStart
-
+    cbnz x8, NoStepShuffle
     // step is one for common convolution, where ic8 should multiply by kernel size 
     // step is (a+b-1) for F(a,b) in winograd
     mul x5, x4, x5
     mov x4, #1
+
+NoStepShuffle:
+    // x8 is used to store offset now
+    // only useful for WriteC4
+    mov x8, #16
+    mul x8, x8, x4
 
 IndirectGemmStart:
 
@@ -83,7 +89,7 @@ IndirectGemmStart:
 
         LoopKsize:
 
-            mov x11, x0
+            mov x15, x0
             INIT_BIAS
 
             // load input for output 1-2
@@ -257,7 +263,7 @@ IndirectGemmStart:
                 // prefetching is not prefered while writing results in spite of cache missings
                 // you could try prfm pstl2strm
                 // there are almost no benefits observed though
-                cbz x9, WriteStart
+                cbz x10, WriteStart
                 dup v0.4s, wzr
                 fmax v16.4s, v16.4s ,v0.4s
                 fmax v17.4s, v17.4s ,v0.4s
@@ -276,7 +282,7 @@ IndirectGemmStart:
                 fmax v30.4s, v30.4s ,v0.4s
                 fmax v31.4s, v31.4s ,v0.4s
 
-                cbz x10, WriteStart
+                cbz x11, WriteStart
                 movi v1.4s, #6
                 scvtf v1.4s, v1.4s
                 fmin v16.4s, v16.4s ,v1.4s
@@ -297,6 +303,7 @@ IndirectGemmStart:
                 fmin v31.4s, v31.4s ,v1.4s
 
             WriteStart:
+                cbnz x9, WriteC4
                 cmp x6, #5
                 beq Write5
                 cmp x6, #6
@@ -305,127 +312,153 @@ IndirectGemmStart:
                 beq Write7
                 b Write8
             Write5:
-                add x17, x11, #16
-                st1 {v16.4s}, [x11], x7
+                add x17, x15, #16
+                st1 {v16.4s}, [x15], x7
                 str s17, [x17]
                 add x17, x17, x7
-                st1 {v18.4s}, [x11], x7
+                st1 {v18.4s}, [x15], x7
                 str s19, [x17]
                 add x17, x17, x7
-                st1 {v20.4s}, [x11], x7
+                st1 {v20.4s}, [x15], x7
                 str s21, [x17]
                 add x17, x17, x7
-                st1 {v22.4s}, [x11], x7
+                st1 {v22.4s}, [x15], x7
                 str s23, [x17]
                 add x17, x17, x7
-                st1 {v24.4s}, [x11], x7
+                st1 {v24.4s}, [x15], x7
                 str s25, [x17]
                 add x17, x17, x7
-                st1 {v26.4s}, [x11], x7
+                st1 {v26.4s}, [x15], x7
                 str s27, [x17]
                 add x17, x17, x7
-                st1 {v28.4s}, [x11], x7
+                st1 {v28.4s}, [x15], x7
                 str s29, [x17]
                 add x17, x17, x7
-                st1 {v30.4s}, [x11]
+                st1 {v30.4s}, [x15]
                 str s31, [x17]
+                add x0, x0, #32
                 b WriteEnd
             Write6:
-                add x17, x11, #16
-                st1 {v16.4s}, [x11], x7
+                add x17, x15, #16
+                st1 {v16.4s}, [x15], x7
                 dup s16, v17.s[1]
                 stp s17, s16, [x17]
                 add x17, x17, x7
-                st1 {v18.4s}, [x11], x7
+                st1 {v18.4s}, [x15], x7
                 dup s18, v19.s[1]
                 stp s19, s18, [x17]
                 add x17, x17, x7
-                st1 {v20.4s}, [x11], x7
+                st1 {v20.4s}, [x15], x7
                 dup s20, v21.s[1]
                 stp s21, s20, [x17]
                 add x17, x17, x7
-                st1 {v22.4s}, [x11], x7
+                st1 {v22.4s}, [x15], x7
                 dup s22, v23.s[1]
                 stp s23, s22, [x17]
                 add x17, x17, x7
-                st1 {v24.4s}, [x11], x7
+                st1 {v24.4s}, [x15], x7
                 dup s24, v25.s[1]
                 stp s25, s24, [x17]
                 add x17, x17, x7
-                st1 {v26.4s}, [x11], x7
+                st1 {v26.4s}, [x15], x7
                 dup s26, v27.s[1]
                 stp s27, s26, [x17]
                 add x17, x17, x7
-                st1 {v28.4s}, [x11], x7
+                st1 {v28.4s}, [x15], x7
                 dup s28, v29.s[1]
                 stp s29, s28, [x17]
                 add x17, x17, x7
-                st1 {v30.4s}, [x11]
+                st1 {v30.4s}, [x15]
                 dup s30, v31.s[1]
                 stp s31, s30, [x17]
+                add x0, x0, #32
                 b WriteEnd
             Write7:
-                add x17, x11, #16
-                add x16, x11, #24
-                st1 {v16.4s}, [x11], x7
+                add x17, x15, #16
+                add x16, x15, #24
+                st1 {v16.4s}, [x15], x7
                 dup s16, v17.s[1]
                 stp s17, s16, [x17]
                 add x17, x17, x7
                 st1 {v17.s}[2], [x16], x7
-                st1 {v18.4s}, [x11], x7
+                st1 {v18.4s}, [x15], x7
                 dup s18, v19.s[1]
                 stp s19, s18, [x17]
                 add x17, x17, x7
                 st1 {v19.s}[2], [x16], x7
-                st1 {v20.4s}, [x11], x7
+                st1 {v20.4s}, [x15], x7
                 dup s20, v21.s[1]
                 stp s21, s20, [x17]
                 add x17, x17, x7
                 st1 {v21.s}[2], [x16], x7
-                st1 {v22.4s}, [x11], x7
+                st1 {v22.4s}, [x15], x7
                 dup s22, v23.s[1]
                 stp s23, s22, [x17]
                 add x17, x17, x7
                 st1 {v23.s}[2], [x16], x7
-                st1 {v24.4s}, [x11], x7
+                st1 {v24.4s}, [x15], x7
                 dup s24, v25.s[1]
                 stp s25, s24, [x17]
                 add x17, x17, x7
                 st1 {v25.s}[2], [x16], x7
-                st1 {v26.4s}, [x11], x7
+                st1 {v26.4s}, [x15], x7
                 dup s26, v27.s[1]
                 stp s27, s26, [x17]
                 add x17, x17, x7
                 st1 {v27.s}[2], [x16], x7
-                st1 {v28.4s}, [x11], x7
+                st1 {v28.4s}, [x15], x7
                 dup s28, v29.s[1]
                 stp s29, s28, [x17]
                 add x17, x17, x7
                 st1 {v29.s}[2], [x16], x7
-                st1 {v30.4s}, [x11], x7
+                st1 {v30.4s}, [x15], x7
                 dup s30, v31.s[1]
                 stp s31, s30, [x17]
                 add x17, x17, x7
                 st1 {v31.s}[2], [x16], x7
+                add x0, x0, #32
+                b WriteEnd
+            WriteC4:
+                st1 {v16.4s}, [x15], x7
+                st1 {v18.4s}, [x15], x7
+                st1 {v20.4s}, [x15], x7
+                st1 {v22.4s}, [x15], x7
+                st1 {v24.4s}, [x15], x7
+                st1 {v26.4s}, [x15], x7
+                st1 {v28.4s}, [x15], x7
+                st1 {v30.4s}, [x15]
+                add x15, x8, x0
+                st1 {v17.4s}, [x15], x7
+                st1 {v19.4s}, [x15], x7
+                st1 {v21.4s}, [x15], x7
+                st1 {v23.4s}, [x15], x7
+                st1 {v25.4s}, [x15], x7
+                st1 {v27.4s}, [x15], x7
+                st1 {v29.4s}, [x15], x7
+                st1 {v31.4s}, [x15]
+                add x0, x0, #16
                 b WriteEnd
             Write8:
-                st1 {v16.4s, v17.4s}, [x11], x7
-                st1 {v18.4s, v19.4s}, [x11], x7
-                st1 {v20.4s, v21.4s}, [x11], x7
-                st1 {v22.4s, v23.4s}, [x11], x7
-                st1 {v24.4s, v25.4s}, [x11], x7
-                st1 {v26.4s, v27.4s}, [x11], x7
-                st1 {v28.4s, v29.4s}, [x11], x7
-                st1 {v30.4s, v31.4s}, [x11]
+                st1 {v16.4s, v17.4s}, [x15], x7
+                st1 {v18.4s, v19.4s}, [x15], x7
+                st1 {v20.4s, v21.4s}, [x15], x7
+                st1 {v22.4s, v23.4s}, [x15], x7
+                st1 {v24.4s, v25.4s}, [x15], x7
+                st1 {v26.4s, v27.4s}, [x15], x7
+                st1 {v28.4s, v29.4s}, [x15], x7
+                st1 {v30.4s, v31.4s}, [x15]
+                add x0, x0, #32
 
         WriteEnd:
 
             subs x14, x14, #1
-            add x0, x0, #32
             bne LoopKsize
 
         subs x6, x6, #8
         ble LoopOcEnd
+        cbz x9, NoStepForward
+        add x0, x0, x8
+    NoStepForward:
         cmp x6, #4
         bgt LoopOc
 
@@ -437,7 +470,7 @@ IndirectGemmStart:
 
         LoopKsizeHalf:
 
-            mov x11, x0
+            mov x15, x0
             INIT_BIAS_HALF
 
             // load input for output 1-2
@@ -552,7 +585,7 @@ IndirectGemmStart:
                 fmla v28.4s, v14.4s, v6.s[3]
                 fmla v30.4s, v14.4s, v7.s[3]
 
-                cbz x9, WriteStartHalf
+                cbz x10, WriteStartHalf
                 dup v0.4s, wzr
                 fmax v16.4s, v16.4s ,v0.4s
                 fmax v18.4s, v18.4s ,v0.4s
@@ -563,7 +596,7 @@ IndirectGemmStart:
                 fmax v28.4s, v28.4s ,v0.4s
                 fmax v30.4s, v30.4s ,v0.4s
 
-                cbz x10, WriteStartHalf
+                cbz x11, WriteStartHalf
                 movi v1.4s, #6
                 scvtf v1.4s, v1.4s
                 fmin v16.4s, v16.4s ,v1.4s
@@ -576,6 +609,7 @@ IndirectGemmStart:
                 fmin v30.4s, v30.4s ,v1.4s
 
             WriteStartHalf:
+                cbnz x9, Write4
                 cmp x6, #1
                 beq Write1
                 cmp x6, #2
@@ -583,95 +617,94 @@ IndirectGemmStart:
                 cmp x6, #3
                 beq Write3
                 b Write4
-
             Write1:
-                str s16, [x11]
-                add x11, x11, x7
-                str s18, [x11]
-                add x11, x11, x7
-                str s20, [x11]
-                add x11, x11, x7
-                str s22, [x11]
-                add x11, x11, x7
-                str s24, [x11]
-                add x11, x11, x7
-                str s26, [x11]
-                add x11, x11, x7
-                str s28, [x11]
-                add x11, x11, x7
-                str s30, [x11]
+                str s16, [x15]
+                add x15, x15, x7
+                str s18, [x15]
+                add x15, x15, x7
+                str s20, [x15]
+                add x15, x15, x7
+                str s22, [x15]
+                add x15, x15, x7
+                str s24, [x15]
+                add x15, x15, x7
+                str s26, [x15]
+                add x15, x15, x7
+                str s28, [x15]
+                add x15, x15, x7
+                str s30, [x15]
                 b WriteEnd
             Write2:
                 dup s17, v16.s[1]
-                stp s16, s17, [x11]
-                add x11, x11, x7
+                stp s16, s17, [x15]
+                add x15, x15, x7
                 dup s19, v18.s[1]
-                stp s18, s19, [x11]
-                add x11, x11, x7
+                stp s18, s19, [x15]
+                add x15, x15, x7
                 dup s21, v20.s[1]
-                stp s20, s21, [x11]
-                add x11, x11, x7
+                stp s20, s21, [x15]
+                add x15, x15, x7
                 dup s23, v22.s[1]
-                stp s22, s23, [x11]
-                add x11, x11, x7
+                stp s22, s23, [x15]
+                add x15, x15, x7
                 dup s25, v24.s[1]
-                stp s24, s25, [x11]
-                add x11, x11, x7
+                stp s24, s25, [x15]
+                add x15, x15, x7
                 dup s27, v26.s[1]
-                stp s26, s27, [x11]
-                add x11, x11, x7
+                stp s26, s27, [x15]
+                add x15, x15, x7
                 dup s29, v28.s[1]
-                stp s28, s29, [x11]
-                add x11, x11, x7
+                stp s28, s29, [x15]
+                add x15, x15, x7
                 dup s31, v30.s[1]
-                stp s30, s31, [x11]
+                stp s30, s31, [x15]
                 b WriteEnd
             Write3:
-                add x17, x11, #8
+                add x17, x15, #8
                 dup s17, v16.s[1]
-                stp s16, s17, [x11]
-                add x11, x11, x7
+                stp s16, s17, [x15]
+                add x15, x15, x7
                 st1 {v16.s}[2], [x17], x7
                 dup s19, v18.s[1]
-                stp s18, s19, [x11]
-                add x11, x11, x7
+                stp s18, s19, [x15]
+                add x15, x15, x7
                 st1 {v18.s}[2], [x17], x7
                 dup s21, v20.s[1]
-                stp s20, s21, [x11]
-                add x11, x11, x7
+                stp s20, s21, [x15]
+                add x15, x15, x7
                 st1 {v20.s}[2], [x17], x7
                 dup s23, v22.s[1]
-                stp s22, s23, [x11]
-                add x11, x11, x7
+                stp s22, s23, [x15]
+                add x15, x15, x7
                 st1 {v22.s}[2], [x17], x7
                 dup s25, v24.s[1]
-                stp s24, s25, [x11]
-                add x11, x11, x7
+                stp s24, s25, [x15]
+                add x15, x15, x7
                 st1 {v24.s}[2], [x17], x7
                 dup s27, v26.s[1]
-                stp s26, s27, [x11]
-                add x11, x11, x7
+                stp s26, s27, [x15]
+                add x15, x15, x7
                 st1 {v26.s}[2], [x17], x7
                 dup s29, v28.s[1]
-                stp s28, s29, [x11]
-                add x11, x11, x7
+                stp s28, s29, [x15]
+                add x15, x15, x7
                 st1 {v28.s}[2], [x17], x7
                 dup s31, v30.s[1]
-                stp s30, s31, [x11]
+                stp s30, s31, [x15]
                 st1 {v30.s}[2], [x17]
                 b WriteEndHalf
             Write4:
                 // prefetching is not prefered while writing results in spite of cache missings
                 // you could try prfm pstl2strm
                 // there are almost no benefits observed though
-                st1 {v16.4s}, [x11], x7
-                st1 {v18.4s}, [x11], x7
-                st1 {v20.4s}, [x11], x7
-                st1 {v22.4s}, [x11], x7
-                st1 {v24.4s}, [x11], x7
-                st1 {v26.4s}, [x11], x7
-                st1 {v28.4s}, [x11], x7
-                st1 {v30.4s}, [x11]
+                st1 {v16.4s}, [x15], x7
+                st1 {v18.4s}, [x15], x7
+                st1 {v20.4s}, [x15], x7
+                st1 {v22.4s}, [x15], x7
+                st1 {v24.4s}, [x15], x7
+                st1 {v26.4s}, [x15], x7
+                st1 {v28.4s}, [x15], x7
+                st1 {v30.4s}, [x15]
 
         WriteEndHalf:
 
