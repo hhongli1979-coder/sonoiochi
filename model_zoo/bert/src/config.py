@@ -71,7 +71,8 @@ if cfg.bert_network == 'base':
         input_mask_from_dataset=True,
         token_type_ids_from_dataset=True,
         dtype=mstype.float32,
-        compute_type=mstype.float16
+        compute_type=mstype.float16,
+        enable_fused_layernorm=True
     )
 if cfg.bert_network == 'nezha':
     bert_net_cfg = BertConfig(
