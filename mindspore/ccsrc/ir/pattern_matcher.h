@@ -292,7 +292,10 @@ class PConstant : public PBase<PConstant<T> > {
  public:
   explicit PConstant(const AnfNodePtr &as_node, const bool any_value = true, const int check_value = 0,
                      const bool is_scalar = false)
-      : as_node_(as_node), captured_node_(as_node), any_value_(any_value), check_value_(check_value),
+      : as_node_(as_node),
+        captured_node_(as_node),
+        any_value_(any_value),
+        check_value_(check_value),
         is_scalar_(is_scalar) {}
 
   // Sets as_node_ as the node received as argument to produce a same-shape node with GetNode
@@ -320,7 +323,7 @@ class PConstant : public PBase<PConstant<T> > {
     captured_node_ = NewValueNode(value_node_);
     is_new_value_node_ = true;
     return *this;
-  } 
+  }
 
   AnfNodePtr GetNode(const AnfNodePtr &node) const {
     // If a NewValueNode was requested (using NewValue function) then return that created node.
@@ -331,7 +334,7 @@ class PConstant : public PBase<PConstant<T> > {
     /// even if it wasn't captured. Usually for zero constants (x - x => zero).
     /// If the shape was changed, use the new shape.
     if (changed_shape_ || !captured_) {
-      if (!any_value_) { 
+      if (!any_value_) {
         return NewTensorFilledWithData(as_node_, check_value_);
       }
       return NewTensorFilledWithData(as_node_, captured_node_);
