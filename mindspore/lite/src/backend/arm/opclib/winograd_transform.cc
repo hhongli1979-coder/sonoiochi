@@ -836,92 +836,92 @@ void Conv3x3Fp32OutputUnit(const float *gemm_out, const float *bias_data, float 
                            bool w_not_bound, int output_w, int res_oc, int step) {
 #ifdef ENABLE_ARM
   float32x4_t bias_ptr = vld1q_f32(bias_data);
+  float32x4_t bias_ptr_2 = vld1q_f32(bias_data + 4);
 
   float32x4_t s00 = vld1q_f32(gemm_out);
-  float32x4_t s01 = vld1q_f32(gemm_out + 4);
-  float32x4_t s02 = vld1q_f32(gemm_out + 8);
-  float32x4_t s03 = vld1q_f32(gemm_out + 12);
+  float32x4_t s00_2 = vld1q_f32(gemm_out + 4);
+  float32x4_t s01 = vld1q_f32(gemm_out + 8);
+  float32x4_t s01_2 = vld1q_f32(gemm_out + 12);
+  float32x4_t s02 = vld1q_f32(gemm_out + 16);
+  float32x4_t s02_2 = vld1q_f32(gemm_out + 20);
+  float32x4_t s03 = vld1q_f32(gemm_out + 24);
+  float32x4_t s03_2 = vld1q_f32(gemm_out + 28);
 
-  float32x4_t s10 = vld1q_f32(gemm_out + 16);
-  float32x4_t s11 = vld1q_f32(gemm_out + 20);
-  float32x4_t s12 = vld1q_f32(gemm_out + 24);
-  float32x4_t s13 = vld1q_f32(gemm_out + 28);
+  float32x4_t s10 = vld1q_f32(gemm_out + 32);
+  float32x4_t s10_2 = vld1q_f32(gemm_out + 36);
+  float32x4_t s11 = vld1q_f32(gemm_out + 40);
+  float32x4_t s11_2 = vld1q_f32(gemm_out + 44);
+  float32x4_t s12 = vld1q_f32(gemm_out + 48);
+  float32x4_t s12_2 = vld1q_f32(gemm_out + 52);
+  float32x4_t s13 = vld1q_f32(gemm_out + 56);
+  float32x4_t s13_2 = vld1q_f32(gemm_out + 60);
 
-  float32x4_t s20 = vld1q_f32(gemm_out + 32);
-  float32x4_t s21 = vld1q_f32(gemm_out + 36);
-  float32x4_t s22 = vld1q_f32(gemm_out + 40);
-  float32x4_t s23 = vld1q_f32(gemm_out + 44);
+  float32x4_t s20 = vld1q_f32(gemm_out + 64);
+  float32x4_t s20_2 = vld1q_f32(gemm_out + 68);
+  float32x4_t s21 = vld1q_f32(gemm_out + 72);
+  float32x4_t s21_2 = vld1q_f32(gemm_out + 76);
+  float32x4_t s22 = vld1q_f32(gemm_out + 80);
+  float32x4_t s22_2 = vld1q_f32(gemm_out + 84);
+  float32x4_t s23 = vld1q_f32(gemm_out + 88);
+  float32x4_t s23_2 = vld1q_f32(gemm_out + 92);
 
-  float32x4_t s30 = vld1q_f32(gemm_out + 48);
-  float32x4_t s31 = vld1q_f32(gemm_out + 52);
-  float32x4_t s32 = vld1q_f32(gemm_out + 56);
-  float32x4_t s33 = vld1q_f32(gemm_out + 60);
+  float32x4_t s30 = vld1q_f32(gemm_out + 96);
+  float32x4_t s30_2 = vld1q_f32(gemm_out + 100);
+  float32x4_t s31 = vld1q_f32(gemm_out + 104);
+  float32x4_t s31_2 = vld1q_f32(gemm_out + 108);
+  float32x4_t s32 = vld1q_f32(gemm_out + 112);
+  float32x4_t s32_2 = vld1q_f32(gemm_out + 116);
+  float32x4_t s33 = vld1q_f32(gemm_out + 120);
+  float32x4_t s33_2 = vld1q_f32(gemm_out + 124);
 
-  float32x4_t t00 = vaddq_f32(s00, s10);
-  t00 = vaddq_f32(t00, s20);
+  float32x4_t t00 = vaddq_f32(vaddq_f32(s00, s10), s20);
+  float32x4_t t00_2 = vaddq_f32(vaddq_f32(s00_2, s10_2), s20_2);
 
-  float32x4_t t01 = vaddq_f32(s01, s11);
-  t01 = vaddq_f32(t01, s21);
+  float32x4_t t01 = vaddq_f32(vaddq_f32(s01, s11), s21);
+  float32x4_t t01_2 = vaddq_f32(vaddq_f32(s01_2, s11_2), s21_2);
 
-  float32x4_t t02 = vaddq_f32(s02, s12);
-  t02 = vaddq_f32(t02, s22);
+  float32x4_t t02 = vaddq_f32(vaddq_f32(s02, s12), s22);
+  float32x4_t t02_2 = vaddq_f32(vaddq_f32(s02_2, s12_2), s22_2);
 
-  float32x4_t t03 = vaddq_f32(s03, s13);
-  t03 = vaddq_f32(t03, s23);
+  float32x4_t t03 = vaddq_f32(vaddq_f32(s03, s13), s23);
+  float32x4_t t03_2 = vaddq_f32(vaddq_f32(s03_2, s13_2), s23_2);
 
-  float32x4_t t10 = vsubq_f32(s10, s20);
-  t10 = vsubq_f32(t10, s30);
+  float32x4_t t10 = vsubq_f32(vsubq_f32(s10, s20), s30);
+  float32x4_t t10_2 = vsubq_f32(vsubq_f32(s10_2, s20_2), s30_2);
 
-  float32x4_t t11 = vsubq_f32(s11, s21);
-  t11 = vsubq_f32(t11, s31);
+  float32x4_t t11 = vsubq_f32(vsubq_f32(s11, s21), s31);
+  float32x4_t t11_2 = vsubq_f32(vsubq_f32(s11_2, s21_2), s31_2);
 
-  float32x4_t t12 = vsubq_f32(s12, s22);
-  t12 = vsubq_f32(t12, s32);
+  float32x4_t t12 = vsubq_f32(vsubq_f32(s12, s22), s32);
+  float32x4_t t12_2 = vsubq_f32(vsubq_f32(s12_2, s22_2), s32_2);
 
-  float32x4_t t13 = vsubq_f32(s13, s23);
-  t13 = vsubq_f32(t13, s33);
+  float32x4_t t13 = vsubq_f32(vsubq_f32(s13, s23), s33);
+  float32x4_t t13_2 = vsubq_f32(vsubq_f32(s13_2, s23_2), s33_2);
 
-  float32x4_t d00 = vaddq_f32(t00, t01);
-  d00 = vaddq_f32(d00, t02);
-  d00 = vaddq_f32(d00, bias_ptr);
+  float32x4_t d00 = vaddq_f32(vaddq_f32(vaddq_f32(t00, t01), t02), bias_ptr);
+  float32x4_t d00_2 = vaddq_f32(vaddq_f32(vaddq_f32(t00_2, t01_2), t02_2), bias_ptr_2);
 
-  float32x4_t d01 = vaddq_f32(t01, t02);
-  d01 = vaddq_f32(d01, t03);
-  d01 = vaddq_f32(d01, bias_ptr);
+  float32x4_t d01 = vaddq_f32(vsubq_f32(vsubq_f32(t01, t02), t03), bias_ptr);
+  float32x4_t d01_2 = vaddq_f32(vsubq_f32(vsubq_f32(t01_2, t02_2), t03_2), bias_ptr_2);
 
-  float32x4_t d10 = vaddq_f32(t10, t11);
-  d10 = vaddq_f32(d10, t12);
-  d10 = vaddq_f32(d10, bias_ptr);
+  float32x4_t d10 = vaddq_f32(vaddq_f32(vaddq_f32(t10, t11), t12), bias_ptr);
+  float32x4_t d10_2 = vaddq_f32(vaddq_f32(vaddq_f32(t10_2, t11_2), t12_2), bias_ptr_2);
 
-  float32x4_t d11 = vaddq_f32(t11, t12);
-  d11 = vaddq_f32(d11, t13);
-  d11 = vaddq_f32(d11, bias_ptr);
+  float32x4_t d11 = vaddq_f32(vsubq_f32(vsubq_f32(t11, t12), t13), bias_ptr);
+  float32x4_t d11_2 = vaddq_f32(vsubq_f32(vsubq_f32(t11_2, t12_2), t13_2), bias_ptr_2);
 
   vst1q_f32(output_data, d00);
-  //  (output_data)[0] = d00[0];
-  //  (output_data + 1)[0] = d00[1];
-  //  (output_data + 2)[0] = d00[2];
-  //  (output_data + 3)[0] = d00[3];
-
+  vst1q_f32(output_data + 4, d00_2);
   if (w_not_bound) {
-    vst1q_f32(output_data + 4, d01);
-    //    *(output_data + 4) = d01[0];
-    //    *(output_data + 5) = d01[1];
-    //    *(output_data + 6) = d01[2];
-    //    *(output_data + 7) = d01[3];
+    vst1q_f32(output_data + 8, d01);
+    vst1q_f32(output_data + 12, d01_2);
   }
   if (h_not_bound) {
-    vst1q_f32(output_data + output_w * 4, d10);
-    //    *(output_data + output_w * 4) = d10[0];
-    //    *(output_data + output_w * 4 + 1) = d10[1];
-    //    *(output_data + output_w * 4 + 2) = d10[2];
-    //    *(output_data + output_w * 4 + 3) = d10[3];
+    vst1q_f32(output_data + output_w * 8, d10);
+    vst1q_f32(output_data + output_w * 8 + 4, d10_2);
     if (w_not_bound) {
-      vst1q_f32(output_data + output_w * 4 + 4, d11);
-      //      *(output_data + output_w * 4 + 4) = d11[0];
-      //      *(output_data + output_w * 4 + 5) = d11[1];
-      //      *(output_data + output_w * 4 + 6) = d11[2];
-      //      *(output_data + output_w * 4 + 7) = d11[3];
+      vst1q_f32(output_data + output_w * 8 + 8, d11);
+      vst1q_f32(output_data + output_w * 8 + 12, d11_2);
     }
   }
 #else
