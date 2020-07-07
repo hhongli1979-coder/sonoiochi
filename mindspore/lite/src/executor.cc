@@ -28,14 +28,14 @@ int Executor::Run(std::vector<kernel::LiteKernel *> &kernels, Allocator *allocat
     }
     auto ret = kernel->Run();
     if (0 != ret) {
-      MS_LOG(ERROR) << "run kernel failed, name: " << kernel->name() << ", type: " << kernel->type_str();
+      MS_LOG(ERROR) << "run kernel failed, name: " << kernel->Name();// << ", type: " << kernel->type_str();
       return ret;
     }
     for (auto input_kernel : kernel->GetInKernels()) {
       MS_EXCEPTION_IF_NULL(input_kernel);
       auto ret = input_kernel->DecOutTensorRefCount(allocator);
       if (0 != ret) {
-        MS_LOG(WARNING) << "DecOutTensorRefCount for kernel" << kernel->name() << " failed";
+        MS_LOG(WARNING) << "DecOutTensorRefCount for kernel" << kernel->Name() << " failed";
       }
     }
   }

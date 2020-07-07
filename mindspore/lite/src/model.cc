@@ -15,13 +15,13 @@
  */
 
 #include "mindspore/lite/include/model.h"
-#include "src/fb_to_anf/minnie_build_graph.h"
+#include "src/load_anf/load_anf.h"
 #include "ir/func_graph.h"
 
 namespace mindspore::lite {
 Model *Model::Import(const char *model_buf, size_t size) {
 #ifdef SUPPORT_TRAIN
-  return dynamic_cast<Model *>(RunBuildAnfGraph(model_buf, size));
+  return dynamic_cast<Model *>(LoadAnf(model_buf, size));
 #else
   MS_EXCEPTION_IF_NULL(buf);
   flatbuffers::Verifier verify((const uint8_t *)buf, size);

@@ -36,7 +36,6 @@ class Model {
  protected:
   const schema::MetaGraph *meta_graph = nullptr;
 };
-}
 }  // namespace mindspore::lite
 
 #endif  // MINDSPORE_LITE_INCLUDE_MODEL_H

@@ -22,11 +22,11 @@
 namespace mindspore {
 namespace tensor {
 #define kMaxMallocSize 1024 * 1024 * 100
-Tensor::Tensor(const TypeId data_type, const std::vector<int> &shape, bool isConst)
-    : MetaTensor(data_type, shape), isConst(isConst) {}
+Tensor::Tensor(const TypeId data_type, const std::vector<int> &shape, schema::NodeType tensorType)
+    : MetaTensor(data_type, shape), tensorType(tensorType) {}
 
-Tensor::Tensor(const TypePtr &type_ptr, const std::vector<int> &shape, bool isConst)
-    : MetaTensor(type_ptr, shape), isConst(isConst) {}
+Tensor::Tensor(const TypePtr &type_ptr, const std::vector<int> &shape, schema::NodeType tensorType)
+    : MetaTensor(type_ptr, shape), tensorType(tensorType) {}
 
 Tensor::Tensor(const Tensor &tensor) : MetaTensor(tensor) {
   auto ret = CopyTensor(tensor, true);
@@ -56,7 +56,7 @@ int Tensor::CopyTensorData(const Tensor &srcTensor) {
 int Tensor::CopyTensor(const Tensor &srcTensor, bool copyData) {
   this->data_type_ = srcTensor.data_type_;
   this->shape_ = srcTensor.shape_;
-  this->isConst = srcTensor.isConst;
+  this->tensorType = srcTensor.tensorType;
   if (copyData) {
     auto ret = CopyTensorData(srcTensor);
     if (0 != ret) {
@@ -95,67 +95,65 @@ bool Tensor::operator==(const Value &other) const {
     return false;
   }
 }
-}  // namespace tensor
 
-namespace inference {
 MSTensor *MSTensor::CreateTensor(TypeId data_type, const std::vector<int> &shape) {
-  return new Tensor(data_type, shape);
+  return new LiteTensor(data_type, shape);
 }
 
-Tensor::Tensor() { this->tensor_impl_ = std::make_shared<tensor::Tensor>(); }
+LiteTensor::LiteTensor() { this->tensor_impl_ = std::make_shared<tensor::Tensor>(); }
 
-Tensor::Tensor(TypeId data_type, const std::vector<int> &shape) {
+LiteTensor::LiteTensor(TypeId data_type, const std::vector<int> &shape) {
   this->tensor_impl_ = std::make_shared<tensor::Tensor>(data_type, shape);
 }
 
-Tensor::Tensor(std::shared_ptr<tensor::Tensor> tensor_ptr) { this->tensor_impl_ = std::move(tensor_ptr); }
+LiteTensor::LiteTensor(std::shared_ptr<tensor::Tensor> tensor_ptr) { this->tensor_impl_ = std::move(tensor_ptr); }
 
-TypeId Tensor::data_type() const {
+TypeId LiteTensor::data_type() const {
   MS_ASSERT(this->tensor_impl_ != nullptr);
   return this->tensor_impl_->data_type();
 }
 
-TypeId Tensor::set_data_type(TypeId data_type) {
+TypeId LiteTensor::set_data_type(TypeId data_type) {
   MS_ASSERT(this->tensor_impl_ != nullptr);
   return this->tensor_impl_->set_data_type(data_type);
 }
 
-std::vector<int> Tensor::shape() const {
+std::vector<int> LiteTensor::shape() const {
   MS_ASSERT(this->tensor_impl_ != nullptr);
   return this->tensor_impl_->shape();
 }
 
-size_t Tensor::set_shape(const std::vector<int> &shape) {
+size_t LiteTensor::set_shape(const std::vector<int> &shape) {
   MS_ASSERT(this->tensor_impl_ != nullptr);
   return this->tensor_impl_->set_shape(shape);
 }
 
-int Tensor::DimensionSize(size_t index) const {
+int LiteTensor::DimensionSize(size_t index) const {
   MS_ASSERT(this->tensor_impl_ != nullptr);
   return this->tensor_impl_->DimensionSize(index);
 }
 
-int Tensor::ElementsNum() const {
+int LiteTensor::ElementsNum() const {
   MS_ASSERT(this->tensor_impl_ != nullptr);
   return this->tensor_impl_->ElementsNum();
 }
 
-std::size_t Tensor::hash() const {
+std::size_t LiteTensor::hash() const {
   MS_ASSERT(this->tensor_impl_ != nullptr);
   return this->tensor_impl_->hash();
 }
 
-std::shared_ptr<tensor::Tensor> Tensor::tensor() const {
+std::shared_ptr<tensor::Tensor> LiteTensor::tensor() const {
   MS_ASSERT(this->tensor_impl_ != nullptr);
   return this->tensor_impl_;
 }
 
-size_t Tensor::Size() const {
+size_t LiteTensor::Size() const {
   MS_ASSERT(this->tensor_impl_ != nullptr);
   return this->tensor_impl_->Size();
 }
 
-void *Tensor::MutableData() const {
+void *LiteTensor::MutableData() const {
   MS_ASSERT(this->tensor_impl_ != nullptr);
   auto data = this->tensor_impl_->Data();
   if (nullptr == data) {
@@ -166,5 +164,5 @@ void *Tensor::MutableData() const {
   }
   return this->tensor_impl_->Data();
 }
-}  // namespace inference
+}  // namespace tensor
 }  // namespace mindspore

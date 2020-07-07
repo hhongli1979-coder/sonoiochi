@@ -39,13 +39,15 @@ class TrainSession : public SessionBasic {
     SessionBasic::Init(device_id);
     context_ = std::make_shared<Context>(kCPUDevice, device_id);
   }
-  std::shared_ptr<KernelGraph> ConstructKernelGraph(const FuncGraphPtr &func_graph) override;
+
   GraphId CompileGraph(NotNull<FuncGraphPtr> func_graph) override;
-  GraphId CompileGraph(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) override;
-  GraphId CompileGraph(const char *model_buf, size_t size);
+
   void RunGraph(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) override;
 
  private:
+  GraphId CompileGraph(const AnfNodePtrList &lst, const AnfNodePtrList &outputs) override;
+  GraphId CompileGraph(const char *model_buf, size_t size);
+  std::shared_ptr<KernelGraph> ConstructKernelGraph(const FuncGraphPtr &func_graph) override;
   int BuildKernelInputAndOutputFromFuncGraph(const KernelGraphPtr &kernel_graph);
   void SetKernelInfo(const KernelGraph *kernel_graph);
   int BuildKernel(const KernelGraph *kernel_graph);

@@ -25,15 +25,17 @@
 namespace mindspore::kernel {
 class ReshapeCPUKernel : public LiteKernel {
  public:
-  explicit ReshapeCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+  explicit ReshapeCPUKernel(schema::Primitive *primitive, const std::vector<tensor::Tensor *> &inputs,
                             const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs){};
+      : LiteKernel(primitive, inputs, outputs){};
   ~ReshapeCPUKernel() override = default;
 
-  int Init() override;
   int InferShape() override;
   int ReSize() override;
   int Run() override;
+
+ private:
+  int Init();
 
  private:
   uint8_t data_shape_{0};

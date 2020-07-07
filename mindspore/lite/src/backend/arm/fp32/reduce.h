@@ -26,22 +26,24 @@
 namespace mindspore::kernel {
 class ReduceCPUKernel : public LiteKernel {
  public:
-  explicit ReduceCPUKernel(ReduceParameter *param, const std::vector<tensor::Tensor *> &inputs,
+  explicit ReduceCPUKernel(schema::Primitive *param, const std::vector<tensor::Tensor *> &inputs,
                            const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel((OpParameter *)param, inputs, outputs),
-        keep_dims_(param->keep_dims_),
-        num_axes_(param->num_axes_),
-        mode_(param->mode_) {
-    memcpy(axes_, param->axes_, sizeof(param->axes_));
-  };
+      : LiteKernel(param, inputs, outputs){};  //,
+                                               // keep_dims_(param->keep_dims_),
+                                               // num_axes_(param->num_axes_),
+                                               // mode_(param->mode_) {
+  // memcpy(axes_, param->axes_, sizeof(param->axes_));
+  //};
   ~ReduceCPUKernel() override{};
   void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
 
-  int Init() override;
   int InferShape() override;
   int ReSize() override;
   int Run() override;
   void ReduceMean();
+
+ private:
+  int Init();
 
  private:
   bool keep_dims_;

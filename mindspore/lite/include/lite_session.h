@@ -21,9 +21,9 @@
 #include <vector>
 #include <string>
 #include "include/ms_tensor.h"
-#include "mindspore/lite/include/model.h"
-#include "mindspore/lite/src/context.h"
-#include "mindspore/lite/schema/anf_ir_generated.h"
+#include "include/model.h"
+#include "include/context.h"
+#include "schema/anf_ir_generated.h"
 
 namespace mindspore::lite {
 using GraphId = int32_t;
