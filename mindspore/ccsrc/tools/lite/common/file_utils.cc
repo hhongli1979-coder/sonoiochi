@@ -122,6 +122,29 @@ void CompareOutput(float *output_data, std::string file_path) {
     printf("%f %%\n", error * 100);
   }
 }
+
+void CompareOutput(uint8_t *output_data, std::string file_path) {
+  size_t output_size;
+  auto ground_truth = reinterpret_cast<float *>(mindspore::lite::ReadFile(file_path.c_str(), &output_size));
+  size_t output_num = output_size / sizeof(uint8_t);
+  printf("output num : %zu\n", output_num);
+
+  float error = 0;
+  for (size_t i = 0; i < output_num; i++) {
+    float abs = fabs(output_data[i] - ground_truth[i]);
+    if (abs > 0.00001) {
+      error += abs;
+    }
+  }
+  error /= output_num;
+  if (error < 0.005) {
+    printf("Congratulations!! Output is equal to ground truth !\n");
+    printf("bias: %f %%\n", error * 100);
+  } else {
+    printf("has accuracy error!\n");
+    printf("%f %%\n", error * 100);
+  }
+}
 //std::string GetAndroidPackageName() {
 //  static std::string packageName;
 //
