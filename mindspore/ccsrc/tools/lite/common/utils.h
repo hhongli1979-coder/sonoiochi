@@ -17,12 +17,13 @@
 #ifndef PREDICT_COMMON_UTILS_H_
 #define PREDICT_COMMON_UTILS_H_
 
-#include <stdint.h>
+#include <cstdint>
 #include <ctime>
 #include <cstdint>
 #include <vector>
 #include <set>
 #include <string>
+#include <utility>
 #include "utils/log_adapter.h"
 #include "tools/lite/common/option.h"
 #include "tools/lite/common/errorcode.h"
@@ -31,7 +32,7 @@ namespace mindspore {
 namespace lite {
 const int USEC = 1000000;
 const int MSEC = 1000;
-std::vector<std::string> StringSplit(std::string str, std::string pattern);
+std::vector<std::string> StringSplit(std::string str, std::string &pattern);
 
 uint64_t GetTimeUs(void);
 
@@ -58,11 +59,11 @@ bool IsContain(const std::vector<T> &vec, T element) {
 }
 
 template <typename T>
-bool VectorErase(std::vector<T> &vec, T element) {
+bool VectorErase(std::vector<T> *vec, T element) {
   bool ret = false;
-  for (auto iter = vec.begin(); iter != vec.end();) {
+  for (auto iter = vec->begin(); iter != vec->end();) {
     if (*iter == element) {
-      iter = vec.erase(iter);
+      iter = vec->erase(iter);
       ret = true;
     } else {
       iter++;
@@ -72,14 +73,14 @@ bool VectorErase(std::vector<T> &vec, T element) {
 }
 
 template <typename T>
-bool VectorReplace(std::vector<T> &vec, T srcElement, T dstElement) {
+bool VectorReplace(std::vector<T> *vec, T srcElement, T dstElement) {
   bool ret = false;
-  for (auto iter = vec.begin(); iter != vec.end(); iter++) {
+  for (auto iter = vec->begin(); iter != vec->end(); iter++) {
     if (*iter == srcElement) {
-      if (!IsContain(vec, dstElement)) {
+      if (!IsContain(*vec, dstElement)) {
         *iter = std::move(dstElement);
       } else {
-        vec.erase(iter);
+        vec->erase(iter);
       }
       ret = true;
       break;
@@ -185,7 +186,7 @@ inline Option<bool> GenericParseValue(const std::string &value) {
 
   return Option<bool>(None());
 }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // PREDICT_COMMON_UTILS_H_

@@ -22,7 +22,7 @@
 namespace mindspore {
 namespace lite {
 static const char *DELIM_SLASH = "/";
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // PREDICT_COMMON_COMMON_H_

@@ -79,14 +79,14 @@ class Primitive : public Named {
   }
 
   void set_attr(const std::string &attrName, const ValuePtr &attr) { attrs_[attrName] = attr; }
-  void set_lite_attr(const std::string &attrName,  void * attr) { lite_attrs_[attrName] = attr; }
+  void set_lite_attr(const std::string &attrName, void *attr) { lite_attrs_[attrName] = attr; }
   void EraseAttr(const std::string &attrName) { (void)attrs_.erase(attrName); }
 
   ValuePtr GetAttr(const std::string &attrName) const {
     auto iter = attrs_.find(attrName);
     return iter == attrs_.cend() ? nullptr : iter->second;
   }
-  void * GetLiteAttr(const std::string &attrName) const {
+  void *GetLiteAttr(const std::string &attrName) const {
     auto iter = lite_attrs_.find(attrName);
     return iter == lite_attrs_.cend() ? nullptr : iter->second;
   }

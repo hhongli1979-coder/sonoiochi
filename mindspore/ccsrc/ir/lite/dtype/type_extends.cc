@@ -17,7 +17,5 @@
 #include "ir/dtype/type.h"
 
 namespace mindspore {
-abstract::AbstractBasePtr Type::ToAbstract() {
-  return nullptr;
-}
+abstract::AbstractBasePtr Type::ToAbstract() { return nullptr; }
 }  // namespace mindspore

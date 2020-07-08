@@ -240,8 +240,8 @@ endif ()
 
 # build inference
 set(LOAD_ONNX_SRC
-        ${CMAKE_CURRENT_SOURCE_DIR}/utils/load_onnx/anf_converter.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/utils/load_onnx/anf_model_parser.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/utils/importer/anf_converter.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/utils/importer/anf_model_parser.cc
         )
 add_library(inference SHARED
         ${CMAKE_CURRENT_SOURCE_DIR}/session/session.cc

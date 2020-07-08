@@ -508,9 +508,9 @@ REGISTER_PYBIND_DEFINE(Tensor, ([](const py::module *m) {
 }  // namespace tensor
 
 namespace inference {
-MSTensor *MSTensor::CreateTensor(TypeId data_type, const std::vector<int> &shape) {
-  return new Tensor(data_type, shape);
-}
+//  MSTensor *MSTensor::CreateTensor(TypeId data_type, const std::vector<int> &shape) {
+//  return new Tensor(data_type, shape);
+//  }
 
 Tensor::Tensor() { this->tensor_impl_ = std::make_shared<tensor::Tensor>(); }
 

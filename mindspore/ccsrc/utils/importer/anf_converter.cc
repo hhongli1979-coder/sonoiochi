@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include "utils/importer/anf_converter.h"
 #include <fcntl.h>
 #include <cstdio>
 #include <cstdlib>
@@ -22,8 +23,7 @@
 #include <vector>
 #include <limits>
 #include <string>
-#include "utils/load_onnx/anf_model_parser.h"
-#include "utils/load_onnx/anf_converter.h"
+#include "utils/importer/anf_model_parser.h"
 #include "google/protobuf/io/zero_copy_stream_impl.h"
 #include "proto/onnx.pb.h"
 #include "utils/log_adapter.h"
@@ -114,7 +114,7 @@ std::shared_ptr<FuncGraph> AnfConverter::RunAnfConverter(const char *buf, const 
   MSANFModelParser model_parser;
   FuncGraphPtr dstgraph_ptr = model_parser.Parse(model_);
   MS_EXCEPTION_IF_NULL(dstgraph_ptr);
-//  TestFuncGraphBuild(dstgraph_ptr);
+  //  TestFuncGraphBuild(dstgraph_ptr);
   return dstgraph_ptr;
 }
 

@@ -17,12 +17,12 @@
 #define MINDSPORE_ANF_MATMUL_PARSER_H
 #include "anf_node_parser.h"
 namespace mindspore::lite {
-class AnfMatmulParser : public AnfNodeParser{
+class AnfMatmulParser : public AnfNodeParser {
  public:
   AnfMatmulParser() = default;
   ~AnfMatmulParser() override = default;
-  int Parse(CNodePtr cnodePtr, OpDefT *node, std::vector<TensorDefT *> *outputs) override;
+  int Parse(CNodePtr cnodePtr, schema::CNodeT *node, std::vector<schema::TensorT *> *outputs) override;
 };
-}
+}  // namespace mindspore::lite
 
 #endif  // MINDSPORE_ANF_MATMUL_PARSER_H

@@ -33,7 +33,7 @@ std::vector<std::shared_ptr<tensor::MSTensor>> TransformBaseRefToMSTensor(const 
       if (utils::isa<tensor::Tensor>(ref_list[i])) {
         auto tensor_ptr = utils::cast<std::shared_ptr<tensor::Tensor>>(ref_list[i]);
         MS_EXCEPTION_IF_NULL(tensor_ptr);
-        auto tensor = new tensor::LiteTensor(tensor_ptr);
+        auto tensor = new inference::Tensor(tensor_ptr);
         msTensors.emplace_back(std::shared_ptr<tensor::MSTensor>(tensor));
       } else {
         MS_LOG(EXCEPTION) << "The output is not a tensor!";
@@ -42,7 +42,7 @@ std::vector<std::shared_ptr<tensor::MSTensor>> TransformBaseRefToMSTensor(const 
   } else if (utils::isa<tensor::Tensor>(base_ref)) {
     auto tensor_ptr = utils::cast<std::shared_ptr<tensor::Tensor>>(base_ref);
     MS_EXCEPTION_IF_NULL(tensor_ptr);
-    auto tensor = new tensor::LiteTensor(tensor_ptr);
+    auto tensor = new inference::Tensor(tensor_ptr);
     msTensors.emplace_back(std::shared_ptr<tensor::MSTensor>(tensor));
   } else {
     MS_LOG(EXCEPTION) << "The output is not a base ref list or a tensor!";

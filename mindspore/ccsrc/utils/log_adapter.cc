@@ -217,7 +217,6 @@ void LogWriter::OutputLog(const std::ostringstream &msg) const {
        location_.func_, str_msg.c_str());
 #endif
 #else
-  auto str_msg = msg.str();
   printf("%s [%s:%d] %s] %s\n:", EnumStrForMsLogLevel(log_level_), location_.file_, location_.line_, location_.func_,
          msg.str().c_str());
 #endif

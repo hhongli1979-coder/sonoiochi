@@ -39,9 +39,7 @@ AnfNodeParser *AnfNodeParserRegistry::GetNodeParser(const std::string &name) {
   }
   return parsers[name];
 }
-void AnfNodeParserRegistry::SetNodeParser(const std::string &name, AnfNodeParser *parser) {
-  parsers[name] = parser;
-}
+void AnfNodeParserRegistry::SetNodeParser(const std::string &name, AnfNodeParser *parser) { parsers[name] = parser; }
 
 }  // namespace lite
 }  // namespace mindspore

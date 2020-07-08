@@ -277,7 +277,7 @@ using TensorPtrList = std::vector<std::shared_ptr<Tensor>>;
 }  // namespace tensor
 
 namespace inference {
-class Tensor : public MSTensor {
+class Tensor : public tensor::MSTensor {
  public:
   Tensor();
 

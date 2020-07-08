@@ -18,7 +18,7 @@
 #include <algorithm>
 #include "include/inference.h"
 #include "session/session.h"
-#include "utils/load_onnx/anf_converter.h"
+#include "utils/importer/anf_converter.h"
 #include "session/session_basic.h"
 #include "session/session_factory.h"
 #include "utils/base_ref_utils.h"
@@ -104,11 +104,11 @@ uint32_t Session::CompileGraph(std::shared_ptr<FuncGraph> funcGraphPtr) {
   return session_impl_->CompileGraph(NOT_NULL(funcGraphPtr));
 }
 
-MultiTensor Session::RunGraph(uint32_t graph_id, const std::vector<std::shared_ptr<inference::MSTensor>> &inputs) {
+tensor::MultiTensor Session::RunGraph(uint32_t graph_id, const std::vector<std::shared_ptr<tensor::MSTensor>> &inputs) {
   std::vector<tensor::TensorPtr> inTensors;
   bool has_error = false;
   std::transform(inputs.begin(), inputs.end(), inTensors.begin(),
-                 [&has_error](const std::shared_ptr<inference::MSTensor> &tensor_ptr) -> tensor::TensorPtr {
+                 [&has_error](const std::shared_ptr<tensor::MSTensor> &tensor_ptr) -> tensor::TensorPtr {
                    if (tensor_ptr == nullptr) {
                      MS_LOG(WARNING) << "input MSTensor is nullptr, return nullptr";
                      has_error = true;
@@ -124,7 +124,7 @@ MultiTensor Session::RunGraph(uint32_t graph_id, const std::vector<std::shared_p
                  });
   if (has_error) {
     MS_LOG(ERROR) << "Init Tensor failed, returning empty result";
-    std::vector<std::vector<std::shared_ptr<inference::MSTensor>>> multiTensor;
+    std::vector<std::vector<std::shared_ptr<tensor::MSTensor>>> multiTensor;
     return multiTensor;
   }
   VectorRef outputs;
