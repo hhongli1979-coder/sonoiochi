@@ -21,6 +21,7 @@
 #include <vector>
 #include <string>
 #include "include/ms_tensor.h"
+#include "src/lite_kernel.h"
 #include "include/model.h"
 #include "include/context.h"
 #include "schema/anf_ir_generated.h"
@@ -31,8 +32,6 @@ using GraphId = int32_t;
 
 class MS_API LiteSession {
  public:
-  LiteSession() = default;
-
   virtual ~LiteSession() = default;
 
   static LiteSession *CreateSession(lite::Context *context);
@@ -44,6 +43,13 @@ class MS_API LiteSession {
   virtual std::vector<mindspore::tensor::MSTensor *> RunGraph(GraphId &graphId);
 
   virtual std::vector<tensor::MSTensor *> GetOutputs(GraphId &graphId);
+
+ protected:
+  LiteSession(Context *context) : context(context) {};
+
+ protected:
+  Context *context = nullptr;
+  std::vector<kernel::LiteKernel *> kernels;
 };
 
 }  // namespace mindspore::lite

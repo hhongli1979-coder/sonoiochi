@@ -29,6 +29,7 @@ using mindspore::schema::PrimitiveType_Conv2D;
 
 namespace mindspore::lite {
 //build in kernel
+//todo
 //REG_OP(kCPU, Primitive_Conv2D, CpuConvFp32KernelCreator)
 
 KernelRegistry::KernelRegistry() {}

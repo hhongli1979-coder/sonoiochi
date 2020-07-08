@@ -75,7 +75,8 @@ bool LiteInferKernelRuntime::Run(session::KernelGraph *graph) {
     kernels.emplace_back(liteKernel);
   }
   kernel::LiteKernelUtil::TopoSortKernels(kernels);
-  auto ret = Executor::Run(kernels);
+  Executor executor;
+  auto ret = executor.Run(kernels);
   return 0 == ret;
 }
 }  // namespace mindspore::lite

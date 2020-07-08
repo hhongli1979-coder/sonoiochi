@@ -26,36 +26,22 @@
 namespace mindspore::kernel {
 class ReduceCPUKernel : public LiteKernel {
  public:
-<<<<<<< HEAD
-  explicit ReduceCPUKernel(OpParameter *param, const std::vector<tensor::Tensor *> &inputs,
+  explicit ReduceCPUKernel(ReduceParameter *param, const std::vector<tensor::Tensor *> &inputs,
                            const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(param, inputs, outputs) {
-    auto reduceParam = (ReduceParameter *)(param);
-    keep_dims_ = reduceParam->keep_dims_;
-    num_axes_ = reduceParam->num_axes_;
-    mode_ = reduceParam->mode_;
-    memcpy(axes_, reduceParam->axes_, sizeof(reduceParam->axes_));
+      : LiteKernel((OpParameter *)param, inputs, outputs),
+        keep_dims_(param->keep_dims_),
+        num_axes_(param->num_axes_),
+        mode_(param->mode_) {
+    memcpy(axes_, param->axes_, sizeof(param->axes_));
   };
-=======
-  explicit ReduceCPUKernel(schema::Primitive *param, const std::vector<tensor::Tensor *> &inputs,
-                           const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(param, inputs, outputs){};  //,
-                                               // keep_dims_(param->keep_dims_),
-                                               // num_axes_(param->num_axes_),
-                                               // mode_(param->mode_) {
-  // memcpy(axes_, param->axes_, sizeof(param->axes_));
-  //};
->>>>>>> 03ed9575055d15a41869f2bacf9304790f16af2b
   ~ReduceCPUKernel() override{};
   void InitKernel(const CNodePtr &kernel_node);
 
+  int Init() override;
   int InferShape() override;
   int ReSize() override;
   int Run() override;
   void ReduceMean();
-
- private:
-  int Init();
 
  private:
   bool keep_dims_;

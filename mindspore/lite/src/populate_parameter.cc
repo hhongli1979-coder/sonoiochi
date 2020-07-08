@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include "ir/anf.h"
+#include "operator/ops.h"
 #include "backend/arm/opclib/conv_parameter.h"
 #include "backend/arm/opclib/pooling.h"
 #include "backend/arm/opclib/fullconnection.h"
@@ -30,6 +32,7 @@
 #include "schema/anf_ir_generated.h"
 #include "backend/arm/opclib/arg_min_max.h"
 #include "backend/arm/opclib/cast.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::kernel {
 ExpandDimsParameter *PopulateExpandDimsParam(const schema::CNode &cNode){
@@ -425,39 +428,40 @@ RangeParameter *PopulateRangeParameter(const schema::CNode &cNode) {
   return parameter.release();
 }
 
-OpParameter *PopulateParameter(const schema::CNode &cNode) {
-  auto op_type = cNode.primitive()->value_type();
+OpParameter *PopulateParameter(const schema::CNode *cNode) {
+  MS_EXCEPTION_IF_NULL(cNode);
+  auto op_type = cNode->primitive()->value_type();
   switch (op_type) {
     case schema::PrimitiveType_SoftMax:
-      return reinterpret_cast<OpParameter *>(PopulateSoftmaxParameter(cNode));
+      return reinterpret_cast<OpParameter *>(PopulateSoftmaxParameter(*cNode));
     case schema::PrimitiveType_Activation:
-      return reinterpret_cast<OpParameter *>(PopulateActivationParameter(cNode));
+      return reinterpret_cast<OpParameter *>(PopulateActivationParameter(*cNode));
     case schema::PrimitiveType_Conv2D:
-      return reinterpret_cast<OpParameter *>(PopulateConvParameter(cNode));
+      return reinterpret_cast<OpParameter *>(PopulateConvParameter(*cNode));
     case schema::PrimitiveType_Reduce:
-      return reinterpret_cast<OpParameter *>(PopulateReduceParameter(cNode));
+      return reinterpret_cast<OpParameter *>(PopulateReduceParameter(*cNode));
     case schema::PrimitiveType_Pooling:
-      return reinterpret_cast<OpParameter *>(PopulatePoolingParam(cNode));
+      return reinterpret_cast<OpParameter *>(PopulatePoolingParam(*cNode));
     case schema::PrimitiveType_DepthwiseConv2D:
-      return reinterpret_cast<OpParameter *>(PopulateConvDwParameter(cNode));
+      return reinterpret_cast<OpParameter *>(PopulateConvDwParameter(*cNode));
     case schema::PrimitiveType_FusedBatchNorm:
-      return reinterpret_cast<OpParameter *>(PopulateFusedBatchNorm(cNode));
+      return reinterpret_cast<OpParameter *>(PopulateFusedBatchNorm(*cNode));
     case schema::PrimitiveType_FullConnection:
-      return reinterpret_cast<OpParameter *>(PopulateFullconnectionParameter(cNode));
+      return reinterpret_cast<OpParameter *>(PopulateFullconnectionParameter(*cNode));
     case schema::PrimitiveType_Power:
-      return reinterpret_cast<OpParameter *>(PopulatePowerParameter(cNode));
+      return reinterpret_cast<OpParameter *>(PopulatePowerParameter(*cNode));
     case schema::PrimitiveType_LocalResponseNormalization:
-      return reinterpret_cast<OpParameter *>(PopulateLocalResponseNormParameter(cNode));
+      return reinterpret_cast<OpParameter *>(PopulateLocalResponseNormParameter(*cNode));
     case schema::PrimitiveType_Range:
-      return reinterpret_cast<OpParameter *>(PopulateRangeParameter(cNode));
+      return reinterpret_cast<OpParameter *>(PopulateRangeParameter(*cNode));
     case schema::PrimitiveType_Mul:
     case schema::PrimitiveType_Add:
     case schema::PrimitiveType_Sub:
-      return reinterpret_cast<OpParameter *>(PopulateArithmetic(cNode));
+      return reinterpret_cast<OpParameter *>(PopulateArithmetic(*cNode));
     case schema::PrimitiveType_BiasAdd:
       return reinterpret_cast<OpParameter *>(new ArithmeticParameter());
     case schema::PrimitiveType_ExpandDims:
-      return reinterpret_cast<OpParameter *>(PopulateExpandDimsParam(cNode));
+      return reinterpret_cast<OpParameter *>(PopulateExpandDimsParam(*cNode));
     case schema::PrimitiveType_Abs:
     case schema::PrimitiveType_Cos:
     case schema::PrimitiveType_Sin:
@@ -467,14 +471,57 @@ OpParameter *PopulateParameter(const schema::CNode &cNode) {
     case schema::PrimitiveType_Sqrt:
     case schema::PrimitiveType_Rsqrt:
     case schema::PrimitiveType_LogicalNot:
-      return reinterpret_cast<OpParameter *>(PopulateArithmeticSelf(cNode));
+      return reinterpret_cast<OpParameter *>(PopulateArithmeticSelf(*cNode));
     case schema::PrimitiveType_ArgMax:
     case schema::PrimitiveType_ArgMin:
-      return reinterpret_cast<OpParameter *>(PopulateArgMinMaxParam(cNode));
+      return reinterpret_cast<OpParameter *>(PopulateArgMinMaxParam(*cNode));
     case schema::PrimitiveType_Cast:
-      return reinterpret_cast<OpParameter *>(PopulateCastParam(cNode));
+      return reinterpret_cast<OpParameter *>(PopulateCastParam(*cNode));
     default:
       break;
+  }
+  return nullptr;
+}
+
+ConvParameter *PopulateConvParameter(const CNodePtr &cnodePtr) {
+//  std::unique_ptr<ConvParameter> parameter(new ConvParameter);
+//  auto p = GetCNodePrimitive(cnodePtr);
+//
+//  auto group = GetValue<int>(p->GetAttr("group"));
+//  parameter->group_ = group;
+//
+//  auto format = GetValue<std::string>(p->GetAttr("format"));
+//  memcpy(parameter->format_, format.c_str(), (format.length() + 1) * sizeof(char));
+//
+//  auto pad_list = GetValue<std::vector<int>>(p->GetAttr("pad_list"));
+//  parameter->pad_h_ = pad_list.at(0);  // pad_list[0];
+//  parameter->pad_w_ = pad_list.at(2);  // pad_list[2];
+//
+//  auto dilation = GetValue<std::vector<int>>(p->GetAttr("dilation"));
+//  parameter->dilation_h_ = dilation.at(0);  // dilation[0];
+//  parameter->dilation_w_ = dilation.at(1);  // dilation[1];
+//
+//  auto kernel_size = GetValue<std::vector<int>>(p->GetAttr("kernel_size"));
+//  parameter->kernel_h_ = kernel_size.at(0);  // kernel_size[0];
+//  parameter->kernel_w_ = kernel_size.at(1);  // kernel_size[1];
+//
+//  auto stride = GetValue<std::vector<int>>(p->GetAttr("stride"));
+//  parameter->stride_h_ = stride.at(2);  // stride[2];
+//  parameter->stride_w_ = stride.at(3);  // stride[3];
+//
+//  auto out_channel = GetValue<int>(p->GetAttr("out_channel"));
+//  parameter->output_channel_ = out_channel;
+//
+//  auto pad_mode =GetValue<std::string>(p->GetAttr("pad_mode"));
+//  memcpy(parameter->pad_mode_, pad_mode.c_str(), (pad_mode.length() + 1) * sizeof(char));
+//  return parameter.release();
+  return nullptr;
+}
+
+OpParameter *PopulateParameter(const CNodePtr &cnodePtr) {
+  auto p = GetCNodePrimitive(cnodePtr);
+  if (IsPrimitiveCNode(cnodePtr, prim::kPrimConv2D)) {
+    return reinterpret_cast<OpParameter *>(PopulateConvParameter(cnodePtr));
   }
   return nullptr;
 }

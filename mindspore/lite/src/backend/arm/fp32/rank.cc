@@ -19,7 +19,7 @@
 #include "src/kernel_registry.h"
 
 using mindspore::kernel::OP_ARCH::kCPU;
-using mindspore::lite::OpRegistrar;
+using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_Rank;
 
 namespace mindspore::kernel {

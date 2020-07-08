@@ -15,15 +15,10 @@
  */
 
 #include "src/backend/arm/fp32/activation.h"
-<<<<<<< HEAD
 #include "schema/anf_ir_generated.h"
-=======
-#include "schema/ms_generated.h"
-#include "schema/op_generated.h"
->>>>>>> 03ed9575055d15a41869f2bacf9304790f16af2b
 #include "src/kernel_registry.h"
 
-using mindspore::lite::OpRegistrar;
+using mindspore::lite::KernelRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::schema::ActivationType_LEAKY_RELU;
 using mindspore::schema::ActivationType_RELU;
@@ -47,11 +42,11 @@ int ActivationCPUKernel::Run() {
   auto output_addr = reinterpret_cast<float *>(outputs_.at(0)->Data());
   auto length = inputs_.at(0)->ElementsNum();
 
-  if (type_ == ActivationType_RELU) {
+  if (type_ == schema::ActivationType_RELU) {
     Relu(input_addr, length, output_addr);
-  } else if (type_ == ActivationType_RELU6) {
+  } else if (type_ == schema::ActivationType_RELU6) {
     Relu6(input_addr, length, output_addr);
-  } else if (type_ == ActivationType_LEAKY_RELU) {
+  } else if (type_ == schema::ActivationType_LEAKY_RELU) {
     LRelu(input_addr, length, output_addr, alpha_);
   } else if (type_ == schema::ActivationType_SIGMOID) {
     Sigmoid(input_addr, length, output_addr);
@@ -63,15 +58,11 @@ int ActivationCPUKernel::Run() {
 
 kernel::LiteKernel *CpuActivationFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                       const std::vector<tensor::Tensor *> &outputs,
-<<<<<<< HEAD
                                                       OpParameter *opParameter, const lite::Context *ctx,
-=======
-                                                      const OpParameter *opParameter, const lite::Context *ctx,
->>>>>>> 03ed9575055d15a41869f2bacf9304790f16af2b
                                                       const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Activation);
-  auto *kernel = new ActivationCPUKernel(opParameter, inputs, outputs);
+  auto *kernel = new ActivationCPUKernel((ActivationParameter *)opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name

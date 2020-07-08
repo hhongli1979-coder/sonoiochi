@@ -35,7 +35,7 @@ class Conv2D : public Primitive {
   explicit Conv2D(schema::Primitive *primitive) : Primitive(primitive){};
 
   const schema::Conv2D *Conv2DAttribute() const { return this->primitive->value_as_Conv2D(); }
-
+//todo
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_);
 };
 }  // namespace mindspore::lite

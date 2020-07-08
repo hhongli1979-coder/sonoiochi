@@ -149,10 +149,6 @@ std::vector<mindspore::tensor::MSTensor *> LiteSession::RunGraph(GraphId &graphI
 
 std::vector<tensor::MSTensor *> LiteSession::GetOutputs(GraphId &graphId) {}
 
-void LiteSession::Init() {
-
-}
-
 // int LiteInferenceSession::CompileGraph(const mindspore::lite::GraphDef *graphDef) {
 //  auto *subGraphDef = graphDef->subgraphs()->GetAs<lite::SubGraphDef>(0);
 //  auto ret = CompileGraph(subGraphDef, context_);

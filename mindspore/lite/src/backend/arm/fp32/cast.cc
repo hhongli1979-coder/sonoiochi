@@ -14,16 +14,12 @@
  * limitations under the License.
  */
 #include "src/backend/arm/fp32/cast.h"
-<<<<<<< HEAD
 #include "schema/anf_ir_generated.h"
-=======
-#include "schema/ms_generated.h"
->>>>>>> 03ed9575055d15a41869f2bacf9304790f16af2b
 #include "src/kernel_registry.h"
 #include "session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/cast.h"
 
-using mindspore::lite::OpRegistrar;
+using mindspore::lite::KernelRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::schema::PrimitiveType_Cast;
 
@@ -80,11 +76,7 @@ int CastCPUKernel::Run() {
 
 kernel::LiteKernel *CpuCastFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                   const std::vector<tensor::Tensor *> &outputs,
-<<<<<<< HEAD
                                                   OpParameter *opParameter, const lite::Context *ctx,
-=======
-                                                  const OpParameter *opParameter, const lite::Context *ctx,
->>>>>>> 03ed9575055d15a41869f2bacf9304790f16af2b
                                                   const kernel::KernelKey &desc) {
   MS_EXCEPTION_IF_NULL(opParameter);
   auto *kernel = new CastCPUKernel((OpParameter *)opParameter, inputs, outputs);

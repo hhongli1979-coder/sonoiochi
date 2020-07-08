@@ -26,29 +26,17 @@
 namespace mindspore::kernel {
 class BiasCPUKernel : public LiteKernel {
  public:
-  explicit BiasCPUKernel(schema::Primitive *primitive, const std::vector<tensor::Tensor *> &inputs,
+  explicit BiasCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                          const std::vector<tensor::Tensor *> &outputs)
-<<<<<<< HEAD
-      : LiteKernel(parameter, inputs, outputs) {
-    bias_param = (ArithmeticParameter *)parameter;
+      : LiteKernel(parameter, inputs, outputs){
+      bias_param = (ArithmeticParameter*)parameter;
   };
   ~BiasCPUKernel() override = default;
 
-  int Init();
-  int InferShape();
-=======
-      : LiteKernel(primitive, inputs, outputs) {
-//    bias_param = (ArithmeticParameter *)parameter;
-  };
-  ~BiasCPUKernel() override = default;
-
+  int Init() override;
   int InferShape() override;
->>>>>>> 03ed9575055d15a41869f2bacf9304790f16af2b
   int ReSize() override;
   int Run() override;
-
- private:
-  int Init();
 
  private:
   ArithmeticParameter *bias_param;

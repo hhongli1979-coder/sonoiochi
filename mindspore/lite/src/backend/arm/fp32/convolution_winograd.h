@@ -27,18 +27,16 @@
 namespace mindspore::kernel {
 class ConvolutionWinogradCPUKernel : public LiteKernel {
  public:
-  explicit ConvolutionWinogradCPUKernel(schema::Primitive *primitive, const std::vector<tensor::Tensor *> &inputs,
+  explicit ConvolutionWinogradCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                         const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(primitive, inputs, outputs){};
+      : LiteKernel(parameter, inputs, outputs){};
   ~ConvolutionWinogradCPUKernel() override { delete conv_param_; };
   void InitKernel(const CNodePtr &kernel_node);
 
+  int Init() override;
   int InferShape() override;
   int ReSize() override;
   int Run() override;
-
- private:
-  int Init();
 
  private:
   uint8_t data_shape_{0};

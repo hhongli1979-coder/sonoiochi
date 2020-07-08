@@ -30,25 +30,19 @@ using mindspore::schema::RoundMode;
 
 class PoolingCPUKernel : public LiteKernel {
  public:
-  explicit PoolingCPUKernel(schema::Primitive *primitive, const std::vector<tensor::Tensor *> &inputs,
+  explicit PoolingCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                             const std::vector<tensor::Tensor *> &outputs)
-<<<<<<< HEAD
-      : LiteKernel(parameter, inputs, outputs) {};
-=======
-      : LiteKernel(primitive, inputs, outputs) {};
->>>>>>> 03ed9575055d15a41869f2bacf9304790f16af2b
+      : LiteKernel(parameter, inputs, outputs){};
   ~PoolingCPUKernel() override = default;
 
   int TfPadding(int input_w, int input_h, int &output_w, int &output_h);
   int CaffePadding(int input_w, int input_h, int &output_w, int &output_h);
   int OnnxPadding(int input_w, int input_h, int &output_w, int &output_h);
 
+  int Init() override;
   int InferShape() override;
   int ReSize() override;
   int Run() override;
-
- private:
-  int Init();
 
  private:
   uint8_t data_shape_{0};

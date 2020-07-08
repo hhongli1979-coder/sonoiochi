@@ -15,16 +15,12 @@
  */
 
 #include "src/backend/arm/fp32/convolution_winograd.h"
-<<<<<<< HEAD
 #include "schema/anf_ir_generated.h"
-=======
-#include "schema/ms_generated.h"
->>>>>>> 03ed9575055d15a41869f2bacf9304790f16af2b
 #include "src/kernel_registry.h"
 #include "src/backend/arm/base/convolution_common.h"
 
 using mindspore::kernel::OP_ARCH::kCPU;
-using mindspore::lite::OpRegistrar;
+using mindspore::lite::KernelRegistrar;
 // using mindspore::lite::REG_OP;
 using mindspore::schema::PrimitiveType_Conv2D;
 
@@ -63,13 +59,9 @@ int ConvolutionWinogradCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuConvWinogradFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                        const std::vector<tensor::Tensor *> &outputs,
-<<<<<<< HEAD
-                                                        OpParameter *opParameter, const lite::Context *ctx,
-=======
-                                                        const OpParameter *opParameter, const lite::Context *ctx,
->>>>>>> 03ed9575055d15a41869f2bacf9304790f16af2b
-                                                        const kernel::KernelKey &desc) {
+                                                     const std::vector<tensor::Tensor *> &outputs,
+                                                     OpParameter *opParameter, const lite::Context *ctx,
+                                                     const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Conv2D);
   //  parameter->name = opDef.name()->str().data();

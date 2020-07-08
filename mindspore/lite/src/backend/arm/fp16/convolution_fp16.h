@@ -26,8 +26,8 @@
 namespace mindspore::kernel {
 class ConvolutionFP16CPUKernel : public LiteKernel {
  public:
-  explicit ConvolutionFP16CPUKernel(schema::Primitive *primitive, const std::vector<tensor::Tensor *> &inputs,
-                                    const std::vector<tensor::Tensor *> &outputs)
+  ConvolutionFP16CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+                           const std::vector<tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs){};
   ~ConvolutionFP16CPUKernel() override {
     delete conv_param_;

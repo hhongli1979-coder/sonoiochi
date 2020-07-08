@@ -24,7 +24,14 @@
 namespace mindspore::lite {
 class Executor{
  public:
-  static int Run(std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator = nullptr);
+  Executor() = default;
+
+  int Prepare(std::vector<kernel::LiteKernel *> &kernels){};
+
+  int Run(std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator = nullptr);
+
+ protected:
+  Context *context = nullptr;
 };
 
 }  // namespace mindspore::lite

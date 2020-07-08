@@ -15,16 +15,12 @@
  */
 
 #include "src/backend/arm/fp16/convolution_fp16.h"
-<<<<<<< HEAD
 #include "schema/anf_ir_generated.h"
-=======
-#include "schema/ms_generated.h"
->>>>>>> 03ed9575055d15a41869f2bacf9304790f16af2b
 #include "src/kernel_registry.h"
 #include "src/backend/arm/base/convolution_common.h"
 
 using mindspore::kernel::OP_ARCH::kCPU;
-using mindspore::lite::OpRegistrar;
+using mindspore::lite::KernelRegistrar;
 // using mindspore::lite::REG_OP;
 using mindspore::schema::PrimitiveType_Conv2D;
 
@@ -105,7 +101,7 @@ kernel::LiteKernel *CpuConvFp16KernelCreator(const std::vector<tensor::Tensor *>
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveT>(opParameter->type));
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;
     return nullptr;
   }
@@ -113,7 +109,7 @@ kernel::LiteKernel *CpuConvFp16KernelCreator(const std::vector<tensor::Tensor *>
   ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveT>(opParameter->type));
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;
     return nullptr;
   }

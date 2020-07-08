@@ -145,8 +145,8 @@ set(MINNIE_SRC
         ${SRC_DIR}/../lite/src/backend/arm/opclib/strassen_matmul.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/winograd_transform.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/conv.cc
-#        ${SRC_DIR}/../lite/src/backend/arm/opclib/arithmetic.cc
-#        ${SRC_DIR}/../lite/src/backend/arm/opclib/fullconnection.cc
+        ${SRC_DIR}/../lite/src/backend/arm/opclib/arithmetic.cc
+        ${SRC_DIR}/../lite/src/backend/arm/opclib/fullconnection.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/quantization/quantize.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/reduce.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/expandDims.cc

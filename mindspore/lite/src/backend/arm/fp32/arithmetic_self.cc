@@ -20,7 +20,7 @@
 #include "src/kernel_registry.h"
 
 using mindspore::kernel::OP_ARCH::kCPU;
-using mindspore::lite::OpRegistrar;
+using mindspore::lite::KernelRegistrar;
 
 namespace mindspore::kernel {
 int ArithmeticSelfCPUKernel::Init() {

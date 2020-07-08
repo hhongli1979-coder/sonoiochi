@@ -18,36 +18,24 @@
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CONVOLUTION_H_
 
 #include "src/lite_kernel.h"
+#include "ir/anf.h"
 #include "session/anf_runtime_algorithm.h"
-#include "src/ops/ops.h"
 #include "src/backend/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {
 class ConvolutionCPUKernel : public LiteKernel {
  public:
-  explicit ConvolutionCPUKernel(const lite::Primitive *primitive, const std::vector<tensor::Tensor *> &inputs,
-                                const std::vector<tensor::Tensor *> &outputs)
-<<<<<<< HEAD
-      : LiteKernel(parameter, inputs, outputs) {};
+  ConvolutionCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+                       const std::vector<tensor::Tensor *> &outputs)
+      : LiteKernel(parameter, inputs, outputs){};
   ~ConvolutionCPUKernel() override { delete packed_weight_; };
 
-  int Init();
-=======
-      : LiteKernel(primitive, inputs, outputs){
-          Init(primitive);
-        };
-  ~ConvolutionCPUKernel() override { delete packed_weight_; };
-
->>>>>>> 03ed9575055d15a41869f2bacf9304790f16af2b
-  int InferShape();
+  int Init() override;
+  int InferShape() override;
   int ReSize() override;
   int Run() override;
 
  private:
-  void Init(const lite::Primitive *primitive);
-
- private:
-  ConvParameter *conv_param_;
   Packed *packed_weight_{};
   // todo delete later
   float *weight_data{};

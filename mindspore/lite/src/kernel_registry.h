@@ -42,18 +42,18 @@ class KernelRegistry {
   std::map<kernel::KernelKey, kernel::KernelCreator> creators;
 };
 
-class OpRegistrar {
+class KernelRegistrar {
  public:
-  OpRegistrar(const kernel::KernelKey &desc, kernel::KernelCreator creator) {
+  KernelRegistrar(const kernel::KernelKey &desc, kernel::KernelCreator creator) {
     KernelRegistry::GetInstance()->RegOp(desc, creator);
   }
 
-  OpRegistrar(const kernel::OP_ARCH arch, const schema::PrimitiveType type, kernel::KernelCreator creator) {
+  KernelRegistrar(const kernel::OP_ARCH arch, const schema::PrimitiveType type, kernel::KernelCreator creator) {
     KernelRegistry::GetInstance()->RegOp(arch, type, creator);
   }
 };
 
-#define REG_OP(arch, type, opCreater) static OpRegistrar g_##arch##type##OpReg(arch, type, opCreater);
+#define REG_OP(arch, type, opCreater) static KernelRegistrar g_##arch##type##OpReg(arch, type, opCreater);
 }  // namespace mindspore::lite
 
 #endif  // MINDSPORE_CCSRC_DEVICE_CPU_ARM_OP_REGISTRY_H_
