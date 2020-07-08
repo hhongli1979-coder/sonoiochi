@@ -41,6 +41,8 @@ class Conv2D : public Primitive {
 
   // todo hangangqiang
   void ConvInferShape(int input_h, int input_w, int *output_h, int *output_w) const {
+    MS_EXCEPTION_IF_NULL(this->primitive);
+    auto conv2DPrim = this->primitive->value_as_Conv2D();
 //    int kernel_w = param->kernel_w_;
 //    int kernel_h = param->kernel_h_;
 //    int stride_w = param->stride_w_;

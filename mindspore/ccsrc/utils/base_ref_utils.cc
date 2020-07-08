@@ -18,11 +18,7 @@
 #include <memory>
 #include "utils/base_ref_utils.h"
 #include "include/ms_tensor.h"
-#ifndef BUILD_DEVICE
 #include "ir/tensor.h"
-#else
-#include "mindspore/lite/src/ir/tensor.h"
-#endif
 
 namespace mindspore {
 std::vector<std::shared_ptr<tensor::MSTensor>> TransformBaseRefToMSTensor(const BaseRef &base_ref) {

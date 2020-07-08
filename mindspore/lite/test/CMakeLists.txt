@@ -38,7 +38,6 @@ set(TEST_LITE_SRC
         ${SRC_DIR}/ir/scope.cc
         ${SRC_DIR}/utils/any.cc
         ${SRC_DIR}/utils/base_ref.cc
-        ${SRC_DIR}/utils/base_ref_utils.cc
         ${SRC_DIR}/utils/graph_utils.cc
         ${SRC_DIR}/utils/misc.cc
         ${SRC_DIR}/utils/profile.cc
@@ -64,6 +63,7 @@ if (SUPPORT_TRAIN)
             ${SRC_DIR}/common/trans.cc
             ${SRC_DIR}/common/lite/trans_extends.cc
             ${SRC_DIR}/kernel/kernel_build_info.cc
+            ${SRC_DIR}/utils/lite/base_ref_utils.cc
             ${SRC_DIR}/session/lite/anf_runtime_algorithm_extends.cc
             ${SRC_DIR}/session/lite/session_basic_extends.cc
             ${SRC_DIR}/session/anf_runtime_algorithm.cc
