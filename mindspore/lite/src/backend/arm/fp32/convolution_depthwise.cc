@@ -15,16 +15,16 @@
  */
 
 #include "src/backend/arm/fp32/convolution_depthwise.h"
-#include "schema/ms_generated.h"
-#include "src/op_registry.h"
+#include "schema/anf_ir_generated.h"
+#include "src/kernel_registry.h"
 #include "src/backend/arm/opclib/opclib.h"
 
-using mindspore::lite::OpRegistrar;
+using mindspore::lite::KernelRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
-using mindspore::lite::OpT_DepthwiseConv2D;
+using mindspore::schema::PrimitiveType_DepthwiseConv2D;
 
 namespace mindspore::kernel {
-void ConvolutionDepthwiseCPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx) {
+void ConvolutionDepthwiseCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   InitConvParam(kernel_node, conv_param_);
 }
@@ -95,26 +95,26 @@ int ConvolutionDepthwiseCPUKernel::Run() {
 
 kernel::LiteKernel *CpuConvDwFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                   const std::vector<tensor::Tensor *> &outputs,
-                                                  const OpParameter *opParameter, const lite::Context *ctx,
-                                                  const kernel::KernelDesc &desc) {
+                                                  OpParameter *opParameter, const lite::Context *ctx,
+                                                  const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
-  MS_ASSERT(desc.type == lite::OpT_Conv2D);
+  MS_ASSERT(desc.type == schema::PrimitiveType_Conv2D);
   //  parameter->name = opDef.name()->str().data();
   //  parameter->type = opDef.attr_type();
   auto *kernel = new ConvolutionDepthwiseCPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
   }
 
   ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
-                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
   }
   return kernel;
 }
 
-REG_OP(kCPU, OpT_DepthwiseConv2D, CpuConvDwFp32KernelCreator)
+REG_OP(kCPU, PrimitiveType_DepthwiseConv2D, CpuConvDwFp32KernelCreator)
 }  // namespace mindspore::kernel

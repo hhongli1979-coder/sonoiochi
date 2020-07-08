@@ -20,18 +20,18 @@
 #include <vector>
 #include "src/lite_kernel.h"
 #include "src/backend/arm/opclib/arithmetic_self.h"
-#include "schema/ms_generated.h"
+#include "schema/anf_ir_generated.h"
 #include "ir/anf.h"
 
-using mindspore::lite::OpT_Abs;
-using mindspore::lite::OpT_Cos;
-using mindspore::lite::OpT_Exp;
-using mindspore::lite::OpT_Log;
-using mindspore::lite::OpT_Square;
-using mindspore::lite::OpT_Sqrt;
-using mindspore::lite::OpT_Rsqrt;
-using mindspore::lite::OpT_Sin;
-using mindspore::lite::OpT_LogicalNot;
+using mindspore::schema::PrimitiveType_Abs;
+using mindspore::schema::PrimitiveType_Cos;
+using mindspore::schema::PrimitiveType_Exp;
+using mindspore::schema::PrimitiveType_Log;
+using mindspore::schema::PrimitiveType_Square;
+using mindspore::schema::PrimitiveType_Sqrt;
+using mindspore::schema::PrimitiveType_Rsqrt;
+using mindspore::schema::PrimitiveType_Sin;
+using mindspore::schema::PrimitiveType_LogicalNot;
 
 
 namespace mindspore::kernel {
@@ -43,31 +43,31 @@ class ArithmeticSelfCPUKernel : public LiteKernel {
                                    const std::vector<tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs) {
     switch (parameter->type) {
-      case OpT_Abs:
+      case PrimitiveType_Abs:
         arithmeticSelf_run_ = ElementAbs;
         break;
-      case OpT_Cos:
+      case PrimitiveType_Cos:
         arithmeticSelf_run_ = ElementCos;
         break;
-      case OpT_Exp:
+      case PrimitiveType_Exp:
         arithmeticSelf_run_ = ElementExp;
         break;
-      case OpT_Log:
+      case PrimitiveType_Log:
         arithmeticSelf_run_ = ElementLog;
         break;
-      case OpT_Square:
+      case PrimitiveType_Square:
         arithmeticSelf_run_ = ElementSquare;
         break;
-      case OpT_Sqrt:
+      case PrimitiveType_Sqrt:
         arithmeticSelf_run_ = ElementSqrt;
         break;
-      case OpT_Rsqrt:
+      case PrimitiveType_Rsqrt:
         arithmeticSelf_run_ = ElementRsqrt;
         break;
-      case OpT_Sin:
+      case PrimitiveType_Sin:
         arithmeticSelf_run_ = ElementSin;
         break;
-      case OpT_LogicalNot:
+      case PrimitiveType_LogicalNot:
         arithmeticSelf_run_ = ElementLogicalNot;
         break;
       default:

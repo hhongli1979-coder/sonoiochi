@@ -33,7 +33,7 @@ class PowerCPUKernel : public LiteKernel {
         scale_(param->scale_),
         shift_(param->shift_){};
   ~PowerCPUKernel() override{};
-  void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
+  void InitKernel(const CNodePtr &kernel_node);
 
   int Init() override;
   int InferShape() override;

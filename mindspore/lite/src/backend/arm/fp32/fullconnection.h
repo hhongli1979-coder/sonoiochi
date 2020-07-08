@@ -43,7 +43,7 @@ class FullconnectionCPUKernel : public LiteKernel {
   int Run() override;
 
  public:
-  void InitFcPrarm(const std::vector<tensor::Tensor *> &inputs, const lite::OpDef &opDef);
+  void InitFcPrarm(const std::vector<tensor::Tensor *> &inputs, const schema::CNode &cNode);
 
  private:
   FullconnectionParameter *fc_param;

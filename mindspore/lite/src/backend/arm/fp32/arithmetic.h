@@ -20,12 +20,12 @@
 #include <vector>
 #include "src/lite_kernel.h"
 #include "src/backend/arm/opclib/arithmetic.h"
-#include "schema/ms_generated.h"
+#include "schema/anf_ir_generated.h"
 #include "ir/anf.h"
 
-using mindspore::lite::OpT_Add;
-using mindspore::lite::OpT_Mul;
-using mindspore::lite::OpT_Sub;
+using mindspore::schema::PrimitiveType_Add;
+using mindspore::schema::PrimitiveType_Mul;
+using mindspore::schema::PrimitiveType_Sub;
 
 namespace mindspore::kernel {
 class ArithmeticCPUKernel : public LiteKernel {
@@ -38,15 +38,15 @@ class ArithmeticCPUKernel : public LiteKernel {
                                const std::vector<tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs) {
     switch (parameter->type) {
-      case OpT_Mul:
+      case PrimitiveType_Mul:
         arithmetic_run_ = ElementMul;
         arithmetic_broadcast_run_ = BroadcastMul;
         break;
-      case OpT_Add:
+      case PrimitiveType_Add:
         arithmetic_run_ = ElementAdd;
         arithmetic_broadcast_run_ = BroadcastAdd;
         break;
-      case OpT_Sub:
+      case PrimitiveType_Sub:
         arithmetic_run_ = ElementSub;
         arithmetic_broadcast_run_ = BroadcastSub;
         break;
@@ -57,7 +57,7 @@ class ArithmeticCPUKernel : public LiteKernel {
     arithmeticParameter_ = (ArithmeticParameter *)parameter;
   };
   ~ArithmeticCPUKernel() override{};
-  void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
+  void InitKernel(const CNodePtr &kernel_node);
 
   int Init() override;
   int InferShape() override;

@@ -34,7 +34,7 @@ class ConcatCPUKernel : public LiteKernel {
       free(*(input_shapes_ + i));
     }
   };
-  void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
+  void InitKernel(const CNodePtr &kernel_node);
 
   int Init() override;
   int InferShape() override;

@@ -17,8 +17,8 @@
 #include <cstring>
 #include "src/backend/arm/base/convolution_common.h"
 
-using mindspore::lite::ActivationType;
-using mindspore::lite::PadMode;
+using mindspore::schema::ActivationType;
+using mindspore::schema::PadMode;
 
 namespace mindspore::kernel {
 void InitConvParam(const CNodePtr &kernel_node, ConvParameter *conv_param) {

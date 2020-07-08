@@ -33,7 +33,7 @@ class ConvolutionUint8CPUKernel : public LiteKernel {
     delete conv_param_;
     delete packed_weight_;
   };
-  void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
+  void InitKernel(const CNodePtr &kernel_node);
 
   int Init() override;
   int InferShape() override;

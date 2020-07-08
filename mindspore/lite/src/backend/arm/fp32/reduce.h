@@ -35,7 +35,7 @@ class ReduceCPUKernel : public LiteKernel {
     memcpy(axes_, param->axes_, sizeof(param->axes_));
   };
   ~ReduceCPUKernel() override{};
-  void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
+  void InitKernel(const CNodePtr &kernel_node);
 
   int Init() override;
   int InferShape() override;

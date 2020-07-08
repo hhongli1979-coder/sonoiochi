@@ -30,7 +30,7 @@ class ActivationCPUKernel : public LiteKernel {
                                const std::vector<tensor::Tensor *> &outputs)
       : LiteKernel((OpParameter *)param, inputs, outputs), type_(param->type_), alpha_(param->alpha_){};
   ~ActivationCPUKernel() override{};
-  void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
+  void InitKernel(const CNodePtr &kernel_node);
 
   int Init() override;
   int InferShape() override;

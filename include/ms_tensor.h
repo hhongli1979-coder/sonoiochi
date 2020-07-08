@@ -24,7 +24,7 @@
 
 namespace mindspore {
 #define MS_API __attribute__((visibility("default")))
-namespace inference {
+namespace tensor {
 class MS_API MSTensor {
  public:
   MSTensor() = default;
@@ -63,7 +63,7 @@ class MS_API MSTensor {
   // return A pointer points to data in MSTensor.
   virtual void *MutableData() const = 0;
 };
-using MultiTensor = std::vector<std::vector<std::shared_ptr<inference::MSTensor>>>;
+using MultiTensor = std::vector<std::vector<std::shared_ptr<tensor::MSTensor>>>;
 }  // namespace inference
 }  // namespace mindspore
 #endif  // MINDSPORE_INCLUDE_MS_TENSOR_H_

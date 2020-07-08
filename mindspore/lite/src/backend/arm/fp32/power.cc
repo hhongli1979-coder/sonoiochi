@@ -15,15 +15,14 @@
  */
 
 #include "src/backend/arm/fp32/power.h"
-#include "schema/ms_generated.h"
-#include "schema/op_generated.h"
-#include "src/op_registry.h"
+#include "schema/anf_ir_generated.h"
+#include "src/kernel_registry.h"
 
-using mindspore::lite::OpRegistrar;
-using mindspore::lite::OpT_Power;
+using mindspore::lite::KernelRegistrar;
+using mindspore::schema::PrimitiveType_Power;
 
 namespace mindspore::kernel {
-void PowerCPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx) { MS_EXCEPTION_IF_NULL(kernel_node); }
+void PowerCPUKernel::InitKernel(const CNodePtr &kernel_node) { MS_EXCEPTION_IF_NULL(kernel_node); }
 
 int PowerCPUKernel::Init() { return 0; }
 
@@ -45,24 +44,24 @@ int PowerCPUKernel::Run() {
 
 kernel::LiteKernel *CpuPowerFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                  const std::vector<tensor::Tensor *> &outputs,
-                                                 const OpParameter *opParameter, const lite::Context *ctx,
-                                                 const kernel::KernelDesc &desc) {
+                                                 OpParameter *opParameter, const lite::Context *ctx,
+                                                 const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
-  MS_ASSERT(desc.type == lite::OpT_Power);
+  MS_ASSERT(desc.type == schema::PrimitiveType_Power);
   auto *kernel = new PowerCPUKernel((PowerParameter *)opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
   }
 
   ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
-                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
   }
   return kernel;
 }
 
-REG_OP(kCPU, OpT_Power, CpuPowerFp32KernelCreator)
+REG_OP(kCPU, PrimitiveType_Power, CpuPowerFp32KernelCreator)
 }  // namespace mindspore::kernel

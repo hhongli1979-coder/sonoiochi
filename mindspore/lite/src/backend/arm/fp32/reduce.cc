@@ -15,14 +15,14 @@
  */
 
 #include "src/backend/arm/fp32/reduce.h"
-#include "schema/ms_generated.h"
-#include "src/op_registry.h"
+#include "schema/anf_ir_generated.h"
+#include "src/kernel_registry.h"
 
-using mindspore::lite::OpRegistrar;
+using mindspore::lite::KernelRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
-using mindspore::lite::OpT_Reduce;
-using mindspore::lite::ReduceMode;
-using mindspore::lite::ReduceMode_ReduceMean;
+using mindspore::schema::PrimitiveType_Reduce;
+using mindspore::schema::ReduceMode;
+using mindspore::schema::ReduceMode_ReduceMean;
 
 namespace mindspore::kernel {
 void ReduceCPUKernel::ReduceMean() {
@@ -49,7 +49,7 @@ void ReduceCPUKernel::ReduceMean() {
   }
 }
 
-void ReduceCPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx) { MS_EXCEPTION_IF_NULL(kernel_node); }
+void ReduceCPUKernel::InitKernel(const CNodePtr &kernel_node) { MS_EXCEPTION_IF_NULL(kernel_node); }
 
 int ReduceCPUKernel::Init() { return 0; }
 
@@ -97,24 +97,24 @@ int ReduceCPUKernel::Run() {
 
 kernel::LiteKernel *CpuReduceFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                   const std::vector<tensor::Tensor *> &outputs,
-                                                  const OpParameter *opParameter, const lite::Context *ctx,
-                                                  const kernel::KernelDesc &desc) {
+                                                  OpParameter *opParameter, const lite::Context *ctx,
+                                                  const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
-  MS_ASSERT(desc.type == lite::OpT_Reduce);
+  MS_ASSERT(desc.type == schema::PrimitiveType_Reduce);
   auto *kernel = new ReduceCPUKernel((ReduceParameter *)opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
   }
 
   ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
-                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
   }
   return kernel;
 }
 
-REG_OP(kCPU, OpT_Reduce, CpuReduceFp32KernelCreator)
+REG_OP(kCPU, PrimitiveType_Reduce, CpuReduceFp32KernelCreator)
 }  // namespace mindspore::kernel

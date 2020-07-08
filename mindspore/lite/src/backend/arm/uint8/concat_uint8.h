@@ -29,7 +29,7 @@ class ConcatUint8CPUKernel : public LiteKernel {
                                 const std::vector<tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs){};
   ~ConcatUint8CPUKernel() override { delete quant_concat_parm_; };
-  void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
+  void InitKernel(const CNodePtr &kernel_node);
 
   int Init() override;
   int InferShape() override;

@@ -5,7 +5,7 @@ if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_
     message(FATAL_ERROR "GCC vesion ${CMAKE_CXX_COMPILER_VERSION} must not be less than 7.3.0")
 endif ()
 
-set(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../)
+set(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 set(SRC_DIR ${TOP_DIR}/mindspore/ccsrc)
 include_directories(${TOP_DIR})
 include_directories(${SRC_DIR})
@@ -23,6 +23,7 @@ option(ENABLE_FP16 "if build fp16 ops" off)
 
 include(${TOP_DIR}/cmake/dependency_securec.cmake)
 add_compile_definitions(BUILD_DEVICE)
+add_compile_definitions(SUPPORT_TRAIN)
 
 if (ENABLE_FP16)
     add_compile_definitions(ENABLE_FP16)

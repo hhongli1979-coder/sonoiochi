@@ -15,17 +15,17 @@
  */
 
 #include "src/backend/arm/uint8/convolution_uint8.h"
-#include "schema/ms_generated.h"
-#include "src/op_registry.h"
+#include "schema/anf_ir_generated.h"
+#include "src/kernel_registry.h"
 #include "src/backend/arm/base/convolution_common.h"
 
 using mindspore::kernel::OP_ARCH::kCPU;
-using mindspore::lite::OpRegistrar;
+using mindspore::lite::KernelRegistrar;
 // using mindspore::lite::REG_OP;
-using mindspore::lite::OpT_Conv2D;
+using mindspore::schema::PrimitiveType_Conv2D;
 
 namespace mindspore::kernel {
-void ConvolutionUint8CPUKernel::InitKernel(const CNodePtr &kernel_node, MsContext ctx) {
+void ConvolutionUint8CPUKernel::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   InitConvParam(kernel_node, conv_param_);
   PackWeightUint8(weight_data, conv_param_, packed_weight_);
@@ -58,17 +58,17 @@ int ConvolutionUint8CPUKernel::Run() {
 
 kernel::LiteKernel *CpuConvUint8KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                               const std::vector<tensor::Tensor *> &outputs,
-                                              const OpParameter *opParameter, const lite::Context *ctx,
-                                              const kernel::KernelDesc &desc) {
+                                              OpParameter *opParameter, const lite::Context *ctx,
+                                              const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
-  MS_ASSERT(desc.type == lite::OpT_Conv2D);
+  MS_ASSERT(desc.type == schema::PrimitiveType_Conv2D);
   //  parameter->name = opDef.name()->str().data();
   //  parameter->type = opDef.attr_type();
   auto *kernel = new ConvolutionUint8CPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;
     return nullptr;
   }
@@ -76,7 +76,7 @@ kernel::LiteKernel *CpuConvUint8KernelCreator(const std::vector<tensor::Tensor *
   ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
-                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;
     return nullptr;
   }

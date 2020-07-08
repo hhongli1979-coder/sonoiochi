@@ -30,7 +30,7 @@ class FusedBatchnormCPUKernel : public LiteKernel {
     fused_batchnorm_param_ = (FusedBatchNormParameter *)parameter;
   };
   ~FusedBatchnormCPUKernel() override { delete fused_batchnorm_param_; };
-  void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
+  void InitKernel(const CNodePtr &kernel_node);
   int Init() override;
   int InferShape() override;
   int ReSize() override;

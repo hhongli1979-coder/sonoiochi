@@ -30,7 +30,7 @@ class ConvolutionDepthwiseCPUKernel : public LiteKernel {
     conv_param_ = (ConvParameter *)parameter;
   };
   ~ConvolutionDepthwiseCPUKernel() override { delete conv_param_; };
-  void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
+  void InitKernel(const CNodePtr &kernel_node);
   int Init() override;
   int InferShape() override;
   int ReSize() override;

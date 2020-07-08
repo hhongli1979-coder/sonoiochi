@@ -31,7 +31,7 @@ class ConvolutionWinogradCPUKernel : public LiteKernel {
                                         const std::vector<tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs){};
   ~ConvolutionWinogradCPUKernel() override { delete conv_param_; };
-  void InitKernel(const CNodePtr &kernel_node, MsContext ctx);
+  void InitKernel(const CNodePtr &kernel_node);
 
   int Init() override;
   int InferShape() override;

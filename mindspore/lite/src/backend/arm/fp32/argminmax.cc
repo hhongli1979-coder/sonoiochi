@@ -15,15 +15,15 @@
  */
 
 #include "src/backend/arm/fp32/argminmax.h"
-#include "schema/ms_generated.h"
-#include "src/op_registry.h"
+#include "schema/anf_ir_generated.h"
+#include "src/kernel_registry.h"
 #include "session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/arg_min_max.h"
 
-using mindspore::lite::OpRegistrar;
+using mindspore::lite::KernelRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
-using mindspore::lite::OpT_ArgMax;
-using mindspore::lite::OpT_ArgMin;
+using mindspore::schema::PrimitiveType_ArgMax;
+using mindspore::schema::PrimitiveType_ArgMin;
 
 namespace mindspore::kernel {
 namespace {
@@ -77,46 +77,46 @@ int ArgMinMaxCPUKernel::Run() {
 
 kernel::LiteKernel *CpuArgMaxFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                   const std::vector<tensor::Tensor *> &outputs,
-                                                  const OpParameter *opParameter, const lite::Context *ctx,
-                                                  const kernel::KernelDesc &desc) {
+                                                  OpParameter *opParameter, const lite::Context *ctx,
+                                                  const kernel::KernelKey &desc) {
   MS_EXCEPTION_IF_NULL(opParameter);
-  MS_ASSERT(desc.type == OpT_ArgMax);
+  MS_ASSERT(desc.type == PrimitiveType_ArgMax);
   auto *kernel = new ArgMinMaxCPUKernel((OpParameter *)opParameter, inputs, outputs, true);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
   }
 
   ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
-                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
   }
   return kernel;
 }
 
 kernel::LiteKernel *CpuArgMinFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                   const std::vector<tensor::Tensor *> &outputs,
-                                                  const OpParameter *opParameter, const lite::Context *ctx,
-                                                  const kernel::KernelDesc &desc) {
+                                                  OpParameter *opParameter, const lite::Context *ctx,
+                                                  const kernel::KernelKey &desc) {
   MS_EXCEPTION_IF_NULL(opParameter);
-  MS_ASSERT(desc.type == OpT_ArgMin);
+  MS_ASSERT(desc.type == PrimitiveType_ArgMin);
   auto *kernel = new ArgMinMaxCPUKernel((OpParameter *)opParameter, inputs, outputs, false);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
   }
 
   ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
-                  << ", type: " << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
   }
   return kernel;
 }
 
-REG_OP(kCPU, OpT_ArgMax, CpuArgMaxFp32KernelCreator)
-REG_OP(kCPU, OpT_ArgMin, CpuArgMinFp32KernelCreator)
+REG_OP(kCPU, PrimitiveType_ArgMax, CpuArgMaxFp32KernelCreator)
+REG_OP(kCPU, PrimitiveType_ArgMin, CpuArgMinFp32KernelCreator)
 }  // namespace mindspore::kernel

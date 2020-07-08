@@ -18,11 +18,21 @@
 #define MINDSPORE_CCSRC_DEVICE_CPU_ARM_EXECUTOR_H_
 
 #include <vector>
-#include "mindspore/lite/src/allocator.h"
-#include "mindspore/lite/src/lite_kernel.h"
-#include "mindspore/lite/schema/inner/ms_generated.h"
+#include "src/runtime/allocator.h"
+#include "src/lite_kernel.h"
 
 namespace mindspore::lite {
-int ExecuteKernels(std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator = nullptr);
+class Executor{
+ public:
+  Executor() = default;
+
+  int Prepare(std::vector<kernel::LiteKernel *> &kernels){};
+
+  int Run(std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator = nullptr);
+
+ protected:
+  Context *context = nullptr;
+};
+
 }  // namespace mindspore::lite
 #endif

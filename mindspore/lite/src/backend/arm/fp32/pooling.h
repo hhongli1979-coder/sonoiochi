@@ -23,11 +23,10 @@
 #include "src/backend/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {
-using mindspore::lite::FmkType;
-using mindspore::lite::PadMode;
-using mindspore::lite::PoolMode;
-using mindspore::lite::QuantType;
-using mindspore::lite::RoundMode;
+using mindspore::schema::PadMode;
+using mindspore::schema::PoolMode;
+using mindspore::schema::QuantType;
+using mindspore::schema::RoundMode;
 
 class PoolingCPUKernel : public LiteKernel {
  public:
