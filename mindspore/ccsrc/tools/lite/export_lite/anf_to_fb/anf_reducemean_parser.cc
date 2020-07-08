@@ -19,16 +19,16 @@
 #include "ir/primitive.h"
 
 namespace mindspore::lite {
-int mindspore::lite::AnfReduceMeanParser::Parse(mindspore::CNodePtr cnodePtr, OpDefT *node,
-                                                std::vector<TensorDefT *> *outputs) {
+int mindspore::lite::AnfReduceMeanParser::Parse(CNodePtr cnodePtr, schema::CNode *node, std::vector<schema::Tensor *> *outputs) {
   auto p = GetCNodePrimitive(cnodePtr);
-  auto attr = std::make_unique<ReduceT>();
-  attr->mode = ReduceMode_ReduceMean;
+  auto attr = std::make_unique<schema::ReduceT>();
+  attr->mode = schema::ReduceMode_ReduceMean;
 
   attr->keepDims = GetValue<bool>(p->GetAttr("keep_dims"));
   //attr->axes = GetValue<std::vector<int>>(p->GetAttr("shape"));
-  node->attr.type = OpT_Reduce;
-  node->attr.value = attr.release();
+
+//  node->attr.type = OpT_Reduce;
+//  node->attr.value = attr.release();
   return 0;
 }
 AnfNodeParserRegistrar anfReduceMeanParser("ReduceMean", new AnfReduceMeanParser());

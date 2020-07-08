@@ -19,13 +19,13 @@
 #include "ir/primitive.h"
 
 namespace mindspore::lite {
-int mindspore::lite::AnfBatchnormParser::Parse(mindspore::CNodePtr cnodePtr, OpDefT *node, std::vector<TensorDefT *> *outputs) {
+int mindspore::lite::AnfBatchnormParser::Parse(mindspore::CNodePtr cnodePtr, schema::CNode *node, std::vector<schema::Tensor *> *outputs) {
   auto p = GetCNodePrimitive(cnodePtr);
-  auto attr = std::make_unique<FusedBatchNormT>();
+  auto attr = std::make_unique<schema::FusedBatchNormT>();
   attr->epsilon = GetValue<float>(p->GetAttr("epsilon"));
 
-  node->attr.type = OpT_FusedBatchNorm;
-  node->attr.value = attr.release();
+//  node->attr.type = OpT_FusedBatchNorm;
+//  node->attr.value = attr.release();
   return 0;
 }
 AnfNodeParserRegistrar anfBatchnormParser("BatchNorm", new AnfBatchnormParser());

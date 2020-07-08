@@ -21,15 +21,15 @@
 #include <string>
 #include "tools/lite/common/errorcode.h"
 #include "flatbuffers/flatbuffers.h"
-#include "exporter/schema/inner/ms_generated.h"
+#include "exporter/schema/inner/anf_ir_generated.h"
 
 namespace mindspore {
 namespace lite {
 class Storage {
  public:
-  int Save(const GraphDefT &graph, const std::string &outputPath);
+  int Save(const schema::MetaGraphT &graph, const std::string &outputPath);
 
-  GraphDefT *Load(const std::string &inputPath);
+  schema::MetaGraphT *Load(const std::string &inputPath);
 };
 }  // namespace predict
 }  // namespace mindspore

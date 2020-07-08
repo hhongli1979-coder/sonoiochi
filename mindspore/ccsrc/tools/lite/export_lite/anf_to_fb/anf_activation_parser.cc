@@ -19,16 +19,16 @@
 #include "ir/primitive.h"
 
 namespace mindspore::lite {
-int mindspore::lite::AnfActivationParser::Parse(mindspore::CNodePtr cnodePtr, OpDefT *node, std::vector<TensorDefT *> *outputs) {
+int mindspore::lite::AnfActivationParser::Parse(mindspore::CNodePtr cnodePtr, schema::CNode *node, std::vector<schema::Tensor *> *outputs) {
   auto p = GetCNodePrimitive(cnodePtr);
-  auto attr = std::make_unique<ActivationT>();
+  auto attr = std::make_unique<schema::ActivationT>();
   if (p->name() == "ReLU") {
-    attr->type = ActivationType_RELU;
+    attr->type = schema::ActivationType_RELU;
   }else if(p->name() == "Sigmoid") {
-    attr->type = ActivationType_SIGMOID;
+    attr->type = schema::ActivationType_SIGMOID;
   }
-  node->attr.type = OpT_Activation;
-  node->attr.value = attr.release();
+//  node->attr.type = OpT_Activation;
+//  node->attr.value = attr.release();
   return 0;
 }
 AnfNodeParserRegistrar anfReLUParser("ReLU", new AnfActivationParser());

@@ -20,18 +20,18 @@
 #define MINDSPORE_ANF_TO_FB_H
 
 #include "ir/func_graph.h"
-#include "exporter/schema/inner/ms_generated.h"
+#include "exporter/schema/inner/anf_ir_generated.h"
 namespace mindspore::lite {
 class AnfToFb {
  public:
-  GraphDefT *Convert(mindspore::FuncGraph &funcGraph);
-  void SetOpOutputNode(const std::vector<TensorDefT *>& outputTensors, SubGraphDefT *graph, OpDefT *cnode);
-  void SetOpInputNode(const CNodePtr& cnode, SubGraphDefT *subGraph, OpDefT *fbNode);
+    schema::MetaGraphT *Convert(const FuncGraphPtr &funcGraph);
+  void SetOpOutputNode(const std::vector<schema::TensorT *>& outputTensors, schema::MetaGraphT *graph, schema::CNodeT *cnode);
+  void SetOpInputNode(const CNodePtr& cnode, schema::MetaGraphT *subGraph, schema::CNodeT *fbNode);
  private:
   std::map<std::string, int> nodeIdMap;
-  std::vector<OpDefT *> graphInputNodes;
+  std::vector<schema::CNodeT *> graphInputNodes;
 };
 
-GraphDefT *RunAnfToFb(FuncGraphPtr funcGraph);
+schema::MetaGraphT *RunAnfToFb(const FuncGraphPtr &funcGraph);
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_ANF_TO_FB_H

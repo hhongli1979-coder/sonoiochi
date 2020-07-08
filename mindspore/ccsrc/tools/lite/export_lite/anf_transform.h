@@ -17,7 +17,7 @@
 #ifndef MS_ANF_TRANSFORM_H
 #define MS_ANF_TRANSFORM_H
 
-#include "exporter/schema/inner/ms_generated.h"
+#include "exporter/schema/inner/anf_ir_generated.h"
 #include "tools/lite/common/storage.h"
 #include "tools/lite/export_lite/exporter_flags.h"
 #include "ir/anf.h"
@@ -29,12 +29,12 @@ class AnfTransform {
  public:
   AnfTransform();
   virtual ~AnfTransform();
-  FuncGraphPtr Transform(const FuncGraphPtr old_graph);
-  void SetGraphDef(mindspore::lite::GraphDefT *dstDef);
-  inline mindspore::lite::GraphDefT *GetOutput() { return graphDefT; };
+  FuncGraphPtr Transform(const FuncGraphPtr &old_graph);
+  void SetGraphDef(schema::MetaGraphT *dstDef);
+  inline schema::MetaGraphT *GetOutput() { return graphDefT; };
 
  protected:
-  mindspore::lite::GraphDefT *graphDefT = nullptr;
+    schema::MetaGraphT *graphDefT = nullptr;
 };
 }  // namespace lite
 }  // namespace mindspore

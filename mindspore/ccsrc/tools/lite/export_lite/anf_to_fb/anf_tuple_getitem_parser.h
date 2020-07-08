@@ -21,7 +21,7 @@ class AnfTupleGetItemParser : public AnfNodeParser {
  public:
   AnfTupleGetItemParser() = default;
   ~AnfTupleGetItemParser() override = default;
-  int Parse(CNodePtr cnodePtr, OpDefT *node, std::vector<TensorDefT *> *outputs) override;
+  int Parse(CNodePtr cnodePtr, schema::CNode *node, std::vector<schema::Tensor *> *outputs) override;
 };
 }  // namespace mindspore::lite
 

@@ -18,7 +18,6 @@
 #define EXPORTER_FLAGS_H
 
 #include "tools/lite/common/flag_parser.h"
-#include "exporter/schema/inner/ms_generated.h"
 
 namespace mindspore {
 namespace lite {

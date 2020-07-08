@@ -21,9 +21,9 @@
 
 namespace mindspore {
 namespace lite {
-int Storage::Save(const GraphDefT &graph, const std::string &outputPath) {
+int Storage::Save(const schema::MetaGraphT &graph, const std::string &outputPath) {
   flatbuffers::FlatBufferBuilder builder(1024);
-  auto offset = GraphDef::Pack(builder, &graph);
+  auto offset = schema::MetaGraph::Pack(builder, &graph);
   builder.Finish(offset);
   int size = builder.GetSize();
   auto content = builder.GetBufferPointer();
@@ -43,7 +43,7 @@ int Storage::Save(const GraphDefT &graph, const std::string &outputPath) {
   return RET_OK;
 }
 
-GraphDefT *Storage::Load(const std::string &inputPath) {
+schema::MetaGraphT *Storage::Load(const std::string &inputPath) {
   size_t size;
   auto buf = ReadFile(inputPath.c_str(), &size);
   if (buf == nullptr) {
@@ -52,12 +52,12 @@ GraphDefT *Storage::Load(const std::string &inputPath) {
   }
 
   flatbuffers::Verifier verify((const uint8_t *)buf, size);
-  if (false == VerifyGraphDefBuffer(verify)) {
+  if (false == schema::VerifyMetaGraphBuffer(verify)) {
     //MS_LOG(ERROR)("the buffer is invalid and fail to create graph");
     return nullptr;
   }
 
-  auto graphDefT = mindspore::lite::UnPackGraphDef(buf);
+  auto graphDefT = schema::UnPackMetaGraph(buf);
   return graphDefT.release();
 }
 }  // namespace predict

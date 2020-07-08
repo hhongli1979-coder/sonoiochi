@@ -19,31 +19,31 @@
 #include "ir/primitive.h"
 
 namespace mindspore::lite {
-int mindspore::lite::AnfPoolParser::Parse(mindspore::CNodePtr cnodePtr, OpDefT *node, std::vector<TensorDefT *> *outputs) {
+int mindspore::lite::AnfPoolParser::Parse(mindspore::CNodePtr cnodePtr, schema::CNode *node, std::vector<schema::Tensor *> *outputs) {
   auto p = GetCNodePrimitive(cnodePtr);
-  auto attr = std::make_unique<PoolingT>();
+  auto attr = std::make_unique<schema::PoolingT>();
   if (p->instance_name() == "MaxPool") {
-    attr->poolingMode = PoolMode_MAX_POOLING;
+    attr->poolingMode = schema::PoolMode_MAX_POOLING;
   } else if (p->instance_name() == "MeanPool") {
-    attr->poolingMode = PoolMode_MEAN_POOLING;
+    attr->poolingMode = schema::PoolMode_MEAN_POOLING;
   }
 
   auto format = GetValue<std::string>(p->GetAttr("data_format"));
   if (format == "NCHW") {
-    attr->format = Format_NCHW;
+    attr->format = schema::Format_NCHW;
   } else if (format == "NHWC") {
-    attr->format = Format_NHWC;
+    attr->format = schema::Format_NHWC;
   } else {
-    attr->format = Format_NUM_OF_FORMAT;
+    attr->format = schema::Format_NUM_OF_FORMAT;
   }
 
   auto pad_mode = GetValue<std::string>(p->GetAttr("padding"));
   if (pad_mode == "VALID") {
-    attr->padMode = PadMode_VALID;
+    attr->padMode = schema::PadMode_VALID;
   } else if (pad_mode == "SAME") {
-    attr->padMode = PadMode_SAME;
+    attr->padMode = schema::PadMode_SAME;
   } else {
-    attr->padMode = PadMode_NOTSET;
+    attr->padMode = schema::PadMode_NOTSET;
   }
 
   auto kernel_size = GetValue<std::vector<int>>(p->GetAttr("ksize"));
@@ -54,8 +54,8 @@ int mindspore::lite::AnfPoolParser::Parse(mindspore::CNodePtr cnodePtr, OpDefT *
   attr->strideH = stride[2];
   attr->strideW = stride[3];
 
-  node->attr.type = OpT_Pooling;
-  node->attr.value = attr.release();
+//  node->attr.type = OpT_Pooling;
+//  node->attr.value = attr.release();
   return 0;
 }
 AnfNodeParserRegistrar anfMaxPoolParser("MaxPool", new AnfPoolParser());

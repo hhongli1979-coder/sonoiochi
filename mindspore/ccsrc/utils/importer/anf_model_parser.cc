@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
+#include "utils/importer/anf_model_parser.h"
 #include <functional>
 #include <map>
 #include <memory>
 #include <string>
 #include <vector>
-#include "utils/load_onnx/anf_model_parser.h"
 #include "google/protobuf/io/zero_copy_stream_impl.h"
 #include "ir/tensor.h"
 #include "ir/param_value_py.h"

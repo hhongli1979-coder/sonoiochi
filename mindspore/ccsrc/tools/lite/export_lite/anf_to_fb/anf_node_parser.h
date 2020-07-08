@@ -18,13 +18,13 @@
 #define MINDSPORE_ANF_NODE_PARSER_H
 
 #include "ir/anf.h"
-#include "exporter/schema/inner/ms_generated.h"
+#include "exporter/schema/inner/anf_ir_generated.h"
 namespace mindspore::lite {
 class AnfNodeParser {
  public:
   AnfNodeParser() = default;
   virtual ~AnfNodeParser() = default;
-  virtual int Parse(CNodePtr cnodePtr, OpDefT *node, std::vector<TensorDefT *> *outputs) = 0;
+  virtual int Parse(CNodePtr cnodePtr, schema::CNodeT *node, std::vector<schema::TensorT *> *outputs) = 0;
 };
 
 }  // namespace mindspore

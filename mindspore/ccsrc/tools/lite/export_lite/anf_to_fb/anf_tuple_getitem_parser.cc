@@ -19,13 +19,12 @@
 #include "ir/primitive.h"
 
 namespace mindspore::lite {
-int mindspore::lite::AnfTupleGetItemParser::Parse(mindspore::CNodePtr cnodePtr, OpDefT *node,
-                                                  std::vector<TensorDefT *> *outputs) {
+int mindspore::lite::AnfTupleGetItemParser::Parse(CNodePtr cnodePtr, schema::CNode *node, std::vector<schema::Tensor *> *outputs) {
   auto p = GetCNodePrimitive(cnodePtr);
-  auto attr = std::make_unique<TupleGetItemT>();
+  auto attr = std::make_unique<schema::TupleGetItemT>();
 
-  node->attr.type = OpT_TupleGetItem;
-  node->attr.value = attr.release();
+//  node->attr.type = OpT_TupleGetItem;
+//  node->attr.value = attr.release();
   return 0;
 }
 AnfNodeParserRegistrar anfTupleGetItemParser("tuple_getitem", new AnfTupleGetItemParser());

@@ -21,7 +21,7 @@ class AnfMulParser : public AnfNodeParser{
  public:
   AnfMulParser() = default;
   ~AnfMulParser() override = default;
-  int Parse(CNodePtr cnodePtr, OpDefT *node, std::vector<TensorDefT *> *outputs) override;
+  int Parse(CNodePtr cnodePtr, schema::CNode *node, std::vector<schema::Tensor *> *outputs) override;
 };
 }
 

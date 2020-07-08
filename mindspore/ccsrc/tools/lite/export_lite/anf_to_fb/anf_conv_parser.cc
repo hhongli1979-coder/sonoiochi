@@ -23,19 +23,19 @@
 #include "ir/primitive.h"
 
 namespace mindspore::lite {
-int mindspore::lite::AnfConvParser::Parse(mindspore::CNodePtr cnodePtr, OpDefT *node, std::vector<TensorDefT *> *outputs) {
+int mindspore::lite::AnfConvParser::Parse(mindspore::CNodePtr cnodePtr, schema::CNode *node, std::vector<schema::Tensor *> *outputs) {
   auto p = GetCNodePrimitive(cnodePtr);
   int group = GetValue<int>(p->GetAttr("group"));
  
   if (group > 1) {
-    auto attr = std::make_unique<DepthwiseConv2DT>();
+    auto attr = std::make_unique<schema::DepthwiseConv2DT>();
     auto format = GetValue<std::string>(p->GetAttr("data_format"));
     if (format == "NCHW") {
-      attr->format = Format_NCHW;
+      attr->format = schema::Format_NCHW;
     } else if (format == "NHWC") {
-      attr->format = Format_NHWC;
+      attr->format = schema::Format_NHWC;
     } else {
-      attr->format = Format_NUM_OF_FORMAT;
+      attr->format = schema::Format_NUM_OF_FORMAT;
     }
     auto pad_list = GetValue<std::vector<int>>(p->GetAttr("pad_list"));
     attr->padUp = pad_list[0];
@@ -57,24 +57,28 @@ int mindspore::lite::AnfConvParser::Parse(mindspore::CNodePtr cnodePtr, OpDefT *
 
     auto pad_mode = GetValue<std::string>(p->GetAttr("pad_mode"));
     if (pad_mode == "valid") {
-      attr->padMode = PadMode_VALID;
+      attr->padMode = schema::PadMode_VALID;
     } else if (pad_mode == "same") {
-      attr->padMode = PadMode_SAME;
+      attr->padMode = schema::PadMode_SAME;
     } else {
-      attr->padMode = PadMode_NOTSET;
+      attr->padMode = schema::PadMode_NOTSET;
     }
-    node->attr.type = OpT_DepthwiseConv2D;
-    node->attr.value = attr.release();
+    if(!node->mutate_nodeType(schema::NodeType_CNode)) {
+      MS_LOG(ERROR) << "set nodeType in Parsing conv2D failed";
+    }
+    //TODO:
+//    node->primitive() = schema::DeDepthwiseConv2D;//OpT_DepthwiseConv2D;DeDepthwiseConv2D
+//    node->primitive()->value() = attr.release();
   } else {
-    auto attr = std::make_unique<Conv2DT>();
+    auto attr = std::make_unique<schema::Conv2DT>();
     attr->group = group;
     auto format = GetValue<std::string>(p->GetAttr("data_format"));
     if (format == "NCHW") {
-      attr->format = Format_NCHW;
+      attr->format = schema::Format_NCHW;
     } else if (format == "NHWC") {
-      attr->format = Format_NHWC;
+      attr->format = schema::Format_NHWC;
     } else {
-      attr->format = Format_NUM_OF_FORMAT;
+      attr->format = schema::Format_NUM_OF_FORMAT;
     }
     auto pad_list = GetValue<std::vector<int>>(p->GetAttr("pad_list"));
     attr->padUp = pad_list[0];
@@ -98,14 +102,17 @@ int mindspore::lite::AnfConvParser::Parse(mindspore::CNodePtr cnodePtr, OpDefT *
 
     auto pad_mode = GetValue<std::string>(p->GetAttr("pad_mode"));
     if (pad_mode == "valid") {
-      attr->padMode = PadMode_VALID;
+      attr->padMode = schema::PadMode_VALID;
     } else if (pad_mode == "same") {
-      attr->padMode = PadMode_SAME;
+      attr->padMode = schema::PadMode_SAME;
     } else {
-      attr->padMode = PadMode_NOTSET;
+      attr->padMode = schema::PadMode_NOTSET;
     }
-    node->attr.type = OpT_Conv2D;
-    node->attr.value = attr.release();
+    //TODO :
+//    node->mutable_primitive() = schema::PrimitiveT_Conv2D;
+//    //node->attr.type = OpT_Conv2D;
+//    node->primitive()->value().value = attr.release();
+    //node->attr.value = attr.release();
   }
   return 0;
 }

@@ -22,7 +22,7 @@
 #include "utils/log_adapter.h"
 #include "tools/lite/export_lite/anf_to_fb/anf_to_fb.h"
 #include "tools/lite/export_lite/anf_transform.h"
-#include "utils/load_onnx/anf_converter.h"
+#include "utils/importer/anf_converter.h"
 using namespace std;
 
 namespace mindspore {
@@ -56,7 +56,7 @@ int RunExporter(int argc, const char **argv) {
     MS_LOG(ERROR) << "RunAnfTransform failed";
     return 1;
   }
-  GraphDefT *fb_graph = RunAnfToFb(new_graph);
+  schema::MetaGraphT *fb_graph = RunAnfToFb(new_graph);
   if (fb_graph == nullptr) {
     MS_LOG(ERROR) << "Export model return nullptr";
     return 1;

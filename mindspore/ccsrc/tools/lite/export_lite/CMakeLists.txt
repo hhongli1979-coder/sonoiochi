@@ -14,8 +14,8 @@ add_library(onnx_proto STATIC ${ONNX_PROTO_SRCS})
 set_target_properties(onnx_proto PROPERTIES COMPILE_FLAGS "-Wno-unused-variable")
 ## load onnx src
 set(LOAD_ONNX_SRCS
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../../utils/load_onnx/anf_converter.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../../utils/load_onnx/anf_model_parser.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../../utils/importer/anf_converter.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../../utils/importer/anf_model_parser.cc
         )
 add_library(load_onnx_obj_
         ${ONNX_PROTO_SRCS}

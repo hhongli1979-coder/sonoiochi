@@ -19,10 +19,10 @@
 #include "ir/primitive.h"
 
 namespace mindspore::lite {
-int mindspore::lite::AnfMulParser::Parse(mindspore::CNodePtr cnodePtr, OpDefT *node, std::vector<TensorDefT *> *outputs) {
-  auto attr = std::make_unique<MulT>();
-  node->attr.type = OpT_Mul;
-  node->attr.value = attr.release();
+int mindspore::lite::AnfMulParser::Parse(mindspore::CNodePtr cnodePtr, schema::CNode *node, std::vector<schema::Tensor *> *outputs) {
+  auto attr = std::make_unique<schema::MulT>();
+//  node->attr.type = OpT_Mul;
+//  node->attr.value = attr.release();
   return 0;
 }
 AnfNodeParserRegistrar anfMulParser("Mul", new AnfMulParser());

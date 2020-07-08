@@ -19,13 +19,13 @@
 #include "ir/primitive.h"
 
 namespace mindspore::lite {
-int mindspore::lite::AnfMatmulParser::Parse(mindspore::CNodePtr cnodePtr, OpDefT *node, std::vector<TensorDefT *> *outputs) {
+int mindspore::lite::AnfMatmulParser::Parse(mindspore::CNodePtr cnodePtr, schema::CNode *node, std::vector<schema::Tensor *> *outputs) {
   auto p = GetCNodePrimitive(cnodePtr);
-  auto attr = std::make_unique<MatMulT>();
+  auto attr = std::make_unique<schema::MatMulT>();
   attr->transposeA = GetValue<bool>(p->GetAttr("transpose_a"));
   attr->transposeB = GetValue<bool>(p->GetAttr("transpose_b"));
-  node->attr.type = OpT_MatMul;
-  node->attr.value = attr.release();
+//  node->attr.type = OpT_MatMul;
+//  node->attr.value = attr.release();
   return 0;
 }
 AnfNodeParserRegistrar anfMatmulParser("Matmul", new AnfMatmulParser());
