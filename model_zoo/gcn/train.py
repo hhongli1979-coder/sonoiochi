@@ -56,7 +56,8 @@ def train():
 
     np.random.seed(args_opt.seed)
     context.set_context(mode=context.GRAPH_MODE,
-                        device_target="Ascend", save_graphs=False)
+                        device_target="Ascend")
+
     config = ConfigGCN()
     adj, feature, label_onehot, label = get_adj_features_labels(args_opt.data_dir)
 

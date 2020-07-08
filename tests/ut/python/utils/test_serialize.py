@@ -34,8 +34,8 @@ from mindspore.train.serialization import save_checkpoint, load_checkpoint, load
     _exec_save_checkpoint, export, _save_graph
 from ..ut_filter import non_graph_engine
 
-context.set_context(mode=context.GRAPH_MODE, print_file_path="print.pb")
-
+context.set_context(mode=context.GRAPH_MODE)
+context.set_ras_context(print_file_path="print.pb")
 
 class Net(nn.Cell):
     """Net definition."""

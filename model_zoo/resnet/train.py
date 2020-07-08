@@ -67,7 +67,7 @@ if __name__ == '__main__':
     ckpt_save_dir = config.save_checkpoint_path
 
     # init context
-    context.set_context(mode=context.GRAPH_MODE, device_target=target, save_graphs=False)
+    context.set_context(mode=context.GRAPH_MODE, device_target=target)
     if args_opt.run_distribute:
         if target == "Ascend":
             device_id = int(os.getenv('DEVICE_ID'))

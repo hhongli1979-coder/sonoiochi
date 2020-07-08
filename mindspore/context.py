@@ -16,49 +16,24 @@
 The context of mindspore, used to configure the current execution environment,
 including execution mode, execution backend and other feature switches.
 """
-import os
 import threading
 from collections import namedtuple
 from types import FunctionType
-from mindspore import log as logger
 from mindspore._c_expression import MSContext
 from mindspore._checkparam import args_type_check
 from mindspore.parallel._auto_parallel_context import _set_auto_parallel_context, _get_auto_parallel_context, \
     _reset_auto_parallel_context
+from mindspore.common._ras_context import _set_ras_context, _get_ras_context
+from mindspore import log as logger
 
 __all__ = ['GRAPH_MODE', 'PYNATIVE_MODE', 'set_context', 'get_context', 'set_auto_parallel_context',
-           'get_auto_parallel_context', 'reset_auto_parallel_context']
+           'get_auto_parallel_context', 'reset_auto_parallel_context', 'set_ras_context',
+           'get_ras_context']
 
 GRAPH_MODE = 0
 PYNATIVE_MODE = 1
 # The max memory size of graph plus variable.
 _DEVICE_APP_MEMORY_SIZE = 31
-
-
-def _make_directory(path):
-    """Make directory."""
-    real_path = None
-    if path is None or not isinstance(path, str) or path.strip() == "":
-        raise ValueError(f"Input path `{path}` is invalid type")
-
-    # convert the relative paths
-    path = os.path.realpath(path)
-    logger.debug("The absolute path is %r", path)
-
-    # check whether the path is already existed and has written permissions
-    if os.path.exists(path):
-        real_path = path
-    else:
-        # All exceptions need to be caught because create directory maybe have some limit(permissions)
-        logger.debug("The directory(%s) doesn't exist, will create it", path)
-        try:
-            os.makedirs(path)
-            real_path = path
-        except PermissionError as e:
-            logger.error(
-                f"No write permission on the directory `{path}, error = {e}")
-            raise ValueError(f"No write permission on the directory `{path}`.")
-    return real_path
 
 
 class _ThreadLocalInfo(threading.local):
@@ -184,23 +159,6 @@ class _Context:
         self._context_handle.set_precompile_only(precompile_only)
 
     @property
-    def save_graphs(self):
-        return self._context_handle.get_save_graphs_flag()
-
-    @save_graphs.setter
-    def save_graphs(self, save_graphs_flag):
-        self._context_handle.set_save_graphs_flag(save_graphs_flag)
-
-    @property
-    def save_graphs_path(self):
-        return self._context_handle.get_save_graphs_path()
-
-    @save_graphs_path.setter
-    def save_graphs_path(self, save_graphs_path):
-        self._context_handle.set_save_graphs_path(
-            _make_directory(save_graphs_path))
-
-    @property
     def device_target(self):
         return self._context_handle.get_device_target()
 
@@ -258,43 +216,6 @@ class _Context:
             enable_reduce_precision)
 
     @property
-    def enable_dump(self):
-        return self._context_handle.get_enable_dump()
-
-    @enable_dump.setter
-    def enable_dump(self, enable_dump):
-        self._context_handle.set_enable_dump(enable_dump)
-
-    @property
-    def save_dump_path(self):
-        return self._context_handle.get_save_dump_path()
-
-    @save_dump_path.setter
-    def save_dump_path(self, save_dump_path):
-        self._context_handle.set_save_dump_path(save_dump_path)
-
-    @property
-    def enable_profiling(self):
-        return self._context_handle.get_enable_profiling()
-
-    @enable_profiling.setter
-    def enable_profiling(self, flag):
-        self._context_handle.set_enable_profiling(flag)
-
-    @property
-    def profiling_options(self):
-        return self._context_handle.get_profiling_options()
-
-    @profiling_options.setter
-    def profiling_options(self, option):
-        options = ["training_trace", "task_trace",
-                   "task_trace:training_trace", "training_trace:task_trace", "op_trace"]
-        if option not in options:
-            raise ValueError("Profiling options must be in 'training_trace' 'task_trace' "
-                             "'task_trace:training_trace' 'training_trace:task_trace' or 'op_trace'.")
-        self._context_handle.set_profiling_options(option)
-
-    @property
     def enable_graph_kernel(self):
         return self._context_handle.get_enable_graph_kernel()
 
@@ -324,10 +245,9 @@ class _Context:
         if int(variable_memory_max_size[:-2]) >= _DEVICE_APP_MEMORY_SIZE:
             raise ValueError(
                 "Context param variable_memory_max_size should be less than 31GB.")
-        variable_memory_max_size_ = variable_memory_max_size[:-
-                                                             2] + " * 1024 * 1024 * 1024"
+        variable_memory_max_size_ = variable_memory_max_size[:-2] + " * 1024 * 1024 * 1024"
         graph_memory_max_size = _DEVICE_APP_MEMORY_SIZE - \
-            int(variable_memory_max_size[:-2])
+                                int(variable_memory_max_size[:-2])
         graph_memory_max_size_ = str(
             graph_memory_max_size) + " * 1024 * 1024 * 1024"
         self._context_handle.set_variable_memory_max_size(
@@ -375,14 +295,6 @@ class _Context:
         if max_device_memory_value == 0:
             raise ValueError("Context param max_device_memory should be in correct format! Such as \"3.5GB\"")
         self._context_handle.set_max_device_memory(max_device_memory_value)
-
-    @property
-    def print_file_path(self):
-        return None
-
-    @print_file_path.setter
-    def print_file_path(self, file):
-        self._context_handle.set_print_file_path(file)
 
 
 def check_input_format(x):
@@ -514,11 +426,85 @@ def reset_auto_parallel_context():
     _reset_auto_parallel_context()
 
 
-@args_type_check(mode=int, precompile_only=bool, device_target=str, device_id=int, save_graphs=bool,
-                 save_graphs_path=str, save_ms_model=bool, save_ms_model_path=str, enable_dump=bool,
-                 save_dump_path=str, enable_reduce_precision=bool, variable_memory_max_size=str,
-                 enable_profiling=bool, profiling_options=str, enable_auto_mixed_precision=bool,
-                 enable_graph_kernel=bool, check_bprop=bool, max_device_memory=str, print_file_path=str,
+@args_type_check(save_graphs=bool, save_graphs_path=str, enable_dump=bool,
+                 save_dump_path=str, enable_profiling=bool, profiling_options=str, print_file_path=str)
+def set_ras_context(**kwargs):
+    """
+    Sets Reliability Availability and Serviceability context for running environment.
+
+    Context should be configured before running your program. If there is no configuration,
+    the "Ascend" device target will be used by default. GRAPH_MODE or
+    PYNATIVE_MODE can be set by `mode` attribute and both modes support all backends, default
+    mode is PYNATIVE_MODE.
+
+    When the `save_graphs` attribute is set to True, attribute of `save_graphs_path` is used to set the
+    intermediate compilation graph storage path. By default, the graphs are saved in the current directory.
+    As for other configurations and arguments, please refer to the corresponding module
+    description, the configuration is optional and can be enabled when needed.
+
+    Note:
+        Attribute name is required for setting attributes.
+        If need to config graph max memory size and variable max memory size, one must make sure:
+
+    Args:
+        save_graphs (bool): Whether to save graphs. Default: False.
+        save_graphs_path (str): Path to save graphs. Default: "."
+        enable_dump (bool): Whether to enable dump. Default: False.
+        save_dump_path (str): When the program is executed on Ascend, operators can dump data here.
+            The root dump path is configured in /home/HwHiAiUser/ide_daemon/ide_daemon.cfg.
+            So the real dump path is "{configured root dump path}/{`save_dump_path`}". Default: ".".
+        enable_profiling (bool): Whether to open profiling. Default: False.
+        profiling_options (str): Sets profiling collection options, operators can profiling data here.
+            Profiling collection options, the values are as follows, supporting the collection of multiple data.
+
+            - training_trace: collect iterative trajectory data, that is, the training task and software information of
+              the AI software stack, to achieve performance analysis of the training task, focusing on data
+              enhancement, forward and backward calculation, gradient aggregation update and other related data.
+
+            - task_trace: collect task trajectory data, that is, the hardware information of the HWTS/AICore of
+              the Ascend 910 processor, and analyze the information of start and end of the task.
+
+            - op_trace: collect single operator performance data.
+            The profiling can choose training_trace, task_trace, training_trace and task_trace combination and
+            separated by colons; single operator can choose op_trace, op_trace cannot be combined with
+            training_trace and task_trace. Default: "training_trace".
+        print_file_path (str): The path of print data to save. If this parameter is set, print data is saved to
+        a file by default，and turn off printing to the screen.
+
+    Raises:
+        ValueError: If input key is not an attribute in context.
+
+    Examples:
+        >>> context.set_ras_context(save_graphs=True, save_graphs_path="./model.ms")
+        >>> context.set_ras_context(enable_dump=True, save_dump_path=".")
+        >>> context.set_ras_context(save_graphs=True, save_graphs_path="/mindspore")
+        >>> context.set_ras_context(enable_profiling=True, profiling_options="training_trace")
+        >>> context.set_ras_context(print_file_path=" ")
+        >>> context.set_ras_context(print_file_path="print.pb")
+    """
+    _set_ras_context(**kwargs)
+
+
+def get_ras_context(attr_key):
+    """
+    Gets Reliability Availability and Serviceability context attribute value according to the key.
+
+    Args:
+        attr_key (str): The key of the attribute.
+
+    Returns:
+        Returns attribute value according to the key.
+
+    Raises:
+        ValueError: If input key is not attribute in Reliability Availability and Serviceability context.
+    """
+    return _get_ras_context(attr_key)
+
+
+@args_type_check(mode=int, precompile_only=bool, device_target=str, device_id=int,
+                 save_ms_model=bool, save_ms_model_path=str, enable_reduce_precision=bool,
+                 variable_memory_max_size=str, enable_auto_mixed_precision=bool,
+                 enable_graph_kernel=bool, check_bprop=bool, max_device_memory=str,
                  enable_sparse=bool)
 def set_context(**kwargs):
     """
@@ -586,18 +572,13 @@ def set_context(**kwargs):
         >>> context.set_context(mode=context.PYNATIVE_MODE)
         >>> context.set_context(device_target="Ascend")
         >>> context.set_context(device_id=0)
-        >>> context.set_context(save_graphs=True, save_graphs_path="./model.ms")
         >>> context.set_context(enable_reduce_precision=True)
         >>> context.set_context(save_ms_model=True, save_ms_model_path=".")
-        >>> context.set_context(enable_dump=True, save_dump_path=".")
         >>> context.set_context(reserve_class_name_in_scope=True)
         >>> context.set_context(variable_memory_max_size="6GB")
         >>> context.set_context(mode=context.GRAPH_MODE,
-        >>>                     device_target="Ascend",device_id=0, save_graphs=True,
-        >>>                     save_graphs_path="/mindspore")
-        >>> context.set_context(enable_profiling=True, profiling_options="training_trace")
+        >>>                     device_target="Ascend",device_id=0)
         >>> context.set_context(max_device_memory="3.5GB")
-        >>> context.set_context(print_file_path="print.pb")
     """
     for key, value in kwargs.items():
         if not hasattr(_context(), key):

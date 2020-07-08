@@ -208,7 +208,7 @@ class DistributedGradReducer(Cell):
         >>> from mindspore import ParallelMode, ParameterTuple
         >>>
         >>> device_id = int(os.environ["DEVICE_ID"])
-        >>> context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=True,
+        >>> context.set_context(mode=context.GRAPH_MODE, device_target="Ascend",
         >>>                     device_id=int(device_id))
         >>> init()
         >>> context.reset_auto_parallel_context()

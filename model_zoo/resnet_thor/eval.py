@@ -38,7 +38,7 @@ args_opt = parser.parse_args()
 
 device_id = int(os.getenv('DEVICE_ID'))
 
-context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", save_graphs=False)
+context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 context.set_context(device_id=device_id)
 
 if __name__ == '__main__':

@@ -40,11 +40,11 @@ if __name__ == '__main__':
         config_platform = config_ascend
         device_id = int(os.getenv('DEVICE_ID'))
         context.set_context(mode=context.GRAPH_MODE, device_target="Ascend",
-                            device_id=device_id, save_graphs=False)
+                            device_id=device_id)
     elif args_opt.platform == "GPU":
         config_platform = config_gpu
         context.set_context(mode=context.GRAPH_MODE,
-                            device_target="GPU", save_graphs=False)
+                            device_target="GPU")
     else:
         raise ValueError("Unsupport platform.")
 

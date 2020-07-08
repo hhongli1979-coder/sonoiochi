@@ -56,7 +56,7 @@ if __name__ == '__main__':
 
     # init context
     device_id = int(os.getenv('DEVICE_ID'))
-    context.set_context(mode=context.GRAPH_MODE, device_target=target, save_graphs=False, device_id=device_id)
+    context.set_context(mode=context.GRAPH_MODE, device_target=target, device_id=device_id)
 
     # create dataset
     if args_opt.net == "resnet50":

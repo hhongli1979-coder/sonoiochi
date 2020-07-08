@@ -25,8 +25,8 @@ from mindspore.ops import functional as F
 from mindspore.common import dtype as mstype
 from mindspore.common.parameter import Parameter
 
-context.set_context(mode=context.GRAPH_MODE, device_target="GPU", save_graphs=True)
-
+context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+context.set_ras_context(save_graphs=True)
 
 class Net(nn.Cell):
     def __init__(self, decay_flag=True):

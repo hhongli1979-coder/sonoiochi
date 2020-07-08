@@ -109,7 +109,7 @@ if __name__ == "__main__":
     wide_deep_config = WideDeepConfig()
     wide_deep_config.argparse_init()
 
-    context.set_context(mode=context.GRAPH_MODE, device_target=wide_deep_config.device_target, save_graphs=True)
+    context.set_context(mode=context.GRAPH_MODE, device_target=wide_deep_config.device_target)
     if wide_deep_config.device_target == "Ascend":
         init("hccl")
     elif wide_deep_config.device_target == "GPU":

@@ -37,8 +37,8 @@ def train():
     if not os.path.exists("ckpts"):
         os.mkdir("ckpts")
     context.set_context(mode=context.GRAPH_MODE,
-                        device_target="Ascend",
-                        save_graphs=False)
+                        device_target="Ascend")
+
     # train parameters
     hid_units = GatConfig.hid_units
     n_heads = GatConfig.n_heads

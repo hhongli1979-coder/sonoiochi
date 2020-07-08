@@ -108,8 +108,8 @@ class _MindSporeFunction:
     """
     def __init__(self, fn, input_signature=None, obj=None):
         self.fn = fn
-        self.save_graphs = context.get_context("save_graphs")
-        self.save_graphs_path = context.get_context("save_graphs_path")
+        self.save_graphs = context.get_ras_context("save_graphs")
+        self.save_graphs_path = context.get_ras_context("save_graphs_path")
         self.input_signature = input_signature
         self.obj = None
         self.identify_obj = None

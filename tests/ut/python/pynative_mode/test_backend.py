@@ -52,11 +52,12 @@ def test_vm_backend():
 
 def test_vm_set_context():
     """ test_vm_set_context """
-    context.set_context(save_graphs=True, save_graphs_path="mindspore_ir_path", mode=context.GRAPH_MODE)
-    assert context.get_context("save_graphs")
+    context.set_context(mode=context.GRAPH_MODE)
+    context.set_ras_context(save_graphs=True, save_graphs_path="mindspore_ir_path")
+    assert context.get_ras_context("save_graphs")
     assert context.get_context("mode") == context.GRAPH_MODE
     assert os.path.exists("mindspore_ir_path")
-    assert context.get_context("save_graphs_path").find("mindspore_ir_path") > 0
+    assert context.get_ras_context("save_graphs_path").find("mindspore_ir_path") > 0
     context.set_context(mode=context.PYNATIVE_MODE)
 
 

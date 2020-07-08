@@ -252,7 +252,8 @@ class Net(nn.Cell):
 
 
 def test_weight_shape():
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
+    context.set_context(mode=context.GRAPH_MODE)
+    context.set_ras_context(save_graphs=True)
     a = np.arange(20).reshape(5, 4)
     t = Tensor(a, dtype=ms.float32)
     net = Net()

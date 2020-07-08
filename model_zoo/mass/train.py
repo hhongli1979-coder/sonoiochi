@@ -323,7 +323,7 @@ if __name__ == '__main__':
     _config = get_config(args.config)
 
     np.random.seed(_config.random_seed)
-    context.set_context(save_graphs=_config.save_graphs)
+    context.set_ras_context(save_graphs=_config.save_graphs)
 
     if _rank_size is not None and int(_rank_size) > 1:
         train_parallel(_config)
