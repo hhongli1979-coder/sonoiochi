@@ -17,7 +17,7 @@
 #ifndef MS_OPTIMIZER_H
 #define MS_OPTIMIZER_H
 #include <vector>
-#include "mindspore/lite/schema/inner/ms_generated.h"
+#include "mindspore/lite/schema/inner/anf_ir_generated.h"
 #include "mindspore/lite/tools/common/errorcode.h"
 
 namespace mindspore {
@@ -30,23 +30,23 @@ class Pass {
   virtual STATUS Run(T *t) = 0;
 };
 
-class GraphPass : public Pass<GraphDefT> {
+class GraphPass : public Pass<MetaGraphT> {
  public:
   GraphPass() = default;
 
   ~GraphPass() override = default;
 
-  STATUS Run(GraphDefT *graph) override = 0;
+  STATUS Run(MetaGraphT *graph) override = 0;
 
   // protected:
   //  GraphDefT *graphDefT = nullptr;
 };
 
 struct GraphNode {
-  GraphNode(SubGraphDefT *subGraph, OpDefT *opDefT) : subGraph(subGraph), opDef(opDefT){};
+  GraphNode(MetaGraphT *subGraph, CNodeT *opDefT) : subGraph(subGraph), opDef(opDefT){};
   ~GraphNode() = default;
-  SubGraphDefT *subGraph = nullptr;
-  OpDefT *opDef = nullptr;
+  MetaGraphT *subGraph = nullptr;
+  CNodeT *opDef = nullptr;
 };
 
 class NodePass : public Pass<GraphNode> {
@@ -71,7 +71,7 @@ class Optimizer {
 
   void AddPass(NodePass *nodePass);
 
-  STATUS Run(GraphDefT *graphDefT);
+  STATUS Run(MetaGraphT *graphDefT);
 
  private:
   std::vector<GraphPass *> graphPasses;

@@ -20,9 +20,18 @@
 #include "mindspore/lite/tools/common/flag_parser.h"
 #include "mindspore/lite/schema/inner/ms_generated.h"
 
+using namespace mindspore::schema;
 namespace mindspore {
 namespace lite {
 namespace converter {
+enum FmkType {
+  FmkType_TF = 0,
+  FmkType_CAFFE = 1,
+  FmkType_ONNX = 2,
+  FmkType_MS = 3,
+  FmkType_TFLITE = 4
+};
+
 class Flags : public virtual mindspore::lite::FlagParser {
  public:
   Flags();

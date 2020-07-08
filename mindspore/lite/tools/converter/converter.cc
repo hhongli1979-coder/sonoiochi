@@ -30,15 +30,16 @@ using namespace std;
 
 namespace mindspore {
 namespace lite {
+using FmkType = converter::FmkType;
 Converter::Converter() = default;
 
 Converter::~Converter() = default;
 
-GraphDefT *Converter::Convert(const converter::Flags *flag) {
+MetaGraphT *Converter::Convert(const converter::Flags *flag) {
   // parse the model and weight file to generate inference data structure
   const std::string modelFile = flag->modelFile;
   const std::string weightFile = flag->weightFile;
-  GraphDefT *graph = modelParser->Parse(modelFile, weightFile);
+  MetaGraphT *graph = modelParser->Parse(modelFile, weightFile);
   if (graph == nullptr) {
     MS_LOG(ERROR) << "Parser model return nullptr";
     return nullptr;
@@ -71,9 +72,9 @@ int RunConverter(int argc, const char **argv) {
   //    MS_LOG(ERROR) << "Convert Model return nullptr, fmkType: %d", flags->fmk;
   //    return 1;
   //  }
-  GraphDefT *fb_graph = nullptr;
+  MetaGraphT *fb_graph = nullptr;
   switch (flags->fmk) {
-    case FmkType_CAFFE: {
+    case FmkType::FmkType_CAFFE: {
       CaffeConverter caffeConverter;
       fb_graph = caffeConverter.Convert(flags);
     } break;
@@ -85,7 +86,7 @@ int RunConverter(int argc, const char **argv) {
       //      TfliteConverter tfLiteConverter;
       //      fb_graph = tfLiteConverter.Convert(flags);
       //    } break;
-    case FmkType_MS: {
+    case FmkType::FmkType_MS: {
       MSConverter msConverter;
       fb_graph = msConverter.Convert(flags);
       break;
