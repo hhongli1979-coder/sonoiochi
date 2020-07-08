@@ -16,7 +16,7 @@
 #include "src/backend/arm/fp32/cast.h"
 #include "schema/anf_ir_generated.h"
 #include "src/kernel_registry.h"
-#include "session/anf_runtime_algorithm.h"
+
 #include "src/backend/arm/opclib/cast.h"
 
 using mindspore::lite::KernelRegistrar;

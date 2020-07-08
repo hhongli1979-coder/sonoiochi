@@ -21,36 +21,39 @@
 #include <vector>
 #include <string>
 #include "include/ms_tensor.h"
-#include "src/lite_kernel.h"
 #include "include/model.h"
 #include "include/context.h"
 #include "schema/anf_ir_generated.h"
 
-namespace mindspore::lite {
-using GraphId = int32_t;
-#define InvalidGraphId -1
-
+namespace mindspore {
+namespace kernel {
+class LiteKernel;
+}
+namespace lite {
 class MS_API LiteSession {
  public:
   virtual ~LiteSession() = default;
 
   static LiteSession *CreateSession(lite::Context *context);
 
-  virtual GraphId CompileGraph(const Model *model);
+  virtual int CompileGraph(const Model *model);
 
-  virtual std::vector<tensor::MSTensor *> GetInputs(GraphId &graphId);
+  virtual std::vector<tensor::MSTensor *> GetInputs();
 
-  virtual std::vector<mindspore::tensor::MSTensor *> RunGraph(GraphId &graphId);
+  virtual std::vector<mindspore::tensor::MSTensor *> RunGraph();
 
-  virtual std::vector<tensor::MSTensor *> GetOutputs(GraphId &graphId);
+  virtual std::vector<tensor::MSTensor *> GetOutputs();
 
  protected:
-  LiteSession(Context *context) : context(context) {};
+  explicit LiteSession(Context *context) : context(context){};
+  int ConvertTensors(const lite::Model *model);
+  int ConvertKernels(const lite::Model *model, Context *context);
 
  protected:
   Context *context = nullptr;
   std::vector<kernel::LiteKernel *> kernels;
+  std::vector<tensor::Tensor *> tensors;
 };
-
+}
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_INCLUDE_MS_LITE_INFERENCE_H

@@ -19,6 +19,7 @@
 
 #include "mindspore/lite/schema/anf_ir_generated.h"
 #include "ir/func_graph.h"
+#include "src/ops/ops.h"
 
 namespace mindspore::lite {
 #ifdef SUPPORT_TRAIN
@@ -32,9 +33,15 @@ class Model {
   Model() = default;
   explicit Model(const schema::MetaGraph *graph) : meta_graph(graph) {}
   virtual ~Model() = default;
+  const lite::Primitive *GetOp(const std::string &name) const;
+  const schema::MetaGraph *GetMetaGraph() const;
+
+ protected:
+  int BuildOps();
 
  protected:
   const schema::MetaGraph *meta_graph = nullptr;
+  std::map<std::string, lite::Primitive *> ops;
 };
 }  // namespace mindspore::lite
 

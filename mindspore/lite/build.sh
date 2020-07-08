@@ -8,7 +8,7 @@ BASE_DIR=${CUR_DIR}/../../
 usage()
 {
   echo "Usage:"
-  echo "bash build.sh [-d] [-a arm64|arm32] [-j[n]] [-m] [-f] [-c]"
+  echo "bash build.sh [-d] [-a arm64|arm32] [-j[n]] [-m] [-f] [-c] [-s]"
   echo ""
   echo "Options:"
   echo "    -d Enable Debug"
@@ -17,6 +17,7 @@ usage()
   echo "    -a Select ARM platform, default off"
   echo "    -j[n] Set the threads when building, default: -j8"
   echo "    -f Compile fp16 ops"
+  echo "    -s Support train"
 }
 
 checkopts()
@@ -28,9 +29,10 @@ checkopts()
   MAKE_ONLY="off"
   ENABLE_FP16="off"
   ENABLE_CONVERTER="off"
+  SUPPORT_TRAIN="off"
 
   # Process the options
-  while getopts 'j:da:mfc' opt
+  while getopts 'j:da:mfcs' opt
   do
     OPTARG=$(echo ${OPTARG} | tr '[A-Z]' '[a-z]')
     case "${opt}" in
@@ -60,6 +62,10 @@ checkopts()
       c)
         ENABLE_CONVERTER="on"
         echo "Enable converter"
+        ;;
+      s)
+        SUPPORT_TRAIN="on"
+        echo "Support train"
         ;;
       f)
         ENABLE_FP16="on"
@@ -144,16 +150,16 @@ buildlite() {
             checkndk
             cmake -DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK}/build/cmake/android.toolchain.cmake" -DANDROID_NATIVE_API_LEVEL="19"      \
                   -DANDROID_NDK="${ANDROID_NDK}" -DANDROID_ABI="arm64-v8a" -DANDROID_TOOLCHAIN_NAME="aarch64-linux-android-clang"  \
-                  -DANDROID_STL="c++_shared" -DCMAKE_BUILD_TYPE="Release" -DCMAKE_BUILD_TYPE=${BUILD_TYPE}                         \
+                  -DANDROID_STL="c++_shared" -DCMAKE_BUILD_TYPE="Release" -DCMAKE_BUILD_TYPE=${BUILD_TYPE} -DSUPPORT_TRAIN=${SUPPORT_TRAIN}     \
                   -DBUILD_DEVICE=on -DPLATFORM_ARM64=on -DBUILD_CONVERTER=off -DMS_USE_NEON=on -DENABLE_FP16="${ENABLE_FP16}" ..
         elif [[ "${BUILD_DEVICE_PLATFORM}" == "arm32" ]]; then
             checkndk
             cmake -DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK}/build/cmake/android.toolchain.cmake" -DANDROID_NATIVE_API_LEVEL="19"      \
                   -DANDROID_NDK="${ANDROID_NDK}" -DANDROID_ABI="armeabi-v7a" -DANDROID_TOOLCHAIN_NAME="clang"                      \
                   -DANDROID_STL="c++_shared" -DCMAKE_BUILD_TYPE="Release" -DCMAKE_BUILD_TYPE=${BUILD_TYPE}                         \
-                  -DBUILD_DEVICE=on -DPLATFORM_ARM32=on -DMS_USE_NEON=on -DBUILD_CONVERTER=off ..
+                  -DBUILD_DEVICE=on -DPLATFORM_ARM32=on -DMS_USE_NEON=on -DSUPPORT_TRAIN=${SUPPORT_TRAIN} -DBUILD_CONVERTER=off ..
         else
-            cmake -DBUILD_DEVICE=on -DPLATFORM_ARM64=off -DBUILD_CONVERTER=${ENABLE_CONVERTER} -DCMAKE_BUILD_TYPE=${BUILD_TYPE} ..
+            cmake -DBUILD_DEVICE=on -DPLATFORM_ARM64=off -DBUILD_CONVERTER=${ENABLE_CONVERTER} -DSUPPORT_TRAIN=${SUPPORT_TRAIN} -DCMAKE_BUILD_TYPE=${BUILD_TYPE} ..
         fi
     else
         cd ${CUR_DIR}/build

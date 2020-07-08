@@ -20,18 +20,13 @@
 #include "utils/log_adapter.h"
 #include "src/populate_parameter.h"
 #include "schema/anf_ir_generated.h"
-#include "ir/primitive_base.h"
+#include "src/load_anf/primitive_value.h"
 
 using mindspore::kernel::KernelKey;
 using mindspore::kernel::LiteKernel;
 using mindspore::kernel::OP_ARCH;
 
 namespace mindspore::lite {
-static std::map<std::string, schema::PrimitiveType> switch_map = {
-  {"Conv2D", schema::PrimitiveType_Conv2D},
-  {"Matmul", schema::PrimitiveType_MatMul},
-};
-
 KernelFactory::KernelFactory() = default;
 
 KernelFactory::~KernelFactory() = default;
@@ -61,7 +56,7 @@ LiteKernel *KernelFactory::GetOp(const std::vector<tensor::Tensor *> &inputs,
       return nullptr;
   }
   desc.type = cNode->primitive()->value_type();
-  auto parameter = kernel::PopulateParameter(cNode);
+  auto parameter = kernel::PopulateParameter(cNode->primitive());
   auto creator = KernelRegistry::GetInstance()->GetOpCreator(desc);
   if (creator != nullptr) {
     auto *kernel = creator(inputs, outputs, parameter, ctx, desc);
@@ -97,15 +92,15 @@ LiteKernel *KernelFactory::GetOp(const std::vector<tensor::Tensor *> &inputs,
       return nullptr;
   }
 
-  if (!IsValueNode<mindspore::Primitive>(cNode->input(0))) {
-    MS_LOG(EXCEPTION) << "Op node is not primitive: " << cNode->ToString();
+  if (!IsValueNode<lite::PrimitiveValue>(cNode->input(0))) {
+    MS_LOG(EXCEPTION) << "Op node is not primitive_value: " << cNode->ToString();
   }
-  const PrimitivePtr &prim = GetValueNode<PrimitivePtr>(cNode->input(0));
-  desc.type = switch_map[prim->name()];
-  auto *primitive = kernel::PopulateParameter(cNode);
+  auto prim = GetValueNode<std::shared_ptr<lite::PrimitiveValue>>(cNode->input(0));
+  desc.type = prim->GetPrimitive()->Type();
+  auto parameter = kernel::PopulateParameter(prim->GetPrimitive()->Value());
   auto creator = KernelRegistry::GetInstance()->GetOpCreator(desc);
   if (creator != nullptr) {
-    auto op = creator(inputs, outputs, primitive, ctx, desc);
+    auto op = creator(inputs, outputs, parameter, ctx, desc);
     if (op != nullptr) {
       return op;
     } else {

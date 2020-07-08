@@ -99,8 +99,8 @@ TEST_F(TrainTest, TestConvNode) {
   auto node = std::make_unique<schema::CNodeT>();
   node->inputIndex = {0, 1};
   node->outputIndex = {2};
-  // todo
-//  node->primitive->value.type = schema::;
+  node->primitive = std::make_unique<schema::PrimitiveT>();
+  node->primitive->value.type = schema::PrimitiveType_Conv2D;
   auto primitive = new schema::Conv2DT;
   primitive->padMode = schema::PadMode_SAME;
   primitive->channelIn = 3;
@@ -112,7 +112,7 @@ TEST_F(TrainTest, TestConvNode) {
   primitive->kernelW = 3;
   primitive->dilateH = 1;
   primitive->dilateW = 1;
-//  node->primitive->value.value = primitive;
+  node->primitive->value.value = primitive;
   node->name = "Conv2D";
   meta_graph->nodes.emplace_back(std::move(node));
   meta_graph->inputIndex = {0};

@@ -23,6 +23,7 @@
 #include "mindspore/lite/src/ir/tensor.h"
 #include "pipeline/static_analysis/abstract_base.h"
 #include "session/anf_runtime_algorithm.h"
+#include "src/load_anf/primitive_value.h"
 
 namespace mindspore {
 namespace session {
@@ -187,6 +188,12 @@ int TrainSession::BuildKernel(const KernelGraph *kernel_graph) {
     }
     lite::Context context;
     context.deviceCtx.type = lite::DeviceType::DT_CPU;
+    auto prim = GetValueNode<std::shared_ptr<lite::PrimitiveValue>>(anf_register.cnode->input(0));
+    auto ret = prim->GetPrimitive()->InferShape(anf_register.input_tensor, anf_register.output_tensor);
+    if (0 != ret) {
+      MS_LOG(ERROR) << "InferShape failed, node : " << kernel_name;
+      return ret;
+    }
     auto *kernel = lite::KernelFactory::GetInstance()->GetOp(anf_register.input_tensor, anf_register.output_tensor,
                                                              anf_register.cnode, &context);
     if (nullptr == kernel) {
