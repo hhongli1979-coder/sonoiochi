@@ -23,55 +23,53 @@
 #include "src/backend/arm/opclib/op_base.h"
 
 //#define tile_num 8
-#define TILE_NUM 8
+constexpr int TILE_NUM = 8;
 
 struct Packed {
-    bool packed_;
-    void *data_;
-    int n_dim_;
+  bool packed_;
+  void *data_;
+  int n_dim_;
 
-    size_t data_size_;
-    // data type
-    ~Packed() {
-        if (data_ != nullptr) {
-            free(data_);
-            data_ = nullptr;
-        }
+  size_t data_size_;
+  // data type
+  ~Packed() {
+    if (data_ != nullptr) {
+      free(data_);
+      data_ = nullptr;
     }
+  }
 };
-
 
 struct ConvParameter {
-    OpParameter op_parameter;
-    int kernel_h_;
-    int kernel_w_;
-    int stride_h_;
-    int stride_w_;
-    int dilation_h_;
-    int dilation_w_;
-    int pad_h_;
-    int pad_w_;
-    int pad_u_;
-    int pad_d_;
-    int pad_l_;
-    int pad_r_;
-    int group_;
-    int n_dim_;
-    char pad_mode_[100];
-    int input_batch_;
-    int input_h_;
-    int input_w_;
-    int input_channel_;
-    int output_batch_;
-    int output_h_;
-    int output_w_;
-    int output_channel_;
-    QuantArg quant_arg_;
-    char act_type_[100];
-    char fmk_type_[100];
-    char format_[100];
-    char quant_type_[100];
+  OpParameter op_parameter;
+  int kernel_h_;
+  int kernel_w_;
+  int stride_h_;
+  int stride_w_;
+  int dilation_h_;
+  int dilation_w_;
+  int pad_h_;
+  int pad_w_;
+  int pad_u_;
+  int pad_d_;
+  int pad_l_;
+  int pad_r_;
+  int group_;
+  int n_dim_;
+  char pad_mode_[100];
+  int input_batch_;
+  int input_h_;
+  int input_w_;
+  int input_channel_;
+  int output_batch_;
+  int output_h_;
+  int output_w_;
+  int output_channel_;
+  QuantArg quant_arg_;
+  ActivationTypeEnum act_type_;
+  char fmk_type_[100];
+  char format_[100];
+  char quant_type_[100];
 };
-
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_PARAMETER_H

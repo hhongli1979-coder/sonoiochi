@@ -53,7 +53,7 @@ void InitConvParam(const CNodePtr &kernel_node, ConvParameter *conv_param) {
 
   // todo
   if (std::string(anf_pad_mode) == pad_same) {
-//    conv_param->pad_mode_ = pad_same.c_str();
+    //    conv_param->pad_mode_ = pad_same.c_str();
     conv_param->pad_h_ = ((conv_param->output_h_ - 1) * conv_param->stride_h_ +
                           (conv_param->kernel_h_ - 1) * conv_param->dilation_h_ + 1 - conv_param->input_h_) /
                          2;
@@ -107,8 +107,7 @@ void CalculateOutActivationRange(uint8_t &out_min, uint8_t &out_max, ConvParamet
 
   auto act_type = conv_param->act_type_;
   ActivationType lite_act_type;
-  std::string act_type_name = "relu";
-  if (act_type == act_type_name) {
+  if (act_type == ACTIVATION_RELU) {
   }
   conv_param->quant_arg_.out_act_min_ = minimum;
   conv_param->quant_arg_.out_act_max_ = maximum;
