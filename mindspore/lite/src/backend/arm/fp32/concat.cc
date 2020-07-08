@@ -15,14 +15,14 @@
  */
 
 #include "src/backend/arm/fp32/concat.h"
-#include "schema/ms_generated.h"
-#include "src/op_registry.h"
 #include "src/backend/arm/opclib/concat.h"
 #include "src/backend/arm/base/common.h"
+#include "src/kernel_registry.h"
+#include "schema/anf_ir_generated.h"
 
+using mindspore::lite::KernelRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
-using mindspore::lite::OpRegistrar;
-using mindspore::lite::OpT_Concat;
+using mindspore::schema::PrimitiveType_Concat;
 
 namespace mindspore::kernel {
 namespace {
@@ -103,16 +103,16 @@ kernel::LiteKernel *CpuConcatFp32KernelCreator(const std::vector<tensor::Tensor 
   auto *kernel = new ConcatCPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
+    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name << ", type: "
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;
     return nullptr;
   }
 
   ret = kernel->Init();
   if (0 != ret) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name << ", type: "
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;
     return nullptr;
   }

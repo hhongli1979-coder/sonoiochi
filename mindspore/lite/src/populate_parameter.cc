@@ -33,6 +33,7 @@
 #include "schema/anf_ir_generated.h"
 #include "backend/arm/opclib/arg_min_max.h"
 #include "backend/arm/opclib/cast.h"
+#include "backend/arm/opclib/concat.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore::kernel {
@@ -410,8 +411,6 @@ OpParameter *PopulateParameter(const schema::CNode *cNode) {
       return reinterpret_cast<OpParameter *>(PopulateArgMinMaxParam(*cNode));
     case schema::PrimitiveType_Cast:
       return reinterpret_cast<OpParameter *>(PopulateCastParam(*cNode));
-    case schema::PrimitiveType_ExpandDims:
-      return reinterpret_cast<OpParameter *>(PopulateExpandDimsParam(*cNode));
     case schema::PrimitiveType_Ceil:
       return reinterpret_cast<OpParameter *>(PopulateCeilParameter(*cNode));
     case schema::PrimitiveType_Concat:

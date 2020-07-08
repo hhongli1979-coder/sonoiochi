@@ -77,9 +77,9 @@ int ArgMinMaxCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuArgMaxFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                  const std::vector<tensor::Tensor *> &outputs,
-                                                  OpParameter *opParameter, const lite::Context *ctx,
-                                                  const kernel::KernelKey &desc) {
+                                               const std::vector<tensor::Tensor *> &outputs,
+                                               OpParameter *opParameter, const lite::Context *ctx,
+                                               const kernel::KernelKey &desc) {
   MS_EXCEPTION_IF_NULL(opParameter);
   MS_ASSERT(desc.type == PrimitiveType_ArgMax);
   auto *kernel = new ArgMinMaxCPUKernel((OpParameter *)opParameter, inputs, outputs, true);
@@ -98,9 +98,9 @@ kernel::LiteKernel *CpuArgMaxFp32KernelCreator(const std::vector<tensor::Tensor 
 }
 
 kernel::LiteKernel *CpuArgMinFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                  const std::vector<tensor::Tensor *> &outputs,
-                                                  OpParameter *opParameter, const lite::Context *ctx,
-                                                  const kernel::KernelKey &desc) {
+                                               const std::vector<tensor::Tensor *> &outputs,
+                                               OpParameter *opParameter, const lite::Context *ctx,
+                                               const kernel::KernelKey &desc) {
   MS_EXCEPTION_IF_NULL(opParameter);
   MS_ASSERT(desc.type == PrimitiveType_ArgMin);
   auto *kernel = new ArgMinMaxCPUKernel((OpParameter *)opParameter, inputs, outputs, false);
@@ -111,13 +111,13 @@ kernel::LiteKernel *CpuArgMinFp32KernelCreator(const std::vector<tensor::Tensor 
   if (ret != 0) {
     delete kernel;
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name << ", type: "
-                  << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     return nullptr;
   }
   ret = kernel->InferShape();
   if (ret != 0) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name << ", type: " 
-                  << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name << ", type: "
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;
     return nullptr;
   }

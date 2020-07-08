@@ -19,7 +19,7 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "schema/ms_generated.h"
+#include "schema/anf_ir_generated.h"
 #include "ir/anf.h"
 
 namespace mindspore::kernel {
