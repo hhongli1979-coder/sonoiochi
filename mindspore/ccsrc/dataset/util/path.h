@@ -44,6 +44,8 @@ class Path {
     struct dirent *entry_;
   };
 
+  Path();
+
   explicit Path(const std::string &);
 
   explicit Path(const char *);
@@ -58,7 +60,7 @@ class Path {
 
   Path &operator=(Path &&) noexcept;
 
-  std::string toString() const { return path_; }
+  const std::string &toString() const { return path_; }
 
   Path operator+(const Path &);
 
@@ -77,6 +79,18 @@ class Path {
   Path operator/(const std::string &);
 
   Path operator/(const char *);
+
+  bool operator==(const Path &rhs) const { return (path_ == rhs.path_); }
+
+  bool operator!=(const Path &rhs) const { return (path_ != rhs.path_); }
+
+  bool operator<(const Path &rhs) const { return (path_ < rhs.path_); }
+
+  bool operator>(const Path &rhs) const { return (path_ > rhs.path_); }
+
+  bool operator<=(const Path &rhs) const { return (path_ <= rhs.path_); }
+
+  bool operator>=(const Path &rhs) const { return (path_ >= rhs.path_); }
 
   bool Exists();
 

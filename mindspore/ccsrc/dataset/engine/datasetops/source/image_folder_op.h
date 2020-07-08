@@ -16,12 +16,12 @@
 #ifndef DATASET_ENGINE_DATASETOPS_SOURCE_IMAGE_FOLDER_OP_H_
 #define DATASET_ENGINE_DATASETOPS_SOURCE_IMAGE_FOLDER_OP_H_
 
-#include <deque>
+#include <atomic>
 #include <memory>
-#include <queue>
 #include <string>
 #include <algorithm>
 #include <map>
+#include <mutex>
 #include <set>
 #include <utility>
 #include <vector>
@@ -43,10 +43,6 @@ namespace dataset {
 // Forward declares
 template <typename T>
 class Queue;
-
-using ImageLabelPair = std::shared_ptr<std::pair<std::string, int32_t>>;
-using FolderImagesPair = std::shared_ptr<std::pair<std::string, std::queue<ImageLabelPair>>>;
-
 class ImageFolderOp : public ParallelOp, public RandomAccessOp {
  public:
   class Builder {
@@ -224,7 +220,7 @@ class ImageFolderOp : public ParallelOp, public RandomAccessOp {
   // @param ImageLabelPair pair - <imagefile,label>
   // @param TensorRow row - image & label read into this tensor row
   // @return Status - The error code return
-  Status LoadTensorRow(row_id_type row_id, ImageLabelPair pair, TensorRow *row);
+  Status LoadTensorRow(row_id_type row_id, TensorRow *row);
 
   // @param const std::vector<int64_t> &keys - keys in ioblock
   // @param std::unique_ptr<DataBuffer> db
@@ -263,11 +259,15 @@ class ImageFolderOp : public ParallelOp, public RandomAccessOp {
   int64_t buf_cnt_;
   int64_t sampler_ind_;
   int64_t dirname_offset_;
+  std::atomic<int64_t> all_guys_in_;
   WaitPost wp_;
-  std::vector<ImageLabelPair> image_label_pairs_;
+  WaitPost pre_scan_wp_;
   QueueList<std::unique_ptr<IOBlock>> io_block_queues_;  // queues of IOBlocks
-  std::unique_ptr<Queue<std::string>> folder_name_queue_;
-  std::unique_ptr<Queue<FolderImagesPair>> image_name_queue_;
+  std::unique_ptr<Queue<Path>> folder_name_queue_;
+  std::mutex map_mux_;
+  std::map<Path, std::unique_ptr<std::set<Path>>> all_;
+  std::map<row_id_type, const Path *> file_index_;
+  std::map<row_id_type, int32_t> label_index_;
 };
 }  // namespace dataset
 }  // namespace mindspore

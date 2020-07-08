@@ -33,6 +33,8 @@ char Path::separator_ = '\\';
 char Path::separator_ = '/';
 #endif
 
+Path::Path() : path_("") {}
+
 Path::Path(const std::string &s) : path_(s) {}
 
 Path::Path(const char *p) : path_(p) {}

@@ -314,6 +314,7 @@ Status Tensor::CreateTensor(std::shared_ptr<Tensor> *ptr, const dataengine::Byte
 
 Status Tensor::CreateTensor(std::shared_ptr<Tensor> *ptr, const std::string &file_path) {
   std::ifstream fs;
+  fs.rdbuf()->pubsetbuf(0,0);
   fs.open(file_path, std::ios::binary | std::ios::in);
   CHECK_FAIL_RETURN_UNEXPECTED(!fs.fail(), "Fail to open file: " + file_path);
   int64_t num_bytes = fs.seekg(0, std::ios::end).tellg();
