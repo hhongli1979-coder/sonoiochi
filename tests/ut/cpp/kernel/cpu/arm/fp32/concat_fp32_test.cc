@@ -20,8 +20,7 @@
 #include "common/common_test.h"
 #include "mindspore/lite/src/backend/arm/fp32/concat.h"
 #include "mindspore/lite/src/backend/arm/opclib/opclib.h"
-#include "mindspore/lite/src/op_factory.h"
-#include "mindspore/lite/src/op_registry.h"
+#include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 
 namespace mindspore {
@@ -152,13 +151,12 @@ TEST_F(TestConcatFp32, Concat2_test_0) {
   outputs_tensor.push_back(&output0_tensor);
 
   ConcatParameter op_param;
-  op_param.op_parameter_.type = mindspore::lite::OpT_Concat;
+  op_param.op_parameter_.type = schema::PrimitiveType_Concat;
   op_param.axis_ = 1;
-  kernel::KernelDesc desc = {kernel::OP_ARCH::kCPU, lite::OpT_Concat};
-  auto creator = lite::OpRegistry::GetInstance()->GetOpCreator(desc);
+  kernel::KernelKey desc = {kernel::OP_ARCH::kCPU, schema::PrimitiveType_Concat};
+  auto creator = lite::KernelRegistry::GetInstance()->GetOpCreator(desc);
   ASSERT_NE(creator, nullptr);
-  kernel::LiteKernel *kernel = creator(inputs_tensor, outputs_tensor, (const OpParameter *)&op_param, nullptr,
-    kernel::KernelDesc());
+  kernel::LiteKernel *kernel = creator(inputs_tensor, outputs_tensor, (OpParameter *)&op_param, nullptr, desc);
   ASSERT_NE(kernel, nullptr);
   auto output_tensor_shape = output0_tensor.shape();
   ASSERT_EQ(output_tensor_shape, output_shape);

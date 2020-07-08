@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 #include "src/backend/arm/fp32/ceil.h"
-#include "schema/ms_generated.h"
-#include "src/op_registry.h"
+#include "schema/anf_ir_generated.h"
 #include "session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/ceil.h"
+#include "src/kernel_registry.h"
 
-using mindspore::lite::OpRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
-using mindspore::lite::OpT_Ceil;
+using mindspore::schema::PrimitiveType_Ceil;
+using mindspore::lite::KernelRegistrar;
 
 namespace mindspore::kernel {
 namespace {
@@ -53,14 +53,14 @@ int CeilCPUKernel::Run() {
 
 kernel::LiteKernel *CpuCeilFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                              const std::vector<tensor::Tensor *> &outputs,
-                                             const OpParameter *opParameter, const lite::Context *ctx,
-                                             const kernel::KernelDesc &desc) {
+                                             OpParameter *opParameter, const lite::Context *ctx,
+                                             const kernel::KernelKey &desc) {
   MS_EXCEPTION_IF_NULL(opParameter);
   auto *kernel = new CeilCPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name << ", type: "
-                  << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;
     return nullptr;
   }
@@ -68,12 +68,12 @@ kernel::LiteKernel *CpuCeilFp32KernelCreator(const std::vector<tensor::Tensor *>
   ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name << ", type: "
-                  << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;
     return nullptr;
   }
   return kernel;
 }
 
-REG_OP(kCPU, OpT_Ceil, CpuCeilFp32KernelCreator)
+REG_OP(kCPU, PrimitiveType_Ceil, CpuCeilFp32KernelCreator)
 }  // namespace mindspore::kernel
