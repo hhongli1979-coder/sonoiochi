@@ -38,6 +38,7 @@
 #endif
 namespace py = pybind11;
 
+using CNode = mindspore::CNode;
 using FuncGraph = mindspore::FuncGraph;
 using EnvInstance = mindspore::EnvInstance;
 using ExecutorPy = mindspore::pipeline::ExecutorPy;
@@ -85,8 +86,17 @@ PYBIND11_MODULE(_c_expression, m) {
          py::arg("broadcast_params") = py::dict(), "Build data graph.")
     .def("has_compiled", &ExecutorPy::HasCompiled, py::arg("phase") = py::str(""), "get if cell compiled.")
     .def("run_init_graph", &ExecutorPy::RunInitGraph, "Run init Graph.");
+
+  // CNode interface
+  (void)py::class_<CNode, mindspore::CNodePtr>(m, "CNode")
+    .def("expanded_str", (std::string(mindspore::CNode::*)(int) const) & mindspore::CNode::DebugString,
+         "Get CNode string representation with specified expansion level.");
+
   // Class Graph interface
-  (void)py::class_<FuncGraph, mindspore::FuncGraphPtr>(m, "FuncGraph").def(py::init());
+  (void)py::class_<FuncGraph, mindspore::FuncGraphPtr>(m, "FuncGraph")
+    .def(py::init())
+    .def("str", &FuncGraph::ToString, "Get FuncGraph string representation.")
+    .def("get_return", &FuncGraph::get_return, "Get return node of FuncGraph");
 
   (void)py::class_<EnvInstance, std::shared_ptr<EnvInstance>>(m, "EnvInstance_")
     .def_readonly(mindspore::PYTHON_ENVINSTANCE_FLAG, &mindspore::EnvInstance::parse_info_)
