@@ -26,8 +26,8 @@
 #include "dataset/engine/datasetops/filter_op.h"
 #include "dataset/engine/datasetops/source/celeba_op.h"
 #include "dataset/engine/datasetops/source/cifar_op.h"
-#include "dataset/engine/datasetops/source/clue_op.h"
 #include "dataset/engine/datasetops/source/coco_op.h"
+#include "dataset/engine/datasetops/source/factory_op.h"
 #include "dataset/engine/datasetops/source/image_folder_op.h"
 #include "dataset/engine/datasetops/source/manifest_op.h"
 #include "dataset/engine/datasetops/source/mnist_op.h"
@@ -71,13 +71,13 @@ static std::unordered_map<uint32_t, pFunction> g_parse_op_func_ = {
   {kManifest, &DEPipeline::ParseManifestOp},
   {kVoc, &DEPipeline::ParseVOCOp},
   {kCoco, &DEPipeline::ParseCocoOp},
+  {kFactory, &DEPipeline::ParseFactoryOp},
   {kCifar10, &DEPipeline::ParseCifar10Op},
   {kCifar100, &DEPipeline::ParseCifar100Op},
   {kCelebA, &DEPipeline::ParseCelebAOp},
   {kRandomData, &DEPipeline::ParseRandomDataOp},
   {kTextFile, &DEPipeline::ParseTextFileOp},
-  {kBuildVocab, &DEPipeline::ParseBuildVocabOp},
-  {kClue, &DEPipeline::ParseClueOp}};
+  {kBuildVocab, &DEPipeline::ParseBuildVocabOp}};
 
 DEPipeline::DEPipeline() : iterator_(nullptr) {
   try {
@@ -1058,6 +1058,40 @@ Status DEPipeline::ParseCocoOp(const py::dict &args, std::shared_ptr<DatasetOp> 
   return Status::OK();
 }
 
+Status DEPipeline::ParseFactoryOp(const py::dict &args, std::shared_ptr<DatasetOp> *ptr,
+                                  std::shared_ptr<DatasetOp> *bottom) {
+  if (args["adapter_name"].is_none()) {
+    std::string err_msg = "Error: No adapter specified";
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+
+  if (args["adapter_args"].is_none()) {
+    std::string err_msg = "Error: No arguments of adapter specified";
+    RETURN_STATUS_UNEXPECTED(err_msg);
+  }
+
+  std::shared_ptr<FactoryOp::Builder> builder = std::make_shared<FactoryOp::Builder>();
+  (void)builder->SetDataAdapterName(ToString(args["adapter_name"]));
+  (void)builder->SetDataAdapterArgs(args["adapter_args"]);
+  for (auto arg : args) {
+    std::string key = py::str(arg.first);
+    py::handle value = arg.second;
+    if (!value.is_none()) {
+      if (key == "num_parallel_workers") {
+        (void)builder->SetNumWorkers(ToInt(value));
+      } else if (key == "sampler") {
+        auto create = py::reinterpret_borrow<py::object>(value).attr("create");
+        std::shared_ptr<Sampler> sampler = create().cast<std::shared_ptr<Sampler>>();
+        (void)builder->SetSampler(std::move(sampler));
+      }
+    }
+  }
+  std::shared_ptr<FactoryOp> op;
+  RETURN_IF_NOT_OK(builder->Build(&op));
+  *ptr = op;
+  return Status::OK();
+}
+
 Status DEPipeline::ParseCifar10Op(const py::dict &args, std::shared_ptr<DatasetOp> *top,
                                   std::shared_ptr<DatasetOp> *bottom) {
   // Required arguments
@@ -1355,73 +1389,6 @@ Status DEPipeline::ParseBuildVocabOp(const py::dict &args, std::shared_ptr<Datas
   std::shared_ptr<BuildVocabOp> op;
   RETURN_IF_NOT_OK(builder->Build(&op));
   *top = op;
-  return Status::OK();
-}
-
-Status DEPipeline::ParseClueOp(const py::dict &args, std::shared_ptr<DatasetOp> *top,
-                               std::shared_ptr<DatasetOp> *bottom) {
-  std::vector<std::string> files_list;
-  std::shared_ptr<ClueOp::Builder> builder = std::make_shared<ClueOp::Builder>();
-  if (!args["dataset_files"].is_none()) {
-    files_list = ToStringVector(args["dataset_files"]);
-    (void)builder->SetClueFilesList(files_list);
-  } else {
-    RETURN_STATUS_UNEXPECTED("Error: dataset_files is missing");
-  }
-  // Optional arguments
-  bool shuffle_required = false;
-  int64_t num_devices = 0;
-  for (auto arg : args) {
-    std::string key = py::str(arg.first);
-    py::handle value = arg.second;
-    if (!value.is_none()) {
-      if (key == "num_parallel_workers") {
-        (void)builder->SetNumWorkers(ToInt(value));
-      } else if (key == "shuffle_files") {
-        (void)builder->SetShuffleFiles(ToBool(value));
-      } else if (key == "shuffle_global") {
-        shuffle_required = ToBool(value);
-      } else if (key == "num_samples") {
-        (void)builder->SetNumSamples(ToInt(value));
-      } else if (key == "num_shards") {
-        num_devices = ToInt(value);
-        (void)builder->SetNumDevices(num_devices);
-      } else if (key == "shard_id") {
-        (void)builder->SetDeviceId(ToInt(value));
-      } else if (key == "cols_to_keyword") {
-        std::map<std::string, std::string> map_dict;
-        for (auto p : py::reinterpret_borrow<py::dict>(value)) {
-          if (!p.second.is_none()) {
-            map_dict.insert({ToString(p.first), ToString(p.second)});
-          } else {
-            map_dict.insert({ToString(p.first), ToString(p.first)});
-          }
-        }
-        (void)builder->SetColsKeyMap(map_dict);
-      }
-    }
-  }
-
-  std::shared_ptr<ClueOp> clue_op;
-  RETURN_IF_NOT_OK(builder->Build(&clue_op));
-  RETURN_IF_NOT_OK(tree_->AssociateNode(clue_op));
-  *top = clue_op;
-
-  if (shuffle_required) {
-    std::shared_ptr<DatasetOp> shuffle_op = nullptr;
-    int64_t shuffle_size = 0;
-    int64_t num_rows = 0;
-
-    // First, get the number of rows in the dataset and then compute the shuffle size
-    RETURN_IF_NOT_OK(ClueOp::CountAllFileRows(files_list, &num_rows));
-    RETURN_IF_NOT_OK(ComputeShuffleSize(files_list.size(), num_devices, num_rows, 0, &shuffle_size));
-
-    // Add the shuffle op over top of this op and return the subtree (top/bottom) to caller
-    RETURN_IF_NOT_OK(AddShuffleOp(shuffle_size, clue_op, &shuffle_op));
-    *top = shuffle_op;
-    *bottom = clue_op;
-  }
-
   return Status::OK();
 }
 

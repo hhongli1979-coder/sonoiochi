@@ -17,8 +17,8 @@
 
 #include "dataset/api/de_pipeline.h"
 #include "dataset/engine/datasetops/source/cifar_op.h"
-#include "dataset/engine/datasetops/source/clue_op.h"
 #include "dataset/engine/datasetops/source/coco_op.h"
+#include "dataset/engine/datasetops/source/factory_op.h"
 #include "dataset/engine/datasetops/source/image_folder_op.h"
 #include "dataset/engine/datasetops/source/io_block.h"
 #include "dataset/engine/datasetops/source/manifest_op.h"
@@ -231,17 +231,6 @@ void bindDatasetOps(py::module *m) {
       return count;
     });
 
-  (void)py::class_<ClueOp, DatasetOp, std::shared_ptr<ClueOp>>(*m, "ClueOp")
-    .def_static("get_num_rows", [](const py::list &files) {
-      int64_t count = 0;
-      std::vector<std::string> filenames;
-      for (auto file : files) {
-        file.is_none() ? (void)filenames.emplace_back("") : filenames.push_back(py::str(file));
-      }
-      THROW_IF_ERROR(ClueOp::CountAllFileRows(filenames, &count));
-      return count;
-    });
-
   (void)py::class_<VOCOp, DatasetOp, std::shared_ptr<VOCOp>>(*m, "VOCOp")
     .def_static("get_num_rows",
                 [](const std::string &dir, const std::string &task_type, const std::string &task_mode,
@@ -266,6 +255,12 @@ void bindDatasetOps(py::module *m) {
     .def_static("get_num_rows", [](const std::string &dir, const std::string &file, const std::string &task) {
       int64_t count = 0;
       THROW_IF_ERROR(CocoOp::CountTotalRows(dir, file, task, &count));
+      return count;
+    });
+  (void)py::class_<FactoryOp, DatasetOp, std::shared_ptr<FactoryOp>>(*m, "FactoryOp")
+    .def_static("get_num_rows", [](const std::string &name, const py::dict &args) {
+      int64_t count = 0;
+      THROW_IF_ERROR(FactoryOp::CountTotalRows(name, args, &count));
       return count;
     });
 }
@@ -864,13 +859,13 @@ PYBIND11_MODULE(_c_dataengine, m) {
     .value("MANIFEST", OpName::kManifest)
     .value("VOC", OpName::kVoc)
     .value("COCO", OpName::kCoco)
+    .value("FACTORY", OpName::kFactory)
     .value("CIFAR10", OpName::kCifar10)
     .value("CIFAR100", OpName::kCifar100)
     .value("RANDOMDATA", OpName::kRandomData)
     .value("BUILDVOCAB", OpName::kBuildVocab)
     .value("CELEBA", OpName::kCelebA)
-    .value("TEXTFILE", OpName::kTextFile)
-    .value("CLUE", OpName::kClue);
+    .value("TEXTFILE", OpName::kTextFile);
 
   (void)py::enum_<JiebaMode>(m, "JiebaMode", py::arithmetic())
     .value("DE_JIEBA_MIX", JiebaMode::kMix)
