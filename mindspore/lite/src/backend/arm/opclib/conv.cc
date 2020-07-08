@@ -14,25 +14,26 @@
  * limitations under the License.
  */
 
+#include <string.h>
 #include "src/backend/arm/opclib/winograd_transform.h"
 
 extern "C" {
 #ifdef ENABLE_ARM64
 #ifdef ENABLE_FP16
 void IndirectGemmFp16_16x8(float16_t *output, float16_t *input, float16_t *weight, float16_t *bias, size_t step,
-                           size_t ic4, size_t oc8, size_t offset, size_t mode, size_t writeC4, size_t relu, size_t relu6);
+                           size_t ic4, size_t oc8, size_t offset, size_t mode, size_t writeC4, size_t relu,
+                           size_t relu6);
 #endif
-#elif ENABLE_ARM32
 void IndirectGemmInt16to32_8x4(int32_t *dst, const int16_t *src, const int16_t *weight, size_t ic8, size_t oc4,
                                size_t offset);
-#else
 #endif
 }
 
 #ifdef ENABLE_FP16
 #ifndef __aarch64__
 void IndirectGemmFp16_16x8(float16_t *output, float16_t *input, float16_t *weight, float16_t *bias, size_t step,
-                           size_t ic4, size_t out_channel, size_t offset, size_t mode, size_t writeC4, size_t relu, size_t relu6) {
+                           size_t ic4, size_t out_channel, size_t offset, size_t mode, size_t writeC4, size_t relu,
+                           size_t relu6) {
   int tile_n = 16;
   int out_channel_block = 8;
   int oc8 = UP_DIV(out_channel, out_channel_block);
@@ -65,8 +66,8 @@ void IndirectGemmFp16_16x8(float16_t *output, float16_t *input, float16_t *weigh
 }
 
 void IndirectGemmFp16_16x8_tmp(float16_t *output, float16_t *input, float16_t *weight, const float16_t *bias,
-                               size_t step, size_t ic4, size_t output_channel, size_t offset, size_t mode, size_t writeC4, size_t relu,
-                               size_t relu6) {
+                               size_t step, size_t ic4, size_t output_channel, size_t offset, size_t mode,
+                               size_t writeC4, size_t relu, size_t relu6) {
   int tile_num = 16;
   if (mode) {
     for (int i = 0; i < tile_num; i++) {
@@ -107,7 +108,7 @@ void IndirectGemmFp16_16x8_tmp(float16_t *output, float16_t *input, float16_t *w
 
 void Conv3x3Uint8Gemm(int32_t *dst, const int16_t *src, const int16_t *weight, int oc, int ic8, size_t real_cal_num) {
   int oc4 = UP_DIV(oc, 4);
-#ifdef ENABLE_ARM32
+#ifdef MS_USE_NEON
   IndirectGemmInt16to32_8x4(dst, src, weight, ic8, oc4, oc4 * 4 * 16 * sizeof(int32_t));
 #else
   for (int c = 0; c < oc4; c++) {
@@ -160,6 +161,14 @@ void ConvFp32(float *input_data, Packed *packed_weight, const float *bias_data, 
   int out_w = conv_param->output_w_;
   int out_channel = conv_param->output_channel_;
 
+  int is_relu = 0, is_relu6 = 0;
+  if (conv_param->act_type_ == ACTIVATION_RELU) {
+    is_relu = 1;
+  } else if (conv_param->act_type_ == ACTIVATION_RELU6) {
+    is_relu6 = 1;
+  } else {
+  }
+
   // todo
   int thread_count = 1;
   int tile_n = 8;
@@ -199,19 +208,19 @@ void ConvFp32(float *input_data, Packed *packed_weight, const float *bias_data, 
       if (real_cal_num == tile_n) {
         float *gemm_output = output_data + out_offset;
         IndirectGemmFp32_8x8(gemm_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel,
-                             output_offset, 0, 0, 0, 0);
+                             output_offset, 0, 0, is_relu, is_relu6);
       } else {
         // res part
         float *tmp_output = (float *)malloc(tile_n * out_channel * sizeof(float));
         IndirectGemmFp32_8x8(tmp_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel,
-                             output_offset, 0, 0, 0, 0);
+                             output_offset, 0, 0, is_relu, is_relu6);
         memcpy(output_data + out_offset, tmp_output, real_cal_num * out_channel * sizeof(float));
         free(tmp_output);
       }
     }
   }
 
-  delete packed_input;
+  free(packed_input->data_);
 }
 
 // fp32 conv1x1 strassen matmul
@@ -477,8 +486,8 @@ void Conv3x3Fp16(float16_t *input_data, float16_t *transed_weight, const float16
                                 conv_param);
 
       // todo GEMM
-      IndirectGemmFp16_16x8(tmp_dst_buffer, tile_buffer, transed_weight, NULL, 36, ic4,
-                                oc8 * C8NUM, oc8 * C8NUM * 36 * sizeof(float16_t), 1, 1, 0, 0);
+      IndirectGemmFp16_16x8(tmp_dst_buffer, tile_buffer, transed_weight, NULL, 36, ic4, oc8 * C8NUM,
+                            oc8 * C8NUM * 36 * sizeof(float16_t), 1, 1, 0, 0);
 
       Conv3x3Fp16OutputTransform(tmp_dst_buffer, tmp_out, bias_data, start_index, real_cal_num, out_w_block,
                                  conv_param);
@@ -560,13 +569,13 @@ void ConvUint8(uint8_t *input_data, Packed *packed_weight, const int32_t *bias_d
       int out_offset = thread_id * tile_n * out_channel + out_batch_offset;
       if (real_cal_num == tile_n) {
         uint8_t *gemm_output = output_data + out_offset;
-//        IndirectGemmFp32_8x8(gemm_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel,
-//                             output_offset, 0, 0, 0, 0);
+        //        IndirectGemmFp32_8x8(gemm_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel,
+        //                             output_offset, 0, 0, 0, 0);
       } else {
         // res part
         uint8_t *tmp_output = (uint8_t *)malloc(tile_n * out_channel * sizeof(uint8_t));
-//        IndirectGemmFp32_8x8(tmp_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel,
-//                             output_offset, 0, 0, 0, 0);
+        //        IndirectGemmFp32_8x8(tmp_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel,
+        //                             output_offset, 0, 0, 0, 0);
         memcpy(output_data + out_offset, tmp_output, real_cal_num * out_channel * sizeof(uint8_t));
         free(tmp_output);
       }
@@ -577,7 +586,7 @@ void ConvUint8(uint8_t *input_data, Packed *packed_weight, const int32_t *bias_d
 }
 
 // uint8 convolution 3x3
-void Conv3x3Uint8(uint8_t *input_data, int16_t *transed_weight, const int32_t *bias_data, uint8_t *output_data,
+void Conv3x3Uint8(int16_t *input_data, int16_t *transed_weight, const int32_t *bias_data, uint8_t *output_data,
                   ConvParameter *conv_param) {
   // todo
   int thread_count = 1;

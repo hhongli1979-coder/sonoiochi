@@ -22,20 +22,19 @@
 #include <stdlib.h>
 
 struct QuantArg {
-  int *input_zero_point_{};  // store per layer or per channel value
-  double *input_scale_{};
-  int *weight_zero_point_{};
-  double *weight_scale_{};
-  int *output_zero_point_{};
-  double *output_scale_{};
-  double *real_multiplier_{};
-  int32_t out_act_min_{};
-  int32_t out_act_max_{};
-  bool per_layer_{};
-  int left_shift_{};
-  int right_shift_{};
-  int quant_multiplier_{};
-  ~QuantArg();
+  double input_scale_;
+  double weight_scale_;
+  double output_scale_;
+  double real_multiplier_;
+  int32_t out_act_min_;
+  int32_t out_act_max_;
+  int32_t input_zero_point_;  // store per layer or per channel value
+  int32_t weight_zero_point_;
+  int32_t output_zero_point_;
+  int32_t left_shift_;
+  int32_t right_shift_;
+  int32_t quant_multiplier_;
+  bool per_layer_;
 };
 
 struct QuantConcatParam {
@@ -51,14 +50,13 @@ struct QuantConcatParam {
   ~QuantConcatParam();
 };
 
-inline void QuantizeMultiplier(double double_multiplier, int32_t *quantized_multiplier,
-                               int *shift) {
+inline void QuantizeMultiplier(double double_multiplier, int32_t *quantized_multiplier, int *shift) {
   if (quantized_multiplier == nullptr || shift == nullptr) {
     return;
   }
   if (double_multiplier == 0.) {
     *quantized_multiplier = 0;
-    * shift =0;
+    *shift = 0;
     return;
   }
   const double q = frexp(double_multiplier, shift);

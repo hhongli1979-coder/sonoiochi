@@ -17,7 +17,6 @@
 #include "src/backend/arm/fp16/convolution_3x3_fp16.h"
 #include "schema/anf_ir_generated.h"
 #include "src/kernel_registry.h"
-#include "src/backend/arm/base/convolution_common.h"
 
 using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -52,58 +51,27 @@ int Convolution3x3FP16CPUKernel::Init() {
   transformed_filter_addr_ = (float16_t *)malloc(transformed_size);
   memset(transformed_filter_addr_, 0, transformed_size);
 
-  int new_bias_size = oC8 * C8NUM * sizeof(float16_t);
+  size_t new_bias_size = oC8 * C8NUM * sizeof(float16_t);
   bias_data_ = reinterpret_cast<float16_t *>(malloc(new_bias_size));
   memset(bias_data_, 0, new_bias_size);
-  if (inputs_.size() == 3) {
-    auto ori_bias_addr = reinterpret_cast<float16_t *>(inputs_.at(2)->Data());
+  if (inputs_.size() == kInputSize2) {
+    auto ori_bias_addr = reinterpret_cast<float16_t *>(inputs_.at(kBiasIndex)->Data());
     memcpy(bias_data_, ori_bias_addr, output_channel * sizeof(float16_t));
   } else {
-    MS_ASSERT(inputs_.size() == 2);
+    MS_ASSERT(inputs_.size() == kInputSize1);
   }
 
-  float16_t * weight_data = reinterpret_cast<float16_t *>(inputs_.at(1)->Data());
+  float16_t * weight_data = reinterpret_cast<float16_t *>(inputs_.at(kWeightIndex)->Data());
   ProcessFilterFp16(weight_data, transformed_filter_addr_, (ConvParameter *)opParameter);
-  return 0;
-}
-
-int Convolution3x3FP16CPUKernel::InferShape() {
-  if (2 != this->inputs_.size() && 3 != this->inputs_.size()) {
-    MS_LOG(ERROR) << "Add should has two or three inputs";
-    return -1;
-  }
-  if (1 != this->outputs_.size()) {
-    MS_LOG(ERROR) << "Add should has one outputs";
-    return -1;
-  }
-  auto *input_tensor = inputs_.front();
-  auto *weight_tensor = inputs_.at(1);
-  auto *out_tensor = outputs_.front();
-  MS_ASSERT(input_tensor != nullptr);
-  MS_ASSERT(out_tensor != nullptr);
-
-  auto in_shape = input_tensor->shape();
-  int input_h = in_shape.at(1);
-  int input_w = in_shape.at(2);
-  int output_w = 0, output_h = 0;
-
-  ConvInferShape((ConvParameter *)opParameter, input_h, input_w, &output_h, &output_w);
-
-  std::vector<int> out_shape{input_tensor->shape()};
-  out_shape.at(1) = output_h;
-  out_shape.at(2) = output_w;
-  out_shape.at(3) = weight_tensor->shape()[3];
-  out_tensor->set_shape(out_shape);
-  out_tensor->set_data_type(input_tensor->data_type());
   return 0;
 }
 
 int Convolution3x3FP16CPUKernel::ReSize() { return 0; }
 
 int Convolution3x3FP16CPUKernel::Run() {
-  auto input_tensor = inputs_.at(0);
+  auto input_tensor = inputs_.at(kInputIndex);
   auto input_addr = reinterpret_cast<float16_t *>(input_tensor->Data());
-  auto output_addr = reinterpret_cast<float16_t *>(outputs_.at(0)->Data());
+  auto output_addr = reinterpret_cast<float16_t *>(outputs_.at(kOutputIndex)->Data());
 
   Conv3x3Fp16(input_addr, transformed_filter_addr_, bias_data_, output_addr, ((ConvParameter *)opParameter));
   return 0;

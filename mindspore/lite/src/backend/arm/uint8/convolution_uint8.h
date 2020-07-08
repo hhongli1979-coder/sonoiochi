@@ -22,34 +22,25 @@
 #include "ir/anf.h"
 #include "session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/opclib.h"
+#include "src/backend/arm/base/convolution_base.h"
 
 namespace mindspore::kernel {
-class ConvolutionUint8CPUKernel : public LiteKernel {
+class ConvolutionUint8CPUKernel : public ConvolutionBaseCPUKernel {
  public:
-  explicit ConvolutionUint8CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                                     const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs){};
+  ConvolutionUint8CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+                            const std::vector<tensor::Tensor *> &outputs)
+      : ConvolutionBaseCPUKernel(parameter, inputs, outputs) {};
   ~ConvolutionUint8CPUKernel() override {
     delete conv_param_;
     delete packed_weight_;
   };
-  void InitKernel(const CNodePtr &kernel_node);
 
   int Init() override;
-  int InferShape() override;
   int ReSize() override;
   int Run() override;
 
  private:
-  uint8_t data_shape_{0};
-  std::vector<size_t> input_shape_;
-  std::vector<size_t> weight_shape_;
-  std::vector<size_t> bias_shape_;
-  std::vector<size_t> output_shape_;
-
   ConvParameter *conv_param_{};
-  // todo
-  uint8_t *weight_data;
   Packed *packed_weight_;
 };
 }  // namespace mindspore::kernel

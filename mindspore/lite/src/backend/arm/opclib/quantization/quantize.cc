@@ -16,16 +16,6 @@
 
 #include "src/backend/arm/opclib/quantization/quantize.h"
 
-QuantArg::~QuantArg() {
-  delete input_zero_point_;
-  delete input_scale_;
-  delete weight_zero_point_;
-  delete weight_scale_;
-  delete output_zero_point_;
-  delete output_scale_;
-  delete real_multiplier_;
-}
-
 QuantConcatParam::~QuantConcatParam() {
   delete output_shape_;
   free(input_sizes_);

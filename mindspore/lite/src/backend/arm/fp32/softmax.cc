@@ -24,6 +24,11 @@ using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_SoftMax;
 
 namespace mindspore::kernel {
+namespace {
+constexpr int kInputIndex = 0;
+constexpr int kOutputIndex = 0;
+}
+
 int SoftmaxCPUKernel::Init() { return 0; }
 
 int SoftmaxCPUKernel::InferShape() {
@@ -46,8 +51,8 @@ int SoftmaxCPUKernel::InferShape() {
 int SoftmaxCPUKernel::ReSize() { return 0; }
 
 int SoftmaxCPUKernel::Run() {
-  auto input_ptr = reinterpret_cast<float *>(inputs_.at(0)->Data());
-  auto output_ptr = reinterpret_cast<float *>(outputs_.at(0)->Data());
+  auto input_ptr = reinterpret_cast<float *>(inputs_.at(kInputIndex)->Data());
+  auto output_ptr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
   Softmax(input_ptr, output_ptr, (SoftmaxParameter *)opParameter);
   return 0;
 }

@@ -57,7 +57,7 @@ void ConvUint8(uint8_t *input_data, Packed *packed_weight, const int32_t *bias_d
                ConvParameter *conv_param);
 
 // uint8 convolution 3x3
-void Conv3x3Uint8(uint8_t *input_data, int16_t *transed_weight, const int32_t *bias_data, uint8_t *output_data,
+void Conv3x3Uint8(int16_t *input_data, int16_t *transed_weight, const int32_t *bias_data, uint8_t *output_data,
                   ConvParameter *conv_param);
 
 void DwConv(const float *input_data, const float *weight_data, const float *bias_data, float *output_data,

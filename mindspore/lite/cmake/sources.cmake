@@ -107,7 +107,7 @@ set(MINNIE_SRC
 set(MINNIE_SRC
         ${MINNIE_SRC}
         ${SRC_DIR}/../lite/src/populate_parameter.cc
-        ${SRC_DIR}/../lite/src/backend/arm/base/convolution_common.cc
+        ${SRC_DIR}/../lite/src/backend/arm/base/convolution_base.cc
         ${SRC_DIR}/../lite/src/backend/arm/base/common.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/pack.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/convolution.cc

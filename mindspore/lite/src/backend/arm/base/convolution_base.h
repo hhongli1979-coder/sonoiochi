@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_CONVOLUTION_COMMON_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_CONVOLUTION_COMMON_H_
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_CONVOLUTION_BASE_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_CONVOLUTION_BASE_H_
 
 #include <vector>
 #include <string>
@@ -30,16 +30,43 @@
 #include "session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/conv.h"
 
-namespace mindspore::kernel {
 #define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
 #define BLOCK 4
 
 using mindspore::schema::PadMode;
 using mindspore::schema::QuantType;
 
-void InitConvParam(const CNodePtr &kernel_node, ConvParameter *conv_param);
+namespace mindspore::kernel {
+namespace {
+constexpr int kInputIndex = 0;
+constexpr int kWeightIndex = 1;
+constexpr int kBiasIndex = 2;
+constexpr int kOutputIndex = 0;
+constexpr int kNHWC_N = 0;
+constexpr int kNHWC_H = 1;
+constexpr int kNHWC_W = 2;
+constexpr int kNHWC_C = 3;
+constexpr int kInputSize1 = 2;
+constexpr int kInputSize2 = 3;
+}
 
+class ConvolutionBaseCPUKernel : public LiteKernel {
+ public:
+  ConvolutionBaseCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+                           const std::vector<tensor::Tensor *> &outputs)
+      : LiteKernel(parameter, inputs, outputs){};
+  ~ConvolutionBaseCPUKernel() = default;
+
+  int Init() override { return 0; };
+  int InferShape() override;
+  int ReSize() override { return 0; };
+  int Run() override { return 0; };
+};
 void InitConvParam(ConvParameter *conv_param);
+
+void InitQuantParam(ConvParameter *conv_param);
+
+void ConvInferShape(ConvParameter *param, int input_h, int input_w, int *output_h, int *output_w);
 
 void CalculateOutActivationRange(uint8_t &out_min, uint8_t &out_max, ConvParameter *conv_param);
 
@@ -51,10 +78,6 @@ inline void ConvPostFunc(float *src_data, const float *bias_data, int out_channe
     src_data[i] = src_data[i] < fp_out_act_max ? src_data[i] : fp_out_act_max;
   }
 }
-
-void InitQuantParam(ConvParameter *conv_param);
-
-void ConvInferShape(ConvParameter *param, int input_h, int input_w, int *output_h, int *output_w);
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_CONVOLUTION_COMMON_H_
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_CONVOLUTION_BASE_H_
