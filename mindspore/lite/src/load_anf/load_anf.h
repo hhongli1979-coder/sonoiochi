@@ -40,14 +40,14 @@ class AnfImporter {
  private:
   FuncGraph *Build(const schema::MetaGraph *meta_graph);
   //  void FbTest(const GraphDef *graph_def);
-  //  void ConverterIndex(const flatbuffers::Vector<unsigned int> *src_index, std::vector<unsigned int> *dst_index);
+  void ConverterIndex(const flatbuffers::Vector<unsigned int> *src_index, std::vector<unsigned int> *dst_index);
   //  void ConverterNodeType(NodeType src, AnfNodeType &dst);
   //  void ConverterFormat(const TensorDef *tensordef, std::string &format);
-  //  void ConverterTensor(const TensorDef *tensordef, ParameterPtr param);
-  //  PrimitivePtr ConverterOperatorAttr(const OpDef *nodedef);
-  //  AnfNodePtr GetNode(int tensor_id);
-  //  void AddNode(int tensor_id, AnfNodePtr node);
-  //
+  void ConverterTensor(const schema::Tensor *tensor, ParameterPtr param);
+  PrimitivePtr ConverterOperatorAttr(const schema::CNode *cNode);
+  AnfNodePtr GetNode(int tensor_id);
+  void AddNode(int tensor_id, AnfNodePtr node);
+
  private:
   std::unordered_map<int, AnfNodePtr> nodes_;
   std::unordered_map<std::string, VNodeConverter> vnodeConverters;
