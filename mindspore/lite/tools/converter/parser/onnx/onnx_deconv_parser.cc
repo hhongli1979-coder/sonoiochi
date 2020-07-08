@@ -19,11 +19,11 @@
 
 namespace mindspore {
 namespace lite {
-bool OnnxDeConvParser::ParseGroupDeConvolution(OpDefT *op, DeConv2DT *attr) {
+bool OnnxDeConvParser::ParseGroupDeConvolution(schema::CNodeT *op, schema::DeConv2DT *attr) {
   if (attr == nullptr || attr->group != attr->channelOut) {
     return false;
   }
-  auto deDepthwiseConv2DParam(new (std::nothrow) DeDepthwiseConv2DT());
+  auto deDepthwiseConv2DParam(new (std::nothrow) schema::DeDepthwiseConv2DT());
   if (deDepthwiseConv2DParam == nullptr) {
     //MS_LOGW("new DeDepthwiseConv2DT failed");
     return false;
@@ -44,14 +44,14 @@ bool OnnxDeConvParser::ParseGroupDeConvolution(OpDefT *op, DeConv2DT *attr) {
   deDepthwiseConv2DParam->dilateH = attr->dilateH;
   deDepthwiseConv2DParam->hasBias = attr->hasBias;
   deDepthwiseConv2DParam->activationType = attr->activationType;
-  op->attr.type = OpT_DepthwiseConv2D;
-  delete (op->attr.value);
-  op->attr.value = deDepthwiseConv2DParam;
+  op->primitive.type = schema::Primitive_DepthwiseConv2D;
+  delete (op->primitive.value);
+  op->primitive.value = deDepthwiseConv2DParam;
   return true;
 }
 
-STATUS OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, OpDefT *op) {
-  auto attr = new DeConv2DT();
+STATUS OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+  auto attr = new schema::DeConv2DT();
   // set opdef each attr params
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     if (onnx_node_attr.name() == "group") {
@@ -97,7 +97,7 @@ STATUS OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::N
       attr->strideH = static_cast<int32_t>(onnx_node_attr.ints(1));
     } else if (onnx_node_attr.name() == "order") {
       if (onnx_node_attr.s() == "NHWC") {
-        attr->format = Format_NHWC;
+        attr->format = schema::Format_NHWC;
       } else {
         //MS_LOGE("Unsupported format: %s", onnx_node_attr.s().c_str());
         return RET_ERROR;
@@ -122,11 +122,11 @@ STATUS OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::N
   attr->channelIn = weight_shape[0];
   attr->channelOut = weight_shape[1] * attr->group;
 
-  attr->format = Format_NCHW;
+  attr->format = schema::Format_NCHW;
   attr->hasBias = onnx_node.input().size() == 3;
 
-  op->attr.type = OpT_DeConv2D;
-  op->attr.value = attr;
+  op->primitive.type = schema::Primitive_DeConv2D;
+  op->primitive.value = attr;
 
   if (attr->group != 1) {
     if (!ParseGroupDeConvolution(op, attr)) {

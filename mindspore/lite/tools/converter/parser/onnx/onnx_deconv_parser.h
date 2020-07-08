@@ -25,10 +25,10 @@ namespace lite {
 class OnnxDeConvParser : public OnnxNodeParser {
  public:
   OnnxDeConvParser() : OnnxNodeParser("DeConv"){};
-  STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, OpDefT *op) override;
+  STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) override;
 
  private:
-  bool ParseGroupDeConvolution(OpDefT *op, DeConv2DT *attr);
+  bool ParseGroupDeConvolution(schema::CNodeT *op, schema::DeConv2DT *attr);
 };
 }  // namespace lite
 }  // namespace mindspore

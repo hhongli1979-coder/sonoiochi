@@ -18,8 +18,8 @@
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxSliceParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, OpDefT *op) {
-  unique_ptr<SliceT> attr(new SliceT());
+STATUS OnnxSliceParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+  unique_ptr<schema::SliceT> attr(new schema::SliceT());
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto& attribute_name = onnx_node_attr.name();
     if (attribute_name == "starts") {
@@ -35,8 +35,8 @@ STATUS OnnxSliceParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::No
     }
   }
   if (op != nullptr) {
-    op->attr.type = OpT_Slice;
-    op->attr.value = attr.release();
+    op->primitive.type = schema::Primitive_Slice;
+    op->primitive.value = attr.release();
   }
   return RET_OK;
 }

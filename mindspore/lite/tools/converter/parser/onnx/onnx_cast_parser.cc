@@ -18,8 +18,8 @@
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxCastParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, OpDefT *op) {
-  unique_ptr<CastT> attr(new CastT());
+STATUS OnnxCastParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+  unique_ptr<schema::CastT> attr(new schema::CastT());
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "to") {
@@ -27,8 +27,8 @@ STATUS OnnxCastParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Nod
     }
   }
   if (op != nullptr) {
-    op->attr.type = OpT_Cast;
-    op->attr.value = attr.release();
+    op->primitive.type = schema::Primitive_Cast;
+    op->primitive.value = attr.release();
   }
   return RET_OK;
 }

@@ -18,8 +18,8 @@
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxEluParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, OpDefT *op) {
-  unique_ptr<EluT> attr(new EluT());
+STATUS OnnxEluParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+  unique_ptr<schema::EluT> attr(new schema::EluT());
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto& attribute_name = onnx_node_attr.name();
     if (attribute_name == "alpha") {
@@ -27,8 +27,8 @@ STATUS OnnxEluParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Node
     }
   }
   if (op != nullptr) {
-    op->attr.type = OpT_Elu;
-    op->attr.value = attr.release();
+    op->primitive.type = schema::Primitive_Elu;
+    op->primitive.value = attr.release();
   }
   return RET_OK;
 }

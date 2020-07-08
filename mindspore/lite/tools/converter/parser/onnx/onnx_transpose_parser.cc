@@ -18,8 +18,8 @@
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxTransposeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, OpDefT *op) {
-  unique_ptr<TransposeT> attr(new TransposeT());
+STATUS OnnxTransposeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+  unique_ptr<schema::TransposeT> attr(new schema::TransposeT());
   attr->conjugate = false;
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
@@ -37,8 +37,8 @@ STATUS OnnxTransposeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx
     }
   }
   if (op != nullptr) {
-    op->attr.type = OpT_Transpose;
-    op->attr.value = attr.release();
+    op->primitive.type = schema::Primitive_Transpose;
+    op->primitive.value = attr.release();
   }
   return RET_OK;
 }

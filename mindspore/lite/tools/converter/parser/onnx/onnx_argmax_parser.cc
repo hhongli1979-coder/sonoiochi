@@ -18,8 +18,8 @@
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxArgMaxParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, OpDefT *op) {
-  unique_ptr<ArgMaxT> attr(new ArgMaxT());
+STATUS OnnxArgMaxParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+  unique_ptr<schema::ArgMaxT> attr(new schema::ArgMaxT());
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "axis") {
@@ -29,8 +29,8 @@ STATUS OnnxArgMaxParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::N
     }
   }
   if (op != nullptr) {
-    op->attr.type = OpT_ArgMax;
-    op->attr.value = attr.release();
+    op->primitive.type = schema::Primitive_ArgMax;
+    op->primitive.value = attr.release();
   }
   return RET_OK;
 }

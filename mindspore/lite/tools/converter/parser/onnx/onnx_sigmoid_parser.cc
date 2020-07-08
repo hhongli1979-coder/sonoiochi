@@ -18,12 +18,12 @@
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxSigmoidParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, OpDefT *op) {
-  unique_ptr<ActivationT> attr(new ActivationT());
-  attr->type = ActivationType_SIGMOID;
+STATUS OnnxSigmoidParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+  unique_ptr<schema::ActivationT> attr(new schema::ActivationT());
+  attr->type = schema::ActivationType_SIGMOID;
   if (op != nullptr) {
-    op->attr.type = OpT_Activation;
-    op->attr.value = attr.release();
+    op->primitive.type = schema::Primitive_Activation;
+    op->primitive.value = attr.release();
   }
   return RET_OK;
 }

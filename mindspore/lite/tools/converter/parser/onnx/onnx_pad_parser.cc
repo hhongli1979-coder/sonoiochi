@@ -18,8 +18,8 @@
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxPadParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, OpDefT *op) {
-  unique_ptr<PadT> attr(new PadT());
+STATUS OnnxPadParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+  unique_ptr<schema::PadT> attr(new schema::PadT());
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "pads") {
@@ -32,17 +32,17 @@ STATUS OnnxPadParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Node
     } else if (attribute_name == "mode") {
       const auto &mode =  onnx_node_attr.s();
       if  (mode == "constant") {
-        attr->paddingmode = PaddingMode_CONSTANT;
+        attr->paddingmode = schema::PaddingMode_CONSTANT;
       } else if (mode == "reflect") {
-        attr->paddingmode = PaddingMode_REFLECT;
+        attr->paddingmode = schema::PaddingMode_REFLECT;
       } else if (mode == "edge") {
-        attr->paddingmode = PaddingMode_SYMMETRIC;
+        attr->paddingmode = schema::PaddingMode_SYMMETRIC;
       }
     }
   }
   if (op != nullptr) {
-    op->attr.type = OpT_Pad;
-    op->attr.value = attr.release();
+    op->primitive.type = schema::Primitive_Pad;
+    op->primitive.value = attr.release();
   }
   return RET_OK;
 }

@@ -18,8 +18,8 @@
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxUnSqueezeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, OpDefT *op) {
-  unique_ptr<UnsqueezeT> attr(new UnsqueezeT());
+STATUS OnnxUnSqueezeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+  unique_ptr<schema::UnsqueezeT> attr(new schema::UnsqueezeT());
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "axes") {
@@ -29,8 +29,8 @@ STATUS OnnxUnSqueezeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx
     }
   }
   if (op != nullptr) {
-    op->attr.type = OpT_Unsqueeze;
-    op->attr.value = attr.release();
+    op->primitive.type = schema::Primitive_Unsqueeze;
+    op->primitive.value = attr.release();
   }
   return RET_OK;
 }

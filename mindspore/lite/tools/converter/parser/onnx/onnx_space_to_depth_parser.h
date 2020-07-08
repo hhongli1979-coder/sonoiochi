@@ -25,7 +25,7 @@ namespace lite {
 class OnnxSPaceToDepthParser : public OnnxNodeParser {
  public:
   OnnxSPaceToDepthParser() : OnnxNodeParser("SpaceToDepth"){};
-  STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, OpDefT *op) override;
+  STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) override;
 };
 }  // namespace lite
 }  // namespace mindspore

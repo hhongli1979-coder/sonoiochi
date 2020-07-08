@@ -18,8 +18,8 @@
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxReduceParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, OpDefT *op) {
-  unique_ptr<ReduceT> attr(new ReduceT());
+STATUS OnnxReduceParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+  unique_ptr<schema::ReduceT> attr(new schema::ReduceT());
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "axes") {
@@ -33,19 +33,19 @@ STATUS OnnxReduceParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::N
   }
   const auto &type = onnx_node.op_type();
   if (type == "ReduceMean") {
-    attr->mode = ReduceMode_ReduceMean;
+    attr->mode = schema::ReduceMode_ReduceMean;
   } else if (type == "ReduceMax") {
-    attr->mode = ReduceMode_ReduceMax;
+    attr->mode = schema::ReduceMode_ReduceMax;
   } else if (type == "ReduceMin") {
-    attr->mode = ReduceMode_ReduceMin;
+    attr->mode = schema::ReduceMode_ReduceMin;
   } else if (type == "ReduceSum") {
-    attr->mode = ReduceMode_ReduceSum;
+    attr->mode = schema::ReduceMode_ReduceSum;
   } else {
     //MS_LOGE("unsupoort type");
   }
   if (op != nullptr) {
-    op->attr.type = OpT_Reduce;
-    op->attr.value = attr.release();
+    op->primitive.type = schema::Primitive_Reduce;
+    op->primitive.value = attr.release();
   }
   return RET_OK;
 }

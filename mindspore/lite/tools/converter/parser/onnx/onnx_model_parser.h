@@ -47,18 +47,18 @@ class OnnxModelParser : public ModelParser {
   STATUS SetGraphInputTensor(const onnx::GraphProto &onnx_graph, SubGraphDefT *sub_graph, TensorCache *tensor_cache);
   STATUS SetGraphOutputTensor(const onnx::GraphProto &onnx_graph, SubGraphDefT *sub_graph, TensorCache *tensor_cache);
   STATUS AddTensorCache(const onnx::ValueInfoProto &proto, TensorDefT *tensor);
-  STATUS ParseOnnxNodeToDstOp(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, OpDefT *dst_op,
+  STATUS ParseOnnxNodeToDstOp(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *dst_op,
                               TensorCache *tensor_cache);
   void ParseOnnxGemmNode(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, SubGraphDefT *sub_graph,
                          TensorCache *tensor_cache);
   STATUS ParseOnnxGivenFillNode(const onnx::NodeProto &onnx_node, TensorCache *tensor_cache);
   STATUS ParseOnnxNodeAttr(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node,
-                           const string &onnx_op_type, OpDefT *dst_op);
-  void SetOpQuantParams(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, OpDefT *dst_op,
+                           const string &onnx_op_type, schema::CNodeT *dst_op);
+  void SetOpQuantParams(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *dst_op,
                         TensorCache *tensor_cache);
-  STATUS SetOpInputIndex(const std::vector<string> &node_inputs, OpDefT *dst_op, const onnx::NodeProto &onnx_node,
+  STATUS SetOpInputIndex(const std::vector<string> &node_inputs, schema::CNodeT *dst_op, const onnx::NodeProto &onnx_node,
                          TensorCache *tensor_cache);
-  STATUS SetOpOutputIndex(const std::vector<string> &node_outputs, OpDefT *dst_op, TensorCache *tensor_cache);
+  STATUS SetOpOutputIndex(const std::vector<string> &node_outputs, schema::CNodeT *dst_op, TensorCache *tensor_cache);
   STATUS CopyOnnxTensorData(const onnx::TensorProto &onnx_init_value, TensorDefT *tensor);
   STATUS SetAllTensors(const TensorCache &tensor_cache, SubGraphDefT *sub_graphDef);
   void FindGraphInputAndConst(const onnx::GraphProto &onnx_graph);

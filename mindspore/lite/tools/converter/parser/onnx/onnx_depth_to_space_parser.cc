@@ -18,8 +18,8 @@
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxDepthToSpaceParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, OpDefT *op) {
-  unique_ptr<DepthToSpaceT> attr(new DepthToSpaceT());
+STATUS OnnxDepthToSpaceParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+  unique_ptr<schema::DepthToSpaceT> attr(new schema::DepthToSpaceT());
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto& attribute_name = onnx_node_attr.name();
     if (attribute_name == "blocksize") {
@@ -27,8 +27,8 @@ STATUS OnnxDepthToSpaceParser::Parse(const onnx::GraphProto &onnx_graph, const o
     }
   }
   if (op != nullptr) {
-    op->attr.type = OpT_DepthToSpace;
-    op->attr.value = attr.release();
+    op->primitive.type = schema::Primitive_DepthToSpace;
+    op->primitive.value = attr.release();
   }
   return RET_OK;
 }

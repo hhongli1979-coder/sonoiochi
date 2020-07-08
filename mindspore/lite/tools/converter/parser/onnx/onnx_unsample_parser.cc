@@ -18,8 +18,8 @@
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxUpsampleParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, OpDefT *op) {
-  unique_ptr<UpsampleT> attr(new UpsampleT());
+STATUS OnnxUpsampleParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+  unique_ptr<schema::UpsampleT> attr(new schema::UpsampleT());
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "mode") {
@@ -32,8 +32,8 @@ STATUS OnnxUpsampleParser::Parse(const onnx::GraphProto &onnx_graph, const onnx:
   }
   // to do
   if (op != nullptr) {
-    op->attr.type = OpT_Upsample;
-    op->attr.value = attr.release();
+    op->primitive.type = schema::Primitive_Upsample;
+    op->primitive.value = attr.release();
   }
   return RET_OK;
 }
