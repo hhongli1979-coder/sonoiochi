@@ -96,6 +96,26 @@ ActivationTypeEnum InitActType(schema::ActivationType act_type) {
   return activationTypeEnum;
 }
 
+PadModeEnum InitPadMode(schema::PadMode pad_mode) {
+  PadModeEnum padModeEnum = PADMODE_NOTSET;
+  switch (pad_mode) {
+    case schema::PadMode_NOTSET:
+      break;
+    case schema::PadMode_SAME:
+      padModeEnum = PADMODE_SAME;
+      break;
+    case schema::PadMode_VALID:
+      padModeEnum = PADMODE_VALID;
+      break;
+    case schema::PadMode_CAFFE:
+      padModeEnum = PADMODE_CAFFE;
+      break;
+    default:
+      break;
+  }
+  return padModeEnum;
+}
+
 FillParameter *PopulateFillParam(const schema::Primitive *primitive) {
   auto param = primitive->value_as_Fill();
   std::unique_ptr<FillParameter> parameter(new FillParameter);
@@ -122,25 +142,8 @@ PoolingParameter *PopulatePoolingParam(const schema::Primitive *primitive) {
   parameter->window_w_ = pooling_primitive->windowW();
   parameter->window_h_ = pooling_primitive->windowH();
   // todo format
-  std::string pad_same = "pad_same";
-  std::string pad_valid = "pad_valid";
-  std::string pad_caffe = "pad_caffe";
   auto pad_mode = pooling_primitive->padMode();
-  switch (pad_mode) {
-    case schema::PadMode_NOTSET:
-      break;
-    case schema::PadMode_SAME:
-      memcpy(parameter->pad_mode_, pad_same.c_str(), (pad_same.length() + 1) * sizeof(char));
-      break;
-    case schema::PadMode_VALID:
-      memcpy(parameter->pad_mode_, pad_valid.c_str(), (pad_valid.length() + 1) * sizeof(char));
-      break;
-    case schema::PadMode_CAFFE:
-      memcpy(parameter->pad_mode_, pad_caffe.c_str(), (pad_caffe.length() + 1) * sizeof(char));
-      break;
-    default:
-      break;
-  }
+  parameter->pad_mode_ = InitPadMode(pad_mode);
 
   parameter->pad_u_ = pooling_primitive->padUp();
   parameter->pad_d_ = pooling_primitive->padDown();
@@ -148,28 +151,26 @@ PoolingParameter *PopulatePoolingParam(const schema::Primitive *primitive) {
   parameter->pad_r_ = pooling_primitive->padRight();
   parameter->stride_w_ = pooling_primitive->strideW();
   parameter->stride_h_ = pooling_primitive->strideH();
-  std::string max_pool = "max_pool";
-  std::string avg_pool = "avg_pool";
+
   auto pool_mode = pooling_primitive->poolingMode();
   switch (pool_mode) {
     case schema::PoolMode_MAX_POOLING:
-      memcpy(parameter->pool_mode_, max_pool.c_str(), (max_pool.length() + 1) * sizeof(char));
+      parameter->pool_mode_ = POOLMODE_MAX;
       break;
     case schema::PoolMode_MEAN_POOLING:
-      memcpy(parameter->pool_mode_, avg_pool.c_str(), (avg_pool.length() + 1) * sizeof(char));
+      parameter->pool_mode_ = POOLMODE_AVG;
       break;
     default:
       break;
   }
-  std::string round_floor = "round_floor";
-  std::string round_ceil = "round_ceil";
+
   auto round_mode = pooling_primitive->roundMode();
   switch (round_mode) {
     case schema::RoundMode_FLOOR:
-      memcpy(parameter->round_mode_, round_floor.c_str(), (round_floor.length() + 1) * sizeof(char));
+      parameter->round_mode_ = ROUNDMODE_FLOOR;
       break;
     case schema::RoundMode_CEIL:
-      memcpy(parameter->round_mode_, round_ceil.c_str(), (round_ceil.length() + 1) * sizeof(char));
+      parameter->round_mode_ = ROUNDMODE_CEIL;
       break;
     default:
       break;
@@ -197,25 +198,10 @@ ConvParameter *PopulateConvParameter(const schema::Primitive *primitive) {
   // todo format, group
   parameter->stride_h_ = conv_primitive->strideH();
   parameter->stride_w_ = conv_primitive->strideW();
-  std::string pad_same = "pad_same";
-  std::string pad_valid = "pad_valid";
-  std::string pad_caffe = "pad_caffe";
+
   auto pad_mode = conv_primitive->padMode();
-  switch (pad_mode) {
-    case schema::PadMode_NOTSET:
-      break;
-    case schema::PadMode_SAME:
-      memcpy(parameter->pad_mode_, pad_same.c_str(), (pad_same.length() + 1) * sizeof(char));
-      break;
-    case schema::PadMode_VALID:
-      memcpy(parameter->pad_mode_, pad_valid.c_str(), (pad_valid.length() + 1) * sizeof(char));
-      break;
-    case schema::PadMode_CAFFE:
-      memcpy(parameter->pad_mode_, pad_caffe.c_str(), (pad_caffe.length() + 1) * sizeof(char));
-      break;
-    default:
-      break;
-  }
+  parameter->pad_mode_ = InitPadMode(pad_mode);
+
   // todo pad up, down , left, right
   parameter->pad_h_ = conv_primitive->padUp();
   parameter->pad_w_ = conv_primitive->padLeft();
@@ -234,25 +220,10 @@ ConvParameter *PopulateConvDwParameter(const schema::Primitive *primitive) {
   // todo format, group
   parameter->stride_h_ = conv_primitive->strideH();
   parameter->stride_w_ = conv_primitive->strideW();
-  std::string pad_same = "pad_same";
-  std::string pad_valid = "pad_valid";
-  std::string pad_caffe = "pad_caffe";
+
   auto pad_mode = conv_primitive->padMode();
-  switch (pad_mode) {
-    case schema::PadMode_NOTSET:
-      break;
-    case schema::PadMode_SAME:
-      memcpy(parameter->pad_mode_, pad_same.c_str(), (pad_same.length() + 1) * sizeof(char));
-      break;
-    case schema::PadMode_VALID:
-      memcpy(parameter->pad_mode_, pad_valid.c_str(), (pad_valid.length() + 1) * sizeof(char));
-      break;
-    case schema::PadMode_CAFFE:
-      memcpy(parameter->pad_mode_, pad_caffe.c_str(), (pad_caffe.length() + 1) * sizeof(char));
-      break;
-    default:
-      break;
-  }
+  parameter->pad_mode_ = InitPadMode(pad_mode);
+
   // todo pad up, down , left, right
   parameter->pad_h_ = conv_primitive->padUp();
   parameter->pad_w_ = conv_primitive->padLeft();

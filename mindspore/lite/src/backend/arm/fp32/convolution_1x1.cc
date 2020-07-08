@@ -30,24 +30,47 @@ void Convolution1x1CPUKernel::InitConv1x1MatmulParam() {
   return;
 }
 
-void Convolution1x1CPUKernel::InitConv1x1Bias() {
+int Convolution1x1CPUKernel::InitConv1x1Bias() {
   int bias_size = UP_ROUND(conv_param_->output_channel_, 8);
   bias_ptr_ = (float *)malloc(bias_size * sizeof(float));
+  if (bias_ptr_ == nullptr) {
+    MS_LOG(ERROR) << "Conv1x1 Malloc bias_ptr_ error!";
+    return -1;
+  }
   memset(bias_ptr_, 0, bias_size * sizeof(float));
   if (inputs_.size() == 3) {
     memcpy(bias_ptr_, inputs_[2]->Data(), conv_param_->output_channel_);
   }
-  return;
+  return 0;
 }
 
-void Convolution1x1CPUKernel::InitConv1x1Param() {
+int Convolution1x1CPUKernel::InitConv1x1Param() {
   pre_trans_input_ = (conv_param_->pad_h_ != 0 || conv_param_->pad_w_ != 0 || conv_param_->stride_h_ != 1 ||
-                      conv_param_->stride_w_ != 1); /*  conv_param_->input_batch_ > 1  */
+                      conv_param_->stride_w_ != 1);
   if (pre_trans_input_) {
     input_ptr_ = (float *)malloc(matmul_param_->row_ * matmul_param_->deep_ * sizeof(float));
+    if (input_ptr_ == nullptr) {
+      MS_LOG(ERROR) << "Conv1x1 Malloc input_ptr_ error!";
+      return -1;
+    }
     memset(input_ptr_, 0, matmul_param_->row_ * matmul_param_->deep_ * sizeof(float));
   }
-  return;
+
+  int size = UP_ROUND(matmul_param_->row_, FP32_MATMUL_STEP) * UP_ROUND(matmul_param_->deep_, FP32_MATMUL_UINT);
+  a_host_ = (float *)malloc(size * sizeof(float));
+  if (a_host_ == nullptr) {
+    MS_LOG(ERROR) << "Conv1x1 Malloc a_host_ error!";
+    return -1;
+  }
+  memset(a_host_, 0, size * sizeof(float));
+  size = UP_ROUND(matmul_param_->deep_, FP32_MATMUL_UINT) * UP_ROUND(matmul_param_->col_, FP32_MATMUL_STEP);
+  b_host_ = (float *)malloc(size * sizeof(float));
+  if (b_host_ == nullptr) {
+    MS_LOG(ERROR) << "Conv1x1 Malloc b_host_ error!";
+    return -1;
+  }
+  memset(b_host_, 0, size * sizeof(float));
+  return 0;
 }
 
 void Convolution1x1CPUKernel::Pre1x1Trans(float *src_input, float *src_output) {
@@ -74,7 +97,7 @@ int Convolution1x1CPUKernel::Run() {
   for (int batch_index = 0; batch_index < conv_param_->input_batch_; batch_index++) {
     Pre1x1Trans(src_in + batch_index * conv_param_->input_channel_ * conv_param_->input_h_ * conv_param_->input_w_,
                 src_out + batch_index * conv_param_->output_channel_ * conv_param_->output_h_ * conv_param_->output_w_);
-    Conv1x1Fp32(input_ptr_, weight, bias_ptr_, output_ptr_, conv_param_, matmul_param_);
+    Conv1x1Fp32(input_ptr_, weight, bias_ptr_, output_ptr_, conv_param_, matmul_param_, a_host_, b_host_);
   }
   return true;
 }

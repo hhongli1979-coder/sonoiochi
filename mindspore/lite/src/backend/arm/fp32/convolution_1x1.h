@@ -40,8 +40,9 @@ class Convolution1x1CPUKernel : public ConvolutionBaseCPUKernel {
     free(bias_ptr_);
     if (pre_trans_input_) {
       free(input_ptr_);
-      //      free(output_ptr_);
     }
+    free(a_host_);
+    free(b_host_);
   };
 
   int Init() override;
@@ -49,8 +50,8 @@ class Convolution1x1CPUKernel : public ConvolutionBaseCPUKernel {
   int ReSize() override;
 
  private:
-  void InitConv1x1Param();
-  void InitConv1x1Bias();
+  int InitConv1x1Param();
+  int InitConv1x1Bias();
   void InitConv1x1MatmulParam();
   void Pre1x1Trans(float *src_input, float *src_output);
 
@@ -60,6 +61,7 @@ class Convolution1x1CPUKernel : public ConvolutionBaseCPUKernel {
   StrassenMatMulParameter *matmul_param_;
   bool pre_trans_input_;
   float *bias_ptr_, *input_ptr_, *output_ptr_;
+  float *a_host_, *b_host_;
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CONVOLUTION_1X1_H_
