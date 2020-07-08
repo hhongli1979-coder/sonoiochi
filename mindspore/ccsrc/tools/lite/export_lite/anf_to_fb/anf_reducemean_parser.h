@@ -17,12 +17,12 @@
 #define MINDSPORE_ANF_ACTIVATION_PARSER_H
 #include "anf_node_parser.h"
 namespace mindspore::lite {
-class AnfReduceMeanParser : public AnfNodeParser{
+class AnfReduceMeanParser : public AnfNodeParser {
  public:
   AnfReduceMeanParser() = default;
   ~AnfReduceMeanParser() override = default;
-  int Parse(CNodePtr cnodePtr, schema::CNode *node, std::vector<schema::Tensor *> *outputs) override;
+  int Parse(CNodePtr cnodePtr, schema::CNodeT *node, std::vector<schema::TensorT *> *outputs) override;
 };
-}
+}  // namespace mindspore::lite
 
 #endif  // MINDSPORE_ANF_ACTIVATION_PARSER_H

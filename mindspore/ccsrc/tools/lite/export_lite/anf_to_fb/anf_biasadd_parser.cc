@@ -19,12 +19,14 @@
 #include "ir/primitive.h"
 
 namespace mindspore::lite {
-int mindspore::lite::AnfBiasAddParser::Parse(mindspore::CNodePtr cnodePtr, schema::CNode *node, std::vector<schema::Tensor *> *outputs) {
-  auto p = GetCNodePrimitive(cnodePtr);
+int mindspore::lite::AnfBiasAddParser::Parse(mindspore::CNodePtr cnodePtr, schema::CNodeT *node,
+                                             std::vector<schema::TensorT *> *outputs) {
   auto attr = std::make_unique<schema::BiasAddT>();
   attr->axis = {0};
-//  node->attr.type = OpT_BiasAdd;
-//  node->attr.value = attr.release();
+
+  node->nodeType = schema::NodeType_CNode;
+  node->primitive->value.type = schema::PrimitiveType_BiasAdd;
+  node->primitive->value.value = attr.release();
   return 0;
 }
 

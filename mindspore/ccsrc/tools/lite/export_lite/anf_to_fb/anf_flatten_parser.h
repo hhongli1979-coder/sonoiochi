@@ -17,14 +17,12 @@
 #define MINDSPORE_ANF_FLATTEN_PARSER_H
 #include "anf_node_parser.h"
 namespace mindspore::lite {
-class AnfFlattenParser : public AnfNodeParser{
+class AnfFlattenParser : public AnfNodeParser {
  public:
   AnfFlattenParser() = default;
   ~AnfFlattenParser() override = default;
-  int Parse(CNodePtr cnodePtr, schema::CNode *node, std::vector<schema::Tensor *> *outputs) override;
+  int Parse(CNodePtr cnodePtr, schema::CNodeT *node, std::vector<schema::TensorT *> *outputs) override;
 };
-}
+}  // namespace mindspore::lite
 
 #endif  // MINDSPORE_ANF_FLATTEN_PARSER_H
-
-

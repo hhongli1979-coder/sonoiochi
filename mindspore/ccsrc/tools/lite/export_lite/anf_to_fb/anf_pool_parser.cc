@@ -19,7 +19,8 @@
 #include "ir/primitive.h"
 
 namespace mindspore::lite {
-int mindspore::lite::AnfPoolParser::Parse(mindspore::CNodePtr cnodePtr, schema::CNode *node, std::vector<schema::Tensor *> *outputs) {
+int mindspore::lite::AnfPoolParser::Parse(mindspore::CNodePtr cnodePtr, schema::CNodeT *node,
+                                          std::vector<schema::TensorT *> *outputs) {
   auto p = GetCNodePrimitive(cnodePtr);
   auto attr = std::make_unique<schema::PoolingT>();
   if (p->instance_name() == "MaxPool") {
@@ -54,9 +55,10 @@ int mindspore::lite::AnfPoolParser::Parse(mindspore::CNodePtr cnodePtr, schema::
   attr->strideH = stride[2];
   attr->strideW = stride[3];
 
-//  node->attr.type = OpT_Pooling;
-//  node->attr.value = attr.release();
+  node->nodeType = schema::NodeType_CNode;
+  node->primitive->value.type = schema::PrimitiveType_Pooling;
+  node->primitive->value.value = attr.release();
   return 0;
 }
 AnfNodeParserRegistrar anfMaxPoolParser("MaxPool", new AnfPoolParser());
-}
+}  // namespace mindspore::lite

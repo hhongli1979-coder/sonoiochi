@@ -21,7 +21,7 @@
 #include "tools/lite/common/storage.h"
 #include "tools/lite/export_lite/exporter_flags.h"
 #include "ir/anf.h"
-//#include "debug/info.h"
+
 
 namespace mindspore {
 namespace lite {
@@ -31,10 +31,10 @@ class AnfTransform {
   virtual ~AnfTransform();
   FuncGraphPtr Transform(const FuncGraphPtr &old_graph);
   void SetGraphDef(schema::MetaGraphT *dstDef);
-  inline schema::MetaGraphT *GetOutput() { return graphDefT; };
+  inline schema::MetaGraphT *GetOutput() { return graphDefT; }
 
  protected:
-    schema::MetaGraphT *graphDefT = nullptr;
+  schema::MetaGraphT *graphDefT = nullptr;
 };
 }  // namespace lite
 }  // namespace mindspore

@@ -36,6 +36,6 @@ class AnfNodeParserRegistrar {
     AnfNodeParserRegistry::GetInstance()->SetNodeParser(name, parser);
   }
 };
-}  // namespace mindspore
+}  // namespace mindspore::lite
 
 #endif  // MINDSPORE_ANF_NODE_PARSER_REGISTRY_H

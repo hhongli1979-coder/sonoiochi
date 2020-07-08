@@ -114,7 +114,7 @@ std::shared_ptr<FuncGraph> AnfConverter::RunAnfConverter(const char *buf, const 
   MSANFModelParser model_parser;
   FuncGraphPtr dstgraph_ptr = model_parser.Parse(model_);
   MS_EXCEPTION_IF_NULL(dstgraph_ptr);
-//  TestFuncGraphBuild(dstgraph_ptr);
+  //  TestFuncGraphBuild(dstgraph_ptr);
   return dstgraph_ptr;
 }
 

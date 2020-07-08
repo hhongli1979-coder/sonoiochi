@@ -24,9 +24,11 @@
 namespace mindspore::lite {
 class AnfToFb {
  public:
-    schema::MetaGraphT *Convert(const FuncGraphPtr &funcGraph);
-  void SetOpOutputNode(const std::vector<schema::TensorT *>& outputTensors, schema::MetaGraphT *graph, schema::CNodeT *cnode);
-  void SetOpInputNode(const CNodePtr& cnode, schema::MetaGraphT *subGraph, schema::CNodeT *fbNode);
+  schema::MetaGraphT *Convert(const FuncGraphPtr &funcGraph);
+  void SetOpOutputNode(const std::vector<schema::TensorT *> &outputTensors, schema::MetaGraphT *graph,
+                       schema::CNodeT *cnode);
+  void SetOpInputNode(const CNodePtr &cnode, schema::MetaGraphT *subGraph, schema::CNodeT *fbNode);
+
  private:
   std::map<std::string, int> nodeIdMap;
   std::vector<schema::CNodeT *> graphInputNodes;

@@ -14,16 +14,16 @@
  * limitations under the License.
  */
 
+#include "tools/lite/export_lite/exporter.h"
 #include <vector>
 #include "tools/lite/common/common.h"
 #include "tools/lite/common/file_utils.h"
 #include "tools/lite/common/storage.h"
-#include "tools/lite/export_lite/exporter.h"
 #include "utils/log_adapter.h"
 #include "tools/lite/export_lite/anf_to_fb/anf_to_fb.h"
 #include "tools/lite/export_lite/anf_transform.h"
 #include "utils/importer/anf_converter.h"
-using namespace std;
+
 
 namespace mindspore {
 namespace lite {
@@ -36,7 +36,7 @@ int RunExporter(int argc, const char **argv) {
   }
   // Load graph
   std::string modelName = flags->modelFile.substr(flags->modelFile.find_last_of(DELIM_SLASH) + 1);
-  MS_LOG(INFO) << "start reading model file";
+  MS_LOG(INFO) << "start reading model file" << modelName;
 
   size_t size = 0;
   char *graphBuf = ReadFile(flags->modelFile.c_str(), &size);

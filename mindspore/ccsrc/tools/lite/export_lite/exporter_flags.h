@@ -18,7 +18,7 @@
 #define EXPORTER_FLAGS_H
 
 #include "tools/lite/common/flag_parser.h"
-
+#include <string>
 namespace mindspore {
 namespace lite {
 namespace exporter {

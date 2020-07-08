@@ -13,11 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "stdlib.h"
+
+#include "tools/lite/common/file_utils.h"
+#include <stdlib.h>
 #include <fcntl.h>
 #include <climits>
 #include <cmath>
-#include "tools/lite/common/file_utils.h"
 #include "securec/include/securec.h"
 
 namespace mindspore {
@@ -25,19 +26,19 @@ namespace lite {
 #define MAX_FILENAME_LEN 1024
 char *ReadFile(const char *file, size_t *size) {
   if (file == nullptr) {
-    //MS_LOG(ERROR)("file is nullptr");
+    // MS_LOG(ERROR)("file is nullptr");
     return nullptr;
   }
   MS_ASSERT(size != nullptr);
   std::string realPath = RealPath(file);
   std::ifstream ifs(realPath);
   if (!ifs.good()) {
-    //MS_LOG(ERROR)("file: %s is not exist", realPath.c_str());
+    // MS_LOG(ERROR)("file: %s is not exist", realPath.c_str());
     return nullptr;
   }
 
   if (!ifs.is_open()) {
-    //MS_LOG(ERROR)("file: %s open failed", realPath.c_str());
+    // MS_LOG(ERROR)("file: %s open failed", realPath.c_str());
     return nullptr;
   }
 
@@ -45,7 +46,7 @@ char *ReadFile(const char *file, size_t *size) {
   *size = ifs.tellg();
   std::unique_ptr<char> buf(new (std::nothrow) char[*size]);
   if (buf == nullptr) {
-    //MS_LOG(ERRO5R)("malloc buf failed, file:%s", realPath.c_str());
+    // MS_LOG(ERRO5R)("malloc buf failed, file:%s", realPath.c_str());
     ifs.close();
     return nullptr;
   }
@@ -69,7 +70,7 @@ std::string RealPath(const char *path) {
   MS_LOG(INFO) << "=====string lens: ====" << strlen(path);
   std::shared_ptr<char> resolvedPath(new (std::nothrow) char[PATH_MAX]{0});
   if (resolvedPath == nullptr) {
-    MS_LOG(ERROR)<< "new resolvedPath failed";
+    MS_LOG(ERROR) << "new resolvedPath failed";
     return "";
   }
   MS_LOG(INFO) << "=====real path : " << std::string(path);
@@ -84,7 +85,7 @@ std::string RealPath(const char *path) {
   return res;
 }
 
-int WriteToBin(const std::string& file_path, void *data, size_t size) {
+int WriteToBin(const std::string &file_path, void *data, size_t size) {
   std::ofstream out_file;
 
   out_file.open(file_path.c_str(), std::ios::binary);
@@ -145,7 +146,7 @@ void CompareOutput(uint8_t *output_data, std::string file_path) {
     printf("%f %%\n", error * 100);
   }
 }
-//std::string GetAndroidPackageName() {
+// std::string GetAndroidPackageName() {
 //  static std::string packageName;
 //
 //  if (!packageName.empty()) {
@@ -177,7 +178,7 @@ void CompareOutput(uint8_t *output_data, std::string file_path) {
 //  return packageName;
 //}
 
-//std::string GetAndroidPackagePath() {
+// std::string GetAndroidPackagePath() {
 //  std::string packageName = GetAndroidPackageName();
 //  if (packageName.empty()) {
 //    return "./";
@@ -185,5 +186,5 @@ void CompareOutput(uint8_t *output_data, std::string file_path) {
 //  return "/data/data/" + packageName + '/';
 //}
 
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

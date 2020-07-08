@@ -20,12 +20,12 @@
 #define MINDSPORE_ANF_CONV_PARSER_H
 #include "anf_node_parser.h"
 namespace mindspore::lite {
-class AnfConvParser : public AnfNodeParser{
+class AnfConvParser : public AnfNodeParser {
  public:
   AnfConvParser() = default;
   ~AnfConvParser() override = default;
-  int Parse(CNodePtr cnodePtr, schema::CNode *node, std::vector<schema::Tensor *> *outputs) override;
+  int Parse(CNodePtr cnodePtr, schema::CNodeT *node, std::vector<schema::TensorT *> *outputs) override;
 };
-}
+}  // namespace mindspore::lite
 
 #endif  // MINDSPORE_ANF_CONV_PARSER_H

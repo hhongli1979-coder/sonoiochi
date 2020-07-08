@@ -25,7 +25,6 @@
 #include <vector>
 #include <memory>
 #include <unordered_map>
-#include <utility>
 
 #include "ir/base.h"
 #include "debug/info.h"
@@ -152,7 +151,9 @@ class AnfNode : public Base {
 
   std::size_t hash() const override { return this->hash_(this); }
   virtual std::string fullname_with_scope() { return fullname_with_scope_; }
-  void set_fullname_with_scope(std::string fullname_with_scope) {fullname_with_scope_ = std::move(fullname_with_scope);}
+  void set_fullname_with_scope(std::string fullname_with_scope) {
+    fullname_with_scope_ = std::move(fullname_with_scope);
+  }
 
   virtual std::string DebugString(int recursive_level = 1) const { return ToString(); }
   virtual std::string DebugString(bool recursive) const { return DebugString(recursive ? 1 : 0); }
@@ -166,6 +167,7 @@ class AnfNode : public Base {
     return os;
   }
   size_t seen_{0};
+
  protected:
   // Hold a weak ref to Graph as Graph also hold ref to AnfNode.
   // Otherwise, func_graph_ and AnfNode will make a reference cycle.

@@ -21,7 +21,7 @@ class AnfBatchnormParser : public AnfNodeParser {
  public:
   AnfBatchnormParser() = default;
   ~AnfBatchnormParser() override = default;
-  int Parse(CNodePtr cnodePtr, schema::CNode *node, std::vector<schema::Tensor *> *outputs) override;
+  int Parse(CNodePtr cnodePtr, schema::CNodeT *node, std::vector<schema::TensorT *> *outputs) override;
 };
 }  // namespace mindspore::lite
 

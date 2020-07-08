@@ -31,7 +31,7 @@ class Storage {
 
   schema::MetaGraphT *Load(const std::string &inputPath);
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // PREDICT_COMMON_STORAGE_H_

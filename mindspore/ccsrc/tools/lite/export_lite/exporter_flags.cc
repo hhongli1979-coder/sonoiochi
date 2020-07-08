@@ -18,7 +18,7 @@
 #include <string>
 #include "tools/lite/export_lite/exporter_flags.h"
 
-using namespace std;
+
 
 namespace mindspore {
 namespace lite {
@@ -57,6 +57,6 @@ int Flags::Init(int argc, const char **argv) {
   }
   return 0;
 }
-}  // namespace converter
+}  // namespace exporter
 }  // namespace lite
 }  // namespace mindspore

@@ -23,10 +23,11 @@
 #include "ir/primitive.h"
 
 namespace mindspore::lite {
-int mindspore::lite::AnfConvParser::Parse(mindspore::CNodePtr cnodePtr, schema::CNode *node, std::vector<schema::Tensor *> *outputs) {
+int mindspore::lite::AnfConvParser::Parse(mindspore::CNodePtr cnodePtr, schema::CNodeT *node,
+                                          std::vector<schema::TensorT *> *outputs) {
   auto p = GetCNodePrimitive(cnodePtr);
   int group = GetValue<int>(p->GetAttr("group"));
- 
+
   if (group > 1) {
     auto attr = std::make_unique<schema::DepthwiseConv2DT>();
     auto format = GetValue<std::string>(p->GetAttr("data_format"));
@@ -63,12 +64,10 @@ int mindspore::lite::AnfConvParser::Parse(mindspore::CNodePtr cnodePtr, schema::
     } else {
       attr->padMode = schema::PadMode_NOTSET;
     }
-    if(!node->mutate_nodeType(schema::NodeType_CNode)) {
-      MS_LOG(ERROR) << "set nodeType in Parsing conv2D failed";
-    }
-    //TODO:
-//    node->primitive() = schema::DeDepthwiseConv2D;//OpT_DepthwiseConv2D;DeDepthwiseConv2D
-//    node->primitive()->value() = attr.release();
+
+    node->nodeType = schema::NodeType_CNode;
+    node->primitive->value.type = schema::PrimitiveType_DeDepthwiseConv2D;
+    node->primitive->value.value = attr.release();
   } else {
     auto attr = std::make_unique<schema::Conv2DT>();
     attr->group = group;
@@ -108,14 +107,12 @@ int mindspore::lite::AnfConvParser::Parse(mindspore::CNodePtr cnodePtr, schema::
     } else {
       attr->padMode = schema::PadMode_NOTSET;
     }
-    //TODO :
-//    node->mutable_primitive() = schema::PrimitiveT_Conv2D;
-//    //node->attr.type = OpT_Conv2D;
-//    node->primitive()->value().value = attr.release();
-    //node->attr.value = attr.release();
+
+    node->primitive->value.type = schema::PrimitiveType_Conv2D;
+    node->primitive->value.value = attr.release();
   }
   return 0;
 }
 
 AnfNodeParserRegistrar anfConvParser("Conv2D", new AnfConvParser());
-}  // namespace mindspore
+}  // namespace mindspore::lite

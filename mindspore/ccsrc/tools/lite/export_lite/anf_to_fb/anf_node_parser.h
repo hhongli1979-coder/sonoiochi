@@ -27,6 +27,6 @@ class AnfNodeParser {
   virtual int Parse(CNodePtr cnodePtr, schema::CNodeT *node, std::vector<schema::TensorT *> *outputs) = 0;
 };
 
-}  // namespace mindspore
+}  // namespace mindspore::lite
 
 #endif  // MINDSPORE_ANF_NODE_PARSER_H

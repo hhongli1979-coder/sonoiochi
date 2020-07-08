@@ -64,6 +64,6 @@ class MS_API MSTensor {
   virtual void *MutableData() const = 0;
 };
 using MultiTensor = std::vector<std::vector<std::shared_ptr<tensor::MSTensor>>>;
-}  // namespace inference
+}  // namespace tensor
 }  // namespace mindspore
 #endif  // MINDSPORE_INCLUDE_MS_TENSOR_H_

@@ -47,7 +47,7 @@ constexpr int RET_OP_EXECUTE_FAILURE = -304; /**< Failed to execution operator. 
 
 /* Tensor error code, range: [-401,-500] */
 constexpr int RET_FORMAT_ERR = -401; /**< Failed to checking tensor format. */
-}  // namespace predict
+}  // namespace predict_c
 }  // namespace mindspore
 
 #endif  // PREDICT_INCLUDE_ERRORCODE_H_

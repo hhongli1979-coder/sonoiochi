@@ -16,5 +16,4 @@
 
 #include "anf_node_parser.h"
 
-namespace mindspore::lite {
-}  // namespace mindspore::lite
+namespace mindspore::lite {}  // namespace mindspore::lite

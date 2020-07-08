@@ -60,7 +60,7 @@ schema::MetaGraphT *AnfToFb::Convert(const FuncGraphPtr &funcGraph) {
       auto tensor = subGraph->allTensors[input].get();
       if (tensor->data.empty()) {
         tensor->nodeType = schema::NodeType_Parameter;
-        //tensor->refCount = lite::MSCONST_WEIGHT_REFCOUNT;
+        // tensor->refCount = lite::MSCONST_WEIGHT_REFCOUNT;
         subGraph->inputIndex.emplace_back(input);
       }
     }
@@ -68,7 +68,7 @@ schema::MetaGraphT *AnfToFb::Convert(const FuncGraphPtr &funcGraph) {
   return subGraph.release();
 }
 
-void AnfToFb::SetOpInputNode(const CNodePtr& cnode, schema::MetaGraphT *subGraph, schema::CNodeT *fbNode) {
+void AnfToFb::SetOpInputNode(const CNodePtr &cnode, schema::MetaGraphT *subGraph, schema::CNodeT *fbNode) {
   if (cnode->inputs().size() <= 1) {
     return;
   }
@@ -85,7 +85,7 @@ void AnfToFb::SetOpInputNode(const CNodePtr& cnode, schema::MetaGraphT *subGraph
     } else if (inputNode->isa<Parameter>()) {
       auto paramNode = inputNode->cast<ParameterPtr>();
       if (paramNode->name().empty()) {
-        paramNode->set_name(cnodeName + "_i:" + std::to_string(i-1));
+        paramNode->set_name(cnodeName + "_i:" + std::to_string(i - 1));
       }
       if (nodeIdMap.find(paramNode->name()) != nodeIdMap.end()) {
         fbNode->inputIndex.emplace_back(nodeIdMap[paramNode->name()]);
@@ -116,7 +116,8 @@ void AnfToFb::SetOpInputNode(const CNodePtr& cnode, schema::MetaGraphT *subGraph
   }
 }
 
-void AnfToFb::SetOpOutputNode(const std::vector<schema::TensorT *>& outputTensors, schema::MetaGraphT *graph, schema::CNodeT *cnode) {
+void AnfToFb::SetOpOutputNode(const std::vector<schema::TensorT *> &outputTensors, schema::MetaGraphT *graph,
+                              schema::CNodeT *cnode) {
   std::string cnodeName = cnode->name;
   if (!outputTensors.empty()) {
     int i = 0;

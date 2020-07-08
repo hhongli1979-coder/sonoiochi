@@ -35,7 +35,8 @@ class Session : public MSSession {
 
   uint32_t CompileGraph(std::shared_ptr<FuncGraph> funcGraphPtr) override;
 
-  MultiTensor RunGraph(uint32_t graph_id, const std::vector<std::shared_ptr<inference::MSTensor>> &inputs) override;
+  tensor::MultiTensor RunGraph(uint32_t graph_id,
+                               const std::vector<std::shared_ptr<tensor::MSTensor>> &inputs) override;
 
   int Init(const std::string &device, uint32_t device_id);
 

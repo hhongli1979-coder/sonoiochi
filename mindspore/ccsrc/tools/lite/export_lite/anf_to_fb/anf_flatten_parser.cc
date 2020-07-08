@@ -18,11 +18,14 @@
 #include "ir/primitive.h"
 
 namespace mindspore::lite {
-int mindspore::lite::AnfFlattenParser::Parse(mindspore::CNodePtr cnodePtr, schema::CNode *node, std::vector<schema::Tensor *> *outputs) {
-  auto p = GetCNodePrimitive(cnodePtr);
+int mindspore::lite::AnfFlattenParser::Parse(mindspore::CNodePtr cnodePtr, schema::CNodeT *node,
+                                             std::vector<schema::TensorT *> *outputs) {
+
   auto attr = std::make_unique<schema::FlattenT>();
-//  node->attr.type = OpT_Flatten;
-//  node->attr.value = attr.release();
+
+  node->nodeType = schema::NodeType_CNode;
+  node->primitive->value.type = schema::PrimitiveType_Flatten;
+  node->primitive->value.value = attr.release();
   return 0;
 }
-}
+}  // namespace mindspore::lite

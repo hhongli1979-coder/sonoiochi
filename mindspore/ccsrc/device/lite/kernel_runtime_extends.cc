@@ -18,9 +18,7 @@
 
 namespace mindspore {
 namespace device {
-bool KernelRuntime::Run(session::KernelGraph *graph) {
-  return false;
-}
+bool KernelRuntime::Run(session::KernelGraph *graph) { return false; }
 
 void KernelRuntime::RunOpAssignMemory(const std::vector<tensor::TensorPtr> &input_tensors,
                                       session::KernelGraph *graph) {}
