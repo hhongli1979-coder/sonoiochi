@@ -26,19 +26,21 @@
 namespace mindspore::kernel {
 class ConvolutionUint8CPUKernel : public LiteKernel {
  public:
-  explicit ConvolutionUint8CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+  explicit ConvolutionUint8CPUKernel(schema::Primitive *primitive, const std::vector<tensor::Tensor *> &inputs,
                                      const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs){};
+      : LiteKernel(primitive, inputs, outputs){};
   ~ConvolutionUint8CPUKernel() override {
     delete conv_param_;
     delete packed_weight_;
   };
   void InitKernel(const CNodePtr &kernel_node);
 
-  int Init() override;
   int InferShape() override;
   int ReSize() override;
   int Run() override;
+
+ private:
+  int Init();
 
  private:
   uint8_t data_shape_{0};

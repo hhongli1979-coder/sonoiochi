@@ -93,7 +93,7 @@ set(MINNIE_SRC
 # UTILS
 set(MINNIE_SRC
         ${MINNIE_SRC}
-#        ${SRC_DIR}/../lite/src/load_anf/load_anf.cc
+        ${SRC_DIR}/../lite/src/load_anf/load_anf.cc
         ${SRC_DIR}/utils/any.cc
         ${SRC_DIR}/utils/base_ref.cc
         ${SRC_DIR}/utils/base_ref_utils.cc
@@ -145,8 +145,8 @@ set(MINNIE_SRC
         ${SRC_DIR}/../lite/src/backend/arm/opclib/strassen_matmul.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/winograd_transform.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/conv.cc
-        ${SRC_DIR}/../lite/src/backend/arm/opclib/arithmetic.cc
-        ${SRC_DIR}/../lite/src/backend/arm/opclib/fullconnection.cc
+#        ${SRC_DIR}/../lite/src/backend/arm/opclib/arithmetic.cc
+#        ${SRC_DIR}/../lite/src/backend/arm/opclib/fullconnection.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/quantization/quantize.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/reduce.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/expandDims.cc

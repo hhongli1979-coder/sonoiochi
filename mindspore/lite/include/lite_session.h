@@ -25,16 +25,16 @@
 #include "include/context.h"
 #include "schema/anf_ir_generated.h"
 
-namespace mindspore {
-namespace kernel {
-class LiteKernel;
-}
-namespace lite {
+namespace mindspore::lite {
 using GraphId = int32_t;
 #define InvalidGraphId -1
 
 class MS_API LiteSession {
  public:
+  LiteSession() = default;
+
+  virtual ~LiteSession() = default;
+
   static LiteSession *CreateSession(lite::Context *context);
 
   virtual GraphId CompileGraph(const Model *model);
@@ -44,19 +44,7 @@ class MS_API LiteSession {
   virtual std::vector<mindspore::tensor::MSTensor *> RunGraph(GraphId &graphId);
 
   virtual std::vector<tensor::MSTensor *> GetOutputs(GraphId &graphId);
-
- protected:
-  LiteSession(lite::Context *context) : context(context){};
-
-  virtual ~LiteSession() = default;
-
-  void Init();
-
- protected:
-  lite::Context *context = nullptr;
-  std::vector<kernel::LiteKernel *> kernels;
-  //  std::vector<tensor::Tensor *> tensors;
 };
-}  // namespace lite
-}  // namespace mindspore
+
+}  // namespace mindspore::lite
 #endif  // MINDSPORE_INCLUDE_MS_LITE_INFERENCE_H

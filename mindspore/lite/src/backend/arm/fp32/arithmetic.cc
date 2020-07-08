@@ -14,7 +14,11 @@
  * limitations under the License.
  */
 
+<<<<<<< HEAD
 #include "schema/anf_ir_generated.h"
+=======
+#include "schema/ms_generated.h"
+>>>>>>> 03ed9575055d15a41869f2bacf9304790f16af2b
 #include "src/kernel_registry.h"
 #include "src/backend/arm/fp32/arithmetic.h"
 #include "src/kernel_registry.h"
@@ -142,7 +146,11 @@ int ArithmeticCPUKernel::Run() {
 
 kernel::LiteKernel *CpuArithmeticFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                       const std::vector<tensor::Tensor *> &outputs,
+<<<<<<< HEAD
                                                       OpParameter *opParameter, const lite::Context *ctx,
+=======
+                                                      const OpParameter *opParameter, const lite::Context *ctx,
+>>>>>>> 03ed9575055d15a41869f2bacf9304790f16af2b
                                                       const kernel::KernelKey &desc) {
   // parameter->op_parameter.name = opDef.name()->str().data();
   //  parameter->op_parameter.type = schema::EnumNamePrimitiveType(opDef.attr_type();

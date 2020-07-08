@@ -23,6 +23,7 @@
 namespace mindspore::kernel {
 class CastCPUKernel : public LiteKernel {
  public:
+<<<<<<< HEAD
   CastCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                 const std::vector<tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs) {}
@@ -31,8 +32,20 @@ class CastCPUKernel : public LiteKernel {
 
   int Init();
   int InferShape();
+=======
+  CastCPUKernel(schema::Primitive *primitive, const std::vector<tensor::Tensor *> &inputs,
+                const std::vector<tensor::Tensor *> &outputs)
+      : LiteKernel(primitive, inputs, outputs) {}
+
+  ~CastCPUKernel() = default;
+
+  int InferShape() override;
+>>>>>>> 03ed9575055d15a41869f2bacf9304790f16af2b
   int ReSize() override { return 0; };
   int Run() override;
+
+ private:
+  int Init();
 };
 }  // namespace mindspore::kernel
 

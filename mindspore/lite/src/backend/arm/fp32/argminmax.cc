@@ -15,7 +15,11 @@
  */
 
 #include "src/backend/arm/fp32/argminmax.h"
+<<<<<<< HEAD
 #include "schema/anf_ir_generated.h"
+=======
+#include "schema/ms_generated.h"
+>>>>>>> 03ed9575055d15a41869f2bacf9304790f16af2b
 #include "src/kernel_registry.h"
 #include "session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/arg_min_max.h"
@@ -77,7 +81,11 @@ int ArgMinMaxCPUKernel::Run() {
 
 kernel::LiteKernel *CpuArgMaxFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                   const std::vector<tensor::Tensor *> &outputs,
+<<<<<<< HEAD
                                                   OpParameter *opParameter, const lite::Context *ctx,
+=======
+                                                  const OpParameter *opParameter, const lite::Context *ctx,
+>>>>>>> 03ed9575055d15a41869f2bacf9304790f16af2b
                                                   const kernel::KernelKey &desc) {
   MS_EXCEPTION_IF_NULL(opParameter);
   MS_ASSERT(desc.type == PrimitiveType_ArgMax);
@@ -98,7 +106,11 @@ kernel::LiteKernel *CpuArgMaxFp32KernelCreator(const std::vector<tensor::Tensor 
 
 kernel::LiteKernel *CpuArgMinFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                   const std::vector<tensor::Tensor *> &outputs,
+<<<<<<< HEAD
                                                   OpParameter *opParameter, const lite::Context *ctx,
+=======
+                                                  const OpParameter *opParameter, const lite::Context *ctx,
+>>>>>>> 03ed9575055d15a41869f2bacf9304790f16af2b
                                                   const kernel::KernelKey &desc) {
   MS_EXCEPTION_IF_NULL(opParameter);
   MS_ASSERT(desc.type == PrimitiveType_ArgMin);

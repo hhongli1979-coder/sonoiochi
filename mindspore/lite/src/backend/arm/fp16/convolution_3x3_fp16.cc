@@ -15,7 +15,11 @@
  */
 
 #include "src/backend/arm/fp16/convolution_3x3_fp16.h"
+<<<<<<< HEAD
 #include "schema/anf_ir_generated.h"
+=======
+#include "schema/ms_generated.h"
+>>>>>>> 03ed9575055d15a41869f2bacf9304790f16af2b
 #include "src/kernel_registry.h"
 #include "src/backend/arm/base/convolution_common.h"
 

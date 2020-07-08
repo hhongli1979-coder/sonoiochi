@@ -68,13 +68,13 @@ void InitConvParam(const CNodePtr &kernel_node, ConvParameter *conv_param) {
   CalculateOutActivationRange(out_min, out_max, conv_param);
 }
 
-void InitConvParam(ConvParameter *conv_param) {
+void InitQuantConvParam(ConvParameter *param) {
   // assume format NHWC
   // todo
   // set quant param if data type is uint8
-  InitQuantParam(conv_param);
+  InitQuantParam(param);
   uint8_t out_min = 0, out_max = 0;
-  CalculateOutActivationRange(out_min, out_max, conv_param);
+  CalculateOutActivationRange(out_min, out_max, param);
 }
 
 void InitQuantParam(ConvParameter *conv_param) {}

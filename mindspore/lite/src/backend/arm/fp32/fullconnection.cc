@@ -15,7 +15,11 @@
  */
 
 #include "src/backend/arm/fp32/fullconnection.h"
+<<<<<<< HEAD
 #include "schema/anf_ir_generated.h"
+=======
+#include "schema/ms_generated.h"
+>>>>>>> 03ed9575055d15a41869f2bacf9304790f16af2b
 #include "src/kernel_registry.h"
 
 using mindspore::kernel::OP_ARCH::kCPU;
@@ -121,9 +125,15 @@ int FullconnectionCPUKernel::Init() {
 
 kernel::LiteKernel *CpuFullConnectionFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                           const std::vector<tensor::Tensor *> &outputs,
+<<<<<<< HEAD
                                                           OpParameter *opParameter, const lite::Context *ctx,
                                                           const kernel::KernelKey &desc) {
   MS_ASSERT(desc.type == schema::PrimitiveType_FullConnection);
+=======
+                                                          const OpParameter *opParameter, const lite::Context *ctx,
+                                                          const kernel::KernelKey &desc) {
+  MS_ASSERT(desc.type == lite::OpT_FullConnection);
+>>>>>>> 03ed9575055d15a41869f2bacf9304790f16af2b
   auto *kernel = new FullconnectionCPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {

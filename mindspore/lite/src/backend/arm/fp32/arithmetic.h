@@ -34,8 +34,9 @@ class ArithmeticCPUKernel : public LiteKernel {
                                          float *output, int element_size, ArithmeticParameter *param);
 
  public:
-  explicit ArithmeticCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+  explicit ArithmeticCPUKernel(schema::Primitive *primitive, const std::vector<tensor::Tensor *> &inputs,
                                const std::vector<tensor::Tensor *> &outputs)
+<<<<<<< HEAD
       : LiteKernel(parameter, inputs, outputs){
           //    switch (parameter->type) {
           //      case PrimitiveType_Mul:
@@ -47,6 +48,19 @@ class ArithmeticCPUKernel : public LiteKernel {
           //        arithmetic_broadcast_run_ = BroadcastAdd;
           //        break;
           //      case PrimitiveType_Sub:
+=======
+      : LiteKernel(primitive, inputs, outputs){
+          //    switch (parameter->type) {
+          //      case OpT_Mul:
+          //        arithmetic_run_ = ElementMul;
+          //        arithmetic_broadcast_run_ = BroadcastMul;
+          //        break;
+          //      case OpT_Add:
+          //        arithmetic_run_ = ElementAdd;
+          //        arithmetic_broadcast_run_ = BroadcastAdd;
+          //        break;
+          //      case OpT_Sub:
+>>>>>>> 03ed9575055d15a41869f2bacf9304790f16af2b
           //        arithmetic_run_ = ElementSub;
           //        arithmetic_broadcast_run_ = BroadcastSub;
           //        break;
@@ -59,10 +73,12 @@ class ArithmeticCPUKernel : public LiteKernel {
   ~ArithmeticCPUKernel() override{};
   void InitKernel(const CNodePtr &kernel_node);
 
-  int Init() override;
   int InferShape() override;
   int ReSize() override;
   int Run() override;
+
+ private:
+  int Init();
 
  private:
   ArithmeticParameter *arithmeticParameter_;

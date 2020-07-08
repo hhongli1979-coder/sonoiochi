@@ -1,5 +1,9 @@
 /**
+<<<<<<< HEAD
  * Copyright 2020 Huawei Technologies Co., Ltd
+=======
+ * Copyright 2019 Huawei Technologies Co., Ltd
+>>>>>>> 03ed9575055d15a41869f2bacf9304790f16af2b
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
