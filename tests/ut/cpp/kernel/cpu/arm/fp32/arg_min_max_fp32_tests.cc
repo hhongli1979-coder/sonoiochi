@@ -36,7 +36,7 @@ void CompareArgMinMaxOutput(float *output_data, float *correct_data, int size) {
   float error = 0;
   for (size_t i = 0; i < size; i++) {
     float abs = fabs(output_data[i] - correct_data[i]);
-    ASSERT_LE(abs, 0.00001);
+    ASSERT_LE(abs, 0.000001);
   }
   
 }
@@ -46,7 +46,7 @@ TEST_F(TestArgMinMaxTestFp32, ArgMaxTest1) {
   std::vector<float> except_out = {2, 2, 0, 2, 0};
   std::vector<int> shape = {3, 5};
   float out[5];
-  ArgMax(in.data(), out, shape.data(), shape.size(), 0, false);
+  ArgMax(in.data(), shape.data(), shape.size(), 0, false, out);
   CompareArgMinMaxOutput(out, except_out.data(), except_out.size());
 }
 
@@ -57,7 +57,7 @@ TEST_F(TestArgMinMaxTestFp32, ArgMaxTest2) {
   std::vector<float> except_out = {30, 45, 30, 50, 90};
   std::vector<int> shape = {3, 5};
   float out[5];
-  ArgMax(in.data(), out, shape.data(), shape.size(), 0, true);
+  ArgMax(in.data(), shape.data(), shape.size(), 0, true, out);
   CompareArgMinMaxOutput(out, except_out.data(), except_out.size());
 }
 
@@ -68,7 +68,7 @@ TEST_F(TestArgMinMaxTestFp32, ArgMinTest2) {
   std::vector<float> except_out = {10, 11, 15, 1, 30};
   std::vector<int> shape = {3, 5};
   float out[5];
-  ArgMin(in.data(), out, shape.data(), shape.size(), 0, true);
+  ArgMin(in.data(), shape.data(), shape.size(), 0, true, out);
   CompareArgMinMaxOutput(out, except_out.data(), except_out.size());
 }
 }  // namespace mindspore

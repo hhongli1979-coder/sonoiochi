@@ -15,58 +15,80 @@
  */
 
 #include "src/backend/arm/fp32/concat.h"
-#include "schema/anf_ir_generated.h"
-#include "src/kernel_registry.h"
+#include "schema/ms_generated.h"
+#include "src/op_registry.h"
+#include "src/backend/arm/opclib/concat.h"
+#include "src/backend/arm/base/common.h"
 
 using mindspore::kernel::OP_ARCH::kCPU;
-using mindspore::lite::KernelRegistrar;
-// using mindspore::lite::REG_OP;
-using mindspore::schema::PrimitiveType_Concat;
+using mindspore::lite::OpRegistrar;
+using mindspore::lite::OpT_Concat;
 
 namespace mindspore::kernel {
-void ConcatCPUKernel::InitKernel(const CNodePtr &kernel_node) {
-  axis_ = AnfAlgo::GetNodeAttr<int>(kernel_node, "axis");
-  input_num_ = AnfAlgo::GetInputTensorNum(kernel_node);
-  input_sizes_ = (int *)malloc(sizeof(int) * input_num_);
-  ::memset(input_sizes_, 1, sizeof(int) * input_num_);
-  input_shapes_ = (int **)malloc(sizeof(int *) * input_num_);
-
-  for (size_t i = 0; i < input_num_; i++) {
-    auto input_shape = AnfAlgo::GetInputDeviceShape(kernel_node, i);
-    size_t input_shape_dim = input_shape.size();
-    input_shapes_[i] = (int *)malloc(sizeof(int) * input_shape_dim);
-    for (size_t j = 0; j < input_shape_dim; j++) {
-      input_shapes_[i][j] = input_shape[j];
-      input_sizes_[i] *= input_shape[j];
-    }
-  }
-
-  std::vector<size_t> dst_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
-  auto shape_dim = dst_shape.size();
-  output_shape_ = new int[shape_dim];
-  for (size_t i = 0; i < shape_dim; i++) {
-    output_shape_[i] = dst_shape[i];
-  }
+namespace {
+  constexpr int kOutputNum = 1;
 }
-
 int ConcatCPUKernel::Init() { return 0; }
 
-int ConcatCPUKernel::InferShape() { return 0; }
+int ConcatCPUKernel::InferShape() {
+  if (outputs_.size() != kOutputNum) {
+    MS_LOG(ERROR) << "output size != " << kOutputNum;
+    return -1;
+  }
+
+  auto input0_shape = inputs_.at(0)->shape();
+  axis_ = utils::GetAxis(input0_shape.size(), reinterpret_cast<ConcatParameter *>(opParameter)->axis_);
+  if (axis_ < 0) {
+    MS_LOG(ERROR) << "Invalid axis:" << reinterpret_cast<ConcatParameter *>(opParameter)->axis_;
+    return -1;
+  }
+  auto input0_shape_without_axis = input0_shape;
+  input0_shape_without_axis.erase(input0_shape_without_axis.begin() + axis_);
+  auto input0_data_type = inputs_.at(0)->data_type();
+  int output_axis_dim = input0_shape.at(axis_);
+  for (size_t i = 1; i < inputs_.size(); ++i) {
+    if (inputs_.at(i)->data_type() != input0_data_type) {
+      MS_LOG(ERROR) << "All inputs should have the same data type!";
+      return -1;
+    }
+
+    auto shape_tmp = inputs_.at(i)->shape();
+    if (shape_tmp.size() != input0_shape.size()) {
+      MS_LOG(ERROR) << "All inputs should have the same dim num!";
+      return -1;
+    }
+    auto axis_tmp = shape_tmp[axis_];
+    shape_tmp.erase(shape_tmp.begin() + axis_);
+    if (input0_shape_without_axis != shape_tmp) {
+      MS_LOG(ERROR) << "Inputs should have the same dim expect axis!";
+      return -1;
+    }
+    output_axis_dim += axis_tmp;
+  }
+  auto output_shape = input0_shape;
+  output_shape[axis_] = output_axis_dim;
+  outputs_[0]->set_shape(output_shape);
+  outputs_[0]->set_data_type(input0_data_type);
+  return 0;
+}
 
 int ConcatCPUKernel::ReSize() { return 0; }
 
 int ConcatCPUKernel::Run() {
-  float **inputs_array = (float **)malloc(sizeof(float *) * input_num_);
-  for (size_t i = 0; i < input_num_; i++) {
-    inputs_array[i] = (float *)malloc(sizeof(float) * input_sizes_[i]);
-    ::memcpy(inputs_array[i], inputs_.at(i)->Data(), sizeof(float) * input_sizes_[i]);
+  auto input_num = inputs_.size();
+  std::vector<float *> inputs_addr(input_num, nullptr);
+  std::vector<int *> inputs_output_shape(input_num + 1, nullptr);
+  std::vector<std::vector<int>> shapes;
+  for (size_t i = 0; i < input_num; ++i) {
+    inputs_addr[i] = reinterpret_cast<float *>(inputs_[i]->Data());
+    shapes.push_back(inputs_[i]->shape());
+    inputs_output_shape[i] = shapes[i].data();
   }
+  auto output_shape = outputs_.at(0)->shape();
+  inputs_output_shape[input_num] = output_shape.data();
   auto output_addr = reinterpret_cast<float *>(outputs_.at(0)->Data());
 
-  Concat(inputs_array, output_addr, input_num_, input_shapes_, axis_, output_shape_);
-  for (int i = 0; i < input_num_; i++) {
-    free(*(inputs_array + i));
-  }
+  Concat(inputs_addr.data(), input_num, axis_, inputs_output_shape.data(), output_shape.size(), output_addr);
   return 0;
 }
 

@@ -19,6 +19,7 @@
 #include "src/kernel_registry.h"
 #include "session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/arg_min_max.h"
+#include "src/backend/arm/base/common.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
@@ -34,7 +35,7 @@ constexpr int kOutputNum = 1;
 int ArgMinMaxCPUKernel::Init() {
   auto dims_size = inputs_.at(0)->shape().size();
   axis_ = reinterpret_cast<ArgMinMaxParameter *>(opParameter)->axis_;
-  axis_ = GetAxis(dims_size, axis_);
+  axis_ = utils::GetAxis(dims_size, axis_);
   if (axis_ < 0) {
    MS_LOG(ERROR) << "Invalid axis " << axis_ << ", input dims number:" << dims_size;
    return -1;
@@ -68,9 +69,9 @@ int ArgMinMaxCPUKernel::Run() {
   int dims_number = input->shape().size();
   bool out_value = reinterpret_cast<ArgMinMaxParameter *>(opParameter)->out_value_;
   if (get_max_) {
-    ArgMax(input_data, output_data, shape, dims_number, axis_, out_value);
+    ArgMax(input_data, shape, dims_number, axis_, out_value, output_data);
   } else {
-    ArgMin(input_data, output_data, shape, dims_number, axis_, out_value);
+    ArgMin(input_data, shape, dims_number, axis_, out_value, output_data);
   }
   return 0;
 }
@@ -103,16 +104,22 @@ kernel::LiteKernel *CpuArgMinFp32KernelCreator(const std::vector<tensor::Tensor 
   MS_EXCEPTION_IF_NULL(opParameter);
   MS_ASSERT(desc.type == PrimitiveType_ArgMin);
   auto *kernel = new ArgMinMaxCPUKernel((OpParameter *)opParameter, inputs, outputs, false);
-  auto ret = kernel->InferShape();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
+  if (kernel == nullptr) {
+    return nullptr;
   }
-
-  ret = kernel->Init();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
+  auto ret = kernel->Init();
+  if (ret != 0) {
+    delete kernel;
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name << ", type: "
+                  << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+    return nullptr;
+  }
+  ret = kernel->InferShape();
+  if (ret != 0) {
+    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name << ", type: " 
+                  << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+    delete kernel;
+    return nullptr;
   }
   return kernel;
 }
