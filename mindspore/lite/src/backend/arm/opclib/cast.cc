@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-#include <string.h>
-#include <float.h>
 #include "src/backend/arm/opclib/cast.h"
 
 void Uint8ToFloat(uint8_t *input, float *output, int number) {

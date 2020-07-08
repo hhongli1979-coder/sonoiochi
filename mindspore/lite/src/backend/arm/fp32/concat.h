@@ -19,22 +19,13 @@
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 #include "session/anf_runtime_algorithm.h"
-#include "src/backend/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {
 class ConcatCPUKernel : public LiteKernel {
  public:
-  explicit ConcatCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                           const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs){};
-  ~ConcatCPUKernel() override {
-    delete output_shape_;
-    free(input_sizes_);
-    for (size_t i = 0; i < input_num_; i++) {
-      free(*(input_shapes_ + i));
-    }
-  };
-  void InitKernel(const CNodePtr &kernel_node);
+  ConcatCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+                  const std::vector<tensor::Tensor *> &outputs) : LiteKernel(parameter, inputs, outputs) {};
+  ~ConcatCPUKernel() = default;
 
   int Init() override;
   int InferShape() override;
@@ -42,12 +33,7 @@ class ConcatCPUKernel : public LiteKernel {
   int Run() override;
 
  private:
-  uint8_t data_shape_{0};
-  int *input_sizes_{};
-  int **input_shapes_{};
-  int *output_shape_{};
   int axis_;
-  size_t input_num_;
 };
 }  // namespace mindspore::kernel
 

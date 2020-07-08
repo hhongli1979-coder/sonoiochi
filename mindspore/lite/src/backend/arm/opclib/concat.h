@@ -19,10 +19,11 @@
 
 #include "src/backend/arm/opclib/op_base.h"
 struct ConcatParameter {
-    OpParameter op_parameter;
+    OpParameter op_parameter_;
+    int axis_;
 };
 
-void Concat(float **inputs, float *output_ptr, int input_num, int **input_shapes, int axis, const int *out_shape);
+void Concat(float **input, int input_num, int axis, int **inputs_output_shape, size_t shape_size, float *output);
 
 void Concat(uint8_t **inputs, uint8_t *output_ptr, QuantConcatParam *quant_concat_parm);
 

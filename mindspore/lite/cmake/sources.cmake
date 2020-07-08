@@ -108,6 +108,7 @@ set(MINNIE_SRC
         ${MINNIE_SRC}
         ${SRC_DIR}/../lite/src/populate_parameter.cc
         ${SRC_DIR}/../lite/src/backend/arm/base/convolution_common.cc
+        ${SRC_DIR}/../lite/src/backend/arm/base/common.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/pack.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/convolution.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/convolution_3x3.cc
@@ -131,9 +132,11 @@ set(MINNIE_SRC
         ${SRC_DIR}/../lite/src/backend/arm/fp32/power.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/expandDims.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/argminmax.cc
+        ${SRC_DIR}/../lite/src/backend/arm/fp32/ceil.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/cast.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/range.cc
         ${SRC_DIR}/../lite/src/backend/arm/fp32/rank.cc
+        ${SRC_DIR}/../lite/src/backend/arm/fp32/addn.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/reshape.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/concat.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/pooling.cc
@@ -156,6 +159,7 @@ set(MINNIE_SRC
         ${SRC_DIR}/../lite/src/backend/arm/opclib/common_func.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/range.cc
         ${SRC_DIR}/../lite/src/backend/arm/opclib/rank.cc
+        ${SRC_DIR}/../lite/src/backend/arm/opclib/ceil.cc
         ${SRC_DIR}/../lite/src/backend/arm/uint8/convolution_uint8.cc
         ${SRC_DIR}/../lite/src/backend/arm/uint8/convolution_3x3_uint8.cc
         ${SRC_DIR}/../lite/src/backend/arm/uint8/concat_uint8.cc

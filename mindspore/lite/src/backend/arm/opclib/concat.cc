@@ -15,29 +15,28 @@
  */
 
 #include "src/backend/arm/opclib/opclib.h"
-
-void Concat(float **inputs, float *output_ptr, int input_num, int **input_shapes, int axis, const int *out_shape) {
-  int out_concat_shape = out_shape[axis];
-  int outter_size = 1, inner_size = 1;
-  int output_dims = sizeof(*out_shape) / sizeof(int);
-  for (int i = 0; i < axis; i++) {
-    outter_size *= out_shape[i];
+void Concat(float **input, int input_num, int axis, int **inputs_output_shape, size_t shape_size, float *output) {
+  int before_axis_size = 1;
+  for (int i = 0; i < axis; ++i) {
+    before_axis_size *= inputs_output_shape[0][i];
   }
-  for (int j = axis + 1; j < output_dims; j++) {
-    inner_size *= out_shape[j];
+  // sizeof float
+  int after_axis_size = 4;
+  for (size_t i = axis + 1; i < shape_size; ++i) {
+    after_axis_size *= inputs_output_shape[0][i];
   }
-
-  for (int j = 0; j < input_num; j++) {
-    int in_concat_shape = input_shapes[j][axis];
-    int in_copy_size = in_concat_shape * inner_size;
-    int dst_num_offset = j * in_copy_size;
-    for (int i = 0; i < outter_size; i++) {
-      int dst_outter_offset = i * out_concat_shape * inner_size;
-      int src_outter_offset = i * in_copy_size;
-      float *src = inputs[j] + src_outter_offset;
-      float *dst = output_ptr + dst_outter_offset + dst_num_offset;
-      memcpy(dst, src, in_copy_size * sizeof(float));
+  int axis_offset = 0;
+  uint8_t *dst_base = (uint8_t *)output;
+  long output_stride = after_axis_size * inputs_output_shape[input_num][axis];
+  for (int i = 0; i < input_num; ++i) {
+    uint8_t *src_base = (uint8_t *)(input[i]);
+    long input_stride = after_axis_size * inputs_output_shape[i][axis];
+    for (int j = 0; j < before_axis_size; ++j) {
+      uint8_t *src = src_base + j * input_stride;
+      uint8_t *dst = dst_base + j * output_stride + axis_offset * after_axis_size;
+      memcpy(dst, src, input_stride);
     }
+    axis_offset += inputs_output_shape[i][axis];
   }
 }
 

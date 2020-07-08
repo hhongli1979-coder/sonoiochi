@@ -80,16 +80,23 @@ kernel::LiteKernel *CpuCastFp32KernelCreator(const std::vector<tensor::Tensor *>
                                                   const kernel::KernelKey &desc) {
   MS_EXCEPTION_IF_NULL(opParameter);
   auto *kernel = new CastCPUKernel((OpParameter *)opParameter, inputs, outputs);
+  if (kernel == nullptr) {
+    return nullptr;
+  }
   auto ret = kernel->InferShape();
   if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
+    delete kernel;
+    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name << ", type: "
+                  << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+    return nullptr;
   }
 
   ret = kernel->Init();
   if (0 != ret) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
+    delete kernel;
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name << ", type: "
+                  << lite::EnumNameOpT(static_cast<lite::OpT>(opParameter->type));
+    return nullptr;
   }
   return kernel;
 }

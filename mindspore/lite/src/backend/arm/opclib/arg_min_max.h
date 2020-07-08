@@ -31,7 +31,6 @@ struct ArgMinMaxParameter {
     bool keep_dims_;
 };
 
-int GetAxis(int dims_size, int axis);
-void ArgMax(float *input, float *output, int *shape, int dims_number, int axis, bool out_value);
-void ArgMin(float *input, float *output, int *shape, int dims_number, int axis, bool out_value);
+void ArgMax(const float *input, int *shape, int dims_number, int axis, bool out_value, float *output);
+void ArgMin(const float *input, int *shape, int dims_number, int axis, bool out_value, float *output);
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARG_MIN_MAX_H

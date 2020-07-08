@@ -428,6 +428,20 @@ RangeParameter *PopulateRangeParameter(const schema::CNode &cNode) {
   return parameter.release();
 }
 
+OpParameter *PopulateCeilParameter(const schema::CNode &cNode) {
+  std::unique_ptr<OpParameter> parameter = std::make_unique<OpParameter>();
+  parameter->type = cNode.primitive()->value_type();
+  return parameter.release();
+}
+
+ConcatParameter *PopulateConcatParameter(const schema::CNode &cNode) {
+  std::unique_ptr<ConcatParameter> parameter = std::make_unique<ConcatParameter>();
+  parameter->op_parameter_.type = cNode.primitive()->value_type();
+  auto param = cNode.primitive()->value_as_Concat();
+  parameter->axis_ = param->axis();
+  return parameter.release();
+}
+
 OpParameter *PopulateParameter(const schema::CNode *cNode) {
   MS_EXCEPTION_IF_NULL(cNode);
   auto op_type = cNode->primitive()->value_type();
@@ -477,6 +491,12 @@ OpParameter *PopulateParameter(const schema::CNode *cNode) {
       return reinterpret_cast<OpParameter *>(PopulateArgMinMaxParam(*cNode));
     case schema::PrimitiveType_Cast:
       return reinterpret_cast<OpParameter *>(PopulateCastParam(*cNode));
+    case schema::PrimitiveType_ExpandDims:
+      return reinterpret_cast<OpParameter *>(PopulateExpandDimsParam(*cNode));
+    case schema::PrimitiveType_Ceil:
+      return reinterpret_cast<OpParameter *>(PopulateCeilParameter(*cNode));
+    case schema::PrimitiveType_Concat:
+      return reinterpret_cast<OpParameter *>(PopulateConcatParameter(*cNode));
     default:
       break;
   }
