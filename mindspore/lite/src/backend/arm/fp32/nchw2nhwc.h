@@ -18,7 +18,7 @@
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_NCHW2NHWC_H_
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
-#include "session/anf_runtime_algorithm.h"
+
 #include "src/backend/arm/opclib/op_attribute.h"
 #include "src/backend/arm/opclib/opclib.h"
 #include "src/backend/arm/opclib/nchw2nhwc.h"

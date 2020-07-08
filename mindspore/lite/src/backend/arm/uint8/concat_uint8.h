@@ -19,7 +19,7 @@
 
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
-#include "session/anf_runtime_algorithm.h"
+//
 #include "src/backend/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {
@@ -29,7 +29,7 @@ class ConcatUint8CPUKernel : public LiteKernel {
                                 const std::vector<tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs) {};
   ~ConcatUint8CPUKernel() override { delete quant_concat_parm_; };
-  void InitKernel(const CNodePtr &kernel_node);
+//  void InitKernel(const CNodePtr &kernel_node);
 
   int Init() override;
   int InferShape() override;

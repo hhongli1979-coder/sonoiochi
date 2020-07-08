@@ -25,34 +25,34 @@ using mindspore::schema::PrimitiveType_Concat;
 
 namespace mindspore {
 namespace kernel {
-void ConcatUint8CPUKernel::InitKernel(const CNodePtr &kernel_node) {
-  quant_concat_parm_ = new QuantConcatParam;
-  quant_concat_parm_->axis_ = AnfAlgo::GetNodeAttr<int>(kernel_node, "axis");
-  auto input_num = AnfAlgo::GetInputTensorNum(kernel_node);
-  quant_concat_parm_->input_num_ = input_num;
-  quant_concat_parm_->input_sizes_ = (int *)malloc(sizeof(int) * input_num);
-  ::memset(quant_concat_parm_->input_sizes_, 1, sizeof(int) * input_num);
-  quant_concat_parm_->input_shapes_ = (int **)malloc(sizeof(int *) * input_num);
-
-  for (size_t i = 0; i < input_num; i++) {
-    auto input_shape = AnfAlgo::GetInputDeviceShape(kernel_node, i);
-    size_t input_shape_dim = input_shape.size();
-    quant_concat_parm_->input_shapes_[i] = (int *)malloc(sizeof(int) * input_shape_dim);
-    for (size_t j = 0; j < input_shape_dim; j++) {
-      quant_concat_parm_->input_shapes_[i][j] = input_shape[j];
-      quant_concat_parm_->input_sizes_[i] *= input_shape[j];
-    }
-  }
-
-  std::vector<size_t> dst_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
-  auto shape_dim = dst_shape.size();
-  quant_concat_parm_->output_shape_ = new int[shape_dim];
-  for (size_t i = 0; i < shape_dim; i++) {
-    quant_concat_parm_->output_shape_[i] = dst_shape[i];
-  }
-
-  // todo set quant arg
-}
+//void ConcatUint8CPUKernel::InitKernel(const CNodePtr &kernel_node) {
+//  quant_concat_parm_ = new QuantConcatParam;
+//  quant_concat_parm_->axis_ = AnfAlgo::GetNodeAttr<int>(kernel_node, "axis");
+//  auto input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+//  quant_concat_parm_->input_num_ = input_num;
+//  quant_concat_parm_->input_sizes_ = (int *)malloc(sizeof(int) * input_num);
+//  ::memset(quant_concat_parm_->input_sizes_, 1, sizeof(int) * input_num);
+//  quant_concat_parm_->input_shapes_ = (int **)malloc(sizeof(int *) * input_num);
+//
+//  for (size_t i = 0; i < input_num; i++) {
+//    auto input_shape = AnfAlgo::GetInputDeviceShape(kernel_node, i);
+//    size_t input_shape_dim = input_shape.size();
+//    quant_concat_parm_->input_shapes_[i] = (int *)malloc(sizeof(int) * input_shape_dim);
+//    for (size_t j = 0; j < input_shape_dim; j++) {
+//      quant_concat_parm_->input_shapes_[i][j] = input_shape[j];
+//      quant_concat_parm_->input_sizes_[i] *= input_shape[j];
+//    }
+//  }
+//
+//  std::vector<size_t> dst_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
+//  auto shape_dim = dst_shape.size();
+//  quant_concat_parm_->output_shape_ = new int[shape_dim];
+//  for (size_t i = 0; i < shape_dim; i++) {
+//    quant_concat_parm_->output_shape_[i] = dst_shape[i];
+//  }
+//
+//  // todo set quant arg
+//}
 
 int ConcatUint8CPUKernel::Init() { return 0; }
 

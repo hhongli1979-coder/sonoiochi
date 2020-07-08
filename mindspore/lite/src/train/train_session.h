@@ -24,6 +24,7 @@
 #include "session/session_factory.h"
 namespace mindspore {
 namespace session {
+// todo hangangqiang
 struct KernelRelation {
     std::string node_full_name;
     std::vector<tensor::Tensor *> input_tensor;

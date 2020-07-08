@@ -25,9 +25,11 @@
 #include "src/param_value_lite.h"
 #include "operator/ops.h"
 #include "pipeline/static_analysis/abstract_base.h"
+#include "src/load_anf/primitive_value.h"
 
 namespace mindspore {
 namespace lite {
+#if 0
 PrimitivePtr SetConv2DAttr(const schema::CNode *cNode) {
   MS_EXCEPTION_IF_NULL(cNode);
   auto attrs = cNode->primitive()->value_as_Conv2D();
@@ -74,7 +76,7 @@ PrimitivePtr SetPoolingAttr(const schema::CNode *cNode) {
   if (attrs->poolingMode() == schema::PoolMode_MAX_POOLING) {
     prim = std::make_shared<Primitive>("MaxPool");
     prim->set_instance_name("MaxPool");
-  } else if (attrs->poolingMode() ==schema::PoolMode_MEAN_POOLING) {
+  } else if (attrs->poolingMode() == schema::PoolMode_MEAN_POOLING) {
     prim = std::make_shared<Primitive>("MeanPool");
     prim->set_instance_name("MeanPool");
   }
@@ -82,7 +84,7 @@ PrimitivePtr SetPoolingAttr(const schema::CNode *cNode) {
   prim->set_attr("format", MakeValue<int>(attrs->format()));
   prim->set_attr("pad_mode", MakeValue<int>(attrs->padMode()));
   prim->set_attr("ksize", MakeValue<std::vector<int>>(std::vector<int>({1, 1, attrs->windowH(), attrs->windowW()})));
-  prim->set_attr("strides",MakeValue<std::vector<int>>(std::vector<int>({1, 1, attrs->strideH(), attrs->strideW()})));
+  prim->set_attr("strides", MakeValue<std::vector<int>>(std::vector<int>({1, 1, attrs->strideH(), attrs->strideW()})));
   return prim;
 }
 
@@ -118,21 +120,21 @@ PrimitivePtr SetSigmoidAttr(const schema::CNode *cNode) {
   return prim;
 }
 
- PrimitivePtr SetReduceAttr(const schema::CNode *cNode) {
+PrimitivePtr SetReduceAttr(const schema::CNode *cNode) {
   MS_EXCEPTION_IF_NULL(cNode);
   auto prim = std::make_shared<Primitive>("ReduceMean");
   prim->set_instance_name("ReduceMean");
   return prim;
 }
 
-// PrimitivePtr SetBatchNormAttr(const schema::CNode *cNode) {
-//  MS_EXCEPTION_IF_NULL(cNode);
-//  auto attrs = cNode->primitive_as_BatchNorm();
-//  auto prim = std::make_shared<Primitive>("BatchNorm");
-//  prim->set_attr("is_training", MakeValue<bool>(attrs->is_training()));
-//  prim->set_instance_name("BatchNorm");
-//  return prim;
-//}
+PrimitivePtr SetBatchNormAttr(const schema::CNode *cNode) {
+  MS_EXCEPTION_IF_NULL(cNode);
+  auto attrs = cNode->primitive_as_BatchNorm();
+  auto prim = std::make_shared<Primitive>("BatchNorm");
+  prim->set_attr("is_training", MakeValue<bool>(attrs->is_training()));
+  prim->set_instance_name("BatchNorm");
+  return prim;
+}
 
 PrimitivePtr SetBiasAddAttr(const schema::CNode *cNode) {
   MS_EXCEPTION_IF_NULL(cNode);
@@ -148,43 +150,17 @@ PrimitivePtr SetAddAttr(const schema::CNode *cNode) {
   return prim;
 }
 
-AnfImporter::AnfImporter() {
-  anf_graph_ = new FuncGraph();
-  vnodeConverters["Conv2D"] = SetConv2DAttr;
-  vnodeConverters["Activation"] = SetActivationAttr;
-  vnodeConverters["Pooling"] = SetPoolingAttr;
-  vnodeConverters["Flatten"] = SetFlattenAttr;
-  vnodeConverters["MatMul"] = SetMatmulAttr;
-  vnodeConverters["BiasAdd"] = SetBiasAddAttr;
+void MinnieBuildGraph::FbTest(const GraphDef *graph_def) {
+  auto node_def = graph_def->subgraphs()->begin()->nodes()->GetAs<OpDef>(3);
+  PrimitivePtr prim = ConverterOperatorAttr(node_def);
+  if (prim->GetAttr("format")) MS_LOG(INFO) << "find format";
+  if (prim->GetAttr("group")) MS_LOG(INFO) << "find group";
 }
+#endif
 
-AnfImporter::~AnfImporter() = default;
-
-FuncGraph *AnfImporter::LoadFromBuf(const char *buf, size_t size) {
-  MS_EXCEPTION_IF_NULL(buf);
-  flatbuffers::Verifier verify((const uint8_t *)buf, size);
-  if (!schema::VerifyMetaGraphBuffer(verify)) {
-    MS_LOG(EXCEPTION) << "The buffer is invalid and fail to create graph.";
-  }
-  auto meta_graph = schema::GetMetaGraph(buf);
-  return LoadFromMetaGraph(meta_graph);
-}
-
-FuncGraph *AnfImporter::LoadFromMetaGraph(const schema::MetaGraph *graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  Build(graph);
-  //  FbTest(graph_def);
-  return anf_graph_;
-}
-
-//void MinnieBuildGraph::FbTest(const GraphDef *graph_def) {
-//  auto node_def = graph_def->subgraphs()->begin()->nodes()->GetAs<OpDef>(3);
-//  PrimitivePtr prim = ConverterOperatorAttr(node_def);
-//  if (prim->GetAttr("format")) MS_LOG(INFO) << "find format";
-//  if (prim->GetAttr("group")) MS_LOG(INFO) << "find group";
-//}
-
-FuncGraph *AnfImporter::Build(const schema::MetaGraph *meta_graph) {
+int AnfImporter::Import() {
+  MS_EXCEPTION_IF_NULL(model);
+  auto *meta_graph = model->GetMetaGraph();
   MS_EXCEPTION_IF_NULL(meta_graph);
   auto cNodes = meta_graph->nodes();
   std::vector<unsigned int> graph_inputs;
@@ -196,22 +172,26 @@ FuncGraph *AnfImporter::Build(const schema::MetaGraph *meta_graph) {
       continue;
     }
 
-    PrimitivePtr prim = ConverterOperatorAttr(cNode);
+    auto prim = std::make_shared<PrimitiveValue>(model->GetOp(cNode->name()->str()));
+    if (prim == nullptr) {
+      MS_LOG(ERROR) << "th tensorDef in subGraphDef is nullptr";
+      return -1;
+    }
     auto value_node = NewValueNode(prim);
     AddNode(tensor_id, value_node);
 
-   std::vector<AnfNodePtr> op_inputs = {value_node};
-   std::vector<unsigned int> input_indexes;
-   ConverterIndex(cNode->inputIndex(), &input_indexes);
+    std::vector<AnfNodePtr> op_inputs = {value_node};
+    std::vector<unsigned int> input_indexes;
+    ConverterIndex(cNode->inputIndex(), &input_indexes);
     for (unsigned int input_indexe : input_indexes) {
       auto *input_tensor = meta_graph->allTensors()->GetAs<schema::Tensor>(input_indexe);
       if (input_tensor == nullptr) {
         MS_LOG(ERROR) << i << "th tensorDef in subGraphDef is nullptr";
-        return nullptr;
+        return -1;
       }
       if (input_tensor->nodeType() == schema::NodeType_ValueNode ||
           std::find(graph_inputs.begin(), graph_inputs.end(), input_indexe) != graph_inputs.end()) {
-        auto parameter = anf_graph_->add_parameter();
+        auto parameter = model->add_parameter();
         ConverterTensor(input_tensor, parameter);
         op_inputs.push_back(parameter);
       } else {
@@ -222,8 +202,8 @@ FuncGraph *AnfImporter::Build(const schema::MetaGraph *meta_graph) {
         // todo: CheckInputNodeType, the first node should be op;
         op_inputs.push_back(node);
       }
-   }
-    auto cnode = anf_graph_->NewCNode(op_inputs);
+    }
+    auto cnode = model->NewCNode(op_inputs);
     auto node_name = std::string(cNode->name()->c_str());
     cnode->set_fullname_with_scope(node_name);
     AddNode(tensor_id, cnode);
@@ -233,20 +213,20 @@ FuncGraph *AnfImporter::Build(const schema::MetaGraph *meta_graph) {
   op_inputs.push_back(value_node);
   auto tensor_id = meta_graph->outputIndex()->data()[0];
   op_inputs.push_back(GetNode(tensor_id));
-  auto cnode = anf_graph_->NewCNode(op_inputs);
+  auto cnode = model->NewCNode(op_inputs);
   cnode->set_fullname_with_scope("return");
-  anf_graph_->set_return(cnode);
-  return anf_graph_;
+  model->set_return(cnode);
+  return 0;
 }
 
 void AnfImporter::ConverterIndex(const flatbuffers::Vector<unsigned int> *src_index,
-                                      std::vector<unsigned int> *dst_index) {
+                                 std::vector<unsigned int> *dst_index) {
   MS_EXCEPTION_IF_NULL(src_index);
   dst_index->resize(src_index->size());
   std::copy(src_index->begin(), src_index->end(), dst_index->begin());
 }
 
-//void MinnieBuildGraph::ConverterNodeType(NodeType src, AnfNodeType &dst) {
+// void MinnieBuildGraph::ConverterNodeType(NodeType src, AnfNodeType &dst) {
 //  auto s = EnumNameNodeType(src);
 //  if (s == std::string("CNODE")) {
 //    dst = CNODE;
@@ -259,7 +239,7 @@ void AnfImporter::ConverterIndex(const flatbuffers::Vector<unsigned int> *src_in
 //  }
 //}
 //
-//void MinnieBuildGraph::ConverterFormat(const TensorDef *tensordef, std::string &format) {
+// void MinnieBuildGraph::ConverterFormat(const TensorDef *tensordef, std::string &format) {
 //  MS_EXCEPTION_IF_NULL(tensordef);
 //  format = tensordef->format();
 //}
@@ -296,14 +276,6 @@ void AnfImporter::ConverterTensor(const schema::Tensor *tensor, ParameterPtr par
   param->set_default_param(param_value);
 }
 
-PrimitivePtr AnfImporter::ConverterOperatorAttr(const schema::CNode *cNode) {
-  std::string opname = schema::EnumNamePrimitiveType(cNode->primitive()->value_type());
-  VNodeConverter set_op_attrs_func = vnodeConverters[opname];
-  auto prim = set_op_attrs_func(cNode);
-  MS_EXCEPTION_IF_NULL(prim);
-  return prim;
-}
-
 AnfNodePtr AnfImporter::GetNode(int tensor_id) {
   auto n = nodes_.find(tensor_id);
   if (n == nodes_.end()) {
@@ -313,15 +285,5 @@ AnfNodePtr AnfImporter::GetNode(int tensor_id) {
 }
 
 void AnfImporter::AddNode(int tensor_id, AnfNodePtr node) { nodes_[tensor_id] = node; }
-
-FuncGraph *LoadAnf(const char *buf, size_t size) {
-  AnfImporter anfImporter;
-  return anfImporter.LoadFromBuf(buf, size);
-}
-
-FuncGraph *LoadAnf(const schema::MetaGraph *graph) {
-  AnfImporter anfImporter;
-  return anfImporter.LoadFromMetaGraph(graph);
-}
 }  // namespace lite
 }  // namespace mindspore

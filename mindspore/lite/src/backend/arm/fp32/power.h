@@ -20,7 +20,7 @@
 #include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
-#include "session/anf_runtime_algorithm.h"
+
 #include "src/backend/arm/opclib/power.h"
 
 namespace mindspore::kernel {

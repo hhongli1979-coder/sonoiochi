@@ -21,40 +21,29 @@
 
 #include "ir/func_graph.h"
 #include "ir/anf.h"
+#include "include/model.h"
 #include "ir/base.h"
 #include "mindspore/lite/schema/anf_ir_generated.h"
 
 namespace mindspore::lite {
-
-enum AnfNodeType { CNODE, PARAMETER_NODE, VALUE_NODE };
-
-typedef PrimitivePtr (*VNodeConverter)(const schema::CNode *);
 class AnfImporter {
  public:
-  AnfImporter();
-  ~AnfImporter();
+  explicit AnfImporter(Model *model) : model(model) {};
 
-  FuncGraph *LoadFromBuf(const char *buf, size_t size);
-  FuncGraph *LoadFromMetaGraph(const schema::MetaGraph *graph);
+  virtual ~AnfImporter() = default;
+
+  int Import();
 
  private:
-  FuncGraph *Build(const schema::MetaGraph *meta_graph);
-  //  void FbTest(const GraphDef *graph_def);
   void ConverterIndex(const flatbuffers::Vector<unsigned int> *src_index, std::vector<unsigned int> *dst_index);
-  //  void ConverterNodeType(NodeType src, AnfNodeType &dst);
-  //  void ConverterFormat(const TensorDef *tensordef, std::string &format);
   void ConverterTensor(const schema::Tensor *tensor, ParameterPtr param);
-  PrimitivePtr ConverterOperatorAttr(const schema::CNode *cNode);
   AnfNodePtr GetNode(int tensor_id);
   void AddNode(int tensor_id, AnfNodePtr node);
 
  private:
   std::unordered_map<int, AnfNodePtr> nodes_;
-  std::unordered_map<std::string, VNodeConverter> vnodeConverters;
-  FuncGraph *anf_graph_;
+  Model *model;
 };
-
-FuncGraph *LoadAnf(const char *buf, size_t size);
 }  // namespace mindspore::lite
 
 #endif  // MINDSPORE_CCSRC_IR_MINNIE_BUILD_GRAPH_H_

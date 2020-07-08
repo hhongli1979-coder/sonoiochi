@@ -18,7 +18,7 @@
 #include "src/backend/arm/fp32/fused_batchnorm.h"
 #include "schema/anf_ir_generated.h"
 #include "src/kernel_registry.h"
-#include "session/anf_runtime_algorithm.h"
+
 #include "src/backend/arm/opclib/opclib.h"
 
 using mindspore::lite::KernelRegistrar;
@@ -26,15 +26,15 @@ using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::schema::PrimitiveType_FusedBatchNorm;
 
 namespace mindspore::kernel {
-void FusedBatchnormCPUKernel::InitKernel(const CNodePtr &kernel_node) {
-  MS_EXCEPTION_IF_NULL(kernel_node);
-  auto input_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  size_t input_shape_dim = input_shape.size();
-  input_shape_ = (int *)malloc(sizeof(int) * input_shape_dim);
-  for (size_t i = 0; i < input_shape_dim; i++) {
-    input_shape_[i] = input_shape[i];
-  }
-}
+//void FusedBatchnormCPUKernel::InitKernel(const CNodePtr &kernel_node) {
+//  MS_EXCEPTION_IF_NULL(kernel_node);
+//  auto input_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+//  size_t input_shape_dim = input_shape.size();
+//  input_shape_ = (int *)malloc(sizeof(int) * input_shape_dim);
+//  for (size_t i = 0; i < input_shape_dim; i++) {
+//    input_shape_[i] = input_shape[i];
+//  }
+//}
 
 int FusedBatchnormCPUKernel::Init() {
   input_shape_ = (int *)malloc(sizeof(int) * inputs_[0]->shape().size());
