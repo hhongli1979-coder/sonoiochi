@@ -22,7 +22,7 @@
 
 namespace mindspore {
 namespace lite {
-STATUS BroadCastQuantParam(std::unique_ptr<SubGraphDefT> &subGraph, std::unique_ptr<OpDefT> &node) {
+STATUS BroadCastQuantParam(std::unique_ptr<MetaGraphT> &subGraph, std::unique_ptr<CNodeT> &node) {
   MS_ASSERT(subGraph != nullptr);
   MS_ASSERT(node != nullptr);
   // set quantParam to preNode

@@ -21,7 +21,7 @@
 #include <string>
 #include "mindspore/lite/tools/common/errorcode.h"
 #include "flatbuffers/flatbuffers.h"
-#include "mindspore/lite/schema/inner/ms_generated.h"
+#include "mindspore/lite/schema/inner/anf_ir_generated.h"
 
 namespace mindspore {
 namespace lite {

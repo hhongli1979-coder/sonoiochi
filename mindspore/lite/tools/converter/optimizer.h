@@ -22,6 +22,7 @@
 
 namespace mindspore {
 namespace lite {
+using namespace schema;
 template <typename T>
 class Pass {
  public:

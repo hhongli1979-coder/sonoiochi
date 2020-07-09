@@ -19,12 +19,12 @@
 
 #include <functional>
 #include <string>
-#include "mindspore/lite/schema/inner/ms_generated.h"
+#include "mindspore/lite/schema/inner/anf_ir_generated.h"
 
 namespace mindspore {
 namespace lite {
-inline OpT GetOpType(const OpDefT &opDefT) { return opDefT.attr.type; }
-inline std::string GetOpTypeName(const OpDefT &opDefT) { return EnumNameOpT(GetOpType(opDefT)); }
+inline OpT GetOpType(const CNodeT &opDefT) { return opDefT.attr.type; }
+inline std::string GetOpTypeName(const CNodeT &opDefT) { return EnumNameOpT(GetOpType(opDefT)); }
 }  // namespace predict
 }  // namespace mindspore
 

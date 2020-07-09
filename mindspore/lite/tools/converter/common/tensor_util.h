@@ -19,31 +19,32 @@
 
 #include <cmath>
 #include <unordered_map>
-#include "mindspore/lite/schema/inner/ms_generated.h"
+#include "mindspore/lite/schema/inner/anf_ir_generated.h"
 #include "utils/log_adapter.h"
 #include "ir/dtype/type_id.h"
 
 
 namespace mindspore {
 namespace lite {
+using namespace schema;
 using STATUS = int;
-size_t GetElementSize(const TensorDefT &tensor);
+size_t GetElementSize(const TensorT &tensor);
 
 size_t GetElementSize(const TypeId &dataType);
 
-size_t GetShapeSize(const TensorDefT &tensor);
+size_t GetShapeSize(const TensorT &tensor);
 
-std::unique_ptr<TensorDefT> CopyTensorDefT(const std::unique_ptr<TensorDefT> &);
+std::unique_ptr<TensorT> CopyTensorDefT(const std::unique_ptr<TensorT> &);
 
-size_t GetRefCount(SubGraphDefT *subGraph, uint32_t tensorIdx);
+size_t GetRefCount(MetaGraphT *subGraph, uint32_t tensorIdx);
 
-std::unique_ptr<QuantParamArrayT> CopyQuantParamArrayT(std::unique_ptr<QuantParamArrayT> &srcQuantParamArray);
+std::unique_ptr<QuantParamT> CopyQuantParamArrayT(std::unique_ptr<QuantParamT> &srcQuantParamArray);
 
-std::unique_ptr<QuantParamArrayT> GetInTensorQuantParamArray(SubGraphDefT &subGraph, size_t tensorIdx);
+std::unique_ptr<QuantParamT> GetInTensorQuantParamArray(MetaGraphT &subGraph, size_t tensorIdx);
 
-std::unique_ptr<QuantParamArrayT> GetOutTensorQuantParamArray(SubGraphDefT &subGraph, size_t tensorIdx);
+std::unique_ptr<QuantParamT> GetOutTensorQuantParamArray(MetaGraphT &subGraph, size_t tensorIdx);
 
-using MSGraphDefTPtr = std::shared_ptr<GraphDefT>;
+using MSGraphDefTPtr = std::shared_ptr<MetaGraphT>;
 
 enum TensorType { CONST = 0, GRAPH_INPUT = 1, OP_OUTPUT = 2, TF_CONST = 3 };
 
@@ -53,7 +54,7 @@ class TensorCache {
 
   ~TensorCache() { tensors.clear(); }
 
-  int AddTensor(const std::string &name, TensorDefT *tensor, int TensorType) {
+  int AddTensor(const std::string &name, TensorT *tensor, int TensorType) {
     index++;
     if (TensorType == CONST || TensorType == TF_CONST) {
       tensor->refCount = MSCONST_WEIGHT_REFCOUNT;
@@ -89,12 +90,12 @@ class TensorCache {
   }
 
   // return allTensors
-  const std::vector<TensorDefT *> &GetCachedTensor() const { return tensors; }
+  const std::vector<TensorT *> &GetCachedTensor() const { return tensors; }
 
   const std::vector<int> &GetGraphInputs() const { return graphInputs; }
 
  private:
-  std::vector<TensorDefT *> tensors;
+  std::vector<TensorT *> tensors;
   std::unordered_map<std::string, int> tensorIndex;
   std::vector<int> graphInputs;
   int index = -1;
