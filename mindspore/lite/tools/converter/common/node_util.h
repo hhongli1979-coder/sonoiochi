@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_PREDICT_NODE_UTIL_H
 #define MINDSPORE_PREDICT_NODE_UTIL_H
 
-#include "mindspore/lite/schema/inner/ms_generated.h"
+#include "mindspore/lite/schema/inner/anf_ir_generated.h"
 #include "mindspore/lite/tools/common/common.h"
 #include "utils/log_adapter.h"
 #include "mindspore/lite/tools/common/errorcode.h"
@@ -25,8 +25,9 @@
 
 namespace mindspore {
 namespace lite {
+using namespace schema;
 using STATUS = int;
-STATUS BroadCastQuantParam(std::unique_ptr<SubGraphDefT> &subGraph, std::unique_ptr<OpDefT> &node);
+STATUS BroadCastQuantParam(std::unique_ptr<MetaGraphTDefT> &subGraph, std::unique_ptr<CNodeT> &node);
 
 std::vector<OpT> GetNhwcOpList();
 
@@ -45,7 +46,7 @@ class NodeUtils {
                         int64_t out_dim, int64_t stride);
 
   static STATUS SetOutputSliceData(void *data, int64_t data_size, int32_t data_type, std::vector<int32_t> &input_dims,
-                                   std::vector<int32_t> &begin, std::vector<int32_t> &output_dims, TensorDefT *output,
+                                   std::vector<int32_t> &begin, std::vector<int32_t> &output_dims, TensorT *output,
                                    std::vector<int32_t> &stride);
 };
 
@@ -114,7 +115,7 @@ static STATUS GetFilterDim(std::vector<int32_t> &oriDims, kTransFilterType type,
   return RET_OK;
 }
 
-static STATUS SetFilterDim(TensorDefT *tensor, kTransFilterType type, int32_t filterK, int32_t filterC, int32_t filterH,
+static STATUS SetFilterDim(TensorT *tensor, kTransFilterType type, int32_t filterK, int32_t filterC, int32_t filterH,
                            int32_t filterW) {
   MS_ASSERT(tensor != nullptr);
   if (type == kKCHW2HWCK || type == kCKHW2HWCK || type == kNHWC2HWCK || type == kKHWC2HWCK || type == kCHWK2HWCK) {
@@ -137,7 +138,7 @@ static STATUS SetFilterDim(TensorDefT *tensor, kTransFilterType type, int32_t fi
 }
 
 template <typename T>
-static STATUS TransFilterData(TensorDefT *tensor, kTransFilterType type, int32_t filterK, int32_t filterC,
+static STATUS TransFilterData(TensorT *tensor, kTransFilterType type, int32_t filterK, int32_t filterC,
                               int32_t filterH, int32_t filterW) {
   MS_ASSERT(tensor != nullptr);
   int count = filterH * filterW * filterC * filterK;
@@ -327,7 +328,7 @@ static STATUS TransFilterData(TensorDefT *tensor, kTransFilterType type, int32_t
 }
 
 template <typename T>
-static STATUS TransFilterFormat(TensorDefT *tensor, kTransFilterType type) {
+static STATUS TransFilterFormat(TensorT *tensor, kTransFilterType type) {
   MS_ASSERT(tensor != nullptr);
   std::vector<int32_t> oriDims = tensor->dims;
   if (oriDims.size() != (size_t)DIM_DEFAULT_SIZE) {

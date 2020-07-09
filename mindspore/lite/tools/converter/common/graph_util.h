@@ -22,64 +22,65 @@
 #include <unordered_set>
 
 #include "mindspore/lite/tools/common/errorcode.h"
-#include "mindspore/lite/schema/inner/ms_generated.h"
+#include "mindspore/lite/schema/inner/anf_ir_generated.h"
 #include "utils/log_adapter.h"
 #include "mindspore/lite/tools/common/graph_util.h"
 
 namespace mindspore {
 namespace lite {
+using namespace schema;
 using STATUS = int;
 enum InsertPlace { kBefore, kAfter };
 
-using NodeIter = std::vector<std::unique_ptr<OpDefT>>::iterator;
+using NodeIter = std::vector<std::unique_ptr<CNodeT>>::iterator;
 
-using OpDefCopyer = std::function<std::unique_ptr<OpDefT>(std::unique_ptr<OpDefT> &)>;
+using OpDefCopyer = std::function<std::unique_ptr<CNodeT>(std::unique_ptr<CNodeT> &)>;
 
 OpDefCopyer GetSimpleOpCopyer();
 
-std::vector<size_t> GetInputNodeIdx(const SubGraphDefT &subGraphDefT, const size_t &nodeIdx, int inputIndexIdx = -1);
+std::vector<size_t> GetInputNodeIdx(const MetaGraphT &subGraphDefT, const size_t &nodeIdx, int inputIndexIdx = -1);
 
-std::vector<size_t> GetInputNodeIdx(const SubGraphDefT &subGraphDefT, const OpDefT &node, int inputIndexIdx = -1);
+std::vector<size_t> GetInputNodeIdx(const MetaGraphT &subGraphDefT, const CNodeT &node, int inputIndexIdx = -1);
 
-std::vector<size_t> GetOutputNodeIdx(const SubGraphDefT &subGraphDefT, const size_t &nodeIdx, int outputIndexIdx = -1);
+std::vector<size_t> GetOutputNodeIdx(const MetaGraphT &subGraphDefT, const size_t &nodeIdx, int outputIndexIdx = -1);
 
-std::vector<size_t> GetOutputNodeIdx(const SubGraphDefT &subGraphDefT, const OpDefT &node, int outputIndexIdx = -1);
+std::vector<size_t> GetOutputNodeIdx(const MetaGraphT &subGraphDefT, const CNodeT &node, int outputIndexIdx = -1);
 
-std::vector<size_t> GetLinkedPreIdx(const SubGraphDefT &subGraphDefT, const size_t &tensorIdx);
+std::vector<size_t> GetLinkedPreIdx(const MetaGraphT &subGraphDefT, const size_t &tensorIdx);
 
-std::vector<size_t> GetLinkedPostIdx(const SubGraphDefT &subGraphDefT, const size_t &tensorIdx);
+std::vector<size_t> GetLinkedPostIdx(const MetaGraphT &subGraphDefT, const size_t &tensorIdx);
 
-STATUS IsolateNode(SubGraphDefT *subGraph, OpDefT *node);
+STATUS IsolateNode(MetaGraphT *subGraph, CNodeT *node);
 
-STATUS IsolateOneWayNode(SubGraphDefT *subGraph, size_t nodeIdx, bool removeTensor = true);
+STATUS IsolateOneWayNode(MetaGraphT *subGraph, size_t nodeIdx, bool removeTensor = true);
 
 STATUS IsolateOneWayNode(GraphDefT *graph, size_t subGraphIdx, size_t nodeIdx, bool removeTensor = true);
 
-STATUS IsolateOneWayNode(SubGraphDefT *subGraph, OpDefT *node, bool removeTensor = true);
+STATUS IsolateOneWayNode(MetaGraphT *subGraph, CNodeT *node, bool removeTensor = true);
 
-STATUS UpdateNodeIndex(OpDefT *node, uint32_t deleteIdx);
+STATUS UpdateNodeIndex(CNodeT *node, uint32_t deleteIdx);
 
-STATUS RemoveTensor(SubGraphDefT *subGraph, std::vector<uint32_t> toDeleteTensorIdxes, bool forceDelete = false);
+STATUS RemoveTensor(MetaGraphT *subGraph, std::vector<uint32_t> toDeleteTensorIdxes, bool forceDelete = false);
 
-STATUS AddTensor2Node(SubGraphDefT *subGraph, uint32_t nodeIdx, std::unique_ptr<TensorDefT> tensor,
+STATUS AddTensor2Node(MetaGraphT *subGraph, uint32_t nodeIdx, std::unique_ptr<TensorT> tensor,
                       InsertPlace place = kBefore);
 
-STATUS ReplaceTensorOfNode(SubGraphDefT *subGraph, uint32_t nodeIdx, uint32_t inTensorIdx,
-                           std::unique_ptr<TensorDefT> tensor);
+STATUS ReplaceTensorOfNode(MetaGraphT *subGraph, uint32_t nodeIdx, uint32_t inTensorIdx,
+                           std::unique_ptr<TensorT> tensor);
 
-NodeIter InsertNode(std::unique_ptr<SubGraphDefT> &subGraph, uint32_t existNodeIdx, InsertPlace place,
-                    size_t inoutIndex, std::unique_ptr<OpDefT> toAddNode, STATUS &errorCode,
+NodeIter InsertNode(std::unique_ptr<MetaGraphT> &subGraph, uint32_t existNodeIdx, InsertPlace place,
+                    size_t inoutIndex, std::unique_ptr<CNodeT> toAddNode, STATUS &errorCode,
                     OpDefCopyer opDefCopyer = GetSimpleOpCopyer());
 
-NodeIter InsertNode(std::unique_ptr<SubGraphDefT> &subGraph, NodeIter existNodeIter, InsertPlace place,
-                    size_t inoutIndexIdx, std::unique_ptr<OpDefT> toAddNode, STATUS &errorCode,
+NodeIter InsertNode(std::unique_ptr<MetaGraphT> &subGraph, NodeIter existNodeIter, InsertPlace place,
+                    size_t inoutIndexIdx, std::unique_ptr<CNodeT> toAddNode, STATUS &errorCode,
                     OpDefCopyer opDefCopyer = GetSimpleOpCopyer());
 
-NodeIter InsertNodeBefore(std::unique_ptr<SubGraphDefT> &subGraph, NodeIter existNodeIter, size_t inputIndexIdx,
-                          std::unique_ptr<OpDefT> toAddNode, STATUS &errorCode, OpDefCopyer opDefCopyer);
+NodeIter InsertNodeBefore(std::unique_ptr<MetaGraphT> &subGraph, NodeIter existNodeIter, size_t inputIndexIdx,
+                          std::unique_ptr<CNodeT> toAddNode, STATUS &errorCode, OpDefCopyer opDefCopyer);
 
-NodeIter InsertNodeAfter(std::unique_ptr<SubGraphDefT> &subGraph, NodeIter existNodeIter, size_t outputIndexIdx,
-                         std::unique_ptr<OpDefT> toAddNode, STATUS &errorCode, OpDefCopyer opDefCopyer);
+NodeIter InsertNodeAfter(std::unique_ptr<MetaGraphT> &subGraph, NodeIter existNodeIter, size_t outputIndexIdx,
+                         std::unique_ptr<CNodeT> toAddNode, STATUS &errorCode, OpDefCopyer opDefCopyer);
 
 STATUS ValidateFileStr(const std::string &modelFile, std::string fileType);
 std::string GetModelName(const std::string &modelFile);
@@ -88,10 +89,10 @@ class OpGraphT : public OpGraph<OpNode> {
 public:
   OpGraphT() {}
   ~OpGraphT();
-  static OpGraphT *Build(const SubGraphDefT *subGraphDef);
+  static OpGraphT *Build(const MetaGraphT *subGraphDef);
 private:
     int AddEdge(NODE_ID srcId, NODE_ID dstId);
-    int AddEdge(const OpDefT *srcNodeDef, const std::vector<std::unique_ptr<mindspore::lite::OpDefT>> *nodeDefs);
+    int AddEdge(const CNodeT *srcNodeDef, const std::vector<std::unique_ptr<mindspore::lite::CNodeT>> *nodeDefs);
 };
 
 }  // namespace predict

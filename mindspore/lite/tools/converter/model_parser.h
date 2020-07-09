@@ -21,6 +21,7 @@
 #include "ir/anf.h"
 
 namespace mindspore::lite {
+using namespace schema;
 class ModelParser {
  public:
   explicit ModelParser() {}
