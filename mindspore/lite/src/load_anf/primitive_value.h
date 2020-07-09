@@ -16,7 +16,7 @@ class PrimitiveValue : public Value {
   const lite::Primitive *GetPrimitive() const {
     return this->primitive;
   }
-
+  MS_DECLARE_PARENT(PrimitiveValue, Value)
   bool operator==(const Value &rhs) const override {
     if (rhs.isa<PrimitiveValue>()) {
       auto other_prim = static_cast<const PrimitiveValue &>(rhs);

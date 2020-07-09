@@ -192,6 +192,7 @@ int AnfImporter::Import() {
       if (input_tensor->nodeType() == schema::NodeType_ValueNode ||
           std::find(graph_inputs.begin(), graph_inputs.end(), input_indexe) != graph_inputs.end()) {
         auto parameter = model->add_parameter();
+        MS_EXCEPTION_IF_NULL(parameter);
         ConverterTensor(input_tensor, parameter);
         op_inputs.push_back(parameter);
       } else {
