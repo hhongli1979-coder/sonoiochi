@@ -298,6 +298,9 @@ def _save_graph(network, file_name):
     """
     logger.info("Execute save the graph process.")
 
+    if os.path.exists(file_name):
+        os.remove(file_name)
+
     graph_proto = network.get_func_graph_proto()
     if graph_proto:
         with open(file_name, "wb") as f:
