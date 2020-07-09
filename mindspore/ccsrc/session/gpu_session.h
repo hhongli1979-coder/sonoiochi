@@ -68,6 +68,8 @@ class GPUSession : public SessionBasic {
 
   void Execute(const std::shared_ptr<KernelGraph> &kernel_graph) const;
 
+  void Dump(const std::shared_ptr<KernelGraph> &kernel_graph) const;
+  
   void LoadTensor(const std::shared_ptr<KernelGraph> &kernel_graph) const;
 };
 using GPUSessionPtr = std::shared_ptr<GPUSession>;

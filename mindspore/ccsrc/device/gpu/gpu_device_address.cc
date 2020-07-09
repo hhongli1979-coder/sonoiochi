@@ -20,8 +20,8 @@
 #include "utils/log_adapter.h"
 #include "device/gpu/gpu_memory_allocator.h"
 #include "ir/tensor.h"
-//#include "debug/debug_services.h"
 #ifdef ENABLE_DEBUGGER
+#include "debug/debug_services.h"
 #include "debug/tensor_load.h"
 #include "debug/debugger/debugger.h"
 #endif

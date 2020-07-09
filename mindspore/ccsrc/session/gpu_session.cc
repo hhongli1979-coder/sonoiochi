@@ -228,8 +228,13 @@ void GPUSession::RunGraph(const GraphId &graph_id, const std::vector<tensor::Ten
 
 #ifdef ENABLE_DEBUGGER
   // load tensor from device for debugger
-  if (debugger_ && debugger_->debugger_enabled()) {
+  if (debugger_ && (debugger_->debugger_enabled() || debugger_->debugger_dump_enabled())) {
     LoadTensor(kernel_graph);
+  }
+  
+  // debug used for dump
+  if (debugger_ && debugger_->debugger_dump_enabled()) {
+    Dump(kernel_graph);
   }
 #endif
 
@@ -280,6 +285,15 @@ py::tuple GPUSession::RunOp(const OpRunInfo &op_run_info, const GraphInfo &graph
   py::tuple tuple_tensors = py::cast<py::tuple>(tuple_obj);
   RunOpClearMemory(kernel_graph.get());
   return tuple_tensors;
+}
+
+void GPUSession::Dump(const std::shared_ptr<KernelGraph> &kernel_graph) const {
+  MS_LOG(INFO) << "Start!";
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  auto runtime_instance = device::KernelRuntimeManager::Instance().GetSingleKernelRuntime(kGPUDevice, device_id_);
+  MS_EXCEPTION_IF_NULL(runtime_instance);
+  (void)runtime_instance->DumpData(kernel_graph.get(), debugger_.get());
+  MS_LOG(INFO) << "Finish!";
 }
 
 void GPUSession::LoadTensor(const std::shared_ptr<KernelGraph> &kernel_graph) const {

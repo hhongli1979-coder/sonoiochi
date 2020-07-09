@@ -39,6 +39,7 @@ class GPUKernelRuntime : public KernelRuntime {
   void AssignMemory(session::KernelGraph *graph) override;
   bool Run(session::KernelGraph *graph) override;
   bool LoadData(session::KernelGraph *graph, Debugger *debugger) override;
+  bool DumpData(session::KernelGraph *graph, Debugger *debugger = nullptr) override;
 
  protected:
   DeviceAddressPtr CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,

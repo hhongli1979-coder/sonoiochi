@@ -76,6 +76,8 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
 
   bool debugger_enabled();
 
+  bool debugger_dump_enabled();
+
  private:
   // private constructor for singleton
   Debugger();
@@ -138,6 +140,7 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   uint32_t device_id_;
   int32_t num_step_;
   bool debugger_enabled_;
+  bool debugger_dump_enabled_;
   bool is_dataset_graph_;
   std::mutex access_lock_;
 

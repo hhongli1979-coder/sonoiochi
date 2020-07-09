@@ -43,6 +43,7 @@ Debugger::Debugger()
       device_id_(0),
       num_step_(0),
       debugger_enabled_(false),
+      debugger_dump_enabled_(false),
       is_dataset_graph_(false) {}
 
 void Debugger::Init(const uint32_t device_id) {
@@ -57,8 +58,17 @@ void Debugger::EnableDebugger() {
   // reset some of the class members
   num_step_ = 0;
   debugger_enabled_ = false;
+  debugger_dump_enabled_ = false;
   grpc_client_ = nullptr;
   debug_services_ = nullptr;
+
+  const char *env_enable_dump_str = std::getenv("ENABLE_MS_DEBUGGER_DUMP");
+  if (env_enable_dump_str != nullptr) {
+    MS_LOG(INFO) << "Getenv ENABLE_MS_DEBUGGER_DUMP: " << env_enable_dump_str;
+    if (std::strcmp(env_enable_dump_str, "1") == 0) {
+      debugger_dump_enabled_ = true;
+    }
+  }
 
   // get env variables to configure debugger
   const char *env_enable_str = std::getenv("ENABLE_MS_DEBUGGER");
@@ -68,7 +78,8 @@ void Debugger::EnableDebugger() {
       debugger_enabled_ = true;
     }
   }
-  if (!debugger_enabled_) {
+
+  if (!debugger_enabled_ && !debugger_dump_enabled_) {
     MS_LOG(WARNING) << "Not enabling debugger. Set environment variable ENABLE_MS_DEBUGGER=1 to enable debugger.";
     return;
   }
@@ -94,7 +105,10 @@ void Debugger::EnableDebugger() {
   }
 
   // initialize grpc client
-  grpc_client_ = std::make_unique<GrpcClient>(host, port);
+  if(debugger_enabled_) {
+    grpc_client_ = std::make_unique<GrpcClient>(host, port);
+  }
+
   debug_services_ = std::make_unique<DebugServices>();
 }
 
@@ -105,6 +119,7 @@ void Debugger::Reset() {
   device_id_ = 0;
   num_step_ = 0;
   debugger_enabled_ = false;
+  debugger_dump_enabled_ = false;
   is_dataset_graph_ = false;
   graph_ptr_ = nullptr;
   grpc_client_ = nullptr;
@@ -484,5 +499,7 @@ void Debugger::SendWatchpointsAndSuspend(const std::list<WatchpointHit> &points)
 DebugServices *Debugger::get_debug_services() { return debug_services_.get(); }
 
 bool Debugger::debugger_enabled() { return debugger_enabled_; }
+
+bool Debugger::debugger_dump_enabled() { return debugger_dump_enabled_; }
 
 }  // namespace mindspore
