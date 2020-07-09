@@ -24,6 +24,9 @@
 #include "ir/manager.h"
 #include "pipeline/parse/parse_base.h"
 #include "pipeline/resource.h"
+#include "utils/context/ms_context.h"
+#include "debug/anf_ir_dump.h"
+#include "debug/draw.h"
 
 namespace mindspore {
 namespace opt {
@@ -48,6 +51,21 @@ std::string GetNodeRepr(AnfNodePtr node) {
     return node->ToString();
   }
   return "";
+}
+
+void Dump(const string &name, const FuncGraphPtr &func_graph) {
+  auto context_ptr = MsContext::GetInstance();
+  bool save_graphs = context_ptr->save_graphs_flag();
+  auto save_graphs_path = context_ptr->save_graphs_path();
+  if (save_graphs_path.empty()) {
+    save_graphs_path = ".";
+  }
+  if (save_graphs) {
+    auto ir_dump_path = save_graphs_path + "/" + name + ".ir";
+    auto dot_dump_path = save_graphs_path + "/" + name + ".dot";
+    DumpIR(ir_dump_path, func_graph);
+    draw::Draw(dot_dump_path, func_graph);
+  }
 }
 
 void ResolveFuncGraph_(const FuncGraphPtr &fg) {
@@ -149,6 +167,8 @@ void PythonPass::Build(const py::function &src, const py::function &dst) {
   // 2. Resolve
   internal::ResolveFuncGraph_(src_fg_);
   internal::ResolveFuncGraph_(dst_fg_);
+  internal::Dump("pattern", src_fg_);
+  internal::Dump("target", dst_fg_);
   // 3. from FuncGraphPtr to ValueNode
   src_node_ = src_fg_->output();
   dst_node_ = dst_fg_->output();
@@ -165,9 +185,10 @@ AnfNodePtr PythonPass::Run(const FuncGraphPtr &func_graph, const AnfNodePtr &nod
   bool is_a_match = internal::Match(src_node_, node, equiv_ptr);
   if (is_a_match) {
     auto new_node = internal::BuildTarget(func_graph, dst_node_, equiv_ptr);
-    MS_LOG(DEBUG) << "To be replaced node: " + internal::GetNodeRepr(new_node) + "\n";
+    MS_LOG(DEBUG) << "[Match]To be replaced node: " + internal::GetNodeRepr(new_node) + "\n";
     return new_node;
   }
+  MS_LOG(DEBUG) << "[No Match]In node: " + internal::GetNodeRepr(src_node_) + "\n";
   return nullptr;
 }
 
