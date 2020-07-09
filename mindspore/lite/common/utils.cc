@@ -16,7 +16,7 @@
 #ifdef __ANDROID__
 #include <sys/auxv.h>
 #endif
-#include "mindspore/lite/tools/common/utils.h"
+#include "common/utils.h"
 
 namespace mindspore {
 namespace lite {

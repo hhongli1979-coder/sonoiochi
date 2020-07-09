@@ -15,7 +15,7 @@
  */
 
 #include "src/backend/arm/fp32/convolution_3x3.h"
-#include "schema/anf_ir_generated.h"
+#include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 
 using mindspore::kernel::OP_ARCH::kCPU;

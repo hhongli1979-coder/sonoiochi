@@ -72,8 +72,6 @@ int TrainSession::BuildKernelInputAndOutputFromFuncGraph(const KernelGraphPtr &k
     for (size_t index = 1; index < cnode->inputs().size(); ++index) {
       if (cnode->input(index)->isa<CNode>()) {
         auto input_cnode = cnode->input(index)->cast<CNodePtr>();
-        //        tensor_ptr = new tensor::Tensor(GetAnfNodeOutTypeId(input_cnode), GetAnfNodeOutDims(input_cnode),
-        //        false);
         auto input_kernel_relation = kernel_relation_infos_[input_cnode->fullname_with_scope()];
         // todo not support multi-outputs kernel sudo as spilt
         tensor_ptr = input_kernel_relation.output_tensor.front();

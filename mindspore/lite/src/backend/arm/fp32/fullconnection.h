@@ -38,7 +38,7 @@ class FullconnectionCPUKernel : public LiteKernel {
   };
 
   int Init() override;
-  int InferShape() override;
+  int InferShape();
   int ReSize() override;
   int Run() override;
 

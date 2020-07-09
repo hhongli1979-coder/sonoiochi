@@ -15,12 +15,11 @@
  */
 
 #include "src/backend/arm/fp32/pooling.h"
-#include "schema/anf_ir_generated.h"
+#include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 
 using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
-// using mindspore::lite::REG_OP;
 using mindspore::schema::PrimitiveType_Pooling;
 
 namespace mindspore::kernel {
@@ -114,7 +113,7 @@ int PoolingCPUKernel::InferShape() {
   int output_w = 0, output_h = 0;
   auto fmk_type = *((PoolingParameter *)opParameter)->fmk_type_;
   switch (fmk_type) {
-      //todo
+      //todo hangangqiang
 //    case lite::FmkType_TF:
 //      break;
 //    case lite::FmkType_CAFFE:

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "mindspore/lite/src/lite_kernel.h"
-#include "mindspore/lite/tools/common/utils.h"
+#include "src/lite_kernel.h"
+#include "mindspore/lite/common/utils.h"
 
 namespace mindspore::kernel {
 void LiteKernel::InitOutTensorRefCount() {
@@ -27,7 +27,7 @@ void LiteKernel::InitOutTensorRefCount() {
 int LiteKernel::DecOutTensorRefCount(lite::Allocator *allocator) {
   for (auto *tensor : this->outputs_) {
     tensor->decRefCount();
-    if (0 == tensor->RefCount()) {
+    if (0 >= tensor->RefCount()) {
       auto ret = tensor->FreeData(allocator);
       if (0 != ret) {
         MS_LOG(ERROR) << "Free tensor data failed";

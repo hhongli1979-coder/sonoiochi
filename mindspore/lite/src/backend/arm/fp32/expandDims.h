@@ -20,7 +20,7 @@
 #include <vector>
 #include "src/lite_kernel.h"
 #include "src/backend/arm/opclib/expandDims.h"
-#include "schema/anf_ir_generated.h"
+#include "schema/model_generated.h"
 #include "ir/anf.h"
 
 namespace mindspore::kernel {
@@ -32,7 +32,7 @@ class ExpandDimsCPUKernel : public LiteKernel {
   ~ExpandDimsCPUKernel() override = default;
 
   int Init() override;
-  int InferShape() override;
+  int InferShape();
   int ReSize() override;
   int Run() override;
 

@@ -44,6 +44,10 @@ set(TEST_LITE_SRC
         ${SRC_DIR}/utils/lite/graph_utils_extends.cc
         ${SRC_DIR}/pipeline/static_analysis/dshape.cc
         ${SRC_DIR}/pipeline/lite/static_analysis/abstract_base.cc
+
+        ${LITE_DIR}/src/ops/conv.cc
+        ${LITE_DIR}/src/ops/pooling.cc
+
         ${LITE_DIR}/src/runtime/allocator.cc
         ${LITE_DIR}/src/runtime/runtime_api.cc
         ${LITE_DIR}/src/runtime/thread_pool.cc
@@ -214,6 +218,7 @@ set(TEST_SRC
         ${TEST_DIR}/kernel/cpu/arm/uint8/convolution_uint8_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/arithmetic_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/fill_fp32_test.cc
+        ${TEST_DIR}/device/cpu/arm/infer_test.cc
         ${TEST_DIR}../../../../mindspore/ccsrc/tools/lite/common/utils.cc
         ${LITE_DIR}/tools/common/file_utils.cc
 )

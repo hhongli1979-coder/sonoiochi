@@ -15,7 +15,7 @@
  */
 
 #include "src/backend/arm/fp32/argminmax.h"
-#include "schema/anf_ir_generated.h"
+#include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 
 #include "src/backend/arm/opclib/arg_min_max.h"

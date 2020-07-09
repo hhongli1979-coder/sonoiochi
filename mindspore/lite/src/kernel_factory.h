@@ -22,7 +22,7 @@
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/include/context.h"
 #include "mindspore/lite/src/ir/tensor.h"
-#include "mindspore/lite/schema/anf_ir_generated.h"
+#include "schema/model_generated.h"
 
 namespace mindspore::lite {
 class KernelFactory {

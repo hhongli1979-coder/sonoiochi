@@ -21,7 +21,7 @@
 #include <string>
 #include <unordered_map>
 #include "src/lite_kernel.h"
-#include "schema/anf_ir_generated.h"
+#include "schema/model_generated.h"
 
 namespace mindspore::lite {
 class KernelRegistry {

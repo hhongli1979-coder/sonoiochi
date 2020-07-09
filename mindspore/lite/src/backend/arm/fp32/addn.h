@@ -19,7 +19,7 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "schema/anf_ir_generated.h"
+#include "schema/model_generated.h"
 #include "ir/anf.h"
 
 namespace mindspore::kernel {
@@ -30,7 +30,7 @@ class AddNCPUKernel : public LiteKernel {
   ~AddNCPUKernel() = default;
 
   int Init() override;
-  int InferShape() override;
+  int InferShape();
   int ReSize() override;
   int Run() override;
 };

@@ -32,7 +32,7 @@ class ConcatUint8CPUKernel : public LiteKernel {
 //  void InitKernel(const CNodePtr &kernel_node);
 
   int Init() override;
-  int InferShape() override;
+  int InferShape();
   int ReSize() override;
   int Run() override;
 

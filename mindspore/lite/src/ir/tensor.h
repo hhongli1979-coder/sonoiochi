@@ -23,7 +23,7 @@
 #include "include/ms_tensor.h"
 #include "ir/dtype/type.h"
 #include "src/runtime/allocator.h"
-#include "mindspore/lite/schema/anf_ir_generated.h"
+#include "schema/model_generated.h"
 
 namespace mindspore {
 namespace tensor {
@@ -39,7 +39,7 @@ class Tensor : public MetaTensor {
 
   Tensor(const Tensor &tensor);
 
-  ~Tensor();
+  ~Tensor() override;
 
   int CopyTensorData(const Tensor &srcTensor);
 
@@ -100,7 +100,6 @@ class Tensor : public MetaTensor {
  protected:
   void *data_ = nullptr;
   schema::NodeType tensorType;
-  //  bool isConst = false;
   size_t refCount = 0;
 };
 
@@ -110,9 +109,9 @@ class LiteTensor : public MSTensor {
 
   LiteTensor(TypeId data_type, const std::vector<int> &shape);
 
-  explicit LiteTensor(std::shared_ptr<tensor::Tensor> tensor_ptr);
+  explicit LiteTensor(tensor::Tensor *tensor_ptr);
 
-  ~LiteTensor() = default;
+  ~LiteTensor() override;
 
   TypeId data_type() const override;
 
@@ -128,14 +127,16 @@ class LiteTensor : public MSTensor {
 
   std::size_t hash() const override;
 
-  std::shared_ptr<tensor::Tensor> tensor() const;
+  tensor::Tensor *tensor() const;
 
   size_t Size() const override;
 
   void *MutableData() const override;
 
+  void SetTensorImpl(tensor::Tensor *tensor);
+
  protected:
-  std::shared_ptr<tensor::Tensor> tensor_impl_;
+  tensor::Tensor *tensor_impl_;
 };
 
 using TensorPtr = std::shared_ptr<Tensor>;

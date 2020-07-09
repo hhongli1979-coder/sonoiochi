@@ -24,7 +24,7 @@
 #include <iostream>
 #include <memory>
 #include <fstream>
-#include "mindspore/lite/tools/common/utils.h"
+#include "mindspore/lite/common/utils.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
