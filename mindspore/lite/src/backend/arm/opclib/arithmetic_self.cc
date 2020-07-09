@@ -19,64 +19,83 @@
 #include "src/backend/arm/opclib/arithmetic_self.h"
 
 // abs:
-void ElementAbs(float *input, float *output, int element_size) {
+int ElementAbs(float *input, float *output, int element_size) {
   for (int i = 0; i < element_size; i++) {
     output[i] = fabsf(input[i]);
   }
+  return OPCLIB_OK;
 }
 
 // cos:
-void ElementCos(float *input, float *output, int element_size) {
+int ElementCos(float *input, float *output, int element_size) {
   for (int i = 0; i < element_size; i++) {
     output[i] = cosf(input[i]);
   }
+  return OPCLIB_OK;
 }
 
 // exp:  todo assembly
-void ElementExp(float *input, float *output, int element_size) {
+int ElementExp(float *input, float *output, int element_size) {
   for (int i = 0; i < element_size; i++) {
     output[i] = expf(input[i]);
   }
+  return OPCLIB_OK;
 }
 
 // log:
-void ElementLog(float *input, float *output, int element_size) {
+int ElementLog(float *input, float *output, int element_size) {
   for (int i = 0; i < element_size; i++) {
+    if (input[i] <= 0) {
+      return OPCLIB_ERRCODE_LOG_NEGATIVE_OR_ZERO;
+    }
     output[i] = logf(input[i]);
   }
+  return OPCLIB_OK;
 }
 
 // Square
-void ElementSquare(float *input, float *output, int element_size) {
+int ElementSquare(float *input, float *output, int element_size) {
   for (int i = 0; i < element_size; i++) {
     output[i] = input[i] * input[i];
   }
+  return OPCLIB_OK;
 }
 
 // Sqrt
-void ElementSqrt(float *input, float *output, int element_size) {
+int ElementSqrt(float *input, float *output, int element_size) {
   for (int i = 0; i < element_size; i++) {
+    if (input[i] < 0) {
+      return OPCLIB_ERRCODE_SQRT_NEGATIVE;
+    }
     output[i] = sqrtf(input[i]);
   }
+  return OPCLIB_OK;
 }
 
-// rsqrt todo a/b if(b==0)
-void ElementRsqrt(float *input, float *output, int element_size) {
+// rsqrt
+int ElementRsqrt(float *input, float *output, int element_size) {
   for (int i = 0; i < element_size; i++) {
+    if (input[i] <= 0) {
+      return OPCLIB_ERRCODE_RSQRT_NEGATIVE_OR_ZERO;
+    }
     output[i] = 1.f / sqrtf(input[i]);
   }
+  return OPCLIB_OK;
 }
 
 // sin:
-void ElementSin(float *input, float *output, int element_size) {
+int ElementSin(float *input, float *output, int element_size) {
   for (int i = 0; i < element_size; i++) {
     output[i] = sinf(input[i]);
   }
+  return OPCLIB_OK;
 }
 
 // logical_not:
-void ElementLogicalNot(float *input, float *output, int element_size) {
+int ElementLogicalNot(float *input, float *output, int element_size) {
   for (int i = 0; i < element_size; i++) {
     output[i] = (float)(!((bool)input[i]));
   }
+  return OPCLIB_OK;
 }
+

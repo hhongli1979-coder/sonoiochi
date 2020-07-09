@@ -93,5 +93,6 @@ kernel::LiteKernel *CpuExpandsDimsFp32KernelCreator(const std::vector<tensor::Te
 }
 
 REG_OP(kCPU, PrimitiveType_ExpandDims, CpuExpandsDimsFp32KernelCreator)
-}//mindspore::kernel
+}  // namespace mindspore::kernel
+
 

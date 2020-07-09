@@ -27,16 +27,15 @@ using mindspore::schema::PrimitiveType_Abs;
 using mindspore::schema::PrimitiveType_Cos;
 using mindspore::schema::PrimitiveType_Exp;
 using mindspore::schema::PrimitiveType_Log;
-using mindspore::schema::PrimitiveType_Square;
-using mindspore::schema::PrimitiveType_Sqrt;
+using mindspore::schema::PrimitiveType_LogicalNot;
 using mindspore::schema::PrimitiveType_Rsqrt;
 using mindspore::schema::PrimitiveType_Sin;
-using mindspore::schema::PrimitiveType_LogicalNot;
-
+using mindspore::schema::PrimitiveType_Sqrt;
+using mindspore::schema::PrimitiveType_Square;
 
 namespace mindspore::kernel {
 class ArithmeticSelfCPUKernel : public LiteKernel {
-  typedef void (*ArithmeticSelfRun)(float *input, float *output, int element_size);
+  typedef int (*ArithmeticSelfRun)(float *input, float *output, int element_size);
 
  public:
   explicit ArithmeticSelfCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
@@ -75,7 +74,7 @@ class ArithmeticSelfCPUKernel : public LiteKernel {
     }
     arithmeticSelfParameter_ = (ArithmeticSelfParameter *)parameter;
   }
-  ~ArithmeticSelfCPUKernel() override{};
+  ~ArithmeticSelfCPUKernel() override {}
 
   int Init() override;
   int InferShape();
@@ -87,6 +86,5 @@ class ArithmeticSelfCPUKernel : public LiteKernel {
   ArithmeticSelfRun arithmeticSelf_run_;
 };
 }  // namespace mindspore::kernel
-
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_ARITHMETIC_SELF_H_
