@@ -59,6 +59,13 @@ TEST_F(TestConvolutionFp16, Conv) {
   auto conv_param = new ConvParameter();
   InitConvParamFp16(conv_param);
 
+  int k_h = conv_param->kernel_h_;
+  int k_w = conv_param->kernel_w_;
+  int in_channel = conv_param->input_channel_;
+  int out_channel = conv_param->output_channel_;
+  int ic4 = UP_DIV(in_channel, C4NUM);
+  int oc8 = UP_DIV(out_channel, C8NUM);
+
   size_t weight_size;
   std::string weight_path = "./test_data/conv/convfp32_weight_32_3_3_3.bin";
   auto weight_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
@@ -82,13 +89,12 @@ TEST_F(TestConvolutionFp16, Conv) {
   }
   std::cout << std::endl;
 
-  auto packed_weight = new Packed;
+  auto packed_weight = reinterpret_cast<float16_t *>(malloc(k_h * k_w * ic4 * C4NUM * oc8 * C8NUM * sizeof(float16_t)));
   PackWeightFp16(fp16_weight_data, conv_param, packed_weight);
 
-  float16_t *packed_weight_data = (float16_t *)packed_weight->data_;
   std::cout << "==============fp16 packed weight data===========" << std::endl;
   for (int i = 0; i < 20; i++) {
-    std::cout << packed_weight_data[i] << ", ";
+    std::cout << packed_weight[i] << ", ";
   }
   std::cout << std::endl;
 
@@ -157,15 +163,15 @@ TEST_F(TestConvolutionFp16, Conv) {
   std::string output_path = "./test_data/conv/convfp32_out_1_28_28_32.bin";
   lite::CompareOutput(fp32_output_data, output_path);
 
+  free(bias_data);
+  free(packed_weight);
+  delete conv_param;
   delete input_data;
   delete weight_data;
-  free(bias_data);
   delete[] fp16_weight_data;
   delete[] fp16_input_data;
   delete[] fp32_output_data;
   delete[] output_data;
-  delete packed_weight;
-  delete conv_param;
   MS_LOG(INFO) << "TestConvolutionFp16 passed";
 }
 

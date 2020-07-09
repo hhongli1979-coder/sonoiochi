@@ -31,7 +31,7 @@ class ConvolutionFP16CPUKernel : public ConvolutionBaseCPUKernel {
       : ConvolutionBaseCPUKernel(parameter, inputs, outputs) {};
   ~ConvolutionFP16CPUKernel() override {
     delete conv_param_;
-    delete packed_weight_;
+    free(packed_weight_) ;
   };
 
   int Init() override;
@@ -43,7 +43,7 @@ class ConvolutionFP16CPUKernel : public ConvolutionBaseCPUKernel {
   ConvParameter *conv_param_{};
   // todo
   float16_t *weight_data;
-  Packed *packed_weight_;
+  float16_t *packed_weight_;
 };
 }  // namespace mindspore::kernel
 

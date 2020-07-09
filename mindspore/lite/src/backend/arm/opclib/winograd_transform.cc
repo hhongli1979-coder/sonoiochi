@@ -17,7 +17,7 @@
 #include "src/backend/arm/opclib/winograd_transform.h"
 
 // fp32 conv winograd
-void WinogradFilterTransPrepare(Packed *trans_matrix, int unit, int in_channel_block_num, int out_channel_block_num) {
+void WinogradFilterTransPrepare(float *trans_matrix, int unit, int in_channel_block_num, int out_channel_block_num) {
   // auto trans_matrix_data_size =
   //   unit * unit * in_channel_block_num * out_channel_block_num * BLOCK * BLOCK * sizeof(float);
   // trans_matrix->data_size_ = trans_matrix_data_size;
@@ -40,7 +40,7 @@ void WinogradFilterTransPrepare(Packed *trans_matrix, int unit, int in_channel_b
   // }
 }
 
-void WinogradInputTransPrepare(Packed *trans_matrix, InputTransFucParam *input_trans_func_param,
+void WinogradInputTransPrepare(float *trans_matrix, InputTransFucParam *input_trans_func_param,
                                ConvParameter *conv_param, int output_unit) {
   // int out_w_block_num = UP_DIV(conv_param->output_w_, output_unit);
   // int out_h_block_num = UP_DIV(conv_param->output_h_, output_unit);
@@ -242,7 +242,7 @@ void WinogradInSufficientOutputUnit(const float *gemm_out, float *output_data, f
   }
 }
 
-void WinogradInputTransform(const float *input_data, Packed *trans_input, float *tmp_data, float *insufficient_tmp_data,
+void WinogradInputTransform(const float *input_data, float *trans_input, float *tmp_data, float *insufficient_tmp_data,
                             InputTransFucParam *input_trans_fuc_param) {
   int input_unit = input_trans_fuc_param->input_unit_;
   int output_unit = input_trans_fuc_param->output_unit_;
@@ -257,7 +257,7 @@ void WinogradInputTransform(const float *input_data, Packed *trans_input, float 
   // choose input transformer function (4x4 unit or 8x8 unit)
   InputTransformUnitFunc trans_func = GetInputTransFunc(input_unit);
 
-  auto trans_input_data = reinterpret_cast<float *>(trans_input->data_);
+  float *trans_input_data = trans_input;
   for (int i = 0; i < out_cal_num; i++) {
     int out_tile_index = i * TILE_NUM;
     int cal_num = out_cal_num - i * TILE_NUM;
@@ -298,7 +298,7 @@ void WinogradInputTransform(const float *input_data, Packed *trans_input, float 
   }    // out_cal_block loop
 }
 
-void WinogradFilterTransform(const float *weight_data, Packed *trans_weight, int kernel_unit, int input_unit,
+void WinogradFilterTransform(const float *weight_data, float *trans_weight, int kernel_unit, int input_unit,
                              ConvParameter *conv_param) {
   // original weight format : hwio
   // auto channel_in = conv_param->input_channel_;
@@ -1479,7 +1479,7 @@ void Conv3x3Fp16OutputTransform(const float16_t *gemm_out, float16_t *out_data, 
 }
 #endif
 
-// uint8 conv3x3
+// int8 conv3x3
 void Conv3x3Uint8InputUnit(int16_t *tmp_data, int16_t *trans_input_data, size_t step, int input_zp) {
 #ifdef ENABLE_ARM
   int16x8_t zp = vdupq_n_s16(input_zp);
@@ -1691,7 +1691,7 @@ void Conv3x3Uint8InputTransform(const int16_t *input_data, int16_t *trans_input,
   }
 }
 
-void Conv3x3Uint8FilterTransform(const int16_t *weight_data, int16_t *trans_weight, int iC8, int output_channel,
+void Conv3x3Int8FilterTransform(const int16_t *weight_data, int16_t *trans_weight, int iC8, int output_channel,
                                  int kernel_plane) {
   int dst_step = iC8 * C8NUM * 4;
   for (int o = 0; o < output_channel; o++) {

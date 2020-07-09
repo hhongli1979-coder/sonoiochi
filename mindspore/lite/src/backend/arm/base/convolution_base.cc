@@ -20,6 +20,18 @@ using mindspore::schema::ActivationType;
 using mindspore::schema::PadMode;
 
 namespace mindspore::kernel {
+int ConvolutionBaseCPUKernel::Init() {
+  auto conv_param = (ConvParameter *)opParameter;
+  conv_param->output_batch_ = this->outputs_.front()->shape().at(kNHWC_N);
+  conv_param->input_batch_ = this->inputs_.front()->shape().at(kNHWC_N);
+  conv_param->input_h_ = this->inputs_.front()->shape().at(kNHWC_H);
+  conv_param->input_w_ = this->inputs_.front()->shape().at(kNHWC_W);
+  conv_param->input_channel_ = this->inputs_.front()->shape().at(kNHWC_C);
+  conv_param->output_channel_ = this->inputs_.at(kWeightIndex)->shape().at(kNHWC_N);
+
+  return 0;
+}
+
 int ConvolutionBaseCPUKernel::InferShape() {
   if (kInputSize1 != this->inputs_.size() && kInputSize2 != this->inputs_.size()) {
     MS_LOG(ERROR) << "Add should has two or three inputs";
@@ -57,7 +69,7 @@ int ConvolutionBaseCPUKernel::InferShape() {
 void InitConvParam(ConvParameter *conv_param) {
   // assume format NHWC
   // todo
-  // set quant param if data type is uint8
+  // set quant param if data type is int8
   InitQuantParam(conv_param);
   uint8_t out_min = 0, out_max = 0;
   CalculateOutActivationRange(out_min, out_max, conv_param);

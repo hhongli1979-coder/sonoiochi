@@ -25,21 +25,6 @@
 //#define tile_num 8
 constexpr int TILE_NUM = 8;
 
-struct Packed {
-  bool packed_;
-  void *data_;
-  int n_dim_;
-
-  size_t data_size_;
-  // data type
-  ~Packed() {
-    if (data_ != nullptr) {
-      free(data_);
-      data_ = nullptr;
-    }
-  }
-};
-
 struct ConvParameter {
   OpParameter op_parameter;
   QuantArg quant_arg_;

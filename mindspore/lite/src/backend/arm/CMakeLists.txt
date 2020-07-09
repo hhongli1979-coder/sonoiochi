@@ -51,9 +51,9 @@ set(KERNEL_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/opclib/common_func.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/opclib/range.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/opclib/rank.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/uint8/convolution_uint8.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/uint8/convolution_3x3_uint8.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/uint8/concat_uint8.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/int8/convolution_int8.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/int8/convolution_3x3_int8.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/int8/concat_int8.cc
         )
 
 if (PLATFORM_ARM64)
