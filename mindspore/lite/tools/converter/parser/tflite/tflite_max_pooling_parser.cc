@@ -21,7 +21,7 @@ namespace lite {
 STATUS TfliteMaxPoolingParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                      const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
                                      const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                     const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, OpDefT *op,
+                                     const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, CNodeT *op,
                                      TensorCache *tensor_cache, bool quantizedModel) {
   //MS_LOGD("paser TfliteMaxPoolingParser");
   std::unique_ptr<PoolingT> attr(new PoolingT());
@@ -40,8 +40,8 @@ STATUS TfliteMaxPoolingParser::Parse(const std::unique_ptr<tflite::OperatorT> &t
   // calculate pad params
 
   if (op != nullptr) {
-    op->attr.type = OpT_Pooling;
-    op->attr.value = attr.release();
+    op->primitive.type = PrimitiveType_Pooling;
+    op->primitive.value = attr.release();
   }
   return RET_OK;
 }

@@ -21,7 +21,7 @@ namespace lite {
 STATUS TfliteConvParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                const std::vector<std::unique_ptr<tflite::TensorT>> &tflite_tensors,
                                const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                               const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, OpDefT *op,
+                               const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, CNodeT *op,
                                TensorCache *tensor_cache, bool quantizedModel) {
   //MS_LOGD("parse TfliteConvParser");
   std::unique_ptr<Conv2DT> attr(new Conv2DT());
@@ -65,8 +65,8 @@ STATUS TfliteConvParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_
   // calculate pad params
 
   if (op != nullptr) {
-    op->attr.type = OpT_Conv2D;
-    op->attr.value = attr.release();
+    op->primitive.type = PrimitiveType_Conv2D;
+    op->primitive.value = attr.release();
   }
   return RET_OK;
 }

@@ -30,7 +30,7 @@
 #include "mindspore/lite/tools/converter/model_parser.h"
 #include "tflite_node_parser_registry.h"
 #include "mindspore/lite/tools/converter/common/tensor_util.h"
-#include "mindspore/lite/schema/inner/ms_generated.h"
+#include#include "mindspore/lite/schema/inner/anf_ir_generated.h"
 using namespace tflite;
 
 
@@ -51,10 +51,10 @@ class TfliteModelParser : public ModelParser {
                       const unique_ptr<tflite::SubGraphT> &tflite_subgraph, TensorCache *tensor_cache);
 
   void SetGraphTensorIndex(const mindspore::lite::TensorCache &tensorCache,
-                           mindspore::lite::SubGraphDefT *subGraphDef);
+                           MetaGraphT *subGraphDef);
 
   STATUS ParseOp(const std::unique_ptr<tflite::ModelT> &tflite_model,
-                 const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph, SubGraphDefT *sub_graph,
+                 const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph, MetaGraphT *sub_graph,
                  TensorCache *tensor_cache);
 
   STATUS ParseTfliteQuantParams(const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
@@ -63,16 +63,16 @@ class TfliteModelParser : public ModelParser {
   std::string GetTfliteNodeType(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                 const std::unique_ptr<tflite::ModelT> &tflite_model);
 
-  STATUS SetAllTensors(const TensorCache &tensor_cache, SubGraphDefT *sub_graph);
+  STATUS SetAllTensors(const TensorCache &tensor_cache, MetaGraphT *sub_graph);
 
   STATUS SetOpOutputIdx(const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
-                        const std::unique_ptr<tflite::OperatorT> &tflite_op, OpDefT *op, TensorCache *tensorCache);
+                        const std::unique_ptr<tflite::OperatorT> &tflite_op, CNodeT *op, TensorCache *tensorCache);
 
   STATUS SetOpInputIdx(const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                        const std::unique_ptr<tflite::OperatorT> &tflite_op, TensorCache *tensorCache);
 
-  std::map<std::string, OpDefT *> opMap;
-  std::map<const tflite::OperatorT *, OpDefT *> tfliteOpMap;
+  std::map<std::string, CNodeT *> opMap;
+  std::map<const tflite::OperatorT *, CNodeT *> tfliteOpMap;
 };
 }  // namespace lite
 }  // namespace mindspore

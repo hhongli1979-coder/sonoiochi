@@ -19,7 +19,7 @@
 
 namespace mindspore {
 namespace lite {
-STATUS TfliteDepthwiseConv2DParser::ParseGroupDepthwiseConv(mindspore::lite::OpDefT *op,
+STATUS TfliteDepthwiseConv2DParser::ParseGroupDepthwiseConv(CNodeT *op,
                                                             std::unique_ptr<DepthwiseConv2DT> &attr,
                                                             const std::unique_ptr<tflite::TensorT> &weightTensor,
                                                             TensorCache *tensor_cache) {
@@ -50,8 +50,8 @@ STATUS TfliteDepthwiseConv2DParser::ParseGroupDepthwiseConv(mindspore::lite::OpD
       return RET_ERROR;
     }
   }
-  op->attr.type = OpT_Conv2D;
-  op->attr.value = convAttr.release();
+  op->primitive.type = PrimitiveType_Conv2D;
+  op->primitive.value = convAttr.release();
   return RET_OK;
 }
 
@@ -59,7 +59,7 @@ STATUS TfliteDepthwiseConv2DParser::Parse(const std::unique_ptr<tflite::Operator
                                           const std::vector<std::unique_ptr<tflite::TensorT>> &tflite_tensors,
                                           const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
                                           const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-                                          OpDefT *op, TensorCache *tensor_cache, bool quantizedModel) {
+                                          CNodeT *op, TensorCache *tensor_cache, bool quantizedModel) {
   //MS_LOGD("parse TfliteDepthwiseConv2DParser");
   std::unique_ptr<DepthwiseConv2DT> attr(new DepthwiseConv2DT());
   const auto &tflite_attr = tflite_op->builtin_options.AsDepthwiseConv2DOptions();
@@ -111,8 +111,8 @@ STATUS TfliteDepthwiseConv2DParser::Parse(const std::unique_ptr<tflite::Operator
       return RET_ERROR;
     }
   } else {
-    op->attr.type = OpT_DepthwiseConv2D;
-    op->attr.value = attr.release();
+    op->primitive.type = PrimitiveType_DeDepthwiseConv2D;
+    op->primitive.value = attr.release();
   }
   return RET_OK;
 }
