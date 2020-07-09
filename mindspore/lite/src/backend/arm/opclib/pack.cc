@@ -817,32 +817,24 @@ void PackNC4HW4ToNCHWInt8(const void *src, void *dst, int batch, int plane, int 
     }
   }
 }
+    
+void MatrixPackUnit(const float *src, float *dst, size_t row, size_t col, size_t src_stride, size_t dst_stride) {
+  size_t copy_size = row * C4NUM * sizeof(float);
+  for (int c = 0; c < col; c++) {
+    memcpy(dst + c * dst_stride, src + c * src_stride, copy_size);
+  }
+}
 
 void MatrixPack(const float *src, float *dst, int row, int ic4, int stride) {
-  bool fir = true;
   int row4mod = row % 4;
   int row4div = row / 4;
-  for (int r = 0; r < row4div * 4; r++) {
-    int r4mod = r % 4;
-    int r4div = r / 4;
-    for (int c = 0; c < ic4; c++) {
-      int src_index = c * stride + r * 4;
-      int dst_index = r4div * 4 * ic4 * 4 + c * 4 * 4 + r4mod * 4;
-      for (int i = 0; i < 4; i++) {
-        dst[dst_index + i] = src[src_index + i];
-      }
-    }
+
+  for (int i = 0; i < row4div; i++) {
+    MatrixPackUnit(src + i * 4 * 4, dst + i * 4 * ic4 * 4, 4, ic4, stride, 16);
   }
-  int src_offset = row4div * 4 * 4;
-  int dst_offset = row4div * 4 * ic4 * 4;
-  for (int r = 0; r < row4mod; r++) {
-    for (int c = 0; c < ic4; c++) {
-      int src_index = src_offset + c * stride + r * 4;
-      int dst_index = dst_offset + c * row4mod * 4 + r * 4;
-      for (int i = 0; i < 4; i++) {
-        dst[dst_index + i] = src[src_index + i];
-      }
-    }
+
+  if (row4mod > 0) {
+    MatrixPackUnit(src + row4div * 4 * 4, dst + row4div * 4 * ic4 * 4, row4mod, ic4, stride, row4mod * 4);
   }
   return;
 }

@@ -617,7 +617,7 @@ TEST_F(TestConvolutionFp32, Conv1x1Test2) {
   }
 
   /* running time cost */
-  int loop_count = 100;
+  int loop_count = 10;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
     conv1x1->Run();
@@ -733,13 +733,8 @@ TEST_F(TestConvolutionFp32, PostConvFuncTest2) {
   for (int i = 0; i < thread_count_; i++) {
     int cur_oc4 = MSMIN(thread_oc4_stride_, 2 - i * thread_oc4_stride_);
     if (cur_oc4 <= 0) break;
-    PostConvFuncFp32C4(in + 8 * C4NUM * thread_oc4_stride_ * i, bias + 4 * i * thread_oc4_stride_, cur_oc4, 8,
-                       false, false);
-  }
-  for (int i = 0; i < 64; i++) {
-    if (in[i] != corr_no[i]) {
-      printf("%d %f %f\n", i, in[i], corr_no[i]);
-    }
+    PostConvFuncFp32C4(in + 8 * C4NUM * thread_oc4_stride_ * i, bias + 4 * i * thread_oc4_stride_, cur_oc4, 8, false,
+                       false);
   }
   EXPECT_EQ(0, lite::CompareOutputData(in, corr_no, 64));
 }
