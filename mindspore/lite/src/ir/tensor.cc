@@ -100,13 +100,13 @@ MSTensor *MSTensor::CreateTensor(TypeId data_type, const std::vector<int> &shape
   return new LiteTensor(data_type, shape);
 }
 
-LiteTensor::LiteTensor() { this->tensor_impl_ = std::make_shared<tensor::Tensor>(); }
+LiteTensor::LiteTensor() { this->tensor_impl_ = new tensor::Tensor(); }
 
 LiteTensor::LiteTensor(TypeId data_type, const std::vector<int> &shape) {
-  this->tensor_impl_ = std::make_shared<tensor::Tensor>(data_type, shape);
+  this->tensor_impl_ = new tensor::Tensor(data_type, shape);
 }
 
-LiteTensor::LiteTensor(std::shared_ptr<tensor::Tensor> tensor_ptr) { this->tensor_impl_ = std::move(tensor_ptr); }
+LiteTensor::LiteTensor(tensor::Tensor *tensor_ptr) { this->tensor_impl_ = tensor_ptr; }
 
 TypeId LiteTensor::data_type() const {
   MS_ASSERT(this->tensor_impl_ != nullptr);
@@ -143,7 +143,7 @@ std::size_t LiteTensor::hash() const {
   return this->tensor_impl_->hash();
 }
 
-std::shared_ptr<tensor::Tensor> LiteTensor::tensor() const {
+tensor::Tensor *LiteTensor::tensor() const {
   MS_ASSERT(this->tensor_impl_ != nullptr);
   return this->tensor_impl_;
 }
@@ -163,6 +163,13 @@ void *LiteTensor::MutableData() const {
     }
   }
   return this->tensor_impl_->Data();
+}
+LiteTensor::~LiteTensor() {
+  delete this->tensor_impl_;
+}
+
+void LiteTensor::SetTensorImpl(tensor::Tensor *tensor) {
+  this->tensor_impl_ = tensor;
 }
 }  // namespace tensor
 }  // namespace mindspore

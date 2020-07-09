@@ -18,7 +18,7 @@
 #define PREDICT_INCLUDE_ERRORCODE_C_H_
 
 namespace mindspore {
-namespace predict_c {
+namespace lite {
 using STATUS = int;
 
 /* Success */

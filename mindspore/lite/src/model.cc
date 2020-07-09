@@ -15,7 +15,7 @@
  */
 
 #include "include/model.h"
-#include "schema/anf_ir_generated.h"
+#include "schema/model_generated.h"
 #include "src/load_anf/load_anf.h"
 #include "ir/func_graph.h"
 
@@ -30,9 +30,9 @@ Model *Model::Import(const char *model_buf, size_t size) {
   }
   auto meta_graph = schema::GetMetaGraph(model_buf);
   auto *model = new Model(meta_graph);
-  model->BuildOps();
   AnfImporter anfImporter(model);
   anfImporter.Import();
+  model->BuildOps();
   return model;
 }
 #else

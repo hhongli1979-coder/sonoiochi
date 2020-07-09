@@ -15,13 +15,17 @@
  */
 
 #include <vector>
-#include "include/lite_session.h"
+#include "include/errorcode.h"
+#include "src/lite_session.h"
 #include "utils/log_adapter.h"
 #include "src/kernel_factory.h"
 #include "src/scheduler.h"
 #include "src/runtime/runtime_api.h"
+#include "src/runtime/allocator.h"
+#include "src/executor.h"
 
-namespace mindspore::lite {
+namespace mindspore {
+namespace lite {
 int LiteSession::ConvertTensors(const lite::Model *model) {
   MS_EXCEPTION_IF_NULL(model);
   auto meta_graph = model->GetMetaGraph();
@@ -31,7 +35,7 @@ int LiteSession::ConvertTensors(const lite::Model *model) {
     auto *srcTensor = meta_graph->allTensors()->GetAs<schema::Tensor>(i);
     if (srcTensor == nullptr) {
       MS_LOG(ERROR) << i << "th tensor in meta_graph is nullptr";
-      return -1;
+      return RET_NULL_PTR;
     }
     std::vector<int> shape;
     if (srcTensor->dims() == nullptr) {
@@ -44,7 +48,7 @@ int LiteSession::ConvertTensors(const lite::Model *model) {
       }
     }
     int dataType = srcTensor->dataType();
-    auto *dstTensor = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape, srcTensor->nodeType());
+    auto *dstTensor = new tensor::Tensor(TypeId(dataType), shape, srcTensor->nodeType());
     if (srcTensor->nodeType() == schema::NodeType_ValueNode && srcTensor->data() != nullptr &&
         srcTensor->data()->size() > 0) {
       if (shape.empty()) {
@@ -57,7 +61,7 @@ int LiteSession::ConvertTensors(const lite::Model *model) {
     }
     this->tensors.emplace_back(dstTensor);
   }
-  return 0;
+  return RET_OK;
 }
 
 int LiteSession::ConvertKernels(const lite::Model *model, Context *context) {
@@ -78,6 +82,10 @@ int LiteSession::ConvertKernels(const lite::Model *model, Context *context) {
       outputs.emplace_back(this->tensors.at(size_t(outIndexes->GetAs<uint32_t>(j))));
     }
     const auto *primitive = model->GetOp(cNode->name()->str());
+    if (primitive == nullptr) {
+      MS_LOG(ERROR) << "Op " << cNode->name()->str() << "should exist in model";
+      return RET_ERROR;
+    }
     auto ret = primitive->InferShape(inputs, outputs);
     if (0 != ret) {
       MS_LOG(ERROR) << "InferShape failed, node : " << cNode->name()->str();
@@ -87,42 +95,40 @@ int LiteSession::ConvertKernels(const lite::Model *model, Context *context) {
     if (nullptr == kernel) {
       MS_LOG(ERROR) << "Create kernel return nullptr, name: " << cNode->name()->str()
                     << ", type: " << schema::EnumNamePrimitiveType(cNode->primitive()->value_type());
-      return -1;
+      return RET_ERROR;
     }
     kernels.emplace_back(kernel);
   }
-  return 0;
+  return RET_OK;
 }
 
-int InitGraphInOutTensor(const lite::Model *model) {
-  //  for (size_t i = 0; i < subGraphDef->inputIndex()->size(); i++) {
-  //    auto index = size_t(subGraphDef->inputIndex()->GetAs<uint32_t>(i));
-  //    MS_ASSERT(tensors.size() > index);
-  //    auto *tensor = tensors.at(index);
-  //    MS_ASSERT(nullptr != tensor);
-  //    tensor->MallocData();
-  //    auto ret = tensor->MallocData();
-  //    if (0 != ret) {
-  //      MS_LOG(ERROR) << "Malloc tensor data failed: " << ret;
-  //      return ret;
-  //    }
-  //    inTensors.push_back(tensor);
-  //  }
-  //  for (size_t i = 0; i < subGraphDef->outputIndex()->size(); i++) {
-  //    auto index = size_t(subGraphDef->outputIndex()->GetAs<uint32_t>(i));
-  //    MS_ASSERT(tensors.size() > index);
-  //    outTensors.push_back(tensors.at(index));
-  //  }
-  return 0;
+void LiteSession::InitGraphInOutTensor(const lite::Model *model) {
+  auto meta_graph = model->GetMetaGraph();
+  for (size_t i = 0; i < meta_graph->inputIndex()->size(); i++) {
+    auto index = size_t(meta_graph->inputIndex()->GetAs<uint32_t>(i));
+    MS_ASSERT(tensors.size() > index);
+    auto *tensor = tensors.at(index);
+    MS_ASSERT(nullptr != tensor);
+    MS_ASSERT(nullptr != this.context);
+    auto ms_tensor = new tensor::LiteTensor(tensor);
+    MS_ASSERT(nullptr != ms_tensor);
+    inputs.push_back(ms_tensor);
+  }
+  for (size_t i = 0; i < meta_graph->outputIndex()->size(); i++) {
+    auto index = size_t(meta_graph->outputIndex()->GetAs<uint32_t>(i));
+    MS_ASSERT(tensors.size() > index);
+    auto *tensor = tensors.at(index);
+    MS_ASSERT(nullptr != tensor);
+    auto ms_tensor = new tensor::LiteTensor(tensor);
+    outputs.push_back(ms_tensor);
+  }
 }
-
-LiteSession *LiteSession::CreateSession(lite::Context *context) { return new LiteSession(context); }
 
 int LiteSession::CompileGraph(const Model *model) {
   // model.MetaGraph ==> kernels　
   if (model == nullptr) {
     MS_LOG(ERROR) << "The input model is nullptr.";
-    return -1;
+    return RET_PARAM_INVALID;
   }
 
   auto ret = ConvertTensors(model);
@@ -137,11 +143,10 @@ int LiteSession::CompileGraph(const Model *model) {
     return ret;
   }
 
-  ret = InitGraphInOutTensor(model);
-  if (0 != ret) {
-    MS_LOG(ERROR) << "InitGraphInOutTensor failed: " << ret;
-    return ret;
-  }
+  InitGraphInOutTensor(model);
+
+  kernel::LiteKernelUtil::TopoSortKernels(kernels);
+
   // scheduler kernels
   Scheduler scheduler(context);
   ret = scheduler.Schedule(&kernels);
@@ -149,12 +154,60 @@ int LiteSession::CompileGraph(const Model *model) {
     MS_LOG(ERROR) << "Schedule kernels failed: " << ret;
     return ret;
   }
-  return 0;
+  return RET_OK;
 }
 
-std::vector<tensor::MSTensor *> LiteSession::GetInputs() {}
+std::vector<tensor::MSTensor *> LiteSession::GetInputs() {
+  return this->inputs;
+}
 
-std::vector<mindspore::tensor::MSTensor *> LiteSession::RunGraph() {}
+int LiteSession::RunGraph() {
+  MS_EXCEPTION_IF_NULL(this->context);
+  Executor executor;
+  return executor.Run(this->kernels, this->context->allocator.get());
+}
 
-std::vector<tensor::MSTensor *> LiteSession::GetOutputs() {}
-}  // namespace mindspore::lite
+std::vector<tensor::MSTensor *> LiteSession::GetOutputs() {
+  return this->outputs;
+}
+
+LiteSession::LiteSession(Context *context) { Init(context); }
+
+void LiteSession::Init(Context *context) {
+  MS_EXCEPTION_IF_NULL(context);
+  this->context = new Context;
+  this->context->cpuBindMode = context->cpuBindMode;
+  this->context->threadNum = context->threadNum;
+  this->context->deviceCtx.type = context->deviceCtx.type;
+  this->context->allocator = std::make_shared<DefaultAllocator>();
+  ConfigThreadPool(context->cpuBindMode, context->threadNum);
+}
+
+void LiteSession::BindThread(bool ifBind) {
+  if (this->context->cpuBindMode != NO_BIND) {
+    DoAllThreadBind(ifBind, static_cast<int>(this->context->cpuBindMode));
+  }
+}
+
+LiteSession::~LiteSession() {
+  for (auto *tensor : tensors) {
+    delete tensor;
+  }
+  for (auto *input : inputs) {
+    ((tensor::LiteTensor *)input)->SetTensorImpl(nullptr);
+    delete input;
+  }
+  for (auto *output : outputs) {
+    ((tensor::LiteTensor *)output)->SetTensorImpl(nullptr);
+    delete output;
+  }
+  for (auto *kernel : kernels) {
+    delete kernel;
+  }
+}
+}  // namespace lite
+
+session::LiteSession *session::LiteSession::CreateSession(lite::Context *context) {
+  return new lite::LiteSession(context);
+}
+}  // namespace mindspore

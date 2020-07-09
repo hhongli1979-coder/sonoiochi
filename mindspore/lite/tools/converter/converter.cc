@@ -44,6 +44,11 @@ MetaGraphT *Converter::Convert(const converter::Flags *flag) {
     MS_LOG(ERROR) << "Parser model return nullptr";
     return nullptr;
   }
+
+  // load anf
+  // anf pass (fusion, const fold)
+  // anf -- fb
+
   // transform
   transform->SetGraphDef(graph);
   //  transform->CreateQuantizer(flag);

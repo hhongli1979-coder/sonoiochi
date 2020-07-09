@@ -18,7 +18,7 @@
 #include "src/backend/arm/opclib/concat.h"
 #include "src/backend/arm/base/common.h"
 #include "src/kernel_registry.h"
-#include "schema/anf_ir_generated.h"
+#include "schema/model_generated.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "src/backend/arm/fp32/ceil.h"
-#include "schema/anf_ir_generated.h"
+#include "schema/model_generated.h"
 #include "session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/ceil.h"
 #include "src/kernel_registry.h"

@@ -23,7 +23,7 @@
 #include "ir/anf.h"
 #include "include/model.h"
 #include "ir/base.h"
-#include "mindspore/lite/schema/anf_ir_generated.h"
+#include "schema/model_generated.h"
 
 namespace mindspore::lite {
 class AnfImporter {

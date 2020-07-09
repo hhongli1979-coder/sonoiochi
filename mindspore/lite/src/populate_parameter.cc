@@ -28,7 +28,7 @@
 #include "backend/arm/opclib/local_response_norm.h"
 #include "backend/arm/opclib/expandDims.h"
 #include "backend/arm/opclib/arithmetic_self.h"
-#include "schema/anf_ir_generated.h"
+#include "schema/model_generated.h"
 #include "backend/arm/opclib/arg_min_max.h"
 #include "backend/arm/opclib/cast.h"
 #include "backend/arm/opclib/concat.h"

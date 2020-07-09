@@ -58,7 +58,7 @@ class ConvolutionBaseCPUKernel : public LiteKernel {
   ~ConvolutionBaseCPUKernel() = default;
 
   int Init() override { return 0; };
-  int InferShape() override;
+  int InferShape();
   int ReSize() override { return 0; };
   int Run() override { return 0; };
 };

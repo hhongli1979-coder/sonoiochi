@@ -19,7 +19,7 @@
 #include <vector>
 #include <string>
 #include "src/load_anf/load_anf.h"
-#include "schema/anf_ir_generated.h"
+#include "schema/model_generated.h"
 #include "ir/dtype.h"
 #include "ir/primitive_base.h"
 #include "src/param_value_lite.h"

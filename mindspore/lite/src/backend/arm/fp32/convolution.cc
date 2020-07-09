@@ -15,23 +15,32 @@
  */
 
 #include "src/backend/arm/fp32/convolution.h"
-#include "schema/anf_ir_generated.h"
+#include "schema/model_generated.h"
 #include "src/kernel_factory.h"
 
 using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
-// using mindspore::lite::REG_OP;
 using mindspore::schema::PrimitiveType_Conv2D;
 
 namespace mindspore::kernel {
 int ConvolutionCPUKernel::Init() {
   auto conv_param = (ConvParameter *)opParameter;
   conv_param->output_batch_ = this->outputs_.front()->shape().at(kNHWC_N);
+  conv_param->output_h_ = this->outputs_.front()->shape().at(kNHWC_H);
+  conv_param->output_w_ = this->outputs_.front()->shape().at(kNHWC_W);
+  conv_param->output_channel_ = this->outputs_.front()->shape().at(kNHWC_C);
   conv_param->input_batch_ = this->inputs_.front()->shape().at(kNHWC_N);
   conv_param->input_h_ = this->inputs_.front()->shape().at(kNHWC_H);
   conv_param->input_w_ = this->inputs_.front()->shape().at(kNHWC_W);
   conv_param->input_channel_ = this->inputs_.front()->shape().at(kNHWC_C);
-  conv_param->output_channel_ = this->inputs_.at(kWeightIndex)->shape().at(kNHWC_N);
+  if (conv_param->pad_mode_ == "pad_same") {
+    conv_param->pad_w_ = ((conv_param->output_w_ - 1) * conv_param->stride_w_ +
+                          (conv_param->kernel_w_ - 1) * conv_param->dilation_w_ + 1 - conv_param->input_w_) /
+                         2;
+    conv_param->pad_h_ = ((conv_param->output_h_ - 1) * conv_param->stride_h_ +
+                          (conv_param->kernel_h_ - 1) * conv_param->dilation_h_ + 1 - conv_param->input_h_) /
+                         2;
+  }
   auto origin_weight = reinterpret_cast<float *>(inputs_.at(kWeightIndex)->Data());
   packed_weight_ = new Packed;
   PackWeightFp32(origin_weight, (ConvParameter *)opParameter, packed_weight_);
@@ -69,19 +78,11 @@ kernel::LiteKernel *CpuConvFp32KernelCreator(const std::vector<tensor::Tensor *>
   //  parameter->name = opDef.name()->str().data();
   //  parameter->type = opDef.attr_type();
   auto *kernel = new ConvolutionCPUKernel((OpParameter *)opParameter, inputs, outputs);
-  auto ret = kernel->InferShape();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
-    delete kernel;
-    return nullptr;
-  }
 
-  ret = kernel->Init();
+  auto ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
-    delete kernel;
     return nullptr;
   }
   return kernel;

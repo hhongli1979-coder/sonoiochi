@@ -31,7 +31,7 @@ class RankCPUKernel : public LiteKernel {
   ~RankCPUKernel() override = default;
 
   int Init() override;
-  int InferShape() override;
+  int InferShape();
   int ReSize() override;
   int Run() override;
 };
