@@ -201,12 +201,12 @@ bool LiteThreadBind::SetCPUBind(pthread_t threadId, cpu_set_t *cpuSet) {
 #if __ANDROID_API__ >= 21
   int ret = sched_setaffinity(pthread_gettid_np(threadId), sizeof(cpu_set_t), cpuSet);
   if (ret != 0) {
-    MS_LOG(ERROR) << "bind thread %ld to cpu failed.ERROR %d", threadId, ret);
+    MS_LOG(ERROR) << "bind thread %ld to cpu failed.ERROR %d", threadId, ret;
   }
 #endif
 #else
 #ifdef __APPLE__
-  MS_LOG(ERROR) << "not bind thread to apple's cpu.");
+  MS_LOG(ERROR) << "not bind thread to apple's cpu.";
   return false;
 #else
   int ret = pthread_setaffinity_np(threadId, sizeof(cpuSet), cpuSet);
