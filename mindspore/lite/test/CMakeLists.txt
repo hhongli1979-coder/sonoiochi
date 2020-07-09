@@ -115,6 +115,8 @@ set(TEST_KERNEL_SRC
         ${LITE_DIR}/src/backend/arm/fp32/fullconnection.cc
         ${LITE_DIR}/src/backend/arm/fp32/bias.cc
         ${LITE_DIR}/src/backend/arm/fp32/concat.cc
+        ${LITE_DIR}/src/backend/arm/fp32/tile.cc
+        ${LITE_DIR}/src/backend/arm/fp32/topk.cc
         ${LITE_DIR}/src/backend/arm/fp32/ceil.cc
         ${LITE_DIR}/src/backend/arm/fp32/matmul.cc
         ${LITE_DIR}/src/backend/arm/fp32/reshape.cc
@@ -139,6 +141,8 @@ set(TEST_KERNEL_SRC
         ${LITE_DIR}/src/backend/arm/opclib/pack.cc
         ${LITE_DIR}/src/backend/arm/opclib/reshape.cc
         ${LITE_DIR}/src/backend/arm/opclib/concat.cc
+        ${LITE_DIR}/src/backend/arm/opclib/tile.cc
+        ${LITE_DIR}/src/backend/arm/opclib/topk.cc
         ${LITE_DIR}/src/backend/arm/opclib/ceil.cc
         ${LITE_DIR}/src/backend/arm/opclib/pooling.cc
         ${LITE_DIR}/src/backend/arm/opclib/softmax.cc
@@ -213,6 +217,8 @@ set(TEST_SRC
         ${TEST_DIR}/kernel/cpu/arm/fp32/pooling_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/data_trans_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/softmax_fp32_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/tile_fp32_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/topk_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/convolution_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/activation_fp32_test.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/convolution_depthwise_fp32_tests.cc

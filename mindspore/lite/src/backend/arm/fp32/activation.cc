@@ -50,6 +50,8 @@ int ActivationCPUKernel::Run() {
     LRelu(input_addr, length, output_addr, alpha_);
   } else if (type_ == schema::ActivationType_SIGMOID) {
     Sigmoid(input_addr, length, output_addr);
+  } else if (type_ == schema::ActivationType_TANH) {
+    Tanh(input_addr, length, output_addr);
   } else {
     MS_LOG(ERROR) << "Activation type error";
   }
