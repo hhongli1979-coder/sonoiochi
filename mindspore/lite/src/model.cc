@@ -21,7 +21,7 @@
 
 namespace mindspore::lite {
 #ifdef SUPPORT_TRAIN
-Model *Model::Import(const char *model_buf, size_t size) {
+std::shared_ptr<Model> Model::Import(const char *model_buf, size_t size) {
   MS_EXCEPTION_IF_NULL(model_buf);
   flatbuffers::Verifier verify((const uint8_t *)model_buf, size);
   if (!schema::VerifyMetaGraphBuffer(verify)) {
@@ -29,18 +29,18 @@ Model *Model::Import(const char *model_buf, size_t size) {
     return nullptr;
   }
   auto meta_graph = schema::GetMetaGraph(model_buf);
-  auto *model = new Model(meta_graph);
-  AnfImporter anfImporter(model);
-  anfImporter.Import();
+  auto model = std::make_shared<Model>(meta_graph);
   auto ret = model->BuildOps();
   if (0 != ret) {
     MS_LOG(ERROR) << "BuildOps failed";
     return nullptr;
   }
+  AnfImporter anfImporter(model.get());
+  anfImporter.Import();
   return model;
 }
 #else
-Model *Model::Import(const char *model_buf, size_t size) {
+std::shared_ptr<Model> Model::Import(const char *model_buf, size_t size) {
   MS_EXCEPTION_IF_NULL(model_buf);
   flatbuffers::Verifier verify((const uint8_t *)model_buf, size);
   if (!schema::VerifyMetaGraphBuffer(verify)) {
@@ -48,7 +48,7 @@ Model *Model::Import(const char *model_buf, size_t size) {
     return nullptr;
   }
   auto meta_graph = schema::GetMetaGraph(model_buf);
-  auto *model = new Model(meta_graph);
+  auto model = std::make_shared<Model>(meta_graph);
   auto ret = model->BuildOps();
   if (0 != ret) {
     MS_LOG(ERROR) << "BuildOps failed";

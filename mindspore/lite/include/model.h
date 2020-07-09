@@ -26,7 +26,7 @@ namespace mindspore {
 namespace lite {
 class Model : public mindspore::FuncGraph {
  public:
-  static Model *Import(const char *model_buf, size_t size);
+  static std::shared_ptr<Model> Import(const char *model_buf, size_t size);
   Model() = default;
   explicit Model(const schema::MetaGraph *graph) : meta_graph(graph) {}
   ~Model() override = default;
