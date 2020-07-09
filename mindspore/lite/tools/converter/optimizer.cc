@@ -45,25 +45,24 @@ void Optimizer::AddPass(NodePass *nodePass) {
   }
 }
 
-STATUS Optimizer::Run(GraphDefT *graphDefT) {
+STATUS Optimizer::Run(MetaGraphT *graphDefT) {
   STATUS status;
   bool ifNotChanged = true;
   // each node should go through all node pass not each node pass go through all node
-  for (auto &subGraph : graphDefT->subgraphs) {
-    for (auto &opDef : subGraph->nodes) {
-      for (auto pass : this->nodePasses) {
-        status = pass->Run(new GraphNode(subGraph.get(), opDef.get()));
-        if (status != RET_OK && status != RET_NO_CHANGE) {
-          MS_LOG(ERROR) << "Run NodePass failed";
-          return status;
-        } else {
-          if (status == RET_OK) {
-            ifNotChanged = false;
-          }
+  for (auto &opDef : graphDefT->nodes) {
+    for (auto pass : this->nodePasses) {
+      status = pass->Run(new GraphNode(graphDefT, opDef.get()));
+      if (status != RET_OK && status != RET_NO_CHANGE) {
+        MS_LOG(ERROR) << "Run NodePass failed";
+        return status;
+      } else {
+        if (status == RET_OK) {
+          ifNotChanged = false;
         }
       }
     }
   }
+
   for (auto pass : this->graphPasses) {
     status = pass->Run(graphDefT);
     if (status != RET_OK && status != RET_NO_CHANGE) {

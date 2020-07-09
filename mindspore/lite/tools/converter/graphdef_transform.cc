@@ -72,7 +72,7 @@ GraphDefTransform::GraphDefTransform() = default;
 
 GraphDefTransform::~GraphDefTransform() = default;
 
-void GraphDefTransform::SetGraphDef(mindspore::lite::GraphDefT *_dstDef) { graphDefT = _dstDef; }
+void GraphDefTransform::SetGraphDef(MetaGraphT *_dstDef) { graphDefT = _dstDef; }
 
 // void GraphDefTransform::CreateQuantizer(const converter::Flags *flags) {
 //  auto type = flags->quantType;

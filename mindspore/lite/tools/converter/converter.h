@@ -18,7 +18,7 @@
 #define MS_CONVERTER_H
 
 #include <string>
-#include "mindspore/lite/schema/inner/ms_generated.h"
+#include "mindspore/lite/schema/inner/anf_ir_generated.h"
 #include "mindspore/lite/tools/converter/graphdef_transform.h"
 #include "mindspore/lite/tools/converter/model_parser.h"
 #include "mindspore/lite/tools/converter/converter_flags.h"
@@ -29,7 +29,7 @@ class Converter {
  public:
   Converter();
   virtual ~Converter();
-  virtual GraphDefT *Convert(const lite::converter::Flags *flags);
+  virtual MetaGraphT *Convert(const lite::converter::Flags *flags);
 
  protected:
   ModelParser *modelParser;
