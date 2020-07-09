@@ -37,7 +37,7 @@ class LiteSession : public session::LiteSession {
 
   void BindThread(bool ifBind);
 
-  int CompileGraph(const Model *model) override;
+  int CompileGraph(Model *model) override;
 
   std::vector<tensor::MSTensor *> GetInputs() override;
 

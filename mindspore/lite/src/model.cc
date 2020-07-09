@@ -32,7 +32,11 @@ Model *Model::Import(const char *model_buf, size_t size) {
   auto *model = new Model(meta_graph);
   AnfImporter anfImporter(model);
   anfImporter.Import();
-  model->BuildOps();
+  auto ret = model->BuildOps();
+  if (0 != ret) {
+    MS_LOG(ERROR) << "BuildOps failed";
+    return nullptr;
+  }
   return model;
 }
 #else
@@ -45,7 +49,11 @@ Model *Model::Import(const char *model_buf, size_t size) {
   }
   auto meta_graph = schema::GetMetaGraph(model_buf);
   auto *model = new Model(meta_graph);
-  model->BuildOps();
+  auto ret = model->BuildOps();
+  if (0 != ret) {
+    MS_LOG(ERROR) << "BuildOps failed";
+    return nullptr;
+  }
   return model;
 }
 #endif
@@ -57,6 +65,10 @@ const lite::Primitive *Model::GetOp(const std::string &name) const {
   } else {
     return iter->second;
   }
+}
+
+void Model::FreeGraph() {
+  delete this->meta_graph;
 }
 
 const schema::MetaGraph *Model::GetMetaGraph() const { return this->meta_graph; }

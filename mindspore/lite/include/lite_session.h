@@ -33,7 +33,7 @@ class MS_API LiteSession {
 
   static LiteSession *CreateSession(lite::Context *context);
 
-  virtual int CompileGraph(const lite::Model *model) = 0;
+  virtual int CompileGraph(lite::Model *model) = 0;
 
   virtual std::vector<tensor::MSTensor *> GetInputs() = 0;
 
