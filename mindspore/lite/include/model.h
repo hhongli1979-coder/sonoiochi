@@ -32,6 +32,7 @@ class Model : public mindspore::FuncGraph {
   ~Model() override = default;
   const lite::Primitive *GetOp(const std::string &name) const;
   const schema::MetaGraph *GetMetaGraph() const;
+  void FreeGraph();
 
  protected:
   int BuildOps();

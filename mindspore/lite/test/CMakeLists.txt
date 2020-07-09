@@ -58,6 +58,7 @@ set(TEST_LITE_SRC
         ${LITE_DIR}/src/kernel_factory.cc
         ${LITE_DIR}/src/kernel_registry.cc
         ${LITE_DIR}/src/lite_kernel.cc
+        ${LITE_DIR}/src/lite_session.cc
         ${LITE_DIR}/src/model.cc
         ${LITE_DIR}/src/populate_parameter.cc
         ${LITE_DIR}/src/scheduler.cc

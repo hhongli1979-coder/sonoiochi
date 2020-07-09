@@ -124,7 +124,7 @@ void LiteSession::InitGraphInOutTensor(const lite::Model *model) {
   }
 }
 
-int LiteSession::CompileGraph(const Model *model) {
+int LiteSession::CompileGraph(Model *model) {
   // model.MetaGraph ==> kernels　
   if (model == nullptr) {
     MS_LOG(ERROR) << "The input model is nullptr.";
@@ -154,6 +154,8 @@ int LiteSession::CompileGraph(const Model *model) {
     MS_LOG(ERROR) << "Schedule kernels failed: " << ret;
     return ret;
   }
+// todo hangangqiang
+//  model->FreeGraph();
   return RET_OK;
 }
 
