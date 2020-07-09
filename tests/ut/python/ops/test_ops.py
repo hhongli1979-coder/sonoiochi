@@ -1397,7 +1397,7 @@ test_case_nn_ops = [
     ('DepthwiseConv2dNative_1', {
         'block': P.DepthwiseConv2dNative(3, (3, 3), pad_mode="pad", pad=1, stride=2),
         'desc_inputs': [[10, 32, 32, 32], [1, 32, 3, 3]],
-        'desc_bprop': [[10, 32, 16, 16]]}),
+        'desc_bprop': [[10, 96, 16, 16]]}),
     ('DepthwiseConv2dNative_2', {
         'block': P.DepthwiseConv2dNative(1, (3, 3), pad_mode="same", pad=0, stride=1),
         'desc_inputs': [[2592, 2048, 4, 4], [1, 2048, 3, 3]],
@@ -1555,7 +1555,7 @@ test_case_nn_ops = [
     ('ResizeBilinear', {
         'block': P.ResizeBilinear((5, 5)),
         'desc_inputs': [Tensor([[[[1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]]], mstype.float16)],
-        'desc_bprop': [Tensor([[[[1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]]], mstype.float16)]}),
+        'desc_bprop': [Tensor(np.ones([1,1,5,5]), mstype.float16)]}),
     ('ResizeBilinearGrad', {
         'block': G.ResizeBilinearGrad(),
         'desc_inputs': [Tensor([[[[1, 2, 3, 4, 5]]]], mstype.float32), Tensor([[[[1, 2, 3, 4, 5]]]], mstype.float32)],
@@ -1655,7 +1655,7 @@ test_case_array_ops = [
         'desc_bprop': [[1, 3, 2]]}),
     ('Transpose_dim4', {
         'block': P.Transpose(),
-        'desc_const': [(0, 1, 2, 3)],
+        'desc_const': [(0, 1, 3, 2)],
         'desc_inputs': [[1, 2, 3, 4]],
         'desc_bprop': [[1, 2, 4, 3]]}),
     ('AddN', {
