@@ -21,7 +21,7 @@ namespace lite {
 STATUS TfliteReshapeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
                                   const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
                                   const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                  const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, OpDefT *op,
+                                  const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, CNodeT *op,
                                   TensorCache *tensor_cache, bool quantizedModel) {
   //MS_LOGD("parse TfliteReshapeParser");
   std::unique_ptr<ReshapeT> attr(new ReshapeT());
@@ -39,8 +39,8 @@ STATUS TfliteReshapeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfli
   }
 
   if (op != nullptr) {
-    op->attr.type = OpT_Reshape;
-    op->attr.value = attr.release();
+    op->primitive.type = PrimitiveType_Reshape;
+    op->primitive.value = attr.release();
   }
   return RET_OK;
 }

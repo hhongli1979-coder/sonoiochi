@@ -19,7 +19,7 @@
 
 
 #include "utils/log_adapter.h"
-#include "mindspore/lite/schema/inner/ms_generated.h"
+#include "mindspore/lite/schema/inner/anf_ir_generated.h"
 #include "mindspore/lite/tools/converter/schema/inner/schema_generated.h"
 #include "mindspore/lite/schema/inner/op_generated.h"
 #include "mindspore/ccsrc/ir/dtype/type_id.h"
@@ -28,6 +28,7 @@ using namespace std;
 
 namespace mindspore {
 namespace lite {
+using namespace schema;
 lite::PadMode GetPadMode(tflite::Padding tflite_padmode);
 
 size_t GetDataTypeSize(const TypeId &data_type);
