@@ -22,8 +22,8 @@ STATUS OnnxSigmoidParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::
   unique_ptr<schema::ActivationT> attr(new schema::ActivationT());
   attr->type = schema::ActivationType_SIGMOID;
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_Activation;
-    op->primitive.value = attr.release();
+    op->primitive->value.type = schema::PrimitiveType_Activation;
+    op->primitive->value.value = attr.release();
   }
   return RET_OK;
 }

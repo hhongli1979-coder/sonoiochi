@@ -21,16 +21,16 @@ namespace lite {
 STATUS OnnxUnusefulNodeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
   if (op != nullptr) {
     if (onnx_node.op_type() == "Int8Quantize") {
-      op->primitive.type = schema::Primitive_OnnxInt8Quantize;
-      op->primitive.value = new (std::nothrow) schema::OnnxInt8QuantizeT;
+      op->primitive->value.type = schema::PrimitiveType_OnnxInt8Quantize;
+      op->primitive->value.value = new (std::nothrow) schema::OnnxInt8QuantizeT;
     } else if (onnx_node.op_type() == "Int8Dequantize") {
-      op->primitive.type = schema::Primitive_OnnxInt8Dequantize;
-      op->primitive.value = new (std::nothrow) schema::OnnxInt8DequantizeT;
+      op->primitive->value.type = schema::PrimitiveType_OnnxInt8Dequantize;
+      op->primitive->value.value = new (std::nothrow) schema::OnnxInt8DequantizeT;
     } else {
       //MS_LOGE("Unsupported nodeType: %s", onnx_node.op_type().c_str());
       return RET_ERROR;
     }
-    if (op->primitive.value == nullptr) {
+    if (op->primitive->value.value == nullptr) {
       //MS_LOGE("new %s attr value failed", onnx_node.op_type().c_str());
       return RET_ERROR;
     }
