@@ -33,6 +33,7 @@
 #include "backend/arm/opclib/cast.h"
 #include "backend/arm/opclib/concat.h"
 #include "utils/log_adapter.h"
+#include "backend/arm/opclib/fill.h"
 
 namespace mindspore::kernel {
 ActivationTypeEnum InitActType(schema::ActivationType act_type) {
@@ -95,7 +96,19 @@ ActivationTypeEnum InitActType(schema::ActivationType act_type) {
   return activationTypeEnum;
 }
 
-ExpandDimsParameter *PopulateExpandDimsParam(const schema::Primitive *primitive){
+FillParameter *PopulateFillParam(const schema::Primitive *primitive) {
+  auto param = primitive->value_as_Fill();
+  std::unique_ptr<FillParameter> parameter(new FillParameter);
+  auto flatDims = param->dims();
+  parameter->num_dims_ = flatDims->size();
+  int i = 0;
+  for (auto iter = flatDims->begin(); iter != flatDims->end(); iter++) {
+    parameter->dims_[i++] = *iter;
+  }
+  return parameter.release();
+}
+
+ExpandDimsParameter *PopulateExpandDimsParam(const schema::Primitive *primitive) {
   auto param = primitive->value_as_ExpandDims();
   std::unique_ptr<ExpandDimsParameter> parameter(new ExpandDimsParameter);
   parameter->dim = param->dim();
@@ -389,6 +402,7 @@ OpParameter *PopulateParameter(const schema::Primitive *primitive) {
     case schema::PrimitiveType_Mul:
     case schema::PrimitiveType_Add:
     case schema::PrimitiveType_Sub:
+    case schema::PrimitiveType_Div:
       return reinterpret_cast<OpParameter *>(PopulateArithmetic(primitive));
     case schema::PrimitiveType_BiasAdd:
       return reinterpret_cast<OpParameter *>(new ArithmeticParameter());
@@ -413,6 +427,8 @@ OpParameter *PopulateParameter(const schema::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulateCeilParameter(primitive));
     case schema::PrimitiveType_Concat:
       return reinterpret_cast<OpParameter *>(PopulateConcatParameter(primitive));
+    case schema::PrimitiveType_Fill:
+      return reinterpret_cast<OpParameter *>(PopulateFillParam(primitive));
     default:
       break;
   }

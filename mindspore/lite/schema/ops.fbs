@@ -315,6 +315,9 @@ table Sub {
 table Mul {
 }
 
+table Div {
+}
+
 table RealDiv {
 }
 

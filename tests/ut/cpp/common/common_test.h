@@ -16,6 +16,7 @@
 #ifndef TESTS_UT_COMMON_UT_COMMON_H_
 #define TESTS_UT_COMMON_UT_COMMON_H_
 
+#include <cmath>
 #include "gtest/gtest.h"
 namespace UT {
 class Common : public testing::Test {
@@ -27,6 +28,17 @@ class Common : public testing::Test {
   // every TEST_F macro will enter one
   virtual void SetUp();
   virtual void TearDown();
+
+  void CompareOutputData(float *output_data, float *correct_data, int size, float err_bound) {
+    for (size_t i = 0; i < size; i++) {
+      float abs = fabs(output_data[i] - correct_data[i]);
+      ASSERT_LE(abs, err_bound);
+    }
+  }
+
 };
+
+
+
 }  // namespace UT
 #endif  // TESTS_UT_COMMON_UT_COMMON_H_

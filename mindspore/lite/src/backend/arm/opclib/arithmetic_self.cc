@@ -18,66 +18,65 @@
 #include <math.h>
 #include "src/backend/arm/opclib/arithmetic_self.h"
 
-//abs:
+// abs:
 void ElementAbs(float *input, float *output, int element_size) {
   for (int i = 0; i < element_size; i++) {
     output[i] = fabsf(input[i]);
   }
 }
 
-//cos:
+// cos:
 void ElementCos(float *input, float *output, int element_size) {
   for (int i = 0; i < element_size; i++) {
     output[i] = cosf(input[i]);
   }
 }
 
-//exp:  todo assembly
+// exp:  todo assembly
 void ElementExp(float *input, float *output, int element_size) {
   for (int i = 0; i < element_size; i++) {
     output[i] = expf(input[i]);
   }
 }
 
-//log:
+// log:
 void ElementLog(float *input, float *output, int element_size) {
   for (int i = 0; i < element_size; i++) {
     output[i] = logf(input[i]);
   }
 }
 
-//Square
+// Square
 void ElementSquare(float *input, float *output, int element_size) {
   for (int i = 0; i < element_size; i++) {
     output[i] = input[i] * input[i];
   }
 }
 
-//Sqrt
+// Sqrt
 void ElementSqrt(float *input, float *output, int element_size) {
   for (int i = 0; i < element_size; i++) {
     output[i] = sqrtf(input[i]);
   }
 }
 
-//rsqrt
+// rsqrt todo a/b if(b==0)
 void ElementRsqrt(float *input, float *output, int element_size) {
   for (int i = 0; i < element_size; i++) {
-    output[i] = 1.f/sqrtf(input[i]);
+    output[i] = 1.f / sqrtf(input[i]);
   }
 }
 
-//sin:
+// sin:
 void ElementSin(float *input, float *output, int element_size) {
   for (int i = 0; i < element_size; i++) {
     output[i] = sinf(input[i]);
   }
 }
 
-
-//logical_not:
+// logical_not:
 void ElementLogicalNot(float *input, float *output, int element_size) {
   for (int i = 0; i < element_size; i++) {
-    output[i] = (float)(! ((bool)input[i]));
+    output[i] = (float)(!((bool)input[i]));
   }
 }

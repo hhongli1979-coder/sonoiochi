@@ -20,13 +20,11 @@
 
 using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
-// using mindspore::lite::REG_OP;
 using mindspore::schema::PrimitiveType_ExpandDims;
 
 namespace mindspore::kernel {
 
-int ExpandDimsCPUKernel::Init(){
-
+int ExpandDimsCPUKernel::Init() {
   return 0;
 }
 
@@ -45,7 +43,7 @@ int ExpandDimsCPUKernel::InferShape(){
   if(dim < 0){
     dim += in_shape.size() + 1;
   }
-  if(dim > in_shape.size()){
+  if(dim > in_shape.size()) {
     MS_LOG(ERROR) << "attribute dim out of range";
     return -1;
   }
@@ -57,8 +55,8 @@ int ExpandDimsCPUKernel::InferShape(){
 
   return 0;
 }
-int ExpandDimsCPUKernel::ReSize(){ return 0; }
 
+int ExpandDimsCPUKernel::ReSize() { return 0; }
 
 int ExpandDimsCPUKernel::Run() {
   auto input_ptr = reinterpret_cast<float *>(inputs_.at(0)->Data());
@@ -76,7 +74,7 @@ kernel::LiteKernel *CpuExpandsDimsFp32KernelCreator(const std::vector<tensor::Te
   MS_ASSERT(desc.type == schema::PrimitiveType_ExpandDims);
   auto *kernel = new ExpandDimsCPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
-  if (0 != ret) {
+  if (ret != 0) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;
@@ -84,7 +82,7 @@ kernel::LiteKernel *CpuExpandsDimsFp32KernelCreator(const std::vector<tensor::Te
   }
 
   ret = kernel->Init();
-  if (0 != ret) {
+  if (ret != 0) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;
@@ -96,3 +94,4 @@ kernel::LiteKernel *CpuExpandsDimsFp32KernelCreator(const std::vector<tensor::Te
 
 REG_OP(kCPU, PrimitiveType_ExpandDims, CpuExpandsDimsFp32KernelCreator)
 }//mindspore::kernel
+

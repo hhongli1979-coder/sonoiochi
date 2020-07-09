@@ -81,7 +81,6 @@ void ElementAdd(float *input0, float *input1, float *output, int element_size) {
 void BroadcastAdd(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output, int element_size,
                   ArithmeticParameter *param) {
   TileDimensions(input0, input1, tile_input0, tile_input1, param);
-
   ElementAdd(tile_input0, tile_input1, output, element_size);
 }
 
@@ -93,6 +92,19 @@ void ElementSub(float *input0, float *input1, float *output, int element_size) {
 
 void BroadcastSub(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output, int element_size,
                   ArithmeticParameter *param) {
-  TileDimensions(tile_input0, tile_input1, input0, input1, param);
+  TileDimensions(input0, input1, tile_input0, tile_input1, param);
   ElementSub(tile_input0, tile_input1, output, element_size);
+}
+
+// todo c=a/b,if(b==0)
+void ElementDiv(float *input0, float *input1, float *output, int element_size) {
+  for (int i = 0; i < element_size; i++) {
+    output[i] = input0[i] / input1[i];
+  }
+}
+
+void BroadcastDiv(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output, int element_size,
+                  ArithmeticParameter *param) {
+  TileDimensions(input0, input1, tile_input0, tile_input1, param);
+  ElementDiv(tile_input0, tile_input1, output, element_size);
 }
