@@ -4,6 +4,9 @@ if (ENABLE_PYTHON)
   add_library(APItoPython OBJECT
     de_pipeline.cc
     python_bindings.cc
+    datasets.cc
+    samplers.cc
+    iterator.cc
     )
   target_include_directories(APItoPython PRIVATE ${pybind11_INCLUDE_DIRS})
 else()

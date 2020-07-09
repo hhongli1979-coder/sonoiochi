@@ -79,6 +79,7 @@
 #include "dataset/text/kernels/wordpiece_tokenizer_op.h"
 #include "dataset/text/vocab.h"
 #include "dataset/util/random.h"
+#include "dataset/include/datasets.h"
 #include "mindrecord/include/shard_distributed_sample.h"
 #include "mindrecord/include/shard_operator.h"
 #include "mindrecord/include/shard_pk_sample.h"
@@ -820,6 +821,48 @@ void bindGraphData(py::module *m) {
     });
 }
 
+void bindDatasetOps_C(py::module *m) {
+  // common objs
+  (void)py::class_<api::Iterator, std::shared_ptr<api::Iterator>>(*m, "Iterator")
+  .def("GetNextRow", [](api::Iterator &self) {
+    TensorMap row;
+    py::dict output;
+    self.GetNextRow(&row);
+    // Generate Python dict as return
+    for (auto el : row) {
+      output[common::SafeCStr(el.first)] = el.second;
+    }
+    return output;
+  });
+  (void)py::class_<api::Dataset, std::shared_ptr<api::Dataset>>(*m, "Dataset")
+  .def("CreateIterator", [](api::Dataset &self) { 
+    return self.CreateIterator();
+  })
+  .def("Batch", [](api::Dataset &self, int32_t batch_size, bool drop_remainder) {
+    return self.Batch(batch_size, drop_remainder);
+  })
+  .def_static("ImageFolder", [](std::string dataset_dir, bool decode = false, std::shared_ptr<api::SamplerObj> sampler = nullptr) {
+      // TODO: use GetClassIndexing(py::dict) to get std::map of index
+      return api::Dataset::ImageFolder(dataset_dir, decode, sampler);
+  });
+
+  // TODO: add sampler instances
+  (void)py::class_<api::SamplerObj, std::shared_ptr<api::SamplerObj>>(*m, "SamplerObj")
+  .def_static("RandomSampler", [](bool replacement = false, int64_t num_samples = 0) {
+    return api::RandomSampler(replacement, num_samples);
+  });
+  
+  (void)py::class_<api::RandomSamplerObj, api::SamplerObj, std::shared_ptr<api::RandomSamplerObj>>(*m, "RandomSamplerObj");
+
+  // derived classes
+
+  (void)py::class_<api::ImageFolderDataset, api::Dataset, std::shared_ptr<api::ImageFolderDataset>>(
+  *m, "ImageFolderDataset", "to create an ImageFolderDataset");
+
+  (void)py::class_<api::BatchDataset, api::Dataset, std::shared_ptr<api::BatchDataset>>(
+  *m, "BatchDataset", "to create an BatchDataset");
+}
+
 // This is where we externalize the C logic as python modules
 PYBIND11_MODULE(_c_dataengine, m) {
   m.doc() = "pybind11 for _c_dataengine";
@@ -888,6 +931,7 @@ PYBIND11_MODULE(_c_dataengine, m) {
     .value("DE_BORDER_SYMMETRIC", BorderType::kSymmetric)
     .export_values();
   bindDEPipeline(&m);
+  bindDatasetOps_C(&m);
   bindTensor(&m);
   bindTensorOps1(&m);
   bindTensorOps2(&m);

@@ -314,8 +314,14 @@ BatchDataset::BatchDataset(int32_t batch_size, bool drop_remainder, bool pad, st
       pad_map_(pad_map){};
 
 std::shared_ptr<DatasetOp> BatchDataset::Build() {
+#ifdef ENABLE_PYTHON
+  py::function noop;
+  return std::make_shared<BatchOp>(batch_size_, drop_remainder_, pad_, connector_que_size_, num_workers_, cols_to_map_,
+                                   noop, noop, pad_map_);
+#else
   return std::make_shared<BatchOp>(batch_size_, drop_remainder_, pad_, connector_que_size_, num_workers_, cols_to_map_,
                                    pad_map_);
+#endif
 }
 
 bool BatchDataset::ValidateParams() {
