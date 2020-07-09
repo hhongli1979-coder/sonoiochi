@@ -18,8 +18,8 @@
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxFlattenParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, OpDefT *op) {
-  unique_ptr<ReshapeT> attr(new ReshapeT());
+STATUS OnnxFlattenParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+  unique_ptr<schema::ReshapeT> attr(new schema::ReshapeT());
   int axis = 1;
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
@@ -33,8 +33,8 @@ STATUS OnnxFlattenParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::
   attr->shape.emplace_back(-1);
 
   if (op != nullptr) {
-    op->attr.type = OpT_Reshape;
-    op->attr.value = attr.release();
+    op->primitive.type = schema::Primitive_Reshape;
+    op->primitive.value = attr.release();
   }
   return RET_OK;
 }

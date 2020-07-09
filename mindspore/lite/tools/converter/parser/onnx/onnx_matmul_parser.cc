@@ -18,8 +18,8 @@
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxMatmulParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, OpDefT *op) {
-  unique_ptr<MatMulT> attr(new MatMulT());
+STATUS OnnxMatmulParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+  unique_ptr<schema::MatMulT> attr(new schema::MatMulT());
   float alpha = 1.0f;
   float beta = 1.0f;
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
@@ -40,8 +40,8 @@ STATUS OnnxMatmulParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::N
   }
 
   if (op != nullptr) {
-    op->attr.type = OpT_MatMul;
-    op->attr.value = attr.release();
+    op->primitive.type = schema::Primitive_MatMul;
+    op->primitive.value = attr.release();
   }
   return RET_OK;
 }

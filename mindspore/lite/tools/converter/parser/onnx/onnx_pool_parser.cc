@@ -18,28 +18,28 @@
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxPoolParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, OpDefT *op) {
-  unique_ptr<PoolingT> attr(new PoolingT());
+STATUS OnnxPoolParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+  unique_ptr<schema::PoolingT> attr(new schema::PoolingT());
 
   const auto &pool_type = onnx_node.op_type();
   if (pool_type == "MaxPool") {
-    attr->poolingMode = PoolMode_MAX_POOLING;
+    attr->poolingMode = schema::PoolMode_MAX_POOLING;
     attr->global = false;
   } else if (pool_type == "AveragePool") {
-    attr->poolingMode = PoolMode_MEAN_POOLING;
+    attr->poolingMode = schema::PoolMode_MEAN_POOLING;
     attr->global = false;
   } else if (pool_type == "GlobalAveragePool") {
-    attr->poolingMode = PoolMode_MAX_POOLING;
+    attr->poolingMode = schema::PoolMode_MAX_POOLING;
     attr->global = true;
   } else if (pool_type == "GlobalAveragePool") {
-    attr->poolingMode = PoolMode_MEAN_POOLING;
+    attr->poolingMode = schema::PoolMode_MEAN_POOLING;
     attr->global = true;
   } else {
     //MS_LOGE("Pooling param`s PoolingMode is not MAX either AVE. MindSpore support MAX and AVE only.");
     return RET_ERROR;
   }
 
-  attr->roundMode = RoundMode_FLOOR;
+  attr->roundMode = schema::RoundMode_FLOOR;
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "kernel_shape") {
@@ -59,7 +59,7 @@ STATUS OnnxPoolParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Nod
     }
     if (attribute_name == "pads") {
       if (onnx_node_attr.ints_size() == 4) {
-        attr->padMode = PadMode_CAFFE;
+        attr->padMode = schema::PadMode_CAFFE;
         attr->padUp = static_cast<int32_t>(onnx_node_attr.ints(0));
         attr->padDown = static_cast<int32_t>(onnx_node_attr.ints(1));
         attr->padLeft = static_cast<int32_t>(onnx_node_attr.ints(0));
@@ -68,15 +68,15 @@ STATUS OnnxPoolParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Nod
     }
     if (attribute_name == "ceil_mode") {
       MS_ASSERT(false);  // todo (h00500767)
-      attr->roundMode = RoundMode_CEIL;
+      attr->roundMode = schema::RoundMode_CEIL;
     }
     if (attribute_name == "dilations") {
       MS_ASSERT(false);  // todo pooling op not support dilations now
     }
   }
   if (op != nullptr) {
-    op->attr.type = OpT_Pooling;
-    op->attr.value = attr.release();
+    op->primitive.type = schema::Primitive_Pooling;
+    op->primitive.value = attr.release();
   }
   return RET_OK;
 }

@@ -19,11 +19,11 @@
 
 namespace mindspore {
 namespace lite {
-bool OnnxConvParser::ParseGroupConvolution(OpDefT *op, Conv2DT *attr) {
+bool OnnxConvParser::ParseGroupConvolution(schema::CNodeT *op, Conv2DT *attr) {
   if (attr == nullptr || attr->group != attr->channelIn) {
     return false;
   }
-  std::unique_ptr<DepthwiseConv2DT> depthwiseConv2DParam(new (std::nothrow) DepthwiseConv2DT());
+  std::unique_ptr<schema::DepthwiseConv2DT> depthwiseConv2DParam(new (std::nothrow) schema::DepthwiseConv2DT());
   if (depthwiseConv2DParam == nullptr) {
     //MS_LOGW("new DepthwiseConv2DT failed");
     return false;
@@ -44,14 +44,14 @@ bool OnnxConvParser::ParseGroupConvolution(OpDefT *op, Conv2DT *attr) {
   depthwiseConv2DParam->dilateH = attr->dilateH;
   depthwiseConv2DParam->hasBias = attr->hasBias;
   depthwiseConv2DParam->activationType = attr->activationType;
-  op->attr.type = OpT_DepthwiseConv2D;
-  delete (op->attr.value);
-  op->attr.value = depthwiseConv2DParam.release();
+  op->primitive.type = schema::Primitive_DepthwiseConv2D;
+  delete (op->primitive.value);
+  op->primitive.value = depthwiseConv2DParam.release();
   return true;
 }
 
-STATUS OnnxConvParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, OpDefT *op) {
-  auto attr = new Conv2DT();
+STATUS OnnxConvParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+  auto attr = new schema::Conv2DT();
   // set opdef each attr params
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     if (onnx_node_attr.name() == "group") {
@@ -97,7 +97,7 @@ STATUS OnnxConvParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Nod
       attr->strideH = static_cast<int32_t>(onnx_node_attr.ints(1));
     } else if (onnx_node_attr.name() == "order") {
       if (onnx_node_attr.s() == "NHWC") {
-        attr->format = Format_NHWC;
+        attr->format = schema::Format_NHWC;
       } else {
         //MS_LOGE("Unsupported format: %s", onnx_node_attr.s().c_str());
         return RET_ERROR;
@@ -138,16 +138,16 @@ STATUS OnnxConvParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Nod
     attr->channelOut = dims[0];
     attr->channelIn = dims[3] * attr->group;
   }
-  attr->format = Format_NCHW;
+  attr->format = schema::Format_NCHW;
   attr->hasBias = onnx_node.input().size() == 3;
   if (onnx_node.op_type() == "ConvRelu" || onnx_node.op_type() == "Int8ConvRelu") {
-    attr->activationType = ActivationType_RELU;
+    attr->activationType = schema::ActivationType_RELU;
   } else {
-    attr->activationType = ActivationType_NO_ACTIVATION;
+    attr->activationType = schema::ActivationType_NO_ACTIVATION;
   }
 
-  op->attr.type = OpT_Conv2D;
-  op->attr.value = attr;
+  op->primitive.type = schema::Primitive_Conv2D;
+  op->primitive.value = attr;
 
   if (attr->group != 1) {
     if (!ParseGroupConvolution(op, attr)) {

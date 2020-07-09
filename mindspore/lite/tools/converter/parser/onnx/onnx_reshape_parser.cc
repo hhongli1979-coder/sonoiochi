@@ -18,8 +18,8 @@
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxReshapeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, OpDefT *op) {
-  unique_ptr<ReshapeT> attr(new ReshapeT());
+STATUS OnnxReshapeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+  unique_ptr<schema::ReshapeT> attr(new schema::ReshapeT());
   attr->format = Format_NHWC;
 
   std::vector<onnx::TensorProto> params;
@@ -45,8 +45,8 @@ STATUS OnnxReshapeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::
     attr->shape.emplace_back(params[0].dims(i));
   }
   if (op != nullptr) {
-    op->attr.type = OpT_Reshape;
-    op->attr.value = attr.release();
+    op->primitive.type = schema::Primitive_Reshape;
+    op->primitive.value = attr.release();
   }
   return RET_OK;
 }

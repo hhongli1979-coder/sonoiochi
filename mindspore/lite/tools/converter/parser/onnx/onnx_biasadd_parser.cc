@@ -21,13 +21,13 @@ using namespace onnx;
 using namespace std;
 namespace mindspore {
 namespace lite {
-STATUS OnnxBiasAddParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, OpDefT *op) {
-  unique_ptr<BiasAddT> attr(new BiasAddT());
+STATUS OnnxBiasAddParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+  unique_ptr<schema::BiasAddT> attr(new schema::BiasAddT());
   // use channel dim as axis
   attr->axis = {1};
   if (op != nullptr) {
-    op->attr.type = OpT_BiasAdd;
-    op->attr.value = attr.release();
+    op->primitive.type = schema::Primitive_BiasAdd;
+    op->primitive.value = attr.release();
   }
   return RET_OK;
 }

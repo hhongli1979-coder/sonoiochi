@@ -18,8 +18,8 @@
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxBatchNormParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, OpDefT *op) {
-  unique_ptr<FusedBatchNormT> attr(new FusedBatchNormT());
+STATUS OnnxBatchNormParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+  unique_ptr<schema::FusedBatchNormT> attr(new schema::FusedBatchNormT());
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     if (onnx_node_attr.name() == "epsilon") {
       attr->epsilon = onnx_node_attr.f();
@@ -30,8 +30,8 @@ STATUS OnnxBatchNormParser::Parse(const onnx::GraphProto &onnx_graph, const onnx
     }
   }
   if (op != nullptr) {
-    op->attr.type = OpT_FusedBatchNorm;
-    op->attr.value = attr.release();
+    op->primitive.type = schema::Primitive_FusedBatchNorm;
+    op->primitive.value = attr.release();
   }
   return RET_OK;
 }

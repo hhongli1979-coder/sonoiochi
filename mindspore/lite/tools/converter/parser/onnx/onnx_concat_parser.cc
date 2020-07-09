@@ -18,7 +18,7 @@
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxConcatParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, OpDefT *op) {
+STATUS OnnxConcatParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
   unique_ptr<ConcatT> attr(new ConcatT());
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
@@ -27,8 +27,8 @@ STATUS OnnxConcatParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::N
     }
   }
   if (op != nullptr) {
-    op->attr.type = OpT_Concat;
-    op->attr.value = attr.release();
+    op->primitive.type = schema::Primitive_Concat;
+    op->primitive.value = attr.release();
   }
   return RET_OK;
 }

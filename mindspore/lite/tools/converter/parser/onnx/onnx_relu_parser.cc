@@ -18,28 +18,28 @@
 #include "securec/include/securec.h"
 namespace mindspore {
 namespace lite {
-STATUS OnnxReluParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, OpDefT *op) {
-  unique_ptr<ActivationT> attr(new ActivationT());
+STATUS OnnxReluParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+  unique_ptr<schema::ActivationT> attr(new schema::ActivationT());
   const auto &relu_type = onnx_node.op_type();
   if (relu_type == "Relu") {
-    attr->type = ActivationType_RELU;
+    attr->type = schema::ActivationType_RELU;
   } else if (relu_type == "LeakyRelu") {
-    attr->type = ActivationType_LEAKY_RELU;
+    attr->type = schema::ActivationType_LEAKY_RELU;
   }
 
   if (op != nullptr) {
-    op->attr.type = OpT_Activation;
-    op->attr.value = attr.release();
+    op->primitive.type = schema::Primitive_Activation;
+    op->primitive.value = attr.release();
   }
   return RET_OK;
 }
 
-STATUS OnnxPReluParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, OpDefT *op) {
+STATUS OnnxPReluParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
   if (onnx_node.input_size() != 2) {
     //MS_LOGE("input num is not 2")
     return RET_PARAM_INVALID;
   }
-  unique_ptr<PreluT> attr(new PreluT());
+  unique_ptr<schema::PreluT> attr(new schema::PreluT());
   std::vector<onnx::TensorProto> params;
   for (int i = 0; i < onnx_node.input_size(); ++i) {
     const auto &input_name = onnx_node.input(i);
@@ -62,8 +62,8 @@ STATUS OnnxPReluParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::No
     return RET_ERROR;
   }
   if (op != nullptr) {
-    op->attr.type = OpT_Prelu;
-    op->attr.value = attr.release();
+    op->primitive.type = schema::Primitive_Prelu;
+    op->primitive.value = attr.release();
   }
   return RET_OK;
 }

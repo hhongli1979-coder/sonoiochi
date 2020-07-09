@@ -18,9 +18,10 @@
 #define MS_ONNX_NODE_PARSER_H
 
 
-#include "proto/onnx.pb.h"
 #include "google/protobuf/message.h"
-#include "mindspore/lite/schema/inner/ms_generated.h"
+#include "mindspore/lite/tools/converter/proto/onnx.pb.h"
+#include "mindspore/lite/tools/converter/common/node_util.h"
+#include "mindspore/lite/schema/inner/anf_ir_generated.h"
 
 using namespace std;
 
@@ -30,10 +31,10 @@ class OnnxNodeParser {
  public:
   explicit OnnxNodeParser(const std::string &nodeName) : name(nodeName){};
   virtual ~OnnxNodeParser() = default;
-  virtual STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, OpDefT *op) = 0;
+  virtual STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) = 0;
 
  protected:
-  PadMode GetOnnxPadMode(const onnx::AttributeProto &onnx_node_attr);
+  schema::PadMode GetOnnxPadMode(const onnx::AttributeProto &onnx_node_attr);
   const std::string &name;
 };
 }  // namespace lite

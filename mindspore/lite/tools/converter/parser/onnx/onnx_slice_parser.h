@@ -25,7 +25,7 @@ namespace lite {
 class OnnxSliceParser : public OnnxNodeParser {
  public:
   OnnxSliceParser() : OnnxNodeParser("Slice"){};
-  STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, OpDefT *op) override;
+  STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) override;
 };
 }  // namespace lite
 }  // namespace mindspore

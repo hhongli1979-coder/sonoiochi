@@ -18,8 +18,8 @@
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxSoftMaxParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, OpDefT *op) {
-  unique_ptr<SoftMaxT> attr(new SoftMaxT());
+STATUS OnnxSoftMaxParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+  unique_ptr<schema::SoftMaxT> attr(new schema::SoftMaxT());
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto& attribute_name = onnx_node_attr.name();
     if (attribute_name == "axis") {
@@ -27,8 +27,8 @@ STATUS OnnxSoftMaxParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::
     }
   }
   if (op != nullptr) {
-    op->attr.type = OpT_SoftMax;
-    op->attr.value = attr.release();
+    op->primitive.type = schema::Primitive_SoftMax;
+    op->primitive.value = attr.release();
   }
   return RET_OK;
 }

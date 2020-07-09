@@ -18,7 +18,7 @@
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxClipParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, OpDefT *op) {
+STATUS OnnxClipParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
   unique_ptr<ClipT> attr(new ClipT());
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
@@ -29,8 +29,8 @@ STATUS OnnxClipParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Nod
     }
   }
   if (op != nullptr) {
-    op->attr.type = OpT_Clip;
-    op->attr.value = attr.release();
+    op->primitive.type = schema::Primitive_Clip;
+    op->primitive.value = attr.release();
   }
   return RET_OK;
 }

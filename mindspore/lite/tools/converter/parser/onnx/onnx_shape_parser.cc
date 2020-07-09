@@ -18,10 +18,10 @@
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxShapeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, OpDefT *op) {
+STATUS OnnxShapeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
   if (op != nullptr) {
-    op->attr.type = OpT_Shape;
-    op->attr.value = nullptr;
+    op->primitive.type = schema::Primitive_Shape;
+    op->primitive.value = nullptr;
   }
   return RET_OK;
 }
