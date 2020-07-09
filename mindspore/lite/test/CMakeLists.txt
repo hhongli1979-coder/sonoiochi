@@ -151,9 +151,9 @@ set(TEST_KERNEL_SRC
         ${LITE_DIR}/src/backend/arm/opclib/range.cc
         ${LITE_DIR}/src/backend/arm/opclib/rank.cc
         ${LITE_DIR}/src/backend/arm/opclib/fill.cc
-        ${LITE_DIR}/src/backend/arm/uint8/convolution_uint8.cc
-        ${LITE_DIR}/src/backend/arm/uint8/convolution_3x3_uint8.cc
-        ${LITE_DIR}/src/backend/arm/uint8/concat_uint8.cc
+        ${LITE_DIR}/src/backend/arm/int8/convolution_int8.cc
+        ${LITE_DIR}/src/backend/arm/int8/convolution_3x3_int8.cc
+        ${LITE_DIR}/src/backend/arm/int8/concat_int8.cc
         )
 
 if (PLATFORM_ARM64)
@@ -210,12 +210,11 @@ set(TEST_SRC
         ${TEST_DIR}/kernel/cpu/arm/fp32/mat_add_fp32_test.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/range_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/strassen_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/uint8/convolution_uint8_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/arg_min_max_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/arithmetic_self_fp32_test.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/concat_fp32_test.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/ceil_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/uint8/convolution_uint8_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/int8/convolution_int8_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/arithmetic_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/fill_fp32_test.cc
         ${TEST_DIR}/device/cpu/arm/infer_test.cc

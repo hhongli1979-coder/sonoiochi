@@ -106,6 +106,50 @@ void IndirectGemmFp16_16x8_tmp(float16_t *output, float16_t *input, float16_t *w
 #endif
 #endif
 
+void IndirectGemmInt8To32_8x4(uint8_t *dst, int32_t *tmp_dst, const int8_t *src, const int8_t *weight,
+                              const int32_t *bias, int ic4, size_t kernel_plane, size_t output_channel,
+                              const int32_t *input_sum, ConvParameter *conv_param) {
+  int tile_num = 24;
+  int32_t shift_before = conv_param->quant_arg_.left_shift_;
+  int32_t shift_after = conv_param->quant_arg_.right_shift_;
+  int32_t out_multiplier = conv_param->quant_arg_.quant_multiplier_;
+  int32_t out_zp = conv_param->quant_arg_.output_zero_point_;
+  int32_t act_min = conv_param->quant_arg_.out_act_min_;
+  int32_t act_max = conv_param->quant_arg_.out_act_max_;
+
+  for (int oc = 0; oc < output_channel; oc++) {
+    int oc4_block = oc / C4NUM;
+    int oc4_res = oc % C4NUM;
+    int weight_oc4_offset = oc4_block * C4NUM * kernel_plane * ic4 * C4NUM + oc4_res * C4NUM;
+    int dst_oc_offset = oc;
+    for (int n = 0; n < tile_num; n++) {
+      int src_tile_offset = n * C4NUM;
+      int dst_tile_offset = dst_oc_offset + n * output_channel;
+
+      for (int b = 0; b < kernel_plane; b++) {
+        int src_plane_offset = src_tile_offset + b * tile_num * ic4 * C4NUM;
+        int weight_plane_offset = weight_oc4_offset + b * C4NUM * ic4 * C4NUM;
+        for (int i = 0; i < ic4; i++) {
+          int src_ic4_offset = src_plane_offset + i * tile_num * C4NUM;
+          int weight_ic4_offset = weight_plane_offset + i * C4NUM * C4NUM;
+          for (int j = 0; j < C4NUM; j++) {
+            int weight_ic_offset = weight_ic4_offset + j;
+            tmp_dst[dst_tile_offset] += weight[weight_ic_offset] * src[src_ic4_offset + j];
+          }  // in c4num loop
+        }    // ic4 loop
+      }      // kernel_plane loop
+      tmp_dst[dst_tile_offset] -= input_sum[n];
+      int result = tmp_dst[dst_tile_offset] + bias[oc];
+      result = RoundingDivideByPOT(
+        SaturatingRoundingDoublingHighMul(result * (1 << (unsigned int)shift_before), out_multiplier), -shift_after);
+      result += out_zp;
+      result = result > act_min ? result : act_min;
+      result = result < act_max ? result : act_max;
+      dst[dst_tile_offset] = (uint8_t)result;
+    }  // tile_num loop
+  }    // output_channel loop
+}
+
 void Conv3x3Uint8Gemm(int32_t *dst, const int16_t *src, const int16_t *weight, int oc, int ic8, size_t real_cal_num) {
   int oc4 = UP_DIV(oc, 4);
 #ifdef MS_USE_NEON
@@ -149,7 +193,7 @@ void Conv3x3Uint8Gemm(int32_t *dst, const int16_t *src, const int16_t *weight, i
 }
 
 // fp32 conv common
-void ConvFp32(float *input_data, Packed *packed_weight, const float *bias_data, float *output_data,
+void ConvFp32(float *input_data, float *packed_weight, const float *bias_data, float *output_data,
               ConvParameter *conv_param) {
   int kernel_h = conv_param->kernel_h_;
   int kernel_w = conv_param->kernel_w_;
@@ -181,18 +225,16 @@ void ConvFp32(float *input_data, Packed *packed_weight, const float *bias_data, 
   int unit_size = kernel_plane * channel_block * inchannel_block;
   int packed_input_size = output_tile_count * tile_n * unit_size;
 
-  Packed *packed_input = new Packed;
-  packed_input->data_size_ = in_batch * packed_input_size * sizeof(float);
-  packed_input->data_ = malloc(in_batch * packed_input_size * sizeof(float));
-  memset(packed_input->data_, 0, in_batch * packed_input_size * sizeof(float));
+  float *packed_input = (float *)malloc(in_batch * packed_input_size * sizeof(float));
+  memset(packed_input, 0, in_batch * packed_input_size * sizeof(float));
 
-  float *gemm_weight = (float *)packed_weight->data_;
+  float *gemm_weight = (float *)packed_weight;
   // we accumulate 4 channels per time for input blocks
   int ic4 = UP_DIV(in_channel, 4);
   int conv_depth = kernel_h * kernel_w;
   // bytes from one output's i-th channel to the next output's i-th channel
   // we write 32 bytes per st1 instruction, after which the pointer in register will step 32B forward
-  int output_offset = out_channel * sizeof(float);
+  size_t output_offset = out_channel * sizeof(float);
 
   for (int b = 0; b < in_batch; b++) {
     int in_batch_offset = b * in_channel * in_h * in_w;
@@ -200,8 +242,8 @@ void ConvFp32(float *input_data, Packed *packed_weight, const float *bias_data, 
     int gemm_in_batch_offset = b * packed_input_size;
     for (int thread_id = 0; thread_id < output_tile_count; thread_id += thread_count) {
       int start_index = thread_id * tile_n;
-      int real_cal_num = (output_count - start_index) < tile_n ? (output_count - tile_n) : tile_n;
-      float *gemm_input = (float *)packed_input->data_ + thread_id * unit_size * tile_n + gemm_in_batch_offset;
+      int real_cal_num = (output_count - start_index) < tile_n ? (output_count - start_index) : tile_n;
+      float *gemm_input = packed_input + thread_id * unit_size * tile_n + gemm_in_batch_offset;
       Im2ColPackUnitFp32(input_data + in_batch_offset, conv_param, gemm_input, real_cal_num, start_index);
 
       int out_offset = thread_id * tile_n * out_channel + out_batch_offset;
@@ -219,8 +261,7 @@ void ConvFp32(float *input_data, Packed *packed_weight, const float *bias_data, 
       }
     }
   }
-
-  free(packed_input->data_);
+  free(packed_input);
 }
 
 // fp32 conv1x1 strassen matmul
@@ -233,71 +274,73 @@ void Conv1x1Fp32(const float *input_data, const float *weight_data, const float 
 // fp32 conv winograd
 void ConvWinogardFp32(float *input_data, float *weight_data, const float *bias_data, float *output_data,
                       ConvParameter *conv_param, int output_unit) {
-  int channel_in = conv_param->input_channel_;
-  int channel_out = conv_param->output_channel_;
-  int input_h = conv_param->input_h_;
-  int input_w = conv_param->input_w_;
-  int kernel_unit = conv_param->kernel_h_;
-  int output_h = conv_param->output_h_;
-  int output_w = conv_param->output_w_;
-  int input_unit = output_unit + kernel_unit - 1;
-  int in_channel_block_num = UP_DIV(channel_in, BLOCK);
-  int out_channel_block_num = UP_DIV(channel_out, BLOCK);
-
-  // to store tmp data
-  float *tmp_data = (float *)(malloc(BLOCK * input_unit * input_unit * sizeof(float)));
-  memset(tmp_data, 0, BLOCK * input_unit * input_unit * sizeof(float));
-  // for input is not enough situation
-  float *insufficient_tmp_data = (float *)(malloc(BLOCK * input_unit * input_unit * sizeof(float)));
-  memset(insufficient_tmp_data, 0, BLOCK * input_unit * input_unit * sizeof(float));
-
-  // step 1 : filter transform (can pre-process)
-  Packed *trans_weight = new Packed;
-  WinogradFilterTransPrepare(trans_weight, input_unit, in_channel_block_num, out_channel_block_num);
-  WinogradFilterTransform(weight_data, trans_weight, kernel_unit, input_unit, conv_param);
-
-  // step 2 : input transform (online)
-  InputTransFucParam *input_trans_func_param = new InputTransFucParam;
-  Packed *trans_input = new Packed;
-  WinogradInputTransPrepare(trans_input, input_trans_func_param, conv_param, output_unit);
-  float *tmp_input_data = (float *)(malloc(input_h * input_w * in_channel_block_num * BLOCK * sizeof(float)));
-  memset(tmp_input_data, 0, input_h * input_w * in_channel_block_num * BLOCK * sizeof(float));
-  int plane_stride = in_channel_block_num * BLOCK;
-  for (int i = 0; i < input_w * input_h; i++) {
-    memcpy(tmp_input_data + i * plane_stride, input_data + i * channel_in, channel_in * sizeof(float));
-  }
-  WinogradInputTransform(tmp_input_data, trans_input, tmp_data, insufficient_tmp_data, input_trans_func_param);
-
-  // step 3 : gemm
-  // todo
-  //  auto trans_weight_data = reinterpret_cast<float *>(trans_weight->data_);
-  //  auto trans_input_data = reinterpret_cast<float *>(trans_input->data_);
-  float *gemm_out = (float *)(malloc(output_h * output_w * out_channel_block_num * BLOCK * sizeof(float)));
-  //  Gemm(trans_input_data, trans_weight_data, gemm_out, conv_param, bias_data);
-
-  // step 4 : output transform
-  float *tmp_out_data = (float *)(malloc(output_h * output_w * out_channel_block_num * BLOCK * sizeof(float)));
-  auto out_trans_func_param = new OutputTransFucParam;
-  WinogradOutputTransPrepare(out_trans_func_param, conv_param, output_unit);
-  WinogradOutputTransform(gemm_out, tmp_out_data, tmp_data, insufficient_tmp_data, out_trans_func_param);
-
-  //  // unpack output data
-  //  Unpack(tmp_out_data, output_data, channel_out, output_h, output_w);
-
-  // todo
-  //  // post processing (bias add, relu, relu6)
-  //  ConvPostFunc(output_data, bias_data, channel_out, conv_param->fp_out_act_min_, conv_param->fp_out_act_max_);
-
-  // finally, free tmp buffer
-  delete input_trans_func_param;
-  delete trans_weight;
-  delete trans_input;
-  delete out_trans_func_param;
-  free(tmp_data);
-  free(insufficient_tmp_data);
-  free(tmp_input_data);
-  free(gemm_out);
-  free(tmp_out_data);
+  //  int channel_in = conv_param->input_channel_;
+  //  int channel_out = conv_param->output_channel_;
+  //  int input_h = conv_param->input_h_;
+  //  int input_w = conv_param->input_w_;
+  //  int kernel_unit = conv_param->kernel_h_;
+  //  int output_h = conv_param->output_h_;
+  //  int output_w = conv_param->output_w_;
+  //  int input_unit = output_unit + kernel_unit - 1;
+  //  int in_channel_block_num = UP_DIV(channel_in, BLOCK);
+  //  int out_channel_block_num = UP_DIV(channel_out, BLOCK);
+  //
+  //  // to store tmp data
+  //  float *tmp_data = (float *)(malloc(BLOCK * input_unit * input_unit * sizeof(float)));
+  //  memset(tmp_data, 0, BLOCK * input_unit * input_unit * sizeof(float));
+  //  // for input is not enough situation
+  //  float *insufficient_tmp_data = (float *)(malloc(BLOCK * input_unit * input_unit * sizeof(float)));
+  //  memset(insufficient_tmp_data, 0, BLOCK * input_unit * input_unit * sizeof(float));
+  //
+  //  // step 1 : filter transform (can pre-process)
+  //  // todo
+  //  float *trans_weight;
+  //  WinogradFilterTransPrepare(trans_weight, input_unit, in_channel_block_num, out_channel_block_num);
+  //  WinogradFilterTransform(weight_data, trans_weight, kernel_unit, input_unit, conv_param);
+  //
+  //  // step 2 : input transform (online)
+  //  InputTransFucParam *input_trans_func_param = new InputTransFucParam;
+  //  // todo
+  //  float *trans_input;
+  //  WinogradInputTransPrepare(trans_input, input_trans_func_param, conv_param, output_unit);
+  //  float *tmp_input_data = (float *)(malloc(input_h * input_w * in_channel_block_num * BLOCK * sizeof(float)));
+  //  memset(tmp_input_data, 0, input_h * input_w * in_channel_block_num * BLOCK * sizeof(float));
+  //  int plane_stride = in_channel_block_num * BLOCK;
+  //  for (int i = 0; i < input_w * input_h; i++) {
+  //    memcpy(tmp_input_data + i * plane_stride, input_data + i * channel_in, channel_in * sizeof(float));
+  //  }
+  //  WinogradInputTransform(tmp_input_data, trans_input, tmp_data, insufficient_tmp_data, input_trans_func_param);
+  //
+  //  // step 3 : gemm
+  //  // todo
+  //  //  auto trans_weight_data = reinterpret_cast<float *>(trans_weight->data_);
+  //  //  auto trans_input_data = reinterpret_cast<float *>(trans_input->data_);
+  //  float *gemm_out = (float *)(malloc(output_h * output_w * out_channel_block_num * BLOCK * sizeof(float)));
+  //  //  Gemm(trans_input_data, trans_weight_data, gemm_out, conv_param, bias_data);
+  //
+  //  // step 4 : output transform
+  //  float *tmp_out_data = (float *)(malloc(output_h * output_w * out_channel_block_num * BLOCK * sizeof(float)));
+  //  auto out_trans_func_param = new OutputTransFucParam;
+  //  WinogradOutputTransPrepare(out_trans_func_param, conv_param, output_unit);
+  //  WinogradOutputTransform(gemm_out, tmp_out_data, tmp_data, insufficient_tmp_data, out_trans_func_param);
+  //
+  //  //  // unpack output data
+  //  //  Unpack(tmp_out_data, output_data, channel_out, output_h, output_w);
+  //
+  //  // todo
+  //  //  // post processing (bias add, relu, relu6)
+  //  //  ConvPostFunc(output_data, bias_data, channel_out, conv_param->fp_out_act_min_, conv_param->fp_out_act_max_);
+  //
+  //  // finally, free tmp buffer
+  //  delete input_trans_func_param;
+  //  delete trans_weight;
+  //  delete trans_input;
+  //  delete out_trans_func_param;
+  //  free(tmp_data);
+  //  free(insufficient_tmp_data);
+  //  free(tmp_input_data);
+  //  free(gemm_out);
+  //  free(tmp_out_data);
 }
 
 // fp32 conv3x3
@@ -371,7 +414,7 @@ void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_dat
 
 #ifdef ENABLE_FP16
 // fp16 convolution common (im2col+gemm)
-void ConvFp16(float16_t *input_data, Packed *packed_weight, float16_t *bias_data, float16_t *output_data,
+void ConvFp16(float16_t *input_data, float16_t *packed_weight, float16_t *bias_data, float16_t *output_data,
               ConvParameter *conv_param) {
   int kernel_h = conv_param->kernel_h_;
   int kernel_w = conv_param->kernel_w_;
@@ -395,12 +438,10 @@ void ConvFp16(float16_t *input_data, Packed *packed_weight, float16_t *bias_data
   int unit_size = kernel_plane * channel_block * inchannel_block;
   int packed_input_size = output_tile_count * tile_n * unit_size;
 
-  Packed *packed_input = new Packed;
-  packed_input->data_size_ = in_batch * packed_input_size * sizeof(float16_t);
-  packed_input->data_ = malloc(in_batch * packed_input_size * sizeof(float16_t));
-  memset(packed_input->data_, 0, in_batch * packed_input_size * sizeof(float16_t));
+  float16_t *packed_input = (float16_t *)malloc(in_batch * packed_input_size * sizeof(float16_t));
+  memset(packed_input, 0, in_batch * packed_input_size * sizeof(float16_t));
 
-  float16_t *gemm_weight = (float16_t *)packed_weight->data_;
+  float16_t *gemm_weight = (float16_t *)packed_weight;
   // we accumulate 4 channels per time for input blocks
   int ic4 = UP_DIV(in_channel, 4);
   int oc8 = UP_DIV(in_channel, 8);
@@ -415,8 +456,8 @@ void ConvFp16(float16_t *input_data, Packed *packed_weight, float16_t *bias_data
     int gemm_in_batch_offset = b * packed_input_size;
     for (int thread_id = 0; thread_id < output_tile_count; thread_id += thread_count) {
       int start_index = thread_id * tile_n;
-      int real_cal_num = (output_count - start_index) < tile_n ? (output_count - tile_n) : tile_n;
-      float16_t *gemm_input = (float16_t *)packed_input->data_ + thread_id * unit_size * tile_n + gemm_in_batch_offset;
+      int real_cal_num = (output_count - start_index) < tile_n ? (output_count - start_index) : tile_n;
+      float16_t *gemm_input = (float16_t *)packed_input + thread_id * unit_size * tile_n + gemm_in_batch_offset;
       Im2ColPackUnitFp16(input_data + in_batch_offset, conv_param, gemm_input, real_cal_num, start_index);
 
       int out_offset = thread_id * tile_n * out_channel + out_batch_offset;
@@ -435,7 +476,7 @@ void ConvFp16(float16_t *input_data, Packed *packed_weight, float16_t *bias_data
     }
   }
 
-  delete packed_input;
+  free(packed_input);
 }
 
 // fp16 conv3x3
@@ -518,9 +559,9 @@ void Conv3x3Fp16(float16_t *input_data, float16_t *transed_weight, const float16
 }
 #endif
 
-// uint8 conv common
-void ConvUint8(uint8_t *input_data, Packed *packed_weight, const int32_t *bias_data, uint8_t *output_data,
-               ConvParameter *conv_param) {
+// int8 conv common
+void ConvInt8(uint8_t *input_data, int8_t *packed_weight, const int32_t *bias_data, uint8_t *output_data,
+              ConvParameter *conv_param) {
   int kernel_h = conv_param->kernel_h_;
   int kernel_w = conv_param->kernel_w_;
   int in_batch = conv_param->input_batch_;
@@ -530,31 +571,36 @@ void ConvUint8(uint8_t *input_data, Packed *packed_weight, const int32_t *bias_d
   int out_h = conv_param->output_h_;
   int out_w = conv_param->output_w_;
   int out_channel = conv_param->output_channel_;
+  int32_t input_zp = conv_param->quant_arg_.input_zero_point_;
 
   // todo
   int thread_count = 1;
-  int tile_n = 8;
+  int tile_n = 24;
   int output_count = out_h * out_w;
   int output_tile_count = UP_DIV(output_count, tile_n);
 
-  int inchannel_block = 4;
+  int inchannel_block = C4NUM;
   int channel_block = UP_DIV(in_channel, inchannel_block);
   int kernel_plane = kernel_h * kernel_w;
   int unit_size = kernel_plane * channel_block * inchannel_block;
   int packed_input_size = output_tile_count * tile_n * unit_size;
 
-  Packed *packed_input = new Packed;
-  packed_input->data_size_ = in_batch * packed_input_size * sizeof(uint8_t);
-  packed_input->data_ = malloc(in_batch * packed_input_size * sizeof(uint8_t));
-  memset(packed_input->data_, 0, in_batch * packed_input_size * sizeof(uint8_t));
+  int8_t *packed_input = (int8_t *)malloc(in_batch * packed_input_size);
+  memset(packed_input, 0, in_batch * packed_input_size);
+  int32_t *input_sum = (int32_t *)malloc(tile_n * thread_count * sizeof(int32_t));
+  memset(input_sum, 0, tile_n * thread_count * sizeof(int32_t));
 
-  float *gemm_weight = (float *)packed_weight->data_;
+  int8_t *gemm_weight = (int8_t *)packed_weight;
   // we accumulate 4 channels per time for input blocks
-  int ic4 = UP_DIV(in_channel, 4);
-  int conv_depth = kernel_h * kernel_w;
+  int ic4 = UP_DIV(in_channel, C4NUM);
+//  int conv_depth = kernel_h * kernel_w;
   // bytes from one output's i-th channel to the next output's i-th channel
   // we write 32 bytes per st1 instruction, after which the pointer in register will step 32B forward
-  int output_offset = out_channel * sizeof(uint8_t);
+//  int output_offset = out_channel * sizeof(uint8_t);
+
+  size_t tmp_dst_size = thread_count * tile_n * out_channel * sizeof(int32_t);
+  int32_t *tmp_dst = (int32_t *)malloc(tmp_dst_size);
+  memset(tmp_dst, 0, tmp_dst_size);
 
   for (int b = 0; b < in_batch; b++) {
     int in_batch_offset = b * in_channel * in_h * in_w;
@@ -562,32 +608,38 @@ void ConvUint8(uint8_t *input_data, Packed *packed_weight, const int32_t *bias_d
     int gemm_in_batch_offset = b * packed_input_size;
     for (int thread_id = 0; thread_id < output_tile_count; thread_id += thread_count) {
       int start_index = thread_id * tile_n;
-      int real_cal_num = (output_count - start_index) < tile_n ? (output_count - tile_n) : tile_n;
-      uint8_t *gemm_input = (uint8_t *)packed_input->data_ + thread_id * unit_size * tile_n + gemm_in_batch_offset;
-      Im2ColPackUnitUint8(input_data + in_batch_offset, conv_param, gemm_input, real_cal_num, start_index);
+      int real_cal_num = (output_count - start_index) < tile_n ? (output_count - start_index) : tile_n;
+      int32_t *tmp_input_sum = input_sum + thread_id * tile_n;
+      int8_t *gemm_input = packed_input + thread_id * unit_size * tile_n + gemm_in_batch_offset;
+      // clear tmp buffer before compute
+      memset(gemm_input, (int8_t)input_zp, unit_size * tile_n);
+      Im2ColPackUnitInt8(input_data + in_batch_offset, gemm_input, real_cal_num, start_index, tmp_input_sum,
+                         conv_param);
 
       int out_offset = thread_id * tile_n * out_channel + out_batch_offset;
       if (real_cal_num == tile_n) {
         uint8_t *gemm_output = output_data + out_offset;
-        //        IndirectGemmFp32_8x8(gemm_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel,
-        //                             output_offset, 0, 0, 0, 0);
+        IndirectGemmInt8To32_8x4(gemm_output, tmp_dst, gemm_input, gemm_weight, bias_data, ic4, kernel_plane,
+                                 out_channel, input_sum, conv_param);
       } else {
         // res part
-        uint8_t *tmp_output = (uint8_t *)malloc(tile_n * out_channel * sizeof(uint8_t));
-        //        IndirectGemmFp32_8x8(tmp_output, gemm_input, gemm_weight, bias_data, conv_depth, ic4, out_channel,
-        //                             output_offset, 0, 0, 0, 0);
-        memcpy(output_data + out_offset, tmp_output, real_cal_num * out_channel * sizeof(uint8_t));
-        free(tmp_output);
+        uint8_t *tmp_out = (uint8_t *)malloc(tile_n * out_channel);
+        IndirectGemmInt8To32_8x4(tmp_out, tmp_dst, gemm_input, gemm_weight, bias_data, ic4, kernel_plane, out_channel,
+                                 input_sum, conv_param);
+        memcpy(output_data + out_offset, tmp_out, real_cal_num * out_channel);
+        free(tmp_out);
       }
     }
   }
 
-  delete packed_input;
+  free(packed_input);
+  free(input_sum);
+  free(tmp_dst);
 }
 
-// uint8 convolution 3x3
-void Conv3x3Uint8(int16_t *input_data, int16_t *transed_weight, const int32_t *bias_data, uint8_t *output_data,
-                  ConvParameter *conv_param) {
+// int8 convolution 3x3
+void Conv3x3Int8(int16_t *input_data, int16_t *transed_weight, const int32_t *bias_data, uint8_t *output_data,
+                 ConvParameter *conv_param) {
   // todo
   int thread_count = 1;
   int ic8 = UP_DIV(conv_param->input_channel_, C8NUM);
@@ -641,7 +693,7 @@ void Conv3x3Uint8(int16_t *input_data, int16_t *transed_weight, const int32_t *b
   for (int batch = 0; batch < output_batch; batch++) {
     // todo
     // int batch_size = batch * output_channel * output_h * output_w;
-    C4UnpackToHwcUint8(tmp_out, output_data, output_channel, output_h, output_w);
+    C4UnpackToHwcInt8(tmp_out, output_data, output_channel, output_h, output_w);
   }
 
   free(tile_buffer);

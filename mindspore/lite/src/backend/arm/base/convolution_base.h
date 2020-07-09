@@ -48,19 +48,26 @@ constexpr int kNHWC_W = 2;
 constexpr int kNHWC_C = 3;
 constexpr int kInputSize1 = 2;
 constexpr int kInputSize2 = 3;
-}
+}  // namespace
 
 class ConvolutionBaseCPUKernel : public LiteKernel {
  public:
   ConvolutionBaseCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                            const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs){};
-  ~ConvolutionBaseCPUKernel() = default;
+      : LiteKernel(parameter, inputs, outputs) {};
+  ~ConvolutionBaseCPUKernel() override {
+    if (bias_data_ != nullptr) {
+      free(bias_data_);
+    }
+  };
 
-  int Init() override { return 0; };
+  int Init() override;
   int InferShape();
   int ReSize() override { return 0; };
   int Run() override { return 0; };
+
+ protected:
+  void *bias_data_;
 };
 void InitConvParam(ConvParameter *conv_param);
 

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "src/backend/arm/uint8/concat_uint8.h"
 #include "schema/model_generated.h"
+#include "src/backend/arm/int8/concat_int8.h"
 #include "src/kernel_registry.h"
 
 using mindspore::kernel::OP_ARCH::kCPU;
@@ -25,7 +25,7 @@ using mindspore::schema::PrimitiveType_Concat;
 
 namespace mindspore {
 namespace kernel {
-//void ConcatUint8CPUKernel::InitKernel(const CNodePtr &kernel_node) {
+//void ConcatInt8CPUKernel::InitKernel(const CNodePtr &kernel_node) {
 //  quant_concat_parm_ = new QuantConcatParam;
 //  quant_concat_parm_->axis_ = AnfAlgo::GetNodeAttr<int>(kernel_node, "axis");
 //  auto input_num = AnfAlgo::GetInputTensorNum(kernel_node);
@@ -54,13 +54,13 @@ namespace kernel {
 //  // todo set quant arg
 //}
 
-int ConcatUint8CPUKernel::Init() { return 0; }
+int ConcatInt8CPUKernel::Init() { return 0; }
 
-int ConcatUint8CPUKernel::InferShape() { return 0; }
+int ConcatInt8CPUKernel::InferShape() { return 0; }
 
-int ConcatUint8CPUKernel::ReSize() { return 0; }
+int ConcatInt8CPUKernel::ReSize() { return 0; }
 
-int ConcatUint8CPUKernel::Run() {
+int ConcatInt8CPUKernel::Run() {
   uint8_t **inputs_array = (uint8_t **)malloc(sizeof(uint8_t *) * quant_concat_parm_->input_num_);
   for (size_t i = 0; i < quant_concat_parm_->input_num_; i++) {
     inputs_array[i] = (uint8_t *)malloc(sizeof(uint8_t) * quant_concat_parm_->input_sizes_[i]);
@@ -76,7 +76,7 @@ int ConcatUint8CPUKernel::Run() {
   return 0;
 }
 
-kernel::LiteKernel *CpuConcatUint8KernelCreator(const std::vector<tensor::Tensor *> &inputs,
+kernel::LiteKernel *CpuConcatInt8KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                 const std::vector<tensor::Tensor *> &outputs,
                                                 OpParameter *opParameter, const lite::Context *ctx,
                                                 const kernel::KernelKey &desc) {
@@ -84,7 +84,7 @@ kernel::LiteKernel *CpuConcatUint8KernelCreator(const std::vector<tensor::Tensor
   MS_ASSERT(desc.type == schema::PrimitiveType_Concat);
   //  parameter->name = opDef.name()->str().data();
   //  parameter->type = opDef.attr_type();
-  auto *kernel = new ConcatUint8CPUKernel((OpParameter *)opParameter, inputs, outputs);
+  auto *kernel = new ConcatInt8CPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->InferShape();
   if (0 != ret) {
     MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
