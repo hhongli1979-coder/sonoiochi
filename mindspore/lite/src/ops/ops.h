@@ -18,6 +18,7 @@
 #define LITE_OPS_H
 
 #include <cmath>
+
 #include "schema/model_generated.h"
 #include "src/ir/tensor.h"
 
@@ -28,7 +29,8 @@ class Primitive {
   const schema::Primitive *Value() const { return this->primitive; }
   schema::PrimitiveType Type() const { return this->primitive->value_type(); }
   const void *Attribute() const { return this->primitive->value(); }
-  virtual int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const = 0;
+  virtual int InferShape(std::vector<tensor::Tensor *> inputs_,
+                         std::vector<tensor::Tensor *> outputs_) const = 0;
 
  protected:
   schema::Primitive *primitive;
@@ -38,21 +40,87 @@ class Conv2D : public Primitive {
  public:
   explicit Conv2D(schema::Primitive *primitive) : Primitive(primitive){};
 
-  const schema::Conv2D *Conv2DAttribute() const { return this->primitive->value_as_Conv2D(); }
+  const schema::Conv2D *Conv2DAttribute() const {
+    return this->primitive->value_as_Conv2D();
+  }
 
-  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
+  int InferShape(std::vector<tensor::Tensor *> inputs_,
+                 std::vector<tensor::Tensor *> outputs_) const override;
 
  protected:
-  void ConvInferShape(int input_h, int input_w, int *output_h, int *output_w) const;
+  void ConvInferShape(int input_h, int input_w, int *output_h,
+                      int *output_w) const;
 };
 
 class Pooling : public Primitive {
  public:
   explicit Pooling(schema::Primitive *primitive) : Primitive(primitive){};
 
-  const schema::Pooling *Conv2DAttribute() const { return this->primitive->value_as_Pooling(); }
+  const schema::Pooling *PoolingAttribute() const {
+    return this->primitive->value_as_Pooling();
+  }
 
-  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
+  int InferShape(std::vector<tensor::Tensor *> inputs_,
+                 std::vector<tensor::Tensor *> outputs_) const override;
+};
+
+class BatchNorm : public Primitive {
+ public:
+  explicit BatchNorm(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::FusedBatchNorm *ActivationAttribute() const {
+    return this->primitive->value_as_FusedBatchNorm();
+  }
+  int InferShape(std::vector<tensor::Tensor *> inputs_,
+                 std::vector<tensor::Tensor *> outputs_) const override;
+};
+
+class Activation : public Primitive {
+ public:
+  explicit Activation(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::Activation *ActivationAttribute() const {
+    return this->primitive->value_as_Activation();
+  }
+  int InferShape(std::vector<tensor::Tensor *> inputs_,
+                 std::vector<tensor::Tensor *> outputs_) const override;
+};
+
+class Split : public Primitive {
+ public:
+  explicit Split(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::Split *SplitAttribute() const {
+    return this->primitive->value_as_Split();
+  }
+  int InferShape(std::vector<tensor::Tensor *> inputs_,
+                 std::vector<tensor::Tensor *> outputs_) const override;
+};
+
+class Eltwise : public Primitive {
+public:
+  explicit Eltwise(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::Eltwise *EltwiseAttribute() const {
+    return this->primitive->value_as_Eltwise();
+  }
+  int InferShape(std::vector<tensor::Tensor *> inputs_,
+                 std::vector<tensor::Tensor *> outputs_) const override;
+};
+class Reshape : public Primitive {
+ public:
+  explicit Reshape(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::Reshape *ReshapeAttribute() const {
+    return this->primitive->value_as_Reshape();
+  }
+  int InferShape(std::vector<tensor::Tensor *> inputs_,
+                 std::vector<tensor::Tensor *> outputs_) const override;
+};
+
+class FullConnection : public Primitive {
+ public:
+  explicit FullConnection(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::FullConnection *FullConnectionAttribute() const {
+    return this->primitive->value_as_FullConnection();
+  }
+  int InferShape(std::vector<tensor::Tensor *> inputs_,
+                 std::vector<tensor::Tensor *> outputs_) const override;
 };
 
 }  // namespace mindspore::lite

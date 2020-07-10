@@ -41,6 +41,12 @@ set(LITE_SRC
 
         ${CMAKE_CURRENT_SOURCE_DIR}/ops/conv.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/ops/pooling.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/ops/eltwise.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/ops/split.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/ops/fullconnection.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/ops/activation.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/ops/reshape.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/ops/batchnorm.cc
 
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/allocator.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/runtime_api.cc
