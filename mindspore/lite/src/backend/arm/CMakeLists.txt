@@ -1,5 +1,6 @@
 set(KERNEL_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/base/common.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/base/layout_transform.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/base/convolution_base.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/fp32/convolution.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/fp32/convolution_3x3.cc

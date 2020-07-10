@@ -105,6 +105,7 @@ endif()
 
 set(TEST_KERNEL_SRC
         ${LITE_DIR}/src/backend/arm/base/common.cc
+        ${LITE_DIR}/src/backend/arm/base/layout_transform.cc
         ${LITE_DIR}/src/backend/arm/base/convolution_base.cc
         ${LITE_DIR}/src/backend/arm/fp32/convolution.cc
         ${LITE_DIR}/src/backend/arm/fp32/convolution_3x3.cc
