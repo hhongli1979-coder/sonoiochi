@@ -36,6 +36,7 @@ class Model : public mindspore::FuncGraph {
 
  protected:
   int BuildOps();
+  lite::Primitive *CopyPrimitive(const schema::Primitive *srcPrim);
 
  protected:
   const schema::MetaGraph *meta_graph = nullptr;

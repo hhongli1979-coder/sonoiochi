@@ -47,6 +47,12 @@ set(TEST_LITE_SRC
 
         ${LITE_DIR}/src/ops/conv.cc
         ${LITE_DIR}/src/ops/pooling.cc
+        ${LITE_DIR}/src/ops/eltwise.cc
+        ${LITE_DIR}/src/ops/split.cc
+        ${LITE_DIR}/src/ops/fullconnection.cc
+        ${LITE_DIR}/src/ops/activation.cc
+        ${LITE_DIR}/src/ops/reshape.cc
+        ${LITE_DIR}/src/ops/fused_batchnorm.cc
 
         ${LITE_DIR}/src/runtime/allocator.cc
         ${LITE_DIR}/src/runtime/runtime_api.cc
