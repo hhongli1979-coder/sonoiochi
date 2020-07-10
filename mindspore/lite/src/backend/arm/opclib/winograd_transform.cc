@@ -607,7 +607,6 @@ void Conv3x3Fp32InputTransform(const float *input_data, float *trans_input, floa
         }
       }
 
-      // todo
       // input transform
       int dst_ic4_offset = dst_plane_offset + ic * 8 * C4NUM;
       size_t dst_step = ic4 * C4NUM * 8;
@@ -627,7 +626,7 @@ void Conv3x3Fp32FilterTransform(float *weight_data, float *trans_weight, int iC4
     int dst_oc_offset = oc8_block_num * C8NUM * iC4 * C4NUM * 16 + oc8_block_rem;
     for (int i = 0; i < iC4; i++) {
       float *src_ic4_ptr = weight_data + src_oc_offset + i * kernel_plane * C4NUM;
-      float *dst_ic4_ptr = trans_weight + dst_oc_offset + i * 4 * C4NUM;
+      float *dst_ic4_ptr = trans_weight + dst_oc_offset + i * C8NUM * C4NUM;
 #ifdef ENABLE_ARM
       float32x4_t g00 = vld1q_f32(src_ic4_ptr);
       float32x4_t g01 = vld1q_f32(src_ic4_ptr + 4);

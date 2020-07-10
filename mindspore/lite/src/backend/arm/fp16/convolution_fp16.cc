@@ -47,13 +47,12 @@ int ConvolutionFP16CPUKernel::Init() {
 
   // init bias
   bias_data_ = reinterpret_cast<float16_t *>(malloc(oc8 * C8NUM * sizeof(float16_t)));
+  memset(bias_data_, 0, oc8 * C8NUM * sizeof(float16_t));
   if (inputs_.size() == kInputSize2) {
     auto ori_bias = reinterpret_cast<float *>(inputs_.at(kBiasIndex)->Data());
     memcpy(bias_data_, ori_bias, out_channel * sizeof(float16_t));
-  } else if (inputs_.size() == kInputSize1) {
-    memset(bias_data_, 0, out_channel * sizeof(float16_t));
   } else {
-    MS_LOG(ERROR) << "inputs size should be 2 or 3.";
+    MS_ASSERT(inputs_.size() == kInputSize1);
   }
   return 0;
 }
