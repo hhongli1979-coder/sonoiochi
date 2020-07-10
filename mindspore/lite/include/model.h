@@ -18,28 +18,37 @@
 #define MINDSPORE_LITE_INCLUDE_MODEL_H
 
 #include "schema/model_generated.h"
-#include "ir/func_graph.h"
 #include "src/ops/ops.h"
 
 namespace mindspore {
-//class FuncGraph;
+class ModelImpl;
 namespace lite {
-class Model : public mindspore::FuncGraph {
+class Model {
  public:
   static std::shared_ptr<Model> Import(const char *model_buf, size_t size);
-  Model() = default;
-  explicit Model(const schema::MetaGraph *graph) : meta_graph(graph) {}
+  Model();
+  explicit Model(const schema::MetaGraph *graph);
   ~Model() override = default;
   const lite::Primitive *GetOp(const std::string &name) const;
   const schema::MetaGraph *GetMetaGraph() const;
-  void FreeGraph();
+  void FreeMetaGraph();
 
  protected:
   int BuildOps();
 
  protected:
-  const schema::MetaGraph *meta_graph = nullptr;
-  std::map<std::string, lite::Primitive *> ops;
+  ModelImpl* modelImpl;
+};
+class ModelBuilder {
+public:
+    struct OutEdge{
+        std::string nodeId;
+        size_t outEdgeIndex;
+    };
+    ModelBuilder() = default;
+    virtual ~ModelBuilder() = default;
+    virtual std::string AddOp(const lite::Primitive& op, const std::vector<OutEdge>& inputs) = 0;
+    virtual Model* Construct();
 };
 }
 }  // namespace mindspore::lite
