@@ -38,6 +38,7 @@ const lite::Primitive *Model::GetOp(const std::string &name) const {
   return modelImpl->GetOp(name);
 }
 
+
 void Model::FreeMetaGraph() {
   return modelImpl->FreeMetaGraph();
 }

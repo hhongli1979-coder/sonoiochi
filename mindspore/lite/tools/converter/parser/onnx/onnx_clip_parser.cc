@@ -29,8 +29,8 @@ STATUS OnnxClipParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Nod
     }
   }
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_Clip;
-    op->primitive.value = attr.release();
+    op->primitive->value.type = schema::PrimitiveType_Clip;
+    op->primitive->value.value = attr.release();
   }
   return RET_OK;
 }

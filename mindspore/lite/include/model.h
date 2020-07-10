@@ -35,6 +35,7 @@ class Model {
 
  protected:
   int BuildOps();
+  lite::Primitive *CopyPrimitive(const schema::Primitive *srcPrim);
 
  protected:
   ModelImpl* modelImpl;

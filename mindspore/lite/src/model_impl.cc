@@ -50,7 +50,61 @@ void ModelImpl::FreeGraph() {
 
 const schema::MetaGraph *ModelImpl::GetMetaGraph() const { return this->meta_graph; }
 
-int ModelImpl::BuildOps() {
+lite::Primitive *ModelImpl::CopyPrimitive(const schema::Primitive *srcPrim) {
+  MS_EXCEPTION_IF_NULL(srcPrim);
+  auto op_type = srcPrim->value_type();
+  switch (op_type) {
+    case schema::PrimitiveType_SoftMax:
+      return new lite::SoftMax(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_Activation:
+      return new lite::Activation(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_Conv2D:
+      return new lite::Conv2D(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_Reduce:
+      return new lite::Reduce(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_Pooling:
+      return new lite::Pooling(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_DepthwiseConv2D:
+      return new lite::DepthwiseConv2D(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_FusedBatchNorm:
+      return new lite::FusedBatchNorm(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_FullConnection:
+      return new lite::FullConnection(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_Power:
+      return new lite::Power(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_Range:
+      return new lite::Range(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_Mul:
+      return new lite::Mul(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_Add:
+      return new lite::Add(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_Sub:
+      return new lite::Sub(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_Div:
+      return new lite::Div(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_BiasAdd:
+      return new lite::BiasAdd(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_ExpandDims:
+      return new lite::ExpandDims(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_ArgMax:
+      return new lite::ArgMax(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_ArgMin:
+      return new lite::ArgMin(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_Cast:
+      return new lite::Cast(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_Ceil:
+      return new lite::Ceil(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_Concat:
+      return new lite::Concat(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_Fill:
+      return new lite::Fill(const_cast<schema::Primitive *>(srcPrim));
+    default:
+      break;
+  }
+  return nullptr;
+}
+
+int Model::BuildOps() {
   if (this->meta_graph == nullptr) {
     MS_LOG(ERROR) << "mete_graph is nullptr";
     return -1;
@@ -59,40 +113,38 @@ int ModelImpl::BuildOps() {
     auto cNode = meta_graph->nodes()->GetAs<schema::CNode>(i);
     auto name = cNode->name()->str();
     auto srcPrim = cNode->primitive();
-    if (srcPrim->value_type() != schema::PrimitiveType_Conv2D) {
-      continue;
-    }
+
     // todo hangangqiang copy primitive
-    this->ops[name] = new lite::Conv2D(const_cast<schema::Primitive *>(srcPrim));
+    this->ops[name] = CopyPrimitive(srcPrim);
     return 0;
-//    flatbuffers::FlatBufferBuilder fbb(1024);
-//    schema::Conv2DBuilder conv2DBuilder(fbb);
-//    conv2DBuilder.add_padMode(srcPrim->value_as_Conv2D()->padMode());
-//    conv2DBuilder.add_channelOut(srcPrim->value_as_Conv2D()->channelOut());
-//    conv2DBuilder.add_channelIn(srcPrim->value_as_Conv2D()->channelIn());
-//    conv2DBuilder.add_strideH(srcPrim->value_as_Conv2D()->strideH());
-//    conv2DBuilder.add_strideW(srcPrim->value_as_Conv2D()->strideW());
-//    conv2DBuilder.add_dilateH(srcPrim->value_as_Conv2D()->dilateH());
-//    conv2DBuilder.add_dilateW(srcPrim->value_as_Conv2D()->dilateW());
-//    conv2DBuilder.add_kernelH(srcPrim->value_as_Conv2D()->kernelH());
-//    conv2DBuilder.add_kernelW(srcPrim->value_as_Conv2D()->kernelW());
-//    conv2DBuilder.add_padUp(srcPrim->value_as_Conv2D()->padUp());
-//    conv2DBuilder.add_padDown(srcPrim->value_as_Conv2D()->padDown());
-//    conv2DBuilder.add_padLeft(srcPrim->value_as_Conv2D()->padLeft());
-//    conv2DBuilder.add_padRight(srcPrim->value_as_Conv2D()->padRight());
-//    conv2DBuilder.add_format(srcPrim->value_as_Conv2D()->format());
-//    conv2DBuilder.add_group(srcPrim->value_as_Conv2D()->group());
-//    conv2DBuilder.add_activationType(srcPrim->value_as_Conv2D()->activationType());
-//    schema::PrimitiveBuilder primBuilder(fbb);
-//    primBuilder.add_value_type(srcPrim->value_type());
-//    primBuilder.add_value(conv2DBuilder.Finish());
-//
-//    fbb.Finish(conv2DBuilder.Finish());
-//    auto buf = fbb.GetBufferPointer();
-//    auto conv2D = flatbuffers::GetRoot<schema::Conv2D>(buf);
-//    fbb.Clear();
-//
-//    return const_cast<mindspore::predict::OpDef *>(opDef);
-  }
+    //    flatbuffers::FlatBufferBuilder fbb(1024);
+    //    schema::Conv2DBuilder conv2DBuilder(fbb);
+    //    conv2DBuilder.add_padMode(srcPrim->value_as_Conv2D()->padMode());
+    //    conv2DBuilder.add_channelOut(srcPrim->value_as_Conv2D()->channelOut());
+    //    conv2DBuilder.add_channelIn(srcPrim->value_as_Conv2D()->channelIn());
+    //    conv2DBuilder.add_strideH(srcPrim->value_as_Conv2D()->strideH());
+    //    conv2DBuilder.add_strideW(srcPrim->value_as_Conv2D()->strideW());
+    //    conv2DBuilder.add_dilateH(srcPrim->value_as_Conv2D()->dilateH());
+    //    conv2DBuilder.add_dilateW(srcPrim->value_as_Conv2D()->dilateW());
+    //    conv2DBuilder.add_kernelH(srcPrim->value_as_Conv2D()->kernelH());
+    //    conv2DBuilder.add_kernelW(srcPrim->value_as_Conv2D()->kernelW());
+    //    conv2DBuilder.add_padUp(srcPrim->value_as_Conv2D()->padUp());
+    //    conv2DBuilder.add_padDown(srcPrim->value_as_Conv2D()->padDown());
+    //    conv2DBuilder.add_padLeft(srcPrim->value_as_Conv2D()->padLeft());
+    //    conv2DBuilder.add_padRight(srcPrim->value_as_Conv2D()->padRight());
+    //    conv2DBuilder.add_format(srcPrim->value_as_Conv2D()->format());
+    //    conv2DBuilder.add_group(srcPrim->value_as_Conv2D()->group());
+    //    conv2DBuilder.add_activationType(srcPrim->value_as_Conv2D()->activationType());
+    //    schema::PrimitiveBuilder primBuilder(fbb);
+    //    primBuilder.add_value_type(srcPrim->value_type());
+    //    primBuilder.add_value(conv2DBuilder.Finish());
+    //
+    //    fbb.Finish(conv2DBuilder.Finish());
+    //    auto buf = fbb.GetBufferPointer();
+    //    auto conv2D = flatbuffers::GetRoot<schema::Conv2D>(buf);
+    //    fbb.Clear();
+    //
+    //    return const_cast<mindspore::predict::OpDef *>(opDef);
+    }
 }
 }  // namespace mindspore::lite

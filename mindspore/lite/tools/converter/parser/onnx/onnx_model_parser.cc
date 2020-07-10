@@ -34,7 +34,7 @@ const static std::unordered_map<int, mindspore::TypeId> TYPE_MAP = {
   {onnx::TensorProto_DataType_FLOAT16, mindspore::kNumberTypeFloat16},
   {onnx::TensorProto_DataType_FLOAT, mindspore::kNumberTypeFloat}};
 
-mindspore::TypeId OnnxModelParser::GetDateTypeFromOnnx(onnx::TensorProto_DataType onnx_type) {
+TypeId OnnxModelParser::GetDateTypeFromOnnx(onnx::TensorProto_DataType onnx_type) {
   auto iter = TYPE_MAP.find(onnx_type);
   if (iter == TYPE_MAP.end()) {
     return kNumberUnknown;

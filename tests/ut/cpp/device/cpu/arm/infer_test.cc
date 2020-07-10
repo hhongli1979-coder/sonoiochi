@@ -101,7 +101,6 @@ TEST_F(InferTest, TestConvNode) {
   builder.Finish(offset);
   size_t size = builder.GetSize();
   const char *content = (char *)builder.GetBufferPointer();
-  const std::string strstub = "";
 
   auto model = lite::Model::Import(content, size);
   ASSERT_NE(nullptr, model);
@@ -111,7 +110,7 @@ TEST_F(InferTest, TestConvNode) {
   context->threadNum = 4;
   auto session = session::LiteSession::CreateSession(context);
   ASSERT_NE(nullptr, session);
-  auto ret = session->CompileGraph(model);
+  auto ret = session->CompileGraph(model.get());
   ASSERT_EQ(lite::RET_OK, ret);
   auto inputs = session->GetInputs();
   ASSERT_EQ(inputs.size(), 1);

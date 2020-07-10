@@ -92,7 +92,7 @@ void PackWeightFp16(float16_t *weight_data, ConvParameter *conv_param, float16_t
     for (int i = 0; i < channel_block; i++) {
       int channel_block_stride = kernel_plane_stride + i * inchannel_block;
       int packed_channel_block_size = packed_kernel_plane_stride + i * unit_size;
-      int ic_remainder = in_channel - i * channel_block * inchannel_block;
+      int ic_remainder = in_channel - i * inchannel_block;
       int real_ic_num = ic_remainder < inchannel_block ? ic_remainder : inchannel_block;
       for (int h = 0; h < real_ic_num; h++) {
         int block_stride = channel_block_stride + h;
@@ -184,7 +184,7 @@ void PackWeightFp32(float *weight_data, ConvParameter *conv_param, float *packed
     for (int i = 0; i < channel_block; i++) {
       int channel_block_stride = kernel_plane_stride + i * inchannel_block;
       int packed_channel_block_size = packed_kernel_plane_stride + i * unit_size;
-      int ic_remainder = in_channel - i * channel_block * inchannel_block;
+      int ic_remainder = in_channel - i * inchannel_block;
       int real_ic_num = ic_remainder < inchannel_block ? ic_remainder : inchannel_block;
       for (int h = 0; h < real_ic_num; h++) {
         int block_stride = channel_block_stride + h;

@@ -33,6 +33,7 @@ class ModelImpl {
   void FreeMetaGraph();
 
  protected:
+  lite::Primitive *CopyPrimitive(const schema::Primitive *srcPrim);
   int BuildOps();
 
  protected:
