@@ -30,7 +30,9 @@
 #include "mindspore/lite/tools/converter/model_parser.h"
 #include "tflite_node_parser_registry.h"
 #include "mindspore/lite/tools/converter/common/tensor_util.h"
+
 #include "mindspore/lite/schema/inner/model_generated.h"
+
 using namespace tflite;
 
 namespace mindspore {
