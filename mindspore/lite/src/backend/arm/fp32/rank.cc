@@ -27,7 +27,20 @@ namespace mindspore::kernel {
 int RankCPUKernel::Init() { return 0; }
 
 int RankCPUKernel::InferShape() {
+  if (1 != this->inputs_.size()) {
+    MS_LOG(ERROR) << "Rank should  have  one inputs " << this->inputs_.size();
+    return -1;
+  }
+  if (1 != this->outputs_.size()) {
+    MS_LOG(ERROR) << "Rank should have one outputs " << this->outputs_.size();
+    return -1;
+  }
+
+  auto input_tensor = inputs_.front();
   auto out_tensor = outputs_.front();
+  MS_ASSERT(input_tensor != nullptr);
+  MS_ASSERT(out_tensor != nullptr);
+
   std::vector<int> in_shape(1, 1);
   out_tensor->set_shape(in_shape);
   out_tensor->set_data_type(kNumberTypeUInt32);
@@ -45,9 +58,8 @@ int RankCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuRankFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                             const std::vector<tensor::Tensor *> &outputs,
-                                             OpParameter *opParameter, const lite::Context *ctx,
-                                             const kernel::KernelKey &desc) {
+                                             const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                             const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Rank);
 

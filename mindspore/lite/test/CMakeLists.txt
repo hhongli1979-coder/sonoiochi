@@ -122,6 +122,7 @@ set(TEST_KERNEL_SRC
         ${LITE_DIR}/src/backend/arm/fp32/range.cc
         ${LITE_DIR}/src/backend/arm/fp32/rank.cc
         ${LITE_DIR}/src/backend/arm/fp32/fill.cc
+        ${LITE_DIR}/src/backend/arm/fp32/local_response_norm.cc
         ${LITE_DIR}/src/backend/arm/opclib/pack.cc
         ${LITE_DIR}/src/backend/arm/opclib/reshape.cc
         ${LITE_DIR}/src/backend/arm/opclib/concat.cc
@@ -147,6 +148,7 @@ set(TEST_KERNEL_SRC
         ${LITE_DIR}/src/backend/arm/opclib/range.cc
         ${LITE_DIR}/src/backend/arm/opclib/rank.cc
         ${LITE_DIR}/src/backend/arm/opclib/fill.cc
+        ${LITE_DIR}/src/backend/arm/opclib/local_response_norm.cc
         ${LITE_DIR}/src/backend/arm/uint8/convolution_uint8.cc
         ${LITE_DIR}/src/backend/arm/uint8/convolution_3x3_uint8.cc
         ${LITE_DIR}/src/backend/arm/uint8/concat_uint8.cc
@@ -214,6 +216,8 @@ set(TEST_SRC
         ${TEST_DIR}/kernel/cpu/arm/uint8/convolution_uint8_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/arithmetic_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/fill_fp32_test.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/rank_fp32_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/local_response_norm_fp32_tests.cc
         ${TEST_DIR}../../../../mindspore/ccsrc/tools/lite/common/utils.cc
         ${LITE_DIR}/tools/common/file_utils.cc
 )

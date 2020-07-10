@@ -1,0 +1,45 @@
+/**
+ * Copyright 2020 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "src/backend/arm/opclib/local_response_norm.h"
+
+float max(float a, float b) { return ((a) > (b) ? (a) : (b)); }
+
+float min(float a, float b) { return ((a) < (b) ? (a) : (b)); }
+
+void LocalResponseNorm(float *input_ptr, int N, int H, int W, int C, float *output_ptr, int depth_radius, float bias, float alpha, float beta) {
+  int i, j, k;
+  int left, right;
+  int out_size = N * H * W;
+  float *in_data, *out_data;
+
+  for (i = 0; i < out_size; i++) {
+    in_data = input_ptr + i * C;
+    out_data = output_ptr + i * C;
+
+    for (j = 0; j < C; j++) {
+      left = max(0, j - depth_radius);
+      right = min(C - 1, j + depth_radius);
+
+      float sum = 0.0;
+      for (k = left; k <= right; k++) {
+        const float in_val = in_data[k];
+        sum += in_val * in_val;
+      }
+      out_data[j] = in_data[j] * (float)(pow((double)(sum * alpha + bias), -beta));
+    }
+  }
+}

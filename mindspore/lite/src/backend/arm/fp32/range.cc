@@ -27,16 +27,26 @@ namespace mindspore::kernel {
 int RangeCPUKernel::Init() { return 0; }
 
 int RangeCPUKernel::InferShape() {
+  if (0 != this->inputs_.size()) {
+    MS_LOG(ERROR) << "Range should not have  inputs " << this->inputs_.size();
+    return -1;
+  }
+  if (1 != this->outputs_.size()) {
+    MS_LOG(ERROR) << "Range should have one outputs " << this->outputs_.size();
+    return -1;
+  }
+
   size_t start = ((RangeParameter *)opParameter)->start_;
   size_t limit = ((RangeParameter *)opParameter)->limit_;
   size_t delta = ((RangeParameter *)opParameter)->delta_;
   auto dType = (TypeId)((RangeParameter *)opParameter)->dType_;
-  auto out_tensor = outputs_.front();
 
-  auto shape_size = (int)ceil(float(limit - start) / delta);
+  auto out_tensor = outputs_.front();
+  MS_ASSERT(out_tensor != nullptr);
 
   std::vector<int> in_shape(1);
-  in_shape.push_back(shape_size);
+  auto shape_size = (int)ceil(float(limit - start) / delta);
+  in_shape[0] = shape_size;
   out_tensor->set_shape(in_shape);
   out_tensor->set_data_type(dType);
   return 0;
@@ -54,9 +64,8 @@ int RangeCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuRangeFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                              const std::vector<tensor::Tensor *> &outputs,
-                                              OpParameter *opParameter, const lite::Context *ctx,
-                                              const kernel::KernelKey &desc) {
+                                              const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                              const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Range);
 
