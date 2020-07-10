@@ -429,4 +429,4 @@ def test_pynative_resnet50():
         print("======step: ", step, " loss: ", loss_output.asnumpy(), " cost time: ", cost_time)
         if step > 1:
             assert cost_time < 0.3
-        
+            

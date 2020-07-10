@@ -24,6 +24,7 @@ namespace ascend {
 constexpr uint64_t kAscendDeviceMemGB = 30;
 constexpr uint64_t kMemSizeGB = 30;
 constexpr uint64_t kAscendDeviceMemSize = (kAscendDeviceMemGB << kMemSizeGB);
+constexpr uint64_t kReservedMemorySize = 1048576;
 
 void AscendMemoryManager::MallocDeviceMemory() {
   auto context_mem = GetDeviceMemSizeFromContext();
@@ -34,7 +35,7 @@ void AscendMemoryManager::MallocDeviceMemory() {
   if (ret != RT_ERROR_NONE) {
     MS_EXCEPTION(DeviceProcessError) << "rtMalloc mem size[" << dynamic_mem_offset_ << "] fail, ret[" << ret << "]";
   }
-
+  dynamic_mem_offset_ = device_mem_size_ - kReservedMemorySize;
   AscendMemoryPool::GetInstance().set_device_mem_pool_base(device_mem_base_);
   AscendMemoryPool::GetInstance().set_graph_dynamic_mem_offset(dynamic_mem_offset_);
 }
@@ -79,7 +80,7 @@ void AscendMemoryManager::FreeDeviceMemory() {
 
 void AscendMemoryManager::ResetDynamicMemory() {
   total_dynamic_size_ = 0;
-  dynamic_mem_offset_ = device_mem_size_;
+  dynamic_mem_offset_ = device_mem_size_ - kReservedMemorySize;
   AscendMemoryPool::GetInstance().set_graph_dynamic_mem_offset(dynamic_mem_offset_);
 }
 
