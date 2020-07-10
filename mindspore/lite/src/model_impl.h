@@ -24,23 +24,23 @@ namespace mindspore {
 namespace lite {
 class ModelImpl {
  public:
-  static std::shared_ptr<Model> Import(const char *model_buf, size_t size);
+  static ModelImpl *Import(const char *model_buf, size_t size);
   ModelImpl() = default;
   explicit ModelImpl(const schema::MetaGraph *graph) : meta_graph(graph) {}
-  ~ModelImpl() override = default;
+  virtual ~ModelImpl() = default;
   const lite::Primitive *GetOp(const std::string &name) const;
   const schema::MetaGraph *GetMetaGraph() const;
   void FreeMetaGraph();
+  int BuildOps();
 
  protected:
   lite::Primitive *CopyPrimitive(const schema::Primitive *srcPrim);
-  int BuildOps();
 
  protected:
   const schema::MetaGraph *meta_graph = nullptr;
   std::map<std::string, lite::Primitive *> ops;
 };
-}
-}  // namespace mindspore::lite
+}  // namespace lite
+}  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_INCLUDE_MODEL_H

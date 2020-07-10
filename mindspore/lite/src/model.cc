@@ -14,40 +14,30 @@
  * limitations under the License.
  */
 
-#include "include/model.h"
 #ifdef SUPPORT_TRAIN
 #include "src/train/model_impl.h"
 using ModelImpl = mindspore::lite::train::ModelImpl;
 #else
 #include "src/model_impl.h"
 #endif
+#include "include/model.h"
 
 namespace mindspore::lite {
-Model::Model(){
-  modelImpl = new ModelImpl();
-}
+Model::Model() { modelImpl = new ModelImpl(); }
 
-Model::Model(const schema::MetaGraph *graph) : meta_graph(graph) {
-  modelImpl = new ModelImpl();
-}
+Model::Model(const schema::MetaGraph *graph) { this->modelImpl = new ModelImpl(graph); }
+
 std::shared_ptr<Model> Model::Import(const char *model_buf, size_t size) {
-  return modelImpl->Import(model_buf, size);
+  auto model = std::make_shared<Model>();
+  model->modelImpl = ModelImpl::Import(model_buf, size);
+  return model;
 }
 
-const lite::Primitive *Model::GetOp(const std::string &name) const {
-  return modelImpl->GetOp(name);
-}
+const lite::Primitive *Model::GetOp(const std::string &name) const { return modelImpl->GetOp(name); }
 
-
-void Model::FreeMetaGraph() {
-  return modelImpl->FreeMetaGraph();
-}
+void Model::FreeMetaGraph() { return modelImpl->FreeMetaGraph(); }
 
 const schema::MetaGraph *Model::GetMetaGraph() const { return modelImpl->GetMetaGraph(); }
 
-int Model::BuildOps(){
-  return modelImpl->BuildOps();
-}
-
-}
+int Model::BuildOps() { return modelImpl->BuildOps(); }
 }  // namespace mindspore::lite

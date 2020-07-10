@@ -18,7 +18,7 @@
 
 namespace mindspore::lite {
 
-std::shared_ptr<ModelImpl> ModelImpl::Import(const char *model_buf, size_t size) {
+ModelImpl *ModelImpl::Import(const char *model_buf, size_t size) {
   MS_EXCEPTION_IF_NULL(model_buf);
   flatbuffers::Verifier verify((const uint8_t *)model_buf, size);
   if (!schema::VerifyMetaGraphBuffer(verify)) {
@@ -26,7 +26,7 @@ std::shared_ptr<ModelImpl> ModelImpl::Import(const char *model_buf, size_t size)
     return nullptr;
   }
   auto meta_graph = schema::GetMetaGraph(model_buf);
-  auto model = std::make_shared<ModelImpl>(meta_graph);
+  auto model = new ModelImpl(meta_graph);
   auto ret = model->BuildOps();
   if (0 != ret) {
     MS_LOG(ERROR) << "BuildOps failed";
@@ -44,9 +44,7 @@ const lite::Primitive *ModelImpl::GetOp(const std::string &name) const {
   }
 }
 
-void ModelImpl::FreeGraph() {
-  delete this->meta_graph;
-}
+void ModelImpl::FreeMetaGraph() { delete this->meta_graph; }
 
 const schema::MetaGraph *ModelImpl::GetMetaGraph() const { return this->meta_graph; }
 
@@ -104,7 +102,7 @@ lite::Primitive *ModelImpl::CopyPrimitive(const schema::Primitive *srcPrim) {
   return nullptr;
 }
 
-int Model::BuildOps() {
+int ModelImpl::BuildOps() {
   if (this->meta_graph == nullptr) {
     MS_LOG(ERROR) << "mete_graph is nullptr";
     return -1;
@@ -145,6 +143,6 @@ int Model::BuildOps() {
     //    fbb.Clear();
     //
     //    return const_cast<mindspore::predict::OpDef *>(opDef);
-    }
+  }
 }
 }  // namespace mindspore::lite

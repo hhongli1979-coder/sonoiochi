@@ -60,6 +60,7 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/lite_kernel.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/lite_session.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/model.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/model_impl.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/populate_parameter.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/scheduler.cc
         )
@@ -89,6 +90,7 @@ if (SUPPORT_TRAIN)
             ${CMAKE_CURRENT_SOURCE_DIR}/load_anf/primitive_value.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/train/lite_kernel_runtime.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/train/train_session.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/train/model_impl.cc
             )
 else()
     set(LITE_SRC

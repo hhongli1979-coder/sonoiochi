@@ -20,8 +20,7 @@
 #include "ir/func_graph.h"
 
 namespace mindspore::lite {
-
-std::shared_ptr<ModelImpl> ModelImpl::Import(const char *model_buf, size_t size) {
+ModelImpl *ModelImpl::Import(const char *model_buf, size_t size) {
   MS_EXCEPTION_IF_NULL(model_buf);
   flatbuffers::Verifier verify((const uint8_t *)model_buf, size);
   if (!schema::VerifyMetaGraphBuffer(verify)) {
@@ -29,14 +28,14 @@ std::shared_ptr<ModelImpl> ModelImpl::Import(const char *model_buf, size_t size)
     return nullptr;
   }
   auto meta_graph = schema::GetMetaGraph(model_buf);
-  auto model = std::make_shared<ModelImpl>(meta_graph);
+  auto model = new ModelImpl(meta_graph);
   auto ret = model->BuildOps();
   if (0 != ret) {
     MS_LOG(ERROR) << "BuildOps failed";
     return nullptr;
   }
-  AnfImporter anfImporter(model.get());
-  anfImporter.Import();
+//  AnfImporter anfImporter(model.get());
+//  anfImporter.Import();
   return model;
 }
 
@@ -49,9 +48,7 @@ const lite::Primitive *ModelImpl::GetOp(const std::string &name) const {
   }
 }
 
-void ModelImpl::FreeMetaGraph() {
-  delete this->meta_graph;
-}
+void ModelImpl::FreeMetaGraph() { delete this->meta_graph; }
 
 const schema::MetaGraph *ModelImpl::GetMetaGraph() const { return this->meta_graph; }
 
@@ -70,34 +67,34 @@ int ModelImpl::BuildOps() {
     // todo hangangqiang copy primitive
     this->ops[name] = new lite::Conv2D(const_cast<schema::Primitive *>(srcPrim));
     return 0;
-//    flatbuffers::FlatBufferBuilder fbb(1024);
-//    schema::Conv2DBuilder conv2DBuilder(fbb);
-//    conv2DBuilder.add_padMode(srcPrim->value_as_Conv2D()->padMode());
-//    conv2DBuilder.add_channelOut(srcPrim->value_as_Conv2D()->channelOut());
-//    conv2DBuilder.add_channelIn(srcPrim->value_as_Conv2D()->channelIn());
-//    conv2DBuilder.add_strideH(srcPrim->value_as_Conv2D()->strideH());
-//    conv2DBuilder.add_strideW(srcPrim->value_as_Conv2D()->strideW());
-//    conv2DBuilder.add_dilateH(srcPrim->value_as_Conv2D()->dilateH());
-//    conv2DBuilder.add_dilateW(srcPrim->value_as_Conv2D()->dilateW());
-//    conv2DBuilder.add_kernelH(srcPrim->value_as_Conv2D()->kernelH());
-//    conv2DBuilder.add_kernelW(srcPrim->value_as_Conv2D()->kernelW());
-//    conv2DBuilder.add_padUp(srcPrim->value_as_Conv2D()->padUp());
-//    conv2DBuilder.add_padDown(srcPrim->value_as_Conv2D()->padDown());
-//    conv2DBuilder.add_padLeft(srcPrim->value_as_Conv2D()->padLeft());
-//    conv2DBuilder.add_padRight(srcPrim->value_as_Conv2D()->padRight());
-//    conv2DBuilder.add_format(srcPrim->value_as_Conv2D()->format());
-//    conv2DBuilder.add_group(srcPrim->value_as_Conv2D()->group());
-//    conv2DBuilder.add_activationType(srcPrim->value_as_Conv2D()->activationType());
-//    schema::PrimitiveBuilder primBuilder(fbb);
-//    primBuilder.add_value_type(srcPrim->value_type());
-//    primBuilder.add_value(conv2DBuilder.Finish());
-//
-//    fbb.Finish(conv2DBuilder.Finish());
-//    auto buf = fbb.GetBufferPointer();
-//    auto conv2D = flatbuffers::GetRoot<schema::Conv2D>(buf);
-//    fbb.Clear();
-//
-//    return const_cast<mindspore::predict::OpDef *>(opDef);
+    //    flatbuffers::FlatBufferBuilder fbb(1024);
+    //    schema::Conv2DBuilder conv2DBuilder(fbb);
+    //    conv2DBuilder.add_padMode(srcPrim->value_as_Conv2D()->padMode());
+    //    conv2DBuilder.add_channelOut(srcPrim->value_as_Conv2D()->channelOut());
+    //    conv2DBuilder.add_channelIn(srcPrim->value_as_Conv2D()->channelIn());
+    //    conv2DBuilder.add_strideH(srcPrim->value_as_Conv2D()->strideH());
+    //    conv2DBuilder.add_strideW(srcPrim->value_as_Conv2D()->strideW());
+    //    conv2DBuilder.add_dilateH(srcPrim->value_as_Conv2D()->dilateH());
+    //    conv2DBuilder.add_dilateW(srcPrim->value_as_Conv2D()->dilateW());
+    //    conv2DBuilder.add_kernelH(srcPrim->value_as_Conv2D()->kernelH());
+    //    conv2DBuilder.add_kernelW(srcPrim->value_as_Conv2D()->kernelW());
+    //    conv2DBuilder.add_padUp(srcPrim->value_as_Conv2D()->padUp());
+    //    conv2DBuilder.add_padDown(srcPrim->value_as_Conv2D()->padDown());
+    //    conv2DBuilder.add_padLeft(srcPrim->value_as_Conv2D()->padLeft());
+    //    conv2DBuilder.add_padRight(srcPrim->value_as_Conv2D()->padRight());
+    //    conv2DBuilder.add_format(srcPrim->value_as_Conv2D()->format());
+    //    conv2DBuilder.add_group(srcPrim->value_as_Conv2D()->group());
+    //    conv2DBuilder.add_activationType(srcPrim->value_as_Conv2D()->activationType());
+    //    schema::PrimitiveBuilder primBuilder(fbb);
+    //    primBuilder.add_value_type(srcPrim->value_type());
+    //    primBuilder.add_value(conv2DBuilder.Finish());
+    //
+    //    fbb.Finish(conv2DBuilder.Finish());
+    //    auto buf = fbb.GetBufferPointer();
+    //    auto conv2D = flatbuffers::GetRoot<schema::Conv2D>(buf);
+    //    fbb.Clear();
+    //
+    //    return const_cast<mindspore::predict::OpDef *>(opDef);
   }
 }
 }  // namespace mindspore::lite
