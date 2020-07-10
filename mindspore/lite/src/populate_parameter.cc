@@ -34,6 +34,7 @@
 #include "backend/arm/opclib/concat.h"
 #include "utils/log_adapter.h"
 #include "backend/arm/opclib/fill.h"
+#include "backend/arm/opclib/floor.h"
 
 namespace mindspore::kernel {
 ActivationTypeEnum InitActType(schema::ActivationType act_type) {
@@ -400,6 +401,8 @@ OpParameter *PopulateParameter(const schema::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulateConcatParameter(primitive));
     case schema::PrimitiveType_Fill:
       return reinterpret_cast<OpParameter *>(PopulateFillParam(primitive));
+    case schema::PrimitiveType_Floor:
+      return reinterpret_cast<OpParameter *>(new ArithmeticSelfParameter());
     default:
       break;
   }
