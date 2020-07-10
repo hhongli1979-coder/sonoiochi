@@ -101,7 +101,6 @@ TEST_F(InferTest, TestConvNode) {
   builder.Finish(offset);
   size_t size = builder.GetSize();
   const char *content = (char *)builder.GetBufferPointer();
-  const std::string strstub = "";
 
   auto model = lite::Model::Import(content, size);
   ASSERT_NE(nullptr, model);

@@ -18,7 +18,7 @@
 #include "include/errorcode.h"
 
 namespace mindspore::lite {
-int BatchNorm::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const {
+int FusedBatchNorm::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const {
   return RET_ERROR;
 };
 }  // namespace mindspore::lite

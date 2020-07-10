@@ -46,7 +46,7 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/ops/fullconnection.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/ops/activation.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/ops/reshape.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/ops/batchnorm.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/ops/fused_batchnorm.cc
 
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/allocator.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/runtime_api.cc
