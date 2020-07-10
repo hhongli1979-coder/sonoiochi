@@ -45,8 +45,8 @@ STATUS OnnxReshapeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::
     attr->shape.emplace_back(params[0].dims(i));
   }
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_Reshape;
-    op->primitive.value = attr.release();
+    op->primitive->value.type = schema::PrimitiveType_Reshape;
+    op->primitive->value.value = attr.release();
   }
   return RET_OK;
 }

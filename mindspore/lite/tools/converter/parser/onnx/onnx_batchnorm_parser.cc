@@ -30,8 +30,8 @@ STATUS OnnxBatchNormParser::Parse(const onnx::GraphProto &onnx_graph, const onnx
     }
   }
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_FusedBatchNorm;
-    op->primitive.value = attr.release();
+    op->primitive->value.type = schema::PrimitiveType_FusedBatchNorm;
+    op->primitive->value.value = attr.release();
   }
   return RET_OK;
 }

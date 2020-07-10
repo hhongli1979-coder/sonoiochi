@@ -37,19 +37,19 @@ class OnnxModelParser : public ModelParser {
  public:
   OnnxModelParser();
   virtual ~OnnxModelParser();
-  mindspore::lite::GraphDefT *Parse(const std::string &modelFile, const std::string &weightFile) override;
+  schema::MetaGraphT *Parse(const std::string &modelFile, const std::string &weightFile) override;
 
  private:
-  DataType GetDateTypeFromOnnx(onnx::TensorProto_DataType onnx_type);
+  TypeId GetDateTypeFromOnnx(onnx::TensorProto_DataType onnx_type);
   std::vector<int32_t> GetDimsFromOnnxValue(const onnx::ValueInfoProto &onnx_value);
   STATUS ReadOnnxModelFromBinary(const std::string &modelFile, google::protobuf::Message *model_proto);
   STATUS SetGraphConstTensor(const onnx::GraphProto &onnx_graph, TensorCache *tensor_cache);
-  STATUS SetGraphInputTensor(const onnx::GraphProto &onnx_graph, SubGraphDefT *sub_graph, TensorCache *tensor_cache);
-  STATUS SetGraphOutputTensor(const onnx::GraphProto &onnx_graph, SubGraphDefT *sub_graph, TensorCache *tensor_cache);
-  STATUS AddTensorCache(const onnx::ValueInfoProto &proto, TensorDefT *tensor);
+  STATUS SetGraphInputTensor(const onnx::GraphProto &onnx_graph, schema::MetaGraphT *graph, TensorCache *tensor_cache);
+  STATUS SetGraphOutputTensor(const onnx::GraphProto &onnx_graph, schema::MetaGraphT *graph, TensorCache *tensor_cache);
+  STATUS AddTensorCache(const onnx::ValueInfoProto &proto, schema::TensorT *tensor);
   STATUS ParseOnnxNodeToDstOp(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *dst_op,
                               TensorCache *tensor_cache);
-  void ParseOnnxGemmNode(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, SubGraphDefT *sub_graph,
+  void ParseOnnxGemmNode(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::MetaGraphT *graph,
                          TensorCache *tensor_cache);
   STATUS ParseOnnxGivenFillNode(const onnx::NodeProto &onnx_node, TensorCache *tensor_cache);
   STATUS ParseOnnxNodeAttr(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node,
@@ -59,8 +59,8 @@ class OnnxModelParser : public ModelParser {
   STATUS SetOpInputIndex(const std::vector<string> &node_inputs, schema::CNodeT *dst_op, const onnx::NodeProto &onnx_node,
                          TensorCache *tensor_cache);
   STATUS SetOpOutputIndex(const std::vector<string> &node_outputs, schema::CNodeT *dst_op, TensorCache *tensor_cache);
-  STATUS CopyOnnxTensorData(const onnx::TensorProto &onnx_init_value, TensorDefT *tensor);
-  STATUS SetAllTensors(const TensorCache &tensor_cache, SubGraphDefT *sub_graphDef);
+  STATUS CopyOnnxTensorData(const onnx::TensorProto &onnx_init_value, schema::TensorT *tensor);
+  STATUS SetAllTensors(const TensorCache &tensor_cache, schema::MetaGraphT *graphDef);
   void FindGraphInputAndConst(const onnx::GraphProto &onnx_graph);
 
  private:
