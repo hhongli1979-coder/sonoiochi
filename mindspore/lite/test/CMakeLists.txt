@@ -66,6 +66,7 @@ set(TEST_LITE_SRC
         ${LITE_DIR}/src/lite_kernel.cc
         ${LITE_DIR}/src/lite_session.cc
         ${LITE_DIR}/src/model.cc
+        ${LITE_DIR}/src/model_impl.cc
         ${LITE_DIR}/src/populate_parameter.cc
         ${LITE_DIR}/src/scheduler.cc
         )
@@ -95,6 +96,7 @@ if (SUPPORT_TRAIN)
             ${LITE_DIR}/src/load_anf/primitive_value.cc
             ${LITE_DIR}/src/train/lite_kernel_runtime.cc
             ${LITE_DIR}/src/train/train_session.cc
+            ${LITE_DIR}/src/train/model_impl.cc
             )
 else()
     set(TEST_LITE_SRC

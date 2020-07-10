@@ -28,30 +28,29 @@ class Model {
   static std::shared_ptr<Model> Import(const char *model_buf, size_t size);
   Model();
   explicit Model(const schema::MetaGraph *graph);
-  ~Model() override = default;
+  virtual ~Model() = default;
   const lite::Primitive *GetOp(const std::string &name) const;
   const schema::MetaGraph *GetMetaGraph() const;
   void FreeMetaGraph();
 
  protected:
   int BuildOps();
-  lite::Primitive *CopyPrimitive(const schema::Primitive *srcPrim);
 
  protected:
-  ModelImpl* modelImpl;
+  ModelImpl *modelImpl;
 };
 class ModelBuilder {
-public:
-    struct OutEdge{
-        std::string nodeId;
-        size_t outEdgeIndex;
-    };
-    ModelBuilder() = default;
-    virtual ~ModelBuilder() = default;
-    virtual std::string AddOp(const lite::Primitive& op, const std::vector<OutEdge>& inputs) = 0;
-    virtual Model* Construct();
+ public:
+  struct OutEdge {
+    std::string nodeId;
+    size_t outEdgeIndex;
+  };
+  ModelBuilder() = default;
+  virtual ~ModelBuilder() = default;
+  virtual std::string AddOp(const lite::Primitive &op, const std::vector<OutEdge> &inputs) = 0;
+  virtual Model *Construct();
 };
-}
-}  // namespace mindspore::lite
+}  // namespace lite
+}  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_INCLUDE_MODEL_H
