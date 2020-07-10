@@ -72,8 +72,6 @@ int TrainSession::BuildKernelInputAndOutputFromFuncGraph(const KernelGraphPtr &k
     for (size_t index = 1; index < cnode->inputs().size(); ++index) {
       if (cnode->input(index)->isa<CNode>()) {
         auto input_cnode = cnode->input(index)->cast<CNodePtr>();
-        //        tensor_ptr = new tensor::Tensor(GetAnfNodeOutTypeId(input_cnode), GetAnfNodeOutDims(input_cnode),
-        //        false);
         auto input_kernel_relation = kernel_relation_infos_[input_cnode->fullname_with_scope()];
         // todo not support multi-outputs kernel sudo as spilt
         tensor_ptr = input_kernel_relation.output_tensor.front();
@@ -157,8 +155,9 @@ void TrainSession::RunGraph(const GraphId &graph_id, const std::vector<tensor::T
   MS_LOG(INFO) << "Bind input output address";
   runtime_.BindInputOutput(kernel_graph.get(), inputs, outputs);
   auto execution_order = kernel_graph->execution_order();
-  Reorder(&execution_order);
-  kernel_graph->set_execution_order(execution_order);
+  //Todo : hangangqiang
+//  Reorder(&execution_order);
+//  kernel_graph->set_execution_order(execution_order);
   MS_LOG(INFO) << "Run graph start";
   auto ret = runtime_.Run(kernel_graph.get());
   if (!ret) {
@@ -188,8 +187,13 @@ int TrainSession::BuildKernel(const KernelGraph *kernel_graph) {
     }
     lite::Context context;
     context.deviceCtx.type = lite::DeviceType::DT_CPU;
-    auto prim = GetValueNode<std::shared_ptr<lite::PrimitiveValue>>(anf_register.cnode->input(0));
-    auto ret = prim->GetPrimitive()->InferShape(anf_register.input_tensor, anf_register.output_tensor);
+    auto  value_node_prim = anf_register.cnode->input(0);
+    MS_EXCEPTION_IF_NULL(value_node_prim);
+    auto prim = GetValueNode<std::shared_ptr<lite::PrimitiveValue>>(value_node_prim);
+    MS_EXCEPTION_IF_NULL(prim);
+    auto node_primitive = prim->GetPrimitive();
+    MS_EXCEPTION_IF_NULL(node_primitive);
+    auto ret = node_primitive ->InferShape(anf_register.input_tensor, anf_register.output_tensor);
     if (0 != ret) {
       MS_LOG(ERROR) << "InferShape failed, node : " << kernel_name;
       return ret;

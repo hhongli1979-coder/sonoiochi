@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_POPULATE_PARAMETER_H
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_POPULATE_PARAMETER_H
 
-#include "schema/anf_ir_generated.h"
+#include "schema/model_generated.h"
 #include "ir/anf.h"
 #include "src/ops/ops.h"
 #include "backend/arm/opclib/op_base.h"

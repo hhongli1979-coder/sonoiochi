@@ -19,7 +19,7 @@
 #include <string>
 #include "utils/log_adapter.h"
 #include "src/populate_parameter.h"
-#include "schema/anf_ir_generated.h"
+#include "schema/model_generated.h"
 #include "src/load_anf/primitive_value.h"
 
 using mindspore::kernel::KernelKey;
@@ -37,8 +37,8 @@ KernelFactory *KernelFactory::GetInstance() {
 }
 
 LiteKernel *KernelFactory::GetOp(const std::vector<tensor::Tensor *> &inputs,
-                                const std::vector<tensor::Tensor *> &outputs, const schema::CNode *cNode,
-                                const Context *ctx) {
+                                 const std::vector<tensor::Tensor *> &outputs, const schema::CNode *cNode,
+                                 const Context *ctx) {
   MS_EXCEPTION_IF_NULL(cNode);
   KernelKey desc{};
   switch (ctx->deviceCtx.type) {
@@ -73,8 +73,8 @@ LiteKernel *KernelFactory::GetOp(const std::vector<tensor::Tensor *> &inputs,
 }
 
 LiteKernel *KernelFactory::GetOp(const std::vector<tensor::Tensor *> &inputs,
-                                const std::vector<tensor::Tensor *> &outputs, const CNodePtr &cNode,
-                                const Context *ctx) {
+                                 const std::vector<tensor::Tensor *> &outputs, const CNodePtr &cNode,
+                                 const Context *ctx) {
   MS_EXCEPTION_IF_NULL(cNode);
   KernelKey desc{};
   switch (ctx->deviceCtx.type) {

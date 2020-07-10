@@ -21,9 +21,9 @@
 
 namespace mindspore {
 namespace lite {
-std::unique_ptr<QuantParamArrayT> CopyQuantParamArrayT(std::unique_ptr<QuantParamArrayT> &srcQuantParamArray) {
+std::unique_ptr<QuantParamT> CopyQuantParamArrayT(std::unique_ptr<QuantParamT> &srcQuantParamArray) {
   MS_ASSERT(srcQuantParamArray != nullptr);
-  auto dstQuantParamArrayT = std::unique_ptr<QuantParamArrayT>(new (std::nothrow) QuantParamArrayT());
+  auto dstQuantParamArrayT = std::unique_ptr<QuantParamT>(new (std::nothrow) QuantParamT());
   if (dstQuantParamArrayT == nullptr) {
     //MS_LOG(ERROR)("new dstQuantParamArrayT failed");
     return nullptr;
@@ -48,7 +48,7 @@ std::unique_ptr<QuantParamArrayT> CopyQuantParamArrayT(std::unique_ptr<QuantPara
   return std::move(dstQuantParamArrayT);
 }
 
-std::unique_ptr<QuantParamArrayT> GetInTensorQuantParamArray(SubGraphDefT &subGraph, size_t tensorIdx) {
+std::unique_ptr<QuantParamT> GetInTensorQuantParamArray(MetaGraphT &subGraph, size_t tensorIdx) {
   auto preNodeIdxes = GetLinkedPreIdx(subGraph, tensorIdx);
   MS_ASSERT(preNodeIdxes.size() <= 1);
   if (preNodeIdxes.empty()) {
@@ -77,7 +77,7 @@ std::unique_ptr<QuantParamArrayT> GetInTensorQuantParamArray(SubGraphDefT &subGr
   return nullptr;
 }
 
-std::unique_ptr<QuantParamArrayT> GetOutTensorQuantParamArray(SubGraphDefT &subGraph, size_t tensorIdx) {
+std::unique_ptr<QuantParamT> GetOutTensorQuantParamArray(MetaGraphT &subGraph, size_t tensorIdx) {
   auto postNodeIdxes = GetLinkedPostIdx(subGraph, tensorIdx);
   if (postNodeIdxes.empty()) {
     //MS_LOGD("the %zuth tensor has no postNode", tensorIdx);
@@ -117,7 +117,7 @@ std::unique_ptr<QuantParamArrayT> GetOutTensorQuantParamArray(SubGraphDefT &subG
   return nullptr;
 }
 
-size_t GetElementSize(const TensorDefT &tensor) { return GetElementSize(TypeId(tensor.dataType)); }
+size_t GetElementSize(const TensorT &tensor) { return GetElementSize(TypeId(tensor.dataType)); }
 
 size_t GetElementSize(const TypeId &dataType) {
   switch (dataType) {
@@ -138,7 +138,7 @@ size_t GetElementSize(const TypeId &dataType) {
   }
 }
 
-size_t GetShapeSize(const TensorDefT &tensor) {
+size_t GetShapeSize(const TensorT &tensor) {
   auto shape = tensor.dims;
   size_t shapeSize = 1;
   for (auto dim : shape) {
@@ -147,10 +147,10 @@ size_t GetShapeSize(const TensorDefT &tensor) {
   return shapeSize;
 }
 
-std::unique_ptr<TensorDefT> CopyTensorDefT(const std::unique_ptr<TensorDefT> &oldTensor) {
-  auto newTensor = std::unique_ptr<TensorDefT>(new (std::nothrow) TensorDefT);
+std::unique_ptr<TensorT> CopyTensorDefT(const std::unique_ptr<TensorT> &oldTensor) {
+  auto newTensor = std::unique_ptr<TensorT>(new (std::nothrow) TensorT);
   if (newTensor == nullptr) {
-    //MS_LOG(ERROR)("new TensorDefT failed");
+    //MS_LOG(ERROR)("new TensorT failed");
     return nullptr;
   }
   newTensor->dims = oldTensor->dims;
@@ -161,7 +161,7 @@ std::unique_ptr<TensorDefT> CopyTensorDefT(const std::unique_ptr<TensorDefT> &ol
   return std::move(newTensor);
 }
 
-size_t GetRefCount(SubGraphDefT *subGraph, uint32_t tensorIdx) {
+size_t GetRefCount(MetaGraphT *subGraph, uint32_t tensorIdx) {
   MS_ASSERT(subGraph != nullptr);
   MS_ASSERT(subGraph->allTensors.size() > tensorIdx);
   size_t refCount = 0;

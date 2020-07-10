@@ -22,7 +22,7 @@ STATUS TfliteMeanPoolingParser::Parse(const std::unique_ptr<tflite::OperatorT> &
                                       const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
                                       const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
                                       const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-                                      OpDefT *op, TensorCache *tensor_cache, bool quantizedModel) {
+                                      CNodeT *op, TensorCache *tensor_cache, bool quantizedModel) {
   //MS_LOGD("paser TfliteMeanPoolingParser");
   std::unique_ptr<PoolingT> attr(new PoolingT());
   const auto &tflite_attr = tflite_op->builtin_options.AsPool2DOptions();
@@ -40,8 +40,8 @@ STATUS TfliteMeanPoolingParser::Parse(const std::unique_ptr<tflite::OperatorT> &
   // calculate pad params
 
   if (op != nullptr) {
-    op->attr.type = OpT_Pooling;
-    op->attr.value = attr.release();
+    op->primitive.type = PrimitiveType_Pooling;
+    op->primitive.value = attr.release();
   }
   return RET_OK;
 }

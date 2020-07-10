@@ -16,6 +16,7 @@
 
 namespace mindspore.schema;
 
+// todo hangangqiang presistent with cloud-ops
 enum ResizeMethod: byte {
     UNKNOW = -1,
     BILINEAR = 0,

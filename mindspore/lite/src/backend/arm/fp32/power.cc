@@ -15,7 +15,7 @@
  */
 
 #include "src/backend/arm/fp32/power.h"
-#include "schema/anf_ir_generated.h"
+#include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 
 using mindspore::lite::KernelRegistrar;

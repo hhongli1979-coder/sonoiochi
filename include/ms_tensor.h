@@ -35,7 +35,7 @@ class MS_API MSTensor {
   // return MSTensor pointer.
   static MSTensor *CreateTensor(TypeId data_type, const std::vector<int> &shape);
 
-  ~MSTensor() = default;
+  virtual ~MSTensor() = default;
 
   virtual TypeId data_type() const = 0;
 

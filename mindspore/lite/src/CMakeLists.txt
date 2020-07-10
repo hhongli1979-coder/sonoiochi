@@ -38,6 +38,10 @@ set(LITE_SRC
         ${SRC_DIR}/utils/lite/graph_utils_extends.cc
         ${SRC_DIR}/pipeline/static_analysis/dshape.cc
         ${SRC_DIR}/pipeline/lite/static_analysis/abstract_base.cc
+
+        ${CMAKE_CURRENT_SOURCE_DIR}/ops/conv.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/ops/pooling.cc
+
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/allocator.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/runtime_api.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/thread_pool.cc
@@ -48,6 +52,7 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/kernel_factory.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/kernel_registry.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/lite_kernel.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/lite_session.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/model.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/populate_parameter.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/scheduler.cc

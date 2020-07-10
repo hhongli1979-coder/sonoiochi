@@ -19,7 +19,7 @@
 #include <vector>
 #include <string>
 #include "src/load_anf/load_anf.h"
-#include "schema/anf_ir_generated.h"
+#include "schema/model_generated.h"
 #include "ir/dtype.h"
 #include "ir/primitive_base.h"
 #include "src/param_value_lite.h"
@@ -192,6 +192,7 @@ int AnfImporter::Import() {
       if (input_tensor->nodeType() == schema::NodeType_ValueNode ||
           std::find(graph_inputs.begin(), graph_inputs.end(), input_indexe) != graph_inputs.end()) {
         auto parameter = model->add_parameter();
+        MS_EXCEPTION_IF_NULL(parameter);
         ConverterTensor(input_tensor, parameter);
         op_inputs.push_back(parameter);
       } else {

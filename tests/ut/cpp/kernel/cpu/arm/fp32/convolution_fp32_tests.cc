@@ -24,6 +24,7 @@
 #include "mindspore/lite/src/backend/arm/fp32/convolution.h"
 #include "mindspore/lite/src/backend/arm/fp32/convolution_3x3.h"
 #include "mindspore/lite/src/backend/arm/opclib/opclib.h"
+#include "mindspore/lite/src/backend/arm/opclib/pack.h"
 
 namespace mindspore {
 class TestConvolutionFp32 : public UT::Common {
@@ -53,6 +54,7 @@ void InitConvParamFP32(ConvParameter *conv_param) {
 
   conv_param->pad_h_ = 1;
   conv_param->pad_w_ = 1;
+  conv_param->act_type_ = ACTIVATION_NONE;
 }
 
 TEST_F(TestConvolutionFp32, ConvFp32) {
@@ -60,10 +62,17 @@ TEST_F(TestConvolutionFp32, ConvFp32) {
   auto conv_param = new ConvParameter();
   InitConvParamFP32(conv_param);
 
+  int k_h = conv_param->kernel_h_;
+  int k_w = conv_param->kernel_w_;
+  int in_channel = conv_param->input_channel_;
+  int out_channel = conv_param->output_channel_;
+  int ic4 = UP_DIV(in_channel, C4NUM);
+  int oc8 = UP_DIV(out_channel, C8NUM);
+
   size_t weight_size;
   std::string weight_path = "./test_data/conv/convfp32_weight_32_3_3_3.bin";
   auto weight_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
-  auto packed_weight = new Packed;
+  auto packed_weight = reinterpret_cast<float *>(malloc(k_h * k_w * ic4 * C4NUM * oc8 * C8NUM * sizeof(float)));
   PackWeightFp32(weight_data, conv_param, packed_weight);
 
   // runtime part
@@ -103,12 +112,12 @@ TEST_F(TestConvolutionFp32, ConvFp32) {
   std::string output_path = "./test_data/conv/convfp32_out_1_28_28_32.bin";
   lite::CompareOutput(output_data, output_path);
 
+  free(bias_data);
+  free(packed_weight);
   delete input_data;
   delete weight_data;
-  free(bias_data);
-  delete[] output_data;
-  delete packed_weight;
   delete conv_param;
+  delete[] output_data;
   MS_LOG(INFO) << "TestConvolutionFp32 passed";
 }
 
@@ -176,59 +185,106 @@ TEST_F(TestConvolutionFp32, Conv3x3Fp32) {
 }
 
 TEST_F(TestConvolutionFp32, ConvWinogradFp32) {
-  auto *input_data = new float[64];
-  auto *packed_weight = new Packed;
-  auto *bias_data = new float[64];
-  auto *output_data = new float[64];
-  auto *conv_param = new ConvParameter();
-  ConvFp32(input_data, packed_weight, bias_data, output_data, conv_param);
-  delete[] input_data;
-  delete packed_weight;
-  delete[] bias_data;
-  delete[] output_data;
-  delete conv_param;
-  MS_LOG(INFO) << "TestConvolutionFp32 Winograd passed";
+//  auto *input_data = new float[64];
+//  auto *packed_weight = new Packed;
+//  auto *bias_data = new float[64];
+//  auto *output_data = new float[64];
+//  auto *conv_param = new ConvParameter();
+//  ConvFp32(input_data, packed_weight, bias_data, output_data, conv_param);
+//  delete[] input_data;
+//  delete packed_weight;
+//  delete[] bias_data;
+//  delete[] output_data;
+//  delete conv_param;
+//  MS_LOG(INFO) << "TestConvolutionFp32 Winograd passed";
 }
 
 TEST_F(TestConvolutionFp32, Conv1x1) {
-  //  auto matmul_param = new StrassenMatMulParameter();
-  //  matmul_param->a_col_ = 3;
-  //  matmul_param->a_row_ = 4 * 2;
-  //  matmul_param->a_stride_ = 3;
-  //  matmul_param->b_row_ = 3;
-  //  matmul_param->b_col_ = 5;
-  //  matmul_param->b_stride_ = 5;
-  //  matmul_param->c_row_ = 4 * 2;
-  //  matmul_param->c_col_ = 5;
-  //  matmul_param->c_stride_ = 5;
-  //  /* 1x4x2x3 nhwc */
-  //  float in[24] = {7.7566547,   19.250782, 17.923292,   13.584222, 3.3293908,  9.734102,   18.83455,  -1.5142503,
-  //                  -0.29382008, 18.686155, 0.087307654, 4.2010098, -2.2539594, 4.1795673,  13.142356, -3.5939367,
-  //                  16.505789,   19.899279, 8.556229,    19.969376, -6.2355065, -2.3804698, -9.027744, 9.5542};
-  //  /* 5x3x1x1 ohwi */
-  //  float weight[15] = {0.2674241,   -0.29504573, 1.2040497, 0.08937288, 1.3779447, -0.25650507, -0.08191502,
-  //  0.7036582,
-  //                      -0.30964062, 2.0580146,   1.0553783, 0.56046575, 0.6469066, -0.16820651, -0.9563082};
-  //  /* 5 oc */
-  //  float bias[5] = {1.0, 1.0, 1.0, 1.0, 1.0};
-  //  /* 1x4x2x5 nhwc */
-  //  float corr[] = {18.97499,   23.622334,   8.3608055, 47.325558, -14.360467, 15.370769,  4.304931,   -0.78407204,
-  //                  37.925926,  -0.08110428, 6.129812,  0.6721114, -1.5173688, 37.998997,  13.719885,  11.029593,
-  //                  1.7127603,  -1.7700453,  41.90305,  9.056052,  14.988123,  3.186689,   0.05621272, 8.138184,
-  //                  -13.729275, 19.128653,   18.318598, 6.7472067, 22.176342,  -23.131166, -10.111597, 30.880829,
-  //                  16.281498,  36.1893,     9.139168,  14.530734, -14.103183, -8.115819,  -8.071925,  -8.158176};
-  //  int out_size = 4 * 2 * 5;
-  //  auto out = new float[out_size];
-  //
-  //  CommonMatMul(in, weight, out, bias, matmul_param);
-  //  {
-  //    auto ptr = out;
-  //    printf("%f %f %f %f , %f %f %f %f\n", ptr[0], ptr[1], ptr[2], ptr[3], ptr[4], ptr[5], ptr[6], ptr[7]);
-  //  }
-  //  //  EXPECT_EQ(0, lite::CompareOutputData(out, corr, out_size));
-  //
-  //  delete[] out;
-  //  delete matmul_param;
+  float in[] = {
+    0.21463537, 0.381445,   0.8141557,  0.98422146, 0.0984123,  0.6687198,  0.02742409, 0.33605903, 0.85327435,
+    0.67454123, 0.818337,   0.5742188,  0.70386416, 0.25740942, 0.90451556, 0.07155657, 0.13086894, 0.03761712,
+    0.53969175, 0.9756283,  0.9219133,  0.36588165, 0.7432479,  0.7886823,  0.87032044, 0.23064946, 0.3483969,
+    0.09075415, 0.5040036,  0.3496918,  0.09029128, 0.934583,   0.9161665,  0.20659713, 0.97156054, 0.61794025,
+    0.43362057, 0.18493,    0.67871714, 0.10642745, 0.73682153, 0.37720668, 0.24864896, 0.9314152,  0.31835917,
+    0.365745,   0.52233666, 0.02637782, 0.33939672, 0.9945747,  0.490129,   0.67965686, 0.7567703,  0.61665356,
+    0.04913317, 0.10702665, 0.1889904,  0.92952156, 0.46533427, 0.0811585,  0.04080709, 0.28478724, 0.5238441,
+    0.0579918,  0.53163296, 0.08542524, 0.6440923,  0.33966395, 0.21628651, 0.6930491,  0.5132713,  0.6383091,
+    0.72744596, 0.6758486,  0.06156948, 0.18340753, 0.01387605, 0.19018726, 0.9482882,  0.49153504, 0.5159816,
+    0.72272307, 0.5478348,  0.69676846, 0.5937879,  0.6294619,  0.16006981, 0.3542221,  0.13015625, 0.90422475,
+    0.7528533,  0.55411136, 0.84783715, 0.3609592,  0.12544385, 0.75906,    0.42341524, 0.1720511,  0.87457484,
+    0.48873973, 0.85165167, 0.5708892,  0.60080796, 0.13156562, 0.01235917, 0.7529364,  0.36706424, 0.19572933,
+    0.49667576, 0.7077689,  0.72017473, 0.89064467, 0.13420255, 0.5400199,  0.2999363,  0.504275,   0.35316902,
+    0.65332294, 0.34905195, 0.6332496,  0.04485842, 0.8522134,  0.39667344, 0.32548252, 0.13922288, 0.17623456,
+    0.834701,   0.4588778,  0.46269625, 0.25413138, 0.94896936, 0.7777018,  0.8807606,  0.6277337,  0.10011321,
+    0.6187779,  0.7235554,  0.88736427, 0.3965659,  0.35567975, 0.4110327,  0.2300137,  0.01501868, 0.03139007,
+    0.7462236,  0.1379998,  0.14164865, 0.6648409,  0.59135234, 0.9869493,  0.09271614, 0.53642434, 0.27071187,
+    0.7425979,  0.90505534, 0.03091608, 0.6533186,  0.384818,   0.09867163, 0.18730778, 0.856005,   0.33026078,
+    0.03922965, 0.12714967, 0.8618326,  0.99546665, 0.59404075, 0.11257286, 0.5046302,  0.07761805, 0.69371575,
+    0.334897,   0.20731628, 0.4252793,  0.1746898,  0.9255302,  0.04534587, 0.22024961, 0.89618564, 0.6315936};
+  float weight[] = {-0.252795, 0.5173618, -1.1974916,  0.19321403, 0.20985956, 1.1637713, -0.4106746, -0.28007236,
+                    -0.990849, 0.8637206, -0.34150726, 1.6637293,  1.2957337,  0.7658148, -0.15721463};
+  float bias[] = {-1.2250332, 1.3819592, 0.9093857, 0.16841137, 1.06925};
+  float corr[] = {
+    -1.2250332,  1.3819592,   0.9093857,  0.16841137,  1.06925,     -1.225033,  1.3819592,  0.9093857,  0.16841137,
+    1.06925,     -1.2250332,  1.3819592,  0.9093857,   0.16841137,  1.06925,    -1.2250332, 1.3819592,  0.9093857,
+    0.16841137,  1.06925,     -1.2250332, 1.3819592,   0.9093857,   0.1684113,  1.06925,    -1.8774385, 2.5264761,
+    -0.23050094, 1.5427601,   1.988533,   -1.4059762,  1.9122255,   0.384466,   0.6564692,  1.5178399,  -1.5145898,
+    2.344909,    -0.05985123, 1.0431439,  1.983831,    -1.2250332,  1.3819592,  0.9093857,  0.16841137, 1.06925,
+    -1.316452,   1.7536606,   0.3169117,  0.94736904,  2.6172628,   -1.0669426, 1.6041477,  0.6520307,  0.17906804,
+    1.5380942,   -1.8990554,  2.3664267,  -0.15145302, 1.6536999,   2.2599761,  -1.2250332, 1.3819592,  0.9093857,
+    0.16841137,  1.06925,     -1.2250332, 1.3819592,   0.9093857,   0.16841137, 1.06925,    -1.2250332, 1.3819592,
+    0.9093857,   0.16841137,  1.06925,    -1.2250332,  1.3819592,   0.9093857,  0.16841137, 1.06925,    -1.2250332,
+    1.3819592,   0.9093857,   0.16841137, 1.06925,     -1.2250332,  1.3819592,  0.9093857,  0.16841137, 1.06925,
+    -1.2250332,  1.3819592,   0.9093857,  0.16841137,  1.06925,     -1.2250332, 1.3819592,  0.9093857,  0.16841137,
+    1.06925,     -1.2250332,  1.3819592,  0.9093857,   0.16841137,  1.06925,    -2.0274217, 2.2106676,  -0.0290440,
+    1.7902954,   2.2411635,   -1.9679148, 2.3184,      -0.08413196, 1.667052,   2.0835357,  -1.4463243, 1.679161,
+    0.562104,    0.6951983,   1.569901,   -1.2250332,  1.3819592,   0.9093857,  0.16841137, 1.06925,    -2.269022,
+    2.7831001,   -0.5071868,  2.1827135,  2.2284102,   -0.9815389,  1.7513533,  0.32030547, 0.55216146, 2.7197034,
+    -1.2250038,  1.9821385,   0.26548123, 0.5873256,   1.9155705,   -1.2250332, 1.3819592,  0.9093857,  0.16841137,
+    1.06925,     -1.2250332,  1.3819592,  0.9093857,   0.16841137,  1.06925,    -1.2250332, 1.3819592,  0.9093857,
+    0.16841137,  1.06925,     -1.2250332, 1.3819592,   0.9093857,   0.16841137, 1.06925};
+
+  ConvParameter *conv_param = new ConvParameter();
+  conv_param->input_batch_ = 2;
+  conv_param->input_h_ = 5;
+  conv_param->input_w_ = 6;
+  conv_param->input_channel_ = 3;
+  conv_param->output_h_ = 4;
+  conv_param->output_w_ = 4;
+  conv_param->output_channel_ = 5;
+  conv_param->stride_h_ = 2;
+  conv_param->stride_w_ = 2;
+  conv_param->pad_h_ = 1;
+  conv_param->pad_w_ = 1;
+
+  StrassenMatMulParameter *matmul_param = new StrassenMatMulParameter();
+  matmul_param->row_ = 16;
+  matmul_param->col_ = 5;
+  matmul_param->deep_ = 3;
+  matmul_param->a_stride_ = 3;
+  matmul_param->b_stride_ = 3;
+  matmul_param->c_stride_ = 5;
+
+  float *a_host, *b_host;
+  int size = UP_ROUND(matmul_param->row_, 8) * UP_ROUND(matmul_param->deep_, 4);
+  a_host = (float *)malloc(size * sizeof(float));
+  memset(a_host, 0, size * sizeof(float));
+  size = UP_ROUND(matmul_param->deep_, 4) * UP_ROUND(matmul_param->col_, 8);
+  b_host = (float *)malloc(size * sizeof(float));
+  memset(b_host, 0, size * sizeof(float));
+
+  bool pre_trans_input_ = true;
+  float *in_buf, *out_buf;
+  in_buf = (float *)malloc(sizeof(float) * matmul_param->row_ * matmul_param->deep_);
+  auto out = new float[160];
+  for (int batch_index = 0; batch_index < conv_param->input_batch_; batch_index++) {
+    out_buf = out + batch_index * conv_param->output_channel_ * conv_param->output_h_ * conv_param->output_w_;
+    Conv1x1InputPackFp32(in + batch_index * conv_param->input_channel_ * conv_param->input_h_ * conv_param->input_w_,
+                         in_buf, conv_param);
+    Conv1x1Fp32(in_buf, weight, bias, out_buf, conv_param, matmul_param, a_host, b_host);
+  }
+
+  EXPECT_EQ(0, lite::CompareOutputData(out, corr, 160));
   return;
 }
 

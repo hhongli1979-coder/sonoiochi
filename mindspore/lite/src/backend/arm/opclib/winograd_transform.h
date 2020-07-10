@@ -29,9 +29,9 @@
 #define OUPUT_UNIT 2
 
 // for fp32 winograd filter/input/output transform
-void WinogradFilterTransPrepare(Packed *trans_matrix, int unit, int in_channel_block_num, int out_channel_block_num);
+void WinogradFilterTransPrepare(float *trans_matrix, int unit, int in_channel_block_num, int out_channel_block_num);
 
-void WinogradInputTransPrepare(Packed *trans_matrix, InputTransFucParam *input_trans_func_param,
+void WinogradInputTransPrepare(float *trans_matrix, InputTransFucParam *input_trans_func_param,
                                ConvParameter *conv_param, int output_unit);
 
 void WinogradOutputTransPrepare(OutputTransFucParam *out_trans_func_param, ConvParameter *conv_param, int output_unit);
@@ -50,10 +50,10 @@ void WinogradInSufficientOutputUnit(const float *gemm_out, float *output_data, f
                                     float *tmp_data, OutputTransFucParam *out_trans_func_param,
                                     OutputTransformUnitFunc trans_func);
 
-void WinogradInputTransform(const float *input_data, Packed *trans_input, float *tmp_data, float *insufficient_tmp_data,
+void WinogradInputTransform(const float *input_data, float *trans_input, float *tmp_data, float *insufficient_tmp_data,
                             InputTransFucParam *input_trans_fuc_param);
 
-void WinogradFilterTransform(const float *weight_data, Packed *trans_weight, int kernel_unit, int input_unit,
+void WinogradFilterTransform(const float *weight_data, float *trans_weight, int kernel_unit, int input_unit,
                              ConvParameter *conv_param);
 
 void WinogradOutputTransform(const float *gemm_out, float *tmp_out_data, float *tmp_data, float *insufficient_tmp_data,
@@ -89,13 +89,13 @@ void Conv3x3Fp16OutputTransform(const float16_t *gemm_out, float16_t *out_data, 
                                 int start_index, int real_cal_num, int out_w_block, ConvParameter *conv_param);
 #endif
 
-// for uint8 convolution 3x3 filter/input/output transform
+// for int8 convolution 3x3 filter/input/output transform
 void Conv3x3Uint8InputUnit(int16_t *tmp_data, int16_t *trans_input_data, size_t step, int input_zp);
 
 void Conv3x3Uint8InputTransform(const int16_t *input_data, int16_t *trans_input, int16_t *tmp_data, int start_index,
                                 int real_cal_num, int out_w_block, ConvParameter *conv_param);
 
-void Conv3x3Uint8FilterTransform(const int16_t *weight_data, int16_t *trans_weight, int iC8, int output_channel,
+void Conv3x3Int8FilterTransform(const int16_t *weight_data, int16_t *trans_weight, int iC8, int output_channel,
                                  int kernel_plane);
 
 void Conv3x3Uint8OutputUnit(const int32_t *gemm_out, const int32_t *bias_data, uint8_t *output_data, bool h_not_bound,

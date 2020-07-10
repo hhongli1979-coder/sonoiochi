@@ -21,7 +21,7 @@ namespace lite {
 STATUS TfliteConcatParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
                                  const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
                                  const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                 const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, OpDefT *op,
+                                 const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, CNodeT *op,
                                  TensorCache *tensor_cache,
                                  bool quantizedModel) {
   //MS_LOGD("parse TfliteConcatParser");
@@ -36,8 +36,8 @@ STATUS TfliteConcatParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflit
   attr->n = tfliteOp->inputs.size();
 
   if (op != nullptr) {
-    op->attr.type = OpT_Concat;
-    op->attr.value = attr.release();
+    op->primitive.type = PrimitiveType_Concat;
+    op->primitive.value = attr.release();
   }
   return RET_OK;
 }

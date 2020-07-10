@@ -27,7 +27,7 @@
 void Im2ColPackUnitFp16(float16_t *input_data, ConvParameter *conv_param, float16_t *packed_input, int real_cal_num,
                         int block_index);
 
-void PackWeightFp16(float16_t *weight_data, ConvParameter *conv_param, Packed *packed_weight);
+void PackWeightFp16(float16_t *weight_data, ConvParameter *conv_param, float16_t *packed_weight);
 
 void PackWeightToC8Fp16(const float16_t *origin_weight_data, float16_t *packed_weight_data, ConvParameter *conv_param);
 
@@ -36,27 +36,26 @@ void PackWeightToC4Fp16(const float16_t *origin_weight_data, float16_t *packed_w
 void Im2ColPackUnitFp32(float *input_data, ConvParameter *conv_param, float *packed_input, int real_cal_num,
                         int block_index);
 
-void Im2ColPackUnitUint8(uint8_t *input_data, ConvParameter *conv_param, uint8_t *packed_input, int real_cal_num,
-                         int block_index);
-
+void Im2ColPackUnitInt8(uint8_t *input_data, int8_t *packed_input, int real_cal_num, int block_index,
+                        int32_t *input_sum, ConvParameter *conv_param);
 
 void Conv1x1InputPackFp32(const float *src, float *dst, ConvParameter *conv_param);
 
-void PackInputToC8Uint8(const uint8_t *input_data, int16_t *packed_input, ConvParameter *conv_param);
+void PackInputToC8Int8(const uint8_t *input_data, int16_t *packed_input, ConvParameter *conv_param);
 
 void StrassenPackA(const float *src, float *dst, int row, int col, int stride);
 
 void StrassenPackB(const float *src, float *dst, int row, int col, int stride);
 
-void PackWeightFp32(float *weight_data, ConvParameter *conv_param, Packed *packed_weight);
+void PackWeightFp32(float *weight_data, ConvParameter *conv_param, float *packed_weight);
 
-void PackWeightUint8(uint8_t *weight_data, ConvParameter *conv_param, Packed *packed_weight);
+void PackWeightInt8(uint8_t *weight_data, ConvParameter *conv_param, int8_t *packed_weight, int32_t *weight_sum);
 
-void PackWeightToC8Uint8(const uint8_t *origin_weight_data, int16_t *packed_weight_data, ConvParameter *conv_param);
+void PackWeightToC8Int8(const uint8_t *origin_weight_data, int16_t *packed_weight_data, ConvParameter *conv_param);
 
-void PackWeightToC4Fp32(const float *origin_weight_data, float *packed_weight_data, ConvParameter *conv_param);
+void PackNHWCToC4Fp32(const float *src, float *dst, int batch, int plane, int channel);
 
-inline void UnpackToChwFp32(float *src_ptr, float *dst_ptr, int channel, int h, int w) {
+inline void UnpackHwcToChwFp32(float *src_ptr, float *dst_ptr, int channel, int h, int w) {
   int cur = 0;
   for (int i = 0; i < channel; i++) {
     auto plane = i / BLOCK;
@@ -92,7 +91,7 @@ inline void C4UnpackToHwcFp32(float *src_ptr, float *dst_ptr, int channel, int h
   }
 }
 
-inline void C4UnpackToHwcUint8(uint8_t *src_ptr, uint8_t *dst_ptr, int channel, int h, int w) {
+inline void C4UnpackToHwcInt8(uint8_t *src_ptr, uint8_t *dst_ptr, int channel, int h, int w) {
   int cur = 0;
   for (int j = 0; j < h * w; j++) {
     for (int i = 0; i < channel; i++) {

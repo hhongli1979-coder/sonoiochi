@@ -15,6 +15,7 @@
  */
 
 #include "mindspore/lite/src/executor.h"
+#include "include/errorcode.h"
 
 namespace mindspore::lite {
 int Executor::Run(std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator) {
@@ -39,6 +40,6 @@ int Executor::Run(std::vector<kernel::LiteKernel *> &kernels, Allocator *allocat
       }
     }
   }
-  return 0;
+  return RET_OK;
 }
 }  // namespace mindspore::lite

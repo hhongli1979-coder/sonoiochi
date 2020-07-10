@@ -44,6 +44,10 @@ set(TEST_LITE_SRC
         ${SRC_DIR}/utils/lite/graph_utils_extends.cc
         ${SRC_DIR}/pipeline/static_analysis/dshape.cc
         ${SRC_DIR}/pipeline/lite/static_analysis/abstract_base.cc
+
+        ${LITE_DIR}/src/ops/conv.cc
+        ${LITE_DIR}/src/ops/pooling.cc
+
         ${LITE_DIR}/src/runtime/allocator.cc
         ${LITE_DIR}/src/runtime/runtime_api.cc
         ${LITE_DIR}/src/runtime/thread_pool.cc
@@ -54,6 +58,7 @@ set(TEST_LITE_SRC
         ${LITE_DIR}/src/kernel_factory.cc
         ${LITE_DIR}/src/kernel_registry.cc
         ${LITE_DIR}/src/lite_kernel.cc
+        ${LITE_DIR}/src/lite_session.cc
         ${LITE_DIR}/src/model.cc
         ${LITE_DIR}/src/populate_parameter.cc
         ${LITE_DIR}/src/scheduler.cc
@@ -149,9 +154,9 @@ set(TEST_KERNEL_SRC
         ${LITE_DIR}/src/backend/arm/opclib/rank.cc
         ${LITE_DIR}/src/backend/arm/opclib/fill.cc
         ${LITE_DIR}/src/backend/arm/opclib/local_response_norm.cc
-        ${LITE_DIR}/src/backend/arm/uint8/convolution_uint8.cc
-        ${LITE_DIR}/src/backend/arm/uint8/convolution_3x3_uint8.cc
-        ${LITE_DIR}/src/backend/arm/uint8/concat_uint8.cc
+        ${LITE_DIR}/src/backend/arm/int8/convolution_int8.cc
+        ${LITE_DIR}/src/backend/arm/int8/convolution_3x3_int8.cc
+        ${LITE_DIR}/src/backend/arm/int8/concat_int8.cc
         )
 
 if (PLATFORM_ARM64)
@@ -208,16 +213,16 @@ set(TEST_SRC
         ${TEST_DIR}/kernel/cpu/arm/fp32/mat_add_fp32_test.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/range_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/strassen_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/uint8/convolution_uint8_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/arg_min_max_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/arithmetic_self_fp32_test.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/concat_fp32_test.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/ceil_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/uint8/convolution_uint8_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/int8/convolution_int8_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/arithmetic_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/fill_fp32_test.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/rank_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/local_response_norm_fp32_tests.cc
+        ${TEST_DIR}/device/cpu/arm/infer_test.cc
         ${TEST_DIR}../../../../mindspore/ccsrc/tools/lite/common/utils.cc
         ${LITE_DIR}/tools/common/file_utils.cc
 )

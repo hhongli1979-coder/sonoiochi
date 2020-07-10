@@ -32,7 +32,6 @@ class Convolution3x3CPUKernel : public ConvolutionBaseCPUKernel {
       : ConvolutionBaseCPUKernel(parameter, inputs, outputs) {};
   ~Convolution3x3CPUKernel() override {
     free(transformed_filter_addr_);
-    free(bias_data_);
   };
 
   int Init() override;
@@ -41,7 +40,6 @@ class Convolution3x3CPUKernel : public ConvolutionBaseCPUKernel {
 
  private:
   float *transformed_filter_addr_{};
-  float *bias_data_{};
 };
 void ProcessFilter(float *origin_weight, float *dst_weight, ConvParameter *conv_param);
 }  // namespace mindspore::kernel

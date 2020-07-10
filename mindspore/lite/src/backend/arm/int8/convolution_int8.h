@@ -14,27 +14,24 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_UINT8_CONVOLUTION_3X3_UINT8_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_UINT8_CONVOLUTION_3X3_UINT8_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_UINT8_CONVOLUTION_INT8_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_UINT8_CONVOLUTION_INT8_H_
 
 #include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
-//
 #include "src/backend/arm/opclib/opclib.h"
-#include "src/backend/arm/opclib/winograd_transform.h"
 #include "src/backend/arm/base/convolution_base.h"
 
 namespace mindspore::kernel {
-class Convolution3x3Uint8CPUKernel : public ConvolutionBaseCPUKernel {
+class ConvolutionInt8CPUKernel : public ConvolutionBaseCPUKernel {
  public:
-  Convolution3x3Uint8CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                               const std::vector<tensor::Tensor *> &outputs)
+  ConvolutionInt8CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+                            const std::vector<tensor::Tensor *> &outputs)
       : ConvolutionBaseCPUKernel(parameter, inputs, outputs) {};
-  ~Convolution3x3Uint8CPUKernel() override {
-    free(transformed_filter_addr_);
-    free(input_data_);
-    free(bias_data_);
+  ~ConvolutionInt8CPUKernel() override {
+    delete conv_param_;
+    free(packed_weight_);
   };
 
   int Init() override;
@@ -42,11 +39,9 @@ class Convolution3x3Uint8CPUKernel : public ConvolutionBaseCPUKernel {
   int Run() override;
 
  private:
-  int16_t *transformed_filter_addr_{};
-  int16_t *input_data_{};
-  int32_t *bias_data_{};
+  ConvParameter *conv_param_{};
+  int8_t *packed_weight_;
 };
-void ProcessFilterUint8(uint8_t *origin_weight, int16_t *dst_weight, ConvParameter *conv_param);
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_UINT8_CONVOLUTION_3X3_UINT8_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_UINT8_CONVOLUTION_INT8_H_

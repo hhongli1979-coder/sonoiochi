@@ -40,7 +40,7 @@ class PoolingCPUKernel : public LiteKernel {
   int OnnxPadding(int input_w, int input_h, int &output_w, int &output_h);
 
   int Init() override;
-  int InferShape() override;
+  int InferShape();
   int ReSize() override;
   int Run() override;
 

@@ -15,7 +15,7 @@
  */
 
 #include "src/backend/arm/fp16/convolution_3x3_fp16.h"
-#include "schema/anf_ir_generated.h"
+#include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 
 using mindspore::kernel::OP_ARCH::kCPU;
@@ -42,15 +42,20 @@ void ProcessFilterFp16(float16_t *origin_weight, float16_t *dst_weight, ConvPara
 }
 
 int Convolution3x3FP16CPUKernel::Init() {
-  // todo other initialization
+  ConvolutionBaseCPUKernel::Init();
   auto input_channel = ((ConvParameter *)opParameter)->input_channel_;
   auto output_channel = ((ConvParameter *)opParameter)->output_channel_;
   int iC8 = UP_DIV(input_channel, C8NUM);
   int oC8 = UP_DIV(output_channel, C8NUM);
+  // init weight
   size_t transformed_size = iC8 * C8NUM * oC8 * C8NUM * 36 * sizeof(float16_t);
   transformed_filter_addr_ = (float16_t *)malloc(transformed_size);
   memset(transformed_filter_addr_, 0, transformed_size);
+  float16_t *weight_data = reinterpret_cast<float16_t *>(inputs_.at(kWeightIndex)->Data());
+  ProcessFilterFp16(weight_data, transformed_filter_addr_, (ConvParameter *)opParameter);
 
+
+  // init bias
   size_t new_bias_size = oC8 * C8NUM * sizeof(float16_t);
   bias_data_ = reinterpret_cast<float16_t *>(malloc(new_bias_size));
   memset(bias_data_, 0, new_bias_size);
@@ -60,9 +65,6 @@ int Convolution3x3FP16CPUKernel::Init() {
   } else {
     MS_ASSERT(inputs_.size() == kInputSize1);
   }
-
-  float16_t * weight_data = reinterpret_cast<float16_t *>(inputs_.at(kWeightIndex)->Data());
-  ProcessFilterFp16(weight_data, transformed_filter_addr_, (ConvParameter *)opParameter);
   return 0;
 }
 
@@ -72,15 +74,14 @@ int Convolution3x3FP16CPUKernel::Run() {
   auto input_tensor = inputs_.at(kInputIndex);
   auto input_addr = reinterpret_cast<float16_t *>(input_tensor->Data());
   auto output_addr = reinterpret_cast<float16_t *>(outputs_.at(kOutputIndex)->Data());
-
-  Conv3x3Fp16(input_addr, transformed_filter_addr_, bias_data_, output_addr, ((ConvParameter *)opParameter));
+  Conv3x3Fp16(input_addr, transformed_filter_addr_, reinterpret_cast<float16_t *>(bias_data_), output_addr,
+              ((ConvParameter *)opParameter));
   return 0;
 }
 
 kernel::LiteKernel *CpuConv3x3Fp16KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                const std::vector<tensor::Tensor *> &outputs,
-                                                OpParameter *opParameter, const lite::Context *ctx,
-                                                const kernel::KernelKey &desc) {
+                                                const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                                const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Conv2D);
   auto *kernel = new Convolution3x3FP16CPUKernel((OpParameter *)opParameter, inputs, outputs);

@@ -15,7 +15,7 @@
  */
 
 #include "src/backend/arm/fp16/convolution_fp16.h"
-#include "schema/anf_ir_generated.h"
+#include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 
 using mindspore::kernel::OP_ARCH::kCPU;
@@ -25,13 +25,36 @@ using mindspore::schema::PrimitiveType_Conv2D;
 
 namespace mindspore::kernel {
 int ConvolutionFP16CPUKernel::Init() {
+  ConvolutionBaseCPUKernel::Init();
   auto conv_param = (ConvParameter *)opParameter;
-  conv_param->input_channel_ = this->inputs_.at(kInputIndex)->shape().at(kNHWC_C);
-  conv_param->output_channel_ = this->inputs_.at(kOutputIndex)->shape().at(kNHWC_N);
-  InitConvParam(conv_param);
+  int tile_num = 8;
+  int inchannel_block = 4;
+  int kernel_h = conv_param->kernel_h_;
+  int kernel_w = conv_param->kernel_w_;
+  int in_channel = conv_param->input_channel_;
+  int out_channel = conv_param->output_channel_;
+  int oc8 = UP_DIV(out_channel, C8NUM);
+  int kernel_block = UP_DIV(out_channel, tile_num);
+  int channel_block = UP_DIV(in_channel, inchannel_block);
+  int kernel_plane = kernel_h * kernel_w;
+  int pack_weight_size = kernel_block * channel_block * tile_num * inchannel_block * kernel_plane;
+
+  // init weight
   float16_t *origin_weight = reinterpret_cast<float16_t *>(inputs_.at(kWeightIndex)->Data());
-  packed_weight_ = new Packed;
+  packed_weight_ = reinterpret_cast<float16_t *>(malloc(pack_weight_size * sizeof(float16_t)));
+  memset(packed_weight_, 0, pack_weight_size * sizeof(float16_t));
   PackWeightFp16(origin_weight, (ConvParameter *)opParameter, packed_weight_);
+
+  // init bias
+  bias_data_ = reinterpret_cast<float16_t *>(malloc(oc8 * C8NUM * sizeof(float16_t)));
+  if (inputs_.size() == kInputSize2) {
+    auto ori_bias = reinterpret_cast<float *>(inputs_.at(kBiasIndex)->Data());
+    memcpy(bias_data_, ori_bias, out_channel * sizeof(float16_t));
+  } else if (inputs_.size() == kInputSize1) {
+    memset(bias_data_, 0, out_channel * sizeof(float16_t));
+  } else {
+    MS_LOG(ERROR) << "inputs size should be 2 or 3.";
+  }
   return 0;
 }
 
@@ -40,27 +63,15 @@ int ConvolutionFP16CPUKernel::ReSize() { return 0; }
 int ConvolutionFP16CPUKernel::Run() {
   auto input_tensor = inputs_.at(kInputIndex);
   auto input_addr = reinterpret_cast<float16_t *>(input_tensor->Data());
-  float16_t *bias_addr = nullptr;
-  if (inputs_.size() == kInputSize2) {
-    bias_addr = reinterpret_cast<float16_t *>(inputs_.at(kBiasIndex)->Data());
-  } else if (inputs_.size() == kInputSize1) {
-    size_t bias_size = ((ConvParameter *)opParameter)->output_channel_ * sizeof(float16_t);
-    auto zero_bias = static_cast<float16_t *>(malloc(bias_size));
-    memset(zero_bias, 0, bias_size);
-    bias_addr = zero_bias;
-  } else {
-    MS_LOG(ERROR) << "inputs size should be 2 or 3.";
-  }
   auto output_addr = reinterpret_cast<float16_t *>(outputs_.at(kOutputIndex)->Data());
-
-  ConvFp16(input_addr, packed_weight_, bias_addr, output_addr, ((ConvParameter *)opParameter));
+  ConvFp16(input_addr, packed_weight_, reinterpret_cast<float16_t *>(bias_data_), output_addr,
+           ((ConvParameter *)opParameter));
   return 0;
 }
 
 kernel::LiteKernel *CpuConvFp16KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                             const std::vector<tensor::Tensor *> &outputs,
-                                             OpParameter *opParameter, const lite::Context *ctx,
-                                             const kernel::KernelKey &desc) {
+                                             const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                             const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Conv2D);
   //  parameter->name = opDef.name()->str().data();

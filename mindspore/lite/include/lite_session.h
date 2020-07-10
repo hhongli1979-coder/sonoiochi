@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_INCLUDE_MS_LITE_INFERENCE_H
-#define MINDSPORE_INCLUDE_MS_LITE_INFERENCE_H
+#ifndef MINDSPORE_INCLUDE_MS_LITE_LITE_SESSION_H
+#define MINDSPORE_INCLUDE_MS_LITE_LITE_SESSION_H
 
 #include <memory>
 #include <vector>
@@ -23,37 +23,24 @@
 #include "include/ms_tensor.h"
 #include "include/model.h"
 #include "include/context.h"
-#include "schema/anf_ir_generated.h"
+#include "schema/model_generated.h"
 
 namespace mindspore {
-namespace kernel {
-class LiteKernel;
-}
-namespace lite {
+namespace session {
 class MS_API LiteSession {
  public:
   virtual ~LiteSession() = default;
 
   static LiteSession *CreateSession(lite::Context *context);
 
-  virtual int CompileGraph(const Model *model);
+  virtual int CompileGraph(lite::Model *model) = 0;
 
-  virtual std::vector<tensor::MSTensor *> GetInputs();
+  virtual std::vector<tensor::MSTensor *> GetInputs() = 0;
 
-  virtual std::vector<mindspore::tensor::MSTensor *> RunGraph();
+  virtual int RunGraph() = 0;
 
-  virtual std::vector<tensor::MSTensor *> GetOutputs();
-
- protected:
-  explicit LiteSession(Context *context) : context(context){};
-  int ConvertTensors(const lite::Model *model);
-  int ConvertKernels(const lite::Model *model, Context *context);
-
- protected:
-  Context *context = nullptr;
-  std::vector<kernel::LiteKernel *> kernels;
-  std::vector<tensor::Tensor *> tensors;
+  virtual std::vector<tensor::MSTensor *> GetOutputs() = 0;
 };
-}
-}  // namespace mindspore::lite
-#endif  // MINDSPORE_INCLUDE_MS_LITE_INFERENCE_H
+}  // namespace session
+}  // namespace mindspore
+#endif  // MINDSPORE_INCLUDE_MS_LITE_LITE_SESSION_H

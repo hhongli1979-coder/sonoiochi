@@ -14,18 +14,14 @@
  * limitations under the License.
  */
 
-#include <climits>
 #include <cmath>
 #include <iostream>
 #include <memory>
 #include "utils/base_ref_utils.h"
-
-#include "mindspore/lite/schema/inner/anf_ir_generated.h"
+#include "mindspore/lite/schema/inner/model_generated.h"
 #include "mindspore/lite/include/model.h"
 #include "mindspore/lite/src/train/train_session.h"
 #include "tests/ut/cpp/common/common_test.h"
-#include "tools/lite/common/file_utils.h"
-#include "utils/context/ms_context.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
@@ -33,64 +29,6 @@ class TrainTest : public UT::Common {
  public:
   TrainTest() {}
 };
-
-char *ReadFile(const char *file, size_t *size) {
-  if (file == nullptr) {
-    // MS_LOG(ERROR)("file is nullptr");
-    return nullptr;
-  }
-  MS_ASSERT(size != nullptr);
-  //  std::string realPath = RealPath(file);
-  std::string path = std::string(file);
-  std::ifstream ifs(path);
-  if (!ifs.good()) {
-    // MS_LOG(ERROR)("file: %s is not exist", realPath.c_str());
-    return nullptr;
-  }
-
-  if (!ifs.is_open()) {
-    // MS_LOG(ERROR)("file: %s open failed", realPath.c_str());
-    return nullptr;
-  }
-
-  ifs.seekg(0, std::ios::end);
-  *size = ifs.tellg();
-  std::unique_ptr<char> buf(new (std::nothrow) char[*size]);
-  if (buf == nullptr) {
-    // MS_LOG(ERRO5R)("malloc buf failed, file:%s", realPath.c_str());
-    ifs.close();
-    return nullptr;
-  }
-
-  ifs.seekg(0, std::ios::beg);
-  ifs.read(buf.get(), *size);
-  ifs.close();
-
-  return buf.release();
-}
-
-void CompareOutput(float *output_data, std::string file_path) {
-  size_t output_size;
-  auto ground_truth = reinterpret_cast<float *>(ReadFile(file_path.c_str(), &output_size));
-  size_t output_num = 1 * 32 * 28 * 28;  // output_size / sizeof(float);
-  printf("output num : %zu\n", output_num);
-
-  float error = 0;
-  for (size_t i = 0; i < output_num; i++) {
-    float abs = fabs(output_data[i] - ground_truth[i]);
-    if (abs > 0.00001) {
-      error += abs;
-    }
-  }
-  error /= output_num;
-  if (error < 0.005) {
-    printf("Congratulations!! Output is equal to ground truth !\n");
-    printf("bias: %f %%\n", error * 100);
-  } else {
-    printf("has accuracy error!\n");
-    printf("%f %%\n", error * 100);
-  }
-}
 
 TEST_F(TrainTest, TestConvNode) {
   auto meta_graph = std::make_shared<schema::MetaGraphT>();
@@ -132,10 +70,13 @@ TEST_F(TrainTest, TestConvNode) {
   weight->dataType = TypeId::kNumberTypeFloat32;
   weight->dims = {32, 3, 3, 3};
 
+  auto buf = new char*[1];
   //================================================================
   size_t weight_size;
   std::string weight_path = "./convfp32_weight_32_3_3_3.bin";
-  auto weight_data_temp = reinterpret_cast<float *>(ReadFile(weight_path.c_str(), &weight_size));
+  ReadFile(weight_path.c_str(), &weight_size, buf);
+  ASSERT_NE(nullptr, buf[0]);
+  auto weight_data_temp = reinterpret_cast<float *>(buf[0]);
   ASSERT_NE(nullptr, weight_data_temp);
   weight->data.resize(sizeof(float) * 32 * 3 * 3 * 3);
 
@@ -157,13 +98,12 @@ TEST_F(TrainTest, TestConvNode) {
   builder.Finish(offset);
   size_t size = builder.GetSize();
   const char *content = (char *)builder.GetBufferPointer();
-  const std::string strstub = "";
 
   auto func_graph = lite::Model::Import(content, size);
   ASSERT_NE(nullptr, func_graph);
   auto session = new session::TrainSession();//inference::MSSession::CreateSession(kCPUDevice, 0);
   ASSERT_NE(nullptr, session);
-  auto graphId = session->CompileGraph(NOT_NULL(std::shared_ptr<FuncGraph>(func_graph)));
+  auto graphId = session->CompileGraph(NOT_NULL(func_graph));
 
   auto inTensor = new tensor::Tensor(TypeId::kNumberTypeFloat32, {1, 28, 28, 3});
   ASSERT_NE(nullptr, inTensor);
@@ -174,7 +114,9 @@ TEST_F(TrainTest, TestConvNode) {
   //===================================================
   size_t input_size;
   std::string input_path = "./convfp32_input_1_28_28_3.bin";
-  auto input_data = reinterpret_cast<float *>(ReadFile(input_path.c_str(), &input_size));
+  ReadFile(input_path.c_str(), &input_size, buf);
+  ASSERT_NE(nullptr, buf[0]);
+  auto input_data = reinterpret_cast<float *>(buf[0]);
   ASSERT_NE(nullptr, input_data);
   //===================================================
   memcpy(data, input_data, input_size);
@@ -193,7 +135,9 @@ TEST_F(TrainTest, TestConvNode) {
   //===================================================
   size_t output_size;
   std::string output_path = "./convfp32_out_1_28_28_32.bin";
-  auto output_data = reinterpret_cast<float *>(ReadFile(output_path.c_str(), &output_size));
+  ReadFile(output_path.c_str(), &input_size, buf);
+  ASSERT_NE(nullptr, buf[0]);
+  auto output_data = reinterpret_cast<float *>(buf[0]);
   ASSERT_NE(nullptr, output_data);
   //===================================================
   ASSERT_EQ(output_size, runOutput->Size());

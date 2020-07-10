@@ -20,7 +20,7 @@
 #include <vector>
 #include "src/lite_kernel.h"
 #include "src/backend/arm/opclib/arithmetic.h"
-#include "schema/anf_ir_generated.h"
+#include "schema/model_generated.h"
 #include "ir/anf.h"
 
 using mindspore::schema::PrimitiveType_Add;
@@ -65,7 +65,7 @@ class ArithmeticCPUKernel : public LiteKernel {
   void InitKernel(const CNodePtr &kernel_node);
 
   int Init() override;
-  int InferShape() override;
+  int InferShape();
   int ReSize() override;
   int Run() override;
 

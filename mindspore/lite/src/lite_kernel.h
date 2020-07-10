@@ -50,6 +50,10 @@ class LiteKernel : public KernelMod {
     this->out_kernel_.clear();
   };
 
+  ~LiteKernel() override {
+    delete desc;
+  }
+
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
     return false;
@@ -63,7 +67,6 @@ class LiteKernel : public KernelMod {
 
   virtual int Prepare() { return -1; };
   virtual int Init() { return -1; };
-  virtual int InferShape() { return -1; };
   virtual int ReSize() { return -1; }
   virtual int Run() { return -1; }
 

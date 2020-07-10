@@ -17,24 +17,22 @@
 #ifndef MINDSPORE_LITE_INCLUDE_MODEL_H
 #define MINDSPORE_LITE_INCLUDE_MODEL_H
 
-#include "mindspore/lite/schema/anf_ir_generated.h"
+#include "schema/model_generated.h"
 #include "ir/func_graph.h"
 #include "src/ops/ops.h"
 
-namespace mindspore::lite {
-#ifdef SUPPORT_TRAIN
+namespace mindspore {
 //class FuncGraph;
-class Model : public FuncGraph {
-#else
-class Model {
-#endif
+namespace lite {
+class Model : public mindspore::FuncGraph {
  public:
-  static Model *Import(const char *model_buf, size_t size);
+  static std::shared_ptr<Model> Import(const char *model_buf, size_t size);
   Model() = default;
   explicit Model(const schema::MetaGraph *graph) : meta_graph(graph) {}
-  virtual ~Model() = default;
+  ~Model() override = default;
   const lite::Primitive *GetOp(const std::string &name) const;
   const schema::MetaGraph *GetMetaGraph() const;
+  void FreeGraph();
 
  protected:
   int BuildOps();
@@ -43,6 +41,7 @@ class Model {
   const schema::MetaGraph *meta_graph = nullptr;
   std::map<std::string, lite::Primitive *> ops;
 };
+}
 }  // namespace mindspore::lite
 
 #endif  // MINDSPORE_LITE_INCLUDE_MODEL_H

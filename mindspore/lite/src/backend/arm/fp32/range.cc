@@ -15,7 +15,7 @@
  */
 
 #include "src/backend/arm/fp32/range.h"
-#include "schema/anf_ir_generated.h"
+#include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 
 using mindspore::kernel::OP_ARCH::kCPU;
@@ -24,14 +24,19 @@ using mindspore::schema::PrimitiveType_Range;
 
 namespace mindspore::kernel {
 
+namespace {
+constexpr int kInputNum = 0;
+constexpr int kOutputNum = 1;
+}  // namespace
+
 int RangeCPUKernel::Init() { return 0; }
 
 int RangeCPUKernel::InferShape() {
-  if (0 != this->inputs_.size()) {
+  if (kInputNum != this->inputs_.size()) {
     MS_LOG(ERROR) << "Range should not have  inputs " << this->inputs_.size();
     return -1;
   }
-  if (1 != this->outputs_.size()) {
+  if (kOutputNum != this->outputs_.size()) {
     MS_LOG(ERROR) << "Range should have one outputs " << this->outputs_.size();
     return -1;
   }
@@ -40,6 +45,11 @@ int RangeCPUKernel::InferShape() {
   size_t limit = ((RangeParameter *)opParameter)->limit_;
   size_t delta = ((RangeParameter *)opParameter)->delta_;
   auto dType = (TypeId)((RangeParameter *)opParameter)->dType_;
+
+  if (delta < 0 && start < limit) {
+    MS_LOG(ERROR) << " When delta < 0, start >= limit";
+    return -1;
+  }
 
   auto out_tensor = outputs_.front();
   MS_ASSERT(out_tensor != nullptr);

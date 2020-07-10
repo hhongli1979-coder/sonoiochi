@@ -15,7 +15,7 @@
  */
 
 #include "src/backend/arm/fp32/rank.h"
-#include "schema/anf_ir_generated.h"
+#include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 
 using mindspore::kernel::OP_ARCH::kCPU;
@@ -24,14 +24,19 @@ using mindspore::schema::PrimitiveType_Rank;
 
 namespace mindspore::kernel {
 
+namespace {
+constexpr int kInputNum = 1;
+constexpr int kOutputNum = 1;
+}  // namespace
+
 int RankCPUKernel::Init() { return 0; }
 
 int RankCPUKernel::InferShape() {
-  if (1 != this->inputs_.size()) {
+  if (kInputNum != this->inputs_.size()) {
     MS_LOG(ERROR) << "Rank should  have  one inputs " << this->inputs_.size();
     return -1;
   }
-  if (1 != this->outputs_.size()) {
+  if (kOutputNum != this->outputs_.size()) {
     MS_LOG(ERROR) << "Rank should have one outputs " << this->outputs_.size();
     return -1;
   }

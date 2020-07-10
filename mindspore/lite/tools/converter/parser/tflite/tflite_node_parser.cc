@@ -21,7 +21,7 @@
 namespace mindspore {
 namespace lite {
 STATUS TfliteNodeParser::CopyTfliteTensorData(const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                       const tflite::TensorT *tflite_tensor, mindspore::lite::TensorDefT *tensor) {
+                                       const tflite::TensorT *tflite_tensor, TensorT *tensor) {
   auto count = 1;
   std::for_each(tflite_tensor->shape.begin(), tflite_tensor->shape.end(), [&](int32_t sha) { count *= sha; });
   auto data_size = count * GetDataTypeSize(TypeId(tensor->dataType));
@@ -46,7 +46,7 @@ STATUS TfliteNodeParser::ParseWeight(const std::vector<tflite::TensorT *> &weigh
   for (const auto &weight_tensor : weight_tenosrs) {
     auto idx = tensor_cache->FindTensor(weight_tensor->name);
     if (idx < 0) {
-      std::unique_ptr<TensorDefT> tensor(new TensorDefT);
+      std::unique_ptr<TensorT> tensor(new TensorT);
       tensor->dataType = GetTfliteDataType(weight_tensor->type);
       tensor->dims = weight_tensor->shape;
       tensor->refCount = MSCONST_WEIGHT_REFCOUNT;
@@ -68,7 +68,7 @@ STATUS TfliteNodeParser::ParseBias(const std::vector<tflite::TensorT *> &bias_te
   for (const auto &bias_tensor : bias_tensors) {
     auto idx = tensor_cache->FindTensor(bias_tensor->name);
     if (idx < 0) {
-      std::unique_ptr<TensorDefT> tensor(new TensorDefT);
+      std::unique_ptr<TensorT> tensor(new TensorT);
       tensor->dataType = GetTfliteDataType(bias_tensor->type);
       tensor->dims = bias_tensor->shape;
       tensor->refCount = MSCONST_WEIGHT_REFCOUNT;

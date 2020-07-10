@@ -20,31 +20,30 @@
 #include "src/backend/arm/opclib/op_base.h"
 
 struct PoolingParameter {
-    OpParameter op_parameter;
-    bool global_;
-    int window_w_;
-    int window_h_;
-    int input_w_;
-    int input_h_;
-    int input_batch_;
-    int input_channel_;
-    int output_w_;
-    int output_h_;
-    int output_batch_;
-    int output_channel_;
-    char pad_mode_[100];
-    int pad_u_;
-    int pad_d_;
-    int pad_l_;
-    int pad_r_;
-    int stride_w_;
-    int stride_h_;
-    char pool_mode_[100];
-    char round_mode_[100];
-    char fmk_type_[100];
-    char quant_type_[100];
+  OpParameter op_parameter;
+  bool global_;
+  int window_w_;
+  int window_h_;
+  int input_w_;
+  int input_h_;
+  int input_batch_;
+  int input_channel_;
+  int output_w_;
+  int output_h_;
+  int output_batch_;
+  int output_channel_;
+  int pad_u_;
+  int pad_d_;
+  int pad_l_;
+  int pad_r_;
+  int stride_w_;
+  int stride_h_;
+  PadModeEnum pad_mode_;
+  RoundModeEnum round_mode_;
+  PoolModeEnum pool_mode_;
+  FmkTYpeEnum fmk_type_;
+  QuantTypeEnum quant_type_;
 };
-
 
 void AvgPooling(const float *input_ptr, float *output_ptr, PoolingParameter *pooling_param);
 

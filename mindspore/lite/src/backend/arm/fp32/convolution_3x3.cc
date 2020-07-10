@@ -15,7 +15,7 @@
  */
 
 #include "src/backend/arm/fp32/convolution_3x3.h"
-#include "schema/anf_ir_generated.h"
+#include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 
 using mindspore::kernel::OP_ARCH::kCPU;
@@ -35,23 +35,27 @@ void ProcessFilter(float *origin_weight, float *dst_weight, ConvParameter *conv_
   auto tmp_addr = (float *)malloc(tmp_size);
   memset(tmp_addr, 0, tmp_size);
 
-  PackWeightToC4Fp32(origin_weight, tmp_addr, conv_param);
+  PackNHWCToC4Fp32(origin_weight, tmp_addr, output_channel, kernel_plane, input_channel);
   Conv3x3Fp32FilterTransform(tmp_addr, dst_weight, iC4, output_channel, kernel_plane);
 
   free(tmp_addr);
 }
 
 int Convolution3x3CPUKernel::Init() {
-  // todo other initialization
+  ConvolutionBaseCPUKernel::Init();
   auto input_channel = ((ConvParameter *)opParameter)->input_channel_;
   auto output_channel = ((ConvParameter *)opParameter)->output_channel_;
   int iC4 = UP_DIV(input_channel, C4NUM);
   int oC4 = UP_DIV(output_channel, C4NUM);
   int k_plane = 16;
+  // init weight
   size_t transformed_size = iC4 * C4NUM * oC4 * C4NUM * k_plane * sizeof(float);
   transformed_filter_addr_ = (float *)malloc(transformed_size);
   memset(transformed_filter_addr_, 0, transformed_size);
+  auto weight_data = reinterpret_cast<float *>(inputs_.at(kWeightIndex)->Data());
+  ProcessFilter(weight_data, transformed_filter_addr_, (ConvParameter *)opParameter);
 
+  // init bias
   size_t new_bias_size = oC4 * C4NUM * sizeof(float);
   bias_data_ = reinterpret_cast<float *>(malloc(new_bias_size));
   memset(bias_data_, 0, new_bias_size);
@@ -61,9 +65,6 @@ int Convolution3x3CPUKernel::Init() {
   } else {
     MS_ASSERT(inputs_.size() == kInputSize1);
   }
-
-  auto weight_data = reinterpret_cast<float *>(inputs_.at(kWeightIndex)->Data());
-  ProcessFilter(weight_data, transformed_filter_addr_, (ConvParameter *)opParameter);
   return 0;
 }
 
@@ -74,14 +75,14 @@ int Convolution3x3CPUKernel::Run() {
   auto input_addr = reinterpret_cast<float *>(input_tensor->Data());
   auto output_addr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
 
-  Conv3x3Fp32(input_addr, transformed_filter_addr_, bias_data_, output_addr, ((ConvParameter *)opParameter));
+  Conv3x3Fp32(input_addr, transformed_filter_addr_, reinterpret_cast<float *>(bias_data_), output_addr,
+              ((ConvParameter *)opParameter));
   return 0;
 }
 
 kernel::LiteKernel *CpuConv3x3Fp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                const std::vector<tensor::Tensor *> &outputs,
-                                                OpParameter *opParameter, const lite::Context *ctx,
-                                                const kernel::KernelKey &desc) {
+                                                const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                                const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Conv2D);
   //  parameter->name = opDef.name()->str().data();

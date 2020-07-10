@@ -18,7 +18,7 @@
 #define CONVERTER_FLAGS_H
 
 #include "mindspore/lite/tools/common/flag_parser.h"
-#include "mindspore/lite/schema/inner/ms_generated.h"
+#include "mindspore/lite/schema/inner/anf_ir_generated.h"
 
 using namespace mindspore::schema;
 namespace mindspore {
