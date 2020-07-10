@@ -21,10 +21,10 @@ namespace lite {
 STATUS TfliteConvParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                const std::vector<std::unique_ptr<tflite::TensorT>> &tflite_tensors,
                                const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                               const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, CNodeT *op,
+                               const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, schema::CNodeT *op,
                                TensorCache *tensor_cache, bool quantizedModel) {
   //MS_LOGD("parse TfliteConvParser");
-  std::unique_ptr<Conv2DT> attr(new Conv2DT());
+  std::unique_ptr<schema::Conv2DT> attr(new schema::Conv2DT());
   const auto &tfliteAttr = tflite_op->builtin_options.AsConv2DOptions();
   if (tfliteAttr == nullptr) {
     //MS_LOGE("get op: %s attr failed", op->name.c_str());
@@ -36,14 +36,14 @@ STATUS TfliteConvParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_
   attr->dilateH = tfliteAttr->dilation_h_factor;
   attr->dilateW = tfliteAttr->dilation_w_factor;
   attr->padMode = GetPadMode(tfliteAttr->padding);
-  attr->format = Format_NHWC;
+  attr->format = schema::Format_NHWC;
   attr->activationType = GetActivationFunctionType(tfliteAttr->fused_activation_function);
   // get the conv op weight tensor
   auto weight_index = tflite_op->inputs[1];
   const auto &weight_tensor = tflite_tensors[weight_index];
   std::vector<tflite::TensorT *> weight_tensors{weight_tensor.get()};
 
-  if (RET_OK != ParseWeight(weight_tensors, tfliteModelBuffer, tensor_cache, Format_NHWC)) {
+  if (RET_OK != ParseWeight(weight_tensors, tfliteModelBuffer, tensor_cache, schema::Format_NHWC)) {
     //MS_LOGE("parse weight failed");
     return RET_ERROR;
   }
@@ -65,8 +65,8 @@ STATUS TfliteConvParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_
   // calculate pad params
 
   if (op != nullptr) {
-    op->primitive.type = PrimitiveType_Conv2D;
-    op->primitive.value = attr.release();
+    op->primitive->value.type = schema::PrimitiveType_Conv2D;
+    op->primitive->value.value = attr.release();
   }
   return RET_OK;
 }

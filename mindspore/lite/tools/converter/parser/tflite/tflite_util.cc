@@ -22,13 +22,13 @@ using namespace std;
 
 namespace mindspore {
 namespace lite {
-std::map<tflite::ActivationFunctionType, ActivationType> tfMsActivationFunctionMap{
-  {tflite::ActivationFunctionType_NONE, ActivationType_NO_ACTIVATION},
-  {tflite::ActivationFunctionType_RELU, ActivationType_RELU},
-  {tflite::ActivationFunctionType_RELU6, ActivationType_RELU6},
+std::map<tflite::ActivationFunctionType, schema::ActivationType> tfMsActivationFunctionMap{
+  {tflite::ActivationFunctionType_NONE, schema::ActivationType_NO_ACTIVATION},
+  {tflite::ActivationFunctionType_RELU, schema::ActivationType_RELU},
+  {tflite::ActivationFunctionType_RELU6, schema::ActivationType_RELU6},
 };
 
-ActivationType GetActivationFunctionType(tflite::ActivationFunctionType tfliteAFType) {
+schema::ActivationType GetActivationFunctionType(tflite::ActivationFunctionType tfliteAFType) {
   return tfMsActivationFunctionMap.at(tfliteAFType);
 }
 
@@ -68,13 +68,13 @@ TypeId GetTfliteDataType(const tflite::TensorType &tflite_data_type) {
   return iter->second;
 }
 
-PadMode GetPadMode(tflite::Padding tflite_padmode) {
+schema::PadMode GetPadMode(tflite::Padding tflite_padmode) {
   if (tflite_padmode == tflite::Padding_SAME) {
-    return lite::PadMode_SAME;
+    return schema::PadMode_SAME;
   } else if (tflite_padmode == tflite::Padding_VALID) {
-    return lite::PadMode_VALID;
+    return schema::PadMode_VALID;
   } else {
-    return lite::PadMode_NOTSET;
+    return schema::PadMode_NOTSET;
   }
 }
 
