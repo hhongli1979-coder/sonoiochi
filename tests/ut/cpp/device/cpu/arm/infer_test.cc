@@ -111,7 +111,7 @@ TEST_F(InferTest, TestConvNode) {
   context->threadNum = 4;
   auto session = session::LiteSession::CreateSession(context);
   ASSERT_NE(nullptr, session);
-  auto ret = session->CompileGraph(model);
+  auto ret = session->CompileGraph(model.get());
   ASSERT_EQ(lite::RET_OK, ret);
   auto inputs = session->GetInputs();
   ASSERT_EQ(inputs.size(), 1);
