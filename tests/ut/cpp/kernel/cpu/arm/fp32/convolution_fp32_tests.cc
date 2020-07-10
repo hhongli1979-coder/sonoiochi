@@ -32,7 +32,7 @@ class TestConvolutionFp32 : public UT::Common {
   TestConvolutionFp32(){};
 };
 
-void InitConvParamFP32(ConvParameter *conv_param) {
+void InitConvParamGroup1FP32(ConvParameter *conv_param) {
   conv_param->input_batch_ = 1;
   conv_param->input_h_ = 28;
   conv_param->input_w_ = 28;
@@ -57,10 +57,35 @@ void InitConvParamFP32(ConvParameter *conv_param) {
   conv_param->act_type_ = ACTIVATION_NONE;
 }
 
-TEST_F(TestConvolutionFp32, ConvFp32) {
+void InitConvParamGroup2FP32(ConvParameter *conv_param) {
+  conv_param->input_batch_ = 1;
+  conv_param->input_h_ = 128;
+  conv_param->input_w_ = 128;
+  conv_param->input_channel_ = 32;
+
+  conv_param->output_batch_ = 1;
+  conv_param->output_h_ = 128;
+  conv_param->output_w_ = 128;
+  conv_param->output_channel_ = 32;
+
+  conv_param->kernel_h_ = 3;
+  conv_param->kernel_w_ = 3;
+
+  conv_param->stride_h_ = 1;
+  conv_param->stride_w_ = 1;
+
+  conv_param->dilation_h_ = 1;
+  conv_param->dilation_w_ = 1;
+
+  conv_param->pad_h_ = 1;
+  conv_param->pad_w_ = 1;
+  conv_param->act_type_ = ACTIVATION_NONE;
+}
+
+TEST_F(TestConvolutionFp32, Conv) {
   // prepare stage
   auto conv_param = new ConvParameter();
-  InitConvParamFP32(conv_param);
+  InitConvParamGroup1FP32(conv_param);
 
   int k_h = conv_param->kernel_h_;
   int k_w = conv_param->kernel_w_;
@@ -121,22 +146,21 @@ TEST_F(TestConvolutionFp32, ConvFp32) {
   MS_LOG(INFO) << "TestConvolutionFp32 passed";
 }
 
-TEST_F(TestConvolutionFp32, Conv3x3Fp32) {
+TEST_F(TestConvolutionFp32, Conv3x3Test1) {
   // prepare stage
   auto conv_param = new ConvParameter();
-  InitConvParamFP32(conv_param);
+  InitConvParamGroup1FP32(conv_param);
 
   size_t weight_size;
   std::string weight_path = "./test_data/conv/convfp32_weight_32_3_3_3.bin";
   auto weight_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
 
-  size_t transformed_size = 1 * C4NUM * 8 * C4NUM * 16;
+  int ic4 = UP_DIV(conv_param->input_channel_, C4NUM);
+  int oc4 = UP_DIV(conv_param->output_channel_, C4NUM);
+  size_t transformed_size = ic4 * C4NUM * oc4 * C4NUM * 16;
   auto transformed_weight_data = new float[transformed_size];
   memset(transformed_weight_data, 0, transformed_size * sizeof(float));
   kernel::ProcessFilter(weight_data, transformed_weight_data, conv_param);
-
-  std::string file_path = "./test_data/conv/conv3x3fp32_trans_weight.txt";
-  //  mindspore::lite::WriteToTxt<float>(file_path, transformed_weight_data, transformed_size);
 
   // runtime part
   printf("Calculating runtime cost...\n");
@@ -156,7 +180,7 @@ TEST_F(TestConvolutionFp32, Conv3x3Fp32) {
     Conv3x3Fp32(input_data, transformed_weight_data, bias_data, output_data, conv_param);
   }
 
-  int loop_count = 20;
+  int loop_count = 100;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
     Conv3x3Fp32(input_data, transformed_weight_data, bias_data, output_data, conv_param);
@@ -175,16 +199,78 @@ TEST_F(TestConvolutionFp32, Conv3x3Fp32) {
   std::string output_path = "./test_data/conv/convfp32_out_1_28_28_32.bin";
   lite::CompareOutput(output_data, output_path);
 
+  free(bias_data);
+  delete conv_param;
   delete input_data;
   delete weight_data;
-  free(bias_data);
   delete[] output_data;
   delete[] transformed_weight_data;
-  delete conv_param;
-  MS_LOG(INFO) << "TestConvolutionFp32 Conv3x3 passed";
+  MS_LOG(INFO) << "TestConvolutionFp32 Conv3x3 Test1 passed";
 }
 
-TEST_F(TestConvolutionFp32, ConvWinogradFp32) {
+TEST_F(TestConvolutionFp32, Conv3x3Test2) {
+  // prepare stage
+  auto conv_param = new ConvParameter();
+  InitConvParamGroup2FP32(conv_param);
+
+  size_t weight_size;
+  std::string weight_path = "./test_data/conv/convfp32_weight_32_3_3_32.bin";
+  auto weight_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
+
+  int ic4 = UP_DIV(conv_param->input_channel_, C4NUM);
+  int oc4 = UP_DIV(conv_param->output_channel_, C4NUM);
+  size_t transformed_size = ic4 * C4NUM * oc4 * C4NUM * 16;
+  auto transformed_weight_data = new float[transformed_size];
+  memset(transformed_weight_data, 0, transformed_size * sizeof(float));
+  kernel::ProcessFilter(weight_data, transformed_weight_data, conv_param);
+
+  // runtime part
+  printf("Calculating runtime cost...\n");
+  uint64_t time_avg = 0;
+  size_t output_data_size =
+    conv_param->output_batch_ * conv_param->output_channel_ * conv_param->output_h_ * conv_param->output_w_;
+
+  size_t input_size;
+  std::string input_path = "./test_data/conv/convfp32_input_1_128_128_32.bin";
+  auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
+  auto bias_data = reinterpret_cast<float *>(malloc(UP_DIV(conv_param->output_channel_, 8) * 8 * sizeof(float)));
+  memset(bias_data, 0, UP_DIV(conv_param->output_channel_, 8) * 8 * sizeof(float));
+
+  auto output_data = new float[output_data_size];
+  // warm up loop
+  for (int i = 0; i < 3; i++) {
+    Conv3x3Fp32(input_data, transformed_weight_data, bias_data, output_data, conv_param);
+  }
+
+  int loop_count = 100;
+  auto time_start = mindspore::lite::GetTimeUs();
+  for (int i = 0; i < loop_count; i++) {
+    Conv3x3Fp32(input_data, transformed_weight_data, bias_data, output_data, conv_param);
+  }
+  auto time_end = mindspore::lite::GetTimeUs();
+  auto cost = time_end - time_start;
+  time_avg = cost / loop_count;
+  printf("single thread running time : %f ms\n", time_avg / 1000.0f);
+
+  printf("==================output data=================\n");
+  for (int i = 0; i < 20; i++) {
+    std::cout << output_data[i] << " ,";
+  }
+  std::cout << std::endl;
+
+  std::string output_path = "./test_data/conv/convfp32_out_1_128_128_32.bin";
+  lite::CompareOutput(output_data, output_path);
+
+  free(bias_data);
+  delete conv_param;
+  delete input_data;
+  delete weight_data;
+  delete[] output_data;
+  delete[] transformed_weight_data;
+  MS_LOG(INFO) << "TestConvolutionFp32 Conv3x3 Test2 passed";
+}
+
+TEST_F(TestConvolutionFp32, ConvWinograd) {
 //  auto *input_data = new float[64];
 //  auto *packed_weight = new Packed;
 //  auto *bias_data = new float[64];

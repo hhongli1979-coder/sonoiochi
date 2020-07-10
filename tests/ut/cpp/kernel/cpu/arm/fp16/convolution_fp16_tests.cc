@@ -202,7 +202,9 @@ TEST_F(TestConvolutionFp16, Conv3x3) {
   }
   std::cout << std::endl;
 
-  size_t transformed_size = 1 * C4NUM * 4 * C8NUM * 36;
+  int ic4 = UP_DIV(conv_param->input_channel_, C4NUM);
+  int oc8 = UP_DIV(conv_param->output_channel_, C8NUM);
+  size_t transformed_size = ic4 * C4NUM * oc8 * C8NUM * 36;
   auto transformed_weight_data = new float16_t[transformed_size];
   memset(transformed_weight_data, 0, transformed_size * sizeof(float16_t));
   kernel::ProcessFilterFp16(fp16_weight_data, transformed_weight_data, conv_param);

@@ -384,18 +384,14 @@ void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_dat
       int real_cal_num = (output_count - start_index) < TILE_NUM ? (output_count - start_index) : TILE_NUM;
 
       // todo multi thread
-      /*      auto tmp_tile_buffer = tile_buffer + xxx;*/
       Conv3x3Fp32InputTransform(input_data, tile_buffer, block_unit_buffer, start_index, real_cal_num, out_w_block,
                                 conv_param);
 
-      // todo GEMM
       IndirectGemmFp32_8x8(tmp_dst_buffer, tile_buffer, transed_weight, NULL, 16, ic4, UP_DIV(output_channel, 4) * 4,
                            UP_DIV(output_channel, 4) * 64 * sizeof(float), 1, 1, 0, 0);
 
       Conv3x3Fp32OutputTransform(tmp_dst_buffer, tmp_out, bias_data, start_index, real_cal_num, out_w_block,
                                  conv_param);
-      //      Conv3x3Fp32OutputTransform(tmp_dst_buffer, output_data, bias_data, start_index, real_cal_num, out_w_block,
-      //                                 conv_param);
     }
   }
 
