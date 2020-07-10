@@ -21,10 +21,12 @@ void MatrixAdd(const float *a_ptr, const float *b_ptr, float *dst, size_t a_stri
                size_t row, size_t col) {
   for (int r = 0; r < row; r++) {
     for (int c = 0; c < col; c++) {
-      int a_index = r * a_stride + c;
-      int b_index = r * b_stride + c;
-      int c_index = r * c_stride + c;
-      dst[c_index] = a_ptr[a_index] + b_ptr[b_index];
+      int a_index = c * a_stride + r * C4NUM;
+      int b_index = c * b_stride + r * C4NUM;
+      int c_index = c * c_stride + r * C4NUM;
+      for (int i = 0; i < C4NUM; i++) {
+        dst[c_index + i] = a_ptr[a_index + i] + b_ptr[b_index + i];
+      }
     }
   }
   return;
@@ -73,15 +75,19 @@ void IndirectGemmFp32_8x8(float *output, const float *input, const float *weight
 }
 #endif
 
-void PostConvFunc(float *output_ptr, const float *bias_ptr, ConvParameter *conv_param) {
-  bool relu = (conv_param->act_type_ == ACTIVATION_RELU);
-  bool relu6 = (conv_param->act_type_ == ACTIVATION_RELU6);
-  for (int hw = 0; hw < (conv_param->output_h_ * conv_param->output_w_); hw++) {
-    for (int oc = 0; oc < conv_param->output_channel_; oc++) {
-      int index = hw * conv_param->output_channel_ + oc;
-      output_ptr[index] = output_ptr[index] + bias_ptr[oc];
-      output_ptr[index] = (relu) ? (MSMAX(0, output_ptr[index])) : (output_ptr[index]);
-      output_ptr[index] = (relu6) ? (MSMIN(6, MSMAX(0, output_ptr[index]))) : (output_ptr[index]);
+void PostConvFuncFp32C4(float *out_ptr, const float *bias_ptr, size_t oc4, size_t stride, size_t plan_size,
+                        ActivationTypeEnum act_type) {
+  bool relu = (act_type == ACTIVATION_RELU);
+  bool relu6 = (act_type == ACTIVATION_RELU6);
+  for (int oc = 0; oc < oc4; oc++) {
+    for (int hw = 0; hw < plan_size; hw++) {
+      float *out = out_ptr + oc * stride + hw * C4NUM;
+      const float *bias = bias_ptr + oc * C4NUM;
+      for (int i = 0; i < 4; i++) {
+        out[i] = out[i] + bias[i];
+        out[i] = (relu) ? (MSMAX(0, out[i])) : (out[i]);
+        out[i] = (relu6) ? (MSMIN(6, MSMAX(0, out[i]))) : (out[i]);
+      }
     }
   }
   return;
@@ -91,19 +97,21 @@ void MatrixSub(const float *a_ptr, const float *b_ptr, float *dst, size_t a_stri
                size_t row, size_t col) {
   for (int r = 0; r < row; r++) {
     for (int c = 0; c < col; c++) {
-      int a_index = r * a_stride + c;
-      int b_index = r * b_stride + c;
-      int c_index = r * c_stride + c;
-      dst[c_index] = a_ptr[a_index] - b_ptr[b_index];
+      int a_index = c * a_stride + r * C4NUM;
+      int b_index = c * b_stride + r * C4NUM;
+      int c_index = c * c_stride + r * C4NUM;
+      for (int i = 0; i < C4NUM; i++) {
+        dst[c_index + i] = a_ptr[a_index + i] - b_ptr[b_index + i];
+      }
     }
   }
   return;
 }
 
-void MatrixMultiAdd(float *c11, float *c12, float *c21, float *c22, float *tmp, size_t c_stride, size_t row,
-                    size_t col) {
+void MatrixMultiAdd(float *c11, float *c12, float *c21, float *c22, float *x_ptr, size_t row, size_t col,
+                    size_t c_stride, size_t x_stride) {
   /* U2 = P1 + P6 */
-  MatrixAdd(tmp, c12, c12, col, c_stride, c_stride, row, col);
+  MatrixAdd(x_ptr, c12, c12, x_stride, c_stride, c_stride, row, col);
   /* U3 = U2 + P7 */
   MatrixAdd(c12, c21, c21, c_stride, c_stride, c_stride, row, col);
   /* U4 = U2 + P5 */

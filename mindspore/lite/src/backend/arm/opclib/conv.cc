@@ -266,9 +266,10 @@ void ConvFp32(float *input_data, float *packed_weight, const float *bias_data, f
 
 // fp32 conv1x1 strassen matmul
 void Conv1x1Fp32(const float *input_data, const float *weight_data, const float *bias_data, float *output_data,
-                 ConvParameter *conv_param, StrassenMatMulParameter *matmul_param, float *a_host, float *b_host) {
-  StrassenMatmul(input_data, weight_data, output_data, matmul_param, FP32_STRASSEN_MAX_RECURSION, 0, a_host, b_host);
-  PostConvFunc(output_data, bias_data, conv_param);
+                 ConvParameter *conv_param, StrassenMatMulParameter matmul_param) {
+  StrassenMatmul(input_data, weight_data, output_data, &matmul_param, FP32_STRASSEN_MAX_RECURSION, 0);
+  PostConvFuncFp32C4(output_data, bias_data, matmul_param.col_, matmul_param.c_stride_, matmul_param.row_,
+                     conv_param->act_type_);
 }
 
 // fp32 conv winograd
@@ -589,10 +590,10 @@ void ConvInt8(uint8_t *input_data, int8_t *packed_weight, const int32_t *bias_da
   int8_t *gemm_weight = (int8_t *)packed_weight;
   // we accumulate 4 channels per time for input blocks
   int ic4 = UP_DIV(in_channel, C4NUM);
-//  int conv_depth = kernel_h * kernel_w;
+  //  int conv_depth = kernel_h * kernel_w;
   // bytes from one output's i-th channel to the next output's i-th channel
   // we write 32 bytes per st1 instruction, after which the pointer in register will step 32B forward
-//  int output_offset = out_channel * sizeof(uint8_t);
+  //  int output_offset = out_channel * sizeof(uint8_t);
 
   size_t tmp_dst_size = thread_count * tile_n * out_channel * sizeof(int32_t);
   int32_t *tmp_dst = (int32_t *)malloc(tmp_dst_size);
