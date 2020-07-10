@@ -70,7 +70,9 @@ bool GPUDeviceAddress::LoadMemToHost(const std::string &tensor_name, int executi
                                      const std::string &host_fmt, const std::vector<int> &host_shape, TypeId host_type,
                                      size_t slot, Debugger *debugger) const {
   bool ret = false;
-
+  if(size_ == 0) {
+    return true;
+  }
   DebugServices *debug_services = debugger->get_debug_services();
   TensorLoader *tensor_loader = debug_services->get_tensor_loader();
 
