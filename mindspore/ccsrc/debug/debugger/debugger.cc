@@ -21,6 +21,7 @@
 #include "debug/debugger/debugger.h"
 #include "pipeline/pipeline.h"
 #include "session/anf_runtime_algorithm.h"
+#include "device/kernel_runtime_manager.h"
 
 using debugger::EventReply;
 using debugger::GraphProto;
@@ -41,33 +42,34 @@ Debugger::Debugger()
     : grpc_client_(nullptr),
       debug_services_(nullptr),
       device_id_(0),
+      device_target_(""),
       num_step_(0),
       debugger_enabled_(false),
-      debugger_dump_enabled_(false),
       is_dataset_graph_(false) {}
 
-void Debugger::Init(const uint32_t device_id) {
+void Debugger::Init(const uint32_t device_id, const std::string device_target) {
   // access lock for public method
   std::lock_guard<std::mutex> a_lock(access_lock_);
   // save device_id
   MS_LOG(INFO) << "Debugger got device_id: " << device_id;
   device_id_ = device_id;
+  MS_LOG(INFO) << "Debugger got device_target: " << device_target;
+  device_target_ = device_target;
 }
 
 void Debugger::EnableDebugger() {
   // reset some of the class members
   num_step_ = 0;
   debugger_enabled_ = false;
-  debugger_dump_enabled_ = false;
   grpc_client_ = nullptr;
   debug_services_ = nullptr;
 
-  const char *env_enable_dump_str = std::getenv("ENABLE_MS_DEBUGGER_DUMP");
-  if (env_enable_dump_str != nullptr) {
-    MS_LOG(INFO) << "Getenv ENABLE_MS_DEBUGGER_DUMP: " << env_enable_dump_str;
-    if (std::strcmp(env_enable_dump_str, "1") == 0) {
-      debugger_dump_enabled_ = true;
-    }
+  // see if dump is enabled
+  bool dump_enabled = false;
+  if(device_target_ == kGPUDevice) {
+    auto runtime_instance = device::KernelRuntimeManager::Instance().GetSingleKernelRuntime(kGPUDevice, device_id_);
+    MS_EXCEPTION_IF_NULL(runtime_instance);
+    dump_enabled = runtime_instance->DumpDataEnabled();
   }
 
   // get env variables to configure debugger
@@ -79,7 +81,7 @@ void Debugger::EnableDebugger() {
     }
   }
 
-  if (!debugger_enabled_ && !debugger_dump_enabled_) {
+  if (!debugger_enabled_ && !dump_enabled) {
     MS_LOG(WARNING) << "Not enabling debugger. Set environment variable ENABLE_MS_DEBUGGER=1 to enable debugger.";
     return;
   }
@@ -117,9 +119,9 @@ void Debugger::Reset() {
   std::lock_guard<std::mutex> a_lock(access_lock_);
   // reset components
   device_id_ = 0;
+  device_target_ = "";
   num_step_ = 0;
   debugger_enabled_ = false;
-  debugger_dump_enabled_ = false;
   is_dataset_graph_ = false;
   graph_ptr_ = nullptr;
   grpc_client_ = nullptr;
@@ -499,7 +501,5 @@ void Debugger::SendWatchpointsAndSuspend(const std::list<WatchpointHit> &points)
 DebugServices *Debugger::get_debug_services() { return debug_services_.get(); }
 
 bool Debugger::debugger_enabled() { return debugger_enabled_; }
-
-bool Debugger::debugger_dump_enabled() { return debugger_dump_enabled_; }
 
 }  // namespace mindspore

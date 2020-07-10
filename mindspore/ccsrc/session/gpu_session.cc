@@ -227,13 +227,17 @@ void GPUSession::RunGraph(const GraphId &graph_id, const std::vector<tensor::Ten
   }
 
 #ifdef ENABLE_DEBUGGER
+  auto runtime_instance = device::KernelRuntimeManager::Instance().GetSingleKernelRuntime(kGPUDevice, device_id_);
+  MS_EXCEPTION_IF_NULL(runtime_instance);
+  bool dump_enabled = runtime_instance->DumpDataEnabledIteration();
+  
   // load tensor from device for debugger
-  if (debugger_ && (debugger_->debugger_enabled() || debugger_->debugger_dump_enabled())) {
+  if (debugger_ && (debugger_->debugger_enabled() || dump_enabled)) {
     LoadTensor(kernel_graph);
   }
   
   // debug used for dump
-  if (debugger_ && debugger_->debugger_dump_enabled()) {
+  if (debugger_ && dump_enabled) {
     Dump(kernel_graph);
   }
 #endif
