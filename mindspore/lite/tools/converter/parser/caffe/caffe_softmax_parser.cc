@@ -20,9 +20,9 @@ static const int32_t CAFFE_SOFTMAX_DEFAULT_AXIS = 1;
 
 namespace mindspore {
 namespace lite {
-STATUS CaffeSoftmaxParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, OpDefT *op,
-                                 std::vector<TensorDefT *> *weightVec) {
-  std::unique_ptr<SoftMaxT> attr(new SoftMaxT());
+STATUS CaffeSoftmaxParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
+                                 std::vector<schema::TensorT *> *weightVec) {
+  std::unique_ptr<schema::SoftMaxT> attr(new schema::SoftMaxT());
   if (proto.has_softmax_param() && proto.softmax_param().has_axis()) {
     if (proto.softmax_param().axis() == -1) {
       MS_LOG(ERROR) << "axis with -1 may lead to calculation errors when input less than 4 dims.";
@@ -31,8 +31,8 @@ STATUS CaffeSoftmaxParser::Parse(const caffe::LayerParameter &proto, const caffe
   } else {
     attr->axis = CAFFE_SOFTMAX_DEFAULT_AXIS;
   }
-  op->attr.value = attr.release();
-  op->attr.type = OpT_SoftMax;
+  op->primitive->value.value = attr.release();
+  op->primitive->value.type = schema::PrimitiveType_SoftMax;
   return RET_OK;
 }
 

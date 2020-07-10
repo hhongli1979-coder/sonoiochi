@@ -18,10 +18,10 @@
 
 namespace mindspore {
 namespace lite {
-STATUS CaffeReshapeParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, OpDefT *op,
-                                 std::vector<TensorDefT *> *weightVec) {
-  std::unique_ptr<ReshapeT> attr(new ReshapeT());
-  attr->format = Format_NCHW;
+STATUS CaffeReshapeParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
+                                 std::vector<schema::TensorT *> *weightVec) {
+  std::unique_ptr<schema::ReshapeT> attr(new schema::ReshapeT());
+  attr->format = schema::Format_NCHW;
 
   const caffe::ReshapeParameter reshapeParam = proto.reshape_param();
 
@@ -36,8 +36,8 @@ STATUS CaffeReshapeParser::Parse(const caffe::LayerParameter &proto, const caffe
   {
     attr->shape.push_back(blob_shape.dim(i));
   }
-  op->attr.type = OpT_Reshape;
-  op->attr.value = attr.release();
+  op->primitive->value.type = schema::PrimitiveType_Reshape;
+  op->primitive->value.value = attr.release();
   return RET_OK;
 }
 

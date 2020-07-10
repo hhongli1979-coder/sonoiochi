@@ -19,7 +19,7 @@
 
 #include "mindspore/lite/tools/converter/optimizer.h"
 //#include "quantizer/quantizer.h"
-#include "mindspore/lite/schema/inner/anf_ir_generated.h"
+#include "mindspore/lite/schema/inner/model_generated.h"
 #include "mindspore/lite/tools/common/storage.h"
 #include "mindspore/lite/tools/converter/converter_flags.h"
 

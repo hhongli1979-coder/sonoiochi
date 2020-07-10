@@ -180,7 +180,7 @@ int CaffeConvBaseParser::ParseChannelOut(const caffe::ConvolutionParameter &conv
   return convParam.num_output();
 }
 
-STATUS CaffeConvBaseParser::ParseWeight(const caffe::LayerParameter &weight, std::vector<TensorDefT *> *weightVec) {
+STATUS CaffeConvBaseParser::ParseWeight(const caffe::LayerParameter &weight, std::vector<schema::TensorT *> *weightVec) {
   // Layer must have Filter
   if (weight.blobs_size() == 0) {
     //MS_LOGE("No filter data in layer %s", weight.name().c_str());

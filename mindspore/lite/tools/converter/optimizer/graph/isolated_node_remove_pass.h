@@ -28,7 +28,7 @@ class IsolatedNodeRemovePass : public GraphPass {
 
   ~IsolatedNodeRemovePass() override = default;
 
-  STATUS Run(GraphDefT *graph) override;
+  STATUS Run(schema::MetaGraphT *graph) override;
 };
 }  // namespace lite
 }  // namespace mindspore

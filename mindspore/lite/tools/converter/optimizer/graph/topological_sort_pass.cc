@@ -24,7 +24,7 @@
 
 namespace mindspore {
 namespace lite {
-STATUS TopologicalSortPass::Run(GraphDefT *graph) {
+STATUS TopologicalSortPass::Run(schema::MetaGraphT *graph) {
   MS_ASSERT(graph != nullptr);
   for (auto &subGraph : graph->subgraphs) {
     auto status = TopologicalSortInSubGraph(subGraph);
@@ -36,17 +36,17 @@ STATUS TopologicalSortPass::Run(GraphDefT *graph) {
   return RET_OK;
 }
 
-STATUS TopologicalSortPass::TopologicalSortInSubGraph(std::unique_ptr<SubGraphDefT> &subGraph) {
-  std::vector<std::unique_ptr<OpDefT>> newNodes;
+STATUS TopologicalSortPass::TopologicalSortInSubGraph(std::unique_ptr<schema::MetaGraphT> &subGraph) {
+  std::vector<std::unique_ptr<schema::CNodeT>> newNodes;
   std::vector<size_t> sinkedTensorIdxes;
   // put all const tensor index into sinkedTensorIdxes
   for (size_t i = 0; i < subGraph->allTensors.size(); i++) {
-    if (subGraph->allTensors.at(i)->refCount == MSCONST_WEIGHT_REFCOUNT) {
+    if (subGraph->allTensors.at(i)->refCount == schema::NodeType_ValueNode) {
       sinkedTensorIdxes.insert(sinkedTensorIdxes.end(), i);
     }
   }
   auto &oldNodes = subGraph->nodes;
-  std::queue<std::unique_ptr<OpDefT>> opQueue;
+  std::queue<std::unique_ptr<schema::CNodeT>> opQueue;
   // put all non depend node into queue
   for (auto &node : subGraph->nodes) {
     if (IsNodeNonDepend(node, sinkedTensorIdxes)) {
@@ -78,7 +78,7 @@ STATUS TopologicalSortPass::TopologicalSortInSubGraph(std::unique_ptr<SubGraphDe
   return RET_OK;
 }
 
-bool TopologicalSortPass::IsNodeNonDepend(std::unique_ptr<OpDefT> &node, std::vector<size_t> &sinkedTensorIdxes) {
+bool TopologicalSortPass::IsNodeNonDepend(std::unique_ptr<schema::CNodeT> &node, std::vector<size_t> &sinkedTensorIdxes) {
   for (auto inputIdx : node->inputIndex) {
     if (!IsContain(sinkedTensorIdxes, size_t(inputIdx))) {
       return false;

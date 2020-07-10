@@ -20,7 +20,7 @@
 #include "utils/log_adapter.h"
 #include "mindspore/lite/tools/converter/common/graph_util.h"
 #include "include/errorcode.h"
-#include "mindspore/lite/schema/inner/ms_generated.h"
+#include "mindspore/lite/schema/inner/model_generated.h"
 
 namespace mindspore {
 namespace lite {
@@ -124,9 +124,9 @@ STATUS FormatTransFusionPass::DefinePattern() {
   return RET_OK;
 }
 
-STATUS FormatTransFusionPass::Run(GraphDefT *graph) { return FusionPass::Run(graph); }
+STATUS FormatTransFusionPass::Run(schema::MetaGraphT *graph) { return FusionPass::Run(graph); }
 
-STATUS FormatTransFusionPass::DoFusion(GraphDefT *graph, std::string patternName,
+STATUS FormatTransFusionPass::DoFusion(schema::MetaGraphT *graph, std::string patternName,
                                        std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   MS_ASSERT(graph != nullptr);
   if (matchedPath.size() != kFormatTransMatchPathLen2 && matchedPath.size() != kFormatTransMatchPathLen3) {

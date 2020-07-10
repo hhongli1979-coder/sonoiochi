@@ -46,7 +46,7 @@ int WeightFormatPass::Run(GraphNode *graphNode) {
 
 // void WeightFormatPass::SetQuantType(QuantType quantType) { this->quantType = quantType; }
 
-void WeightFormatPass::SetFmkType(FmkType fmkType) { this->fmkType = fmkType; }
+void WeightFormatPass::SetFmkType(converter::FmkType fmkType) { this->fmkType = fmkType; }
 
 // pre set tensor format
 // non quant, filterFormat:
@@ -118,7 +118,7 @@ int WeightFormatPass::ShapeFormatTrans(GraphNode *graphNode) {
       }
     }
     return 0;
-  } else if (fmkType == FmkType_TF) {
+  } else if (fmkType == converter::FmkType_TF) {
     switch (node->quantType) {
       case QuantType_AwareTrainning: {
         if (opType == OpT_Conv2D || opType == OpT_DepthwiseConv2D) {

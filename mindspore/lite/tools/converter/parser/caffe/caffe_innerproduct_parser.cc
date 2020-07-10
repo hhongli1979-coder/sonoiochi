@@ -19,9 +19,9 @@
 namespace mindspore {
 namespace lite {
 STATUS CaffeInnerProductParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight,
-                                      OpDefT *op, std::vector<TensorDefT *> *weightVec) {
+                                      schema::CNodeT *op, std::vector<schema::TensorT *> *weightVec) {
   const caffe::InnerProductParameter innerProductParam = proto.inner_product_param();
-  std::unique_ptr<FullConnectionT> attr(new FullConnectionT());
+  std::unique_ptr<schema::FullConnectionT> attr(new schema::FullConnectionT());
 
   if (!innerProductParam.has_num_output()) {
     //MS_LOGE("InnerProduct Parse num_output for %s failed.", proto.name().c_str());
@@ -63,8 +63,8 @@ STATUS CaffeInnerProductParser::Parse(const caffe::LayerParameter &proto, const 
     weightVec->push_back(bias);
   }
 
-  op->attr.value = attr.release();
-  op->attr.type = OpT_FullConnection;
+  op->primitive->value.value = attr.release();
+  op->primitive->value.type = schema::PrimitiveType_FullConnection;
   return RET_OK;
 }
 

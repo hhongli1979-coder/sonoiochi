@@ -20,9 +20,9 @@ const int32_t CROP_AXIS = 2;
 
 namespace mindspore {
 namespace lite {
-STATUS CaffeCropParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, OpDefT *op,
-                              std::vector<TensorDefT *> *weightVec) {
-  std::unique_ptr<CaffeCropT> attr(new CaffeCropT());
+STATUS CaffeCropParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
+                              std::vector<schema::TensorT *> *weightVec) {
+  std::unique_ptr<schema::CaffeCropT> attr(new schema::CaffeCropT());
   if (!proto.has_crop_param()) {
     attr->axis = CROP_AXIS;
     std::vector<int64_t> offsets(2, 0);
@@ -48,8 +48,8 @@ STATUS CaffeCropParser::Parse(const caffe::LayerParameter &proto, const caffe::L
     }
   }
 
-  op->attr.value = attr.release();
-  op->attr.type = OpT_CaffeCrop;
+  op->primitive->value.value = attr.release();
+  op->primitive->value.type = schema::PrimitiveType_CaffeCrop;
   return RET_OK;
 }
 

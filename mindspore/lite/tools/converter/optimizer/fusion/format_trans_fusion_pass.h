@@ -37,10 +37,10 @@ class FormatTransFusionPass : public FusionPass {
 
   STATUS DefinePattern() override;
 
-  STATUS DoFusion(GraphDefT *graph, std::string patternName,
+  STATUS DoFusion(schema::MetaGraphT *graph, std::string patternName,
                   std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) override;
 
-  STATUS Run(GraphDefT *graph) override;
+  STATUS Run(schema::MetaGraphT *graph) override;
 };
 }  // namespace lite
 }  // namespace mindspore

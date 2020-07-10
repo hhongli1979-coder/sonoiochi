@@ -26,7 +26,7 @@ namespace lite {
  * run full-op in C4 format by buildin-op
  * */
 
-STATUS FormatFullOpPass::Run(GraphDefT *graph) {
+STATUS FormatFullOpPass::Run(schema::MetaGraphT *graph) {
   if (graph == nullptr) {
     //MS_LOGE("FormatFullOpPass input graph nullptr!");
     return RET_NULL_PTR;

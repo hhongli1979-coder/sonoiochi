@@ -33,11 +33,11 @@ FusionPattern &FusionPattern::SetName(const std::string &name) {
   return *this;
 }
 
-FusionPattern &FusionPattern::AddPatternOp(const string &id, const initializer_list<OpT> &types) {
-  return AddPatternOp(id, vector<OpT>(types));
+FusionPattern &FusionPattern::AddPatternOp(const string &id, const initializer_list<schema::PrimitiveType> &types) {
+  return AddPatternOp(id, vector<schema::PrimitiveType>(types));
 }
 
-FusionPattern &FusionPattern::AddPatternOp(const string &id, const vector<OpT> &types) {
+FusionPattern &FusionPattern::AddPatternOp(const string &id, const vector<schema::PrimitiveType> &types) {
   if (id.empty()) {
     //MS_LOGE("Id cannot be empty");
     hasError = true;

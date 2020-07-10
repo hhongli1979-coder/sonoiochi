@@ -22,7 +22,7 @@
 #include <unordered_set>
 
 #include "mindspore/lite/tools/common/errorcode.h"
-#include "mindspore/lite/schema/inner/anf_ir_generated.h"
+#include "mindspore/lite/schema/inner/model_generated.h"
 #include "utils/log_adapter.h"
 #include "mindspore/lite/tools/common/graph_util.h"
 
@@ -54,7 +54,7 @@ STATUS IsolateNode(MetaGraphT *subGraph, CNodeT *node);
 
 STATUS IsolateOneWayNode(MetaGraphT *subGraph, size_t nodeIdx, bool removeTensor = true);
 
-STATUS IsolateOneWayNode(GraphDefT *graph, size_t subGraphIdx, size_t nodeIdx, bool removeTensor = true);
+STATUS IsolateOneWayNode(MetaGraph *graph, size_t subGraphIdx, size_t nodeIdx, bool removeTensor = true);
 
 STATUS IsolateOneWayNode(MetaGraphT *subGraph, CNodeT *node, bool removeTensor = true);
 

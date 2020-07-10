@@ -28,7 +28,7 @@ namespace mindspore {
 namespace lite {
 class ConstFoldPass : public NodePass {
  public:
-  explicit ConstFoldPass(OpT opType) : opType(opType){};
+  explicit ConstFoldPass(schema::PrimitiveType opType) : opType(opType){};
 
   ~ConstFoldPass() override = default;
 
@@ -51,7 +51,7 @@ class ConstFoldPass : public NodePass {
   void FreeTensors();
 
  protected:
-  OpT opType;
+  schema::PrimitiveType opType;
   TensorDefT *outputTensor = nullptr;
   std::vector<Tensor *> inputs;
   std::vector<Tensor *> outputs;

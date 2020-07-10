@@ -83,7 +83,7 @@ STATUS ConstFoldPass::Run(GraphNode *graphNode) {
     FreeTensors();
     return RET_OK;
   }
-  this->outputTensor->refCount = MSCONST_WEIGHT_REFCOUNT;
+  this->outputTensor->refCount = schema::NodeType_ValueNode;
   bool isSubNode = false;
   for (auto &inNode : subGraph->nodes) {
     if (inNode->name == node->name) {
@@ -179,7 +179,7 @@ bool ConstFoldPass::IsFoldable(SubGraphDefT *subGraph, OpDefT *node) {
   bool isFoldable = true;
   for (auto tensorIdx : node->inputIndex) {
     auto &tensor = subGraph->allTensors.at(tensorIdx);
-    if (tensor->refCount != MSCONST_WEIGHT_REFCOUNT || tensor->data.empty()) {
+    if (tensor->refCount != schema::NodeType_ValueNode || tensor->data.empty()) {
       isFoldable = false;
       break;
     }

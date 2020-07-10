@@ -19,7 +19,7 @@
 
 #include <cmath>
 #include <unordered_map>
-#include "mindspore/lite/schema/inner/anf_ir_generated.h"
+#include "mindspore/lite/schema/inner/model_generated.h"
 #include "utils/log_adapter.h"
 #include "ir/dtype/type_id.h"
 
@@ -57,7 +57,7 @@ class TensorCache {
   int AddTensor(const std::string &name, TensorT *tensor, int TensorType) {
     index++;
     if (TensorType == CONST || TensorType == TF_CONST) {
-      tensor->refCount = MSCONST_WEIGHT_REFCOUNT;
+      tensor->refCount = schema::NodeType_ValueNode;
     }
     tensors.push_back(tensor);
 

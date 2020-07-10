@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "mindspore/lite/schema/inner/anf_ir_generated.h"
+#include "mindspore/lite/schema/inner/model_generated.h"
 #include "mindspore/lite/tools/converter/common/graph_util.h"
 #include "mindspore/lite/tools/converter/common/tensor_util.h"
 #include "mindspore/lite/tools/converter/common/node_util.h"

@@ -22,9 +22,9 @@ static const float CAFFE_POWER_DEFAULT_SHIFT = 0.0;
 
 namespace mindspore {
 namespace lite {
-STATUS CaffePowerParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, OpDefT *op,
-                               std::vector<TensorDefT *> *weightVec) {
-  std::unique_ptr<PowerT> attr(new PowerT());
+STATUS CaffePowerParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
+                               std::vector<schema::TensorT *> *weightVec) {
+  std::unique_ptr<schema::PowerT> attr(new schema::PowerT());
   const caffe::PowerParameter powerParam = proto.power_param();
   if (proto.has_power_param()) {
     attr->power = powerParam.has_power() ? powerParam.power() : CAFFE_POWER_DEFAULT_POWER;
@@ -36,8 +36,8 @@ STATUS CaffePowerParser::Parse(const caffe::LayerParameter &proto, const caffe::
     attr->shift = CAFFE_POWER_DEFAULT_SHIFT;
   }
 
-  op->attr.type = OpT_Power;
-  op->attr.value = attr.release();
+  op->primitive->value.type = schema::PrimitiveType_Power;
+  op->primitive->value.value = attr.release();
   return RET_OK;
 }
 

@@ -27,8 +27,8 @@ static const int CAFFE_BATCHNORMAL_TOP_SIZE = 1;
 namespace mindspore {
 namespace lite {
 using STATUS = int;
-STATUS CaffeBatchNormParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, OpDefT *op,
-                                   std::vector<TensorDefT *> *weightVec) {
+STATUS CaffeBatchNormParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
+                                   std::vector<schema::TensorT *> *weightVec) {
   op->name = proto.name();
   // caffe batch norm attr
   std::unique_ptr<CaffeBatchNormT> attr(new CaffeBatchNormT());
@@ -93,8 +93,8 @@ STATUS CaffeBatchNormParser::Parse(const caffe::LayerParameter &proto, const caf
   estimatedVariance = nullptr;
   weightVec->push_back(beta);
 
-  op->attr.type = OpT_CaffeBatchNorm;
-  op->attr.value = attr.release();
+  op->primitive->value.type = schema::PrimitiveType_CaffeBatchNorm;
+  op->primitive->value.value = attr.release();
 
   return RET_OK;
 }

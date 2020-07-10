@@ -33,21 +33,21 @@ class CaffeModelParser : public ModelParser {
 
   virtual ~CaffeModelParser();
 
-  mindspore::lite::GraphDefT *Parse(const std::string &modelFile, const std::string &weightFile) override;
+  schema::MetaGraphT *Parse(const std::string &modelFile, const std::string &weightFile) override;
 
  private:
-  STATUS SetOpInputIdx(const caffe::LayerParameter &layer, OpDefT *op, TensorCache *tensorCache);
+  STATUS SetOpInputIdx(const caffe::LayerParameter &layer, schema::CNodeT *op, TensorCache *tensorCache);
 
-  STATUS SetOpOutputIdx(const caffe::LayerParameter &layer, OpDefT *op, TensorCache *tensorCache);
+  STATUS SetOpOutputIdx(const caffe::LayerParameter &layer, schema::CNodeT *op, TensorCache *tensorCache);
 
-  STATUS SetWeightTensor(const std::vector<TensorDefT *> &weightVec, OpDefT *op, TensorCache *tensorCache);
+  STATUS SetWeightTensor(const std::vector<schema::TensorT *> &weightVec, schema::CNodeT *op, TensorCache *tensorCache);
 
-  STATUS SetAllTensors(const TensorCache &tensorCache, SubGraphDefT *subGraphDef);
+  STATUS SetAllTensors(const TensorCache &tensorCache, schema::MetaGraphT *subGraphDef);
 
-  STATUS SetGraphTensorIndex(const caffe::NetParameter &proto, TensorCache *tensorCache, SubGraphDefT *subGraphDef);
+  STATUS SetGraphTensorIndex(const caffe::NetParameter &proto, TensorCache *tensorCache, schema::MetaGraphT *subGraphDef);
 
   STATUS ParseLayer(const caffe::NetParameter &proto, const caffe::NetParameter &weight, TensorCache *tensorCache,
-                    SubGraphDefT *subGraphDef);
+                    schema::MetaGraphT *subGraphDef);
 
   STATUS GetModelInput(const caffe::NetParameter &proto, TensorCache *tensorCache);
 

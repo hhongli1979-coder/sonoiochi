@@ -21,10 +21,10 @@ const int32_t DIM_DEFAULT_SIZE = 4;
 
 namespace mindspore {
 namespace lite {
-STATUS CaffeScaleParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, OpDefT *op,
-                               std::vector<TensorDefT *> *weightVec) {
-  std::unique_ptr<ScaleT> attr(new ScaleT());
-  attr->format = Format_NCHW;
+STATUS CaffeScaleParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
+                               std::vector<schema::TensorT *> *weightVec) {
+  std::unique_ptr<schema::ScaleT> attr(new schema::ScaleT());
+  attr->format = schema::Format_NCHW;
 
   if (weight.blobs_size() + weight.bottom_size() < 2) {
     //MS_LOGE("Scale bottom size:%d, blobs size:%d invalid in layer %s", weight.bottom_size(), weight.blobs_size(),
@@ -69,8 +69,8 @@ STATUS CaffeScaleParser::Parse(const caffe::LayerParameter &proto, const caffe::
     }
   }
 
-  op->attr.value = attr.release();
-  op->attr.type = OpT_Scale;
+  op->primitive->value.value = attr.release();
+  op->primitive->value.type = schema::PrimitiveType_Scale;
   return RET_OK;
 }
 

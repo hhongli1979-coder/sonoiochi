@@ -20,9 +20,9 @@ const int ELTWISE_MIN_INPUT_SIZE = 2;
 
 namespace mindspore {
 namespace lite {
-STATUS CaffeEltwiseParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, OpDefT *op,
-                                 std::vector<TensorDefT *> *weightVec) {
-  std::unique_ptr<EltwiseT> attr(new EltwiseT());
+STATUS CaffeEltwiseParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
+                                 std::vector<schema::TensorT *> *weightVec) {
+  std::unique_ptr<schema::EltwiseT> attr(new schema::EltwiseT());
   if (proto.bottom_size() < ELTWISE_MIN_INPUT_SIZE) {
     //MS_LOGE("Eltwise Op '%s' need at least 2 inputs,but input size is %d", proto.name().c_str(), proto.bottom_size());
     return RET_ERROR;
@@ -44,24 +44,24 @@ STATUS CaffeEltwiseParser::Parse(const caffe::LayerParameter &proto, const caffe
   if (proto.has_eltwise_param() && eltwiseParam.has_operation()) {
     switch (eltwiseParam.operation()) {
       case caffe::EltwiseParameter::PROD:
-        attr->mode = EltwiseMode_PROD;
+        attr->mode = schema::EltwiseMode_PROD;
         break;
       case caffe::EltwiseParameter::SUM:
-        attr->mode = EltwiseMode_SUM;
+        attr->mode = schema::EltwiseMode_SUM;
         break;
       case caffe::EltwiseParameter::MAX:
-        attr->mode = EltwiseMode_MAXIMUM;
+        attr->mode = schema::EltwiseMode_MAXIMUM;
         break;
       default:
         //MS_LOGE("Eltwise parse params fail, unsupported opration %d.", eltwiseParam.operation());
         return RET_PARAM_INVALID;
     }
   } else {
-    attr->mode = EltwiseMode_SUM;
+    attr->mode = schema::EltwiseMode_SUM;
   }
 
-  op->attr.type = OpT_Eltwise;
-  op->attr.value = attr.release();
+  op->primitive->value.type = schema::PrimitiveType_Eltwise;
+  op->primitive->value.value = attr.release();
   return RET_OK;
 }
 

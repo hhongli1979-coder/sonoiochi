@@ -164,7 +164,7 @@ STATUS DTypeTransPass::DoNodeInoutDTypeTrans(GraphDefT *graph) {
         for (size_t i = 0; i < (*iter)->inputIndex.size(); i++) {
           MS_ASSERT(subGraph->allTensors.size() > (*iter)->inputIndex.at(i));
           auto &preTensor = subGraph->allTensors.at((*iter)->inputIndex.at(i));
-          if (preTensor->refCount == MSCONST_WEIGHT_REFCOUNT && !IsContain(graphInIdxes, (*iter)->inputIndex.at(i))) {
+          if (preTensor->refCount == schema::NodeType_ValueNode && !IsContain(graphInIdxes, (*iter)->inputIndex.at(i))) {
             continue;
           }
           iter = InsertDTypeTransNode(subGraph, iter, kBefore, i, kUint8ToFP32, status);

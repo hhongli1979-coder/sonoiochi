@@ -23,7 +23,7 @@
 
 #include "mindspore/lite/tools/converter/proto/caffe.pb.h"
 #include "mindspore/lite/tools/common/errorcode.h"
-#include "mindspore/lite/schema/inner/ms_generated.h"
+#include "mindspore/lite/schema/inner/model_generated.h"
 
 namespace mindspore {
 namespace lite {

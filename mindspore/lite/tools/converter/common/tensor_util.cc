@@ -101,7 +101,7 @@ std::unique_ptr<QuantParamT> GetOutTensorQuantParamArray(MetaGraphT &subGraph, s
         MS_ASSERT(subGraph.allTensors.size() > postNode->inputIndex.at(i));
         auto &tensor = subGraph.allTensors.at(postNode->inputIndex.at(i));
         MS_ASSERT(tensor != nullptr);
-        if (tensor->refCount == MSCONST_WEIGHT_REFCOUNT) {
+        if (tensor->refCount == schema::NodeType_ValueNode) {
           continue;
         }
         // find valid quantParam return

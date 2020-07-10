@@ -26,8 +26,8 @@ namespace lite {
 #define kMinInputNum 1
 #define kOutputNum 1
 
-STATUS FormatTransPass::Run(GraphDefT *graph) {
-  if (fmkType == FmkType_TF) {
+STATUS FormatTransPass::Run(schema::MetaGraphT *graph) {
+  if (fmkType == converter::FmkType_TF) {
     return RET_OK;
   }
   MS_ASSERT(graph != nullptr);
@@ -44,8 +44,8 @@ STATUS FormatTransPass::Run(GraphDefT *graph) {
   return RET_OK;
 }
 
-STATUS FormatTransPass::DoModelInputFormatTrans(GraphDefT *graph) {
-  if (fmkType == FmkType_TF || fmkType == FmkType_TFLITE) {
+STATUS FormatTransPass::DoModelInputFormatTrans(schema::MetaGraphT *graph) {
+  if (fmkType == converter::FmkType_TF || fmkType == FmkType_TFLITE) {
     return RET_OK;
   }
   MS_ASSERT(graph != nullptr);
@@ -97,14 +97,14 @@ STATUS FormatTransPass::DoModelInputFormatTrans(GraphDefT *graph) {
 //           conv     deconv     depth     dedepth
 // fp32      NCHW     NCHW       NCHW      NCHW
 // uint8     NCHW      ?         NCHW        ?
-STATUS FormatTransPass::DoNodeInoutFormatTrans(GraphDefT *graph) {
+STATUS FormatTransPass::DoNodeInoutFormatTrans(schema::MetaGraphT *graph) {
   MS_ASSERT(graph != nullptr);
   // insert before and after the op cal by nchw/nc4hw4
   for (auto &subGraph : graph->subgraphs) {
     MS_ASSERT(subGraph != nullptr);
     for (auto iter = subGraph->nodes.begin(); iter != subGraph->nodes.end(); iter++) {
       FormatTransNodeType beforeNodeType, afterNodeType;
-      if (fmkType == FmkType_TF || fmkType == FmkType_TFLITE) {      // inference by nhwc
+      if (fmkType == converter::FmkType_TF || fmkType == FmkType_TFLITE) {      // inference by nhwc
         if (quantType == QuantType_AwareTrainning) {                 // awaretrainning op use nhwc
           if (IsContain(GetUint8NhwcOpList(), GetOpType(**iter))) {  // uint8NhwcOp only support nhwc
             continue;
@@ -166,7 +166,7 @@ STATUS FormatTransPass::DoNodeInoutFormatTrans(GraphDefT *graph) {
   return RET_OK;
 }
 
-NodeIter FormatTransPass::InsertFormatTransNode(std::unique_ptr<SubGraphDefT> &subGraph, NodeIter existNodeIter,
+NodeIter FormatTransPass::InsertFormatTransNode(std::unique_ptr<schema::MetaGraphT> &subGraph, NodeIter existNodeIter,
                                                 InsertPlace place, size_t inoutIdx, FormatTransNodeType nodeType,
                                                 STATUS &errorCode) {
   MS_ASSERT((*existNodeIter) != nullptr);
@@ -177,7 +177,7 @@ NodeIter FormatTransPass::InsertFormatTransNode(std::unique_ptr<SubGraphDefT> &s
   } else {
     tileName = existNodeName + "_post";
   }
-  auto transNode = std::unique_ptr<OpDefT>(new (std::nothrow) OpDefT);
+  auto transNode = std::unique_ptr<schema::CNodeT>(new (std::nothrow) schema::CNodeT);
   if (transNode == nullptr) {
     // MS_LOGE("new TransNode failed");
     errorCode = RET_ERROR;
@@ -197,7 +197,7 @@ NodeIter FormatTransPass::InsertFormatTransNode(std::unique_ptr<SubGraphDefT> &s
 
 // void FormatTransPass::SetQuantType(QuantType quantType) { this->quantType = quantType; }
 
-void FormatTransPass::SetFmk(FmkType fmkType) { this->fmkType = fmkType; }
+void FormatTransPass::SetFmk(converter::FmkType fmkType) { this->fmkType = fmkType; }
 
 }  // namespace lite
 }  // namespace mindspore

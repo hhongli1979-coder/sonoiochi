@@ -17,7 +17,7 @@
 #ifndef MS_MODEL_PARSER_H
 #define MS_MODEL_PARSER_H
 #include <google/protobuf/message.h>
-#include "mindspore/lite/schema/inner/anf_ir_generated.h"
+#include "mindspore/lite/schema/inner/model_generated.h"
 #include "ir/anf.h"
 
 namespace mindspore::lite {

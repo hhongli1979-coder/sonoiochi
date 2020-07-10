@@ -18,11 +18,11 @@
 
 namespace mindspore {
 namespace lite {
-void CaffeConvolutionParser::ParseGroupConvolution(OpDefT *op, Conv2DT *attr) {
+void CaffeConvolutionParser::ParseGroupConvolution(schema::CNodeT *op, schema::Conv2DT *attr) {
   if (attr == nullptr || attr->group == 1 || attr->group != attr->channelOut) {
     return;
   }
-  std::unique_ptr<DepthwiseConv2DT> depthwiseConv2DParam(new DepthwiseConv2DT());
+  std::unique_ptr<schema::DepthwiseConv2DT> depthwiseConv2DParam(new schema::DepthwiseConv2DT());
   if (depthwiseConv2DParam == nullptr) {
     //MS_LOGW("new DepthwiseConv2DT failed");
     return;
@@ -44,16 +44,16 @@ void CaffeConvolutionParser::ParseGroupConvolution(OpDefT *op, Conv2DT *attr) {
   depthwiseConv2DParam->hasBias = attr->hasBias;
   depthwiseConv2DParam->activationType = attr->activationType;
   delete attr;
-  op->attr.type = OpT_DepthwiseConv2D;
-  op->attr.value = depthwiseConv2DParam.release();
+  op->primitive->value.type = schema::PrimitiveType_DepthwiseConv2D;
+  op->primitive->value.value = depthwiseConv2DParam.release();
 }
 
 STATUS CaffeConvolutionParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight,
-                                     OpDefT *op, std::vector<TensorDefT *> *weightVec) {
+                                     schema::CNodeT *op, std::vector<schema::TensorT *> *weightVec) {
   op->name = proto.name();
-  Conv2DT *attr = new Conv2DT();
+  schema::Conv2DT *attr = new schema::Conv2DT();
 
-  attr->format = Format_NCHW;
+  attr->format = schema::Format_NCHW;
   const caffe::ConvolutionParameter convParam = proto.convolution_param();
 
   CaffeConvBaseParser convParser;
@@ -99,10 +99,10 @@ STATUS CaffeConvolutionParser::Parse(const caffe::LayerParameter &proto, const c
   attr->group = convParser.ParseGroup(convParam, proto.type());
   attr->channelOut = convParser.ParseChannelOut(convParam);
   attr->channelIn = convParser.ParseChannelIn(weight, attr->group);
-  attr->padMode = PadMode_CAFFE;
+  attr->padMode = schema::PadMode_CAFFE;
 
-  op->attr.type = OpT_Conv2D;
-  op->attr.value = attr;
+  op->primitive->value.type = schema::PrimitiveType_Conv2D;
+  op->primitive->value.value = attr;
 
   ParseGroupConvolution(op, attr);
   status = convParser.ParseWeight(weight, weightVec);
