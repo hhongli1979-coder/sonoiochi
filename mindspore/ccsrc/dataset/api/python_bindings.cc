@@ -821,6 +821,33 @@ void bindGraphData(py::module *m) {
     });
 }
 
+//TODO: put it in an organized place
+float toFloat(const py::handle &handle) { return py::reinterpret_borrow<py::float_>(handle); }
+
+int toInt(const py::handle &handle) { return py::reinterpret_borrow<py::int_>(handle); }
+
+bool toBool(const py::handle &handle) { return py::reinterpret_borrow<py::bool_>(handle); }
+
+std::string toString(const py::handle &handle) { return py::reinterpret_borrow<py::str>(handle); }
+
+std::set<std::string> toStringSet(const py::list list) {
+  std::set<std::string> set;
+  for (auto l : list) {
+    if (!l.is_none()) {
+      (void)set.insert(py::str(l));
+    }
+  }
+  return set;
+}
+
+std::map<std::string, int32_t> toStringMap(py::dict dict) {
+  std::map<std::string, int32_t> map;
+  for (auto p : dict) {
+    (void)map.insert(std::make_pair(toString(p.first), toInt(p.second)));
+  }
+  return map;
+}
+
 void bindDatasetOps_C(py::module *m) {
   // common objs
   (void)py::class_<api::Iterator, std::shared_ptr<api::Iterator>>(*m, "Iterator")
@@ -840,17 +867,17 @@ void bindDatasetOps_C(py::module *m) {
   })
   .def("Batch", [](api::Dataset &self, int32_t batch_size, bool drop_remainder) {
     return self.Batch(batch_size, drop_remainder);
-  })
-  .def_static("ImageFolder", [](std::string dataset_dir, bool decode = false, std::shared_ptr<api::SamplerObj> sampler = nullptr) {
-      // TODO: use GetClassIndexing(py::dict) to get std::map of index
-      return api::Dataset::ImageFolder(dataset_dir, decode, sampler);
-  });
+  }, py::arg("batch_size"), py::arg("drop_remainder") = false)
+  .def_static("ImageFolder", [](std::string dataset_dir, bool decode, std::shared_ptr<api::SamplerObj> sampler,
+                                py::list extensions, py::dict class_indexing) {
+      return api::Dataset::ImageFolder(dataset_dir, decode, sampler, toStringSet(extensions), toStringMap(class_indexing));
+  }, py::arg("dataset_dir"), py::arg("decode") = false, py::arg("sampler") = nullptr,
+     py::arg("extensions") = nullptr, py::arg("class_indexing") = nullptr);
 
-  // TODO: add sampler instances
   (void)py::class_<api::SamplerObj, std::shared_ptr<api::SamplerObj>>(*m, "SamplerObj")
-  .def_static("RandomSampler", [](bool replacement = false, int64_t num_samples = 0) {
+  .def_static("RandomSampler", [](bool replacement, int64_t num_samples) {
     return api::RandomSampler(replacement, num_samples);
-  });
+  }, py::arg("replacement") = false, py::arg("num_samples") = 0);
   
   (void)py::class_<api::RandomSamplerObj, api::SamplerObj, std::shared_ptr<api::RandomSamplerObj>>(*m, "RandomSamplerObj");
 

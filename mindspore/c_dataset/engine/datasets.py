@@ -36,11 +36,11 @@ class SourceDataset(Dataset):
     pass
 
 class ImageFolderDataset(SourceDataset):
-    def __init__(self, dataset_dir, decode=False, sampler=None):
+    def __init__(self, dataset_dir, decode=False, sampler=None, extensions=None, class_indexing=None):
         super().__init__()
         if sampler is not None:
             sampler = sampler.get_internal_sampler()
-        self.cpp_dataset = cde.Dataset.ImageFolder(dataset_dir, decode, sampler)
+        self.cpp_dataset = cde.Dataset.ImageFolder(dataset_dir, decode, sampler, extensions, class_indexing)
 
 
 class BatchDataset(Dataset):
