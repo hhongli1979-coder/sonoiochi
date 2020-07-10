@@ -830,9 +830,12 @@ bool toBool(const py::handle &handle) { return py::reinterpret_borrow<py::bool_>
 
 std::string toString(const py::handle &handle) { return py::reinterpret_borrow<py::str>(handle); }
 
-std::set<std::string> toStringSet(const py::list list) {
+std::set<std::string> toStringSet(const std::optional<py::list> list) {
   std::set<std::string> set;
-  for (auto l : list) {
+  if (not list) {
+    return set;
+  }
+  for (auto l : *list) {
     if (!l.is_none()) {
       (void)set.insert(py::str(l));
     }
@@ -840,9 +843,12 @@ std::set<std::string> toStringSet(const py::list list) {
   return set;
 }
 
-std::map<std::string, int32_t> toStringMap(py::dict dict) {
+std::map<std::string, int32_t> toStringMap(const std::optional<py::dict> dict) {
   std::map<std::string, int32_t> map;
-  for (auto p : dict) {
+  if (not dict) {
+    return map;
+  }
+  for (auto p : *dict) {
     (void)map.insert(std::make_pair(toString(p.first), toInt(p.second)));
   }
   return map;
@@ -869,10 +875,10 @@ void bindDatasetOps_C(py::module *m) {
     return self.Batch(batch_size, drop_remainder);
   }, py::arg("batch_size"), py::arg("drop_remainder") = false)
   .def_static("ImageFolder", [](std::string dataset_dir, bool decode, std::shared_ptr<api::SamplerObj> sampler,
-                                py::list extensions, py::dict class_indexing) {
+                                std::optional<py::list> extensions, std::optional<py::dict> class_indexing) {
       return api::Dataset::ImageFolder(dataset_dir, decode, sampler, toStringSet(extensions), toStringMap(class_indexing));
-  }, py::arg("dataset_dir"), py::arg("decode") = false, py::arg("sampler") = nullptr,
-     py::arg("extensions") = nullptr, py::arg("class_indexing") = nullptr);
+  }, py::arg("dataset_dir"), py::arg("decode") = false, py::arg("sampler").none(true),
+     py::arg("extensions").none(true), py::arg("class_indexing").none(true));
 
   (void)py::class_<api::SamplerObj, std::shared_ptr<api::SamplerObj>>(*m, "SamplerObj")
   .def_static("RandomSampler", [](bool replacement, int64_t num_samples) {
