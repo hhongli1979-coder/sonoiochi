@@ -158,6 +158,7 @@ const PrimitivePtr kPrimArgMaxWithValue = std::make_shared<Primitive>("ArgMaxWit
 // Maths
 const PrimitivePtr kPrimTensorAdd = std::make_shared<Primitive>("TensorAdd");
 const PrimitivePtr kPrimMatMul = std::make_shared<Primitive>("MatMul");
+const PrimitivePtr kPrimMatMulV2 = std::make_shared<Primitive>("MatMulV2");
 const PrimitivePtr kPrimBatchMatMul = std::make_shared<Primitive>("BatchMatMul");
 const PrimitivePtr kPrimMaximumGrad = std::make_shared<Primitive>("MaximumGrad");
 const PrimitivePtr kPrimMinimumGrad = std::make_shared<Primitive>("MinimumGrad");

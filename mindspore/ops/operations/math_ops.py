@@ -629,6 +629,69 @@ class MatMul(PrimitiveWithInfer):
         return x
 
 
+class MatMulV2(PrimitiveWithInfer):
+    """
+    Multiplies matrix `a` by matrix `b`.
+
+    The rank of input tensors must be `2`.
+
+    Args:
+        transpose_a (bool): If True, `a` is transposed before multiplication. Default: False.
+        transpose_b (bool): If True, `b` is transposed before multiplication. Default: False.
+        offset_x (int): Offset of x. Default: 0.
+
+    Inputs:
+        - **input_x** (Tensor) - The first tensor to be multiplied. The shape of the tensor is :math:`(N, C)`. If
+          `transpose_a` is True, its shape should be :math:`(N, C)` after transposing.
+        - **input_y** (Tensor) - The second tensor to be multiplied. The shape of the tensor is :math:`(C, M)`. If
+          `transpose_b` is True, its shape should be :math:`(C, M)` after transpose.
+
+    Outputs:
+        Tensor, the shape of the output tensor is :math:`(N, M)`.
+
+    Examples:
+        >>> input_x = Tensor(np.ones(shape=[1, 3]), mindspore.float32)
+        >>> input_y = Tensor(np.ones(shape=[3, 4]), mindspore.float32)
+        >>> matmul_v2 = P.MatMulV2()
+        >>> output = matmul_v2(input_x, input_y)
+    """
+
+    @prim_attr_register
+    def __init__(self, transpose_a=False, transpose_b=False, offset_x=0):
+        self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['output'])
+        cls_name = self.name
+        self.transpose_a = validator.check_value_type("transpose_a", transpose_a, [bool], cls_name)
+        self.transpose_v = validator.check_value_type("transpose_b", transpose_b, [bool], cls_name)
+        self.offset_x = validator.check_value_type("offset_x", offset_x, [int], cls_name)
+
+    def check_shape_size(self, x, y):
+        if len(x) != 2 or len(y) != 2:
+            raise ValueError('MatMul input x, y should be the same dimension size and should be '
+                             + f'equal to 2, while x size = {len(x)}, y size= {len(y)}')
+
+    def infer_shape(self, x_shape, y_shape):
+        self.check_shape_size(x_shape, y_shape)
+        cls_name = self.name
+
+        x_col = x_shape[not self.transpose_a]  # x_col = x_last[1] if (not transpose_a) else x_last[0]
+        y_row = y_shape[self.transpose_b]  # y_row = y_last[0] if (not transpose_b) else y_last[1]
+        if x_col != y_row:
+            raise ValueError(f'For \'{cls_name}\' evaluator shapes of inputs can not do this operator,'
+                             + f' got {x_col} and {y_row}, with x shape {x_shape}(transpose_a={self.transpose_a})'
+                             + f', y shape {y_shape}(transpose_b={self.transpose_b}).')
+        # set attribute
+        self.add_prim_attr('transpose_x1', self.transpose_a)
+        self.add_prim_attr('transpose_x2', self.transpose_b)
+
+        ret_dims = [x_shape[self.transpose_a], y_shape[not self.transpose_b]]
+        return ret_dims
+
+    def infer_dtype(self, x_dtype, y_dtype):
+        args = {"x dtype": x_dtype, "y dtype": y_dtype}
+        validator.check_tensor_type_same(args, mstype.number_type, self.name)
+        return x_dtype
+
+
 class BatchMatMul(MatMul):
     """
     Computes matrix multiplication between two tensors by batch
