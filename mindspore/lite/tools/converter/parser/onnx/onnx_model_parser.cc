@@ -256,7 +256,7 @@ STATUS OnnxModelParser::ParseOnnxNodeToDstOp(const onnx::GraphProto &onnx_graph,
 }
 
 void OnnxModelParser::SetOpQuantParams(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node,
-                                       schema::CNodeT *dst_op, TensorCache *tensor_cache) {
+                                       schema::CNodeT *dst_op, schema::TensorT *dst_tensor, TensorCache *tensor_cache) {
   MS_ASSERT(dst_op != nullptr);
   MS_ASSERT(tensor_cache != nullptr);
   std::vector<string> quant_node_name;
@@ -306,7 +306,7 @@ void OnnxModelParser::SetOpQuantParams(const onnx::GraphProto &onnx_graph, const
       quant_param->max = FLT_MAX;
     }
     // quant_param_array->param.emplace_back(std::move(quant_param));
-    dst_tensor->quantParam.emplace_back(std::move(quant_param));
+    dst_tensor->quantParams.emplace_back(std::move(quant_param));
     if (argNum == 2) {
       findQuantParams++;
     }
