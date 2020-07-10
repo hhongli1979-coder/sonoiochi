@@ -32,10 +32,13 @@ void MatrixAdd(const float *a_ptr, const float *b_ptr, float *dst, size_t a_stri
                size_t row, size_t col);
 void MatrixSub(const float *a_ptr, const float *b_ptr, float *dst, size_t a_stride, size_t b_stride, size_t c_stride,
                size_t row, size_t col);
-void MatrixMulAdd(float *m11, float *m12, float *m21, float *m22, float *tmp, size_t stride, size_t row, size_t col);
+void MatrixMultiAdd(float *c11, float *c12, float *c21, float *c22, float *tmp, size_t c_stride, size_t row,
+                    size_t col);
 void IndirectGemmFp32_8x8(float *output, const float *input, const float *weight, const float *bias, size_t step,
                           size_t ic4, size_t output_channel, size_t offset, size_t mode, size_t writeC4, size_t relu,
                           size_t relu6);
+void IndirectGemmFp32_Comm(float *output, const float *input, const float *weight, size_t ic4, size_t hw, size_t oc,
+                           size_t offset);
 #ifdef __cplusplus
 }
 #endif

@@ -32,7 +32,7 @@ int PoolingCPUKernel::TfPadding(int input_w, int input_h, int &output_w, int &ou
   auto pad_down = ((PoolingParameter *)opParameter)->pad_d_;
   auto pad_left = ((PoolingParameter *)opParameter)->pad_l_;
   auto pad_right = ((PoolingParameter *)opParameter)->pad_r_;
-  if (((PoolingParameter *)opParameter)->pad_mode_ == "pad_same") {
+  if (((PoolingParameter *)opParameter)->pad_mode_ == PADMODE_SAME) {
     output_w = ceil(input_w / stride_w);
     output_h = ceil(input_h / stride_h);
   } else {
@@ -52,12 +52,10 @@ int PoolingCPUKernel::CaffePadding(int input_w, int input_h, int &output_w, int 
   auto pad_down = ((PoolingParameter *)opParameter)->pad_d_;
   auto pad_left = ((PoolingParameter *)opParameter)->pad_l_;
   auto pad_right = ((PoolingParameter *)opParameter)->pad_r_;
-  std::string round_floor = "round_floor";
-  std::string round_ceil = "round_ceil";
-  if (round_mode == round_floor.c_str() && false) {
+  if (round_mode == ROUNDMODE_FLOOR && false) {
     output_w = floor((input_w + pad_left + pad_right - window_w) / stride_w + 1);
     output_h = floor((input_h + pad_up + pad_down - window_h) / stride_h + 1);
-  } else if (round_mode == round_ceil.c_str() || true) {
+  } else if (round_mode == ROUNDMODE_CEIL || true) {
     output_w = ceil((input_w + pad_left + pad_right - window_w) / stride_w + 1);
     output_h = ceil((input_h + pad_up + pad_down - window_h) / stride_h + 1);
   } else {
@@ -85,10 +83,10 @@ int PoolingCPUKernel::OnnxPadding(int input_w, int input_h, int &output_w, int &
   auto pad_down = ((PoolingParameter *)opParameter)->pad_d_;
   auto pad_left = ((PoolingParameter *)opParameter)->pad_l_;
   auto pad_right = ((PoolingParameter *)opParameter)->pad_r_;
-  if (round_mode == "round_floor") {
+  if (round_mode == ROUNDMODE_FLOOR) {
     output_w = floor((input_w + pad_left + pad_right - window_w) / stride_w + 1);
     output_h = floor((input_h + pad_up + pad_down - window_h) / stride_h + 1);
-  } else if (round_mode == "round_ceil") {
+  } else if (round_mode == ROUNDMODE_CEIL) {
     MS_LOG(ERROR) << "RoundMode_CEIL mode not support.";
   } else {
     MS_LOG(ERROR) << "OnnxPadding round mode not support.";
@@ -111,7 +109,7 @@ int PoolingCPUKernel::InferShape() {
 
   auto *out_tensor = outputs_.front();
   int output_w = 0, output_h = 0;
-  auto fmk_type = *((PoolingParameter *)opParameter)->fmk_type_;
+  auto fmk_type = ((PoolingParameter *)opParameter)->fmk_type_;
   switch (fmk_type) {
       //todo hangangqiang
 //    case lite::FmkType_TF:
@@ -143,8 +141,7 @@ int PoolingCPUKernel::ReSize() { return 0; }
 int PoolingCPUKernel::Run() {
   auto input_ptr = reinterpret_cast<float *>(inputs_.at(0)->Data());
   auto output_ptr = reinterpret_cast<float *>(outputs_.at(0)->Data());
-  std::string max_pool = "max_pool";
-  if (((PoolingParameter *)opParameter)->pool_mode_ == max_pool.c_str()) {
+  if (((PoolingParameter *)opParameter)->pool_mode_ == POOLMODE_MAX) {
     MaxPooling(input_ptr, output_ptr, (PoolingParameter *)opParameter);
   } else {
     AvgPooling(input_ptr, output_ptr, (PoolingParameter *)opParameter);

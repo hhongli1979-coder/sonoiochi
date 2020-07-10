@@ -23,7 +23,6 @@
 #include "mindspore/lite/src/backend/arm/opclib/conv_parameter.h"
 
 namespace mindspore {
-
 class TestStrassenFp32 : public UT::Common {
  public:
   TestStrassenFp32(){};
@@ -121,31 +120,6 @@ TEST_F(TestStrassenFp32, PackB3) {
 
   StrassenPackB(in, out, 3, 5, 3);
   EXPECT_EQ(0, lite::CompareOutputData(out, correct, 32));
-}
-
-TEST_F(TestStrassenFp32, CommonMatmul1) {
-  float a_ptr[8 * 3] = {7.756654, 19.250782, 17.923292, 13.584222, 3.3293908,  9.734102,  18.83455,  -1.51425,
-                        -0.29382, 18.686155, 0.0873076, 4.2010098, -2.2539594, 4.1795673, 13.14235,  -3.59393,
-                        16.50578, 19.899279, 8.556229,  19.969376, -6.2355065, -2.380469, -9.027744, 9.5542};
-  float b_ptr[3 * 5] = {0.2674241, -0.295045, 1.204049, 0.089372, 1.377944, -0.256505, -0.081915, 0.703658,
-                        -0.309640, 2.0580146, 1.055378, 0.560465, 0.646906, -0.168206, -0.95630};
-  StrassenMatMulParameter *matmul_param = new StrassenMatMulParameter();
-  matmul_param->row_ = 8;
-  matmul_param->deep_ = 3;
-  matmul_param->col_ = 5;
-  matmul_param->a_stride_ = 3;
-  matmul_param->b_stride_ = 3;
-  matmul_param->c_stride_ = 5;
-
-  float c_ptr[8 * 5] = {0};
-  float correct[8 * 5] = {17.97499,  22.622334, 7.360805, 46.325558,  -15.36046, 14.37076, 3.304931,  -1.784072,
-                          36.925926, -1.081104, 5.129812, -0.3278886, -2.517368, 36.99899, 12.719885, 10.029593,
-                          0.7127603, -2.77004,  40.90305, 8.056052,   13.988123, 2.186689, -0.943787, 7.138184,
-                          -14.72927, 18.128653, 17.31859, 5.7472067,  21.176342, -24.1311, -11.11159, 29.880829,
-                          15.281498, 35.1893,   8.139168, 13.530734,  -15.10318, -9.11581, -9.071925, -9.158176};
-  CommonMatMul(a_ptr, b_ptr, c_ptr, matmul_param);
-  EXPECT_EQ(0, lite::CompareOutputData(c_ptr, correct, 8 * 5));
-  delete matmul_param;
 }
 
 TEST_F(TestStrassenFp32, Input1x1Pack1) {
@@ -338,4 +312,165 @@ TEST_F(TestStrassenFp32, MatrixSub2) {
   MatrixSub(a, b, out, 11, 14, 10, 5, 8);
   EXPECT_EQ(0, lite::CompareOutputData(out, s, 50));
 }
+
+TEST_F(TestStrassenFp32, CommonMatmul1) {
+  float a_ptr[8 * 3] = {7.756654, 19.250782, 17.923292, 13.584222, 3.3293908,  9.734102,  18.83455,  -1.51425,
+                        -0.29382, 18.686155, 0.0873076, 4.2010098, -2.2539594, 4.1795673, 13.14235,  -3.59393,
+                        16.50578, 19.899279, 8.556229,  19.969376, -6.2355065, -2.380469, -9.027744, 9.5542};
+  float b_ptr[3 * 5] = {0.2674241, -0.295045, 1.204049, 0.089372, 1.377944, -0.256505, -0.081915, 0.703658,
+                        -0.309640, 2.0580146, 1.055378, 0.560465, 0.646906, -0.168206, -0.95630};
+  StrassenMatMulParameter *matmul_param = new StrassenMatMulParameter();
+  matmul_param->row_ = 8;
+  matmul_param->deep_ = 3;
+  matmul_param->col_ = 5;
+  matmul_param->a_stride_ = 3;
+  matmul_param->b_stride_ = 3;
+  matmul_param->c_stride_ = 5;
+  float *a_host, *b_host;
+  int size = UP_ROUND(matmul_param->row_, 8) * UP_ROUND(matmul_param->deep_, 4);
+  a_host = (float *)malloc(size * sizeof(float));
+  memset(a_host, 0, size * sizeof(float));
+  size = UP_ROUND(matmul_param->deep_, 4) * UP_ROUND(matmul_param->col_, 8);
+  b_host = (float *)malloc(size * sizeof(float));
+  memset(b_host, 0, size * sizeof(float));
+
+  float c_ptr[8 * 5] = {0};
+  float correct[8 * 5] = {17.97499,  22.622334, 7.360805, 46.325558,  -15.36046, 14.37076, 3.304931,  -1.784072,
+                          36.925926, -1.081104, 5.129812, -0.3278886, -2.517368, 36.99899, 12.719885, 10.029593,
+                          0.7127603, -2.77004,  40.90305, 8.056052,   13.988123, 2.186689, -0.943787, 7.138184,
+                          -14.72927, 18.128653, 17.31859, 5.7472067,  21.176342, -24.1311, -11.11159, 29.880829,
+                          15.281498, 35.1893,   8.139168, 13.530734,  -15.10318, -9.11581, -9.071925, -9.158176};
+  CommonMatMul(a_ptr, b_ptr, c_ptr, matmul_param, a_host, b_host);
+  EXPECT_EQ(0, lite::CompareOutputData(c_ptr, correct, 8 * 5));
+  delete matmul_param;
+  free(a_host);
+  free(b_host);
+}
+
+TEST_F(TestStrassenFp32, CommonMatmul2) {
+  StrassenMatMulParameter *matmul_param = new StrassenMatMulParameter();
+  matmul_param->row_ = 10;
+  matmul_param->deep_ = 6;
+  matmul_param->col_ = 4;
+  matmul_param->a_stride_ = 6;
+  matmul_param->b_stride_ = 6;
+  matmul_param->c_stride_ = 4;
+  float *a_host, *b_host;
+
+  int size = UP_ROUND(matmul_param->row_, 8) * UP_ROUND(matmul_param->deep_, 4);
+  a_host = (float *)malloc(size * sizeof(float));
+  memset(a_host, 0, size * sizeof(float));
+  size = UP_ROUND(matmul_param->deep_, 4) * UP_ROUND(matmul_param->col_, 8);
+  b_host = (float *)malloc(size * sizeof(float));
+  memset(b_host, 0, size * sizeof(float));
+  float a[] = {15.008006, 10.048773, 15.397462, 7.627849,   6.761902,  15.476887, 18.545555,  4.501443,  1.2003312,
+               17.499537, 13.02393,  4.2047186, 4.7512875,  11.773654, 5.6847215, 11.274351,  3.4734917, 4.198053,
+               0.6624482, 19.48963,  18.574215, 3.4325695,  1.9858518, 17.97617,  15.627002,  4.3612986, 13.657735,
+               7.7476635, 15.263829, 5.270011,  10.943299,  13.018493, 4.4967275, 11.3499365, 5.6701865, 16.297968,
+               1.764056,  8.685747,  18.8154,   8.927878,   7.6190066, 14.110984, 16.637573,  8.116216,  13.473474,
+               6.405846,  1.9815195, 17.49716,  7.848537,   13.535289, 19.658627, 11.583372,  14.239133, 6.9609585,
+               2.5322483, 17.097578, 15.766488, 0.85125357, 7.7140694, 16.347359};
+  float b[] = {12.621283, 13.558439, 8.596411,  15.30637, 18.217604, 7.0835056, 9.048376,  11.112562,
+               19.557178, 13.84359,  16.478716, 3.154789, 6.8311453, 13.80153,  16.51266,  5.709291,
+               8.463408,  11.270386, 5.397472,  9.39056,  1.29725,   1.0137029, 1.3603551, 14.649107};
+  float c[] = {807.59985, 814.44714,  770.6721,  438.99677, 840.3231,  711.44385, 466.1604,  240.97919,
+               534.0529,  511.56415,  429.90085, 221.23239, 648.33344, 722.7875,  819.2246,  480.20538,
+               807.76184, 832.3805,   625.2812,  248.83786, 745.7549,  633.60913, 625.15686, 445.1201,
+               677.1834,  774.12134,  717.1102,  341.62186, 693.9443,  680.77075, 698.6958,  449.00208,
+               937.57983, 1022.85394, 830.1355,  328.05255, 668.6699,  711.73346, 768.006,   445.50763};
+  float out[10 * 4] = {0};
+
+  CommonMatMul(a, b, out, matmul_param, a_host, b_host);
+  EXPECT_EQ(0, lite::CompareOutputData(out, c, 40));
+  delete (matmul_param);
+  free(a_host);
+  free(b_host);
+}
+
+TEST_F(TestStrassenFp32, RecMatmul1) {
+  StrassenMatMulParameter *matmul_param = new StrassenMatMulParameter();
+  matmul_param->row_ = 10;
+  matmul_param->deep_ = 6;
+  matmul_param->col_ = 4;
+  matmul_param->a_stride_ = 6;
+  matmul_param->b_stride_ = 6;
+  matmul_param->c_stride_ = 4;
+
+  float *a_host, *b_host;
+  int size = UP_ROUND(matmul_param->row_, 8) * UP_ROUND(matmul_param->deep_, 4);
+  a_host = (float *)malloc(size * sizeof(float));
+  memset(a_host, 0, size * sizeof(float));
+  size = UP_ROUND(matmul_param->deep_, 4) * UP_ROUND(matmul_param->col_, 8);
+  b_host = (float *)malloc(size * sizeof(float));
+  memset(b_host, 0, size * sizeof(float));
+  float a[] = {15.008006, 10.048773, 15.397462, 7.627849,   6.761902,  15.476887, 18.545555,  4.501443,  1.2003312,
+               17.499537, 13.02393,  4.2047186, 4.7512875,  11.773654, 5.6847215, 11.274351,  3.4734917, 4.198053,
+               0.6624482, 19.48963,  18.574215, 3.4325695,  1.9858518, 17.97617,  15.627002,  4.3612986, 13.657735,
+               7.7476635, 15.263829, 5.270011,  10.943299,  13.018493, 4.4967275, 11.3499365, 5.6701865, 16.297968,
+               1.764056,  8.685747,  18.8154,   8.927878,   7.6190066, 14.110984, 16.637573,  8.116216,  13.473474,
+               6.405846,  1.9815195, 17.49716,  7.848537,   13.535289, 19.658627, 11.583372,  14.239133, 6.9609585,
+               2.5322483, 17.097578, 15.766488, 0.85125357, 7.7140694, 16.347359};
+  float b[] = {12.621283, 13.558439, 8.596411,  15.30637, 18.217604, 7.0835056, 9.048376,  11.112562,
+               19.557178, 13.84359,  16.478716, 3.154789, 6.8311453, 13.80153,  16.51266,  5.709291,
+               8.463408,  11.270386, 5.397472,  9.39056,  1.29725,   1.0137029, 1.3603551, 14.649107};
+  float c[] = {807.59985, 814.44714,  770.6721,  438.99677, 840.3231,  711.44385, 466.1604,  240.97919,
+               534.0529,  511.56415,  429.90085, 221.23239, 648.33344, 722.7875,  819.2246,  480.20538,
+               807.76184, 832.3805,   625.2812,  248.83786, 745.7549,  633.60913, 625.15686, 445.1201,
+               677.1834,  774.12134,  717.1102,  341.62186, 693.9443,  680.77075, 698.6958,  449.00208,
+               937.57983, 1022.85394, 830.1355,  328.05255, 668.6699,  711.73346, 768.006,   445.50763};
+  float out[10 * 4] = {0};
+
+  RecursionMatmul(a, b, out, matmul_param, 1, 0, a_host, b_host);
+  EXPECT_EQ(0, lite::CompareOutputData(out, c, 40));
+  delete (matmul_param);
+  free(a_host);
+  free(b_host);
+}
+
+TEST_F(TestStrassenFp32, RecMatmul2) {
+  StrassenMatMulParameter *matmul_param = new StrassenMatMulParameter();
+  matmul_param->row_ = 10;
+  matmul_param->deep_ = 6;
+  matmul_param->col_ = 4;
+  matmul_param->a_stride_ = 9;
+  matmul_param->b_stride_ = 12;
+  matmul_param->c_stride_ = 8;
+
+  float *a_host, *b_host;
+  int size = UP_ROUND(matmul_param->row_, 8) * UP_ROUND(matmul_param->deep_, 4);
+  a_host = (float *)malloc(size * sizeof(float));
+  memset(a_host, 0, size * sizeof(float));
+  size = UP_ROUND(matmul_param->deep_, 4) * UP_ROUND(matmul_param->col_, 8);
+  b_host = (float *)malloc(size * sizeof(float));
+  memset(b_host, 0, size * sizeof(float));
+
+  float a[] = {15.008006, 10.048773, 15.397462, 7.627849,   6.761902,  15.476887, 0, 0, 0,
+               18.545555, 4.501443,  1.2003312, 17.499537,  13.02393,  4.2047186, 0, 0, 0,
+               4.7512875, 11.773654, 5.6847215, 11.274351,  3.4734917, 4.198053,  0, 0, 0,
+               0.6624482, 19.48963,  18.574215, 3.4325695,  1.9858518, 17.97617,  0, 0, 0,
+               15.627002, 4.3612986, 13.657735, 7.7476635,  15.263829, 5.270011,  0, 0, 0,
+               10.943299, 13.018493, 4.4967275, 11.3499365, 5.6701865, 16.297968, 0, 0, 0,
+               1.764056,  8.685747,  18.8154,   8.927878,   7.6190066, 14.110984, 0, 0, 0,
+               16.637573, 8.116216,  13.473474, 6.405846,   1.9815195, 17.49716,  0, 0, 0,
+               7.848537,  13.535289, 19.658627, 11.583372,  14.239133, 6.9609585, 0, 0, 0,
+               2.5322483, 17.097578, 15.766488, 0.85125357, 7.7140694, 16.347359, 0, 0, 0};
+  float b[] = {12.621283, 13.558439, 8.596411,  15.30637,  18.217604, 7.0835056, 0, 0, 0, 0, 0, 0,
+               9.048376,  11.112562, 19.557178, 13.84359,  16.478716, 3.154789,  0, 0, 0, 0, 0, 0,
+               6.8311453, 13.80153,  16.51266,  5.709291,  8.463408,  11.270386, 0, 0, 0, 0, 0, 0,
+               5.397472,  9.39056,   1.29725,   1.0137029, 1.3603551, 14.649107, 0, 0, 0, 0, 0, 0};
+  float c[] = {
+    807.59985, 814.44714,  770.6721,  438.99677, 0, 0, 0, 0, 840.3231,  711.44385, 466.1604,  240.97919, 0, 0, 0, 0,
+    534.0529,  511.56415,  429.90085, 221.23239, 0, 0, 0, 0, 648.33344, 722.7875,  819.2246,  480.20538, 0, 0, 0, 0,
+    807.76184, 832.3805,   625.2812,  248.83786, 0, 0, 0, 0, 745.7549,  633.60913, 625.15686, 445.1201,  0, 0, 0, 0,
+    677.1834,  774.12134,  717.1102,  341.62186, 0, 0, 0, 0, 693.9443,  680.77075, 698.6958,  449.00208, 0, 0, 0, 0,
+    937.57983, 1022.85394, 830.1355,  328.05255, 0, 0, 0, 0, 668.6699,  711.73346, 768.006,   445.50763, 0, 0, 0, 0};
+  float out[80] = {0};
+
+  RecursionMatmul(a, b, out, matmul_param, 1, 0, a_host, b_host);
+  EXPECT_EQ(0, lite::CompareOutputData(out, c, 80));
+  delete (matmul_param);
+  free(a_host);
+  free(b_host);
+}
+
 }  // namespace mindspore

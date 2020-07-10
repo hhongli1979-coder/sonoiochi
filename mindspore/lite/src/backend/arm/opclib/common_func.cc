@@ -68,19 +68,7 @@ void IndirectGemmFp32_8x8(float *output, const float *input, const float *weight
       }
     }
   } else if (mode) {
-    for (int r = 0; r < 8; r++) {
-      for (int c = 0; c < output_channel; c++) {
-        float value = 0;
-        for (int deep = 0; deep < ic4; deep++) {
-          int d4mod = deep % 4;
-          int d4div = deep / 4;
-          int a_index = d4div * 4 * 8 + r * 4 + d4mod;
-          int b_index = 8 * deep + c;
-          value += input[a_index] * weight[b_index];
-        }
-        output[r * offset + c] = value;
-      }
-    }
+    IndirectGemmFp32_Comm(output, input, weight, ic4, 8, output_channel, offset);
   }
 }
 #endif
@@ -112,11 +100,35 @@ void MatrixSub(const float *a_ptr, const float *b_ptr, float *dst, size_t a_stri
   return;
 }
 
-void MatrixMulAdd(float *m11, float *m12, float *m21, float *m22, float *tmp, size_t stride, size_t row, size_t col) {
-  MatrixAdd(m11, m12, tmp, stride, stride, stride, row, col);
-  MatrixAdd(m21, m12, m21, stride, stride, stride, row, col);
-  MatrixAdd(m12, m22, m12, stride, stride, stride, row, col);
-  MatrixAdd(m22, m22, m21, stride, stride, stride, row, col);
-  MatrixAdd(m12, m11, m12, stride, stride, stride, row, col);
+void MatrixMultiAdd(float *c11, float *c12, float *c21, float *c22, float *tmp, size_t c_stride, size_t row,
+                    size_t col) {
+  /* U2 = P1 + P6 */
+  MatrixAdd(tmp, c12, c12, col, c_stride, c_stride, row, col);
+  /* U3 = U2 + P7 */
+  MatrixAdd(c12, c21, c21, c_stride, c_stride, c_stride, row, col);
+  /* U4 = U2 + P5 */
+  MatrixAdd(c12, c22, c12, c_stride, c_stride, c_stride, row, col);
+  /* U7 = U3 + P5 */
+  MatrixAdd(c21, c22, c22, c_stride, c_stride, c_stride, row, col);
+  /* U5 = U4 + P3 */
+  MatrixAdd(c12, c11, c12, c_stride, c_stride, c_stride, row, col);
+  return;
+}
+
+void IndirectGemmFp32_Comm(float *output, const float *input, const float *weight, size_t ic4, size_t hw, size_t oc,
+                           size_t offset) {
+  for (int r = 0; r < hw; r++) {
+    for (int c = 0; c < oc; c++) {
+      float value = 0;
+      for (int deep = 0; deep < ic4; deep++) {
+        int d4mod = deep % 4;
+        int d4div = deep / 4;
+        int a_index = d4div * 4 * 8 + r * 4 + d4mod;
+        int b_index = 8 * deep + c;
+        value += input[a_index] * weight[b_index];
+      }
+      output[r * offset + c] = value;
+    }
+  }
   return;
 }

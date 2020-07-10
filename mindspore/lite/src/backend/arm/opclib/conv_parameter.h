@@ -27,8 +27,6 @@ constexpr int TILE_NUM = 8;
 
 struct ConvParameter {
   OpParameter op_parameter;
-  QuantArg quant_arg_;
-  ActivationTypeEnum act_type_;
   int kernel_h_;
   int kernel_w_;
   int stride_h_;
@@ -51,10 +49,12 @@ struct ConvParameter {
   int output_h_;
   int output_w_;
   int output_channel_;
-  char pad_mode_[100];
-  char fmk_type_[100];
+  QuantArg quant_arg_;
+  QuantTypeEnum quant_type_;
+  PadModeEnum pad_mode_;
+  FmkTYpeEnum fmk_type_;
+  ActivationTypeEnum act_type_;
   char format_[100];
-  char quant_type_[100];
 };
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_PARAMETER_H
