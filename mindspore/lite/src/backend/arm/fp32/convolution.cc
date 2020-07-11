@@ -30,6 +30,7 @@ int ConvolutionCPUKernel::Init() {
   int inchannel_block = 4;
   int kernel_h = conv_param->kernel_h_;
   int kernel_w = conv_param->kernel_w_;
+  int in_batch = conv_param->input_batch_;
   int in_channel = conv_param->input_channel_;
   int out_channel = conv_param->output_channel_;
   int oc8 = UP_DIV(out_channel, C8NUM);
@@ -41,7 +42,7 @@ int ConvolutionCPUKernel::Init() {
   // init weight
   auto origin_weight = reinterpret_cast<float *>(inputs_.at(kWeightIndex)->Data());
   packed_weight_ = reinterpret_cast<float *>(malloc(pack_weight_size * sizeof(float)));
-  memset(packed_weight_, 0, pack_weight_size);
+  memset(packed_weight_, 0, pack_weight_size * sizeof(float));
   PackWeightFp32(origin_weight, (ConvParameter *)opParameter, packed_weight_);
 
   // init bias
@@ -53,6 +54,16 @@ int ConvolutionCPUKernel::Init() {
   } else {
     MS_ASSERT(inputs_.size() == kInputSize1);
   }
+
+  // malloc packed_inputs
+  int output_count = conv_param->output_h_ * conv_param->output_w_;
+  int output_tile_count = UP_DIV(output_count, tile_num);
+  int unit_size = kernel_plane * channel_block * C4NUM;
+  int packed_input_size = output_tile_count * tile_num * unit_size;
+  packed_input_ = (float *)malloc(in_batch * packed_input_size * sizeof(float));
+  memset(packed_input_, 0, in_batch * packed_input_size * sizeof(float));
+
+  tmp_output_block_ = (float *)malloc(tile_num * out_channel * sizeof(float));
   return 0;
 }
 
@@ -62,8 +73,8 @@ int ConvolutionCPUKernel::Run() {
   auto input_tensor = inputs_.at(kInputIndex);
   auto input_addr = reinterpret_cast<float *>(input_tensor->Data());
   auto output_addr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
-  ConvFp32(input_addr, packed_weight_, reinterpret_cast<float *>(bias_data_), output_addr,
-           ((ConvParameter *)opParameter));
+  ConvFp32(input_addr, packed_input_, packed_weight_, reinterpret_cast<float *>(bias_data_), tmp_output_block_,
+           output_addr, ((ConvParameter *)opParameter));
   std::cout << "run succ" << std::endl;
   return 0;
 }

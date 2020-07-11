@@ -15,19 +15,25 @@
  */
 
 #include "src/backend/arm/base/convolution_base.h"
+#include "schema/model_generated.h"
+#include "src/kernel_factory.h"
 
 using mindspore::schema::ActivationType;
 using mindspore::schema::PadMode;
+using mindspore::lite::KernelRegistrar;
+using mindspore::schema::PrimitiveType_Conv2D;
 
 namespace mindspore::kernel {
 int ConvolutionBaseCPUKernel::Init() {
   auto conv_param = (ConvParameter *)opParameter;
-  conv_param->output_batch_ = this->outputs_.front()->shape().at(kNHWC_N);
   conv_param->input_batch_ = this->inputs_.front()->shape().at(kNHWC_N);
   conv_param->input_h_ = this->inputs_.front()->shape().at(kNHWC_H);
   conv_param->input_w_ = this->inputs_.front()->shape().at(kNHWC_W);
   conv_param->input_channel_ = this->inputs_.front()->shape().at(kNHWC_C);
-  conv_param->output_channel_ = this->inputs_.at(kWeightIndex)->shape().at(kNHWC_N);
+  conv_param->output_batch_ = this->outputs_.front()->shape().at(kNHWC_N);
+  conv_param->output_h_ = this->outputs_.front()->shape().at(kNHWC_H);
+  conv_param->output_channel_ = this->inputs_.front()->shape().at(kNHWC_W);
+  conv_param->output_channel_ = this->inputs_.front()->shape().at(kNHWC_C);
 
   return 0;
 }

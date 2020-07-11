@@ -30,8 +30,9 @@ class ConvolutionFP16CPUKernel : public ConvolutionBaseCPUKernel {
                            const std::vector<tensor::Tensor *> &outputs)
       : ConvolutionBaseCPUKernel(parameter, inputs, outputs) {};
   ~ConvolutionFP16CPUKernel() override {
-    delete conv_param_;
-    free(packed_weight_) ;
+    free(packed_input_);
+    free(packed_weight_);
+    free(tmp_output_block_);
   };
 
   int Init() override;
@@ -39,11 +40,9 @@ class ConvolutionFP16CPUKernel : public ConvolutionBaseCPUKernel {
   int Run() override;
 
  private:
-  uint8_t data_shape_{0};
-  ConvParameter *conv_param_{};
-  // todo
-  float16_t *weight_data;
-  float16_t *packed_weight_;
+  float16_t *packed_input_{};
+  float16_t *packed_weight_{};
+  float16_t *tmp_output_block_{};
 };
 }  // namespace mindspore::kernel
 

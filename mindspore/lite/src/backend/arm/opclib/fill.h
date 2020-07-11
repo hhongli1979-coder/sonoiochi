@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FILL_H
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FILL_H
 
-#ifdef MS_USE_NEON
+#ifdef ENABLE_NEON
 #include <arm_neon.h>
 #endif
 #include "src/backend/arm/opclib/op_base.h"

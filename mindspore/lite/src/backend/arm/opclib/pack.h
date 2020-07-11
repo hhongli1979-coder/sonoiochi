@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_PACK_H
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_PACK_H
 
-#ifdef ENABLE_FP16
+#ifdef ENABLE_NEON
 #include <arm_neon.h>
 #endif
 #include "src/backend/arm/opclib/conv_parameter.h"
