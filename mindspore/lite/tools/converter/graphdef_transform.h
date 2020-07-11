@@ -17,11 +17,11 @@
 #ifndef MS_GRAPHDEF_TRANSFORM_H
 #define MS_GRAPHDEF_TRANSFORM_H
 
-#include "mindspore/lite/tools/converter/optimizer.h"
+#include "tools/converter/optimizer.h"
 //#include "quantizer/quantizer.h"
-#include "mindspore/lite/schema/inner/model_generated.h"
-#include "mindspore/lite/tools/common/storage.h"
-#include "mindspore/lite/tools/converter/converter_flags.h"
+#include "schema/inner/model_generated.h"
+#include "tools/converter/common/storage.h"
+#include "tools/converter/converter_flags.h"
 
 namespace mindspore {
 namespace lite {

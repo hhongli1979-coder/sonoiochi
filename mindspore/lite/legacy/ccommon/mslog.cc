@@ -14,16 +14,26 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_PREDICT_IMAGE_UTILS_H
-#define MINDSPORE_PREDICT_IMAGE_UTILS_H
 
-#include <string>
-#include "include/tensor.h"
+#include "cinclude/errorcode.h"
+#include "mslog.h"
 
 namespace mindspore {
-namespace lite {
-Tensor *ReadImage(const std::string &path, DataType dt, Format format, int cvFlags);
-}  // namespace predict
-}  // namespace mindspore
+namespace predict_c {
+bool IsPrint(int level) {
 
-#endif  // MINDSPORE_PREDICT_IMAGE_UTILS_H
+//  static int env = static_cast<int>(std::strtol(std::getenv("MSLOG") ? std::getenv("MSLOG") : "2", nullptr, 0));
+//  if (env == INT_MIN || env == INT_MAX) {
+//    env = INFO;
+//    // enable the SP for binscope checking
+//    std::string errorStr = "env exceeded the value that type int is able to represent";
+//    MS_LOGE("%s", errorStr.c_str());
+//  }
+//
+//  return level >= env;
+
+    return false;
+
+}
+}  // namespace predict_c
+}  // namespace mindspore

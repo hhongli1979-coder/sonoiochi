@@ -14,12 +14,18 @@
  * limitations under the License.
  */
 
-#include "mindspore/lite/tools/common/image_utils.h"
+#ifndef PREDICT_COMMON_OP_UTILS_H_
+#define PREDICT_COMMON_OP_UTILS_H_
+
+#include <functional>
+#include <string>
+#include "schema/model_generated.h"
 
 namespace mindspore {
 namespace lite {
-Tensor *ReadImage(const std::string &path, DataType dt, Format format, int cvFlags) {
-  return nullptr;
-}
+inline schema::PrimitiveType GetOpType(const schema::CNode &opDef) { return opDef.primitive()->value_type(); }
+inline std::string GetOpTypeName(const schema::CNode &opDef) { return schema::EnumNamePrimitiveType(GetOpType(opDef)); }
 }  // namespace predict
 }  // namespace mindspore
+
+#endif  // PREDICT_COMMON_OP_TYPES_H_

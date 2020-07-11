@@ -17,7 +17,7 @@
 #include <fcntl.h>
 #include <climits>
 #include <cmath>
-#include "mindspore/lite/tools/common/file_utils.h"
+#include "common/file_utils.h"
 #include "securec/include/securec.h"
 
 namespace mindspore {

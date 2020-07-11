@@ -13,42 +13,40 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "mindspore/lite/schema/inner/model_generated.h"
-#include "mindspore/lite/tools/converter/common/graph_util.h"
-#include "mindspore/lite/tools/converter/common/tensor_util.h"
-#include "mindspore/lite/tools/converter/common/node_util.h"
-#include "utils/log_adapter.h"
-#include "mindspore/lite/common/utils.h"
 
 #include <stdlib.h>
 #include <time.h>
+#include "schema/inner/model_generated.h"
+#include "tools/converter/common/graph_util.h"
+#include "tools/converter/common/tensor_util.h"
+#include "tools/converter/common/node_util.h"
+#include "utils/log_adapter.h"
+#include "mindspore/lite/common/utils.h"
 
 namespace mindspore {
 namespace lite {
 OpDefCopyer GetSimpleOpCopyer() {
-  return [](std::unique_ptr<CNodeT> &inOpDef) -> std::unique_ptr<CNodeT> {
-    std::unique_ptr<CNodeT> newOpDef(new (std::nothrow) CNodeT);
-    if (newOpDef == nullptr) {
+  return [](std::unique_ptr<CNodeT> &inCNode) -> std::unique_ptr<CNodeT> {
+    std::unique_ptr<CNodeT> newCNode(new (std::nothrow) CNodeT);
+    if (newCNode == nullptr) {
       //MS_LOG(ERROR)("new CNodeT failed");
       return nullptr;
     }
-    newOpDef->name = inOpDef->name;
-    newOpDef->quantType = inOpDef->quantType;
-    // newOpDef->fmkType = inOpDef->fmkType;
-    newOpDef->attr->value.type = inOpDef->attr->value.type;
-    /*
-    newOpDef->quantParam.clear();
-    for (size_t i = 0; i < inOpDef->quantParam.size(); i++) {
-      auto &quantParam = inOpDef->quantParam.at(i);
-      auto quantParamCopy = CopyQuantParamArrayT(quantParam);
-      if (quantParamCopy == nullptr) {
-        //MS_LOG(ERROR)("CopyQuantParamArray return nullptr, node: %s", inOpDef->name.c_str());
-        return nullptr;
-      }
-      newOpDef->quantParam.emplace_back(std::move(quantParamCopy));
-    }
-    */
-    return std::move(newOpDef);
+
+    newCNode->name = inCNode->name;
+    newCNode->quantType = inCNode->quantType;
+    newCNode->primitive->value.type = inCNode->primitive->value.type;
+//    newCNode->quantParam.clear();
+//    for (size_t i = 0; i < inCNode->quantParam.size(); i++) {
+//      auto &quantParam = inCNode->quantParam.at(i);
+//      auto quantParamCopy = CopyQuantParamArrayT(quantParam);
+//      if (quantParamCopy == nullptr) {
+//        //MS_LOG(ERROR)("CopyQuantParamArray return nullptr, node: %s", inOpDef->name.c_str());
+//        return nullptr;
+//      }
+//      newCNode->quantParam.emplace_back(std::move(quantParamCopy));
+//    }
+    return std::move(newCNode);
   };
 }
 

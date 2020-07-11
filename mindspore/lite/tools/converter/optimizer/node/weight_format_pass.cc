@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-#include "mindspore/lite/tools/converter/optimizer/node/weight_format_pass.h"
-#include "mindspore/lite/tools/converter/common/node_util.h"
-#include "mindspore/lite/tools/converter/common/tensor_util.h"
-#include "mindspore/lite/tools/converter/converter_flags.h"
+#include "tools/converter/optimizer/node/weight_format_pass.h"
+#include "tools/converter/common/node_util.h"
+#include "tools/converter/common/tensor_util.h"
+#include "tools/converter/converter_flags.h"
 
 namespace mindspore {
 namespace lite {

@@ -21,10 +21,10 @@
 #include <unordered_map>
 #include <unordered_set>
 
-#include "mindspore/lite/tools/common/errorcode.h"
-#include "mindspore/lite/schema/inner/model_generated.h"
+#include "include/errorcode.h"
+#include "schema/inner/model_generated.h"
 #include "utils/log_adapter.h"
-#include "mindspore/lite/tools/common/graph_util.h"
+#include "tools/common/graph_util.h"
 
 namespace mindspore {
 namespace lite {

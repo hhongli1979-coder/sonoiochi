@@ -19,6 +19,10 @@
 
 #include <syslog.h>
 #include <unistd.h>
+#include <csignal>
+#include <iostream>
+#include <sstream>
+#include <string>
 
 #if defined(__ANDROID__) || defined(ANDROID)
 #include <android/log.h>
@@ -27,7 +31,7 @@
 #define MSPREDICT_API __attribute__((visibility("default")))
 
 namespace mindspore {
-namespace predict_c {
+namespace lite {
 constexpr const char *TAG = "MS_PREDICT";
 
 constexpr int DEBUG = 1;
@@ -42,55 +46,55 @@ bool MSPREDICT_API IsPrint(int level);
 #if LOG_TO_FILE
 #define MS_LOGD(fmt, args...)                                                                                    \
   {                                                                                                              \
-    if (mindspore::predict_c::IsPrint(mindspore::predict_c::DEBUG)) {                                                \
-      syslog(LOG_DEBUG, "%s|%d|%s[%d]|: " #fmt, mindspore::predict_c::TAG, \getpid(), __func__, __LINE__, ##args); \
+    if (mindspore::predict::IsPrint(mindspore::predict::DEBUG)) {                                                \
+      syslog(LOG_DEBUG, "%s|%d|%s[%d]|: " #fmt, mindspore::predict::TAG, \getpid(), __func__, __LINE__, ##args); \
     }                                                                                                            \
   }
 #define MS_LOGI(fmt, args...)                                                                                   \
   {                                                                                                             \
-    if (mindspore::predict_c::IsPrint(mindspore::predict_c::INFO)) {                                                \
-      syslog(LOG_INFO, "%s|%d|%s[%d]|: " #fmt, mindspore::predict_c::TAG, \getpid(), __func__, __LINE__, ##args); \
+    if (mindspore::predict::IsPrint(mindspore::predict::INFO)) {                                                \
+      syslog(LOG_INFO, "%s|%d|%s[%d]|: " #fmt, mindspore::predict::TAG, \getpid(), __func__, __LINE__, ##args); \
     }                                                                                                           \
   }
 #define MS_LOGW(fmt, args...)                                                                                      \
   {                                                                                                                \
-    if (mindspore::predict_c::IsPrint(mindspore::predict_c::WARNING)) {                                                \
-      syslog(LOG_WARNING, "%s|%d|%s[%d]|: " #fmt, mindspore::predict_c::TAG, \getpid(), __func__, __LINE__, ##args); \
+    if (mindspore::predict::IsPrint(mindspore::predict::WARNING)) {                                                \
+      syslog(LOG_WARNING, "%s|%d|%s[%d]|: " #fmt, mindspore::predict::TAG, \getpid(), __func__, __LINE__, ##args); \
     }                                                                                                              \
   }
 #define MS_LOGE(fmt, args...)                                                                                 \
   {                                                                                                           \
-    if (mindspore::predict_c::IsPrint(mindspore::predict_c::ERROR)) {                                             \
-      syslog(LOG_ERR, "%s|%d|%s[%d]|: " #fmt, mindspore::predict_c::TAG, getpid(), __func__, __LINE__, ##args); \
+    if (mindspore::predict::IsPrint(mindspore::predict::ERROR)) {                                             \
+      syslog(LOG_ERR, "%s|%d|%s[%d]|: " #fmt, mindspore::predict::TAG, getpid(), __func__, __LINE__, ##args); \
     }                                                                                                         \
   }
 #else
 
 #define MS_LOGD(fmt, args...)                                                                                 \
   {                                                                                                           \
-    if (mindspore::predict_c::IsPrint(mindspore::predict_c::DEBUG)) {                                             \
-      printf("[DEBUG] %s|%d|%s|%s[%d]|: " #fmt "\r\n", mindspore::predict_c::TAG, getpid(), __FILE__, __func__, \
+    if (mindspore::predict::IsPrint(mindspore::predict::DEBUG)) {                                             \
+      printf("[DEBUG] %s|%d|%s|%s[%d]|: " #fmt "\r\n", mindspore::predict::TAG, getpid(), __FILE__, __func__, \
              __LINE__, ##args);                                                                               \
     }                                                                                                         \
   }
 #define MS_LOGI(fmt, args...)                                                                                 \
   {                                                                                                           \
-    if (mindspore::predict_c::IsPrint(mindspore::predict_c::INFO)) {                                              \
-      printf("[INFO]  %s|%d|%s|%s[%d]|: " #fmt "\r\n", mindspore::predict_c::TAG, getpid(), __FILE__, __func__, \
+    if (mindspore::predict::IsPrint(mindspore::predict::INFO)) {                                              \
+      printf("[INFO]  %s|%d|%s|%s[%d]|: " #fmt "\r\n", mindspore::predict::TAG, getpid(), __FILE__, __func__, \
              __LINE__, ##args);                                                                               \
     }                                                                                                         \
   }
 #define MS_LOGW(fmt, args...)                                                                                    \
   {                                                                                                              \
-    if (mindspore::predict_c::IsPrint(mindspore::predict_c::WARNING)) {                                              \
-      printf("[WARNING]  %s|%d|%s|%s[%d]|: " #fmt "\r\n", mindspore::predict_c::TAG, getpid(), __FILE__, __func__, \
+    if (mindspore::predict::IsPrint(mindspore::predict::WARNING)) {                                              \
+      printf("[WARNING]  %s|%d|%s|%s[%d]|: " #fmt "\r\n", mindspore::predict::TAG, getpid(), __FILE__, __func__, \
              __LINE__, ##args);                                                                                  \
     }                                                                                                            \
   }
 #define MS_LOGE(fmt, args...)                                                                                  \
   {                                                                                                            \
-    if (mindspore::predict_c::IsPrint(mindspore::predict_c::ERROR)) {                                              \
-      printf("[ERROR]  %s|%d|%s|%s[%d]|: " #fmt "\r\n", mindspore::predict_c::TAG, getpid(), __FILE__, __func__, \
+    if (mindspore::predict::IsPrint(mindspore::predict::ERROR)) {                                              \
+      printf("[ERROR]  %s|%d|%s|%s[%d]|: " #fmt "\r\n", mindspore::predict::TAG, getpid(), __FILE__, __func__, \
              __LINE__, ##args);                                                                                \
     }                                                                                                          \
   }
@@ -100,65 +104,65 @@ bool MSPREDICT_API IsPrint(int level);
 
 #define MS_LOGD(fmt, args...)                                                                                  \
   {                                                                                                            \
-    if (mindspore::predict_c::IsPrint(mindspore::predict_c::DEBUG))                                                \
-      __android_log_print(ANDROID_LOG_DEBUG, mindspore::predict_c::TAG, "|%d|%s[%d]|: " fmt, getpid(), __func__, \
+    if (mindspore::predict::IsPrint(mindspore::predict::DEBUG))                                                \
+      __android_log_print(ANDROID_LOG_DEBUG, mindspore::predict::TAG, "|%d|%s[%d]|: " fmt, getpid(), __func__, \
                           __LINE__, ##args);                                                                   \
   }
 
 #define MS_LOGI(fmt, args...)                                                                                 \
   {                                                                                                           \
-    if (mindspore::predict_c::IsPrint(mindspore::predict_c::INFO))                                                \
-      __android_log_print(ANDROID_LOG_INFO, mindspore::predict_c::TAG, "|%d|%s[%d]|: " fmt, getpid(), __func__, \
+    if (mindspore::predict::IsPrint(mindspore::predict::INFO))                                                \
+      __android_log_print(ANDROID_LOG_INFO, mindspore::predict::TAG, "|%d|%s[%d]|: " fmt, getpid(), __func__, \
                           __LINE__, ##args);                                                                  \
   }
 
 #define MS_LOGW(fmt, args...)                                                                                 \
   {                                                                                                           \
-    if (mindspore::predict_c::IsPrint(mindspore::predict_c::WARNING))                                             \
-      __android_log_print(ANDROID_LOG_WARN, mindspore::predict_c::TAG, "|%d|%s[%d]|: " fmt, getpid(), __func__, \
+    if (mindspore::predict::IsPrint(mindspore::predict::WARNING))                                             \
+      __android_log_print(ANDROID_LOG_WARN, mindspore::predict::TAG, "|%d|%s[%d]|: " fmt, getpid(), __func__, \
                           __LINE__, ##args);                                                                  \
   }
 
 #define MS_LOGE(fmt, args...)                                                                                  \
   {                                                                                                            \
-    if (mindspore::predict_c::IsPrint(mindspore::predict_c::ERROR))                                                \
-      __android_log_print(ANDROID_LOG_ERROR, mindspore::predict_c::TAG, "|%d|%s[%d]|: " fmt, getpid(), __func__, \
+    if (mindspore::predict::IsPrint(mindspore::predict::ERROR))                                                \
+      __android_log_print(ANDROID_LOG_ERROR, mindspore::predict::TAG, "|%d|%s[%d]|: " fmt, getpid(), __func__, \
                           __LINE__, ##args);                                                                   \
   }
 
 #endif
 
-//#define MS_LOG(severity) std::cout << std::endl
-//#define MS_DLOG(verboselevel) std::cout << std::endl
-//// Kill the process for safe exiting.
-//inline void KillProcess(const std::string &ret) {
-//  MS_LOG(ERROR) << "mindspore Exit Tip:" << ret;
-//  if (raise(SIGKILL) != 0) {
-//    MS_LOGE("Send SIGKILL to kill process failed");
-//  }
-//}
-}  // namespace predict_c
+#define MS_LOG(severity) std::cout << std::endl
+#define MS_DLOG(verboselevel) std::cout << std::endl
+// Kill the process for safe exiting.
+inline void KillProcess(const std::string &ret) {
+  MS_LOG(ERROR) << "mindspore Exit Tip:" << ret;
+  if (raise(SIGKILL) != 0) {
+    MS_LOGE("Send SIGKILL to kill process failed");
+  }
+}
+}  // namespace predict
 }  // namespace mindspore
 
 #ifdef Debug
 #define MS_ASSERT(expression)                                                                        \
-//  do {                                                                                               \
-//    if (!(expression)) {                                                                             \
-//      std::stringstream ss;                                                                          \
-//      ss << "Assertion failed: " << #expression << ", file: " << __FILE__ << ", line: " << __LINE__; \
-//      std::cout << ss.str() << std::endl;                                                            \
-//      mindspore::predict_c::KillProcess(ss.str());                                                     \
-//    }                                                                                                \
-//  } while (0)
+  do {                                                                                               \
+    if (!(expression)) {                                                                             \
+      std::stringstream ss;                                                                          \
+      ss << "Assertion failed: " << #expression << ", file: " << __FILE__ << ", line: " << __LINE__; \
+      std::cout << ss.str() << std::endl;                                                            \
+      mindspore::predict::KillProcess(ss.str());                                                     \
+    }                                                                                                \
+  } while (0)
 #else
   #define MS_ASSERT(expression)
 #endif
 #define MS_EXIT(ret)                                                            \
-//  do {                                                                          \
-//    std::stringstream ss;                                                       \
-//    ss << (ret) << "  ( file: " << __FILE__ << ", line: " << __LINE__ << " )."; \
-//    mindspore::predict_c::KillProcess(ss.str());                                  \
-//  } while (0)
+  do {                                                                          \
+    std::stringstream ss;                                                       \
+    ss << (ret) << "  ( file: " << __FILE__ << ", line: " << __LINE__ << " )."; \
+    mindspore::predict::KillProcess(ss.str());                                  \
+  } while (0)
 
 #define MS_PRINT_ERROR(fmt, args...) \
   printf(#fmt "\n", ##args);         \

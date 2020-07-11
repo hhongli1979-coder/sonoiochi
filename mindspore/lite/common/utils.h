@@ -24,8 +24,8 @@
 #include <set>
 #include <string>
 #include "utils/log_adapter.h"
-#include "mindspore/lite/tools/common/option.h"
-#include "mindspore/lite/tools/common/errorcode.h"
+#include "tools/flag/option.h"
+#include "include/errorcode.h"
 
 namespace mindspore {
 namespace lite {

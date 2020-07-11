@@ -21,7 +21,8 @@
 #include "src/ops/ops.h"
 #include "ir/func_graph.h"
 
-namespace mindspore::lite::train {
+namespace mindspore::lite {
+namespace train {
 class ModelImpl : public FuncGraph {
  public:
   static ModelImpl *Import(const char *model_buf, size_t size);
@@ -40,6 +41,8 @@ class ModelImpl : public FuncGraph {
   const schema::MetaGraph *meta_graph = nullptr;
   std::map<std::string, lite::Primitive *> ops;
 };
-}  // namespace mindspore::lite::train
+}  // namespace train
+using ModelImpl = mindspore::lite::train::ModelImpl;
+}  // namespace mindspore::lite
 
 #endif  // MINDSPORE_LITE_INCLUDE_MODEL_H

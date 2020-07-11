@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "optimizer.h"
+#include "tools/converter/optimizer.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {

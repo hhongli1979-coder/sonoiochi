@@ -17,8 +17,8 @@
 #ifndef CONVERTER_FLAGS_H
 #define CONVERTER_FLAGS_H
 
-#include "mindspore/lite/tools/common/flag_parser.h"
-#include "mindspore/lite/schema/inner/model_generated.h"
+#include "tools/flag/flag_parser.h"
+#include "schema/inner/model_generated.h"
 
 using namespace mindspore::schema;
 namespace mindspore {

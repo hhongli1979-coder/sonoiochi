@@ -18,7 +18,7 @@
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 #include "common/common_test.h"
-#include "mindspore/lite/tools/common/file_utils.h"
+#include "common/file_utils.h"
 #include "mindspore/lite/src/backend/arm/opclib/reduce.h"
 
 namespace mindspore {

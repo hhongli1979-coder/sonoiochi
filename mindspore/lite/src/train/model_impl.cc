@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "src/model_impl.h"
+#include "src/train/model_impl.h"
 #include "schema/model_generated.h"
 #include "src/load_anf/load_anf.h"
 #include "ir/func_graph.h"
@@ -34,8 +34,8 @@ ModelImpl *ModelImpl::Import(const char *model_buf, size_t size) {
     MS_LOG(ERROR) << "BuildOps failed";
     return nullptr;
   }
-//  AnfImporter anfImporter(model.get());
-//  anfImporter.Import();
+  AnfImporter anfImporter(model);
+  anfImporter.Import();
   return model;
 }
 

@@ -16,7 +16,7 @@
 
 #include <regex>
 #include <string>
-#include "mindspore/lite/tools/converter/converter_flags.h"
+#include "tools/converter/converter_flags.h"
 
 using namespace std;
 

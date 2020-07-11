@@ -19,7 +19,7 @@
 
 #include <fstream>
 #include <string>
-#include "mindspore/lite/tools/common/errorcode.h"
+#include "include/errorcode.h"
 #include "flatbuffers/flatbuffers.h"
 #include "mindspore/lite/schema/inner/model_generated.h"
 

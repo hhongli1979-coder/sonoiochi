@@ -16,7 +16,6 @@
 
 #ifdef SUPPORT_TRAIN
 #include "src/train/model_impl.h"
-using ModelImpl = mindspore::lite::train::ModelImpl;
 #else
 #include "src/model_impl.h"
 #endif
