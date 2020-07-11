@@ -23,9 +23,11 @@
 
 namespace mindspore {
 namespace lite {
-inline schema::PrimitiveType GetOpType(const CNodeT &opDefT) { return opDefT.primitive->value.type; }
-inline std::string GetOpTypeName(const CNodeT &opDefT) { return schema::EnumNamePrimitiveType(GetOpType(opDefT)); }
-}  // namespace predict
+inline schema::PrimitiveType GetCNodeTType(const schema::CNodeT &cNodeT) { return cNodeT.primitive->value.type; }
+inline std::string GetCNodeTTypeName(const schema::CNodeT &cNodeT) {
+  return schema::EnumNamePrimitiveType(GetCNodeTType(cNodeT));
+}
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // PREDICT_CONVERTER_COMMON_OP_UTILS_H_

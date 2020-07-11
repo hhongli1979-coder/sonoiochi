@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_PREDICT_FORMAT_TRANS_FUSION_PASS_H
 #define MINDSPORE_PREDICT_FORMAT_TRANS_FUSION_PASS_H
 
-#include "fusion_pass.h"
+#include "tools/converter/optimizer/fusion/fusion_pass.h"
 
 namespace mindspore {
 namespace lite {

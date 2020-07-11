@@ -18,8 +18,8 @@
 #define MINDSPORE_PREDICT_FUSION_PASS_H
 
 #include <unordered_map>
-#include "mindspore/lite/tools/converter/common/converter_op_utils.h"
-#include "mindspore/lite/tools/converter/optimizer.h"
+#include "tools/converter/common/converter_op_utils.h"
+#include "tools/converter/optimizer.h"
 #include "fusion_pattern.h"
 
 namespace mindspore {
@@ -58,16 +58,15 @@ class FusionPass : public GraphPass {
  protected:
   STATUS MatchPatterns(schema::MetaGraphT *graph);
 
-  STATUS MatchPatternsInSubGraph(schema::MetaGraphT *graph, size_t subGraphIdx);
+  STATUS MatchOnePattern(schema::MetaGraphT *graph, FusionPattern *pattern);
 
-  STATUS MatchOnePatternInSubGraph(schema::MetaGraphT *graph, size_t subGraphIdx, FusionPattern *pattern);
-
-  bool MatchTree(schema::MetaGraphT *graph, size_t subGraphIdx, size_t nodeIdx, const std::shared_ptr<PatternOp> &target,
+  bool MatchTree(schema::MetaGraphT *graph, size_t nodeIdx, const std::shared_ptr<PatternOp> &target,
                  std::vector<size_t> &sinkIdes, std::vector<size_t> &pathSinkIdes);
 
-  bool CheckMatch(schema::MetaGraphT *graph, size_t subGraphIdx, std::shared_ptr<PatternOp> patternOp);
+  bool CheckMatch(schema::MetaGraphT *graph, std::shared_ptr<PatternOp> patternOp);
 
-  void MergeNodeAttrFromPost(std::unique_ptr<schema::CNodeT> &dstOp, std::unique_ptr<schema::CNodeT> &postOp, size_t dstOpOutIdx = 0);
+  void MergeNodeAttrFromPost(std::unique_ptr<schema::CNodeT> &dstOp, std::unique_ptr<schema::CNodeT> &postOp,
+                             size_t dstOpOutIdx = 0);
 
   STATUS Fuse(schema::MetaGraphT *graph);
 

@@ -101,14 +101,14 @@ STATUS FormatTransPass::DoNodeInoutFormatTrans(schema::MetaGraphT *graph) {
     FormatTransNodeType beforeNodeType, afterNodeType;
     if (fmkType == converter::FmkType_TF || fmkType == converter::FmkType_TFLITE) {  // inference by nhwc
       if (quantType == QuantType_AwareTrainning) {                                   // awaretrainning op use nhwc
-        if (IsContain(GetUint8NhwcOpList(), GetOpType(**iter))) {                    // uint8NhwcOp only support nhwc
+        if (IsContain(GetUint8NhwcOpList(), GetCNodeTType(**iter))) {                    // uint8NhwcOp only support nhwc
           continue;
         }
-        if (!IsContain(GetNhwcOpList(), GetOpType(**iter))) {
+        if (!IsContain(GetNhwcOpList(), GetCNodeTType(**iter))) {
           continue;
         }
       } else {
-        if (!IsContain(GetNhwcOpList(), GetOpType(**iter))) {
+        if (!IsContain(GetNhwcOpList(), GetCNodeTType(**iter))) {
           continue;
         }
       }
@@ -116,7 +116,7 @@ STATUS FormatTransPass::DoNodeInoutFormatTrans(schema::MetaGraphT *graph) {
       afterNodeType = kNCHW2NHWC;
     } else if (fmkType == converter::FmkType_CAFFE || fmkType == converter::FmkType_ONNX) {  // inference by nchw
       if (quantType == QuantType_AwareTrainning) {                  // awaretrainning op use nhwc
-        if (!IsContain(GetUint8NhwcOpList(), GetOpType(**iter))) {  // uint8NhwcOp only support nhwc
+        if (!IsContain(GetUint8NhwcOpList(), GetCNodeTType(**iter))) {  // uint8NhwcOp only support nhwc
           continue;
         }
       } else {
@@ -125,7 +125,7 @@ STATUS FormatTransPass::DoNodeInoutFormatTrans(schema::MetaGraphT *graph) {
       beforeNodeType = kNCHW2NHWC;
       afterNodeType = kNHWC2NCHW;
     } else if (fmkType == converter::FmkType_MS) {
-      if (!IsContain(GetNhwcOpList(), GetOpType(**iter))) {
+      if (!IsContain(GetNhwcOpList(), GetCNodeTType(**iter))) {
         continue;
       }
       beforeNodeType = kNCHW2NHWC;

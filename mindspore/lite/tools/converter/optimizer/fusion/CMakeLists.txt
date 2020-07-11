@@ -11,6 +11,7 @@ add_library(fusion_mid OBJECT
 #        ${CMAKE_CURRENT_SOURCE_DIR}/matmul_biasadd_fusion_pass.cc
 #        ${CMAKE_CURRENT_SOURCE_DIR}/quant_cast_fusion_pass.cc
 #        ${CMAKE_CURRENT_SOURCE_DIR}/batchnorm_fold_fusion_pass.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/format_trans_fusion_pass.cc)
+        ${CMAKE_CURRENT_SOURCE_DIR}/format_trans_fusion_pass.cc
+        )
 
 target_link_libraries(fusion_mid securec)
