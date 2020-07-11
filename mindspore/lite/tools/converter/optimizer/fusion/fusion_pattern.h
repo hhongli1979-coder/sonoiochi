@@ -24,7 +24,7 @@
 #include <map>
 #include <memory>
 #include "utils/log_adapter.h"
-#include "mindspore/lite/schema/inner/model_generated.h"
+#include "schema/inner/model_generated.h"
 
 namespace mindspore {
 namespace lite {

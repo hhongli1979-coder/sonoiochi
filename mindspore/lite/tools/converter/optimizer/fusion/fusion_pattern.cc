@@ -17,7 +17,7 @@
 #include <utility>
 #include "fusion_pattern.h"
 #include "utils/log_adapter.h"
-#include "mindspore/lite/tools/common/utils.h"
+#include "mindspore/lite/common/utils.h"
 #include "include/errorcode.h"
 
 namespace mindspore {
@@ -94,7 +94,7 @@ void FusionPattern::Dump() const {
   for (const auto op : ops) {
     oss << "  " << op->id << ": {";
     for (auto &type : op->types) {
-      oss << EnumNameOpT(type) << ", ";
+      oss << schema::EnumNamePrimitiveType(type) << ", ";
     }
     oss << "} {";
     if (op->left != nullptr) {

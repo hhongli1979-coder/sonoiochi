@@ -24,7 +24,7 @@
 #include "include/errorcode.h"
 #include "schema/inner/model_generated.h"
 #include "utils/log_adapter.h"
-#include "tools/common/graph_util.h"
+#include "common/graph_util.h"
 
 namespace mindspore {
 namespace lite {
