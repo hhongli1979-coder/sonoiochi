@@ -27,7 +27,7 @@ target_link_libraries(converter_lite PRIVATE
 #        ms_parser_mid
         node_mid
         graph_pass_mid
-#        fusion_mid
+        fusion_mid
         protobuf
         ${SECUREC_LIBRARY}
         )
