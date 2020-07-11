@@ -10,7 +10,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
 #add_subdirectory(parser/caffe)
 #add_subdirectory(parser/ms)
 #add_subdirectory(parser/tflite)
-#add_subdirectory(optimizer)
+add_subdirectory(optimizer)
 add_subdirectory(common)
 
 add_executable(converter_lite
@@ -27,7 +27,7 @@ target_link_libraries(converter_lite PRIVATE
 #        ms_parser_mid
         node_mid
         graph_pass_mid
-        fusion_mid
+#        fusion_mid
         protobuf
         ${SECUREC_LIBRARY}
         )

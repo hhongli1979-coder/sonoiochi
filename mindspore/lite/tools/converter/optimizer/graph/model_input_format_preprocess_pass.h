@@ -18,8 +18,8 @@
 #define MINDSPORE_PREDICT_MODEL_FORMAT_PREPROCESS_PASS_H
 
 #include <unordered_map>
-#include "mindspore/lite/tools/converter/optimizer.h"
-#include "mindspore/lite/tools/common/errorcode.h"
+#include "tools/converter/optimizer.h"
+#include "include/errorcode.h"
 
 namespace mindspore {
 namespace lite {
@@ -29,7 +29,7 @@ class ModelInputFormatPreProcessPass : public GraphPass {
 
   ~ModelInputFormatPreProcessPass() override = default;
 
-  STATUS Run(GraphDefT *graph) override;
+  STATUS Run(MetaGraphT *graph) override;
 };
 }  // namespace lite
 }  // namespace mindspore

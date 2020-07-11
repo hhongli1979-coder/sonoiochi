@@ -50,11 +50,11 @@ OpDefCopyer GetSimpleOpCopyer() {
   };
 }
 
-std::vector<size_t> GetInputNodeIdx(const MetaGraphT &subGraphDefT, const size_t &nodeIdx, const int inputIndexIdx) {
-  return GetInputNodeIdx(subGraphDefT, *(subGraphDefT.nodes.at(nodeIdx).get()), inputIndexIdx);
+std::vector<size_t> GetInputNodeIdx(const MetaGraphT &graphT, const size_t &nodeIdx, const int inputIndexIdx) {
+  return GetInputNodeIdx(graphT, *(graphT.nodes.at(nodeIdx).get()), inputIndexIdx);
 }
 
-std::vector<size_t> GetInputNodeIdx(const MetaGraphT &subGraphDefT, const CNodeT &node, const int inputIndexIdx) {
+std::vector<size_t> GetInputNodeIdx(const MetaGraphT &graphT, const CNodeT &node, const int inputIndexIdx) {
   std::vector<uint32_t> inputIndexes;
   if (inputIndexIdx == -1) {
     inputIndexes = node.inputIndex;
@@ -64,7 +64,7 @@ std::vector<size_t> GetInputNodeIdx(const MetaGraphT &subGraphDefT, const CNodeT
   }
   std::set<size_t> inputNodeIdx;
   for (uint32_t inputIdx : inputIndexes) {
-    auto linkedPreIdx = GetLinkedPreIdx(subGraphDefT, inputIdx);
+    auto linkedPreIdx = GetLinkedPreIdx(graphT, inputIdx);
     inputNodeIdx.insert(linkedPreIdx.begin(), linkedPreIdx.end());
   }
   std::vector<size_t> ret;
@@ -72,12 +72,12 @@ std::vector<size_t> GetInputNodeIdx(const MetaGraphT &subGraphDefT, const CNodeT
   return ret;
 }
 
-std::vector<size_t> GetOutputNodeIdx(const MetaGraphT &subGraphDefT, const size_t &nodeIdx,
+std::vector<size_t> GetOutputNodeIdx(const MetaGraphT &graphT, const size_t &nodeIdx,
                                      const int outputIndexIdx) {
-  return GetOutputNodeIdx(subGraphDefT, *(subGraphDefT.nodes.at(nodeIdx).get()), outputIndexIdx);
+  return GetOutputNodeIdx(graphT, *(graphT.nodes.at(nodeIdx).get()), outputIndexIdx);
 }
 
-std::vector<size_t> GetOutputNodeIdx(const MetaGraphT &subGraphDefT, const CNodeT &node, const int outputIndexIdx) {
+std::vector<size_t> GetOutputNodeIdx(const MetaGraphT &graphT, const CNodeT &node, const int outputIndexIdx) {
   std::vector<uint32_t> outputIndexes;
   if (outputIndexIdx == -1) {
     outputIndexes = node.outputIndex;
@@ -87,7 +87,7 @@ std::vector<size_t> GetOutputNodeIdx(const MetaGraphT &subGraphDefT, const CNode
   }
   std::set<size_t> outputNodeIdx;
   for (uint32_t outputIdx : outputIndexes) {
-    auto linkedPostIdx = GetLinkedPostIdx(subGraphDefT, outputIdx);
+    auto linkedPostIdx = GetLinkedPostIdx(graphT, outputIdx);
     outputNodeIdx.insert(linkedPostIdx.begin(), linkedPostIdx.end());
   }
   std::vector<size_t> ret;
@@ -95,10 +95,10 @@ std::vector<size_t> GetOutputNodeIdx(const MetaGraphT &subGraphDefT, const CNode
   return ret;
 }
 
-std::vector<size_t> GetLinkedPreIdx(const MetaGraphT &subGraphDefT, const size_t &tensorIdx) {
+std::vector<size_t> GetLinkedPreIdx(const MetaGraphT &graphT, const size_t &tensorIdx) {
   std::vector<size_t> preNodeIdx;
-  for (size_t i = 0; i < subGraphDefT.nodes.size(); i++) {
-    auto &oldNode = subGraphDefT.nodes.at(i);
+  for (size_t i = 0; i < graphT.nodes.size(); i++) {
+    auto &oldNode = graphT.nodes.at(i);
     if (oldNode == nullptr) {
       continue;
     }
@@ -110,10 +110,10 @@ std::vector<size_t> GetLinkedPreIdx(const MetaGraphT &subGraphDefT, const size_t
   return std::move(preNodeIdx);
 }
 
-std::vector<size_t> GetLinkedPostIdx(const MetaGraphT &subGraphDefT, const size_t &tensorIdx) {
+std::vector<size_t> GetLinkedPostIdx(const MetaGraphT &graphT, const size_t &tensorIdx) {
   std::vector<size_t> postNodeIdx;
-  for (size_t i = 0; i < subGraphDefT.nodes.size(); i++) {
-    auto &oldNode = subGraphDefT.nodes.at(i);
+  for (size_t i = 0; i < graphT.nodes.size(); i++) {
+    auto &oldNode = graphT.nodes.at(i);
     if (oldNode == nullptr) {
       continue;
     }
@@ -125,12 +125,12 @@ std::vector<size_t> GetLinkedPostIdx(const MetaGraphT &subGraphDefT, const size_
   return std::move(postNodeIdx);
 }
 
-STATUS IsolateNode(MetaGraphT *subGraph, CNodeT *node) {
-  MS_ASSERT(subGraph != nullptr);
+STATUS IsolateNode(MetaGraphT *graphT, CNodeT *node) {
+  MS_ASSERT(graphT != nullptr);
   MS_ASSERT(node != nullptr);
   size_t nodeIdx = 0;
-  for (size_t i = 0; i < subGraph->nodes.size(); i++) {
-    auto &inNode = subGraph->nodes.at(i);
+  for (size_t i = 0; i < graphT->nodes.size(); i++) {
+    auto &inNode = graphT->nodes.at(i);
     MS_ASSERT(inNode != nullptr);
     if (inNode->name == node->name) {
       nodeIdx = i;
@@ -139,7 +139,7 @@ STATUS IsolateNode(MetaGraphT *subGraph, CNodeT *node) {
   }
   auto inputTensorIdxes = node->inputIndex;
   auto outputTensorIdxes = node->outputIndex;
-  auto preNodeIdxes = GetInputNodeIdx(*subGraph, nodeIdx);
+  auto preNodeIdxes = GetInputNodeIdx(*graphT, nodeIdx);
   if (inputTensorIdxes.empty()) {
     //MS_LOG(ERROR)("Node %s should has no inputs", node->name.c_str());
     return RET_ERROR;
@@ -151,11 +151,11 @@ STATUS IsolateNode(MetaGraphT *subGraph, CNodeT *node) {
   auto inDataTensorIdx = inputTensorIdxes.front();
   auto outDataTensorIdx = outputTensorIdxes.front();
 
-  MS_ASSERT(subGraph->allTensors.size() > inDataTensorIdx);
-  auto &inDataTensor = subGraph->allTensors.at(inDataTensorIdx);
+  MS_ASSERT(graphT->allTensors.size() > inDataTensorIdx);
+  auto &inDataTensor = graphT->allTensors.at(inDataTensorIdx);
   MS_ASSERT(inDataTensor != nullptr);
   auto inDataShape = inDataTensor->dims;
-  auto &gOutTensorIdx = subGraph->outputIndex;
+  auto &gOutTensorIdx = graphT->outputIndex;
   for (auto iter = gOutTensorIdx.begin(); iter != gOutTensorIdx.end(); iter++) {
     if (*iter == outDataTensorIdx) {
       *iter = inDataTensorIdx;
@@ -164,10 +164,10 @@ STATUS IsolateNode(MetaGraphT *subGraph, CNodeT *node) {
   }
 
   // find poseNode
-  auto postNodeIdxes = GetOutputNodeIdx(*subGraph, nodeIdx, 0);
+  auto postNodeIdxes = GetOutputNodeIdx(*graphT, nodeIdx, 0);
   for (auto postNodeIdx : postNodeIdxes) {
-    MS_ASSERT(subGraph->nodes.size() > postNodeIdx);
-    auto &postNode = subGraph->nodes.at(postNodeIdx);
+    MS_ASSERT(graphT->nodes.size() > postNodeIdx);
+    auto &postNode = graphT->nodes.at(postNodeIdx);
     MS_ASSERT(postNode != nullptr);
     for (auto iter = postNode->inputIndex.begin(); iter != postNode->inputIndex.end(); iter++) {
       if (*iter == outDataTensorIdx) {
@@ -179,14 +179,14 @@ STATUS IsolateNode(MetaGraphT *subGraph, CNodeT *node) {
 
   // todo whether need to remove weightInputTensores
   // remove all node's outputTensors
-  RemoveTensor(subGraph, outputTensorIdxes);
+  RemoveTensor(graphT, outputTensorIdxes);
   node->inputIndex.clear();
   node->outputIndex.clear();
 
   return RET_OK;
 }
 
-STATUS IsolateOneWayNode(GraphDefT *graph, size_t subGraphIdx, size_t nodeIdx, bool removeTensor) {
+STATUS IsolateOneWayNode(MetaGraphT *graph, size_t subGraphIdx, size_t nodeIdx, bool removeTensor) {
   MS_ASSERT(graph != nullptr);
   /*
   if (graph->subgraphs.size() <= subGraphIdx) {
@@ -198,17 +198,17 @@ STATUS IsolateOneWayNode(GraphDefT *graph, size_t subGraphIdx, size_t nodeIdx, b
   return IsolateOneWayNode(graph, nodeIdx, removeTensor);
 }
 
-STATUS IsolateOneWayNode(MetaGraphT *subGraph, size_t nodeIdx, bool removeTensor) {
-  MS_ASSERT(subGraph != nullptr);
-  if (subGraph->nodes.size() <= nodeIdx) {
+STATUS IsolateOneWayNode(MetaGraphT *graphT, size_t nodeIdx, bool removeTensor) {
+  MS_ASSERT(graphT != nullptr);
+  if (graphT->nodes.size() <= nodeIdx) {
     //MS_LOG(ERROR)("nodeIdx out of range: %zu", nodeIdx);
     return RET_PARAM_INVALID;
   }
 
-  CNodeT *node = subGraph->nodes.at(nodeIdx).get();
+  CNodeT *node = graphT->nodes.at(nodeIdx).get();
   auto inputTensorIdxes = node->inputIndex;
   auto outputTensorIdxes = node->outputIndex;
-  auto preNodeIdxes = GetInputNodeIdx(*subGraph, nodeIdx);
+  auto preNodeIdxes = GetInputNodeIdx(*graphT, nodeIdx);
   if (preNodeIdxes.size() > 1 || outputTensorIdxes.size() > 1) {
     //MS_LOG(ERROR)("Only support node who has no more than one input and one output");
     return RET_ERROR;
@@ -220,10 +220,10 @@ STATUS IsolateOneWayNode(MetaGraphT *subGraph, size_t nodeIdx, bool removeTensor
   auto inDataTensorIdx = inputTensorIdxes.front();
   if (!outputTensorIdxes.empty()) {
     auto outDataTensorIdx = outputTensorIdxes.front();
-    MS_ASSERT(subGraph->allTensors.size() > inDataTensorIdx);
-    MS_ASSERT(subGraph->allTensors.at(inDataTensorIdx) != nullptr);
-    auto inDataShape = subGraph->allTensors.at(inDataTensorIdx)->dims;
-    auto &gOutTensorIdx = subGraph->outputIndex;
+    MS_ASSERT(graphT->allTensors.size() > inDataTensorIdx);
+    MS_ASSERT(graphT->allTensors.at(inDataTensorIdx) != nullptr);
+    auto inDataShape = graphT->allTensors.at(inDataTensorIdx)->dims;
+    auto &gOutTensorIdx = graphT->outputIndex;
     for (auto iter = gOutTensorIdx.begin(); iter != gOutTensorIdx.end(); iter++) {
       if (*iter == outDataTensorIdx) {
         *iter = inDataTensorIdx;
@@ -231,10 +231,10 @@ STATUS IsolateOneWayNode(MetaGraphT *subGraph, size_t nodeIdx, bool removeTensor
       }
     }
     // find poseNode
-    auto postNodeIdxes = GetOutputNodeIdx(*subGraph, nodeIdx, 0);
+    auto postNodeIdxes = GetOutputNodeIdx(*graphT, nodeIdx, 0);
     for (auto postNodeIdx : postNodeIdxes) {
-      MS_ASSERT(subGraph->nodes.size() > postNodeIdx);
-      auto &postNode = subGraph->nodes.at(postNodeIdx);
+      MS_ASSERT(graphT->nodes.size() > postNodeIdx);
+      auto &postNode = graphT->nodes.at(postNodeIdx);
       MS_ASSERT(postNode != nullptr);
       for (auto iter = postNode->inputIndex.begin(); iter != postNode->inputIndex.end(); iter++) {
         if (*iter == outDataTensorIdx) {
@@ -248,7 +248,7 @@ STATUS IsolateOneWayNode(MetaGraphT *subGraph, size_t nodeIdx, bool removeTensor
   if (removeTensor) {
     // now all node's outputTensors are useless
     // remove all node's outputTensors
-    auto status = RemoveTensor(subGraph, outputTensorIdxes);
+    auto status = RemoveTensor(graphT, outputTensorIdxes);
     if (status != RET_OK) {
       //MS_LOG(ERROR)("RemoveOutputTensors of node %s failed", node->name.c_str());
       return RET_ERROR;
@@ -259,13 +259,13 @@ STATUS IsolateOneWayNode(MetaGraphT *subGraph, size_t nodeIdx, bool removeTensor
   return RET_OK;
 }
 
-STATUS IsolateOneWayNode(MetaGraphT *subGraph, CNodeT *node, bool removeTensor) {
-  MS_ASSERT(subGraph != nullptr);
+STATUS IsolateOneWayNode(MetaGraphT *graphT, CNodeT *node, bool removeTensor) {
+  MS_ASSERT(graphT != nullptr);
   MS_ASSERT(node != nullptr);
   bool isSubNode = false;
   size_t nodeIdx = 0;
-  for (size_t i = 0; i < subGraph->nodes.size(); i++) {
-    auto &inNode = subGraph->nodes.at(i);
+  for (size_t i = 0; i < graphT->nodes.size(); i++) {
+    auto &inNode = graphT->nodes.at(i);
     if (inNode->name == node->name) {
       isSubNode = true;
       nodeIdx = i;
@@ -273,36 +273,36 @@ STATUS IsolateOneWayNode(MetaGraphT *subGraph, CNodeT *node, bool removeTensor) 
     }
   }
   if (!isSubNode) {
-    //MS_LOG(ERROR)("Node %s is not in subGraph %s", node->name.c_str(), subGraph->name.c_str());
+    //MS_LOG(ERROR)("Node %s is not in graphT %s", node->name.c_str(), graphT->name.c_str());
     return RET_PARAM_INVALID;
   } else {
-    return IsolateOneWayNode(subGraph, nodeIdx, removeTensor);
+    return IsolateOneWayNode(graphT, nodeIdx, removeTensor);
   }
 }
 
-STATUS RemoveTensor(MetaGraphT *subGraph, std::vector<uint32_t> toDeleteTensorIdxes, bool forceDelete) {
+STATUS RemoveTensor(MetaGraphT *graphT, std::vector<uint32_t> toDeleteTensorIdxes, bool forceDelete) {
   for (auto iter = toDeleteTensorIdxes.begin(); iter != toDeleteTensorIdxes.end();) {
     uint32_t deleteIdx = *iter;
     if (!forceDelete) {
-      if (GetRefCount(subGraph, deleteIdx) > 1) {
+      if (GetRefCount(graphT, deleteIdx) > 1) {
         iter++;
         continue;
       }
     }
     // update graph input indexes
-    for (auto gInIdx = subGraph->inputIndex.begin(); gInIdx != subGraph->inputIndex.end(); gInIdx++) {
+    for (auto gInIdx = graphT->inputIndex.begin(); gInIdx != graphT->inputIndex.end(); gInIdx++) {
       if (*gInIdx > deleteIdx) {
         (*gInIdx)--;
       }
     }
     // update graph output indexes
-    for (auto gOutIdx = subGraph->outputIndex.begin(); gOutIdx != subGraph->outputIndex.end(); gOutIdx++) {
+    for (auto gOutIdx = graphT->outputIndex.begin(); gOutIdx != graphT->outputIndex.end(); gOutIdx++) {
       if (*gOutIdx > deleteIdx) {
         (*gOutIdx)--;
       }
     }
     // update nodes indexes
-    for (auto nodeIter = subGraph->nodes.begin(); nodeIter != subGraph->nodes.end(); nodeIter++) {
+    for (auto nodeIter = graphT->nodes.begin(); nodeIter != graphT->nodes.end(); nodeIter++) {
       // update nodes input indexes
       UpdateNodeIndex((*nodeIter).get(), deleteIdx);
     }
@@ -312,7 +312,7 @@ STATUS RemoveTensor(MetaGraphT *subGraph, std::vector<uint32_t> toDeleteTensorId
         (*selfIt)--;
       }
     }
-    subGraph->allTensors.erase(subGraph->allTensors.begin() + deleteIdx);
+    graphT->allTensors.erase(graphT->allTensors.begin() + deleteIdx);
     iter = toDeleteTensorIdxes.erase(iter);
   }
   return RET_OK;
@@ -343,14 +343,14 @@ STATUS UpdateNodeIndex(CNodeT *node, uint32_t deleteIdx) {
   return RET_OK;
 }
 
-STATUS AddTensor2Node(MetaGraphT *subGraph, uint32_t nodeIdx, std::unique_ptr<TensorT> tensor, InsertPlace place) {
-  if (nodeIdx >= subGraph->nodes.size()) {
+STATUS AddTensor2Node(MetaGraphT *graphT, uint32_t nodeIdx, std::unique_ptr<TensorT> tensor, InsertPlace place) {
+  if (nodeIdx >= graphT->nodes.size()) {
     //MS_LOG(ERROR)("nodeIdx out of range: %du", nodeIdx);
     return RET_PARAM_INVALID;
   }
-  subGraph->allTensors.emplace_back(std::move(tensor));
-  uint32_t newTensorIdx = subGraph->allTensors.size() - 1;
-  auto node = subGraph->nodes.at(nodeIdx).get();
+  graphT->allTensors.emplace_back(std::move(tensor));
+  uint32_t newTensorIdx = graphT->allTensors.size() - 1;
+  auto node = graphT->nodes.at(nodeIdx).get();
   if (place == kBefore) {
     node->inputIndex.emplace_back(newTensorIdx);
   } else {
@@ -359,14 +359,14 @@ STATUS AddTensor2Node(MetaGraphT *subGraph, uint32_t nodeIdx, std::unique_ptr<Te
   return RET_OK;
 }
 
-STATUS ReplaceTensorOfNode(MetaGraphT *subGraph, uint32_t nodeIdx, uint32_t inTensorIdx,
+STATUS ReplaceTensorOfNode(MetaGraphT *graphT, uint32_t nodeIdx, uint32_t inTensorIdx,
                            std::unique_ptr<TensorT> tensor) {
-  if (nodeIdx >= subGraph->nodes.size()) {
+  if (nodeIdx >= graphT->nodes.size()) {
     //MS_LOG(ERROR)("nodeIdx out of range: %du", nodeIdx);
     return RET_PARAM_INVALID;
   }
-  auto node = subGraph->nodes.at(nodeIdx).get();
-  if (inTensorIdx >= subGraph->allTensors.size()) {
+  auto node = graphT->nodes.at(nodeIdx).get();
+  if (inTensorIdx >= graphT->allTensors.size()) {
     //MS_LOG(ERROR)("inTensorIdx out of range: %du", nodeIdx);
     return RET_PARAM_INVALID;
   }
@@ -374,98 +374,98 @@ STATUS ReplaceTensorOfNode(MetaGraphT *subGraph, uint32_t nodeIdx, uint32_t inTe
     //MS_LOG(ERROR)("inTensorIdx(%du) is not a inputIdx of node(%du)", inTensorIdx, nodeIdx);
     return RET_PARAM_INVALID;
   }
-  subGraph->allTensors.at(inTensorIdx).swap(tensor);
+  graphT->allTensors.at(inTensorIdx).swap(tensor);
   return RET_OK;
 }
 
-NodeIter InsertNode(std::unique_ptr<MetaGraphT> &subGraph, uint32_t existNodeIdx, InsertPlace place,
+NodeIter InsertNode(schema::MetaGraphT *graphT, uint32_t existNodeIdx, InsertPlace place,
                     size_t inoutIndex, std::unique_ptr<CNodeT> toAddNode, STATUS &errorCode, OpDefCopyer opDefCopyer) {
-  if (existNodeIdx >= subGraph->nodes.size()) {
+  if (existNodeIdx >= graphT->nodes.size()) {
     //MS_LOG(ERROR)("nodeIdx out of range: %du", existNodeIdx);
-    return subGraph->nodes.end();
+    return graphT->nodes.end();
   }
-  auto nodeIter = subGraph->nodes.begin() + existNodeIdx;
-  MS_ASSERT(nodeIter != subGraph->nodes.begin());
+  auto nodeIter = graphT->nodes.begin() + existNodeIdx;
+  MS_ASSERT(nodeIter != graphT->nodes.begin());
   MS_ASSERT((*nodeIter) != nullptr);
-  return InsertNode(subGraph, nodeIter, place, inoutIndex, std::move(toAddNode), errorCode);
+  return InsertNode(graphT, nodeIter, place, inoutIndex, std::move(toAddNode), errorCode);
 }
 
-NodeIter InsertNode(std::unique_ptr<MetaGraphT> &subGraph, NodeIter existNodeIter, InsertPlace place,
+NodeIter InsertNode(schema::MetaGraphT *graphT, NodeIter existNodeIter, InsertPlace place,
                     size_t inoutIndexIdx, std::unique_ptr<CNodeT> toAddNode, STATUS &errorCode,
                     OpDefCopyer opDefCopyer) {
   if (place == kBefore) {
-    return InsertNodeBefore(subGraph, existNodeIter, inoutIndexIdx, std::move(toAddNode), errorCode, opDefCopyer);
+    return InsertNodeBefore(graphT, existNodeIter, inoutIndexIdx, std::move(toAddNode), errorCode, opDefCopyer);
   } else if (place == kAfter) {
-    return InsertNodeAfter(subGraph, existNodeIter, inoutIndexIdx, std::move(toAddNode), errorCode, opDefCopyer);
+    return InsertNodeAfter(graphT, existNodeIter, inoutIndexIdx, std::move(toAddNode), errorCode, opDefCopyer);
   } else {
     //MS_LOG(ERROR)("Invalid InsertPlace : %d", place);
-    return subGraph->nodes.end();
+    return graphT->nodes.end();
   }
 }
 
-NodeIter InsertNodeBefore(std::unique_ptr<MetaGraphT> &subGraph, NodeIter existNodeIter, size_t inputIndexIdx,
+NodeIter InsertNodeBefore(schema::MetaGraphT *graphT, NodeIter existNodeIter, size_t inputIndexIdx,
                           std::unique_ptr<CNodeT> toAddNodeIn, STATUS &errorCode, OpDefCopyer opDefCopyer) {
   auto &existNode = *existNodeIter;
   MS_ASSERT(existNode != nullptr);
   MS_ASSERT(existNode->inputIndex.size() > inputIndexIdx);
   MS_ASSERT(toAddNodeIn != nullptr);
   auto preTensorIdx = existNode->inputIndex.at(inputIndexIdx);
-  MS_ASSERT(subGraph->allTensors.size() > preTensorIdx);
+  MS_ASSERT(graphT->allTensors.size() > preTensorIdx);
 
-  auto preNodeIdxes = GetInputNodeIdx(*subGraph, *(existNode.get()), inputIndexIdx);
+  auto preNodeIdxes = GetInputNodeIdx(*graphT, *(existNode.get()), inputIndexIdx);
   if (preNodeIdxes.empty()) {
-    auto &preTensor = subGraph->allTensors.at(preTensorIdx);
+    auto &preTensor = graphT->allTensors.at(preTensorIdx);
     MS_ASSERT(preTensor != nullptr);
     auto toAddTensor = CopyTensorDefT(preTensor);
     if (toAddTensor == nullptr) {
       //MS_LOG(ERROR)("Copy TensorT failed");
       errorCode = RET_NULL_PTR;
-      return subGraph->nodes.end();
+      return graphT->nodes.end();
     }
     preTensor->refCount = 0;
     preTensor->data.clear();
-    subGraph->allTensors.emplace_back(std::move(toAddTensor));
-    size_t toAddTensorIdx = subGraph->allTensors.size() - 1;
+    graphT->allTensors.emplace_back(std::move(toAddTensor));
+    size_t toAddTensorIdx = graphT->allTensors.size() - 1;
     auto toAddNode = opDefCopyer(toAddNodeIn);
     if (toAddNode == nullptr) {
       //MS_LOG(ERROR)("copy toAddNodeIn failed");
       errorCode = RET_NULL_PTR;
-      return subGraph->nodes.end();
+      return graphT->nodes.end();
     }
     toAddNode->inputIndex.clear();
     toAddNode->inputIndex.push_back(toAddTensorIdx);
     toAddNode->outputIndex.clear();
     toAddNode->outputIndex.push_back(preTensorIdx);
-    for (auto iter = subGraph->inputIndex.begin(); iter != subGraph->inputIndex.end(); iter++) {
+    for (auto iter = graphT->inputIndex.begin(); iter != graphT->inputIndex.end(); iter++) {
       if (*iter == preTensorIdx) {
         *iter = toAddTensorIdx;
         break;
       }
     }
-    existNodeIter = subGraph->nodes.insert(existNodeIter, std::move(toAddNode));
+    existNodeIter = graphT->nodes.insert(existNodeIter, std::move(toAddNode));
     existNodeIter++;
   } else {
     std::vector<std::unique_ptr<CNodeT>> toAddNodes;
     int i = 0;
     for (size_t preNodeIdx : preNodeIdxes) {
-      MS_ASSERT(subGraph->nodes.size() > preNodeIdx);
-      auto &preNode = subGraph->nodes.at(preNodeIdx);
+      MS_ASSERT(graphT->nodes.size() > preNodeIdx);
+      auto &preNode = graphT->nodes.at(preNodeIdx);
       MS_ASSERT(preNode != nullptr);
-      auto &preTensor = subGraph->allTensors.at(preTensorIdx);
+      auto &preTensor = graphT->allTensors.at(preTensorIdx);
       MS_ASSERT(preTensor != nullptr);
       auto toAddTensor = CopyTensorDefT(preTensor);
       if (toAddTensor == nullptr) {
         errorCode = RET_NULL_PTR;
         //MS_LOG(ERROR)("Copy TensorT failed");
-        return subGraph->nodes.end();
+        return graphT->nodes.end();
       }
-      subGraph->allTensors.emplace_back(std::move(toAddTensor));
-      size_t toAddTensorIdx = subGraph->allTensors.size() - 1;
+      graphT->allTensors.emplace_back(std::move(toAddTensor));
+      size_t toAddTensorIdx = graphT->allTensors.size() - 1;
       auto toAddNode = opDefCopyer(toAddNodeIn);
       if (toAddNode == nullptr) {
         //MS_LOG(ERROR)("copy toAddNodeIn failed");
         errorCode = RET_NULL_PTR;
-        return subGraph->nodes.end();
+        return graphT->nodes.end();
       }
       toAddNode->name = toAddNodeIn->name + "_" + std::to_string(i++);
       toAddNode->inputIndex.clear();
@@ -481,7 +481,7 @@ NodeIter InsertNodeBefore(std::unique_ptr<MetaGraphT> &subGraph, NodeIter existN
       toAddNodes.emplace_back(std::move(toAddNode));
     }
     for (auto &toAddNode : toAddNodes) {
-      existNodeIter = subGraph->nodes.insert(existNodeIter, std::move(toAddNode));
+      existNodeIter = graphT->nodes.insert(existNodeIter, std::move(toAddNode));
       existNodeIter++;
     }
   }
@@ -489,67 +489,67 @@ NodeIter InsertNodeBefore(std::unique_ptr<MetaGraphT> &subGraph, NodeIter existN
   return existNodeIter;
 }
 
-NodeIter InsertNodeAfter(std::unique_ptr<schema::MetaGraphT> &subGraph, NodeIter existNodeIter, size_t outputIndexIdx,
-                         std::unique_ptr<schema::OpDefT> toAddNodeIn, STATUS &errorCode, OpDefCopyer opDefCopyer) {
+NodeIter InsertNodeAfter(schema::MetaGraphT *graphT, NodeIter existNodeIter, size_t outputIndexIdx,
+                         std::unique_ptr<schema::CNodeT> toAddNodeIn, STATUS &errorCode, OpDefCopyer opDefCopyer) {
   auto &existNode = *existNodeIter;
   MS_ASSERT(existNode != nullptr);
   MS_ASSERT(existNode->outputIndex.size() > outputIndexIdx);
   MS_ASSERT(toAddNodeIn != nullptr);
   auto postTensorIdx = existNode->outputIndex.at(outputIndexIdx);
-  MS_ASSERT(subGraph->allTensors.size() > postTensorIdx);
+  MS_ASSERT(graphT->allTensors.size() > postTensorIdx);
 
-  auto postNodeIdxes = GetOutputNodeIdx(*subGraph, *(existNode.get()), outputIndexIdx);
+  auto postNodeIdxes = GetOutputNodeIdx(*graphT, *(existNode.get()), outputIndexIdx);
   if (postNodeIdxes.empty()) {
-    auto &postTensor = subGraph->allTensors.at(postTensorIdx);
+    auto &postTensor = graphT->allTensors.at(postTensorIdx);
     MS_ASSERT(postTensor != nullptr);
     auto toAddTensor = CopyTensorDefT(postTensor);
     if (toAddTensor == nullptr) {
       //MS_LOG(ERROR)("Copy TensorT failed");
       errorCode = RET_NULL_PTR;
-      return subGraph->nodes.end();
+      return graphT->nodes.end();
     }
-    subGraph->allTensors.emplace_back(std::move(toAddTensor));
-    size_t toAddTensorIdx = subGraph->allTensors.size() - 1;
+    graphT->allTensors.emplace_back(std::move(toAddTensor));
+    size_t toAddTensorIdx = graphT->allTensors.size() - 1;
     auto toAddNode = opDefCopyer(toAddNodeIn);
     if (toAddNode == nullptr) {
       //MS_LOG(ERROR)("copy toAddNodeIn failed");
       errorCode = RET_NULL_PTR;
-      return subGraph->nodes.end();
+      return graphT->nodes.end();
     }
     toAddNode->inputIndex.clear();
     toAddNode->inputIndex.push_back(postTensorIdx);
     toAddNode->outputIndex.clear();
     toAddNode->outputIndex.push_back(toAddTensorIdx);
-    for (auto iter = subGraph->outputIndex.begin(); iter != subGraph->outputIndex.end(); iter++) {
+    for (auto iter = graphT->outputIndex.begin(); iter != graphT->outputIndex.end(); iter++) {
       if (*iter == postTensorIdx) {
         *iter = toAddTensorIdx;
         break;
       }
     }
-    existNodeIter = subGraph->nodes.insert(existNodeIter, std::move(toAddNode));
+    existNodeIter = graphT->nodes.insert(existNodeIter, std::move(toAddNode));
     existNodeIter++;
   } else {
-    std::vector<std::unique_ptr<schema::OpDefT>> toAddNodes;
+    std::vector<std::unique_ptr<schema::CNodeT>> toAddNodes;
     int i = 0;
     for (size_t postNodeIdx : postNodeIdxes) {
-      MS_ASSERT(subGraph->nodes.size() > postNodeIdx);
-      auto &postNode = subGraph->nodes.at(postNodeIdx);
+      MS_ASSERT(graphT->nodes.size() > postNodeIdx);
+      auto &postNode = graphT->nodes.at(postNodeIdx);
       MS_ASSERT(postNode != nullptr);
-      auto &postTensor = subGraph->allTensors.at(postTensorIdx);
+      auto &postTensor = graphT->allTensors.at(postTensorIdx);
       MS_ASSERT(postTensor != nullptr);
       auto toAddTensor = CopyTensorDefT(postTensor);
       if (toAddTensor == nullptr) {
         //MS_LOG(ERROR)("Copy TensorT failed");
         errorCode = RET_NULL_PTR;
-        return subGraph->nodes.end();
+        return graphT->nodes.end();
       }
-      subGraph->allTensors.emplace_back(std::move(toAddTensor));
-      size_t toAddTensorIdx = subGraph->allTensors.size() - 1;
+      graphT->allTensors.emplace_back(std::move(toAddTensor));
+      size_t toAddTensorIdx = graphT->allTensors.size() - 1;
       auto toAddNode = opDefCopyer(toAddNodeIn);
       if (toAddNode == nullptr) {
         //MS_LOG(ERROR)("copy toAddNodeIn failed");
         errorCode = RET_NULL_PTR;
-        return subGraph->nodes.end();
+        return graphT->nodes.end();
       }
       toAddNode->name = toAddNodeIn->name + "_" + std::to_string(i++);
       toAddNode->inputIndex.clear();
@@ -566,7 +566,7 @@ NodeIter InsertNodeAfter(std::unique_ptr<schema::MetaGraphT> &subGraph, NodeIter
       toAddNodes.emplace_back(std::move(toAddNode));
     }
     for (auto &toAddNode : toAddNodes) {
-      existNodeIter = subGraph->nodes.insert(existNodeIter, std::move(toAddNode));
+      existNodeIter = graphT->nodes.insert(existNodeIter, std::move(toAddNode));
       existNodeIter++;
     }
   }

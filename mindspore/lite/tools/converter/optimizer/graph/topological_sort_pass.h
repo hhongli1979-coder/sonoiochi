@@ -31,8 +31,6 @@ class TopologicalSortPass : public GraphPass {
   STATUS Run(schema::MetaGraphT *graph) override;
 
  private:
-  STATUS TopologicalSortInSubGraph(std::unique_ptr<schema::MetaGraphT> &subGraph);
-
   bool IsNodeNonDepend(std::unique_ptr<schema::CNodeT> &node, std::vector<size_t> &sinkedTensorIdxes);
 };
 }  // namespace lite

@@ -18,27 +18,25 @@
 #include <algorithm>
 #include <cassert>
 
-#include "mindspore/lite/tools/converter/optimizer/graph/isolated_node_remove_pass.h"
+#include "tools/converter/optimizer/graph/isolated_node_remove_pass.h"
 #include "utils/log_adapter.h"
-#include "mindspore/lite/tools/converter/common/converter_op_utils.h"
+#include "tools/converter/common/converter_op_utils.h"
 #include "common/utils.h"
-#include "mindspore/lite/tools/converter/common/graph_util.h"
+#include "tools/converter/common/graph_util.h"
 #include "include/errorcode.h"
-#include "mindspore/lite/schema/inner/model_generated.h"
+#include "schema/inner/model_generated.h"
 
 namespace mindspore {
 namespace lite {
 STATUS IsolatedNodeRemovePass::Run(schema::MetaGraphT *graph) {
   MS_ASSERT(graph != nullptr);
   bool ifChanged = false;
-  for (auto &subGraph : graph->subgraphs) {
-    for (auto iter = subGraph->nodes.begin(); iter != subGraph->nodes.end();) {
-      if ((*iter)->inputIndex.empty() && (*iter)->outputIndex.empty()) {
-        ifChanged = true;
-        iter = subGraph->nodes.erase(iter);
-      } else {
-        iter++;
-      }
+  for (auto iter = graph->nodes.begin(); iter != graph->nodes.end();) {
+    if ((*iter)->inputIndex.empty() && (*iter)->outputIndex.empty()) {
+      ifChanged = true;
+      iter = graph->nodes.erase(iter);
+    } else {
+      iter++;
     }
   }
   return ifChanged ? RET_OK : RET_NO_CHANGE;

@@ -31,17 +31,15 @@ namespace lite {
 STATUS UnusedNodeRemovePass::Run(schema::MetaGraphT *graph) {
   MS_ASSERT(graph != nullptr);
   bool ifChanged = false;
-  for (auto &subGraph : graph->subgraphs) {
-    for (size_t i = 0; i < subGraph->nodes.size(); i++) {
-      auto &node = subGraph->nodes.at(i);
-      if (node->attr.type == OpT_TupleGetItem) {
-        ifChanged = true;
-        auto status = IsolateOneWayNode(subGraph.get(), i);
-        if (status != RET_OK) {
-          MS_LOG(ERROR) << "IsolateOneWayNode failed, subGraph: " << subGraph->name << ", node: " << node->name
-                        << ", error: " << status;
-          return status;
-        }
+  for (size_t i = 0; i < graph->nodes.size(); i++) {
+    auto &node = graph->nodes.at(i);
+    if (node->primitive->value.type == PrimitiveType_TupleGetItem) {
+      ifChanged = true;
+      auto status = IsolateOneWayNode(graph, i);
+      if (status != RET_OK) {
+        MS_LOG(ERROR) << "IsolateOneWayNode failed, subGraph: " << graph->name << ", node: " << node->name
+                      << ", error: " << status;
+        return status;
       }
     }
   }

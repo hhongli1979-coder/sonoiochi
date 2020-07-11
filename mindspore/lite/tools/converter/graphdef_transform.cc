@@ -57,7 +57,6 @@
 //#include "tools/converter/optimizer/graph/onnx_unquant_node_quant_param_fill_pass.h"
 #include "tools/converter/optimizer/graph/isolated_node_remove_pass.h"
 #include "tools/converter/optimizer/graph/unused_node_remove_pass.h"
-#include "tools/converter/optimizer/graph/format_fullop_trans_pass.h"
 #include "tools/converter/optimizer/graph/topological_sort_pass.h"
 //#include "aware_quantizer.h"
 //#include "weight_quantizer.h"
@@ -250,7 +249,6 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
 //    }
 #endif
     formatTransOptimizer.AddPass(new (std::nothrow) FormatTransFusionPass());
-    formatTransOptimizer.AddPass(new (std::nothrow) FormatFullOpPass());
     formatTransOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
     //    if (ctx.quantType == QuantType_AwareTrainning) {
     //      formatTransOptimizer.AddPass(new (std::nothrow) FormatTransNodeQuantParamFillPass());

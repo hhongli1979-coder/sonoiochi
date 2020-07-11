@@ -18,7 +18,7 @@
 #define MINDSPORE_PREDICT_UNUSED_NODE_REMOVE_PASS_H
 
 #include <unordered_map>
-#include "mindspore/lite/tools/converter/optimizer.h"
+#include "tools/converter/optimizer.h"
 
 namespace mindspore {
 namespace lite {

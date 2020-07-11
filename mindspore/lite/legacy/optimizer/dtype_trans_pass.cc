@@ -15,8 +15,8 @@
  */
 
 #include "dtype_trans_pass.h"
-#include "converter/common/converter_op_utils.h"
-#include "converter/common/node_util.h"
+#include "tools/converter/common/converter_op_utils.h"
+#include "tools/converter/common/node_util.h"
 #include "utils/log_adapter.h"
 #include "common/common.h"
 #include "common/utils.h"
@@ -26,77 +26,74 @@ namespace lite {
 #define kMinInputNum 1
 #define kOutputNum 1
 
-STATUS DTypeTransPass::Run(GraphDefT *graph) {
+STATUS DTypeTransPass::Run(MetaGraphT *graph) {
   MS_ASSERT(graph != nullptr);
 
   auto status = DoModelInputDTypeTrans(graph);
   if (status != RET_OK) {
-    MS_LOGE("DoModelInputDTypeTrans error: %d", status);
+    MS_LOG(ERROR) << "DoModelInputDTypeTrans error: " << status;
     return status;
   }
 
   status = DoModelOutputDTypeTrans(graph);
   if (status != RET_OK) {
-    MS_LOGE("DoModelOutputDTypeTrans error: %d", status);
+    MS_LOG(ERROR) << "DoModelOutputDTypeTrans error: " << status;
     return status;
   }
 
   status = DoNodeInoutDTypeTrans(graph);
   if (status != RET_OK) {
-    MS_LOGE("DoNodeInoutDTypeTrans error: %d", status);
+    MS_LOG(ERROR) << "DoNodeInoutDTypeTrans error: " << status;
     return status;
   }
   return RET_OK;
 }
 
-STATUS DTypeTransPass::DoModelInputDTypeTrans(GraphDefT *graph) {
+STATUS DTypeTransPass::DoModelInputDTypeTrans(MetaGraphT *graph) {
   MS_ASSERT(graph != nullptr);
-  for (auto &subGraph : graph->subgraphs) {
-    MS_ASSERT(subGraph != nullptr);
-    // modify inputTensor first
-    auto &graphInIdxes = subGraph->inputIndex;
-    for (auto graphInIdx : graphInIdxes) {
-      MS_ASSERT(subGraph->allTensors.size() > graphInIdx);
-      auto &graphInTensor = subGraph->allTensors.at(graphInIdx);
-      graphInTensor->dataType = DataType_DT_UINT8;
+  // modify inputTensor first
+  auto &graphInIdxes = graph->inputIndex;
+  for (auto graphInIdx : graphInIdxes) {
+    MS_ASSERT(subGraph->allTensors.size() > graphInIdx);
+    auto &graphInTensor = graph->allTensors.at(graphInIdx);
+    graphInTensor->dataType = DataType_DT_UINT8;
+  }
+
+  if (this->inputDataDType == DataType_DT_UINT8) {
+    return RET_OK;
+  }
+  if (this->inputDataDType != DataType_DT_FLOAT) {
+    MS_LOGE("Invalid inputDataType: %d", this->inputDataDType);
+    return RET_ERROR;
+  }
+  // insert fp2uint8 node
+  for (auto graphInIdx : graphInIdxes) {
+    MS_ASSERT(graphInIdx < subGraph->allTensors.size());
+    auto &tensor = graph->allTensors.at(graphInIdx);
+    if (tensor->dims.size() != kNCHWDimNumber) {
+      continue;
     }
 
-    if (this->inputDataDType == DataType_DT_UINT8) {
-      return RET_OK;
-    }
-    if (this->inputDataDType != DataType_DT_FLOAT) {
-      MS_LOGE("Invalid inputDataType: %d", this->inputDataDType);
-      return RET_ERROR;
-    }
-    // insert fp2uint8 node
-    for (auto graphInIdx : graphInIdxes) {
-      MS_ASSERT(graphInIdx < subGraph->allTensors.size());
-      auto &tensor = subGraph->allTensors.at(graphInIdx);
-      if (tensor->dims.size() != kNCHWDimNumber) {
-        continue;
-      }
-
-      for (auto iter = subGraph->nodes.begin(); iter != subGraph->nodes.end(); iter++) {
-        auto &node = *iter;
-        auto nodeName = node->name;
-        for (size_t inputIndexIdx = 0; inputIndexIdx < node->inputIndex.size(); inputIndexIdx++) {
-          if (node->inputIndex.at(inputIndexIdx) == graphInIdx) {
-            STATUS status = RET_OK;
-            // insert fp2uint8 node between input tensor and input node
-            iter = InsertDTypeTransNode(subGraph, iter, kBefore, inputIndexIdx, kFP32ToUint8, status);
-            if (status != RET_OK) {
-              MS_LOGE("InsertDTypeTransNode before %s failed", nodeName.c_str());
-              return status;
-            }
-            // change model input tensor dataType to Float
-            auto &transNode = *(iter - 1);
-            auto transNodeInIdxes = transNode->inputIndex;
-            MS_ASSERT(transNodeInIdxes.size() == 1);
-            MS_ASSERT(transNodeInIdxes.front() < subGraph->allTensors.size());
-            auto &transNodeInTensor = subGraph->allTensors.at(transNodeInIdxes.front());
-            transNodeInTensor->dataType = DataType_DT_FLOAT;
-            break;
+    for (auto iter = graph->nodes.begin(); iter != graph->nodes.end(); iter++) {
+      auto &node = *iter;
+      auto nodeName = node->name;
+      for (size_t inputIndexIdx = 0; inputIndexIdx < node->inputIndex.size(); inputIndexIdx++) {
+        if (node->inputIndex.at(inputIndexIdx) == graphInIdx) {
+          STATUS status = RET_OK;
+          // insert fp2uint8 node between input tensor and input node
+          iter = InsertDTypeTransNode(graph, iter, kBefore, inputIndexIdx, kFP32ToUint8, status);
+          if (status != RET_OK) {
+            MS_LOG(ERROR) << "InsertDTypeTransNode before " << nodeName << " failed";
+            return status;
           }
+          // change model input tensor dataType to Float
+          auto &transNode = *(iter - 1);
+          auto transNodeInIdxes = transNode->inputIndex;
+          MS_ASSERT(transNodeInIdxes.size() == 1);
+          MS_ASSERT(transNodeInIdxes.front() < subGraph->allTensors.size());
+          auto &transNodeInTensor = graph->allTensors.at(transNodeInIdxes.front());
+          transNodeInTensor->dataType = DataType_DT_FLOAT;
+          break;
         }
       }
     }
@@ -104,31 +101,28 @@ STATUS DTypeTransPass::DoModelInputDTypeTrans(GraphDefT *graph) {
   return RET_OK;
 }
 
-STATUS DTypeTransPass::DoModelOutputDTypeTrans(GraphDefT *graph) {
+STATUS DTypeTransPass::DoModelOutputDTypeTrans(MetaGraphT *graph) {
   MS_ASSERT(graph != nullptr);
   if (inputDataDType == DataType_DT_UINT8) {
     return RET_OK;
   }
   MS_ASSERT(inputDataDType == DataType_DT_FLOAT);
-  for (auto &subGraph : graph->subgraphs) {
-    MS_ASSERT(subGraph != nullptr);
-    auto &graphOutIdxes = subGraph->outputIndex;
-    for (auto graphOutIdx : graphOutIdxes) {
-      for (auto iter = subGraph->nodes.begin(); iter != subGraph->nodes.end(); iter++) {
-        auto &node = *iter;
-        auto nodeName = node->name;
-        MS_ASSERT(node != nullptr);
-        for (size_t outputIndexIdx = 0; outputIndexIdx < node->outputIndex.size(); outputIndexIdx++) {
-          if (node->outputIndex.at(outputIndexIdx) == graphOutIdx) {
-            // insert transNode
-            STATUS status = RET_OK;
-            iter = InsertDTypeTransNode(subGraph, iter, kAfter, outputIndexIdx, kUint8ToFP32, status);
-            if (status != RET_OK) {
-              MS_LOGE("InsertDTypeTransNode after %s failed", nodeName.c_str());
-              return status;
-            }
-            break;
+  auto &graphOutIdxes = graph->outputIndex;
+  for (auto graphOutIdx : graphOutIdxes) {
+    for (auto iter = graph->nodes.begin(); iter != graph->nodes.end(); iter++) {
+      auto &node = *iter;
+      auto nodeName = node->name;
+      MS_ASSERT(node != nullptr);
+      for (size_t outputIndexIdx = 0; outputIndexIdx < node->outputIndex.size(); outputIndexIdx++) {
+        if (node->outputIndex.at(outputIndexIdx) == graphOutIdx) {
+          // insert transNode
+          STATUS status = RET_OK;
+          iter = InsertDTypeTransNode(graph, iter, kAfter, outputIndexIdx, kUint8ToFP32, status);
+          if (status != RET_OK) {
+            MS_LOG(ERROR) << "InsertDTypeTransNode after " << nodeName << " failed";
+            return status;
           }
+          break;
         }
       }
     }
@@ -136,7 +130,7 @@ STATUS DTypeTransPass::DoModelOutputDTypeTrans(GraphDefT *graph) {
   return RET_OK;
 }
 
-STATUS DTypeTransPass::DoNodeInoutDTypeTrans(GraphDefT *graph) {
+STATUS DTypeTransPass::DoNodeInoutDTypeTrans(MetaGraphT *graph) {
   MS_ASSERT(graph != nullptr);
   // insert transNode before and after existNode
   for (auto &subGraph : graph->subgraphs) {
@@ -164,7 +158,8 @@ STATUS DTypeTransPass::DoNodeInoutDTypeTrans(GraphDefT *graph) {
         for (size_t i = 0; i < (*iter)->inputIndex.size(); i++) {
           MS_ASSERT(subGraph->allTensors.size() > (*iter)->inputIndex.at(i));
           auto &preTensor = subGraph->allTensors.at((*iter)->inputIndex.at(i));
-          if (preTensor->refCount == schema::NodeType_ValueNode && !IsContain(graphInIdxes, (*iter)->inputIndex.at(i))) {
+          if (preTensor->refCount == schema::NodeType_ValueNode &&
+              !IsContain(graphInIdxes, (*iter)->inputIndex.at(i))) {
             continue;
           }
           iter = InsertDTypeTransNode(subGraph, iter, kBefore, i, kUint8ToFP32, status);
@@ -189,7 +184,7 @@ STATUS DTypeTransPass::DoNodeInoutDTypeTrans(GraphDefT *graph) {
   return RET_OK;
 }
 
-NodeIter DTypeTransPass::InsertDTypeTransNode(std::unique_ptr<SubGraphDefT> &subGraph, NodeIter existNodeIter,
+NodeIter DTypeTransPass::InsertDTypeTransNode(std::unique_ptr<SubMetaGraphT> &subGraph, NodeIter existNodeIter,
                                               InsertPlace place, size_t inoutIdx, DTypeTransNodeType nodeType,
                                               STATUS &errorCode) {
   MS_ASSERT((*existNodeIter) != nullptr);
@@ -239,7 +234,7 @@ NodeIter DTypeTransPass::InsertDTypeTransNode(std::unique_ptr<SubGraphDefT> &sub
   return InsertNode(subGraph, existNodeIter, place, inoutIdx, std::move(transNode), errorCode, castOpCopyer);
 }
 
-std::unique_ptr<QuantParamArrayT> DTypeTransPass::GetQuantParam(std::unique_ptr<SubGraphDefT> &subGraph,
+std::unique_ptr<QuantParamArrayT> DTypeTransPass::GetQuantParam(std::unique_ptr<SubMetaGraphT> &subGraph,
                                                                 NodeIter existNodeIter, InsertPlace place,
                                                                 size_t inoutIdx) {
   MS_ASSERT(*existNodeIter != nullptr);

@@ -17,8 +17,9 @@
 #ifndef MINDSPORE_PREDICT_FORMAT_TRANS_PASS_H
 #define MINDSPORE_PREDICT_FORMAT_TRANS_PASS_H
 
-#include "mindspore/lite/tools/converter/optimizer.h"
-#include "mindspore/lite/tools/converter/common/graph_util.h"
+#include "tools/converter/optimizer.h"
+#include "tools/converter/common/graph_util.h"
+#include "tools/converter/converter_flags.h"
 
 namespace mindspore {
 namespace lite {
@@ -41,8 +42,8 @@ class FormatTransPass : public GraphPass {
 
   STATUS DoNodeInoutFormatTrans(schema::MetaGraphT *graph);
 
-  NodeIter InsertFormatTransNode(std::unique_ptr<schema::MetaGraphT> &subGraph, NodeIter existNodeIter, InsertPlace place,
-                                 size_t inoutIdx, FormatTransNodeType nodeType, STATUS &errorCode);
+  NodeIter InsertFormatTransNode(schema::MetaGraphT *graph, NodeIter existNodeIter, InsertPlace place, size_t inoutIdx,
+                                 FormatTransNodeType nodeType, STATUS &errorCode);
 
  private:
   size_t id;

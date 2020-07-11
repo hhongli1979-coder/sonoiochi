@@ -18,6 +18,7 @@
 #define PREDICT_COMMON_COMMON_H_
 
 #include <string>
+#include "schema/model_generated.h"
 
 namespace mindspore {
 namespace lite {
@@ -55,7 +56,7 @@ static const char CALIB_NORM[] = "NORM";
 // dims
 static const int32_t DIM_DEFAULT_SIZE = 4;
 
-static const Format DEFAULT_FORMAT = Format_NCHW;
+static const schema::Format DEFAULT_FORMAT = schema::Format_NCHW;
 }  // namespace predict
 }  // namespace mindspore
 
