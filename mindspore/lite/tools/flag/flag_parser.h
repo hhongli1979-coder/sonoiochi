@@ -23,7 +23,7 @@
 #include <string>
 
 #include "mindspore/lite/common/utils.h"
-#include "mindspore/lite/tools/common/option.h"
+#include "tools/flag/option.h"
 
 namespace mindspore {
 namespace lite {

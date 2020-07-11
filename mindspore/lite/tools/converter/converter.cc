@@ -15,16 +15,16 @@
  */
 
 #include <vector>
-#include "mindspore/lite/tools/converter/converter.h"
-#include "mindspore/lite/tools/converter/converter_flags.h"
-#include "mindspore/lite/tools/common/common.h"
-#include "mindspore/lite/tools/common/file_utils.h"
+#include "tools/converter/converter.h"
+#include "tools/converter/converter_flags.h"
+#include "common/common.h"
+#include "common/file_utils.h"
 #include "ir/func_graph.h"
 
 #include "utils/log_adapter.h"
-#include "mindspore/lite/tools/common/storage.h"
-#include "parser/caffe/caffe_converter.h"
-#include "parser/ms/ms_converter.h"
+#include "tools/converter/common/storage.h"
+//#include "parser/caffe/caffe_converter.h"
+//#include "parser/ms/ms_converter.h"
 
 using namespace std;
 
@@ -79,10 +79,10 @@ int RunConverter(int argc, const char **argv) {
   //  }
   MetaGraphT *fb_graph = nullptr;
   switch (flags->fmk) {
-    case FmkType::FmkType_CAFFE: {
-      CaffeConverter caffeConverter;
-      fb_graph = caffeConverter.Convert(flags);
-    } break;
+//    case FmkType::FmkType_CAFFE: {
+//      CaffeConverter caffeConverter;
+//      fb_graph = caffeConverter.Convert(flags);
+//    } break;
       //    case FmkType_ONNX: {
       //      OnnxConverter onnxConverter;
       //      fb_graph = onnxConverter.Convert(flags);
@@ -91,11 +91,11 @@ int RunConverter(int argc, const char **argv) {
       //      TfliteConverter tfLiteConverter;
       //      fb_graph = tfLiteConverter.Convert(flags);
       //    } break;
-    case FmkType::FmkType_MS: {
-      MSConverter msConverter;
-      fb_graph = msConverter.Convert(flags);
-      break;
-    }
+//    case FmkType::FmkType_MS: {
+//      MSConverter msConverter;
+//      fb_graph = msConverter.Convert(flags);
+//      break;
+//    }
     default: {
       MS_LOG(ERROR) << "Unsupported fmkType: " << flags->fmk;
       return 1;

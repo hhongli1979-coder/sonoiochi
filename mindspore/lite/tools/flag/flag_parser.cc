@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "mindspore/lite/tools/common/flag_parser.h"
+#include "tools/flag/flag_parser.h"
 
 namespace mindspore {
 namespace lite {

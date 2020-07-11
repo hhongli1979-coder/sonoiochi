@@ -78,8 +78,14 @@ set(TEST_LITE_SRC
         ${LITE_DIR}/src/model_impl.cc
         ${LITE_DIR}/src/populate_parameter.cc
         ${LITE_DIR}/src/scheduler.cc
-        ${OPENCL_RUNTIME_SRC}
         )
+
+if (SUPPORT_GPU)
+    set(TEST_LITE_SRC
+            ${TEST_LITE_SRC}
+            ${OPENCL_RUNTIME_SRC}
+            )
+endif()
 
 if (SUPPORT_TRAIN)
     set(ANF_SRC
@@ -186,8 +192,14 @@ set(TEST_KERNEL_SRC
         ${LITE_DIR}/src/backend/arm/int8/convolution_3x3_int8.cc
         ${LITE_DIR}/src/backend/arm/int8/concat_int8.cc
         ${LITE_DIR}/src/backend/arm/opclib/floor.cc
-        ${TEST_OPENCL_KERNEL_SRC}
         )
+
+if (SUPPORT_GPU)
+    set(TEST_KERNEL_SRC
+            ${TEST_KERNEL_SRC}
+            ${TEST_OPENCL_KERNEL_SRC}
+            )
+endif()
 
 if (PLATFORM_ARM64)
     # assembly
@@ -227,7 +239,7 @@ set(TEST_SRC
         ${TEST_KERNEL_SRC}
         ${TEST_DIR}/common/common_test.cc
         ${TEST_DIR}/common/test_lite_main.cc
-        ${TEST_DIR}/device/opencl/opencl_runtime_tests.cc
+#        ${TEST_DIR}/device/opencl/opencl_runtime_tests.cc
 #        ${TEST_DIR}/device/cpu/arm/graph_test.cc
         ${TEST_DIR}/kernel/cpu/arm/common/pack_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/fullconnection_fp32_tests.cc
@@ -256,7 +268,7 @@ set(TEST_SRC
         ${TEST_DIR}/device/cpu/arm/infer_test.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/floor_fp32_test.cc
         ${TEST_DIR}../../../../mindspore/ccsrc/tools/lite/common/utils.cc
-        ${LITE_DIR}/tools/common/file_utils.cc
+        ${LITE_DIR}/common/file_utils.cc
 )
 
 if (SUPPORT_TRAIN)

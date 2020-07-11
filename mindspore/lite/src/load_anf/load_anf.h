@@ -21,14 +21,14 @@
 
 #include "ir/func_graph.h"
 #include "ir/anf.h"
-#include "include/model.h"
+#include "src/train/model_impl.h"
 #include "ir/base.h"
 #include "schema/model_generated.h"
 
 namespace mindspore::lite {
 class AnfImporter {
  public:
-  explicit AnfImporter(Model *model) : model(model) {};
+  explicit AnfImporter(ModelImpl *model) : model(model) {};
 
   virtual ~AnfImporter() = default;
 
@@ -42,7 +42,7 @@ class AnfImporter {
 
  private:
   std::unordered_map<int, AnfNodePtr> nodes_;
-  Model *model;
+  ModelImpl *model;
 };
 }  // namespace mindspore::lite
 
