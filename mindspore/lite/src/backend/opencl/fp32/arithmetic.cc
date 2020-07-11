@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "schema/anf_ir_generated.h"
 #include "src/backend/opencl/fp32/arithmetic.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/opencl/opencl_runtime.h"

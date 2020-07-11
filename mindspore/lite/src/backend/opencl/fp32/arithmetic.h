@@ -20,7 +20,6 @@
 #include <vector>
 #include "src/lite_kernel.h"
 #include "src/backend/arm/opclib/arithmetic.h"
-#include "schema/anf_ir_generated.h"
 #include "ir/anf.h"
 #include "src/runtime/opencl/opencl_runtime.h"
 
@@ -60,7 +59,7 @@ class ArithmeticOpenCLKernel : public LiteKernel {
   void InitKernel(const CNodePtr &kernel_node);
 
   int Init() override;
-  int InferShape() override;
+  int InferShape();
   int ReSize() override;
   int Run() override;
 

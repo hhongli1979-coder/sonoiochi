@@ -147,7 +147,9 @@ build_gtest() {
 }
 
 build_opencl() {
-    echo "todo"
+    cd ${BASE_DIR}
+    git submodule update --init --recursive third_party/OpenCL-Headers
+    git submodule update --init --recursive third_party/OpenCL-CLHPP
 }
 
 buildlite() {
