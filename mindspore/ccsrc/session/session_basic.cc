@@ -24,7 +24,6 @@
 #include "kernel/common_utils.h"
 #include "operator/ops.h"
 #include "common/trans.h"
-#include "utils/context/ms_context.h"
 #include "utils/config_manager.h"
 #include "session/anf_runtime_algorithm.h"
 #include "kernel/oplib/oplib.h"
