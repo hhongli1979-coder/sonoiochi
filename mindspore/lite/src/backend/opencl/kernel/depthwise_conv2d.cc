@@ -29,7 +29,7 @@ namespace mindspore::kernel {
 int DepthwiseConv2dOpenCLKernel::Init() {
   std::set<std::string> build_options;
   //build_options.emplace("-DPOOL_AVG");
-  std::string source = kernelSourceFp16;
+  std::string source = kernel_source_fp16;
   std::string program_name = "DepthwiseConv2d";
   std::string kernel_name = "DepthwiseConv2d";
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
@@ -49,8 +49,8 @@ int DepthwiseConv2dOpenCLKernel::Run() {
   uint32_t element_num = outputs_[0]->ElementsNum();
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   lite::OpenCLAllocator *allocator = dynamic_cast<lite::OpenCLAllocator *>(ocl_runtime->GetAllocator());
-  std::vector<uint32_t> global = {element_num};
-  std::vector<uint32_t> local = {32};
+  std::vector<size_t> global = {element_num};
+  std::vector<size_t> local = {32};
 
   cl::Buffer *src_data = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(inputs_[0]->Data()));
   cl::Buffer *filters = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(inputs_[1]->Data()));

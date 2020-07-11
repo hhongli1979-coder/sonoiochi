@@ -17,9 +17,16 @@
 #include "src/runtime/opencl/opencl_runtime.h"
 #include "utils/log_adapter.h"
 #include "src/runtime/opencl/opencl_allocator.h"
+#ifdef PROGRAM_WITH_IL
+#include "src/backend/opencl/cl/program.inc"
+#endif
 
 #ifdef SHARING_MEM_WITH_OPENGL
 #include <EGL/egl.h>
+#endif
+
+#ifndef ROUND_UP
+#define ROUND_UP(x, y) (((int)(x) + (int)(y) - (1)) / (int)(y) * (int)(y))
 #endif
 
 namespace mindspore::lite::opencl {
@@ -165,6 +172,22 @@ int OpenCLRuntime::Init() {
   auto success = device_->getInfo(CL_DEVICE_HALF_FP_CONFIG, &fp_config);
   support_fp16_ = CL_SUCCESS == success && fp_config > 0;
 
+  err = device_->getInfo(CL_DEVICE_SVM_CAPABILITIES, &svm_capabilities_);
+  if (err != CL_SUCCESS || svm_capabilities_ == 0) {
+    svm_capabilities_ = 0;
+    MS_LOG(INFO) << "SVM capalibilties: " << "NONE";
+  } else {
+    if (svm_capabilities_ & CL_DEVICE_SVM_FINE_GRAIN_BUFFER) {
+      MS_LOG(INFO) << "SVM capalibilties: " << "SVM_FINE_GRAIN_BUFFER";
+    }
+    if (svm_capabilities_ & CL_DEVICE_SVM_COARSE_GRAIN_BUFFER) {
+      MS_LOG(INFO) << "SVM capalibilties: " << "SVM_COARSE_GRAIN_BUFFER";
+    }
+    if (svm_capabilities_ & CL_DEVICE_SVM_FINE_GRAIN_SYSTEM) {
+      MS_LOG(INFO) << "SVM capalibilties: " << "SVM_COARSE_GRAIN_SYSTEM";
+    }
+  }
+
   MS_LOG(INFO) << "Global Mem Cache Size: " << global_memery_cachesize_;
   MS_LOG(INFO) << "Compute Unit: " << compute_units_;
   MS_LOG(INFO) << "Clock Frequency: " << max_freq_ << " MHz";
@@ -181,6 +204,10 @@ int OpenCLRuntime::Init() {
   }
 
   allocator_ = std::shared_ptr<OpenCLAllocator>(new OpenCLAllocator());
+#ifdef PROGRAM_WITH_IL
+  std::string flag = "";
+  CreateProgramFromIL(g_program_binary, flag);
+#endif
   init_done_ = true;
   MS_LOG(INFO) << "OpenCLRuntime init done!";
 
@@ -237,6 +264,8 @@ uint32_t OpenCLRuntime::GetSubGroupSize(const cl::Kernel &kernel, const cl::NDRa
 GpuInfo OpenCLRuntime::GetGpuInfo() { return gpu_info_; }
 
 bool OpenCLRuntime::GetFp16Enable() const { return fp16_enable_; }
+
+bool OpenCLRuntime::GetSVMCapabilities() const { return svm_capabilities_; }
 
 // if support fp16, set fp16 will success.
 bool OpenCLRuntime::SetFp16Enable(bool enable) {
@@ -296,16 +325,13 @@ int OpenCLRuntime::BuildKernel(cl::Kernel &kernel, const std::string &program_na
 }
 
 // Run Kernel with 1D, 2D, 3D group size, and local size can be empty.
-int OpenCLRuntime::RunKernel(const cl::Kernel &kernel, const std::vector<uint32_t> &global,
-                             const std::vector<uint32_t> &local, cl::CommandQueue *command_queue) {
+int OpenCLRuntime::RunKernel(const cl_kernel &kernel, const std::vector<size_t> &global,
+                             const std::vector<size_t> &local, cl::CommandQueue *command_queue) {
   if (command_queue == nullptr) {
     command_queue = default_command_queue_.get();
   }
-#ifndef ROUND_UP
-#define ROUND_UP(x, y) (((int)(x) + (int)(y) - (1)) / (int)(y) * (int)(y))
-#endif
-  // MS_ASSERT(local.size() == 0 || local.size() == global.size());
-  std::vector<uint32_t> internal_global_ws = global;
+  MS_ASSERT(local.size() == 0 || local.size() == global.size());
+  std::vector<size_t> internal_global_ws = global;
   for (size_t i = 0; i < local.size(); ++i) {
     internal_global_ws[i] = ROUND_UP(global[i], local[i]);
   }
@@ -314,43 +340,68 @@ int OpenCLRuntime::RunKernel(const cl::Kernel &kernel, const std::vector<uint32_
   cl_int error = CL_SUCCESS;
   MS_LOG(INFO) << "global size: " << global.size() << ", local size: " << local.size();
 
-  if (global.size() == 1) {
-    // 1d group size
-    if (local.size() == 0) {
-      // local size empty
-      error = command_queue->enqueueNDRangeKernel(kernel, cl::NullRange, cl::NDRange(internal_global_ws[0]),
-                                                  cl::NullRange, nullptr, &event);
-    } else {
-      error = command_queue->enqueueNDRangeKernel(kernel, cl::NullRange, cl::NDRange(internal_global_ws[0]),
-                                                  cl::NDRange(local[0]), nullptr, &event);
-    }
-  } else if (global.size() == 2) {
-    // 2d group size
-    if (local.size() == 0) {
-      // local size empty
-      error = command_queue->enqueueNDRangeKernel(kernel, cl::NullRange,
-                                                  cl::NDRange(internal_global_ws[0], internal_global_ws[1]),
-                                                  cl::NullRange, nullptr, &event);
-    } else {
-      error = command_queue->enqueueNDRangeKernel(kernel, cl::NullRange,
-                                                  cl::NDRange(internal_global_ws[0], internal_global_ws[1]),
-                                                  cl::NDRange(local[0], local[1]), nullptr, &event);
-    }
-  } else if (global.size() == 3) {
-    // 3d group size
-    if (local.size() == 0) {
-      // local size empty
-      error = command_queue->enqueueNDRangeKernel(
-        kernel, cl::NullRange, cl::NDRange(internal_global_ws[0], internal_global_ws[1], internal_global_ws[2]),
-        cl::NullRange, nullptr, &event);
-    } else {
-      error = command_queue->enqueueNDRangeKernel(
-        kernel, cl::NullRange, cl::NDRange(internal_global_ws[0], internal_global_ws[1], internal_global_ws[2]),
-        cl::NDRange(local[0], local[1], local[2]), nullptr, &event);
-    }
+  if (local.size() == 0) {
+    error = clEnqueueNDRangeKernel((*command_queue)(), kernel, global.size(), 0, global.data(), nullptr, 0, nullptr,
+                                   nullptr);
   } else {
+    error = clEnqueueNDRangeKernel((*command_queue)(), kernel, global.size(), 0, global.data(), local.data(), 0,
+                                   nullptr, nullptr);
+  }
+
+  if (error != CL_SUCCESS) {
+    MS_LOG(ERROR) << "Kernel execute failed!";
     return 1;
   }
+  error = command_queue->finish();
+
+  if (error != CL_SUCCESS) {
+    MS_LOG(ERROR) << "Command queue sync failed!";
+    return 1;
+  }
+
+  MS_LOG(INFO) << "RunKernel success!";
+  return 0;
+}
+
+// Run Kernel with 1D, 2D, 3D group size, and local size can be empty.
+int OpenCLRuntime::RunKernel(const cl::Kernel &kernel, const std::vector<size_t> &global,
+                             const std::vector<size_t> &local, cl::CommandQueue *command_queue) {
+  if (command_queue == nullptr) {
+    command_queue = default_command_queue_.get();
+  }
+  MS_ASSERT(local.size() == 0 || local.size() == global.size());
+  std::vector<size_t> internal_global_ws = global;
+  for (size_t i = 0; i < local.size(); ++i) {
+    internal_global_ws[i] = ROUND_UP(global[i], local[i]);
+  }
+
+  cl::Event event;
+  cl_int error = CL_SUCCESS;
+  MS_LOG(INFO) << "global size: " << global.size() << ", local size: " << local.size();
+
+  cl::NDRange global_range = cl::NullRange;
+  cl::NDRange local_range = cl::NullRange;
+  if (global.size() == 1) {
+    global_range = cl::NDRange(internal_global_ws[0]);
+    if (!local.empty()) {
+      local_range = cl::NDRange(local[0]);
+    }
+  } else if (global.size() == 2) {
+    global_range = cl::NDRange(internal_global_ws[0], internal_global_ws[1]);
+    if (!local.empty()) {
+      local_range = cl::NDRange(local[0], local[1]);
+    }
+  } else if (global.size() == 3) {
+    global_range = cl::NDRange(internal_global_ws[0], internal_global_ws[1], internal_global_ws[2]);
+    if (!local.empty()) {
+      local_range = cl::NDRange(local[0], local[1], local[2]);
+    }
+  } else {
+    MS_LOG(INFO) << "Not supported NDRange!";
+    return 1;
+  }
+
+  error = command_queue->enqueueNDRangeKernel(kernel, cl::NullRange, global_range, local_range, nullptr, &event);
 
   if (error != CL_SUCCESS) {
     MS_LOG(ERROR) << "Kernel execute failed!";
@@ -399,6 +450,7 @@ bool OpenCLRuntime::LoadSource(const std::string &program_name, const std::strin
   } else {
     g_opencl_program_map.emplace(program_name, source);
   }
+  return true;
 }
 
 // load program with program name.
@@ -477,4 +529,34 @@ bool OpenCLRuntime::SyncCommandQueue(cl::CommandQueue *command_queue) {
   cl_int ret = command_queue->finish();
   return ret == CL_SUCCESS;
 }
+
+bool OpenCLRuntime::CreateKernelFromIL(cl_kernel &kernel, const std::string kernel_name) {
+  cl_int ret = CL_SUCCESS;
+  kernel = clCreateKernel(*il_program_, kernel_name.c_str(), &ret);
+  if (ret != CL_SUCCESS) {
+    MS_LOG(ERROR) << "Create kernel with IL failed!";
+  }
+  return ret == CL_SUCCESS;
+}
+
+// build program with IL
+bool OpenCLRuntime::CreateProgramFromIL(const std::vector<u_char> program_binary, const std::string flag) {
+
+  size_t program_length = program_binary.size();
+  cl_int ret = CL_SUCCESS;
+  if (il_program_ == nullptr) {
+    il_program_ = new cl_program;
+    *il_program_ = clCreateProgramWithIL((*context_)(), program_binary.data(), program_length, &ret);
+  }
+  if (ret != CL_SUCCESS) {
+    MS_LOG(ERROR) << "Create program with IL failed!";
+  }
+
+  ret = clBuildProgram(*il_program_, 1, &(*device_)(), flag.c_str(), NULL, NULL);
+  if (ret != CL_SUCCESS) {
+    MS_LOG(ERROR) << "Build program with IL failed!";
+  }
+  return ret == CL_SUCCESS;
+}
+
 }  // namespace mindspore::lite::opencl

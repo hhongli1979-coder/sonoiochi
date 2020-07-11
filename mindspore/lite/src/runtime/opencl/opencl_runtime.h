@@ -62,11 +62,16 @@ class OpenCLRuntime {
   GpuInfo GetGpuInfo();
   bool GetFp16Enable() const;
   bool SetFp16Enable(bool enable);
+  bool GetSVMCapabilities() const;
 
+  bool CreateProgramFromIL(const std::vector<u_char> program_binary, const std::string flag);
+  bool CreateKernelFromIL(cl_kernel &kernel, const std::string kernel_name);
   bool LoadSource(const std::string &program_name, const std::string &source);
   int BuildKernel(cl::Kernel &kernel, const std::string &program_name, const std::string &kernel_name,
                   const std::set<std::string> &build_options);
-  int RunKernel(const cl::Kernel &kernel, const std::vector<uint32_t> &global, const std::vector<uint32_t> &local,
+  int RunKernel(const cl_kernel &kernel, const std::vector<size_t> &global,
+                const std::vector<size_t> &local, cl::CommandQueue *command_queue);
+  int RunKernel(const cl::Kernel &kernel, const std::vector<size_t> &global, const std::vector<size_t> &local,
                 cl::CommandQueue *command_queue);
   bool CopyDeviceMemToHost(void *dst, const void *src, size_t size, cl::CommandQueue *command_queue = nullptr,
                            bool sync = false) const;
@@ -95,6 +100,7 @@ class OpenCLRuntime {
   std::shared_ptr<cl::Device> device_ = nullptr;
   std::shared_ptr<OpenCLAllocator> allocator_{nullptr};
   std::map<std::string, cl::Program> program_map_ = {};
+  cl_program *il_program_{nullptr};
   uint64_t global_memery_cachesize_ = 0;
   uint32_t compute_units_ = 0;
   uint32_t max_freq_ = 0;
@@ -102,6 +108,7 @@ class OpenCLRuntime {
   GpuInfo gpu_info_;
   bool support_fp16_ = false;
   bool fp16_enable_ = false;
+  cl_device_svm_capabilities svm_capabilities_{0};
 };
 
 }  // namespace mindspore::lite::opencl

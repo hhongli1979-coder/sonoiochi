@@ -167,9 +167,10 @@ bool OpenCLWrapper::LoadLibraryFromPath(const std::string &library_path) {
   LOAD_OPENCL_FUNCTION_PTR(clCreateImage);
 #endif
 #if CL_HPP_TARGET_OPENCL_VERSION >= 200
-  LOAD_OPENCL_FUNCTION_PTR(clGetKernelSubGroupInfoKHR);
+  // LOAD_OPENCL_FUNCTION_PTR(clGetKernelSubGroupInfoKHR);
   LOAD_OPENCL_FUNCTION_PTR(clCreateCommandQueueWithProperties);
   LOAD_OPENCL_FUNCTION_PTR(clGetExtensionFunctionAddress);
+  LOAD_OPENCL_FUNCTION_PTR(clCreateProgramWithIL);
 #endif
 
 #undef LOAD_OPENCL_FUNCTION_PTR
@@ -576,7 +577,7 @@ cl_mem clCreateImage(cl_context context, cl_mem_flags flags, const cl_image_form
 #endif
 
 #if CL_HPP_TARGET_OPENCL_VERSION >= 200
-
+#if 0
 // clGetKernelSubGroupInfoKHR wrapper, use OpenCLWrapper function.
 cl_int clGetKernelSubGroupInfoKHR(cl_kernel kernel, cl_device_id device, cl_kernel_sub_group_info param_name,
                                   size_t input_value_size, const void *input_value, size_t param_value_size,
@@ -586,6 +587,7 @@ cl_int clGetKernelSubGroupInfoKHR(cl_kernel kernel, cl_device_id device, cl_kern
   return func(kernel, device, param_name, input_value_size, input_value, param_value_size, param_value,
               param_value_size_ret);
 }
+#endif
 
 // clCreateCommandQueueWithProperties wrapper, use OpenCLWrapper function.
 cl_command_queue clCreateCommandQueueWithProperties(cl_context context, cl_device_id device,
@@ -600,6 +602,13 @@ void *clGetExtensionFunctionAddress(const char *func_name) {
   auto func = mindspore::lite::opencl::OpenCLWrapper::GetInstance()->clGetExtensionFunctionAddress;
   MS_ASSERT(func != nullptr);
   return func(func_name);
+}
+// clCreateProgramWithIL wrapper, use OpenCLWrapper function.
+cl_program clCreateProgramWithIL(cl_context context, const void *il, size_t length, cl_int *ret) {
+  auto func = mindspore::lite::opencl::OpenCLWrapper::GetInstance()->clCreateProgramWithIL;
+  MS_ASSERT(func != nullptr);
+  auto program = func(context, il, length, ret);
+  return program;
 }
 #endif
 

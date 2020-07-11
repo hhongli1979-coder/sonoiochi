@@ -18,38 +18,29 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/opencl/opencl_runtime.h"
+#include "src/backend/opencl/kernel/arithmetic.h"
+#ifndef PROGRAM_WITH_IL
+#include "src/backend/opencl/cl/fp32/arithmetic.cl.inc"
+#endif
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
-
-const char *kernelSource =                                       "\n" \
-"__kernel void Arithmetic(__global float *a,                      \n" \
-"                         __global float *b,                      \n" \
-"                         __global float *c,                      \n" \
-"                         const unsigned int n)                   \n" \
-"{                                                                \n" \
-"    int id = get_global_id(0);                                   \n" \
-"    //Make sure we do not go out of bounds                       \n" \
-"    if (id < n) {                                                \n" \
-"        c[id] = a[id] + b[id];                                   \n" \
-"    }                                                            \n" \
-"}                                                                \n";
 
 #define kArithOpInputNum 2
 namespace mindspore::kernel {
 
 int ArithmeticOpenCLKernel::Init() {
+  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   std::set<std::string> build_options;
-  std::string source = kernelSource;
   std::string program_name = "Arithmetic";
   std::string kernel_name = "Arithmetic";
-  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
+#ifdef PROGRAM_WITH_IL
+  ocl_runtime->CreateKernelFromIL(kernel_, kernel_name);
+#else
+  std::string source = kernel_source_fp32;
   ocl_runtime->LoadSource(program_name, source);
   ocl_runtime->BuildKernel(kernel_, program_name, kernel_name, build_options);
-  return 0;
-}
-
-int ArithmeticOpenCLKernel::ReSize() { 
+#endif
   return 0;
 }
 
@@ -57,17 +48,24 @@ int ArithmeticOpenCLKernel::Run() {
   uint32_t element_num = outputs_[0]->ElementsNum();
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   lite::OpenCLAllocator *allocator = dynamic_cast<lite::OpenCLAllocator *>(ocl_runtime->GetAllocator());
-  std::vector<uint32_t> global = {element_num};
-  std::vector<uint32_t> local;
+  std::vector<size_t> global = {element_num};
+  std::vector<size_t> local;
 
   cl::Buffer *input0 = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(inputs_[0]->Data()));
   cl::Buffer *input1 = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(inputs_[1]->Data()));
   cl::Buffer *output = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(outputs_[0]->Data()));
 
+#ifdef PROGRAM_WITH_IL
+  clSetKernelArg(kernel_, 0, sizeof(cl_mem), &(*input0)());
+  clSetKernelArg(kernel_, 1, sizeof(cl_mem), &(*input1)());
+  clSetKernelArg(kernel_, 2, sizeof(cl_mem), &(*output)());
+  clSetKernelArg(kernel_, 3, sizeof(size_t), &element_num);
+#else
   kernel_.setArg(0, *input0);
   kernel_.setArg(1, *input1);
   kernel_.setArg(2, *output);
   kernel_.setArg(3, element_num);
+#endif
   ocl_runtime->RunKernel(kernel_, global, local, nullptr);
   return 0;
 }
