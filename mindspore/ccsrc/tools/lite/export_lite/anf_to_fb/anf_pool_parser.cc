@@ -56,6 +56,7 @@ int mindspore::lite::AnfPoolParser::Parse(mindspore::CNodePtr cnodePtr, schema::
   attr->strideW = stride[3];
 
   node->nodeType = schema::NodeType_CNode;
+  node->primitive = std::make_unique<schema::PrimitiveT>();
   node->primitive->value.type = schema::PrimitiveType_Pooling;
   node->primitive->value.value = attr.release();
   return 0;

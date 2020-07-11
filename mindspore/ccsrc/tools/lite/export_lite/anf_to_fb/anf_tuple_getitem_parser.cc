@@ -25,6 +25,7 @@ int mindspore::lite::AnfTupleGetItemParser::Parse(CNodePtr cnodePtr, schema::CNo
   auto attr = std::make_unique<schema::TupleGetItemT>();
 
   node->nodeType = schema::NodeType_CNode;
+  node->primitive = std::make_unique<schema::PrimitiveT>();
   node->primitive->value.type = schema::PrimitiveType_TupleGetItem;
   node->primitive->value.value = attr.release();
   return 0;

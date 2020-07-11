@@ -66,6 +66,7 @@ int mindspore::lite::AnfConvParser::Parse(mindspore::CNodePtr cnodePtr, schema::
     }
 
     node->nodeType = schema::NodeType_CNode;
+    node->primitive = std::make_unique<schema::PrimitiveT>();
     node->primitive->value.type = schema::PrimitiveType_DeDepthwiseConv2D;
     node->primitive->value.value = attr.release();
   } else {
@@ -107,7 +108,7 @@ int mindspore::lite::AnfConvParser::Parse(mindspore::CNodePtr cnodePtr, schema::
     } else {
       attr->padMode = schema::PadMode_NOTSET;
     }
-
+    node->primitive = std::make_unique<schema::PrimitiveT>();
     node->primitive->value.type = schema::PrimitiveType_Conv2D;
     node->primitive->value.value = attr.release();
   }

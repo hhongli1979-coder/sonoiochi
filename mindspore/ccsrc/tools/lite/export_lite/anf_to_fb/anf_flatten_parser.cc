@@ -24,6 +24,7 @@ int mindspore::lite::AnfFlattenParser::Parse(mindspore::CNodePtr cnodePtr, schem
   auto attr = std::make_unique<schema::FlattenT>();
 
   node->nodeType = schema::NodeType_CNode;
+  node->primitive = std::make_unique<schema::PrimitiveT>();
   node->primitive->value.type = schema::PrimitiveType_Flatten;
   node->primitive->value.value = attr.release();
   return 0;

@@ -27,6 +27,7 @@ int mindspore::lite::AnfMatmulParser::Parse(mindspore::CNodePtr cnodePtr, schema
   attr->transposeB = GetValue<bool>(p->GetAttr("transpose_b"));
 
   node->nodeType = schema::NodeType_CNode;
+  node->primitive = std::make_unique<schema::PrimitiveT>();
   node->primitive->value.type = schema::PrimitiveType_MatMul;
   node->primitive->value.value = attr.release();
   return 0;
