@@ -43,17 +43,27 @@ void ProcessFilterFp16(float16_t *origin_weight, float16_t *dst_weight, ConvPara
 
 int Convolution3x3FP16CPUKernel::Init() {
   ConvolutionBaseCPUKernel::Init();
-  auto input_channel = ((ConvParameter *)opParameter)->input_channel_;
-  auto output_channel = ((ConvParameter *)opParameter)->output_channel_;
-  int iC8 = UP_DIV(input_channel, C8NUM);
+  int tile_num = 16;
+  auto conv_param = (ConvParameter *)opParameter;
+  auto input_channel = conv_param->input_channel_;
+  int output_batch = conv_param->output_batch_;
+  int output_h = conv_param->output_h_;
+  int output_w = conv_param->output_w_;
+  int output_channel = conv_param->output_channel_;
+  int iC4 = UP_DIV(input_channel, C4NUM);
   int oC8 = UP_DIV(output_channel, C8NUM);
+
+  int out_w_block = UP_DIV(conv_param->output_w_, C4NUM);
+  int out_h_block = UP_DIV(conv_param->output_h_, C4NUM);
+  int output_count = out_w_block * out_h_block;
+  int output_tile_count = UP_DIV(output_count, tile_num);
+
   // init weight
-  size_t transformed_size = iC8 * C8NUM * oC8 * C8NUM * 36 * sizeof(float16_t);
+  size_t transformed_size = iC4 * C8NUM * oC8 * C8NUM * 36 * sizeof(float16_t);
   transformed_filter_addr_ = (float16_t *)malloc(transformed_size);
   memset(transformed_filter_addr_, 0, transformed_size);
   float16_t *weight_data = reinterpret_cast<float16_t *>(inputs_.at(kWeightIndex)->Data());
-  ProcessFilterFp16(weight_data, transformed_filter_addr_, (ConvParameter *)opParameter);
-
+  ProcessFilterFp16(weight_data, transformed_filter_addr_, conv_param);
 
   // init bias
   size_t new_bias_size = oC8 * C8NUM * sizeof(float16_t);
@@ -65,6 +75,25 @@ int Convolution3x3FP16CPUKernel::Init() {
   } else {
     MS_ASSERT(inputs_.size() == kInputSize1);
   }
+
+  // todo
+  int thread_count = 1;
+  int k_plane = 36;
+  size_t tile_buffer_size = thread_count * tile_num * k_plane * iC4 * C4NUM * sizeof(float16_t);
+  float16_t *tile_buffer = (float16_t *)malloc(tile_buffer_size);
+  memset(tile_buffer, 0, tile_buffer_size);
+
+  size_t block_unit_buffer_size = thread_count * k_plane * C4NUM * sizeof(float16_t);
+  float16_t *block_unit_buffer = (float16_t *)malloc(block_unit_buffer_size);
+  memset(block_unit_buffer, 0, block_unit_buffer_size);
+
+  size_t tmp_dst_buffer_size = thread_count * tile_num * k_plane * oC8 * C8NUM * sizeof(float16_t);
+  float16_t *tmp_dst_buffer = (float16_t *)malloc(tmp_dst_buffer_size);
+  memset(tmp_dst_buffer, 0, tmp_dst_buffer_size);
+
+  size_t tmp_out_size = oC8 * C8NUM * output_batch * output_h * output_w * tile_num * sizeof(float16_t);
+  float16_t *tmp_out = (float16_t *)malloc(tmp_out_size);
+  memset(tmp_out, 0, tmp_out_size);
   return 0;
 }
 
@@ -75,7 +104,7 @@ int Convolution3x3FP16CPUKernel::Run() {
   auto input_addr = reinterpret_cast<float16_t *>(input_tensor->Data());
   auto output_addr = reinterpret_cast<float16_t *>(outputs_.at(kOutputIndex)->Data());
   Conv3x3Fp16(input_addr, transformed_filter_addr_, reinterpret_cast<float16_t *>(bias_data_), output_addr,
-              ((ConvParameter *)opParameter));
+              tile_buffer_, block_unit_buffer_, tmp_dst_buffer_, tmp_out_, ((ConvParameter *)opParameter));
   return 0;
 }
 

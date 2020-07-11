@@ -43,8 +43,12 @@ void ProcessFilter(float *origin_weight, float *dst_weight, ConvParameter *conv_
 
 int Convolution3x3CPUKernel::Init() {
   ConvolutionBaseCPUKernel::Init();
-  auto input_channel = ((ConvParameter *)opParameter)->input_channel_;
-  auto output_channel = ((ConvParameter *)opParameter)->output_channel_;
+  auto conv_param = (ConvParameter *)opParameter;
+  auto input_channel = conv_param->input_channel_;
+  int output_batch = conv_param->output_batch_;
+  int output_h = conv_param->output_h_;
+  int output_w = conv_param->output_w_;
+  auto output_channel = conv_param->output_channel_;
   int iC4 = UP_DIV(input_channel, C4NUM);
   int oC4 = UP_DIV(output_channel, C4NUM);
   int k_plane = 16;
@@ -53,7 +57,7 @@ int Convolution3x3CPUKernel::Init() {
   transformed_filter_addr_ = (float *)malloc(transformed_size);
   memset(transformed_filter_addr_, 0, transformed_size);
   auto weight_data = reinterpret_cast<float *>(inputs_.at(kWeightIndex)->Data());
-  ProcessFilter(weight_data, transformed_filter_addr_, (ConvParameter *)opParameter);
+  ProcessFilter(weight_data, transformed_filter_addr_, conv_param);
 
   // init bias
   size_t new_bias_size = oC4 * C4NUM * sizeof(float);
@@ -65,6 +69,24 @@ int Convolution3x3CPUKernel::Init() {
   } else {
     MS_ASSERT(inputs_.size() == kInputSize1);
   }
+
+  // todo
+  int thread_count = 1;
+  size_t tile_buffer_size = thread_count * TILE_NUM * k_plane * iC4 * C4NUM * sizeof(float);
+  tile_buffer_ = (float *)malloc(tile_buffer_size);
+  memset(tile_buffer_, 0, tile_buffer_size);
+
+  size_t block_unit_buffer_size = thread_count * k_plane * C4NUM * sizeof(float);
+  block_unit_buffer_ = (float *)malloc(block_unit_buffer_size);
+  memset(block_unit_buffer_, 0, block_unit_buffer_size);
+
+  size_t tmp_dst_buffer_size = thread_count * TILE_NUM * k_plane * oC4 * C4NUM * sizeof(float);
+  tmp_dst_buffer_ = (float *)malloc(tmp_dst_buffer_size);
+  memset(tmp_dst_buffer_, 0, tmp_dst_buffer_size);
+
+  size_t tmp_out_size = oC4 * C4NUM * output_batch * output_w * output_h * sizeof(float);
+  tmp_out_ = (float *)malloc(tmp_out_size);
+  memset(tmp_out_, 0, tmp_out_size);
   return 0;
 }
 
@@ -75,8 +97,8 @@ int Convolution3x3CPUKernel::Run() {
   auto input_addr = reinterpret_cast<float *>(input_tensor->Data());
   auto output_addr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
 
-  Conv3x3Fp32(input_addr, transformed_filter_addr_, reinterpret_cast<float *>(bias_data_), output_addr,
-              ((ConvParameter *)opParameter));
+  Conv3x3Fp32(input_addr, transformed_filter_addr_, reinterpret_cast<float *>(bias_data_), output_addr, tile_buffer_,
+              block_unit_buffer_, tmp_dst_buffer_, tmp_out_, ((ConvParameter *)opParameter));
   return 0;
 }
 

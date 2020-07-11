@@ -59,10 +59,17 @@ void Im2ColPackUnitFp16(float16_t *input_data, ConvParameter *conv_param, float1
           int channel_block_offset = input_plane_offset + m * 16 * C4NUM;
           int in_channel_remainder = in_channel - m * C4NUM;
           in_channel_remainder = in_channel_remainder < C4NUM ? in_channel_remainder : C4NUM;
-          for (int z = 0; z < in_channel_remainder; z++) {
-            float16_t *origin_data_ptr = input_data + channel_block_stride + z;
-            float16_t *packed_input_ptr = packed_input + channel_block_offset + z;
-            *packed_input_ptr = *origin_data_ptr;
+          if (in_channel_remainder == 4) {
+            (packed_input + channel_block_offset)[0] = (input_data + channel_block_stride)[0];
+            (packed_input + channel_block_offset)[1] = (input_data + channel_block_stride)[1];
+            (packed_input + channel_block_offset)[2] = (input_data + channel_block_stride)[2];
+            (packed_input + channel_block_offset)[3] = (input_data + channel_block_stride)[3];
+          } else {
+            for (int z = 0; z < in_channel_remainder; z++) {
+              float16_t *origin_data_ptr = input_data + channel_block_stride + z;
+              float16_t *packed_input_ptr = packed_input + channel_block_offset + z;
+              *packed_input_ptr = *origin_data_ptr;
+            }
           }
         }  // channel_block loop
       }    // kernel_w loop
@@ -344,10 +351,21 @@ void Im2ColPackUnitFp32(float *input_data, ConvParameter *conv_param, float *pac
           int channel_block_offset = input_plane_offset + m * C8NUM * C4NUM;
           int in_channel_remainder = in_channel - m * C4NUM;
           in_channel_remainder = in_channel_remainder < C4NUM ? in_channel_remainder : C4NUM;
-          for (int z = 0; z < in_channel_remainder; z++) {
-            float *origin_data_ptr = input_data + channel_block_stride + z;
-            float *packed_input_ptr = packed_input + channel_block_offset + z;
-            *packed_input_ptr = *origin_data_ptr;
+          if (in_channel_remainder == C4NUM) {
+#ifdef ENABLE_NEON
+            vst1q_f32(packed_input + channel_block_offset, vld1q_f32(input_data + channel_block_stride));
+#else
+            (packed_input + channel_block_offset)[0] = (input_data + channel_block_stride)[0];
+            (packed_input + channel_block_offset)[1] = (input_data + channel_block_stride)[1];
+            (packed_input + channel_block_offset)[2] = (input_data + channel_block_stride)[2];
+            (packed_input + channel_block_offset)[3] = (input_data + channel_block_stride)[3];
+#endif
+          } else {
+            for (int z = 0; z < in_channel_remainder; z++) {
+              float *origin_data_ptr = input_data + channel_block_stride + z;
+              float *packed_input_ptr = packed_input + channel_block_offset + z;
+              *packed_input_ptr = *origin_data_ptr;
+            }
           }
         }  // channel_block loop
       }    // kernel_w loop

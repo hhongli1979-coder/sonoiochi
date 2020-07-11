@@ -601,9 +601,13 @@ void Conv3x3Fp32InputTransform(const float *input_data, float *trans_input, floa
           float *src_addr = (float *)input_data + src_x_offset;
           float *dst_addr = tmp_data + dst_x_offset;
           int remainder = (input_channel - ic * C4NUM) < C4NUM ? (input_channel - ic * C4NUM) : C4NUM;
+#ifdef ENABLE_NEON
+          vst1q_f32(dst_addr, vld1q_f32(src_addr));
+#else
           for (int k = 0; k < remainder; k++) {
             (dst_addr + k)[0] = (src_addr + k)[0];
           }
+#endif
         }
       }
 
@@ -1173,8 +1177,15 @@ void Conv3x3Fp16InputTransform(const float16_t *input_data, float16_t *trans_inp
           float16_t *src_addr = (float16_t *)input_data + src_x_offset;
           float16_t *dst_addr = tmp_data + dst_x_offset;
           int remainder = (input_channel - ic * C4NUM) < C4NUM ? (input_channel - ic * C4NUM) : C4NUM;
-          for (int k = 0; k < remainder; k++) {
-            (dst_addr + k)[0] = (src_addr + k)[0];
+          if (remainder == 4) {
+            dst_addr[0] = src_addr[0];
+            dst_addr[1] = src_addr[1];
+            dst_addr[2] = src_addr[2];
+            dst_addr[3] = src_addr[3];
+          } else {
+            for (int k = 0; k < remainder; k++) {
+              (dst_addr + k)[0] = (src_addr + k)[0];
+            }
           }
         }
       }
@@ -1691,7 +1702,7 @@ void Conv3x3Uint8InputTransform(const int16_t *input_data, int16_t *trans_input,
 }
 
 void Conv3x3Int8FilterTransform(const int16_t *weight_data, int16_t *trans_weight, int iC8, int output_channel,
-                                 int kernel_plane) {
+                                int kernel_plane) {
   int dst_step = iC8 * C8NUM * 4;
   for (int o = 0; o < output_channel; o++) {
     int oc4_block_num = o / C4NUM;
