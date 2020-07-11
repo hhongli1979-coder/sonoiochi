@@ -55,7 +55,7 @@ class OnnxModelParser : public ModelParser {
   STATUS ParseOnnxNodeAttr(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node,
                            const string &onnx_op_type, schema::CNodeT *dst_op);
   void SetOpQuantParams(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *dst_op,
-                        TensorCache *tensor_cache);
+                        schema::TensorT *dst_tensor, TensorCache *tensor_cache);
   STATUS SetOpInputIndex(const std::vector<string> &node_inputs, schema::CNodeT *dst_op, const onnx::NodeProto &onnx_node,
                          TensorCache *tensor_cache);
   STATUS SetOpOutputIndex(const std::vector<string> &node_outputs, schema::CNodeT *dst_op, TensorCache *tensor_cache);
