@@ -97,7 +97,7 @@ STATUS OnnxMinParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Node
 }
 
 STATUS OnnxEltwiseParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
-  std::unique_ptr<EltwiseT> attr(new EltwiseT());
+  std::unique_ptr<schema::EltwiseT> attr(new schema::EltwiseT());
   if (onnx_node.op_type() == "Prod") {
     attr->mode = schema::EltwiseMode_PROD;
   } else if(onnx_node.op_type() == "Prod") {

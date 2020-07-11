@@ -28,7 +28,7 @@ class OnnxConvParser : public OnnxNodeParser {
   STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) override;
 
  private:
-  bool ParseGroupConvolution(schema::CNodeT *op, Conv2DT *attr);
+  bool ParseGroupConvolution(schema::CNodeT *op, schema::Conv2DT *attr);
 };
 }  // namespace lite
 }  // namespace mindspore

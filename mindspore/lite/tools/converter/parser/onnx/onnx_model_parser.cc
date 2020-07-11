@@ -37,7 +37,7 @@ const static std::unordered_map<int, mindspore::TypeId> TYPE_MAP = {
 TypeId OnnxModelParser::GetDateTypeFromOnnx(onnx::TensorProto_DataType onnx_type) {
   auto iter = TYPE_MAP.find(onnx_type);
   if (iter == TYPE_MAP.end()) {
-    return kNumberUnknown;
+    return kTypeUnknown;
   }
   return iter->second;
 }
@@ -104,7 +104,7 @@ STATUS OnnxModelParser::AddTensorCache(const onnx::ValueInfoProto &proto, schema
   auto data_type = GetDateTypeFromOnnx(static_cast<onnx::TensorProto_DataType>(proto.type().tensor_type().elem_type()));
   if (data_type == kTypeUnknown) {
     //MS_LOGE("not support onnx type %d",
-            static_cast<onnx::TensorProto_DataType>(proto.type().tensor_type().elem_type()));
+    //        static_cast<onnx::TensorProto_DataType>(proto.type().tensor_type().elem_type()));
     return RET_ERROR;
   }
   tensor->dataType = data_type;

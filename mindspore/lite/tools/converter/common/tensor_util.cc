@@ -15,7 +15,7 @@
  */
 
 #include <cfloat>
-#include "mindspore/lite/tools/common/utils.h"
+#include "mindspore/lite/common/utils.h"
 #include "mindspore/lite/tools/converter/common/tensor_util.h"
 #include "mindspore/lite/tools/converter/common/graph_util.h"
 
@@ -28,6 +28,7 @@ std::unique_ptr<QuantParamT> CopyQuantParamArrayT(std::unique_ptr<QuantParamT> &
     //MS_LOG(ERROR)("new dstQuantParamArrayT failed");
     return nullptr;
   }
+  /*
   for (size_t i = 0; i < srcQuantParamArray->param.size(); i++) {
     auto &srcQuantParam = srcQuantParamArray->param.at(i);
     MS_ASSERT(srcQuantParam != nullptr);
@@ -45,6 +46,7 @@ std::unique_ptr<QuantParamT> CopyQuantParamArrayT(std::unique_ptr<QuantParamT> &
     dstQuantParam->numBits = srcQuantParam->numBits;
     dstQuantParamArrayT->param.emplace_back(std::move(dstQuantParam));
   }
+  */
   return std::move(dstQuantParamArrayT);
 }
 
@@ -60,6 +62,7 @@ std::unique_ptr<QuantParamT> GetInTensorQuantParamArray(MetaGraphT &subGraph, si
   auto &preNode = subGraph.nodes.at(preNodeIdx);
   MS_ASSERT(preNode != nullptr);
   MS_ASSERT(preNode->inputIndex.size() + preNode->outputIndex.size() == preNode->quantParam.size());
+  /*
   for (size_t i = 0; i < preNode->outputIndex.size(); i++) {
     if (preNode->outputIndex.at(i) == tensorIdx) {
       auto &quantPArray = preNode->quantParam.at(preNode->inputIndex.size() + i);
@@ -73,6 +76,7 @@ std::unique_ptr<QuantParamT> GetInTensorQuantParamArray(MetaGraphT &subGraph, si
       }
     }
   }
+  */
   MS_ASSERT(false);
   return nullptr;
 }
@@ -89,6 +93,7 @@ std::unique_ptr<QuantParamT> GetOutTensorQuantParamArray(MetaGraphT &subGraph, s
     auto &postNode = subGraph.nodes.at(postNodeIdx);
     MS_ASSERT(postNode != nullptr);
     MS_ASSERT(postNode->inputIndex.size() + postNode->outputIndex.size() == postNode->quantParam.size());
+    /*
     for (size_t i = 0; i < postNode->inputIndex.size(); i++) {
       if (postNode->inputIndex.at(i) == tensorIdx) {
         auto &quantPArray = postNode->quantParam.at(i);
@@ -114,6 +119,7 @@ std::unique_ptr<QuantParamT> GetOutTensorQuantParamArray(MetaGraphT &subGraph, s
       }
     }
   }
+  */
   return nullptr;
 }
 

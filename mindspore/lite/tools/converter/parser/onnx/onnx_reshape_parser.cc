@@ -20,7 +20,7 @@ namespace mindspore {
 namespace lite {
 STATUS OnnxReshapeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
   unique_ptr<schema::ReshapeT> attr(new schema::ReshapeT());
-  attr->format = Format_NHWC;
+  attr->format = schema::Format_NHWC;
 
   std::vector<onnx::TensorProto> params;
   for (int i = 0; i < onnx_node.input_size(); ++i) {
