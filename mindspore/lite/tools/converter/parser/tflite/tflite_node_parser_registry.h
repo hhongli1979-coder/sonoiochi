@@ -19,7 +19,6 @@
 
 #include <string>
 #include <unordered_map>
-#include "mindspore/lite/tools/common/module_registry.h"
 #include "mindspore/lite/tools/converter/common/node_util.h"
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_node_parser.h"
 
