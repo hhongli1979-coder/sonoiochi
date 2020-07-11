@@ -186,7 +186,7 @@ STATUS IsolateNode(MetaGraphT *graphT, CNodeT *node) {
   return RET_OK;
 }
 
-STATUS IsolateOneWayNode(MetaGraphT *graph, size_t subGraphIdx, size_t nodeIdx, bool removeTensor) {
+STATUS IsolateOneWayNode(schema::MetaGraphT *graph, size_t subGraphIdx, size_t nodeIdx, bool removeTensor) {
   MS_ASSERT(graph != nullptr);
   /*
   if (graph->subgraphs.size() <= subGraphIdx) {
