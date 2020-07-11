@@ -17,10 +17,10 @@
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_model_parser.h"
 #include <fstream>
 #include "mindspore/lite/tools/converter/common/graph_util.h"
-#include "mindspore/lite/tools/common/storage.h"
+#include "tools/converter/common/storage.h"
 #include "flatbuffers/flatbuffers.h"
 #include "utils/log_adapter.h"
-#include "mindspore/lite/tools/common/file_utils.h"
+#include "common/file_utils.h"
 
 namespace mindspore {
 namespace lite {

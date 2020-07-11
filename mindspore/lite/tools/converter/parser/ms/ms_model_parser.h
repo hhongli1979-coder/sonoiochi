@@ -21,8 +21,9 @@
 #include <vector>
 #include <memory>
 #include <set>
-#include "mindspore/lite/tools/converter/model_parser.h"
-#include "mindspore/lite/tools/converter/common/tensor_util.h"
+#include "tools/converter/model_parser.h"
+#include "tools/converter/common/tensor_util.h"
+#include "schema/inner/model_generated.h"
 
 namespace mindspore {
 namespace lite {
@@ -32,7 +33,7 @@ class MsModelParser : public ModelParser {
 
   virtual ~MsModelParser();
 
-  mindspore::lite::GraphDefT *Parse(const std::string &modelFile, const std::string &weightFile) override;
+  schema::MetaGraphT *Parse(const std::string &modelFile, const std::string &weightFile) override;
 };
 }  // namespace lite
 }  // namespace mindspore

@@ -7,9 +7,9 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "${CMAKE_CURRENT_SOURCE_DIR}/optimizer.cc"
 )
 
-#add_subdirectory(parser/caffe)
-#add_subdirectory(parser/ms)
-#add_subdirectory(parser/tflite)
+add_subdirectory(parser/caffe)
+add_subdirectory(parser/ms)
+add_subdirectory(parser/tflite)
 add_subdirectory(optimizer)
 add_subdirectory(common)
 
@@ -22,9 +22,9 @@ add_executable(converter_lite
         )
 target_link_libraries(converter_lite PRIVATE
         converter_common_mid
-#        tflite_parser_mid
-#        caffe_parser_mid
-#        ms_parser_mid
+        tflite_parser_mid
+        caffe_parser_mid
+        ms_parser_mid
         node_mid
         graph_pass_mid
         fusion_mid

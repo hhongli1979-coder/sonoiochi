@@ -15,6 +15,7 @@
  */
 
 #include "mindspore/lite/tools/converter/parser/caffe/caffe_pooling_parser.h"
+#include "utils/log_adapter.h"
 
 const uint32_t INNERPRODUCT_WINDOW_DEFAULT_VALUE = 0;
 const uint32_t INNERPRODUCT_PAD_DEFAULT_VALUE = 0;

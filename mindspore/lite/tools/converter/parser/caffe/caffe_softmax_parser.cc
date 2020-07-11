@@ -15,6 +15,7 @@
  */
 
 #include "mindspore/lite/tools/converter/parser/caffe/caffe_softmax_parser.h"
+#include "utils/log_adapter.h"
 
 static const int32_t CAFFE_SOFTMAX_DEFAULT_AXIS = 1;
 

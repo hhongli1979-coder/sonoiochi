@@ -18,12 +18,12 @@
 #include <cinttypes>
 #undef __STDC_FORMAT_MACROS
 #include <cmath>
-#include "tools/lite/benchmark/benchmark.h"
-#include "tools/lite/common/common.h"
+#include "tools/benchmark/benchmark.h"
+#include "mindspore/lite/common/common.h"
 #include "include/inference.h"
 #include "include/ms_tensor.h"
 #include "utils/log_adapter.h"
-#include "mindspore/lite/src/context.h"
+#include "include/context.h"
 
 namespace mindspore {
 namespace lite {
