@@ -31,13 +31,11 @@ class Model {
   virtual ~Model() = default;
   const lite::Primitive *GetOp(const std::string &name) const;
   const schema::MetaGraph *GetMetaGraph() const;
+  std::shared_ptr<ModelImpl> GetModelImpl();
   void FreeMetaGraph();
 
  protected:
-  int BuildOps();
-
- protected:
-  ModelImpl *modelImpl;
+  std::shared_ptr<ModelImpl> modelImpl;
 };
 class ModelBuilder {
  public:

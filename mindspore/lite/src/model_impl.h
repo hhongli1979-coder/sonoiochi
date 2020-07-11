@@ -24,7 +24,7 @@ namespace mindspore {
 namespace lite {
 class ModelImpl {
  public:
-  static ModelImpl *Import(const char *model_buf, size_t size);
+  static std::shared_ptr<ModelImpl> Import(const char *model_buf, size_t size);
   ModelImpl() = default;
   explicit ModelImpl(const schema::MetaGraph *graph) : meta_graph(graph) {}
   virtual ~ModelImpl() = default;

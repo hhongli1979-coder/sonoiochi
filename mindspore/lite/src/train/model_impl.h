@@ -25,7 +25,7 @@ namespace mindspore::lite {
 namespace train {
 class ModelImpl : public FuncGraph {
  public:
-  static ModelImpl *Import(const char *model_buf, size_t size);
+  static std::shared_ptr<ModelImpl> Import(const char *model_buf, size_t size);
   ModelImpl() = default;
   explicit ModelImpl(const schema::MetaGraph *graph) : meta_graph(graph) {}
   ~ModelImpl() override = default;
@@ -35,7 +35,7 @@ class ModelImpl : public FuncGraph {
   int BuildOps();
 
  protected:
-  lite::Primitive *CopyPrimitive(const schema::Primitive *srcPrim);
+//  lite::Primitive *CopyPrimitive(const schema::Primitive *srcPrim);
 
  protected:
   const schema::MetaGraph *meta_graph = nullptr;

@@ -18,7 +18,7 @@
 
 namespace mindspore::lite {
 
-ModelImpl *ModelImpl::Import(const char *model_buf, size_t size) {
+std::shared_ptr<ModelImpl> ModelImpl::Import(const char *model_buf, size_t size) {
   MS_EXCEPTION_IF_NULL(model_buf);
   flatbuffers::Verifier verify((const uint8_t *)model_buf, size);
   if (!schema::VerifyMetaGraphBuffer(verify)) {
@@ -26,7 +26,7 @@ ModelImpl *ModelImpl::Import(const char *model_buf, size_t size) {
     return nullptr;
   }
   auto meta_graph = schema::GetMetaGraph(model_buf);
-  auto model = new ModelImpl(meta_graph);
+  auto model = std::make_shared<ModelImpl>(meta_graph);
   auto ret = model->BuildOps();
   if (0 != ret) {
     MS_LOG(ERROR) << "BuildOps failed";
