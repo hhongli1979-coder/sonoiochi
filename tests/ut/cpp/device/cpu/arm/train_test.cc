@@ -99,11 +99,11 @@ TEST_F(TrainTest, TestConvNode) {
   size_t size = builder.GetSize();
   const char *content = (char *)builder.GetBufferPointer();
 
-  auto func_graph = lite::Model::Import(content, size);
-  ASSERT_NE(nullptr, func_graph);
+  auto model = lite::Model::Import(content, size);
+  ASSERT_NE(nullptr, model);
   auto session = new session::TrainSession();//inference::MSSession::CreateSession(kCPUDevice, 0);
   ASSERT_NE(nullptr, session);
-  auto graphId = session->CompileGraph(NOT_NULL(func_graph));
+  auto graphId = session->CompileGraph(NOT_NULL(std::shared_ptr<FuncGraph>(model->GetModelImpl().get())));
 
   auto inTensor = new tensor::Tensor(TypeId::kNumberTypeFloat32, {1, 28, 28, 3});
   ASSERT_NE(nullptr, inTensor);

@@ -22,9 +22,9 @@
 #include "include/model.h"
 
 namespace mindspore::lite {
-Model::Model() { modelImpl = new ModelImpl(); }
+Model::Model() { modelImpl = std::make_shared<ModelImpl>(); }
 
-Model::Model(const schema::MetaGraph *graph) { this->modelImpl = new ModelImpl(graph); }
+Model::Model(const schema::MetaGraph *graph) { this->modelImpl = std::make_shared<ModelImpl>(graph); }
 
 std::shared_ptr<Model> Model::Import(const char *model_buf, size_t size) {
   auto model = std::make_shared<Model>();
@@ -38,5 +38,5 @@ void Model::FreeMetaGraph() { return modelImpl->FreeMetaGraph(); }
 
 const schema::MetaGraph *Model::GetMetaGraph() const { return modelImpl->GetMetaGraph(); }
 
-int Model::BuildOps() { return modelImpl->BuildOps(); }
+std::shared_ptr<ModelImpl> Model::GetModelImpl() { return this->modelImpl; }
 }  // namespace mindspore::lite
