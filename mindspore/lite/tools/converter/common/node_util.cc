@@ -90,15 +90,15 @@ STATUS BroadCastQuantParam(std::unique_ptr<MetaGraphT> &subGraph, std::unique_pt
   return RET_OK;
 }
 
-static const std::vector<schema::PrimitiveType> nhwcOpList = {OpT_Conv2D,  OpT_DeConv2D, OpT_DepthwiseConv2D, OpT_DeDepthwiseConv2D,
-                                            OpT_Pooling, OpT_Resize, OpT_FusedBatchNorm};
+static const std::vector<schema::PrimitiveType> nhwcOpList = {schame::PrimitiveType_Conv2D, schame::PrimitiveType_DeConv2D, schame::PrimitiveType_DepthwiseConv2D, schame::PrimitiveType_DeDepthwiseConv2D,
+                                            schame::PrimitiveType_Pooling, schame::PrimitiveType_Resize, schame::PrimitiveType_FusedBatchNorm};
 
-static const std::vector<schema::PrimitiveType> fp32FullOpList = {OpT_Concat, OpT_Add, OpT_Floor};  // fp32 ops support C4 and nhwc in fp32
+static const std::vector<schema::PrimitiveType> fp32FullOpList = {schame::PrimitiveType_Concat, schame::PrimitiveType_Add, schame::PrimitiveType_Floor};  // fp32 ops support C4 and nhwc in fp32
 
 static const std::vector<schema::PrimitiveType> uint8NeedNhwcOpList = {};
 
-static const std::vector<schema::PrimitiveType> uint8OpList = {OpT_Nchw2Nhwc, OpT_Nhwc2Nchw, OpT_Conv2D,  OpT_DepthwiseConv2D, OpT_Add,
-                                             OpT_Pooling,   OpT_Concat,    OpT_SoftMax, OpT_Reshape, OpT_Activation};
+static const std::vector<schema::PrimitiveType> uint8OpList = {schame::PrimitiveType_Nchw2Nhwc, schame::PrimitiveType_Nhwc2Nchw, schame::PrimitiveType_Conv2D,  schame::PrimitiveType_DepthwiseConv2D, schame::PrimitiveType_Add,
+                                             schame::PrimitiveType_Pooling, schame::PrimitiveType_Concat, schame::PrimitiveType_SoftMax, schame::PrimitiveType_Reshape, schame::PrimitiveType_Activation};
 
 std::vector<schema::PrimitiveType> Getfp32FullOpList() { return fp32FullOpList; }
 

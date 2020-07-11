@@ -18,7 +18,7 @@
 #include "mindspore/lite/tools/converter/common/tensor_util.h"
 #include "mindspore/lite/tools/converter/common/node_util.h"
 #include "utils/log_adapter.h"
-#include "mindspore/lite/tools/common/utils.h"
+#include "mindspore/lite/common/utils.h"
 
 #include <stdlib.h>
 #include <time.h>
@@ -34,8 +34,9 @@ OpDefCopyer GetSimpleOpCopyer() {
     }
     newOpDef->name = inOpDef->name;
     newOpDef->quantType = inOpDef->quantType;
-    newOpDef->fmkType = inOpDef->fmkType;
-    newOpDef->attr.type = inOpDef->attr.type;
+    // newOpDef->fmkType = inOpDef->fmkType;
+    newOpDef->attr->value.type = inOpDef->attr->value.type;
+    /*
     newOpDef->quantParam.clear();
     for (size_t i = 0; i < inOpDef->quantParam.size(); i++) {
       auto &quantParam = inOpDef->quantParam.at(i);
@@ -46,6 +47,7 @@ OpDefCopyer GetSimpleOpCopyer() {
       }
       newOpDef->quantParam.emplace_back(std::move(quantParamCopy));
     }
+    */
     return std::move(newOpDef);
   };
 }
@@ -188,11 +190,14 @@ STATUS IsolateNode(MetaGraphT *subGraph, CNodeT *node) {
 
 STATUS IsolateOneWayNode(GraphDefT *graph, size_t subGraphIdx, size_t nodeIdx, bool removeTensor) {
   MS_ASSERT(graph != nullptr);
+  /*
   if (graph->subgraphs.size() <= subGraphIdx) {
     //MS_LOG(ERROR)("subGraphIdx out of range: %zu", subGraphIdx);
     return RET_PARAM_INVALID;
   }
-  return IsolateOneWayNode(graph->subgraphs.at(subGraphIdx).get(), nodeIdx, removeTensor);
+  */
+  // return IsolateOneWayNode(graph->subgraphs.at(subGraphIdx).get(), nodeIdx, removeTensor);
+  return IsolateOneWayNode(graph, nodeIdx, removeTensor);
 }
 
 STATUS IsolateOneWayNode(MetaGraphT *subGraph, size_t nodeIdx, bool removeTensor) {
@@ -486,8 +491,8 @@ NodeIter InsertNodeBefore(std::unique_ptr<MetaGraphT> &subGraph, NodeIter existN
   return existNodeIter;
 }
 
-NodeIter InsertNodeAfter(std::unique_ptr<MetaGraphT> &subGraph, NodeIter existNodeIter, size_t outputIndexIdx,
-                         std::unique_ptr<OpDefT> toAddNodeIn, STATUS &errorCode, OpDefCopyer opDefCopyer) {
+NodeIter InsertNodeAfter(std::unique_ptr<schema::MetaGraphT> &subGraph, NodeIter existNodeIter, size_t outputIndexIdx,
+                         std::unique_ptr<schema::OpDefT> toAddNodeIn, STATUS &errorCode, OpDefCopyer opDefCopyer) {
   auto &existNode = *existNodeIter;
   MS_ASSERT(existNode != nullptr);
   MS_ASSERT(existNode->outputIndex.size() > outputIndexIdx);
@@ -526,7 +531,7 @@ NodeIter InsertNodeAfter(std::unique_ptr<MetaGraphT> &subGraph, NodeIter existNo
     existNodeIter = subGraph->nodes.insert(existNodeIter, std::move(toAddNode));
     existNodeIter++;
   } else {
-    std::vector<std::unique_ptr<OpDefT>> toAddNodes;
+    std::vector<std::unique_ptr<schema::OpDefT>> toAddNodes;
     int i = 0;
     for (size_t postNodeIdx : postNodeIdxes) {
       MS_ASSERT(subGraph->nodes.size() > postNodeIdx);
@@ -618,8 +623,8 @@ std::string GetModelName(const std::string &modelFile) {
    return graph.release();
  }
 
- int OpGraphT::AddEdge(const mindspore::lite::OpDefT *srcNodeDef,
-                       const std::vector<std::unique_ptr<mindspore::lite::OpDefT>> *nodeDefs) {
+ int OpGraphT::AddEdge(const schema::CNodeT *srcNodeDef,
+                       const std::vector<std::unique_ptr<schema::CNodeT>> *nodeDefs) {
    MS_ASSERT(srcNodeDef != nullptr);
    MS_ASSERT(nodeDefs != nullptr);
    NODE_ID srcId = std::string(srcNodeDef->name);

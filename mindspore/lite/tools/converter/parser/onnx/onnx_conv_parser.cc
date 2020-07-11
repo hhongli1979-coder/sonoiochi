@@ -19,7 +19,7 @@
 
 namespace mindspore {
 namespace lite {
-bool OnnxConvParser::ParseGroupConvolution(schema::CNodeT *op, Conv2DT *attr) {
+bool OnnxConvParser::ParseGroupConvolution(schema::CNodeT *op, schema::Conv2DT *attr) {
   if (attr == nullptr || attr->group != attr->channelIn) {
     return false;
   }

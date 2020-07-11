@@ -16,8 +16,8 @@
 
 #include "mindspore/lite/tools/converter/parser/onnx/onnx_biasadd_parser.h"
 
-using namespace mindspore::predict;
-using namespace onnx;
+// using namespace mindspore::predict;
+// using namespace onnx;
 using namespace std;
 namespace mindspore {
 namespace lite {

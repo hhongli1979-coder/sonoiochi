@@ -19,7 +19,7 @@
 namespace mindspore {
 namespace lite {
 STATUS OnnxClipParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
-  unique_ptr<ClipT> attr(new ClipT());
+  unique_ptr<schema::ClipT> attr(new schema::ClipT());
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
     if (attribute_name == "max") {
