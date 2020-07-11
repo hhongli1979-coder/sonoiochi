@@ -60,7 +60,4 @@ void ConvInt8(uint8_t *input_data, int8_t *packed_weight, const int32_t *bias_da
 void Conv3x3Int8(int16_t *input_data, int16_t *transed_weight, const int32_t *bias_data, uint8_t *output_data,
                   ConvParameter *conv_param);
 
-void DwConv(const float *input_data, const float *weight_data, const float *bias_data, float *output_data,
-            ConvParameter *conv_param);
-
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_H

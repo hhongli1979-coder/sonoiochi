@@ -24,6 +24,7 @@
 #include "src/backend/arm/opclib/op_attribute.h"
 #include "src/backend/arm/opclib/winograd_transform.h"
 #include "src/backend/arm/opclib/conv.h"
+#include "src/backend/arm/opclib/conv_depthwise.h"
 #include "src/backend/arm/opclib/concat.h"
 #include "src/backend/arm/opclib/fullconnection.h"
 #include "src/backend/arm/opclib/pooling.h"

@@ -29,5 +29,8 @@
 
 #define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
 #define UP_ROUND(x, y) (((x) + (y) - (1)) / (y) * (y))
+#define DOWN_DIV(x, y) (((x) - (y) + (1)) / (y))
+
+#define MSVALID(left, x, right) (MSMIN((MSMAX(left, x)), right))
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OP_COMM_H_

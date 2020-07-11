@@ -24,7 +24,7 @@ using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_DepthwiseConv2D;
 
 namespace mindspore::kernel {
-//void ConvolutionDepthwiseCPUKernel::InitKernel(const CNodePtr &kernel_node) {
+// void ConvolutionDepthwiseCPUKernel::InitKernel(const CNodePtr &kernel_node) {
 //  MS_EXCEPTION_IF_NULL(kernel_node);
 //  InitConvParam(kernel_node, conv_param_);
 //}
@@ -40,6 +40,26 @@ int ConvolutionDepthwiseCPUKernel::Init() {
   conv_param_->output_h_ = out_tensor->shape()[kNHWC_H];
   conv_param_->output_w_ = out_tensor->shape()[kNHWC_W];
   conv_param_->output_channel_ = out_tensor->shape()[kNHWC_C];
+
+  // weight: o, h, w, i; o == group, i == 1
+  auto origin_weight = reinterpret_cast<float *>(inputs_.at(kWeightIndex)->Data());
+  int OC4 = UP_DIV(conv_param_->output_channel_, C4NUM);
+  int pack_weight_size = C4NUM * OC4 * conv_param_->kernel_h_ * conv_param_->kernel_w_;
+
+  packed_weight_ = reinterpret_cast<float *>(malloc(pack_weight_size * sizeof(float)));
+  memset(packed_weight_, 0, pack_weight_size * sizeof(float));
+  PackNCHWToC4Fp32(origin_weight, packed_weight_, 1, conv_param_->kernel_h_ * conv_param_->kernel_w_,
+                   conv_param_->output_channel_);
+
+  // init bias
+  bias_data_ = reinterpret_cast<float *>(malloc(C4NUM * OC4 * sizeof(float)));
+  memset(bias_data_, 0, C4NUM * OC4 * sizeof(float));
+  if (inputs_.size() == kInputSize2) {
+    auto ori_bias = reinterpret_cast<float *>(inputs_.at(kBiasIndex)->Data());
+    memcpy(bias_data_, ori_bias, conv_param_->output_channel_ * sizeof(float));
+  } else {
+    MS_ASSERT(inputs_.size() == kInputSize1);
+  }
   return 0;
 }
 
@@ -52,22 +72,19 @@ int ConvolutionDepthwiseCPUKernel::Run() {
   }
   auto input_tensor = inputs_.at(kInputIndex);
   auto input_addr = reinterpret_cast<float *>(input_tensor->Data());
-  auto weight_tensor = inputs_.at(kWeightIndex);
-  auto weight_addr = reinterpret_cast<float *>(weight_tensor->Data());
-  float *bias_addr = nullptr;
-  if (inputs_.size() == kInputSize2) {
-    bias_addr = reinterpret_cast<float *>(inputs_.at(kBiasIndex)->Data());
-  } else if (inputs_.size() == kInputSize1) {
-    size_t bias_size = conv_param_->output_channel_ * sizeof(float);
-    auto zero_bias = static_cast<float *>(malloc(bias_size));
-    memset(zero_bias, 0, bias_size);
-    bias_addr = zero_bias;
-  } else {
-    MS_EXCEPTION(ValueError) << "inputs size should be 2 or 3.";
-  }
+
+  // todo
+  // input: nhwc -> nc4hw4
+  int IC4 = UP_DIV(conv_param_->input_channel_, C4NUM);
+  int pack_input_size = C4NUM * IC4 * conv_param_->input_h_ * conv_param_->input_w_;
+  float *packed_input = reinterpret_cast<float *>(malloc(pack_input_size * sizeof(float)));
+  memset(packed_input, 0, pack_input_size * sizeof(float));
+  PackNHWCToC4Fp32(input_addr, packed_input, conv_param_->input_batch_, conv_param_->input_h_ * conv_param_->input_w_,
+                   conv_param_->input_channel_);
+
   auto output_addr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
 
-  DwConv(input_addr, weight_addr, bias_addr, output_addr, conv_param_);
+  DwConvC4(packed_input, packed_weight_, (float *)bias_data_, output_addr, conv_param_);
   return 0;
 }
 
