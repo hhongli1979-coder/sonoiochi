@@ -776,6 +776,7 @@ MSRStatus ShardWriter::ParallelWriteData(const std::vector<std::vector<uint8_t>>
         thread_set[x] = std::thread(&ShardWriter::WriteByShard, this, current_thread + x, start_row, end_row,
                                     std::ref(blob_data), std::ref(bin_raw_data));
       }
+
       // Wait for threads done
       for (int x = 0; x < thread_num; ++x) {
         thread_set[x].join();
