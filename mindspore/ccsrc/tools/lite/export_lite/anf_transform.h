@@ -17,7 +17,7 @@
 #ifndef MS_ANF_TRANSFORM_H
 #define MS_ANF_TRANSFORM_H
 
-#include "exporter/schema/inner/anf_ir_generated.h"
+#include "exporter/schema/inner/model_generated.h"
 #include "tools/lite/common/storage.h"
 #include "tools/lite/export_lite/exporter_flags.h"
 #include "ir/anf.h"

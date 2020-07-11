@@ -20,7 +20,7 @@
 #define MINDSPORE_ANF_TO_FB_H
 
 #include "ir/func_graph.h"
-#include "exporter/schema/inner/anf_ir_generated.h"
+#include "exporter/schema/inner/model_generated.h"
 namespace mindspore::lite {
 class AnfToFb {
  public:

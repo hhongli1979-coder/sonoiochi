@@ -25,6 +25,7 @@ int mindspore::lite::AnfBiasAddParser::Parse(mindspore::CNodePtr cnodePtr, schem
   attr->axis = {0};
 
   node->nodeType = schema::NodeType_CNode;
+  node->primitive = std::make_unique<schema::PrimitiveT>();
   node->primitive->value.type = schema::PrimitiveType_BiasAdd;
   node->primitive->value.value = attr.release();
   return 0;
