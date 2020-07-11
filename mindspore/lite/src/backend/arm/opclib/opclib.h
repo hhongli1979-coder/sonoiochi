@@ -29,6 +29,8 @@
 #include "src/backend/arm/opclib/pooling.h"
 #include "src/backend/arm/opclib/reshape.h"
 #include "src/backend/arm/opclib/softmax.h"
+#include "src/backend/arm/opclib/tile.h"
+#include "src/backend/arm/opclib/topk.h"
 #include "src/backend/arm/opclib/fused_batchnorm.h"
 #include "src/backend/arm/opclib/arg_min_max.h"
 #include "src/backend/arm/opclib/cast.h"

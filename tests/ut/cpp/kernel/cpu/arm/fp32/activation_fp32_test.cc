@@ -70,4 +70,15 @@ TEST_F(TestActivationFp32, SigmoidFp32) {
   std::cout << std::endl;
   MS_LOG(INFO) << "TestSigmoidFp32 passed";
 }
+
+TEST_F(TestActivationFp32, TanhFp32) {
+  float input[7] = {-3, -2, -1, 0, 1, 2, 3};
+  float output[7] = {0};
+  Tanh(input, 7, output);
+  float expect[8] = {-0.995055, -0.964028, -0.761594, 0.000000, 0.761594, 0.964028, 0.995055};
+  for (int i = 0; i < 8; ++i) {
+    EXPECT_NEAR(output[i], expect[i], 0.00001);
+  }
+  MS_LOG(INFO) << "TanhFp32 passed";
+}
 }  // namespace mindspore

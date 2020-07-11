@@ -9,6 +9,8 @@ set(KERNEL_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/fp32/bias.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/fp32/concat.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/fp32/ceil.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/fp32/tile.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/fp32/topk.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/fp32/matmul.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/fp32/reshape.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/fp32/pooling.cc
@@ -31,6 +33,8 @@ set(KERNEL_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/opclib/reshape.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/opclib/concat.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/opclib/ceil.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/opclib/tile.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/opclib/topk.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/opclib/pooling.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/opclib/softmax.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/opclib/nchw2nhwc.cc

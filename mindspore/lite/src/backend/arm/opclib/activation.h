@@ -53,4 +53,10 @@ inline void Sigmoid(const float *src, int length, float *dst) {
   }
 }
 
+inline void Tanh(const float *src, int length, float *dst) {
+  for (int i = 0; i < length; ++i) {
+    dst[i] = 1.0f - 2.0f / (exp(2 * src[i]) + 1);
+  }
+}
+
 #endif
