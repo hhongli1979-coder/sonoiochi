@@ -4,6 +4,15 @@ set(TEST_DIR ${TOP_DIR}/tests/ut/cpp)
 set(LITE_DIR ${TOP_DIR}/mindspore/lite)
 include_directories(${TEST_DIR})
 
+set(OPENCL_RUNTIME_SRC
+    ${LITE_DIR}/src/runtime/opencl/opencl_allocator.cc
+    ${LITE_DIR}/src/runtime/opencl/opencl_allocator.h
+    ${LITE_DIR}/src/runtime/opencl/opencl_runtime.cc
+    ${LITE_DIR}/src/runtime/opencl/opencl_runtime.h
+    ${LITE_DIR}/src/runtime/opencl/opencl_wrapper.cc
+    ${LITE_DIR}/src/runtime/opencl/opencl_wrapper.h
+    )
+
 set(TEST_LITE_SRC
         ${SRC_DIR}/gvar/typeid_manager.cc
         ${SRC_DIR}/gvar/logging_level.cc
@@ -69,7 +78,9 @@ set(TEST_LITE_SRC
         ${LITE_DIR}/src/model_impl.cc
         ${LITE_DIR}/src/populate_parameter.cc
         ${LITE_DIR}/src/scheduler.cc
+        ${OPENCL_RUNTIME_SRC}
         )
+
 if (SUPPORT_TRAIN)
     set(ANF_SRC
             ${SRC_DIR}/common/trans.cc
@@ -104,6 +115,11 @@ else()
             ${LITE_DIR}/src/lite_session.cc
             )
 endif()
+
+set(TEST_OPENCL_KERNEL_SRC
+        ${LITE_DIR}/src/backend/opencl/subgraph_opencl_kernel.cc
+        ${LITE_DIR}/src/backend/opencl/fp32/arithmetic.cc
+        )
 
 set(TEST_KERNEL_SRC
         ${LITE_DIR}/src/backend/arm/base/common.cc
@@ -169,6 +185,7 @@ set(TEST_KERNEL_SRC
         ${LITE_DIR}/src/backend/arm/int8/convolution_3x3_int8.cc
         ${LITE_DIR}/src/backend/arm/int8/concat_int8.cc
         ${LITE_DIR}/src/backend/arm/opclib/floor.cc
+        ${TEST_OPENCL_KERNEL_SRC}
         )
 
 if (PLATFORM_ARM64)
@@ -209,6 +226,7 @@ set(TEST_SRC
         ${TEST_KERNEL_SRC}
         ${TEST_DIR}/common/common_test.cc
         ${TEST_DIR}/common/test_lite_main.cc
+        ${TEST_DIR}/device/opencl/opencl_runtime_tests.cc
 #        ${TEST_DIR}/device/cpu/arm/graph_test.cc
         ${TEST_DIR}/kernel/cpu/arm/common/pack_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/fullconnection_fp32_tests.cc
@@ -255,4 +273,4 @@ endif ()
 
 
 add_executable(lite-test ${TEST_SRC})
-target_link_libraries(lite-test ${SECUREC_LIBRARY} ${GTEST_LIBRARY})
+target_link_libraries(lite-test dl ${SECUREC_LIBRARY} ${GTEST_LIBRARY})

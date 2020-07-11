@@ -13,8 +13,10 @@ include_directories(${SRC_DIR})
 include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 include_directories(${TOP_DIR}/third_party)
 include_directories(${TOP_DIR}/third_party/flatbuffers/include)
+include_directories(${TOP_DIR}/third_party/opencl)
 
 set(CMAKE_VERBOSE_MAKEFILE on)
+add_definitions(-DUSE_OPENCL_WRAPPER)
 
 option(BUILD_DEVICE "if build device" on)
 option(SUPPORT_TRAIN "if build for on-device train" off)

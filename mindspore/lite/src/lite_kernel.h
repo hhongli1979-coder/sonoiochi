@@ -106,9 +106,28 @@ class LiteKernel : public KernelMod {
 
 class SubGraphKernel : public LiteKernel {
  public:
-  SubGraphKernel(std::vector<LiteKernel *> kernels) : kernels(kernels){};
+  explicit SubGraphKernel(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs,
+                          const std::vector<kernel::LiteKernel *> &inKernels,
+                          const std::vector<kernel::LiteKernel *> &outKernels,
+                          const std::vector<kernel::LiteKernel *> &nodes)
+      : LiteKernel(nullptr, inputs, outputs),
+        inputs_(inputs),
+        outputs_(outputs),
+        inkernels_(inKernels),
+        outkernels_(outKernels),
+        nodes_(nodes){};
 
-  std::vector<LiteKernel *> kernels;
+  virtual int Init() { return -1; };
+  virtual int InferShape() { return -1; }
+  virtual int ReSize() { return -1; }
+  virtual int Run() { return -1; }
+
+ protected:
+  std::vector<tensor::Tensor *> inputs_;
+  std::vector<tensor::Tensor *> outputs_;
+  std::vector<LiteKernel *> inkernels_;
+  std::vector<LiteKernel *> outkernels_;
+  std::vector<LiteKernel *> nodes_;
 };
 
 typedef LiteKernel *(*KernelCreator)(const std::vector<tensor::Tensor *> &inputs,
