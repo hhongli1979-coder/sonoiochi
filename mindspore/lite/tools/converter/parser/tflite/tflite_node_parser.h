@@ -18,7 +18,7 @@
 #define PREDICT_TFLITE_NODE_PARSER_H
 
 #include "utils/log_adapter.h"
-#include "mindspore/lite/schema/inner/anf_ir_generated.h"
+#include "mindspore/lite/schema/inner/model_generated.h"
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_util.h"
 #include "mindspore/lite/tools/converter/schema/inner/schema_generated.h"
 #include "mindspore/lite/tools/converter/common/tensor_util.h"
@@ -34,18 +34,18 @@ class TfliteNodeParser {
   virtual STATUS Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
                        const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
                        const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                       const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, CNodeT *op,
+                       const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, schema::CNodeT *op,
                        TensorCache *tensor_cache, bool quantizedModel) = 0;
 
   STATUS ParseWeight(const std::vector<tflite::TensorT *> &weight_tenosr,
                      const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer, TensorCache *tensor_cache,
-                     Format format);
+                     schema::Format format);
 
   STATUS ParseBias(const std::vector<tflite::TensorT *> &weight_tenosr,
                    const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer, TensorCache *tensor_cache);
 
   STATUS CopyTfliteTensorData(const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                              const tflite::TensorT *tflite_tensor, TensorT *tensor);
+                              const tflite::TensorT *tflite_tensor, schema::TensorT *tensor);
 
   TypeId GetTfliteDataType(const tflite::TensorType &tflite_data_type);
 

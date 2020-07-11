@@ -19,11 +19,11 @@
 
 namespace mindspore {
 namespace lite {
-STATUS TfliteDepthwiseConv2DParser::ParseGroupDepthwiseConv(CNodeT *op,
-                                                            std::unique_ptr<DepthwiseConv2DT> &attr,
+STATUS TfliteDepthwiseConv2DParser::ParseGroupDepthwiseConv(schema::CNodeT *op,
+                                                            std::unique_ptr<schema::DepthwiseConv2DT> &attr,
                                                             const std::unique_ptr<tflite::TensorT> &weightTensor,
                                                             TensorCache *tensor_cache) {
-  std::unique_ptr<Conv2DT> convAttr(new Conv2DT);
+  std::unique_ptr<schema::Conv2DT> convAttr(new schema::Conv2DT);
   convAttr->format = attr->format;
   convAttr->channelIn = attr->channelIn;
   convAttr->channelOut = attr->channelIn * attr->channelMultiplier;
@@ -50,8 +50,8 @@ STATUS TfliteDepthwiseConv2DParser::ParseGroupDepthwiseConv(CNodeT *op,
       return RET_ERROR;
     }
   }
-  op->primitive.type = PrimitiveType_Conv2D;
-  op->primitive.value = convAttr.release();
+  op->primitive->value.type = schema::PrimitiveType_Conv2D;
+  op->primitive->value.value = convAttr.release();
   return RET_OK;
 }
 
@@ -59,9 +59,9 @@ STATUS TfliteDepthwiseConv2DParser::Parse(const std::unique_ptr<tflite::Operator
                                           const std::vector<std::unique_ptr<tflite::TensorT>> &tflite_tensors,
                                           const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
                                           const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-                                          CNodeT *op, TensorCache *tensor_cache, bool quantizedModel) {
+                                          schema::CNodeT *op, TensorCache *tensor_cache, bool quantizedModel) {
   //MS_LOGD("parse TfliteDepthwiseConv2DParser");
-  std::unique_ptr<DepthwiseConv2DT> attr(new DepthwiseConv2DT());
+  std::unique_ptr<schema::DepthwiseConv2DT> attr(new schema::DepthwiseConv2DT());
   const auto &tflite_attr = tflite_op->builtin_options.AsDepthwiseConv2DOptions();
   if (tflite_attr == nullptr) {
     //MS_LOGE("get op: %s attr failed", op->name.c_str());
@@ -72,7 +72,7 @@ STATUS TfliteDepthwiseConv2DParser::Parse(const std::unique_ptr<tflite::Operator
   attr->dilateH = tflite_attr->dilation_h_factor;
   attr->dilateW = tflite_attr->dilation_w_factor;
   attr->padMode = GetPadMode(tflite_attr->padding);
-  attr->format = Format_NHWC;
+  attr->format = schema::Format_NHWC;
   attr->activationType = GetActivationFunctionType(tflite_attr->fused_activation_function);
   // get the conv op weight tensor
   auto input_index = tflite_op->inputs[0];
@@ -89,7 +89,7 @@ STATUS TfliteDepthwiseConv2DParser::Parse(const std::unique_ptr<tflite::Operator
 
   std::vector<tflite::TensorT *> weight_tensors{weight_tensor.get()};
 
-  if (RET_OK != ParseWeight(weight_tensors, tfliteModelBuffer, tensor_cache, Format_NHWC)) {
+  if (RET_OK != ParseWeight(weight_tensors, tfliteModelBuffer, tensor_cache, schema::Format_NHWC)) {
     //MS_LOGE("parse weight failed");
     return RET_ERROR;
   }
@@ -111,8 +111,8 @@ STATUS TfliteDepthwiseConv2DParser::Parse(const std::unique_ptr<tflite::Operator
       return RET_ERROR;
     }
   } else {
-    op->primitive.type = PrimitiveType_DeDepthwiseConv2D;
-    op->primitive.value = attr.release();
+    op->primitive->value.type = schema::PrimitiveType_DeDepthwiseConv2D;
+    op->primitive->value.value = attr.release();
   }
   return RET_OK;
 }

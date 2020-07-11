@@ -21,7 +21,7 @@
 namespace mindspore {
 namespace lite {
 STATUS TfliteNodeParser::CopyTfliteTensorData(const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                       const tflite::TensorT *tflite_tensor, TensorT *tensor) {
+                                       const tflite::TensorT *tflite_tensor, schema::TensorT *tensor) {
   auto count = 1;
   std::for_each(tflite_tensor->shape.begin(), tflite_tensor->shape.end(), [&](int32_t sha) { count *= sha; });
   auto data_size = count * GetDataTypeSize(TypeId(tensor->dataType));
@@ -42,14 +42,14 @@ STATUS TfliteNodeParser::CopyTfliteTensorData(const std::vector<std::unique_ptr<
 
 STATUS TfliteNodeParser::ParseWeight(const std::vector<tflite::TensorT *> &weight_tenosrs,
                                      const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                     mindspore::lite::TensorCache *tensor_cache, Format format) {
+                                     mindspore::lite::TensorCache *tensor_cache, schema::Format format) {
   for (const auto &weight_tensor : weight_tenosrs) {
     auto idx = tensor_cache->FindTensor(weight_tensor->name);
     if (idx < 0) {
-      std::unique_ptr<TensorT> tensor(new TensorT);
+      std::unique_ptr<schema::TensorT> tensor(new schema::TensorT);
       tensor->dataType = GetTfliteDataType(weight_tensor->type);
       tensor->dims = weight_tensor->shape;
-      tensor->refCount = MSCONST_WEIGHT_REFCOUNT;
+      tensor->nodeType = schema::NodeType_ValueNode;
       // memcpy tensor data
       // buffer is 0 (which refers to an always existent empty buffer)
       if (weight_tensor->buffer > 0) {
@@ -68,10 +68,10 @@ STATUS TfliteNodeParser::ParseBias(const std::vector<tflite::TensorT *> &bias_te
   for (const auto &bias_tensor : bias_tensors) {
     auto idx = tensor_cache->FindTensor(bias_tensor->name);
     if (idx < 0) {
-      std::unique_ptr<TensorT> tensor(new TensorT);
+      std::unique_ptr<schema::TensorT> tensor(new schema::TensorT);
       tensor->dataType = GetTfliteDataType(bias_tensor->type);
       tensor->dims = bias_tensor->shape;
-      tensor->refCount = MSCONST_WEIGHT_REFCOUNT;
+      tensor->nodeType = schema::NodeType_ValueNode;
       // memcpy tensor data
       // buffer is 0 (which refers to an always existent empty buffer)
       if (bias_tensor->buffer > 0) {

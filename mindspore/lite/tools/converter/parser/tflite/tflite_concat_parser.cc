@@ -21,11 +21,11 @@ namespace lite {
 STATUS TfliteConcatParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
                                  const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
                                  const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                 const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, CNodeT *op,
+                                 const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, schema::CNodeT *op,
                                  TensorCache *tensor_cache,
                                  bool quantizedModel) {
   //MS_LOGD("parse TfliteConcatParser");
-  std::unique_ptr<ConcatT> attr(new ConcatT());
+  std::unique_ptr<schema::ConcatT> attr(new schema::ConcatT());
   const auto &tfliteAttr = tfliteOp->builtin_options.AsConcatenationOptions();
   if (tfliteAttr == nullptr) {
     //MS_LOGE("get op: %s attr failed", op->name.c_str());
@@ -36,8 +36,8 @@ STATUS TfliteConcatParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflit
   attr->n = tfliteOp->inputs.size();
 
   if (op != nullptr) {
-    op->primitive.type = PrimitiveType_Concat;
-    op->primitive.value = attr.release();
+    op->primitive->value.type = schema::PrimitiveType_Concat;
+    op->primitive->value.value = attr.release();
   }
   return RET_OK;
 }

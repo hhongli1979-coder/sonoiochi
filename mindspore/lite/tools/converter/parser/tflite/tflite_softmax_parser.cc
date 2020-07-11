@@ -21,10 +21,10 @@ namespace lite {
 STATUS TfliteSoftmaxParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
                                   const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
                                   const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                  const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, CNodeT *op,
+                                  const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, schema::CNodeT *op,
                                   TensorCache *tensor_cache, bool quantizedModel) {
   //MS_LOGI("paser TfliteSoftmaxParser");
-  std::unique_ptr<SoftMaxT> attr(new SoftMaxT());
+  std::unique_ptr<schema::SoftMaxT> attr(new schema::SoftMaxT());
   const auto &tflite_attr = tfliteOp->builtin_options.AsSoftmaxOptions();
   if (tflite_attr == nullptr) {
     //MS_LOGE("get op: %s attr failed", op->name.c_str());
@@ -32,8 +32,8 @@ STATUS TfliteSoftmaxParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfli
   // attr->axis
 
   if (op != nullptr) {
-    op->primitive.type = PrimitiveType_SoftMax;
-    op->primitive.value = attr.release();
+    op->primitive->value.type = schema::PrimitiveType_SoftMax;
+    op->primitive->value.value = attr.release();
   }
   return RET_OK;
 }

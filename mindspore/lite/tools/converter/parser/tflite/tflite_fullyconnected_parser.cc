@@ -22,15 +22,15 @@ STATUS TfliteFullyConnectedParser::Parse(const std::unique_ptr<tflite::OperatorT
                                          const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
                                          const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
                                          const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-                                         CNodeT *op, TensorCache *tensor_cache, bool quantizedModel) {
+                                         schema::CNodeT *op, TensorCache *tensor_cache, bool quantizedModel) {
   //MS_LOGD("parse TfliteFullyConnectedParser");
-  std::unique_ptr<FullConnectionT> attr(new FullConnectionT());
+  std::unique_ptr<schema::FullConnectionT> attr(new schema::FullConnectionT());
 
   auto weight_index = tfliteOp->inputs[1];
   const auto &weight_tensor = tfliteTensors[weight_index];
 
   std::vector<tflite::TensorT *> weight_tensors{weight_tensor.get()};
-  if (RET_OK != ParseWeight(weight_tensors, tfliteModelBuffer, tensor_cache, Format_NHWC)) {
+  if (RET_OK != ParseWeight(weight_tensors, tfliteModelBuffer, tensor_cache, schema::Format_NHWC)) {
     //MS_LOGE("parse weight failed");
     return RET_ERROR;
   }
@@ -46,8 +46,8 @@ STATUS TfliteFullyConnectedParser::Parse(const std::unique_ptr<tflite::OperatorT
   }
   attr->axis = 1;
   if (op != nullptr) {
-    op->primitive.type = PrimitiveType_FullConnection;
-    op->primitive.value = attr.release();
+    op->primitive->value.type = schema::PrimitiveType_FullConnection;
+    op->primitive->value.value = attr.release();
   }
   return RET_OK;
 }

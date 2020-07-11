@@ -21,14 +21,14 @@ namespace lite {
 STATUS TfliteAddParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
                               const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
                               const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                              const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, CNodeT *op,
+                              const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, schema::CNodeT *op,
                               TensorCache *tensor_cache,
                               bool quantizedModel) {
   //MS_LOGD("parse TfliteAddParser");
-  std::unique_ptr<AddT> attr(new AddT());
+  std::unique_ptr<schema::AddT> attr(new schema::AddT());
   if (op != nullptr) {
-    op->primitive.type = PrimitiveType_Add;
-    op->primitive.value = attr.release();
+    op->primitive->value.type = schema::PrimitiveType_Add;
+    op->primitive->value.value = attr.release();
   }
   return RET_OK;
 }

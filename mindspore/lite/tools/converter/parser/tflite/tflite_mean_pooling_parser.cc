@@ -22,16 +22,16 @@ STATUS TfliteMeanPoolingParser::Parse(const std::unique_ptr<tflite::OperatorT> &
                                       const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
                                       const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
                                       const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-                                      CNodeT *op, TensorCache *tensor_cache, bool quantizedModel) {
+                                      schema::CNodeT *op, TensorCache *tensor_cache, bool quantizedModel) {
   //MS_LOGD("paser TfliteMeanPoolingParser");
-  std::unique_ptr<PoolingT> attr(new PoolingT());
+  std::unique_ptr<schema::PoolingT> attr(new schema::PoolingT());
   const auto &tflite_attr = tflite_op->builtin_options.AsPool2DOptions();
   if (tflite_attr == nullptr) {
     //MS_LOGE("get op: %s attr failed", op->name.c_str());
   }
-  attr->format = Format_NHWC;
+  attr->format = schema::Format_NHWC;
   // attr->global
-  attr->poolingMode = PoolMode_MEAN_POOLING;
+  attr->poolingMode = schema::PoolMode_MEAN_POOLING;
   attr->windowW = tflite_attr->filter_width;
   attr->windowH = tflite_attr->filter_height;
   attr->strideW = tflite_attr->stride_w;
@@ -40,8 +40,8 @@ STATUS TfliteMeanPoolingParser::Parse(const std::unique_ptr<tflite::OperatorT> &
   // calculate pad params
 
   if (op != nullptr) {
-    op->primitive.type = PrimitiveType_Pooling;
-    op->primitive.value = attr.release();
+    op->primitive->value.type = schema::PrimitiveType_Pooling;
+    op->primitive->value.value = attr.release();
   }
   return RET_OK;
 }

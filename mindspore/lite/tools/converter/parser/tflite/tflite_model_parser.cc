@@ -50,11 +50,11 @@ std::string TfliteModelParser::GetTfliteNodeType(const std::unique_ptr<tflite::O
   return msOpType;
 }
 
-STATUS TfliteModelParser::SetAllTensors(const TensorCache &tensor_cache, MetaGraphT *sub_graphDef) {
-  std::vector<TensorT *> tensors = tensor_cache.GetCachedTensor();
+STATUS TfliteModelParser::SetAllTensors(const TensorCache &tensor_cache, schema::MetaGraphT *sub_graphDef) {
+  std::vector<schema::TensorT *> tensors = tensor_cache.GetCachedTensor();
   for (auto iter : tensors) {
-    std::unique_ptr<TensorT> temp(iter);
-    temp->format = Format_NHWC;
+    std::unique_ptr<schema::TensorT> temp(iter);
+    temp->format = schema::Format_NHWC;
     sub_graphDef->allTensors.emplace_back(move(temp));
   }
   return RET_OK;
@@ -73,8 +73,7 @@ STATUS TfliteModelParser::ParseTfliteQuantParams(const std::unique_ptr<tflite::S
         tflite_tensor->quantization->min.empty() && tflite_tensor->quantization->max.empty()) {
       continue;
     }
-    std::unique_ptr<mindspore::lite::QuantParamArrayT> quant_param_array(new QuantParamArrayT());
-    std::unique_ptr<mindspore::lite::QuantParamT> quant_param(new QuantParamT());
+    std::unique_ptr<schema::QuantParamT> quant_param(new schema::QuantParamT());
     if (!tflite_tensor->quantization->scale.empty()) {
       quant_param->scale = tflite_tensor->quantization->scale[0];
     }
@@ -90,20 +89,17 @@ STATUS TfliteModelParser::ParseTfliteQuantParams(const std::unique_ptr<tflite::S
     if (!tflite_tensor->quantization->max.empty()) {
       quant_param->max = tflite_tensor->quantization->max[0];
     }
-
-    quant_param_array->param.push_back(std::move(quant_param));
-    dst_op->quantParam.push_back(std::move(quant_param_array));
   }
-  dst_op->quantType = QuantType_AwareTrainning;
+  dst_op->quantType = schema::QuantType_AwareTrainning;
   return RET_OK;
 }
 
 STATUS TfliteModelParser::SetOpOutputIdx(const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
-                                         const std::unique_ptr<tflite::OperatorT> &tflite_op, CNodeT *op,
+                                         const std::unique_ptr<tflite::OperatorT> &tflite_op, schema::CNodeT *op,
                                          TensorCache *tensorCache) {
   for (const auto &index : tflite_op->outputs) {
     const auto &tflite_tensor = tflite_subgraph->tensors[index];
-    std::unique_ptr<TensorT> tensor(new TensorT());
+    std::unique_ptr<schema::TensorT> tensor(new schema::TensorT());
     tensor->dataType = GetTfliteDataType(tflite_tensor->type);
     tensor->dims = tflite_tensor->shape;
     auto opOutputIndex = tensorCache->AddTensor(tflite_tensor->name, tensor.release(), OP_OUTPUT);
@@ -130,15 +126,14 @@ STATUS TfliteModelParser::SetOpInputIdx(const std::unique_ptr<tflite::SubGraphT>
 
 STATUS TfliteModelParser::ParseOp(const std::unique_ptr<tflite::ModelT> &tflite_model,
                                   const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
-                                  MetaGraphT *subGraph,
+                                  schema::MetaGraphT *subGraph,
                                   mindspore::lite::TensorCache *tensorCache) {
   auto i = 0;
   for (const auto &tflite_op : tflite_subgraph->operators) {
     auto opType = GetTfliteNodeType(tflite_op, tflite_model);
 
-    std::unique_ptr<CNodeT> op(new CNodeT);
+    std::unique_ptr<schema::CNodeT> op(new schema::CNodeT);
     op->name = opType + "-" + to_string(i++);
-    op->fmkType = FmkType_TFLITE;
 
     //MS_LOGD("parse op: [%s]", op->name.c_str());
 
@@ -174,17 +169,17 @@ void TfliteModelParser::SetInputTensor(const unique_ptr<tflite::ModelT> &tflite_
                                        TensorCache *tensor_cache) {
   for (const auto &index : tflite_subgraph->inputs) {
     const auto &tflite_tensor = tflite_subgraph->tensors[index];
-    std::unique_ptr<TensorT> tensor(new TensorT());
-    tensor->format = Format_NHWC;
+    std::unique_ptr<schema::TensorT> tensor(new schema::TensorT());
+    tensor->format = schema::Format_NHWC;
     tensor->dataType = GetTfliteDataType(tflite_tensor->type);
-    tensor->refCount = MSCONST_WEIGHT_REFCOUNT;
+    tensor->nodeType = schema::NodeType_ValueNode;
     tensor->dims = tflite_tensor->shape;
     tensor_cache->AddTensor(tflite_tensor->name, tensor.release(), GRAPH_INPUT);
   }
 }
 
 void TfliteModelParser::SetGraphTensorIndex(const mindspore::lite::TensorCache &tensorCache,
-                                            MetaGraphT *subGraphDef) {
+                                            schema::MetaGraphT *subGraphDef) {
   auto opGraph = OpGraphT::Build(subGraphDef);
   auto graphInputs = tensorCache.GetGraphInputs();
   auto graphOutputs = opGraph->GetOutputNode();
@@ -200,8 +195,8 @@ void TfliteModelParser::SetGraphTensorIndex(const mindspore::lite::TensorCache &
   return;
 }
 
-GraphDefT *TfliteModelParser::Parse(const std::string &modelFile, const std::string &weightFile) {
-  std::unique_ptr<GraphDefT> dst_graph(new GraphDefT());
+schema::MetaGraphT *TfliteModelParser::Parse(const std::string &modelFile, const std::string &weightFile) {
+  std::unique_ptr<schema::MetaGraphT> dst_graph(new schema::MetaGraphT());
   if (ValidateFileStr(modelFile, ".tflite") != RET_OK) {
     //MS_LOGE("INPUT ILLEGAL: modelFile must be *.tflite");
     return dst_graph.release();
@@ -214,7 +209,7 @@ GraphDefT *TfliteModelParser::Parse(const std::string &modelFile, const std::str
   }
   TensorCache tensorCache;
   for (const auto &tflite_subgraph : tflite_model->subgraphs) {
-    std::unique_ptr<MetaGraphT> subGraph(new MetaGraphT);
+    std::unique_ptr<schema::MetaGraphT> subGraph(new schema::MetaGraphT);
     subGraph->name = "MS_model converted by TF-Lite";
 
     TensorCache tensorCache;
@@ -244,8 +239,6 @@ GraphDefT *TfliteModelParser::Parse(const std::string &modelFile, const std::str
 
     SetGraphTensorIndex(tensorCache, subGraph.get());
     SetAllTensors(tensorCache, subGraph.get());
-
-    dst_graph->subgraphs.emplace_back(std::move(subGraph));
   }
   return dst_graph.release();
 }
