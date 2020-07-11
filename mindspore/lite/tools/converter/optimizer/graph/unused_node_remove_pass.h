@@ -28,7 +28,7 @@ class UnusedNodeRemovePass : public GraphPass {
 
   ~UnusedNodeRemovePass() override = default;
 
-  STATUS Run(GraphDefT *graph) override;
+  STATUS Run(schema::MetaGraphT *graph) override;
 };
 }  // namespace lite
 }  // namespace mindspore

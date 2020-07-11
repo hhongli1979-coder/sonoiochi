@@ -18,9 +18,9 @@
 
 namespace mindspore {
 namespace lite {
-STATUS CaffePReluParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, OpDefT *op,
-                               std::vector<TensorDefT *> *weightVec) {
-  std::unique_ptr<CaffePReLUT> attr(new CaffePReLUT());
+STATUS CaffePReluParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
+                               std::vector<schema::TensorT *> *weightVec) {
+  std::unique_ptr<schema::CaffePReLUT> attr(new schema::CaffePReLUT());
   const caffe::PReLUParameter pReluParam = proto.prelu_param();
 
   if (pReluParam.has_channel_shared()) {
@@ -41,8 +41,8 @@ STATUS CaffePReluParser::Parse(const caffe::LayerParameter &proto, const caffe::
   }
   weightVec->push_back(slope);
 
-  op->attr.type = OpT_CaffePReLU;
-  op->attr.value = attr.release();
+  op->primitive->value.type = schema::PrimitiveType_CaffePReLU;
+  op->primitive->value.value = attr.release();
   return RET_OK;
 }
 

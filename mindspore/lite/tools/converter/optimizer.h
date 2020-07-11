@@ -17,7 +17,7 @@
 #ifndef MS_OPTIMIZER_H
 #define MS_OPTIMIZER_H
 #include <vector>
-#include "mindspore/lite/schema/inner/anf_ir_generated.h"
+#include "mindspore/lite/schema/inner/model_generated.h"
 #include "mindspore/lite/tools/common/errorcode.h"
 
 namespace mindspore {

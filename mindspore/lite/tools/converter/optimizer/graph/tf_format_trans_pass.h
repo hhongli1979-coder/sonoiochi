@@ -264,7 +264,7 @@ class NCHWNode {
       UpdateIsConv(GetOpType(*opDefT));
     }
   }
-  void UpdateIsConv(const OpT nodeType) { isNCHW = IsContain(GetNchwOpList(), nodeType); }
+  void UpdateIsConv(const schema::PrimitiveType nodeType) { isNCHW = IsContain(GetNchwOpList(), nodeType); }
 
  public:
   bool isNCHW = false;

@@ -19,10 +19,10 @@
 
 namespace mindspore {
 namespace lite {
-STATUS CaffeArgMaxParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, OpDefT *op,
-                                std::vector<TensorDefT *> *weightVec) {
+STATUS CaffeArgMaxParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
+                                std::vector<schema::TensorT *> *weightVec) {
   op->name = proto.name();
-  std::unique_ptr<ArgMaxT> attr(new ArgMaxT());
+  std::unique_ptr<schema::ArgMaxT> attr(new schema::ArgMaxT());
   const caffe::ArgMaxParameter argmaxParam = proto.argmax_param();
   
   int32_t axisType = 0;
@@ -44,8 +44,8 @@ STATUS CaffeArgMaxParser::Parse(const caffe::LayerParameter &proto, const caffe:
   attr->topK = argmaxParam.top_k();
   attr->keepDims = true;
 
-  op->attr.value = attr.release();
-  op->attr.type = OpT_ArgMax;
+  op->primitive->value.value = attr.release();
+  op->primitive->value.type = schema::PrimitiveType_ArgMax;
   return RET_OK;
 }
 

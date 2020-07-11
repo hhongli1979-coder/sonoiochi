@@ -27,16 +27,16 @@ class CaffePoolingParser : public CaffeNodeParser {
  public:
   CaffePoolingParser() : CaffeNodeParser("pooling") {}
 
-  STATUS Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, OpDefT *op,
-               std::vector<TensorDefT *> *weightVec) override;
+  STATUS Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
+               std::vector<schema::TensorT *> *weightVec) override;
 
-  STATUS ParsePads(const caffe::PoolingParameter &poolingParam, PoolingT *attr);
+  STATUS ParsePads(const caffe::PoolingParameter &poolingParam, schema::PoolingT *attr);
 
-  STATUS ParseStrides(const caffe::PoolingParameter &poolingParam, PoolingT *attr);
+  STATUS ParseStrides(const caffe::PoolingParameter &poolingParam, schema::PoolingT *attr);
 
-  STATUS ParseWindows(const caffe::PoolingParameter &poolingParam, PoolingT *attr);
+  STATUS ParseWindows(const caffe::PoolingParameter &poolingParam, schema::PoolingT *attr);
 
-  STATUS ParsePoolingMode(const caffe::PoolingParameter &poolingParam, PoolingT *attr);
+  STATUS ParsePoolingMode(const caffe::PoolingParameter &poolingParam, schema::PoolingT *attr);
 };
 }  // namespace lite
 }  // namespace mindspore

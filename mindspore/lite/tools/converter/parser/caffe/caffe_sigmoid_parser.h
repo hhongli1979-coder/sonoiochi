@@ -27,8 +27,8 @@ class CaffeSigmoidParser : public CaffeNodeParser {
  public:
   CaffeSigmoidParser() : CaffeNodeParser("sigmoid") {}
 
-  STATUS Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, OpDefT *op,
-               std::vector<TensorDefT *> *weightVec) override;
+  STATUS Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
+               std::vector<schema::TensorT *> *weightVec) override;
 };
 }  // namespace lite
 }  // namespace mindspore

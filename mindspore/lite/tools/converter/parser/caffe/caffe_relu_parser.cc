@@ -18,23 +18,23 @@
 
 namespace mindspore {
 namespace lite {
-STATUS CaffeReluParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, OpDefT *op,
-                              std::vector<TensorDefT *> *weightVec) {
-  std::unique_ptr<ActivationT> attr(new ActivationT());
-  attr->type = ActivationType_RELU;
-  op->attr.value = attr.release();
+STATUS CaffeReluParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
+                              std::vector<schema::TensorT *> *weightVec) {
+  std::unique_ptr<schema::ActivationT> attr(new schema::ActivationT());
+  attr->type = schema::ActivationType_RELU;
+  op->primitive->value.value = attr.release();
 
-  op->attr.type = OpT_Activation;
+  op->primitive->value.type = schema::PrimitiveType_Activation;
   // relu: negative_slope = 0, no parameter;
   // leakyrelu: negative_slope != 0;
   if (proto.has_relu_param() && proto.relu_param().has_negative_slope()) {
     float negative_slope = proto.relu_param().negative_slope();
 
     if (0 != negative_slope) {
-      std::unique_ptr<LeakyReLUT> attrLeakyReLu(new LeakyReLUT());
+      std::unique_ptr<schema::LeakyReLUT> attrLeakyReLu(new schema::LeakyReLUT());
       attrLeakyReLu->negativeSlope = negative_slope;
-      op->attr.type = OpT_LeakyReLU;
-      op->attr.value = attrLeakyReLu.release();
+      op->primitive->value.type = schema::PrimitiveType_LeakyReLU;
+      op->primitive->value.value = attrLeakyReLu.release();
     }
   }
   return RET_OK;

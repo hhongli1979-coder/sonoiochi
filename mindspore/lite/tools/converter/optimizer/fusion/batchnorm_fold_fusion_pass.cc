@@ -299,7 +299,7 @@ STATUS BatchNormFoldFusionPass::CheckPath(GraphDefT *graph,
 STATUS BatchNormFoldFusionPass::GenNewWeightTensor() {
   MS_ASSERT(oldWeightTensor != nullptr);
   MS_ASSERT(oldWeightTensor->dataType == DataType_DT_FLOAT);
-  MS_ASSERT(oldWeightTensor->refCount == MSCONST_WEIGHT_REFCOUNT);
+  MS_ASSERT(oldWeightTensor->refCount == schema::NodeType_ValueNode);
   auto weightShape = oldWeightTensor->dims;
   if (weightShape.size() != 4) {
     MS_LOGE("shape of weight should be 4 dims, got %zu dims", weightShape.size());
@@ -317,7 +317,7 @@ STATUS BatchNormFoldFusionPass::GenNewWeightTensor() {
   }
   newWeightTensor->dataType = oldWeightTensor->dataType;
   newWeightTensor->format = oldWeightTensor->format;
-  newWeightTensor->refCount = MSCONST_WEIGHT_REFCOUNT;
+  newWeightTensor->refCount = schema::NodeType_ValueNode;
   newWeightTensor->dims = weightShape;
   newWeightTensor->data.resize(weightShapeSize * sizeof(float));
   void *oldWeightData = oldWeightTensor->data.data();
@@ -348,7 +348,7 @@ STATUS BatchNormFoldFusionPass::GenNewBiasTensor() {  // bias has no quant
   }
   newBiasTensor->dataType = DataType_DT_FLOAT;
   newBiasTensor->format = Format_NUM_OF_FORMAT;
-  newBiasTensor->refCount = MSCONST_WEIGHT_REFCOUNT;
+  newBiasTensor->refCount = schema::NodeType_ValueNode;
   newBiasTensor->dims = biasShape;
   newBiasTensor->data.resize(channelOut * sizeof(float));
   void *newBiasData = newBiasTensor->data.data();

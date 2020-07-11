@@ -22,8 +22,8 @@
 #include <unordered_set>
 #include <vector>
 #include <memory>
-#include "mindspore/lite/tools/common/utils.h"
-#include "mindspore/lite/schema/ms_generated.h"
+#include "mindspore/lite/common/utils.h"
+#include "mindspore/lite/schema/model_generated.h"
 
 namespace mindspore {
 namespace lite {
@@ -51,7 +51,7 @@ class OpGraph {
 
   ~OpGraph();
 
-  int Build(const SubGraphDef *subGraphDef);
+  int Build(const schema::MetaGraph *subGraphDef);
   NODE_T *GetNode(NODE_ID nodeId);
   NODE_T *AddNode(NODE_ID nodeId);
   std::unordered_set<NODE_T *> GetInputNode();
@@ -62,7 +62,7 @@ class OpGraph {
 
   void AddEdge(NODE_ID nodeId);
   int AddEdge(NODE_ID srcId, NODE_ID dstId);
-  int AddEdge(const OpDef *srcNodeDef, const flatbuffers::Vector<flatbuffers::Offset<OpDef>> *opDefs);
+  int AddEdge(const schema::CNode *srcNodeDef, const flatbuffers::Vector<flatbuffers::Offset<schema::CNode>> *opDefs);
   std::unordered_map<NODE_T *, std::unordered_set<NODE_T *>> GetDepends();
 
  protected:
@@ -70,7 +70,7 @@ class OpGraph {
 };
 
 template <typename NODE_T>
-int OpGraph<NODE_T>::Build(const SubGraphDef *subGraphDef) {
+int OpGraph<NODE_T>::Build(const schema::MetaGraph *subGraphDef) {
   if (subGraphDef == nullptr) {
     //MS_LOGE("subGraphDef is nullptr");
     return RET_ERROR;
@@ -81,7 +81,7 @@ int OpGraph<NODE_T>::Build(const SubGraphDef *subGraphDef) {
 
   uint32_t opCount = opDefs->size();
   for (uint32_t i = 0; i < opCount; i++) {
-    auto opDef = opDefs->GetAs<OpDef>(i);
+    auto opDef = opDefs->GetAs<schema::CNode>(i);
     auto node = AddNode(std::string(opDef->name()->c_str()));
     if (node == nullptr) {
       //MS_LOGE("add srcNode failed,name %s", opDef->name()->c_str());
@@ -97,7 +97,7 @@ int OpGraph<NODE_T>::Build(const SubGraphDef *subGraphDef) {
   return RET_OK;
 }
 template <typename NODE_T>
-int OpGraph<NODE_T>::AddEdge(const OpDef *srcNodeDef, const flatbuffers::Vector<flatbuffers::Offset<OpDef>> *nodeDefs) {
+int OpGraph<NODE_T>::AddEdge(const schema::CNode *srcNodeDef, const flatbuffers::Vector<flatbuffers::Offset<schema::CNode>> *nodeDefs) {
   MS_ASSERT(srcNodeDef != nullptr);
   MS_ASSERT(nodeDefs != nullptr);
   NODE_ID srcId = std::string(srcNodeDef->name()->c_str());
@@ -106,7 +106,7 @@ int OpGraph<NODE_T>::AddEdge(const OpDef *srcNodeDef, const flatbuffers::Vector<
   AddNode(srcId);
   for (auto index : *(srcNodeDef->outputIndex())) {
     for (uint32_t i = 0; i < opCount; i++) {
-      auto dstNodeDef = nodeDefs->GetAs<OpDef>(i);
+      auto dstNodeDef = nodeDefs->GetAs<schema::CNode>(i);
       bool find = false;
       auto inputIndex = dstNodeDef->inputIndex();
       if (std::any_of(inputIndex->begin(), inputIndex->end(), [&index](int i) { return i == index; })) {

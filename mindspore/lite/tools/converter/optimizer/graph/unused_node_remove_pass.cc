@@ -24,11 +24,11 @@
 #include "common/utils.h"
 #include "mindspore/lite/tools/converter/common/graph_util.h"
 #include "include/errorcode.h"
-#include "mindspore/lite/schema/inner/ms_generated.h"
+#include "mindspore/lite/schema/inner/model_generated.h"
 
 namespace mindspore {
 namespace lite {
-STATUS UnusedNodeRemovePass::Run(GraphDefT *graph) {
+STATUS UnusedNodeRemovePass::Run(schema::MetaGraphT *graph) {
   MS_ASSERT(graph != nullptr);
   bool ifChanged = false;
   for (auto &subGraph : graph->subgraphs) {

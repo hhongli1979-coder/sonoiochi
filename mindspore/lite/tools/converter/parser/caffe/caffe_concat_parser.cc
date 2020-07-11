@@ -20,10 +20,10 @@ const int32_t CONCAT_DEFAULT_AXIS = 1;
 
 namespace mindspore {
 namespace lite {
-STATUS CaffeConcatParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, OpDefT *op,
-                                std::vector<TensorDefT *> *weightVec) {
+STATUS CaffeConcatParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
+                                std::vector<schema::TensorT *> *weightVec) {
   op->name = proto.name();
-  std::unique_ptr<ConcatT> attr(new ConcatT());
+  std::unique_ptr<schema::ConcatT> attr(new schema::ConcatT());
   const caffe::ConcatParameter concatParam = proto.concat_param();
 
   if (concatParam.has_axis() && concatParam.has_concat_dim()) {
@@ -51,8 +51,8 @@ STATUS CaffeConcatParser::Parse(const caffe::LayerParameter &proto, const caffe:
 
   attr->n = proto.bottom_size();
 
-  op->attr.type = OpT_Concat;
-  op->attr.value = attr.release();
+  op->primitive->value.type = schema::PrimitiveType_Concat;
+  op->primitive->value.value = attr.release();
   return RET_OK;
 }
 

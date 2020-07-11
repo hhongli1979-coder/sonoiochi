@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_PREDICT_NODE_UTIL_H
 #define MINDSPORE_PREDICT_NODE_UTIL_H
 
-#include "mindspore/lite/schema/inner/anf_ir_generated.h"
+#include "mindspore/lite/schema/inner/model_generated.h"
 #include "mindspore/lite/tools/common/common.h"
 #include "utils/log_adapter.h"
 #include "mindspore/lite/tools/common/errorcode.h"
@@ -27,15 +27,15 @@ namespace mindspore {
 namespace lite {
 using namespace schema;
 using STATUS = int;
-STATUS BroadCastQuantParam(std::unique_ptr<MetaGraphTDefT> &subGraph, std::unique_ptr<CNodeT> &node);
+STATUS BroadCastQuantParam(std::unique_ptr<MetaGraphT> &subGraph, std::unique_ptr<CNodeT> &node);
 
-std::vector<OpT> GetNhwcOpList();
+std::vector<schema::PrimitiveType> GetNhwcOpList();
 
-std::vector<OpT> Getfp32FullOpList();
+std::vector<schema::PrimitiveType> Getfp32FullOpList();
 
-std::vector<OpT> GetUint8NhwcOpList();
+std::vector<schema::PrimitiveType> GetUint8NhwcOpList();
 
-std::vector<OpT> GetUint8OpList();
+std::vector<schema::PrimitiveType> GetUint8OpList();
 
 class NodeUtils {
  public:

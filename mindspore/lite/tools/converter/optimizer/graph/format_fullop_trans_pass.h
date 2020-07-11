@@ -20,9 +20,9 @@
 #include <queue>
 #include <algorithm>
 #include "utils/log_adapter.h"
-#include "mindspore/lite/tools/common/utils.h"
-#include "include/errorcode.h"
-#include "mindspore/lite/schema/inner/ms_generated.h"
+#include "mindspore/lite/common/utils.h"
+// #include "include/errorcode.h"
+#include "mindspore/lite/schema/inner/model_generated.h"
 #include "mindspore/lite/tools/converter/optimizer.h"
 #include "mindspore/lite/tools/converter/common/node_util.h"
 #include "mindspore/lite/tools/converter/common/converter_op_utils.h"
@@ -34,7 +34,7 @@ class FormatFullOpPass : public GraphPass {
  public:
   FormatFullOpPass() = default;
   ~FormatFullOpPass() override = default;
-  STATUS Run(GraphDefT *graph) override;
+  STATUS Run(schema::MetaGraphT *graph) override;
 };
 }  // namespace lite
 }  // namespace mindspore

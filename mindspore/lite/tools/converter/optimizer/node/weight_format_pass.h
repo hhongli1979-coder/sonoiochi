@@ -30,7 +30,7 @@ class WeightFormatPass : public NodePass {
 
   //  void SetQuantType(QuantType quantType);
 
-  void SetFmkType(FmkType fmkType);
+  void SetFmkType(converter::FmkType fmkType);
 
   int Run(GraphNode *graphNode) override;
 
@@ -48,7 +48,7 @@ class WeightFormatPass : public NodePass {
 
  private:
   QuantType quantType = QuantType_QUANT_NONE;
-  FmkType fmkType = FmkType_TF;
+  converter::FmkType fmkType = converter::FmkType_TF;
 };
 }  // namespace lite
 }  // namespace mindspore

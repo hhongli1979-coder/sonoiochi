@@ -20,9 +20,9 @@
 #include <functional>
 #include <map>
 #include <utility>
-#include <string>
+#include <string> 
 
-#include "tools/lite/common/utils.h"
+#include "tools/common/utils.h"
 #include "tools/lite/common/option.h"
 
 namespace mindspore {
