@@ -18,6 +18,7 @@
 #define MINDSPORE_PREDICT_WEIGHT_FORMAT_PASS_H
 
 #include "tools/converter/optimizer.h"
+#include "tools/converter/converter_flags.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {

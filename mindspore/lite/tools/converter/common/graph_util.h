@@ -37,64 +37,67 @@ using OpDefCopyer = std::function<std::unique_ptr<schema::CNodeT>(std::unique_pt
 
 OpDefCopyer GetSimpleOpCopyer();
 
-std::vector<size_t> GetInputNodeIdx(const schema::MetaGraphT &subGraphDefT, const size_t &nodeIdx, int inputIndexIdx = -1);
+std::vector<size_t> GetInputNodeIdx(const schema::MetaGraphT &graphT, const size_t &nodeIdx, int inputIndexIdx = -1);
 
-std::vector<size_t> GetInputNodeIdx(const schema::MetaGraphT &subGraphDefT, const schema::CNodeT &node, int inputIndexIdx = -1);
+std::vector<size_t> GetInputNodeIdx(const schema::MetaGraphT &graphT, const schema::CNodeT &node,
+                                    int inputIndexIdx = -1);
 
-std::vector<size_t> GetOutputNodeIdx(const schema::MetaGraphT &subGraphDefT, const size_t &nodeIdx, int outputIndexIdx = -1);
+std::vector<size_t> GetOutputNodeIdx(const schema::MetaGraphT &graphT, const size_t &nodeIdx, int outputIndexIdx = -1);
 
-std::vector<size_t> GetOutputNodeIdx(const schema::MetaGraphT &subGraphDefT, const schema::CNodeT &node, int outputIndexIdx = -1);
+std::vector<size_t> GetOutputNodeIdx(const schema::MetaGraphT &graphT, const schema::CNodeT &node,
+                                     int outputIndexIdx = -1);
 
-std::vector<size_t> GetLinkedPreIdx(const schema::MetaGraphT &subGraphDefT, const size_t &tensorIdx);
+std::vector<size_t> GetLinkedPreIdx(const schema::MetaGraphT &graphT, const size_t &tensorIdx);
 
-std::vector<size_t> GetLinkedPostIdx(const schema::MetaGraphT &subGraphDefT, const size_t &tensorIdx);
+std::vector<size_t> GetLinkedPostIdx(const schema::MetaGraphT &graphT, const size_t &tensorIdx);
 
 STATUS IsolateNode(schema::MetaGraphT *subGraph, schema::CNodeT *node);
 
-STATUS IsolateOneWayNode(schema::MetaGraphT *subGraph, size_t nodeIdx, bool removeTensor = true);
+STATUS IsolateOneWayNode(schema::MetaGraphT *graphT, size_t nodeIdx, bool removeTensor = true);
 
-STATUS IsolateOneWayNode(schema::MetaGraph *graph, size_t subGraphIdx, size_t nodeIdx, bool removeTensor = true);
+STATUS IsolateOneWayNode(schema::MetaGraphT *graphT, size_t subGraphIdx, size_t nodeIdx, bool removeTensor = true);
 
-STATUS IsolateOneWayNode(schema::MetaGraphT *subGraph, schema::CNodeT *node, bool removeTensor = true);
+STATUS IsolateOneWayNode(schema::MetaGraphT *graphT, schema::CNodeT *node, bool removeTensor = true);
 
 STATUS UpdateNodeIndex(schema::CNodeT *node, uint32_t deleteIdx);
 
-STATUS RemoveTensor(schema::MetaGraphT *subGraph, std::vector<uint32_t> toDeleteTensorIdxes, bool forceDelete = false);
+STATUS RemoveTensor(schema::MetaGraphT *graphT, std::vector<uint32_t> toDeleteTensorIdxes, bool forceDelete = false);
 
-STATUS AddTensor2Node(schema::MetaGraphT *subGraph, uint32_t nodeIdx, std::unique_ptr<schema::TensorT> tensor,
+STATUS AddTensor2Node(schema::MetaGraphT *graphT, uint32_t nodeIdx, std::unique_ptr<schema::TensorT> tensor,
                       InsertPlace place = kBefore);
 
-STATUS ReplaceTensorOfNode(schema::MetaGraphT *subGraph, uint32_t nodeIdx, uint32_t inTensorIdx,
+STATUS ReplaceTensorOfNode(schema::MetaGraphT *graphT, uint32_t nodeIdx, uint32_t inTensorIdx,
                            std::unique_ptr<schema::TensorT> tensor);
 
-NodeIter InsertNode(std::unique_ptr<schema::MetaGraphT> &subGraph, uint32_t existNodeIdx, InsertPlace place,
-                    size_t inoutIndex, std::unique_ptr<schema::CNodeT> toAddNode, STATUS &errorCode,
+NodeIter InsertNode(schema::MetaGraphT *graphT, uint32_t existNodeIdx, InsertPlace place, size_t inoutIndex,
+                    std::unique_ptr<schema::CNodeT> toAddNode, STATUS &errorCode,
                     OpDefCopyer opDefCopyer = GetSimpleOpCopyer());
 
-NodeIter InsertNode(std::unique_ptr<schema::MetaGraphT> &subGraph, NodeIter existNodeIter, InsertPlace place,
-                    size_t inoutIndexIdx, std::unique_ptr<schema::CNodeT> toAddNode, STATUS &errorCode,
+NodeIter InsertNode(schema::MetaGraphT *graphT, NodeIter existNodeIter, InsertPlace place, size_t inoutIndexIdx,
+                    std::unique_ptr<schema::CNodeT> toAddNode, STATUS &errorCode,
                     OpDefCopyer opDefCopyer = GetSimpleOpCopyer());
 
-NodeIter InsertNodeBefore(std::unique_ptr<schema::MetaGraphT> &subGraph, NodeIter existNodeIter, size_t inputIndexIdx,
+NodeIter InsertNodeBefore(schema::MetaGraphT *graphT, NodeIter existNodeIter, size_t inputIndexIdx,
                           std::unique_ptr<schema::CNodeT> toAddNode, STATUS &errorCode, OpDefCopyer opDefCopyer);
 
-NodeIter InsertNodeAfter(std::unique_ptr<schema::MetaGraphT> &subGraph, NodeIter existNodeIter, size_t outputIndexIdx,
+NodeIter InsertNodeAfter(schema::MetaGraphT *graphT, NodeIter existNodeIter, size_t outputIndexIdx,
                          std::unique_ptr<schema::CNodeT> toAddNode, STATUS &errorCode, OpDefCopyer opDefCopyer);
 
 STATUS ValidateFileStr(const std::string &modelFile, std::string fileType);
 std::string GetModelName(const std::string &modelFile);
 
 class OpGraphT : public OpGraph<OpNode> {
-public:
+ public:
   OpGraphT() {}
   ~OpGraphT();
   static OpGraphT *Build(const schema::MetaGraphT *subGraphDef);
-private:
-    int AddEdge(NODE_ID srcId, NODE_ID dstId);
-    int AddEdge(const schema::CNodeT *srcNodeDef, const std::vector<std::unique_ptr<schema::CNodeT>> *nodeDefs);
+
+ private:
+  int AddEdge(NODE_ID srcId, NODE_ID dstId);
+  int AddEdge(const schema::CNodeT *srcNodeDef, const std::vector<std::unique_ptr<schema::CNodeT>> *nodeDefs);
 };
 
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_GRAPH_UTIL_H

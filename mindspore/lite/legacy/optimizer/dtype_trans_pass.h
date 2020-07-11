@@ -17,10 +17,11 @@
 #ifndef MINDSPORE_PREDICT_DTYPE_TRANS_PASS_H
 #define MINDSPORE_PREDICT_DTYPE_TRANS_PASS_H
 
-#include "mindspore/lite/tools/converter/optimizer.h"
-#include "converter/common/graph_util.h"
-#include "converter/common/node_util.h"
-#include "converter/common/tensor_util.h"
+#include "tools/converter/optimizer.h"
+#include "tools/converter/common/graph_util.h"
+#include "tools/converter/common/node_util.h"
+#include "tools/converter/common/tensor_util.h"
+#include "ir/dtype/type_id.h"
 
 namespace mindspore {
 namespace lite {
@@ -32,37 +33,36 @@ class DTypeTransPass : public GraphPass {
 
   ~DTypeTransPass() override = default;
 
-  STATUS Run(GraphDefT *graph) override;
+  STATUS Run(MetaGraphT *graph) override;
 
-  void SetInputDataDType(DataType dataType);
+  void SetInputDataDType(TypeId dataType);
 
  private:
-  STATUS DoModelInputDTypeTrans(GraphDefT *graph);
+  STATUS DoModelInputDTypeTrans(MetaGraphT *graph);
 
-  STATUS DoModelOutputDTypeTrans(GraphDefT *graph);
+  STATUS DoModelOutputDTypeTrans(MetaGraphT *graph);
 
-  STATUS DoNodeInoutDTypeTrans(GraphDefT *graph);
+  STATUS DoNodeInoutDTypeTrans(MetaGraphT *graph);
 
-  NodeIter InsertDTypeTransNode(std::unique_ptr<SubGraphDefT> &subGraph, NodeIter existNodeIter, InsertPlace place,
+  NodeIter InsertDTypeTransNode(std::unique_ptr<MetaGraphT> &graph, NodeIter existNodeIter, InsertPlace place,
                                 size_t inoutIdx, DTypeTransNodeType nodeType, STATUS &errorCode);
 
-  std::unique_ptr<QuantParamArrayT> GetQuantParam(std::unique_ptr<SubGraphDefT> &subGraph, NodeIter existNodeIter,
-                                                  InsertPlace place, size_t inoutIdx);
+//  std::unique_ptr<QuantParamArrayT> GetQuantParam(std::unique_ptr<MetaGraphT> &subGraph, NodeIter existNodeIter,
+//                                                  InsertPlace place, size_t inoutIdx);
 
  private:
   size_t id;
-  DataType inputDataDType = DataType_DT_FLOAT;
+  TypeId inputDataDType = kNumberTypeFloat;
 
-  OpDefCopyer castOpCopyer = [](std::unique_ptr<OpDefT> &inOpDef) -> std::unique_ptr<OpDefT> {
-    std::unique_ptr<OpDefT> newOpDef(new (std::nothrow) OpDefT);
+  OpDefCopyer castOpCopyer = [](std::unique_ptr<CNodeT> &inOpDef) -> std::unique_ptr<CNodeT> {
+    std::unique_ptr<CNodeT> newOpDef(new (std::nothrow) CNodeT);
     if (newOpDef == nullptr) {
-      MS_LOGE("new OpDefT failed");
+      MS_LOG(ERROR) << "new OpDefT failed";
       return nullptr;
     }
     newOpDef->name = inOpDef->name;
     newOpDef->quantType = inOpDef->quantType;
-    newOpDef->fmkType = inOpDef->fmkType;
-    newOpDef->attr.type = inOpDef->attr.type;
+    newOpDef->primitive->value.type = inOpDef->primitive->value.type;
 
     auto oldQuantDTypeCastParam = inOpDef->attr.AsQuantDTypeCast();
     auto QuantDTypeCastParam = new (std::nothrow) QuantDTypeCastT;

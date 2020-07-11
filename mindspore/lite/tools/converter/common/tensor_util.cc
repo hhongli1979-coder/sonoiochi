@@ -16,8 +16,8 @@
 
 #include <cfloat>
 #include "mindspore/lite/common/utils.h"
-#include "mindspore/lite/tools/converter/common/tensor_util.h"
-#include "mindspore/lite/tools/converter/common/graph_util.h"
+#include "tools/converter/common/tensor_util.h"
+#include "tools/converter/common/graph_util.h"
 
 namespace mindspore {
 namespace lite {
@@ -50,16 +50,16 @@ std::unique_ptr<QuantParamT> CopyQuantParamArrayT(std::unique_ptr<QuantParamT> &
   return std::move(dstQuantParamArrayT);
 }
 
-std::unique_ptr<QuantParamT> GetInTensorQuantParamArray(MetaGraphT &subGraph, size_t tensorIdx) {
-  auto preNodeIdxes = GetLinkedPreIdx(subGraph, tensorIdx);
+std::unique_ptr<QuantParamT> GetInTensorQuantParamArray(MetaGraphT &graphT, size_t tensorIdx) {
+  auto preNodeIdxes = GetLinkedPreIdx(graphT, tensorIdx);
   MS_ASSERT(preNodeIdxes.size() <= 1);
   if (preNodeIdxes.empty()) {
     //MS_LOGD("the %zuth tensor has no preNode", tensorIdx);
     return nullptr;
   }
   auto preNodeIdx = preNodeIdxes.front();
-  MS_ASSERT(preNodeIdx < subGraph.nodes.size());
-  auto &preNode = subGraph.nodes.at(preNodeIdx);
+  MS_ASSERT(preNodeIdx < graphT.nodes.size());
+  auto &preNode = graphT.nodes.at(preNodeIdx);
   MS_ASSERT(preNode != nullptr);
   MS_ASSERT(preNode->inputIndex.size() + preNode->outputIndex.size() == preNode->quantParam.size());
   /*
@@ -81,16 +81,16 @@ std::unique_ptr<QuantParamT> GetInTensorQuantParamArray(MetaGraphT &subGraph, si
   return nullptr;
 }
 
-std::unique_ptr<QuantParamT> GetOutTensorQuantParamArray(MetaGraphT &subGraph, size_t tensorIdx) {
-  auto postNodeIdxes = GetLinkedPostIdx(subGraph, tensorIdx);
+std::unique_ptr<QuantParamT> GetOutTensorQuantParamArray(MetaGraphT &graphT, size_t tensorIdx) {
+  auto postNodeIdxes = GetLinkedPostIdx(graphT, tensorIdx);
   if (postNodeIdxes.empty()) {
     //MS_LOGD("the %zuth tensor has no postNode", tensorIdx);
     return nullptr;
   }
   // find one postNode which can give valid quantParamArray
   for (auto postNodeIdx : postNodeIdxes) {
-    MS_ASSERT(postNodeIdx < subGraph.nodes.size());
-    auto &postNode = subGraph.nodes.at(postNodeIdx);
+    MS_ASSERT(postNodeIdx < graphT.nodes.size());
+    auto &postNode = graphT.nodes.at(postNodeIdx);
     MS_ASSERT(postNode != nullptr);
     MS_ASSERT(postNode->inputIndex.size() + postNode->outputIndex.size() == postNode->quantParam.size());
     /*
@@ -103,8 +103,8 @@ std::unique_ptr<QuantParamT> GetOutTensorQuantParamArray(MetaGraphT &subGraph, s
         if (quantPArray->param.front()->min == FLT_MAX) {
           continue;
         }
-        MS_ASSERT(subGraph.allTensors.size() > postNode->inputIndex.at(i));
-        auto &tensor = subGraph.allTensors.at(postNode->inputIndex.at(i));
+        MS_ASSERT(graphT.allTensors.size() > postNode->inputIndex.at(i));
+        auto &tensor = graphT.allTensors.at(postNode->inputIndex.at(i));
         MS_ASSERT(tensor != nullptr);
         if (tensor->refCount == schema::NodeType_ValueNode) {
           continue;
@@ -117,9 +117,8 @@ std::unique_ptr<QuantParamT> GetOutTensorQuantParamArray(MetaGraphT &subGraph, s
         }
         return std::move(paramArray);
       }
-    }
+    }*/
   }
-  */
   return nullptr;
 }
 
@@ -167,11 +166,11 @@ std::unique_ptr<TensorT> CopyTensorDefT(const std::unique_ptr<TensorT> &oldTenso
   return std::move(newTensor);
 }
 
-size_t GetRefCount(MetaGraphT *subGraph, uint32_t tensorIdx) {
-  MS_ASSERT(subGraph != nullptr);
-  MS_ASSERT(subGraph->allTensors.size() > tensorIdx);
+size_t GetRefCount(MetaGraphT *graphT, uint32_t tensorIdx) {
+  MS_ASSERT(graphT != nullptr);
+  MS_ASSERT(graphT->allTensors.size() > tensorIdx);
   size_t refCount = 0;
-  for (auto &node : subGraph->nodes) {
+  for (auto &node : graphT->nodes) {
     MS_ASSERT(node != nullptr);
     if (IsContain(node->inputIndex, tensorIdx)) {
       refCount++;

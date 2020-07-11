@@ -21,7 +21,7 @@
 #include <string>
 #include "include/errorcode.h"
 #include "flatbuffers/flatbuffers.h"
-#include "mindspore/lite/schema/inner/model_generated.h"
+#include "schema/inner/model_generated.h"
 
 namespace mindspore {
 namespace lite {
