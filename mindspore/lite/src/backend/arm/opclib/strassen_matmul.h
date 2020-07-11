@@ -24,27 +24,26 @@
 #include "src/backend/arm/opclib/errorcode.h"
 #include "src/backend/arm/opclib/common_func.h"
 
-#define FP32_MATMUL_UINT BLOCK
-#define FP32_MATMUL_STEP TILE_NUM
+#define FP32_STRASSEN_UINT C4NUM
+#define FP32_STRASSEN_WEIGHT_UINT (C4NUM * C4NUM)
 #define FP32_STRASSEN_MAX_RECURSION 5
 
-/* row-major X col-major = row-major */
+/* hw*inc4  X  inc4*oc4 */
 struct StrassenMatMulParameter {
   OpParameter op_parameter;
-  int row_{};      /*  h * w    */
-  int col_{};      /*  oc       */
-  int deep_{};     /*  inc      */
-  int a_stride_{}; /*  inc      */
-  int b_stride_{}; /*  ic       */
-  int c_stride_{}; /*  oc       */
+  int row_{};      /*  h * w        */
+  int col_{};      /*  oc4 / 4      */
+  int deep_{};     /*  inc4 / 4     */
+  int a_stride_{}; /*  h * w * 4    */
+  int b_stride_{}; /*  inc4  * 4    */
+  int c_stride_{}; /*  h * w * 4    */
 };
 
 int RecursionMatmul(const float *a_ptr, const float *b_ptr, float *c_ptr, StrassenMatMulParameter *matmul_param,
-                    int max_recursion, int cur_recursion, float *a_host, float *b_host);
-int CommonMatMul(const float *a_ptr, const float *b_ptr, float *c_ptr, StrassenMatMulParameter *Matmul_param,
-                 float *a_host, float *b_host);
+                    int max_recursion, int cur_recursion);
+int CommonMatMul(const float *a_ptr, const float *b_ptr, float *c_ptr, StrassenMatMulParameter *Matmul_param);
 
 int StrassenMatmul(const float *a_ptr, const float *b_ptr, float *c_ptr, StrassenMatMulParameter *matmul_param,
-                   int max_recursion, int cur_recursion, float *a_host, float *b_host);
+                   int max_recursion, int cur_recursion);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_STRASSEN_MATMUL_H_
