@@ -21,9 +21,9 @@
 #include "ir/manager.h"
 #include "utils/log_adapter.h"
 #include "ir/func_graph_cloner.h"
-#include "pipeline/parse/parse.h"
+#include "pipeline/jit/parse/parse.h"
 #include "utils/graph_utils.h"
-#include "debug/draw.h"
+#include "mindspore/ccsrc/debug/draw.h"
 #include "./common.h"
 
 namespace mindspore {
