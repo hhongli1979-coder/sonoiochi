@@ -13,12 +13,13 @@
 # limitations under the License.
 # ============================================================================
 
-import pytest
-from mindspore.ops import operations as P
-from mindspore.nn import Cell
-from mindspore.common.tensor import Tensor
-import mindspore.context as context
 import numpy as np
+import pytest
+
+import mindspore.context as context
+from mindspore.common.tensor import Tensor
+from mindspore.nn import Cell
+from mindspore.ops import operations as P
 
 
 class NetAnd(Cell):
@@ -26,27 +27,31 @@ class NetAnd(Cell):
         super(NetAnd, self).__init__()
         self.logicaland = P.LogicalAnd()
 
-    def construct(self, x, y):
-        return self.logicaland(x, y)
+    def construct(self, input_x, input_y):
+        return self.logicaland(input_x, input_y)
+
 
 class NetOr(Cell):
     def __init__(self):
         super(NetOr, self).__init__()
         self.logicalor = P.LogicalOr()
 
-    def construct(self, x, y):
-        return self.logicalor(x, y)
+    def construct(self, input_x, input_y):
+        return self.logicalor(input_x, input_y)
+
 
 class NetNot(Cell):
     def __init__(self):
         super(NetNot, self).__init__()
         self.logicalnot = P.LogicalNot()
 
-    def construct(self, x):
-        return self.logicalnot(x)
+    def construct(self, input_x):
+        return self.logicalnot(input_x)
+
 
 x = np.array([True, False, False]).astype(np.bool)
 y = np.array([False]).astype(np.bool)
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
@@ -62,6 +67,7 @@ def test_logicaland():
     output = logicaland(Tensor(x), Tensor(y))
     assert np.all(output.asnumpy() == np.logical_and(x, y))
 
+
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
@@ -76,6 +82,7 @@ def test_logicalor():
     output = logicalor(Tensor(x), Tensor(y))
     assert np.all(output.asnumpy() == np.logical_or(x, y))
 
+
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
@@ -89,4 +96,3 @@ def test_logicalnot():
     logicalnot = NetNot()
     output = logicalnot(Tensor(x))
     assert np.all(output.asnumpy() == np.logical_not(x))
-

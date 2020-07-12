@@ -39,6 +39,8 @@ class Initializer:
     """
     def __init__(self, **kwargs):
         self._kwargs = kwargs
+        self.shape = None
+        self.dtype = None
 
     def _initialize(self, *kwargs):
         raise NotImplementedError('Must be overridden!')
@@ -46,6 +48,47 @@ class Initializer:
     def __call__(self, arr):
         return self._initialize(arr)
 
+    @property
+    def shape(self):
+        return self._shape
+
+    @shape.setter
+    def shape(self, shape):
+        self._shape = shape
+
+    @property
+    def dtype(self):
+        return self._dtype
+
+    @dtype.setter
+    def dtype(self, dtype):
+        self._dtype = dtype
+
+    def to_tensor(self, slice_index=None, shape=None):
+        """
+        Get the tensor format data of this Initializer.
+
+        Args:
+            slice_index (int): Slice index of a parameter's slices.
+                Used when initialize a slice of a parameter, it guarantee that
+                devices use the same slice can generate the same tensor.
+            shape (list[int]): Shape of the slice, used when initialize a slice of the parameter.
+        """
+        arr = None
+        if shape is None:
+            shape = self.shape
+
+        try:
+            arr = np.ndarray(shape)
+        except ValueError:
+            msg = "Error shape={}".format(shape)
+            logger.error(msg)
+            raise ValueError(msg)
+
+        if slice_index is not None:
+            np.random.seed(slice_index)
+        self.__call__(arr)
+        return Tensor(arr, dtype=self.dtype)
 
 def _register(*aliases):
     """Return the alias register."""
@@ -279,39 +322,48 @@ def initializer(init, shape=None, dtype=mstype.float32):
         dtype (:class:`mindspore.dtype`): The type of data in initialized tensor. Default: mindspore.float32.
 
     Returns:
-        Tensor, initialized tensor.
+        Union[Tensor, Initializer], When `init` is Tensor, the return is Tensor object,
+        otherwise the return is Initialize object.
 
     Examples:
         >>> tensor = initializer('ones', [1, 2, 3], mindspore.float32)
     """
     if not isinstance(init, (Tensor, numbers.Number, str, Initializer)):
-        raise TypeError('Unsupported init type.')
+        raise TypeError("Unsupported init type '{}'.".format(type(init)))
 
     if isinstance(init, Tensor):
-        init_shape = init.shape()
+        init_shape = init.shape
         shape = shape if isinstance(shape, (tuple, list)) else [shape]
         if shape is not None and init_shape != tuple(shape):
             raise ValueError("The shape of init should be same as variable shape, but got the shape of init {} and "
-                             "the variable shape {}.".format(list(init.shape()), shape))
+                             "the variable shape {}.".format(list(init.shape), shape))
         return init
 
-    try:
-        arr = np.ndarray(shape)
-    except ValueError:
-        msg = "Error shape={}".format(shape)
-        logger.error(msg)
-        raise ValueError(msg)
+    if isinstance(shape, list):
+        shape = tuple(shape)
+    elif isinstance(shape, numbers.Number):
+        shape = (shape,)
+
+    if isinstance(init, Initializer):
+        init.shape = init.shape if init.shape is not None else shape
+        init.dtype = init.dtype if init.dtype is not None else dtype
+        return init
+
+    if isinstance(init, str):
+        init_obj = _INITIALIZER_ALIAS[init.lower()]()
+        if init_obj is None:
+            raise ValueError("The class corresponding to '{}' was not found.".format(init))
+        init = init_obj
+        init.shape = shape
+        init.dtype = dtype
+        return init
 
     if isinstance(init, numbers.Number):
         init_obj = Constant(init)
-    elif isinstance(init, str):
-        init_obj = _INITIALIZER_ALIAS[init.lower()]()
-    else:
-        init_obj = init
-
-    init_obj(arr)
-    return Tensor(arr, dtype=dtype)
-
+        init_obj.shape = shape
+        init_obj.dtype = dtype
+        return init_obj
+    raise TypeError("Unsupported init type '{}'.".format(type(init)))
 
 __all__ = [
     'Initializer',

@@ -13,13 +13,15 @@
 # limitations under the License.
 # ============================================================================
 import numpy as np
-from mindspore.common.tensor import Tensor
-from mindspore.ops import operations as P
-from mindspore.nn import Cell
-from mindspore.ops.composite import GradOperation
+
 from mindspore import context
-import pytest
+from mindspore.common.tensor import Tensor
+from mindspore.nn import Cell
+from mindspore.ops import operations as P
+from mindspore.ops.composite import GradOperation
+
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+
 
 class Grad(Cell):
     def __init__(self, network):
@@ -27,9 +29,10 @@ class Grad(Cell):
         self.grad = GradOperation(name="get_all", get_all=True, sens_param=True)
         self.network = network
 
-    def construct(self, input, output_grad):
-        gout = self.grad(self.network)(input, output_grad)
+    def construct(self, input_, output_grad):
+        gout = self.grad(self.network)(input_, output_grad)
         return gout
+
 
 class Net(Cell):
     def __init__(self, begin, end, stride):
@@ -39,22 +42,24 @@ class Net(Cell):
         self.end = end
         self.stride = stride
 
-    def construct(self, input):
-        x = self.stridedslice(input, self.begin, self.end, self.stride)
+    def construct(self, input_):
+        x = self.stridedslice(input_, self.begin, self.end, self.stride)
         return x
 
-def me_stridedslice(input, begin, end, stride, gradients):
-    input_me = Tensor(input)
+
+def me_stridedslice(input_, begin, end, stride, gradients):
+    input_me = Tensor(input_)
     out_grad_me = Tensor(gradients)
     net_me = Grad(Net(begin, end, stride))
     net_me.set_train()
     out_grad = net_me(input_me, out_grad_me)
     print(out_grad.asnumpy())
 
+
 def test_grad_stridedslice_1d():
-    input = np.random.randn(2).astype(np.float32)
+    input_ = np.random.randn(2).astype(np.float32)
     begin = (0,)
     end = (2,)
     stride = (1,)
     gradients = np.random.randn(2).astype(np.float32)
-    me_stridedslice(input, begin, end, stride, gradients)
+    me_stridedslice(input_, begin, end, stride, gradients)

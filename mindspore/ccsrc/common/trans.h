@@ -31,12 +31,10 @@ namespace mindspore {
 namespace trans {
 struct TypeIdArgs {
   const void *data;
-  size_t src_size;
-  size_t dst_size;
-  TypeId src_type;
-  TypeId dst_type;
-  size_t src_shape_size;
-  size_t dst_shape_size;
+  size_t host_shape_size;  // Multiply each dimension elements. [a, b, c, d] => a*b*c*d
+  TypeId host_data_type;
+  TypeId device_data_type;
+  size_t data_size;
 };
 
 struct FormatArgs {
@@ -63,14 +61,19 @@ bool TransFormat(const FormatArgs &args, void *result);
 bool TransFormatFromDeviceToHost(const FormatArgs &args, void *result);
 
 // host to device
+bool NchwTo4D(const FormatArgs &args, void *result);
 bool NchwToFracZ(const FormatArgs &args, void *result);
 bool NchwToFracNz(const FormatArgs &args, void *result);
 bool NchwToNc1hwc0(const FormatArgs &args, void *result);
+bool NchwToFracZc04(const FormatArgs &args, void *result);
+bool NchwToNc1hwc04(const FormatArgs &args, void *result);
 bool NchwToC1hwncoc0(const FormatArgs &args, void *result);
 // device to host
+bool ToNchw(const FormatArgs &args, void *result);
 bool FracZToNchw(const FormatArgs &args, void *result);
 bool FracNzToNchw(const FormatArgs &args, void *result);
 bool Nc1hwc0ToNchw(const FormatArgs &args, void *result);
+bool Nc1hwc04ToNchw(const FormatArgs &args, void *result);
 bool C1hwncoc0ToNchw(const FormatArgs &args, void *result);
 }  // namespace trans
 }  // namespace mindspore

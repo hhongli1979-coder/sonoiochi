@@ -41,6 +41,7 @@ Status ConfigManager::FromJson(const nlohmann::json &j) {
   set_worker_connector_size(j.value("workerConnectorSize", worker_connector_size_));
   set_op_connector_size(j.value("opConnectorSize", op_connector_size_));
   set_seed(j.value("seed", seed_));
+  set_monitor_sampling_interval(j.value("monitorSamplingInterval", monitor_sampling_interval_));
   return Status::OK();
 }
 
@@ -48,7 +49,7 @@ Status ConfigManager::FromJson(const nlohmann::json &j) {
 Status ConfigManager::LoadFile(const std::string &settingsFile) {
   Status rc;
   if (!Path(settingsFile).Exists()) {
-    RETURN_STATUS_UNEXPECTED("File is not found");
+    RETURN_STATUS_UNEXPECTED("File is not found.");
   }
   // Some settings are mandatory, others are not (with default).  If a setting
   // is optional it will set a default value if the config is missing from the file.
@@ -59,14 +60,11 @@ Status ConfigManager::LoadFile(const std::string &settingsFile) {
     rc = FromJson(js);
   } catch (const nlohmann::json::type_error &e) {
     std::ostringstream ss;
-    ss << "Client settings failed to load:\n" << e.what();
+    ss << "Client file failed to load:\n" << e.what();
     std::string err_msg = ss.str();
     RETURN_STATUS_UNEXPECTED(err_msg);
   } catch (const std::exception &err) {
-    std::ostringstream ss;
-    ss << "Client settings failed to load:\n" << err.what();
-    std::string err_msg = ss.str();
-    RETURN_STATUS_UNEXPECTED(err_msg);
+    RETURN_STATUS_UNEXPECTED("Client file failed to load.");
   }
   return rc;
 }
@@ -88,5 +86,7 @@ void ConfigManager::set_op_connector_size(int32_t connector_size) { op_connector
 uint32_t ConfigManager::seed() const { return seed_; }
 
 void ConfigManager::set_seed(uint32_t seed) { seed_ = seed; }
+
+void ConfigManager::set_monitor_sampling_interval(uint32_t interval) { monitor_sampling_interval_ = interval; }
 }  // namespace dataset
 }  // namespace mindspore

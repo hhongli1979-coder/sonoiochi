@@ -40,6 +40,17 @@ namespace mindrecord {
 class TestShardOperator : public UT::Common {
  public:
   TestShardOperator() {}
+
+  void SetUp() override { ShardWriterImageNet(); }
+
+  void TearDown() override {
+    for (int i = 1; i <= 4; i++) {
+      string filename = std::string("./imagenet.shard0") + std::to_string(i);
+      string db_name = std::string("./imagenet.shard0") + std::to_string(i) + ".db";
+      remove(common::SafeCStr(filename));
+      remove(common::SafeCStr(db_name));
+    }
+  }
 };
 
 TEST_F(TestShardOperator, TestShardSampleBasic) {
@@ -52,7 +63,7 @@ TEST_F(TestShardOperator, TestShardSampleBasic) {
   std::vector<std::shared_ptr<ShardOperator>> ops;
   ops.push_back(std::make_shared<ShardSample>(kSampleCount));
   ShardReader dataset;
-  dataset.Open(file_name, 4, column_list, ops);
+  dataset.Open({file_name}, true, 4, column_list, ops);
   dataset.Launch();
 
   int i = 0;
@@ -78,7 +89,7 @@ TEST_F(TestShardOperator, TestShardSampleWrongNumber) {
   ops.push_back(std::make_shared<ShardSample>(kNum, kDen));
 
   ShardReader dataset;
-  dataset.Open(file_name, 4, column_list, ops);
+  dataset.Open({file_name}, true, 4, column_list, ops);
   dataset.Launch();
 
   int i = 0;
@@ -104,7 +115,7 @@ TEST_F(TestShardOperator, TestShardSampleRatio) {
   ops.push_back(std::make_shared<ShardSample>(kNum, kDen));
 
   ShardReader dataset;
-  dataset.Open(file_name, 4, column_list, ops);
+  dataset.Open({file_name}, true, 4, column_list, ops);
   dataset.Launch();
 
   int i = 0;
@@ -128,12 +139,9 @@ TEST_F(TestShardOperator, TestShardSamplePartition) {
   const int kPar = 2;
   std::vector<std::shared_ptr<ShardOperator>> ops;
   ops.push_back(std::make_shared<ShardSample>(kNum, kDen, kPar));
-  auto partitions = std::dynamic_pointer_cast<ShardSample>(ops[0])->get_partitions();
-  ASSERT_TRUE(partitions.first == 4);
-  ASSERT_TRUE(partitions.second == 2);
 
   ShardReader dataset;
-  dataset.Open(file_name, 4, column_list, ops);
+  dataset.Open({file_name}, true, 4, column_list, ops);
   dataset.Launch();
 
   int i = 0;
@@ -157,7 +165,7 @@ TEST_F(TestShardOperator, TestShardPkSamplerBasic) {
   ops.push_back(std::make_shared<ShardPkSample>("label", 2));
 
   ShardReader dataset;
-  dataset.Open(file_name, 4, column_list, ops);
+  dataset.Open({file_name},true, 4, column_list, ops);
   dataset.Launch();
 
   int i = 0;
@@ -165,7 +173,7 @@ TEST_F(TestShardOperator, TestShardPkSamplerBasic) {
     auto x = dataset.GetNext();
     if (x.empty()) break;
     std::cout << "index: " << i << ", filename: " << common::SafeCStr((std::get<1>(x[0]))["file_name"])
-                 << ", label: " << common::SafeCStr((std::get<1>(x[0]))["label"].dump()) << std::endl;
+              << ", label: " << common::SafeCStr((std::get<1>(x[0]))["label"].dump()) << std::endl;
     i++;
   }
   dataset.Finish();
@@ -182,7 +190,7 @@ TEST_F(TestShardOperator, TestShardPkSamplerNumClass) {
   ops.push_back(std::make_shared<ShardPkSample>("label", 2, 3, 0));
 
   ShardReader dataset;
-  dataset.Open(file_name, 4, column_list, ops);
+  dataset.Open({file_name},true, 4, column_list, ops);
   dataset.Launch();
 
   int i = 0;
@@ -191,7 +199,7 @@ TEST_F(TestShardOperator, TestShardPkSamplerNumClass) {
     if (x.empty()) break;
 
     std::cout << "index: " << i << ", filename: " << common::SafeCStr((std::get<1>(x[0]))["file_name"])
-                 << ", label: " << common::SafeCStr((std::get<1>(x[0]))["label"].dump()) << std::endl;
+              << ", label: " << common::SafeCStr((std::get<1>(x[0]))["label"].dump()) << std::endl;
     i++;
   }
   dataset.Finish();
@@ -212,7 +220,7 @@ TEST_F(TestShardOperator, TestShardCategory) {
   ops.push_back(std::make_shared<ShardCategory>(categories));
 
   ShardReader dataset;
-  dataset.Open(file_name, 4, column_list, ops);
+  dataset.Open({file_name}, true, 4, column_list, ops);
   dataset.Launch();
 
   int i = 0;
@@ -243,7 +251,7 @@ TEST_F(TestShardOperator, TestShardShuffle) {
   ops.push_back(std::make_shared<ShardShuffle>(1));
 
   ShardReader dataset;
-  dataset.Open(file_name, 16, column_list, ops);
+  dataset.Open({file_name}, true, 16, column_list, ops);
   dataset.Launch();
 
   int i = 0;
@@ -268,7 +276,7 @@ TEST_F(TestShardOperator, TestShardSampleShuffle) {
   ops.push_back(std::make_shared<ShardShuffle>(1));
 
   ShardReader dataset;
-  dataset.Open(file_name, 4, column_list, ops);
+  dataset.Open({file_name}, true, 4, column_list, ops);
   dataset.Launch();
 
   int i = 0;
@@ -295,7 +303,7 @@ TEST_F(TestShardOperator, TestShardShuffleSample) {
   ops.push_back(std::make_shared<ShardSample>(kSampleSize));
 
   ShardReader dataset;
-  dataset.Open(file_name, 4, column_list, ops);
+  dataset.Open({file_name}, true,  4, column_list, ops);
   dataset.Launch();
 
   int i = 0;
@@ -322,7 +330,7 @@ TEST_F(TestShardOperator, TestShardSampleShuffleSample) {
   ops.push_back(std::make_shared<ShardSample>(35));
 
   ShardReader dataset;
-  dataset.Open(file_name, 4, column_list, ops);
+  dataset.Open({file_name}, true, 4, column_list, ops);
   dataset.Launch();
 
   int i = 0;
@@ -346,11 +354,11 @@ TEST_F(TestShardOperator, TestShardShuffleCompare) {
   ops.push_back(std::make_shared<ShardShuffle>(1));
 
   ShardReader dataset;
-  dataset.Open(file_name, 4, column_list, ops);
+  dataset.Open({file_name}, true,  4, column_list, ops);
   dataset.Launch();
 
   ShardReader compare_dataset;
-  compare_dataset.Open(file_name, 4, column_list);
+  compare_dataset.Open({file_name},true, 4, column_list);
   compare_dataset.Launch();
 
   int i = 0;
@@ -385,7 +393,7 @@ TEST_F(TestShardOperator, TestShardCategoryShuffle1) {
   ops.push_back(std::make_shared<ShardShuffle>(21));
 
   ShardReader dataset;
-  dataset.Open(file_name, 4, column_list, ops);
+  dataset.Open({file_name}, true, 4, column_list, ops);
   dataset.Launch();
 
   int i = 0;
@@ -419,7 +427,7 @@ TEST_F(TestShardOperator, TestShardCategoryShuffle2) {
   ops.push_back(std::make_shared<ShardCategory>(categories));
 
   ShardReader dataset;
-  dataset.Open(file_name, 4, column_list, ops);
+  dataset.Open({file_name}, true, 4, column_list, ops);
   dataset.Launch();
 
   int i = 0;
@@ -453,7 +461,7 @@ TEST_F(TestShardOperator, TestShardCategorySample) {
   ops.push_back(std::make_shared<ShardCategory>(categories));
 
   ShardReader dataset;
-  dataset.Open(file_name, 4, column_list, ops);
+  dataset.Open({file_name},true, 4, column_list, ops);
   dataset.Launch();
 
   int i = 0;
@@ -491,7 +499,7 @@ TEST_F(TestShardOperator, TestShardCategorySampleShuffle) {
   ops.push_back(std::make_shared<ShardShuffle>(100));
 
   ShardReader dataset;
-  dataset.Open(file_name, 4, column_list, ops);
+  dataset.Open({file_name}, true, 4, column_list, ops);
   dataset.Launch();
 
   int i = 0;

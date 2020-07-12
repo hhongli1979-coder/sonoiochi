@@ -128,7 +128,7 @@ class Validator:
 
     @staticmethod
     def check_number(arg_name, arg_value, value, rel, prim_name):
-        """Integer value judgment."""
+        """Number value judgment."""
         rel_fn = Rel.get_fns(rel)
         if not rel_fn(arg_value, value):
             rel_str = Rel.get_strs(rel).format(value)
@@ -206,11 +206,11 @@ class Validator:
         def _check_tensor_type(arg):
             arg_key, arg_val = arg
             elem_type = arg_val
-            type_names = []
             if not elem_type in valid_values:
+                type_names = []
                 for t in valid_values:
                     type_names.append(str(t))
-                types_info = '[' + ", ".join(type_names) + ']'
+                types_info = '[' + ', '.join(type_names) + ']'
                 raise TypeError(f'For \'{prim_name}\' type of `{arg_key}` should be in {types_info},'
                                 f' but got {elem_type}.')
             return (arg_key, elem_type)
@@ -299,15 +299,18 @@ class Validator:
         def get_typename(t):
             return t.__name__ if hasattr(t, '__name__') else str(t)
 
+        if isinstance(arg_type, type(mstype.tensor)):
+            arg_type = arg_type.element_type()
+
         if arg_type in valid_types:
             return arg_type
         type_names = [get_typename(t) for t in valid_types]
         msg_prefix = f'For \'{prim_name}\' the' if prim_name else 'The'
         if len(valid_types) == 1:
-            raise ValueError(f'{msg_prefix} type of `{arg_name}` should be {type_names[0]},'
-                             f' but got {get_typename(arg_type)}.')
-        raise ValueError(f'{msg_prefix} type of `{arg_name}` should be one of {type_names},'
-                         f' but got {get_typename(arg_type)}.')
+            raise TypeError(f'{msg_prefix} type of `{arg_name}` should be {type_names[0]},'
+                            f' but got {get_typename(arg_type)}.')
+        raise TypeError(f'{msg_prefix} type of `{arg_name}` should be one of {type_names},'
+                        f' but got {get_typename(arg_type)}.')
 
     @staticmethod
     def check_float_legal_value(arg_name, arg_value, prim_name):
@@ -318,6 +321,15 @@ class Validator:
                 raise ValueError(f"{msg_prefix} `{arg_name}` must be legal value, but got {arg_value}.")
             return arg_value
         raise TypeError(f"{msg_prefix} `{arg_name}` must be float.")
+
+    @staticmethod
+    def check_reduce_shape(ori_shape, shape, axis, prim_name):
+        """Checks whether shape is ori_shape reduced on axis"""
+        axis = axis if isinstance(axis, Iterable) else (axis,)
+        exp_shape = [ori_shape[i] for i in range(len(ori_shape)) if i not in axis]
+        if list(shape) != exp_shape:
+            raise ValueError(f'For {prim_name}, {ori_shape} reduce on {axis} should be '
+                             f'{tuple(exp_shape)}, but got {shape}.')
 
 
 class ParamValidator:
@@ -417,8 +429,8 @@ class ParamValidator:
             """func for raising error message when check failed"""
             type_names = [t.__name__ for t in valid_types]
             num_types = len(valid_types)
-            raise ValueError(f'The type of `{arg_name}` should be {"one of " if num_types > 1 else ""}'
-                             f'{type_names if num_types > 1 else type_names[0]}, but got {type(arg_value).__name__}.')
+            raise TypeError(f'The type of `{arg_name}` should be {"one of " if num_types > 1 else ""}'
+                            f'{type_names if num_types > 1 else type_names[0]}, but got {type(arg_value).__name__}.')
 
         if isinstance(arg_value, type(mstype.tensor)):
             arg_value = arg_value.element_type()
@@ -581,6 +593,17 @@ def check_bool(input_param):
     raise TypeError("Input type must be bool!")
 
 
+def check_string(input_param, valid_values):
+    """String type judgment."""
+    if isinstance(input_param, str) and input_param in valid_values:
+        return input_param
+    if len(valid_values) == 1:
+        raise ValueError(f'Input should be str and must be {valid_values[0]},'
+                         f' but got {input_param}.')
+    raise ValueError(f'Input should be str and must be one of {valid_values},'
+                     f' but got {input_param}.')
+
+
 def check_input_format(input_param):
     """Judge input format."""
     if input_param == "NCHW":
@@ -651,30 +674,6 @@ def check_output_data(data):
     """Output data check."""
     if not data:
         raise RuntimeError('Executor return data ' + str(data) + ', please check your net or input data.')
-
-
-def check_axis_type_int(axis):
-    """Check axis type."""
-    if not isinstance(axis, int):
-        raise TypeError('Wrong type for axis, should be int.')
-
-
-def check_axis_range(axis, rank):
-    """Check axis range."""
-    if not -rank <= axis < rank:
-        raise ValueError('The axis should be in range [{}, {}),'' but got {}.'.format(-rank, rank, axis))
-
-
-def check_attr_int(attr_name, attr):
-    """Check int type."""
-    if not isinstance(attr, int):
-        raise TypeError("The attr {} should be int, but got {}.".format(attr_name, type(attr)))
-
-
-def check_t_in_range(t):
-    """Check input range."""
-    if t not in (mstype.float16, mstype.float32, mstype.float64, mstype.int32, mstype.int64):
-        raise ValueError("The param T should be (float16, float32, float64, int32, int64).")
 
 
 once = _expand_tuple(1)

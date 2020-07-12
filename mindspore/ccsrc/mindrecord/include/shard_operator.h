@@ -17,6 +17,7 @@
 #ifndef MINDRECORD_INCLUDE_SHARD_OPERATOR_H_
 #define MINDRECORD_INCLUDE_SHARD_OPERATOR_H_
 
+#include <memory>
 #include "mindrecord/include/shard_task.h"
 
 namespace mindspore {
@@ -26,25 +27,36 @@ class ShardOperator {
   virtual ~ShardOperator() = default;
 
   MSRStatus operator()(ShardTask &tasks) {
-    if (SUCCESS != this->pre_execute(tasks)) {
+    if (SUCCESS != this->PreExecute(tasks)) {
       return FAILED;
     }
-    if (SUCCESS != this->execute(tasks)) {
+    if (SUCCESS != this->Execute(tasks)) {
       return FAILED;
     }
-    if (SUCCESS != this->suf_execute(tasks)) {
+    if (SUCCESS != this->SufExecute(tasks)) {
       return FAILED;
     }
     return SUCCESS;
   }
+  virtual bool HasChildOp() { return child_op_ != nullptr; }
 
-  virtual MSRStatus pre_execute(ShardTask &tasks) { return SUCCESS; }
+  virtual MSRStatus SetChildOp(std::shared_ptr<ShardOperator> child_op) {
+    if (child_op != nullptr) child_op_ = child_op;
+    return SUCCESS;
+  }
 
-  virtual MSRStatus execute(ShardTask &tasks) = 0;
+  virtual std::shared_ptr<ShardOperator> GetChildOp() { return child_op_; }
 
-  virtual MSRStatus suf_execute(ShardTask &tasks) { return SUCCESS; }
+  virtual MSRStatus PreExecute(ShardTask &tasks) { return SUCCESS; }
 
-  virtual int64_t GetNumSamples(int64_t dataset_size, int64_t num_classes) { return -1; }
+  virtual MSRStatus Execute(ShardTask &tasks) = 0;
+
+  virtual MSRStatus SufExecute(ShardTask &tasks) { return SUCCESS; }
+
+  virtual int64_t GetNumSamples(int64_t dataset_size, int64_t num_classes) { return 0; }
+
+ private:
+  std::shared_ptr<ShardOperator> child_op_ = nullptr;
 };
 }  // namespace mindrecord
 }  // namespace mindspore

@@ -20,19 +20,22 @@ namespace mindspore {
 namespace dataset {
 Status Semaphore::P() {
   std::unique_lock<std::mutex> lck(mutex_);
-  return (wait_cond_.Wait(&lck, [this]() { return value_ != 0; }));
+  RETURN_IF_NOT_OK(wait_cond_.Wait(&lck, [this]() { return value_ > 0; }));
+  --value_;
+  return Status::OK();
 }
-
 void Semaphore::V() {
   std::unique_lock<std::mutex> lck(mutex_);
   ++value_;
   wait_cond_.NotifyOne();
 }
-
-void Semaphore::Register(TaskGroup *vg) { (void)wait_cond_.Register(vg->GetIntrpService()); }
-
+int Semaphore::Peek() {
+  std::unique_lock<std::mutex> lck(mutex_);
+  return value_;
+}
+Status Semaphore::Register(TaskGroup *vg) { return wait_cond_.Register(vg->GetIntrpService()); }
 Status Semaphore::Deregister() { return (wait_cond_.Deregister()); }
-
 void Semaphore::ResetIntrpState() { wait_cond_.ResetIntrpState(); }
+
 }  // namespace dataset
 }  // namespace mindspore

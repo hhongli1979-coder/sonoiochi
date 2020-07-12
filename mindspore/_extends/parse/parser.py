@@ -19,6 +19,7 @@
 import ast
 import types
 import inspect
+import hashlib
 from textwrap import dedent
 from dataclasses import is_dataclass
 import asttokens
@@ -69,6 +70,10 @@ parse_expr_statement_white_list = (
     "append",
 )
 
+def create_slice_obj(start, end, step):
+    """Create slice object"""
+    return slice(start, end, step)
+
 
 def parse_cb(func, parse_method=None):
     """Implements the function of parse."""
@@ -92,7 +97,10 @@ def get_parse_method_of_class(obj, parse_method=None):
         method_name = parse_method
     else:
         if isinstance(obj, nn.Cell):
-            method_name = "construct"
+            if obj.enable_hook:
+                method_name = "_hook_construct"
+            else:
+                method_name = "construct"
     if method_name is not None:
         if hasattr(obj, method_name):
             method = getattr(obj, method_name)
@@ -196,6 +204,14 @@ def get_object_key(obj):
         obj_id = instance_id + obj_id
     return obj_id, obj_key
 
+def get_default_input(obj):
+    if hasattr(obj, '__parameter__'):
+        return obj.default_input
+    if isinstance(obj, tuple):
+        convert = lambda x: x.default_input if hasattr(x, '__parameter__') else x
+        args = tuple(convert(x) for x in obj)
+        return args
+    return obj
 
 def is_class_member(node):
     """Check the attr is class member variable."""
@@ -208,6 +224,9 @@ def is_class_member(node):
             return True
     return False
 
+def get_obj_id(obj):
+    """Get the obj id."""
+    return str(id(obj))
 
 def get_obj_type(obj):
     """Get the obj type."""
@@ -301,7 +320,6 @@ def get_dataclass_methods(cls):
                if isinstance(getattr(cls, name), (types.FunctionType,))}
     return methods
 
-
 class Parser:
     """
     Parser python code to ast tree.
@@ -309,11 +327,14 @@ class Parser:
     Args:
         fn(FunctionType/MethodType): Need parse object instance.
         parse_method(ExtendInfoOfParseObj): Extend information for parse the function.
+        ast_cache: Dictionary for caching ast tree.
     """
+    ast_cache = {}
+
     def __init__(self, fn: (types.FunctionType, types.MethodType), parse_method=None) -> None:
         self.fn = fn
         self.parse_method = parse_method
-        _, self.line_offset = inspect.getsourcelines(self.fn)
+        self.line_offset = 0
         self.filename: str = inspect.getfile(self.fn)
 
         # Used to resolve the function's globals Namespace.
@@ -329,12 +350,17 @@ class Parser:
         logger.debug("fn = %r", self.fn)
         tree = None
         if isinstance(self.fn, (types.FunctionType, types.MethodType)):
-            original_src = inspect.getsource(self.fn)
-            src = dedent(original_src)
-            self.col_offset = \
-                len(original_src.split('\n')[0]) - len(src.split('\n')[0])
-            logger.debug("get source = %s", src)
-            tree = asttokens.ASTTokens(src, parse=True).tree
+            lines, self.line_offset = inspect.getsourcelines(self.fn)
+            original_src = ''.join(lines)
+            hexstr = hashlib.sha256(original_src.encode()).hexdigest()
+            tree = Parser.ast_cache.get(hexstr)
+            if not tree:
+                src = dedent(original_src)
+                self.col_offset = \
+                    len(original_src.split('\n')[0]) - len(src.split('\n')[0])
+                logger.debug("get source = %s", src)
+                tree = asttokens.ASTTokens(src, parse=True).tree
+                Parser.ast_cache[hexstr] = tree
         else:
             logger.error("Fn type is invalid")
         return tree

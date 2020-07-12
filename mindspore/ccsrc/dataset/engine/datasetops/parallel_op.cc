@@ -15,24 +15,19 @@
  */
 #include "dataset/engine/datasetops/parallel_op.h"
 
-#include <cstdint>
 #include <iostream>
-#include <map>
 #include <utility>
-#include "dataset/engine/data_schema.h"
 #include "dataset/engine/datasetops/dataset_op.h"
 #include "dataset/engine/execution_tree.h"
 #include "dataset/core/config_manager.h"
 #include "dataset/engine/db_connector.h"
-
-#include "dataset/engine/datasetops/source/storage_client.h"
 #include "dataset/util/task_manager.h"
 
 namespace mindspore {
 namespace dataset {
 // Constructor
-ParallelOp::ParallelOp(int32_t num_workers, int32_t op_connector_size)
-    : DatasetOp(op_connector_size),
+ParallelOp::ParallelOp(int32_t num_workers, int32_t op_connector_size, std::shared_ptr<Sampler> sampler)
+    : DatasetOp(op_connector_size, sampler),
       num_workers_(num_workers),
       num_producers_(num_workers),
       worker_connector_size_(1),
@@ -55,12 +50,16 @@ Status ParallelOp::CreateWorkerConnector(int32_t worker_connector_size) {
 
 // A print method typically used for debugging
 void ParallelOp::Print(std::ostream &out, bool show_all) const {
-  // Call base class printer first
-  DatasetOp::Print(out, show_all);
-
-  // Then show our own stuff
-  out << "ParallelOp:";
-  out << "\n  Num workers                   : " << num_workers_ << "\n";
+  // Summary 1-liner print
+  if (!show_all) {
+    out << " [workers: " << num_workers_ << "]";
+    // Call super class printer
+    DatasetOp::Print(out, show_all);
+  } else {
+    // Detailed print
+    DatasetOp::Print(out, show_all);
+    out << "\nNum workers: " << num_workers_;
+  }
 }
 
 // Override base class reset to provide reset actions specific to the ParallelOp class.

@@ -16,10 +16,12 @@
 """Component that Check if the function raises the expected Exception."""
 
 import sys
+
 import pytest
 
 from ...components.icomponent import IExectorComponent
 from ...utils import keyword
+
 
 class CheckExceptionsEC(IExectorComponent):
     """
@@ -32,11 +34,12 @@ class CheckExceptionsEC(IExectorComponent):
             'error_keywords': ['TensorAdd', 'shape']
         }
     """
-    def run_function(self, function, inputs, verification_set):
-        f = function[keyword.block]
-        args = inputs[keyword.desc_inputs]
-        e = function.get(keyword.exception, Exception)
-        error_kws = function.get(keyword.error_keywords, None)
+
+    def __call__(self):
+        f = self.function[keyword.block]
+        args = self.inputs[keyword.desc_inputs]
+        e = self.function.get(keyword.exception, Exception)
+        error_kws = self.function.get(keyword.error_keywords, None)
         try:
             with pytest.raises(e) as exec_info:
                 f(*args)
@@ -44,4 +47,4 @@ class CheckExceptionsEC(IExectorComponent):
             raise Exception(f"Expect {e}, but got {sys.exc_info()[0]}")
         if error_kws and any(keyword not in str(exec_info.value) for keyword in error_kws):
             raise ValueError('Error message `{}` does not contain all keywords `{}`'.format(
-                             str(exec_info.value), error_kws))
+                str(exec_info.value), error_kws))

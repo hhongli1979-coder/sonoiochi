@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,9 +18,9 @@
 #include <utility>
 #include <fstream>
 #include <sstream>
+#include <climits>
 #include "ir/anf.h"
-#include "pipeline/parse/parse.h"
-#include "pipeline/parse/python_adapter.h"
+#include "utils/convert_utils_base.h"
 
 namespace mindspore {
 std::string HighLightLine(const std::string &line, int col_begin, int col_end, SourceLineTip tip) {
@@ -126,10 +126,10 @@ int64_t DebugInfo::debug_id() {
 }
 
 int64_t DebugInfo::unique_id_through_copy() const {
-  TraceInfoPtr trace_info = const_cast<DebugInfo *>(this)->trace_info();
-  if (trace_info != nullptr) {
-    if (trace_info->isa<TraceCopy>() && trace_info->debug_info() != nullptr) {
-      return trace_info->debug_info()->unique_id_through_copy();
+  auto info = trace_info();
+  if (info != nullptr) {
+    if (info->isa<TraceCopy>() && info->debug_info() != nullptr) {
+      return info->debug_info()->unique_id_through_copy();
     }
   }
   return unique_id();

@@ -24,16 +24,17 @@ bn_training_update_grad_op_info = TBERegOp("BNTrainingUpdateGrad") \
     .kernel_name("bn_training_update_grad") \
     .partial_flag(True) \
     .attr("epsilon", "optional", "float", "all") \
-    .input(0, "grads", False, "required", "all") \
-    .input(1, "x", False, "required", "all") \
+    .input(0, "grads", False, "required", "all", reshape_type="NC") \
+    .input(1, "x", False, "required", "all", reshape_type="NC") \
     .input(2, "batch_mean", False, "required", "all") \
     .input(3, "batch_variance", False, "required", "all") \
     .output(0, "diff_scale", False, "required", "all") \
     .output(1, "diff_offset", False, "required", "all") \
-    .dtype_format(DataType.F16_5HD, DataType.F16_5HD, DataType.F32_5HD, DataType.F32_5HD,
-                  DataType.F32_5HD, DataType.F32_5HD) \
-    .dtype_format(DataType.F32_5HD, DataType.F32_5HD, DataType.F32_5HD, DataType.F32_5HD,
-                  DataType.F32_5HD, DataType.F32_5HD) \
+    .op_pattern("dynamicFormat") \
+    .dtype_format(DataType.F16_None, DataType.F16_None, DataType.F32_None, DataType.F32_None,
+                  DataType.F32_None, DataType.F32_None) \
+    .dtype_format(DataType.F32_None, DataType.F32_None, DataType.F32_None, DataType.F32_None,
+                  DataType.F32_None, DataType.F32_None) \
     .get_op_info()
 
 

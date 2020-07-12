@@ -22,20 +22,25 @@ namespace mindspore {
 namespace dataset {
 class TaskGroup;
 
+/// \brief A counting semaphore. There are two external functions P and V. P decrements the internal count and will be
+/// blocked if the count is 0 (zero). V increments the internal count and wake up one of the waiters.
 class Semaphore {
  public:
+  /// \brief Constructor
+  /// \param init Initial value of the internal counter.
   explicit Semaphore(int init) : value_(init) {}
 
   virtual ~Semaphore() {}
-
+  /// \brief Decrement the internal counter. Will be blocked if the value is 0.
+  /// \return Error code. Can get interrupt.
   Status P();
-
+  /// \brief Increment the internal counter. Wakeup on of the watiers if any.
   void V();
-
-  void Register(TaskGroup *vg);
-
+  /// \brief Peek the internal value
+  /// \return The internal value
+  int Peek();
+  Status Register(TaskGroup *vg);
   Status Deregister();
-
   void ResetIntrpState();
 
  private:

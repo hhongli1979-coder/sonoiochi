@@ -73,7 +73,7 @@ class Connector {
   // @param queue_capacity The number of element (DataBuffer) for each queue.
   Connector(int32_t n_producers, int32_t n_consumers, int32_t queue_capacity)
       : num_producers_(n_producers), num_consumers_(n_consumers) {
-    MS_LOG(INFO) << "A connector is created with " << n_producers << " producers and " << n_consumers << " consumers.";
+    MS_LOG(DEBUG) << "A connector is created with " << n_producers << " producers and " << n_consumers << " consumers.";
     my_name_ = Services::GetUniqueID();
     // We require the consumers to have ids sequentially from 0 to the num_consumers_-1,
     // Otherwise a ordered list of consumer ids have to be passed here. (not implemented yet)
@@ -97,13 +97,15 @@ class Connector {
   virtual Status Pop(int32_t worker_id,  // The worker-id of the caller. See the requirement at the top of this file.
                      T *result) noexcept {
     {
-      DS_ASSERT(worker_id < num_consumers_);
+      MS_ASSERT(worker_id < num_consumers_);
       std::unique_lock<std::mutex> lk(m_);
       RETURN_IF_NOT_OK(cv_.Wait(&lk, [this, worker_id]() { return expect_consumer_ == worker_id; }));
       RETURN_IF_NOT_OK(queues_[pop_from_]->PopFront(result));
       pop_from_ = (pop_from_ + 1) % num_producers_;
+      out_buffers_count_++;
       expect_consumer_ = (expect_consumer_ + 1) % num_consumers_;
     }
+
     cv_.NotifyAll();
     return Status::OK();
   }
@@ -114,10 +116,12 @@ class Connector {
   // @param worker_id The id of a worker thread calling this method.
   // @param el A const lvalue element to be passed/added/pushed.
   Status Push(int32_t worker_id, const T &el) noexcept {
-    DS_ASSERT(worker_id < static_cast<int32_t>(queues_.size()));
-    DS_ASSERT(queues_[worker_id] != nullptr);
+    MS_ASSERT(worker_id < static_cast<int32_t>(queues_.size()));
+    MS_ASSERT(queues_[worker_id] != nullptr);
     return (queues_[worker_id]->Add(el));
   }
+
+  auto out_buffers_count() const { return out_buffers_count_.load(); }
 
   // Add an element into the DbConnector without the overhead of synchronization.
   // It may block when the internal queue is full.
@@ -125,8 +129,8 @@ class Connector {
   // @param worker_id The id of a worker thread calling this method.
   // @param el An element to be passed/added/pushed.
   virtual Status Push(int32_t worker_id, T &&el) noexcept {
-    DS_ASSERT(worker_id < static_cast<int32_t>(queues_.size()));
-    DS_ASSERT(queues_[worker_id] != nullptr);
+    MS_ASSERT(worker_id < static_cast<int32_t>(queues_.size()));
+    MS_ASSERT(queues_[worker_id] != nullptr);
     return (queues_[worker_id]->Add(std::forward<T>(el)));
   }
 
@@ -138,7 +142,8 @@ class Connector {
     }
     expect_consumer_ = 0;
     pop_from_ = 0;
-    MS_LOG(INFO) << "Connector counters reset.";
+    out_buffers_count_ = 0;
+    MS_LOG(DEBUG) << "Connector counters reset.";
   }
 
   void Print(std::ostream &out, bool showAll) const {
@@ -150,6 +155,23 @@ class Connector {
   friend std::ostream &operator<<(std::ostream &out, const Connector &con) {
     con.print(out, false);
     return out;
+  }
+
+  // Get current size of connector.
+  int32_t size() const {
+    int32_t size = 0;
+    for (int32_t i = 0; i < queues_.size(); ++i) {
+      size += queues_[i]->size();
+    }
+    return size;
+  }
+
+  int32_t capacity() const {
+    int32_t capacity = 0;
+    for (int32_t i = 0; i < queues_.size(); ++i) {
+      capacity += queues_[i]->capacity();
+    }
+    return capacity;
   }
 
   // Register the internal resources with Task group for interruption service.
@@ -181,6 +203,7 @@ class Connector {
   // Used in the Pop(), when a thread call pop() but it is not the expect_consumer_.
   std::mutex m_;
   CondVar cv_;
+  std::atomic<std::int64_t> out_buffers_count_ = 0;
 };
 }  // namespace dataset
 }  // namespace mindspore

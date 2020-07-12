@@ -15,6 +15,7 @@
  */
 
 #include "common/common_test.h"
+#include "ir/param_value.h"
 #include "operator/ops.h"
 #include "session/kernel_graph.h"
 #include "session/anf_runtime_algorithm.h"
@@ -589,7 +590,8 @@ TEST_F(AnfRuntimeAlgorithmTest, SetOutputInferTypeAndShape) {
   std::vector<TypeId> none_types = {};
   std::vector<std::vector<size_t>> none_shapes = {};
   EXPECT_THROW(AnfAlgo::SetOutputInferTypeAndShape(none_types, none_shapes, nullptr), std::runtime_error);
-  EXPECT_THROW(AnfAlgo::SetOutputInferTypeAndShape(none_types, none_shapes, add.get()), std::runtime_error);
+  AnfAlgo::SetOutputInferTypeAndShape(none_types, none_shapes, add.get());
+  EXPECT_EQ((*add->abstract()), abstract::AbstractNone());
   // set single input
   std::vector<TypeId> single_types = {kFloat32->type_id()};
   std::vector<std::vector<size_t>> single_shapes = {{2, 32, 224, 224}};
@@ -644,9 +646,9 @@ TEST_F(AnfRuntimeAlgorithmTest, GetKernelType) {
   auto d_kernel_info = add->kernel_info();
   MS_EXCEPTION_IF_NULL(d_kernel_info);
   KernelBuildInfoBuilder builder;
-  builder.SetKernelType(AUTO_DIFF_KERNEL);
+  builder.SetKernelType(AKG_KERNEL);
   d_kernel_info->set_select_kernel_build_info(builder.Build());
-  EXPECT_EQ(AnfAlgo::GetKernelType(add), AUTO_DIFF_KERNEL);
+  EXPECT_EQ(AnfAlgo::GetKernelType(add), AKG_KERNEL);
   EXPECT_THROW(AnfAlgo::GetKernelType(nullptr), std::runtime_error);
 }
 
@@ -762,10 +764,10 @@ TEST_F(AnfRuntimeAlgorithmTest, IsRealCNodeKernel) {
 
 TEST_F(AnfRuntimeAlgorithmTest, IsParameterWeight) {
   auto kernel_graph = std::make_shared<KernelGraph>();
-  py::object obj;
   auto parameter_node = kernel_graph->add_parameter();
   MS_EXCEPTION_IF_NULL(parameter_node);
-  parameter_node->set_default_param(obj);
+  auto param_value_new = std::make_shared<ParamValue>();
+  parameter_node->set_default_param(param_value_new);
   EXPECT_TRUE(AnfAlgo::IsParameterWeight(parameter_node));
   EXPECT_THROW(AnfAlgo::IsParameterWeight(nullptr), std::runtime_error);
 }

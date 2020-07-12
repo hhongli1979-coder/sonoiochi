@@ -17,7 +17,7 @@
 #include <fstream>
 #include "mindspore/ccsrc/kernel/kernel.h"
 #include "kernel/kernel.h"
-#include "kernel/akg/akgkernelbuild.h"
+#include "kernel/akg/akg_kernel_build.h"
 #include "nlohmann/json.hpp"
 #include "securec/include/securec.h"
 #include "pipeline/parse/python_adapter.h"
@@ -50,6 +50,8 @@ bool CheckHash(const std::string &json_file, const std::string &bin_file, const 
 }  // namespace
 
 const std::string KernelPack::Serialize() const {
+  MS_EXCEPTION_IF_NULL(json_);
+  MS_EXCEPTION_IF_NULL(kernel_);
   std::string buffer;
   (void)buffer.append((const char *)json_, json_->len + sizeof(json_->len));
   (void)buffer.append((const char *)kernel_, kernel_->len + sizeof(kernel_->len));

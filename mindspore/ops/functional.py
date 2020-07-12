@@ -21,16 +21,19 @@ from mindspore.common._register_for_tensor import tensor_operator_registry
 from .primitive import Primitive
 from . import operations as P
 from .operations import _grad_ops
+from .._extends import builtin_operations as BP
 
 typeof = Primitive('typeof')
 hastype = Primitive('hastype')
 cast = P.Cast()
 dtype = P.DType()
+isconstant = Primitive('is_constant')
 
 
 issubclass_ = P.IsSubClass()
 isinstance_ = P.IsInstance()
 fill = P.Fill()
+tile = P.Tile()
 select = P.Select()
 size = P.Size()
 ones_like = P.OnesLike()
@@ -56,6 +59,7 @@ tensor_pow = P.Pow()
 tensor_mod = P.FloorMod()
 strided_slice = P.StridedSlice()
 same_type_shape = P.SameTypeShape()
+check_bprop = P.CheckBprop()
 equal = P.Equal()
 not_equal = P.NotEqual()
 assign_sub = P.AssignSub()
@@ -68,6 +72,16 @@ tuple_to_array = P.TupleToArray()
 scalar_cast = P.ScalarCast()
 print_ = P.Print()
 expand_dims = P.ExpandDims()
+scatter_nd = P.ScatterNd()
+gather = P.GatherV2()
+gather_nd = P.GatherNd()
+scatter_update = P.ScatterUpdate()
+scatter_nd_update = P.ScatterNdUpdate()
+pack = P.Pack()
+partial = P.Partial()
+# depend: mount a node to another node
+depend = P.Depend()
+
 
 tuple_setitem = Primitive('tuple_setitem')
 tuple_getitem = Primitive('tuple_getitem')
@@ -117,15 +131,13 @@ is_ = Primitive("is_")
 is_not = Primitive("is_not")
 in_dict = Primitive("in_dict")
 not_in_dict = Primitive("not_in_dict")
+mixed_precision_cast = Primitive("mixed_precision_cast")
 broadcast_gradient_args = Primitive('BroadcastGradientArgs')
 dot = Primitive('dot')
 array_reduce = Primitive('array_reduce')
-partial = Primitive('partial')
-zeros_like_tensor = Primitive('zeros_like_tensor')
+zeros_like = P.ZerosLike()
 identity = Primitive('identity')
 distribute = Primitive('distribute')
-# depend: mount a node to another node
-depend = Primitive('depend')
 embed = Primitive('embed')
 ref_to_embed = _grad_ops.RefToEmbed()
 env_setitem = Primitive('env_setitem')
@@ -133,6 +145,7 @@ env_getitem = Primitive('env_getitem')
 env_add = Primitive('env_add')
 J = Primitive('J')
 switch = Primitive('switch')
+switch_layer = Primitive('switch_layer')
 # for sum bprop
 reduced_shape = Primitive("reduced_shape")
 # shape_mul:input mush be shape multiply elemts in tuple(shape)
@@ -140,6 +153,28 @@ shape_mul = Primitive("shape_mul")
 # a primitive to compare between tuple.
 stop_gradient = Primitive("stop_gradient")
 
+
+make_indexed_slices = Primitive('MakeIndexedSlices')
+indexed_slices_get_values = Primitive('IndexedSlicesGetValues')
+indexed_slices_get_indices = Primitive('IndexedSlicesGetIndices')
+indexed_slices_get_dense_shape = Primitive('IndexedSlicesGetDenseShape')
+is_indexed_slices = Primitive('IsIndexedSlices')
+
+
 tensor_operator_registry.register('__add__', tensor_add)
+tensor_operator_registry.register('__sub__', tensor_sub)
 tensor_operator_registry.register('__mul__', tensor_mul)
-tensor_operator_registry.register('__div__', tensor_div)
+tensor_operator_registry.register('__truediv__', tensor_div)
+tensor_operator_registry.register('__mod__', tensor_mod)
+tensor_operator_registry.register('__floordiv__', tensor_floordiv)
+#ms cannot support Tensor(True) compare
+tensor_operator_registry.register('__eq__', equal)
+tensor_operator_registry.register('__ne__', not_equal)
+tensor_operator_registry.register('__neg__', neg_tensor)
+tensor_operator_registry.register('__lt__', tensor_lt)
+tensor_operator_registry.register('__le__', tensor_le)
+tensor_operator_registry.register('__gt__', tensor_gt)
+tensor_operator_registry.register('__ge__', tensor_ge)
+tensor_operator_registry.register('shape', shape)
+#support GE backend for no compare operators
+tensor_operator_registry.register('vm_compare', BP.vm_compare)

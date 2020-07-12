@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,16 +16,23 @@
 
 #include "debug/draw.h"
 
+#include <algorithm>
 #include <iostream>
+#include <iterator>
 #include <map>
 #include <vector>
 #include <string>
 
+#include "pybind11/pybind11.h"
 #include "ir/meta_func_graph.h"
+#include "ir/param_value.h"
+#include "ir/primitive.h"
 #include "utils/graph_utils.h"
 #include "utils/utils.h"
 #include "operator/composite/composite.h"
-#include "ir/meta_tensor.h"
+#include "ir/tensor.h"
+
+namespace py = pybind11;
 
 namespace mindspore {
 
@@ -312,13 +319,14 @@ void BaseDigraph::FuncGraphParameters(const FuncGraphPtr &key) {
   for (auto &parameter : key->parameters()) {
     buffer_ << "<tr><td>";
     buffer_ << parameter->ToString();
-    auto py_p = dyn_cast<Parameter>(parameter)->default_param();
-    if (py::hasattr(py_p, "default_input")) {
-      py_p = py_p.attr("default_input");
-      if (py::hasattr(py_p, PYTHON_TENSOR_FLAG)) {
-        std::shared_ptr<tensor::Tensor> m_tensor = py_p.cast<std::shared_ptr<tensor::Tensor>>();
-        py::tuple shape = m_tensor->GetPyTupleShape();
-        buffer_ << "[" << std::string(py::str(shape)) << "]";
+    auto param = parameter->cast<ParameterPtr>();
+    if (param->has_default()) {
+      auto tensor = param->default_param()->value();
+      if (tensor) {
+        auto &shape = tensor->shape();
+        std::ostringstream shape_str;
+        std::copy(shape.begin(), shape.end(), std::ostream_iterator<int>(shape_str, ","));
+        buffer_ << "[" << shape_str.str() << "]";
       }
     }
     buffer_ << "</td></tr>";

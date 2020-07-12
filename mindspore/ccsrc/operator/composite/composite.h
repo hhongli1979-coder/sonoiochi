@@ -30,6 +30,7 @@
 #include "operator/composite/list_append_operation.h"
 #include "operator/composite/do_signature.h"
 #include "operator/composite/unpack_call.h"
+#include "operator/composite/multitype_funcgraph.h"
 #include "pipeline/static_analysis/static_analysis.h"
 #include "utils/misc.h"
 #include "utils/any.h"
@@ -44,31 +45,6 @@ using AbstractScalarPtr = abstract::AbstractScalarPtr;
 using AbstractTensorPtr = abstract::AbstractTensorPtr;
 using ElemwiseMap = std::unordered_map<std::string, PrimitivePtr>;
 using ArgsPairList = std::vector<std::pair<AnfNodePtr, TypePtr>>;
-
-class MultitypeFuncGraph : public MetaFuncGraph {
- public:
-  explicit MultitypeFuncGraph(const std::string &name);
-  ~MultitypeFuncGraph() override = default;
-  MS_DECLARE_PARENT(MultitypeFuncGraph, MetaFuncGraph)
-
-  using specialize_fn = FuncGraph *(*)(TypePtrList);
-  // Register a method which specialize based on types vectors;
-  virtual void Register(const TypePtrList &types, specialize_fn s_fn);
-  virtual void Register(const TypePtrList &types, const py::function &py_fn);
-  virtual void Register(const std::vector<std::string> &types_name, const py::function &py_fn);
-  virtual void PyRegister(const py::tuple &tuple, const py::function &py_fn);
-
-  FuncGraphPtr GenerateFromTypes(const TypePtrList &types) override;
-  size_t GetPyFnCacheSize() const { return fn_cache_py_.size(); }
-  const std::unordered_map<TypePtrList, py::function, TypeListHasher, TypeListEqual> &GetPyFunctions() const {
-    return fn_cache_py_;
-  }
-
- private:
-  std::unordered_map<TypePtrList, specialize_fn, TypeListHasher, TypeListEqual> fn_cache_;
-  std::unordered_map<TypePtrList, py::function, TypeListHasher, TypeListEqual> fn_cache_py_;
-};
-using MultitypeFuncGraphPtr = std::shared_ptr<MultitypeFuncGraph>;
 
 class HyperMap : public MetaFuncGraph {
  public:
@@ -153,7 +129,7 @@ class GradOperation : public MetaFuncGraph {
   MS_DECLARE_PARENT(GradOperation, MetaFuncGraph)
 
   FuncGraphPtr GetGrad(AnfNodePtr ptrNode, const AnfNodePtr &weights, const std::vector<AnfNodePtr> &ptrParams,
-                       bool applyJ = false);
+                       const std::vector<AnfNodePtr> &args = {}, bool applyJ = false);
   FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) override;
   bool sens_param() const { return sens_param_; }
   bool get_all_;
@@ -199,18 +175,17 @@ class TupleSlice : public MetaFuncGraph {
 };
 using TupleSlicePtr = std::shared_ptr<TupleSlice>;
 
-class TensorSlice : public MetaFuncGraph {
+class TupleGetItemTensor : public MetaFuncGraph {
  public:
-  explicit TensorSlice(const std::string &name) : MetaFuncGraph(name) {}
-  ~TensorSlice() override = default;
-  MS_DECLARE_PARENT(TensorSlice, MetaFuncGraph)
+  explicit TupleGetItemTensor(const std::string &name) : MetaFuncGraph(name) {}
+  ~TupleGetItemTensor() override = default;
+  MS_DECLARE_PARENT(TupleGetItemTensor, MetaFuncGraph)
   FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) override;
-  friend bool operator==(const TensorSlice &lhs, const TensorSlice &rhs) { return lhs.name_ == rhs.name_; }
-
-  FuncGraphPtr ExpandADim(const FuncGraphPtr &ret_graph, const AnfNodePtr &tensor_node) const;
+  friend bool operator==(const TupleGetItemTensor &lhs, const TupleGetItemTensor &rhs) {
+    return lhs.name_ == rhs.name_;
+  }
 };
-using TensorSlicePtr = std::shared_ptr<TensorSlice>;
-
+using TupleGetItemTensorPtr = std::shared_ptr<TupleGetItemTensor>;
 }  // namespace prim
 }  // namespace mindspore
 

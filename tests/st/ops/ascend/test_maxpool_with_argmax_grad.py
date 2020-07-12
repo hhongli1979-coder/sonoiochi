@@ -12,16 +12,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-from mindspore import Tensor
-from mindspore.ops import operations as P
-import mindspore.nn as nn
-from mindspore.common.api import ms_function
 import numpy as np
+
 import mindspore.context as context
-from mindspore.common.initializer import initializer
-from mindspore.common.parameter import Parameter
+import mindspore.nn as nn
+from mindspore import Tensor
+from mindspore.common.api import ms_function
+from mindspore.ops import operations as P
 from mindspore.ops.composite import GradOperation
+
 context.set_context(device_target="Ascend")
+
 
 class Grad(nn.Cell):
     def __init__(self, network):
@@ -30,8 +31,9 @@ class Grad(nn.Cell):
         self.network = network
 
     @ms_function
-    def construct(self, input, output_grad):
-        return self.grad(self.network)(input, output_grad)
+    def construct(self, input_, output_grad):
+        return self.grad(self.network)(input_, output_grad)
+
 
 class Net(nn.Cell):
     def __init__(self):
@@ -43,8 +45,9 @@ class Net(nn.Cell):
 
     @ms_function
     def construct(self, x):
-            output = self.maxpool(x)
-            return output[0]
+        output = self.maxpool(x)
+        return output[0]
+
 
 def test_net():
     x = np.random.randn(32, 64, 112, 112).astype(np.float32)

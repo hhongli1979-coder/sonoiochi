@@ -14,22 +14,24 @@
 # ============================================================================
 """ test ops """
 import functools
+
 import numpy as np
-from mindspore import ops
+
+import mindspore.nn as nn
+import mindspore.ops.composite as C
+from mindspore import Tensor
+from mindspore import ops, Parameter, context
+from mindspore.common import dtype as mstype
 from mindspore.ops import functional as F
 from mindspore.ops import operations as P
 from mindspore.ops.operations import _grad_ops as G
-import mindspore.ops.composite as C
-import mindspore.nn as nn
-from mindspore import Tensor
-from mindspore.common import dtype as mstype
+from mindspore.ops.operations import _inner_ops as inner
 from ..ut_filter import non_graph_engine
-
 from ....mindspore_test_framework.mindspore_test import mindspore_test
-from ....mindspore_test_framework.pipeline.forward.compile_forward\
+from ....mindspore_test_framework.pipeline.forward.compile_forward \
     import (pipeline_for_compile_forward_ge_graph_for_case_by_case_config,
             pipeline_for_compile_forward_ge_graph_for_case_by_case_config_exception)
-from ....mindspore_test_framework.pipeline.gradient.compile_gradient\
+from ....mindspore_test_framework.pipeline.gradient.compile_gradient \
     import pipeline_for_compile_grad_ge_graph_for_case_by_case_config
 
 
@@ -88,8 +90,8 @@ class NetForPackInput(nn.Cell):
 
     def construct(self, *args):
         t = ()
-        for i in range(len(args)):
-            t = t + (self.mul(args[i], args[i]),)
+        for element in args:
+            t = t + (self.mul(element, element),)
         return self.op(t)
 
 
@@ -121,13 +123,23 @@ class NetForFlatten0D(nn.Cell):
         return self.flatten(x)
 
 
+class NetForFlattenComposed(nn.Cell):
+    # make flatten op together with other ops for testing flatten grad
+    def __init__(self):
+        super(NetForFlattenComposed, self).__init__()
+        self.flatten = P.Flatten()
+
+    def construct(self, x, y):
+        return self.flatten(x + x) + y
+
+
 class ArgmaxNet(nn.Cell):
     def __init__(self):
         super(ArgmaxNet, self).__init__()
         self.argmax = P.Argmax(axis=1)
 
-    def construct(self, input):
-        return self.argmax(input)
+    def construct(self, input_):
+        return self.argmax(input_)
 
 
 class ArgminNet(nn.Cell):
@@ -135,8 +147,8 @@ class ArgminNet(nn.Cell):
         super(ArgminNet, self).__init__()
         self.argmin = P.Argmin(axis=1)
 
-    def construct(self, input):
-        return self.argmin(input)
+    def construct(self, input_):
+        return self.argmin(input_)
 
 
 class CumSumNet(nn.Cell):
@@ -145,12 +157,12 @@ class CumSumNet(nn.Cell):
         self.cumsum = P.CumSum()
         self.axis = 1
 
-    def construct(self, input):
-        return self.cumsum(input, self.axis)
+    def construct(self, input_):
+        return self.cumsum(input_, self.axis)
 
 
 class SummaryNet(nn.Cell):
-    def __init__(self,):
+    def __init__(self):
         super(SummaryNet, self).__init__()
         self.s = P.ScalarSummary()
         self.add = P.TensorAdd()
@@ -161,7 +173,7 @@ class SummaryNet(nn.Cell):
 
 
 class HistogramSummaryNet(nn.Cell):
-    def __init__(self,):
+    def __init__(self):
         super(HistogramSummaryNet, self).__init__()
         self.summary = P.HistogramSummary()
         self.add = P.TensorAdd()
@@ -173,7 +185,457 @@ class HistogramSummaryNet(nn.Cell):
         return out
 
 
+class ScatterUpdate(nn.Cell):
+    """ScatterUpdate net definition"""
+
+    def __init__(self, ref_shape, dtype=np.float32, use_locking=False):
+        super(ScatterUpdate, self).__init__()
+        self.scatter_update = P.ScatterUpdate(use_locking)
+        self.ref = Parameter(Tensor(np.ones(ref_shape, dtype)), name="ref")
+
+    def construct(self, indices, updates):
+        out = self.scatter_update(self.ref, indices, updates)
+        return out
+
+
+class ScatterMax(nn.Cell):
+    """ScatterMax net definition"""
+
+    def __init__(self, dtype=np.float32, use_locking=False):
+        super(ScatterMax, self).__init__()
+        self.scatter_max = P.ScatterMax(use_locking)
+        self.ref = Parameter(Tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], dtype)), name="ref")
+
+    def construct(self, indices, updates):
+        out = self.scatter_max(self.ref, indices, updates)
+        return out
+
+
+class ScatterMin(nn.Cell):
+    """ScatterMin net definition"""
+
+    def __init__(self, dtype=np.float32, use_locking=False):
+        super(ScatterMin, self).__init__()
+        self.scatter_min = P.ScatterMin(use_locking)
+        self.ref = Parameter(Tensor(np.array([[-1.0, 2.0, 3.0], [-4.0, 1.0, 6.0]], dtype)), name="ref")
+
+    def construct(self, indices, updates):
+        out = self.scatter_min(self.ref, indices, updates)
+        return out
+
+
+class ScatterAdd(nn.Cell):
+    """ScatterAdd net definition"""
+
+    def __init__(self, ref_shape, dtype=np.float32, use_locking=False):
+        super(ScatterAdd, self).__init__()
+        self.scatter_add = P.ScatterAdd(use_locking)
+        self.ref = Parameter(Tensor(np.ones(ref_shape, dtype)), name="ref")
+
+    def construct(self, indices, updates):
+        out = self.scatter_add(self.ref, indices, updates)
+        return out
+
+
+class ScatterSub(nn.Cell):
+    """ScatterSub net definition"""
+
+    def __init__(self, ref_shape, dtype=np.float32, use_locking=False):
+        super(ScatterSub, self).__init__()
+        self.scatter_sub = P.ScatterSub(use_locking)
+        self.ref = Parameter(Tensor(np.ones(ref_shape, dtype)), name="ref")
+
+    def construct(self, indices, updates):
+        out = self.scatter_sub(self.ref, indices, updates)
+        return out
+
+
+class ScatterMul(nn.Cell):
+    """ScatterMul net definition"""
+
+    def __init__(self, ref_shape, dtype=np.float32, use_locking=False):
+        super(ScatterMul, self).__init__()
+        self.scatter_mul = P.ScatterMul(use_locking)
+        self.ref = Parameter(Tensor(np.ones(ref_shape, dtype)), name="ref")
+
+    def construct(self, indices, updates):
+        out = self.scatter_mul(self.ref, indices, updates)
+        return out
+
+
+class ScatterDiv(nn.Cell):
+    """ScatterDiv net definition"""
+
+    def __init__(self, ref_shape, dtype=np.float32, use_locking=False):
+        super(ScatterDiv, self).__init__()
+        self.scatter_div = P.ScatterDiv(use_locking)
+        self.ref = Parameter(Tensor(np.ones(ref_shape, dtype)*10), name="ref")
+
+    def construct(self, indices, updates):
+        out = self.scatter_div(self.ref, indices, updates)
+        return out
+
+
+class ApplyFtrlNet(nn.Cell):
+    def __init__(self):
+        super(ApplyFtrlNet, self).__init__()
+        self.apply_ftrl = P.ApplyFtrl()
+        self.lr = 0.001
+        self.l1 = 0.0
+        self.l2 = 0.0
+        self.lr_power = -0.5
+        self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
+        self.accum = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="accum")
+        self.linear = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="linear")
+
+    def construct(self, grad):
+        out = self.apply_ftrl(self.var, self.accum, self.linear, grad, self.lr, self.l1, self.l2, self.lr_power)
+        return out
+
+
+class SparseApplyFtrlNet(nn.Cell):
+    def __init__(self):
+        super(SparseApplyFtrlNet, self).__init__()
+        self.sparse_apply_ftrl = P.SparseApplyFtrl(lr=0.001, l1=0.0, l2=0.0, lr_power=-0.5)
+        self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
+        self.accum = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="accum")
+        self.linear = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="linear")
+
+    def construct(self, grad, indices):
+        out = self.sparse_apply_ftrl(self.var, self.accum, self.linear, grad, indices)
+        return out
+
+
+class SparseApplyFtrlV2Net(nn.Cell):
+    def __init__(self):
+        super(SparseApplyFtrlV2Net, self).__init__()
+        self.sparse_apply_ftrl_v2 = P.SparseApplyFtrlV2(lr=0.001, l1=0.0, l2=0.0, l2_shrinkage=0.0, lr_power=-0.5)
+        self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
+        self.accum = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="accum")
+        self.linear = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="linear")
+
+    def construct(self, grad, indices):
+        out = self.sparse_apply_ftrl_v2(self.var, self.accum, self.linear, grad, indices)
+        return out
+
+
+class SparseApplyProximalAdagradNet(nn.Cell):
+    def __init__(self):
+        super(SparseApplyProximalAdagradNet, self).__init__()
+        self.sparse_apply_proximal_adagrad = P.SparseApplyProximalAdagrad()
+        self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
+        self.accum = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="accum")
+        self.lr = 0.01
+        self.l1 = 0.0
+        self.l2 = 0.0
+
+    def construct(self, grad, indices):
+        out = self.sparse_apply_proximal_adagrad(self.var, self.accum, self.lr, self.l1, self.l2, grad, indices)
+        return out
+
+
+class ApplyProximalAdagradNet(nn.Cell):
+    def __init__(self):
+        super(ApplyProximalAdagradNet, self).__init__()
+        self.apply_proximal_adagrad = P.ApplyProximalAdagrad()
+        self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
+        self.accum = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="accum")
+        self.lr = 0.01
+        self.l1 = 0.0
+        self.l2 = 0.0
+
+    def construct(self, grad):
+        out = self.apply_proximal_adagrad(self.var, self.accum, self.lr, self.l1, self.l2, grad)
+        return out
+
+
+class ApplyAdaMaxNet(nn.Cell):
+    def __init__(self):
+        super(ApplyAdaMaxNet, self).__init__()
+        self.apply_ada_max = P.ApplyAdaMax()
+        self.beta1_power = 0.9
+        self.lr = 0.001
+        self.beta1 = 0.9
+        self.beta2 = 0.99
+        self.epsilon = 1e-10
+        self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
+        self.m = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="m")
+        self.v = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="v")
+
+    def construct(self, grad):
+        out = self.apply_ada_max(self.var, self.m, self.v, self.beta1_power, self.lr,
+                                 self.beta1, self.beta2, self.epsilon, grad)
+        return out
+
+
+class ApplyAdadeltaNet(nn.Cell):
+    def __init__(self):
+        super(ApplyAdadeltaNet, self).__init__()
+        self.apply_adadelta = P.ApplyAdadelta()
+        self.lr = 0.001
+        self.rho = 0.0
+        self.epsilon = 1e-6
+        self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
+        self.accum = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="accum")
+        self.accum_update = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="accum_update")
+
+    def construct(self, grad):
+        out = self.apply_adadelta(self.var, self.accum, self.accum_update, self.lr, self.rho, self.epsilon, grad)
+        return out
+
+
+class ApplyAdagradNet(nn.Cell):
+    def __init__(self):
+        super(ApplyAdagradNet, self).__init__()
+        self.apply_adagrad = P.ApplyAdagrad()
+        self.lr = 0.001
+        self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
+        self.accum = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="accum")
+
+    def construct(self, grad):
+        out = self.apply_adagrad(self.var, self.accum, self.lr, grad)
+        return out
+
+
+class ApplyAdagradV2Net(nn.Cell):
+    def __init__(self):
+        super(ApplyAdagradV2Net, self).__init__()
+        self.apply_adagrad_v2 = P.ApplyAdagradV2(epsilon=1e-6)
+        self.lr = 0.001
+        self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
+        self.accum = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="accum")
+
+    def construct(self, grad):
+        out = self.apply_adagrad_v2(self.var, self.accum, self.lr, grad)
+        return out
+
+
+class ApplyAddSignNet(nn.Cell):
+    def __init__(self):
+        super(ApplyAddSignNet, self).__init__()
+        self.apply_add_sign = P.ApplyAddSign()
+        self.lr = 0.001
+        self.alpha = 1.0
+        self.sign_decay = 0.99
+        self.beta = 0.99
+        self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
+        self.m = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="m")
+
+    def construct(self, grad):
+        out = self.apply_add_sign(self.var, self.m, self.lr, self.alpha, self.sign_decay, self.beta, grad)
+        return out
+
+
+class ApplyPowerSignNet(nn.Cell):
+    def __init__(self):
+        super(ApplyPowerSignNet, self).__init__()
+        self.apply_power_sign = P.ApplyPowerSign()
+        self.lr = 0.001
+        self.logbase = np.e
+        self.sign_decay = 0.99
+        self.beta = 0.99
+        self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
+        self.m = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="m")
+
+    def construct(self, grad):
+        out = self.apply_power_sign(self.var, self.m, self.lr, self.logbase, self.sign_decay, self.beta, grad)
+        return out
+
+
+class ApplyGradientDescentNet(nn.Cell):
+    def __init__(self):
+        super(ApplyGradientDescentNet, self).__init__()
+        self.apply_gradient_descent = P.ApplyGradientDescent()
+        self.alpha = 0.001
+        self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
+
+    def construct(self, delta):
+        out = self.apply_gradient_descent(self.var, self.alpha, delta)
+        return out
+
+
+class ApplyProximalGradientDescentNet(nn.Cell):
+    def __init__(self):
+        super(ApplyProximalGradientDescentNet, self).__init__()
+        self.apply_proximal_gradient_descent = P.ApplyProximalGradientDescent()
+        self.alpha = 0.001
+        self.l1 = 0.0
+        self.l2 = 0.0
+        self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
+
+    def construct(self, delta):
+        out = self.apply_proximal_gradient_descent(self.var, self.alpha, self.l1, self.l2, delta)
+        return out
+
+
+class SparseApplyAdagradNet(nn.Cell):
+    def __init__(self):
+        super(SparseApplyAdagradNet, self).__init__()
+        self.sparse_apply_adagrad = P.SparseApplyAdagrad(lr=0.01)
+        self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
+        self.accum = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="accum")
+
+    def construct(self, grad, indices):
+        out = self.sparse_apply_adagrad(self.var, self.accum, grad, indices)
+        return out
+
+
+class SparseApplyAdagradV2Net(nn.Cell):
+    def __init__(self):
+        super(SparseApplyAdagradV2Net, self).__init__()
+        self.sparse_apply_adagrad_v2 = P.SparseApplyAdagradV2(lr=0.01, epsilon=0.001)
+        self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
+        self.accum = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="accum")
+
+    def construct(self, grad, indices):
+        out = self.sparse_apply_adagrad_v2(self.var, self.accum, grad, indices)
+        return out
+
+
+class ApplyRMSNet(nn.Cell):
+    def __init__(self):
+        super(ApplyRMSNet, self).__init__()
+        self.apply_rms = P.ApplyRMSProp()
+        self.lr = 0.001
+        self.rho = 0.0
+        self.momentum = 0.0
+        self.epsilon = 1e-10
+        self.var = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="var")
+        self.ms = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="ms")
+        self.moment = Parameter(Tensor(np.random.rand(3, 3).astype(np.float32)), name="moment")
+
+    def construct(self, grad):
+        out = self.apply_rms(self.var, self.ms, self.moment, self.lr, grad, self.rho, self.momentum, self.epsilon)
+        return out
+
+
+class InplaceAddNet(nn.Cell):
+    def __init__(self):
+        super(InplaceAddNet, self).__init__()
+        self.inplace_add = P.InplaceAdd(indices=(0, 1))
+
+    def construct(self, x, v):
+        out = self.inplace_add(x, v)
+        return out
+
+
+class InplaceSubNet(nn.Cell):
+    def __init__(self):
+        super(InplaceSubNet, self).__init__()
+        self.inplace_sub = P.InplaceSub(indices=(0, 1))
+
+    def construct(self, x, v):
+        out = self.inplace_sub(x, v)
+        return out
+
+
+class NormalNet(nn.Cell):
+    def __init__(self, shape=None, mean=0.0, stddev=1.0, seed=0):
+        super(NormalNet, self).__init__()
+        self.normal = P.Normal(seed=seed)
+        self.shape = shape
+        self.mean = Tensor(mean, mstype.float32)
+        self.stddev = Tensor(stddev, mstype.float32)
+
+    def construct(self):
+        out = self.normal(self.shape, self.mean, self.stddev)
+        return out
+
+
+class StridedSliceNet(nn.Cell):
+    def __init__(self):
+        super(StridedSliceNet, self).__init__()
+        self.begins = (1, 2, 3, 2, 1)
+        self.ends = (5, 6, 7, 8, 9)
+        self.strides = (1, 2, 3, 2, 1)
+        self.strided_slice_0 = P.StridedSlice(begin_mask=3, end_mask=5, ellipsis_mask=4,
+                                              shrink_axis_mask=2, new_axis_mask=8)
+        self.strided_slice_1 = P.StridedSlice(begin_mask=5, end_mask=2, ellipsis_mask=2,
+                                              shrink_axis_mask=6, new_axis_mask=10)
+        self.strided_slice_2 = P.StridedSlice(begin_mask=3, end_mask=3, ellipsis_mask=4,
+                                              shrink_axis_mask=5, new_axis_mask=13)
+        self.strided_slice_3 = P.StridedSlice(begin_mask=0, end_mask=0, ellipsis_mask=4,
+                                              shrink_axis_mask=12, new_axis_mask=15)
+        self.const_0 = Tensor(np.ones([6, 8, 9, 1, 8], np.float32))
+        self.const_1 = Tensor(np.ones([5, 7, 8, 1, 8], np.float32))
+        self.const_2 = Tensor(np.ones([1, 3, 7, 8, 9, 1, 8], np.float32))
+        self.const_3 = Tensor(np.ones([1, 1, 6, 7, 8, 9, 1, 8], np.float32))
+
+    def construct(self, x):
+        out_0 = self.strided_slice_0(x, self.begins, self.ends, self.strides) + self.const_0
+        out_1 = self.strided_slice_1(x, self.begins, self.ends, self.strides) + self.const_1
+        out_2 = self.strided_slice_2(x, self.begins, self.ends, self.strides) + self.const_2
+        out_3 = self.strided_slice_3(x, self.begins, self.ends, self.strides) + self.const_3
+        return out_0, out_1, out_2, out_3
+
+
+def test_strided_slice_const():
+    class StridedSLiceConstNet(nn.Cell):
+        """StridedSLiceConstNet net definition"""
+
+        def __init__(self):
+            super(StridedSLiceConstNet, self).__init__()
+            self.begins = (0, 2, -5, 2, 1)
+            self.ends = (0, 6, 9, 8, 9)
+            self.strides = (1, 2, 1, 2, 1)
+            self.strided_slice = P.StridedSlice(begin_mask=2,
+                                                end_mask=6,
+                                                ellipsis_mask=4,
+                                                shrink_axis_mask=6,
+                                                new_axis_mask=18)
+
+        def construct(self, x):
+            out = self.strided_slice(x, self.begins, self.ends, self.strides)
+            return out
+
+    net = StridedSLiceConstNet()
+    context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
+    x = Tensor(np.ones([6, 7, 8, 9, 10]), mstype.float32)
+    ret = net(x)
+    assert ret.shape == (0, 1, 7, 8, 9, 3, 1)
+    assert (ret.asnumpy() == np.array([], np.float32).reshape([0, 1, 7, 8, 9, 3, 1])).all()
+
+
+class ParallelConcatNet(nn.Cell):
+    def __init__(self):
+        super(ParallelConcatNet, self).__init__()
+        self.parallel_concat = P.ParallelConcat()
+
+    def construct(self, x1, x2):
+        return self.parallel_concat((x1, x2))
+
+
 test_case_math_ops = [
+    ('BitwiseAnd', {
+        'block': P.BitwiseAnd(),
+        'desc_inputs': [Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mstype.int16),
+                        Tensor(np.array([0, 1, 1, -1, -1, 2, 3]), mstype.int16)],
+        'skip': ['backward']}),
+    ('BitwiseAnd_1', {
+        'block': P.BitwiseAnd(),
+        'desc_inputs': [Tensor(np.array([[1, 2, 3], [-1, -2, -3]]), mstype.int16),
+                        Tensor(np.array([1, 1, 1]), mstype.int16)],
+        'skip': ['backward']}),
+    ('BitwiseOr', {
+        'block': P.BitwiseOr(),
+        'desc_inputs': [Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mstype.int16),
+                        Tensor(np.array([0, 1, 1, -1, -1, 2, 3]), mstype.int16)],
+        'skip': ['backward']}),
+    ('BitwiseOr_1', {
+        'block': P.BitwiseOr(),
+        'desc_inputs': [Tensor(np.array([[1, 2, 3], [-1, -2, -3]]), mstype.int16),
+                        Tensor(np.array([1, 1, 1]), mstype.int16)],
+        'skip': ['backward']}),
+    ('BitwiseXor', {
+        'block': P.BitwiseXor(),
+        'desc_inputs': [Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mstype.int16),
+                        Tensor(np.array([0, 1, 1, -1, -1, 2, 3]), mstype.int16)],
+        'skip': ['backward']}),
+    ('BitwiseXor_1', {
+        'block': P.BitwiseXor(),
+        'desc_inputs': [Tensor(np.array([[1, 2, 3], [-1, -2, -3]]), mstype.int16),
+                        Tensor(np.array([1, 1, 1]), mstype.int16)],
+        'skip': ['backward']}),
     ('Neg', {
         'block': P.Neg(),
         'desc_inputs': [[1, 3, 4, 4]],
@@ -250,6 +712,10 @@ test_case_math_ops = [
         'block': P.Exp(),
         'desc_inputs': [[2, 3]],
         'desc_bprop': [[2, 3]]}),
+    ('Expm1', {
+        'block': P.Expm1(),
+        'desc_inputs': [[2, 3]],
+        'desc_bprop': [[2, 3]]}),
     ('Erf', {
         'block': P.Erf(),
         'desc_inputs': [Tensor(np.array([-2, -1, 0, 1, 2]).astype(np.float16))],
@@ -259,18 +725,49 @@ test_case_math_ops = [
         'desc_inputs': [[2, 512, 56, 56]],
         'desc_bprop': [[2, 512, 56, 56]],
         'skip': ['backward']}),
+    ('Ceil', {
+        'block': P.Ceil(),
+        'desc_inputs': [[2, 512, 56, 56]],
+        'desc_bprop': [[2, 512, 56, 56]],
+        'skip': ['backward']}),
+    ('InplaceAdd', {
+        'block': InplaceAddNet(),
+        'desc_inputs': [Tensor(np.array([[1, 2], [3, 4], [5, 6]]).astype(np.float32)),
+                        Tensor(np.array([[0.5, 1], [1, 1.5]]).astype(np.float32))],
+        'skip': ['backward']}),
+    ('InplaceSub', {
+        'block': InplaceSubNet(),
+        'desc_inputs': [Tensor(np.array([[1, 2], [3, 4], [5, 6]]).astype(np.float32)),
+                        Tensor(np.array([[0.5, 1], [1, 1.5]]).astype(np.float32))],
+        'skip': ['backward']}),
     ('ACos', {
         'block': P.ACos(),
-        'desc_inputs': [[2, 3]],
-        'desc_bprop': [[2, 3]]}),
+        'desc_inputs': [Tensor(np.array([2., 3.]).astype(np.float32))],
+        'desc_bprop': [Tensor(np.array([2., 3.]).astype(np.float32))]}),
+    ('ACosGrad', {
+        'block': G.ACosGrad(),
+        'desc_inputs': [[2, 3], [2, 3]],
+        'skip': ['backward']}),
     ('Acosh', {
         'block': P.Acosh(),
-        'desc_inputs': [Tensor(np.random.rand(4).astype(np.float16))],
+        'desc_inputs': [Tensor(np.array([2., 3.]).astype(np.float32))],
+        'desc_bprop': [Tensor(np.array([2., 3.]).astype(np.float32))]}),
+    ('AcoshGrad', {
+        'block': G.AcoshGrad(),
+        'desc_inputs': [[2, 3], [2, 3]],
         'skip': ['backward']}),
     ('Sin', {
         'block': P.Sin(),
         'desc_inputs': [[2, 3]],
         'desc_bprop': [[2, 3]]}),
+    ('Asin', {
+        'block': P.Asin(),
+        'desc_inputs': [[2, 3]],
+        'desc_bprop': [[2, 3]]}),
+    ('Asinh', {
+        'block': P.Asinh(),
+        'desc_inputs': [[3, 4, 5]],
+        'desc_bprop': [[3, 4, 5]]}),
     ('Reciprocal', {
         'block': P.Reciprocal(),
         'desc_inputs': [[2, 3, 3, 5]],
@@ -298,28 +795,28 @@ test_case_math_ops = [
     ('StridedSlice', {
         'block': P.StridedSlice(),
         'desc_const': [(0, 1, 2, 1),
-                  (2, 3, 3, 4),
-                  (1, 1, 1, 1)],
+                       (2, 3, 3, 4),
+                       (1, 1, 1, 1)],
         'desc_inputs': [[2, 3, 3, 5]],
         'desc_bprop': [[2, 2, 1, 3]]}),
     ('Slice_1', {
         'block': P.Slice(),
         'desc_const': [(0, 1, 2, 1),
-                        (1, 1, 1, 2)],
+                       (1, 1, 1, 2)],
         'desc_inputs': [[2, 3, 3, 5]],
         'desc_bprop': [[1, 1, 1, 2]]}),
     ('StridedSliceGrad', {
         'block': G.StridedSliceGrad(),
         'desc_const': [(64, 1, 1024),
-                  (0, 1, 0),
-                  (64, 2, 1024),
-                  (1, 1, 1)],
+                       (0, 1, 0),
+                       (64, 2, 1024),
+                       (1, 1, 1)],
         'desc_inputs': [[64, 128, 1024]],
         'skip': ['backward']}),
     ('RandomChoiceWithMask', {
         'block': P.RandomChoiceWithMask(256),
         'desc_inputs': [Tensor(np.random.rand(24000, 4).astype(np.bool_))],
-        'desc_bprop': [[256,4], [256,4]],
+        'desc_bprop': [[256, 4], [256, 4]],
         'skip': ['backward']}),
     ('LessEqual', {
         'block': P.LessEqual(),
@@ -351,9 +848,8 @@ test_case_math_ops = [
         'skip': ['backward']}),
     ('FloorMod', {
         'block': P.FloorMod(),
-        'desc_inputs': [Tensor(np.random.rand(4).astype(np.float16)),
-                        Tensor(np.random.rand(4).astype(np.float16))],
-        'skip': ['backward']}),
+        'desc_inputs': [[3, 4, 5], [2, 3, 4, 5]],
+        'desc_bprop': [[2, 3, 4, 5]]}),
     ('identity', {
         'block': ops.functional.identity,
         'desc_inputs': [[2, 2]],
@@ -372,7 +868,7 @@ test_case_math_ops = [
         'desc_bprop': [[3]]}),
     ('TruncatedNormal', {
         'block': P.TruncatedNormal(),
-        'desc_const': [Tensor(np.array([1, 2, 3]))],
+        'desc_const': [(1, 2, 3)],
         'desc_inputs': [],
         'skip': ['backward'],
         'add_fake_input': True}),
@@ -420,9 +916,13 @@ test_case_math_ops = [
         'desc_bprop': [Tensor(np.ones((2, 3, 4, 5), np.bool_))]}),
     ('NotEqual_0', {
         'block': P.NotEqual(),
-        'desc_inputs': [ 1, [2, 3, 4, 5]],
+        'desc_inputs': [1, [2, 3, 4, 5]],
         'desc_bprop': [Tensor(np.ones((2, 3, 4, 5), np.bool_))],
         'skip': ['backward']}),
+    ('ApproximateEqual', {
+        'block': P.ApproximateEqual(),
+        'desc_inputs': [[3, 4, 5], [3, 4, 5]],
+        'desc_bprop': [Tensor(np.zeros((3, 4, 5), np.bool_))]}),
     ('Greater', {
         'block': P.Greater(),
         'desc_inputs': [[2, 3, 4, 1], [4, 5]],
@@ -436,13 +936,13 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.zeros((3, 4, 5), np.bool_))],
         'desc_bprop': [Tensor(np.ones((3, 4, 5), np.bool_))]}),
     ('LogicalAnd', {
-            'block': P.LogicalAnd(),
-            'desc_inputs': [Tensor(np.zeros((2, 3, 4), np.bool_)), Tensor(np.ones((1), np.bool_))],
-            'desc_bprop': [Tensor(np.zeros((2, 3, 4), np.bool_))]}),
+        'block': P.LogicalAnd(),
+        'desc_inputs': [Tensor(np.zeros((2, 3, 4), np.bool_)), Tensor(np.ones((1), np.bool_))],
+        'desc_bprop': [Tensor(np.zeros((2, 3, 4), np.bool_))]}),
     ('LogicalOr', {
-            'block': P.LogicalOr(),
-            'desc_inputs': [Tensor(np.zeros((3, 4, 5), np.bool_)), Tensor(np.ones((3, 1, 1), np.bool_))],
-            'desc_bprop': [Tensor(np.zeros((3, 4, 5), np.bool_))]}),
+        'block': P.LogicalOr(),
+        'desc_inputs': [Tensor(np.zeros((3, 4, 5), np.bool_)), Tensor(np.ones((3, 1, 1), np.bool_))],
+        'desc_bprop': [Tensor(np.zeros((3, 4, 5), np.bool_))]}),
     ('NpuAllocFloatStatus', {
         'block': P.NPUAllocFloatStatus(),
         'desc_inputs': [],
@@ -475,10 +975,10 @@ test_case_math_ops = [
         'desc_inputs': [[4]],
         'desc_bprop': [[4]]}),
     ('CumSum', {
-        'block': P.CumSum(),
-        'desc_const': [0],
-        'desc_inputs': [Tensor(np.array([[3, 4],[1, 6]]).astype(np.float16))],
-        'desc_bprop': [Tensor(np.array([[3, 4],[4, 10]]).astype(np.float16))]}),
+        'block': CumSumNet(),
+        'desc_inputs': [Tensor(np.array([[3, 4, 6, 10], [1, 6, 7, 9], [4, 3, 8, 7], [1, 3, 7, 9]]).astype(np.float32))],
+        'desc_bprop': [Tensor(np.array([[3, 4, 6, 10], [1, 6, 7, 9], [4, 3, 8, 7],
+                                        [1, 3, 7, 9]]).astype(np.float32))]}),
     ('ReduceSum_3', {
         'block': P.ReduceSum(),
         'desc_const': [0],
@@ -544,7 +1044,71 @@ test_case_math_ops = [
         'block': P.Atan2(),
         'desc_inputs': [Tensor(np.array([0, 1]).astype(np.float32)),
                         Tensor(np.array([1, 1]).astype(np.float32))],
-        'desc_bprop': [[2]]})
+        'desc_bprop': [[2]]}),
+    ('SquareSumAll', {
+        'block': P.SquareSumAll(),
+        'desc_inputs': [Tensor(np.array([0, 1, 4, 5]).astype(np.float32)),
+                        Tensor(np.array([1, 1, 3, 7]).astype(np.float32))],
+        'skip': ['backward']}),
+    ('Cos', {
+        'block': P.Cos(),
+        'desc_inputs': [[2, 3]],
+        'desc_bprop': [[2, 3]]}),
+    ('ReduceAll', {
+        'block': P.ReduceAll(),
+        'desc_const': [1],
+        'desc_inputs': [Tensor(np.array([[True, False], [True, True]]))],
+        'desc_bprop': []}),
+    ('BesselI0e', {
+        'block': P.BesselI0e(),
+        'desc_inputs': [[2, 3]],
+        'desc_bprop': [[2, 3]]}),
+    ('BesselI1e', {
+        'block': P.BesselI1e(),
+        'desc_inputs': [[2, 3]],
+        'desc_bprop': [[2, 3]]}),
+    ('Atan', {
+        'block': P.Atan(),
+        'desc_inputs': [[2, 3]],
+        'desc_bprop': [[2, 3]]}),
+    ('AtanGrad', {
+        'block': G.AtanGrad(),
+        'desc_inputs': [[2, 3], [2, 3]],
+        'skip': ['backward']}),
+    ('Atanh', {
+        'block': P.Atanh(),
+        'desc_inputs': [[2, 3]],
+        'desc_bprop': [[2, 3]]}),
+    ('Cosh', {
+        'block': P.Cosh(),
+        'desc_inputs': [[3, 4, 5]],
+        'desc_bprop': [[3, 4, 5]]}),
+    ('Sinh', {
+        'block': P.Sinh(),
+        'desc_inputs': [[3, 4, 5]],
+        'desc_bprop': [[3, 4, 5]]}),
+    ('Inv', {
+        'block': P.Inv(),
+        'desc_inputs': [[21, 9, 12, 5]],
+        'desc_bprop': [[21, 9, 12, 5]]}),
+    ('Invert', {
+        'block': P.Invert(),
+        'desc_inputs': [Tensor(np.array([[24, 4, 13, 9], [1, 5, 10, 8]]).astype(np.int16))],
+        'desc_bprop': [],
+        'skip': ['backward']}),
+    ('HistogramFixedWidth', {
+        'block': P.HistogramFixedWidth(5),
+        'desc_inputs': [Tensor([-1.0, 0.0, 1.5, 2.0, 5.0, 15], mstype.float16), Tensor([0.0, 5.0], mstype.float16)],
+        'desc_bprop': [],
+        'skip': ['backward']}),
+    ('Normal', {
+        'block': NormalNet((3, 2, 4), 0.0, 1.0, 0),
+        'desc_inputs': [],
+        'skip': ['backward']}),
+    ('Mod', {
+        'block': P.Mod(),
+        'desc_inputs': [[3, 4, 5], [2, 3, 4, 5]],
+        'desc_bprop': [[2, 3, 4, 5]]}),
 ]
 
 test_case_nn_ops = [
@@ -585,9 +1149,17 @@ test_case_nn_ops = [
     ('ReLUV2', {
         'block': P.ReLUV2(),
         'desc_inputs': [[1, 3, 4, 4]],
-        'desc_bprop': [[1, 3, 4, 4], [1, 3, 4, 4]]}),
+        'desc_bprop': [[1, 3, 4, 4], ([1, 1, 4, 4, 2], {'dtype': np.uint8})]}),
     ('ReLUGrad', {
         'block': G.ReluGrad(),
+        'desc_inputs': [[1, 3, 4, 4], [1, 3, 4, 4]],
+        'skip': ['backward']}),
+    ('Softplus', {
+        'block': P.Softplus(),
+        'desc_inputs': [[1, 3, 4, 4]],
+        'desc_bprop': [[1, 3, 4, 4]]}),
+    ('SoftplusGrad', {
+        'block': G.SoftplusGrad(),
         'desc_inputs': [[1, 3, 4, 4], [1, 3, 4, 4]],
         'skip': ['backward']}),
     ('Elu', {
@@ -626,7 +1198,7 @@ test_case_nn_ops = [
     ('MaxPoolWithArgmax', {
         'block': P.MaxPoolWithArgmax(ksize=2, strides=2),
         'desc_inputs': [[128, 32, 32, 64]],
-        'desc_bprop': [[128, 32, 8, 16], [128, 32, 8, 16]]}),
+        'desc_bprop': [[128, 32, 16, 32], ([128, 32, 4, 33], {'dtype': np.uint16})]}),
     ('SoftmaxCrossEntropyWithLogits', {
         'block': P.SoftmaxCrossEntropyWithLogits(),
         'desc_inputs': [[1, 10], [1, 10]],
@@ -635,20 +1207,29 @@ test_case_nn_ops = [
     ('Flatten', {
         'block': P.Flatten(),
         'desc_inputs': [[128, 32, 32, 64]],
-        'desc_bprop': [[128 * 32 * 8 * 16]]}),
+        'desc_bprop': [[128, 65536]]}),
     ('LogSoftmax', {
         'block': P.LogSoftmax(),
         'desc_inputs': [[64, 2]],
-        'desc_bprop': [[160, 30522]]}),
+        'desc_bprop': [[64, 2]]}),
     ('LogSoftmaxGrad', {
         'block': G.LogSoftmaxGrad(),
         'desc_inputs': [[16, 1234], [16, 1234]],
         'desc_bprop': [[64, 2]],
         'skip': ['backward']}),
+    ('L2Normalize', {
+        'block': P.L2Normalize(),
+        'desc_inputs': [[2, 2]],
+        'desc_bprop': [[2, 2]]}),
+    ('L2NormalizeGrad', {
+        'block': G.L2NormalizeGrad(),
+        'desc_inputs': [[2, 2], [2, 2], [2, 2]],
+        'desc_bprop': [[2, 2]],
+        'skip': ['backward']}),
     ('LayerNorm', {
         'block': P.LayerNorm(),
         'desc_inputs': [[2, 16], [16], [16]],
-        'desc_bprop': [[2, 16], [2, 16], [2, 16]]}),
+        'desc_bprop': [[2, 16], [2, 1], [2, 1]]}),
     ('LayerNormGrad', {
         'block': G.LayerNormGrad(),
         'desc_inputs': [[2, 16], [2, 16], [2, 16], [2, 16], [16]],
@@ -671,15 +1252,14 @@ test_case_nn_ops = [
         'skip': []}),
     ('BatchNormGrad', {
         'block': G.BatchNormGrad(),
-        'desc_inputs': [[128, 64, 32, 32], [128, 64, 32, 32], [64], [64], [64], [64]],
+        'desc_inputs': [[128, 64, 32, 32], [128, 64, 32, 32], [64], [64], [64]],
         'desc_bprop': [[128, 64, 32, 32], [64], [64], [64], [64]],
         'skip': ['backward']}),
-    ('ApplyMomentum', {
-        'block': P.ApplyMomentum(),
-        'desc_inputs': [[128, 32, 32, 64], [128, 32, 32, 64],
-                        [32, 32, 64], [32, 32, 64], [32, 32, 64]],
-        'desc_bprop': [[128, 32, 32, 64]],
-        'skip': ['backward']}),
+    ('BasicLSTMCell', {
+        'block': P.BasicLSTMCell(keep_prob=1.0, forget_bias=1.0, state_is_tuple=True, activation='tanh'),
+        'desc_inputs': [[128, 128], [128, 128], [128, 128], [512, 256, 1, 1], [512, 1, 1, 1]],
+        'desc_bprop': [[128, 128], [128, 128], [128, 128], [128, 128], [128, 128], [128, 128], [128, 128]],
+        'skip': []}),
     ('TopK', {
         'block': P.TopK(),
         'desc_const': [5],
@@ -721,11 +1301,20 @@ test_case_nn_ops = [
         'desc_const': [0],
         'desc_inputs': [[1152], Tensor(np.array(10).astype(np.int32))],
         'desc_bprop': [Tensor(np.array(10).astype(np.float32))]}),
+    ('SparseGatherV2_0', {
+        'block': P.SparseGatherV2(),
+        'desc_const': [0],
+        'desc_inputs': [[3, 1, 2], Tensor(np.array([0, 1]).astype(np.int32))],
+        'desc_bprop': [[2, 1, 2]]}),
+    ('Range', {
+        'block': inner.Range(1.0, 5.0),
+        'desc_inputs': [Tensor(np.ones([10]).astype(np.float32))],
+        'desc_bprop': [[10]]}),
     ('UnsortedSegmentSum', {
         'block': P.UnsortedSegmentSum(),
         'desc_const': [1280],
-        'desc_inputs': [[1280,1024], Tensor(np.ones(1280).astype(np.int32))],
-        'desc_bprop': [[8192,1024]],
+        'desc_inputs': [[1280, 1024], Tensor(np.ones(1280).astype(np.int32))],
+        'desc_bprop': [[8192, 1024]],
         'skip': ['backward']}),
     ('UnsortedSegmentSum_1', {
         'block': P.UnsortedSegmentSum(),
@@ -733,6 +1322,16 @@ test_case_nn_ops = [
         'desc_inputs': [[3, 2, 1, 3], Tensor(np.array([[0, 1], [0, 1], [0, 1]]).astype(np.int32))],
         'desc_bprop': [[4, 1, 3]],
         'skip': ['backward']}),
+    ('UnsortedSegmentMin', {
+        'block': P.UnsortedSegmentMin(),
+        'desc_const': [4],
+        'desc_inputs': [[3, 2, 1, 3], Tensor(np.array([1, 2, 3]).astype(np.int32))],
+        'desc_bprop': [[4, 2, 1, 3]]}),
+    ('UnsortedSegmentProd', {
+        'block': P.UnsortedSegmentProd(),
+        'desc_const': [4],
+        'desc_inputs': [[3, 2, 1, 3], Tensor(np.array([0, 1, 0]).astype(np.int32))],
+        'desc_bprop': [[4, 2, 1, 3]]}),
     ('DropoutGenMask', {
         'block': P.DropoutGenMask(),
         'desc_const': [(2, 2), Tensor(0.5, mstype.float32)],
@@ -791,14 +1390,18 @@ test_case_nn_ops = [
         'block': P.Softmax(),
         'desc_inputs': [[5, 5]],
         'desc_bprop': [[5, 5]]}),
+    ('Softsign', {
+        'block': P.Softsign(),
+        'desc_inputs': [[5, 5]],
+        'desc_bprop': [[5, 5]]}),
     ('DepthwiseConv2dNative_1', {
         'block': P.DepthwiseConv2dNative(3, (3, 3), pad_mode="pad", pad=1, stride=2),
-        'desc_inputs': [[10, 32, 32, 32], [3, 32, 3, 3]],
-        'desc_bprop': [[10, 30, 16, 16]]}),
+        'desc_inputs': [[10, 32, 32, 32], [1, 32, 3, 3]],
+        'desc_bprop': [[10, 32, 16, 16]]}),
     ('DepthwiseConv2dNative_2', {
         'block': P.DepthwiseConv2dNative(1, (3, 3), pad_mode="same", pad=0, stride=1),
         'desc_inputs': [[2592, 2048, 4, 4], [1, 2048, 3, 3]],
-        'desc_bprop': [[2592, 2048, 2, 2]]}),
+        'desc_bprop': [[2592, 2048, 4, 4]]}),
     ('SigmoidCrossEntropyWithLogits', {
         'block': P.SigmoidCrossEntropyWithLogits(),
         'desc_inputs': [[128, 10], [128, 10]],
@@ -812,9 +1415,61 @@ test_case_nn_ops = [
         'desc_inputs': [[1, 2, 3], [1, 2, 3], [1, 2, 3]],
         'desc_bprop': []}),
     ('SparseApplyAdagrad', {
-        'block': P.SparseApplyAdagrad(0.5),
-        'desc_inputs': [[3, 3], [3, 3], [3, 3], Tensor(np.ones((3,), np.int32))],
-        'desc_bprop': [3, 3],
+        'block': SparseApplyAdagradNet(),
+        'desc_inputs': [[3, 3], Tensor(np.ones((3,), np.int32))],
+        'desc_bprop': [[3, 3], [3, 3]],
+        'skip': ['backward']}),
+    ('SparseApplyAdagradV2', {
+        'block': SparseApplyAdagradV2Net(),
+        'desc_inputs': [[3, 3], Tensor(np.ones((3,), np.int32))],
+        'skip': ['backward']}),
+    ('SparseApplyFtrl', {
+        'block': SparseApplyFtrlNet(),
+        'desc_inputs': [[3, 3], Tensor(np.ones((3,), np.int32))],
+        'skip': ['backward']}),
+    ('SparseApplyFtrlV2', {
+        'block': SparseApplyFtrlV2Net(),
+        'desc_inputs': [[3, 3], Tensor(np.ones((3,), np.int32))],
+        'skip': ['backward']}),
+    ('ApplyProximalAdagrad', {
+        'block': ApplyProximalAdagradNet(),
+        'desc_inputs': [[3, 3]],
+        'skip': ['backward']}),
+    ('SparseApplyProximalAdagrad', {
+        'block': SparseApplyProximalAdagradNet(),
+        'desc_inputs': [[3, 3], Tensor(np.ones((3,), np.int32))],
+        'skip': ['backward']}),
+    ('ApplyAdaMax', {
+        'block': ApplyAdaMaxNet(),
+        'desc_inputs': [[3, 3]],
+        'skip': ['backward']}),
+    ('ApplyAdadelta', {
+        'block': ApplyAdadeltaNet(),
+        'desc_inputs': [[3, 3]],
+        'skip': ['backward']}),
+    ('ApplyAdagrad', {
+        'block': ApplyAdagradNet(),
+        'desc_inputs': [[3, 3]],
+        'skip': ['backward']}),
+    ('ApplyAdagradV2', {
+        'block': ApplyAdagradV2Net(),
+        'desc_inputs': [[3, 3]],
+        'skip': ['backward']}),
+    ('ApplyAddSign', {
+        'block': ApplyAddSignNet(),
+        'desc_inputs': [[3, 3]],
+        'skip': ['backward']}),
+    ('ApplyPowerSign', {
+        'block': ApplyPowerSignNet(),
+        'desc_inputs': [[3, 3]],
+        'skip': ['backward']}),
+    ('ApplyGradientDescent', {
+        'block': ApplyGradientDescentNet(),
+        'desc_inputs': [[3, 3]],
+        'skip': ['backward']}),
+    ('ApplyProximalGradientDescent', {
+        'block': ApplyProximalGradientDescentNet(),
+        'desc_inputs': [[3, 3]],
         'skip': ['backward']}),
     ('Flatten_1', {
         'block': NetForFlatten(),
@@ -826,26 +1481,30 @@ test_case_nn_ops = [
         'desc_inputs': [Tensor(np.ones([8]).astype(np.int32)), Tensor(np.ones([8, 3]).astype(np.int32))],
         'desc_bprop': [Tensor(np.ones([8, 3]).astype(np.int32))],
         'skip': ['backward']}),
+    ('Flatten_3', {
+        'block': NetForFlattenComposed(),
+        'desc_inputs': [Tensor(np.ones([2, 3, 4]).astype(np.int32)), Tensor(np.ones([2, 12]).astype(np.int32))],
+        'desc_bprop': [Tensor(np.ones([2, 12]).astype(np.int32))],
+        'skip': []}),
     ('ArgmaxNet', {
         'block': ArgmaxNet(),
-        'desc_inputs': [Tensor(np.array([[128, 32, 32, 64],[128, 32, 32, 64]]).astype(np.float16))],
-        'desc_bprop': [Tensor(np.array([[128, 32, 32, 64],[128, 32, 32, 64]]).astype(np.float16))],
+        'desc_inputs': [Tensor(np.array([[128, 32, 32, 64], [128, 32, 32, 64]]).astype(np.float16))],
+        'desc_bprop': [Tensor(np.array([[128, 32, 32, 64], [128, 32, 32, 64]]).astype(np.float16))],
         'skip': ['backward']}),
     ('ArgminNet', {
         'block': ArgminNet(),
-        'desc_inputs': [Tensor(np.array([[128, 32, 32, 64],[128, 32, 32, 64]]).astype(np.float16))],
-        'desc_bprop': [Tensor(np.array([[128, 32, 32, 64],[128, 32, 32, 64]]).astype(np.float16))],
+        'desc_inputs': [Tensor(np.array([[128, 32, 32, 64], [128, 32, 32, 64]]).astype(np.float16))],
+        'desc_bprop': [Tensor(np.array([[128, 32, 32, 64], [128, 32, 32, 64]]).astype(np.float16))],
         'skip': ['backward']}),
-    ('CumSumNet', {
-        'block': CumSumNet(),
-        'desc_const': [0],
-        'desc_inputs': [Tensor(np.array([[3, 4, 6, 10],[1, 6, 7, 9],[4, 3, 8, 7],[1, 3, 7, 9]]).astype(np.float16))],
-        'desc_bprop': [Tensor(np.array([[3, 4, 6, 10],[1, 6, 7, 9],[4, 3, 8, 7],[1, 3, 7, 9]]).astype(np.float16))]}),
+    ('StridedSliceNet', {
+        'block': StridedSliceNet(),
+        'desc_inputs': [[6, 7, 8, 9, 10]],
+        'skip': ['backward']}),
     ('OneHot', {
         'block': P.OneHot(),
         'desc_const': [3, Tensor(1.0, mstype.float32), Tensor(0.0, mstype.float32)],
         'desc_inputs': [Tensor(np.array([64]).astype(np.int32))],
-        'desc_bprop': [[64, 2]]}),
+        'desc_bprop': [[1, 3]]}),
     ('ReduceProd_0', {
         'block': P.ReduceProd(),
         'desc_const': [0],
@@ -862,31 +1521,98 @@ test_case_nn_ops = [
         'desc_inputs': [[3, 2]],
         'desc_bprop': [[3, 2]]}),
     ('ApplyFtrl', {
-        'block': P.ApplyFtrl(),
-        'desc_const': [0.001, 0.0, 0.0, -0.5],
-        'desc_inputs': [[3, 3], [3, 3], [3, 3], [3, 3]],
+        'block': ApplyFtrlNet(),
+        'desc_inputs': [[3, 3]],
         'desc_bprop': [3, 3],
         'skip': ['backward']}),
     ('ApplyRMSProp', {
-        'block': P.ApplyRMSProp(),
-        'desc_const': [0.9, 0.0, 1e-10, 0.001],
-        'desc_inputs': [[3, 3], [3, 3], [3, 3], [3, 3]],
+        'block': ApplyRMSNet(),
+        'desc_inputs': [[3, 3]],
         'desc_bprop': [3, 3],
         'skip': ['backward']}),
     ('ApplyCenteredRMSProp', {
         'block': P.ApplyCenteredRMSProp(),
         'desc_const': [0.9, 0.0, 1e-10, 0.001],
-        'desc_inputs': [[3, 3], [3, 3], [3, 3], [3, 3], [3, 3]],
-        'desc_bprop': [3, 3],
+        'desc_inputs': [Tensor(1., mstype.float32), Tensor(2., mstype.float32), Tensor(1., mstype.float32),
+                        Tensor(2., mstype.float32), Tensor(1., mstype.float32)],
+        'desc_bprop': [1],
         'skip': ['backward']}),
+    ('CTCLoss', {
+        'block': P.CTCLoss(),
+        'desc_inputs': [Tensor(np.ones([6, 4, 6]).astype(np.float32)),
+                        Tensor(np.array([[0, 1], [1, 0], [2, 3], [3, 2]]).astype(np.int64)),
+                        Tensor(np.array([1, 2, 3, 4]).astype(np.int32)),
+                        Tensor(np.array([6, 6, 6, 6]).astype(np.int32))],
+        'desc_bprop': [[4], [6, 4, 6]]}),
     ('L2Loss_1', {
         'block': P.L2Loss(),
-        'desc_inputs': [Tensor(np.array([1, 2, 3, 4]), mstype.float16)],
+        'desc_inputs': [Tensor(np.array([1, 2, 3, 4]), mstype.float32)],
         'desc_bprop': []}),
     ('L2Loss_2', {
         'block': P.L2Loss(),
         'desc_inputs': [Tensor(np.array([[1, 1], [2, 2], [3, 3], [4, 4]]), mstype.float16)],
         'desc_bprop': []}),
+    ('ResizeBilinear', {
+        'block': P.ResizeBilinear((5, 5)),
+        'desc_inputs': [Tensor([[[[1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]]], mstype.float16)],
+        'desc_bprop': [Tensor([[[[1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]]], mstype.float16)]}),
+    ('ResizeBilinearGrad', {
+        'block': G.ResizeBilinearGrad(),
+        'desc_inputs': [Tensor([[[[1, 2, 3, 4, 5]]]], mstype.float32), Tensor([[[[1, 2, 3, 4, 5]]]], mstype.float32)],
+        'desc_bprop': [Tensor([[[[1, 2, 3, 4, 5]]]], mstype.float32)],
+        'skip': ['backward']}),
+    ('ROIAlign', {
+        'block': P.ROIAlign(7, 7, 0.03125, 2),
+        'desc_inputs': [[2, 256, 192, 320], [1024, 5]],
+        'desc_bprop': [[7, 7]]}),
+    ('ROIAlignGrad', {
+        'block': G.ROIAlignGrad((1, 1, 1, 1), 2, 2, 0.5, 2),
+        'desc_inputs': [[1, 1, 2, 2], [1, 5]],
+        'desc_bprop': [[1, 1, 2, 2]],
+        'skip': ['backward']}),
+    ('LARSUpdate', {
+        'block': P.LARSUpdate(1e-05, 0.001, False),
+        'desc_const': [0.0, 0.001],
+        'desc_inputs': [[3, 3], [3, 3], [3, 3], [3, 3]],
+        'desc_bprop': [3, 3],
+        'skip': ['backward']}),
+    ('SGD', {
+        'block': P.SGD(0.0, 0.0, False),
+        'desc_inputs': [[3, 3], [3, 3], Tensor(0.001, mstype.float32), [3, 3], Tensor(0.1, mstype.float32), [3, 3]],
+        'desc_bprop': [3, 3],
+        'skip': ['backward']}),
+    ('BinaryCrossEntropy', {
+        'block': P.BinaryCrossEntropy(),
+        'desc_inputs': [Tensor([[0.3, 0.8], [0.4, 0.3]], mstype.float16),
+                        Tensor([[0.4, 1.2], [-0.4, -0.9]], mstype.float16),
+                        Tensor([[-1.4, -0.7], [0.9, 0.7]], mstype.float16)],
+        'desc_bprop': []}),
+    ('BinaryCrossEntropyGrad', {
+        'block': G.BinaryCrossEntropyGrad(),
+        'desc_inputs': [Tensor([[0.3, 0.8], [0.4, 0.3]], mstype.float16),
+                        Tensor([[0.4, 1.2], [-0.4, -0.9]], mstype.float16), Tensor(0.85, mstype.float16),
+                        Tensor([[-1.4, -0.7], [0.9, 0.7]], mstype.float16)],
+        'desc_bprop': [],
+        'skip': ['backward']}),
+    ('DataFormatDimMap', {
+        'block': P.DataFormatDimMap(),
+        'desc_inputs': [Tensor([0, 1, 2, 3], mstype.int32)],
+        'desc_bprop': [],
+        'skip': ['backward']}),
+    ('MaxPoolGradGrad', {
+        'block': G.MaxPoolGradGrad(),
+        'desc_inputs': [Tensor(np.random.rand(1, 1, 2, 2), mstype.float16),
+                        Tensor(np.random.rand(1, 1, 2, 2), mstype.float16),
+                        Tensor(np.random.rand(1, 1, 2, 2), mstype.float16)],
+        'desc_bprop': [],
+        'skip': ['backward']}),
+    ('MaxPoolGradGradWithArgmax', {
+        'block': G.MaxPoolGradGradWithArgmax(),
+        'desc_inputs': [Tensor(np.random.rand(1, 1, 2, 2), mstype.float16),
+                        Tensor(np.random.rand(1, 1, 2, 2), mstype.float16),
+                        Tensor(np.zeros((1, 1, 2, 2)), mstype.uint16)],
+        'desc_bprop': [],
+        'skip': ['backward']}),
 ]
 
 test_case_array_ops = [
@@ -937,6 +1663,11 @@ test_case_array_ops = [
         'desc_inputs': [[2, 3, 3, 5], [2, 3, 3, 5]],
         'desc_bprop': [[2, 3, 3, 5]],
         'skip': ['backward']}),
+    ('AccumulateNV2', {
+        'block': NetForTupleInput(P.AccumulateNV2()),
+        'desc_inputs': [[2, 3, 3, 5], [2, 3, 3, 5]],
+        'desc_bprop': [[2, 3, 3, 5]],
+        'skip': ['backward']}),
     ('Shape', {
         'block': P.Shape(),
         'desc_inputs': [[3, 3, 2, 2]],
@@ -950,7 +1681,7 @@ test_case_array_ops = [
         'block': P.Cast(),
         'desc_const': [mstype.int32],
         'desc_inputs': [[2, 3, 4, 5]],
-        'desc_bprop': [Tensor(np.ones((2, 3, 3, 5)).astype(np.int32))]}),
+        'desc_bprop': [Tensor(np.ones((2, 3, 4, 5)).astype(np.int32))]}),
     ('ExpandDims', {
         'block': P.ExpandDims(),
         'desc_const': [0],
@@ -1002,12 +1733,12 @@ test_case_array_ops = [
         'desc_inputs': [
             (Tensor(np.array([[0, 1], [2, 1]]).astype(np.int32)),
              Tensor(np.array([[0, 1], [2, 1]]).astype(np.int32)))],
-        'desc_bprop': [[4, 2]]}),
+        'desc_bprop': [([4, 2], {'dtype': np.int32})]}),
     ('ConcatV2_1', {
         'block': P.Concat(axis=2),
         'desc_inputs': [(Tensor(np.array([[[0, 1, 2]], [[2, 1, 2]]]).astype(np.int32)),
                          Tensor(np.array([[[0, 1]], [[2, 1]]]).astype(np.int32)))],
-        'desc_bprop': [[2, 1, 5]]}),
+        'desc_bprop': [([2, 1, 5], {'dtype': np.int32})]}),
     ('ConcatV2_2', {
         'block': NetForConcat(),
         'desc_inputs': [[2, 2]],
@@ -1028,46 +1759,55 @@ test_case_array_ops = [
         'desc_inputs': [(Tensor(np.array([1], np.float32)),
                          Tensor(np.array([1], np.float32)),
                          Tensor(np.array([1], np.float32)))],
-        'desc_bprop': [[3,]]}),
+        'desc_bprop': [[3, ]]}),
     ('Pack_0', {
         'block': NetForPackInput(P.Pack()),
-        'desc_inputs':[[2, 2], [2, 2], [2, 2]],
-        'desc_bprop':[[3, 2, 2]],
+        'desc_inputs': [[2, 2], [2, 2], [2, 2]],
+        'desc_bprop': [[3, 2, 2]],
     }),
     ('Pack_1', {
         'block': NetForPackInput(P.Pack(axis=-2)),
-        'desc_inputs':[[3, 2, 3], [3, 2, 3], [3, 2, 3]],
-        'desc_bprop':[[3, 2, 3, 3]],
+        'desc_inputs': [[3, 2, 3], [3, 2, 3], [3, 2, 3]],
+        'desc_bprop': [[3, 2, 3, 3]],
     }),
     ('Pack_2', {
         'block': NetForPackInput(P.Pack()),
-        'desc_inputs':[[2, 2]],
-        'desc_bprop':[[2, 2, 2]],
+        'desc_inputs': [[128, 128], [128, 128]],
+        'desc_bprop': [[2, 128, 128]],
     }),
     ('Pack_3', {
         'block': NetForPackInput(P.Pack()),
-        'desc_inputs':[[128, 128], [128, 128]],
-        'desc_bprop':[[2, 128, 128]],
-    }),
+        'desc_inputs': [[2, 2]],
+        'desc_bprop': [[1, 2, 2]]}),
     ('Unpack_0', {
         'block': NetForUnpackInput(P.Unpack(axis=0)),
-        'desc_inputs':[[2, 4]],
-        'desc_bprop':[[4], [4]],
+        'desc_inputs': [[2, 4]],
+        'desc_bprop': [[4], [4]],
     }),
     ('Unpack_1', {
         'block': NetForUnpackInput(P.Unpack(axis=-1)),
-        'desc_inputs':[Tensor(np.array([[1, 1, 1]], np.float32))],
-        'desc_bprop':[[1], [1], [1]],
+        'desc_inputs': [Tensor(np.array([[1, 1, 1]], np.float32))],
+        'desc_bprop': [[1], [1], [1]],
     }),
-    ('Diag', {
+    ('Diag_1', {
         'block': P.Diag(),
         'desc_inputs': [[4]],
         'desc_bprop': [[4, 4]],
     }),
-    ('DiagPart', {
+    ('Diag_2', {
+        'block': P.Diag(),
+        'desc_inputs': [[4, 4]],
+        'desc_bprop': [[4, 4, 4, 4]],
+    }),
+    ('DiagPart_1', {
         'block': P.DiagPart(),
         'desc_inputs': [[4, 4]],
         'desc_bprop': [[4]],
+    }),
+    ('DiagPart_2', {
+        'block': P.DiagPart(),
+        'desc_inputs': [[4, 4, 4, 4]],
+        'desc_bprop': [[4, 4]],
     }),
     ('SpaceToBatch_1', {
         'block': P.SpaceToBatch(2, [[0, 0], [0, 0]]),
@@ -1077,7 +1817,7 @@ test_case_array_ops = [
     ('SpaceToBatch_2', {
         'block': P.SpaceToBatch(2, [[1, 1], [0, 4]]),
         'desc_inputs': [[1, 3, 2, 2]],
-        'desc_bprop': [[4, 3, 2, 4]],
+        'desc_bprop': [[4, 3, 2, 3]],
     }),
     ('BatchToSpace_1', {
         'block': P.BatchToSpace(2, [[0, 0], [0, 0]]),
@@ -1088,6 +1828,72 @@ test_case_array_ops = [
         'block': P.BatchToSpace(2, [[0, 0], [0, 1]]),
         'desc_inputs': [[4, 3, 1, 1]],
         'desc_bprop': [[1, 3, 2, 1]],
+    }),
+    ('UnsortedSegmentMin_1', {
+        'block': P.UnsortedSegmentMin(),
+        'desc_const': [2],
+        'desc_inputs': [Tensor(np.array([[1, 2, 3], [4, 5, 6], [4, 2, 1]]).astype(np.float32)),
+                        Tensor(np.array([0, 1, 1]).astype(np.int32))],
+        'desc_bprop': [Tensor(np.array([[1, 2, 3], [4, 2, 1]]).astype(np.float32))]}),
+    ('BroadcastTo', {
+        'block': P.BroadcastTo((2, 3)),
+        'desc_inputs': [Tensor(np.array([1, 2, 3]).astype(np.float32))],
+        'desc_bprop': [Tensor(np.array([[1, 2, 3], [1, 2, 3]]).astype(np.float32))]}),
+    ('InTopK', {
+        'block': P.InTopK(2),
+        'desc_inputs': [Tensor(np.array([[1, 2, 3], [2, 3, 6], [4, 2, 1]]).astype(np.float32)),
+                        Tensor(np.array([2, 1, 2]).astype(np.int32))],
+        'skip': ['backward'],
+    }),
+    ('InplaceUpdate', {
+        'block': P.InplaceUpdate((0, 2)),
+        'desc_inputs': [Tensor(np.arange(24).reshape(3, 4, 2).astype(np.float32)),
+                        Tensor(np.arange(16).reshape(2, 4, 2).astype(np.float32))],
+        'skip': ['backward'],
+    }),
+    ('ReverseSequence', {
+        'block': P.ReverseSequence(1, 0),
+        'desc_inputs': [Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]).astype(np.float32)),
+                        Tensor(np.array([1, 2, 3]).astype(np.int32))],
+        'desc_bprop': [[3, 3]]}),
+    ('LinSpace', {
+        'block': inner.LinSpace(),
+        'desc_inputs': [Tensor([5, 5.5], mstype.float32),
+                        Tensor(1, mstype.float32),
+                        Tensor(10, mstype.float32),
+                        Tensor(5, mstype.int32)],
+        'skip': ['backward'],
+    }),
+    ('MatrixDiag', {
+        'block': inner.MatrixDiag(),
+        'desc_inputs': [Tensor(np.array([1, -1]), mstype.float32),
+                        Tensor(np.arange(-12, 0).reshape(3, 2, 2), mstype.float32)],
+        'skip': ['backward'],
+    }),
+    ('MatrixDiagPart', {
+        'block': inner.MatrixDiagPart(),
+        'desc_inputs': [Tensor(np.arange(12).reshape(3, 2, 2), mstype.float32),
+                        Tensor(np.arange(-12, 0).reshape(3, 2, 2), mstype.float32)],
+        'skip': ['backward'],
+    }),
+    ('MatrixSetDiag', {
+        'block': inner.MatrixSetDiag(),
+        'desc_inputs': [Tensor(np.arange(12).reshape(3, 2, 2), mstype.float32),
+                        Tensor(np.arange(6).reshape(3, 2), mstype.float32),
+                        Tensor(np.arange(-12, 0).reshape(3, 2, 2), mstype.float32)],
+        'skip': ['backward'],
+    }),
+    ('TransShape', {
+        'block': P.TransShape(),
+        'desc_const': [(1, 12, 24, 24)],
+        'desc_inputs': [[1, 3, 24, 24]],
+        'desc_bprop': [[1, 12, 24, 24]],
+    }),
+    ('ParallelConcat', {
+        'block': ParallelConcatNet(),
+        'desc_inputs': [Tensor([[1, 2]], mstype.float32),
+                        Tensor([[5, 6]], mstype.float32)],
+        'skip': ['backward'],
     }),
 ]
 
@@ -1113,18 +1919,217 @@ test_case_other_ops = [
         'desc_inputs': (Tensor(np.ones((1, 3, 6, 6), np.float32)),
                         Tensor(np.ones((2, 4), np.int32))),
         'desc_bprop': [[2]]}),
-    ('ScatterNdUpdate', {
-        'block': P.ScatterNdUpdate(),
-        'desc_inputs': (Tensor(np.ones((2, 3), np.float32)),
-                        Tensor(np.ones((2, 2), np.int32)),
-                        Tensor(np.ones((2,), np.float32))),
-        'desc_bprop': [[2, 3]]}),
     ('ScatterNd', {
         'block': P.ScatterNd(),
         'desc_const': [(3, 3)],
         'desc_inputs': (Tensor(np.ones((2, 2), np.int32)),
                         Tensor(np.ones((2,), np.int32))),
-        'desc_bprop': [[3, 3]]}),
+        'desc_bprop': [([3, 3], {'dtype': np.int32})]}),
+    ('TensorScatterUpdate', {
+        'block': P.TensorScatterUpdate(),
+        'desc_inputs': (Tensor(np.arange(3 * 4 * 5).reshape((3, 4, 5)), mstype.float32),
+                        Tensor(np.array([[0, 1], [1, 2]], np.int32)),
+                        Tensor(np.ones([2, 5], np.float32) * 99)),
+        'desc_bprop': [([3, 4, 5], {'dtype': np.float32})]}),
+    ('ScatterMaxUseLocking', {
+        'block': ScatterMax(use_locking=True),
+        'desc_inputs': (Tensor(np.array([1, 0], np.int32)),
+                        Tensor(np.array([[5.0, 5.0, 5.0], [4.0, 4.0, 4.0]], np.float32))),
+        'skip': ['backward']}),
+    ('ScatterMax1d', {
+        'block': ScatterMax(),
+        'desc_inputs': (Tensor(np.array([1, 0], np.int32)),
+                        Tensor(np.array([[5.0, 5.0, 5.0], [4.0, 4.0, 4.0]], np.float32))),
+        'skip': ['backward']}),
+    ('ScatterMaxF32', {
+        'block': ScatterMax(),
+        'desc_inputs': (Tensor(np.array([[0, 0], [1, 1]], np.int32)),
+                        Tensor(np.ones([2, 2, 3], np.float32) * 99)),
+        'skip': ['backward']}),
+    ('ScatterMaxF16', {
+        'block': ScatterMax(np.float16),
+        'desc_inputs': (Tensor(np.array([[0, 0], [1, 1]], np.int32)),
+                        Tensor(np.ones([2, 2, 3], np.float16) * 99)),
+        'skip': ['backward']}),
+    ('ScatterMaxI32', {
+        'block': ScatterMax(np.int32),
+        'desc_inputs': (Tensor(np.array([[0, 0], [1, 1]], np.int32)),
+                        Tensor(np.ones([2, 2, 3], np.int32) * 99)),
+        'skip': ['backward']}),
+    ('ScatterMinUseLocking', {
+        'block': ScatterMin(use_locking=True),
+        'desc_inputs': (Tensor(np.array([1, 0], np.int32)),
+                        Tensor(np.ones([2, 3], np.float32))),
+        'skip': ['backward']}),
+    ('ScatterMin1d', {
+        'block': ScatterMin(),
+        'desc_inputs': (Tensor(np.array([1, 0], np.int32)),
+                        Tensor(np.ones([2, 3], np.float32))),
+        'skip': ['backward']}),
+    ('ScatterMinF32', {
+        'block': ScatterMin(),
+        'desc_inputs': (Tensor(np.array([[0, 0], [1, 1]], np.int32)),
+                        Tensor(np.ones([2, 2, 3], np.float32))),
+        'skip': ['backward']}),
+    ('ScatterMinF16', {
+        'block': ScatterMin(np.float16),
+        'desc_inputs': (Tensor(np.array([[0, 0], [1, 1]], np.int32)),
+                        Tensor(np.ones([2, 2, 3], np.float16))),
+        'skip': ['backward']}),
+    ('ScatterMinI32', {
+        'block': ScatterMin(np.int32),
+        'desc_inputs': (Tensor(np.array([[0, 0], [1, 1]], np.int32)),
+                        Tensor(np.ones([2, 2, 3], np.int32))),
+        'skip': ['backward']}),
+    ('ScatterUpdate', {
+        'block': ScatterUpdate((6,)),
+        'desc_inputs': (Tensor(np.array([2, 0, 5], np.int32)),
+                        Tensor(np.array([2.0, 3.0, 4.0], np.float32))),
+        'skip': ['backward']}),
+    ('ScatterAddUseLocking', {
+        'block': ScatterAdd((6,), use_locking=True),
+        'desc_inputs': (Tensor(np.array([2, 0, 5], np.int32)),
+                        Tensor(np.array([2.0, 3.0, 4.0], np.float32))),
+        'skip': ['backward']}),
+    ('ScatterAdd', {
+        'block': ScatterAdd((6,)),
+        'desc_inputs': (Tensor(np.array([2, 0, 5], np.int32)),
+                        Tensor(np.array([2.0, 3.0, 4.0], np.float32))),
+        'skip': ['backward']}),
+    ('ScatterAddScalar', {
+        'block': ScatterAdd((6,)),
+        'desc_inputs': (Tensor(np.array([2], np.int32)),
+                        Tensor(np.array([2.0], np.float32))),
+        'skip': ['backward']}),
+    ('ScatterAdd2d', {
+        'block': ScatterAdd((3, 4)),
+        'desc_inputs': (Tensor(np.array([[0, 1], [1, 2]], np.int32)),
+                        Tensor(np.array([[[1, 1, 1, 1], [2, 2, 2, 2]],
+                                         [[3, 3, 3, 3], [4, 4, 4, 4]]], np.float32))),
+        'skip': ['backward']}),
+    ('ScatterAddF16', {
+        'block': ScatterAdd((6,), np.float16),
+        'desc_inputs': (Tensor(np.array([2, 0, 5], np.int32)),
+                        Tensor(np.array([2.0, 3.0, 4.0], np.float16))),
+        'skip': ['backward']}),
+    ('ScatterAddI8', {
+        'block': ScatterAdd((6,), np.int8),
+        'desc_inputs': (Tensor(np.array([2, 0, 5], np.int32)),
+                        Tensor(np.array([2, 3, 4], np.int8))),
+        'skip': ['backward']}),
+    ('ScatterAddI32', {
+        'block': ScatterAdd((6,), np.int32),
+        'desc_inputs': (Tensor(np.array([2, 0, 5], np.int32)),
+                        Tensor(np.array([2, 3, 4], np.int32))),
+        'skip': ['backward']}),
+    ('ScatterAddU8', {
+        'block': ScatterAdd((6,), np.uint8),
+        'desc_inputs': (Tensor(np.array([2, 0, 5], np.int32)),
+                        Tensor(np.array([2, 3, 4], np.uint8))),
+        'skip': ['backward']}),
+    ('ScatterMulUseLocking', {
+        'block': ScatterMul((6,), use_locking=True),
+        'desc_inputs': (Tensor(np.array([2], np.int32)),
+                        Tensor(np.array([2.0], np.float32))),
+        'skip': ['backward']}),
+    ('ScatterMulScalar', {
+        'block': ScatterMul((6,)),
+        'desc_inputs': (Tensor(np.array([2], np.int32)),
+                        Tensor(np.array([2.0], np.float32))),
+        'skip': ['backward']}),
+    ('ScatterMul2d', {
+        'block': ScatterMul((3, 4)),
+        'desc_inputs': (Tensor(np.array([[0, 1], [1, 2]], np.int32)),
+                        Tensor(np.array([[[1, 1, 1, 1], [2, 2, 2, 2]],
+                                         [[3, 3, 3, 3], [4, 4, 4, 4]]], np.float32))),
+        'skip': ['backward']}),
+    ('ScatterMulF16', {
+        'block': ScatterMul((6,), np.float16),
+        'desc_inputs': (Tensor(np.array([2, 0, 5], np.int32)),
+                        Tensor(np.array([2.0, 3.0, 4.0], np.float16))),
+        'skip': ['backward']}),
+    ('ScatterMulI8', {
+        'block': ScatterMul((6,), np.int8),
+        'desc_inputs': (Tensor(np.array([2, 0, 5], np.int32)),
+                        Tensor(np.array([2, 3, 4], np.int8))),
+        'skip': ['backward']}),
+    ('ScatterMulI32', {
+        'block': ScatterMul((6,), np.int32),
+        'desc_inputs': (Tensor(np.array([2, 0, 5], np.int32)),
+                        Tensor(np.array([2, 3, 4], np.int32))),
+        'skip': ['backward']}),
+    ('ScatterMulU8', {
+        'block': ScatterMul((6,), np.uint8),
+        'desc_inputs': (Tensor(np.array([2, 0, 5], np.int32)),
+                        Tensor(np.array([2, 3, 4], np.uint8))),
+        'skip': ['backward']}),
+    ('ScatterDivUseLocking', {
+        'block': ScatterDiv((6,), use_locking=True),
+        'desc_inputs': (Tensor(np.array([2], np.int32)),
+                        Tensor(np.array([2.0], np.float32))),
+        'skip': ['backward']}),
+    ('ScatterDivScalar', {
+        'block': ScatterDiv((6,)),
+        'desc_inputs': (Tensor(np.array([2], np.int32)),
+                        Tensor(np.array([2.0], np.float32))),
+        'skip': ['backward']}),
+    ('ScatterDiv2d', {
+        'block': ScatterDiv((3, 4)),
+        'desc_inputs': (Tensor(np.array([[0, 1], [1, 2]], np.int32)),
+                        Tensor(np.array([[[1, 1, 1, 1], [2, 2, 2, 2]],
+                                         [[3, 3, 3, 3], [4, 4, 4, 4]]], np.float32))),
+        'skip': ['backward']}),
+    ('ScatterDivF16', {
+        'block': ScatterDiv((6,), np.float16),
+        'desc_inputs': (Tensor(np.array([2, 0, 5], np.int32)),
+                        Tensor(np.array([2.0, 3.0, 4.0], np.float16))),
+        'skip': ['backward']}),
+    ('ScatterDivI8', {
+        'block': ScatterDiv((6,), np.int8),
+        'desc_inputs': (Tensor(np.array([2, 0, 5], np.int32)),
+                        Tensor(np.array([2, 3, 4], np.int8))),
+        'skip': ['backward']}),
+    ('ScatterDivU8', {
+        'block': ScatterDiv((6,), np.uint8),
+        'desc_inputs': (Tensor(np.array([2, 0, 5], np.int32)),
+                        Tensor(np.array([2, 3, 4], np.uint8))),
+        'skip': ['backward']}),
+    ('ScatterSubUseLocking', {
+        'block': ScatterSub((6,), use_locking=True),
+        'desc_inputs': (Tensor(np.array([2], np.int32)),
+                        Tensor(np.array([2.0], np.float32))),
+        'skip': ['backward']}),
+    ('ScatterSubScalar', {
+        'block': ScatterSub((6,)),
+        'desc_inputs': (Tensor(np.array([2], np.int32)),
+                        Tensor(np.array([2.0], np.float32))),
+        'skip': ['backward']}),
+    ('ScatterSub2d', {
+        'block': ScatterSub((3, 4)),
+        'desc_inputs': (Tensor(np.array([[0, 1], [1, 2]], np.int32)),
+                        Tensor(np.array([[[1, 1, 1, 1], [2, 2, 2, 2]],
+                                         [[3, 3, 3, 3], [4, 4, 4, 4]]], np.float32))),
+        'skip': ['backward']}),
+    ('ScatterSubF16', {
+        'block': ScatterSub((6,), np.float16),
+        'desc_inputs': (Tensor(np.array([2, 0, 5], np.int32)),
+                        Tensor(np.array([2.0, 3.0, 4.0], np.float16))),
+        'skip': ['backward']}),
+    ('ScatterSubI32', {
+        'block': ScatterSub((6,), np.int32),
+        'desc_inputs': (Tensor(np.array([2, 0, 5], np.int32)),
+                        Tensor(np.array([2, 3, 4], np.int32))),
+        'skip': ['backward']}),
+    ('ScatterSubI8', {
+        'block': ScatterSub((6,), np.int8),
+        'desc_inputs': (Tensor(np.array([2, 0, 5], np.int32)),
+                        Tensor(np.array([2, 3, 4], np.int8))),
+        'skip': ['backward']}),
+    ('ScatterSubU8', {
+        'block': ScatterSub((6,), np.uint8),
+        'desc_inputs': (Tensor(np.array([2, 0, 5], np.int32)),
+                        Tensor(np.array([1, 1, 0], np.uint8))),
+        'skip': ['backward']}),
     ('SmoothL1Loss', {
         'block': P.SmoothL1Loss(),
         'desc_inputs': [[256, 4], [256, 4]],
@@ -1139,17 +2144,17 @@ test_case_other_ops = [
                         Tensor(np.array([1.2]).astype(np.float32))],
         'skip': ['backward']}),
     ('ConfusionMulGrad_1', {
-        'block': P.ConfusionMulGrad(axis = [0], keep_dims = False),
+        'block': P.ConfusionMulGrad(axis=[0], keep_dims=False),
         'desc_inputs': [[3, 2], [3, 2], [3, 2]],
         'desc_bprop': [[3, 2], [2]],
         'skip': ['backward']}),
     ('ConfusionMulGrad_2', {
-        'block': P.ConfusionMulGrad(axis = [0], keep_dims = True),
+        'block': P.ConfusionMulGrad(axis=[0], keep_dims=True),
         'desc_inputs': [[3, 2], [3, 2], [3, 2]],
         'desc_bprop': [[3, 2], [1, 2]],
         'skip': ['backward']}),
     ('ConfusionMulGrad_3', {
-        'block':  P.ConfusionMulGrad(axis = (), keep_dims = True),
+        'block': P.ConfusionMulGrad(axis=(), keep_dims=True),
         'desc_inputs': [[2, 3, 4], [2, 3, 4], [2, 3, 4]],
         'desc_bprop': [[2, 3, 4], [1, 1, 1]],
         'skip': ['backward']}),
@@ -1158,10 +2163,48 @@ test_case_other_ops = [
         'desc_inputs': [Tensor(np.array([1.1]).astype(np.float32)),
                         Tensor(np.array([1.2]).astype(np.float32))],
         'skip': ['backward']}),
-    
+    ('PopulationCount', {
+        'block': P.PopulationCount(),
+        'desc_inputs': [Tensor(np.array([1, 2, 3]).astype(np.int16))],
+        'skip': ['backward']}),
 ]
 
-test_case_lists = [test_case_nn_ops, test_case_math_ops, test_case_array_ops, test_case_other_ops]
+test_case_quant_ops = [
+    ('AscendQuant_1', {
+        'block': inner.AscendQuant(0.5, 0.0, False, "Round"),
+        'desc_inputs': [Tensor(np.random.rand(1, 2, 4, 4), mstype.float32)],
+        'skip': ['backward']}),
+    ('AscendQuant_2', {
+        'block': inner.AscendQuant(80.0, 10.0, True, "Round"),
+        'desc_inputs': [Tensor([100.0, 200.0], mstype.float32)],
+        'skip': ['backward']}),
+    ('AscendQuant_3', {
+        'block': inner.AscendQuant(80.0, 0.0, False, "Floor"),
+        'desc_inputs': [Tensor([100.0, 200.0], mstype.float32)],
+        'skip': ['backward']}),
+    ('AscendQuant_4', {
+        'block': inner.AscendQuant(80.0, 0.0, False, "Ceil"),
+        'desc_inputs': [Tensor([100.0, 200.0], mstype.float32)],
+        'skip': ['backward']}),
+    ('AscendQuant_5', {
+        'block': inner.AscendQuant(80.0, 0.0, False, "Trunc"),
+        'desc_inputs': [Tensor([100.0, 200.0], mstype.float32)],
+        'skip': ['backward']}),
+    ('AscendQuant_6', {
+        'block': inner.AscendQuant(-80.0, 10.0, False, "Round"),
+        'desc_inputs': [Tensor([100.0, 200.0], mstype.float32)],
+        'skip': ['backward']}),
+    ('AscendQuant_7', {
+        'block': inner.AscendQuant(80.0, -10.0, False, "Round"),
+        'desc_inputs': [Tensor([100.0, 200.0], mstype.float32)],
+        'skip': ['backward']}),
+    ('AscendQuant_8', {
+        'block': inner.AscendQuant(80.0, 10.0, False, "Round"),
+        'desc_inputs': [Tensor([100.0, 200.0], mstype.float16)],
+        'skip': ['backward']}),
+]
+
+test_case_lists = [test_case_nn_ops, test_case_math_ops, test_case_array_ops, test_case_other_ops, test_case_quant_ops]
 test_case = functools.reduce(lambda x, y: x + y, test_case_lists)
 # use -k to select certain testcast
 # pytest tests/python/ops/test_ops.py::test_backward -k LayerNorm
@@ -1169,11 +2212,8 @@ test_case = functools.reduce(lambda x, y: x + y, test_case_lists)
 
 test_exec_case = test_case
 
-test_backward_exec_case = filter(lambda x: 'skip' not in x[1] or
-                                 'backward' not in x[1]['skip'], test_case)
+test_backward_exec_case = filter(lambda x: 'skip' not in x[1] or 'backward' not in x[1]['skip'], test_case)
 
-
-import mindspore.context as context
 
 @non_graph_engine
 @mindspore_test(pipeline_for_compile_forward_ge_graph_for_case_by_case_config)
@@ -1207,6 +2247,33 @@ raise_set = [
         'block': (NetForFlatten0D(), {'exception': ValueError}),
         'desc_inputs': [Tensor(np.array(0).astype(np.int32))],
         'desc_bprop': [Tensor(np.array(0).astype(np.int32))]}),
+    ('ScatterNdUpdate', {
+        'block': (P.ScatterNdUpdate(), {'exception': TypeError}),
+        'desc_inputs': (Tensor(np.ones((2, 3), np.float32)),
+                        Tensor(np.ones((2, 2), np.float32)),
+                        Tensor(np.ones((2,), np.float32))),
+        'desc_bprop': [[2, 3]]}),
+    ('PReLU', {
+        'block': (P.PReLU(), {'exception': ValueError}),
+        'desc_inputs': [[2], [1]],
+        'desc_bprop': [[1]]}),
+    ('SSIM', {
+        'block': (nn.SSIM(), {'exception': ValueError}),
+        'desc_inputs': [Tensor(np.ones((1, 3, 8, 8)), mstype.float32),
+                        Tensor(np.ones((1, 3, 8, 8)), mstype.float32)]}),
+    ('StridedSlice_0', {
+        'block': (P.StridedSlice(), {'exception': ValueError}),
+        'desc_const': [(1, 2.2, 3), (3, 4, 5), (1, 1, 1)],
+        'desc_inputs': [[4, 5, 6, 7]]}),
+    ('StridedSlice_1', {
+        'block': (P.StridedSlice(), {'exception': ValueError}),
+        'desc_const': [(1, 2, 3), (3, 4, 5), (1, 1)],
+        'desc_inputs': [[4, 5, 6, 7]]}),
+    ('StridedSlice_2', {
+        'block': (P.StridedSlice(), {'exception': ValueError}),
+        'desc_const': [(1, 2, 3), (3, 4, 5), (1, 1, 0)],
+        'desc_inputs': [[4, 5, 6, 7]]}),
+
 ]
 
 

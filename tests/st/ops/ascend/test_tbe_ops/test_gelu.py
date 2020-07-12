@@ -13,29 +13,29 @@
 # limitations under the License.
 # ============================================================================
 import numpy as np
-from mindspore.nn import GELU, Cell
-from mindspore.common.tensor import Tensor
-from mindspore.train.model import Model
-from mindspore.ops import operations as P
-import math
 import pytest
+
 from mindspore import context
 from mindspore import log as logger
+from mindspore.common.tensor import Tensor
+from mindspore.nn import GELU
+from mindspore.train.model import Model
+
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 
 
-def gelu_forward_me_impl(input):
+def gelu_forward_me_impl(input_):
     n = GELU()
     n.set_train()
     m = Model(n)
-    out = m.predict(input)
+    out = m.predict(input_)
     return out.asnumpy()
 
 
 def gelu_forward_cmp(input_shape, data_type=np.float32):
     input_np = np.random.randn(*input_shape).astype(data_type)
     input_me = Tensor(input_np)
-    out_me = gelu_forward_me_impl(input_me)
+    gelu_forward_me_impl(input_me)
 
 
 @pytest.mark.skip(reason="scalar")
@@ -51,6 +51,7 @@ def test_gelu_input_dim_0():
     input_shape = [0]
     with pytest.raises(ValueError):
         gelu_forward_cmp(input_shape)
+
 
 def test_gelu_input_dim_10240_1024():
     input_shape = [10240, 1024]
@@ -95,6 +96,7 @@ def test_gelu_input_dim_128_3072():
 def test_gelu_input_dim_128_4096():
     input_shape = [128, 4096]
     gelu_forward_cmp(input_shape)
+
 
 @pytest.mark.lower_bs
 def test_gelu_input_dim_160_1024():

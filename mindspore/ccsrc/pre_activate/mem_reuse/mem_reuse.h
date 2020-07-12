@@ -42,7 +42,7 @@ class MemReuseUtil {
   KernelRefCountPtrList total_refs_list_;
   KernelRefCountPtrList total_wk_ref_list_;
   KernelRefs kernel_workspace_refs_;
-  MemReuseUtil() : util_index_(kInitIndex), graph_(nullptr) {}
+  MemReuseUtil() : util_index_(kInitIndex), graph_(nullptr), is_all_nop_node_(false) {}
   ~MemReuseUtil() {
     if (graph_ != nullptr) {
       graph_ = nullptr;
@@ -61,9 +61,13 @@ class MemReuseUtil {
   void SetInputMap(const CNodePtr &kernel, KernelDef *kernel_def_ptr);
   void SetOutputMap(const CNodePtr &kernel, KernelDef *kernel_def_ptr);
   void SetWkMap(const CNodePtr &kernel, KernelDef *kernel_def_ptr);
+  void SetKernelDefInputs();
   void SetReuseRefCount();
+  void SetSummaryNodesRefCount();
   // Set the reference count of graph output specially.
   void SetGraphOutputRefCount();
+  // Reset the dynamic used reference count by ref_count_.
+  void ResetDynamicUsedRefCount();
 
   KernelRefCountPtr GetRef(const AnfNodePtr &node, int output_idx);
   KernelRefCountPtr GetKernelInputRef(const CNodePtr &kernel, size_t input_idx);
@@ -83,6 +87,7 @@ class MemReuseUtil {
  private:
   int util_index_;
   const KernelGraph *graph_;
+  bool is_all_nop_node_;
   KernelRefCountPtrList ref_list_;
   KernelDefPtrMaps kernel_def_ptr_list_;
   KernelRefCountPtrList last_ref_list_;
@@ -92,6 +97,8 @@ class MemReuseUtil {
   size_t total_workspace_size_ = 0;
   size_t total_reuseworkspace_size_ = 0;
   uint8_t *mem_base_{nullptr};
+  // kernel_map_: key is the AnfNodePtr addr, value is the KernelDef
+  std::map<KernelKey, KernelDefPtr> kernel_map_;
 };
 using MemReuseUtilPtr = std::shared_ptr<MemReuseUtil>;
 }  // namespace memreuse

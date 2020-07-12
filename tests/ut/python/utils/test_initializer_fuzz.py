@@ -14,12 +14,14 @@
 # ============================================================================
 """ test_initializer_fuzz """
 import pytest
+
 import mindspore.nn as nn
-from mindspore import Model, context
+from mindspore import Model
 
 
 class Net(nn.Cell):
     """ Net definition """
+
     def __init__(self, in_str):
         a, b, c, d, e, f, g, h = in_str.strip().split()
         a = int(a)
@@ -47,15 +49,9 @@ class Net(nn.Cell):
         return out
 
 
-def test_shape_error():
-    """ for fuzz test"""
-    in_str = "3 22222222222222222222222222264 3 64 64 222 222 3"
-    with pytest.raises(ValueError):
-        Net(in_str)
-
-
 class LeNet5(nn.Cell):
     """ LeNet5 definition """
+
     def __init__(self, in_str):
         super(LeNet5, self).__init__()
 
@@ -95,7 +91,7 @@ class LeNet5(nn.Cell):
         return x
 
 
-def test_shape_error_2():
+def test_shape_error():
     """ for fuzz test"""
     in_str = "3 6 5 6 -6 5 16 5 5 120 120 84 84 3 2"
     with pytest.raises(ValueError):

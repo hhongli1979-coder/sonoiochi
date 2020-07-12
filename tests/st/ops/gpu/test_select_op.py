@@ -13,12 +13,13 @@
 # limitations under the License.
 # ============================================================================
 
+import numpy as np
 import pytest
+
+import mindspore.context as context
+import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.ops import operations as P
-import mindspore.nn as nn
-import numpy as np
-import mindspore.context as context
 
 
 class Net(nn.Cell):
@@ -26,12 +27,14 @@ class Net(nn.Cell):
         super(Net, self).__init__()
         self.select = P.Select()
 
-    def construct(self, cond, x, y):
-        return self.select(cond, x, y)
+    def construct(self, cond_op, input_x, input_y):
+        return self.select(cond_op, input_x, input_y)
+
 
 cond = np.array([[True, False], [True, False]]).astype(np.bool)
 x = np.array([[1.2, 1], [1, 0]]).astype(np.float32)
 y = np.array([[1, 2], [3, 4.0]]).astype(np.float32)
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training

@@ -195,7 +195,7 @@ def bprop_array_reduce(fn, x, shp, out, dout):
     return F.distribute(dout, F.shape(x)), C.zeros_like(shp)
 
 
-@bprops.register("depend")
+@bprops.register("Depend")
 def bprop_depend(x, y, out, dout):
     """Backpropagator for primitive `depend`."""
     return dout, C.zeros_like(y)
@@ -236,9 +236,14 @@ def bprop_control_depend(x, y, out, dout):
     """Backpropagator for primitive `Control_depend`."""
     return C.zeros_like(x), C.zeros_like(y)
 
-
 @bprops.register("switch")
 def bprop_switch(cond, tb, fb, out, dout):
     """Backpropagator for primitive `switch`."""
     return C.zeros_like(cond), F.switch(cond, dout, C.zeros_like(tb)), \
             F.switch(cond, C.zeros_like(fb), dout)
+
+def _fprop_switch_layer(index, layers):
+    """Backpropagator for primitive `switch_layer`."""
+    def _bprop_switch_layer(dout):
+        return dout, C.zeros_like(index), ()
+    return F.switch_layer(index, layers), _bprop_switch_layer

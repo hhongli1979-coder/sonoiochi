@@ -24,6 +24,7 @@
 #include "dataset/core/tensor.h"
 #include "dataset/engine/datasetops/dataset_op.h"
 #include "dataset/engine/execution_tree.h"
+#include "dataset/engine/perf/dataset_iterator_tracing.h"
 
 namespace mindspore {
 namespace dataset {
@@ -52,7 +53,7 @@ class IteratorBase {
   // messages are encountered (such as eoe or eof), then an empty TensorRow is returned back.
   // @return Status - The error code return
   // @note The position of a Tensor/column might be different from the initial column order
-  // in the storageOp. User must be aware that MapOp, ZipOps, and others might change
+  // in corresponding Dataset Op. User must be aware that MapOp, ZipOps, and others might change
   // the column ordering.
   virtual Status FetchNextTensorRow(TensorRow *out_row);
 
@@ -66,15 +67,12 @@ class IteratorBase {
 
   // Getter
   // @return The string to column id mapping.
-  std::unordered_map<std::string, int32_t> col_name_id_map() const { return col_name_id_map_; }
+  virtual std::unordered_map<std::string, int32_t> GetColumnNameMap() const = 0;
 
  protected:
   std::unique_ptr<DataBuffer> curr_buffer_;  // holds the current buffer
-
-  // The column name-id mapping for the current data buffer.
+  bool eof_handled_;                         // T/F if this op got an eof
   std::unordered_map<std::string, int32_t> col_name_id_map_;
-
-  bool eof_handled_;  // T/F if this op got an eof
 };
 
 // The DatasetIterator derived class is for fetching rows off the end/root of the execution tree.
@@ -104,9 +102,17 @@ class DatasetIterator : public IteratorBase {
   // @return Status - The error code return
   Status GetOutputTypes(std::vector<DataType> *out_types);
 
+  // Getter
+  // @return The string to column id mapping.
+  std::unordered_map<std::string, int32_t> GetColumnNameMap() const override;
+
  private:
   std::shared_ptr<DatasetOp> root_;  // saves the root of the executionTree
   TensorRow device_queue_row_;
+  std::shared_ptr<DatasetIteratorTracing> tracing_;  // trace profiling data
+  int32_t cur_batch_num_;                            // current batch number,used for profiling
+  int32_t cur_connector_size_;                       // current connector size of root op,used for profiling
+  int32_t cur_connector_capacity_;                   // current connector capacity of root op, used for profiling
 };
 
 // The ChildIterator derived class is for fetching rows from intermediate nodes of execution tree.
@@ -133,6 +139,10 @@ class ChildIterator : public IteratorBase {
   // It will be a no-op if the previous row returned is empty.
   // @return Status - The error code return
   Status Drain();
+
+  // Getter
+  // @return The string to column id mapping.
+  std::unordered_map<std::string, int32_t> GetColumnNameMap() const override;
 
  private:
   DatasetOp *current_op_;  // The parent operator. We consume from it's children.

@@ -28,6 +28,7 @@
 #include <string>
 
 #include "utils/log_adapter.h"
+#include "utils/utils.h"
 #include "ir/manager.h"
 #include "ir/func_graph_cloner.h"
 #include "operator/ops.h"
@@ -85,53 +86,60 @@ std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> TransformSegmentToAnfGr
   if (lst.empty()) {
     MS_LOG(EXCEPTION) << "Input anf node list is empty";
   }
-
   auto ref = [&eqv, &inputs, &fg](const AnfNodePtr &a) -> AnfNodePtr {
     if (a->isa<ValueNode>() && !IsValueNode<FuncGraph>(a)) {
       eqv[a] = a;
     } else if (eqv.find(a) == eqv.end()) {
       inputs.push_back(a);
       eqv[a] = fg->add_parameter();
+      eqv[a]->set_abstract(a->abstract());
+      eqv[a]->set_kernel_info(a->kernel_info_ptr());
     }
-
     return eqv[a];
   };
-
   // Merge CNodes into a AnfGraph that represents a linear instruction segment
   for (auto n : lst) {
     if (!n->isa<CNode>()) {
       MS_LOG(EXCEPTION) << "Inst is not CNode";
     }
     auto &inps = n->cast<CNodePtr>()->inputs();
-
     if (inps.empty()) {
       MS_LOG(EXCEPTION) << "Input is empty";
     }
-    if (!IsValueNode<Primitive>(inps[0])) {
+    if (!IsValueNode<Primitive>(inps[0]) &&
+        !(IsValueNode<FuncGraph>(inps[0]) &&
+          inps[0]->cast<ValueNodePtr>()->value()->cast<FuncGraphPtr>()->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL))) {
       MS_LOG(EXCEPTION) << "Input[0] Must be a Primitive valuenode";
     }
     auto fn = inps[0];
-
     std::vector<AnfNodePtr> args{fn};
-    (void)std::transform(std::begin(inps) + 1, std::end(inps), std::back_inserter(args), ref);
-
+    if (IsPrimitive(fn, prim::kPrimDepend) && inps.size() == 3 && inps[kRealInputIndexInDepend]->isa<ValueNode>() &&
+        eqv.find(inps[kDependAttachNodeIndex]) == eqv.end()) {
+      args.emplace_back(inps[kRealInputIndexInDepend]);
+      args.emplace_back(inps[kRealInputIndexInDepend]);
+    } else {
+      (void)std::transform(std::begin(inps) + 1, std::end(inps), std::back_inserter(args), ref);
+    }
     eqv[n] = fg->NewCNode(args);
+    eqv[n]->set_abstract(n->abstract());
+    eqv[n]->set_kernel_info(n->kernel_info_ptr());
   }
-
   std::vector<AnfNodePtr> eqv_keys;
   (void)std::transform(std::begin(eqv), std::end(eqv), std::back_inserter(eqv_keys),
                        [](const std::pair<AnfNodePtr, AnfNodePtr> &elem) -> AnfNodePtr { return elem.first; });
-
   auto outputs = GetOutput(lst, lst[0]->func_graph()->manager()->node_users(), eqv_keys);
-  std::vector<AnfNodePtr> output_args;
-  output_args.push_back(NewValueNode(prim::kPrimMakeTuple));
-  (void)std::transform(std::begin(outputs), std::end(outputs), std::back_inserter(output_args),
-                       [&eqv](const AnfNodePtr &o) -> AnfNodePtr { return eqv[o]; });
-
-  // Set output for AnfGraph
-  auto fg_output = fg->NewCNode(output_args);
+  AnfNodePtr fg_output;
+  if (outputs.size() > 1) {
+    std::vector<AnfNodePtr> output_args;
+    output_args.push_back(NewValueNode(prim::kPrimMakeTuple));
+    (void)std::transform(std::begin(outputs), std::end(outputs), std::back_inserter(output_args),
+                         [&eqv](const AnfNodePtr &o) -> AnfNodePtr { return eqv[o]; });
+    // Set output for AnfGraph
+    fg_output = fg->NewCNode(output_args);
+  } else {
+    fg_output = eqv[outputs[0]];
+  }
   fg->set_output(fg_output);
-
   return std::make_tuple(fg, inputs, outputs);
 }
 
@@ -148,7 +156,7 @@ std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> TransformSegmentToAnfGr
 //   This implementation will convert the nodes into a subgraph
 //   that will run using the MsVM.
 template <typename T>
-LinConvertResult Convert(const AnfNodePtrList &lst) {
+LinConvertResult Convert(const AnfNodePtrList &lst, const std::string &) {
   auto cached = g_ConvertCache.find(lst);
   if (cached != g_ConvertCache.end()) {
     return cached->second;

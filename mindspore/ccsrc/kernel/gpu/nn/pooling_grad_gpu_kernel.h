@@ -28,9 +28,9 @@
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class PoolingGradGpuFwdKernel : public GpuKernel {
+class PoolingGradGpuKernel : public GpuKernel {
  public:
-  PoolingGradGpuFwdKernel()
+  PoolingGradGpuKernel()
       : cudnn_handle_(nullptr),
         pooling_descriptor_(nullptr),
         y_descriptor_(nullptr),
@@ -55,13 +55,13 @@ class PoolingGradGpuFwdKernel : public GpuKernel {
         padded_size_(0),
         workspace_size_(0),
         use_pad_(true) {}
-  ~PoolingGradGpuFwdKernel() override { DestroyResource(); }
+  ~PoolingGradGpuKernel() override { DestroyResource(); }
 
   const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
   const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
   const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs, uintptr_t stream_ptr) override {
+              const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
     if (is_null_input_) {
       return true;
     }
@@ -85,7 +85,7 @@ class PoolingGradGpuFwdKernel : public GpuKernel {
                              padded_descriptor_, padded, &beta, padded_descriptor_, padded_dx),
         "cudnnPoolingBackward failed");
 
-      CalPadGrad(padded_size_ / sizeof(T), padded_dx, n_, c_, old_height_, old_width_, old_height_ + pad_height_,
+      CalPadGrad(output_size_ / sizeof(T), padded_dx, n_, c_, old_height_, old_width_, old_height_ + pad_height_,
                  old_width_ + pad_width_, pad_top_, pad_left_, dx, reinterpret_cast<cudaStream_t>(stream_ptr));
     } else {
       CHECK_CUDNN_RET_WITH_EXCEPT(
@@ -101,14 +101,14 @@ class PoolingGradGpuFwdKernel : public GpuKernel {
       return false;
     }
     auto window = GetAttr<std::vector<int>>(kernel_node, "ksize");
-    int window_height = window[3];
-    int window_width = window[2];
+    int window_height = window[2];
+    int window_width = window[3];
     SetPoolingMode(kernel_node);
     auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     auto input_mask = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
     is_null_input_ = CHECK_NULL_INPUT(input_shape) || CHECK_NULL_INPUT(input_mask);
     if (is_null_input_) {
-      MS_LOG(WARNING) << "PoolingGradGpuFwdKernel input is null.";
+      MS_LOG(WARNING) << "PoolingGradGpuKernel input is null.";
       InitSizeLists();
       return true;
     }
@@ -196,7 +196,7 @@ class PoolingGradGpuFwdKernel : public GpuKernel {
   bool CheckParam(const CNodePtr &kernel_node) {
     size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 3) {
-      MS_LOG(ERROR) << "Input number is " << input_num << ", but PoolingGradGpuFwdKernel needs 3 inputs.";
+      MS_LOG(ERROR) << "Input number is " << input_num << ", but PoolingGradGpuKernel needs 3 inputs.";
       return false;
     }
     return true;
@@ -239,7 +239,7 @@ class PoolingGradGpuFwdKernel : public GpuKernel {
   void SetPoolingMode(const CNodePtr &kernel_node) {
     pad_mode_ = GetAttr<std::string>(kernel_node, "padding");
     stride_ = GetAttr<std::vector<int>>(kernel_node, "strides");
-    cudnn_data_type_ = kCudnnDtypeMap[TypeIdLabel(AnfAlgo::GetInputDeviceDataType(kernel_node, 0))];
+    cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(AnfAlgo::GetInputDeviceDataType(kernel_node, 0)));
     mode_ = AnfAlgo::GetCNodeName(kernel_node);
     if (mode_ == "AvgPoolGradGpu") {
       pooling_mode_ = CUDNN_POOLING_AVERAGE_COUNT_INCLUDE_PADDING;

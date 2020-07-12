@@ -26,6 +26,7 @@ cmake-build-debug
 *_pb2.py
 *.pb.h
 *.pb.cc
+*.pb
 
 # Object files
 *.o
@@ -65,6 +66,7 @@ test_temp_summary_event_file/
 *.ckpt
 *.shp
 *.pkl
+*.pb
 .clangd
 mindspore/version.py
 mindspore/default_config.py

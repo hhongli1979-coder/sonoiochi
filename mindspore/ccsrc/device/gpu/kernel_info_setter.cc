@@ -82,11 +82,16 @@ std::string SupportedTypeList(const CNodePtr &kernel_node) {
   (void)ParseMetadata(kernel_node, op_info_ptr, kernel::Processor::CUDA, &kernel_info_list);
   for (size_t i = 0; i < kernel_info_list.size(); i++) {
     auto supported_akg_type = kernel_info_list[i]->GetAllInputDeviceTypes();
-    std::string supported_akg_type_list = "[";
+    auto supported_akg_type_out = kernel_info_list[i]->GetAllOutputDeviceTypes();
+    std::string supported_akg_type_list = "in[";
     for (auto type : supported_akg_type) {
       supported_akg_type_list = supported_akg_type_list + mindspore::kernel::TypeId2String(type);
     }
-    supported_type_lists = supported_type_lists + supported_akg_type_list + "] ";
+    supported_type_lists = supported_type_lists + supported_akg_type_list + "], out[";
+    for (auto type : supported_akg_type_out) {
+      supported_akg_type_list = supported_akg_type_list + mindspore::kernel::TypeId2String(type);
+    }
+    supported_type_lists += "]; ";
   }
   return supported_type_lists;
 }
@@ -179,15 +184,22 @@ void SetKernelInfo(const CNodePtr &kernel_node) {
 
   if (!result) {
     result = SelectAkgKernel(kernel_node, builder->Build());
-    kernel_type = AUTO_DIFF_KERNEL;
+    kernel_type = AKG_KERNEL;
   }
 
   if (!result) {
     auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
-
+    std::string build_type = "in [";
+    std::for_each(std::begin(inputs_type), std::end(inputs_type),
+                  [&build_type](auto i) { build_type += mindspore::kernel::TypeId2String(i) + " "; });
+    build_type += "] out [";
+    std::for_each(std::begin(outputs_type), std::end(outputs_type),
+                  [&build_type](auto i) { build_type += mindspore::kernel::TypeId2String(i) + " "; });
+    build_type += "]";
     auto supported_type_lists = SupportedTypeList(kernel_node);
-    MS_LOG(EXCEPTION) << "Select GPU kernel op[" << kernel_name
-                      << "] fail! Incompatible data type!\nThe supported data types are " << supported_type_lists;
+    MS_EXCEPTION(TypeError) << "Select GPU kernel op[" << kernel_name
+                            << "] fail! Incompatible data type!\nThe supported data types are " << supported_type_lists
+                            << ", but get " << build_type;
   }
   builder->SetKernelType(kernel_type);
   builder->SetProcessor(kernel::Processor::CUDA);

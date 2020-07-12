@@ -12,11 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+import numpy as np
+
+import mindspore.context as context
+import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.ops import operations as P
-import mindspore.nn as nn
-import numpy as np
-import mindspore.context as context
+
 context.set_context(mode=context.GRAPH_MODE,
                     device_target="Ascend")
 
@@ -27,9 +29,9 @@ class Net(nn.Cell):
         self.mask = P.DropoutGenMask(10, 28)
         self.shape = P.Shape()
 
-    def construct(self, x, y):
-        shape_x = self.shape(x)
-        return self.mask(shape_x, y)
+    def construct(self, x_, y_):
+        shape_x = self.shape(x_)
+        return self.mask(shape_x, y_)
 
 
 x = np.ones([2, 4, 2, 2]).astype(np.int32)

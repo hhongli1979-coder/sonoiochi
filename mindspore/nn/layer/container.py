@@ -15,9 +15,9 @@
 """container"""
 from collections import OrderedDict
 from abc import abstractmethod, ABCMeta
-
 from ..cell import Cell
 
+__all__ = ['SequentialCell', 'CellList']
 
 def _valid_index(cell_num, index):
     if not isinstance(index, int):
@@ -69,7 +69,7 @@ class SequentialCell(Cell):
     Alternatively, an ordered dict of cells can also be passed in.
 
     Args:
-        args (list, optional): List of subclass of Cell.
+        args (list, OrderedDict): List of subclass of Cell.
 
     Raises:
         TypeError: If arg is not of type list or OrderedDict.
@@ -105,6 +105,9 @@ class SequentialCell(Cell):
                     self.insert_child_to_cell(name, cell)
             else:
                 raise TypeError('Cells must be list or orderedDict')
+        else:
+            for index, cell in enumerate(args):
+                self.insert_child_to_cell(str(index), cell)
         self.cell_list = list(self._cells.values())
 
     def __getitem__(self, index):
@@ -137,6 +140,11 @@ class SequentialCell(Cell):
     def __len__(self):
         return len(self._cells)
 
+    def set_grad(self, flag=True):
+        self.requires_grad = flag
+        for cell in self._cells.values():
+            cell.set_grad(flag)
+
     def construct(self, input_data):
         for cell in self.cell_list:
             input_data = cell(input_data)
@@ -147,8 +155,9 @@ class CellList(_CellListBase, Cell):
     """
     Holds Cells in a list.
 
-    CellList can be indexed like a regular Python list, but cells it
-    contains are properly registered, and will be visible by all Cell methods.
+    CellList can be used like a regular Python list, support
+    '__getitem__', '__setitem__', '__delitem__', '__len__', '__iter__' and '__iadd__',
+    but cells it contains are properly registered, and will be visible by all Cell methods.
 
     Args:
         args (list, optional): List of subclass of Cell.
@@ -241,6 +250,11 @@ class CellList(_CellListBase, Cell):
         if _valid_cell(cell):
             self._cells[str(len(self))] = cell
         return self
+
+    def set_grad(self, flag=True):
+        self.requires_grad = flag
+        for cell in self._cells.values():
+            cell.set_grad(flag)
 
     def construct(self, *inputs):
         raise NotImplementedError

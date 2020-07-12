@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "dataset/engine/datasetops/barrier_op.h"
+#include <iomanip>
 #include <utility>
 #include "dataset/core/constants.h"
 #include "dataset/engine/data_buffer.h"
@@ -65,8 +66,8 @@ Status BarrierOp::operator()() {
   TaskManager::FindMe()->Post();
 
   // create child iterator, right now this barrier is a pipeline operator
-  int32_t worker_id = 0;
-  int32_t child_idx = 0;
+  const int32_t worker_id = 0;
+  const int32_t child_idx = 0;
   child_iterator_ = std::make_unique<ChildIterator>(this, worker_id, child_idx);
 
   // Loop until eof is true
@@ -95,9 +96,8 @@ Status BarrierOp::operator()() {
       if (!curr_table->empty()) {
         std::unique_ptr<DataBuffer> curr_buffer = std::make_unique<DataBuffer>(buffer_id_, DataBuffer::kDeBFlagNone);
         curr_buffer->set_tensor_table(std::move(curr_table));
-        curr_buffer->set_column_name_map(col_name_id_map_);
         MS_LOG(DEBUG) << "Barrier operator finished one buffer, pushing, rows " << curr_buffer->NumRows() << ", cols "
-                      << curr_buffer->NumCols() << ", map " << col_name_id_map_.size() << ".";
+                      << curr_buffer->NumCols() << ", map " << column_name_id_map_.size() << ".";
         RETURN_IF_NOT_OK(out_connector_->Add(0, std::move(curr_buffer)));
         buffer_id_++;
       }
@@ -143,9 +143,7 @@ Status BarrierOp::prepare(TensorQTable *const table) {
   RETURN_IF_NOT_OK(blockCond());
 
   table->push_back(std::move(new_row));
-  // At this point we have 1 row produced, we take the old column map id and use it in the new table
-  // Initializing col_name_id_map_ from the first data buffer.
-  col_name_id_map_ = child_iterator_->col_name_id_map();
+
   // the update code below shouldn't do anything bad if the column name already exists.
   return Status::OK();
 }
@@ -214,10 +212,19 @@ Status BarrierOp::getNextTensorRow(TensorRow *new_row) {
 
 // A function that prints info about the Operator
 void BarrierOp::Print(std::ostream &out, bool show_all) const {
-  // Call base class printer first
-  PipelineOp::Print(out, show_all);
-  out << "\nBarrierOp:\n"
-      << "\nCondition " << condition_name_ << "\n\n";
+  // Always show the id and name as first line regardless if this summary or detailed print
+  out << "(" << std::setw(2) << operator_id_ << ") <BarrierOp>:";
+  if (!show_all) {
+    // Call the super class for displaying any common 1-liner info
+    PipelineOp::Print(out, show_all);
+    // Then show any custom derived-internal 1-liner info for this op
+    out << "\n";
+  } else {
+    // Call the super class for displaying any common detailed info
+    PipelineOp::Print(out, show_all);
+    // Then show any custom derived-internal stuff
+    out << "\nCondition: " << condition_name_ << "\n\n";
+  }
 }
 
 // overwrite function and handle eof

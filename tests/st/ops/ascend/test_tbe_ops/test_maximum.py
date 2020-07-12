@@ -13,22 +13,25 @@
 # limitations under the License.
 # ============================================================================
 import numpy as np
-import mindspore.nn as nn
-import mindspore.context as context
+
 import mindspore as ms
+import mindspore.context as context
+import mindspore.nn as nn
 from mindspore import Tensor
-from mindspore.train.model import Model
 from mindspore.ops import operations as P
+from mindspore.train.model import Model
 
 context.set_context(device_target="Ascend")
 
+
 class Max(nn.Cell):
-    def __init__(self,dtype):
+    def __init__(self, dtype):
         super(Max, self).__init__()
         self.max = P.Maximum()
 
     def construct(self, inputa, inputb):
         return self.max(inputa, inputb)
+
 
 def me_max(inputa, inputb, dtype=ms.float32):
     context.set_context(mode=context.GRAPH_MODE)
@@ -36,22 +39,24 @@ def me_max(inputa, inputb, dtype=ms.float32):
     net.set_train()
     model = Model(net)
     print(type(inputa))
-    if isinstance(inputa, np.ndarray) == True:
+    if isinstance(inputa, np.ndarray):
         inputa = Tensor(inputa)
-    if isinstance(inputb, np.ndarray) == True:
+    if isinstance(inputb, np.ndarray):
         inputb = Tensor(inputb)
     out = model.predict(inputa, inputb)
     print(out)
     return out.asnumpy()
 
-def cmp_max(a,b):
+
+def cmp_max(a, b):
     out = np.maximum(a, b)
     out_ms = me_max(a, b)
     print("-------ms------")
     print("numpy out :{}".format(out))
     print("ms out :{}".format(out_ms))
 
+
 def test_maximum_2_2():
     a = np.random.randn(2, 2).astype(np.float32)
     b = np.random.randn(2, 2).astype(np.float32)
-    cmp_max(a,b)
+    cmp_max(a, b)

@@ -19,31 +19,36 @@
 #include <functional>
 #include <memory>
 #include <stack>
+#include <string>
 #include <vector>
 #include "dataset/engine/datasetops/dataset_op.h"
 #include "dataset/util/status.h"
+#include "mindspore/ccsrc/dataset/engine/perf/profiling.h"
 
 namespace mindspore {
 namespace dataset {
 // Forward declares
 class TaskGroup;
 class DatasetOp;
+class Monitor;
 
 class ExecutionTree {
  public:
   // Prepare flags used during tree prepare phase
   enum PrepareFlags {
     kDePrepNone = 0,
-    kDePrepRepeat = 1  //  Processing a repeat operation
+    kDePrepRepeat = 1,  //  Processing a repeat operation
+    kDePrepCache = 2    //  Processing a cache operation
   };
 
   // State flags for the lifecycle of the tree
   enum TreeState {
-    kDeTStateInit = 0,  // The freshly initialized state after construction
-    kDeTStateBuilding,  // The tree is being built, nodes are being added
-    kDeTStatePrepare,   // The tree has been assigned a root node and is pending prepare
-    kDeTStateReady,     // The tree has been prepared and is ready to be launched
-    kDeTStateExecuting  // The tree has been launched and is executing
+    kDeTStateInit = 0,   // The freshly initialized state after construction
+    kDeTStateBuilding,   // The tree is being built, nodes are being added
+    kDeTStatePrepare,    // The tree has been assigned a root node and is pending prepare
+    kDeTStateReady,      // The tree has been prepared and is ready to be launched
+    kDeTStateExecuting,  // The tree has been launched and is executing
+    kDeTStateFinished    // The tree has been drained, dataset iterator received EOF
   };
 
   class Iterator {
@@ -84,8 +89,10 @@ class ExecutionTree {
 
     bool operator!=(const Iterator &rhs) { return nodes_[ind_] != rhs.nodes_[rhs.ind_]; }
 
+    int32_t NumNodes() { return nodes_.size(); }
+
    private:
-    int ind_;                                        // the cur node our Iterator points to
+    int32_t ind_;                                    // the cur node our Iterator points to
     std::vector<std::shared_ptr<DatasetOp>> nodes_;  // store the nodes in post order
     void PostOrderTraverse(const std::shared_ptr<DatasetOp> &);
   };
@@ -112,15 +119,14 @@ class ExecutionTree {
   // @return Status - The error code return
   Status Launch();
 
-  // A print method typically used for debugging
-  // @param out - The output stream to write output to
-  // @param show_all - A bool to control if you want to show all info or just a summary
-  void Print(std::ostream &out, bool show_all) const;
+  /// A print method typically used for debugging
+  /// \param out - The output stream to write output to
+  void Print(std::ostream &out, const std::shared_ptr<DatasetOp> &op = nullptr) const;
 
   // Returns an iterator positioned at the start
   // @return Iterator - The iterator
   ExecutionTree::Iterator begin(const std::shared_ptr<DatasetOp> &root = nullptr) const {
-    return Iterator((root == nullptr) ? root_ : root);
+    return Iterator(root == nullptr ? root_ : root);
   }
 
   // Returns an iterator positioned at the end
@@ -133,7 +139,7 @@ class ExecutionTree {
   // @param exe_tree - reference to the execution tree to display
   // @return - the output stream must be returned
   friend std::ostream &operator<<(std::ostream &out, ExecutionTree &exe_tree) {
-    exe_tree.Print(out, false);
+    exe_tree.Print(out);
     return out;
   }
 
@@ -152,11 +158,41 @@ class ExecutionTree {
   // @return the prepare flags
   uint32_t PrepareFlags() const { return prepare_flags_; }
 
-  // The driver of the prepare phase of the execution tree. The prepare phase will recursively
+  // The driver of the prepare phase of the execution tree.
+  // Prepare phase consists of three sub phases
+  //
+  // 1. PrepareTreePreAction()
+  //    Compulsory transformation/action pre optimization.
+  //    For example, CacheOp Insertion
+  //
+  // 2. Optimize()
+  //    Optimization transformation/action, optional
+  //    For example, MapOp Fusion
+  //
+  // 3. PrepareTreePostAction()
+  //    Compulsory transformation/action post optimization.
+  //    For example, repeatOp inlining
+  //
+  // @return Status - The error code return
+  Status Prepare();
+
+  // Compulsory transformation/action pre optimization.
+  // @return Status - The error code return
+  Status PrepareTreePreAction();
+
+  // Compulsory transformation/action post optimization.
+  // @return Status - The error code return
+  Status PrepareTreePostAction();
+
+  // Optimization transformation/action, optional.
+  // @return Status - The error code return
+  Status Optimize();
+
+  // The DEPRECATED driver of the prepare phase of the execution tree. The prepare phase will recursively
   // walk the tree to perform modifications to the tree or specific nodes within the tree to get
   // it ready for execution.
   // @return Status - The error code return
-  Status Prepare();
+  Status PrepareDeprecated();
 
   // Recursive function used during prepare phase to visit a node and drive any pre- and post-
   // node actions during a tree walk.
@@ -164,26 +200,56 @@ class ExecutionTree {
   // @return Status - The error code return
   Status PrepareNode(const std::shared_ptr<DatasetOp> &dataset_op);
 
-  // Adds an operator to the repeat stack during prepare phase.
-  // @param op - The dataset op to work add to repeat stack
-  // @return Status - The error code return
-  void AddToRepeatStack(std::shared_ptr<DatasetOp> dataset_op);
+  /// Adds an operator to the eoe operator stack during prepare phase.
+  /// \param op - The dataset op to work add to eoe stack
+  /// \return Status - The error code return
+  void AddToEOEOpStack(std::shared_ptr<DatasetOp> dataset_op);
 
-  // Pops an operator from the repeat stack during prepare phase.
-  // @return shared_ptr to the popped operator
-  std::shared_ptr<DatasetOp> PopFromRepeatStack();
+  /// Pops an operator from the eoe operator stack during prepare phase.
+  /// \return shared_ptr to the popped operator
+  std::shared_ptr<DatasetOp> PopFromEOEOpStack();
+
+  /// Adds a sampler to the sampler stack during prepare phase.
+  /// \param samplerop - The dataset op to work add to eoe stack
+  /// \return Status - The error code return
+  void AddToSamplerStack(std::shared_ptr<Sampler> sampler);
+
+  /// Pops an operator from the sampler stack during prepare phase.
+  /// \return shared_ptr to the popped operator
+  std::shared_ptr<Sampler> PopFromSamplerStack();
 
   // Return the pointer to the TaskGroup
   // @return raw pointer to the TaskGroup
   TaskGroup *AllTasks() const { return tg_.get(); }
 
+  // Return if the ExecutionTree is finished (iterator receives EOF).
+  // @return Bool - true is ExecutionTree is finished
+  bool isFinished() const { return tree_state_ == TreeState::kDeTStateFinished; }
+
+  // Set the ExecutionTree to Finished state.
+  void SetFinished() { tree_state_ = TreeState::kDeTStateFinished; }
+
+  // Getter for profiling manager, no ownership
+  ProfilingManager *GetProfilingManager() { return profiling_manager_.get(); }
+
  private:
+  // A helper functions for doing the recursive printing
+  // @param dataset_op - The dataset op to print
+  // @param indent - an indent string for aligning child levels in output
+  // @param last - an indicator if it's the last child or not
+  // @param detailed - should it display the detailed node output or the summary line
+  void PrintNode(std::ostream &out, const std::shared_ptr<DatasetOp> &dataset_op, std::string indent, bool last,
+                 bool detailed) const;
+
   std::unique_ptr<TaskGroup> tg_;                        // Class for worker management
   std::shared_ptr<DatasetOp> root_;                      // The root node of the tree
   int32_t id_count_;                                     // Counter for generating operator id's
   uint32_t prepare_flags_;                               // Flags used during tree prepare
   TreeState tree_state_;                                 // Tracking the current tree state
-  std::stack<std::shared_ptr<DatasetOp>> repeat_stack_;  // A stack used during prepare phase
+  std::unique_ptr<Monitor> perf_monitor_;                // Performance Monitor
+  std::unique_ptr<ProfilingManager> profiling_manager_;  // Profiling manager
+  std::stack<std::shared_ptr<DatasetOp>> eoe_stack_;     // A stack used during prepare phase
+  std::stack<std::shared_ptr<Sampler>> sampler_stack_;   // A stack used during prepare phase
 };
 }  // namespace dataset
 }  // namespace mindspore

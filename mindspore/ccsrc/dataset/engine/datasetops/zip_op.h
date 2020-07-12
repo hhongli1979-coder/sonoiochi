@@ -65,7 +65,7 @@ class ZipOp : public PipelineOp {
     }
 
     // The builder "build" method creates the ZipOp dataset Operator.
-    // @return shared_ptr to the new StorageOp object
+    // @return shared_ptr to the new ZipOp object
     Status Build(std::shared_ptr<ZipOp> *);
 
    private:
@@ -104,6 +104,16 @@ class ZipOp : public PipelineOp {
   // @return Status - The error code return
   Status operator()() override;
 
+  // Base-class override for NodePass visitor acceptor.
+  // @param p - Pointer to the NodePass to be accepted.
+  // @param modified - Whether this node visit modified the pipeline.
+  // @return - Status of the node visit.
+  Status Accept(NodePass *p, bool *modified) override;
+
+  // Op name getter
+  // @return Name of the current Op
+  std::string Name() const override { return "ZipOp"; }
+
  private:
   // Handles preprocessing of the main loop, used when starting new epoch
   Status prepare(TensorQTable *const table);
@@ -131,12 +141,15 @@ class ZipOp : public PipelineOp {
   //         1, a, T
   Status getNextTensorRow(TensorRow *const new_zip_row);
 
+  // Computing the assignment of the column name map.
+  // @return - Status
+  Status ComputeColMap() override;
+
   int32_t children_num_;
   int32_t rows_per_buffer_;
   int32_t buffer_id_;
   bool draining_;
   bool eof_;
-  std::unordered_map<std::string, int32_t> col_name_id_map_;
   std::vector<std::unique_ptr<ChildIterator>> child_iterators_;
 };
 }  // namespace dataset

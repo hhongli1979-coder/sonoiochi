@@ -19,6 +19,8 @@
 
 #include <functional>
 #include <unordered_map>
+#include <map>
+#include <set>
 #include <string>
 #include <vector>
 #include <memory>
@@ -27,6 +29,7 @@
 #include "runtime/rt_model.h"
 #include "runtime/stream.h"
 #include "session/kernel_graph.h"
+#include "utils/contract.h"
 
 namespace mindspore {
 namespace device {
@@ -36,7 +39,62 @@ using std::shared_ptr;
 using std::unordered_map;
 using std::unordered_set;
 using std::vector;
+const uint32_t kInvalidStreamId = UINT32_MAX;
+const uint32_t kInvalidEventId = UINT32_MAX;
+class AscendResourceMng {
+ public:
+  static AscendResourceMng &GetInstance() {
+    static AscendResourceMng instance;
+    return instance;
+  }
 
+  void ResetResource() {
+    cur_stream_num_ = 0;
+    cur_event_num_ = 0;
+  }
+  uint32_t ApplyNewStream() {
+    if (!cur_stream_num_) {
+      uint32_t cur_stream_id = cur_stream_num_;
+      cur_stream_num_++;
+      return cur_stream_id;
+    }
+    uint32_t cur_stream_id = cur_stream_num_;
+    cur_stream_num_++;
+    return cur_stream_id;
+  }
+  uint32_t ApplyNewEvent() {
+    if (!cur_event_num_) {
+      uint32_t cur_event_id = cur_event_num_;
+      cur_event_num_++;
+      return cur_event_id;
+    }
+    uint32_t cur_event_id = cur_event_num_;
+    cur_event_num_++;
+    return cur_event_id;
+  }
+
+  void DeleteEvent() {
+    if (!cur_event_num_) {
+      MS_LOG(WARNING) << "total event num is 0, no event to delete";
+    } else {
+      --cur_event_num_;
+    }
+  }
+  uint32_t get_cur_stream_num() { return cur_stream_num_; }
+  uint32_t GetCurAllocStreamId() {
+    if (!cur_stream_num_) {
+      MS_LOG(EXCEPTION) << "stream nums is 0, no stream id should be get";
+    }
+    return cur_stream_num_ - 1;
+  }
+  uint32_t get_cur_event_num() { return cur_event_num_; }
+
+ private:
+  uint32_t cur_stream_num_{0};
+  uint32_t cur_event_num_{0};
+};
+
+enum StreamActiveKind { kInvalid = 0, kHead, kMiddle, kTail };
 class AscendStreamAssign {
  public:
   static AscendStreamAssign &GetInstance() {
@@ -47,72 +105,77 @@ class AscendStreamAssign {
   AscendStreamAssign(const AscendStreamAssign &) = delete;
   AscendStreamAssign &operator=(const AscendStreamAssign &) = delete;
 
-  uint32_t GetTotalStreamNum() const;
-  // new stream policy
-  uint32_t total_common_stream_num() const { return total_common_stream_num_; }
-  uint32_t total_independ_stream_num() const { return total_independ_stream_num_; }
-  uint32_t total_event_num() const { return total_event_num_; }
-
-  void InsertActiveNew(const std::shared_ptr<session::KernelGraph> &graph_ptr);
-  void AssignAllNodesStream(const std::shared_ptr<session::KernelGraph> &graph_ptr);
-  void ResetNew();
-  void AssignStreamNew(const std::shared_ptr<session::KernelGraph> &graph_ptr);
-  bool IsIndependentNode(const CNodePtr &node_ptr);
-  const std::unordered_map<uint32_t, uint32_t> &logic_to_independent_map() { return logic_to_independent_map_; }
-  const std::unordered_map<uint32_t, uint32_t> &logic_to_physic_map() { return logic_to_physic_map_; }
-  const std::vector<std::vector<uint32_t>> &inner_parallel_streams() { return inner_parallel_streams_; }
+  void AssignStream(const NotNull<KernelGraphPtr> &graph_ptr);
+  void GetHcomStreams(std::vector<uint32_t> *streams);
   void GetWaitStreams(vector<uint32_t> *wait_active_stream_list);
-  const std::vector<uint32_t> &hcom_streams() { return hcom_stream_list_; }
-  CNodePtr CreateSendApplyKernel(const std::shared_ptr<session::KernelGraph> &graph_ptr, uint32_t event_id,
-                                 uint32_t stream_id);
-  CNodePtr CreateRecvApplyKernel(const std::shared_ptr<session::KernelGraph> &graph_ptr, uint32_t event_id,
-                                 uint32_t stream_id);
+  CNodePtr CreateSendApplyKernel(const NotNull<KernelGraphPtr> &graph_ptr, uint32_t event_id, uint32_t stream_id);
+  CNodePtr CreateRecvApplyKernel(const NotNull<KernelGraphPtr> &graph_ptr, uint32_t event_id, uint32_t stream_id);
+  const std::vector<std::vector<uint32_t>> &get_stream_group() const { return stream_groups_; }
+  const std::map<CNodePtr, CNodePtr> &get_event_map() const { return event_map_; }
 
  private:
   AscendStreamAssign() = default;
   ~AscendStreamAssign() = default;
+  void Reset();
+  void CheckResourceAssign(const NotNull<KernelGraphPtr> &graph_ptr);
+  void CheckStreamAssign(const NotNull<KernelGraphPtr> &graph_ptr);
+  void CheckEventAssign(const NotNull<KernelGraphPtr> &graph_ptr);
+  void AssignAllNodesStream(const NotNull<KernelGraphPtr> &graph_ptr);
+  void AssignCommonStreamId(const CNodePtr &cur_cnode_ptr);
+  void AssignHcomStreamId(const CNodePtr &cur_cnode_ptr);
+  void AssignIndependentStreamId(const CNodePtr &cur_cnode_ptr);
+  void UpdateAtomicAddrCleanStreamId(const NotNull<KernelGraphPtr> &graph_ptr);
+  void FindHcomParallelStreams(const NotNull<KernelGraphPtr> &graph_ptr);
+  void InsertStreamActive(const NotNull<KernelGraphPtr> &graph_ptr);
+  void UpdateStreamSwitch(const NotNull<KernelGraphPtr> &graph_ptr, const CNodePtr &switch_ptr,
+                          vector<CNodePtr> *orders);
+  void InsertEventForIndependentParallel(const NotNull<KernelGraphPtr> &graph_ptr);
+  void InsertEventForHcomParallel(const NotNull<KernelGraphPtr> &graph_ptr);
+  void InsertEventCommonDependHcom(const NotNull<KernelGraphPtr> &graph_ptr);
+  void InsertEventHcomDependCommon(const NotNull<KernelGraphPtr> &graph_ptr);
+  void InsertEventHcomDependHcom(const NotNull<KernelGraphPtr> &graph_ptr);
+  void InsertEventBetweenHcom(const NotNull<KernelGraphPtr> &graph_ptr, const map<uint32_t, vector<size_t>> &hcom_index,
+                              uint32_t first_hcom_stream, uint32_t last_hcom_stream);
+  bool IsSatisfiedHcom(const std::map<uint32_t, vector<size_t>> &hcom_index, const CNodePtr &node_ptr, size_t index);
 
+  void GetProcessedStream(const NotNull<KernelGraphPtr> &graph_ptr);
+  void GetNeedActiveStreams(const NotNull<KernelGraphPtr> &graph_ptr);
+  void ReorderIndependentOrders(const NotNull<KernelGraphPtr> &graph_ptr);
+
+  bool IsTaskSink();
+  bool IsHcom(const CNodePtr &cur_cnode_ptr);
+  bool IsIndependentNode(const CNodePtr &node_ptr);
+  bool IsProcessedStream(uint32_t stream_id);
   vector<CNodePtr>::iterator FindTargetOp(vector<CNodePtr>::iterator begin, vector<CNodePtr>::iterator end,
                                           const CNodePtr &node);
-
-  bool IsHcom(const CNodePtr &apply_kernel);
-  bool IsProcessed(uint32_t logic_id);
-  void TransLogicToPhysic(const vector<uint32_t> &logic_ids, vector<uint32_t> *physic_ids);
-  void AssignCommonStreamId(const CNodePtr &cur_cnode_ptr, CNodePtr *pre_cnode_ptr, uint32_t *cur_index,
-                            uint32_t *cur_stream_id);
-  void RecordIdMap(uint32_t logic_id, uint32_t physic_id);
-  void UpdateStreamActive(const CNodePtr &active_ptr);
-  void UpdateStreamSwitch(const CNodePtr &switch_ptr, const CNodePtr &active_ptr);
-  bool IsTaskSink();
-  void AssignIndependentStreamId(const CNodePtr &cur_cnode_ptr, uint32_t deal_logic_id);
-  void UpdateStreamId(const std::shared_ptr<session::KernelGraph> &graph_ptr);
-  void UpdateEventId(const std::shared_ptr<session::KernelGraph> &graph_ptr);
-  void PrintGraphExeOrders(const std::shared_ptr<session::KernelGraph> &graph_ptr);
-  void RecordFirstCommonOp(const CNodePtr &cur_cnode_ptr, uint32_t cur_node_logic_id, uint32_t cur_stream_id);
-  uint32_t GetLogicId(const CNodePtr &cur_cnode_ptr);
-  void SetCommonStreamNum(uint32_t cur_stream_id);
-  void FindAllReduceParallel(const std::shared_ptr<session::KernelGraph> &graph_ptr);
-  bool IsProcessedParallelStream(uint32_t stream_id);
   void GetParallelStream(uint32_t cur_stream_id, uint32_t stream_acitve_id, std::vector<uint32_t> *parallel_streams);
-  void InsertSendRecvForIndependent(const std::shared_ptr<session::KernelGraph> &graph_ptr);
-  void InsertSendRecvForHcomParallel(const std::shared_ptr<session::KernelGraph> &graph_ptr);
-  void GetNeedActiveStreams(const std::shared_ptr<session::KernelGraph> &graph_ptr);
 
-  uint32_t total_common_stream_num_{0};
-  uint32_t total_independ_stream_num_{0};
-  uint32_t total_event_num_{0};
+  // function for memory resue
+  void GetStreamRelations();
+  void DFS(uint32_t start, std::vector<uint32_t> *group);
+  bool IsVecExist(std::vector<uint32_t> *group);
+  void FindStreamRelations(const NotNull<KernelGraphPtr> &graph_ptr);
+  void GetStreamSwitchStreamRelation(const CNodePtr &node_ptr);
+  void GetStreamActiveStreamRelation(const NotNull<KernelGraphPtr> &graph_ptr, size_t index);
+  StreamActiveKind GetStreamActiveKind(const NotNull<KernelGraphPtr> &graph_ptr, size_t index);
+  uint32_t GetStreamByActivedStream(uint32_t actived_stream_id);
+  void PrintStreamRelations();
+  void PrintStreamGroups();
+  void FindEventRelations(const NotNull<KernelGraphPtr> &graph_ptr);
+  bool IsSatisfiedEvent(uint32_t send_stream_id, uint32_t recv_stream_id) const;
 
-  uint32_t first_physic_id_{UINT32_MAX};
-  uint32_t first_logic_id_{UINT32_MAX};
-  uint32_t independent_id_{UINT32_MAX};
-  vector<uint32_t> processed_logic_id_{};
-  std::unordered_map<uint32_t, uint32_t> logic_to_physic_map_{};       // key:logic id, value: first physic id
-  std::unordered_map<uint32_t, uint32_t> logic_to_independent_map_{};  // key:logic id, value: dependent id
-  std::vector<uint32_t> independent_before_physic_id_{};               // record independent id before first physic id
-  std::vector<std::vector<uint32_t>> inner_parallel_streams_{};
-  std::vector<uint32_t> processed_parallel_streams_{};
-  std::vector<uint32_t> hcom_stream_list_{};
+  bool independent_stream_activated_{false};
+  bool hcom_stream_activated_{false};
+  std::map<uint32_t, uint32_t> independent_stream_map_{};
+  std::map<uint32_t, uint32_t> hcom_stream_map_{};
+  std::map<uint32_t, uint32_t> common_stream_map_{};
+  std::set<uint32_t> processed_streams_{};
   std::vector<uint32_t> need_first_active_streams_{};
+
+  // attr for memory copy reuse
+  std::map<uint32_t, std::vector<uint32_t>> stream_relations_{};
+  std::vector<std::vector<uint32_t>> stream_groups_{};
+  std::map<CNodePtr, CNodePtr> event_map_;
   // new policy end
 };
 }  // namespace ascend

@@ -37,21 +37,21 @@
 namespace mindspore {
 namespace device {
 using device::ascend::ProfilingUtils;
-void KernelAdjust::Reorder(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) {
+void KernelAdjust::ReorderGetNext(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) {
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   const std::vector<CNodePtr> &origin_cnode_list = kernel_graph_ptr->execution_order();
-  std::vector<CNodePtr> momentum_list;
+  std::vector<CNodePtr> getnext_list;
   std::vector<CNodePtr> other_list;
   for (const auto &cnode : origin_cnode_list) {
-    if (kOptOperatorSet.find(AnfAlgo::GetCNodeName(cnode)) != kOptOperatorSet.end()) {
-      momentum_list.emplace_back(cnode);
+    if (AnfAlgo::GetCNodeName(cnode) == kGetNextOpName) {
+      getnext_list.emplace_back(cnode);
     } else {
       other_list.emplace_back(cnode);
     }
   }
   std::vector<CNodePtr> new_order_list;
+  new_order_list.insert(new_order_list.end(), getnext_list.begin(), getnext_list.end());
   new_order_list.insert(new_order_list.end(), other_list.begin(), other_list.end());
-  new_order_list.insert(new_order_list.end(), momentum_list.begin(), momentum_list.end());
   kernel_graph_ptr->set_execution_order(new_order_list);
 }
 
@@ -60,23 +60,6 @@ bool KernelAdjust::NeedInsertSwitch() {
   MS_EXCEPTION_IF_NULL(context_ptr);
   return (context_ptr->enable_task_sink() && context_ptr->loop_sink_flag() &&
           ConfigManager::GetInstance().iter_num() > 1);
-}
-
-uint32_t KernelAdjust::FindFirstStreamSwitchLabel(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) {
-  MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
-  auto cnode_ptr_list = kernel_graph_ptr->execution_order();
-  CNodePtr cur_cnode_ptr = nullptr;
-  uint32_t label = kInvalidDistincLabel;
-  for (uint32_t i = 0; i < cnode_ptr_list.size(); ++i) {
-    cur_cnode_ptr = cnode_ptr_list[i];
-    MS_EXCEPTION_IF_NULL(cur_cnode_ptr);
-    if (AnfAlgo::GetCNodeName(cur_cnode_ptr) == kStreamSwitchOpName) {
-      label = AnfAlgo::GetStreamDistinctionLabel(cur_cnode_ptr.get());
-      break;
-    }
-  }
-
-  return label;
 }
 
 CNodePtr KernelAdjust::CreateSendApplyKernel(const std::shared_ptr<session::KernelGraph> &graph_ptr,
@@ -120,10 +103,14 @@ CNodePtr KernelAdjust::CreateRecvApplyKernel(const std::shared_ptr<session::Kern
 }
 
 void KernelAdjust::InsertSwitchLoop(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) {
+  device::ascend::AscendResourceMng &resource_manager = device::ascend::AscendResourceMng::GetInstance();
+  resource_manager.ResetResource();
   if (!NeedInsertSwitch()) {
     return;
   }
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
+  bool eos_mode = ConfigManager::GetInstance().iter_num() == INT32_MAX;
+  ReorderGetNext(kernel_graph_ptr);
   std::map<std::string, mindspore::ParameterPtr> switch_loop_input;
   CreateSwitchOpParameters(kernel_graph_ptr, &switch_loop_input);
 
@@ -143,94 +130,152 @@ void KernelAdjust::InsertSwitchLoop(const std::shared_ptr<session::KernelGraph> 
     }
   }
 
-  auto orders = kernel_graph_ptr->execution_order();
+  const std::vector<CNodePtr> &orders = kernel_graph_ptr->execution_order();
   if (orders.empty()) {
     MS_LOG(EXCEPTION) << "graph execution order is empty";
   }
-  uint32_t first_cnode_stream_label = AnfAlgo::GetStreamDistinctionLabel(orders[0].get());
 
   std::vector<CNodePtr> exec_order;
-  CNodePtr first_stream_switch_app = CreateStreamSwitchOp(kernel_graph_ptr, switch_loop_input);
-  MS_EXCEPTION_IF_NULL(first_stream_switch_app);
-  AnfAlgo::SetStreamDistinctionLabel(kFirstStreamSwitchLabel, first_stream_switch_app.get());
-  AnfAlgo::SetNodeAttr(kAttrTrueBranchStream, MakeValue<uint32_t>(kGetNextLabel), first_stream_switch_app);
+  std::vector<uint32_t> getnext_active_streams;
+  std::vector<uint32_t> fpbp_active_streams;
+  CNodePtr getnext_cnode;
+  uint32_t eos_done_event_id = UINT32_MAX;
 
-  CNodePtr second_stream_switch_app = CreateStreamSwitchOp(kernel_graph_ptr, switch_loop_input);
-  MS_EXCEPTION_IF_NULL(second_stream_switch_app);
-  AnfAlgo::SetStreamDistinctionLabel(kSecondStreamSwitchLabel, second_stream_switch_app.get());
-  AnfAlgo::SetNodeAttr(kAttrTrueBranchStream, MakeValue<uint32_t>(first_cnode_stream_label), second_stream_switch_app);
-  // add attr "stream_need_active"
-  AnfAlgo::SetNodeAttr(kStreamNeedActivedFirst, MakeValue<bool>(true), second_stream_switch_app);
+  // getnext loop process
+  // getnext loop stream switch op
+  CNodePtr getnext_switch_app = CreateStreamSwitchOp(kernel_graph_ptr, switch_loop_input);
+  MS_EXCEPTION_IF_NULL(getnext_switch_app);
+  uint32_t getnext_switch_stream_id = resource_manager.ApplyNewStream();
+  AnfAlgo::SetStreamId(getnext_switch_stream_id, getnext_switch_app.get());
+  exec_order.push_back(getnext_switch_app);
 
-  CNodePtr first_stream_active_app = CreateStreamActiveOp(kernel_graph_ptr);
-  MS_EXCEPTION_IF_NULL(first_stream_active_app);
-  AnfAlgo::SetStreamDistinctionLabel(first_cnode_stream_label, first_stream_active_app.get());
-  std::vector<uint32_t> first_active_streams = {kFirstStreamSwitchLabel};
-  AnfAlgo::SetNodeAttr(kAttrActiveStreamList, MakeValue<std::vector<uint32_t>>(first_active_streams),
-                       first_stream_active_app);
-
-  CNodePtr second_stream_active_app = CreateStreamActiveOp(kernel_graph_ptr);
-  MS_EXCEPTION_IF_NULL(second_stream_active_app);
-  // specific deal for common ctrl stream policy
-  uint32_t first_common_stream_switch_label = FindFirstStreamSwitchLabel(kernel_graph_ptr);
-  if (first_common_stream_switch_label == kInvalidDistincLabel) {
-    AnfAlgo::SetStreamDistinctionLabel(first_cnode_stream_label, second_stream_active_app.get());
-  } else {
-    AnfAlgo::SetStreamDistinctionLabel(first_common_stream_switch_label, second_stream_active_app.get());
-  }
-
-  std::vector<uint32_t> second_active_streams = {kSecondStreamSwitchLabel};
-  AnfAlgo::SetNodeAttr(kAttrActiveStreamList, MakeValue<std::vector<uint32_t>>(second_active_streams),
-                       second_stream_active_app);
-
-  CNodePtr assign_add_one = CreateStreamAssignAddnOP(kernel_graph_ptr, switch_loop_input);
-  MS_EXCEPTION_IF_NULL(assign_add_one);
-  AnfAlgo::SetStreamDistinctionLabel(first_cnode_stream_label, assign_add_one.get());
-
-  CNodePtr send = CreateSendApplyKernel(kernel_graph_ptr, kFirstEventId);
-  AnfAlgo::SetStreamDistinctionLabel(kGetNextLabel, send.get());
-  CNodePtr recv = CreateRecvApplyKernel(kernel_graph_ptr, kFirstEventId);
-  AnfAlgo::SetStreamDistinctionLabel(first_cnode_stream_label, recv.get());
-
-  // reorder graph orders
-  exec_order.push_back(first_stream_switch_app);
+  // getnext op
+  uint32_t getnext_stream_id = resource_manager.ApplyNewStream();
   size_t i = 0;
   for (; i < orders.size(); i++) {
     auto node = orders[i];
     exec_order.push_back(node);
-    AnfAlgo::SetStreamDistinctionLabel(kGetNextLabel, exec_order[exec_order.size() - 1].get());
+    AnfAlgo::SetStreamId(getnext_stream_id, exec_order[exec_order.size() - 1].get());
     if (AnfAlgo::GetCNodeName(node) == kGetNextOpName) {
+      getnext_cnode = node;
       break;
     }
   }
 
-  exec_order.push_back(send);
-  exec_order.push_back(second_stream_switch_app);
-  exec_order.push_back(recv);
+  // update getnext loop stream switch true_branch_stream attr
+  AnfAlgo::SetNodeAttr(kAttrTrueBranchStream, MakeValue<uint32_t>(getnext_stream_id), getnext_switch_app);
+
+  // getnext loop fpbp start send
+  uint32_t fpbp_start_event_id = resource_manager.ApplyNewEvent();
+  CNodePtr fpbp_start_send = CreateSendApplyKernel(kernel_graph_ptr, fpbp_start_event_id);
+  AnfAlgo::SetStreamId(getnext_stream_id, fpbp_start_send.get());
+  exec_order.push_back(fpbp_start_send);
+
+  if (eos_mode) {
+    // getnext loop eos start send
+    uint32_t eos_start_event_id = resource_manager.ApplyNewEvent();
+    CNodePtr eos_start_send = CreateSendApplyKernel(kernel_graph_ptr, eos_start_event_id);
+    AnfAlgo::SetStreamId(getnext_stream_id, eos_start_send.get());
+    exec_order.push_back(eos_start_send);
+
+    // End Of Sequence loop process
+    // eos loop stream switch
+    CNodePtr eos_switch_app = CreateStreamSwitchOp(kernel_graph_ptr, switch_loop_input);
+    MS_EXCEPTION_IF_NULL(eos_switch_app);
+    uint32_t eos_switch_stream_id = resource_manager.ApplyNewStream();
+    AnfAlgo::SetStreamId(eos_switch_stream_id, eos_switch_app.get());
+    AnfAlgo::SetNodeAttr(kStreamNeedActivedFirst, MakeValue<bool>(true), eos_switch_app);
+    exec_order.push_back(eos_switch_app);
+
+    // eos loop eos start recv
+    CNodePtr eos_start_recv = CreateRecvApplyKernel(kernel_graph_ptr, eos_start_event_id);
+    uint32_t eos_stream_id = resource_manager.ApplyNewStream();
+    AnfAlgo::SetStreamId(eos_stream_id, eos_start_recv.get());
+    exec_order.push_back(eos_start_recv);
+
+    // update eos loop stream switch true_branch_stream attr
+    AnfAlgo::SetNodeAttr(kAttrTrueBranchStream, MakeValue<uint32_t>(eos_stream_id), eos_switch_app);
+
+    // EndOfSequence op
+    CNodePtr end_of_sequence_op = CreateEndOfSequenceOP(kernel_graph_ptr, getnext_cnode);
+    MS_EXCEPTION_IF_NULL(end_of_sequence_op);
+    AnfAlgo::SetStreamId(eos_stream_id, end_of_sequence_op.get());
+    exec_order.push_back(end_of_sequence_op);
+
+    // eos loop eos done send
+    eos_done_event_id = resource_manager.ApplyNewEvent();
+    CNodePtr eos_done_send = CreateSendApplyKernel(kernel_graph_ptr, eos_done_event_id);
+    AnfAlgo::SetStreamId(eos_stream_id, eos_done_send.get());
+    exec_order.push_back(eos_done_send);
+
+    // eos loop stream active
+    fpbp_active_streams.push_back(eos_switch_stream_id);
+  }
+
+  // fpbp loop process
+  // fpbp loop stream switch
+  CNodePtr fpbp_switch_app = CreateStreamSwitchOp(kernel_graph_ptr, switch_loop_input);
+  MS_EXCEPTION_IF_NULL(fpbp_switch_app);
+  uint32_t fpbp_switch_stream_id = resource_manager.ApplyNewStream();
+  AnfAlgo::SetStreamId(fpbp_switch_stream_id, fpbp_switch_app.get());
+  AnfAlgo::SetNodeAttr(kStreamNeedActivedFirst, MakeValue<bool>(true), fpbp_switch_app);
+  exec_order.push_back(fpbp_switch_app);
+
+  // fpbp loop fpbp start recv
+  CNodePtr fpbp_start_recv = CreateRecvApplyKernel(kernel_graph_ptr, fpbp_start_event_id);
+  uint32_t fpbp_stream_id = resource_manager.ApplyNewStream();
+  AnfAlgo::SetStreamId(fpbp_stream_id, fpbp_start_recv.get());
+  exec_order.push_back(fpbp_start_recv);
+
+  // update fpbp loop stream switch true_branch_stream attr
+  AnfAlgo::SetNodeAttr(kAttrTrueBranchStream, MakeValue<uint32_t>(fpbp_stream_id), fpbp_switch_app);
+
+  // fpbp loop AssignAdd
+  CNodePtr assign_add_one = CreateStreamAssignAddnOP(kernel_graph_ptr, switch_loop_input);
+  MS_EXCEPTION_IF_NULL(assign_add_one);
+  AnfAlgo::SetStreamId(fpbp_stream_id, assign_add_one.get());
   exec_order.push_back(assign_add_one);
 
+  // fpbp memcpy
   std::vector<CNodePtr> memcpy_list;
-  std::vector<CNodePtr> before_list;
-  std::vector<CNodePtr> after_list;
-  bool first_memcpy_found = false;
+  std::vector<CNodePtr> other_list;
   CNodePtr cur_cnode = nullptr;
   for (size_t idx = i + 1; idx < orders.size(); idx++) {
     cur_cnode = orders[idx];
     if (AnfAlgo::HasNodeAttr(kAttrLabelForInsertStreamActive, cur_cnode)) {
       memcpy_list.emplace_back(cur_cnode);
-      first_memcpy_found = true;
-    } else if (first_memcpy_found) {
-      after_list.emplace_back(cur_cnode);
     } else {
-      before_list.emplace_back(cur_cnode);
+      other_list.emplace_back(cur_cnode);
     }
   }
 
-  (void)std::copy(before_list.begin(), before_list.end(), std::back_inserter(exec_order));
   (void)std::copy(memcpy_list.begin(), memcpy_list.end(), std::back_inserter(exec_order));
-  exec_order.push_back(first_stream_active_app);
-  (void)std::copy(after_list.begin(), after_list.end(), std::back_inserter(exec_order));
-  exec_order.push_back(second_stream_active_app);
+
+  // fpbp loop eos done recv
+  if (eos_mode) {
+    CNodePtr eos_done_recv = CreateRecvApplyKernel(kernel_graph_ptr, eos_done_event_id);
+    AnfAlgo::SetStreamId(fpbp_stream_id, eos_done_recv.get());
+    exec_order.push_back(eos_done_recv);
+  }
+
+  // stream active to activate getnext loop
+  CNodePtr getnext_active_app = CreateStreamActiveOp(kernel_graph_ptr);
+  MS_EXCEPTION_IF_NULL(getnext_active_app);
+  getnext_active_streams.push_back(getnext_switch_stream_id);
+  AnfAlgo::SetNodeAttr(kAttrActiveStreamList, MakeValue<std::vector<uint32_t>>(getnext_active_streams),
+                       getnext_active_app);
+  exec_order.push_back(getnext_active_app);
+
+  // fpbp loop other ops
+  (void)std::copy(other_list.begin(), other_list.end(), std::back_inserter(exec_order));
+
+  // stream active to activate fpbp loop and eos loop
+  CNodePtr fpbp_active_app = CreateStreamActiveOp(kernel_graph_ptr);
+  MS_EXCEPTION_IF_NULL(fpbp_active_app);
+  fpbp_active_streams.push_back(fpbp_switch_stream_id);
+  AnfAlgo::SetNodeAttr(kAttrActiveStreamList, MakeValue<std::vector<uint32_t>>(fpbp_active_streams), fpbp_active_app);
+  exec_order.push_back(fpbp_active_app);
+
   kernel_graph_ptr->set_execution_order(exec_order);
 }
 
@@ -327,6 +372,55 @@ CNodePtr KernelAdjust::CreateStreamActiveOp(const std::shared_ptr<session::Kerne
   return stream_active_others_app;
 }
 
+CNodePtr KernelAdjust::CreatTupleGetItemNode(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
+                                             const CNodePtr &node, size_t output_idx) {
+  auto idx = NewValueNode(SizeToInt(output_idx));
+  MS_EXCEPTION_IF_NULL(idx);
+  auto imm = std::make_shared<Int32Imm>(SizeToInt(output_idx));
+  auto abstract_scalar = std::make_shared<abstract::AbstractScalar>(imm);
+  idx->set_abstract(abstract_scalar);
+  CNodePtr tuple_getitem = kernel_graph_ptr->NewCNode({NewValueNode(prim::kPrimTupleGetItem), node, idx});
+  MS_EXCEPTION_IF_NULL(tuple_getitem);
+  tuple_getitem->set_scope(node->scope());
+  std::vector<size_t> origin_shape = AnfAlgo::GetOutputInferShape(node, output_idx);
+  TypeId origin_type = AnfAlgo::GetOutputInferDataType(node, output_idx);
+  AnfAlgo::SetOutputInferTypeAndShape({origin_type}, {origin_shape}, tuple_getitem.get());
+  return tuple_getitem;
+}
+
+CNodePtr KernelAdjust::CreateEndOfSequenceOP(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
+                                             const CNodePtr &getnext_cnode) {
+  MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
+  kernel::KernelBuildInfo::KernelBuildInfoBuilder selected_kernel_builder;
+  selected_kernel_builder.SetInputsFormat({kOpFormat_DEFAULT});
+  selected_kernel_builder.SetInputsDeviceType({kNumberTypeUInt8});
+
+  selected_kernel_builder.SetFusionType(kernel::FusionType::OPAQUE);
+  selected_kernel_builder.SetProcessor(kernel::Processor::AICPU);
+  selected_kernel_builder.SetKernelType(KernelType::AICPU_KERNEL);
+
+  selected_kernel_builder.SetOutputsFormat({kOpFormat_DEFAULT});
+  selected_kernel_builder.SetOutputsDeviceType({kNumberTypeUInt8});
+  // EndOfSequence
+  auto end_of_sequence = std::make_shared<Primitive>(kEndOfSequence);
+  std::vector<AnfNodePtr> inputs;
+  inputs.push_back(NewValueNode(end_of_sequence));
+  // GetNext output 0 is EndOfSequence's input
+  auto tuple_get_item = CreatTupleGetItemNode(kernel_graph_ptr, getnext_cnode, 0);
+  inputs.push_back(tuple_get_item);
+  CNodePtr end_of_sequence_node = kernel_graph_ptr->NewCNode(inputs);
+  MS_EXCEPTION_IF_NULL(end_of_sequence_node);
+  AnfAlgo::SetSelectKernelBuildInfo(selected_kernel_builder.Build(), end_of_sequence_node.get());
+  std::vector<std::string> input_names = {"x"};
+  ValuePtr input_names_v = MakeValue(input_names);
+  AnfAlgo::SetNodeAttr("input_names", input_names_v, end_of_sequence_node);
+  std::vector<std::string> output_names = {"y"};
+  ValuePtr output_names_v = MakeValue(output_names);
+  AnfAlgo::SetNodeAttr("output_names", output_names_v, end_of_sequence_node);
+  end_of_sequence_node->set_abstract(tuple_get_item->abstract());
+  return end_of_sequence_node;
+}
+
 CNodePtr KernelAdjust::CreateStreamAssignAddnOP(
   const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr,
   const std::map<std::string, mindspore::ParameterPtr> &switch_loop_input) {
@@ -356,18 +450,16 @@ CNodePtr KernelAdjust::CreateStreamAssignAddnOP(
   return assign_add_one;
 }
 
-bool KernelAdjust::StepLoadCtrlInputs(const std::shared_ptr<session::Context> &context,
-                                      const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) {
+bool KernelAdjust::StepLoadCtrlInputs(const std::shared_ptr<session::KernelGraph> &kernel_graph_ptr) {
   if (!NeedInsertSwitch()) {
     return true;
   }
-  MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(kernel_graph_ptr);
   auto input_nodes = kernel_graph_ptr->inputs();
   std::vector<tensor::TensorPtr> inputs;
   LoadSwitchInputs(&inputs);
   std::shared_ptr<std::vector<tensor::TensorPtr>> inputsPtr = std::make_shared<std::vector<tensor::TensorPtr>>(inputs);
-  context->SetResult(session::kInputCtrlTensors, inputsPtr);
+  kernel_graph_ptr->set_input_ctrl_tensors(inputsPtr);
   size_t input_ctrl_size = inputs.size();
   // inputs_node:include four ctrl nodes in the back. such as:conv,loop_cnt, ites_loop, zero, one.
   // deal four ctrl nodes.
@@ -396,7 +488,7 @@ bool KernelAdjust::StepLoadCtrlInputs(const std::shared_ptr<session::Context> &c
       tensor->set_device_address(device_address);
       if (!device_address->SyncHostToDevice(trans::GetRuntimePaddingShape(pk_node, 0),
                                             LongToSize(tensor->data().nbytes()), tensor->data_type(),
-                                            tensor->data_c(false))) {
+                                            tensor->data_c())) {
         MS_LOG(INFO) << "SyncHostToDevice failed.";
         return false;
       }
@@ -413,14 +505,14 @@ void KernelAdjust::LoadSwitchInputs(std::vector<tensor::TensorPtr> *inputs) {
   tensor::TensorPtr loop_count_tensor = std::make_shared<tensor::Tensor>(kInt32->type_id(), shp);
   MS_EXCEPTION_IF_NULL(loop_count_tensor);
   int32_t *val = nullptr;
-  val = static_cast<int32_t *>(loop_count_tensor->data_c(true));
+  val = static_cast<int32_t *>(loop_count_tensor->data_c());
   MS_EXCEPTION_IF_NULL(val);
   *val = 0;
   inputs->push_back(loop_count_tensor);
 
   tensor::TensorPtr iter_loop_tensor = std::make_shared<tensor::Tensor>(kInt32->type_id(), shp);
   MS_EXCEPTION_IF_NULL(iter_loop_tensor);
-  val = static_cast<int32_t *>(iter_loop_tensor->data_c(true));
+  val = static_cast<int32_t *>(iter_loop_tensor->data_c());
   MS_EXCEPTION_IF_NULL(val);
   *val = SizeToInt(LongToSize(ConfigManager::GetInstance().iter_num()));
   MS_LOG(INFO) << "iter_loop_tensor = " << *val;
@@ -428,14 +520,14 @@ void KernelAdjust::LoadSwitchInputs(std::vector<tensor::TensorPtr> *inputs) {
 
   tensor::TensorPtr zero_tensor = std::make_shared<tensor::Tensor>(kInt32->type_id(), shp);
   MS_EXCEPTION_IF_NULL(zero_tensor);
-  val = static_cast<int32_t *>(zero_tensor->data_c(true));
+  val = static_cast<int32_t *>(zero_tensor->data_c());
   MS_EXCEPTION_IF_NULL(val);
   *val = 0;
   inputs->push_back(zero_tensor);
 
   tensor::TensorPtr one_tensor = std::make_shared<tensor::Tensor>(kInt32->type_id(), shp);
   MS_EXCEPTION_IF_NULL(one_tensor);
-  val = static_cast<int32_t *>(one_tensor->data_c(true));
+  val = static_cast<int32_t *>(one_tensor->data_c());
   MS_EXCEPTION_IF_NULL(val);
   *val = 1;
   inputs->push_back(one_tensor);

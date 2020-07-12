@@ -20,17 +20,15 @@
 #include <cstring>
 #include <string>
 #include <memory>
+#include <nlohmann/json.hpp>
+#include "utils/contract.h"
+#include "utils/context/ms_context.h"
+
 using std::map;
 using std::string;
-
 namespace mindspore {
 namespace device {
 namespace ascend {
-// PROFILING_CUSTOM_LOGID_START 3
-const uint64_t kProfilingFpStartLogId = 1;
-const uint64_t kProfilingBpEndLogId = 2;
-const uint64_t kProfilingIterEndLogId = 255;
-
 class ProfilingEngineImpl;
 class ProfilingManager {
  public:
@@ -38,11 +36,12 @@ class ProfilingManager {
   uint64_t GetJobId() const;
   bool ReportProfilingData(const map<uint32_t, string> &op_taskId_map) const;
   bool StartupProfiling(uint32_t device_id);
-  bool StopProfiling() const;
+  bool StopProfiling();
 
   inline bool IsProfiling() const {
-    const char *is_profiling = std::getenv("PROFILING_MODE");
-    return (is_profiling != nullptr && (strcmp("true", is_profiling) == 0));
+    auto context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context);
+    return context->enable_profiling();
   }
 
  protected:
@@ -50,6 +49,7 @@ class ProfilingManager {
   ~ProfilingManager() { prof_handle_ = nullptr; }
 
  private:
+  bool ProfStartUp(NotNull<nlohmann::json *> json);
   std::shared_ptr<ProfilingEngineImpl> engine_0_;
   uint32_t device_id_;
   void *prof_handle_;

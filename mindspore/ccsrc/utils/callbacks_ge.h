@@ -22,16 +22,14 @@
 #include <memory>
 #include "transform/types.h"
 #include "transform/util.h"
-#include "ir/meta_tensor.h"
+#include "ir/tensor.h"
 
 namespace mindspore {
 namespace callbacks {
-
 using mindspore::tensor::TensorPtr;
 
 uint32_t CheckpointSaveCallback(uint32_t, const std::map<std::string, ge::Tensor> &);
 uint32_t SummarySaveCallback(uint32_t, const std::map<std::string, ge::Tensor> &);
-
 }  // namespace callbacks
 }  // namespace mindspore
 

@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,13 +17,14 @@
  */
 
 #include "ir/dtype/type.h"
-#include <string>
-#include <cstdlib>
+
 #include <algorithm>
+#include <cstdlib>
+#include <string>
+
+#include "ir/dtype/number.h"
 #include "utils/log_adapter.h"
-#include "pipeline/static_analysis/abstract_value.h"
-#include "pybind_api/api_register.h"
-#include "pybind_api/export_flags.h"
+#include "utils/convert_utils_base.h"
 
 namespace mindspore {
 TypeId IntBitsToTypeId(const int nbits) {
@@ -87,6 +88,12 @@ const char *MetaIdLabel(const TypeId &v) {
       return "kMetaTypeExternal";
     case kMetaTypeNone:
       return "kMetaTypeNone";
+    case kMetaTypeNull:
+      return "kMetaTypeNull";
+    case kMetaTypeEllipsis:
+      return "kMetaTypeEllipsis";
+    case kMetaTypeEnd:
+      return "kMetaTypeEnd";
     default:
       return "[Unknown Type Id]";
   }
@@ -108,6 +115,10 @@ const char *ObjectIdLabel(const TypeId &v) {
       return "kObjectTypeKeyword";
     case kObjectTypeTensorType:
       return "kObjectTypeTensorType";
+    case kObjectTypeIndexedSlicesType:
+      return "kObjectTypeIndexedSlicesType";
+    case kObjectTypeUndeterminedType:
+      return "kObjectTypeUndeterminedType";
     case kObjectTypeDictionary:
       return "kObjectTypeDictionary";
     case kObjectTypeClass:
@@ -219,11 +230,6 @@ bool Type::operator==(const Value &other) const {
   } else {
     return false;
   }
-}
-
-abstract::AbstractBasePtr Type::ToAbstract() {
-  abstract::AbstractBasePtr ptr = std::make_shared<abstract::AbstractType>(shared_from_base<Type>());
-  return ptr;
 }
 
 std::ostream &operator<<(std::ostream &os, const Type &type) {
