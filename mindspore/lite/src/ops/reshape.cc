@@ -19,6 +19,14 @@
 
 namespace mindspore::lite {
 int Reshape::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const {
+  MS_EXCEPTION_IF_NULL(this->primitive);
+  auto input = inputs_.front();
+  MS_EXCEPTION_IF_NULL(input);
+  auto output = outputs_.front();
+  MS_EXCEPTION_IF_NULL(output);
+
+  // todo: set output shape
+  output->set_data_type(input->data_type());
   return RET_ERROR;
 };
 }  // namespace mindspore::lite

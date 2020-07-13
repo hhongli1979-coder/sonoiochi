@@ -19,6 +19,11 @@
 
 namespace mindspore::lite {
 int Activation::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const {
-  return RET_ERROR;
+  auto input = inputs_.front();
+  MS_EXCEPTION_IF_NULL(input);
+  auto output = outputs_.front();
+  output->set_data_type(input->data_type());
+  output->set_shape(input->shape());
+  return RET_OK;
 };
 }  // namespace mindspore::lite
