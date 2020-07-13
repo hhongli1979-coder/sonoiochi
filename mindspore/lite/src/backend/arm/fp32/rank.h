@@ -19,7 +19,6 @@
 
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
-
 #include "src/backend/arm/opclib/rank.h"
 
 namespace mindspore::kernel {
@@ -27,7 +26,7 @@ class RankCPUKernel : public LiteKernel {
  public:
   explicit RankCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                          const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs){};
+      : LiteKernel(parameter, inputs, outputs) {};
   ~RankCPUKernel() override = default;
 
   int Init() override;

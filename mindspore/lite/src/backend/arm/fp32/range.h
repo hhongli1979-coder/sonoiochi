@@ -27,7 +27,7 @@ class RangeCPUKernel : public LiteKernel {
  public:
   explicit RangeCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                           const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs){};
+      : LiteKernel(parameter, inputs, outputs) {};
   ~RangeCPUKernel() override = default;
 
   int Init() override;
