@@ -18,7 +18,7 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "tools/lite/common/utils.h"
+#include "mindspore/lite/common/utils.h"
 #include "common/file_utils.h"
 #include "mindspore/lite/src/backend/arm/opclib/strassen_matmul.h"
 #include "mindspore/lite/src/backend/arm/fp32/convolution.h"

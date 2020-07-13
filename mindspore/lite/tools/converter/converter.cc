@@ -24,6 +24,7 @@
 #include "utils/log_adapter.h"
 #include "tools/converter/common/storage.h"
 #include "parser/caffe/caffe_converter.h"
+#include "parser/tflite/tflite_converter.h"
 #include "parser/ms/ms_converter.h"
 #include "parser/tflite/tflite_converter.h"
 

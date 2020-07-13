@@ -279,6 +279,7 @@ set(TEST_SRC
         ${TEST_DIR}/kernel/cpu/arm/fp32/pad_fp32_tests.cc
         ${TEST_DIR}../../../../mindspore/ccsrc/tools/lite/common/utils.cc
         ${LITE_DIR}/common/file_utils.cc
+        ${LITE_DIR}/common/utils.cc
 )
 
 if (SUPPORT_TRAIN)
