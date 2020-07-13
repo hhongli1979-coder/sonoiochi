@@ -1,0 +1,49 @@
+/**
+ * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "src/ops/ops.h"
+#include "include/errorcode.h"
+
+namespace mindspore::lite {
+namespace {
+const size_t kPaddingsSize = 8;
+const size_t kInputRank = 4;
+}  // namespace
+int Pad::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) const {
+  MS_EXCEPTION_IF_NULL(this->primitive);
+  auto pad_prim = this->primitive->value_as_Pad();
+  MS_EXCEPTION_IF_NULL(pad_prim);
+  auto paddings = pad_prim->paddings();
+  MS_EXCEPTION_IF_NULL(paddings);
+  MS_ASSERT(paddings->size() == kPaddingsSize);
+
+  auto input = inputs.front();
+  MS_EXCEPTION_IF_NULL(input);
+  auto input_shape = input->shape();
+  MS_ASSERT(input_shape.size() == kInputRank);
+  std::vector<int> output_shape;
+  for (size_t i = 0; i < input_shape.size(); i++) {
+    auto shape = input_shape[i] + (*paddings)[2 * i] + (*paddings)[2 * i + 1];
+    output_shape.push_back(shape);
+  }
+
+  auto output = outputs.front();
+  MS_EXCEPTION_IF_NULL(output);
+  output->set_shape(output_shape);
+  output->set_data_type(input->data_type());
+  return RET_OK;
+};
+}  // namespace mindspore::lite
