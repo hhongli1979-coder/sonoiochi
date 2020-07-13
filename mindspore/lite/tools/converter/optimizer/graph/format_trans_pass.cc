@@ -171,12 +171,8 @@ NodeIter FormatTransPass::InsertFormatTransNode(schema::MetaGraphT *graph, NodeI
   } else {
     tileName = existNodeName + "_post";
   }
-  auto transNode = std::unique_ptr<schema::CNodeT>(new (std::nothrow) schema::CNodeT);
-  if (transNode == nullptr) {
-    // MS_LOGE("new TransNode failed");
-    errorCode = RET_ERROR;
-    return graph->nodes.end();
-  }
+  auto transNode = std::make_unique<schema::CNodeT>();
+  transNode->primitive = std::make_unique<schema::PrimitiveT>();
 
   if (nodeType == kNCHW2NHWC) {
     transNode->name = "nchw2nhwc_" + tileName + std::to_string(id++);

@@ -27,14 +27,11 @@ namespace mindspore {
 namespace lite {
 OpDefCopyer GetSimpleOpCopyer() {
   return [](std::unique_ptr<CNodeT> &inCNode) -> std::unique_ptr<CNodeT> {
-    std::unique_ptr<CNodeT> newCNode(new (std::nothrow) CNodeT);
-    if (newCNode == nullptr) {
-      //MS_LOG(ERROR)("new CNodeT failed");
-      return nullptr;
-    }
+    std::unique_ptr<CNodeT> newCNode(new CNodeT);
 
     newCNode->name = inCNode->name;
     newCNode->quantType = inCNode->quantType;
+    newCNode->primitive = std::make_unique<schema::PrimitiveT>();
     newCNode->primitive->value.type = inCNode->primitive->value.type;
 //    newCNode->quantParam.clear();
 //    for (size_t i = 0; i < inCNode->quantParam.size(); i++) {
