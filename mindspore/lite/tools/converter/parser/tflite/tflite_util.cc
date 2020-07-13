@@ -42,6 +42,9 @@ std::map<tflite::BuiltinOperator, std::string> tfMsOpTypeMap{
   {tflite::BuiltinOperator_RESIZE_BILINEAR, "ResizeBilinear"},
   {tflite::BuiltinOperator_RESHAPE, "Reshape"},
   {tflite::BuiltinOperator_LOGISTIC, "Logistic"},
+  {tflite::BuiltinOperator_MUL, "Mul"},
+  {tflite::BuiltinOperator_SOFTMAX, "Softmax"},
+  {tflite::BuiltinOperator_FULLY_CONNECTED, "FullyConnected"},
 };
 
 std::string GetMSOpType(tflite::BuiltinOperator tfliteOpType) {
