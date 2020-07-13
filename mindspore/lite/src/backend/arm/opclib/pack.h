@@ -45,6 +45,8 @@ void Conv1x1InputPackFp32(const float *src, float *dst, ConvParameter *conv_para
 
 void Pack1x1WeightFp32(float *weight_data, float *packed_weight, ConvParameter *conv_param);
 
+void MatrixPack(const float *src, float *dst, int row, int ic4, int stride);
+
 void PackInputToC8Int8(const uint8_t *input_data, int16_t *packed_input, ConvParameter *conv_param);
 
 void PackWeightFp32(float *weight_data, ConvParameter *conv_param, float *packed_weight);
