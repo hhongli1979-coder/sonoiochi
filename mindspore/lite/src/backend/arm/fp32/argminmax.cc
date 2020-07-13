@@ -103,7 +103,7 @@ kernel::LiteKernel *CpuArgMinFp32KernelCreator(const std::vector<tensor::Tensor 
                                                const kernel::KernelKey &desc) {
   MS_EXCEPTION_IF_NULL(opParameter);
   MS_ASSERT(desc.type == PrimitiveType_ArgMin);
-  auto *kernel = new ArgMinMaxCPUKernel((OpParameter *)opParameter, inputs, outputs, false);
+  auto *kernel = new ArgMinMaxCPUKernel(opParameter, inputs, outputs, false);
   if (kernel == nullptr) {
     return nullptr;
   }

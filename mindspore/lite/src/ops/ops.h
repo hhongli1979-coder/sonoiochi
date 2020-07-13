@@ -266,6 +266,20 @@ class Pad : public Primitive {
   const schema::Pad *PadAttribute() const { return this->primitive->value_as_Pad(); }
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) const override;
 };
+
+class Slice : public Primitive {
+ public:
+  explicit Slice(schema::Primitive *primitive) : Primitive(primitive) {};
+  const schema::Slice *SliceAttribute() const { return this->primitive->value_as_Slice(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) const override;
+};
+
+class BroadcastTo : public Primitive {
+ public:
+  explicit BroadcastTo(schema::Primitive *primitive) : Primitive(primitive) {};
+  const schema::BroadcastTo *BroadcastToAttribute() const { return this->primitive->value_as_BroadcastTo(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) const override;
+};
 }  // namespace mindspore::lite
 
 #endif  // LITE_OPS_H

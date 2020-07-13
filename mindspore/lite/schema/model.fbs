@@ -119,6 +119,7 @@ union PrimitiveType {
     Upsample,
     Dropout,
     Broadcast,
+    BroadcastTo,
     Lrn,
     Prelu,
     ZerosLike,
