@@ -40,7 +40,7 @@ STATUS CaffePReluParser::Parse(const caffe::LayerParameter &proto, const caffe::
     return RET_ERROR;
   }
   weightVec->push_back(slope);
-
+  op->primitive = std::make_unique<schema::PrimitiveT>();
   op->primitive->value.type = schema::PrimitiveType_CaffePReLU;
   op->primitive->value.value = attr.release();
   return RET_OK;

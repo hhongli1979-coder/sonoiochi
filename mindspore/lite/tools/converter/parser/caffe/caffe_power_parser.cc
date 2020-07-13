@@ -35,7 +35,7 @@ STATUS CaffePowerParser::Parse(const caffe::LayerParameter &proto, const caffe::
     attr->scale = CAFFE_POWER_DEFAULT_SCALE;
     attr->shift = CAFFE_POWER_DEFAULT_SHIFT;
   }
-
+  op->primitive = std::make_unique<schema::PrimitiveT>();
   op->primitive->value.type = schema::PrimitiveType_Power;
   op->primitive->value.value = attr.release();
   return RET_OK;
