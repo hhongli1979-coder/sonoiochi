@@ -31,7 +31,7 @@ void ProcessFilterUint8(uint8_t *origin_weight, int16_t *dst_weight, ConvParamet
   int iC8 = UP_DIV(input_channel, C8NUM);
 
   size_t tmp_size = output_channel * iC8 * C8NUM * kernel_plane * sizeof(int16_t);
-  auto tmp_addr = (int16_t *)malloc(tmp_size);
+  auto tmp_addr = reinterpret_cast<int16_t *>(malloc(tmp_size));
   memset(tmp_addr, 0, tmp_size);
   PackWeightToC8Int8(origin_weight, tmp_addr, conv_param);
   Conv3x3Int8FilterTransform(tmp_addr, dst_weight, iC8, output_channel, kernel_plane);
@@ -39,10 +39,34 @@ void ProcessFilterUint8(uint8_t *origin_weight, int16_t *dst_weight, ConvParamet
   free(tmp_addr);
 }
 
+void Convolution3x3Int8CPUKernel::InitTmpBuffer() {
+  int ic8 = UP_DIV(conv_param_->input_channel_, C8NUM);
+  int oc4 = UP_DIV(conv_param_->output_channel_, C4NUM);
+
+  size_t tile_buffer_size = thread_count_ * TILE_NUM * 16 * ic8 * C8NUM * sizeof(int16_t);
+  tile_buffer_ = (int16_t *)malloc(tile_buffer_size);
+  memset(tile_buffer_, 0, tile_buffer_size);
+
+  size_t block_unit_buffer_size = thread_count_ * 4 * 4 * C8NUM * sizeof(int16_t);
+  block_unit_buffer_ = (int16_t *)malloc(block_unit_buffer_size);
+  memset(block_unit_buffer_, 0, block_unit_buffer_size);
+
+  size_t tmp_dst_buffer_size = thread_count_ * TILE_NUM * 16 * oc4 * C4NUM * sizeof(int32_t);
+  tmp_dst_buffer_ = (int32_t *)malloc(tmp_dst_buffer_size);
+  memset(tmp_dst_buffer_, 0, tmp_dst_buffer_size);
+
+  int output_batch = conv_param_->output_batch_;
+  int output_w = conv_param_->output_w_;
+  int output_h = conv_param_->output_h_;
+  size_t tmp_out_size = oc4 * C4NUM * output_batch * output_w * output_h * sizeof(uint8_t);
+  tmp_out_ = (uint8_t *)malloc(tmp_out_size);
+  memset(tmp_out_, 0, tmp_out_size);
+}
+
 int Convolution3x3Int8CPUKernel::Init() {
   ConvolutionBaseCPUKernel::Init();
-  auto input_channel = ((ConvParameter *)opParameter)->input_channel_;
-  auto output_channel = ((ConvParameter *)opParameter)->output_channel_;
+  auto input_channel = conv_param_->input_channel_;
+  auto output_channel = conv_param_->output_channel_;
   int iC8 = UP_DIV(input_channel, C8NUM);
   int oC4 = UP_DIV(output_channel, C4NUM);
   // init weight
@@ -50,7 +74,7 @@ int Convolution3x3Int8CPUKernel::Init() {
   transformed_filter_addr_ = (int16_t *)malloc(transformed_size);
   memset(transformed_filter_addr_, 0, transformed_size);
   auto weight_data = reinterpret_cast<uint8_t *>(inputs_.at(kWeightIndex)->Data());
-  ProcessFilterUint8(weight_data, transformed_filter_addr_, (ConvParameter *)opParameter);
+  ProcessFilterUint8(weight_data, transformed_filter_addr_, conv_param_);
 
   // init bias
   size_t new_bias_size = oC4 * C4NUM * sizeof(int32_t);
@@ -62,6 +86,8 @@ int Convolution3x3Int8CPUKernel::Init() {
   } else {
     MS_ASSERT(inputs_.size() == kInputSize1);
   }
+
+  InitTmpBuffer();
   return 0;
 }
 
@@ -71,44 +97,18 @@ int Convolution3x3Int8CPUKernel::Run() {
   auto input_addr = reinterpret_cast<uint8_t *>(inputs_.at(kInputIndex)->Data());
   auto output_addr = reinterpret_cast<uint8_t *>(outputs_.at(kOutputIndex)->Data());
 
-  int in_batch = ((ConvParameter *)opParameter)->input_batch_;
-  int in_channel = ((ConvParameter *)opParameter)->input_channel_;
-  int input_w = ((ConvParameter *)opParameter)->input_w_;
-  int input_h = ((ConvParameter *)opParameter)->input_h_;
+  int in_batch = conv_param_->input_batch_;
+  int in_channel = conv_param_->input_channel_;
+  int input_w = conv_param_->input_w_;
+  int input_h = conv_param_->input_h_;
   int ic8 = UP_DIV(in_channel, C8NUM);
   size_t c8_input_size = in_batch * input_h * input_w * ic8 * C8NUM * sizeof(int16_t);
   input_data_ = reinterpret_cast<int16_t *>(malloc(c8_input_size));
   memset(input_data_, 0, c8_input_size);
-  PackInputToC8Int8(input_addr, input_data_, (ConvParameter *)opParameter);
+  PackInputToC8Int8(input_addr, input_data_, conv_param_);
 
-  Conv3x3Int8(input_data_, transformed_filter_addr_, reinterpret_cast<int32_t *>(bias_data_), output_addr,
-               ((ConvParameter *)opParameter));
+  Conv3x3Int8(input_data_, transformed_filter_addr_, reinterpret_cast<int32_t *>(bias_data_), output_addr, tile_buffer_,
+              block_unit_buffer_, tmp_dst_buffer_, tmp_out_, conv_param_);
   return 0;
-}
-
-kernel::LiteKernel *CpuConv3x3Int8KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                 const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
-                                                 const lite::Context *ctx, const kernel::KernelKey &desc) {
-  MS_ASSERT(opParameter != nullptr);
-  MS_ASSERT(desc.type == schema::PrimitiveType_Conv2D);
-  //  parameter->name = opDef.name()->str().data();
-  //  parameter->type = opDef.attr_type();
-  auto *kernel = new Convolution3x3Int8CPUKernel((OpParameter *)opParameter, inputs, outputs);
-  auto ret = kernel->InferShape();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
-    delete kernel;
-    return nullptr;
-  }
-
-  ret = kernel->Init();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
-    delete kernel;
-    return nullptr;
-  }
-  return kernel;
 }
 }  // namespace mindspore::kernel

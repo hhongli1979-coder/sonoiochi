@@ -44,31 +44,4 @@ int ConvolutionWinogradCPUKernel::Run() {
   ConvWinogardFp32(input_addr, weight_addr, bias_addr, output_addr, ((ConvParameter *)opParameter), output_unit);
   return 0;
 }
-
-kernel::LiteKernel *CpuConvWinogradFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                     const std::vector<tensor::Tensor *> &outputs,
-                                                     OpParameter *opParameter, const lite::Context *ctx,
-                                                     const kernel::KernelKey &desc) {
-  MS_ASSERT(opParameter != nullptr);
-  MS_ASSERT(desc.type == schema::PrimitiveType_Conv2D);
-  //  parameter->name = opDef.name()->str().data();
-  //  parameter->type = opDef.attr_type();
-  auto *kernel = new ConvolutionWinogradCPUKernel((OpParameter *)opParameter, inputs, outputs);
-  auto ret = kernel->InferShape();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
-    delete kernel;
-    return nullptr;
-  }
-
-  ret = kernel->Init();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
-    delete kernel;
-    return nullptr;
-  }
-  return kernel;
-}
 }  // namespace mindspore::kernel

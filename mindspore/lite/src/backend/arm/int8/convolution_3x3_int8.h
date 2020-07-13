@@ -29,20 +29,29 @@ namespace mindspore::kernel {
 class Convolution3x3Int8CPUKernel : public ConvolutionBaseCPUKernel {
  public:
   Convolution3x3Int8CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                               const std::vector<tensor::Tensor *> &outputs)
+                              const std::vector<tensor::Tensor *> &outputs)
       : ConvolutionBaseCPUKernel(parameter, inputs, outputs) {};
   ~Convolution3x3Int8CPUKernel() override {
     free(transformed_filter_addr_);
     free(input_data_);
+    free(tile_buffer_);
+    free(block_unit_buffer_);
+    free(tmp_dst_buffer_);
+    free(tmp_out_);
   };
 
   int Init() override;
   int ReSize() override;
   int Run() override;
+  void InitTmpBuffer();
 
  private:
   int16_t *transformed_filter_addr_{};
   int16_t *input_data_{};
+  int16_t *tile_buffer_{};
+  int16_t *block_unit_buffer_{};
+  int32_t *tmp_dst_buffer_{};
+  uint8_t *tmp_out_{};
 };
 void ProcessFilterUint8(uint8_t *origin_weight, int16_t *dst_weight, ConvParameter *conv_param);
 }  // namespace mindspore::kernel
