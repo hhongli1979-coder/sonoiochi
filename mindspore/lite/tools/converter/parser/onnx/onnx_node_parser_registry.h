@@ -19,7 +19,6 @@
 
 #include <string>
 #include <unordered_map>
-#include "mindspore/lite/tools/common/module_registry.h"
 #include "mindspore/lite/tools/converter/proto/onnx.pb.h"
 #include "mindspore/lite/tools/converter/parser/onnx/onnx_node_parser.h"
 
