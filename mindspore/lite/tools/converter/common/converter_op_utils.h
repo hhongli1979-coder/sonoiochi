@@ -19,13 +19,15 @@
 
 #include <functional>
 #include <string>
-#include "mindspore/lite/schema/inner/anf_ir_generated.h"
+#include "schema/inner/model_generated.h"
 
 namespace mindspore {
 namespace lite {
-inline OpT GetOpType(const CNodeT &opDefT) { return opDefT.attr.type; }
-inline std::string GetOpTypeName(const CNodeT &opDefT) { return EnumNameOpT(GetOpType(opDefT)); }
-}  // namespace predict
+inline schema::PrimitiveType GetCNodeTType(const schema::CNodeT &cNodeT) { return cNodeT.primitive->value.type; }
+inline std::string GetCNodeTTypeName(const schema::CNodeT &cNodeT) {
+  return schema::EnumNamePrimitiveType(GetCNodeTType(cNodeT));
+}
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // PREDICT_CONVERTER_COMMON_OP_UTILS_H_

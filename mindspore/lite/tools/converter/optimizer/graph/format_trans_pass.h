@@ -17,8 +17,9 @@
 #ifndef MINDSPORE_PREDICT_FORMAT_TRANS_PASS_H
 #define MINDSPORE_PREDICT_FORMAT_TRANS_PASS_H
 
-#include "mindspore/lite/tools/converter/optimizer.h"
-#include "mindspore/lite/tools/converter/common/graph_util.h"
+#include "tools/converter/optimizer.h"
+#include "tools/converter/common/graph_util.h"
+#include "tools/converter/converter_flags.h"
 
 namespace mindspore {
 namespace lite {
@@ -30,24 +31,24 @@ class FormatTransPass : public GraphPass {
 
   ~FormatTransPass() override = default;
 
-  STATUS Run(GraphDefT *graph) override;
+  STATUS Run(schema::MetaGraphT *graph) override;
 
   //  void SetQuantType(QuantType quantType);
 
-  void SetFmk(FmkType fmkType);
+  void SetFmk(converter::FmkType fmkType);
 
  private:
-  STATUS DoModelInputFormatTrans(GraphDefT *graph);
+  STATUS DoModelInputFormatTrans(schema::MetaGraphT *graph);
 
-  STATUS DoNodeInoutFormatTrans(GraphDefT *graph);
+  STATUS DoNodeInoutFormatTrans(schema::MetaGraphT *graph);
 
-  NodeIter InsertFormatTransNode(std::unique_ptr<SubGraphDefT> &subGraph, NodeIter existNodeIter, InsertPlace place,
-                                 size_t inoutIdx, FormatTransNodeType nodeType, STATUS &errorCode);
+  NodeIter InsertFormatTransNode(schema::MetaGraphT *graph, NodeIter existNodeIter, InsertPlace place, size_t inoutIdx,
+                                 FormatTransNodeType nodeType, STATUS &errorCode);
 
  private:
   size_t id;
   QuantType quantType = QuantType_QUANT_NONE;
-  FmkType fmkType = FmkType_TF;
+  converter::FmkType fmkType = converter::FmkType_TF;
 };
 }  // namespace lite
 }  // namespace mindspore

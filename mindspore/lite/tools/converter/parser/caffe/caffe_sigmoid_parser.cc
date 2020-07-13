@@ -18,12 +18,12 @@
 
 namespace mindspore {
 namespace lite {
-STATUS CaffeSigmoidParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, OpDefT *op,
-                                 std::vector<TensorDefT *> *weightVec) {
-  std::unique_ptr<ActivationT> attr(new ActivationT());
-  attr->type = ActivationType_SIGMOID;
-  op->attr.value = attr.release();
-  op->attr.type = OpT_Activation;
+STATUS CaffeSigmoidParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
+                                 std::vector<schema::TensorT *> *weightVec) {
+  std::unique_ptr<schema::ActivationT> attr(new schema::ActivationT());
+  attr->type = schema::ActivationType_SIGMOID;
+  op->primitive->value.value = attr.release();
+  op->primitive->value.type = schema::PrimitiveType_Activation;
   return RET_OK;
 }
 

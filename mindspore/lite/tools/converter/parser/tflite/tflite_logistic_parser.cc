@@ -21,16 +21,16 @@ namespace lite {
 STATUS TfliteLogisticParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
                                    const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
                                    const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                   const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, CNodeT *op,
+                                   const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, schema::CNodeT *op,
                                    TensorCache *tensor_cache,
                                    bool quantizedModel) {
   //MS_LOGD("parse TfliteLogisticParser");
-  std::unique_ptr<ActivationT> attr(new ActivationT());
-  attr->type = ActivationType_SIGMOID;
+  std::unique_ptr<schema::ActivationT> attr(new schema::ActivationT());
+  attr->type = schema::ActivationType_SIGMOID;
 
   if (op != nullptr) {
-    op->primitive.type = PrimitiveType_Activation;
-    op->primitive.value = attr.release();
+    op->primitive->value.type = schema::PrimitiveType_Activation;
+    op->primitive->value.value = attr.release();
   }
   return RET_OK;
 }

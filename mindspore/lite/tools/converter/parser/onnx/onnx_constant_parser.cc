@@ -20,8 +20,8 @@ namespace mindspore {
 namespace lite {
 STATUS OnnxConstantParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_Constant;
-    op->primitive.value = nullptr;
+    op->primitive->value.type = schema::PrimitiveType_Constant;
+    op->primitive->value.value = nullptr;
   }
   return RET_OK;
 }

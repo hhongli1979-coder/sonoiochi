@@ -13,16 +13,18 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_EXPANDDIMS_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_EXPANDDIMS_H_
-#include "op_base.h"
+
+#include "src/backend/arm/opclib/op_base.h"
+
 struct ExpandDimsParameter {
   OpParameter op_parameter;
   int dim;
 };
 
-
 void ExpandDims(float *input_ptr, float *output_ptr, size_t data_size);
 
-//void ExpandDims(uint8_t *input_ptr, uint8_t *output_ptr, size_t data_size);
-#endif  //MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_EXPANDDIMS_H_
+// void ExpandDims(uint8_t *input_ptr, uint8_t *output_ptr, size_t data_size);
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_EXPANDDIMS_H_

@@ -24,6 +24,7 @@ int mindspore::lite::AnfMulParser::Parse(mindspore::CNodePtr cnodePtr, schema::C
   auto attr = std::make_unique<schema::MulT>();
 
   node->nodeType = schema::NodeType_CNode;
+  node->primitive = std::make_unique<schema::PrimitiveT>();
   node->primitive->value.type = schema::PrimitiveType_Mul;
   node->primitive->value.value = attr.release();
   return 0;

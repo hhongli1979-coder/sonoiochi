@@ -23,12 +23,12 @@ STATUS OnnxSoftMaxParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto& attribute_name = onnx_node_attr.name();
     if (attribute_name == "axis") {
-      attr->axis.emplace_back(onnx_node_attr.i());
+      attr->axis = static_cast<int_32>(onnx_node_attr.i());
     }
   }
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_SoftMax;
-    op->primitive.value = attr.release();
+    op->primitive->value.type = schema::PrimitiveType_SoftMax;
+    op->primitive->value.value = attr.release();
   }
   return RET_OK;
 }

@@ -20,12 +20,12 @@
 
 namespace mindspore {
 namespace lite {
-TensorDefT *ConvertWeight(const caffe::BlobProto &proto) {
-  std::unique_ptr<TensorDefT> weight(new TensorDefT());
+schema::TensorT *ConvertWeight(const caffe::BlobProto &proto) {
+  std::unique_ptr<schema::TensorT> weight(new schema::TensorT());
   if (weight == nullptr) {
     return nullptr;
   }
-  weight->format = Format_NCHW;
+  weight->format = schema::Format_NCHW;
   std::vector<int32_t> shapeVec;
   ConvertShape(proto, &shapeVec);
   weight->dims = shapeVec;
@@ -75,7 +75,7 @@ TensorDefT *ConvertWeight(const caffe::BlobProto &proto) {
     const float *data_ptr = proto.data().data();
     ::memcpy_s(weight->data.data(), count * sizeof(float), (uint8_t *)data_ptr, count * sizeof(float));
   }
-  weight->refCount = MSCONST_WEIGHT_REFCOUNT;
+  weight->refCount = schema::NodeType_ValueNode;
 
   return weight.release();
 }

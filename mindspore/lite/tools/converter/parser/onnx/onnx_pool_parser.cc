@@ -75,8 +75,8 @@ STATUS OnnxPoolParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Nod
     }
   }
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_Pooling;
-    op->primitive.value = attr.release();
+    op->primitive->value.type = schema::PrimitiveType_Pooling;
+    op->primitive->value.value = attr.release();
   }
   return RET_OK;
 }

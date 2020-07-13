@@ -80,7 +80,7 @@ STATUS MatMulBiasAddFusionPass::DoFusion(GraphDefT *graph, std::string patternNa
   MS_ASSERT(subGraph->allTensors.size() > baNodeInputIndex.at(BIASADD_OP_BIAS_INDEX));
   auto &baNodeBiasTensor = subGraph->allTensors.at(baNodeInputIndex.at(BIASADD_OP_BIAS_INDEX));
   MS_ASSERT(baNodeBiasTensor != nullptr);
-  if (baNodeBiasTensor->refCount != MSCONST_WEIGHT_REFCOUNT) {
+  if (baNodeBiasTensor->refCount != schema::NodeType_ValueNode) {
     // dont fusion, return
     return RET_OK;
   }

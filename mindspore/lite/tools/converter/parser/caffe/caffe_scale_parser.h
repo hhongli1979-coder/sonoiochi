@@ -27,8 +27,8 @@ class CaffeScaleParser : public CaffeNodeParser {
  public:
   CaffeScaleParser() : CaffeNodeParser("scale") {}
 
-  STATUS Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, OpDefT *op,
-               std::vector<TensorDefT *> *weightVec) override;
+  STATUS Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
+               std::vector<schema::TensorT *> *weightVec) override;
 
   STATUS GetAxisIndex(const int32_t &axis, uint32_t *axis_index);
 };

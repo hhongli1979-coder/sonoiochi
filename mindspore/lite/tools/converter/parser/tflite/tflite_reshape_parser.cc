@@ -21,10 +21,10 @@ namespace lite {
 STATUS TfliteReshapeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
                                   const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
                                   const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                  const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, CNodeT *op,
+                                  const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, schema::CNodeT *op,
                                   TensorCache *tensor_cache, bool quantizedModel) {
   //MS_LOGD("parse TfliteReshapeParser");
-  std::unique_ptr<ReshapeT> attr(new ReshapeT());
+  std::unique_ptr<schema::ReshapeT> attr(new schema::ReshapeT());
 
   const auto &tfliteAttr = tfliteOp->builtin_options.AsReshapeOptions();
   if (tfliteAttr == nullptr) {
@@ -32,15 +32,15 @@ STATUS TfliteReshapeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfli
     return RET_NULL_PTR;
   }
 
-  attr->format = Format_NHWC;
+  attr->format = schema::Format_NHWC;
   attr->shape.resize(tfliteAttr->new_shape.size());
   for (size_t i = 0; i < tfliteAttr->new_shape.size(); ++i) {
     attr->shape[i] = tfliteAttr->new_shape[i];
   }
 
   if (op != nullptr) {
-    op->primitive.type = PrimitiveType_Reshape;
-    op->primitive.value = attr.release();
+    op->primitive->value.type = schema::PrimitiveType_Reshape;
+    op->primitive->value.value = attr.release();
   }
   return RET_OK;
 }

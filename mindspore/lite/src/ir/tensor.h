@@ -80,6 +80,7 @@ class Tensor : public MetaTensor {
       free(this->data_);
     } else {
       allocator->Free(this->data_);
+      this->data_ = nullptr;
     }
 
     return 0;
@@ -99,6 +100,7 @@ class Tensor : public MetaTensor {
 
  protected:
   void *data_ = nullptr;
+  void *device_data_ = nullptr;
   schema::NodeType tensorType;
   size_t refCount = 0;
 };

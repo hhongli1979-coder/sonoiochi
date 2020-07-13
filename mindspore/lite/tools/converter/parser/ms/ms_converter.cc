@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "mindspore/lite/tools/converter/parser/ms/ms_converter.h"
-#include "mindspore/lite/tools/converter/parser/ms/ms_model_parser.h"
+#include "tools/converter/parser/ms/ms_converter.h"
+#include "tools/converter/parser/ms/ms_model_parser.h"
 
 namespace mindspore {
 namespace lite {

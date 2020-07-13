@@ -14,32 +14,28 @@
  * limitations under the License.
  */
 
-#include "mindspore/lite/tools/converter/optimizer/graph/model_input_format_preprocess_pass.h"
+#include "tools/converter/optimizer/graph/model_input_format_preprocess_pass.h"
 #include "utils/log_adapter.h"
-#include "mindspore/lite/tools/converter/common/converter_op_utils.h"
-#include "mindspore/lite/tools/converter/common/node_util.h"
-#include "mindspore/lite/tools/common/errorcode.h"
+#include "tools/converter/common/converter_op_utils.h"
+#include "tools/converter/common/node_util.h"
+#include "include/errorcode.h"
 
 namespace mindspore {
 namespace lite {
-STATUS ModelInputFormatPreProcessPass::Run(GraphDefT *graph) {
+STATUS ModelInputFormatPreProcessPass::Run(MetaGraphT *graph) {
   MS_ASSERT(graph != nullptr);
-  for (auto &subGraph : graph->subgraphs) {
-    MS_ASSERT(subGraph != nullptr);
-    for (auto inputIndex : subGraph->inputIndex) {
-      if (subGraph->allTensors[inputIndex]->dims.size() == 4) {
-        std::vector<int32_t> tmpDims(subGraph->allTensors[inputIndex]->dims);
-        auto status =
-          NodeUtils::ConvertDims(Format_NCHW, tmpDims, Format_NHWC, &subGraph->allTensors[inputIndex]->dims);
-        if (status == RET_OK) {
-          subGraph->allTensors[inputIndex]->format = Format_NHWC;
-        } else {
-          MS_LOGE("ConvertDims from NHWC to NCHW error: %d", status);
-          return RET_ERROR;
-        }
+  for (auto inputIndex : graph->inputIndex) {
+    if (graph->allTensors[inputIndex]->dims.size() == 4) {
+      std::vector<int32_t> tmpDims(graph->allTensors[inputIndex]->dims);
+      auto status = NodeUtils::ConvertDims(Format_NCHW, tmpDims, Format_NHWC, &graph->allTensors[inputIndex]->dims);
+      if (status == RET_OK) {
+        graph->allTensors[inputIndex]->format = Format_NHWC;
       } else {
-        subGraph->allTensors[inputIndex]->format = Format_NHWC;
+        MS_LOG(ERROR) << "ConvertDims from NHWC to NCHW error: " << status;
+        return RET_ERROR;
       }
+    } else {
+      graph->allTensors[inputIndex]->format = Format_NHWC;
     }
   }
   return RET_OK;

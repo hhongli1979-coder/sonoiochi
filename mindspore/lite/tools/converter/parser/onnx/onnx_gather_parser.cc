@@ -27,8 +27,8 @@ STATUS OnnxGatherParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::N
     }
   }
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_Gather;
-    op->primitive.value = attr.release();
+    op->primitive->value.type = schema::PrimitiveType_Gather;
+    op->primitive->value.value = attr.release();
   }
   return RET_OK;
 }

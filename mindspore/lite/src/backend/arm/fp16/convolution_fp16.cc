@@ -31,6 +31,7 @@ int ConvolutionFP16CPUKernel::Init() {
   int inchannel_block = 4;
   int kernel_h = conv_param->kernel_h_;
   int kernel_w = conv_param->kernel_w_;
+  int in_batch = conv_param->input_batch_;
   int in_channel = conv_param->input_channel_;
   int out_channel = conv_param->output_channel_;
   int oc8 = UP_DIV(out_channel, C8NUM);
@@ -47,14 +48,24 @@ int ConvolutionFP16CPUKernel::Init() {
 
   // init bias
   bias_data_ = reinterpret_cast<float16_t *>(malloc(oc8 * C8NUM * sizeof(float16_t)));
+  memset(bias_data_, 0, oc8 * C8NUM * sizeof(float16_t));
   if (inputs_.size() == kInputSize2) {
     auto ori_bias = reinterpret_cast<float *>(inputs_.at(kBiasIndex)->Data());
     memcpy(bias_data_, ori_bias, out_channel * sizeof(float16_t));
-  } else if (inputs_.size() == kInputSize1) {
-    memset(bias_data_, 0, out_channel * sizeof(float16_t));
   } else {
-    MS_LOG(ERROR) << "inputs size should be 2 or 3.";
+    MS_ASSERT(inputs_.size() == kInputSize1);
   }
+
+  // malloc packed_inputs
+  int cal_num = 16;
+  int output_count = conv_param->output_h_ * conv_param->output_w_;
+  int output_tile_count = UP_DIV(output_count, cal_num);
+  int unit_size = kernel_plane * channel_block * C4NUM;
+  int packed_input_size = output_tile_count * cal_num * unit_size;
+  packed_input_ = (float16_t *)malloc(in_batch * packed_input_size * sizeof(float16_t));
+  memset(packed_input_, 0, in_batch * packed_input_size * sizeof(float16_t));
+
+  tmp_output_block_ = (float16_t *)malloc(cal_num * out_channel * sizeof(float16_t));
   return 0;
 }
 
@@ -64,8 +75,8 @@ int ConvolutionFP16CPUKernel::Run() {
   auto input_tensor = inputs_.at(kInputIndex);
   auto input_addr = reinterpret_cast<float16_t *>(input_tensor->Data());
   auto output_addr = reinterpret_cast<float16_t *>(outputs_.at(kOutputIndex)->Data());
-  ConvFp16(input_addr, packed_weight_, reinterpret_cast<float16_t *>(bias_data_), output_addr,
-           ((ConvParameter *)opParameter));
+  ConvFp16(input_addr, packed_input_, packed_weight_, reinterpret_cast<float16_t *>(bias_data_), tmp_output_block_,
+           output_addr, ((ConvParameter *)opParameter));
   return 0;
 }
 

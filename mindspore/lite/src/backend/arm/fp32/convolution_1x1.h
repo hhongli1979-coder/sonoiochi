@@ -27,6 +27,7 @@
 #include "src/backend/arm/opclib/winograd_transform.h"
 #include "src/backend/arm/opclib/strassen_matmul.h"
 #include "src/backend/arm/base/convolution_base.h"
+#include "src/backend/arm/base/layout_transform.h"
 
 namespace mindspore::kernel {
 class Convolution1x1CPUKernel : public ConvolutionBaseCPUKernel {
@@ -41,8 +42,6 @@ class Convolution1x1CPUKernel : public ConvolutionBaseCPUKernel {
     if (pre_trans_input_) {
       free(input_ptr_);
     }
-    free(a_host_);
-    free(b_host_);
   };
 
   int Init() override;
@@ -51,17 +50,18 @@ class Convolution1x1CPUKernel : public ConvolutionBaseCPUKernel {
 
  private:
   int InitConv1x1Param();
-  int InitConv1x1Bias();
+  int InitConv1x1BiasWeight();
   void InitConv1x1MatmulParam();
   void Pre1x1Trans(float *src_input, float *src_output);
+  void InitInputBuf(float *src_in, float *c4_buf);
 
  private:
   int thread_count_;
   ConvParameter *conv_param_;
   StrassenMatMulParameter *matmul_param_;
-  bool pre_trans_input_;
-  float *bias_ptr_, *input_ptr_, *output_ptr_;
-  float *a_host_, *b_host_;
+  bool pre_trans_input_, input_c4_;
+  float *bias_ptr_, *weight_ptr_;
+  float *input_ptr_, *output_ptr_;
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CONVOLUTION_1X1_H_

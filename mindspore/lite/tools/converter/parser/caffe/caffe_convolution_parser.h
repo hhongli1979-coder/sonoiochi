@@ -28,11 +28,11 @@ class CaffeConvolutionParser : public CaffeNodeParser {
  public:
   CaffeConvolutionParser() : CaffeNodeParser("convolution") {}
 
-  STATUS Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, OpDefT *op,
-               std::vector<TensorDefT *> *weightVec) override;
+  STATUS Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
+               std::vector<schema::TensorT *> *weightVec) override;
 
  private:
-  void ParseGroupConvolution(OpDefT *op, Conv2DT *attr);
+  void ParseGroupConvolution(schema::CNodeT *op, schema::Conv2DT *attr);
 };
 }  // namespace lite
 }  // namespace mindspore

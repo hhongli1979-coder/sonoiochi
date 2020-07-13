@@ -21,7 +21,7 @@
 #include "google/protobuf/message.h"
 #include "mindspore/lite/tools/converter/proto/onnx.pb.h"
 #include "mindspore/lite/tools/converter/common/node_util.h"
-#include "mindspore/lite/schema/inner/anf_ir_generated.h"
+#include "mindspore/lite/schema/inner/model_generated.h"
 
 using namespace std;
 

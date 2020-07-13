@@ -44,7 +44,7 @@ class CaffeConvBaseParser {
 
   int ParseChannelIn(const caffe::LayerParameter &proto, const int &group);
 
-  STATUS ParseWeight(const caffe::LayerParameter &weight, std::vector<TensorDefT *> *weightVec);
+  STATUS ParseWeight(const caffe::LayerParameter &weight, std::vector<schema::TensorT *> *weightVec);
 };
 }  // namespace lite
 }  // namespace mindspore

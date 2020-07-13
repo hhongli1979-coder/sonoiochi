@@ -1,3 +1,5 @@
+file(GLOB_RECURSE OPS_SRC ${CMAKE_CURRENT_SOURCE_DIR}/ops/*.cc)
+
 set(LITE_SRC
         ${SRC_DIR}/gvar/typeid_manager.cc
         ${SRC_DIR}/gvar/logging_level.cc
@@ -39,8 +41,7 @@ set(LITE_SRC
         ${SRC_DIR}/pipeline/static_analysis/dshape.cc
         ${SRC_DIR}/pipeline/lite/static_analysis/abstract_base.cc
 
-        ${CMAKE_CURRENT_SOURCE_DIR}/ops/conv.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/ops/pooling.cc
+        ${OPS_SRC}
 
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/allocator.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/runtime_api.cc
@@ -52,7 +53,6 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/kernel_factory.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/kernel_registry.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/lite_kernel.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/lite_session.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/model.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/populate_parameter.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/scheduler.cc
@@ -74,7 +74,7 @@ if (SUPPORT_TRAIN)
             ${SRC_DIR}/device/kernel_runtime.cc
             ${SRC_DIR}/device/lite/kernel_runtime_extends.cc
             )
-    set(PASS_SRC )
+    set(PASS_SRC)
     set(LITE_SRC
             ${LITE_SRC}
             ${ANF_SRC}
@@ -83,13 +83,27 @@ if (SUPPORT_TRAIN)
             ${CMAKE_CURRENT_SOURCE_DIR}/load_anf/primitive_value.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/train/lite_kernel_runtime.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/train/train_session.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/train/model_impl.cc
             )
-else()
+else ()
     set(LITE_SRC
             ${LITE_SRC}
             ${CMAKE_CURRENT_SOURCE_DIR}/lite_session.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/model_impl.cc
             )
-endif()
+endif ()
+
+if (SUPPORT_GPU)
+    set(LITE_SRC
+            ${LITE_SRC}
+            ${CMAKE_CURRENT_SOURCE_DIR}/runtime/opencl/opencl_allocator.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/runtime/opencl/opencl_allocator.h
+            ${CMAKE_CURRENT_SOURCE_DIR}/runtime/opencl/opencl_runtime.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/runtime/opencl/opencl_runtime.h
+            ${CMAKE_CURRENT_SOURCE_DIR}/runtime/opencl/opencl_wrapper.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/runtime/opencl/opencl_wrapper.h
+            )
+endif ()
 
 set(LITE_SRC
         ${LITE_SRC}

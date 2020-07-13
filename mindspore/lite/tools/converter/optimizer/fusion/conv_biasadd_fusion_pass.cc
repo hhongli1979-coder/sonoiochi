@@ -77,7 +77,7 @@ STATUS ConvBiasAddFusionPass::DoFusion(GraphDefT *graph, std::string patternName
   }
   auto baNodeBiasTensor = subGraph->allTensors.at(baNodeInputIndex[BIASADD_OP_CONST_TENSOR_INDEX]).get();
   MS_ASSERT(baNodeBiasTensor != nullptr);
-  if (baNodeBiasTensor->refCount != MSCONST_WEIGHT_REFCOUNT) {
+  if (baNodeBiasTensor->refCount != schema::NodeType_ValueNode) {
     // dont fusion, return
     return RET_OK;
   }

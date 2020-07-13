@@ -24,7 +24,7 @@
 #include <map>
 #include <memory>
 #include "utils/log_adapter.h"
-#include "mindspore/lite/schema/inner/ms_generated.h"
+#include "schema/inner/model_generated.h"
 
 namespace mindspore {
 namespace lite {
@@ -38,7 +38,7 @@ struct Path {
 // Op description in pattern
 struct PatternOp {
   std::string id;          // id of op in pattern
-  std::vector<OpT> types;  // type of matchable op
+  std::vector<schema::PrimitiveType> types;  // type of matchable op
   // TODO only support node with no more than two preNode now
   // avoid loop reference
   std::shared_ptr<PatternOp> left;   // left input patternOp of this patternOp
@@ -94,9 +94,9 @@ class FusionPattern {
 
   FusionPattern &SetName(const std::string &name);
 
-  FusionPattern &AddPatternOp(const std::string &id, const std::initializer_list<OpT> &types = {});
+  FusionPattern &AddPatternOp(const std::string &id, const std::initializer_list<schema::PrimitiveType> &types = {});
 
-  FusionPattern &AddPatternOp(const std::string &id, const std::vector<OpT> &types);
+  FusionPattern &AddPatternOp(const std::string &id, const std::vector<schema::PrimitiveType> &types);
 
   FusionPattern &AddPatternOp(std::shared_ptr<PatternOp> patternOp);
 

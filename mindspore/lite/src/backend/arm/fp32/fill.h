@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_FILL_H
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_FILL_H
 
+#include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 #include "src/backend/arm/opclib/opclib.h"
@@ -26,7 +27,7 @@ class FillCPUKernel : public LiteKernel {
  public:
   FillCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                 const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {};
+      : LiteKernel(parameter, inputs, outputs) {}
 
   ~FillCPUKernel() = default;
 

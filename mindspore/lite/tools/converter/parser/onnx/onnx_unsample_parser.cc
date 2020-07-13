@@ -32,8 +32,8 @@ STATUS OnnxUpsampleParser::Parse(const onnx::GraphProto &onnx_graph, const onnx:
   }
   // to do
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_Upsample;
-    op->primitive.value = attr.release();
+    op->primitive->value.type = schema::PrimitiveType_Upsample;
+    op->primitive->value.value = attr.release();
   }
   return RET_OK;
 }

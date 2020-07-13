@@ -28,12 +28,10 @@ class TopologicalSortPass : public GraphPass {
 
   ~TopologicalSortPass() override = default;
 
-  STATUS Run(GraphDefT *graph) override;
+  STATUS Run(schema::MetaGraphT *graph) override;
 
  private:
-  STATUS TopologicalSortInSubGraph(std::unique_ptr<SubGraphDefT> &subGraph);
-
-  bool IsNodeNonDepend(std::unique_ptr<OpDefT> &node, std::vector<size_t> &sinkedTensorIdxes);
+  bool IsNodeNonDepend(std::unique_ptr<schema::CNodeT> &node, std::vector<size_t> &sinkedTensorIdxes);
 };
 }  // namespace lite
 }  // namespace mindspore

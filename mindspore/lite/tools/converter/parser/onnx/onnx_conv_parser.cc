@@ -19,7 +19,7 @@
 
 namespace mindspore {
 namespace lite {
-bool OnnxConvParser::ParseGroupConvolution(schema::CNodeT *op, Conv2DT *attr) {
+bool OnnxConvParser::ParseGroupConvolution(schema::CNodeT *op, schema::Conv2DT *attr) {
   if (attr == nullptr || attr->group != attr->channelIn) {
     return false;
   }
@@ -44,9 +44,9 @@ bool OnnxConvParser::ParseGroupConvolution(schema::CNodeT *op, Conv2DT *attr) {
   depthwiseConv2DParam->dilateH = attr->dilateH;
   depthwiseConv2DParam->hasBias = attr->hasBias;
   depthwiseConv2DParam->activationType = attr->activationType;
-  op->primitive.type = schema::Primitive_DepthwiseConv2D;
-  delete (op->primitive.value);
-  op->primitive.value = depthwiseConv2DParam.release();
+  op->primitive->value.type = schema::PrimitiveType_DepthwiseConv2D;
+  delete (op->primitive->value.value);
+  op->primitive->value.value = depthwiseConv2DParam.release();
   return true;
 }
 
@@ -146,8 +146,8 @@ STATUS OnnxConvParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Nod
     attr->activationType = schema::ActivationType_NO_ACTIVATION;
   }
 
-  op->primitive.type = schema::Primitive_Conv2D;
-  op->primitive.value = attr;
+  op->primitive->value.type = schema::PrimitiveType_Conv2D;
+  op->primitive->value.value = attr;
 
   if (attr->group != 1) {
     if (!ParseGroupConvolution(op, attr)) {

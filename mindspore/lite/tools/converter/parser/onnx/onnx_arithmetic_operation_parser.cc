@@ -20,84 +20,84 @@ namespace mindspore {
 namespace lite {
 STATUS OnnxAddParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_Add;
-    op->primitive.value = nullptr;
+    op->primitive->value.type = schema::PrimitiveType_Add;
+    op->primitive->value.value = nullptr;
   }
   return RET_OK;
 }
 
 STATUS OnnxSubParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_Sub;
-    op->primitive.value = nullptr;
+    op->primitive->value.type = schema::PrimitiveType_Sub;
+    op->primitive->value.value = nullptr;
   }
   return RET_OK;
 }
 
 STATUS OnnxMulParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_Mul;
-    op->primitive.value = nullptr;
+    op->primitive->value.type = schema::PrimitiveType_Mul;
+    op->primitive->value.value = nullptr;
   }
   return RET_OK;
 }
 
 STATUS OnnxDivParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_RealDiv;
-    op->primitive.value = nullptr;
+    op->primitive->value.type = schema::PrimitiveType_RealDiv;
+    op->primitive->value.value = nullptr;
   }
   return RET_OK;
 }
 
 STATUS OnnxMeanParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_Mean;
-    op->primitive.value = nullptr;
+    op->primitive->value.type = schema::PrimitiveType_Mean;
+    op->primitive->value.value = nullptr;
   }
   return RET_OK;
 }
 
 STATUS OnnxPowParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_Power;
-    op->primitive.value = nullptr;
+    op->primitive->value.type = schema::PrimitiveType_Power;
+    op->primitive->value.value = nullptr;
   }
   return RET_OK;
 }
 STATUS OnnxEqualParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_Equal;
-    op->primitive.value = nullptr;
+    op->primitive->value.type = schema::PrimitiveType_Equal;
+    op->primitive->value.value = nullptr;
   }
   return RET_OK;
 }
 
 STATUS OnnxLessParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_Less;
-    op->primitive.value = nullptr;
+    op->primitive->value.type = schema::PrimitiveType_Less;
+    op->primitive->value.value = nullptr;
   }
   return RET_OK;
 }
 STATUS OnnxGreaterParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_Greater;
-    op->primitive.value = nullptr;
+    op->primitive->value.type = schema::PrimitiveType_Greater;
+    op->primitive->value.value = nullptr;
   }
   return RET_OK;
 }
 
 STATUS OnnxMinParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_Min;
-    op->primitive.value = nullptr;
+    op->primitive->value.type = schema::PrimitiveType_Min;
+    op->primitive->value.value = nullptr;
   }
   return RET_OK;
 }
 
 STATUS OnnxEltwiseParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
-  std::unique_ptr<EltwiseT> attr(new EltwiseT());
+  std::unique_ptr<schema::EltwiseT> attr(new schema::EltwiseT());
   if (onnx_node.op_type() == "Prod") {
     attr->mode = schema::EltwiseMode_PROD;
   } else if(onnx_node.op_type() == "Prod") {
@@ -107,100 +107,100 @@ STATUS OnnxEltwiseParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::
   }
 
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_Eltwise;
-    op->primitive.value = attr.release();
+    op->primitive->value.type = schema::PrimitiveType_Eltwise;
+    op->primitive->value.value = attr.release();
   }
   return RET_OK;
 }
 
 STATUS OnnxFloorParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_Floor;
-    op->primitive.value = nullptr;
+    op->primitive->value.type = schema::PrimitiveType_Floor;
+    op->primitive->value.value = nullptr;
   }
   return RET_OK;
 }
 STATUS OnnxAbsParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_Abs;
-    op->primitive.value = nullptr;
+    op->primitive->value.type = schema::PrimitiveType_Abs;
+    op->primitive->value.value = nullptr;
   }
   return RET_OK;
 }
 STATUS OnnxNegParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_Neg;
-    op->primitive.value = nullptr;
+    op->primitive->value.type = schema::PrimitiveType_Neg;
+    op->primitive->value.value = nullptr;
   }
   return RET_OK;
 }
 STATUS OnnxExpParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_Exp;
-    op->primitive.value = nullptr;
+    op->primitive->value.type = schema::PrimitiveType_Exp;
+    op->primitive->value.value = nullptr;
   }
   return RET_OK;
 }
 STATUS OnnxCosParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_Cos;
-    op->primitive.value = nullptr;
+    op->primitive->value.type = schema::PrimitiveType_Cos;
+    op->primitive->value.value = nullptr;
   }
   return RET_OK;
 }
 STATUS OnnxSinParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_Sin;
-    op->primitive.value = nullptr;
+    op->primitive->value.type = schema::PrimitiveType_Sin;
+    op->primitive->value.value = nullptr;
   }
   return RET_OK;
 }
 STATUS OnnxSqrtParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_Sqrt;
-    op->primitive.value = nullptr;
+    op->primitive->value.type = schema::PrimitiveType_Sqrt;
+    op->primitive->value.value = nullptr;
   }
   return RET_OK;
 }
 STATUS OnnxCeilParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_Ceil;
-    op->primitive.value = nullptr;
+    op->primitive->value.type = schema::PrimitiveType_Ceil;
+    op->primitive->value.value = nullptr;
   }
   return RET_OK;
 }
 STATUS OnnxLogParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_Log;
-    op->primitive.value = nullptr;
+    op->primitive->value.type = schema::PrimitiveType_Log;
+    op->primitive->value.value = nullptr;
   }
   return RET_OK;
 }
 STATUS OnnxTanParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_Tan;
-    op->primitive.value = nullptr;
+    op->primitive->value.type = schema::PrimitiveType_Tan;
+    op->primitive->value.value = nullptr;
   }
   return RET_OK;
 }
 STATUS OnnxAtanParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_Atan;
-    op->primitive.value = nullptr;
+    op->primitive->value.type = schema::PrimitiveType_Atan;
+    op->primitive->value.value = nullptr;
   }
   return RET_OK;
 }
 STATUS OnnxAsinParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_Asin;
-    op->primitive.value = nullptr;
+    op->primitive->value.type = schema::PrimitiveType_Asin;
+    op->primitive->value.value = nullptr;
   }
   return RET_OK;
 }
 
 STATUS OnnxTanhParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
   if (op != nullptr) {
-    op->primitive.value = nullptr;
+    op->primitive->value.value = nullptr;
   }
   return RET_OK;
 }

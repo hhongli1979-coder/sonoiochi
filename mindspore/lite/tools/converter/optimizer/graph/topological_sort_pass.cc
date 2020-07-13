@@ -16,39 +16,27 @@
 
 #include <queue>
 
-#include "mindspore/lite/tools/converter/optimizer/graph/topological_sort_pass.h"
-#include "mindspore/lite/tools/converter/common/converter_op_utils.h"
+#include "tools/converter/optimizer/graph/topological_sort_pass.h"
+#include "tools/converter/common/converter_op_utils.h"
 #include "utils/log_adapter.h"
-#include "mindspore/lite/tools/common/common.h"
-#include "mindspore/lite/tools/common/utils.h"
+#include "mindspore/lite/common/utils.h"
 
 namespace mindspore {
 namespace lite {
-STATUS TopologicalSortPass::Run(GraphDefT *graph) {
+STATUS TopologicalSortPass::Run(schema::MetaGraphT *graph) {
   MS_ASSERT(graph != nullptr);
-  for (auto &subGraph : graph->subgraphs) {
-    auto status = TopologicalSortInSubGraph(subGraph);
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "TopologicalSortInSubGraph " << subGraph->name << " failed";
-      return status;
-    }
-  }
-  return RET_OK;
-}
-
-STATUS TopologicalSortPass::TopologicalSortInSubGraph(std::unique_ptr<SubGraphDefT> &subGraph) {
-  std::vector<std::unique_ptr<OpDefT>> newNodes;
+  std::vector<std::unique_ptr<schema::CNodeT>> newNodes;
   std::vector<size_t> sinkedTensorIdxes;
   // put all const tensor index into sinkedTensorIdxes
-  for (size_t i = 0; i < subGraph->allTensors.size(); i++) {
-    if (subGraph->allTensors.at(i)->refCount == MSCONST_WEIGHT_REFCOUNT) {
+  for (size_t i = 0; i < graph->allTensors.size(); i++) {
+    if (graph->allTensors.at(i)->refCount == schema::NodeType_ValueNode) {
       sinkedTensorIdxes.insert(sinkedTensorIdxes.end(), i);
     }
   }
-  auto &oldNodes = subGraph->nodes;
-  std::queue<std::unique_ptr<OpDefT>> opQueue;
+  auto &oldNodes = graph->nodes;
+  std::queue<std::unique_ptr<schema::CNodeT>> opQueue;
   // put all non depend node into queue
-  for (auto &node : subGraph->nodes) {
+  for (auto &node : graph->nodes) {
     if (IsNodeNonDepend(node, sinkedTensorIdxes)) {
       sinkedTensorIdxes.insert(sinkedTensorIdxes.end(), node->outputIndex.begin(), node->outputIndex.end());
       opQueue.push(std::move(node));
@@ -57,7 +45,7 @@ STATUS TopologicalSortPass::TopologicalSortInSubGraph(std::unique_ptr<SubGraphDe
   // bfs
   while (!opQueue.empty()) {
     auto &node = opQueue.front();
-    auto postNodeIdxes = GetOutputNodeIdx(*(subGraph.get()), *(node.get()));
+    auto postNodeIdxes = GetOutputNodeIdx(*graph, *(node.get()));
     for (auto postNodeIdx : postNodeIdxes) {
       auto &postNode = oldNodes.at(postNodeIdx);
       // check if postNode is non-depended
@@ -74,11 +62,12 @@ STATUS TopologicalSortPass::TopologicalSortInSubGraph(std::unique_ptr<SubGraphDe
                   << ", newNodesSize: " << newNodes.size();
     return RET_ERROR;
   }
-  subGraph->nodes.swap(newNodes);
+  graph->nodes.swap(newNodes);
   return RET_OK;
 }
 
-bool TopologicalSortPass::IsNodeNonDepend(std::unique_ptr<OpDefT> &node, std::vector<size_t> &sinkedTensorIdxes) {
+bool TopologicalSortPass::IsNodeNonDepend(std::unique_ptr<schema::CNodeT> &node,
+                                          std::vector<size_t> &sinkedTensorIdxes) {
   for (auto inputIdx : node->inputIndex) {
     if (!IsContain(sinkedTensorIdxes, size_t(inputIdx))) {
       return false;

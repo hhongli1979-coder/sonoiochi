@@ -60,8 +60,8 @@ class ArithmeticCPUKernel : public LiteKernel {
         break;
     }
     arithmeticParameter_ = (ArithmeticParameter *)parameter;
-  };
-  ~ArithmeticCPUKernel() override {};
+  }
+  ~ArithmeticCPUKernel() override {}
   void InitKernel(const CNodePtr &kernel_node);
 
   int Init() override;

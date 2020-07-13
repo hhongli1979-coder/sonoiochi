@@ -17,7 +17,6 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "src/backend/arm/fp32/arithmetic_self.h"
-#include "src/kernel_registry.h"
 
 using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -29,7 +28,6 @@ int ArithmeticSelfCPUKernel::Init() {
 }
 
 int ArithmeticSelfCPUKernel::InferShape() {
-
   outputs_[0]->set_shape(inputs_[0]->shape());
   return 0;
 }
@@ -42,15 +40,19 @@ int ArithmeticSelfCPUKernel::Run() {
   auto element_num = outputs_[0]->ElementsNum();
 
   if (arithmeticSelf_run_) {
-    arithmeticSelf_run_(input_data, output_data, element_num);
+    auto ret = arithmeticSelf_run_(input_data, output_data, element_num);
+    if (ret != 0) {
+      MS_LOG(ERROR) << "Run failed, illegal input! ";
+      return -1;
+    }
   }
   return 0;
 }
 
 kernel::LiteKernel *CpuArithmeticSelfFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                      const std::vector<tensor::Tensor *> &outputs,
-                                                      OpParameter *opParameter, const lite::Context *ctx,
-                                                      const kernel::KernelKey &desc) {
+                                                       const std::vector<tensor::Tensor *> &outputs,
+                                                       OpParameter *opParameter, const lite::Context *ctx,
+                                                       const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
 
   auto *kernel = new ArithmeticSelfCPUKernel((OpParameter *)opParameter, inputs, outputs);
@@ -73,4 +75,4 @@ REG_OP(kCPU, PrimitiveType_Sqrt, CpuArithmeticSelfFp32KernelCreator)
 REG_OP(kCPU, PrimitiveType_Rsqrt, CpuArithmeticSelfFp32KernelCreator)
 REG_OP(kCPU, PrimitiveType_Sin, CpuArithmeticSelfFp32KernelCreator)
 REG_OP(kCPU, PrimitiveType_LogicalNot, CpuArithmeticSelfFp32KernelCreator)
-}//mindspore::kernel
+}  // namespace mindspore::kernel

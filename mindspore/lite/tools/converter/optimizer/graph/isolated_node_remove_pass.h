@@ -18,7 +18,7 @@
 #define MINDSPORE_PREDICT_ISOLATED_NODE_REMOVE_PASS_H
 
 #include <unordered_map>
-#include "mindspore/lite/tools/converter/optimizer.h"
+#include "tools/converter/optimizer.h"
 
 namespace mindspore {
 namespace lite {
@@ -28,7 +28,7 @@ class IsolatedNodeRemovePass : public GraphPass {
 
   ~IsolatedNodeRemovePass() override = default;
 
-  STATUS Run(GraphDefT *graph) override;
+  STATUS Run(schema::MetaGraphT *graph) override;
 };
 }  // namespace lite
 }  // namespace mindspore

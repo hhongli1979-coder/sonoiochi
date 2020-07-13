@@ -19,6 +19,7 @@
 #include <memory>
 #include "utils/base_ref_utils.h"
 #include "mindspore/lite/schema/inner/model_generated.h"
+#include "mindspore/lite/src/train/model_impl.h"
 #include "mindspore/lite/include/model.h"
 #include "mindspore/lite/src/train/train_session.h"
 #include "tests/ut/cpp/common/common_test.h"
@@ -99,11 +100,11 @@ TEST_F(TrainTest, TestConvNode) {
   size_t size = builder.GetSize();
   const char *content = (char *)builder.GetBufferPointer();
 
-  auto func_graph = lite::Model::Import(content, size);
-  ASSERT_NE(nullptr, func_graph);
+  auto model = lite::Model::Import(content, size);
+  ASSERT_NE(nullptr, model);
   auto session = new session::TrainSession();//inference::MSSession::CreateSession(kCPUDevice, 0);
   ASSERT_NE(nullptr, session);
-  auto graphId = session->CompileGraph(NOT_NULL(func_graph));
+  auto graphId = session->CompileGraph(NOT_NULL(model->GetModelImpl()));
 
   auto inTensor = new tensor::Tensor(TypeId::kNumberTypeFloat32, {1, 28, 28, 3});
   ASSERT_NE(nullptr, inTensor);
@@ -135,7 +136,7 @@ TEST_F(TrainTest, TestConvNode) {
   //===================================================
   size_t output_size;
   std::string output_path = "./convfp32_out_1_28_28_32.bin";
-  ReadFile(output_path.c_str(), &input_size, buf);
+  ReadFile(output_path.c_str(), &output_size, buf);
   ASSERT_NE(nullptr, buf[0]);
   auto output_data = reinterpret_cast<float *>(buf[0]);
   ASSERT_NE(nullptr, output_data);

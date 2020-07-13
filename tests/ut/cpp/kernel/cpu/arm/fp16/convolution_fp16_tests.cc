@@ -30,7 +30,7 @@ class TestConvolutionFp16 : public UT::Common {
   TestConvolutionFp16(){};
 };
 
-void InitConvParamFp16(ConvParameter *conv_param) {
+void InitConvParamGroup1Fp16(ConvParameter *conv_param) {
   conv_param->input_batch_ = 1;
   conv_param->input_h_ = 28;
   conv_param->input_w_ = 28;
@@ -54,13 +54,40 @@ void InitConvParamFp16(ConvParameter *conv_param) {
   conv_param->pad_w_ = 1;
 }
 
-TEST_F(TestConvolutionFp16, Conv) {
+void InitConvParamGroup2Fp16(ConvParameter *conv_param) {
+  conv_param->input_batch_ = 1;
+  conv_param->input_h_ = 128;
+  conv_param->input_w_ = 128;
+  conv_param->input_channel_ = 32;
+
+  conv_param->output_batch_ = 1;
+  conv_param->output_h_ = 128;
+  conv_param->output_w_ = 128;
+  conv_param->output_channel_ = 32;
+
+  conv_param->kernel_h_ = 3;
+  conv_param->kernel_w_ = 3;
+
+  conv_param->stride_h_ = 1;
+  conv_param->stride_w_ = 1;
+
+  conv_param->dilation_h_ = 1;
+  conv_param->dilation_w_ = 1;
+
+  conv_param->pad_h_ = 1;
+  conv_param->pad_w_ = 1;
+}
+
+TEST_F(TestConvolutionFp16, ConvTest1) {
   // prepare stage
   auto conv_param = new ConvParameter();
-  InitConvParamFp16(conv_param);
+  InitConvParamGroup1Fp16(conv_param);
 
+  int tile_num = 16;
   int k_h = conv_param->kernel_h_;
   int k_w = conv_param->kernel_w_;
+  int kernel_plane = k_h * k_w;
+  int in_batch = conv_param->input_batch_;
   int in_channel = conv_param->input_channel_;
   int out_channel = conv_param->output_channel_;
   int ic4 = UP_DIV(in_channel, C4NUM);
@@ -98,12 +125,6 @@ TEST_F(TestConvolutionFp16, Conv) {
   }
   std::cout << std::endl;
 
-  // runtime part
-  printf("Calculating runtime cost...\n");
-  uint64_t time_avg = 0;
-  size_t output_data_size =
-    conv_param->output_batch_ * conv_param->output_channel_ * conv_param->output_h_ * conv_param->output_w_;
-
   size_t input_size;
   std::string input_path = "./test_data/conv/convfp32_input_1_28_28_3.bin";
   auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
@@ -125,19 +146,33 @@ TEST_F(TestConvolutionFp16, Conv) {
   }
   std::cout << std::endl;
 
+  int output_count = conv_param->output_h_ * conv_param->output_w_;
+  int output_tile_count = UP_DIV(output_count, tile_num);
+  int unit_size = kernel_plane * ic4 * C4NUM;
+  int packed_input_size = output_tile_count * tile_num * unit_size;
+  auto packed_input = (float16_t *)malloc(in_batch * packed_input_size * sizeof(float16_t));
+  memset(packed_input, 0, in_batch * packed_input_size * sizeof(float16_t));
+
   auto bias_data = reinterpret_cast<float16_t *>(malloc(conv_param->output_channel_ * sizeof(float16_t)));
   memset(bias_data, 0, conv_param->output_channel_ * sizeof(float16_t));
-  auto output_data = new float16_t[output_data_size];
 
+  size_t output_data_size =
+    conv_param->output_batch_ * conv_param->output_channel_ * conv_param->output_h_ * conv_param->output_w_;
+  auto output_data = new float16_t[output_data_size];
+  auto tmp_output_block = (float16_t *)malloc(tile_num * out_channel * sizeof(float16_t));
+
+  // runtime part
+  printf("Calculating runtime cost...\n");
+  uint64_t time_avg = 0;
   // warmup
   for (int i = 0; i < 3; i++) {
-    ConvFp16(fp16_input_data, packed_weight, bias_data, output_data, conv_param);
+    ConvFp16(fp16_input_data, packed_input, packed_weight, bias_data, tmp_output_block, output_data, conv_param);
   }
 
   int loop_count = 100;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
-    ConvFp16(fp16_input_data, packed_weight, bias_data, output_data, conv_param);
+    ConvFp16(fp16_input_data, packed_input, packed_weight, bias_data, tmp_output_block, output_data, conv_param);
   }
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;
@@ -163,8 +198,10 @@ TEST_F(TestConvolutionFp16, Conv) {
   std::string output_path = "./test_data/conv/convfp32_out_1_28_28_32.bin";
   lite::CompareOutput(fp32_output_data, output_path);
 
+  free(packed_input);
   free(bias_data);
   free(packed_weight);
+  free(tmp_output_block);
   delete conv_param;
   delete input_data;
   delete weight_data;
@@ -175,10 +212,142 @@ TEST_F(TestConvolutionFp16, Conv) {
   MS_LOG(INFO) << "TestConvolutionFp16 passed";
 }
 
-TEST_F(TestConvolutionFp16, Conv3x3) {
+TEST_F(TestConvolutionFp16, ConvTest2) {
+  // prepare stage
   auto conv_param = new ConvParameter();
-  InitConvParamFp16(conv_param);
+  InitConvParamGroup2Fp16(conv_param);
 
+  // parameter
+  int tile_num = 16;
+  int k_h = conv_param->kernel_h_;
+  int k_w = conv_param->kernel_w_;
+  int kernel_plane = k_h * k_w;
+  int in_batch = conv_param->input_batch_;
+  int in_channel = conv_param->input_channel_;
+  int out_channel = conv_param->output_channel_;
+  int ic4 = UP_DIV(in_channel, C4NUM);
+  int oc8 = UP_DIV(out_channel, C8NUM);
+
+  // weight
+  size_t weight_size;
+  std::string weight_path = "./test_data/conv/convfp32_weight_32_3_3_32.bin";
+  auto weight_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
+  int weight_ele_size = weight_size / sizeof(float);
+  auto fp16_weight_data = new float16_t[weight_ele_size];
+  for (int i = 0; i < weight_ele_size; i++) {
+    fp16_weight_data[i] = (float16_t)weight_data[i];
+  }
+  auto packed_weight = reinterpret_cast<float16_t *>(malloc(k_h * k_w * ic4 * C4NUM * oc8 * C8NUM * sizeof(float16_t)));
+  PackWeightFp16(fp16_weight_data, conv_param, packed_weight);
+
+  // input
+  size_t input_size;
+  std::string input_path = "./test_data/conv/convfp32_input_1_128_128_32.bin";
+  auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
+  int input_ele_size = input_size / sizeof(float);
+  auto fp16_input_data = new float16_t[input_ele_size];
+  for (int i = 0; i < input_ele_size; i++) {
+    fp16_input_data[i] = (float16_t)input_data[i];
+  }
+  int output_count = conv_param->output_h_ * conv_param->output_w_;
+  int output_tile_count = UP_DIV(output_count, tile_num);
+  int unit_size = kernel_plane * ic4 * C4NUM;
+  int packed_input_size = output_tile_count * tile_num * unit_size;
+  auto packed_input = (float16_t *)malloc(in_batch * packed_input_size * sizeof(float16_t));
+  memset(packed_input, 0, in_batch * packed_input_size * sizeof(float16_t));
+
+  // bias
+  auto bias_data = reinterpret_cast<float16_t *>(malloc(conv_param->output_channel_ * sizeof(float16_t)));
+  memset(bias_data, 0, conv_param->output_channel_ * sizeof(float16_t));
+
+  // output
+  auto tmp_output_block = (float16_t *)malloc(tile_num * out_channel * sizeof(float16_t));
+  size_t output_data_size =
+    conv_param->output_batch_ * conv_param->output_channel_ * conv_param->output_h_ * conv_param->output_w_;
+  auto output_data = new float16_t[output_data_size];
+
+  // runtime part
+  printf("Calculating runtime cost...\n");
+  uint64_t time_avg = 0;
+  // warmup
+  for (int i = 0; i < 3; i++) {
+    ConvFp16(fp16_input_data, packed_input, packed_weight, bias_data, tmp_output_block, output_data, conv_param);
+  }
+
+  int loop_count = 100;
+  auto time_start = mindspore::lite::GetTimeUs();
+  for (int i = 0; i < loop_count; i++) {
+    ConvFp16(fp16_input_data, packed_input, packed_weight, bias_data, tmp_output_block, output_data, conv_param);
+  }
+  auto time_end = mindspore::lite::GetTimeUs();
+  auto cost = time_end - time_start;
+  time_avg = cost / loop_count;
+  printf("single thread running time : %f ms\n", time_avg / 1000.0f);
+
+  std::cout << "==============fp16 output data===========" << std::endl;
+  for (int i = 0; i < 20; i++) {
+    std::cout << output_data[i] << ", ";
+  }
+  std::cout << std::endl;
+
+  auto fp32_output_data = new float[output_data_size];
+  for (int i = 0; i < output_data_size; i++) {
+    fp32_output_data[i] = (float)output_data[i];
+  }
+  printf("==================output data=================\n");
+  for (int i = 0; i < 20; i++) {
+    std::cout << fp32_output_data[i] << " ,";
+  }
+  std::cout << std::endl;
+
+  std::string output_path = "./test_data/conv/convfp32_out_1_128_128_32.bin";
+  lite::CompareOutput(fp32_output_data, output_path);
+
+  free(packed_input);
+  free(bias_data);
+  free(packed_weight);
+  free(tmp_output_block);
+  delete conv_param;
+  delete input_data;
+  delete weight_data;
+  delete[] fp16_weight_data;
+  delete[] fp16_input_data;
+  delete[] fp32_output_data;
+  delete[] output_data;
+  MS_LOG(INFO) << "TestConvolutionFp16 passed";
+}
+
+TEST_F(TestConvolutionFp16, Conv3x3Test1) {
+  auto conv_param = new ConvParameter();
+  InitConvParamGroup1Fp16(conv_param);
+  // todo
+  int thread_count = 1;
+  int tile_num = 16;
+  int output_batch = conv_param->output_batch_;
+  int output_h = conv_param->output_h_;
+  int output_w = conv_param->output_w_;
+  int ic4 = UP_DIV(conv_param->input_channel_, C4NUM);
+  int oc8 = UP_DIV(conv_param->output_channel_, C8NUM);
+
+  // tmp buffer
+  int k_plane = 36;
+  size_t tile_buffer_size = thread_count * tile_num * k_plane * ic4 * C4NUM * sizeof(float16_t);
+  float16_t *tile_buffer = (float16_t *)malloc(tile_buffer_size);
+  memset(tile_buffer, 0, tile_buffer_size);
+
+  size_t block_unit_buffer_size = thread_count * k_plane * C4NUM * sizeof(float16_t);
+  float16_t *block_unit_buffer = (float16_t *)malloc(block_unit_buffer_size);
+  memset(block_unit_buffer, 0, block_unit_buffer_size);
+
+  size_t tmp_dst_buffer_size = thread_count * tile_num * k_plane * oc8 * C8NUM * sizeof(float16_t);
+  float16_t *tmp_dst_buffer = (float16_t *)malloc(tmp_dst_buffer_size);
+  memset(tmp_dst_buffer, 0, tmp_dst_buffer_size);
+
+  size_t tmp_out_size = oc8 * C8NUM * output_batch * output_h * output_w * tile_num * sizeof(float16_t);
+  float16_t *tmp_out = (float16_t *)malloc(tmp_out_size);
+  memset(tmp_out, 0, tmp_out_size);;
+
+  // weight
   size_t weight_size;
   std::string weight_path = "./test_data/conv/convfp32_weight_32_3_3_3.bin";
   auto weight_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
@@ -202,17 +371,17 @@ TEST_F(TestConvolutionFp16, Conv3x3) {
   }
   std::cout << std::endl;
 
-  size_t transformed_size = 1 * C4NUM * 4 * C8NUM * 36;
+  size_t transformed_size = ic4 * C4NUM * oc8 * C8NUM * 36;
   auto transformed_weight_data = new float16_t[transformed_size];
   memset(transformed_weight_data, 0, transformed_size * sizeof(float16_t));
   kernel::ProcessFilterFp16(fp16_weight_data, transformed_weight_data, conv_param);
 
-  // runtime part
-  printf("Calculating runtime cost...\n");
-  uint64_t time_avg = 0;
-  size_t output_data_size =
-    conv_param->output_batch_ * conv_param->output_channel_ * conv_param->output_h_ * conv_param->output_w_;
+  // bias
+  auto bias_data =
+    reinterpret_cast<float16_t *>(malloc(UP_DIV(conv_param->output_channel_, 8) * 8 * sizeof(float16_t)));
+  memset(bias_data, 0, UP_DIV(conv_param->output_channel_, 8) * 8 * sizeof(float16_t));
 
+  // input
   size_t input_size;
   std::string input_path = "./test_data/conv/convfp32_input_1_28_28_3.bin";
   auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
@@ -234,20 +403,25 @@ TEST_F(TestConvolutionFp16, Conv3x3) {
   }
   std::cout << std::endl;
 
-  auto bias_data =
-    reinterpret_cast<float16_t *>(malloc(UP_DIV(conv_param->output_channel_, 8) * 8 * sizeof(float16_t)));
-  memset(bias_data, 0, UP_DIV(conv_param->output_channel_, 8) * 8 * sizeof(float16_t));
+ // output
+  size_t output_data_size =
+    conv_param->output_batch_ * conv_param->output_channel_ * conv_param->output_h_ * conv_param->output_w_;
   auto output_data = new float16_t[output_data_size];
 
+  // runtime part
+  printf("Calculating runtime cost...\n");
+  uint64_t time_avg = 0;
   // warmup
   for (int i = 0; i < 3; i++) {
-    Conv3x3Fp16(fp16_input_data, transformed_weight_data, bias_data, output_data, conv_param);
+    Conv3x3Fp16(fp16_input_data, transformed_weight_data, bias_data, output_data, tile_buffer, block_unit_buffer,
+                tmp_dst_buffer, tmp_out, conv_param);
   }
 
   int loop_count = 100;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
-    Conv3x3Fp16(fp16_input_data, transformed_weight_data, bias_data, output_data, conv_param);
+    Conv3x3Fp16(fp16_input_data, transformed_weight_data, bias_data, output_data, tile_buffer, block_unit_buffer,
+                tmp_dst_buffer, tmp_out, conv_param);
   }
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;
@@ -273,15 +447,138 @@ TEST_F(TestConvolutionFp16, Conv3x3) {
   std::string output_path = "./test_data/conv/convfp32_out_1_28_28_32.bin";
   lite::CompareOutput(fp32_output_data, output_path);
 
+  free(bias_data);
+  free(tile_buffer);
+  free(block_unit_buffer);
+  free(tmp_dst_buffer);
+  free(tmp_out);
   delete input_data;
   delete weight_data;
-  free(bias_data);
+  delete conv_param;
   delete[] fp16_weight_data;
   delete[] fp16_input_data;
   delete[] fp32_output_data;
   delete[] output_data;
   delete[] transformed_weight_data;
+  MS_LOG(INFO) << "TestConvolutionFp16 Conv3x3 passed";
+}
+
+TEST_F(TestConvolutionFp16, Conv3x3Test2) {
+  auto conv_param = new ConvParameter();
+  InitConvParamGroup2Fp16(conv_param);
+  // todo
+  int thread_count = 1;
+  int tile_num = 16;
+  int output_batch = conv_param->output_batch_;
+  int output_h = conv_param->output_h_;
+  int output_w = conv_param->output_w_;
+  int ic4 = UP_DIV(conv_param->input_channel_, C4NUM);
+  int oc8 = UP_DIV(conv_param->output_channel_, C8NUM);
+
+  // tmp buffer
+  int k_plane = 36;
+  size_t tile_buffer_size = thread_count * tile_num * k_plane * ic4 * C4NUM * sizeof(float16_t);
+  float16_t *tile_buffer = (float16_t *)malloc(tile_buffer_size);
+  memset(tile_buffer, 0, tile_buffer_size);
+
+  size_t block_unit_buffer_size = thread_count * k_plane * C4NUM * sizeof(float16_t);
+  float16_t *block_unit_buffer = (float16_t *)malloc(block_unit_buffer_size);
+  memset(block_unit_buffer, 0, block_unit_buffer_size);
+
+  size_t tmp_dst_buffer_size = thread_count * tile_num * k_plane * oc8 * C8NUM * sizeof(float16_t);
+  float16_t *tmp_dst_buffer = (float16_t *)malloc(tmp_dst_buffer_size);
+  memset(tmp_dst_buffer, 0, tmp_dst_buffer_size);
+
+  size_t tmp_out_size = oc8 * C8NUM * output_batch * output_h * output_w * tile_num * sizeof(float16_t);
+  float16_t *tmp_out = (float16_t *)malloc(tmp_out_size);
+  memset(tmp_out, 0, tmp_out_size);;
+
+  // weight
+  size_t weight_size;
+  std::string weight_path = "./test_data/conv/convfp32_weight_32_3_3_32.bin";
+  auto weight_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
+  int weight_ele_size = weight_size / sizeof(float);
+  auto fp16_weight_data = new float16_t[weight_ele_size];
+  for (int i = 0; i < weight_ele_size; i++) {
+    fp16_weight_data[i] = (float16_t)weight_data[i];
+  }
+  size_t transformed_size = ic4 * C4NUM * oc8 * C8NUM * 36;
+  auto transformed_weight_data = new float16_t[transformed_size];
+  memset(transformed_weight_data, 0, transformed_size * sizeof(float16_t));
+  kernel::ProcessFilterFp16(fp16_weight_data, transformed_weight_data, conv_param);
+
+  // bias
+  auto bias_data =
+    reinterpret_cast<float16_t *>(malloc(UP_DIV(conv_param->output_channel_, 8) * 8 * sizeof(float16_t)));
+  memset(bias_data, 0, UP_DIV(conv_param->output_channel_, 8) * 8 * sizeof(float16_t));
+
+  // input
+  size_t input_size;
+  std::string input_path = "./test_data/conv/convfp32_input_1_128_128_32.bin";
+  auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
+  int input_ele_size = input_size / sizeof(float);
+  auto fp16_input_data = new float16_t[input_ele_size];
+  for (int i = 0; i < input_ele_size; i++) {
+    fp16_input_data[i] = (float16_t)input_data[i];
+  }
+
+  // output
+  size_t output_data_size =
+    conv_param->output_batch_ * conv_param->output_channel_ * conv_param->output_h_ * conv_param->output_w_;
+  auto output_data = new float16_t[output_data_size];
+
+  // runtime part
+  printf("Calculating runtime cost...\n");
+  uint64_t time_avg = 0;
+  // warmup
+  for (int i = 0; i < 3; i++) {
+    Conv3x3Fp16(fp16_input_data, transformed_weight_data, bias_data, output_data, tile_buffer, block_unit_buffer,
+                tmp_dst_buffer, tmp_out, conv_param);
+  }
+
+  int loop_count = 100;
+  auto time_start = mindspore::lite::GetTimeUs();
+  for (int i = 0; i < loop_count; i++) {
+    Conv3x3Fp16(fp16_input_data, transformed_weight_data, bias_data, output_data, tile_buffer, block_unit_buffer,
+                tmp_dst_buffer, tmp_out, conv_param);
+  }
+  auto time_end = mindspore::lite::GetTimeUs();
+  auto cost = time_end - time_start;
+  time_avg = cost / loop_count;
+  printf("single thread running time : %f ms\n", time_avg / 1000.0f);
+
+  std::cout << "==============fp16 output data===========" << std::endl;
+  for (int i = 0; i < 20; i++) {
+    std::cout << output_data[i] << ", ";
+  }
+  std::cout << std::endl;
+
+  auto fp32_output_data = new float[output_data_size];
+  for (int i = 0; i < output_data_size; i++) {
+    fp32_output_data[i] = (float)output_data[i];
+  }
+  printf("==================output data=================\n");
+  for (int i = 0; i < 20; i++) {
+    std::cout << fp32_output_data[i] << " ,";
+  }
+  std::cout << std::endl;
+
+  std::string output_path = "./test_data/conv/convfp32_out_1_128_128_32.bin";
+  lite::CompareOutput(fp32_output_data, output_path);
+
+  free(bias_data);
+  free(tile_buffer);
+  free(block_unit_buffer);
+  free(tmp_dst_buffer);
+  free(tmp_out);
+  delete input_data;
+  delete weight_data;
   delete conv_param;
+  delete[] fp16_weight_data;
+  delete[] fp16_input_data;
+  delete[] fp32_output_data;
+  delete[] output_data;
+  delete[] transformed_weight_data;
   MS_LOG(INFO) << "TestConvolutionFp16 Conv3x3 passed";
 }
 

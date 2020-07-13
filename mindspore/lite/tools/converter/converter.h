@@ -18,10 +18,10 @@
 #define MS_CONVERTER_H
 
 #include <string>
-#include "mindspore/lite/schema/inner/anf_ir_generated.h"
-#include "mindspore/lite/tools/converter/graphdef_transform.h"
-#include "mindspore/lite/tools/converter/model_parser.h"
-#include "mindspore/lite/tools/converter/converter_flags.h"
+#include "schema/inner/model_generated.h"
+#include "tools/converter/graphdef_transform.h"
+#include "tools/converter/model_parser.h"
+#include "tools/converter/converter_flags.h"
 
 namespace mindspore {
 namespace lite {

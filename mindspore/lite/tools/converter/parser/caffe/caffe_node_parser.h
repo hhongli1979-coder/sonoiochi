@@ -20,10 +20,10 @@
 #include <string>
 #include <vector>
 #include "google/protobuf/message.h"
-#include "mindspore/lite/schema/inner/ms_generated.h"
+#include "mindspore/lite/schema/inner/model_generated.h"
 #include "mindspore/lite/tools/converter/proto/caffe.pb.h"
 #include "caffe_node_parser.h"
-#include "mindspore/lite/tools/common/errorcode.h"
+#include "include/errorcode.h"
 
 namespace mindspore {
 namespace lite {
@@ -34,14 +34,14 @@ class CaffeNodeParser {
 
   virtual ~CaffeNodeParser() {}
 
-  virtual int Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, OpDefT *op,
-                       std::vector<TensorDefT *> *weightVec) = 0;
+  virtual int Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
+                       std::vector<schema::TensorT *> *weightVec) = 0;
 
  protected:
   const std::string &name;
 };
 
-TensorDefT *ConvertWeight(const caffe::BlobProto &proto);
+schema::TensorT *ConvertWeight(const caffe::BlobProto &proto);
 
 STATUS ConvertShape(const caffe::BlobProto &proto, std::vector<int32_t> *shape);
 }  // namespace lite

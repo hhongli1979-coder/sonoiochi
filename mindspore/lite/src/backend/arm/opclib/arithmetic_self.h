@@ -13,35 +13,37 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_SELF_H
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_SELF_H
 
-#ifdef MS_USE_NEON
+#ifdef ENABLE_NEON
 #include <arm_neon.h>
 #endif
 #include "src/backend/arm/opclib/op_base.h"
+#include "src/backend/arm/opclib/errorcode.h"
 
 // For Abs, Cos, Exp, Log, Square, Sqrt, Rsqrt ops.
 struct ArithmeticSelfParameter {
   OpParameter op_parameter;
 };
 
-void ElementAbs(float *input, float *output, int element_size);
+int ElementAbs(float *input, float *output, int element_size);
 
-void ElementCos(float *input, float *output, int element_size);
+int ElementCos(float *input, float *output, int element_size);
 
-void ElementExp(float *input, float *output, int element_size);
+int ElementExp(float *input, float *output, int element_size);
 
-void ElementLog(float *input, float *output, int element_size);
+int ElementLog(float *input, float *output, int element_size);
 
-void ElementSquare(float *input, float *output, int element_size);
+int ElementSquare(float *input, float *output, int element_size);
 
-void ElementSqrt(float *input, float *output, int element_size);
+int ElementSqrt(float *input, float *output, int element_size);
 
-void ElementRsqrt(float *input, float *output, int element_size);
+int ElementRsqrt(float *input, float *output, int element_size);
 
-void ElementSin(float *input, float *output, int element_size);
+int ElementSin(float *input, float *output, int element_size);
 
-void ElementLogicalNot(float *input, float *output, int element_size);
+int ElementLogicalNot(float *input, float *output, int element_size);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_SELF_H

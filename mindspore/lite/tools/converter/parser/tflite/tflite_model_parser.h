@@ -30,9 +30,10 @@
 #include "mindspore/lite/tools/converter/model_parser.h"
 #include "tflite_node_parser_registry.h"
 #include "mindspore/lite/tools/converter/common/tensor_util.h"
-#include#include "mindspore/lite/schema/inner/anf_ir_generated.h"
-using namespace tflite;
 
+#include "mindspore/lite/schema/inner/model_generated.h"
+
+using namespace tflite;
 
 namespace mindspore {
 namespace lite {
@@ -42,7 +43,7 @@ class TfliteModelParser : public ModelParser {
 
   virtual ~TfliteModelParser();
 
-  mindspore::lite::GraphDefT *Parse(const std::string &modelFile, const std::string &weightFile) override;
+  schema::MetaGraphT *Parse(const std::string &modelFile, const std::string &weightFile);
 
  private:
   std::unique_ptr<tflite::ModelT> ReadTfliteModelFromFlat(const char *buf);
@@ -51,10 +52,10 @@ class TfliteModelParser : public ModelParser {
                       const unique_ptr<tflite::SubGraphT> &tflite_subgraph, TensorCache *tensor_cache);
 
   void SetGraphTensorIndex(const mindspore::lite::TensorCache &tensorCache,
-                           MetaGraphT *subGraphDef);
+                           schema::MetaGraphT *subGraphDef);
 
   STATUS ParseOp(const std::unique_ptr<tflite::ModelT> &tflite_model,
-                 const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph, MetaGraphT *sub_graph,
+                 const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph, schema::MetaGraphT *sub_graph,
                  TensorCache *tensor_cache);
 
   STATUS ParseTfliteQuantParams(const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
@@ -63,16 +64,16 @@ class TfliteModelParser : public ModelParser {
   std::string GetTfliteNodeType(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                 const std::unique_ptr<tflite::ModelT> &tflite_model);
 
-  STATUS SetAllTensors(const TensorCache &tensor_cache, MetaGraphT *sub_graph);
+  STATUS SetAllTensors(const TensorCache &tensor_cache, schema::MetaGraphT *sub_graph);
 
   STATUS SetOpOutputIdx(const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
-                        const std::unique_ptr<tflite::OperatorT> &tflite_op, CNodeT *op, TensorCache *tensorCache);
+                        const std::unique_ptr<tflite::OperatorT> &tflite_op, schema::CNodeT *op, TensorCache *tensorCache);
 
   STATUS SetOpInputIdx(const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                        const std::unique_ptr<tflite::OperatorT> &tflite_op, TensorCache *tensorCache);
 
-  std::map<std::string, CNodeT *> opMap;
-  std::map<const tflite::OperatorT *, CNodeT *> tfliteOpMap;
+  std::map<std::string, schema::CNodeT *> opMap;
+  std::map<const tflite::OperatorT *, schema::CNodeT *> tfliteOpMap;
 };
 }  // namespace lite
 }  // namespace mindspore

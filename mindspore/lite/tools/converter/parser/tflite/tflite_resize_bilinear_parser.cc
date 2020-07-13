@@ -22,16 +22,16 @@ STATUS TfliteResizeBilinearParser::Parse(const std::unique_ptr<tflite::OperatorT
                                          const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
                                          const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
                                          const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
-                                         CNodeT *op, TensorCache *tensor_cache, bool quantizedModel) {
+                                         schema::CNodeT *op, TensorCache *tensor_cache, bool quantizedModel) {
   //MS_LOGD("parse TfliteResizeBilinearParser");
-  std::unique_ptr<ResizeT> attr(new ResizeT());
+  std::unique_ptr<schema::ResizeT> attr(new schema::ResizeT());
   const auto &tfliteAttr = tfliteOp->builtin_options.AsResizeBilinearOptions();
   if (tfliteAttr == nullptr) {
     //MS_LOGE("get op: %s attr failed", op->name.c_str());
     return RET_NULL_PTR;
   }
 
-  attr->method = ResizeMethod_BILINEAR;
+  attr->method = schema::ResizeMethod_BILINEAR;
   attr->alignCorners = tfliteAttr->align_corners;
   auto tfliteResizeTensorIndex = tfliteOp->inputs[1];
   auto resizeTensorBufferIndex = tfliteTensors.at(tfliteResizeTensorIndex)->buffer;
@@ -42,8 +42,8 @@ STATUS TfliteResizeBilinearParser::Parse(const std::unique_ptr<tflite::OperatorT
   attr->newHeight = height;
 
   if (op != nullptr) {
-    op->primitive.type = PrimitiveType_Resize;
-    op->primitive.value = attr.release();
+    op->primitive->value.type = schema::PrimitiveType_Resize;
+    op->primitive->value.value = attr.release();
   }
   return RET_OK;
 }

@@ -34,10 +34,10 @@ const static std::unordered_map<int, mindspore::TypeId> TYPE_MAP = {
   {onnx::TensorProto_DataType_FLOAT16, mindspore::kNumberTypeFloat16},
   {onnx::TensorProto_DataType_FLOAT, mindspore::kNumberTypeFloat}};
 
-mindspore::TypeId OnnxModelParser::GetDateTypeFromOnnx(onnx::TensorProto_DataType onnx_type) {
+TypeId OnnxModelParser::GetDateTypeFromOnnx(onnx::TensorProto_DataType onnx_type) {
   auto iter = TYPE_MAP.find(onnx_type);
   if (iter == TYPE_MAP.end()) {
-    return kNumberUnknown;
+    return kTypeUnknown;
   }
   return iter->second;
 }
@@ -104,7 +104,7 @@ STATUS OnnxModelParser::AddTensorCache(const onnx::ValueInfoProto &proto, schema
   auto data_type = GetDateTypeFromOnnx(static_cast<onnx::TensorProto_DataType>(proto.type().tensor_type().elem_type()));
   if (data_type == kTypeUnknown) {
     //MS_LOGE("not support onnx type %d",
-            static_cast<onnx::TensorProto_DataType>(proto.type().tensor_type().elem_type()));
+    //        static_cast<onnx::TensorProto_DataType>(proto.type().tensor_type().elem_type()));
     return RET_ERROR;
   }
   tensor->dataType = data_type;
@@ -256,7 +256,7 @@ STATUS OnnxModelParser::ParseOnnxNodeToDstOp(const onnx::GraphProto &onnx_graph,
 }
 
 void OnnxModelParser::SetOpQuantParams(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node,
-                                       schema::CNodeT *dst_op, TensorCache *tensor_cache) {
+                                       schema::CNodeT *dst_op, schema::TensorT *dst_tensor, TensorCache *tensor_cache) {
   MS_ASSERT(dst_op != nullptr);
   MS_ASSERT(tensor_cache != nullptr);
   std::vector<string> quant_node_name;
@@ -306,7 +306,7 @@ void OnnxModelParser::SetOpQuantParams(const onnx::GraphProto &onnx_graph, const
       quant_param->max = FLT_MAX;
     }
     // quant_param_array->param.emplace_back(std::move(quant_param));
-    dst_tensor->quantParam.emplace_back(std::move(quant_param));
+    dst_tensor->quantParams.emplace_back(std::move(quant_param));
     if (argNum == 2) {
       findQuantParams++;
     }

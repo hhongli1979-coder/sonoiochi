@@ -15,14 +15,14 @@
  */
 
 #include <vector>
-#include "mindspore/lite/tools/converter/converter.h"
-#include "mindspore/lite/tools/converter/converter_flags.h"
-#include "mindspore/lite/tools/common/common.h"
-#include "mindspore/lite/tools/common/file_utils.h"
+#include "tools/converter/converter.h"
+#include "tools/converter/converter_flags.h"
+#include "common/common.h"
+#include "common/file_utils.h"
 #include "ir/func_graph.h"
 
 #include "utils/log_adapter.h"
-#include "mindspore/lite/tools/common/storage.h"
+#include "tools/converter/common/storage.h"
 #include "parser/caffe/caffe_converter.h"
 #include "parser/ms/ms_converter.h"
 

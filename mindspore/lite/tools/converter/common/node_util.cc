@@ -14,28 +14,28 @@
  * limitations under the License.
  */
 
-#include "mindspore/lite/tools/converter/common/node_util.h"
-#include "mindspore/lite/tools/common/common.h"
+#include "tools/converter/common/node_util.h"
+#include "common/common.h"
 #include "utils/log_adapter.h"
-#include "mindspore/lite/tools/converter/common/graph_util.h"
-#include "mindspore/lite/tools/converter/common/tensor_util.h"
+#include "tools/converter/common/graph_util.h"
+#include "tools/converter/common/tensor_util.h"
 
 namespace mindspore {
 namespace lite {
-STATUS BroadCastQuantParam(std::unique_ptr<MetaGraphT> &subGraph, std::unique_ptr<CNodeT> &node) {
-  MS_ASSERT(subGraph != nullptr);
+STATUS BroadCastQuantParam(schema::MetaGraphT *graphT, std::unique_ptr<CNodeT> &node) {
+  MS_ASSERT(graphT != nullptr);
   MS_ASSERT(node != nullptr);
   // set quantParam to preNode
   for (size_t i = 0; i < node->inputIndex.size(); i++) {
-    auto preNodeIdexes = GetInputNodeIdx(*(subGraph.get()), *(node.get()), i);
+    auto preNodeIdexes = GetInputNodeIdx(*graphT, *(node.get()), i);
     for (auto preNodeIdx : preNodeIdexes) {
-      MS_ASSERT(subGraph->nodes.size() > preNodeIdx);
-      auto &preNode = subGraph->nodes.at(preNodeIdx);
+      MS_ASSERT(graphT->nodes.size() > preNodeIdx);
+      auto &preNode = graphT->nodes.at(preNodeIdx);
       MS_ASSERT(preNode != nullptr);
       // if preNode is not init, it maybe not a quantNode, so skip
-      if (preNode->inputIndex.size() + preNode->outputIndex.size() != preNode->quantParam.size()) {
-        continue;
-      }
+      //      if (preNode->inputIndex.size() + preNode->outputIndex.size() != preNode->quantParam.size()) {
+      //        continue;
+      //      }
       auto preNodeOutputIndexes = preNode->outputIndex;
       int32_t currentNodeIndexInPre = -1;
       for (auto index : preNodeOutputIndexes) {
@@ -47,27 +47,27 @@ STATUS BroadCastQuantParam(std::unique_ptr<MetaGraphT> &subGraph, std::unique_pt
       MS_ASSERT(currentNodeIndexInPre != -1);
       MS_ASSERT(node->quantParam.size() > i);
       MS_ASSERT(node->quantParam.at(i) != nullptr);
-      auto quantParamArrayCopy = CopyQuantParamArrayT(node->quantParam.at(i));
-      if (quantParamArrayCopy == nullptr) {
-        //MS_LOG(ERROR)("CopyQuantParamArray return nullptr, node: %s", node->name.c_str());
-        return RET_ERROR;
-      }
-      preNode->quantParam.at(preNode->inputIndex.size() + currentNodeIndexInPre) =
-        std::move(CopyQuantParamArrayT(quantParamArrayCopy));
+      //      auto quantParamArrayCopy = CopyQuantParamArrayT(node->quantParam.at(i));
+      //      if (quantParamArrayCopy == nullptr) {
+      //        //MS_LOG(ERROR)("CopyQuantParamArray return nullptr, node: %s", node->name.c_str());
+      //        return RET_ERROR;
+      //      }
+      //      preNode->quantParam.at(preNode->inputIndex.size() + currentNodeIndexInPre) =
+      //        std::move(CopyQuantParamArrayT(quantParamArrayCopy));
     }
   }
 
   // set quantParam to postNode
   for (size_t i = 0; i < node->outputIndex.size(); i++) {
-    auto postNodeIdexes = GetOutputNodeIdx(*(subGraph.get()), *(node.get()), i);
+    auto postNodeIdexes = GetOutputNodeIdx(*graphT, *(node.get()), i);
     for (auto postNodeIdx : postNodeIdexes) {
-      MS_ASSERT(subGraph->nodes.size() > postNodeIdx);
-      auto &postNode = subGraph->nodes.at(postNodeIdx);
+      MS_ASSERT(graphT->nodes.size() > postNodeIdx);
+      auto &postNode = graphT->nodes.at(postNodeIdx);
       MS_ASSERT(postNode != nullptr);
       // if postNode is not init, it maybe not a quantNode, so skip
-      if (postNode->inputIndex.size() + postNode->outputIndex.size() != postNode->quantParam.size()) {
-        continue;
-      }
+      //      if (postNode->inputIndex.size() + postNode->outputIndex.size() != postNode->quantParam.size()) {
+      //        continue;
+      //      }
       auto postNodeInputIndexes = postNode->inputIndex;
       int32_t currentNodeIndexInPost = -1;
       for (auto index : postNodeInputIndexes) {
@@ -79,39 +79,48 @@ STATUS BroadCastQuantParam(std::unique_ptr<MetaGraphT> &subGraph, std::unique_pt
       MS_ASSERT(currentNodeIndexInPost != -1);
       MS_ASSERT(node->quantParam.size() > node->inputIndex.size() + i);
       MS_ASSERT(node->quantParam.at(node->inputIndex.size() + i) != nullptr);
-      auto quantParamArrayCopy = CopyQuantParamArrayT(node->quantParam.at(node->inputIndex.size() + i));
-      if (quantParamArrayCopy == nullptr) {
-        //MS_LOG(ERROR)("CopyQuantParamArray return nullptr, node: %s", node->name.c_str());
-        return RET_ERROR;
-      }
-      postNode->quantParam.at(currentNodeIndexInPost) = std::move(CopyQuantParamArrayT(quantParamArrayCopy));
+      //      auto quantParamArrayCopy = CopyQuantParamArrayT(node->quantParam.at(node->inputIndex.size() + i));
+      //      if (quantParamArrayCopy == nullptr) {
+      //        //MS_LOG(ERROR)("CopyQuantParamArray return nullptr, node: %s", node->name.c_str());
+      //        return RET_ERROR;
+      //      }
+      //      postNode->quantParam.at(currentNodeIndexInPost) = std::move(CopyQuantParamArrayT(quantParamArrayCopy));
     }
   }
   return RET_OK;
 }
 
-static const std::vector<OpT> nhwcOpList = {OpT_Conv2D,  OpT_DeConv2D, OpT_DepthwiseConv2D, OpT_DeDepthwiseConv2D,
-                                            OpT_Pooling, OpT_Resize, OpT_FusedBatchNorm};
+static const std::vector<schema::PrimitiveType> nhwcOpList = {
+  schema::PrimitiveType_Conv2D,          schema::PrimitiveType_DeConv2D,
+  schema::PrimitiveType_DepthwiseConv2D, schema::PrimitiveType_DeDepthwiseConv2D,
+  schema::PrimitiveType_Pooling,         schema::PrimitiveType_Resize,
+  schema::PrimitiveType_FusedBatchNorm};
 
-static const std::vector<OpT> fp32FullOpList = {OpT_Concat, OpT_Add, OpT_Floor};  // fp32 ops support C4 and nhwc in fp32
+static const std::vector<schema::PrimitiveType> fp32FullOpList = {
+  schema::PrimitiveType_Concat, schema::PrimitiveType_Add,
+  schema::PrimitiveType_Floor};  // fp32 ops support C4 and nhwc in fp32
 
-static const std::vector<OpT> uint8NeedNhwcOpList = {};
+static const std::vector<schema::PrimitiveType> uint8NeedNhwcOpList = {};
 
-static const std::vector<OpT> uint8OpList = {OpT_Nchw2Nhwc, OpT_Nhwc2Nchw, OpT_Conv2D,  OpT_DepthwiseConv2D, OpT_Add,
-                                             OpT_Pooling,   OpT_Concat,    OpT_SoftMax, OpT_Reshape, OpT_Activation};
+static const std::vector<schema::PrimitiveType> uint8OpList = {
+  schema::PrimitiveType_Nchw2Nhwc,       schema::PrimitiveType_Nhwc2Nchw, schema::PrimitiveType_Conv2D,
+  schema::PrimitiveType_DepthwiseConv2D, schema::PrimitiveType_Add,       schema::PrimitiveType_Pooling,
+  schema::PrimitiveType_Concat,          schema::PrimitiveType_SoftMax,   schema::PrimitiveType_Reshape,
+  schema::PrimitiveType_Activation};
 
-std::vector<OpT> Getfp32FullOpList() { return fp32FullOpList; }
+std::vector<schema::PrimitiveType> Getfp32FullOpList() { return fp32FullOpList; }
 
-std::vector<OpT> GetNhwcOpList() { return nhwcOpList; }
+std::vector<schema::PrimitiveType> GetNhwcOpList() { return nhwcOpList; }
 
-std::vector<OpT> GetUint8NhwcOpList() { return uint8NeedNhwcOpList; }
+std::vector<schema::PrimitiveType> GetUint8NhwcOpList() { return uint8NeedNhwcOpList; }
 
-std::vector<OpT> GetUint8OpList() { return uint8OpList; }
+std::vector<schema::PrimitiveType> GetUint8OpList() { return uint8OpList; }
 
 STATUS NodeUtils::ConvertDims(mindspore::lite::Format src_format, const std::vector<int32_t> &src_dims,
                               mindspore::lite::Format dst_format, std::vector<int32_t> *dst_dims) {
   if ((src_dims.size() != DIM_DEFAULT_SIZE && src_dims.size() != 3) || src_format == dst_format) {
-    //MS_LOG(ERROR)("Convert format , src size %lu <3 or src format is equal to dst format,not need convert", src_dims.size());
+    // MS_LOG(ERROR)("Convert format , src size %lu <3 or src format is equal to dst format,not need convert",
+    // src_dims.size());
     *dst_dims = src_dims;
     return RET_PARAM_INVALID;
   }
@@ -134,12 +143,12 @@ STATUS NodeUtils::ConvertDims(mindspore::lite::Format src_format, const std::vec
       }
       break;
     default:
-      //MS_LOG(ERROR)("Not support src format: %d", src_format);
+      // MS_LOG(ERROR)("Not support src format: %d", src_format);
       return RET_ERROR;
   }
 
   if (nchw_dim.size() == 0) {
-    //MS_LOG(ERROR)("Param nchw_dim is empty!");
+    // MS_LOG(ERROR)("Param nchw_dim is empty!");
     return RET_ERROR;
   }
 
@@ -156,10 +165,10 @@ STATUS NodeUtils::ConvertDims(mindspore::lite::Format src_format, const std::vec
       }
       break;
     default:
-      //MS_LOG(ERROR)("Not support dst format: %d", dst_format);
+      // MS_LOG(ERROR)("Not support dst format: %d", dst_format);
       return RET_ERROR;
   }
   return RET_OK;
 }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

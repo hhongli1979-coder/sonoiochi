@@ -17,7 +17,8 @@
 #ifndef MINDSPORE_PREDICT_WEIGHT_FORMAT_PASS_H
 #define MINDSPORE_PREDICT_WEIGHT_FORMAT_PASS_H
 
-#include "mindspore/lite/tools/converter/optimizer.h"
+#include "tools/converter/optimizer.h"
+#include "tools/converter/converter_flags.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
@@ -30,7 +31,7 @@ class WeightFormatPass : public NodePass {
 
   //  void SetQuantType(QuantType quantType);
 
-  void SetFmkType(FmkType fmkType);
+  void SetFmkType(converter::FmkType fmkType);
 
   int Run(GraphNode *graphNode) override;
 
@@ -48,7 +49,7 @@ class WeightFormatPass : public NodePass {
 
  private:
   QuantType quantType = QuantType_QUANT_NONE;
-  FmkType fmkType = FmkType_TF;
+  converter::FmkType fmkType = converter::FmkType_TF;
 };
 }  // namespace lite
 }  // namespace mindspore

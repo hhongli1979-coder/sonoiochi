@@ -28,8 +28,8 @@ STATUS OnnxReluParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Nod
   }
 
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_Activation;
-    op->primitive.value = attr.release();
+    op->primitive->value.type = schema::PrimitiveType_Activation;
+    op->primitive->value.value = attr.release();
   }
   return RET_OK;
 }
@@ -62,8 +62,8 @@ STATUS OnnxPReluParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::No
     return RET_ERROR;
   }
   if (op != nullptr) {
-    op->primitive.type = schema::Primitive_Prelu;
-    op->primitive.value = attr.release();
+    op->primitive->value.type = schema::PrimitiveType_Prelu;
+    op->primitive->value.value = attr.release();
   }
   return RET_OK;
 }

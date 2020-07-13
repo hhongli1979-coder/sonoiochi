@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-#include "mindspore/lite/tools/converter/parser/ms/ms_model_parser.h"
-#include "mindspore/lite/tools/common/storage.h"
 #include <iostream>
+#include "tools/converter/parser/ms/ms_model_parser.h"
+#include "tools/converter/common/storage.h"
 
 namespace mindspore {
 namespace lite {
@@ -24,7 +24,7 @@ MsModelParser::MsModelParser() {}
 
 MsModelParser::~MsModelParser() {}
 
-GraphDefT *MsModelParser::Parse(const std::string &modelFile, const std::string &weightFile) {
+MetaGraphT *MsModelParser::Parse(const std::string &modelFile, const std::string &weightFile) {
   Storage storage;
   return storage.Load(modelFile);
 }

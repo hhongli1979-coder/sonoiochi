@@ -19,7 +19,7 @@
 
 #include <cmath>
 #include <unordered_map>
-#include "mindspore/lite/schema/inner/anf_ir_generated.h"
+#include "schema/inner/model_generated.h"
 #include "utils/log_adapter.h"
 #include "ir/dtype/type_id.h"
 
@@ -36,13 +36,13 @@ size_t GetShapeSize(const TensorT &tensor);
 
 std::unique_ptr<TensorT> CopyTensorDefT(const std::unique_ptr<TensorT> &);
 
-size_t GetRefCount(MetaGraphT *subGraph, uint32_t tensorIdx);
+size_t GetRefCount(MetaGraphT *graphT, uint32_t tensorIdx);
 
 std::unique_ptr<QuantParamT> CopyQuantParamArrayT(std::unique_ptr<QuantParamT> &srcQuantParamArray);
 
-std::unique_ptr<QuantParamT> GetInTensorQuantParamArray(MetaGraphT &subGraph, size_t tensorIdx);
+std::unique_ptr<QuantParamT> GetInTensorQuantParamArray(MetaGraphT &graphT, size_t tensorIdx);
 
-std::unique_ptr<QuantParamT> GetOutTensorQuantParamArray(MetaGraphT &subGraph, size_t tensorIdx);
+std::unique_ptr<QuantParamT> GetOutTensorQuantParamArray(MetaGraphT &graphT, size_t tensorIdx);
 
 using MSGraphDefTPtr = std::shared_ptr<MetaGraphT>;
 
@@ -57,7 +57,7 @@ class TensorCache {
   int AddTensor(const std::string &name, TensorT *tensor, int TensorType) {
     index++;
     if (TensorType == CONST || TensorType == TF_CONST) {
-      tensor->refCount = MSCONST_WEIGHT_REFCOUNT;
+      tensor->refCount = schema::NodeType_ValueNode;
     }
     tensors.push_back(tensor);
 

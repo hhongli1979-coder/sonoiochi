@@ -26,6 +26,7 @@ int mindspore::lite::AnfBatchnormParser::Parse(mindspore::CNodePtr cnodePtr, sch
   attr->epsilon = GetValue<float>(p->GetAttr("epsilon"));
 
   node->nodeType = schema::NodeType_CNode;
+  node->primitive = std::make_unique<schema::PrimitiveT>();
   node->primitive->value.type = schema::PrimitiveType_FusedBatchNorm;
   node->primitive->value.value = attr.release();
   return 0;

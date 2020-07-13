@@ -19,6 +19,8 @@
 #include "backend/arm/opclib/pooling.h"
 #include "backend/arm/opclib/fullconnection.h"
 #include "backend/arm/opclib/softmax.h"
+#include "backend/arm/opclib/tile.h"
+#include "backend/arm/opclib/topk.h"
 #include "backend/arm/opclib/reduce.h"
 #include "backend/arm/opclib/activation.h"
 #include "backend/arm/opclib/arithmetic.h"
@@ -34,6 +36,7 @@
 #include "backend/arm/opclib/concat.h"
 #include "utils/log_adapter.h"
 #include "backend/arm/opclib/fill.h"
+#include "backend/arm/opclib/floor.h"
 
 namespace mindspore::kernel {
 ActivationTypeEnum InitActType(schema::ActivationType act_type) {
@@ -344,6 +347,27 @@ ConcatParameter *PopulateConcatParameter(const schema::Primitive *primitive) {
   return parameter.release();
 }
 
+TileParameter *PopulateTileParameter(const schema::Primitive *primitive) {
+  std::unique_ptr<TileParameter> parameter = std::make_unique<TileParameter>();
+  parameter->op_parameter_.type = primitive->value_type();
+  auto param = primitive->value_as_Tile();
+  auto multiples = param->multiples();
+  parameter->in_dim_ = multiples->size();
+  for (size_t i = 0; i < parameter->in_dim_; ++i) {
+    parameter->multiples_[i] = multiples->Get(i);
+  }
+  return parameter.release();
+}
+
+TopkParameter *PopulateTopKParameter(const schema::Primitive *primitive) {
+  std::unique_ptr<TopkParameter> parameter = std::make_unique<TopkParameter>();
+  parameter->op_parameter_.type = primitive->value_type();
+  auto param = primitive->value_as_TopK();
+  parameter->k_ = param->k();
+  parameter->sorted_ = param->sorted();
+  return parameter.release();
+}
+
 OpParameter *PopulateParameter(const schema::Primitive *primitive) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_type = primitive->value_type();
@@ -398,8 +422,14 @@ OpParameter *PopulateParameter(const schema::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulateCeilParameter(primitive));
     case schema::PrimitiveType_Concat:
       return reinterpret_cast<OpParameter *>(PopulateConcatParameter(primitive));
+    case schema::PrimitiveType_Tile:
+      return reinterpret_cast<OpParameter *>(PopulateTileParameter(primitive));
+    case schema::PrimitiveType_TopK:
+      return reinterpret_cast<OpParameter *>(PopulateTopKParameter(primitive));
     case schema::PrimitiveType_Fill:
       return reinterpret_cast<OpParameter *>(PopulateFillParam(primitive));
+    case schema::PrimitiveType_Floor:
+      return reinterpret_cast<OpParameter *>(new ArithmeticSelfParameter());
     default:
       break;
   }

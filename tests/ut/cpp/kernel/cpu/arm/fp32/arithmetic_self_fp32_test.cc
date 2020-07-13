@@ -18,8 +18,10 @@
 #include <math.h>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "mindspore/lite/tools/common/file_utils.h"
+#include "common/file_utils.h"
 #include "mindspore/lite/src/backend/arm/opclib/arithmetic_self.h"
+#include "mindspore/lite/src/backend/arm/opclib/errorcode.h"
+
 namespace mindspore {
 
 class TestArithmeticSelfTestFp32 : public UT::Common {
@@ -38,7 +40,8 @@ TEST_F(TestArithmeticSelfTestFp32, AbsTest) {
   int size = 12;
   auto out = new float[size];
 
-  ElementAbs(in_ptr, out, size);
+  int ret = ElementAbs(in_ptr, out, size);
+  ASSERT_EQ(ret, 0);
   CompareOutputData(out, exc_out_ptr, size, 0.00001);
 
   delete[] out;
@@ -54,7 +57,8 @@ TEST_F(TestArithmeticSelfTestFp32, CosTest) {
   auto in_ptr = in.data();
   auto exc_out_ptr = except_out.data();
   auto out = new float[size];
-  ElementCos(in_ptr, out, size);
+  int ret = ElementCos(in_ptr, out, size);
+  ASSERT_EQ(ret, 0);
   CompareOutputData(out, exc_out_ptr, size, 0.00001);
 
   delete[] out;
@@ -71,7 +75,8 @@ TEST_F(TestArithmeticSelfTestFp32, SinTest) {
   auto exc_out_ptr = except_out.data();
   auto out = new float[size];
 
-  ElementSin(in_ptr, out, size);
+  int ret = ElementSin(in_ptr, out, size);
+  ASSERT_EQ(ret, 0);
   CompareOutputData(out, exc_out_ptr, size, 0.00001);
 
   delete[] out;
@@ -88,7 +93,8 @@ TEST_F(TestArithmeticSelfTestFp32, ExpTest) {
   auto exc_out_ptr = except_out.data();
   auto out = new float[size];
 
-  ElementExp(in_ptr, out, size);
+  int ret = ElementExp(in_ptr, out, size);
+  ASSERT_EQ(ret, 0);
   CompareOutputData(out, exc_out_ptr, size, 0.00001);
 
   delete[] out;
@@ -105,7 +111,8 @@ TEST_F(TestArithmeticSelfTestFp32, LogTest) {
   auto exc_out_ptr = except_out.data();
   auto out = new float[size];
 
-  ElementLog(in_ptr, out, size);
+  int ret = ElementLog(in_ptr, out, size);
+  ASSERT_EQ(ret, 0);
   CompareOutputData(out, exc_out_ptr, size, 0.00001);
 
   delete[] out;
@@ -122,7 +129,8 @@ TEST_F(TestArithmeticSelfTestFp32, SqrtTest) {
   auto exc_out_ptr = except_out.data();
   auto out = new float[size];
 
-  ElementSqrt(in_ptr, out, size);
+  int ret = ElementSqrt(in_ptr, out, size);
+  ASSERT_EQ(ret, 0);
   CompareOutputData(out, exc_out_ptr, size, 0.00001);
 
   delete[] out;
@@ -139,7 +147,8 @@ TEST_F(TestArithmeticSelfTestFp32, RsqrtTest) {
   auto exc_out_ptr = except_out.data();
   auto out = new float[size];
 
-  ElementRsqrt(in_ptr, out, size);
+  int ret = ElementRsqrt(in_ptr, out, size);
+  ASSERT_EQ(ret, 0);
   CompareOutputData(out, exc_out_ptr, size, 0.00001);
 
   delete[] out;
@@ -156,7 +165,8 @@ TEST_F(TestArithmeticSelfTestFp32, SquareTest) {
   auto exc_out_ptr = except_out.data();
   auto out = new float[size];
 
-  ElementSquare(in_ptr, out, size);
+  int ret = ElementSquare(in_ptr, out, size);
+  ASSERT_EQ(ret, 0);
   CompareOutputData(out, exc_out_ptr, size, 0.00001);
 
   delete[] out;
@@ -173,8 +183,60 @@ TEST_F(TestArithmeticSelfTestFp32, LogicalNotTest) {
   auto exc_out_ptr = except_out.data();
   auto out = new float[size];
 
-  ElementLogicalNot(in_ptr, out, size);
+  int ret = ElementLogicalNot(in_ptr, out, size);
+  ASSERT_EQ(ret, 0);
   CompareOutputData(out, exc_out_ptr, size, 0.00001);
+
+  delete[] out;
+}
+
+TEST_F(TestArithmeticSelfTestFp32, LogTest_1) {
+  std::vector<float> in = {11.2, 1.01, 0.03, 0, 1.1, 2.3345, 15, 20.01, 3.0, 3.1415};
+  int size = 10;
+  std::vector<float> except_out(size);
+  for (int i = 0; i < size; i++) {
+    except_out[i] = log(in[i]);
+  }
+  auto in_ptr = in.data();
+  auto exc_out_ptr = except_out.data();
+  auto out = new float[size];
+
+  int ret = ElementLog(in_ptr, out, size);
+  ASSERT_EQ(ret, OPCLIB_ERRCODE_LOG_NEGATIVE_OR_ZERO);
+
+  delete[] out;
+}
+
+TEST_F(TestArithmeticSelfTestFp32, RsqrtTest_1) {
+  std::vector<float> in = {1.2, 100, 0.03, 0.0, 1.1, 2.3345, 15, 20.01, 3.0, 3.1415};
+  int size = 10;
+  std::vector<float> except_out(size);
+  for (int i = 0; i < size; i++) {
+    except_out[i] = 1.f / sqrt(in[i]);
+  }
+  auto in_ptr = in.data();
+  auto exc_out_ptr = except_out.data();
+  auto out = new float[size];
+
+  int ret = ElementRsqrt(in_ptr, out, size);
+  ASSERT_EQ(ret, OPCLIB_ERRCODE_RSQRT_NEGATIVE_OR_ZERO);
+
+  delete[] out;
+}
+
+TEST_F(TestArithmeticSelfTestFp32, SqrtTest_1) {
+  std::vector<float> in = {1.2, -100, 0.03, 0.0, 1.1, 2.3345, 15, 20.01, 3.0, 3.1415};
+  int size = 10;
+  std::vector<float> except_out(size);
+  for (int i = 0; i < size; i++) {
+    except_out[i] = sqrt(in[i]);
+  }
+  auto in_ptr = in.data();
+  auto exc_out_ptr = except_out.data();
+  auto out = new float[size];
+
+  int ret = ElementSqrt(in_ptr, out, size);
+  ASSERT_EQ(ret, OPCLIB_ERRCODE_SQRT_NEGATIVE);
 
   delete[] out;
 }

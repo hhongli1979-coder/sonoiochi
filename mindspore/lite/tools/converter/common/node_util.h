@@ -17,37 +17,36 @@
 #ifndef MINDSPORE_PREDICT_NODE_UTIL_H
 #define MINDSPORE_PREDICT_NODE_UTIL_H
 
-#include "mindspore/lite/schema/inner/anf_ir_generated.h"
-#include "mindspore/lite/tools/common/common.h"
+#include "schema/inner/model_generated.h"
+#include "common/common.h"
 #include "utils/log_adapter.h"
-#include "mindspore/lite/tools/common/errorcode.h"
-#include <securec/include/securec.h>
+#include "include/errorcode.h"
+#include "securec/include/securec.h"
 
 namespace mindspore {
 namespace lite {
-using namespace schema;
 using STATUS = int;
-STATUS BroadCastQuantParam(std::unique_ptr<MetaGraphTDefT> &subGraph, std::unique_ptr<CNodeT> &node);
+STATUS BroadCastQuantParam(schema::MetaGraphT *graphT, std::unique_ptr<schema::CNodeT> &node);
 
-std::vector<OpT> GetNhwcOpList();
+std::vector<schema::PrimitiveType> GetNhwcOpList();
 
-std::vector<OpT> Getfp32FullOpList();
+std::vector<schema::PrimitiveType> Getfp32FullOpList();
 
-std::vector<OpT> GetUint8NhwcOpList();
+std::vector<schema::PrimitiveType> GetUint8NhwcOpList();
 
-std::vector<OpT> GetUint8OpList();
+std::vector<schema::PrimitiveType> GetUint8OpList();
 
 class NodeUtils {
  public:
-  static STATUS ConvertDims(Format src_format, const std::vector<int32_t> &src_dims, Format dst_format,
+  static STATUS ConvertDims(schema::Format src_format, const std::vector<int32_t> &src_dims, schema::Format dst_format,
                             std::vector<int32_t> *dst_dims);
 
   static void SliceData(std::vector<char *> &input, int64_t chunk_size, std::vector<char *> &output, int64_t begin,
                         int64_t out_dim, int64_t stride);
 
   static STATUS SetOutputSliceData(void *data, int64_t data_size, int32_t data_type, std::vector<int32_t> &input_dims,
-                                   std::vector<int32_t> &begin, std::vector<int32_t> &output_dims, TensorT *output,
-                                   std::vector<int32_t> &stride);
+                                   std::vector<int32_t> &begin, std::vector<int32_t> &output_dims,
+                                   schema::TensorT *output, std::vector<int32_t> &stride);
 };
 
 // todo check this
@@ -115,8 +114,8 @@ static STATUS GetFilterDim(std::vector<int32_t> &oriDims, kTransFilterType type,
   return RET_OK;
 }
 
-static STATUS SetFilterDim(TensorT *tensor, kTransFilterType type, int32_t filterK, int32_t filterC, int32_t filterH,
-                           int32_t filterW) {
+static STATUS SetFilterDim(schema::TensorT *tensor, kTransFilterType type, int32_t filterK, int32_t filterC,
+                           int32_t filterH, int32_t filterW) {
   MS_ASSERT(tensor != nullptr);
   if (type == kKCHW2HWCK || type == kCKHW2HWCK || type == kNHWC2HWCK || type == kKHWC2HWCK || type == kCHWK2HWCK) {
     tensor->dims = {filterH, filterW, filterC, filterK};
@@ -138,17 +137,17 @@ static STATUS SetFilterDim(TensorT *tensor, kTransFilterType type, int32_t filte
 }
 
 template <typename T>
-static STATUS TransFilterData(TensorT *tensor, kTransFilterType type, int32_t filterK, int32_t filterC,
+static STATUS TransFilterData(schema::TensorT *tensor, kTransFilterType type, int32_t filterK, int32_t filterC,
                               int32_t filterH, int32_t filterW) {
   MS_ASSERT(tensor != nullptr);
   int count = filterH * filterW * filterC * filterK;
   if (count <= 0) {
-    //MS_LOG(ERROR)("Dim size invalid");
+    // MS_LOG(ERROR)("Dim size invalid");
     return RET_ERROR;
   }
   std::unique_ptr<T> buf(new (std::nothrow) T[count]);
   if (buf == nullptr) {
-    //MS_LOG(ERROR)("new buf failed");
+    // MS_LOG(ERROR)("new buf failed");
     return RET_ERROR;
   }
 
@@ -156,7 +155,7 @@ static STATUS TransFilterData(TensorT *tensor, kTransFilterType type, int32_t fi
   T *weightData = static_cast<T *>(originWeightDate);
 
   if (weightData == nullptr) {
-    //MS_LOG(ERROR)("weightData is nullptr");
+    // MS_LOG(ERROR)("weightData is nullptr");
     return RET_ERROR;
   }
   T *p1Buff = nullptr;
@@ -200,8 +199,8 @@ static STATUS TransFilterData(TensorT *tensor, kTransFilterType type, int32_t fi
                 p2Buff =
                   buf.get() + ((h * filterW * filterC * filterK) + (w * filterC * filterK) + (c * filterK) + (k));
               } else if (type == kKCHW2KHWC) {
-                  p2Buff =
-                          buf.get() + ((k * filterH * filterW * filterC) + (h * filterW * filterC) + (w * filterC) + (c));
+                p2Buff =
+                  buf.get() + ((k * filterH * filterW * filterC) + (h * filterW * filterC) + (w * filterC) + (c));
               } else {
                 p2Buff =
                   buf.get() + ((h * filterW * filterK * filterC) + (w * filterK * filterC) + (k * filterC) + (c));
@@ -224,8 +223,8 @@ static STATUS TransFilterData(TensorT *tensor, kTransFilterType type, int32_t fi
                 p2Buff =
                   buf.get() + ((h * filterW * filterC * filterK) + (w * filterC * filterK) + (c * filterK) + (k));
               } else if (type == kKCHW2KHWC) {
-                  p2Buff =
-                          buf.get() + ((k * filterH * filterW * filterC) + (h * filterW * filterK) + (w * filterC) + (c));
+                p2Buff =
+                  buf.get() + ((k * filterH * filterW * filterC) + (h * filterW * filterK) + (w * filterC) + (c));
               } else {
                 p2Buff =
                   buf.get() + ((h * filterW * filterK * filterC) + (w * filterK * filterC) + (k * filterC) + (c));
@@ -314,25 +313,25 @@ static STATUS TransFilterData(TensorT *tensor, kTransFilterType type, int32_t fi
       }
     } break;
     default: {
-      //MS_LOG(ERROR)("Unsupported transFilterType: %d", type);
+      // MS_LOG(ERROR)("Unsupported transFilterType: %d", type);
       return RET_ERROR;
     }
   }
 
   auto ret = ::memcpy_s(tensor->data.data(), count * sizeof(T), buf.get(), count * sizeof(T));
   if (ret != EOK) {
-    //MS_LOG(ERROR)("memcpy_s failed: %d", ret);
+    // MS_LOG(ERROR)("memcpy_s failed: %d", ret);
     return RET_ERROR;
   }
   return RET_OK;
 }
 
 template <typename T>
-static STATUS TransFilterFormat(TensorT *tensor, kTransFilterType type) {
+static STATUS TransFilterFormat(schema::TensorT *tensor, kTransFilterType type) {
   MS_ASSERT(tensor != nullptr);
   std::vector<int32_t> oriDims = tensor->dims;
   if (oriDims.size() != (size_t)DIM_DEFAULT_SIZE) {
-    //MS_LOG(ERROR)("Filter dim-num is not supported, dim-num:%lu", oriDims.size())
+    // MS_LOG(ERROR)("Filter dim-num is not supported, dim-num:%lu", oriDims.size())
     return RET_ERROR;
   }
 
@@ -342,22 +341,22 @@ static STATUS TransFilterFormat(TensorT *tensor, kTransFilterType type) {
   int32_t filterK;
   auto status = GetFilterDim(oriDims, type, filterK, filterC, filterH, filterW);
   if (status != RET_OK) {
-    //MS_LOG(ERROR)("GetFilterDim failed: %d", status);
+    // MS_LOG(ERROR)("GetFilterDim failed: %d", status);
     return status;
   }
   status = SetFilterDim(tensor, type, filterK, filterC, filterH, filterW);
   if (status != RET_OK) {
-    //MS_LOG(ERROR)("SetFilterDim failed: %d", status);
+    // MS_LOG(ERROR)("SetFilterDim failed: %d", status);
     return status;
   }
   status = TransFilterData<T>(tensor, type, filterK, filterC, filterH, filterW);
   if (status != RET_OK) {
-    //MS_LOG(ERROR)("TransFilterData failed: %d", status);
+    // MS_LOG(ERROR)("TransFilterData failed: %d", status);
     return status;
   }
 
   return RET_OK;
 }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_PREDICT_NODE_UTIL_H

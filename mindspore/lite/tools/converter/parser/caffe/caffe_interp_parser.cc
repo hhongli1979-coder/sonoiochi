@@ -18,9 +18,9 @@
 
 namespace mindspore {
 namespace lite {
-STATUS CaffeInterpParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, OpDefT *op,
-                                std::vector<TensorDefT *> *weightVec) {
-  std::unique_ptr<ResizeT> attr(new ResizeT());
+STATUS CaffeInterpParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
+                                std::vector<schema::TensorT *> *weightVec) {
+  std::unique_ptr<schema::ResizeT> attr(new schema::ResizeT());
   const caffe::InterpParameter interpParam = proto.interp_param();
 
   int64_t height = 0;
@@ -44,11 +44,11 @@ STATUS CaffeInterpParser::Parse(const caffe::LayerParameter &proto, const caffe:
   }
 
   attr->alignCorners = true;
-  attr->method = ResizeMethod_BILINEAR;
+  attr->method = schema::ResizeMethod_BILINEAR;
 
   op->name = proto.name();
-  op->attr.type = OpT_Resize;
-  op->attr.value = attr.release();
+  op->primitive->value.type = schema::PrimitiveType_Resize;
+  op->primitive->value.value = attr.release();
   return RET_OK;
 }
 

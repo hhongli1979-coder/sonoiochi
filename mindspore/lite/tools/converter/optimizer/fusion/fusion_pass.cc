@@ -21,35 +21,35 @@
 
 #include "fusion_pass.h"
 #include "utils/log_adapter.h"
-#include "mindspore/lite/tools/common/op_utils.h"
-#include "mindspore/lite/tools/common/utils.h"
-#include "mindspore/lite/tools/converter/common/graph_util.h"
+#include "tools/converter/common/converter_op_utils.h"
+#include "mindspore/lite/common/utils.h"
+#include "tools/converter/common/graph_util.h"
 #include "include/errorcode.h"
-#include "mindspore/lite/schema/inner/ms_generated.h"
+#include "schema/inner/model_generated.h"
 
 namespace mindspore {
 namespace lite {
-STATUS FusionPass::Run(GraphDefT *graph) {
+STATUS FusionPass::Run(schema::MetaGraphT *graph) {
   auto ret = DefinePattern();
   if (ret != RET_OK) {
-    //MS_LOGE("DefinePattern Error %d", ret);
+    MS_LOG(ERROR) << "DefinePattern Error " << ret;
     return ret;
   }
   for (auto pattern : patterns) {
     if (pattern == nullptr) {
-      //MS_LOGE("FusionPattern has not been set");
+      MS_LOG(ERROR) << "FusionPattern has not been set";
       return RET_PARAM_INVALID;
     }
 
     if (!pattern->Check()) {
-      //MS_LOGE("FusionPattern is invaild");
+      MS_LOG(ERROR) << "FusionPattern is invaild";
       return RET_PARAM_INVALID;
     }
   }
 
   ret = MatchPatterns(graph);
   if (ret != RET_OK) {
-    //MS_LOGE("MatchPattern Error %d", ret);
+    MS_LOG(ERROR) << "MatchPattern Error " << ret;
     return ret;
   }
 
@@ -58,20 +58,20 @@ STATUS FusionPass::Run(GraphDefT *graph) {
   } else {
     ret = Fuse(graph);
     if (ret != RET_OK && ret != RET_NO_CHANGE) {
-      //MS_LOGE("Fuse Error %d", ret);
+      MS_LOG(ERROR) << "Fuse Error " << ret;
     }
     return ret;
   }
 }
 
-STATUS FusionPass::MatchPatterns(GraphDefT *graph) {
+STATUS FusionPass::MatchPatterns(schema::MetaGraphT *graph) {
   MS_ASSERT(graph != nullptr);
   this->matchedPaths.clear();
   STATUS status;
-  for (size_t i = 0; i < graph->subgraphs.size(); i++) {
-    status = MatchPatternsInSubGraph(graph, i);
+  for (auto pattern : patterns) {
+    status = MatchOnePattern(graph, pattern);
     if (status != RET_OK) {
-      //MS_LOGE("MatchPatternsInSubGraph failed: %d", status);
+      MS_LOG(ERROR) << "MatchOnePatternInSubGraph failed: " << status;
       return status;
     }
   }
@@ -103,41 +103,27 @@ STATUS FusionPass::MatchPatterns(GraphDefT *graph) {
   return RET_OK;
 }
 
-STATUS FusionPass::MatchPatternsInSubGraph(GraphDefT *graph, size_t subGraphIdx) {
-  STATUS status;
-  for (auto pattern : patterns) {
-    status = MatchOnePatternInSubGraph(graph, subGraphIdx, pattern);
-    if (status != RET_OK) {
-      //MS_LOGE("MatchOnePatternInSubGraph failed: %d", status);
-      return status;
-    }
-  }
-  return RET_OK;
-}
-
 // assume that all nodes have only one output. if node has multi-outputs,
 // some errors may happen
-STATUS FusionPass::MatchOnePatternInSubGraph(GraphDefT *graph, size_t subGraphIdx, FusionPattern *pattern) {
+STATUS FusionPass::MatchOnePattern(schema::MetaGraphT *graph, FusionPattern *pattern) {
   MS_ASSERT(graph != nullptr);
   MS_ASSERT(pattern != nullptr);
   //  std::vector<std::unordered_map<std::string, Path *>> patternMatchPaths;
   auto outputOp = pattern->GetPatternOp(pattern->GetOutput());
   if (outputOp == nullptr) {
-    //MS_LOGE("Can not find the output of the pattern");
+    MS_LOG(ERROR) << "Can not find the output of the pattern";
     return RET_NULL_PTR;
   }
   MS_ASSERT(outputOp->isTail);
-  MS_ASSERT(subGraphIdx < graph->subgraphs.size());
-  auto &subGraph = graph->subgraphs.at(subGraphIdx);
-  if (subGraph == nullptr || subGraph->nodes.empty()) {
+  if (graph->nodes.empty()) {
     return RET_OK;
   }
   // find all matched entries
   std::vector<size_t> entries;
   std::queue<size_t> nodeQueue;
   std::vector<size_t> sinkIdes;
-  for (auto index : subGraph->outputIndex) {
-    auto subGraphOutputNodeIdxes = GetLinkedPreIdx(*(subGraph.get()), index);
+  for (auto index : graph->outputIndex) {
+    auto subGraphOutputNodeIdxes = GetLinkedPreIdx(*graph, index);
     for (auto subGraphOutputNodeIdx : subGraphOutputNodeIdxes) {
       MS_ASSERT((subGraph->nodes.size() > subGraphOutputNodeIdx));
       nodeQueue.push(subGraphOutputNodeIdx);
@@ -150,13 +136,13 @@ STATUS FusionPass::MatchOnePatternInSubGraph(GraphDefT *graph, size_t subGraphId
       continue;
     }
     MS_ASSERT(subGraph->nodes.size() > nodeIdx);
-    auto &node = subGraph->nodes.at(nodeIdx);
+    auto &node = graph->nodes.at(nodeIdx);
     sinkIdes.emplace_back(nodeIdx);
 
-    if (IsContain(outputOp->types, node->attr.type)) {
+    if (IsContain(outputOp->types, node->primitive->value.type)) {
       entries.emplace_back(nodeIdx);
     }
-    auto preNodeIdxes = GetInputNodeIdx(*(subGraph.get()), nodeIdx);
+    auto preNodeIdxes = GetInputNodeIdx(*graph, nodeIdx);
     for (auto preNodeIdx : preNodeIdxes) {
       MS_ASSERT((subGraph->nodes.size() > preNodeIdx));
       nodeQueue.push(preNodeIdx);
@@ -173,8 +159,8 @@ STATUS FusionPass::MatchOnePatternInSubGraph(GraphDefT *graph, size_t subGraphId
     }
     pathSinkIdes.clear();
     auto path = PatternOp::Copy(outputOp);
-    auto ret = MatchTree(graph, subGraphIdx, nodeIdx, path, sinkIdes, pathSinkIdes);
-    if (ret && CheckMatch(graph, subGraphIdx, path)) {
+    auto ret = MatchTree(graph, nodeIdx, path, sinkIdes, pathSinkIdes);
+    if (ret && CheckMatch(graph, path)) {
       paths.emplace_back(path);
     }
   }
@@ -183,12 +169,9 @@ STATUS FusionPass::MatchOnePatternInSubGraph(GraphDefT *graph, size_t subGraphId
   return RET_OK;
 }
 
-bool FusionPass::CheckMatch(GraphDefT *graph, size_t subGraphIdx, std::shared_ptr<PatternOp> patternOp) {
+bool FusionPass::CheckMatch(schema::MetaGraphT *graph, std::shared_ptr<PatternOp> patternOp) {
   MS_ASSERT(graph != nullptr);
   MS_ASSERT(patternOp != nullptr);
-  MS_ASSERT(graph->subgraphs.size() > subGraphIdx);
-  auto &subGraph = graph->subgraphs.at(subGraphIdx);
-  MS_ASSERT(subGraph != nullptr);
   // find included nodes
   std::queue<std::shared_ptr<PatternOp>> opQueue;
   std::vector<size_t> matchedNodeIdxes;
@@ -220,7 +203,7 @@ bool FusionPass::CheckMatch(GraphDefT *graph, size_t subGraphIdx, std::shared_pt
     if (inputNode->isPlaceHold) {
       continue;
     }
-    auto inputNodePostNodeIdxes = GetOutputNodeIdx(*(subGraph.get()), inputNode->path->nodeIdx);
+    auto inputNodePostNodeIdxes = GetOutputNodeIdx(*graph, inputNode->path->nodeIdx);
     for (auto inputNodePostNodeIdx : inputNodePostNodeIdxes) {
       if (!IsContain(matchedNodeIdxes, inputNodePostNodeIdx)) {
         return false;
@@ -228,7 +211,7 @@ bool FusionPass::CheckMatch(GraphDefT *graph, size_t subGraphIdx, std::shared_pt
     }
   }
   // all pre node of output node should be in path
-  auto outputNodePreNodeIdxes = GetInputNodeIdx(*(subGraph.get()), outputNode->path->nodeIdx);
+  auto outputNodePreNodeIdxes = GetInputNodeIdx(*graph, outputNode->path->nodeIdx);
   for (auto outputNodePreNodeIdx : outputNodePreNodeIdxes) {
     if (!IsContain(matchedNodeIdxes, outputNodePreNodeIdx)) {
       return false;
@@ -237,14 +220,11 @@ bool FusionPass::CheckMatch(GraphDefT *graph, size_t subGraphIdx, std::shared_pt
   return true;
 }
 
-bool FusionPass::MatchTree(GraphDefT *graph, size_t subGraphIdx, size_t nodeIdx,
-                           const std::shared_ptr<PatternOp> &target, std::vector<size_t> &sinkIdes,
-                           std::vector<size_t> &pathSinkIdes) {
-  MS_ASSERT(subGraphIdx < graph->subgraphs.size());
-  auto &subGraph = graph->subgraphs.at(subGraphIdx);
-  MS_ASSERT(subGraph != nullptr);
+bool FusionPass::MatchTree(schema::MetaGraphT *graph, size_t nodeIdx, const std::shared_ptr<PatternOp> &target,
+                           std::vector<size_t> &sinkIdes, std::vector<size_t> &pathSinkIdes) {
+  MS_ASSERT(graph != nullptr);
   MS_ASSERT(nodeIdx < subGraph->nodes.size());
-  auto &scope = subGraph->nodes.at(nodeIdx);
+  auto &scope = graph->nodes.at(nodeIdx);
   MS_ASSERT(scope != nullptr);
   // if target(except target is marked head) is nullptr, it means the preNode
   // has no left or right, but scope is not nullptr
@@ -256,17 +236,17 @@ bool FusionPass::MatchTree(GraphDefT *graph, size_t subGraphIdx, size_t nodeIdx,
     return false;
   }
   // type not match
-  if (!target->isPlaceHold && !IsContain(target->types, scope->attr.type)) {
+  if (!target->isPlaceHold && !IsContain(target->types, scope->primitive->value.type)) {
     return false;
   }
   // path is setted and not pointer to this node
   if (target->pathSetted) {
     MS_ASSERT(target->path != nullptr);
-    if (target->path->subGraphIdx != subGraphIdx || target->path->nodeIdx != nodeIdx) {
+    if (target->path->nodeIdx != nodeIdx) {
       return false;
     }
   }
-  target->SetPath(subGraphIdx, nodeIdx);
+  target->SetPath(-1, nodeIdx);
   sinkIdes.push_back(nodeIdx);
   pathSinkIdes.push_back(nodeIdx);
   // target is marked head, no need to check left and right. head-target's left
@@ -274,14 +254,14 @@ bool FusionPass::MatchTree(GraphDefT *graph, size_t subGraphIdx, size_t nodeIdx,
   if (target->isHead) {
     return true;
   }
-  auto preNodeIdxes = GetInputNodeIdx(*(subGraph.get()), nodeIdx);
+  auto preNodeIdxes = GetInputNodeIdx(*graph, nodeIdx);
   if (preNodeIdxes.empty() && target->left == nullptr && target->right == nullptr) {
     return true;
   }
   for (auto preNodeIdx : preNodeIdxes) {
     MS_ASSERT(subGraph->nodes.size() > preNodeIdx);
     // match left
-    if (MatchTree(graph, subGraphIdx, preNodeIdx, target->left, sinkIdes, pathSinkIdes)) {
+    if (MatchTree(graph, preNodeIdx, target->left, sinkIdes, pathSinkIdes)) {
       // match right
       if (preNodeIdxes.size() == 1 && target->right == nullptr) {
         return true;
@@ -291,7 +271,7 @@ bool FusionPass::MatchTree(GraphDefT *graph, size_t subGraphIdx, size_t nodeIdx,
           continue;
         }
         MS_ASSERT(subGraph->nodes.size() > preNodeIdxInner);
-        if (MatchTree(graph, subGraphIdx, preNodeIdxInner, target->right, sinkIdes, pathSinkIdes)) {
+        if (MatchTree(graph, preNodeIdxInner, target->right, sinkIdes, pathSinkIdes)) {
           return true;  // ignore follow match, pick the first match
         }
       }
@@ -303,14 +283,14 @@ bool FusionPass::MatchTree(GraphDefT *graph, size_t subGraphIdx, size_t nodeIdx,
   return false;
 }
 
-STATUS FusionPass::Fuse(GraphDefT *graph) {
+STATUS FusionPass::Fuse(schema::MetaGraphT *graph) {
   STATUS ret;
   bool isChange = false;
   for (auto iter = mapedMatchedPaths.begin(); iter != mapedMatchedPaths.end(); iter++) {
     for (auto &matchedPath : iter->second) {
       ret = DoFusion(graph, iter->first, matchedPath);
       if (ret != RET_OK && ret != RET_NO_CHANGE) {
-        //MS_LOGE("DoFusion Error %d", ret);
+        MS_LOG(ERROR) << "DoFusion Error " << ret;
         return ret;
       } else {
         if (ret == RET_OK) {
@@ -330,34 +310,34 @@ FusionPass::~FusionPass() {
   }
 }
 
-void FusionPass::MergeNodeAttrFromPost(std::unique_ptr<OpDefT> &dstOp, std::unique_ptr<OpDefT> &postOp,
+void FusionPass::MergeNodeAttrFromPost(std::unique_ptr<schema::CNodeT> &dstOp, std::unique_ptr<schema::CNodeT> &postOp,
                                        size_t dstOpOutIdx) {
-  // merge quantParam
-  if (dstOp->quantParam.empty()) {  // not awareing quant
-    return;
-  }
-  MS_ASSERT(postOp->outputIndex.size() == 1);
-  if (dstOp->quantParam.size() != dstOp->inputIndex.size() + dstOp->outputIndex.size()) {
-    int a = 1;
-  }
-  MS_ASSERT(dstOp->quantParam.size() == dstOp->inputIndex.size() + dstOp->outputIndex.size());
-  auto &dstQuantParamArray = dstOp->quantParam.at(dstOp->inputIndex.size() + dstOpOutIdx);
-  auto &postQuantParamArray = postOp->quantParam.back();
-  if (!(postQuantParamArray != nullptr && postQuantParamArray->param.size() == 1 &&
-        postQuantParamArray->param.front() != nullptr && postQuantParamArray->param.front()->min != FLT_MAX)) {
-    return;  // postNode has no quantParam, no need merge
-  }
-
-  if ((dstQuantParamArray != nullptr && dstQuantParamArray->param.size() != 1) ||
-    (dstQuantParamArray->param.front() != nullptr && dstQuantParamArray->param.front()->min != FLT_MAX)) {
-    return;  // dstNode has quantParam, no need merge
-  }
-
-  dstQuantParamArray->param.front()->min = postQuantParamArray->param.front()->min;
-  dstQuantParamArray->param.front()->max = postQuantParamArray->param.front()->max;
-  dstQuantParamArray->param.front()->scale = postQuantParamArray->param.front()->scale;
-  dstQuantParamArray->param.front()->zeroPoint = postQuantParamArray->param.front()->zeroPoint;
-  //MS_LOGD("merge quantParam from %s to %s", postOp->name.c_str(), dstOp->name.c_str());
+  //  // merge quantParam
+  //  if (dstOp->quantParam.empty()) {  // not awareing quant
+  //    return;
+  //  }
+  //  MS_ASSERT(postOp->outputIndex.size() == 1);
+  //  if (dstOp->quantParam.size() != dstOp->inputIndex.size() + dstOp->outputIndex.size()) {
+  //    int a = 1;
+  //  }
+  //  MS_ASSERT(dstOp->quantParam.size() == dstOp->inputIndex.size() + dstOp->outputIndex.size());
+  //  auto &dstQuantParamArray = dstOp->quantParam.at(dstOp->inputIndex.size() + dstOpOutIdx);
+  //  auto &postQuantParamArray = postOp->quantParam.back();
+  //  if (!(postQuantParamArray != nullptr && postQuantParamArray->param.size() == 1 &&
+  //        postQuantParamArray->param.front() != nullptr && postQuantParamArray->param.front()->min != FLT_MAX)) {
+  //    return;  // postNode has no quantParam, no need merge
+  //  }
+  //
+  //  if ((dstQuantParamArray != nullptr && dstQuantParamArray->param.size() != 1) ||
+  //      (dstQuantParamArray->param.front() != nullptr && dstQuantParamArray->param.front()->min != FLT_MAX)) {
+  //    return;  // dstNode has quantParam, no need merge
+  //  }
+  //
+  //  dstQuantParamArray->param.front()->min = postQuantParamArray->param.front()->min;
+  //  dstQuantParamArray->param.front()->max = postQuantParamArray->param.front()->max;
+  //  dstQuantParamArray->param.front()->scale = postQuantParamArray->param.front()->scale;
+  //  dstQuantParamArray->param.front()->zeroPoint = postQuantParamArray->param.front()->zeroPoint;
+  // MS_LOGD("merge quantParam from %s to %s", postOp->name.c_str(), dstOp->name.c_str());
 }
 }  // namespace lite
 }  // namespace mindspore

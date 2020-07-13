@@ -29,11 +29,11 @@ class TfliteDepthwiseConv2DParser : public TfliteNodeParser {
   STATUS Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
                const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
                const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-               const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, CNodeT *op,
+               const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, schema::CNodeT *op,
                TensorCache *tensor_cache, bool quantizedModel) override;
 
  private:
-  STATUS ParseGroupDepthwiseConv(CNodeT *op, std::unique_ptr<DepthwiseConv2DT> &attr,
+  STATUS ParseGroupDepthwiseConv(schema::CNodeT *op, std::unique_ptr<schema::DepthwiseConv2DT> &attr,
                                  const std::unique_ptr<tflite::TensorT> &weightTensor, TensorCache *tensor_cache);
 };
 }  // namespace lite
