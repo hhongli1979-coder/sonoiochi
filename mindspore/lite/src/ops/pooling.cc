@@ -57,5 +57,5 @@ int Pooling::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tenso
   output->set_shape(input_shape);
   output->set_data_type(input->data_type());
   return RET_ERROR;
-};
+}
 }  // namespace mindspore::lite

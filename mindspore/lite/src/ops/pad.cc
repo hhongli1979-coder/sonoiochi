@@ -45,5 +45,5 @@ int Pad::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Te
   output->set_shape(output_shape);
   output->set_data_type(input->data_type());
   return RET_OK;
-};
+}
 }  // namespace mindspore::lite

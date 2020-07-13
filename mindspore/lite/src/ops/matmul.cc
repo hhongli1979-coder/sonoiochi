@@ -55,5 +55,5 @@ int MatMul::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor
   output->set_shape(y_shape);
   output->set_data_type(input0->data_type());
   return RET_OK;
-};
+}
 }  // namespace mindspore::lite

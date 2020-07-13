@@ -21,11 +21,12 @@
 
 #include "schema/model_generated.h"
 #include "src/ir/tensor.h"
+#include "common/common.h"
 
 namespace mindspore::lite {
 constexpr uint32_t kSingleNum = 1;
 constexpr uint32_t kDoubleNum = 2;
-constexpr uint32_t kMultiNum = 2;
+constexpr uint32_t kMultiNum = 3;
 const std::set<int> kSupportDataType = {kNumberTypeUInt8, kNumberTypeInt32};
 
 class Primitive {
@@ -90,6 +91,7 @@ class Eltwise : public Primitive {
   const schema::Eltwise *EltwiseAttribute() const { return this->primitive->value_as_Eltwise(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
+
 class Reshape : public Primitive {
  public:
   explicit Reshape(schema::Primitive *primitive) : Primitive(primitive){};
@@ -173,6 +175,13 @@ class Div : public Primitive {
  public:
   explicit Div(schema::Primitive *primitive) : Primitive(primitive){};
   const schema::Div *DivAttribute() const { return this->primitive->value_as_Div(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
+};
+
+class RealDiv : public Primitive {
+ public:
+  explicit RealDiv(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::RealDiv *RealDivAttribute() const { return this->primitive->value_as_RealDiv(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
@@ -269,17 +278,23 @@ class Pad : public Primitive {
 
 class Slice : public Primitive {
  public:
-  explicit Slice(schema::Primitive *primitive) : Primitive(primitive) {};
+  explicit Slice(schema::Primitive *primitive) : Primitive(primitive){};
   const schema::Slice *SliceAttribute() const { return this->primitive->value_as_Slice(); }
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) const override;
 };
 
 class BroadcastTo : public Primitive {
  public:
-  explicit BroadcastTo(schema::Primitive *primitive) : Primitive(primitive) {};
+  explicit BroadcastTo(schema::Primitive *primitive) : Primitive(primitive){};
   const schema::BroadcastTo *BroadcastToAttribute() const { return this->primitive->value_as_BroadcastTo(); }
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) const override;
 };
-}  // namespace mindspore::lite
 
+class Transpose : public Primitive {
+ public:
+  explicit Transpose(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::Transpose *TransposeAttribute() const { return this->primitive->value_as_Transpose(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
+};
+}  // namespace mindspore::lite
 #endif  // LITE_OPS_H

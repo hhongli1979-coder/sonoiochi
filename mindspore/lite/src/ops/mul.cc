@@ -26,5 +26,5 @@ int Mul::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::T
   input->set_shape(input->shape());
   output->set_data_type(input->data_type());
   return RET_OK;
-};
+}
 }  // namespace mindspore::lite

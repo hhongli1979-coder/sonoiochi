@@ -44,5 +44,5 @@ int ExpandDims::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<te
   output->set_shape(output->shape());
   output->set_data_type(input->data_type());
   return RET_OK;
-};
+}
 }  // namespace mindspore::lite

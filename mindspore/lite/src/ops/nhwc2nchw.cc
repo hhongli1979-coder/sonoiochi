@@ -25,12 +25,12 @@ int Nhwc2Nchw::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<ten
   MS_EXCEPTION_IF_NULL(output);
   std::vector<int> nhwc_shape = input->shape();
   std::vector<int> nchw_shape{nhwc_shape};
-  nchw_shape[0] = nhwc_shape[0];
-  nchw_shape[1] = nhwc_shape[3];
-  nchw_shape[2] = nhwc_shape[1];
-  nchw_shape[3] = nhwc_shape[2];
+  nchw_shape[NCHW_N] = nhwc_shape[NHWC_N];
+  nchw_shape[NCHW_C] = nhwc_shape[NHWC_C];
+  nchw_shape[NCHW_H] = nhwc_shape[NHWC_H];
+  nchw_shape[NCHW_W] = nhwc_shape[NHWC_W];
   output->set_shape(nchw_shape);
   output->set_data_type(input->data_type());
   return RET_OK;
-};
+}
 }  // namespace mindspore::lite

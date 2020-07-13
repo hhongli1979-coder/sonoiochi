@@ -70,5 +70,5 @@ int Conv2D::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor
   out_tensor->set_shape(out_shape);
   out_tensor->set_data_type(input_tensor->data_type());
   return RET_OK;
-};
+}
 }  // namespace mindspore::lite
