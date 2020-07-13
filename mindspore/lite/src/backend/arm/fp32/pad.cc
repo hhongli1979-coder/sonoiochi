@@ -1,0 +1,99 @@
+/**
+ * Copyright 2020 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "schema/model_generated.h"
+#include "src/kernel_registry.h"
+#include "src/backend/arm/fp32/pad.h"
+#include "src/backend/arm/opclib/arg_min_max.h"
+#include "src/backend/arm/base/common.h"
+
+using mindspore::kernel::OP_ARCH::kCPU;
+using mindspore::lite::KernelRegistrar;
+using mindspore::schema::PrimitiveType_Pad;
+
+namespace mindspore::kernel {
+namespace {
+constexpr int kInputNum = 1;
+constexpr int kOutputNum = 1;
+constexpr int kInputRank = 4;
+}  // namespace
+
+int PadCPUKernel::Init() {
+  if (inputs_.size() != kInputNum || outputs_.size() != kOutputNum) {
+    MS_LOG(ERROR) << "Pad input size should be " << kInputNum << ", got " << inputs_.size() << ", output size should be"
+                  << kOutputNum << ", got " << outputs_.size();
+    return -1;
+  }
+
+  auto input = inputs_.at(0);
+  auto rank = input->shape().size();
+  if (rank != kInputRank) {
+    MS_LOG(ERROR) << "Pad input rank should be " << kInputRank << ", got " << rank;
+    return -1;
+  }
+
+  if (paddings_size_ != rank * 2) {
+    MS_LOG(ERROR) << "Pad op paddings size should be 2*input_rank: " << 2 * rank << " but got " << paddings_size_;
+    return -1;
+  }
+
+  for (auto pad : paddings_) {
+    if (pad < 0) {
+      MS_LOG(ERROR) << "Pad op paddings should be >= 0, but got ", pad;
+      return -1;
+    }
+  }
+
+  return 0;
+}
+
+int PadCPUKernel::Run() {
+  auto input = inputs_.at(0);
+  MS_EXCEPTION_IF_NULL(input);
+  auto output = outputs_.at(0);
+
+  auto input_data = reinterpret_cast<float *>(input->Data());
+  auto output_data = reinterpret_cast<float *>(output->Data());
+  auto input_shape = input->shape().data();
+  auto output_shape = output->shape().data();
+  int output_size = 1;
+  for (auto dim : output->shape()) {
+    output_size *= dim;
+  }
+
+  Pad(input_data, output_data, input_shape, output_shape, output_size, paddings_.data());
+  return 0;
+}
+
+kernel::LiteKernel *CpuPadFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
+                                            const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                            const lite::Context *ctx, const kernel::KernelKey &desc) {
+  MS_EXCEPTION_IF_NULL(opParameter);
+  MS_ASSERT(desc.type == PrimitiveType_Pad);
+  auto *kernel = new PadCPUKernel(opParameter, inputs, outputs);
+
+  auto ret = kernel->Init();
+  if (0 != ret) {
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
+    return nullptr;
+  }
+
+  return kernel;
+}
+
+REG_OP(kCPU, PrimitiveType_Pad, CpuPadFp32KernelCreator)
+}  // namespace mindspore::kernel
