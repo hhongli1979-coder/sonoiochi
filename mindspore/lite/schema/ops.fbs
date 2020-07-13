@@ -499,6 +499,10 @@ table Elu {
 table Broadcast {
 }
 
+table BroadcastTo {
+    dst_shape: [int];
+}
+
 table Lrn {
     alpha: float = 0.0001;
     beta: float = 0.75;
