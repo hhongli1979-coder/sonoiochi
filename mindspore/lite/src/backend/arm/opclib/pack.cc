@@ -274,29 +274,15 @@ void Conv1x1InputPackFp32(const float *src, float *dst, ConvParameter *conv_para
   return;
 }
 
-void StrassenPackA(const float *src, float *dst, int row, int col, int stride) {
-  /* row major  ->  row 4x8 major (block-row-first) */
-  int col4 = UP_ROUND(col, 4);
-  for (int r = 0; r < row; r++) {
-    int r8mod = r % 8;
-    int r8div = r / 8;
-    for (int c = 0; c < col; c++) {
-      int c4mod = c % 4;
-      int c4div = c / 4;
-      dst[r8div * col4 * 8 + 8 * 4 * c4div + 4 * r8mod + c4mod] = src[r * stride + c];
-    }
-  }
-  return;
-}
-
-void StrassenPackB(const float *src, float *dst, int row, int col, int stride) {
-  /* col major  ->  row 8 major (row-up-4) */
-  int row4 = UP_ROUND(row, 4);
-  for (int r = 0; r < row; r++) {
-    for (int c = 0; c < col; c++) {
-      int c8mod = c % 8;
-      int c8div = c / 8;
-      dst[c8div * row4 * 8 + r * 8 + c8mod] = src[c * stride + r];
+void Pack1x1WeightFp32(float *weight_data, float *packed_weight, ConvParameter *conv_param) {
+  int c4 = UP_ROUND(conv_param->input_channel_, C4NUM);
+  for (int ic = 0; ic < conv_param->input_channel_; ic++) {
+    for (int oc = 0; oc < conv_param->output_channel_; oc++) {
+      int oc4mod = oc % 4;
+      int oc4div = oc / 4;
+      int dst_index = oc4div * c4 * C4NUM + ic * C4NUM + oc4mod;
+      int src_index = oc * conv_param->input_channel_ + ic;
+      packed_weight[dst_index] = weight_data[src_index];
     }
   }
   return;

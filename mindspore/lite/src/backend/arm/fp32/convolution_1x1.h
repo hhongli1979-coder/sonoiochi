@@ -34,12 +34,17 @@ class Convolution1x1CPUKernel : public ConvolutionBaseCPUKernel {
  public:
   Convolution1x1CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                           const std::vector<tensor::Tensor *> &outputs)
-      : ConvolutionBaseCPUKernel(parameter, inputs, outputs) {};
+      : ConvolutionBaseCPUKernel(parameter, inputs, outputs) {
+    thread_count_ = 2; /* todo  get thread_count_ by input */
+  };
   ~Convolution1x1CPUKernel() {
     delete matmul_param_;
     free(bias_ptr_);
     if (pre_trans_input_) {
       free(input_ptr_);
+    }
+    if (input_c4_ == false) {
+      free(in_c4_buf_);
     }
   };
 
@@ -56,8 +61,9 @@ class Convolution1x1CPUKernel : public ConvolutionBaseCPUKernel {
 
  private:
   StrassenMatMulParameter *matmul_param_;
+  int thread_count_, thread_hw_stride_, thread_oc4_stride_;
   bool pre_trans_input_, input_c4_;
-  float *bias_ptr_, *weight_ptr_;
+  float *bias_ptr_, *weight_ptr_, *in_c4_buf_;
   float *input_ptr_, *output_ptr_;
 };
 }  // namespace mindspore::kernel
