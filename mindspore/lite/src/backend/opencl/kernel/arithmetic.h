@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_OPENCL_FP32_ARITHMETIC_H_
-#define MINDSPORE_LITE_SRC_BACKEND_OPENCL_FP32_ARITHMETIC_H_
+#ifndef MINDSPORE_LITE_SRC_BACKEND_OPENCL_ARITHMETIC_H_
+#define MINDSPORE_LITE_SRC_BACKEND_OPENCL_ARITHMETIC_H_
 
 #include <vector>
 #include "src/lite_kernel.h"
@@ -23,9 +23,6 @@
 #include "ir/anf.h"
 #include "src/runtime/opencl/opencl_runtime.h"
 
-using mindspore::schema::PrimitiveType_Add;
-using mindspore::schema::PrimitiveType_Mul;
-using mindspore::schema::PrimitiveType_Sub;
 
 namespace mindspore::kernel {
 
@@ -69,4 +66,4 @@ class ArithmeticOpenCLKernel : public LiteKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_OPENCL_FP32_ARITHMETIC_H_
+#endif  // MINDSPORE_LITE_SRC_BACKEND_OPENCL_ARITHMETIC_H_
