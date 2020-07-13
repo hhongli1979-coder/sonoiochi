@@ -37,6 +37,7 @@
 #include "utils/log_adapter.h"
 #include "backend/arm/opclib/fill.h"
 #include "backend/arm/opclib/floor.h"
+#include "backend/arm/opclib/gather.h"
 
 namespace mindspore::kernel {
 ActivationTypeEnum InitActType(schema::ActivationType act_type) {
@@ -368,6 +369,14 @@ TopkParameter *PopulateTopKParameter(const schema::Primitive *primitive) {
   return parameter.release();
 }
 
+GatherParameter *PopulateGatherParameter(const schema::Primitive *primitive) {
+  auto gather_attr = primitive->value_as_Gather();
+  std::unique_ptr<GatherParameter> parameter(new GatherParameter);
+  parameter->axis_ = gather_attr->axis();
+  parameter->batchDims_ = gather_attr->batchDims();
+  return parameter.release();
+}
+
 OpParameter *PopulateParameter(const schema::Primitive *primitive) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_type = primitive->value_type();
@@ -430,6 +439,8 @@ OpParameter *PopulateParameter(const schema::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulateFillParam(primitive));
     case schema::PrimitiveType_Floor:
       return reinterpret_cast<OpParameter *>(new ArithmeticSelfParameter());
+    case schema::PrimitiveType_Gather:
+      return reinterpret_cast<OpParameter *>(PopulateGatherParameter(primitive));
     default:
       break;
   }
