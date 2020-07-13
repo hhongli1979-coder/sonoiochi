@@ -239,6 +239,26 @@ class MatMul : public Primitive {
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
+class Nchw2Nhwc : public Primitive {
+ public:
+  explicit Nchw2Nhwc(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::Nchw2Nhwc *Nchw2NhwcAttribute() const { return this->primitive->value_as_Nchw2Nhwc(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
+};
+
+class Nhwc2Nchw : public Primitive {
+ public:
+  explicit Nhwc2Nchw(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::Nhwc2Nchw *Nhwc2NchwAttribute() const { return this->primitive->value_as_Nhwc2Nchw(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
+};
+
+class Rank : public Primitive {
+ public:
+  explicit Rank(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::Rank *RankAttribute() const { return this->primitive->value_as_Rank(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
+};
 }  // namespace mindspore::lite
 
 #endif  // LITE_OPS_H

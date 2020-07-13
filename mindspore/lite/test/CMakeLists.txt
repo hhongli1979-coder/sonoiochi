@@ -4,6 +4,8 @@ set(TEST_DIR ${TOP_DIR}/tests/ut/cpp)
 set(LITE_DIR ${TOP_DIR}/mindspore/lite)
 include_directories(${TEST_DIR})
 
+file(GLOB_RECURSE OPS_SRC ${LITE_DIR}/src/ops/*.cc)
+
 set(OPENCL_RUNTIME_SRC
     ${LITE_DIR}/src/runtime/opencl/opencl_allocator.cc
     ${LITE_DIR}/src/runtime/opencl/opencl_allocator.h
@@ -54,14 +56,7 @@ set(TEST_LITE_SRC
         ${SRC_DIR}/pipeline/static_analysis/dshape.cc
         ${SRC_DIR}/pipeline/lite/static_analysis/abstract_base.cc
 
-        ${LITE_DIR}/src/ops/conv.cc
-        ${LITE_DIR}/src/ops/pooling.cc
-        ${LITE_DIR}/src/ops/eltwise.cc
-        ${LITE_DIR}/src/ops/split.cc
-        ${LITE_DIR}/src/ops/fullconnection.cc
-        ${LITE_DIR}/src/ops/activation.cc
-        ${LITE_DIR}/src/ops/reshape.cc
-        ${LITE_DIR}/src/ops/fused_batchnorm.cc
+        ${OPS_SRC}
 
         ${LITE_DIR}/src/runtime/allocator.cc
         ${LITE_DIR}/src/runtime/runtime_api.cc

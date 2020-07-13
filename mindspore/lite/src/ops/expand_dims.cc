@@ -40,7 +40,7 @@ int ExpandDims::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<te
     return RET_INPUT_TENSOR_ERROR;
   }
   auto out_shape = input->shape();
-  out_shape.insert(out_shape.begin() + dim, 1, 1, );
+  out_shape.insert(out_shape.begin() + dim, 1, 1);
   output->set_shape(output->shape());
   output->set_data_type(input->data_type());
   return RET_OK;
