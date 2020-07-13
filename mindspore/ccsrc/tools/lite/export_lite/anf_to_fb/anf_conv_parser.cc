@@ -67,7 +67,7 @@ int mindspore::lite::AnfConvParser::Parse(mindspore::CNodePtr cnodePtr, schema::
 
     node->nodeType = schema::NodeType_CNode;
     node->primitive = std::make_unique<schema::PrimitiveT>();
-    node->primitive->value.type = schema::PrimitiveType_DeDepthwiseConv2D;
+    node->primitive->value.type = schema::PrimitiveType_DepthwiseConv2D;
     node->primitive->value.value = attr.release();
   } else {
     auto attr = std::make_unique<schema::Conv2DT>();
