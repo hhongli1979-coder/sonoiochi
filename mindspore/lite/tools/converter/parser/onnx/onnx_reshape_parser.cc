@@ -45,6 +45,7 @@ STATUS OnnxReshapeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::
     attr->shape.emplace_back(params[0].dims(i));
   }
   if (op != nullptr) {
+    op->primitive = std::make_unique<schema::PrimitiveT>();
     op->primitive->value.type = schema::PrimitiveType_Reshape;
     op->primitive->value.value = attr.release();
   }

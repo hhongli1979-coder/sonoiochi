@@ -26,6 +26,7 @@ STATUS OnnxBiasAddParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::
   // use channel dim as axis
   attr->axis = {1};
   if (op != nullptr) {
+    op->primitive = std::make_unique<schema::PrimitiveT>();
     op->primitive->value.type = schema::PrimitiveType_BiasAdd;
     op->primitive->value.value = attr.release();
   }
