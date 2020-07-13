@@ -27,8 +27,9 @@
 #endif
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
-#include "session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/conv.h"
+#include "session/anf_runtime_algorithm.h"
+#include "src/backend/arm/base/layout_transform.h"
 
 #define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
 #define BLOCK 4
@@ -61,17 +62,23 @@ class ConvolutionBaseCPUKernel : public LiteKernel {
     if (bias_data_ != nullptr) {
       free(bias_data_);
     }
+    if (nhwc4_input_ != nullptr) {
+      free(nhwc4_input_);
+    }
   };
 
   int Init() override;
   int InferShape();
   int ReSize() override { return 0; };
   int Run() override { return 0; };
+  virtual int CheckLayout(tensor::Tensor *input_tensor);
 
  protected:
   int thread_count_{};
   void *bias_data_{};
+  void *nhwc4_input_{};
   ConvParameter *conv_param_;
+  LayoutConvertor convert_func_{};
 };
 void InitConvParam(ConvParameter *conv_param);
 

@@ -21,7 +21,6 @@
 #include "src/backend/arm/opclib/opclib.h"
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
-
 #include "src/backend/arm/opclib/winograd_transform.h"
 #include "src/backend/arm/base/convolution_base.h"
 
@@ -37,21 +36,14 @@ class Convolution3x3FP16CPUKernel : public ConvolutionBaseCPUKernel {
     free(block_unit_buffer_);
     free(tmp_dst_buffer_);
     free(tmp_out_);
-    if (nhwc4_input_ != nullptr) {
-      free(nhwc4_input_);
-    }
   };
 
   int Init() override;
   int ReSize() override;
   int Run() override;
-  float16_t *ChooseInput();
   void InitTmpBuffer();
-  int CheckLayout(tensor::Tensor *input_tensor);
 
  private:
-  int ic_remainder_{};
-  float16_t *nhwc4_input_ = nullptr;
   float16_t *transformed_filter_addr_{};
   float16_t *tile_buffer_{};
   float16_t *block_unit_buffer_{};

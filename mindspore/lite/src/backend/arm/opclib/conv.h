@@ -40,8 +40,7 @@ void ConvWinogardFp32(float *input_data, float *weight_data, const float *bias_d
 
 // fp32 conv3x3
 void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_data, float *output_data,
-                 float *tile_buffer, float *block_unit_buffer, float *tmp_dst_buffer, float *tmp_out,
-                 ConvParameter *conv_param);
+                 float *tile_buffer, float *block_unit_buffer, float *tmp_dst_buffer, ConvParameter *conv_param);
 
 #ifdef ENABLE_FP16
 // fp16 convolution common (im2col+gemm)

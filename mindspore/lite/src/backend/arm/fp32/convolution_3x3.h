@@ -35,27 +35,18 @@ class Convolution3x3CPUKernel : public ConvolutionBaseCPUKernel {
     free(tile_buffer_);
     free(block_unit_buffer_);
     free(tmp_dst_buffer_);
-    free(tmp_out_);
-    if (nhwc4_input_ != nullptr) {
-      free(nhwc4_input_);
-    }
   };
 
   int Init() override;
   int ReSize() override;
   int Run() override;
-  float * ChooseInput();
   void InitTmpBuffer();
-  static int CheckLayout(tensor::Tensor *input_tensor);
 
  private:
-  int ic_remainder_{};
-  float *nhwc4_input_ = nullptr;
   float *transformed_filter_addr_{};
   float *tile_buffer_{};
   float *block_unit_buffer_{};
   float *tmp_dst_buffer_{};
-  float *tmp_out_{};
 };
 void ProcessFilter(float *origin_weight, float *dst_weight, ConvParameter *conv_param);
 }  // namespace mindspore::kernel

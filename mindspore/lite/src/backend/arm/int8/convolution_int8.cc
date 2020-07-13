@@ -15,12 +15,12 @@
  */
 
 #include "src/backend/arm/int8/convolution_int8.h"
+#include "src/backend/arm/base/layout_transform.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 
 using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
-// using mindspore::lite::REG_OP;
 using mindspore::schema::PrimitiveType_Conv2D;
 
 namespace mindspore::kernel {
@@ -49,8 +49,8 @@ void ConvolutionInt8CPUKernel::InitTmpBuffer() {
 
 int ConvolutionInt8CPUKernel::Init() {
   ConvolutionBaseCPUKernel::Init();
-  int8_t filter_zp = conv_param_->quant_arg_.weight_zero_point_ - 128;
-  int8_t input_zp = conv_param_->quant_arg_.input_zero_point_ - 128;
+  int32_t filter_zp = conv_param_->quant_arg_.weight_zero_point_ - 128;
+  int32_t input_zp = conv_param_->quant_arg_.input_zero_point_ - 128;
   conv_param_->quant_arg_.weight_zero_point_ = filter_zp;
   conv_param_->quant_arg_.input_zero_point_ = input_zp;
   int tile_num = 4;
@@ -90,16 +90,28 @@ int ConvolutionInt8CPUKernel::Init() {
   }
 
   InitTmpBuffer();
+  size_t nhwc4_input_size = ic4 * C4NUM * conv_param_->input_batch_ * conv_param_->input_h_ * conv_param_->input_w_;
+  nhwc4_input_ = malloc(nhwc4_input_size);
+  memset(nhwc4_input_, 0, nhwc4_input_size);
+  auto output_tensor = outputs_.at(kOutputIndex);
+  output_tensor->SetFormat(schema::Format_NHWC);
   return 0;
 }
 
 int ConvolutionInt8CPUKernel::ReSize() { return 0; }
 
 int ConvolutionInt8CPUKernel::Run() {
-  auto input_addr = reinterpret_cast<uint8_t *>(inputs_.at(kInputIndex)->Data());
+  auto input_tensor = inputs_.at(kInputIndex);
+  auto ori_input_data = input_tensor->Data();
+  int in_batch = conv_param_->input_batch_;
+  int in_h = conv_param_->input_h_;
+  int in_w = conv_param_->input_w_;
+  int in_channel = conv_param_->input_channel_;
+  convert_func_(ori_input_data, nhwc4_input_, in_batch, in_h * in_w, in_channel);
   auto output_addr = reinterpret_cast<uint8_t *>(outputs_.at(kOutputIndex)->Data());
-  ConvInt8(input_addr, packed_input_, packed_weight_, reinterpret_cast<int32_t *>(bias_data_), tmp_dst_, tmp_out_,
-           output_addr, input_sum_, conv_param_);
+
+  ConvInt8(reinterpret_cast<uint8_t *>(nhwc4_input_), packed_input_, packed_weight_,
+           reinterpret_cast<int32_t *>(bias_data_), tmp_dst_, tmp_out_, output_addr, input_sum_, conv_param_);
   return 0;
 }
 }  // namespace mindspore::kernel
