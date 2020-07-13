@@ -600,11 +600,10 @@ void Conv3x3Fp32InputTransform(const float *input_data, float *trans_input, floa
           int dst_x_offset = dst_y_offset + j * C4NUM;
           float *src_addr = (float *)input_data + src_x_offset;
           float *dst_addr = tmp_data + dst_x_offset;
-          int remainder = (input_channel - ic * C4NUM) < C4NUM ? (input_channel - ic * C4NUM) : C4NUM;
 #ifdef ENABLE_NEON
           vst1q_f32(dst_addr, vld1q_f32(src_addr));
 #else
-          for (int k = 0; k < remainder; k++) {
+          for (int k = 0; k < C4NUM; k++) {
             (dst_addr + k)[0] = (src_addr + k)[0];
           }
 #endif
@@ -1176,17 +1175,10 @@ void Conv3x3Fp16InputTransform(const float16_t *input_data, float16_t *trans_inp
           int dst_x_offset = dst_y_offset + j * C4NUM;
           float16_t *src_addr = (float16_t *)input_data + src_x_offset;
           float16_t *dst_addr = tmp_data + dst_x_offset;
-          int remainder = (input_channel - ic * C4NUM) < C4NUM ? (input_channel - ic * C4NUM) : C4NUM;
-          if (remainder == 4) {
             dst_addr[0] = src_addr[0];
             dst_addr[1] = src_addr[1];
             dst_addr[2] = src_addr[2];
             dst_addr[3] = src_addr[3];
-          } else {
-            for (int k = 0; k < remainder; k++) {
-              (dst_addr + k)[0] = (src_addr + k)[0];
-            }
-          }
         }
       }
 

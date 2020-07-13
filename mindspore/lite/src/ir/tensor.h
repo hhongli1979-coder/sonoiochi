@@ -92,6 +92,10 @@ class Tensor : public MetaTensor {
 
   schema::NodeType TensorType() { return this->tensorType; }
 
+  void SetFormat(schema::Format format) { this->format_ = format; }
+
+  schema::Format GetFormat() { return this->format_; }
+
   size_t RefCount() { return this->refCount; }
 
   void SetRefCount(size_t refCount) { this->refCount = refCount; }
@@ -102,6 +106,7 @@ class Tensor : public MetaTensor {
   void *data_ = nullptr;
   void *device_data_ = nullptr;
   schema::NodeType tensorType;
+  schema::Format format_;
   size_t refCount = 0;
 };
 
