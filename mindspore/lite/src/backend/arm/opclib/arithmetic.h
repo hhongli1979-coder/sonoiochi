@@ -20,37 +20,32 @@
 #include <arm_neon.h>
 #endif
 #include "src/backend/arm/opclib/op_base.h"
+#include "src/backend/arm/opclib/arithmetic_common.h"
+#include "src/backend/arm/opclib/errorcode.h"
 
 // For Add, Sub, Mul ops.
-struct ArithmeticParameter {
-  OpParameter op_parameter;
-  bool broadcasting_;
-  size_t ndim_;
-  int in_shape0_[5];
-  int in_shape1_[5];
-  int out_shape_[5];
 
-  int in_strides0_[5];
-  int in_strides1_[5];
-  int out_strides_[5];
-
-  int multiples0_[5];
-  int multiples1_[5];
-};
-
-void ElementMul(float *input0, float *input1, float *output, int element_size);
-void BroadcastMul(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output, int element_size,
+int ElementMul(float *input0, float *input1, float *output, int element_size);
+int BroadcastMul(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output, int element_size,
                   ArithmeticParameter *param);
 
-void ElementAdd(float *input0, float *input1, float *output, int element_size);
-void BroadcastAdd(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output, int element_size,
+int ElementAdd(float *input0, float *input1, float *output, int element_size);
+int BroadcastAdd(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output, int element_size,
                   ArithmeticParameter *param);
 
-void ElementSub(float *input0, float *input1, float *output, int element_size);
-void BroadcastSub(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output, int element_size,
+int ElementSub(float *input0, float *input1, float *output, int element_size);
+int BroadcastSub(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output, int element_size,
                   ArithmeticParameter *param);
 
-void ElementDiv(float *input0, float *input1, float *output, int element_size);
-void BroadcastDiv(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output, int element_size,
+int ElementDiv(float *input0, float *input1, float *output, int element_size);
+int BroadcastDiv(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output, int element_size,
                   ArithmeticParameter *param);
+
+int ElementFloorDiv(float *input0, float *input1, float *output, int element_size);
+int BroadcastFloorDiv(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                      int element_size, ArithmeticParameter *param);
+
+int ElementFloorMod(float *input0, float *input1, float *output, int element_size);
+int BroadcastFloorMod(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                      int element_size, ArithmeticParameter *param);
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_H

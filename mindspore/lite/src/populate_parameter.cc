@@ -410,6 +410,8 @@ OpParameter *PopulateParameter(const schema::Primitive *primitive) {
     case schema::PrimitiveType_Add:
     case schema::PrimitiveType_Sub:
     case schema::PrimitiveType_Div:
+    case schema::PrimitiveType_FloorDiv:
+    case schema::PrimitiveType_FloorMod:
       return reinterpret_cast<OpParameter *>(PopulateArithmetic(primitive));
     case schema::PrimitiveType_BiasAdd:
       return reinterpret_cast<OpParameter *>(new ArithmeticParameter());

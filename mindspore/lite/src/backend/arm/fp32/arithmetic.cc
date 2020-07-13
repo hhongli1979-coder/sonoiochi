@@ -125,11 +125,13 @@ int ArithmeticCPUKernel::Run() {
     // TODO alloc from alloctor
     auto tile_data0 = new float[element_num];
     auto tile_data1 = new float[element_num];
-    arithmetic_broadcast_run_(input0_data, input1_data1, tile_data0, tile_data1, output_data, element_num,
-                              arithmeticParameter_);
-
+    int ret = arithmetic_broadcast_run_(input0_data, input1_data1, tile_data0, tile_data1, output_data, element_num,
+                                        arithmeticParameter_);
     delete[] tile_data0;
     delete[] tile_data1;
+    if (ret != 0) {
+      return -1;
+    }
   } else {
     if (arithmetic_run_) {
       arithmetic_run_(input0_data, input1_data1, output_data, element_num);

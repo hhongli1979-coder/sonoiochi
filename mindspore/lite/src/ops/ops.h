@@ -290,6 +290,20 @@ class BroadcastTo : public Primitive {
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) const override;
 };
 
+class FloorDiv : public Primitive {
+ public:
+  explicit FloorDiv(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::FloorDiv *FloorDivAttribute() const { return this->primitive->value_as_FloorDiv(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
+};
+
+class FloorMod : public Primitive {
+ public:
+  explicit FloorMod(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::FloorMod *FloorModAttribute() const { return this->primitive->value_as_FloorMod(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
+};
+
 class Transpose : public Primitive {
  public:
   explicit Transpose(schema::Primitive *primitive) : Primitive(primitive){};
