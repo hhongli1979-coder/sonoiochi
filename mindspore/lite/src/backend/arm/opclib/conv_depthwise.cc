@@ -196,7 +196,7 @@ void DwConvC4(const float *input_data, const float *weight_data, const float *bi
       }
     }
     // todo check
-    PostConvFuncFp32C4(out, bias_data, OC4, out_step, out_h * out_w, conv_param->act_type_);
+    PostConvFuncFp32C4(out, bias_data, OC4, out_h * out_w, conv_param->act_type_);
   }
   // output nc4hwc4
 }
