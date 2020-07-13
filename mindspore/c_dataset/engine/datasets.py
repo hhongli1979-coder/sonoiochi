@@ -26,8 +26,11 @@ class Dataset():
     def __init__(self):
         self.cpp_dataset = None
 
-    def batch(self, batch_size, drop_remainder=False):
+    def batch(self, batch_size, drop_remainder = False):
         return BatchDataset(self, batch_size, drop_remainder)
+
+    def repeat(self, count = None):
+        return RepeatDataset(self, count)
 
     def create_dict_iterator(self):
         return DictIterator(self)
@@ -42,8 +45,14 @@ class ImageFolderDataset(SourceDataset):
             sampler = sampler.get_internal_sampler()
         self.cpp_dataset = cde.Dataset.ImageFolder(dataset_dir, decode, sampler, extensions, class_indexing)
 
-
 class BatchDataset(Dataset):
     def __init__(self, input_dataset, batch_size, drop_remainder=False):
         super().__init__()
         self.cpp_dataset = input_dataset.cpp_dataset.Batch(batch_size, drop_remainder)
+
+class RepeatDataset(Dataset):
+    def __init__(self, input_dataset, count):
+        super().__init__()
+        if count is None:
+            count = -1
+        self.cpp_dataset = input_dataset.cpp_dataset.Repeat(count)

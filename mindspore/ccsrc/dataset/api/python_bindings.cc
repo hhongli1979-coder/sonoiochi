@@ -832,12 +832,11 @@ std::string toString(const py::handle &handle) { return py::reinterpret_borrow<p
 
 std::set<std::string> toStringSet(const std::optional<py::list> list) {
   std::set<std::string> set;
-  if (not list) {
-    return set;
-  }
-  for (auto l : *list) {
-    if (!l.is_none()) {
-      (void)set.insert(py::str(l));
+  if (list) {
+    for (auto l : *list) {
+      if (!l.is_none()) {
+        (void)set.insert(py::str(l));
+      }
     }
   }
   return set;
@@ -845,17 +844,16 @@ std::set<std::string> toStringSet(const std::optional<py::list> list) {
 
 std::map<std::string, int32_t> toStringMap(const std::optional<py::dict> dict) {
   std::map<std::string, int32_t> map;
-  if (not dict) {
-    return map;
-  }
-  for (auto p : *dict) {
-    (void)map.insert(std::make_pair(toString(p.first), toInt(p.second)));
+  if (dict) {
+    for (auto p : *dict) {
+      (void)map.insert(std::make_pair(toString(p.first), toInt(p.second)));
+    }
   }
   return map;
 }
 
 void bindDatasetOps_C(py::module *m) {
-  // common objs
+  // Iterators
   (void)py::class_<api::Iterator, std::shared_ptr<api::Iterator>>(*m, "Iterator")
   .def("GetNextRow", [](api::Iterator &self) {
     TensorMap row;
@@ -867,6 +865,8 @@ void bindDatasetOps_C(py::module *m) {
     }
     return output;
   });
+
+  // base Dataset
   (void)py::class_<api::Dataset, std::shared_ptr<api::Dataset>>(*m, "Dataset")
   .def("CreateIterator", [](api::Dataset &self) { 
     return self.CreateIterator();
@@ -874,12 +874,16 @@ void bindDatasetOps_C(py::module *m) {
   .def("Batch", [](api::Dataset &self, int32_t batch_size, bool drop_remainder) {
     return self.Batch(batch_size, drop_remainder);
   }, py::arg("batch_size"), py::arg("drop_remainder") = false)
+  .def("Repeat", [](api::Dataset &self, int32_t count) {
+    return self.Repeat(count);
+  }, py::arg("count") = -1)
   .def_static("ImageFolder", [](std::string dataset_dir, bool decode, std::shared_ptr<api::SamplerObj> sampler,
                                 std::optional<py::list> extensions, std::optional<py::dict> class_indexing) {
       return api::Dataset::ImageFolder(dataset_dir, decode, sampler, toStringSet(extensions), toStringMap(class_indexing));
-  }, py::arg("dataset_dir"), py::arg("decode") = false, py::arg("sampler").none(true),
-     py::arg("extensions").none(true), py::arg("class_indexing").none(true));
+  }, py::arg("dataset_dir"), py::arg("decode") = false, py::arg("sampler") = py::none(),
+     py::arg("extensions") = py::none(), py::arg("class_indexing") = py::none());
 
+  // Samplers
   (void)py::class_<api::SamplerObj, std::shared_ptr<api::SamplerObj>>(*m, "SamplerObj")
   .def_static("RandomSampler", [](bool replacement, int64_t num_samples) {
     return api::RandomSampler(replacement, num_samples);
@@ -887,8 +891,7 @@ void bindDatasetOps_C(py::module *m) {
   
   (void)py::class_<api::RandomSamplerObj, api::SamplerObj, std::shared_ptr<api::RandomSamplerObj>>(*m, "RandomSamplerObj");
 
-  // derived classes
-
+  // derived dataset classes
   (void)py::class_<api::ImageFolderDataset, api::Dataset, std::shared_ptr<api::ImageFolderDataset>>(
   *m, "ImageFolderDataset", "to create an ImageFolderDataset");
 
