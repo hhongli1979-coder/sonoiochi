@@ -29,7 +29,7 @@ from ...dataset_mock import MindData
 from ...ops_common import nn, np, batch_tuple_tensor, build_construct_graph
 
 _current_dir = os.path.dirname(os.path.realpath(__file__)) + "/../python/test_data"
-context.set_context(mode=context.GRAPH_MODE)
+context.set_context(mode=context.GRAPH_MODE, save_graphs=True)
 
 
 def get_dataset(batch_size=1):
