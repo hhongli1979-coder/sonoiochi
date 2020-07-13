@@ -468,6 +468,13 @@ class Stack : public Primitive {
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
 };
 
+class Unique : public Primitive {
+ public:
+  explicit Unique(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::Unique *GetAttribute() const { return this->primitive->value_as_Unique(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
+};
+
 class DepthToSpace : public Primitive {
  public:
   explicit DepthToSpace(schema::Primitive *primitive) : Primitive(primitive){};

@@ -27,6 +27,12 @@
 
 namespace mindspore {
 namespace tensor {
+
+struct QuantArg {
+  double scale;
+  int32_t zeroPoint;
+};
+
 class Tensor : public MetaTensor {
  public:
   Tensor() : MetaTensor() {}
@@ -110,12 +116,17 @@ class Tensor : public MetaTensor {
 
   void decRefCount() { this->refCount--; }
 
+  void AddQuantParam(const tensor::QuantArg &quant_arg) { this->quant_params.push_back(quant_arg); }
+
+  std::vector<tensor::QuantArg> GetQuantParams() const { return this->quant_params; }
+
  protected:
   void *data_ = nullptr;
   void *device_data_ = nullptr;
   schema::NodeType tensorType;
   schema::Format format_;
   size_t refCount = 0;
+  std::vector<tensor::QuantArg> quant_params;
 };
 
 class LiteTensor : public MSTensor {

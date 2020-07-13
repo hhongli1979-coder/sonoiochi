@@ -30,6 +30,8 @@ int BroadcastMul(float *input0, float *input1, float *tile_input0, float *tile_i
 int ElementAdd(float *input0, float *input1, float *output, int element_size);
 int BroadcastAdd(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output, int element_size,
                  ArithmeticParameter *param);
+int BroadcastAddInt8(int8_t *input0, int8_t *input1, int8_t *tile_input0, int8_t *tile_input1, int8_t *output,
+                     int element_size, ArithmeticParameter *param);
 
 int ElementSub(float *input0, float *input1, float *output, int element_size);
 int BroadcastSub(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output, int element_size,
@@ -64,32 +66,32 @@ int BroadcastFloorMod(float *input0, float *input1, float *tile_input0, float *t
                       int element_size, ArithmeticParameter *param);
 
 int ElementSquaredDifference(float *input0, float *input1, float *output, int element_size);
-int BroadcastSquaredDifference(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output, int element_size,
-                 ArithmeticParameter *param);
-                 
-int ElementNotEqual(float *input0, float * input1, float *output, int element_size);
+int BroadcastSquaredDifference(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                               int element_size, ArithmeticParameter *param);
+
+int ElementNotEqual(float *input0, float *input1, float *output, int element_size);
 
 int BroadcastNotEqual(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
-                       int element_size, ArithmeticParameter *param);
-
-int ElementEqual(float *input0, float * input1, float *output, int element_size);
-
-int BroadcastEqual(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
-                    int element_size, ArithmeticParameter *param);
-
-int ElementLess(float *input0, float * input1, float *output, int element_size);
-int BroadcastLess(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
-                   int element_size, ArithmeticParameter *param);
-
-int ElementLessEqual(float *input0, float * input1, float *output, int element_size);
-int BroadcastLessEqual(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
-                        int element_size, ArithmeticParameter *param);
-
-int ElementGreater(float *input0, float * input1, float *output, int element_size);
-int BroadcastGreater(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
                       int element_size, ArithmeticParameter *param);
 
-int ElementGreaterEqual(float *input0, float * input1, float *output, int element_size);
+int ElementEqual(float *input0, float *input1, float *output, int element_size);
+
+int BroadcastEqual(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                   int element_size, ArithmeticParameter *param);
+
+int ElementLess(float *input0, float *input1, float *output, int element_size);
+int BroadcastLess(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output, int element_size,
+                  ArithmeticParameter *param);
+
+int ElementLessEqual(float *input0, float *input1, float *output, int element_size);
+int BroadcastLessEqual(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                       int element_size, ArithmeticParameter *param);
+
+int ElementGreater(float *input0, float *input1, float *output, int element_size);
+int BroadcastGreater(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                     int element_size, ArithmeticParameter *param);
+
+int ElementGreaterEqual(float *input0, float *input1, float *output, int element_size);
 int BroadcastGreaterEqual(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
-                        int element_size, ArithmeticParameter *param);
+                          int element_size, ArithmeticParameter *param);
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_H_

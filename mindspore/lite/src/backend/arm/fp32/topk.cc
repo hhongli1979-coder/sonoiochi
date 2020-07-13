@@ -57,10 +57,12 @@ kernel::LiteKernel *CpuTopKFp32KernelCreator(const std::vector<tensor::Tensor *>
   MS_ASSERT(desc.type == PrimitiveType_Tile);
   auto *kernel = new (std::nothrow) TopKCPUKernel(parameter, inputs, outputs);
   MS_EXCEPTION_IF_NULL(kernel);
+
   auto ret = kernel->Init();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << parameter->name_
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(parameter->type_));
+    delete kernel;
     return nullptr;
   }
   return kernel;

@@ -18,6 +18,7 @@
 #include "src/kernel_registry.h"
 #include "src/backend/arm/fp32/arithmetic.h"
 #include "include/errorcode.h"
+#include "src/backend/arm/int8/quantized_add.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -64,16 +65,30 @@ int ArithmeticCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuArithmeticFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                   const std::vector<tensor::Tensor *> &outputs,
-                                                   OpParameter *opParameter, const lite::Context *ctx,
-                                                   const kernel::KernelKey &desc) {
-  MS_ASSERT(opParameter != nullptr);
-
-  auto *kernel = new (std::nothrow) ArithmeticCPUKernel(opParameter, inputs, outputs);
+                                                   const std::vector<tensor::Tensor *> &outputs, OpParameter *parameter,
+                                                   const lite::Context *ctx, const kernel::KernelKey &desc) {
+  MS_ASSERT(parameter);
+  MS_ASSERT(inputs.at(0));
+  auto data_type = inputs.at(0)->data_type();
+  kernel::LiteKernel *kernel = nullptr;
+  switch (data_type) {
+    case kNumberTypeFloat32:
+      kernel = new (std::nothrow) ArithmeticCPUKernel(parameter, inputs, outputs);
+      break;
+    case kNumberTypeInt8:
+    case kNumberTypeUInt8:
+      if (desc.type == schema::PrimitiveType_Add) {
+        kernel = new (std::nothrow) QuantizedAddCPUKernel(parameter, inputs, outputs);
+      }
+      break;
+    default:
+      break;
+  }
+  MS_ASSERT(kernel);
   auto ret = kernel->Init();
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
+    MS_LOG(ERROR) << "Init kernel failed, name: " << parameter->name_
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(parameter->type_));
     delete kernel;
     return nullptr;
   }
