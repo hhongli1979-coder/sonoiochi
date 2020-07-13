@@ -19,6 +19,43 @@
 
 namespace mindspore::lite {
 int Pooling::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const {
+  MS_EXCEPTION_IF_NULL(this->primitive);
+  auto input = inputs_.front();
+  MS_EXCEPTION_IF_NULL(input);
+  auto output = outputs_.front();
+  MS_EXCEPTION_IF_NULL(output);
+  int input_h = input->shape().at(1);
+  int input_w = input->shape().at(2);
+
+  auto pooling_prim = this->primitive->value_as_Pooling();
+  MS_EXCEPTION_IF_NULL(pooling_prim);
+  if (pooling_prim->global()) {
+    set_window_h(pooling_prim->windowH());
+    set_window_w(pooling_prim->windowW());
+  }
+
+  // todo: fmk type
+  int output_h = 0;
+  int output_w = 0;
+  auto round_mode = pooling_prim->roundMode();
+  if (round_mode == schema::RoundMode_FLOOR) {
+    output_h =
+      std::floor((input_h + pooling_prim->padUp() + pooling_prim->padDown() - window_h_) / pooling_prim->strideH() + 1);
+    output_w = std::floor(
+      (input_w + pooling_prim->padLeft() + pooling_prim->padRight() - window_w_) / pooling_prim->strideW() + 1);
+  } else if (round_mode == schema::RoundMode_CEIL) {
+    output_h =
+      std::ceil((input_h + pooling_prim->padUp() + pooling_prim->padDown() - window_h_) / pooling_prim->strideH() + 1);
+    output_w = std::ceil(
+      (input_w + pooling_prim->padLeft() + pooling_prim->padRight() - window_w_) / pooling_prim->strideW() + 1);
+  } else {
+    MS_LOG(ERROR) << "unsupported  round mode.";
+  }
+  auto input_shape = input->shape();
+  input_shape.at(1) = output_h;
+  input_shape.at(2) = output_w;
+  output->set_shape(input_shape);
+  output->set_data_type(input->data_type());
   return RET_ERROR;
 };
 }  // namespace mindspore::lite
