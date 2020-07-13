@@ -185,6 +185,11 @@ void DFunctor::BackPropagate(const CNodePtr &cnode_morph, const CNodePtr &k_app,
 
 // Map a morphism.
 AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
+  auto node_adjoint_found = anfnode_to_adjoin_.find(morph);
+  if (node_adjoint_found != anfnode_to_adjoin_.end()) {
+    return node_adjoint_found->second;
+  }
+  
   // MapMorphism All type except CNode should already be mapped by MapObject.
   if (!morph->isa<CNode>()) {
     return nullptr;
@@ -224,6 +229,7 @@ AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
   auto foward_app = k_graph_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), k_app, NewValueNode(0)});
   // K:: cnode -> forward_app
   auto node_adjoint = std::make_shared<Adjoint>(morph, foward_app, tape_);
+  MS_LOG(WARNING) << "Update adjoint --" << node_adjoint->primal().get() << " for node " << node_adjoint->primal()->DebugString() << " for graph " << primal_graph_->ToString();
   UpdateAdjoint(node_adjoint);
   anfnode_to_adjoin_[morph] = node_adjoint;
   if (cnode_morph->stop_gradient()) {
@@ -455,7 +461,10 @@ AnfNodePtr DFunctor::MapToK(const AnfNodePtr &primal) {
 
 bool DFunctor::IsInScope(const AnfNodePtr &node) {
   return std::any_of(scope_.begin(), scope_.end(),
-                     [&](const FuncGraphPtr &graph) { return node->func_graph() == graph; });
+                     [&](const FuncGraphPtr &graph) {
+                       MS_LOG(WARNING)<<"ScopeCompare" << (node->func_graph() == graph) << "node-"<<node->DebugString() << "---->" <<graph->ToString();
+                       return node->func_graph() == graph;
+                        });
 }
 
 void DFunctor::MapFvObject() {
@@ -470,9 +479,10 @@ void DFunctor::MapFvObject() {
     if (parent_adjoint != nullptr) {
       adjoint = std::make_shared<Adjoint>(node, parent_adjoint->k(), tape_);
     } else {
-      if (is_top_ || node->isa<Parameter>() || !IsInScope(node)) {
+      if (is_top_ || node->isa<Parameter>()) {
         // Out of ad scope, add adjoint for free variables.
         adjoint = std::make_shared<Adjoint>(node, node, tape_);
+        MS_LOG(WARNING) << "Update adjoint --" << adjoint->primal().get() << " for node " << adjoint->primal()->DebugString() << " for graph " << primal_graph_->ToString();
         UpdateAdjoint(adjoint);
       } else {
         MS_LOG(DEBUG) << "MapFvObject fail to find parent adjoint for nontop fv " << node->ToString() << ".";
@@ -492,6 +502,7 @@ void DFunctor::MapParamObject() {
     ScopeGuard scope_guard(p->scope());
     MS_LOG(DEBUG) << "MapParamObject parameter " << p->ToString() << ".";
     auto adjoint = std::make_shared<Adjoint>(p, MapToK(p), tape_);
+    MS_LOG(WARNING) << "Update adjoint --" << adjoint->primal().get() << " for node " << adjoint->primal()->DebugString() << " for graph " << primal_graph_->ToString();
     UpdateAdjoint(adjoint);
     anfnode_to_adjoin_[p] = adjoint;
   }
@@ -515,6 +526,7 @@ void DFunctor::MapValueObject() {
     }
     MS_LOG(DEBUG) << "MapValueObject node " << node->ToString() << ".";
     auto adjoint = std::make_shared<Adjoint>(node, MapToK(node), tape_);
+    MS_LOG(WARNING) << "Update adjoint --" << adjoint->primal().get() << " for node " << adjoint->primal()->DebugString() << " for graph " << primal_graph_->ToString();
     UpdateAdjoint(adjoint);
     anfnode_to_adjoin_[node] = adjoint;
   }
@@ -531,8 +543,9 @@ void DFunctor::MapObject() {
 void DFunctor::UpdateAdjoint(const AdjointPtr &adjoint_definition) {
   auto primal = adjoint_definition->primal();
   if (anfnode_to_adjoin_definition_.find(primal) != anfnode_to_adjoin_definition_.end()) {
-    MS_LOG(EXCEPTION) << "UpdateAdjoint adjoint definition already exists " << primal_graph_->ToString() << " "
-                      << primal->ToString() << ".";
+    MS_LOG(WARNING) << "UpdateAdjoint adjoint definition already exists " <<primal.get() <<  primal_graph_->ToString() << " "
+                      << primal->DebugString() << ".";
+    return;
   }
   anfnode_to_adjoin_definition_[primal] = adjoint_definition;
   // Update k hole for primal.
