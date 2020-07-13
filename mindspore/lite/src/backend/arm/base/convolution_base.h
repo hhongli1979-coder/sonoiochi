@@ -77,14 +77,6 @@ void ConvInferShape(ConvParameter *param, int input_h, int input_w, int *output_
 
 void CalculateOutActivationRange(uint8_t &out_min, uint8_t &out_max, ConvParameter *conv_param);
 
-inline void ConvPostFunc(float *src_data, const float *bias_data, int out_channel, float fp_out_act_min,
-                         float fp_out_act_max) {
-  for (int i = 0; i < out_channel; i++) {
-    src_data[i] += bias_data[i];
-    src_data[i] = src_data[i] > fp_out_act_min ? src_data[i] : fp_out_act_min;
-    src_data[i] = src_data[i] < fp_out_act_max ? src_data[i] : fp_out_act_max;
-  }
-}
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_CONVOLUTION_BASE_H_

@@ -105,7 +105,7 @@ void ConvInferShape(ConvParameter *param, int input_h, int input_w, int *output_
 }
 
 void CalculateOutActivationRange(uint8_t &out_min, uint8_t &out_max, ConvParameter *conv_param) {
-  // todo activation fusion
+  // todo
   auto minimum = std::numeric_limits<uint8_t>::min();
   auto maximum = std::numeric_limits<uint8_t>::max();
 

@@ -36,13 +36,21 @@ class Convolution3x3CPUKernel : public ConvolutionBaseCPUKernel {
     free(block_unit_buffer_);
     free(tmp_dst_buffer_);
     free(tmp_out_);
+    if (nhwc4_input_ != nullptr) {
+      free(nhwc4_input_);
+    }
   };
 
   int Init() override;
   int ReSize() override;
   int Run() override;
+  float * ChooseInput();
+  void InitTmpBuffer();
+  int CheckLayout(tensor::Tensor *input_tensor);
 
  private:
+  int ic_remainder_{};
+  float *nhwc4_input_ = nullptr;
   float *transformed_filter_addr_{};
   float *tile_buffer_{};
   float *block_unit_buffer_{};
