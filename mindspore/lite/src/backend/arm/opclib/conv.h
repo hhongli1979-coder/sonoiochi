@@ -55,11 +55,12 @@ void Conv3x3Fp16(float16_t *input_data, float16_t *transed_weight, const float16
 #endif
 
 // int8 convolution common
-void ConvInt8(uint8_t *input_data, int8_t *packed_weight, const int32_t *bias_data, uint8_t *output_data,
-              ConvParameter *conv_param);
+void ConvInt8(uint8_t *input_data, int8_t *packed_input, int8_t *packed_weight, const int32_t *bias_data,
+              int32_t *tmp_dst, uint8_t *tmp_out, uint8_t *output_data, int32_t *input_sum, ConvParameter *conv_param);
 
 // int8 convolution 3x3
 void Conv3x3Int8(int16_t *input_data, int16_t *transed_weight, const int32_t *bias_data, uint8_t *output_data,
+                 int16_t *tile_buffer, int16_t *block_unit_buffer, int32_t *tmp_dst_buffer, uint8_t *tmp_out,
                  ConvParameter *conv_param);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_H

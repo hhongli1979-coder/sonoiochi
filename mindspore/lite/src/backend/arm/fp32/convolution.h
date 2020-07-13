@@ -43,7 +43,7 @@ class ConvolutionCPUKernel : public ConvolutionBaseCPUKernel {
   int ReSize() override;
   int Run() override;
   float * ChooseInput();
-  int CheckLayout(tensor::Tensor *input_tensor);
+  static int CheckLayout(tensor::Tensor *input_tensor);
 
  private:
   int ic_remainder_{};

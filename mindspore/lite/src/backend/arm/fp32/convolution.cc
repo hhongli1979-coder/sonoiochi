@@ -26,17 +26,16 @@ using mindspore::schema::PrimitiveType_Conv2D;
 namespace mindspore::kernel {
 int ConvolutionCPUKernel::Init() {
   ConvolutionBaseCPUKernel::Init();
-  auto conv_param = (ConvParameter *)opParameter;
   int tile_num = 8;
   int inchannel_block = 4;
-  int kernel_h = conv_param->kernel_h_;
-  int kernel_w = conv_param->kernel_w_;
-  int in_batch = conv_param->input_batch_;
-  int in_channel = conv_param->input_channel_;
+  int kernel_h = conv_param_->kernel_h_;
+  int kernel_w = conv_param_->kernel_w_;
+  int in_batch = conv_param_->input_batch_;
+  int in_channel = conv_param_->input_channel_;
   int ic4 = UP_DIV(in_channel, C4NUM);
-  int in_h = conv_param->input_h_;
-  int in_w = conv_param->input_w_;
-  int out_channel = conv_param->output_channel_;
+  int in_h = conv_param_->input_h_;
+  int in_w = conv_param_->input_w_;
+  int out_channel = conv_param_->output_channel_;
   int oc8 = UP_DIV(out_channel, C8NUM);
   int kernel_block = UP_DIV(out_channel, tile_num);
   int channel_block = UP_DIV(in_channel, inchannel_block);
@@ -60,11 +59,11 @@ int ConvolutionCPUKernel::Init() {
   }
 
   // malloc packed_inputs
-  int output_count = conv_param->output_h_ * conv_param->output_w_;
+  int output_count = conv_param_->output_h_ * conv_param_->output_w_;
   int output_tile_count = UP_DIV(output_count, tile_num);
   int unit_size = kernel_plane * channel_block * C4NUM;
   int packed_input_size = output_tile_count * tile_num * unit_size;
-  packed_input_ = (float *)malloc(in_batch * packed_input_size * sizeof(float));
+  packed_input_ = reinterpret_cast<float *>(malloc(in_batch * packed_input_size * sizeof(float)));
   memset(packed_input_, 0, in_batch * packed_input_size * sizeof(float));
   ic_remainder_ = in_channel % C4NUM;
   if (ic_remainder_ != 0) {
@@ -75,7 +74,7 @@ int ConvolutionCPUKernel::Init() {
   }
 
   // tmp out
-  tmp_output_block_ = (float *)malloc(tile_num * out_channel * sizeof(float));
+  tmp_output_block_ = reinterpret_cast<float *>(malloc(tile_num * out_channel * sizeof(float)));
   return 0;
 }
 
@@ -102,11 +101,10 @@ int ConvolutionCPUKernel::CheckLayout(tensor::Tensor *input_tensor) {
 }
 
 float *ConvolutionCPUKernel::ChooseInput() {
-  auto conv_param = (ConvParameter *)opParameter;
-  int in_batch = conv_param->input_batch_;
-  int in_h = conv_param->input_h_;
-  int in_w = conv_param->input_w_;
-  int in_channel = conv_param->input_channel_;
+  int in_batch = conv_param_->input_batch_;
+  int in_h = conv_param_->input_h_;
+  int in_w = conv_param_->input_w_;
+  int in_channel = conv_param_->input_channel_;
 
   auto input_tensor = inputs_.at(kInputIndex);
   auto ret = CheckLayout(input_tensor);
@@ -137,27 +135,8 @@ int ConvolutionCPUKernel::Run() {
   auto output_addr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
 
   ConvFp32(input_addr, packed_input_, packed_weight_, reinterpret_cast<float *>(bias_data_), tmp_output_block_,
-           output_addr, (ConvParameter *)opParameter);
+           output_addr, conv_param_);
   return 0;
 }
 
-kernel::LiteKernel *CpuConvFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                             const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
-                                             const lite::Context *ctx, const kernel::KernelKey &desc) {
-  MS_ASSERT(opParameter != nullptr);
-  MS_ASSERT(desc.type == schema::PrimitiveType_Conv2D);
-  //  parameter->name = opDef.name()->str().data();
-  //  parameter->type = opDef.attr_type();
-  auto *kernel = new ConvolutionCPUKernel((OpParameter *)opParameter, inputs, outputs);
-
-  auto ret = kernel->Init();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
-    return nullptr;
-  }
-  return kernel;
-}
-
-REG_OP(kCPU, PrimitiveType_Conv2D, CpuConvFp32KernelCreator)
 }  // namespace mindspore::kernel

@@ -32,15 +32,24 @@ class ConvolutionInt8CPUKernel : public ConvolutionBaseCPUKernel {
   ~ConvolutionInt8CPUKernel() override {
     delete conv_param_;
     free(packed_weight_);
+    free(packed_input_);
+    free(input_sum_);
+    free(tmp_dst_);
+    free(tmp_out_);
   };
 
   int Init() override;
   int ReSize() override;
   int Run() override;
+  void InitTmpBuffer();
 
  private:
   ConvParameter *conv_param_{};
   int8_t *packed_weight_;
+  int8_t *packed_input_;
+  int32_t *input_sum_;
+  int32_t *tmp_dst_;
+  uint8_t *tmp_out_;
 };
 }  // namespace mindspore::kernel
 

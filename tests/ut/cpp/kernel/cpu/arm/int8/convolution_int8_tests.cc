@@ -113,7 +113,7 @@ void InitConvParamInt83x3(ConvParameter *conv_param) {
   InitQuantParam(conv_param);
 }
 
-TEST_F(TestConvolutionInt8, ConvInt8) {
+TEST_F(TestConvolutionInt8, Conv) {
   auto conv_param = new ConvParameter();
   InitConvParamInt8(conv_param);
 
@@ -146,6 +146,29 @@ TEST_F(TestConvolutionInt8, ConvInt8) {
     bias_data[i] += filter_zp * input_zp * c4_kernel_plane_size - weight_sum[i] * input_zp;
   }
 
+  // init tmp buffer
+  int thread_count = 1;
+  int tile_n = 24;
+  int output_count = conv_param->output_h_ * conv_param->output_w_;
+  int output_tile_count = UP_DIV(output_count, tile_n);
+
+  int inchannel_block = C4NUM;
+  int channel_block = UP_DIV(conv_param->input_channel_, inchannel_block);
+  int kernel_plane = conv_param->kernel_h_ * conv_param->kernel_w_;
+  int unit_size = kernel_plane * channel_block * inchannel_block;
+  int packed_input_size = output_tile_count * tile_n * unit_size;
+
+  auto packed_input = reinterpret_cast<int8_t *>(malloc(conv_param->input_batch_ * packed_input_size));
+  memset(packed_input, 0, conv_param->input_batch_ * packed_input_size);
+  auto input_sum = reinterpret_cast<int32_t *>(malloc(tile_n * thread_count * sizeof(int32_t)));
+  memset(input_sum, 0, tile_n * thread_count * sizeof(int32_t));
+  size_t tmp_dst_size = thread_count * tile_n * conv_param->output_channel_ * sizeof(int32_t);
+  auto tmp_dst = reinterpret_cast<int32_t *>(malloc(tmp_dst_size));
+  memset(tmp_dst, 0, tmp_dst_size);
+
+  auto tmp_out = reinterpret_cast<uint8_t *>(malloc(tile_n * conv_param->output_channel_));
+
+  // input
   auto input_data = reinterpret_cast<uint8_t *>(malloc(16));
   std::vector<uint8_t> in_data = {78, 146, 142, 169, 215, 214, 100, 225, 186, 255, 82, 50, 48, 125, 255, 232};
   memcpy(input_data, in_data.data(), 16);
@@ -158,7 +181,7 @@ TEST_F(TestConvolutionInt8, ConvInt8) {
   printf("Calculating runtime cost...\n");
   uint64_t time_avg = 0;
   auto time_start = mindspore::lite::GetTimeUs();
-  ConvInt8(input_data, packed_weight, bias_data, output_data, conv_param);
+  ConvInt8(input_data, packed_input, packed_weight, bias_data, tmp_dst, tmp_out, output_data, input_sum, conv_param);
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;
   time_avg += cost;
@@ -179,6 +202,10 @@ TEST_F(TestConvolutionInt8, ConvInt8) {
     std::cout << "TestConvolutionInt8 Conv passed !!" << std::endl;
   }
 
+  free(packed_input);
+  free(tmp_dst);
+  free(tmp_out);
+  free(input_sum);
   free(packed_weight);
   free(bias_data);
   delete conv_param;
@@ -192,7 +219,9 @@ TEST_F(TestConvolutionInt8, Conv3x3) {
   // prepare stage
   auto conv_param = new ConvParameter();
   InitConvParamInt83x3(conv_param);
+  conv_param->quant_arg_.input_zero_point_ = 160;
 
+  // weight
   auto weight_data = reinterpret_cast<uint8_t *>(malloc(9 * 8 * 4 * sizeof(uint8_t)));
   std::vector<uint8_t> uint_weight = {
     165, 49,  131, 247, 131, 137, 213, 151, 80,  92,  75,  28,  140, 87,  177, 133, 24,  155, 110, 66,  183, 139, 15,
@@ -215,12 +244,11 @@ TEST_F(TestConvolutionInt8, Conv3x3) {
   memset(transformed_weight_data, 0, transformed_size * sizeof(int16_t));
   kernel::ProcessFilterUint8(weight_data, transformed_weight_data, conv_param);
 
-  // runtime part
-  printf("Calculating runtime cost...\n");
-  uint64_t time_avg = 0;
-  size_t output_data_size =
-    conv_param->output_batch_ * conv_param->output_channel_ * conv_param->output_h_ * conv_param->output_w_;
+  // bias
+  auto bias_data = reinterpret_cast<int32_t *>(malloc(UP_DIV(conv_param->output_channel_, 4) * 4 * sizeof(int32_t)));
+  memset(bias_data, 0, UP_DIV(conv_param->output_channel_, 4) * 4 * sizeof(int32_t));
 
+  // input
   auto input_data = reinterpret_cast<uint8_t *>(malloc(8 * 6 * 6));
   std::vector<uint8_t> in_data = {
     204, 192, 158, 224, 111, 220, 48,  244, 43,  199, 113, 173, 159, 206, 110, 15,  111, 228, 51,  156, 72,  117, 209,
@@ -240,19 +268,50 @@ TEST_F(TestConvolutionInt8, Conv3x3) {
   auto new_input_data = new int16_t[2 * 8 * 28 * 28]{0};
   PackInputToC8Int8(input_data, new_input_data, conv_param);
 
-  auto bias_data = reinterpret_cast<int32_t *>(malloc(UP_DIV(conv_param->output_channel_, 4) * 4 * sizeof(int32_t)));
-  memset(bias_data, 0, UP_DIV(conv_param->output_channel_, 4) * 4 * sizeof(int32_t));
+  // init tmp buffer
+  int thread_count = 1;
+  int ic8 = UP_DIV(conv_param->input_channel_, C8NUM);
+  int oc4 = UP_DIV(conv_param->output_channel_, C4NUM);
 
+  size_t tile_buffer_size = thread_count * TILE_NUM * 16 * ic8 * C8NUM * sizeof(int16_t);
+  auto tile_buffer = reinterpret_cast<int16_t *>(malloc(tile_buffer_size));
+  memset(tile_buffer, 0, tile_buffer_size);
+
+  size_t block_unit_buffer_size = thread_count * 4 * 4 * C8NUM * sizeof(int16_t);
+  auto block_unit_buffer = reinterpret_cast<int16_t *>(malloc(block_unit_buffer_size));
+  memset(block_unit_buffer, 0, block_unit_buffer_size);
+
+  size_t tmp_dst_buffer_size = thread_count * TILE_NUM * 16 * oc4 * C4NUM * sizeof(int32_t);
+  auto tmp_dst_buffer = reinterpret_cast<int32_t *>(malloc(tmp_dst_buffer_size));
+  memset(tmp_dst_buffer, 0, tmp_dst_buffer_size);
+
+  int output_batch = conv_param->output_batch_;
+  int output_w = conv_param->output_w_;
+  int output_h = conv_param->output_h_;
+  size_t tmp_out_size = oc4 * C4NUM * output_batch * output_w * output_h * sizeof(uint8_t);
+  auto tmp_out = reinterpret_cast<uint8_t *>(malloc(tmp_out_size));
+  memset(tmp_out, 0, tmp_out_size);
+
+  // output
+  size_t output_data_size =
+    conv_param->output_batch_ * conv_param->output_channel_ * conv_param->output_h_ * conv_param->output_w_;
   auto output_data = new uint8_t[output_data_size];
+
+  // runtime part
+  printf("Calculating runtime cost...\n");
+  uint64_t time_avg = 0;
+
   // warm up loop
   for (int i = 0; i < 3; i++) {
-    Conv3x3Int8(new_input_data, transformed_weight_data, bias_data, output_data, conv_param);
+    Conv3x3Int8(new_input_data, transformed_weight_data, bias_data, output_data, tile_buffer, block_unit_buffer,
+                tmp_dst_buffer, tmp_out, conv_param);
   }
 
   int loop_count = 20;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
-    Conv3x3Int8(new_input_data, transformed_weight_data, bias_data, output_data, conv_param);
+    Conv3x3Int8(new_input_data, transformed_weight_data, bias_data, output_data, tile_buffer, block_unit_buffer,
+                tmp_dst_buffer, tmp_out, conv_param);
   }
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;
@@ -272,6 +331,10 @@ TEST_F(TestConvolutionInt8, Conv3x3) {
   free(input_data);
   free(weight_data);
   free(bias_data);
+  free(tile_buffer);
+  free(block_unit_buffer);
+  free(tmp_dst_buffer);
+  free(tmp_out);
   MS_LOG(INFO) << "TestConvolutionInt8 Conv3x3 passed";
 }
 }  // namespace mindspore
