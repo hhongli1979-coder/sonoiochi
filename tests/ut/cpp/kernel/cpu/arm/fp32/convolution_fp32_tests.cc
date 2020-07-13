@@ -537,7 +537,7 @@ TEST_F(TestConvolutionFp32, Conv1x1Test) {
   int thread_hw_stride_ = UP_DIV(matmul_param_->row_, thread_count_);
   int thread_oc4_stride_ = UP_DIV(matmul_param_->col_, thread_count_);
 
-  float out_buf[oc4] = {0};
+  float out_buf[256] = {0};
   for (int batch_index = 0; batch_index < 1; batch_index++) {
     /* Pre1x1Trans */
     float *output_ptr_ = out_buf + batch_index * matmul_param_->col_ * matmul_param_->c_stride_;
