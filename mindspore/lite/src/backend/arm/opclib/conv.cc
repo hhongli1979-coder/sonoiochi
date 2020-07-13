@@ -640,39 +640,3 @@ void Conv3x3Int8(int16_t *input_data, int16_t *transed_weight, const int32_t *bi
   free(tmp_dst_buffer);
   free(tmp_out);
 }
-
-void DwConv(const float *input_data, const float *weight_data, const float *bias_data, float *output_data,
-            ConvParameter *conv_param) {
-  // only implement by c
-  for (int b = 0; b < conv_param->output_batch_; b++) {
-    for (int oh = 0; oh < conv_param->output_h_; oh++) {
-      for (int ow = 0; ow < conv_param->output_w_; ow++) {
-        for (int c = 0; c < conv_param->output_channel_; c++) {
-          auto dst_offest = b * conv_param->output_h_ * conv_param->output_w_ * conv_param->output_channel_ +
-                            oh * conv_param->output_w_ * conv_param->output_channel_ +
-                            ow * conv_param->output_channel_ + c;
-          for (int kh = 0; kh < conv_param->kernel_h_; kh++) {
-            auto ih = oh * conv_param->stride_h_ + kh * conv_param->dilation_h_ - conv_param->pad_h_;
-            if (ih >= 0 && ih < conv_param->input_h_) {
-              for (int kw = 0; kw < conv_param->kernel_w_; kw++) {
-                auto iw = ow * conv_param->stride_w_ + kw * conv_param->dilation_w_ - conv_param->pad_w_;
-                if (iw >= 0 && iw < conv_param->input_w_) {
-                  auto src_offest = b * conv_param->input_h_ * conv_param->input_w_ * conv_param->input_channel_ +
-                                    ih * conv_param->input_w_ * conv_param->input_channel_ +
-                                    iw * conv_param->input_channel_ + c;
-                  auto weight_offest = kh * conv_param->kernel_w_ * conv_param->output_channel_ +
-                                       kw * conv_param->output_channel_ + c;  // ic = gruop
-                  //                  auto weight_offest =
-                  //                    c * conv_param->kernel_h_ * conv_param->kernel_w_ + kh * conv_param->kernel_w_ +
-                  //                    kw; // oc = group
-                  output_data[dst_offest] += input_data[src_offest] * weight_data[weight_offest];
-                }
-              }
-            }
-          }
-          output_data[dst_offest] += bias_data[c];
-        }
-      }
-    }
-  }
-}

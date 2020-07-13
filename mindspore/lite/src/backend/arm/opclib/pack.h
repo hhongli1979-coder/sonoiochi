@@ -55,6 +55,8 @@ void PackWeightToC8Int8(const uint8_t *origin_weight_data, int16_t *packed_weigh
 
 void PackNHWCToC4Fp32(const float *src, float *dst, int batch, int plane, int channel);
 
+void PackNCHWToC4Fp32(const float *src, float *dst, int batch, int plane, int channel);
+
 inline void UnpackHwcToChwFp32(float *src_ptr, float *dst_ptr, int channel, int h, int w) {
   int cur = 0;
   for (int i = 0; i < channel; i++) {

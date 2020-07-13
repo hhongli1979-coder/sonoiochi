@@ -172,6 +172,7 @@ set(TEST_KERNEL_SRC
         ${LITE_DIR}/src/backend/arm/opclib/strassen_matmul.cc
         ${LITE_DIR}/src/backend/arm/opclib/winograd_transform.cc
         ${LITE_DIR}/src/backend/arm/opclib/conv.cc
+        ${LITE_DIR}/src/backend/arm/opclib/conv_depthwise.cc
         ${LITE_DIR}/src/backend/arm/opclib/arithmetic.cc
         ${LITE_DIR}/src/backend/arm/opclib/fullconnection.cc
         ${LITE_DIR}/src/backend/arm/opclib/quantization/quantize.cc

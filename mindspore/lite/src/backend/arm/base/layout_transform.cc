@@ -80,6 +80,7 @@ void LayoutTransformFp32(FormatConvertOption option, const float *src, float *ds
     case NCHWToNHWC:
       break;
     case NCHWToNC4HW4:
+      PackNCHWToC4Fp32(src, dst, batch, plane, channel);
       break;
     case NC4HW4ToNCHW:
       break;
