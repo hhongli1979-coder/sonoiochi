@@ -192,20 +192,19 @@ void TfliteModelParser::SetGraphTensorIndex(const mindspore::lite::TensorCache &
       subGraphDef->outputIndex.emplace_back(outputIndex);
     }
   }
-  return;
 }
 
-schema::MetaGraphT *TfliteModelParser::Parse(const std::string &modelFile, const std::string &weightFile) {
+FuncGraphPtr TfliteModelParser::Parse(const std::string &modelFile, const std::string &weightFile) {
   std::unique_ptr<schema::MetaGraphT> dst_graph(new schema::MetaGraphT());
   if (ValidateFileStr(modelFile, ".tflite") != RET_OK) {
     //MS_LOGE("INPUT ILLEGAL: modelFile must be *.tflite");
-    return dst_graph.release();
+    return nullptr;
   }
   std::unique_ptr<tflite::ModelT> tflite_model(new tflite::ModelT());
   tflite_model = ReadTfliteModelFromFlat(modelFile.c_str());
   if (tflite_model == nullptr) {
     //MS_LOGE("read tflite model failed");
-    return dst_graph.release();
+    return nullptr;
   }
   TensorCache tensorCache;
   for (const auto &tflite_subgraph : tflite_model->subgraphs) {
@@ -240,7 +239,7 @@ schema::MetaGraphT *TfliteModelParser::Parse(const std::string &modelFile, const
     SetGraphTensorIndex(tensorCache, subGraph.get());
     SetAllTensors(tensorCache, subGraph.get());
   }
-  return dst_graph.release();
+  return Fb2Anf(dst_graph.release());
 }
 }  // namespace lite
 }  // namespace mindspore

@@ -14,15 +14,19 @@
  * limitations under the License.
  */
 
-#ifndef PREDICT_COMMON_COMMON_H_
-#define PREDICT_COMMON_COMMON_H_
+#ifndef MINDSPORE_ANF_NODE_PARSER_H
+#define MINDSPORE_ANF_NODE_PARSER_H
 
-#include <string>
+#include "ir/anf.h"
+#include "schema/inner/model_generated.h"
+namespace mindspore::lite {
+class AnfNodeParser {
+ public:
+  AnfNodeParser() = default;
+  virtual ~AnfNodeParser() = default;
+  virtual int Parse(CNodePtr cnodePtr, schema::CNodeT *node, std::vector<schema::TensorT *> *outputs) = 0;
+};
 
-namespace mindspore {
-namespace lite {
-static const char *DELIM_SLASH = "/";
-}  // namespace lite
-}  // namespace mindspore
+}  // namespace mindspore::lite
 
-#endif  // PREDICT_COMMON_COMMON_H_
+#endif  // MINDSPORE_ANF_NODE_PARSER_H

@@ -20,16 +20,6 @@ namespace mindspore {
 namespace lite {
 OnnxConverter::OnnxConverter() {
   modelParser = new OnnxModelParser();
-  transform = new GraphDefTransform();
-}
-
-OnnxConverter::~OnnxConverter() {
-  if (modelParser) {
-    delete modelParser;
-  }
-  if (transform) {
-    delete transform;
-  }
 }
 }  // namespace lite
 }  // namespace mindspore

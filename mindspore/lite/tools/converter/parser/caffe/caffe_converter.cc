@@ -21,9 +21,6 @@ namespace mindspore {
 namespace lite {
 CaffeConverter::CaffeConverter() {
   modelParser = new CaffeModelParser();
-  //transform = new GraphDefTransform();
 }
-
-CaffeConverter::~CaffeConverter() {}
 }  // namespace lite
 }  // namespace mindspore

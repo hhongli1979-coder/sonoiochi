@@ -1,0 +1,58 @@
+
+#include "src/ops/ops.h"
+
+namespace mindspore::lite {
+Primitive *Primitive::CreatePrimitive(schema::Primitive *primitive) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto op_type = primitive->value_type();
+  switch (op_type) {
+    case schema::PrimitiveType_SoftMax:
+      return new lite::SoftMax(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Activation:
+      return new lite::Activation(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Conv2D:
+      return new lite::Conv2D(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Reduce:
+      return new lite::Reduce(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Pooling:
+      return new lite::Pooling(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_DepthwiseConv2D:
+      return new lite::DepthwiseConv2D(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_FusedBatchNorm:
+      return new lite::FusedBatchNorm(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_FullConnection:
+      return new lite::FullConnection(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Power:
+      return new lite::Power(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Range:
+      return new lite::Range(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Mul:
+      return new lite::Mul(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Add:
+      return new lite::Add(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Sub:
+      return new lite::Sub(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Div:
+      return new lite::Div(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_BiasAdd:
+      return new lite::BiasAdd(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_ExpandDims:
+      return new lite::ExpandDims(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_ArgMax:
+      return new lite::ArgMax(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_ArgMin:
+      return new lite::ArgMin(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Cast:
+      return new lite::Cast(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Ceil:
+      return new lite::Ceil(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Concat:
+      return new lite::Concat(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Fill:
+      return new lite::Fill(const_cast<schema::Primitive *>(primitive));
+    default:
+      break;
+  }
+  return nullptr;
+}
+}  // namespace mindspore::lite

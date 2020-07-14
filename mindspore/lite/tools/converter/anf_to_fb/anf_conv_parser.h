@@ -1,5 +1,7 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
+ *
+ * Copyright 2019 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,21 +16,16 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_TOOLS_LITE_CONVERTER_PARSER_MS_MS_CONVERTER_H_
-#define MINDSPORE_CCSRC_TOOLS_LITE_CONVERTER_PARSER_MS_MS_CONVERTER_H_
-
-#include <string>
-#include <memory>
-#include "tools/converter/converter.h"
-#include "tools/converter/graphdef_transform.h"
-
+#ifndef MINDSPORE_ANF_CONV_PARSER_H
+#define MINDSPORE_ANF_CONV_PARSER_H
+#include "anf_node_parser.h"
 namespace mindspore::lite {
-class MSConverter : public Converter {
+class AnfConvParser : public AnfNodeParser {
  public:
-  MSConverter();
-
-  virtual ~MSConverter();
+  AnfConvParser() = default;
+  ~AnfConvParser() override = default;
+  int Parse(CNodePtr cnodePtr, schema::CNodeT *node, std::vector<schema::TensorT *> *outputs) override;
 };
-}  // namespace mindspore
+}  // namespace mindspore::lite
 
-#endif  // MINDSPORE_CCSRC_TOOLS_LITE_CONVERTER_PARSER_MS_MS_CONVERTER_H_
+#endif  // MINDSPORE_ANF_CONV_PARSER_H

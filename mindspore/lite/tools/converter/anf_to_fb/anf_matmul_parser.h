@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2019 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,20 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#ifndef MINDSPORE_ANF_MATMUL_PARSER_H
+#define MINDSPORE_ANF_MATMUL_PARSER_H
+#include "anf_node_parser.h"
+namespace mindspore::lite {
+class AnfMatmulParser : public AnfNodeParser {
+ public:
+  AnfMatmulParser() = default;
+  ~AnfMatmulParser() override = default;
+  int Parse(CNodePtr cnodePtr, schema::CNodeT *node, std::vector<schema::TensorT *> *outputs) override;
+};
+}  // namespace mindspore::lite
 
-#include <iostream>
-#include "tools/converter/parser/ms/ms_model_parser.h"
-#include "tools/converter/common/storage.h"
-
-namespace mindspore {
-namespace lite {
-MsModelParser::MsModelParser() {}
-
-MsModelParser::~MsModelParser() {}
-
-MetaGraphT *MsModelParser::Parse(const std::string &modelFile, const std::string &weightFile) {
-  Storage storage;
-  return storage.Load(modelFile);
-}
-}  // namespace lite
-}  // namespace mindspore
+#endif  // MINDSPORE_ANF_MATMUL_PARSER_H
