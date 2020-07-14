@@ -83,7 +83,7 @@ int LiteSession::ConvertKernels(const lite::Model *model, Context *context) {
     }
     const auto *primitive = model->GetOp(cNode->name()->str());
     if (primitive == nullptr) {
-      MS_LOG(ERROR) << "Op " << cNode->name()->str() << "should exist in model";
+      MS_LOG(ERROR) << "Op " << cNode->name()->str() << " should exist in model";
       return RET_ERROR;
     }
     auto ret = primitive->InferShape(inputs, outputs);
