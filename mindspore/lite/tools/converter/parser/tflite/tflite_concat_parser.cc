@@ -36,6 +36,7 @@ STATUS TfliteConcatParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflit
   attr->n = tfliteOp->inputs.size();
 
   if (op != nullptr) {
+    op->primitive = std::make_unique<schema::PrimitiveT>();
     op->primitive->value.type = schema::PrimitiveType_Concat;
     op->primitive->value.value = attr.release();
   }

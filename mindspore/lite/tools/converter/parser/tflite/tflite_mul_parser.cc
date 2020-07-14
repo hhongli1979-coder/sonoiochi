@@ -34,6 +34,7 @@ STATUS TfliteMulParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp
   //    tfliteAttr->fused_activation_function
 
   if (op != nullptr) {
+    op->primitive = std::make_unique<schema::PrimitiveT>();
     op->primitive->value.type = schema::PrimitiveType_Mul;
     op->primitive->value.value = attr.release();
   }

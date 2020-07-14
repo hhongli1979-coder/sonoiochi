@@ -27,6 +27,7 @@ STATUS TfliteAddParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp
   //MS_LOGD("parse TfliteAddParser");
   std::unique_ptr<schema::AddT> attr(new schema::AddT());
   if (op != nullptr) {
+    op->primitive = std::make_unique<schema::PrimitiveT>();
     op->primitive->value.type = schema::PrimitiveType_Add;
     op->primitive->value.value = attr.release();
   }

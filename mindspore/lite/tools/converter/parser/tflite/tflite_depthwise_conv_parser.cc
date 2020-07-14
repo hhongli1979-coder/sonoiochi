@@ -50,6 +50,7 @@ STATUS TfliteDepthwiseConv2DParser::ParseGroupDepthwiseConv(schema::CNodeT *op,
       return RET_ERROR;
     }
   }
+  op->primitive = std::make_unique<schema::PrimitiveT>();
   op->primitive->value.type = schema::PrimitiveType_Conv2D;
   op->primitive->value.value = convAttr.release();
   return RET_OK;
@@ -111,6 +112,7 @@ STATUS TfliteDepthwiseConv2DParser::Parse(const std::unique_ptr<tflite::Operator
       return RET_ERROR;
     }
   } else {
+    op->primitive = std::make_unique<schema::PrimitiveT>();
     op->primitive->value.type = schema::PrimitiveType_DeDepthwiseConv2D;
     op->primitive->value.value = attr.release();
   }
