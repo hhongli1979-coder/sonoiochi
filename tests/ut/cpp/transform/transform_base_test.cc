@@ -15,7 +15,7 @@
  */
 #include <iostream>
 #include "common/common_test.h"
-#include "transform/transform_base_test.h"
+#include "./transform_base_test.h"
 #include "ir/tensor_py.h"
 
 using mindspore::tensor::TensorPy;
