@@ -278,6 +278,17 @@ class LocalResponseNormalization: public Primitive {
  public:
   explicit LocalResponseNormalization(schema::Primitive *primitive) : Primitive(primitive){};
   const schema::LocalResponseNormalization *LocalResponseNormalizationAttribute() const { return this->primitive->value_as_LocalResponseNormalization(); }
+class Slice : public Primitive {
+ public:
+  explicit Slice(schema::Primitive *primitive) : Primitive(primitive) {};
+  const schema::Slice *SliceAttribute() const { return this->primitive->value_as_Slice(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) const override;
+};
+
+class BroadcastTo : public Primitive {
+ public:
+  explicit BroadcastTo(schema::Primitive *primitive) : Primitive(primitive) {};
+  const schema::BroadcastTo *BroadcastToAttribute() const { return this->primitive->value_as_BroadcastTo(); }
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) const override;
 };
 }  // namespace mindspore::lite

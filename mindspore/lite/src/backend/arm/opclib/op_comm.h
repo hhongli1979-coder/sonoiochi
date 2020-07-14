@@ -33,4 +33,10 @@
 
 #define MSVALID(left, x, right) (MSMIN((MSMAX(left, x)), right))
 
+#define DIMENSION_INDEX_0 0
+#define DIMENSION_INDEX_1 1
+#define DIMENSION_INDEX_2 2
+#define DIMENSION_INDEX_3 3
+#define DIMENSION_4D      4
+
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OP_COMM_H_

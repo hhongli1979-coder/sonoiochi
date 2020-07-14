@@ -31,7 +31,6 @@ class GatherCPUKernel : public LiteKernel {
   ~GatherCPUKernel() override = default;
 
   int Init() override;
-  int InferShape();
   int ReSize() override;
   int Run() override;
 

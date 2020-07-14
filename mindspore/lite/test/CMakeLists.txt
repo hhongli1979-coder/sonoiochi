@@ -159,6 +159,8 @@ set(TEST_KERNEL_SRC
         ${LITE_DIR}/src/backend/arm/fp32/floor.cc
         ${LITE_DIR}/src/backend/arm/fp32/gather.cc
         ${LITE_DIR}/src/backend/arm/fp32/pad.cc
+        ${LITE_DIR}/src/backend/arm/fp32/slice.cc
+        ${LITE_DIR}/src/backend/arm/fp32/broadcast_to.cc
         ${LITE_DIR}/src/backend/arm/opclib/pack.cc
         ${LITE_DIR}/src/backend/arm/opclib/reshape.cc
         ${LITE_DIR}/src/backend/arm/opclib/concat.cc
@@ -189,6 +191,8 @@ set(TEST_KERNEL_SRC
         ${LITE_DIR}/src/backend/arm/opclib/fill.cc
         ${LITE_DIR}/src/backend/arm/opclib/local_response_norm.cc
         ${LITE_DIR}/src/backend/arm/opclib/gather.cc
+        ${LITE_DIR}/src/backend/arm/opclib/slice.cc
+        ${LITE_DIR}/src/backend/arm/opclib/broadcast_to.cc
         ${LITE_DIR}/src/backend/arm/int8/convolution_int8.cc
         ${LITE_DIR}/src/backend/arm/int8/convolution_3x3_int8.cc
         ${LITE_DIR}/src/backend/arm/int8/concat_int8.cc
@@ -269,6 +273,8 @@ set(TEST_SRC
         ${TEST_DIR}/kernel/cpu/arm/fp32/fill_fp32_test.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/rank_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/local_response_norm_fp32_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/slice_fp32_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/broadcast_to_fp32_tests.cc
         ${TEST_DIR}/device/cpu/arm/infer_test.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/floor_fp32_test.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/gather_fp32_tests.cc
