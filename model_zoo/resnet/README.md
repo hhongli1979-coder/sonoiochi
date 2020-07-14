@@ -155,7 +155,7 @@ sh run_standalone_train.sh resnet50 cifar10 ~/cifar-10-batches-bin
 
 #### Result
 
-Training result will be stored in the example path, whose folder name begins with "train" or "train_parallel". Under this, you can find checkpoint file together with result like the followings in log.
+Training result will be stored in the example path, whose folder name begins with "train" or "train_parallel". Under this, you can find checkpoint file together with result in log.
 
 - training ResNet-50 with CIFAR-10 dataset 
 
