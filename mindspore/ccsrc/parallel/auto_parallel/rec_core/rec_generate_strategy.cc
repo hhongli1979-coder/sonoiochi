@@ -615,6 +615,7 @@ std::vector<std::vector<int32_t>> GenerateStrategiesFromStrategy(const std::vect
                                                                  const size_t iter_ops,
                                                                  std::vector<int32_t> basic_stra) {
   std::vector<int32_t> s_empty = {};
+  std::vector<int32_t> s_one = {1};
   std::vector<std::vector<int32_t>> stra;
   MS_EXCEPTION_IF_NULL(ops[iter_ops]);
 
@@ -641,6 +642,9 @@ std::vector<std::vector<int32_t>> GenerateStrategiesFromStrategy(const std::vect
        iter_op_inputs++) {
     if (ops[iter_ops]->inputs_tensor_info()[iter_op_inputs].shape().size() == 0) {
       stra.push_back(s_empty);
+      continue;
+    } else if (ops[iter_ops]->inputs_tensor_info()[iter_op_inputs].shape().size() == 1) {
+      stra.push_back(s_one);
       continue;
     }
 
