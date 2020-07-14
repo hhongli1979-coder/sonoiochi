@@ -27,7 +27,7 @@
 
 namespace mindspore {
 class TrainTest : public UT::Common {
- public:
+public:
   TrainTest() {}
 };
 

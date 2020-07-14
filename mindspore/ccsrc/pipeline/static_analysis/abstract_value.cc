@@ -19,7 +19,6 @@
 #include "pipeline/static_analysis/abstract_value.h"
 
 #include <algorithm>
-
 #include "utils/symbolic.h"
 #include "pipeline/static_analysis/static_analysis.h"
 #include "pipeline/static_analysis/utils.h"
@@ -269,6 +268,10 @@ std::size_t AbstractSequeue::hash() const {
     hash_sum = hash_combine(hash_sum, elements_[i]->hash());
   }
   return hash_sum;
+}
+
+AbstractBasePtr AbstractTuple::Join(const AbstractBasePtr &other) {
+  return ElementsJoin<AbstractTuple>(other);
 }
 
 bool AbstractTuple::operator==(const AbstractTuple &other) const {

@@ -61,25 +61,6 @@ class AbstractScalar : public AbstractBase {
 };
 using AbstractScalarPtr = std::shared_ptr<AbstractScalar>;
 
-class AbstractType : public AbstractBase {
- public:
-  explicit AbstractType(const TypePtr &type) : AbstractBase(type, kTypeType) {
-    if (type == nullptr) {
-      MS_LOG(EXCEPTION) << "type is nullptr";
-    }
-  }
-  ~AbstractType() override = default;
-  MS_DECLARE_PARENT(AbstractType, AbstractBase)
-
-  std::string ToString() const override;
-  bool operator==(const AbstractBase &other) const override;
-
-  TypePtr BuildType() const override { return std::make_shared<TypeType>(); }
-  AbstractBasePtr Clone() const override;
-  AbstractBasePtr Broaden() const override { return Clone(); }
-};
-using AbstractTypePtr = std::shared_ptr<AbstractType>;
-
 class AbstractError : public AbstractBase {
  public:
   explicit AbstractError(const StringImmPtr &err, const AnfNodePtr &node) : AbstractBase(err), node_(node) {
@@ -237,62 +218,6 @@ class AbstractTensor : public AbstractBase {
 };
 using AbstractTensorPtr = std::shared_ptr<AbstractTensor>;
 using AbstractTensorPtrList = std::vector<AbstractTensorPtr>;
-
-class AbstractSequeue : public AbstractBase {
- public:
-  explicit AbstractSequeue(const AbstractBasePtrList &elements) : elements_(elements) {}
-  ~AbstractSequeue() override = default;
-  MS_DECLARE_PARENT(AbstractSequeue, AbstractBase)
-
-  TypePtrList ElementsType() const;
-  BaseShapePtrList ElementsShape() const;
-  AbstractBasePtrList ElementsClone() const;
-  AbstractBasePtrList ElementsBroaden() const;
-
-  template <typename T>
-  ValuePtr ElementsBuildValue() const;
-
-  template <typename T>
-  AbstractBasePtr ElementsJoin(const AbstractBasePtr &other);
-
-  std::size_t size() const { return elements_.size(); }
-  const AbstractBasePtrList &elements() const { return elements_; }
-
-  std::size_t hash() const override;
-  std::string ToString() const override;
-  const AbstractBasePtr operator[](const std::size_t &dim) const;
-
- protected:
-  AbstractBasePtrList elements_;
-};
-using AbstractSequeuePtr = std::shared_ptr<AbstractSequeue>;
-
-class AbstractTuple : public AbstractSequeue {
- public:
-  explicit AbstractTuple(const AbstractBasePtrList &elements) : AbstractSequeue(elements) {}
-
-  ~AbstractTuple() override = default;
-  MS_DECLARE_PARENT(AbstractTuple, AbstractSequeue)
-
-  TypePtr BuildType() const override { return std::make_shared<Tuple>(ElementsType()); }
-
-  BaseShapePtr BuildShape() const override { return std::make_shared<TupleShape>(ElementsShape()); }
-
-  AbstractBasePtr Clone() const override { return std::make_shared<AbstractTuple>(ElementsClone()); }
-
-  AbstractBasePtr Broaden() const override { return std::make_shared<AbstractTuple>(ElementsBroaden()); }
-
-  AbstractBasePtr Join(const AbstractBasePtr &other) override { return ElementsJoin<AbstractTuple>(other); }
-
-  std::string ToString() const override { return type_name() + "(" + AbstractSequeue::ToString() + ")"; }
-
-  bool operator==(const AbstractTuple &other) const;
-  bool operator==(const AbstractBase &other) const override;
-
- protected:
-  ValuePtr RealBuildValue() const override { return ElementsBuildValue<ValueTuple>(); }
-};
-using AbstractTuplePtr = std::shared_ptr<AbstractTuple>;
 
 class AbstractList : public AbstractSequeue {
  public:
