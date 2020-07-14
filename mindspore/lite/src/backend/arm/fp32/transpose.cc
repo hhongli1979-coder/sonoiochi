@@ -18,9 +18,7 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 
-using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
-// using mindspore::lite::REG_OP;
 using mindspore::schema::PrimitiveType_Transpose;
 
 namespace mindspore::kernel {
@@ -74,5 +72,5 @@ kernel::LiteKernel *CpuTransposeFp32KernelCreator(const std::vector<tensor::Tens
   return kernel;
 }
 
-REG_OP(kCPU, PrimitiveType_Transpose, CpuTransposeFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_Transpose, CpuTransposeFp32KernelCreator)
 }  // namespace mindspore::kernel

@@ -51,5 +51,5 @@ kernel::LiteKernel *CpuPowerFp32KernelCreator(const std::vector<tensor::Tensor *
   return kernel;
 }
 
-REG_OP(kCPU, PrimitiveType_Power, CpuPowerFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_Power, CpuPowerFp32KernelCreator)
 }  // namespace mindspore::kernel

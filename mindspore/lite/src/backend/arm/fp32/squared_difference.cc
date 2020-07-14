@@ -19,7 +19,6 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 
-using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_SquaredDifference;
 
@@ -29,15 +28,14 @@ int SquaredDifferenceCPUKernel::ReSize() { return 0; }
 
 SquaredDifferenceCPUKernel::~SquaredDifferenceCPUKernel() {
   delete sub_kernel_;
-  free(sub_param_);
 }
 
 int SquaredDifferenceCPUKernel::Init() {
   //   init Sub kernel
   sub_param_ = (ArithmeticParameter *)malloc(sizeof(ArithmeticParameter));
   sub_param_->op_parameter.type = schema::PrimitiveType_Sub;
-  kernel::KernelKey desc_sub = {kernel::OP_ARCH::kCPU, schema::PrimitiveType_Sub};
-  auto creator_sub = lite::KernelRegistry::GetInstance()->GetOpCreator(desc_sub);
+  kernel::KernelKey desc_sub = {kernel::KERNEL_ARCH::kCPU, schema::PrimitiveType_Sub};
+  auto creator_sub = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc_sub);
   if (creator_sub == nullptr) {
     MS_LOG(ERROR) << "Create sub kernel in SquaredDifference fails.";
     return -1;
@@ -94,5 +92,5 @@ kernel::LiteKernel *CpuSquaredDifferenceFp32KernelCreator(const std::vector<tens
   return kernel;
 }
 
-REG_OP(kCPU, PrimitiveType_SquaredDifference, CpuSquaredDifferenceFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_SquaredDifference, CpuSquaredDifferenceFp32KernelCreator)
 }  // namespace mindspore::kernel

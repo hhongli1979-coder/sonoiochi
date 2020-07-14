@@ -18,8 +18,9 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 
-using mindspore::kernel::OP_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::schema::ActivationType_HSWISH;
 using mindspore::schema::ActivationType_LEAKY_RELU;
 using mindspore::schema::ActivationType_RELU;
 using mindspore::schema::ActivationType_RELU6;
@@ -47,6 +48,8 @@ int ActivationCPUKernel::Run() {
     Sigmoid(input_addr, length, output_addr);
   } else if (type_ == schema::ActivationType_TANH) {
     Tanh(input_addr, length, output_addr);
+  } else if (type_ == schema::ActivationType_HSWISH) {
+    HSwish(input_addr, length, output_addr);
   } else {
     MS_LOG(ERROR) << "Activation type error";
   }
@@ -68,5 +71,5 @@ kernel::LiteKernel *CpuActivationFp32KernelCreator(const std::vector<tensor::Ten
   return kernel;
 }
 
-REG_OP(kCPU, PrimitiveType_Activation, CpuActivationFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_Activation, CpuActivationFp32KernelCreator)
 }  // namespace mindspore::kernel

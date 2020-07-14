@@ -25,6 +25,10 @@ struct ActivationParameter {
   float alpha_{0.01};
 };
 
+inline float max(float a, float b) { return ((a) > (b) ? (a) : (b)); }
+
+inline float min(float a, float b) { return ((a) < (b) ? (a) : (b)); }
+
 inline void Relu(const float *src, int length, float *dst) {
   for (int i = 0; i < length; ++i) {
     dst[i] = src[i] > 0 ? src[i] : 0;
@@ -56,6 +60,15 @@ inline void Sigmoid(const float *src, int length, float *dst) {
 inline void Tanh(const float *src, int length, float *dst) {
   for (int i = 0; i < length; ++i) {
     dst[i] = 1.0f - 2.0f / (exp(2 * src[i]) + 1);
+  }
+}
+
+inline void HSwish(const float *src, int length, float *dst) {
+  float relu6;
+  for (int i = 0; i < length; ++i) {
+    float in = src[i];
+    relu6 = min(max(in + 3, 0), 6);
+    dst[i] = in * relu6 / 6;
   }
 }
 

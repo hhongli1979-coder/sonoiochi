@@ -19,7 +19,7 @@
 #include "src/backend/arm/opclib/slice.h"
 
 using mindspore::lite::KernelRegistrar;
-using mindspore::kernel::OP_ARCH::kCPU;
+using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_Slice;
 
 namespace mindspore::kernel {
@@ -74,5 +74,5 @@ kernel::LiteKernel *CpuSliceFp32KernelCreator(const std::vector<tensor::Tensor *
   return kernel;
 }
 
-REG_OP(kCPU, PrimitiveType_Slice, CpuSliceFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_Slice, CpuSliceFp32KernelCreator)
 }  // namespace mindspore::kernel

@@ -47,9 +47,9 @@ TEST_F(TestTileFp32, Tile) {
   parameter.out_strides_[0] = 6;
   parameter.out_strides_[1] = 1;
 
-  kernel::KernelKey desc = {kernel::OP_ARCH::kCPU, schema::PrimitiveType_Tile};
+  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, schema::PrimitiveType_Tile};
 
-  auto creator = lite::KernelRegistry::GetInstance()->GetOpCreator(desc);
+  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
   ASSERT_NE(creator, nullptr);
 
   auto kernel = creator(inputs, outputs, (OpParameter *)(&parameter), nullptr, desc);

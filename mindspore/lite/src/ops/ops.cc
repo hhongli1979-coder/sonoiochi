@@ -50,6 +50,10 @@ Primitive *Primitive::CreatePrimitive(schema::Primitive *primitive) {
       return new lite::Concat(const_cast<schema::Primitive *>(primitive));
     case schema::PrimitiveType_Fill:
       return new lite::Fill(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Nhwc2Nchw:
+      return new lite::Nhwc2Nchw(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Nchw2Nhwc:
+      return new lite::Nchw2Nhwc(const_cast<schema::Primitive *>(primitive));
     default:
       break;
   }

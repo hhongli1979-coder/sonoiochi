@@ -36,4 +36,4 @@ class TfliteSubParser : public TfliteNodeParser {
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // PREDICT_TFLITE_ADD_PARSER_H
+#endif  // PREDICT_TFLITE_SUB_PARSER_H

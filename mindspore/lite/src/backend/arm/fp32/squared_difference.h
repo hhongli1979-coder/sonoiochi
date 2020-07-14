@@ -28,7 +28,7 @@ class SquaredDifferenceCPUKernel : public LiteKernel {
   explicit SquaredDifferenceCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                       const std::vector<tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs){};
-  ~SquaredDifferenceCPUKernel() override = default;
+  ~SquaredDifferenceCPUKernel() override;
 
   int Init() override;
   int ReSize() override;

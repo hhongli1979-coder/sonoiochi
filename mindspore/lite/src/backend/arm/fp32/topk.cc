@@ -63,5 +63,5 @@ kernel::LiteKernel *CpuTopKFp32KernelCreator(const std::vector<tensor::Tensor *>
   return kernel;
 }
 
-REG_OP(kCPU, PrimitiveType_TopK, CpuTopKFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_TopK, CpuTopKFp32KernelCreator)
 }  // namespace mindspore::kernel

@@ -76,8 +76,8 @@ TEST_F(TestSquaredDifferenceFp32, SquaredDifference_test_0) {
 
   SquaredDifferenceParameter op_param;
   op_param.op_parameter_.type = schema::PrimitiveType_SquaredDifference;
-  kernel::KernelKey desc = {kernel::OP_ARCH::kCPU, schema::PrimitiveType_SquaredDifference};
-  auto creator = lite::KernelRegistry::GetInstance()->GetOpCreator(desc);
+  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, schema::PrimitiveType_SquaredDifference};
+  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
   ASSERT_NE(creator, nullptr);
   kernel::LiteKernel *kernel = creator(inputs_tensor, outputs_tensor, (OpParameter *)&op_param, nullptr, desc);
   ASSERT_NE(kernel, nullptr);

@@ -20,7 +20,7 @@
 #include "session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/fill.h"
 
-using mindspore::kernel::OP_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_Fill;
 
@@ -62,5 +62,5 @@ kernel::LiteKernel *CpuFillFp32KernelCreator(const std::vector<tensor::Tensor *>
   return kernel;
 }
 
-REG_OP(kCPU, PrimitiveType_Fill, CpuFillFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_Fill, CpuFillFp32KernelCreator)
 }  // namespace mindspore::kernel

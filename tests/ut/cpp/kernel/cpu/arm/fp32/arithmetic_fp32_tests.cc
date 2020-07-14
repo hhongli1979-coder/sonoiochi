@@ -65,6 +65,8 @@ TEST_F(TestArithmeticTestFp32, AddTest) {
   CompareOutputData(out, correct_out_ptr, size, 0.00001);
 
   delete[] out;
+  delete[] tile_data0;
+  delete[] tile_data1;
   delete add_param;
 }
 
@@ -106,6 +108,8 @@ TEST_F(TestArithmeticTestFp32, MulTest) {
   CompareOutputData(out, correct_out_ptr, size, 0.00001);
 
   delete[] out;
+  delete[] tile_data0;
+  delete[] tile_data1;
   delete mul_param;
 }
 
@@ -147,6 +151,8 @@ TEST_F(TestArithmeticTestFp32, DivTest) {
   CompareOutputData(out, correct_out_ptr, size, 0.00001);
 
   delete[] out;
+  delete[] tile_data0;
+  delete[] tile_data1;
   delete div_param;
 }
 
@@ -184,6 +190,8 @@ TEST_F(TestArithmeticTestFp32, FloorDivTest) {
   CompareOutputData(out, correct_out_ptr, size, 0.00001);
 
   delete[] out;
+  delete[] tile_data0;
+  delete[] tile_data1;
   delete fdiv_param;
 }
 
@@ -222,7 +230,176 @@ TEST_F(TestArithmeticTestFp32, FloorModTest) {
   CompareOutputData(out, correct_out_ptr, size, 0.00001);
 
   delete[] out;
+  delete[] tile_data0;
+  delete[] tile_data1;
   delete fmod_param;
 }
 
+TEST_F(TestArithmeticTestFp32, LogicalAndTest) {
+  auto logical_and_param = new ArithmeticParameter();
+  logical_and_param->ndim_ = 4;
+  logical_and_param->in_shape0_[0] = 1;
+  logical_and_param->in_shape0_[1] = 2;
+  logical_and_param->in_shape0_[2] = 3;
+  logical_and_param->in_shape0_[3] = 4;
+  logical_and_param->in_shape1_[0] = 1;
+  logical_and_param->in_shape1_[1] = 1;
+  logical_and_param->in_shape1_[2] = 1;
+  logical_and_param->in_shape1_[3] = 4;
+  logical_and_param->out_shape_[0] = 1;
+  logical_and_param->out_shape_[1] = 2;
+  logical_and_param->out_shape_[2] = 3;
+  logical_and_param->out_shape_[3] = 4;
+
+  /* 1x2x3x4 NHWC */
+  std::vector<float> in = {12.216284, 3.3466918,  15.327419, 5.234958,  0,          9.952188,  14.727955,  -8.080715,
+                           13.71383,  8.055829,   6.5845337, -9.25232,  -4.24519,   11.550042, 9.262012,   1.2780352,
+                           6.7263746, -3.9301445, 3.764492,  -8.602078, -3.3558068, 13.619035, -2.6694393, 3.2008505};
+  auto in_ptr = in.data();
+  std::vector<float> add = {1.6771512, -7.336843, 0, 4.453379};
+  auto add_ptr = add.data();
+  std::vector<float> correct_out = {1, 1, 0, 1, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1};
+  auto correct_out_ptr = correct_out.data();
+  int size = 1 * 2 * 3 * 4;
+
+  auto out = new float[size];
+  auto tile_data0 = new float[size];
+  auto tile_data1 = new float[size];
+  BroadcastLogicalAnd(in_ptr, add_ptr, tile_data0, tile_data1, out, size, logical_and_param);
+  CompareOutputData(out, correct_out_ptr, size, 0.00001);
+
+  delete[] out;
+  delete[] tile_data0;
+  delete[] tile_data1;
+  delete logical_and_param;
+}
+
+TEST_F(TestArithmeticTestFp32, LogicalOrTest) {
+  auto logical_or_param = new ArithmeticParameter();
+  logical_or_param->ndim_ = 4;
+  logical_or_param->in_shape0_[0] = 1;
+  logical_or_param->in_shape0_[1] = 2;
+  logical_or_param->in_shape0_[2] = 3;
+  logical_or_param->in_shape0_[3] = 4;
+  logical_or_param->in_shape1_[0] = 1;
+  logical_or_param->in_shape1_[1] = 1;
+  logical_or_param->in_shape1_[2] = 1;
+  logical_or_param->in_shape1_[3] = 4;
+  logical_or_param->out_shape_[0] = 1;
+  logical_or_param->out_shape_[1] = 2;
+  logical_or_param->out_shape_[2] = 3;
+  logical_or_param->out_shape_[3] = 4;
+
+  /* 1x2x3x4 NHWC */
+  std::vector<float> in = {12.216284, 3.3466918,  15.327419, 5.234958, 0.804376,   0,         14.727955,  -8.080715,
+                           13.71383,  8.055829,   6.5845337, -9.25232, -4.24519,   11.550042, 9.262012,   1.2780352,
+                           6.7263746, -3.9301445, 3.764492,  0,        -3.3558068, 13.619035, -2.6694393, 3.2008505};
+
+  auto in_ptr = in.data();
+  std::vector<float> add = {1.6771512, 0, 0.6768286, 0};
+  auto add_ptr = add.data();
+  std::vector<float> correct_out = {1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1};
+  auto correct_out_ptr = correct_out.data();
+
+  int size = 1 * 2 * 3 * 4;
+
+  auto out = new float[size];
+  auto tile_data0 = new float[size];
+  auto tile_data1 = new float[size];
+  BroadcastLogicalOr(in_ptr, add_ptr, tile_data0, tile_data1, out, size, logical_or_param);
+  CompareOutputData(out, correct_out_ptr, size, 0.00001);
+
+  delete[] out;
+  delete[] tile_data0;
+  delete[] tile_data1;
+  delete logical_or_param;
+}
+
+TEST_F(TestArithmeticTestFp32, MaximumTest) {
+  auto maximum_param = new ArithmeticParameter();
+  maximum_param->ndim_ = 4;
+  maximum_param->in_shape0_[0] = 1;
+  maximum_param->in_shape0_[1] = 2;
+  maximum_param->in_shape0_[2] = 3;
+  maximum_param->in_shape0_[3] = 4;
+  maximum_param->in_shape1_[0] = 1;
+  maximum_param->in_shape1_[1] = 1;
+  maximum_param->in_shape1_[2] = 1;
+  maximum_param->in_shape1_[3] = 4;
+  maximum_param->out_shape_[0] = 1;
+  maximum_param->out_shape_[1] = 2;
+  maximum_param->out_shape_[2] = 3;
+  maximum_param->out_shape_[3] = 4;
+
+  /* 1x2x3x4 NHWC */
+  std::vector<float> in = {12.216284, 3.3466918,  15.327419, 5.234958, 0.804376,   0,         14.727955,  -8.080715,
+                           13.71383,  8.055829,   6.5845337, -9.25232, -4.24519,   11.550042, 9.262012,   1.2780352,
+                           6.7263746, -3.9301445, 3.764492,  0,        -3.3558068, 13.619035, -2.6694393, 3.2008505};
+
+  auto in_ptr = in.data();
+  std::vector<float> add = {1.6771512, 6.34876, 3.6768286, 2.936284};
+  auto add_ptr = add.data();
+  std::vector<float> correct_out = {12.216284, 6.34876,   15.327419, 5.234958,  1.6771512, 6.34876,
+                                    14.727955, 2.936284,  13.71383,  8.055829,  6.5845337, 2.936284,
+                                    1.6771512, 11.550042, 9.262012,  2.936284,  6.7263746, 6.34876,
+                                    3.764492,  2.93628,   1.6771512, 13.619035, 3.6768286, 3.2008505};
+  auto correct_out_ptr = correct_out.data();
+
+  int size = 1 * 2 * 3 * 4;
+
+  auto out = new float[size];
+  auto tile_data0 = new float[size];
+  auto tile_data1 = new float[size];
+  BroadcastMaximum(in_ptr, add_ptr, tile_data0, tile_data1, out, size, maximum_param);
+  CompareOutputData(out, correct_out_ptr, size, 0.00001);
+
+  delete[] out;
+  delete[] tile_data0;
+  delete[] tile_data1;
+  delete maximum_param;
+}
+
+TEST_F(TestArithmeticTestFp32, MinimumTest) {
+  auto minimum_param = new ArithmeticParameter();
+  minimum_param->ndim_ = 4;
+  minimum_param->in_shape0_[0] = 1;
+  minimum_param->in_shape0_[1] = 2;
+  minimum_param->in_shape0_[2] = 3;
+  minimum_param->in_shape0_[3] = 4;
+  minimum_param->in_shape1_[0] = 1;
+  minimum_param->in_shape1_[1] = 1;
+  minimum_param->in_shape1_[2] = 1;
+  minimum_param->in_shape1_[3] = 4;
+  minimum_param->out_shape_[0] = 1;
+  minimum_param->out_shape_[1] = 2;
+  minimum_param->out_shape_[2] = 3;
+  minimum_param->out_shape_[3] = 4;
+
+  /* 1x2x3x4 NHWC */
+  std::vector<float> in = {12.216284, 3.3466918,  15.327419, 5.234958, 0.804376,   0,         14.727955,  -8.080715,
+                           13.71383,  8.055829,   6.5845337, -9.25232, -4.24519,   11.550042, 9.262012,   1.2780352,
+                           6.7263746, -3.9301445, 3.764492,  0,        -3.3558068, 13.619035, -2.6694393, 3.2008505};
+
+  auto in_ptr = in.data();
+  std::vector<float> add = {1.6771512, 6.34876, 3.6768286, 2.936284};
+  auto add_ptr = add.data();
+  std::vector<float> correct_out = {1.6771512, 3.3466918, 3.6768286,  2.936284,  0.804376,   0,
+                                    3.6768286, -8.080715, 1.6771512,  6.34876,   3.6768286,  -9.25232,
+                                    -4.24519,  6.34876,   3.6768286,  1.2780352, 1.6771512,  -3.9301445,
+                                    3.6768286, 0,         -3.3558068, 6.34876,   -2.6694393, 2.936284};
+  auto correct_out_ptr = correct_out.data();
+
+  int size = 1 * 2 * 3 * 4;
+
+  auto out = new float[size];
+  auto tile_data0 = new float[size];
+  auto tile_data1 = new float[size];
+  BroadcastMinimum(in_ptr, add_ptr, tile_data0, tile_data1, out, size, minimum_param);
+  CompareOutputData(out, correct_out_ptr, size, 0.00001);
+
+  delete[] out;
+  delete[] tile_data0;
+  delete[] tile_data1;
+  delete minimum_param;
+}
 }  // namespace mindspore

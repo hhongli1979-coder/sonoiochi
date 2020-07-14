@@ -153,8 +153,8 @@ TEST_F(TestConcatFp32, Concat2_test_0) {
   ConcatParameter op_param;
   op_param.op_parameter_.type = schema::PrimitiveType_Concat;
   op_param.axis_ = 1;
-  kernel::KernelKey desc = {kernel::OP_ARCH::kCPU, schema::PrimitiveType_Concat};
-  auto creator = lite::KernelRegistry::GetInstance()->GetOpCreator(desc);
+  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, schema::PrimitiveType_Concat};
+  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
   ASSERT_NE(creator, nullptr);
   kernel::LiteKernel *kernel = creator(inputs_tensor, outputs_tensor, (OpParameter *)&op_param, nullptr, desc);
   ASSERT_NE(kernel, nullptr);

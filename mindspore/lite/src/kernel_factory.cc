@@ -22,7 +22,7 @@
 
 using mindspore::kernel::KernelKey;
 using mindspore::kernel::LiteKernel;
-using mindspore::kernel::OP_ARCH;
+using mindspore::kernel::KERNEL_ARCH;
 
 namespace mindspore::lite {
 KernelFactory::KernelFactory() = default;
@@ -41,13 +41,13 @@ LiteKernel *KernelFactory::GetKernel(const std::vector<tensor::Tensor *> &inputs
   KernelKey desc{};
   switch (ctx->deviceCtx.type) {
     case DeviceType::DT_CPU:
-      desc.arch = OP_ARCH::kCPU;
+      desc.arch = KERNEL_ARCH::kCPU;
       break;
     case DeviceType::DT_GPU:
-      desc.arch = OP_ARCH::kGPU;
+      desc.arch = KERNEL_ARCH::kGPU;
       break;
     case DeviceType::DT_NPU:
-      desc.arch = OP_ARCH::kNPU;
+      desc.arch = KERNEL_ARCH::kNPU;
       break;
     default:
       MS_LOG(ERROR) << "Unsupported DeviceType: " << ctx->deviceCtx.type;
@@ -55,7 +55,7 @@ LiteKernel *KernelFactory::GetKernel(const std::vector<tensor::Tensor *> &inputs
   }
   desc.type = cNode->primitive()->value_type();
   auto parameter = kernel::PopulateParameter(cNode->primitive());
-  auto creator = KernelRegistry::GetInstance()->GetOpCreator(desc);
+  auto creator = KernelRegistry::GetInstance()->GetKernelCreator(desc);
   if (creator != nullptr) {
     auto *kernel = creator(inputs, outputs, parameter, ctx, desc);
     if (kernel != nullptr) {
@@ -77,13 +77,13 @@ LiteKernel *KernelFactory::GetKernel(const std::vector<tensor::Tensor *> &inputs
   KernelKey desc{};
   switch (ctx->deviceCtx.type) {
     case DeviceType::DT_CPU:
-      desc.arch = OP_ARCH::kCPU;
+      desc.arch = KERNEL_ARCH::kCPU;
       break;
     case DeviceType::DT_GPU:
-      desc.arch = OP_ARCH::kGPU;
+      desc.arch = KERNEL_ARCH::kGPU;
       break;
     case DeviceType::DT_NPU:
-      desc.arch = OP_ARCH::kNPU;
+      desc.arch = KERNEL_ARCH::kNPU;
       break;
     default:
       MS_LOG(ERROR) << "Unsupported DeviceType: " << ctx->deviceCtx.type;
@@ -96,7 +96,7 @@ LiteKernel *KernelFactory::GetKernel(const std::vector<tensor::Tensor *> &inputs
   auto prim = GetValueNode<std::shared_ptr<lite::PrimitiveValue>>(cNode->input(0));
   desc.type = prim->GetPrimitive()->Type();
   auto parameter = kernel::PopulateParameter(prim->GetPrimitive()->Value());
-  auto creator = KernelRegistry::GetInstance()->GetOpCreator(desc);
+  auto creator = KernelRegistry::GetInstance()->GetKernelCreator(desc);
   if (creator != nullptr) {
     auto op = creator(inputs, outputs, parameter, ctx, desc);
     if (op != nullptr) {

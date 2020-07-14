@@ -19,7 +19,6 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 
-using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_Squeeze;
 
@@ -62,5 +61,5 @@ kernel::LiteKernel *CpuSqueezeFp32KernelCreator(const std::vector<tensor::Tensor
   return kernel;
 }
 
-REG_OP(kCPU, PrimitiveType_Squeeze, CpuSqueezeFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_Squeeze, CpuSqueezeFp32KernelCreator)
 }  // namespace mindspore::kernel

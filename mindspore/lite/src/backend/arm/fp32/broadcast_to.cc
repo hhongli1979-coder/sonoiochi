@@ -18,7 +18,7 @@
 #include "src/kernel_registry.h"
 
 using mindspore::lite::KernelRegistrar;
-using mindspore::kernel::OP_ARCH::kCPU;
+using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_BroadcastTo;
 
 namespace mindspore::kernel {
@@ -67,5 +67,5 @@ kernel::LiteKernel *CpuBroadcastToFp32KernelCreator(const std::vector<tensor::Te
   return kernel;
 }
 
-REG_OP(kCPU, PrimitiveType_BroadcastTo, CpuBroadcastToFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_BroadcastTo, CpuBroadcastToFp32KernelCreator)
 }  // namespace mindspore::kernel

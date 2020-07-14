@@ -69,35 +69,35 @@ class Pooling : public Primitive {
 class FusedBatchNorm : public Primitive {
  public:
   explicit FusedBatchNorm(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::FusedBatchNorm *FusedBatchNormAttribute() const { return this->primitive->value_as_FusedBatchNorm(); }
+  const schema::FusedBatchNorm *GetAttribute() const { return this->primitive->value_as_FusedBatchNorm(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
 class Activation : public Primitive {
  public:
   explicit Activation(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::Activation *ActivationAttribute() const { return this->primitive->value_as_Activation(); }
+  const schema::Activation *GetAttribute() const { return this->primitive->value_as_Activation(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
 class Split : public Primitive {
  public:
   explicit Split(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::Split *SplitAttribute() const { return this->primitive->value_as_Split(); }
+  const schema::Split *GetAttribute() const { return this->primitive->value_as_Split(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
 class Eltwise : public Primitive {
  public:
   explicit Eltwise(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::Eltwise *EltwiseAttribute() const { return this->primitive->value_as_Eltwise(); }
+  const schema::Eltwise *GetAttribute() const { return this->primitive->value_as_Eltwise(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
 class Reshape : public Primitive {
  public:
   explicit Reshape(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::Reshape *ReshapeAttribute() const { return this->primitive->value_as_Reshape(); }
+  const schema::Reshape *GetAttribute() const { return this->primitive->value_as_Reshape(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 
  private:
@@ -107,28 +107,28 @@ class Reshape : public Primitive {
 class FullConnection : public Primitive {
  public:
   explicit FullConnection(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::FullConnection *FullConnectionAttribute() const { return this->primitive->value_as_FullConnection(); }
+  const schema::FullConnection *GetAttribute() const { return this->primitive->value_as_FullConnection(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
 class SoftMax : public Primitive {
  public:
   explicit SoftMax(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::SoftMax *SoftMaxAttribute() const { return this->primitive->value_as_SoftMax(); }
+  const schema::SoftMax *GetAttribute() const { return this->primitive->value_as_SoftMax(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
 class Reduce : public Primitive {
  public:
   explicit Reduce(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::Reduce *ReduceAttribute() const { return this->primitive->value_as_Reduce(); }
+  const schema::Reduce *GetAttribute() const { return this->primitive->value_as_Reduce(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
 class DepthwiseConv2D : public Primitive {
  public:
   explicit DepthwiseConv2D(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::DepthwiseConv2D *DepthwiseConv2DAttribute() const {
+  const schema::DepthwiseConv2D *GetAttribute() const {
     return this->primitive->value_as_DepthwiseConv2D();
   }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
@@ -137,21 +137,21 @@ class DepthwiseConv2D : public Primitive {
 class Power : public Primitive {
  public:
   explicit Power(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::Power *PowerAttribute() const { return this->primitive->value_as_Power(); }
+  const schema::Power *GetAttribute() const { return this->primitive->value_as_Power(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
 class Range : public Primitive {
  public:
   explicit Range(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::Range *RangeAttribute() const { return this->primitive->value_as_Range(); }
+  const schema::Range *GetAttribute() const { return this->primitive->value_as_Range(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
 class AddN : public Primitive {
  public:
   explicit AddN(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::AddN *AddNAttribute() const { return this->primitive->value_as_AddN(); }
+  const schema::AddN *GetAttribute() const { return this->primitive->value_as_AddN(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
@@ -164,25 +164,25 @@ class Arithmetic : public Primitive {
 class Add : public Arithmetic {
  public:
   explicit Add(schema::Primitive *primitive) : Arithmetic(primitive){};
-  const schema::Add *AddAttribute() const { return this->primitive->value_as_Add(); }
+  const schema::Add *GetAttribute() const { return this->primitive->value_as_Add(); }
 };
 
 class Mul : public Arithmetic {
  public:
   explicit Mul(schema::Primitive *primitive) : Arithmetic(primitive){};
-  const schema::Mul *MulAttribute() const { return this->primitive->value_as_Mul(); }
+  const schema::Mul *GetAttribute() const { return this->primitive->value_as_Mul(); }
 };
 
 class Sub : public Arithmetic {
  public:
   explicit Sub(schema::Primitive *primitive) : Arithmetic(primitive){};
-  const schema::Sub *SubAttribute() const { return this->primitive->value_as_Sub(); }
+  const schema::Sub *GetAttribute() const { return this->primitive->value_as_Sub(); }
 };
 
 class Div : public Arithmetic {
  public:
   explicit Div(schema::Primitive *primitive) : Arithmetic(primitive){};
-  const schema::Div *DivAttribute() const { return this->primitive->value_as_Div(); }
+  const schema::Div *GetAttribute() const { return this->primitive->value_as_Div(); }
 };
 
 class ArithmeticSelf : public Primitive {
@@ -194,166 +194,173 @@ class ArithmeticSelf : public Primitive {
 class Abs : public ArithmeticSelf {
  public:
   explicit Abs(schema::Primitive *primitive) : ArithmeticSelf(primitive){};
-  const schema::Abs *AbsAttribute() const { return this->primitive->value_as_Abs(); }
+  const schema::Abs *GetAttribute() const { return this->primitive->value_as_Abs(); }
 };
 
 class Cos : public ArithmeticSelf {
  public:
   explicit Cos(schema::Primitive *primitive) : ArithmeticSelf(primitive){};
-  const schema::Cos *CosAttribute() const { return this->primitive->value_as_Cos(); }
+  const schema::Cos *GetAttribute() const { return this->primitive->value_as_Cos(); }
 };
 
 class Exp : public ArithmeticSelf {
  public:
   explicit Exp(schema::Primitive *primitive) : ArithmeticSelf(primitive){};
-  const schema::Exp *ExpAttribute() const { return this->primitive->value_as_Exp(); }
+  const schema::Exp *GetAttribute() const { return this->primitive->value_as_Exp(); }
 };
 
 class Log : public ArithmeticSelf {
  public:
   explicit Log(schema::Primitive *primitive) : ArithmeticSelf(primitive){};
-  const schema::Log *LogAttribute() const { return this->primitive->value_as_Log(); }
+  const schema::Log *GetAttribute() const { return this->primitive->value_as_Log(); }
 };
 
 class Square : public ArithmeticSelf {
  public:
   explicit Square(schema::Primitive *primitive) : ArithmeticSelf(primitive){};
-  const schema::Square *SquareAttribute() const { return this->primitive->value_as_Square(); }
+  const schema::Square *GetAttribute() const { return this->primitive->value_as_Square(); }
 };
 
 class Sqrt : public ArithmeticSelf {
  public:
   explicit Sqrt(schema::Primitive *primitive) : ArithmeticSelf(primitive){};
-  const schema::Sqrt *SqrtAttribute() const { return this->primitive->value_as_Sqrt(); }
+  const schema::Sqrt *GetAttribute() const { return this->primitive->value_as_Sqrt(); }
 };
 
 class Rsqrt : public ArithmeticSelf {
  public:
   explicit Rsqrt(schema::Primitive *primitive) : ArithmeticSelf(primitive){};
-  const schema::Rsqrt *RsqrtAttribute() const { return this->primitive->value_as_Rsqrt(); }
+  const schema::Rsqrt *GetAttribute() const { return this->primitive->value_as_Rsqrt(); }
 };
 
 class Sin : public ArithmeticSelf {
  public:
   explicit Sin(schema::Primitive *primitive) : ArithmeticSelf(primitive){};
-  const schema::Sin *SinAttribute() const { return this->primitive->value_as_Sin(); }
+  const schema::Sin *GetAttribute() const { return this->primitive->value_as_Sin(); }
 };
 
 class LogicalNot : public ArithmeticSelf {
  public:
   explicit LogicalNot(schema::Primitive *primitive) : ArithmeticSelf(primitive){};
-  const schema::LogicalNot *LogicalNotAttribute() const { return this->primitive->value_as_LogicalNot(); }
+  const schema::LogicalNot *GetAttribute() const { return this->primitive->value_as_LogicalNot(); }
 };
 
 class RealDiv : public Primitive {
  public:
   explicit RealDiv(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::RealDiv *RealDivAttribute() const { return this->primitive->value_as_RealDiv(); }
+  const schema::RealDiv *GetAttribute() const { return this->primitive->value_as_RealDiv(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
 class BiasAdd : public Primitive {
  public:
   explicit BiasAdd(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::BiasAdd *BiasAddAttribute() const { return this->primitive->value_as_BiasAdd(); }
+  const schema::BiasAdd *GetAttribute() const { return this->primitive->value_as_BiasAdd(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
 class ExpandDims : public Primitive {
  public:
   explicit ExpandDims(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::ExpandDims *ExpandDimsAttribute() const { return this->primitive->value_as_ExpandDims(); }
+  const schema::ExpandDims *GetAttribute() const { return this->primitive->value_as_ExpandDims(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
 class Cast : public Primitive {
  public:
   explicit Cast(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::Cast *CastAttribute() const { return this->primitive->value_as_Cast(); }
+  const schema::Cast *GetAttribute() const { return this->primitive->value_as_Cast(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
 class Ceil : public Primitive {
  public:
   explicit Ceil(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::Ceil *CeilAttribute() const { return this->primitive->value_as_Ceil(); }
+  const schema::Ceil *GetAttribute() const { return this->primitive->value_as_Ceil(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
 class Concat : public Primitive {
  public:
   explicit Concat(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::Concat *ConcatAttribute() const { return this->primitive->value_as_Concat(); }
+  const schema::Concat *GetAttribute() const { return this->primitive->value_as_Concat(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
 class Fill : public Primitive {
  public:
   explicit Fill(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::Fill *FillAttribute() const { return this->primitive->value_as_Fill(); }
+  const schema::Fill *GetAttribute() const { return this->primitive->value_as_Fill(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
 class ArgMax : public Primitive {
  public:
   explicit ArgMax(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::ArgMax *ArgMaxAttribute() const { return this->primitive->value_as_ArgMax(); }
+  const schema::ArgMax *GetAttribute() const { return this->primitive->value_as_ArgMax(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
 class ArgMin : public Primitive {
  public:
   explicit ArgMin(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::ArgMin *ArgMinAttribute() const { return this->primitive->value_as_ArgMin(); }
+  const schema::ArgMin *GetAttribute() const { return this->primitive->value_as_ArgMin(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
 class MatMul : public Primitive {
  public:
   explicit MatMul(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::MatMul *MatMulAttribute() const { return this->primitive->value_as_MatMul(); }
+  const schema::MatMul *GetAttribute() const { return this->primitive->value_as_MatMul(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
 class Nchw2Nhwc : public Primitive {
  public:
   explicit Nchw2Nhwc(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::Nchw2Nhwc *Nchw2NhwcAttribute() const { return this->primitive->value_as_Nchw2Nhwc(); }
+  const schema::Nchw2Nhwc *GetAttribute() const { return this->primitive->value_as_Nchw2Nhwc(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
 class Nhwc2Nchw : public Primitive {
  public:
   explicit Nhwc2Nchw(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::Nhwc2Nchw *Nhwc2NchwAttribute() const { return this->primitive->value_as_Nhwc2Nchw(); }
+  const schema::Nhwc2Nchw *GetAttribute() const { return this->primitive->value_as_Nhwc2Nchw(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
 class Rank : public Primitive {
  public:
   explicit Rank(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::Rank *RankAttribute() const { return this->primitive->value_as_Rank(); }
+  const schema::Rank *GetAttribute() const { return this->primitive->value_as_Rank(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
 class Pad : public Primitive {
  public:
   explicit Pad(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::Pad *PadAttribute() const { return this->primitive->value_as_Pad(); }
+  const schema::Pad *GetAttribute() const { return this->primitive->value_as_Pad(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) const override;
+};
+
+class Gather : public Primitive {
+ public:
+  explicit Gather(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::Gather *GatherAttribute() const { return this->primitive->value_as_Gather(); }
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) const override;
 };
 
 class Slice : public Primitive {
  public:
   explicit Slice(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::Slice *SliceAttribute() const { return this->primitive->value_as_Slice(); }
+  const schema::Slice *GetAttribute() const { return this->primitive->value_as_Slice(); }
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) const override;
 };
 
 class BroadcastTo : public Primitive {
  public:
   explicit BroadcastTo(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::BroadcastTo *BroadcastToAttribute() const { return this->primitive->value_as_BroadcastTo(); }
+  const schema::BroadcastTo *GetAttribute() const { return this->primitive->value_as_BroadcastTo(); }
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) const override;
 };
 
@@ -383,28 +390,28 @@ class Floor : public Primitive {
 class FloorDiv : public Primitive {
  public:
   explicit FloorDiv(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::FloorDiv *FloorDivAttribute() const { return this->primitive->value_as_FloorDiv(); }
+  const schema::FloorDiv *GetAttribute() const { return this->primitive->value_as_FloorDiv(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
 class FloorMod : public Primitive {
  public:
   explicit FloorMod(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::FloorMod *FloorModAttribute() const { return this->primitive->value_as_FloorMod(); }
+  const schema::FloorMod *GetAttribute() const { return this->primitive->value_as_FloorMod(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
 class Transpose : public Primitive {
  public:
   explicit Transpose(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::Transpose *TransposeAttribute() const { return this->primitive->value_as_Transpose(); }
+  const schema::Transpose *GetAttribute() const { return this->primitive->value_as_Transpose(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
 class LocalResponseNormalization : public Primitive {
  public:
   explicit LocalResponseNormalization(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::LocalResponseNormalization *LocalResponseNormalizationAttribute() const {
+  const schema::LocalResponseNormalization *GetAttribute() const {
     return this->primitive->value_as_LocalResponseNormalization();
   }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
@@ -413,14 +420,14 @@ class LocalResponseNormalization : public Primitive {
 class Tile : public Primitive {
  public:
   explicit Tile(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::Tile *TileAttribute() const { return this->primitive->value_as_Tile(); }
+  const schema::Tile *GetAttribute() const { return this->primitive->value_as_Tile(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
 class TopK : public Primitive {
  public:
   explicit TopK(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::TopK *TopKAttribute() const { return this->primitive->value_as_TopK(); }
+  const schema::TopK *GetAttribute() const { return this->primitive->value_as_TopK(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 }  // namespace mindspore::lite

@@ -115,8 +115,8 @@ TEST_F(TestSqueezeFp32, Squeeze_test_0) {
   SqueezeParameter op_param;
   op_param.op_parameter_.type = schema::PrimitiveType_Squeeze;
   InitSqueezeParamFP32(&op_param);
-  kernel::KernelKey desc = {kernel::OP_ARCH::kCPU, schema::PrimitiveType_Squeeze};
-  auto creator = lite::KernelRegistry::GetInstance()->GetOpCreator(desc);
+  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, schema::PrimitiveType_Squeeze};
+  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
   ASSERT_NE(creator, nullptr);
   kernel::LiteKernel *kernel = creator(inputs_tensor, outputs_tensor, (OpParameter *)&op_param, nullptr, desc);
   // std::cout<< kernel->Run << std::endl;

@@ -27,19 +27,35 @@
 
 int ElementMul(float *input0, float *input1, float *output, int element_size);
 int BroadcastMul(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output, int element_size,
-                  ArithmeticParameter *param);
+                 ArithmeticParameter *param);
 
 int ElementAdd(float *input0, float *input1, float *output, int element_size);
 int BroadcastAdd(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output, int element_size,
-                  ArithmeticParameter *param);
+                 ArithmeticParameter *param);
 
 int ElementSub(float *input0, float *input1, float *output, int element_size);
 int BroadcastSub(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output, int element_size,
-                  ArithmeticParameter *param);
+                 ArithmeticParameter *param);
 
 int ElementDiv(float *input0, float *input1, float *output, int element_size);
 int BroadcastDiv(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output, int element_size,
-                  ArithmeticParameter *param);
+                 ArithmeticParameter *param);
+
+int ElementLogicalAnd(float *input0, float *input1, float *output, int element_size);
+int BroadcastLogicalAnd(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                         int element_size, ArithmeticParameter *param);
+
+int ElementLogicalOr(float *input0, float *input1, float *output, int element_size);
+int BroadcastLogicalOr(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                        int element_size, ArithmeticParameter *param);
+
+int ElementMaximum(float *input0, float *input1, float *output, int element_size);
+int BroadcastMaximum(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                      int element_size, ArithmeticParameter *param);
+
+int ElementMinimum(float *input0, float *input1, float *output, int element_size);
+int BroadcastMinimum(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                      int element_size, ArithmeticParameter *param);
 
 int ElementFloorDiv(float *input0, float *input1, float *output, int element_size);
 int BroadcastFloorDiv(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
