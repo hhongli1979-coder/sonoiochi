@@ -40,6 +40,15 @@ void IndirectGemmFp32_8x8(float *output, const float *input, const float *weight
                           size_t relu6);
 void IndirectGemmFp32_Comm(float *output, const float *input, const float *weight, size_t ic4, size_t hw, size_t oc,
                            size_t offset);
+
+#ifdef ENABLE_ARM64
+void BiasAdd(const float *bias, float *data, size_t oc4, size_t plan_size);
+void BiasAddRelu6(const float* bias, float* data, size_t oc4, size_t plan_size);
+void BiasAddRelu(const float* bias, float* data, size_t oc4, size_t plan_size);
+void Relu6(float* data, size_t element4);
+void Relu(float* data, size_t element4);
+#endif
+
 #ifdef __cplusplus
 }
 #endif
