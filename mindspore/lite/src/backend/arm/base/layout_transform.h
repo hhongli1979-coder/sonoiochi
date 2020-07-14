@@ -26,7 +26,7 @@
 namespace mindspore::kernel {
 enum FormatConvertOption {
   NHWCToNCHW = 0,
-  NHWCToNCHW4,
+  NHWCToNHWC4,
   NHWCToNC4HW4,
   NHWCToNC8HW8,
   NHWCToNC16HW16,
