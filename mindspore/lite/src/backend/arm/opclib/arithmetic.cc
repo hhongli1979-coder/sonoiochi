@@ -24,7 +24,7 @@ int ElementMul(float *input0, float *input1, float *output, int element_size) {
 }
 
 int BroadcastMul(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output, int element_size,
-                  ArithmeticParameter *param) {
+                 ArithmeticParameter *param) {
   TileDimensions(input0, input1, tile_input0, tile_input1, param);
   return ElementMul(tile_input0, tile_input1, output, element_size);
 }
@@ -37,7 +37,7 @@ int ElementAdd(float *input0, float *input1, float *output, int element_size) {
 }
 
 int BroadcastAdd(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output, int element_size,
-                  ArithmeticParameter *param) {
+                 ArithmeticParameter *param) {
   TileDimensions(input0, input1, tile_input0, tile_input1, param);
   return ElementAdd(tile_input0, tile_input1, output, element_size);
 }
@@ -58,7 +58,7 @@ int BroadcastSub(float *input0, float *input1, float *tile_input0, float *tile_i
 // todo c=a/b,if(b==0)
 int ElementDiv(float *input0, float *input1, float *output, int element_size) {
   for (int i = 0; i < element_size; i++) {
-    if(input1[i]==0){
+    if (input1[i] == 0) {
       return OPCLIB_ERRCODE_DIVISOR_ZERO;
     }
     output[i] = input0[i] / input1[i];
@@ -102,4 +102,60 @@ int BroadcastFloorDiv(float *input0, float *input1, float *tile_input0, float *t
                       int element_size, ArithmeticParameter *param) {
   TileDimensions(input0, input1, tile_input0, tile_input1, param);
   return ElementFloorDiv(tile_input0, tile_input1, output, element_size);
+}
+
+int ElementLogicalAnd(float *input0, float *input1, float *output, int element_size) {
+  int i;
+  for (i = 0; i < element_size; i++) {
+    output[i] = (float)((bool)input0[i] & (bool)input1[i]);
+  }
+  return 0;
+}
+
+int BroadcastLogicalAnd(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                        int element_size, ArithmeticParameter *param) {
+  TileDimensions(input0, input1, tile_input0, tile_input1, param);
+  return ElementLogicalAnd(tile_input0, tile_input1, output, element_size);
+}
+
+int ElementLogicalOr(float *input0, float *input1, float *output, int element_size) {
+  int i;
+  for (i = 0; i < element_size; i++) {
+    output[i] = (float)((bool)input0[i] | (bool)input1[i]);
+  }
+  return 0;
+}
+
+int BroadcastLogicalOr(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                       int element_size, ArithmeticParameter *param) {
+  TileDimensions(input0, input1, tile_input0, tile_input1, param);
+  return ElementLogicalOr(tile_input0, tile_input1, output, element_size);
+}
+
+int ElementMaximum(float *input0, float *input1, float *output, int element_size) {
+  int i;
+  for (i = 0; i < element_size; i++) {
+    output[i] = input0[i] > input1[i] ? input0[i] : input1[i];
+  }
+  return 0;
+}
+
+int BroadcastMaximum(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                     int element_size, ArithmeticParameter *param) {
+  TileDimensions(input0, input1, tile_input0, tile_input1, param);
+  return ElementMaximum(tile_input0, tile_input1, output, element_size);
+}
+
+int ElementMinimum(float *input0, float *input1, float *output, int element_size) {
+  int i;
+  for (i = 0; i < element_size; i++) {
+    output[i] = input0[i] > input1[i] ? input1[i] : input0[i];
+  }
+  return 0;
+}
+
+int BroadcastMinimum(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                     int element_size, ArithmeticParameter *param) {
+  TileDimensions(input0, input1, tile_input0, tile_input1, param);
+  return ElementMinimum(tile_input0, tile_input1, output, element_size);
 }

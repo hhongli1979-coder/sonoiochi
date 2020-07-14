@@ -343,6 +343,13 @@ class Pad : public Primitive {
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) const override;
 };
 
+class Gather : public Primitive {
+ public:
+  explicit Gather(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::Gather *GatherAttribute() const { return this->primitive->value_as_Gather(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) const override;
+};
+
 class Slice : public Primitive {
  public:
   explicit Slice(schema::Primitive *primitive) : Primitive(primitive){};
