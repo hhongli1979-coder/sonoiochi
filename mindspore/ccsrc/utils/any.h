@@ -29,7 +29,7 @@
 #include "utils/overload.h"
 #include "utils/log_adapter.h"
 #include "utils/misc.h"
-
+#include "utils/hashing.h"
 namespace mindspore {
 // usage:AnyPtr sp = std::make_shared<Any>(aname);
 template <class T>
@@ -72,6 +72,15 @@ class Any {
       buffer << m_ptr->GetString();
     }
     return std::hash<std::string>()(buffer.str());
+  }
+  std::size_t hash() const {
+    std::stringstream buffer;
+    buffer << m_tpIndex.name();
+    if (m_ptr != nullptr) {
+      buffer << m_ptr->GetString();
+    }
+    std::string buf = buffer.str();
+    return hash_combine(hash64_fvn1a("Any"), hash64_fvn1a(buf));
   }
 
   template <typename T>
