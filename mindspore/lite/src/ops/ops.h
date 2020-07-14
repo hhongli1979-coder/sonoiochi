@@ -33,7 +33,7 @@ class Primitive {
  public:
   explicit Primitive(schema::Primitive *primitive) : primitive(primitive){};
   static Primitive *CreatePrimitive(schema::Primitive *primitive);
-  virtual ~Primitive() { /* todo delete this->primitive; */ };
+  virtual ~Primitive(){/* todo delete this->primitive; */};
   const schema::Primitive *Value() const { return this->primitive; }
   schema::PrimitiveType Type() const { return this->primitive->value_type(); }
   const void *Attribute() const { return this->primitive->value(); }
@@ -362,6 +362,22 @@ class BroadcastTo : public Primitive {
   explicit BroadcastTo(schema::Primitive *primitive) : Primitive(primitive){};
   const schema::BroadcastTo *GetAttribute() const { return this->primitive->value_as_BroadcastTo(); }
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) const override;
+};
+
+class Squeeze : public Primitive {
+ public:
+  explicit Squeeze(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::Squeeze *SqueezeAttribute() const { return this->primitive->value_as_Squeeze(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
+};
+
+class SquaredDifference : public Primitive {
+ public:
+  explicit SquaredDifference(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::SquaredDifference *SquaredDifferenceAttribute() const {
+    return this->primitive->value_as_SquaredDifference();
+  }
+  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
 class Floor : public Primitive {

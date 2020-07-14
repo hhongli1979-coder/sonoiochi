@@ -36,5 +36,9 @@
 #include "src/backend/arm/opclib/arg_min_max.h"
 #include "src/backend/arm/opclib/cast.h"
 #include "src/backend/arm/opclib/slice.h"
+#include "src/backend/arm/opclib/transpose.h"
+// #include "src/backend/arm/opclib/split.h"
+#include "src/backend/arm/opclib/squeeze.h"
+#include "src/backend/arm/opclib/squared_difference.h"
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OPCLIB_H
