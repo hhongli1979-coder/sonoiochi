@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include <string.h>
 #include "src/backend/arm/opclib/gather.h"
+#include <string.h>
 
 inline int Stride(int *shape, int rank, int index) {
   int i, stride = 1;
@@ -25,7 +25,7 @@ inline int Stride(int *shape, int rank, int index) {
   return stride;
 }
 
-void Gather(float *input, int *in_shape, int in_rank, int *indices, int indices_element_size, float *output, int axis) {
+int Gather(float *input, int *in_shape, int in_rank, int *indices, int indices_element_size, float *output, int axis) {
   int i, j, k, m;
   int inner_stride = 1;
   for (i = axis + 1; i < in_rank; ++i) {
@@ -80,5 +80,8 @@ void Gather(float *input, int *in_shape, int in_rank, int *indices, int indices_
         }
       }
     }
+  } else {
+    return -1;
   }
+  return 0;
 }

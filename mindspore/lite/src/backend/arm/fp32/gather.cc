@@ -41,7 +41,7 @@ int GatherCPUKernel::Run() {
   int in_rank = in_shape.size();
   int indices_element_size = indices_tensor->ElementsNum();
 
-  auto axis_dim = in_shape[axis];
+  auto axis_dim = in_shape[axis_];
   for (size_t i = 0; i < indices_element_size; ++i) {
     if (indices_ptr[i] >= axis_dim) {
       MS_LOG(ERROR) << " indice data: " << indices_ptr[i] << " is not in [ 0, " << axis_dim - 1 << " ]";
@@ -49,8 +49,7 @@ int GatherCPUKernel::Run() {
     }
   }
 
-  Gather(input_ptr, in_shape.data(), in_rank, indices_ptr, indices_element_size, output_ptr, axis);
-  return 0;
+  return Gather(input_ptr, in_shape.data(), in_rank, indices_ptr, indices_element_size, output_ptr, axis_);
 }
 
 kernel::LiteKernel *CpuGatherFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -59,7 +58,7 @@ kernel::LiteKernel *CpuGatherFp32KernelCreator(const std::vector<tensor::Tensor 
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Gather);
 
-  auto *kernel = new GatherCPUKernel((OpParameter *)opParameter, inputs, outputs);
+  auto *kernel = new GatherCPUKernel(opParameter, inputs, outputs);
   if (kernel == nullptr) {
     return nullptr;
   }

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_GATHER_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_GATHER_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_GATHER_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_GATHER_H_
 
 #include "src/backend/arm/opclib/op_base.h"
 
@@ -25,7 +25,7 @@ struct GatherParameter {
   int batchDims_;
 };
 
-void Gather(float *input, int *in_shape, int in_rank, int *indices, int indices_element_size, float *output,
+int Gather(float *input, int *in_shape, int in_rank, int *indices, int indices_element_size, float *output,
             int axis);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_GATHER_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_GATHER_H_

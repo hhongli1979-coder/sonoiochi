@@ -65,6 +65,8 @@ TEST_F(TestArithmeticTestFp32, AddTest) {
   CompareOutputData(out, correct_out_ptr, size, 0.00001);
 
   delete[] out;
+  delete[] tile_data0;
+  delete[] tile_data1;
   delete add_param;
 }
 
@@ -106,6 +108,8 @@ TEST_F(TestArithmeticTestFp32, MulTest) {
   CompareOutputData(out, correct_out_ptr, size, 0.00001);
 
   delete[] out;
+  delete[] tile_data0;
+  delete[] tile_data1;
   delete mul_param;
 }
 
@@ -147,6 +151,8 @@ TEST_F(TestArithmeticTestFp32, DivTest) {
   CompareOutputData(out, correct_out_ptr, size, 0.00001);
 
   delete[] out;
+  delete[] tile_data0;
+  delete[] tile_data1;
   delete div_param;
 }
 
@@ -184,6 +190,8 @@ TEST_F(TestArithmeticTestFp32, FloorDivTest) {
   CompareOutputData(out, correct_out_ptr, size, 0.00001);
 
   delete[] out;
+  delete[] tile_data0;
+  delete[] tile_data1;
   delete fdiv_param;
 }
 
@@ -222,6 +230,8 @@ TEST_F(TestArithmeticTestFp32, FloorModTest) {
   CompareOutputData(out, correct_out_ptr, size, 0.00001);
 
   delete[] out;
+  delete[] tile_data0;
+  delete[] tile_data1;
   delete fmod_param;
 }
 
@@ -259,6 +269,8 @@ TEST_F(TestArithmeticTestFp32, LogicalAndTest) {
   CompareOutputData(out, correct_out_ptr, size, 0.00001);
 
   delete[] out;
+  delete[] tile_data0;
+  delete[] tile_data1;
   delete logical_and_param;
 }
 
@@ -298,6 +310,8 @@ TEST_F(TestArithmeticTestFp32, LogicalOrTest) {
   CompareOutputData(out, correct_out_ptr, size, 0.00001);
 
   delete[] out;
+  delete[] tile_data0;
+  delete[] tile_data1;
   delete logical_or_param;
 }
 
@@ -340,6 +354,8 @@ TEST_F(TestArithmeticTestFp32, MaximumTest) {
   CompareOutputData(out, correct_out_ptr, size, 0.00001);
 
   delete[] out;
+  delete[] tile_data0;
+  delete[] tile_data1;
   delete maximum_param;
 }
 
@@ -382,6 +398,8 @@ TEST_F(TestArithmeticTestFp32, MinimumTest) {
   CompareOutputData(out, correct_out_ptr, size, 0.00001);
 
   delete[] out;
+  delete[] tile_data0;
+  delete[] tile_data1;
   delete minimum_param;
 }
 }  // namespace mindspore

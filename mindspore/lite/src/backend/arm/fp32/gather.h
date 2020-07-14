@@ -17,10 +17,9 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_GATHER_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_GATHER_H_
 
+#include "src/backend/arm/opclib/gather.h"
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
-#include "session/anf_runtime_algorithm.h"
-#include "src/backend/arm/opclib/gather.h"
 
 namespace mindspore::kernel {
 class GatherCPUKernel : public LiteKernel {
@@ -35,8 +34,8 @@ class GatherCPUKernel : public LiteKernel {
   int Run() override;
 
  private:
-  int batchDims;
-  int axis;
+  int batchDims_;
+  int axis_;
 };
 }  // namespace mindspore::kernel
 
