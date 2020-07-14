@@ -108,7 +108,7 @@ int ConvolutionBaseCPUKernel::CheckLayout(tensor::Tensor *input_tensor) {
   } else if (input_format == schema::Format_NC4HW4) {
     option = NC4HW4ToNHWC4;
   } else {
-    option = NCHWToNHWC4;
+    option = NHWCToNHWC4;
   }
   input_tensor->SetFormat(schema::Format_NHWC);
   convert_func_ = LayoutTransform(data_type, option, ori_input, nhwc4_input_, in_batch, in_h * in_w, in_channel);

@@ -15,7 +15,6 @@
  */
 
 #include "src/backend/arm/fp32/convolution.h"
-#include "src/backend/arm/base/layout_transform.h"
 #include "schema/model_generated.h"
 #include "src/kernel_factory.h"
 

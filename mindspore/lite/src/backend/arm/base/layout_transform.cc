@@ -75,7 +75,7 @@ LayoutConvertor LayoutTransformFp32(FormatConvertOption option, const void *src,
   switch (option) {
     case NHWCToNCHW:
       break;
-    case NHWCToNCHW4:
+    case NHWCToNHWC4:
       return PackNHWCToNHWC4Fp32;
     case NHWCToNC4HW4:
       return PackNHWCToNC4HW4Fp32;

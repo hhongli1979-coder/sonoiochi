@@ -28,18 +28,17 @@
 namespace mindspore::kernel {
 class ConvolutionWinogradCPUKernel : public ConvolutionBaseCPUKernel {
  public:
-  explicit ConvolutionWinogradCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                                        const std::vector<tensor::Tensor *> &outputs)
+  ConvolutionWinogradCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+                               const std::vector<tensor::Tensor *> &outputs)
       : ConvolutionBaseCPUKernel(parameter, inputs, outputs) {};
-  ~ConvolutionWinogradCPUKernel() override { delete conv_param_; };
+  ~ConvolutionWinogradCPUKernel() override = default;;
 
   int Init() override;
   int ReSize() override;
   int Run() override;
 
  private:
-  int output_unit{};
-  ConvParameter *conv_param_{};
+  int output_unit_{};
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CONVOLUTION_WINOGRAD_H_
