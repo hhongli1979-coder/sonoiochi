@@ -106,6 +106,7 @@ class KernelRuntime {
   void RunOpAssignWorkSpaceMemory(const AnfNodePtr &kernel);
   void AssignValueNodeTensor(const ValueNodePtr &value_node, const ValuePtr &node_value, size_t output_idx);
   DeviceAddressPtr PreAssignCNodeMemory(const AnfNodePtr &anf_node, size_t index);
+  DeviceAddressPtr PreAssignParameterMemory(const AnfNodePtr &anf_node, size_t index);
 
  protected:
   uint32_t device_id_{0};
