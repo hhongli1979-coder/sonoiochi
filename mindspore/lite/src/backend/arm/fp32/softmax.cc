@@ -27,26 +27,9 @@ namespace mindspore::kernel {
 namespace {
 constexpr int kInputIndex = 0;
 constexpr int kOutputIndex = 0;
-}
+}  // namespace
 
 int SoftmaxCPUKernel::Init() { return 0; }
-
-int SoftmaxCPUKernel::InferShape() {
-  auto input_tensor = inputs_.front();
-  auto out_tensor = outputs_.front();
-  auto in_shape = input_tensor->shape();
-  auto in_dims = in_shape.size();
-  int ele_size = 1;
-  ((SoftmaxParameter *)opParameter)->n_dim_ = in_dims;
-  for (size_t i = 0; i < in_dims; i++) {
-    ((SoftmaxParameter *)opParameter)->input_shape_[i] = in_shape[i];
-    ele_size *= in_shape[i];
-  }
-  ((SoftmaxParameter *)opParameter)->element_size_ = ele_size;
-  out_tensor->set_shape(in_shape);
-  out_tensor->set_data_type(input_tensor->data_type());
-  return 0;
-}
 
 int SoftmaxCPUKernel::ReSize() { return 0; }
 
@@ -58,23 +41,14 @@ int SoftmaxCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuSoftmaxFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                const std::vector<tensor::Tensor *> &outputs,
-                                                OpParameter *opParameter, const lite::Context *ctx,
-                                                const kernel::KernelKey &desc) {
+                                                const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                                const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_SoftMax);
   //  parameter->name = opDef.name()->str().data();
   //  parameter->type = opDef.attr_type();
   auto *kernel = new SoftmaxCPUKernel((OpParameter *)opParameter, inputs, outputs);
-  auto ret = kernel->InferShape();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
-    delete kernel;
-    return nullptr;
-  }
-
-  ret = kernel->Init();
+  auto ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));

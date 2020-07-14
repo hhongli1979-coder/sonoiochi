@@ -18,7 +18,7 @@
 #include "include/errorcode.h"
 
 namespace mindspore::lite {
-int Div::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const {
+int ArithmeticSelf::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const {
   auto input = inputs_.front();
   MS_EXCEPTION_IF_NULL(input);
   auto output = outputs_.front();

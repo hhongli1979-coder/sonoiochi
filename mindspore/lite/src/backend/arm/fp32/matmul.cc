@@ -24,8 +24,6 @@ using mindspore::schema::PrimitiveType_MatMul;
 
 namespace mindspore::kernel {
 
-int MatmulCPUKernel::InferShape() { return 0; }
-
 int MatmulCPUKernel::ReSize() { return 0; }
 
 int MatmulCPUKernel::Run() { return 0; }
@@ -33,18 +31,11 @@ int MatmulCPUKernel::Run() { return 0; }
 int MatmulCPUKernel::Init() { return 0; }
 
 kernel::LiteKernel *CpuMatmulFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                               const std::vector<tensor::Tensor *> &outputs,
-                                               OpParameter *opParameter, const lite::Context *ctx,
-                                               const kernel::KernelKey &desc) {
+                                               const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                               const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(desc.type == schema::PrimitiveType_MatMul);
   auto *kernel = new MatmulCPUKernel((OpParameter *)opParameter, inputs, outputs);
-  auto ret = kernel->InferShape();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
-  }
-
-  ret = kernel->Init();
+  auto ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));

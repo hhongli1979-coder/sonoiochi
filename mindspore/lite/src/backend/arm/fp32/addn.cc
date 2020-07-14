@@ -17,8 +17,8 @@
 #include "src/kernel_registry.h"
 #include "src/backend/arm/fp32/arithmetic.h"
 
-using mindspore::lite::KernelRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
+using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_AddN;
 
 namespace mindspore::kernel {
@@ -28,23 +28,6 @@ constexpr int kLeastInputNum = 2;
 
 int AddNCPUKernel::Init() { return 0; }
 
-int AddNCPUKernel::InferShape() {
-  if (inputs_.size() < kLeastInputNum) {
-    MS_LOG(ERROR) << "input size < " << kLeastInputNum;
-    return -1;
-  }
-  for (int i = 1; i < inputs_.size(); ++i) {
-    if (inputs_.at(i)->shape() != inputs_.at(0)->shape()) {
-      MS_LOG(ERROR) << "AddN inputs shape is not equal!";
-      return -1;
-    }
-  }
-  auto input = inputs_.at(0);
-  outputs_[0]->set_shape(input->shape());
-  outputs_[0]->set_data_type(input->data_type());
-  return 0;
-}
-
 int AddNCPUKernel::ReSize() { return 0; }
 
 int AddNCPUKernel::Run() {
@@ -52,7 +35,7 @@ int AddNCPUKernel::Run() {
   auto input1_data = reinterpret_cast<float *>(inputs_[1]->Data());
   auto output_data = reinterpret_cast<float *>(outputs_[0]->Data());
   auto element_num = inputs_[0]->ElementsNum();
-  
+
   ElementAdd(input0_data, input1_data, output_data, element_num);
   for (int i = 2; i < inputs_.size(); ++i) {
     ElementAdd(reinterpret_cast<float *>(inputs_[i]->Data()), output_data, output_data, element_num);
@@ -61,23 +44,14 @@ int AddNCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuAddNFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                             const std::vector<tensor::Tensor *> &outputs,
-                                             OpParameter *opParameter, const lite::Context *ctx,
-                                             const kernel::KernelKey &desc) {
+                                             const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                             const lite::Context *ctx, const kernel::KernelKey &desc) {
   auto *kernel = new AddNCPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->Init();
   if (0 != ret) {
-    MS_LOG(ERROR) << "Init kernel failed! name: " << opParameter->name << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
+    MS_LOG(ERROR) << "Init kernel failed! name: " << opParameter->name
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;
-    return nullptr;
-  }
-
-  ret = kernel->InferShape();
-  if (ret != 0) {
-    delete kernel;
-    MS_LOG(ERROR) << "Infer shape fail! name:" << opParameter->name << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     return nullptr;
   }
   return kernel;

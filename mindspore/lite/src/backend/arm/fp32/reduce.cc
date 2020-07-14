@@ -18,8 +18,8 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 
-using mindspore::lite::KernelRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
+using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_Reduce;
 using mindspore::schema::ReduceMode;
 using mindspore::schema::ReduceMode_ReduceMean;
@@ -53,37 +53,6 @@ void ReduceCPUKernel::InitKernel(const CNodePtr &kernel_node) { MS_EXCEPTION_IF_
 
 int ReduceCPUKernel::Init() { return 0; }
 
-int ReduceCPUKernel::InferShape() {
-  MS_ASSERT(inputs_.size() == KReduceInputNum);
-  auto &inTensor = inputs_.at(0);
-  MS_ASSERT(inTensor != nullptr);
-  auto &outTensor = outputs_.at(0);
-  MS_ASSERT(outTensor != nullptr);
-
-  auto inShape = inTensor->shape();
-  std::vector<int32_t> outShape;
-  for (size_t i = 0; i < inShape.size(); i++) {
-    bool is_axis = false;
-    for (int idx = 0; idx < num_axes_; ++idx) {
-      if (axes_[idx] == i) {
-        is_axis = true;
-        break;
-      }
-    }
-
-    if (is_axis) {
-      if (keep_dims_) {
-        outShape.push_back(1);
-      }
-    } else {
-      outShape.push_back(inShape[i]);
-    }
-  }
-  outTensor->set_data_type(inTensor->data_type());
-  outTensor->set_shape(std::move(outShape));
-  return 0;
-}
-
 int ReduceCPUKernel::ReSize() { return 0; }
 
 int ReduceCPUKernel::Run() {
@@ -96,19 +65,12 @@ int ReduceCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuReduceFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                  const std::vector<tensor::Tensor *> &outputs,
-                                                  OpParameter *opParameter, const lite::Context *ctx,
-                                                  const kernel::KernelKey &desc) {
+                                               const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                               const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Reduce);
   auto *kernel = new ReduceCPUKernel((ReduceParameter *)opParameter, inputs, outputs);
-  auto ret = kernel->InferShape();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
-  }
-
-  ret = kernel->Init();
+  auto ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));

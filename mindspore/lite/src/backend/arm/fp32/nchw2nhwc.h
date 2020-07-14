@@ -32,7 +32,6 @@ class Nchw2NhwcCPUKernel : public LiteKernel {
   ~Nchw2NhwcCPUKernel() override = default;
 
   int Init() override;
-  int InferShape();
   int ReSize() override;
   int Run() override;
 };

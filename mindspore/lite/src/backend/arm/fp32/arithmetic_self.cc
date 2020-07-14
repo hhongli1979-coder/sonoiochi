@@ -22,15 +22,7 @@ using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 
 namespace mindspore::kernel {
-int ArithmeticSelfCPUKernel::Init() {
-  auto ret = InferShape();
-  return ret;
-}
-
-int ArithmeticSelfCPUKernel::InferShape() {
-  outputs_[0]->set_shape(inputs_[0]->shape());
-  return 0;
-}
+int ArithmeticSelfCPUKernel::Init() { return 0; }
 
 int ArithmeticSelfCPUKernel::ReSize() { return 0; }
 

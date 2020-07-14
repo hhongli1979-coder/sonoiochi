@@ -33,7 +33,6 @@ class MatmulCPUKernel : public LiteKernel {
   ~MatmulCPUKernel() override {};
 
   int Init() override;
-  int InferShape();
   int ReSize() override;
   int Run() override;
 

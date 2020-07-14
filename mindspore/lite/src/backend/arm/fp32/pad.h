@@ -38,7 +38,6 @@ class PadCPUKernel : public LiteKernel {
   ~PadCPUKernel() = default;
 
   int Init() override;
-  int InferShape();
   int ReSize() override { return 0; };
   int Run() override;
 

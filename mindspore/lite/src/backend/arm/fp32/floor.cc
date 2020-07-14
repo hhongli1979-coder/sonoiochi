@@ -29,18 +29,6 @@ constexpr int kInputNum = 1;
 constexpr int kOutputNum = 1;
 }  // namespace
 
-int FloorCPUKernel::InferShape() {
-  if (inputs_.size() != kInputNum || outputs_.size() != kOutputNum) {
-    MS_LOG(ERROR) << "input size: " << inputs_.size() << ", output size: " << outputs_.size();
-    return -1;
-  }
-  auto *in = inputs_.front();
-  auto *out = outputs_.front();
-  out->set_shape(in->shape());
-  out->set_data_type(in->data_type());
-  return 0;
-}
-
 int FloorCPUKernel::ReSize() { return 0; }
 
 int FloorCPUKernel::Run() {
@@ -67,15 +55,7 @@ kernel::LiteKernel *CpuFloorFp32KernelCreator(const std::vector<tensor::Tensor *
   }
   MS_ASSERT(desc.type == schema::PrimitiveType_Floor);
   auto *kernel = new FloorCPUKernel((OpParameter *)opParameter, inputs, outputs);
-  auto ret = kernel->InferShape();
-  if (ret != 0) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
-    delete kernel;
-    return nullptr;
-  }
-
-  ret = kernel->Init();
+  auto ret = kernel->Init();
   if (ret != 0) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));

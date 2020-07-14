@@ -28,7 +28,6 @@ class ConcatCPUKernel : public LiteKernel {
   ~ConcatCPUKernel() = default;
 
   int Init() override;
-  int InferShape();
   int ReSize() override;
   int Run() override;
 
