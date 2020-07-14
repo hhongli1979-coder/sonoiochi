@@ -19,7 +19,7 @@
 #include "src/backend/opencl/kernel/depthwise_conv2d.h"
 #include "src/backend/opencl/cl/fp16/depthwise_conv2d_fp16.cl.inc"
 
-using mindspore::kernel::OP_ARCH::kGPU;
+using mindspore::kernel::KERNEL_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_DepthwiseConv2D;
 
@@ -35,6 +35,7 @@ int DepthwiseConv2dOpenCLKernel::Init() {
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   ocl_runtime->LoadSource(program_name, source);
   ocl_runtime->BuildKernel(kernel_, program_name, kernel_name, build_options);
+  return 0;
 }
 int DepthwiseConv2dOpenCLKernel::InitBuffer() {
   return 0;
@@ -71,9 +72,9 @@ int DepthwiseConv2dOpenCLKernel::Run() {
   kernel_.setArg(5, kernel_size);
   kernel_.setArg(6, stride);
   kernel_.setArg(7, padding);
-  kernel_.setArg(7, dilation);
-  kernel_.setArg(7, src_size);
-  kernel_.setArg(7, dst_size);
+  kernel_.setArg(8, dilation);
+  kernel_.setArg(9, src_size);
+  kernel_.setArg(10, dst_size);
 
   ocl_runtime->RunKernel(kernel_, global, local, nullptr);
   return 0;
@@ -94,5 +95,5 @@ kernel::LiteKernel *OpenCLDepthwiseConv2dKernelCreator(const std::vector<tensor:
   return kernel;
 }
 
-REG_OP(kGPU, PrimitiveType_DepthwiseConv2D, OpenCLDepthwiseConv2dKernelCreator)
+REG_KERNEL(kGPU, PrimitiveType_DepthwiseConv2D, OpenCLDepthwiseConv2dKernelCreator)
 }  // namespace mindspore::kernel
