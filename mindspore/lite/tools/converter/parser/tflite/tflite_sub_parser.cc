@@ -26,7 +26,7 @@ STATUS TfliteSubParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp
                               bool quantizedModel) {
   //MS_LOGD("parse TfliteSubParser");
   std::unique_ptr<schema::SubT> attr(new schema::SubT());
-  const auto &tfliteAttr = tfliteOp->builtin_options.AsMulOptions();
+  const auto &tfliteAttr = tfliteOp->builtin_options.AsSubOptions();
   if (tfliteAttr == nullptr) {
     //MS_LOGE("get op: %s attr failed", op->name.c_str());
     return RET_NULL_PTR;
