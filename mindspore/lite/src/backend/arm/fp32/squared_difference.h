@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SQUARED_DIFFERENCE_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SQUARED_DIFFERENCE_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SQUARED_DIFFERENCE_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SQUARED_DIFFERENCE_H_
 
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
@@ -26,18 +26,18 @@ namespace mindspore::kernel {
 class SquaredDifferenceCPUKernel : public LiteKernel {
  public:
   explicit SquaredDifferenceCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                            const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {};
+                                      const std::vector<tensor::Tensor *> &outputs)
+      : LiteKernel(parameter, inputs, outputs){};
   ~SquaredDifferenceCPUKernel() override = default;
 
   int Init() override;
   int ReSize() override;
   int Run() override;
 
-private:
+ private:
   ArithmeticParameter *sub_param_;
   kernel::LiteKernel *sub_kernel_;
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SQUARED_DIFFERENCE_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SQUARED_DIFFERENCE_H_

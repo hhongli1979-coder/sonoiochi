@@ -25,18 +25,16 @@ using mindspore::schema::PrimitiveType_Transpose;
 
 namespace mindspore::kernel {
 
-int TransposeCPUKernel::Init() {
-  return 0;
-}
+int TransposeCPUKernel::Init() { return 0; }
 
 int TransposeCPUKernel::ReSize() { return 0; }
 
-int TransposeCPUKernel::Run(){
+int TransposeCPUKernel::Run() {
   MS_ASSERT(inputs_.size() == TransposeInputNum);
   MS_ASSERT(outputs_.size() == TransposeOutputNum);
   auto &inTensor = inputs_.front();
   auto &outTensor = outputs_.front();
-  if (inTensor == nullptr || outTensor == nullptr){
+  if (inTensor == nullptr || outTensor == nullptr) {
     MS_LOG(ERROR) << "null pointer dreferencing.";
     return -1;
   }
@@ -52,9 +50,9 @@ int TransposeCPUKernel::Run(){
 }
 
 kernel::LiteKernel *CpuTransposeFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                const std::vector<tensor::Tensor *> &outputs,
-                                                OpParameter *opParameter, const lite::Context *ctx,
-                                                const kernel::KernelKey &desc) {
+                                                  const std::vector<tensor::Tensor *> &outputs,
+                                                  OpParameter *opParameter, const lite::Context *ctx,
+                                                  const kernel::KernelKey &desc) {
   MS_ASSERT(desc.type == schema::PrimitiveType_Transpose);
   if (opParameter == nullptr) {
     return nullptr;
@@ -76,4 +74,3 @@ kernel::LiteKernel *CpuTransposeFp32KernelCreator(const std::vector<tensor::Tens
 
 REG_OP(kCPU, PrimitiveType_Transpose, CpuTransposeFp32KernelCreator)
 }  // namespace mindspore::kernel
-

@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_H_
 
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
@@ -48,4 +48,4 @@ int BroadcastFloorDiv(float *input0, float *input1, float *tile_input0, float *t
 int ElementFloorMod(float *input0, float *input1, float *output, int element_size);
 int BroadcastFloorMod(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
                       int element_size, ArithmeticParameter *param);
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_H_

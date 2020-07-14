@@ -98,11 +98,9 @@ endif()
 
 if (PLATFORM_ARM64)
     # assembly
-    set(TEST_ASSEMBLY_SRC
-            ${LITE_DIR}/src/backend/arm/opclib/assembly/arm64/matrix_add.S
-            ${LITE_DIR}/src/backend/arm/opclib/assembly/arm64/IndirectGemmFp32_8x8.s
-            ${LITE_DIR}/src/backend/arm/opclib/assembly/arm64/IndirectGemmFp16_16x8.s
-            ${LITE_DIR}/src/backend/arm/opclib/assembly/arm64/IndirectGemmInt16to32_8x4.s)
+    file(GLOB_RECURSE TEST_ASSEMBLY_SRC ${LITE_DIR}/src/backend/arm/opclib/assembly/arm64/*.s
+            ${LITE_DIR}/src/backend/arm/opclib/assembly/arm64/*.S)
+
     set_property(SOURCE ${TEST_ASSEMBLY_SRC} PROPERTY LANGUAGE C)
     set(TEST_KERNEL_SRC
             ${TEST_KERNEL_SRC}
@@ -129,32 +127,15 @@ if (ENABLE_FP16)
             )
 endif ()
 
+file(GLOB_RECURSE TEST_KERNEL_FP32_SRC ${TEST_DIR}/kernel/cpu/arm/fp32/*.cc)
+
 set(TEST_SRC
         ${TEST_LITE_SRC}
         ${TEST_KERNEL_SRC}
         ${TEST_DIR}/common/common_test.cc
         ${TEST_DIR}/common/test_lite_main.cc
         ${TEST_DIR}/kernel/cpu/arm/common/pack_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/fullconnection_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/bias_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/reduce_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/pooling_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/data_trans_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/softmax_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/tile_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/topk_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/convolution_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/activation_fp32_test.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/convolution_depthwise_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/fused_batchnorm_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/reduce_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/mat_add_fp32_test.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/range_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/strassen_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/arg_min_max_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/arithmetic_self_fp32_test.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/concat_fp32_test.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/ceil_fp32_tests.cc
+        ${TEST_KERNEL_FP32_SRC}
         ${TEST_DIR}/kernel/cpu/arm/int8/convolution_int8_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/arithmetic_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/fill_fp32_test.cc

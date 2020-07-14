@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,10 +16,10 @@
 
 #include "src/backend/arm/opclib/opclib.h"
 
-int DoSqueeze(float *in_data, float *out_data, size_t data_size){
-    if (in_data == nullptr || out_data == nullptr){
-      return -1;
-    }
-    (void)memcpy(out_data, in_data, data_size);
-    return 0;
+int DoSqueeze(float *in_data, float *out_data, size_t data_size) {
+  if (in_data == nullptr || out_data == nullptr) {
+    return -1;
+  }
+  (void)memcpy(out_data, in_data, data_size);
+  return 0;
 }

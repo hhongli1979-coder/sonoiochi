@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_TRANSPOSE_H
-#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_TRANSPOSE_H
+#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_TRANSPOSE_H_
+#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_TRANSPOSE_H_
 
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
@@ -23,17 +23,17 @@
 #include "session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/opclib.h"
 
-namespace mindspore::kernel{
+namespace mindspore::kernel {
 namespace {
 constexpr int kTransposeInputNum = 1;
 constexpr int kTransposeOutputNum = 1;
-}
+}  // namespace
 
 class TransposeCPUKernel : public LiteKernel {
  public:
-  explicit TransposeCPUKernel(OpParameter *param, const std::vector<tensor::Tensor *> &inputs, 
-                              const std::vector<tensor::Tensor *> &outputs) : LiteKernel((OpParameter *)param, 
-                              inputs, outputs) {};
+  explicit TransposeCPUKernel(OpParameter *param, const std::vector<tensor::Tensor *> &inputs,
+                              const std::vector<tensor::Tensor *> &outputs)
+      : LiteKernel((OpParameter *)param, inputs, outputs){};
   ~TransposeCPUKernel() override = default;
 
   int Init() override;
@@ -41,8 +41,7 @@ class TransposeCPUKernel : public LiteKernel {
   int Run() override;
 
  private:
+};
+}  // namespace mindspore::kernel
 
-  };
-}
-
-#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_TRANSPOSE_H
+#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_TRANSPOSE_H_

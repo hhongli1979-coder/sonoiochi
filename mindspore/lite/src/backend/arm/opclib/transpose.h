@@ -17,27 +17,22 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_TRANSPOSE_H_
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_TRANSPOSE_H_
 
-
 #include "src/backend/arm/opclib/op_base.h"
 
-
 struct TransposeParameter {
-    OpParameter op_parameter_;
-    int perm_[8];
-    bool conjugate_;
-    int num_axes_;
-    int strides_[8];
-    int out_strides_[8];
-    int data_size_;
+  OpParameter op_parameter_;
+  int perm_[8];
+  bool conjugate_;
+  int num_axes_;
+  int strides_[8];
+  int out_strides_[8];
+  int data_size_;
 };
 
-
-
-
-int DoTranspose(float *in_data, float *out_data, int *input_shape, int *output_shape, TransposeParameter *transpose_param);
+int DoTranspose(float *in_data, float *out_data, int *input_shape, int *output_shape,
+                TransposeParameter *transpose_param);
 void TransposeDim2(float *in_data, float *out_data, int *strides, int *out_strides, int *perm, int *output_shape);
 void TransposeDim3(float *in_data, float *out_data, int *strides, int *out_strides, int *perm, int *output_shape);
 void TransposeDim4(float *in_data, float *out_data, int *strides, int *out_strides, int *perm, int *output_shape);
-
 
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_TRANSPOSE_H_

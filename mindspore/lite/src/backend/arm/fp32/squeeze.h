@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SQUEEZE_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SQUEEZE_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SQUEEZE_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SQUEEZE_H_
 
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
@@ -23,26 +23,25 @@
 #include "src/backend/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {
-namespace
-{
+namespace {
 constexpr int kSqueezeInputNum = 1;
 constexpr int kSqueezeOutputNum = 1;
-}
+}  // namespace
 
 class SqueezeCPUKernel : public LiteKernel {
  public:
   explicit SqueezeCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                             const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {};
+      : LiteKernel(parameter, inputs, outputs){};
   ~SqueezeCPUKernel() override = default;
 
   int Init() override;
   int ReSize() override;
   int Run() override;
 
-private:
+ private:
   std::vector<int> axes_;
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SQUEEZE_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SQUEEZE_H_

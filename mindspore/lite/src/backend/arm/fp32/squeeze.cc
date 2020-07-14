@@ -12,7 +12,7 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
-*/
+ */
 
 #include "src/backend/arm/fp32/squeeze.h"
 #include "src/backend/arm/opclib/squeeze.h"
@@ -25,9 +25,7 @@ using mindspore::schema::PrimitiveType_Squeeze;
 
 namespace mindspore::kernel {
 
-int SqueezeCPUKernel::Init() {
-  return 0;
-}
+int SqueezeCPUKernel::Init() { return 0; }
 
 int SqueezeCPUKernel::ReSize() { return 0; }
 
@@ -40,9 +38,8 @@ int SqueezeCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuSqueezeFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                       const std::vector<tensor::Tensor *> &outputs,
-                                                       OpParameter *opParameter, const lite::Context *ctx,
-                                                       const kernel::KernelKey &desc) {
+                                                const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                                const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(desc.type == schema::PrimitiveType_Squeeze);
   if (opParameter == nullptr) {
     return nullptr;
@@ -64,5 +61,4 @@ kernel::LiteKernel *CpuSqueezeFp32KernelCreator(const std::vector<tensor::Tensor
 }
 
 REG_OP(kCPU, PrimitiveType_Squeeze, CpuSqueezeFp32KernelCreator)
-}//mindspore::kernel
-
+}  // namespace mindspore::kernel

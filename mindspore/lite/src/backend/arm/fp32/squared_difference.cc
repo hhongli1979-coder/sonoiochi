@@ -19,7 +19,6 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 
-
 using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_SquaredDifference;
@@ -29,7 +28,7 @@ namespace mindspore::kernel {
 int SquaredDifferenceCPUKernel::ReSize() { return 0; }
 
 int SquaredDifferenceCPUKernel::Init() {
-//   init Sub kernel
+  //   init Sub kernel
   sub_param_ = (ArithmeticParameter *)malloc(sizeof(ArithmeticParameter));
   sub_param_->op_parameter.type = schema::PrimitiveType_Sub;
   kernel::KernelKey desc_sub = {kernel::OP_ARCH::kCPU, schema::PrimitiveType_Sub};
@@ -43,27 +42,28 @@ int SquaredDifferenceCPUKernel::Init() {
 }
 
 int SquaredDifferenceCPUKernel::Run() {
-    int ret;
-    // do sub 
-    ret = sub_kernel_->Run();
-    if (ret != 0) {
-      MS_LOG(ERROR) << "Sub fails in SquaredDifference";
-      return -1;
-    }
+  int ret;
+  // do sub
+  ret = sub_kernel_->Run();
+  if (ret != 0) {
+    MS_LOG(ERROR) << "Sub fails in SquaredDifference";
+    return -1;
+  }
 
-    // do elementwise-square
-    ret = ElementSquare(reinterpret_cast<float *>(outputs_.front()->Data()), reinterpret_cast<float *>(outputs_.front()->Data()), outputs_.front()->Size());
-    if (ret != 0) {
-      MS_LOG(ERROR) << "ElementSquare fails in SquaredDifference";
-      return -1;
-    }
-    return 0;
+  // do elementwise-square
+  ret = ElementSquare(reinterpret_cast<float *>(outputs_.front()->Data()),
+                      reinterpret_cast<float *>(outputs_.front()->Data()), outputs_.front()->Size());
+  if (ret != 0) {
+    MS_LOG(ERROR) << "ElementSquare fails in SquaredDifference";
+    return -1;
+  }
+  return 0;
 }
 
 kernel::LiteKernel *CpuSquaredDifferenceFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                               const std::vector<tensor::Tensor *> &outputs,
-                                             OpParameter *opParameter, const lite::Context *ctx,
-                                               const kernel::KernelKey &desc) {
+                                                          const std::vector<tensor::Tensor *> &outputs,
+                                                          OpParameter *opParameter, const lite::Context *ctx,
+                                                          const kernel::KernelKey &desc) {
   MS_ASSERT(desc.type == schema::PrimitiveType_SquaredDifference);
   if (opParameter == nullptr) {
     return nullptr;

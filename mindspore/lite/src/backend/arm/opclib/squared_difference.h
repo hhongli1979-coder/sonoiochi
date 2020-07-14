@@ -17,13 +17,11 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_SQUARED_DIFFERENCE_H_
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_SQUARED_DIFFERENCE_H_
 
-
 #include "src/backend/arm/opclib/op_base.h"
 #include "src/backend/arm/opclib/arithmetic.h"
 
-
 struct SquaredDifferenceParameter {
-    OpParameter op_parameter_;
+  OpParameter op_parameter_;
 };
 
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_SQUARED_DIFFERENCE_H_

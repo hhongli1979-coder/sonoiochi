@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,19 +17,13 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_SQUEEZE_H_
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_SQUEEZE_H_
 
-
 #include "src/backend/arm/opclib/op_base.h"
 
-
 struct SqueezeParameter {
-    OpParameter op_parameter_;
-    int axes_[8];
+  OpParameter op_parameter_;
+  int axes_[8];
 };
 
-
-
-
 int DoSqueeze(float *input_ptr, float *output_ptr, size_t data_size);
-
 
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_SQUEEZE_H_
