@@ -25,12 +25,16 @@ STATUS TfliteSliceParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite
                                   TensorCache *tensor_cache, bool quantizedModel) {
   //MS_LOGI("paser TfliteSliceParser");
   std::unique_ptr<schema::SliceT> attr(new schema::SliceT());
-  const auto &tflite_attr = tfliteOp->builtin_options.AsSliceOptions();
-  if (tflite_attr == nullptr) {
-    //MS_LOGE("get op: %s attr failed", op->name.c_str());
+
+  if (GetTfliteData(tfliteOp->inputs[1], tfliteTensors, tfliteModelBuffer, attr->begin)) {
+    return RET_ERROR;
+  }
+  if (GetTfliteData(tfliteOp->inputs[2], tfliteTensors, tfliteModelBuffer, attr->size)) {
+    return RET_ERROR;
   }
 
   if (op != nullptr) {
+    op->primitive = std::make_unique<schema::PrimitiveT>();
     op->primitive->value.type = schema::PrimitiveType_Slice;
     op->primitive->value.value = attr.release();
   }
