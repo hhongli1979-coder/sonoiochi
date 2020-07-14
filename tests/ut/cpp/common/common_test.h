@@ -18,6 +18,7 @@
 
 #include <cmath>
 #include <fstream>
+#include <iostream>
 #include "gtest/gtest.h"
 namespace UT {
 class Common : public testing::Test {
@@ -30,9 +31,25 @@ class Common : public testing::Test {
   virtual void SetUp();
   virtual void TearDown();
 
-  void CompareOutputData(float *output_data, float *correct_data, int size, float err_bound) {
+  template <typename T>
+  void PrintData(std::string name, T *output_data, int size) {
+    std::cout << "The " << name << " is as follows:" << std::endl;
+    if (typeid(output_data[0]) == typeid(uint8_t) || typeid(output_data[0]) == typeid(int8_t)){
+      for (size_t i = 0; i < std::min(size, 100); i++) {
+        std::cout << (int)output_data[i] << " ";
+      }
+    } else {
+      for (size_t i = 0; i < std::min(size, 100); i++) {
+        std::cout << output_data[i] << " ";
+      }
+    }
+    std::cout << std::endl;
+  }
+
+  template <typename T>
+  void CompareOutputData(T *output_data, T *correct_data, int size, float err_bound) {
     for (size_t i = 0; i < size; i++) {
-      float abs = fabs(output_data[i] - correct_data[i]);
+      T abs = fabs(output_data[i] - correct_data[i]);
       ASSERT_LE(abs, err_bound);
     }
   }

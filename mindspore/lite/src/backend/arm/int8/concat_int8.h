@@ -19,22 +19,25 @@
 
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
+#include "include/context.h"
+#include "src/backend/arm/base/concat_base.h"
+
+using mindspore::lite::Context;
 
 namespace mindspore::kernel {
-class ConcatInt8CPUKernel : public LiteKernel {
+class ConcatInt8CPUKernel : public ConcatBaseCPUKernel {
  public:
   ConcatInt8CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                               const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {};
+                      const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
+      : ConcatBaseCPUKernel(parameter, inputs, outputs, ctx){};
   ~ConcatInt8CPUKernel() override { delete quant_concat_parm_; };
-  //  void InitKernel(const CNodePtr &kernel_node);
 
   int Init() override;
   int ReSize() override;
   int Run() override;
 
  private:
-  QuantConcatParam *quant_concat_parm_{};
+  QuantConcatParam *quant_concat_parm_;
 };
 }  // namespace mindspore::kernel
 
