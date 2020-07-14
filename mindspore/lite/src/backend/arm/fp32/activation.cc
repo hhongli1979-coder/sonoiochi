@@ -18,8 +18,9 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 
-using mindspore::lite::KernelRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
+using mindspore::lite::KernelRegistrar;
+using mindspore::schema::ActivationType_HSWISH;
 using mindspore::schema::ActivationType_LEAKY_RELU;
 using mindspore::schema::ActivationType_RELU;
 using mindspore::schema::ActivationType_RELU6;
@@ -31,8 +32,8 @@ void ActivationCPUKernel::InitKernel(const CNodePtr &kernel_node) { MS_EXCEPTION
 int ActivationCPUKernel::Init() { return 0; }
 
 int ActivationCPUKernel::InferShape() {
-    outputs_[0]->set_shape(inputs_[0]->shape());
-    return 0;
+  outputs_[0]->set_shape(inputs_[0]->shape());
+  return 0;
 }
 
 int ActivationCPUKernel::ReSize() { return 0; }
@@ -52,6 +53,8 @@ int ActivationCPUKernel::Run() {
     Sigmoid(input_addr, length, output_addr);
   } else if (type_ == schema::ActivationType_TANH) {
     Tanh(input_addr, length, output_addr);
+  } else if (type_ == schema::ActivationType_HSWISH) {
+    HSwish(input_addr, length, output_addr);
   } else {
     MS_LOG(ERROR) << "Activation type error";
   }
@@ -59,9 +62,9 @@ int ActivationCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuActivationFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                      const std::vector<tensor::Tensor *> &outputs,
-                                                      OpParameter *opParameter, const lite::Context *ctx,
-                                                      const kernel::KernelKey &desc) {
+                                                   const std::vector<tensor::Tensor *> &outputs,
+                                                   OpParameter *opParameter, const lite::Context *ctx,
+                                                   const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Activation);
   auto *kernel = new ActivationCPUKernel((ActivationParameter *)opParameter, inputs, outputs);
