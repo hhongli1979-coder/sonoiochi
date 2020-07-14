@@ -41,7 +41,7 @@ using KernelWithIndex = std::pair<AnfNodePtr, size_t>;
 class AnfRuntimeAlgorithm {
  public:
   // get input_anf_node's real kernel by recurse
-  static KernelWithIndex VisitKernel(const AnfNodePtr &input_anf_node, size_t output_index);
+  static KernelWithIndex VisitKernel(const AnfNodePtr &input_anf_node, size_t output_index, size_t tuple_index = 0);
   static KernelWithIndex VisitKernelWithReturnType(const AnfNodePtr &input_anf_node, size_t output_index,
                                                    bool visit_nop_node = false,
                                                    const std::vector<PrimitivePtr> &return_types = {
