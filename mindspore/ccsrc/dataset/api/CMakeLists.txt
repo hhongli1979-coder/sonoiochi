@@ -8,6 +8,7 @@ if (ENABLE_PYTHON)
     samplers.cc
     iterator.cc
     transforms.cc
+    pybind_conversion.cc
     )
   target_include_directories(APItoPython PRIVATE ${pybind11_INCLUDE_DIRS})
 else()

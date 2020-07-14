@@ -37,13 +37,13 @@ void Iterator::GetNextRow(TensorMap *row) {
       row->clear();
     }
   }
-#endif
+#else
   Status rc = iterator_->GetNextAsMap(row);
   if (rc.IsError()) {
     MS_LOG(ERROR) << "GetNextRow: Failed to get next row.";
     row->clear();
   }
-#else
+#endif
 }
 
 // Shut down the data pipeline.
