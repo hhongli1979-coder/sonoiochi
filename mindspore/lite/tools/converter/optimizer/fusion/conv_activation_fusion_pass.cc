@@ -17,9 +17,10 @@
 #include "conv_activation_fusion_pass.h"
 #include "utils/log_adapter.h"
 #include "include/errorcode.h"
-#include "schema/inner/ms_generated.h"
-#include "converter/common/graph_util.h"
+#include "schema/inner/model_generated.h"
+#include "tools/converter/common/graph_util.h"
 #include "common/op_utils.h"
+
 
 namespace mindspore {
 namespace lite {
@@ -28,15 +29,15 @@ namespace lite {
 STATUS ConvActivationFusionPass::DefinePattern() {
   auto convOp = std::make_shared<PatternOp>();
   convOp->id = kConvName;
-  convOp->types = {OpT_Conv2D, OpT_DepthwiseConv2D};
+  convOp->types = {schema::PrimitiveType_Conv2D, schema::PrimitiveType_DepthwiseConv2D};
   auto actOp = std::make_shared<PatternOp>();
   actOp->id = ACTIVATION_NAME;
-  actOp->types = {OpT_Activation};
+  actOp->types = {schema::PrimitiveType_Activation};
   actOp->left = convOp;
 
   std::unique_ptr<FusionPattern> fusionPattern(new (std::nothrow) FusionPattern("ConvActivationFusion"));
   if (fusionPattern == nullptr) {
-    MS_LOGE("new fusionPattern failde");
+    MS_LOG(ERROR) << "new fusionPattern failed";
     return RET_ERROR;
   }
   fusionPattern->AddPatternOp(convOp);
@@ -50,47 +51,45 @@ STATUS ConvActivationFusionPass::DefinePattern() {
 
 // 1. change attr of conv
 // 2. delete Activation node
-STATUS ConvActivationFusionPass::DoFusion(GraphDefT *graph, std::string patternName,
+STATUS ConvActivationFusionPass::DoFusion(MetaGraphT *graph, std::string patternName,
                                           std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   MS_ASSERT(graph != nullptr);
   if (matchedPath.size() != CONV_ACTIVATION_MATCH_PATH_LEN) {
-    MS_LOGE("Conv-Activation-Fusion should have two NodeIndex in matchedPair");
+    MS_LOG(ERROR) << "Conv-Activation-Fusion should have two NodeIndex in matchedPair";
     return RET_PARAM_INVALID;
   }
 
   auto convPath = matchedPath[kConvName];
   auto actPath = matchedPath[ACTIVATION_NAME];
-  auto subGraph = graph->subgraphs.at(convPath->subGraphIdx).get();
-  auto &convNode = subGraph->nodes.at(convPath->nodeIdx);
-  auto &actNode = subGraph->nodes.at(actPath->nodeIdx);
+  auto &convNode = graph->nodes.at(convPath->nodeIdx);
+  auto &actNode = graph->nodes.at(actPath->nodeIdx);
 
   // TODO if combine conv_relu_fusion and conv_relu6_fusion to conv_activation_fusion
-  if (actNode->attr.AsActivation()->type != this->activationType) {
+  if (actNode->primitive->value.AsActivation()->type != this->activationType) {
     return RET_NO_CHANGE;
   }
 
-  if (GetOpType(*convNode) == OpT_Conv2D) {
-    convNode->attr.AsConv2D()->activationType = this->activationType;
-  } else if (GetOpType(*convNode) == OpT_DepthwiseConv2D) {
-    convNode->attr.AsDepthwiseConv2D()->activationType = this->activationType;
+  if (convNode->primitive->value.type == schema::PrimitiveType_Conv2D) {
+    convNode->primitive->value.AsConv2D()->activationType = this->activationType;
+  } else if (convNode->primitive->value.type  == schema::PrimitiveType_DepthwiseConv2D) {
+    convNode->primitive->value.AsDepthwiseConv2D()->activationType = this->activationType;
   } else {
-    MS_LOGE("Unsupported opType, %d", GetOpType(*convNode));
+    MS_LOG(ERROR) << "Unsupported opType, " << convNode->primitive->value.type;
     return RET_ERROR;
   }
 
   // remove activation node
   MergeNodeAttrFromPost(convNode, actNode);
-  auto status = IsolateOneWayNode(subGraph, actPath->nodeIdx);
+  auto status = IsolateOneWayNode(graph, actPath->nodeIdx);
   if (status != RET_OK) {
-    MS_LOGE("IsolateOneWayNode failed, subGraph: %zu, node: %zu, error: %d", actPath->subGraphIdx, actPath->nodeIdx,
-            status);
+    MS_LOG(ERROR) << "IsolateOneWayNode failed, subGraph: " << actPath->subGraphIdx << ", node: " << actPath->nodeIdx << ", error: " << status;
     return status;
   }
 
   return RET_OK;
 }
 
-STATUS ConvActivationFusionPass::Run(GraphDefT *graph) {
+STATUS ConvActivationFusionPass::Run(MetaGraphT *graph) {
   SetActivationType();
   return FusionPass::Run(graph);
 }
