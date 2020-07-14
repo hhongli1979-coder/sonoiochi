@@ -25,13 +25,12 @@ class TileCPUKernel : public LiteKernel {
  public:
   explicit TileCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                          const std::vector<tensor::Tensor *> &outputs)
-    : LiteKernel(parameter, inputs, outputs){
-      tile_parameter_ = reinterpret_cast<TileParameter *>(parameter);
+      : LiteKernel(parameter, inputs, outputs) {
+    tile_parameter_ = reinterpret_cast<TileParameter *>(parameter);
   }
   ~TileCPUKernel() override{};
 
   int Init() override;
-  int InferShape();
   int ReSize() override;
   int Run() override;
 

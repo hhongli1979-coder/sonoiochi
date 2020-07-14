@@ -27,6 +27,11 @@ namespace mindspore::kernel {
 
 int SquaredDifferenceCPUKernel::ReSize() { return 0; }
 
+SquaredDifferenceCPUKernel::~SquaredDifferenceCPUKernel() {
+  delete sub_kernel_;
+  free(sub_param_);
+}
+
 int SquaredDifferenceCPUKernel::Init() {
   //   init Sub kernel
   sub_param_ = (ArithmeticParameter *)malloc(sizeof(ArithmeticParameter));
@@ -38,6 +43,10 @@ int SquaredDifferenceCPUKernel::Init() {
     return -1;
   }
   sub_kernel_ = creator_sub(inputs_, outputs_, (OpParameter *)sub_param_, nullptr, desc_sub);
+  if (sub_kernel_ == nullptr) {
+    MS_LOG(ERROR) << "Create sub kernel in SquaredDifference fails.";
+    return -1;
+  }
   return 0;
 }
 
@@ -66,10 +75,12 @@ kernel::LiteKernel *CpuSquaredDifferenceFp32KernelCreator(const std::vector<tens
                                                           const kernel::KernelKey &desc) {
   MS_ASSERT(desc.type == schema::PrimitiveType_SquaredDifference);
   if (opParameter == nullptr) {
+    MS_LOG(ERROR) << "desc type is not SquaredDifference";
     return nullptr;
   }
-  auto *kernel = new SquaredDifferenceCPUKernel(opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow)SquaredDifferenceCPUKernel(opParameter, inputs, outputs);
   if (kernel == nullptr) {
+    MS_LOG(ERROR) << "New kernel fails.";
     return nullptr;
   }
 

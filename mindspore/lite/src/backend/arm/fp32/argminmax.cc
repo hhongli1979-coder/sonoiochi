@@ -21,8 +21,8 @@
 #include "src/backend/arm/opclib/arg_min_max.h"
 #include "src/backend/arm/base/common.h"
 
-using mindspore::lite::KernelRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
+using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_ArgMax;
 using mindspore::schema::PrimitiveType_ArgMin;
 
@@ -30,32 +30,17 @@ namespace mindspore::kernel {
 namespace {
 constexpr int kInputNum = 1;
 constexpr int kOutputNum = 1;
-}
+}  // namespace
 
 int ArgMinMaxCPUKernel::Init() {
   auto dims_size = inputs_.at(0)->shape().size();
   axis_ = reinterpret_cast<ArgMinMaxParameter *>(opParameter)->axis_;
   axis_ = utils::GetAxis(dims_size, axis_);
   if (axis_ < 0) {
-   MS_LOG(ERROR) << "Invalid axis " << axis_ << ", input dims number:" << dims_size;
-   return -1;
-  }
-
-  return 0;
-}
-
-int ArgMinMaxCPUKernel::InferShape() {
-  if (inputs_.size() != kInputNum || outputs_.size() != kOutputNum) {
-    MS_LOG(ERROR) << "input size:" << inputs_.size() << ",output size:" << outputs_.size();
+    MS_LOG(ERROR) << "Invalid axis " << axis_ << ", input dims number:" << dims_size;
     return -1;
   }
-  auto input = inputs_.at(0);
-  auto input_shape = input->shape();
-  std::vector<int> output_shape(input_shape);
-  output_shape.erase(output_shape.begin() + axis_);
-  outputs_[0]->set_shape(output_shape);
-  outputs_[0]->set_data_type(input->data_type());
-  // todo caffe
+
   return 0;
 }
 
@@ -77,19 +62,12 @@ int ArgMinMaxCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuArgMaxFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                               const std::vector<tensor::Tensor *> &outputs,
-                                               OpParameter *opParameter, const lite::Context *ctx,
-                                               const kernel::KernelKey &desc) {
+                                               const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                               const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_EXCEPTION_IF_NULL(opParameter);
   MS_ASSERT(desc.type == PrimitiveType_ArgMax);
   auto *kernel = new ArgMinMaxCPUKernel((OpParameter *)opParameter, inputs, outputs, true);
-  auto ret = kernel->InferShape();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
-  }
-
-  ret = kernel->Init();
+  auto ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
@@ -98,9 +76,8 @@ kernel::LiteKernel *CpuArgMaxFp32KernelCreator(const std::vector<tensor::Tensor 
 }
 
 kernel::LiteKernel *CpuArgMinFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                               const std::vector<tensor::Tensor *> &outputs,
-                                               OpParameter *opParameter, const lite::Context *ctx,
-                                               const kernel::KernelKey &desc) {
+                                               const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                               const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_EXCEPTION_IF_NULL(opParameter);
   MS_ASSERT(desc.type == PrimitiveType_ArgMin);
   auto *kernel = new ArgMinMaxCPUKernel(opParameter, inputs, outputs, false);
@@ -110,15 +87,8 @@ kernel::LiteKernel *CpuArgMinFp32KernelCreator(const std::vector<tensor::Tensor 
   auto ret = kernel->Init();
   if (ret != 0) {
     delete kernel;
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
-    return nullptr;
-  }
-  ret = kernel->InferShape();
-  if (ret != 0) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
-    delete kernel;
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     return nullptr;
   }
   return kernel;

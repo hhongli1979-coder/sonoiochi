@@ -55,10 +55,12 @@ kernel::LiteKernel *CpuTransposeFp32KernelCreator(const std::vector<tensor::Tens
                                                   const kernel::KernelKey &desc) {
   MS_ASSERT(desc.type == schema::PrimitiveType_Transpose);
   if (opParameter == nullptr) {
+    MS_LOG(ERROR) << "desc type is not Transpose";
     return nullptr;
   }
-  auto *kernel = new TransposeCPUKernel(opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow)TransposeCPUKernel(opParameter, inputs, outputs);
   if (kernel == nullptr) {
+    MS_LOG(ERROR) << "New kernel fails.";
     return nullptr;
   }
 

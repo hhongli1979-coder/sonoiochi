@@ -26,21 +26,8 @@ int TopKCPUKernel::Init() {
   topk_parameter_->last_dim_size_ = input->shape()[input->shape().size() - 1];
   topk_parameter_->loop_num_ = 1;
   for (int i = 0; i < input->shape().size() - 1; ++i) {
-      topk_parameter_->loop_num_ *= input->shape()[i];
+    topk_parameter_->loop_num_ *= input->shape()[i];
   }
-  return 0;
-}
-
-int TopKCPUKernel::InferShape() {
-  auto &input = inputs_.at(0);
-  auto &output0 = outputs_.at(0);
-  auto &output1 = outputs_.at(1);
-  output0->set_shape(input->shape());
-  output0->shape().back() = topk_parameter_->k_;
-  output0->set_data_type(input->data_type());
-  output1->set_shape(input->shape());
-  output1->shape().back() = topk_parameter_->k_;
-  output1->set_data_type(input->data_type());
   return 0;
 }
 
@@ -61,20 +48,13 @@ int TopKCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuTopKFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                     const std::vector<tensor::Tensor *> &outputs, OpParameter *parameter,
-                                     const lite::Context *ctx, const KernelKey &desc) {
+                                             const std::vector<tensor::Tensor *> &outputs, OpParameter *parameter,
+                                             const lite::Context *ctx, const KernelKey &desc) {
   MS_EXCEPTION_IF_NULL(parameter);
   MS_ASSERT(desc.type == PrimitiveType_Tile);
   auto *kernel = new (std::nothrow) TopKCPUKernel(parameter, inputs, outputs);
   MS_EXCEPTION_IF_NULL(kernel);
-  auto ret = kernel->InferShape();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << parameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(parameter->type));
-    return nullptr;
-  }
-
-  ret = kernel->Init();
+  auto ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << parameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(parameter->type));

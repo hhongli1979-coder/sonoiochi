@@ -25,19 +25,6 @@ using mindspore::schema::PrimitiveType_Nhwc2Nchw;
 namespace mindspore::kernel {
 int Nhwc2NchwCPUKernel::Init() { return 0; }
 
-int Nhwc2NchwCPUKernel::InferShape() {
-  auto nhwc_shape = inputs_[0]->shape();
-  std::vector<int> nchw_shape{nhwc_shape};
-  nchw_shape[0] = nhwc_shape[0];
-  nchw_shape[1] = nhwc_shape[3];
-  nchw_shape[2] = nhwc_shape[1];
-  nchw_shape[3] = nhwc_shape[2];
-
-  outputs_[0]->set_shape(nchw_shape);
-  outputs_[0]->set_data_type(inputs_[0]->data_type());
-  return 0;
-}
-
 int Nhwc2NchwCPUKernel::ReSize() { return 0; }
 
 int Nhwc2NchwCPUKernel::Run() {
@@ -55,15 +42,7 @@ kernel::LiteKernel *CpuNhwc2NchwFp32KernelCreator(const std::vector<tensor::Tens
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Nhwc2Nchw);
   auto *kernel = new Nhwc2NchwCPUKernel((OpParameter *)opParameter, inputs, outputs);
-  auto ret = kernel->InferShape();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
-    delete kernel;
-    return nullptr;
-  }
-
-  ret = kernel->Init();
+  auto ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));

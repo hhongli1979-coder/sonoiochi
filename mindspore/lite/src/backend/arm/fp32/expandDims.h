@@ -32,7 +32,6 @@ class ExpandDimsCPUKernel : public LiteKernel {
   ~ExpandDimsCPUKernel() override = default;
 
   int Init() override;
-  int InferShape();
   int ReSize() override;
   int Run() override;
 

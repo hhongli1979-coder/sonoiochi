@@ -23,34 +23,6 @@ using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_BiasAdd;
 
 namespace mindspore::kernel {
-int BiasCPUKernel::InferShape() {
-  if (2 != this->inputs_.size()) {
-    MS_LOG(ERROR) << "Add should has two inputs";
-    return -1;
-  }
-  if (1 != this->outputs_.size()) {
-    MS_LOG(ERROR) << "Add should has one outputs";
-    return -1;
-  }
-  auto *in0 = inputs_.front();
-  auto *in1 = inputs_.at(1);
-  auto *out = outputs_.front();
-  MS_ASSERT(in0 != nullptr);
-  MS_ASSERT(in1 != nullptr);
-  MS_ASSERT(out != nullptr);
-  if (in0->data_type() != in1->data_type()) {
-    MS_LOG(ERROR) << "Input tensors of add should have same dataType";
-    return -1;
-  }
-  if ((in0->shape())[3] == in1->shape()[0]) {
-    MS_LOG(ERROR) << "input1 should have channel size of input0";
-    return -1;
-  }
-  out->set_shape(in0->shape());
-  out->set_data_type(in0->data_type());
-  return 0;
-}
-
 int BiasCPUKernel::ReSize() { return 0; }
 
 int BiasCPUKernel::Run() {
@@ -79,23 +51,14 @@ int BiasCPUKernel::Init() {
 }
 
 kernel::LiteKernel *CpuBiasFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                             const std::vector<tensor::Tensor *> &outputs,
-                                             OpParameter *opParameter, const lite::Context *ctx,
-                                             const kernel::KernelKey &desc) {
+                                             const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                             const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_BiasAdd);
   //  parameter->name = opDef.name()->str().data();
   //  parameter->type = opDef.attr_type();
   auto *kernel = new BiasCPUKernel((OpParameter *)opParameter, inputs, outputs);
-  auto ret = kernel->InferShape();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
-    delete kernel;
-    return nullptr;
-  }
-
-  ret = kernel->Init();
+  auto ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));

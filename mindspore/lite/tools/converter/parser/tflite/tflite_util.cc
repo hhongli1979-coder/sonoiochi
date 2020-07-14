@@ -45,6 +45,7 @@ std::map<tflite::BuiltinOperator, std::string> tfMsOpTypeMap{
   {tflite::BuiltinOperator_MUL, "Mul"},
   {tflite::BuiltinOperator_SOFTMAX, "Softmax"},
   {tflite::BuiltinOperator_FULLY_CONNECTED, "FullyConnected"},
+  {tflite::BuiltinOperator_Slice, "Slice"},
 };
 
 std::string GetMSOpType(tflite::BuiltinOperator tfliteOpType) {

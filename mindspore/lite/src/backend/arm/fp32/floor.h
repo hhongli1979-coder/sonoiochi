@@ -35,7 +35,6 @@ class FloorCPUKernel : public LiteKernel {
   ~FloorCPUKernel() = default;
 
   int Init() override;
-  int InferShape() ;
   int ReSize() override;
   int Run() override;
 

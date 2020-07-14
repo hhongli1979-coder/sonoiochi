@@ -42,10 +42,12 @@ kernel::LiteKernel *CpuSqueezeFp32KernelCreator(const std::vector<tensor::Tensor
                                                 const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(desc.type == schema::PrimitiveType_Squeeze);
   if (opParameter == nullptr) {
+    MS_LOG(ERROR) << "desc type is not Squeeze";
     return nullptr;
   }
-  auto *kernel = new SqueezeCPUKernel(opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow)SqueezeCPUKernel(opParameter, inputs, outputs);
   if (kernel == nullptr) {
+    MS_LOG(ERROR) << "New kernel fails.";
     return nullptr;
   }
 

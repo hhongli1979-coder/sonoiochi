@@ -26,11 +26,6 @@ void PowerCPUKernel::InitKernel(const CNodePtr &kernel_node) { MS_EXCEPTION_IF_N
 
 int PowerCPUKernel::Init() { return 0; }
 
-int PowerCPUKernel::InferShape() {
-  outputs_[0]->set_shape(inputs_[0]->shape());
-  return 0;
-}
-
 int PowerCPUKernel::ReSize() { return 0; }
 
 int PowerCPUKernel::Run() {
@@ -43,19 +38,12 @@ int PowerCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuPowerFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                 const std::vector<tensor::Tensor *> &outputs,
-                                                 OpParameter *opParameter, const lite::Context *ctx,
-                                                 const kernel::KernelKey &desc) {
+                                              const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                              const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Power);
   auto *kernel = new PowerCPUKernel((PowerParameter *)opParameter, inputs, outputs);
-  auto ret = kernel->InferShape();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
-  }
-
-  ret = kernel->Init();
+  auto ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
