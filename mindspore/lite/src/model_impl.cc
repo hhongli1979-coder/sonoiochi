@@ -47,7 +47,8 @@ const lite::Primitive *ModelImpl::GetOp(const std::string &name) const {
 }
 
 ModelImpl::~ModelImpl() {
-  delete(this->meta_graph);
+  // todo hangangqiang open when CopyPrimitive is ready
+//  delete(this->meta_graph);
   for(auto iter : ops) {
     delete(iter.second);
   }

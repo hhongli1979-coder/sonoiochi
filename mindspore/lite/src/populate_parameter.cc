@@ -141,6 +141,7 @@ ExpandDimsParameter *PopulateExpandDimsParam(const schema::Primitive *primitive)
 
 PoolingParameter *PopulatePoolingParam(const schema::Primitive *primitive) {
   auto pooling_primitive = primitive->value_as_Pooling();
+  // todo use malloc instead
   std::unique_ptr<PoolingParameter> parameter(new PoolingParameter);
   parameter->global_ = pooling_primitive->global();
   parameter->window_w_ = pooling_primitive->windowW();
