@@ -24,6 +24,7 @@
 #include <memory>
 #include <sstream>
 #include <utility>
+#include <cstdint>
 
 #include "base/base.h"
 #include "ir/anf.h"
@@ -34,6 +35,13 @@
 #include "common/utils.h"
 
 namespace mindspore {
+#define DEEP_HASH(X)                                                                \
+  std::size_t hash() const override {                          \
+    std::uint64_t hash_code = hash64_fvn1a(#X);                                     \
+    for (auto v : elements_) hash_code = hash_combine(hash_code, v->hash()); \
+    return hash_code;                                                               \
+  }
+
 class ValueSequeue : public Value {
  public:
   explicit ValueSequeue(const ValuePtrList &elements) : elements_(elements) {
@@ -54,7 +62,6 @@ class ValueSequeue : public Value {
   }
   ~ValueSequeue() override = default;
   MS_DECLARE_PARENT(ValueSequeue, Value)
-  std::size_t hash() const override { return hash_combine(tid(), std::hash<std::size_t>{}(elements_.size())); }
   std::size_t size() const { return elements_.size(); }
   bool erase(size_t idx);
   const ValuePtr operator[](const std::size_t &dim) const;
@@ -63,6 +70,7 @@ class ValueSequeue : public Value {
   bool operator==(const ValueSequeue &other) const;
   std::string ToString() const override;
   std::string DumpText() const override;
+  DEEP_HASH(ValueSequeue)
 
  protected:
   ValuePtrList elements_;
@@ -79,6 +87,7 @@ class ValueTuple : public ValueSequeue {
 
   std::string DumpText() const override { return "(" + ValueSequeue::DumpText() + ")"; }
   std::string ToString() const override { return "(" + ValueSequeue::ToString() + ")"; }
+  DEEP_HASH(ValueTuple)
 };
 using ValueTuplePtr = std::shared_ptr<ValueTuple>;
 
@@ -92,6 +101,7 @@ class ValueList : public ValueSequeue {
 
   std::string DumpText() const override { return "[" + ValueSequeue::DumpText() + "]"; }
   std::string ToString() const override { return "[" + ValueSequeue::ToString() + "]"; }
+  DEEP_HASH(ValueList)
 };
 using ValueListPtr = std::shared_ptr<ValueList>;
 
@@ -161,7 +171,6 @@ class ValueDictionary : public Value {
   explicit ValueDictionary(const std::vector<std::pair<std::string, ValuePtr>> &key_values) : key_values_(key_values) {}
   ~ValueDictionary() override = default;
   MS_DECLARE_PARENT(ValueDictionary, Value)
-  std::size_t hash() const override { return hash_combine(tid(), std::hash<std::size_t>{}(key_values_.size())); }
   std::size_t size() const { return key_values_.size(); }
   const ValuePtr operator[](const std::string &key) const;
   const std::vector<std::pair<std::string, ValuePtr>> &value() const { return key_values_; }
@@ -191,6 +200,18 @@ class ValueDictionary : public Value {
   }
   abstract::AbstractBasePtr ToAbstract() override;
   std::string DumpText() const override { return ToString(); }
+  uint64_t hash() const override {
+    auto key_values = key_values_;
+    std::sort(key_values.begin(), key_values.end(),
+              [](const std::pair<std::string, ValuePtr>& a, const std::pair<std::string, ValuePtr>& b) {
+                return a.first < b.first;
+              });
+    uint64 hash_code = hash64_fvn1a("ValueDictionary");
+    for (const auto& x : key_values) {
+      hash_code = hash_combine(hash_code, hash64_fvn1a(x.first), x.second->hash());
+    }
+    return hash_code;
+  }
 
  private:
   std::vector<std::pair<std::string, ValuePtr>> key_values_;
@@ -203,7 +224,6 @@ class StringImm : public Value {
 
   ~StringImm() override = default;
   MS_DECLARE_PARENT(StringImm, Value)
-  std::size_t hash() const override { return hash_; }
   const std::string &value() const { return str_; }
   bool operator==(const Value &other) const override;
   bool operator==(const StringImm &other) const;
@@ -214,6 +234,9 @@ class StringImm : public Value {
     std::ostringstream oss;
     oss << "\"" << str_ << "\"";
     return oss.str();
+  }
+  std::size_t hash() const override {
+    return hash_combine(hash64_fvn1a("StringImm"), hash64_fvn1a(str_));
   }
 
  private:
@@ -230,7 +253,6 @@ class RefKey : public Value {
 
   ~RefKey() override = default;
   MS_DECLARE_PARENT(RefKey, Value)
-  std::size_t hash() const override { return hash_; }
   const std::string &tag() const { return tag_; }
   bool operator==(const Value &other) const override;
   bool operator==(const RefKey &other) const;
@@ -241,6 +263,9 @@ class RefKey : public Value {
     std::ostringstream oss;
     oss << "RefKey[\"" << tag_ << "\"]";
     return oss.str();
+  }
+  std::size_t hash() const override {
+    return hash_combine(hash64_fvn1a("RefKey"), hash64_fvn1a(tag_));
   }
 
  private:
@@ -254,7 +279,7 @@ class AnyValue : public Value {
   AnyValue() = default;
   ~AnyValue() override = default;
   MS_DECLARE_PARENT(AnyValue, Value)
-  std::size_t hash() const override { return tid(); }
+  std::size_t hash() const override { return hash64_fvn1a("AnyValue"); }
   bool operator==(const Value &other) const override;
   abstract::AbstractBasePtr ToAbstract() override;
 };

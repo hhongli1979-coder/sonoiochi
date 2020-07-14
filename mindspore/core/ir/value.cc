@@ -223,7 +223,7 @@ std::size_t ValueSlice::hash() const {
   MS_EXCEPTION_IF_NULL(start_);
   MS_EXCEPTION_IF_NULL(stop_);
   MS_EXCEPTION_IF_NULL(step_);
-  return hash_combine({tid(), start_->hash(), stop_->hash(), step_->hash()});
+  return hash_combine({hash64_fvn1a("ValueSlice"), start_->hash(), stop_->hash(), step_->hash()});
 }
 
 bool ValueSlice::operator==(const Value &other) const {
@@ -257,7 +257,7 @@ std::string ValueSlice::ToString() const {
 
 std::size_t KeywordArg::hash() const {
   MS_EXCEPTION_IF_NULL(value_);
-  return hash_combine({tid(), std::hash<std::string>{}(key_), value_->hash()});
+  return hash_combine({hash64_fvn1a("KeywordArg"), std::hash<std::string>{}(key_), value_->hash()});
 }
 
 bool KeywordArg::operator==(const Value &other) const {

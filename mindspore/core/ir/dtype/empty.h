@@ -43,6 +43,7 @@ class TypeAnything : public Type {
   TypeId generic_type_id() const override { return kMetaTypeAnything; }
   TypePtr DeepCopy() const override;
   std::string DumpText() const override { return "AnythingType"; }
+  std::size_t hash() const override { return hash64_fvn1a("TypeAnything"); }
 };
 using TypeAnythingPtr = std::shared_ptr<TypeAnything>;
 
@@ -56,6 +57,7 @@ class TypeNone : public Type {
   TypePtr DeepCopy() const override { return std::make_shared<TypeNone>(); }
   std::string ToReprString() const override { return "type_none"; }
   std::string DumpText() const override { return "NoneType"; }
+  std::size_t hash() const override { return hash64_fvn1a("TypeNone"); }
 };
 using TypeNonePtr = std::shared_ptr<TypeNone>;
 
@@ -68,6 +70,7 @@ class TypeNull : public Type {
   TypeId generic_type_id() const override { return kMetaTypeNull; }
   TypePtr DeepCopy() const override { return std::make_shared<TypeNull>(); }
   std::string DumpText() const override { return "NullType"; }
+  std::size_t hash() const override { return hash64_fvn1a("TypeNull"); }
 };
 using TypeNullPtr = std::shared_ptr<TypeNull>;
 
