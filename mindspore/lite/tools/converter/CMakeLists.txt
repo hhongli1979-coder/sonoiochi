@@ -72,7 +72,7 @@ add_executable(converter_lite
         )
 target_link_libraries(converter_lite PRIVATE
         converter_common_mid
-        anf2fb_obj_
+        anf2fb_min
         tflite_parser_mid
         caffe_parser_mid
         mindspore_importer_mid
