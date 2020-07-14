@@ -71,6 +71,15 @@ def parse_padding(padding):
     return padding
 
 
+class Invert(cde.InvertOp):
+    """
+    Apply invert on RGB input image.
+    """
+
+    def __init__(self):
+        super().__init__()
+
+
 class Decode(cde.DecodeOp):
     """
     Decode the input image in RGB mode.
