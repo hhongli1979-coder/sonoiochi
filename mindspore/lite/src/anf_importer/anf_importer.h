@@ -21,28 +21,33 @@
 
 #include "ir/func_graph.h"
 #include "ir/anf.h"
-#include "src/train/model_impl.h"
 #include "ir/base.h"
-#include "schema/model_generated.h"
 
 namespace mindspore::lite {
 class AnfImporter {
  public:
-  explicit AnfImporter(ModelImpl *model) : model(model) {};
+  AnfImporter() = default;
 
   virtual ~AnfImporter() = default;
 
-  int Import();
+  virtual int Import();
 
- private:
-  void ConverterIndex(const flatbuffers::Vector<unsigned int> *src_index, std::vector<unsigned int> *dst_index);
-  void ConverterTensor(const schema::Tensor *tensor, ParameterPtr param);
+  virtual FuncGraphPtr GetResult() = 0;
+
+ protected:
+  // convert const tensor into parameter and save in nodes_
+  virtual void ConverterConstTensor() = 0;
+  // convert other node into cnode and save in nodes_
+  virtual int ConverterCNode() = 0;
+
+  virtual void AddReturnCNode() = 0;
+
   AnfNodePtr GetNode(int tensor_id);
+
   void AddNode(int tensor_id, AnfNodePtr node);
 
- private:
+ protected:
   std::unordered_map<int, AnfNodePtr> nodes_;
-  ModelImpl *model;
 };
 }  // namespace mindspore::lite
 

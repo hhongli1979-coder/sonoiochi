@@ -25,41 +25,65 @@
 #include "tools/converter/common/storage.h"
 #include "parser/caffe/caffe_converter.h"
 #include "parser/tflite/tflite_converter.h"
-#include "parser/ms/ms_converter.h"
-#include "parser/tflite/tflite_converter.h"
+#include "importer/mindspore_importer.h"
+#include "tools/converter/anf_to_fb/anf_to_fb.h"
+#include "src/anf_importer/import_from_protobuf.h"
 
 using namespace std;
 
 namespace mindspore {
 namespace lite {
 using FmkType = converter::FmkType;
-Converter::Converter() = default;
+Converter::Converter() {
+  this->transform = new GraphDefTransform;
+//  this->anfTransform = new AnfTransform;
+}
 
-Converter::~Converter() = default;
+Converter::~Converter() {
+  if (nullptr != modelParser) {
+    delete modelParser;
+  }
+  if (nullptr != modelImporter) {
+    delete modelImporter;
+  }
+  if (nullptr != transform) {
+    delete transform;
+  }
+//  if (nullptr != anfTransform) {
+//    delete anfTransform;
+//  }
+}
 
 MetaGraphT *Converter::Convert(const converter::Flags *flag) {
   // parse the model and weight file to generate inference data structure
-  const std::string modelFile = flag->modelFile;
-  const std::string weightFile = flag->weightFile;
-  MetaGraphT *graph = modelParser->Parse(modelFile, weightFile);
+  FuncGraphPtr graph = nullptr;
+  if (flag->fmk == converter::FmkType_MS) {
+    modelImporter->Import();
+    graph = modelImporter->GetResult();
+  } else {
+    const std::string modelFile = flag->modelFile;
+    const std::string weightFile = flag->weightFile;
+    graph = modelParser->Parse(modelFile, weightFile);
+  }
   if (graph == nullptr) {
-    MS_LOG(ERROR) << "Parser model return nullptr";
+    MS_LOG(ERROR) << "Parser/Import model return nullptr";
     return nullptr;
   }
 
-  // load anf
-  // anf pass (fusion, const fold)
+//  anfTransform->Transform(std::shared_ptr<FuncGraph>(graph));
   // anf -- fb
+  auto meta_graph = RunAnfToFb(std::shared_ptr<FuncGraph>(graph));
 
+  // todo hangangqiang to remove
   // transform
-  transform->SetGraphDef(graph);
+  transform->SetGraphDef(meta_graph);
   //  transform->CreateQuantizer(flag);
   auto status = transform->Transform(*flag);
   if (status != 0) {
     MS_LOG(ERROR) << "FBTransform model failed " << status;
     return nullptr;
   }
-  return graph;
+  return meta_graph;
 }
 
 int RunConverter(int argc, const char **argv) {
@@ -81,6 +105,13 @@ int RunConverter(int argc, const char **argv) {
   //  }
   MetaGraphT *fb_graph = nullptr;
   switch (flags->fmk) {
+    case FmkType::FmkType_MS: {
+      auto graph = std::make_shared<FuncGraph>();
+      auto onnx_graph = AnfImporterFromProtobuf::ReadOnnxFromBinary(flags->modelFile);
+      MindsporeImporter mindsporeImporter(onnx_graph, graph);
+      fb_graph = mindsporeImporter.Convert(flags);
+      break;
+    }
     case FmkType::FmkType_CAFFE: {
       CaffeConverter caffeConverter;
       fb_graph = caffeConverter.Convert(flags);
@@ -93,11 +124,6 @@ int RunConverter(int argc, const char **argv) {
       TfliteConverter tfLiteConverter;
       fb_graph = tfLiteConverter.Convert(flags);
     } break;
-    case FmkType::FmkType_MS: {
-      MSConverter msConverter;
-      fb_graph = msConverter.Convert(flags);
-      break;
-    }
     default: {
       MS_LOG(ERROR) << "Unsupported fmkType: " << flags->fmk;
       return 1;

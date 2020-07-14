@@ -43,7 +43,7 @@ class TfliteModelParser : public ModelParser {
 
   virtual ~TfliteModelParser();
 
-  schema::MetaGraphT *Parse(const std::string &modelFile, const std::string &weightFile);
+  FuncGraphPtr Parse(const std::string &modelFile, const std::string &weightFile);
 
  private:
   std::unique_ptr<tflite::ModelT> ReadTfliteModelFromFlat(const char *buf);

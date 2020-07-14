@@ -104,8 +104,9 @@ if (SUPPORT_TRAIN)
             ${TEST_LITE_SRC}
             ${ANF_SRC}
             ${PASS_SRC}
-            ${LITE_DIR}/src/load_anf/load_anf.cc
-            ${LITE_DIR}/src/load_anf/primitive_value.cc
+            ${LITE_DIR}/src/anf_importer/anf_importer.cc
+            ${LITE_DIR}/src/anf_importer/import_from_meta_graph.cc
+            ${LITE_DIR}/src/anf_importer/primitive_value.cc
             ${LITE_DIR}/src/train/lite_kernel_runtime.cc
             ${LITE_DIR}/src/train/train_session.cc
             ${LITE_DIR}/src/train/model_impl.cc
@@ -277,7 +278,6 @@ set(TEST_SRC
         ${TEST_DIR}/device/cpu/arm/infer_test.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/floor_fp32_test.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/pad_fp32_tests.cc
-        ${TEST_DIR}../../../../mindspore/ccsrc/tools/lite/common/utils.cc
         ${LITE_DIR}/common/file_utils.cc
         ${LITE_DIR}/common/utils.cc
 )

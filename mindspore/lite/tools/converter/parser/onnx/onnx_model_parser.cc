@@ -441,7 +441,7 @@ void OnnxModelParser::FindGraphInputAndConst(const onnx::GraphProto &onnx_graph)
   }
 }
 
-schema::MetaGraphT *OnnxModelParser::Parse(const std::string &modelFile, const std::string &weightFile) {
+FuncGraphPtr OnnxModelParser::Parse(const std::string &modelFile, const std::string &weightFile) {
   if (ValidateFileStr(modelFile, ".onnx") != RET_OK) {
     //MS_LOGE("Input illegal: modelFile must be *.onnx");
     return nullptr;
@@ -498,7 +498,7 @@ schema::MetaGraphT *OnnxModelParser::Parse(const std::string &modelFile, const s
   SetAllTensors(tensor_cache, dst_graph.get());
   dst_graph->mempoolSize = 0;
   dst_graph->name = GetModelName(modelFile);
-  return dst_graph.release();
+  return Fb2Anf(dst_graph.release());
 }
 }  // namespace lite
 }  // namespace mindspore

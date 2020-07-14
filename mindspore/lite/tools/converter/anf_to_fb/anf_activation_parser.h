@@ -13,25 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#ifndef PREDICT_COMMON_STORAGE_H_
-#define PREDICT_COMMON_STORAGE_H_
-
-#include <fstream>
-#include <string>
-#include "tools/lite/common/errorcode.h"
-#include "flatbuffers/flatbuffers.h"
-#include "exporter/schema/inner/model_generated.h"
-
-namespace mindspore {
-namespace lite {
-class Storage {
+#ifndef MINDSPORE_ANF_ACTIVATION_PARSER_H
+#define MINDSPORE_ANF_ACTIVATION_PARSER_H
+#include "anf_node_parser.h"
+namespace mindspore::lite {
+class AnfActivationParser : public AnfNodeParser {
  public:
-  int Save(const schema::MetaGraphT &graph, const std::string &outputPath);
-
-  schema::MetaGraphT *Load(const std::string &inputPath);
+  AnfActivationParser() = default;
+  ~AnfActivationParser() override = default;
+  int Parse(CNodePtr cnodePtr, schema::CNodeT *node, std::vector<schema::TensorT *> *outputs) override;
 };
-}  // namespace lite
-}  // namespace mindspore
+}  // namespace mindspore::lite
 
-#endif  // PREDICT_COMMON_STORAGE_H_
+#endif  // MINDSPORE_ANF_ACTIVATION_PARSER_H

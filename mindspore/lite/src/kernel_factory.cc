@@ -15,12 +15,10 @@
  */
 
 #include "mindspore/lite/src/kernel_factory.h"
-#include <map>
-#include <string>
 #include "utils/log_adapter.h"
 #include "src/populate_parameter.h"
 #include "schema/model_generated.h"
-#include "src/load_anf/primitive_value.h"
+#include "src/anf_importer/primitive_value.h"
 
 using mindspore::kernel::KernelKey;
 using mindspore::kernel::LiteKernel;
@@ -36,7 +34,7 @@ KernelFactory *KernelFactory::GetInstance() {
   return &instance;
 }
 
-LiteKernel *KernelFactory::GetOp(const std::vector<tensor::Tensor *> &inputs,
+LiteKernel *KernelFactory::GetKernel(const std::vector<tensor::Tensor *> &inputs,
                                  const std::vector<tensor::Tensor *> &outputs, const schema::CNode *cNode,
                                  const Context *ctx) {
   MS_EXCEPTION_IF_NULL(cNode);
@@ -72,7 +70,7 @@ LiteKernel *KernelFactory::GetOp(const std::vector<tensor::Tensor *> &inputs,
   }
 }
 
-LiteKernel *KernelFactory::GetOp(const std::vector<tensor::Tensor *> &inputs,
+LiteKernel *KernelFactory::GetKernel(const std::vector<tensor::Tensor *> &inputs,
                                  const std::vector<tensor::Tensor *> &outputs, const CNodePtr &cNode,
                                  const Context *ctx) {
   MS_EXCEPTION_IF_NULL(cNode);

@@ -198,8 +198,8 @@ int TrainSession::BuildKernel(const KernelGraph *kernel_graph) {
       MS_LOG(ERROR) << "InferShape failed, node : " << kernel_name;
       return ret;
     }
-    auto *kernel = lite::KernelFactory::GetInstance()->GetOp(anf_register.input_tensor, anf_register.output_tensor,
-                                                             anf_register.cnode, &context);
+    auto *kernel = lite::KernelFactory::GetInstance()->GetKernel(anf_register.input_tensor, anf_register.output_tensor,
+                                                                 anf_register.cnode, &context);
     if (nullptr == kernel) {
       MS_LOG(ERROR) << "Create kernel return nullptr, name: " << kernel_name;
       return -1;

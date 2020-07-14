@@ -28,7 +28,7 @@ class OnnxConverter : public Converter {
  public:
   OnnxConverter();
 
-  ~OnnxConverter() override;
+  ~OnnxConverter() override = default;
 };
 }  // namespace lite
 }  // namespace mindspore

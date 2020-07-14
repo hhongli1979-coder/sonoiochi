@@ -17,7 +17,6 @@
 #include "src/model_impl.h"
 
 namespace mindspore::lite {
-
 std::shared_ptr<ModelImpl> ModelImpl::Import(const char *model_buf, size_t size) {
   MS_EXCEPTION_IF_NULL(model_buf);
   flatbuffers::Verifier verify((const uint8_t *)model_buf, size);
@@ -25,7 +24,10 @@ std::shared_ptr<ModelImpl> ModelImpl::Import(const char *model_buf, size_t size)
     MS_LOG(ERROR) << "The buffer is invalid and fail to create graph.";
     return nullptr;
   }
-  auto meta_graph = schema::GetMetaGraph(model_buf);
+  // todo hangangqiang remove when copy primitive done
+  auto *inner_buf = new char[size];
+  memcpy(inner_buf, model_buf, size);
+  auto meta_graph = schema::GetMetaGraph(inner_buf);
   auto model = std::make_shared<ModelImpl>(meta_graph);
   auto ret = model->BuildOps();
   if (0 != ret) {
@@ -42,6 +44,14 @@ const lite::Primitive *ModelImpl::GetOp(const std::string &name) const {
   } else {
     return iter->second;
   }
+}
+
+ModelImpl::~ModelImpl() {
+  delete(this->meta_graph);
+  for(auto iter : ops) {
+    delete(iter.second);
+  }
+  ops.clear();
 }
 
 void ModelImpl::FreeMetaGraph() { delete this->meta_graph; }

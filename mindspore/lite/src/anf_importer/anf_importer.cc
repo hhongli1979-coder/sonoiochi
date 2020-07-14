@@ -18,14 +18,15 @@
 
 #include <vector>
 #include <string>
-#include "src/load_anf/load_anf.h"
+#include "src/anf_importer/anf_importer.h"
 #include "schema/model_generated.h"
 #include "ir/dtype.h"
 #include "ir/primitive_base.h"
 #include "src/param_value_lite.h"
 #include "operator/ops.h"
 #include "pipeline/static_analysis/abstract_base.h"
-#include "src/load_anf/primitive_value.h"
+#include "src/anf_importer/primitive_value.h"
+#include "include/errorcode.h"
 
 namespace mindspore {
 namespace lite {
@@ -159,122 +160,14 @@ void MinnieBuildGraph::FbTest(const GraphDef *graph_def) {
 #endif
 
 int AnfImporter::Import() {
-  MS_EXCEPTION_IF_NULL(model);
-  auto *meta_graph = model->GetMetaGraph();
-  MS_EXCEPTION_IF_NULL(meta_graph);
-  auto cNodes = meta_graph->nodes();
-  std::vector<unsigned int> graph_inputs;
-  ConverterIndex(meta_graph->inputIndex(), &graph_inputs);
-  for (size_t i = 0; i < cNodes->size(); i++) {
-    auto cNode = cNodes->GetAs<schema::CNode>(i);
-    auto tensor_id = cNode->outputIndex()->data()[0];
-    if (GetNode(tensor_id)) {
-      continue;
-    }
-
-    auto prim = std::make_shared<PrimitiveValue>(model->GetOp(cNode->name()->str()));
-    if (prim == nullptr) {
-      MS_LOG(ERROR) << "th tensorDef in subGraphDef is nullptr";
-      return -1;
-    }
-    auto value_node = NewValueNode(prim);
-    AddNode(tensor_id, value_node);
-
-    std::vector<AnfNodePtr> op_inputs = {value_node};
-    std::vector<unsigned int> input_indexes;
-    ConverterIndex(cNode->inputIndex(), &input_indexes);
-    for (unsigned int input_indexe : input_indexes) {
-      auto *input_tensor = meta_graph->allTensors()->GetAs<schema::Tensor>(input_indexe);
-      if (input_tensor == nullptr) {
-        MS_LOG(ERROR) << i << "th tensorDef in subGraphDef is nullptr";
-        return -1;
-      }
-      if (input_tensor->nodeType() == schema::NodeType_ValueNode ||
-          std::find(graph_inputs.begin(), graph_inputs.end(), input_indexe) != graph_inputs.end()) {
-        auto parameter = model->add_parameter();
-        MS_EXCEPTION_IF_NULL(parameter);
-        ConverterTensor(input_tensor, parameter);
-        op_inputs.push_back(parameter);
-      } else {
-        auto node = GetNode(input_indexe);
-        if (!node) {
-          MS_LOG(EXCEPTION) << "Can't find input node.";
-        }
-        // todo: CheckInputNodeType, the first node should be op;
-        op_inputs.push_back(node);
-      }
-    }
-    auto cnode = model->NewCNode(op_inputs);
-    auto node_name = std::string(cNode->name()->c_str());
-    cnode->set_fullname_with_scope(node_name);
-    AddNode(tensor_id, cnode);
+  ConverterConstTensor();
+  auto ret = ConverterCNode();
+  if (RET_OK != ret) {
+    MS_LOG(ERROR) << "ConverterCNode failed " << ret;
+    return ret;
   }
-  std::vector<AnfNodePtr> op_inputs;
-  auto value_node = NewValueNode(prim::kPrimReturn);
-  op_inputs.push_back(value_node);
-  auto tensor_id = meta_graph->outputIndex()->data()[0];
-  op_inputs.push_back(GetNode(tensor_id));
-  auto cnode = model->NewCNode(op_inputs);
-  cnode->set_fullname_with_scope("return");
-  model->set_return(cnode);
-  return 0;
-}
-
-void AnfImporter::ConverterIndex(const flatbuffers::Vector<unsigned int> *src_index,
-                                 std::vector<unsigned int> *dst_index) {
-  MS_EXCEPTION_IF_NULL(src_index);
-  dst_index->resize(src_index->size());
-  std::copy(src_index->begin(), src_index->end(), dst_index->begin());
-}
-
-// void MinnieBuildGraph::ConverterNodeType(NodeType src, AnfNodeType &dst) {
-//  auto s = EnumNameNodeType(src);
-//  if (s == std::string("CNODE")) {
-//    dst = CNODE;
-//  } else if (s == std::string("ANODE")) {
-//    dst = PARAMETER_NODE;
-//  } else if (s == std::string("VNODE")) {
-//    dst = VALUE_NODE;
-//  } else {
-//    MS_LOG(EXCEPTION) << "Convert node type error.";
-//  }
-//}
-//
-// void MinnieBuildGraph::ConverterFormat(const TensorDef *tensordef, std::string &format) {
-//  MS_EXCEPTION_IF_NULL(tensordef);
-//  format = tensordef->format();
-//}
-//
-void AnfImporter::ConverterTensor(const schema::Tensor *tensor, ParameterPtr param) {
-  MS_EXCEPTION_IF_NULL(tensor);
-
-  ParamValueLitePtr param_value = std::make_shared<ParamValueLite>();
-  MS_EXCEPTION_IF_NULL(param_value);
-
-  if (tensor->data() != nullptr) {
-    auto size = tensor->data()->size();
-    char *tensor_data = new char[size]();
-    std::memcpy(tensor_data, tensor->data()->data(), size);
-    MS_EXCEPTION_IF_NULL(tensor_data);
-    param_value->set_tensor_addr(tensor_data);
-    param_value->set_tensor_size(size);
-  }
-
-  if (tensor->dims() != nullptr) {
-    std::vector<int> shape;
-    for (size_t i = 0; i < tensor->dims()->size(); ++i) {
-      shape.push_back(tensor->dims()->data()[i]);
-    }
-    auto type_id = static_cast<TypeId>(tensor->dataType());  // todo: check error
-    auto abstractBase = std::make_shared<abstract::AbstractBase>();
-    abstractBase->set_type(std::make_shared<Type>(type_id));
-    abstractBase->set_shape(std::make_shared<abstract::Shape>(shape));
-    param->set_abstract(abstractBase);
-
-    param_value->set_tensor_shape(shape);
-    param_value->set_tensor_type(type_id);
-  }
-  param->set_default_param(param_value);
+  AddReturnCNode();
+  return RET_OK;
 }
 
 AnfNodePtr AnfImporter::GetNode(int tensor_id) {

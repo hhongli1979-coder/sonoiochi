@@ -31,10 +31,10 @@ class Tensor : public MetaTensor {
  public:
   Tensor() : MetaTensor() {}
 
-  Tensor(const TypeId data_type, const std::vector<int> &shape,
+  Tensor(const TypeId data_type, const std::vector<int> &shape, const schema::Format &format = schema::Format_NHWC,
          schema::NodeType tensorType = schema::NodeType_Parameter);
 
-  Tensor(const TypePtr &type_ptr, const std::vector<int> &shape,
+  Tensor(const TypePtr &type_ptr, const std::vector<int> &shape, const schema::Format &format = schema::Format_NHWC,
          schema::NodeType tensorType = schema::NodeType_Parameter);
 
   Tensor(const Tensor &tensor);
