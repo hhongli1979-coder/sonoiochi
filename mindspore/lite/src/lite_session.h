@@ -58,6 +58,8 @@ class LiteSession : public session::LiteSession {
   std::vector<tensor::Tensor *> tensors;
   std::vector<tensor::MSTensor *> inputs;
   std::vector<tensor::MSTensor *> outputs;
+  std::unordered_map<std::string, tensor::MSTensor *> inputmap;
+  std::unordered_map<std::string, tensor::MSTensor *> outputmap;
 };
 }
 }  // namespace mindspore::lite

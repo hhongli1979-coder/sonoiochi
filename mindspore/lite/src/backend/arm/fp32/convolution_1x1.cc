@@ -53,7 +53,6 @@ void Convolution1x1CPUKernel::InitConv1x1MatmulParam() {
   matmul_param_->a_stride_ = matmul_param_->row_ * FP32_STRASSEN_UINT;
   matmul_param_->b_stride_ = matmul_param_->deep_ * FP32_STRASSEN_WEIGHT_UINT;
   matmul_param_->c_stride_ = matmul_param_->row_ * FP32_STRASSEN_UINT;
-  return;
 }
 
 int Convolution1x1CPUKernel::InitConv1x1BiasWeight() {

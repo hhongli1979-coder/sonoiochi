@@ -137,13 +137,13 @@ int LiteSession::CompileGraph(Model *model) {
     return ret;
   }
 
+  InitGraphInOutTensor(model);
+
   ret = ConvertKernels(model, context);
   if (0 != ret) {
     MS_LOG(ERROR) << "ConvertKernels failed: " << ret;
     return ret;
   }
-
-  InitGraphInOutTensor(model);
 
   kernel::LiteKernelUtil::TopoSortKernels(kernels);
 
