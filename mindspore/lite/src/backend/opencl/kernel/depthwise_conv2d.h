@@ -39,6 +39,7 @@ class DepthwiseConv2dOpenCLKernel : public LiteKernel {
   int Init() override;
   int ReSize() override;
   int Run() override;
+  int InitBuffer();
 
  private:
   ConvParameter *parameter_;

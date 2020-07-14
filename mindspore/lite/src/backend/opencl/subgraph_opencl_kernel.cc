@@ -25,10 +25,6 @@ SubGraphOpenCLKernel::~SubGraphOpenCLKernel() {
 }
 
 int SubGraphOpenCLKernel::Init() {
-  auto ret = InferShape();
-  if (ret != 0) {
-    return ret;
-  }
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   ocl_runtime->Init();
   allocator_ = ocl_runtime->GetAllocator();

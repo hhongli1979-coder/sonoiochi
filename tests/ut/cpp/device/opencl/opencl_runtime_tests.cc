@@ -60,9 +60,9 @@ TEST_F(TestOpenCLRuntime, AddTest) {
   OpParameter *opParameter;
 
   std::vector<int> shape = {1, 3, 32, 32};
-  tensor::Tensor *tensor_a = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape, schema::NodeType_ValueNode);
-  tensor::Tensor *tensor_b = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape, schema::NodeType_ValueNode);
-  tensor::Tensor *tensor_c = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape, schema::NodeType_ValueNode);
+  tensor::Tensor *tensor_a = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape, schema::Format_NCHW, schema::NodeType_ValueNode);
+  tensor::Tensor *tensor_b = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape, schema::Format_NCHW, schema::NodeType_ValueNode);
+  tensor::Tensor *tensor_c = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape, schema::Format_NCHW, schema::NodeType_ValueNode);
   int64_t element_num = tensor_a->ElementsNum();
 
   float *data_a = new float[element_num];
