@@ -28,5 +28,5 @@ int Reshape::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tenso
   // todo: set output shape
   output->set_data_type(input->data_type());
   return RET_ERROR;
-};
+}
 }  // namespace mindspore::lite

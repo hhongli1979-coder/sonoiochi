@@ -36,5 +36,5 @@ int AddN::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::
   output->set_shape(input->shape());
   output->set_data_type(input->data_type());
   return RET_OK;
-};
+}
 }  // namespace mindspore::lite

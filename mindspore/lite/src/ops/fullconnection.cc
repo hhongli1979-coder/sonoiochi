@@ -27,7 +27,7 @@ int FullConnection::InferShape(std::vector<tensor::Tensor *> inputs_, std::vecto
   auto output = outputs_.front();
   MS_EXCEPTION_IF_NULL(output);
   auto fc_prim = this->primitive->value_as_FullConnection();
-  if ((fc_prim->hasBias() && inputs_.size() != kMultiNum) || (!fc_prim->hasBias() && inputs_.size() != 2)) {
+  if ((fc_prim->hasBias() && inputs_.size() != kMultiNum) || (!fc_prim->hasBias() && inputs_.size() != kDoubleNum)) {
     MS_LOG(ERROR) << "Input tensors num error";
     return RET_INPUT_TENSOR_ERROR;
   }
@@ -55,5 +55,5 @@ int FullConnection::InferShape(std::vector<tensor::Tensor *> inputs_, std::vecto
   output->set_shape(out_shape);
   output->set_data_type(input0->data_type());
   return RET_OK;
-};
+}
 }  // namespace mindspore::lite

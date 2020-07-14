@@ -39,5 +39,5 @@ int Eltwise::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tenso
   int output_w = 0, output_h = 0;
 
   return RET_ERROR;
-};
+}
 }  // namespace mindspore::lite

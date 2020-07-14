@@ -19,6 +19,16 @@
 
 namespace mindspore::lite {
 int FusedBatchNorm::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const {
-  return RET_ERROR;
-};
+  auto input = inputs_.front();
+  MS_EXCEPTION_IF_NULL(input);
+  auto output = outputs_.front();
+  MS_EXCEPTION_IF_NULL(output);
+  if (inputs_.size() != 5) {
+    MS_LOG(ERROR) << "FusedBatchnorm should have five inputs.";
+    return RET_INPUT_TENSOR_ERROR;
+  }
+  output->set_shape(input->shape());
+  output->set_data_type(input->data_type());
+  return RET_OK;
+}
 }  // namespace mindspore::lite
