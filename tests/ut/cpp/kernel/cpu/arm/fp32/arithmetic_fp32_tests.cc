@@ -138,7 +138,7 @@ TEST_F(TestArithmeticTestFp32, DivTest) {
                                     5.56195764,  -1.93158453, -2.000897,   -1.85625275, -3.94404034, 0.71874648};
   auto correct_out_ptr = correct_out.data();
 
-  int size = 1 * 2 * 3 * 4;
+  int size = 1 * 1 * 3 * 4;
   auto out = new float[size];
 
   auto tile_data0 = new float[size];
@@ -148,6 +148,81 @@ TEST_F(TestArithmeticTestFp32, DivTest) {
 
   delete[] out;
   delete div_param;
+}
+
+TEST_F(TestArithmeticTestFp32, FloorDivTest) {
+  auto fdiv_param = new ArithmeticParameter();
+  fdiv_param->ndim_ = 4;
+  fdiv_param->in_shape0_[0] = 1;
+  fdiv_param->in_shape0_[1] = 1;
+  fdiv_param->in_shape0_[2] = 3;
+  fdiv_param->in_shape0_[3] = 4;
+  fdiv_param->in_shape1_[0] = 1;
+  fdiv_param->in_shape1_[1] = 1;
+  fdiv_param->in_shape1_[2] = 1;
+  fdiv_param->in_shape1_[3] = 4;
+  fdiv_param->out_shape_[0] = 1;
+  fdiv_param->out_shape_[1] = 1;
+  fdiv_param->out_shape_[2] = 3;
+  fdiv_param->out_shape_[3] = 4;
+
+  /* 1x2x3x4 NHWC */
+  std::vector<float> in = {1.1, -1.1, 3.123, -5.432, 0.1234, -0.0312, 12.1, 21.1, 9.1, 9.0, -100, 0.1};
+  auto in_ptr = in.data();
+  std::vector<float> add = {1, 3, 2, 0.3};
+  auto add_ptr = add.data();
+  std::vector<float> correct_out = {1, -1, 1, -19, 0, -1, 6, 70, 9, 3, -50, 0};
+  auto correct_out_ptr = correct_out.data();
+
+  int size = 1 * 1 * 3 * 4;
+  auto out = new float[size];
+
+  auto tile_data0 = new float[size];
+  auto tile_data1 = new float[size];
+  int ret = BroadcastFloorDiv(in_ptr, add_ptr, tile_data0, tile_data1, out, size, fdiv_param);
+  EXPECT_EQ(ret, 0);
+  CompareOutputData(out, correct_out_ptr, size, 0.00001);
+
+  delete[] out;
+  delete fdiv_param;
+}
+
+TEST_F(TestArithmeticTestFp32, FloorModTest) {
+  auto fmod_param = new ArithmeticParameter();
+  fmod_param->ndim_ = 4;
+  fmod_param->in_shape0_[0] = 1;
+  fmod_param->in_shape0_[1] = 1;
+  fmod_param->in_shape0_[2] = 3;
+  fmod_param->in_shape0_[3] = 4;
+  fmod_param->in_shape1_[0] = 1;
+  fmod_param->in_shape1_[1] = 1;
+  fmod_param->in_shape1_[2] = 1;
+  fmod_param->in_shape1_[3] = 4;
+  fmod_param->out_shape_[0] = 1;
+  fmod_param->out_shape_[1] = 1;
+  fmod_param->out_shape_[2] = 3;
+  fmod_param->out_shape_[3] = 4;
+
+  /* 1x2x3x4 NHWC */
+  std::vector<float> in = {1.1, -1.1, 3.123, -5.432, 0.1234, -0.0312, 12.1, 21.1, 9.1, 9.0, -100, 0.1};
+  auto in_ptr = in.data();
+  std::vector<float> add = {1, 3, 2, 0.3};
+  auto add_ptr = add.data();
+  std::vector<float> correct_out = {0.100000, 1.900000, 1.123000, 0.268000, 0.123400, 2.968800,
+                                    0.100000, 0.100000, 0.100000, 0.000000, 0.000000, 0.100000};
+  auto correct_out_ptr = correct_out.data();
+
+  int size = 1 * 1 * 3 * 4;
+  auto out = new float[size];
+
+  auto tile_data0 = new float[size];
+  auto tile_data1 = new float[size];
+  int ret = BroadcastFloorMod(in_ptr, add_ptr, tile_data0, tile_data1, out, size, fmod_param);
+  EXPECT_EQ(ret, 0);
+  CompareOutputData(out, correct_out_ptr, size, 0.00001);
+
+  delete[] out;
+  delete fmod_param;
 }
 
 }  // namespace mindspore
