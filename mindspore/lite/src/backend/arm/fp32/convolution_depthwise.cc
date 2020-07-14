@@ -19,7 +19,7 @@
 #include "src/kernel_registry.h"
 #include "src/backend/arm/opclib/opclib.h"
 
-using mindspore::kernel::OP_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_DepthwiseConv2D;
 
@@ -110,5 +110,5 @@ kernel::LiteKernel *CpuConvDwFp32KernelCreator(const std::vector<tensor::Tensor 
   return kernel;
 }
 
-REG_OP(kCPU, PrimitiveType_DepthwiseConv2D, CpuConvDwFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_DepthwiseConv2D, CpuConvDwFp32KernelCreator)
 }  // namespace mindspore::kernel

@@ -19,8 +19,7 @@
 
 using mindspore::kernel::KernelCreator;
 using mindspore::kernel::KernelKey;
-using mindspore::kernel::OP_ARCH;
-using mindspore::kernel::OP_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH;
 using mindspore::schema::PrimitiveType_Conv2D;
 
 namespace mindspore::lite {
@@ -37,7 +36,8 @@ KernelRegistry *KernelRegistry::GetInstance() {
   return &instance;
 }
 
-KernelCreator KernelRegistry::GetOpCreator(const KernelKey &desc) {
+KernelCreator KernelRegistry::GetKernelCreator(const KernelKey &desc) {
+  // find kernel
   auto it = creators.find(desc);
   if (it != creators.end()) {
     return it->second;
@@ -45,14 +45,14 @@ KernelCreator KernelRegistry::GetOpCreator(const KernelKey &desc) {
   return nullptr;
 }
 
-void KernelRegistry::RegOp(const KernelKey desc, KernelCreator creator) { creators[desc] = creator; }
+void KernelRegistry::RegKernel(const KernelKey desc, KernelCreator creator) { creators[desc] = creator; }
 
-void KernelRegistry::RegOp(const OP_ARCH arch, const schema::PrimitiveType type, KernelCreator creator) {
+void KernelRegistry::RegKernel(const KERNEL_ARCH arch, const schema::PrimitiveType type, KernelCreator creator) {
   KernelKey desc = {arch, type};
   creators[desc] = creator;
 }
 
 bool KernelRegistry::Merge(const std::unordered_map<KernelKey, KernelCreator> &newCreators) { return false; }
 
-const std::map<KernelKey, KernelCreator> &KernelRegistry::GetOpCreators() { return creators; }
+const std::map<KernelKey, KernelCreator> &KernelRegistry::GetKernelCreators() { return creators; }
 }  // namespace mindspore::lite

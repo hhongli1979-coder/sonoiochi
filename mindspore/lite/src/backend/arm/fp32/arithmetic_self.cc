@@ -18,7 +18,7 @@
 #include "src/kernel_registry.h"
 #include "src/backend/arm/fp32/arithmetic_self.h"
 
-using mindspore::kernel::OP_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 
 namespace mindspore::kernel {
@@ -58,13 +58,13 @@ kernel::LiteKernel *CpuArithmeticSelfFp32KernelCreator(const std::vector<tensor:
   return kernel;
 }
 
-REG_OP(kCPU, PrimitiveType_Abs, CpuArithmeticSelfFp32KernelCreator)
-REG_OP(kCPU, PrimitiveType_Cos, CpuArithmeticSelfFp32KernelCreator)
-REG_OP(kCPU, PrimitiveType_Exp, CpuArithmeticSelfFp32KernelCreator)
-REG_OP(kCPU, PrimitiveType_Log, CpuArithmeticSelfFp32KernelCreator)
-REG_OP(kCPU, PrimitiveType_Square, CpuArithmeticSelfFp32KernelCreator)
-REG_OP(kCPU, PrimitiveType_Sqrt, CpuArithmeticSelfFp32KernelCreator)
-REG_OP(kCPU, PrimitiveType_Rsqrt, CpuArithmeticSelfFp32KernelCreator)
-REG_OP(kCPU, PrimitiveType_Sin, CpuArithmeticSelfFp32KernelCreator)
-REG_OP(kCPU, PrimitiveType_LogicalNot, CpuArithmeticSelfFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_Abs, CpuArithmeticSelfFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_Cos, CpuArithmeticSelfFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_Exp, CpuArithmeticSelfFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_Log, CpuArithmeticSelfFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_Square, CpuArithmeticSelfFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_Sqrt, CpuArithmeticSelfFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_Rsqrt, CpuArithmeticSelfFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_Sin, CpuArithmeticSelfFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_LogicalNot, CpuArithmeticSelfFp32KernelCreator)
 }  // namespace mindspore::kernel

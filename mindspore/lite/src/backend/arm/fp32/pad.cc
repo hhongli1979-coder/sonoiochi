@@ -20,7 +20,7 @@
 #include "src/backend/arm/opclib/arg_min_max.h"
 #include "src/backend/arm/base/common.h"
 
-using mindspore::kernel::OP_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_Pad;
 
@@ -95,5 +95,5 @@ kernel::LiteKernel *CpuPadFp32KernelCreator(const std::vector<tensor::Tensor *> 
   return kernel;
 }
 
-REG_OP(kCPU, PrimitiveType_Pad, CpuPadFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_Pad, CpuPadFp32KernelCreator)
 }  // namespace mindspore::kernel

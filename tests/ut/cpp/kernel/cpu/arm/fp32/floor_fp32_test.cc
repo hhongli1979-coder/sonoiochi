@@ -53,8 +53,8 @@ TEST_F(TestFloorTestFp32, FloorTest) {
 
   ArithmeticSelfParameter op_param;
   op_param.op_parameter.type = schema::PrimitiveType_Floor;
-  kernel::KernelKey desc = {kernel::OP_ARCH::kCPU, schema::PrimitiveType_Floor};
-  auto creator = lite::KernelRegistry::GetInstance()->GetOpCreator(desc);
+  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, schema::PrimitiveType_Floor};
+  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
   ASSERT_NE(creator, nullptr);
   kernel::LiteKernel *kernel = creator(inputs_tensor, outputs_tensor, (OpParameter *)&op_param, nullptr, desc);
   ASSERT_NE(kernel, nullptr);

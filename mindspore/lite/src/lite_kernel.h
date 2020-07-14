@@ -26,9 +26,9 @@
 
 using mindspore::kernel::AddressPtr;
 namespace mindspore::kernel {
-enum OP_ARCH { kCPU, kGPU, kNPU, kInferShape };
+enum KERNEL_ARCH { kCPU, kGPU, kNPU, kInferShape };
 struct KernelKey {
-  OP_ARCH arch;
+  KERNEL_ARCH arch;
   schema::PrimitiveType type;
 
   bool operator<(const KernelKey &dst) const {

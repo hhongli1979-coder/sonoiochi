@@ -19,7 +19,7 @@
 #include "src/backend/arm/opclib/ceil.h"
 #include "src/kernel_registry.h"
 
-using mindspore::kernel::OP_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_Ceil;
 
@@ -54,5 +54,5 @@ kernel::LiteKernel *CpuCeilFp32KernelCreator(const std::vector<tensor::Tensor *>
   return kernel;
 }
 
-REG_OP(kCPU, PrimitiveType_Ceil, CpuCeilFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_Ceil, CpuCeilFp32KernelCreator)
 }  // namespace mindspore::kernel

@@ -266,5 +266,5 @@ kernel::LiteKernel *CpuConvKernelCreator(const std::vector<tensor::Tensor *> &in
   return kernel;
 }
 
-REG_OP(kCPU, PrimitiveType_Conv2D, CpuConvKernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_Conv2D, CpuConvKernelCreator)
 }  // namespace mindspore::kernel

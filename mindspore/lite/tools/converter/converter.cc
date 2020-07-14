@@ -72,9 +72,9 @@ MetaGraphT *Converter::Convert(const converter::Flags *flag) {
     return nullptr;
   }
 
-//  anfTransform->Transform(std::shared_ptr<FuncGraph>(graph));
+//  anfTransform->Transform(graph);
   // anf -- fb
-  auto meta_graph = RunAnfToFb(std::shared_ptr<FuncGraph>(graph));
+  auto meta_graph = RunAnfToFb(graph);
 
   // todo hangangqiang to remove
   // transform

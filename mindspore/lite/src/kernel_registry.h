@@ -30,12 +30,12 @@ class KernelRegistry {
   virtual ~KernelRegistry();
 
   static KernelRegistry *GetInstance();
-  virtual kernel::KernelCreator GetOpCreator(const kernel::KernelKey &desc);
+  virtual kernel::KernelCreator GetKernelCreator(const kernel::KernelKey &desc);
 
-  const std::map<kernel::KernelKey, kernel::KernelCreator> &GetOpCreators();
+  const std::map<kernel::KernelKey, kernel::KernelCreator> &GetKernelCreators();
 
-  void RegOp(kernel::KernelKey desc, kernel::KernelCreator creator);
-  void RegOp(kernel::OP_ARCH arch, schema::PrimitiveType type, kernel::KernelCreator creator);
+  void RegKernel(const kernel::KernelKey desc, kernel::KernelCreator creator);
+  void RegKernel(const kernel::KERNEL_ARCH arch, const schema::PrimitiveType type, kernel::KernelCreator creator);
   bool Merge(const std::unordered_map<kernel::KernelKey, kernel::KernelCreator> &newCreators);
 
  protected:
@@ -45,15 +45,16 @@ class KernelRegistry {
 class KernelRegistrar {
  public:
   KernelRegistrar(const kernel::KernelKey &desc, kernel::KernelCreator creator) {
-    KernelRegistry::GetInstance()->RegOp(desc, creator);
+    KernelRegistry::GetInstance()->RegKernel(desc, creator);
   }
 
-  KernelRegistrar(const kernel::OP_ARCH arch, const schema::PrimitiveType type, kernel::KernelCreator creator) {
-    KernelRegistry::GetInstance()->RegOp(arch, type, creator);
+  KernelRegistrar(const kernel::KERNEL_ARCH arch, const schema::PrimitiveType type, kernel::KernelCreator creator) {
+    KernelRegistry::GetInstance()->RegKernel(arch, type, creator);
   }
 };
 
-#define REG_OP(arch, type, opCreater) static KernelRegistrar g_##arch##type##OpReg(arch, type, opCreater);
+#define REG_KERNEL(arch, type, kernelCreater) \
+  static KernelRegistrar g_##arch##type##kernelReg(arch, type, kernelCreater);
 }  // namespace mindspore::lite
 
 #endif  // MINDSPORE_CCSRC_DEVICE_CPU_ARM_OP_REGISTRY_H_
