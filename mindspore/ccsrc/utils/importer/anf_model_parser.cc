@@ -27,6 +27,7 @@
 #include "proto/onnx.pb.h"
 #include "utils/log_adapter.h"
 
+
 using std::string;
 
 namespace mindspore {

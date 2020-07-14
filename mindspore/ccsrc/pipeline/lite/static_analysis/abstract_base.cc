@@ -63,5 +63,169 @@ std::string AbstractBase::ToString() const {
          << " sparse_grad: " << sparse_grad_ << ")";
   return buffer.str();
 }
+
+AbstractBasePtr AbstractType::Clone() const {
+  ValuePtr value_self = GetValueTrack();
+  if (value_self == nullptr || !value_self->isa<Type>()) {
+    return nullptr;
+  }
+  TypePtr type_self = value_self->cast<TypePtr>();
+  return std::make_shared<AbstractType>(type_self->Clone());
+}
+
+bool AbstractType::operator==(const AbstractBase &other) const {
+  if (tid() != other.tid()) {
+    return false;
+  }
+  // Have to compare TypePtr with value;
+  ValuePtr value_self = GetValueTrack();
+  ValuePtr value_other = other.GetValueTrack();
+  if (value_self == nullptr || value_other == nullptr) {
+    MS_LOG(EXCEPTION) << "AbstractType value should not be nullptr. this: " << this->ToString()
+                      << ", other: " << other.ToString();
+  }
+  if (!value_self->isa<Type>() || !value_other->isa<Type>()) {
+    return false;
+  }
+  TypePtr type_self = value_self->cast<TypePtr>();
+  TypePtr type_other = value_other->cast<TypePtr>();
+  bool value_equal = *type_self == *type_other;
+  return value_equal;
+}
+
+std::string AbstractType::ToString() const {
+  std::ostringstream buffer;
+  ValuePtr value_self = GetValueTrack();
+  if (value_self == nullptr) {
+    buffer << "AbstractType value: nullptr";
+    return buffer.str();
+  }
+  if (!value_self->isa<Type>()) {
+    buffer << type_name() << "(Value: nullptr)";
+    return buffer.str();
+  }
+  TypePtr type_self = value_self->cast<TypePtr>();
+  MS_EXCEPTION_IF_NULL(type_self);
+  buffer << type_name() << "("
+         << "Value: " << type_self->ToString() << ")";
+  return buffer.str();
+}
+
+const AbstractBasePtr AbstractSequeue::operator[](const std::size_t &dim) const {
+  if (dim >= size()) {
+    MS_LOG(EXCEPTION) << "Index [" << dim << "] Out of the size [" << size() << "] of the list.";
+  }
+  return elements_[dim];
+}
+
+std::string AbstractSequeue::ToString() const {
+  std::ostringstream buffer;
+  int i = 0;
+  for (const auto &ele : elements_) {
+    MS_EXCEPTION_IF_NULL(ele);
+    buffer << "element[" << i << "]: " << ele->ToString() << ",";
+    i++;
+  }
+  return buffer.str();
+}
+
+TypePtrList AbstractSequeue::ElementsType() const {
+  TypePtrList element_type_list;
+  for (const auto &ele : elements_) {
+    MS_EXCEPTION_IF_NULL(ele);
+    TypePtr element_type = ele->BuildType();
+    element_type_list.push_back(element_type);
+  }
+  return element_type_list;
+}
+
+BaseShapePtrList AbstractSequeue::ElementsShape() const {
+  BaseShapePtrList element_shape_list;
+  for (const auto &ele : elements_) {
+    MS_EXCEPTION_IF_NULL(ele);
+    BaseShapePtr element_shape = ele->BuildShape();
+    element_shape_list.push_back(element_shape);
+  }
+  return element_shape_list;
+}
+
+AbstractBasePtrList AbstractSequeue::ElementsClone() const {
+  AbstractBasePtrList ele_list;
+  for (const auto &ele : elements_) {
+    MS_EXCEPTION_IF_NULL(ele);
+    AbstractBasePtr clone = ele->Clone();
+    ele_list.push_back(clone);
+  }
+  return ele_list;
+}
+
+AbstractBasePtrList AbstractSequeue::ElementsBroaden() const {
+  AbstractBasePtrList ele_list;
+  for (const auto &ele : elements_) {
+    MS_EXCEPTION_IF_NULL(ele);
+    AbstractBasePtr broadend = ele->Broaden();
+    ele_list.push_back(broadend);
+  }
+  return ele_list;
+}
+
+template <typename T>
+ValuePtr AbstractSequeue::ElementsBuildValue() const {
+  std::vector<ValuePtr> element_value_list;
+  for (const auto &ele : elements_) {
+    ValuePtr element_value = ele->BuildValue();
+    if (element_value->isa<AnyValue>()) {
+      return kAnyValue;
+    }
+    element_value_list.push_back(element_value);
+  }
+  return std::make_shared<T>(element_value_list);
+}
+template ValuePtr AbstractSequeue::ElementsBuildValue<ValueTuple>() const;
+template ValuePtr AbstractSequeue::ElementsBuildValue<ValueList>() const;
+
+
+std::size_t AbstractSequeue::hash() const {
+  std::size_t hash_sum = hash_combine(tid(), std::hash<size_t>{}(elements_.size()));
+  // Hashing all elements is costly, so only take at most 4 elements into account based on
+  // some experiments.
+  for (size_t i = 0; (i < elements_.size()) && (i < 4); i++) {
+    hash_sum = hash_combine(hash_sum, elements_[i]->hash());
+  }
+  return hash_sum;
+}
+
+bool AbstractTuple::operator==(const AbstractTuple &other) const {
+  if (&other == this) {
+    return true;
+  }
+
+  if (elements_.size() != other.elements_.size()) {
+    return false;
+  }
+  for (size_t i = 0; i < elements_.size(); i++) {
+    if (!(*(elements_[i]) == *(other.elements_[i]))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool AbstractTuple::operator==(const AbstractBase &other) const {
+  if (&other == this) {
+    return true;
+  }
+
+  if (other.isa<AbstractTuple>()) {
+    auto other_tuple = static_cast<const AbstractTuple *>(&other);
+    return *this == *other_tuple;
+  }
+
+  return false;
+}
+AbstractBasePtr AbstractTuple::Join(const AbstractBasePtr &other) {
+  MS_LOG(ERROR) << "Have not realizition";
+  return nullptr;
+}
 }  // namespace abstract
 }  // namespace mindspore
