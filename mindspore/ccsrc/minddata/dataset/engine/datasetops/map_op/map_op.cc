@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "minddata/dataset/engine/datasetops/map_op.h"
+#include "minddata/dataset/engine/datasetops/map_op/map_op.h"
 #include <cstring>
 #include <iomanip>
 #include <iostream>
@@ -35,7 +35,7 @@
 namespace mindspore {
 namespace dataset {
 // Builder constructor. Creates the builder object.
-MapOp::Builder::Builder() : build_perf_mode_(true) {
+MapOp::Builder::Builder() {
   std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
   build_num_workers_ = cfg->num_parallel_workers();
   build_op_connector_size_ = cfg->op_connector_size();
@@ -54,31 +54,27 @@ Status MapOp::Builder::sanityCheck() const {
 Status MapOp::Builder::Build(std::shared_ptr<MapOp> *ptr) {
   RETURN_IF_NOT_OK(sanityCheck());
   *ptr = std::make_shared<MapOp>(std::move(build_in_col_names_), std::move(build_out_col_names_),
-                                 std::move(build_tensor_funcs_), build_num_workers_, build_op_connector_size_,
-                                 build_perf_mode_);
+                                 std::move(build_tensor_funcs_), build_num_workers_, build_op_connector_size_);
   return Status::OK();
 }
 
 // Constructor of MapOp
 MapOp::MapOp(const std::vector<std::string> &in_col_names, const std::vector<std::string> &out_col_names,
-             std::vector<std::shared_ptr<TensorOp>> tensor_funcs, int32_t num_workers, int32_t op_connector_size,
-             bool perf_mode)
+             std::vector<std::shared_ptr<TensorOp>> tensor_funcs, int32_t num_workers, int32_t op_connector_size)
     : ParallelOp(num_workers, op_connector_size),
       tfuncs_(std::move(tensor_funcs)),
       in_columns_(in_col_names),
-      out_columns_(out_col_names),
-      perf_mode_(perf_mode) {
+      out_columns_(out_col_names) {
   // If caller didn't specify the out_col_names, assume they are same as the in_columns.
   if (out_columns_.empty() || out_columns_[0].empty()) {
     out_columns_ = in_columns_;
   }
-  MS_LOG(DEBUG) << "Performance Mode in map operator is " << perf_mode_ << ".";
 }
 
 // The number of threads consuming data from previous op's output Connector.
 int32_t MapOp::num_consumers() const {
   // When Performance Mode is on, there is only one thread consuming from the previous Connector.
-  return perf_mode_ == true ? 1 : num_workers_;
+  return 1;
 }
 
 // A print method typically used for debugging
@@ -108,34 +104,30 @@ void MapOp::Print(std::ostream &out, bool show_all) const {
 
 // This class functor will provide the master loop that drives the logic for performing the work
 Status MapOp::operator()() {
-  if (perf_mode_) {
-    // Create and register the local queues.
-    local_queues_.Init(num_workers_, oc_queue_size_);
-    Status rc = local_queues_.Register(tree_->AllTasks());
-    if (rc.IsError()) {
-      TaskManager::FindMe()->Post();
-      return rc;
-    }
+  // Create and register the local queues.
+  local_queues_.Init(num_workers_, oc_queue_size_);
+  Status rc = local_queues_.Register(tree_->AllTasks());
+  if (rc.IsError()) {
+    TaskManager::FindMe()->Post();
+    return rc;
   }
 
   // The operator class just starts off threads by calling the tree_ function
-  Status rc = tree_->LaunchWorkers(num_workers_, std::bind(&MapOp::WorkerEntry, this, std::placeholders::_1));
+  rc = tree_->LaunchWorkers(num_workers_, std::bind(&MapOp::WorkerEntry, this, std::placeholders::_1));
   // Synchronize with TaskManager
   TaskManager::FindMe()->Post();
   RETURN_IF_NOT_OK(rc);
 
-  if (perf_mode_) {
-    int64_t que_id = 0;
-    std::unique_ptr<DataBuffer> buff;
-    bool is_eof = false;
-    // Draining output connector of the previous op and distribute it to local queues.
-    // Stop when all worker threads are finished (received EOF).
-    while (!is_eof) {
-      RETURN_IF_NOT_OK(child_[0]->GetNextBuffer(&buff, 0));
-      is_eof = buff->eof();
-      RETURN_IF_NOT_OK(local_queues_[que_id]->Add(std::move(buff)));
-      que_id = (que_id + 1) % num_workers_;
-    }
+  int64_t que_id = 0;
+  std::unique_ptr<DataBuffer> buff;
+  bool is_eof = false;
+  // Draining output connector of the previous op and distribute it to local queues.
+  // Stop when all worker threads are finished (received EOF).
+  while (!is_eof) {
+    RETURN_IF_NOT_OK(child_[0]->GetNextBuffer(&buff, 0));
+    is_eof = buff->eof();
+    RETURN_IF_NOT_OK(local_queues_[que_id]->Add(std::move(buff)));
+    que_id = (que_id + 1) % num_workers_;
   }
 
   return Status::OK();
@@ -153,7 +145,7 @@ Status MapOp::WorkerEntry(int32_t worker_id) {
   // Getting a databuffer to work on.
   // Perform the first fetch here outside of the loop.  This allows us to execute one-time only
   // initializations that happen after the first fetch.
-  RETURN_IF_NOT_OK(FetchNextBuffer(&in_buffer, worker_id));
+  RETURN_IF_NOT_OK(local_queues_[worker_id]->PopFront(&in_buffer));
 
   // Sanity check the databuffer.
   // Special case: if there's more threads than buffers, some threads simply get the final control
@@ -175,7 +167,7 @@ Status MapOp::WorkerEntry(int32_t worker_id) {
     if (in_buffer->eoe()) {
       // Calling base class EoeReceived to forward eoe buffer.
       RETURN_IF_NOT_OK(EoeReceived(worker_id));
-      RETURN_IF_NOT_OK(FetchNextBuffer(&in_buffer, worker_id));
+      RETURN_IF_NOT_OK(local_queues_[worker_id]->PopFront(&in_buffer));
       continue;
     } else if (in_buffer->eof()) {
       // Calling base class EofReceived to forward eof buffer.
@@ -194,7 +186,7 @@ Status MapOp::WorkerEntry(int32_t worker_id) {
     RETURN_IF_NOT_OK(out_connector_->Add(static_cast<int>(worker_id), std::move(in_buffer)));
 
     // Fetch the next buffer and loop back to the top.
-    RETURN_IF_NOT_OK(FetchNextBuffer(&in_buffer, worker_id));
+    RETURN_IF_NOT_OK(local_queues_[worker_id]->PopFront(&in_buffer));
   }
 
   return Status::OK();
