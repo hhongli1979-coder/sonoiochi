@@ -147,10 +147,24 @@ build_gtest() {
     git submodule update --init --recursive third_party/googletest
 }
 
+gene_clhpp() {
+    CL_SRC_DIR="${BASE_DIR}/mindspore/lite/src/backend/opencl/cl/fp16"
+    cd ${CL_SRC_DIR}
+    rm -rf *.inc
+    echo $(cd "$(dirname $0)"; pwd)
+    for file in `ls ${CL_SRC_DIR}`
+    do
+        inc_file=`echo ${CL_SRC_DIR}/${file} | sed 's/$/.inc/'`
+        sed 's/^/\"/;s/$/    \\n\" \\/' ${CL_SRC_DIR}/${file} > ${inc_file}
+        sed -i '1i\static const char *kernelSourceFp16 =\"\\n\" \\' ${inc_file}
+        sed -i '$a\;' ${inc_file}
+    done
+}
 build_opencl() {
     cd ${BASE_DIR}
     git submodule update --init --recursive third_party/OpenCL-Headers
     git submodule update --init --recursive third_party/OpenCL-CLHPP
+    gene_clhpp
 }
 
 buildlite() {

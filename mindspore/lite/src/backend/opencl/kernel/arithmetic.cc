@@ -14,12 +14,16 @@
  * limitations under the License.
  */
 
-#include "src/backend/opencl/fp32/arithmetic.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/opencl/opencl_runtime.h"
+#include "src/backend/opencl/kernel/arithmetic.h"
 
 using mindspore::kernel::OP_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::schema::PrimitiveType_Add;
+using mindspore::schema::PrimitiveType_Mul;
+using mindspore::schema::PrimitiveType_Sub;
+using mindspore::schema::PrimitiveType_Div;
 
 const char *kernelSource =                                       "\n" \  
 "#pragma OPENCL EXTENSION cl_khr_fp64 : enable                    \n" \  
@@ -156,7 +160,7 @@ int ArithmeticOpenCLKernel::Run() {
   return 0;
 }
 
-kernel::LiteKernel *OpenCLArithmeticFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
+kernel::LiteKernel *OpenCLArithmeticKernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                       const std::vector<tensor::Tensor *> &outputs,
                                                       OpParameter *opParameter, const lite::Context *ctx,
                                                       const kernel::KernelKey &desc) {
@@ -173,7 +177,8 @@ kernel::LiteKernel *OpenCLArithmeticFp32KernelCreator(const std::vector<tensor::
   return kernel;
 }
 
-REG_OP(kGPU, PrimitiveType_Mul, OpenCLArithmeticFp32KernelCreator)
-REG_OP(kGPU, PrimitiveType_Add, OpenCLArithmeticFp32KernelCreator)
-REG_OP(kGPU, PrimitiveType_Sub, OpenCLArithmeticFp32KernelCreator)
+REG_OP(kGPU, PrimitiveType_Mul, OpenCLArithmeticKernelCreator)
+REG_OP(kGPU, PrimitiveType_Add, OpenCLArithmeticKernelCreator)
+REG_OP(kGPU, PrimitiveType_Sub, OpenCLArithmeticKernelCreator)
+REG_OP(kGPU, PrimitiveType_Div, OpenCLArithmeticKernelCreator)
 }  // namespace mindspore::kernel

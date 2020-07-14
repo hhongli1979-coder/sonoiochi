@@ -120,7 +120,8 @@ endif()
 
 set(TEST_OPENCL_KERNEL_SRC
         ${LITE_DIR}/src/backend/opencl/subgraph_opencl_kernel.cc
-        ${LITE_DIR}/src/backend/opencl/fp32/arithmetic.cc
+        ${LITE_DIR}/src/backend/opencl/kernel/arithmetic.cc
+        ${LITE_DIR}/src/backend/opencl/kernel/depthwise_conv2d.cc
         )
 
 set(TEST_KERNEL_SRC
