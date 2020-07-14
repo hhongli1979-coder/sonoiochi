@@ -20,57 +20,15 @@
 #include "src/kernel_registry.h"
 #include "schema/model_generated.h"
 
-using mindspore::lite::KernelRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
+using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_Concat;
 
 namespace mindspore::kernel {
 namespace {
-  constexpr int kOutputNum = 1;
+constexpr int kOutputNum = 1;
 }
 int ConcatCPUKernel::Init() { return 0; }
-
-int ConcatCPUKernel::InferShape() {
-  if (outputs_.size() != kOutputNum) {
-    MS_LOG(ERROR) << "output size != " << kOutputNum;
-    return -1;
-  }
-
-  auto input0_shape = inputs_.at(0)->shape();
-  axis_ = utils::GetAxis(input0_shape.size(), reinterpret_cast<ConcatParameter *>(opParameter)->axis_);
-  if (axis_ < 0) {
-    MS_LOG(ERROR) << "Invalid axis:" << reinterpret_cast<ConcatParameter *>(opParameter)->axis_;
-    return -1;
-  }
-  auto input0_shape_without_axis = input0_shape;
-  input0_shape_without_axis.erase(input0_shape_without_axis.begin() + axis_);
-  auto input0_data_type = inputs_.at(0)->data_type();
-  int output_axis_dim = input0_shape.at(axis_);
-  for (size_t i = 1; i < inputs_.size(); ++i) {
-    if (inputs_.at(i)->data_type() != input0_data_type) {
-      MS_LOG(ERROR) << "All inputs should have the same data type!";
-      return -1;
-    }
-
-    auto shape_tmp = inputs_.at(i)->shape();
-    if (shape_tmp.size() != input0_shape.size()) {
-      MS_LOG(ERROR) << "All inputs should have the same dim num!";
-      return -1;
-    }
-    auto axis_tmp = shape_tmp[axis_];
-    shape_tmp.erase(shape_tmp.begin() + axis_);
-    if (input0_shape_without_axis != shape_tmp) {
-      MS_LOG(ERROR) << "Inputs should have the same dim expect axis!";
-      return -1;
-    }
-    output_axis_dim += axis_tmp;
-  }
-  auto output_shape = input0_shape;
-  output_shape[axis_] = output_axis_dim;
-  outputs_[0]->set_shape(output_shape);
-  outputs_[0]->set_data_type(input0_data_type);
-  return 0;
-}
 
 int ConcatCPUKernel::ReSize() { return 0; }
 
@@ -93,26 +51,17 @@ int ConcatCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuConcatFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                               const std::vector<tensor::Tensor *> &outputs,
-                                               OpParameter *opParameter, const lite::Context *ctx,
-                                               const kernel::KernelKey &desc) {
+                                               const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                               const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Concat);
   //  parameter->name = opDef.name()->str().data();
   //  parameter->type = opDef.attr_type();
   auto *kernel = new ConcatCPUKernel((OpParameter *)opParameter, inputs, outputs);
-  auto ret = kernel->InferShape();
+  auto ret = kernel->Init();
   if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
-    delete kernel;
-    return nullptr;
-  }
-
-  ret = kernel->Init();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;
     return nullptr;
   }

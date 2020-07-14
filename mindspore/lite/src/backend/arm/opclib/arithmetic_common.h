@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_COMMON_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_COMMON_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_COMMON_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_COMMON_H_
 
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
@@ -43,4 +43,4 @@ void TileOneDimension(float *inData, float *outData, int dim, size_t ndim, int *
 void ComputeStrides(int *shape, int *strides, int ndim);
 void TileDimensions(float *data0, float *data1, float *tile_data0, float *tile_data1, ArithmeticParameter *param);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_COMMON_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_COMMON_H_

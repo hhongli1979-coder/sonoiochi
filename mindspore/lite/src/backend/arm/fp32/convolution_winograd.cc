@@ -20,16 +20,9 @@
 
 using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
-// using mindspore::lite::REG_OP;
 using mindspore::schema::PrimitiveType_Conv2D;
 
 namespace mindspore::kernel {
-//void ConvolutionWinogradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
-//  MS_EXCEPTION_IF_NULL(kernel_node);
-//  InitConvParam(kernel_node, conv_param_);
-//  SelectOutputUnit(conv_param_);
-//}
-
 int ConvolutionWinogradCPUKernel::Init() { return 0; }
 
 int ConvolutionWinogradCPUKernel::ReSize() { return 0; }
@@ -41,7 +34,7 @@ int ConvolutionWinogradCPUKernel::Run() {
   float *bias_addr = nullptr;
   auto output_addr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
 
-  ConvWinogardFp32(input_addr, weight_addr, bias_addr, output_addr, ((ConvParameter *)opParameter), output_unit);
+  ConvWinogardFp32(input_addr, weight_addr, bias_addr, output_addr, ((ConvParameter *)opParameter), output_unit_);
   return 0;
 }
 }  // namespace mindspore::kernel

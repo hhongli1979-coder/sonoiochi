@@ -31,37 +31,6 @@ constexpr int kOutputNum = 1;
 
 int RangeCPUKernel::Init() { return 0; }
 
-int RangeCPUKernel::InferShape() {
-  if (kInputNum != this->inputs_.size()) {
-    MS_LOG(ERROR) << "Range should not have  inputs " << this->inputs_.size();
-    return -1;
-  }
-  if (kOutputNum != this->outputs_.size()) {
-    MS_LOG(ERROR) << "Range should have one outputs " << this->outputs_.size();
-    return -1;
-  }
-
-  size_t start = ((RangeParameter *)opParameter)->start_;
-  size_t limit = ((RangeParameter *)opParameter)->limit_;
-  size_t delta = ((RangeParameter *)opParameter)->delta_;
-  auto dType = (TypeId)((RangeParameter *)opParameter)->dType_;
-
-  if (delta < 0 && start < limit) {
-    MS_LOG(ERROR) << " When delta < 0, start >= limit";
-    return -1;
-  }
-
-  auto out_tensor = outputs_.front();
-  MS_ASSERT(out_tensor != nullptr);
-
-  std::vector<int> in_shape(1);
-  auto shape_size = (int)ceil(float(limit - start) / delta);
-  in_shape[0] = shape_size;
-  out_tensor->set_shape(in_shape);
-  out_tensor->set_data_type(dType);
-  return 0;
-}
-
 int RangeCPUKernel::ReSize() { return 0; }
 
 int RangeCPUKernel::Run() {
@@ -81,15 +50,7 @@ kernel::LiteKernel *CpuRangeFp32KernelCreator(const std::vector<tensor::Tensor *
 
   auto *kernel = new RangeCPUKernel((OpParameter *)opParameter, inputs, outputs);
 
-  auto ret = kernel->InferShape();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
-    delete kernel;
-    return nullptr;
-  }
-
-  ret = kernel->Init();
+  auto ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));

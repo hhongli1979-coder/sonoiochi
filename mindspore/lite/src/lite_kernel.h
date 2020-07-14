@@ -52,6 +52,7 @@ class LiteKernel : public KernelMod {
 
   ~LiteKernel() override {
     delete desc;
+    delete opParameter;
   }
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
@@ -98,6 +99,7 @@ class LiteKernel : public KernelMod {
   const KernelKey *desc = nullptr;
   std::string name;
   OpParameter *opParameter = nullptr;
+  // tensor will free in ~lite_session()
   std::vector<tensor::Tensor *> inputs_;
   std::vector<tensor::Tensor *> outputs_;
   std::vector<LiteKernel *> in_kernel_;

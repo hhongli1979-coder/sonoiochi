@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FILL_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FILL_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FILL_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FILL_H_
 
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
@@ -30,4 +30,4 @@ struct FillParameter {
 
 void Fill(float *output, int size, float data);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FILL_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FILL_H_

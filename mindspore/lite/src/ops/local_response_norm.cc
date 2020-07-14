@@ -18,29 +18,18 @@
 #include "include/errorcode.h"
 
 namespace mindspore::lite {
-int LocalResponseNormalization::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const {
-  MS_EXCEPTION_IF_NULL(this->primitive);
-  if (inputs_.size() != kSingleNum) {
-    MS_LOG(ERROR) << "LocalResponseNormalization should have one inputs";
+int LocalResponseNormalization::InferShape(std::vector<tensor::Tensor *> inputs_,
+                                           std::vector<tensor::Tensor *> outputs_) const {
+  if (inputs_.size() != kSingleNum || outputs_.size() != kSingleNum) {
+    MS_LOG(ERROR) << "input size: " << inputs_.size() << ", output size: " << outputs_.size();
     return RET_INPUT_TENSOR_ERROR;
   }
-  if (outputs_.size() != kSingleNum) {
-    MS_LOG(ERROR) << "LocalResponseNormalization should have one outputs";
-    return RET_INPUT_TENSOR_ERROR;
-  }
-
-  auto input_tensor = inputs_.front();
-  auto out_tensor = outputs_.front();
-  MS_EXCEPTION_IF_NULL(input_tensor);
-  MS_EXCEPTION_IF_NULL(out_tensor);
-
-  auto local_response_norm_prim = this->primitive->value_as_LocalResponseNormalization();
-  MS_EXCEPTION_IF_NULL(local_response_norm_prim);
-
-  auto in_shape = input_tensor->shape();
-
-  out_tensor->set_shape(in_shape);
-  out_tensor->set_data_type(input_tensor->data_type());
+  auto input = inputs_.front();
+  MS_EXCEPTION_IF_NULL(input);
+  auto output = outputs_.front();
+  MS_EXCEPTION_IF_NULL(output);
+  output->set_shape(input->shape());
+  output->set_data_type(input->data_type());
   return RET_OK;
 }
 }  // namespace mindspore::lite

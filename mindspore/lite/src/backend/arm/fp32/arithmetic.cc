@@ -167,4 +167,6 @@ REG_OP(kCPU, PrimitiveType_LogicalAnd, CpuArithmeticFp32KernelCreator)
 REG_OP(kCPU, PrimitiveType_LogicalOr, CpuArithmeticFp32KernelCreator)
 REG_OP(kCPU, PrimitiveType_Maximum, CpuArithmeticFp32KernelCreator)
 REG_OP(kCPU, PrimitiveType_Minimum, CpuArithmeticFp32KernelCreator)
+REG_OP(kCPU, PrimitiveType_FloorDiv, CpuArithmeticFp32KernelCreator)
+REG_OP(kCPU, PrimitiveType_FloorMod, CpuArithmeticFp32KernelCreator)
 }  // namespace mindspore::kernel

@@ -35,21 +35,6 @@ int FillCPUKernel::Init() { return 0; }
 
 int FillCPUKernel::ReSize() { return 0; }
 
-int FillCPUKernel::InferShape() {
-  if (inputs_.size() != kInputNum || outputs_.size() != kOutputNum) {
-    MS_LOG(ERROR) << "input size: " << inputs_.size() << ", output size: " << outputs_.size();
-    return -1;
-  }
-  int dims_size = fill_param_->num_dims_;
-  std::vector<int> output_shape(dims_size);
-  for (int i = 0; i < dims_size; ++i) {
-    output_shape[i] = fill_param_->dims_[i];
-  }
-  outputs_[0]->set_shape(output_shape);
-  outputs_[0]->set_data_type(inputs_[0]->data_type());
-  return 0;
-}
-
 int FillCPUKernel::Run() {
   auto input = inputs_.at(0);
   auto output = outputs_.at(0);
@@ -67,15 +52,7 @@ kernel::LiteKernel *CpuFillFp32KernelCreator(const std::vector<tensor::Tensor *>
   MS_EXCEPTION_IF_NULL(opParameter);
   MS_ASSERT(desc.type == schema::PrimitiveType_Fill);
   auto *kernel = new FillCPUKernel((OpParameter *)opParameter, inputs, outputs);
-  auto ret = kernel->InferShape();
-  if (ret != 0) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
-    delete kernel;
-    return nullptr;
-  }
-
-  ret = kernel->Init();
+  auto ret = kernel->Init();
   if (ret != 0) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));

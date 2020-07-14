@@ -35,17 +35,17 @@ FuncGraphPtr CaffeModelParser::Parse(const std::string &modelFile, const std::st
   std::unique_ptr<schema::MetaGraphT> graph(new schema::MetaGraphT());
 
   if (ValidateFileStr(modelFile, ".prototxt") != RET_OK) {
-    //MS_LOGE("INPUT ILLEGAL: modelFile must be *.prototxt");
+    MS_LOG(ERROR) << "INPUT ILLEGAL: modelFile must be *.prototxt";
     return nullptr;
   }
 
   if (weightFile.empty()) {
-    //MS_LOGE("INPUT MISSING: weightFile is necessary");
+    MS_LOG(ERROR) << "INPUT MISSING: weightFile is necessary";
     return nullptr;
   }
 
   if (ValidateFileStr(weightFile, ".caffemodel") != RET_OK) {
-    //MS_LOGE("INPUT ILLEGAL: weightFile must be *.caffemodel");
+    MS_LOG(ERROR) << "INPUT ILLEGAL: weightFile must be *.caffemodel";
     return nullptr;
   }
 
@@ -54,33 +54,33 @@ FuncGraphPtr CaffeModelParser::Parse(const std::string &modelFile, const std::st
 
   caffe::NetParameter proto;
   if (ReadProtoFromText((const char *)modelFile.c_str(), &proto) != RET_OK) {
-    //MS_LOGE("Read prototxt file failed, model path: %s.", modelFile.c_str());
+    MS_LOG(ERROR) << "Read prototxt file failed, model path: " << modelFile;
     return nullptr;
   }
   subGraphDef->name = proto.name();
 
   caffe::NetParameter weight;
   if (ReadProtoFromBinaryFile((const char *)weightFile.c_str(), &weight) != RET_OK) {
-    //MS_LOGE("Read caffemodel file failed, model path: %s.", weightFile.c_str());
+    MS_LOG(ERROR) << "Read caffemodel file failed, model path: " <<  weightFile;
     return nullptr;
   }
 
   auto status = GetModelInput(proto, &tensorCache);
   if (status != RET_OK) {
-    //MS_LOGE("GetModelInput failed %d", status);
+    MS_LOG(ERROR) << "GetModelInput failed " << status;
     return nullptr;
   }
 
   status = ParseLayer(proto, weight, &tensorCache, subGraphDef.get());
   if (status != RET_OK) {
-    //MS_LOGE("ParseLayer failed %d", status);
+    MS_LOG(ERROR) << "ParseLayer failed " << status;
     return nullptr;
   }
 
   // set inputTensor index and outputTensor index for the whole graph
   status = SetGraphTensorIndex(proto, &tensorCache, subGraphDef.get());
   if (status != RET_OK) {
-    //MS_LOGE("Set inputTensor index and outputTensor index for graph failed!");
+    MS_LOG(ERROR) << "Set inputTensor index and outputTensor index for graph failed!";
     return nullptr;
   }
   subGraphDef->name = GetModelName(modelFile);
@@ -178,7 +178,7 @@ STATUS CaffeModelParser::ParseLayer(const caffe::NetParameter &proto, const caff
       tensorCache->AddTensor(layer.top(0), msTensor.release(), GRAPH_INPUT);
     } else {
       if (skipedLayerType.find(layer.type()) != skipedLayerType.end()) {
-        //MS_LOGI("Skip layer %s", layer.name().c_str());
+        MS_LOG(INFO) << "Skip layer " << layer.name();
         continue;
       }
 
@@ -188,20 +188,20 @@ STATUS CaffeModelParser::ParseLayer(const caffe::NetParameter &proto, const caff
       // set op input index
       auto status = SetOpInputIdx(layer, op.get(), tensorCache);
       if (status != RET_OK) {
-        //MS_LOGE("Set Op %s Input Index Failed!", layer.name().c_str());
+        MS_LOG(ERROR) << "Set Op " << layer.name() << " Input Index Failed!";
         return status;
       }
 
       auto nodeParser = CaffeNodeParserRegistry::GetInstance()->GetNodeParser(layer.type().c_str());
       if (nodeParser == nullptr) {
-        //MS_LOGE("Don't support type %s. for caffe op %s", layer.type().c_str(), layer.name().c_str());
+        MS_LOG(ERROR) << "Don't support type " << layer.type() << ". for caffe op " << layer.name();
         return RET_ERROR;
       }
 
       std::vector<schema::TensorT *> weightVec;
       status = nodeParser->Parse(layer, layerP, op.get(), &weightVec);
       if (status != RET_OK) {
-        //MS_LOGE("Parse weight for %s Failed!", layer.name().c_str());
+        MS_LOG(ERROR) << "Parse weight for " << layer.name() << " Failed!";
         return status;
       }
       // set op weight tensor to tensorcache
@@ -210,7 +210,7 @@ STATUS CaffeModelParser::ParseLayer(const caffe::NetParameter &proto, const caff
       // set op output index
       status = SetOpOutputIdx(layer, op.get(), tensorCache);
       if (status != RET_OK) {
-        //MS_LOGE("Set Op %s Output Index Failed!", layer.name().c_str())
+        MS_LOG(ERROR) << "Set Op " << layer.name() << " Output Index Failed!";
         return status;
       }
 

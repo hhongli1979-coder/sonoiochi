@@ -30,7 +30,6 @@ class LocalResponseNormCPUKernel : public LiteKernel {
   ~LocalResponseNormCPUKernel() override = default;
 
   int Init() override;
-  int InferShape();
   int ReSize() override;
   int Run() override;
 };

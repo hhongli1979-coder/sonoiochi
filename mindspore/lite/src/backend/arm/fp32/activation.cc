@@ -31,11 +31,6 @@ void ActivationCPUKernel::InitKernel(const CNodePtr &kernel_node) { MS_EXCEPTION
 
 int ActivationCPUKernel::Init() { return 0; }
 
-int ActivationCPUKernel::InferShape() {
-  outputs_[0]->set_shape(inputs_[0]->shape());
-  return 0;
-}
-
 int ActivationCPUKernel::ReSize() { return 0; }
 
 int ActivationCPUKernel::Run() {
@@ -68,13 +63,7 @@ kernel::LiteKernel *CpuActivationFp32KernelCreator(const std::vector<tensor::Ten
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Activation);
   auto *kernel = new ActivationCPUKernel((ActivationParameter *)opParameter, inputs, outputs);
-  auto ret = kernel->InferShape();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
-  }
-
-  ret = kernel->Init();
+  auto ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));

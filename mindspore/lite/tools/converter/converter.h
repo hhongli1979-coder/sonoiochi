@@ -34,9 +34,9 @@ class Converter {
   virtual MetaGraphT *Convert(const lite::converter::Flags *flags);
 
  protected:
-  ModelParser *modelParser;
-  AnfImporter *modelImporter;
-  GraphDefTransform *transform;
+  ModelParser *modelParser = nullptr;
+  AnfImporter *modelImporter = nullptr;
+  GraphDefTransform *transform = nullptr;
 //  AnfTransform *anfTransform;
 };
 

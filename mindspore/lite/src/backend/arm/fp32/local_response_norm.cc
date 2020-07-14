@@ -31,28 +31,6 @@ constexpr int kOutputNum = 1;
 
 int LocalResponseNormCPUKernel::Init() { return 0; }
 
-int LocalResponseNormCPUKernel::InferShape() {
-  if (kInputNum != this->inputs_.size()) {
-    MS_LOG(ERROR) << "LocalResponseNorm should  have  one inputs " << this->inputs_.size();
-    return -1;
-  }
-  if (kOutputNum != this->outputs_.size()) {
-    MS_LOG(ERROR) << "LocalResponseNorm should have one outputs " << this->outputs_.size();
-    return -1;
-  }
-
-  auto input_tensor = inputs_.front();
-  auto out_tensor = outputs_.front();
-  MS_ASSERT(input_tensor != nullptr);
-  MS_ASSERT(out_tensor != nullptr);
-
-  auto in_shape = input_tensor->shape();
-
-  out_tensor->set_shape(in_shape);
-  out_tensor->set_data_type(input_tensor->data_type());
-  return 0;
-}
-
 int LocalResponseNormCPUKernel::ReSize() { return 0; }
 
 int LocalResponseNormCPUKernel::Run() {
@@ -87,15 +65,7 @@ kernel::LiteKernel *CpuLocalResponseNormFp32KernelCreator(const std::vector<tens
 
   auto *kernel = new LocalResponseNormCPUKernel((OpParameter *)opParameter, inputs, outputs);
 
-  auto ret = kernel->InferShape();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
-    delete kernel;
-    return nullptr;
-  }
-
-  ret = kernel->Init();
+  auto ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));

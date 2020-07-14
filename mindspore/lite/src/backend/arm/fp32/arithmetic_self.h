@@ -77,7 +77,6 @@ class ArithmeticSelfCPUKernel : public LiteKernel {
   ~ArithmeticSelfCPUKernel() override {}
 
   int Init() override;
-  int InferShape();
   int ReSize() override;
   int Run() override;
 

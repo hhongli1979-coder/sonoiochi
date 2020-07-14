@@ -23,48 +23,6 @@ using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_FullConnection;
 
 namespace mindspore::kernel {
-
-int FullconnectionCPUKernel::InferShape() {
-  auto in0_shape = inputs_[0]->shape();
-  auto in1_shape = inputs_[1]->shape();
-
-  if (((fc_param->has_bias_) && (inputs_.size() != 3)) || ((!fc_param->has_bias_) && (inputs_.size() != 2))) {
-    MS_LOG(ERROR) << "Input tensors num error";
-    return -1;
-  }
-
-  if (fc_param->axis_ < 1 || fc_param->axis_ > in0_shape.size()) {
-    MS_LOG(ERROR) << "axis invalid";
-    return -1;
-  }
-
-  /* in0[M,K]  in1[N, K]  b[N]*/
-  int new_k = 1;
-  for (int i = fc_param->axis_; i < in0_shape.size(); i++) {
-    new_k *= in0_shape[i];
-  }
-
-  if (new_k != in1_shape[1]) {
-    MS_LOG(ERROR) << "Input1 size invalid";
-    return -1;
-  }
-
-  if (fc_param->has_bias_) {
-    if (inputs_[2]->shape()[0] != in1_shape[0]) {
-      MS_LOG(ERROR) << "bias size invalid";
-      return -1;
-    }
-  }
-
-  std::vector<int> out_shape{inputs_[0]->shape()};
-  out_shape.resize(fc_param->axis_ + 1);
-  out_shape[fc_param->axis_] = in1_shape[0];
-  outputs_[0]->set_shape(out_shape);
-  outputs_[0]->set_data_type(inputs_[0]->data_type());
-
-  return 0;
-}
-
 int FullconnectionCPUKernel::ReSize() { return 0; }
 
 int FullconnectionCPUKernel::Run() {
@@ -122,15 +80,7 @@ kernel::LiteKernel *CpuFullConnectionFp32KernelCreator(const std::vector<tensor:
                                                        const kernel::KernelKey &desc) {
   MS_ASSERT(desc.type == schema::PrimitiveType_FullConnection);
   auto *kernel = new FullconnectionCPUKernel((OpParameter *)opParameter, inputs, outputs);
-  auto ret = kernel->InferShape();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
-    delete kernel;
-    return nullptr;
-  }
-
-  ret = kernel->Init();
+  auto ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));

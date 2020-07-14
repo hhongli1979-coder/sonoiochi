@@ -58,9 +58,11 @@ MetaGraphT *Converter::Convert(const converter::Flags *flag) {
   // parse the model and weight file to generate inference data structure
   FuncGraphPtr graph = nullptr;
   if (flag->fmk == converter::FmkType_MS) {
+    MS_EXCEPTION_IF_NULL(modelImporter);
     modelImporter->Import();
     graph = modelImporter->GetResult();
   } else {
+    MS_EXCEPTION_IF_NULL(modelParser);
     const std::string modelFile = flag->modelFile;
     const std::string weightFile = flag->weightFile;
     graph = modelParser->Parse(modelFile, weightFile);
