@@ -50,8 +50,8 @@ class ActivationBase : public OperatorInfo {
 class Activation : public ActivationBase {
  public:
   Activation(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
-             const PrimitiveAttrs &attrs)
-      : ActivationBase(name, inputs_shape, outputs_shape, attrs, std::make_shared<ActivationCost>(false)) {}
+             const PrimitiveAttrs &attrs, OperatorCostPtr cost)
+      : ActivationBase(name, inputs_shape, outputs_shape, attrs, cost) {}
   ~Activation() override = default;
   Status GenerateStrategies(int32_t stage_id) override;
   Status SetCostUnderStrategy(const StrategyPtr &strategy) override;
@@ -64,7 +64,7 @@ class ActivationInfo : public Activation {
  public:
   ActivationInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
                  const PrimitiveAttrs &attrs)
-      : Activation(name, inputs_shape, outputs_shape, attrs) {}
+      : Activation(name, inputs_shape, outputs_shape, attrs, std::make_shared<ActivationCost>(false)) {}
   ~ActivationInfo() override = default;
 
  protected:
@@ -74,8 +74,8 @@ class ActivationInfo : public Activation {
 class ActivationOther : public Activation {
  public:
   ActivationOther(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
-                  const PrimitiveAttrs &attrs)
-      : Activation(name, inputs_shape, outputs_shape, attrs) {}
+                  const PrimitiveAttrs &attrs, OperatorCostPtr cost)
+      : Activation(name, inputs_shape, outputs_shape, attrs, cost) {}
   ~ActivationOther() override = default;
 
  protected:
@@ -86,7 +86,7 @@ class GeluInfo : public ActivationOther {
  public:
   GeluInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
            const PrimitiveAttrs &attrs)
-      : ActivationOther(name, inputs_shape, outputs_shape, attrs) {}
+      : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<GeLUCost>(false)) {}
   ~GeluInfo() override = default;
 };
 
@@ -94,7 +94,7 @@ class TanhInfo : public ActivationOther {
  public:
   TanhInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
            const PrimitiveAttrs &attrs)
-      : ActivationOther(name, inputs_shape, outputs_shape, attrs) {}
+      : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<TanhCost>(false)) {}
   ~TanhInfo() override = default;
 };
 
@@ -135,7 +135,7 @@ class ReLUInfo : public ActivationOther {
  public:
   ReLUInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
            const PrimitiveAttrs &attrs)
-      : ActivationOther(name, inputs_shape, outputs_shape, attrs) {}
+      : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<ReLUCost>(false)) {}
   ~ReLUInfo() override = default;
 };
 
@@ -143,7 +143,7 @@ class CastInfo : public ActivationOther {
  public:
   CastInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
            const PrimitiveAttrs &attrs)
-      : ActivationOther(name, inputs_shape, outputs_shape, attrs) {}
+      : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<CastCost>(false)) {}
   ~CastInfo() override = default;
 
  protected:
@@ -154,14 +154,14 @@ class SqrtInfo : public ActivationOther {
  public:
   SqrtInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
            const PrimitiveAttrs &attrs)
-      : ActivationOther(name, inputs_shape, outputs_shape, attrs) {}
+      : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<SqrtCost>(false)) {}
   ~SqrtInfo() override = default;
 };
 
 class NegInfo : public ActivationOther {
  public:
   NegInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape, const PrimitiveAttrs &attrs)
-      : ActivationOther(name, inputs_shape, outputs_shape, attrs) {}
+      : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<NegCost>(false)) {}
   ~NegInfo() override = default;
 };
 
@@ -169,7 +169,7 @@ class ExpandDimsInfo : public ActivationOther {
  public:
   ExpandDimsInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
                  const PrimitiveAttrs &attrs)
-      : ActivationOther(name, inputs_shape, outputs_shape, attrs) {}
+      : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<ExpandDimsCost>(false)) {}
   ~ExpandDimsInfo() override = default;
 
  protected:
@@ -189,7 +189,7 @@ class SqueezeInfo : public ActivationOther {
  public:
   SqueezeInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
               const PrimitiveAttrs &attrs)
-      : ActivationOther(name, inputs_shape, outputs_shape, attrs) {}
+      : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<SqueezeCost>(false)) {}
   ~SqueezeInfo() override = default;
 
  protected:
@@ -208,7 +208,7 @@ class SquareInfo : public ActivationOther {
  public:
   SquareInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
              const PrimitiveAttrs &attrs)
-      : ActivationOther(name, inputs_shape, outputs_shape, attrs) {}
+      : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<SquareCost>(false)) {}
   ~SquareInfo() override = default;
 };
 
@@ -216,7 +216,7 @@ class SigmoidInfo : public ActivationOther {
  public:
   SigmoidInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
               const PrimitiveAttrs &attrs)
-      : ActivationOther(name, inputs_shape, outputs_shape, attrs) {}
+      : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<SigmoidCost>()) {}
   ~SigmoidInfo() override = default;
 };
 }  // namespace parallel
