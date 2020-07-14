@@ -25,19 +25,19 @@ namespace lite {
 #define MAX_FILENAME_LEN 1024
 char *ReadFile(const char *file, size_t *size) {
   if (file == nullptr) {
-    // MS_LOG(ERROR)("file is nullptr");
+    MS_LOG(ERROR) << "file is nullptr";
     return nullptr;
   }
   MS_ASSERT(size != nullptr);
   std::string realPath = RealPath(file);
   std::ifstream ifs(realPath);
   if (!ifs.good()) {
-    // MS_LOG(ERROR)("file: %s is not exist", realPath.c_str());
+    MS_LOG(ERROR) << "file: " << realPath << " is not exist";
     return nullptr;
   }
 
   if (!ifs.is_open()) {
-    // MS_LOG(ERROR)("file: %s open failed", realPath.c_str());
+    MS_LOG(ERROR) << "file: " << realPath << " open failed";
     return nullptr;
   }
 
@@ -45,7 +45,7 @@ char *ReadFile(const char *file, size_t *size) {
   *size = ifs.tellg();
   std::unique_ptr<char> buf(new (std::nothrow) char[*size]);
   if (buf == nullptr) {
-    // MS_LOG(ERRO5R)("malloc buf failed, file:%s", realPath.c_str());
+    MS_LOG(ERROR) << "malloc buf failed, file: " << realPath;
     ifs.close();
     return nullptr;
   }
@@ -66,19 +66,16 @@ std::string RealPath(const char *path) {
     MS_LOG(ERROR) << "path is too long";
     return "";
   }
-  MS_LOG(INFO) << "=====string lens: ====" << strlen(path);
   std::shared_ptr<char> resolvedPath(new (std::nothrow) char[PATH_MAX]{0});
   if (resolvedPath == nullptr) {
     MS_LOG(ERROR) << "new resolvedPath failed";
     return "";
   }
-  MS_LOG(INFO) << "=====real path : " << std::string(path);
   std::string realPath = realpath(path, resolvedPath.get());
   if (realPath.empty()) {
     MS_LOG(ERROR) << "Proto file path is  not valid";
     return "";
   }
-  MS_LOG(INFO) << "=====string lens: ====" << strlen(path);
   std::string res = resolvedPath.get();
 
   return res;

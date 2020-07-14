@@ -107,6 +107,10 @@ lite::Primitive *ModelImpl::CopyPrimitive(const schema::Primitive *srcPrim) {
       return new lite::Concat(const_cast<schema::Primitive *>(srcPrim));
     case schema::PrimitiveType_Fill:
       return new lite::Fill(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_Nchw2Nhwc:
+      return new lite::Nchw2Nhwc(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_Nhwc2Nchw:
+      return new lite::Nhwc2Nchw(const_cast<schema::Primitive *>(srcPrim));
     default:
       break;
   }
@@ -125,7 +129,6 @@ int ModelImpl::BuildOps() {
 
     // todo hangangqiang copy primitive
     this->ops[name] = CopyPrimitive(srcPrim);
-    return 0;
     //    flatbuffers::FlatBufferBuilder fbb(1024);
     //    schema::Conv2DBuilder conv2DBuilder(fbb);
     //    conv2DBuilder.add_padMode(srcPrim->value_as_Conv2D()->padMode());
@@ -155,5 +158,6 @@ int ModelImpl::BuildOps() {
     //
     //    return const_cast<mindspore::predict::OpDef *>(opDef);
   }
+  return 0;
 }
 }  // namespace mindspore::lite
