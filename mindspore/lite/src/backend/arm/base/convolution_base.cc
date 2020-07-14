@@ -54,40 +54,6 @@ int ConvolutionBaseCPUKernel::Init() {
   return 0;
 }
 
-int ConvolutionBaseCPUKernel::InferShape() {
-  if (kInputSize1 != this->inputs_.size() && kInputSize2 != this->inputs_.size()) {
-    MS_LOG(ERROR) << "Add should has two or three inputs";
-    return -1;
-  }
-  if (1 != this->outputs_.size()) {
-    MS_LOG(ERROR) << "Add should has one outputs";
-    return -1;
-  }
-  auto *input_tensor = inputs_.front();
-  auto *weight_tensor = inputs_.at(kWeightIndex);
-  auto *out_tensor = outputs_.front();
-  MS_ASSERT(input_tensor != nullptr);
-  MS_ASSERT(out_tensor != nullptr);
-
-  auto in_shape = input_tensor->shape();
-  int input_h = in_shape.at(kNHWC_H);
-  int input_w = in_shape.at(kNHWC_W);
-  int output_w = 0, output_h = 0;
-
-  ConvInferShape((ConvParameter *)opParameter, input_h, input_w, &output_h, &output_w);
-
-  std::vector<int> out_shape{input_tensor->shape()};
-  out_shape.at(kNHWC_H) = output_h;
-  out_shape.at(kNHWC_W) = output_w;
-  out_shape.at(kNHWC_C) = weight_tensor->shape()[kNHWC_N];
-  out_tensor->set_shape(out_shape);
-  out_tensor->set_data_type(input_tensor->data_type());
-  auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
-  conv_param->output_h_ = output_h;
-  conv_param->output_w_ = output_w;
-  return 0;
-}
-
 int ConvolutionBaseCPUKernel::CheckLayout(tensor::Tensor *input_tensor) {
   // input format should be NHWC, if not, transpose it.
   // todo
@@ -129,27 +95,6 @@ void InitConvParam(ConvParameter *conv_param) {
 }
 
 void InitQuantParam(ConvParameter *conv_param) {}
-
-void ConvInferShape(ConvParameter *param, int input_h, int input_w, int *output_h, int *output_w) {
-  int kernel_w = param->kernel_w_;
-  int kernel_h = param->kernel_h_;
-  int stride_w = param->stride_w_;
-  int stride_h = param->stride_h_;
-  int dilate_w = param->dilation_w_;
-  int dilate_h = param->dilation_h_;
-  int pad_w = param->pad_w_;
-  int pad_h = param->pad_h_;
-
-  if (param->pad_mode_ == PADMODE_SAME) {
-    *output_w = ceil((float)input_w / (float)stride_w);
-    *output_h = ceil((float)(float)input_h / (float)stride_h);
-    param->pad_w_ = ((*output_w - 1) * stride_w + (kernel_w - 1) * dilate_w + 1 - input_w) / 2;
-    param->pad_h_ = ((*output_h - 1) * stride_h + (kernel_h - 1) * dilate_h + 1 - input_h) / 2;
-  } else {
-    *output_w = ceil(((float)input_w + pad_w + pad_w - ((float)kernel_w - 1) * (float)dilate_w) / (float)stride_w);
-    *output_h = ceil(((float)input_h + pad_h + pad_h - ((float)kernel_h - 1) * (float)dilate_h) / (float)stride_h);
-  }
-}
 
 void CalculateOutActivationRange(uint8_t &out_min, uint8_t &out_max, ConvParameter *conv_param) {
   // todo

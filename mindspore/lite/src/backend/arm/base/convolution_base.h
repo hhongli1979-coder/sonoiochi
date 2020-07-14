@@ -68,7 +68,6 @@ class ConvolutionBaseCPUKernel : public LiteKernel {
   };
 
   int Init() override;
-  int InferShape();
   int ReSize() override { return 0; };
   int Run() override { return 0; };
   virtual int CheckLayout(tensor::Tensor *input_tensor);
@@ -80,11 +79,7 @@ class ConvolutionBaseCPUKernel : public LiteKernel {
   ConvParameter *conv_param_;
   LayoutConvertor convert_func_{};
 };
-void InitConvParam(ConvParameter *conv_param);
-
 void InitQuantParam(ConvParameter *conv_param);
-
-void ConvInferShape(ConvParameter *param, int input_h, int input_w, int *output_h, int *output_w);
 
 void CalculateOutActivationRange(uint8_t &out_min, uint8_t &out_max, ConvParameter *conv_param);
 
