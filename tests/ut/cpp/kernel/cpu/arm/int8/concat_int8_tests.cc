@@ -18,8 +18,6 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "mindspore/lite/src/backend/arm/base/concat_base.h"
-#include "mindspore/lite/src/backend/arm/int8/concat_int8.h"
 #include "mindspore/lite/src/backend/arm/opclib/concat.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
@@ -27,12 +25,12 @@
 
 namespace mindspore {
 
-class TestConcatUint8 : public UT::Common {
+class TestConcatInt8 : public UT::Common {
  public:
-  TestConcatUint8() {}
+  TestConcatInt8() {}
 };
 
-TEST_F(TestConcatUint8, Concat0_axis0_quan0) {
+TEST_F(TestConcatInt8, Concat0_axis0_quan0) {
   std::vector<int8_t> input1 = {1, 2, 3, 4, 5, 6};
   std::vector<int8_t> input2 = {7, 8, 9, 10, 11, 12};
   std::vector<int8_t *> input(2, nullptr);
@@ -73,7 +71,7 @@ TEST_F(TestConcatUint8, Concat0_axis0_quan0) {
   delete[] quant_concat_parm_;
 }
 
-TEST_F(TestConcatUint8, Concat0_axis1_quan0) {
+TEST_F(TestConcatInt8, Concat0_axis1_quan0) {
   std::vector<int8_t> input1 = {1, 2, 3, 4, 5, 6};
 
   std::vector<int8_t> input2 = {7, 8, 9, 10, 11, 12};
@@ -116,7 +114,7 @@ TEST_F(TestConcatUint8, Concat0_axis1_quan0) {
   delete[] quant_concat_parm_;
 }
 
-TEST_F(TestConcatUint8, Concat0_axis0_quan1) {
+TEST_F(TestConcatInt8, Concat0_axis0_quan1) {
   std::vector<int8_t> input1 = {1, 2, 3, 4, 5, 6};
 
   std::vector<int8_t> input2 = {7, 8, 9, 10, 11, 12};
@@ -159,7 +157,7 @@ TEST_F(TestConcatUint8, Concat0_axis0_quan1) {
   delete[] quant_concat_parm_;
 }
 
-TEST_F(TestConcatUint8, Concat0_axis1_quan1) {
+TEST_F(TestConcatInt8, Concat0_axis1_quan1) {
   std::vector<int8_t> input1 = {1, 2, 3, 4, 5, 6};
 
   std::vector<int8_t> input2 = {7, 8, 9, 10, 11, 12};
@@ -202,7 +200,7 @@ TEST_F(TestConcatUint8, Concat0_axis1_quan1) {
   delete[] quant_concat_parm_;
 }
 
-TEST_F(TestConcatUint8, Concat1_axis0) {
+TEST_F(TestConcatInt8, Concat1_axis0) {
   std::vector<uint8_t> input1 = {1, 2, 3, 4, 5, 6};
   std::vector<int> shape1 = {3, 2};
   std::vector<uint8_t> input2 = {7, 8, 9, 10, 11, 12};
@@ -272,7 +270,7 @@ TEST_F(TestConcatUint8, Concat1_axis0) {
   delete ctx;
 }
 
-TEST_F(TestConcatUint8, Concat1_axis1) {
+TEST_F(TestConcatInt8, Concat1_axis1) {
   std::vector<uint8_t> input1 = {10, 11, 12, 13, 14, 15, 20, 21, 22, 23, 24, 25};
   std::vector<int> shape1 = {2, 3, 2};
   std::vector<uint8_t> input2 = {30, 31, 32, 33};
@@ -342,7 +340,7 @@ TEST_F(TestConcatUint8, Concat1_axis1) {
   delete output0_tensor;
   delete ctx;
 }
-TEST_F(TestConcatUint8, Concat1_axis1_int8) {
+TEST_F(TestConcatInt8, Concat1_axis1_int8) {
   std::vector<int8_t> input1 = {10, 11, 12, 13, 14, 15, 20, 21, 22, 23, 24, 25};
   std::vector<int> shape1 = {2, 3, 2};
   std::vector<int8_t> input2 = {30, 31, 32, 33};

@@ -19,14 +19,19 @@
 
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
+#include "backend/session/anf_runtime_algorithm.h"
+#include "include/context.h"
+#include "src/backend/arm/base/reshape_base.h"
+
+using mindspore::lite::Context;
 
 namespace mindspore::kernel {
-class ReshapeCPUKernel : public LiteKernel {
+class ReshapeCPUKernel : public ReshapeBaseCPUKernel {
  public:
-  explicit ReshapeCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                            const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {};
-  ~ReshapeCPUKernel() override = default;
+  ReshapeCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+                   const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
+      : ReshapeBaseCPUKernel(parameter, inputs, outputs, ctx) {};
+  ~ReshapeCPUKernel() = default;
 
   int Init() override;
   int ReSize() override;
