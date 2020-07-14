@@ -78,6 +78,7 @@ class ShardReader {
   /// \param[in] selected_columns column list to be populated
   /// \param[in] operators operators applied to data, operator type is shuffle, sample or category
   /// \param[in] block_reader block-reader mode if true, otherwise row-reader mode
+  /// \param[in] num_padded number of samples be padded
   /// \return MSRStatus the status of MSRStatus
   MSRStatus Open(const std::vector<std::string> &file_paths, bool load_dataset, int n_consumer = 4,
                  const std::vector<std::string> &selected_columns = {},
@@ -129,6 +130,7 @@ class ShardReader {
   /// \param[in] load_dataset load dataset from single file or not
   /// \param[in] op smart pointer refer to ShardCategory or ShardSample object
   /// \param[out] count # of rows
+  /// \param[in] num_padded number of samples be padded
   /// \return MSRStatus the status of MSRStatus
   MSRStatus CountTotalRows(const std::vector<std::string> &file_paths, bool load_dataset,
                            const std::shared_ptr<ShardOperator> &op, int64_t *count, const int num_padded);
