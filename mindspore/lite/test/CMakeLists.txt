@@ -26,6 +26,8 @@ set(TEST_LITE_SRC
         )
 
 if (SUPPORT_GPU)
+    include_directories(${TOP_DIR}/third_party/OpenCL-Headers)
+    include_directories(${TOP_DIR}/third_party/OpenCL-CLHPP/include)
     set(OPENCL_RUNTIME_SRC
             ${LITE_DIR}/src/runtime/opencl/opencl_allocator.cc
             ${LITE_DIR}/src/runtime/opencl/opencl_allocator.h
@@ -134,6 +136,7 @@ set(TEST_SRC
         ${TEST_KERNEL_SRC}
         ${TEST_DIR}/common/common_test.cc
         ${TEST_DIR}/common/test_lite_main.cc
+#        ${TEST_DIR}/device/cpu/arm/graph_test.cc
         ${TEST_DIR}/kernel/cpu/arm/common/pack_tests.cc
         ${TEST_KERNEL_FP32_SRC}
         ${TEST_DIR}/kernel/cpu/arm/int8/convolution_int8_tests.cc
@@ -150,6 +153,14 @@ else()
     set(TEST_SRC
             ${TEST_SRC}
             ${TEST_DIR}/device/cpu/arm/infer_test.cc
+            )
+endif()
+
+if (SUPPORT_GPU)
+    set(TEST_SRC
+            ${TEST_SRC}
+            ${TEST_DIR}/device/opencl/opencl_runtime_tests.cc
+            ${TEST_DIR}/kernel/cpu/opencl/depthwise_conv2d_tests.cc
             )
 endif()
 

@@ -3,7 +3,7 @@
 #include "utils/log_adapter.h"
 #include "mindspore/lite/src/runtime/opencl/opencl_runtime.h"
 #include "mindspore/lite/src/backend/opencl/subgraph_opencl_kernel.h"
-#include "mindspore/lite/src/backend/opencl/fp32/arithmetic.h"
+#include "mindspore/lite/src/backend/opencl/kernel/arithmetic.h"
 
 // #define LOG_DATA
 #define ZERO_COPY
