@@ -29,19 +29,19 @@ class ConvBNFusionPass : public ConvScaleBiasFusionPass {
 
   STATUS DefinePattern() override;
 
-  STATUS DoFusion(GraphDefT *graph, std::string patternName,
+  STATUS DoFusion(MetaGraphT *graph, std::string patternName,
                   std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) override;
 
-  STATUS Run(GraphDefT *graph) override;
+  STATUS Run(MetaGraphT *graph) override;
 
  protected:
-  STATUS GetTransParam(GraphDefT *graph, std::shared_ptr<Path> bnPath, int32_t kernelNum) override;
+  STATUS GetTransParam(MetaGraphT *graph, std::shared_ptr<Path> bnPath, int32_t kernelNum) override;
 
   // Get and check BNNode weight tensor
-  STATUS GetBnWeightTensors(GraphDefT *graph, std::shared_ptr<Path> bnPath, int32_t kernelNum,
+  STATUS GetBnWeightTensors(MetaGraphT *graph, std::shared_ptr<Path> bnPath, int32_t kernelNum,
                             BNWeightTensors &bnWeightTensors);
 
-  STATUS GetBnEpsilon(GraphDefT *graph, std::shared_ptr<Path> bnPath, float &eps);
+  STATUS GetBnEpsilon(MetaGraphT *graph, std::shared_ptr<Path> bnPath, float &eps);
 };
 }  // namespace lite
 }  // namespace mindspore

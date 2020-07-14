@@ -41,7 +41,7 @@ STATUS FormatTransFusionPass::DefinePattern() {
     std::unique_ptr<FusionPattern> nc2NhAndNh2NcFusionPattern(new (std::nothrow)
                                                                 FusionPattern(kNc2NhAndNh2NcFusionPattern));
     if (nc2NhAndNh2NcFusionPattern == nullptr) {
-      // MS_LOGE("new %s failed", kNc2NhAndNh2NcFusionPattern);
+      // MS_LOG(ERROR) << "new %s failed", kNc2NhAndNh2NcFusionPattern);
       return RET_ERROR;
     }
     nc2NhAndNh2NcFusionPattern->AddPatternOp(nc2nhOp);
@@ -65,7 +65,7 @@ STATUS FormatTransFusionPass::DefinePattern() {
     nh2ncOp->left = passOp;
     std::unique_ptr<FusionPattern> nc2NhAndNh2NcPassFusionPattern(new FusionPattern(kNc2NhAndNh2NcPassFusionPattern));
     if (nc2NhAndNh2NcPassFusionPattern == nullptr) {
-      // MS_LOGE("new %s failed", kNc2NhAndNh2NcPassFusionPattern);
+      // MS_LOG(ERROR) << "new %s failed", kNc2NhAndNh2NcPassFusionPattern);
       return RET_ERROR;
     }
     nc2NhAndNh2NcPassFusionPattern->AddPatternOp(nc2nhOp);
@@ -87,7 +87,7 @@ STATUS FormatTransFusionPass::DefinePattern() {
     std::unique_ptr<FusionPattern> nh2NcAndNc2NhFusionPattern(new (std::nothrow)
                                                                 FusionPattern(kNh2NcAndNc2NhFusionPattern));
     if (nh2NcAndNc2NhFusionPattern == nullptr) {
-      // MS_LOGE("new %s failed", kNh2NcAndNc2NhFusionPattern);
+      // MS_LOG(ERROR) << "new %s failed", kNh2NcAndNc2NhFusionPattern);
       return RET_ERROR;
     }
     nh2NcAndNc2NhFusionPattern->AddPatternOp(nh2ncOp);
@@ -153,11 +153,11 @@ STATUS FormatTransFusionPass::DoFusion(schema::MetaGraphT *graph, std::string pa
   MS_ASSERT(srcNode != nullptr);
   MS_ASSERT(dstNode != nullptr);
   if (patternName == kNc2NhAndNh2NcFusionPattern || patternName == kNc2NhAndNh2NcPassFusionPattern) {
-    MS_ASSERT(GetCNodeTType(*srcNode) == OpT_Nchw2Nhwc);
-    MS_ASSERT(GetCNodeTType(*dstNode) == OpT_Nhwc2Nchw);
+    MS_ASSERT(GetCNodeTType(*srcNode) == schema::PrimitiveType_Nchw2Nhwc);
+    MS_ASSERT(GetCNodeTType(*dstNode) == schema::PrimitiveType_Nhwc2Nchw);
   } else if (patternName == kNh2NcAndNc2NhFusionPattern || patternName == kNh2NcAndNc2NhPassFusionPattern) {
-    MS_ASSERT(GetCNodeTType(*srcNode) == OpT_Nhwc2Nchw);
-    MS_ASSERT(GetCNodeTType(*dstNode) == OpT_Nchw2Nhwc);
+    MS_ASSERT(GetCNodeTType(*srcNode) == schema::PrimitiveType_Nhwc2Nchw);
+    MS_ASSERT(GetCNodeTType(*dstNode) == schema::PrimitiveType_Nchw2Nhwc);
   } else {
     MS_ASSERT(false);
   }
