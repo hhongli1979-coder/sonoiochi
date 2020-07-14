@@ -14,13 +14,12 @@
  * limitations under the License.
  */
 
-#include "schema/model_generated.h"
 #include "src/backend/arm/int8/convolution_3x3_int8.h"
+#include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 
 using mindspore::kernel::OP_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
-// using mindspore::lite::REG_OP;
 using mindspore::schema::PrimitiveType_Conv2D;
 
 namespace mindspore::kernel {
@@ -88,6 +87,8 @@ int Convolution3x3Int8CPUKernel::Init() {
   }
 
   InitTmpBuffer();
+  auto output_tensor = outputs_.at(kOutputIndex);
+  output_tensor->SetFormat(schema::Format_NHWC);
   return 0;
 }
 

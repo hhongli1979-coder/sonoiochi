@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include <cstdio>
 #include "src/backend/arm/opclib/winograd_utils.h"
+#include <cstdio>
 
 #define MIN_UNIT 2
 #define MAX_UNIT 8

@@ -65,8 +65,8 @@ TEST_F(TestConvolutionDwFp32, ConvDwFp32) {
   int pack_input_size = C4NUM * IC4 * conv_param->input_h_ * conv_param->input_w_;
   float *packed_input = reinterpret_cast<float *>(malloc(pack_input_size * sizeof(float)));
   memset(packed_input, 0, pack_input_size * sizeof(float));
-  PackNHWCToC4Fp32(input_data, packed_input, conv_param->input_batch_, conv_param->input_h_ * conv_param->input_w_,
-                   conv_param->input_channel_);
+  PackNHWCToNC4HW4Fp32(input_data, packed_input, conv_param->input_batch_, conv_param->input_h_ * conv_param->input_w_,
+                       conv_param->input_channel_);
 
   size_t weight_size;
   std::string weight_path = "./test_data/convDw/convDwfp32_weight.bin";
@@ -77,8 +77,8 @@ TEST_F(TestConvolutionDwFp32, ConvDwFp32) {
   int pack_weight_size = C4NUM * OC4 * conv_param->kernel_h_ * conv_param->kernel_w_;
   float *packed_weight = reinterpret_cast<float *>(malloc(pack_weight_size * sizeof(float)));
   memset(packed_weight, 0, pack_weight_size * sizeof(float));
-  PackNCHWToC4Fp32(weight_data, packed_weight, 1, conv_param->kernel_h_ * conv_param->kernel_w_,
-                   conv_param->output_channel_);
+  PackNCHWToNC4HW4Fp32(weight_data, packed_weight, 1, conv_param->kernel_h_ * conv_param->kernel_w_,
+                       conv_param->output_channel_);
 
   auto bias_data = reinterpret_cast<float *>(malloc(conv_param->output_channel_ * sizeof(float)));
   memset(bias_data, 0, conv_param->output_channel_ * sizeof(float));
@@ -104,8 +104,8 @@ TEST_F(TestConvolutionDwFp32, ConvDwFp32) {
   // pack correct data
   float *packed_correct_data = reinterpret_cast<float *>(malloc(packed_output_size * sizeof(float)));
   memset(packed_correct_data, 0, packed_output_size * sizeof(float));
-  PackNHWCToC4Fp32(correct_data, packed_correct_data, conv_param->output_batch_, conv_param->output_h_ * conv_param->output_w_,
-                   conv_param->output_channel_);
+  PackNHWCToNC4HW4Fp32(correct_data, packed_correct_data, conv_param->output_batch_,
+                       conv_param->output_h_ * conv_param->output_w_, conv_param->output_channel_);
   // compare
   CompareOutputData(packed_output, packed_correct_data, packed_output_size, 0.00001);
 

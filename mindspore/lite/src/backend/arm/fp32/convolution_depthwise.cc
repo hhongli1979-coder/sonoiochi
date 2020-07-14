@@ -48,8 +48,8 @@ int ConvolutionDepthwiseCPUKernel::Init() {
 
   packed_weight_ = reinterpret_cast<float *>(malloc(pack_weight_size * sizeof(float)));
   memset(packed_weight_, 0, pack_weight_size * sizeof(float));
-  PackNCHWToC4Fp32(origin_weight, packed_weight_, 1, conv_param_->kernel_h_ * conv_param_->kernel_w_,
-                   conv_param_->output_channel_);
+  PackNCHWToNC4HW4Fp32(origin_weight, packed_weight_, 1, conv_param_->kernel_h_ * conv_param_->kernel_w_,
+                       conv_param_->output_channel_);
 
   // init bias
   bias_data_ = reinterpret_cast<float *>(malloc(C4NUM * OC4 * sizeof(float)));
@@ -79,8 +79,8 @@ int ConvolutionDepthwiseCPUKernel::Run() {
   int pack_input_size = C4NUM * IC4 * conv_param_->input_h_ * conv_param_->input_w_;
   float *packed_input = reinterpret_cast<float *>(malloc(pack_input_size * sizeof(float)));
   memset(packed_input, 0, pack_input_size * sizeof(float));
-  PackNHWCToC4Fp32(input_addr, packed_input, conv_param_->input_batch_, conv_param_->input_h_ * conv_param_->input_w_,
-                   conv_param_->input_channel_);
+  PackNHWCToNC4HW4Fp32(input_addr, packed_input, conv_param_->input_batch_,
+                       conv_param_->input_h_ * conv_param_->input_w_, conv_param_->input_channel_);
 
   auto output_addr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
 

@@ -18,8 +18,8 @@
 
 namespace mindspore::kernel {
 #ifdef ENABLE_FP16
-void LayoutTransformFp16(FormatConvertOption option, const float16_t *src, float16_t *dst, int batch, int plane,
-                         int channel) {
+void LayoutTransformFp16(FormatConvertOption option, const void *src, void *dst, int batch, int plane, int channel) {
+  // todo
   switch (option) {
     case NHWCToNCHW:
       break;
@@ -66,22 +66,29 @@ void LayoutTransformFp16(FormatConvertOption option, const float16_t *src, float
     default:
       break;
   }
+  return nullptr;
 }
 #endif
-void LayoutTransformFp32(FormatConvertOption option, const float *src, float *dst, int batch, int plane, int channel) {
+LayoutConvertor LayoutTransformFp32(FormatConvertOption option, const void *src, void *dst, int batch, int plane,
+                                    int channel) {
+  // todo
   switch (option) {
     case NHWCToNCHW:
       break;
+    case NHWCToNCHW4:
+      return PackNHWCToNHWC4Fp32;
     case NHWCToNC4HW4:
-      PackNHWCToC4Fp32(src, dst, batch, plane, channel);
-      break;
+      return PackNHWCToNC4HW4Fp32;
     case NC4HW4ToNHWC:
+      break;
+    case NC4HW4ToNHWC4:
       break;
     case NCHWToNHWC:
       break;
-    case NCHWToNC4HW4:
-      PackNCHWToC4Fp32(src, dst, batch, plane, channel);
+    case NCHWToNHWC4:
       break;
+    case NCHWToNC4HW4:
+      return PackNCHWToNC4HW4Fp32;
     case NC4HW4ToNCHW:
       break;
     case NC4HW4ToNC8HW8:
@@ -91,10 +98,12 @@ void LayoutTransformFp32(FormatConvertOption option, const float *src, float *ds
     default:
       break;
   }
+  return nullptr;
 }
 
-void LayoutTransformInt8(FormatConvertOption option, const int8_t *src, int8_t *dst, int batch, int plane,
-                         int channel) {
+LayoutConvertor LayoutTransformInt8(FormatConvertOption option, const void *src, void *dst, int batch, int plane,
+                                    int channel) {
+  // todo
   switch (option) {
     case NHWCToNCHW:
       break;
@@ -141,5 +150,24 @@ void LayoutTransformInt8(FormatConvertOption option, const int8_t *src, int8_t *
     default:
       break;
   }
+  return nullptr;
+}
+
+LayoutConvertor LayoutTransform(TypeId data_type, FormatConvertOption option, const void *src, void *dst, int batch,
+                                int plane, int channel) {
+  // todo
+  switch (data_type) {
+    case kNumberTypeInt8:
+      return LayoutTransformInt8(option, src, dst, batch, plane, channel);
+#ifdef ENABLE_FP16
+    case kNumberTypeFloat16:
+      return LayoutTransformFp16(option, src, dst, batch, plane, channel);
+#endif
+    case kNumberTypeFloat32:
+      return LayoutTransformFp32(option, src, dst, batch, plane, channel);
+    default:
+      break;
+  }
+  return nullptr;
 }
 }  // namespace mindspore::kernel

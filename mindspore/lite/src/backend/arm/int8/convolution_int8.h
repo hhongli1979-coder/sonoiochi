@@ -44,7 +44,6 @@ class ConvolutionInt8CPUKernel : public ConvolutionBaseCPUKernel {
   void InitTmpBuffer();
 
  private:
-  ConvParameter *conv_param_{};
   int8_t *packed_weight_;
   int8_t *packed_input_;
   int32_t *input_sum_;
