@@ -29,6 +29,7 @@ STATUS TfliteLogisticParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfl
   attr->type = schema::ActivationType_SIGMOID;
 
   if (op != nullptr) {
+    op->primitive = std::make_unique<schema::PrimitiveT>();
     op->primitive->value.type = schema::PrimitiveType_Activation;
     op->primitive->value.value = attr.release();
   }

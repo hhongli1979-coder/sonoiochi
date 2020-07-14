@@ -27,6 +27,7 @@ STATUS OnnxCastParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Nod
     }
   }
   if (op != nullptr) {
+    op->primitive = std::make_unique<schema::PrimitiveT>();
     op->primitive->value.type = schema::PrimitiveType_Cast;
     op->primitive->value.value = attr.release();
   }

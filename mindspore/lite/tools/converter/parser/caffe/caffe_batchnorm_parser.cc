@@ -92,7 +92,8 @@ STATUS CaffeBatchNormParser::Parse(const caffe::LayerParameter &proto, const caf
   }
   estimatedVariance = nullptr;
   weightVec->push_back(beta);
-
+  
+  op->primitive = std::make_unique<schema::PrimitiveT>();
   op->primitive->value.type = schema::PrimitiveType_CaffeBatchNorm;
   op->primitive->value.value = attr.release();
 

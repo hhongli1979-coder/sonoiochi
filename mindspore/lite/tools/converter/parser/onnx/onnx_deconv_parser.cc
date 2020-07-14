@@ -44,9 +44,12 @@ bool OnnxDeConvParser::ParseGroupDeConvolution(schema::CNodeT *op, schema::DeCon
   deDepthwiseConv2DParam->dilateH = attr->dilateH;
   deDepthwiseConv2DParam->hasBias = attr->hasBias;
   deDepthwiseConv2DParam->activationType = attr->activationType;
-  op->primitive->value.type = schema::PrimitiveType_DepthwiseConv2D;
-  delete (op->primitive->value.value);
-  op->primitive->value.value = deDepthwiseConv2DParam;
+  if (op != nullptr) {
+    op->primitive = std::make_unique<schema::PrimitiveT>();
+    op->primitive->value.type = schema::PrimitiveType_DepthwiseConv2D;
+    delete (op->primitive->value.value);
+    op->primitive->value.value = deDepthwiseConv2DParam;
+  }
   return true;
 }
 
@@ -125,8 +128,11 @@ STATUS OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::N
   attr->format = schema::Format_NCHW;
   attr->hasBias = onnx_node.input().size() == 3;
 
-  op->primitive->value.type = schema::PrimitiveType_DeConv2D;
-  op->primitive->value.value = attr;
+  if (op != nullptr) {
+    op->primitive = std::make_unique<schema::PrimitiveT>();
+    op->primitive->value.type = schema::PrimitiveType_DeConv2D;
+    op->primitive->value.value = attr;
+  }
 
   if (attr->group != 1) {
     if (!ParseGroupDeConvolution(op, attr)) {

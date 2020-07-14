@@ -47,7 +47,7 @@ STATUS CaffeCropParser::Parse(const caffe::LayerParameter &proto, const caffe::L
       attr->offsets = offsets;
     }
   }
-
+  op->primitive = std::make_unique<schema::PrimitiveT>();
   op->primitive->value.value = attr.release();
   op->primitive->value.type = schema::PrimitiveType_CaffeCrop;
   return RET_OK;

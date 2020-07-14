@@ -25,5 +25,5 @@ int Activation::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<te
   output->set_data_type(input->data_type());
   output->set_shape(input->shape());
   return RET_OK;
-};
+}
 }  // namespace mindspore::lite

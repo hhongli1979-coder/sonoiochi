@@ -36,6 +36,7 @@ STATUS CaffeReshapeParser::Parse(const caffe::LayerParameter &proto, const caffe
   {
     attr->shape.push_back(blob_shape.dim(i));
   }
+  op->primitive = std::make_unique<schema::PrimitiveT>();
   op->primitive->value.type = schema::PrimitiveType_Reshape;
   op->primitive->value.value = attr.release();
   return RET_OK;

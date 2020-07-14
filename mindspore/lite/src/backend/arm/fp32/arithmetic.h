@@ -25,17 +25,19 @@
 
 using mindspore::schema::PrimitiveType_Add;
 using mindspore::schema::PrimitiveType_Div;
-using mindspore::schema::PrimitiveType_LogicalNot;
+using mindspore::schema::PrimitiveType_LogicalAnd;
 using mindspore::schema::PrimitiveType_LogicalOr;
 using mindspore::schema::PrimitiveType_Maximum;
 using mindspore::schema::PrimitiveType_Minimum;
 using mindspore::schema::PrimitiveType_Mul;
 using mindspore::schema::PrimitiveType_Sub;
+using mindspore::schema::PrimitiveType_FloorMod;
+using mindspore::schema::PrimitiveType_FloorDiv;
 
 namespace mindspore::kernel {
 class ArithmeticCPUKernel : public LiteKernel {
-  typedef void (*ArithmeticRun)(float *input0, float *input1, float *output, int element_size);
-  typedef void (*ArithmeticBroadcastRun)(float *input0, float *input1, float *tile_input0, float *tile_input1,
+  typedef int (*ArithmeticRun)(float *input0, float *input1, float *output, int element_size);
+  typedef int (*ArithmeticBroadcastRun)(float *input0, float *input1, float *tile_input0, float *tile_input1,
                                          float *output, int element_size, ArithmeticParameter *param);
 
  public:
@@ -59,9 +61,9 @@ class ArithmeticCPUKernel : public LiteKernel {
         arithmetic_run_ = ElementDiv;
         arithmetic_broadcast_run_ = BroadcastDiv;
         break;
-      case PrimitiveType_LogicalNot:
-        arithmetic_run_ = ElementLogicalNot;
-        arithmetic_broadcast_run_ = BroadcastLogicalNot;
+      case PrimitiveType_LogicalAnd:
+        arithmetic_run_ = ElementLogicalAnd;
+        arithmetic_broadcast_run_ = BroadcastLogicalAnd;
         break;
       case PrimitiveType_LogicalOr:
         arithmetic_run_ = ElementLogicalOr;
@@ -74,6 +76,14 @@ class ArithmeticCPUKernel : public LiteKernel {
       case PrimitiveType_Minimum:
         arithmetic_run_ = ElementMinimum;
         arithmetic_broadcast_run_ = BroadcastMinimum;
+        break;
+      case PrimitiveType_FloorDiv:
+        arithmetic_run_ = ElementFloorDiv;
+        arithmetic_broadcast_run_ = BroadcastFloorDiv;
+        break;
+      case PrimitiveType_FloorMod:
+        arithmetic_run_ = ElementFloorMod;
+        arithmetic_broadcast_run_ = BroadcastFloorMod;
         break;
       default:
         MS_LOG(ERROR) << "Error Operator type " << parameter->type;

@@ -1,5 +1,5 @@
 include(${CMAKE_CURRENT_SOURCE_DIR}/../../../cmake/dependency_gtest.cmake)
-# test src
+#test src
 set(TEST_DIR ${TOP_DIR}/tests/ut/cpp)
 set(LITE_DIR ${TOP_DIR}/mindspore/lite)
 include_directories(${TEST_DIR})
@@ -161,6 +161,7 @@ set(TEST_KERNEL_SRC
         ${LITE_DIR}/src/backend/arm/fp32/pad.cc
         ${LITE_DIR}/src/backend/arm/fp32/slice.cc
         ${LITE_DIR}/src/backend/arm/fp32/broadcast_to.cc
+        ${LITE_DIR}/src/backend/arm/opclib/arithmetic_common.cc
         ${LITE_DIR}/src/backend/arm/opclib/pack.cc
         ${LITE_DIR}/src/backend/arm/opclib/reshape.cc
         ${LITE_DIR}/src/backend/arm/opclib/concat.cc

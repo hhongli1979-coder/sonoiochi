@@ -64,7 +64,7 @@ STATUS CaffePoolingParser::Parse(const caffe::LayerParameter &proto, const caffe
   }
 
   attr->padMode = schema::PadMode_CAFFE;
-
+  op->primitive = std::make_unique<schema::PrimitiveT>();
   op->primitive->value.value = attr.release();
   op->primitive->value.type = schema::PrimitiveType_Pooling;
   return RET_OK;

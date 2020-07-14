@@ -64,7 +64,7 @@ kernel::LiteKernel *CpuGatherFp32KernelCreator(const std::vector<tensor::Tensor 
     return nullptr;
   }
 
-  ret = kernel->Init();
+  auto ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));

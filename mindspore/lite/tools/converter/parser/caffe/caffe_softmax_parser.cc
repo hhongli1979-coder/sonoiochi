@@ -32,6 +32,7 @@ STATUS CaffeSoftmaxParser::Parse(const caffe::LayerParameter &proto, const caffe
   } else {
     attr->axis = CAFFE_SOFTMAX_DEFAULT_AXIS;
   }
+  op->primitive = std::make_unique<schema::PrimitiveT>();
   op->primitive->value.value = attr.release();
   op->primitive->value.type = schema::PrimitiveType_SoftMax;
   return RET_OK;

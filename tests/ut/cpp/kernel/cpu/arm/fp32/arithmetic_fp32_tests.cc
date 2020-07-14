@@ -138,7 +138,7 @@ TEST_F(TestArithmeticTestFp32, DivTest) {
                                     5.56195764,  -1.93158453, -2.000897,   -1.85625275, -3.94404034, 0.71874648};
   auto correct_out_ptr = correct_out.data();
 
-  int size = 1 * 2 * 3 * 4;
+  int size = 1 * 1 * 3 * 4;
   auto out = new float[size];
 
   auto tile_data0 = new float[size];
@@ -150,21 +150,96 @@ TEST_F(TestArithmeticTestFp32, DivTest) {
   delete div_param;
 }
 
-TEST_F(TestArithmeticTestFp32, LogicalNotTest) {
-  auto logical_not_param = new ArithmeticParameter();
-  logical_not_param->ndim_ = 4;
-  logical_not_param->in_shape0_[0] = 1;
-  logical_not_param->in_shape0_[1] = 2;
-  logical_not_param->in_shape0_[2] = 3;
-  logical_not_param->in_shape0_[3] = 4;
-  logical_not_param->in_shape1_[0] = 1;
-  logical_not_param->in_shape1_[1] = 1;
-  logical_not_param->in_shape1_[2] = 1;
-  logical_not_param->in_shape1_[3] = 4;
-  logical_not_param->out_shape_[0] = 1;
-  logical_not_param->out_shape_[1] = 2;
-  logical_not_param->out_shape_[2] = 3;
-  logical_not_param->out_shape_[3] = 4;
+TEST_F(TestArithmeticTestFp32, FloorDivTest) {
+  auto fdiv_param = new ArithmeticParameter();
+  fdiv_param->ndim_ = 4;
+  fdiv_param->in_shape0_[0] = 1;
+  fdiv_param->in_shape0_[1] = 1;
+  fdiv_param->in_shape0_[2] = 3;
+  fdiv_param->in_shape0_[3] = 4;
+  fdiv_param->in_shape1_[0] = 1;
+  fdiv_param->in_shape1_[1] = 1;
+  fdiv_param->in_shape1_[2] = 1;
+  fdiv_param->in_shape1_[3] = 4;
+  fdiv_param->out_shape_[0] = 1;
+  fdiv_param->out_shape_[1] = 1;
+  fdiv_param->out_shape_[2] = 3;
+  fdiv_param->out_shape_[3] = 4;
+
+  /* 1x2x3x4 NHWC */
+  std::vector<float> in = {1.1, -1.1, 3.123, -5.432, 0.1234, -0.0312, 12.1, 21.1, 9.1, 9.0, -100, 0.1};
+  auto in_ptr = in.data();
+  std::vector<float> add = {1, 3, 2, 0.3};
+  auto add_ptr = add.data();
+  std::vector<float> correct_out = {1, -1, 1, -19, 0, -1, 6, 70, 9, 3, -50, 0};
+  auto correct_out_ptr = correct_out.data();
+
+  int size = 1 * 1 * 3 * 4;
+  auto out = new float[size];
+
+  auto tile_data0 = new float[size];
+  auto tile_data1 = new float[size];
+  int ret = BroadcastFloorDiv(in_ptr, add_ptr, tile_data0, tile_data1, out, size, fdiv_param);
+  EXPECT_EQ(ret, 0);
+  CompareOutputData(out, correct_out_ptr, size, 0.00001);
+
+  delete[] out;
+  delete fdiv_param;
+}
+
+TEST_F(TestArithmeticTestFp32, FloorModTest) {
+  auto fmod_param = new ArithmeticParameter();
+  fmod_param->ndim_ = 4;
+  fmod_param->in_shape0_[0] = 1;
+  fmod_param->in_shape0_[1] = 1;
+  fmod_param->in_shape0_[2] = 3;
+  fmod_param->in_shape0_[3] = 4;
+  fmod_param->in_shape1_[0] = 1;
+  fmod_param->in_shape1_[1] = 1;
+  fmod_param->in_shape1_[2] = 1;
+  fmod_param->in_shape1_[3] = 4;
+  fmod_param->out_shape_[0] = 1;
+  fmod_param->out_shape_[1] = 1;
+  fmod_param->out_shape_[2] = 3;
+  fmod_param->out_shape_[3] = 4;
+
+  /* 1x2x3x4 NHWC */
+  std::vector<float> in = {1.1, -1.1, 3.123, -5.432, 0.1234, -0.0312, 12.1, 21.1, 9.1, 9.0, -100, 0.1};
+  auto in_ptr = in.data();
+  std::vector<float> add = {1, 3, 2, 0.3};
+  auto add_ptr = add.data();
+  std::vector<float> correct_out = {0.100000, 1.900000, 1.123000, 0.268000, 0.123400, 2.968800,
+                                    0.100000, 0.100000, 0.100000, 0.000000, 0.000000, 0.100000};
+  auto correct_out_ptr = correct_out.data();
+
+  int size = 1 * 1 * 3 * 4;
+  auto out = new float[size];
+
+  auto tile_data0 = new float[size];
+  auto tile_data1 = new float[size];
+  int ret = BroadcastFloorMod(in_ptr, add_ptr, tile_data0, tile_data1, out, size, fmod_param);
+  EXPECT_EQ(ret, 0);
+  CompareOutputData(out, correct_out_ptr, size, 0.00001);
+
+  delete[] out;
+  delete fmod_param;
+}
+
+TEST_F(TestArithmeticTestFp32, LogicalAndTest) {
+  auto logical_and_param = new ArithmeticParameter();
+  logical_and_param->ndim_ = 4;
+  logical_and_param->in_shape0_[0] = 1;
+  logical_and_param->in_shape0_[1] = 2;
+  logical_and_param->in_shape0_[2] = 3;
+  logical_and_param->in_shape0_[3] = 4;
+  logical_and_param->in_shape1_[0] = 1;
+  logical_and_param->in_shape1_[1] = 1;
+  logical_and_param->in_shape1_[2] = 1;
+  logical_and_param->in_shape1_[3] = 4;
+  logical_and_param->out_shape_[0] = 1;
+  logical_and_param->out_shape_[1] = 2;
+  logical_and_param->out_shape_[2] = 3;
+  logical_and_param->out_shape_[3] = 4;
 
   /* 1x2x3x4 NHWC */
   std::vector<float> in = {12.216284, 3.3466918,  15.327419, 5.234958,  0,          9.952188,  14.727955,  -8.080715,
@@ -175,17 +250,16 @@ TEST_F(TestArithmeticTestFp32, LogicalNotTest) {
   auto add_ptr = add.data();
   std::vector<float> correct_out = {1, 1, 0, 1, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1};
   auto correct_out_ptr = correct_out.data();
-
   int size = 1 * 2 * 3 * 4;
-  auto out = new float[size];
 
+  auto out = new float[size];
   auto tile_data0 = new float[size];
   auto tile_data1 = new float[size];
-  BroadcastLogicalNot(in_ptr, add_ptr, tile_data0, tile_data1, out, size, logical_not_param);
+  BroadcastLogicalAnd(in_ptr, add_ptr, tile_data0, tile_data1, out, size, logical_and_param);
   CompareOutputData(out, correct_out_ptr, size, 0.00001);
 
   delete[] out;
-  delete logical_not_param;
+  delete logical_and_param;
 }
 
 TEST_F(TestArithmeticTestFp32, LogicalOrTest) {
@@ -208,6 +282,7 @@ TEST_F(TestArithmeticTestFp32, LogicalOrTest) {
   std::vector<float> in = {12.216284, 3.3466918,  15.327419, 5.234958, 0.804376,   0,         14.727955,  -8.080715,
                            13.71383,  8.055829,   6.5845337, -9.25232, -4.24519,   11.550042, 9.262012,   1.2780352,
                            6.7263746, -3.9301445, 3.764492,  0,        -3.3558068, 13.619035, -2.6694393, 3.2008505};
+
   auto in_ptr = in.data();
   std::vector<float> add = {1.6771512, 0, 0.6768286, 0};
   auto add_ptr = add.data();
@@ -215,8 +290,8 @@ TEST_F(TestArithmeticTestFp32, LogicalOrTest) {
   auto correct_out_ptr = correct_out.data();
 
   int size = 1 * 2 * 3 * 4;
-  auto out = new float[size];
 
+  auto out = new float[size];
   auto tile_data0 = new float[size];
   auto tile_data1 = new float[size];
   BroadcastLogicalOr(in_ptr, add_ptr, tile_data0, tile_data1, out, size, logical_or_param);
@@ -246,21 +321,21 @@ TEST_F(TestArithmeticTestFp32, MaximumTest) {
   std::vector<float> in = {12.216284, 3.3466918,  15.327419, 5.234958, 0.804376,   0,         14.727955,  -8.080715,
                            13.71383,  8.055829,   6.5845337, -9.25232, -4.24519,   11.550042, 9.262012,   1.2780352,
                            6.7263746, -3.9301445, 3.764492,  0,        -3.3558068, 13.619035, -2.6694393, 3.2008505};
+
   auto in_ptr = in.data();
-  std::vector<float> add = {1.6771512, 4.262012, 6.768286, 2.9301445};
+  std::vector<float> add = {1.6771512, 6.34876, 3.6768286, 2.936284};
   auto add_ptr = add.data();
-  std::vector<float> correct_out = {12.216284, 4.262012,  15.327419, 5.234958,  1.6771512, 4.262012,
-                                    14.727955, 2.9301445, 13.71383,  8.055829,  6.768286,  2.9301445,
-                                    1.6771512, 11.550042, 9.262012,  2.9301445, 6.7263746, 4.262012,
-                                    6.768286,  2.9301445, 1.6771512, 13.619035, 6.768286,  3.2008505};
+  std::vector<float> correct_out = {12.216284, 6.34876,   15.327419, 5.234958,  1.6771512, 6.34876,
+                                    14.727955, 2.936284,  13.71383,  8.055829,  6.5845337, 2.936284,
+                                    1.6771512, 11.550042, 9.262012,  2.936284,  6.7263746, 6.34876,
+                                    3.764492,  2.93628,   1.6771512, 13.619035, 3.6768286, 3.2008505};
   auto correct_out_ptr = correct_out.data();
 
   int size = 1 * 2 * 3 * 4;
-  auto out = new float[size];
 
+  auto out = new float[size];
   auto tile_data0 = new float[size];
   auto tile_data1 = new float[size];
-
   BroadcastMaximum(in_ptr, add_ptr, tile_data0, tile_data1, out, size, maximum_param);
   CompareOutputData(out, correct_out_ptr, size, 0.00001);
 
@@ -288,21 +363,21 @@ TEST_F(TestArithmeticTestFp32, MinimumTest) {
   std::vector<float> in = {12.216284, 3.3466918,  15.327419, 5.234958, 0.804376,   0,         14.727955,  -8.080715,
                            13.71383,  8.055829,   6.5845337, -9.25232, -4.24519,   11.550042, 9.262012,   1.2780352,
                            6.7263746, -3.9301445, 3.764492,  0,        -3.3558068, 13.619035, -2.6694393, 3.2008505};
+
   auto in_ptr = in.data();
-  std::vector<float> add = {1.6771512, 4.262012, 6.768286, 2.9301445};
+  std::vector<float> add = {1.6771512, 6.34876, 3.6768286, 2.936284};
   auto add_ptr = add.data();
-  std::vector<float> correct_out = {1.6771512, 3.3466918, 6.768286,   2.9301445, 0.804376,   0,
-                                    6.768286,  -8.080715, 1.6771512,  4.262012,  6.5845337,  -9.25232,
-                                    -4.24519,  4.262012,  6.768286,   1.2780352, 1.6771512,  -3.9301445,
-                                    3.764492,  0,         -3.3558068, 4.262012,  -2.6694393, 2.9301445};
+  std::vector<float> correct_out = {1.6771512, 3.3466918, 3.6768286,  2.936284,  0.804376,   0,
+                                    3.6768286, -8.080715, 1.6771512,  6.34876,   3.6768286,  -9.25232,
+                                    -4.24519,  6.34876,   3.6768286,  1.2780352, 1.6771512,  -3.9301445,
+                                    3.6768286, 0,         -3.3558068, 6.34876,   -2.6694393, 2.936284};
   auto correct_out_ptr = correct_out.data();
 
   int size = 1 * 2 * 3 * 4;
-  auto out = new float[size];
 
+  auto out = new float[size];
   auto tile_data0 = new float[size];
   auto tile_data1 = new float[size];
-
   BroadcastMinimum(in_ptr, add_ptr, tile_data0, tile_data1, out, size, minimum_param);
   CompareOutputData(out, correct_out_ptr, size, 0.00001);
 

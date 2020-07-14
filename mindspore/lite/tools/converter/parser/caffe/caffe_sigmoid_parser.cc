@@ -22,6 +22,7 @@ STATUS CaffeSigmoidParser::Parse(const caffe::LayerParameter &proto, const caffe
                                  std::vector<schema::TensorT *> *weightVec) {
   std::unique_ptr<schema::ActivationT> attr(new schema::ActivationT());
   attr->type = schema::ActivationType_SIGMOID;
+  op->primitive = std::make_unique<schema::PrimitiveT>();
   op->primitive->value.value = attr.release();
   op->primitive->value.type = schema::PrimitiveType_Activation;
   return RET_OK;

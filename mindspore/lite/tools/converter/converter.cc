@@ -25,6 +25,7 @@
 #include "tools/converter/common/storage.h"
 #include "parser/caffe/caffe_converter.h"
 #include "parser/ms/ms_converter.h"
+#include "parser/tflite/tflite_converter.h"
 
 using namespace std;
 
@@ -87,10 +88,10 @@ int RunConverter(int argc, const char **argv) {
       //      OnnxConverter onnxConverter;
       //      fb_graph = onnxConverter.Convert(flags);
       //    } break;
-      //    case FmkType_TFLITE: {
-      //      TfliteConverter tfLiteConverter;
-      //      fb_graph = tfLiteConverter.Convert(flags);
-      //    } break;
+    case FmkType::FmkType_TFLITE: {
+      TfliteConverter tfLiteConverter;
+      fb_graph = tfLiteConverter.Convert(flags);
+    } break;
     case FmkType::FmkType_MS: {
       MSConverter msConverter;
       fb_graph = msConverter.Convert(flags);

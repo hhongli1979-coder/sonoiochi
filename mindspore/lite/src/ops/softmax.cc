@@ -23,8 +23,8 @@ int SoftMax::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tenso
   MS_EXCEPTION_IF_NULL(input);
   auto output = outputs_.front();
   MS_EXCEPTION_IF_NULL(output);
-  input->set_shape(input->shape());
+  output->set_shape(input->shape());
   output->set_data_type(input->data_type());
   return RET_OK;
-};
+}
 }  // namespace mindspore::lite

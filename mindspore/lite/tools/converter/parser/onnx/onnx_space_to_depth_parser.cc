@@ -27,6 +27,7 @@ STATUS OnnxSPaceToDepthParser::Parse(const onnx::GraphProto &onnx_graph, const o
     }
   }
   if (op != nullptr) {
+    op->primitive = std::make_unique<schema::PrimitiveT>();
     op->primitive->value.type = schema::PrimitiveType_SpaceToDepth;
     op->primitive->value.value = attr.release();
   }

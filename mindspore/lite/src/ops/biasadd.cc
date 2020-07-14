@@ -39,5 +39,5 @@ int BiasAdd::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tenso
   output->set_shape(input1->shape());
   output->set_data_type(input1->data_type());
   return RET_OK;
-};
+}
 }  // namespace mindspore::lite

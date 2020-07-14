@@ -44,6 +44,7 @@ STATUS OnnxReduceParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::N
     //MS_LOGE("unsupoort type");
   }
   if (op != nullptr) {
+    op->primitive = std::make_unique<schema::PrimitiveT>();
     op->primitive->value.type = schema::PrimitiveType_Reduce;
     op->primitive->value.value = attr.release();
   }

@@ -22,8 +22,8 @@ STATUS CaffeReluParser::Parse(const caffe::LayerParameter &proto, const caffe::L
                               std::vector<schema::TensorT *> *weightVec) {
   std::unique_ptr<schema::ActivationT> attr(new schema::ActivationT());
   attr->type = schema::ActivationType_RELU;
+  op->primitive = std::make_unique<schema::PrimitiveT>();
   op->primitive->value.value = attr.release();
-
   op->primitive->value.type = schema::PrimitiveType_Activation;
   // relu: negative_slope = 0, no parameter;
   // leakyrelu: negative_slope != 0;
@@ -33,6 +33,7 @@ STATUS CaffeReluParser::Parse(const caffe::LayerParameter &proto, const caffe::L
     if (0 != negative_slope) {
       std::unique_ptr<schema::LeakyReLUT> attrLeakyReLu(new schema::LeakyReLUT());
       attrLeakyReLu->negativeSlope = negative_slope;
+      op->primitive = std::make_unique<schema::PrimitiveT>();
       op->primitive->value.type = schema::PrimitiveType_LeakyReLU;
       op->primitive->value.value = attrLeakyReLu.release();
     }
