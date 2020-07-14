@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_SELF_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_SELF_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_SELF_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_SELF_H_
 
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
@@ -46,4 +46,4 @@ int ElementSin(float *input, float *output, int element_size);
 
 int ElementLogicalNot(float *input, float *output, int element_size);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_SELF_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_SELF_H_
