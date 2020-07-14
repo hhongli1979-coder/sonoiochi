@@ -17,8 +17,16 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "tools/lite/common/file_utils.h"
+#include "mindspore/lite/common/file_utils.h"
 #include "mindspore/lite/src/backend/arm/opclib/opclib.h"
+#include "mindspore/lite/src/backend/arm/opclib/nhwc2nchw.h"
+#include "mindspore/lite/src/runtime/opencl/opencl_runtime.h"
+#include "mindspore/lite/src/backend/opencl/subgraph_opencl_kernel.h"
+#include "mindspore/lite/src/backend/opencl/kernel/depthwise_conv2d.h"
+
+using namespace mindspore::kernel;
+using namespace mindspore::lite;
+using namespace mindspore;
 
 namespace mindspore {
 class TestConvolutionDwOpenCL : public UT::Common {
@@ -49,8 +57,27 @@ static void InitConvDwSParam(ConvParameter *conv_param) {
   conv_param->pad_h_ = 1;
   conv_param->pad_w_ = 1;
 }
+static void Nhwc2Nchw(float *input_ptr, float *output_ptr, std::vector<int> &dims_nhwc) {
+  int dims_n = dims_nhwc[0];
+  int dims_h = dims_nhwc[1];
+  int dims_w = dims_nhwc[2];
+  int dims_c = dims_nhwc[3];
 
-TEST_F(TestConvolutionDwOpenCL, ConvDwFp16) {
+  for (int n = 0; n < dims_n; n++) {
+    for (int c = 0; c < dims_c; c++) {
+      for (int h = 0; h < dims_h; h++) {
+        for (int w = 0; w < dims_w; w++) {
+          int nhwc_index = n * dims_h * dims_w * dims_c + h * dims_w * dims_c + w * dims_c + c;
+          int nchw_index = n * dims_h * dims_w * dims_c + c * dims_h * dims_w + h * dims_w + w;
+          output_ptr[nchw_index] = input_ptr[nhwc_index];
+        }
+      }
+    }
+  }
+  return;
+}
+
+TEST_F(TestConvolutionDwOpenCL, ConvDwFp32) {
   // prepare stage
   auto conv_param = new ConvParameter();
   InitConvDwSParam(conv_param);
@@ -64,8 +91,11 @@ TEST_F(TestConvolutionDwOpenCL, ConvDwFp16) {
   int pack_input_size = C4NUM * IC4 * conv_param->input_h_ * conv_param->input_w_;
   float *packed_input = reinterpret_cast<float *>(malloc(pack_input_size * sizeof(float)));
   memset(packed_input, 0, pack_input_size * sizeof(float));
-  PackNHWCToC4Fp32(input_data, packed_input, conv_param->input_batch_, conv_param->input_h_ * conv_param->input_w_,
-                   conv_param->input_channel_);
+  std::vector<int> shape_in = {conv_param->input_batch_, conv_param->input_h_, conv_param->input_w_, conv_param->input_channel_};
+  std::vector<int> shape_filter = {conv_param->input_batch_, conv_param->input_h_, conv_param->input_w_, conv_param->input_channel_};
+  std::vector<int> shape_bias = {conv_param->input_batch_, conv_param->input_h_, conv_param->input_w_, conv_param->input_channel_};
+  std::vector<int> shape_out = {conv_param->input_batch_, conv_param->input_h_, conv_param->input_w_, conv_param->input_channel_};
+  Nhwc2Nchw(input_data, packed_input, shape_in);
 
   size_t weight_size;
   std::string weight_path = "./test_data/convDw/convDwfp32_weight.bin";
@@ -75,9 +105,7 @@ TEST_F(TestConvolutionDwOpenCL, ConvDwFp16) {
   int OC4 = UP_DIV(conv_param->output_channel_, C4NUM);
   int pack_weight_size = C4NUM * OC4 * conv_param->kernel_h_ * conv_param->kernel_w_;
   float *packed_weight = reinterpret_cast<float *>(malloc(pack_weight_size * sizeof(float)));
-  memset(packed_weight, 0, pack_weight_size * sizeof(float));
-  PackNCHWToC4Fp32(weight_data, packed_weight, 1, conv_param->kernel_h_ * conv_param->kernel_w_,
-                   conv_param->output_channel_);
+  memcpy(packed_weight, weight_data, pack_weight_size * sizeof(float));
 
   auto bias_data = reinterpret_cast<float *>(malloc(conv_param->output_channel_ * sizeof(float)));
   memset(bias_data, 0, conv_param->output_channel_ * sizeof(float));
@@ -87,7 +115,20 @@ TEST_F(TestConvolutionDwOpenCL, ConvDwFp16) {
   auto packed_output = new float[packed_output_size];
   memset(packed_output, 0, packed_output_size * sizeof(float));
 
-  DwConvC4(packed_input, packed_weight, bias_data, packed_output, conv_param);
+  tensor::Tensor *tensor_a = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape_in, schema::Format_NCHW, schema::NodeType_ValueNode);
+  tensor::Tensor *tensor_b = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape_filter, schema::Format_NCHW, schema::NodeType_ValueNode);
+  tensor::Tensor *tensor_c = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape_bias, schema::Format_NCHW, schema::NodeType_ValueNode);
+  tensor::Tensor *tensor_d = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape_out, schema::Format_NCHW, schema::NodeType_ValueNode);
+  std::vector<tensor::Tensor *> inputs{tensor_a, tensor_b, tensor_c};
+  std::vector<tensor::Tensor *> outputs{tensor_d};
+  auto *arith_kernel = new DepthwiseConv2dOpenCLKernel((OpParameter *)(&conv_param), inputs, outputs);
+  arith_kernel->Init();
+
+  std::vector<LiteKernel *> kernels{arith_kernel};
+  auto *pGraph = new SubGraphOpenCLKernel(inputs, outputs, kernels, kernels, kernels);
+  pGraph->Init();
+  pGraph->Run();
+
 
   printf("==================output data=================\n");
   std::cout << std::endl;
@@ -103,8 +144,8 @@ TEST_F(TestConvolutionDwOpenCL, ConvDwFp16) {
   // pack correct data
   float *packed_correct_data = reinterpret_cast<float *>(malloc(packed_output_size * sizeof(float)));
   memset(packed_correct_data, 0, packed_output_size * sizeof(float));
-  PackNHWCToC4Fp32(correct_data, packed_correct_data, conv_param->output_batch_, conv_param->output_h_ * conv_param->output_w_,
-                   conv_param->output_channel_);
+  PackNHWCToNC4HW4Fp32(correct_data, packed_correct_data, conv_param->output_batch_,
+                       conv_param->output_h_ * conv_param->output_w_, conv_param->output_channel_);
   // compare
   CompareOutputData(packed_output, packed_correct_data, packed_output_size, 0.00001);
 
@@ -117,6 +158,10 @@ TEST_F(TestConvolutionDwOpenCL, ConvDwFp16) {
   delete correct_data;
   delete packed_correct_data;
   delete conv_param;
+  delete tensor_a;
+  delete tensor_b;
+  delete tensor_c;
+  delete tensor_d;
   MS_LOG(INFO) << "TestConvolutionDwFp32 passed";
 }
 }  // namespace mindspore
