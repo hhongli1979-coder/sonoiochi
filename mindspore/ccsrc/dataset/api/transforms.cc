@@ -182,6 +182,18 @@ std::shared_ptr<RandomResizedCropOperation> RandomResizedCrop(std::vector<int32_
 
 /* ####################################### Derived TensorOperation classes ################################# */
 
+// PythonOperation
+PythonOperation::PythonOperation(std::shared_ptr<TensorOp> tensor_op) : op_(tensor_op) {}
+
+bool PythonOperation::ValidateParams() {
+  //TODO: check tensor_op valid or not
+  return true;
+}
+
+std::shared_ptr<TensorOp> PythonOperation::Build() {
+  return op_;
+}
+
 // NormalizeOperation
 NormalizeOperation::NormalizeOperation(std::vector<float> mean, std::vector<float> std) : mean_(mean), std_(std) {}
 

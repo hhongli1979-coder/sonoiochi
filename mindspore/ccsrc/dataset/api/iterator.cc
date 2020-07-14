@@ -17,17 +17,33 @@
 #include "dataset/core/client.h"
 #include "dataset/include/datasets.h"
 
+#ifdef ENABLE_PYTHON
+#include "pybind11/pybind11.h"
+namespace py = pybind11;
+#endif
+
 namespace mindspore {
 namespace dataset {
 namespace api {
 
 // Get the next row from the data pipeline.
 void Iterator::GetNextRow(TensorMap *row) {
+#ifdef ENABLE_PYTHON
+  {
+    py::gil_scoped_release gil_release;
+    Status rc = iterator_->GetNextAsMap(row);
+    if (rc.IsError()) {
+      MS_LOG(ERROR) << "GetNextRow: Failed to get next row.";
+      row->clear();
+    }
+  }
+#endif
   Status rc = iterator_->GetNextAsMap(row);
   if (rc.IsError()) {
     MS_LOG(ERROR) << "GetNextRow: Failed to get next row.";
     row->clear();
   }
+#else
 }
 
 // Shut down the data pipeline.

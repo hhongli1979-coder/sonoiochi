@@ -7,6 +7,7 @@ if (ENABLE_PYTHON)
     datasets.cc
     samplers.cc
     iterator.cc
+    transforms.cc
     )
   target_include_directories(APItoPython PRIVATE ${pybind11_INCLUDE_DIRS})
 else()

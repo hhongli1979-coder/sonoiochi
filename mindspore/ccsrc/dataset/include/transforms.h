@@ -46,6 +46,9 @@ class TensorOperation : public std::enable_shared_from_this<TensorOperation> {
 // Transform operations for performing computer vision.
 namespace vision {
 
+// TODO: move it outof vision namespace
+class PythonOperation;
+
 class NormalizeOperation;
 class DecodeOperation;
 class ResizeOperation;
@@ -200,6 +203,20 @@ std::shared_ptr<RandomResizedCropOperation> RandomResizedCrop(std::vector<int32_
                                                               InterpolationMode::kLinear,
                                                               int32_t max_attempts = 10);
 /* ####################################### Derived TensorOperation classes ################################# */
+
+class PythonOperation : public TensorOperation {
+ public:
+  PythonOperation(std::shared_ptr<TensorOp> tensor_op);
+
+  ~PythonOperation() = default;
+
+  std::shared_ptr<TensorOp> Build() override;
+
+  bool ValidateParams() override;
+
+ private:
+  std::shared_ptr<TensorOp> op_;
+};
 
 class NormalizeOperation : public TensorOperation {
  public:

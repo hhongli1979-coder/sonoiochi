@@ -79,7 +79,6 @@
 #include "dataset/text/kernels/wordpiece_tokenizer_op.h"
 #include "dataset/text/vocab.h"
 #include "dataset/util/random.h"
-#include "dataset/include/datasets.h"
 #include "mindrecord/include/shard_distributed_sample.h"
 #include "mindrecord/include/shard_operator.h"
 #include "mindrecord/include/shard_pk_sample.h"
@@ -89,6 +88,9 @@
 #include "pybind11/pybind11.h"
 #include "pybind11/stl.h"
 #include "pybind11/stl_bind.h"
+#include "dataset/kernels/py_func_op.h"
+#include "dataset/include/datasets.h"
+#include "dataset/include/transforms.h"
 
 #ifdef ENABLE_ICU4C
 #include "dataset/text/kernels/basic_tokenizer_op.h"
@@ -852,6 +854,37 @@ std::map<std::string, int32_t> toStringMap(const std::optional<py::dict> dict) {
   return map;
 }
 
+std::vector<std::string> toStringVector(const std::optional<py::list> list) {
+  std::vector<std::string> vector;
+  if (list) {
+    for (auto l : *list) {
+      if (!l.is_none())
+        vector.push_back(py::str(l));
+      else
+        vector.emplace_back("");
+    }
+  }
+  return vector;
+}
+
+std::vector<std::shared_ptr<api::TensorOperation>> toTensorOperations(std::optional<py::list> operations) {
+  std::vector<std::shared_ptr<api::TensorOperation>> vector;
+  if (operations) {
+    for (auto op : *operations) {
+      std::shared_ptr<TensorOp> tensor_op;
+      if (py::isinstance<TensorOp>(op)) {
+        tensor_op = op.cast<std::shared_ptr<TensorOp>>();
+      } else if (py::isinstance<py::function>(op)) {
+        tensor_op = std::make_shared<PyFuncOp>(op.cast<py::function>());
+      } else {
+        THROW_IF_ERROR([]() {RETURN_STATUS_UNEXPECTED("Error: tensor_op is not recognised (not TensorOp and not pyfunc).");}());
+      }
+      vector.push_back(std::make_shared<api::vision::PythonOperation>(tensor_op));
+    }
+  }
+  return vector;
+}
+
 void bindDatasetOps_C(py::module *m) {
   // Iterators
   (void)py::class_<api::Iterator, std::shared_ptr<api::Iterator>>(*m, "Iterator")
@@ -877,6 +910,9 @@ void bindDatasetOps_C(py::module *m) {
   .def("Repeat", [](api::Dataset &self, int32_t count) {
     return self.Repeat(count);
   }, py::arg("count") = -1)
+  .def("Map", [](api::Dataset &self, std::optional<py::list> operations, std::optional<py::list> input_columns, std::optional<py::list> output_columns) {
+    return self.Map(std::move(toTensorOperations(operations)), toStringVector(input_columns), toStringVector(output_columns));
+  }, py::arg("operations"), py::arg("input_columns"), py::arg("output_columns"))
   .def_static("ImageFolder", [](std::string dataset_dir, bool decode, std::shared_ptr<api::SamplerObj> sampler,
                                 std::optional<py::list> extensions, std::optional<py::dict> class_indexing) {
       return api::Dataset::ImageFolder(dataset_dir, decode, sampler, toStringSet(extensions), toStringMap(class_indexing));
@@ -897,6 +933,9 @@ void bindDatasetOps_C(py::module *m) {
 
   (void)py::class_<api::BatchDataset, api::Dataset, std::shared_ptr<api::BatchDataset>>(
   *m, "BatchDataset", "to create an BatchDataset");
+
+  (void)py::class_<api::MapDataset, api::Dataset, std::shared_ptr<api::MapDataset>>(
+  *m, "MapDataset", "to create an MapDataset");
 }
 
 // This is where we externalize the C logic as python modules

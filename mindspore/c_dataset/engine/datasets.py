@@ -32,6 +32,9 @@ class Dataset():
     def repeat(self, count = None):
         return RepeatDataset(self, count)
 
+    def map(self, operations=None, input_columns=None, output_columns=None):
+        return MapDataset(self, operations, input_columns, output_columns)
+
     def create_dict_iterator(self):
         return DictIterator(self)
 
@@ -56,3 +59,10 @@ class RepeatDataset(Dataset):
         if count is None:
             count = -1
         self.cpp_dataset = input_dataset.cpp_dataset.Repeat(count)
+
+class MapDataset(Dataset):
+    def __init__(self, input_dataset, operations=None, input_columns=None, output_columns=None):
+        super().__init__()
+        if operations is not None and not isinstance(operations, list):
+            operations = [operations]
+        self.cpp_dataset = input_dataset.cpp_dataset.Map(operations, input_columns, output_columns)
