@@ -27,10 +27,6 @@ using mindspore::schema::PrimitiveType_DepthwiseConv2D;
 namespace mindspore::kernel {
 
 int DepthwiseConv2dOpenCLKernel::Init() {
-  auto ret = InferShape();
-  if (ret != 0) {
-    return ret;
-  }
   std::set<std::string> build_options;
   //build_options.emplace("-DPOOL_AVG");
   std::string source = kernelSourceFp16;
@@ -41,7 +37,9 @@ int DepthwiseConv2dOpenCLKernel::Init() {
   ocl_runtime->BuildKernel(kernel_, program_name, kernel_name, build_options);
 }
 
-int DepthwiseConv2dOpenCLKernel::ReSize() { return 0; }
+int DepthwiseConv2dOpenCLKernel::ReSize() {
+   return 0;
+}
 
 int DepthwiseConv2dOpenCLKernel::Run() {
   uint32_t element_num = outputs_[0]->ElementsNum();
