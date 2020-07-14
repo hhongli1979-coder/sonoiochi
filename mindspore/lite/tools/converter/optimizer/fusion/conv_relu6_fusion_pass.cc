@@ -16,7 +16,7 @@
 
 #include "conv_relu6_fusion_pass.h"
 #include "include/errorcode.h"
-#include "schema/inner/ms_generated.h"
+#include "schema/inner/model_generated.h"
 
 namespace mindspore {
 namespace lite {
@@ -27,12 +27,12 @@ STATUS ConvRelu6FusionPass::SetActivationType() {
   return RET_OK;
 }
 
-STATUS ConvRelu6FusionPass::DoFusion(GraphDefT *graph, std::string patternName,
+STATUS ConvRelu6FusionPass::DoFusion(MetaGraphT *graph, std::string patternName,
                                      std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   return ConvActivationFusionPass::DoFusion(graph, patternName, matchedPath);
 }
 
-STATUS ConvRelu6FusionPass::Run(GraphDefT *graph) { return ConvActivationFusionPass::Run(graph); }
+STATUS ConvRelu6FusionPass::Run(MetaGraphT *graph) { return ConvActivationFusionPass::Run(graph); }
 
 }  // namespace lite
 }  // namespace mindspore

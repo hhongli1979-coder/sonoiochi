@@ -33,10 +33,10 @@ class ConvActivationFusionPass : public FusionPass {
 
   // 1. change attr of conv
   // 2. delete Activation node
-  STATUS DoFusion(GraphDefT *graph, std::string patternName,
+  STATUS DoFusion(MetaGraphT *graph, std::string patternName,
                   std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) override;
 
-  STATUS Run(GraphDefT *graph) override;
+  STATUS Run(MetaGraphT *graph) override;
 
  protected:
   ActivationType activationType = ActivationType_RELU;
