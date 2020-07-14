@@ -133,10 +133,8 @@ class ConvGradInputGpuBkwKernel : public GpuKernel {
         "cudnnSetConvolution2dDescriptor failed");
       dx_desc_real = dx_desc_;
     }
-    if (cudnn_data_type_ == CUDNN_DATA_HALF) {
-      CHECK_CUDNN_RET_WITH_EXCEPT(cudnnSetConvolutionMathType(conv_desc_, CUDNN_TENSOR_OP_MATH),
-                                  "cudnnSetConvolutionMathType failed.")
-    }
+    CHECK_CUDNN_RET_WITH_EXCEPT(cudnnSetConvolutionMathType(conv_desc_, CUDNN_TENSOR_OP_MATH_ALLOW_CONVERSION),
+                                "cudnnSetConvolutionMathType failed.");
     SelectAlgorithm(dx_desc_real);
     InitSizeLists();
     return true;
