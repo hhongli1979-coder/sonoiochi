@@ -25,6 +25,7 @@
 
 #include "abstract/abstract_value.h"
 #include "ir/meta_func_graph.h"
+#include "utils/hashing.h"
 
 namespace mindspore {
 namespace abstract {

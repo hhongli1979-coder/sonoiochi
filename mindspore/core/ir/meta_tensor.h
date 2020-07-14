@@ -16,7 +16,7 @@
 
 #ifndef MINDSPORE_CORE_IR_META_TENSOR_H_
 #define MINDSPORE_CORE_IR_META_TENSOR_H_
-
+#include <cstdint>
 #include <utility>
 #include <vector>
 #include <memory>

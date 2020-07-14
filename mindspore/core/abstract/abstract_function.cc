@@ -125,11 +125,11 @@ bool AbstractFuncUnion::operator==(const AbstractFunction &other) const {
 }
 
 std::size_t AbstractFuncUnion::hash() const {
-  std::size_t hash_sum = 0;
+  auto hash_code = hash64_fvn1a("AbstractFuncUnion");
   for (auto f : func_list_) {
-    hash_sum = hash_combine(hash_sum, f->hash());
+    hash_code = hash_combine(hash_code, f->hash());
   }
-  return hash_sum;
+  return hash_code;
 }
 
 bool PrimitiveAbstractClosure::operator==(const AbstractFunction &other) const {
@@ -166,7 +166,7 @@ bool FuncGraphAbstractClosure::operator==(const AbstractFunction &other) const {
 }
 
 std::size_t FuncGraphAbstractClosure::hash() const {
-  auto hash_value = hash_combine(tid(), func_graph_->hash());
+  auto hash_value = hash_combine(hash64_fvn1a("FuncGraphAbstractClosure"), func_graph_->hash());
   hash_value = hash_combine(hash_value, context_->hash());
   if (tracking_id() != nullptr) {
     hash_value = hash_combine(hash_value, tracking_id()->hash());
@@ -221,7 +221,7 @@ bool PartialAbstractClosure::operator==(const AbstractFunction &other) const {
 }
 
 std::size_t PartialAbstractClosure::hash() const {
-  auto hash_value = hash_combine(tid(), fn_->hash());
+  auto hash_value = hash_combine(hash64_fvn1a("PartialAbstractClosure"), fn_->hash());
   hash_value = hash_combine(hash_value, AbstractBasePtrListHash(args_spec_list_));
   return hash_value;
 }
@@ -248,7 +248,7 @@ bool JTransformedAbstractClosure::operator==(const AbstractFunction &other) cons
 }
 
 std::size_t JTransformedAbstractClosure::hash() const {
-  auto hash_value = hash_combine(tid(), fn_->hash());
+  auto hash_value = hash_combine(hash64_fvn1a("JTransformedAbstractClosure"), fn_->hash());
   return hash_value;
 }
 
@@ -270,7 +270,7 @@ bool VirtualAbstractClosure::operator==(const AbstractFunction &other) const {
 }
 
 std::size_t VirtualAbstractClosure::hash() const {
-  auto hash_value = hash_combine(tid(), output_->hash());
+  auto hash_value = hash_combine(hash64_fvn1a("VirtualAbstractClosure"), output_->hash());
   hash_value = hash_combine(hash_value, AbstractBasePtrListHash(args_spec_list_));
   return hash_value;
 }
@@ -309,7 +309,7 @@ bool TypedPrimitiveAbstractClosure::operator==(const AbstractFunction &other) co
 }
 
 std::size_t TypedPrimitiveAbstractClosure::hash() const {
-  auto hash_value = hash_combine(tid(), prim_->hash());
+  auto hash_value = hash_combine(hash64_fvn1a("TypedPrimitiveAbstractClosure"), prim_->hash());
   hash_value = hash_combine(hash_value, AbstractBasePtrListHash(args_spec_list_));
   return hash_value;
 }

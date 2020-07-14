@@ -19,7 +19,8 @@
 #include "abstract/abstract_value.h"
 
 #include <algorithm>
-
+#include <map>
+#include "utils/hashing.h"
 #include "utils/symbolic.h"
 #include "abstract/utils.h"
 
@@ -257,7 +258,7 @@ template AbstractBasePtr AbstractSequeue::ElementsJoin<AbstractList>(const Abstr
 template AbstractBasePtr AbstractSequeue::ElementsJoin<AbstractTuple>(const AbstractBasePtr &);
 
 std::size_t AbstractSequeue::hash() const {
-  std::size_t hash_sum = hash_combine(tid(), std::hash<size_t>{}(elements_.size()));
+  std::size_t hash_sum = hash_combine(hash64_fvn1a("AbstractSequence"), std::hash<size_t>{}(elements_.size()));
   // Hashing all elements is costly, so only take at most 4 elements into account based on
   // some experiments.
   for (size_t i = 0; (i < elements_.size()) && (i < 4); i++) {
@@ -401,7 +402,7 @@ std::size_t AbstractSlice::hash() const {
   MS_EXCEPTION_IF_NULL(start_);
   MS_EXCEPTION_IF_NULL(stop_);
   MS_EXCEPTION_IF_NULL(step_);
-  return hash_combine({tid(), start_->hash(), stop_->hash(), step_->hash()});
+  return hash_combine({hash64_fvn1a("AbstractSlice"), start_->hash(), stop_->hash(), step_->hash()});
 }
 
 ShapePtr AbstractUndetermined::shape() const {
@@ -588,14 +589,16 @@ std::string AbstractDictionary::ToString() const {
 }
 
 std::size_t AbstractDictionary::hash() const {
-  std::size_t hash_sum = std::accumulate(key_values_.begin(), key_values_.end(), tid(),
-                                         [](std::size_t hash_sum, const AbstractAttribute &item) {
-                                           hash_sum = hash_combine(hash_sum, std::hash<std::string>()(item.first));
-                                           MS_EXCEPTION_IF_NULL(item.second);
-                                           hash_sum = hash_combine(hash_sum, item.second->hash());
-                                           return hash_sum;
-                                         });
-  return hash_sum;
+  std::map<std::string, AbstractBasePtr> key_value_map;
+  for (auto i : key_values_) {
+    key_value_map.insert(i);
+  }
+  auto hash_code = hash64_fvn1a("AbstractDictionary");
+  for (auto i : key_value_map) {
+    MS_EXCEPTION_IF_NULL(i.second);
+    hash_code = hash_combine(hash_code, hash64_fvn1a(i.first), i.second->hash());
+  }
+  return hash_code;
 }
 
 ValuePtr AbstractDictionary::RealBuildValue() const {
@@ -732,13 +735,25 @@ std::string AbstractClass::ToString() const {
 }
 
 std::size_t AbstractClass::hash() const {
-  std::size_t hash_sum = std::accumulate(attributes_.begin(), attributes_.end(), hash_combine(tid(), tag_.hash()),
-                                         [](std::size_t hash_sum, const AbstractAttribute &item) {
-                                           MS_EXCEPTION_IF_NULL(item.second);
-                                           return hash_combine(hash_sum, item.second->hash());
-                                         });
-
-  return hash_sum;
+  std::map<std::string, AbstractBasePtr> key_value_map;
+  for (auto i : attributes_) {
+    key_value_map.insert(i);
+  }
+  auto hash_code = hash64_fvn1a("AbstractClass");
+  for (auto i : key_value_map) {
+    MS_EXCEPTION_IF_NULL(i.second);
+    hash_code = hash_combine(hash_code, hash64_fvn1a(i.first), i.second->hash());
+  }
+  hash_code = hash_combine(hash_code, tag_.hash());
+  std::map<std::string, ValuePtr> key_value_map1;
+  for (auto i : methods_) {
+    key_value_map1.insert(i);
+  }
+  for (auto i : key_value_map1) {
+    MS_EXCEPTION_IF_NULL(i.second);
+    hash_code = hash_combine(hash_code, hash64_fvn1a(i.first), i.second->hash());
+  }
+  return hash_code;
 }
 
 ValuePtr AbstractClass::RealBuildValue() const {
@@ -954,7 +969,7 @@ AbstractBasePtr AbstractKeywordArg::Broaden() const {
 
 std::size_t AbstractKeywordArg::hash() const {
   MS_EXCEPTION_IF_NULL(arg_value_);
-  return hash_combine({tid(), std::hash<std::string>{}(arg_name_), arg_value_->hash()});
+  return hash_combine({hash64_fvn1a("AbstractKeywordArg"), std::hash<std::string>{}(arg_name_), arg_value_->hash()});
 }
 
 std::string AbstractKeywordArg::ToString() const {
@@ -999,7 +1014,7 @@ ValuePtr AbstractKeywordArg::RealBuildValue() const {
 }
 
 std::size_t AbstractBasePtrListHash(const AbstractBasePtrList &args_spec_list) {
-  std::size_t hash_value = 0;
+  std::size_t hash_value = hash64_fvn1a("AbstractBasePtrListHash");
   // Hashing all elements is costly, so only take at most 4 elements into account based on
   // some experiments.
   for (size_t i = 0; (i < args_spec_list.size()) && (i < 4); i++) {
