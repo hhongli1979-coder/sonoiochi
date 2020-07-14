@@ -36,26 +36,45 @@ int DepthwiseConv2dOpenCLKernel::Init() {
   ocl_runtime->LoadSource(program_name, source);
   ocl_runtime->BuildKernel(kernel_, program_name, kernel_name, build_options);
 }
-
+int DepthwiseConv2dOpenCLKernel::InitBuffer() {
+  return 0;
+}
 int DepthwiseConv2dOpenCLKernel::ReSize() {
    return 0;
 }
 
 int DepthwiseConv2dOpenCLKernel::Run() {
+
   uint32_t element_num = outputs_[0]->ElementsNum();
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   lite::OpenCLAllocator *allocator = dynamic_cast<lite::OpenCLAllocator *>(ocl_runtime->GetAllocator());
   std::vector<uint32_t> global = {element_num};
   std::vector<uint32_t> local = {32};
 
-  cl::Buffer *input0 = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(inputs_[0]->Data()));
-  cl::Buffer *input1 = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(inputs_[1]->Data()));
-  cl::Buffer *output = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(outputs_[0]->Data()));
+  cl::Buffer *src_data = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(inputs_[0]->Data()));
+  cl::Buffer *filters = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(inputs_[1]->Data()));
+  cl::Buffer *biases = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(inputs_[2]->Data()));
+  cl::Buffer *dst_data = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(outputs_[0]->Data()));
+  float relu_clip1 = 6.0;
+  int kernel_size[] = {parameter_->kernel_h_, parameter_->kernel_w_};               
+  int stride[] = {parameter_->stride_h_, parameter_->stride_w_};                  
+  int padding[] = {parameter_->pad_h_, parameter_->pad_w_};                    
+  int dilation[] = {parameter_->dilation_h_, parameter_->dilation_w_};                   
+  int src_size[] = {parameter_->input_batch_, parameter_->input_channel_, parameter_->input_h_, parameter_->input_w_};                   
+  int dst_size[] = {parameter_->output_batch_, parameter_->output_channel_, parameter_->output_h_, parameter_->output_w_};                    
 
-  kernel_.setArg(0, *input0);
-  kernel_.setArg(1, *input1);
-  kernel_.setArg(2, *output);
-  kernel_.setArg(3, element_num);
+  kernel_.setArg(0, *src_data);
+  kernel_.setArg(1, *filters);
+  kernel_.setArg(2, *biases);
+  kernel_.setArg(3, relu_clip1);
+  kernel_.setArg(4, *dst_data);
+  kernel_.setArg(5, kernel_size);
+  kernel_.setArg(6, stride);
+  kernel_.setArg(7, padding);
+  kernel_.setArg(7, dilation);
+  kernel_.setArg(7, src_size);
+  kernel_.setArg(7, dst_size);
+
   ocl_runtime->RunKernel(kernel_, global, local, nullptr);
   return 0;
 }
