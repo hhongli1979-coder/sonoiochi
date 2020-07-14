@@ -25,12 +25,16 @@
 #include <memory>
 #include <unordered_map>
 #include <utility>
+#include <set>
+#include <cstdint>
+#include <map>
 
 #include "base/base.h"
 #include "base/user_data.h"
 #include "ir/kernel_info_dev.h"
 #include "ir/scope.h"
-#include "utils/info.h"
+#include "debug/info.h"
+#include "utils/hashing.h"
 
 // A MindSpore ANF IR defined here.
 // with BNF followed:
@@ -42,6 +46,9 @@
 // ANode: Atomic  Node
 // CNode: Complex Node
 namespace mindspore {
+
+bool IsInputInterchangeable(const std::string& name);
+
 namespace abstract {
 class BaseShape;
 class AbstractBase;
@@ -228,7 +235,9 @@ class CNode : public AnfNode {
   const size_t size() const { return inputs_.size(); }
   const AnfNodePtr input(size_t i) const { return inputs_[i]; }
   const std::vector<AnfNodePtr> &inputs() const { return inputs_; }
-  void add_input(const AnfNodePtr &input) { inputs_.push_back(input); }
+  void add_input(const AnfNodePtr &input) {
+    inputs_.push_back(input);
+  }
   void set_input(size_t i, const AnfNodePtr &input);
   void set_inputs(const std::vector<AnfNodePtr> &inputs) { inputs_ = inputs; }
 
@@ -236,7 +245,9 @@ class CNode : public AnfNode {
   const ValuePtr &forward() const { return forward_; }
 
   bool stop_gradient() const { return stop_gradient_; }
-  void set_stop_gradient(bool stop_gradient) { stop_gradient_ = stop_gradient; }
+  void set_stop_gradient(bool stop_gradient) {
+    stop_gradient_ = stop_gradient;
+  }
 
   std::string fullname_with_scope() override;
   void set_fullname_with_scope(const std::string full_name) { fullname_with_scope_ = full_name; }
@@ -247,6 +258,7 @@ class CNode : public AnfNode {
   bool in_forward_flag() const { return in_forward_flag_; }
 
   VarPtr func_graph_as_var() const { return func_graph_as_var_; }
+  std::size_t hash() const override;
 
  private:
   std::vector<AnfNodePtr> inputs_;
@@ -272,7 +284,11 @@ class ANode : public AnfNode {
 class Parameter : public ANode {
  public:
   explicit Parameter(const FuncGraphPtr &func_graph)
-      : ANode(func_graph), name_(""), has_default_(false), default_param_(nullptr) {}
+      : ANode(func_graph),
+        name_(""),
+        has_default_(false),
+        default_param_(nullptr),
+        hash_code_(0x0UL) {}
   ~Parameter() override = default;
   MS_DECLARE_PARENT(Parameter, ANode);
 
@@ -300,11 +316,19 @@ class Parameter : public ANode {
     return shared_from_this() == other.shared_from_this();
   }
 
+  virtual void set_hash_code(const std::uint64_t hash_code) const { hash_code_ = hash_code; }
+  std::uint64_t hash() const override {
+    if (hash_code_ != 0) { return hash_code_; }
+    return std::hash<const Parameter *>{}(this);
+  }
+
  private:
   std::string name_;
   bool has_default_;
   ParamValuePtr default_param_;
+  mutable std::uint64_t hash_code_;
 };
+
 using ParameterPtr = std::shared_ptr<Parameter>;
 
 // Value is used to represent the atomic expression mentioned in BNF.
@@ -352,7 +376,7 @@ class ValueNode : public ANode {
   std::string ToString() const override;
   std::string DebugString(int recursive_level = 1) const override;
   std::string DebugString(bool recursive) const override { return DebugString(recursive ? 1 : 0); }
-
+  std::size_t hash() const override;
   bool operator==(const AnfNode &other) const override {
     if (!other.isa<ValueNode>()) {
       return false;

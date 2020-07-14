@@ -36,7 +36,8 @@
 #include "backend/optimizer/common/visit.h"
 #include "base/base.h"
 #include "utils/log_adapter.h"
-#include "base/base_ref.h"
+#include "utils/base_ref.h"
+#include "utils/hashing.h"
 
 namespace mindspore {
 class CondVar;
@@ -94,6 +95,9 @@ class VarNode : public AnfNode {
   VarNode(const VarPtr &value, const FuncGraphPtr &func_graph) : AnfNode(func_graph), var_(value) {}
   ~VarNode() override = default;
   MS_DECLARE_PARENT(VarNode, AnfNode);
+  std::size_t hash() const override {
+    return hash_combine(hash64_fvn1a("VarNode"), var_->hash());
+  }
 
   const VarPtr var_;
 };

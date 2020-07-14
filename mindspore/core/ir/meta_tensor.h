@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_IR_META_TENSOR_H_
-#define MINDSPORE_CORE_IR_META_TENSOR_H_
-
+#ifndef MINDSPORE_CCSRC_IR_META_TENSOR_H_
+#define MINDSPORE_CCSRC_IR_META_TENSOR_H_
+#include <cstdint>
 #include <utility>
 #include <vector>
 #include <memory>
@@ -145,6 +145,15 @@ class MetaTensor : public Value {
   // Get total number of elements in a tensor.
   int ElementsNum() const;
 
+  bool operator==(const Value &other) const override {
+    if (other.isa<MetaTensor>()) {
+      auto other_ = static_cast<const MetaTensor &>(other);
+      return *this == other_;
+    } else {
+      return false;
+    }
+  }
+  const bool parse_info_ = true;
   std::size_t hash() const override {
     std::size_t hash_value = std::hash<int>{}(SizeToInt(data_type_));
     hash_value = hash_combine(hash_value, std::hash<size_t>{}(shape_.size()));
