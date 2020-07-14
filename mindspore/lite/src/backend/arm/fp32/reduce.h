@@ -38,7 +38,6 @@ class ReduceCPUKernel : public LiteKernel {
   void InitKernel(const CNodePtr &kernel_node);
 
   int Init() override;
-  int InferShape();
   int ReSize() override;
   int Run() override;
   void ReduceMean();

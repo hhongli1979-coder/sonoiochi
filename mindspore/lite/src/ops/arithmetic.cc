@@ -18,7 +18,15 @@
 #include "include/errorcode.h"
 
 namespace mindspore::lite {
-int Add::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const {
+int Arithmetic::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const {
+  if (inputs_.size() != kDoubleNum) {
+    MS_LOG(ERROR) << "The number of input must be " << kDoubleNum;
+    return RET_INPUT_TENSOR_ERROR;
+  }
+  if (outputs_.size() != kSingleNum) {
+    MS_LOG(ERROR) << "The number of output must be " << kSingleNum;
+    return RET_INPUT_TENSOR_ERROR;
+  }
   auto input = inputs_.front();
   MS_EXCEPTION_IF_NULL(input);
   auto output = outputs_.front();

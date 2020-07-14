@@ -31,7 +31,6 @@ class RangeCPUKernel : public LiteKernel {
   ~RangeCPUKernel() override = default;
 
   int Init() override;
-  int InferShape();
   int ReSize() override;
   int Run() override;
 };

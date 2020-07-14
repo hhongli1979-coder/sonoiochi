@@ -39,21 +39,6 @@ void TileCPUKernel::ComputeStrides(int *shape, int *strides, int ndim) {
   }
 }
 
-int TileCPUKernel::InferShape() {
-  if (tile_parameter_->in_dim_ != inputs_[0]->shape().size()) {
-    MS_LOG(ERROR) << "dim is not equal between multiples and input.";
-    return -1;
-  }
-
-  std::vector<int> out_shape;
-  for (size_t i = 0; i < tile_parameter_->in_dim_; i++) {
-    out_shape.push_back(inputs_.at(0)->shape()[i] * tile_parameter_->multiples_[i]);
-  }
-  outputs_[0]->set_shape(out_shape);
-  outputs_[0]->set_data_type(kNumberTypeFloat32);
-  return 0;
-}
-
 int TileCPUKernel::ReSize() { return 0; }
 
 int TileCPUKernel::Run() {
@@ -65,20 +50,13 @@ int TileCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuTileFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                     const std::vector<tensor::Tensor *> &outputs, OpParameter *parameter,
-                                     const lite::Context *ctx, const KernelKey &desc) {
+                                             const std::vector<tensor::Tensor *> &outputs, OpParameter *parameter,
+                                             const lite::Context *ctx, const KernelKey &desc) {
   MS_EXCEPTION_IF_NULL(parameter);
   MS_ASSERT(desc.type == PrimitiveType_Tile);
   auto *kernel = new (std::nothrow) TileCPUKernel(parameter, inputs, outputs);
   MS_EXCEPTION_IF_NULL(kernel);
-  auto ret = kernel->InferShape();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << parameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(parameter->type));
-    return nullptr;
-  }
-
-  ret = kernel->Init();
+  auto ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << parameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(parameter->type));

@@ -29,7 +29,6 @@ class CastCPUKernel : public LiteKernel {
   ~CastCPUKernel() = default;
 
   int Init() override;
-  int InferShape();
   int ReSize() override {
     return 0;
   };

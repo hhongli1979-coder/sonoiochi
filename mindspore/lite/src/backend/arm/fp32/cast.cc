@@ -19,8 +19,8 @@
 
 #include "src/backend/arm/opclib/cast.h"
 
-using mindspore::lite::KernelRegistrar;
 using mindspore::kernel::OP_ARCH::kCPU;
+using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_Cast;
 
 namespace mindspore::kernel {
@@ -28,34 +28,9 @@ namespace {
 constexpr int kInputNum = 1;
 constexpr int kOutputNum = 1;
 const std::vector<int> kSupportInputDataType = {kNumberTypeUInt8, kNumberTypeInt32};
-}
+}  // namespace
 
 int CastCPUKernel::Init() { return 0; }
-
-int CastCPUKernel::InferShape() {
-  if (inputs_.size() != kInputNum || outputs_.size() != kOutputNum) {
-    MS_LOG(ERROR) << "input size:" << inputs_.size() << ",output size:" << outputs_.size();
-    return -1;
-  }
-  auto input = inputs_.at(0);
-  CastParameter *param = reinterpret_cast<CastParameter *>(opParameter);
-  if (input->data_type() != param->src_type_) {
-    MS_LOG(ERROR) << "Input data type: " << input->data_type() << ", parameter src datatype: " << param->src_type_;
-    return -1;
-  }
-  auto iter = std::find(kSupportInputDataType.begin(), kSupportInputDataType.end(), input->data_type());
-  if (iter == kSupportInputDataType.end()) {
-    MS_LOG(ERROR) << "Unsupport input data type " << input->data_type();
-    return -1;
-  }
-  if (param->dst_type_ != kNumberTypeFloat || param->dst_type_ != kNumberTypeFloat32) {
-    MS_LOG(ERROR) << "Invalid output datatype " << param->dst_type_;
-  }
-
-  outputs_[0]->set_shape(input->shape());
-  outputs_[0]->set_data_type(static_cast<TypeId>(param->dst_type_));
-  return 0;
-}
 
 int CastCPUKernel::Run() {
   auto input = inputs_.at(0);
@@ -75,27 +50,18 @@ int CastCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuCastFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                             const std::vector<tensor::Tensor *> &outputs,
-                                             OpParameter *opParameter, const lite::Context *ctx,
-                                             const kernel::KernelKey &desc) {
+                                             const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                             const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_EXCEPTION_IF_NULL(opParameter);
   auto *kernel = new CastCPUKernel((OpParameter *)opParameter, inputs, outputs);
   if (kernel == nullptr) {
     return nullptr;
   }
-  auto ret = kernel->InferShape();
+  auto ret = kernel->Init();
   if (0 != ret) {
     delete kernel;
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
-    return nullptr;
-  }
-
-  ret = kernel->Init();
-  if (0 != ret) {
-    delete kernel;
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     return nullptr;
   }
   return kernel;

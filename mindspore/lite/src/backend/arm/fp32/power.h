@@ -36,7 +36,6 @@ class PowerCPUKernel : public LiteKernel {
   void InitKernel(const CNodePtr &kernel_node);
 
   int Init() override;
-  int InferShape();
   int ReSize() override;
   int Run() override;
 

@@ -25,13 +25,12 @@ class TopKCPUKernel : public LiteKernel {
  public:
   explicit TopKCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                          const std::vector<tensor::Tensor *> &outputs)
-    : LiteKernel(parameter, inputs, outputs){
-      topk_parameter_ = reinterpret_cast<TopkParameter *>(parameter);
+      : LiteKernel(parameter, inputs, outputs) {
+    topk_parameter_ = reinterpret_cast<TopkParameter *>(parameter);
   }
   ~TopKCPUKernel() override{};
 
   int Init() override;
-  int InferShape();
   int ReSize() override;
   int Run() override;
 
