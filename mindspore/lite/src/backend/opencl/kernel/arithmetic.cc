@@ -19,7 +19,7 @@
 #include "src/kernel_registry.h"
 #include "src/runtime/opencl/opencl_runtime.h"
 
-using mindspore::kernel::OP_ARCH::kGPU;
+using mindspore::kernel::KERNEL_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
 
 const char *kernelSource =                                       "\n" \
