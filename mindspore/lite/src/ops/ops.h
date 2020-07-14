@@ -46,7 +46,7 @@ class Primitive {
 class Conv2D : public Primitive {
  public:
   explicit Conv2D(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::Conv2D *Conv2DAttribute() const { return this->primitive->value_as_Conv2D(); }
+  const schema::Conv2D *GetAttribute() const { return this->primitive->value_as_Conv2D(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 
  protected:
@@ -56,7 +56,7 @@ class Conv2D : public Primitive {
 class Pooling : public Primitive {
  public:
   explicit Pooling(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::Pooling *PoolingAttribute() const { return this->primitive->value_as_Pooling(); }
+  const schema::Pooling *GetAttribute() const { return this->primitive->value_as_Pooling(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 
  private:
@@ -290,6 +290,20 @@ class BroadcastTo : public Primitive {
   explicit BroadcastTo(schema::Primitive *primitive) : Primitive(primitive){};
   const schema::BroadcastTo *BroadcastToAttribute() const { return this->primitive->value_as_BroadcastTo(); }
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) const override;
+};
+
+class Squeeze : public Primitive {
+ public:
+  explicit Squeeze(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::Squeeze *SqueezeAttribute() const { return this->primitive->value_as_Squeeze(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
+};
+
+class SquaredDifference : public Primitive {
+ public:
+  explicit SquaredDifference(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::SquaredDifference *SquaredDifferenceAttribute() const { return this->primitive->value_as_SquaredDifference(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
 class FloorDiv : public Primitive {

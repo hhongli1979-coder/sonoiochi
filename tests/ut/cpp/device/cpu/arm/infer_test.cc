@@ -104,6 +104,8 @@ TEST_F(InferTest, TestConvNode) {
 
   auto model = lite::Model::Import(content, size);
   ASSERT_NE(nullptr, model);
+  meta_graph.reset();
+  content = nullptr;
   auto context = new lite::Context;
   context->cpuBindMode = lite::NO_BIND;
   context->deviceCtx.type = lite::DT_CPU;
@@ -161,6 +163,7 @@ TEST_F(InferTest, TestModel) {
 
   auto model = lite::Model::Import(buf[0], model_size);
   ASSERT_NE(nullptr, model);
+  delete[] buf[0];
   auto context = new lite::Context;
   context->cpuBindMode = lite::NO_BIND;
   context->deviceCtx.type = lite::DT_CPU;

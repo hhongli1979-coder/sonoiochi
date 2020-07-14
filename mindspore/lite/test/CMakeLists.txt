@@ -164,6 +164,10 @@ set(TEST_SRC
         ${TEST_DIR}/kernel/cpu/arm/fp32/broadcast_to_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/floor_fp32_test.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/pad_fp32_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/transpose_fp32_test.cc
+#        ${TEST_DIR}/kernel/cpu/arm/fp32/split_fp32_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/squeeze_fp32_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/squared_difference_fp32_tests.cc
         ${LITE_DIR}/common/file_utils.cc
         ${LITE_DIR}/common/utils.cc
 )

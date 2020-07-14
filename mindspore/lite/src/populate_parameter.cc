@@ -38,6 +38,10 @@
 #include "utils/log_adapter.h"
 #include "backend/arm/opclib/fill.h"
 #include "backend/arm/opclib/floor.h"
+#include "backend/arm/opclib/transpose.h"
+// #include "backend/arm/opclib/split.h"
+#include "backend/arm/opclib/squeeze.h"
+#include "backend/arm/opclib/squared_difference.h"
 
 namespace mindspore::kernel {
 ActivationTypeEnum InitActType(schema::ActivationType act_type) {
@@ -141,6 +145,7 @@ ExpandDimsParameter *PopulateExpandDimsParam(const schema::Primitive *primitive)
 
 PoolingParameter *PopulatePoolingParam(const schema::Primitive *primitive) {
   auto pooling_primitive = primitive->value_as_Pooling();
+  // todo use malloc instead
   std::unique_ptr<PoolingParameter> parameter(new PoolingParameter);
   parameter->global_ = pooling_primitive->global();
   parameter->window_w_ = pooling_primitive->windowW();
@@ -377,6 +382,49 @@ TopkParameter *PopulateTopKParameter(const schema::Primitive *primitive) {
   auto param = primitive->value_as_TopK();
   parameter->k_ = param->k();
   parameter->sorted_ = param->sorted();
+    return parameter.release();
+}
+
+TransposeParameter *PopulateTransposeParameter(const schema::Primitive *primitive) {
+  std::unique_ptr<TransposeParameter> parameter = std::make_unique<TransposeParameter>();
+  auto param = primitive->value_as_Transpose();
+  parameter->op_parameter_.type = primitive->value_type();
+  // auto perm_vector_ = param->perm();
+  // int i = 0;
+  // for (auto iter = perm_vector_->begin(); iter != perm_vector_->end(); iter++){
+  //   parameter->perm_[i++] = *iter;
+  // }
+  parameter->conjugate_ = param->conjugate();
+  return parameter.release();
+}
+
+// SplitParameter *PopulateSplitParameter(const schema::Primitive *primitive) {
+//   std::unique_ptr<SplitParameter> parameter = std::make_unique<SplitParameter>();
+//   auto param = primitive->value_as_Split();
+//   parameter->op_parameter_.type = primitive->value_type();
+//   parameter->num_split_ = param->numberSplit();
+//   // auto split_sizes_vector_ = param->sizeSplits();
+//   // MS_ASSERT(split_sizes_vector_.size() <= sizeof(parameter->split_sizes_) / sizeof(parameter->split_sizes_[0]));
+
+//   // int i = 0;
+//   // for (auto iter = split_sizes_vector_->begin(); iter != split_sizes_vector_->end(); iter++){
+//   //   parameter->split_sizes_[i++] = *iter;
+//   // }
+//   parameter->split_dim_ = param->splitDim();
+//   return parameter.release();
+// }
+
+SqueezeParameter *PopulateSqueezeParameter(const schema::Primitive *primitive) {
+  std::unique_ptr<SqueezeParameter> parameter = std::make_unique<SqueezeParameter>();
+  parameter->op_parameter_.type = primitive->value_type();
+  auto param = primitive->value_as_Squeeze();
+  return parameter.release();
+}
+
+SquaredDifferenceParameter *PopulateSquaredDifferenceParameter(const schema::Primitive *primitive) {
+  std::unique_ptr<SquaredDifferenceParameter> parameter = std::make_unique<SquaredDifferenceParameter>();
+  parameter->op_parameter_.type = primitive->value_type();
+  auto param = primitive->value_as_SquaredDifference();
   return parameter.release();
 }
 
@@ -406,6 +454,8 @@ OpParameter *PopulateParameter(const schema::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulateLocalResponseNormParameter(primitive));
     case schema::PrimitiveType_Range:
       return reinterpret_cast<OpParameter *>(PopulateRangeParameter(primitive));
+    case schema::PrimitiveType_Transpose:
+      return reinterpret_cast<OpParameter *>(PopulateTransposeParameter(primitive));
     case schema::PrimitiveType_Mul:
     case schema::PrimitiveType_Add:
     case schema::PrimitiveType_Sub:
