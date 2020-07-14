@@ -33,7 +33,7 @@ class CaffeModelParser : public ModelParser {
 
   virtual ~CaffeModelParser();
 
-  schema::MetaGraphT *Parse(const std::string &modelFile, const std::string &weightFile) override;
+  FuncGraphPtr Parse(const std::string &modelFile, const std::string &weightFile) override;
 
  private:
   STATUS SetOpInputIdx(const caffe::LayerParameter &layer, schema::CNodeT *op, TensorCache *tensorCache);

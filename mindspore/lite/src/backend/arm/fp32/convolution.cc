@@ -33,8 +33,6 @@ int ConvolutionCPUKernel::Init() {
   int in_batch = conv_param_->input_batch_;
   int in_channel = conv_param_->input_channel_;
   int ic4 = UP_DIV(in_channel, C4NUM);
-  int in_h = conv_param_->input_h_;
-  int in_w = conv_param_->input_w_;
   int out_channel = conv_param_->output_channel_;
   int oc8 = UP_DIV(out_channel, C8NUM);
   int kernel_block = UP_DIV(out_channel, tile_num);
@@ -65,77 +63,32 @@ int ConvolutionCPUKernel::Init() {
   int packed_input_size = output_tile_count * tile_num * unit_size;
   packed_input_ = reinterpret_cast<float *>(malloc(in_batch * packed_input_size * sizeof(float)));
   memset(packed_input_, 0, in_batch * packed_input_size * sizeof(float));
-  ic_remainder_ = in_channel % C4NUM;
-  if (ic_remainder_ != 0) {
-    nhwc4_input_ = reinterpret_cast<float *>(malloc(ic4 * C4NUM * in_batch * in_h * in_w * sizeof(float)));
-    memset(nhwc4_input_, 0, ic4 * C4NUM * in_batch * in_h * in_w * sizeof(float));
-  } else {
-    // do nothing
-  }
+  size_t nhwc4_input_size =
+    ic4 * C4NUM * conv_param_->input_batch_ * conv_param_->input_h_ * conv_param_->input_w_ * sizeof(float);
+  nhwc4_input_ = malloc(nhwc4_input_size);
+  memset(nhwc4_input_, 0, nhwc4_input_size);
 
   // tmp out
   tmp_output_block_ = reinterpret_cast<float *>(malloc(tile_num * out_channel * sizeof(float)));
+  auto output_tensor = outputs_.at(kOutputIndex);
+  output_tensor->SetFormat(schema::Format_NHWC);
   return 0;
 }
 
 int ConvolutionCPUKernel::ReSize() { return 0; }
 
-int ConvolutionCPUKernel::CheckLayout(tensor::Tensor *input_tensor) {
-  // input format should be NHWC, if not, transpose it.
-  // todo
-  auto input_format = input_tensor->GetFormat();
-  if (input_format != schema::Format_NHWC) {
-    switch (input_format) {
-      case schema::Format_NCHW:
-        break;
-      case schema::Format_NC4HW4:
-        break;
-      default:
-        break;
-    }
-    input_tensor->SetFormat(schema::Format_NHWC);
-  } else {
-    // do nothing
-  }
-  return 0;
-}
-
-float *ConvolutionCPUKernel::ChooseInput() {
+int ConvolutionCPUKernel::Run() {
+  auto input_tensor = inputs_.at(kInputIndex);
+  auto ori_input_data = input_tensor->Data();
   int in_batch = conv_param_->input_batch_;
   int in_h = conv_param_->input_h_;
   int in_w = conv_param_->input_w_;
   int in_channel = conv_param_->input_channel_;
-
-  auto input_tensor = inputs_.at(kInputIndex);
-  auto ret = CheckLayout(input_tensor);
-  if (ret != 0) {
-    MS_LOG(ERROR) << "Check layout failed.";
-    return nullptr;
-  }
-  auto ori_input = reinterpret_cast<float *>(input_tensor->Data());
-  float *input_addr;
-  if (ic_remainder_ == 0) {
-    input_addr = ori_input;
-  } else {
-    for (int b = 0; b < in_batch; b++) {
-      int batch_offset = b * in_channel * in_h * in_w;
-      int nhwc4_batch_offset = b * UP_DIV(in_channel, C4NUM) * C4NUM * in_h * in_w;
-      for (int i = 0; i < in_h * in_w; i++) {
-        memcpy(nhwc4_input_ + nhwc4_batch_offset, ori_input + batch_offset, in_channel * sizeof(float));
-      }
-    }
-    input_addr = nhwc4_input_;
-  }
-  return input_addr;
-}
-
-int ConvolutionCPUKernel::Run() {
-  auto input_addr = ChooseInput();
-  MS_ASSERT(input_addr != nullptr);
+  convert_func_(ori_input_data, nhwc4_input_, in_batch, in_h * in_w, in_channel);
   auto output_addr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
 
-  ConvFp32(input_addr, packed_input_, packed_weight_, reinterpret_cast<float *>(bias_data_), tmp_output_block_,
-           output_addr, conv_param_);
+  ConvFp32(reinterpret_cast<float *>(nhwc4_input_), packed_input_, packed_weight_,
+           reinterpret_cast<float *>(bias_data_), tmp_output_block_, output_addr, conv_param_);
   return 0;
 }
 

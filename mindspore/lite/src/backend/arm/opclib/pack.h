@@ -32,6 +32,8 @@ void PackWeightFp16(float16_t *weight_data, ConvParameter *conv_param, float16_t
 void PackWeightToC8Fp16(const float16_t *origin_weight_data, float16_t *packed_weight_data, ConvParameter *conv_param);
 
 void PackWeightToC4Fp16(const float16_t *origin_weight_data, float16_t *packed_weight_data, ConvParameter *conv_param);
+
+void PackNHWCToNHWC4Fp16(const void *src, void *dst, int in_batch, int plane, int in_channel);
 #endif
 void Im2ColPackUnitFp32(float *input_data, ConvParameter *conv_param, float *packed_input, int real_cal_num,
                         int block_index);
@@ -51,9 +53,13 @@ void PackWeightInt8(uint8_t *weight_data, ConvParameter *conv_param, int8_t *pac
 
 void PackWeightToC8Int8(const uint8_t *origin_weight_data, int16_t *packed_weight_data, ConvParameter *conv_param);
 
-void PackNHWCToC4Fp32(const float *src, float *dst, int batch, int plane, int channel);
+void PackNHWCToNC4HW4Fp32(const void *src, void *dst, int batch, int plane, int channel);
 
-void PackNCHWToC4Fp32(const float *src, float *dst, int batch, int plane, int channel);
+void PackNCHWToNC4HW4Fp32(const void *src, void *dst, int batch, int plane, int channel);
+
+void PackNHWCToNHWC4Fp32(const void *src, void *dst, int in_batch, int plane, int in_channel);
+
+void PackNHWCToNHWC4Int8(const void *src, void *dst, int in_batch, int plane, int in_channel);
 
 inline void UnpackHwcToChwFp32(float *src_ptr, float *dst_ptr, int channel, int h, int w) {
   int cur = 0;

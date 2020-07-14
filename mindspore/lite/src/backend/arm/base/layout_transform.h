@@ -21,17 +21,21 @@
 #include <arm_neon.h>
 #endif
 #include "src/backend/arm/opclib/pack.h"
+#include "src/ir/tensor.h"
 
 namespace mindspore::kernel {
 enum FormatConvertOption {
   NHWCToNCHW = 0,
+  NHWCToNCHW4,
   NHWCToNC4HW4,
   NHWCToNC8HW8,
   NHWCToNC16HW16,
   NC4HW4ToNHWC,
+  NC4HW4ToNHWC4,
   NC8HW8ToNHWC,
   NC16HW16ToNHWC,
   NCHWToNHWC,
+  NCHWToNHWC4,
   NCHWToNC4HW4,
   NCHWToNC8HW8,
   NCHWToNC16HW16,
@@ -47,14 +51,20 @@ enum FormatConvertOption {
   OPTION_UNKNOWN = 99
 };
 
+typedef void (*LayoutConvertor)(const void *src, void *dst, int batch, int plane, int channel);
 #ifdef ENABLE_FP16
-void LayoutTransformFp16(FormatConvertOption option, const float16_t *src, float16_t *dst, int batch, int plane,
-                         int channel);
+LayoutConvertor LayoutTransformFp16(FormatConvertOption option, const void *src, void *dst, int batch, int plane,
+                                    int channel);
 #endif
 
-void LayoutTransformFp32(FormatConvertOption option, const float *src, float *dst, int batch, int plane, int channel);
+LayoutConvertor LayoutTransformFp32(FormatConvertOption option, const void *src, void *dst, int batch, int plane,
+                                    int channel);
 
-void LayoutTransformInt8(FormatConvertOption option, const int8_t *src, int8_t *dst, int batch, int plane, int channel);
+LayoutConvertor LayoutTransformInt8(FormatConvertOption option, const void *src, void *dst, int batch, int plane,
+                                    int channel);
+
+LayoutConvertor LayoutTransform(TypeId data_type, FormatConvertOption option, const void *src, void *dst, int batch,
+                                int plane, int channel);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_LAYOUT_TRANSFORM_H_

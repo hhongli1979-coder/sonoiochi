@@ -29,7 +29,7 @@ class TfliteConverter : public Converter {
  public:
   TfliteConverter();
 
-  virtual ~TfliteConverter();
+  ~TfliteConverter() override = default;
 };
 }  // namespace lite
 }  // namespace mindspore

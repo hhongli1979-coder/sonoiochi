@@ -18,7 +18,7 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "tools/lite/common/utils.h"
+#include "mindspore/lite/common/utils.h"
 #include "common/file_utils.h"
 #include "mindspore/lite/src/backend/arm/opclib/strassen_matmul.h"
 #include "mindspore/lite/src/backend/arm/fp32/convolution.h"
@@ -296,20 +296,25 @@ TEST_F(TestConvolutionFp32, Conv3x3Test1) {
   uint64_t time_avg = 0;
   // warm up loop
   for (int i = 0; i < 3; i++) {
-    Conv3x3Fp32(input_data, transformed_weight_data, bias_data, output_data, tile_buffer, block_unit_buffer,
-                tmp_dst_buffer, tmp_out, conv_param);
+    Conv3x3Fp32(input_data, transformed_weight_data, bias_data, tmp_out, tile_buffer, block_unit_buffer, tmp_dst_buffer,
+                conv_param);
   }
 
   int loop_count = 100;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
-    Conv3x3Fp32(input_data, transformed_weight_data, bias_data, output_data, tile_buffer, block_unit_buffer,
-                tmp_dst_buffer, tmp_out, conv_param);
+    Conv3x3Fp32(input_data, transformed_weight_data, bias_data, tmp_out, tile_buffer, block_unit_buffer, tmp_dst_buffer,
+                conv_param);
   }
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;
   time_avg = cost / loop_count;
   printf("single thread running time : %f ms\n", time_avg / 1000.0f);
+
+  for (int batch = 0; batch < output_batch; batch++) {
+    int batch_size = batch * conv_param->output_channel_ * output_h * output_w;
+    C4UnpackToHwcFp32(tmp_out, output_data, conv_param->output_channel_, output_h, output_w);
+  }
 
   printf("==================output data=================\n");
   for (int i = 0; i < 20; i++) {
@@ -390,20 +395,25 @@ TEST_F(TestConvolutionFp32, Conv3x3Test2) {
   uint64_t time_avg = 0;
   // warm up loop
   for (int i = 0; i < 3; i++) {
-    Conv3x3Fp32(input_data, transformed_weight_data, bias_data, output_data, tile_buffer, block_unit_buffer,
-                tmp_dst_buffer, tmp_out, conv_param);
+    Conv3x3Fp32(input_data, transformed_weight_data, bias_data, tmp_out, tile_buffer, block_unit_buffer, tmp_dst_buffer,
+                conv_param);
   }
 
   int loop_count = 100;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
-    Conv3x3Fp32(input_data, transformed_weight_data, bias_data, output_data, tile_buffer, block_unit_buffer,
-                tmp_dst_buffer, tmp_out, conv_param);
+    Conv3x3Fp32(input_data, transformed_weight_data, bias_data, tmp_out, tile_buffer, block_unit_buffer, tmp_dst_buffer,
+                conv_param);
   }
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;
   time_avg = cost / loop_count;
   printf("single thread running time : %f ms\n", time_avg / 1000.0f);
+
+  for (int batch = 0; batch < output_batch; batch++) {
+    int batch_size = batch * conv_param->output_channel_ * output_h * output_w;
+    C4UnpackToHwcFp32(tmp_out, output_data, conv_param->output_channel_, output_h, output_w);
+  }
 
   printf("==================output data=================\n");
   for (int i = 0; i < 20; i++) {
@@ -511,7 +521,7 @@ TEST_F(TestConvolutionFp32, Conv1x1Test) {
   int oc4 = matmul_param_->row_ * conv_param_->input_batch_ * UP_ROUND(conv_param_->output_channel_, 4);
   float *out_c4 = (float *)malloc(oc4 * sizeof(float));
   memset(out_c4, 0, oc4 * sizeof(float));
-  PackNHWCToC4Fp32(corr, out_c4, conv_param_->input_batch_, matmul_param_->row_, conv_param_->output_channel_);
+  PackNHWCToNC4HW4Fp32(corr, out_c4, conv_param_->input_batch_, matmul_param_->row_, conv_param_->output_channel_);
 
   /* InitConv1x1BiasWeight */
   float *bias_ptr_ = (float *)malloc(matmul_param_->col_ * C4NUM * sizeof(float));
@@ -526,8 +536,8 @@ TEST_F(TestConvolutionFp32, Conv1x1Test) {
                 UP_ROUND(conv_param_->input_batch_, C4NUM);
   float *in_c4_buf = (float *)malloc(size * sizeof(float));
   memset(in_c4_buf, 0, size * sizeof(float));
-  PackNHWCToC4Fp32(in, in_c4_buf, conv_param_->input_batch_, conv_param_->input_h_ * conv_param_->input_w_,
-                   conv_param_->input_channel_);
+  PackNHWCToNC4HW4Fp32(in, in_c4_buf, conv_param_->input_batch_, conv_param_->input_h_ * conv_param_->input_w_,
+                       conv_param_->input_channel_);
 
   /* InitConv1x1Param  */
   float *input_ptr_ = (float *)malloc(sizeof(float) * matmul_param_->a_stride_ * matmul_param_->deep_);
@@ -559,7 +569,7 @@ TEST_F(TestConvolutionFp32, Conv1x1Test) {
                          bias_ptr_ + 4 * i * thread_oc4_stride_, cur_oc4, matmul_param_->row_, ACTIVATION_NONE);
     }
   }
-//  EXPECT_EQ(0, lite::CompareOutputData(out_buf, out_c4, oc4));
+  //  EXPECT_EQ(0, lite::CompareOutputData(out_buf, out_c4, oc4));
   return;
 }
 

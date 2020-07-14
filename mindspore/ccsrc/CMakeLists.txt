@@ -263,6 +263,3 @@ else()
         set_target_properties(inference PROPERTIES MACOSX_RPATH ON)
     endif ()
 endif()
-
-#build convert
-add_subdirectory(tools/lite/export_lite)

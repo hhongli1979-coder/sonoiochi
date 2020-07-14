@@ -37,7 +37,7 @@ class OnnxModelParser : public ModelParser {
  public:
   OnnxModelParser();
   virtual ~OnnxModelParser();
-  schema::MetaGraphT *Parse(const std::string &modelFile, const std::string &weightFile) override;
+  FuncGraphPtr Parse(const std::string &modelFile, const std::string &weightFile) override;
 
  private:
   TypeId GetDateTypeFromOnnx(onnx::TensorProto_DataType onnx_type);

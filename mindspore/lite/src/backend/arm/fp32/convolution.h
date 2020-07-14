@@ -34,23 +34,16 @@ class ConvolutionCPUKernel : public ConvolutionBaseCPUKernel {
     free(packed_input_);
     free(packed_weight_);
     free(tmp_output_block_);
-    if (nhwc4_input_ != nullptr) {
-      free(nhwc4_input_);
-    }
   };
 
   int Init() override;
   int ReSize() override;
   int Run() override;
-  float * ChooseInput();
-  static int CheckLayout(tensor::Tensor *input_tensor);
 
  private:
-  int ic_remainder_{};
   float *packed_input_{};
   float *packed_weight_{};
   float *tmp_output_block_{};
-  float *nhwc4_input_ = nullptr;
 };
 }  // namespace mindspore::kernel
 

@@ -48,7 +48,7 @@ int LiteSession::ConvertTensors(const lite::Model *model) {
       }
     }
     int dataType = srcTensor->dataType();
-    auto *dstTensor = new tensor::Tensor(TypeId(dataType), shape, srcTensor->nodeType());
+    auto *dstTensor = new tensor::Tensor(TypeId(dataType), shape, srcTensor->format(), srcTensor->nodeType());
     if (srcTensor->nodeType() == schema::NodeType_ValueNode && srcTensor->data() != nullptr &&
         srcTensor->data()->size() > 0) {
       if (shape.empty()) {
@@ -91,7 +91,7 @@ int LiteSession::ConvertKernels(const lite::Model *model, Context *context) {
       MS_LOG(ERROR) << "InferShape failed, node : " << cNode->name()->str();
       return ret;
     }
-    auto *kernel = lite::KernelFactory::GetInstance()->GetOp(inputs, outputs, cNode, context);
+    auto *kernel = lite::KernelFactory::GetInstance()->GetKernel(inputs, outputs, cNode, context);
     if (nullptr == kernel) {
       MS_LOG(ERROR) << "Create kernel return nullptr, name: " << cNode->name()->str()
                     << ", type: " << schema::EnumNamePrimitiveType(cNode->primitive()->value_type());

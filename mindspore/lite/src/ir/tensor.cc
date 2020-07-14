@@ -22,11 +22,13 @@
 namespace mindspore {
 namespace tensor {
 #define kMaxMallocSize 1024 * 1024 * 100
-Tensor::Tensor(const TypeId data_type, const std::vector<int> &shape, schema::NodeType tensorType)
-    : MetaTensor(data_type, shape), tensorType(tensorType) {}
+Tensor::Tensor(const TypeId data_type, const std::vector<int> &shape, const schema::Format &format,
+               schema::NodeType tensorType)
+    : MetaTensor(data_type, shape), format_(format), tensorType(tensorType) {}
 
-Tensor::Tensor(const TypePtr &type_ptr, const std::vector<int> &shape, schema::NodeType tensorType)
-    : MetaTensor(type_ptr, shape), tensorType(tensorType) {}
+Tensor::Tensor(const TypePtr &type_ptr, const std::vector<int> &shape, const schema::Format &format,
+               schema::NodeType tensorType)
+    : MetaTensor(type_ptr, shape), format_(format), tensorType(tensorType) {}
 
 Tensor::Tensor(const Tensor &tensor) : MetaTensor(tensor) {
   auto ret = CopyTensor(tensor, true);
@@ -164,12 +166,8 @@ void *LiteTensor::MutableData() const {
   }
   return this->tensor_impl_->Data();
 }
-LiteTensor::~LiteTensor() {
-  delete this->tensor_impl_;
-}
+LiteTensor::~LiteTensor() { delete this->tensor_impl_; }
 
-void LiteTensor::SetTensorImpl(tensor::Tensor *tensor) {
-  this->tensor_impl_ = tensor;
-}
+void LiteTensor::SetTensorImpl(tensor::Tensor *tensor) { this->tensor_impl_ = tensor; }
 }  // namespace tensor
 }  // namespace mindspore

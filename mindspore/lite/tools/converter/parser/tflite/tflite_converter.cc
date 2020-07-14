@@ -20,9 +20,6 @@ namespace mindspore {
 namespace lite {
 TfliteConverter::TfliteConverter() {
   modelParser = new TfliteModelParser();
-  transform = new GraphDefTransform();
 }
-
-TfliteConverter::~TfliteConverter() {}
 }  // namespace lite
 }  // namespace mindspore

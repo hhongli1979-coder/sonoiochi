@@ -152,6 +152,34 @@ TEST_F(InferTest, TestConvNode) {
   MS_LOG(INFO) << "Passed";
 }
 
+TEST_F(InferTest, TestModel) {
+  auto buf = new char *[1];
+  size_t model_size;
+  std::string model_path = "./model.ms";
+  ReadFile(model_path.c_str(), &model_size, buf);
+  ASSERT_NE(nullptr, buf[0]);
+
+  auto model = lite::Model::Import(buf[0], model_size);
+  ASSERT_NE(nullptr, model);
+  auto context = new lite::Context;
+  context->cpuBindMode = lite::NO_BIND;
+  context->deviceCtx.type = lite::DT_CPU;
+  context->threadNum = 4;
+  auto session = session::LiteSession::CreateSession(context);
+  ASSERT_NE(nullptr, session);
+  auto ret = session->CompileGraph(model.get());
+  ASSERT_EQ(lite::RET_OK, ret);
+  auto inputs = session->GetInputs();
+  ASSERT_EQ(inputs.size(), 1);
+  auto inTensor = inputs.front();
+  ASSERT_NE(nullptr, inTensor);
+  (void)inTensor->MutableData();
+  ret = session->RunGraph();
+  ASSERT_EQ(lite::RET_OK, ret);
+  auto outputs = session->GetOutputs();
+  MS_LOG(INFO) << "Passed";
+}
+
 // TEST_F(TrainTest, TestMultiNode) {
 //  auto msGraph = std::make_shared<schema::GraphDefT>();
 //  msGraph->name = "graph";

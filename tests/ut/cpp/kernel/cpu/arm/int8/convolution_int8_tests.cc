@@ -18,7 +18,7 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "tools/lite/common/utils.h"
+#include "mindspore/lite/common/utils.h"
 #include "mindspore/lite/src/backend/arm/int8/convolution_int8.h"
 #include "mindspore/lite/src/backend/arm/int8/convolution_3x3_int8.h"
 #include "mindspore/lite/src/backend/arm/opclib/opclib.h"

@@ -337,16 +337,11 @@ void ConvWinogardFp32(float *input_data, float *weight_data, const float *bias_d
 
 // fp32 conv3x3
 void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_data, float *output_data,
-                 float *tile_buffer, float *block_unit_buffer, float *tmp_dst_buffer, float *tmp_out,
-                 ConvParameter *conv_param) {
+                 float *tile_buffer, float *block_unit_buffer, float *tmp_dst_buffer, ConvParameter *conv_param) {
   // todo
   int thread_count = 1;
   int ic4 = UP_DIV(conv_param->input_channel_, C4NUM);
-  int output_batch = conv_param->output_batch_;
   int output_channel = conv_param->output_channel_;
-  int output_w = conv_param->output_w_;
-  int output_h = conv_param->output_h_;
-
   int out_w_block = UP_DIV(conv_param->output_w_, OUPUT_UNIT);
   int out_h_block = UP_DIV(conv_param->output_h_, OUPUT_UNIT);
   int output_count = out_w_block * out_h_block;
@@ -366,16 +361,9 @@ void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_dat
       IndirectGemmFp32_8x8(tmp_dst_buffer, tile_buffer, transed_weight, NULL, 16, ic4, UP_DIV(output_channel, 4) * 4,
                            UP_DIV(output_channel, 4) * 64 * sizeof(float), 1, 1, 0, 0);
 
-      Conv3x3Fp32OutputTransform(tmp_dst_buffer, tmp_out, bias_data, start_index, real_cal_num, out_w_block,
+      Conv3x3Fp32OutputTransform(tmp_dst_buffer, output_data, bias_data, start_index, real_cal_num, out_w_block,
                                  conv_param);
     }
-  }
-
-  // get real output
-  for (int batch = 0; batch < output_batch; batch++) {
-    // todo
-    // int batch_size = batch * output_channel * output_h * output_w;
-    C4UnpackToHwcFp32(tmp_out, output_data, output_channel, output_h, output_w);
   }
 }
 

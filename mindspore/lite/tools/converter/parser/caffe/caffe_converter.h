@@ -28,7 +28,7 @@ class CaffeConverter : public Converter {
  public:
   CaffeConverter();
 
-  virtual ~CaffeConverter();
+  ~CaffeConverter() override = default;
 };
 }  // namespace mindspore
 
