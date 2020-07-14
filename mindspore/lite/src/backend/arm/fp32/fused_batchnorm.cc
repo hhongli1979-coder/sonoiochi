@@ -21,7 +21,7 @@
 
 #include "src/backend/arm/opclib/opclib.h"
 
-using mindspore::kernel::OP_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_FusedBatchNorm;
 
@@ -74,5 +74,5 @@ kernel::LiteKernel *CpuFusedBatchnormKernelCreator(const std::vector<tensor::Ten
   return kernel;
 }
 
-REG_OP(kCPU, PrimitiveType_FusedBatchNorm, CpuFusedBatchnormKernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_FusedBatchNorm, CpuFusedBatchnormKernelCreator)
 }  // namespace mindspore::kernel

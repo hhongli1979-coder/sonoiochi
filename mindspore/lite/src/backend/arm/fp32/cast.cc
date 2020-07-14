@@ -19,7 +19,7 @@
 
 #include "src/backend/arm/opclib/cast.h"
 
-using mindspore::kernel::OP_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_Cast;
 
@@ -67,5 +67,5 @@ kernel::LiteKernel *CpuCastFp32KernelCreator(const std::vector<tensor::Tensor *>
   return kernel;
 }
 
-REG_OP(kCPU, PrimitiveType_Cast, CpuCastFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_Cast, CpuCastFp32KernelCreator)
 }  // namespace mindspore::kernel

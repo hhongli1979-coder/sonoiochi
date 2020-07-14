@@ -18,7 +18,7 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 
-using mindspore::kernel::OP_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 // using mindspore::lite::REG_OP;
 using mindspore::schema::PrimitiveType_SoftMax;
@@ -58,5 +58,5 @@ kernel::LiteKernel *CpuSoftmaxFp32KernelCreator(const std::vector<tensor::Tensor
   return kernel;
 }
 
-REG_OP(kCPU, PrimitiveType_SoftMax, CpuSoftmaxFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_SoftMax, CpuSoftmaxFp32KernelCreator)
 }  // namespace mindspore::kernel

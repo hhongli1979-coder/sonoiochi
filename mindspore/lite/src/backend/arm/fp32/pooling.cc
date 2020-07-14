@@ -18,7 +18,7 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 
-using mindspore::kernel::OP_ARCH::kCPU;
+using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_Pooling;
 
@@ -56,5 +56,5 @@ kernel::LiteKernel *CpuPoolingFp32KernelCreator(const std::vector<tensor::Tensor
   return kernel;
 }
 
-REG_OP(kCPU, PrimitiveType_Pooling, CpuPoolingFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_Pooling, CpuPoolingFp32KernelCreator)
 }  // namespace mindspore::kernel

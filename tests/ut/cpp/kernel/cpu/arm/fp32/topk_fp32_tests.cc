@@ -42,9 +42,9 @@ TEST_F(TestTopKFp32, TopK) {
   std::vector<tensor::Tensor *> outputs = {&out_tensor0, &out_tensor1};
 
   TopkParameter parameter = {{}, 3, 4, 2, true};
-  kernel::KernelKey desc = {kernel::OP_ARCH::kCPU, schema::PrimitiveType_TopK};
+  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, schema::PrimitiveType_TopK};
   
-  auto creator = lite::KernelRegistry::GetInstance()->GetOpCreator(desc);
+  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
   ASSERT_NE(creator, nullptr);
 
   auto kernel = creator(inputs, outputs, (OpParameter *)(&parameter), nullptr, desc);

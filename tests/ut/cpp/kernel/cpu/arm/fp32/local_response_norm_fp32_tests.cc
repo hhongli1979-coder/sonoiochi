@@ -92,8 +92,8 @@ TEST_F(TestLocalResponseNormFp32, LocalResponseNorm_test) {
   outputs_tensor.push_back(&output0_tensor);
   output0_tensor.SetData(output.data());
 
-  kernel::KernelKey desc = {kernel::OP_ARCH::kCPU, schema::PrimitiveType_LocalResponseNormalization};
-  auto creator = lite::KernelRegistry::GetInstance()->GetOpCreator(desc);
+  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, schema::PrimitiveType_LocalResponseNormalization};
+  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
   ASSERT_NE(creator, nullptr);
   kernel::LiteKernel *kernel = creator(inputs_tensor, outputs_tensor, (OpParameter *)&op_param, nullptr, desc);
   ASSERT_NE(kernel, nullptr);
