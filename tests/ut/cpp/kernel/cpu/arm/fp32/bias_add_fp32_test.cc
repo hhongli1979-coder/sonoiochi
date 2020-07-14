@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#ifdef ENABLE_ARM64
 #include <iostream>
 #include <memory>
 #include "utils/log_adapter.h"
@@ -159,3 +160,4 @@ TEST_F(TestBiasAddFp32, Relu6) {
   }
 }
 }  // namespace mindspore
+#endif
