@@ -44,6 +44,7 @@ STATUS CaffeArgMaxParser::Parse(const caffe::LayerParameter &proto, const caffe:
   attr->topK = argmaxParam.top_k();
   attr->keepDims = true;
 
+  op->primitive = std::make_unique<schema::PrimitiveT>();
   op->primitive->value.value = attr.release();
   op->primitive->value.type = schema::PrimitiveType_ArgMax;
   return RET_OK;

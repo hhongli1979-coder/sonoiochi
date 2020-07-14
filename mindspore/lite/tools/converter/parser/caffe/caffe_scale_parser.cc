@@ -68,7 +68,7 @@ STATUS CaffeScaleParser::Parse(const caffe::LayerParameter &proto, const caffe::
       weightVec->push_back(bias);
     }
   }
-
+  op->primitive = std::make_unique<schema::PrimitiveT>();
   op->primitive->value.value = attr.release();
   op->primitive->value.type = schema::PrimitiveType_Scale;
   return RET_OK;

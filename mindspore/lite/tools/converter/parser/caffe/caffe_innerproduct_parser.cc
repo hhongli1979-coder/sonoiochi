@@ -62,7 +62,7 @@ STATUS CaffeInnerProductParser::Parse(const caffe::LayerParameter &proto, const 
     }
     weightVec->push_back(bias);
   }
-
+  op->primitive = std::make_unique<schema::PrimitiveT>();
   op->primitive->value.value = attr.release();
   op->primitive->value.type = schema::PrimitiveType_FullConnection;
   return RET_OK;
