@@ -18,7 +18,7 @@
 #include "conv_bn_fusion_pass.h"
 #include "securec/include/securec.h"
 #include "include/errorcode.h"
-#include "schema/inner/ms_generated.h"
+#include "schema/inner/model_generated.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
@@ -36,7 +36,7 @@ constexpr const float EPS = 1e-8;
 constexpr const float EPS_DEFAULT_FLOAT = 1e-5;
 constexpr const float POW_NUM = 0.5;
 
-STATUS ConvBNFusionPass::DoFusion(GraphDefT *graph, std::string patternName,
+STATUS ConvBNFusionPass::DoFusion(MetaGraphT *graph, std::string patternName,
                                   std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   return ConvScaleBiasFusionPass::DoFusion(graph, patternName, matchedPath);
 }
@@ -44,15 +44,15 @@ STATUS ConvBNFusionPass::DoFusion(GraphDefT *graph, std::string patternName,
 STATUS ConvBNFusionPass::DefinePattern() {
   auto convOp = std::make_shared<PatternOp>();
   convOp->id = kConvName;
-  convOp->types = {OpT_Conv2D, OpT_DepthwiseConv2D};
+  convOp->types = {schema::PrimitiveType_Conv2D, schema::PrimitiveType_DepthwiseConv2D};
   auto bnOp = std::make_shared<PatternOp>();
   bnOp->id = DST_NAME;
-  bnOp->types = {OpT_FusedBatchNorm, OpT_CaffeBatchNorm};
+  bnOp->types = {schema::PrimitiveType_FusedBatchNorm, schema::PrimitiveType_CaffeBatchNorm};
   bnOp->left = convOp;
 
   std::unique_ptr<FusionPattern> fusionPattern(new (std::nothrow) FusionPattern("ConvBatchNormFusion"));
   if (fusionPattern == nullptr) {
-    MS_LOGE("new fusionPattern failed");
+    MS_LOG(ERROR) << "new fusionPattern failed";
     return RET_ERROR;
   }
   fusionPattern->AddPatternOp(convOp);
@@ -64,9 +64,9 @@ STATUS ConvBNFusionPass::DefinePattern() {
   return RET_OK;
 }
 
-STATUS ConvBNFusionPass::Run(GraphDefT *graph) { return ConvScaleBiasFusionPass::Run(graph); }
+STATUS ConvBNFusionPass::Run(MetaGraphT *graph) { return ConvScaleBiasFusionPass::Run(graph); }
 
-STATUS ConvBNFusionPass::GetTransParam(GraphDefT *graph, std::shared_ptr<Path> bnPath, int32_t kernelNum) {
+STATUS ConvBNFusionPass::GetTransParam(MetaGraphT *graph, std::shared_ptr<Path> bnPath, int32_t kernelNum) {
   MS_ASSERT(graph != nullptr);
   MS_ASSERT(bnPath != nullptr);
 
@@ -74,13 +74,13 @@ STATUS ConvBNFusionPass::GetTransParam(GraphDefT *graph, std::shared_ptr<Path> b
 
   auto status = GetBnWeightTensors(graph, bnPath, kernelNum, bnWeightTensors);
   if (status != RET_OK) {
-    MS_LOGE("GetBnWeightTensors error %d", status);
+    MS_LOG(ERROR) << "GetBnWeightTensors error " << status;
     return status;
   }
-  TensorDefT *meanTensor = bnWeightTensors.meanTensor;
-  TensorDefT *varianceTensor = bnWeightTensors.varianceTensor;
-  TensorDefT *scaleTensor = bnWeightTensors.scaleTensor;
-  TensorDefT *biasTensor = bnWeightTensors.biasTensor;
+  TensorT *meanTensor = bnWeightTensors.meanTensor;
+  TensorT *varianceTensor = bnWeightTensors.varianceTensor;
+  TensorT *scaleTensor = bnWeightTensors.scaleTensor;
+  TensorT *biasTensor = bnWeightTensors.biasTensor;
 
   auto *meanData = reinterpret_cast<float *>(meanTensor->data.data());
   auto *varianceData = reinterpret_cast<float *>(varianceTensor->data.data());
@@ -88,13 +88,13 @@ STATUS ConvBNFusionPass::GetTransParam(GraphDefT *graph, std::shared_ptr<Path> b
   float eps = EPS_DEFAULT_FLOAT;
   status = GetBnEpsilon(graph, bnPath, eps);
   if (status != RET_OK) {
-    MS_LOGE("GetBnEpsilon failed %d", status);
+    MS_LOG(ERROR) << "GetBnEpsilon failed " << status;
     return status;
   }
 
   // cal transScale, tf : scale/sqrt(variance + eps); caffe : 1/sqrt(variance + eps)
   if (memcpy_s(transScale, kernelNum * sizeof(float), varianceData, kernelNum * sizeof(float)) != 0) {
-    MS_LOGE("memcpy_s transScale error");
+    MS_LOG(ERROR) << "memcpy_s transScale error";
     return RET_ERROR;
   }
   // 1/sqrt(variance + eps)
@@ -138,78 +138,76 @@ STATUS ConvBNFusionPass::GetTransParam(GraphDefT *graph, std::shared_ptr<Path> b
 //   bias        --1
 //   estimated_mean  --2
 //   estimated_variance  --3
-STATUS ConvBNFusionPass::GetBnWeightTensors(GraphDefT *graph, std::shared_ptr<Path> bnPath, int32_t kernelNum,
+STATUS ConvBNFusionPass::GetBnWeightTensors(MetaGraphT *graph, std::shared_ptr<Path> bnPath, int32_t kernelNum,
                                             BNWeightTensors &bnWeightTensors) {
   MS_ASSERT(graph != nullptr);
   MS_ASSERT(bnPath != nullptr);
-  auto subGraph = graph->subgraphs.at(bnPath->subGraphIdx).get();
-  auto bnNode = subGraph->nodes.at(bnPath->nodeIdx).get();
+  auto bnNode = graph->nodes.at(bnPath->nodeIdx).get();
   auto bnWeightTensorIdxes = bnNode->inputIndex;
   bnWeightTensorIdxes.erase(bnWeightTensorIdxes.begin());
   if (bnWeightTensorIdxes.size() == CAFFE_BATCHNORM_OP_WEIGHT_NUM) {
-    bnWeightTensors.meanTensor = subGraph->allTensors.at(bnWeightTensorIdxes[CAFFE_BATCHNORM_MEAN_INDEX]).get();
-    bnWeightTensors.varianceTensor = subGraph->allTensors.at(bnWeightTensorIdxes[CAFFE_BATCHNORM_VARIANCE_INDEX]).get();
+    bnWeightTensors.meanTensor = graph->allTensors.at(bnWeightTensorIdxes[CAFFE_BATCHNORM_MEAN_INDEX]).get();
+    bnWeightTensors.varianceTensor = graph->allTensors.at(bnWeightTensorIdxes[CAFFE_BATCHNORM_VARIANCE_INDEX]).get();
   } else if (bnWeightTensorIdxes.size() == TF_BATCHNORM_OP_WEIGHT_NUM) {
-    bnWeightTensors.scaleTensor = subGraph->allTensors.at(bnWeightTensorIdxes[TF_BATCHNORM_SCALE_INDEX]).get();
-    bnWeightTensors.biasTensor = subGraph->allTensors.at(bnWeightTensorIdxes[TF_BATCHNORM_BIAS_INDEX]).get();
-    bnWeightTensors.meanTensor = subGraph->allTensors.at(bnWeightTensorIdxes[TF_BATCHNORM_MEAN_INDEX]).get();
-    bnWeightTensors.varianceTensor = subGraph->allTensors.at(bnWeightTensorIdxes[TF_BATCHNORM_VARIANCE_INDEX]).get();
+    bnWeightTensors.scaleTensor = graph->allTensors.at(bnWeightTensorIdxes[TF_BATCHNORM_SCALE_INDEX]).get();
+    bnWeightTensors.biasTensor = graph->allTensors.at(bnWeightTensorIdxes[TF_BATCHNORM_BIAS_INDEX]).get();
+    bnWeightTensors.meanTensor = graph->allTensors.at(bnWeightTensorIdxes[TF_BATCHNORM_MEAN_INDEX]).get();
+    bnWeightTensors.varianceTensor = graph->allTensors.at(bnWeightTensorIdxes[TF_BATCHNORM_VARIANCE_INDEX]).get();
   } else {
-    MS_LOGE("BatchNorm should has %d or %d weight tensors, current number of weight tensors %zu",
-            CAFFE_BATCHNORM_OP_WEIGHT_NUM, TF_BATCHNORM_OP_WEIGHT_NUM, bnWeightTensorIdxes.size());
+    MS_LOG(ERROR) << "BatchNorm should has " << CAFFE_BATCHNORM_OP_WEIGHT_NUM << " or " << TF_BATCHNORM_OP_WEIGHT_NUM << " weight tensors, current number of weight tensors " << bnWeightTensorIdxes.size();
     return RET_ERROR;
   }
 
   if (bnWeightTensors.meanTensor == nullptr) {
-    MS_LOGE("BatchNorm's mean tensor is nullptr");
+    MS_LOG(ERROR) << "BatchNorm's mean tensor is nullptr";
     return RET_ERROR;
   }
 
   if (bnWeightTensors.varianceTensor == nullptr) {
-    MS_LOGE("BatchNorm's variance tensor is nullptr");
+    MS_LOG(ERROR) << "BatchNorm's variance tensor is nullptr";
     return RET_ERROR;
   }
 
   if (kernelNum != bnWeightTensors.meanTensor->data.size() * sizeof(uint8_t) / sizeof(float)) {
-    MS_LOGE("conv kernel num %u is expected to be equal to mean size(%lu)", kernelNum,
-            bnWeightTensors.meanTensor->data.size() * sizeof(uint8_t) / sizeof(float));
+    MS_LOG(ERROR) << "conv kernel num " << kernelNum << " is expected to be equal to mean size("
+                  << bnWeightTensors.meanTensor->data.size() * sizeof(uint8_t) / sizeof(float) << ")";
     return RET_ERROR;
   }
 
   if (kernelNum != bnWeightTensors.varianceTensor->data.size() * sizeof(uint8_t) / sizeof(float)) {
-    MS_LOGE("conv kernel num %u is expected to be equal to variance size(%lu)", kernelNum,
-            bnWeightTensors.varianceTensor->data.size() * sizeof(uint8_t) / sizeof(float));
+    MS_LOG(ERROR) << "conv kernel num " << kernelNum << " is expected to be equal to mean size("
+                  << bnWeightTensors.meanTensor->data.size() * sizeof(uint8_t) / sizeof(float) << ")";
     return RET_ERROR;
   }
 
   if (bnWeightTensors.scaleTensor != nullptr) {
     if (kernelNum != bnWeightTensors.scaleTensor->data.size() * sizeof(uint8_t) / sizeof(float)) {
-      MS_LOGE("conv kernel num %u is expected to be equal to scale size(%lu)", kernelNum,
-              bnWeightTensors.scaleTensor->data.size() * sizeof(uint8_t) / sizeof(float));
+      MS_LOG(ERROR) << "conv kernel num " << kernelNum << " is expected to be equal to mean size("
+                    << bnWeightTensors.meanTensor->data.size() * sizeof(uint8_t) / sizeof(float) << ")";
       return RET_ERROR;
     }
   }
 
   if (bnWeightTensors.biasTensor != nullptr) {
     if (kernelNum != bnWeightTensors.biasTensor->data.size() * sizeof(uint8_t) / sizeof(float)) {
-      MS_LOGE("conv kernel num %u is expected to be equal to bias size(%lu)", kernelNum,
-              bnWeightTensors.biasTensor->data.size() * sizeof(uint8_t) / sizeof(float));
+      MS_LOG(ERROR) << "conv kernel num " << kernelNum << " is expected to be equal to mean size("
+                    << bnWeightTensors.meanTensor->data.size() * sizeof(uint8_t) / sizeof(float) << ")";
       return RET_ERROR;
     }
   }
   return RET_OK;
 }
 
-STATUS ConvBNFusionPass::GetBnEpsilon(GraphDefT *graph, std::shared_ptr<Path> bnPath, float &eps) {
+STATUS ConvBNFusionPass::GetBnEpsilon(MetaGraphT *graph, std::shared_ptr<Path> bnPath, float &eps) {
   MS_ASSERT(graph != nullptr);
-  auto bnNode = graph->subgraphs.at(bnPath->subGraphIdx)->nodes.at(bnPath->nodeIdx).get();
+  auto bnNode = graph->nodes.at(bnPath->nodeIdx).get();
   MS_ASSERT(bnNode != nullptr);
-  if (bnNode->attr.type == OpT_FusedBatchNorm) {
-    eps = bnNode->attr.AsFusedBatchNorm()->epsilon;
-  } else if (bnNode->attr.type == OpT_CaffeBatchNorm) {
-    eps = bnNode->attr.AsCaffeBatchNorm()->epsilon;
+  if (bnNode->primitive->value.type == schema::PrimitiveType_FusedBatchNorm) {
+    eps = bnNode->primitive->value.AsFusedBatchNorm()->epsilon;
+  } else if (bnNode->primitive->value.type == schema::PrimitiveType_CaffeBatchNorm) {
+    eps = bnNode->primitive->value.AsCaffeBatchNorm()->epsilon;
   } else {
-    MS_LOGE("match pattern has error, %s not BatchNorm node", bnNode->name.c_str());
+    MS_LOG(ERROR) << "match pattern has error, " << bnNode->name.c_str() << " not BatchNorm node";
     return RET_ERROR;
   }
 

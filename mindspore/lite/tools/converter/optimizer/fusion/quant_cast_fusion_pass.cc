@@ -18,23 +18,22 @@
 #include "utils/log_adapter.h"
 #include "securec/include/securec.h"
 #include "utils/log_adapter.h"
-#include "converter/common/graph_util.h"
+#include "tools/converter/common/graph_util.h"
 #include "include/errorcode.h"
-#include "schema/inner/ms_generated.h"
+#include "schema/inner/model_generated.h"
 
 namespace mindspore {
 namespace lite {
 #define kQuantCastMatchPathLen2 2
 #define kQuantCastMatchPathLen3 3
 
-STATUS QuantCastFusionPass::Run(GraphDefT *graph) { return FusionPass::Run(graph); }
+STATUS QuantCastFusionPass::Run(MetaGraphT *graph) { return FusionPass::Run(graph); }
 
-STATUS QuantCastFusionPass::DoFusion(GraphDefT *graph, std::string patternName,
+STATUS QuantCastFusionPass::DoFusion(MetaGraphT *graph, std::string patternName,
                                      std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   MS_ASSERT(graph != nullptr);
   if (matchedPath.size() != kQuantCastMatchPathLen2 && matchedPath.size() != kQuantCastMatchPathLen3) {
-    MS_LOGE("QuantDtypeCastFusion should have %d or %d NodeIndex in matchedPair", kQuantCastMatchPathLen2,
-            kQuantCastMatchPathLen3);
+    MS_LOG(ERROR) << "QuantDtypeCastFusion should have " << kQuantCastMatchPathLen2 << " or " << kQuantCastMatchPathLen3 << " NodeIndex in matchedPair";
     return RET_PARAM_INVALID;
   }
 
@@ -42,43 +41,39 @@ STATUS QuantCastFusionPass::DoFusion(GraphDefT *graph, std::string patternName,
   MS_ASSERT(srcPath != nullptr);
   auto dstPath = matchedPath[kQuantCastDstOp];
   MS_ASSERT(dstPath != nullptr);
-  auto subGraph = graph->subgraphs.at(srcPath->subGraphIdx).get();
-  MS_ASSERT(subGraph != nullptr);
-  auto srcNode = subGraph->nodes.at(srcPath->nodeIdx).get();
+  auto srcNode = graph->nodes.at(srcPath->nodeIdx).get();
   MS_ASSERT(srcNode != nullptr);
-  auto dstNode = subGraph->nodes.at(dstPath->nodeIdx).get();
+  auto dstNode = graph->nodes.at(dstPath->nodeIdx).get();
   MS_ASSERT(dstNode != nullptr);
 
   // todo check
   if (srcNode->inputIndex.empty() && srcNode->outputIndex.empty()) {
-    MS_LOGD("srcNode %s has been removed", srcNode->name.c_str());
+    MS_LOG(DEBUG) << "srcNode " << srcNode->name.c_str() << " has been removed";
     return RET_NO_CHANGE;
   }
   if (dstNode->inputIndex.empty() && dstNode->outputIndex.empty()) {
-    MS_LOGD("dstNode %s has been removed", dstNode->name.c_str());
+    MS_LOG(DEBUG) << "dstNode " << dstNode->name.c_str() << " has been removed";
     return RET_NO_CHANGE;
   }
 
-  auto srcAttr = srcNode->attr.AsQuantDTypeCast();
-  auto dstAttr = dstNode->attr.AsQuantDTypeCast();
+  auto srcAttr = srcNode->primitive->value.AsQuantDTypeCast();
+  auto dstAttr = dstNode->primitive->value.AsQuantDTypeCast();
   MS_ASSERT(srcAttr != nullptr);
   MS_ASSERT(dstAttr != nullptr);
   if (srcAttr->dstT != dstAttr->srcT || srcAttr->srcT != dstAttr->dstT) {
-    MS_LOGE("srcNode and dstNode can not been fused");
+    MS_LOG(ERROR) << "srcNode and dstNode can not been fused";
     return RET_ERROR;
   }
 
-  auto status = IsolateOneWayNode(subGraph, srcPath->nodeIdx);
+  auto status = IsolateOneWayNode(graph, srcPath->nodeIdx);
   if (status != RET_OK) {
-    MS_LOGE("IsolateOneWayNode failed, subGraph: %zu, node: %s, error: %d", srcPath->subGraphIdx, srcNode->name.c_str(),
-            status);
+    MS_LOG(ERROR) << "IsolateOneWayNode failed, node: " << srcNode->name.c_str() << ", error: " << status;
     return status;
   }
 
-  status = IsolateOneWayNode(subGraph, dstPath->nodeIdx);
+  status = IsolateOneWayNode(graph, dstPath->nodeIdx);
   if (status != RET_OK) {
-    MS_LOGE("IsolateOneWayNode failed, subGraph: %zu, node: %s, error: %d", dstPath->subGraphIdx, dstNode->name.c_str(),
-            status);
+    MS_LOG(ERROR) << "IsolateOneWayNode failed, node: " << dstNode->name.c_str() << ", error: " << status;
     return status;
   }
 
@@ -90,15 +85,15 @@ STATUS QuantCastFusionPass::DefinePattern() {
   {
     auto srcOp = std::make_shared<PatternOp>();
     srcOp->id = kQuantCastSrcOp;
-    srcOp->types = {OpT_QuantDTypeCast};
+    srcOp->types = {schema::PrimitiveType_QuantDTypeCast};
     auto dstOp = std::make_shared<PatternOp>();
     dstOp->id = kQuantCastDstOp;
-    dstOp->types = {OpT_QuantDTypeCast};
+    dstOp->types = {schema::PrimitiveType_QuantDTypeCast};
     dstOp->left = srcOp;
 
     std::unique_ptr<FusionPattern> fusionPattern(new (std::nothrow) FusionPattern(kQuantCastFusionPattern));
     if (fusionPattern == nullptr) {
-      MS_LOGE("new fusionPattern failde");
+      MS_LOG(ERROR) << "new fusionPattern failde";
       return RET_ERROR;
     }
     fusionPattern->AddPatternOp(srcOp);
@@ -111,19 +106,19 @@ STATUS QuantCastFusionPass::DefinePattern() {
   {
     auto srcOp = std::make_shared<PatternOp>();
     srcOp->id = kQuantCastSrcOp;
-    srcOp->types = {OpT_QuantDTypeCast};
+    srcOp->types = {schema::PrimitiveType_QuantDTypeCast};
     auto formatOp = std::make_shared<PatternOp>();
     formatOp->id = kFormatTransOp;
-    formatOp->types = {OpT_Nhwc2Nchw, OpT_Nchw2Nhwc};
+    formatOp->types = {schema::PrimitiveType_Nhwc2Nchw, schema::PrimitiveType_Nchw2Nhwc};
     formatOp->left = srcOp;
     auto dstOp = std::make_shared<PatternOp>();
     dstOp->id = kQuantCastDstOp;
-    dstOp->types = {OpT_QuantDTypeCast};
+    dstOp->types = {schema::PrimitiveType_QuantDTypeCast};
     dstOp->left = formatOp;
 
     std::unique_ptr<FusionPattern> fusionPattern(new (std::nothrow) FusionPattern(kQuantCastPassFusionPattern));
     if (fusionPattern == nullptr) {
-      MS_LOGE("new fusionPattern failde");
+      MS_LOG(ERROR) << "new fusionPattern failde";
       return RET_ERROR;
     }
     fusionPattern->AddPatternOp(srcOp);

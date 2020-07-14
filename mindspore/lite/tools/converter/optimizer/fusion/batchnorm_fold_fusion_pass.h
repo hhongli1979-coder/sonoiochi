@@ -35,38 +35,38 @@ class BatchNormFoldFusionPass : public FusionPass {
 
   STATUS DefinePattern() override;
 
-  STATUS DoFusion(GraphDefT *graph, std::string patternName,
+  STATUS DoFusion(MetaGraphT *graph, std::string patternName,
                   std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) override;
 
-  STATUS Run(GraphDefT *graph) override;
+  STATUS Run(MetaGraphT *graph) override;
 
  protected:
-  STATUS FindNodes(GraphDefT *graph, std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath);
-  STATUS CheckPath(GraphDefT *graph, std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath);
+  STATUS FindNodes(MetaGraphT *graph, std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath);
+  STATUS CheckPath(MetaGraphT *graph, std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath);
   STATUS FindTensors();
   STATUS GenNewWeightTensor();
   STATUS GenNewBiasTensor();
-  STATUS IsolateNodes(GraphDefT *graph, std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath);
+  STATUS IsolateNodes(MetaGraphT *graph, std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath);
   void UpdateConvWeights();
   STATUS DeleteConstTensors();
 
  protected:
-  SubGraphDefT *subGraph = nullptr;
-  OpDefT *preConv = nullptr;
-  OpDefT *bnFold = nullptr;
-  OpDefT *mulFold = nullptr;
-  OpDefT *fakeNode = nullptr;
-  OpDefT *convNode = nullptr;
-  OpDefT *addFold = nullptr;
-  TensorDefT *muTensor = nullptr;
-  TensorDefT *sigmaTensor = nullptr;
-  TensorDefT *gammaTensor = nullptr;
-  TensorDefT *betaTensor = nullptr;
-  TensorDefT *oldWeightTensor = nullptr;
+  MetaGraphT *graph = nullptr;
+  CNodeT *preConv = nullptr;
+  CNodeT *bnFold = nullptr;
+  CNodeT *mulFold = nullptr;
+  CNodeT *fakeNode = nullptr;
+  CNodeT *convNode = nullptr;
+  CNodeT *addFold = nullptr;
+  TensorT *muTensor = nullptr;
+  TensorT *sigmaTensor = nullptr;
+  TensorT *gammaTensor = nullptr;
+  TensorT *betaTensor = nullptr;
+  TensorT *oldWeightTensor = nullptr;
   int32_t channelOut = 0;
 
-  std::unique_ptr<TensorDefT> newWeightTensor = nullptr;
-  std::unique_ptr<TensorDefT> newBiasTensor = nullptr;
+  std::unique_ptr<TensorT> newWeightTensor = nullptr;
+  std::unique_ptr<TensorT> newBiasTensor = nullptr;
 
   std::string inputOpName = "Input";
   std::string convPatternOpName1 = "Convolution1";

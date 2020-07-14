@@ -18,7 +18,7 @@
 #define MINDSPORE_PREDICT_MATMUL_BIASADD_FUSION_PASS_H
 
 #include "fusion_pass.h"
-#include "converter/common/graph_util.h"
+#include "tools/converter/common/graph_util.h"
 
 namespace mindspore {
 namespace lite {
@@ -32,43 +32,42 @@ class MatMulBiasAddFusionPass : public FusionPass {
 
   STATUS DefinePattern() override;
 
-  STATUS DoFusion(GraphDefT *graph, std::string patternName,
+  STATUS DoFusion(MetaGraphT *graph, std::string patternName,
                   std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) override;
 
-  STATUS Run(GraphDefT *graph) override;
+  STATUS Run(MetaGraphT *graph) override;
 
  protected:
   STATUS AddFullConnectionBiasTensor(std::shared_ptr<Path> matMulPath, std::shared_ptr<Path> dstPath,
-                                     SubGraphDefT *subGraph);
-  STATUS InsertTransposeNode(std::unique_ptr<SubGraphDefT> &subGraph, std::shared_ptr<Path> matMulPath);
+                                     MetaGraphT *subGraph);
+  STATUS InsertTransposeNode(MetaGraphT *subGraph, std::shared_ptr<Path> matMulPath);
 
  protected:
   bool transA = false;
   bool transB = false;
   size_t id = 0;
 
-  OpDefCopyer TransposeOpCopyer = [](std::unique_ptr<OpDefT> &inOpDef) -> std::unique_ptr<OpDefT> {
-    std::unique_ptr<OpDefT> newOpDef(new (std::nothrow) OpDefT);
+  OpDefCopyer TransposeOpCopyer = [](std::unique_ptr<CNodeT> &inOpDef) -> std::unique_ptr<CNodeT> {
+    std::unique_ptr<CNodeT> newOpDef(new (std::nothrow) CNodeT);
     if (newOpDef == nullptr) {
-      MS_LOGE("new OpDefT failed");
+      MS_LOG(ERROR) << "new OpDefT failed";
       return nullptr;
     }
     newOpDef->name = inOpDef->name;
     newOpDef->quantType = inOpDef->quantType;
-    newOpDef->fmkType = inOpDef->fmkType;
-    newOpDef->attr.type = OpT_Transpose;
+    newOpDef->primitive->value.type = schema::PrimitiveType_Transpose;
     auto transposeParam = new (std::nothrow) TransposeT;
     if (transposeParam == nullptr) {
-      MS_LOGE("new transposeParam failed");
+      MS_LOG(ERROR) << "new transposeParam failed";
       return nullptr;
     }
-    auto inParam = inOpDef->attr.AsTranspose();
+    auto inParam = inOpDef->primitive->value.AsTranspose();
     MS_ASSERT(inParam != nullptr);
     transposeParam->conjugate = inParam->conjugate;
     transposeParam->perm.resize(inParam->perm.size());
     std::transform(inParam->perm.begin(), inParam->perm.end(), transposeParam->perm.begin(),
                    [](const int32_t ele) { return ele; });
-    newOpDef->attr.value = transposeParam;
+    newOpDef->primitive->value.value = transposeParam;
     return std::move(newOpDef);
   };
 };

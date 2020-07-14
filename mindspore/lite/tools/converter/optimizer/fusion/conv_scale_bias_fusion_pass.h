@@ -13,10 +13,10 @@
 namespace mindspore {
 namespace lite {
 struct BNWeightTensors {
-  TensorDefT *meanTensor = nullptr;
-  TensorDefT *varianceTensor = nullptr;
-  TensorDefT *scaleTensor = nullptr;
-  TensorDefT *biasTensor = nullptr;
+  TensorT *meanTensor = nullptr;
+  TensorT *varianceTensor = nullptr;
+  TensorT *scaleTensor = nullptr;
+  TensorT *biasTensor = nullptr;
 };
 
 class ConvScaleBiasFusionPass : public FusionPass {
@@ -30,32 +30,32 @@ class ConvScaleBiasFusionPass : public FusionPass {
   // 1. generate biasTensor according to BN weightTensor
   // 2. change attr of conv
   // 3. delete BN node
-  STATUS DoFusion(GraphDefT *graph, std::string patternName,
+  STATUS DoFusion(MetaGraphT *graph, std::string patternName,
                   std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) override;
 
-  STATUS Run(GraphDefT *graph) override;
+  STATUS Run(MetaGraphT *graph) override;
 
  protected:
   // call GetTransParam() and CalConvWeightTensors()
-  STATUS GenConvWeightTensors(GraphDefT *graph, std::shared_ptr<Path> convPath, std::shared_ptr<Path> dstPath);
+  STATUS GenConvWeightTensors(MetaGraphT *graph, std::shared_ptr<Path> convPath, std::shared_ptr<Path> dstPath);
 
   // fill this->transScale and this->transBias
-  virtual STATUS GetTransParam(GraphDefT *graph, std::shared_ptr<Path> dstPath, int32_t kernelNum) = 0;
+  virtual STATUS GetTransParam(MetaGraphT *graph, std::shared_ptr<Path> dstPath, int32_t kernelNum) = 0;
 
   // fill this->newWeightTensor and this->newBiasTensor according to this->transScale and this->transBias
-  STATUS CalConvWeightTensors(GraphDefT *graph, std::shared_ptr<Path> convPath, int32_t kernelNum);
+  STATUS CalConvWeightTensors(MetaGraphT *graph, std::shared_ptr<Path> convPath, int32_t kernelNum);
 
-  STATUS CalNewWeightTensor(TensorDefT *oldWeightTensor, const int32_t kernelNum, const size_t kernelSize);
+  STATUS CalNewWeightTensor(TensorT *oldWeightTensor, const int32_t kernelNum, const size_t kernelSize);
 
-  STATUS CalNewBiasTensor(TensorDefT *oldWeightTensor, TensorDefT *oldBiasTensor, const int32_t kernelNum);
+  STATUS CalNewBiasTensor(TensorT *oldWeightTensor, TensorT *oldBiasTensor, const int32_t kernelNum);
 
  protected:
   float *transScale = nullptr;
   float *transBias = nullptr;
   float *newWeightData = nullptr;
   float *newBiasData = nullptr;
-  std::unique_ptr<TensorDefT> newWeightTensor = nullptr;
-  std::unique_ptr<TensorDefT> newBiasTensor = nullptr;
+  std::unique_ptr<TensorT> newWeightTensor = nullptr;
+  std::unique_ptr<TensorT> newBiasTensor = nullptr;
 };
 }  // namespace lite
 }  // namespace mindspore

@@ -29,18 +29,18 @@ class ConvBiasAddFusionPass : public FusionPass {
 
   STATUS DefinePattern() override;
 
-  STATUS DoFusion(GraphDefT *graph, std::string patternName,
+  STATUS DoFusion(MetaGraphT *graph, std::string patternName,
                   std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) override;
 
-  STATUS Run(GraphDefT *graph) override;
+  STATUS Run(MetaGraphT *graph) override;
 
  protected:
   // gen this->newBiasTensor if conv has no bias before
-  STATUS GenConvBiasTensor(std::shared_ptr<Path> convPath, std::shared_ptr<Path> dstPath, SubGraphDefT *subGraph);
+  STATUS GenConvBiasTensor(std::shared_ptr<Path> convPath, std::shared_ptr<Path> dstPath, MetaGraphT *graph);
 
  protected:
   float *newBiasData = nullptr;
-  std::unique_ptr<TensorDefT> newBiasTensor = nullptr;
+  std::unique_ptr<TensorT> newBiasTensor = nullptr;
 };
 }  // namespace lite
 }  // namespace mindspore
