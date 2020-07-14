@@ -41,11 +41,9 @@ void Im2ColPackUnitInt8(uint8_t *input_data, int8_t *packed_input, int real_cal_
 
 void Conv1x1InputPackFp32(const float *src, float *dst, ConvParameter *conv_param);
 
+void Pack1x1WeightFp32(float *weight_data, float *packed_weight, ConvParameter *conv_param);
+
 void PackInputToC8Int8(const uint8_t *input_data, int16_t *packed_input, ConvParameter *conv_param);
-
-void StrassenPackA(const float *src, float *dst, int row, int col, int stride);
-
-void StrassenPackB(const float *src, float *dst, int row, int col, int stride);
 
 void PackWeightFp32(float *weight_data, ConvParameter *conv_param, float *packed_weight);
 
@@ -54,6 +52,8 @@ void PackWeightInt8(uint8_t *weight_data, ConvParameter *conv_param, int8_t *pac
 void PackWeightToC8Int8(const uint8_t *origin_weight_data, int16_t *packed_weight_data, ConvParameter *conv_param);
 
 void PackNHWCToC4Fp32(const float *src, float *dst, int batch, int plane, int channel);
+
+void PackNCHWToC4Fp32(const float *src, float *dst, int batch, int plane, int channel);
 
 inline void UnpackHwcToChwFp32(float *src_ptr, float *dst_ptr, int channel, int h, int w) {
   int cur = 0;

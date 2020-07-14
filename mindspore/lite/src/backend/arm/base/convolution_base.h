@@ -54,7 +54,9 @@ class ConvolutionBaseCPUKernel : public LiteKernel {
  public:
   ConvolutionBaseCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                            const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {};
+      : LiteKernel(parameter, inputs, outputs) {
+    conv_param_ = ((ConvParameter *)opParameter);
+  };
   ~ConvolutionBaseCPUKernel() override {
     if (bias_data_ != nullptr) {
       free(bias_data_);
@@ -67,7 +69,9 @@ class ConvolutionBaseCPUKernel : public LiteKernel {
   int Run() override { return 0; };
 
  protected:
-  void *bias_data_;
+  int thread_count_{};
+  void *bias_data_{};
+  ConvParameter *conv_param_;
 };
 void InitConvParam(ConvParameter *conv_param);
 

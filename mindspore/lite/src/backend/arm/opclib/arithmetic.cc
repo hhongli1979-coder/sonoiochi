@@ -108,3 +108,55 @@ void BroadcastDiv(float *input0, float *input1, float *tile_input0, float *tile_
   TileDimensions(input0, input1, tile_input0, tile_input1, param);
   ElementDiv(tile_input0, tile_input1, output, element_size);
 }
+
+void ElementLogicalNot(float *input0, float *input1, float *output, int element_size) {
+  int i;
+  for (i = 0; i < element_size; i++) {
+    output[i] = (float)((bool)input0[i] & (bool)input1[i]);
+  }
+}
+
+void BroadcastLogicalNot(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                         int element_size, ArithmeticParameter *param) {
+  TileDimensions(input0, input1, tile_input0, tile_input1, param);
+  ElementLogicalNot(tile_input0, tile_input1, output, element_size);
+}
+
+void ElementLogicalOr(float *input0, float *input1, float *output, int element_size) {
+  int i;
+  for (i = 0; i < element_size; i++) {
+    output[i] = (float)((bool)input0[i] | (bool)input1[i]);
+  }
+}
+
+void BroadcastLogicalOr(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                        int element_size, ArithmeticParameter *param) {
+  TileDimensions(input0, input1, tile_input0, tile_input1, param);
+  ElementLogicalOr(tile_input0, tile_input1, output, element_size);
+}
+
+void ElementMaximum(float *input0, float *input1, float *output, int element_size) {
+  int i;
+  for (i = 0; i < element_size; i++) {
+    output[i] = input0[i] > input1[i] ? input0[i] : input1[i];
+  }
+}
+
+void BroadcastMaximum(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                        int element_size, ArithmeticParameter *param) {
+  TileDimensions(input0, input1, tile_input0, tile_input1, param);
+  ElementMaximum(tile_input0, tile_input1, output, element_size);
+}
+
+void ElementMinimum(float *input0, float *input1, float *output, int element_size) {
+  int i;
+  for (i = 0; i < element_size; i++) {
+    output[i] = input0[i] > input1[i] ? input1[i] : input0[i];
+  }
+}
+
+void BroadcastMinimum(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                        int element_size, ArithmeticParameter *param) {
+  TileDimensions(input0, input1, tile_input0, tile_input1, param);
+  ElementMinimum(tile_input0, tile_input1, output, element_size);
+}

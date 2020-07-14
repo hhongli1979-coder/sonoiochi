@@ -32,6 +32,7 @@
 #include "backend/arm/opclib/arithmetic_self.h"
 #include "schema/model_generated.h"
 #include "backend/arm/opclib/arg_min_max.h"
+#include "backend/arm/opclib/pad.h"
 #include "backend/arm/opclib/cast.h"
 #include "backend/arm/opclib/concat.h"
 #include "utils/log_adapter.h"
@@ -257,6 +258,17 @@ ReduceParameter *PopulateReduceParameter(const schema::Primitive *primitive) {
   parameter->num_axes_ = 0;  // axisVector->size();
   parameter->mode_ = static_cast<int>(reduce->mode());
   return parameter.release();
+}
+
+PadParameter *PopulatePadParameter(const schema::Primitive *primitive) {
+  std::unique_ptr<PadParameter> parameter(new PadParameter);
+  auto param = primitive->value_as_Pad();
+  auto size = param->paddings()->size();
+  parameter->ori_size_ = size;
+  auto valid_size = size <= 8 ? size : 8;
+  for (size_t i = 0; i < valid_size; i++) {
+    parameter->paddings[i] = (*(param->paddings()))[i];
+  }
 }
 
 ActivationParameter *PopulateActivationParameter(const schema::Primitive *primitive) {

@@ -46,7 +46,7 @@ class Convolution3x3CPUKernel : public ConvolutionBaseCPUKernel {
   int Run() override;
   float * ChooseInput();
   void InitTmpBuffer();
-  int CheckLayout(tensor::Tensor *input_tensor);
+  static int CheckLayout(tensor::Tensor *input_tensor);
 
  private:
   int ic_remainder_{};

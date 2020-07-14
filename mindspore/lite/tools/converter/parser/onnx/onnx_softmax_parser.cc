@@ -23,7 +23,7 @@ STATUS OnnxSoftMaxParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto& attribute_name = onnx_node_attr.name();
     if (attribute_name == "axis") {
-      attr->axis = static_cast<int_32>(onnx_node_attr.i());
+      attr->axis = static_cast<int32_t>(onnx_node_attr.i());
     }
   }
   if (op != nullptr) {

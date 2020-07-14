@@ -53,4 +53,20 @@ void BroadcastSub(float *input0, float *input1, float *tile_input0, float *tile_
 void ElementDiv(float *input0, float *input1, float *output, int element_size);
 void BroadcastDiv(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output, int element_size,
                   ArithmeticParameter *param);
+
+void ElementLogicalNot(float *input0, float *input1, float *output, int element_size);
+void BroadcastLogicalNot(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                         int element_size, ArithmeticParameter *param);
+
+void ElementLogicalOr(float *input0, float *input1, float *output, int element_size);
+void BroadcastLogicalOr(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                        int element_size, ArithmeticParameter *param);
+
+void ElementMaximum(float *input0, float *input1, float *output, int element_size);
+void BroadcastMaximum(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                      int element_size, ArithmeticParameter *param);
+
+void ElementMinimum(float *input0, float *input1, float *output, int element_size);
+void BroadcastMinimum(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                      int element_size, ArithmeticParameter *param);
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_H

@@ -25,6 +25,10 @@
 
 using mindspore::schema::PrimitiveType_Add;
 using mindspore::schema::PrimitiveType_Div;
+using mindspore::schema::PrimitiveType_LogicalNot;
+using mindspore::schema::PrimitiveType_LogicalOr;
+using mindspore::schema::PrimitiveType_Maximum;
+using mindspore::schema::PrimitiveType_Minimum;
 using mindspore::schema::PrimitiveType_Mul;
 using mindspore::schema::PrimitiveType_Sub;
 
@@ -54,6 +58,22 @@ class ArithmeticCPUKernel : public LiteKernel {
       case PrimitiveType_Div:
         arithmetic_run_ = ElementDiv;
         arithmetic_broadcast_run_ = BroadcastDiv;
+        break;
+      case PrimitiveType_LogicalNot:
+        arithmetic_run_ = ElementLogicalNot;
+        arithmetic_broadcast_run_ = BroadcastLogicalNot;
+        break;
+      case PrimitiveType_LogicalOr:
+        arithmetic_run_ = ElementLogicalOr;
+        arithmetic_broadcast_run_ = BroadcastLogicalOr;
+        break;
+      case PrimitiveType_Maximum:
+        arithmetic_run_ = ElementMaximum;
+        arithmetic_broadcast_run_ = BroadcastMaximum;
+        break;
+      case PrimitiveType_Minimum:
+        arithmetic_run_ = ElementMinimum;
+        arithmetic_broadcast_run_ = BroadcastMinimum;
         break;
       default:
         MS_LOG(ERROR) << "Error Operator type " << parameter->type;

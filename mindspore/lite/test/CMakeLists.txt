@@ -158,6 +158,7 @@ set(TEST_KERNEL_SRC
         ${LITE_DIR}/src/backend/arm/fp32/local_response_norm.cc
         ${LITE_DIR}/src/backend/arm/fp32/floor.cc
         ${LITE_DIR}/src/backend/arm/fp32/gather.cc
+        ${LITE_DIR}/src/backend/arm/fp32/pad.cc
         ${LITE_DIR}/src/backend/arm/opclib/pack.cc
         ${LITE_DIR}/src/backend/arm/opclib/reshape.cc
         ${LITE_DIR}/src/backend/arm/opclib/concat.cc
@@ -173,6 +174,7 @@ set(TEST_KERNEL_SRC
         ${LITE_DIR}/src/backend/arm/opclib/strassen_matmul.cc
         ${LITE_DIR}/src/backend/arm/opclib/winograd_transform.cc
         ${LITE_DIR}/src/backend/arm/opclib/conv.cc
+        ${LITE_DIR}/src/backend/arm/opclib/conv_depthwise.cc
         ${LITE_DIR}/src/backend/arm/opclib/arithmetic.cc
         ${LITE_DIR}/src/backend/arm/opclib/fullconnection.cc
         ${LITE_DIR}/src/backend/arm/opclib/quantization/quantize.cc
@@ -191,6 +193,7 @@ set(TEST_KERNEL_SRC
         ${LITE_DIR}/src/backend/arm/int8/convolution_3x3_int8.cc
         ${LITE_DIR}/src/backend/arm/int8/concat_int8.cc
         ${LITE_DIR}/src/backend/arm/opclib/floor.cc
+        ${LITE_DIR}/src/backend/arm/opclib/pad.cc
         )
 
 if (SUPPORT_GPU)
@@ -269,6 +272,7 @@ set(TEST_SRC
         ${TEST_DIR}/device/cpu/arm/infer_test.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/floor_fp32_test.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/gather_fp32_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/pad_fp32_tests.cc
         ${TEST_DIR}../../../../mindspore/ccsrc/tools/lite/common/utils.cc
         ${LITE_DIR}/common/file_utils.cc
 )

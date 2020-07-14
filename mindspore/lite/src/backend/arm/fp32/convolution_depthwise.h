@@ -29,14 +29,18 @@ class ConvolutionDepthwiseCPUKernel : public ConvolutionBaseCPUKernel {
       : ConvolutionBaseCPUKernel(parameter, inputs, outputs) {
     conv_param_ = (ConvParameter *)parameter;
   };
-  ~ConvolutionDepthwiseCPUKernel() override { delete conv_param_; };
+  ~ConvolutionDepthwiseCPUKernel() override {
+    delete conv_param_;
+    free(packed_weight_);
+  };
   void InitKernel(const CNodePtr &kernel_node);
   int Init() override;
   int ReSize() override;
   int Run() override;
 
  private:
-  ConvParameter *conv_param_{};
+  ConvParameter *conv_param_;
+  float *packed_weight_;
 };
 }  // namespace mindspore::kernel
 

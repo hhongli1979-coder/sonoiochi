@@ -27,14 +27,13 @@ using mindspore::schema::PrimitiveType_Conv2D;
 namespace mindspore::kernel {
 int ConvolutionFP16CPUKernel::Init() {
   ConvolutionBaseCPUKernel::Init();
-  auto conv_param = (ConvParameter *)opParameter;
   int tile_num = 8;
   int inchannel_block = 4;
-  int kernel_h = conv_param->kernel_h_;
-  int kernel_w = conv_param->kernel_w_;
-  int in_batch = conv_param->input_batch_;
-  int in_channel = conv_param->input_channel_;
-  int out_channel = conv_param->output_channel_;
+  int kernel_h = conv_param_->kernel_h_;
+  int kernel_w = conv_param_->kernel_w_;
+  int in_batch = conv_param_->input_batch_;
+  int in_channel = conv_param_->input_channel_;
+  int out_channel = conv_param_->output_channel_;
   int oc8 = UP_DIV(out_channel, C8NUM);
   int kernel_block = UP_DIV(out_channel, tile_num);
   int channel_block = UP_DIV(in_channel, inchannel_block);
@@ -59,23 +58,23 @@ int ConvolutionFP16CPUKernel::Init() {
 
   // malloc packed_inputs
   int cal_num = 16;
-  int output_count = conv_param->output_h_ * conv_param->output_w_;
+  int output_count = conv_param_->output_h_ * conv_param_->output_w_;
   int output_tile_count = UP_DIV(output_count, cal_num);
   int unit_size = kernel_plane * channel_block * C4NUM;
   int packed_input_size = output_tile_count * cal_num * unit_size;
-  packed_input_ = (float16_t *)malloc(in_batch * packed_input_size * sizeof(float16_t));
+  packed_input_ = reinterpret_cast<float16_t *>(malloc(in_batch * packed_input_size * sizeof(float16_t)));
   memset(packed_input_, 0, in_batch * packed_input_size * sizeof(float16_t));
   ic_remainder_ = in_channel % C4NUM;
   if (ic_remainder_ != 0) {
-    size_t nhwc4_input_size = channel_block * C4NUM * conv_param->input_batch_ * conv_param->input_h_ *
-                              conv_param->input_w_ * sizeof(float16_t);
+    size_t nhwc4_input_size = channel_block * C4NUM * conv_param_->input_batch_ * conv_param_->input_h_ *
+      conv_param_->input_w_ * sizeof(float16_t);
     nhwc4_input_ = reinterpret_cast<float16_t *>(malloc(nhwc4_input_size));
     memset(nhwc4_input_, 0, nhwc4_input_size);
   } else {
     // do nothing
   }
 
-  tmp_output_block_ = (float16_t *)malloc(cal_num * out_channel * sizeof(float16_t));
+  tmp_output_block_ = reinterpret_cast<float16_t *>(malloc(cal_num * out_channel * sizeof(float16_t)));
   return 0;
 }
 
@@ -102,11 +101,10 @@ int ConvolutionFP16CPUKernel::CheckLayout(tensor::Tensor *input_tensor) {
 }
 
 float16_t *ConvolutionFP16CPUKernel::ChooseInput() {
-  auto conv_param = (ConvParameter *)opParameter;
-  int in_batch = conv_param->input_batch_;
-  int in_h = conv_param->input_h_;
-  int in_w = conv_param->input_w_;
-  int in_channel = conv_param->input_channel_;
+  int in_batch = conv_param_->input_batch_;
+  int in_h = conv_param_->input_h_;
+  int in_w = conv_param_->input_w_;
+  int in_channel = conv_param_->input_channel_;
 
   auto input_tensor = inputs_.at(kInputIndex);
   auto ret = CheckLayout(input_tensor);
@@ -137,33 +135,7 @@ int ConvolutionFP16CPUKernel::Run() {
   auto output_addr = reinterpret_cast<float16_t *>(outputs_.at(kOutputIndex)->Data());
 
   ConvFp16(input_addr, packed_input_, packed_weight_, reinterpret_cast<float16_t *>(bias_data_), tmp_output_block_,
-           output_addr, ((ConvParameter *)opParameter));
+           output_addr, conv_param_);
   return 0;
-}
-
-kernel::LiteKernel *CpuConvFp16KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                             const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
-                                             const lite::Context *ctx, const kernel::KernelKey &desc) {
-  MS_ASSERT(opParameter != nullptr);
-  MS_ASSERT(desc.type == schema::PrimitiveType_Conv2D);
-  //  parameter->name = opDef.name()->str().data();
-  //  parameter->type = opDef.attr_type();
-  auto *kernel = new ConvolutionFP16CPUKernel((OpParameter *)opParameter, inputs, outputs);
-  auto ret = kernel->InferShape();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "InferShape kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
-    delete kernel;
-    return nullptr;
-  }
-
-  ret = kernel->Init();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
-    delete kernel;
-    return nullptr;
-  }
-  return kernel;
 }
 }  // namespace mindspore::kernel

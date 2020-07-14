@@ -19,7 +19,6 @@
 #include <string>
 #include <memory>
 #include "mindspore/lite/tools/converter/converter.h"
-#include "mindspore/lite/tools/common/module_registry.h"
 #include "mindspore/lite/tools/converter/parser/onnx/onnx_model_parser.h"
 #include "mindspore/lite/tools/converter/graphdef_transform.h"
 

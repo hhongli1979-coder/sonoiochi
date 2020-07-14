@@ -259,6 +259,27 @@ class Rank : public Primitive {
   const schema::Rank *RankAttribute() const { return this->primitive->value_as_Rank(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
+
+class Pad : public Primitive {
+ public:
+  explicit Pad(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::Pad *PadAttribute() const { return this->primitive->value_as_Pad(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) const override;
+};
+
+class Gather : public Primitive {
+ public:
+  explicit Gather(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::Gather *GatherAttribute() const { return this->primitive->value_as_Gather(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) const override;
+};
+
+class LocalResponseNormalization: public Primitive {
+ public:
+  explicit LocalResponseNormalization(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::LocalResponseNormalization *LocalResponseNormalizationAttribute() const { return this->primitive->value_as_LocalResponseNormalization(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) const override;
+};
 }  // namespace mindspore::lite
 
 #endif  // LITE_OPS_H

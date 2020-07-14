@@ -48,7 +48,7 @@ class OnnxModelParser : public ModelParser {
   STATUS SetGraphOutputTensor(const onnx::GraphProto &onnx_graph, schema::MetaGraphT *graph, TensorCache *tensor_cache);
   STATUS AddTensorCache(const onnx::ValueInfoProto &proto, schema::TensorT *tensor);
   STATUS ParseOnnxNodeToDstOp(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *dst_op,
-                              schema::Tensor *dst_tensor, TensorCache *tensor_cache);
+                              schema::TensorT *dst_tensor, TensorCache *tensor_cache);
   void ParseOnnxGemmNode(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::MetaGraphT *graph,
                          TensorCache *tensor_cache);
   STATUS ParseOnnxGivenFillNode(const onnx::NodeProto &onnx_node, TensorCache *tensor_cache);

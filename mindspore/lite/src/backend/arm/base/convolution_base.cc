@@ -15,25 +15,29 @@
  */
 
 #include "src/backend/arm/base/convolution_base.h"
+#include "src/backend/arm/fp32/convolution.h"
+#include "src/backend/arm/fp32/convolution_1x1.h"
+#include "src/backend/arm/fp32/convolution_3x3.h"
 #include "schema/model_generated.h"
 #include "src/kernel_factory.h"
 
+using mindspore::lite::KernelRegistrar;
 using mindspore::schema::ActivationType;
 using mindspore::schema::PadMode;
-using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_Conv2D;
 
 namespace mindspore::kernel {
 int ConvolutionBaseCPUKernel::Init() {
-  auto conv_param = (ConvParameter *)opParameter;
-  conv_param->input_batch_ = this->inputs_.front()->shape().at(kNHWC_N);
-  conv_param->input_h_ = this->inputs_.front()->shape().at(kNHWC_H);
-  conv_param->input_w_ = this->inputs_.front()->shape().at(kNHWC_W);
-  conv_param->input_channel_ = this->inputs_.front()->shape().at(kNHWC_C);
-  conv_param->output_batch_ = this->outputs_.front()->shape().at(kNHWC_N);
-  conv_param->output_h_ = this->outputs_.front()->shape().at(kNHWC_H);
-  conv_param->output_channel_ = this->inputs_.front()->shape().at(kNHWC_W);
-  conv_param->output_channel_ = this->inputs_.front()->shape().at(kNHWC_C);
+  thread_count_ = 1;
+  conv_param_ = reinterpret_cast<ConvParameter *>(opParameter);
+  conv_param_->input_batch_ = this->inputs_.front()->shape().at(kNHWC_N);
+  conv_param_->input_h_ = this->inputs_.front()->shape().at(kNHWC_H);
+  conv_param_->input_w_ = this->inputs_.front()->shape().at(kNHWC_W);
+  conv_param_->input_channel_ = this->inputs_.front()->shape().at(kNHWC_C);
+  conv_param_->output_batch_ = this->outputs_.front()->shape().at(kNHWC_N);
+  conv_param_->output_h_ = this->outputs_.front()->shape().at(kNHWC_H);
+  conv_param_->output_channel_ = this->inputs_.front()->shape().at(kNHWC_W);
+  conv_param_->output_channel_ = this->inputs_.front()->shape().at(kNHWC_C);
 
   return 0;
 }
@@ -66,7 +70,7 @@ int ConvolutionBaseCPUKernel::InferShape() {
   out_shape.at(kNHWC_C) = weight_tensor->shape()[kNHWC_N];
   out_tensor->set_shape(out_shape);
   out_tensor->set_data_type(input_tensor->data_type());
-  auto conv_param = (ConvParameter *)opParameter;
+  auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
   conv_param->output_h_ = output_h;
   conv_param->output_w_ = output_w;
   return 0;
@@ -116,4 +120,48 @@ void CalculateOutActivationRange(uint8_t &out_min, uint8_t &out_max, ConvParamet
   conv_param->quant_arg_.out_act_min_ = minimum;
   conv_param->quant_arg_.out_act_max_ = maximum;
 }
+
+kernel::LiteKernel *CpuConvFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
+                                             const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter) {
+  auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
+  int kernel_h = conv_param->kernel_h_;
+  int kernel_w = conv_param->kernel_w_;
+  int stride_h = conv_param->stride_h_;
+  int stride_w = conv_param->stride_w_;
+  // todo other conv type
+  if (kernel_h == 1 && kernel_w == 1) {
+    auto kernel = new (std::nothrow) Convolution1x1CPUKernel(opParameter, inputs, outputs);
+    return kernel;
+  } else if (kernel_h == 3 && kernel_w == 3 && stride_h == 1 && stride_w == 1) {
+    auto kernel = new (std::nothrow) Convolution3x3CPUKernel(opParameter, inputs, outputs);
+    return kernel;
+  } else {
+    auto kernel = new (std::nothrow) ConvolutionCPUKernel(opParameter, inputs, outputs);
+    return kernel;
+  }
+  return nullptr;
+}
+
+kernel::LiteKernel *CpuConvKernelCreator(const std::vector<tensor::Tensor *> &inputs,
+                                         const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                         const lite::Context *ctx, const kernel::KernelKey &desc) {
+  MS_ASSERT(opParameter != nullptr);
+  MS_ASSERT(desc.type == schema::PrimitiveType_Conv2D);
+
+  // todo quant conv && other conv type
+  auto kernel = CpuConvFp32KernelCreator(inputs, outputs, opParameter);
+  if (kernel == nullptr) {
+    MS_LOG(ERROR) << "kernel is nullptr.";
+    return nullptr;
+  }
+  auto ret = kernel->Init();
+  if (0 != ret) {
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
+    return nullptr;
+  }
+  return kernel;
+}
+
+REG_OP(kCPU, PrimitiveType_Conv2D, CpuConvKernelCreator)
 }  // namespace mindspore::kernel

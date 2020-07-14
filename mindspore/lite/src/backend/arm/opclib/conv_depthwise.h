@@ -17,20 +17,12 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_DEPTHWISE_H
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_DEPTHWISE_H
 
-#include "src/backend/arm/opclib/op_base.h"
 #include "src/backend/arm/opclib/conv_parameter.h"
 
-struct Border{
-  int left;
-  int right;
-  int top;
-  int bottom;
-};
-
-void DwConv(float *input_data, float *weight_data, float *bias_data, float *output_data,
+void DwConv(const float *input_data, const float *weight_data, const float *bias_data, float *output_data,
             ConvParameter *conv_param);
 
-//void DwConvTmp(const float *input_data, const float *weight_data, const float *bias_data, float *output_data,
-//               ConvParameter *conv_param);
+void DwConvC4(const float *input_data, const float *weight_data, const float *bias_data, float *output_data,
+               ConvParameter *conv_param);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_DEPTHWISE_H
