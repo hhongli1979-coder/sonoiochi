@@ -153,7 +153,8 @@ LayoutConvertor LayoutTransformInt8(FormatConvertOption option, const void *src,
   return nullptr;
 }
 
-LayoutConvertor LayoutTransform(TypeId data_type, FormatConvertOption option, const void *src, void *dst, int batch,
+LayoutConvertor
+LayoutTransform(TypeId data_type, FormatConvertOption option, const void *src, void *dst, int batch,
                                 int plane, int channel) {
   // todo
   switch (data_type) {

@@ -250,6 +250,9 @@ TEST_F(TestConvolutionFp32, Conv3x3Test1) {
   int output_batch = conv_param->output_batch_;
   int output_h = conv_param->output_h_;
   int output_w = conv_param->output_w_;
+  int in_channel = conv_param->input_channel_;
+  int in_batch = conv_param->input_batch_;
+  int in_plane = conv_param->input_h_ * conv_param->input_w_;
   int ic4 = UP_DIV(conv_param->input_channel_, C4NUM);
   int oc4 = UP_DIV(conv_param->output_channel_, C4NUM);
 
@@ -281,12 +284,22 @@ TEST_F(TestConvolutionFp32, Conv3x3Test1) {
   memset(transformed_weight_data, 0, transformed_size * sizeof(float));
   kernel::ProcessFilter(weight_data, transformed_weight_data, conv_param);
 
+  // bias
+  auto bias_data = reinterpret_cast<float *>(malloc(UP_DIV(conv_param->output_channel_, 8) * 8 * sizeof(float)));
+  memset(bias_data, 0, UP_DIV(conv_param->output_channel_, 8) * 8 * sizeof(float));
+
   // input
   size_t input_size;
   std::string input_path = "./test_data/conv/convfp32_input_1_28_28_3.bin";
   auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
-  auto bias_data = reinterpret_cast<float *>(malloc(UP_DIV(conv_param->output_channel_, 8) * 8 * sizeof(float)));
-  memset(bias_data, 0, UP_DIV(conv_param->output_channel_, 8) * 8 * sizeof(float));
+  size_t new_input_size = input_size / sizeof(float) / conv_param->input_channel_ * ic4 * C4NUM;
+  auto new_input_data = new float[new_input_size];
+  for (int b = 0; b < in_batch; b++) {
+    for (int i = 0; i < in_plane; i++) {
+      memcpy(new_input_data + (b * in_plane + i) * ic4 * 4, input_data + (b * in_plane + i) * in_channel,
+             in_channel * sizeof(float));
+    }
+  }
 
   // output
   size_t output_data_size =
@@ -298,15 +311,15 @@ TEST_F(TestConvolutionFp32, Conv3x3Test1) {
   uint64_t time_avg = 0;
   // warm up loop
   for (int i = 0; i < 3; i++) {
-    Conv3x3Fp32(input_data, transformed_weight_data, bias_data, tmp_out, tile_buffer, block_unit_buffer, tmp_dst_buffer,
-                conv_param);
+    Conv3x3Fp32(new_input_data, transformed_weight_data, bias_data, tmp_out, tile_buffer, block_unit_buffer,
+                tmp_dst_buffer, conv_param);
   }
 
   int loop_count = 100;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
-    Conv3x3Fp32(input_data, transformed_weight_data, bias_data, tmp_out, tile_buffer, block_unit_buffer, tmp_dst_buffer,
-                conv_param);
+    Conv3x3Fp32(new_input_data, transformed_weight_data, bias_data, tmp_out, tile_buffer, block_unit_buffer,
+                tmp_dst_buffer, conv_param);
   }
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;
@@ -335,6 +348,7 @@ TEST_F(TestConvolutionFp32, Conv3x3Test1) {
   delete conv_param;
   delete input_data;
   delete weight_data;
+  delete[] new_input_data;
   delete[] output_data;
   delete[] transformed_weight_data;
   MS_LOG(INFO) << "TestConvolutionFp32 Conv3x3 Test1 passed";
@@ -587,7 +601,6 @@ TEST_F(TestConvolutionFp32, Conv1x1Test2) {
   int total_size = Conv1x1TestInit2(&inputs_, &outputs_, conv_param, &correct);
   kernel::Convolution1x1CPUKernel *conv1x1 =
     new kernel::Convolution1x1CPUKernel((OpParameter *)conv_param, inputs_, outputs_);
-
 
   CfgThreadPool(2);
   conv1x1->Init();

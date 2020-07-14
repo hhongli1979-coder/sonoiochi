@@ -33,12 +33,6 @@ struct Matrix {
   int m_;
   int k_;
   bool row_major_;
-  ~Matrix() {
-    if (data_ != nullptr) {
-      free(data_);
-      data_ = nullptr;
-    }
-  };
 };
 
 struct InputTransFucParam {
