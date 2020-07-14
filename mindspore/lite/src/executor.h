@@ -14,15 +14,15 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_DEVICE_CPU_ARM_EXECUTOR_H_
-#define MINDSPORE_CCSRC_DEVICE_CPU_ARM_EXECUTOR_H_
+#ifndef MINDSPORE_LITE_SRC_EXECUTOR_H_
+#define MINDSPORE_LITE_SRC_EXECUTOR_H_
 
 #include <vector>
 #include "src/runtime/allocator.h"
 #include "src/lite_kernel.h"
 
 namespace mindspore::lite {
-class Executor{
+class Executor {
  public:
   Executor() = default;
 

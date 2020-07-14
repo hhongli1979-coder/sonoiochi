@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_DEVICE_CPU_ARM_OP_FACTORY_H_
-#define MINDSPORE_CCSRC_DEVICE_CPU_ARM_OP_FACTORY_H_
+#ifndef MINDSPORE_LITE_SRC_KERNEL_FACTORY_H_
+#define MINDSPORE_LITE_SRC_KERNEL_FACTORY_H_
 
 #include <vector>
 #include "mindspore/lite/src/lite_kernel.h"
@@ -40,4 +40,4 @@ class KernelFactory {
 };
 }  // namespace mindspore::lite
 
-#endif  // MINDSPORE_CCSRC_DEVICE_CPU_ARM_OP_FACTORY_H_
+#endif  // MINDSPORE_LITE_SRC_KERNEL_FACTORY_H_

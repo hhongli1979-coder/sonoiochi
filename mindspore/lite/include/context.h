@@ -14,8 +14,9 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_DEVICE_CPU_ARM_CONTEXT_H_
-#define MINDSPORE_CCSRC_DEVICE_CPU_ARM_CONTEXT_H_
+#ifndef MINDSPORE_LITE_INCLUDE_CONTEXT_H_
+#define MINDSPORE_LITE_INCLUDE_CONTEXT_H_
+
 #include <string>
 #include "include/ms_tensor.h"
 #include "src/runtime/allocator.h"
@@ -69,4 +70,4 @@ class MS_API Context {
   CpuBindMode cpuBindMode = MID_CPU;
 };
 }  // namespace mindspore::lite
-#endif  // MINDSPORE_CCSRC_DEVICE_CPU_ARM_CONTEXT_H_
+#endif  // MINDSPORE_LITE_INCLUDE_CONTEXT_H_

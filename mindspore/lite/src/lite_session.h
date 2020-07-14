@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_INCLUDE_MS_LITE_INFERENCE_H
-#define MINDSPORE_INCLUDE_MS_LITE_INFERENCE_H
+#ifndef MINDSPORE_LITE_SRC_LITE_SESSION_H_
+#define MINDSPORE_LITE_SRC_LITE_SESSION_H_
 
 #include <memory>
 #include <vector>
@@ -63,4 +63,4 @@ class LiteSession : public session::LiteSession {
 };
 }
 }  // namespace mindspore::lite
-#endif  // MINDSPORE_INCLUDE_MS_LITE_INFERENCE_H
+#endif  // MINDSPORE_LITE_SRC_LITE_SESSION_H_

@@ -149,7 +149,7 @@ int LiteSession::CompileGraph(Model *model) {
 
   // scheduler kernels
   Scheduler scheduler(context);
-  ret = scheduler.Schedule(&kernels);
+  ret = scheduler.Schedule(model, &kernels);
   if (0 != ret) {
     MS_LOG(ERROR) << "Schedule kernels failed: " << ret;
     return ret;

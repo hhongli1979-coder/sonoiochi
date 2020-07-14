@@ -23,7 +23,7 @@
 #include "mindspore/lite/src/ir/tensor.h"
 #include "pipeline/static_analysis/abstract_base.h"
 #include "session/anf_runtime_algorithm.h"
-#include "src/load_anf/primitive_value.h"
+#include "src/anf_importer/primitive_value.h"
 
 namespace mindspore {
 namespace session {

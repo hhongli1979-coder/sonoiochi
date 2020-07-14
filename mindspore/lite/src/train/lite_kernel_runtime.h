@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_DEVICE_LITE_KERNEL_RUNTIME_H_
-#define MINDSPORE_CCSRC_DEVICE_LITE_KERNEL_RUNTIME_H_
+#ifndef MINDSPORE_LITE_SRC_TRAIN_LITE_KERNEL_RUNTIME_H_
+#define MINDSPORE_LITE_SRC_TRAIN_LITE_KERNEL_RUNTIME_H_
 
 #include <memory>
 #include <vector>
@@ -53,4 +53,4 @@ class LiteInferKernelRuntime : public device::KernelRuntime {
 
 }  // namespace mindspore::lite
 
-#endif  // MINDSPORE_CCSRC_DEVICE_CPU_CPU_KERNEL_RUNTIME_H_
+#endif  // MINDSPORE_LITE_SRC_TRAIN_LITE_KERNEL_RUNTIME_H_

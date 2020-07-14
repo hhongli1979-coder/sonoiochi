@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef PREDICT_COMMON_UTILS_H_
-#define PREDICT_COMMON_UTILS_H_
+#ifndef MINDSPORE_LITE_COMMON_UTILS_H_
+#define MINDSPORE_LITE_COMMON_UTILS_H_
 
 #include <stdint.h>
 #include <ctime>
@@ -188,4 +188,4 @@ inline Option<bool> GenericParseValue(const std::string &value) {
 }  // namespace predict
 }  // namespace mindspore
 
-#endif  // PREDICT_COMMON_UTILS_H_
+#endif  // MINDSPORE_LITE_COMMON_UTILS_H_

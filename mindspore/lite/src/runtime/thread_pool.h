@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef PREDICT_SRC_RUNTIME_THREAD_POOL_H_
-#define PREDICT_SRC_RUNTIME_THREAD_POOL_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_THREAD_POOL_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_THREAD_POOL_H_
 
 #include <mutex>
 #include <condition_variable>
@@ -122,4 +122,4 @@ class ThreadPool {
 }  // namespace predict
 }  // namespace mindspore
 
-#endif  // PREDICT_SRC_RUNTIME_THREAD_POOL_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_THREAD_POOL_H_
