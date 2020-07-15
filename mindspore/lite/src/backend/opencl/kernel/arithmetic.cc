@@ -46,6 +46,7 @@ int ArithmeticOpenCLKernel::Init() {
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   ocl_runtime->LoadSource(program_name, source);
   ocl_runtime->BuildKernel(kernel_, program_name, kernel_name, build_options);
+  return 0;
 }
 
 int ArithmeticOpenCLKernel::ReSize() { 
@@ -89,8 +90,8 @@ kernel::LiteKernel *OpenCLArithmeticKernelCreator(const std::vector<tensor::Tens
   return kernel;
 }
 
-REG_OP(kGPU, PrimitiveType_Mul, OpenCLArithmeticKernelCreator)
-REG_OP(kGPU, PrimitiveType_Add, OpenCLArithmeticKernelCreator)
-REG_OP(kGPU, PrimitiveType_Sub, OpenCLArithmeticKernelCreator)
-REG_OP(kGPU, PrimitiveType_Div, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, PrimitiveType_Mul, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, PrimitiveType_Add, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, PrimitiveType_Sub, OpenCLArithmeticKernelCreator)
+REG_KERNEL(kGPU, PrimitiveType_Div, OpenCLArithmeticKernelCreator)
 }  // namespace mindspore::kernel

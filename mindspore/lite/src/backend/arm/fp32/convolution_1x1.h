@@ -37,34 +37,37 @@ class Convolution1x1CPUKernel : public ConvolutionBaseCPUKernel {
       : ConvolutionBaseCPUKernel(parameter, inputs, outputs) {
     thread_count_ = 2; /* todo  get thread_count_ by input */
   };
-  ~Convolution1x1CPUKernel() {
-    delete matmul_param_;
-    free(bias_ptr_);
-    if (pre_trans_input_) {
-      free(input_ptr_);
-    }
-    if (input_c4_ == false) {
-      free(in_c4_buf_);
-    }
-  };
-
+  ~Convolution1x1CPUKernel();
   int Init() override;
   int Run() override;
   int ReSize() override;
+
+ public:
+  int DoStrassen(int task_id);
+  int DoPostFunc(int task_id);
 
  private:
   int InitConv1x1Param();
   int InitConv1x1BiasWeight();
   void InitConv1x1MatmulParam();
   void Pre1x1Trans(float *src_input, float *src_output);
-  void InitInputBuf(float *src_in, float *c4_buf);
+  void InitInputBuf(float *src_in, float **c4_buf);
 
  private:
   StrassenMatMulParameter *matmul_param_;
-  int thread_count_, thread_hw_stride_, thread_oc4_stride_;
-  bool pre_trans_input_, input_c4_;
-  float *bias_ptr_, *weight_ptr_, *in_c4_buf_;
-  float *input_ptr_, *output_ptr_;
+  bool pre_trans_input_;
+  bool input_c4_;
+  int thread_count_;
+  int thread_hw_count_;
+  int thread_hw_stride_;
+  int thread_oc4_count_;
+  int thread_oc4_stride_;
+  float *bias_ptr_;
+  float *weight_ptr_;
+  float *in_c4_buf_;
+  float *tmp_ptr_;
+  float *input_ptr_;
+  float *output_ptr_;
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CONVOLUTION_1X1_H_

@@ -258,9 +258,9 @@ void ConvFp32(float *input_data, float *packed_input, float *packed_weight, cons
 }
 
 // fp32 conv1x1 strassen matmul
-void Conv1x1Fp32(const float *input_data, const float *weight_data, float *output_data,
-                 StrassenMatMulParameter matmul_param) {
-  StrassenMatmul(input_data, weight_data, output_data, &matmul_param, FP32_STRASSEN_MAX_RECURSION, 0);
+int Conv1x1Fp32(const float *input_data, const float *weight_data, float *output_data, float *tmp_ptr,
+                StrassenMatMulParameter matmul_param) {
+  return StrassenMatmul(input_data, weight_data, output_data, &matmul_param, FP32_STRASSEN_MAX_RECURSION, 0, tmp_ptr);
 }
 
 // fp32 conv winograd

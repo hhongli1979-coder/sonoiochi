@@ -29,20 +29,28 @@ bool CheckRecursion(int row, int col, int deep, int max_recursion, int cur_recur
   int col2 = col / 2;
   int deep2 = deep / 2;
 
-  float save_cost = row * col * deep * 2 + row * col - 7 * (row2 * col2 * deep2 * 2 - row2 * col2) -
-                    4 * (row2 * deep2 * 3) - 4 * (deep2 * col2 * 3) - 7 * (row2 * col2 * 3);
+  float save_cost = row * col * 4 * deep * 4 * 2 + row * col * 4 -
+                    7 * (row2 * col2 * 4 * deep2 * 4 * 2 - row2 * col2 * 4) - 4 * (row2 * deep2 * 4 * 3) -
+                    4 * (deep2 * 4 * col2 * 4 * 3) - 7 * (row2 * col2 * 4 * 3);
 
   return (save_cost > 0.f);
 }
 
-void GemmMatMul(const float *a_ptr, const float *b_ptr, float *dst_ptr, int row, int col, int deep, int a_stride,
-                int b_stride, int c_stride) {
+void GemmMatMulComm(const float *a_ptr, const float *b_ptr, float *dst_ptr, int row, int col, int deep, int b_stride,
+                    int c_stride) {
+  int row4mod = row % 4;
+  int row4div = row / 4;
   for (int r = 0; r < row; r++) {
+    int r4mod = r % 4;
+    int r4div = r / 4;
     for (int c = 0; c < col * 4; c++) {
       float value = 0;
       int ic = c / 4 * c_stride + r * 4 + c % 4;
       for (int d = 0; d < deep * 4; d++) {
-        int ai = d / 4 * a_stride + r * 4 + d % 4;
+        int d4mod = d % 4;
+        int d4div = d / 4;
+        int a_stride = (r < (row4div * 4)) ? 4 : row4mod;
+        int ai = r4div * 4 * col * 4 + d4div * a_stride * 4 + r4mod * 4 + d4mod;
         int bi = c / 4 * b_stride + d * 4 + c % 4;
         value = value + a_ptr[ai] * b_ptr[bi];
       }
@@ -52,8 +60,39 @@ void GemmMatMul(const float *a_ptr, const float *b_ptr, float *dst_ptr, int row,
   return;
 }
 
+void GemmC4(const float *a_ptr, const float *b_ptr, float *c_ptr, StrassenMatMulParameter *matmul_param) {
+  for (int r = 0; r < matmul_param->row_; r++) {
+    for (int c = 0; c < matmul_param->col_ * 4; c++) {
+      float value = 0;
+      int ic = c / 4 * matmul_param->c_stride_ + r * 4 + c % 4;
+      for (int d = 0; d < matmul_param->deep_ * 4; d++) {
+        int ai = d / 4 * matmul_param->a_stride_ + r * 4 + d % 4;
+        int bi = c / 4 * matmul_param->b_stride_ + d * 4 + c % 4;
+        value = value + a_ptr[ai] * b_ptr[bi];
+      }
+      c_ptr[ic] = value;
+    }
+  }
+}
+
+void GemmMatMul(const float *a_ptr, const float *b_ptr, float *dst_ptr, int row, int col, int deep, int b_stride,
+                int c_stride) {
+  int row4mod = row % 4;
+  int row4div = row / 4;
+
+  if (row4div > 0) {
+    GemmMatMulComm(a_ptr, b_ptr, dst_ptr, row4div * 4, col, deep, b_stride, c_stride);
+  }
+
+  if (row4mod != 0) {
+    GemmMatMulComm(a_ptr + row4div * col * 4 * 4, b_ptr, dst_ptr + row4div * 4 * 4, row4mod, col, deep, b_stride,
+                   c_stride);
+  }
+  return;
+}
+
 int RecursionMatmul(const float *a_ptr, const float *b_ptr, float *c_ptr, StrassenMatMulParameter *matmul_param,
-                    int max_recursion, int cur_recursion) {
+                    int max_recursion, int cur_recursion, float *tmp_a_ptr) {
   size_t row2 = matmul_param->row_ / 2;
   size_t deep2 = matmul_param->deep_ / 2;
   size_t col2 = matmul_param->col_ / 2;
@@ -100,7 +139,7 @@ int RecursionMatmul(const float *a_ptr, const float *b_ptr, float *c_ptr, Strass
   rec_matmul->a_stride_ = x_stride;
   rec_matmul->b_stride_ = y_stride;
   rec_matmul->c_stride_ = c_stride;
-  StrassenMatmul(x_ptr, y_ptr, c21, rec_matmul, max_recursion, cur_recursion + 1);
+  StrassenMatmul(x_ptr, y_ptr, c21, rec_matmul, max_recursion, cur_recursion + 1, tmp_a_ptr);
 
   /* S1 = A21 + A22 */
   MatrixAdd(a21, a22, x_ptr, a_stride, a_stride, x_stride, row2, deep2);
@@ -109,7 +148,7 @@ int RecursionMatmul(const float *a_ptr, const float *b_ptr, float *c_ptr, Strass
   MatrixSub(b12, b11, y_ptr, b_stride, b_stride, y_stride, deep2 * 4, col2);
 
   /* P5 = S1T1 */
-  StrassenMatmul(x_ptr, y_ptr, c22, rec_matmul, max_recursion, cur_recursion + 1);
+  StrassenMatmul(x_ptr, y_ptr, c22, rec_matmul, max_recursion, cur_recursion + 1, tmp_a_ptr);
 
   /* S2 = S1 - A11 */
   MatrixSub(x_ptr, a11, x_ptr, x_stride, a_stride, x_stride, row2, deep2);
@@ -118,19 +157,19 @@ int RecursionMatmul(const float *a_ptr, const float *b_ptr, float *c_ptr, Strass
   MatrixSub(b22, y_ptr, y_ptr, b_stride, y_stride, y_stride, deep2 * 4, col2);
 
   /* P6 = S2T2 */
-  StrassenMatmul(x_ptr, y_ptr, c12, rec_matmul, max_recursion, cur_recursion + 1);
+  StrassenMatmul(x_ptr, y_ptr, c12, rec_matmul, max_recursion, cur_recursion + 1, tmp_a_ptr);
 
   /* S4 = A12 - S2 */
   MatrixSub(a12, x_ptr, x_ptr, a_stride, x_stride, x_stride, row2, deep2);
 
   /* P3 = S4B22 */
   rec_matmul->b_stride_ = b_stride;
-  StrassenMatmul(x_ptr, b22, c11, rec_matmul, max_recursion, cur_recursion + 1);
+  StrassenMatmul(x_ptr, b22, c11, rec_matmul, max_recursion, cur_recursion + 1, tmp_a_ptr);
 
   /* P1 = A11B11 */
   rec_matmul->a_stride_ = a_stride;
   rec_matmul->c_stride_ = row2 * FP32_STRASSEN_UINT;
-  StrassenMatmul(a11, b11, x_ptr, rec_matmul, max_recursion, cur_recursion + 1);
+  StrassenMatmul(a11, b11, x_ptr, rec_matmul, max_recursion, cur_recursion + 1, tmp_a_ptr);
 
   /* U2 = P1 + P6
      U3 = U2 + P7
@@ -145,14 +184,14 @@ int RecursionMatmul(const float *a_ptr, const float *b_ptr, float *c_ptr, Strass
   /* P4 = A22T4 */
   rec_matmul->b_stride_ = y_stride;
   rec_matmul->c_stride_ = c_stride;
-  StrassenMatmul(a22, y_ptr, c11, rec_matmul, max_recursion, cur_recursion + 1);
+  StrassenMatmul(a22, y_ptr, c11, rec_matmul, max_recursion, cur_recursion + 1, tmp_a_ptr);
 
   /* U6 = U3 - P4 */
   MatrixSub(c21, c11, c21, c_stride, c_stride, c_stride, row2, col2);
 
   /* P2 = A12B21 */
   rec_matmul->b_stride_ = b_stride;
-  StrassenMatmul(a12, b21, c11, rec_matmul, max_recursion, cur_recursion + 1);
+  StrassenMatmul(a12, b21, c11, rec_matmul, max_recursion, cur_recursion + 1, tmp_a_ptr);
 
   /* U1 = P1 + P2 */
   MatrixAdd(x_ptr, c11, c11, x_stride, c_stride, c_stride, row2, col2);
@@ -163,16 +202,18 @@ int RecursionMatmul(const float *a_ptr, const float *b_ptr, float *c_ptr, Strass
   return OPCLIB_OK;
 }
 
-int CommonMatMul(const float *a_ptr, const float *b_ptr, float *c_ptr, StrassenMatMulParameter *matmul_param) {
-  GemmMatMul(a_ptr, b_ptr, c_ptr, matmul_param->row_, matmul_param->col_, matmul_param->deep_, matmul_param->a_stride_,
+int CommonMatMul(const float *a_ptr, const float *b_ptr, float *c_ptr, StrassenMatMulParameter *matmul_param,
+                 float *tmp_a_ptr) {
+  MatrixPack(a_ptr, tmp_a_ptr, matmul_param->row_, matmul_param->col_, matmul_param->a_stride_);
+  GemmMatMul(tmp_a_ptr, b_ptr, c_ptr, matmul_param->row_, matmul_param->col_, matmul_param->deep_,
              matmul_param->b_stride_, matmul_param->c_stride_);
   return OPCLIB_OK;
 }
 
 int StrassenMatmul(const float *a_ptr, const float *b_ptr, float *c_ptr, StrassenMatMulParameter *matmul_param,
-                   int max_recursion, int cur_recursion) {
+                   int max_recursion, int cur_recursion, float *tmp_a_ptr) {
   if (CheckRecursion(matmul_param->row_, matmul_param->col_, matmul_param->deep_, cur_recursion, max_recursion)) {
-    return RecursionMatmul(a_ptr, b_ptr, c_ptr, matmul_param, max_recursion, cur_recursion);
+    return RecursionMatmul(a_ptr, b_ptr, c_ptr, matmul_param, max_recursion, cur_recursion, tmp_a_ptr);
   }
-  return CommonMatMul(a_ptr, b_ptr, c_ptr, matmul_param);
+  return CommonMatMul(a_ptr, b_ptr, c_ptr, matmul_param, tmp_a_ptr);
 }

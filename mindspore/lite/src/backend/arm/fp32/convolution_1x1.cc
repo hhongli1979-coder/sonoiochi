@@ -15,8 +15,34 @@
  */
 
 #include "convolution_1x1.h"
+#include "src/runtime/runtime_api.h"
 
 namespace mindspore::kernel {
+
+Convolution1x1CPUKernel::~Convolution1x1CPUKernel() {
+  if (bias_ptr_ != nullptr) {
+    free(bias_ptr_);
+    bias_ptr_ = nullptr;
+  }
+  if (pre_trans_input_) {
+    free(input_ptr_);
+    input_ptr_ = nullptr;
+  }
+  if (input_c4_ == false) {
+    free(in_c4_buf_);
+    in_c4_buf_ = nullptr;
+  }
+  if (tmp_ptr_ != nullptr) {
+    free(tmp_ptr_);
+    tmp_ptr_ = nullptr;
+  }
+  if (weight_ptr_ != nullptr) {
+    free(weight_ptr_);
+    weight_ptr_ = nullptr;
+  }
+  delete matmul_param_;
+}
+
 int Convolution1x1CPUKernel::ReSize() { return 0; }
 
 void Convolution1x1CPUKernel::InitConv1x1MatmulParam() {
@@ -25,7 +51,7 @@ void Convolution1x1CPUKernel::InitConv1x1MatmulParam() {
   matmul_param_->col_ = UP_DIV(conv_param_->output_channel_, FP32_STRASSEN_UINT);
   matmul_param_->deep_ = UP_DIV(conv_param_->input_channel_, FP32_STRASSEN_UINT);
   matmul_param_->a_stride_ = matmul_param_->row_ * FP32_STRASSEN_UINT;
-  matmul_param_->b_stride_ = matmul_param_->deep_ * FP32_STRASSEN_UINT;
+  matmul_param_->b_stride_ = matmul_param_->deep_ * FP32_STRASSEN_WEIGHT_UINT;
   matmul_param_->c_stride_ = matmul_param_->row_ * FP32_STRASSEN_UINT;
   return;
 }
@@ -65,18 +91,30 @@ int Convolution1x1CPUKernel::InitConv1x1Param() {
     memset(input_ptr_, 0, matmul_param_->a_stride_ * matmul_param_->deep_ * sizeof(float));
   }
 
-  thread_count_ = MSMIN(thread_count_, matmul_param_->row_);
-  thread_hw_stride_ = UP_DIV(matmul_param_->row_, thread_count_);
-  thread_oc4_stride_ = UP_DIV(matmul_param_->col_, thread_count_);
-  /* todo set output format nc4hw4 */
-  /* todo checkout input format nc4hw4 */
+  thread_hw_count_ = MSMIN(thread_count_, matmul_param_->row_);
+  thread_hw_stride_ = UP_DIV(matmul_param_->row_, thread_hw_count_);
 
-  input_c4_ = false;
-  if (input_c4_ = false) {
+  thread_oc4_count_ = MSMIN(thread_count_, matmul_param_->col_);
+  thread_oc4_stride_ = UP_DIV(matmul_param_->col_, thread_oc4_count_);
+
+  outputs_[0]->SetFormat(schema::Format_NC4HW4);
+
+  input_c4_ = (inputs_[0]->GetFormat() == schema::Format_NC4HW4);
+  if (input_c4_ == false) {
     size_t c4_size = conv_param_->input_batch_ * conv_param_->input_h_ * conv_param_->input_w_ *
-                     UP_ROUND(conv_param_->input_batch_, C4NUM);
+                     UP_ROUND(conv_param_->input_channel_, C4NUM);
     in_c4_buf_ = (float *)malloc(c4_size * sizeof(float));
+    if (in_c4_buf_ == nullptr) {
+      MS_LOG(ERROR) << "Conv1x1 Malloc in_c4_buf_ error!";
+      return -1;
+    }
     memset(in_c4_buf_, 0, c4_size * sizeof(float));
+  }
+
+  tmp_ptr_ = (float *)malloc(matmul_param_->a_stride_ * matmul_param_->deep_ * C4NUM * sizeof(float));
+  if (tmp_ptr_ == nullptr) {
+    MS_LOG(ERROR) << "Conv1x1 Malloc tmp_ptr_ error!";
+    return -1;
   }
   return 0;
 }
@@ -97,39 +135,83 @@ int Convolution1x1CPUKernel::Init() {
   InitConv1x1Param();
 }
 
-void Convolution1x1CPUKernel::InitInputBuf(float *src_in, float *c4_buf) {
+void Convolution1x1CPUKernel::InitInputBuf(float *src_in, float **c4_buf) {
   if (input_c4_) {
-    c4_buf = src_in;
+    *c4_buf = src_in;
   } else {
-    LayoutTransformFp32(NHWCToNC4HW4, src_in, c4_buf, conv_param_->input_batch_,
-                        conv_param_->input_h_ * conv_param_->input_w_, conv_param_->input_channel_);
+    PackNHWCToNC4HW4Fp32(src_in, *c4_buf, conv_param_->input_batch_, conv_param_->input_h_ * conv_param_->input_w_,
+                         conv_param_->input_channel_);
   }
   return;
+}
+
+int Convolution1x1CPUKernel::DoStrassen(int task_id) {
+  matmul_param_->row_ = MSMIN(thread_hw_stride_, matmul_param_->row_ - task_id * thread_hw_stride_);
+  if (matmul_param_->row_ <= 0) {
+    return 0;
+  }
+  auto error_code = Conv1x1Fp32(
+    input_ptr_ + task_id * thread_hw_stride_ * C4NUM, weight_ptr_, output_ptr_ + task_id * thread_hw_stride_ * C4NUM,
+    tmp_ptr_ + task_id * thread_hw_stride_ * matmul_param_->deep_ * C4NUM * C4NUM, *matmul_param_);
+  if (error_code != 0) {
+    MS_LOG(ERROR) << "DoStrassen error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return -1;
+  }
+  matmul_param_->row_ = conv_param_->output_h_ * conv_param_->output_w_;
+  return 0;
+}
+
+int Convolution1x1StrassenRun(int task_id, TVMParallelGroupEnv *penv, void *cdata) {
+  auto conv1x1 = (Convolution1x1CPUKernel *)cdata;
+  auto error_code = conv1x1->DoStrassen(task_id);
+  if (error_code != 0) {
+    MS_LOG(ERROR) << "Convolution1x1StrassenRun error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return -1;
+  }
+  return 0;
+}
+
+int Convolution1x1CPUKernel::DoPostFunc(int task_id) {
+  int cur_oc4 = MSMIN(thread_oc4_stride_, matmul_param_->col_ - task_id * thread_oc4_stride_);
+  if (cur_oc4 <= 0) {
+    return 0;
+  }
+  PostConvFuncFp32C4(output_ptr_ + matmul_param_->row_ * C4NUM * thread_oc4_stride_ * task_id,
+                     bias_ptr_ + 4 * task_id * thread_oc4_stride_, cur_oc4, matmul_param_->row_,
+                     conv_param_->act_type_);
+  return 0;
+}
+
+int Convolution1x1PostFuncRun(int task_id, TVMParallelGroupEnv *penv, void *cdata) {
+  auto conv1x1 = (Convolution1x1CPUKernel *)cdata;
+  auto error_code = conv1x1->DoPostFunc(task_id);
+  if (error_code != 0) {
+    MS_LOG(ERROR) << "Convolution1x1PostFuncRun error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return -1;
+  }
+  return 0;
 }
 
 int Convolution1x1CPUKernel::Run() {
   auto src_in = reinterpret_cast<float *>(inputs_[0]->Data());
   auto src_out = reinterpret_cast<float *>(outputs_[0]->Data());
 
-  InitInputBuf(src_in, in_c4_buf_);
+  InitInputBuf(src_in, &in_c4_buf_);
 
   for (int batch_index = 0; batch_index < conv_param_->input_batch_; batch_index++) {
     Pre1x1Trans(in_c4_buf_ + batch_index * matmul_param_->deep_ * matmul_param_->a_stride_,
                 src_out + batch_index * matmul_param_->col_ * matmul_param_->c_stride_);
 
-    for (int i = 0; i < thread_count_; i++) {
-      matmul_param_->row_ = MSMIN(thread_hw_stride_, matmul_param_->row_ - i * thread_hw_stride_);
-      if (matmul_param_->row_ <= 0) break;
-      Conv1x1Fp32(input_ptr_ + i * thread_hw_stride_ * C4NUM, weight_ptr_, output_ptr_ + i * thread_hw_stride_ * C4NUM,
-                  *matmul_param_);
-      matmul_param_->row_ = conv_param_->output_h_ * conv_param_->output_w_;
+    int error_code = LiteBackendParallelLaunch(Convolution1x1StrassenRun, this, thread_hw_count_);
+    if (error_code != 0) {
+      MS_LOG(ERROR) << "conv1x1 strassen error error_code[" << error_code << "]";
+      return -1;
     }
 
-    for (int i = 0; i < thread_count_; i++) {
-      int cur_oc4 = MSMIN(thread_oc4_stride_, matmul_param_->col_ - i * thread_oc4_stride_);
-      if (cur_oc4 <= 0) break;
-      PostConvFuncFp32C4(output_ptr_ + matmul_param_->row_ * C4NUM * thread_oc4_stride_ * i,
-                         bias_ptr_ + 4 * i * thread_oc4_stride_, cur_oc4, matmul_param_->row_, conv_param_->act_type_);
+    error_code = LiteBackendParallelLaunch(Convolution1x1PostFuncRun, this, thread_oc4_count_);
+    if (error_code != 0) {
+      MS_LOG(ERROR) << "conv1x1 post function error error_code[" << error_code << "]";
+      return -1;
     }
   }
 
