@@ -30,10 +30,11 @@ int PoolingCPUKernel::ReSize() { return 0; }
 int PoolingCPUKernel::Run() {
   auto input_ptr = reinterpret_cast<float *>(inputs_.at(0)->Data());
   auto output_ptr = reinterpret_cast<float *>(outputs_.at(0)->Data());
-  if (((PoolingParameter *)opParameter)->pool_mode_ == POOLMODE_MAX) {
-    MaxPooling(input_ptr, output_ptr, (PoolingParameter *)opParameter);
+  auto param = reinterpret_cast<PoolingParameter *>(opParameter);
+  if (param->max_pooling_) {
+    MaxPooling(input_ptr, output_ptr, param);
   } else {
-    AvgPooling(input_ptr, output_ptr, (PoolingParameter *)opParameter);
+    AvgPooling(input_ptr, output_ptr, param);
   }
   return 0;
 }
@@ -43,9 +44,7 @@ kernel::LiteKernel *CpuPoolingFp32KernelCreator(const std::vector<tensor::Tensor
                                                 const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Pooling);
-  //  parameter->name = opDef.name()->str().data();
-  //  parameter->type = opDef.attr_type();
-  auto *kernel = new PoolingCPUKernel((OpParameter *)opParameter, inputs, outputs);
+  auto *kernel = new PoolingCPUKernel(opParameter, inputs, outputs);
   auto ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name

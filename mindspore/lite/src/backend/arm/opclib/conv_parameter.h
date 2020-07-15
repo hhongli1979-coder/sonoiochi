@@ -50,11 +50,8 @@ struct ConvParameter {
   int output_w_;
   int output_channel_;
   QuantArg quant_arg_;
-  QuantTypeEnum quant_type_;
-  PadModeEnum pad_mode_;
-  FmkTYpeEnum fmk_type_;
-  ActivationTypeEnum act_type_;
-  char format_[100];
+  bool is_relu_;
+  bool is_relu6_;
 };
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_PARAMETER_H

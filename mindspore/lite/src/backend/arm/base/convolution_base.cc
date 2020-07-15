@@ -101,10 +101,6 @@ void CalculateOutActivationRange(uint8_t &out_min, uint8_t &out_max, ConvParamet
   auto minimum = std::numeric_limits<uint8_t>::min();
   auto maximum = std::numeric_limits<uint8_t>::max();
 
-  auto act_type = conv_param->act_type_;
-  ActivationType lite_act_type;
-  if (act_type == ACTIVATION_RELU) {
-  }
   conv_param->quant_arg_.out_act_min_ = minimum;
   conv_param->quant_arg_.out_act_max_ = maximum;
 }
