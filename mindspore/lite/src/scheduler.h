@@ -24,10 +24,13 @@
 namespace mindspore::lite {
 class Scheduler {
  public:
-  explicit Scheduler(const Context *ctx) : context(ctx) {};
-  int Schedule(const lite::Model *model, std::vector<kernel::LiteKernel *> *kernels);
+  explicit Scheduler(const Context *ctx) : context(ctx){};
+  int Schedule(const lite::Model *model, std::vector<tensor::Tensor *> *tensors,
+               std::vector<kernel::LiteKernel *> *kernels);
 
  protected:
+  kernel::LiteKernel *ScheduleNode(const std::vector<tensor::Tensor *> &inputs,
+                                 const std::vector<tensor::Tensor *> &outputs, const schema::CNode *cNode);
   // find schedule able kernels and save in markedKernelGroup
   int MarkKernels(const std::vector<kernel::LiteKernel *> &kernels);
   // construct SubGraphKernel for each kernel-group in markedKernelGroup
@@ -39,6 +42,6 @@ class Scheduler {
   std::vector<std::vector<size_t>> markedKernelGroup;
   const Context *context = nullptr;
 };
-}
+}  // namespace mindspore::lite
 
 #endif  // MINDSPORE_LITE_SRC_SCHEDULER_H
