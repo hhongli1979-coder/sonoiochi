@@ -25,12 +25,12 @@ STATUS TfliteMeanParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteO
                                   TensorCache *tensor_cache, bool quantizedModel) {
   //MS_LOGI("paser TfliteMeanParser");
   std::unique_ptr<schema::MeanT> attr(new schema::MeanT());
-  const auto &tflite_attr = tfliteOp->builtin_options.AsMeanOptions();
+  const auto &tflite_attr = tfliteOp->builtin_options.AsReducerOptions();
   if (tflite_attr == nullptr) {
     //MS_LOGE("get op: %s attr failed", op->name.c_str());
   }
   attr->keepDims = tflite_attr->keep_dims;
-  if (GetTfliteData(tfliteOp->inputs[0], tfliteTensors, tfliteModelBuffer, attr->axis)) {
+  if (GetTfliteData(tfliteOp->inputs[1], tfliteTensors, tfliteModelBuffer, attr->axis)) {
     return RET_ERROR;
   }
 

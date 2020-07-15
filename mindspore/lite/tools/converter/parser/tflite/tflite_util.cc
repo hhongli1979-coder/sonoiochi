@@ -48,6 +48,11 @@ std::map<tflite::BuiltinOperator, std::string> tfMsOpTypeMap{
   {tflite::BuiltinOperator_SLICE, "Slice"},
   {tflite::BuiltinOperator_SUB, "Sub"},
   {tflite::BuiltinOperator_TRANSPOSE, "Transpose"},
+  {tflite::BuiltinOperator_PACK, "Stack"},
+  {tflite::BuiltinOperator_MEAN, "Mean"},
+  {tflite::BuiltinOperator_RELU6, "Relu6"},
+  {tflite::BuiltinOperator_RSQRT, "Rsqrt"},
+  {tflite::BuiltinOperator_SQUARED_DIFFERENCE, "SquaredDifference"},
 };
 
 std::string GetMSOpType(tflite::BuiltinOperator tfliteOpType) {

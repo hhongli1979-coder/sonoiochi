@@ -16,7 +16,6 @@
 
 #include "securec/include/securec.h"
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_node_parser.h"
-#include "include/errorcode.h"
 
 namespace mindspore {
 namespace lite {
