@@ -32,11 +32,23 @@ std::shared_ptr<Model> Model::Import(const char *model_buf, size_t size) {
   return model;
 }
 
-const lite::Primitive *Model::GetOp(const std::string &name) const { return modelImpl->GetOp(name); }
+const lite::Primitive *Model::GetOp(const std::string &name) const {
+  MS_EXCEPTION_IF_NULL(modelImpl);
+  return modelImpl->GetOp(name);
+}
 
-void Model::FreeMetaGraph() { return modelImpl->FreeMetaGraph(); }
+void Model::FreeMetaGraph() {
+  MS_EXCEPTION_IF_NULL(modelImpl);
+  return modelImpl->FreeMetaGraph();
+}
 
-const schema::MetaGraph *Model::GetMetaGraph() const { return modelImpl->GetMetaGraph(); }
+const schema::MetaGraph *Model::GetMetaGraph() const {
+  MS_EXCEPTION_IF_NULL(modelImpl);
+  return modelImpl->GetMetaGraph();
+}
 
-std::shared_ptr<ModelImpl> Model::GetModelImpl() { return this->modelImpl; }
+std::shared_ptr<ModelImpl> Model::GetModelImpl() {
+  MS_EXCEPTION_IF_NULL(modelImpl);
+  return this->modelImpl;
+}
 }  // namespace mindspore::lite

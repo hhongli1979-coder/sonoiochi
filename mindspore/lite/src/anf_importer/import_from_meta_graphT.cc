@@ -70,7 +70,7 @@ int AnfImporterFromMetaGraphT::ConverterCNode() {
     MS_EXCEPTION_IF_NULL(cNode);
     // todo hangangqiang support multi-output
     auto tensor_id = cNode->outputIndex.front();
-    if (GetNode(tensor_id)) {
+    if (nullptr != GetNode(tensor_id)) {
       continue;
     }
     auto primitive = PackPrimitive(cNode->primitive.get());
@@ -83,7 +83,7 @@ int AnfImporterFromMetaGraphT::ConverterCNode() {
     // delete primitive;
 
     auto value_node = NewValueNode(prim);
-    AddNode(tensor_id, value_node);
+//    AddNode(tensor_id, value_node);
 
     std::vector<AnfNodePtr> op_inputs = {value_node};
     for (size_t j = 0; j < cNode->inputIndex.size(); j++) {

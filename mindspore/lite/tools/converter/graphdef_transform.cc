@@ -227,38 +227,38 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
   //    }
   //  }
   // format transform
-  if (ctx.formatTrans) {
-    Optimizer formatTransOptimizer;
-#ifndef FORMAT_TRANS
-    auto formatTransPass = new (std::nothrow) FormatTransPass();
-    if (formatTransPass == nullptr) {
-      MS_LOG(ERROR) << "new formatTransPass failed";
-      return RET_ERROR;
-    }
-    //    formatTransPass->SetQuantType(ctx.quantType);
-    formatTransPass->SetFmk(ctx.fmk);
-    formatTransOptimizer.AddPass(formatTransPass);
-#else
-//    if (ctx.fmk == FmkType_TF || ctx.fmk == FmkType_TFLITE) {
-//      auto formatTransPass = new (std::nothrow) TFFormatTransPass();
-//      if (formatTransPass == nullptr) {
-//        MS_LOG(ERROR) << "new TFformatTransPass failed";
-//        return RET_ERROR;
-//      }
-//      formatTransOptimizer.AddPass(formatTransPass);
+//  if (ctx.formatTrans) {
+//    Optimizer formatTransOptimizer;
+//#ifndef FORMAT_TRANS
+//    auto formatTransPass = new (std::nothrow) FormatTransPass();
+//    if (formatTransPass == nullptr) {
+//      MS_LOG(ERROR) << "new formatTransPass failed";
+//      return RET_ERROR;
 //    }
-#endif
-    formatTransOptimizer.AddPass(new (std::nothrow) FormatTransFusionPass());
-    formatTransOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
-    //    if (ctx.quantType == QuantType_AwareTrainning) {
-    //      formatTransOptimizer.AddPass(new (std::nothrow) FormatTransNodeQuantParamFillPass());
-    //    }
-    status = formatTransOptimizer.Run(graphDefT);
-    if (status != RET_OK && status != RET_NO_CHANGE) {
-      MS_LOG(ERROR) << "Run formatTransOptimizer graphPasses Failed";
-      return status;
-    }
-  }
+//    //    formatTransPass->SetQuantType(ctx.quantType);
+//    formatTransPass->SetFmk(ctx.fmk);
+//    formatTransOptimizer.AddPass(formatTransPass);
+//#else
+////    if (ctx.fmk == FmkType_TF || ctx.fmk == FmkType_TFLITE) {
+////      auto formatTransPass = new (std::nothrow) TFFormatTransPass();
+////      if (formatTransPass == nullptr) {
+////        MS_LOG(ERROR) << "new TFformatTransPass failed";
+////        return RET_ERROR;
+////      }
+////      formatTransOptimizer.AddPass(formatTransPass);
+////    }
+//#endif
+//    formatTransOptimizer.AddPass(new (std::nothrow) FormatTransFusionPass());
+//    formatTransOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
+//    //    if (ctx.quantType == QuantType_AwareTrainning) {
+//    //      formatTransOptimizer.AddPass(new (std::nothrow) FormatTransNodeQuantParamFillPass());
+//    //    }
+//    status = formatTransOptimizer.Run(graphDefT);
+//    if (status != RET_OK && status != RET_NO_CHANGE) {
+//      MS_LOG(ERROR) << "Run formatTransOptimizer graphPasses Failed";
+//      return status;
+//    }
+//  }
   // generate and infer quant parameters
   //  if (mQuantizer != nullptr) {
   //    Optimizer topologicalOptimizer;

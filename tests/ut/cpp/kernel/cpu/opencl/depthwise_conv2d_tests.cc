@@ -78,12 +78,14 @@ static void Nhwc2Nchw(float *input_ptr, float *output_ptr, std::vector<int> &dim
 }
 
 TEST_F(TestConvolutionDwOpenCL, ConvDwFp32) {
+  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
+  ocl_runtime->Init();
   // prepare stage
   auto conv_param = new ConvParameter();
   InitConvDwSParam(conv_param);
 
   size_t input_size;
-  std::string input_path = "./test_data/convDw/convDwfp32_input.bin";
+  std::string input_path = "./test_data/convDw/convDwfp32_input_1_24_24_3.bin";
   auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
 
   // pack input
@@ -98,7 +100,7 @@ TEST_F(TestConvolutionDwOpenCL, ConvDwFp32) {
   Nhwc2Nchw(input_data, packed_input, shape_in);
 
   size_t weight_size;
-  std::string weight_path = "./test_data/convDw/convDwfp32_weight.bin";
+  std::string weight_path = "./test_data/convDw/convDwfp32_weight_1_24_24_3.bin";
   auto weight_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
 
   // pack weight
@@ -121,10 +123,10 @@ TEST_F(TestConvolutionDwOpenCL, ConvDwFp32) {
   tensor::Tensor *tensor_d = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape_out, schema::Format_NCHW, schema::NodeType_ValueNode);
   std::vector<tensor::Tensor *> inputs{tensor_a, tensor_b, tensor_c};
   std::vector<tensor::Tensor *> outputs{tensor_d};
-  auto *arith_kernel = new DepthwiseConv2dOpenCLKernel((OpParameter *)(&conv_param), inputs, outputs);
-  arith_kernel->Init();
+  auto *depthwise_kernel = new DepthwiseConv2dOpenCLKernel((OpParameter *)(&conv_param), inputs, outputs);
+  depthwise_kernel->Init();
 
-  std::vector<LiteKernel *> kernels{arith_kernel};
+  std::vector<LiteKernel *> kernels{depthwise_kernel};
   auto *pGraph = new SubGraphOpenCLKernel(inputs, outputs, kernels, kernels, kernels);
   pGraph->Init();
   pGraph->Run();
@@ -138,14 +140,13 @@ TEST_F(TestConvolutionDwOpenCL, ConvDwFp32) {
   std::cout << std::endl;
 
   size_t output_size;
-  std::string output_path = "./test_data/convDw/convDwfp32_output.bin";
+  std::string output_path = "./test_data/convDw/convDwfp32_out_1_24_24_3.bin";
   auto correct_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(output_path.c_str(), &output_size));
 
   // pack correct data
   float *packed_correct_data = reinterpret_cast<float *>(malloc(packed_output_size * sizeof(float)));
   memset(packed_correct_data, 0, packed_output_size * sizeof(float));
-  PackNHWCToNC4HW4Fp32(correct_data, packed_correct_data, conv_param->output_batch_,
-                       conv_param->output_h_ * conv_param->output_w_, conv_param->output_channel_);
+  Nhwc2Nchw(correct_data, packed_correct_data, shape_out);
   // compare
   CompareOutputData(packed_output, packed_correct_data, packed_output_size, 0.00001);
 

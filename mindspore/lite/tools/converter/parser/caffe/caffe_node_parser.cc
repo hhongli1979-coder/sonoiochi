@@ -30,6 +30,7 @@ schema::TensorT *ConvertWeight(const caffe::BlobProto &proto) {
   ConvertShape(proto, &shapeVec);
   weight->dims = shapeVec;
   weight->dataType = kNumberTypeInt32;
+  weight->nodeType = schema::NodeType_ValueNode;
 
   // cal Weight num
   int count = 1;
@@ -75,7 +76,7 @@ schema::TensorT *ConvertWeight(const caffe::BlobProto &proto) {
     const float *data_ptr = proto.data().data();
     ::memcpy_s(weight->data.data(), count * sizeof(float), (uint8_t *)data_ptr, count * sizeof(float));
   }
-  weight->refCount = schema::NodeType_ValueNode;
+  weight->refCount = 1;
 
   return weight.release();
 }

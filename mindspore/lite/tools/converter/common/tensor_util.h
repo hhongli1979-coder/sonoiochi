@@ -56,8 +56,11 @@ class TensorCache {
 
   int AddTensor(const std::string &name, TensorT *tensor, int TensorType) {
     index++;
-    if (TensorType == CONST || TensorType == TF_CONST) {
-      tensor->refCount = schema::NodeType_ValueNode;
+    if (TensorType == CONST || TensorType == TF_CONST || TensorType == GRAPH_INPUT) {
+      tensor->refCount = 1;
+      tensor->nodeType = schema::NodeType_ValueNode;
+    } else {
+      tensor->nodeType = schema::NodeType_Parameter;
     }
     tensors.push_back(tensor);
 

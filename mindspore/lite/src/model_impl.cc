@@ -122,6 +122,7 @@ int ModelImpl::BuildOps() {
     MS_LOG(ERROR) << "mete_graph is nullptr";
     return -1;
   }
+  MS_EXCEPTION_IF_NULL(meta_graph->nodes());
   for (size_t i = 0; i < meta_graph->nodes()->size(); i++) {
     auto cNode = meta_graph->nodes()->GetAs<schema::CNode>(i);
     auto name = cNode->name()->str();
