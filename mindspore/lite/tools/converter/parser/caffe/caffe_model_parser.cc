@@ -175,6 +175,7 @@ STATUS CaffeModelParser::ParseLayer(const caffe::NetParameter &proto, const caff
         msTensor->dims.push_back(layer.input_param().shape(0).dim(j));
       }
       msTensor->refCount = schema::NodeType_ValueNode;
+      msTensor->dataType=  kNumberTypeFloat32;
       tensorCache->AddTensor(layer.top(0), msTensor.release(), GRAPH_INPUT);
     } else {
       if (skipedLayerType.find(layer.type()) != skipedLayerType.end()) {
@@ -231,6 +232,7 @@ STATUS CaffeModelParser::GetModelInput(const caffe::NetParameter &proto, TensorC
       msTensor->dims.push_back(proto.input_dim(j));
     }
     msTensor->refCount = schema::NodeType_ValueNode;
+    msTensor->dataType=  kNumberTypeFloat32;
     tensorCache->AddTensor(proto.input(i), msTensor.release(), GRAPH_INPUT);
   }
 
@@ -241,6 +243,7 @@ STATUS CaffeModelParser::GetModelInput(const caffe::NetParameter &proto, TensorC
       msTensor->dims.push_back(shape.dim(j));
     }
     msTensor->refCount = schema::NodeType_ValueNode;
+    msTensor->dataType=  kNumberTypeFloat32;
     tensorCache->AddTensor(proto.input(i), msTensor.release(), GRAPH_INPUT);
   }
   return RET_OK;
