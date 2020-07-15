@@ -19,21 +19,21 @@ IndirectGemmFp16_16x8:
         cbz x3, InitBias
         ld1 {v16.8h}, [x3]
     InitBias:
-        mov v17.8h, v16.8h
-        mov v18.8h, v16.8h
-        mov v19.8h, v16.8h
-        mov v20.8h, v16.8h
-        mov v21.8h, v16.8h
-        mov v22.8h, v16.8h
-        mov v23.8h, v16.8h
-        mov v24.8h, v16.8h
-        mov v25.8h, v16.8h
-        mov v26.8h, v16.8h
-        mov v27.8h, v16.8h
-        mov v28.8h, v16.8h
-        mov v29.8h, v16.8h
-        mov v30.8h, v16.8h
-        mov v31.8h, v16.8h
+        mov v17.16b, v16.16b
+        mov v18.16b, v16.16b
+        mov v19.16b, v16.16b
+        mov v20.16b, v16.16b
+        mov v21.16b, v16.16b
+        mov v22.16b, v16.16b
+        mov v23.16b, v16.16b
+        mov v24.16b, v16.16b
+        mov v25.16b, v16.16b
+        mov v26.16b, v16.16b
+        mov v27.16b, v16.16b
+        mov v28.16b, v16.16b
+        mov v29.16b, v16.16b
+        mov v30.16b, v16.16b
+        mov v31.16b, v16.16b
     .endm
 
     // registers v8 ~ v15 must be preserved by a callee across subroutine calls, according to
@@ -451,51 +451,51 @@ IndirectGemmStart:
                 add x17, x15, #8
                 str d16, [x15]
                 add x15, x15, x7
-                st1 {v16.h}[2], [x17], x7
+                st1 {v16.h}[4], [x17], x7
                 str d17, [x15]
                 add x15, x15, x7
-                st1 {v17.h}[2], [x17], x7
+                st1 {v17.h}[4], [x17], x7
                 str d18, [x15]
                 add x15, x15, x7
-                st1 {v18.h}[2], [x17], x7
+                st1 {v18.h}[4], [x17], x7
                 str d19, [x15]
                 add x15, x15, x7
-                st1 {v19.h}[2], [x17], x7
+                st1 {v19.h}[4], [x17], x7
                 str d20, [x15]
                 add x15, x15, x7
-                st1 {v20.h}[2], [x17], x7
+                st1 {v20.h}[4], [x17], x7
                 str d21, [x15]
                 add x15, x15, x7
-                st1 {v21.h}[2], [x17], x7
+                st1 {v21.h}[4], [x17], x7
                 str d22, [x15]
                 add x15, x15, x7
-                st1 {v22.h}[2], [x17], x7
+                st1 {v22.h}[4], [x17], x7
                 str d23, [x15]
                 add x15, x15, x7
-                st1 {v23.h}[2], [x17], x7
+                st1 {v23.h}[4], [x17], x7
                 str d24, [x15]
                 add x15, x15, x7
-                st1 {v24.h}[2], [x17], x7
+                st1 {v24.h}[4], [x17], x7
                 str d25, [x15]
                 add x15, x15, x7
-                st1 {v25.h}[2], [x17], x7
+                st1 {v25.h}[4], [x17], x7
                 str d26, [x15]
                 add x15, x15, x7
-                st1 {v26.h}[2], [x17], x7
+                st1 {v26.h}[4], [x17], x7
                 str d27, [x15]
                 add x15, x15, x7
-                st1 {v27.h}[2], [x17], x7
+                st1 {v27.h}[4], [x17], x7
                 str d28, [x15]
                 add x15, x15, x7
-                st1 {v28.h}[2], [x17], x7
+                st1 {v28.h}[4], [x17], x7
                 str d29, [x15]
                 add x15, x15, x7
-                st1 {v29.h}[2], [x17], x7
+                st1 {v29.h}[4], [x17], x7
                 str d30, [x15]
                 add x15, x15, x7
-                st1 {v30.h}[2], [x17], x7
+                st1 {v30.h}[4], [x17], x7
                 str d31, [x15]
-                st1 {v31.h}[2], [x17]
+                st1 {v31.h}[4], [x17]
                 b WriteEnd
             Write6:
                 add x17, x15, #8
@@ -700,6 +700,9 @@ IndirectGemmStart:
             bne LoopKsize
 
         subs x6, x6, #8
+        cbz x3, NoStepForward
+        add x3, x3, #16
+    NoStepForward:
         bgt LoopOc
 
     sub sp, sp, #128

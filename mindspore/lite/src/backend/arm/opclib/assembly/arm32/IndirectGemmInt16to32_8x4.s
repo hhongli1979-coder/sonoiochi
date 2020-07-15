@@ -8,7 +8,7 @@
 .type IndirectGemmInt16to32_8x4, %function
 #endif
 
-// void ConvInt16Unit(int *output, short *input, short *weight, size_t ic8, size_t oc4, size_t offset);
+// void IndirectGemmInt16to32_8x4(int *output, short *input, short *weight, size_t ic8, size_t oc4, size_t offset);
 // r0: output, r1: input, r2: weight, r3, ic8, r4: oc4, r5: offset
 IndirectGemmInt16to32_8x4:
 

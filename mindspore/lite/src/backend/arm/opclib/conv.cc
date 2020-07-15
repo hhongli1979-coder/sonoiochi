@@ -26,6 +26,9 @@ void IndirectGemmFp16_16x8(float16_t *output, float16_t *input, float16_t *weigh
 #endif
 void IndirectGemmInt16to32_8x4(int32_t *dst, const int16_t *src, const int16_t *weight, size_t ic8, size_t oc4,
                                size_t offset);
+void IndirectGemmInt8_24x4_dp(uint8_t *dst, const int8_t *src, const int8_t *weight, const int32_t *bias, size_t ksize, size_t ic4,
+                              size_t output_channel, size_t offset, const int32_t *input_sum,size_t act_min, size_t act_max, size_t out_zp, size_t out_multiplier,
+                              size_t shift_before, size_t shift_after);
 #endif
 }
 
@@ -106,17 +109,20 @@ void IndirectGemmFp16_16x8_tmp(float16_t *output, float16_t *input, float16_t *w
 #endif
 #endif
 
-void IndirectGemmInt8To32_8x4(uint8_t *dst, int32_t *tmp_dst, const int8_t *src, const int8_t *weight,
+void IndirectGemmInt8(uint8_t *dst, int32_t *tmp_dst, const int8_t *src, const int8_t *weight,
                               const int32_t *bias, int ic4, size_t kernel_plane, size_t output_channel,
                               const int32_t *input_sum, ConvParameter *conv_param) {
-  int tile_num = 24;
   int32_t shift_before = conv_param->quant_arg_.left_shift_;
   int32_t shift_after = conv_param->quant_arg_.right_shift_;
   int32_t out_multiplier = conv_param->quant_arg_.quant_multiplier_;
   int32_t out_zp = conv_param->quant_arg_.output_zero_point_;
   int32_t act_min = conv_param->quant_arg_.out_act_min_;
   int32_t act_max = conv_param->quant_arg_.out_act_max_;
-
+#ifdef __aarch64__
+  IndirectGemmInt8_24x4_dp(dst, src, weight, bias, ic4, kernel_plane, output_channel,
+    output_channel * sizeof(int8_t), input_sum, act_min, act_max, out_zp, out_multiplier, shift_before, shift_after);
+#else
+  int tile_num = 24;
   for (int oc = 0; oc < output_channel; oc++) {
     int oc4_block = oc / C4NUM;
     int oc4_res = oc % C4NUM;
@@ -148,6 +154,7 @@ void IndirectGemmInt8To32_8x4(uint8_t *dst, int32_t *tmp_dst, const int8_t *src,
       dst[dst_tile_offset] = (uint8_t)result;
     }  // tile_num loop
   }    // output_channel loop
+#endif
 }
 
 void Conv3x3Uint8Gemm(int32_t *dst, const int16_t *src, const int16_t *weight, int oc, int ic8, size_t real_cal_num) {
@@ -505,11 +512,11 @@ void ConvInt8(uint8_t *input_data, int8_t *packed_input, int8_t *packed_weight, 
       memset(tmp_dst, 0, tmp_dst_size);
       if (real_cal_num == tile_n) {
         uint8_t *gemm_output = output_data + out_offset;
-        IndirectGemmInt8To32_8x4(gemm_output, tmp_dst, gemm_input, packed_weight, bias_data, ic4, kernel_plane,
+        IndirectGemmInt8(gemm_output, tmp_dst, gemm_input, packed_weight, bias_data, ic4, kernel_plane,
                                  out_channel, input_sum, conv_param);
       } else {
         // res part
-        IndirectGemmInt8To32_8x4(tmp_out, tmp_dst, gemm_input, packed_weight, bias_data, ic4, kernel_plane, out_channel,
+        IndirectGemmInt8(tmp_out, tmp_dst, gemm_input, packed_weight, bias_data, ic4, kernel_plane, out_channel,
                                  input_sum, conv_param);
         memcpy(output_data + out_offset, tmp_out, real_cal_num * out_channel);
       }

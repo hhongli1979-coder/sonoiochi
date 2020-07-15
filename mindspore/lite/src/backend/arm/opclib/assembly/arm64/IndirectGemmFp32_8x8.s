@@ -19,29 +19,28 @@ IndirectGemmFp32_8x8:
         dup v16.4s, wzr
         dup v17.4s, wzr
         cbz x3, InitBias
-        ld1 {v16.4s}, [x3], #16
-        ld1 {v17.4s}, [x3], #16
+        ld1 {v16.4s, v17.4s}, [x3]
     InitBias:
-        mov v18.8b, v16.8b
-        mov v19.8b, v17.8b
-        mov v20.8b, v16.8b
-        mov v21.8b, v17.8b
-        mov v22.8b, v16.8b
-        mov v23.8b, v17.8b
-        mov v24.8b, v16.8b
-        mov v25.8b, v17.8b
-        mov v26.8b, v16.8b
-        mov v27.8b, v17.8b
-        mov v28.8b, v16.8b
-        mov v29.8b, v17.8b
-        mov v30.8b, v16.8b
-        mov v31.8b, v17.8b
+        mov v18.16b, v16.16b
+        mov v19.16b, v17.16b
+        mov v20.16b, v16.16b
+        mov v21.16b, v17.16b
+        mov v22.16b, v16.16b
+        mov v23.16b, v17.16b
+        mov v24.16b, v16.16b
+        mov v25.16b, v17.16b
+        mov v26.16b, v16.16b
+        mov v27.16b, v17.16b
+        mov v28.16b, v16.16b
+        mov v29.16b, v17.16b
+        mov v30.16b, v16.16b
+        mov v31.16b, v17.16b
     .endm
 
     .macro INIT_BIAS_HALF
         dup v16.4s, wzr
         cbz x3, InitBiasHalf
-        ld1 {v16.4s}, [x3], #16
+        ld1 {v16.4s}, [x3]
     InitBiasHalf:
         mov v18.8b, v16.8b
         mov v20.8b, v16.8b
@@ -458,6 +457,8 @@ IndirectGemmStart:
         ble LoopOcEnd
         cbz x9, NoStepForward
         add x0, x0, x8
+        cbz x3, NoStepForward
+        add x3, x3, #32
     NoStepForward:
         cmp x6, #4
         bgt LoopOc
