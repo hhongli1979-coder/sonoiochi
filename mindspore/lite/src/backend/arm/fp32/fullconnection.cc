@@ -43,7 +43,12 @@ int FullconnectionCPUKernel::Run() {
     RowMajor2Row8Major(b_ptr, b_r8_ptr_, fc_param->deep_, fc_param->col_);
   }
 
+#if defined(MS_USE_NEON)
+  MatMulFloatNeon64(a_c8_ptr_, b_r8_ptr_, c_c8x8_ptr_, bias_ptr, fc_param->maxf_, fc_param->minf_, fc_param->deep_,
+                    fc_pfaram->row_8_, fc_param->col_8_);
+#else
   fc(a_c8_ptr_, b_r8_ptr_, bias_ptr, c_c8x8_ptr_, fc_param);
+#endif
 
   RowCol8x8Major2RowMajor(c_c8x8_ptr_, output_ptr, fc_param->row_, fc_param->col_);
   return 0;

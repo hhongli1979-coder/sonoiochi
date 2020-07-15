@@ -35,9 +35,18 @@ struct FullconnectionParameter {
   bool b_transpose_; /* true  :  col-major  */
 };
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+void MatMulFloatNeon64(const float *a, const float *b, float *c, const float *bias, float maxf, float minf, int depth,
+                       int row, int col);
 void MS8x8Matmul(const float *a, const float *b, float *dst, const float *bias, int dep, int minf, int maxf);
 void RowMajor2Row8Major(float *src_ptr, float *dst_ptr, int row, int col);
 void RowMajor2Col8Major(float *src_ptr, float *dst_ptr, int row, int col);
 void RowCol8x8Major2RowMajor(float *src_ptr, float *dst_ptr, int row, int col);
 void fc(float *a_ptr, float *b_ptr, float *bias_ptr, float *dst_ptr, FullconnectionParameter *fc_param);
+#ifdef __cplusplus
+}
+#endif
+
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_FC_H_
