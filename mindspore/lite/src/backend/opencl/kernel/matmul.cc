@@ -29,7 +29,7 @@ namespace mindspore::kernel {
 int MatMulOpenCLKernel::Init() {
   std::set<std::string> build_options;
   // build_options.emplace("-DPOOL_AVG");
-  std::string source = kernelSourceFp16;
+  std::string source = kernel_source_fp16;
   std::string program_name = "MatMul";
   std::string kernel_name = "MatMul";
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
@@ -77,8 +77,8 @@ int MatMulOpenCLKernel::Run() {
   cl_int2 sizeCO = {co, divCO};
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   lite::OpenCLAllocator *allocator = dynamic_cast<lite::OpenCLAllocator *>(ocl_runtime->GetAllocator());
-  std::vector<uint32_t> local = {64, 4};
-  std::vector<uint32_t> global = {UP_ROUND(divCO, local[0]), 4};
+  std::vector<size_t> local = {64, 4};
+  std::vector<size_t> global = {UP_ROUND(divCO, local[0]), 4};
 
   cl::Buffer *inputx = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(inputs_[0]->Data()));
   float *padWeight = reinterpret_cast<float *>(allocator->Malloc(divCI * divCO * 16 * sizeof(float)));
