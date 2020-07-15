@@ -24,10 +24,11 @@
 #include <algorithm>
 #include <utility>
 #include <string>
-
+#include <cstdint>
 #include "ir/anf.h"
 #include "pipeline/static_analysis/abstract_value.h"
 #include "utils/any.h"
+#include "utils/hashing.h"
 
 namespace mindspore {
 
@@ -43,7 +44,6 @@ class SymbolicKeyInstance : public Value {
     return (*node_ == *other.node_) && (*abstract_ == *other.abstract_);
   }
 
-  std::size_t hash() const override { return std::hash<AnfNodePtr>{}(node_); }
   friend std::ostream &operator<<(std::ostream &os, const std::shared_ptr<SymbolicKeyInstance> &inst) {
     if (inst == nullptr) {
       os << "[Key]["
@@ -68,6 +68,9 @@ class SymbolicKeyInstance : public Value {
   abstract::AbstractBasePtr ToAbstract() override {
     return std::make_shared<abstract::AbstractScalar>(shared_from_base<SymbolicKeyInstance>(),
                                                       std::make_shared<SymbolicKeyType>());
+  }
+  std::size_t hash() const override {
+    return hash_combine(hash64_fvn1a("SymbolicKeyInstance"), node_->hash());
   }
 
  private:
@@ -159,7 +162,9 @@ class EnvInstance : public Value {
   size_t Len() const { return contents_.size(); }
   std::size_t hash() const override {
     // deterministic characteristic of member variables.
-    return Len();
+    std::size_t hash_code = hash64_fvn1a("EnvInstanceContentsMap");
+    hash_code = hash_combine(hash_code, Len());
+    return hash_code;
   }
 
   const bool parse_info_ = true;

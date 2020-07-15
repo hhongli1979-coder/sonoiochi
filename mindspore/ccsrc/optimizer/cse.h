@@ -40,7 +40,7 @@ class CSE {
     bool chg = Cse(root, optimizer->resource()->manager());
     return chg && report_changes_;
   }
-
+  bool CheckInputsHashEqual(const std::vector<AnfNodePtr>&, const std::vector<AnfNodePtr>&) const;
   virtual bool CheckReplace(const AnfNodePtr &main, const AnfNodePtr &node) const;
 
   virtual bool CheckRandomEffect(const AnfNodePtr &main, const AnfNodePtr &node) const;

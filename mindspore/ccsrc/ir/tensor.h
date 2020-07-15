@@ -243,6 +243,11 @@ class Tensor : public MetaTensor {
   const bool parse_info_ = true;
   bool is_init();
   void set_init_flag(bool flag);
+  std::size_t hash() const override {
+    auto hash = MetaTensor::hash();
+    hash = hash_combine(hash, hash64_fvn1a(std::string(py::str(data()))));
+    return hash;
+  }
 
  private:
   // brief init tensor

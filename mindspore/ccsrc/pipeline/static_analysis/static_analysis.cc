@@ -88,7 +88,7 @@ EvalResultPtr AnalysisCache::GetValue(const AnfNodeConfigPtr &conf) {
 std::size_t AnfNodeConfigHasher::operator()(const AnfNodeConfigPtr conf) const {
   MS_EXCEPTION_IF_NULL(conf);
   MS_EXCEPTION_IF_NULL(conf->node());
-  std::size_t hash_value = conf->node()->hash();
+  std::size_t hash_value = std::hash<AnfNode *>{}(conf->node().get());
   if (!conf->context()->IsDummyContext()) {
     hash_value = hash_combine(hash_value, std::hash<AnalysisContext *>{}(conf->context().get()));
   }
