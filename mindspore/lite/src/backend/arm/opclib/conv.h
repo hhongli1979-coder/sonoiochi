@@ -25,6 +25,7 @@
 #include "src/backend/arm/opclib/common_func.h"
 #include "src/backend/arm/opclib/conv_parameter.h"
 #include "src/backend/arm/opclib/strassen_matmul.h"
+#include "src/backend/arm/opclib/winograd_utils.h"
 
 // fp32 convolution common (im2col+gemm)
 void ConvFp32(float *input_data, float *packed_input, float *packed_weight, const float *bias_data,
@@ -35,8 +36,10 @@ int Conv1x1Fp32(const float *input_data, const float *weight_data, float *output
                 StrassenMatMulParameter matmul_param);
 
 // fp32 convolution winograd
-void ConvWinogardFp32(float *input_data, float *weight_data, const float *bias_data, float *output_data,
-                      ConvParameter *conv_param, int output_unit);
+void ConvWinogardFp32(float *input_data, float *trans_input, float *tmp_input_data, float *trans_weight,
+                      const float *bias_data, float *gemm_out, float *output_data, float *tmp_out_data, float *tmp_data,
+                      float *insufficient_tmp_data, ConvParameter *conv_param,
+                     int output_unit);
 
 // fp32 conv3x3
 void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_data, float *output_data,

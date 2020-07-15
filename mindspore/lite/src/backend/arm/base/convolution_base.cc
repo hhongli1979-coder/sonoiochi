@@ -42,8 +42,8 @@ int ConvolutionBaseCPUKernel::Init() {
   conv_param_->input_channel_ = this->inputs_.front()->shape().at(kNHWC_C);
   conv_param_->output_batch_ = this->outputs_.front()->shape().at(kNHWC_N);
   conv_param_->output_h_ = this->outputs_.front()->shape().at(kNHWC_H);
-  conv_param_->output_channel_ = this->inputs_.front()->shape().at(kNHWC_W);
-  conv_param_->output_channel_ = this->inputs_.front()->shape().at(kNHWC_C);
+  conv_param_->output_w_ = this->inputs_.front()->shape().at(kNHWC_W);
+  conv_param_->output_channel_ = this->inputs_.at(kWeightIndex)->shape().at(kNHWC_N);
 
   auto input_tensor = inputs_.at(kInputIndex);
   auto ret = CheckLayout(input_tensor);

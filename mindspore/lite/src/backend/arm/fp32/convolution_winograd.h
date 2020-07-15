@@ -20,8 +20,7 @@
 #include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
-#include "session/anf_runtime_algorithm.h"
-#include "src/backend/arm/opclib/winograd_utils.h"
+#include "src/backend/arm/opclib/winograd_transform.h"
 #include "src/backend/arm/opclib/opclib.h"
 #include "src/backend/arm/base/convolution_base.h"
 
@@ -30,15 +29,34 @@ class ConvolutionWinogradCPUKernel : public ConvolutionBaseCPUKernel {
  public:
   ConvolutionWinogradCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                const std::vector<tensor::Tensor *> &outputs)
-      : ConvolutionBaseCPUKernel(parameter, inputs, outputs) {};
-  ~ConvolutionWinogradCPUKernel() override = default;;
+      : ConvolutionBaseCPUKernel(parameter, inputs, outputs){};
+  ~ConvolutionWinogradCPUKernel() override {
+    free(tmp_data_);
+    free(insufficient_tmp_data_);
+    free(trans_weight_);
+    free(trans_input_);
+    free(gemm_out_);
+    free(tmp_out_data_);
+    free(tmp_input_data_);
+  };
 
   int Init() override;
   int ReSize() override;
   int Run() override;
+  void InitTmpBuffer();
 
  private:
+  int kernel_unit_{};
+  int input_unit_{};
   int output_unit_{};
+  float *tmp_data_{};
+  float *insufficient_tmp_data_{};
+  float *trans_weight_{};
+  float *trans_input_{};
+  float *gemm_out_{};
+  float *tmp_out_data_{};
+  float *tmp_input_data_{};
 };
+void ProcessFilterWinoGradFp32(float *origin_weight, float *dst_weight, ConvParameter *conv_param);
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CONVOLUTION_WINOGRAD_H_
