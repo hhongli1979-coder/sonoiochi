@@ -24,8 +24,8 @@ STATUS TfliteStackParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite
                                   const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, schema::CNodeT *op,
                                   TensorCache *tensor_cache, bool quantizedModel) {
   //MS_LOGI("paser TfliteStackParser");
-  std::unique_ptr<schema::StackT> attr(new schema::PackT());
-  const auto &tflite_attr = tfliteOp->builtin_options.AsStackOptions();
+  std::unique_ptr<schema::StackT> attr(new schema::StackT());
+  const auto &tflite_attr = tfliteOp->builtin_options.AsPackOptions();
   if (tflite_attr == nullptr) {
     //MS_LOGE("get op: %s attr failed", op->name.c_str());
   }
