@@ -12,8 +12,8 @@ using namespace mindspore::kernel;
 using namespace mindspore::lite;
 using namespace mindspore;
 
-
 namespace mindspore {
+
 class TestOpenCLRuntime : public UT::Common {
  public:
   TestOpenCLRuntime() {}
@@ -60,9 +60,9 @@ TEST_F(TestOpenCLRuntime, AddTest) {
   OpParameter *opParameter;
 
   std::vector<int> shape = {1, 3, 32, 32};
-  tensor::Tensor *tensor_a = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape, schema::Format_NCHW, schema::NodeType_ValueNode);
-  tensor::Tensor *tensor_b = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape, schema::Format_NCHW, schema::NodeType_ValueNode);
-  tensor::Tensor *tensor_c = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape, schema::Format_NCHW, schema::NodeType_ValueNode);
+  tensor::Tensor *tensor_a = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape);
+  tensor::Tensor *tensor_b = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape);
+  tensor::Tensor *tensor_c = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape);
   int64_t element_num = tensor_a->ElementsNum();
 
   float *data_a = new float[element_num];
@@ -84,15 +84,16 @@ TEST_F(TestOpenCLRuntime, AddTest) {
   inputs.push_back(tensor_b);
   outputs.push_back(tensor_c);
 
-  ArithmeticParameter arithmetic_param;
-  arithmetic_param.ndim_ = 4;
+  ArithmeticParameter *arithmetic_param = new ArithmeticParameter();
+  arithmetic_param->ndim_ = 4;
+  arithmetic_param->op_parameter.type = PrimitiveType_Add;
 
   auto ocl_runtime = opencl::OpenCLRuntime::GetInstance();
   ocl_runtime->Init();
 
   cl::CommandQueue *command_queue = ocl_runtime->GetDefaultCommandQueue();
   OpenCLAllocator *allocator = dynamic_cast<OpenCLAllocator *>(ocl_runtime->GetAllocator());
-  auto *arith_kernel = new ArithmeticOpenCLKernel((OpParameter *)(&arithmetic_param), inputs, outputs);
+  auto *arith_kernel = new ArithmeticOpenCLKernel((OpParameter *)(arithmetic_param), inputs, outputs);
   arith_kernel->Init();
   std::vector<LiteKernel *> kernels{arith_kernel};
 

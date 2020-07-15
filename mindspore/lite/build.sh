@@ -143,23 +143,60 @@ build_protobuf() {
 }
 
 build_gtest() {
-    cd ${BASE_DIR}	
+    cd ${BASE_DIR}
     git submodule update --init --recursive third_party/googletest
 }
 
 gene_clhpp() {
-    CL_SRC_DIR="${BASE_DIR}/mindspore/lite/src/backend/opencl/cl/fp16"
-    cd ${CL_SRC_DIR}
-    rm -rf *.inc
-    echo $(cd "$(dirname $0)"; pwd)
-    for file in `ls ${CL_SRC_DIR}`
+    CL_SRC_DIR="${BASE_DIR}/mindspore/lite/src/backend/opencl/cl"
+    for data_type in `ls ${CL_SRC_DIR}`
     do
-        inc_file=`echo ${CL_SRC_DIR}/${file} | sed 's/$/.inc/'`
-        sed 's/^/\"/;s/$/    \\n\" \\/' ${CL_SRC_DIR}/${file} > ${inc_file}
-        sed -i '1i\static const char *kernelSourceFp16 =\"\\n\" \\' ${inc_file}
-        sed -i '$a\;' ${inc_file}
+        if [ ! -d ${CL_SRC_DIR}/${data_type} ]; then
+          continue
+        fi
+        cd ${CL_SRC_DIR}/${data_type}
+        rm -rf *.inc
+        echo $(cd "$(dirname $0)"; pwd)
+        for file in `ls ${CL_SRC_DIR}/${data_type}`
+        do
+            inc_file=`echo ${CL_SRC_DIR}/${data_type}/${file} | sed 's/$/.inc/'`
+            sed 's/^/\"/;s/$/    \\n\" \\/' ${CL_SRC_DIR}/${data_type}/${file} > ${inc_file}
+            sed -i "1i\static const char *kernel_source_${data_type} =\"\\n\" \\" ${inc_file}
+            sed -i '$a\;' ${inc_file}
+        done
     done
 }
+
+gene_ocl_program() {
+    CL_SRC_DIR="${BASE_DIR}/mindspore/lite/src/backend/opencl/cl"
+    SPIRV_DIR=build/spirv
+    mkdir -pv ${SPIRV_DIR}
+    for data_type in `ls ${CL_SRC_DIR}`
+    do
+        cd ${CL_SRC_DIR}/${data_type}
+        echo $(cd "$(dirname $0)"; pwd)
+        for file in `ls ${CL_SRC_DIR}/${data_type}`
+        do
+          if [ "${file##*.}" != "cl" ]; then
+            continue
+          fi
+          echo ${CL_SRC_DIR}/${data_type}/${file}
+          clang -Xclang -finclude-default-header -cl-std=CL2.0 --target=spir64-unknown-unknown -emit-llvm \
+                -c -O0 -o ${SPIRV_DIR}/${file%.*}.bc ${CL_SRC_DIR}/${data_type}/${file}
+        done
+    done
+
+    bcs=`ls mkdir -pv ${SPIRV_DIR}/*bc`
+    llvm_link ${bcs} -o ${SPIRV_DIR}/program.bc
+    llvm-spirv -o ${SPIRV_DIR}/program.spv ${SPIRV_DIR}/program.bc
+
+    CL_PROGRAM_PATH="${BASE_DIR}/mindspore/lite/src/backend/opencl/cl/program.inc"
+    echo "#include <vector>" > ${CL_PROGRAM_PATH}
+    echo "std::vector<unsigned char> g_program_binary = {" > ${CL_PROGRAM_PATH}
+    hexdump -v -e '1/1 "0x%02x, "' ${SPIRV_DIR}/program.spv >> ${CL_PROGRAM_PATH}
+    echo "};" >> ${CL_PROGRAM_PATH}
+}
+
 build_opencl() {
     cd ${BASE_DIR}
     git submodule update --init --recursive third_party/OpenCL-Headers

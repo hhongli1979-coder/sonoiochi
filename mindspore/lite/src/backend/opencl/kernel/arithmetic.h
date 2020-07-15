@@ -22,19 +22,22 @@
 
 namespace mindspore::kernel {
 
-class ArithmeticOpenCLKernel : public LiteKernel {
+class ArithmeticOpenCLKernel : public ArithmeticCPUKernel {
  public:
   explicit ArithmeticOpenCLKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                   const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {}
-  ~ArithmeticOpenCLKernel() override{};
+      : ArithmeticCPUKernel(parameter, inputs, outputs) {}
+  ~ArithmeticOpenCLKernel() override {};
 
   int Init() override;
-  int ReSize() override;
   int Run() override;
 
  private:
+#ifdef PROGRAM_WITH_IL
+  cl_kernel kernel_;
+#else
   cl::Kernel kernel_;
+#endif
 };
 }  // namespace mindspore::kernel
 

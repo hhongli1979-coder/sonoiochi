@@ -21,10 +21,10 @@
 
 // support opencl min version is 1.1
 #ifndef CL_TARGET_OPENCL_VERSION
-#define CL_TARGET_OPENCL_VERSION 200
+#define CL_TARGET_OPENCL_VERSION 210
 #endif
 #ifndef CL_HPP_TARGET_OPENCL_VERSION
-#define CL_HPP_TARGET_OPENCL_VERSION 110
+#define CL_HPP_TARGET_OPENCL_VERSION 210
 #endif
 #ifndef CL_HPP_MINIMUM_OPENCL_VERSION
 #define CL_HPP_MINIMUM_OPENCL_VERSION 110
@@ -97,6 +97,7 @@ class OpenCLWrapper {
   using clReleaseCommandQueueFunc = cl_int (*)(cl_command_queue);
   using clCreateProgramWithBinaryFunc = cl_program (*)(cl_context, cl_uint, const cl_device_id *, const size_t *,
                                                        const unsigned char **, cl_int *, cl_int *);
+  using clCreateProgramWithILFunc = cl_program (*)(cl_context, const void *, size_t, cl_int *);
   using clRetainContextFunc = cl_int (*)(cl_context context);
   using clGetContextInfoFunc = cl_int (*)(cl_context, cl_context_info, size_t, void *, size_t *);
   using clReleaseProgramFunc = cl_int (*)(cl_program program);
@@ -200,6 +201,7 @@ class OpenCLWrapper {
   CL_DEFINE_FUNC_PTR(clGetKernelSubGroupInfoKHR);
   CL_DEFINE_FUNC_PTR(clCreateCommandQueueWithProperties);
   CL_DEFINE_FUNC_PTR(clGetExtensionFunctionAddress);
+  CL_DEFINE_FUNC_PTR(clCreateProgramWithIL);
 #endif
 
 #undef TNN_CL_DEFINE_FUNC_PTR
