@@ -55,49 +55,51 @@ int BroadcastTo(const float *input, BroadcastShapeInfo *shape_info, float *outpu
   }
   PadBroadcastShapeInfo(shape_info);
   size_t input_dim_offset[DIMENSION_4D - 1];
-  input_dim_offset[DIMENSION_INDEX_2] = shape_info->input_shape_[DIMENSION_INDEX_3];
+  input_dim_offset[DIMENSION_INDEX_2] = shape_info->input_shape_[DIMENSION_INDEX_3] * 4;
   input_dim_offset[DIMENSION_INDEX_1] = input_dim_offset[DIMENSION_INDEX_2] * shape_info->input_shape_[DIMENSION_INDEX_2];
   input_dim_offset[DIMENSION_INDEX_0] = input_dim_offset[DIMENSION_INDEX_1] * shape_info->input_shape_[DIMENSION_INDEX_1];
   size_t output_dim_offset[DIMENSION_4D - 1];
-  output_dim_offset[DIMENSION_INDEX_2] = shape_info->output_shape_[DIMENSION_INDEX_3];
+  output_dim_offset[DIMENSION_INDEX_2] = shape_info->output_shape_[DIMENSION_INDEX_3] * 4;
   output_dim_offset[DIMENSION_INDEX_1] = output_dim_offset[DIMENSION_INDEX_2] * shape_info->output_shape_[DIMENSION_INDEX_2];
   output_dim_offset[DIMENSION_INDEX_0] = output_dim_offset[DIMENSION_INDEX_1] * shape_info->output_shape_[DIMENSION_INDEX_1];
+  uint8_t *in_base = (uint8_t *)input;
+  uint8_t *out_base = (uint8_t *)output;
   for (int32_t dim0 = 0; dim0 < shape_info->input_shape_[DIMENSION_INDEX_0]; ++dim0) {
     for (int32_t dim1 = 0; dim1 < shape_info->input_shape_[DIMENSION_INDEX_1]; ++dim1) {
       for (int32_t dim2 = 0; dim2 < shape_info->input_shape_[DIMENSION_INDEX_2]; ++dim2) {
         if (shape_info->input_shape_[DIMENSION_INDEX_3] == shape_info->output_shape_[DIMENSION_INDEX_3]) {
-          memcpy(output + output_dim_offset[DIMENSION_INDEX_0] * dim0 + output_dim_offset[DIMENSION_INDEX_1] * dim1
-                        + output_dim_offset[DIMENSION_INDEX_2] * dim2,
-                 input + input_dim_offset[DIMENSION_INDEX_0] * dim0 + input_dim_offset[DIMENSION_INDEX_1] * dim1
-                       + input_dim_offset[DIMENSION_INDEX_2] * dim2, shape_info->input_shape_[DIMENSION_INDEX_3] * 4);
+          memcpy(out_base + output_dim_offset[DIMENSION_INDEX_0] * dim0 + output_dim_offset[DIMENSION_INDEX_1] * dim1
+                          + output_dim_offset[DIMENSION_INDEX_2] * dim2,
+                 in_base + input_dim_offset[DIMENSION_INDEX_0] * dim0 + input_dim_offset[DIMENSION_INDEX_1] * dim1
+                         + input_dim_offset[DIMENSION_INDEX_2] * dim2, input_dim_offset[DIMENSION_INDEX_2]);
         } else {
           for (int32_t dim3 = 0; dim3 < shape_info->output_shape_[DIMENSION_INDEX_3]; ++dim3) {
-            memcpy(output + output_dim_offset[DIMENSION_INDEX_0] * dim0 + output_dim_offset[DIMENSION_INDEX_1] * dim1
-                        + output_dim_offset[DIMENSION_INDEX_2] * dim2 + dim3,
-                 input + input_dim_offset[DIMENSION_INDEX_0] * dim0 + input_dim_offset[DIMENSION_INDEX_1] * dim1
-                       + input_dim_offset[DIMENSION_INDEX_2] * dim2, 4);
+            memcpy(out_base + output_dim_offset[DIMENSION_INDEX_0] * dim0 + output_dim_offset[DIMENSION_INDEX_1] * dim1
+                            + output_dim_offset[DIMENSION_INDEX_2] * dim2 + dim3 * 4,
+                   in_base + input_dim_offset[DIMENSION_INDEX_0] * dim0 + input_dim_offset[DIMENSION_INDEX_1] * dim1
+                           + input_dim_offset[DIMENSION_INDEX_2] * dim2, 4);
           }
         }
       }
       if (shape_info->input_shape_[DIMENSION_INDEX_2] != shape_info->output_shape_[DIMENSION_INDEX_2]) {
         for (int32_t dim2 = 0; dim2 < shape_info->output_shape_[DIMENSION_INDEX_2]; ++dim2) {
-          memcpy(output + output_dim_offset[DIMENSION_INDEX_0] * dim0 + output_dim_offset[DIMENSION_INDEX_1] * dim1
-                        + dim2 * output_dim_offset[DIMENSION_INDEX_2],
-            output + output_dim_offset[DIMENSION_INDEX_0] * dim0 + output_dim_offset[DIMENSION_INDEX_1] * dim1,
-            output_dim_offset[DIMENSION_INDEX_2] * 4);  
+          memcpy(out_base + output_dim_offset[DIMENSION_INDEX_0] * dim0 + output_dim_offset[DIMENSION_INDEX_1] * dim1
+                          + dim2 * output_dim_offset[DIMENSION_INDEX_2],
+            out_base + output_dim_offset[DIMENSION_INDEX_0] * dim0 + output_dim_offset[DIMENSION_INDEX_1] * dim1,
+            output_dim_offset[DIMENSION_INDEX_2]);  
         }
       }
     }
     if (shape_info->input_shape_[DIMENSION_INDEX_1] != shape_info->output_shape_[DIMENSION_INDEX_1]) {
       for (int32_t dim1 = 0; dim1 < shape_info->output_shape_[DIMENSION_INDEX_1]; ++dim1) {
-        memcpy(output + output_dim_offset[DIMENSION_INDEX_0] * dim0 + output_dim_offset[DIMENSION_INDEX_1] * dim1,
-          output + output_dim_offset[DIMENSION_INDEX_0] * dim0, output_dim_offset[DIMENSION_INDEX_1] * 4);  
+        memcpy(out_base + output_dim_offset[DIMENSION_INDEX_0] * dim0 + output_dim_offset[DIMENSION_INDEX_1] * dim1,
+          out_base + output_dim_offset[DIMENSION_INDEX_0] * dim0, output_dim_offset[DIMENSION_INDEX_1]);
       }
     }
   }
   if (shape_info->input_shape_[DIMENSION_INDEX_0] != shape_info->output_shape_[DIMENSION_INDEX_0]) {
     for (int32_t dim0 = 0; dim0 < shape_info->output_shape_[DIMENSION_INDEX_0]; ++dim0) {
-      memcpy(output + output_dim_offset[DIMENSION_INDEX_0] * dim0, output, output_dim_offset[DIMENSION_INDEX_0] * 4); 
+      memcpy(out_base + output_dim_offset[DIMENSION_INDEX_0] * dim0, out_base, output_dim_offset[DIMENSION_INDEX_0]); 
     }
   }
   return 0;

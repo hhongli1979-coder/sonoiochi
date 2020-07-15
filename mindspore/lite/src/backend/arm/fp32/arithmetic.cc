@@ -37,6 +37,10 @@ int ArithmeticCPUKernel::Run() {
   auto output_data = reinterpret_cast<float *>(outputs_[0]->Data());
   auto element_num = outputs_[0]->ElementsNum();
   if (arithmeticParameter_->broadcasting_) {
+    if (arithmetic_broadcast_run_ == nullptr) {
+      MS_LOG(ERROR) << "broadcasting_run function is nullptr!";
+      return -1;
+    }
     // TODO alloc from alloctor
     auto tile_data0 = new float[element_num];
     auto tile_data1 = new float[element_num];
@@ -47,9 +51,9 @@ int ArithmeticCPUKernel::Run() {
     if (ret != 0) {
       return -1;
     }
-  } else {
-    if (arithmetic_run_) {
-      arithmetic_run_(input0_data, input1_data1, output_data, element_num);
+  } else if (arithmetic_run_ != nullptr) {
+    if (arithmetic_run_(input0_data, input1_data1, output_data, element_num) != 0) {
+      return -1;
     }
   }
   return 0;
@@ -84,4 +88,10 @@ REG_KERNEL(kCPU, PrimitiveType_Maximum, CpuArithmeticFp32KernelCreator)
 REG_KERNEL(kCPU, PrimitiveType_Minimum, CpuArithmeticFp32KernelCreator)
 REG_KERNEL(kCPU, PrimitiveType_FloorDiv, CpuArithmeticFp32KernelCreator)
 REG_KERNEL(kCPU, PrimitiveType_FloorMod, CpuArithmeticFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_Equal, CpuArithmeticFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_NotEqual, CpuArithmeticFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_Less, CpuArithmeticFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_LessEqual, CpuArithmeticFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_Greater, CpuArithmeticFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_GreaterEqual, CpuArithmeticFp32KernelCreator)
 }  // namespace mindspore::kernel

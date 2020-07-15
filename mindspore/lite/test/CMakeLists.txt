@@ -136,7 +136,6 @@ set(TEST_SRC
         ${TEST_KERNEL_SRC}
         ${TEST_DIR}/common/common_test.cc
         ${TEST_DIR}/common/test_lite_main.cc
-#        ${TEST_DIR}/device/cpu/arm/graph_test.cc
         ${TEST_DIR}/kernel/cpu/arm/common/pack_tests.cc
         ${TEST_KERNEL_FP32_SRC}
         ${TEST_DIR}/kernel/cpu/arm/int8/convolution_int8_tests.cc
@@ -146,14 +145,17 @@ set(TEST_SRC
         ${TEST_DIR}/kernel/cpu/arm/fp32/local_response_norm_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/slice_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/broadcast_to_fp32_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/compare_fp32_tests.cc
+        ${TEST_DIR}/device/cpu/arm/infer_test.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/floor_fp32_test.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/pad_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/transpose_fp32_test.cc
-#        ${TEST_DIR}/kernel/cpu/arm/fp32/split_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/squeeze_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/squared_difference_fp32_tests.cc
         ${LITE_DIR}/common/file_utils.cc
         ${LITE_DIR}/common/utils.cc
+#        ${TEST_DIR}/device/cpu/arm/graph_test.cc
+#        ${TEST_DIR}/kernel/cpu/arm/fp32/split_fp32_tests.cc
 )
 
 if (SUPPORT_TRAIN)
