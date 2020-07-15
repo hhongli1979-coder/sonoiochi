@@ -195,7 +195,7 @@ void TfliteModelParser::SetGraphTensorIndex(const mindspore::lite::TensorCache &
 }
 
 FuncGraphPtr TfliteModelParser::Parse(const std::string &modelFile, const std::string &weightFile) {
-  std::unique_ptr<schema::MetaGraphT> dst_graph(new schema::MetaGraphT());
+  std::unique_ptr<schema::MetaGraphT> subGraph(new schema::MetaGraphT);
   if (ValidateFileStr(modelFile, ".tflite") != RET_OK) {
     //MS_LOGE("INPUT ILLEGAL: modelFile must be *.tflite");
     return nullptr;
@@ -207,39 +207,40 @@ FuncGraphPtr TfliteModelParser::Parse(const std::string &modelFile, const std::s
     return nullptr;
   }
   TensorCache tensorCache;
-  for (const auto &tflite_subgraph : tflite_model->subgraphs) {
-    std::unique_ptr<schema::MetaGraphT> subGraph(new schema::MetaGraphT);
-    subGraph->name = "MS_model converted by TF-Lite";
-
-    TensorCache tensorCache;
-
-    // set dst subGraph input/output tensor
-    SetInputTensor(tflite_model, tflite_subgraph, &tensorCache);
-    // set dst subGraph op attr etc.
-    auto status = ParseOp(tflite_model, tflite_subgraph, subGraph.get(), &tensorCache);
-    if (status != RET_OK) {
-      //MS_LOGE("ParseOp failed.");
-      return nullptr;
-    }
-
-    for (const auto &tflite_op : tflite_subgraph->operators) {
-      auto status = SetOpInputIdx(tflite_subgraph, tflite_op, &tensorCache);
-      if (status != RET_OK) {
-        //MS_LOGE("Set Op %s Input Index Failed!", tfliteOpMap.at(tflite_op.get())->name.c_str());
-      }
-    }
-
-    for (const auto &tflite_op : tflite_subgraph->operators) {
-      auto status = ParseTfliteQuantParams(tflite_subgraph, tflite_op);
-      if (status != RET_OK) {
-        //MS_LOGE("ParseTfliteQuantParams %s Failed!", tfliteOpMap.at(tflite_op.get())->name.c_str());
-      }
-    }
-
-    SetGraphTensorIndex(tensorCache, subGraph.get());
-    SetAllTensors(tensorCache, subGraph.get());
+  if (tflite_model->subgraphs.size() != 1) {
+    MS_LOG(ERROR)<<"read tflite model subgraphs failed";
+    return nullptr;
   }
-  return Fb2Anf(dst_graph.release());
+
+  const auto &tflite_subgraph = tflite_model->subgraphs[0];
+  subGraph->name = "MS_model converted by TF-Lite";
+
+  // set dst subGraph input/output tensor
+  SetInputTensor(tflite_model, tflite_subgraph, &tensorCache);
+  // set dst subGraph op attr etc.
+  auto status = ParseOp(tflite_model, tflite_subgraph, subGraph.get(), &tensorCache);
+  if (status != RET_OK) {
+    //MS_LOGE("ParseOp failed.");
+    return nullptr;
+  }
+
+  for (const auto &tflite_op : tflite_subgraph->operators) {
+    auto status = SetOpInputIdx(tflite_subgraph, tflite_op, &tensorCache);
+    if (status != RET_OK) {
+      //MS_LOGE("Set Op %s Input Index Failed!", tfliteOpMap.at(tflite_op.get())->name.c_str());
+    }
+  }
+
+  for (const auto &tflite_op : tflite_subgraph->operators) {
+    auto status = ParseTfliteQuantParams(tflite_subgraph, tflite_op);
+    if (status != RET_OK) {
+      //MS_LOGE("ParseTfliteQuantParams %s Failed!", tfliteOpMap.at(tflite_op.get())->name.c_str());
+    }
+  }
+
+  SetGraphTensorIndex(tensorCache, subGraph.get());
+  SetAllTensors(tensorCache, subGraph.get());
+  return Fb2Anf(subGraph.release());
 }
 }  // namespace lite
 }  // namespace mindspore
