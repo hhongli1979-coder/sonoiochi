@@ -24,6 +24,24 @@
 #include "ir/dtype/type_id.h"
 
 namespace mindspore {
+struct QuantParamT {
+  QuantParamT()
+    :inited(false),
+     scale(1.0),
+     zeroPoint(0),
+     min(0.0),
+     max(0.0),
+     narrowRange(false),
+     numBits(8) {
+  }
+  bool inited;
+  double scale;
+  int32_t zeroPoint;
+  double min;
+  double max;
+  bool narrowRange;
+  int32_t numBits;
+};  
 class ParamValueLite : public ParamValue {
  public:
   ParamValueLite() : tensor_addr_(nullptr), tensor_size_(0) {}
@@ -46,6 +64,7 @@ class ParamValueLite : public ParamValue {
   size_t tensor_size_;
   std::vector<int> tensor_shape_;
   TypeId type_id_;
+  std::vector<std::unique_ptr<QuantParamT>> quant_params_;
 };
 
 using ParamValueLitePtr = std::shared_ptr<ParamValueLite>;
