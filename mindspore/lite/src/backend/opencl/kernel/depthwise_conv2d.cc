@@ -57,13 +57,12 @@ int DepthwiseConv2dOpenCLKernel::Run() {
   cl::Buffer *biases = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(inputs_[2]->Data()));
   cl::Buffer *dst_data = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(outputs_[0]->Data()));
   float relu_clip1 = 6.0;
-  int kernel_size[] = {parameter_->kernel_h_, parameter_->kernel_w_};               
-  int stride[] = {parameter_->stride_h_, parameter_->stride_w_};                  
-  int padding[] = {parameter_->pad_h_, parameter_->pad_w_};                    
-  int dilation[] = {parameter_->dilation_h_, parameter_->dilation_w_};                   
-  int src_size[] = {parameter_->input_batch_, parameter_->input_channel_, parameter_->input_h_, parameter_->input_w_};                   
-  int dst_size[] = {parameter_->output_batch_, parameter_->output_channel_, parameter_->output_h_, parameter_->output_w_};                    
-
+  cl_int2 kernel_size = {parameter_->kernel_h_, parameter_->kernel_w_};
+  cl_int2 stride = {parameter_->stride_h_, parameter_->stride_w_};
+  cl_int2 padding = {parameter_->pad_h_, parameter_->pad_w_};
+  cl_int2 dilation = {parameter_->dilation_h_, parameter_->dilation_w_};
+  cl_int4 src_size = {parameter_->input_batch_, parameter_->input_channel_, parameter_->input_h_, parameter_->input_w_};
+  cl_int4 dst_size = {parameter_->output_batch_, parameter_->output_channel_, parameter_->output_h_, parameter_->output_w_};
   kernel_.setArg(0, *src_data);
   kernel_.setArg(1, *filters);
   kernel_.setArg(2, *biases);
