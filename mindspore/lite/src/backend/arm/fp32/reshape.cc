@@ -20,7 +20,7 @@
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
-// using mindspore::lite::REG_OP;
+// using mindspore::lite::REG_KERNEL;
 using mindspore::schema::PrimitiveType_Reshape;
 
 namespace mindspore::kernel {

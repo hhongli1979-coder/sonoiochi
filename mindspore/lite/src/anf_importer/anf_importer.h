@@ -1,6 +1,4 @@
 /**
- * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
- *
  * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -16,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_IR_MINNIE_BUILD_GRAPH_H_
-#define MINDSPORE_CCSRC_IR_MINNIE_BUILD_GRAPH_H_
+#ifndef MINDSPORE_LITE_SRC_ANF_IMPORTER_ANF_IMPORTER_H_
+#define MINDSPORE_LITE_SRC_ANF_IMPORTER_ANF_IMPORTER_H_
 
 #include "ir/func_graph.h"
 #include "ir/anf.h"
@@ -51,4 +49,4 @@ class AnfImporter {
 };
 }  // namespace mindspore::lite
 
-#endif  // MINDSPORE_CCSRC_IR_MINNIE_BUILD_GRAPH_H_
+#endif  // MINDSPORE_LITE_SRC_ANF_IMPORTER_ANF_IMPORTER_H_

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_TRAIN_MODEL_IMPL_H
+#ifndef MINDSPORE_LITE_SRC_TRAIN_MODEL_IMPL_H_
 #define MINDSPORE_LITE_SRC_TRAIN_MODEL_IMPL_H
 
 #include "schema/model_generated.h"

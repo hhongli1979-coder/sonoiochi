@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 #ifndef MINDSPORE_ANF_ACTIVATION_PARSER_H
 #define MINDSPORE_ANF_ACTIVATION_PARSER_H
 #include "anf_node_parser.h"

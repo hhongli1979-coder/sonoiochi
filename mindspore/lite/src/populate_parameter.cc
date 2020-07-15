@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -109,6 +109,7 @@ PadModeEnum InitPadMode(schema::PadMode pad_mode) {
   PadModeEnum padModeEnum = PADMODE_NOTSET;
   switch (pad_mode) {
     case schema::PadMode_NOTSET:
+      padModeEnum = PADMODE_NOTSET;
       break;
     case schema::PadMode_SAME:
       padModeEnum = PADMODE_SAME;
@@ -205,14 +206,18 @@ ConvParameter *PopulateConvParameter(const schema::Primitive *primitive) {
   auto conv_primitive = primitive->value_as_Conv2D();
   parameter->kernel_h_ = conv_primitive->kernelH();
   parameter->kernel_w_ = conv_primitive->kernelW();
-  // todo format, group
+  // todo format
+  parameter->group_ = conv_primitive->group();
   parameter->stride_h_ = conv_primitive->strideH();
   parameter->stride_w_ = conv_primitive->strideW();
 
   auto pad_mode = conv_primitive->padMode();
   parameter->pad_mode_ = InitPadMode(pad_mode);
 
-  // todo pad up, down , left, right
+  parameter->pad_u_ = conv_primitive->padLeft();
+  parameter->pad_d_ = conv_primitive->padDown();
+  parameter->pad_l_ = conv_primitive->padLeft();
+  parameter->pad_r_ = conv_primitive->padRight();
   parameter->pad_h_ = conv_primitive->padUp();
   parameter->pad_w_ = conv_primitive->padLeft();
   parameter->dilation_h_ = conv_primitive->dilateH();

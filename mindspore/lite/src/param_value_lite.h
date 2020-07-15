@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_MINNIE_PARAM_VALUE_LITE_H_
-#define MINDSPORE_CCSRC_MINNIE_PARAM_VALUE_LITE_H_
+#ifndef MINDSPORE_LITE_SRC_PARAM_VALUE_LITE_H_
+#define MINDSPORE_LITE_SRC_PARAM_VALUE_LITE_H_
 
 #include <memory>
 #include <utility>
@@ -50,4 +50,4 @@ class ParamValueLite : public ParamValue {
 
 using ParamValueLitePtr = std::shared_ptr<ParamValueLite>;
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_MINNIE_PARAM_VALUE_LITE_H_
+#endif  // MINDSPORE_LITE_SRC_PARAM_VALUE_LITE_H_

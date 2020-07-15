@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_DEVICE_CPU_ARM_ALLOCATOR_H_
-#define MINDSPORE_CCSRC_DEVICE_CPU_ARM_ALLOCATOR_H_
+#ifndef MINDSPORE_LITE_SRC_RUNTIME_ALLOCATOR_H_
+#define MINDSPORE_LITE_SRC_RUNTIME_ALLOCATOR_H_
 
 #include <memory>
 #include <string>
@@ -75,4 +75,4 @@ class DefaultAllocator : public Allocator {
 
 }  // namespace mindspore::lite
 
-#endif  // MINDSPORE_CCSRC_DEVICE_CPU_ARM_ALLOCATOR_H_
+#endif  // MINDSPORE_LITE_SRC_RUNTIME_ALLOCATOR_H_

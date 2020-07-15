@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef PREDICT_COMMON_GRAPH_UTIL_H_
-#define PREDICT_COMMON_GRAPH_UTIL_H_
+#ifndef MINDSPORE_LITE_COMMON_GRAPH_UTIL_H_
+#define MINDSPORE_LITE_COMMON_GRAPH_UTIL_H_
 
 #include <string>
 #include <unordered_map>
@@ -239,4 +239,4 @@ OpGraph<NODE_T>::~OpGraph() {
 }  // namespace predict
 }  // namespace mindspore
 
-#endif  // PREDICT_COMMON_GRAPH_UTIL_H_
+#endif  // MINDSPORE_LITE_COMMON_GRAPH_UTIL_H_
