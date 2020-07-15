@@ -174,7 +174,8 @@ STATUS CaffeModelParser::ParseLayer(const caffe::NetParameter &proto, const caff
       for (int j = 0; j < layer.input_param().shape(0).dim_size(); j++) {
         msTensor->dims.push_back(layer.input_param().shape(0).dim(j));
       }
-      msTensor->refCount = schema::NodeType_ValueNode;
+      msTensor->nodeType = schema::NodeType_ValueNode;
+      msTensor->refCount = 1;
       msTensor->dataType=  kNumberTypeFloat32;
       tensorCache->AddTensor(layer.top(0), msTensor.release(), GRAPH_INPUT);
     } else {

@@ -69,7 +69,7 @@ schema::MetaGraphT *AnfToFb::Convert(const FuncGraphPtr &funcGraph) {
   return subGraph.release();
 }
 
-schema::MetaGraphT *AnfToFb::Convert2(const FuncGraphPtr &funcGraph) {
+schema::MetaGraphT *AnfToFb::Export(const FuncGraphPtr &funcGraph) {
   auto cnodes = funcGraph->GetOrderedCnodes();
   auto subGraph = std::make_unique<schema::MetaGraphT>();
   for (const auto &cnode : cnodes) {
@@ -91,7 +91,6 @@ schema::MetaGraphT *AnfToFb::Convert2(const FuncGraphPtr &funcGraph) {
     node->nodeType = schema::NodeType_CNode;
     node->primitive = std::unique_ptr<schema::PrimitiveT>(primitive_value->GetPrimitive()->Value()->UnPack());
     std::vector<schema::TensorT *> outputs;
-//    nodeParser->Parse(cnode, node.get(), &outputs);
     SetOpInputNode(cnode, subGraph.get(), node.get());
     SetOpOutputNode(outputs, subGraph.get(), node.get());
     subGraph->nodes.emplace_back(std::move(node));
@@ -114,7 +113,7 @@ void AnfToFb::SetOpInputNode(const CNodePtr &cnode, schema::MetaGraphT *subGraph
   if (cnode->inputs().size() <= 1) {
     return;
   }
-  std::string cnodeName = GetCNodePrimitive(cnode->cast<CNodePtr>())->name();
+  std::string cnodeName = cnode->fullname_with_scope();
   bool isGraphInput = true;
   for (int i = 1; i < (int)cnode->inputs().size(); i++) {
     auto inputNode = cnode->input(i);
@@ -125,32 +124,37 @@ void AnfToFb::SetOpInputNode(const CNodePtr &cnode, schema::MetaGraphT *subGraph
         fbNode->inputIndex.emplace_back(nodeIdMap[inputName]);
       }
     } else if (inputNode->isa<Parameter>()) {
-      MS_ASSERT(false);
-//      auto paramNode = inputNode->cast<ParameterPtr>();
-//      if (paramNode->name().empty()) {
-//        paramNode->set_name(cnodeName + "_i:" + std::to_string(i - 1));
-//      }
-//      if (nodeIdMap.find(paramNode->name()) != nodeIdMap.end()) {
-//        fbNode->inputIndex.emplace_back(nodeIdMap[paramNode->name()]);
-//        continue;
-//      }
-//      auto paramTensor = std::make_unique<schema::TensorT>();
-//      auto abstract = std::dynamic_pointer_cast<abstract::AbstractTensor>(paramNode->abstract());
-//      paramTensor->dataType = paramNode->Type()->type_id();
-//      paramTensor->dataType = schema::NodeType_Parameter;
-//      if (abstract != nullptr) {
-//        paramTensor->dims = abstract->shape()->shape();
-//      }
-//      auto paramValue = std::dynamic_pointer_cast<ParamValuePy>(paramNode->default_param());
-//      if (paramValue != nullptr) {
-//        paramTensor->dataType = schema::NodeType_ValueNode;
-//        auto paramArray = (py::array)paramValue->value();
-//        paramTensor->data.resize(paramArray.nbytes());
-//        memcpy(paramTensor->data.data(), paramArray.data(), paramArray.nbytes());
-//      }
-//      nodeIdMap[paramNode->fullname_with_scope()] = subGraph->allTensors.size();
-//      fbNode->inputIndex.emplace_back(subGraph->allTensors.size());
-//      subGraph->allTensors.emplace_back(std::move(paramTensor));
+      auto paramNode = inputNode->cast<ParameterPtr>();
+      if (paramNode->name().empty()) {
+        paramNode->set_name(cnodeName + "_i:" + std::to_string(i - 1));
+      }
+      if (nodeIdMap.find(paramNode->name()) != nodeIdMap.end()) {
+        fbNode->inputIndex.emplace_back(nodeIdMap[paramNode->name()]);
+        continue;
+      }
+      auto paramTensor = std::make_unique<schema::TensorT>();
+      auto abstrct_base = paramNode->abstract();
+      if (abstrct_base == nullptr) {
+        MS_LOG(ERROR) << "Abstract of parameter is nullptr, " << paramNode->name();
+        MS_ASSERT(false);
+        return;
+      }
+      paramTensor->dataType = abstrct_base->GetTypeTrack()->type_id();
+      if (!utils::isa<abstract::ShapePtr>(abstrct_base->GetShapeTrack())) {
+        MS_LOG(ERROR) << "Shape of Abstract of parameter should be ShapePtr, " << paramNode->name();
+        MS_ASSERT(false);
+        return;
+      }
+      paramTensor->dims = utils::cast<abstract::ShapePtr>(abstrct_base->GetShapeTrack())->shape();
+      auto paramValue = std::dynamic_pointer_cast<ParamValueLite>(paramNode->default_param());
+      if (paramValue != nullptr) {
+        paramTensor->dataType = schema::NodeType_ValueNode;
+        paramTensor->data.resize(paramValue->tensor_size());
+        memcpy(paramTensor->data.data(), paramValue->tensor_addr(), paramValue->tensor_size());
+      }
+      nodeIdMap[paramNode->fullname_with_scope()] = subGraph->allTensors.size();
+      fbNode->inputIndex.emplace_back(subGraph->allTensors.size());
+      subGraph->allTensors.emplace_back(std::move(paramTensor));
     }
   }
 
@@ -184,8 +188,8 @@ schema::MetaGraphT *RunAnfToFb(const FuncGraphPtr &funcGraph) {
   return anfToFb.Convert(funcGraph);
 }
 
-schema::MetaGraphT *RunAnfToFb2(const FuncGraphPtr &funcGraph) {
+schema::MetaGraphT *Export(const FuncGraphPtr &funcGraph) {
   AnfToFb anfToFb;
-  return anfToFb.Convert2(funcGraph);
+  return anfToFb.Export(funcGraph);
 }
 }  // namespace mindspore::lite

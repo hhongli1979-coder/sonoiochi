@@ -18,7 +18,6 @@
 #include "include/errorcode.h"
 #include "src/lite_session.h"
 #include "utils/log_adapter.h"
-#include "src/kernel_factory.h"
 #include "src/scheduler.h"
 #include "src/runtime/runtime_api.h"
 #include "src/runtime/allocator.h"
