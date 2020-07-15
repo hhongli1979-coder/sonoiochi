@@ -112,4 +112,5 @@ def test_graph_kernel_lamb():
     cmp_res = list(map(lambda x, y: np.allclose(x, y, rtol, atol),
                        wres, bres))
 
-    assert all(cmp_res) and np.allclose(ares, np_res, rtol, atol)
+    assert all(cmp_res)
+    assert np.allclose(ares, np_res, rtol, atol)
