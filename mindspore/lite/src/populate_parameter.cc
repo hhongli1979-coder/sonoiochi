@@ -31,18 +31,10 @@
 #include "backend/arm/opclib/expandDims.h"
 #include "backend/arm/opclib/arithmetic_self.h"
 #include "schema/model_generated.h"
-#include "backend/arm/opclib/arg_min_max.h"
 #include "backend/arm/opclib/pad.h"
-#include "backend/arm/opclib/cast.h"
-#include "backend/arm/opclib/concat.h"
 #include "utils/log_adapter.h"
-#include "backend/arm/opclib/fill.h"
-#include "backend/arm/opclib/floor.h"
-#include "backend/arm/opclib/transpose.h"
-// #include "backend/arm/opclib/split.h"
-#include "backend/arm/opclib/squeeze.h"
-#include "backend/arm/opclib/squared_difference.h"
-#include "backend/arm/opclib/gather.h"
+#include "backend/arm/opclib/opclib.h"
+
 
 namespace mindspore::kernel {
 ActivationTypeEnum InitActType(schema::ActivationType act_type) {
@@ -316,7 +308,7 @@ PowerParameter *PopulatePowerParameter(const schema::Primitive *primitive) {
 }
 
 ArgMinMaxParameter *PopulateArgMinMaxParam(const schema::Primitive *primitive) {
-  std::unique_ptr<ArgMinMaxParameter> parameter = std::make_unique<ArgMinMaxParameter>();
+  ArgMinMaxParameter *parameter = new ArgMinMaxParameter();
   auto param = primitive->value_as_ArgMax();
   parameter->op_parameter_.type = primitive->value_type();
   parameter->axis_ = param->axis();
@@ -324,16 +316,16 @@ ArgMinMaxParameter *PopulateArgMinMaxParam(const schema::Primitive *primitive) {
   parameter->axis_type_ = param->axisType();
   parameter->out_value_ = param->outMaxValue();
   parameter->keep_dims_ = param->keepDims();
-  return parameter.release();
+  return parameter;
 }
 
 CastParameter *PopulateCastParam(const schema::Primitive *primitive) {
-  std::unique_ptr<CastParameter> parameter = std::make_unique<CastParameter>();
+  CastParameter *parameter = new CastParameter();
   auto param = primitive->value_as_Cast();
   parameter->op_parameter_.type = primitive->value_type();
   parameter->src_type_ = param->srcT();
   parameter->dst_type_ = param->dstT();
-  return parameter.release();
+  return parameter;
 }
 
 LocalResponseNormParameter *PopulateLocalResponseNormParameter(const schema::Primitive *primitive) {
@@ -357,17 +349,17 @@ RangeParameter *PopulateRangeParameter(const schema::Primitive *primitive) {
 }
 
 OpParameter *PopulateCeilParameter(const schema::Primitive *primitive) {
-  std::unique_ptr<OpParameter> parameter = std::make_unique<OpParameter>();
+  OpParameter *parameter = new OpParameter();
   parameter->type = primitive->value_type();
-  return parameter.release();
+  return parameter;
 }
 
 ConcatParameter *PopulateConcatParameter(const schema::Primitive *primitive) {
-  std::unique_ptr<ConcatParameter> parameter = std::make_unique<ConcatParameter>();
+  ConcatParameter *parameter = new ConcatParameter();
   parameter->op_parameter_.type = primitive->value_type();
   auto param = primitive->value_as_Concat();
   parameter->axis_ = param->axis();
-  return parameter.release();
+  return parameter;
 }
 
 TileParameter *PopulateTileParameter(const schema::Primitive *primitive) {
@@ -442,6 +434,36 @@ GatherParameter *PopulateGatherParameter(const schema::Primitive *primitive) {
   return parameter.release();
 }
 
+SliceParameter *PopulateSliceParam(const schema::Primitive *primitive) {
+  SliceParameter *parameter = new SliceParameter();
+  auto param = primitive->value_as_Slice();
+  parameter->op_parameter_.type = primitive->value_type();
+  auto param_begin = param->begin();
+  auto param_size = param->size();
+  if (param_begin->size() != param_size->size()) {
+    delete parameter;
+    return nullptr;
+  }
+  parameter->param_length_ = static_cast<int32_t>(param_begin->size());
+  for (int32_t i = 0; i < parameter->param_length_; ++i) {
+    parameter->begin_[i] = param_begin->Get(i);
+    parameter->size_[i] = param_size->Get(i);
+  }
+  return parameter;
+}
+
+BroadcastToParameter *PopulateBroadcastToParam(const schema::Primitive *primitive) {
+  BroadcastToParameter *parameter = new BroadcastToParameter();
+  auto param = primitive->value_as_BroadcastTo();
+  parameter->op_parameter_.type = primitive->value_type();
+  auto dst_shape = param->dst_shape();
+  parameter->shape_size_ = dst_shape->size();
+  for (size_t i = 0; i < parameter->shape_size_; ++i) {
+    parameter->shape_[i] = dst_shape->Get(i);
+  }
+  return parameter;
+}
+
 OpParameter *PopulateParameter(const schema::Primitive *primitive) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_type = primitive->value_type();
@@ -510,6 +532,10 @@ OpParameter *PopulateParameter(const schema::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(new ArithmeticSelfParameter());
     case schema::PrimitiveType_Gather:
       return reinterpret_cast<OpParameter *>(PopulateGatherParameter(primitive));
+    case schema::PrimitiveType_Slice:
+      return reinterpret_cast<OpParameter *>(PopulateSliceParam(primitive));
+    case schema::PrimitiveType_BroadcastTo:
+      return reinterpret_cast<OpParameter *>(PopulateBroadcastToParam(primitive));
     default:
       break;
   }

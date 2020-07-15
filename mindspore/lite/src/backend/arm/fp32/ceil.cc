@@ -42,8 +42,15 @@ int CeilCPUKernel::Run() {
 kernel::LiteKernel *CpuCeilFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                              const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
                                              const lite::Context *ctx, const kernel::KernelKey &desc) {
-  MS_EXCEPTION_IF_NULL(opParameter);
-  auto *kernel = new CeilCPUKernel((OpParameter *)opParameter, inputs, outputs);
+  if (opParameter == nullptr) {
+    MS_LOG(ERROR) << "input opParameter is nullptr!";
+    return nullptr;
+  }
+  auto *kernel = new (std::nothrow) CeilCPUKernel((OpParameter *)opParameter, inputs, outputs);
+  if (kernel == nullptr) {
+    MS_LOG(ERROR) << "new CeilCPUKernel fail!";
+    return nullptr;
+  }
   auto ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name

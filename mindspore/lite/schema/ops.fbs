@@ -334,6 +334,15 @@ table Less {
 table Greater {
 }
 
+table NotEqual {
+}
+
+table LessEqual {
+}
+
+table GreaterEqual {
+}
+
 table Min {
 }
 

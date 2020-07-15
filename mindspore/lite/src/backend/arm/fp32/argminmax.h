@@ -17,16 +17,15 @@
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_ARGMINMAX_H
 
 #include "src/lite_kernel.h"
-#include "ir/anf.h"
-#include "src/backend/arm/opclib/opclib.h"
 #include "src/backend/arm/opclib/arg_min_max.h"
 
+using mindspore::schema::PrimitiveType_ArgMax;
+using mindspore::schema::PrimitiveType_ArgMin;
 namespace mindspore::kernel {
 class ArgMinMaxCPUKernel : public LiteKernel {
  public:
   ArgMinMaxCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                     const std::vector<tensor::Tensor *> &outputs, bool get_max)
-      : LiteKernel(parameter, inputs, outputs), get_max_(get_max) {}
+                     const std::vector<tensor::Tensor *> &outputs) : LiteKernel(parameter, inputs, outputs) {}
 
   ~ArgMinMaxCPUKernel() = default;
 

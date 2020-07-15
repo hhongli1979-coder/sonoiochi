@@ -57,10 +57,12 @@ kernel::LiteKernel *CpuSliceFp32KernelCreator(const std::vector<tensor::Tensor *
                                               OpParameter *opParameter, const lite::Context *ctx,
                                               const kernel::KernelKey &desc) {
   if (opParameter == nullptr) {
+    MS_LOG(ERROR) << "Input opParameter is nullptr!";
     return nullptr;
   }
   auto *kernel = new (std::nothrow) SliceCPUKernel(opParameter, inputs, outputs);
   if (kernel == nullptr) {
+    MS_LOG(ERROR) << "new SliceCPUKernel fail!";
     return nullptr;
   }
 
