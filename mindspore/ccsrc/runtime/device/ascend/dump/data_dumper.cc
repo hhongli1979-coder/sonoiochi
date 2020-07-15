@@ -103,13 +103,18 @@ void DataDumper::SetOpMappingInfo(NotNull<aicpu::dump::OpMappingInfo *> dump_inf
   MS_EXCEPTION_IF_NULL(current_step_tensor);
   MS_EXCEPTION_IF_NULL(currnet_epoch_tensor);
   MS_EXCEPTION_IF_NULL(steps_per_epoch_tensor);
-  MS_EXCEPTION_IF_NULL(current_step_tensor->device_address());
-  MS_EXCEPTION_IF_NULL(currnet_epoch_tensor->device_address());
-  MS_EXCEPTION_IF_NULL(steps_per_epoch_tensor->device_address());
 
-  void *current_step = current_step_tensor->device_address()->ptr_;
-  void *current_epoch = currnet_epoch_tensor->device_address()->ptr_;
-  void *steps_per_epoch = steps_per_epoch_tensor->device_address()->ptr_;
+  auto current_step_addr = std::dynamic_pointer_cast<DeviceAddress>(current_step_tensor->device_address());
+  auto current_epoch_addr = std::dynamic_pointer_cast<DeviceAddress>(currnet_epoch_tensor->device_address());
+  auto steps_per_epoch_addr = std::dynamic_pointer_cast<DeviceAddress>(steps_per_epoch_tensor->device_address());
+
+  MS_EXCEPTION_IF_NULL(current_step_addr);
+  MS_EXCEPTION_IF_NULL(current_epoch_addr);
+  MS_EXCEPTION_IF_NULL(steps_per_epoch_addr);
+
+  void *current_step = current_step_addr->ptr_;
+  void *current_epoch = current_epoch_addr->ptr_;
+  void *steps_per_epoch = steps_per_epoch_addr->ptr_;
 
   if (current_epoch != nullptr && current_step != nullptr && steps_per_epoch != nullptr) {
     dump_info->set_step_id_addr(reinterpret_cast<uint64_t>(current_epoch));
