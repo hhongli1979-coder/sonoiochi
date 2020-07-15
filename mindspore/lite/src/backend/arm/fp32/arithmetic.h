@@ -34,6 +34,12 @@ using mindspore::schema::PrimitiveType_Sub;
 using mindspore::schema::PrimitiveType_FloorMod;
 using mindspore::schema::PrimitiveType_FloorDiv;
 using mindspore::schema::PrimitiveType_SquaredDifference;
+using mindspore::schema::PrimitiveType_Equal;
+using mindspore::schema::PrimitiveType_NotEqual;
+using mindspore::schema::PrimitiveType_Less;
+using mindspore::schema::PrimitiveType_LessEqual;
+using mindspore::schema::PrimitiveType_Greater;
+using mindspore::schema::PrimitiveType_GreaterEqual;
 
 namespace mindspore::kernel {
 class ArithmeticCPUKernel : public LiteKernel {
@@ -85,6 +91,29 @@ class ArithmeticCPUKernel : public LiteKernel {
       case PrimitiveType_FloorMod:
         arithmetic_run_ = ElementFloorMod;
         arithmetic_broadcast_run_ = BroadcastFloorMod;
+      case PrimitiveType_Equal:
+        arithmetic_run_ = ElementEqual;
+        arithmetic_broadcast_run_ = BroadcastEqual;
+        break;
+      case PrimitiveType_NotEqual:
+        arithmetic_run_ = ElementNotEqual;
+        arithmetic_broadcast_run_ = BroadcastNotEqual;
+        break;
+      case PrimitiveType_Less:
+        arithmetic_run_ = ElementEqual;
+        arithmetic_broadcast_run_ = BroadcastEqual;
+        break;
+      case PrimitiveType_LessEqual:
+        arithmetic_run_ = ElementNotEqual;
+        arithmetic_broadcast_run_ = BroadcastNotEqual;
+        break;
+      case PrimitiveType_Greater:
+        arithmetic_run_ = ElementGreater;
+        arithmetic_broadcast_run_ = BroadcastGreater;
+        break;
+      case PrimitiveType_GreaterEqual:
+        arithmetic_run_ = ElementGreaterEqual;
+        arithmetic_broadcast_run_ = BroadcastGreaterEqual;
         break;
       case PrimitiveType_SquaredDifference:
         arithmetic_run_ = ElementSquaredDifference;
@@ -92,6 +121,8 @@ class ArithmeticCPUKernel : public LiteKernel {
         break;
       default:
         MS_LOG(ERROR) << "Error Operator type " << parameter->type;
+        arithmetic_run_ = nullptr;
+        arithmetic_broadcast_run_ = nullptr;
         break;
     }
     arithmeticParameter_ = (ArithmeticParameter *)parameter;

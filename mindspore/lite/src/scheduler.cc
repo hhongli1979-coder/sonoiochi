@@ -1,15 +1,106 @@
-//
-// Created by hgq on 2020/7/7.
-//
+/**
+ * Copyright 2020 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 
-#include "scheduler.h"
+#include "src/scheduler.h"
+#include "include/errorcode.h"
+#include "src/kernel_factory.h"
+#include "src/backend/opencl/subgraph_opencl_kernel.h"
 
 namespace mindspore::lite {
-int Scheduler::Schedule(std::vector<kernel::LiteKernel *> *kernels) { return 0; }
+int Scheduler::Schedule(const lite::Model *model, std::vector<tensor::Tensor *> *tensors,
+                        std::vector<kernel::LiteKernel *> *kernels) {
+  // op ---> kernel
+  // sub graph
+  // kernels (kernels -- > subGraph)
+
+  MS_EXCEPTION_IF_NULL(context);
+  MS_EXCEPTION_IF_NULL(model);
+  MS_EXCEPTION_IF_NULL(tensors);
+  MS_EXCEPTION_IF_NULL(kernels);
+  auto meta_graph = model->GetMetaGraph();
+  MS_EXCEPTION_IF_NULL(meta_graph);
+  uint32_t kernelCount = meta_graph->nodes()->size();
+  for (uint32_t i = 0; i < kernelCount; i++) {
+    auto cNode = meta_graph->nodes()->GetAs<schema::CNode>(i);
+    std::vector<tensor::Tensor *> inputs;
+    std::vector<tensor::Tensor *> outputs;
+    auto inIndexes = cNode->inputIndex();
+    for (size_t j = 0; j < inIndexes->size(); j++) {
+      inputs.emplace_back(tensors->at(size_t(inIndexes->GetAs<uint32_t>(j))));
+    }
+    auto outIndexes = cNode->outputIndex();
+    for (size_t j = 0; j < outIndexes->size(); j++) {
+      outputs.emplace_back(tensors->at(size_t(outIndexes->GetAs<uint32_t>(j))));
+    }
+    const auto *primitive = model->GetOp(cNode->name()->str());
+    if (primitive == nullptr) {
+      MS_LOG(ERROR) << "Op " << cNode->name()->str() << " should exist in model";
+      return RET_ERROR;
+    }
+    auto ret = primitive->InferShape(inputs, outputs);
+    if (0 != ret) {
+      MS_LOG(ERROR) << "InferShape failed, node : " << cNode->name()->str();
+      return ret;
+    }
+
+    auto *kernel = this->ScheduleNode(inputs, outputs, cNode);
+    if (nullptr == kernel) {
+      MS_LOG(ERROR) << "ScheduleNode return nullptr, name: " << cNode->name()->str()
+                    << ", type: " << schema::EnumNamePrimitiveType(cNode->primitive()->value_type());
+      return RET_ERROR;
+    }
+    kernels->emplace_back(kernel);
+  }
+  return RET_OK;
+}
 
 int Scheduler::MarkKernels(const std::vector<kernel::LiteKernel *> &kernels) { return 0; }
 
-kernel::SubGraphKernel *Scheduler::GetSubGraphKernels() { return nullptr; }
+kernel::SubGraphKernel *Scheduler::GetSubGraphKernels() {
+#if SUPPORT_GPU
+  KernelFactory::
+//    std::vector<kernel::LiteKernel *> in_kernels;
+//    in_kernels.emplace_back(kernels->front());
+//    std::vector<kernel::LiteKernel *> out_kernels;
+//    out_kernels.emplace_back(kernels->back());
+//    auto subKernel = new kernel::SubGraphOpenCLKernel(kernels->front()->GetInputs(), kernels->back()->GetOutputs(),
+//                                                      in_kernels, out_kernels, *kernels);
+//    kernels->clear();
+//    kernels->emplace_back(subKernel);
+#endif
+    return nullptr;
+}
 
 int Scheduler::MergeKernels(std::vector<kernel::LiteKernel *> *kernels) { return 0; }
+
+kernel::LiteKernel *Scheduler::ScheduleNode(const std::vector<tensor::Tensor *> &inputs,
+                                            const std::vector<tensor::Tensor *> &outputs, const schema::CNode *cNode) {
+  kernel::KernelKey desc{kernel::KERNEL_ARCH::kCPU, cNode->primitive()->value_type()};
+  if (context->deviceCtx.type == DT_GPU) {
+    desc.arch = kernel::KERNEL_ARCH::kGPU;
+    auto *kernel = KernelFactory::GetInstance()->GetKernel(inputs, outputs, cNode, context, desc);
+    if (nullptr != kernel) {
+      return kernel;
+    }
+  }
+  desc.arch = kernel::KERNEL_ARCH::kCPU;
+  auto *kernel = KernelFactory::GetInstance()->GetKernel(inputs, outputs, cNode, context, desc);
+  if (nullptr != kernel) {
+    return kernel;
+  }
+  return nullptr;
 }
+}  // namespace mindspore::lite

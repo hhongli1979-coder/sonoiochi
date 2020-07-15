@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef PREDICT_COMMON_COMMON_H_
-#define PREDICT_COMMON_COMMON_H_
+#ifndef MINDSPORE_LITE_COMMON_COMMON_H_
+#define MINDSPORE_LITE_COMMON_COMMON_H_
 
 #include <string>
 #include "schema/model_generated.h"
@@ -60,4 +60,4 @@ static const schema::Format DEFAULT_FORMAT = schema::Format_NCHW;
 }  // namespace predict
 }  // namespace mindspore
 
-#endif  // PREDICT_COMMON_COMMON_H_
+#endif  // MINDSPORE_LITE_COMMON_COMMON_H_

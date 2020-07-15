@@ -39,5 +39,10 @@
 #include "src/backend/arm/opclib/transpose.h"
 #include "src/backend/arm/opclib/split.h"
 #include "src/backend/arm/opclib/squeeze.h"
+#include "src/backend/arm/opclib/gather.h"
+#include "src/backend/arm/opclib/fill.h"
+#include "src/backend/arm/opclib/floor.h"
+#include "src/backend/arm/opclib/broadcast_to.h"
+#include "src/backend/arm/opclib/concat.h"
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OPCLIB_H

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_IR_LITE_TENSOR_H_
-#define MINDSPORE_CCSRC_IR_LITE_TENSOR_H_
+#ifndef MINDSPORE_LITE_SRC_IR_TENSOR_H_
+#define MINDSPORE_LITE_SRC_IR_TENSOR_H_
 
 #include <memory>
 #include <vector>
@@ -150,4 +150,4 @@ using TensorPtr = std::shared_ptr<Tensor>;
 }  // namespace tensor
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_IR_LITE_TENSOR_H_
+#endif  // MINDSPORE_LITE_SRC_IR_TENSOR_H_

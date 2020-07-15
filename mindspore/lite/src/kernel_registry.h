@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_DEVICE_CPU_ARM_OP_REGISTRY_H_
-#define MINDSPORE_CCSRC_DEVICE_CPU_ARM_OP_REGISTRY_H_
+#ifndef MINDSPORE_LITE_SRC_KERNEL_REGISTRY_H_
+#define MINDSPORE_LITE_SRC_KERNEL_REGISTRY_H_
 
 #include <map>
 #include <string>
@@ -57,4 +57,4 @@ class KernelRegistrar {
   static KernelRegistrar g_##arch##type##kernelReg(arch, type, kernelCreater);
 }  // namespace mindspore::lite
 
-#endif  // MINDSPORE_CCSRC_DEVICE_CPU_ARM_OP_REGISTRY_H_
+#endif  // MINDSPORE_LITE_SRC_KERNEL_REGISTRY_H_

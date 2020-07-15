@@ -23,8 +23,6 @@
 #include "src/backend/arm/opclib/arithmetic_common.h"
 #include "src/backend/arm/opclib/errorcode.h"
 
-// For Add, Sub, Mul ops.
-
 int ElementMul(float *input0, float *input1, float *output, int element_size);
 int BroadcastMul(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output, int element_size,
                  ArithmeticParameter *param);
@@ -68,4 +66,30 @@ int BroadcastFloorMod(float *input0, float *input1, float *tile_input0, float *t
 int ElementSquaredDifference(float *input0, float *input1, float *output, int element_size);
 int BroadcastSquaredDifference(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output, int element_size,
                  ArithmeticParameter *param);
+                 
+int ElementNotEqual(float *input0, float * input1, float *output, int element_size);
+
+int BroadcastNotEqual(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                       int element_size, ArithmeticParameter *param);
+
+int ElementEqual(float *input0, float * input1, float *output, int element_size);
+
+int BroadcastEqual(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                    int element_size, ArithmeticParameter *param);
+
+int ElementLess(float *input0, float * input1, float *output, int element_size);
+int BroadcastLess(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                   int element_size, ArithmeticParameter *param);
+
+int ElementLessEqual(float *input0, float * input1, float *output, int element_size);
+int BroadcastLessEqual(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                        int element_size, ArithmeticParameter *param);
+
+int ElementGreater(float *input0, float * input1, float *output, int element_size);
+int BroadcastGreater(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                      int element_size, ArithmeticParameter *param);
+
+int ElementGreaterEqual(float *input0, float * input1, float *output, int element_size);
+int BroadcastGreaterEqual(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                        int element_size, ArithmeticParameter *param);
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_H_

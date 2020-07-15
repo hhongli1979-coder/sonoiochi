@@ -17,14 +17,11 @@
 #include "src/backend/arm/fp32/argminmax.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-
 #include "src/backend/arm/opclib/arg_min_max.h"
 #include "src/backend/arm/base/common.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
-using mindspore::schema::PrimitiveType_ArgMax;
-using mindspore::schema::PrimitiveType_ArgMin;
 
 namespace mindspore::kernel {
 namespace {
@@ -33,6 +30,17 @@ constexpr int kOutputNum = 1;
 }  // namespace
 
 int ArgMinMaxCPUKernel::Init() {
+  switch (opParameter->type) {
+    case PrimitiveType_ArgMax:
+      get_max_ = true;
+      break;
+    case PrimitiveType_ArgMin:
+      get_max_ = false;
+      break;
+    default:
+      MS_LOG(ERROR) << "Unexpected type " << opParameter->type;
+      return -1;
+  }
   auto dims_size = inputs_.at(0)->shape().size();
   axis_ = reinterpret_cast<ArgMinMaxParameter *>(opParameter)->axis_;
   axis_ = utils::GetAxis(dims_size, axis_);
@@ -61,39 +69,29 @@ int ArgMinMaxCPUKernel::Run() {
   return 0;
 }
 
-kernel::LiteKernel *CpuArgMaxFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                               const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
-                                               const lite::Context *ctx, const kernel::KernelKey &desc) {
-  MS_EXCEPTION_IF_NULL(opParameter);
-  MS_ASSERT(desc.type == PrimitiveType_ArgMax);
-  auto *kernel = new ArgMinMaxCPUKernel((OpParameter *)opParameter, inputs, outputs, true);
-  auto ret = kernel->Init();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
+kernel::LiteKernel *CpuArgMinMaxFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
+                                                  const std::vector<tensor::Tensor *> &outputs,
+                                                  OpParameter *opParameter, const lite::Context *ctx,
+                                                  const kernel::KernelKey &desc) {
+  if (opParameter == nullptr) {
+    MS_LOG(ERROR) << "Input opParameter is nullptr!";
+    return nullptr;
   }
-  return kernel;
-}
-
-kernel::LiteKernel *CpuArgMinFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                               const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
-                                               const lite::Context *ctx, const kernel::KernelKey &desc) {
-  MS_EXCEPTION_IF_NULL(opParameter);
-  MS_ASSERT(desc.type == PrimitiveType_ArgMin);
-  auto *kernel = new ArgMinMaxCPUKernel(opParameter, inputs, outputs, false);
+  auto *kernel = new (std::nothrow) ArgMinMaxCPUKernel(opParameter, inputs, outputs);
   if (kernel == nullptr) {
+    MS_LOG(ERROR) << "new ArgMinMaxCPUKernel fail!";
     return nullptr;
   }
   auto ret = kernel->Init();
   if (ret != 0) {
     delete kernel;
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name << ", type: "
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     return nullptr;
   }
   return kernel;
 }
 
-REG_KERNEL(kCPU, PrimitiveType_ArgMax, CpuArgMaxFp32KernelCreator)
-REG_KERNEL(kCPU, PrimitiveType_ArgMin, CpuArgMinFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_ArgMax, CpuArgMinMaxFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_ArgMin, CpuArgMinMaxFp32KernelCreator)
 }  // namespace mindspore::kernel

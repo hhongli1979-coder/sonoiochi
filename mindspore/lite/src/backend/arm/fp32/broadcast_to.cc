@@ -50,10 +50,12 @@ kernel::LiteKernel *CpuBroadcastToFp32KernelCreator(const std::vector<tensor::Te
                                                     OpParameter *opParameter, const lite::Context *ctx,
                                                     const kernel::KernelKey &desc) {
   if (opParameter == nullptr) {
+    MS_LOG(ERROR) << "Input opParameter is nullptr!";
     return nullptr;
   }
   auto *kernel = new (std::nothrow) BroadcastToCPUKernel(opParameter, inputs, outputs);
   if (kernel == nullptr) {
+    MS_LOG(ERROR) << "new BroadcastToCPUKernel fail!";
     return nullptr;
   }
 

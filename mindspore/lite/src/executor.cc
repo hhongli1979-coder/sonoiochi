@@ -19,6 +19,7 @@
 
 namespace mindspore::lite {
 int Executor::Run(std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator) {
+  // todo hangangqiang check input tensor format
   kernel::LiteKernelUtil::InitTensorRefCount(kernels);
   for (auto *kernel : kernels) {
     MS_ASSERT(nullptr != kernel);

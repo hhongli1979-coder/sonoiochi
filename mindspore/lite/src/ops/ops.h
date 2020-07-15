@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef LITE_OPS_H
-#define LITE_OPS_H
+#ifndef MINDSPORE_LITE_SRC_OPS_OPS_H_
+#define MINDSPORE_LITE_SRC_OPS_OPS_H_
 
 #include <cmath>
 
@@ -426,4 +426,4 @@ class TopK : public Primitive {
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 }  // namespace mindspore::lite
-#endif  // LITE_OPS_H
+#endif  // MINDSPORE_LITE_SRC_OPS_OPS_H_

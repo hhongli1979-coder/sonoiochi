@@ -170,3 +170,81 @@ int BroadcastMinimum(float *input0, float *input1, float *tile_input0, float *ti
   TileDimensions(input0, input1, tile_input0, tile_input1, param);
   return ElementMinimum(tile_input0, tile_input1, output, element_size);
 }
+
+int ElementNotEqual(float *input0, float * input1, float *output, int element_size) {
+  for (int i = 0; i < element_size; ++i) {
+    output[i] = (float)(input0[i] != input1[i]);
+  }
+  return 0;
+}
+
+int BroadcastNotEqual(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                       int element_size, ArithmeticParameter *param) {
+  TileDimensions(input0, input1, tile_input0, tile_input1, param);
+  return ElementNotEqual(tile_input0, tile_input1, output, element_size);
+}
+
+int ElementEqual(float *input0, float * input1, float *output, int element_size) {
+  for (int i = 0; i < element_size; ++i) {
+    output[i] = (float)(input0[i] == input1[i]);
+  }
+  return 0;
+}
+
+int BroadcastEqual(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                    int element_size, ArithmeticParameter *param) {
+  TileDimensions(input0, input1, tile_input0, tile_input1, param);
+  return ElementEqual(tile_input0, tile_input1, output, element_size);
+}
+
+int ElementLess(float *input0, float * input1, float *output, int element_size) {
+  for (int i = 0; i < element_size; ++i) {
+    output[i] = (float)(input0[i] < input1[i]);
+  }
+  return 0;
+}
+
+int BroadcastLess(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                   int element_size, ArithmeticParameter *param) {
+  TileDimensions(input0, input1, tile_input0, tile_input1, param);
+  return ElementLess(tile_input0, tile_input1, output, element_size);
+}
+
+int ElementLessEqual(float *input0, float * input1, float *output, int element_size) {
+  for (int i = 0; i < element_size; ++i) {
+    output[i] = (float)(input0[i] <= input1[i]);
+  }
+  return 0;
+}
+
+int BroadcastLessEqual(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                        int element_size, ArithmeticParameter *param) {
+  TileDimensions(input0, input1, tile_input0, tile_input1, param);
+  return ElementLessEqual(tile_input0, tile_input1, output, element_size);
+}
+
+int ElementGreater(float *input0, float * input1, float *output, int element_size) {
+  for (int i = 0; i < element_size; ++i) {
+    output[i] = (float)(input0[i] > input1[i]);
+  }
+  return 0;
+}
+
+int BroadcastGreater(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                      int element_size, ArithmeticParameter *param) {
+  TileDimensions(input0, input1, tile_input0, tile_input1, param);
+  return ElementGreater(tile_input0, tile_input1, output, element_size);
+}
+
+int ElementGreaterEqual(float *input0, float * input1, float *output, int element_size) {
+  for (int i = 0; i < element_size; ++i) {
+    output[i] = (float)(input0[i] >= input1[i]);
+  }
+  return 0;
+}
+
+int BroadcastGreaterEqual(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                        int element_size, ArithmeticParameter *param) {
+  TileDimensions(input0, input1, tile_input0, tile_input1, param);
+  return ElementGreaterEqual(tile_input0, tile_input1, output, element_size);
+}

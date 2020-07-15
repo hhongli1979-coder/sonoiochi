@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_DEVICE_CPU_ARM_OP_FACTORY_H_
-#define MINDSPORE_CCSRC_DEVICE_CPU_ARM_OP_FACTORY_H_
+#ifndef MINDSPORE_LITE_SRC_KERNEL_FACTORY_H_
+#define MINDSPORE_LITE_SRC_KERNEL_FACTORY_H_
 
 #include <vector>
 #include "mindspore/lite/src/lite_kernel.h"
@@ -32,12 +32,13 @@ class KernelFactory {
 
   static KernelFactory *GetInstance();
   kernel::LiteKernel *GetKernel(const std::vector<tensor::Tensor *> &inputs,
-                               const std::vector<tensor::Tensor *> &outputs, const schema::CNode *cNode,
-                               const Context *ctx);
+                                const std::vector<tensor::Tensor *> &outputs, const schema::CNode *cNode,
+                                const Context *ctx, const kernel::KernelKey &key);
 
   kernel::LiteKernel *GetKernel(const std::vector<tensor::Tensor *> &inputs,
-                               const std::vector<tensor::Tensor *> &outputs, const CNodePtr &cNode, const Context *ctx);
+                                const std::vector<tensor::Tensor *> &outputs, const CNodePtr &cNode, const Context *ctx,
+                                const kernel::KernelKey &key);
 };
 }  // namespace mindspore::lite
 
-#endif  // MINDSPORE_CCSRC_DEVICE_CPU_ARM_OP_FACTORY_H_
+#endif  // MINDSPORE_LITE_SRC_KERNEL_FACTORY_H_

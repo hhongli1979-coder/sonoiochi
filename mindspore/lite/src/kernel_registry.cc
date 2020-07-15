@@ -37,8 +37,15 @@ KernelRegistry *KernelRegistry::GetInstance() {
 }
 
 KernelCreator KernelRegistry::GetKernelCreator(const KernelKey &desc) {
-  // find kernel
+  // find kernel todo hangangqiang move strategy into scheduler
   auto it = creators.find(desc);
+  if (it != creators.end()) {
+    return it->second;
+  }
+
+  // if not find, use cpu kernel
+  KernelKey cpuDesc {kernel::KERNEL_ARCH::kCPU, desc.type};
+  it = creators.find(cpuDesc);
   if (it != creators.end()) {
     return it->second;
   }

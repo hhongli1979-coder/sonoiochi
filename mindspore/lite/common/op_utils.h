@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef PREDICT_COMMON_OP_UTILS_H_
-#define PREDICT_COMMON_OP_UTILS_H_
+#ifndef MINDSPORE_LITE_COMMON_OP_UTILS_H_
+#define MINDSPORE_LITE_COMMON_OP_UTILS_H_
 
 #include <functional>
 #include <string>
@@ -28,4 +28,4 @@ inline std::string GetOpTypeName(const schema::CNode &opDef) { return schema::En
 }  // namespace predict
 }  // namespace mindspore
 
-#endif  // PREDICT_COMMON_OP_TYPES_H_
+#endif  // MINDSPORE_LITE_COMMON_OP_UTILS_H_
