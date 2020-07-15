@@ -23,9 +23,11 @@
 #include "ir/func_graph.h"
 
 namespace mindspore::lite {
+// todo hangangqiang rename to anf_exporter and move into src
 class AnfToFb {
  public:
   schema::MetaGraphT *Convert(const FuncGraphPtr &funcGraph);
+  schema::MetaGraphT *Export(const FuncGraphPtr &funcGraph);
   void SetOpOutputNode(const std::vector<schema::TensorT *> &outputTensors, schema::MetaGraphT *graph,
                        schema::CNodeT *cnode);
   void SetOpInputNode(const CNodePtr &cnode, schema::MetaGraphT *subGraph, schema::CNodeT *fbNode);
@@ -36,5 +38,6 @@ class AnfToFb {
 };
 
 schema::MetaGraphT *RunAnfToFb(const FuncGraphPtr &funcGraph);
+schema::MetaGraphT *Export(const FuncGraphPtr &funcGraph);
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_ANF_TO_FB_H

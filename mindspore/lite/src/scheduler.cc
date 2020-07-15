@@ -25,7 +25,6 @@ int Scheduler::Schedule(const lite::Model *model, std::vector<tensor::Tensor *> 
   // op ---> kernel
   // sub graph
   // kernels (kernels -- > subGraph)
-
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(model);
   MS_EXCEPTION_IF_NULL(tensors);
@@ -64,23 +63,23 @@ int Scheduler::Schedule(const lite::Model *model, std::vector<tensor::Tensor *> 
     }
     kernels->emplace_back(kernel);
   }
+
+#if SUPPORT_GPU
+    std::vector<kernel::LiteKernel *> in_kernels;
+    in_kernels.emplace_back(kernels->front());
+    std::vector<kernel::LiteKernel *> out_kernels;
+    out_kernels.emplace_back(kernels->back());
+    auto subKernel = new kernel::SubGraphOpenCLKernel(kernels->front()->GetInputs(), kernels->back()->GetOutputs(),
+                                                      in_kernels, out_kernels, *kernels);
+    kernels->clear();
+    kernels->emplace_back(subKernel);
+#endif
   return RET_OK;
 }
 
 int Scheduler::MarkKernels(const std::vector<kernel::LiteKernel *> &kernels) { return 0; }
 
 kernel::SubGraphKernel *Scheduler::GetSubGraphKernels() {
-#if SUPPORT_GPU
-  KernelFactory::
-//    std::vector<kernel::LiteKernel *> in_kernels;
-//    in_kernels.emplace_back(kernels->front());
-//    std::vector<kernel::LiteKernel *> out_kernels;
-//    out_kernels.emplace_back(kernels->back());
-//    auto subKernel = new kernel::SubGraphOpenCLKernel(kernels->front()->GetInputs(), kernels->back()->GetOutputs(),
-//                                                      in_kernels, out_kernels, *kernels);
-//    kernels->clear();
-//    kernels->emplace_back(subKernel);
-#endif
     return nullptr;
 }
 
