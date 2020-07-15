@@ -70,7 +70,7 @@ int AnfImporterFromMetaGraphT::ConverterCNode() {
     MS_EXCEPTION_IF_NULL(cNode);
     // todo hangangqiang support multi-output
     auto tensor_id = cNode->outputIndex.front();
-    if (GetNode(tensor_id)) {
+    if (nullptr != GetNode(tensor_id)) {
       continue;
     }
     auto primitive = PackPrimitive(cNode->primitive.get());
