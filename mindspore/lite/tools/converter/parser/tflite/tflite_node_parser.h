@@ -49,6 +49,60 @@ class TfliteNodeParser {
 
   TypeId GetTfliteDataType(const tflite::TensorType &tflite_data_type);
 
+  STATUS GetTfliteData(const int32_t tensor_index, const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
+                       const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer, std::vector<T> &addr_data) {
+  int32_t count = 1;
+  std::for_each(tfliteTensors[tensor_index]->shape.begin(), tfliteTensors[tensor_index]->shape.end(), [&](int32_t sha) { count *= sha; });
+  auto &buf_data = tfliteModelBuffer[TfliteTensors[tensor_index]->buffer];
+  attr_data.resize(count);
+  auto data_ptr = buf_data->data.data();
+  switch (tfliteTensors[tensor_index]->type) {
+    case tflite::TensorType_UINT8: {
+      for (int i = 0; i < count; i++) {
+        uint8_t data = *data_ptr;
+        attr_data.emplace_bace(static_cast<T>(data));
+        data_ptr += sizeof(uint8_t);
+      }
+    }
+    case tflite::TensorType_INT8: {
+      for (int i = 0; i < count; i++) {
+        int8_t data = *data_ptr;
+        attr_data.emplace_bace(static_cast<T>(data));
+        data_ptr += sizeof(int8_t);
+      }
+    }
+    case tflite::TensorType_INT16: {
+      for (int i = 0; i < count; i++) {
+        int16_t data = *data_ptr;
+        attr_data.emplace_bace(static_cast<T>(data));
+        data_ptr += sizeof(int16_t);
+      }
+    }
+    case tflite::TensorType_INT32: {
+      for (int i = 0; i < count; i++) {
+        int32_t data = *data_ptr;
+        attr_data.emplace_bace(static_cast<T>(data));
+        data_ptr += sizeof(int32_t);
+      }
+    }
+    case tflite::TensorType_INT64: {
+      for (int i = 0; i < count; i++) {
+        int64_t data = *data_ptr;
+        attr_data.emplace_bace(static_cast<T>(data));
+        data_ptr += sizeof(int64_t);
+      }
+    }
+    case tflite::TensorType_FLOAT32: {
+      for (int i = 0; i < count; i++) {
+        float data = *data_ptr;
+        attr_data.emplace_bace(static_cast<T>(data));
+        data_ptr += sizeof(float);
+      }
+    }
+  }
+  return RET_OK;
+}
+
  protected:
   bool isQuantizedModel();
 
