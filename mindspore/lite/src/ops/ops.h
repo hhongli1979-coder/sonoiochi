@@ -382,18 +382,16 @@ class Floor : public Primitive {
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
-class FloorDiv : public Primitive {
+class FloorDiv : public Arithmetic {
  public:
-  explicit FloorDiv(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::FloorDiv *GetAttribute() const { return this->primitive->value_as_FloorDiv(); }
-  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
+  explicit FloorDiv(schema::Primitive *primitive) : Arithmetic(primitive){};
+  const schema::Sub *GetAttribute() const { return this->primitive->value_as_Sub(); }
 };
 
-class FloorMod : public Primitive {
+class FloorMod : public Arithmetic {
  public:
-  explicit FloorMod(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::FloorMod *GetAttribute() const { return this->primitive->value_as_FloorMod(); }
-  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
+  explicit FloorMod(schema::Primitive *primitive) : Arithmetic(primitive){};
+  const schema::Sub *GetAttribute() const { return this->primitive->value_as_Sub(); }
 };
 
 class Transpose : public Primitive {
@@ -416,6 +414,13 @@ class Tile : public Primitive {
  public:
   explicit Tile(schema::Primitive *primitive) : Primitive(primitive){};
   const schema::Tile *GetAttribute() const { return this->primitive->value_as_Tile(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
+};
+
+class Reverse : public Primitive {
+ public:
+  explicit Reverse(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::Reverse *GetAttribute() const { return this->primitive->value_as_Reverse(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 

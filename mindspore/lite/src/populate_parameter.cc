@@ -40,6 +40,13 @@
 #include "backend/arm/opclib/squeeze.h"
 #include "backend/arm/opclib/gather.h"
 #include "backend/arm/opclib/opclib.h"
+#include "backend/arm/opclib/fill.h"
+#include "backend/arm/opclib/floor.h"
+#include "backend/arm/opclib/transpose.h"
+// #include "backend/arm/opclib/split.h"
+#include "backend/arm/opclib/squeeze.h"
+#include "backend/arm/opclib/gather.h"
+#include "backend/arm/opclib/reverse.h"
 
 namespace mindspore::kernel {
 ActivationTypeEnum InitActType(schema::ActivationType act_type) {
@@ -460,6 +467,18 @@ BroadcastToParameter *PopulateBroadcastToParam(const schema::Primitive *primitiv
   return parameter;
 }
 
+ReverseParameter *PopulateReverseParameter(const schema::Primitive *primitive) {
+  auto gather_attr = primitive->value_as_Reverse();
+  std::unique_ptr<ReverseParameter> parameter(new ReverseParameter);
+  auto flatAxis = gather_attr->axis();
+  parameter->num_axis_ = flatAxis->size();
+  int i = 0;
+  for (auto iter = flatAxis->begin(); iter != flatAxis->end(); iter++) {
+    parameter->axis_[i++] = *iter;
+  }
+  return parameter.release();
+}
+
 OpParameter *PopulateParameter(const schema::Primitive *primitive) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_type = primitive->value_type();
@@ -533,6 +552,8 @@ OpParameter *PopulateParameter(const schema::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulateSliceParam(primitive));
     case schema::PrimitiveType_BroadcastTo:
       return reinterpret_cast<OpParameter *>(PopulateBroadcastToParam(primitive));
+    case schema::PrimitiveType_Reverse:
+      return reinterpret_cast<OpParameter *>(PopulateReverseParameter(primitive));
     default:
       break;
   }

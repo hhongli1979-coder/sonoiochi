@@ -14,9 +14,8 @@
  * limitations under the License.
  */
 
-#include <string.h>
-#include <float.h>
 #include "src/backend/arm/opclib/fill.h"
+#include <float.h>
 
 void Fill(float *output, int size, float data) {
   for (int i = 0; i < size; ++i) {
