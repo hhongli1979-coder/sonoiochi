@@ -14,30 +14,30 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SQUARED_DIFFERENCE_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SQUARED_DIFFERENCE_H_
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SPLIT_H
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SPLIT_H
 
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
+#include "src/kernel_factory.h"
+#include "session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/opclib.h"
-#include "src/backend/arm/fp32/arithmetic.h"
 
 namespace mindspore::kernel {
-class SquaredDifferenceCPUKernel : public LiteKernel {
+class SplitCPUKernel : public LiteKernel {
  public:
-  explicit SquaredDifferenceCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                                      const std::vector<tensor::Tensor *> &outputs)
+  explicit SplitCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+                          const std::vector<tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs){};
-  ~SquaredDifferenceCPUKernel() override;
+  ~SplitCPUKernel() override = default;
 
   int Init() override;
+  int InferShape();
   int ReSize() override;
   int Run() override;
 
  private:
-  ArithmeticParameter *sub_param_;
-  kernel::LiteKernel *sub_kernel_;
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SQUARED_DIFFERENCE_H_
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SPLIT_H

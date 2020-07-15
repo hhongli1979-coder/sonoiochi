@@ -14,4 +14,20 @@
  * limitations under the License.
  */
 
-#include "src/backend/arm/opclib/opclib.h"
+#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_SPLIT_H_
+#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_SPLIT_H_
+
+#include "src/backend/arm/opclib/op_base.h"
+
+struct SplitParameter {
+  OpParameter op_parameter_;
+  int num_split_;
+  int split_sizes_[20];
+  int strides_[8];
+  int split_dim_;
+  int n_dims_;
+};
+
+int DoSplit(float *in_data, float **out_data, int *input_shape, SplitParameter *split_param);
+
+#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_SPLIT_H_

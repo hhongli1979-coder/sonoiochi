@@ -33,6 +33,7 @@ using mindspore::schema::PrimitiveType_Mul;
 using mindspore::schema::PrimitiveType_Sub;
 using mindspore::schema::PrimitiveType_FloorMod;
 using mindspore::schema::PrimitiveType_FloorDiv;
+using mindspore::schema::PrimitiveType_SquaredDifference;
 using mindspore::schema::PrimitiveType_Equal;
 using mindspore::schema::PrimitiveType_NotEqual;
 using mindspore::schema::PrimitiveType_Less;
@@ -113,6 +114,10 @@ class ArithmeticCPUKernel : public LiteKernel {
       case PrimitiveType_GreaterEqual:
         arithmetic_run_ = ElementGreaterEqual;
         arithmetic_broadcast_run_ = BroadcastGreaterEqual;
+        break;
+      case PrimitiveType_SquaredDifference:
+        arithmetic_run_ = ElementSquaredDifference;
+        arithmetic_broadcast_run_ = BroadcastSquaredDifference;
         break;
       default:
         MS_LOG(ERROR) << "Error Operator type " << parameter->type;

@@ -112,6 +112,17 @@ int ElementLogicalAnd(float *input0, float *input1, float *output, int element_s
   return 0;
 }
 
+int ElementSquaredDifference(float *input0, float *input1, float *output, int element_size) {
+  ElementSub(input0, input1, output, element_size);
+  return ElementMul(output, output, output, element_size);
+}
+
+int BroadcastSquaredDifference(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
+                               int element_size, ArithmeticParameter *param) {
+  BroadcastSub(input0, input1, tile_input0, tile_input1, output, element_size, param);
+  return ElementMul(output, output, output, element_size);
+}
+
 int BroadcastLogicalAnd(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
                         int element_size, ArithmeticParameter *param) {
   TileDimensions(input0, input1, tile_input0, tile_input1, param);

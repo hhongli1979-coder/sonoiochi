@@ -54,6 +54,14 @@ Primitive *Primitive::CreatePrimitive(schema::Primitive *primitive) {
       return new lite::Nhwc2Nchw(const_cast<schema::Primitive *>(primitive));
     case schema::PrimitiveType_Nchw2Nhwc:
       return new lite::Nchw2Nhwc(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Transpose:
+      return new lite::Transpose(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Squeeze:
+      return new lite::Squeeze(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_SquaredDifference:
+      return new lite::SquaredDifference(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Split:
+      return new lite::Split(const_cast<schema::Primitive *>(primitive));
     default:
       break;
   }
