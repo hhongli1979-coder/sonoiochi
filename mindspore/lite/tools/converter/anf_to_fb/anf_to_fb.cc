@@ -60,7 +60,7 @@ schema::MetaGraphT *AnfToFb::Convert(const FuncGraphPtr &funcGraph) {
     for (auto input : node->inputIndex) {
       auto tensor = subGraph->allTensors[input].get();
       if (tensor->data.empty()) {
-        tensor->nodeType = schema::NodeType_Parameter;
+        tensor->nodeType = schema::NodeType_ValueNode;
         // tensor->refCount = lite::MSCONST_WEIGHT_REFCOUNT;
         subGraph->inputIndex.emplace_back(input);
       }
