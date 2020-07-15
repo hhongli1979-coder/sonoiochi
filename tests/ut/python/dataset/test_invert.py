@@ -19,18 +19,22 @@ import numpy as np
 
 import mindspore.dataset.engine as de
 import mindspore.dataset.transforms.vision.py_transforms as F
+import mindspore.dataset.transforms.vision.c_transforms as C
 from mindspore import log as logger
-from util import visualize_list, save_and_check_md5
+from PIL import Image, ImageOps
+from util import visualize_list, save_and_check_md5, diff_mse
 
 DATA_DIR = "../data/dataset/testImageNetData/train/"
 
 GENERATE_GOLDEN = False
+GENERATE_GOLDEN_C = False
+
 
 def test_invert(plot=False):
     """
-    Test Invert
+    Test Invert python op
     """
-    logger.info("Test Invert")
+    logger.info("Test Invert Python op")
 
     # Original Images
     ds = de.ImageFolderDatasetV2(dataset_dir=DATA_DIR, shuffle=False)
@@ -52,7 +56,7 @@ def test_invert(plot=False):
                                         np.transpose(image, (0, 2, 3, 1)),
                                         axis=0)
 
-            # Color Inverted Images
+    # Color Inverted Images
     ds = de.ImageFolderDatasetV2(dataset_dir=DATA_DIR, shuffle=False)
 
     transforms_invert = F.ComposeOp([F.Decode(),
@@ -83,16 +87,190 @@ def test_invert(plot=False):
         visualize_list(images_original, images_invert)
 
 
-def test_invert_md5():
+def test_invert_c(plot=False):
     """
-    Test Invert with md5 check
+    Test Invert Cpp op
     """
-    logger.info("Test Invert with md5 check")
+    logger.info("Test Invert cpp op")
+
+    # Original Images
+    ds = de.ImageFolderDatasetV2(dataset_dir=DATA_DIR, shuffle=False)
+
+    transforms_original = [C.Decode(), C.Resize(size=[224, 224]),
+                           F.ToTensor()]
+
+    ds_original = ds.map(input_columns="image",
+                         operations=transforms_original)
+
+    ds_original = ds_original.batch(512)
+
+    for idx, (image, _) in enumerate(ds_original):
+        if idx == 0:
+            images_original = np.transpose(image, (0, 2, 3, 1))
+        else:
+            images_original = np.append(images_original,
+                                        np.transpose(image, (0, 2, 3, 1)),
+                                        axis=0)
+
+    # Invert Images
+    ds = de.ImageFolderDatasetV2(dataset_dir=DATA_DIR, shuffle=False)
+
+    transform_invert = [C.Decode(), C.Resize(size=[224, 224]),
+                        C.Invert(),
+                        F.ToTensor()]
+
+    ds_invert = ds.map(input_columns="image",
+                       operations=transform_invert, num_parallel_workers=1)
+
+    ds_invert = ds_invert.batch(512)
+
+    for idx, (image, _) in enumerate(ds_invert):
+        if idx == 0:
+            images_invert = np.transpose(image, (0, 2, 3, 1))
+        else:
+            images_invert = np.append(images_invert,
+                                      np.transpose(image, (0, 2, 3, 1)),
+                                      axis=0)
+    if plot:
+        visualize_list(images_original, images_invert)
+
+    num_samples = images_original.shape[0]
+    mse = np.zeros(num_samples)
+    for i in range(num_samples):
+        mse[i] = diff_mse(images_invert[i], images_original[i])
+    logger.info("MSE= {}".format(str(np.mean(mse))))
+
+
+def test_invert_p_c(plot=False):
+    """
+    Test Invert Cpp op and python op
+    """
+    logger.info("Test Invert cpp and python op")
+
+    # Invert Images in cpp
+    ds = de.ImageFolderDatasetV2(dataset_dir=DATA_DIR, shuffle=False)
+    ds = ds.map(input_columns=["image"],
+                operations=[C.Decode(), C.Resize((224, 224))])
+
+    ds_c_invert = ds.map(input_columns="image",
+                         operations=C.Invert())
+
+    ds_c_invert = ds_c_invert.batch(512)
+
+    for idx, (image, _) in enumerate(ds_c_invert):
+        if idx == 0:
+            images_c_invert = image
+        else:
+            images_c_invert = np.append(images_c_invert,
+                                        image,
+                                        axis=0)
+
+    # invert images in python
+    ds = de.ImageFolderDatasetV2(dataset_dir=DATA_DIR, shuffle=False)
+    ds = ds.map(input_columns=["image"],
+                operations=[C.Decode(), C.Resize((224, 224))])
+
+    transforms_p_invert = F.ComposeOp([lambda img: Image.fromarray(img.astype(np.uint8)),
+                                       F.Invert(),
+                                       lambda img: np.array(img)])
+
+    ds_p_invert = ds.map(input_columns="image",
+                         operations=transforms_p_invert())
+
+    ds_p_invert = ds_p_invert.batch(512)
+
+    for idx, (image, _) in enumerate(ds_p_invert):
+        if idx == 0:
+            images_p_invert = image
+        else:
+            images_p_invert = np.append(images_p_invert,
+                                        image,
+                                        axis=0)
+
+    num_samples = images_c_invert.shape[0]
+    mse = np.zeros(num_samples)
+    for i in range(num_samples):
+        mse[i] = diff_mse(images_p_invert[i], images_c_invert[i])
+    logger.info("MSE= {}".format(str(np.mean(mse))))
+
+    if plot:
+        visualize_list(images_c_invert, images_p_invert, visualize_mode=2)
+
+
+def test_invert_one_channel():
+    """
+     Test Invert cpp op with one channel image
+     """
+    logger.info("Test Invert C Op With One Channel Images")
+
+    # Invert Images
+    ds = de.ImageFolderDatasetV2(dataset_dir=DATA_DIR, shuffle=False)
+    ds = ds.map(input_columns=["image"],
+                operations=[C.Decode(),
+                            C.Resize((224, 224))])
+
+    python_op = lambda img: ImageOps.invert(img)
+    c_op = C.Invert()
+
+    transforms_op = F.ComposeOp([lambda img: Image.fromarray(img.astype(np.uint8)),
+                                 python_op,
+                                 lambda img: np.array(img)[:, :, 0]])()
+
+    ds_auto_contrast_py = ds.map(input_columns="image",
+                                 operations=transforms_op)
+
+    ds_auto_contrast_py = ds_auto_contrast_py.batch(512)
+
+    for idx, (image, _) in enumerate(ds_auto_contrast_py):
+        if idx == 0:
+            images_auto_contrast_py = image
+        else:
+            images_auto_contrast_py = np.append(images_auto_contrast_py,
+                                                image,
+                                                axis=0)
+
+    try:
+        ds = de.ImageFolderDatasetV2(dataset_dir=DATA_DIR, shuffle=False)
+        ds = ds.map(input_columns=["image"],
+                    operations=[C.Decode(),
+                                C.Resize((224, 224)),
+                                lambda img: np.array(img[:, :, 0])])
+
+        ds_auto_contrast_c = ds.map(input_columns="image",
+                                    operations=c_op)
+
+        ds_auto_contrast_c = ds_auto_contrast_c.batch(512)
+
+        for idx, (image, _) in enumerate(ds_auto_contrast_c):
+            if idx == 0:
+                images_auto_contrast_c = image
+            else:
+                images_auto_contrast_c = np.append(images_auto_contrast_c,
+                                                   image,
+                                                   axis=0)
+
+        num_samples = images_auto_contrast_c.shape[0]
+        mse = np.zeros(num_samples)
+        for i in range(num_samples):
+            mse[i] = diff_mse(images_auto_contrast_c[i], images_auto_contrast_py[i])
+        logger.info("MSE= {}".format(str(np.mean(mse))))
+
+    except Exception as e:
+        logger.info("Got an exception in DE: {}".format(str(e)))
+        assert "The shape" in str(e)
+
+
+def test_invert_md5_py():
+    """
+    Test Invert python op with md5 check
+    """
+    logger.info("Test Invert python op with md5 check")
 
     # Generate dataset
     ds = de.ImageFolderDatasetV2(dataset_dir=DATA_DIR, shuffle=False)
 
     transforms_invert = F.ComposeOp([F.Decode(),
+                                     F.Resize(size=[224, 224]),
                                      F.Invert(),
                                      F.ToTensor()])
 
@@ -102,6 +280,30 @@ def test_invert_md5():
     save_and_check_md5(data, filename, generate_golden=GENERATE_GOLDEN)
 
 
+def test_invert_md5_c():
+    """
+    Test Invert cpp op with md5 check
+    """
+    logger.info("Test Invert cpp op with md5 check")
+
+    # Generate dataset
+    ds = de.ImageFolderDatasetV2(dataset_dir=DATA_DIR, shuffle=False)
+
+    transforms_invert = [C.Decode(),
+                         C.Resize(size=[224, 224]),
+                         C.Invert(),
+                         F.ToTensor()]
+
+    data = ds.map(input_columns="image", operations=transforms_invert)
+    # Compare with expected md5 from images
+    filename = "invert_01_result_c.npz"
+    save_and_check_md5(data, filename, generate_golden=GENERATE_GOLDEN_C)
+
+
 if __name__ == "__main__":
-    test_invert(plot=True)
-    test_invert_md5()
+    test_invert(plot=False)
+    test_invert_c(plot=False)
+    test_invert_p_c(plot=False)
+    test_invert_one_channel()
+    test_invert_md5_py()
+    test_invert_md5_c()
