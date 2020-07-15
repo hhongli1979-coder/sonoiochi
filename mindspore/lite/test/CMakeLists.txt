@@ -161,6 +161,7 @@ set(TEST_SRC
         ${LITE_DIR}/common/file_utils.cc
         ${LITE_DIR}/common/utils.cc
 #        ${TEST_DIR}/device/cpu/arm/graph_test.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/zeroslike_fp32_tests.cc
 )
 
 if (SUPPORT_TRAIN)

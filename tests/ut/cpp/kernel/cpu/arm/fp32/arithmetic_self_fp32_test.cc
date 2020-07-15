@@ -47,6 +47,23 @@ TEST_F(TestArithmeticSelfTestFp32, AbsTest) {
   delete[] out;
 }
 
+TEST_F(TestArithmeticSelfTestFp32, RoundTest) {
+  std::vector<float> in = {13.71383,  8.055829,  6.5845337,  -9.25232,  -4.24519,  11.550042,
+                           4.0682936, -8.254251, -2.4522753, 13.641247, -2.365638, -3548.678};
+  std::vector<float> except_out = {14.0, 8.0, 7.0, -9.0, -4.0, 12.0, 4.0, -8.0, -2.0, 14.0, -2.0, -3549.0};
+  auto in_ptr = in.data();
+  auto exc_out_ptr = except_out.data();
+
+  int size = 12;
+  auto out = new float[size];
+
+  int ret = ElementRound(in_ptr, out, size);
+  ASSERT_EQ(ret, 0);
+  CompareOutputData(out, exc_out_ptr, size, 0.00001);
+
+  delete[] out;
+}
+
 TEST_F(TestArithmeticSelfTestFp32, CosTest) {
   std::vector<float> in = {-1.2, -1.01, -0.03, 0.0, 1.1, 2.3345, 15, 20.01, 35.1, 31.415};
   int size = 10;
