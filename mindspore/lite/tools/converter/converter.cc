@@ -74,7 +74,7 @@ MetaGraphT *Converter::Convert(const converter::Flags *flag) {
 
 //  anfTransform->Transform(graph);
   // anf -- fb
-  auto meta_graph = RunAnfToFb(graph);
+  auto meta_graph = RunAnfToFb2(graph);
 
   // todo hangangqiang to remove
   // transform

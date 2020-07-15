@@ -83,7 +83,7 @@ int AnfImporterFromMetaGraphT::ConverterCNode() {
     // delete primitive;
 
     auto value_node = NewValueNode(prim);
-    AddNode(tensor_id, value_node);
+//    AddNode(tensor_id, value_node);
 
     std::vector<AnfNodePtr> op_inputs = {value_node};
     for (size_t j = 0; j < cNode->inputIndex.size(); j++) {
@@ -97,6 +97,16 @@ int AnfImporterFromMetaGraphT::ConverterCNode() {
     }
     auto cnode = func_graph_->NewCNode(op_inputs);
     cnode->set_fullname_with_scope(cNode->name);
+//    if (cNode->outputIndex.size() != 1) {
+//      MS_LOG(ERROR) << "Only support one output node";
+//      return RET_ERROR;
+//    }
+//    auto &outTensor = meta_graph_->allTensors.at(cNode->outputIndex.front());
+//    MS_EXCEPTION_IF_NULL(outTensor);
+//    auto abstractBase = std::make_shared<abstract::AbstractBase>();
+//    abstractBase->set_type(std::make_shared<Type>(TypeId(outTensor->dataType)));
+//    abstractBase->set_shape(std::make_shared<abstract::Shape>(outTensor->dims));
+//    cnode->set_abstract(abstractBase);
     AddNode(tensor_id, cnode);
   }
   return RET_OK;

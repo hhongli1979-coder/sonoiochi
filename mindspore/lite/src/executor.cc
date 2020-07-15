@@ -41,6 +41,7 @@ int Executor::Run(std::vector<kernel::LiteKernel *> &kernels, Allocator *allocat
       }
     }
   }
+  // todo hangangqiang check output format
   return RET_OK;
 }
 }  // namespace mindspore::lite
