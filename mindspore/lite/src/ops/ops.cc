@@ -62,6 +62,12 @@ Primitive *Primitive::CreatePrimitive(schema::Primitive *primitive) {
       return new lite::SquaredDifference(const_cast<schema::Primitive *>(primitive));
     case schema::PrimitiveType_Split:
       return new lite::Split(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_FloorDiv:
+      return new lite::FloorDiv(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_FloorMod:
+      return new lite::FloorMod(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Reverse:
+      return new lite::Reverse(const_cast<schema::Primitive *>(primitive));
     default:
       break;
   }

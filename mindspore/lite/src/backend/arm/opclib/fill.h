@@ -20,11 +20,12 @@
 #include <arm_neon.h>
 #endif
 #include "src/backend/arm/opclib/op_base.h"
+#define FILL_DIMS_MAX_SIZE 4
 
 // For fill.
 struct FillParameter {
   OpParameter op_parameter_;
-  int dims_[4];
+  int dims_[FILL_DIMS_MAX_SIZE];
   int num_dims_;
 };
 

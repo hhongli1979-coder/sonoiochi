@@ -18,7 +18,11 @@
 #include "include/errorcode.h"
 
 namespace mindspore::lite {
-int FloorDiv::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const {
+int Reverse::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const {
+  if (inputs_.size() != kSingleNum || outputs_.size() != kSingleNum) {
+    MS_LOG(ERROR) << "input size: " << inputs_.size() << ", output size: " << outputs_.size();
+    return RET_INPUT_TENSOR_ERROR;
+  }
   auto input = inputs_.front();
   MS_EXCEPTION_IF_NULL(input);
   auto output = outputs_.front();
