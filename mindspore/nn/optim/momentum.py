@@ -49,6 +49,16 @@ class Momentum(Optimizer):
 
         To improve parameter groups performance, the customized order of parameters can be supported.
 
+    If use_nesterov is True:
+        .. math::
+            v_{t+1} = gradient \ast lr + v_{t} \ast u \ast lr
+
+    If use_nesterov is Flase:
+        .. math::
+            v_{t+1} = lr \ast v_{t}
+
+    Here : where lr, v and u denote the learning_rate, accum, and momentum respectively.
+
     Args:
         params (Union[list[Parameter], list[dict]]): When the `params` is a list of `Parameter` which will be updated,
             the element in `params` should be class `Parameter`. When the `params` is a list of `dict`, the "params",
