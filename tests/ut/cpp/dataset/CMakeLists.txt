@@ -93,6 +93,8 @@ SET(DE_UT_SRCS
         c_api_test.cc
 		tensor_op_fusion_pass_test.cc
         sliding_window_op_test.cc
+        tensor_op_fusion_pass_test.cc
+        epoch_ctrl_op_test.cc
         )
 
 add_executable(de_ut_tests ${DE_UT_SRCS})
