@@ -18,8 +18,8 @@ datasets in special format, including mindrecord, tfrecord, manifest. Users
 can also create samplers with this module to sample data.
 """
 
-from .engine.datasets import ImageFolderDataset
+from .engine.datasets import ImageFolderDataset, MnistDataset, Cifar10Dataset
 from .engine.iterators import DictIterator
 from .engine.samplers import RandomSampler
 
-__all__ = ["ImageFolderDataset", "DictIterator", "RandomSampler"]
+__all__ = ["ImageFolderDataset", "MnistDataset", "Cifar10Dataset", "DictIterator", "RandomSampler"]

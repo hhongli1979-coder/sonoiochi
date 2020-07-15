@@ -846,11 +846,25 @@ void bindDatasetOps_C(py::module *m) {
   .def("Map", [](api::Dataset &self, std::optional<py::list> operations, std::optional<py::list> input_columns, std::optional<py::list> output_columns) {
     return self.Map(std::move(toTensorOperations(operations)), toStringVector(input_columns), toStringVector(output_columns));
   }, py::arg("operations"), py::arg("input_columns"), py::arg("output_columns"))
+  .def("Shuffle", [](api::Dataset &self, int32_t shuffle_size) {
+    return self.Shuffle(shuffle_size);
+  }, py::arg("shuffle_size"))
   .def_static("ImageFolder", [](std::string dataset_dir, bool decode, std::shared_ptr<api::SamplerObj> sampler,
                                 std::optional<py::list> extensions, std::optional<py::dict> class_indexing) {
       return api::Dataset::ImageFolder(dataset_dir, decode, sampler, toStringSet(extensions), toStringMap(class_indexing));
   }, py::arg("dataset_dir"), py::arg("decode") = false, py::arg("sampler") = py::none(),
-     py::arg("extensions") = py::none(), py::arg("class_indexing") = py::none());
+     py::arg("extensions") = py::none(), py::arg("class_indexing") = py::none())
+  .def_static("Mnist", [](std::string dataset_dir, std::shared_ptr<api::SamplerObj> sampler) {
+      return api::Dataset::Mnist(dataset_dir, sampler);
+  }, py::arg("dataset_dir"), py::arg("sampler") = py::none())
+  .def_static("Album", [](std::string dataset_dir, std::string &data_schema, std::optional<py::list> &column_names,
+                          bool decode, std::shared_ptr<api::SamplerObj> sampler) {
+      return api::Dataset::Album(dataset_dir, data_schema, toStringVector(column_names), decode, sampler);
+  }, py::arg("dataset_dir"), py::arg("data_schema"), py::arg("column_names") = py::none(),
+     py::arg("decode") = false, py::arg("sampler") = py::none())
+  .def_static("Cifar10", [](std::string dataset_dir, int32_t num_samples, std::shared_ptr<api::SamplerObj> sampler) {
+      return api::Dataset::Cifar10(dataset_dir, num_samples, sampler);
+  }, py::arg("dataset_dir"), py::arg("num_samples"), py::arg("sampler") = py::none());
 
   // Samplers
   (void)py::class_<api::SamplerObj, std::shared_ptr<api::SamplerObj>>(*m, "SamplerObj")
@@ -864,11 +878,23 @@ void bindDatasetOps_C(py::module *m) {
   (void)py::class_<api::ImageFolderDataset, api::Dataset, std::shared_ptr<api::ImageFolderDataset>>(
   *m, "ImageFolderDataset", "to create an ImageFolderDataset");
 
+  (void)py::class_<api::MnistDataset, api::Dataset, std::shared_ptr<api::MnistDataset>>(
+  *m, "MnistDataset", "to create an MnistDataset");
+
+  (void)py::class_<api::AlbumDataset, api::Dataset, std::shared_ptr<api::AlbumDataset>>(
+  *m, "AlbumDataset", "to create an AlbumDataset");
+
+  (void)py::class_<api::Cifar10Dataset, api::Dataset, std::shared_ptr<api::Cifar10Dataset>>(
+  *m, "Cifar10Dataset", "to create an Cifar10Dataset");
+
   (void)py::class_<api::BatchDataset, api::Dataset, std::shared_ptr<api::BatchDataset>>(
   *m, "BatchDataset", "to create an BatchDataset");
 
   (void)py::class_<api::MapDataset, api::Dataset, std::shared_ptr<api::MapDataset>>(
   *m, "MapDataset", "to create an MapDataset");
+
+  (void)py::class_<api::ShuffleDataset, api::Dataset, std::shared_ptr<api::ShuffleDataset>>(
+  *m, "ShuffleDataset", "to create an ShuffleDataset");
 }
 
 // This is where we externalize the C logic as python modules

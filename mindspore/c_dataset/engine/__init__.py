@@ -26,4 +26,4 @@ from .datasets import *
 from .iterators import *
 from .samplers import *
 
-__all__ = ["ImageFolderDataset", "DictIterator", "RandomSampler"]
+__all__ = ["ImageFolderDataset", "MnistDataset", "Cifar10Dataset", "DictIterator", "RandomSampler"]

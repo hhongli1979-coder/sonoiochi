@@ -35,6 +35,9 @@ class Dataset():
     def map(self, operations=None, input_columns=None, output_columns=None):
         return MapDataset(self, operations, input_columns, output_columns)
 
+    def shuffle(self, shuffle_size):
+        return ShuffleDataset(self, shuffle_size)
+
     def create_dict_iterator(self):
         return DictIterator(self)
 
@@ -47,6 +50,20 @@ class ImageFolderDataset(SourceDataset):
         if sampler is not None:
             sampler = sampler.get_internal_sampler()
         self.cpp_dataset = cde.Dataset.ImageFolder(dataset_dir, decode, sampler, extensions, class_indexing)
+
+class MnistDataset(SourceDataset):
+    def __init__(self, dataset_dir, sampler=None):
+        super().__init__()
+        if sampler is not None:
+            sampler = sampler.get_internal_sampler()
+        self.cpp_dataset = cde.Dataset.Mnist(dataset_dir, sampler)
+
+class Cifar10Dataset(SourceDataset):
+    def __init__(self, dataset_dir, num_samples, sampler=None):
+        super().__init__()
+        if sampler is not None:
+            sampler = sampler.get_internal_sampler()
+        self.cpp_dataset = cde.Dataset.Cifar10(dataset_dir, num_samples, sampler)
 
 class BatchDataset(Dataset):
     def __init__(self, input_dataset, batch_size, drop_remainder=False):
@@ -66,3 +83,8 @@ class MapDataset(Dataset):
         if operations is not None and not isinstance(operations, list):
             operations = [operations]
         self.cpp_dataset = input_dataset.cpp_dataset.Map(operations, input_columns, output_columns)
+
+class ShuffleDataset(Dataset):
+    def __init__(self, input_dataset, shuffle_size):
+        super().__init__()
+        self.cpp_dataset = input_dataset.cpp_dataset.Shuffle(shuffle_size)
