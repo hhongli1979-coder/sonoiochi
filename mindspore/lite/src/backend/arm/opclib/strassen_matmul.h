@@ -40,10 +40,11 @@ struct StrassenMatMulParameter {
 };
 
 int RecursionMatmul(const float *a_ptr, const float *b_ptr, float *c_ptr, StrassenMatMulParameter *matmul_param,
-                    int max_recursion, int cur_recursion);
-int CommonMatMul(const float *a_ptr, const float *b_ptr, float *c_ptr, StrassenMatMulParameter *Matmul_param);
+                    int max_recursion, int, float *tmp_a_ptr);
+int CommonMatMul(const float *a_ptr, const float *b_ptr, float *c_ptr, StrassenMatMulParameter *Matmul_param,
+                 float *tmp_a_ptr);
 
 int StrassenMatmul(const float *a_ptr, const float *b_ptr, float *c_ptr, StrassenMatMulParameter *matmul_param,
-                   int max_recursion, int cur_recursion);
+                   int max_recursion, int cur_recursion, float *tmp_a_ptr);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_STRASSEN_MATMUL_H_

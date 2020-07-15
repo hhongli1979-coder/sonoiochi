@@ -552,3 +552,32 @@ void PackNHWCToNHWC4Int8(const void *src, void *dst, int in_batch, int plane, in
     memcpy(dst, src, ori_input_size);
   }
 }
+
+void MatrixPack(const float *src, float *dst, int row, int ic4, int stride) {
+  bool fir = true;
+  int row4mod = row % 4;
+  int row4div = row / 4;
+  for (int r = 0; r < row4div * 4; r++) {
+    int r4mod = r % 4;
+    int r4div = r / 4;
+    for (int c = 0; c < ic4; c++) {
+      int src_index = c * stride + r * 4;
+      int dst_index = r4div * 4 * ic4 * 4 + c * 4 * 4 + r4mod * 4;
+      for (int i = 0; i < 4; i++) {
+        dst[dst_index + i] = src[src_index + i];
+      }
+    }
+  }
+  int src_offset = row4div * 4 * 4;
+  int dst_offset = row4div * 4 * ic4 * 4;
+  for (int r = 0; r < row4mod; r++) {
+    for (int c = 0; c < ic4; c++) {
+      int src_index = src_offset + c * stride + r * 4;
+      int dst_index = dst_offset + c * row4mod * 4 + r * 4;
+      for (int i = 0; i < 4; i++) {
+        dst[dst_index + i] = src[src_index + i];
+      }
+    }
+  }
+  return;
+}

@@ -322,6 +322,42 @@ TEST_F(TestStrassenFp32, Input1x1Pack4) {
   delete conv_param;
 }
 
+TEST_F(TestStrassenFp32, MatrixPack1) {
+  float in[] = {4.1795, 13.142, -3.593, 16.505, 19.969, -6.235, -2.380, -9.027, 23.622, 8.3608, 47.325, -14.36,
+                -0.784, 37.925, -0.081, 6.1298, 37.998, 13.719, 11.029, 1.7127, 9.0560, 14.988, 3.1866, 0.0562,
+                14.530, -14.10, -8.115, -8.071, 19.250, 17.923, 13.584, 3.3293, -1.514, -0.293, 18.686, 0.0873,
+                19.899, 8.5562, 0.0,    0.0,    9.5542, 18.974, 0.0,    0.0,    15.370, 4.3049, 0.0,    0.0,
+                0.6721, -1.517, 0.0,    0.0,    -1.770, 41.903, 0.0,    0.0,    8.1381, 9.1391, 0.0,    0.0,
+                -8.158, 7.7566, 0.0,    0.0,    9.7341, 18.834, 0.0,    0.0,    4.2010, -2.253, 0.0,    0.0};
+  float correct[] = {4.1795, 13.142, -3.593, 16.505, 19.969, -6.235, -2.380, -9.027, 23.622, 8.3608, 47.325, -14.36,
+                     -0.784, 37.925, -0.081, 6.1298, 19.899, 8.5562, 0.0,    0.0,    9.5542, 18.974, 0.0,    0.0,
+                     15.370, 4.3049, 0.0,    0.0,    0.6721, -1.517, 0.0,    0.0,    37.998, 13.719, 11.029, 1.7127,
+                     9.0560, 14.988, 3.1866, 0.0562, 14.530, -14.10, -8.115, -8.071, -1.770, 41.903, 0.0,    0.0,
+                     8.1381, 9.1391, 0.0,    0.0,    -8.158, 7.7566, 0.0,    0.0};
+  float out[56] = {0};
+
+  MatrixPack(in, out, 7, 2, 36);
+  EXPECT_EQ(0, lite::CompareOutputData(out, correct, 56));
+}
+
+TEST_F(TestStrassenFp32, MatrixPack2) {
+  float in[] = {4.1795, 13.142, -3.593, 16.505, 19.969, -6.235, -2.380, -9.027, 23.622, 8.3608, 47.325, -14.36,
+                -0.784, 37.925, -0.081, 6.1298, 37.998, 13.719, 11.029, 1.7127, 9.0560, 14.988, 3.1866, 0.0562,
+                14.530, -14.10, -8.115, -8.071, 19.250, 17.923, 13.584, 3.3293, -1.514, -0.293, 18.686, 0.0873,
+                19.899, 8.5562, 0.0,    0.0,    9.5542, 18.974, 0.0,    0.0,    15.370, 4.3049, 0.0,    0.0,
+                0.6721, -1.517, 0.0,    0.0,    -1.770, 41.903, 0.0,    0.0,    8.1381, 9.1391, 0.0,    0.0,
+                -8.158, 7.7566, 0.0,    0.0,    9.7341, 18.834, 0.0,    0.0,    4.2010, -2.253, 0.0,    0.0};
+  float correct[] = {4.1795, 13.142, -3.593, 16.505, 19.969, -6.235, -2.380, -9.027, 23.622, 8.3608, 47.325, -14.36,
+                     -0.784, 37.925, -0.081, 6.1298, 19.899, 8.5562, 0.0,    0.0,    9.5542, 18.974, 0.0,    0.0,
+                     15.370, 4.3049, 0.0,    0.0,    0.6721, -1.517, 0.0,    0.0,    37.998, 13.719, 11.029, 1.7127,
+                     9.0560, 14.988, 3.1866, 0.0562, 14.530, -14.10, -8.115, -8.071, 19.250, 17.923, 13.584, 3.3293,
+                     -1.770, 41.903, 0.0,    0.0,    8.1381, 9.1391, 0.0,    0.0,    -8.158, 7.7566, 0.0,    0.0,
+                     9.7341, 18.834, 0.0,    0.0,    -1.514, -0.293, 18.686, 0.0873, 4.2010, -2.253, 0.0,    0.0};
+  float out[72] = {0};
+  MatrixPack(in, out, 9, 2, 36);
+  EXPECT_EQ(0, lite::CompareOutputData(out, correct, 72));
+}
+
 TEST_F(TestStrassenFp32, CommonMatmul1) {
   float a_ptr[] = {7.756654,   19.250782, 17.923292,  0, 13.584222, 3.3293908, 9.734102,  0,
                    18.83455,   -1.51425,  -0.29382,   0, 18.686155, 0.0873076, 4.2010098, 0,
@@ -339,7 +375,6 @@ TEST_F(TestStrassenFp32, CommonMatmul1) {
                      12.719885, 0,          0,         0,         8.056052,  0,         0,         0,
                      -14.72927, 0,          0,         0,         -24.1311,  0,         0,         0,
                      8.139168,  0,          0,         0,         -9.158176, 0,         0,         0};
-
   StrassenMatMulParameter *matmul_param = new StrassenMatMulParameter();
   matmul_param->row_ = 8;
   matmul_param->deep_ = 1;
@@ -349,7 +384,8 @@ TEST_F(TestStrassenFp32, CommonMatmul1) {
   matmul_param->c_stride_ = 32;
 
   float c_ptr[64] = {0};
-  CommonMatMul(a_ptr, b_ptr, c_ptr, matmul_param);
+  float tmp_ptr[1000];
+  CommonMatMul(a_ptr, b_ptr, c_ptr, matmul_param, tmp_ptr);
   EXPECT_EQ(0, lite::CompareOutputData(c_ptr, correct, 64));
   delete matmul_param;
 }
@@ -404,7 +440,8 @@ TEST_F(TestStrassenFp32, CommonMatmul2) {
   matmul_param->b_stride_ = 64;
   matmul_param->c_stride_ = 40;
   float out[80] = {0};
-  CommonMatMul(a, b, out, matmul_param);
+  float tmp_ptr[1000];
+  CommonMatMul(a, b, out, matmul_param, tmp_ptr);
   EXPECT_EQ(0, lite::CompareOutputData(out, c, 80));
   delete (matmul_param);
 }
@@ -436,7 +473,8 @@ TEST_F(TestStrassenFp32, RecMatmul1) {
                204.15103, 0,         0,         0,         104.86488, 0,         0,          0};
   float out[32] = {0};
 
-  RecursionMatmul(a, b, out, matmul_param, 1, 0);
+  float tmp_ptr[1000];
+  RecursionMatmul(a, b, out, matmul_param, 1, 0, tmp_ptr);
   EXPECT_EQ(0, lite::CompareOutputData(out, c, 32));
   delete (matmul_param);
 }
@@ -482,7 +520,8 @@ TEST_F(TestStrassenFp32, RecMatmul2) {
                0,         0,         0,         0,         0,         0,         0,          0};
   float out[64] = {0};
 
-  RecursionMatmul(a, b, out, matmul_param, 1, 0);
+  float tmp_ptr[1000];
+  RecursionMatmul(a, b, out, matmul_param, 1, 0, tmp_ptr);
   EXPECT_EQ(0, lite::CompareOutputData(out, c, 64));
   delete (matmul_param);
 }

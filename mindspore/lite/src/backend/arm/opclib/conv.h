@@ -31,8 +31,8 @@ void ConvFp32(float *input_data, float *packed_input, float *packed_weight, cons
               float *tmp_out_block, float *output_data, ConvParameter *conv_param);
 
 // fp32 conv1x1 strassen matmul
-void Conv1x1Fp32(const float *input_data, const float *weight_data, float *output_data,
-                 StrassenMatMulParameter matmul_param);
+int Conv1x1Fp32(const float *input_data, const float *weight_data, float *output_data, float *tmp_ptr,
+                StrassenMatMulParameter matmul_param);
 
 // fp32 convolution winograd
 void ConvWinogardFp32(float *input_data, float *weight_data, const float *bias_data, float *output_data,
