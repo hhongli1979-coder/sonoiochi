@@ -125,7 +125,7 @@ def run_transformer_train():
     else:
         device_num = 1
         rank_id = 0
-    dataset, repeat_count = create_transformer_dataset(epoch_count=args.epoch_size, rank_size=device_num,
+    dataset, repeat_count = create_transformer_dataset(epoch_count=1, rank_size=device_num,
                                                        rank_id=rank_id, do_shuffle=args.do_shuffle,
                                                        enable_data_sink=args.enable_data_sink,
                                                        dataset_path=args.data_path)
