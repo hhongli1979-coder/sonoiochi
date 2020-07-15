@@ -81,6 +81,7 @@ endif()
 set(TEST_OPENCL_KERNEL_SRC
         ${LITE_DIR}/src/backend/opencl/subgraph_opencl_kernel.cc
         ${LITE_DIR}/src/backend/opencl/kernel/arithmetic.cc
+        ${LITE_DIR}/src/backend/opencl/kernel/convolution.cc
         ${LITE_DIR}/src/backend/opencl/kernel/depthwise_conv2d.cc
         ${LITE_DIR}/src/backend/opencl/kernel/max_pooling2d.cc
         ${LITE_DIR}/src/backend/opencl/kernel/matmul.cc
@@ -178,6 +179,7 @@ if (SUPPORT_GPU)
     set(TEST_SRC
             ${TEST_SRC}
             ${TEST_DIR}/device/opencl/opencl_runtime_tests.cc
+            ${TEST_DIR}/kernel/cpu/opencl/convolution_cl_tests.cc
             ${TEST_DIR}/kernel/cpu/opencl/depthwise_conv2d_tests.cc
             ${TEST_DIR}/kernel/cpu/opencl/matmul_tests.cc
             )
