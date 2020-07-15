@@ -23,6 +23,7 @@
 #include "src/runtime/runtime_api.h"
 #include "src/runtime/allocator.h"
 #include "src/executor.h"
+#include "src/runtime/opencl/opencl_runtime.h"
 
 namespace mindspore {
 namespace lite {
@@ -178,6 +179,12 @@ void LiteSession::Init(Context *context) {
   this->context->deviceCtx.type = context->deviceCtx.type;
   this->context->allocator = std::make_shared<DefaultAllocator>();
   ConfigThreadPool(context->cpuBindMode, context->threadNum);
+
+  // todo: temp code
+  if (context->deviceCtx.type == DT_GPU) {
+    auto opencl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
+    opencl_runtime->Init();
+  }
 }
 
 void LiteSession::BindThread(bool ifBind) {
