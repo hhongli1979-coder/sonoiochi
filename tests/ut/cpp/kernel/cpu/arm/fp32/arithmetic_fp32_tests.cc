@@ -402,4 +402,40 @@ TEST_F(TestArithmeticTestFp32, MinimumTest) {
   delete[] tile_data1;
   delete minimum_param;
 }
+
+TEST_F(TestArithmeticTestFp32, SquaredDifferenceTest) {
+  auto add_param = new ArithmeticParameter();
+  add_param->ndim_ = 3;
+  add_param->in_shape0_[0] = 2;
+  add_param->in_shape0_[1] = 3;
+  add_param->in_shape0_[2] = 2;
+  add_param->in_shape1_[0] = 2;
+  add_param->in_shape1_[1] = 1;
+  add_param->in_shape1_[2] = 2;
+  add_param->out_shape_[0] = 2;
+  add_param->out_shape_[1] = 3;
+  add_param->out_shape_[2] = 2;
+
+  /* 1x2x3x4 NHWC */
+  std::vector<float> in = {10, 11, 12, 13, 14, 15, 20, 21, 22, 23, 24, 25};
+  auto in_ptr = in.data();
+  std::vector<float> add = {30, 31, 32, 33};
+  auto add_ptr = add.data();
+  std::vector<float> correct_out = {400, 400, 324, 324, 256, 256, 144, 144, 100, 100, 64, 64};
+  auto correct_out_ptr = correct_out.data();
+
+  int size = 2 * 3 * 2;
+  auto out = new float[size];
+
+  auto tile_data0 = new float[size];
+  auto tile_data1 = new float[size];
+  BroadcastSub(in_ptr, add_ptr, tile_data0, tile_data1, out, size, add_param);
+  ElementMul(out, out, out, size);
+  CompareOutputData(out, correct_out_ptr, size, 0.00001);
+
+  delete[] out;
+  delete[] tile_data0;
+  delete[] tile_data1;
+  delete add_param;
+}
 }  // namespace mindspore

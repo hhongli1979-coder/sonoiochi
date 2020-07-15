@@ -185,6 +185,15 @@ class Div : public Arithmetic {
   const schema::Div *GetAttribute() const { return this->primitive->value_as_Div(); }
 };
 
+class SquaredDifference : public Primitive {
+ public:
+  explicit SquaredDifference(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::SquaredDifference *SquaredDifferenceAttribute() const {
+    return this->primitive->value_as_SquaredDifference();
+  }
+  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
+};
+
 class ArithmeticSelf : public Primitive {
  public:
   explicit ArithmeticSelf(schema::Primitive *primitive) : Primitive(primitive){};
@@ -368,15 +377,6 @@ class Squeeze : public Primitive {
  public:
   explicit Squeeze(schema::Primitive *primitive) : Primitive(primitive){};
   const schema::Squeeze *SqueezeAttribute() const { return this->primitive->value_as_Squeeze(); }
-  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
-};
-
-class SquaredDifference : public Primitive {
- public:
-  explicit SquaredDifference(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::SquaredDifference *SquaredDifferenceAttribute() const {
-    return this->primitive->value_as_SquaredDifference();
-  }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 

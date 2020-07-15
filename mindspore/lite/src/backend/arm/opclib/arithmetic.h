@@ -43,19 +43,19 @@ int BroadcastDiv(float *input0, float *input1, float *tile_input0, float *tile_i
 
 int ElementLogicalAnd(float *input0, float *input1, float *output, int element_size);
 int BroadcastLogicalAnd(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
-                         int element_size, ArithmeticParameter *param);
+                        int element_size, ArithmeticParameter *param);
 
 int ElementLogicalOr(float *input0, float *input1, float *output, int element_size);
 int BroadcastLogicalOr(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
-                        int element_size, ArithmeticParameter *param);
+                       int element_size, ArithmeticParameter *param);
 
 int ElementMaximum(float *input0, float *input1, float *output, int element_size);
 int BroadcastMaximum(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
-                      int element_size, ArithmeticParameter *param);
+                     int element_size, ArithmeticParameter *param);
 
 int ElementMinimum(float *input0, float *input1, float *output, int element_size);
 int BroadcastMinimum(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
-                      int element_size, ArithmeticParameter *param);
+                     int element_size, ArithmeticParameter *param);
 
 int ElementFloorDiv(float *input0, float *input1, float *output, int element_size);
 int BroadcastFloorDiv(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
@@ -64,4 +64,8 @@ int BroadcastFloorDiv(float *input0, float *input1, float *tile_input0, float *t
 int ElementFloorMod(float *input0, float *input1, float *output, int element_size);
 int BroadcastFloorMod(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
                       int element_size, ArithmeticParameter *param);
+
+int ElementSquaredDifference(float *input0, float *input1, float *output, int element_size);
+int BroadcastSquaredDifference(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output, int element_size,
+                 ArithmeticParameter *param);
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ARITHMETIC_H_

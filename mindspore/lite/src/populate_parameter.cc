@@ -41,7 +41,6 @@
 #include "backend/arm/opclib/transpose.h"
 // #include "backend/arm/opclib/split.h"
 #include "backend/arm/opclib/squeeze.h"
-#include "backend/arm/opclib/squared_difference.h"
 #include "backend/arm/opclib/gather.h"
 
 namespace mindspore::kernel {
@@ -383,7 +382,7 @@ TopkParameter *PopulateTopKParameter(const schema::Primitive *primitive) {
   auto param = primitive->value_as_TopK();
   parameter->k_ = param->k();
   parameter->sorted_ = param->sorted();
-    return parameter.release();
+  return parameter.release();
 }
 
 TransposeParameter *PopulateTransposeParameter(const schema::Primitive *primitive) {
@@ -419,13 +418,6 @@ SqueezeParameter *PopulateSqueezeParameter(const schema::Primitive *primitive) {
   std::unique_ptr<SqueezeParameter> parameter = std::make_unique<SqueezeParameter>();
   parameter->op_parameter_.type = primitive->value_type();
   auto param = primitive->value_as_Squeeze();
-  return parameter.release();
-}
-
-SquaredDifferenceParameter *PopulateSquaredDifferenceParameter(const schema::Primitive *primitive) {
-  std::unique_ptr<SquaredDifferenceParameter> parameter = std::make_unique<SquaredDifferenceParameter>();
-  parameter->op_parameter_.type = primitive->value_type();
-  auto param = primitive->value_as_SquaredDifference();
   return parameter.release();
 }
 
@@ -471,6 +463,7 @@ OpParameter *PopulateParameter(const schema::Primitive *primitive) {
     case schema::PrimitiveType_Div:
     case schema::PrimitiveType_FloorDiv:
     case schema::PrimitiveType_FloorMod:
+    case schema::PrimitiveType_SquaredDifference:
       return reinterpret_cast<OpParameter *>(PopulateArithmetic(primitive));
     case schema::PrimitiveType_BiasAdd:
       return reinterpret_cast<OpParameter *>(new ArithmeticParameter());
