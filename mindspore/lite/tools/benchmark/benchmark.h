@@ -26,12 +26,13 @@
 #include <vector>
 #include <memory>
 
-#include "tools/lite/common/flag_parser.h"
-#include "tools/lite/common/file_utils.h"
-#include "tools/lite/common/utils.h"
+#include "tools/flag/flag_parser.h"
+#include "common/file_utils.h"
+#include "common/utils.h"
 #include "schema/model_generated.h"
 #include "include/model.h"
 #include "include/lite_session.h"
+#include "include/inference.h"
 
 namespace mindspore::lite {
 enum MS_API InDataType { kImage = 0, kBinary = 1 };

@@ -14,6 +14,6 @@
  * limitations under the License.
  */
 
-#include "tools/lite/benchmark/benchmark.h"
+#include "tools/benchmark/benchmark.h"
 
 int main(int argc, const char **argv) { return mindspore::lite::RunBenchmark(argc, argv); }
