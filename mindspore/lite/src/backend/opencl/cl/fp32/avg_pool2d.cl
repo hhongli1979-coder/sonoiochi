@@ -1,7 +1,7 @@
 // padding is SAME: boutput_wh = ceil(input_wh / strides_wh)
 // padding is VALID: output_wh = ceil((input_wh - (kernel_wh - 1) * dilation_wh) / strides_wh)
 
-__kernel void max_pooling2d(__read_only float4* input,
+__kernel void AvgPooling2d(__read_only float4* input,
                             __write_only float4* output,
                             __private const int4 input_size,
                             __private const int4 output_size,

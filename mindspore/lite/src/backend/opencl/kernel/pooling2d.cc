@@ -16,30 +16,42 @@
 
 #include "src/kernel_registry.h"
 #include "src/runtime/opencl/opencl_runtime.h"
-#include "src/backend/opencl/kernel/max_pooling2d.h"
+#include "src/backend/opencl/kernel/pooling2d.h"
 #include "src/backend/opencl/cl/fp32/max_pool2d.cl.inc"
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_Pooling;
 
-namespace mindspore{
+namespace mindspore {
 namespace kernel {
-int MaxPoolingOpenCLKernel::Init() {
+int PoolingOpenCLKernel::Init() {
   std::set<std::string> build_options;
   // build_options.emplace("-DPOOL_AVG");
   std::string source = kernel_source_fp32;
-  std::string program_name = "MaxPooling2d";
-  std::string kernel_name = "MaxPooling2d";
+  std::string program_name;
+  std::string kernel_name;
+  if (parameter_->max_pooling_) {
+    program_name = "MaxPooling2d";
+    kernel_name = "MaxPooling2d";
+  } else if (parameter_->avg_pooling_) {
+    program_name = "AvgPooling2d";
+    kernel_name = "AvgPooling2d";
+  } else {
+    MS_LOG(ERROR) << "Init `Pooling2d` kernel failed!";
+    return -1;
+  }
+
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   ocl_runtime->LoadSource(program_name, source);
   ocl_runtime->BuildKernel(kernel_, program_name, kernel_name, build_options);
   return 0;
 }
-int MaxPoolingOpenCLKernel::InitBuffer() { return 0; }
-int MaxPoolingOpenCLKernel::ReSize() { return 0; }
 
-int MaxPoolingOpenCLKernel::Run() {
+int PoolingOpenCLKernel::InitBuffer() { return 0; }
+int PoolingOpenCLKernel::ReSize() { return 0; }
+
+int PoolingOpenCLKernel::Run() {
   uint32_t element_num = outputs_[0]->ElementsNum();
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   lite::OpenCLAllocator *allocator = dynamic_cast<lite::OpenCLAllocator *>(ocl_runtime->GetAllocator());
@@ -53,9 +65,11 @@ int MaxPoolingOpenCLKernel::Run() {
   cl_int2 stride = {parameter_->stride_h_, parameter_->stride_w_};
   cl_int2 padding = {parameter_->pad_u_, parameter_->pad_l_};
   cl_int2 kernel_size = {parameter_->window_h_, parameter_->window_w_};
-  cl_int4 input_size = {parameter_->input_batch_, parameter_->input_channel_, parameter_->input_h_, parameter_->input_w_};
-  cl_int4 output_size = {parameter_->output_batch_, parameter_->output_channel_, parameter_->output_h_, parameter_->output_w_};
-  
+  cl_int4 input_size = {parameter_->input_batch_, parameter_->input_channel_, parameter_->input_h_,
+                        parameter_->input_w_};
+  cl_int4 output_size = {parameter_->output_batch_, parameter_->output_channel_, parameter_->output_h_,
+                         parameter_->output_w_};
+
   kernel_.setArg(0, *input);
   kernel_.setArg(1, *output);
   kernel_.setArg(2, input_size);
@@ -63,18 +77,17 @@ int MaxPoolingOpenCLKernel::Run() {
   kernel_.setArg(4, stride);
   kernel_.setArg(5, kernel_size);
   kernel_.setArg(6, padding);
-  
+
   // run opengl kernel
   ocl_runtime->RunKernel(kernel_, global, local, nullptr);
-  
+
   return 0;
 }
 
-kernel::LiteKernel *OpenCLMaxPooling2dKernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                       const std::vector<tensor::Tensor *> &outputs,
-                                                       OpParameter *opParameter, const lite::Context *ctx,
-                                                       const kernel::KernelKey &desc) {
-  auto *kernel = new MaxPoolingOpenCLKernel((OpParameter *)opParameter, inputs, outputs);
+kernel::LiteKernel *OpenCLPooling2dKernelCreator(const std::vector<tensor::Tensor *> &inputs,
+                                                 const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                                 const lite::Context *ctx, const kernel::KernelKey &desc) {
+  auto *kernel = new PoolingOpenCLKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->Init();
   if (0 != ret) {
     // MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
@@ -85,6 +98,6 @@ kernel::LiteKernel *OpenCLMaxPooling2dKernelCreator(const std::vector<tensor::Te
   return kernel;
 }
 
-REG_KERNEL(kGPU, PrimitiveType_Pooling, OpenCLMaxPooling2dKernelCreator)
-} // namespace kernel
-} // namespace mindspore
+REG_KERNEL(kGPU, PrimitiveType_Pooling, OpenCLPooling2dKernelCreator)
+}  // namespace kernel
+}  // namespace mindspore
