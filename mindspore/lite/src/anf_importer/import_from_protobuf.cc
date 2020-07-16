@@ -32,7 +32,7 @@
 #include "tools/converter/proto/onnx.pb.h"
 #include "utils/log_adapter.h"
 #include "include/errorcode.h"
-#include "pipeline/static_analysis/abstract_base.h"
+
 using string = std::string;
 using int32 = int32_t;
 using int64 = int64_t;
@@ -511,18 +511,22 @@ bool AnfImporterFromProtobuf::BuildValueNodeForFuncGraph(const onnx::NodeProto &
   return GetAttrValueForValueNode(ref_attr_name, value_node_name, attr_tensor);
 }
 
-AbstractBasePtr AnfImporterFromProtobuf::GetAbstractForCNode(const onnx::AttributeProto &attr_proto) {
-  std::vector<int> shape_vec;
-  const onnx::TensorProto &attr_tensor = attr_proto.t();
-  for (int i = 0; i < attr_tensor.dims_size(); ++i) {
-    shape_vec.push_back(attr_tensor.dims(i));
+std::shared_ptr<abstract::AbstractTuple> AnfImporterFromProtobuf::GetAbstractForCNode(const onnx::AttributeProto &attr_proto) {
+  std::unordered_map<std::string, abstract::AbstractBasePtr> kv;
+  for(int i=0; i<attr_proto.tensors_size(); i++) {
+    std::vector<int> shape_vec;
+    const onnx::TensorProto &attr_tensor = attr_proto.tensors(i);
+    for (int i = 0; i < attr_tensor.dims_size(); ++i) {
+      shape_vec.push_back(attr_tensor.dims(i));
+    }
+    tensor::TensorPtr tensor_info =
+            std::make_shared<tensor::Tensor>(kDefaultValueSwitchMap[attr_tensor.data_type()], shape_vec);
+    MS_EXCEPTION_IF_NULL(tensor_info);
+    auto abstract = tensor_info->ToAbstract();
+    MS_EXCEPTION_IF_NULL(abstract);
+    kv.insert(std::pair<string, abstract::AbstractBasePtr>(attr_tensor.name(), abstract));
   }
-
-  auto abstractBase = std::make_shared<abstract::AbstractBase>();
-  MS_EXCEPTION_IF_NULL(abstractBase);
-  abstractBase->set_type(std::make_shared<Type>(kDefaultValueSwitchMap[attr_tensor.data_type()]));
-  abstractBase->set_shape(std::make_shared<abstract::Shape>(shape_vec));
-  return abstractBase;
+  return ParserAttrShape(attr_proto.ref_attr_name(), kv);
 }
 
 CNodePtr AnfImporterFromProtobuf::BuildCNodeForFuncGraph(const FuncGraphPtr &outputFuncGraph,
