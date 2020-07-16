@@ -32,7 +32,7 @@
 #include "tools/converter/proto/onnx.pb.h"
 #include "utils/log_adapter.h"
 #include "include/errorcode.h"
-#include "pipeline/static_analysis/abstract_base.h"
+
 using string = std::string;
 using int32 = int32_t;
 using int64 = int64_t;
@@ -64,69 +64,122 @@ static std::unordered_map<int, TypeId> kDefaultValueSwitchMap{
         {onnx::TensorProto_DataType_STRING, kObjectTypeString},
 };
 
-void StackFindTuple (const PrimitivePtr &prim, const std::string &attr_name, const std::vector<ValuePtr> &attr_value_vec) {
-  std::string str = attr_name;
-  auto replace = [&](const string& orgStr, const string& newStr) {
-      while(true) {
+void ParserScalarAttrValue(const PrimitivePtr &prim, const std::string &attr_name, const std::unordered_map <string, ValuePtr> &kv) {
+    std::string str = attr_name;
+    auto replace = [&](const string &orgStr, const string &newStr) {
         std::string::size_type pos(0);
-        if((pos=str.find(orgStr)) != std::string::npos) {
-          str.replace(pos, orgStr.length(), newStr);
-        } else {
-          break;
+        while ((pos = str.find(orgStr)) != std::string::npos) {
+            str.replace(pos, orgStr.length(), newStr);
         }
-      }
-      return str;
-  };
-
-  str = replace("Tuple", "");
-  std::stack<std::string> rules;
-  std::stack<ValuePtr> value;
-  int num = 0, count = 0;
-  for (size_t i=0; i<str.length(); i++) {
-    if (str[i] == '[') {
-      rules.push("[");
-    } else if(str[i] == ']') {
-      // rules
-
-      std::vector<ValuePtr> vec;
-      std::stack<ValuePtr> valueInTuple;
-      while(rules.top() != "[") {
-        rules.pop();
-        valueInTuple.push(value.top());
-        value.pop();
-      }
-
-      rules.pop();
-
-      //make tuple for names
-      std::string res = "dummy";
-      //make tuple for values
-      //std::vector<ValuePtr> vec;
-      while(!valueInTuple.empty()) {
-        vec.push_back(valueInTuple.top());
-        valueInTuple.pop();
-      }
-      auto vt = std::make_shared<ValueTuple>(vec);
-      if (rules.empty() && value.empty()) {
-        prim->AddAttr(attr_name, vt);
-      }
-      rules.push(res);
-      value.push(vt);
-    } else if (str[i] == ',') {
-      continue;
-    } else {
-      count ++;
-      if (str[i+1] == '[' || str[i+1] == ']' || str[i+1] == ',') {
-        auto value_name = str.substr(i-count+1, count);
-        value.push(attr_value_vec[num]);
-        rules.push(value_name);
-        count = 0;
-        num++;
-      }
+        return str;
+    };
+    // remove "scalar:"
+    str = replace("scalar:", "");
+    // remove "Tuple"
+    str = replace("Tuple", "");
+    // remove "List"
+    str = replace("List", "");
+    std::stack <std::string> rules;
+    std::stack <ValuePtr> value;
+    int num = 0, count = 0;
+    for (size_t i = 0; i < str.length(); i++) {
+        if (str[i] == '[') {
+            rules.push("[");
+        } else if (str[i] == ']') {
+            // rules
+            std::vector <ValuePtr> vec;
+            while (rules.top() != "[") {
+                rules.pop();
+                vec.push_back(value.top());
+                value.pop();
+            }
+            // pop "["
+            rules.pop();
+            //make tuple for names
+            std::string res = "dummy";
+            //make tuple for values
+            reverse(vec.begin(), vec.end());
+            auto vt = std::make_shared<ValueTuple>(vec);
+            if (rules.empty() && value.empty()) {
+                prim->AddAttr(attr_name, vt);
+                return;
+            }
+            rules.push(res);
+            value.push(vt);
+        } else if (str[i] == ',') {
+            continue;
+        } else {
+            count++;
+            if (str[i + 1] == '[' || str[i + 1] == ']' || str[i + 1] == ',') {
+                auto value_name = str.substr(i - count + 1, count);
+                value.push(kv.at(value_name));
+                rules.push(value_name);
+                count = 0;
+                num++;
+            }
+        }
     }
-  }
 }
 
+std::shared_ptr <abstract::AbstractTuple> ParserAttrShape(const std::string &attr_name, const std::unordered_map <string, abstract::AbstractBasePtr> &kv) {
+    std::string str = attr_name;
+    auto replace = [&](const string &orgStr, const string &newStr) {
+        std::string::size_type pos(0);
+        while ((pos = str.find(orgStr)) != std::string::npos) {
+            str.replace(pos, orgStr.length(), newStr);
+        }
+        return str;
+    };
+    // remove "scalar:"
+    str = replace("shape:", "");
+    // remove "Tuple"
+    str = replace("Tuple", "");
+    // remove "List"
+    str = replace("List", "");
+    std::stack <std::string> rules;
+    std::stack <abstract::AbstractBasePtr> value;
+    int num = 0, count = 0;
+    for (size_t i = 0; i < str.length(); i++) {
+        if (str[i] == '[') {
+            rules.push("[");
+        } else if (str[i] == ']') {
+            // rules
+            std::vector <abstract::AbstractBasePtr> vec;
+            while (rules.top() != "[") {
+                rules.pop();
+                vec.push_back(value.top());
+                value.pop();
+            }
+            // pop "["
+            rules.pop();
+            //make tuple for names
+            std::string res = "dummy";
+            //make tuple for values
+            reverse(vec.begin(), vec.end());
+            auto vt = std::make_shared<abstract::AbstractTuple>(vec);
+            if (rules.empty() && value.empty()) {
+                //prim->AddAttr(attr_name, vt);
+                return vt;
+            }
+            rules.push(res);
+            value.push(vt);
+        } else if (str[i] == ',') {
+            continue;
+        } else {
+            count++;
+            if (str[i + 1] == '[' || str[i + 1] == ']' || str[i + 1] == ',') {
+                auto value_name = str.substr(i - count + 1, count);
+                value.push(kv.at(value_name));
+                rules.push(value_name);
+                count = 0;
+                num++;
+            }
+        }
+    }
+    return {};
+}
+
+#if 0
 #define PARSE_ONNXATTR_IN_SCALAR_FORM(type, valuetype)                                                \
 void ParseAttrInScalar_##type##_##valuetype(const PrimitivePtr &prim, const std::string &attr_name, \
                                           const onnx::TensorProto &attr_tensor) {                 \
@@ -141,6 +194,20 @@ if (attr_value_vec.size() == 1) {                                               
 } else {                                                                                          \
   StackFindTuple(prim, attr_name, attr_value_vec);                                                \
 }                                                                                                 \
+}
+#endif
+
+#define PARSE_ONNXATTR_IN_SCALAR_FORM(type, valuetype)                                                \
+ValuePtr ParseAttrInScalar_##type##_##valuetype(const PrimitivePtr &prim, const std::string &attr_name, \
+                                          const onnx::TensorProto &attr_tensor) {                 \
+MS_EXCEPTION_IF_NULL(prim);                                                                       \
+if (attr_tensor.type##_data_size() == 1) {                                                        \
+  auto value = static_cast<valuetype>(attr_tensor.type##_data(0));                                \
+  return MakeValue<valuetype>(value);                                                              \
+} else {                                                                                          \
+   MS_LOG(ERROR) << "size of scalar tensor doesn't equal 1!";                                     \
+}                                                                                                  \
+return{};                                                                                          \
 }
 
 PARSE_ONNXATTR_IN_SCALAR_FORM(double, double)
@@ -243,45 +310,45 @@ bool AnfImporterFromProtobuf::ObtainCNodeAttrInTypeForm(const PrimitivePtr &prim
   return true;
 }
 
-bool AnfImporterFromProtobuf::ObtainCNodeAttrInScalarForm(const PrimitivePtr &prim, const std::string &attr_name,
+ValuePtr AnfImporterFromProtobuf::ObtainCNodeAttrInScalarForm(const PrimitivePtr &prim, const std::string &attr_name,
                                                 const onnx::TensorProto &attr_tensor) {
   MS_EXCEPTION_IF_NULL(prim);
   const int attr_tensor_type = attr_tensor.data_type();
   switch (attr_tensor_type) {
     case onnx::TensorProto_DataType_STRING: {
-      ParseAttrInScalar_string_string(prim, attr_name, attr_tensor);
-      break;
+      return ParseAttrInScalar_string_string(prim, attr_name, attr_tensor);
+      //break;
     }
     case onnx::TensorProto_DataType_INT32: {
-      ParseAttrInScalar_int32_int32(prim, attr_name, attr_tensor);
-      break;
+      return ParseAttrInScalar_int32_int32(prim, attr_name, attr_tensor);
+      //break;
     }
     case onnx::TensorProto_DataType_INT64: {
-      ParseAttrInScalar_int64_int64(prim, attr_name, attr_tensor);
-      break;
+      return ParseAttrInScalar_int64_int64(prim, attr_name, attr_tensor);
+      //break;
     }
     case onnx::TensorProto_DataType_UINT64: {
-      ParseAttrInScalar_uint64_uint64(prim, attr_name, attr_tensor);
-      break;
+      return ParseAttrInScalar_uint64_uint64(prim, attr_name, attr_tensor);
+      //break;
     }
     case onnx::TensorProto_DataType_FLOAT: {
-      ParseAttrInScalar_float_float(prim, attr_name, attr_tensor);
-      break;
+      return ParseAttrInScalar_float_float(prim, attr_name, attr_tensor);
+      //break;
     }
     case onnx::TensorProto_DataType_DOUBLE: {
-      ParseAttrInScalar_double_double(prim, attr_name, attr_tensor);
-      break;
+      return ParseAttrInScalar_double_double(prim, attr_name, attr_tensor);
+      //break;
     }
     case onnx::TensorProto_DataType_BOOL: {
-      ParseAttrInScalar_int32_bool(prim, attr_name, attr_tensor);
-      auto value = prim->GetAttr(attr_name);
-      break;
+      return ParseAttrInScalar_int32_bool(prim, attr_name, attr_tensor);
+      //auto value = prim->GetAttr(attr_name);
+      //break;
     }
     default:
       MS_LOG(ERROR) << "Obtain attr in scalar-form has not support input type: " << attr_tensor_type;
-      return false;
+      return {};
   }
-  return true;
+  return {};
 }
 
 bool AnfImporterFromProtobuf::ObtainCNodeAttrInTensorForm(const PrimitivePtr &prim, const std::string &attr_name,
@@ -299,21 +366,38 @@ bool AnfImporterFromProtobuf::GetAttrValueForCNode(const PrimitivePtr &prim, con
     return false;
   }
   const std::string &ref_attr_name = attr_proto.ref_attr_name();
-  const onnx::TensorProto &attr_tensor = attr_proto.t();
-  switch (kParseTypeSwitchMap[ref_attr_name]) {
-    case FORM_PARSE_TYPE: {
-      return ObtainCNodeAttrInTypeForm(prim, attr_name, attr_tensor);
-    }
-    case FORM_PARSE_SCALAR: {
-      return ObtainCNodeAttrInScalarForm(prim, attr_name, attr_tensor);
-    }
-    case FORM_PARSE_TENSOR: {
-      return ObtainCNodeAttrInTensorForm(prim, attr_name, attr_tensor);
-    }
-    default:
-      MS_LOG(ERROR) << "parse attr type don't support input of ref_attr_name";
-      return false;
+  string type;
+  std::size_t pos(0) ;
+  if ((pos = ref_attr_name.find("scalar:")) != std::string::npos) {
+      type = ref_attr_name.substr(pos);
+  } else if ((pos = ref_attr_name.find("type：")) != std::string::npos) {
+      type = ref_attr_name.substr(pos);
+  } else if ((pos = ref_attr_name.find("tensor：")) != std::string::npos) {
+      type = ref_attr_name.substr(pos);
   }
+  std::unordered_map <std::string, ValuePtr> kv;
+  for(int i=0; i<attr_proto.tensors_size(); i++) {
+      const onnx::TensorProto &attr_tensor = attr_proto.tensors(i);
+      switch (kParseTypeSwitchMap[type]) {
+          case FORM_PARSE_TYPE: {
+              return ObtainCNodeAttrInTypeForm(prim, attr_name, attr_tensor);
+          }
+          case FORM_PARSE_SCALAR: {
+              auto res = ObtainCNodeAttrInScalarForm(prim, attr_name, attr_tensor);
+              kv.insert(std::pair<string, ValuePtr>(attr_tensor.name(), res));
+          }
+          case FORM_PARSE_TENSOR: {
+              return ObtainCNodeAttrInTensorForm(prim, attr_name, attr_tensor);
+          }
+          default:
+              MS_LOG(ERROR) << "parse attr type don't support input of ref_attr_name";
+              return false;
+      }
+  }
+  if (kParseTypeSwitchMap[type] == FORM_PARSE_SCALAR) {
+      ParserScalarAttrValue(prim, ref_attr_name, kv);
+  }
+  return true;
 }
 bool AnfImporterFromProtobuf::ObtainValueNodeInTensorForm(const std::string &value_node_name,
                                                 const onnx::TensorProto &attr_tensor) {
@@ -427,18 +511,22 @@ bool AnfImporterFromProtobuf::BuildValueNodeForFuncGraph(const onnx::NodeProto &
   return GetAttrValueForValueNode(ref_attr_name, value_node_name, attr_tensor);
 }
 
-AbstractBasePtr AnfImporterFromProtobuf::GetAbstractForCNode(const onnx::AttributeProto &attr_proto) {
-  std::vector<int> shape_vec;
-  const onnx::TensorProto &attr_tensor = attr_proto.t();
-  for (int i = 0; i < attr_tensor.dims_size(); ++i) {
-    shape_vec.push_back(attr_tensor.dims(i));
+std::shared_ptr<abstract::AbstractTuple> AnfImporterFromProtobuf::GetAbstractForCNode(const onnx::AttributeProto &attr_proto) {
+  std::unordered_map<std::string, abstract::AbstractBasePtr> kv;
+  for(int i=0; i<attr_proto.tensors_size(); i++) {
+    std::vector<int> shape_vec;
+    const onnx::TensorProto &attr_tensor = attr_proto.tensors(i);
+    for (int i = 0; i < attr_tensor.dims_size(); ++i) {
+      shape_vec.push_back(attr_tensor.dims(i));
+    }
+    tensor::TensorPtr tensor_info =
+            std::make_shared<tensor::Tensor>(kDefaultValueSwitchMap[attr_tensor.data_type()], shape_vec);
+    MS_EXCEPTION_IF_NULL(tensor_info);
+    auto abstract = tensor_info->ToAbstract();
+    MS_EXCEPTION_IF_NULL(abstract);
+    kv.insert(std::pair<string, abstract::AbstractBasePtr>(attr_tensor.name(), abstract));
   }
-
-  auto abstractBase = std::make_shared<abstract::AbstractBase>();
-  MS_EXCEPTION_IF_NULL(abstractBase);
-  abstractBase->set_type(std::make_shared<Type>(kDefaultValueSwitchMap[attr_tensor.data_type()]));
-  abstractBase->set_shape(std::make_shared<abstract::Shape>(shape_vec));
-  return abstractBase;
+  return ParserAttrShape(attr_proto.ref_attr_name(), kv);
 }
 
 CNodePtr AnfImporterFromProtobuf::BuildCNodeForFuncGraph(const FuncGraphPtr &outputFuncGraph,
@@ -455,21 +543,14 @@ CNodePtr AnfImporterFromProtobuf::BuildCNodeForFuncGraph(const FuncGraphPtr &out
   MS_EXCEPTION_IF_NULL(prim);
   prim->set_instance_name(node_type);
 
-  AbstractBasePtr abstract = nullptr;
-  AbstractBasePtr abstract_first = nullptr;
-  AbstractBasePtr abstract_second = nullptr;
+  std::shared_ptr<abstract::AbstractTuple> abstract = nullptr;
+//  AbstractBasePtr abstract = nullptr;
+//  AbstractBasePtr abstract_first = nullptr;
+//  AbstractBasePtr abstract_second = nullptr;
   for (int i = 0; i < node_proto.attribute_size(); ++i) {
     const onnx::AttributeProto &attr_proto = node_proto.attribute(i);
-    if (attr_proto.name() == kCNodeShapeAttr) {
+    if (attr_proto.ref_attr_name().find("shape:") != string::npos) {
       abstract = GetAbstractForCNode(attr_proto);
-      continue;
-    }
-    if (attr_proto.name() == kCNodeShape1Attr) {
-      abstract_first = GetAbstractForCNode(attr_proto);
-      continue;
-    }
-    if (attr_proto.name() == kCNodeShape2Attr) {
-      abstract_second = GetAbstractForCNode(attr_proto);
       continue;
     }
     if (!GetAttrValueForCNode(prim, attr_proto)) {
@@ -491,18 +572,30 @@ CNodePtr AnfImporterFromProtobuf::BuildCNodeForFuncGraph(const FuncGraphPtr &out
   }
   CNodePtr cnode_ptr = outputFuncGraph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(cnode_ptr);
-  if (node_type == "LayerNorm") {
-    AbstractBasePtrList elem;
-    elem.push_back(abstract);
-    elem.push_back(abstract_first);
-    elem.push_back(abstract_second);
-    cnode_ptr->set_abstract(std::make_shared<abstract::AbstractTuple>(elem));
-  } else if (node_type == "ArgMaxWithValue") {
-    AbstractBasePtrList elem;
-    elem.push_back(abstract);
-    elem.push_back(abstract_first);
-    cnode_ptr->set_abstract(std::make_shared<abstract::AbstractTuple>(elem));
-  } else if (nullptr == abstract) {
+//  if (node_type == "LayerNorm") {
+////    AbstractBasePtrList elem;
+////    elem.push_back(abstract);
+////    elem.push_back(abstract_first);
+////    elem.push_back(abstract_second);
+////    cnode_ptr->set_abstract(std::make_shared<abstract::AbstractTuple>(elem));
+//      cnode_ptr->set_abstract(abstract);
+//  } else if (node_type == "ArgMaxWithValue") {
+////    AbstractBasePtrList elem;
+////    elem.push_back(abstract);
+////    elem.push_back(abstract_first);
+////    cnode_ptr->set_abstract(std::make_shared<abstract::AbstractTuple>(elem));
+//    cnode_ptr->set_abstract(abstract);
+//  } else if (nullptr == abstract) {
+//    AbstractBasePtrList elem;
+//    for (size_t index = 1; index < cnode_ptr->inputs().size(); ++index) {
+//      elem.push_back(cnode_ptr->input(index)->abstract());
+//    }
+//    cnode_ptr->set_abstract(std::make_shared<abstract::AbstractTuple>(elem));
+//  } else {
+//    cnode_ptr->set_abstract(abstract);
+//  }
+
+  if (nullptr == abstract) {
     AbstractBasePtrList elem;
     for (size_t index = 1; index < cnode_ptr->inputs().size(); ++index) {
       elem.push_back(cnode_ptr->input(index)->abstract());
@@ -511,6 +604,7 @@ CNodePtr AnfImporterFromProtobuf::BuildCNodeForFuncGraph(const FuncGraphPtr &out
   } else {
     cnode_ptr->set_abstract(abstract);
   }
+
   cnode_ptr->set_fullname_with_scope(fullname_with_scope);
   anfnode_build_map_[node_name] = cnode_ptr;
   return cnode_ptr;
