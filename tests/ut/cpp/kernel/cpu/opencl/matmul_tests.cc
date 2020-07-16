@@ -55,13 +55,13 @@ TEST_F(TestMatMulOpenCL, MatMulFp32) {
     new tensor::Tensor(TypeId(kNumberTypeFloat32), {1, co}, schema::Format_NCHW, schema::NodeType_ValueNode);
   std::vector<tensor::Tensor *> inputs{tensor_x, tensor_w};
   std::vector<tensor::Tensor *> outputs{tensor_out};
-  auto *arith_kernel = new MatMulOpenCLKernel(nullptr, inputs, outputs);
+  auto *arith_kernel = new MatMulOpenCLKernel(nullptr, inputs, outputs, false);
   arith_kernel->Init();
   std::vector<LiteKernel *> kernels{arith_kernel};
   auto *pGraph = new SubGraphOpenCLKernel(inputs, outputs, kernels, kernels, kernels);
   pGraph->Init();
   memcpy(inputs[0]->Data(), input_data, sizeof(float) * ci);
-  memcpy(inputs[0]->Data(), weight_data, sizeof(float) * ci * co);
+  memcpy(inputs[1]->Data(), weight_data, sizeof(float) * ci * co);
   pGraph->Run();
 
   printf("==================output data=================\n");
