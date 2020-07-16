@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SLICE_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SLICE_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SLICE_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SLICE_H_
 
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
