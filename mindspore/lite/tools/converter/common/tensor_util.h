@@ -38,11 +38,11 @@ std::unique_ptr<TensorT> CopyTensorDefT(const std::unique_ptr<TensorT> &);
 
 size_t GetRefCount(MetaGraphT *graphT, uint32_t tensorIdx);
 
-std::unique_ptr<QuantParamT> CopyQuantParamArrayT(std::unique_ptr<QuantParamT> &srcQuantParamArray);
+std::unique_ptr<schema::QuantParamT> CopyQuantParamArrayT(std::unique_ptr<schema::QuantParamT> &srcQuantParamArray);
 
-std::unique_ptr<QuantParamT> GetInTensorQuantParamArray(MetaGraphT &graphT, size_t tensorIdx);
+std::unique_ptr<schema::QuantParamT> GetInTensorQuantParamArray(MetaGraphT &graphT, size_t tensorIdx);
 
-std::unique_ptr<QuantParamT> GetOutTensorQuantParamArray(MetaGraphT &graphT, size_t tensorIdx);
+std::unique_ptr<schema::QuantParamT> GetOutTensorQuantParamArray(MetaGraphT &graphT, size_t tensorIdx);
 
 using MSGraphDefTPtr = std::shared_ptr<MetaGraphT>;
 

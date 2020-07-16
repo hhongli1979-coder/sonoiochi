@@ -58,6 +58,7 @@ add_subdirectory(parser/caffe)
 add_subdirectory(parser/tflite)
 add_subdirectory(optimizer)
 add_subdirectory(common)
+add_subdirectory(quantizer)
 
 add_executable(converter_lite
         main.cc

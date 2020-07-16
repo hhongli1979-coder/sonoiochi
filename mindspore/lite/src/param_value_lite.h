@@ -20,6 +20,7 @@
 #include <memory>
 #include <utility>
 
+
 #include "ir/anf.h"
 #include "ir/dtype/type_id.h"
 
@@ -41,7 +42,7 @@ struct QuantParamT {
   double max;
   bool narrowRange;
   int32_t numBits;
-};  
+};
 class ParamValueLite : public ParamValue {
  public:
   ParamValueLite() : tensor_addr_(nullptr), tensor_size_(0) {}
@@ -59,12 +60,13 @@ class ParamValueLite : public ParamValue {
   TypeId tensor_type() const { return type_id_; }
   void set_tensor_type(TypeId type_id) { type_id_ = type_id; }
 
+  std::vector<std::unique_ptr<QuantParamT>> quant_params_;
+
  private:
   void *tensor_addr_;
   size_t tensor_size_;
   std::vector<int> tensor_shape_;
   TypeId type_id_;
-  std::vector<std::unique_ptr<QuantParamT>> quant_params_;
 };
 
 using ParamValueLitePtr = std::shared_ptr<ParamValueLite>;
