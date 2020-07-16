@@ -33,7 +33,13 @@ class DepthwiseConv2dOpenCLKernel : public LiteKernel {
       : LiteKernel(parameter, inputs, outputs) {
     parameter_ = (ConvParameter *)parameter;
   };
-  ~DepthwiseConv2dOpenCLKernel() override {};
+  ~DepthwiseConv2dOpenCLKernel() override {
+    if (parameter_ != nullptr) {
+      delete parameter_;
+      parameter_ = nullptr;
+    }
+    opParameter = nullptr;
+  };
   void InitKernel(const CNodePtr &kernel_node);
 
   int Init() override;
