@@ -57,6 +57,5 @@ class ConvolutionWinogradCPUKernel : public ConvolutionBaseCPUKernel {
   float *tmp_out_data_{};
   float *tmp_input_data_{};
 };
-void ProcessFilterWinoGradFp32(float *origin_weight, float *dst_weight, ConvParameter *conv_param);
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CONVOLUTION_WINOGRAD_H_
