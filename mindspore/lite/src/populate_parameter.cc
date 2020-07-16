@@ -31,7 +31,6 @@
 #include "backend/arm/opclib/expandDims.h"
 #include "backend/arm/opclib/arithmetic_self.h"
 #include "schema/model_generated.h"
-#include "schema/op_generated.h"
 #include "backend/arm/opclib/pad.h"
 #include "utils/log_adapter.h"
 #include "backend/arm/opclib/fill.h"
@@ -384,10 +383,10 @@ ScaleParameter *PopulateScaleParameter(const schema::Primitive *primitive) {
   parameter->op_parameter_.type = primitive->value_type();
   auto param = primitive->value_as_Scale();
   // NCHW todo use enum
-  if (param->format() == mindspore::lite::Format_NCHW) {
+  if (param->format() == schema::Format_NCHW) {
     parameter->axis_ = 1;
     parameter->num_axis_ = 1;
-  } else if (param->format() == mindspore::lite::Format_NHWC) {
+  } else if (param->format() == schema::Format_NHWC) {
     parameter->axis_ = 3;
     parameter->num_axis_ = 1;
   }

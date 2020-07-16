@@ -86,9 +86,23 @@ schema::MetaGraphT *AnfToFb::Export(const FuncGraphPtr &funcGraph) {
     }
 
     auto primitive_value = GetValueNode<std::shared_ptr<PrimitiveValue>>(cnode->input(0));
+    if (primitive_value == nullptr) {
+      MS_LOG(ERROR) << "Primitive_value is nullptr";
+      return nullptr;
+    }
     auto node = std::make_unique<schema::CNodeT>();
     node->name = cnode->fullname_with_scope();
     node->nodeType = schema::NodeType_CNode;
+    auto *lite_primitive = primitive_value->GetPrimitive();
+    if (lite_primitive == nullptr) {
+      MS_LOG(ERROR) << "Primitive in primitive_value is nullptr";
+      return nullptr;
+    }
+    auto *schema_primitive = lite_primitive->Value();
+    if (schema_primitive == nullptr) {
+      MS_LOG(ERROR) << "Primitive in primitive_value is nullptr";
+      return nullptr;
+    }
     node->primitive = std::unique_ptr<schema::PrimitiveT>(primitive_value->GetPrimitive()->Value()->UnPack());
     std::vector<schema::TensorT *> outputs;
     SetOpInputNode(cnode, subGraph.get(), node.get());
