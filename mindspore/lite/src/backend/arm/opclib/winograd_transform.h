@@ -51,13 +51,10 @@ void WinogradInSufficientOutputUnit(const float *gemm_out, float *output_data, f
                                     OutputTransformUnitFunc trans_func);
 
 void WinogradInputTransform(const float *input_data, float *trans_input, float *tmp_data, float *insufficient_tmp_data,
-                            InputTransFucParam *input_trans_fuc_param);
-
-void WinogradFilterTransform(const float *weight_data, float *trans_weight, int kernel_unit, int input_unit,
-                             ConvParameter *conv_param);
+                            InputTransFucParam *input_trans_fuc_param, InputTransformUnitFunc input_trans_func);
 
 void WinogradOutputTransform(const float *gemm_out, float *tmp_out_data, float *tmp_data, float *insufficient_tmp_data,
-                             OutputTransFucParam *out_trans_func_param);
+                             OutputTransFucParam *out_trans_func_param, OutputTransformUnitFunc output_trans_func);
 
 // for fp32 convolution 3x3 filter/input/output transform
 void Conv3x3Fp32InputUnit(const float *tmp_data, float *trans_input_data, size_t step);
@@ -96,7 +93,7 @@ void Conv3x3Uint8InputTransform(const int16_t *input_data, int16_t *trans_input,
                                 int real_cal_num, int out_w_block, ConvParameter *conv_param);
 
 void Conv3x3Int8FilterTransform(const int16_t *weight_data, int16_t *trans_weight, int iC8, int output_channel,
-                                 int kernel_plane);
+                                int kernel_plane);
 
 void Conv3x3Uint8OutputUnit(const int32_t *gemm_out, const int32_t *bias_data, uint8_t *output_data, bool h_not_bound,
                             bool w_not_bound, int output_w, int real_num, ConvParameter *conv_param);

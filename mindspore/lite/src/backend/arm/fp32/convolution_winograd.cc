@@ -23,6 +23,62 @@ using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_Conv2D;
 
 namespace mindspore::kernel {
+void WinogradFilterTransform(const float *weight_data, Matrix *trans_weight, int kernel_unit, int input_unit,
+                             ConvParameter *conv_param) {
+  // original weight format : ohwi
+  auto channel_in = conv_param->input_channel_;
+  auto channel_out = conv_param->output_channel_;
+  int input_unit_square = input_unit * input_unit;
+
+  // generate matrix_G && matrix_GT
+  auto matrix_g = TransformMatrixGenerator(input_unit, kernel_unit);
+  auto matrix_gt = TransformMatrixGenerator(kernel_unit, input_unit);
+  ChooseMatrixG(matrix_g, matrix_gt);
+  auto matrix_g_data = reinterpret_cast<float *>(matrix_g->data_);
+  auto matrix_gt_data = reinterpret_cast<float *>(matrix_gt->data_);
+
+  // trans_filter = G*g*GT (g represents weight_data)
+  // separate into two steps ===> tmp = G*g ===> out = tmp * GT
+  auto tmp_weight_data = reinterpret_cast<float *>(malloc(kernel_unit * kernel_unit * sizeof(float)));
+  auto tmp_data = reinterpret_cast<float *>(malloc(input_unit * kernel_unit * sizeof(float)));
+  auto trans_out_data = reinterpret_cast<float *>(malloc(input_unit * input_unit * sizeof(float)));
+  bool row = true;
+
+  int kernel_plane_stride = channel_in;
+  for (int i = 0; i < channel_out; i++) {
+    int out_channel_block_num = i / BLOCK;
+    int out_channel_block_res = i % BLOCK;
+    int input_oz_offset = i * kernel_unit * kernel_unit * channel_in;
+    int output_oz_offset = out_channel_block_num * trans_weight->stride_[1] + out_channel_block_res;
+    for (int j = 0; j < channel_in; j++) {
+      int in_channel_block_num = j / BLOCK;
+      int in_channel_block_res = j % BLOCK;
+      int input_iz_offset = input_oz_offset + j;
+      int output_iz_offset = output_oz_offset + in_channel_block_num * trans_weight->stride_[2] +
+                             in_channel_block_res * trans_weight->stride_[3];
+      for (int k = 0; k < kernel_unit * kernel_unit; k++) {
+        int input_xy_offset = input_iz_offset + k * kernel_plane_stride;
+        tmp_weight_data[k] = *(weight_data + input_xy_offset);
+      }
+      // now we only support row-major matrix-multiply
+      // tmp = G * g
+      MatrixMultiply(matrix_g_data, tmp_weight_data, tmp_data, input_unit, kernel_unit, kernel_unit, row);
+      // out = tmp * GT
+      MatrixMultiply(tmp_data, matrix_gt_data, trans_out_data, input_unit, kernel_unit, input_unit, row);
+
+      for (int z = 0; z < input_unit_square; z++) {
+        int output_xy_offset = output_iz_offset + z * trans_weight->stride_[0];
+        *(reinterpret_cast<float *>(trans_weight->data_) + output_xy_offset) = trans_out_data[z];
+      }
+    }
+  }
+  free(tmp_weight_data);
+  free(tmp_data);
+  free(trans_out_data);
+  delete matrix_g;
+  delete matrix_gt;
+}
+
 void ConvolutionWinogradCPUKernel::InitTmpBuffer() {
   int channel_in = conv_param_->input_channel_;
   int channel_out = conv_param_->output_channel_;
@@ -37,8 +93,25 @@ void ConvolutionWinogradCPUKernel::InitTmpBuffer() {
 
   auto trans_matrix_data_size =
     input_unit_ * input_unit_ * in_channel_block_num * out_channel_block_num * BLOCK * BLOCK * sizeof(float);
-  trans_weight_ = reinterpret_cast<float *>(malloc(trans_matrix_data_size));
-  memset(trans_weight_, 0, trans_matrix_data_size);
+  trans_weight_->data_ = reinterpret_cast<float *>(malloc(trans_matrix_data_size));
+  memset(trans_weight_->data_, 0, trans_matrix_data_size);
+  trans_weight_->data_ = malloc(trans_matrix_data_size);
+  memset(trans_weight_->data_, 0, trans_matrix_data_size);
+  trans_weight_->n_dim_ = 5;
+  trans_weight_->shape_ = new int[trans_weight_->n_dim_];
+  trans_weight_->shape_ = new int[trans_weight_->n_dim_ - 1];
+  trans_weight_->shape_[0] = input_unit_ * input_unit_;
+  trans_weight_->shape_[1] = out_channel_block_num;
+  trans_weight_->shape_[2] = in_channel_block_num;
+  trans_weight_->shape_[3] = BLOCK;
+  trans_weight_->shape_[4] = BLOCK;
+  for (int i = 0; i < trans_weight_->n_dim_ - 1; i++) {
+    int stride = 1;
+    for (int j = i + 1; j < trans_weight_->n_dim_; j++) {
+      stride *= trans_weight_->shape_[j];
+    }
+    trans_weight_->stride_[i] = stride;
+  }
 
   insufficient_tmp_data_ = (float *)(malloc(BLOCK * input_unit_ * input_unit_ * sizeof(float)));
   memset(insufficient_tmp_data_, 0, BLOCK * input_unit_ * input_unit_ * sizeof(float));
@@ -57,6 +130,9 @@ int ConvolutionWinogradCPUKernel::Init() {
   input_unit_ = output_unit_ + kernel_unit_ - 1;
   int output_channel = conv_param_->output_channel_;
   int oc4 = UP_DIV(output_channel, C4NUM);
+  // malloc tmp buffer
+  InitTmpBuffer();
+
   // init weight
   auto weight_tensor = inputs_.at(kWeightIndex);
   auto weight_data = reinterpret_cast<float *>(weight_tensor);
@@ -72,9 +148,9 @@ int ConvolutionWinogradCPUKernel::Init() {
   } else {
     MS_ASSERT(inputs_.size() == kInputSize1);
   }
-
-  // malloc tmp buffer
-  InitTmpBuffer();
+  // choose input transformer function (4x4 unit or 8x8 unit)
+  input_trans_func_ = GetInputTransFunc(input_unit_);
+  output_trans_func_ = GetOutputTransFunc(input_unit_, output_unit_);
   return 0;
 }
 
@@ -90,12 +166,13 @@ int ConvolutionWinogradCPUKernel::Run() {
   convert_func_(ori_input_data, nhwc4_input_, in_batch, in_h * in_w, in_channel);
   // todo
   auto *input_trans_func_param = new InputTransFucParam;
-  WinogradInputTransPrepare(trans_input_, input_trans_func_param, conv_param_, output_unit_);
+  //  WinogradInputTransPrepare(trans_input_, input_trans_func_param, conv_param_, output_unit_);
   auto output_addr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
 
-  ConvWinogardFp32(reinterpret_cast<float *>(nhwc4_input_), trans_input_, tmp_input_data_, trans_weight_,
-                   reinterpret_cast<const float *>(bias_data_), gemm_out_, output_addr, tmp_out_data_, tmp_data_,
-                   insufficient_tmp_data_, conv_param_, output_unit_);
+  ConvWinogardFp32(reinterpret_cast<float *>(nhwc4_input_), trans_input_, tmp_input_data_,
+                   reinterpret_cast<float *>(trans_weight_->data_), reinterpret_cast<const float *>(bias_data_),
+                   gemm_out_, output_addr, tmp_out_data_, tmp_data_, insufficient_tmp_data_, conv_param_, output_unit_,
+                   input_trans_func_, output_trans_func_);
   delete input_trans_func_param;
   return 0;
 }

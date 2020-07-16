@@ -18,26 +18,26 @@
 
 // fp32 conv winograd
 void WinogradFilterTransPrepare(float *trans_matrix, int unit, int in_channel_block_num, int out_channel_block_num) {
-//   auto trans_matrix_data_size =
-//     unit * unit * in_channel_block_num * out_channel_block_num * BLOCK * BLOCK * sizeof(float);
-//   trans_matrix->data_size_ = trans_matrix_data_size;
-//   trans_matrix->data_ = malloc(trans_matrix_data_size);
-//   memset(trans_matrix->data_, 0, trans_matrix_data_size);
-//
-//   trans_matrix->n_dim_ = 5;
-//   trans_matrix->shape_[0] = unit * unit;
-//   trans_matrix->shape_[1] = out_channel_block_num;
-//   trans_matrix->shape_[2] = in_channel_block_num;
-//   trans_matrix->shape_[3] = BLOCK;
-//   trans_matrix->shape_[4] = BLOCK;
-//
-//   for (int i = 0; i < trans_matrix->n_dim_ - 1; i++) {
-//     int stride = 1;
-//     for (int j = i + 1; j < trans_matrix->n_dim_; j++) {
-//       stride *= trans_matrix->shape_[j];
-//     }
-//     trans_matrix->stride_[i] = stride;
-//   }
+  //   auto trans_matrix_data_size =
+  //     unit * unit * in_channel_block_num * out_channel_block_num * BLOCK * BLOCK * sizeof(float);
+  //   trans_matrix->data_size_ = trans_matrix_data_size;
+  //   trans_matrix->data_ = malloc(trans_matrix_data_size);
+  //   memset(trans_matrix->data_, 0, trans_matrix_data_size);
+  //
+  //   trans_matrix->n_dim_ = 5;
+  //   trans_matrix->shape_[0] = unit * unit;
+  //   trans_matrix->shape_[1] = out_channel_block_num;
+  //   trans_matrix->shape_[2] = in_channel_block_num;
+  //   trans_matrix->shape_[3] = BLOCK;
+  //   trans_matrix->shape_[4] = BLOCK;
+  //
+  //   for (int i = 0; i < trans_matrix->n_dim_ - 1; i++) {
+  //     int stride = 1;
+  //     for (int j = i + 1; j < trans_matrix->n_dim_; j++) {
+  //       stride *= trans_matrix->shape_[j];
+  //     }
+  //     trans_matrix->stride_[i] = stride;
+  //   }
 }
 
 void WinogradInputTransPrepare(float *trans_matrix, InputTransFucParam *input_trans_func_param,
@@ -243,7 +243,7 @@ void WinogradInSufficientOutputUnit(const float *gemm_out, float *output_data, f
 }
 
 void WinogradInputTransform(const float *input_data, float *trans_input, float *tmp_data, float *insufficient_tmp_data,
-                            InputTransFucParam *input_trans_fuc_param) {
+                            InputTransFucParam *input_trans_fuc_param, InputTransformUnitFunc input_trans_func) {
   int input_unit = input_trans_fuc_param->input_unit_;
   int output_unit = input_trans_fuc_param->output_unit_;
   int out_cal_num = input_trans_fuc_param->out_cal_num_;
@@ -253,9 +253,6 @@ void WinogradInputTransform(const float *input_data, float *trans_input, float *
   int pad_w = input_trans_fuc_param->pad_w_;
   int input_h = input_trans_fuc_param->input_h_;
   int input_w = input_trans_fuc_param->input_w_;
-
-  // choose input transformer function (4x4 unit or 8x8 unit)
-  InputTransformUnitFunc trans_func = GetInputTransFunc(input_unit);
 
   float *trans_input_data = trans_input;
   for (int i = 0; i < out_cal_num; i++) {
@@ -289,83 +286,23 @@ void WinogradInputTransform(const float *input_data, float *trans_input, float *
       input_trans_fuc_param->interval_y_e_ = interval_y_e;
 
       if (interval_x == input_unit && interval_y == input_unit) {
-        WinogradSufficientInputUnit(input_data, tmp_data, trans_input_data, input_trans_fuc_param, trans_func);
+        WinogradSufficientInputUnit(input_data, tmp_data, trans_input_data, input_trans_fuc_param, input_trans_func);
       } else {
         WinogradInsufficientInputUnit(input_data, insufficient_tmp_data, tmp_data, trans_input_data,
-                                      input_trans_fuc_param, trans_func);
+                                      input_trans_fuc_param, input_trans_func);
       }
     }  // cal_tile_num loop
   }    // out_cal_block loop
 }
 
-void WinogradFilterTransform(const float *weight_data, float *trans_weight, int kernel_unit, int input_unit,
-                             ConvParameter *conv_param) {
-  // original weight format : hwio
-   auto channel_in = conv_param->input_channel_;
-   auto channel_out = conv_param->output_channel_;
-   int input_unit_square = input_unit * input_unit;
-
-   // generate matrix_G && matrix_GT
-   auto matrix_g = TransformMatrixGenerator(input_unit, kernel_unit);
-   auto matrix_gt = TransformMatrixGenerator(kernel_unit, input_unit);
-   ChooseMatrixG(matrix_g, matrix_gt);
-   auto matrix_g_data = reinterpret_cast<float *>(matrix_g->data_);
-   auto matrix_gt_data = reinterpret_cast<float *>(matrix_gt->data_);
-
-   // trans_filter = G*g*GT (g represents weight_data)
-   // separate into two steps ===> tmp = G*g ===> out = tmp * GT
-   auto tmp_weight_data = reinterpret_cast<float *>(malloc(kernel_unit * kernel_unit * sizeof(float)));
-   auto tmp_data = reinterpret_cast<float *>(malloc(input_unit * kernel_unit * sizeof(float)));
-   auto trans_out_data = reinterpret_cast<float *>(malloc(input_unit * input_unit * sizeof(float)));
-   bool row = true;
-
-//   int kernel_plane_stride = channel_in * channel_out;
-//   for (int i = 0; i < channel_out; i++) {
-//     int out_channel_block_num = i / BLOCK;
-//     int out_channel_block_res = i % BLOCK;
-//     int input_oz_offset = i;
-//     int output_oz_offset = out_channel_block_num * trans_weight->stride_[1] + out_channel_block_res;
-//     for (int j = 0; j < channel_in; j++) {
-//       int in_channel_block_num = j / BLOCK;
-//       int in_channel_block_res = j % BLOCK;
-//       int input_iz_offset = input_oz_offset + j * channel_out;
-//       int output_iz_offset = output_oz_offset + in_channel_block_num * trans_weight->stride_[2] +
-//                              in_channel_block_res * trans_weight->stride_[3];
-//       for (int k = 0; k < kernel_unit * kernel_unit; k++) {
-//         int input_xy_offset = input_iz_offset + k * kernel_plane_stride;
-//         tmp_weight_data[k] = *(weight_data + input_xy_offset);
-//       }
-//       // now we only support row-major matrix-multiply
-//       // tmp = G * g
-//       MatrixMultiply(matrix_g_data, tmp_weight_data, tmp_data, input_unit, kernel_unit, kernel_unit, row);
-//       // out = tmp * GT
-//       MatrixMultiply(tmp_data, matrix_gt_data, trans_out_data, input_unit, kernel_unit, input_unit, row);
-//
-//       for (int z = 0; z < input_unit_square; z++) {
-//         int output_xy_offset = output_iz_offset + z * trans_weight->stride_[0];
-//         *(trans_weight + output_xy_offset) = trans_out_data[z];
-//       }
-//     }
-//   }
-
-   free(tmp_weight_data);
-   free(tmp_data);
-   free(trans_out_data);
-   delete matrix_g;
-   delete matrix_gt;
-}
-
 void WinogradOutputTransform(const float *gemm_out, float *tmp_out_data, float *tmp_data, float *insufficient_tmp_data,
-                             OutputTransFucParam *out_trans_func_param) {
+                             OutputTransFucParam *out_trans_func_param, OutputTransformUnitFunc output_trans_func) {
   auto output_unit = out_trans_func_param->output_unit_;
   auto output_unit_num = out_trans_func_param->output_unit_num_;
   auto out_cal_num = out_trans_func_param->out_cal_num_;
   auto output_h = out_trans_func_param->output_h_;
   auto output_w = out_trans_func_param->output_w_;
   auto input_unit = out_trans_func_param->input_unit_;
-
-  // choose input transformer function (4x4 unit or 8x8 unit)
-  OutputTransformUnitFunc trans_func = GetOutputTransFunc(input_unit, output_unit);
 
   for (int i = 0; i < out_cal_num; i++) {
     int out_tile_index = i * TILE_NUM;
@@ -387,10 +324,10 @@ void WinogradOutputTransform(const float *gemm_out, float *tmp_out_data, float *
       // todo
       out_trans_func_param->dst_per_compute_unit_offset_ = (src_x_s + src_y_s * output_w) * BLOCK;
       if (interval_x == output_unit && interval_y == output_unit) {
-        WinogradSufficientOutputUnit(gemm_out, tmp_out_data, tmp_data, out_trans_func_param, trans_func);
+        WinogradSufficientOutputUnit(gemm_out, tmp_out_data, tmp_data, out_trans_func_param, output_trans_func);
       } else {
         WinogradInSufficientOutputUnit(gemm_out, tmp_out_data, insufficient_tmp_data, tmp_data, out_trans_func_param,
-                                       trans_func);
+                                       output_trans_func);
       }
     }
   }
@@ -1174,10 +1111,10 @@ void Conv3x3Fp16InputTransform(const float16_t *input_data, float16_t *trans_inp
           int dst_x_offset = dst_y_offset + j * C4NUM;
           float16_t *src_addr = (float16_t *)input_data + src_x_offset;
           float16_t *dst_addr = tmp_data + dst_x_offset;
-            dst_addr[0] = src_addr[0];
-            dst_addr[1] = src_addr[1];
-            dst_addr[2] = src_addr[2];
-            dst_addr[3] = src_addr[3];
+          dst_addr[0] = src_addr[0];
+          dst_addr[1] = src_addr[1];
+          dst_addr[2] = src_addr[2];
+          dst_addr[3] = src_addr[3];
         }
       }
 
