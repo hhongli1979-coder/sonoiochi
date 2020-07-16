@@ -15,6 +15,7 @@
  */
 
 #include "src/model_impl.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::lite {
 std::shared_ptr<ModelImpl> ModelImpl::Import(const char *model_buf, size_t size) {
