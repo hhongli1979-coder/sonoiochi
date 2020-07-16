@@ -170,7 +170,9 @@ bool OpenCLWrapper::LoadLibraryFromPath(const std::string &library_path) {
   // LOAD_OPENCL_FUNCTION_PTR(clGetKernelSubGroupInfoKHR);
   LOAD_OPENCL_FUNCTION_PTR(clCreateCommandQueueWithProperties);
   LOAD_OPENCL_FUNCTION_PTR(clGetExtensionFunctionAddress);
+#ifdef PROGRAM_WITH_IL
   LOAD_OPENCL_FUNCTION_PTR(clCreateProgramWithIL);
+#endif
 #endif
 
 #undef LOAD_OPENCL_FUNCTION_PTR

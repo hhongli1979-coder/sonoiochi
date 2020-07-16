@@ -149,10 +149,10 @@ TEST_F(TestOpenCLRuntime, AddTest) {
   ASSERT_TRUE(cmp);
 
   // free
-  delete data_a;
-  delete data_b;
-  delete data_c_cpu;
-  delete data_c_ocl;
+  delete [] data_a;
+  delete [] data_b;
+  delete [] data_c_cpu;
+  delete [] data_c_ocl;
 
   delete kernel;
   delete arith_kernel;
