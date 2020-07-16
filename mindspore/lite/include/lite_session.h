@@ -23,7 +23,6 @@
 #include "include/ms_tensor.h"
 #include "include/model.h"
 #include "include/context.h"
-#include "schema/model_generated.h"
 
 namespace mindspore {
 namespace session {
