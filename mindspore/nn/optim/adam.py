@@ -494,7 +494,7 @@ class AdamWeightDecayDynamicLR(Optimizer):
 
     def construct(self, gradients):
         step = self.min(self.global_step, self.decay_steps)
-        p = step / self.decay_steps
+        p = (step - self.warmup_steps) / (self.decay_steps - self.warmup_steps)
         lr = self.diff_learning_rate * self.pow(self.one - p, self.power) + self.end_learning_rate
         if self.warmup_flag:
             warmup_percent = self.global_step / self.warmup_steps
