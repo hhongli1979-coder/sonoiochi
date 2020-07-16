@@ -68,6 +68,13 @@ class Pooling : public Primitive {
   int window_w_;
 };
 
+class CaffeBatchNorm : public Primitive {
+ public:
+  explicit CaffeBatchNorm(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::CaffeBatchNorm *GetAttribute() const { return this->primitive->value_as_CaffeBatchNorm(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
+};
+
 class FusedBatchNorm : public Primitive {
  public:
   explicit FusedBatchNorm(schema::Primitive *primitive) : Primitive(primitive){};

@@ -20,6 +20,7 @@
 #include "schema/inner/model_generated.h"
 #include "src/anf_importer/import_from_meta_graphT.h"
 #include "ir/anf.h"
+#include "include/errorcode.h"
 
 namespace mindspore::lite {
 using namespace schema;
@@ -36,7 +37,11 @@ class ModelParser {
     MS_EXCEPTION_IF_NULL(meta_graph);
     auto func_graph = std::make_shared<FuncGraph>();
     auto importer = new AnfImporterFromMetaGraphT(meta_graph, func_graph);
-    importer->Import();
+    auto ret = importer->Import();
+    if (RET_OK != ret) {
+      MS_LOG(ERROR) << "Import anf_graph from meta_graphT failed, ret: " << ret;
+      return nullptr;
+    }
     return func_graph;
   }
 };

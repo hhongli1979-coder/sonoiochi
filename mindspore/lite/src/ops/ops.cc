@@ -21,6 +21,8 @@ Primitive *Primitive::CreatePrimitive(schema::Primitive *primitive) {
       return new lite::DepthwiseConv2D(const_cast<schema::Primitive *>(primitive));
     case schema::PrimitiveType_FusedBatchNorm:
       return new lite::FusedBatchNorm(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_CaffeBatchNorm:
+      return new lite::CaffeBatchNorm(const_cast<schema::Primitive *>(primitive));
     case schema::PrimitiveType_FullConnection:
       return new lite::FullConnection(const_cast<schema::Primitive *>(primitive));
     case schema::PrimitiveType_Power:
@@ -45,6 +47,10 @@ Primitive *Primitive::CreatePrimitive(schema::Primitive *primitive) {
       return new lite::ArgMin(const_cast<schema::Primitive *>(primitive));
     case schema::PrimitiveType_Cast:
       return new lite::Cast(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Reshape:
+      return new lite::Reshape(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Eltwise:
+      return new lite::Eltwise(const_cast<schema::Primitive *>(primitive));
     case schema::PrimitiveType_Ceil:
       return new lite::Ceil(const_cast<schema::Primitive *>(primitive));
     case schema::PrimitiveType_Concat:
