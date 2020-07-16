@@ -59,6 +59,7 @@
 #include "backend/arm/opclib/gatherNd.h"
 #include "backend/arm/opclib/nchw2nhwc_parameter.h"
 #include "backend/arm/opclib/nhwc2nchw_parameter.h"
+#include "backend/arm/opclib/resize.h"
 
 namespace mindspore::kernel {
 FillParameter *PopulateFillParam(const lite::Primitive *primitive) {
@@ -672,6 +673,22 @@ DepthToSpaceParameter *PopulateDepthToSpaceParam(const lite::Primitive *primitiv
   return parameter;
 }
 
+ResizeParameter *PopulateResizeParameter(const lite::Primitive *primitive) {
+  ResizeParameter *parameter = new (std::nothrow) ResizeParameter();
+  // todo add others nullptr
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new ResizeParameter failed.";
+    return nullptr;
+  }
+  auto param = primitive->Value()->value_as_Resize();
+  parameter->method_ = param->method();
+  parameter->new_height_ = param->newHeight();
+  parameter->new_width_ = param->newWidth();
+  parameter->align_corners_ = param->alignCorners();
+  parameter->preserve_aspect_ratio_ = param->preserveAspectRatio();
+  return parameter;
+}
+
 OpParameter *PopulateParameter(const lite::Primitive *primitive) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_type = primitive->Type();
@@ -763,6 +780,10 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulateNchw2NhwcParameter(primitive));
     case schema::PrimitiveType_Nhwc2Nchw:
       return reinterpret_cast<OpParameter *>(PopulateNhwc2NchwParameter(primitive));
+    case schema::PrimitiveType_Pad:
+      return reinterpret_cast<OpParameter *>(PopulatePadParameter(primitive));
+    case schema::PrimitiveType_Resize:
+      return reinterpret_cast<OpParameter *>(PopulateResizeParameter(primitive));
     default:
       break;
   }

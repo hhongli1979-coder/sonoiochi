@@ -22,8 +22,6 @@
 #include <memory.h>
 #include "src/backend/arm/opclib/op_base.h"
 
-const int kPaddingSize = 8;
-
 struct PadParameter {
   OpParameter op_parameter_;
   int paddings[8];

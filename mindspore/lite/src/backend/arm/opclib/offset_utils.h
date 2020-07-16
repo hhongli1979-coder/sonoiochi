@@ -21,7 +21,9 @@
 #include <arm_neon.h>
 #endif
 
-inline int offset4d(const int *shape, const int *dims) {
-  return ((dims[0] * shape[1] + dims[1]) * shape[2] + dims[2]) * shape[3] + dims[3];
+inline int offset(const int *shape, const int dim0, const int dim1, const int dim2, const int dim3) {
+  return ((dim0 * shape[1] + dim1) * shape[2] + dim2) * shape[3] + dim3;
 }
+
+inline int offset4d(const int *shape, const int *dims) { return offset(shape, dims[0], dims[1], dims[2], dims[3]); }
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OFFSET_UTILS_H_
