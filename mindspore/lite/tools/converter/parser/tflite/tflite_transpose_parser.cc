@@ -25,6 +25,9 @@ STATUS TfliteTransposeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tf
                                   TensorCache *tensor_cache, bool quantizedModel) {
   //MS_LOGD("parse TfliteTransposeParser");
   std::unique_ptr<schema::TransposeT> attr(new schema::TransposeT());
+  if (GetTfliteData(tfliteOp->inputs[1], tfliteTensors, tfliteModelBuffer, attr->perm)) {
+    return RET_ERROR;
+  }
 
   const auto &tfliteAttr = tfliteOp->builtin_options.AsTransposeOptions();
   if (tfliteAttr == nullptr) {
