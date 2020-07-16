@@ -23,6 +23,7 @@
 #include "src/backend/arm/opclib/winograd_transform.h"
 #include "src/backend/arm/opclib/opclib.h"
 #include "src/backend/arm/base/convolution_base.h"
+#include "src/backend/arm/base/matrix.h"
 
 namespace mindspore::kernel {
 class ConvolutionWinogradCPUKernel : public ConvolutionBaseCPUKernel {
@@ -33,11 +34,11 @@ class ConvolutionWinogradCPUKernel : public ConvolutionBaseCPUKernel {
   ~ConvolutionWinogradCPUKernel() override {
     free(tmp_data_);
     free(insufficient_tmp_data_);
-    free(trans_weight_);
     free(trans_input_);
     free(gemm_out_);
     free(tmp_out_data_);
     free(tmp_input_data_);
+    delete trans_weight_;
   };
 
   int Init() override;
@@ -51,11 +52,15 @@ class ConvolutionWinogradCPUKernel : public ConvolutionBaseCPUKernel {
   int output_unit_{};
   float *tmp_data_{};
   float *insufficient_tmp_data_{};
-  float *trans_weight_{};
   float *trans_input_{};
   float *gemm_out_{};
   float *tmp_out_data_{};
   float *tmp_input_data_{};
+  Matrix *trans_weight_{};
+  InputTransformUnitFunc input_trans_func_;
+  OutputTransformUnitFunc output_trans_func_;
 };
+void WinogradFilterTransform(const float *weight_data, Matrix *trans_weight, int kernel_unit, int input_unit,
+                             ConvParameter *conv_param);
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CONVOLUTION_WINOGRAD_H_
