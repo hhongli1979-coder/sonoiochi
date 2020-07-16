@@ -54,9 +54,7 @@ class TestBiasAddFp32 : public UT::Common {
   }
 
   void PostConvFuncFp32C4Test(float *out_ptr, const float *bias_ptr, size_t oc4, size_t plan_size,
-                              ActivationTypeEnum act_type) {
-    bool relu = (act_type == ACTIVATION_RELU);
-    bool relu6 = (act_type == ACTIVATION_RELU6);
+                              bool is_relu, bool is_relu6) {
     for (int oc = 0; oc < oc4; oc++) {
       for (int hw = 0; hw < plan_size; hw++) {
         float *out = out_ptr + oc * plan_size * C4NUM + hw * C4NUM;
@@ -64,8 +62,8 @@ class TestBiasAddFp32 : public UT::Common {
           if (bias_ptr != nullptr) {
             out[i] = out[i] + bias_ptr[i + oc * C4NUM];
           }
-          out[i] = (relu) ? (MSMAX(0, out[i])) : (out[i]);
-          out[i] = (relu6) ? (MSMIN(6, MSMAX(0, out[i]))) : (out[i]);
+          out[i] = (is_relu) ? (MSMAX(0, out[i])) : (out[i]);
+          out[i] = (is_relu6) ? (MSMIN(6, MSMAX(0, out[i]))) : (out[i]);
         }
       }
     }
@@ -84,7 +82,7 @@ TEST_F(TestBiasAddFp32, BiasAdd) {
   plan_size = 100;
   oc4 = 3;
   InitData(plan_size, oc4);
-  PostConvFuncFp32C4Test(dataE, bias, oc4, plan_size, ACTIVATION_NONE);
+  PostConvFuncFp32C4Test(dataE, bias, oc4, plan_size, false, false);
   // BiasAddC(bias, dataE, oc4, plan_size);
 
   BiasAdd(bias, data, oc4, plan_size);
@@ -101,7 +99,7 @@ TEST_F(TestBiasAddFp32, BiasAddRelu6) {
   plan_size = 100;
   oc4 = 3;
   InitData(plan_size, oc4);
-  PostConvFuncFp32C4Test(dataE, bias, oc4, plan_size, ACTIVATION_RELU6);
+  PostConvFuncFp32C4Test(dataE, bias, oc4, plan_size, false, true);
 
   BiasAddRelu6(bias, data, oc4, plan_size);
   for (auto i = 0; i < plan_size * oc4 * 4; i++) {
@@ -117,7 +115,7 @@ TEST_F(TestBiasAddFp32, BiasAddRelu) {
   plan_size = 100;
   oc4 = 3;
   InitData(plan_size, oc4);
-  PostConvFuncFp32C4Test(dataE, bias, oc4, plan_size, ACTIVATION_RELU);
+  PostConvFuncFp32C4Test(dataE, bias, oc4, plan_size, true, false);
 
   BiasAddRelu(bias, data, oc4, plan_size);
   for (auto i = 0; i < plan_size * oc4 * 4; i++) {
@@ -133,7 +131,7 @@ TEST_F(TestBiasAddFp32, Relu) {
   plan_size = 100;
   oc4 = 3;
   InitData(plan_size, oc4);
-  PostConvFuncFp32C4Test(dataE, nullptr, oc4, plan_size, ACTIVATION_RELU);
+  PostConvFuncFp32C4Test(dataE, nullptr, oc4, plan_size, true, false);
 
   Relu(data, oc4 * plan_size);
   for (auto i = 0; i < plan_size * oc4 * 4; i++) {
@@ -149,7 +147,7 @@ TEST_F(TestBiasAddFp32, Relu6) {
   plan_size = 100;
   oc4 = 3;
   InitData(plan_size, oc4);
-  PostConvFuncFp32C4Test(dataE, nullptr, oc4, plan_size, ACTIVATION_RELU6);
+  PostConvFuncFp32C4Test(dataE, nullptr, oc4, plan_size, false, true);
 
   Relu6(data, oc4 * plan_size);
   for (auto i = 0; i < plan_size * oc4 * 4; i++) {

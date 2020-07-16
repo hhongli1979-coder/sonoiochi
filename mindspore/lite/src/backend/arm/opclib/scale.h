@@ -29,4 +29,5 @@ struct ScaleParameter {
 };
 
 int DoScale(float *in_data, float *out_data, float *scale, float *offset, ScaleParameter *scale_param);
+int DoScale(float *in_data, float *out_data, float *scale, ScaleParameter *scale_param);
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_SCALE_H_

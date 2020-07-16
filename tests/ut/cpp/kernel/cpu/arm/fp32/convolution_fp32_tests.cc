@@ -57,7 +57,8 @@ void InitConvParamGroup1FP32(ConvParameter *conv_param) {
 
   conv_param->pad_h_ = 1;
   conv_param->pad_w_ = 1;
-  conv_param->act_type_ = ACTIVATION_NONE;
+  conv_param->is_relu_ = false;
+  conv_param->is_relu6_ = false;
 }
 
 void InitConvParamGroup2FP32(ConvParameter *conv_param) {
@@ -82,7 +83,8 @@ void InitConvParamGroup2FP32(ConvParameter *conv_param) {
 
   conv_param->pad_h_ = 1;
   conv_param->pad_w_ = 1;
-  conv_param->act_type_ = ACTIVATION_NONE;
+  conv_param->is_relu_ = false;
+  conv_param->is_relu6_ = false;
 }
 
 TEST_F(TestConvolutionFp32, ConvTest1) {
@@ -518,7 +520,8 @@ int Conv1x1TestInit1(std::vector<tensor::Tensor *> *inputs_, std::vector<tensor:
   conv_param->stride_h_ = conv_param->stride_w_ = 2;
   conv_param->dilation_h_ = conv_param->dilation_w_ = 1;
   conv_param->pad_h_ = conv_param->pad_w_ = 1;
-  conv_param->act_type_ = ACTIVATION_NONE;
+  conv_param->is_relu_ = false;
+  conv_param->is_relu6_ = false;
   return total_size;
 }
 
@@ -589,7 +592,8 @@ int Conv1x1TestInit2(std::vector<tensor::Tensor *> *inputs_, std::vector<tensor:
   conv_param->stride_h_ = conv_param->stride_w_ = 1;
   conv_param->dilation_h_ = conv_param->dilation_w_ = 1;
   conv_param->pad_h_ = conv_param->pad_w_ = 0;
-  conv_param->act_type_ = ACTIVATION_NONE;
+  conv_param->is_relu_ = false;
+  conv_param->is_relu6_ = false;
   return 1 * 40 * 300 * 300;
 }
 
@@ -674,7 +678,7 @@ TEST_F(TestConvolutionFp32, PostConvFuncTest1) {
                      -7.0295477,  0,           0,         0,          -2.7594402, 0,           0,          0};
   float out[64];
   memcpy(out, in, 64 * 4);
-  PostConvFuncFp32C4(out, bias, 2, 8, ACTIVATION_NONE);
+  PostConvFuncFp32C4(out, bias, 2, 8, false, false);
   EXPECT_EQ(0, lite::CompareOutputData(out, corr_no, 64));
 
   float corr_relu[] = {
@@ -684,14 +688,14 @@ TEST_F(TestConvolutionFp32, PostConvFuncTest1) {
     0, 11.196218, 0,       0, 0, 0,         0,         0,         0,        0,        0,        0,         0,
     0, 0,         0,       0, 0, 0,         0,         0,         0,        0,        0,        0};
   memcpy(out, in, 64 * 4);
-  PostConvFuncFp32C4(out, bias, 2, 8, ACTIVATION_RELU);
+  PostConvFuncFp32C4(out, bias, 2, 8, true, false);
   EXPECT_EQ(0, lite::CompareOutputData(out, corr_relu, 64));
 
   float corr_relu6[] = {0, 0, 6,         0, 0, 1.2270198, 6, 6, 0, 0, 6, 0.3088621, 0, 0, 0, 0, 0, 0, 0, 6, 6, 6,
                         6, 0, 2.8319538, 6, 0, 6,         0, 0, 0, 0, 0, 0,         0, 0, 0, 0, 0, 0, 6, 0, 0, 0,
                         0, 0, 0,         0, 0, 0,         0, 0, 0, 0, 0, 0,         0, 0, 0, 0, 0, 0, 0, 0};
   memcpy(out, in, 64 * 4);
-  PostConvFuncFp32C4(out, bias, 2, 8, ACTIVATION_RELU6);
+  PostConvFuncFp32C4(out, bias, 2, 8, false, true);
   EXPECT_EQ(0, lite::CompareOutputData(out, corr_relu6, 64));
 
   float corr_nob_relu[] = {
@@ -701,7 +705,7 @@ TEST_F(TestConvolutionFp32, PostConvFuncTest1) {
     0, 0, 0,         0, 0, 0,         0,         0,         0,        0, 0,         0,          0,          0,
     0, 0, 0,         0, 0, 0,         0,         0};
   memcpy(out, in, 64 * 4);
-  PostConvFuncFp32C4(out, nullptr, 2, 8, ACTIVATION_RELU);
+  PostConvFuncFp32C4(out, nullptr, 2, 8, true, false);
   EXPECT_EQ(0, lite::CompareOutputData(out, corr_nob_relu, 64));
 }
 
@@ -730,7 +734,7 @@ TEST_F(TestConvolutionFp32, PostConvFuncTest2) {
     int cur_oc4 = MSMIN(thread_oc4_stride_, 2 - i * thread_oc4_stride_);
     if (cur_oc4 <= 0) break;
     PostConvFuncFp32C4(in + 8 * C4NUM * thread_oc4_stride_ * i, bias + 4 * i * thread_oc4_stride_, cur_oc4, 8,
-                       ACTIVATION_NONE);
+                       false, false);
   }
   for (int i = 0; i < 64; i++) {
     if (in[i] != corr_no[i]) {

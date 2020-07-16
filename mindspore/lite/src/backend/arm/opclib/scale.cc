@@ -21,11 +21,33 @@ int DoScale(float *in_data, float *out_data, float *scale, float *offset, ScaleP
     return -1;
   }
   int out_stride = scale_param->channel_ * scale_param->in_stride_;
+  int out_stride_i;
+  int in_stride_j;
   for (int i = 0; i < scale_param->out_count_; i++) {
+    out_stride_i = i * out_stride;
     for (int j = 0; j < scale_param->channel_; j++) {
+      in_stride_j = j * scale_param->in_stride_;
       for (int k = 0; k < scale_param->in_stride_; k++) {
-        out_data[i * out_stride + j * scale_param->in_stride_ + k] =
-          in_data[i * out_stride + j * scale_param->in_stride_ + k] * scale[j] + offset[j];
+        out_data[out_stride_i + in_stride_j + k] = in_data[out_stride_i + in_stride_j + k] * scale[j] + offset[j];
+      }
+    }
+  }
+  return 0;
+}
+
+int DoScale(float *in_data, float *out_data, float *scale, ScaleParameter *scale_param) {
+  if (in_data == nullptr || out_data == nullptr || scale == nullptr || scale_param == nullptr) {
+    return -1;
+  }
+  int out_stride = scale_param->channel_ * scale_param->in_stride_;
+  int out_stride_i;
+  int in_stride_j;
+  for (int i = 0; i < scale_param->out_count_; i++) {
+    out_stride_i = i * out_stride;
+    for (int j = 0; j < scale_param->channel_; j++) {
+      in_stride_j = j * scale_param->in_stride_;
+      for (int k = 0; k < scale_param->in_stride_; k++) {
+        out_data[out_stride_i + in_stride_j + k] = in_data[out_stride_i + in_stride_j + k] * scale[j];
       }
     }
   }

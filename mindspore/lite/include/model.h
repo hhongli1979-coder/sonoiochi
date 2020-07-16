@@ -17,7 +17,6 @@
 #ifndef MINDSPORE_LITE_INCLUDE_MODEL_H
 #define MINDSPORE_LITE_INCLUDE_MODEL_H
 
-#include "schema/model_generated.h"
 #include "src/ops/ops.h"
 
 namespace mindspore {

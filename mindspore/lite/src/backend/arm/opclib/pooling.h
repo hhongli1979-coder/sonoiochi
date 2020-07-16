@@ -22,6 +22,10 @@
 struct PoolingParameter {
   OpParameter op_parameter;
   bool global_;
+  bool max_pooling_;
+  bool avg_pooling_;
+  bool round_ceil_;
+  bool round_floor_;
   int window_w_;
   int window_h_;
   int input_w_;
@@ -38,11 +42,6 @@ struct PoolingParameter {
   int pad_r_;
   int stride_w_;
   int stride_h_;
-  PadModeEnum pad_mode_;
-  RoundModeEnum round_mode_;
-  PoolModeEnum pool_mode_;
-  FmkTYpeEnum fmk_type_;
-  QuantTypeEnum quant_type_;
 };
 
 void AvgPooling(const float *input_ptr, float *output_ptr, PoolingParameter *pooling_param);

@@ -18,6 +18,7 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
+#include "common/file_utils.h"
 #include "mindspore/lite/common/utils.h"
 #include "mindspore/lite/src/backend/arm/int8/convolution_int8.h"
 #include "mindspore/lite/src/backend/arm/int8/convolution_3x3_int8.h"
@@ -28,6 +29,27 @@ class TestConvolutionInt8 : public UT::Common {
  public:
   TestConvolutionInt8() {}
 };
+
+namespace {
+void CompareOutput(uint8_t *output_data, std::string file_path) {
+  size_t output_size;
+  auto ground_truth = reinterpret_cast<uint8_t *>(mindspore::lite::ReadFile(file_path.c_str(), &output_size));
+  size_t output_num = output_size;
+  printf("output num : %zu\n", output_num);
+  float error = 0;
+  for (size_t i = 0; i < output_num; i++) {
+    float abs = fabs(output_data[i] - ground_truth[i]);
+    if (abs > 0.00001) {
+      error += abs;
+    }
+  }
+  error /= output_num;
+  if (error > 0.0001) {
+    printf("has accuracy error!\n");
+    printf("%f\n", error);
+  }
+}
+}  // namespace
 
 void InitQuantParam(ConvParameter *conv_param) {
   int in_zp = 0;
@@ -113,7 +135,76 @@ void InitConvParamInt83x3(ConvParameter *conv_param) {
   InitQuantParam(conv_param);
 }
 
-TEST_F(TestConvolutionInt8, Conv) {
+static inline uint32_t fp32_to_bits(float f) {
+  union {
+    float as_value;
+    uint32_t as_bits;
+  } fp32 = {f};
+  return fp32.as_bits;
+}
+
+void InitConvParamInt83x3Test2(ConvParameter *conv_param) {
+  conv_param->input_batch_ = 1;
+  conv_param->input_h_ = 32;
+  conv_param->input_w_ = 512;
+  conv_param->input_channel_ = 1;
+
+  conv_param->output_batch_ = 1;
+  conv_param->output_h_ = 32;
+  conv_param->output_w_ = 512;
+  conv_param->output_channel_ = 32;
+
+  conv_param->kernel_h_ = 3;
+  conv_param->kernel_w_ = 3;
+
+  conv_param->stride_h_ = 1;
+  conv_param->stride_w_ = 1;
+
+  conv_param->dilation_h_ = 1;
+  conv_param->dilation_w_ = 1;
+
+  conv_param->pad_h_ = 1;
+  conv_param->pad_w_ = 1;
+
+  int in_zp = 171;
+  conv_param->quant_arg_.input_zero_point_ = in_zp;
+  double input_scale = 0.003921568859368563;
+  conv_param->quant_arg_.input_scale_ = input_scale;
+  int filter_zp = 130;
+  conv_param->quant_arg_.weight_zero_point_ = filter_zp;
+  double filter_scale = 0.029269589111208916;
+  conv_param->quant_arg_.weight_scale_ = filter_scale;
+  int out_zp = 0;
+  conv_param->quant_arg_.output_zero_point_ = out_zp;
+  double out_scale = 0.01914895325899124;
+  conv_param->quant_arg_.output_scale_ = out_scale;
+  double real_multiplier = filter_scale * input_scale / out_scale;
+  conv_param->quant_arg_.real_multiplier_ = real_multiplier;
+
+  int shift;
+  const uint32_t scale_bits = fp32_to_bits(real_multiplier);
+
+  const int32_t multiplier = (int32_t)(((scale_bits & UINT32_C(0x007FFFFF)) | UINT32_C(0x00800000)) << 7);
+  MS_ASSERT(multiplier >= INT32_C(0x40000000));
+  MS_ASSERT(multiplier <= INT32_C(0x7FFFFF80));
+  shift = 127 + 31 - 32 - (fp32_to_bits(real_multiplier) >> 23);
+  MS_ASSERT(shift >= 0);
+  MS_ASSERT(shift < 32);
+  conv_param->quant_arg_.quant_multiplier_ = multiplier;
+  shift = -shift;
+  if (shift < 0) {
+    conv_param->quant_arg_.left_shift_ = 0;
+    conv_param->quant_arg_.right_shift_ = shift;
+  } else {
+    conv_param->quant_arg_.left_shift_ = shift;
+    conv_param->quant_arg_.right_shift_ = 0;
+  }
+
+  conv_param->quant_arg_.out_act_min_ = (int32_t)std::numeric_limits<uint8_t>::min();
+  conv_param->quant_arg_.out_act_max_ = (int32_t)std::numeric_limits<uint8_t>::max();
+}
+
+TEST_F(TestConvolutionInt8, ConvTest1) {
   auto conv_param = new ConvParameter();
   InitConvParamInt8(conv_param);
 
@@ -169,9 +260,11 @@ TEST_F(TestConvolutionInt8, Conv) {
   auto tmp_out = reinterpret_cast<uint8_t *>(malloc(tile_n * conv_param->output_channel_));
 
   // input
-  auto input_data = reinterpret_cast<uint8_t *>(malloc(16));
-  std::vector<uint8_t> in_data = {78, 146, 142, 169, 215, 214, 100, 225, 186, 255, 82, 50, 48, 125, 255, 232};
-  memcpy(input_data, in_data.data(), 16);
+  auto input_data = reinterpret_cast<uint8_t *>(malloc(16 * 4));
+  std::vector<uint8_t> in_data = {78, 0, 0,   0, 146, 0, 0,   0, 142, 0, 0,   0, 169, 0, 0,   0, 215, 0, 0,  0, 214, 0,
+                                  0,  0, 100, 0, 0,   0, 225, 0, 0,   0, 186, 0, 0,   0, 255, 0, 0,   0, 82, 0, 0,   0,
+                                  50, 0, 0,   0, 48,  0, 0,   0, 125, 0, 0,   0, 255, 0, 0,   0, 232, 0, 0,  0};
+  memcpy(input_data, in_data.data(), 16 * 4);
 
   size_t output_data_size =
     conv_param->output_batch_ * conv_param->output_channel_ * conv_param->output_h_ * conv_param->output_w_;
@@ -212,10 +305,123 @@ TEST_F(TestConvolutionInt8, Conv) {
   delete input_data;
   delete weight_data;
   delete[] output_data;
-  MS_LOG(INFO) << "TestConvolutionInt8 Conv passed";
+  MS_LOG(INFO) << "TestConvolutionInt8 Conv Test1 passed";
 }
 
-TEST_F(TestConvolutionInt8, Conv3x3) {
+TEST_F(TestConvolutionInt8, ConvTest2) {
+  auto conv_param = new ConvParameter();
+  InitConvParamInt83x3Test2(conv_param);
+
+  int k_h = conv_param->kernel_h_;
+  int k_w = conv_param->kernel_w_;
+  int in_channel = conv_param->input_channel_;
+  int in_h = conv_param->input_h_;
+  int in_w = conv_param->input_w_;
+  int out_channel = conv_param->output_channel_;
+  int32_t filter_zp = conv_param->quant_arg_.weight_zero_point_ - 128;
+  int32_t input_zp = conv_param->quant_arg_.input_zero_point_ - 128;
+  conv_param->quant_arg_.weight_zero_point_ = filter_zp;
+  conv_param->quant_arg_.input_zero_point_ = input_zp;
+  int ic4 = UP_DIV(in_channel, C4NUM);
+  int oc4 = UP_DIV(out_channel, C4NUM);
+
+  // init weight
+  size_t weight_size;
+  std::string weight_path = "./test_data/conv/Int8ConvRelu_24_weight_ohwi.bin";
+  auto weight_data = reinterpret_cast<uint8_t *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
+
+  int32_t weight_sum[out_channel];
+  for (int i = 0; i < out_channel; i++) weight_sum[i] = filter_zp * ic4 * C4NUM * k_h * k_w;
+  auto packed_weight = reinterpret_cast<int8_t *>(malloc(k_h * k_w * ic4 * C4NUM * oc4 * C4NUM));
+  memset(packed_weight, (int8_t)filter_zp, k_h * k_w * ic4 * C4NUM * oc4 * C4NUM);
+  PackWeightInt8(weight_data, conv_param, packed_weight, weight_sum);
+
+  // init bias
+  size_t bias_size;
+  std::string bias_path = "./test_data/conv/Int8ConvRelu_24_bias.bin";
+  auto bias_data = reinterpret_cast<int32_t *>(mindspore::lite::ReadFile(bias_path.c_str(), &bias_size));
+  int c4_kernel_plane_size = k_h * k_w * ic4 * C4NUM;
+  for (int i = 0; i < out_channel; i++) {
+    bias_data[i] += filter_zp * input_zp * c4_kernel_plane_size - weight_sum[i] * input_zp;
+  }
+
+  // init tmp buffer
+  int thread_count = 1;
+  int tile_n = 24;
+  int output_count = conv_param->output_h_ * conv_param->output_w_;
+  int output_tile_count = UP_DIV(output_count, tile_n);
+
+  int inchannel_block = C4NUM;
+  int channel_block = UP_DIV(conv_param->input_channel_, inchannel_block);
+  int kernel_plane = conv_param->kernel_h_ * conv_param->kernel_w_;
+  int unit_size = kernel_plane * channel_block * inchannel_block;
+  int packed_input_size = output_tile_count * tile_n * unit_size;
+
+  auto packed_input = reinterpret_cast<int8_t *>(malloc(conv_param->input_batch_ * packed_input_size));
+  memset(packed_input, 0, conv_param->input_batch_ * packed_input_size);
+  auto input_sum = reinterpret_cast<int32_t *>(malloc(tile_n * thread_count * sizeof(int32_t)));
+  memset(input_sum, 0, tile_n * thread_count * sizeof(int32_t));
+  size_t tmp_dst_size = thread_count * tile_n * conv_param->output_channel_ * sizeof(int32_t);
+  auto tmp_dst = reinterpret_cast<int32_t *>(malloc(tmp_dst_size));
+  memset(tmp_dst, 0, tmp_dst_size);
+
+  auto tmp_out = reinterpret_cast<uint8_t *>(malloc(tile_n * conv_param->output_channel_));
+
+  // input
+  size_t input_size;
+  std::string input_path = "./test_data/conv/Int8ConvRelu_24_input_nhwc.bin";
+  auto input_data = reinterpret_cast<uint8_t *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
+  auto new_input_data = new uint8_t[in_h * in_w * ic4 * 4]{0};
+  for (int i = 0; i < in_h * in_w; i++) {
+    memcpy(new_input_data + i * ic4 * 4, input_data + i * in_channel, in_channel * sizeof(uint8_t));
+  }
+
+  size_t output_data_size =
+    conv_param->output_batch_ * conv_param->output_channel_ * conv_param->output_h_ * conv_param->output_w_;
+  auto output_data = new uint8_t[output_data_size];
+
+  // runtime part
+  printf("Calculating runtime cost...\n");
+  uint64_t time_avg = 0;
+  auto time_start = mindspore::lite::GetTimeUs();
+  // warm up
+  for (int i = 0; i < 3; i++) {
+    ConvInt8(new_input_data, packed_input, packed_weight, bias_data, tmp_dst, tmp_out, output_data, input_sum, conv_param);
+  }
+
+  int loop_count = 100;
+  for (int i = 0; i < loop_count; i++) {
+    ConvInt8(new_input_data, packed_input, packed_weight, bias_data, tmp_dst, tmp_out, output_data, input_sum, conv_param);
+  }
+  auto time_end = mindspore::lite::GetTimeUs();
+  auto cost = time_end - time_start;
+  time_avg += cost / loop_count;
+  printf("single thread running time : %f ms\n", time_avg / 1000.0f);
+
+  std::cout << "==================output data=================" << std::endl;
+  for (int i = 0; i < 50; i++) {
+    std::cout << (int)output_data[i] << " ,";
+  }
+  std::cout << std::endl;
+
+  std::string out_path = "./test_data/conv/int8conv24_ori_nhwc_out.bin";
+  CompareOutput(output_data, out_path);
+
+  free(packed_input);
+  free(tmp_dst);
+  free(tmp_out);
+  free(input_sum);
+  free(packed_weight);
+  free(bias_data);
+  delete conv_param;
+  delete input_data;
+  delete weight_data;
+  delete[] new_input_data;
+  delete[] output_data;
+  MS_LOG(INFO) << "TestConvolutionInt8 Conv Test2 passed";
+}
+
+TEST_F(TestConvolutionInt8, Conv3x3Test1) {
   // prepare stage
   auto conv_param = new ConvParameter();
   InitConvParamInt83x3(conv_param);
@@ -335,6 +541,106 @@ TEST_F(TestConvolutionInt8, Conv3x3) {
   free(block_unit_buffer);
   free(tmp_dst_buffer);
   free(tmp_out);
-  MS_LOG(INFO) << "TestConvolutionInt8 Conv3x3 passed";
+  MS_LOG(INFO) << "TestConvolutionInt8 Conv3x3 Test1 passed";
+}
+
+TEST_F(TestConvolutionInt8, Conv3x3Test2) {
+  // prepare stage
+  auto conv_param = new ConvParameter();
+  InitConvParamInt83x3Test2(conv_param);
+  int ic8 = UP_DIV(conv_param->input_channel_, C8NUM);
+  int oc4 = UP_DIV(conv_param->output_channel_, C4NUM);
+
+  // weight
+  size_t weight_size;
+  std::string weight_path = "./test_data/conv/Int8ConvRelu_24_weight_ohwi.bin";
+  auto weight_data = reinterpret_cast<uint8_t *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
+
+  size_t transformed_size = ic8 * C8NUM * oc4 * C4NUM * 16;
+  auto transformed_weight_data = new int16_t[transformed_size];
+  memset(transformed_weight_data, 0, transformed_size * sizeof(int16_t));
+  kernel::ProcessFilterUint8(weight_data, transformed_weight_data, conv_param);
+
+  // bias
+  size_t bias_size;
+  std::string bias_path = "./test_data/conv/Int8ConvRelu_24_bias.bin";
+  auto bias_data = reinterpret_cast<int32_t *>(mindspore::lite::ReadFile(bias_path.c_str(), &bias_size));
+
+  // input
+  size_t input_size;
+  std::string input_path = "./test_data/conv/Int8ConvRelu_24_input_nhwc.bin";
+  auto input_data = reinterpret_cast<uint8_t *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
+  int new_input_data_num = conv_param->input_batch_ * conv_param->input_h_ * conv_param->input_w_ * ic8 * C8NUM;
+  auto new_input_data = new int16_t[new_input_data_num]{0};
+  PackInputToC8Int8(input_data, new_input_data, conv_param);
+
+  // init tmp buffer
+  int thread_count = 1;
+  size_t tile_buffer_size = thread_count * TILE_NUM * 16 * ic8 * C8NUM * sizeof(int16_t);
+  auto tile_buffer = reinterpret_cast<int16_t *>(malloc(tile_buffer_size));
+  memset(tile_buffer, 0, tile_buffer_size);
+
+  size_t block_unit_buffer_size = thread_count * 4 * 4 * C8NUM * sizeof(int16_t);
+  auto block_unit_buffer = reinterpret_cast<int16_t *>(malloc(block_unit_buffer_size));
+  memset(block_unit_buffer, 0, block_unit_buffer_size);
+
+  size_t tmp_dst_buffer_size = thread_count * TILE_NUM * 16 * oc4 * C4NUM * sizeof(int32_t);
+  auto tmp_dst_buffer = reinterpret_cast<int32_t *>(malloc(tmp_dst_buffer_size));
+  memset(tmp_dst_buffer, 0, tmp_dst_buffer_size);
+
+  int output_batch = conv_param->output_batch_;
+  int output_w = conv_param->output_w_;
+  int output_h = conv_param->output_h_;
+  size_t tmp_out_size = oc4 * C4NUM * output_batch * output_w * output_h * sizeof(uint8_t);
+  auto tmp_out = reinterpret_cast<uint8_t *>(malloc(tmp_out_size));
+  memset(tmp_out, 0, tmp_out_size);
+
+  // output
+  size_t output_data_size =
+    conv_param->output_batch_ * conv_param->output_channel_ * conv_param->output_h_ * conv_param->output_w_;
+  auto output_data = new uint8_t[output_data_size];
+
+  // runtime part
+  printf("Calculating runtime cost...\n");
+  uint64_t time_avg = 0;
+
+  // warm up loop
+  for (int i = 0; i < 3; i++) {
+    Conv3x3Int8(new_input_data, transformed_weight_data, bias_data, output_data, tile_buffer, block_unit_buffer,
+                tmp_dst_buffer, tmp_out, conv_param);
+  }
+
+  int loop_count = 100;
+  auto time_start = mindspore::lite::GetTimeUs();
+  for (int i = 0; i < loop_count; i++) {
+    Conv3x3Int8(new_input_data, transformed_weight_data, bias_data, output_data, tile_buffer, block_unit_buffer,
+                tmp_dst_buffer, tmp_out, conv_param);
+  }
+  auto time_end = mindspore::lite::GetTimeUs();
+  auto cost = time_end - time_start;
+  time_avg = cost / loop_count;
+  printf("single thread running time : %f ms\n", time_avg / 1000.0f);
+
+  printf("==================output data=================\n");
+  for (int i = 0; i < 50; i++) {
+    std::cout << (int)output_data[i] << " ,";
+  }
+  std::cout << std::endl;
+
+  std::string out_path = "./test_data/conv/int8conv24_ori_nhwc_out.bin";
+  CompareOutput(output_data, out_path);
+
+  delete[] new_input_data;
+  delete[] output_data;
+  delete[] transformed_weight_data;
+  delete conv_param;
+  free(input_data);
+  free(weight_data);
+  free(bias_data);
+  free(tile_buffer);
+  free(block_unit_buffer);
+  free(tmp_dst_buffer);
+  free(tmp_out);
+  MS_LOG(INFO) << "TestConvolutionInt8 Conv3x3 Test2 passed";
 }
 }  // namespace mindspore

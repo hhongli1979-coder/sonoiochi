@@ -20,7 +20,6 @@
 #include "src/backend/arm/opclib/pack.h"
 #include "src/backend/arm/opclib/common_func.h"
 
-
 void DwConv(const float *input_data, const float *weight_data, const float *bias_data, float *output_data,
             ConvParameter *conv_param) {
   // only implement by c
@@ -196,7 +195,7 @@ void DwConvC4(const float *input_data, const float *weight_data, const float *bi
       }
     }
     // todo check
-    PostConvFuncFp32C4(out, bias_data, OC4, out_h * out_w, conv_param->act_type_);
+    PostConvFuncFp32C4(out, bias_data, OC4, out_h * out_w, conv_param->is_relu_, conv_param->is_relu6_);
   }
   // output nc4hwc4
 }

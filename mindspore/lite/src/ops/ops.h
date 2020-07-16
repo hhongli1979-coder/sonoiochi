@@ -437,5 +437,12 @@ class Scale : public Primitive {
   const schema::Scale *GetAttribute() const { return this->primitive->value_as_Scale(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
+
+class Stack : public Primitive {
+ public:
+  explicit Stack(schema::Primitive *primitive) : Primitive(primitive) {};
+  const schema::Stack *GetAttribute() const { return this->primitive->value_as_Stack(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) const override;
+};
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_OPS_OPS_H_

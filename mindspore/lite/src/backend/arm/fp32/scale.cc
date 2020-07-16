@@ -77,20 +77,20 @@ int ScaleCPUKernel::Run() {
   float *offset;
   if (inputs_.size() == 3) {
     offset = reinterpret_cast<float *>(inputs_.at(2)->Data());
-  } else {
-    offset = new float[inputs_.at(1)->Size()]{};
   }
 
   auto output_ptr = reinterpret_cast<float *>(outputs_.front()->Data());
-  size_t data_size = inputs_.front()->Size();
-  auto ret = DoScale(input_ptr, output_ptr, scale, offset, reinterpret_cast<ScaleParameter *>(opParameter));
+  int ret;
+  if (inputs_.size() == 3) {
+    ret = DoScale(input_ptr, output_ptr, scale, offset, reinterpret_cast<ScaleParameter *>(opParameter));
+  } else {
+    ret = DoScale(input_ptr, output_ptr, scale, reinterpret_cast<ScaleParameter *>(opParameter));
+  }
+
   if (ret != 0) {
     MS_LOG(ERROR) << "DoScale fails.";
   }
 
-  if (inputs_.size() == 2) {
-    delete[] offset;
-  }
   return ret;
 }
 

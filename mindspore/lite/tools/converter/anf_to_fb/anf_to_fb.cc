@@ -100,7 +100,7 @@ schema::MetaGraphT *AnfToFb::Export(const FuncGraphPtr &funcGraph) {
     for (auto input : node->inputIndex) {
       auto tensor = subGraph->allTensors[input].get();
       if (tensor->data.empty()) {
-        tensor->nodeType = schema::NodeType_Parameter;
+        tensor->nodeType = schema::NodeType_ValueNode;
         // tensor->refCount = lite::MSCONST_WEIGHT_REFCOUNT;
         subGraph->inputIndex.emplace_back(input);
       }
@@ -148,7 +148,7 @@ void AnfToFb::SetOpInputNode(const CNodePtr &cnode, schema::MetaGraphT *subGraph
       paramTensor->dims = utils::cast<abstract::ShapePtr>(abstrct_base->GetShapeTrack())->shape();
       auto paramValue = std::dynamic_pointer_cast<ParamValueLite>(paramNode->default_param());
       if (paramValue != nullptr) {
-        paramTensor->dataType = schema::NodeType_ValueNode;
+        paramTensor->nodeType = schema::NodeType_ValueNode;
         paramTensor->data.resize(paramValue->tensor_size());
         memcpy(paramTensor->data.data(), paramValue->tensor_addr(), paramValue->tensor_size());
       }
