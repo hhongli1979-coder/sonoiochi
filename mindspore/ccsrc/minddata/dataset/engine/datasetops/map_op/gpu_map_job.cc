@@ -26,7 +26,7 @@ GpuMapJob::GpuMapJob(std::vector<std::shared_ptr<TensorOp>> operations) : MapJob
 GpuMapJob::~GpuMapJob() = default;
 
 // A function to execute a cpu map job
-Status GpuMapJob::Run(std::vector<TensorRow> in, std::vector<TensorRow> out) {
+Status GpuMapJob::Run(std::vector<TensorRow> in, std::vector<TensorRow> *out) {
   // TODO
   return Status::OK();
 }

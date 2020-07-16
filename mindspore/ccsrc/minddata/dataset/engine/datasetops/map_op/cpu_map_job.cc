@@ -20,13 +20,16 @@ namespace mindspore {
 namespace dataset {
 
 // Constructor
+CpuMapJob::CpuMapJob() = default;
+
+// Constructor
 CpuMapJob::CpuMapJob(std::vector<std::shared_ptr<TensorOp>> operations) : MapJob(operations) {};
 
 // Destructor
 CpuMapJob::~CpuMapJob() = default;
 
 // A function to execute a cpu map job
-Status CpuMapJob::Run(std::vector<TensorRow> in, std::vector<TensorRow> out) {
+Status CpuMapJob::Run(std::vector<TensorRow> in, std::vector<TensorRow> *out) {
   int32_t num_rows = in.size();
   for (int32_t row = 0; row < num_rows; row++) {
     TensorRow input_row = in[row];
@@ -40,7 +43,7 @@ Status CpuMapJob::Run(std::vector<TensorRow> in, std::vector<TensorRow> out) {
         input_row = std::move(result_row);
       }
     }
-    out.push_back(std::move(result_row));
+    out->push_back(std::move(result_row));
   }
 
   return Status::OK();

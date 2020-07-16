@@ -31,11 +31,19 @@ class MapJob {
   // Constructor
   MapJob(std::vector<std::shared_ptr<TensorOp>> operations) : ops_(operations) {}
 
+  // Constructor
+  MapJob() = default;
+
   // Destructor
-  ~MapJob() { ops_.clear(); }
+  ~MapJob() = default;
+
+  Status AddOperation(std::shared_ptr<TensorOp> operation) {
+    ops_.push_back(operation);
+    return Status::OK();
+  }
 
   // A pure virtual run function to execute a particular map job
-  virtual Status Run(std::vector<TensorRow> in, std::vector<TensorRow> out) = 0;
+  virtual Status Run(std::vector<TensorRow> in, std::vector<TensorRow> *out) = 0;
 
  protected:
   std::vector<std::shared_ptr<TensorOp>> ops_;

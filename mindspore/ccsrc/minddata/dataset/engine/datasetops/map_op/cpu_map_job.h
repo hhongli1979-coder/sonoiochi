@@ -23,13 +23,16 @@ namespace dataset {
 class CpuMapJob : public MapJob {
  public:
   // Constructor
+  CpuMapJob();
+
+  // Constructor
   CpuMapJob(std::vector<std::shared_ptr<TensorOp>> operations);
 
   // Destructor
   ~CpuMapJob();
 
   // A pure virtual run function to execute a cpu map job
-  Status Run(std::vector<TensorRow> in, std::vector<TensorRow> out) override;
+  Status Run(std::vector<TensorRow> in, std::vector<TensorRow> *out) override;
 
 };
 

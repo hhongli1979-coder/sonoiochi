@@ -29,7 +29,7 @@ class GpuMapJob : public MapJob {
   ~GpuMapJob();
 
   // A pure virtual run function to execute a cpu map job
-  Status Run(std::vector<TensorRow> in, std::vector<TensorRow> out) override;
+  Status Run(std::vector<TensorRow> in, std::vector<TensorRow> *out) override;
 
 };
 
