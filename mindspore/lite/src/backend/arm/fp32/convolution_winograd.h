@@ -41,7 +41,6 @@ class ConvolutionWinogradCPUKernel : public ConvolutionBaseCPUKernel {
     delete input_trans_func_param_;
     delete output_trans_func_param_;
   };
-
   int Init() override;
   int ReSize() override;
   int Run() override;
@@ -61,6 +60,7 @@ class ConvolutionWinogradCPUKernel : public ConvolutionBaseCPUKernel {
   OutputTransFucParam *output_trans_func_param_;
   InputTransformUnitFunc input_trans_func_;
   OutputTransformUnitFunc output_trans_func_;
+  TmpBufferAddress tmp_buffer_address_list_[5];
 };
 void WinogradFilterTransform(const float *weight_data, Matrix *trans_weight, int kernel_unit, int input_unit,
                              ConvParameter *conv_param);

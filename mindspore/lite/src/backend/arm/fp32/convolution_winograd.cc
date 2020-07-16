@@ -113,9 +113,13 @@ void ConvolutionWinogradCPUKernel::InitTmpBuffer() {
 
   insufficient_tmp_data_ = (float *)(malloc(BLOCK * input_unit_ * input_unit_ * sizeof(float)));
   memset(insufficient_tmp_data_, 0, BLOCK * input_unit_ * input_unit_ * sizeof(float));
-
   gemm_out_ = (float *)(malloc(output_h * output_w * out_channel_block_num * BLOCK * sizeof(float)));
   tmp_out_data_ = (float *)(malloc(output_h * output_w * out_channel_block_num * BLOCK * sizeof(float)));
+  tmp_buffer_address_list_[0] = trans_input_;
+  tmp_buffer_address_list_[1] = gemm_out_;
+  tmp_buffer_address_list_[2] = tmp_out_data_;
+  tmp_buffer_address_list_[3] = tmp_data_;
+  tmp_buffer_address_list_[4] = insufficient_tmp_data_;
 }
 
 int ConvolutionWinogradCPUKernel::Init() {
@@ -165,10 +169,14 @@ int ConvolutionWinogradCPUKernel::Run() {
   convert_func_(ori_input_data, nhwc4_input_, in_batch, in_h * in_w, in_channel);
   auto output_addr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
 
-//  ConvWinogardFp32(trans_input_, reinterpret_cast<float *>(nhwc4_input_),
-//                   reinterpret_cast<float *>(trans_weight_->data_), reinterpret_cast<const float *>(bias_data_),
-//                   gemm_out_, output_addr, tmp_out_data_, tmp_data_, insufficient_tmp_data_, conv_param_,
-//                   input_trans_func_param_, output_trans_func_param_, input_trans_func_, output_trans_func_);
+  // todo
+  //  ConvWinogardFp32(trans_input_, reinterpret_cast<float *>(nhwc4_input_),
+  //                   reinterpret_cast<float *>(trans_weight_->data_), reinterpret_cast<const float *>(bias_data_),
+  //                   gemm_out_, output_addr, tmp_out_data_, tmp_data_, insufficient_tmp_data_, conv_param_,
+  //                   input_trans_func_param_, output_trans_func_param_, input_trans_func_, output_trans_func_);
+  ConvWinogardFp32(reinterpret_cast<float *>(nhwc4_input_), reinterpret_cast<float *>(trans_weight_->data_),
+                   reinterpret_cast<const float *>(bias_data_), output_addr, tmp_buffer_address_list_, conv_param_,
+                   input_trans_func_param_, output_trans_func_param_, input_trans_func_, output_trans_func_);
   return 0;
 }
 }  // namespace mindspore::kernel
