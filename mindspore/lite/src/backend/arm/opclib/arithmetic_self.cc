@@ -99,3 +99,11 @@ int ElementLogicalNot(float *input, float *output, int element_size) {
   return OPCLIB_OK;
 }
 
+// round:
+int ElementRound(float *input, float *output, int element_size) {
+  for (int i = 0; i < element_size; i++) {
+    output[i] = round(input[i]);
+  }
+  return OPCLIB_OK;
+}
+
