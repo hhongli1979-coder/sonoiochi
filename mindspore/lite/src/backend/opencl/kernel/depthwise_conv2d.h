@@ -30,25 +30,19 @@ class DepthwiseConv2dOpenCLKernel : public LiteKernel {
  public:
   explicit DepthwiseConv2dOpenCLKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                        const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {
-    parameter_ = (ConvParameter *)parameter;
-  };
-  ~DepthwiseConv2dOpenCLKernel() override {
-    if (parameter_ != nullptr) {
-      delete parameter_;
-      parameter_ = nullptr;
-    }
-    opParameter = nullptr;
-  };
+      : LiteKernel(parameter, inputs, outputs) {};
+  ~DepthwiseConv2dOpenCLKernel() override {};
   void InitKernel(const CNodePtr &kernel_node);
 
   int Init() override;
   int ReSize() override;
   int Run() override;
   int InitBuffer();
+  int PackWeight(const float *input_ptr, const float *output_ptr, std::vector<int> &dims);
 
  private:
-  ConvParameter *parameter_;
+  float *packed_weight_;
+  float *bias_data_;
   cl::Kernel kernel_;
 };
 }  // namespace mindspore::kernel

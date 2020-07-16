@@ -16,6 +16,7 @@
 
 #include "src/kernel_registry.h"
 #include "src/runtime/opencl/opencl_runtime.h"
+#include "src/backend/arm/fp32/convolution_depthwise.h"
 #include "src/backend/opencl/kernel/depthwise_conv2d.h"
 #include "src/backend/opencl/cl/fp16/depthwise_conv2d_fp16.cl.inc"
 
@@ -38,6 +39,29 @@ int DepthwiseConv2dOpenCLKernel::Init() {
   return 0;
 }
 int DepthwiseConv2dOpenCLKernel::InitBuffer() {
+  auto conv_param_ = (ConvParameter*) opParameter;
+  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
+  lite::OpenCLAllocator *allocator = dynamic_cast<lite::OpenCLAllocator *>(ocl_runtime->GetAllocator());
+  // weight: o, h, w, i; o == group, i == 1
+  auto origin_weight = reinterpret_cast<float *>(inputs_.at(kWeightIndex)->Data());
+  int CO4 = UP_DIV(conv_param_->output_channel_, C4NUM);
+  int pack_weight_size = C4NUM * CO4 * conv_param_->kernel_h_ * conv_param_->kernel_w_;
+
+  packed_weight_ = reinterpret_cast<float *>(malloc(pack_weight_size * sizeof(float)));
+  memset(packed_weight_, 0, pack_weight_size * sizeof(float));
+  std::vector<int> shape_wieght{conv_param_->output_channel_, conv_param_->kernel_h_, conv_param_->kernel_w_,
+                                conv_param_->input_batch_};
+  this->PackWeight(packed_weight_, origin_weight, shape_wieght);
+
+  // init bias
+  bias_data_ = reinterpret_cast<float *>(malloc(C4NUM * CO4 * sizeof(float)));
+  memset(bias_data_, 0, C4NUM * CO4 * sizeof(float));
+  if (inputs_.size() == kInputSize2) {
+    auto ori_bias = reinterpret_cast<float *>(inputs_.at(kBiasIndex)->Data());
+    memcpy(bias_data_, ori_bias, conv_param_->output_channel_ * sizeof(float));
+  } else {
+    MS_ASSERT(inputs_.size() == kInputSize1);
+  }
   return 0;
 }
 int DepthwiseConv2dOpenCLKernel::ReSize() {
@@ -46,6 +70,7 @@ int DepthwiseConv2dOpenCLKernel::ReSize() {
 
 int DepthwiseConv2dOpenCLKernel::Run() {
 
+  auto parameter_ = (ConvParameter*) opParameter;
   uint32_t element_num = outputs_[0]->ElementsNum();
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   lite::OpenCLAllocator *allocator = dynamic_cast<lite::OpenCLAllocator *>(ocl_runtime->GetAllocator());
