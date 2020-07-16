@@ -15,7 +15,7 @@
 # limitations under the License.
 # ============================================================================
 """setup package."""
-"""pr hello world"""
+"""pr hello world2"""
 import os
 import stat
 import platform
