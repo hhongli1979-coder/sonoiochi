@@ -122,7 +122,7 @@ void IndirectGemmInt8(uint8_t *dst, int32_t *tmp_dst, const int8_t *src, const i
   int32_t act_min = conv_param->quant_arg_.out_act_min_;
   int32_t act_max = conv_param->quant_arg_.out_act_max_;
 #ifdef __aarch64__
-  IndirectGemmInt8_24x4_dp(dst, src, weight, bias, ic4, kernel_plane, output_channel, output_channel * sizeof(int8_t),
+  IndirectGemmInt8_24x4_dp(dst, src, weight, bias, kernel_plane, ic4, output_channel, output_channel * sizeof(int8_t),
                            input_sum, act_min, act_max, out_zp, out_multiplier, shift_before, shift_after);
 #else
   int tile_num = 24;
