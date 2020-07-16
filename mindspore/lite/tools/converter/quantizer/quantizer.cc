@@ -20,7 +20,7 @@
 namespace mindspore {
 namespace lite {
 inline namespace quant {
-Quantizer::Quantizer(FuncGraph *graph) : funcGraph(graph) {
+Quantizer::Quantizer(FuncGraphPtr graph) : funcGraph(graph) {
     if (funcGraph == nullptr) {
         return;
     }

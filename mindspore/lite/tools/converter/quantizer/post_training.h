@@ -18,15 +18,15 @@
 #define POSTRAINING_QUANTIZER_H
 
 #include <float.h>
-#include "schema/inner/ms_generated.h"
-#include "../proto/post_training/post_training.pb.h"
-#include "include/tensor.h"
-#include "include/session.h"
+#include "mindspore/lite/src/lite_session.h"
+//#include "schema/inner/ms_generated.h"
+//#include "include/tensor.h"
+#include "include/lite_session.h"
 #include "quantizer.h"
 #include "../converter.h"
 
 namespace mindspore {
-namespace predict {
+namespace lite {
 inline namespace quant {
 class Calibrator;
 
@@ -36,10 +36,37 @@ public:
     float max;
 };
 
+enum ImageFormat {
+  RGB = 0,
+  GRAY = 1,
+  BGR = 2,
+};
+
+struct ConfigParam {
+//  ImageFormat imageFormat;
+  std::string image_path;
+  uint32_t batch_count;
+  uint32_t thread_num;
+};
+
+std::string kQuantInputScale = "quant_input_scale";
+std::string kQuantInputZeroPoint = "quant_input_zeroPoint";
+std::string kQuantInputMin = "quant_input_min";
+std::string kQuantInputMax = "quant_input_max";
+std::string kQuantInputNarrowRange = "quant_input_narrowRange";
+std::string kQuantInputBitNum = "quant_input_bitNum";
+
+std::string kQuantOutputScale = "quant_output_scale";
+std::string kQuantOutputZeroPoint = "quant_output_zeroPoint";
+std::string kQuantOutputMin = "quant_output_min";
+std::string kQuantOutputMax = "quant_output_max";
+std::string kQuantOutputNarrowRange = "quant_output_narrowRange";
+std::string kQuantOutputBitNum = "quant_output_bitNum";
+
 class PostTrainingQuantizer : public Quantizer {
   public:
 
-    PostTrainingQuantizer(GraphDefT *graph, std::string path, std::string bitNum);
+    PostTrainingQuantizer(FuncGraphPtr graph, std::string path, std::string bitNum);
 
     ~PostTrainingQuantizer() = default;
 
@@ -49,7 +76,7 @@ class PostTrainingQuantizer : public Quantizer {
   private:
     std::unique_ptr<Calibrator> mCalibrator;
 
-    std::shared_ptr<Session>    mSession;
+    session::LiteSession *    mSession;
     
     STATUS PreProcess();
 
@@ -65,13 +92,14 @@ class PostTrainingQuantizer : public Quantizer {
 
     STATUS QuantNode();
 
-    STATUS reformatConvWeight(GraphDefT *graph);
+//    STATUS reformatConvWeight(GraphDefT *graph);
 
-    STATUS DoQuant(double scale, int32_t zeropoint, struct MaxMin* maxMin, TensorDefT *data);
+    STATUS DoQuantInput(double scale, int32_t zeropoint, struct MaxMin* maxMin, PrimitivePtr p);
+    STATUS DoQuantOutput(double scale, int32_t zeropoint, struct MaxMin* maxMin, PrimitivePtr p);
 
-    STATUS DoWeightQuant(OpDefT *node, TensorDefT *weight);
+    STATUS DoWeightQuant(AnfNodePtr node);
 
-    STATUS DoBiasQuant(TensorDefT *input, TensorDefT *weight, TensorDefT *bias);
+    STATUS DoBiasQuant(PrimitivePtr p, AnfNodePtr weight, AnfNodePtr bias);
 };
 
 struct DivergInfo;
@@ -86,13 +114,13 @@ class Calibrator {
 
     STATUS CollectImages();
     
-    STATUS GenerateInputData(const int index, Tensor *tensor) const;
+    STATUS GenerateInputData(const int index, tensor::MSTensor *tensor) const;
 
     const size_t GetBatchNum() const { return mImages.size(); }
 
-    const uint32_t GetThreadNum() const { return mParam->thread_num(); }
+    const uint32_t GetThreadNum() const { return mParam.thread_num; }
 
-    STATUS AddQuantizedOp(OpDefT *node);
+    STATUS AddQuantizedOp(CNodePtr node);
 
     STATUS RecordMaxValue(std::string opName, std::vector<float> data,
                           std::unordered_map<std::string, std::unique_ptr<DivergInfo>>* mDivergInfo);
@@ -107,11 +135,11 @@ class Calibrator {
 
     STATUS ComputeThreshold();
 
-    std::unordered_map<OpDefT*, float> GetResult(std::unordered_map<std::string, std::unique_ptr<DivergInfo>>* mDivergInfo);
+    std::unordered_map<CNodePtr, float> GetResult(std::unordered_map<std::string, std::unique_ptr<DivergInfo>>* mDivergInfo);
 
-    std::unordered_map<OpDefT*, int32_t > GetZeropoint(std::unordered_map<std::string,std::unique_ptr<DivergInfo>>* mDivergInfo);
+    std::unordered_map<CNodePtr, int32_t > GetZeropoint(std::unordered_map<std::string,std::unique_ptr<DivergInfo>>* mDivergInfo);
 
-    std::map<OpDefT *,  mindspore::predict::quant::MaxMin> GetMinMax(std::unordered_map<std::string,
+    std::map<CNodePtr, MaxMin> GetMinMax(std::unordered_map<std::string,
                                                                      std::unique_ptr<DivergInfo>>* mDivergInfo);
 
     std::unordered_map<std::string, std::unique_ptr<DivergInfo>>* GetInputmDivergInfo();
@@ -123,7 +151,7 @@ private:
 
     std::string                  mConfigPath;
 
-    std::unique_ptr<ConfigParam> mParam;
+    ConfigParam mParam;
 
     std::unordered_map<std::string,
             std::unique_ptr<DivergInfo>> input_mDivergInfo;
@@ -136,6 +164,6 @@ private:
     void AddImage(std::string file);
 };
 } // namespace quant
-} // namespace predict
+} // namespace lite
 } //namespace mindspore
 #endif //POSTRAINING_QUANTIZER_H

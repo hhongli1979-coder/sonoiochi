@@ -24,7 +24,7 @@ namespace mindspore {
 namespace lite {
 inline namespace quant {
 
-WeightQuantizer::WeightQuantizer(FuncGraph *graph, const string &weightSize,
+WeightQuantizer::WeightQuantizer(FuncGraphPtr graph, const string &weightSize,
                                  const std::string &convWeightChannelThreshold, const std::string &bitNum)
     : Quantizer(graph) {
   auto quantSize = static_cast<size_t>(std::stoull(weightSize));
