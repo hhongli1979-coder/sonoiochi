@@ -2000,10 +2000,10 @@ void Conv3x3Uint8OutputUnit(const int32_t *gemm_out, const int32_t *bias_data, u
   int32x4_t t13 = vshrq_n_s32(vsubq_s32(vsubq_s32(s13, s23), s33), 1);
 
   int32x4_t d00 = vaddq_s32(vshrq_n_s32(vaddq_s32(vaddq_s32(t00, t01), t02), 1), bias_ptr);
-  int32x4_t d01 = vaddq_s32(vshrq_n_s32(vaddq_s32(vaddq_s32(t01, t02), t03), 1), bias_ptr);
+  int32x4_t d01 = vaddq_s32(vshrq_n_s32(vsubq_s32(vsubq_s32(t01, t02), t03), 1), bias_ptr);
 
   int32x4_t d10 = vaddq_s32(vshrq_n_s32(vaddq_s32(vaddq_s32(t10, t11), t12), 1), bias_ptr);
-  int32x4_t d11 = vaddq_s32(vshrq_n_s32(vaddq_s32(vaddq_s32(t11, t12), t13), 1), bias_ptr);
+  int32x4_t d11 = vaddq_s32(vshrq_n_s32(vsubq_s32(vsubq_s32(t11, t12), t13), 1), bias_ptr);
 
   int32x4_t out_multiplier = vdupq_n_s32(quant_multiplier);
   int32x4_t out_zp = vdupq_n_s32(output_zp);
