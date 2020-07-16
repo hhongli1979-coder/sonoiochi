@@ -16,6 +16,8 @@
 
 #include "src/ops/ops.h"
 #include "include/errorcode.h"
+#include "utils/log_adapter.h"
+#include "src/ir/tensor.h"
 
 namespace mindspore::lite {
 void Conv2D::ConvInferShape(int input_h, int input_w, int *output_h, int *output_w) const {
@@ -37,8 +39,6 @@ void Conv2D::ConvInferShape(int input_h, int input_w, int *output_h, int *output
     *output_w = std::ceil(((float)input_w + pad_w + pad_w - ((float)kernel_w - 1) * (float)dilate_w) / (float)stride_w);
     *output_h = std::ceil(((float)input_h + pad_h + pad_h - ((float)kernel_h - 1) * (float)dilate_h) / (float)stride_h);
   }
-  *output_w = 28;
-  *output_h = 28;
 }
 
 int Conv2D::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const {

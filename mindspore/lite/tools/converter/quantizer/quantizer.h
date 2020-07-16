@@ -40,7 +40,7 @@ enum QuantType {
 
 class Quantizer {
  public:
-  explicit Quantizer(FuncGraph *graph);
+  explicit Quantizer(FuncGraphPtr graph);
 
   ~Quantizer() = default;
 
@@ -53,7 +53,7 @@ class Quantizer {
   virtual STATUS DoQuantize() = 0;
 
  protected:
-  FuncGraph *funcGraph = nullptr;
+  FuncGraphPtr funcGraph = nullptr;
   std::unordered_map<std::string, ParameterPtr> paramMap;
 };
 }  // namespace quant

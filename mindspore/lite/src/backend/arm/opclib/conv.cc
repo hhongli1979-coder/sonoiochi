@@ -18,14 +18,16 @@
 #include "src/backend/arm/opclib/winograd_transform.h"
 
 extern "C" {
+#ifdef ENABLE_ARM
+void IndirectGemmInt16to32_8x4(int32_t *dst, const int16_t *src, const int16_t *weight, size_t ic8, size_t oc4,
+                               size_t offset);
+#endif
 #ifdef ENABLE_ARM64
 #ifdef ENABLE_FP16
 void IndirectGemmFp16_16x8(float16_t *output, float16_t *input, float16_t *weight, float16_t *bias, size_t step,
                            size_t ic4, size_t oc8, size_t offset, size_t mode, size_t writeC4, size_t relu,
                            size_t relu6);
 #endif
-void IndirectGemmInt16to32_8x4(int32_t *dst, const int16_t *src, const int16_t *weight, size_t ic8, size_t oc4,
-                               size_t offset);
 void IndirectGemmInt8_24x4_dp(uint8_t *dst, const int8_t *src, const int8_t *weight, const int32_t *bias, size_t ksize,
                               size_t ic4, size_t output_channel, size_t offset, const int32_t *input_sum,
                               size_t act_min, size_t act_max, size_t out_zp, size_t out_multiplier, size_t shift_before,
@@ -120,7 +122,7 @@ void IndirectGemmInt8(uint8_t *dst, int32_t *tmp_dst, const int8_t *src, const i
   int32_t act_min = conv_param->quant_arg_.out_act_min_;
   int32_t act_max = conv_param->quant_arg_.out_act_max_;
 #ifdef __aarch64__
-  IndirectGemmInt8_24x4_dp(dst, src, weight, bias, ic4, kernel_plane, output_channel, output_channel * sizeof(int8_t),
+  IndirectGemmInt8_24x4_dp(dst, src, weight, bias, kernel_plane, ic4, output_channel, output_channel * sizeof(int8_t),
                            input_sum, act_min, act_max, out_zp, out_multiplier, shift_before, shift_after);
 #else
   int tile_num = 24;
@@ -264,45 +266,28 @@ int Conv1x1Fp32(const float *input_data, const float *weight_data, float *output
 }
 
 // fp32 conv winograd
-void ConvWinogardFp32(float *input_data, float *trans_input, float *tmp_input_data, float *trans_weight,
-                      const float *bias_data, float *gemm_out, float *output_data, float *tmp_out_data, float *tmp_data,
-                      float *insufficient_tmp_data, ConvParameter *conv_param, int output_unit) {
-  int channel_in = conv_param->input_channel_;
-  int channel_out = conv_param->output_channel_;
-  int input_h = conv_param->input_h_;
-  int input_w = conv_param->input_w_;
-  int in_channel_block_num = UP_DIV(channel_in, BLOCK);
-
-  // step 1 : filter transform (can pre-process)
-  // todo
-  // step 2 : input transform (online)
-  int plane_stride = in_channel_block_num * BLOCK;
-  InputTransFucParam *input_trans_func_param = new InputTransFucParam;
-  for (int i = 0; i < input_w * input_h; i++) {
-    memcpy(tmp_input_data + i * plane_stride, input_data + i * channel_in, channel_in * sizeof(float));
-  }
-  WinogradInputTransform(tmp_input_data, trans_input, tmp_data, insufficient_tmp_data, input_trans_func_param);
-
-  // step 3 : gemm
-  // todo
-  //  auto trans_weight_data = reinterpret_cast<float *>(trans_weight->data_);
-  //  auto trans_input_data = reinterpret_cast<float *>(trans_input->data_);
-
-  // todo gemm
-  //  Gemm(trans_input_data, trans_weight_data, gemm_out, conv_param, bias_data);
-
-  // step 4 : output transform
-  auto out_trans_func_param = new OutputTransFucParam;
-  WinogradOutputTransPrepare(out_trans_func_param, conv_param, output_unit);
-  WinogradOutputTransform(gemm_out, tmp_out_data, tmp_data, insufficient_tmp_data, out_trans_func_param);
-
-  //  // unpack output data
-  //  Unpack(tmp_out_data, output_data, channel_out, output_h, output_w);
-
-  // todo
-  //  post processing (bias add, relu, relu6)
-  //  ConvPostFunc(output_data, bias_data, channel_out, conv_param->fp_out_act_min_, conv_param->fp_out_act_max_);
-}
+//void ConvWinogardFp32(float *trans_input, float *input_data, float *trans_weight, const float *bias_data,
+//                      float *gemm_out, float *output_data, float *tmp_out_data, float *tmp_data,
+//                      float *insufficient_tmp_data, ConvParameter *conv_param,
+//                      InputTransFucParam *input_trans_func_param, OutputTransFucParam *out_trans_func_param,
+//                      InputTransformUnitFunc input_trans_func, OutputTransformUnitFunc output_trans_func) {
+//  // todo
+//  // step 1 : filter transform (pre-processed offline)
+//  // step 2 : input transform (online)
+//  WinogradInputTransform(input_data, trans_input, tmp_data, insufficient_tmp_data, input_trans_func_param,
+//                         input_trans_func);
+//
+//  // step 3 : gemm
+//  // todo gemm
+//  //  Gemm(trans_input, trans_weight, gemm_out, conv_param, bias_data);
+//
+//  // step 4 : output transform
+//  WinogradOutputTransform(gemm_out, tmp_out_data, tmp_data, insufficient_tmp_data, out_trans_func_param,
+//                          output_trans_func);
+//
+//  //  unpack output data
+//  //  Unpack(tmp_out_data, output_data, channel_out, output_h, output_w);
+//}
 
 // fp32 conv3x3
 void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_data, float *output_data,
@@ -481,11 +466,6 @@ void ConvInt8(uint8_t *input_data, int8_t *packed_input, int8_t *packed_weight, 
 
   // we accumulate 4 channels per time for input blocks
   int ic4 = UP_DIV(in_channel, C4NUM);
-  //  int conv_depth = kernel_h * kernel_w;
-  // bytes from one output's i-th channel to the next output's i-th channel
-  // we write 32 bytes per st1 instruction, after which the pointer in register will step 32B forward
-  //  int output_offset = out_channel * sizeof(uint8_t);
-
   for (int b = 0; b < in_batch; b++) {
     int in_batch_offset = b * in_channel * in_h * in_w;
     int out_batch_offset = b * out_channel * out_h * out_w;

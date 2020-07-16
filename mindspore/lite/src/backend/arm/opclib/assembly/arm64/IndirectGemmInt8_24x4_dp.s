@@ -16,11 +16,36 @@
 // the 44-48 bits indicates whether dotprod is supported
 IndirectGemmInt8_24x4_dp:
 
-    .macro ADD_BIAS
+    .macro INIT_BIAS
+        mov x20, x15
+        ld1r {v8.4s}, [x20], #4
+        ld1r {v9.4s}, [x20], #4
+        ld1r {v10.4s}, [x20], #4
+        ld1r {v11.4s}, [x20], #4
+        ld1r {v12.4s}, [x20], #4
+        ld1r {v13.4s}, [x20], #4
+        ld1r {v14.4s}, [x20], #4
+        ld1r {v15.4s}, [x20], #4
+        ld1r {v16.4s}, [x20], #4
+        ld1r {v17.4s}, [x20], #4
+        ld1r {v18.4s}, [x20], #4
+        ld1r {v19.4s}, [x20], #4
+        ld1r {v20.4s}, [x20], #4
+        ld1r {v21.4s}, [x20], #4
+        ld1r {v22.4s}, [x20], #4
+        ld1r {v23.4s}, [x20], #4
+        ld1r {v24.4s}, [x20], #4
+        ld1r {v25.4s}, [x20], #4
+        ld1r {v26.4s}, [x20], #4
+        ld1r {v27.4s}, [x20], #4
+        ld1r {v28.4s}, [x20], #4
+        ld1r {v29.4s}, [x20], #4
+        ld1r {v30.4s}, [x20], #4
+        ld1r {v31.4s}, [x20], #4
         dup v7.4s, wzr
-        cbz x3, AddBias
+        cbz x3, InitBias
         ld1 {v7.4s}, [x3]
-    AddBias:
+    InitBias:
         sub v8.4s, v7.4s, v8.4s
         sub v9.4s, v7.4s, v9.4s
         sub v10.4s, v7.4s, v10.4s
@@ -67,37 +92,11 @@ IndirectGemmInt8_24x4_dp:
     mul x5, x4, x5
     mov x4, #1
 
-    mov x20, x15
-    ld1r {v8.4s}, [x20], #4
-    ld1r {v9.4s}, [x20], #4
-    ld1r {v10.4s}, [x20], #4
-    ld1r {v11.4s}, [x20], #4
-    ld1r {v12.4s}, [x20], #4
-    ld1r {v13.4s}, [x20], #4
-    ld1r {v14.4s}, [x20], #4
-    ld1r {v15.4s}, [x20], #4
-    ld1r {v16.4s}, [x20], #4
-    ld1r {v17.4s}, [x20], #4
-    ld1r {v18.4s}, [x20], #4
-    ld1r {v19.4s}, [x20], #4
-    ld1r {v20.4s}, [x20], #4
-    ld1r {v21.4s}, [x20], #4
-    ld1r {v22.4s}, [x20], #4
-    ld1r {v23.4s}, [x20], #4
-    ld1r {v24.4s}, [x20], #4
-    ld1r {v25.4s}, [x20], #4
-    ld1r {v26.4s}, [x20], #4
-    ld1r {v27.4s}, [x20], #4
-    ld1r {v28.4s}, [x20], #4
-    ld1r {v29.4s}, [x20], #4
-    ld1r {v30.4s}, [x20], #4
-    ld1r {v31.4s}, [x20], #4
-
     LoopOc:
 
         mov x10, x4
         mov x12, x1
-        ADD_BIAS
+        INIT_BIAS
 
         LoopKsize:
 
@@ -199,11 +198,13 @@ IndirectGemmInt8_24x4_dp:
                 // load input for output 9-16
                 ld1 {v4.4s, v5.4s}, [x12], #32
 
-                subs x13, x5, #2
-                blt LoopIcEndOne
+                subs x13, x13, #2
+                beq LoopIcEndOne
                 // load weight
                 ld1 {v7.16b}, [x2], #16
-                cbz x13, LoopIcEnd
+                cmp x13, #1
+                beq LoopIcEnd
+                b LoopIc
 
             LoopIcEnd:
                 mov x20, x15
@@ -380,171 +381,98 @@ IndirectGemmInt8_24x4_dp:
                 add v31.4s, v31.4s ,v5.4s
 
                 dup v0.4s, w8
-                fmax v8.4s, v8.4s ,v0.4s
-                fmax v9.4s, v9.4s ,v0.4s
-                fmax v10.4s, v10.4s ,v0.4s
-                fmax v11.4s, v11.4s ,v0.4s
-                fmax v12.4s, v12.4s ,v0.4s
-                fmax v13.4s, v13.4s ,v0.4s
-                fmax v14.4s, v14.4s ,v0.4s
-                fmax v15.4s, v15.4s ,v0.4s
-                fmax v16.4s, v16.4s ,v0.4s
-                fmax v17.4s, v17.4s ,v0.4s
-                fmax v18.4s, v18.4s ,v0.4s
-                fmax v19.4s, v19.4s ,v0.4s
-                fmax v20.4s, v20.4s ,v0.4s
-                fmax v21.4s, v21.4s ,v0.4s
-                fmax v22.4s, v22.4s ,v0.4s
-                fmax v23.4s, v23.4s ,v0.4s
-                fmax v24.4s, v24.4s ,v0.4s
-                fmax v25.4s, v25.4s ,v0.4s
-                fmax v26.4s, v26.4s ,v0.4s
-                fmax v27.4s, v27.4s ,v0.4s
-                fmax v28.4s, v28.4s ,v0.4s
-                fmax v29.4s, v29.4s ,v0.4s
-                fmax v30.4s, v30.4s ,v0.4s
-                fmax v31.4s, v31.4s ,v0.4s
+                smax v8.4s, v8.4s ,v0.4s
+                smax v9.4s, v9.4s ,v0.4s
+                smax v10.4s, v10.4s ,v0.4s
+                smax v11.4s, v11.4s ,v0.4s
+                smax v12.4s, v12.4s ,v0.4s
+                smax v13.4s, v13.4s ,v0.4s
+                smax v14.4s, v14.4s ,v0.4s
+                smax v15.4s, v15.4s ,v0.4s
+                smax v16.4s, v16.4s ,v0.4s
+                smax v17.4s, v17.4s ,v0.4s
+                smax v18.4s, v18.4s ,v0.4s
+                smax v19.4s, v19.4s ,v0.4s
+                smax v20.4s, v20.4s ,v0.4s
+                smax v21.4s, v21.4s ,v0.4s
+                smax v22.4s, v22.4s ,v0.4s
+                smax v23.4s, v23.4s ,v0.4s
+                smax v24.4s, v24.4s ,v0.4s
+                smax v25.4s, v25.4s ,v0.4s
+                smax v26.4s, v26.4s ,v0.4s
+                smax v27.4s, v27.4s ,v0.4s
+                smax v28.4s, v28.4s ,v0.4s
+                smax v29.4s, v29.4s ,v0.4s
+                smax v30.4s, v30.4s ,v0.4s
+                smax v31.4s, v31.4s ,v0.4s
 
                 dup v1.4s, w9
-                fmin v8.4s, v8.4s ,v1.4s
-                fmin v9.4s, v9.4s ,v1.4s
-                fmin v10.4s, v10.4s ,v1.4s
-                fmin v11.4s, v11.4s ,v1.4s
-                fmin v12.4s, v12.4s ,v1.4s
-                fmin v13.4s, v13.4s ,v1.4s
-                fmin v14.4s, v14.4s ,v1.4s
-                fmin v15.4s, v15.4s ,v1.4s
-                fmin v16.4s, v16.4s ,v1.4s
-                fmin v17.4s, v17.4s ,v1.4s
-                fmin v18.4s, v18.4s ,v1.4s
-                fmin v19.4s, v19.4s ,v1.4s
-                fmin v20.4s, v20.4s ,v1.4s
-                fmin v21.4s, v21.4s ,v1.4s
-                fmin v22.4s, v22.4s ,v1.4s
-                fmin v23.4s, v23.4s ,v1.4s
-                fmin v24.4s, v24.4s ,v1.4s
-                fmin v25.4s, v25.4s ,v1.4s
-                fmin v26.4s, v26.4s ,v1.4s
-                fmin v27.4s, v27.4s ,v1.4s
-                fmin v28.4s, v28.4s ,v1.4s
-                fmin v29.4s, v29.4s ,v1.4s
-                fmin v30.4s, v30.4s ,v1.4s
-                fmin v31.4s, v31.4s ,v1.4s
+                smin v8.4s, v8.4s ,v1.4s
+                smin v9.4s, v9.4s ,v1.4s
+                smin v10.4s, v10.4s ,v1.4s
+                smin v11.4s, v11.4s ,v1.4s
+                smin v12.4s, v12.4s ,v1.4s
+                smin v13.4s, v13.4s ,v1.4s
+                smin v14.4s, v14.4s ,v1.4s
+                smin v15.4s, v15.4s ,v1.4s
+                smin v16.4s, v16.4s ,v1.4s
+                smin v17.4s, v17.4s ,v1.4s
+                smin v18.4s, v18.4s ,v1.4s
+                smin v19.4s, v19.4s ,v1.4s
+                smin v20.4s, v20.4s ,v1.4s
+                smin v21.4s, v21.4s ,v1.4s
+                smin v22.4s, v22.4s ,v1.4s
+                smin v23.4s, v23.4s ,v1.4s
+                smin v24.4s, v24.4s ,v1.4s
+                smin v25.4s, v25.4s ,v1.4s
+                smin v26.4s, v26.4s ,v1.4s
+                smin v27.4s, v27.4s ,v1.4s
+                smin v28.4s, v28.4s ,v1.4s
+                smin v29.4s, v29.4s ,v1.4s
+                smin v30.4s, v30.4s ,v1.4s
+                smin v31.4s, v31.4s ,v1.4s
 
-                cmp x10, #1
-                beq NoReadSum
-                mov x20, x15
+                sqxtn v6.4h, v8.4s
+                sqxtn2 v6.8h, v9.4s
+                sqxtun v0.8b, v6.8h
+                sqxtn v7.4h, v10.4s
+                sqxtn2 v7.8h, v11.4s
+                sqxtun2 v0.16b, v7.8h
 
-                // convert int32 to int8
-                xtn v6.4h, v8.4s
-                ld1r {v8.4s}, [x20], #4
-                xtn2 v6.8h, v9.4s
-                ld1r {v9.4s}, [x20], #4
-                xtn v0.8b, v6.8h
-                xtn v7.4h, v10.4s
-                ld1r {v10.4s}, [x20], #4
-                xtn2 v7.8h, v11.4s
-                ld1r {v11.4s}, [x20], #4
-                xtn2 v0.16b, v7.8h
+                sqxtn v6.4h, v12.4s
+                sqxtn2 v6.8h, v13.4s
+                sqxtun v1.8b, v6.8h
+                sqxtn v7.4h, v14.4s
+                sqxtn2 v7.8h, v15.4s
+                sqxtun2 v1.16b, v7.8h
 
-                xtn v6.4h, v12.4s
-                ld1r {v12.4s}, [x20], #4
-                xtn2 v6.8h, v13.4s
-                ld1r {v13.4s}, [x20], #4
-                xtn v1.8b, v6.8h
-                xtn v7.4h, v14.4s
-                ld1r {v14.4s}, [x20], #4
-                xtn2 v7.8h, v15.4s
-                ld1r {v15.4s}, [x20], #4
-                xtn2 v1.16b, v7.8h
+                sqxtn v6.4h, v16.4s
+                sqxtn2 v6.8h, v17.4s
+                sqxtun v2.8b, v6.8h
+                sqxtn v7.4h, v18.4s
+                sqxtn2 v7.8h, v19.4s
+                sqxtun2 v2.16b, v7.8h
 
-                xtn v6.4h, v16.4s
-                ld1r {v16.4s}, [x20], #4
-                xtn2 v6.8h, v17.4s
-                ld1r {v17.4s}, [x20], #4
-                xtn v2.8b, v6.8h
-                xtn v7.4h, v18.4s
-                ld1r {v18.4s}, [x20], #4
-                xtn2 v7.8h, v19.4s
-                ld1r {v19.4s}, [x20], #4
-                xtn2 v2.16b, v7.8h
+                sqxtn v6.4h, v20.4s
+                sqxtn2 v6.8h, v21.4s
+                sqxtun v3.8b, v6.8h
+                sqxtn v7.4h, v22.4s
+                sqxtn2 v7.8h, v23.4s
+                sqxtun2 v3.16b, v7.8h
 
-                xtn v6.4h, v20.4s
-                ld1r {v20.4s}, [x20], #4
-                xtn2 v6.8h, v21.4s
-                ld1r {v21.4s}, [x20], #4
-                xtn v3.8b, v6.8h
-                xtn v7.4h, v22.4s
-                ld1r {v22.4s}, [x20], #4
-                xtn2 v7.8h, v23.4s
-                ld1r {v23.4s}, [x20], #4
-                xtn2 v3.16b, v7.8h
+                sqxtn v6.4h, v24.4s
+                sqxtn2 v6.8h, v25.4s
+                sqxtun v4.8b, v6.8h
+                sqxtn v7.4h, v26.4s
+                sqxtn2 v7.8h, v27.4s
+                sqxtun2 v4.16b, v7.8h
 
-                xtn v6.4h, v24.4s
-                ld1r {v24.4s}, [x20], #4
-                xtn2 v6.8h, v25.4s
-                ld1r {v25.4s}, [x20], #4
-                xtn v4.8b, v6.8h
-                xtn v7.4h, v26.4s
-                ld1r {v26.4s}, [x20], #4
-                xtn2 v7.8h, v27.4s
-                ld1r {v27.4s}, [x20], #4
-                xtn2 v4.16b, v7.8h
-
-                xtn v6.4h, v28.4s
-                ld1r {v28.4s}, [x20], #4
-                xtn2 v6.8h, v29.4s
-                ld1r {v29.4s}, [x20], #4
-                xtn v5.8b, v6.8h
-                xtn v7.4h, v30.4s
-                ld1r {v30.4s}, [x20], #4
-                xtn2 v7.8h, v31.4s
-                ld1r {v31.4s}, [x20], #4
-                xtn2 v5.16b, v7.8h
-
-                b WriteStart
-            NoReadSum:
-                xtn v6.4h, v8.4s
-                xtn2 v6.8h, v9.4s
-                xtn v0.8b, v6.8h
-                xtn v7.4h, v10.4s
-                xtn2 v7.8h, v11.4s
-                xtn2 v0.16b, v7.8h
-
-                xtn v6.4h, v12.4s
-                xtn2 v6.8h, v13.4s
-                xtn v1.8b, v6.8h
-                xtn v7.4h, v14.4s
-                xtn2 v7.8h, v15.4s
-                xtn2 v1.16b, v7.8h
-
-                xtn v6.4h, v16.4s
-                xtn2 v6.8h, v17.4s
-                xtn v2.8b, v6.8h
-                xtn v7.4h, v18.4s
-                xtn2 v7.8h, v19.4s
-                xtn2 v2.16b, v7.8h
-
-                xtn v6.4h, v20.4s
-                xtn2 v6.8h, v21.4s
-                xtn v3.8b, v6.8h
-                xtn v7.4h, v22.4s
-                xtn2 v7.8h, v23.4s
-                xtn2 v3.16b, v7.8h
-
-                xtn v6.4h, v24.4s
-                xtn2 v6.8h, v25.4s
-                xtn v4.8b, v6.8h
-                xtn v7.4h, v26.4s
-                xtn2 v7.8h, v27.4s
-                xtn2 v4.16b, v7.8h
-
-                xtn v6.4h, v28.4s
-                xtn2 v6.8h, v29.4s
-                xtn v5.8b, v6.8h
-                xtn v7.4h, v30.4s
-                xtn2 v7.8h, v31.4s
-                xtn2 v5.16b, v7.8h
+                sqxtn v6.4h, v28.4s
+                sqxtn2 v6.8h, v29.4s
+                sqxtun v5.8b, v6.8h
+                sqxtn v7.4h, v30.4s
+                sqxtn2 v7.8h, v31.4s
+                sqxtun2 v5.16b, v7.8h
             // prefetching is not prefered while writing results in spite of cache missings
             // you could try prfm pstl2strm
             WriteStart:

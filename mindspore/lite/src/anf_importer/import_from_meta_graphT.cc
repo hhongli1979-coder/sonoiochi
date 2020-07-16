@@ -78,12 +78,17 @@ int AnfImporterFromMetaGraphT::ConverterCNode() {
       MS_LOG(ERROR) << "CreatePrimitive return nullptr";
       return RET_ERROR;
     }
-    auto prim =
-      std::make_shared<PrimitiveValue>(lite::Primitive::CreatePrimitive(primitive));
+    auto litePrimitive = lite::Primitive::CreatePrimitive(primitive);
+    if (primitive == nullptr) {
+      MS_LOG(ERROR) << "CreatePrimitive return nullptr";
+      return RET_ERROR;
+    }
+
+    auto prim = std::make_shared<PrimitiveValue>(litePrimitive);
     // delete primitive;
 
     auto value_node = NewValueNode(prim);
-//    AddNode(tensor_id, value_node);
+    //    AddNode(tensor_id, value_node);
 
     std::vector<AnfNodePtr> op_inputs = {value_node};
     for (size_t j = 0; j < cNode->inputIndex.size(); j++) {

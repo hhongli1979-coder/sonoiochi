@@ -1,5 +1,6 @@
 
 #include "src/ops/ops.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::lite {
 Primitive *Primitive::CreatePrimitive(schema::Primitive *primitive) {
@@ -68,6 +69,8 @@ Primitive *Primitive::CreatePrimitive(schema::Primitive *primitive) {
       return new lite::FloorMod(const_cast<schema::Primitive *>(primitive));
     case schema::PrimitiveType_Reverse:
       return new lite::Reverse(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Scale:
+      return new lite::Scale(const_cast<schema::Primitive *>(primitive));
     default:
       break;
   }

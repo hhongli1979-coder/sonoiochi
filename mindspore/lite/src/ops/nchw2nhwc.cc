@@ -16,6 +16,9 @@
 
 #include "src/ops/ops.h"
 #include "include/errorcode.h"
+#include "utils/log_adapter.h"
+#include "src/ir/tensor.h"
+#include "common/common.h"
 
 namespace mindspore::lite {
 int Nchw2Nhwc::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const {

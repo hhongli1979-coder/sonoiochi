@@ -75,6 +75,10 @@ MetaGraphT *Converter::Convert(const converter::Flags *flag) {
   //  anfTransform->Transform(graph);
   // anf -- fb
   auto meta_graph = Export(graph);
+  if (meta_graph == nullptr) {
+    MS_LOG(ERROR) << "Export to meta_graph return nullptr";
+    return nullptr;
+  }
 
   // todo hangangqiang to remove
   // transform

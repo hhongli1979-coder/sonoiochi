@@ -18,12 +18,14 @@
 #define MINDSPORE_LITE_SRC_OPS_OPS_H_
 
 #include <cmath>
-
 #include "schema/model_generated.h"
-#include "src/ir/tensor.h"
-#include "common/common.h"
+#include "ir/dtype/type_id.h"
 
-namespace mindspore::lite {
+namespace mindspore {
+namespace tensor {
+class Tensor;
+}
+namespace lite {
 constexpr uint32_t kSingleNum = 1;
 constexpr uint32_t kDoubleNum = 2;
 constexpr uint32_t kMultiNum = 3;
@@ -431,11 +433,19 @@ class TopK : public Primitive {
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
+class Scale : public Primitive {
+ public:
+  explicit Scale(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::Scale *GetAttribute() const { return this->primitive->value_as_Scale(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
+};
+
 class Stack : public Primitive {
  public:
-  explicit Stack(schema::Primitive *primitive) : Primitive(primitive) {};
+  explicit Stack(schema::Primitive *primitive) : Primitive(primitive){};
   const schema::Stack *GetAttribute() const { return this->primitive->value_as_Stack(); }
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) const override;
 };
-}  // namespace mindspore::lite
+}  // namespace lite
+}  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_OPS_OPS_H_

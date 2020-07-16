@@ -49,6 +49,7 @@ struct ConvParameter {
   int output_h_;
   int output_w_;
   int output_channel_;
+  int thread_num_;
   QuantArg quant_arg_;
   bool is_relu_;
   bool is_relu6_;

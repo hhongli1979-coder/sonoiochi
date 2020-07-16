@@ -383,15 +383,18 @@ TEST_F(TestConvolutionInt8, ConvTest2) {
   // runtime part
   printf("Calculating runtime cost...\n");
   uint64_t time_avg = 0;
-  auto time_start = mindspore::lite::GetTimeUs();
+
   // warm up
   for (int i = 0; i < 3; i++) {
-    ConvInt8(new_input_data, packed_input, packed_weight, bias_data, tmp_dst, tmp_out, output_data, input_sum, conv_param);
+    ConvInt8(new_input_data, packed_input, packed_weight, bias_data, tmp_dst, tmp_out, output_data, input_sum,
+             conv_param);
   }
 
   int loop_count = 100;
+  auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
-    ConvInt8(new_input_data, packed_input, packed_weight, bias_data, tmp_dst, tmp_out, output_data, input_sum, conv_param);
+    ConvInt8(new_input_data, packed_input, packed_weight, bias_data, tmp_dst, tmp_out, output_data, input_sum,
+             conv_param);
   }
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;

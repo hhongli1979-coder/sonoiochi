@@ -44,6 +44,7 @@
 #include "src/backend/arm/opclib/floor.h"
 #include "src/backend/arm/opclib/broadcast_to.h"
 #include "src/backend/arm/opclib/concat.h"
+#include "src/backend/arm/opclib/scale.h"
 #include "src/backend/arm/opclib/stack.h"
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OPCLIB_H

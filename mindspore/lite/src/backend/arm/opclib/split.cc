@@ -26,32 +26,20 @@ int DoSplit(float *in_data, float **out_data, int *input_shape, SplitParameter *
   int split_dim = split_param->split_dim_;
   int n_dims = split_param->n_dims_;
   int in_stride = strides[split_dim];
-
-  int *output_strides = new (std::nothrow) int[num_split];
-  if (output_strides == nullptr) {
-    return -1;
-  }
-  int *output_strides_byte = new (std::nothrow) int[num_split];
-  if (output_strides_byte == nullptr) {
-    return -1;
-  }
-  int size_float = (int)sizeof(float);
-  for (int i = 0; i < num_split; i++) {
-    output_strides[i] = split_sizes[i] * in_stride;
-    output_strides_byte[i] = output_strides[i] * size_float;
-  }
   int split_count = strides[0] * input_shape[0] / (input_shape[split_dim] * strides[split_dim]);
 
   float *src = in_data;
   float *dst = nullptr;
+  int output_stride_i;
+  int size_float = (int)sizeof(float);
+  int in_stride_bytes = in_stride * size_float;
   for (int i = 0; i < split_count; i++) {
+    output_stride_i = split_sizes[i] * in_stride * i;
     for (int j = 0; j < num_split; j++) {
-      dst = out_data[j] + output_strides[j] * i;
-      memcpy(dst, src, output_strides_byte[j]);
-      src += output_strides[j];
+      dst = out_data[j] + output_stride_i;
+      memcpy(dst, src, split_sizes[j] * in_stride_bytes);
+      src += split_sizes[j] * in_stride;
     }
   }
-  delete[] output_strides;
-  delete[] output_strides_byte;
   return 0;
 }

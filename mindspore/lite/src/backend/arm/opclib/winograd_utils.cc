@@ -31,64 +31,6 @@ static OutputTransformUnitFunc outputTransformUnit[] = {
   OutputTransform8x7Unit,
 };
 
-Matrix *TransformMatrixGenerator(int m, int k) {
-  auto matrix = new Matrix;
-  matrix->data_ = malloc(m * k * sizeof(float));
-  matrix->m_ = m;
-  matrix->k_ = k;
-  matrix->row_major_ = true;
-  return matrix;
-}
-
-void ChooseMatrixG(Matrix *matrix_g, Matrix *matrix_gt) {
-  int m = matrix_g->m_;
-  int k = matrix_g->k_;
-  auto matrix_g_data = reinterpret_cast<float *>(matrix_g->data_);
-  auto matrix_gt_data = reinterpret_cast<float *>(matrix_gt->data_);
-  // m represents input unit, only 4 or 8 can be accepted for input unit.
-  // k represents kernel unit, varies from 2 to 7.
-  if (m == 4 && k == 2) {
-    MatrixG4x2(matrix_g_data);
-    MatrixGT2x4(matrix_gt_data);
-  } else if (m == 8 && k == 2) {
-    MatrixG8x2(matrix_g_data);
-    MatrixGT2x8(matrix_gt_data);
-  } else if (m == 8 && k == 3) {
-    MatrixG8x3(matrix_g_data);
-    MatrixGT3x8(matrix_gt_data);
-  } else if (m == 8 && k == 4) {
-    MatrixG8x4(matrix_g_data);
-    MatrixGT4x8(matrix_gt_data);
-  } else if (m == 8 && k == 5) {
-    MatrixG8x5(matrix_g_data);
-    MatrixGT5x8(matrix_gt_data);
-  } else if (m == 8 && k == 6) {
-    MatrixG8x6(matrix_g_data);
-    MatrixGT6x8(matrix_gt_data);
-  } else if (m == 8 && k == 7) {
-    MatrixG8x7(matrix_g_data);
-    MatrixGT7x8(matrix_gt_data);
-  } else {
-    printf("Unsupported input unit or kernel unit.");
-  }
-}
-
-void MatrixMultiply(const float *matrix_a, const float *matrix_b, float *matrix_c, int m, int k, int n, bool row) {
-  // row-major implementation
-  int count = 0;
-  for (int h = 0; h < m; h++) {
-    int h_offset = h * k;
-    for (int w = 0; w < n; w++) {
-      float res = 0;
-      for (int i = 0; i < k; i++) {
-        res += *(matrix_a + h_offset + i) * *(matrix_b + w + i * n);
-      }
-      *(matrix_c + count) = res;
-      count++;
-    }
-  }
-}
-
 void InputTransform4x4Unit(const float *src_data, float *dst_data, int src_step, int dst_step) {
 #ifdef ENABLE_ARM
   float32x4_t src_data_0 = vld1q_f32(src_data + 0 * src_step);

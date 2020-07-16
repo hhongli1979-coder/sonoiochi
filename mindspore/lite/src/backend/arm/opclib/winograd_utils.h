@@ -28,13 +28,6 @@
 using InputTransformUnitFunc = void (*)(const float *src_data, float *dst_data, int src_step, int dst_step);
 using OutputTransformUnitFunc = void (*)(const float *src_data, float *dst_data, int src_step, int dst_step);
 
-struct Matrix {
-  void *data_;
-  int m_;
-  int k_;
-  bool row_major_;
-};
-
 struct InputTransFucParam {
   int input_unit_;
   int in_channel_block_num_;
@@ -71,13 +64,6 @@ struct OutputTransFucParam {
   int src_per_compute_unit_offset_;
   int dst_per_compute_unit_offset_;
 };
-
-Matrix *TransformMatrixGenerator(int m, int k);
-
-// Chinese Remainder Theorem interp: 0.5
-void ChooseMatrixG(Matrix *matrix_g, Matrix *matrix_gt);
-
-void MatrixMultiply(const float *matrix_a, const float *matrix_b, float *matrix_c, int m, int k, int n, bool row);
 
 void InputTransform4x4Unit(const float *src_data, float *dst_data, int src_step, int dst_step);
 

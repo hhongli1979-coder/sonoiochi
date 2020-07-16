@@ -30,7 +30,7 @@ namespace lite {
 inline namespace quant {
 class WeightQuantizer : public Quantizer {
  public:
-  WeightQuantizer(FuncGraph* graph, const std::string& weightSize,
+  WeightQuantizer(FuncGraphPtr graph, const std::string& weightSize,
                   const std::string& covWeightChannelThreshold, const std::string& bitNum);
 
   ~WeightQuantizer() = default;

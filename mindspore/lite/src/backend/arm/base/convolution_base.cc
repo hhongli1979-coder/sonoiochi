@@ -18,12 +18,14 @@
 #include "src/backend/arm/fp32/convolution.h"
 #include "src/backend/arm/fp32/convolution_1x1.h"
 #include "src/backend/arm/fp32/convolution_3x3.h"
+#include "src/backend/arm/fp32/convolution_depthwise.h"
 #ifdef ENABLE_FP16
 #include "src/backend/arm/fp16/convolution_fp16.h"
 #include "src/backend/arm/fp16/convolution_3x3_fp16.h"
 #endif
 #include "src/backend/arm/int8/convolution_int8.h"
 #include "src/backend/arm/int8/convolution_3x3_int8.h"
+#include "src/backend/arm/int8/convolution_depthwise_int8.h"
 #include "schema/model_generated.h"
 #include "src/kernel_factory.h"
 
@@ -31,6 +33,7 @@ using mindspore::lite::KernelRegistrar;
 using mindspore::schema::ActivationType;
 using mindspore::schema::PadMode;
 using mindspore::schema::PrimitiveType_Conv2D;
+using mindspore::schema::PrimitiveType_DepthwiseConv2D;
 
 namespace mindspore::kernel {
 int ConvolutionBaseCPUKernel::Init() {
@@ -199,7 +202,58 @@ kernel::LiteKernel *CpuConvKernelCreator(const std::vector<tensor::Tensor *> &in
     return nullptr;
   }
   auto ret = kernel->Init();
-  if (0 != ret) {
+  if (ret != 0) {
+    delete kernel;
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
+    return nullptr;
+  }
+  return kernel;
+}
+
+kernel::LiteKernel *CpuConvDwFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
+                                               const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter) {
+  auto kernel = new (std::nothrow) ConvolutionDepthwiseCPUKernel(opParameter, inputs, outputs);
+  return kernel;
+}
+
+kernel::LiteKernel *CpuConvDwInt8KernelCreator(const std::vector<tensor::Tensor *> &inputs,
+                                               const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter) {
+  auto kernel = new (std::nothrow) ConvolutionDepthwiseInt8CPUKernel(opParameter, inputs, outputs);
+  return kernel;
+}
+
+kernel::LiteKernel *CpuConvDwKernelCreator(const std::vector<tensor::Tensor *> &inputs,
+                                           const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                           const lite::Context *ctx, const kernel::KernelKey &desc) {
+  MS_ASSERT(opParameter != nullptr);
+  MS_ASSERT(desc.type == schema::PrimitiveType_DepthwiseConv2D);
+  auto input_tensor = inputs.at(kInputIndex);
+  auto data_type = input_tensor->data_type();
+  kernel::LiteKernel *kernel = nullptr;
+  switch (data_type) {
+    case kNumberTypeInt8:
+      break;
+    case kNumberTypeUInt8:
+      kernel = CpuConvDwInt8KernelCreator(inputs, outputs, opParameter);
+      break;
+#ifdef ENABLE_FP16
+    case kNumberTypeFloat16:
+      break;
+#endif
+    case kNumberTypeFloat32:
+      kernel = CpuConvDwFp32KernelCreator(inputs, outputs, opParameter);
+      break;
+    default:
+      break;
+  }
+  if (kernel == nullptr) {
+    MS_LOG(ERROR) << "kernel is nullptr.";
+    return nullptr;
+  }
+  auto ret = kernel->Init();
+  if (ret != 0) {
+    delete kernel;
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     return nullptr;
@@ -208,4 +262,5 @@ kernel::LiteKernel *CpuConvKernelCreator(const std::vector<tensor::Tensor *> &in
 }
 
 REG_KERNEL(kCPU, PrimitiveType_Conv2D, CpuConvKernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_DepthwiseConv2D, CpuConvDwKernelCreator)
 }  // namespace mindspore::kernel

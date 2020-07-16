@@ -249,7 +249,7 @@ STATUS QuantFilter(ParamValueLitePtr &weightPtr, QuantType quantType, size_t bit
       qDatas[j + i * oneFilterSize] = qData;
     }
     quantParam->numBits = bitNum;
-    weightPtr->quant_param().emplace_back(std::move(quantParam));
+    weightPtr->quant_params_.emplace_back(std::move(quantParam));
   }
   memcpy_s(const_cast<float*>(rawDatas), shapeSize, &qDatas[0], shapeSize);
   if (quantType == QuantType_WeightQuant) {

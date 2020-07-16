@@ -20,6 +20,7 @@
 #include "src/model_impl.h"
 #endif
 #include "include/model.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::lite {
 Model::Model() { modelImpl = std::make_shared<ModelImpl>(); }
