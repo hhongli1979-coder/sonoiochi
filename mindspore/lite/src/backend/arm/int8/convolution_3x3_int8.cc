@@ -17,10 +17,12 @@
 #include "src/backend/arm/int8/convolution_3x3_int8.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_Conv2D;
+using namespace mindspore::lite;
 
 namespace mindspore::kernel {
 void ProcessFilterUint8(uint8_t *origin_weight, int16_t *dst_weight, ConvParameter *conv_param) {
@@ -89,10 +91,10 @@ int Convolution3x3Int8CPUKernel::Init() {
   InitTmpBuffer();
   auto output_tensor = outputs_.at(kOutputIndex);
   output_tensor->SetFormat(schema::Format_NHWC);
-  return 0;
+  return RET_OK;
 }
 
-int Convolution3x3Int8CPUKernel::ReSize() { return 0; }
+int Convolution3x3Int8CPUKernel::ReSize() { return RET_OK; }
 
 int Convolution3x3Int8CPUKernel::Run() {
   auto input_addr = reinterpret_cast<uint8_t *>(inputs_.at(kInputIndex)->Data());
@@ -110,6 +112,6 @@ int Convolution3x3Int8CPUKernel::Run() {
 
   Conv3x3Int8(input_data_, transformed_filter_addr_, reinterpret_cast<int32_t *>(bias_data_), output_addr, tile_buffer_,
               block_unit_buffer_, tmp_dst_buffer_, tmp_out_, conv_param_);
-  return 0;
+  return RET_OK;
 }
 }  // namespace mindspore::kernel

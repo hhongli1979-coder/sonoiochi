@@ -241,6 +241,7 @@ ActivationParameter *PopulateActivationParameter(const schema::Primitive *primit
   parameter->type_ = static_cast<int>(activation->type());
   return parameter.release();
 }
+
 FusedBatchNormParameter *PopulateFusedBatchNorm(const schema::Primitive *primitive) {
   std::unique_ptr<FusedBatchNormParameter> parameter(new FusedBatchNormParameter);
   auto param = primitive->value_as_FusedBatchNorm();

@@ -130,9 +130,15 @@ void Convolution1x1CPUKernel::Pre1x1Trans(float *src_input, float *src_output) {
 }
 
 int Convolution1x1CPUKernel::Init() {
+  auto ret = ConvolutionBaseCPUKernel::Init();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "ConvolutionBase init failed.";
+    return RET_ERROR;
+  }
   InitConv1x1MatmulParam();
   InitConv1x1BiasWeight();
   InitConv1x1Param();
+  return RET_OK;
 }
 
 void Convolution1x1CPUKernel::InitInputBuf(float *src_in, float **c4_buf) {

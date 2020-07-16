@@ -118,10 +118,10 @@ TEST_F(TestConvolutionFp32, ConvTest1) {
   int output_tile_count = UP_DIV(output_count, tile_num);
   int unit_size = kernel_plane * ic4 * C4NUM;
   int packed_input_size = output_tile_count * tile_num * unit_size;
-  float *packed_input = (float *)malloc(in_batch * packed_input_size * sizeof(float));
+  auto *packed_input = (float *)malloc(in_batch * packed_input_size * sizeof(float));
   memset(packed_input, 0, in_batch * packed_input_size * sizeof(float));
 
-  float *tmp_output_block = (float *)malloc(tile_num * out_channel * sizeof(float));
+  auto *tmp_output_block = (float *)malloc(tile_num * out_channel * sizeof(float));
   size_t output_data_size =
     conv_param->output_batch_ * conv_param->output_channel_ * conv_param->output_h_ * conv_param->output_w_;
   auto output_data = new float[output_data_size];
@@ -196,10 +196,10 @@ TEST_F(TestConvolutionFp32, ConvTest2) {
   int output_tile_count = UP_DIV(output_count, tile_num);
   int unit_size = kernel_plane * ic4 * C4NUM;
   int packed_input_size = output_tile_count * tile_num * unit_size;
-  float *packed_input = (float *)malloc(in_batch * packed_input_size * sizeof(float));
+  auto *packed_input = (float *)malloc(in_batch * packed_input_size * sizeof(float));
   memset(packed_input, 0, in_batch * packed_input_size * sizeof(float));
 
-  float *tmp_output_block = (float *)malloc(tile_num * out_channel * sizeof(float));
+  auto *tmp_output_block = (float *)malloc(tile_num * out_channel * sizeof(float));
   size_t output_data_size =
     conv_param->output_batch_ * conv_param->output_channel_ * conv_param->output_h_ * conv_param->output_w_;
   auto output_data = new float[output_data_size];

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_WINOGRAD_TRANSFORM_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_WINOGRAD_TRANSFORM_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_WINOGRAD_TRANSFORM_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_WINOGRAD_TRANSFORM_H_
 
 #ifdef ENABLE_ARM
 #include <arm_neon.h>
@@ -29,29 +29,13 @@
 #define OUPUT_UNIT 2
 
 // for fp32 winograd input/output transform
-void WinogradInputTransPrepare(InputTransFucParam *input_trans_func_param, ConvParameter *conv_param, int output_unit);
+void WinogradInputTransform(const float *input_data, float *trans_input, float *tmp_data, int cal_num,
+                            int out_tile_index, int out_w_block_num, ConvParameter *conv_param,
+                            InputTransformUnitFunc input_trans_func);
 
-void WinogradOutputTransPrepare(OutputTransFucParam *out_trans_func_param, ConvParameter *conv_param, int output_unit);
-
-void WinogradSufficientInputUnit(const float *input_data, float *tmp_data, float *trans_input_data,
-                                 InputTransFucParam *input_trans_fuc_param, InputTransformUnitFunc trans_func);
-
-void WinogradInsufficientInputUnit(const float *input_data, float *insufficient_tmp_data, float *tmp_data,
-                                   float *trans_input_data, InputTransFucParam *input_trans_fuc_param,
-                                   InputTransformUnitFunc trans_func);
-
-void WinogradSufficientOutputUnit(const float *gemm_out, float *output_data, float *tmp_data,
-                                  OutputTransFucParam *out_trans_func_param, OutputTransformUnitFunc trans_func);
-
-void WinogradInSufficientOutputUnit(const float *gemm_out, float *output_data, float *insufficient_tmp_data,
-                                    float *tmp_data, OutputTransFucParam *out_trans_func_param,
-                                    OutputTransformUnitFunc trans_func);
-
-void WinogradInputTransform(const float *input_data, float *trans_input, float *tmp_data, float *insufficient_tmp_data,
-                            InputTransFucParam *input_trans_fuc_param, InputTransformUnitFunc input_trans_func);
-
-void WinogradOutputTransform(const float *gemm_out, float *tmp_out_data, float *tmp_data, float *insufficient_tmp_data,
-                             OutputTransFucParam *out_trans_func_param, OutputTransformUnitFunc output_trans_func);
+void WinogradOutputTransform(const float *gemm_out, float *tmp_out_data, float *tmp_data, int cal_num,
+                             int out_tile_index, int output_unit_num, ConvParameter *conv_param,
+                             OutputTransformUnitFunc output_trans_func);
 
 // for fp32 convolution 3x3 filter/input/output transform
 void Conv3x3Fp32InputUnit(const float *tmp_data, float *trans_input_data, size_t step);
@@ -98,4 +82,4 @@ void Conv3x3Uint8OutputUnit(const int32_t *gemm_out, const int32_t *bias_data, u
 void Conv3x3Uint8OutputTransform(const int32_t *gemm_out, uint8_t *out_data, const int32_t *bias_data, int start_index,
                                  int real_cal_num, int out_w_block, ConvParameter *conv_param);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_WINOGRAD_TRANSFORM_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_WINOGRAD_TRANSFORM_H_

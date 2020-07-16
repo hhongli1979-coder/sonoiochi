@@ -27,6 +27,7 @@ constexpr int TILE_NUM = 8;
 
 struct ConvParameter {
   OpParameter op_parameter;
+  QuantArg quant_arg_;
   int kernel_h_;
   int kernel_w_;
   int stride_h_;
@@ -50,7 +51,8 @@ struct ConvParameter {
   int output_w_;
   int output_channel_;
   int thread_num_;
-  QuantArg quant_arg_;
+  int input_unit_;
+  int output_unit_;
   bool is_relu_;
   bool is_relu6_;
 };

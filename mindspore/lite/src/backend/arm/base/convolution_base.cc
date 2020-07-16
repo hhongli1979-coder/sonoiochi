@@ -28,7 +28,9 @@
 #include "src/backend/arm/int8/convolution_depthwise_int8.h"
 #include "schema/model_generated.h"
 #include "src/kernel_factory.h"
+#include "include/errorcode.h"
 
+using namespace mindspore::lite;
 using mindspore::lite::KernelRegistrar;
 using mindspore::schema::ActivationType;
 using mindspore::schema::PadMode;
@@ -45,47 +47,22 @@ int ConvolutionBaseCPUKernel::Init() {
   conv_param_->input_channel_ = this->inputs_.front()->shape().at(kNHWC_C);
   conv_param_->output_batch_ = this->outputs_.front()->shape().at(kNHWC_N);
   conv_param_->output_h_ = this->outputs_.front()->shape().at(kNHWC_H);
-  conv_param_->output_w_ = this->inputs_.front()->shape().at(kNHWC_W);
-  conv_param_->output_channel_ = this->inputs_.at(kWeightIndex)->shape().at(kNHWC_N);
-
-  auto input_tensor = inputs_.at(kInputIndex);
-  auto ret = CheckLayout(input_tensor);
-  if (ret != 0) {
-    MS_LOG(ERROR) << "Check layout failed.";
-    return -1;
-  }
-  return 0;
+  conv_param_->output_w_ = this->outputs_.front()->shape().at(kNHWC_W);
+  conv_param_->output_channel_ = this->outputs_.front()->shape().at(kNHWC_C);
+  return RET_OK;
 }
 
 int ConvolutionBaseCPUKernel::CheckLayout(tensor::Tensor *input_tensor) {
-  // input format should be NHWC, if not, transpose it.
-  // todo
-  int in_batch = conv_param_->input_batch_;
-  int in_h = conv_param_->input_h_;
-  int in_w = conv_param_->input_w_;
-  int in_channel = conv_param_->input_channel_;
-  auto ori_input = input_tensor->Data();
   auto data_type = input_tensor->data_type();
   auto input_format = input_tensor->GetFormat();
-  // input format must be NHWC or NCHW or NC4HW4
-  MS_ASSERT(input_format == schema::Format_NHWC || input_format == schema::Format_NC4HW4 ||
-            input_format == schema::Format_NCHW);
-
-  FormatConvertOption option;
-  if (input_format == schema::Format_NCHW) {
-    option = NCHWToNHWC4;
-  } else if (input_format == schema::Format_NC4HW4) {
-    option = NC4HW4ToNHWC4;
-  } else {
-    option = NHWCToNHWC4;
-  }
+  schema::Format execute_format = schema::Format_NHWC4;
   input_tensor->SetFormat(schema::Format_NHWC);
-  convert_func_ = LayoutTransform(data_type, option, ori_input, nhwc4_input_, in_batch, in_h * in_w, in_channel);
+  convert_func_ = LayoutTransform(data_type, input_format, execute_format);
   if (convert_func_ == nullptr) {
     MS_LOG(ERROR) << "layout convert func is nullptr.";
-    return -1;
+    return RET_ERROR;
   }
-  return 0;
+  return RET_OK;
 }
 
 void InitConvParam(ConvParameter *conv_param) {

@@ -24,47 +24,16 @@
 #include "src/ir/tensor.h"
 
 namespace mindspore::kernel {
-enum FormatConvertOption {
-  NHWCToNCHW = 0,
-  NHWCToNHWC4,
-  NHWCToNC4HW4,
-  NHWCToNC8HW8,
-  NHWCToNC16HW16,
-  NC4HW4ToNHWC,
-  NC4HW4ToNHWC4,
-  NC8HW8ToNHWC,
-  NC16HW16ToNHWC,
-  NCHWToNHWC,
-  NCHWToNHWC4,
-  NCHWToNC4HW4,
-  NCHWToNC8HW8,
-  NCHWToNC16HW16,
-  NC4HW4ToNCHW,
-  NC8HW8ToNCHW,
-  NC16HW16ToNCHW,
-  NC4HW4ToNC8HW8,
-  NC4HW4ToNC16HW16,
-  NC8HW8ToNC4HW4,
-  NC16HW16ToNC4HW4,
-  NC8HW8ToNC16HW16,
-  NC16HW16ToNC8HW8,
-  OPTION_UNKNOWN = 99
-};
-
 typedef void (*LayoutConvertor)(const void *src, void *dst, int batch, int plane, int channel);
 #ifdef ENABLE_FP16
-LayoutConvertor LayoutTransformFp16(FormatConvertOption option, const void *src, void *dst, int batch, int plane,
-                                    int channel);
+LayoutConvertor LayoutTransformFp16(schema::Format src_format, schema::Format dst_format);
 #endif
 
-LayoutConvertor LayoutTransformFp32(FormatConvertOption option, const void *src, void *dst, int batch, int plane,
-                                    int channel);
+LayoutConvertor LayoutTransformFp32(schema::Format src_format, schema::Format dst_format);
 
-LayoutConvertor LayoutTransformInt8(FormatConvertOption option, const void *src, void *dst, int batch, int plane,
-                                    int channel);
+LayoutConvertor LayoutTransformInt8(schema::Format src_format, schema::Format dst_format);
 
-LayoutConvertor LayoutTransform(TypeId data_type, FormatConvertOption option, const void *src, void *dst, int batch,
-                                int plane, int channel);
+LayoutConvertor LayoutTransform(TypeId data_type, schema::Format src_format, schema::Format dst_format);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_LAYOUT_TRANSFORM_H_

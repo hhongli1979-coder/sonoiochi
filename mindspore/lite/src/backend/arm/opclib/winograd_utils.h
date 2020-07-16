@@ -28,7 +28,7 @@
 using InputTransformUnitFunc = void (*)(const float *src_data, float *dst_data, int src_step, int dst_step);
 using OutputTransformUnitFunc = void (*)(const float *src_data, float *dst_data, int src_step, int dst_step);
 
-struct InputTransFucParam {
+struct TransFucParam {
   int input_unit_;
   int in_channel_block_num_;
   int in_channel_;
@@ -36,33 +36,13 @@ struct InputTransFucParam {
   int pad_w_;
   int input_h_;
   int input_w_;
-  int output_unit_;
-  int out_cal_num_;
-  int out_w_block_num_;
-  int out_z_step_;
-  int src_per_compute_unit_offset_;
-  int dst_per_compute_unit_offset_;
-  int interval_x_s_;
-  int interval_x_e_;
-  int interval_y_s_;
-  int interval_y_e_;
-};
-
-struct OutputTransFucParam {
-  int input_unit_;
-  int out_channel_block_num_;
-  int out_channel_;
   int output_h_;
   int output_w_;
-  int out_cal_num_;
+  int output_channel_;
   int output_unit_;
   int output_unit_num_;
-  int interval_x_;
-  int interval_y_;
-  int input_z_step_;
-  int out_z_step_;
-  int src_per_compute_unit_offset_;
-  int dst_per_compute_unit_offset_;
+  int out_cal_num_;
+  int out_w_block_num_;
 };
 
 void InputTransform4x4Unit(const float *src_data, float *dst_data, int src_step, int dst_step);

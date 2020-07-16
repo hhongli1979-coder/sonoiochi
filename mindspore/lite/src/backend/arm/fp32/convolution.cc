@@ -17,14 +17,20 @@
 #include "src/backend/arm/fp32/convolution.h"
 #include "schema/model_generated.h"
 #include "src/kernel_factory.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_Conv2D;
+using namespace mindspore::lite;
 
 namespace mindspore::kernel {
 int ConvolutionCPUKernel::Init() {
-  ConvolutionBaseCPUKernel::Init();
+  auto ret = ConvolutionBaseCPUKernel::Init();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "ConvolutionBase init failed.";
+    return RET_ERROR;
+  }
   int tile_num = 8;
   int inchannel_block = 4;
   int kernel_h = conv_param_->kernel_h_;
@@ -71,10 +77,17 @@ int ConvolutionCPUKernel::Init() {
   tmp_output_block_ = reinterpret_cast<float *>(malloc(tile_num * out_channel * sizeof(float)));
   auto output_tensor = outputs_.at(kOutputIndex);
   output_tensor->SetFormat(schema::Format_NHWC);
-  return 0;
+
+  auto input_tensor = inputs_.at(kInputIndex);
+  ret = CheckLayout(input_tensor);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Check layout failed.";
+    return RET_ERROR;
+  }
+  return RET_OK;
 }
 
-int ConvolutionCPUKernel::ReSize() { return 0; }
+int ConvolutionCPUKernel::ReSize() { return RET_OK; }
 
 int ConvolutionCPUKernel::Run() {
   auto input_tensor = inputs_.at(kInputIndex);
@@ -88,7 +101,7 @@ int ConvolutionCPUKernel::Run() {
 
   ConvFp32(reinterpret_cast<float *>(nhwc4_input_), packed_input_, packed_weight_,
            reinterpret_cast<float *>(bias_data_), tmp_output_block_, output_addr, conv_param_);
-  return 0;
+  return RET_OK;
 }
 
 }  // namespace mindspore::kernel
