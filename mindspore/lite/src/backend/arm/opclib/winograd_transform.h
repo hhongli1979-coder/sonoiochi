@@ -28,11 +28,8 @@
 
 #define OUPUT_UNIT 2
 
-// for fp32 winograd filter/input/output transform
-void WinogradFilterTransPrepare(float *trans_matrix, int unit, int in_channel_block_num, int out_channel_block_num);
-
-void WinogradInputTransPrepare(float *trans_matrix, InputTransFucParam *input_trans_func_param,
-                               ConvParameter *conv_param, int output_unit);
+// for fp32 winograd input/output transform
+void WinogradInputTransPrepare(InputTransFucParam *input_trans_func_param, ConvParameter *conv_param, int output_unit);
 
 void WinogradOutputTransPrepare(OutputTransFucParam *out_trans_func_param, ConvParameter *conv_param, int output_unit);
 

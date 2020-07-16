@@ -37,8 +37,9 @@ class ConvolutionWinogradCPUKernel : public ConvolutionBaseCPUKernel {
     free(trans_input_);
     free(gemm_out_);
     free(tmp_out_data_);
-    free(tmp_input_data_);
     delete trans_weight_;
+    delete input_trans_func_param_;
+    delete output_trans_func_param_;
   };
 
   int Init() override;
@@ -55,8 +56,9 @@ class ConvolutionWinogradCPUKernel : public ConvolutionBaseCPUKernel {
   float *trans_input_{};
   float *gemm_out_{};
   float *tmp_out_data_{};
-  float *tmp_input_data_{};
   Matrix *trans_weight_{};
+  InputTransFucParam *input_trans_func_param_;
+  OutputTransFucParam *output_trans_func_param_;
   InputTransformUnitFunc input_trans_func_;
   OutputTransformUnitFunc output_trans_func_;
 };

@@ -266,41 +266,28 @@ int Conv1x1Fp32(const float *input_data, const float *weight_data, float *output
 }
 
 // fp32 conv winograd
-void ConvWinogardFp32(float *input_data, float *trans_input, float *tmp_input_data, float *trans_weight,
-                      const float *bias_data, float *gemm_out, float *output_data, float *tmp_out_data, float *tmp_data,
-                      float *insufficient_tmp_data, ConvParameter *conv_param, int output_unit,
-                      InputTransformUnitFunc input_trans_func, OutputTransformUnitFunc output_trans_func) {
-  int channel_in = conv_param->input_channel_;
-  int channel_out = conv_param->output_channel_;
-  int input_h = conv_param->input_h_;
-  int input_w = conv_param->input_w_;
-  int in_channel_block_num = UP_DIV(channel_in, BLOCK);
-
-  // todo
-  // step 1 : filter transform (pre-processed offline)
-  // step 2 : input transform (online)
-  int plane_stride = in_channel_block_num * BLOCK;
-  InputTransFucParam *input_trans_func_param = new InputTransFucParam;
-  for (int i = 0; i < input_w * input_h; i++) {
-    memcpy(tmp_input_data + i * plane_stride, input_data + i * channel_in, channel_in * sizeof(float));
-  }
-  WinogradInputTransform(tmp_input_data, trans_input, tmp_data, insufficient_tmp_data, input_trans_func_param,
-                         input_trans_func);
-
-  // step 3 : gemm
-  // todo gemm
-  //  auto trans_weight_data = reinterpret_cast<float *>(trans_weight->data_);
-  //  auto trans_input_data = reinterpret_cast<float *>(trans_input->data_);
-  //  Gemm(trans_input_data, trans_weight_data, gemm_out, conv_param, bias_data);
-
-  // step 4 : output transform
-  auto out_trans_func_param = new OutputTransFucParam;
-  WinogradOutputTransPrepare(out_trans_func_param, conv_param, output_unit);
-  WinogradOutputTransform(gemm_out, tmp_out_data, tmp_data, insufficient_tmp_data, out_trans_func_param, output_trans_func);
-
-  //  unpack output data
-  //  Unpack(tmp_out_data, output_data, channel_out, output_h, output_w);
-}
+//void ConvWinogardFp32(float *trans_input, float *input_data, float *trans_weight, const float *bias_data,
+//                      float *gemm_out, float *output_data, float *tmp_out_data, float *tmp_data,
+//                      float *insufficient_tmp_data, ConvParameter *conv_param,
+//                      InputTransFucParam *input_trans_func_param, OutputTransFucParam *out_trans_func_param,
+//                      InputTransformUnitFunc input_trans_func, OutputTransformUnitFunc output_trans_func) {
+//  // todo
+//  // step 1 : filter transform (pre-processed offline)
+//  // step 2 : input transform (online)
+//  WinogradInputTransform(input_data, trans_input, tmp_data, insufficient_tmp_data, input_trans_func_param,
+//                         input_trans_func);
+//
+//  // step 3 : gemm
+//  // todo gemm
+//  //  Gemm(trans_input, trans_weight, gemm_out, conv_param, bias_data);
+//
+//  // step 4 : output transform
+//  WinogradOutputTransform(gemm_out, tmp_out_data, tmp_data, insufficient_tmp_data, out_trans_func_param,
+//                          output_trans_func);
+//
+//  //  unpack output data
+//  //  Unpack(tmp_out_data, output_data, channel_out, output_h, output_w);
+//}
 
 // fp32 conv3x3
 void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_data, float *output_data,

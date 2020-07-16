@@ -17,69 +17,24 @@
 #include "src/backend/arm/opclib/winograd_transform.h"
 
 // fp32 conv winograd
-void WinogradFilterTransPrepare(float *trans_matrix, int unit, int in_channel_block_num, int out_channel_block_num) {
-  //   auto trans_matrix_data_size =
-  //     unit * unit * in_channel_block_num * out_channel_block_num * BLOCK * BLOCK * sizeof(float);
-  //   trans_matrix->data_size_ = trans_matrix_data_size;
-  //   trans_matrix->data_ = malloc(trans_matrix_data_size);
-  //   memset(trans_matrix->data_, 0, trans_matrix_data_size);
-  //
-  //   trans_matrix->n_dim_ = 5;
-  //   trans_matrix->shape_[0] = unit * unit;
-  //   trans_matrix->shape_[1] = out_channel_block_num;
-  //   trans_matrix->shape_[2] = in_channel_block_num;
-  //   trans_matrix->shape_[3] = BLOCK;
-  //   trans_matrix->shape_[4] = BLOCK;
-  //
-  //   for (int i = 0; i < trans_matrix->n_dim_ - 1; i++) {
-  //     int stride = 1;
-  //     for (int j = i + 1; j < trans_matrix->n_dim_; j++) {
-  //       stride *= trans_matrix->shape_[j];
-  //     }
-  //     trans_matrix->stride_[i] = stride;
-  //   }
-}
+void WinogradInputTransPrepare(InputTransFucParam *input_trans_func_param, ConvParameter *conv_param, int output_unit) {
+   int out_w_block_num = UP_DIV(conv_param->output_w_, output_unit);
+   int out_h_block_num = UP_DIV(conv_param->output_h_, output_unit);
+   int out_cal_plane = out_h_block_num * out_w_block_num;
+   int out_cal_num = UP_DIV(out_cal_plane, TILE_NUM);
+   int input_unit = output_unit + conv_param->kernel_h_ - 1;
+   int in_channel_block_num = UP_DIV(conv_param->input_channel_, BLOCK);
 
-void WinogradInputTransPrepare(float *trans_matrix, InputTransFucParam *input_trans_func_param,
-                               ConvParameter *conv_param, int output_unit) {
-  // int out_w_block_num = UP_DIV(conv_param->output_w_, output_unit);
-  // int out_h_block_num = UP_DIV(conv_param->output_h_, output_unit);
-  // int out_cal_plane = out_h_block_num * out_w_block_num;
-  // int out_cal_num = UP_DIV(out_cal_plane, TILE_NUM);
-  // int input_unit = output_unit + conv_param->kernel_h_ - 1;
-  // int in_channel_block_num = UP_DIV(conv_param->input_channel_, BLOCK);
-
-  // input_trans_func_param->in_channel_ = conv_param->input_channel_;
-  // input_trans_func_param->in_channel_block_num_ = in_channel_block_num;
-  // input_trans_func_param->input_unit_ = input_unit;
-  // input_trans_func_param->input_h_ = conv_param->input_h_;
-  // input_trans_func_param->input_w_ = conv_param->input_w_;
-  // input_trans_func_param->pad_h_ = conv_param->pad_h_;
-  // input_trans_func_param->pad_w_ = conv_param->pad_w_;
-  // input_trans_func_param->output_unit_ = output_unit;
-  // input_trans_func_param->out_cal_num_ = out_cal_num;
-  // input_trans_func_param->out_w_block_num_ = out_w_block_num;
-
-  // int unit_square = input_unit * input_unit;
-  // auto trans_matrix_data_size = out_cal_num * TILE_NUM * in_channel_block_num * unit_square * BLOCK * sizeof(float);
-  // trans_matrix->data_size_ = trans_matrix_data_size;
-  // trans_matrix->data_ = malloc(trans_matrix_data_size);
-  // memset(trans_matrix->data_, 0, trans_matrix_data_size);
-
-  // trans_matrix->n_dim_ = 5;
-  // trans_matrix->shape_[0] = out_cal_num;
-  // trans_matrix->shape_[1] = TILE_NUM;
-  // trans_matrix->shape_[2] = in_channel_block_num;
-  // trans_matrix->shape_[3] = unit_square;
-  // trans_matrix->shape_[4] = BLOCK;
-
-  // for (int i = 0; i < trans_matrix->n_dim_ - 1; i++) {
-  //   int stride = 1;
-  //   for (int j = i + 1; j < trans_matrix->n_dim_; j++) {
-  //     stride *= trans_matrix->shape_[j];
-  //   }
-  //   trans_matrix->stride_[i] = stride;
-  // }
+   input_trans_func_param->in_channel_ = conv_param->input_channel_;
+   input_trans_func_param->in_channel_block_num_ = in_channel_block_num;
+   input_trans_func_param->input_unit_ = input_unit;
+   input_trans_func_param->input_h_ = conv_param->input_h_;
+   input_trans_func_param->input_w_ = conv_param->input_w_;
+   input_trans_func_param->pad_h_ = conv_param->pad_h_;
+   input_trans_func_param->pad_w_ = conv_param->pad_w_;
+   input_trans_func_param->output_unit_ = output_unit;
+   input_trans_func_param->out_cal_num_ = out_cal_num;
+   input_trans_func_param->out_w_block_num_ = out_w_block_num;
 }
 
 void WinogradOutputTransPrepare(OutputTransFucParam *out_trans_func_param, ConvParameter *conv_param, int output_unit) {
