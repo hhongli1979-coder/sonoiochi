@@ -49,6 +49,7 @@ namespace transforms {
 
 // Transform Op classes (in alphabetical order)
 class OneHotOperation;
+class PreBuiltOperation;
 class TypeCastOperation;
 
 /// \brief Function to create a OneHot TensorOperation.
@@ -77,6 +78,20 @@ class OneHotOperation : public TensorOperation {
 
  private:
   float num_classes_;
+};
+
+class PreBuiltOperation : public TensorOperation {
+ public:
+  PreBuiltOperation(std::shared_ptr<TensorOp> tensor_op);
+
+  ~PreBuiltOperation() = default;
+
+  std::shared_ptr<TensorOp> Build() override;
+
+  Status ValidateParams() override;
+
+ private:
+  std::shared_ptr<TensorOp> op_;
 };
 
 class TypeCastOperation : public TensorOperation {

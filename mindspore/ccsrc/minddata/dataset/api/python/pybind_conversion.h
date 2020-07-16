@@ -1,0 +1,33 @@
+#include "pybind11/pybind11.h"
+#include "pybind11/stl.h"
+#include "pybind11/stl_bind.h"
+#include "minddata/dataset/include/datasets.h"
+#include "minddata/dataset/include/transforms.h"
+#include "minddata/dataset/api/python/pybind_register.h"
+#include "minddata/dataset/kernels/py_func_op.h"
+
+namespace py = pybind11;
+
+namespace mindspore {
+namespace dataset {
+float toFloat(const py::handle &handle);
+
+int toInt(const py::handle &handle);
+
+bool toBool(const py::handle &handle);
+
+std::string toString(const py::handle &handle);
+
+std::set<std::string> toStringSet(const std::optional<py::list> list);
+
+std::map<std::string, int32_t> toStringMap(const std::optional<py::dict> dict);
+
+std::vector<std::string> toStringVector(const std::optional<py::list> list);
+
+std::vector<std::shared_ptr<api::TensorOperation>> toTensorOperations(std::optional<py::list> operations);
+
+std::vector<std::shared_ptr<api::Dataset>> toDataset(py::list datasets);
+
+ShuffleMode toShuffleMode(const int32_t shuffle);
+}  // namespace dataset
+}  // namespace mindspore
