@@ -18,14 +18,16 @@
 #include "src/backend/arm/opclib/winograd_transform.h"
 
 extern "C" {
+#ifdef ENABLE_ARM
+void IndirectGemmInt16to32_8x4(int32_t *dst, const int16_t *src, const int16_t *weight, size_t ic8, size_t oc4,
+                               size_t offset);
+#endif
 #ifdef ENABLE_ARM64
 #ifdef ENABLE_FP16
 void IndirectGemmFp16_16x8(float16_t *output, float16_t *input, float16_t *weight, float16_t *bias, size_t step,
                            size_t ic4, size_t oc8, size_t offset, size_t mode, size_t writeC4, size_t relu,
                            size_t relu6);
 #endif
-void IndirectGemmInt16to32_8x4(int32_t *dst, const int16_t *src, const int16_t *weight, size_t ic8, size_t oc4,
-                               size_t offset);
 void IndirectGemmInt8_24x4_dp(uint8_t *dst, const int8_t *src, const int8_t *weight, const int32_t *bias, size_t ksize,
                               size_t ic4, size_t output_channel, size_t offset, const int32_t *input_sum,
                               size_t act_min, size_t act_max, size_t out_zp, size_t out_multiplier, size_t shift_before,

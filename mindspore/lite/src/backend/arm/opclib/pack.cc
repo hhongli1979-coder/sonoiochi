@@ -379,6 +379,7 @@ void Im2ColPackUnitInt8(uint8_t *input_data, int8_t *packed_input, int real_cal_
   int ic4 = UP_DIV(in_channel, C4NUM);
   int out_w = conv_param->output_w_;
   int channel_block = UP_DIV(in_channel, C4NUM);
+  int block_size = kernel_h * kernel_w;
 
   for (int i = 0; i < real_cal_num; i++) {
     int block_start = block_index + i;
@@ -408,14 +409,14 @@ void Im2ColPackUnitInt8(uint8_t *input_data, int8_t *packed_input, int real_cal_
       }    // kernel_w loop
     }      // kernel_h loop
     int32_t input_accumulator = 0;
-    int block_size = kernel_h * kernel_w;
     for (int j = 0; j < block_size; j++) {
       int block_offset = j * tile_num * ic4 * C4NUM + i * C4NUM;
       for (int c = 0; c < ic4; c++) {
         int ic4_offset = block_offset + c * tile_num * C4NUM;
-        for (int k = 0; k < C4NUM; k++) {
-          input_accumulator += (packed_input + ic4_offset + k)[0];
-        }
+        input_accumulator += (packed_input + ic4_offset)[0];
+        input_accumulator += (packed_input + ic4_offset)[1];
+        input_accumulator += (packed_input + ic4_offset)[2];
+        input_accumulator += (packed_input + ic4_offset)[3];
       }
     }
     input_sum[i] = input_accumulator * filter_zp;

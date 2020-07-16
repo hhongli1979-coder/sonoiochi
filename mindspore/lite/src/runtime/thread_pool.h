@@ -42,7 +42,7 @@ typedef struct {
 #endif
 
 constexpr int kSingleThreadMaxTask = 2;
-using TvmEnv = TVMParallelGroupEnv;
+using TvmEnv = LiteParallelGroupEnv;
 using WorkFun = std::function<int(int, TvmEnv *, void *)>;
 using TaskParam = struct Param {
   void *cdata;

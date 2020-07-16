@@ -61,7 +61,7 @@ int ScaleCPUKernel::Init() {
     return -1;
   }
   if (inputs_.size() == 3) {
-    if ((inputs_.at(2))->shape().back() != param->channel_ || (inputs_.at(2))->shape().size() > 0) {
+    if ((inputs_.at(2))->shape().back() != param->channel_ || (inputs_.at(2))->shape().size() > 2) {
       MS_LOG(ERROR) << "offset shape illegal.";
       return -1;
     }
