@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_OPENCL_MAXPOOLING_H_
-#define MINDSPORE_LITE_SRC_BACKEND_OPENCL_MAXPOOLING_H_
+#ifndef MINDSPORE_LITE_SRC_BACKEND_OPENCL_POOLING_H_
+#define MINDSPORE_LITE_SRC_BACKEND_OPENCL_POOLING_H_
 
 #include <vector>
 #include "ir/anf.h"
@@ -25,14 +25,14 @@
 
 namespace mindspore {
 namespace kernel {
-class MaxPoolingOpenCLKernel : public LiteKernel {
+class PoolingOpenCLKernel : public LiteKernel {
  public:
-  explicit MaxPoolingOpenCLKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                                       const std::vector<tensor::Tensor *> &outputs)
+  explicit PoolingOpenCLKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+                               const std::vector<tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs) {
     parameter_ = (PoolingParameter *)parameter;
   };
-  ~MaxPoolingOpenCLKernel() override{};
+  ~PoolingOpenCLKernel() override{};
   void InitKernel(const CNodePtr &kernel_node);
 
   int Init() override;
@@ -47,4 +47,4 @@ class MaxPoolingOpenCLKernel : public LiteKernel {
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_OPENCL_MAXPOOLING_H_
+#endif  // MINDSPORE_LITE_SRC_BACKEND_OPENCL_POOLING_H_
