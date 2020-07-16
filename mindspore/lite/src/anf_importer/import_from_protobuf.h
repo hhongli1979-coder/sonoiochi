@@ -59,7 +59,7 @@ class AnfImporterFromProtobuf : public AnfImporter {
   bool ObtainCNodeAttrInTypeForm(const PrimitivePtr &prim,
                                  const std::string &attr_name,
                                  const onnx::TensorProto &attr_tensor);
-  bool ObtainCNodeAttrInScalarForm(const PrimitivePtr &prim,
+  ValuePtr ObtainCNodeAttrInScalarForm(const PrimitivePtr &prim,
                                    const std::string &attr_name,
                                    const onnx::TensorProto &attr_tensor);
   bool ObtainCNodeAttrInTensorForm(const PrimitivePtr &prim,
@@ -76,7 +76,7 @@ class AnfImporterFromProtobuf : public AnfImporter {
                                 const onnx::TensorProto &attr_tensor);
   bool ObtainValueNodeInTypeForm(const std::string &value_node_name,
                                  const onnx::TensorProto &attr_tensor);
-  AbstractBasePtr GetAbstractForCNode(const onnx::AttributeProto &attr_proto);
+  std::shared_ptr<abstract::AbstractTuple> GetAbstractForCNode(const onnx::AttributeProto &attr_proto);
 
  private:
   std::string producer_name_;
