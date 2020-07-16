@@ -32,6 +32,22 @@ void MatrixAdd(const float *a_ptr, const float *b_ptr, float *dst, size_t a_stri
   return;
 }
 
+
+void MatrixSub(const float *a_ptr, const float *b_ptr, float *dst, size_t a_stride, size_t b_stride, size_t c_stride,
+               size_t row, size_t col) {
+    for (int r = 0; r < row; r++) {
+        for (int c = 0; c < col; c++) {
+            int a_index = c * a_stride + r * C4NUM;
+            int b_index = c * b_stride + r * C4NUM;
+            int c_index = c * c_stride + r * C4NUM;
+            for (int i = 0; i < C4NUM; i++) {
+                dst[c_index + i] = a_ptr[a_index + i] - b_ptr[b_index + i];
+            }
+        }
+    }
+    return;
+}
+
 void IndirectGemmFp32_8x8(float *output, const float *input, const float *weight, const float *bias, size_t step,
                           size_t ic4, size_t output_channel, size_t offset, size_t mode, size_t writeC4, size_t relu,
                           size_t relu6) {
@@ -112,20 +128,6 @@ void PostConvFuncFp32C4(float *out_ptr, const float *bias_ptr, size_t oc4, size_
   return;
 }
 
-void MatrixSub(const float *a_ptr, const float *b_ptr, float *dst, size_t a_stride, size_t b_stride, size_t c_stride,
-               size_t row, size_t col) {
-  for (int r = 0; r < row; r++) {
-    for (int c = 0; c < col; c++) {
-      int a_index = c * a_stride + r * C4NUM;
-      int b_index = c * b_stride + r * C4NUM;
-      int c_index = c * c_stride + r * C4NUM;
-      for (int i = 0; i < C4NUM; i++) {
-        dst[c_index + i] = a_ptr[a_index + i] - b_ptr[b_index + i];
-      }
-    }
-  }
-  return;
-}
 
 void MatrixMultiAdd(float *c11, float *c12, float *c21, float *c22, float *x_ptr, size_t row, size_t col,
                     size_t c_stride, size_t x_stride) {
