@@ -427,6 +427,14 @@ ReverseParameter *PopulateReverseParameter(const schema::Primitive *primitive) {
   return parameter.release();
 }
 
+StackParameter *PopulateStackParam(const schema::Primitive *primitive) {
+  StackParameter *parameter = new StackParameter();
+  auto param = primitive->value_as_Stack();
+  parameter->op_parameter_.type = primitive->value_type();
+  parameter->axis_ = param->axis();
+  return parameter;
+}
+
 OpParameter *PopulateParameter(const schema::Primitive *primitive) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_type = primitive->value_type();
@@ -502,6 +510,8 @@ OpParameter *PopulateParameter(const schema::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulateBroadcastToParam(primitive));
     case schema::PrimitiveType_Reverse:
       return reinterpret_cast<OpParameter *>(PopulateReverseParameter(primitive));
+    case schema::PrimitiveType_Stack:
+      return reinterpret_cast<OpParameter *>(PopulateStackParam(primitive));
     default:
       break;
   }
