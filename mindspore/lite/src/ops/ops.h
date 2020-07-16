@@ -430,5 +430,12 @@ class TopK : public Primitive {
   const schema::TopK *GetAttribute() const { return this->primitive->value_as_TopK(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
+
+class Scale : public Primitive {
+ public:
+  explicit Scale(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::Scale *GetAttribute() const { return this->primitive->value_as_Scale(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
+};
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_OPS_OPS_H_

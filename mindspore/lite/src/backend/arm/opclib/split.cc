@@ -27,14 +27,8 @@ int DoSplit(float *in_data, float **out_data, int *input_shape, SplitParameter *
   int n_dims = split_param->n_dims_;
   int in_stride = strides[split_dim];
 
-  int *output_strides = new (std::nothrow) int[num_split];
-  if (output_strides == nullptr) {
-    return -1;
-  }
-  int *output_strides_byte = new (std::nothrow) int[num_split];
-  if (output_strides_byte == nullptr) {
-    return -1;
-  }
+  int output_strides[20];
+  int output_strides_byte[20];
   int size_float = (int)sizeof(float);
   for (int i = 0; i < num_split; i++) {
     output_strides[i] = split_sizes[i] * in_stride;
@@ -51,7 +45,5 @@ int DoSplit(float *in_data, float **out_data, int *input_shape, SplitParameter *
       src += output_strides[j];
     }
   }
-  delete[] output_strides;
-  delete[] output_strides_byte;
   return 0;
 }

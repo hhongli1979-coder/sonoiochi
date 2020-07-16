@@ -25,27 +25,27 @@
 
 using mindspore::schema::PrimitiveType_Add;
 using mindspore::schema::PrimitiveType_Div;
+using mindspore::schema::PrimitiveType_Equal;
+using mindspore::schema::PrimitiveType_FloorDiv;
+using mindspore::schema::PrimitiveType_FloorMod;
+using mindspore::schema::PrimitiveType_Greater;
+using mindspore::schema::PrimitiveType_GreaterEqual;
+using mindspore::schema::PrimitiveType_Less;
+using mindspore::schema::PrimitiveType_LessEqual;
 using mindspore::schema::PrimitiveType_LogicalAnd;
 using mindspore::schema::PrimitiveType_LogicalOr;
 using mindspore::schema::PrimitiveType_Maximum;
 using mindspore::schema::PrimitiveType_Minimum;
 using mindspore::schema::PrimitiveType_Mul;
-using mindspore::schema::PrimitiveType_Sub;
-using mindspore::schema::PrimitiveType_FloorMod;
-using mindspore::schema::PrimitiveType_FloorDiv;
-using mindspore::schema::PrimitiveType_SquaredDifference;
-using mindspore::schema::PrimitiveType_Equal;
 using mindspore::schema::PrimitiveType_NotEqual;
-using mindspore::schema::PrimitiveType_Less;
-using mindspore::schema::PrimitiveType_LessEqual;
-using mindspore::schema::PrimitiveType_Greater;
-using mindspore::schema::PrimitiveType_GreaterEqual;
+using mindspore::schema::PrimitiveType_SquaredDifference;
+using mindspore::schema::PrimitiveType_Sub;
 
 namespace mindspore::kernel {
 class ArithmeticCPUKernel : public LiteKernel {
   typedef int (*ArithmeticRun)(float *input0, float *input1, float *output, int element_size);
   typedef int (*ArithmeticBroadcastRun)(float *input0, float *input1, float *tile_input0, float *tile_input1,
-                                         float *output, int element_size, ArithmeticParameter *param);
+                                        float *output, int element_size, ArithmeticParameter *param);
 
  public:
   explicit ArithmeticCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
