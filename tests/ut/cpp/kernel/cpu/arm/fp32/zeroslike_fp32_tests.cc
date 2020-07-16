@@ -31,7 +31,6 @@ TEST_F(TestZerosLikeFp32, ZerosLikeTest1) {
   float out[in.size()];
   ApproximateZerosLike(in.data(), out, in.size());
   CompareOutputData(out, except_out.data(), except_out.size(), 0.000001);
-  delete[] out;
 }
 
 }  // namespace mindspore

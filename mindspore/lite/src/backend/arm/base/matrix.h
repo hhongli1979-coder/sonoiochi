@@ -18,6 +18,7 @@
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_MATRIX_H_
 
 #include <stdlib.h>
+#include "src/backend/arm/opclib/winograd_utils.h"
 
 namespace mindspore::kernel {
 struct Matrix {

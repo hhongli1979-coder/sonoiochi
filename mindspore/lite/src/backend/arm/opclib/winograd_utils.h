@@ -21,7 +21,7 @@
 #include <arm_neon.h>
 #endif
 #include "src/backend/arm/opclib/matrix_table.h"
-#include "src/backend/arm/opclib/conv.h"
+#include "src/backend/arm/opclib/conv_parameter.h"
 
 #define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
 

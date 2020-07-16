@@ -209,7 +209,6 @@ void WinogradInputTransform(const float *input_data, float *trans_input, float *
   int input_h = input_trans_fuc_param->input_h_;
   int input_w = input_trans_fuc_param->input_w_;
 
-  float *trans_input_data = trans_input;
   for (int i = 0; i < out_cal_num; i++) {
     int out_tile_index = i * TILE_NUM;
     int cal_num = out_cal_num - i * TILE_NUM;
@@ -241,9 +240,9 @@ void WinogradInputTransform(const float *input_data, float *trans_input, float *
       input_trans_fuc_param->interval_y_e_ = interval_y_e;
 
       if (interval_x == input_unit && interval_y == input_unit) {
-        WinogradSufficientInputUnit(input_data, tmp_data, trans_input_data, input_trans_fuc_param, input_trans_func);
+        WinogradSufficientInputUnit(input_data, tmp_data, trans_input, input_trans_fuc_param, input_trans_func);
       } else {
-        WinogradInsufficientInputUnit(input_data, insufficient_tmp_data, tmp_data, trans_input_data,
+        WinogradInsufficientInputUnit(input_data, insufficient_tmp_data, tmp_data, trans_input,
                                       input_trans_fuc_param, input_trans_func);
       }
     }  // cal_tile_num loop

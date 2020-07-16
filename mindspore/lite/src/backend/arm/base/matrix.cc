@@ -15,7 +15,7 @@
  */
 
 #include "src/backend/arm/base/matrix.h"
-#include "src/backend/arm/opclib/winograd_utils.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::kernel {
 Matrix *TransformMatrixGenerator(int m, int k) {
@@ -56,7 +56,8 @@ void ChooseMatrixG(Matrix *matrix_g, Matrix *matrix_gt) {
     MatrixG8x7(matrix_g_data);
     MatrixGT7x8(matrix_gt_data);
   } else {
-    printf("Unsupported input unit or kernel unit.");
+    MS_LOG(ERROR) << "Unsupported input unit or kernel unit.";
+    return;
   }
 }
 

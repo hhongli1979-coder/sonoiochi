@@ -27,6 +27,8 @@
 #include "src/backend/arm/opclib/strassen_matmul.h"
 #include "src/backend/arm/opclib/winograd_utils.h"
 
+using TmpBufferAddress = float *;
+
 // fp32 convolution common (im2col+gemm)
 void ConvFp32(float *input_data, float *packed_input, float *packed_weight, const float *bias_data,
               float *tmp_out_block, float *output_data, ConvParameter *conv_param);
@@ -36,11 +38,16 @@ int Conv1x1Fp32(const float *input_data, const float *weight_data, float *output
                 StrassenMatMulParameter matmul_param);
 
 // fp32 convolution winograd
-//void ConvWinogardFp32(float *trans_input, float *input_data, float *trans_weight, const float *bias_data,
+// todo
+// void ConvWinogardFp32(float *trans_input, float *input_data, float *trans_weight, const float *bias_data,
 //                      float *gemm_out, float *output_data, float *tmp_out_data, float *tmp_data,
 //                      float *insufficient_tmp_data, ConvParameter *conv_param,
 //                      InputTransFucParam *input_trans_func_param, OutputTransFucParam *out_trans_func_param,
 //                      InputTransformUnitFunc input_trans_func, OutputTransformUnitFunc output_trans_func);
+void ConvWinogardFp32(float *input_data, float *trans_weight, const float *bias_data, float *output_data,
+                      TmpBufferAddress *buffer_list, ConvParameter *conv_param,
+                      InputTransFucParam *input_trans_func_param, OutputTransFucParam *out_trans_func_param,
+                      InputTransformUnitFunc input_trans_func, OutputTransformUnitFunc output_trans_func);
 
 // fp32 conv3x3
 void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_data, float *output_data,
