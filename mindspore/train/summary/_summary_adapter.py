@@ -213,6 +213,9 @@ def _fill_tensor_summary(tag: str, np_value, summary_tensor):
         Summary, return tensor summary content.
     """
     logger.debug(f"Set({tag}) the tensor summary value")
+    if len(np_value.shape) > 3:
+        np_value = np_value.mean(axis=tuple(range(len(np_value.shape) - 3)))
+        logger.info(f'The tensor(shape={np_value.shape}) has been reduce to hold the last three dimensions.')
     # get tensor dtype
     tensor_dtype = _nptype_to_prototype(np_value)
     summary_tensor.data_type = DataType.Value(tensor_dtype)
