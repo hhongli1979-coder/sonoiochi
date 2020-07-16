@@ -369,11 +369,11 @@ bool AnfImporterFromProtobuf::GetAttrValueForCNode(const PrimitivePtr &prim, con
   string type;
   std::size_t pos(0) ;
   if ((pos = ref_attr_name.find("scalar:")) != std::string::npos) {
-      type = ref_attr_name.substr(pos);
+      type = ref_attr_name.substr(0, string("scalar:").length()-1);
   } else if ((pos = ref_attr_name.find("type：")) != std::string::npos) {
-      type = ref_attr_name.substr(pos);
+      type = ref_attr_name.substr(0, string("type：").length()-1);
   } else if ((pos = ref_attr_name.find("tensor：")) != std::string::npos) {
-      type = ref_attr_name.substr(pos);
+      type = ref_attr_name.substr(0, string("tensor：").length()-1);
   }
   std::unordered_map <std::string, ValuePtr> kv;
   for(int i=0; i<attr_proto.tensors_size(); i++) {
@@ -385,6 +385,7 @@ bool AnfImporterFromProtobuf::GetAttrValueForCNode(const PrimitivePtr &prim, con
           case FORM_PARSE_SCALAR: {
               auto res = ObtainCNodeAttrInScalarForm(prim, attr_name, attr_tensor);
               kv.insert(std::pair<string, ValuePtr>(attr_tensor.name(), res));
+              break;
           }
           case FORM_PARSE_TENSOR: {
               return ObtainCNodeAttrInTensorForm(prim, attr_name, attr_tensor);
@@ -519,12 +520,11 @@ std::shared_ptr<abstract::AbstractTuple> AnfImporterFromProtobuf::GetAbstractFor
     for (int i = 0; i < attr_tensor.dims_size(); ++i) {
       shape_vec.push_back(attr_tensor.dims(i));
     }
-    tensor::TensorPtr tensor_info =
-            std::make_shared<tensor::Tensor>(kDefaultValueSwitchMap[attr_tensor.data_type()], shape_vec);
-    MS_EXCEPTION_IF_NULL(tensor_info);
-    auto abstract = tensor_info->ToAbstract();
-    MS_EXCEPTION_IF_NULL(abstract);
-    kv.insert(std::pair<string, abstract::AbstractBasePtr>(attr_tensor.name(), abstract));
+    auto abstractBase = std::make_shared<abstract::AbstractBase>();
+    MS_EXCEPTION_IF_NULL(abstractBase);
+    abstractBase->set_type(std::make_shared<Type>(kDefaultValueSwitchMap[attr_tensor.data_type()]));
+    abstractBase->set_shape(std::make_shared<abstract::Shape>(shape_vec));
+    kv.insert(std::pair<string, abstract::AbstractBasePtr>(attr_tensor.name(), abstractBase));
   }
   return ParserAttrShape(attr_proto.ref_attr_name(), kv);
 }
