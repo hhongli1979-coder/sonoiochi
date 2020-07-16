@@ -31,6 +31,7 @@
 #include "backend/arm/opclib/expandDims.h"
 #include "backend/arm/opclib/arithmetic_self.h"
 #include "schema/model_generated.h"
+#include "schema/op_generated.h"
 #include "backend/arm/opclib/pad.h"
 #include "utils/log_adapter.h"
 #include "backend/arm/opclib/fill.h"
@@ -43,10 +44,11 @@
 #include "backend/arm/opclib/fill.h"
 #include "backend/arm/opclib/floor.h"
 #include "backend/arm/opclib/transpose.h"
-// #include "backend/arm/opclib/split.h"
+#include "backend/arm/opclib/split.h"
 #include "backend/arm/opclib/squeeze.h"
 #include "backend/arm/opclib/gather.h"
 #include "backend/arm/opclib/reverse.h"
+#include "backend/arm/opclib/scale.h"
 
 namespace mindspore::kernel {
 FillParameter *PopulateFillParam(const schema::Primitive *primitive) {
@@ -374,6 +376,22 @@ SqueezeParameter *PopulateSqueezeParameter(const schema::Primitive *primitive) {
   std::unique_ptr<SqueezeParameter> parameter = std::make_unique<SqueezeParameter>();
   parameter->op_parameter_.type = primitive->value_type();
   auto param = primitive->value_as_Squeeze();
+  return parameter.release();
+}
+
+ScaleParameter *PopulateScaleParameter(const schema::Primitive *primitive) {
+  std::unique_ptr<ScaleParameter> parameter = std::make_unique<ScaleParameter>();
+  parameter->op_parameter_.type = primitive->value_type();
+  auto param = primitive->value_as_Scale();
+  // NCHW todo use enum
+  if (param->format() == mindspore::lite::Format_NCHW) {
+    parameter->axis_ = 1;
+    parameter->num_axis_ = 1;
+  } else if (param->format() == mindspore::lite::Format_NHWC) {
+    parameter->axis_ = 3;
+    parameter->num_axis_ = 1;
+  }
+
   return parameter.release();
 }
 

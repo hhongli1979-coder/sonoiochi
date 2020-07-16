@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SPLIT_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SPLIT_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SPLIT_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SPLIT_H_
 
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
@@ -32,7 +32,6 @@ class SplitCPUKernel : public LiteKernel {
   ~SplitCPUKernel() override = default;
 
   int Init() override;
-  int InferShape();
   int ReSize() override;
   int Run() override;
 
@@ -40,4 +39,4 @@ class SplitCPUKernel : public LiteKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SPLIT_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SPLIT_H_

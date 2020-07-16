@@ -433,6 +433,13 @@ class TopK : public Primitive {
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
+class Scale : public Primitive {
+ public:
+  explicit Scale(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::Scale *GetAttribute() const { return this->primitive->value_as_Scale(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
+};
+
 class Stack : public Primitive {
  public:
   explicit Stack(schema::Primitive *primitive) : Primitive(primitive){};
