@@ -287,6 +287,14 @@ if (EXISTS ${CMAKE_SOURCE_DIR}/mindspore/dataset)
     )
 endif ()
 
+if (EXISTS ${CMAKE_SOURCE_DIR}/mindspore/c_dataset)
+    install(
+        DIRECTORY ${CMAKE_SOURCE_DIR}/mindspore/c_dataset
+        DESTINATION ${INSTALL_PY_DIR}
+        COMPONENT mindspore
+    )
+endif ()
+
 if (ENABLE_SERVING)
     install(
         TARGETS ms_serving
