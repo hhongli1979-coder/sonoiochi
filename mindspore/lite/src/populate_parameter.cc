@@ -48,6 +48,7 @@
 #include "backend/arm/opclib/gather.h"
 #include "backend/arm/opclib/reverse.h"
 #include "backend/arm/opclib/scale.h"
+#include "backend/arm/opclib/gatherNd.h"
 
 namespace mindspore::kernel {
 FillParameter *PopulateFillParam(const schema::Primitive *primitive) {
@@ -402,6 +403,14 @@ GatherParameter *PopulateGatherParameter(const schema::Primitive *primitive) {
   return parameter.release();
 }
 
+GatherNdParameter *PopulateGatherNdParameter(const schema::Primitive *primitive) {
+  GatherNdParameter *parameter = new (std::nothrow) GatherNdParameter();
+  MS_ASSERT(paramter != nullptr);
+  auto gatherNd_attr = primitive->value_as_GatherNd();
+  parameter->batchDims_ = gatherNd_attr->batchDims();
+  return parameter;
+}
+
 SliceParameter *PopulateSliceParam(const schema::Primitive *primitive) {
   SliceParameter *parameter = new SliceParameter();
   auto param = primitive->value_as_Slice();
@@ -521,6 +530,8 @@ OpParameter *PopulateParameter(const schema::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(new ArithmeticSelfParameter());
     case schema::PrimitiveType_Gather:
       return reinterpret_cast<OpParameter *>(PopulateGatherParameter(primitive));
+    case schema::PrimitiveType_GatherNd:
+      return reinterpret_cast<OpParameter *>(PopulateGatherNdParameter(primitive));
     case schema::PrimitiveType_Slice:
       return reinterpret_cast<OpParameter *>(PopulateSliceParam(primitive));
     case schema::PrimitiveType_BroadcastTo:

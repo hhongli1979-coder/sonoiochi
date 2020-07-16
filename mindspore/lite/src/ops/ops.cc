@@ -71,6 +71,8 @@ Primitive *Primitive::CreatePrimitive(schema::Primitive *primitive) {
       return new lite::Reverse(const_cast<schema::Primitive *>(primitive));
     case schema::PrimitiveType_Scale:
       return new lite::Scale(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_GatherNd:
+      return new lite::GatherNd(const_cast<schema::Primitive *>(primitive));
     default:
       break;
   }

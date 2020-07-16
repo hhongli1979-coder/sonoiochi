@@ -356,6 +356,13 @@ class Gather : public Primitive {
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) const override;
 };
 
+class GatherNd : public Primitive {
+ public:
+  explicit GatherNd(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::GatherNd *GetAttribute() const { return this->primitive->value_as_GatherNd(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) const override;
+};
+
 class Slice : public Primitive {
  public:
   explicit Slice(schema::Primitive *primitive) : Primitive(primitive){};
