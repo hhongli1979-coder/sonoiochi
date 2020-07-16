@@ -16,7 +16,8 @@
 
 #include "src/ops/ops.h"
 #include "include/errorcode.h"
-
+#include "utils/log_adapter.h"
+#include "src/ir/tensor.h"
 
 namespace mindspore::lite {
 namespace

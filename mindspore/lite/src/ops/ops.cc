@@ -1,5 +1,6 @@
 
 #include "src/ops/ops.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::lite {
 Primitive *Primitive::CreatePrimitive(schema::Primitive *primitive) {

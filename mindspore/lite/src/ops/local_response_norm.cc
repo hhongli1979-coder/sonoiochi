@@ -16,6 +16,8 @@
 
 #include "src/ops/ops.h"
 #include "include/errorcode.h"
+#include "utils/log_adapter.h"
+#include "src/ir/tensor.h"
 
 namespace mindspore::lite {
 int LocalResponseNormalization::InferShape(std::vector<tensor::Tensor *> inputs_,

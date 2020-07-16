@@ -16,6 +16,8 @@
 
 #include "src/ops/ops.h"
 #include "include/errorcode.h"
+#include "utils/log_adapter.h"
+#include "src/ir/tensor.h"
 
 namespace mindspore::lite {
 int Reduce::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const {

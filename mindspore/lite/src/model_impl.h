@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_MODEL_IMPL_H
 #define MINDSPORE_LITE_SRC_MODEL_IMPL_H
 
+#include <map>
 #include "schema/model_generated.h"
 #include "src/ops/ops.h"
 

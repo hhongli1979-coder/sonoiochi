@@ -16,6 +16,8 @@
 
 #include "src/ops/ops.h"
 #include "include/errorcode.h"
+#include "utils/log_adapter.h"
+#include "src/ir/tensor.h"
 
 namespace mindspore::lite {
 void Conv2D::ConvInferShape(int input_h, int input_w, int *output_h, int *output_w) const {
