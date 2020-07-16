@@ -53,11 +53,15 @@ int SubGraphOpenCLKernel::UnInit() {
   }
 
   for (const auto tensor : inputs_) {
-    tensor->FreeData(allocator_);
+    if (tensor != nullptr) {
+      tensor->FreeData(allocator_);
+    }
   }
 
   for (const auto tensor : outputs_) {
-    tensor->FreeData(allocator_);
+    if (tensor != nullptr) {
+        tensor->FreeData(allocator_);
+    }
   }
   return 0;
 }
