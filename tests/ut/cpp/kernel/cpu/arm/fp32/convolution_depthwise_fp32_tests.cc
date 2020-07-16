@@ -20,6 +20,8 @@
 #include "common/file_utils.h"
 #include "mindspore/lite/src/backend/arm/base/convolution_base.h"
 #include "mindspore/lite/src/backend/arm/opclib/opclib.h"
+#include "mindspore/lite/src/kernel_registry.h"
+#include "mindspore/lite/src/ops/ops.h"
 
 namespace mindspore {
 class TestConvolutionDwFp32 : public UT::Common {
@@ -27,7 +29,7 @@ class TestConvolutionDwFp32 : public UT::Common {
   TestConvolutionDwFp32(){};
 };
 
-void InitConvDwSParam(ConvParameter *conv_param) {
+void InitConvDwParam(ConvParameter *conv_param) {
   conv_param->input_batch_ = 1;
   conv_param->input_h_ = 3;
   conv_param->input_w_ = 3;
@@ -54,41 +56,61 @@ void InitConvDwSParam(ConvParameter *conv_param) {
 TEST_F(TestConvolutionDwFp32, ConvDwFp32) {
   // prepare stage
   auto conv_param = new ConvParameter();
-  InitConvDwSParam(conv_param);
+  InitConvDwParam(conv_param);
 
+  // prepare input, format NHWC
   size_t input_size;
   std::string input_path = "./test_data/convDw/convDwfp32_input.bin";
   auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
 
-  // pack input
-  int IC4 = UP_DIV(conv_param->input_channel_, C4NUM);
-  int pack_input_size = C4NUM * IC4 * conv_param->input_h_ * conv_param->input_w_;
-  float *packed_input = reinterpret_cast<float *>(malloc(pack_input_size * sizeof(float)));
-  memset(packed_input, 0, pack_input_size * sizeof(float));
-  PackNHWCToNC4HW4Fp32(input_data, packed_input, conv_param->input_batch_, conv_param->input_h_ * conv_param->input_w_,
-                       conv_param->input_channel_);
+  tensor::Tensor input_tensor1;
+  input_tensor1.SetData(input_data);
+  input_tensor1.set_data_type(kNumberTypeFloat32);
+  input_tensor1.set_shape(
+    {conv_param->input_batch_, conv_param->input_h_, conv_param->input_w_, conv_param->input_channel_});
 
+  // prepare weight, format co kh kw ci, ci = 1
   size_t weight_size;
   std::string weight_path = "./test_data/convDw/convDwfp32_weight.bin";
   auto weight_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
 
-  // pack weight
-  int OC4 = UP_DIV(conv_param->output_channel_, C4NUM);
-  int pack_weight_size = C4NUM * OC4 * conv_param->kernel_h_ * conv_param->kernel_w_;
-  float *packed_weight = reinterpret_cast<float *>(malloc(pack_weight_size * sizeof(float)));
-  memset(packed_weight, 0, pack_weight_size * sizeof(float));
-  PackNCHWToNC4HW4Fp32(weight_data, packed_weight, 1, conv_param->kernel_h_ * conv_param->kernel_w_,
-                       conv_param->output_channel_);
+  tensor::Tensor input_tensor2;
+  input_tensor2.SetData(weight_data);
+  input_tensor2.set_shape({conv_param->output_channel_, conv_param->kernel_h_, conv_param->kernel_w_, 1});
 
+  // prepare bias
   auto bias_data = reinterpret_cast<float *>(malloc(conv_param->output_channel_ * sizeof(float)));
   memset(bias_data, 0, conv_param->output_channel_ * sizeof(float));
+  tensor::Tensor input_tensor3;
+  input_tensor3.SetData(bias_data);
+  input_tensor3.set_shape({conv_param->output_channel_});
 
+  std::vector<tensor::Tensor *> inputs_tensor(3);
+  inputs_tensor[0] = &input_tensor1;
+  inputs_tensor[1] = &input_tensor2;
+  inputs_tensor[2] = &input_tensor3;
+
+  // malloc output buffer, for arm cpu, format: N C4 H W 4
+  tensor::Tensor output0_tensor;
   size_t packed_output_size = conv_param->output_batch_ * C4NUM * UP_DIV(conv_param->output_channel_, C4NUM) *
                               conv_param->output_h_ * conv_param->output_w_;
   auto packed_output = new float[packed_output_size];
   memset(packed_output, 0, packed_output_size * sizeof(float));
+  output0_tensor.SetData(packed_output);
+  output0_tensor.set_shape(
+    {conv_param->output_batch_, conv_param->output_h_, conv_param->output_w_, conv_param->output_channel_});
 
-  DwConvC4(packed_input, packed_weight, bias_data, packed_output, conv_param);
+  std::vector<tensor::Tensor *> outputs_tensor;
+  outputs_tensor.push_back(&output0_tensor);
+
+  // register op
+  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, schema::PrimitiveType_DepthwiseConv2D};
+  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
+  ASSERT_NE(creator, nullptr);
+  kernel::LiteKernel *kernel = creator(inputs_tensor, outputs_tensor, (OpParameter *)conv_param, nullptr, desc);
+  ASSERT_NE(kernel, nullptr);
+  // op run
+  kernel->Run();
 
   printf("==================output data=================\n");
   std::cout << std::endl;
@@ -97,11 +119,12 @@ TEST_F(TestConvolutionDwFp32, ConvDwFp32) {
   }
   std::cout << std::endl;
 
+  // read output data, format NHWC
   size_t output_size;
   std::string output_path = "./test_data/convDw/convDwfp32_output.bin";
   auto correct_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(output_path.c_str(), &output_size));
 
-  // pack correct data
+  // compare data, adjust calib data: NHWC -> N C4 H W 4
   float *packed_correct_data = reinterpret_cast<float *>(malloc(packed_output_size * sizeof(float)));
   memset(packed_correct_data, 0, packed_output_size * sizeof(float));
   PackNHWCToNC4HW4Fp32(correct_data, packed_correct_data, conv_param->output_batch_,
@@ -110,9 +133,7 @@ TEST_F(TestConvolutionDwFp32, ConvDwFp32) {
   CompareOutputData(packed_output, packed_correct_data, packed_output_size, 0.00001);
 
   delete input_data;
-  delete packed_input;
   delete weight_data;
-  delete packed_weight;
   free(bias_data);
   delete[] packed_output;
   delete correct_data;
