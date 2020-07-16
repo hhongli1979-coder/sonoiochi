@@ -57,50 +57,55 @@ class TfliteNodeParser {
   int32_t count = 1;
   std::for_each(tfliteTensors[tensor_index]->shape.begin(), tfliteTensors[tensor_index]->shape.end(), [&](int32_t sha) { count *= sha; });
   auto &buf_data = tfliteModelBuffer[tfliteTensors[tensor_index]->buffer];
-  attr_data.resize(count);
   auto data_ptr = buf_data->data.data();
   switch (tfliteTensors[tensor_index]->type) {
     case tflite::TensorType_UINT8: {
       for (int i = 0; i < count; i++) {
-        uint8_t data = *data_ptr;
+        uint8_t data = *(static_cast<uint8_t *>(static_cast<void *>(data_ptr)));
         attr_data.emplace_back(static_cast<T>(data));
         data_ptr += sizeof(uint8_t);
       }
+      break;
     }
     case tflite::TensorType_INT8: {
       for (int i = 0; i < count; i++) {
-        int8_t data = *data_ptr;
+        int8_t data = *(static_cast<int8_t *>(static_cast<void *>(data_ptr)));
         attr_data.emplace_back(static_cast<T>(data));
         data_ptr += sizeof(int8_t);
       }
+      break;
     }
     case tflite::TensorType_INT16: {
       for (int i = 0; i < count; i++) {
-        int16_t data = *data_ptr;
+        int16_t data = *(static_cast<int16_t *>(static_cast<void *>(data_ptr)));
         attr_data.emplace_back(static_cast<T>(data));
         data_ptr += sizeof(int16_t);
       }
+      break;
     }
     case tflite::TensorType_INT32: {
       for (int i = 0; i < count; i++) {
-        int32_t data = *data_ptr;
+        int32_t data = *(static_cast<int32_t *>(static_cast<void *>(data_ptr)));
         attr_data.emplace_back(static_cast<T>(data));
         data_ptr += sizeof(int32_t);
       }
+      break;
     }
     case tflite::TensorType_INT64: {
       for (int i = 0; i < count; i++) {
-        int64_t data = *data_ptr;
+        int64_t data = *(static_cast<int64_t *>(static_cast<void *>(data_ptr)));
         attr_data.emplace_back(static_cast<T>(data));
         data_ptr += sizeof(int64_t);
       }
+      break;
     }
     case tflite::TensorType_FLOAT32: {
       for (int i = 0; i < count; i++) {
-        float data = *data_ptr;
+        float data = *(static_cast<float *>(static_cast<void *>(data_ptr)));
         attr_data.emplace_back(static_cast<T>(data));
         data_ptr += sizeof(float);
       }
+      break;
     }
   }
   return RET_OK;
