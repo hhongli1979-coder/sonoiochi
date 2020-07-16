@@ -18,7 +18,8 @@
 #include "include/errorcode.h"
 
 namespace mindspore::lite {
-int Executor::Run(std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator) {
+int Executor::Run(std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator, const kernel::KernelCallBack &before,
+                  const kernel::KernelCallBack &after) {
   // todo hangangqiang check input tensor format
   kernel::LiteKernelUtil::InitTensorRefCount(kernels);
   for (auto *kernel : kernels) {
@@ -28,14 +29,29 @@ int Executor::Run(std::vector<kernel::LiteKernel *> &kernels, Allocator *allocat
       MS_ASSERT(nullptr != output);
       output->MallocData(allocator);
     }
+    kernel::CallBackParam callbackParam;
+    callbackParam.name_callback_aram = kernel->Name();
+
+
+    if (before != nullptr ) {
+      if(!before(kernel->GetInputs(), kernel->GetOutputs(), callbackParam)) {
+        MS_LOG(ERROR) << "run kernel before_callback failed, name: " << kernel->Name();
+      }
+    }
     auto ret = kernel->Run();
     if (0 != ret) {
-      MS_LOG(ERROR) << "run kernel failed, name: " << kernel->Name();// << ", type: " << kernel->type_str();
+      MS_LOG(ERROR) << "run kernel failed, name: " << kernel->Name();
       return ret;
+    }
+
+    if (after != nullptr ) {
+      if(!after(kernel->GetInputs(), kernel->GetOutputs(), callbackParam)){
+        MS_LOG(ERROR) << "run kernel after_callback failed, name: " << kernel->Name();
+      }
     }
     for (auto input_kernel : kernel->GetInKernels()) {
       MS_EXCEPTION_IF_NULL(input_kernel);
-      auto ret = input_kernel->DecOutTensorRefCount(allocator);
+      ret = input_kernel->DecOutTensorRefCount(allocator);
       if (0 != ret) {
         MS_LOG(WARNING) << "DecOutTensorRefCount for kernel" << kernel->Name() << " failed";
       }
