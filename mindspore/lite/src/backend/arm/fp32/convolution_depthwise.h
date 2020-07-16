@@ -26,21 +26,19 @@ class ConvolutionDepthwiseCPUKernel : public ConvolutionBaseCPUKernel {
  public:
   explicit ConvolutionDepthwiseCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                          const std::vector<tensor::Tensor *> &outputs)
-      : ConvolutionBaseCPUKernel(parameter, inputs, outputs) {
-    conv_param_ = (ConvParameter *)parameter;
-  };
+      : ConvolutionBaseCPUKernel(parameter, inputs, outputs) {};
   ~ConvolutionDepthwiseCPUKernel() override {
-    delete conv_param_;
     free(packed_weight_);
+    free(packed_input_);
   };
-  void InitKernel(const CNodePtr &kernel_node);
+
   int Init() override;
   int ReSize() override;
   int Run() override;
 
  private:
-  ConvParameter *conv_param_;
   float *packed_weight_;
+  float *packed_input_;
 };
 }  // namespace mindspore::kernel
 
