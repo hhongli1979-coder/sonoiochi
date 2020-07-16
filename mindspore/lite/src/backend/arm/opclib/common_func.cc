@@ -76,10 +76,8 @@ void IndirectGemmFp32_8x8(float *output, const float *input, const float *weight
 #endif
 
 void PostConvFuncFp32C4(float *out_ptr, const float *bias_ptr, size_t oc4, size_t plan_size,
-                        ActivationTypeEnum act_type) {
+                        bool is_relu, bool is_relu6) {
 #ifndef ENABLE_ARM64
-  bool relu = (act_type == ACTIVATION_RELU);
-  bool relu6 = (act_type == ACTIVATION_RELU6);
   for (int oc = 0; oc < oc4; oc++) {
     for (int hw = 0; hw < plan_size; hw++) {
       float *out = out_ptr + oc * plan_size * C4NUM + hw * C4NUM;
@@ -87,8 +85,8 @@ void PostConvFuncFp32C4(float *out_ptr, const float *bias_ptr, size_t oc4, size_
         if (bias_ptr != nullptr) {
           out[i] = out[i] + bias_ptr[i + oc * C4NUM];
         }
-        out[i] = (relu) ? (MSMAX(0, out[i])) : (out[i]);
-        out[i] = (relu6) ? (MSMIN(6, MSMAX(0, out[i]))) : (out[i]);
+        out[i] = (is_relu) ? (MSMAX(0, out[i])) : (out[i]);
+        out[i] = (is_relu6) ? (MSMIN(6, MSMAX(0, out[i]))) : (out[i]);
       }
     }
   }

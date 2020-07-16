@@ -176,8 +176,8 @@ int Convolution1x1CPUKernel::DoPostFunc(int task_id) {
     return 0;
   }
   PostConvFuncFp32C4(output_ptr_ + matmul_param_->row_ * C4NUM * thread_oc4_stride_ * task_id,
-                     bias_ptr_ + 4 * task_id * thread_oc4_stride_, cur_oc4, matmul_param_->row_,
-                     conv_param_->act_type_);
+                     bias_ptr_ + 4 * task_id * thread_oc4_stride_, cur_oc4, matmul_param_->row_, conv_param_->is_relu_,
+                     conv_param_->is_relu6_);
   return 0;
 }
 

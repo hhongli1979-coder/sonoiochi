@@ -49,87 +49,6 @@
 #include "backend/arm/opclib/reverse.h"
 
 namespace mindspore::kernel {
-ActivationTypeEnum InitActType(schema::ActivationType act_type) {
-  ActivationTypeEnum activationTypeEnum = ACTIVATION_UNKNOW;
-  switch (act_type) {
-    case schema::ActivationType_NO_ACTIVATION:
-      activationTypeEnum = ACTIVATION_NONE;
-      break;
-    case schema::ActivationType_RELU:
-      activationTypeEnum = ACTIVATION_RELU;
-      break;
-    case schema::ActivationType_SIGMOID:
-      activationTypeEnum = ACTIVATION_SIGMOID;
-      break;
-    case schema::ActivationType_RELU6:
-      activationTypeEnum = ACTIVATION_RELU6;
-      break;
-    case schema::ActivationType_ELU:
-      activationTypeEnum = ACTIVATION_ELU;
-      break;
-    case schema::ActivationType_LEAKY_RELU:
-      activationTypeEnum = ACTIVATION_LEAKY_RELU;
-      break;
-    case schema::ActivationType_ABS:
-      activationTypeEnum = ACTIVATION_ABS;
-      break;
-    case schema::ActivationType_RELU1:
-      activationTypeEnum = ACTIVATION_RELU1;
-      break;
-    case schema::ActivationType_SOFTSIGN:
-      activationTypeEnum = ACTIVATION_SOFTSIGN;
-      break;
-    case schema::ActivationType_SOFTPLUS:
-      activationTypeEnum = ACTIVATION_SOFTPLUS;
-      break;
-    case schema::ActivationType_TANH:
-      activationTypeEnum = ACTIVATION_TANH;
-      break;
-    case schema::ActivationType_SELU:
-      activationTypeEnum = ACTIVATION_SELU;
-      break;
-    case schema::ActivationType_HSWISH:
-      activationTypeEnum = ACTIVATION_HSWISH;
-      break;
-    case schema::ActivationType_HSIGMOID:
-      activationTypeEnum = ACTIVATION_HSIGMOID;
-      break;
-    case schema::ActivationType_THRESHOLDRELU:
-      activationTypeEnum = ACTIVATION_THRESHOLDRELU;
-      break;
-    case schema::ActivationType_LINEAR:
-      activationTypeEnum = ACTIVATION_LINEAR;
-      break;
-    case schema::ActivationType_UNKNOW:
-      activationTypeEnum = ACTIVATION_UNKNOW;
-      break;
-    default:
-      break;
-  }
-  return activationTypeEnum;
-}
-
-PadModeEnum InitPadMode(schema::PadMode pad_mode) {
-  PadModeEnum padModeEnum = PADMODE_NOTSET;
-  switch (pad_mode) {
-    case schema::PadMode_NOTSET:
-      padModeEnum = PADMODE_NOTSET;
-      break;
-    case schema::PadMode_SAME:
-      padModeEnum = PADMODE_SAME;
-      break;
-    case schema::PadMode_VALID:
-      padModeEnum = PADMODE_VALID;
-      break;
-    case schema::PadMode_CAFFE:
-      padModeEnum = PADMODE_CAFFE;
-      break;
-    default:
-      break;
-  }
-  return padModeEnum;
-}
-
 FillParameter *PopulateFillParam(const schema::Primitive *primitive) {
   auto param = primitive->value_as_Fill();
   std::unique_ptr<FillParameter> parameter(new FillParameter);
@@ -158,8 +77,6 @@ PoolingParameter *PopulatePoolingParam(const schema::Primitive *primitive) {
   parameter->window_h_ = pooling_primitive->windowH();
   // todo format
   auto pad_mode = pooling_primitive->padMode();
-  parameter->pad_mode_ = InitPadMode(pad_mode);
-
   parameter->pad_u_ = pooling_primitive->padUp();
   parameter->pad_d_ = pooling_primitive->padDown();
   parameter->pad_l_ = pooling_primitive->padLeft();
@@ -170,27 +87,34 @@ PoolingParameter *PopulatePoolingParam(const schema::Primitive *primitive) {
   auto pool_mode = pooling_primitive->poolingMode();
   switch (pool_mode) {
     case schema::PoolMode_MAX_POOLING:
-      parameter->pool_mode_ = POOLMODE_MAX;
+      parameter->max_pooling_ = true;
+      parameter->avg_pooling_ = false;
       break;
     case schema::PoolMode_MEAN_POOLING:
-      parameter->pool_mode_ = POOLMODE_AVG;
+      parameter->max_pooling_ = false;
+      parameter->avg_pooling_ = true;
       break;
     default:
+      parameter->max_pooling_ = false;
+      parameter->avg_pooling_ = false;
       break;
   }
 
   auto round_mode = pooling_primitive->roundMode();
   switch (round_mode) {
     case schema::RoundMode_FLOOR:
-      parameter->round_mode_ = ROUNDMODE_FLOOR;
+      parameter->round_floor_ = true;
+      parameter->round_ceil_ = false;
       break;
     case schema::RoundMode_CEIL:
-      parameter->round_mode_ = ROUNDMODE_CEIL;
+      parameter->round_floor_ = false;
+      parameter->round_ceil_ = true;
       break;
     default:
+      parameter->round_floor_ = false;
+      parameter->round_ceil_ = false;
       break;
   }
-
   return parameter.release();
 }
 
@@ -216,8 +140,6 @@ ConvParameter *PopulateConvParameter(const schema::Primitive *primitive) {
   parameter->stride_w_ = conv_primitive->strideW();
 
   auto pad_mode = conv_primitive->padMode();
-  parameter->pad_mode_ = InitPadMode(pad_mode);
-
   parameter->pad_u_ = conv_primitive->padLeft();
   parameter->pad_d_ = conv_primitive->padDown();
   parameter->pad_l_ = conv_primitive->padLeft();
@@ -227,7 +149,20 @@ ConvParameter *PopulateConvParameter(const schema::Primitive *primitive) {
   parameter->dilation_h_ = conv_primitive->dilateH();
   parameter->dilation_w_ = conv_primitive->dilateW();
   auto act_type = conv_primitive->activationType();
-  parameter->act_type_ = InitActType(act_type);
+  switch (act_type) {
+    case schema::ActivationType_RELU:
+      parameter->is_relu_ = true;
+      parameter->is_relu6_ = false;
+      break;
+    case schema::ActivationType_RELU6:
+      parameter->is_relu_ = false;
+      parameter->is_relu6_ = true;
+      break;
+    default:
+      parameter->is_relu_ = false;
+      parameter->is_relu6_ = false;
+      break;
+  }
   return parameter.release();
 }
 
@@ -241,7 +176,6 @@ ConvParameter *PopulateConvDwParameter(const schema::Primitive *primitive) {
   parameter->stride_w_ = conv_primitive->strideW();
 
   auto pad_mode = conv_primitive->padMode();
-  parameter->pad_mode_ = InitPadMode(pad_mode);
 
   // todo pad up, down , left, right
   parameter->pad_h_ = conv_primitive->padUp();
@@ -249,7 +183,20 @@ ConvParameter *PopulateConvDwParameter(const schema::Primitive *primitive) {
   parameter->dilation_h_ = conv_primitive->dilateH();
   parameter->dilation_w_ = conv_primitive->dilateW();
   auto act_type = conv_primitive->activationType();
-  parameter->act_type_ = InitActType(act_type);
+  switch (act_type) {
+    case schema::ActivationType_RELU:
+      parameter->is_relu_ = true;
+      parameter->is_relu6_ = false;
+      break;
+    case schema::ActivationType_RELU6:
+      parameter->is_relu_ = false;
+      parameter->is_relu6_ = true;
+      break;
+    default:
+      parameter->is_relu_ = false;
+      parameter->is_relu6_ = false;
+      break;
+  }
   return parameter.release();
 }
 
@@ -283,6 +230,7 @@ PadParameter *PopulatePadParameter(const schema::Primitive *primitive) {
   for (size_t i = 0; i < valid_size; i++) {
     parameter->paddings[i] = (*(param->paddings()))[i];
   }
+  return parameter.release();
 }
 
 ActivationParameter *PopulateActivationParameter(const schema::Primitive *primitive) {
