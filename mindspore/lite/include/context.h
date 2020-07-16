@@ -19,8 +19,9 @@
 
 #include <string>
 #include "include/ms_tensor.h"
-#include "src/runtime/allocator.h"
+
 namespace mindspore::lite {
+class Allocator;
 enum CpuBindMode {
   MID_CPU = -1,   /**< bind mid cpu first */
   HIGHER_CPU = 1, /**< bind higher cpu first */

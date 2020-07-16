@@ -15,6 +15,7 @@
  */
 
 #include "include/context.h"
+#include "src/runtime/allocator.h"
 
 namespace mindspore::lite {
 Context::Context() { allocator = Allocator::Create(); }
