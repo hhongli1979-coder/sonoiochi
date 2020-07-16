@@ -36,11 +36,11 @@ STATUS FormatTransPass::Run(schema::MetaGraphT *graph) {
     MS_LOG(ERROR) << "DoModelInputFormatTrans failed : " << status;
     return status;
   }
-  status = DoNodeInoutFormatTrans(graph);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "DoNodeInoutFormatTrans failed : " << status;
-    return status;
-  }
+//  status = DoNodeInoutFormatTrans(graph);
+//  if (status != RET_OK) {
+//    MS_LOG(ERROR) << "DoNodeInoutFormatTrans failed : " << status;
+//    return status;
+//  }
   return RET_OK;
 }
 
@@ -66,18 +66,18 @@ STATUS FormatTransPass::DoModelInputFormatTrans(schema::MetaGraphT *graph) {
       auto &node = *iter;
       for (size_t inputIndexIdx = 0; inputIndexIdx < node->inputIndex.size(); inputIndexIdx++) {
         if (node->inputIndex.at(inputIndexIdx) == inputIdx) {
-          STATUS status = RET_OK;
-          iter = InsertFormatTransNode(graph, iter, kBefore, inputIndexIdx, kNHWC2NCHW, status);
-          if (status != RET_OK) {
-            MS_LOG(ERROR) << "InsertNchw2NhwcNode before " << (*iter)->name << " failed";
-            return status;
-          }
-          // set first tensor format to nchw
-          auto &transNode = *(iter - 1);
-          MS_ASSERT(transNode != nullptr);
-          MS_ASSERT(transNode->inputIndex.size() == 1);
-          MS_ASSERT(subGraph->allTensors.size() > transNode->inputIndex.front());
-          auto &graphInTensor = graph->allTensors.at(transNode->inputIndex.front());
+//          STATUS status = RET_OK;
+//          iter = InsertFormatTransNode(graph, iter, kBefore, inputIndexIdx, kNHWC2NCHW, status);
+//          if (status != RET_OK) {
+//            MS_LOG(ERROR) << "InsertNchw2NhwcNode before " << (*iter)->name << " failed";
+//            return status;
+//          }
+//          // set first tensor format to nchw
+//          auto &transNode = *(iter - 1);
+//          MS_ASSERT(transNode != nullptr);
+//          MS_ASSERT(transNode->inputIndex.size() == 1);
+//          MS_ASSERT(subGraph->allTensors.size() > transNode->inputIndex.front());
+          auto &graphInTensor = graph->allTensors.at(node->inputIndex.front());
           graphInTensor->format = Format_NHWC;
           // assume parser not reformat shape
           auto oldDims = graphInTensor->dims;
