@@ -34,7 +34,7 @@ TEST_F(StackTestFp32, StackTest1) {
   inputs[0] = in1;
   inputs[1] = in2;
   int size = 24;
-  float expect_out[size] = {1, 2, 10, 3, 4, 30, 5, 6, 50, 7, 8, 70,
+  float expect_out[24] = {1, 2, 10, 3, 4, 30, 5, 6, 50, 7, 8, 70,
                           11, 12, 110, 31, 41, 300, 51, 61, 500, 71, 81, 700};
 
   float output[size];

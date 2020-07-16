@@ -23,8 +23,6 @@ using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_Conv2D;
 
 namespace mindspore::kernel {
-void ProcessFilterWinoGradFp32(float *origin_weight, float *dst_weight, ConvParameter *conv_param) {}
-
 void ConvolutionWinogradCPUKernel::InitTmpBuffer() {
   int channel_in = conv_param_->input_channel_;
   int channel_out = conv_param_->output_channel_;

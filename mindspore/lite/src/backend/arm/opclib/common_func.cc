@@ -92,27 +92,20 @@ void PostConvFuncFp32C4(float *out_ptr, const float *bias_ptr, size_t oc4, size_
   }
 #else
   if (bias_ptr != nullptr) {
-    switch (act_type) {
-      case ACTIVATION_RELU6:
-        BiasAddRelu6(bias_ptr, out_ptr, oc4, plan_size);
-        break;
-      case ACTIVATION_RELU:
-        BiasAddRelu(bias_ptr, out_ptr, oc4, plan_size);
-        break;
-      default:
-        BiasAdd(bias_ptr, out_ptr, oc4, plan_size);
-        break;
+    if (is_relu) {
+      BiasAddRelu(bias_ptr, out_ptr, oc4, plan_size);
+    } else if (is_relu6) {
+      BiasAddRelu6(bias_ptr, out_ptr, oc4, plan_size);
+    } else {
+      BiasAdd(bias_ptr, out_ptr, oc4, plan_size);
     }
   } else {
-    switch (act_type) {
-      case ACTIVATION_RELU6:
-        Relu6(out_ptr, oc4 * plan_size);
-        break;
-      case ACTIVATION_RELU:
-        Relu(out_ptr, oc4 * plan_size);
-        break;
-      default:
-        break;
+    if (is_relu) {
+      Relu(out_ptr, oc4 * plan_size);
+    } else if (is_relu6) {
+      Relu6(out_ptr, oc4 * plan_size);
+    } else {
+      // do nothing
     }
   }
 #endif
