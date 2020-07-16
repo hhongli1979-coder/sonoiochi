@@ -369,11 +369,11 @@ bool AnfImporterFromProtobuf::GetAttrValueForCNode(const PrimitivePtr &prim, con
   string type;
   std::size_t pos(0) ;
   if ((pos = ref_attr_name.find("scalar:")) != std::string::npos) {
-      type = ref_attr_name.substr(0, string("scalar:").length()-1);
+      type = ref_attr_name.substr(pos, string("scalar:").length()-1);
   } else if ((pos = ref_attr_name.find("type：")) != std::string::npos) {
-      type = ref_attr_name.substr(0, string("type：").length()-1);
+      type = ref_attr_name.substr(pos, string("type：").length()-1);
   } else if ((pos = ref_attr_name.find("tensor：")) != std::string::npos) {
-      type = ref_attr_name.substr(0, string("tensor：").length()-1);
+      type = ref_attr_name.substr(pos, string("tensor：").length()-1);
   }
   std::unordered_map <std::string, ValuePtr> kv;
   for(int i=0; i<attr_proto.tensors_size(); i++) {
