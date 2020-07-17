@@ -28,9 +28,10 @@ namespace mindspore::kernel {
 class MatMulOpenCLKernel : public LiteKernel {
  public:
   explicit MatMulOpenCLKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                              const std::vector<tensor::Tensor *> &outputs)
+                              const std::vector<tensor::Tensor *> &outputs, bool hasBias)
       : LiteKernel(parameter, inputs, outputs) {
-    parameter_ = (ConvParameter *)parameter;
+    parameter_ = parameter;
+    hasBias_ = hasBias;
   };
   ~MatMulOpenCLKernel() override{};
   void InitKernel(const CNodePtr &kernel_node);
@@ -39,10 +40,15 @@ class MatMulOpenCLKernel : public LiteKernel {
   int InferShape(){};
   int ReSize() override;
   int Run() override;
-  void PadWeight(const float *weight, float *padWeight, const int ci, const int co);
+  void PadWeight(const float *weight, float *padWeight);
 
-  private : ConvParameter *parameter_;
+  private :
+  OpParameter *parameter_;
   cl::Kernel kernel_;
+  float *padWeight_;
+  bool hasBias_ = false;
+  cl_int2 sizeCI;
+  cl_int2 sizeCO;
 };
 }  // namespace mindspore::kernel
 
