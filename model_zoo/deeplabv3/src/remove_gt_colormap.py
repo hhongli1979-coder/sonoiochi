@@ -18,9 +18,10 @@ Removes the color map from the ground truth segmentation annotations and save
 the results to output_dir.
 """
 import glob
+import argparse
 import os.path
 import numpy as np
-import argparse
+
 
 from PIL import Image
 
