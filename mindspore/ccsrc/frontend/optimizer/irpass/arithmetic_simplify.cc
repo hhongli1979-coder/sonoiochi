@@ -29,13 +29,13 @@ AnfNodePtr ArithmeticSimplify::operator()(const OptimizerPtr &, const AnfNodePtr
   PConstant const_2(node);
   PConstant any_const(node);
 
-  MATCH_REPLACE(node, x + zero_, x);                                                       // Add by zero
-  MATCH_REPLACE(node, x + zero_scalar_, x);                                                // Add by zero
-  MATCH_REPLACE(node, PPrimitive(prim::kPrimScalarAdd, zero_scalar_, x), x);               // Scalar Add by zero
-  MATCH_REPLACE(node, PPrimitive(prim::kPrimScalarAdd, x, zero_scalar_), x);               // Scalar Add by zero
-  MATCH_REPLACE_IF(node, x * one_, any_const.WithValueOf(x), x.CheckFunc(IsVNode, node));  // Multiply by one
-  MATCH_REPLACE(node, PPrimitive(prim::kPrimScalarMul, one_scalar_, x), x);                // Scalar Mul by one
-  MATCH_REPLACE(node, PPrimitive(prim::kPrimScalarMul, x, one_scalar_), x);                // Scalar Mul by one
+  MATCH_REPLACE(node, x + zero_, x);                                                           // Add by zero
+  MATCH_REPLACE(node, x + zero_scalar_, x);                                                    // Add by zero
+  MATCH_REPLACE(node, PPrimitive(prim::kPrimScalarAdd, zero_scalar_, x), x);                   // Scalar Add by zero
+  MATCH_REPLACE(node, PPrimitive(prim::kPrimScalarAdd, x, zero_scalar_), x);                   // Scalar Add by zero
+  MATCH_REPLACE_IF(node, x * one_, any_const.WithValueOf(x), !one_.CheckFunc(IsParam, node));  // Multiply by one
+  MATCH_REPLACE(node, PPrimitive(prim::kPrimScalarMul, one_scalar_, x), x);                    // Scalar Mul by one
+  MATCH_REPLACE(node, PPrimitive(prim::kPrimScalarMul, x, one_scalar_), x);                    // Scalar Mul by one
 
   // Scalar Mul by zero
   MATCH_REPLACE(node, PPrimitive(prim::kPrimScalarMul, zero_scalar_, x), zero_scalar_.NewValue());
@@ -65,7 +65,8 @@ AnfNodePtr ArithmeticSimplify::operator()(const OptimizerPtr &, const AnfNodePtr
                 PPrimitive(prim::kPrimMakeTuple, z, y));
 
   // PowerOneEliminate
-  MATCH_REPLACE(node, PPrimitive(prim::kPrimPow, x, one_scalar_), x);
+  MATCH_REPLACE_IF(node, PPrimitive(prim::kPrimPow, x, one_scalar_), x,
+                   one_scalar_.CheckFunc(IsValueNode<Scalar>, node));
 
   return nullptr;
 }
@@ -75,8 +76,11 @@ AnfNodePtr ArithmeticSimplify2::operator()(const OptimizerPtr &, const AnfNodePt
   PConstant zero_(node, false, 0);
 
   // Multiply by zero
-  MATCH_REPLACE(node, x * zero_, zero_.WithShapeAs(x));
-  MATCH_REPLACE(node, x * PPrimitive(prim::kPrimZerosLike, y), zero_.WithShapeAs(x));
+  MATCH_REPLACE_IF(node, x * zero_, zero_.WithShapeAs(node), !zero_.CheckFunc(IsParam, node) && 
+                   x.GetNode(node)->func_graph() == node->func_graph());
+  auto zero_prim = PPrimitive(prim::kPrimZerosLike, y);
+  MATCH_REPLACE_IF(node, x * zero_prim, zero_.WithShapeAs(node), !zero_prim.CheckFunc(IsParam, node) &&
+                   x.GetNode(node)->func_graph() == node->func_graph());
 
   return nullptr;
 }
