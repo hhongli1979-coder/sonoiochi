@@ -97,6 +97,7 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   }
   AnfNodePtr MakeCNode(const OpExecInfoPtr &op_exec_info, const py::args &args, const py::tuple &out);
   py::object Run(const py::tuple &args, const py::object &phase);
+  py::object CastParameter(const py::object &para);
 
   void Pushp();
   void Popp();
@@ -115,6 +116,7 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   bool grad_flag_;
   std::unordered_map<std::string, FuncGraphPtr> graph_map_;
   std::unordered_map<std::string, FuncGraphPtr> cell_graph_map_;
+  std::unordered_map<std::string, py::object> param_cast_map_;
   std::unordered_map<FuncGraphPtr, GraphInfo> graph_info_map_;
   std::stack<FuncGraphPtr> graph_p_;
   FuncGraphPtr top_g_;
