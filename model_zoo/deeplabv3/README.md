@@ -7,6 +7,11 @@ This is an example of training DeepLabv3 with PASCAL VOC 2012 dataset in MindSpo
 - Install [MindSpore](https://www.mindspore.cn/install/en).
 - Download the VOC 2012 dataset for training.
 
+- Run `./src/remove_gt_colormap.py` to remove the label colormap.
+  ```bash
+  python remove_gt_colormap.py --original_gt_folder GT_FOLDER --output_dir OUTPUT_DIR
+  ```
+
 > Notes: 
   If you are running a fine-tuning or evaluation task, prepare the corresponding checkpoint file.
 
