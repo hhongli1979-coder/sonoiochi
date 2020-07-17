@@ -142,12 +142,12 @@ static STATUS TransFilterData(schema::TensorT *tensor, kTransFilterType type, in
   MS_ASSERT(tensor != nullptr);
   int count = filterH * filterW * filterC * filterK;
   if (count <= 0) {
-    // MS_LOG(ERROR)("Dim size invalid");
+    MS_LOG(ERROR) << "Dim size invalid";
     return RET_ERROR;
   }
   std::unique_ptr<T> buf(new (std::nothrow) T[count]);
   if (buf == nullptr) {
-    // MS_LOG(ERROR)("new buf failed");
+    MS_LOG(ERROR) << "new buf failed";
     return RET_ERROR;
   }
 
@@ -155,7 +155,7 @@ static STATUS TransFilterData(schema::TensorT *tensor, kTransFilterType type, in
   T *weightData = static_cast<T *>(originWeightDate);
 
   if (weightData == nullptr) {
-    // MS_LOG(ERROR)("weightData is nullptr");
+    MS_LOG(ERROR) << "weightData is nullptr";
     return RET_ERROR;
   }
   T *p1Buff = nullptr;
@@ -313,14 +313,14 @@ static STATUS TransFilterData(schema::TensorT *tensor, kTransFilterType type, in
       }
     } break;
     default: {
-      // MS_LOG(ERROR)("Unsupported transFilterType: %d", type);
+      MS_LOG(ERROR) << "Unsupported transFilterType: " << type;
       return RET_ERROR;
     }
   }
 
   auto ret = ::memcpy_s(tensor->data.data(), count * sizeof(T), buf.get(), count * sizeof(T));
   if (ret != EOK) {
-    // MS_LOG(ERROR)("memcpy_s failed: %d", ret);
+    MS_LOG(ERROR) << "memcpy_s failed: " << ret;
     return RET_ERROR;
   }
   return RET_OK;
@@ -331,7 +331,7 @@ static STATUS TransFilterFormat(schema::TensorT *tensor, kTransFilterType type) 
   MS_ASSERT(tensor != nullptr);
   std::vector<int32_t> oriDims = tensor->dims;
   if (oriDims.size() != (size_t)DIM_DEFAULT_SIZE) {
-    // MS_LOG(ERROR)("Filter dim-num is not supported, dim-num:%lu", oriDims.size())
+    MS_LOG(ERROR) << "Filter dim-num is not supported, dim-num: " << oriDims.size();
     return RET_ERROR;
   }
 
@@ -341,17 +341,17 @@ static STATUS TransFilterFormat(schema::TensorT *tensor, kTransFilterType type) 
   int32_t filterK;
   auto status = GetFilterDim(oriDims, type, filterK, filterC, filterH, filterW);
   if (status != RET_OK) {
-    // MS_LOG(ERROR)("GetFilterDim failed: %d", status);
+    MS_LOG(ERROR) << "GetFilterDim failed: " << status;
     return status;
   }
   status = SetFilterDim(tensor, type, filterK, filterC, filterH, filterW);
   if (status != RET_OK) {
-    // MS_LOG(ERROR)("SetFilterDim failed: %d", status);
+    MS_LOG(ERROR) << "SetFilterDim failed: " << status;
     return status;
   }
   status = TransFilterData<T>(tensor, type, filterK, filterC, filterH, filterW);
   if (status != RET_OK) {
-    // MS_LOG(ERROR)("TransFilterData failed: %d", status);
+    MS_LOG(ERROR) << "TransFilterData failed: " << status;
     return status;
   }
 
