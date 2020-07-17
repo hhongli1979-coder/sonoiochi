@@ -46,7 +46,8 @@ int Scheduler::Schedule(const lite::Model *model, std::vector<tensor::Tensor *> 
     }
     const auto *primitive = model->GetOp(cNode->name()->str());
     if (primitive == nullptr) {
-      MS_LOG(ERROR) << "Op " << cNode->name()->str() << " should exist in model";
+      MS_LOG(ERROR) << "Op " << cNode->name()->str() << " should exist in model, type: "
+                    << schema::EnumNamePrimitiveType(cNode->primitive()->value_type());
       return RET_ERROR;
     }
     auto ret = primitive->InferShape(inputs, outputs);
@@ -65,14 +66,14 @@ int Scheduler::Schedule(const lite::Model *model, std::vector<tensor::Tensor *> 
   }
 
 #if SUPPORT_GPU
-    std::vector<kernel::LiteKernel *> in_kernels;
-    in_kernels.emplace_back(kernels->front());
-    std::vector<kernel::LiteKernel *> out_kernels;
-    out_kernels.emplace_back(kernels->back());
-    auto subKernel = new kernel::SubGraphOpenCLKernel(kernels->front()->GetInputs(), kernels->back()->GetOutputs(),
-                                                      in_kernels, out_kernels, *kernels);
-    kernels->clear();
-    kernels->emplace_back(subKernel);
+  std::vector<kernel::LiteKernel *> in_kernels;
+  in_kernels.emplace_back(kernels->front());
+  std::vector<kernel::LiteKernel *> out_kernels;
+  out_kernels.emplace_back(kernels->back());
+  auto subKernel = new kernel::SubGraphOpenCLKernel(kernels->front()->GetInputs(), kernels->back()->GetOutputs(),
+                                                    in_kernels, out_kernels, *kernels);
+  kernels->clear();
+  kernels->emplace_back(subKernel);
 #endif
   return RET_OK;
 }
@@ -91,7 +92,7 @@ kernel::SubGraphKernel *Scheduler::GetSubGraphKernels() {
 //    kernels->clear();
 //    kernels->emplace_back(subKernel);
 #endif
-    return nullptr;
+  return nullptr;
 }
 
 int Scheduler::MergeKernels(std::vector<kernel::LiteKernel *> *kernels) { return 0; }

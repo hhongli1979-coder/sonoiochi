@@ -88,6 +88,8 @@ MetaGraphT *CaffeModelParser::Parse(const std::string &modelFile, const std::str
   SetAllTensors(tensorCache, subGraphDef.get());
   graph = move(subGraphDef);
 
+  ConvertCaffeBatchNorm(graph.get());
+
   return graph.release();
 //  return Fb2Anf(graph.release());
 }
@@ -249,6 +251,52 @@ STATUS CaffeModelParser::GetModelInput(const caffe::NetParameter &proto, TensorC
     tensorCache->AddTensor(proto.input(i), msTensor.release(), GRAPH_INPUT);
   }
   return RET_OK;
+}
+
+void CaffeModelParser::ConvertCaffeBatchNorm(MetaGraphT *meta_graph) {
+  MS_ASSERT(meta_graph != nullptr);
+  auto &nodes = meta_graph->nodes;
+  for (auto &node : nodes) {
+    if(node->primitive->value.type != schema::PrimitiveType_FusedBatchNorm) {
+      continue;
+    }
+    MS_ASSERT(node->inputIndex.size() == 2);
+    MS_ASSERT(node->inputIndex.back() < meta_graph->allTensors.size());
+    auto &meanTensor = meta_graph->allTensors.at(node->inputIndex.back());
+    MS_ASSERT(nullptr != meanTensor);
+    auto shape = meanTensor->dims;
+    auto shapeSize = GetShapeSize(shape);
+
+    auto scaleTensor = std::make_unique<schema::TensorT>();
+    scaleTensor->dims = shape;
+    scaleTensor->nodeType = NodeType_ValueNode;
+    scaleTensor->refCount = 1;
+    scaleTensor->format = Format_NUM_OF_FORMAT;
+    scaleTensor->dataType = TypeId::kNumberTypeFloat32;
+    scaleTensor->data.resize(shapeSize * sizeof(float));
+    auto scaleData = reinterpret_cast<float *>(scaleTensor->data.data());
+    for (size_t i = 0 ; i < shapeSize; i++) {
+      scaleData[i] = 1;
+    }
+
+    auto biasTensor = std::make_unique<schema::TensorT>();
+    biasTensor->dims = shape;
+    biasTensor->nodeType = NodeType_ValueNode;
+    biasTensor->refCount = 1;
+    biasTensor->format = Format_NUM_OF_FORMAT;
+    biasTensor->dataType = TypeId::kNumberTypeInt32;
+    biasTensor->data.resize(shapeSize * sizeof(int32_t));
+    auto biasData = reinterpret_cast<int32_t *>(biasTensor->data.data());
+    for (size_t i = 0 ; i < shapeSize; i++) {
+      biasData[i] = 0;
+    }
+
+    node->inputIndex.insert(node->inputIndex.begin(), meta_graph->allTensors.size());
+    meta_graph->allTensors.emplace_back(std::move(biasTensor));
+
+    node->inputIndex.insert(node->inputIndex.begin(), meta_graph->allTensors.size());
+    meta_graph->allTensors.emplace_back(std::move(scaleTensor));
+  }
 }
 }  // namespace lite
 }  // namespace mindspore

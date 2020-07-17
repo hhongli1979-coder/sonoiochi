@@ -49,9 +49,9 @@ const lite::Primitive *ModelImpl::GetOp(const std::string &name) const {
 
 ModelImpl::~ModelImpl() {
   // todo hangangqiang open when CopyPrimitive is ready
-//  delete(this->meta_graph);
-  for(auto iter : ops) {
-    delete(iter.second);
+  //  delete(this->meta_graph);
+  for (auto iter : ops) {
+    delete (iter.second);
   }
   ops.clear();
 }
@@ -78,6 +78,8 @@ lite::Primitive *ModelImpl::CopyPrimitive(const schema::Primitive *srcPrim) {
       return new lite::DepthwiseConv2D(const_cast<schema::Primitive *>(srcPrim));
     case schema::PrimitiveType_FusedBatchNorm:
       return new lite::FusedBatchNorm(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_CaffeBatchNorm:
+      return new lite::CaffeBatchNorm(const_cast<schema::Primitive *>(srcPrim));
     case schema::PrimitiveType_FullConnection:
       return new lite::FullConnection(const_cast<schema::Primitive *>(srcPrim));
     case schema::PrimitiveType_Power:
@@ -102,6 +104,10 @@ lite::Primitive *ModelImpl::CopyPrimitive(const schema::Primitive *srcPrim) {
       return new lite::ArgMin(const_cast<schema::Primitive *>(srcPrim));
     case schema::PrimitiveType_Cast:
       return new lite::Cast(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_Reshape:
+      return new lite::Reshape(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_Eltwise:
+      return new lite::Eltwise(const_cast<schema::Primitive *>(srcPrim));
     case schema::PrimitiveType_Ceil:
       return new lite::Ceil(const_cast<schema::Primitive *>(srcPrim));
     case schema::PrimitiveType_Concat:

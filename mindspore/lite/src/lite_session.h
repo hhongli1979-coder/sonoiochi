@@ -43,6 +43,8 @@ class LiteSession : public session::LiteSession {
 
   int RunGraph() override;
 
+  int RunGraph(const kernel::KernelCallBack &before = nullptr, const kernel::KernelCallBack &after = nullptr);
+
   std::vector<tensor::MSTensor *> GetOutputs() override;
 
  protected:
