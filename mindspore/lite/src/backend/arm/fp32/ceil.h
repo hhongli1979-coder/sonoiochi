@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CEIL_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CEIL_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CEIL_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CEIL_H_
 
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
@@ -36,4 +36,4 @@ class CeilCPUKernel : public LiteKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CEIL_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CEIL_H_
