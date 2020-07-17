@@ -18,10 +18,12 @@
 #include "src/backend/arm/base/layout_transform.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_Conv2D;
+using namespace mindspore::lite;
 
 namespace mindspore::kernel {
 void ConvolutionInt8CPUKernel::InitTmpBuffer() {
@@ -95,10 +97,16 @@ int ConvolutionInt8CPUKernel::Init() {
   memset(nhwc4_input_, 0, nhwc4_input_size);
   auto output_tensor = outputs_.at(kOutputIndex);
   output_tensor->SetFormat(schema::Format_NHWC);
-  return 0;
+  auto input_tensor = inputs_.at(kInputIndex);
+  auto ret = CheckLayout(input_tensor);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Check layout failed.";
+    return RET_ERROR;
+  }
+  return RET_OK;
 }
 
-int ConvolutionInt8CPUKernel::ReSize() { return 0; }
+int ConvolutionInt8CPUKernel::ReSize() { return RET_OK; }
 
 int ConvolutionInt8CPUKernel::Run() {
   auto input_tensor = inputs_.at(kInputIndex);
@@ -112,6 +120,6 @@ int ConvolutionInt8CPUKernel::Run() {
 
   ConvInt8(reinterpret_cast<uint8_t *>(nhwc4_input_), packed_input_, packed_weight_,
            reinterpret_cast<int32_t *>(bias_data_), tmp_dst_, tmp_out_, output_addr, input_sum_, conv_param_);
-  return 0;
+  return RET_OK;
 }
 }  // namespace mindspore::kernel

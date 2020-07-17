@@ -18,10 +18,12 @@
 #include "src/backend/arm/base/layout_transform.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_Conv2D;
+using namespace mindspore::lite;
 
 namespace mindspore::kernel {
 int ConvolutionFP16CPUKernel::Init() {
@@ -71,10 +73,17 @@ int ConvolutionFP16CPUKernel::Init() {
   tmp_output_block_ = reinterpret_cast<float16_t *>(malloc(cal_num * out_channel * sizeof(float16_t)));
   auto output_tensor = outputs_.at(kOutputIndex);
   output_tensor->SetFormat(schema::Format_NHWC);
-  return 0;
+
+  auto input_tensor = inputs_.at(kInputIndex);
+  auto ret = CheckLayout(input_tensor);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Check layout failed.";
+    return RET_ERROR;
+  }
+  return RET_OK;
 }
 
-int ConvolutionFP16CPUKernel::ReSize() { return 0; }
+int ConvolutionFP16CPUKernel::ReSize() { return RET_OK; }
 
 int ConvolutionFP16CPUKernel::Run() {
   auto input_tensor = inputs_.at(kInputIndex);
@@ -88,6 +97,6 @@ int ConvolutionFP16CPUKernel::Run() {
 
   ConvFp16(reinterpret_cast<float16_t *>(nhwc4_input_), packed_input_, packed_weight_,
            reinterpret_cast<float16_t *>(bias_data_), tmp_output_block_, output_addr, conv_param_);
-  return 0;
+  return RET_OK;
 }
 }  // namespace mindspore::kernel

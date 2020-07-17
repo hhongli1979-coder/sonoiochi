@@ -45,9 +45,8 @@ int Conv1x1Fp32(const float *input_data, const float *weight_data, float *output
 //                      InputTransFucParam *input_trans_func_param, OutputTransFucParam *out_trans_func_param,
 //                      InputTransformUnitFunc input_trans_func, OutputTransformUnitFunc output_trans_func);
 void ConvWinogardFp32(float *input_data, float *trans_weight, const float *bias_data, float *output_data,
-                      TmpBufferAddress *buffer_list, ConvParameter *conv_param,
-                      InputTransFucParam *input_trans_func_param, OutputTransFucParam *out_trans_func_param,
-                      InputTransformUnitFunc input_trans_func, OutputTransformUnitFunc output_trans_func);
+                      TmpBufferAddress *buffer_list, ConvParameter *conv_param, InputTransformUnitFunc input_trans_func,
+                      OutputTransformUnitFunc output_trans_func);
 
 // fp32 conv3x3
 void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_data, float *output_data,

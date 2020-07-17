@@ -111,21 +111,20 @@ void ConvolutionWinogradCPUKernel::InitTmpBuffer() {
     trans_weight_->stride_[i] = stride;
   }
 
-  insufficient_tmp_data_ = (float *)(malloc(BLOCK * input_unit_ * input_unit_ * sizeof(float)));
-  memset(insufficient_tmp_data_, 0, BLOCK * input_unit_ * input_unit_ * sizeof(float));
   gemm_out_ = (float *)(malloc(output_h * output_w * out_channel_block_num * BLOCK * sizeof(float)));
   tmp_out_data_ = (float *)(malloc(output_h * output_w * out_channel_block_num * BLOCK * sizeof(float)));
   tmp_buffer_address_list_[0] = trans_input_;
   tmp_buffer_address_list_[1] = gemm_out_;
   tmp_buffer_address_list_[2] = tmp_out_data_;
   tmp_buffer_address_list_[3] = tmp_data_;
-  tmp_buffer_address_list_[4] = insufficient_tmp_data_;
 }
 
 int ConvolutionWinogradCPUKernel::Init() {
   ConvolutionBaseCPUKernel::Init();
   kernel_unit_ = conv_param_->kernel_h_;
   input_unit_ = output_unit_ + kernel_unit_ - 1;
+  conv_param_->input_unit_ = input_unit_;
+  conv_param_->output_unit_ = output_unit_;
   int output_channel = conv_param_->output_channel_;
   int oc4 = UP_DIV(output_channel, C4NUM);
   // malloc tmp buffer
@@ -149,11 +148,6 @@ int ConvolutionWinogradCPUKernel::Init() {
   // choose input transformer function (4x4 unit or 8x8 unit)
   input_trans_func_ = GetInputTransFunc(input_unit_);
   output_trans_func_ = GetOutputTransFunc(input_unit_, output_unit_);
-
-  input_trans_func_param_ = new InputTransFucParam;
-  output_trans_func_param_ = new OutputTransFucParam;
-  WinogradInputTransPrepare(input_trans_func_param_, conv_param_, output_unit_);
-  WinogradOutputTransPrepare(output_trans_func_param_, conv_param_, output_unit_);
   return 0;
 }
 
@@ -176,7 +170,7 @@ int ConvolutionWinogradCPUKernel::Run() {
   //                   input_trans_func_param_, output_trans_func_param_, input_trans_func_, output_trans_func_);
   ConvWinogardFp32(reinterpret_cast<float *>(nhwc4_input_), reinterpret_cast<float *>(trans_weight_->data_),
                    reinterpret_cast<const float *>(bias_data_), output_addr, tmp_buffer_address_list_, conv_param_,
-                   input_trans_func_param_, output_trans_func_param_, input_trans_func_, output_trans_func_);
+                   input_trans_func_, output_trans_func_);
   return 0;
 }
 }  // namespace mindspore::kernel

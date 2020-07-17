@@ -18,10 +18,12 @@
 #include "src/backend/arm/base/layout_transform.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_Conv2D;
+using namespace mindspore::lite;
 
 namespace mindspore::kernel {
 void ProcessFilterFp16(float16_t *origin_weight, float16_t *dst_weight, ConvParameter *conv_param) {
@@ -109,10 +111,16 @@ int Convolution3x3FP16CPUKernel::Init() {
 
   auto output_tensor = outputs_.at(kOutputIndex);
   output_tensor->SetFormat(schema::Format_NHWC);
-  return 0;
+  auto input_tensor = inputs_.at(kInputIndex);
+  auto ret = CheckLayout(input_tensor);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Check layout failed.";
+    return RET_ERROR;
+  }
+  return RET_OK;
 }
 
-int Convolution3x3FP16CPUKernel::ReSize() { return 0; }
+int Convolution3x3FP16CPUKernel::ReSize() { return RET_OK; }
 
 int Convolution3x3FP16CPUKernel::Run() {
   auto input_tensor = inputs_.at(kInputIndex);
@@ -127,6 +135,6 @@ int Convolution3x3FP16CPUKernel::Run() {
   Conv3x3Fp16(reinterpret_cast<float16_t *>(nhwc4_input_), transformed_filter_addr_,
               reinterpret_cast<float16_t *>(bias_data_), output_addr, tile_buffer_, block_unit_buffer_, tmp_dst_buffer_,
               tmp_out_, conv_param_);
-  return 0;
+  return RET_OK;
 }
 }  // namespace mindspore::kernel

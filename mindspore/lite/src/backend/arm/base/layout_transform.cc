@@ -16,159 +16,50 @@
 
 #include "src/backend/arm/base/layout_transform.h"
 
+using mindspore::schema::Format;
 namespace mindspore::kernel {
 #ifdef ENABLE_FP16
-LayoutConvertor LayoutTransformFp16(FormatConvertOption option, const void *src, void *dst, int batch, int plane,
-                                    int channel) {
+LayoutConvertor LayoutTransformFp16(schema::Format src_format, schema::Format dst_format, const void *src, void *dst,
+                                    int batch, int plane, int channel) {
   // todo
-  switch (option) {
-    case NHWCToNCHW:
-      break;
-    case NHWCToNC4HW4:
-      break;
-    case NHWCToNC8HW8:
-      break;
-    case NHWCToNC16HW16:
-      break;
-    case NC4HW4ToNHWC:
-      break;
-    case NC8HW8ToNHWC:
-      break;
-    case NC16HW16ToNHWC:
-      break;
-    case NCHWToNHWC:
-      break;
-    case NCHWToNC4HW4:
-      break;
-    case NCHWToNC8HW8:
-      break;
-    case NCHWToNC16HW16:
-      break;
-    case NC4HW4ToNCHW:
-      break;
-    case NC8HW8ToNCHW:
-      break;
-    case NC16HW16ToNCHW:
-      break;
-    case NC4HW4ToNC8HW8:
-      break;
-    case NC4HW4ToNC16HW16:
-      break;
-    case NC8HW8ToNC4HW4:
-      break;
-    case NC16HW16ToNC4HW4:
-      break;
-    case NC8HW8ToNC16HW16:
-      break;
-    case NC16HW16ToNC8HW8:
-      break;
-    case OPTION_UNKNOWN:
-      break;
-    default:
-      break;
-  }
   return nullptr;
 }
 #endif
-LayoutConvertor LayoutTransformFp32(FormatConvertOption option, const void *src, void *dst, int batch, int plane,
-                                    int channel) {
+LayoutConvertor LayoutTransformFp32(schema::Format src_format, schema::Format dst_format) {
   // todo
-  switch (option) {
-    case NHWCToNCHW:
-      break;
-    case NHWCToNHWC4:
-      return PackNHWCToNHWC4Fp32;
-    case NHWCToNC4HW4:
-      return PackNHWCToNC4HW4Fp32;
-    case NC4HW4ToNHWC:
-      break;
-    case NC4HW4ToNHWC4:
-      break;
-    case NCHWToNHWC:
-      break;
-    case NCHWToNHWC4:
-      break;
-    case NCHWToNC4HW4:
-      return PackNCHWToNC4HW4Fp32;
-    case NC4HW4ToNCHW:
-      break;
-    case NC4HW4ToNC8HW8:
-      break;
-    case NC8HW8ToNC4HW4:
-      break;
-    default:
-      break;
+  if (src_format == schema::Format_NHWC && dst_format == schema::Format_NC4HW4) {
+    return PackNHWCToNC4HW4Fp32;
+  } else if (src_format == schema::Format_NHWC && dst_format == schema::Format_NHWC4) {
+    return PackNHWCToNHWC4Fp32;
+  } else if (src_format == schema::Format_NCHW && dst_format == schema::Format_NC4HW4) {
+    return PackNCHWToNC4HW4Fp32;
+  } else {
+    return nullptr;
   }
-  return nullptr;
 }
 
-LayoutConvertor LayoutTransformInt8(FormatConvertOption option, const void *src, void *dst, int batch, int plane,
-                                    int channel) {
+LayoutConvertor LayoutTransformInt8(schema::Format src_format, schema::Format dst_format) {
   // todo
-  switch (option) {
-    case NHWCToNCHW:
-      break;
-    case NHWCToNC4HW4:
-      break;
-    case NHWCToNC8HW8:
-      break;
-    case NHWCToNC16HW16:
-      break;
-    case NC4HW4ToNHWC:
-      break;
-    case NC8HW8ToNHWC:
-      break;
-    case NC16HW16ToNHWC:
-      break;
-    case NCHWToNHWC:
-      break;
-    case NCHWToNC4HW4:
-      break;
-    case NCHWToNC8HW8:
-      break;
-    case NCHWToNC16HW16:
-      break;
-    case NC4HW4ToNCHW:
-      break;
-    case NC8HW8ToNCHW:
-      break;
-    case NC16HW16ToNCHW:
-      break;
-    case NC4HW4ToNC8HW8:
-      break;
-    case NC4HW4ToNC16HW16:
-      break;
-    case NC8HW8ToNC4HW4:
-      break;
-    case NC16HW16ToNC4HW4:
-      break;
-    case NC8HW8ToNC16HW16:
-      break;
-    case NC16HW16ToNC8HW8:
-      break;
-    case OPTION_UNKNOWN:
-      break;
-    default:
-      break;
+  if (src_format == schema::Format_NHWC && dst_format == schema::Format_NHWC4) {
+    return PackNHWCToNHWC4Int8;
+  } else {
+    return nullptr;
   }
-  return nullptr;
 }
 
-LayoutConvertor LayoutTransform(TypeId data_type, FormatConvertOption option, const void *src, void *dst, int batch,
-                                int plane, int channel) {
+LayoutConvertor LayoutTransform(TypeId data_type, schema::Format src_format, schema::Format dst_format) {
   // todo
   switch (data_type) {
     case kNumberTypeInt8:
-      return LayoutTransformInt8(option, src, dst, batch, plane, channel);
+      return LayoutTransformInt8(src_format, dst_format);
 #ifdef ENABLE_FP16
     case kNumberTypeFloat16:
-      return LayoutTransformFp16(option, src, dst, batch, plane, channel);
+      return LayoutTransformFp16(src_format, dst_format);
 #endif
     case kNumberTypeFloat32:
-      return LayoutTransformFp32(option, src, dst, batch, plane, channel);
+      return LayoutTransformFp32(src_format, dst_format);
     default:
-      break;
+      return nullptr;
   }
-  return nullptr;
 }
 }  // namespace mindspore::kernel

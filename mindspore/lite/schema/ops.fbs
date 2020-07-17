@@ -39,6 +39,7 @@ enum ResizeMethod: byte {
 enum Format : int {
     NCHW = 0,
     NHWC,
+    NHWC4,
     HWKC,
     HWCK,
     KCHW,
