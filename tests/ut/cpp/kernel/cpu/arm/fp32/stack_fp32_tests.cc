@@ -39,7 +39,7 @@ TEST_F(StackTestFp32, StackTest1) {
 
   float output[size];
   int in_shape[3] = {2, 2, 3};
-  DoStack((const float **)inputs, 2, in_shape, 3, 1, output);;
+  DoStack((const float **)inputs, 2, in_shape, 3, 1, output);
   for (int i = 0; i < size; ++i) {
     std::cout << output[i] << " ";
   }

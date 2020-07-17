@@ -452,6 +452,14 @@ StackParameter *PopulateStackParam(const schema::Primitive *primitive) {
   return parameter;
 }
 
+DepthToSpaceParameter *PopulateDepthToSpaceParam(const schema::Primitive *primitive) {
+  DepthToSpaceParameter *parameter = new DepthToSpaceParameter();
+  auto param = primitive->value_as_DepthToSpace();
+  parameter->op_parameter_.type = primitive->value_type();
+  parameter->block_size_ = param->blockSize();
+  return parameter;
+}
+
 OpParameter *PopulateParameter(const schema::Primitive *primitive) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_type = primitive->value_type();
@@ -529,6 +537,8 @@ OpParameter *PopulateParameter(const schema::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulateReverseParameter(primitive));
     case schema::PrimitiveType_Stack:
       return reinterpret_cast<OpParameter *>(PopulateStackParam(primitive));
+    case schema::PrimitiveType_DepthToSpace:
+      return reinterpret_cast<OpParameter *>(PopulateDepthToSpaceParam(primitive));
     default:
       break;
   }

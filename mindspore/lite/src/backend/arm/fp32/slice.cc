@@ -19,11 +19,9 @@
 #include "src/backend/arm/opclib/slice.h"
 
 using mindspore::lite::KernelRegistrar;
-using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_Slice;
 
 namespace mindspore::kernel {
-
 
 int SliceCPUKernel::Init() {
   SliceParameter *param = reinterpret_cast<SliceParameter *>(opParameter);
@@ -53,9 +51,8 @@ int SliceCPUKernel::Run() {
 }
 
 kernel::LiteKernel *CpuSliceFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                              const std::vector<tensor::Tensor *> &outputs,
-                                              OpParameter *opParameter, const lite::Context *ctx,
-                                              const kernel::KernelKey &desc) {
+                                              const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                              const lite::Context *ctx, const kernel::KernelKey &desc) {
   if (opParameter == nullptr) {
     MS_LOG(ERROR) << "Input opParameter is nullptr!";
     return nullptr;
