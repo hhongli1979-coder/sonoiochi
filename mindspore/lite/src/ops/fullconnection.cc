@@ -24,7 +24,7 @@ int FullConnection::InferShape(std::vector<tensor::Tensor *> inputs_, std::vecto
   MS_EXCEPTION_IF_NULL(this->primitive);
   auto input0 = inputs_.front();
   MS_EXCEPTION_IF_NULL(input0);
-  auto input1 = inputs_.front();
+  auto input1 = inputs_.at(1);
   MS_EXCEPTION_IF_NULL(input1);
   auto output = outputs_.front();
   MS_EXCEPTION_IF_NULL(output);
@@ -39,7 +39,7 @@ int FullConnection::InferShape(std::vector<tensor::Tensor *> inputs_, std::vecto
   }
   int new_k = 1;
   for (size_t i = fc_prim->axis(); i < input0->shape().size(); ++i) {
-    new_k += input0->shape().at(i);
+    new_k *= input0->shape().at(i);
   }
   if (new_k != input1->shape().at(1)) {
     MS_LOG(ERROR) << "Input1 size invalid";

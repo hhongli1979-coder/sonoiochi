@@ -149,7 +149,7 @@ int LiteSession::CompileGraph(Model *model) {
     return ret;
   }
 
-  kernel::LiteKernelUtil::TopoSortKernels(kernels);
+  kernel::LiteKernelUtil::TopologicalSortKernels(kernels);
 
   // todo hangangqiang
   //  model->FreeGraph();

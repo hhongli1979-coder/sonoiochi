@@ -52,7 +52,8 @@ int Scheduler::Schedule(const lite::Model *model, std::vector<tensor::Tensor *> 
     }
     auto ret = primitive->InferShape(inputs, outputs);
     if (0 != ret) {
-      MS_LOG(ERROR) << "InferShape failed, node : " << cNode->name()->str();
+      MS_LOG(ERROR) << "InferShape failed, name: " << cNode->name()->str()
+                    << ", type: " << schema::EnumNamePrimitiveType(cNode->primitive()->value_type());
       return ret;
     }
 

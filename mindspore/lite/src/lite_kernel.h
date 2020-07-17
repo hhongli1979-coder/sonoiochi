@@ -146,7 +146,7 @@ typedef LiteKernel *(*KernelCreator)(const std::vector<tensor::Tensor *> &inputs
 
 class LiteKernelUtil {
  public:
-  static void TopoSortKernels(std::vector<kernel::LiteKernel *> &kernels);
+  static void TopologicalSortKernels(std::vector<kernel::LiteKernel *> &kernels);
 
   static void InitTensorRefCount(std::vector<kernel::LiteKernel *> &kernels);
 

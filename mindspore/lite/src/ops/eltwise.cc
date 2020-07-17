@@ -29,17 +29,28 @@ int Eltwise::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tenso
     MS_LOG(ERROR) << "Add should has one outputs";
     return RET_ERROR;
   }
-  auto *input_tensor = inputs_.front();
-  auto *weight_tensor = inputs_.at(1);
+  auto *input_tensor0 = inputs_.front();
+  auto *input_tensor1 = inputs_.at(1);
   auto *out_tensor = outputs_.front();
   MS_ASSERT(input_tensor != nullptr);
   MS_ASSERT(out_tensor != nullptr);
 
-  auto in_shape = input_tensor->shape();
-  int input_h = in_shape.at(1);
-  int input_w = in_shape.at(2);
-  int output_w = 0, output_h = 0;
+  if (input_tensor0->shape() != input_tensor1->shape()) {
+    MS_LOG(ERROR) << "Eltwise require inputs have same shape";
+    return RET_ERROR;
+  }
+  if (input_tensor0->data_type() != input_tensor1->data_type()) {
+    MS_LOG(ERROR) << "Eltwise require inputs have same data_type";
+    return RET_ERROR;
+  }
+  if (input_tensor0->GetFormat() != input_tensor1->GetFormat()) {
+    MS_LOG(ERROR) << "Eltwise require inputs have same format";
+    return RET_ERROR;
+  }
 
-  return RET_ERROR;
+  out_tensor->set_shape(input_tensor0->shape());
+  out_tensor->set_data_type(input_tensor0->data_type());
+  out_tensor->SetFormat(input_tensor0->GetFormat());
+  return RET_OK;
 }
 }  // namespace mindspore::lite

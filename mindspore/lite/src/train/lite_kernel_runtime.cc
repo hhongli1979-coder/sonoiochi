@@ -74,7 +74,7 @@ bool LiteInferKernelRuntime::Run(session::KernelGraph *graph) {
     }
     kernels.emplace_back(liteKernel);
   }
-  kernel::LiteKernelUtil::TopoSortKernels(kernels);
+  kernel::LiteKernelUtil::TopologicalSortKernels(kernels);
   Executor executor;
   auto ret = executor.Run(kernels);
   return 0 == ret;

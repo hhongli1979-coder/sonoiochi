@@ -38,7 +38,7 @@ int LiteKernel::DecOutTensorRefCount(lite::Allocator *allocator) {
   return 0;
 }
 
-void LiteKernelUtil::TopoSortKernels(std::vector<kernel::LiteKernel *> &kernels) {
+void LiteKernelUtil::TopologicalSortKernels(std::vector<kernel::LiteKernel *> &kernels) {
   for (auto *kernel : kernels) {
     for (auto *search_kernel : kernels) {
       if (search_kernel == kernel) {
