@@ -450,6 +450,13 @@ BroadcastToParameter *PopulateBroadcastToParam(const schema::Primitive *primitiv
   return parameter;
 }
 
+ReshapeParameter *PopulateReshapeParam(const schema::Primitive *primitive) {
+  ReshapeParameter *parameter = new ReshapeParameter();
+  auto param = primitive->value_as_Reshape();
+  parameter->op_parameter.type = primitive->value_type();
+  return parameter;
+}
+
 ReverseParameter *PopulateReverseParameter(const schema::Primitive *primitive) {
   auto gather_attr = primitive->value_as_Reverse();
   std::unique_ptr<ReverseParameter> parameter(new ReverseParameter);
@@ -537,6 +544,8 @@ OpParameter *PopulateParameter(const schema::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulateCeilParameter(primitive));
     case schema::PrimitiveType_Scale:
       return reinterpret_cast<OpParameter *>(PopulateScaleParameter(primitive));
+    case schema::PrimitiveType_Reshape:
+      return reinterpret_cast<OpParameter *>(PopulateReshapeParam(primitive));
     case schema::PrimitiveType_Concat:
       return reinterpret_cast<OpParameter *>(PopulateConcatParameter(primitive));
     case schema::PrimitiveType_Tile:

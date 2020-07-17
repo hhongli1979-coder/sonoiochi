@@ -68,8 +68,6 @@ class Pooling : public Primitive {
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 
  private:
-  void set_window_h(int window_h) const { window_h = window_h_; }
-  void set_window_w(int window_w) const { window_w = window_w_; }
   int window_h_;
   int window_w_;
 };

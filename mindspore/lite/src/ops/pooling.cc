@@ -31,9 +31,11 @@ int Pooling::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tenso
 
   auto pooling_prim = this->primitive->value_as_Pooling();
   MS_EXCEPTION_IF_NULL(pooling_prim);
+  auto window_h = pooling_prim->windowH();
+  auto window_w = pooling_prim->windowW();
   if (pooling_prim->global()) {
-    set_window_h(pooling_prim->windowH());
-    set_window_w(pooling_prim->windowW());
+    window_h = input_h;
+    window_w = input_w;
   }
 
   // todo: fmk type
@@ -42,22 +44,23 @@ int Pooling::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tenso
   auto round_mode = pooling_prim->roundMode();
   if (round_mode == schema::RoundMode_FLOOR) {
     output_h =
-      std::floor((input_h + pooling_prim->padUp() + pooling_prim->padDown() - window_h_) / pooling_prim->strideH() + 1);
+      std::floor((input_h + pooling_prim->padUp() + pooling_prim->padDown() - window_h) / pooling_prim->strideH() + 1);
     output_w = std::floor(
-      (input_w + pooling_prim->padLeft() + pooling_prim->padRight() - window_w_) / pooling_prim->strideW() + 1);
+      (input_w + pooling_prim->padLeft() + pooling_prim->padRight() - window_w) / pooling_prim->strideW() + 1);
   } else if (round_mode == schema::RoundMode_CEIL) {
     output_h =
-      std::ceil((input_h + pooling_prim->padUp() + pooling_prim->padDown() - window_h_) / pooling_prim->strideH() + 1);
+      std::ceil((input_h + pooling_prim->padUp() + pooling_prim->padDown() - window_h) / pooling_prim->strideH() + 1);
     output_w = std::ceil(
-      (input_w + pooling_prim->padLeft() + pooling_prim->padRight() - window_w_) / pooling_prim->strideW() + 1);
+      (input_w + pooling_prim->padLeft() + pooling_prim->padRight() - window_w) / pooling_prim->strideW() + 1);
   } else {
-    MS_LOG(ERROR) << "unsupported  round mode.";
+    MS_LOG(ERROR) << "unsupported round mode.";
   }
   auto input_shape = input->shape();
   input_shape.at(1) = output_h;
   input_shape.at(2) = output_w;
   output->set_shape(input_shape);
   output->set_data_type(input->data_type());
-  return RET_ERROR;
+  output->SetFormat(input->GetFormat());
+  return RET_OK;
 }
 }  // namespace mindspore::lite
