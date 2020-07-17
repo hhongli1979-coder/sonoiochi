@@ -19,6 +19,7 @@
 
 #include <float.h>
 #include "mindspore/lite/src/lite_session.h"
+#include "common_utils.h"
 //#include "schema/inner/ms_generated.h"
 //#include "include/tensor.h"
 #include "include/lite_session.h"
@@ -48,20 +49,6 @@ struct ConfigParam {
   uint32_t batch_count;
   uint32_t thread_num;
 };
-
-std::string kQuantInputScale = "quant_input_scale";
-std::string kQuantInputZeroPoint = "quant_input_zeroPoint";
-std::string kQuantInputMin = "quant_input_min";
-std::string kQuantInputMax = "quant_input_max";
-std::string kQuantInputNarrowRange = "quant_input_narrowRange";
-std::string kQuantInputBitNum = "quant_input_bitNum";
-
-std::string kQuantOutputScale = "quant_output_scale";
-std::string kQuantOutputZeroPoint = "quant_output_zeroPoint";
-std::string kQuantOutputMin = "quant_output_min";
-std::string kQuantOutputMax = "quant_output_max";
-std::string kQuantOutputNarrowRange = "quant_output_narrowRange";
-std::string kQuantOutputBitNum = "quant_output_bitNum";
 
 class PostTrainingQuantizer : public Quantizer {
   public:

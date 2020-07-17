@@ -223,7 +223,7 @@ STATUS QuantFilter(ParamValueLitePtr &weightPtr, QuantType quantType, size_t bit
     return RET_ERROR;
   }
 
-  size_t shapeSize = weightPtr->tensor_size();
+  size_t shapeSize = weightPtr->tensor_shape_size();
   size_t oneFilterSize = shapeSize / channels;
   auto *rawDatas = reinterpret_cast<const float *>(weightPtr->tensor_addr());
 
@@ -251,11 +251,16 @@ STATUS QuantFilter(ParamValueLitePtr &weightPtr, QuantType quantType, size_t bit
     quantParam->numBits = bitNum;
     weightPtr->quant_params_.emplace_back(std::move(quantParam));
   }
-  memcpy_s(const_cast<float*>(rawDatas), shapeSize, &qDatas[0], shapeSize);
+  auto ret = memcpy_s(const_cast<float*>(rawDatas), weightPtr->tensor_size(), qDatas.data(), shapeSize * sizeof(uint8_t));
+  if (ret != EOK) {
+    MS_LOG(ERROR) << "memcpy error: " << ret;
+    return RET_ERROR;
+  }
   if (quantType == QuantType_WeightQuant) {
       PostBitPack(const_cast<float*>(rawDatas), shapeSize, bitNum);
   }
-
+  weightPtr->set_tensor_type(kNumberTypeUInt8);
+  weightPtr->set_tensor_size(shapeSize * sizeof(uint8_t));
   return RET_OK;  
 }
 

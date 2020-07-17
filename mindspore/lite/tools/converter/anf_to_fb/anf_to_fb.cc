@@ -22,6 +22,7 @@
 #include "src/param_value_lite.h"
 #include "ir/primitive_base.h"
 #include "src/anf_importer/primitive_value.h"
+#include "../quantizer/common_utils.h"
 
 namespace mindspore::lite {
 schema::MetaGraphT *AnfToFb::Convert(const FuncGraphPtr &funcGraph) {
@@ -108,6 +109,69 @@ schema::MetaGraphT *AnfToFb::Export(const FuncGraphPtr &funcGraph) {
     SetOpInputNode(cnode, subGraph.get(), node.get());
     SetOpOutputNode(outputs, subGraph.get(), node.get());
     subGraph->nodes.emplace_back(std::move(node));
+
+    // add quant param
+    node->quantType = schema::QuantType_QUANT_NONE;
+    auto valuePtr = primitive->GetAttr(kQuantType);
+    if (valuePtr != nullptr) {
+      node->quantType = schema::QuantType(GetValue<int>(valuePtr));
+    }
+    if (node->quantType == schema::QuantType_PostTraining) {
+      MS_LOG(INFO) << "node: " << node->name << " add QuantParam";
+      // activation
+      auto activate_index = node->inputIndex[0];
+      auto tensor_input = subGraph->allTensors[activate_index].get();
+      std::unique_ptr<schema::QuantParamT> quantParamInput = std::unique_ptr<schema::QuantParamT>(new schema::QuantParamT);
+
+      auto valueMaxPtr = primitive->GetAttr(kQuantInputMax);
+      auto valueMinPtr = primitive->GetAttr(kQuantInputMin);
+      auto valueScalePtr = primitive->GetAttr(kQuantInputScale);
+      auto valueZeroPointPtr = primitive->GetAttr(kQuantInputZeroPoint);
+      auto valueNarrowPtr = primitive->GetAttr(kQuantInputNarrowRange);
+      auto valueBitNumPtr = primitive->GetAttr(kQuantInputBitNum);
+      if (valueMaxPtr == nullptr || valueMinPtr == nullptr || valueScalePtr == nullptr ||
+          valueZeroPointPtr == nullptr || valueNarrowPtr == nullptr || valueBitNumPtr == nullptr) {
+        MS_LOG(WARNING) << "null pointer";
+        continue;
+      }
+      quantParamInput->max = GetValue<double>(valueMaxPtr);
+      quantParamInput->min = GetValue<double>(valueMinPtr);;
+      quantParamInput->narrowRange = GetValue<bool>(valueNarrowPtr);;
+      quantParamInput->scale = GetValue<double>(valueScalePtr);
+      quantParamInput->zeroPoint = GetValue<uint32_t>(valueZeroPointPtr);
+      tensor_input->quantParams.emplace_back(std::move(quantParamInput));
+      // output
+      auto output_index = node->outputIndex[0];
+      auto tensor_output = subGraph->allTensors[output_index].get();
+      std::unique_ptr<schema::QuantParamT> quantParamOutput = std::unique_ptr<schema::QuantParamT>(new schema::QuantParamT);
+
+      valueMaxPtr = primitive->GetAttr(kQuantInputMax);
+      valueMinPtr = primitive->GetAttr(kQuantInputMin);
+      valueScalePtr = primitive->GetAttr(kQuantInputScale);
+      valueZeroPointPtr = primitive->GetAttr(kQuantInputZeroPoint);
+      valueNarrowPtr = primitive->GetAttr(kQuantInputNarrowRange);
+      valueBitNumPtr = primitive->GetAttr(kQuantInputBitNum);
+      if (valueMaxPtr == nullptr || valueMinPtr == nullptr || valueScalePtr == nullptr ||
+          valueZeroPointPtr == nullptr || valueNarrowPtr == nullptr || valueBitNumPtr == nullptr) {
+        MS_LOG(WARNING) << "null pointer";
+        continue;
+      }
+      quantParamOutput->max = GetValue<double>(valueMaxPtr);
+      quantParamOutput->min = GetValue<double>(valueMinPtr);;
+      quantParamOutput->narrowRange = GetValue<bool>(valueNarrowPtr);;
+      quantParamOutput->scale = GetValue<double>(valueScalePtr);
+      quantParamOutput->zeroPoint = GetValue<uint32_t>(valueZeroPointPtr);
+      tensor_output->quantParams.emplace_back(std::move(quantParamOutput));
+//      // TensorType
+//      valuePtr = primitive->GetAttr(kInputTensorDataType);
+//      if (valuePtr != nullptr) {
+//        MS_LOG(INFO) << "node: " << node->name << " input tensor data type: " << GetValue<int>(valuePtr);
+//        for (auto input : node->inputIndex) {
+//          auto tensor = subGraph->allTensors[input].get();
+//          tensor->dataType = kNumberTypeUInt8;
+//        }
+//      }
+    }
   }
   // set graph input tensors
   for (auto node : graphInputNodes) {
