@@ -24,7 +24,7 @@ struct SoftmaxParameter {
     int32_t axis_;
     int element_size_;
     int n_dim_;
-    int input_shape_[5];
+    int input_shape_[4];
 };
 
 void Softmax(float *input_ptr, float *output_ptr, SoftmaxParameter *parameter);
