@@ -23,6 +23,11 @@
 #include "src/backend/arm/opclib/conv_parameter.h"
 #include "src/runtime/opencl/opencl_runtime.h"
 
+#ifdef ENABLE_FP16
+using FLOAT_t = float16_t;
+#else
+using FLOAT_t = float;
+#endif
 
 namespace mindspore::kernel {
 
@@ -38,11 +43,10 @@ class DepthwiseConv2dOpenCLKernel : public LiteKernel {
   int ReSize() override;
   int Run() override;
   int InitBuffer();
-  int PackWeight(const float *input_ptr, const float *output_ptr, std::vector<int> &dims);
 
  private:
-  float *packed_weight_;
-  float *bias_data_;
+  FLOAT_t *packed_weight_;
+  FLOAT_t *bias_data_;
   cl::Kernel kernel_;
 };
 }  // namespace mindspore::kernel
