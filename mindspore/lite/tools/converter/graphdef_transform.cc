@@ -14,16 +14,17 @@
  * limitations under the License.
  */
 
+#include <iostream>
 #include "graphdef_transform.h"
+#include "schema/model_generated.h"
 #include "utils/log_adapter.h"
 #include "common/op_utils.h"
 #include "tools/converter/converter_flags.h"
-#include <iostream>
-//#include "tools/converter/optimizer/fusion/conv_bn_fusion_pass.h"
-//#include "tools/converter/optimizer/fusion/conv_scale_fusion_pass.h"
-//#include "tools/converter/optimizer/fusion/conv_relu_fusion_pass.h"
-//#include "tools/converter/optimizer/fusion/conv_relu6_fusion_pass.h"
-//#include "tools/converter/optimizer/fusion/conv_biasadd_fusion_pass.h"
+#include "tools/converter/optimizer/fusion/conv_bn_fusion_pass.h"
+#include "tools/converter/optimizer/fusion/conv_scale_fusion_pass.h"
+#include "tools/converter/optimizer/fusion/conv_relu_fusion_pass.h"
+#include "tools/converter/optimizer/fusion/conv_relu6_fusion_pass.h"
+#include "tools/converter/optimizer/fusion/conv_biasadd_fusion_pass.h"
 //#include "tools/converter/optimizer/fusion/matmul_biasadd_fusion_pass.h"
 #include "tools/converter/optimizer/fusion/format_trans_fusion_pass.h"
 //#include "tools/converter/optimizer/fusion/quant_cast_fusion_pass.h"
@@ -50,7 +51,7 @@
 #include "tools/converter/optimizer/graph/format_trans_pass.h"
 //#include "tools/converter/optimizer/graph/format_trans_quant_param_fill_pass.h"
 //#include "tools/converter/optimizer/graph/dtype_trans_pass.h"
-//#include "tools/converter/optimizer/graph/model_input_format_preprocess_pass.h"
+#include "tools/converter/optimizer/graph/model_input_format_preprocess_pass.h"
 //#include "tools/converter/optimizer/graph/onnx_unused_node_remove_pass.h"
 //#include "tools/converter/optimizer/graph/onnx_unused_quant_param_remove_pass.h"
 //#include "tools/converter/optimizer/graph/onnx_bn_node_output_reduce_pass.h"
@@ -71,7 +72,7 @@ GraphDefTransform::GraphDefTransform() = default;
 
 GraphDefTransform::~GraphDefTransform() = default;
 
-void GraphDefTransform::SetGraphDef(MetaGraphT *_dstDef) { graphDefT = _dstDef; }
+void GraphDefTransform::SetGraphDef(schema::MetaGraphT *_dstDef) { graphDefT = _dstDef; }
 
 // void GraphDefTransform::CreateQuantizer(const converter::Flags *flags) {
 //  auto type = flags->quantType;
@@ -184,15 +185,15 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
   //  }
 
   // convert the format of graph input tensors to NCHW, and change that dims, for caffe
-  //  if (ctx.formatTrans && ctx.fmk == FmkType_CAFFE) {
-  //    Optimizer modelInputFormatPreProcess;
-  //    modelInputFormatPreProcess.AddPass(new (std::nothrow) ModelInputFormatPreProcessPass());
-  //    status = modelInputFormatPreProcess.Run(graphDefT);
-  //    if (status != RET_OK && status != RET_NO_CHANGE) {
-  //      MS_LOG(ERROR) << "Run modelFormatPreProcess graphPasses Failed";
-  //      return status;
-  //    }
-  //  }
+//  if (ctx.fmk == converter::FmkType_CAFFE) {
+//    Optimizer modelInputFormatPreProcess;
+//    modelInputFormatPreProcess.AddPass(new (std::nothrow) ModelInputFormatPreProcessPass());
+//    status = modelInputFormatPreProcess.Run(graphDefT);
+//    if (status != RET_OK && status != RET_NO_CHANGE) {
+//      MS_LOG(ERROR) << "Run modelFormatPreProcess graphPasses Failed";
+//      return status;
+//    }
+//  }
 
   // weight format trans
   if (ctx.formatTrans) {
@@ -212,20 +213,20 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
     }
   }
   //  // fusion
-  //  {
-  //    Optimizer fusionOptimizer;
-  //    fusionOptimizer.AddPass(new (std::nothrow) ConvBiasAddFusionPass());
-  //    fusionOptimizer.AddPass(new (std::nothrow) ConvBNFusionPass());
-  //    fusionOptimizer.AddPass(new (std::nothrow) ConvScaleFusionPass());
-  //    fusionOptimizer.AddPass(new (std::nothrow) ConvReluFusionPass());
-  //    fusionOptimizer.AddPass(new (std::nothrow) ConvRelu6FusionPass());
-  //    fusionOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
-  //    status = fusionOptimizer.Run(graphDefT);
-  //    if (status != RET_OK && status != RET_NO_CHANGE) {
-  //      MS_LOG(ERROR) << "Run fusionOptimizer graphPasses Failed";
-  //      return status;
-  //    }
-  //  }
+  {
+    Optimizer fusionOptimizer;
+    fusionOptimizer.AddPass(new (std::nothrow) ConvBiasAddFusionPass());
+    fusionOptimizer.AddPass(new (std::nothrow) ConvBNFusionPass());
+    fusionOptimizer.AddPass(new (std::nothrow) ConvScaleFusionPass());
+    fusionOptimizer.AddPass(new (std::nothrow) ConvReluFusionPass());
+    fusionOptimizer.AddPass(new (std::nothrow) ConvRelu6FusionPass());
+    fusionOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
+    status = fusionOptimizer.Run(graphDefT);
+    if (status != RET_OK && status != RET_NO_CHANGE) {
+      MS_LOG(ERROR) << "Run fusionOptimizer graphPasses Failed";
+      return status;
+    }
+  }
   // format transform
   if (ctx.formatTrans) {
     Optimizer formatTransOptimizer;

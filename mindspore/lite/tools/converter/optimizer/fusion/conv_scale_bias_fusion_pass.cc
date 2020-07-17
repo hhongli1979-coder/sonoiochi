@@ -13,6 +13,7 @@
 #include "schema/inner/model_generated.h"
 #include "common/op_utils.h"
 #include "tools/converter/common/graph_util.h"
+#include "tools/converter/common/tensor_util.h"
 
 namespace mindspore {
 namespace lite {
@@ -319,10 +320,7 @@ STATUS ConvScaleBiasFusionPass::CalConvWeightTensors(MetaGraphT *graph, std::sha
                   << weightShape.size();
     return RET_ERROR;
   }
-  size_t kernelSize = 1;
-  for (size_t i = 1; i < weightShape.size(); i++) {
-    kernelSize *= weightShape.at(i);
-  }
+  size_t kernelSize = GetShapeSize(*weightTensor) / kernelNum;
 
   // cal new weightData
   auto status = CalNewWeightTensor(weightTensor, kernelNum, kernelSize);

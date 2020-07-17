@@ -28,7 +28,8 @@ class Executor {
 
   int Prepare(std::vector<kernel::LiteKernel *> &kernels){};
 
-  int Run(std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator = nullptr,
+  int Run(std::vector<tensor::MSTensor *> &inputs, std::vector<tensor::MSTensor *> &outputs,
+          std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator = nullptr,
           const kernel::KernelCallBack &before = nullptr, const kernel::KernelCallBack &after = nullptr);
 
  protected:

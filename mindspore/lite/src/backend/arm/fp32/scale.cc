@@ -99,7 +99,7 @@ kernel::LiteKernel *CpuScaleFp32KernelCreator(const std::vector<tensor::Tensor *
                                               const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(desc.type == schema::PrimitiveType_Scale);
   if (opParameter == nullptr) {
-    MS_LOG(ERROR) << "desc type is not Scale";
+    MS_LOG(ERROR) << "opParameter is nullptr";
     return nullptr;
   }
   auto *kernel = new (std::nothrow) ScaleCPUKernel(opParameter, inputs, outputs);

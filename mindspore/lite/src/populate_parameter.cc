@@ -381,9 +381,17 @@ SqueezeParameter *PopulateSqueezeParameter(const schema::Primitive *primitive) {
 }
 
 ScaleParameter *PopulateScaleParameter(const schema::Primitive *primitive) {
+  if (primitive == nullptr) {
+    MS_LOG(ERROR) << "input primitive is nullptr";
+    return nullptr;
+  }
   std::unique_ptr<ScaleParameter> parameter = std::make_unique<ScaleParameter>();
   parameter->op_parameter_.type = primitive->value_type();
   auto param = primitive->value_as_Scale();
+  if (param == nullptr) {
+    MS_LOG(ERROR) << "value_as_Scale return nullptr";
+    return nullptr;
+  }
   // NCHW todo use enum
   if (param->format() == schema::Format_NCHW) {
     parameter->axis_ = 1;
@@ -527,6 +535,8 @@ OpParameter *PopulateParameter(const schema::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulateCastParam(primitive));
     case schema::PrimitiveType_Ceil:
       return reinterpret_cast<OpParameter *>(PopulateCeilParameter(primitive));
+    case schema::PrimitiveType_Scale:
+      return reinterpret_cast<OpParameter *>(PopulateScaleParameter(primitive));
     case schema::PrimitiveType_Concat:
       return reinterpret_cast<OpParameter *>(PopulateConcatParameter(primitive));
     case schema::PrimitiveType_Tile:

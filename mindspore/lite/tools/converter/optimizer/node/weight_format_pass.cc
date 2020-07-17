@@ -335,7 +335,7 @@ int WeightFormatPass::NonQuantDataFormatTrans(GraphNode *graphNode) {
   auto weightIndex = node->inputIndex.at(1);
   MS_ASSERT(subGraph->allTensors.size() > weightIndex);
   auto &weightTensor = subGraph->allTensors[weightIndex];
-  if (weightTensor->dataType != TypeId::kNumberTypeFloat) {
+  if (weightTensor->dataType != TypeId::kNumberTypeFloat32) {
     MS_LOG(ERROR) << "weight tensor data should be float";
     //    return -1;
   }
@@ -365,7 +365,7 @@ int WeightFormatPass::NonQuantDataFormatTrans(GraphNode *graphNode) {
       return -1;
     }
     if (status == 0) {
-      node->primitive->value.AsDepthwiseConv2D()->format = Format_NCHW;
+      node->primitive->value.AsDepthwiseConv2D()->format = Format_NHWC;
       weightTensor->format = Format_CKHW;
     } else {
       MS_LOG(WARNING) << "TransFilter HWCKToCKHW failed, node : " << node->name.c_str();

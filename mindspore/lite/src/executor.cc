@@ -18,9 +18,16 @@
 #include "include/errorcode.h"
 
 namespace mindspore::lite {
-int Executor::Run(std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator,
+int Executor::Run(std::vector<tensor::MSTensor *> &inputs, std::vector<tensor::MSTensor *> &outputs,
+                  std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator,
                   const kernel::KernelCallBack &before, const kernel::KernelCallBack &after) {
-  // todo hangangqiang check input tensor format
+  for (auto &inTensor : inputs) {
+    if (inTensor == nullptr) {
+      MS_LOG(ERROR) << "Graph input tensor is nullptr";
+      return RET_ERROR;
+    }
+    // todo hangangqiang check input tensor format
+  }
   kernel::LiteKernelUtil::InitTensorRefCount(kernels);
   for (auto *kernel : kernels) {
     MS_ASSERT(nullptr != kernel);
