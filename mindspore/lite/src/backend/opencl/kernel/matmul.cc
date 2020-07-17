@@ -16,7 +16,6 @@
 
 #include "src/kernel_registry.h"
 #include "src/runtime/opencl/opencl_runtime.h"
-#include "src/backend/arm/opclib/op_comm.h"
 #include "src/backend/arm/opclib/fullconnection.h"
 #include "src/backend/opencl/kernel/matmul.h"
 #include "src/backend/opencl/cl/fp16/matmul.cl.inc"

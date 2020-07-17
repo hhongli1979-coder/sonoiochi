@@ -14,7 +14,6 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/lite_kernel.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/model.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/populate_parameter.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/backend/opencl/subgraph_opencl_kernel.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/scheduler.cc
         )
 
