@@ -5,4 +5,5 @@ set(OPENCL_KERNEL_SRC
     ${CMAKE_CURRENT_SOURCE_DIR}/kernel/depthwise_conv2d.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/kernel/pooling2d.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/kernel/matmul.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/kernel/softmax.cc
     )
