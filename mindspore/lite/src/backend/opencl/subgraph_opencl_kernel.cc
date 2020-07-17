@@ -20,47 +20,38 @@
 
 namespace mindspore::kernel {
 
-SubGraphOpenCLKernel::~SubGraphOpenCLKernel() {
-  UnInit();
-}
+SubGraphOpenCLKernel::~SubGraphOpenCLKernel() { UnInit(); }
 
 int SubGraphOpenCLKernel::Init() {
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
-  ocl_runtime->Init();
   allocator_ = ocl_runtime->GetAllocator();
-  cl::CommandQueue *command_queue = ocl_runtime->GetDefaultCommandQueue();
   for (const auto tensor : inputs_) {
     tensor->MallocData(allocator_);
   }
-
   for (const auto tensor : outputs_) {
     tensor->MallocData(allocator_);
   }
-
+  // Map buffer for write, it is not necessary for fine-grained
   for (auto &tensor : inputs_) {
-    cl::Buffer *buffer = static_cast<cl::Buffer *>(allocator_->GetDeviceBuffer(tensor->Data()));
-    ocl_runtime->MapBuffer(*buffer, CL_MAP_WRITE, tensor->Size(),
-                           command_queue, true);
+    void *data = allocator_->MapBuffer(tensor->Data(), CL_MAP_WRITE, nullptr, true);
+    // It is required with coarse-grained SVM
+    tensor->SetData(data);
   }
   return 0;
 }
 
 int SubGraphOpenCLKernel::UnInit() {
-  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   for (auto &tensor : outputs_) {
-    cl::Buffer *buffer = static_cast<cl::Buffer *>(allocator_->GetDeviceBuffer(tensor->Data()));
-    ocl_runtime->UnmapBuffer(*buffer, tensor->Data());
+    allocator_->UnmapBuffer(tensor->Data());
   }
-
   for (const auto tensor : inputs_) {
     if (tensor != nullptr) {
       tensor->FreeData(allocator_);
     }
   }
-
   for (const auto tensor : outputs_) {
     if (tensor != nullptr) {
-        tensor->FreeData(allocator_);
+      tensor->FreeData(allocator_);
     }
   }
   return 0;
@@ -71,20 +62,16 @@ int SubGraphOpenCLKernel::InferShape() { return 0; }
 int SubGraphOpenCLKernel::ReSize() { return 0; }
 
 int SubGraphOpenCLKernel::Run() {
-
-  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   for (auto &tensor : inputs_) {
-    cl::Buffer *buffer = static_cast<cl::Buffer *>(allocator_->GetDeviceBuffer(tensor->Data()));
-    ocl_runtime->UnmapBuffer(*buffer, tensor->Data());
+    allocator_->UnmapBuffer(tensor->Data());
   }
+
   lite::Executor executor;
   executor.Run(nodes_, allocator_);
 
-  cl::CommandQueue *command_queue = ocl_runtime->GetDefaultCommandQueue();
   for (auto &tensor : outputs_) {
-    cl::Buffer *buffer = static_cast<cl::Buffer *>(allocator_->GetDeviceBuffer(tensor->Data()));
-    ocl_runtime->MapBuffer(*buffer, CL_MAP_WRITE, tensor->Size(),
-                           command_queue, true);
+    void *data = allocator_->MapBuffer(tensor->Data(), CL_MAP_READ, nullptr, true);
+    tensor->SetData(data);
   }
   return 0;
 }

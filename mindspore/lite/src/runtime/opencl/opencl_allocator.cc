@@ -50,28 +50,39 @@ void *OpenCLAllocator::Malloc(size_t size) {
   if (iter != free_list_.end() && (iter->second->size_ >= size) && (iter->second->size_ < (size << shift_factor_))) {
     auto membuf = iter->second;
     free_list_.erase(iter);
-    allocated_list_[membuf->map_buf_] = membuf;
+    allocated_list_[membuf->host_ptr_] = membuf;
     UnLock();
-    return membuf->buf_;
+    return membuf->device_ptr_;
   }
   auto ocl_runtime = opencl::OpenCLRuntime::GetInstance();
-  cl_int ret = CL_SUCCESS;
-  cl::Buffer *buffer =
-    new cl::Buffer(*ocl_runtime->Context(), CL_MEM_READ_WRITE | CL_MEM_ALLOC_HOST_PTR, size, NULL, &ret);
-  if (ret != CL_SUCCESS) {
-    MS_LOG(ERROR) << "malloc membuf return nullptr";
-    UnLock();
-    return nullptr;
+  auto svm_capabilities = ocl_runtime->GetSVMCapabilities();
+  void *host_ptr = nullptr;
+  void *device_ptr = nullptr;
+  if (svm_capabilities) {
+    cl_svm_mem_flags flags = svm_capabilities & CL_DEVICE_SVM_FINE_GRAIN_BUFFER ? CL_DEVICE_SVM_FINE_GRAIN_BUFFER
+                                                                                : CL_DEVICE_SVM_COARSE_GRAIN_BUFFER;
+    flags = flags & CL_MEM_READ_WRITE;
+    host_ptr = clSVMAlloc((*ocl_runtime->Context())(), flags, size, 0);
+  } else {
+    cl_int ret = CL_SUCCESS;
+    cl::Buffer *buffer =
+      new cl::Buffer(*ocl_runtime->Context(), CL_MEM_READ_WRITE | CL_MEM_ALLOC_HOST_PTR, size, NULL, &ret);
+    if (ret != CL_SUCCESS) {
+      MS_LOG(ERROR) << "Malloc membuf return nullptr";
+      UnLock();
+      return nullptr;
+    }
+    device_ptr = static_cast<void *>(buffer);
+    host_ptr = ocl_runtime->MapBuffer(*buffer, CL_MAP_READ | CL_MAP_WRITE, size);
+    ocl_runtime->UnmapBuffer(*buffer, host_ptr);
   }
-  void *map_buffer = ocl_runtime->MapBuffer(*buffer, CL_MAP_READ | CL_MAP_WRITE, size);
-  ocl_runtime->UnmapBuffer(*buffer, map_buffer);
   std::unique_ptr<MemBuf> membuf = std::make_unique<MemBuf>();
   membuf->size_ = size;
-  membuf->buf_ = static_cast<void *>(buffer);
-  membuf->map_buf_ = map_buffer;
-  allocated_list_[map_buffer] = membuf.release();
+  membuf->device_ptr_ = device_ptr;
+  membuf->host_ptr_ = host_ptr;
+  allocated_list_[host_ptr] = membuf.release();
   UnLock();
-  return map_buffer;
+  return host_ptr;
 }
 
 void OpenCLAllocator::Free(void *buf) {
@@ -96,13 +107,11 @@ size_t OpenCLAllocator::GetTotalSize() {
   size_t totalSize = 0;
 
   for (auto it = allocated_list_.begin(); it != allocated_list_.end(); it++) {
-    auto membuf = it->second;
-    totalSize += membuf->size_;
+    totalSize += it->second->size_;
   }
 
   for (auto it = free_list_.begin(); it != free_list_.end(); it++) {
-    auto membuf = it->second;
-    totalSize += membuf->size_;
+    totalSize += it->second->size_;
   }
   UnLock();
   return totalSize;
@@ -111,24 +120,82 @@ size_t OpenCLAllocator::GetTotalSize() {
 void *OpenCLAllocator::GetDeviceBuffer(void *buffer) {
   auto it = allocated_list_.find(buffer);
   if (it != allocated_list_.end()) {
-    return it->second->buf_;
+    return it->second->device_ptr_;
   }
   return nullptr;
 }
 
 void OpenCLAllocator::Clear() {
   Lock();
+  auto ocl_runtime = opencl::OpenCLRuntime::GetInstance();
+  auto svm_capabilities = ocl_runtime->GetSVMCapabilities();
   for (auto it = allocated_list_.begin(); it != allocated_list_.end(); it++) {
-    cl::Buffer *buff = static_cast<cl::Buffer *>(it->second->buf_);
-    delete buff;
+    if (svm_capabilities) {
+      clSVMFree((*ocl_runtime->Context())(), it->second->host_ptr_);
+    } else {
+      cl::Buffer *buff = static_cast<cl::Buffer *>(it->second->device_ptr_);
+      delete buff;
+    }
   }
   allocated_list_.clear();
 
   for (auto it = free_list_.begin(); it != free_list_.end(); it++) {
-    cl::Buffer *buff = static_cast<cl::Buffer *>(it->second->buf_);
-    delete buff;
+    if (svm_capabilities) {
+      clSVMFree((*ocl_runtime->Context())(), it->second->host_ptr_);
+    } else {
+      cl::Buffer *buff = static_cast<cl::Buffer *>(it->second->device_ptr_);
+      delete buff;
+    }
   }
   free_list_.clear();
   UnLock();
 }
+
+void *OpenCLAllocator::MapBuffer(void *host_ptr, int flags, void *command_queue, bool sync) {
+  auto ocl_runtime = opencl::OpenCLRuntime::GetInstance();
+  auto svm_capabilities = ocl_runtime->GetSVMCapabilities();
+  if (svm_capabilities) {
+    if (!(svm_capabilities & CL_DEVICE_SVM_FINE_GRAIN_BUFFER)) {
+      auto it = allocated_list_.find(host_ptr);
+      if (it == allocated_list_.end()) {
+        MS_LOG(ERROR) << "Map buffer failed, can not found buffer :" << host_ptr;
+        return nullptr;
+      }
+      ocl_runtime->MapBuffer(host_ptr, flags, it->second->size_, static_cast<cl::CommandQueue *>(command_queue), sync);
+    }
+    return host_ptr;
+  }
+  Lock();
+  auto it = allocated_list_.find(host_ptr);
+  if (it == allocated_list_.end()) {
+    MS_LOG(ERROR) << "Map buffer failed, can not found buffer :" << host_ptr;
+    return nullptr;
+  }
+  MemBuf *membuf = it->second;
+  cl::Buffer *buffer = static_cast<cl::Buffer *>(membuf->device_ptr_);
+  void *new_host_ptr = ocl_runtime->MapBuffer(*buffer, flags, membuf->size_, nullptr, sync);
+  membuf->host_ptr_ = new_host_ptr;
+  allocated_list_.erase(it);
+  allocated_list_[new_host_ptr] = membuf;
+  UnLock();
+}
+
+int OpenCLAllocator::UnmapBuffer(void *host_ptr, void *command_queue) {
+  auto ocl_runtime = opencl::OpenCLRuntime::GetInstance();
+  auto svm_capabilities = ocl_runtime->GetSVMCapabilities();
+  if (svm_capabilities) {
+    if (!(svm_capabilities & CL_DEVICE_SVM_FINE_GRAIN_BUFFER)) {
+      return ocl_runtime->UnmapBuffer(host_ptr);
+    }
+    return 0;
+  }
+  auto it = allocated_list_.find(host_ptr);
+  if (it == allocated_list_.end()) {
+    MS_LOG(ERROR) << "Map buffer failed, can not found buffer :" << host_ptr;
+    return 1;
+  }
+  cl::Buffer *buffer = static_cast<cl::Buffer *>(it->second->device_ptr_);
+  return ocl_runtime->UnmapBuffer(*buffer, it->second->host_ptr_, static_cast<cl::CommandQueue *>(command_queue));
+}
+
 }  // namespace mindspore::lite

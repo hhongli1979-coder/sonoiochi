@@ -22,6 +22,7 @@ j* you may not use this file except in compliance with the License.
 #include <mutex>
 #include <set>
 #include <string>
+#include <type_traits>
 #include "src/runtime/opencl/opencl_wrapper.h"
 #include "src/runtime/opencl/opencl_allocator.h"
 
@@ -62,15 +63,37 @@ class OpenCLRuntime {
   GpuInfo GetGpuInfo();
   bool GetFp16Enable() const;
   bool SetFp16Enable(bool enable);
-  bool GetSVMCapabilities() const;
+  cl_device_svm_capabilities GetSVMCapabilities() const { return svm_capabilities_; }
+
+  template <typename T>
+  typename std::enable_if<std::is_pointer<T>::value, cl_int>::type
+  SetKernelArg(cl_kernel &kernel, uint32_t index, const T value) {
+    if (svm_capabilities_) {
+      return clSetKernelArgSVMPointer(kernel, index, value);
+    } else {
+      cl::Buffer *buffer = reinterpret_cast<cl::Buffer *>(allocator_->GetDeviceBuffer(value));
+      return clSetKernelArg(kernel, index, sizeof((*buffer)()), &(*buffer)());
+    }
+  }
+
+  template <typename T>
+  typename std::enable_if<!std::is_pointer<T>::value, cl_int>::type
+  SetKernelArg(cl_kernel &kernel, uint32_t index, const T value) {
+    return clSetKernelArg(kernel, index, sizeof(value), &value);
+  }
+
+  template <typename T>
+  int SetKernelArg(cl::Kernel &kernel, uint32_t index, const T &value) {
+    SetKernelArg(kernel(), index, value);
+  }
 
   bool CreateProgramFromIL(const std::vector<u_char> program_binary, const std::string flag);
   bool CreateKernelFromIL(cl_kernel &kernel, const std::string kernel_name);
   bool LoadSource(const std::string &program_name, const std::string &source);
   int BuildKernel(cl::Kernel &kernel, const std::string &program_name, const std::string &kernel_name,
                   const std::set<std::string> &build_options);
-  int RunKernel(const cl_kernel &kernel, const std::vector<size_t> &global,
-                const std::vector<size_t> &local, cl::CommandQueue *command_queue);
+  int RunKernel(const cl_kernel &kernel, const std::vector<size_t> &global, const std::vector<size_t> &local,
+                cl::CommandQueue *command_queue);
   int RunKernel(const cl::Kernel &kernel, const std::vector<size_t> &global, const std::vector<size_t> &local,
                 cl::CommandQueue *command_queue);
   bool CopyDeviceMemToHost(void *dst, const void *src, size_t size, cl::CommandQueue *command_queue = nullptr,
@@ -79,7 +102,10 @@ class OpenCLRuntime {
                            bool sync = false) const;
   void *MapBuffer(const cl::Buffer buffer, int map_flags, size_t size, cl::CommandQueue *command_queue = nullptr,
                   bool sync = false) const;
+  int MapBuffer(void *host_ptr, int map_flags, size_t size, cl::CommandQueue *command_queue = nullptr,
+                bool sync = false) const;
   int UnmapBuffer(const cl::Buffer buffer, void *host_ptr, cl::CommandQueue *command_queue = nullptr) const;
+  int UnmapBuffer(void *host_ptr, cl::CommandQueue *command_queue = nullptr) const;
   bool SyncCommandQueue(cl::CommandQueue *command_queue = nullptr);
 
  private:

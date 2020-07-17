@@ -177,16 +177,20 @@ int OpenCLRuntime::Init() {
   err = device_->getInfo(CL_DEVICE_SVM_CAPABILITIES, &svm_capabilities_);
   if (err != CL_SUCCESS || svm_capabilities_ == 0) {
     svm_capabilities_ = 0;
-    MS_LOG(INFO) << "SVM capalibilties: " << "NONE";
+    MS_LOG(INFO) << "SVM capalibilties: "
+                 << "NONE";
   } else {
     if (svm_capabilities_ & CL_DEVICE_SVM_FINE_GRAIN_BUFFER) {
-      MS_LOG(INFO) << "SVM capalibilties: " << "SVM_FINE_GRAIN_BUFFER";
+      MS_LOG(INFO) << "SVM capalibilties: "
+                   << "SVM_FINE_GRAIN_BUFFER";
     }
     if (svm_capabilities_ & CL_DEVICE_SVM_COARSE_GRAIN_BUFFER) {
-      MS_LOG(INFO) << "SVM capalibilties: " << "SVM_COARSE_GRAIN_BUFFER";
+      MS_LOG(INFO) << "SVM capalibilties: "
+                   << "SVM_COARSE_GRAIN_BUFFER";
     }
     if (svm_capabilities_ & CL_DEVICE_SVM_FINE_GRAIN_SYSTEM) {
-      MS_LOG(INFO) << "SVM capalibilties: " << "SVM_COARSE_GRAIN_SYSTEM";
+      MS_LOG(INFO) << "SVM capalibilties: "
+                   << "SVM_COARSE_GRAIN_SYSTEM";
     }
   }
 
@@ -267,8 +271,6 @@ GpuInfo OpenCLRuntime::GetGpuInfo() { return gpu_info_; }
 
 bool OpenCLRuntime::GetFp16Enable() const { return fp16_enable_; }
 
-bool OpenCLRuntime::GetSVMCapabilities() const { return svm_capabilities_; }
-
 // if support fp16, set fp16 will success.
 bool OpenCLRuntime::SetFp16Enable(bool enable) {
   fp16_enable_ = enable && support_fp16_;
@@ -343,8 +345,8 @@ int OpenCLRuntime::RunKernel(const cl_kernel &kernel, const std::vector<size_t> 
   MS_LOG(INFO) << "global size: " << global.size() << ", local size: " << local.size();
 
   if (local.size() == 0) {
-    error = clEnqueueNDRangeKernel((*command_queue)(), kernel, global.size(), 0, global.data(), nullptr, 0, nullptr,
-                                   nullptr);
+    error =
+      clEnqueueNDRangeKernel((*command_queue)(), kernel, global.size(), 0, global.data(), nullptr, 0, nullptr, nullptr);
   } else {
     error = clEnqueueNDRangeKernel((*command_queue)(), kernel, global.size(), 0, global.data(), local.data(), 0,
                                    nullptr, nullptr);
@@ -517,11 +519,25 @@ void *OpenCLRuntime::MapBuffer(const cl::Buffer buffer, int flags, size_t size, 
   return command_queue->enqueueMapBuffer(buffer, sync, flags, 0, size);
 }
 
+int OpenCLRuntime::MapBuffer(void *host_ptr, int flags, size_t size, cl::CommandQueue *command_queue, bool sync) const {
+  if (command_queue == nullptr) {
+    command_queue = default_command_queue_.get();
+  }
+  return command_queue->enqueueMapSVM(host_ptr, sync, flags, size);
+}
+
 int OpenCLRuntime::UnmapBuffer(const cl::Buffer buffer, void *host_ptr, cl::CommandQueue *command_queue) const {
   if (command_queue == nullptr) {
     command_queue = default_command_queue_.get();
   }
   return command_queue->enqueueUnmapMemObject(buffer, host_ptr);
+}
+
+int OpenCLRuntime::UnmapBuffer(void *host_ptr, cl::CommandQueue *command_queue) const {
+  if (command_queue == nullptr) {
+    command_queue = default_command_queue_.get();
+  }
+  return command_queue->enqueueUnmapSVM(host_ptr);
 }
 
 bool OpenCLRuntime::SyncCommandQueue(cl::CommandQueue *command_queue) {
@@ -543,7 +559,6 @@ bool OpenCLRuntime::CreateKernelFromIL(cl_kernel &kernel, const std::string kern
 
 // build program with IL
 bool OpenCLRuntime::CreateProgramFromIL(const std::vector<u_char> program_binary, const std::string flag) {
-
   size_t program_length = program_binary.size();
   cl_int ret = CL_SUCCESS;
   if (il_program_ == nullptr) {

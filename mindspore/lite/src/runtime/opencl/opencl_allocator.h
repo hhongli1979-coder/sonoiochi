@@ -29,8 +29,8 @@
 namespace mindspore::lite {
 
 #define MS_HOST_BUFFER 0
-#define MS_CL_BUFFER   (1 << 1)
-#define MS_CL_IMAGE2D  (1 << 2)
+#define MS_CL_BUFFER (1 << 1)
+#define MS_CL_IMAGE2D (1 << 2)
 typedef int32_t OpenCLMemoryType;
 
 struct OpenclMemory {
@@ -49,14 +49,16 @@ class OpenCLAllocator : public Allocator {
   size_t GetTotalSize() override;
   void Clear() override;
   void *GetDeviceBuffer(void *buffer);
+  void *MapBuffer(void *host_ptr, int flags, void *command_queue = nullptr, bool sync = true);
+  int UnmapBuffer(void *host_ptr, void *command_queue = nullptr);
 
  private:
   void Lock();
   void UnLock();
   struct MemBuf {
     size_t size_;
-    void *buf_;
-    void *map_buf_;
+    void *device_ptr_;
+    void *host_ptr_;
   };
 
   std::mutex lock;

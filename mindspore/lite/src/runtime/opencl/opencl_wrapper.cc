@@ -170,6 +170,11 @@ bool OpenCLWrapper::LoadLibraryFromPath(const std::string &library_path) {
   // LOAD_OPENCL_FUNCTION_PTR(clGetKernelSubGroupInfoKHR);
   LOAD_OPENCL_FUNCTION_PTR(clCreateCommandQueueWithProperties);
   LOAD_OPENCL_FUNCTION_PTR(clGetExtensionFunctionAddress);
+  LOAD_OPENCL_FUNCTION_PTR(clSVMAlloc);
+  LOAD_OPENCL_FUNCTION_PTR(clSVMFree);
+  LOAD_OPENCL_FUNCTION_PTR(clEnqueueSVMMap);
+  LOAD_OPENCL_FUNCTION_PTR(clEnqueueSVMUnmap);
+  LOAD_OPENCL_FUNCTION_PTR(clSetKernelArgSVMPointer);
 #ifdef PROGRAM_WITH_IL
   LOAD_OPENCL_FUNCTION_PTR(clCreateProgramWithIL);
 #endif
@@ -609,8 +614,44 @@ void *clGetExtensionFunctionAddress(const char *func_name) {
 cl_program clCreateProgramWithIL(cl_context context, const void *il, size_t length, cl_int *ret) {
   auto func = mindspore::lite::opencl::OpenCLWrapper::GetInstance()->clCreateProgramWithIL;
   MS_ASSERT(func != nullptr);
-  auto program = func(context, il, length, ret);
-  return program;
+  return func(context, il, length, ret);
+}
+
+// clSVMAlloc wrapper, use OpenCLWrapper function.
+void *clSVMAlloc(cl_context context, cl_mem_flags flags, size_t size, cl_uint align) {
+  auto func = mindspore::lite::opencl::OpenCLWrapper::GetInstance()->clSVMAlloc;
+  MS_ASSERT(func != nullptr);
+  return func(context, flags, size, align);
+}
+
+// clSVMFree wrapper, use OpenCLWrapper function.
+void clSVMFree(cl_context context, void *buffer) {
+  auto func = mindspore::lite::opencl::OpenCLWrapper::GetInstance()->clSVMFree;
+  MS_ASSERT(func != nullptr);
+  func(context, buffer);
+}
+
+// clEnqueueSVMMap wrapper, use OpenCLWrapper function.
+cl_int clEnqueueSVMMap(cl_command_queue command_queue, cl_bool blocking, cl_map_flags flags, void *host_ptr,
+                       size_t size, cl_uint num_events_in_wait_list, const cl_event *event_wait_list, cl_event *event) {
+  auto func = mindspore::lite::opencl::OpenCLWrapper::GetInstance()->clEnqueueSVMMap;
+  MS_ASSERT(func != nullptr);
+  return func(command_queue, blocking, flags, host_ptr, size, num_events_in_wait_list, event_wait_list, event);
+}
+
+// clEnqueueSVMUnmap wrapper, use OpenCLWrapper function.
+cl_int clEnqueueSVMUnmap(cl_command_queue command_queue, void *host_ptr, cl_uint num_events_in_wait_list,
+                         const cl_event *event_wait_list, cl_event *event) {
+  auto func = mindspore::lite::opencl::OpenCLWrapper::GetInstance()->clEnqueueSVMUnmap;
+  MS_ASSERT(func != nullptr);
+  return func(command_queue, host_ptr, num_events_in_wait_list, event_wait_list, event);
+}
+
+// clSetKernelArgSVMPointer wrapper, use OpenCLWrapper function.
+cl_int clSetKernelArgSVMPointer(cl_kernel kernel, cl_uint index, const void *host_ptr) {
+  auto func = mindspore::lite::opencl::OpenCLWrapper::GetInstance()->clSetKernelArgSVMPointer;
+  MS_ASSERT(func != nullptr);
+  return func(kernel, index, host_ptr);
 }
 #endif
 

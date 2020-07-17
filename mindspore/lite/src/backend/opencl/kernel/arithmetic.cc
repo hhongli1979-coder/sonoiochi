@@ -51,29 +51,19 @@ int ArithmeticOpenCLKernel::Run() {
   std::vector<size_t> global = {element_num};
   std::vector<size_t> local;
 
-  cl::Buffer *input0 = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(inputs_[0]->Data()));
-  cl::Buffer *input1 = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(inputs_[1]->Data()));
-  cl::Buffer *output = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(outputs_[0]->Data()));
+  ocl_runtime->SetKernelArg(kernel_, 0, inputs_[0]->Data());
+  ocl_runtime->SetKernelArg(kernel_, 1, inputs_[1]->Data());
+  ocl_runtime->SetKernelArg(kernel_, 2, outputs_[0]->Data());
+  ocl_runtime->SetKernelArg(kernel_, 3, element_num);
 
-#ifdef PROGRAM_WITH_IL
-  clSetKernelArg(kernel_, 0, sizeof(cl_mem), &(*input0)());
-  clSetKernelArg(kernel_, 1, sizeof(cl_mem), &(*input1)());
-  clSetKernelArg(kernel_, 2, sizeof(cl_mem), &(*output)());
-  clSetKernelArg(kernel_, 3, sizeof(size_t), &element_num);
-#else
-  kernel_.setArg(0, *input0);
-  kernel_.setArg(1, *input1);
-  kernel_.setArg(2, *output);
-  kernel_.setArg(3, element_num);
-#endif
   ocl_runtime->RunKernel(kernel_, global, local, nullptr);
   return 0;
 }
 
 kernel::LiteKernel *OpenCLArithmeticKernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                      const std::vector<tensor::Tensor *> &outputs,
-                                                      OpParameter *opParameter, const lite::Context *ctx,
-                                                      const kernel::KernelKey &desc) {
+                                                  const std::vector<tensor::Tensor *> &outputs,
+                                                  OpParameter *opParameter, const lite::Context *ctx,
+                                                  const kernel::KernelKey &desc) {
   auto *kernel = new ArithmeticOpenCLKernel((OpParameter *)opParameter, inputs, outputs);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "Create OpenCL Arithmetic kernel failed!";
@@ -81,7 +71,7 @@ kernel::LiteKernel *OpenCLArithmeticKernelCreator(const std::vector<tensor::Tens
   }
   auto ret = kernel->Init();
   if (0 != ret) {
-     MS_LOG(ERROR) << "Init kernel failed, name: Arithmetic";
+    MS_LOG(ERROR) << "Init kernel failed, name: Arithmetic";
     delete kernel;
     return nullptr;
   }
