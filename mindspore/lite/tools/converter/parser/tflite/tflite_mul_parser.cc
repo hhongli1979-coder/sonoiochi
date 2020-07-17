@@ -26,6 +26,15 @@ STATUS TfliteMulParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp
                               bool quantizedModel) {
   //MS_LOGD("parse TfliteMulParser");
   std::unique_ptr<schema::MulT> attr(new schema::MulT());
+  auto weight_index = tfliteOp->inputs[1];
+  const auto &weight_tensor = tfliteTensors[weight_index];
+  std::vector<tflite::TensorT *> weight_tensors{weight_tensor.get()};
+
+  if (RET_OK != ParseWeight(weight_tensors, tfliteModelBuffer, tensor_cache, schema::Format_KHWC)) {
+    //MS_LOGE("parse weight failed");
+    return RET_ERROR;
+  }
+
   const auto &tfliteAttr = tfliteOp->builtin_options.AsMulOptions();
   if (tfliteAttr == nullptr) {
     //MS_LOGE("get op: %s attr failed", op->name.c_str());
