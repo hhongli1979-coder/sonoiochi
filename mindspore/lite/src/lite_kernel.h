@@ -42,10 +42,11 @@ struct KernelKey {
 
 class LiteKernel;
 struct CallBackParam {
-    std::string name_callback_aram;
+  std::string name_callback_aram;
 };
 
-using KernelCallBack =std::function<bool(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs, const CallBackParam &opInfo)>;
+using KernelCallBack = std::function<bool(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs,
+                                          const CallBackParam &opInfo)>;
 
 class LiteKernel : public KernelMod {
  public:
@@ -112,8 +113,6 @@ class LiteKernel : public KernelMod {
   std::vector<LiteKernel *> in_kernel_;
   std::vector<LiteKernel *> out_kernel_;
 };
-
-
 
 class SubGraphKernel : public LiteKernel {
  public:

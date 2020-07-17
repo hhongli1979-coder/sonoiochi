@@ -25,7 +25,7 @@ std::unique_ptr<QuantParamT> CopyQuantParamArrayT(std::unique_ptr<QuantParamT> &
   MS_ASSERT(srcQuantParamArray != nullptr);
   auto dstQuantParamArrayT = std::unique_ptr<QuantParamT>(new (std::nothrow) QuantParamT());
   if (dstQuantParamArrayT == nullptr) {
-    //MS_LOG(ERROR)("new dstQuantParamArrayT failed");
+    // MS_LOG(ERROR)("new dstQuantParamArrayT failed");
     return nullptr;
   }
   /*
@@ -54,7 +54,7 @@ std::unique_ptr<QuantParamT> GetInTensorQuantParamArray(MetaGraphT &graphT, size
   auto preNodeIdxes = GetLinkedPreIdx(graphT, tensorIdx);
   MS_ASSERT(preNodeIdxes.size() <= 1);
   if (preNodeIdxes.empty()) {
-    //MS_LOGD("the %zuth tensor has no preNode", tensorIdx);
+    // MS_LOGD("the %zuth tensor has no preNode", tensorIdx);
     return nullptr;
   }
   auto preNodeIdx = preNodeIdxes.front();
@@ -84,7 +84,7 @@ std::unique_ptr<QuantParamT> GetInTensorQuantParamArray(MetaGraphT &graphT, size
 std::unique_ptr<QuantParamT> GetOutTensorQuantParamArray(MetaGraphT &graphT, size_t tensorIdx) {
   auto postNodeIdxes = GetLinkedPostIdx(graphT, tensorIdx);
   if (postNodeIdxes.empty()) {
-    //MS_LOGD("the %zuth tensor has no postNode", tensorIdx);
+    // MS_LOGD("the %zuth tensor has no postNode", tensorIdx);
     return nullptr;
   }
   // find one postNode which can give valid quantParamArray
@@ -155,7 +155,7 @@ size_t GetShapeSize(const TensorT &tensor) {
 std::unique_ptr<TensorT> CopyTensorDefT(const std::unique_ptr<TensorT> &oldTensor) {
   auto newTensor = std::unique_ptr<TensorT>(new (std::nothrow) TensorT);
   if (newTensor == nullptr) {
-    //MS_LOG(ERROR)("new TensorT failed");
+    // MS_LOG(ERROR)("new TensorT failed");
     return nullptr;
   }
   newTensor->dims = oldTensor->dims;
@@ -178,5 +178,12 @@ size_t GetRefCount(MetaGraphT *graphT, uint32_t tensorIdx) {
   }
   return refCount;
 }
-}  // namespace predict
+size_t GetShapeSize(std::vector<int32_t> &shape) {
+  size_t shapeSize = 1;
+  for (auto dim : shape) {
+    shapeSize *= dim;
+  }
+  return shapeSize;
+}
+}  // namespace lite
 }  // namespace mindspore

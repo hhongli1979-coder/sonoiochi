@@ -34,6 +34,8 @@ size_t GetElementSize(const TypeId &dataType);
 
 size_t GetShapeSize(const TensorT &tensor);
 
+size_t GetShapeSize(std::vector<int32_t> &shape);
+
 std::unique_ptr<TensorT> CopyTensorDefT(const std::unique_ptr<TensorT> &);
 
 size_t GetRefCount(MetaGraphT *graphT, uint32_t tensorIdx);

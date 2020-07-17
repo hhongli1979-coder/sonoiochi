@@ -28,8 +28,8 @@ class Executor {
 
   int Prepare(std::vector<kernel::LiteKernel *> &kernels){};
 
-  int Run(std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator = nullptr, const kernel::KernelCallBack &before = nullptr,
-          const kernel::KernelCallBack &after = nullptr);
+  int Run(std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator = nullptr,
+          const kernel::KernelCallBack &before = nullptr, const kernel::KernelCallBack &after = nullptr);
 
  protected:
   Context *context = nullptr;

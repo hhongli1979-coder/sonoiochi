@@ -36,6 +36,8 @@ class CaffeModelParser : public ModelParser {
   MetaGraphT *Parse(const std::string &modelFile, const std::string &weightFile) override;
 
  private:
+  void ConvertCaffeBatchNorm(MetaGraphT *meta_graphT);
+
   STATUS SetOpInputIdx(const caffe::LayerParameter &layer, schema::CNodeT *op, TensorCache *tensorCache);
 
   STATUS SetOpOutputIdx(const caffe::LayerParameter &layer, schema::CNodeT *op, TensorCache *tensorCache);

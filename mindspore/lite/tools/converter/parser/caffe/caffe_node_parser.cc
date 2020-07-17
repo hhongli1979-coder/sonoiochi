@@ -22,14 +22,11 @@ namespace mindspore {
 namespace lite {
 schema::TensorT *ConvertWeight(const caffe::BlobProto &proto) {
   std::unique_ptr<schema::TensorT> weight(new schema::TensorT());
-  if (weight == nullptr) {
-    return nullptr;
-  }
   weight->format = schema::Format_NCHW;
   std::vector<int32_t> shapeVec;
   ConvertShape(proto, &shapeVec);
   weight->dims = shapeVec;
-  weight->dataType = kNumberTypeInt32;
+  weight->dataType = kNumberTypeFloat32;
   weight->nodeType = schema::NodeType_ValueNode;
 
   // cal Weight num

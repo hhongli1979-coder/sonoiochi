@@ -31,7 +31,7 @@ STATUS CaffeBatchNormParser::Parse(const caffe::LayerParameter &proto, const caf
                                    std::vector<schema::TensorT *> *weightVec) {
   op->name = proto.name();
   // caffe batch norm attr
-  std::unique_ptr<CaffeBatchNormT> attr(new CaffeBatchNormT());
+  std::unique_ptr<FusedBatchNormT> attr(new FusedBatchNormT());
   const caffe::BatchNormParameter batchNormParam = proto.batch_norm_param();
 
   // check bottom size
@@ -94,7 +94,7 @@ STATUS CaffeBatchNormParser::Parse(const caffe::LayerParameter &proto, const caf
   weightVec->push_back(beta);
   
   op->primitive = std::make_unique<schema::PrimitiveT>();
-  op->primitive->value.type = schema::PrimitiveType_CaffeBatchNorm;
+  op->primitive->value.type = schema::PrimitiveType_FusedBatchNorm;
   op->primitive->value.value = attr.release();
 
   return RET_OK;
