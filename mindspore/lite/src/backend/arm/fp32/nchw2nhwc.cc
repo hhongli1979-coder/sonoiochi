@@ -17,15 +17,18 @@
 #include "nchw2nhwc.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Nchw2Nhwc;
 
 namespace mindspore::kernel {
-int Nchw2NhwcCPUKernel::Init() { return 0; }
+int Nchw2NhwcCPUKernel::Init() { return RET_OK; }
 
-int Nchw2NhwcCPUKernel::ReSize() { return 0; }
+int Nchw2NhwcCPUKernel::ReSize() { return RET_OK; }
 
 int Nchw2NhwcCPUKernel::Run() {
   auto input_addr = reinterpret_cast<float *>(inputs_.at(0)->Data());
@@ -33,7 +36,7 @@ int Nchw2NhwcCPUKernel::Run() {
   auto nhwc_shape = outputs_.at(0)->shape();
 
   Nchw2Nhwc(input_addr, output_addr, nhwc_shape.data());
-  return 0;
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuNchw2NhwcFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -42,9 +45,9 @@ kernel::LiteKernel *CpuNchw2NhwcFp32KernelCreator(const std::vector<tensor::Tens
                                                   const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Nchw2Nhwc);
-  auto *kernel = new Nchw2NhwcCPUKernel((OpParameter *)opParameter, inputs, outputs);
+  auto *kernel = new Nchw2NhwcCPUKernel(opParameter, inputs, outputs);
   auto ret = kernel->Init();
-  if (0 != ret) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;

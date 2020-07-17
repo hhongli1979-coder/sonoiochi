@@ -16,11 +16,13 @@
 #include "src/backend/arm/fp32/cast.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-
 #include "src/backend/arm/opclib/cast.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Cast;
 
 namespace mindspore::kernel {
@@ -30,7 +32,7 @@ constexpr int kOutputNum = 1;
 const std::vector<int> kSupportInputDataType = {kNumberTypeUInt8, kNumberTypeInt32};
 }  // namespace
 
-int CastCPUKernel::Init() { return 0; }
+int CastCPUKernel::Init() { return RET_OK; }
 
 int CastCPUKernel::Run() {
   auto input = inputs_.at(0);
@@ -44,9 +46,9 @@ int CastCPUKernel::Run() {
       break;
     default:
       MS_LOG(ERROR) << "Unsupport input data type " << input->data_type();
-      return -1;
+      return RET_ERROR;
   }
-  return 0;
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuCastFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -56,13 +58,13 @@ kernel::LiteKernel *CpuCastFp32KernelCreator(const std::vector<tensor::Tensor *>
     MS_LOG(ERROR) << "Input opParameter is nullptr!";
     return nullptr;
   }
-  auto *kernel = new CastCPUKernel((OpParameter *)opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) CastCPUKernel(opParameter, inputs, outputs);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new CastCPUKernel fail!";
     return nullptr;
   }
   auto ret = kernel->Init();
-  if (0 != ret) {
+  if (ret != RET_OK) {
     delete kernel;
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));

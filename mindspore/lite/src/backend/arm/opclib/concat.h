@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONCAT_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONCAT_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONCAT_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONCAT_H_
 
 #include "src/backend/arm/opclib/op_base.h"
 struct ConcatParameter {
@@ -27,4 +27,4 @@ void Concat(float **input, int input_num, int axis, int **inputs_output_shape, s
 
 void Concat(uint8_t **inputs, uint8_t *output_ptr, QuantConcatParam *quant_concat_parm);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONCAT_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONCAT_H_

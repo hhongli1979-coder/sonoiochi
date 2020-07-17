@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_MODEL_IMPL_H
-#define MINDSPORE_LITE_SRC_MODEL_IMPL_H
+#ifndef MINDSPORE_LITE_SRC_MODEL_IMPL_H_
+#define MINDSPORE_LITE_SRC_MODEL_IMPL_H_
 
 #include <map>
 #include "schema/model_generated.h"
@@ -44,4 +44,4 @@ class ModelImpl {
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_INCLUDE_MODEL_H
+#endif  // MINDSPORE_LITE_INCLUDE_MODEL_H_

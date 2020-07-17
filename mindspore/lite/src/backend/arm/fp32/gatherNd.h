@@ -22,17 +22,16 @@
 #include "ir/anf.h"
 #include "src/backend/arm/opclib/opclib.h"
 #include "src/backend/arm/opclib/op_base.h"
-#include "src/backend/arm/opclib/op_comm.h"
 
 namespace mindspore::kernel {
 class GatherNdCPUKernel : public LiteKernel {
  public:
-  explicit GatherNdCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+  GatherNdCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                              const std::vector<tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs) {
     thread_count_ = 2; /* todo  get thread_count_ by input */
   };
-  ~GatherNdCPUKernel();
+  ~GatherNdCPUKernel() override;
 
   int Init() override;
   int ReSize() override;

@@ -22,28 +22,10 @@
 #endif
 #include "src/backend/arm/opclib/matrix_table.h"
 #include "src/backend/arm/opclib/conv_parameter.h"
-
-#define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
+#include "src/backend/arm/opclib/op_base.h"
 
 using InputTransformUnitFunc = void (*)(const float *src_data, float *dst_data, int src_step, int dst_step);
 using OutputTransformUnitFunc = void (*)(const float *src_data, float *dst_data, int src_step, int dst_step);
-
-struct TransFucParam {
-  int input_unit_;
-  int in_channel_block_num_;
-  int in_channel_;
-  int pad_h_;
-  int pad_w_;
-  int input_h_;
-  int input_w_;
-  int output_h_;
-  int output_w_;
-  int output_channel_;
-  int output_unit_;
-  int output_unit_num_;
-  int out_cal_num_;
-  int out_w_block_num_;
-};
 
 void InputTransform4x4Unit(const float *src_data, float *dst_data, int src_step, int dst_step);
 

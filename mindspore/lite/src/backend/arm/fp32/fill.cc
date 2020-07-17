@@ -19,9 +19,12 @@
 #include "src/kernel_registry.h"
 #include "session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/fill.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Fill;
 
 namespace mindspore::kernel {
@@ -31,9 +34,9 @@ constexpr int kInputNum = 1;
 constexpr int kOutputNum = 1;
 }  // namespace
 
-int FillCPUKernel::Init() { return 0; }
+int FillCPUKernel::Init() { return RET_OK; }
 
-int FillCPUKernel::ReSize() { return 0; }
+int FillCPUKernel::ReSize() { return RET_OK; }
 
 int FillCPUKernel::Run() {
   auto input = inputs_.at(0);
@@ -43,7 +46,7 @@ int FillCPUKernel::Run() {
   int element_size = output->ElementsNum();
   float src_data = input_data[0];
   Fill(output_data, element_size, src_data);
-  return 0;
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuFillFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -51,9 +54,9 @@ kernel::LiteKernel *CpuFillFp32KernelCreator(const std::vector<tensor::Tensor *>
                                              const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_EXCEPTION_IF_NULL(opParameter);
   MS_ASSERT(desc.type == schema::PrimitiveType_Fill);
-  auto *kernel = new FillCPUKernel((OpParameter *)opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) FillCPUKernel(opParameter, inputs, outputs);
   auto ret = kernel->Init();
-  if (ret != 0) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;

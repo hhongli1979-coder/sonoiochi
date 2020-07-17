@@ -17,9 +17,12 @@
 #include "src/backend/arm/fp32/convolution_winograd.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Conv2D;
 
 namespace mindspore::kernel {
@@ -148,10 +151,10 @@ int ConvolutionWinogradCPUKernel::Init() {
   // choose input transformer function (4x4 unit or 8x8 unit)
   input_trans_func_ = GetInputTransFunc(input_unit_);
   output_trans_func_ = GetOutputTransFunc(input_unit_, output_unit_);
-  return 0;
+  return RET_OK;
 }
 
-int ConvolutionWinogradCPUKernel::ReSize() { return 0; }
+int ConvolutionWinogradCPUKernel::ReSize() { return RET_OK; }
 
 int ConvolutionWinogradCPUKernel::Run() {
   auto input_tensor = inputs_.at(kInputIndex);
@@ -171,6 +174,6 @@ int ConvolutionWinogradCPUKernel::Run() {
   ConvWinogardFp32(reinterpret_cast<float *>(nhwc4_input_), reinterpret_cast<float *>(trans_weight_->data_),
                    reinterpret_cast<const float *>(bias_data_), output_addr, tmp_buffer_address_list_, conv_param_,
                    input_trans_func_, output_trans_func_);
-  return 0;
+  return RET_OK;
 }
 }  // namespace mindspore::kernel

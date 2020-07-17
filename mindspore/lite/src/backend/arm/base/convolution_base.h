@@ -31,7 +31,6 @@
 #include "session/anf_runtime_algorithm.h"
 #include "src/backend/arm/base/layout_transform.h"
 
-#define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
 #define BLOCK 4
 
 using mindspore::schema::PadMode;

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_SQUEEZE_H_
-#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_SQUEEZE_H_
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_SQUEEZE_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_SQUEEZE_H_
 
 #include "src/backend/arm/opclib/op_base.h"
 
@@ -26,4 +26,4 @@ struct SqueezeParameter {
 
 int DoSqueeze(float *input_ptr, float *output_ptr, size_t data_size);
 
-#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_SQUEEZE_H_
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_SQUEEZE_H_

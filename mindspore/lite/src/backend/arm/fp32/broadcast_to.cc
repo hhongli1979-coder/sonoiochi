@@ -16,9 +16,11 @@
 #include "src/backend/arm/fp32/broadcast_to.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;
-using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_BroadcastTo;
 
 namespace mindspore::kernel {
@@ -35,13 +37,13 @@ int BroadcastToCPUKernel::Init() {
     shape_info_.output_shape_[i] = output_shape[i];
   }
   shape_info_.output_shape_size_ = static_cast<int>(output_shape.size());
-  return 0;
+  return RET_OK;
 }
 
 int BroadcastToCPUKernel::Run() {
   auto input_data = reinterpret_cast<float *>(inputs_.at(0)->Data());
   auto output_data = reinterpret_cast<float *>(outputs_.at(0)->Data());
-  
+
   return BroadcastTo(input_data, &shape_info_, output_data);
 }
 
@@ -60,10 +62,10 @@ kernel::LiteKernel *CpuBroadcastToFp32KernelCreator(const std::vector<tensor::Te
   }
 
   auto ret = kernel->Init();
-  if (0 != ret) {
+  if (ret != RET_OK) {
     delete kernel;
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     return nullptr;
   }
   return kernel;

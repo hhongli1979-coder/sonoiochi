@@ -17,13 +17,16 @@
 #include "src/backend/arm/fp32/fullconnection.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_FullConnection;
 
 namespace mindspore::kernel {
-int FullconnectionCPUKernel::ReSize() { return 0; }
+int FullconnectionCPUKernel::ReSize() { return RET_OK; }
 
 int FullconnectionCPUKernel::Run() {
   auto a_ptr = reinterpret_cast<float *>(inputs_.at(0)->Data());
@@ -31,52 +34,52 @@ int FullconnectionCPUKernel::Run() {
   auto bias_ptr = reinterpret_cast<float *>(inputs_.at(2)->Data());
   auto output_ptr = reinterpret_cast<float *>(outputs_.at(0)->Data());
 
-  if (fc_param->a_transpose_) {
-    RowMajor2Row8Major(a_ptr, a_c8_ptr_, fc_param->deep_, fc_param->row_);
+  if (fc_param_->a_transpose_) {
+    RowMajor2Row8Major(a_ptr, a_c8_ptr_, fc_param_->deep_, fc_param_->row_);
   } else {
-    RowMajor2Col8Major(a_ptr, a_c8_ptr_, fc_param->row_, fc_param->deep_);
+    RowMajor2Col8Major(a_ptr, a_c8_ptr_, fc_param_->row_, fc_param_->deep_);
   }
 
-  if (fc_param->b_transpose_) {
-    RowMajor2Col8Major(b_ptr, b_r8_ptr_, fc_param->col_, fc_param->deep_);
+  if (fc_param_->b_transpose_) {
+    RowMajor2Col8Major(b_ptr, b_r8_ptr_, fc_param_->col_, fc_param_->deep_);
   } else {
-    RowMajor2Row8Major(b_ptr, b_r8_ptr_, fc_param->deep_, fc_param->col_);
+    RowMajor2Row8Major(b_ptr, b_r8_ptr_, fc_param_->deep_, fc_param_->col_);
   }
 
 #if defined(MS_USE_NEON)
   MatMulFloatNeon64(a_c8_ptr_, b_r8_ptr_, c_c8x8_ptr_, bias_ptr, fc_param->maxf_, fc_param->minf_, fc_param->deep_,
                     fc_pfaram->row_8_, fc_param->col_8_);
 #else
-  fc(a_c8_ptr_, b_r8_ptr_, bias_ptr, c_c8x8_ptr_, fc_param);
+  fc(a_c8_ptr_, b_r8_ptr_, bias_ptr, c_c8x8_ptr_, fc_param_);
 #endif
 
-  RowCol8x8Major2RowMajor(c_c8x8_ptr_, output_ptr, fc_param->row_, fc_param->col_);
-  return 0;
+  RowCol8x8Major2RowMajor(c_c8x8_ptr_, output_ptr, fc_param_->row_, fc_param_->col_);
+  return RET_OK;
 }
 
 int FullconnectionCPUKernel::Init() {
-  fc_param->row_ = (inputs_[0]->shape())[0];
-  fc_param->col_ = (inputs_[1]->shape())[1];
-  fc_param->deep_ = (inputs_[1]->shape())[0];
+  fc_param_->row_ = (inputs_[0]->shape())[0];
+  fc_param_->col_ = (inputs_[1]->shape())[1];
+  fc_param_->deep_ = (inputs_[1]->shape())[0];
 
-  fc_param->row_8_ = UP_ROUND(fc_param->row_, 8);
-  fc_param->col_8_ = UP_ROUND(fc_param->col_, 8);
+  fc_param_->row_8_ = UP_ROUND(fc_param_->row_, 8);
+  fc_param_->col_8_ = UP_ROUND(fc_param_->col_, 8);
 
-  bias_ptr_ = (float *)malloc(fc_param->col_8_ * sizeof(float));
-  memset(bias_ptr_, 0, fc_param->col_8_ * sizeof(float));
+  bias_ptr_ = (float *)malloc(fc_param_->col_8_ * sizeof(float));
+  memset(bias_ptr_, 0, fc_param_->col_8_ * sizeof(float));
   if (inputs_.size() == 3) {
-    memcpy(bias_ptr_, inputs_[2]->Data(), fc_param->col_ * sizeof(float));
+    memcpy(bias_ptr_, inputs_[2]->Data(), fc_param_->col_ * sizeof(float));
   }
 
-  a_c8_ptr_ = (float *)malloc(fc_param->row_8_ * fc_param->deep_ * sizeof(float));
-  memset(a_c8_ptr_, 0, fc_param->row_8_ * fc_param->deep_ * sizeof(float));
+  a_c8_ptr_ = (float *)malloc(fc_param_->row_8_ * fc_param_->deep_ * sizeof(float));
+  memset(a_c8_ptr_, 0, fc_param_->row_8_ * fc_param_->deep_ * sizeof(float));
 
-  b_r8_ptr_ = (float *)malloc(fc_param->col_8_ * fc_param->deep_ * sizeof(float));
-  memset(b_r8_ptr_, 0, fc_param->col_8_ * fc_param->deep_ * sizeof(float));
+  b_r8_ptr_ = (float *)malloc(fc_param_->col_8_ * fc_param_->deep_ * sizeof(float));
+  memset(b_r8_ptr_, 0, fc_param_->col_8_ * fc_param_->deep_ * sizeof(float));
 
-  c_c8x8_ptr_ = (float *)malloc(fc_param->row_8_ * fc_param->col_8_ * sizeof(float));
-  memset(c_c8x8_ptr_, 0, fc_param->row_8_ * fc_param->col_8_ * sizeof(float));
-  return 0;
+  c_c8x8_ptr_ = (float *)malloc(fc_param_->row_8_ * fc_param_->col_8_ * sizeof(float));
+  memset(c_c8x8_ptr_, 0, fc_param_->row_8_ * fc_param_->col_8_ * sizeof(float));
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuFullConnectionFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -84,9 +87,9 @@ kernel::LiteKernel *CpuFullConnectionFp32KernelCreator(const std::vector<tensor:
                                                        OpParameter *opParameter, const lite::Context *ctx,
                                                        const kernel::KernelKey &desc) {
   MS_ASSERT(desc.type == schema::PrimitiveType_FullConnection);
-  auto *kernel = new FullconnectionCPUKernel((OpParameter *)opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) FullconnectionCPUKernel(opParameter, inputs, outputs);
   auto ret = kernel->Init();
-  if (0 != ret) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;

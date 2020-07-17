@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_SCHEDULER_H
-#define MINDSPORE_LITE_SRC_SCHEDULER_H
+#ifndef MINDSPORE_LITE_SRC_SCHEDULER_H_
+#define MINDSPORE_LITE_SRC_SCHEDULER_H_
 
 #include "src/lite_kernel.h"
 #include "include/context.h"
@@ -44,4 +44,4 @@ class Scheduler {
 };
 }  // namespace mindspore::lite
 
-#endif  // MINDSPORE_LITE_SRC_SCHEDULER_H
+#endif  // MINDSPORE_LITE_SRC_SCHEDULER_H_

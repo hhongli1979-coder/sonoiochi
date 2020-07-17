@@ -16,7 +16,7 @@
 
 #include "src/backend/arm/opclib/broadcast_to.h"
 #include <string.h>
-#include "src/backend/arm/opclib/op_comm.h"
+#include "src/backend/arm/opclib/op_base.h"
 
 void PadBroadcastShapeInfo(BroadcastShapeInfo *shape_info) {
   if (shape_info->input_shape_size_ < DIMENSION_4D) {

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_DEPTHWISE_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_DEPTHWISE_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_DEPTHWISE_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_DEPTHWISE_H_
 
 #include "src/backend/arm/opclib/conv_parameter.h"
 
@@ -25,4 +25,4 @@ void DwConv(const float *input_data, const float *weight_data, const float *bias
 void DwConvC4(const float *input_data, const float *weight_data, const float *bias_data, float *output_data,
                ConvParameter *conv_param);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_DEPTHWISE_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_DEPTHWISE_H_

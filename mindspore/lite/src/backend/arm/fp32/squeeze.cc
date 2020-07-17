@@ -18,22 +18,29 @@
 #include "src/backend/arm/opclib/squeeze.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Squeeze;
 
 namespace mindspore::kernel {
 
-int SqueezeCPUKernel::Init() { return 0; }
+int SqueezeCPUKernel::Init() { return RET_OK; }
 
-int SqueezeCPUKernel::ReSize() { return 0; }
+int SqueezeCPUKernel::ReSize() { return RET_OK; }
 
 int SqueezeCPUKernel::Run() {
   auto input_ptr = reinterpret_cast<float *>(inputs_.front()->Data());
   auto output_ptr = reinterpret_cast<float *>(outputs_.front()->Data());
   size_t data_size = inputs_.front()->Size();
   auto ret = DoSqueeze(input_ptr, output_ptr, data_size);
-  return ret;
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Do squeeze failed.";
+    return RET_ERROR;
+  }
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuSqueezeFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -51,7 +58,7 @@ kernel::LiteKernel *CpuSqueezeFp32KernelCreator(const std::vector<tensor::Tensor
   }
 
   auto ret = kernel->Init();
-  if (ret != 0) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;

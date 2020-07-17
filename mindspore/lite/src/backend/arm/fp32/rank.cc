@@ -17,9 +17,12 @@
 #include "src/backend/arm/fp32/rank.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Rank;
 
 namespace mindspore::kernel {
@@ -29,16 +32,16 @@ constexpr int kInputNum = 1;
 constexpr int kOutputNum = 1;
 }  // namespace
 
-int RankCPUKernel::Init() { return 0; }
+int RankCPUKernel::Init() { return RET_OK; }
 
-int RankCPUKernel::ReSize() { return 0; }
+int RankCPUKernel::ReSize() { return RET_OK; }
 
 int RankCPUKernel::Run() {
   auto output_ptr = reinterpret_cast<float *>(outputs_.at(0)->Data());
   auto in_shape = inputs_[0]->shape();
   auto rank = in_shape.size();
   Rank(output_ptr, rank);
-  return 0;
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuRankFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -47,10 +50,9 @@ kernel::LiteKernel *CpuRankFp32KernelCreator(const std::vector<tensor::Tensor *>
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Rank);
 
-  auto *kernel = new RankCPUKernel((OpParameter *)opParameter, inputs, outputs);
-
+  auto *kernel = new (std::nothrow) RankCPUKernel(opParameter, inputs, outputs);
   auto ret = kernel->Init();
-  if (0 != ret) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;

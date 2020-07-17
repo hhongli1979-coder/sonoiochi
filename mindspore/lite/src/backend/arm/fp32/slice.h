@@ -35,4 +35,4 @@ class SliceCPUKernel : public LiteKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SLICE_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SLICE_H_

@@ -16,8 +16,11 @@
 
 #include "src/backend/arm/fp32/tile.h"
 #include "src/kernel_registry.h"
+#include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Tile;
 
 namespace mindspore::kernel {
@@ -28,7 +31,7 @@ int TileCPUKernel::Init() {
   }
   ComputeStrides(tile_parameter_->in_shape_, tile_parameter_->in_strides_, tile_parameter_->in_dim_);
   ComputeStrides(tile_parameter_->out_shape_, tile_parameter_->out_strides_, tile_parameter_->in_dim_);
-  return 0;
+  return RET_OK;
 }
 
 void TileCPUKernel::ComputeStrides(int *shape, int *strides, int ndim) {
@@ -39,14 +42,14 @@ void TileCPUKernel::ComputeStrides(int *shape, int *strides, int ndim) {
   }
 }
 
-int TileCPUKernel::ReSize() { return 0; }
+int TileCPUKernel::ReSize() { return RET_OK; }
 
 int TileCPUKernel::Run() {
   auto input_addr = reinterpret_cast<float *>(inputs_.at(0)->Data());
   auto output_addr = reinterpret_cast<float *>(outputs_.at(0)->Data());
 
   Tile(input_addr, output_addr, reinterpret_cast<TileParameter *>(opParameter));
-  return 0;
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuTileFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -57,7 +60,7 @@ kernel::LiteKernel *CpuTileFp32KernelCreator(const std::vector<tensor::Tensor *>
   auto *kernel = new (std::nothrow) TileCPUKernel(parameter, inputs, outputs);
   MS_EXCEPTION_IF_NULL(kernel);
   auto ret = kernel->Init();
-  if (0 != ret) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << parameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(parameter->type));
     return nullptr;

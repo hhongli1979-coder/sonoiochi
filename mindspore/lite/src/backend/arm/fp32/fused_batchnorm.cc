@@ -14,35 +14,27 @@
  * limitations under the License.
  */
 
-#include <cmath>
 #include "src/backend/arm/fp32/fused_batchnorm.h"
+#include <cmath>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-
 #include "src/backend/arm/opclib/opclib.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_FusedBatchNorm;
 
 namespace mindspore::kernel {
-// void FusedBatchnormCPUKernel::InitKernel(const CNodePtr &kernel_node) {
-//  MS_EXCEPTION_IF_NULL(kernel_node);
-//  auto input_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-//  size_t input_shape_dim = input_shape.size();
-//  input_shape_ = (int *)malloc(sizeof(int) * input_shape_dim);
-//  for (size_t i = 0; i < input_shape_dim; i++) {
-//    input_shape_[i] = input_shape[i];
-//  }
-//}
-
 int FusedBatchnormCPUKernel::Init() {
   input_shape_ = (int *)malloc(sizeof(int) * inputs_[0]->shape().size());
   memcpy(input_shape_, inputs_[0]->shape().data(), inputs_[0]->shape().size() * sizeof(int));
-  return 0;
+  return RET_OK;
 }
 
-int FusedBatchnormCPUKernel::ReSize() { return 0; }
+int FusedBatchnormCPUKernel::ReSize() { return RET_OK; }
 
 int FusedBatchnormCPUKernel::Run() {
   auto input_addr = reinterpret_cast<float *>(inputs_.at(0)->Data());
@@ -54,7 +46,7 @@ int FusedBatchnormCPUKernel::Run() {
 
   FusedBatchNorm(input_addr, scale_addr, offest_addr, mean_addr, variance_addr, input_shape_,
                  fused_batchnorm_param_->epsilon_, output_addr);
-  return 0;
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuFusedBatchnormKernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -63,11 +55,9 @@ kernel::LiteKernel *CpuFusedBatchnormKernelCreator(const std::vector<tensor::Ten
                                                    const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_FusedBatchNorm);
-  //  parameter->name = opDef.name()->str().data();
-  //  parameter->type = opDef.attr_type();
-  auto *kernel = new FusedBatchnormCPUKernel((OpParameter *)opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) FusedBatchnormCPUKernel(opParameter, inputs, outputs);
   auto ret = kernel->Init();
-  if (0 != ret) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
   }

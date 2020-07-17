@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_RANGE_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_RANGE_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_RANGE_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_RANGE_H_
 
 #include "src/backend/arm/opclib/op_base.h"
 
 struct RangeParameter {
-  OpParameter op_parameter;
+  OpParameter op_parameter_;
   int dType_;
   int start_;
   int limit_;
@@ -29,4 +29,4 @@ struct RangeParameter {
 
 void Range(float *output_ptr, int start, int limit, int delta);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_RANGE_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_RANGE_H_

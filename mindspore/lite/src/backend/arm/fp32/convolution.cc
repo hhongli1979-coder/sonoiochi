@@ -21,8 +21,9 @@
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Conv2D;
-using namespace mindspore::lite;
 
 namespace mindspore::kernel {
 int ConvolutionCPUKernel::Init() {
@@ -49,7 +50,7 @@ int ConvolutionCPUKernel::Init() {
   auto origin_weight = reinterpret_cast<float *>(inputs_.at(kWeightIndex)->Data());
   packed_weight_ = reinterpret_cast<float *>(malloc(pack_weight_size * sizeof(float)));
   memset(packed_weight_, 0, pack_weight_size * sizeof(float));
-  PackWeightFp32(origin_weight, (ConvParameter *)opParameter, packed_weight_);
+  PackWeightFp32(origin_weight, conv_param_, packed_weight_);
 
   // init bias
   bias_data_ = reinterpret_cast<float *>(malloc(oc8 * C8NUM * sizeof(float)));

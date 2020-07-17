@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_SCALE_H_
-#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_SCALE_H_
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_SCALE_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_SCALE_H_
 
 #include "src/backend/arm/opclib/op_base.h"
 
@@ -30,4 +30,4 @@ struct ScaleParameter {
 
 int DoScale(float *in_data, float *out_data, float *scale, float *offset, ScaleParameter *scale_param);
 int DoScale(float *in_data, float *out_data, float *scale, ScaleParameter *scale_param);
-#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_SCALE_H_
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_SCALE_H_

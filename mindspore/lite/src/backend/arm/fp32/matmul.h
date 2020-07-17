@@ -28,16 +28,16 @@ class MatmulCPUKernel : public LiteKernel {
   explicit MatmulCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                    const std::vector<tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs) {
-    matmul_param = (MatmulParameter *)parameter;
+    matmul_param_ = (MatmulParameter *)parameter;
   };
-  ~MatmulCPUKernel() override {};
+  ~MatmulCPUKernel() override = default;;
 
   int Init() override;
   int ReSize() override;
   int Run() override;
 
  private:
-  MatmulParameter *matmul_param;
+  MatmulParameter *matmul_param_;
 };
 }  // namespace mindspore::kernel
 

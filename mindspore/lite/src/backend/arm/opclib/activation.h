@@ -13,14 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ACTIVATION_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ACTIVATION_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ACTIVATION_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ACTIVATION_H_
 
 #include "src/backend/arm/opclib/op_base.h"
 #include <math.h>
 
 struct ActivationParameter {
-  OpParameter op_parameter{};
+  OpParameter op_parameter_;
   int type_;
   float alpha_{0.01};
 };
@@ -72,4 +72,4 @@ inline void HSwish(const float *src, int length, float *dst) {
   }
 }
 
-#endif
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ACTIVATION_H_

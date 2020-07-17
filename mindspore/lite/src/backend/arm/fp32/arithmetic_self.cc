@@ -17,14 +17,17 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "src/backend/arm/fp32/arithmetic_self.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
-int ArithmeticSelfCPUKernel::Init() { return 0; }
+int ArithmeticSelfCPUKernel::Init() { return RET_OK; }
 
-int ArithmeticSelfCPUKernel::ReSize() { return 0; }
+int ArithmeticSelfCPUKernel::ReSize() { return RET_OK; }
 
 int ArithmeticSelfCPUKernel::Run() {
   auto input_data = reinterpret_cast<float *>(inputs_[0]->Data());
@@ -33,12 +36,12 @@ int ArithmeticSelfCPUKernel::Run() {
 
   if (arithmeticSelf_run_) {
     auto ret = arithmeticSelf_run_(input_data, output_data, element_num);
-    if (ret != 0) {
+    if (ret != RET_OK) {
       MS_LOG(ERROR) << "Run failed, illegal input! ";
-      return -1;
+      return RET_ERROR;
     }
   }
-  return 0;
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuArithmeticSelfFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -46,10 +49,9 @@ kernel::LiteKernel *CpuArithmeticSelfFp32KernelCreator(const std::vector<tensor:
                                                        OpParameter *opParameter, const lite::Context *ctx,
                                                        const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
-
-  auto *kernel = new ArithmeticSelfCPUKernel((OpParameter *)opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) ArithmeticSelfCPUKernel(opParameter, inputs, outputs);
   auto ret = kernel->Init();
-  if (ret != 0) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;

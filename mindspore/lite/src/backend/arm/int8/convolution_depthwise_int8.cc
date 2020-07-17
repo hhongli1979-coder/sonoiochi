@@ -18,9 +18,12 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "src/backend/arm/opclib/opclib.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
 int ConvolutionDepthwiseInt8CPUKernel::Init() {
@@ -29,15 +32,15 @@ int ConvolutionDepthwiseInt8CPUKernel::Init() {
   // init bias
 
   // malloc pack input buffer
-  return 0;
+  return RET_OK;
 }
 
-int ConvolutionDepthwiseInt8CPUKernel::ReSize() { return 0; }
+int ConvolutionDepthwiseInt8CPUKernel::ReSize() { return RET_OK; }
 
 int ConvolutionDepthwiseInt8CPUKernel::Run() {
   if (conv_param_->input_channel_ != conv_param_->output_channel_) {
-    printf("Only support input channel equals output channel.\n");
-    return -1;
+    MS_LOG(ERROR) << "Only support input channel equals output channel.";
+    return RET_ERROR;
   }
   auto input_tensor = inputs_.at(kInputIndex);
   auto input_addr = reinterpret_cast<uint8_t *>(input_tensor->Data());
@@ -47,6 +50,6 @@ int ConvolutionDepthwiseInt8CPUKernel::Run() {
   auto output_addr = reinterpret_cast<uint8_t *>(outputs_.at(kOutputIndex)->Data());
 
   //  DwConvInt8
-  return 0;
+  return RET_OK;
 }
 }  // namespace mindspore::kernel

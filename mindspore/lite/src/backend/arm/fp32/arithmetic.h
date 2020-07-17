@@ -48,7 +48,7 @@ class ArithmeticCPUKernel : public LiteKernel {
                                         float *output, int element_size, ArithmeticParameter *param);
 
  public:
-  explicit ArithmeticCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+  ArithmeticCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                const std::vector<tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs) {
     switch (parameter->type) {
@@ -127,8 +127,7 @@ class ArithmeticCPUKernel : public LiteKernel {
     }
     arithmeticParameter_ = (ArithmeticParameter *)parameter;
   }
-  ~ArithmeticCPUKernel() override {}
-  void InitKernel(const CNodePtr &kernel_node);
+  ~ArithmeticCPUKernel() override = default;
 
   int Init() override;
   int ReSize() override;

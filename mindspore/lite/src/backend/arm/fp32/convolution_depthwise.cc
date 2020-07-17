@@ -18,9 +18,12 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "src/backend/arm/opclib/opclib.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_DepthwiseConv2D;
 
 namespace mindspore::kernel {
@@ -51,7 +54,7 @@ int ConvolutionDepthwiseCPUKernel::Init() {
   int pack_input_size = C4NUM * IC4 * conv_param_->input_h_ * conv_param_->input_w_;
   packed_input_ = reinterpret_cast<float *>(malloc(pack_input_size * sizeof(float)));
   memset(packed_input_, 0, pack_input_size * sizeof(float));
-  return 0;
+  return RET_OK;
 }
 
 int ConvolutionDepthwiseCPUKernel::ReSize() { return 0; }
@@ -59,7 +62,7 @@ int ConvolutionDepthwiseCPUKernel::ReSize() { return 0; }
 int ConvolutionDepthwiseCPUKernel::Run() {
   if (conv_param_->input_channel_ != conv_param_->output_channel_) {
     printf("Only support input channel equals output channel.\n");
-    return -1;
+    return RET_ERROR;
   }
   auto input_tensor = inputs_.at(kInputIndex);
   auto input_addr = reinterpret_cast<float *>(input_tensor->Data());
@@ -71,6 +74,6 @@ int ConvolutionDepthwiseCPUKernel::Run() {
   auto output_addr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
 
   DwConvC4(packed_input_, packed_weight_, reinterpret_cast<float *>(bias_data_), output_addr, conv_param_);
-  return 0;
+  return RET_OK;
 }
 }  // namespace mindspore::kernel

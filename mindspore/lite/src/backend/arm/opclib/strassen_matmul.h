@@ -14,13 +14,12 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_STRASSEN_MATMUL_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_STRASSEN_MATMUL_H_
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_STRASSEN_MATMUL_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_STRASSEN_MATMUL_H_
 
 #include <memory.h>
 #include "src/backend/arm/opclib/pack.h"
 #include "src/backend/arm/opclib/op_base.h"
-#include "src/backend/arm/opclib/op_comm.h"
 #include "src/backend/arm/opclib/errorcode.h"
 #include "src/backend/arm/opclib/common_func.h"
 
@@ -47,4 +46,4 @@ int CommonMatMul(const float *a_ptr, const float *b_ptr, float *c_ptr, StrassenM
 int StrassenMatmul(const float *a_ptr, const float *b_ptr, float *c_ptr, StrassenMatMulParameter *matmul_param,
                    int max_recursion, int cur_recursion, float *tmp_a_ptr);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_STRASSEN_MATMUL_H_
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_STRASSEN_MATMUL_H_

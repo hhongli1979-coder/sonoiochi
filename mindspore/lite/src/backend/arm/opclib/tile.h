@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_TILE_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_TILE_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_TILE_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_TILE_H_
 
 #include "src/backend/arm/opclib/op_base.h"
 
@@ -31,4 +31,4 @@ struct TileParameter {
 
 void Tile(float *input_data, float *output_data, TileParameter *parameter);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_TILE_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_TILE_H_

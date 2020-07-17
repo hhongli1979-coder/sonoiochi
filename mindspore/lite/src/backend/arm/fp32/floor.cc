@@ -17,9 +17,12 @@
 #include "src/backend/arm/fp32/floor.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Floor;
 
 namespace mindspore::kernel {
@@ -29,21 +32,21 @@ constexpr int kInputNum = 1;
 constexpr int kOutputNum = 1;
 }  // namespace
 
-int FloorCPUKernel::ReSize() { return 0; }
+int FloorCPUKernel::ReSize() { return RET_OK; }
 
 int FloorCPUKernel::Run() {
   auto in = reinterpret_cast<float *>(inputs_.at(0)->Data());
   auto out = reinterpret_cast<float *>(outputs_.at(0)->Data());
   size_t data_size = inputs_.at(0)->ElementsNum();
   auto ret = Floor(in, out, data_size);
-  if (ret != 0) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Run failed, illegal input!";
-    return -1;
+    return RET_ERROR;
   }
-  return 0;
+  return RET_OK;
 }
 
-int FloorCPUKernel::Init() { return 0; }
+int FloorCPUKernel::Init() { return RET_OK; }
 
 kernel::LiteKernel *CpuFloorFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                               const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
@@ -54,9 +57,9 @@ kernel::LiteKernel *CpuFloorFp32KernelCreator(const std::vector<tensor::Tensor *
     return nullptr;
   }
   MS_ASSERT(desc.type == schema::PrimitiveType_Floor);
-  auto *kernel = new FloorCPUKernel((OpParameter *)opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) FloorCPUKernel(opParameter, inputs, outputs);
   auto ret = kernel->Init();
-  if (ret != 0) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;

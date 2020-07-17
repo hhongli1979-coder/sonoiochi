@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_POOLING_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_POOLING_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_POOLING_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_POOLING_H_
 
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
@@ -30,9 +30,9 @@ using mindspore::schema::RoundMode;
 
 class PoolingCPUKernel : public LiteKernel {
  public:
-  explicit PoolingCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+  PoolingCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                             const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs){};
+      : LiteKernel(parameter, inputs, outputs) {};
   ~PoolingCPUKernel() override = default;
 
   int Init() override;
@@ -40,8 +40,7 @@ class PoolingCPUKernel : public LiteKernel {
   int Run() override;
 
  private:
-  uint8_t data_shape_{0};
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_POOLING_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_POOLING_H_

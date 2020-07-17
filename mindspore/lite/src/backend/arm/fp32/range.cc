@@ -17,9 +17,12 @@
 #include "src/backend/arm/fp32/range.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Range;
 
 namespace mindspore::kernel {
@@ -29,9 +32,9 @@ constexpr int kInputNum = 0;
 constexpr int kOutputNum = 1;
 }  // namespace
 
-int RangeCPUKernel::Init() { return 0; }
+int RangeCPUKernel::Init() { return RET_OK; }
 
-int RangeCPUKernel::ReSize() { return 0; }
+int RangeCPUKernel::ReSize() { return RET_OK; }
 
 int RangeCPUKernel::Run() {
   size_t start = ((RangeParameter *)opParameter)->start_;
@@ -39,7 +42,7 @@ int RangeCPUKernel::Run() {
   size_t delta = ((RangeParameter *)opParameter)->delta_;
   auto output_ptr = reinterpret_cast<float *>(outputs_.at(0)->Data());
   Range(output_ptr, start, limit, delta);
-  return 0;
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuRangeFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -48,16 +51,14 @@ kernel::LiteKernel *CpuRangeFp32KernelCreator(const std::vector<tensor::Tensor *
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Range);
 
-  auto *kernel = new RangeCPUKernel((OpParameter *)opParameter, inputs, outputs);
-
+  auto *kernel = new (std::nothrow) RangeCPUKernel(opParameter, inputs, outputs);
   auto ret = kernel->Init();
-  if (0 != ret) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;
     return nullptr;
   }
-
   return kernel;
 }
 

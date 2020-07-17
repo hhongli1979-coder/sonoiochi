@@ -19,9 +19,12 @@
 #include "src/kernel_registry.h"
 #include "src/backend/arm/opclib/arg_min_max.h"
 #include "src/backend/arm/base/common.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
 namespace {
@@ -39,17 +42,17 @@ int ArgMinMaxCPUKernel::Init() {
       break;
     default:
       MS_LOG(ERROR) << "Unexpected type " << opParameter->type;
-      return -1;
+      return RET_ERROR;
   }
   auto dims_size = inputs_.at(0)->shape().size();
   axis_ = reinterpret_cast<ArgMinMaxParameter *>(opParameter)->axis_;
   axis_ = utils::GetAxis(dims_size, axis_);
   if (axis_ < 0) {
     MS_LOG(ERROR) << "Invalid axis " << axis_ << ", input dims number:" << dims_size;
-    return -1;
+    return RET_ERROR;
   }
 
-  return 0;
+  return RET_OK;
 }
 
 int ArgMinMaxCPUKernel::Run() {
@@ -66,7 +69,7 @@ int ArgMinMaxCPUKernel::Run() {
   } else {
     ArgMin(input_data, shape, dims_number, axis_, out_value, output_data);
   }
-  return 0;
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuArgMinMaxFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -83,10 +86,10 @@ kernel::LiteKernel *CpuArgMinMaxFp32KernelCreator(const std::vector<tensor::Tens
     return nullptr;
   }
   auto ret = kernel->Init();
-  if (ret != 0) {
+  if (ret != RET_OK) {
     delete kernel;
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     return nullptr;
   }
   return kernel;

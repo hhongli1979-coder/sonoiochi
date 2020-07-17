@@ -18,18 +18,16 @@
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_BIAS_H_
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
-
-#include "src/backend/arm/opclib/op_attribute.h"
 #include "src/backend/arm/opclib/arithmetic.h"
 #include "src/backend/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {
 class BiasCPUKernel : public LiteKernel {
  public:
-  explicit BiasCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+  BiasCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                          const std::vector<tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs){
-      bias_param = (ArithmeticParameter*)parameter;
+      bias_param_ = (ArithmeticParameter*)parameter;
   };
   ~BiasCPUKernel() override = default;
 
@@ -38,7 +36,7 @@ class BiasCPUKernel : public LiteKernel {
   int Run() override;
 
  private:
-  ArithmeticParameter *bias_param;
+  ArithmeticParameter *bias_param_;
 };
 }  // namespace mindspore::kernel
 

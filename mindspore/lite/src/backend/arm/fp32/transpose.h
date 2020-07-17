@@ -33,7 +33,7 @@ class TransposeCPUKernel : public LiteKernel {
  public:
   explicit TransposeCPUKernel(OpParameter *param, const std::vector<tensor::Tensor *> &inputs,
                               const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel((OpParameter *)param, inputs, outputs){};
+      : LiteKernel(param, inputs, outputs) {};
   ~TransposeCPUKernel() override = default;
 
   int Init() override;

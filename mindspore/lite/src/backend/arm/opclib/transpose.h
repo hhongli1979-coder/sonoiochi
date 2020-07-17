@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_TRANSPOSE_H_
-#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_TRANSPOSE_H_
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_TRANSPOSE_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_TRANSPOSE_H_
 
 #include "src/backend/arm/opclib/op_base.h"
 
@@ -35,4 +35,4 @@ void TransposeDim2(float *in_data, float *out_data, int *strides, int *out_strid
 void TransposeDim3(float *in_data, float *out_data, int *strides, int *out_strides, int *perm, int *output_shape);
 void TransposeDim4(float *in_data, float *out_data, int *strides, int *out_strides, int *perm, int *output_shape);
 
-#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_TRANSPOSE_H_
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_TRANSPOSE_H_

@@ -15,14 +15,16 @@
  */
 
 #include "src/backend/arm/fp32/gatherNd.h"
+#include <string.h>
 #include "schema/model_generated.h"
 #include "include/errorcode.h"
 #include "src/kernel_registry.h"
-#include <string.h>
 #include "src/runtime/runtime_api.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_GatherNd;
 
 namespace mindspore::kernel {
@@ -57,7 +59,7 @@ int GatherNdCPUKernel::Init() {
   in_offset_ = (int *)malloc(count_ * sizeof(int));
   if (in_offset_ == nullptr) {
     MS_LOG(ERROR) << "Reverse Malloc tmp_ error!";
-    return -1;
+    return RET_ERROR;
   }
   (void)memset(in_offset_, 0, count_ * sizeof(int));
 
@@ -80,44 +82,44 @@ int GatherNdCPUKernel::Init() {
 
   thread_hw_count_ = MSMIN(thread_count_, count_);
   thread_hw_stride_ = UP_DIV(count_, thread_hw_count_);
-  return 0;
+  return RET_OK;
 }
 
-int GatherNdCPUKernel::ReSize() { return 0; }
+int GatherNdCPUKernel::ReSize() { return RET_OK; }
 
 int GatherNdCPUKernel::DoGatherNd(int task_id) {
-  int count = MSMIN(thread_hw_stride_, count_- task_id * thread_hw_stride_);
+  int count = MSMIN(thread_hw_stride_, count_ - task_id * thread_hw_stride_);
   if (count_ <= 0) {
-    return 0;
+    return RET_OK;
   }
   int offset = task_id * thread_hw_stride_;
-  auto ret = GatherNd(in_ptr_, out_ptr_ + offset*area_, in_offset_ + offset, area_, count);
-  if (ret != 0) {
+  auto ret = GatherNd(in_ptr_, out_ptr_ + offset * area_, in_offset_ + offset, area_, count);
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "GatherNdRun error task_id[" << task_id << "] error_code[" << ret << "]";
-    return -1;
+    return RET_ERROR;
   }
-  return 0;
+  return RET_OK;
 }
 
 int GatherNdRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
   auto g_kernel = (GatherNdCPUKernel *)cdata;
   auto ret = g_kernel->DoGatherNd(task_id);
-  if (ret != 0) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "GatherNdRun error task_id[" << task_id << "] error_code[" << ret << "]";
-    return -1;
+    return RET_ERROR;
   }
-  return 0;
+  return RET_OK;
 }
 
 int GatherNdCPUKernel::Run() {
   for (int i = 0; i < count_; i++) {
     int ret = LiteBackendParallelLaunch(GatherNdRun, this, thread_hw_count_);
-    if (ret != 0) {
+    if (ret != RET_OK) {
       MS_LOG(ERROR) << "gatherNd error error_code[" << ret << "]";
-      return -1;
+      return RET_ERROR;
     }
   }
-  return 0;
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuGatherNdFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -126,19 +128,17 @@ kernel::LiteKernel *CpuGatherNdFp32KernelCreator(const std::vector<tensor::Tenso
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_GatherNd);
 
-  auto *kernel = new GatherNdCPUKernel(opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) GatherNdCPUKernel(opParameter, inputs, outputs);
   if (kernel == nullptr) {
     return nullptr;
   }
-
   auto ret = kernel->Init();
-  if (0 != ret) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;
     return nullptr;
   }
-
   return kernel;
 }
 

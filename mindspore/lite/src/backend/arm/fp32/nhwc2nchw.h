@@ -18,17 +18,15 @@
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_NHWC2NCHW_H_
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
-
-#include "src/backend/arm/opclib/op_attribute.h"
 #include "src/backend/arm/opclib/opclib.h"
 #include "src/backend/arm/opclib/nhwc2nchw.h"
 
 namespace mindspore::kernel {
 class Nhwc2NchwCPUKernel : public LiteKernel {
  public:
-  explicit Nhwc2NchwCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+  Nhwc2NchwCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                               const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs){};
+      : LiteKernel(parameter, inputs, outputs) {};
   ~Nhwc2NchwCPUKernel() override = default;
 
   int Init() override;

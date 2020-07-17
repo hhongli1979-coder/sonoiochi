@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_POPULATE_PARAMETER_H
-#define MINDSPORE_LITE_SRC_POPULATE_PARAMETER_H
+#ifndef MINDSPORE_LITE_SRC_POPULATE_PARAMETER_H_
+#define MINDSPORE_LITE_SRC_POPULATE_PARAMETER_H_
 
 #include "schema/model_generated.h"
 #include "ir/anf.h"
@@ -25,4 +25,4 @@
 namespace mindspore::kernel {
 OpParameter *PopulateParameter(const schema::Primitive *primitive);
 }  // namespace mindspore::kernel
-#endif  // MINDSPORE_LITE_SRC_POPULATE_PARAMETER_H
+#endif  // MINDSPORE_LITE_SRC_POPULATE_PARAMETER_H_

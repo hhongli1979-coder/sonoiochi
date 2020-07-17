@@ -17,9 +17,12 @@
 #include "src/backend/arm/fp32/reduce.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Reduce;
 using mindspore::schema::ReduceMode;
 using mindspore::schema::ReduceMode_ReduceMean;
@@ -49,11 +52,9 @@ void ReduceCPUKernel::ReduceMean() {
   }
 }
 
-void ReduceCPUKernel::InitKernel(const CNodePtr &kernel_node) { MS_EXCEPTION_IF_NULL(kernel_node); }
+int ReduceCPUKernel::Init() { return RET_OK; }
 
-int ReduceCPUKernel::Init() { return 0; }
-
-int ReduceCPUKernel::ReSize() { return 0; }
+int ReduceCPUKernel::ReSize() { return RET_OK; }
 
 int ReduceCPUKernel::Run() {
   if (static_cast<ReduceMode>(mode_) == ReduceMode_ReduceMean) {
@@ -61,7 +62,7 @@ int ReduceCPUKernel::Run() {
   } else {
     MS_LOG(ERROR) << "Reduce mode error!";
   }
-  return 0;
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuReduceFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -69,9 +70,9 @@ kernel::LiteKernel *CpuReduceFp32KernelCreator(const std::vector<tensor::Tensor 
                                                const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Reduce);
-  auto *kernel = new ReduceCPUKernel((ReduceParameter *)opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) ReduceCPUKernel((ReduceParameter *)opParameter, inputs, outputs);
   auto ret = kernel->Init();
-  if (0 != ret) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
   }

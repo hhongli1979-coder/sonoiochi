@@ -17,16 +17,19 @@
 #include "src/backend/arm/fp32/gather.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Gather;
 
 namespace mindspore::kernel {
 
-int GatherCPUKernel::Init() { return 0; }
+int GatherCPUKernel::Init() { return RET_OK; }
 
-int GatherCPUKernel::ReSize() { return 0; }
+int GatherCPUKernel::ReSize() { return RET_OK; }
 
 int GatherCPUKernel::Run() {
   auto input_tensor = inputs_.at(0);
@@ -45,10 +48,9 @@ int GatherCPUKernel::Run() {
   for (size_t i = 0; i < indices_element_size; ++i) {
     if (indices_ptr[i] >= axis_dim) {
       MS_LOG(ERROR) << " indice data: " << indices_ptr[i] << " is not in [ 0, " << axis_dim - 1 << " ]";
-      return -1;
+      return RET_ERROR;
     }
   }
-
   return Gather(input_ptr, in_shape.data(), in_rank, indices_ptr, indices_element_size, output_ptr, axis_);
 }
 
@@ -58,13 +60,12 @@ kernel::LiteKernel *CpuGatherFp32KernelCreator(const std::vector<tensor::Tensor 
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Gather);
 
-  auto *kernel = new GatherCPUKernel(opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) GatherCPUKernel(opParameter, inputs, outputs);
   if (kernel == nullptr) {
     return nullptr;
   }
-
   auto ret = kernel->Init();
-  if (0 != ret) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;

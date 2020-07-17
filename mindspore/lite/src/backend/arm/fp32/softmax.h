@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SOFTMAX_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SOFTMAX_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SOFTMAX_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SOFTMAX_H_
 
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
@@ -25,7 +25,7 @@
 namespace mindspore::kernel {
 class SoftmaxCPUKernel : public LiteKernel {
  public:
-  explicit SoftmaxCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+  SoftmaxCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                             const std::vector<tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs) {};
   ~SoftmaxCPUKernel() override = default;
@@ -36,4 +36,4 @@ class SoftmaxCPUKernel : public LiteKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SOFTMAX_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SOFTMAX_H_

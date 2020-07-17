@@ -13,11 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ZEROSLIKE_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ZEROSLIKE_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ZEROSLIKE_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ZEROSLIKE_H_
 
 #include "src/backend/arm/opclib/op_base.h"
 
 void ApproximateZerosLike(float *input, float *output, int number);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ZEROSLIKE_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ZEROSLIKE_H_

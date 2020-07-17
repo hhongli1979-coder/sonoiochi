@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_H_
 
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
@@ -72,4 +72,4 @@ void Conv3x3Int8(int16_t *input_data, int16_t *transed_weight, const int32_t *bi
                  int16_t *tile_buffer, int16_t *block_unit_buffer, int32_t *tmp_dst_buffer, uint8_t *tmp_out,
                  ConvParameter *conv_param);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_H_

@@ -14,15 +14,14 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_MATMUL_H_
-#define MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_MATMUL_H_
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_MATMUL_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_MATMUL_H_
 
-#include "op_base.h"
-#include "op_comm.h"
+#include "src/backend/arm/opclib/op_base.h"
 
 struct MatmulParameter {
-  OpParameter op_parameter;
+  OpParameter op_parameter_;
   bool a_transpose_; /* false :  row-major  */
   bool b_transpose_; /* true  :  col-major  */
 };
-#endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_OPCLIB_MATMUL_H_
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_MATMUL_H_

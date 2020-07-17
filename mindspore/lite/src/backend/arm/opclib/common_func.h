@@ -20,7 +20,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
-#include "src/backend/arm/opclib/op_comm.h"
+#include "src/backend/arm/opclib/op_base.h"
 #include "src/backend/arm/opclib/conv_parameter.h"
 
 #ifdef __cplusplus

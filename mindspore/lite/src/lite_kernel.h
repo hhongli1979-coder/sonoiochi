@@ -18,11 +18,11 @@
 #define MINDSPORE_LITE_SRC_LITE_KERNEL_H_
 #include <vector>
 #include <string>
+#include "src/backend/arm/opclib/op_base.h"
 #include "kernel/kernel_mod.h"
 #include "include/context.h"
 #include "src/ir/tensor.h"
 #include "src/ops/ops.h"
-#include "src/backend/arm/opclib/op_attribute.h"
 
 using mindspore::kernel::AddressPtr;
 namespace mindspore::kernel {

@@ -17,9 +17,12 @@
 #include "src/backend/arm/fp32/local_response_norm.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_LocalResponseNormalization;
 
 namespace mindspore::kernel {
@@ -29,9 +32,9 @@ constexpr int kInputNum = 1;
 constexpr int kOutputNum = 1;
 }  // namespace
 
-int LocalResponseNormCPUKernel::Init() { return 0; }
+int LocalResponseNormCPUKernel::Init() { return RET_OK; }
 
-int LocalResponseNormCPUKernel::ReSize() { return 0; }
+int LocalResponseNormCPUKernel::ReSize() { return RET_OK; }
 
 int LocalResponseNormCPUKernel::Run() {
   auto input_tensor = inputs_.front();
@@ -53,7 +56,7 @@ int LocalResponseNormCPUKernel::Run() {
   float beta = ((LocalResponseNormParameter *)opParameter)->beta_;
 
   LocalResponseNorm(input_ptr, N, H, W, C, output_ptr, depth_radius, bias, alpha, beta);
-  return 0;
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuLocalResponseNormFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -63,10 +66,9 @@ kernel::LiteKernel *CpuLocalResponseNormFp32KernelCreator(const std::vector<tens
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_LocalResponseNormalization);
 
-  auto *kernel = new LocalResponseNormCPUKernel((OpParameter *)opParameter, inputs, outputs);
-
+  auto *kernel = new (std::nothrow) LocalResponseNormCPUKernel(opParameter, inputs, outputs);
   auto ret = kernel->Init();
-  if (0 != ret) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;
