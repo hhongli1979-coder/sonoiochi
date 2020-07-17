@@ -97,7 +97,6 @@ class OpenCLWrapper {
   using clReleaseCommandQueueFunc = cl_int (*)(cl_command_queue);
   using clCreateProgramWithBinaryFunc = cl_program (*)(cl_context, cl_uint, const cl_device_id *, const size_t *,
                                                        const unsigned char **, cl_int *, cl_int *);
-  using clCreateProgramWithILFunc = cl_program (*)(cl_context, const void *, size_t, cl_int *);
   using clRetainContextFunc = cl_int (*)(cl_context context);
   using clGetContextInfoFunc = cl_int (*)(cl_context, cl_context_info, size_t, void *, size_t *);
   using clReleaseProgramFunc = cl_int (*)(cl_program program);
@@ -135,6 +134,13 @@ class OpenCLWrapper {
                                        cl_int *);
 #endif
 #if CL_HPP_TARGET_OPENCL_VERSION >= 200
+  using clCreateProgramWithILFunc = cl_program (*)(cl_context, const void *, size_t, cl_int *);
+  using clSVMAllocFunc = void *(*)(cl_context, cl_mem_flags, size_t size, cl_uint);
+  using clSVMFreeFunc = void (*)(cl_context, void *);
+  using clEnqueueSVMMapFunc = cl_int (*)(cl_command_queue, cl_bool, cl_map_flags, void *, size_t, cl_uint,
+                                         const cl_event *, cl_event *);
+  using clEnqueueSVMUnmapFunc = cl_int (*)(cl_command_queue, void *, cl_uint, const cl_event *, cl_event *);
+  using clSetKernelArgSVMPointerFunc = cl_int (*)(cl_kernel, cl_uint, const void *);
   // opencl 2.0 can get sub group info and wave size.
   using clGetKernelSubGroupInfoKHRFunc = cl_int(CL_API_CALL *)(cl_kernel, cl_device_id, cl_kernel_sub_group_info,
                                                                size_t, const void *, size_t, void *, size_t *);
@@ -202,6 +208,11 @@ class OpenCLWrapper {
   CL_DEFINE_FUNC_PTR(clCreateCommandQueueWithProperties);
   CL_DEFINE_FUNC_PTR(clGetExtensionFunctionAddress);
   CL_DEFINE_FUNC_PTR(clCreateProgramWithIL);
+  CL_DEFINE_FUNC_PTR(clSVMAlloc);
+  CL_DEFINE_FUNC_PTR(clSVMFree);
+  CL_DEFINE_FUNC_PTR(clEnqueueSVMMap);
+  CL_DEFINE_FUNC_PTR(clEnqueueSVMUnmap);
+  CL_DEFINE_FUNC_PTR(clSetKernelArgSVMPointer);
 #endif
 
 #undef TNN_CL_DEFINE_FUNC_PTR
