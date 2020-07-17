@@ -26,10 +26,8 @@ namespace mindspore::kernel {
 class ConvolutionOpenCLKernel : public LiteKernel {
  public:
   explicit ConvolutionOpenCLKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                                  const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {
-      parameter_ = (ConvParameter *)parameter;
-  }
+                                   const std::vector<tensor::Tensor *> &outputs)
+      : LiteKernel(parameter, inputs, outputs) {}
   ~ConvolutionOpenCLKernel() override{};
 
   int Init() override;
@@ -37,7 +35,6 @@ class ConvolutionOpenCLKernel : public LiteKernel {
   int Run() override;
 
  private:
-  ConvParameter *parameter_;
   cl::Kernel kernel_;
 };
 }  // namespace mindspore::kernel

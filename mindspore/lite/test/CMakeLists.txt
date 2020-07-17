@@ -178,7 +178,7 @@ if (SUPPORT_GPU)
     set(TEST_SRC
             ${TEST_SRC}
             ${TEST_DIR}/device/opencl/opencl_runtime_tests.cc
-            ${TEST_DIR}/kernel/cpu/opencl/convolution_cl_tests.cc
+            ${TEST_DIR}/kernel/cpu/opencl/convolution_tests.cc
             ${TEST_DIR}/kernel/cpu/opencl/depthwise_conv2d_tests.cc
             ${TEST_DIR}/kernel/cpu/opencl/matmul_tests.cc
             ${TEST_DIR}/kernel/cpu/opencl/max_pooling_cl_tests.cc
