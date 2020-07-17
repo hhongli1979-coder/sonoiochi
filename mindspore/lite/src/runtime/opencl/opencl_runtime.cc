@@ -34,6 +34,7 @@ namespace mindspore::lite::opencl {
 std::map<std::string, std::string> g_opencl_program_map;
 
 static std::mutex g_mtx;
+static std::mutex g_init_mtx;
 
 // magic number
 static std::map<int, int> AdrenoSubGroup{
@@ -54,6 +55,7 @@ OpenCLRuntime *OpenCLRuntime::GetInstance() {
   std::unique_lock<std::mutex> lck(g_mtx);
   if (opencl_runtime_singleton_.get() == nullptr) {
     opencl_runtime_singleton_.reset(new OpenCLRuntime());
+    opencl_runtime_singleton_->Init();
     ref_count_++;
     enable_increase_count_ = false;
   }
@@ -86,7 +88,7 @@ OpenCLRuntime::OpenCLRuntime() { default_build_opts_ = " -cl-mad-enable -cl-fast
 
 // Init will get platforms info, get devices info, create opencl context.
 int OpenCLRuntime::Init() {
-  std::unique_lock<std::mutex> lck(g_mtx);
+  std::unique_lock<std::mutex> lck(g_init_mtx);
 
   if (init_done_) {
     return 0;

@@ -30,11 +30,8 @@ if (SUPPORT_GPU)
     include_directories(${TOP_DIR}/third_party/OpenCL-CLHPP/include)
     set(OPENCL_RUNTIME_SRC
             ${LITE_DIR}/src/runtime/opencl/opencl_allocator.cc
-            ${LITE_DIR}/src/runtime/opencl/opencl_allocator.h
             ${LITE_DIR}/src/runtime/opencl/opencl_runtime.cc
-            ${LITE_DIR}/src/runtime/opencl/opencl_runtime.h
             ${LITE_DIR}/src/runtime/opencl/opencl_wrapper.cc
-            ${LITE_DIR}/src/runtime/opencl/opencl_wrapper.h
             )
     set(TEST_LITE_SRC
             ${TEST_LITE_SRC}
