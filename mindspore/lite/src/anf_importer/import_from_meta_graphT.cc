@@ -79,8 +79,9 @@ int AnfImporterFromMetaGraphT::ConverterCNode() {
       return RET_ERROR;
     }
     auto litePrimitive = lite::Primitive::CreatePrimitive(primitive);
-    if (primitive == nullptr) {
-      MS_LOG(ERROR) << "CreatePrimitive return nullptr";
+    if (litePrimitive == nullptr) {
+      MS_LOG(ERROR) << "CreatePrimitive return nullptr, type: "
+                    << schema::EnumNamePrimitiveType(primitive->value_type());
       return RET_ERROR;
     }
 
