@@ -16,8 +16,10 @@
 
 #include "src/backend/arm/fp32/gatherNd.h"
 #include "schema/model_generated.h"
+#include "include/errorcode.h"
 #include "src/kernel_registry.h"
 #include <string.h>
+#include "src/runtime/runtime_api.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -35,12 +37,15 @@ GatherNdCPUKernel::~GatherNdCPUKernel() {
 int GatherNdCPUKernel::Init() {
   auto input_tensor = inputs_.at(0);
   auto indices_tensor = inputs_.at(1);
+  auto out_tensor = outputs_.at(0);
   auto in_shape = input_tensor->shape();
   auto indices_shape = indices_tensor->shape();
   int in_rank = in_shape.size();
   int indices_rank = indices_shape.size();
   int idx_lastshape = indices_shape[indices_rank - 1];
   auto indices_ptr = reinterpret_cast<int *>(indices_tensor->Data());
+  in_ptr_ = reinterpret_cast<float *>(input_tensor->Data());
+  out_ptr_ = reinterpret_cast<float *>(out_tensor->Data());
 
   area_ = 1;
   count_ = 1;
@@ -73,18 +78,46 @@ int GatherNdCPUKernel::Init() {
     }
   }
 
+  thread_hw_count_ = MSMIN(thread_count_, count_);
+  thread_hw_stride_ = UP_DIV(count_, thread_hw_count_);
   return 0;
 }
 
 int GatherNdCPUKernel::ReSize() { return 0; }
 
+int GatherNdCPUKernel::DoGatherNd(int task_id) {
+  int count = MSMIN(thread_hw_stride_, count_- task_id * thread_hw_stride_);
+  if (count_ <= 0) {
+    return 0;
+  }
+  int offset = task_id * thread_hw_stride_;
+  auto ret = GatherNd(in_ptr_, out_ptr_ + offset*area_, in_offset_ + offset, area_, count);
+  if (ret != 0) {
+    MS_LOG(ERROR) << "GatherNdRun error task_id[" << task_id << "] error_code[" << ret << "]";
+    return -1;
+  }
+  return 0;
+}
+
+int GatherNdRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+  auto g_kernel = (GatherNdCPUKernel *)cdata;
+  auto ret = g_kernel->DoGatherNd(task_id);
+  if (ret != 0) {
+    MS_LOG(ERROR) << "GatherNdRun error task_id[" << task_id << "] error_code[" << ret << "]";
+    return -1;
+  }
+  return 0;
+}
+
 int GatherNdCPUKernel::Run() {
-  auto input_tensor = inputs_.at(0);
-  auto out_tensor = outputs_.at(0);
-  auto input_ptr = reinterpret_cast<float *>(input_tensor->Data());
-  auto output_ptr = reinterpret_cast<float *>(out_tensor->Data());
-  int ret = GatherNd(input_ptr, output_ptr, in_offset_, area_, count_);
-  return ret;
+  for (int i = 0; i < count_; i++) {
+    int ret = LiteBackendParallelLaunch(GatherNdRun, this, thread_hw_count_);
+    if (ret != 0) {
+      MS_LOG(ERROR) << "gatherNd error error_code[" << ret << "]";
+      return -1;
+    }
+  }
+  return 0;
 }
 
 kernel::LiteKernel *CpuGatherNdFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
