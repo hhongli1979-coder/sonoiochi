@@ -63,7 +63,7 @@ def vgg_create_dataset(data_home, repeat_num=1, training=True):
     data_set = data_set.repeat(repeat_num)
 
     # apply shuffle operations
-    data_set = data_set.shuffle(buffer_size=1024)
+    data_set = data_set.shuffle(buffer_size=10)
 
     # apply batch operations
     data_set = data_set.batch(batch_size=cfg.batch_size, drop_remainder=True)
