@@ -141,6 +141,7 @@ class _DatasetIter:
         return sink_count
 
     def get_sink_size(self):
+        """get sink_size to device"""
         sink_size = 1
         if hasattr(self.dataset, '__loop_size__'):
             sink_size = self.dataset.__loop_size__
@@ -156,7 +157,7 @@ class _DatasetIter:
 class _DatasetIterGE(_DatasetIter):
     """Iter for GE."""
     def __init__(self, dataset, sink_size):
-        super(_DatasetIterGE, self).__init__(dataset, sink_size)
+        super().__init__(dataset, sink_size)
         self.sink_count = self.get_sink_count(dataset)
         batch_expand_num = 1
         if _need_to_full():
@@ -172,7 +173,7 @@ class _DatasetIterGE(_DatasetIter):
 class _DatasetIterMSLoopSink(_DatasetIter):
     """Iter for context (device_target=Ascend)"""
     def __init__(self, dataset, sink_size):
-        super(_DatasetIterMSLoopSink, self).__init__(dataset, sink_size)
+        super().__init__(dataset, sink_size)
         self.sink_count = self.get_sink_count(dataset)
         ms_role = os.getenv("MS_ROLE")
         if ms_role in ("MS_PSERVER", "MS_SCHED"):
@@ -193,7 +194,7 @@ class _DatasetIterMSLoopSink(_DatasetIter):
 class _DatasetIterMS(_DatasetIter):
     """Iter for MS(enable_loop_sink=False)."""
     def __init__(self, dataset, sink_size):
-        super(_DatasetIterMS, self).__init__(dataset, sink_size)
+        super().__init__(dataset, sink_size)
         if sink_size > 0:
             self.sink_count = sink_size
         else:
@@ -206,28 +207,12 @@ class _DatasetIterMS(_DatasetIter):
 class _DatasetIterPSLite(_DatasetIter):
     """Iter for context (device_target=GPU) on MS_PSERVER or MS_SCHED"""
     def __init__(self, dataset, sink_size):
-        super(_DatasetIterPSLite, self).__init__(dataset, sink_size)
+        super().__init__(dataset, sink_size)
         self.sink_count = 1
         self.sink_size = 1
         self.op = None
         def op():
             return _construct_tensor_list(self.dataset_types, self.dataset_shapes, batch_expand_num=1)
-        self.op = op
-
-
-class _DatasetIterGE(_DatasetIter):
-    """Iter for ge"""
-    def __init__(self, dataset, sink_size):
-        super(_DatasetIterGE, self).__init__(dataset, sink_size)
-        self.sink_count = self.get_sink_count(dataset)
-        batch_expand_num = 1
-        if _need_to_full():
-            batch_expand_num = _get_device_num()
-        tensor_list_run = _construct_tensor_list(self.dataset_types, self.dataset_shapes, batch_expand_num)
-
-        def op():
-            return tensor_list_run
-
         self.op = op
 
 

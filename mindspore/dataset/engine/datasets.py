@@ -946,7 +946,6 @@ class Dataset:
             raise TypeError("apply_func must return a dataset.")
         return dataset
 
-    #@check_positive_int32
     def device_que(self, prefetch_size=None, send_epoch_end=True):
         """
         Return a transferredDataset that transfer data through device.
