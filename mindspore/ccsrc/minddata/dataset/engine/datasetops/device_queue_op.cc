@@ -77,33 +77,6 @@ Status DeviceQueueOp::CheckExceptions(const std::unique_ptr<DataBuffer> &buffer)
   return Status::OK();
 }
 
-Status DeviceQueueOp::InjectEpochCtrl() {
-  if (this != tree_->root().get()) {
-    RETURN_STATUS_UNEXPECTED("only execution tree's root can inject epoch ctrl op");
-  }
-
-  int32_t num_epoch = tree_->num_epochs();
-
-  if (num_epoch != 1) {
-    MS_LOG(INFO) << "Injecting Epoch Control op.";
-
-    // Create an epoch control op
-    std::shared_ptr<EpochCtrlOp> epoch_ctrl_op;
-    RETURN_IF_NOT_OK(EpochCtrlOp::Builder(num_epoch).Build(&epoch_ctrl_op));
-    RETURN_IF_NOT_OK(this->tree_->AssociateNode(epoch_ctrl_op));
-
-    // inject the epoch op before this
-    const auto prev_nodes = this->children();
-    RETURN_IF_NOT_OK(this->RemoveChildren());
-    RETURN_IF_NOT_OK(this->AddChild(epoch_ctrl_op));
-    for (const auto &child : prev_nodes) {
-      RETURN_IF_NOT_OK(epoch_ctrl_op->AddChild(child));
-    }
-  }
-
-  return Status::OK();
-}
-
 Status DeviceQueueOp::operator()() {
   TaskManager::FindMe()->Post();
 
@@ -150,7 +123,12 @@ Status DeviceQueueOp::SendDataToAscend() {
         RETURN_IF_NOT_OK(current_buffer->GetRow(row_id, &currRow));
         auto status = tdtInstancePtr->hostPush(currRow, true, channel_name_, isProfilingEnable, tdt_cost);
         if (status == TdtStatus::FAILED) {
-          return Status(StatusCode::kTDTPushFailure, "TDT Push Failed");
+          if (stop_send_) {
+            MS_LOG(INFO) << "stop_send received";
+            return Status::OK();
+          } else {
+            return Status(StatusCode::kTDTPushFailure, "TDT Push Failed");
+          }
         }
 
         if (isProfilingEnable) {
@@ -179,7 +157,12 @@ Status DeviceQueueOp::SendDataToAscend() {
       auto status =
         tdtInstancePtr->hostPush(currRow, true, channel_name_, isProfilingEnable, tdt_cost, tdt::TDT_END_OF_SEQUENCE);
       if (status == TdtStatus::FAILED) {
-        return Status(StatusCode::kTDTPushFailure, "TDT Push Failed");
+        if (stop_send_) {
+          MS_LOG(INFO) << "stop_send received";
+          return Status::OK();
+        } else {
+          return Status(StatusCode::kTDTPushFailure, "TDT Push Failed");
+        }
       }
     }
     if (isProfilingEnable) {
@@ -200,30 +183,35 @@ Status DeviceQueueOp::SendDataToAscend() {
 Status DeviceQueueOp::SendDataToGPU() {
   MS_LOG(INFO) << "Device queue, sending data to GPU.";
   int64_t total_batch = 0;
-  uint32_t handle = INVALID_HANDLE;
+  bool is_break_loop = false;
   bool is_open = false;
+  uint32_t handle = INVALID_HANDLE;
 
   std::unique_ptr<DataBuffer> current_buffer;
   RETURN_IF_NOT_OK(GetNextInput(&current_buffer));
-  std::unique_ptr<ChildIterator> child_iterator = std::make_unique<ChildIterator>(this, 0, 0);
-  TensorRow curr_row;
-  while (!(child_iterator->eof_handled()) && !GpuBufferMgr::GetInstance().IsClosed()) {
-    RETURN_IF_NOT_OK(child_iterator->FetchNextTensorRow(&curr_row));
-    if (!curr_row.empty()) {
-      if (curr_row.size() < 2) {
-        return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__, "Invalid tensor size");
-      }
-      uint32_t feature_size = static_cast<uint32_t>(curr_row[0]->SizeInBytes());
-      uint32_t label_size = static_cast<uint32_t>(curr_row[1]->SizeInBytes());
-      if (!is_open) {
-        handle = GpuBufferMgr::GetInstance().Open(0, channel_name_, feature_size, label_size, ReleaseData);
-        if (handle == INVALID_HANDLE) {
-          return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__, "open failed");
+
+  while (!current_buffer->eof() && !is_break_loop && !GpuBufferMgr::GetInstance().IsClosed()) {
+    while (!current_buffer->eoe() && !is_break_loop && !GpuBufferMgr::GetInstance().IsClosed()) {
+      RETURN_IF_NOT_OK(CheckExceptions(current_buffer));
+      TensorRow curr_row;  // batch data
+      for (int row_id = 0;
+           row_id < current_buffer->NumRows() && !is_break_loop && !GpuBufferMgr::GetInstance().IsClosed(); row_id++) {
+        RETURN_IF_NOT_OK(current_buffer->GetRow(row_id, &curr_row));
+
+        std::vector<size_t> data_size;
+        for (int i = 0; i < curr_row.size(); i++) {
+          data_size.push_back(static_cast<size_t>(curr_row[i]->SizeInBytes()));
         }
-        is_open = true;
+        if (!is_open) {
+          handle = GpuBufferMgr::GetInstance().Open(0, channel_name_, data_size, ReleaseData);
+          if (handle == INVALID_HANDLE) {
+            return Status(StatusCode::kUnexpectedError, __LINE__, __FILE__, "open failed");
+          }
+          is_open = true;
+        }
+        RETURN_IF_NOT_OK(RetryPushGPUData(data_size, curr_row, handle));
+        total_batch++;
       }
-      RETURN_IF_NOT_OK(RetryPushGPUData(feature_size, label_size, curr_row, handle));
-      total_batch++;
       if (!TaskManager::FindMe()->Interrupted())
         RETURN_IF_NOT_OK(GetNextInput(&current_buffer));
       else

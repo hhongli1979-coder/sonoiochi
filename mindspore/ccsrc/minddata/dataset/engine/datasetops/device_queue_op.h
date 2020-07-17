@@ -153,8 +153,6 @@ class DeviceQueueOp : public PipelineOp {
   //  Description: Check whether the dataBuffer meets the condition for performing DeviceQueueOp
   Status CheckExceptions(const std::unique_ptr<DataBuffer> &buffer) const;
 
-  Status InjectEpochCtrl();
-
  private:
 #ifdef ENABLE_TDTQUE
   Status SendDataToAscend();
