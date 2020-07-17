@@ -116,6 +116,8 @@ lite::Primitive *ModelImpl::CopyPrimitive(const schema::Primitive *srcPrim) {
       return new lite::Concat(const_cast<schema::Primitive *>(srcPrim));
     case schema::PrimitiveType_Fill:
       return new lite::Fill(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_Transpose:
+      return new lite::Transpose(const_cast<schema::Primitive *>(srcPrim));
     case schema::PrimitiveType_Nchw2Nhwc:
       return new lite::Nchw2Nhwc(const_cast<schema::Primitive *>(srcPrim));
     case schema::PrimitiveType_Nhwc2Nchw:
