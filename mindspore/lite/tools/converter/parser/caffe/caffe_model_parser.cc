@@ -31,7 +31,7 @@ CaffeModelParser::~CaffeModelParser() {}
 
 const std::set<std::string> CaffeModelParser::skipedLayerType = {"Dropout"};
 
-FuncGraphPtr CaffeModelParser::Parse(const std::string &modelFile, const std::string &weightFile) {
+MetaGraphT *CaffeModelParser::Parse(const std::string &modelFile, const std::string &weightFile) {
   std::unique_ptr<schema::MetaGraphT> graph(new schema::MetaGraphT());
 
   if (ValidateFileStr(modelFile, ".prototxt") != RET_OK) {
@@ -88,7 +88,8 @@ FuncGraphPtr CaffeModelParser::Parse(const std::string &modelFile, const std::st
   SetAllTensors(tensorCache, subGraphDef.get());
   graph = move(subGraphDef);
 
-  return Fb2Anf(graph.release());
+  return graph.release();
+//  return Fb2Anf(graph.release());
 }
 
 STATUS CaffeModelParser::SetOpInputIdx(const caffe::LayerParameter &layer, schema::CNodeT *op, TensorCache *tensorCache) {

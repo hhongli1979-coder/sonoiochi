@@ -195,7 +195,7 @@ void TfliteModelParser::SetGraphTensorIndex(const mindspore::lite::TensorCache &
   }
 }
 
-FuncGraphPtr TfliteModelParser::Parse(const std::string &modelFile, const std::string &weightFile) {
+MetaGraphT *TfliteModelParser::Parse(const std::string &modelFile, const std::string &weightFile) {
   std::unique_ptr<schema::MetaGraphT> subGraph(new schema::MetaGraphT);
   if (ValidateFileStr(modelFile, ".tflite") != RET_OK) {
     //MS_LOGE("INPUT ILLEGAL: modelFile must be *.tflite");
@@ -241,7 +241,8 @@ FuncGraphPtr TfliteModelParser::Parse(const std::string &modelFile, const std::s
 
   SetGraphTensorIndex(tensorCache, subGraph.get());
   SetAllTensors(tensorCache, subGraph.get());
-  return Fb2Anf(subGraph.release());
+  return subGraph.release();
+//  return Fb2Anf(subGraph.release());
 }
 }  // namespace lite
 }  // namespace mindspore
