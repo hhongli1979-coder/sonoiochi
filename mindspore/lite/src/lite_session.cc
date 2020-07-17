@@ -161,13 +161,13 @@ std::vector<tensor::MSTensor *> LiteSession::GetInputs() { return this->inputs; 
 int LiteSession::RunGraph() {
   MS_EXCEPTION_IF_NULL(this->context);
   Executor executor;
-  return executor.Run(this->kernels, this->context->allocator.get());
+  return executor.Run(this->inputs, this->outputs, this->kernels, this->context->allocator.get());
 }
 
 int LiteSession::RunGraph(const kernel::KernelCallBack &before, const kernel::KernelCallBack &after) {
   MS_EXCEPTION_IF_NULL(this->context);
   Executor executor;
-  return executor.Run(this->kernels, this->context->allocator.get(), before, after);
+  return executor.Run(this->inputs, this->outputs, this->kernels, this->context->allocator.get(), before, after);
 }
 
 std::vector<tensor::MSTensor *> LiteSession::GetOutputs() { return this->outputs; }

@@ -40,6 +40,11 @@ LiteKernel *KernelFactory::GetKernel(const std::vector<tensor::Tensor *> &inputs
   MS_EXCEPTION_IF_NULL(cNode);
   MS_EXCEPTION_IF_NULL(ctx);
   auto parameter = kernel::PopulateParameter(cNode->primitive());
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "PopulateParameter return nullptr, node name: " << cNode->name()->str()
+                  << ", type: " << schema::EnumNamePrimitiveType(cNode->primitive()->value_type());
+    return nullptr;
+  }
   auto creator = KernelRegistry::GetInstance()->GetKernelCreator(key);
   if (creator != nullptr) {
     auto *kernel = creator(inputs, outputs, parameter, ctx, key);
@@ -60,28 +65,47 @@ LiteKernel *KernelFactory::GetKernel(const std::vector<tensor::Tensor *> &inputs
                                      const Context *ctx, const kernel::KernelKey &key) {
   MS_EXCEPTION_IF_NULL(cNode);
   MS_EXCEPTION_IF_NULL(ctx);
-//  KernelKey desc{};
-//  switch (ctx->deviceCtx.type) {
-//    case DeviceType::DT_CPU:
-//      desc.arch = KERNEL_ARCH::kCPU;
-//      break;
-//    case DeviceType::DT_GPU:
-//      desc.arch = KERNEL_ARCH::kGPU;
-//      break;
-//    case DeviceType::DT_NPU:
-//      desc.arch = KERNEL_ARCH::kNPU;
-//      break;
-//    default:
-//      MS_LOG(ERROR) << "Unsupported DeviceType: " << ctx->deviceCtx.type;
-//      return nullptr;
-//  }
-//
-//  if (!IsValueNode<lite::PrimitiveValue>(cNode->input(0))) {
-//    MS_LOG(EXCEPTION) << "Op node is not primitive_value: " << cNode->ToString();
-//  }
+  //  KernelKey desc{};
+  //  switch (ctx->deviceCtx.type) {
+  //    case DeviceType::DT_CPU:
+  //      desc.arch = KERNEL_ARCH::kCPU;
+  //      break;
+  //    case DeviceType::DT_GPU:
+  //      desc.arch = KERNEL_ARCH::kGPU;
+  //      break;
+  //    case DeviceType::DT_NPU:
+  //      desc.arch = KERNEL_ARCH::kNPU;
+  //      break;
+  //    default:
+  //      MS_LOG(ERROR) << "Unsupported DeviceType: " << ctx->deviceCtx.type;
+  //      return nullptr;
+  //  }
+  //
+  //  if (!IsValueNode<lite::PrimitiveValue>(cNode->input(0))) {
+  //    MS_LOG(EXCEPTION) << "Op node is not primitive_value: " << cNode->ToString();
+  //  }
   auto prim = GetValueNode<std::shared_ptr<lite::PrimitiveValue>>(cNode->input(0));
-//  desc.type = prim->GetPrimitive()->Type();
-  auto parameter = kernel::PopulateParameter(prim->GetPrimitive()->Value());
+  if (prim == nullptr) {
+    MS_LOG(ERROR) << "PrimitiveValue in cNode is nullptr, node name: " << cNode->fullname_with_scope();
+    return nullptr;
+  }
+  auto lite_primitive = prim->GetPrimitive();
+  if (prim == nullptr) {
+    MS_LOG(ERROR) << "lite::Primitive in cNode is nullptr, node name: " << cNode->fullname_with_scope();
+    return nullptr;
+  }
+  auto schema_primitive = lite_primitive->Value();
+  if (prim == nullptr) {
+    MS_LOG(ERROR) << "schema::Primitive in cNode is nullptr, node name: " << cNode->fullname_with_scope();
+    return nullptr;
+  }
+  //  desc.type = prim->GetPrimitive()->Type();
+  auto parameter = kernel::PopulateParameter(schema_primitive);
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "PopulateParameter return nullptr, node name: " << cNode->fullname_with_scope()
+                  << ", type: " << schema::EnumNamePrimitiveType(schema_primitive->value_type());
+    return nullptr;
+  }
   auto creator = KernelRegistry::GetInstance()->GetKernelCreator(key);
   if (creator != nullptr) {
     auto op = creator(inputs, outputs, parameter, ctx, key);

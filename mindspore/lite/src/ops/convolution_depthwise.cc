@@ -46,20 +46,20 @@ int DepthwiseConv2D::InferShape(std::vector<tensor::Tensor *> inputs_, std::vect
   if (conv_prim->padMode() == schema::PadMode_SAME) {
     output_h = std::ceil((float)input_h / (float)conv_prim->strideH());
     output_w = std::ceil((float)input_w / (float)conv_prim->strideW());
-  } else if (conv_prim->padMode() == schema::PadMode_VALID) {
+  } else {// if (conv_prim->padMode() == schema::PadMode_VALID) {
     output_h = std::ceil(((float)input_h + conv_prim->padUp() + conv_prim->padUp() -
                           ((float)conv_prim->kernelH() - 1) * (float)conv_prim->dilateH()) /
                          (float)conv_prim->strideH());
     output_w = std::ceil(((float)input_w + conv_prim->padLeft() + conv_prim->padLeft() -
                           ((float)conv_prim->kernelW() - 1) * (float)conv_prim->dilateW()) /
                          (float)conv_prim->strideW());
-  } else {
+  } /*else {
     MS_LOG(ERROR) << "unsupported pad mode";
-  }
+  }*/
   std::vector<int> out_shape{input->shape()};
   out_shape.at(1) = output_h;
   out_shape.at(2) = output_w;
-  out_shape.at(3) = weight->shape()[0];
+  out_shape.at(3) = weight->shape()[0] * weight->shape()[3];
   output->set_shape(out_shape);
   output->set_data_type(input->data_type());
   return RET_OK;

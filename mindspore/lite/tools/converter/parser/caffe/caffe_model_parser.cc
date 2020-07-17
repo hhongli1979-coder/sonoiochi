@@ -291,10 +291,10 @@ void CaffeModelParser::ConvertCaffeBatchNorm(MetaGraphT *meta_graph) {
       biasData[i] = 0;
     }
 
-    node->inputIndex.insert(node->inputIndex.begin(), meta_graph->allTensors.size());
+    node->inputIndex.insert(node->inputIndex.begin() + 1, meta_graph->allTensors.size());
     meta_graph->allTensors.emplace_back(std::move(biasTensor));
 
-    node->inputIndex.insert(node->inputIndex.begin(), meta_graph->allTensors.size());
+    node->inputIndex.insert(node->inputIndex.begin() + 1, meta_graph->allTensors.size());
     meta_graph->allTensors.emplace_back(std::move(scaleTensor));
   }
 }

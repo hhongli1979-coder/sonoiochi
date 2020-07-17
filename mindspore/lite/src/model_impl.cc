@@ -106,6 +106,8 @@ lite::Primitive *ModelImpl::CopyPrimitive(const schema::Primitive *srcPrim) {
       return new lite::Cast(const_cast<schema::Primitive *>(srcPrim));
     case schema::PrimitiveType_Reshape:
       return new lite::Reshape(const_cast<schema::Primitive *>(srcPrim));
+    case schema::PrimitiveType_Scale:
+      return new lite::Scale(const_cast<schema::Primitive *>(srcPrim));
     case schema::PrimitiveType_Eltwise:
       return new lite::Eltwise(const_cast<schema::Primitive *>(srcPrim));
     case schema::PrimitiveType_Ceil:
