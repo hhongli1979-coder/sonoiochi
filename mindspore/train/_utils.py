@@ -57,10 +57,7 @@ def _exec_datagraph(exec_dataset, dataset_size, phase='dataset'):
 
     # transform data format
     dataset_types, dataset_shapes = _get_types_and_shapes(exec_dataset)
-    if dataset_size == -1:
-        send_epoch_end = True
-    else:
-        send_epoch_end = False
+    send_epoch_end = bool(dataset_size == -1)
     exec_dataset = exec_dataset.device_que(send_epoch_end=send_epoch_end)
 
     _executor.init_dataset(exec_dataset.queue_name,
