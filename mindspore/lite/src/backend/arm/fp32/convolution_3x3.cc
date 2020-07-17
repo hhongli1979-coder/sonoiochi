@@ -68,10 +68,10 @@ int Convolution3x3CPUKernel::Init() {
   auto output_channel = conv_param_->output_channel_;
   int iC4 = UP_DIV(input_channel, C4NUM);
   int oC4 = UP_DIV(output_channel, C4NUM);
-  int oc8 = UP_DIV(output_channel, C8NUM);
+  int oC8 = UP_DIV(output_channel, C8NUM);
   int k_plane = 16;
   // init weight
-  size_t transformed_size = iC4 * C4NUM * oc8 * C8NUM * k_plane * sizeof(float);
+  size_t transformed_size = iC4 * C4NUM * oC8 * C8NUM * k_plane * sizeof(float);
   transformed_filter_addr_ = reinterpret_cast<float *>(malloc(transformed_size));
   memset(transformed_filter_addr_, 0, transformed_size);
   auto weight_data = reinterpret_cast<float *>(inputs_.at(kWeightIndex)->Data());

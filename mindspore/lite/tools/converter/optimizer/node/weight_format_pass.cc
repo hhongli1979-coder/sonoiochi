@@ -343,7 +343,9 @@ int WeightFormatPass::NonQuantDataFormatTrans(GraphNode *graphNode) {
   if (opType == PrimitiveType_Conv2D) {         // weight should be KCHW
     if (weightTensor->format == Format_KCHW) {  // from caffe or onnx or ms
       status = TransFilterFormat<float>(weightTensor.get(), kKCHW2KHWC);
-    } else if (weightTensor->format != Format_KHWC) {
+    } else if (weightTensor->format == Format_KHWC) {
+      status = RET_OK;
+    } else {
       MS_LOG(ERROR) << "Unsupported weightTensor format: " << weightTensor->format;
       return -1;
     }
