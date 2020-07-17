@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_PACK_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_PACK_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_PACK_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_PACK_H_
 
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
 #endif
 #include "src/backend/arm/opclib/conv_parameter.h"
-#include "src/backend/arm/opclib/op_comm.h"
+#include "src/backend/arm/opclib/op_base.h"
 
 #ifdef ENABLE_FP16
 void Im2ColPackUnitFp16(float16_t *input_data, ConvParameter *conv_param, float16_t *packed_input, int real_cal_num,
@@ -35,15 +35,15 @@ void PackWeightToC4Fp16(const float16_t *origin_weight_data, float16_t *packed_w
 
 void PackNHWCToNHWC4Fp16(const void *src, void *dst, int in_batch, int plane, int in_channel);
 #endif
-void Im2ColPackUnitFp32(float *input_data, ConvParameter *conv_param, float *packed_input, int real_cal_num,
+void Im2ColPackUnitFp32(const float *input_data, ConvParameter *conv_param, float *packed_input, int real_cal_num,
                         int block_index);
 
-void Im2ColPackUnitInt8(uint8_t *input_data, int8_t *packed_input, int real_cal_num, int block_index,
+void Im2ColPackUnitInt8(const uint8_t *input_data, int8_t *packed_input, int real_cal_num, int block_index,
                         int32_t *input_sum, ConvParameter *conv_param);
 
 void Conv1x1InputPackFp32(const float *src, float *dst, ConvParameter *conv_param);
 
-void Pack1x1WeightFp32(float *weight_data, float *packed_weight, ConvParameter *conv_param);
+void Pack1x1WeightFp32(const float *weight_data, float *packed_weight, ConvParameter *conv_param);
 
 void MatrixPack(const float *src, float *dst, int row, int ic4, int stride);
 
@@ -59,9 +59,17 @@ void PackNHWCToNC4HW4Fp32(const void *src, void *dst, int batch, int plane, int 
 
 void PackNCHWToNC4HW4Fp32(const void *src, void *dst, int batch, int plane, int channel);
 
-void PackNHWCToNHWC4Fp32(const void *src, void *dst, int in_batch, int plane, int in_channel);
+void PackNHWCToNHWC4Fp32(const void *src, void *dst, int in_batch, int plane, int channel);
 
-void PackNHWCToNHWC4Int8(const void *src, void *dst, int in_batch, int plane, int in_channel);
+void PackNCHWToNHWC4Fp32(const void *src, void *dst, int in_batch, int plane, int channel);
+
+void PackNC4HW4ToNHWC4Fp32(const void *src, void *dst, int in_batch, int plane, int channel);
+
+void PackNC4HW4ToNHWCFp32(const void *src, void *dst, int in_batch, int plane, int channel);
+
+void PackNC4HW4ToNCHWFp32(const void *src, void *dst, int in_batch, int plane, int channel);
+
+void PackNHWCToNHWC4Int8(const void *src, void *dst, int in_batch, int plane, int channel);
 
 inline void UnpackHwcToChwFp32(float *src_ptr, float *dst_ptr, int channel, int h, int w) {
   int cur = 0;
@@ -111,4 +119,4 @@ inline void C4UnpackToHwcInt8(uint8_t *src_ptr, uint8_t *dst_ptr, int channel, i
   }
 }
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_PACK_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_PACK_H_

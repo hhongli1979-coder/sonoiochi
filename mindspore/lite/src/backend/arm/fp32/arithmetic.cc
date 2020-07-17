@@ -17,9 +17,12 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "src/backend/arm/fp32/arithmetic.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
 namespace {
@@ -27,9 +30,9 @@ constexpr int kArithOpInputNum = 2;
 constexpr int kArithOpOutputNum = 1;
 }  // namespace
 
-int ArithmeticCPUKernel::Init() { return 0; }
+int ArithmeticCPUKernel::Init() { return RET_OK; }
 
-int ArithmeticCPUKernel::ReSize() { return 0; }
+int ArithmeticCPUKernel::ReSize() { return RET_OK; }
 
 int ArithmeticCPUKernel::Run() {
   auto input0_data = reinterpret_cast<float *>(inputs_[0]->Data());
@@ -39,7 +42,7 @@ int ArithmeticCPUKernel::Run() {
   if (arithmeticParameter_->broadcasting_) {
     if (arithmetic_broadcast_run_ == nullptr) {
       MS_LOG(ERROR) << "broadcasting_run function is nullptr!";
-      return -1;
+      return RET_ERROR;
     }
     // TODO alloc from alloctor
     auto tile_data0 = new float[element_num];
@@ -49,27 +52,24 @@ int ArithmeticCPUKernel::Run() {
     delete[] tile_data0;
     delete[] tile_data1;
     if (ret != 0) {
-      return -1;
+      return RET_ERROR;
     }
   } else if (arithmetic_run_ != nullptr) {
     if (arithmetic_run_(input0_data, input1_data1, output_data, element_num) != 0) {
-      return -1;
+      return RET_ERROR;
     }
   }
-  return 0;
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuArithmeticFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                    const std::vector<tensor::Tensor *> &outputs,
                                                    OpParameter *opParameter, const lite::Context *ctx,
                                                    const kernel::KernelKey &desc) {
-  MS_EXCEPTION_IF_NULL(opParameter);
-  if (opParameter == nullptr) {
-    return nullptr;
-  }
-  auto *kernel = new ArithmeticCPUKernel((OpParameter *)opParameter, inputs, outputs);
+  MS_ASSERT(opParameter != nullptr);
+  auto *kernel = new (std::nothrow) ArithmeticCPUKernel(opParameter, inputs, outputs);
   auto ret = kernel->Init();
-  if (ret != 0) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;

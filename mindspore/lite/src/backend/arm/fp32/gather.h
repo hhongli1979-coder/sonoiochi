@@ -24,7 +24,7 @@
 namespace mindspore::kernel {
 class GatherCPUKernel : public LiteKernel {
  public:
-  explicit GatherCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+  GatherCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                            const std::vector<tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs) {};
   ~GatherCPUKernel() override = default;

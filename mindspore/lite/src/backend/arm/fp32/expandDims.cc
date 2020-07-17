@@ -17,23 +17,25 @@
 #include "src/backend/arm/fp32/expandDims.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_ExpandDims;
 
 namespace mindspore::kernel {
+int ExpandDimsCPUKernel::Init() { return RET_OK; }
 
-int ExpandDimsCPUKernel::Init() { return 0; }
-
-int ExpandDimsCPUKernel::ReSize() { return 0; }
+int ExpandDimsCPUKernel::ReSize() { return RET_OK; }
 
 int ExpandDimsCPUKernel::Run() {
   auto input_ptr = reinterpret_cast<float *>(inputs_.at(0)->Data());
   auto output_ptr = reinterpret_cast<float *>(outputs_.at(0)->Data());
   size_t data_size = inputs_.at(0)->Size();
   ExpandDims(input_ptr, output_ptr, data_size);
-  return 0;
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuExpandsDimsFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -42,15 +44,14 @@ kernel::LiteKernel *CpuExpandsDimsFp32KernelCreator(const std::vector<tensor::Te
                                                     const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_ExpandDims);
-  auto *kernel = new ExpandDimsCPUKernel((OpParameter *)opParameter, inputs, outputs);
+  auto *kernel = new ExpandDimsCPUKernel(opParameter, inputs, outputs);
   auto ret = kernel->Init();
-  if (ret != 0) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;
     return nullptr;
   }
-
   return kernel;
 }
 

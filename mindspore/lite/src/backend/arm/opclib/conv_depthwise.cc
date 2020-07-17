@@ -16,7 +16,7 @@
 
 #include "src/backend/arm/opclib/conv_depthwise.h"
 #include <string.h>
-#include "src/backend/arm/opclib/op_comm.h"
+#include "src/backend/arm/opclib/op_base.h"
 #include "src/backend/arm/opclib/pack.h"
 #include "src/backend/arm/opclib/common_func.h"
 

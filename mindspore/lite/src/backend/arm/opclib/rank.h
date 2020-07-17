@@ -13,11 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_RANK_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_RANK_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_RANK_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_RANK_H_
 
 #include "src/backend/arm/opclib/op_base.h"
 
 void Rank(float* output, int rank);
 
-#endif  //MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_RANK_H
+#endif  //MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_RANK_H_

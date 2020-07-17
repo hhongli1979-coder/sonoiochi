@@ -16,9 +16,12 @@
 #include "src/backend/arm/fp32/addn.h"
 #include "src/kernel_registry.h"
 #include "src/backend/arm/fp32/arithmetic.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_AddN;
 
 namespace mindspore::kernel {
@@ -26,9 +29,9 @@ namespace {
 constexpr int kLeastInputNum = 2;
 }
 
-int AddNCPUKernel::Init() { return 0; }
+int AddNCPUKernel::Init() { return RET_OK; }
 
-int AddNCPUKernel::ReSize() { return 0; }
+int AddNCPUKernel::ReSize() { return RET_OK; }
 
 int AddNCPUKernel::Run() {
   auto input0_data = reinterpret_cast<float *>(inputs_[0]->Data());
@@ -40,7 +43,7 @@ int AddNCPUKernel::Run() {
   for (int i = 2; i < inputs_.size(); ++i) {
     ElementAdd(reinterpret_cast<float *>(inputs_[i]->Data()), output_data, output_data, element_num);
   }
-  return 0;
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuAddNFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -56,7 +59,7 @@ kernel::LiteKernel *CpuAddNFp32KernelCreator(const std::vector<tensor::Tensor *>
     return nullptr;
   }
   auto ret = kernel->Init();
-  if (0 != ret) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed! name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;

@@ -23,7 +23,6 @@
 
 #include "src/backend/arm/opclib/opclib.h"
 #include "src/backend/arm/opclib/op_base.h"
-#include "src/backend/arm/opclib/op_comm.h"
 #include "src/backend/arm/opclib/winograd_transform.h"
 #include "src/backend/arm/opclib/strassen_matmul.h"
 #include "src/backend/arm/base/convolution_base.h"

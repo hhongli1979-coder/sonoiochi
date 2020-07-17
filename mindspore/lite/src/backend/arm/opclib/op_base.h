@@ -14,14 +14,33 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OP_BASE_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OP_BASE_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OP_BASE_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OP_BASE_H_
 
 #include "src/backend/arm/opclib/quantization/quantize.h"
+
+#define C4NUM 4
+#define C8NUM 8
+#define BLOCK 4
+
+#define MSMIN(x, y) ((x) < (y) ? (x) : (y))
+#define MSMAX(x, y) ((x) > (y) ? (x) : (y))
+
+#define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
+#define UP_ROUND(x, y) (((x) + (y) - (1)) / (y) * (y))
+#define DOWN_DIV(x, y) (((x) - (y) + (1)) / (y))
+
+#define MSVALID(left, x, right) (MSMIN((MSMAX(left, x)), right))
+
+#define DIMENSION_INDEX_0 0
+#define DIMENSION_INDEX_1 1
+#define DIMENSION_INDEX_2 2
+#define DIMENSION_INDEX_3 3
+#define DIMENSION_4D 4
 
 struct OpParameter {
   char name[100];
   int type;
 };
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OP_BASE_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OP_BASE_H_

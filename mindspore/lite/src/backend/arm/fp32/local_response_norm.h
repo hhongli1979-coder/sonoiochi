@@ -24,7 +24,7 @@
 namespace mindspore::kernel {
 class LocalResponseNormCPUKernel : public LiteKernel {
  public:
-  explicit LocalResponseNormCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+  LocalResponseNormCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                       const std::vector<tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs) {};
   ~LocalResponseNormCPUKernel() override = default;

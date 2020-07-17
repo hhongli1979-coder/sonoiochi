@@ -17,29 +17,32 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "src/backend/arm/opclib/slice.h"
+#include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Slice;
 
 namespace mindspore::kernel {
 
 int SliceCPUKernel::Init() {
-  SliceParameter *param = reinterpret_cast<SliceParameter *>(opParameter);
+  auto *param = reinterpret_cast<SliceParameter *>(opParameter);
   auto input_shape = inputs_[0]->shape();
   if (input_shape.size() != param->param_length_) {
     MS_LOG(ERROR) << "Input begin's lenth " << param->param_length_ << "is not equal to input shape size "
                   << input_shape.size();
-    return -1;
+    return RET_ERROR;
   }
   if (input_shape.size() > SLICE_SHAPE_MAX_SIZE) {
     MS_LOG(ERROR) << "input dimension num should <= " << SLICE_SHAPE_MAX_SIZE;
-    return -1;
+    return RET_ERROR;
   }
 
   for (size_t i = 0; i < input_shape.size(); ++i) {
     param->shape_[i] = input_shape[i];
   }
-  return 0;
+  return RET_OK;
 }
 
 int SliceCPUKernel::Run() {
@@ -64,7 +67,7 @@ kernel::LiteKernel *CpuSliceFp32KernelCreator(const std::vector<tensor::Tensor *
   }
 
   auto ret = kernel->Init();
-  if (ret != 0) {
+  if (ret != RET_OK) {
     delete kernel;
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name << ", type: "
                   << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));

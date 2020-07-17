@@ -74,7 +74,7 @@ class ArithmeticSelfCPUKernel : public LiteKernel {
     }
     arithmeticSelfParameter_ = (ArithmeticSelfParameter *)parameter;
   }
-  ~ArithmeticSelfCPUKernel() override {}
+  ~ArithmeticSelfCPUKernel() override = default;
 
   int Init() override;
   int ReSize() override;

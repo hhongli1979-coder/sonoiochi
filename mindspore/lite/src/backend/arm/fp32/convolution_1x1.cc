@@ -18,8 +18,11 @@
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
 
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_NULL_PTR;
+using mindspore::lite::RET_OK;
+
 namespace mindspore::kernel {
-using namespace mindspore::lite;
 Convolution1x1CPUKernel::~Convolution1x1CPUKernel() {
   if (bias_ptr_ != nullptr) {
     free(bias_ptr_);
@@ -170,33 +173,33 @@ int Convolution1x1CPUKernel::DoStrassen(int task_id) {
 int Convolution1x1StrassenRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
   auto conv1x1 = (Convolution1x1CPUKernel *)cdata;
   auto error_code = conv1x1->DoStrassen(task_id);
-  if (error_code != 0) {
+  if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Convolution1x1StrassenRun error task_id[" << task_id << "] error_code[" << error_code << "]";
-    return -1;
+    return RET_ERROR;
   }
-  return 0;
+  return RET_OK;
 }
 
 int Convolution1x1CPUKernel::DoPostFunc(int task_id) {
   int cur_oc4 = MSMIN(thread_oc4_stride_, matmul_param_->col_ - task_id * thread_oc4_stride_);
   if (cur_oc4 <= 0) {
-    return 0;
+    return RET_OK;
   }
 
   PostConvFuncFp32C4(output_ptr_ + matmul_param_->row_ * C4NUM * thread_oc4_stride_ * task_id,
                      bias_ptr_ + 4 * task_id * thread_oc4_stride_, cur_oc4, matmul_param_->row_, conv_param_->is_relu_,
                      conv_param_->is_relu6_);
-  return 0;
+  return RET_OK;
 }
 
 int Convolution1x1PostFuncRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
   auto conv1x1 = (Convolution1x1CPUKernel *)cdata;
   auto error_code = conv1x1->DoPostFunc(task_id);
-  if (error_code != 0) {
+  if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Convolution1x1PostFuncRun error task_id[" << task_id << "] error_code[" << error_code << "]";
-    return -1;
+    return RET_ERROR;
   }
-  return 0;
+  return RET_OK;
 }
 
 int Convolution1x1CPUKernel::Run() {
@@ -210,18 +213,17 @@ int Convolution1x1CPUKernel::Run() {
                 src_out + batch_index * matmul_param_->col_ * matmul_param_->c_stride_);
 
     int error_code = LiteBackendParallelLaunch(Convolution1x1StrassenRun, this, thread_hw_count_);
-    if (error_code != 0) {
+    if (error_code != RET_OK) {
       MS_LOG(ERROR) << "conv1x1 strassen error error_code[" << error_code << "]";
-      return -1;
+      return RET_ERROR;
     }
 
     error_code = LiteBackendParallelLaunch(Convolution1x1PostFuncRun, this, thread_oc4_count_);
-    if (error_code != 0) {
+    if (error_code != RET_OK) {
       MS_LOG(ERROR) << "conv1x1 post function error error_code[" << error_code << "]";
-      return -1;
+      return RET_ERROR;
     }
   }
-
-  return true;
+  return RET_OK;
 }
 }  // namespace mindspore::kernel

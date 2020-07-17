@@ -30,8 +30,9 @@
 #include "src/kernel_factory.h"
 #include "include/errorcode.h"
 
-using namespace mindspore::lite;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::ActivationType;
 using mindspore::schema::PadMode;
 using mindspore::schema::PrimitiveType_Conv2D;

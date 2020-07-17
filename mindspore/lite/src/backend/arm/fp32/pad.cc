@@ -18,10 +18,12 @@
 #include "src/kernel_registry.h"
 #include "src/backend/arm/fp32/pad.h"
 #include "src/backend/arm/opclib/arg_min_max.h"
-#include "src/backend/arm/base/common.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Pad;
 
 namespace mindspore::kernel {
@@ -35,29 +37,29 @@ int PadCPUKernel::Init() {
   if (inputs_.size() != kInputNum || outputs_.size() != kOutputNum) {
     MS_LOG(ERROR) << "Pad input size should be " << kInputNum << ", got " << inputs_.size() << ", output size should be"
                   << kOutputNum << ", got " << outputs_.size();
-    return -1;
+    return RET_ERROR;
   }
 
   auto input = inputs_.at(0);
   auto rank = input->shape().size();
   if (rank != kInputRank) {
     MS_LOG(ERROR) << "Pad input rank should be " << kInputRank << ", got " << rank;
-    return -1;
+    return RET_ERROR;
   }
 
   if (paddings_size_ != rank * 2) {
     MS_LOG(ERROR) << "Pad op paddings size should be 2*input_rank: " << 2 * rank << " but got " << paddings_size_;
-    return -1;
+    return RET_ERROR;
   }
 
   for (auto pad : paddings_) {
     if (pad < 0) {
       MS_LOG(ERROR) << "Pad op paddings should be >= 0, but got ", pad;
-      return -1;
+      return RET_ERROR;
     }
   }
 
-  return 0;
+  return RET_OK;
 }
 
 int PadCPUKernel::Run() {
@@ -75,7 +77,7 @@ int PadCPUKernel::Run() {
   }
 
   Pad(input_data, output_data, input_shape, output_shape, output_size, paddings_.data());
-  return 0;
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuPadFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -83,15 +85,13 @@ kernel::LiteKernel *CpuPadFp32KernelCreator(const std::vector<tensor::Tensor *> 
                                             const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_EXCEPTION_IF_NULL(opParameter);
   MS_ASSERT(desc.type == PrimitiveType_Pad);
-  auto *kernel = new PadCPUKernel(opParameter, inputs, outputs);
-
+  auto *kernel = new (std::nothrow) PadCPUKernel(opParameter, inputs, outputs);
   auto ret = kernel->Init();
-  if (0 != ret) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     return nullptr;
   }
-
   return kernel;
 }
 

@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CAST_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CAST_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CAST_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CAST_H_
 
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
@@ -30,4 +30,4 @@ struct CastParameter {
 
 void Uint8ToFloat(uint8_t *input, float *output, int number);
 void Int32ToFloat(int32_t *input, float *output, int number);
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CAST_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CAST_H_

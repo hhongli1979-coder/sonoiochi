@@ -19,7 +19,6 @@
 
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
-
 #include "src/backend/arm/opclib/fullconnection.h"
 
 namespace mindspore::kernel {
@@ -28,7 +27,7 @@ class FullconnectionCPUKernel : public LiteKernel {
   FullconnectionCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                           const std::vector<tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs) {
-    fc_param = (FullconnectionParameter *)opParameter;
+    fc_param_ = (FullconnectionParameter *)opParameter;
   };
   ~FullconnectionCPUKernel() override {
     free(a_c8_ptr_);
@@ -45,7 +44,7 @@ class FullconnectionCPUKernel : public LiteKernel {
   void InitFcPrarm(const std::vector<tensor::Tensor *> &inputs, const schema::CNode &cNode);
 
  private:
-  FullconnectionParameter *fc_param;
+  FullconnectionParameter *fc_param_;
   float *a_c8_ptr_, *b_r8_ptr_, *c_c8x8_ptr_, *bias_ptr_;
 };
 }  // namespace mindspore::kernel

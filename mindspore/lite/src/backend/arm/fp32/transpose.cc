@@ -17,15 +17,18 @@
 #include "src/backend/arm/fp32/transpose.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Transpose;
 
 namespace mindspore::kernel {
 
-int TransposeCPUKernel::Init() { return 0; }
+int TransposeCPUKernel::Init() { return RET_OK; }
 
-int TransposeCPUKernel::ReSize() { return 0; }
+int TransposeCPUKernel::ReSize() { return RET_OK; }
 
 int TransposeCPUKernel::Run() {
   MS_ASSERT(inputs_.size() == TransposeInputNum);
@@ -34,10 +37,10 @@ int TransposeCPUKernel::Run() {
   auto &outTensor = outputs_.front();
   if (inTensor == nullptr || outTensor == nullptr) {
     MS_LOG(ERROR) << "null pointer dreferencing.";
-    return -1;
+    return RET_ERROR;
   }
-  float *in_data = static_cast<float *>(inTensor->Data());
-  float *out_data = static_cast<float *>(outTensor->Data());
+  auto *in_data = static_cast<float *>(inTensor->Data());
+  auto *out_data = static_cast<float *>(outTensor->Data());
   auto in_shape = inTensor->shape();
   auto out_shape = outTensor->shape();
   auto *input_shape = &in_shape.front();
@@ -56,14 +59,14 @@ kernel::LiteKernel *CpuTransposeFp32KernelCreator(const std::vector<tensor::Tens
     MS_LOG(ERROR) << "desc type is not Transpose";
     return nullptr;
   }
-  auto *kernel = new (std::nothrow)TransposeCPUKernel(opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) TransposeCPUKernel(opParameter, inputs, outputs);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "New kernel fails.";
     return nullptr;
   }
 
   auto ret = kernel->Init();
-  if (0 != ret) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;

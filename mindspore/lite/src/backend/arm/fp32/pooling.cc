@@ -17,15 +17,18 @@
 #include "src/backend/arm/fp32/pooling.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Pooling;
 
 namespace mindspore::kernel {
-int PoolingCPUKernel::Init() { return 0; }
+int PoolingCPUKernel::Init() { return RET_OK; }
 
-int PoolingCPUKernel::ReSize() { return 0; }
+int PoolingCPUKernel::ReSize() { return RET_OK; }
 
 int PoolingCPUKernel::Run() {
   auto input_ptr = reinterpret_cast<float *>(inputs_.at(0)->Data());
@@ -36,7 +39,7 @@ int PoolingCPUKernel::Run() {
   } else {
     AvgPooling(input_ptr, output_ptr, param);
   }
-  return 0;
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuPoolingFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -44,9 +47,9 @@ kernel::LiteKernel *CpuPoolingFp32KernelCreator(const std::vector<tensor::Tensor
                                                 const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Pooling);
-  auto *kernel = new PoolingCPUKernel(opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) PoolingCPUKernel(opParameter, inputs, outputs);
   auto ret = kernel->Init();
-  if (0 != ret) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;

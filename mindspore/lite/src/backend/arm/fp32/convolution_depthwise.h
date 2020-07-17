@@ -24,7 +24,7 @@
 namespace mindspore::kernel {
 class ConvolutionDepthwiseCPUKernel : public ConvolutionBaseCPUKernel {
  public:
-  explicit ConvolutionDepthwiseCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+  ConvolutionDepthwiseCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                          const std::vector<tensor::Tensor *> &outputs)
       : ConvolutionBaseCPUKernel(parameter, inputs, outputs) {};
   ~ConvolutionDepthwiseCPUKernel() override {

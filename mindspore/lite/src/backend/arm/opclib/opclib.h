@@ -14,14 +14,13 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OPCLIB_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OPCLIB_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OPCLIB_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OPCLIB_H_
 
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
 #endif
 #include "src/backend/arm/opclib/pack.h"
-#include "src/backend/arm/opclib/op_attribute.h"
 #include "src/backend/arm/opclib/winograd_transform.h"
 #include "src/backend/arm/opclib/conv.h"
 #include "src/backend/arm/opclib/conv_depthwise.h"
@@ -48,4 +47,4 @@
 #include "src/backend/arm/opclib/stack.h"
 #include "src/backend/arm/opclib/depth_to_space.h"
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OPCLIB_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OPCLIB_H_

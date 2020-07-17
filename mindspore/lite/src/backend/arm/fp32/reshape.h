@@ -14,12 +14,11 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_RESHAPE_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_RESHAPE_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_RESHAPE_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_RESHAPE_H_
 
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
-//
 #include "src/backend/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {
@@ -27,7 +26,7 @@ class ReshapeCPUKernel : public LiteKernel {
  public:
   explicit ReshapeCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                             const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs){};
+      : LiteKernel(parameter, inputs, outputs) {};
   ~ReshapeCPUKernel() override = default;
 
   int Init() override;
@@ -35,8 +34,7 @@ class ReshapeCPUKernel : public LiteKernel {
   int Run() override;
 
  private:
-  uint8_t data_shape_{0};
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_RESHAPE_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_RESHAPE_H_

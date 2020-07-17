@@ -16,7 +16,7 @@
 
 #include "src/backend/arm/opclib/reverse.h"
 #include <string.h>
-#include "src/backend/arm/opclib/op_comm.h"
+#include "src/backend/arm/opclib/op_base.h"
 #include "src/backend/arm/opclib/errorcode.h"
 
 int Reverse(const float *input, int* innerCount, int* outerCount, float *tmp, int *strides, float *output, size_t size, ReverseParameter *param){

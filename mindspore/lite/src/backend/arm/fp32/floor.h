@@ -30,16 +30,16 @@ class FloorCPUKernel : public LiteKernel {
   FloorCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                  const std::vector<tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs) {
-    floor_param = (ArithmeticSelfParameter *)parameter;
+    floor_param_ = (ArithmeticSelfParameter *)parameter;
   }
-  ~FloorCPUKernel() = default;
+  ~FloorCPUKernel() override = default;
 
   int Init() override;
   int ReSize() override;
   int Run() override;
 
  private:
-  ArithmeticSelfParameter *floor_param;
+  ArithmeticSelfParameter *floor_param_;
 };
 }  // namespace mindspore::kernel
 

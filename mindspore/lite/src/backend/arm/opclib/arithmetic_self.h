@@ -25,7 +25,7 @@
 
 // For Abs, Cos, Exp, Log, Square, Sqrt, Rsqrt ops.
 struct ArithmeticSelfParameter {
-  OpParameter op_parameter;
+  OpParameter op_parameter_;
 };
 
 int ElementAbs(float *input, float *output, int element_size);

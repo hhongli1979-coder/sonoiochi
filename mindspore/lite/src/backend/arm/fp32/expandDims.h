@@ -26,7 +26,7 @@
 namespace mindspore::kernel {
 class ExpandDimsCPUKernel : public LiteKernel {
  public:
-  explicit ExpandDimsCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+  ExpandDimsCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                const std::vector<tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs) {}
   ~ExpandDimsCPUKernel() override = default;
@@ -36,7 +36,7 @@ class ExpandDimsCPUKernel : public LiteKernel {
   int Run() override;
 
  private:
-  ExpandDimsParameter *expandDims_param;
+  ExpandDimsParameter *expandDims_param_;
 };
 }  // namespace mindspore::kernel
 

@@ -26,9 +26,9 @@
 namespace mindspore::kernel {
 class SplitCPUKernel : public LiteKernel {
  public:
-  explicit SplitCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+  SplitCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                           const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs){};
+      : LiteKernel(parameter, inputs, outputs) {};
   ~SplitCPUKernel() override = default;
 
   int Init() override;

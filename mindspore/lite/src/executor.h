@@ -26,7 +26,7 @@ class Executor {
  public:
   Executor() = default;
 
-  int Prepare(std::vector<kernel::LiteKernel *> &kernels){};
+  int Prepare(std::vector<kernel::LiteKernel *> &kernels) { return 0; };
 
   int Run(std::vector<tensor::MSTensor *> &inputs, std::vector<tensor::MSTensor *> &outputs,
           std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator = nullptr,

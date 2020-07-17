@@ -29,7 +29,7 @@ class FillCPUKernel : public LiteKernel {
                 const std::vector<tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs) {}
 
-  ~FillCPUKernel() = default;
+  ~FillCPUKernel() override = default;
 
   int Init() override;
   int ReSize() override;

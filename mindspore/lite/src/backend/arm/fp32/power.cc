@@ -17,16 +17,17 @@
 #include "src/backend/arm/fp32/power.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Power;
 
 namespace mindspore::kernel {
-void PowerCPUKernel::InitKernel(const CNodePtr &kernel_node) { MS_EXCEPTION_IF_NULL(kernel_node); }
+int PowerCPUKernel::Init() { return RET_OK; }
 
-int PowerCPUKernel::Init() { return 0; }
-
-int PowerCPUKernel::ReSize() { return 0; }
+int PowerCPUKernel::ReSize() { return RET_OK; }
 
 int PowerCPUKernel::Run() {
   auto input_addr = reinterpret_cast<float *>(inputs_.at(0)->Data());
@@ -34,7 +35,7 @@ int PowerCPUKernel::Run() {
   auto size = inputs_.at(0)->Size();
 
   Power(input_addr, output_addr, size, power_, scale_, shift_);
-  return 0;
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuPowerFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -42,9 +43,9 @@ kernel::LiteKernel *CpuPowerFp32KernelCreator(const std::vector<tensor::Tensor *
                                               const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Power);
-  auto *kernel = new PowerCPUKernel((PowerParameter *)opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) PowerCPUKernel((PowerParameter *)opParameter, inputs, outputs);
   auto ret = kernel->Init();
-  if (0 != ret) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
   }

@@ -16,8 +16,11 @@
 
 #include "src/backend/arm/fp32/topk.h"
 #include "src/kernel_registry.h"
+#include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_TopK;
 
 namespace mindspore::kernel {
@@ -28,10 +31,10 @@ int TopKCPUKernel::Init() {
   for (int i = 0; i < input->shape().size() - 1; ++i) {
     topk_parameter_->loop_num_ *= input->shape()[i];
   }
-  return 0;
+  return RET_OK;
 }
 
-int TopKCPUKernel::ReSize() { return 0; }
+int TopKCPUKernel::ReSize() { return RET_OK; }
 
 int TopKCPUKernel::Run() {
   auto input_data = reinterpret_cast<float *>(inputs_.at(0)->Data());
@@ -44,7 +47,7 @@ int TopKCPUKernel::Run() {
   Topk(input_data, output_data, output_index, topk_parameter_);
   free(top_map);
   topk_parameter_->topk_node_list_ = nullptr;
-  return 0;
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuTopKFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -55,7 +58,7 @@ kernel::LiteKernel *CpuTopKFp32KernelCreator(const std::vector<tensor::Tensor *>
   auto *kernel = new (std::nothrow) TopKCPUKernel(parameter, inputs, outputs);
   MS_EXCEPTION_IF_NULL(kernel);
   auto ret = kernel->Init();
-  if (0 != ret) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << parameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(parameter->type));
     return nullptr;

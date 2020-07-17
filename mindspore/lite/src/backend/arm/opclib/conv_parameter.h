@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_PARAMETER_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_PARAMETER_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_PARAMETER_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_PARAMETER_H_
 
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
@@ -26,7 +26,7 @@
 constexpr int TILE_NUM = 8;
 
 struct ConvParameter {
-  OpParameter op_parameter;
+  OpParameter op_parameter_;
   QuantArg quant_arg_;
   int kernel_h_;
   int kernel_w_;
@@ -57,4 +57,4 @@ struct ConvParameter {
   bool is_relu6_;
 };
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_PARAMETER_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_PARAMETER_H_

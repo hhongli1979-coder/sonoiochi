@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_QUANTIZATION_FIXED_POINT_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_QUANTIZATION_FIXED_POINT_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_QUANTIZATION_FIXED_POINT_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_QUANTIZATION_FIXED_POINT_H_
 
 #include <algorithm>
 #include <cassert>
@@ -664,4 +664,4 @@ FixedPoint<tRawType, 0> logistic_on_positive_values(FixedPoint<tRawType, tIntege
   return one_over_one_plus_x_for_x_in_0_1(exp_on_negative_values(-a));
 }
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_QUANTIZATION_FIXED_POINT_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_QUANTIZATION_FIXED_POINT_H_

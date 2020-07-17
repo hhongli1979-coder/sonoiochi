@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_NCHW2NHWC_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_NCHW2NHWC_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_NCHW2NHWC_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_NCHW2NHWC_H_
 
 #include "src/backend/arm/opclib/op_base.h"
 
 void Nchw2Nhwc(float *input_ptr, float *output_ptr, int *dims_nhwc);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_NHWC2NCHW_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_NHWC2NCHW_H_

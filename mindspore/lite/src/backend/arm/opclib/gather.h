@@ -20,7 +20,7 @@
 #include "src/backend/arm/opclib/op_base.h"
 
 struct GatherParameter {
-  OpParameter op_parameter;
+  OpParameter op_parameter_;
   int axis_;
   int batchDims_;
 };

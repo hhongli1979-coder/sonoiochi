@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_PAD_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_PAD_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_PAD_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_PAD_H_
 
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
@@ -35,7 +35,7 @@ class PadCPUKernel : public LiteKernel {
     paddings_size_ = param->ori_size_;
   }
 
-  ~PadCPUKernel() = default;
+  ~PadCPUKernel() override = default;
 
   int Init() override;
   int ReSize() override { return 0; };
@@ -43,10 +43,9 @@ class PadCPUKernel : public LiteKernel {
 
  private:
   std::vector<int> paddings_;
-  std::vector<int> output_shape_;
   size_t paddings_size_;
   size_t output_size_;
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_PAD_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_PAD_H_

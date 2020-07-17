@@ -18,8 +18,11 @@
 #include "src/backend/arm/opclib/scale.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Scale;
 
 namespace mindspore::kernel {
@@ -31,16 +34,16 @@ int ScaleCPUKernel::Init() {
 
   if (inputs_.size() < 2 || inputs_.size() > 3) {
     MS_LOG(ERROR) << "inputs to Scale operator should be 2 or 3, but " << inputs_.size() << " is given.";
-    return -1;
+    return RET_ERROR;
   }
 
   if (param->axis_ < 0 || param->axis_ + param->axis_ >= (in_tensor->shape()).size()) {
     MS_LOG(ERROR) << "axis illegal.";
-    return -1;
+    return RET_ERROR;
   }
   if (param->num_axis_ < 1 || param->num_axis_ + param->axis_ >= in_tensor->shape().size()) {
     MS_LOG(ERROR) << "number of axis illegal";
-    return -1;
+    return RET_ERROR;
   }
 
   param->channel_ = 1;
@@ -58,18 +61,18 @@ int ScaleCPUKernel::Init() {
   }
   if (scale->shape().back() != param->channel_ || scale->shape().size() > 2) {
     MS_LOG(ERROR) << "scale shape illegal.";
-    return -1;
+    return RET_ERROR;
   }
   if (inputs_.size() == 3) {
     if ((inputs_.at(2))->shape().back() != param->channel_ || (inputs_.at(2))->shape().size() > 2) {
       MS_LOG(ERROR) << "offset shape illegal.";
-      return -1;
+      return RET_ERROR;
     }
   }
-  return 0;
+  return RET_OK;
 }
 
-int ScaleCPUKernel::ReSize() { return 0; }
+int ScaleCPUKernel::ReSize() { return RET_OK; }
 
 int ScaleCPUKernel::Run() {
   auto input_ptr = reinterpret_cast<float *>(inputs_.front()->Data());
@@ -87,10 +90,9 @@ int ScaleCPUKernel::Run() {
     ret = DoScale(input_ptr, output_ptr, scale, reinterpret_cast<ScaleParameter *>(opParameter));
   }
 
-  if (ret != 0) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "DoScale fails.";
   }
-
   return ret;
 }
 
@@ -109,7 +111,7 @@ kernel::LiteKernel *CpuScaleFp32KernelCreator(const std::vector<tensor::Tensor *
   }
 
   auto ret = kernel->Init();
-  if (ret != 0) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;

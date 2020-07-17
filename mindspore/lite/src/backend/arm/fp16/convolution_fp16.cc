@@ -22,8 +22,9 @@
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Conv2D;
-using namespace mindspore::lite;
 
 namespace mindspore::kernel {
 int ConvolutionFP16CPUKernel::Init() {

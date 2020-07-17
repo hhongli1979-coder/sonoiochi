@@ -15,7 +15,7 @@
  */
 
 #include "src/backend/arm/opclib/slice.h"
-#include "src/backend/arm/opclib/op_comm.h"
+#include "src/backend/arm/opclib/op_base.h"
 
 void PadSliceParameterTo4D(SliceParameter *param) {
   int32_t begin[DIMENSION_4D];

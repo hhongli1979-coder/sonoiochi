@@ -17,9 +17,12 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "src/backend/arm/opclib/stack.h"
+#include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Stack;
 
 namespace mindspore::kernel {
@@ -28,22 +31,22 @@ int StackCPUKernel::Init() {
   auto input0_shape = inputs_[0]->shape();
   axis_ = param->axis_ < 0 ? param->axis_ + input0_shape.size() : param->axis_;
   if (axis_ < 0 || axis_ >= input0_shape.size()) {
-    MS_LOG(ERROR) << "Invalid axis " << param->axis_;
-    return -1;
+    MS_LOG(ERROR) << "Invalid axis: " << param->axis_;
+    return RET_ERROR;
   }
-  return 0;
+  return RET_OK;
 }
 
 int StackCPUKernel::Run() {
   size_t inputs_num = inputs_.size();
   auto input0_shape = inputs_[0]->shape();
-  float *output_data = reinterpret_cast<float *>(outputs_[0]->Data());
+  auto *output_data = reinterpret_cast<float *>(outputs_[0]->Data());
   float *inputs[inputs_num];
   for (size_t i = 0; i < inputs_num; ++i) {
     inputs[i] = (float *)(inputs_[i]->Data());
   }
   DoStack((const float **)inputs, inputs_num, input0_shape.data(), input0_shape.size(), axis_, output_data);
-  return 0;
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuStackFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -60,7 +63,7 @@ kernel::LiteKernel *CpuStackFp32KernelCreator(const std::vector<tensor::Tensor *
   }
 
   auto ret = kernel->Init();
-  if (ret != 0) {
+  if (ret != RET_OK) {
     delete kernel;
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name << ", type: "
                   << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));

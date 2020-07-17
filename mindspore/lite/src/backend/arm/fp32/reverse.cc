@@ -17,8 +17,11 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "src/backend/arm/opclib/reverse.h"
+#include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Reverse;
 
 namespace mindspore::kernel {
@@ -32,24 +35,24 @@ int ReverseCPUKernel::Stride(int index) {
 }
 
 int ReverseCPUKernel::Init() {
-  ReverseParameter *param = reinterpret_cast<ReverseParameter *>(opParameter);
+  auto *param = reinterpret_cast<ReverseParameter *>(opParameter);
   auto input_shape = inputs_[0]->shape();
   if (param->num_axis_ > input_shape.size()) {
     MS_LOG(ERROR) << "Reverse dims : " << param->num_axis_
                   << "is greater than input shape size :" << input_shape.size();
-    return -1;
+    return RET_ERROR;
   }
   if (input_shape.size() > REVERSE_SHAPE_MAX_SIZE) {
     MS_LOG(ERROR) << "input dimension num should <= " << REVERSE_SHAPE_MAX_SIZE;
-    return -1;
+    return RET_ERROR;
   }
-  data_size = inputs_.at(0)->Size();
+  data_size_ = inputs_.at(0)->Size();
 
   int size_tmp = Stride(0);
   tmp_ = (float *)malloc(size_tmp * sizeof(float));
   if (tmp_ == nullptr) {
     MS_LOG(ERROR) << "Reverse Malloc tmp_ error!";
-    return -1;
+    return RET_ERROR;
   }
   (void)memset(tmp_, 0, size_tmp * sizeof(float));
 
@@ -64,14 +67,14 @@ int ReverseCPUKernel::Init() {
     }
   }
 
-  return 0;
+  return RET_OK;
 }
 
 int ReverseCPUKernel::Run() {
   ReverseParameter *param = reinterpret_cast<ReverseParameter *>(opParameter);
   const float *input = reinterpret_cast<const float *>(inputs_[0]->Data());
   float *output = reinterpret_cast<float *>(outputs_[0]->Data());
-  int ret = Reverse(input, inCount_, outCount_, tmp_, strides_, output, data_size, param);
+  int ret = Reverse(input, inCount_, outCount_, tmp_, strides_, output, data_size_, param);
   return ret;
 }
 
@@ -91,7 +94,7 @@ kernel::LiteKernel *CpuReverseFp32KernelCreator(const std::vector<tensor::Tensor
   }
 
   auto ret = kernel->Init();
-  if (ret != 0) {
+  if (ret != RET_OK) {
     delete kernel;
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));

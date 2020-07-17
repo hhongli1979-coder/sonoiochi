@@ -17,16 +17,18 @@
 #include "src/backend/arm/fp32/split.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
-// using mindspore::lite::REG_OP;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Split;
 
 namespace mindspore::kernel {
-int SplitCPUKernel::Init() { return 0; }
+int SplitCPUKernel::Init() { return RET_OK; }
 
-int SplitCPUKernel::ReSize() { return 0; }
+int SplitCPUKernel::ReSize() { return RET_OK; }
 
 int SplitCPUKernel::Run() {
   auto input_ptr = reinterpret_cast<float *>(inputs_.front()->Data());
@@ -42,12 +44,12 @@ int SplitCPUKernel::Run() {
   }
 
   auto ret = DoSplit(input_ptr, outputs, input_shape, (SplitParameter *)opParameter);
-  if (0 != ret) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "DoSplit fails.";
     return -1;
   }
   free(outputs);
-  return 0;
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuSplitFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -62,7 +64,7 @@ kernel::LiteKernel *CpuSplitFp32KernelCreator(const std::vector<tensor::Tensor *
   }
 
   auto ret = kernel->Init();
-  if (0 != ret) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;

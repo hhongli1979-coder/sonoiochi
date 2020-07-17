@@ -18,9 +18,12 @@
 #include "session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/ceil.h"
 #include "src/kernel_registry.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Ceil;
 
 namespace mindspore::kernel {
@@ -29,14 +32,14 @@ constexpr int kInputNum = 1;
 constexpr int kOutputNum = 1;
 }  // namespace
 
-int CeilCPUKernel::Init() { return 0; }
+int CeilCPUKernel::Init() { return RET_OK; }
 
 int CeilCPUKernel::Run() {
   auto input = inputs_.at(0);
   auto input_data = reinterpret_cast<float *>(input->Data());
   auto output_data = reinterpret_cast<float *>(outputs_.at(0)->Data());
   ApproximateCeil(input_data, output_data, input->ElementsNum());
-  return 0;
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuCeilFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -52,7 +55,7 @@ kernel::LiteKernel *CpuCeilFp32KernelCreator(const std::vector<tensor::Tensor *>
     return nullptr;
   }
   auto ret = kernel->Init();
-  if (0 != ret) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;

@@ -20,8 +20,8 @@
 #include "src/backend/arm/opclib/op_base.h"
 
 struct ExpandDimsParameter {
-  OpParameter op_parameter;
-  int dim;
+  OpParameter op_parameter_;
+  int dim_;
 };
 
 void ExpandDims(float *input_ptr, float *output_ptr, size_t data_size);

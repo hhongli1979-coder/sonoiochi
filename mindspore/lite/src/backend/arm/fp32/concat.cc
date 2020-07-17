@@ -19,18 +19,21 @@
 #include "src/backend/arm/base/common.h"
 #include "src/kernel_registry.h"
 #include "schema/model_generated.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Concat;
 
 namespace mindspore::kernel {
 namespace {
 constexpr int kOutputNum = 1;
 }
-int ConcatCPUKernel::Init() { return 0; }
+int ConcatCPUKernel::Init() { return RET_OK; }
 
-int ConcatCPUKernel::ReSize() { return 0; }
+int ConcatCPUKernel::ReSize() { return RET_OK; }
 
 int ConcatCPUKernel::Run() {
   auto input_num = inputs_.size();
@@ -47,7 +50,7 @@ int ConcatCPUKernel::Run() {
   auto output_addr = reinterpret_cast<float *>(outputs_.at(0)->Data());
 
   Concat(inputs_addr.data(), input_num, axis_, inputs_output_shape.data(), output_shape.size(), output_addr);
-  return 0;
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuConcatFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -58,13 +61,13 @@ kernel::LiteKernel *CpuConcatFp32KernelCreator(const std::vector<tensor::Tensor 
     return nullptr;
   }
   MS_ASSERT(desc.type == schema::PrimitiveType_Concat);
-  auto *kernel = new (std::nothrow) ConcatCPUKernel((OpParameter *)opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) ConcatCPUKernel(opParameter, inputs, outputs);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new ConcatCPUKernel fail!";
     return nullptr;
   }
   auto ret = kernel->Init();
-  if (0 != ret) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;

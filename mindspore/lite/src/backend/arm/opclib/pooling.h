@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_POOLING_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_POOLING_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_POOLING_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_POOLING_H_
 
 #include "src/backend/arm/opclib/op_base.h"
 
 struct PoolingParameter {
-  OpParameter op_parameter;
+  OpParameter op_parameter_;
   bool global_;
   bool max_pooling_;
   bool avg_pooling_;
@@ -48,4 +48,4 @@ void AvgPooling(const float *input_ptr, float *output_ptr, PoolingParameter *poo
 
 void MaxPooling(const float *input_ptr, float *output_ptr, PoolingParameter *pooling_param);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_POOLING_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_POOLING_H_

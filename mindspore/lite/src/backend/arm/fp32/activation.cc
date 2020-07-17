@@ -17,9 +17,12 @@
 #include "src/backend/arm/fp32/activation.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::ActivationType_HSWISH;
 using mindspore::schema::ActivationType_LEAKY_RELU;
 using mindspore::schema::ActivationType_RELU;
@@ -27,11 +30,9 @@ using mindspore::schema::ActivationType_RELU6;
 using mindspore::schema::PrimitiveType_Activation;
 
 namespace mindspore::kernel {
-void ActivationCPUKernel::InitKernel(const CNodePtr &kernel_node) { MS_EXCEPTION_IF_NULL(kernel_node); }
+int ActivationCPUKernel::Init() { return RET_OK; }
 
-int ActivationCPUKernel::Init() { return 0; }
-
-int ActivationCPUKernel::ReSize() { return 0; }
+int ActivationCPUKernel::ReSize() { return RET_OK; }
 
 int ActivationCPUKernel::Run() {
   auto input_addr = reinterpret_cast<float *>(inputs_.at(0)->Data());
@@ -53,7 +54,7 @@ int ActivationCPUKernel::Run() {
   } else {
     MS_LOG(ERROR) << "Activation type error";
   }
-  return 0;
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuActivationFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -62,9 +63,9 @@ kernel::LiteKernel *CpuActivationFp32KernelCreator(const std::vector<tensor::Ten
                                                    const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Activation);
-  auto *kernel = new ActivationCPUKernel((ActivationParameter *)opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) ActivationCPUKernel((ActivationParameter *)opParameter, inputs, outputs);
   auto ret = kernel->Init();
-  if (0 != ret) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
   }

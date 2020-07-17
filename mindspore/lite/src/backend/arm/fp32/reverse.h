@@ -42,7 +42,7 @@ class ReverseCPUKernel : public LiteKernel {
   int strides_[REVERSE_STRIDE_MAX_SIZE];
   int inCount_[REVERSE_STRIDE_MAX_SIZE];
   int outCount_[REVERSE_STRIDE_MAX_SIZE];
-  size_t data_size;
+  size_t data_size_;
   float *tmp_ = nullptr;
 };
 }  // namespace mindspore::kernel

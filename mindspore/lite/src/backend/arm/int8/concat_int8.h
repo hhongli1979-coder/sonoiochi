@@ -14,20 +14,19 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_UINT8_CONCAT_INT8_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_UINT8_CONCAT_INT8_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_UINT8_CONCAT_INT8_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_UINT8_CONCAT_INT8_H_
 
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
-
 #include "src/backend/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {
 class ConcatInt8CPUKernel : public LiteKernel {
  public:
-  explicit ConcatInt8CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+  ConcatInt8CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs){};
+      : LiteKernel(parameter, inputs, outputs) {};
   ~ConcatInt8CPUKernel() override { delete quant_concat_parm_; };
   //  void InitKernel(const CNodePtr &kernel_node);
 
@@ -40,4 +39,4 @@ class ConcatInt8CPUKernel : public LiteKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_UINT8_CONCAT_INT8_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_UINT8_CONCAT_INT8_H_

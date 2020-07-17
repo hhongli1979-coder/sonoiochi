@@ -18,23 +18,26 @@
 #include "session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/zeroslike.h"
 #include "src/kernel_registry.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_ZerosLike;
 
 namespace mindspore::kernel {
 constexpr int kInputNum = 1;
 constexpr int kOutputNum = 1;
 
-int ZerosLikeCPUKernel::Init() { return 0; }
+int ZerosLikeCPUKernel::Init() { return RET_OK; }
 
 int ZerosLikeCPUKernel::Run() {
   auto input = inputs_.at(0);
   auto input_data = reinterpret_cast<float *>(input->Data());
   auto output_data = reinterpret_cast<float *>(outputs_.at(0)->Data());
   ApproximateZerosLike(input_data, output_data, input->ElementsNum());
-  return 0;
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuZerosLikeFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -51,7 +54,7 @@ kernel::LiteKernel *CpuZerosLikeFp32KernelCreator(const std::vector<tensor::Tens
     return nullptr;
   }
   auto ret = kernel->Init();
-  if (ret != 0) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     delete kernel;

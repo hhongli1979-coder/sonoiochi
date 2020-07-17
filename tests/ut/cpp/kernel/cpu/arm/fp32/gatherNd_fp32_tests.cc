@@ -34,7 +34,7 @@ TEST_F(TestGatherNdFp32, GatherNdTest) {
   std::vector<tensor::Tensor *> outputs_tensor;
 
   GatherNdParameter op_param;
-  op_param.op_parameter.type = schema::PrimitiveType_GatherNd;
+  op_param.op_parameter_.type = schema::PrimitiveType_GatherNd;
   op_param.batchDims_ = 0;
 
   std::vector<float> input = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24};

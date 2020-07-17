@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <float.h>
 #include "backend/arm/opclib/op_base.h"
 #include "backend/arm/opclib/conv_parameter.h"
 #include "backend/arm/opclib/pooling.h"
@@ -66,7 +67,7 @@ FillParameter *PopulateFillParam(const schema::Primitive *primitive) {
 ExpandDimsParameter *PopulateExpandDimsParam(const schema::Primitive *primitive) {
   auto param = primitive->value_as_ExpandDims();
   std::unique_ptr<ExpandDimsParameter> parameter(new ExpandDimsParameter);
-  parameter->dim = param->dim();
+  parameter->dim_ = param->dim();
   return parameter.release();
 }
 
@@ -257,7 +258,7 @@ ArithmeticParameter *PopulateArithmetic(const schema::Primitive *primitive) {
 
 ArithmeticSelfParameter *PopulateArithmeticSelf(const schema::Primitive *primitive) {
   std::unique_ptr<ArithmeticSelfParameter> parameter(new ArithmeticSelfParameter);
-  parameter->op_parameter.type = primitive->value_type();
+  parameter->op_parameter_.type = primitive->value_type();
   return parameter.release();
 }
 
@@ -453,7 +454,7 @@ BroadcastToParameter *PopulateBroadcastToParam(const schema::Primitive *primitiv
 ReshapeParameter *PopulateReshapeParam(const schema::Primitive *primitive) {
   ReshapeParameter *parameter = new ReshapeParameter();
   auto param = primitive->value_as_Reshape();
-  parameter->op_parameter.type = primitive->value_type();
+  parameter->op_parameter_.type = primitive->value_type();
   return parameter;
 }
 

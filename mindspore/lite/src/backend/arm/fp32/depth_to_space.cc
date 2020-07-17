@@ -17,8 +17,11 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "src/backend/arm/opclib/depth_to_space.h"
+#include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_DepthToSpace;
 
 namespace mindspore::kernel {
@@ -29,7 +32,7 @@ int DepthToSpaceCPUKernel::Init() {
     MS_LOG(ERROR) << "Input block_size should > 0!";
     return -1;
   }
-  return 0;
+  return RET_OK;
 }
 
 int DepthToSpaceCPUKernel::Run() {
@@ -41,7 +44,7 @@ int DepthToSpaceCPUKernel::Run() {
   auto out_shape = output->shape();
   DepthToSpaceParameter *param = reinterpret_cast<DepthToSpaceParameter *>(opParameter);
   DoDepthToSpace(input_data, in_shape.data(), out_shape.data(), in_shape.size(), param->block_size_, output_data);
-  return 0;
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuDepthToSpaceFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -59,10 +62,10 @@ kernel::LiteKernel *CpuDepthToSpaceFp32KernelCreator(const std::vector<tensor::T
   }
 
   auto ret = kernel->Init();
-  if (ret != 0) {
+  if (ret != RET_OK) {
     delete kernel;
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
     return nullptr;
   }
   return kernel;
