@@ -289,7 +289,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
   //  }
 
   //  // insert quantNode and deQuantNode
-  //  if (ctx.quantType == QuantType_AwareTrainning) {
+  //  if (ctx.quantType == QuantType_AwareTrainning ) {
   //    Optimizer quantNodeOptimizer;
   //    auto dTypeTransPass = new (std::nothrow) DTypeTransPass();
   //    if (dTypeTransPass == nullptr) {
