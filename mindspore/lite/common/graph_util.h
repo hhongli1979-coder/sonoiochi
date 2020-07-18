@@ -22,12 +22,18 @@
 #include <unordered_set>
 #include <vector>
 #include <memory>
-#include "mindspore/lite/common/utils.h"
-#include "mindspore/lite/schema/model_generated.h"
+#include "schema/model_generated.h"
+#include "utils//log_adapter.h"
+#include "include/errorcode.h"
 
 namespace mindspore {
 namespace lite {
 using NODE_ID = std::string;
+
+std::vector<size_t> GetGraphInputNodes(const schema::MetaGraph *meta_graph);
+
+std::vector<size_t> GetGraphOutputNodes(const schema::MetaGraph *meta_graph);
+
 class OpNode {
 public:
     explicit OpNode(const NODE_ID &nodeId) : id(nodeId) {}

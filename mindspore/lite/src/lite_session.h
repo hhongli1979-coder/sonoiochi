@@ -58,10 +58,14 @@ class LiteSession : public session::LiteSession {
   Context *context = nullptr;
   std::vector<kernel::LiteKernel *> kernels;
   std::vector<tensor::Tensor *> tensors;
-  std::vector<tensor::MSTensor *> inputs;
-  std::vector<tensor::MSTensor *> outputs;
-  std::unordered_map<std::string, tensor::MSTensor *> inputmap;
-  std::unordered_map<std::string, tensor::MSTensor *> outputmap;
+  // graph input tensors
+  std::vector<tensor::Tensor *> inputs;
+  // graph output tensors
+  std::vector<tensor::Tensor *> outputs;
+  // graph input node name -- input tensors
+  std::unordered_map<std::string, std::vector<tensor::MSTensor *>> input_map;
+  // graph output node name -- output tensors
+  std::unordered_map<std::string, std::vector<tensor::MSTensor *>> output_map;
 };
 }
 }  // namespace mindspore::lite

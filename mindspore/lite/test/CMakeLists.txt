@@ -8,6 +8,8 @@ file(GLOB_RECURSE OPS_SRC ${LITE_DIR}/src/ops/*.cc)
 
 set(TEST_LITE_SRC
         ${OPS_SRC}
+        ${LITE_DIR}/common/graph_util.cc
+        ${LITE_DIR}/src/backend/arm/opclib/pack.cc
         ${LITE_DIR}/src/runtime/allocator.cc
         ${LITE_DIR}/src/runtime/runtime_api.cc
         ${LITE_DIR}/src/runtime/thread_pool.cc

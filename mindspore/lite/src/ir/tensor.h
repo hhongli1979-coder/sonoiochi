@@ -53,6 +53,14 @@ class Tensor : public MetaTensor {
 
   bool operator==(const Value &other) const override;
 
+  int32_t Batch();
+
+  int32_t Channel();
+
+  int32_t Height();
+
+  int32_t Width();
+
   size_t Size() const { return MetaTensor::ElementsNum() * GetTypeByte(TypeIdToType(this->data_type_)); }
 
   int MallocData(lite::Allocator *allocator = nullptr) {

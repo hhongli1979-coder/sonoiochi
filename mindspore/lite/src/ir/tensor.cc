@@ -98,6 +98,100 @@ bool Tensor::operator==(const Value &other) const {
   }
 }
 
+int32_t Tensor::Batch() {
+  if (this->shape_.size() != 4) {
+    MS_LOG(ERROR) << "tensor should have 4 dim";
+    return -1;
+  }
+  switch (this->format_) {
+    case schema::Format_NHWC:
+    case schema::Format_NCHW:
+    case schema::Format_NC4HW4:
+    case schema::Format_KCHW:
+    case schema::Format_KHWC:
+      return this->shape_[0];
+    case schema::Format_HWCK:
+    case schema::Format_CHWK:
+      return this->shape_[3];
+    case schema::Format_HWKC:
+      return this->shape_[2];
+    case schema::Format_CKHW:
+      return this->shape_[1];
+    default:
+      return -1;
+  }
+}
+
+int32_t Tensor::Channel() {
+  if (this->shape_.size() != 4) {
+    MS_LOG(ERROR) << "tensor should have 4 dim";
+    return -1;
+  }
+  switch (this->format_) {
+    case schema::Format_NCHW:
+    case schema::Format_NC4HW4:
+    case schema::Format_KCHW:
+      return this->shape_[1];
+    case schema::Format_HWCK:
+      return this->shape_[2];
+    case schema::Format_HWKC:
+    case schema::Format_NHWC:
+    case schema::Format_KHWC:
+      return this->shape_[3];
+    case schema::Format_CKHW:
+    case schema::Format_CHWK:
+      return this->shape_[0];
+    default:
+      return -1;
+  }
+}
+
+int32_t Tensor::Height() {
+  if (this->shape_.size() != 4) {
+    MS_LOG(ERROR) << "tensor should have 4 dim";
+    return -1;
+  }
+  switch (this->format_) {
+    case schema::Format_NCHW:
+    case schema::Format_NC4HW4:
+    case schema::Format_KCHW:
+    case schema::Format_CKHW:
+      return this->shape_[2];
+    case schema::Format_NHWC:
+    case schema::Format_KHWC:
+    case schema::Format_CHWK:
+      return this->shape_[1];
+    case schema::Format_HWCK:
+    case schema::Format_HWKC:
+      return this->shape_[0];
+    default:
+      return -1;
+  }
+}
+
+int32_t Tensor::Width() {
+  if (this->shape_.size() != 4) {
+    MS_LOG(ERROR) << "tensor should have 4 dim";
+    return -1;
+  }
+  switch (this->format_) {
+    case schema::Format_NCHW:
+    case schema::Format_NC4HW4:
+    case schema::Format_KCHW:
+    case schema::Format_CKHW:
+      return this->shape_[3];
+    case schema::Format_KHWC:
+    case schema::Format_NHWC:
+    case schema::Format_CHWK:
+      return this->shape_[2];
+    case schema::Format_HWCK:
+    case schema::Format_HWKC:
+      return this->shape_[1];
+    default:
+      return -1;
+  }
+}
+
 MSTensor *MSTensor::CreateTensor(TypeId data_type, const std::vector<int> &shape) {
   return new LiteTensor(data_type, shape);
 }

@@ -16,21 +16,60 @@
 
 #include <fstream>
 #include <sstream>
-#include "mindspore/lite/tools/common/graph_util.h"
+#include "common/graph_util.h"
+#include "mindspore/lite/common/utils.h"
 #include "utils/log_adapter.h"
-#include "mindspore/lite/tools/common/errorcode.h"
+#include "include/errorcode.h"
 
 namespace mindspore {
 namespace lite {
-NODE_ID OpNode::ID() { return id; }
+std::vector<size_t> GetGraphInputNodes(const schema::MetaGraph *meta_graph) {
+  MS_ASSERT(nullptr != meta_graph);
+  std::vector<size_t> ret;
+  for (size_t i = 0; i < meta_graph->inputIndex()->size(); i++) {
+    auto input_index = meta_graph->inputIndex()->GetAs<uint32_t>(i);
+    for (size_t j = 0; j < meta_graph->nodes()->size(); j++) {
+      auto *cNode = meta_graph->nodes()->GetAs<schema::CNode>(j);
+      MS_ASSERT(nullptr != cNode);
+      for (size_t k = 0; k < cNode->inputIndex()->size(); k++) {
+        if (cNode->inputIndex()->GetAs<uint32_t>(k) == input_index) {
+          ret.emplace_back(j);
+          break;
+        }
+      }
+    }
+  }
+  return std::move(ret);
+}
 
-void OpNode::AddInEdge(NODE_ID nodeId) { inEdges.insert(nodeId); }
+std::vector<size_t> GetGraphOutputNodes(const schema::MetaGraph *meta_graph) {
+  MS_ASSERT(nullptr != meta_graph);
+  std::vector<size_t> ret;
+  for (size_t i = 0; i < meta_graph->outputIndex()->size(); i++) {
+    auto output_index = meta_graph->outputIndex()->GetAs<uint32_t>(i);
+    for (size_t j = 0; j < meta_graph->nodes()->size(); j++) {
+      auto *cNode = meta_graph->nodes()->GetAs<schema::CNode>(j);
+      MS_ASSERT(nullptr != cNode);
+      for (size_t k = 0; k < cNode->outputIndex()->size(); k++) {
+        if (cNode->outputIndex()->GetAs<uint32_t>(k) == output_index) {
+          ret.emplace_back(j);
+          break;
+        }
+      }
+    }
+  }
+  return std::move(ret);
+}
 
-void OpNode::AddOutEdge(NODE_ID nodeId) { outEdges.insert(nodeId); }
-
-std::unordered_set<NODE_ID> OpNode::GetAllInEdges() { return inEdges; }
-
-std::unordered_set<NODE_ID> OpNode::GetAllOutEdges() { return outEdges; }
+//NODE_ID OpNode::ID() { return id; }
+//
+//void OpNode::AddInEdge(NODE_ID nodeId) { inEdges.insert(nodeId); }
+//
+//void OpNode::AddOutEdge(NODE_ID nodeId) { outEdges.insert(nodeId); }
+//
+//std::unordered_set<NODE_ID> OpNode::GetAllInEdges() { return inEdges; }
+//
+//std::unordered_set<NODE_ID> OpNode::GetAllOutEdges() { return outEdges; }
 
 }  // namespace predict
 }  // namespace mindspore
