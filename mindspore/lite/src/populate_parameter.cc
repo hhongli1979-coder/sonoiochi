@@ -60,6 +60,7 @@
 #include "backend/arm/opclib/nhwc2nchw_parameter.h"
 #include "backend/arm/opclib/resize.h"
 #include "backend/arm/opclib/batch_to_space.h"
+#include "backend/arm/opclib/scatter_nd.h"
 
 namespace mindspore::kernel {
 FillParameter *PopulateFillParam(const lite::Primitive *primitive) {
@@ -564,12 +565,13 @@ SplitParameter *PopulateSplitParameter(const lite::Primitive *primitive) {
   auto param = primitive->Value()->value_as_Split();
   parameter->op_parameter_.type_ = primitive->Type();
   parameter->num_split_ = param->numberSplit();
-  // auto split_sizes_vector_ = param->sizeSplits();
-  // int i = 0;
-  // for (auto iter = split_sizes_vector_->begin(); iter != split_sizes_vector_->end(); iter++){
-  //   parameter->split_sizes_[i++] = *iter;
-  // }
+  auto split_sizes_vector_ = param->sizeSplits();
+  int i = 0;
+  for (auto iter = split_sizes_vector_->begin(); iter != split_sizes_vector_->end(); iter++) {
+    parameter->split_sizes_[i++] = *iter;
+  }
   parameter->split_dim_ = param->splitDim();
+  parameter->num_split_ = param->numberSplit();
   return parameter;
 }
 
@@ -629,6 +631,12 @@ GatherNdParameter *PopulateGatherNdParameter(const lite::Primitive *primitive) {
   MS_ASSERT(paramter != nullptr);
   auto gatherNd_attr = primitive->Value()->value_as_GatherNd();
   parameter->batchDims_ = gatherNd_attr->batchDims();
+  return parameter;
+}
+
+ScatterNDParameter *PopulateScatterNDParameter(const lite::Primitive *primitive) {
+  ScatterNDParameter *parameter = new (std::nothrow) ScatterNDParameter();
+  MS_ASSERT(paramter != nullptr);
   return parameter;
 }
 

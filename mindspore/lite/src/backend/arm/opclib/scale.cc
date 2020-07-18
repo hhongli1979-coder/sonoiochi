@@ -15,43 +15,42 @@
  */
 
 #include "src/backend/arm/opclib/scale.h"
+#include "src/backend/arm/opclib/errorcode.h"
 
-int DoScale(float *in_data, float *out_data, float *scale, float *offset, ScaleParameter *scale_param) {
+int DoScale(float *in_data, float *out_data, float *scale, float *offset, int units_offset, int num_unit,
+            ScaleParameter *scale_param) {
   if (in_data == nullptr || out_data == nullptr || scale == nullptr || offset == nullptr || scale_param == nullptr) {
-    return -1;
+    return OPCLIB_ERR;
   }
-  int out_stride = scale_param->channel_ * scale_param->in_stride_;
-  int out_stride_i = 0;
-  int in_stride_j = 0;
-  for (int i = 0; i < scale_param->out_count_; i++) {
-    for (int j = 0; j < scale_param->channel_; j++) {
-      for (int k = 0; k < scale_param->in_stride_; k++) {
-        out_data[out_stride_i + in_stride_j + k] = in_data[out_stride_i + in_stride_j + k] * scale[j] + offset[j];
-      }
-      in_stride_j = in_stride_j + scale_param->in_stride_;
+
+  int in_stride_j = units_offset * scale_param->in_stride_;
+  int channel;
+  for (int j = units_offset; j < units_offset + num_unit; j++) {
+    channel = j % scale_param->channel_;
+    for (int k = 0; k < scale_param->in_stride_; k++) {
+      out_data[in_stride_j + k] = in_data[in_stride_j + k] * scale[channel] + offset[channel];
     }
-    out_stride_i = out_stride_i + out_stride;
-    in_stride_j = 0;
+    in_stride_j = in_stride_j + scale_param->in_stride_;
   }
-  return 0;
+  in_stride_j = 0;
+  return OPCLIB_OK;
 }
 
-int DoScale(float *in_data, float *out_data, float *scale, ScaleParameter *scale_param) {
+int DoScale(float *in_data, float *out_data, float *scale, int units_offset, int num_unit,
+            ScaleParameter *scale_param) {
   if (in_data == nullptr || out_data == nullptr || scale == nullptr || scale_param == nullptr) {
-    return -1;
+    return OPCLIB_ERR;
   }
-  int out_stride = scale_param->channel_ * scale_param->in_stride_;
-  int out_stride_i = 0;
-  int in_stride_j = 0;
-  for (int i = 0; i < scale_param->out_count_; i++) {
-    for (int j = 0; j < scale_param->channel_; j++) {
-      for (int k = 0; k < scale_param->in_stride_; k++) {
-        out_data[out_stride_i + in_stride_j + k] = in_data[out_stride_i + in_stride_j + k] * scale[j];
-      }
-      in_stride_j = in_stride_j + scale_param->in_stride_;
+
+  int in_stride_j = units_offset * scale_param->in_stride_;
+  int channel;
+  for (int j = units_offset; j < units_offset + num_unit; j++) {
+    channel = j % scale_param->channel_;
+    for (int k = 0; k < scale_param->in_stride_; k++) {
+      out_data[in_stride_j + k] = in_data[in_stride_j + k] * scale[channel];
     }
-    out_stride_i = out_stride_i + out_stride;
-    in_stride_j = 0;
+    in_stride_j = in_stride_j + scale_param->in_stride_;
   }
-  return 0;
+  in_stride_j = 0;
+  return OPCLIB_OK;
 }

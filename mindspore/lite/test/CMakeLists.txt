@@ -179,6 +179,8 @@ set(TEST_SRC
 #        ${TEST_DIR}/device/cpu/arm/graph_test.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/zeroslike_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/expand_Dims_fp32_test.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/shape_fp32_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/scatter_nd_fp32_tests.cc
         )
 
 if (SUPPORT_TRAIN)

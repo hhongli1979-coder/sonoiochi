@@ -89,6 +89,10 @@ Primitive *Primitive::CreatePrimitive(schema::Primitive *primitive) {
       return new lite::Where(const_cast<schema::Primitive *>(primitive));
     case schema::PrimitiveType_Floor:
       return new lite::Floor(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Shape:
+      return new lite::Shape(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_ScatterND:
+      return new lite::ScatterND(const_cast<schema::Primitive *>(primitive));
     default:
       break;
   }

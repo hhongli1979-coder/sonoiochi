@@ -687,6 +687,9 @@ table Round {
 table Scatter {
 }
 
+table ScatterND {
+}
+
 table Unique {
 }
 

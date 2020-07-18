@@ -61,7 +61,7 @@ TEST_F(TestTransposeFp32, TransposeFp32_axes4) {
   int strides[8] = {24, 12, 4, 1, 1, 1, 1, 1};
   int out_strides[8] = {6, 2, 1, 1, 1, 1, 1, 1};
 
-  auto param = new (std::nothrow)TransposeParameter();
+  auto param = new (std::nothrow) TransposeParameter();
   if (param == nullptr) {
     MS_LOG(ERROR) << "New param fails.";
     return;
@@ -101,7 +101,7 @@ TEST_F(TestTransposeFp32, TransposeFp32_axes3) {
   int strides[8] = {12, 4, 1, 1, 1, 1, 1, 1};
   int out_strides[8] = {6, 2, 1, 1, 1, 1, 1, 1};
 
-  auto param = new (std::nothrow)TransposeParameter();
+  auto param = new (std::nothrow) TransposeParameter();
   if (param == nullptr) {
     MS_LOG(ERROR) << "New param fails.";
     return;
@@ -141,12 +141,12 @@ TEST_F(TestTransposeFp32, TransposeFp32_axes2) {
   int strides[8] = {4, 1, 1, 1, 1, 1, 1, 1};
   int out_strides[8] = {6, 1, 1, 1, 1, 1, 1, 1};
 
-  auto param = new (std::nothrow)TransposeParameter();
+  auto param = new (std::nothrow) TransposeParameter();
   if (param == nullptr) {
     MS_LOG(ERROR) << "New param fails.";
     return;
   }
-  
+
   param->num_axes_ = 2;
   param->conjugate_ = false;
   param->data_size_ = 24 * sizeof(float);
