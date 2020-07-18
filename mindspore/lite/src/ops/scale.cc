@@ -20,7 +20,7 @@
 #include "src/ir/tensor.h"
 
 namespace mindspore::lite {
-int Scale::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const {
+int Scale::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
   auto input = inputs_.front();
   MS_EXCEPTION_IF_NULL(input);
   auto output = outputs_.front();

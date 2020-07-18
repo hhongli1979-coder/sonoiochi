@@ -20,7 +20,7 @@
 #include "src/ir/tensor.h"
 
 namespace mindspore::lite {
-int MatMul::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const {
+int MatMul::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
   MS_EXCEPTION_IF_NULL(this->primitive);
   if (inputs_.size() != kDoubleNum) {
     MS_LOG(ERROR) << "OpMatMul inputs size: " << inputs_.size();

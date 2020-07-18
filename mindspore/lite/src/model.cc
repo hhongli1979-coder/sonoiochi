@@ -33,7 +33,7 @@ std::shared_ptr<Model> Model::Import(const char *model_buf, size_t size) {
   return model;
 }
 
-const lite::Primitive *Model::GetOp(const std::string &name) const {
+lite::Primitive *Model::GetOp(const std::string &name) const {
   MS_EXCEPTION_IF_NULL(modelImpl);
   return modelImpl->GetOp(name);
 }

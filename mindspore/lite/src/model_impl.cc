@@ -38,7 +38,7 @@ std::shared_ptr<ModelImpl> ModelImpl::Import(const char *model_buf, size_t size)
   return model;
 }
 
-const lite::Primitive *ModelImpl::GetOp(const std::string &name) const {
+lite::Primitive *ModelImpl::GetOp(const std::string &name) const {
   auto iter = ops.find(name);
   if (iter == ops.end()) {
     return nullptr;

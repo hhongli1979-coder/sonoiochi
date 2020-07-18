@@ -15,7 +15,7 @@
  */
 
 #include <float.h>
-#include "schema/model_generated.h"
+#include "src/ops/ops.h"
 #include "utils/log_adapter.h"
 #include "backend/arm/opclib/op_base.h"
 #include "backend/arm/opclib/arg_min_max.h"
@@ -59,8 +59,8 @@
 #include "backend/arm/opclib/gatherNd.h"
 
 namespace mindspore::kernel {
-FillParameter *PopulateFillParam(const schema::Primitive *primitive) {
-  auto param = primitive->value_as_Fill();
+FillParameter *PopulateFillParam(const lite::Primitive *primitive) {
+  auto param = primitive->Value()->value_as_Fill();
   FillParameter *parameter = new FillParameter();
   auto flatDims = param->dims();
   parameter->num_dims_ = flatDims->size();
@@ -71,15 +71,15 @@ FillParameter *PopulateFillParam(const schema::Primitive *primitive) {
   return parameter;
 }
 
-ExpandDimsParameter *PopulateExpandDimsParam(const schema::Primitive *primitive) {
-  auto param = primitive->value_as_ExpandDims();
+ExpandDimsParameter *PopulateExpandDimsParam(const lite::Primitive *primitive) {
+  auto param = primitive->Value()->value_as_ExpandDims();
   std::unique_ptr<ExpandDimsParameter> parameter(new ExpandDimsParameter);
   parameter->dim_ = param->dim();
   return parameter.release();
 }
 
-PoolingParameter *PopulatePoolingParam(const schema::Primitive *primitive) {
-  auto pooling_primitive = primitive->value_as_Pooling();
+PoolingParameter *PopulatePoolingParam(const lite::Primitive *primitive) {
+  auto pooling_primitive = primitive->Value()->value_as_Pooling();
   // todo use malloc instead
   PoolingParameter *parameter = new PoolingParameter();
   parameter->global_ = pooling_primitive->global();
@@ -128,8 +128,8 @@ PoolingParameter *PopulatePoolingParam(const schema::Primitive *primitive) {
   return parameter;
 }
 
-FullconnectionParameter *PopulateFullconnectionParameter(const schema::Primitive *primitive) {
-  auto param = primitive->value_as_FullConnection();
+FullconnectionParameter *PopulateFullconnectionParameter(const lite::Primitive *primitive) {
+  auto param = primitive->Value()->value_as_FullConnection();
   FullconnectionParameter *parameter = new FullconnectionParameter();
   parameter->b_transpose_ = true;
   parameter->a_transpose_ = false;
@@ -139,9 +139,9 @@ FullconnectionParameter *PopulateFullconnectionParameter(const schema::Primitive
   return parameter;
 }
 
-ConvParameter *PopulateConvParameter(const schema::Primitive *primitive) {
+ConvParameter *PopulateConvParameter(const lite::Primitive *primitive) {
   ConvParameter *parameter = new ConvParameter();
-  auto conv_primitive = primitive->value_as_Conv2D();
+  auto conv_primitive = primitive->Value()->value_as_Conv2D();
   parameter->kernel_h_ = conv_primitive->kernelH();
   parameter->kernel_w_ = conv_primitive->kernelW();
   // todo format
@@ -176,9 +176,9 @@ ConvParameter *PopulateConvParameter(const schema::Primitive *primitive) {
   return parameter;
 }
 
-ConvParameter *PopulateConvDwParameter(const schema::Primitive *primitive) {
+ConvParameter *PopulateConvDwParameter(const lite::Primitive *primitive) {
   ConvParameter *parameter = new ConvParameter();
-  auto conv_primitive = primitive->value_as_DepthwiseConv2D();
+  auto conv_primitive = primitive->Value()->value_as_DepthwiseConv2D();
   parameter->kernel_h_ = conv_primitive->kernelH();
   parameter->kernel_w_ = conv_primitive->kernelW();
   // todo format, group
@@ -210,16 +210,16 @@ ConvParameter *PopulateConvDwParameter(const schema::Primitive *primitive) {
   return parameter;
 }
 
-SoftmaxParameter *PopulateSoftmaxParameter(const schema::Primitive *primitive) {
-  auto softmax_primitive = primitive->value_as_SoftMax();
+SoftmaxParameter *PopulateSoftmaxParameter(const lite::Primitive *primitive) {
+  auto softmax_primitive = primitive->Value()->value_as_SoftMax();
   SoftmaxParameter *parameter = new SoftmaxParameter();
   parameter->axis_ = softmax_primitive->axis();
   return parameter;
 }
 
-ReduceParameter *PopulateReduceParameter(const schema::Primitive *primitive) {
+ReduceParameter *PopulateReduceParameter(const lite::Primitive *primitive) {
   ReduceParameter *parameter = new ReduceParameter();
-  auto reduce = primitive->value_as_Reduce();
+  auto reduce = primitive->Value()->value_as_Reduce();
   parameter->keep_dims_ = reduce->keepDims();
   auto axisVector = reduce->axes();
   int i = 0;
@@ -231,9 +231,9 @@ ReduceParameter *PopulateReduceParameter(const schema::Primitive *primitive) {
   return parameter;
 }
 
-PadParameter *PopulatePadParameter(const schema::Primitive *primitive) {
+PadParameter *PopulatePadParameter(const lite::Primitive *primitive) {
   PadParameter *parameter = new PadParameter();
-  auto param = primitive->value_as_Pad();
+  auto param = primitive->Value()->value_as_Pad();
   auto size = param->paddings()->size();
   parameter->ori_size_ = size;
   auto valid_size = size <= 8 ? size : 8;
@@ -243,29 +243,30 @@ PadParameter *PopulatePadParameter(const schema::Primitive *primitive) {
   return parameter;
 }
 
-ActivationParameter *PopulateActivationParameter(const schema::Primitive *primitive) {
+ActivationParameter *PopulateActivationParameter(const lite::Primitive *primitive) {
   ActivationParameter *parameter = new ActivationParameter();
-  auto activation = primitive->value_as_Activation();
+  auto activation = primitive->Value()->value_as_Activation();
   parameter->type_ = static_cast<int>(activation->type());
   return parameter;
 }
 
-FusedBatchNormParameter *PopulateFusedBatchNorm(const schema::Primitive *primitive) {
+FusedBatchNormParameter *PopulateFusedBatchNorm(const lite::Primitive *primitive) {
   FusedBatchNormParameter *parameter = new FusedBatchNormParameter();
-  auto param = primitive->value_as_FusedBatchNorm();
+  auto param = primitive->Value()->value_as_FusedBatchNorm();
   parameter->epsilon_ = param->epsilon();
   return parameter;
 }
 
-ArithmeticParameter *PopulateArithmetic(const schema::Primitive *primitive) {
+ArithmeticParameter *PopulateArithmetic(const lite::Primitive *primitive) {
   ArithmeticParameter *parameter = new ArithmeticParameter();
-  parameter->op_parameter.type_ = primitive->value_type();
+  parameter->op_parameter.type_ = primitive->Type();
+  parameter->broadcasting_ = ((lite::Arithmetic *)primitive)->broadcasting();
   return parameter;
 }
 
-ArithmeticParameter *PopulateEltwiseParam(const schema::Primitive *primitive) {
+ArithmeticParameter *PopulateEltwiseParam(const lite::Primitive *primitive) {
   ArithmeticParameter *parameter = new ArithmeticParameter();
-  auto eltwise = primitive->value_as_Eltwise();
+  auto eltwise = primitive->Value()->value_as_Eltwise();
   switch (eltwise->mode()) {
     case schema::EltwiseMode_PROD:
       parameter->op_parameter.type_ = schema::PrimitiveType_Mul;
@@ -283,25 +284,25 @@ ArithmeticParameter *PopulateEltwiseParam(const schema::Primitive *primitive) {
   return parameter;
 }
 
-ArithmeticSelfParameter *PopulateArithmeticSelf(const schema::Primitive *primitive) {
+ArithmeticSelfParameter *PopulateArithmeticSelf(const lite::Primitive *primitive) {
   ArithmeticSelfParameter *parameter = new ArithmeticSelfParameter();
-  parameter->op_parameter_.type_ = primitive->value_type();
+  parameter->op_parameter_.type_ = primitive->Type();
   return parameter;
 }
 
-PowerParameter *PopulatePowerParameter(const schema::Primitive *primitive) {
+PowerParameter *PopulatePowerParameter(const lite::Primitive *primitive) {
   PowerParameter *parameter = new PowerParameter();
-  auto power = primitive->value_as_Power();
+  auto power = primitive->Value()->value_as_Power();
   parameter->power_ = power->power();
   parameter->scale_ = power->scale();
   parameter->shift_ = power->shift();
   return parameter;
 }
 
-ArgMinMaxParameter *PopulateArgMinMaxParam(const schema::Primitive *primitive) {
+ArgMinMaxParameter *PopulateArgMinMaxParam(const lite::Primitive *primitive) {
   ArgMinMaxParameter *parameter = new ArgMinMaxParameter();
-  auto param = primitive->value_as_ArgMax();
-  parameter->op_parameter_.type_ = primitive->value_type();
+  auto param = primitive->Value()->value_as_ArgMax();
+  parameter->op_parameter_.type_ = primitive->Type();
   parameter->axis_ = param->axis();
   parameter->topk_ = param->topK();
   parameter->axis_type_ = param->axisType();
@@ -310,17 +311,17 @@ ArgMinMaxParameter *PopulateArgMinMaxParam(const schema::Primitive *primitive) {
   return parameter;
 }
 
-CastParameter *PopulateCastParam(const schema::Primitive *primitive) {
+CastParameter *PopulateCastParam(const lite::Primitive *primitive) {
   CastParameter *parameter = new CastParameter();
-  auto param = primitive->value_as_Cast();
-  parameter->op_parameter_.type_ = primitive->value_type();
+  auto param = primitive->Value()->value_as_Cast();
+  parameter->op_parameter_.type_ = primitive->Type();
   parameter->src_type_ = param->srcT();
   parameter->dst_type_ = param->dstT();
   return parameter;
 }
 
-LocalResponseNormParameter *PopulateLocalResponseNormParameter(const schema::Primitive *primitive) {
-  auto local_response_norm_attr = primitive->value_as_LocalResponseNormalization();
+LocalResponseNormParameter *PopulateLocalResponseNormParameter(const lite::Primitive *primitive) {
+  auto local_response_norm_attr = primitive->Value()->value_as_LocalResponseNormalization();
   LocalResponseNormParameter *parameter = new LocalResponseNormParameter();
   parameter->depth_radius_ = local_response_norm_attr->depth_radius();
   parameter->bias_ = local_response_norm_attr->bias();
@@ -329,8 +330,8 @@ LocalResponseNormParameter *PopulateLocalResponseNormParameter(const schema::Pri
   return parameter;
 }
 
-RangeParameter *PopulateRangeParameter(const schema::Primitive *primitive) {
-  auto range_attr = primitive->value_as_Range();
+RangeParameter *PopulateRangeParameter(const lite::Primitive *primitive) {
+  auto range_attr = primitive->Value()->value_as_Range();
   RangeParameter *parameter = new RangeParameter();
   parameter->start_ = range_attr->start();
   parameter->limit_ = range_attr->limit();
@@ -339,24 +340,24 @@ RangeParameter *PopulateRangeParameter(const schema::Primitive *primitive) {
   return parameter;
 }
 
-OpParameter *PopulateCeilParameter(const schema::Primitive *primitive) {
+OpParameter *PopulateCeilParameter(const lite::Primitive *primitive) {
   OpParameter *parameter = new OpParameter();
-  parameter->type_ = primitive->value_type();
+  parameter->type_ = primitive->Type();
   return parameter;
 }
 
-ConcatParameter *PopulateConcatParameter(const schema::Primitive *primitive) {
+ConcatParameter *PopulateConcatParameter(const lite::Primitive *primitive) {
   ConcatParameter *parameter = new ConcatParameter();
-  parameter->op_parameter_.type_ = primitive->value_type();
-  auto param = primitive->value_as_Concat();
+  parameter->op_parameter_.type_ = primitive->Type();
+  auto param = primitive->Value()->value_as_Concat();
   parameter->axis_ = param->axis();
   return parameter;
 }
 
-TileParameter *PopulateTileParameter(const schema::Primitive *primitive) {
+TileParameter *PopulateTileParameter(const lite::Primitive *primitive) {
   TileParameter *parameter = new TileParameter();
-  parameter->op_parameter_.type_ = primitive->value_type();
-  auto param = primitive->value_as_Tile();
+  parameter->op_parameter_.type_ = primitive->Type();
+  auto param = primitive->Value()->value_as_Tile();
   auto multiples = param->multiples();
   parameter->in_dim_ = multiples->size();
   for (size_t i = 0; i < parameter->in_dim_; ++i) {
@@ -365,19 +366,19 @@ TileParameter *PopulateTileParameter(const schema::Primitive *primitive) {
   return parameter;
 }
 
-TopkParameter *PopulateTopKParameter(const schema::Primitive *primitive) {
+TopkParameter *PopulateTopKParameter(const lite::Primitive *primitive) {
   TopkParameter *parameter = new TopkParameter();
-  parameter->op_parameter_.type_ = primitive->value_type();
-  auto param = primitive->value_as_TopK();
+  parameter->op_parameter_.type_ = primitive->Type();
+  auto param = primitive->Value()->value_as_TopK();
   parameter->k_ = param->k();
   parameter->sorted_ = param->sorted();
   return parameter;
 }
 
-TransposeParameter *PopulateTransposeParameter(const schema::Primitive *primitive) {
+TransposeParameter *PopulateTransposeParameter(const lite::Primitive *primitive) {
   TransposeParameter *parameter = new TransposeParameter();
-  auto param = primitive->value_as_Transpose();
-  parameter->op_parameter_.type_ = primitive->value_type();
+  auto param = primitive->Value()->value_as_Transpose();
+  parameter->op_parameter_.type_ = primitive->Type();
   // auto perm_vector_ = param->perm();
   // int i = 0;
   // for (auto iter = perm_vector_->begin(); iter != perm_vector_->end(); iter++){
@@ -387,10 +388,10 @@ TransposeParameter *PopulateTransposeParameter(const schema::Primitive *primitiv
   return parameter;
 }
 
-SplitParameter *PopulateSplitParameter(const schema::Primitive *primitive) {
+SplitParameter *PopulateSplitParameter(const lite::Primitive *primitive) {
   SplitParameter *parameter = new SplitParameter();
-  auto param = primitive->value_as_Split();
-  parameter->op_parameter_.type_ = primitive->value_type();
+  auto param = primitive->Value()->value_as_Split();
+  parameter->op_parameter_.type_ = primitive->Type();
   parameter->num_split_ = param->numberSplit();
   // auto split_sizes_vector_ = param->sizeSplits();
   // int i = 0;
@@ -401,21 +402,21 @@ SplitParameter *PopulateSplitParameter(const schema::Primitive *primitive) {
   return parameter;
 }
 
-SqueezeParameter *PopulateSqueezeParameter(const schema::Primitive *primitive) {
+SqueezeParameter *PopulateSqueezeParameter(const lite::Primitive *primitive) {
   SqueezeParameter *parameter = new SqueezeParameter();
-  parameter->op_parameter_.type_ = primitive->value_type();
-  auto param = primitive->value_as_Squeeze();
+  parameter->op_parameter_.type_ = primitive->Type();
+  auto param = primitive->Value()->value_as_Squeeze();
   return parameter;
 }
 
-ScaleParameter *PopulateScaleParameter(const schema::Primitive *primitive) {
+ScaleParameter *PopulateScaleParameter(const lite::Primitive *primitive) {
   if (primitive == nullptr) {
     MS_LOG(ERROR) << "input primitive is nullptr";
     return nullptr;
   }
   ScaleParameter *parameter = new ScaleParameter();
-  parameter->op_parameter_.type_ = primitive->value_type();
-  auto param = primitive->value_as_Scale();
+  parameter->op_parameter_.type_ = primitive->Type();
+  auto param = primitive->Value()->value_as_Scale();
   if (param == nullptr) {
     MS_LOG(ERROR) << "value_as_Scale return nullptr";
     return nullptr;
@@ -432,26 +433,26 @@ ScaleParameter *PopulateScaleParameter(const schema::Primitive *primitive) {
   return parameter;
 }
 
-GatherParameter *PopulateGatherParameter(const schema::Primitive *primitive) {
-  auto gather_attr = primitive->value_as_Gather();
+GatherParameter *PopulateGatherParameter(const lite::Primitive *primitive) {
+  auto gather_attr = primitive->Value()->value_as_Gather();
   GatherParameter *parameter = new GatherParameter();
   parameter->axis_ = gather_attr->axis();
   parameter->batchDims_ = gather_attr->batchDims();
   return parameter;
 }
 
-GatherNdParameter *PopulateGatherNdParameter(const schema::Primitive *primitive) {
+GatherNdParameter *PopulateGatherNdParameter(const lite::Primitive *primitive) {
   GatherNdParameter *parameter = new (std::nothrow) GatherNdParameter();
   MS_ASSERT(paramter != nullptr);
-  auto gatherNd_attr = primitive->value_as_GatherNd();
+  auto gatherNd_attr = primitive->Value()->value_as_GatherNd();
   parameter->batchDims_ = gatherNd_attr->batchDims();
   return parameter;
 }
 
-SliceParameter *PopulateSliceParam(const schema::Primitive *primitive) {
+SliceParameter *PopulateSliceParam(const lite::Primitive *primitive) {
   SliceParameter *parameter = new SliceParameter();
-  auto param = primitive->value_as_Slice();
-  parameter->op_parameter_.type_ = primitive->value_type();
+  auto param = primitive->Value()->value_as_Slice();
+  parameter->op_parameter_.type_ = primitive->Type();
   auto param_begin = param->begin();
   auto param_size = param->size();
   if (param_begin->size() != param_size->size()) {
@@ -466,10 +467,10 @@ SliceParameter *PopulateSliceParam(const schema::Primitive *primitive) {
   return parameter;
 }
 
-BroadcastToParameter *PopulateBroadcastToParam(const schema::Primitive *primitive) {
+BroadcastToParameter *PopulateBroadcastToParam(const lite::Primitive *primitive) {
   BroadcastToParameter *parameter = new BroadcastToParameter();
-  auto param = primitive->value_as_BroadcastTo();
-  parameter->op_parameter_.type_ = primitive->value_type();
+  auto param = primitive->Value()->value_as_BroadcastTo();
+  parameter->op_parameter_.type_ = primitive->Type();
   auto dst_shape = param->dst_shape();
   parameter->shape_size_ = dst_shape->size();
   for (size_t i = 0; i < parameter->shape_size_; ++i) {
@@ -478,15 +479,15 @@ BroadcastToParameter *PopulateBroadcastToParam(const schema::Primitive *primitiv
   return parameter;
 }
 
-ReshapeParameter *PopulateReshapeParam(const schema::Primitive *primitive) {
+ReshapeParameter *PopulateReshapeParam(const lite::Primitive *primitive) {
   ReshapeParameter *parameter = new ReshapeParameter();
-  auto param = primitive->value_as_Reshape();
-  parameter->op_parameter_.type_ = primitive->value_type();
+  auto param = primitive->Value()->value_as_Reshape();
+  parameter->op_parameter_.type_ = primitive->Type();
   return parameter;
 }
 
-ReverseParameter *PopulateReverseParameter(const schema::Primitive *primitive) {
-  auto gather_attr = primitive->value_as_Reverse();
+ReverseParameter *PopulateReverseParameter(const lite::Primitive *primitive) {
+  auto gather_attr = primitive->Value()->value_as_Reverse();
   ReverseParameter *parameter = new ReverseParameter();
   auto flatAxis = gather_attr->axis();
   parameter->num_axis_ = flatAxis->size();
@@ -497,25 +498,25 @@ ReverseParameter *PopulateReverseParameter(const schema::Primitive *primitive) {
   return parameter;
 }
 
-StackParameter *PopulateStackParam(const schema::Primitive *primitive) {
+StackParameter *PopulateStackParam(const lite::Primitive *primitive) {
   StackParameter *parameter = new StackParameter();
-  auto param = primitive->value_as_Stack();
-  parameter->op_parameter_.type_ = primitive->value_type();
+  auto param = primitive->Value()->value_as_Stack();
+  parameter->op_parameter_.type_ = primitive->Type();
   parameter->axis_ = param->axis();
   return parameter;
 }
 
-DepthToSpaceParameter *PopulateDepthToSpaceParam(const schema::Primitive *primitive) {
+DepthToSpaceParameter *PopulateDepthToSpaceParam(const lite::Primitive *primitive) {
   DepthToSpaceParameter *parameter = new DepthToSpaceParameter();
-  auto param = primitive->value_as_DepthToSpace();
-  parameter->op_parameter_.type_ = primitive->value_type();
+  auto param = primitive->Value()->value_as_DepthToSpace();
+  parameter->op_parameter_.type_ = primitive->Type();
   parameter->block_size_ = param->blockSize();
   return parameter;
 }
 
-OpParameter *PopulateParameter(const schema::Primitive *primitive) {
+OpParameter *PopulateParameter(const lite::Primitive *primitive) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto op_type = primitive->value_type();
+  auto op_type = primitive->Type();
   switch (op_type) {
     case schema::PrimitiveType_SoftMax:
       return reinterpret_cast<OpParameter *>(PopulateSoftmaxParameter(primitive));

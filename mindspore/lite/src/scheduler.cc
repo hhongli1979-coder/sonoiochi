@@ -44,7 +44,7 @@ int Scheduler::Schedule(const lite::Model *model, std::vector<tensor::Tensor *> 
     for (size_t j = 0; j < outIndexes->size(); j++) {
       outputs.emplace_back(tensors->at(size_t(outIndexes->GetAs<uint32_t>(j))));
     }
-    const auto *primitive = model->GetOp(cNode->name()->str());
+    auto *primitive = model->GetOp(cNode->name()->str());
     if (primitive == nullptr) {
       MS_LOG(ERROR) << "Op " << cNode->name()->str() << " should exist in model, type: "
                     << schema::EnumNamePrimitiveType(cNode->primitive()->value_type());
@@ -57,7 +57,7 @@ int Scheduler::Schedule(const lite::Model *model, std::vector<tensor::Tensor *> 
       return ret;
     }
 
-    auto *kernel = this->ScheduleNode(inputs, outputs, cNode);
+    auto *kernel = this->ScheduleNode(inputs, outputs, primitive);
     if (nullptr == kernel) {
       MS_LOG(ERROR) << "ScheduleNode return nullptr, name: " << cNode->name()->str()
                     << ", type: " << schema::EnumNamePrimitiveType(cNode->primitive()->value_type());
@@ -99,17 +99,19 @@ kernel::SubGraphKernel *Scheduler::GetSubGraphKernels() {
 int Scheduler::MergeKernels(std::vector<kernel::LiteKernel *> *kernels) { return 0; }
 
 kernel::LiteKernel *Scheduler::ScheduleNode(const std::vector<tensor::Tensor *> &inputs,
-                                            const std::vector<tensor::Tensor *> &outputs, const schema::CNode *cNode) {
-  kernel::KernelKey desc{kernel::KERNEL_ARCH::kCPU, cNode->primitive()->value_type()};
+                                            const std::vector<tensor::Tensor *> &outputs,
+                                            const lite::Primitive *primitive) {
+  MS_ASSERT(nullptr != primitive);
+  kernel::KernelKey desc{kernel::KERNEL_ARCH::kCPU, primitive->Type()};
   if (context->deviceCtx.type == DT_GPU) {
     desc.arch = kernel::KERNEL_ARCH::kGPU;
-    auto *kernel = KernelFactory::GetInstance()->GetKernel(inputs, outputs, cNode, context, desc);
+    auto *kernel = KernelFactory::GetInstance()->GetKernel(inputs, outputs, primitive, context, desc);
     if (nullptr != kernel) {
       return kernel;
     }
   }
   desc.arch = kernel::KERNEL_ARCH::kCPU;
-  auto *kernel = KernelFactory::GetInstance()->GetKernel(inputs, outputs, cNode, context, desc);
+  auto *kernel = KernelFactory::GetInstance()->GetKernel(inputs, outputs, primitive, context, desc);
   if (nullptr != kernel) {
     return kernel;
   }

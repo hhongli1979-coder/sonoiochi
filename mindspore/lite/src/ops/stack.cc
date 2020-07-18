@@ -25,7 +25,7 @@ constexpr int kStackOutputNum = 1;
 constexpr int kStackMinInputNum = 2;
 }
 
-int Stack::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) const {
+int Stack::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) {
   if (outputs.size() != kStackOutputNum) {
     MS_LOG(ERROR) << "Invalid output size:" << outputs.size();
     return RET_PARAM_INVALID;

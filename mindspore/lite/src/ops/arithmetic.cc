@@ -20,7 +20,7 @@
 #include "src/ir/tensor.h"
 
 namespace mindspore::lite {
-int Arithmetic::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const {
+int Arithmetic::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
   if (inputs_.size() != kDoubleNum) {
     MS_LOG(ERROR) << "The number of input must be " << kDoubleNum;
     return RET_INPUT_TENSOR_ERROR;
@@ -78,7 +78,6 @@ int Arithmetic::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<te
     }
   }
 
-  // bool broadcasting = false;
   std::vector<int> output_shape;
   for (size_t i = 0; i < ndim; i++) {
     if (in_shape0[i] != in_shape1[i]) {
@@ -90,6 +89,7 @@ int Arithmetic::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<te
         MS_LOG(ERROR) << "shapes of input tensors can not be broadCasted";
         return -1;
       }
+      broadcasting_ = true;
     } else {
       out_shape[i] = in_shape0[i];
     }

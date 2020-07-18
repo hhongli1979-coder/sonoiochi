@@ -30,7 +30,7 @@ class Scheduler {
 
  protected:
   kernel::LiteKernel *ScheduleNode(const std::vector<tensor::Tensor *> &inputs,
-                                 const std::vector<tensor::Tensor *> &outputs, const schema::CNode *cNode);
+                                   const std::vector<tensor::Tensor *> &outputs, const lite::Primitive *primitive);
   // find schedule able kernels and save in markedKernelGroup
   int MarkKernels(const std::vector<kernel::LiteKernel *> &kernels);
   // construct SubGraphKernel for each kernel-group in markedKernelGroup
