@@ -60,8 +60,9 @@ void *OpenCLAllocator::Malloc(size_t size) {
   void *device_ptr = nullptr;
   if (svm_capabilities) {
     cl_svm_mem_flags flags = svm_capabilities & CL_DEVICE_SVM_FINE_GRAIN_BUFFER ? CL_DEVICE_SVM_FINE_GRAIN_BUFFER
-                                                                                : CL_DEVICE_SVM_COARSE_GRAIN_BUFFER;
-    flags = flags & CL_MEM_READ_WRITE;
+                                                                                : 0;
+    flags |= svm_capabilities & CL_DEVICE_SVM_ATOMICS ? CL_MEM_SVM_ATOMICS:0;
+    flags = flags | CL_MEM_READ_WRITE;
     host_ptr = clSVMAlloc((*ocl_runtime->Context())(), flags, size, 0);
   } else {
     cl_int ret = CL_SUCCESS;
@@ -178,6 +179,7 @@ void *OpenCLAllocator::MapBuffer(void *host_ptr, int flags, void *command_queue,
   allocated_list_.erase(it);
   allocated_list_[new_host_ptr] = membuf;
   UnLock();
+  return new_host_ptr;
 }
 
 int OpenCLAllocator::UnmapBuffer(void *host_ptr, void *command_queue) {

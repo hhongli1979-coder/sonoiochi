@@ -18,7 +18,6 @@
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 #include "mindspore/lite/common/file_utils.h"
-#include "mindspore/lite/src/backend/arm/opclib/opclib.h"
 #include "mindspore/lite/src/backend/arm/opclib/nhwc2nchw.h"
 #include "mindspore/lite/src/runtime/opencl/opencl_runtime.h"
 #include "mindspore/lite/src/backend/opencl/subgraph_opencl_kernel.h"
@@ -48,11 +47,11 @@ TEST_F(TestMatMulOpenCL, MatMulFp32) {
   auto weight_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
 
   tensor::Tensor *tensor_x =
-    new tensor::Tensor(TypeId(kNumberTypeFloat32), {1, ci}, schema::Format_NCHW, schema::NodeType_ValueNode);
+    new tensor::Tensor(TypeId(kNumberTypeFloat32), {1, ci});
   tensor::Tensor *tensor_w =
-    new tensor::Tensor(TypeId(kNumberTypeFloat32), {ci, co}, schema::Format_NCHW, schema::NodeType_ValueNode);
+    new tensor::Tensor(TypeId(kNumberTypeFloat32), {ci, co});
   tensor::Tensor *tensor_out =
-    new tensor::Tensor(TypeId(kNumberTypeFloat32), {1, co}, schema::Format_NCHW, schema::NodeType_ValueNode);
+    new tensor::Tensor(TypeId(kNumberTypeFloat32), {1, co});
   std::vector<tensor::Tensor *> inputs{tensor_x, tensor_w};
   std::vector<tensor::Tensor *> outputs{tensor_out};
   auto *arith_kernel = new MatMulOpenCLKernel(nullptr, inputs, outputs, false);

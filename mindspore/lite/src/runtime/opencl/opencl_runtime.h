@@ -84,7 +84,7 @@ class OpenCLRuntime {
 
   template <typename T>
   int SetKernelArg(cl::Kernel &kernel, uint32_t index, const T &value) {
-    SetKernelArg(kernel(), index, value);
+    return SetKernelArg(kernel(), index, value);
   }
 
   bool CreateProgramFromIL(const std::vector<u_char> program_binary, const std::string flag);
