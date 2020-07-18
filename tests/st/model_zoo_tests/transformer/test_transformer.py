@@ -120,7 +120,7 @@ def test_transformer():
     batch_size = 96
     epoch_size = 3
     config = get_config(version=version, batch_size=batch_size)
-    dataset, repeat_count = create_transformer_dataset(epoch_count=epoch_size,
+    dataset, repeat_count = create_transformer_dataset(epoch_count=1,
                                                        do_shuffle="false",
                                                        enable_data_sink="false",
                                                        dataset_path=DATA_DIR)
