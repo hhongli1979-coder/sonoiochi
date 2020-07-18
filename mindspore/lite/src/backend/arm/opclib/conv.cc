@@ -19,7 +19,7 @@
 
 extern "C" {
 #ifdef ENABLE_ARM
-void IndirectGemmInt16to32_8x4(int32_t *dst, const int16_t *src, const int16_t *weight, size_t ic8, size_t oc4,
+void IndirectGemmInt16to32_8x4(int32_t *dst, const int16_t *src, const int16_t *weight, size_t ksize, size_t ic8, size_t oc4,
                                size_t offset);
 #endif
 #ifdef ENABLE_ARM64
@@ -163,7 +163,7 @@ void IndirectGemmInt8(uint8_t *dst, int32_t *tmp_dst, const int8_t *src, const i
 void Conv3x3Uint8Gemm(int32_t *dst, const int16_t *src, const int16_t *weight, int oc, int ic8, size_t real_cal_num) {
   int oc4 = UP_DIV(oc, 4);
 #ifdef ENABLE_NEON
-  IndirectGemmInt16to32_8x4(dst, src, weight, ic8, oc4, oc4 * 4 * 16 * sizeof(int32_t));
+  IndirectGemmInt16to32_8x4(dst, src, weight, 16, ic8, oc4, oc4 * 4 * 16 * sizeof(int32_t));
 #else
   for (int c = 0; c < oc4; c++) {
     int filter_oc_offset = c * 16 * ic8 * C8NUM * C4NUM;
