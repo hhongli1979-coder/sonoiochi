@@ -86,7 +86,7 @@ TEST_F(TestOpenCLRuntime, AddTest) {
 
   ArithmeticParameter *arithmetic_param = new ArithmeticParameter();
   arithmetic_param->ndim_ = 4;
-  arithmetic_param->op_parameter.type = PrimitiveType_Add;
+  arithmetic_param->op_parameter.type_ = PrimitiveType_Add;
 
   auto ocl_runtime = opencl::OpenCLRuntime::GetInstance();
   ocl_runtime->Init();

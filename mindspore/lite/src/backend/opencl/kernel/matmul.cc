@@ -113,7 +113,7 @@ kernel::LiteKernel *OpenCLMatMulKernelCreator(const std::vector<tensor::Tensor *
                                               const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
                                               const lite::Context *ctx, const kernel::KernelKey &desc) {
   bool hasBias = false;
-  if (opParameter->type == PrimitiveType_FullConnection) {
+  if (opParameter->type_ == PrimitiveType_FullConnection) {
     hasBias = ((FullconnectionParameter *)opParameter)->has_bias_;
   }
   auto *kernel = new MatMulOpenCLKernel((OpParameter *)opParameter, inputs, outputs, hasBias);
