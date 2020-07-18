@@ -2,6 +2,8 @@ file(GLOB_RECURSE OPS_SRC ${CMAKE_CURRENT_SOURCE_DIR}/ops/*.cc)
 
 set(LITE_SRC
         ${OPS_SRC}
+        ${CMAKE_CURRENT_SOURCE_DIR}/../common/graph_util.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/backend/arm/opclib/pack.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/allocator.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/runtime_api.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/thread_pool.cc

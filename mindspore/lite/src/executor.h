@@ -28,9 +28,16 @@ class Executor {
 
   int Prepare(std::vector<kernel::LiteKernel *> &kernels) { return 0; };
 
-  int Run(std::vector<tensor::MSTensor *> &inputs, std::vector<tensor::MSTensor *> &outputs,
+  int Run(std::vector<tensor::Tensor *> &inputs, std::vector<tensor::Tensor *> &outputs,
           std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator = nullptr,
           const kernel::KernelCallBack &before = nullptr, const kernel::KernelCallBack &after = nullptr);
+
+ protected:
+  int TransformTensorLayoutFp32(tensor::Tensor *tensor, schema::Format dst_format, Allocator *allocator = nullptr);
+
+  int TransformTensorLayoutUint8(tensor::Tensor *tensor, schema::Format dst_format, Allocator *allocator = nullptr);
+
+  int TransformTensorLayout(tensor::Tensor *tensor, schema::Format dst_format, Allocator *allocator = nullptr);
 
  protected:
   Context *context = nullptr;

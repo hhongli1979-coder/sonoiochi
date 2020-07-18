@@ -22,6 +22,8 @@
 #include "src/runtime/runtime_api.h"
 #include "src/runtime/allocator.h"
 #include "src/executor.h"
+#include "mindspore/lite/common/utils.h"
+#include "common/graph_util.h"
 #if SUPPORT_GPU
 #include "src/runtime/opencl/opencl_runtime.h"
 #endif
@@ -106,23 +108,38 @@ int LiteSession::ConvertKernels(const lite::Model *model, Context *context) {
 
 void LiteSession::InitGraphInOutTensor(const lite::Model *model) {
   auto meta_graph = model->GetMetaGraph();
-  for (size_t i = 0; i < meta_graph->inputIndex()->size(); i++) {
-    auto index = size_t(meta_graph->inputIndex()->GetAs<uint32_t>(i));
-    MS_ASSERT(tensors.size() > index);
-    auto *tensor = tensors.at(index);
-    MS_ASSERT(nullptr != tensor);
-    MS_ASSERT(nullptr != this.context);
-    auto ms_tensor = new tensor::LiteTensor(tensor);
-    MS_ASSERT(nullptr != ms_tensor);
-    inputs.push_back(ms_tensor);
+  MS_ASSERT(this->input_map.empty());
+  MS_ASSERT(meta_graph != nullptr);
+  auto graph_input_node_indexes = GetGraphInputNodes(meta_graph);
+  for (auto in_node_index : graph_input_node_indexes) {
+    auto *in_node = meta_graph->nodes()->GetAs<schema::CNode>(in_node_index);
+    MS_ASSERT(nullptr != in_node);
+    MS_ASSERT(this->input_map.find(in_node->name()->str()) == this->input_map.end());
+    for (size_t i = 0; i < in_node->inputIndex()->size(); i++) {
+      auto in_tensor_index = size_t(in_node->inputIndex()->GetAs<uint32_t>(i));
+      MS_ASSERT(in_tensor_index < this->tensors.size());
+      auto *in_tensor = this->tensors.at(in_tensor_index);
+      MS_ASSERT(in_tensor != nullptr);
+      auto *ms_tensor = new tensor::LiteTensor(in_tensor);
+      MS_ASSERT(nullptr != ms_tensor);
+      this->input_map[in_node->name()->str()].emplace_back(ms_tensor);
+    }
   }
-  for (size_t i = 0; i < meta_graph->outputIndex()->size(); i++) {
-    auto index = size_t(meta_graph->outputIndex()->GetAs<uint32_t>(i));
-    MS_ASSERT(tensors.size() > index);
-    auto *tensor = tensors.at(index);
-    MS_ASSERT(nullptr != tensor);
-    auto ms_tensor = new tensor::LiteTensor(tensor);
-    outputs.push_back(ms_tensor);
+
+  auto graph_output_node_indexes = GetGraphOutputNodes(meta_graph);
+  for (auto out_node_index : graph_output_node_indexes) {
+    auto *out_node = meta_graph->nodes()->GetAs<schema::CNode>(out_node_index);
+    MS_ASSERT(nullptr != out_node);
+    MS_ASSERT(this->output_map.find(out_node->name()->str()) == this->output_map.end());
+    for (size_t i = 0; i < out_node->outputIndex()->size(); i++) {
+      auto out_tensor_index = size_t(out_node->outputIndex()->GetAs<uint32_t>(i));
+      MS_ASSERT(out_tensor_index < this->tensors.size());
+      auto *out_tensor = this->tensors.at(out_tensor_index);
+      MS_ASSERT(out_tensor != nullptr);
+      auto *ms_tensor = new tensor::LiteTensor(out_tensor);
+      MS_ASSERT(nullptr != ms_tensor);
+      this->output_map[out_node->name()->str()].emplace_back(ms_tensor);
+    }
   }
 }
 
@@ -156,7 +173,18 @@ int LiteSession::CompileGraph(Model *model) {
   return RET_OK;
 }
 
-std::vector<tensor::MSTensor *> LiteSession::GetInputs() { return this->inputs; }
+std::vector<tensor::MSTensor *> LiteSession::GetInputs() {
+  std::vector<tensor::MSTensor *> ret;
+  for (auto &iter : this->input_map) {
+    auto &node_input_tensors = iter.second;
+    for (auto tensor : node_input_tensors) {
+      if (!IsContain(ret, tensor)) {
+        ret.emplace_back(tensor);
+      }
+    }
+  }
+  return ret;
+}
 
 int LiteSession::RunGraph() {
   MS_EXCEPTION_IF_NULL(this->context);
@@ -170,7 +198,18 @@ int LiteSession::RunGraph(const kernel::KernelCallBack &before, const kernel::Ke
   return executor.Run(this->inputs, this->outputs, this->kernels, this->context->allocator.get(), before, after);
 }
 
-std::vector<tensor::MSTensor *> LiteSession::GetOutputs() { return this->outputs; }
+std::vector<tensor::MSTensor *> LiteSession::GetOutputs() {
+  std::vector<tensor::MSTensor *> ret;
+  for (auto &iter : this->output_map) {
+    auto &node_output_tensors = iter.second;
+    for (auto tensor : node_output_tensors) {
+      if (!IsContain(ret, tensor)) {
+        ret.emplace_back(tensor);
+      }
+    }
+  }
+  return ret;
+}
 
 LiteSession::LiteSession(Context *context) { Init(context); }
 

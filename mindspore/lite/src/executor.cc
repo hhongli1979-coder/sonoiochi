@@ -15,18 +15,26 @@
  */
 
 #include "mindspore/lite/src/executor.h"
+#include "src/backend/arm/opclib/pack.h"
 #include "include/errorcode.h"
 
 namespace mindspore::lite {
-int Executor::Run(std::vector<tensor::MSTensor *> &inputs, std::vector<tensor::MSTensor *> &outputs,
+int Executor::Run(std::vector<tensor::Tensor *> &inputs, std::vector<tensor::Tensor *> &outputs,
                   std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator,
                   const kernel::KernelCallBack &before, const kernel::KernelCallBack &after) {
+  MS_ASSERT(nullptr != allocator);
   for (auto &inTensor : inputs) {
     if (inTensor == nullptr) {
       MS_LOG(ERROR) << "Graph input tensor is nullptr";
       return RET_ERROR;
     }
-    // todo hangangqiang check input tensor format
+    if (inTensor->GetFormat() != schema::Format_NHWC) {
+      auto ret = this->TransformTensorLayout(inTensor, schema::Format_NHWC, allocator);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "Do TransformTensorLayout failed";
+        return ret;
+      }
+    }
   }
   kernel::LiteKernelUtil::InitTensorRefCount(kernels);
   for (auto *kernel : kernels) {
@@ -65,5 +73,53 @@ int Executor::Run(std::vector<tensor::MSTensor *> &inputs, std::vector<tensor::M
   }
   // todo hangangqiang check output format
   return RET_OK;
+}
+
+int Executor::TransformTensorLayout(tensor::Tensor *tensor, schema::Format dst_format, Allocator *allocator) {
+  MS_ASSERT(nullptr != tensor);
+  MS_ASSERT(nullptr != allocator);
+  MS_ASSERT(4 == tensor->shape().size());
+  auto data_type = tensor->data_type();
+  switch (data_type) {
+    case kNumberTypeInt8:
+      return TransformTensorLayoutFp32(tensor, dst_format, allocator);
+    case kNumberTypeFloat32:
+      return TransformTensorLayoutUint8(tensor, dst_format, allocator);
+  }
+  return RET_OK;
+}
+
+int Executor::TransformTensorLayoutFp32(tensor::Tensor *tensor, schema::Format dst_format, Allocator *allocator) {
+  MS_ASSERT(nullptr != tensor);
+  MS_ASSERT(nullptr != allocator);
+  MS_ASSERT(4 == tensor->shape().size());
+  auto src_format = tensor->GetFormat();
+  if (src_format == schema::Format_NC4HW4 && dst_format == schema::Format_NHWC) {
+    auto *src_data = tensor->Data();
+    auto *dst_data = allocator->Malloc(tensor->Size());
+    if (dst_data == nullptr) {
+      MS_LOG(ERROR) << "Malloc data failed";
+      return RET_ERROR;
+    }
+    PackNC4HW4ToNHWCFp32(src_data, dst_data, tensor->Batch(), tensor->Height() * tensor->Width(), tensor->Channel());
+    tensor->SetData(dst_data);
+    allocator->Free(src_data);
+    return RET_OK;
+  } else {
+    MS_LOG(ERROR) << "Unsupport layout transform: " << schema::EnumNameFormat(tensor->GetFormat()) << " to "
+                  << schema::EnumNameFormat(dst_format) << " in float32";
+    return RET_ERROR;
+  }
+}
+
+int Executor::TransformTensorLayoutUint8(tensor::Tensor *tensor, schema::Format dst_format, Allocator *allocator) {
+  MS_ASSERT(nullptr != tensor);
+  MS_ASSERT(nullptr != allocator);
+  MS_ASSERT(4 == tensor->shape().size());
+//  auto src_format = tensor->GetFormat();
+  // todo
+  MS_LOG(ERROR) << "Unsupport layout transform: " << schema::EnumNameFormat(tensor->GetFormat()) << " to "
+                << schema::EnumNameFormat(dst_format) << " in uint8";
+  return RET_ERROR;
 }
 }  // namespace mindspore::lite
