@@ -61,6 +61,7 @@ int DepthwiseConv2D::InferShape(std::vector<tensor::Tensor *> inputs_, std::vect
   out_shape.at(2) = output_w;
   out_shape.at(3) = weight->shape()[0] * weight->shape()[3];
   output->set_shape(out_shape);
+  output->SetFormat(input->GetFormat());
   output->set_data_type(input->data_type());
   return RET_OK;
 }
