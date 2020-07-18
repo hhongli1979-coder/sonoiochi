@@ -103,18 +103,18 @@ class _DatasetIter:
         self.sink_size = sink_size
         self.sink_count = 1
 
-        if not hasattr(dataset, '__ME_INITED__'):
+        if not hasattr(dataset, '__TRANSFER_DATASET__'):
             if hasattr(dataset, '__loop_size__'):
                 self.sink_size = dataset.__loop_size__
             dataset.__TRANSFER_DATASET__ = _exec_datagraph(dataset, self.sink_size)
             dataset.__ME_INITED__ = dataset.__TRANSFER_DATASET__.queue_name
-            self.stop_send = dataset.__TRANSFER_DATASET__.stop_send
 
             if not hasattr(dataset, '__no_send__'):
                 _send_data(dataset)
         else:
             _send_data(dataset)
 
+        self.stop_send = dataset.__TRANSFER_DATASET__.stop_send
         self.dataset_types, self.dataset_shapes = _get_types_and_shapes(dataset)
 
     def __iter__(self):
