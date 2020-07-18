@@ -20,7 +20,7 @@
 #include "src/ir/tensor.h"
 
 namespace mindspore::lite {
-int BiasAdd::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const {
+int BiasAdd::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
   if (inputs_.size() != kDoubleNum) {
     MS_LOG(ERROR) << "BiasAdd should has two inputs";
     return RET_INPUT_TENSOR_ERROR;

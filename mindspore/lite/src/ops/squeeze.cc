@@ -25,7 +25,7 @@ namespace
 constexpr int kSqueezeInputNum = 1;
 constexpr int kSqueezeOutputNum = 1;
 }
-int Squeeze::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const {
+int Squeeze::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
   if (kSqueezeInputNum != inputs_.size()) {
     MS_LOG(ERROR) << "Add should has " << kSqueezeInputNum << " inputs";
     return -1;

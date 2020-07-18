@@ -28,7 +28,7 @@ class Model {
   Model();
   explicit Model(const schema::MetaGraph *graph);
   virtual ~Model() = default;
-  const lite::Primitive *GetOp(const std::string &name) const;
+  lite::Primitive *GetOp(const std::string &name) const;
   const schema::MetaGraph *GetMetaGraph() const;
   std::shared_ptr<ModelImpl> GetModelImpl();
   void FreeMetaGraph();

@@ -32,12 +32,8 @@ class KernelFactory {
 
   static KernelFactory *GetInstance();
   kernel::LiteKernel *GetKernel(const std::vector<tensor::Tensor *> &inputs,
-                                const std::vector<tensor::Tensor *> &outputs, const schema::CNode *cNode,
+                                const std::vector<tensor::Tensor *> &outputs, const lite::Primitive *primitive,
                                 const Context *ctx, const kernel::KernelKey &key);
-
-  kernel::LiteKernel *GetKernel(const std::vector<tensor::Tensor *> &inputs,
-                                const std::vector<tensor::Tensor *> &outputs, const CNodePtr &cNode, const Context *ctx,
-                                const kernel::KernelKey &key);
 };
 }  // namespace mindspore::lite
 

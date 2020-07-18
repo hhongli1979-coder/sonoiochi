@@ -57,7 +57,7 @@ int Reshape::CalNewShape(const tensor::Tensor *in_tensor, std::vector<int> &out_
   return RET_OK;
 }
 
-int Reshape::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const {
+int Reshape::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
   auto input = inputs_.front();
   MS_EXCEPTION_IF_NULL(input);
   auto output = outputs_.front();

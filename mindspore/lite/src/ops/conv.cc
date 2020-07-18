@@ -41,7 +41,7 @@ void Conv2D::ConvInferShape(int input_h, int input_w, int *output_h, int *output
   }
 }
 
-int Conv2D::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const {
+int Conv2D::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
   if (2 != inputs_.size() && 3 != inputs_.size()) {
     MS_LOG(ERROR) << "Add should has two or three inputs";
     return RET_ERROR;

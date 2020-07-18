@@ -24,7 +24,7 @@ namespace {
 const size_t kPaddingsSize = 8;
 const size_t kInputRank = 4;
 }  // namespace
-int Pad::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) const {
+int Pad::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) {
   MS_EXCEPTION_IF_NULL(this->primitive);
   auto pad_prim = this->primitive->value_as_Pad();
   MS_EXCEPTION_IF_NULL(pad_prim);

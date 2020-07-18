@@ -82,9 +82,9 @@ int Executor::TransformTensorLayout(tensor::Tensor *tensor, schema::Format dst_f
   auto data_type = tensor->data_type();
   switch (data_type) {
     case kNumberTypeInt8:
-      return TransformTensorLayoutFp32(tensor, dst_format, allocator);
-    case kNumberTypeFloat32:
       return TransformTensorLayoutUint8(tensor, dst_format, allocator);
+    case kNumberTypeFloat32:
+      return TransformTensorLayoutFp32(tensor, dst_format, allocator);
   }
   return RET_OK;
 }
