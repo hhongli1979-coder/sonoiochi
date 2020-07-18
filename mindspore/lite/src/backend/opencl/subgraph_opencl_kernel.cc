@@ -23,8 +23,7 @@ namespace mindspore::kernel {
 SubGraphOpenCLKernel::~SubGraphOpenCLKernel() { UnInit(); }
 
 int SubGraphOpenCLKernel::Init() {
-  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
-  allocator_ = ocl_runtime->GetAllocator();
+  allocator_ = lite::opencl::OpenCLRuntime::GetInstance()->GetAllocator();
   for (const auto tensor : inputs_) {
     tensor->MallocData(allocator_);
   }
@@ -62,13 +61,14 @@ int SubGraphOpenCLKernel::InferShape() { return 0; }
 int SubGraphOpenCLKernel::ReSize() { return 0; }
 
 int SubGraphOpenCLKernel::Run() {
+  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   for (auto &tensor : inputs_) {
     allocator_->UnmapBuffer(tensor->Data());
   }
 
   lite::Executor executor;
   executor.Run(inputs_, outputs_, nodes_, allocator_);
-
+  ocl_runtime->SyncCommandQueue();
   for (auto &tensor : outputs_) {
     void *data = allocator_->MapBuffer(tensor->Data(), CL_MAP_READ, nullptr, true);
     tensor->SetData(data);
