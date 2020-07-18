@@ -24,13 +24,12 @@
 #include "minddata/dataset/core/constants.h"
 #include "minddata/dataset/engine/db_connector.h"
 #include "minddata/dataset/util/status.h"
+#include "minddata/dataset/engine/execution_tree.h"
 
 namespace mindspore {
 namespace dataset {
 
 // Forward declare
-class ExecutionTree;
-
 class DataBuffer;
 
 class NodePass;

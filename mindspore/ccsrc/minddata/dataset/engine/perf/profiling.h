@@ -22,12 +22,12 @@
 #include <memory>
 #include <chrono>
 #include "minddata/dataset/util/status.h"
+#include "minddata/dataset/engine/execution_tree.h"
 
 namespace mindspore {
 namespace dataset {
 
 class Monitor;
-class ExecutionTree;
 
 const char kDeviceQueueTracingName[] = "Device_Queue_Tracing";
 const char kDatasetIteratorTracingName[] = "Dataset_Iterator_Tracing";

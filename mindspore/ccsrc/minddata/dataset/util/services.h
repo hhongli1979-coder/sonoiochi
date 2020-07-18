@@ -22,12 +22,12 @@
 #include "minddata/dataset/util/memory_pool.h"
 #include "minddata/dataset/util/allocator.h"
 #include "minddata/dataset/util/service.h"
+#include "minddata/dataset/util/task_manager.h"
+#include "minddata/dataset/engine/cache/cache_server.h"
 
 #define UNIQUEID_LEN 36
 namespace mindspore {
 namespace dataset {
-class TaskManager;
-class CacheServer;
 class Services {
  public:
   static Status CreateInstance() {

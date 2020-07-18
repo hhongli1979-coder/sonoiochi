@@ -21,11 +21,10 @@
 #include <string>
 #include <utility>
 #include "minddata/dataset/engine/opt/pass.h"
+#include "minddata/dataset/engine/opt/pre/cache_transform_pass.h"
 
 namespace mindspore {
 namespace dataset {
-
-class CacheTransformPass;
 
 /// \class CachePass cache_pass.h
 /// \brief This is a NodePass who's job is to identify and set up the nodes that will be involved in a cache
