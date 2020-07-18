@@ -303,11 +303,6 @@ bool AscendDeviceAddress::ConvertFormatAndSyncHostToDevice(const std::vector<int
   return sync_ok;
 }
 
-void AscendDeviceAddress::UpdateCommunicationAddress() {
-  MS_EXCEPTION_IF_NULL(ptr_);
-  communication_ptr_ = reinterpret_cast<uint8_t *>(ptr_) - kMemAlignSize;
-}
-
 AscendDeviceAddress::~AscendDeviceAddress() {
   if (ptr_ == nullptr) {
     return;
