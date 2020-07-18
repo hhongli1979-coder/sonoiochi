@@ -33,6 +33,7 @@ int Nchw2Nhwc::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<ten
   nhwc_shape[NHWC_W] = nchw_shape[NCHW_W];
   nhwc_shape[NHWC_C] = nchw_shape[NCHW_C];
   output->set_shape(nhwc_shape);
+  output->SetFormat(schema::Format_NHWC);
   output->set_data_type(input->data_type());
   return RET_OK;
 }

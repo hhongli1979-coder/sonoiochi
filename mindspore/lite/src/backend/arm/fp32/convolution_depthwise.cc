@@ -54,6 +54,8 @@ int ConvolutionDepthwiseCPUKernel::Init() {
   int pack_input_size = C4NUM * IC4 * conv_param_->input_h_ * conv_param_->input_w_;
   packed_input_ = reinterpret_cast<float *>(malloc(pack_input_size * sizeof(float)));
   memset(packed_input_, 0, pack_input_size * sizeof(float));
+  MS_ASSERT(outputs_.size() == 1);
+  outputs_.front()->SetFormat(schema::Format_NC4HW4);
   return RET_OK;
 }
 

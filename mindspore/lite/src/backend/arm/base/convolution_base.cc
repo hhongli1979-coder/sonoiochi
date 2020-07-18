@@ -96,10 +96,10 @@ kernel::LiteKernel *CpuConvFp32KernelCreator(const std::vector<tensor::Tensor *>
   int dilation_h = conv_param->dilation_h_;
   int dilation_w = conv_param->dilation_w_;
   // todo other conv type
-  if (kernel_h == 1 && kernel_w == 1) {
+  /*if (kernel_h == 1 && kernel_w == 1) {
     auto kernel = new (std::nothrow) Convolution1x1CPUKernel(opParameter, inputs, outputs);
     return kernel;
-  } else if (kernel_h == 3 && kernel_w == 3 && stride_h == 1 && stride_w == 1 && dilation_h == 1 && dilation_w == 1) {
+  } else*/ if (kernel_h == 3 && kernel_w == 3 && stride_h == 1 && stride_w == 1 && dilation_h == 1 && dilation_w == 1) {
     auto kernel = new (std::nothrow) Convolution3x3CPUKernel(opParameter, inputs, outputs);
     return kernel;
   } else {
