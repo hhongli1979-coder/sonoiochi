@@ -1759,6 +1759,67 @@ class Slice(PrimitiveWithInfer):
                 'value': None}
 
 
+class SelectV2(PrimitiveWithInfer):
+    r"""
+
+    Return the selected elements, either from input :math:`then` or input :math:`else`, depending on the `condition`.
+    Choose an output shape from the shapes of condition, then, and else that all three shapes are broadcastable to.
+
+    Inputs:
+        - **condition** (Tensor[bool]) - The first input tensor.
+          The condition tensor, decides whose element is chosen.
+        - **then** (Tensor) - The second input tensor.
+        - **else** (Tensor) - The third input tensor.
+          The else tensor, must have the same type as then.
+
+    Outputs:
+        Tensor, has the same type as then.
+
+    Examples:
+        >>> selectV2 = P.SelectV2()
+        >>> input_ondition = Tensor([True, False])
+        >>> input_then = Tensor([2, 3], mindspore.float32)
+        >>> input_else = Tensor([1, 2], mindspore.float32)
+        >>> selectV2(input_ondition, input_then, input_else)
+        [2. 2.]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """init"""
+        self.init_prim_io_names(inputs=['condition', 'then', 'else'], outputs=['result'])
+
+    def infer_dtype(self, condition_type, then_type, else_type):
+        validator.check_tensor_type_same({"condition": condition_type}, [mstype.bool_], self.name)
+        args = {'then': then_type, 'else': else_type}
+        valid_type = [mstype.float16, mstype.float32, mstype.int32, mstype.int8, mstype.uint8]
+        validator.check_tensor_type_same(args, valid_type, self.name)
+        if then_type != else_type:
+            raise TypeError('\'%s\' the then_type %s must be the same as else_type %s.'
+                            % (self.name, then_type, else_type))
+        return then_type
+
+    def infer_shape(self, condition_shape, then_shape, else_shape):
+        input_list = (condition_shape, then_shape, else_shape)
+        input_len_list = [len(condition_shape), len(then_shape), len(else_shape)]
+        max_len = max(input_len_list)
+        max_len_index = input_len_list.index(max_len)
+        result_shape = input_list[max_len_index].copy()
+        condition_shape_align = [1] * (max_len - input_len_list[0]) + condition_shape
+        then_shape_align = [1] * (max_len - input_len_list[1]) + then_shape
+        else_shape_align = [1] * (max_len - input_len_list[2]) + else_shape
+
+        reversed_input_shape = [tuple(reversed(condition_shape_align)), tuple(reversed(then_shape_align)),
+                                tuple(reversed(else_shape_align))]
+        for i in range(max_len):
+            for j in range(3):
+                result_shape[-1-i] = max(reversed_input_shape[0][i], reversed_input_shape[1][i],
+                                         reversed_input_shape[2][i])
+                if reversed_input_shape[j][i] not in (result_shape[-1-i], 1):
+                    raise ValueError(f"For {self.name}, not supported shapes for broadcast of"
+                                     f" condition {condition_shape}, then {then_shape} or else {else_shape}.")
+        return result_shape
+
 class Select(PrimitiveWithInfer):
     r"""
 

@@ -427,6 +427,36 @@ def get_bprop_select(self):
     return bprop
 
 
+@bprop_getters.register(P.SelectV2)
+def get_bprop_select_v2(self):
+    """Generate bprop for SelectV2"""
+    selectV2 = P.SelectV2()
+    reduce_sum_op = P.ReduceSum(keep_dims=True)
+
+    def bprop(cond, t, e, out, dout):
+        gt = selectV2(cond, dout, zeros_like(dout))
+        t_shape = shape_op(t)
+        output_shape = shape_op(out)
+        # Reduce away broadcasted leading dims.
+        reduce_t, _ = broadcast_gradient_args(t_shape, output_shape)
+        if reduce_t != ():
+            gt = reduce_sum_op(gt, reduce_t)
+        gt = reshape(gt, t_shape)
+
+        ge = selectV2(cond, zeros_like(dout), dout)
+        e_shape = shape_op(e)
+        # Reduce away broadcasted leading dims.
+
+        reduce_e, _ = broadcast_gradient_args(e_shape, output_shape)
+        if reduce_e != ():
+            ge = reduce_sum_op(ge, reduce_e)
+        ge = reshape(ge, e_shape)
+
+        return zeros_like(cond), gt, ge
+
+    return bprop
+
+
 @bprop_getters.register(P.OnesLike)
 def get_bprop_oneslike(self):
     """Generate bprop for OnesLike"""
