@@ -68,8 +68,10 @@ class Flags : public virtual mindspore::lite::FlagParser {
   std::string mean;
   // used for post-trainning-weight
   std::string quantSize;
+  std::string bitNum;
   std::string configFile;
   bool formatTrans = true;
+  std::string convWeightQuantChannelThreshold;
 };
 }  // namespace converter
 }  // namespace lite

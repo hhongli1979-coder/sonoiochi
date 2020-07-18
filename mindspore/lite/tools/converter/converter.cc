@@ -28,6 +28,7 @@
 #include "importer/mindspore_importer.h"
 #include "tools/converter/anf_to_fb/anf_to_fb.h"
 #include "src/anf_importer/import_from_protobuf.h"
+#include "tools/converter/quantizer/weight_quantizer.h"
 
 using namespace std;
 
@@ -78,6 +79,15 @@ MetaGraphT *Converter::Convert(const converter::Flags *flag) {
   }
 
   //  anfTransform->Transform(graph);
+  CreateQuantizer(graph, flag);
+  if (mQuantizer != nullptr) {
+    auto status = mQuantizer->DoQuantize(graph);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Quant failed " << status;
+      return nullptr;
+    }
+  }
+  
   // anf -- fb
   auto meta_graph = Export(graph);
   if (meta_graph == nullptr) {
@@ -96,7 +106,31 @@ MetaGraphT *Converter::Convert(const converter::Flags *flag) {
   }
   return meta_graph;
 }
-
+void Converter::CreateQuantizer(FuncGraphPtr funcGraph, const converter::Flags *flags) {
+ auto type = flags->quantType;
+ switch (type) {
+   case mindspore::schema::QuantType_AwareTrainning: {
+     //mQuantizer.reset(new AwareQuantizer(graphDefT, flags->inputInferenceTypeIn, flags->stdDev, flags->mean));
+     break;
+   }
+   case mindspore::schema::QuantType_WeightQuant: {
+     MS_LOG(INFO) << "create WeightQuantizer!";
+     mQuantizer.reset(new quant::WeightQuantizer(funcGraph, flags->quantSize, flags->convWeightQuantChannelThreshold, flags->bitNum));
+     break;
+   }
+   case mindspore::schema::QuantType_PostTraining: {
+     //MS_LOGI("create PostTrainningQuantizer!");
+     //mQuantizer.reset(new PostTrainingQuantizer(funcGraph, flags->configFile));
+     break;
+   }
+   case mindspore::schema::QuantType_QUANT_NONE:
+     MS_LOG(INFO) << "Not do quantization for model!";
+     break;
+   default:
+     MS_LOG(INFO) << "will support quntizer type "<<flags->quantTypeIn.c_str()<<" in the future!";
+     break;
+ }
+}
 int RunConverter(int argc, const char **argv) {
   auto flags = new converter::Flags;
   auto status = flags->Init(argc, argv);
