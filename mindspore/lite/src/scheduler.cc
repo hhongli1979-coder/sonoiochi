@@ -63,6 +63,7 @@ int Scheduler::Schedule(const lite::Model *model, std::vector<tensor::Tensor *> 
                     << ", type: " << schema::EnumNamePrimitiveType(cNode->primitive()->value_type());
       return RET_ERROR;
     }
+    kernel->set_name(cNode->name()->str());
     kernels->emplace_back(kernel);
   }
 

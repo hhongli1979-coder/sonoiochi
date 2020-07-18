@@ -57,6 +57,8 @@
 #include "backend/arm/opclib/reverse.h"
 #include "backend/arm/opclib/scale.h"
 #include "backend/arm/opclib/gatherNd.h"
+#include "backend/arm/opclib/nchw2nhwc_parameter.h"
+#include "backend/arm/opclib/nhwc2nchw_parameter.h"
 
 namespace mindspore::kernel {
 FillParameter *PopulateFillParam(const lite::Primitive *primitive) {
@@ -375,6 +377,18 @@ TopkParameter *PopulateTopKParameter(const lite::Primitive *primitive) {
   return parameter;
 }
 
+Nhwc2NchwParameter *PopulateNhwc2NchwParameter(const lite::Primitive *primitive) {
+  Nhwc2NchwParameter *parameter = new Nhwc2NchwParameter();
+  parameter->op_parameter_.type_ = primitive->Type();
+  return parameter;
+}
+
+Nchw2NhwcParameter *PopulateNchw2NhwcParameter(const lite::Primitive *primitive) {
+  Nchw2NhwcParameter *parameter = new Nchw2NhwcParameter();
+  parameter->op_parameter_.type_ = primitive->Type();
+  return parameter;
+}
+
 TransposeParameter *PopulateTransposeParameter(const lite::Primitive *primitive) {
   TransposeParameter *parameter = new TransposeParameter();
   auto param = primitive->Value()->value_as_Transpose();
@@ -601,6 +615,10 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulateStackParam(primitive));
     case schema::PrimitiveType_DepthToSpace:
       return reinterpret_cast<OpParameter *>(PopulateDepthToSpaceParam(primitive));
+    case schema::PrimitiveType_Nchw2Nhwc:
+      return reinterpret_cast<OpParameter *>(PopulateNchw2NhwcParameter(primitive));
+    case schema::PrimitiveType_Nhwc2Nchw:
+      return reinterpret_cast<OpParameter *>(PopulateNhwc2NchwParameter(primitive));
     default:
       break;
   }

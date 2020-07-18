@@ -117,6 +117,16 @@ void LiteSession::InitGraphInOutTensor(const lite::Model *model) {
     MS_ASSERT(this->input_map.find(in_node->name()->str()) == this->input_map.end());
     for (size_t i = 0; i < in_node->inputIndex()->size(); i++) {
       auto in_tensor_index = size_t(in_node->inputIndex()->GetAs<uint32_t>(i));
+      bool is_graph_input = false;
+      for (size_t j = 0; j < meta_graph->inputIndex()->size(); j++) {
+        if (in_tensor_index == size_t(meta_graph->inputIndex()->GetAs<uint32_t>(j))) {
+          is_graph_input = true;
+          break;
+        }
+      }
+      if (!is_graph_input) {
+        continue;
+      }
       MS_ASSERT(in_tensor_index < this->tensors.size());
       auto *in_tensor = this->tensors.at(in_tensor_index);
       MS_ASSERT(in_tensor != nullptr);
@@ -133,6 +143,16 @@ void LiteSession::InitGraphInOutTensor(const lite::Model *model) {
     MS_ASSERT(this->output_map.find(out_node->name()->str()) == this->output_map.end());
     for (size_t i = 0; i < out_node->outputIndex()->size(); i++) {
       auto out_tensor_index = size_t(out_node->outputIndex()->GetAs<uint32_t>(i));
+      bool is_graph_output = false;
+      for (size_t j = 0; j < meta_graph->outputIndex()->size(); j++) {
+        if (out_tensor_index == size_t(meta_graph->outputIndex()->GetAs<uint32_t>(j))) {
+          is_graph_output = true;
+          break;
+        }
+      }
+      if (!is_graph_output) {
+        continue;
+      }
       MS_ASSERT(out_tensor_index < this->tensors.size());
       auto *out_tensor = this->tensors.at(out_tensor_index);
       MS_ASSERT(out_tensor != nullptr);
