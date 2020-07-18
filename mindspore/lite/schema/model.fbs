@@ -169,7 +169,8 @@ union PrimitiveType {
     SquaredDifference,
     Flatten,
     TupleGetItem,
-    Div
+    Div,
+    Where
 }
 
 enum QuantType: int {
