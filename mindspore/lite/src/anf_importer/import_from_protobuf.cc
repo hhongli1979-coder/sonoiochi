@@ -64,7 +64,7 @@ static std::unordered_map<int, TypeId> kDefaultValueSwitchMap{
         {onnx::TensorProto_DataType_STRING, kObjectTypeString},
 };
 
-void ParserScalarAttrValue(const PrimitivePtr &prim, const std::string &attr_name, const std::unordered_map <string, ValuePtr> &kv) {
+std::shared_ptr<ValueTuple> ParserScalarAttrValue(const PrimitivePtr &prim, const std::string &attr_name, const std::unordered_map <string, ValuePtr> &kv) {
     std::string str = attr_name;
     auto replace = [&](const string &orgStr, const string &newStr) {
         std::string::size_type pos(0);
@@ -101,8 +101,7 @@ void ParserScalarAttrValue(const PrimitivePtr &prim, const std::string &attr_nam
             reverse(vec.begin(), vec.end());
             auto vt = std::make_shared<ValueTuple>(vec);
             if (rules.empty() && value.empty()) {
-                prim->AddAttr(attr_name, vt);
-                return;
+                return vt;
             }
             rules.push(res);
             value.push(vt);
@@ -119,6 +118,7 @@ void ParserScalarAttrValue(const PrimitivePtr &prim, const std::string &attr_nam
             }
         }
     }
+    return {};
 }
 
 std::shared_ptr <abstract::AbstractTuple> ParserAttrShape(const std::string &attr_name, const std::unordered_map <string, abstract::AbstractBasePtr> &kv) {
@@ -158,7 +158,6 @@ std::shared_ptr <abstract::AbstractTuple> ParserAttrShape(const std::string &att
             reverse(vec.begin(), vec.end());
             auto vt = std::make_shared<abstract::AbstractTuple>(vec);
             if (rules.empty() && value.empty()) {
-                //prim->AddAttr(attr_name, vt);
                 return vt;
             }
             rules.push(res);
@@ -317,32 +316,24 @@ ValuePtr AnfImporterFromProtobuf::ObtainCNodeAttrInScalarForm(const PrimitivePtr
   switch (attr_tensor_type) {
     case onnx::TensorProto_DataType_STRING: {
       return ParseAttrInScalar_string_string(prim, attr_name, attr_tensor);
-      //break;
     }
     case onnx::TensorProto_DataType_INT32: {
       return ParseAttrInScalar_int32_int32(prim, attr_name, attr_tensor);
-      //break;
     }
     case onnx::TensorProto_DataType_INT64: {
       return ParseAttrInScalar_int64_int64(prim, attr_name, attr_tensor);
-      //break;
     }
     case onnx::TensorProto_DataType_UINT64: {
       return ParseAttrInScalar_uint64_uint64(prim, attr_name, attr_tensor);
-      //break;
     }
     case onnx::TensorProto_DataType_FLOAT: {
       return ParseAttrInScalar_float_float(prim, attr_name, attr_tensor);
-      //break;
     }
     case onnx::TensorProto_DataType_DOUBLE: {
       return ParseAttrInScalar_double_double(prim, attr_name, attr_tensor);
-      //break;
     }
     case onnx::TensorProto_DataType_BOOL: {
       return ParseAttrInScalar_int32_bool(prim, attr_name, attr_tensor);
-      //auto value = prim->GetAttr(attr_name);
-      //break;
     }
     default:
       MS_LOG(ERROR) << "Obtain attr in scalar-form has not support input type: " << attr_tensor_type;
@@ -395,8 +386,14 @@ bool AnfImporterFromProtobuf::GetAttrValueForCNode(const PrimitivePtr &prim, con
               return false;
       }
   }
-  if (kParseTypeSwitchMap[type] == FORM_PARSE_SCALAR) {
-      ParserScalarAttrValue(prim, ref_attr_name, kv);
+  if(kParseTypeSwitchMap[type] == FORM_PARSE_SCALAR) {
+    if(kv.size() == 1) {
+      std::unordered_map<std::string, ValuePtr>::iterator iter = kv.begin();
+      prim->AddAttr(attr_name, iter->second);
+    } else {
+      auto res = ParserScalarAttrValue(prim, ref_attr_name, kv);
+      prim->AddAttr(attr_name, res);
+    }
   }
   return true;
 }
@@ -487,11 +484,11 @@ bool AnfImporterFromProtobuf::ObtainValueNodeInTypeForm(const std::string &value
 bool AnfImporterFromProtobuf::GetAttrValueForValueNode(const std::string &ref_attr_name, const std::string &value_node_name,
                                              const onnx::TensorProto &attr_tensor) {
 
-  if (std::string::npos != ref_attr_name.find("scalar")) {
+  if (std::string::npos != ref_attr_name.find("scalar:")) {
     return ObtainValueNodeInScalarForm(value_node_name, attr_tensor);
-  } else if (std::string::npos != ref_attr_name.find("type")) {
+  } else if (std::string::npos != ref_attr_name.find("type:")) {
     return ObtainValueNodeInTypeForm(value_node_name, attr_tensor);
-  } else if (std::string::npos !=  ref_attr_name.find("tensor")) {
+  } else if (std::string::npos !=  ref_attr_name.find("tensor:")) {
     return ObtainValueNodeInTensorForm(value_node_name, attr_tensor);
   } else {
     MS_LOG(ERROR) << "Parse ref_attr_name string not find key string";
@@ -512,7 +509,7 @@ bool AnfImporterFromProtobuf::BuildValueNodeForFuncGraph(const onnx::NodeProto &
   return GetAttrValueForValueNode(ref_attr_name, value_node_name, attr_tensor);
 }
 
-std::shared_ptr<abstract::AbstractTuple> AnfImporterFromProtobuf::GetAbstractForCNode(const onnx::AttributeProto &attr_proto) {
+std::unordered_map<std::string, abstract::AbstractBasePtr> AnfImporterFromProtobuf::GetAbstractForCNode(const onnx::AttributeProto &attr_proto) {
   std::unordered_map<std::string, abstract::AbstractBasePtr> kv;
   for(int i=0; i<attr_proto.tensors_size(); i++) {
     std::vector<int> shape_vec;
@@ -526,7 +523,7 @@ std::shared_ptr<abstract::AbstractTuple> AnfImporterFromProtobuf::GetAbstractFor
     abstractBase->set_shape(std::make_shared<abstract::Shape>(shape_vec));
     kv.insert(std::pair<string, abstract::AbstractBasePtr>(attr_tensor.name(), abstractBase));
   }
-  return ParserAttrShape(attr_proto.ref_attr_name(), kv);
+  return kv;
 }
 
 CNodePtr AnfImporterFromProtobuf::BuildCNodeForFuncGraph(const FuncGraphPtr &outputFuncGraph,
@@ -543,14 +540,13 @@ CNodePtr AnfImporterFromProtobuf::BuildCNodeForFuncGraph(const FuncGraphPtr &out
   MS_EXCEPTION_IF_NULL(prim);
   prim->set_instance_name(node_type);
 
-  std::shared_ptr<abstract::AbstractTuple> abstract = nullptr;
-//  AbstractBasePtr abstract = nullptr;
-//  AbstractBasePtr abstract_first = nullptr;
-//  AbstractBasePtr abstract_second = nullptr;
+  std::unordered_map<std::string, abstract::AbstractBasePtr> kv;
+  string shape_ref_attr_name;
   for (int i = 0; i < node_proto.attribute_size(); ++i) {
     const onnx::AttributeProto &attr_proto = node_proto.attribute(i);
     if (attr_proto.ref_attr_name().find("shape:") != string::npos) {
-      abstract = GetAbstractForCNode(attr_proto);
+      shape_ref_attr_name = attr_proto.ref_attr_name();
+      kv = GetAbstractForCNode(attr_proto);
       continue;
     }
     if (!GetAttrValueForCNode(prim, attr_proto)) {
@@ -572,36 +568,17 @@ CNodePtr AnfImporterFromProtobuf::BuildCNodeForFuncGraph(const FuncGraphPtr &out
   }
   CNodePtr cnode_ptr = outputFuncGraph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(cnode_ptr);
-//  if (node_type == "LayerNorm") {
-////    AbstractBasePtrList elem;
-////    elem.push_back(abstract);
-////    elem.push_back(abstract_first);
-////    elem.push_back(abstract_second);
-////    cnode_ptr->set_abstract(std::make_shared<abstract::AbstractTuple>(elem));
-//      cnode_ptr->set_abstract(abstract);
-//  } else if (node_type == "ArgMaxWithValue") {
-////    AbstractBasePtrList elem;
-////    elem.push_back(abstract);
-////    elem.push_back(abstract_first);
-////    cnode_ptr->set_abstract(std::make_shared<abstract::AbstractTuple>(elem));
-//    cnode_ptr->set_abstract(abstract);
-//  } else if (nullptr == abstract) {
-//    AbstractBasePtrList elem;
-//    for (size_t index = 1; index < cnode_ptr->inputs().size(); ++index) {
-//      elem.push_back(cnode_ptr->input(index)->abstract());
-//    }
-//    cnode_ptr->set_abstract(std::make_shared<abstract::AbstractTuple>(elem));
-//  } else {
-//    cnode_ptr->set_abstract(abstract);
-//  }
-
-  if (nullptr == abstract) {
+  if (0 == kv.size()) {
     AbstractBasePtrList elem;
     for (size_t index = 1; index < cnode_ptr->inputs().size(); ++index) {
       elem.push_back(cnode_ptr->input(index)->abstract());
     }
     cnode_ptr->set_abstract(std::make_shared<abstract::AbstractTuple>(elem));
+  } else if (1 == kv.size()){
+    std::unordered_map<std::string, abstract::AbstractBasePtr>::iterator iter = kv.begin();
+    cnode_ptr->set_abstract(iter->second);
   } else {
+    auto abstract = ParserAttrShape(shape_ref_attr_name, kv);
     cnode_ptr->set_abstract(abstract);
   }
 
