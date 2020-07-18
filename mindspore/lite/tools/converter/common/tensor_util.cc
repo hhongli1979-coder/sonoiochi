@@ -162,6 +162,7 @@ std::unique_ptr<TensorT> CopyTensorDefT(const std::unique_ptr<TensorT> &oldTenso
   newTensor->format = oldTensor->format;
   newTensor->dataType = oldTensor->dataType;
   newTensor->refCount = oldTensor->refCount;
+  newTensor->nodeType = oldTensor->nodeType;
   newTensor->data = oldTensor->data;
   return std::move(newTensor);
 }

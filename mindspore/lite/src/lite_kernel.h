@@ -81,6 +81,8 @@ class LiteKernel : public KernelMod {
 
   std::string Name() { return this->name; }
 
+  void set_name(const std::string &name) { this->name = name; }
+
   schema::PrimitiveType type() { return (schema::PrimitiveType)this->opParameter->type_; }
 
   std::string type_str() { return schema::EnumNamePrimitiveType((schema::PrimitiveType)this->opParameter->type_); }

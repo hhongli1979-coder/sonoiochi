@@ -36,11 +36,11 @@ STATUS FormatTransPass::Run(schema::MetaGraphT *graph) {
     MS_LOG(ERROR) << "DoModelInputFormatTrans failed : " << status;
     return status;
   }
-//  status = DoNodeInoutFormatTrans(graph);
-//  if (status != RET_OK) {
-//    MS_LOG(ERROR) << "DoNodeInoutFormatTrans failed : " << status;
-//    return status;
-//  }
+  status = DoNodeInoutFormatTrans(graph);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "DoNodeInoutFormatTrans failed : " << status;
+    return status;
+  }
   return RET_OK;
 }
 
@@ -66,18 +66,18 @@ STATUS FormatTransPass::DoModelInputFormatTrans(schema::MetaGraphT *graph) {
       auto &node = *iter;
       for (size_t inputIndexIdx = 0; inputIndexIdx < node->inputIndex.size(); inputIndexIdx++) {
         if (node->inputIndex.at(inputIndexIdx) == inputIdx) {
-//          STATUS status = RET_OK;
-//          iter = InsertFormatTransNode(graph, iter, kBefore, inputIndexIdx, kNHWC2NCHW, status);
-//          if (status != RET_OK) {
-//            MS_LOG(ERROR) << "InsertNchw2NhwcNode before " << (*iter)->name << " failed";
-//            return status;
-//          }
-//          // set first tensor format to nchw
-//          auto &transNode = *(iter - 1);
-//          MS_ASSERT(transNode != nullptr);
-//          MS_ASSERT(transNode->inputIndex.size() == 1);
-//          MS_ASSERT(subGraph->allTensors.size() > transNode->inputIndex.front());
-          auto &graphInTensor = graph->allTensors.at(node->inputIndex.front());
+          STATUS status = RET_OK;
+          iter = InsertFormatTransNode(graph, iter, kBefore, inputIndexIdx, kNHWC2NCHW, status);
+          if (status != RET_OK) {
+            MS_LOG(ERROR) << "InsertNhwc2NchwNode before " << (*iter)->name << " failed";
+            return status;
+          }
+          // set first tensor format to nhwc
+          auto &transNode = *(iter - 1);
+          MS_ASSERT(transNode != nullptr);
+          MS_ASSERT(transNode->inputIndex.size() == 1);
+          MS_ASSERT(subGraph->allTensors.size() > transNode->inputIndex.front());
+          auto &graphInTensor = graph->allTensors.at(transNode->inputIndex.front());
           graphInTensor->format = Format_NHWC;
           // assume parser not reformat shape
           auto oldDims = graphInTensor->dims;
@@ -99,27 +99,32 @@ STATUS FormatTransPass::DoNodeInoutFormatTrans(schema::MetaGraphT *graph) {
   // insert before and after the op cal by nchw/nc4hw4
   for (auto iter = graph->nodes.begin(); iter != graph->nodes.end(); iter++) {
     FormatTransNodeType beforeNodeType, afterNodeType;
-    if (fmkType == converter::FmkType_TF || fmkType == converter::FmkType_TFLITE) {  // inference by nhwc
-      if (quantType == QuantType_AwareTrainning) {                                   // awaretrainning op use nhwc
-        if (IsContain(GetUint8NhwcOpList(), GetCNodeTType(**iter))) {                    // uint8NhwcOp only support nhwc
-          continue;
-        }
-        if (!IsContain(GetNhwcOpList(), GetCNodeTType(**iter))) {
-          continue;
-        }
-      } else {
-        if (!IsContain(GetNhwcOpList(), GetCNodeTType(**iter))) {
-          continue;
-        }
-      }
-      beforeNodeType = kNHWC2NCHW;
-      afterNodeType = kNCHW2NHWC;
-    } else if (fmkType == converter::FmkType_CAFFE || fmkType == converter::FmkType_ONNX) {  // inference by nchw
-      if (quantType == QuantType_AwareTrainning) {                  // awaretrainning op use nhwc
-        if (!IsContain(GetUint8NhwcOpList(), GetCNodeTType(**iter))) {  // uint8NhwcOp only support nhwc
-          continue;
-        }
-      } else {
+    if (fmkType == converter::FmkType_TFLITE) {  // inference by nhwc
+      //      if (quantType == QuantType_AwareTrainning) {                                   // awaretrainning op use
+      //      nhwc
+      //        if (IsContain(GetUint8NhwcOpList(), GetCNodeTType(**iter))) {                    // uint8NhwcOp only
+      //        support nhwc
+      //          continue;
+      //        }
+      //        if (!IsContain(GetNhwcOpList(), GetCNodeTType(**iter))) {
+      //          continue;
+      //        }
+      //      } else {
+      //        if (!IsContain(GetNhwcOpList(), GetCNodeTType(**iter))) {
+      continue;
+      //        }
+      //      }
+      //      beforeNodeType = kNCHW2NHWC;
+      //      afterNodeType = kNHWC2NCHW;
+    } else if (fmkType == converter::FmkType_CAFFE) {  // inference by nchw
+      //      if (quantType == QuantType_AwareTrainning) {                  // awaretrainning op use nhwc
+      //        if (!IsContain(GetUint8NhwcOpList(), GetCNodeTType(**iter))) {  // uint8NhwcOp only support nhwc
+      //          continue;
+      //        }
+      //      } else {
+      //        continue;
+      //      }
+      if (!IsContain(GetNhwcOpList(), GetCNodeTType(**iter))) {
         continue;
       }
       beforeNodeType = kNCHW2NHWC;
@@ -160,9 +165,8 @@ STATUS FormatTransPass::DoNodeInoutFormatTrans(schema::MetaGraphT *graph) {
   return RET_OK;
 }
 
-NodeIter FormatTransPass::InsertFormatTransNode(schema::MetaGraphT *graph, NodeIter existNodeIter,
-                                                InsertPlace place, size_t inoutIdx, FormatTransNodeType nodeType,
-                                                STATUS &errorCode) {
+NodeIter FormatTransPass::InsertFormatTransNode(schema::MetaGraphT *graph, NodeIter existNodeIter, InsertPlace place,
+                                                size_t inoutIdx, FormatTransNodeType nodeType, STATUS &errorCode) {
   MS_ASSERT((*existNodeIter) != nullptr);
   auto existNodeName = (*existNodeIter)->name;
   std::string tileName;

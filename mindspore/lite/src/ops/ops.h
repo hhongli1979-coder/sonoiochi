@@ -163,6 +163,10 @@ class Arithmetic : public Primitive {
 
  protected:
   bool broadcasting_ = false;
+  int ndim_;
+  std::vector<int> in_shape0_;
+  std::vector<int> in_shape1_;
+  std::vector<int> out_shape_;
 };
 
 class Add : public Arithmetic {

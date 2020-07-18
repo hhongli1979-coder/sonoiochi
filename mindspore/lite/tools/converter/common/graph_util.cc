@@ -415,7 +415,7 @@ NodeIter InsertNodeBefore(schema::MetaGraphT *graphT, NodeIter existNodeIter, si
     MS_ASSERT(preTensor != nullptr);
     auto toAddTensor = CopyTensorDefT(preTensor);
     if (toAddTensor == nullptr) {
-      //MS_LOG(ERROR)("Copy TensorT failed");
+      MS_LOG(ERROR) << "Copy TensorT failed";
       errorCode = RET_NULL_PTR;
       return graphT->nodes.end();
     }
@@ -425,7 +425,7 @@ NodeIter InsertNodeBefore(schema::MetaGraphT *graphT, NodeIter existNodeIter, si
     size_t toAddTensorIdx = graphT->allTensors.size() - 1;
     auto toAddNode = opDefCopyer(toAddNodeIn);
     if (toAddNode == nullptr) {
-      //MS_LOG(ERROR)("copy toAddNodeIn failed");
+      MS_LOG(ERROR) << "copy toAddNodeIn failed";
       errorCode = RET_NULL_PTR;
       return graphT->nodes.end();
     }
