@@ -19,10 +19,31 @@
 
 #include "src/backend/arm/opclib/conv_parameter.h"
 
+struct SlidingWindowParam {
+  int left;
+  int right;
+  int top;
+  int bottom;
+  int OC4;
+  int out_step;
+  int out_step_c4;
+  int out_h_step;
+  int in_step;
+  int in_step_c4;
+  int in_h_step;
+  int in_sh_step;  // stride H
+  int in_sw_step;  // stride W
+  int in_kh_step;  // kernel H
+  int in_kw_step;  // kernel W
+  int kernel_step;
+};
+
 void DwConv(const float *input_data, const float *weight_data, const float *bias_data, float *output_data,
             ConvParameter *conv_param);
 
-void DwConvC4(const float *input_data, const float *weight_data, const float *bias_data, float *output_data,
-               ConvParameter *conv_param);
+void InitSlidingParam(SlidingWindowParam *sliding, const ConvParameter *conv_param);
+
+void ConvDwC4(float *output_data, const float *input_data, const float *weight_data, const float *bias_data,
+              const ConvParameter *conv_param, const SlidingWindowParam *sliding, int task_id);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_DEPTHWISE_H_

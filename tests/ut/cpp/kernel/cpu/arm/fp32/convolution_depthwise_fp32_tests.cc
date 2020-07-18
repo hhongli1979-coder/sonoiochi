@@ -31,14 +31,14 @@ class TestConvolutionDwFp32 : public UT::Common {
 
 void InitConvDwParam(ConvParameter *conv_param) {
   conv_param->input_batch_ = 1;
-  conv_param->input_h_ = 3;
-  conv_param->input_w_ = 3;
-  conv_param->input_channel_ = 5;
+  conv_param->input_h_ = 300;
+  conv_param->input_w_ = 300;
+  conv_param->input_channel_ = 28;
 
   conv_param->output_batch_ = 1;
-  conv_param->output_h_ = 3;
-  conv_param->output_w_ = 3;
-  conv_param->output_channel_ = 5;
+  conv_param->output_h_ = 300;
+  conv_param->output_w_ = 300;
+  conv_param->output_channel_ = 28;
 
   conv_param->kernel_h_ = 3;
   conv_param->kernel_w_ = 3;
@@ -51,71 +51,86 @@ void InitConvDwParam(ConvParameter *conv_param) {
 
   conv_param->pad_h_ = 1;
   conv_param->pad_w_ = 1;
+
+  conv_param->thread_num_ = 1;
 }
 
-TEST_F(TestConvolutionDwFp32, ConvDwFp32) {
-  // prepare stage
-  auto conv_param = new ConvParameter();
-  InitConvDwParam(conv_param);
-
+void InitConvDwCreator(std::vector<tensor::Tensor *> *inputs, std::vector<tensor::Tensor *> *outputs,
+                       const ConvParameter *conv_param) {
   // prepare input, format NHWC
   size_t input_size;
   std::string input_path = "./test_data/convDw/convDwfp32_input.bin";
   auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
 
-  tensor::Tensor input_tensor1;
-  input_tensor1.SetData(input_data);
-  input_tensor1.set_data_type(kNumberTypeFloat32);
-  input_tensor1.set_shape(
-    {conv_param->input_batch_, conv_param->input_h_, conv_param->input_w_, conv_param->input_channel_});
+  auto *input = new tensor::Tensor;
+  input->set_data_type(kNumberTypeFloat32);
+  input->SetFormat(schema::Format_NHWC);
+  input->set_shape({conv_param->input_batch_, conv_param->input_h_, conv_param->input_w_, conv_param->input_channel_});
+  input->MallocData();
+  memcpy(input->Data(), input_data, input_size);
 
   // prepare weight, format co kh kw ci, ci = 1
   size_t weight_size;
   std::string weight_path = "./test_data/convDw/convDwfp32_weight.bin";
   auto weight_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
 
-  tensor::Tensor input_tensor2;
-  input_tensor2.SetData(weight_data);
-  input_tensor2.set_shape({conv_param->output_channel_, conv_param->kernel_h_, conv_param->kernel_w_, 1});
+  auto *weight = new tensor::Tensor;
+  //  input_tensor2->SetData(weight_data);
+  weight->set_data_type(kNumberTypeFloat32);
+  weight->set_shape({conv_param->output_channel_, conv_param->kernel_h_, conv_param->kernel_w_, 1});
+  weight->MallocData();
+  memcpy(weight->Data(), weight_data, weight_size);
 
   // prepare bias
-  auto bias_data = reinterpret_cast<float *>(malloc(conv_param->output_channel_ * sizeof(float)));
-  memset(bias_data, 0, conv_param->output_channel_ * sizeof(float));
-  tensor::Tensor input_tensor3;
-  input_tensor3.SetData(bias_data);
-  input_tensor3.set_shape({conv_param->output_channel_});
+  auto *bias = new tensor::Tensor;
+  bias->set_data_type(kNumberTypeFloat32);
+  bias->set_shape({conv_param->output_channel_});
+  bias->MallocData();
+  memset(bias->Data(), 0, bias->ElementsNum() * sizeof(float));
 
-  std::vector<tensor::Tensor *> inputs_tensor(3);
-  inputs_tensor[0] = &input_tensor1;
-  inputs_tensor[1] = &input_tensor2;
-  inputs_tensor[2] = &input_tensor3;
+  inputs->push_back(input);
+  inputs->push_back(weight);
+  inputs->push_back(bias);
 
   // malloc output buffer, for arm cpu, format: N C4 H W 4
-  tensor::Tensor output0_tensor;
-  size_t packed_output_size = conv_param->output_batch_ * C4NUM * UP_DIV(conv_param->output_channel_, C4NUM) *
-                              conv_param->output_h_ * conv_param->output_w_;
-  auto packed_output = new float[packed_output_size];
-  memset(packed_output, 0, packed_output_size * sizeof(float));
-  output0_tensor.SetData(packed_output);
-  output0_tensor.set_shape(
-    {conv_param->output_batch_, conv_param->output_h_, conv_param->output_w_, conv_param->output_channel_});
+  auto *output = new tensor::Tensor;
+  output->set_data_type(kNumberTypeFloat32);
+  output->set_shape({conv_param->output_batch_, UP_DIV(conv_param->output_channel_, 4) * 4, conv_param->output_h_,
+                     conv_param->output_w_});
+  output->MallocData();
+  memset(output->Data(), 0, output->ElementsNum() * sizeof(float));
+  outputs->push_back(output);
+}
 
-  std::vector<tensor::Tensor *> outputs_tensor;
-  outputs_tensor.push_back(&output0_tensor);
+TEST_F(TestConvolutionDwFp32, ConvDwFp32Accuracy) {
+  // prepare stage
+  auto conv_param = new ConvParameter();
+  InitConvDwParam(conv_param);
+
+  // init ctx
+  auto ctx = new Context();
+  ctx->threadNum = 1;
+
+  // init tensor
+  std::vector<tensor::Tensor *> inputs;
+  std::vector<tensor::Tensor *> outputs;
+  InitConvDwCreator(&inputs, &outputs, conv_param);
 
   // register op
   kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, schema::PrimitiveType_DepthwiseConv2D};
   auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
   ASSERT_NE(creator, nullptr);
-  kernel::LiteKernel *kernel = creator(inputs_tensor, outputs_tensor, (OpParameter *)conv_param, nullptr, desc);
+  kernel::LiteKernel *kernel = creator(inputs, outputs, (OpParameter *)conv_param, ctx, desc);
   ASSERT_NE(kernel, nullptr);
   // op run
   kernel->Run();
 
-  printf("==================output data=================\n");
-  std::cout << std::endl;
-  for (int i = 0; i < packed_output_size; i++) {
-    std::cout << packed_output[i] << ", ";
+  std::cout << "==================output data=================" << std::endl;
+  size_t packed_output_size = conv_param->output_batch_ * C4NUM * UP_DIV(conv_param->output_channel_, C4NUM) *
+                              conv_param->output_h_ * conv_param->output_w_;
+  auto output_ptr = (float *)outputs[0]->Data();
+  for (int i = 0; i < 20; i++) {
+    std::cout << output_ptr[i] << ", ";
   }
   std::cout << std::endl;
 
@@ -130,15 +145,66 @@ TEST_F(TestConvolutionDwFp32, ConvDwFp32) {
   PackNHWCToNC4HW4Fp32(correct_data, packed_correct_data, conv_param->output_batch_,
                        conv_param->output_h_ * conv_param->output_w_, conv_param->output_channel_);
   // compare
-  CompareOutputData(packed_output, packed_correct_data, packed_output_size, 0.00001);
+  CompareOutputData(output_ptr, packed_correct_data, packed_output_size, 0.00001);
 
-  delete input_data;
-  delete weight_data;
-  free(bias_data);
-  delete[] packed_output;
+  delete conv_param;
+  for (int i = 0; i < inputs.size(); i++) {
+    delete inputs[i];
+  }
+  for (int i = 0; i < outputs.size(); i++) {
+    delete outputs[i];
+  }
+  delete kernel;
   delete correct_data;
   delete packed_correct_data;
+  MS_LOG(INFO) << "TestConvolutionDwFp32 accuracy passed";
+}
+
+TEST_F(TestConvolutionDwFp32, ConvDwFp32Performance) {
+  // prepare stage
+  auto conv_param = new ConvParameter();
+  InitConvDwParam(conv_param);
+
+  // init ctx
+  auto ctx = new Context();
+  ctx->threadNum = 1;
+
+  // init tensor
+  std::vector<tensor::Tensor *> inputs;
+  std::vector<tensor::Tensor *> outputs;
+  InitConvDwCreator(&inputs, &outputs, conv_param);
+
+  // register op
+  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, schema::PrimitiveType_DepthwiseConv2D};
+  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
+  ASSERT_NE(creator, nullptr);
+  kernel::LiteKernel *kernel = creator(inputs, outputs, (OpParameter *)conv_param, ctx, desc);
+  ASSERT_NE(kernel, nullptr);
+
+  /* running warm up */
+  for (int i = 0; i < 3; i++) {
+    kernel->Run();
+  }
+
+  /* running time cost */
+  int loop_count = 10;
+  auto time_start = mindspore::lite::GetTimeUs();
+  for (int i = 0; i < loop_count; i++) {
+    kernel->Run();
+  }
+  auto time_end = mindspore::lite::GetTimeUs();
+  auto cost = time_end - time_start;
+  uint64_t time_avg = cost / loop_count;
+  printf("Convolution_depthwise fp32 average time : %f ms\n", time_avg / 1000.0f);
+
   delete conv_param;
-  MS_LOG(INFO) << "TestConvolutionDwFp32 passed";
+  for (int i = 0; i < inputs.size(); i++) {
+    delete inputs[i];
+  }
+  for (int i = 0; i < outputs.size(); i++) {
+    delete outputs[i];
+  }
+  delete kernel;
+  MS_LOG(INFO) << "TestConvolutionDwFp32 performance passed";
 }
 }  // namespace mindspore

@@ -29,13 +29,13 @@ int DepthwiseConv2D::InferShape(std::vector<tensor::Tensor *> inputs_, std::vect
     MS_LOG(ERROR) << "output number is invalid";
     return RET_INPUT_TENSOR_ERROR;
   }
-  MS_EXCEPTION_IF_NULL(this->primitive);
+  MS_ASSERT(this->primitive == nullptr);
   auto input = inputs_.front();
-  MS_EXCEPTION_IF_NULL(input);
+  MS_ASSERT(input == nullptr);
   auto weight = inputs_.at(1);
-  MS_EXCEPTION_IF_NULL(weight);
+  MS_ASSERT(weight == nullptr);
   auto output = outputs_.front();
-  MS_EXCEPTION_IF_NULL(output);
+  MS_ASSERT(output == nullptr);
 
   auto in_shape = input->shape();
   int input_h = in_shape.at(1);
@@ -46,7 +46,7 @@ int DepthwiseConv2D::InferShape(std::vector<tensor::Tensor *> inputs_, std::vect
   if (conv_prim->padMode() == schema::PadMode_SAME) {
     output_h = std::ceil((float)input_h / (float)conv_prim->strideH());
     output_w = std::ceil((float)input_w / (float)conv_prim->strideW());
-  } else {// if (conv_prim->padMode() == schema::PadMode_VALID) {
+  } else {  // if (conv_prim->padMode() == schema::PadMode_VALID) {
     output_h = std::ceil(((float)input_h + conv_prim->padUp() + conv_prim->padUp() -
                           ((float)conv_prim->kernelH() - 1) * (float)conv_prim->dilateH()) /
                          (float)conv_prim->strideH());
@@ -63,6 +63,7 @@ int DepthwiseConv2D::InferShape(std::vector<tensor::Tensor *> inputs_, std::vect
   output->set_shape(out_shape);
   output->SetFormat(input->GetFormat());
   output->set_data_type(input->data_type());
+  output->SetFormat(input->GetFormat());
   return RET_OK;
 }
 }  // namespace mindspore::lite
