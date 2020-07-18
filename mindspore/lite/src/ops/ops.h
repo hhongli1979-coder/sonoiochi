@@ -100,13 +100,6 @@ class Split : public Primitive {
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
 };
 
-class Eltwise : public Primitive {
- public:
-  explicit Eltwise(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::Eltwise *GetAttribute() const { return this->primitive->value_as_Eltwise(); }
-  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) const override;
-};
-
 class Reshape : public Primitive {
  public:
   explicit Reshape(schema::Primitive *primitive) : Primitive(primitive){};
@@ -200,6 +193,12 @@ class SquaredDifference : public Arithmetic {
  public:
   explicit SquaredDifference(schema::Primitive *primitive) : Arithmetic(primitive){};
   const schema::SquaredDifference *GetAttribute() const { return this->primitive->value_as_SquaredDifference(); }
+};
+
+class Eltwise : public Arithmetic {
+ public:
+  explicit Eltwise(schema::Primitive *primitive) : Arithmetic(primitive){};
+  const schema::Eltwise *GetAttribute() const { return this->primitive->value_as_Eltwise(); }
 };
 
 class ArithmeticSelf : public Primitive {
@@ -467,7 +466,7 @@ class Stack : public Primitive {
 
 class DepthToSpace : public Primitive {
  public:
-  explicit DepthToSpace(schema::Primitive *primitive) : Primitive(primitive) {};
+  explicit DepthToSpace(schema::Primitive *primitive) : Primitive(primitive){};
   const schema::DepthToSpace *GetAttribute() const { return this->primitive->value_as_DepthToSpace(); }
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) const override;
 };

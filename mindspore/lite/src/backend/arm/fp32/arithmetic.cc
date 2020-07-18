@@ -23,6 +23,7 @@ using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
+using mindspore::schema::PrimitiveType_Eltwise;
 
 namespace mindspore::kernel {
 namespace {
@@ -67,6 +68,7 @@ kernel::LiteKernel *CpuArithmeticFp32KernelCreator(const std::vector<tensor::Ten
                                                    OpParameter *opParameter, const lite::Context *ctx,
                                                    const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
+
   auto *kernel = new (std::nothrow) ArithmeticCPUKernel(opParameter, inputs, outputs);
   auto ret = kernel->Init();
   if (ret != RET_OK) {
@@ -95,4 +97,6 @@ REG_KERNEL(kCPU, PrimitiveType_Less, CpuArithmeticFp32KernelCreator)
 REG_KERNEL(kCPU, PrimitiveType_LessEqual, CpuArithmeticFp32KernelCreator)
 REG_KERNEL(kCPU, PrimitiveType_Greater, CpuArithmeticFp32KernelCreator)
 REG_KERNEL(kCPU, PrimitiveType_GreaterEqual, CpuArithmeticFp32KernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_Eltwise, CpuArithmeticFp32KernelCreator)
+
 }  // namespace mindspore::kernel
