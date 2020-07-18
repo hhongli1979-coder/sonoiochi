@@ -44,11 +44,11 @@ kernel::LiteKernel *CpuExpandsDimsFp32KernelCreator(const std::vector<tensor::Te
                                                     const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_ExpandDims);
-  auto *kernel = new ExpandDimsCPUKernel(opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) ExpandDimsCPUKernel(opParameter, inputs, outputs);
   auto ret = kernel->Init();
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
     delete kernel;
     return nullptr;
   }

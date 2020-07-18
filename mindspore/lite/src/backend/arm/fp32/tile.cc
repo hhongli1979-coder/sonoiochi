@@ -61,8 +61,8 @@ kernel::LiteKernel *CpuTileFp32KernelCreator(const std::vector<tensor::Tensor *>
   MS_EXCEPTION_IF_NULL(kernel);
   auto ret = kernel->Init();
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << parameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(parameter->type));
+    MS_LOG(ERROR) << "Init kernel failed, name: " << parameter->name_
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(parameter->type_));
     return nullptr;
   }
   return kernel;

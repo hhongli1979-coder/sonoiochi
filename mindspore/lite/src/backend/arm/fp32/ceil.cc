@@ -49,15 +49,15 @@ kernel::LiteKernel *CpuCeilFp32KernelCreator(const std::vector<tensor::Tensor *>
     MS_LOG(ERROR) << "input opParameter is nullptr!";
     return nullptr;
   }
-  auto *kernel = new (std::nothrow) CeilCPUKernel((OpParameter *)opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) CeilCPUKernel(opParameter, inputs, outputs);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new CeilCPUKernel fail!";
     return nullptr;
   }
   auto ret = kernel->Init();
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
     delete kernel;
     return nullptr;
   }

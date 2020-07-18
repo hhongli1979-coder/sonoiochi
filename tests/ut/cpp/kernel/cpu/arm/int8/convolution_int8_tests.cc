@@ -22,7 +22,7 @@
 #include "mindspore/lite/common/utils.h"
 #include "mindspore/lite/src/backend/arm/int8/convolution_int8.h"
 #include "mindspore/lite/src/backend/arm/int8/convolution_3x3_int8.h"
-#include "mindspore/lite/src/backend/arm/opclib/opclib.h"
+#include "mindspore/lite/src/backend/arm/opclib/conv.h"
 
 namespace mindspore {
 class TestConvolutionInt8 : public UT::Common {

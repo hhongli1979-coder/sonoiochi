@@ -33,7 +33,7 @@ constexpr int kOutputNum = 1;
 }  // namespace
 
 int ArgMinMaxCPUKernel::Init() {
-  switch (opParameter->type) {
+  switch (opParameter->type_) {
     case PrimitiveType_ArgMax:
       get_max_ = true;
       break;
@@ -41,7 +41,7 @@ int ArgMinMaxCPUKernel::Init() {
       get_max_ = false;
       break;
     default:
-      MS_LOG(ERROR) << "Unexpected type " << opParameter->type;
+      MS_LOG(ERROR) << "Unexpected type " << opParameter->type_;
       return RET_ERROR;
   }
   auto dims_size = inputs_.at(0)->shape().size();
@@ -88,8 +88,8 @@ kernel::LiteKernel *CpuArgMinMaxFp32KernelCreator(const std::vector<tensor::Tens
   auto ret = kernel->Init();
   if (ret != RET_OK) {
     delete kernel;
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
     return nullptr;
   }
   return kernel;

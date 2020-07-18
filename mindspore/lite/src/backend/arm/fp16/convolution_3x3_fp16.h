@@ -18,7 +18,6 @@
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP16_CONVOLUTION_3x3_FP16_H_
 
 #include <arm_neon.h>
-#include "src/backend/arm/opclib/opclib.h"
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 #include "src/backend/arm/opclib/winograd_transform.h"

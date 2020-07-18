@@ -16,10 +16,8 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_FILL_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_FILL_H_
 
-#include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
-#include "src/backend/arm/opclib/opclib.h"
 #include "src/backend/arm/opclib/fill.h"
 
 namespace mindspore::kernel {

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
+#include "src/backend/arm/opclib/softmax.h"
 #include <cmath>
-#include "src/backend/arm/opclib/opclib.h"
 
 // output = exp(input) / reduce_sum(exp(input), axis)
 void Softmax(float *input_ptr, float *output_ptr, SoftmaxParameter *parameter) {

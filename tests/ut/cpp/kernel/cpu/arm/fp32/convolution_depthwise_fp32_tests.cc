@@ -19,7 +19,7 @@
 #include "common/common_test.h"
 #include "common/file_utils.h"
 #include "mindspore/lite/src/backend/arm/base/convolution_base.h"
-#include "mindspore/lite/src/backend/arm/opclib/opclib.h"
+#include "mindspore/lite/src/backend/arm/opclib/conv_depthwise.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/ops/ops.h"
 

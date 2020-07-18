@@ -51,7 +51,7 @@ class ArithmeticCPUKernel : public LiteKernel {
   ArithmeticCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                const std::vector<tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs) {
-    switch (parameter->type) {
+    switch (parameter->type_) {
       case PrimitiveType_Mul:
         arithmetic_run_ = ElementMul;
         arithmetic_broadcast_run_ = BroadcastMul;
@@ -120,7 +120,7 @@ class ArithmeticCPUKernel : public LiteKernel {
         arithmetic_broadcast_run_ = BroadcastSquaredDifference;
         break;
       default:
-        MS_LOG(ERROR) << "Error Operator type " << parameter->type;
+        MS_LOG(ERROR) << "Error Operator type " << parameter->type_;
         arithmetic_run_ = nullptr;
         arithmetic_broadcast_run_ = nullptr;
         break;

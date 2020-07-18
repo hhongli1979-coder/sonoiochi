@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 
-#include "src/backend/arm/opclib/opclib.h"
+#include "src/backend/arm/opclib/squeeze.h"
+#include <string.h>
 
 int DoSqueeze(float *in_data, float *out_data, size_t data_size) {
   if (in_data == nullptr || out_data == nullptr) {

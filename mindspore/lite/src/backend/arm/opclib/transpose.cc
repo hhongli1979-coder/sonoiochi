@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 
-#include "src/backend/arm/opclib/opclib.h"
+#include "src/backend/arm/opclib/transpose.h"
+#include <string.h>
 
 void TransposeDim2(float *in_data, float *out_data, int *strides, int *out_strides, int *perm, int *output_shape) {
   const int stride0 = strides[perm[0]];

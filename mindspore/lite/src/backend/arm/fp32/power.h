@@ -20,7 +20,6 @@
 #include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
-
 #include "src/backend/arm/opclib/power.h"
 
 namespace mindspore::kernel {

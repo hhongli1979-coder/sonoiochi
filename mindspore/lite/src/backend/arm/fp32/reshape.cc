@@ -15,6 +15,7 @@
  */
 
 #include "src/backend/arm/fp32/reshape.h"
+#include "src/backend/arm/opclib/reshape.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
@@ -46,8 +47,8 @@ kernel::LiteKernel *CpuReshapeFp32KernelCreator(const std::vector<tensor::Tensor
   auto *kernel = new (std::nothrow) ReshapeCPUKernel(opParameter, inputs, outputs);
   auto ret = kernel->Init();
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
     delete kernel;
     return nullptr;
   }

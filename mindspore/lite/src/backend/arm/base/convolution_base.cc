@@ -180,10 +180,10 @@ kernel::LiteKernel *CpuConvKernelCreator(const std::vector<tensor::Tensor *> &in
     return nullptr;
   }
   auto ret = kernel->Init();
-  if (ret != 0) {
+  if (ret != RET_OK) {
     delete kernel;
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
     return nullptr;
   }
   return kernel;
@@ -230,10 +230,10 @@ kernel::LiteKernel *CpuConvDwKernelCreator(const std::vector<tensor::Tensor *> &
     return nullptr;
   }
   auto ret = kernel->Init();
-  if (ret != 0) {
+  if (ret != RET_OK) {
     delete kernel;
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
     return nullptr;
   }
   return kernel;

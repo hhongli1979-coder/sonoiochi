@@ -39,8 +39,9 @@
 #define DIMENSION_4D 4
 
 struct OpParameter {
-  char name[100];
-  int type;
+  char name_[100];
+  int type_;
+  int thread_num_;
 };
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OP_BASE_H_

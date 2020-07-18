@@ -81,9 +81,9 @@ class LiteKernel : public KernelMod {
 
   std::string Name() { return this->name; }
 
-  schema::PrimitiveType type() { return (schema::PrimitiveType)this->opParameter->type; }
+  schema::PrimitiveType type() { return (schema::PrimitiveType)this->opParameter->type_; }
 
-  std::string type_str() { return schema::EnumNamePrimitiveType((schema::PrimitiveType)this->opParameter->type); }
+  std::string type_str() { return schema::EnumNamePrimitiveType((schema::PrimitiveType)this->opParameter->type_); }
 
   void SetInputs(const std::vector<tensor::Tensor *> &inputs) { this->inputs_ = inputs; }
 

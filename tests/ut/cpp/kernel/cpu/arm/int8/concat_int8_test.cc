@@ -19,7 +19,7 @@
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 #include "mindspore/lite/src/backend/arm/int8/concat_int8.h"
-#include "mindspore/lite/src/backend/arm/opclib/opclib.h"
+#include "mindspore/lite/src/backend/arm/opclib/concat.h"
 
 namespace mindspore {
 class TestConcatUint8 : public UT::Common {

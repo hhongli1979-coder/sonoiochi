@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 
-#include "src/backend/arm/opclib/opclib.h"
+#include "src/backend/arm/opclib/pooling.h"
+#include <float.h>
 
 void AvgPooling(const float *input_ptr, float *output_ptr, PoolingParameter *pooling_param) {
   int stride_w = pooling_param->stride_w_;
@@ -91,14 +92,14 @@ void MaxPooling(const float *input_ptr, float *output_ptr, PoolingParameter *poo
       for (int j = 0; j < channel; j++) {
         int in_channel_offset = in_batch_offset + j;
         int out_channel_offset = out_plane_offset + j;
-        float tmp_max = std::numeric_limits<float>::min();
+        float tmp_max = FLT_MIN;
         for (int h = 0; h < win_h; h++) {
           for (int w = 0; w < win_w; w++) {
             if ((in_h_index + h) < 0 || (in_h_index + h) >= in_h || (in_w_index + w) < 0 || (in_w_index + w) >= in_w) {
               continue;
             } else {
               int in_offset = in_channel_offset + ((in_h_index + h) * in_w + in_w_index + w) * channel;
-              tmp_max = std::max(tmp_max, *(input_ptr + in_offset));
+              tmp_max = fmax(tmp_max, *(input_ptr + in_offset));
             }
           }  // win_w loop
         }    // win_h loop

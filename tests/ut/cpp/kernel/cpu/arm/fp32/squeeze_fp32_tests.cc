@@ -19,7 +19,7 @@
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 #include "mindspore/lite/src/backend/arm/fp32/squeeze.h"
-#include "mindspore/lite/src/backend/arm/opclib/opclib.h"
+#include "mindspore/lite/src/backend/arm/opclib/squeeze.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 
@@ -113,7 +113,7 @@ TEST_F(TestSqueezeFp32, Squeeze_test_0) {
   auto ret_infer = InferShape(inputs_tensor, outputs_tensor, axes);
 
   SqueezeParameter op_param;
-  op_param.op_parameter_.type = schema::PrimitiveType_Squeeze;
+  op_param.op_parameter_.type_ = schema::PrimitiveType_Squeeze;
   InitSqueezeParamFP32(&op_param);
   kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, schema::PrimitiveType_Squeeze};
   auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);

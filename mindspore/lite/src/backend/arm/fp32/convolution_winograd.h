@@ -17,11 +17,9 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CONVOLUTION_WINOGRAD_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CONVOLUTION_WINOGRAD_H_
 
-#include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 #include "src/backend/arm/opclib/winograd_transform.h"
-#include "src/backend/arm/opclib/opclib.h"
 #include "src/backend/arm/base/convolution_base.h"
 #include "src/backend/arm/base/matrix.h"
 

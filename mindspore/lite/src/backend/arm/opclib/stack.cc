@@ -17,7 +17,6 @@
 #include "src/backend/arm/opclib/stack.h"
 #include "src/backend/arm/opclib/arithmetic_common.h"
 
-
 void DoStack(const float **inputs, size_t input_num, int *in_shape, size_t shape_size, int axis, float *output) {
   size_t one_input_size = 1;
   for (size_t i = 0; i < shape_size; ++i) {

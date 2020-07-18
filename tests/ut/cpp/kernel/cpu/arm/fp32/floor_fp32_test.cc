@@ -18,7 +18,6 @@
 #include "common/common_test.h"
 #include "mindspore/lite/src/backend/arm/opclib/arithmetic_self.h"
 #include "mindspore/lite/src/backend/arm/opclib/floor.h"
-#include "mindspore/lite/src/backend/arm/opclib/opclib.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 
@@ -52,7 +51,7 @@ TEST_F(TestFloorTestFp32, FloorTest) {
   outputs_tensor.push_back(&output_tensor);
 
   ArithmeticSelfParameter op_param;
-  op_param.op_parameter_.type = schema::PrimitiveType_Floor;
+  op_param.op_parameter_.type_ = schema::PrimitiveType_Floor;
   kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, schema::PrimitiveType_Floor};
   auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
   ASSERT_NE(creator, nullptr);

@@ -17,7 +17,6 @@
 #include "src/backend/arm/int8/convolution_depthwise_int8.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/backend/arm/opclib/opclib.h"
 #include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;

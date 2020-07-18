@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "src/backend/arm/opclib/opclib.h"
+#include "src/backend/arm/opclib/nhwc2nchw.h"
 
 void Nhwc2Nchw(float *input_ptr, float *output_ptr, int *dims_nhwc) {
   int dims_n = dims_nhwc[0];
