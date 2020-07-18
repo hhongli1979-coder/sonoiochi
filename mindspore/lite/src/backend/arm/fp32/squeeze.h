@@ -19,7 +19,6 @@
 
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
-#include "src/backend/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {
 namespace {

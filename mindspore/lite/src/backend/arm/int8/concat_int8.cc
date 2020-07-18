@@ -14,8 +14,9 @@
  * limitations under the License.
  */
 
-#include "schema/model_generated.h"
 #include "src/backend/arm/int8/concat_int8.h"
+#include "src/backend/arm/opclib/concat.h"
+#include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
@@ -84,8 +85,8 @@ kernel::LiteKernel *CpuConcatInt8KernelCreator(const std::vector<tensor::Tensor 
   auto *kernel = new ConcatInt8CPUKernel((OpParameter *)opParameter, inputs, outputs);
   auto ret = kernel->Init();
   if (0 != ret) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
     delete kernel;
     return nullptr;
   }

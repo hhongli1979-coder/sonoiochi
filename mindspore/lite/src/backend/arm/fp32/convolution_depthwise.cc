@@ -17,7 +17,7 @@
 #include "src/backend/arm/fp32/convolution_depthwise.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/backend/arm/opclib/opclib.h"
+#include "src/backend/arm/opclib/conv_depthwise.h"
 #include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;

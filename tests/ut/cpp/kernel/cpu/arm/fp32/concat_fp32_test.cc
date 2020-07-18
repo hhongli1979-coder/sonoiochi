@@ -19,7 +19,7 @@
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 #include "mindspore/lite/src/backend/arm/fp32/concat.h"
-#include "mindspore/lite/src/backend/arm/opclib/opclib.h"
+#include "mindspore/lite/src/backend/arm/opclib/concat.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 
@@ -151,7 +151,7 @@ TEST_F(TestConcatFp32, Concat2_test_0) {
   outputs_tensor.push_back(&output0_tensor);
 
   ConcatParameter op_param;
-  op_param.op_parameter_.type = schema::PrimitiveType_Concat;
+  op_param.op_parameter_.type_ = schema::PrimitiveType_Concat;
   op_param.axis_ = 1;
   kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, schema::PrimitiveType_Concat};
   auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);

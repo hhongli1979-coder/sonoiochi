@@ -18,7 +18,7 @@
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 #include "mindspore/lite/src/backend/arm/fp32/transpose.h"
-#include "mindspore/lite/src/backend/arm/opclib/opclib.h"
+#include "mindspore/lite/src/backend/arm/opclib/transpose.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 

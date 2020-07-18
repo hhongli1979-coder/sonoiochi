@@ -21,7 +21,6 @@
 #include "ir/anf.h"
 #include "src/kernel_factory.h"
 #include "session/anf_runtime_algorithm.h"
-#include "src/backend/arm/opclib/opclib.h"
 
 namespace mindspore::kernel {
 class SplitCPUKernel : public LiteKernel {

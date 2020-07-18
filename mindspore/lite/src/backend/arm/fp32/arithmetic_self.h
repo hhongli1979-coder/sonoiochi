@@ -41,7 +41,7 @@ class ArithmeticSelfCPUKernel : public LiteKernel {
   explicit ArithmeticSelfCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                    const std::vector<tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs) {
-    switch (parameter->type) {
+    switch (parameter->type_) {
       case PrimitiveType_Abs:
         arithmeticSelf_run_ = ElementAbs;
         break;

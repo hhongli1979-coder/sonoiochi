@@ -19,7 +19,7 @@
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 #include "common/file_utils.h"
-#include "mindspore/lite/src/backend/arm/opclib/opclib.h"
+#include "mindspore/lite/src/backend/arm/opclib/fused_batchnorm.h"
 
 namespace mindspore {
 class TestFusedBatchnormFp32 : public UT::Common {

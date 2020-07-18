@@ -16,9 +16,9 @@
 
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_NHWC2NCHW_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_NHWC2NCHW_H_
+
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
-#include "src/backend/arm/opclib/opclib.h"
 #include "src/backend/arm/opclib/nhwc2nchw.h"
 
 namespace mindspore::kernel {

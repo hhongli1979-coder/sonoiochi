@@ -64,7 +64,7 @@ TEST_F(TestRangeFp32, Range_test) {
   std::vector<tensor::Tensor *> outputs_tensor;
 
   RangeParameter op_param;
-  op_param.op_parameter_.type = schema::PrimitiveType_Range;
+  op_param.op_parameter_.type_ = schema::PrimitiveType_Range;
   op_param.start_ = 23;
   op_param.limit_ = 500;
   op_param.delta_ = 7;

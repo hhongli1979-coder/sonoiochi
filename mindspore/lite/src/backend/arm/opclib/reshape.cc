@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 
-#include "src/backend/arm/opclib/opclib.h"
+#include "src/backend/arm/opclib/reshape.h"
+#include <string.h>
 
 void Reshape(float *input_ptr, float *output_ptr, size_t data_size) { memcpy(output_ptr, input_ptr, data_size); }
 

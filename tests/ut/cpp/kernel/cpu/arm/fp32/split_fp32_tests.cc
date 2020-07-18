@@ -21,7 +21,7 @@
 #include "mindspore/lite/common/utils.h"
 #include "common/file_utils.h"
 #include "mindspore/lite/src/backend/arm/fp32/split.h"
-#include "mindspore/lite/src/backend/arm/opclib/opclib.h"
+#include "mindspore/lite/src/backend/arm/opclib/split.h"
 
 namespace mindspore {
 namespace {

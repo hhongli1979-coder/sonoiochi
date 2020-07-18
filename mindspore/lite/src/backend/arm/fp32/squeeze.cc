@@ -51,7 +51,7 @@ kernel::LiteKernel *CpuSqueezeFp32KernelCreator(const std::vector<tensor::Tensor
     MS_LOG(ERROR) << "desc type is not Squeeze";
     return nullptr;
   }
-  auto *kernel = new (std::nothrow)SqueezeCPUKernel(opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) SqueezeCPUKernel(opParameter, inputs, outputs);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "New kernel fails.";
     return nullptr;
@@ -59,8 +59,8 @@ kernel::LiteKernel *CpuSqueezeFp32KernelCreator(const std::vector<tensor::Tensor
 
   auto ret = kernel->Init();
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type));
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
     delete kernel;
     return nullptr;
   }

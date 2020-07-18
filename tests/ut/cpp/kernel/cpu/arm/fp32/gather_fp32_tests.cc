@@ -44,7 +44,7 @@ TEST_F(TestGatherFp32, GatherFp32) {
   std::vector<tensor::Tensor *> outputs_tensor;
 
   GatherParameter op_param;
-  op_param.op_parameter_.type = schema::PrimitiveType_Gather;
+  op_param.op_parameter_.type_ = schema::PrimitiveType_Gather;
   op_param.axis_ = 0;
   op_param.batchDims_ = 0;
 
@@ -143,7 +143,7 @@ TEST_F(TestGatherFp32, Gather_indices) {
   std::vector<tensor::Tensor *> outputs_tensor;
 
   GatherParameter op_param;
-  op_param.op_parameter_.type = schema::PrimitiveType_Gather;
+  op_param.op_parameter_.type_ = schema::PrimitiveType_Gather;
   op_param.axis_ = 2;
   op_param.batchDims_ = 0;
 

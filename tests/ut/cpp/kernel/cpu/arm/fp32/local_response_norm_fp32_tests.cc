@@ -70,7 +70,7 @@ TEST_F(TestLocalResponseNormFp32, LocalResponseNorm_test) {
   std::vector<tensor::Tensor *> outputs_tensor;
 
   LocalResponseNormParameter op_param;
-  op_param.op_parameter_.type = schema::PrimitiveType_LocalResponseNormalization;
+  op_param.op_parameter_.type_ = schema::PrimitiveType_LocalResponseNormalization;
   op_param.depth_radius_ = 2;
   op_param.bias_ = 0;
   op_param.alpha_ = 1;

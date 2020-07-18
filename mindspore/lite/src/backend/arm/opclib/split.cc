@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 
-#include "src/backend/arm/opclib/opclib.h"
+#include "src/backend/arm/opclib/split.h"
+#include <string.h>
 
 int DoSplit(float *in_data, float **out_data, int *input_shape, SplitParameter *split_param) {
   if (in_data == nullptr || out_data == nullptr) {

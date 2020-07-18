@@ -34,7 +34,7 @@ TEST_F(TestRankFp32, RankFp32) {
   std::vector<tensor::Tensor *> outputs_tensor;
 
   OpParameter op_param;
-  op_param.type = schema::PrimitiveType_Rank;
+  op_param.type_ = schema::PrimitiveType_Rank;
 
   std::vector<float> input = {10, 11, 12, 13, 14, 15, 20, 21, 22, 23, 24, 25};
   std::vector<int> in_shape = {2, 3, 2};
