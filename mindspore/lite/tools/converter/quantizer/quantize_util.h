@@ -31,7 +31,7 @@
 
 namespace mindspore {
 namespace lite {
-inline namespace quant {
+namespace quant {
 
 static constexpr size_t UINT8_QUANTIZATION = 8;
 
@@ -58,11 +58,11 @@ class QuantStrategy {
   static const std::array<std::string, 4> mMulTypes;
 };
 
-STATUS CalQuantizationParams(std::unique_ptr<mindspore::QuantParamT> &quantParam, double mMin, double mMax,
+STATUS CalQuantizationParams(std::unique_ptr<AnfQuantParam> &quantParam, double mMin, double mMax,
                              bool narrowRange = false, int numBits = UINT8_QUANTIZATION);
 
 template <typename T>
-T QuantizeData(const float originData, const mindspore::QuantParamT *quantParam) {
+T QuantizeData(const float originData, const AnfQuantParam *quantParam) {
   MS_ASSERT(quantParam != nullptr);
   MS_ASSERT(quantParam->inited);
   const auto scale = quantParam->scale;

@@ -33,10 +33,26 @@
 
 using std::string;
 using std::vector;
+std::string kQuantInputScale = "quant_input_scale";
+std::string kQuantInputZeroPoint = "quant_input_zeroPoint";
+std::string kQuantInputMin = "quant_input_min";
+std::string kQuantInputMax = "quant_input_max";
+std::string kQuantInputNarrowRange = "quant_input_narrowRange";
+std::string kQuantInputBitNum = "quant_input_bitNum";
+
+std::string kQuantOutputScale = "quant_output_scale";
+std::string kQuantOutputZeroPoint = "quant_output_zeroPoint";
+std::string kQuantOutputMin = "quant_output_min";
+std::string kQuantOutputMax = "quant_output_max";
+std::string kQuantOutputNarrowRange = "quant_output_narrowRange";
+std::string kQuantOutputBitNum = "quant_output_bitNum";
+
+std::string kQuantType = "QuantType";
+std::string kInputTensorDataType = "InputTensorDataType";
 
 namespace mindspore {
 namespace lite {
-inline namespace quant {
+namespace quant {
 
 struct DivergInfo {
   std::vector<float> mHistogram;
@@ -532,7 +548,7 @@ STATUS PostTrainingQuantizer::DoBiasQuant(PrimitivePtr input, AnfNodePtr weight,
     auto scale = GetValue<double>(valuePtr);
     inputScales.emplace_back(scale);
   }
-  size_t sizeY = weight_param->quant_params_.size();
+  size_t sizeY = weight_param->quant_param().size();
   if (sizeX != sizeY) {
     if (sizeX > 1 && sizeY > 1) {
       MS_LOG(ERROR) << "input and filter's scale count cannot match!";
@@ -540,7 +556,7 @@ STATUS PostTrainingQuantizer::DoBiasQuant(PrimitivePtr input, AnfNodePtr weight,
     }
   }
   for (size_t i = 0; i < sizeY; i++) {
-    auto scale = weight_param->quant_params_[i]->scale;
+    auto scale = weight_param->quant_param()[i]->scale;
     filterScales.push_back(scale);
   }
   size_t size = std::max(sizeX, sizeY);
@@ -556,12 +572,12 @@ STATUS PostTrainingQuantizer::DoBiasQuant(PrimitivePtr input, AnfNodePtr weight,
     bShapeSize *= val;
   }
   // set bias quant param
-  bias_param->quant_params_.clear();
+  bias_param->quant_param().clear();
   for (size_t i = 0; i < biasScales.size(); i++) {
-    std::unique_ptr<mindspore::QuantParamT> param(new (std::nothrow) mindspore::QuantParamT());
+    std::unique_ptr<AnfQuantParam> param(new (std::nothrow) AnfQuantParam());
     param->scale = biasScales[i];
     param->zeroPoint = 0;
-    bias_param->quant_params_.emplace_back(std::move(param));
+    bias_param->quant_param().emplace_back(std::move(param));
   }
   // quant bias data
   int32_t *qDatas = new (std::nothrow) int32_t[bShapeSize];
@@ -840,7 +856,7 @@ STATUS PostTrainingQuantizer::CollectDataFrequency() {
 
 STATUS PostTrainingQuantizer::ComputeThreshold() { return this->mCalibrator->ComputeThreshold(); }
 
-STATUS PostTrainingQuantizer::DoQuantize() {
+STATUS PostTrainingQuantizer::DoQuantize(FuncGraphPtr funcGraph) {
   MS_LOG(INFO) << "start to parse config file";
   STATUS status = PreProcess();
   if (status != RET_OK) {

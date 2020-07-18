@@ -25,7 +25,7 @@ using std::vector;
 
 namespace mindspore {
 namespace lite {
-inline namespace quant {
+namespace quant {
 const std::array<std::string, 4> QuantStrategy::mConvTypes = {
   {"Conv2D", "DeConv2D", "DepthwiseConv2D", "DeDepthwiseConv2D"}};
 const std::array<std::string, 4> QuantStrategy::mMulTypes = {{"Mul", "MatMul", "BatchMatMul", "FullConnection"}};
@@ -73,6 +73,7 @@ bool QuantStrategy::CanConvOpQuantized(AnfNodePtr &node) const {
     MS_LOG(ERROR) << "channel less mConvWeightQuantChannelThreshold!" << weight_shape->shape()[1];
     return false;
   }
+
   return true;
 }
 
@@ -156,7 +157,7 @@ void CalFakeNode(AnfNodePtr &inTensor) {
   // }
 }
 
-STATUS CalQuantizationParams(std::unique_ptr<QuantParamT> &quantParam, double mMin, double mMax, bool narrowRange,
+STATUS CalQuantizationParams(std::unique_ptr<AnfQuantParam> &quantParam, double mMin, double mMax, bool narrowRange,
                              int numBits) {
   MS_ASSERT(quantParam != nullptr);
   if (mMin > 0.0f) {
@@ -227,6 +228,7 @@ STATUS QuantFilter(ParamValueLitePtr &weightPtr, QuantType quantType, size_t bit
   size_t oneFilterSize = shapeSize / channels;
   auto *rawDatas = reinterpret_cast<const float *>(weightPtr->tensor_addr());
 
+  weightPtr->quant_param().clear();
   vector<uint8_t> qDatas(shapeSize);
   for (uint32_t i = 0; i < channels; i++) {
     float min = 0;
@@ -236,7 +238,7 @@ STATUS QuantFilter(ParamValueLitePtr &weightPtr, QuantType quantType, size_t bit
       min = std::min(min, rawDatas[j + i * oneFilterSize]);
       max = std::max(max, rawDatas[j + i * oneFilterSize]);
     }
-    std::unique_ptr<QuantParamT> quantParam = std::unique_ptr<QuantParamT>(new QuantParamT);
+    std::unique_ptr<AnfQuantParam> quantParam = std::unique_ptr<AnfQuantParam>(new AnfQuantParam);
     STATUS status = CalQuantizationParams(quantParam, min, max, false, bitNum);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "CalQuantizationParams failed" << status;
@@ -248,8 +250,8 @@ STATUS QuantFilter(ParamValueLitePtr &weightPtr, QuantType quantType, size_t bit
       auto qData = QuantizeData<uint8_t>(rawData, quantParam.get());
       qDatas[j + i * oneFilterSize] = qData;
     }
-    quantParam->numBits = bitNum;
-    weightPtr->quant_params_.emplace_back(std::move(quantParam));
+
+    weightPtr->set_quant_param(quantParam);
   }
   auto ret = memcpy_s(const_cast<float*>(rawDatas), weightPtr->tensor_size(), qDatas.data(), shapeSize * sizeof(uint8_t));
   if (ret != EOK) {
@@ -271,13 +273,21 @@ STATUS PostBitPack(float *weight, size_t shapeSize, size_t bitNum) {
     if (bitNum < 8 && bitNum > 1) {
         BitPack weight_bitpack(bitNum);
         weight_bitpack.BitPacking(qDatas, qDatas_packed);
-        memcpy_s(rawDatas, shapeSize, &qDatas_packed[0], shapeSize);
+        if (0 != memcpy_s(rawDatas, shapeSize, &qDatas_packed[0], shapeSize)) {
+          MS_LOG(ERROR) << "PostBitPack memcpy_s qDatas_packed failed";
+          return RET_ERROR;
+        }
     } else if (bitNum == 8) {
-        memcpy_s(rawDatas, shapeSize, &qDatas[0], shapeSize);
+        if (0 != memcpy_s(rawDatas, shapeSize, &qDatas[0], shapeSize)) {
+          MS_LOG(ERROR) << "PostBitPack memcpy_s qDatas failed";
+          return RET_ERROR;
+        }
     } else {
         MS_LOG(ERROR) << "bitNum must be between 0 and 8 : " << bitNum;
         return RET_ERROR;
     }
+
+    return RET_OK;
 }
 }  // namespace quant
 }  // namespace lite

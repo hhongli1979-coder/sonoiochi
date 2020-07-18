@@ -27,7 +27,7 @@
 
 namespace mindspore {
 namespace lite {
-inline namespace quant {
+namespace quant {
 class WeightQuantizer : public Quantizer {
  public:
   WeightQuantizer(FuncGraphPtr graph, const std::string& weightSize,
@@ -35,7 +35,7 @@ class WeightQuantizer : public Quantizer {
 
   ~WeightQuantizer() = default;
 
-  STATUS DoQuantize() override;
+  STATUS DoQuantize(FuncGraphPtr funcGraph) override;
   STATUS DoConvQuantize(std::vector<AnfNodePtr> &nodes);
   STATUS DoMulQuantize(std::vector<AnfNodePtr> &nodes);
 

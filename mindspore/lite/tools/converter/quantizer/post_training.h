@@ -28,7 +28,7 @@
 
 namespace mindspore {
 namespace lite {
-inline namespace quant {
+namespace quant {
 class Calibrator;
 
 struct MaxMin{
@@ -57,7 +57,7 @@ class PostTrainingQuantizer : public Quantizer {
 
     ~PostTrainingQuantizer() = default;
 
-    STATUS DoQuantize();
+    STATUS DoQuantize(FuncGraphPtr funcGraph);
 
     size_t bitNum;
   private:
