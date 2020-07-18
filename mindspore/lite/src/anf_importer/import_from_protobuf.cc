@@ -720,6 +720,10 @@ int AnfImporterFromProtobuf::Import() {
 
 onnx::ModelProto *AnfImporterFromProtobuf::ReadOnnxFromBinary(const std::string &model_path) {
   std::unique_ptr<char> onnx_file(new (std::nothrow) char[PATH_MAX]{0});
+  if (realpath(model_path.c_str(), onnx_file.get()) == nullptr) {
+    MS_LOG(ERROR) << "open file failed."
+    return nullptr;
+  }
   int fd = open(onnx_file.get(), O_RDONLY);
   google::protobuf::io::FileInputStream input(fd);
   google::protobuf::io::CodedInputStream code_input(&input);
