@@ -61,6 +61,13 @@ class ParamValueLite : public ParamValue {
   void set_tensor_type(TypeId type_id) { type_id_ = type_id; }
 
   std::vector<std::unique_ptr<QuantParamT>> quant_params_;
+  int tensor_shape_size() const {
+    int size = 1;
+    for (auto val : tensor_shape_) {
+      size *= val;
+    }
+    return size;
+  }
 
  private:
   void *tensor_addr_;

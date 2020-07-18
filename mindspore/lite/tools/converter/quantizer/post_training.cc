@@ -199,6 +199,7 @@ STATUS UpdateHistogram(std::vector<float> data, std::vector<int64_t> shape) {
       }
     }
     this->mBestT = threshold;
+    return RET_OK;
   }
 
   std::pair<CNodePtr, float> GetScale() {
@@ -492,6 +493,10 @@ STATUS PostTrainingQuantizer::DoQuantOutput(double scale, int zeropoint, struct 
 STATUS PostTrainingQuantizer::DoWeightQuant(AnfNodePtr node) {
 //  const vector<int> dims = filter->dims;
   //perlayer
+  if (!node->isa<Parameter>()) {
+    MS_LOG(ERROR) << "not a parameter";
+    return RET_PARAM_INVALID;
+  }
   auto parameter = std::dynamic_pointer_cast<Parameter>(node);
   ParamValueLitePtr paramValue = std::dynamic_pointer_cast<ParamValueLite>(parameter->default_param());
   auto status = QuantFilter(paramValue, QuantType_PostTraining, bitNum);
@@ -523,7 +528,7 @@ STATUS PostTrainingQuantizer::DoBiasQuant(PrimitivePtr input, AnfNodePtr weight,
   vector<double> biasScales;
   size_t sizeX = 1;
   for (size_t i = 0; i < sizeX; i++) {
-    auto valuePtr = input->GetAttr("quant_input_scale");
+    auto valuePtr = input->GetAttr(kQuantInputScale);
     auto scale = GetValue<double>(valuePtr);
     inputScales.emplace_back(scale);
   }
@@ -627,7 +632,7 @@ STATUS PostTrainingQuantizer::QuantNode() {
   for (auto &cnode : cnodes) {
     PrimitivePtr p = GetCNodePrimitive(cnode);
     if (inputQNodes.find(cnode) == inputQNodes.end()) {
-      p->AddAttr("QuantType", MakeValue((int)QuantType_QUANT_NONE));
+      p->AddAttr(kQuantType, MakeValue((int)QuantType_QUANT_NONE));
       continue;
     }
     auto inputVec = cnode->inputs();
@@ -635,7 +640,7 @@ STATUS PostTrainingQuantizer::QuantNode() {
     MS_LOG(INFO) << "OpName: " << opName;
     if (inputVec.size() <= 3 && opName != "Conv2D" && opName != "DepthwiseConv2D") {
       //int32_t qnodeOutputZeropoint = outputZeropoint[cnode];
-      p->AddAttr("InputTensorDataType", MakeValue((int)kNumberTypeUInt8));
+      p->AddAttr(kInputTensorDataType, MakeValue((int)kNumberTypeUInt8));
     } else {
       // do input quant
       double scale = inputQNodes[cnode];
@@ -654,8 +659,9 @@ STATUS PostTrainingQuantizer::QuantNode() {
     double OutputScale = outputQNodes[cnode];
     int32_t OutputZeropoint = outputZeropoint[cnode];
     DoQuantOutput(OutputScale, OutputZeropoint, &outputMinMax[cnode], p);
-    p->AddAttr("QuantType", MakeValue((int)QuantType_PostTraining));
+    p->AddAttr(kQuantType, MakeValue((int)QuantType_PostTraining));
   }
+  return RET_OK;
 }
 
 STATUS PostTrainingQuantizer::UpdateDivergInverval() {
