@@ -57,7 +57,8 @@ do
     --checkpoint_path="" \
     --save_checkpoint_steps=2500 \
     --save_checkpoint_num=30 \
-    --data_path=$DATA_PATH > log.txt 2>&1 &
+    --data_path=$DATA_PATH \
+    --num_samples=0 > log.txt 2>&1 &
     cd ../
 done
 cd ..
