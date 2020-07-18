@@ -1,9 +1,5 @@
-file(GLOB_RECURSE OPS_SRC ${CMAKE_CURRENT_SOURCE_DIR}/ops/*.cc)
-
 set(LITE_SRC
-        ${OPS_SRC}
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/graph_util.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/backend/arm/opclib/pack.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/allocator.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/runtime_api.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/thread_pool.cc
@@ -72,12 +68,13 @@ if (SUPPORT_GPU)
             )
 endif ()
 
-set(LITE_SRC
-        ${LITE_SRC}
-        ${KERNEL_SRC})
-
 add_library(mindspore-lite SHARED ${LITE_SRC})
-target_link_libraries(mindspore-lite anf_mid ${SECUREC_LIBRARY})
+target_link_libraries(mindspore-lite
+        anf_mid_
+        cpu_kernel_mid_
+        ops_mid_
+        ${SECUREC_LIBRARY})
 
 add_subdirectory(backend/arm)
+add_subdirectory(ops)
 

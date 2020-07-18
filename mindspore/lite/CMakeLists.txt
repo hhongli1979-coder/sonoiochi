@@ -73,7 +73,7 @@ if (BUILD_DEVICE)
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/test)
 endif()
 
-add_library(anf_mid
+add_library(anf_mid_ OBJECT
         ${SRC_DIR}/gvar/typeid_manager.cc
         ${SRC_DIR}/gvar/logging_level.cc
         ${SRC_DIR}/ir/meta_tensor.cc

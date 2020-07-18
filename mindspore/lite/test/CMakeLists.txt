@@ -202,4 +202,4 @@ endif ()
 
 
 add_executable(lite-test ${TEST_SRC})
-target_link_libraries(lite-test dl anf_mid ${SECUREC_LIBRARY} ${GTEST_LIBRARY})
+target_link_libraries(lite-test dl anf_mid_ ${SECUREC_LIBRARY} ${GTEST_LIBRARY})
