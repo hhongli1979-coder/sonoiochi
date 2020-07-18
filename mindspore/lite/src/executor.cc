@@ -58,6 +58,12 @@ int Executor::Run(std::vector<tensor::Tensor *> &inputs, std::vector<tensor::Ten
       return ret;
     }
 
+    MS_LOG(ERROR) << "Run kernel " << kernel->Name() << " output : ";
+    auto kernel_outputs = kernel->GetOutputs();
+    for (auto kernel_output : kernel_outputs) {
+      MS_LOG(ERROR) << kernel_output->ToString();
+    }
+
     if (after != nullptr) {
       if (!after(kernel->GetInputs(), kernel->GetOutputs(), callbackParam)) {
         MS_LOG(ERROR) << "run kernel after_callback failed, name: " << kernel->Name();

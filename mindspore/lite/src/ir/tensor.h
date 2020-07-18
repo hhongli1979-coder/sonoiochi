@@ -120,6 +120,8 @@ class Tensor : public MetaTensor {
 
   std::vector<tensor::QuantArg> GetQuantParams() const { return this->quant_params; }
 
+  std::string ToString() const override;
+
  protected:
   void *data_ = nullptr;
   void *device_data_ = nullptr;
