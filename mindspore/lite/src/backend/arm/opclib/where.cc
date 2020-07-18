@@ -14,15 +14,16 @@
  * limitations under the License.
  */
 #include "src/backend/arm/opclib/where.h"
+#include <string.h>
 #include <math.h>
 
-void Where(bool *input, float *input1, float *input2, float *output, int number) {
+void Where(bool *input, float *input1, float *input2, float *output, int inputnum, int input1num, int input2num,
+           int number) {
   for (int i = 0; i < number; ++i) {
-    if(input[i] == true) {
-      output[i] = input1[i];
-    }
-    else {
-      output[i] = input2[i];
+    if (input[inputnum > 1 ? i : 0] == true) {
+      output[i] = input1[input1num > 1 ? i : 0];
+    } else {
+      output[i] = input2[input2num > 1 ? i : 0];
     }
   }
 }

@@ -18,6 +18,12 @@
 
 #include "src/backend/arm/opclib/op_base.h"
 
-void Where(bool *input, float *input1, float *input2, float *output, int number);
+struct Where {
+  OpParameter op_parameter_;
+
+};
+
+void Where(bool *input, float *input1, float *input2, float *output, int inputnum, int input1num, int input2num,
+           int number);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_WHERE_H_

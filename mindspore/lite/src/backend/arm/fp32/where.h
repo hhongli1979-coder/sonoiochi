@@ -20,16 +20,15 @@
 
 namespace mindspore::kernel {
 class WhereCPUKernel : public LiteKernel {
- public: 
+ public:
   WhereCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                const std::vector<tensor::Tensor *> &outputs) : LiteKernel(parameter, inputs, outputs) {}
+                 const std::vector<tensor::Tensor *> &outputs)
+      : LiteKernel(parameter, inputs, outputs) {}
 
   ~WhereCPUKernel() = default;
 
   int Init() override;
-  int ReSize() override {
-    return 0;
-  };
+  int ReSize() override { return 0; };
   int Run() override;
 };
 }  // namespace mindspore::kernel
