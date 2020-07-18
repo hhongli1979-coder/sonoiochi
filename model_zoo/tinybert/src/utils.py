@@ -19,6 +19,7 @@ import os
 from mindspore import Tensor
 from mindspore import log as logger
 from mindspore.train.callback import Callback
+from mindspore.train.model import Model
 from mindspore.train.serialization import _exec_save_checkpoint
 from .assessment_method import Accuracy
 
@@ -80,13 +81,14 @@ class EvalCallBack(Callback):
         if cb_params.cur_step_num % self.dataset.get_dataset_size() == 0:
             callback = Accuracy()
             columns_list = ["input_ids", "input_mask", "segment_ids", "label_ids"]
+            self.network.set_train(False)
+            model = Model(self.network)
             for data in self.dataset.create_dict_iterator():
                 input_data = []
                 for i in columns_list:
                     input_data.append(Tensor(data[i]))
                 input_ids, input_mask, token_type_id, label_ids = input_data
-                self.network.set_train(False)
-                logits = self.network(input_ids, input_mask, token_type_id)
+                logits = model.predict(input_ids, input_mask, token_type_id, label_ids)
                 callback.update(logits[3], label_ids)
             acc = callback.acc_num / callback.total_num
             with open("./eval.log", "a+") as f:
