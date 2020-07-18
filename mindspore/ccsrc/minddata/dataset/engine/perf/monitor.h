@@ -22,10 +22,10 @@
 #include <vector>
 #include "minddata/dataset/util/status.h"
 #include "minddata/dataset/engine/perf/profiling.h"
+#include "minddata/dataset/engine/execution_tree.h"
 
 namespace mindspore {
 namespace dataset {
-class ExecutionTree;
 class Monitor {
  public:
   // Monitor object constructor

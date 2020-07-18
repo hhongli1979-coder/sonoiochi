@@ -21,12 +21,12 @@
 #include <nlohmann/json.hpp>
 #include "minddata/dataset/engine/perf/profiling.h"
 #include "minddata/dataset/engine/datasetops/dataset_op.h"
+#include "minddata/dataset/engine/execution_tree.h"
 
 using json = nlohmann::json;
 
 namespace mindspore {
 namespace dataset {
-class ExecutionTree;
 
 // Connector size sampling samples the output connector size of each op in the pipeline.
 // It support JSON serialization for external usage.
