@@ -67,7 +67,7 @@ int SubGraphOpenCLKernel::Run() {
   }
 
   lite::Executor executor;
-  executor.Run(nodes_, allocator_);
+  executor.Run(inputs_, outputs_, nodes_, allocator_);
 
   for (auto &tensor : outputs_) {
     void *data = allocator_->MapBuffer(tensor->Data(), CL_MAP_READ, nullptr, true);

@@ -16,6 +16,8 @@
 
 #include "src/kernel_registry.h"
 #include "src/runtime/opencl/opencl_runtime.h"
+#include "src/backend/arm/fp32/convolution_depthwise.h"
+#include "src/backend/arm/opclib/pack.h"
 #include "src/backend/opencl/kernel/depthwise_conv2d.h"
 #include "src/backend/opencl/cl/fp16/depthwise_conv2d_fp16.cl.inc"
 
@@ -35,9 +37,37 @@ int DepthwiseConv2dOpenCLKernel::Init() {
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   ocl_runtime->LoadSource(program_name, source);
   ocl_runtime->BuildKernel(kernel_, program_name, kernel_name, build_options);
+  this->InitBuffer();
   return 0;
 }
 int DepthwiseConv2dOpenCLKernel::InitBuffer() {
+  auto conv_param_ = (ConvParameter*) opParameter;
+  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
+  lite::OpenCLAllocator *allocator = dynamic_cast<lite::OpenCLAllocator *>(ocl_runtime->GetAllocator());
+
+  // weight: o, h, w, i; o == group, i == 1
+  auto origin_weight = reinterpret_cast<FLOAT_t *>(inputs_.at(kWeightIndex)->Data());
+  int CO4 = UP_DIV(conv_param_->output_channel_, C4NUM);
+  int pack_weight_size = C4NUM * CO4 * conv_param_->kernel_h_ * conv_param_->kernel_w_;
+  packed_weight_ = reinterpret_cast<FLOAT_t *>(allocator->Malloc(pack_weight_size * sizeof(FLOAT_t)));
+  memset(packed_weight_, 0, pack_weight_size * sizeof(FLOAT_t));
+
+  int plane = conv_param_->kernel_h_ * conv_param_->kernel_w_;
+#ifdef ENABLE_FP16
+  PackNHWCToNHWC4Fp16(origin_weight, packed_weight_, 1, plane, 1);
+#else
+  PackNHWCToNHWC4Fp32(origin_weight, packed_weight_, 1, plane, 1);
+#endif
+
+  // init bias
+  if (inputs_.size() == kInputSize2) {
+    bias_data_ = reinterpret_cast<FLOAT_t *>(allocator->Malloc(C4NUM * CO4 * sizeof(FLOAT_t)));
+    memset(bias_data_, 0, C4NUM * CO4 * sizeof(FLOAT_t));
+    auto ori_bias = reinterpret_cast<FLOAT_t *>(inputs_.at(kBiasIndex)->Data());
+    memcpy(bias_data_, ori_bias, conv_param_->output_channel_ * sizeof(FLOAT_t));
+  } else {
+    MS_ASSERT(inputs_.size() == kInputSize1);
+  }
   return 0;
 }
 int DepthwiseConv2dOpenCLKernel::ReSize() {
@@ -46,11 +76,12 @@ int DepthwiseConv2dOpenCLKernel::ReSize() {
 
 int DepthwiseConv2dOpenCLKernel::Run() {
 
-  uint32_t element_num = outputs_[0]->ElementsNum();
+  auto parameter_ = (ConvParameter*) opParameter;
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   lite::OpenCLAllocator *allocator = dynamic_cast<lite::OpenCLAllocator *>(ocl_runtime->GetAllocator());
-  std::vector<size_t> global = {element_num};
-  std::vector<size_t> local = {32};
+  size_t CO4 = UP_DIV(parameter_->output_channel_, C4NUM);
+  std::vector<size_t> global = {(size_t)parameter_->output_w_, (size_t)parameter_->output_h_, CO4};
+  std::vector<size_t> local = {1, 1, 1};
 
   cl::Buffer *src_data = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(inputs_[0]->Data()));
   cl::Buffer *filters = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(inputs_[1]->Data()));
@@ -61,8 +92,9 @@ int DepthwiseConv2dOpenCLKernel::Run() {
   cl_int2 stride = {parameter_->stride_h_, parameter_->stride_w_};
   cl_int2 padding = {parameter_->pad_h_, parameter_->pad_w_};
   cl_int2 dilation = {parameter_->dilation_h_, parameter_->dilation_w_};
-  cl_int4 src_size = {parameter_->input_batch_, parameter_->input_channel_, parameter_->input_h_, parameter_->input_w_};
-  cl_int4 dst_size = {parameter_->output_batch_, parameter_->output_channel_, parameter_->output_h_, parameter_->output_w_};
+  cl_int4 src_size = {parameter_->input_w_, parameter_->input_h_, parameter_->input_channel_, parameter_->input_batch_};
+  cl_int4 dst_size = {(cl_int)parameter_->output_w_, (cl_int)parameter_->output_h_, (cl_int)CO4,
+                      (cl_int)parameter_->output_batch_};
   kernel_.setArg(0, *src_data);
   kernel_.setArg(1, *filters);
   kernel_.setArg(2, *biases);

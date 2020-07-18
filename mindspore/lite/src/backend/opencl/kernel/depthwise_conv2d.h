@@ -23,6 +23,11 @@
 #include "src/backend/arm/opclib/conv_parameter.h"
 #include "src/runtime/opencl/opencl_runtime.h"
 
+#ifdef ENABLE_FP16
+using FLOAT_t = float16_t;
+#else
+using FLOAT_t = float;
+#endif
 
 namespace mindspore::kernel {
 
@@ -30,16 +35,8 @@ class DepthwiseConv2dOpenCLKernel : public LiteKernel {
  public:
   explicit DepthwiseConv2dOpenCLKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                        const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {
-    parameter_ = (ConvParameter *)parameter;
-  };
-  ~DepthwiseConv2dOpenCLKernel() override {
-    if (parameter_ != nullptr) {
-      delete parameter_;
-      parameter_ = nullptr;
-    }
-    opParameter = nullptr;
-  };
+      : LiteKernel(parameter, inputs, outputs) {};
+  ~DepthwiseConv2dOpenCLKernel() override {};
   void InitKernel(const CNodePtr &kernel_node);
 
   int Init() override;
@@ -48,7 +45,8 @@ class DepthwiseConv2dOpenCLKernel : public LiteKernel {
   int InitBuffer();
 
  private:
-  ConvParameter *parameter_;
+  FLOAT_t *packed_weight_;
+  FLOAT_t *bias_data_;
   cl::Kernel kernel_;
 };
 }  // namespace mindspore::kernel
