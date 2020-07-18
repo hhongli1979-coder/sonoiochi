@@ -721,3 +721,6 @@ table SquaredDifference {
 
 table TupleGetItem {
 }
+
+table Where{
+}

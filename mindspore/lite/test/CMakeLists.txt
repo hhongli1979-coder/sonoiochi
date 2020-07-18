@@ -155,6 +155,7 @@ set(TEST_SRC
         ${TEST_DIR}/device/cpu/arm/infer_test.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/floor_fp32_test.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/pad_fp32_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/where_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/transpose_fp32_test.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/split_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/squeeze_fp32_tests.cc
