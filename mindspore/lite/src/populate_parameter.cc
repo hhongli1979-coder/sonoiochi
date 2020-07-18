@@ -263,6 +263,26 @@ ArithmeticParameter *PopulateArithmetic(const schema::Primitive *primitive) {
   return parameter;
 }
 
+ArithmeticParameter *PopulateEltwiseParam(const schema::Primitive *primitive) {
+  ArithmeticParameter *parameter = new ArithmeticParameter();
+  auto eltwise = primitive->value_as_Eltwise();
+  switch (eltwise->mode()) {
+    case schema::EltwiseMode_PROD:
+      parameter->op_parameter.type_ = schema::PrimitiveType_Mul;
+      break;
+    case schema::EltwiseMode_SUM:
+      parameter->op_parameter.type_ = schema::PrimitiveType_Add;
+      break;
+    case schema::EltwiseMode_MAXIMUM:
+      parameter->op_parameter.type_ = schema::PrimitiveType_Maximum;
+      break;
+    default:
+      delete parameter;
+      return nullptr;
+  }
+  return parameter;
+}
+
 ArithmeticSelfParameter *PopulateArithmeticSelf(const schema::Primitive *primitive) {
   ArithmeticSelfParameter *parameter = new ArithmeticSelfParameter();
   parameter->op_parameter_.type_ = primitive->value_type();
@@ -531,6 +551,8 @@ OpParameter *PopulateParameter(const schema::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulateArithmetic(primitive));
     case schema::PrimitiveType_BiasAdd:
       return reinterpret_cast<OpParameter *>(new ArithmeticParameter());
+    case schema::PrimitiveType_Eltwise:
+      return reinterpret_cast<OpParameter *>(PopulateEltwiseParam(primitive));
     case schema::PrimitiveType_ExpandDims:
       return reinterpret_cast<OpParameter *>(PopulateExpandDimsParam(primitive));
     case schema::PrimitiveType_Abs:
