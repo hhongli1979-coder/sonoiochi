@@ -1,26 +1,36 @@
-__kernel void SoftMax(__read_only image2d_t input,
-                      __write_only image2d_t output,
-                      int4 input_size) {
-  int X = get_global_id(0);
-  int Y = get_global_id(1);
+#define SLICES 4
 
-  if (X >= input_size.x || Y >= input_size.y) {
-    return;
-  }
+int DivideRoundUp(int n, int div)
+{
+    int q = n / div;
+    return n % div == 0 ? q : q + 1;
+}
+
+__kernel void SoftMax(__global float4 *input,
+                      __global float4 *output,
+                      const int4 input_shape) {
+  int X = get_global_id(0); // width
+  int Y = get_global_id(1); // height
+  int N = input_shape.x;
+  int H = input_shape.y;
+  int W = input_shape.z;
+  int C = input_shape.w;
+
+  if (X >= W || Y >= H) return;
 
   float sum = 0.0f;
-  for (int d = 0; d < input_size.w; ++d) {
-    float4 t = read_imagef(input, (int2)((X), (Y) * 4 + (d)));
+  for (int d = 0; d < DivideRoundUp(C, SLICES); ++d) {
+    float4 t = input[(Y * W + X * H) * C + d];
     sum += exp(t.x);
-    if (d * 4 + 1 < input_size.z) sum += exp(t.y);
-    if (d * 4 + 2 < input_size.z) sum += exp(t.z);
-    if (d * 4 + 3 < input_size.z) sum += exp(t.w);
+    if (d * 4 + 1 < C) sum += exp(t.y);
+    if (d * 4 + 2 < C) sum += exp(t.z);
+    if (d * 4 + 3 < C) sum += exp(t.w);
   }
 
-  for (int d = 0; d < input_size.w; ++d) {
-    float4 t = read_imagef(input, (int2)((X), (Y) * 4 + (d)));
+  for (int d = 0; d < DivideRoundUp(C, SLICES); ++d) {
+    float4 t = input[(Y * W + X * H) * C + d];
     t = exp(t) / sum;
     float4 result = convert_float4(t);
-    write_imagef(output, (int2)((X), (Y) * 4 + (d)), result);
+    output[(Y * W + X * H) * C + d] = result;
   }
 }

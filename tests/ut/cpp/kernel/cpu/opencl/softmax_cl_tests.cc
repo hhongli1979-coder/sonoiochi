@@ -32,18 +32,23 @@ namespace mindspore {
 
 class TestSoftmaxOpenCL : public UT::Common {};
 
+    void InitSoftaxParam(SoftmaxParameter *param) {
+        param->axis_ = -1;
+    }
 
 TEST_F(TestSoftmaxOpenCL, SoftmaxFp32) {
+        std::cout << "======" << std::endl;
   MS_LOG(INFO) << "start TEST_F TestSoftmaxOpenCL";
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   ocl_runtime->Init();
 
   MS_LOG(INFO) << "create SoftmaxParameter";
   auto param = new SoftmaxParameter();
+        InitSoftaxParam(param);
 
   MS_LOG(INFO) << "create Tensors";
-  std::vector<int> shape_in = {1, 2, 1, 2};
-  std::vector<int> shape_out = {1, 2, 1, 2};
+  std::vector<int> shape_in = {1, 2, 2, 1};
+  std::vector<int> shape_out = {1, 2, 2, 1};
   auto data_type = kNumberTypeFloat32;
   auto tensorType = schema::NodeType_ValueNode;
   tensor::Tensor *tensor_in = new tensor::Tensor(data_type, shape_in, schema::Format_NCHW, tensorType);
@@ -74,21 +79,23 @@ TEST_F(TestSoftmaxOpenCL, SoftmaxFp32) {
 
   MS_LOG(INFO) << "==================output data=================";
   float *output_data = reinterpret_cast<float *>(tensor_out->Data());
+  size_t output_size = tensor_out->Size();
+
+
   printf("output:");
-  for (int i = 0; i < 10; i++) {
+  for (int i = 0; i < 4; i++) {
     printf("%.3f ", output_data[i]);
   }
   printf("\n");
-  size_t output_size = tensor_out->Size();
-  const float expect[4] = {1.0f / 3.0f, 2.0f / 3.0f, 3.0f / 7.0f, 4.0f / 7.0f};
+  float expect[4] = {1.0f, 2.0f, 3.0f, 4.0f};
 
-  for (int i = 0; i < tensor_out->ElementsNum(); ++i)
-    if (std::fabs(output_data[i] - expect[i]) > 1e-5) {
-      printf("idx[%d] except=%.3f output=%.3f", i, expect[i], output_data[i]);
-    }
-  printf("test all close OK!\n");
-  // lite::CompareOutput(output_data, expect);
-  // TODO release
+  for (int i = 0; i < tensor_out->ElementsNum(); ++i) {
+      if (std::fabs(output_data[i] - expect[i]) > 1e-5) {
+          printf("idx[%d] except=%.3f output=%.3f .", i, expect[i], output_data[i]);
+      }
+  }
+  printf("\nTest all close OK for %zu!\n", output_size);
+  lite::CompareOutputData(output_data, expect, 4);
 }
 
 }  // namespace mindspore

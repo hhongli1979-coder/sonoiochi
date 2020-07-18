@@ -30,6 +30,11 @@ int SoftmaxOpenCLKernel::Init() {
   std::string source = kernel_source_fp32;
   std::string program_name = "SoftMax";
   std::string kernel_name = "SoftMax";
+  if (parameter_->axis_ != -1 && parameter_->axis_ != 3) {
+    MS_LOG(ERROR) << "Init `Softmax` kernel failed: Unsupported axis: " << parameter_->axis_;
+    return -1;
+  }
+
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   ocl_runtime->LoadSource(program_name, source);
   ocl_runtime->BuildKernel(kernel_, program_name, kernel_name, build_options);
@@ -42,19 +47,19 @@ int SoftmaxOpenCLKernel::ReSize() { return 0; }
 int SoftmaxOpenCLKernel::Run() {
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   lite::OpenCLAllocator *allocator = dynamic_cast<lite::OpenCLAllocator *>(ocl_runtime->GetAllocator());
-  // NHWC
-  const int grid_x = inputs_[0]->shape()[2] * inputs_[0]->shape()[0]; // W * N
-  const int grid_y = inputs_[0]->shape()[1]; // H
-  const int grid_z = 1;
-  std::vector<size_t> global = {(uint32_t)grid_x, (uint32_t)grid_y, (uint32_t)grid_z};
+
+  // global and local workers
+  const uint32_t grid_x = inputs_[0]->shape()[2]; // W
+  const uint32_t grid_y = inputs_[0]->shape()[1]; // H
+  const uint32_t grid_z = 1;
+  std::vector<size_t> global = {grid_x, grid_y, grid_z};
   std::vector<size_t> local = {1, 1, 1};
 
   // input and output
   cl::Buffer *input = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(inputs_[0]->Data()));
   cl::Buffer *output = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(outputs_[0]->Data()));
-  // input size (H, W, C, C/4)
-  cl_int4 input_size = {inputs_[0]->shape()[1], inputs_[0]->shape()[2],
-                        inputs_[0]->shape()[3], inputs_[0]->shape()[3]/4};
+  cl_int4 input_size = {inputs_[0]->shape()[0], inputs_[0]->shape()[1],
+                        inputs_[0]->shape()[2], inputs_[0]->shape()[3]};
   kernel_.setArg(0, *input);
   kernel_.setArg(1, *output);
   kernel_.setArg(2, input_size);
