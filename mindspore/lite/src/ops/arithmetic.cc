@@ -29,9 +29,9 @@ int Arithmetic::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<te
     MS_LOG(ERROR) << "The number of output must be " << kSingleNum;
     return RET_INPUT_TENSOR_ERROR;
   }
-  auto input0 = inputs_.front();
+  auto input0 = inputs_[0];
   MS_EXCEPTION_IF_NULL(input0);
-  auto input1 = inputs_.front();
+  auto input1 = inputs_[1];
   MS_EXCEPTION_IF_NULL(input1);
   auto output = outputs_.front();
   MS_EXCEPTION_IF_NULL(output);

@@ -339,13 +339,17 @@ int WeightFormatPass::NonQuantDataFormatTrans(GraphNode *graphNode) {
     MS_LOG(ERROR) << "weight tensor data should be float";
     //    return -1;
   }
-  STATUS status;
+  STATUS status=RET_OK;
   if (opType == PrimitiveType_Conv2D) {         // weight should be KCHW
     if (weightTensor->format == Format_KCHW) {  // from caffe or onnx or ms
       status = TransFilterFormat<float>(weightTensor.get(), kKCHW2KHWC);
     } else if (weightTensor->format == Format_KHWC) {
       status = RET_OK;
-    } else {
+    } else if (weightTensor->format == Format_CHWK) {
+      MS_LOG(ERROR) << "Unsupported weightTensor format todo: " << weightTensor->format;
+      return -1;
+      // status = TransFilterFormat<float>(weightTensor.get(), kCHWK2KHWC);
+    }else {
       MS_LOG(ERROR) << "Unsupported weightTensor format: " << weightTensor->format;
       return -1;
     }
@@ -362,7 +366,11 @@ int WeightFormatPass::NonQuantDataFormatTrans(GraphNode *graphNode) {
       status = TransFilterFormat<float>(weightTensor.get(), kCKHW2KHWC);
     } else if (weightTensor->format == Format_KCHW) {
       status = TransFilterFormat<float>(weightTensor.get(), kKCHW2KHWC);
-    } else {
+    } else if (weightTensor->format == Format_CHWK) {
+      MS_LOG(ERROR) << "Unsupported weightTensor format todo: " << weightTensor->format;
+      return -1;
+      // status = TransFilterFormat<float>(weightTensor.get(), kCHWK2KHWC);
+    }else {
       MS_LOG(ERROR) << "Unsupported weightTensor format: " << weightTensor->format;
       return -1;
     }

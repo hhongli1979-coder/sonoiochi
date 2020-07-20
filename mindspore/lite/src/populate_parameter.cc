@@ -312,6 +312,13 @@ ArithmeticParameter *PopulateArithmetic(const lite::Primitive *primitive) {
   }
   parameter->op_parameter.type_ = primitive->Type();
   parameter->broadcasting_ = ((lite::Arithmetic *)primitive)->broadcasting();
+  parameter->ndim_ = ((lite::Arithmetic *)primitive)->ndims();
+  auto tmp_shape = ((lite::Arithmetic *)primitive)->InShape0();
+  (void)memcpy(parameter->in_shape0_,static_cast<void*>(tmp_shape.data()),tmp_shape.size()*sizeof(int));
+  tmp_shape = ((lite::Arithmetic *)primitive)->InShape1();
+  (void)memcpy(parameter->in_shape1_,static_cast<void*>(tmp_shape.data()),tmp_shape.size()*sizeof(int));
+  tmp_shape = ((lite::Arithmetic *)primitive)->OutputShape();
+  (void)memcpy(parameter->out_shape_,static_cast<void*>(tmp_shape.data()),tmp_shape.size()*sizeof(int)); 
   return parameter;
 }
 

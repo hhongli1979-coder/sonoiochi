@@ -114,7 +114,7 @@ STATUS TfliteDepthwiseConv2DParser::Parse(const std::unique_ptr<tflite::Operator
     }
   } else {
     op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_DeDepthwiseConv2D;
+    op->primitive->value.type = schema::PrimitiveType_DepthwiseConv2D;
     op->primitive->value.value = attr.release();
   }
   return RET_OK;
