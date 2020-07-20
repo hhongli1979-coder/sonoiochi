@@ -114,7 +114,7 @@ int Convolution1x1CPUKernel::InitConv1x1Param() {
     memset(in_c4_buf_, 0, c4_size * sizeof(float));
   }
 
-  tmp_ptr_ = (float *)malloc(matmul_param_->a_stride_ * matmul_param_->deep_ * C4NUM * sizeof(float));
+  tmp_ptr_ = (float *)malloc(matmul_param_->a_stride_ * matmul_param_->deep_ * sizeof(float));
   if (tmp_ptr_ == nullptr) {
     MS_LOG(ERROR) << "Conv1x1 Malloc tmp_ptr_ error!";
     return RET_NULL_PTR;
@@ -159,9 +159,9 @@ int Convolution1x1CPUKernel::DoStrassen(int task_id) {
   if (matmul_param_->row_ <= 0) {
     return RET_OK;
   }
-  auto error_code = Conv1x1Fp32(
-    input_ptr_ + task_id * thread_hw_stride_ * C4NUM, weight_ptr_, output_ptr_ + task_id * thread_hw_stride_ * C4NUM,
-    tmp_ptr_ + task_id * thread_hw_stride_ * matmul_param_->deep_ * C4NUM * C4NUM, *matmul_param_);
+  auto error_code = Conv1x1Fp32(input_ptr_ + task_id * thread_hw_stride_ * C4NUM, weight_ptr_,
+                                output_ptr_ + task_id * thread_hw_stride_ * C4NUM,
+                                tmp_ptr_ + task_id * thread_hw_stride_ * matmul_param_->deep_ * C4NUM, *matmul_param_);
   if (error_code != 0) {
     MS_LOG(ERROR) << "DoStrassen error task_id[" << task_id << "] error_code[" << error_code << "]";
     return RET_ERROR;

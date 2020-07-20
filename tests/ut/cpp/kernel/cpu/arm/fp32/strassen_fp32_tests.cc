@@ -384,8 +384,9 @@ TEST_F(TestStrassenFp32, CommonMatmul1) {
   matmul_param->c_stride_ = 32;
 
   float c_ptr[64] = {0};
-  float tmp_ptr[1000];
+  float tmp_ptr[32];
   CommonMatMul(a_ptr, b_ptr, c_ptr, matmul_param, tmp_ptr);
+
   EXPECT_EQ(0, lite::CompareOutputData(c_ptr, correct, 64));
   delete matmul_param;
 }

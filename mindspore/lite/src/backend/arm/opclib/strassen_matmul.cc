@@ -50,7 +50,7 @@ void GemmMatMulComm(const float *a_ptr, const float *b_ptr, float *dst_ptr, int 
         int d4mod = d % 4;
         int d4div = d / 4;
         int a_stride = (r < (row4div * 4)) ? 4 : row4mod;
-        int ai = r4div * 4 * col * 4 + d4div * a_stride * 4 + r4mod * 4 + d4mod;
+        int ai = r4div * 4 * deep * 4 + d4div * a_stride * 4 + r4mod * 4 + d4mod;
         int bi = c / 4 * b_stride + d * 4 + c % 4;
         value = value + a_ptr[ai] * b_ptr[bi];
       }
@@ -85,7 +85,7 @@ void GemmMatMul(const float *a_ptr, const float *b_ptr, float *dst_ptr, int row,
   }
 
   if (row4mod != 0) {
-    GemmMatMulComm(a_ptr + row4div * col * 4 * 4, b_ptr, dst_ptr + row4div * 4 * 4, row4mod, col, deep, b_stride,
+    GemmMatMulComm(a_ptr + row4div * deep * 4 * 4, b_ptr, dst_ptr + row4div * 4 * 4, row4mod, col, deep, b_stride,
                    c_stride);
   }
   return;
@@ -204,7 +204,7 @@ int RecursionMatmul(const float *a_ptr, const float *b_ptr, float *c_ptr, Strass
 
 int CommonMatMul(const float *a_ptr, const float *b_ptr, float *c_ptr, StrassenMatMulParameter *matmul_param,
                  float *tmp_a_ptr) {
-  MatrixPack(a_ptr, tmp_a_ptr, matmul_param->row_, matmul_param->col_, matmul_param->a_stride_);
+  MatrixPack(a_ptr, tmp_a_ptr, matmul_param->row_, matmul_param->deep_, matmul_param->a_stride_);
   GemmMatMul(tmp_a_ptr, b_ptr, c_ptr, matmul_param->row_, matmul_param->col_, matmul_param->deep_,
              matmul_param->b_stride_, matmul_param->c_stride_);
   return OPCLIB_OK;
