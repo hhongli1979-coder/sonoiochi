@@ -27,7 +27,7 @@ namespace mindspore {
 namespace kernel {
 int SoftmaxOpenCLKernel::Init() {
   std::set<std::string> build_options;
-  std::string source = kernel_source_fp32;
+  std::string source = softmax_source_fp32;
   std::string program_name = "SoftMax";
   std::string kernel_name = "SoftMax";
   if (parameter_->axis_ != -1 && parameter_->axis_ != 3) {

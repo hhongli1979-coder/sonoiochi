@@ -37,7 +37,7 @@ int ArithmeticOpenCLKernel::Init() {
 #ifdef PROGRAM_WITH_IL
   ocl_runtime->CreateKernelFromIL(kernel_, kernel_name);
 #else
-  std::string source = kernel_source_fp32;
+  std::string source = arithmetic_source_fp32;
   ocl_runtime->LoadSource(program_name, source);
   ocl_runtime->BuildKernel(kernel_, program_name, kernel_name, build_options);
 #endif

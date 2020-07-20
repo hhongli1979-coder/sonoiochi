@@ -31,7 +31,7 @@ namespace mindspore::kernel {
 int MatMulOpenCLKernel::Init() {
   std::set<std::string> build_options;
   // build_options.emplace("-DPOOL_AVG");
-  std::string source = kernel_source_fp32;
+  std::string source = matmul_source_fp32;
   std::string program_name = "MatMul";
   std::string kernel_name = "MatMul";
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();

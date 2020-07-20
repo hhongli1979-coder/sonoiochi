@@ -211,6 +211,8 @@ namespace mindspore {
       // compare
       CompareOutputData(packed_output, packed_correct_data, packed_output_size, 0.00001);
 
+      inputs[1]->SetData(nullptr);
+      inputs[2]->SetData(nullptr);
       SAFE_DELETE_PTR(pKernel)
       SAFE_DELETE_PTR(pGraph)
       for (auto tensor : inputs) {
@@ -392,6 +394,8 @@ namespace mindspore {
       // compare
       CompareOutputData(packed_output, packed_correct_data, packed_output_size, 0.00001);
 
+      inputs[1]->SetData(nullptr);
+      inputs[2]->SetData(nullptr);
       SAFE_DELETE_ARRAY(packed_input);
       SAFE_DELETE_ARRAY(packed_correct_data)
       SAFE_DELETE_PTR(pKernel)
