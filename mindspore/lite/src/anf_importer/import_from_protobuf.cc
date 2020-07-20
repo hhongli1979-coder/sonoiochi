@@ -405,6 +405,7 @@ bool AnfImporterFromProtobuf::ObtainValueNodeInTensorForm(const std::string &val
     shape.push_back(attr_tensor.dims(i));
   }
   tensor::TensorPtr tensor_info = std::make_shared<tensor::Tensor>(kDefaultValueSwitchMap[attr_tensor_type], shape);
+  tensor_info->MallocData();
   const std::string &tensor_buf = attr_tensor.raw_data();
   auto *tensor_data_buf = reinterpret_cast<uint8_t *>(tensor_info->Data());
   memcpy_s(tensor_data_buf, tensor_info->Size(), tensor_buf.data(), tensor_buf.size());
@@ -483,7 +484,6 @@ bool AnfImporterFromProtobuf::ObtainValueNodeInTypeForm(const std::string &value
 
 bool AnfImporterFromProtobuf::GetAttrValueForValueNode(const std::string &ref_attr_name, const std::string &value_node_name,
                                              const onnx::TensorProto &attr_tensor) {
-
   if (std::string::npos != ref_attr_name.find("scalar:")) {
     return ObtainValueNodeInScalarForm(value_node_name, attr_tensor);
   } else if (std::string::npos != ref_attr_name.find("type:")) {
@@ -683,21 +683,18 @@ bool AnfImporterFromProtobuf::ParseModelConfigureInfo(const onnx::ModelProto &mo
     return false;
   }
   producer_name_ = model_proto.producer_name();
-  MS_LOG(INFO) << "producer_name :" << producer_name_;
 
   if (!model_proto.has_model_version()) {
     MS_LOG(ERROR) << "Parse model producer version from pb file failed!";
     return false;
   }
   model_version_ = model_proto.model_version();
-  MS_LOG(INFO) << "producer_version : " << model_version_;
 
   if (!model_proto.has_ir_version()) {
     MS_LOG(ERROR) << "Parse model version from pb file failed!";
     return false;
   }
   ir_version_ = model_proto.ir_version();
-  MS_LOG(INFO) << "ir_version :" << ir_version_;
   return true;
 }
 
