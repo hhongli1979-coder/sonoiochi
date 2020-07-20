@@ -17,7 +17,12 @@
 #include <iostream>
 #include <memory>
 #include "common/common_test.h"
+#include "common/file_utils.h"
+#include "utils/log_adapter.h"
+#include "src/runtime/runtime_api.h"
 #include "mindspore/lite/src/backend/arm/opclib/reverse.h"
+#include "mindspore/lite/src/kernel_registry.h"
+#include "mindspore/lite/src/lite_kernel.h"
 
 namespace mindspore {
 class TestReverseFp32 : public UT::Common {
@@ -26,58 +31,138 @@ class TestReverseFp32 : public UT::Common {
 };
 
 TEST_F(TestReverseFp32, ReverseTest1) {
-  auto rev_param = new ReverseParameter();
-  rev_param->num_axis_ = 1;
-  rev_param->axis_[0] = 1;
+  // prepare stage
+  std::vector<tensor::Tensor *> inputs_tensor;
+  std::vector<tensor::Tensor *> outputs_tensor;
+  ReverseParameter op_param;
+  op_param.op_parameter_.type_ = schema::PrimitiveType_Reverse;
 
-  std::vector<int> in_shape = {1, 2, 2, 3};
-  std::vector<int> incount = {2};
-  std::vector<int> outcount = {1};
+  op_param.num_axis_ = 2;
+  op_param.axis_[0] = 1;
+  op_param.axis_[1] = 1;
+  // op_param.axis_[2] = 0;
+  // op_param.axis_[3] = 1;
 
-  int in_rank = 4;
+  size_t input_size = 12;
   std::vector<float> in = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
-  auto in_ptr = in.data();
-  std::vector<float> correct_out = {7, 8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6};  //{10,11,12,7,8,9,4,5,6,1,2,3};
-  auto correct_out_ptr = correct_out.data();
+  auto input_data = in.data();
+  std::vector<int> in_shape = {1, 2, 2, 3};
 
-  int size = 1 * 2 * 2 * 3;
-  auto out = new float[size];
-  auto tmp = new float[size];
+  printf("==================input data=================\n");
+  for (int i = 0; i < 12; i++) {
+    std::cout << input_data[i] << " ,";
+  }
+  std::cout << std::endl;
 
-  std::vector<int> strides = {6};
-  Reverse(in_ptr, incount.data(), outcount.data(), tmp, strides.data(), out, size * sizeof(float), rev_param);
-  CompareOutputData(out, correct_out_ptr, size, 0.00001);
+  tensor::Tensor input0_tensor;
+  inputs_tensor.push_back(&input0_tensor);
+  input0_tensor.SetData(input_data);
+  input0_tensor.set_shape(in_shape);
 
-  delete[] out;
-  delete[] tmp;
-  delete rev_param;
+  std::vector<float> output(input_size);
+  tensor::Tensor output0_tensor;
+  outputs_tensor.push_back(&output0_tensor);
+  output0_tensor.set_shape(in_shape);
+  output0_tensor.SetData(output.data());
+
+  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, schema::PrimitiveType_Reverse};
+  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
+  ASSERT_NE(creator, nullptr);
+  kernel::LiteKernel *kernel = creator(inputs_tensor, outputs_tensor, (OpParameter *)&op_param, nullptr, desc);
+  ASSERT_NE(kernel, nullptr);
+
+  // runtime part
+  printf("Calculating runtime cost...\n");
+  uint64_t time_avg = 0;
+
+  // warm up loop
+  for (int i = 0; i < 1; i++) {
+    kernel->Run();
+  }
+
+  int loop_count = 1;
+  auto time_start = mindspore::lite::GetTimeUs();
+  for (int i = 0; i < loop_count; i++) {
+    kernel->Run();
+  }
+  auto time_end = mindspore::lite::GetTimeUs();
+  auto cost = time_end - time_start;
+  time_avg = cost / loop_count;
+  printf("single thread running time : %f ms\n", time_avg / 1000.0f);
+
+  printf("==================output data=================\n");
+  for (int i = 0; i < 12; i++) {
+    std::cout << output[i] << " ,";
+  }
+  std::cout << std::endl;
+
+  CompareOutputData(output.data(), input_data, 12, 0.00001);
+  input0_tensor.SetData(nullptr);
+  output0_tensor.SetData(nullptr);
+  MS_LOG(INFO) << "TestReverseFp32 passed";
 }
 
-TEST_F(TestReverseFp32, ReverseTest2) {
-  auto rev_param = new ReverseParameter();
-  rev_param->num_axis_ = 2;
-  rev_param->axis_[0] = 1;
-  rev_param->axis_[1] = 2;
+TEST_F(TestReverseFp32, ReverseTest3) {
+  // prepare stage
+  std::vector<tensor::Tensor *> inputs_tensor;
+  std::vector<tensor::Tensor *> outputs_tensor;
+  ReverseParameter op_param;
+  op_param.op_parameter_.type_ = schema::PrimitiveType_Reverse;
 
-  std::vector<int> in_shape = {1, 2, 2, 3};
-  std::vector<int> incount = {2, 2};
-  std::vector<int> outcount = {1, 2};
-  int in_rank = 4;
-  std::vector<float> in = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
-  auto in_ptr = in.data();
-  std::vector<float> correct_out = {10, 11, 12, 7, 8, 9, 4, 5, 6, 1, 2, 3};
-  auto correct_out_ptr = correct_out.data();
+  op_param.num_axis_ = 3;
+  op_param.axis_[0] = 1;
+  op_param.axis_[1] = 2;
+  op_param.axis_[2] = 1;
+  // op_param.axis_[3] = 0;
 
-  int size = 1 * 2 * 2 * 3;
-  auto out = new float[size];
-  auto tmp = new float[size];
-  std::vector<int> strides = {6, 3};
+  size_t input_size;
+  std::string input_path = "./txtin.bin";
+  auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
+  printf("input byte size: %d \n", input_size);
 
-  Reverse(in_ptr, incount.data(), outcount.data(), tmp, strides.data(), out, size * sizeof(float), rev_param);
-  CompareOutputData(out, correct_out_ptr, size, 0.00001);
+  std::vector<int> in_shape = {10, 28, 1, 128};
 
-  delete[] out;
-  delete[] tmp;
-  delete rev_param;
+  tensor::Tensor input0_tensor;
+  inputs_tensor.push_back(&input0_tensor);
+  input0_tensor.SetData(input_data);
+  input0_tensor.set_shape(in_shape);
+
+  std::vector<float> output(input_size);
+  tensor::Tensor output0_tensor;
+  outputs_tensor.push_back(&output0_tensor);
+  output0_tensor.set_shape(in_shape);
+  output0_tensor.SetData(output.data());
+
+  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, schema::PrimitiveType_Reverse};
+  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
+  ASSERT_NE(creator, nullptr);
+  kernel::LiteKernel *kernel = creator(inputs_tensor, outputs_tensor, (OpParameter *)&op_param, nullptr, desc);
+  ASSERT_NE(kernel, nullptr);
+
+  // runtime part
+  printf("Calculating runtime cost...\n");
+  uint64_t time_avg = 0;
+
+  // warm up loop
+  for (int i = 0; i < 3; i++) {
+    kernel->Run();
+  }
+
+  int loop_count = 1000;
+  auto time_start = mindspore::lite::GetTimeUs();
+  for (int i = 0; i < loop_count; i++) {
+    kernel->Run();
+  }
+  auto time_end = mindspore::lite::GetTimeUs();
+  auto cost = time_end - time_start;
+  time_avg = cost / loop_count;
+  printf("single thread running time : %f ms\n", time_avg / 1000.0f);
+
+  input_size = inputs_tensor[0]->ElementsNum();
+  CompareOutputData(output.data(), input_data, input_size, 0.00001);
+  input0_tensor.SetData(nullptr);
+  output0_tensor.SetData(nullptr);
+
+  MS_LOG(INFO) << "TestReverseFp32 passed";
 }
 }  // namespace mindspore

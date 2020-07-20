@@ -18,14 +18,18 @@
 
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
+#include "include/context.h"
+
 #define REVERSE_STRIDE_MAX_SIZE 4
+
+using mindspore::lite::Context;
 
 namespace mindspore::kernel {
 class ReverseCPUKernel : public LiteKernel {
  public:
   ReverseCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                   const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {}
+                   const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
+      : LiteKernel(parameter, inputs, outputs), ctx_(ctx), thread_count_(ctx->threadNum) {}
   ~ReverseCPUKernel() {
     if (tmp_ != nullptr) {
       free(tmp_);
@@ -34,16 +38,23 @@ class ReverseCPUKernel : public LiteKernel {
   }
 
   int Init() override;
-  int ReSize() override { return 0; };
+  int ReSize() override;
   int Run() override;
   int Stride(int index);
+  int DoReverse(int task_id);
 
  private:
+  int thread_count_;
+  int thread_hw_count_;
+  int thread_hw_stride_;
+  size_t data_size_;
   int strides_[REVERSE_STRIDE_MAX_SIZE];
   int inCount_[REVERSE_STRIDE_MAX_SIZE];
   int outCount_[REVERSE_STRIDE_MAX_SIZE];
-  size_t data_size_;
-  float *tmp_ = nullptr;
+  const Context *ctx_;
+  int *tmp_;
+  float *in_ptr_;
+  float *out_ptr_;
 };
 }  // namespace mindspore::kernel
 
