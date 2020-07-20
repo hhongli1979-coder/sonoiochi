@@ -195,25 +195,38 @@ int32_t Tensor::Width() {
 std::string Tensor::ToString() const {
   std::ostringstream oss;
   oss << "Format: " << schema::EnumNameFormat(this->format_);
-  oss << "DataType: " << this->type_->type_id();
+  auto type_ptr = this->type_;
+  if (nullptr == type_ptr) {
+     return "Type of tensor is nullptr";
+  }
+  auto data_type = type_ptr->type_id();
+  oss << "DataType: " << data_type;
   oss << "NodeType: " << schema::EnumNameNodeType(this->tensorType);
   oss << "Shape:";
   for (auto &dim : this->shape()) {
     oss << " " << dim;
   }
   oss << std::endl << "Data:";
-  switch(this->type_->type_id()) {
+  switch(data_type) {
     case kNumberTypeFloat32: {
       auto data = static_cast<float *>(this->data_);
-      for (size_t i = 0; i < 40 && i < this->ElementsNum(); i++) {
-        oss << " " << data[i];
+      if (data == nullptr) {
+        return "Data of tensor is nullptr";
+      } else {
+        for (size_t i = 0; i < 40 && i < this->ElementsNum(); i++) {
+          oss << " " << data[i];
+        }
       }
     }
       break;
     case kNumberTypeInt32: {
       auto data = static_cast<int32_t *>(this->data_);
-      for (size_t i = 0; i < 40 && i < this->ElementsNum(); i++) {
-        oss << " " << data[i];
+      if (data == nullptr) {
+        return "Data of tensor is nullptr";
+      } else {
+        for (size_t i = 0; i < 40 && i < this->ElementsNum(); i++) {
+          oss << " " << data[i];
+        }
       }
     }
       break;
