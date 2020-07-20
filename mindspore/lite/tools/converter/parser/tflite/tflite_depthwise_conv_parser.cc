@@ -42,11 +42,12 @@ STATUS TfliteDepthwiseConv2DParser::ParseGroupDepthwiseConv(schema::CNodeT *op,
 
   auto weightTensorIndex = tensor_cache->FindTensor(weightTensor->name);
   auto liteWeightTensor = tensor_cache->GetCachedTensor()[weightTensorIndex];
-  if (liteWeightTensor->dataType == TypeId::kNumberTypeUInt8) {
+  if (liteWeightTensor->dataType == TypeId::kNumberTypeUInt8 || liteWeightTensor->dataType == kNumberTypeFloat32 ||
+      liteWeightTensor->dataType == kNumberTypeFloat) {
     // convert weight format KHWC -> CHWK
     auto status = TransFilterFormat<uint8_t>(liteWeightTensor, kKHWC2CHWK);
     if (status != RET_OK) {
-      //MS_LOGE("Trans depthwiseConv Filter Format failed.");
+      MS_LOG(ERROR) << "Trans depthwiseConv Filter Format failed.";
       return RET_ERROR;
     }
   }

@@ -498,11 +498,12 @@ TransposeParameter *PopulateTransposeParameter(const lite::Primitive *primitive)
   }
   auto param = primitive->Value()->value_as_Transpose();
   parameter->op_parameter_.type_ = primitive->Type();
-  // auto perm_vector_ = param->perm();
-  // int i = 0;
-  // for (auto iter = perm_vector_->begin(); iter != perm_vector_->end(); iter++){
-  //   parameter->perm_[i++] = *iter;
-  // }
+  auto perm_vector_ = param->perm();
+  int i = 0;
+  for (auto iter = perm_vector_->begin(); iter != perm_vector_->end(); iter++){
+    parameter->perm_[i++] = *iter;
+  }
+  parameter->num_axes_ = i;
   parameter->conjugate_ = param->conjugate();
   return parameter;
 }
