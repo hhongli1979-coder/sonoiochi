@@ -21,14 +21,17 @@ from mindspore import log as logger
 from .config import transformer_net_cfg
 
 def create_transformer_dataset(epoch_count=1, rank_size=1, rank_id=0, do_shuffle="true", enable_data_sink="true",
-                               dataset_path=None):
+                               dataset_path=None, num_samples=None):
     """create dataset"""
     repeat_count = epoch_count
+    if num_samples == 0:
+        num_samples = None
     ds = de.MindDataset(dataset_path,
                         columns_list=["source_eos_ids", "source_eos_mask",
                                       "target_sos_ids", "target_sos_mask",
                                       "target_eos_ids", "target_eos_mask"],
-                        shuffle=(do_shuffle == "true"), num_shards=rank_size, shard_id=rank_id)
+                        shuffle=(do_shuffle == "true"), num_shards=rank_size, shard_id=rank_id,
+                        num_samples=num_samples)
 
     type_cast_op = deC.TypeCast(mstype.int32)
     ds = ds.map(input_columns="source_eos_ids", operations=type_cast_op)
