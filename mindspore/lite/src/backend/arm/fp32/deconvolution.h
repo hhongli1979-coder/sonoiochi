@@ -29,8 +29,8 @@ namespace mindspore::kernel {
 class DeConvolutionCPUKernel : public ConvolutionBaseCPUKernel {
  public:
   DeConvolutionCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                         const std::vector<tensor::Tensor *> &outputs)
-      : ConvolutionBaseCPUKernel(parameter, inputs, outputs) {
+                         const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
+      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx) {
     thread_count_ = 1; /* todo init thread_count_*/
   };
   ~DeConvolutionCPUKernel() override;
@@ -50,7 +50,6 @@ class DeConvolutionCPUKernel : public ConvolutionBaseCPUKernel {
  private:
   StrassenMatMulParameter *matmul_param_;
   bool input_c4_;
-  int thread_count_;
   int thread_hw_count_;
   int thread_hw_stride_;
   int thread_co_count_;
