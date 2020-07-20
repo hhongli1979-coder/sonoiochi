@@ -239,8 +239,9 @@ class Compose(cde.ComposeOp):
     Compose a list of transforms into a single transform.
 
     Args:
-        transforms (list): List of transformations to be applied.
-    Example:
+        op_list (list): List of transformations to be applied.
+
+    Examples:
         >>> compose = Compose([vision.Decode(), vision.RandomCrop()])
         >>> dataset = ds.map(operations=compose)
     """
@@ -253,10 +254,12 @@ class Compose(cde.ComposeOp):
 class RandomApply(cde.RandomApplyOp):
     """
     Randomly performs a series of transforms with a given probability.
+
     Args:
-        transforms (list): List of transformations to be applied.
+        op_list (list): List of transformations to be applied.
         prob (float, optional): The probability to apply the transformation list (default=0.5)
-    Example:
+
+    Examples:
         >>> rand_apply = RandomApply([vision.RandomCrop()])
         >>> dataset = ds.map(operations=rand_apply)
     """
@@ -269,9 +272,11 @@ class RandomApply(cde.RandomApplyOp):
 class RandomChoice(cde.RandomChoiceOp):
     """
     Randomly selects one transform from a list of transforms to perform operation.
+
     Args:
-        transforms (list): List of transformations to be chosen from to apply.
-    Example:
+        op_list (list): List of transformations to be chosen from to apply.
+
+    Examples:
         >>> rand_choice = RandomChoice([vision.CenterCrop(), vision.RandomCrop()])
         >>> dataset = ds.map(operations=rand_choice)
     """
