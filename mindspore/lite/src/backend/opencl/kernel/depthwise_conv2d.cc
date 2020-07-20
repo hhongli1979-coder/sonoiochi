@@ -19,7 +19,7 @@
 #include "src/backend/arm/fp32/convolution_depthwise.h"
 #include "src/backend/arm/opclib/pack.h"
 #include "src/backend/opencl/kernel/depthwise_conv2d.h"
-#include "src/backend/opencl/cl/fp16/depthwise_conv2d_fp16.cl.inc"
+#include "src/backend/opencl/cl/fp16/depthwise_conv2d.cl.inc"
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
@@ -31,7 +31,7 @@ namespace mindspore::kernel {
 int DepthwiseConv2dOpenCLKernel::Init() {
   std::set<std::string> build_options;
   //build_options.emplace("-DPOOL_AVG");
-  std::string source = kernel_source_fp16;
+  std::string source = depthwise_conv2d_source_fp16;
   std::string program_name = "DepthwiseConv2d";
   std::string kernel_name = "DepthwiseConv2d";
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();

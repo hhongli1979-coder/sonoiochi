@@ -161,7 +161,8 @@ gene_clhpp() {
         do
             inc_file=`echo ${CL_SRC_DIR}/${data_type}/${file} | sed 's/$/.inc/'`
             sed 's/^/\"/;s/$/    \\n\" \\/' ${CL_SRC_DIR}/${data_type}/${file} > ${inc_file}
-            sed -i "1i\static const char *kernel_source_${data_type} =\"\\n\" \\" ${inc_file}
+            kernel_name=`echo ${file} | sed s'/.\{3\}$//'`
+	    sed -i "1i\static const char *${kernel_name}_source_${data_type} =\"\\n\" \\" ${inc_file}
             sed -i '$a\;' ${inc_file}
         done
     done

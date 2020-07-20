@@ -28,7 +28,7 @@ namespace kernel {
 int PoolingOpenCLKernel::Init() {
   std::set<std::string> build_options;
   // build_options.emplace("-DPOOL_AVG");
-  std::string source = kernel_source_fp32;
+  std::string source = max_pool2d_source_fp32;
   std::string program_name;
   std::string kernel_name;
   if (parameter_->max_pooling_) {

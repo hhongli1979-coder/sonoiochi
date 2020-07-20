@@ -29,7 +29,7 @@ namespace mindspore::kernel {
 int ConvolutionOpenCLKernel::Init() {
   MS_LOG(INFO) << "ConvolutionOpenCLKernel::Init()";
   std::set<std::string> build_options;
-  std::string source = kernel_source_fp32;
+  std::string source = convolution_source_fp32;
   std::string program_name = "convolution";
   std::string kernel_name = "convolution";
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
