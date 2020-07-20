@@ -262,34 +262,12 @@ int Conv1x1Fp32(const float *input_data, const float *weight_data, float *output
 }
 
 // fp32 conv winograd
-// todo
-// void ConvWinogardFp32(float *trans_input, float *input_data, float *trans_weight, const float *bias_data,
-//                      float *gemm_out, float *output_data, float *tmp_out_data, float *tmp_data,
-//                      float *insufficient_tmp_data, ConvParameter *conv_param,
-//                      InputTransFucParam *input_trans_func_param, OutputTransFucParam *out_trans_func_param,
-//                      InputTransformUnitFunc input_trans_func, OutputTransformUnitFunc output_trans_func) {
-//  // todo
-//  // step 1 : filter transform (pre-processed offline)
-//  // step 2 : input transform (online)
-//  WinogradInputTransform(input_data, trans_input, tmp_data, insufficient_tmp_data, input_trans_func_param,
-//                         input_trans_func);
-//  // step 3 : gemm
-//  // todo gemm
-//  //  Gemm(trans_input, trans_weight, gemm_out, conv_param, bias_data);
-//
-//  // step 4 : output transform
-//  WinogradOutputTransform(gemm_out, tmp_out_data, tmp_data, insufficient_tmp_data, out_trans_func_param,
-//                          output_trans_func);
-//
-//  //  unpack output data
-//  //  Unpack(tmp_out_data, output_data, channel_out, output_h, output_w);
-//}
-
 void ConvWinogardFp32(float *input_data, float *trans_weight, const float *bias_data, float *output_data,
                       TmpBufferAddress *buffer_list, int task_id, ConvParameter *conv_param,
                       InputTransformUnitFunc input_trans_func, OutputTransformUnitFunc output_trans_func) {
   // todo
   int thread_num = conv_param->thread_num_;
+  int input_unit = conv_param->input_unit_;
   int in_batch = conv_param->input_batch_;
   int in_channel = conv_param->input_channel_;
   int ic4 = UP_DIV(in_channel, C4NUM);
@@ -298,8 +276,9 @@ void ConvWinogardFp32(float *input_data, float *trans_weight, const float *bias_
   int output_count = out_w_block * out_h_block;
   int output_tile_count = UP_DIV(output_count, TILE_NUM);
   int out_channel = conv_param->output_channel_;
-  size_t output_offset = out_channel * sizeof(float);
-  int conv_depth = conv_param->kernel_h_ * conv_param->kernel_w_;
+  int oc4 = UP_DIV(out_channel, C4NUM);
+  int input_unit_square = input_unit * input_unit;
+  size_t output_offset = oc4 * C4NUM * input_unit_square * sizeof(float);
 
   float *trans_input = buffer_list[0];
   float *gemm_out = buffer_list[1];
@@ -310,18 +289,16 @@ void ConvWinogardFp32(float *input_data, float *trans_weight, const float *bias_
   for (int b = 0; b < in_batch; b++) {
     for (int thread_id = task_id; thread_id < output_tile_count; thread_id += thread_num) {
       int out_tile_index = thread_id * TILE_NUM;
-      // todo not out_cal_num
-      int cal_num = output_tile_count - thread_id * TILE_NUM;
+      int cal_num = output_count - thread_id * TILE_NUM;
       cal_num = cal_num > TILE_NUM ? TILE_NUM : cal_num;
       WinogradInputTransform(input_data, trans_input, tmp_data, cal_num, out_tile_index, out_w_block, conv_param,
                              input_trans_func);
       // step 3 : gemm
-      // todo gemm
-      IndirectGemmFp32_8x8(gemm_out, trans_input, trans_weight, bias_data, conv_depth, ic4, out_channel, output_offset,
-                           0, 0, conv_param->is_relu_, conv_param->is_relu6_);
+      IndirectGemmFp32_8x8(gemm_out, trans_input, trans_weight, nullptr, input_unit_square, ic4, oc4 * C4NUM,
+                           output_offset, 1, 1, conv_param->is_relu_, conv_param->is_relu6_);
 
       // step 4 : output transform
-      WinogradOutputTransform(gemm_out, tmp_out_data, tmp_data, cal_num, out_tile_index, out_w_block, conv_param,
+      WinogradOutputTransform(gemm_out, tmp_out_data, bias_data, cal_num, out_tile_index, out_w_block, conv_param,
                               output_trans_func);
     }
     //  unpack output data
@@ -336,10 +313,12 @@ void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_dat
   int thread_count = conv_param->thread_num_;
   int ic4 = UP_DIV(conv_param->input_channel_, C4NUM);
   int output_channel = conv_param->output_channel_;
+  int oc4 = UP_DIV(output_channel, C4NUM);
   int out_w_block = UP_DIV(conv_param->output_w_, OUPUT_UNIT);
   int out_h_block = UP_DIV(conv_param->output_h_, OUPUT_UNIT);
   int output_count = out_w_block * out_h_block;
   int output_tile_count = UP_DIV(output_count, TILE_NUM);
+  int input_unit_square = 4 * 4;
 
   int input_batch = conv_param->input_batch_;
   for (int batch = 0; batch < input_batch; batch++) {
@@ -349,8 +328,9 @@ void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_dat
       Conv3x3Fp32InputTransform(input_data, tile_buffer, block_unit_buffer, start_index, real_cal_num, out_w_block,
                                 conv_param);
 
-      IndirectGemmFp32_8x8(tmp_dst_buffer, tile_buffer, transed_weight, nullptr, 16, ic4, UP_DIV(output_channel, 4) * 4,
-                           UP_DIV(output_channel, 4) * 64 * sizeof(float), 1, 1, 0, 0);
+      IndirectGemmFp32_8x8(tmp_dst_buffer, tile_buffer, transed_weight, nullptr, input_unit_square, ic4, oc4 * C4NUM,
+                           oc4 * C4NUM * input_unit_square * sizeof(float), 1, 1, conv_param->is_relu_,
+                           conv_param->is_relu6_);
 
       Conv3x3Fp32OutputTransform(tmp_dst_buffer, output_data, bias_data, start_index, real_cal_num, out_w_block,
                                  conv_param);
@@ -384,8 +364,8 @@ void ConvFp16(float16_t *input_data, float16_t *packed_input, float16_t *packed_
   int packed_input_size = output_tile_count * tile_n * unit_size;
 
   // we accumulate 4 channels per time for input blocks
-  int ic4 = UP_DIV(in_channel, 4);
-  int oc8 = UP_DIV(in_channel, 8);
+  int ic4 = UP_DIV(in_channel, C4NUM);
+  int oc8 = UP_DIV(in_channel, C8NUM);
   int conv_depth = kernel_h * kernel_w;
   // bytes from one output's i-th channel to the next output's i-th channel
   // we write 32 bytes per st1 instruction, after which the pointer in register will step 32B forward
@@ -405,11 +385,11 @@ void ConvFp16(float16_t *input_data, float16_t *packed_input, float16_t *packed_
       if (real_cal_num == tile_n) {
         float16_t *gemm_output = output_data + out_offset;
         IndirectGemmFp16_16x8(gemm_output, gemm_input, packed_weight, bias_data, conv_depth, ic4, out_channel,
-                              UP_DIV(out_channel, 8) * 8 * sizeof(float16_t), 0, 0, 0, 0);
+                              oc8 * C8NUM * sizeof(float16_t), 0, 0, 0, 0);
       } else {
         // res part
         IndirectGemmFp16_16x8(tmp_out_block, gemm_input, packed_weight, bias_data, conv_depth, ic4, out_channel,
-                              UP_DIV(out_channel, 8) * 8 * sizeof(float16_t), 0, 0, 0, 0);
+                              oc8 * C8NUM * sizeof(float16_t), 0, 0, 0, 0);
         memcpy(output_data + out_offset, tmp_out_block, real_cal_num * out_channel * sizeof(float16_t));
       }
     }
@@ -423,6 +403,7 @@ void Conv3x3Fp16(float16_t *input_data, float16_t *transed_weight, const float16
   // todo
   int thread_count = conv_param->thread_num_;
   int tile_num = 16;
+  int output_unit = 4;
   int ic4 = UP_DIV(conv_param->input_channel_, C4NUM);
   int oc8 = UP_DIV(conv_param->output_channel_, C8NUM);
 
@@ -460,9 +441,10 @@ void Conv3x3Fp16(float16_t *input_data, float16_t *transed_weight, const float16
     for (int h = 0; h < output_h; h++) {
       for (int w = 0; w < output_w; w++) {
         for (int c = 0; c < output_channel; c++) {
-          int oc8_block = c / 8;
-          int oc8_res = c % 8;
-          int src_offset = oc8_block * 8 * out_w_block * out_h_block * 16 + 8 * (h * out_w_block * 4 + w) + oc8_res;
+          int oc8_block = c / C8NUM;
+          int oc8_res = c % C8NUM;
+          int src_offset = oc8_block * C8NUM * out_w_block * out_h_block * tile_num +
+                           C8NUM * (h * out_w_block * output_unit + w) + oc8_res;
           int dst_offset = (h * output_w + w) * output_channel + c;
           (output_data + dst_offset)[0] = (tmp_out + src_offset)[0];
         }

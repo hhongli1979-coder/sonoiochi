@@ -32,9 +32,9 @@ int ReshapeCPUKernel::Init() { return RET_OK; }
 int ReshapeCPUKernel::ReSize() { return RET_OK; }
 
 int ReshapeCPUKernel::Run() {
-  auto input_ptr = reinterpret_cast<float *>(inputs_.at(0)->Data());
-  auto output_ptr = reinterpret_cast<float *>(outputs_.at(0)->Data());
-  size_t data_size = inputs_.at(0)->Size();
+  auto input_ptr = reinterpret_cast<float *>(inputs_.at(kInputIndex)->Data());
+  auto output_ptr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
+  size_t data_size = inputs_.at(kInputIndex)->Size();
   Reshape(input_ptr, output_ptr, data_size);
   return RET_OK;
 }

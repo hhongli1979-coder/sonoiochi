@@ -39,16 +39,16 @@
 #define DIMENSION_INDEX_3 3
 #define DIMENSION_4D 4
 
-constexpr int kInputIndex = 0;
-constexpr int kWeightIndex = 1;
-constexpr int kBiasIndex = 2;
-constexpr int kOutputIndex = 0;
-constexpr int kNHWC_N = 0;
-constexpr int kNHWC_H = 1;
-constexpr int kNHWC_W = 2;
-constexpr int kNHWC_C = 3;
-constexpr int kInputSize1 = 2;
-constexpr int kInputSize2 = 3;
+#define kInputIndex 0
+#define kWeightIndex 1
+#define kBiasIndex 2
+#define kOutputIndex 0
+#define kNHWC_N 0
+#define kNHWC_H 1
+#define kNHWC_W 2
+#define kNHWC_C 3
+#define kInputSize1 2
+#define kInputSize2 3
 
 struct OpParameter {
   char name_[100];

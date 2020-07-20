@@ -27,11 +27,6 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_SoftMax;
 
 namespace mindspore::kernel {
-namespace {
-constexpr int kInputIndex = 0;
-constexpr int kOutputIndex = 0;
-}  // namespace
-
 int SoftmaxCPUKernel::Init() { return RET_OK; }
 
 int SoftmaxCPUKernel::ReSize() { return RET_OK; }

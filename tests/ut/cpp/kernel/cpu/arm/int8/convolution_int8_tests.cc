@@ -167,6 +167,7 @@ void InitConvParamInt83x3Test2(ConvParameter *conv_param) {
 
   conv_param->pad_h_ = 1;
   conv_param->pad_w_ = 1;
+  conv_param->thread_num_ = 1;
 
   int in_zp = 171;
   conv_param->quant_arg_.input_zero_point_ = in_zp;
