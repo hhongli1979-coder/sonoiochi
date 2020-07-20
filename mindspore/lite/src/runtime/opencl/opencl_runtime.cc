@@ -46,9 +46,6 @@ static std::map<int, int> AdrenoSubGroup{
 std::shared_ptr<OpenCLWrapper> OpenCLWrapper::opencl_wrapper_singleton_ = nullptr;
 #endif
 std::shared_ptr<OpenCLRuntime> OpenCLRuntime::opencl_runtime_singleton_ = nullptr;
-
-bool OpenCLRuntime::enable_increase_count_ = false;
-int OpenCLRuntime::ref_count_ = 0;
 bool OpenCLRuntime::init_done_ = false;
 
 OpenCLRuntime *OpenCLRuntime::GetInstance() {
@@ -56,31 +53,16 @@ OpenCLRuntime *OpenCLRuntime::GetInstance() {
   if (opencl_runtime_singleton_.get() == nullptr) {
     opencl_runtime_singleton_.reset(new OpenCLRuntime());
     opencl_runtime_singleton_->Init();
-    ref_count_++;
-    enable_increase_count_ = false;
   }
   return opencl_runtime_singleton_.get();
 }
 
-// if use shared_ptr for opencl runtime and destructor when process finish,
-// huawei will crash, so we need increase and decrease ref.
-
-// opencl context will increate ref
-void OpenCLRuntime::IncreaseRef() {
+void OpenCLRuntime::DeleteInstance() {
   std::unique_lock<std::mutex> lck(g_mtx);
-  if (enable_increase_count_) {
-    ref_count_++;
-  }
-  enable_increase_count_ = true;
-}
-
-// opencl context will decrease ref
-void OpenCLRuntime::DecreaseRef() {
-  std::unique_lock<std::mutex> lck(g_mtx);
-  ref_count_--;
-  if (0 == ref_count_) {
+  init_done_ = false;
+  if (opencl_runtime_singleton_ != nullptr) {
     opencl_runtime_singleton_.reset();
-    init_done_ = false;
+    opencl_runtime_singleton_ = nullptr;
   }
 }
 
@@ -151,15 +133,15 @@ int OpenCLRuntime::Init() {
   MS_LOG(INFO) << "eglGetCurrentContext(): 0x" << eglGetCurrentContext();
   cl_context_properties context_prop[] = {CL_GL_CONTEXT_KHR, (cl_context_properties)eglGetCurrentContext(),
                                           CL_EGL_DISPLAY_KHR, (cl_context_properties)eglGetCurrentDisplay(), 0};
-  context_ = std::shared_ptr<cl::Context>(new cl::Context({*device_}, context_prop, nullptr, nullptr, &err));
+  context_ = std::make_shared<cl::Context>(std::vector<cl::Device>{*device_}, context_prop, nullptr, nullptr, &err);
 
   if (err != CL_SUCCESS) {
     MS_LOG(ERROR) << "Create special OpenCL context falied, Create common OpenCL context then.";
-    context_ = std::shared_ptr<cl::Context>(new cl::Context({*device_}, nullptr, nullptr, nullptr, &err));
+    context_ = std::make_shared<cl::Context>(std::vector<cl::Device>{*device_}, nullptr, nullptr, nullptr, &err);
   }
 #else
   MS_LOG(INFO) << "Create common opencl context";
-  context_ = std::shared_ptr<cl::Context>(new cl::Context({*device_}, nullptr, nullptr, nullptr, &err));
+  context_ = std::make_shared<cl::Context>(std::vector<cl::Device>{*device_}, nullptr, nullptr, nullptr, &err);
 #endif
   if (err != CL_SUCCESS) {
     MS_LOG(ERROR) << "Context create failed! (ERROR CODE: " << err << ")";
@@ -192,6 +174,10 @@ int OpenCLRuntime::Init() {
       MS_LOG(INFO) << "SVM capalibilties: "
                    << "SVM_COARSE_GRAIN_SYSTEM";
     }
+    if (svm_capabilities_ & CL_DEVICE_SVM_ATOMICS) {
+      MS_LOG(INFO) << "SVM capalibilties: "
+                   << "SVM_ATOMICS";
+    }
   }
 
   MS_LOG(INFO) << "Global Mem Cache Size: " << global_memery_cachesize_;
@@ -209,7 +195,7 @@ int OpenCLRuntime::Init() {
     return 1;
   }
 
-  allocator_ = std::shared_ptr<OpenCLAllocator>(new OpenCLAllocator());
+  allocator_ = std::make_shared<OpenCLAllocator>();
 #ifdef PROGRAM_WITH_IL
   std::string flag = "";
   CreateProgramFromIL(g_program_binary, flag);
@@ -221,8 +207,10 @@ int OpenCLRuntime::Init() {
 }
 
 OpenCLRuntime::~OpenCLRuntime() {
-  allocator_.reset();
   program_map_.clear();
+  // allocator_->Clear();
+  allocator_.reset();
+  default_command_queue_.reset();
   context_.reset();
   device_.reset();
 }
@@ -356,13 +344,6 @@ int OpenCLRuntime::RunKernel(const cl_kernel &kernel, const std::vector<size_t> 
     MS_LOG(ERROR) << "Kernel execute failed!";
     return 1;
   }
-  error = command_queue->finish();
-
-  if (error != CL_SUCCESS) {
-    MS_LOG(ERROR) << "Command queue sync failed!";
-    return 1;
-  }
-
   MS_LOG(INFO) << "RunKernel success!";
   return 0;
 }
@@ -411,13 +392,6 @@ int OpenCLRuntime::RunKernel(const cl::Kernel &kernel, const std::vector<size_t>
     MS_LOG(ERROR) << "Kernel execute failed!";
     return 1;
   }
-  error = command_queue->finish();
-
-  if (error != CL_SUCCESS) {
-    MS_LOG(ERROR) << "Command queue sync failed!";
-    return 1;
-  }
-
   MS_LOG(INFO) << "RunKernel success!";
   return 0;
 }
@@ -520,6 +494,9 @@ void *OpenCLRuntime::MapBuffer(const cl::Buffer buffer, int flags, size_t size, 
 }
 
 int OpenCLRuntime::MapBuffer(void *host_ptr, int flags, size_t size, cl::CommandQueue *command_queue, bool sync) const {
+  if (svm_capabilities_ & CL_DEVICE_SVM_FINE_GRAIN_BUFFER) {
+    return 0;
+  }
   if (command_queue == nullptr) {
     command_queue = default_command_queue_.get();
   }
@@ -534,6 +511,9 @@ int OpenCLRuntime::UnmapBuffer(const cl::Buffer buffer, void *host_ptr, cl::Comm
 }
 
 int OpenCLRuntime::UnmapBuffer(void *host_ptr, cl::CommandQueue *command_queue) const {
+  if (svm_capabilities_ & CL_DEVICE_SVM_FINE_GRAIN_BUFFER) {
+    return 0;
+  }
   if (command_queue == nullptr) {
     command_queue = default_command_queue_.get();
   }
@@ -545,12 +525,16 @@ bool OpenCLRuntime::SyncCommandQueue(cl::CommandQueue *command_queue) {
     command_queue = default_command_queue_.get();
   }
   cl_int ret = command_queue->finish();
+  if (ret != CL_SUCCESS) {
+    MS_LOG(ERROR) << "Command queue sync failed!";
+    return 1;
+  }
   return ret == CL_SUCCESS;
 }
 
 bool OpenCLRuntime::CreateKernelFromIL(cl_kernel &kernel, const std::string kernel_name) {
   cl_int ret = CL_SUCCESS;
-  kernel = clCreateKernel(*il_program_, kernel_name.c_str(), &ret);
+  kernel = clCreateKernel(il_program_, kernel_name.c_str(), &ret);
   if (ret != CL_SUCCESS) {
     MS_LOG(ERROR) << "Create kernel with IL failed!";
   }
@@ -561,15 +545,13 @@ bool OpenCLRuntime::CreateKernelFromIL(cl_kernel &kernel, const std::string kern
 bool OpenCLRuntime::CreateProgramFromIL(const std::vector<u_char> program_binary, const std::string flag) {
   size_t program_length = program_binary.size();
   cl_int ret = CL_SUCCESS;
-  if (il_program_ == nullptr) {
-    il_program_ = new cl_program;
-    *il_program_ = clCreateProgramWithIL((*context_)(), program_binary.data(), program_length, &ret);
-  }
+  il_program_ = clCreateProgramWithIL((*context_)(), program_binary.data(), program_length, &ret);
   if (ret != CL_SUCCESS) {
     MS_LOG(ERROR) << "Create program with IL failed!";
+    return false;
   }
 
-  ret = clBuildProgram(*il_program_, 1, &(*device_)(), flag.c_str(), NULL, NULL);
+  ret = clBuildProgram(il_program_, 1, &(*device_)(), flag.c_str(), NULL, NULL);
   if (ret != CL_SUCCESS) {
     MS_LOG(ERROR) << "Build program with IL failed!";
   }

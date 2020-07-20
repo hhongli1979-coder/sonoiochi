@@ -42,8 +42,7 @@ const int32_t g_base_gpu_mem_cachesize = 16384;
 class OpenCLRuntime {
  public:
   static OpenCLRuntime *GetInstance();
-  static void IncreaseRef();
-  static void DecreaseRef();
+  static void DeleteInstance();
 
   ~OpenCLRuntime();
   OpenCLRuntime(const OpenCLRuntime &) = delete;
@@ -117,23 +116,20 @@ class OpenCLRuntime {
 
  private:
   static std::shared_ptr<OpenCLRuntime> opencl_runtime_singleton_;
-  static bool enable_increase_count_;
-  static int ref_count_;
   static bool init_done_;
-
   std::shared_ptr<cl::CommandQueue> default_command_queue_{nullptr};
-  std::shared_ptr<cl::Context> context_ = nullptr;
-  std::shared_ptr<cl::Device> device_ = nullptr;
+  std::shared_ptr<cl::Context> context_{nullptr};
+  std::shared_ptr<cl::Device> device_{nullptr};
   std::shared_ptr<OpenCLAllocator> allocator_{nullptr};
-  std::map<std::string, cl::Program> program_map_ = {};
-  cl_program *il_program_{nullptr};
-  uint64_t global_memery_cachesize_ = 0;
-  uint32_t compute_units_ = 0;
-  uint32_t max_freq_ = 0;
-  std::string default_build_opts_ = "";
+  std::map<std::string, cl::Program> program_map_{};
+  cl_program il_program_{0};
+  uint64_t global_memery_cachesize_{0};
+  uint32_t compute_units_{0};
+  uint32_t max_freq_{0};
+  std::string default_build_opts_{""};
   GpuInfo gpu_info_;
-  bool support_fp16_ = false;
-  bool fp16_enable_ = false;
+  bool support_fp16_{false};
+  bool fp16_enable_{false};
   cl_device_svm_capabilities svm_capabilities_{0};
 };
 
