@@ -22,6 +22,9 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#ifdef ENABLE_NEON
+#include <arm_neon.h>
+#endif
 
 // Part 1: Low-level integer-arithmetic primitives.
 // The implementations here are generic implementations valid for
@@ -663,5 +666,15 @@ template <typename tRawType, int tIntegerBits>
 FixedPoint<tRawType, 0> logistic_on_positive_values(FixedPoint<tRawType, tIntegerBits> a) {
   return one_over_one_plus_x_for_x_in_0_1(exp_on_negative_values(-a));
 }
+
+#ifdef ENABLE_NEON
+template <>
+inline int32x4_t RoundingDivideByPOT(int32x4_t x, int exponent) {
+  const int32x4_t shift_vec = vdupq_n_s32(-exponent);
+  const int32x4_t fixup = vshrq_n_s32(vandq_s32(x, shift_vec), 31);
+  const int32x4_t fixed_up_x = vqaddq_s32(x, fixup);
+  return vrshlq_s32(fixed_up_x, shift_vec);
+}
+#endif
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_QUANTIZATION_FIXED_POINT_H_

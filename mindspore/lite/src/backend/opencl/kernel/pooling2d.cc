@@ -28,7 +28,7 @@ namespace kernel {
 int PoolingOpenCLKernel::Init() {
   std::set<std::string> build_options;
   // build_options.emplace("-DPOOL_AVG");
-  std::string source = kernel_source_fp32;
+  std::string source = max_pool2d_source_fp32;
   std::string program_name;
   std::string kernel_name;
   if (parameter_->max_pooling_) {
@@ -55,12 +55,13 @@ int PoolingOpenCLKernel::Run() {
   uint32_t element_num = outputs_[0]->ElementsNum();
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   lite::OpenCLAllocator *allocator = dynamic_cast<lite::OpenCLAllocator *>(ocl_runtime->GetAllocator());
-  std::vector<size_t> global = {element_num};
-  std::vector<size_t> local = {32};
 
-  // input and output
-  cl::Buffer *input = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(inputs_[0]->Data()));
-  cl::Buffer *output = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(outputs_[0]->Data()));
+  uint32_t X = parameter_->output_h_;
+  uint32_t Y = parameter_->output_w_;
+  uint32_t Z = UP_ROUND_DIV(parameter_->output_channel_, 4);
+  std::vector<size_t> global = {X, Y, Z};
+  std::vector<size_t> local={1, 1, 1};
+
   // attribute
   cl_int2 stride = {parameter_->stride_h_, parameter_->stride_w_};
   cl_int2 padding = {parameter_->pad_u_, parameter_->pad_l_};
@@ -70,13 +71,17 @@ int PoolingOpenCLKernel::Run() {
   cl_int4 output_size = {parameter_->output_batch_, parameter_->output_channel_, parameter_->output_h_,
                          parameter_->output_w_};
 
-  kernel_.setArg(0, *input);
-  kernel_.setArg(1, *output);
-  kernel_.setArg(2, input_size);
-  kernel_.setArg(3, output_size);
-  kernel_.setArg(4, stride);
-  kernel_.setArg(5, kernel_size);
-  kernel_.setArg(6, padding);
+  std::cout << "global" << X << Y << Z << std::endl;
+  std::cout << "input_size " << parameter_->input_h_ << parameter_->input_w_ << parameter_->input_channel_ << std::endl;
+  std::cout << "output_size " << parameter_->output_h_ << parameter_->output_w_ << parameter_->output_channel_ << std::endl;
+
+  ocl_runtime->SetKernelArg(kernel_,0, inputs_[0]->Data());
+  ocl_runtime->SetKernelArg(kernel_,1, outputs_[0]->Data());
+  ocl_runtime->SetKernelArg(kernel_,2, input_size);
+  ocl_runtime->SetKernelArg(kernel_,3, output_size);
+  ocl_runtime->SetKernelArg(kernel_,4, stride);
+  ocl_runtime->SetKernelArg(kernel_,5, kernel_size);
+  ocl_runtime->SetKernelArg(kernel_,6, padding);
 
   // run opengl kernel
   ocl_runtime->RunKernel(kernel_, global, local, nullptr);

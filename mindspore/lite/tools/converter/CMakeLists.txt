@@ -81,6 +81,9 @@ target_link_libraries(converter_lite PRIVATE
         graph_pass_mid
         fusion_mid
         protobuf
+        quantizer_mid
+        pthread
+        mindspore-lite
         ${SECUREC_LIBRARY}
         )
 

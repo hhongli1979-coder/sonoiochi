@@ -27,8 +27,8 @@ namespace mindspore::kernel {
 class Convolution3x3FP16CPUKernel : public ConvolutionBaseCPUKernel {
  public:
   Convolution3x3FP16CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                              const std::vector<tensor::Tensor *> &outputs)
-      : ConvolutionBaseCPUKernel(parameter, inputs, outputs) {};
+                              const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
+      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx) {};
   ~Convolution3x3FP16CPUKernel() override {
     free(transformed_filter_addr_);
     free(tile_buffer_);
@@ -41,13 +41,14 @@ class Convolution3x3FP16CPUKernel : public ConvolutionBaseCPUKernel {
   int ReSize() override;
   int Run() override;
   void InitTmpBuffer();
+  int RunImpl(int task_id);
 
  private:
-  float16_t *transformed_filter_addr_{};
-  float16_t *tile_buffer_{};
-  float16_t *block_unit_buffer_{};
-  float16_t *tmp_dst_buffer_{};
-  float16_t *tmp_out_{};
+  float16_t *transformed_filter_addr_;
+  float16_t *tile_buffer_;
+  float16_t *block_unit_buffer_;
+  float16_t *tmp_dst_buffer_;
+  float16_t *tmp_out_;
 };
 void ProcessFilterFp16(float16_t *origin_weight, float16_t *dst_weight, ConvParameter *conv_param);
 }  // namespace mindspore::kernel

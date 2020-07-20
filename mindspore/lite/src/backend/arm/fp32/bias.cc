@@ -17,6 +17,7 @@
 #include "src/backend/arm/fp32/bias.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "src/backend/arm/int8/bias_add_int8.h"
 #include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
@@ -54,15 +55,32 @@ int BiasCPUKernel::Init() {
 }
 
 kernel::LiteKernel *CpuBiasFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                             const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                             const std::vector<tensor::Tensor *> &outputs, OpParameter *parameter,
                                              const lite::Context *ctx, const kernel::KernelKey &desc) {
-  MS_ASSERT(opParameter != nullptr);
+  MS_ASSERT(parameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_BiasAdd);
-  auto *kernel = new (std::nothrow) BiasCPUKernel(opParameter, inputs, outputs);
+  MS_ASSERT(inputs.at(0));
+  auto data_type = inputs.at(0)->data_type();
+  kernel::LiteKernel *kernel = nullptr;
+  switch (data_type) {
+    case kNumberTypeFloat32:
+      kernel = new (std::nothrow) BiasCPUKernel(parameter, inputs, outputs);
+      break;
+    case kNumberTypeInt8:
+      kernel = new (std::nothrow) BiasAddInt8CPUKernel(parameter, inputs, outputs);
+      break;
+    default:
+      break;
+  }
+  if (kernel == nullptr) {
+    MS_LOG(ERROR) << "Create kernel failed, name: " << parameter->name_;
+    return nullptr;
+  }
+
   auto ret = kernel->Init();
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
+    MS_LOG(ERROR) << "Init kernel failed, name: " << parameter->name_
+                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(parameter->type_));
     delete kernel;
     return nullptr;
   }

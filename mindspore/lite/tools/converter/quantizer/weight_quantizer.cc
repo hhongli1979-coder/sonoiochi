@@ -16,13 +16,14 @@
 
 #include "weight_quantizer.h"
 #include "common/common.h"
+#include "ir/dtype/type_id.h"
 
 using std::string;
 using std::vector;
 
 namespace mindspore {
 namespace lite {
-inline namespace quant {
+namespace quant {
 
 WeightQuantizer::WeightQuantizer(FuncGraphPtr graph, const string &weightSize,
                                  const std::string &convWeightChannelThreshold, const std::string &bitNum)
@@ -68,26 +69,25 @@ STATUS WeightQuantizer::DoConvQuantize(std::vector<AnfNodePtr> &nodes) {
       } 
 
       auto cnode = dyn_cast<mindspore::CNode>(node);
+      auto inputNode = cnode->input(1);
       // get perchannel quant params
-      auto weightShape = dyn_cast<mindspore::abstract::Shape>(cnode->input(1)->Shape());
+      auto weightShape = dyn_cast<mindspore::abstract::Shape>(inputNode->Shape());
       uint32_t channels = weightShape->shape()[1];
       if (channels == 0) {
         MS_LOG(ERROR) << "invalid shape channels!";
         return RET_PARAM_INVALID;
       }  
 
-      if (!node->isa<Parameter>()) {
+      if (!inputNode->isa<Parameter>()) {
         return RET_ERROR;
       }
 
-      // get weight param
-      auto ite = paramMap.find(node->ToString());
-      if (ite == paramMap.end()) {
-        return RET_ERROR;
+      auto paramNode = inputNode->cast<ParameterPtr>();
+      if (!paramNode->has_default()) {
+          return RET_ERROR;
       }
 
-      // start quant
-      ParamValueLitePtr paramValue = std::static_pointer_cast<ParamValueLite>(ite->second->default_param());
+      ParamValueLitePtr paramValue = std::static_pointer_cast<ParamValueLite>(paramNode->default_param());
       auto status = QuantFilter(paramValue, QuantType_WeightQuant, bitNum);
       if (status != RET_OK) {
         MS_LOG(ERROR) << "QuantFilter failed :" << status;
@@ -104,25 +104,27 @@ STATUS WeightQuantizer::DoMulQuantize(std::vector<AnfNodePtr> &nodes) {
         continue;
       } 
 
+      auto cnode = dyn_cast<mindspore::CNode>(node);
       size_t i = 1;
-      auto cnode = node->cast<CNodePtr>();
       for (i = 1; i < cnode->size(); i++) {
         AnfNodePtr input = cnode->input(i);
         if(input->isa<Parameter>()) {
           break;
         }
-      }
+      }      
       if (i == 2) {
         return RET_ERROR;
       }
-
-      // get weight param
-      auto ite = paramMap.find(node->ToString());
-      if (ite == paramMap.end()) {
+      auto inputNode = cnode->input(i);
+      auto paramNode = inputNode->cast<ParameterPtr>();
+      if (!paramNode->has_default()) {
         return RET_ERROR;
       }
-      /*TODO typ judge*/
-      ParamValueLitePtr paramValue = std::static_pointer_cast<ParamValueLite>(ite->second->default_param());
+
+      ParamValueLitePtr paramValue = std::static_pointer_cast<ParamValueLite>(paramNode->default_param());
+      if (paramValue->tensor_type() != mindspore::kNumberTypeFloat32) {
+        continue;
+      }
       auto status = QuantFilter(paramValue, QuantType_WeightQuant, bitNum);
       if (status != RET_OK) {
         MS_LOG(ERROR) << "QuantFilter failed :" << status;
@@ -133,7 +135,7 @@ STATUS WeightQuantizer::DoMulQuantize(std::vector<AnfNodePtr> &nodes) {
   return RET_OK;
 }
 
-STATUS WeightQuantizer::DoQuantize() {
+STATUS WeightQuantizer::DoQuantize(FuncGraphPtr funcGraph) {
   auto ret = RET_OK;
   std::vector<AnfNodePtr> nodes = TopoSort(funcGraph->get_return(), SuccIncoming, AlwaysInclude);
   ret = DoConvQuantize(nodes);

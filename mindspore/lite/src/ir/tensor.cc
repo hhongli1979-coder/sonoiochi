@@ -192,6 +192,46 @@ int32_t Tensor::Width() {
   }
 }
 
+std::string Tensor::ToString() const {
+  std::ostringstream oss;
+  oss << "Format: " << schema::EnumNameFormat(this->format_);
+  oss << "DataType: " << this->data_type_;
+  oss << "NodeType: " << schema::EnumNameNodeType(this->tensorType);
+  oss << "Shape:";
+  for (auto &dim : this->shape()) {
+    oss << " " << dim;
+  }
+  oss << std::endl << "Data:";
+  switch(this->data_type_) {
+    case kNumberTypeFloat32: {
+      auto data = static_cast<float *>(this->data_);
+      if (data == nullptr) {
+        return "Data of tensor is nullptr";
+      } else {
+        for (size_t i = 0; i < 40 && i < this->ElementsNum(); i++) {
+          oss << " " << data[i];
+        }
+      }
+    }
+      break;
+    case kNumberTypeInt32: {
+      auto data = static_cast<int32_t *>(this->data_);
+      if (data == nullptr) {
+        return "Data of tensor is nullptr";
+      } else {
+        for (size_t i = 0; i < 40 && i < this->ElementsNum(); i++) {
+          oss << " " << data[i];
+        }
+      }
+    }
+      break;
+    default:
+      oss << "Unsupport data type to print";
+      break;
+  }
+  return oss.str();
+}
+
 MSTensor *MSTensor::CreateTensor(TypeId data_type, const std::vector<int> &shape) {
   return new LiteTensor(data_type, shape);
 }

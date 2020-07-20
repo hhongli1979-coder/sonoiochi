@@ -18,9 +18,12 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
+#include "include/context.h"
 #include "mindspore/lite/src/backend/arm/opclib/gatherNd.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
+
+using mindspore::lite::Context;
 
 namespace mindspore {
 
@@ -59,13 +62,12 @@ TEST_F(TestGatherNdFp32, GatherNdTest) {
   output0_tensor.set_shape(output_shape);
   output0_tensor.SetData(output.data());
 
+  const lite::Context *ctx = new Context();
   kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, schema::PrimitiveType_GatherNd};
   auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
   ASSERT_NE(creator, nullptr);
-  kernel::LiteKernel *kernel = creator(inputs_tensor, outputs_tensor, (OpParameter *)&op_param, nullptr, desc);
+  kernel::LiteKernel *kernel = creator(inputs_tensor, outputs_tensor, (OpParameter *)&op_param, ctx, desc);
   ASSERT_NE(kernel, nullptr);
-  //auto output_tensor_shape = output0_tensor.shape();
-  // ASSERT_EQ(output_tensor_shape, output_shape);
   kernel->Run();
   std::vector<float> expect_output = {7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 13, 14, 15, 16, 17, 18};
   CompareOutputData(output.data(), expect_output.data(), 18, 0.00001);
@@ -74,5 +76,4 @@ TEST_F(TestGatherNdFp32, GatherNdTest) {
   input1_tensor.SetData(nullptr);
   output0_tensor.SetData(nullptr);
 }
-
 }  // namespace mindspore

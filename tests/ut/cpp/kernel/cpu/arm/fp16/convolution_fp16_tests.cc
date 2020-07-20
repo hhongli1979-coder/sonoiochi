@@ -52,6 +52,7 @@ void InitConvParamGroup1Fp16(ConvParameter *conv_param) {
 
   conv_param->pad_h_ = 1;
   conv_param->pad_w_ = 1;
+  conv_param->thread_num_ = 1;
 }
 
 void InitConvParamGroup2Fp16(ConvParameter *conv_param) {
@@ -76,6 +77,7 @@ void InitConvParamGroup2Fp16(ConvParameter *conv_param) {
 
   conv_param->pad_h_ = 1;
   conv_param->pad_w_ = 1;
+  conv_param->thread_num_ = 1;
 }
 
 TEST_F(TestConvolutionFp16, ConvTest1) {
@@ -166,13 +168,13 @@ TEST_F(TestConvolutionFp16, ConvTest1) {
   uint64_t time_avg = 0;
   // warmup
   for (int i = 0; i < 3; i++) {
-    ConvFp16(fp16_input_data, packed_input, packed_weight, bias_data, tmp_output_block, output_data, conv_param);
+    ConvFp16(fp16_input_data, packed_input, packed_weight, bias_data, tmp_output_block, output_data, 0, conv_param);
   }
 
   int loop_count = 100;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
-    ConvFp16(fp16_input_data, packed_input, packed_weight, bias_data, tmp_output_block, output_data, conv_param);
+    ConvFp16(fp16_input_data, packed_input, packed_weight, bias_data, tmp_output_block, output_data, 0, conv_param);
   }
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;
@@ -271,13 +273,13 @@ TEST_F(TestConvolutionFp16, ConvTest2) {
   uint64_t time_avg = 0;
   // warmup
   for (int i = 0; i < 3; i++) {
-    ConvFp16(fp16_input_data, packed_input, packed_weight, bias_data, tmp_output_block, output_data, conv_param);
+    ConvFp16(fp16_input_data, packed_input, packed_weight, bias_data, tmp_output_block, output_data, 0, conv_param);
   }
 
   int loop_count = 100;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
-    ConvFp16(fp16_input_data, packed_input, packed_weight, bias_data, tmp_output_block, output_data, conv_param);
+    ConvFp16(fp16_input_data, packed_input, packed_weight, bias_data, tmp_output_block, output_data, 0, conv_param);
   }
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;
@@ -345,7 +347,7 @@ TEST_F(TestConvolutionFp16, Conv3x3Test1) {
 
   size_t tmp_out_size = oc8 * C8NUM * output_batch * output_h * output_w * tile_num * sizeof(float16_t);
   float16_t *tmp_out = (float16_t *)malloc(tmp_out_size);
-  memset(tmp_out, 0, tmp_out_size);;
+  memset(tmp_out, 0, tmp_out_size);
 
   // weight
   size_t weight_size;
@@ -403,7 +405,7 @@ TEST_F(TestConvolutionFp16, Conv3x3Test1) {
   }
   std::cout << std::endl;
 
- // output
+  // output
   size_t output_data_size =
     conv_param->output_batch_ * conv_param->output_channel_ * conv_param->output_h_ * conv_param->output_w_;
   auto output_data = new float16_t[output_data_size];
@@ -414,14 +416,14 @@ TEST_F(TestConvolutionFp16, Conv3x3Test1) {
   // warmup
   for (int i = 0; i < 3; i++) {
     Conv3x3Fp16(fp16_input_data, transformed_weight_data, bias_data, output_data, tile_buffer, block_unit_buffer,
-                tmp_dst_buffer, tmp_out, conv_param);
+                tmp_dst_buffer, tmp_out, 0, conv_param);
   }
 
   int loop_count = 100;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
     Conv3x3Fp16(fp16_input_data, transformed_weight_data, bias_data, output_data, tile_buffer, block_unit_buffer,
-                tmp_dst_buffer, tmp_out, conv_param);
+                tmp_dst_buffer, tmp_out, 0, conv_param);
   }
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;
@@ -491,7 +493,7 @@ TEST_F(TestConvolutionFp16, Conv3x3Test2) {
 
   size_t tmp_out_size = oc8 * C8NUM * output_batch * output_h * output_w * tile_num * sizeof(float16_t);
   float16_t *tmp_out = (float16_t *)malloc(tmp_out_size);
-  memset(tmp_out, 0, tmp_out_size);;
+  memset(tmp_out, 0, tmp_out_size);
 
   // weight
   size_t weight_size;
@@ -533,14 +535,14 @@ TEST_F(TestConvolutionFp16, Conv3x3Test2) {
   // warmup
   for (int i = 0; i < 3; i++) {
     Conv3x3Fp16(fp16_input_data, transformed_weight_data, bias_data, output_data, tile_buffer, block_unit_buffer,
-                tmp_dst_buffer, tmp_out, conv_param);
+                tmp_dst_buffer, tmp_out, 0, conv_param);
   }
 
   int loop_count = 100;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
     Conv3x3Fp16(fp16_input_data, transformed_weight_data, bias_data, output_data, tile_buffer, block_unit_buffer,
-                tmp_dst_buffer, tmp_out, conv_param);
+                tmp_dst_buffer, tmp_out, 0, conv_param);
   }
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;

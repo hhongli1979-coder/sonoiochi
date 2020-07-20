@@ -52,20 +52,20 @@ void Convolution3x3FP16CPUKernel::InitTmpBuffer() {
   // todo
   int k_plane = 36;
   size_t tile_buffer_size = thread_count_ * tile_num * k_plane * iC4 * C4NUM * sizeof(float16_t);
-  tile_buffer_ = reinterpret_cast<float16_t *>(malloc(tile_buffer_size));
+  tile_buffer_ = reinterpret_cast<float16_t *>(ctx_->allocator->Malloc(tile_buffer_size));
   memset(tile_buffer_, 0, tile_buffer_size);
 
   size_t block_unit_buffer_size = thread_count_ * k_plane * C4NUM * sizeof(float16_t);
-  block_unit_buffer_ = reinterpret_cast<float16_t *>(malloc(block_unit_buffer_size));
+  block_unit_buffer_ = reinterpret_cast<float16_t *>(ctx_->allocator->Malloc(block_unit_buffer_size));
   memset(block_unit_buffer_, 0, block_unit_buffer_size);
 
   size_t tmp_dst_buffer_size = thread_count_ * tile_num * k_plane * oC8 * C8NUM * sizeof(float16_t);
-  tmp_dst_buffer_ = reinterpret_cast<float16_t *>(malloc(tmp_dst_buffer_size));
+  tmp_dst_buffer_ = reinterpret_cast<float16_t *>(ctx_->allocator->Malloc(tmp_dst_buffer_size));
   memset(tmp_dst_buffer_, 0, tmp_dst_buffer_size);
 
   size_t tmp_out_size = oC8 * C8NUM * conv_param_->output_batch_ * conv_param_->output_h_ * conv_param_->output_w_ *
                         tile_num * sizeof(float16_t);
-  tmp_out_ = reinterpret_cast<float16_t *>(malloc(tmp_out_size));
+  tmp_out_ = reinterpret_cast<float16_t *>(ctx_->allocator->Malloc(tmp_out_size));
   memset(tmp_out_, 0, tmp_out_size);
 }
 
@@ -124,6 +124,24 @@ int Convolution3x3FP16CPUKernel::Init() {
 
 int Convolution3x3FP16CPUKernel::ReSize() { return RET_OK; }
 
+int Convolution3x3FP16CPUKernel::RunImpl(int task_id) {
+  auto output_addr = reinterpret_cast<float16_t *>(outputs_.at(kOutputIndex)->Data());
+  Conv3x3Fp16(reinterpret_cast<float16_t *>(nhwc4_input_), transformed_filter_addr_,
+              reinterpret_cast<float16_t *>(bias_data_), output_addr, tile_buffer_, block_unit_buffer_, tmp_dst_buffer_,
+              tmp_out_, task_id, conv_param_);
+  return RET_OK;
+}
+
+int Convolution3x3Fp16Impl(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+  auto conv = (Convolution3x3FP16CPUKernel *)cdata;
+  auto error_code = conv->RunImpl(task_id);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "Convolution3x3 Fp16 Run error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
 int Convolution3x3FP16CPUKernel::Run() {
   auto input_tensor = inputs_.at(kInputIndex);
   auto ori_input_data = input_tensor->Data();
@@ -132,11 +150,18 @@ int Convolution3x3FP16CPUKernel::Run() {
   int in_w = conv_param_->input_w_;
   int in_channel = conv_param_->input_channel_;
   convert_func_(ori_input_data, nhwc4_input_, in_batch, in_h * in_w, in_channel);
-  auto output_addr = reinterpret_cast<float16_t *>(outputs_.at(kOutputIndex)->Data());
 
-  Conv3x3Fp16(reinterpret_cast<float16_t *>(nhwc4_input_), transformed_filter_addr_,
-              reinterpret_cast<float16_t *>(bias_data_), output_addr, tile_buffer_, block_unit_buffer_, tmp_dst_buffer_,
-              tmp_out_, conv_param_);
+  // todo
+  int error_code = LiteBackendParallelLaunch(Convolution3x3Fp16Impl, this, thread_count_);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "conv3x3 fp16 error error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  //  auto output_addr = reinterpret_cast<float16_t *>(outputs_.at(kOutputIndex)->Data());
+  //
+  //  Conv3x3Fp16(reinterpret_cast<float16_t *>(nhwc4_input_), transformed_filter_addr_,
+  //              reinterpret_cast<float16_t *>(bias_data_), output_addr, tile_buffer_, block_unit_buffer_,
+  //              tmp_dst_buffer_, tmp_out_, conv_param_);
   return RET_OK;
 }
 }  // namespace mindspore::kernel

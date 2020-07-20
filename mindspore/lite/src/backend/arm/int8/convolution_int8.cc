@@ -29,6 +29,7 @@ using mindspore::schema::PrimitiveType_Conv2D;
 
 namespace mindspore::kernel {
 void ConvolutionInt8CPUKernel::InitTmpBuffer() {
+  // todo
   int thread_count = 1;
   int tile_n = 24;
   int output_count = conv_param_->output_h_ * conv_param_->output_w_;
@@ -42,13 +43,13 @@ void ConvolutionInt8CPUKernel::InitTmpBuffer() {
 
   packed_input_ = reinterpret_cast<int8_t *>(malloc(conv_param_->input_batch_ * packed_input_size));
   memset(packed_input_, 0, conv_param_->input_batch_ * packed_input_size);
-  input_sum_ = reinterpret_cast<int32_t *>(malloc(tile_n * thread_count * sizeof(int32_t)));
-  memset(input_sum_, 0, tile_n * thread_count * sizeof(int32_t));
-  size_t tmp_dst_size = thread_count * tile_n * conv_param_->output_channel_ * sizeof(int32_t);
-  tmp_dst_ = reinterpret_cast<int32_t *>(malloc(tmp_dst_size));
+  input_sum_ = reinterpret_cast<int32_t *>(ctx_->allocator->Malloc(tile_n * thread_count_ * sizeof(int32_t)));
+  memset(input_sum_, 0, tile_n * thread_count_ * sizeof(int32_t));
+  size_t tmp_dst_size = thread_count_ * tile_n * conv_param_->output_channel_ * sizeof(int32_t);
+  tmp_dst_ = reinterpret_cast<int32_t *>(ctx_->allocator->Malloc(tmp_dst_size));
   memset(tmp_dst_, 0, tmp_dst_size);
 
-  tmp_out_ = reinterpret_cast<uint8_t *>(malloc(tile_n * conv_param_->output_channel_));
+  tmp_out_ = reinterpret_cast<uint8_t *>(ctx_->allocator->Malloc(tile_n * conv_param_->output_channel_));
 }
 
 int ConvolutionInt8CPUKernel::Init() {
@@ -110,6 +111,23 @@ int ConvolutionInt8CPUKernel::Init() {
 
 int ConvolutionInt8CPUKernel::ReSize() { return RET_OK; }
 
+int ConvolutionInt8CPUKernel::RunImpl(int task_id) {
+  auto output_addr = reinterpret_cast<uint8_t *>(outputs_.at(kOutputIndex)->Data());
+  ConvInt8(reinterpret_cast<uint8_t *>(nhwc4_input_), packed_input_, packed_weight_,
+           reinterpret_cast<int32_t *>(bias_data_), tmp_dst_, tmp_out_, output_addr, input_sum_, task_id, conv_param_);
+  return RET_OK;
+}
+
+int ConvolutionInt8Impl(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+  auto conv = (ConvolutionInt8CPUKernel *)cdata;
+  auto error_code = conv->RunImpl(task_id);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "Convolution Int8 Run error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
 int ConvolutionInt8CPUKernel::Run() {
   auto input_tensor = inputs_.at(kInputIndex);
   auto ori_input_data = input_tensor->Data();
@@ -118,10 +136,16 @@ int ConvolutionInt8CPUKernel::Run() {
   int in_w = conv_param_->input_w_;
   int in_channel = conv_param_->input_channel_;
   convert_func_(ori_input_data, nhwc4_input_, in_batch, in_h * in_w, in_channel);
-  auto output_addr = reinterpret_cast<uint8_t *>(outputs_.at(kOutputIndex)->Data());
-
-  ConvInt8(reinterpret_cast<uint8_t *>(nhwc4_input_), packed_input_, packed_weight_,
-           reinterpret_cast<int32_t *>(bias_data_), tmp_dst_, tmp_out_, output_addr, input_sum_, conv_param_);
+  // todo
+  int error_code = LiteBackendParallelLaunch(ConvolutionInt8Impl, this, thread_count_);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "conv int8 error error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  //  auto output_addr = reinterpret_cast<uint8_t *>(outputs_.at(kOutputIndex)->Data());
+  //
+  //  ConvInt8(reinterpret_cast<uint8_t *>(nhwc4_input_), packed_input_, packed_weight_,
+  //           reinterpret_cast<int32_t *>(bias_data_), tmp_dst_, tmp_out_, output_addr, input_sum_, conv_param_);
   return RET_OK;
 }
 }  // namespace mindspore::kernel

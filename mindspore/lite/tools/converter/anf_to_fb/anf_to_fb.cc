@@ -230,6 +230,17 @@ void AnfToFb::SetOpInputNode(const CNodePtr &cnode, schema::MetaGraphT *subGraph
         paramTensor->data.resize(paramValue->tensor_size());
         memcpy(paramTensor->data.data(), paramValue->tensor_addr(), paramValue->tensor_size());
       }
+      for (auto& ite : paramValue->quant_param()) {
+        auto quantPar = std::make_unique<schema::QuantParamT>();
+        quantPar->scale       = ite->scale;
+        quantPar->zeroPoint   = ite->zeroPoint;
+        quantPar->min         = ite->min;
+        quantPar->max         = ite->max;
+        quantPar->narrowRange = ite->narrowRange;
+        quantPar->inited      = ite->inited;
+        quantPar->numBits     = ite->numBits;
+        paramTensor->quantParams.emplace_back(std::move(quantPar));
+      }      
       nodeIdMap[paramNode->fullname_with_scope()] = subGraph->allTensors.size();
       fbNode->inputIndex.emplace_back(subGraph->allTensors.size());
       subGraph->allTensors.emplace_back(std::move(paramTensor));

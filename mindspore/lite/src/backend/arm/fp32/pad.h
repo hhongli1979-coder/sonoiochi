@@ -25,14 +25,7 @@ class PadCPUKernel : public LiteKernel {
  public:
   PadCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {
-    auto param = (PadParameter *)parameter;
-    MS_EXCEPTION_IF_NULL(param);
-    for (int i = 0; i < kPaddingSize; i++) {
-      paddings_.push_back(param->paddings[i]);
-    }
-    paddings_size_ = param->ori_size_;
-  }
+      : LiteKernel(parameter, inputs, outputs) {}
 
   ~PadCPUKernel() override = default;
 

@@ -142,6 +142,8 @@ set(TEST_SRC
         ${TEST_DIR}/kernel/cpu/arm/common/pack_tests.cc
         ${TEST_KERNEL_FP32_SRC}
         ${TEST_DIR}/kernel/cpu/arm/int8/convolution_int8_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/int8/quantized_add_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/int8/bias_add_int8_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/arithmetic_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/gatherNd_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/fill_fp32_test.cc
@@ -155,11 +157,13 @@ set(TEST_SRC
         ${TEST_DIR}/device/cpu/arm/infer_test.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/floor_fp32_test.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/pad_fp32_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/where_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/transpose_fp32_test.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/split_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/squeeze_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/reverse_fp32_test.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/scale_fp32_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/resize_bilinear_fp32_tests.cc
         ${LITE_DIR}/common/file_utils.cc
         ${LITE_DIR}/common/utils.cc
 #        ${TEST_DIR}/device/cpu/arm/graph_test.cc
@@ -199,4 +203,4 @@ endif ()
 
 
 add_executable(lite-test ${TEST_SRC})
-target_link_libraries(lite-test dl anf_mid ${SECUREC_LIBRARY} ${GTEST_LIBRARY})
+target_link_libraries(lite-test dl anf_mid_ ${SECUREC_LIBRARY} ${GTEST_LIBRARY})

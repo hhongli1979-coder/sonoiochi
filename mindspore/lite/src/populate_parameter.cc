@@ -59,11 +59,16 @@
 #include "backend/arm/opclib/gatherNd.h"
 #include "backend/arm/opclib/nchw2nhwc_parameter.h"
 #include "backend/arm/opclib/nhwc2nchw_parameter.h"
+#include "backend/arm/opclib/resize.h"
 
 namespace mindspore::kernel {
 FillParameter *PopulateFillParam(const lite::Primitive *primitive) {
   auto param = primitive->Value()->value_as_Fill();
-  FillParameter *parameter = new FillParameter();
+  FillParameter *parameter = new (std::nothrow) FillParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new FillParameter failed.";
+    return nullptr;
+  }
   auto flatDims = param->dims();
   parameter->num_dims_ = flatDims->size();
   int i = 0;
@@ -75,15 +80,23 @@ FillParameter *PopulateFillParam(const lite::Primitive *primitive) {
 
 ExpandDimsParameter *PopulateExpandDimsParam(const lite::Primitive *primitive) {
   auto param = primitive->Value()->value_as_ExpandDims();
-  std::unique_ptr<ExpandDimsParameter> parameter(new ExpandDimsParameter);
+  ExpandDimsParameter *parameter = new (std::nothrow) ExpandDimsParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new ExpandDimsParameter failed.";
+    return nullptr;
+  }
   parameter->dim_ = param->dim();
-  return parameter.release();
+  return parameter;
 }
 
 PoolingParameter *PopulatePoolingParam(const lite::Primitive *primitive) {
   auto pooling_primitive = primitive->Value()->value_as_Pooling();
   // todo use malloc instead
-  PoolingParameter *parameter = new PoolingParameter();
+  PoolingParameter *parameter = new (std::nothrow) PoolingParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new PoolingParameter failed.";
+    return nullptr;
+  }
   parameter->global_ = pooling_primitive->global();
   parameter->window_w_ = pooling_primitive->windowW();
   parameter->window_h_ = pooling_primitive->windowH();
@@ -132,7 +145,11 @@ PoolingParameter *PopulatePoolingParam(const lite::Primitive *primitive) {
 
 FullconnectionParameter *PopulateFullconnectionParameter(const lite::Primitive *primitive) {
   auto param = primitive->Value()->value_as_FullConnection();
-  FullconnectionParameter *parameter = new FullconnectionParameter();
+  FullconnectionParameter *parameter = new (std::nothrow) FullconnectionParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new FullconnectionParameter failed.";
+    return nullptr;
+  }
   parameter->b_transpose_ = true;
   parameter->a_transpose_ = false;
   parameter->has_bias_ = param->hasBias();
@@ -142,7 +159,11 @@ FullconnectionParameter *PopulateFullconnectionParameter(const lite::Primitive *
 }
 
 ConvParameter *PopulateConvParameter(const lite::Primitive *primitive) {
-  ConvParameter *parameter = new ConvParameter();
+  ConvParameter *parameter = new (std::nothrow) ConvParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new ConvParameter failed.";
+    return nullptr;
+  }
   auto conv_primitive = primitive->Value()->value_as_Conv2D();
   parameter->kernel_h_ = conv_primitive->kernelH();
   parameter->kernel_w_ = conv_primitive->kernelW();
@@ -179,7 +200,11 @@ ConvParameter *PopulateConvParameter(const lite::Primitive *primitive) {
 }
 
 ConvParameter *PopulateConvDwParameter(const lite::Primitive *primitive) {
-  ConvParameter *parameter = new ConvParameter();
+  ConvParameter *parameter = new (std::nothrow) ConvParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new ConvParameter failed.";
+    return nullptr;
+  }
   auto conv_primitive = primitive->Value()->value_as_DepthwiseConv2D();
   parameter->kernel_h_ = conv_primitive->kernelH();
   parameter->kernel_w_ = conv_primitive->kernelW();
@@ -214,13 +239,21 @@ ConvParameter *PopulateConvDwParameter(const lite::Primitive *primitive) {
 
 SoftmaxParameter *PopulateSoftmaxParameter(const lite::Primitive *primitive) {
   auto softmax_primitive = primitive->Value()->value_as_SoftMax();
-  SoftmaxParameter *parameter = new SoftmaxParameter();
+  SoftmaxParameter *parameter = new (std::nothrow) SoftmaxParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new SoftmaxParameter failed.";
+    return nullptr;
+  }
   parameter->axis_ = softmax_primitive->axis();
   return parameter;
 }
 
 ReduceParameter *PopulateReduceParameter(const lite::Primitive *primitive) {
-  ReduceParameter *parameter = new ReduceParameter();
+  ReduceParameter *parameter = new (std::nothrow) ReduceParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new ReduceParameter failed.";
+    return nullptr;
+  }
   auto reduce = primitive->Value()->value_as_Reduce();
   parameter->keep_dims_ = reduce->keepDims();
   auto axisVector = reduce->axes();
@@ -234,7 +267,11 @@ ReduceParameter *PopulateReduceParameter(const lite::Primitive *primitive) {
 }
 
 PadParameter *PopulatePadParameter(const lite::Primitive *primitive) {
-  PadParameter *parameter = new PadParameter();
+  PadParameter *parameter = new (std::nothrow) PadParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new PadParameter failed.";
+    return nullptr;
+  }
   auto param = primitive->Value()->value_as_Pad();
   auto size = param->paddings()->size();
   parameter->ori_size_ = size;
@@ -246,28 +283,44 @@ PadParameter *PopulatePadParameter(const lite::Primitive *primitive) {
 }
 
 ActivationParameter *PopulateActivationParameter(const lite::Primitive *primitive) {
-  ActivationParameter *parameter = new ActivationParameter();
+  ActivationParameter *parameter = new (std::nothrow) ActivationParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new ActivationParameter failed.";
+    return nullptr;
+  }
   auto activation = primitive->Value()->value_as_Activation();
   parameter->type_ = static_cast<int>(activation->type());
   return parameter;
 }
 
 FusedBatchNormParameter *PopulateFusedBatchNorm(const lite::Primitive *primitive) {
-  FusedBatchNormParameter *parameter = new FusedBatchNormParameter();
+  FusedBatchNormParameter *parameter = new (std::nothrow) FusedBatchNormParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new FusedBatchNormParameter failed.";
+    return nullptr;
+  }
   auto param = primitive->Value()->value_as_FusedBatchNorm();
   parameter->epsilon_ = param->epsilon();
   return parameter;
 }
 
 ArithmeticParameter *PopulateArithmetic(const lite::Primitive *primitive) {
-  ArithmeticParameter *parameter = new ArithmeticParameter();
+  ArithmeticParameter *parameter = new (std::nothrow) ArithmeticParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new ArithmeticParameter failed.";
+    return nullptr;
+  }
   parameter->op_parameter.type_ = primitive->Type();
   parameter->broadcasting_ = ((lite::Arithmetic *)primitive)->broadcasting();
   return parameter;
 }
 
 ArithmeticParameter *PopulateEltwiseParam(const lite::Primitive *primitive) {
-  ArithmeticParameter *parameter = new ArithmeticParameter();
+  ArithmeticParameter *parameter = new (std::nothrow) ArithmeticParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new ArithmeticParameter failed.";
+    return nullptr;
+  }
   auto eltwise = primitive->Value()->value_as_Eltwise();
   switch (eltwise->mode()) {
     case schema::EltwiseMode_PROD:
@@ -287,13 +340,21 @@ ArithmeticParameter *PopulateEltwiseParam(const lite::Primitive *primitive) {
 }
 
 ArithmeticSelfParameter *PopulateArithmeticSelf(const lite::Primitive *primitive) {
-  ArithmeticSelfParameter *parameter = new ArithmeticSelfParameter();
+  ArithmeticSelfParameter *parameter = new (std::nothrow) ArithmeticSelfParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new ArithmeticParameter failed.";
+    return nullptr;
+  }
   parameter->op_parameter_.type_ = primitive->Type();
   return parameter;
 }
 
 PowerParameter *PopulatePowerParameter(const lite::Primitive *primitive) {
-  PowerParameter *parameter = new PowerParameter();
+  PowerParameter *parameter = new (std::nothrow) PowerParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new PowerParameter failed.";
+    return nullptr;
+  }
   auto power = primitive->Value()->value_as_Power();
   parameter->power_ = power->power();
   parameter->scale_ = power->scale();
@@ -302,7 +363,11 @@ PowerParameter *PopulatePowerParameter(const lite::Primitive *primitive) {
 }
 
 ArgMinMaxParameter *PopulateArgMinMaxParam(const lite::Primitive *primitive) {
-  ArgMinMaxParameter *parameter = new ArgMinMaxParameter();
+  ArgMinMaxParameter *parameter = new (std::nothrow) ArgMinMaxParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new ArgMinMaxParameter failed.";
+    return nullptr;
+  }
   auto param = primitive->Value()->value_as_ArgMax();
   parameter->op_parameter_.type_ = primitive->Type();
   parameter->axis_ = param->axis();
@@ -314,7 +379,11 @@ ArgMinMaxParameter *PopulateArgMinMaxParam(const lite::Primitive *primitive) {
 }
 
 CastParameter *PopulateCastParam(const lite::Primitive *primitive) {
-  CastParameter *parameter = new CastParameter();
+  CastParameter *parameter = new (std::nothrow) CastParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new CastParameter failed.";
+    return nullptr;
+  }
   auto param = primitive->Value()->value_as_Cast();
   parameter->op_parameter_.type_ = primitive->Type();
   parameter->src_type_ = param->srcT();
@@ -324,7 +393,11 @@ CastParameter *PopulateCastParam(const lite::Primitive *primitive) {
 
 LocalResponseNormParameter *PopulateLocalResponseNormParameter(const lite::Primitive *primitive) {
   auto local_response_norm_attr = primitive->Value()->value_as_LocalResponseNormalization();
-  LocalResponseNormParameter *parameter = new LocalResponseNormParameter();
+  LocalResponseNormParameter *parameter = new (std::nothrow) LocalResponseNormParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new LocalResponseNormParameter failed.";
+    return nullptr;
+  }
   parameter->depth_radius_ = local_response_norm_attr->depth_radius();
   parameter->bias_ = local_response_norm_attr->bias();
   parameter->alpha_ = local_response_norm_attr->alpha();
@@ -334,7 +407,11 @@ LocalResponseNormParameter *PopulateLocalResponseNormParameter(const lite::Primi
 
 RangeParameter *PopulateRangeParameter(const lite::Primitive *primitive) {
   auto range_attr = primitive->Value()->value_as_Range();
-  RangeParameter *parameter = new RangeParameter();
+  RangeParameter *parameter = new (std::nothrow) RangeParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new RangeParameter failed.";
+    return nullptr;
+  }
   parameter->start_ = range_attr->start();
   parameter->limit_ = range_attr->limit();
   parameter->delta_ = range_attr->delta();
@@ -343,13 +420,21 @@ RangeParameter *PopulateRangeParameter(const lite::Primitive *primitive) {
 }
 
 OpParameter *PopulateCeilParameter(const lite::Primitive *primitive) {
-  OpParameter *parameter = new OpParameter();
+  OpParameter *parameter = new (std::nothrow) OpParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new OpParameter failed.";
+    return nullptr;
+  }
   parameter->type_ = primitive->Type();
   return parameter;
 }
 
 ConcatParameter *PopulateConcatParameter(const lite::Primitive *primitive) {
-  ConcatParameter *parameter = new ConcatParameter();
+  ConcatParameter *parameter = new (std::nothrow) ConcatParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new ConcatParameter failed.";
+    return nullptr;
+  }
   parameter->op_parameter_.type_ = primitive->Type();
   auto param = primitive->Value()->value_as_Concat();
   parameter->axis_ = param->axis();
@@ -357,7 +442,11 @@ ConcatParameter *PopulateConcatParameter(const lite::Primitive *primitive) {
 }
 
 TileParameter *PopulateTileParameter(const lite::Primitive *primitive) {
-  TileParameter *parameter = new TileParameter();
+  TileParameter *parameter = new (std::nothrow) TileParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new TileParameter failed.";
+    return nullptr;
+  }
   parameter->op_parameter_.type_ = primitive->Type();
   auto param = primitive->Value()->value_as_Tile();
   auto multiples = param->multiples();
@@ -369,7 +458,11 @@ TileParameter *PopulateTileParameter(const lite::Primitive *primitive) {
 }
 
 TopkParameter *PopulateTopKParameter(const lite::Primitive *primitive) {
-  TopkParameter *parameter = new TopkParameter();
+  TopkParameter *parameter = new (std::nothrow) TopkParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new TopkParameter failed.";
+    return nullptr;
+  }
   parameter->op_parameter_.type_ = primitive->Type();
   auto param = primitive->Value()->value_as_TopK();
   parameter->k_ = param->k();
@@ -378,32 +471,49 @@ TopkParameter *PopulateTopKParameter(const lite::Primitive *primitive) {
 }
 
 Nhwc2NchwParameter *PopulateNhwc2NchwParameter(const lite::Primitive *primitive) {
-  Nhwc2NchwParameter *parameter = new Nhwc2NchwParameter();
+  Nhwc2NchwParameter *parameter = new (std::nothrow) Nhwc2NchwParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new Nhwc2NchwParameter failed.";
+    return nullptr;
+  }
   parameter->op_parameter_.type_ = primitive->Type();
   return parameter;
 }
 
 Nchw2NhwcParameter *PopulateNchw2NhwcParameter(const lite::Primitive *primitive) {
-  Nchw2NhwcParameter *parameter = new Nchw2NhwcParameter();
+  Nchw2NhwcParameter *parameter = new (std::nothrow) Nchw2NhwcParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new Nchw2NhwcParameter failed.";
+    return nullptr;
+  }
   parameter->op_parameter_.type_ = primitive->Type();
   return parameter;
 }
 
 TransposeParameter *PopulateTransposeParameter(const lite::Primitive *primitive) {
-  TransposeParameter *parameter = new TransposeParameter();
+  TransposeParameter *parameter = new (std::nothrow) TransposeParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new TransposeParameter failed.";
+    return nullptr;
+  }
   auto param = primitive->Value()->value_as_Transpose();
   parameter->op_parameter_.type_ = primitive->Type();
-  // auto perm_vector_ = param->perm();
-  // int i = 0;
-  // for (auto iter = perm_vector_->begin(); iter != perm_vector_->end(); iter++){
-  //   parameter->perm_[i++] = *iter;
-  // }
+  auto perm_vector_ = param->perm();
+  int i = 0;
+  for (auto iter = perm_vector_->begin(); iter != perm_vector_->end(); iter++){
+    parameter->perm_[i++] = *iter;
+  }
+  parameter->num_axes_ = i;
   parameter->conjugate_ = param->conjugate();
   return parameter;
 }
 
 SplitParameter *PopulateSplitParameter(const lite::Primitive *primitive) {
-  SplitParameter *parameter = new SplitParameter();
+  SplitParameter *parameter = new (std::nothrow) SplitParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new SplitParameter failed.";
+    return nullptr;
+  }
   auto param = primitive->Value()->value_as_Split();
   parameter->op_parameter_.type_ = primitive->Type();
   parameter->num_split_ = param->numberSplit();
@@ -417,7 +527,11 @@ SplitParameter *PopulateSplitParameter(const lite::Primitive *primitive) {
 }
 
 SqueezeParameter *PopulateSqueezeParameter(const lite::Primitive *primitive) {
-  SqueezeParameter *parameter = new SqueezeParameter();
+  SqueezeParameter *parameter = new (std::nothrow) SqueezeParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new SqueezeParameter failed.";
+    return nullptr;
+  }
   parameter->op_parameter_.type_ = primitive->Type();
   auto param = primitive->Value()->value_as_Squeeze();
   return parameter;
@@ -428,7 +542,11 @@ ScaleParameter *PopulateScaleParameter(const lite::Primitive *primitive) {
     MS_LOG(ERROR) << "input primitive is nullptr";
     return nullptr;
   }
-  ScaleParameter *parameter = new ScaleParameter();
+  ScaleParameter *parameter = new (std::nothrow) ScaleParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new ScaleParameter failed.";
+    return nullptr;
+  }
   parameter->op_parameter_.type_ = primitive->Type();
   auto param = primitive->Value()->value_as_Scale();
   if (param == nullptr) {
@@ -449,7 +567,11 @@ ScaleParameter *PopulateScaleParameter(const lite::Primitive *primitive) {
 
 GatherParameter *PopulateGatherParameter(const lite::Primitive *primitive) {
   auto gather_attr = primitive->Value()->value_as_Gather();
-  GatherParameter *parameter = new GatherParameter();
+  GatherParameter *parameter = new (std::nothrow) GatherParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new GatherParameter failed.";
+    return nullptr;
+  }
   parameter->axis_ = gather_attr->axis();
   parameter->batchDims_ = gather_attr->batchDims();
   return parameter;
@@ -464,7 +586,11 @@ GatherNdParameter *PopulateGatherNdParameter(const lite::Primitive *primitive) {
 }
 
 SliceParameter *PopulateSliceParam(const lite::Primitive *primitive) {
-  SliceParameter *parameter = new SliceParameter();
+  SliceParameter *parameter = new (std::nothrow) SliceParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new SliceParameter failed.";
+    return nullptr;
+  }
   auto param = primitive->Value()->value_as_Slice();
   parameter->op_parameter_.type_ = primitive->Type();
   auto param_begin = param->begin();
@@ -482,7 +608,11 @@ SliceParameter *PopulateSliceParam(const lite::Primitive *primitive) {
 }
 
 BroadcastToParameter *PopulateBroadcastToParam(const lite::Primitive *primitive) {
-  BroadcastToParameter *parameter = new BroadcastToParameter();
+  BroadcastToParameter *parameter = new (std::nothrow) BroadcastToParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new BroadcastToParameter failed.";
+    return nullptr;
+  }
   auto param = primitive->Value()->value_as_BroadcastTo();
   parameter->op_parameter_.type_ = primitive->Type();
   auto dst_shape = param->dst_shape();
@@ -494,7 +624,11 @@ BroadcastToParameter *PopulateBroadcastToParam(const lite::Primitive *primitive)
 }
 
 ReshapeParameter *PopulateReshapeParam(const lite::Primitive *primitive) {
-  ReshapeParameter *parameter = new ReshapeParameter();
+  ReshapeParameter *parameter = new (std::nothrow) ReshapeParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new ReshapeParameter failed.";
+    return nullptr;
+  }
   auto param = primitive->Value()->value_as_Reshape();
   parameter->op_parameter_.type_ = primitive->Type();
   return parameter;
@@ -502,7 +636,11 @@ ReshapeParameter *PopulateReshapeParam(const lite::Primitive *primitive) {
 
 ReverseParameter *PopulateReverseParameter(const lite::Primitive *primitive) {
   auto gather_attr = primitive->Value()->value_as_Reverse();
-  ReverseParameter *parameter = new ReverseParameter();
+  ReverseParameter *parameter = new (std::nothrow) ReverseParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new ReverseParameter failed.";
+    return nullptr;
+  }
   auto flatAxis = gather_attr->axis();
   parameter->num_axis_ = flatAxis->size();
   int i = 0;
@@ -513,7 +651,11 @@ ReverseParameter *PopulateReverseParameter(const lite::Primitive *primitive) {
 }
 
 StackParameter *PopulateStackParam(const lite::Primitive *primitive) {
-  StackParameter *parameter = new StackParameter();
+  StackParameter *parameter = new (std::nothrow) StackParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new StackParameter failed.";
+    return nullptr;
+  }
   auto param = primitive->Value()->value_as_Stack();
   parameter->op_parameter_.type_ = primitive->Type();
   parameter->axis_ = param->axis();
@@ -521,10 +663,30 @@ StackParameter *PopulateStackParam(const lite::Primitive *primitive) {
 }
 
 DepthToSpaceParameter *PopulateDepthToSpaceParam(const lite::Primitive *primitive) {
-  DepthToSpaceParameter *parameter = new DepthToSpaceParameter();
+  DepthToSpaceParameter *parameter = new (std::nothrow) DepthToSpaceParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new DepthToSpaceParameter failed.";
+    return nullptr;
+  }
   auto param = primitive->Value()->value_as_DepthToSpace();
   parameter->op_parameter_.type_ = primitive->Type();
   parameter->block_size_ = param->blockSize();
+  return parameter;
+}
+
+ResizeParameter *PopulateResizeParameter(const lite::Primitive *primitive) {
+  ResizeParameter *parameter = new (std::nothrow) ResizeParameter();
+  // todo add others nullptr
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new ResizeParameter failed.";
+    return nullptr;
+  }
+  auto param = primitive->Value()->value_as_Resize();
+  parameter->method_ = param->method();
+  parameter->new_height_ = param->newHeight();
+  parameter->new_width_ = param->newWidth();
+  parameter->align_corners_ = param->alignCorners();
+  parameter->preserve_aspect_ratio_ = param->preserveAspectRatio();
   return parameter;
 }
 
@@ -619,6 +781,10 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulateNchw2NhwcParameter(primitive));
     case schema::PrimitiveType_Nhwc2Nchw:
       return reinterpret_cast<OpParameter *>(PopulateNhwc2NchwParameter(primitive));
+    case schema::PrimitiveType_Pad:
+      return reinterpret_cast<OpParameter *>(PopulatePadParameter(primitive));
+    case schema::PrimitiveType_Resize:
+      return reinterpret_cast<OpParameter *>(PopulateResizeParameter(primitive));
     default:
       break;
   }

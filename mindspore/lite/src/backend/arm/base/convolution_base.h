@@ -27,34 +27,21 @@
 #endif
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
+#include "include/context.h"
 #include "src/backend/arm/opclib/conv.h"
 #include "session/anf_runtime_algorithm.h"
 #include "src/backend/arm/base/layout_transform.h"
 
-#define BLOCK 4
-
+using mindspore::lite::Context;
 using mindspore::schema::PadMode;
 using mindspore::schema::QuantType;
 
 namespace mindspore::kernel {
-namespace {
-constexpr int kInputIndex = 0;
-constexpr int kWeightIndex = 1;
-constexpr int kBiasIndex = 2;
-constexpr int kOutputIndex = 0;
-constexpr int kNHWC_N = 0;
-constexpr int kNHWC_H = 1;
-constexpr int kNHWC_W = 2;
-constexpr int kNHWC_C = 3;
-constexpr int kInputSize1 = 2;
-constexpr int kInputSize2 = 3;
-}  // namespace
-
 class ConvolutionBaseCPUKernel : public LiteKernel {
  public:
   ConvolutionBaseCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                           const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {
+                           const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
+      : LiteKernel(parameter, inputs, outputs), ctx_(ctx), thread_count_(ctx->threadNum) {
     conv_param_ = ((ConvParameter *)opParameter);
   };
   ~ConvolutionBaseCPUKernel() override {
@@ -72,11 +59,12 @@ class ConvolutionBaseCPUKernel : public LiteKernel {
   virtual int CheckLayout(tensor::Tensor *input_tensor);
 
  protected:
-  int thread_count_{};
-  void *bias_data_{};
-  void *nhwc4_input_{};
+  int thread_count_;
+  void *bias_data_;
+  void *nhwc4_input_;
+  const Context *ctx_;
   ConvParameter *conv_param_;
-  LayoutConvertor convert_func_{};
+  LayoutConvertor convert_func_;
 };
 void InitQuantParam(ConvParameter *conv_param);
 

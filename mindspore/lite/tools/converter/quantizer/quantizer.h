@@ -27,7 +27,7 @@
 
 namespace mindspore {
 namespace lite {
-inline namespace quant {
+namespace quant {
 using STATUS = int;
 enum QuantType {
   QuantType_QUANT_NONE = 0,
@@ -50,11 +50,10 @@ class Quantizer {
 
   virtual STATUS DetermineNodeQuantType();
 
-  virtual STATUS DoQuantize() = 0;
+  virtual STATUS DoQuantize(FuncGraphPtr funcGraph) = 0;
 
  protected:
   FuncGraphPtr funcGraph = nullptr;
-  std::unordered_map<std::string, ParameterPtr> paramMap;
 };
 }  // namespace quant
 }  // namespace lite

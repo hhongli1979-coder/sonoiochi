@@ -37,6 +37,11 @@ GatherNdCPUKernel::~GatherNdCPUKernel() {
 }
 
 int GatherNdCPUKernel::Init() {
+  int ret = ReSize();
+  return ret;
+}
+
+int GatherNdCPUKernel::ReSize() {
   auto input_tensor = inputs_.at(0);
   auto indices_tensor = inputs_.at(1);
   auto out_tensor = outputs_.at(0);
@@ -58,7 +63,7 @@ int GatherNdCPUKernel::Init() {
 
   in_offset_ = (int *)malloc(count_ * sizeof(int));
   if (in_offset_ == nullptr) {
-    MS_LOG(ERROR) << "Reverse Malloc tmp_ error!";
+    MS_LOG(ERROR) << "GatherNd Malloc in_offset_ error!";
     return RET_ERROR;
   }
   (void)memset(in_offset_, 0, count_ * sizeof(int));
@@ -85,8 +90,6 @@ int GatherNdCPUKernel::Init() {
   return RET_OK;
 }
 
-int GatherNdCPUKernel::ReSize() { return RET_OK; }
-
 int GatherNdCPUKernel::DoGatherNd(int task_id) {
   int count = MSMIN(thread_hw_stride_, count_ - task_id * thread_hw_stride_);
   if (count_ <= 0) {
@@ -112,12 +115,10 @@ int GatherNdRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
 }
 
 int GatherNdCPUKernel::Run() {
-  for (int i = 0; i < count_; i++) {
-    int ret = LiteBackendParallelLaunch(GatherNdRun, this, thread_hw_count_);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "gatherNd error error_code[" << ret << "]";
-      return RET_ERROR;
-    }
+  int ret = LiteBackendParallelLaunch(GatherNdRun, this, thread_hw_count_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "gatherNd error error_code[" << ret << "]";
+    return RET_ERROR;
   }
   return RET_OK;
 }
@@ -128,7 +129,7 @@ kernel::LiteKernel *CpuGatherNdFp32KernelCreator(const std::vector<tensor::Tenso
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_GatherNd);
 
-  auto *kernel = new (std::nothrow) GatherNdCPUKernel(opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) GatherNdCPUKernel(opParameter, inputs, outputs, ctx);
   if (kernel == nullptr) {
     return nullptr;
   }

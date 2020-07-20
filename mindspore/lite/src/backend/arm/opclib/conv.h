@@ -31,7 +31,7 @@ using TmpBufferAddress = float *;
 
 // fp32 convolution common (im2col+gemm)
 void ConvFp32(float *input_data, float *packed_input, float *packed_weight, const float *bias_data,
-              float *tmp_out_block, float *output_data, ConvParameter *conv_param);
+              float *tmp_out_block, float *output_data, int task_id, ConvParameter *conv_param);
 
 // fp32 conv1x1 strassen matmul
 int Conv1x1Fp32(const float *input_data, const float *weight_data, float *output_data, float *tmp_ptr,
@@ -45,31 +45,33 @@ int Conv1x1Fp32(const float *input_data, const float *weight_data, float *output
 //                      InputTransFucParam *input_trans_func_param, OutputTransFucParam *out_trans_func_param,
 //                      InputTransformUnitFunc input_trans_func, OutputTransformUnitFunc output_trans_func);
 void ConvWinogardFp32(float *input_data, float *trans_weight, const float *bias_data, float *output_data,
-                      TmpBufferAddress *buffer_list, ConvParameter *conv_param, InputTransformUnitFunc input_trans_func,
-                      OutputTransformUnitFunc output_trans_func);
+                      TmpBufferAddress *buffer_list, int task_id, ConvParameter *conv_param,
+                      InputTransformUnitFunc input_trans_func, OutputTransformUnitFunc output_trans_func);
 
 // fp32 conv3x3
 void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_data, float *output_data,
-                 float *tile_buffer, float *block_unit_buffer, float *tmp_dst_buffer, ConvParameter *conv_param);
+                 float *tile_buffer, float *block_unit_buffer, float *tmp_dst_buffer, int task_id,
+                 ConvParameter *conv_param);
 
 #ifdef ENABLE_FP16
 // fp16 convolution common (im2col+gemm)
 void ConvFp16(float16_t *input_data, float16_t *packed_input, float16_t *packed_weight, float16_t *bias_data,
-              float16_t *tmp_out_block, float16_t *output_data, ConvParameter *conv_param);
+              float16_t *tmp_out_block, float16_t *output_data, int task_id, ConvParameter *conv_param);
 
 // fp16 conv3x3
 void Conv3x3Fp16(float16_t *input_data, float16_t *transed_weight, const float16_t *bias_data, float16_t *output_data,
                  float16_t *tile_buffer, float16_t *block_unit_buffer, float16_t *tmp_dst_buffer, float16_t *tmp_out,
-                 ConvParameter *conv_param);
+                 int task_id, ConvParameter *conv_param);
 #endif
 
 // int8 convolution common
 void ConvInt8(uint8_t *input_data, int8_t *packed_input, int8_t *packed_weight, const int32_t *bias_data,
-              int32_t *tmp_dst, uint8_t *tmp_out, uint8_t *output_data, int32_t *input_sum, ConvParameter *conv_param);
+              int32_t *tmp_dst, uint8_t *tmp_out, uint8_t *output_data, int32_t *input_sum, int task_id,
+              ConvParameter *conv_param);
 
 // int8 convolution 3x3
 void Conv3x3Int8(int16_t *input_data, int16_t *transed_weight, const int32_t *bias_data, uint8_t *output_data,
                  int16_t *tile_buffer, int16_t *block_unit_buffer, int32_t *tmp_dst_buffer, uint8_t *tmp_out,
-                 ConvParameter *conv_param);
+                 int task_id, ConvParameter *conv_param);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_H_

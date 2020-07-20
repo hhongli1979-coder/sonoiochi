@@ -20,15 +20,12 @@
 #include <float.h>
 #include "mindspore/lite/src/lite_session.h"
 #include "common_utils.h"
-//#include "schema/inner/ms_generated.h"
-//#include "include/tensor.h"
-#include "include/lite_session.h"
 #include "quantizer.h"
 #include "../converter.h"
 
 namespace mindspore {
 namespace lite {
-inline namespace quant {
+namespace quant {
 class Calibrator;
 
 struct MaxMin{
@@ -53,21 +50,25 @@ struct ConfigParam {
 class PostTrainingQuantizer : public Quantizer {
   public:
 
-    PostTrainingQuantizer(FuncGraphPtr graph, std::string path, std::string bitNum);
+    PostTrainingQuantizer(FuncGraphPtr graph, std::string path, int bitNum, TypeId targetType=kNumberTypeInt8);
 
     ~PostTrainingQuantizer() = default;
 
-    STATUS DoQuantize();
+    STATUS DoQuantize(FuncGraphPtr funcGraph);
 
     size_t bitNum;
+    int quantMax{127};
+    int quantMin{-128};
   private:
+    TypeId targetType{kNumberTypeInt8};
+
     std::unique_ptr<Calibrator> mCalibrator;
 
-    session::LiteSession *    mSession;
+    mindspore::lite::LiteSession *    mSession;
     
     STATUS PreProcess();
 
-    STATUS CheckTensorVec(std::string nodeName, std::vector<Tensor *>* tensorVec) const;
+    STATUS CheckTensorVec(std::string nodeName, std::vector<tensor::Tensor *> &tensorVec) const;
 
     STATUS DoInference();
 
@@ -93,7 +94,7 @@ struct DivergInfo;
 
 class Calibrator {
   public:
-    explicit Calibrator(std::string path, size_t quantSize);
+    explicit Calibrator(std::string path, size_t quantSize, int quantMax, int quantMin);
 
     ~Calibrator() = default;
     
@@ -116,7 +117,7 @@ class Calibrator {
 
     STATUS UpdateDataFrequency(std::string opName,
                                std::vector<float> data,
-                               std::vector<int64_t> shape,
+                               std::vector<int> shape,
                                std::unordered_map<std::string, std::unique_ptr<DivergInfo>>* mDivergInfo);
     void Dump();
 
@@ -147,6 +148,8 @@ private:
             std::unique_ptr<DivergInfo>> output_mDivergInfo;
 
     size_t bitNum;
+    int quantMax;
+    int quantMin;
 
     void AddImage(std::string file);
 };

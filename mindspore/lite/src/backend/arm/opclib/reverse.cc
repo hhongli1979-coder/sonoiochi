@@ -19,24 +19,9 @@
 #include "src/backend/arm/opclib/op_base.h"
 #include "src/backend/arm/opclib/errorcode.h"
 
-int Reverse(const float *input, int* innerCount, int* outerCount, float *tmp, int *strides, float *output, size_t size, ReverseParameter *param){
-  (void)memcpy(output, input, size);
-  int num_axis = param->num_axis_;
-  int axis=0,area=0,inCount =0,outCount=0;
-  for (int i = 0; i < num_axis; ++i) {
-    axis = param->axis_[i];
-    area = strides[i];
-    inCount = innerCount[i];
-    outCount = outerCount[i];
-    for (int out = 0; out < outCount; ++out) {
-      for (int in = 0; in < inCount / 2; ++in) {
-        int leftOffset = out * inCount * area + in * area;
-        (void)memcpy(tmp, output + leftOffset, area * sizeof(float));
-        int rightOffset = out * inCount * area + area * (inCount - 1 - in);
-        (void)memcpy(output + leftOffset, output + rightOffset, area * sizeof(float));
-        (void)memcpy(output + rightOffset, tmp, area * sizeof(float));
-      }
-    }
+int Reverse(const float *input, float *output, size_t elem_size, int *index) {
+  for (int i = 0; i < elem_size; i++) {
+    output[index[i]] = input[i];
   }
-  return 0;
+  return OPCLIB_OK;
 }

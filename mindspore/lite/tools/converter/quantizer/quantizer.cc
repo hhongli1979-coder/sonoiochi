@@ -19,20 +19,10 @@
 
 namespace mindspore {
 namespace lite {
-inline namespace quant {
+namespace quant {
 Quantizer::Quantizer(FuncGraphPtr graph) : funcGraph(graph) {
     if (funcGraph == nullptr) {
         return;
-    }
-    for (auto &param : funcGraph->parameters()) {
-        const ParameterPtr paramPtr = dyn_cast<Parameter>(param);
-        if (paramPtr == nullptr) {
-            return;
-        }
-        if (!paramPtr->has_default()) {
-            continue;
-        }
-        paramMap[paramPtr->ToString()] = paramPtr;        
     }
 }
 

@@ -31,7 +31,7 @@ namespace mindspore::kernel {
 int MatMulOpenCLKernel::Init() {
   std::set<std::string> build_options;
   // build_options.emplace("-DPOOL_AVG");
-  std::string source = kernel_source_fp32;
+  std::string source = matmul_source_fp32;
   std::string program_name = "MatMul";
   std::string kernel_name = "MatMul";
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
@@ -113,7 +113,7 @@ kernel::LiteKernel *OpenCLMatMulKernelCreator(const std::vector<tensor::Tensor *
                                               const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
                                               const lite::Context *ctx, const kernel::KernelKey &desc) {
   bool hasBias = false;
-  if (opParameter->type == PrimitiveType_FullConnection) {
+  if (opParameter->type_ == PrimitiveType_FullConnection) {
     hasBias = ((FullconnectionParameter *)opParameter)->has_bias_;
   }
   auto *kernel = new MatMulOpenCLKernel((OpParameter *)opParameter, inputs, outputs, hasBias);

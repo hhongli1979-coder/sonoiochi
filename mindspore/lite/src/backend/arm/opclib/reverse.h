@@ -30,7 +30,6 @@ struct ReverseParameter {
   int num_axis_;
 };
 
-int Reverse(const float *input, int* innerCount, int* outerCount, float *tmp, int *strides, float *output, size_t size,
-            ReverseParameter *param);
+int Reverse(const float *input, float *output, size_t elem_size, int *index);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_REVERSE_H_

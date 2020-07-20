@@ -20,25 +20,32 @@
 #include <vector>
 #include "src/lite_kernel.h"
 #include "src/backend/arm/base/convolution_base.h"
+#include "src/backend/arm/opclib/conv_depthwise.h"
 
 namespace mindspore::kernel {
 class ConvolutionDepthwiseCPUKernel : public ConvolutionBaseCPUKernel {
  public:
   ConvolutionDepthwiseCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                                         const std::vector<tensor::Tensor *> &outputs)
-      : ConvolutionBaseCPUKernel(parameter, inputs, outputs) {};
+                                const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
+      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx) {};
   ~ConvolutionDepthwiseCPUKernel() override {
-    free(packed_weight_);
-    free(packed_input_);
+    delete sliding;
+    // todo double free
+    //    free(packed_weight_);
+    //    free(packed_input_);
   };
 
   int Init() override;
   int ReSize() override;
   int Run() override;
 
+  int DoExcute(int task_id);
+
  private:
+  SlidingWindowParam *sliding;
   float *packed_weight_;
   float *packed_input_;
+  float *output_addr;
 };
 }  // namespace mindspore::kernel
 

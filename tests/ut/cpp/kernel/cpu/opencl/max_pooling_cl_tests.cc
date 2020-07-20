@@ -18,7 +18,6 @@
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 #include "mindspore/lite/common/file_utils.h"
-#include "mindspore/lite/src/backend/arm/opclib/opclib.h"
 #include "mindspore/lite/src/backend/arm/opclib/nhwc2nchw.h"
 #include "mindspore/lite/src/runtime/opencl/opencl_runtime.h"
 #include "mindspore/lite/src/backend/opencl/subgraph_opencl_kernel.h"
@@ -36,12 +35,12 @@ void InitMaxPoolingParam(PoolingParameter *param) {
   param->input_batch_ = 1;
   param->input_h_ = 2;
   param->input_w_ = 2;
-  param->input_channel_ = 2;
+  param->input_channel_ = 4;
 
   param->output_batch_ = 1;
   param->output_h_ = 1;
   param->output_w_ = 1;
-  param->output_channel_ = 2;
+  param->output_channel_ = 4;
 
   param->window_h_ = 2;
   param->window_w_ = 2;
@@ -71,8 +70,8 @@ TEST_F(TestMaxPoolingOpenCL, MaxPoolFp32) {
   std::vector<int> shape_out = {param->output_batch_, param->output_channel_, param->output_h_, param->output_w_};
   auto data_type = kNumberTypeFloat32;
   auto tensorType = schema::NodeType_ValueNode;
-  tensor::Tensor *tensor_in = new tensor::Tensor(data_type, shape_in, schema::Format_NCHW, tensorType);
-  tensor::Tensor *tensor_out = new tensor::Tensor(data_type, shape_out, schema::Format_NCHW, tensorType);
+  tensor::Tensor *tensor_in = new tensor::Tensor(data_type, shape_in, schema::Format_NHWC, tensorType);
+  tensor::Tensor *tensor_out = new tensor::Tensor(data_type, shape_out, schema::Format_NHWC, tensorType);
   std::vector<tensor::Tensor *> inputs{tensor_in};
   std::vector<tensor::Tensor *> outputs{tensor_out};
 
@@ -90,7 +89,8 @@ TEST_F(TestMaxPoolingOpenCL, MaxPoolFp32) {
   for (auto &tensor_file : tensor_map) {
     auto tensor = tensor_file;
     size_t size = tensor->Size();
-    const float data[8] = {8.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f};
+    const float data[16] = {4.5f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f,
+                            8.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f};
     memcpy(tensor->Data(), data, size);
   }
 
@@ -100,20 +100,19 @@ TEST_F(TestMaxPoolingOpenCL, MaxPoolFp32) {
   MS_LOG(INFO) << "==================output data=================";
   float *output_data = reinterpret_cast<float *>(tensor_out->Data());
   printf("output:");
-  for (int i = 0; i < 10; i++) {
+  for (int i = 0; i < 4; i++) {
     printf("%.3f ", output_data[i]);
   }
   printf("\n");
   size_t output_size = tensor_out->Size();
-  const float expect[2] = {8.0f, 7.0f};
+  float expect[4] = {8.0f, 5.0f, 6.0f, 7.0f};
 
   for (int i = 0; i < tensor_out->ElementsNum(); ++i)
     if (std::fabs(output_data[i] - expect[i]) > 1e-5) {
-      printf("idx[%d] except=%.3f output=%.3f", i, expect[i], output_data[i]);
+      printf("idx[%d] except=%.3f output=%.3f, ", i, expect[i], output_data[i]);
     }
   printf("test all close OK!\n");
-  // lite::CompareOutput(output_data, expect);
-  // TODO release
+  lite::CompareOutputData(output_data, expect, 4);
 }
 
 }  // namespace mindspore

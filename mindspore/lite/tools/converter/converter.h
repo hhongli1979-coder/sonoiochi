@@ -24,6 +24,7 @@
 #include "src/anf_importer/anf_importer.h"
 #include "tools/converter/converter_flags.h"
 #include "tools/converter/anf_transform.h"
+#include "tools/converter/quantizer/quantizer.h"
 
 namespace mindspore {
 namespace lite {
@@ -32,11 +33,13 @@ class Converter {
   Converter();
   virtual ~Converter();
   virtual MetaGraphT *Convert(const lite::converter::Flags *flags);
+  void CreateQuantizer(FuncGraphPtr funcGraph, const converter::Flags *flags);
 
  protected:
   ModelParser *modelParser = nullptr;
   AnfImporter *modelImporter = nullptr;
   GraphDefTransform *transform = nullptr;
+  std::unique_ptr<quant::Quantizer> mQuantizer = nullptr;
 //  AnfTransform *anfTransform;
 };
 

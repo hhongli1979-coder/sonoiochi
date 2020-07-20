@@ -19,8 +19,8 @@
 
 extern "C" {
 #ifdef ENABLE_ARM
-void IndirectGemmInt16to32_8x4(int32_t *dst, const int16_t *src, const int16_t *weight, size_t ksize, size_t ic8, size_t oc4,
-                               size_t offset);
+void IndirectGemmInt16to32_8x4(int32_t *dst, const int16_t *src, const int16_t *weight, size_t ksize, size_t ic8,
+                               size_t oc4, size_t offset);
 #endif
 #ifdef ENABLE_ARM64
 #ifdef ENABLE_FP16
@@ -204,7 +204,7 @@ void Conv3x3Uint8Gemm(int32_t *dst, const int16_t *src, const int16_t *weight, i
 
 // fp32 conv common
 void ConvFp32(float *input_data, float *packed_input, float *packed_weight, const float *bias_data,
-              float *tmp_out_block, float *output_data, ConvParameter *conv_param) {
+              float *tmp_out_block, float *output_data, int task_id, ConvParameter *conv_param) {
   int kernel_h = conv_param->kernel_h_;
   int kernel_w = conv_param->kernel_w_;
   int in_batch = conv_param->input_batch_;
@@ -214,17 +214,13 @@ void ConvFp32(float *input_data, float *packed_input, float *packed_weight, cons
   int out_h = conv_param->output_h_;
   int out_w = conv_param->output_w_;
   int out_channel = conv_param->output_channel_;
-
-  // todo
-  int thread_count = 1;
+  int thread_count = conv_param->thread_num_;
   int tile_n = 8;
   int output_count = out_h * out_w;
   int output_tile_count = UP_DIV(output_count, tile_n);
-
-  int inchannel_block = 4;
-  int channel_block = UP_DIV(in_channel, inchannel_block);
+  int channel_block = UP_DIV(in_channel, C4NUM);
   int kernel_plane = kernel_h * kernel_w;
-  int unit_size = kernel_plane * channel_block * inchannel_block;
+  int unit_size = kernel_plane * channel_block * C4NUM;
   int packed_input_size = output_tile_count * tile_n * unit_size;
 
   // we accumulate 4 channels per time for input blocks
@@ -238,7 +234,7 @@ void ConvFp32(float *input_data, float *packed_input, float *packed_weight, cons
     int in_batch_offset = b * in_channel * in_h * in_w;
     int out_batch_offset = b * out_channel * out_h * out_w;
     int gemm_in_batch_offset = b * packed_input_size;
-    for (int thread_id = 0; thread_id < output_tile_count; thread_id += thread_count) {
+    for (int thread_id = task_id; thread_id < output_tile_count; thread_id += thread_count) {
       int start_index = thread_id * tile_n;
       int real_cal_num = (output_count - start_index) < tile_n ? (output_count - start_index) : tile_n;
       float *gemm_input = packed_input + thread_id * unit_size * tile_n + gemm_in_batch_offset;
@@ -290,8 +286,8 @@ int Conv1x1Fp32(const float *input_data, const float *weight_data, float *output
 //}
 
 void ConvWinogardFp32(float *input_data, float *trans_weight, const float *bias_data, float *output_data,
-                      TmpBufferAddress *buffer_list, ConvParameter *conv_param, InputTransformUnitFunc input_trans_func,
-                      OutputTransformUnitFunc output_trans_func) {
+                      TmpBufferAddress *buffer_list, int task_id, ConvParameter *conv_param,
+                      InputTransformUnitFunc input_trans_func, OutputTransformUnitFunc output_trans_func) {
   // todo
   int thread_num = conv_param->thread_num_;
   int in_batch = conv_param->input_batch_;
@@ -309,11 +305,10 @@ void ConvWinogardFp32(float *input_data, float *trans_weight, const float *bias_
   float *gemm_out = buffer_list[1];
   float *tmp_out_data = buffer_list[2];
   float *tmp_data = buffer_list[3];
-  float *insufficient_tmp_data = buffer_list[4];
   // step 1 : filter transform (pre-processed offline)
   // step 2 : input transform (online)
   for (int b = 0; b < in_batch; b++) {
-    for (int thread_id = 0; thread_id < output_tile_count; thread_id += thread_num) {
+    for (int thread_id = task_id; thread_id < output_tile_count; thread_id += thread_num) {
       int out_tile_index = thread_id * TILE_NUM;
       // todo not out_cal_num
       int cal_num = output_tile_count - thread_id * TILE_NUM;
@@ -336,9 +331,9 @@ void ConvWinogardFp32(float *input_data, float *trans_weight, const float *bias_
 
 // fp32 conv3x3
 void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_data, float *output_data,
-                 float *tile_buffer, float *block_unit_buffer, float *tmp_dst_buffer, ConvParameter *conv_param) {
-  // todo
-  int thread_count = 1;
+                 float *tile_buffer, float *block_unit_buffer, float *tmp_dst_buffer, int task_id,
+                 ConvParameter *conv_param) {
+  int thread_count = conv_param->thread_num_;
   int ic4 = UP_DIV(conv_param->input_channel_, C4NUM);
   int output_channel = conv_param->output_channel_;
   int out_w_block = UP_DIV(conv_param->output_w_, OUPUT_UNIT);
@@ -348,12 +343,9 @@ void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_dat
 
   int input_batch = conv_param->input_batch_;
   for (int batch = 0; batch < input_batch; batch++) {
-    // todo multi thread
-    for (int thread_id = 0; thread_id < output_tile_count; thread_id += thread_count) {
+    for (int thread_id = task_id; thread_id < output_tile_count; thread_id += thread_count) {
       int start_index = thread_id * TILE_NUM;
       int real_cal_num = (output_count - start_index) < TILE_NUM ? (output_count - start_index) : TILE_NUM;
-
-      // todo multi thread
       Conv3x3Fp32InputTransform(input_data, tile_buffer, block_unit_buffer, start_index, real_cal_num, out_w_block,
                                 conv_param);
 
@@ -369,7 +361,7 @@ void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_dat
 #ifdef ENABLE_FP16
 // fp16 convolution common (im2col+gemm)
 void ConvFp16(float16_t *input_data, float16_t *packed_input, float16_t *packed_weight, float16_t *bias_data,
-              float16_t *tmp_out_block, float16_t *output_data, ConvParameter *conv_param) {
+              float16_t *tmp_out_block, float16_t *output_data, int task_id, ConvParameter *conv_param) {
   int kernel_h = conv_param->kernel_h_;
   int kernel_w = conv_param->kernel_w_;
   int in_batch = conv_param->input_batch_;
@@ -381,15 +373,14 @@ void ConvFp16(float16_t *input_data, float16_t *packed_input, float16_t *packed_
   int out_channel = conv_param->output_channel_;
 
   // todo
-  int thread_count = 1;
+  int thread_count = conv_param->thread_num_;
   int tile_n = 16;
   int output_count = out_h * out_w;
   int output_tile_count = UP_DIV(output_count, tile_n);
 
-  int inchannel_block = 4;
-  int channel_block = UP_DIV(in_channel, inchannel_block);
+  int channel_block = UP_DIV(in_channel, C4NUM);
   int kernel_plane = kernel_h * kernel_w;
-  int unit_size = kernel_plane * channel_block * inchannel_block;
+  int unit_size = kernel_plane * channel_block * C4NUM;
   int packed_input_size = output_tile_count * tile_n * unit_size;
 
   // we accumulate 4 channels per time for input blocks
@@ -404,7 +395,7 @@ void ConvFp16(float16_t *input_data, float16_t *packed_input, float16_t *packed_
     int in_batch_offset = b * in_channel * in_h * in_w;
     int out_batch_offset = b * out_channel * out_h * out_w;
     int gemm_in_batch_offset = b * packed_input_size;
-    for (int thread_id = 0; thread_id < output_tile_count; thread_id += thread_count) {
+    for (int thread_id = task_id; thread_id < output_tile_count; thread_id += thread_count) {
       int start_index = thread_id * tile_n;
       int real_cal_num = (output_count - start_index) < tile_n ? (output_count - start_index) : tile_n;
       float16_t *gemm_input = (float16_t *)packed_input + thread_id * unit_size * tile_n + gemm_in_batch_offset;
@@ -428,9 +419,9 @@ void ConvFp16(float16_t *input_data, float16_t *packed_input, float16_t *packed_
 // fp16 conv3x3
 void Conv3x3Fp16(float16_t *input_data, float16_t *transed_weight, const float16_t *bias_data, float16_t *output_data,
                  float16_t *tile_buffer, float16_t *block_unit_buffer, float16_t *tmp_dst_buffer, float16_t *tmp_out,
-                 ConvParameter *conv_param) {
+                 int task_id, ConvParameter *conv_param) {
   // todo
-  int thread_count = 1;
+  int thread_count = conv_param->thread_num_;
   int tile_num = 16;
   int ic4 = UP_DIV(conv_param->input_channel_, C4NUM);
   int oc8 = UP_DIV(conv_param->output_channel_, C8NUM);
@@ -447,12 +438,10 @@ void Conv3x3Fp16(float16_t *input_data, float16_t *transed_weight, const float16
 
   int input_batch = conv_param->input_batch_;
   for (int batch = 0; batch < input_batch; batch++) {
-    // todo multi thread
-    for (int thread_id = 0; thread_id < output_tile_count; thread_id += thread_count) {
+    for (int thread_id = task_id; thread_id < output_tile_count; thread_id += thread_count) {
       int start_index = thread_id * tile_num;
       int real_cal_num = (output_count - start_index) < tile_num ? (output_count - start_index) : tile_num;
 
-      // todo multi thread
       Conv3x3Fp16InputTransform(input_data, tile_buffer, block_unit_buffer, start_index, real_cal_num, out_w_block,
                                 conv_param);
 
@@ -485,7 +474,8 @@ void Conv3x3Fp16(float16_t *input_data, float16_t *transed_weight, const float16
 
 // int8 conv common
 void ConvInt8(uint8_t *input_data, int8_t *packed_input, int8_t *packed_weight, const int32_t *bias_data,
-              int32_t *tmp_dst, uint8_t *tmp_out, uint8_t *output_data, int32_t *input_sum, ConvParameter *conv_param) {
+              int32_t *tmp_dst, uint8_t *tmp_out, uint8_t *output_data, int32_t *input_sum, int task_id,
+              ConvParameter *conv_param) {
   int kernel_h = conv_param->kernel_h_;
   int kernel_w = conv_param->kernel_w_;
   int in_batch = conv_param->input_batch_;
@@ -498,15 +488,14 @@ void ConvInt8(uint8_t *input_data, int8_t *packed_input, int8_t *packed_weight, 
   int32_t input_zp = conv_param->quant_arg_.input_zero_point_;
 
   // todo
-  int thread_count = 1;
+  int thread_count = conv_param->thread_num_;
   int tile_n = 24;
   int output_count = out_h * out_w;
   int output_tile_count = UP_DIV(output_count, tile_n);
 
-  int inchannel_block = C4NUM;
-  int channel_block = UP_DIV(in_channel, inchannel_block);
+  int channel_block = UP_DIV(in_channel, C4NUM);
   int kernel_plane = kernel_h * kernel_w;
-  int unit_size = kernel_plane * channel_block * inchannel_block;
+  int unit_size = kernel_plane * channel_block * C4NUM;
   int packed_input_size = output_tile_count * tile_n * unit_size;
 
   // we accumulate 4 channels per time for input blocks
@@ -515,7 +504,7 @@ void ConvInt8(uint8_t *input_data, int8_t *packed_input, int8_t *packed_weight, 
     int in_batch_offset = b * in_channel * in_h * in_w;
     int out_batch_offset = b * out_channel * out_h * out_w;
     int gemm_in_batch_offset = b * packed_input_size;
-    for (int thread_id = 0; thread_id < output_tile_count; thread_id += thread_count) {
+    for (int thread_id = task_id; thread_id < output_tile_count; thread_id += thread_count) {
       int start_index = thread_id * tile_n;
       int real_cal_num = (output_count - start_index) < tile_n ? (output_count - start_index) : tile_n;
       int32_t *tmp_input_sum = input_sum + thread_id * tile_n;
@@ -545,9 +534,9 @@ void ConvInt8(uint8_t *input_data, int8_t *packed_input, int8_t *packed_weight, 
 // int8 convolution 3x3
 void Conv3x3Int8(int16_t *input_data, int16_t *transed_weight, const int32_t *bias_data, uint8_t *output_data,
                  int16_t *tile_buffer, int16_t *block_unit_buffer, int32_t *tmp_dst_buffer, uint8_t *tmp_out,
-                 ConvParameter *conv_param) {
+                 int task_id, ConvParameter *conv_param) {
   // todo
-  int thread_count = 1;
+  int thread_count = conv_param->thread_num_;
   int ic8 = UP_DIV(conv_param->input_channel_, C8NUM);
   int output_batch = conv_param->output_batch_;
   int output_channel = conv_param->output_channel_;
@@ -560,12 +549,10 @@ void Conv3x3Int8(int16_t *input_data, int16_t *transed_weight, const int32_t *bi
 
   int input_batch = conv_param->input_batch_;
   for (int batch = 0; batch < input_batch; batch++) {
-    // todo multi thread
-    for (int thread_id = 0; thread_id < output_tile_count; thread_id += thread_count) {
+    for (int thread_id = task_id; thread_id < output_tile_count; thread_id += thread_count) {
       int start_index = thread_id * TILE_NUM;
       int real_cal_num = (output_count - start_index) < TILE_NUM ? (output_count - start_index) : TILE_NUM;
 
-      // todo multi thread
       Conv3x3Uint8InputTransform(input_data, tile_buffer, block_unit_buffer, start_index, real_cal_num, out_w_block,
                                  conv_param);
 

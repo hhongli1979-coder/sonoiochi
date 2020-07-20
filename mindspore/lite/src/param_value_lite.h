@@ -25,24 +25,24 @@
 #include "ir/dtype/type_id.h"
 
 namespace mindspore {
-struct QuantParamT {
-  QuantParamT()
-    :inited(false),
-     scale(1.0),
-     zeroPoint(0),
-     min(0.0),
-     max(0.0),
-     narrowRange(false),
-     numBits(8) {
-  }
-  bool inited;
+struct AnfQuantParam{
   double scale;
   int32_t zeroPoint;
   double min;
   double max;
   bool narrowRange;
+  bool inited;
   int32_t numBits;
-};
+  AnfQuantParam()
+      : scale(1.0),
+        zeroPoint(0),
+        min(0.0),
+        max(0.0),
+        narrowRange(false),
+        numBits(8),
+        inited(false) {
+  }
+};   
 class ParamValueLite : public ParamValue {
  public:
   ParamValueLite() : tensor_addr_(nullptr), tensor_size_(0) {}
@@ -60,7 +60,6 @@ class ParamValueLite : public ParamValue {
   TypeId tensor_type() const { return type_id_; }
   void set_tensor_type(TypeId type_id) { type_id_ = type_id; }
 
-  std::vector<std::unique_ptr<QuantParamT>> quant_params_;
   int tensor_shape_size() const {
     int size = 1;
     for (auto val : tensor_shape_) {
@@ -68,12 +67,15 @@ class ParamValueLite : public ParamValue {
     }
     return size;
   }
+  std::vector<std::unique_ptr<AnfQuantParam>>& quant_param() {return quant_params_;}
+  void set_quant_param(std::unique_ptr<AnfQuantParam> &quant_param) {quant_params_.emplace_back(std::move(quant_param));}
 
  private:
   void *tensor_addr_;
   size_t tensor_size_;
   std::vector<int> tensor_shape_;
   TypeId type_id_;
+  std::vector<std::unique_ptr<AnfQuantParam>> quant_params_;
 };
 
 using ParamValueLitePtr = std::shared_ptr<ParamValueLite>;

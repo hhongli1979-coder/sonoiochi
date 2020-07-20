@@ -17,8 +17,8 @@
 #include "src/backend/arm/fp32/convolution_depthwise.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/backend/arm/opclib/conv_depthwise.h"
 #include "include/errorcode.h"
+#include "src/runtime/runtime_api.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -28,13 +28,28 @@ using mindspore::schema::PrimitiveType_DepthwiseConv2D;
 
 namespace mindspore::kernel {
 int ConvolutionDepthwiseCPUKernel::Init() {
+  // init sliding window param
+  sliding = new SlidingWindowParam;
+  InitSlidingParam(sliding, conv_param_);
+
+  // pack input function: convert_func_
+  auto input_tensor = inputs_[kInputIndex];
+  auto data_type = input_tensor->data_type();
+  auto input_format = input_tensor->GetFormat();
+  schema::Format execute_format = schema::Format_NC4HW4;
+  convert_func_ = LayoutTransform(data_type, input_format, execute_format);
+  if (convert_func_ == nullptr) {
+    MS_LOG(ERROR) << "layout convert func is nullptr.";
+    return RET_ERROR;
+  }
+
   // init weight: o, h, w, i; o == group, i == 1
   auto weight_tensor = inputs_[kWeightIndex];
   auto origin_weight = reinterpret_cast<float *>(weight_tensor->Data());
   int OC4 = UP_DIV(conv_param_->output_channel_, C4NUM);
   int pack_weight_size = C4NUM * OC4 * conv_param_->kernel_h_ * conv_param_->kernel_w_;
 
-  packed_weight_ = reinterpret_cast<float *>(malloc(pack_weight_size * sizeof(float)));
+  packed_weight_ = reinterpret_cast<float *>(ctx_->allocator->Malloc(pack_weight_size * sizeof(float)));
   memset(packed_weight_, 0, pack_weight_size * sizeof(float));
   PackNCHWToNC4HW4Fp32(origin_weight, packed_weight_, 1, conv_param_->kernel_h_ * conv_param_->kernel_w_,
                        conv_param_->output_channel_);
@@ -49,33 +64,61 @@ int ConvolutionDepthwiseCPUKernel::Init() {
     MS_ASSERT(inputs_.size() == kInputSize1);
   }
 
+  // init threadNum;
+  conv_param_->thread_num_ = MSMIN(thread_count_, OC4);
+  ReSize();
+
+  // set output format
+  outputs_[0]->SetFormat(schema::Format_NC4HW4);
+  return RET_OK;
+}
+
+int ConvolutionDepthwiseCPUKernel::ReSize() {
   // malloc pack input buffer
   int IC4 = UP_DIV(conv_param_->input_channel_, C4NUM);
   int pack_input_size = C4NUM * IC4 * conv_param_->input_h_ * conv_param_->input_w_;
-  packed_input_ = reinterpret_cast<float *>(malloc(pack_input_size * sizeof(float)));
+  packed_input_ = reinterpret_cast<float *>(ctx_->allocator->Malloc(pack_input_size * sizeof(float)));
   memset(packed_input_, 0, pack_input_size * sizeof(float));
   MS_ASSERT(outputs_.size() == 1);
   outputs_.front()->SetFormat(schema::Format_NC4HW4);
   return RET_OK;
 }
 
-int ConvolutionDepthwiseCPUKernel::ReSize() { return 0; }
+int ConvolutionDepthwiseCPUKernel::DoExcute(int task_id) {
+  ConvDwC4(output_addr, packed_input_, packed_weight_, reinterpret_cast<float *>(bias_data_), conv_param_, sliding,
+           task_id);
+  return RET_OK;
+}
+
+int ConvDwRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+  auto conv_dw = (ConvolutionDepthwiseCPUKernel *)cdata;
+  auto ret = conv_dw->DoExcute(task_id);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Convolution1x1StrassenRun error task_id[" << task_id << "] error_code[" << ret << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
 
 int ConvolutionDepthwiseCPUKernel::Run() {
   if (conv_param_->input_channel_ != conv_param_->output_channel_) {
-    printf("Only support input channel equals output channel.\n");
+    MS_LOG(ERROR) << "Only support input channel equals output channel.";
     return RET_ERROR;
   }
   auto input_tensor = inputs_.at(kInputIndex);
   auto input_addr = reinterpret_cast<float *>(input_tensor->Data());
 
-  // input: nhwc -> nc4hw4
-  PackNHWCToNC4HW4Fp32(input_addr, packed_input_, conv_param_->input_batch_,
-                       conv_param_->input_h_ * conv_param_->input_w_, conv_param_->input_channel_);
+  // pack input: to nc4hw4
+  convert_func_(input_addr, packed_input_, conv_param_->input_batch_, conv_param_->input_h_ * conv_param_->input_w_,
+                conv_param_->input_channel_);
 
-  auto output_addr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
+  output_addr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
 
-  DwConvC4(packed_input_, packed_weight_, reinterpret_cast<float *>(bias_data_), output_addr, conv_param_);
+  auto ret = LiteBackendParallelLaunch(ConvDwRun, this, conv_param_->thread_num_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "ConvDwRun error: error_code[" << ret << "]";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 }  // namespace mindspore::kernel

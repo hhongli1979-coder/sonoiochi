@@ -19,7 +19,7 @@
 #include "src/backend/arm/fp32/convolution_depthwise.h"
 #include "src/backend/arm/opclib/pack.h"
 #include "src/backend/opencl/kernel/depthwise_conv2d.h"
-#include "src/backend/opencl/cl/fp16/depthwise_conv2d_fp16.cl.inc"
+#include "src/backend/opencl/cl/fp16/depthwise_conv2d.cl.inc"
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
@@ -31,7 +31,7 @@ namespace mindspore::kernel {
 int DepthwiseConv2dOpenCLKernel::Init() {
   std::set<std::string> build_options;
   //build_options.emplace("-DPOOL_AVG");
-  std::string source = kernel_source_fp16;
+  std::string source = depthwise_conv2d_source_fp16;
   std::string program_name = "DepthwiseConv2d";
   std::string kernel_name = "DepthwiseConv2d";
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
@@ -49,22 +49,27 @@ int DepthwiseConv2dOpenCLKernel::InitBuffer() {
   auto origin_weight = reinterpret_cast<FLOAT_t *>(inputs_.at(kWeightIndex)->Data());
   int CO4 = UP_DIV(conv_param_->output_channel_, C4NUM);
   int pack_weight_size = C4NUM * CO4 * conv_param_->kernel_h_ * conv_param_->kernel_w_;
-  packed_weight_ = reinterpret_cast<FLOAT_t *>(allocator->Malloc(pack_weight_size * sizeof(FLOAT_t)));
-  memset(packed_weight_, 0, pack_weight_size * sizeof(FLOAT_t));
 
+  packed_weight_ = reinterpret_cast<FLOAT_t *>(allocator->Malloc(pack_weight_size * sizeof(FLOAT_t)));
+  packed_weight_ = reinterpret_cast<FLOAT_t *>(allocator->MapBuffer(packed_weight_, CL_MAP_WRITE, nullptr, true));
   int plane = conv_param_->kernel_h_ * conv_param_->kernel_w_;
 #ifdef ENABLE_FP16
-  PackNHWCToNHWC4Fp16(origin_weight, packed_weight_, 1, plane, 1);
+  PackNCHWToNC4HW4Fp16(origin_weight, packed_weight_, 1, plane, conv_param_->output_channel_);
 #else
-  PackNHWCToNHWC4Fp32(origin_weight, packed_weight_, 1, plane, 1);
+  PackNCHWToNC4HW4Fp32(origin_weight, packed_weight_, 1, plane, conv_param_->output_channel_);
+  // memcpy(packed_weight_, origin_weight, pack_weight_size * sizeof(FLOAT_t));
 #endif
+
+  allocator->UnmapBuffer(packed_weight_);
 
   // init bias
   if (inputs_.size() == kInputSize2) {
     bias_data_ = reinterpret_cast<FLOAT_t *>(allocator->Malloc(C4NUM * CO4 * sizeof(FLOAT_t)));
+    bias_data_ = reinterpret_cast<FLOAT_t *>(allocator->MapBuffer(bias_data_, CL_MAP_WRITE, nullptr, true));
     memset(bias_data_, 0, C4NUM * CO4 * sizeof(FLOAT_t));
     auto ori_bias = reinterpret_cast<FLOAT_t *>(inputs_.at(kBiasIndex)->Data());
     memcpy(bias_data_, ori_bias, conv_param_->output_channel_ * sizeof(FLOAT_t));
+    allocator->UnmapBuffer(bias_data_);
   } else {
     MS_ASSERT(inputs_.size() == kInputSize1);
   }
@@ -87,25 +92,25 @@ int DepthwiseConv2dOpenCLKernel::Run() {
   cl::Buffer *filters = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(inputs_[1]->Data()));
   cl::Buffer *biases = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(inputs_[2]->Data()));
   cl::Buffer *dst_data = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(outputs_[0]->Data()));
-  float relu_clip1 = 6.0;
+  float relu_clip1 = 10.0;
   cl_int2 kernel_size = {parameter_->kernel_h_, parameter_->kernel_w_};
   cl_int2 stride = {parameter_->stride_h_, parameter_->stride_w_};
-  cl_int2 padding = {parameter_->pad_h_, parameter_->pad_w_};
+  cl_int2 padding = {-parameter_->pad_h_, -parameter_->pad_w_};
   cl_int2 dilation = {parameter_->dilation_h_, parameter_->dilation_w_};
   cl_int4 src_size = {parameter_->input_w_, parameter_->input_h_, parameter_->input_channel_, parameter_->input_batch_};
   cl_int4 dst_size = {(cl_int)parameter_->output_w_, (cl_int)parameter_->output_h_, (cl_int)CO4,
                       (cl_int)parameter_->output_batch_};
-  kernel_.setArg(0, *src_data);
-  kernel_.setArg(1, *filters);
-  kernel_.setArg(2, *biases);
-  kernel_.setArg(3, relu_clip1);
-  kernel_.setArg(4, *dst_data);
-  kernel_.setArg(5, kernel_size);
-  kernel_.setArg(6, stride);
-  kernel_.setArg(7, padding);
-  kernel_.setArg(8, dilation);
-  kernel_.setArg(9, src_size);
-  kernel_.setArg(10, dst_size);
+  ocl_runtime->SetKernelArg(kernel_, 0, inputs_[0]->Data());
+  ocl_runtime->SetKernelArg(kernel_, 1, packed_weight_);
+  ocl_runtime->SetKernelArg(kernel_, 2, bias_data_);
+  ocl_runtime->SetKernelArg(kernel_, 3, relu_clip1);
+  ocl_runtime->SetKernelArg(kernel_, 4, outputs_[0]->Data());
+  ocl_runtime->SetKernelArg(kernel_, 5, kernel_size);
+  ocl_runtime->SetKernelArg(kernel_, 6, stride);
+  ocl_runtime->SetKernelArg(kernel_, 7, padding);
+  ocl_runtime->SetKernelArg(kernel_, 8, dilation);
+  ocl_runtime->SetKernelArg(kernel_, 9, src_size);
+  ocl_runtime->SetKernelArg(kernel_, 10, dst_size);
 
   ocl_runtime->RunKernel(kernel_, global, local, nullptr);
   return 0;

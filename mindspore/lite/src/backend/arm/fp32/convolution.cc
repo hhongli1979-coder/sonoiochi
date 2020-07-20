@@ -34,7 +34,6 @@ int ConvolutionCPUKernel::Init() {
     return RET_ERROR;
   }
   int tile_num = 8;
-  int inchannel_block = 4;
   int kernel_h = conv_param_->kernel_h_;
   int kernel_w = conv_param_->kernel_w_;
   int in_batch = conv_param_->input_batch_;
@@ -43,9 +42,9 @@ int ConvolutionCPUKernel::Init() {
   int out_channel = conv_param_->output_channel_;
   int oc8 = UP_DIV(out_channel, C8NUM);
   int kernel_block = UP_DIV(out_channel, tile_num);
-  int channel_block = UP_DIV(in_channel, inchannel_block);
+  int channel_block = UP_DIV(in_channel, C4NUM);
   int kernel_plane = kernel_h * kernel_w;
-  int pack_weight_size = kernel_block * channel_block * tile_num * inchannel_block * kernel_plane;
+  int pack_weight_size = kernel_block * channel_block * tile_num * C4NUM * kernel_plane;
 
   // init weight
   auto origin_weight = reinterpret_cast<float *>(inputs_.at(kWeightIndex)->Data());
@@ -76,7 +75,7 @@ int ConvolutionCPUKernel::Init() {
   memset(nhwc4_input_, 0, nhwc4_input_size);
 
   // tmp out
-  tmp_output_block_ = reinterpret_cast<float *>(malloc(tile_num * out_channel * sizeof(float)));
+  tmp_output_block_ = reinterpret_cast<float *>(ctx_->allocator->Malloc(tile_num * out_channel * sizeof(float)));
   auto output_tensor = outputs_.at(kOutputIndex);
   output_tensor->SetFormat(schema::Format_NC4HW4);
 
@@ -91,6 +90,23 @@ int ConvolutionCPUKernel::Init() {
 
 int ConvolutionCPUKernel::ReSize() { return RET_OK; }
 
+int ConvolutionCPUKernel::RunImpl(int task_id) {
+  auto output_addr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
+  ConvFp32(reinterpret_cast<float *>(nhwc4_input_), packed_input_, packed_weight_,
+           reinterpret_cast<float *>(bias_data_), tmp_output_block_, output_addr, task_id, conv_param_);
+  return RET_OK;
+}
+
+int ConvolutionImpl(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+  auto conv = (ConvolutionCPUKernel *)cdata;
+  auto error_code = conv->RunImpl(task_id);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "Convolution Run error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
 int ConvolutionCPUKernel::Run() {
   auto input_tensor = inputs_.at(kInputIndex);
   auto ori_input_data = input_tensor->Data();
@@ -99,10 +115,16 @@ int ConvolutionCPUKernel::Run() {
   int in_w = conv_param_->input_w_;
   int in_channel = conv_param_->input_channel_;
   convert_func_(ori_input_data, nhwc4_input_, in_batch, in_h * in_w, in_channel);
-  auto output_addr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
+  // todo
+  int error_code = LiteBackendParallelLaunch(ConvolutionImpl, this, thread_count_);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "conv error error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  //  auto output_addr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
 
-  ConvFp32(reinterpret_cast<float *>(nhwc4_input_), packed_input_, packed_weight_,
-           reinterpret_cast<float *>(bias_data_), tmp_output_block_, output_addr, conv_param_);
+  //  ConvFp32(reinterpret_cast<float *>(nhwc4_input_), packed_input_, packed_weight_,
+  //           reinterpret_cast<float *>(bias_data_), tmp_output_block_, output_addr, conv_param_);
   return RET_OK;
 }
 
