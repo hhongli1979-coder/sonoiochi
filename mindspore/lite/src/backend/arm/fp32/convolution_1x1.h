@@ -30,8 +30,8 @@ namespace mindspore::kernel {
 class Convolution1x1CPUKernel : public ConvolutionBaseCPUKernel {
  public:
   Convolution1x1CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                          const std::vector<tensor::Tensor *> &outputs)
-      : ConvolutionBaseCPUKernel(parameter, inputs, outputs) {
+                          const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
+      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx) {
     thread_count_ = 2; /* todo  get thread_count_ by input */
   };
   ~Convolution1x1CPUKernel();

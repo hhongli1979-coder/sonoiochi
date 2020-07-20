@@ -40,7 +40,7 @@ using mindspore::schema::PrimitiveType_DepthwiseConv2D;
 
 namespace mindspore::kernel {
 int ConvolutionBaseCPUKernel::Init() {
-  thread_count_ = 1;
+  // todo
   conv_param_ = reinterpret_cast<ConvParameter *>(opParameter);
   conv_param_->input_batch_ = this->inputs_.front()->shape().at(kNHWC_N);
   conv_param_->input_h_ = this->inputs_.front()->shape().at(kNHWC_H);
@@ -50,6 +50,7 @@ int ConvolutionBaseCPUKernel::Init() {
   conv_param_->output_h_ = this->outputs_.front()->shape().at(kNHWC_H);
   conv_param_->output_w_ = this->outputs_.front()->shape().at(kNHWC_W);
   conv_param_->output_channel_ = this->outputs_.front()->shape().at(kNHWC_C);
+  conv_param_->thread_num_ = thread_count_;
   return RET_OK;
 }
 
@@ -87,7 +88,8 @@ void CalculateOutActivationRange(uint8_t &out_min, uint8_t &out_max, ConvParamet
 }
 
 kernel::LiteKernel *CpuConvFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                             const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter) {
+                                             const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                             const Context *ctx) {
   auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
   int kernel_h = conv_param->kernel_h_;
   int kernel_w = conv_param->kernel_w_;
@@ -99,18 +101,20 @@ kernel::LiteKernel *CpuConvFp32KernelCreator(const std::vector<tensor::Tensor *>
   /*if (kernel_h == 1 && kernel_w == 1) {
     auto kernel = new (std::nothrow) Convolution1x1CPUKernel(opParameter, inputs, outputs);
     return kernel;
-  } else*/ if (kernel_h == 3 && kernel_w == 3 && stride_h == 1 && stride_w == 1 && dilation_h == 1 && dilation_w == 1) {
-    auto kernel = new (std::nothrow) Convolution3x3CPUKernel(opParameter, inputs, outputs);
+  } else*/
+  if (kernel_h == 3 && kernel_w == 3 && stride_h == 1 && stride_w == 1 && dilation_h == 1 && dilation_w == 1) {
+    auto kernel = new (std::nothrow) Convolution3x3CPUKernel(opParameter, inputs, outputs, ctx);
     return kernel;
   } else {
-    auto kernel = new (std::nothrow) ConvolutionCPUKernel(opParameter, inputs, outputs);
+    auto kernel = new (std::nothrow) ConvolutionCPUKernel(opParameter, inputs, outputs, ctx);
     return kernel;
   }
 }
 
 #ifdef ENABLE_FP16
 kernel::LiteKernel *CpuConvFp16KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                             const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter) {
+                                             const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                             const Context *ctx) {
   auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
   int kernel_h = conv_param->kernel_h_;
   int kernel_w = conv_param->kernel_w_;
@@ -120,17 +124,18 @@ kernel::LiteKernel *CpuConvFp16KernelCreator(const std::vector<tensor::Tensor *>
   int dilation_w = conv_param->dilation_w_;
   // todo other conv type
   if (kernel_h == 3 && kernel_w == 3 && stride_h == 1 && stride_w == 1 && dilation_h == 1 && dilation_w == 1) {
-    auto kernel = new (std::nothrow) Convolution3x3FP16CPUKernel(opParameter, inputs, outputs);
+    auto kernel = new (std::nothrow) Convolution3x3FP16CPUKernel(opParameter, inputs, outputs, ctx);
     return kernel;
   } else {
-    auto kernel = new (std::nothrow) ConvolutionFP16CPUKernel(opParameter, inputs, outputs);
+    auto kernel = new (std::nothrow) ConvolutionFP16CPUKernel(opParameter, inputs, outputs, ctx);
     return kernel;
   }
 }
 #endif
 
 kernel::LiteKernel *CpuConvInt8KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                             const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter) {
+                                             const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                             const Context *ctx) {
   auto conv_param = reinterpret_cast<ConvParameter *>(opParameter);
   int kernel_h = conv_param->kernel_h_;
   int kernel_w = conv_param->kernel_w_;
@@ -140,10 +145,10 @@ kernel::LiteKernel *CpuConvInt8KernelCreator(const std::vector<tensor::Tensor *>
   int dilation_w = conv_param->dilation_w_;
   // todo other conv type
   if (kernel_h == 3 && kernel_w == 3 && stride_h == 1 && stride_w == 1 && dilation_h == 1 && dilation_w == 1) {
-    auto kernel = new (std::nothrow) Convolution3x3Int8CPUKernel(opParameter, inputs, outputs);
+    auto kernel = new (std::nothrow) Convolution3x3Int8CPUKernel(opParameter, inputs, outputs, ctx);
     return kernel;
   } else {
-    auto kernel = new (std::nothrow) ConvolutionInt8CPUKernel(opParameter, inputs, outputs);
+    auto kernel = new (std::nothrow) ConvolutionInt8CPUKernel(opParameter, inputs, outputs, ctx);
     return kernel;
   }
 }
@@ -161,15 +166,15 @@ kernel::LiteKernel *CpuConvKernelCreator(const std::vector<tensor::Tensor *> &in
     case kNumberTypeInt8:
       break;
     case kNumberTypeUInt8:
-      kernel = CpuConvInt8KernelCreator(inputs, outputs, opParameter);
+      kernel = CpuConvInt8KernelCreator(inputs, outputs, opParameter, ctx);
       break;
 #ifdef ENABLE_FP16
     case kNumberTypeFloat16:
-      kernel = CpuConvFp16KernelCreator(inputs, outputs, opParameter);
+      kernel = CpuConvFp16KernelCreator(inputs, outputs, opParameter, ctx);
       break;
 #endif
     case kNumberTypeFloat32:
-      kernel = CpuConvFp32KernelCreator(inputs, outputs, opParameter);
+      kernel = CpuConvFp32KernelCreator(inputs, outputs, opParameter, ctx);
       break;
     default:
       break;
@@ -190,14 +195,16 @@ kernel::LiteKernel *CpuConvKernelCreator(const std::vector<tensor::Tensor *> &in
 }
 
 kernel::LiteKernel *CpuConvDwFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                               const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter) {
-  auto kernel = new (std::nothrow) ConvolutionDepthwiseCPUKernel(opParameter, inputs, outputs);
+                                               const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                               const Context *ctx) {
+  auto kernel = new (std::nothrow) ConvolutionDepthwiseCPUKernel(opParameter, inputs, outputs, ctx);
   return kernel;
 }
 
 kernel::LiteKernel *CpuConvDwInt8KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                               const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter) {
-  auto kernel = new (std::nothrow) ConvolutionDepthwiseInt8CPUKernel(opParameter, inputs, outputs);
+                                               const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                               const Context *ctx) {
+  auto kernel = new (std::nothrow) ConvolutionDepthwiseInt8CPUKernel(opParameter, inputs, outputs, ctx);
   return kernel;
 }
 
@@ -213,14 +220,14 @@ kernel::LiteKernel *CpuConvDwKernelCreator(const std::vector<tensor::Tensor *> &
     case kNumberTypeInt8:
       break;
     case kNumberTypeUInt8:
-      kernel = CpuConvDwInt8KernelCreator(inputs, outputs, opParameter);
+      kernel = CpuConvDwInt8KernelCreator(inputs, outputs, opParameter, ctx);
       break;
 #ifdef ENABLE_FP16
     case kNumberTypeFloat16:
       break;
 #endif
     case kNumberTypeFloat32:
-      kernel = CpuConvDwFp32KernelCreator(inputs, outputs, opParameter);
+      kernel = CpuConvDwFp32KernelCreator(inputs, outputs, opParameter, ctx);
       break;
     default:
       break;

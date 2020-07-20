@@ -27,8 +27,8 @@ namespace mindspore::kernel {
 class ConvolutionWinogradCPUKernel : public ConvolutionBaseCPUKernel {
  public:
   ConvolutionWinogradCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                               const std::vector<tensor::Tensor *> &outputs)
-      : ConvolutionBaseCPUKernel(parameter, inputs, outputs) {};
+                               const std::vector<tensor::Tensor *> &outputs, Context *ctx)
+      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx) {};
   ~ConvolutionWinogradCPUKernel() override {
     free(tmp_data_);
     free(trans_input_);
@@ -40,16 +40,17 @@ class ConvolutionWinogradCPUKernel : public ConvolutionBaseCPUKernel {
   int ReSize() override;
   int Run() override;
   void InitTmpBuffer();
+  int RunImpl(int task_id);
 
  private:
-  int kernel_unit_{};
-  int input_unit_{};
-  int output_unit_{};
-  float *tmp_data_{};
-  float *trans_input_{};
-  float *gemm_out_{};
-  float *tmp_out_data_{};
-  Matrix *trans_weight_{};
+  int kernel_unit_;
+  int input_unit_;
+  int output_unit_;
+  float *tmp_data_;
+  float *trans_input_;
+  float *gemm_out_;
+  float *tmp_out_data_;
+  Matrix *trans_weight_;
   InputTransformUnitFunc input_trans_func_;
   OutputTransformUnitFunc output_trans_func_;
   TmpBufferAddress tmp_buffer_address_list_[5];

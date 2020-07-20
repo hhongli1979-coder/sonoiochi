@@ -26,8 +26,8 @@ namespace mindspore::kernel {
 class ConvolutionCPUKernel : public ConvolutionBaseCPUKernel {
  public:
   ConvolutionCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                       const std::vector<tensor::Tensor *> &outputs)
-      : ConvolutionBaseCPUKernel(parameter, inputs, outputs) {};
+                       const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
+      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx) {};
   ~ConvolutionCPUKernel() override {
     free(packed_input_);
     free(packed_weight_);
@@ -37,11 +37,12 @@ class ConvolutionCPUKernel : public ConvolutionBaseCPUKernel {
   int Init() override;
   int ReSize() override;
   int Run() override;
+  int RunImpl(int task_id);
 
  private:
-  float *packed_input_{};
-  float *packed_weight_{};
-  float *tmp_output_block_{};
+  float *packed_input_;
+  float *packed_weight_;
+  float *tmp_output_block_;
 };
 }  // namespace mindspore::kernel
 
