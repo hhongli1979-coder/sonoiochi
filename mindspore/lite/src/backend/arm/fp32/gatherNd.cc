@@ -37,6 +37,11 @@ GatherNdCPUKernel::~GatherNdCPUKernel() {
 }
 
 int GatherNdCPUKernel::Init() {
+  int ret = ReSize();
+  return ret;
+}
+
+int GatherNdCPUKernel::ReSize() {
   auto input_tensor = inputs_.at(0);
   auto indices_tensor = inputs_.at(1);
   auto out_tensor = outputs_.at(0);
@@ -84,8 +89,6 @@ int GatherNdCPUKernel::Init() {
   thread_hw_stride_ = UP_DIV(count_, thread_hw_count_);
   return RET_OK;
 }
-
-int GatherNdCPUKernel::ReSize() { return RET_OK; }
 
 int GatherNdCPUKernel::DoGatherNd(int task_id) {
   int count = MSMIN(thread_hw_stride_, count_ - task_id * thread_hw_stride_);

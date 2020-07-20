@@ -22,6 +22,7 @@
 #include "mindspore/lite/src/backend/arm/opclib/gatherNd.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
+
 using mindspore::lite::Context;
 
 namespace mindspore {
