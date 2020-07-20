@@ -481,6 +481,13 @@ class DepthToSpace : public Primitive {
   const schema::DepthToSpace *GetAttribute() const { return this->primitive->value_as_DepthToSpace(); }
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
 };
+
+class Resize : public Primitive {
+ public:
+  explicit Resize(schema::Primitive *primitive) : Primitive(primitive) {};
+  const schema::Resize *GetAttrbute() const { return this->primitive->value_as_Resize(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
+};
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_OPS_OPS_H_

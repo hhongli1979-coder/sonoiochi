@@ -25,15 +25,23 @@ const size_t kPaddingsSize = 8;
 const size_t kInputRank = 4;
 }  // namespace
 int Pad::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) {
-  MS_EXCEPTION_IF_NULL(this->primitive);
+  if (this->primitive == nullptr) {
+    return RET_NULL_PTR;
+  }
   auto pad_prim = this->primitive->value_as_Pad();
-  MS_EXCEPTION_IF_NULL(pad_prim);
+  if (pad_prim == nullptr) {
+    return RET_NULL_PTR;
+  }
   auto paddings = pad_prim->paddings();
-  MS_EXCEPTION_IF_NULL(paddings);
+  if (paddings == nullptr) {
+    return RET_NULL_PTR;
+  }
   MS_ASSERT(paddings->size() == kPaddingsSize);
 
   auto input = inputs.front();
-  MS_EXCEPTION_IF_NULL(input);
+  if (input == nullptr) {
+    return RET_NULL_PTR;
+  }
   auto input_shape = input->shape();
   MS_ASSERT(input_shape.size() == kInputRank);
   std::vector<int> output_shape;
@@ -43,7 +51,9 @@ int Pad::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Te
   }
 
   auto output = outputs.front();
-  MS_EXCEPTION_IF_NULL(output);
+  if (output == nullptr) {
+    return RET_NULL_PTR;
+  }
   output->set_shape(output_shape);
   output->set_data_type(input->data_type());
   return RET_OK;
