@@ -16,13 +16,18 @@
 
 #include <iostream>
 #include <memory>
+#include <random>
+#include <ctime>
 #include "common/common_test.h"
 #include "common/file_utils.h"
+#include "include/context.h"
 #include "utils/log_adapter.h"
 #include "src/runtime/runtime_api.h"
 #include "mindspore/lite/src/backend/arm/opclib/reverse.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
+
+using mindspore::lite::Context;
 
 namespace mindspore {
 class TestReverseFp32 : public UT::Common {
@@ -38,7 +43,7 @@ TEST_F(TestReverseFp32, ReverseTest1) {
   op_param.op_parameter_.type_ = schema::PrimitiveType_Reverse;
 
   op_param.num_axis_ = 2;
-  op_param.axis_[0] = 1;
+  op_param.axis_[0] = 0;
   op_param.axis_[1] = 1;
   // op_param.axis_[2] = 0;
   // op_param.axis_[3] = 1;
@@ -47,10 +52,11 @@ TEST_F(TestReverseFp32, ReverseTest1) {
   std::vector<float> in = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
   auto input_data = in.data();
   std::vector<int> in_shape = {1, 2, 2, 3};
+  std::vector<float> corr_out = {7, 8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6};
 
   printf("==================input data=================\n");
   for (int i = 0; i < 12; i++) {
-    std::cout << input_data[i] << " ,";
+    std::cout << input_data[i] << " ";
   }
   std::cout << std::endl;
 
@@ -64,11 +70,12 @@ TEST_F(TestReverseFp32, ReverseTest1) {
   outputs_tensor.push_back(&output0_tensor);
   output0_tensor.set_shape(in_shape);
   output0_tensor.SetData(output.data());
+  const lite::Context *ctx = new Context();
 
   kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, schema::PrimitiveType_Reverse};
   auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
   ASSERT_NE(creator, nullptr);
-  kernel::LiteKernel *kernel = creator(inputs_tensor, outputs_tensor, (OpParameter *)&op_param, nullptr, desc);
+  kernel::LiteKernel *kernel = creator(inputs_tensor, outputs_tensor, (OpParameter *)&op_param, ctx, desc);
   ASSERT_NE(kernel, nullptr);
 
   // runtime part
@@ -92,17 +99,17 @@ TEST_F(TestReverseFp32, ReverseTest1) {
 
   printf("==================output data=================\n");
   for (int i = 0; i < 12; i++) {
-    std::cout << output[i] << " ,";
+    std::cout << output[i] << " ";
   }
   std::cout << std::endl;
 
-  CompareOutputData(output.data(), input_data, 12, 0.00001);
+  CompareOutputData(output.data(), corr_out.data(), 12, 0.00001);
   input0_tensor.SetData(nullptr);
   output0_tensor.SetData(nullptr);
   MS_LOG(INFO) << "TestReverseFp32 passed";
 }
 
-TEST_F(TestReverseFp32, ReverseTest3) {
+TEST_F(TestReverseFp32, ReverseTest2) {
   // prepare stage
   std::vector<tensor::Tensor *> inputs_tensor;
   std::vector<tensor::Tensor *> outputs_tensor;
@@ -115,11 +122,13 @@ TEST_F(TestReverseFp32, ReverseTest3) {
   op_param.axis_[2] = 1;
   // op_param.axis_[3] = 0;
 
-  size_t input_size;
-  std::string input_path = "./txtin.bin";
-  auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
-  printf("input byte size: %d \n", input_size);
-
+  size_t input_size = 128 * 280;
+  float *input_data = new float[input_size];
+  std::default_random_engine e(time(0));
+  std::uniform_real_distribution<float> u(-1.2, 1.2);
+  for (int k = 0; k < input_size; ++k) {
+    input_data[k] = u(e);
+  }
   std::vector<int> in_shape = {10, 28, 1, 128};
 
   tensor::Tensor input0_tensor;
@@ -132,11 +141,12 @@ TEST_F(TestReverseFp32, ReverseTest3) {
   outputs_tensor.push_back(&output0_tensor);
   output0_tensor.set_shape(in_shape);
   output0_tensor.SetData(output.data());
+  const lite::Context *ctx = new Context();
 
   kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, schema::PrimitiveType_Reverse};
   auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
   ASSERT_NE(creator, nullptr);
-  kernel::LiteKernel *kernel = creator(inputs_tensor, outputs_tensor, (OpParameter *)&op_param, nullptr, desc);
+  kernel::LiteKernel *kernel = creator(inputs_tensor, outputs_tensor, (OpParameter *)&op_param, ctx, desc);
   ASSERT_NE(kernel, nullptr);
 
   // runtime part
@@ -162,7 +172,7 @@ TEST_F(TestReverseFp32, ReverseTest3) {
   CompareOutputData(output.data(), input_data, input_size, 0.00001);
   input0_tensor.SetData(nullptr);
   output0_tensor.SetData(nullptr);
-
+  delete input_data;
   MS_LOG(INFO) << "TestReverseFp32 passed";
 }
 }  // namespace mindspore
