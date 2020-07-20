@@ -260,8 +260,9 @@ TEST_F(TestDeConvolutionFp32, DeConvTest1) {
   auto deconv_param = new ConvParameter();
   float *correct;
   int total_size = DeConvTestInit1(&inputs_, &outputs_, deconv_param, &correct);
+  lite::Context *ctx = new lite::Context;
   kernel::DeConvolutionCPUKernel *deconv =
-    new kernel::DeConvolutionCPUKernel((OpParameter *)deconv_param, inputs_, outputs_);
+    new kernel::DeConvolutionCPUKernel((OpParameter *)deconv_param, inputs_, outputs_, ctx);
 
   deconv->Init();
   deconv->Run();
@@ -330,8 +331,9 @@ TEST_F(TestDeConvolutionFp32, DeConvTest2) {
   auto deconv_param = new ConvParameter();
   float *correct;
   int total_size = DeConvTestInit2(&inputs_, &outputs_, deconv_param, &correct);
+  lite::Context *ctx = new lite::Context;
   kernel::DeConvolutionCPUKernel *deconv =
-    new kernel::DeConvolutionCPUKernel((OpParameter *)deconv_param, inputs_, outputs_);
+    new kernel::DeConvolutionCPUKernel((OpParameter *)deconv_param, inputs_, outputs_, ctx);
 
   deconv->Init();
   deconv->Run();
