@@ -20,19 +20,19 @@ float max(float a, float b) { return ((a) > (b) ? (a) : (b)); }
 
 float min(float a, float b) { return ((a) < (b) ? (a) : (b)); }
 
-void LocalResponseNorm(float *input_ptr, int N, int H, int W, int C, float *output_ptr, int depth_radius, float bias, float alpha, float beta) {
+int LocalResponseNorm(float *input_ptr, int out_size, int channel, float *output_ptr, int depth_radius, float bias,
+                      float alpha, float beta) {
   int i, j, k;
   int left, right;
-  int out_size = N * H * W;
   float *in_data, *out_data;
 
   for (i = 0; i < out_size; i++) {
-    in_data = input_ptr + i * C;
-    out_data = output_ptr + i * C;
+    in_data = input_ptr + i * channel;
+    out_data = output_ptr + i * channel;
 
-    for (j = 0; j < C; j++) {
+    for (j = 0; j < channel; j++) {
       left = max(0, j - depth_radius);
-      right = min(C - 1, j + depth_radius);
+      right = min(channel - 1, j + depth_radius);
 
       float sum = 0.0;
       for (k = left; k <= right; k++) {
@@ -42,4 +42,5 @@ void LocalResponseNorm(float *input_ptr, int N, int H, int W, int C, float *outp
       out_data[j] = in_data[j] * (float)(pow((double)(sum * alpha + bias), -beta));
     }
   }
+  return 0;
 }
