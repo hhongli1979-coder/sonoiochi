@@ -738,6 +738,19 @@ class UniformAugment(cde.UniformAugOp):
 
 
 class RandomSelectSubpolicy(cde.RandomSelectSubpolicyOp):
+    """
+    Random selects a subpolicy from a policy and apply the subpolicy to the input image.
+
+    Args:
+        policy (list): Two level nested list of transformations to be chosen from to apply.
+
+    Examples:
+        >>> policy = [[(c_vision.RandomRotation((45, 45))), (c_transforms.RandomVerticalFlip()),
+        >>>            (c_transforms.RandomColorAdjust())],
+        >>>           [(c_vision.RandomRotation((90, 90))), (c_transforms.RandomColorAdjust())]]
+        >>> ds_policy = ds.map(input_columns=["image"], operations=visions.RandomSelectSubpolicy(policy))
+    """
+
     @check_random_select_subpolicy_op
     def __init__(self, policy):
         super().__init__(policy)
