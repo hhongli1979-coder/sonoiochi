@@ -528,18 +528,18 @@ int Conv1x1TestInit1(std::vector<tensor::Tensor *> *inputs_, std::vector<tensor:
 }
 
 TEST_F(TestConvolutionFp32, Conv1x1Test1) {
-//  std::vector<tensor::Tensor *> inputs_;
-//  std::vector<tensor::Tensor *> outputs_;
-//  auto conv_param = new ConvParameter();
-//  float *correct;
-//  int total_size = Conv1x1TestInit1(&inputs_, &outputs_, conv_param, &correct);
-//  kernel::Convolution1x1CPUKernel *conv1x1 =
-//    new kernel::Convolution1x1CPUKernel((OpParameter *)conv_param, inputs_, outputs_);
-//
-//  conv1x1->Init();
-//  conv1x1->Run();
-//
-//  EXPECT_EQ(0, lite::CompareOutputData((float *)outputs_[0]->Data(), correct, total_size));
+  //  std::vector<tensor::Tensor *> inputs_;
+  //  std::vector<tensor::Tensor *> outputs_;
+  //  auto conv_param = new ConvParameter();
+  //  float *correct;
+  //  int total_size = Conv1x1TestInit1(&inputs_, &outputs_, conv_param, &correct);
+  //  kernel::Convolution1x1CPUKernel *conv1x1 =
+  //    new kernel::Convolution1x1CPUKernel((OpParameter *)conv_param, inputs_, outputs_);
+  //
+  //  conv1x1->Init();
+  //  conv1x1->Run();
+  //
+  //  EXPECT_EQ(0, lite::CompareOutputData((float *)outputs_[0]->Data(), correct, total_size));
 }
 
 int Conv1x1TestInit2(std::vector<tensor::Tensor *> *inputs_, std::vector<tensor::Tensor *> *outputs_,
@@ -600,34 +600,34 @@ int Conv1x1TestInit2(std::vector<tensor::Tensor *> *inputs_, std::vector<tensor:
 }
 
 TEST_F(TestConvolutionFp32, Conv1x1Test2) {
-//  std::vector<tensor::Tensor *> inputs_;
-//  std::vector<tensor::Tensor *> outputs_;
-//  auto conv_param = new ConvParameter();
-//  float *correct;
-//  int total_size = Conv1x1TestInit2(&inputs_, &outputs_, conv_param, &correct);
-//  kernel::Convolution1x1CPUKernel *conv1x1 =
-//    new kernel::Convolution1x1CPUKernel((OpParameter *)conv_param, inputs_, outputs_);
-//
-//  CfgThreadPool(2);
-//  conv1x1->Init();
-//  conv1x1->Run();
-//  EXPECT_EQ(0, lite::CompareOutputData((float *)outputs_[0]->Data(), correct, total_size));
-//
-//  /* running warm up */
-//  for (int i = 0; i < 3; i++) {
-//    conv1x1->Run();
-//  }
-//
-//  /* running time cost */
-//  int loop_count = 100;
-//  auto time_start = mindspore::lite::GetTimeUs();
-//  for (int i = 0; i < loop_count; i++) {
-//    conv1x1->Run();
-//  }
-//  auto time_end = mindspore::lite::GetTimeUs();
-//  auto cost = time_end - time_start;
-//  uint64_t time_avg = cost / loop_count;
-//  printf("1x1 average time : %f ms\n", time_avg / 1000.0f);
+  //  std::vector<tensor::Tensor *> inputs_;
+  //  std::vector<tensor::Tensor *> outputs_;
+  //  auto conv_param = new ConvParameter();
+  //  float *correct;
+  //  int total_size = Conv1x1TestInit2(&inputs_, &outputs_, conv_param, &correct);
+  //  kernel::Convolution1x1CPUKernel *conv1x1 =
+  //    new kernel::Convolution1x1CPUKernel((OpParameter *)conv_param, inputs_, outputs_);
+  //
+  //  CfgThreadPool(2);
+  //  conv1x1->Init();
+  //  conv1x1->Run();
+  //  EXPECT_EQ(0, lite::CompareOutputData((float *)outputs_[0]->Data(), correct, total_size));
+  //
+  //  /* running warm up */
+  //  for (int i = 0; i < 3; i++) {
+  //    conv1x1->Run();
+  //  }
+  //
+  //  /* running time cost */
+  //  int loop_count = 100;
+  //  auto time_start = mindspore::lite::GetTimeUs();
+  //  for (int i = 0; i < loop_count; i++) {
+  //    conv1x1->Run();
+  //  }
+  //  auto time_end = mindspore::lite::GetTimeUs();
+  //  auto cost = time_end - time_start;
+  //  uint64_t time_avg = cost / loop_count;
+  //  printf("1x1 average time : %f ms\n", time_avg / 1000.0f);
 }
 
 TEST_F(TestConvolutionFp32, Conv1x1WeightTest1) {

@@ -20,16 +20,17 @@
 #include "src/backend/arm/opclib/gatherNd.h"
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
+#include "include/context.h"
 #include "src/backend/arm/opclib/op_base.h"
+
+using mindspore::lite::Context;
 
 namespace mindspore::kernel {
 class GatherNdCPUKernel : public LiteKernel {
  public:
   GatherNdCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                             const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {
-    thread_count_ = 2; /* todo  get thread_count_ by input */
-  };
+                    const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
+      : LiteKernel(parameter, inputs, outputs), ctx_(ctx), thread_count_(ctx->threadNum) {}
   ~GatherNdCPUKernel() override;
 
   int Init() override;
@@ -46,6 +47,7 @@ class GatherNdCPUKernel : public LiteKernel {
   int *in_offset_;
   float *in_ptr_;
   float *out_ptr_;
+  const Context *ctx_;
 };
 }  // namespace mindspore::kernel
 

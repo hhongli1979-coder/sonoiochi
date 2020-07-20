@@ -14,10 +14,12 @@
  * limitations under the License.
  */
 #include "src/backend/arm/fp32/reverse.h"
+#include <string.h>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "src/backend/arm/opclib/reverse.h"
 #include "include/errorcode.h"
+#include "src/runtime/runtime_api.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -34,7 +36,7 @@ int ReverseCPUKernel::Stride(int index) {
   return stride;
 }
 
-int ReverseCPUKernel::Init() {
+int ReverseCPUKernel::ReSize() {
   auto *param = reinterpret_cast<ReverseParameter *>(opParameter);
   auto input_shape = inputs_[0]->shape();
   if (param->num_axis_ > input_shape.size()) {
@@ -46,15 +48,20 @@ int ReverseCPUKernel::Init() {
     MS_LOG(ERROR) << "input dimension num should <= " << REVERSE_SHAPE_MAX_SIZE;
     return RET_ERROR;
   }
-  data_size_ = inputs_.at(0)->Size();
+  in_ptr_ = reinterpret_cast<float *>(inputs_[0]->Data());
+  out_ptr_ = reinterpret_cast<float *>(outputs_[0]->Data());
+  data_size_ = inputs_.at(0)->ElementsNum();
 
-  int size_tmp = Stride(0);
-  tmp_ = (float *)malloc(size_tmp * sizeof(float));
+  if (tmp_ != nullptr) {
+    free(tmp_);
+    tmp_ = nullptr;
+  }
+  tmp_ = (int *)malloc(data_size_ * sizeof(int));
   if (tmp_ == nullptr) {
     MS_LOG(ERROR) << "Reverse Malloc tmp_ error!";
     return RET_ERROR;
   }
-  (void)memset(tmp_, 0, size_tmp * sizeof(float));
+  (void)memset(tmp_, 0, data_size_ * sizeof(int));
 
   for (int i = 0; i < param->num_axis_; i++) {
     int axis = param->axis_[i];
@@ -62,20 +69,64 @@ int ReverseCPUKernel::Init() {
     strides_[i] = stride;
     inCount_[i] = input_shape[axis];
     outCount_[i] = 1;
-    for (int i = 0; i < axis; i++) {
-      outCount_[i] *= input_shape[axis];
+    for (int j = 0; j < axis; j++) {
+      outCount_[i] *= input_shape[j];
     }
   }
 
+  int out = 0, in = 0, C = 0, tmp = 0, m = 0;
+  for (int i = 0; i < data_size_; ++i) {
+    tmp = i;
+    for (int j = 0; j < param->num_axis_; ++j) {
+      C = inCount_[j];
+      out = tmp / (C * strides_[j]);
+      in = tmp / strides_[j] - out * C;
+      m = tmp % strides_[j];
+      tmp = out * C * strides_[j] + strides_[j] * (C - 1 - in) + m;
+    }
+    tmp_[i] = tmp;
+  }
+  thread_hw_count_ = MSMIN(thread_count_, data_size_);
+  thread_hw_stride_ = UP_DIV(data_size_, thread_hw_count_);
+  return RET_OK;
+}
+
+int ReverseCPUKernel::Init() {
+  int ret = ReSize();
+  return ret;
+}
+
+int ReverseRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+  auto g_kernel = (ReverseCPUKernel *)cdata;
+  auto ret = g_kernel->DoReverse(task_id);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "reverseRun error task_id[" << task_id << "] error_code[" << ret << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int ReverseCPUKernel::DoReverse(int task_id) {
+  int count = MSMIN(thread_hw_stride_, data_size_ - task_id * thread_hw_stride_);
+  if (count <= 0) {
+    return RET_OK;
+  }
+  int offset = task_id * thread_hw_stride_;
+  auto ret = Reverse(in_ptr_ + offset, out_ptr_, thread_hw_stride_, tmp_ + offset);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "ReverseRun error task_id[" << task_id << "] error_code[" << ret << "]";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
 int ReverseCPUKernel::Run() {
-  ReverseParameter *param = reinterpret_cast<ReverseParameter *>(opParameter);
-  const float *input = reinterpret_cast<const float *>(inputs_[0]->Data());
-  float *output = reinterpret_cast<float *>(outputs_[0]->Data());
-  int ret = Reverse(input, inCount_, outCount_, tmp_, strides_, output, data_size_, param);
-  return ret;
+  int ret = LiteBackendParallelLaunch(ReverseRun, this, thread_hw_count_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Reverse run error error_code[" << ret << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuReverseFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -85,8 +136,7 @@ kernel::LiteKernel *CpuReverseFp32KernelCreator(const std::vector<tensor::Tensor
     MS_LOG(ERROR) << "opParameter is NULL! ";
     return nullptr;
   }
-
-  auto *kernel = new (std::nothrow) ReverseCPUKernel(opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) ReverseCPUKernel(opParameter, inputs, outputs, ctx);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "Kernel is NULL! name: " << opParameter->name_ << ", type: "
                   << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
