@@ -47,7 +47,7 @@ int ConvolutionFP16CPUKernel::Init() {
   float16_t *origin_weight = reinterpret_cast<float16_t *>(inputs_.at(kWeightIndex)->Data());
   packed_weight_ = reinterpret_cast<float16_t *>(malloc(pack_weight_size * sizeof(float16_t)));
   memset(packed_weight_, 0, pack_weight_size * sizeof(float16_t));
-  PackWeightFp16(origin_weight, (ConvParameter *)opParameter, packed_weight_);
+  PackWeightFp16(origin_weight, conv_param_, packed_weight_);
 
   // init bias
   bias_data_ = reinterpret_cast<float16_t *>(malloc(oc8 * C8NUM * sizeof(float16_t)));
@@ -72,7 +72,7 @@ int ConvolutionFP16CPUKernel::Init() {
   nhwc4_input_ = malloc(nhwc4_input_size);
   memset(nhwc4_input_, 0, nhwc4_input_size);
 
-  tmp_output_block_ = reinterpret_cast<float16_t *>(malloc(cal_num * out_channel * sizeof(float16_t)));
+  tmp_output_block_ = reinterpret_cast<float16_t *>(ctx_->allocator->Malloc(cal_num * out_channel * sizeof(float16_t)));
   auto output_tensor = outputs_.at(kOutputIndex);
   output_tensor->SetFormat(schema::Format_NHWC);
 
@@ -87,6 +87,23 @@ int ConvolutionFP16CPUKernel::Init() {
 
 int ConvolutionFP16CPUKernel::ReSize() { return RET_OK; }
 
+int ConvolutionFP16CPUKernel::RunImpl(int task_id) {
+  auto output_addr = reinterpret_cast<float16_t *>(outputs_.at(kOutputIndex)->Data());
+  ConvFp16(reinterpret_cast<float16_t *>(nhwc4_input_), packed_input_, packed_weight_,
+           reinterpret_cast<float16_t *>(bias_data_), tmp_output_block_, output_addr, task_id, conv_param_);
+  return RET_OK;
+}
+
+int ConvolutionFp16Impl(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+  auto conv = (ConvolutionFP16CPUKernel *)cdata;
+  auto error_code = conv->RunImpl(task_id);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "ConvolutionFp16 Run error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
 int ConvolutionFP16CPUKernel::Run() {
   auto input_tensor = inputs_.at(kInputIndex);
   auto ori_input_data = input_tensor->Data();
@@ -95,10 +112,17 @@ int ConvolutionFP16CPUKernel::Run() {
   int in_w = conv_param_->input_w_;
   int in_channel = conv_param_->input_channel_;
   convert_func_(ori_input_data, nhwc4_input_, in_batch, in_h * in_w, in_channel);
-  auto output_addr = reinterpret_cast<float16_t *>(outputs_.at(kOutputIndex)->Data());
 
-  ConvFp16(reinterpret_cast<float16_t *>(nhwc4_input_), packed_input_, packed_weight_,
-           reinterpret_cast<float16_t *>(bias_data_), tmp_output_block_, output_addr, conv_param_);
+  // todo
+  int error_code = LiteBackendParallelLaunch(ConvolutionFp16Impl, this, thread_count_);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "conv fp16 error error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  //  auto output_addr = reinterpret_cast<float16_t *>(outputs_.at(kOutputIndex)->Data());
+  //
+  //  ConvFp16(reinterpret_cast<float16_t *>(nhwc4_input_), packed_input_, packed_weight_,
+  //           reinterpret_cast<float16_t *>(bias_data_), tmp_output_block_, output_addr, conv_param_);
   return RET_OK;
 }
 }  // namespace mindspore::kernel

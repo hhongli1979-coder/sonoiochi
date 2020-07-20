@@ -90,14 +90,12 @@ void ConvolutionWinogradCPUKernel::InitTmpBuffer() {
   int output_w = conv_param_->output_w_;
   int in_channel_block_num = UP_DIV(channel_in, BLOCK);
   int out_channel_block_num = UP_DIV(channel_out, BLOCK);
-  tmp_data_ = (float *)(malloc(BLOCK * input_unit_ * input_unit_ * sizeof(float)));
+  tmp_data_ = reinterpret_cast<float *>(ctx_->allocator->Malloc(BLOCK * input_unit_ * input_unit_ * sizeof(float)));
   memset(tmp_data_, 0, BLOCK * input_unit_ * input_unit_ * sizeof(float));
 
   auto trans_matrix_data_size =
     input_unit_ * input_unit_ * in_channel_block_num * out_channel_block_num * BLOCK * BLOCK * sizeof(float);
   trans_weight_->data_ = reinterpret_cast<float *>(malloc(trans_matrix_data_size));
-  memset(trans_weight_->data_, 0, trans_matrix_data_size);
-  trans_weight_->data_ = malloc(trans_matrix_data_size);
   memset(trans_weight_->data_, 0, trans_matrix_data_size);
   trans_weight_->n_dim_ = 5;
   trans_weight_->shape_ = new int[trans_weight_->n_dim_];
@@ -115,8 +113,10 @@ void ConvolutionWinogradCPUKernel::InitTmpBuffer() {
     trans_weight_->stride_[i] = stride;
   }
 
-  gemm_out_ = (float *)(malloc(output_h * output_w * out_channel_block_num * BLOCK * sizeof(float)));
-  tmp_out_data_ = (float *)(malloc(output_h * output_w * out_channel_block_num * BLOCK * sizeof(float)));
+  gemm_out_ = reinterpret_cast<float *>(
+    ctx_->allocator->Malloc(output_h * output_w * out_channel_block_num * BLOCK * sizeof(float)));
+  tmp_out_data_ = reinterpret_cast<float *>(
+    ctx_->allocator->Malloc(output_h * output_w * out_channel_block_num * BLOCK * sizeof(float)));
   tmp_buffer_address_list_[0] = trans_input_;
   tmp_buffer_address_list_[1] = gemm_out_;
   tmp_buffer_address_list_[2] = tmp_out_data_;
@@ -157,6 +157,24 @@ int ConvolutionWinogradCPUKernel::Init() {
 
 int ConvolutionWinogradCPUKernel::ReSize() { return RET_OK; }
 
+int ConvolutionWinogradCPUKernel::RunImpl(int task_id) {
+  auto output_addr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
+  ConvWinogardFp32(reinterpret_cast<float *>(nhwc4_input_), reinterpret_cast<float *>(trans_weight_->data_),
+                   reinterpret_cast<const float *>(bias_data_), output_addr, tmp_buffer_address_list_, task_id,
+                   conv_param_, input_trans_func_, output_trans_func_);
+  return RET_OK;
+}
+
+int ConvolutionWinogradImpl(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+  auto conv = (ConvolutionWinogradCPUKernel *)cdata;
+  auto error_code = conv->RunImpl(task_id);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "ConvolutionWinograd Run error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
 int ConvolutionWinogradCPUKernel::Run() {
   auto input_tensor = inputs_.at(kInputIndex);
   auto ori_input_data = input_tensor->Data();
@@ -165,16 +183,20 @@ int ConvolutionWinogradCPUKernel::Run() {
   int in_w = conv_param_->input_w_;
   int in_channel = conv_param_->input_channel_;
   convert_func_(ori_input_data, nhwc4_input_, in_batch, in_h * in_w, in_channel);
-  auto output_addr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
 
   // todo
+  int error_code = LiteBackendParallelLaunch(ConvolutionWinogradImpl, this, thread_count_);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "conv winograd error error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
   //  ConvWinogardFp32(trans_input_, reinterpret_cast<float *>(nhwc4_input_),
   //                   reinterpret_cast<float *>(trans_weight_->data_), reinterpret_cast<const float *>(bias_data_),
   //                   gemm_out_, output_addr, tmp_out_data_, tmp_data_, insufficient_tmp_data_, conv_param_,
   //                   input_trans_func_param_, output_trans_func_param_, input_trans_func_, output_trans_func_);
-  ConvWinogardFp32(reinterpret_cast<float *>(nhwc4_input_), reinterpret_cast<float *>(trans_weight_->data_),
-                   reinterpret_cast<const float *>(bias_data_), output_addr, tmp_buffer_address_list_, conv_param_,
-                   input_trans_func_, output_trans_func_);
+  //  ConvWinogardFp32(reinterpret_cast<float *>(nhwc4_input_), reinterpret_cast<float *>(trans_weight_->data_),
+  //                   reinterpret_cast<const float *>(bias_data_), output_addr, tmp_buffer_address_list_, conv_param_,
+  //                   input_trans_func_, output_trans_func_);
   return RET_OK;
 }
 }  // namespace mindspore::kernel
