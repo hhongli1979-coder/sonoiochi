@@ -94,10 +94,10 @@ int Convolution1x1CPUKernel::InitConv1x1Param() {
     memset(input_ptr_, 0, matmul_param_->a_stride_ * matmul_param_->deep_ * sizeof(float));
   }
 
-  thread_hw_count_ = MSMIN(thread_count_, matmul_param_->row_);
+  thread_hw_count_ = MSMIN(opParameter->thread_num_, matmul_param_->row_);
   thread_hw_stride_ = UP_DIV(matmul_param_->row_, thread_hw_count_);
 
-  thread_oc4_count_ = MSMIN(thread_count_, matmul_param_->col_);
+  thread_oc4_count_ = MSMIN(opParameter->thread_num_, matmul_param_->col_);
   thread_oc4_stride_ = UP_DIV(matmul_param_->col_, thread_oc4_count_);
 
   outputs_[0]->SetFormat(schema::Format_NC4HW4);
@@ -133,14 +133,19 @@ void Convolution1x1CPUKernel::Pre1x1Trans(float *src_input, float *src_output) {
 }
 
 int Convolution1x1CPUKernel::Init() {
-  auto ret = ConvolutionBaseCPUKernel::Init();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "ConvolutionBase init failed.";
-    return RET_ERROR;
-  }
+  ConvolutionBaseCPUKernel::Init();
   InitConv1x1MatmulParam();
-  InitConv1x1BiasWeight();
-  InitConv1x1Param();
+
+  int error_code = InitConv1x1BiasWeight();
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "Convolution base init failed.";
+    return error_code;
+  }
+  error_code = InitConv1x1Param();
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "Convolution base init failed.";
+    return error_code;
+  }
   return RET_OK;
 }
 

@@ -40,17 +40,17 @@ using mindspore::schema::PrimitiveType_DepthwiseConv2D;
 
 namespace mindspore::kernel {
 int ConvolutionBaseCPUKernel::Init() {
-  // todo
-  conv_param_ = reinterpret_cast<ConvParameter *>(opParameter);
-  conv_param_->input_batch_ = this->inputs_.front()->shape().at(kNHWC_N);
-  conv_param_->input_h_ = this->inputs_.front()->shape().at(kNHWC_H);
-  conv_param_->input_w_ = this->inputs_.front()->shape().at(kNHWC_W);
-  conv_param_->input_channel_ = this->inputs_.front()->shape().at(kNHWC_C);
-  conv_param_->output_batch_ = this->outputs_.front()->shape().at(kNHWC_N);
-  conv_param_->output_h_ = this->outputs_.front()->shape().at(kNHWC_H);
-  conv_param_->output_w_ = this->outputs_.front()->shape().at(kNHWC_W);
-  conv_param_->output_channel_ = this->outputs_.front()->shape().at(kNHWC_C);
-  conv_param_->thread_num_ = thread_count_;
+  auto input = this->inputs_.front();
+  auto output = this->outputs_.front();
+
+  conv_param_->input_batch_ = input->Batch();
+  conv_param_->input_h_ = input->Height();
+  conv_param_->input_w_ = input->Width();
+  conv_param_->input_channel_ = input->Channel();
+  conv_param_->output_batch_ = output->Batch();
+  conv_param_->output_h_ = output->Height();
+  conv_param_->output_w_ = output->Width();
+  conv_param_->output_channel_ = output->Channel();
   return RET_OK;
 }
 
