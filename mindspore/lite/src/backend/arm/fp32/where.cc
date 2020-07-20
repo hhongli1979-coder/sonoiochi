@@ -43,7 +43,18 @@ int WhereCPUKernel::Run() {
   auto input_data2 = reinterpret_cast<float *>(input2->Data());
   auto output_data = reinterpret_cast<float *>(outputs_.at(0)->Data());
   int num = input->ElementsNum();
-  Where(input_data, input_data1, input_data2, output_data, num);
+  int num1 = input1->ElementsNum();
+  int num2 = input2->ElementsNum();
+  int nummax = num > num1 ? num : (num1 > num2 ? num1 : num2);
+  if (((num != 1) && (num != nummax)) || ((num1 != 1) && (num1 != nummax)) || ((num2 != 1) && (num2 != nummax))) {
+    MS_LOG(ERROR) << "The length of three inputs are not equal to 1 or length of output, which is unacceptable";
+    return RET_ERROR;
+  }
+  if (nummax <= 0) {
+    MS_LOG(ERROR) << "Error, inputs' length are zero !!!";
+    return RET_ERROR;
+  }
+  Where(input_data, input_data1, input_data2, output_data, num, num1, num2, nummax);
   return RET_OK;
 }
 

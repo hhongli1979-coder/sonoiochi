@@ -26,12 +26,53 @@ class TestWhereFp32 : public UT::Common {
 };
 
 TEST_F(TestWhereFp32, WhereTest1) {
-  bool ind[4]= {true, false, false, true};
+  bool ind[4] = {true, false, false, true};
   std::vector<float> in1 = {9.2, 5.2, 4.3, 1.1};
   std::vector<float> in2 = {9.2, 1.2, 4.2, 1.2};
   std::vector<float> except_out = {9.2, 1.2, 4.2, 1.1};
   float out[except_out.size()];
-  Where(ind, in1.data(), in2.data(), out, except_out.size());
+  Where(ind, in1.data(), in2.data(), out, 4, in1.size(), in2.size(), except_out.size());
   CompareOutputData(out, except_out.data(), except_out.size(), 0.000001);
 }
+
+TEST_F(TestWhereFp32, WhereTest2) {
+  bool ind[1] = {true};
+  std::vector<float> in1 = {9.2, 5.2, 4.3, 1.1};
+  std::vector<float> in2 = {9.2, 1.2, 4.2, 1.2};
+  std::vector<float> except_out = {9.2, 5.2, 4.3, 1.1};
+  float out[except_out.size()];
+  Where(ind, in1.data(), in2.data(), out, 1, in1.size(), in2.size(), except_out.size());
+  CompareOutputData(out, except_out.data(), except_out.size(), 0.000001);
+}
+
+TEST_F(TestWhereFp32, WhereTest3) {
+  bool ind[1] = {false};
+  std::vector<float> in1 = {9.2, 5.2, 4.3, 1.1};
+  std::vector<float> in2 = {9.2, 1.2, 4.2, 1.2};
+  std::vector<float> except_out = {9.2, 1.2, 4.2, 1.2};
+  float out[except_out.size()];
+  Where(ind, in1.data(), in2.data(), out, 1, in1.size(), in2.size(), except_out.size());
+  CompareOutputData(out, except_out.data(), except_out.size(), 0.000001);
+}
+
+TEST_F(TestWhereFp32, WhereTest4) {
+  bool ind[4] = {true, false, false, true};
+  std::vector<float> in1 = {9.2, 5.2, 4.3, 1.1};
+  std::vector<float> in2 = {9.1};
+  std::vector<float> except_out = {9.2, 9.1, 9.1, 1.1};
+  float out[except_out.size()];
+  Where(ind, in1.data(), in2.data(), out, 4, in1.size(), in2.size(), except_out.size());
+  CompareOutputData(out, except_out.data(), except_out.size(), 0.000001);
+}
+
+TEST_F(TestWhereFp32, WhereTest5) {
+  bool ind[4] = {true, false, false, true};
+  std::vector<float> in1 = {9.2};
+  std::vector<float> in2 = {9.1};
+  std::vector<float> except_out = {9.2, 9.1, 9.1, 9.2};
+  float out[except_out.size()];
+  Where(ind, in1.data(), in2.data(), out, 4, in1.size(), in2.size(), except_out.size());
+  CompareOutputData(out, except_out.data(), except_out.size(), 0.000001);
+}
+
 }  // namespace mindspore

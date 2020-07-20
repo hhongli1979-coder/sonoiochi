@@ -79,6 +79,12 @@ Primitive *Primitive::CreatePrimitive(schema::Primitive *primitive) {
       return new lite::Scale(const_cast<schema::Primitive *>(primitive));
     case schema::PrimitiveType_GatherNd:
       return new lite::GatherNd(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Round:
+      return new lite::Round(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_ZerosLike:
+      return new lite::ZerosLike(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Where:
+      return new lite::Where(const_cast<schema::Primitive *>(primitive));
     default:
       break;
   }

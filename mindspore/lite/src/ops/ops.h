@@ -488,6 +488,27 @@ class Resize : public Primitive {
   const schema::Resize *GetAttrbute() const { return this->primitive->value_as_Resize(); }
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
 };
+
+class Round : public Primitive {
+ public:
+  explicit Round(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::Round *GetAttribute() const { return this->primitive->value_as_Round(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
+};
+
+class ZerosLike : public Primitive {
+ public:
+  explicit ZerosLike(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::ZerosLike *GetAttribute() const { return this->primitive->value_as_ZerosLike(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
+};
+
+class Where : public Primitive {
+ public:
+  explicit Where(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::Where *GetAttribute() const { return this->primitive->value_as_Where(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
+};
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_OPS_OPS_H_
