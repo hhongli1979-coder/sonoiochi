@@ -479,6 +479,10 @@ void KernelRuntime::AssignCommunicationNodeInputMem(int flag, const AnfNodePtr &
     total_size += mem_size;
     addr_size.emplace_back(address.get(), mem_size);
   }
+  if ((flag == kReuseDynamicMem) && (AnfAlgo::GetInputTensorNum(node) == 1)) {
+    // reuse communication's input memory when it has only one input
+    flag = kReuseDynamicCommMem;
+  }
   uint8_t *input_ptr = mem_manager_->MallocOutputMem(node, 0, flag, total_size);
   for (const auto &iter : addr_size) {
     MS_EXCEPTION_IF_NULL(iter.first);
