@@ -14,11 +14,10 @@
  * limitations under the License.
  */
 #include <cmath>
+#include <mindspore/lite/src/anf_importer/primitive_value.h>
 #include "quantize_util.h"
 #include "general_bitpacking.h"
-//#include "ir/param_value_py.h"
-//#include "include/errorcode.h"
-//#include "common/mslog.h"
+#include "mindspore/lite/common/utils.h"
 
 using std::string;
 using std::vector;
@@ -78,10 +77,29 @@ bool QuantStrategy::CanConvOpQuantized(AnfNodePtr &node) const {
 }
 
 bool QuantStrategy::CanOpPostQuantized(AnfNodePtr &node) const {
-  // if (IsContain(GetUint8OpList(), op.attr.type)) {
-  //     return true;
-  // }
-  return false;
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+  auto cnode = std::dynamic_pointer_cast<CNode>(node);
+  auto primitive_value = GetValueNode<std::shared_ptr<PrimitiveValue>>(cnode->input(0));
+  if (primitive_value == nullptr) {
+    MS_LOG(ERROR) << "Primitive_value is nullptr";
+    return false;
+  }
+
+  auto *lite_primitive = primitive_value->GetPrimitive();
+  if (lite_primitive == nullptr) {
+    MS_LOG(ERROR) << "Primitive in primitive_value is nullptr";
+    return false;
+  }
+  auto *schema_primitive = lite_primitive->Value();
+  MS_LOG(INFO) << "Primitive type: " << schema_primitive->value_type();
+  static const std::vector<schema::PrimitiveType> uint8OpList = {
+    schema::PrimitiveType_Nchw2Nhwc,       schema::PrimitiveType_Nhwc2Nchw, schema::PrimitiveType_Conv2D,
+    schema::PrimitiveType_DepthwiseConv2D, schema::PrimitiveType_Add,       schema::PrimitiveType_Pooling,
+    schema::PrimitiveType_Concat,          schema::PrimitiveType_SoftMax,   schema::PrimitiveType_Reshape,
+    schema::PrimitiveType_Activation};
+  return IsContain(uint8OpList, schema_primitive->value_type());
 }
 
 bool QuantStrategy::CanMulOpQuantized(AnfNodePtr &node) const {

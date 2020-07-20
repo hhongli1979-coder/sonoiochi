@@ -29,7 +29,7 @@
 #include "tools/converter/anf_to_fb/anf_to_fb.h"
 #include "src/anf_importer/import_from_protobuf.h"
 #include "tools/converter/quantizer/weight_quantizer.h"
-
+#include "tools/converter/quantizer/post_training.h"
 using namespace std;
 
 namespace mindspore {
@@ -119,8 +119,8 @@ void Converter::CreateQuantizer(FuncGraphPtr funcGraph, const converter::Flags *
      break;
    }
    case mindspore::schema::QuantType_PostTraining: {
-     //MS_LOGI("create PostTrainningQuantizer!");
-     //mQuantizer.reset(new PostTrainingQuantizer(funcGraph, flags->configFile));
+     MS_LOG(INFO) << "create PostTrainningQuantizer!";
+     mQuantizer.reset(new quant::PostTrainingQuantizer(funcGraph, flags->configFile, 8));
      break;
    }
    case mindspore::schema::QuantType_QUANT_NONE:
