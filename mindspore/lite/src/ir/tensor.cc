@@ -195,19 +195,14 @@ int32_t Tensor::Width() {
 std::string Tensor::ToString() const {
   std::ostringstream oss;
   oss << "Format: " << schema::EnumNameFormat(this->format_);
-  auto type_ptr = this->type_;
-  if (nullptr == type_ptr) {
-     return "Type of tensor is nullptr";
-  }
-  auto data_type = type_ptr->type_id();
-  oss << "DataType: " << data_type;
+  oss << "DataType: " << this->data_type_;
   oss << "NodeType: " << schema::EnumNameNodeType(this->tensorType);
   oss << "Shape:";
   for (auto &dim : this->shape()) {
     oss << " " << dim;
   }
   oss << std::endl << "Data:";
-  switch(data_type) {
+  switch(this->data_type_) {
     case kNumberTypeFloat32: {
       auto data = static_cast<float *>(this->data_);
       if (data == nullptr) {
