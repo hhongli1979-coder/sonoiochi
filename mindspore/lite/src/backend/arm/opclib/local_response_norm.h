@@ -27,6 +27,7 @@ struct LocalResponseNormParameter {
   float beta_;
 };
 
-void LocalResponseNorm(float *input_ptr, int N, int H, int W, int C, float *output_ptr, int depth_radius, float bias, float alpha, float beta);
+int LocalResponseNorm(float *input_ptr, int out_size, int channel, float *output_ptr, int depth_radius, float bias,
+                      float alpha, float beta);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_LOCAL_RESPONSE_NORM_H_

@@ -17,6 +17,7 @@
 #include "src/backend/arm/fp32/local_response_norm.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
@@ -27,16 +28,17 @@ using mindspore::schema::PrimitiveType_LocalResponseNormalization;
 
 namespace mindspore::kernel {
 
-namespace {
-constexpr int kInputNum = 1;
-constexpr int kOutputNum = 1;
-}  // namespace
-
-int LocalResponseNormCPUKernel::Init() { return RET_OK; }
+int LocalResponseNormCPUKernel::Init() {
+  depth_radius_ = ((LocalResponseNormParameter *)opParameter)->depth_radius_;
+  bias_ = ((LocalResponseNormParameter *)opParameter)->bias_;
+  alpha_ = ((LocalResponseNormParameter *)opParameter)->alpha_;
+  beta_ = ((LocalResponseNormParameter *)opParameter)->beta_;
+  return RET_OK;
+}
 
 int LocalResponseNormCPUKernel::ReSize() { return RET_OK; }
 
-int LocalResponseNormCPUKernel::Run() {
+int LocalResponseNormCPUKernel::DoLocalResponseNorm(int task_id) {
   auto input_tensor = inputs_.front();
   auto out_tensor = outputs_.front();
   auto input_ptr = reinterpret_cast<float *>(input_tensor->Data());
@@ -45,17 +47,44 @@ int LocalResponseNormCPUKernel::Run() {
   auto in_shape = input_tensor->shape();
   MS_ASSERT(in_shape.size() == 4);
 
-  int N = in_shape[0];
-  int H = in_shape[1];
-  int W = in_shape[2];
-  int C = in_shape[3];
+  int batch = in_shape[0];
+  int height = in_shape[1];
+  int width = in_shape[2];
+  int channel = in_shape[3];
 
-  int depth_radius = ((LocalResponseNormParameter *)opParameter)->depth_radius_;
-  float bias = ((LocalResponseNormParameter *)opParameter)->bias_;
-  float alpha = ((LocalResponseNormParameter *)opParameter)->alpha_;
-  float beta = ((LocalResponseNormParameter *)opParameter)->beta_;
+  int out_size = batch * width * height;
+  int stride = UP_DIV(out_size, thread_count_);
+  if (stride * (task_id + 1) > out_size) {
+    stride = out_size - stride * task_id;
+  }
 
-  LocalResponseNorm(input_ptr, N, H, W, C, output_ptr, depth_radius, bias, alpha, beta);
+  input_ptr += stride * task_id * channel;
+  output_ptr += stride * task_id * channel;
+
+  auto error_code = LocalResponseNorm(input_ptr, stride, channel, output_ptr, depth_radius_, bias_, alpha_, beta_);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "DoLocalResponseNorm error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int LocalResponseNormRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+  auto lrn = (LocalResponseNormCPUKernel *)cdata;
+  auto error_code = lrn->DoLocalResponseNorm(task_id);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "LocalResponseNormRun error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int LocalResponseNormCPUKernel::Run() {
+  int error_code = LiteBackendParallelLaunch(LocalResponseNormRun, this, thread_count_);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "LocalResponseNorm function error error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
@@ -66,7 +95,7 @@ kernel::LiteKernel *CpuLocalResponseNormFp32KernelCreator(const std::vector<tens
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_LocalResponseNormalization);
 
-  auto *kernel = new (std::nothrow) LocalResponseNormCPUKernel(opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) LocalResponseNormCPUKernel(opParameter, inputs, outputs, ctx);
   auto ret = kernel->Init();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
