@@ -15,7 +15,6 @@
  */
 
 #include "src/runtime/opencl/opencl_runtime.h"
-#include "utils/log_adapter.h"
 #include "src/runtime/opencl/opencl_allocator.h"
 #ifdef PROGRAM_WITH_IL
 #include "src/backend/opencl/cl/program.inc"
@@ -99,11 +98,11 @@ int OpenCLRuntime::Init() {
     std::string platform_name;
     it->getInfo(CL_PLATFORM_NAME, &platform_name);
     it->getDevices(CL_DEVICE_TYPE_GPU, &devices);
-    MS_LOG(INFO) << "platform (" << platform_name << ") has " << devices.size() << " GPUs";
+    MS_LOG(INFO) << "Platform (" << platform_name << ") has " << devices.size() << " GPUs";
 
     if (devices.size() > 0) {
       std::string device_name = devices[0].getInfo<CL_DEVICE_NAME>();
-      MS_LOG(INFO) << "find GPU: " << device_name.c_str();
+      MS_LOG(INFO) << "Find GPU: " << device_name.c_str();
       cl::Platform::setDefault(*it);
       break;
     }
@@ -120,9 +119,9 @@ int OpenCLRuntime::Init() {
   const std::string device_name = device_->getInfo<CL_DEVICE_NAME>();
   const std::string device_version = device_->getInfo<CL_DEVICE_VERSION>();
   const std::string opencl_version = device_->getInfo<CL_DEVICE_OPENCL_C_VERSION>();
-  MS_LOG(INFO) << "device name:\t" << device_name;
-  MS_LOG(INFO) << "opencl version:\t" << device_version;
-  MS_LOG(INFO) << "highest OpenCL c version:\t" << opencl_version;
+  MS_LOG(INFO) << "Device name:\t" << device_name;
+  MS_LOG(INFO) << "Opencl version:\t" << device_version;
+  MS_LOG(INFO) << "Highest OpenCL c version:\t" << opencl_version;
 
   gpu_info_ = ParseGpuInfo(device_name, device_version);
 
@@ -130,7 +129,6 @@ int OpenCLRuntime::Init() {
 #if defined(SHARING_MEM_WITH_OPENGL) && (CL_HPP_TARGET_OPENCL_VERSION >= 120)
   // create context from glcontext
   MS_LOG(INFO) << "Create special opencl context to share with OpenGL";
-  MS_LOG(INFO) << "eglGetCurrentContext(): 0x" << eglGetCurrentContext();
   cl_context_properties context_prop[] = {CL_GL_CONTEXT_KHR, (cl_context_properties)eglGetCurrentContext(),
                                           CL_EGL_DISPLAY_KHR, (cl_context_properties)eglGetCurrentDisplay(), 0};
   context_ = std::make_shared<cl::Context>(std::vector<cl::Device>{*device_}, context_prop, nullptr, nullptr, &err);
@@ -328,10 +326,16 @@ int OpenCLRuntime::RunKernel(const cl_kernel &kernel, const std::vector<size_t> 
     internal_global_ws[i] = ROUND_UP(global[i], local[i]);
   }
 
+  MS_LOG(INFO) << "global size: " << global.size() << ", local size: " << local.size();
+  for (size_t i = 0; i < global.size(); i++) {
+    MS_LOG(DEBUG) << "global[" << i << "] = " << global[i];
+  }
+  for (size_t i = 0; i < local.size(); i++) {
+    MS_LOG(DEBUG) << "local[" << i << "] = " << local[i];
+  }
+
   cl::Event event;
   cl_int error = CL_SUCCESS;
-  MS_LOG(INFO) << "global size: " << global.size() << ", local size: " << local.size();
-
   if (local.size() == 0) {
     error =
       clEnqueueNDRangeKernel((*command_queue)(), kernel, global.size(), 0, global.data(), nullptr, 0, nullptr, nullptr);
@@ -341,7 +345,7 @@ int OpenCLRuntime::RunKernel(const cl_kernel &kernel, const std::vector<size_t> 
   }
 
   if (error != CL_SUCCESS) {
-    MS_LOG(ERROR) << "Kernel execute failed!";
+    MS_LOG(ERROR) << "Kernel execute failed! (ERROR CODE: " << error << ")";
     return 1;
   }
   MS_LOG(INFO) << "RunKernel success!";
@@ -360,9 +364,16 @@ int OpenCLRuntime::RunKernel(const cl::Kernel &kernel, const std::vector<size_t>
     internal_global_ws[i] = ROUND_UP(global[i], local[i]);
   }
 
+  MS_LOG(INFO) << "global size: " << global.size() << ", local size: " << local.size();
+  for (size_t i = 0; i < global.size(); i++) {
+    MS_LOG(DEBUG) << "global[" << i << "] = " << global[i];
+  }
+  for (size_t i = 0; i < local.size(); i++) {
+    MS_LOG(DEBUG) << "local[" << i << "] = " << local[i];
+  }
+
   cl::Event event;
   cl_int error = CL_SUCCESS;
-  MS_LOG(INFO) << "global size: " << global.size() << ", local size: " << local.size();
 
   cl::NDRange global_range = cl::NullRange;
   cl::NDRange local_range = cl::NullRange;
@@ -389,7 +400,7 @@ int OpenCLRuntime::RunKernel(const cl::Kernel &kernel, const std::vector<size_t>
   error = command_queue->enqueueNDRangeKernel(kernel, cl::NullRange, global_range, local_range, nullptr, &event);
 
   if (error != CL_SUCCESS) {
-    MS_LOG(ERROR) << "Kernel execute failed!";
+    MS_LOG(ERROR) << "Kernel execute failed! (ERROR CODE: " << error << ")";
     return 1;
   }
   MS_LOG(INFO) << "RunKernel success!";
@@ -453,7 +464,7 @@ bool OpenCLRuntime::BuildProgram(const std::string &build_options, cl::Program *
       std::string build_log = program->getBuildInfo<CL_PROGRAM_BUILD_LOG>(*device_);
       MS_LOG(ERROR) << "Program build log: " << build_log;
     }
-    MS_LOG(ERROR) << "Build program failed!";
+    MS_LOG(ERROR) << "Build program failed! (ERROR CODE: " << ret << ")";
     return false;
   }
   return true;
@@ -526,7 +537,7 @@ bool OpenCLRuntime::SyncCommandQueue(cl::CommandQueue *command_queue) {
   }
   cl_int ret = command_queue->finish();
   if (ret != CL_SUCCESS) {
-    MS_LOG(ERROR) << "Command queue sync failed!";
+    MS_LOG(ERROR) << "Command queue sync failed! (ERROR CODE: " << ret << ")";
     return 1;
   }
   return ret == CL_SUCCESS;
@@ -536,7 +547,7 @@ bool OpenCLRuntime::CreateKernelFromIL(cl_kernel &kernel, const std::string kern
   cl_int ret = CL_SUCCESS;
   kernel = clCreateKernel(il_program_, kernel_name.c_str(), &ret);
   if (ret != CL_SUCCESS) {
-    MS_LOG(ERROR) << "Create kernel with IL failed!";
+    MS_LOG(ERROR) << "Create kernel with IL failed! (ERROR CODE: " << ret << ")";
   }
   return ret == CL_SUCCESS;
 }
@@ -547,13 +558,13 @@ bool OpenCLRuntime::CreateProgramFromIL(const std::vector<u_char> program_binary
   cl_int ret = CL_SUCCESS;
   il_program_ = clCreateProgramWithIL((*context_)(), program_binary.data(), program_length, &ret);
   if (ret != CL_SUCCESS) {
-    MS_LOG(ERROR) << "Create program with IL failed!";
+    MS_LOG(ERROR) << "Create program with IL failed! (ERROR CODE: " << ret << ")";
     return false;
   }
 
   ret = clBuildProgram(il_program_, 1, &(*device_)(), flag.c_str(), NULL, NULL);
   if (ret != CL_SUCCESS) {
-    MS_LOG(ERROR) << "Build program with IL failed!";
+    MS_LOG(ERROR) << "Build program with IL failed! (ERROR CODE: " << ret << ")";
   }
   return ret == CL_SUCCESS;
 }
