@@ -98,7 +98,7 @@ bool Tensor::operator==(const Value &other) const {
   }
 }
 
-int32_t Tensor::Batch() {
+int32_t Tensor::Batch() const {
   if (this->shape_.size() != 4) {
     MS_LOG(ERROR) << "tensor should have 4 dim";
     return -1;
@@ -122,20 +122,20 @@ int32_t Tensor::Batch() {
   }
 }
 
-int32_t Tensor::Channel() {
+int32_t Tensor::Channel() const {
   if (this->shape_.size() != 4) {
     MS_LOG(ERROR) << "tensor should have 4 dim";
     return -1;
   }
   switch (this->format_) {
     case schema::Format_NCHW:
-    case schema::Format_NC4HW4:
     case schema::Format_KCHW:
       return this->shape_[1];
     case schema::Format_HWCK:
       return this->shape_[2];
     case schema::Format_HWKC:
     case schema::Format_NHWC:
+    case schema::Format_NC4HW4:
     case schema::Format_KHWC:
       return this->shape_[3];
     case schema::Format_CKHW:
@@ -146,18 +146,18 @@ int32_t Tensor::Channel() {
   }
 }
 
-int32_t Tensor::Height() {
+int32_t Tensor::Height() const {
   if (this->shape_.size() != 4) {
     MS_LOG(ERROR) << "tensor should have 4 dim";
     return -1;
   }
   switch (this->format_) {
     case schema::Format_NCHW:
-    case schema::Format_NC4HW4:
     case schema::Format_KCHW:
     case schema::Format_CKHW:
       return this->shape_[2];
     case schema::Format_NHWC:
+    case schema::Format_NC4HW4:
     case schema::Format_KHWC:
     case schema::Format_CHWK:
       return this->shape_[1];
@@ -169,19 +169,19 @@ int32_t Tensor::Height() {
   }
 }
 
-int32_t Tensor::Width() {
+int32_t Tensor::Width() const {
   if (this->shape_.size() != 4) {
     MS_LOG(ERROR) << "tensor should have 4 dim";
     return -1;
   }
   switch (this->format_) {
     case schema::Format_NCHW:
-    case schema::Format_NC4HW4:
     case schema::Format_KCHW:
     case schema::Format_CKHW:
       return this->shape_[3];
     case schema::Format_KHWC:
     case schema::Format_NHWC:
+    case schema::Format_NC4HW4:
     case schema::Format_CHWK:
       return this->shape_[2];
     case schema::Format_HWCK:
@@ -212,8 +212,7 @@ std::string Tensor::ToString() const {
           oss << " " << data[i];
         }
       }
-    }
-      break;
+    } break;
     case kNumberTypeInt32: {
       auto data = static_cast<int32_t *>(this->data_);
       if (data == nullptr) {
@@ -223,8 +222,7 @@ std::string Tensor::ToString() const {
           oss << " " << data[i];
         }
       }
-    }
-      break;
+    } break;
     default:
       oss << "Unsupport data type to print";
       break;

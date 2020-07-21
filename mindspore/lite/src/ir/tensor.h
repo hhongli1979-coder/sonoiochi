@@ -59,15 +59,20 @@ class Tensor : public MetaTensor {
 
   bool operator==(const Value &other) const override;
 
-  int32_t Batch();
+  int32_t Batch() const;
 
-  int32_t Channel();
+  int32_t Channel() const;
 
-  int32_t Height();
+  int32_t Height() const;
 
-  int32_t Width();
+  int32_t Width() const;
 
-  size_t Size() const { return MetaTensor::ElementsNum() * GetTypeByte(TypeIdToType(this->data_type_)); }
+  int32_t ElementsC4Num() const { return Batch() * Height() * Width() * ((Channel() + 3) / 4 * 4); }
+
+  size_t Size() const {
+    int32_t size = (format_ == schema::Format_NC4HW4) ? ElementsC4Num() : MetaTensor::ElementsNum();
+    return size * GetTypeByte(TypeIdToType(this->data_type_));
+  }
 
   int MallocData(lite::Allocator *allocator = nullptr) {
     if (nullptr != this->data_) {

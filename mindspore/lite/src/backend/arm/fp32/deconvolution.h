@@ -30,9 +30,7 @@ class DeConvolutionCPUKernel : public ConvolutionBaseCPUKernel {
  public:
   DeConvolutionCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                          const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
-      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx) {
-    thread_count_ = 1; /* todo init thread_count_*/
-  };
+      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx) {};
   ~DeConvolutionCPUKernel() override;
   int Init() override;
   int Run() override;

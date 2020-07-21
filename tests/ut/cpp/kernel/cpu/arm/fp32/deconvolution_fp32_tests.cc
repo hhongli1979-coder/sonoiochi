@@ -18,6 +18,7 @@
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 #include "common/file_utils.h"
+#include "mindspore/lite/src/ops/ops.h"
 #include "mindspore/lite/src/backend/arm/fp32/deconvolution.h"
 #include "mindspore/lite/src/backend/arm/opclib/deconv.h"
 #include "mindspore/lite/src/backend/arm/opclib/nchw2nhwc.h"
@@ -142,7 +143,7 @@ int DeConvTestInit1(std::vector<tensor::Tensor *> *inputs_, std::vector<tensor::
   inputs_->push_back(bias_t);
 
   tensor::Tensor *out_t =
-    new tensor::Tensor(kNumberTypeFloat, {1, 9, 13, 8}, schema::Format_NC4HW4, static_cast<schema::NodeType>(1));
+    new tensor::Tensor(kNumberTypeFloat, {1, 9, 13, 6}, schema::Format_NC4HW4, static_cast<schema::NodeType>(1));
   out_t->MallocData();
   outputs_->push_back(out_t);
 
@@ -257,16 +258,17 @@ int DeConvTestInit1(std::vector<tensor::Tensor *> *inputs_, std::vector<tensor::
 TEST_F(TestDeConvolutionFp32, DeConvTest1) {
   std::vector<tensor::Tensor *> inputs_;
   std::vector<tensor::Tensor *> outputs_;
-  auto deconv_param = new ConvParameter();
+  ConvParameter *deconv_param = new ConvParameter();
+  lite::Context *ctx = new lite::Context();
+  ctx->threadNum = 2;
   float *correct;
   int total_size = DeConvTestInit1(&inputs_, &outputs_, deconv_param, &correct);
-  lite::Context *ctx = new lite::Context;
   kernel::DeConvolutionCPUKernel *deconv =
     new kernel::DeConvolutionCPUKernel((OpParameter *)deconv_param, inputs_, outputs_, ctx);
 
   deconv->Init();
   deconv->Run();
-  float *ptr = (float *)outputs_[0]->Data();
+
   EXPECT_EQ(0, lite::CompareOutputData((float *)outputs_[0]->Data(), correct, total_size));
 }
 
@@ -296,7 +298,7 @@ int DeConvTestInit2(std::vector<tensor::Tensor *> *inputs_, std::vector<tensor::
   inputs_->push_back(weight_t);
 
   tensor::Tensor *out_t =
-    new tensor::Tensor(kNumberTypeFloat, {1, 7, 3, 4 /*2*/}, schema::Format_NC4HW4, static_cast<schema::NodeType>(1));
+    new tensor::Tensor(kNumberTypeFloat, {1, 7, 3, 2}, schema::Format_NC4HW4, static_cast<schema::NodeType>(1));
   out_t->MallocData();
   outputs_->push_back(out_t);
 
@@ -337,12 +339,6 @@ TEST_F(TestDeConvolutionFp32, DeConvTest2) {
 
   deconv->Init();
   deconv->Run();
-  float *ptr = (float *)outputs_[0]->Data();
-  for (int i = 0; i < total_size; i++) {
-    if (fabs(ptr[i] - correct[i]) > 0.00001) {
-      printf("%d %f %f\n", i, ptr[i], correct[i]);
-    }
-  }
   EXPECT_EQ(0, lite::CompareOutputData((float *)outputs_[0]->Data(), correct, total_size));
 }
 }  // namespace mindspore

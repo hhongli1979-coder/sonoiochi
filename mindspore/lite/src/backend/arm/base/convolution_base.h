@@ -42,6 +42,7 @@ class ConvolutionBaseCPUKernel : public LiteKernel {
   ConvolutionBaseCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                            const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
       : LiteKernel(parameter, inputs, outputs), ctx_(ctx), thread_count_(ctx->threadNum) {
+    opParameter->thread_num_ = ctx->threadNum;
     conv_param_ = ((ConvParameter *)opParameter);
   };
   ~ConvolutionBaseCPUKernel() override {
