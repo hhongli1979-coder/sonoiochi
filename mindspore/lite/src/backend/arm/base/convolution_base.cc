@@ -16,6 +16,7 @@
 
 #include "src/backend/arm/base/convolution_base.h"
 #include "src/backend/arm/fp32/convolution.h"
+#include "src/backend/arm/fp32/convolution_winograd.h"
 #include "src/backend/arm/fp32/convolution_1x1.h"
 #include "src/backend/arm/fp32/convolution_3x3.h"
 #include "src/backend/arm/fp32/convolution_depthwise.h"
@@ -51,6 +52,7 @@ int ConvolutionBaseCPUKernel::Init() {
   conv_param_->output_h_ = output->Height();
   conv_param_->output_w_ = output->Width();
   conv_param_->output_channel_ = output->Channel();
+  conv_param_->thread_num_ = ctx_->threadNum;
   return RET_OK;
 }
 
@@ -87,6 +89,20 @@ void CalculateOutActivationRange(uint8_t &out_min, uint8_t &out_max, ConvParamet
   conv_param->quant_arg_.out_act_max_ = maximum;
 }
 
+void CheckIfUseWinograd(bool &use_winograd, int &output_unit, ConvParameter *conv_param) {
+  if (conv_param->kernel_w_ == conv_param->kernel_h_ && conv_param->dilation_h_ == 1 && conv_param->dilation_w_ == 1 &&
+      conv_param->stride_h_ == 1 && conv_param->stride_w_ == 1) {
+    output_unit = SelectOutputUnit(conv_param);
+    if (output_unit > 1) {
+      use_winograd = true;
+    } else {
+      use_winograd = false;
+    }
+  } else {
+    use_winograd = false;
+  }
+}
+
 kernel::LiteKernel *CpuConvFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                              const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
                                              const Context *ctx) {
@@ -97,6 +113,10 @@ kernel::LiteKernel *CpuConvFp32KernelCreator(const std::vector<tensor::Tensor *>
   int stride_w = conv_param->stride_w_;
   int dilation_h = conv_param->dilation_h_;
   int dilation_w = conv_param->dilation_w_;
+  bool use_winograd;
+  int out_unit;
+  CheckIfUseWinograd(use_winograd, out_unit, conv_param);
+
   // todo other conv type
   /*if (kernel_h == 1 && kernel_w == 1) {
     auto kernel = new (std::nothrow) Convolution1x1CPUKernel(opParameter, inputs, outputs);
@@ -104,6 +124,9 @@ kernel::LiteKernel *CpuConvFp32KernelCreator(const std::vector<tensor::Tensor *>
   } else*/
   if (kernel_h == 3 && kernel_w == 3 && stride_h == 1 && stride_w == 1 && dilation_h == 1 && dilation_w == 1) {
     auto kernel = new (std::nothrow) Convolution3x3CPUKernel(opParameter, inputs, outputs, ctx);
+    return kernel;
+  } else if (use_winograd) {
+    auto kernel = new (std::nothrow) ConvolutionWinogradCPUKernel(opParameter, inputs, outputs, ctx, out_unit);
     return kernel;
   } else {
     auto kernel = new (std::nothrow) ConvolutionCPUKernel(opParameter, inputs, outputs, ctx);
