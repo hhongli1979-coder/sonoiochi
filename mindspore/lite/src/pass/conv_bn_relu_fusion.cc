@@ -22,7 +22,7 @@
 #include <tuple>
 
 #include "utils/utils.h"
-#include "session/anf_runtime_algorithm.h"
+#include "backend/session/anf_runtime_algorithm.h"
 #include "common/utils.h"
 #include "device/kernel_info.h"
 

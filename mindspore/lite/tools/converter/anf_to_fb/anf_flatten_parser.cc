@@ -15,7 +15,7 @@
  */
 #include "anf_flatten_parser.h"
 #include "ir/func_graph.h"
-#include "ir/primitive_base.h"
+#include "ir/primitive.h"
 
 namespace mindspore::lite {
 int mindspore::lite::AnfFlattenParser::Parse(mindspore::CNodePtr cnodePtr, schema::CNodeT *node,

@@ -19,7 +19,7 @@
 
 #include "ir/func_graph.h"
 #include "ir/anf.h"
-#include "ir/base.h"
+#include "base/base.h"
 
 namespace mindspore::lite {
 class AnfImporter {

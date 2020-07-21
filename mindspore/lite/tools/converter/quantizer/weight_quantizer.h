@@ -22,8 +22,8 @@
 #include "ir/func_graph.h"
 #include "ir/anf.h"
 #include "include/model.h"
-#include "ir/base.h"
-#include "pipeline/static_analysis/dshape.h"
+#include "base/base.h"
+#include "abstract/dshape.h"
 
 namespace mindspore {
 namespace lite {

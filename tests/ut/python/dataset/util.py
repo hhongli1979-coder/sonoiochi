@@ -16,15 +16,14 @@
 import hashlib
 import json
 import os
+from enum import Enum
 import matplotlib.pyplot as plt
+import matplotlib.patches as patches
 import numpy as np
 # import jsbeautifier
 import mindspore.dataset as ds
 from mindspore import log as logger
 
-# These are the column names defined in the testTFTestAllTypes dataset
-COLUMNS = ["col_1d", "col_2d", "col_3d", "col_binary", "col_float",
-           "col_sint16", "col_sint32", "col_sint64"]
 # These are list of plot title in different visualize modes
 PLOT_TITLE_DICT = {
     1: ["Original image", "Transformed image"],
@@ -78,39 +77,6 @@ def _save_json(filename, parameters, result_dict):
 
     out_dict = {**parameters, **{"columns": result_dict}}
     fout.write(jsbeautifier.beautify(json.dumps(out_dict), options))
-
-
-def save_and_check(data, parameters, filename, generate_golden=False):
-    """
-    Save the dataset dictionary and compare (as numpy array) with golden file.
-    Use create_dict_iterator to access the dataset.
-    Note: save_and_check() is deprecated; use save_and_check_dict().
-    """
-    num_iter = 0
-    result_dict = {}
-    for column_name in COLUMNS:
-        result_dict[column_name] = []
-
-    for item in data.create_dict_iterator():  # each data is a dictionary
-        for data_key in list(item.keys()):
-            if data_key not in result_dict:
-                result_dict[data_key] = []
-            result_dict[data_key].append(item[data_key].tolist())
-        num_iter += 1
-
-    logger.info("Number of data in data1: {}".format(num_iter))
-
-    cur_dir = os.path.dirname(os.path.realpath(__file__))
-    golden_ref_dir = os.path.join(cur_dir, "../../data/dataset", 'golden', filename)
-    if generate_golden:
-        # Save as the golden result
-        _save_golden(cur_dir, golden_ref_dir, result_dict)
-
-    _compare_to_golden(golden_ref_dir, result_dict)
-
-    if SAVE_JSON:
-        # Save result to a json file for inspection
-        _save_json(filename, parameters, result_dict)
 
 
 def save_and_check_dict(data, filename, generate_golden=False):
@@ -201,6 +167,29 @@ def save_and_check_tuple(data, parameters, filename, generate_golden=False):
         _save_json(filename, parameters, result_dict)
 
 
+def config_get_set_seed(seed_new):
+    """
+    Get and return the original configuration seed value.
+    Set the new configuration seed value.
+    """
+    seed_original = ds.config.get_seed()
+    ds.config.set_seed(seed_new)
+    logger.info("seed: original = {}  new = {} ".format(seed_original, seed_new))
+    return seed_original
+
+
+def config_get_set_num_parallel_workers(num_parallel_workers_new):
+    """
+    Get and return the original configuration num_parallel_workers value.
+    Set the new configuration num_parallel_workers value.
+    """
+    num_parallel_workers_original = ds.config.get_num_parallel_workers()
+    ds.config.set_num_parallel_workers(num_parallel_workers_new)
+    logger.info("num_parallel_workers: original = {}  new = {} ".format(num_parallel_workers_original,
+                                                                        num_parallel_workers_new))
+    return num_parallel_workers_original
+
+
 def diff_mse(in1, in2):
     mse = (np.square(in1.astype(float) / 255 - in2.astype(float) / 255)).mean()
     return mse * 100
@@ -263,24 +252,131 @@ def visualize_image(image_original, image_de, mse=None, image_lib=None):
     plt.show()
 
 
-def config_get_set_seed(seed_new):
+def visualize_with_bounding_boxes(orig, aug, annot_name="annotation", plot_rows=3):
     """
-    Get and return the original configuration seed value.
-    Set the new configuration seed value.
+    Take a list of un-augmented and augmented images with "annotation" bounding boxes
+    Plot images to compare test correct BBox augment functionality
+    :param orig: list of original images and bboxes (without aug)
+    :param aug: list of augmented images and bboxes
+    :param annot_name: the dict key for bboxes in data, e.g "bbox" (COCO) / "annotation" (VOC)
+    :param plot_rows: number of rows on plot (rows = samples on one plot)
+    :return: None
     """
-    seed_original = ds.config.get_seed()
-    ds.config.set_seed(seed_new)
-    logger.info("seed: original = {}  new = {} ".format(seed_original, seed_new))
-    return seed_original
+
+    def add_bounding_boxes(ax, bboxes):
+        for bbox in bboxes:
+            rect = patches.Rectangle((bbox[0], bbox[1]),
+                                     bbox[2]*0.997, bbox[3]*0.997,
+                                     linewidth=1.80, edgecolor='r', facecolor='none')
+            # Add the patch to the Axes
+            # Params to Rectangle slightly modified to prevent drawing overflow
+            ax.add_patch(rect)
+
+    # Quick check to confirm correct input parameters
+    if not isinstance(orig, list) or not isinstance(aug, list):
+        return
+    if len(orig) != len(aug) or not orig:
+        return
+
+    batch_size = int(len(orig) / plot_rows)  # creates batches of images to plot together
+    split_point = batch_size * plot_rows
+
+    orig, aug = np.array(orig), np.array(aug)
+
+    if len(orig) > plot_rows:
+        # Create batches of required size and add remainder to last batch
+        orig = np.split(orig[:split_point], batch_size) + (
+            [orig[split_point:]] if (split_point < orig.shape[0]) else [])  # check to avoid empty arrays being added
+        aug = np.split(aug[:split_point], batch_size) + ([aug[split_point:]] if (split_point < aug.shape[0]) else [])
+    else:
+        orig = [orig]
+        aug = [aug]
+
+    for ix, allData in enumerate(zip(orig, aug)):
+        base_ix = ix * plot_rows  # current batch starting index
+        curPlot = len(allData[0])
+
+        fig, axs = plt.subplots(curPlot, 2)
+        fig.tight_layout(pad=1.5)
+
+        for x, (dataA, dataB) in enumerate(zip(allData[0], allData[1])):
+            cur_ix = base_ix + x
+            # select plotting axes based on number of image rows on plot - else case when 1 row
+            (axA, axB) = (axs[x, 0], axs[x, 1]) if (curPlot > 1) else (axs[0], axs[1])
+
+            axA.imshow(dataA["image"])
+            add_bounding_boxes(axA, dataA[annot_name])
+            axA.title.set_text("Original" + str(cur_ix+1))
+
+            axB.imshow(dataB["image"])
+            add_bounding_boxes(axB, dataB[annot_name])
+            axB.title.set_text("Augmented" + str(cur_ix+1))
+
+            logger.info("Original **\n{} : {}".format(str(cur_ix+1), dataA[annot_name]))
+            logger.info("Augmented **\n{} : {}\n".format(str(cur_ix+1), dataB[annot_name]))
+
+        plt.show()
 
 
-def config_get_set_num_parallel_workers(num_parallel_workers_new):
+class InvalidBBoxType(Enum):
     """
-    Get and return the original configuration num_parallel_workers value.
-    Set the new configuration num_parallel_workers value.
+    Defines Invalid Bounding Bbox types for test cases
     """
-    num_parallel_workers_original = ds.config.get_num_parallel_workers()
-    ds.config.set_num_parallel_workers(num_parallel_workers_new)
-    logger.info("num_parallel_workers: original = {}  new = {} ".format(num_parallel_workers_original,
-                                                                        num_parallel_workers_new))
-    return num_parallel_workers_original
+    WidthOverflow = 1
+    HeightOverflow = 2
+    NegativeXY = 3
+    WrongShape = 4
+
+
+def check_bad_bbox(data, test_op, invalid_bbox_type, expected_error):
+    """
+    :param data: de object detection pipeline
+    :param test_op: Augmentation Op to test on image
+    :param invalid_bbox_type: type of bad box
+    :param expected_error: error expected to get due to bad box
+    :return: None
+    """
+
+    def add_bad_annotation(img, bboxes, invalid_bbox_type_):
+        """
+        Used to generate erroneous bounding box examples on given img.
+        :param img: image where the bounding boxes are.
+        :param bboxes: in [x_min, y_min, w, h, label, truncate, difficult] format
+        :param box_type_: type of bad box
+        :return: bboxes with bad examples added
+        """
+        height = img.shape[0]
+        width = img.shape[1]
+        if invalid_bbox_type_ == InvalidBBoxType.WidthOverflow:
+            # use box that overflows on width
+            return img, np.array([[0, 0, width + 1, height, 0, 0, 0]]).astype(np.float32)
+
+        if invalid_bbox_type_ == InvalidBBoxType.HeightOverflow:
+            # use box that overflows on height
+            return img, np.array([[0, 0, width, height + 1, 0, 0, 0]]).astype(np.float32)
+
+        if invalid_bbox_type_ == InvalidBBoxType.NegativeXY:
+            # use box with negative xy
+            return img, np.array([[-10, -10, width, height, 0, 0, 0]]).astype(np.float32)
+
+        if invalid_bbox_type_ == InvalidBBoxType.WrongShape:
+            # use box that has incorrect shape
+            return img, np.array([[0, 0, width - 1]]).astype(np.float32)
+        return img, bboxes
+
+    try:
+        # map to use selected invalid bounding box type
+        data = data.map(input_columns=["image", "annotation"],
+                        output_columns=["image", "annotation"],
+                        columns_order=["image", "annotation"],
+                        operations=lambda img, bboxes: add_bad_annotation(img, bboxes, invalid_bbox_type))
+        # map to apply ops
+        data = data.map(input_columns=["image", "annotation"],
+                        output_columns=["image", "annotation"],
+                        columns_order=["image", "annotation"],
+                        operations=[test_op])  # Add column for "annotation"
+        for _, _ in enumerate(data.create_dict_iterator()):
+            break
+    except RuntimeError as error:
+        logger.info("Got an exception in DE: {}".format(str(error)))
+        assert expected_error in str(error)

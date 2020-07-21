@@ -17,10 +17,10 @@
  */
 
 #include "tools/converter/anf_to_fb/anf_to_fb.h"
-#include "pipeline/static_analysis/abstract_base.h"
+#include "abstract/abstract_value.h"
 #include "anf_node_parser_registry.h"
 #include "src/param_value_lite.h"
-#include "ir/primitive_base.h"
+#include "ir/primitive.h"
 #include "src/anf_importer/primitive_value.h"
 #include "../quantizer/common_utils.h"
 

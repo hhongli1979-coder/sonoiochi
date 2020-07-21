@@ -69,6 +69,8 @@ class Tensor : public MetaTensor {
 
   int32_t ElementsC4Num() const { return Batch() * Height() * Width() * ((Channel() + 3) / 4 * 4); }
 
+  int DataSize() const { return this->ElementsNum(); }
+
   size_t Size() const {
     int32_t size = (format_ == schema::Format_NC4HW4) ? ElementsC4Num() : MetaTensor::ElementsNum();
     return size * GetTypeByte(TypeIdToType(this->data_type_));

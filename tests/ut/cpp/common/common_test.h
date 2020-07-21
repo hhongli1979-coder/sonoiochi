@@ -34,7 +34,7 @@ class Common : public testing::Test {
   template <typename T>
   void PrintData(std::string name, T *output_data, int size) {
     std::cout << "The " << name << " is as follows:" << std::endl;
-    if (typeid(output_data[0]) == typeid(uint8_t) || typeid(output_data[0]) == typeid(int8_t)){
+    if (typeid(output_data[0]) == typeid(uint8_t) || typeid(output_data[0]) == typeid(int8_t)) {
       for (size_t i = 0; i < std::min(size, 100); i++) {
         std::cout << (int)output_data[i] << " ";
       }
@@ -72,6 +72,5 @@ class Common : public testing::Test {
     ifs.close();
   }
 };
-
 }  // namespace UT
 #endif  // TESTS_UT_COMMON_UT_COMMON_H_

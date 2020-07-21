@@ -20,7 +20,7 @@
 #include <memory>
 #include <utility>
 
-
+#include "ir/param_value.h"
 #include "ir/anf.h"
 #include "ir/dtype/type_id.h"
 

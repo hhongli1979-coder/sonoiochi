@@ -26,7 +26,7 @@
 #include "ir/anf.h"
 #include "vm/segment_runner.h"
 #include "vm/vm.h"
-#include "session/session_basic.h"
+#include "backend/session/session_basic.h"
 
 namespace mindspore {
 namespace compile {
@@ -46,6 +46,7 @@ class Backend {
   virtual void SimulateRun(FinalVMPtr, FuncGraphPtr) {}
   virtual SwitchCondStatus SetSimuCond(const BaseRef &, bool) { return kCondOk; }
   virtual bool GetCond(const BaseRef &c, bool *value);
+  virtual bool GetIndex(const BaseRef &c, int *value);
   virtual void SetSwitchGraph() {}
   virtual void SetSwitchActive(const BaseRef &, bool) {}
   virtual void RecallGraphInput(const FuncGraphPtr &, const VectorRef &, const BaseRef &) {}
@@ -68,6 +69,8 @@ class Backend {
   bool simu_flag() const { return simu_flag_; }
   bool is_switch_call() const { return is_switch_call_; }
   void set_simu_flag(bool simu) { simu_flag_ = simu; }
+
+  virtual void SetDebugger() {}
 
  protected:
   std::string name_;
@@ -108,6 +111,10 @@ class MsBackend : public Backend {
   GraphId CompileGraph(NotNull<FuncGraphPtr> fg) override;
   VectorRef RunGraph(GraphId graph_id, const VectorRef &args);
   void CreateOtherSession(const std::string &target);
+
+#ifdef ENABLE_DEBUGGER
+  void SetDebugger() override;
+#endif
 
  private:
   session::SessionPtr target_sess_;

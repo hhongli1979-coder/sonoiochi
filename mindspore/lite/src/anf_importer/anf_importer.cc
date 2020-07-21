@@ -19,10 +19,10 @@
 #include "src/anf_importer/anf_importer.h"
 #include "schema/model_generated.h"
 #include "ir/dtype.h"
-#include "ir/primitive_base.h"
+#include "ir/primitive.h"
 #include "src/param_value_lite.h"
-#include "operator/ops.h"
-#include "pipeline/static_analysis/abstract_base.h"
+#include "frontend/operator/ops.h"
+#include "abstract/abstract_value.h"
 #include "src/anf_importer/primitive_value.h"
 #include "include/errorcode.h"
 

@@ -24,9 +24,9 @@
 #include "ir/func_graph.h"
 #include "ir/anf.h"
 #include "include/model.h"
-#include "ir/base.h"
-#include "ir/primitive_base.h"
-#include "pipeline/static_analysis/dshape.h"
+#include "base/base.h"
+#include "ir/primitive.h"
+#include "abstract/dshape.h"
 #include "quantizer.h"
 
 namespace mindspore {

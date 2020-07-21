@@ -25,16 +25,17 @@ void LiteKernel::InitOutTensorRefCount() {
 }
 
 int LiteKernel::DecOutTensorRefCount(lite::Allocator *allocator) {
-  for (auto *tensor : this->outputs_) {
-    tensor->decRefCount();
-    if (0 >= tensor->RefCount()) {
-      auto ret = tensor->FreeData(allocator);
-      if (0 != ret) {
-        MS_LOG(ERROR) << "Free tensor data failed";
-        return ret;
-      }
-    }
-  }
+  // todo hangangqiang
+//  for (auto *tensor : this->outputs_) {
+//    tensor->decRefCount();
+//    if (0 >= tensor->RefCount()) {
+//      auto ret = tensor->FreeData(allocator);
+//      if (0 != ret) {
+//        MS_LOG(ERROR) << "Free tensor data failed";
+//        return ret;
+//      }
+//    }
+//  }
   return 0;
 }
 

@@ -43,20 +43,20 @@ endif()
 
 if (SUPPORT_TRAIN)
     set(ANF_SRC
-            ${SRC_DIR}/common/trans.cc
-            ${SRC_DIR}/common/lite/trans_extends.cc
-            ${SRC_DIR}/kernel/kernel_build_info.cc
-            ${SRC_DIR}/utils/lite/base_ref_utils.cc
-            ${SRC_DIR}/session/lite/anf_runtime_algorithm_extends.cc
-            ${SRC_DIR}/session/lite/session_basic_extends.cc
-            ${SRC_DIR}/session/anf_runtime_algorithm.cc
-            ${SRC_DIR}/session/anf_runtime_algorithm.cc
-            ${SRC_DIR}/session/session_basic.cc
-            ${SRC_DIR}/session/kernel_graph.cc
-            ${SRC_DIR}/session/session_factory.cc
-            ${SRC_DIR}/device/kernel_info.cc
-            ${SRC_DIR}/device/kernel_runtime.cc
-            ${SRC_DIR}/device/lite/kernel_runtime_extends.cc
+#            ${SRC_DIR}/common/trans.cc
+#            ${SRC_DIR}/common/lite/trans_extends.cc
+#            ${SRC_DIR}/kernel/kernel_build_info.cc
+#            ${SRC_DIR}/utils/lite/base_ref_utils.cc
+#            ${SRC_DIR}/session/lite/anf_runtime_algorithm_extends.cc
+#            ${SRC_DIR}/session/lite/session_basic_extends.cc
+#            ${SRC_DIR}/session/anf_runtime_algorithm.cc
+#            ${SRC_DIR}/session/anf_runtime_algorithm.cc
+#            ${SRC_DIR}/session/session_basic.cc
+#            ${SRC_DIR}/session/kernel_graph.cc
+#            ${SRC_DIR}/session/session_factory.cc
+#            ${SRC_DIR}/device/kernel_info.cc
+#            ${SRC_DIR}/device/kernel_runtime.cc
+#            ${SRC_DIR}/device/lite/kernel_runtime_extends.cc
             )
     set(PASS_SRC )
     set(TEST_LITE_SRC

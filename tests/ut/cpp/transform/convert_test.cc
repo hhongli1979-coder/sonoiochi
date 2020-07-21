@@ -20,16 +20,16 @@
 
 #include "transform/transform_base_test.h"
 #include "common/py_func_graph_fetcher.h"
-#include "pipeline/parse/parse.h"
+#include "pipeline/jit/parse/parse.h"
 #include "debug/draw.h"
 #include "debug/anf_ir_dump.h"
-#include "pipeline/static_analysis/prim.h"
-#include "operator/ops.h"
+#include "pipeline/jit/static_analysis/prim.h"
+#include "frontend/operator/ops.h"
 #include "common/common_test.h"
 
 #define private public
-#include "transform/types.h"
-#include "transform/convert.h"
+#include "transform/graph_ir/types.h"
+#include "transform/graph_ir/convert.h"
 #include "securec/include/securec.h"
 #include "utils/utils.h"
 using std::cout;
@@ -706,7 +706,7 @@ TEST_F(TestConvert, TestConvertTensor) {
   auto type_id = kNumberTypeFloat32;
   MeTensor me_tensor(type_id, dims);
   // Get the writable data pointer of the tensor and cast it to its data type
-  uint8_t* me_data_ptr = reinterpret_cast<uint8_t*>(me_tensor.data_c(true));
+  uint8_t* me_data_ptr = reinterpret_cast<uint8_t*>(me_tensor.data_c());
   // Copy or use the writable data pointer of the ME tensor
   memcpy_s(me_data_ptr, me_tensor.data().nbytes(), data, 12 * sizeof(float));
   auto me_tensor_ptr = std::make_shared<MeTensor>(me_tensor);

@@ -16,7 +16,7 @@
 #include "src/backend/arm/opclib/arg_min_max.h"
 #include <float.h>
 
-void GetCalcParameter(int *shape, int dims_number, int axis, int *pre_axis_count, int *axis_count,
+void GetCalcParameter(const int *shape, int dims_number, int axis, int *pre_axis_count, int *axis_count,
                       int *after_axis_count) {
   *pre_axis_count = 1;
   for (int i = 0; i < axis; ++i) {
@@ -31,7 +31,7 @@ void GetCalcParameter(int *shape, int dims_number, int axis, int *pre_axis_count
   }
 }
 
-void ArgMax(const float *input, int *shape, int dims_number, int axis, bool out_value, float *output) {
+void ArgMax(const float *input, const int *shape, int dims_number, int axis, bool out_value, float *output) {
   int pre_axis_count = 1;
   int axis_count = 1;
   int after_axis_count = 1;
@@ -56,7 +56,7 @@ void ArgMax(const float *input, int *shape, int dims_number, int axis, bool out_
   }
 }
 
-void ArgMin(const float *input, int *shape, int dims_number, int axis, bool out_value, float *output) {
+void ArgMin(const float *input, const int *shape, int dims_number, int axis, bool out_value, float *output) {
   int pre_axis_count = 1;
   int axis_count = 1;
   int after_axis_count = 1;

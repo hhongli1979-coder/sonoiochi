@@ -18,7 +18,7 @@
 
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
-#include "session/anf_runtime_algorithm.h"
+#include "backend/session/anf_runtime_algorithm.h"
 #include "include/context.h"
 #include "src/backend/arm/base/concat_base.h"
 

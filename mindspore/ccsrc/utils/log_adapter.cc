@@ -19,7 +19,6 @@
 #include <unistd.h>
 #include <map>
 #ifndef BUILD_DEVICE
-#include "pybind11/pybind11.h"
 #include "debug/trace.h"
 #endif
 
@@ -131,22 +130,6 @@ static int GetSlogLevel(MsLogLevel level) {
 #endif
 #endif
 
-const char *EnumStrForMsLogLevel(MsLogLevel level) {
-  if (level == DEBUG) {
-    return "DEBUG";
-  } else if (level == INFO) {
-    return "INFO";
-  } else if (level == WARNING) {
-    return "WARNING";
-  } else if (level == ERROR) {
-    return "ERROR";
-  } else if (level == EXCEPTION) {
-    return "EXCEPTION";
-  } else {
-    return "NO_LEVEL";
-  }
-}
-
 static std::string ExceptionTypeToString(ExceptionType type) {
 #define _TO_STRING(x) #x
   // clang-format off
@@ -166,10 +149,11 @@ static std::string ExceptionTypeToString(ExceptionType type) {
       _TO_STRING(IndexError),
       _TO_STRING(ValueError),
       _TO_STRING(TypeError),
+      _TO_STRING(AttributeError),
   };
   // clang-format on
 #undef _TO_STRING
-  if (type < UnknownError || type > TypeError) {
+  if (type < UnknownError || type > AttributeError) {
     type = UnknownError;
   }
   return std::string(type_names[type]);
@@ -178,6 +162,7 @@ static std::string ExceptionTypeToString(ExceptionType type) {
 static const char *GetSubModuleName(SubModuleId module_id) {
   static const char *sub_module_names[NUM_SUBMODUES] = {
     "UNKNOWN",    // SM_UNKNOWN
+    "BASE",       // SM_BASE
     "ANALYZER",   // SM_ANALYZER
     "COMMON",     // SM_COMMON
     "DEBUG",      // SM_DEBUG
@@ -196,10 +181,27 @@ static const char *GetSubModuleName(SubModuleId module_id) {
     "PYNATIVE",   // SM_PYNATIVE
     "SESSION",    // SM_SESSION
     "UTILS",      // SM_UTILS
-    "VM"          // SM_VM
+    "VM",         // SM_VM
+    "ABSTRACT"    // SM_ABSTRACT
   };
 
   return sub_module_names[module_id % NUM_SUBMODUES];
+}
+
+const char *EnumStrForMsLogLevel(MsLogLevel level) {
+  if (level == DEBUG) {
+    return "DEBUG";
+  } else if (level == INFO) {
+    return "INFO";
+  } else if (level == WARNING) {
+    return "WARNING";
+  } else if (level == ERROR) {
+    return "ERROR";
+  } else if (level == EXCEPTION) {
+    return "EXCEPTION";
+  } else {
+    return "NO_LEVEL";
+  }
 }
 
 void LogWriter::OutputLog(const std::ostringstream &msg) const {
@@ -236,7 +238,7 @@ void LogWriter::operator^(const LogStream &stream) const {
   std::ostringstream oss;
   oss << location_.file_ << ":" << location_.line_ << " " << location_.func_ << "] ";
   if (exception_type_ != NoExceptionType && exception_type_ != IndexError && exception_type_ != TypeError &&
-      exception_type_ != ValueError) {
+      exception_type_ != ValueError && exception_type_ != AttributeError) {
     oss << ExceptionTypeToString(exception_type_) << " ";
   }
   oss << msg.str();
@@ -247,30 +249,10 @@ void LogWriter::operator^(const LogStream &stream) const {
   trace::GetEvalStackInfo(oss);
 #endif
 
-  if (exception_type_ == IndexError) {
-#ifndef BUILD_DEVICE
-    throw pybind11::index_error(oss.str());
-#else
-    throw - 1;
-#endif
+  if (exception_handler_ != nullptr) {
+    exception_handler_(exception_type_, oss.str());
   }
-  if (exception_type_ == ValueError) {
-#ifndef BUILD_DEVICE
-    throw pybind11::value_error(oss.str());
-#else
-    throw - 1;
-#endif
-  }
-  if (exception_type_ == TypeError) {
-#ifndef BUILD_DEVICE
-    throw pybind11::type_error(oss.str());
-#else
-    throw - 1;
-#endif
-  }
-#ifndef BUILD_DEVICE
-  pybind11::pybind11_fail(oss.str());
-#endif
+  throw std::runtime_error(oss.str());
 }
 
 static std::string GetEnv(const std::string &envvar) {
@@ -480,7 +462,7 @@ bool ParseLogLevel(const std::string &str_level, MsLogLevel *ptr_level) {
 }
 
 static MsLogLevel GetGlobalLogLevel() {
-#if !defined(BUILD_DEVICE) && defined(USE_GLOG)
+#ifdef USE_GLOG
   return static_cast<MsLogLevel>(FLAGS_v);
 #else
   int log_level = WARNING;  // set default log level to WARNING
@@ -505,7 +487,7 @@ void InitSubModulesLogLevel() {
 
   // set submodule's log level
   auto submodule = GetEnv("MS_SUBMODULE_LOG_v");
-  MS_LOG(INFO) << "MS_SUBMODULE_LOG_v=`" << submodule << "`";
+  MS_LOG(DEBUG) << "MS_SUBMODULE_LOG_v=`" << submodule << "`";
   LogConfigParser parser(submodule);
   auto configs = parser.Parse();
   for (const auto &cfg : configs) {
@@ -531,22 +513,14 @@ void InitSubModulesLogLevel() {
 }  // namespace mindspore
 
 extern "C" {
-// shared lib init hook
 #if defined(_WIN32) || defined(_WIN64)
-__attribute__((constructor)) void mindspore_log_init(void) {
+__attribute__((constructor)) void common_log_init(void) {
 #else
-void mindspore_log_init(void) {
+void common_log_init(void) {
 #endif
-#if !defined(BUILD_DEVICE) && defined(USE_GLOG)
+#ifdef USE_GLOG
   // do not use glog predefined log prefix
   FLAGS_log_prefix = false;
-  static bool is_glog_initialzed = false;
-  if (!is_glog_initialzed) {
-#if !defined(_WIN32) && !defined(_WIN64)
-    google::InitGoogleLogging("mindspore");
-#endif
-    is_glog_initialzed = true;
-  }
   // set default log level to WARNING
   if (mindspore::GetEnv("GLOG_v").empty()) {
     FLAGS_v = mindspore::WARNING;
@@ -566,5 +540,23 @@ void mindspore_log_init(void) {
   }
 #endif
   mindspore::InitSubModulesLogLevel();
+}
+
+// shared lib init hook
+#if defined(_WIN32) || defined(_WIN64)
+__attribute__((constructor)) void mindspore_log_init(void) {
+#else
+void mindspore_log_init(void) {
+#endif
+#ifdef USE_GLOG
+  static bool is_glog_initialzed = false;
+  if (!is_glog_initialzed) {
+#if !defined(_WIN32) && !defined(_WIN64)
+    google::InitGoogleLogging("mindspore");
+#endif
+    is_glog_initialzed = true;
+  }
+#endif
+  common_log_init();
 }
 }

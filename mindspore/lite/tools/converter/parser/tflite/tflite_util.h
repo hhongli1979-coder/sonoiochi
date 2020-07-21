@@ -19,10 +19,10 @@
 
 
 #include "utils/log_adapter.h"
-#include "mindspore/lite/schema/inner/model_generated.h"
-#include "mindspore/lite/tools/converter/schema/inner/schema_generated.h"
-#include "mindspore/lite/schema/inner/ops_generated.h"
-#include "mindspore/ccsrc/ir/dtype/type_id.h"
+#include "schema/inner/model_generated.h"
+#include "tools/converter/schema/inner/schema_generated.h"
+#include "schema/inner/ops_generated.h"
+#include "ir/dtype/type_id.h"
 
 using namespace std;
 
