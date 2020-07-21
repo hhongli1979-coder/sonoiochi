@@ -24,8 +24,15 @@ from mindspore.nn import Dropout
 from mindspore.nn.optim import Adam, FTRL, LazyAdam
 from mindspore.common.initializer import Uniform, initializer
 from mindspore.context import ParallelMode
+from mindspore.common import Tensor
+from mindspore.nn import DynamicLossScaleUpdateCell
 from mindspore.nn.wrap.grad_reducer import DistributedGradReducer
 from mindspore.communication.management import get_group_size
+import mindspore.context as context
+from mindspore.ops.operations import NPUGetFloatStatus, NPUAllocFloatStatus, NPUClearFloatStatus, ReduceSum, LessEqual, \
+    ControlDepend
+from mindspore.nn.wrap.loss_scale import _grad_overflow, _grad_scale
+import numpy as np
 
 np_type = np.float32
 ms_type = mstype.float32
@@ -260,7 +267,6 @@ class WideDeepModel(nn.Cell):
 
 
 class NetWithLossClass(nn.Cell):
-
     """"
     Provide WideDeep training loss through network.
     Args:
@@ -391,6 +397,157 @@ class TrainStepWrap(nn.Cell):
             grads_d = self.grad_reducer_d(grads_d)
         return F.depend(loss_w, self.optimizer_w(grads_w)), F.depend(loss_d,
                                                                      self.optimizer_d(grads_d))
+
+
+class TrainStepWrapWithDynamicLossScale(nn.Cell):
+    """
+    Encapsulation class of WideDeep network training.
+    Append Adam and FTRL optimizers to the training network after that construct
+    function can be called to create the backward graph. This Cell implements dynamic loss scale
+    Args:
+        network (Cell): The training network. Note that loss function should have been added.
+        host_device_mix (Bool): Whether run in host and device mix mode. Default: False
+        parameter_server (Bool): Whether run in parameter server mode. Default: False
+    """
+
+    def __init__(self, network, host_device_mix=False, parameter_server=False):
+        super(TrainStepWrapWithDynamicLossScale, self).__init__()
+        parallel_mode = context.get_auto_parallel_context("parallel_mode")
+        is_auto_parallel = parallel_mode in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL)
+        self.network = network
+        self.network.set_train()
+
+        self.trainable_params = network.trainable_params()
+        weights_w = []
+        weights_d = []
+        for params in self.trainable_params:
+            if 'wide' in params.name:
+                weights_w.append(params)
+            else:
+                weights_d.append(params)
+        self.weights_w = ParameterTuple(weights_w)
+        self.weights_d = ParameterTuple(weights_d)
+
+        if (host_device_mix and is_auto_parallel) or parameter_server:
+            self.optimizer_d = LazyAdam(
+                self.weights_d, learning_rate=3.5e-4, eps=1e-8, loss_scale=1.0)
+            self.optimizer_w = FTRL(learning_rate=5e-2, params=self.weights_w,
+                                    l1=1e-8, l2=1e-8, initial_accum=1.0, loss_scale=1.0)
+            self.optimizer_w.sparse_opt.add_prim_attr("primitive_target", "CPU")
+            self.optimizer_d.sparse_opt.add_prim_attr("primitive_target", "CPU")
+        else:
+            self.optimizer_d = Adam(
+                self.weights_d, learning_rate=3.5e-4, eps=1e-8, loss_scale=1.0)
+            self.optimizer_w = FTRL(learning_rate=5e-2, params=self.weights_w,
+                                    l1=1e-8, l2=1e-8, initial_accum=1.0, loss_scale=1.0)
+
+        self.loss_net_w = IthOutputCell(network, output_index=0)
+        self.loss_net_d = IthOutputCell(network, output_index=1)
+
+        self.grad_w = C.GradOperation( get_by_list=True, sens_param=True)
+        self.grad_d = C.GradOperation( get_by_list=True, sens_param=True)
+        self.hyper_map = C.HyperMap()
+        if context.get_context("device_target") == "GPU":
+            self.gpu_target = True
+            self.float_status = P.FloatStatus()
+            self.addn = P.AddN()
+            self.reshape = P.Reshape()
+        else:
+            self.gpu_target = False
+            self.alloc_status = NPUAllocFloatStatus()
+            self.get_status = NPUGetFloatStatus()
+            self.clear_status = NPUClearFloatStatus()
+        self.reduce_sum = ReduceSum(keep_dims=False)
+        self.base = Tensor(1, mstype.float32)
+        self.less_equal = LessEqual()
+        self.depend_parameter_use = ControlDepend(depend_mode=1)
+        self.allreduce = P.AllReduce()
+        self.parallel_mode = parallel_mode
+        self.grad_reducer_w = F.identity
+        self.grad_reducer_d = F.identity
+        self.reducer_flag = self.parallel_mode in [ParallelMode.DATA_PARALLEL, ParallelMode.HYBRID_PARALLEL]
+        if self.reducer_flag:
+            mean = context.get_auto_parallel_context("mirror_mean")
+            degree = context.get_auto_parallel_context("device_num")
+            self.grad_reducer_w = DistributedGradReducer(self.optimizer_w.parameters, mean, degree)
+            self.grad_reducer_d = DistributedGradReducer(self.optimizer_d.parameters, mean, degree)
+        self.is_distributed = self.parallel_mode != ParallelMode.STAND_ALONE
+
+        self.loss_scaling_manager = DynamicLossScaleUpdateCell(loss_scale_value=65535, scale_factor=2,
+                                                               scale_window=2000)
+        self.loss_scale = Parameter(Tensor(self.loss_scaling_manager.get_loss_scale(), dtype=mstype.float32),
+                                    name="loss_scale")
+    @C.add_flags(has_effect=True)
+    def construct(self, batch_ids, batch_wts, label):
+        '''
+        Construct wide and deep model
+        '''
+        weights_w = self.weights_w
+        weights_d = self.weights_d
+        loss_w, loss_d = self.network(batch_ids, batch_wts, label)
+        init = False
+
+        scaling_sens = self.loss_scale
+        if not self.gpu_target:
+            # init overflow buffer
+            init = self.alloc_status()
+            # clear overflow buffer
+            self.clear_status(init)
+
+        scaling_sens_filled_w = C.ones_like(loss_w) * F.cast(scaling_sens, F.dtype(loss_w))
+        scaling_sens_filled_d = C.ones_like(loss_d) * F.cast(scaling_sens, F.dtype(loss_d))
+
+        grads_w = self.grad_w(self.loss_net_w, weights_w)(batch_ids, batch_wts, label, scaling_sens_filled_w)
+        grads_d = self.grad_d(self.loss_net_d, weights_d)(batch_ids, batch_wts, label, scaling_sens_filled_d)
+
+        grads_w = self.hyper_map(F.partial(_grad_scale, scaling_sens), grads_w)
+        grads_d = self.hyper_map(F.partial(_grad_scale, scaling_sens), grads_d)
+        # apply grad reducer on grads
+        grads_w = self.grad_reducer_w(grads_w)
+        grads_d = self.grad_reducer_d(grads_d)
+
+        # get the overflow buffer
+
+        if not self.gpu_target:
+            self.get_status(init)
+            # sum overflow buffer elements, 0:not overflow , >0:overflow
+            flag_sum = self.reduce_sum(init, (0,))
+        else:
+            flag_sum_w = self.hyper_map(F.partial(_grad_overflow), grads_w)
+            flag_sum_w = self.addn(flag_sum_w)
+            # convert flag_sum to scalar
+            flag_sum_w = self.reshape(flag_sum_w, (()))
+
+            flag_sum_d = self.hyper_map(F.partial(_grad_overflow), grads_d)
+            flag_sum_d = self.addn(flag_sum_d)
+            # convert flag_sum to scalar
+            flag_sum_d = self.reshape(flag_sum_d, (()))
+
+            flag_sum = flag_sum_w + flag_sum_d
+
+        if self.is_distributed:
+            # sum overflow flag over devices
+            flag_reduce = self.allreduce(flag_sum)
+            cond = self.less_equal(self.base, flag_reduce)
+        else:
+            cond = self.less_equal(self.base, flag_sum)
+
+        overflow = self.loss_scaling_manager(self.loss_scale, cond)
+        # if there is no overflow, do optimize
+        if overflow:
+            opt_w = False
+            opt_d = False
+        else:
+            opt_w = self.optimizer_w(grads_w)
+            opt_d = self.optimizer_d(grads_d)
+
+        ret_w = (loss_w, cond, scaling_sens)
+        ret_d = (loss_d, cond, scaling_sens)
+
+        res_w = F.depend(ret_w, opt_w)
+        res_d = F.depend(ret_d, opt_d)
+
+        return res_w + res_d
 
 
 class PredictWithSigmoid(nn.Cell):

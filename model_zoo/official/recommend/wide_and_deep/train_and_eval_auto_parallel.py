@@ -24,7 +24,7 @@ from mindspore.context import ParallelMode
 from mindspore.communication.management import get_rank, get_group_size, init
 from mindspore.nn.wrap.cell_wrapper import VirtualDatasetCellTriple
 
-from src.wide_and_deep import PredictWithSigmoid, TrainStepWrap, NetWithLossClass, WideDeepModel
+from src.wide_and_deep import PredictWithSigmoid, NetWithLossClass, WideDeepModel, TrainStepWrap, TrainStepWrapWithDynamicLossScale
 from src.callbacks import LossCallBack, EvalCallBack
 from src.datasets import create_dataset, DataType, compute_manual_shape
 from src.metrics import AUCMetric
