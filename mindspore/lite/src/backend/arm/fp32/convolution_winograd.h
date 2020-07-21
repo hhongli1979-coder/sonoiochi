@@ -27,8 +27,8 @@ namespace mindspore::kernel {
 class ConvolutionWinogradCPUKernel : public ConvolutionBaseCPUKernel {
  public:
   ConvolutionWinogradCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                               const std::vector<tensor::Tensor *> &outputs, Context *ctx)
-      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx) {};
+                               const std::vector<tensor::Tensor *> &outputs, const Context *ctx, int output_unit)
+      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx), output_unit_(output_unit) {};
   ~ConvolutionWinogradCPUKernel() override {
     free(tmp_data_);
     free(trans_input_);
