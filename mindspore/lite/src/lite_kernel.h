@@ -58,10 +58,7 @@ class LiteKernel : public KernelMod {
     this->out_kernel_.clear();
   };
 
-  ~LiteKernel() override {
-    delete desc;
-    delete opParameter;
-  }
+  ~LiteKernel() override { delete opParameter; }
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
@@ -105,8 +102,12 @@ class LiteKernel : public KernelMod {
 
   int DecOutTensorRefCount(lite::Allocator *allocator = nullptr);
 
+  const KernelKey Desc() const { return desc; }
+
+  void set_desc(const KernelKey kernel_key) { desc = kernel_key; }
+
  protected:
-  const KernelKey *desc = nullptr;
+  KernelKey desc;
   std::string name;
   OpParameter *opParameter = nullptr;
   // tensor will free in ~lite_session()

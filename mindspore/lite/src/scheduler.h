@@ -33,10 +33,17 @@ class Scheduler {
                                    const std::vector<tensor::Tensor *> &outputs, const lite::Primitive *primitive);
   // find schedule able kernels and save in markedKernelGroup
   int MarkKernels(const std::vector<kernel::LiteKernel *> &kernels);
-  // construct SubGraphKernel for each kernel-group in markedKernelGroup
-  kernel::SubGraphKernel *GetSubGraphKernels();
   // use SubGraphKernel to replace group in kernels
   int MergeKernels(std::vector<kernel::LiteKernel *> *kernels);
+
+ private:
+  int InitOp2Kernel(const lite::Model *model, std::vector<tensor::Tensor *> *tensors,
+                    std::vector<kernel::LiteKernel *> *kernels);
+
+  // construct SubGraphKernel for each kernel-group in markedKernelGroup
+  void ConstructSubgraphs(std::vector<kernel::LiteKernel *> *kernels);
+
+  kernel::LiteKernel *CreateSubKernel(const std::vector<kernel::LiteKernel *> &kernels, kernel::KERNEL_ARCH arch);
 
  protected:
   std::vector<std::vector<size_t>> markedKernelGroup;
