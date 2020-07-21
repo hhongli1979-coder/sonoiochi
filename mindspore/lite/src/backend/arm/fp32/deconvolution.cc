@@ -93,10 +93,10 @@ int DeConvolutionCPUKernel::InitParam() {
   matmul_param_->b_stride_ = matmul_param_->deep_ * C4NUM * C4NUM;
   matmul_param_->c_stride_ = matmul_param_->row_ * C4NUM;
 
-  thread_hw_count_ = MSMIN(thread_count_, matmul_param_->row_);
+  thread_hw_count_ = MSMIN(opParameter->thread_num_, matmul_param_->row_);
   thread_hw_stride_ = UP_DIV(matmul_param_->row_, thread_hw_count_);
 
-  thread_co_count_ = MSMIN(thread_count_, UP_DIV(conv_param_->output_channel_, C4NUM));
+  thread_co_count_ = MSMIN(opParameter->thread_num_, UP_DIV(conv_param_->output_channel_, C4NUM));
   thread_co_stride_ = UP_DIV(UP_DIV(conv_param_->output_channel_, C4NUM), thread_co_count_);
 
   tmp_buffer_ = (float *)malloc(matmul_param_->a_stride_ * matmul_param_->deep_ * C4NUM * sizeof(float));
@@ -149,20 +149,27 @@ int DeConvolutionCPUKernel::DoPostFunc(int task_id) {
   int kernel_plane = conv_param_->kernel_w_ * conv_param_->kernel_h_;
   int output_plane = conv_param_->output_h_ * conv_param_->output_w_;
 
-  int oc4 = MSMIN(thread_co_stride_, UP_DIV(conv_param_->output_channel_, C4NUM) - task_id * thread_hw_stride_);
+  int oc4 = MSMIN(thread_co_stride_, UP_DIV(conv_param_->output_channel_, C4NUM) - task_id * thread_co_stride_);
+
   if (oc4 <= 0) {
     return RET_OK;
   }
 
-  DeConvPostFp32(tmp_output_ + thread_co_stride_ * task_id * output_plane * C4NUM,
-                 output_ptr_ + thread_co_stride_ * task_id * input_plane * kernel_plane * C4NUM,
+  DeConvPostFp32(tmp_output_ + thread_co_stride_ * task_id * input_plane * kernel_plane * C4NUM,
+                 output_ptr_ + thread_co_stride_ * task_id * output_plane * C4NUM,
                  bias_ptr_ + thread_co_stride_ * task_id * C4NUM, oc4, input_plane, kernel_plane, output_plane,
                  conv_param_);
   return RET_OK;
 }
 
 int DeConvolutionCPUKernel::Init() {
-  int error_code = InitParam();
+  int error_code = ConvolutionBaseCPUKernel::Init();
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "Conv base init error!";
+    return error_code;
+  }
+
+  error_code = InitParam();
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "deconv InitParam error!";
     return error_code;
