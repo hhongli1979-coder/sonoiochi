@@ -20,17 +20,23 @@
 #include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_FORMAT_ERR;
 using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_PARAM_INVALID;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_DepthToSpace;
 
 namespace mindspore::kernel {
 
 int DepthToSpaceCPUKernel::Init() {
+  if (inputs_[0]->GetFormat() != schema::Format_NHWC) {
+    MS_LOG(ERROR) << "depth_to_space only support NHWC now!";
+    return RET_FORMAT_ERR;
+  }
   DepthToSpaceParameter *param = reinterpret_cast<DepthToSpaceParameter *>(opParameter);
   if (param->block_size_ <= 0) {
     MS_LOG(ERROR) << "Input block_size should > 0!";
-    return -1;
+    return RET_PARAM_INVALID;
   }
   return RET_OK;
 }
@@ -43,8 +49,13 @@ int DepthToSpaceCPUKernel::Run() {
   auto in_shape = input->shape();
   auto out_shape = output->shape();
   DepthToSpaceParameter *param = reinterpret_cast<DepthToSpaceParameter *>(opParameter);
-  DoDepthToSpace(input_data, in_shape.data(), out_shape.data(), in_shape.size(), param->block_size_, output_data);
-  return RET_OK;
+  if (input->GetFormat() == schema::Format_NHWC) {
+    DepthToSpaceForNHWC(input_data, output_data, in_shape.data(), out_shape.data(), in_shape.size(), param->block_size_);
+    return RET_OK;  
+  } else {
+    MS_LOG(ERROR) << "Only support NHWC now!";
+    return RET_ERROR;  
+  }
 }
 
 kernel::LiteKernel *CpuDepthToSpaceFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,

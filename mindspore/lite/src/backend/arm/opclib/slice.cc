@@ -62,16 +62,16 @@ int DoSlice(const float *input, SliceParameter *param, float *output) {
     PadSliceParameterTo4D(param);
   }
   size_t dim_offset[DIMENSION_4D - 1];
-  dim_offset[DIMENSION_INDEX_2] = param->shape_[DIMENSION_INDEX_3];
-  dim_offset[DIMENSION_INDEX_1] = dim_offset[DIMENSION_INDEX_2] * param->shape_[DIMENSION_INDEX_2];
-  dim_offset[DIMENSION_INDEX_0] = dim_offset[DIMENSION_INDEX_1] * param->shape_[DIMENSION_INDEX_1];
+  dim_offset[2] = param->shape_[3];
+  dim_offset[1] = dim_offset[2] * param->shape_[2];
+  dim_offset[0] = dim_offset[1] * param->shape_[1];
   size_t output_index = 0;
-  for (int32_t dim0 = param->begin_[DIMENSION_INDEX_0]; dim0 < param->end_[DIMENSION_INDEX_0]; ++dim0) {
-    for (int32_t dim1 = param->begin_[DIMENSION_INDEX_1]; dim1 < param->end_[DIMENSION_INDEX_1]; ++dim1) {
-      for (int32_t dim2 = param->begin_[DIMENSION_INDEX_2]; dim2 < param->end_[DIMENSION_INDEX_2]; ++dim2) {
-        for (int32_t dim3 = param->begin_[DIMENSION_INDEX_3]; dim3 < param->end_[DIMENSION_INDEX_3]; ++dim3) {
-          output[output_index++] = *(input + dim0 * dim_offset[DIMENSION_INDEX_0]
-            + dim1 * dim_offset[DIMENSION_INDEX_1] + dim2 * dim_offset[DIMENSION_INDEX_2] + dim3);
+  for (int32_t dim0 = param->begin_[0]; dim0 < param->end_[0]; ++dim0) {
+    for (int32_t dim1 = param->begin_[1]; dim1 < param->end_[1]; ++dim1) {
+      for (int32_t dim2 = param->begin_[2]; dim2 < param->end_[2]; ++dim2) {
+        for (int32_t dim3 = param->begin_[3]; dim3 < param->end_[3]; ++dim3) {
+          output[output_index++] = *(input + dim0 * dim_offset[0]
+            + dim1 * dim_offset[1] + dim2 * dim_offset[2] + dim3);
         }
       }
     }

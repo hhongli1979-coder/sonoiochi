@@ -58,6 +58,7 @@
 #include "backend/arm/opclib/nchw2nhwc_parameter.h"
 #include "backend/arm/opclib/nhwc2nchw_parameter.h"
 #include "backend/arm/opclib/resize.h"
+#include "backend/arm/opclib/batch_to_space.h"
 
 namespace mindspore::kernel {
 FillParameter *PopulateFillParam(const lite::Primitive *primitive) {
@@ -695,6 +696,35 @@ ResizeParameter *PopulateResizeParameter(const lite::Primitive *primitive) {
   return parameter;
 }
 
+BatchToSpaceParameter *PopulateBatchToSpaceParameter(const lite::Primitive *primitive) {
+  BatchToSpaceParameter *parameter = new (std::nothrow) BatchToSpaceParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "New BatchToSpaceParameter fail!";
+    return nullptr;
+  }
+  auto param = primitive->Value()->value_as_BatchToSpace();
+  auto block_shape = param->blockShape();
+  if (block_shape->size() != BATCH_TO_SPACE_BLOCK_SHAPE_SIZE) {
+    MS_LOG(ERROR) << "batch_to_space blockShape size should be " << BATCH_TO_SPACE_BLOCK_SHAPE_SIZE;
+    return nullptr; 
+  }
+
+  auto crops = param->crops();
+  if (crops->size() != BATCH_TO_SPACE_CROPS_SIZE) {
+    MS_LOG(ERROR) << "batch_to_space crops size should be " << BATCH_TO_SPACE_CROPS_SIZE;
+    return nullptr;
+  }
+
+  for (int i = 0; i < BATCH_TO_SPACE_BLOCK_SHAPE_SIZE; ++i) {
+    parameter->block_shape_[i] = block_shape->Get(i);
+  }
+
+  for (int i = 0; i < BATCH_TO_SPACE_CROPS_SIZE; ++i) {
+    parameter->crops_[i] = crops->Get(i);
+  }
+  return parameter;
+}
+
 OpParameter *PopulateParameter(const lite::Primitive *primitive) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_type = primitive->Type();
@@ -789,6 +819,8 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulatePadParameter(primitive));
     case schema::PrimitiveType_Resize:
       return reinterpret_cast<OpParameter *>(PopulateResizeParameter(primitive));
+    case schema::PrimitiveType_BatchToSpace:
+      return reinterpret_cast<OpParameter *>(PopulateBatchToSpaceParameter(primitive));
     default:
       break;
   }
