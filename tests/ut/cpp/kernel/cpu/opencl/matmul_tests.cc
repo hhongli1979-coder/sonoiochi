@@ -46,21 +46,22 @@ TEST_F(TestMatMulOpenCL, MatMulFp32) {
   std::string weight_path = "./test_data/matmul/matmul_fp32_weight.bin";
   auto weight_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
 
-  tensor::Tensor *tensor_x =
-    new tensor::Tensor(TypeId(kNumberTypeFloat32), {1, ci});
-  tensor::Tensor *tensor_w =
-    new tensor::Tensor(TypeId(kNumberTypeFloat32), {ci, co});
-  tensor::Tensor *tensor_out =
-    new tensor::Tensor(TypeId(kNumberTypeFloat32), {1, co});
+  tensor::Tensor *tensor_x = new tensor::Tensor(TypeId(kNumberTypeFloat32), {1, ci});
+
+  tensor::Tensor *tensor_w = new tensor::Tensor(TypeId(kNumberTypeFloat32), {ci, co});
+  tensor_w->SetData(weight_data);
+
+  tensor::Tensor *tensor_out = new tensor::Tensor(TypeId(kNumberTypeFloat32), {1, co});
   std::vector<tensor::Tensor *> inputs{tensor_x, tensor_w};
   std::vector<tensor::Tensor *> outputs{tensor_out};
   auto *arith_kernel = new MatMulOpenCLKernel(nullptr, inputs, outputs, false);
   arith_kernel->Init();
+
   std::vector<LiteKernel *> kernels{arith_kernel};
   auto *pGraph = new SubGraphOpenCLKernel(inputs, outputs, kernels, kernels, kernels);
   pGraph->Init();
+  
   memcpy(inputs[0]->Data(), input_data, sizeof(float) * ci);
-  memcpy(inputs[1]->Data(), weight_data, sizeof(float) * ci * co);
   pGraph->Run();
 
   printf("==================output data=================\n");
