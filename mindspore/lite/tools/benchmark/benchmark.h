@@ -26,12 +26,13 @@
 #include <vector>
 #include <memory>
 
-#include "tools/lite/common/flag_parser.h"
-#include "tools/lite/common/file_utils.h"
-#include "tools/lite/common/utils.h"
+#include "tools/flag/flag_parser.h"
+#include "common/file_utils.h"
+#include "common/utils.h"
 #include "schema/model_generated.h"
 #include "include/model.h"
 #include "include/lite_session.h"
+#include "include/inference.h"
 
 namespace mindspore::lite {
 enum MS_API InDataType { kImage = 0, kBinary = 1 };
@@ -110,7 +111,6 @@ class MS_API Benchmark {
   //  int RunNPUBenchmark();
 
  private:
-#if 0
   // call GenerateInputData or ReadInputFile to init inputTensors
   int LoadInput();
 
@@ -123,20 +123,19 @@ class MS_API Benchmark {
 
   int ReadCalibData();
 
-  int CompareOutput(const std::map<std::string, std::vector<tensor::TensorPtr *>> &msOutputs);
+  int CompareOutput(const std::map<std::string, std::vector<tensor::MSTensor *>> &msOutputs);
 
-  float CompareData(std::string &nodeName, std::vector<int64_t> msShape, float *msTensorData);
+  float CompareData(std::string &nodeName, std::vector<int> msShape, float *msTensorData);
 
   int MarkPerformance();
 
   int MarkAccuracy();
-#endif
+
  private:
   BenchmarkFlags *_flags;
-  std::shared_ptr<mindspore::inference::MSSession> session;
-  //  std::vector<Tensor *> msInputs;
-  //  std::vector<tensor::TensorPtr> msInputs;
-  //  std::map<std::string, std::vector<Tensor *>> msOutputs;
+  session::LiteSession *session;
+  std::vector<tensor::MSTensor *> msInputs;
+  std::map<std::string, std::vector<tensor::MSTensor *>> msOutputs;
   std::unordered_map<std::string, CheckTensor *> calibData;
   bool cleanData = true;
 };

@@ -30,6 +30,8 @@ class MS_API LiteSession {
  public:
   virtual ~LiteSession() = default;
 
+  virtual void BindThread(bool ifBind) = 0;
+
   static LiteSession *CreateSession(lite::Context *context);
 
   virtual int CompileGraph(lite::Model *model) = 0;
