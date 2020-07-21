@@ -21,17 +21,24 @@
 
 namespace mindspore::lite {
 int Fill::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
-  MS_EXCEPTION_IF_NULL(this->primitive);
+  MS_ASSERT(this->primitive != nullptr);
+
   auto input = inputs_.front();
-  MS_EXCEPTION_IF_NULL(input);
   auto output = outputs_.front();
-  MS_EXCEPTION_IF_NULL(output);
+  if (input == nullptr || output == nullptr) {
+    MS_LOG(ERROR) << "Fill input or output is null!";
+    return RET_ERROR;
+  }
+
   if (inputs_.size() != kSingleNum || outputs_.size() != kSingleNum) {
     MS_LOG(ERROR) << "input size: " << inputs_.size() << ", output size: " << outputs_.size();
     return RET_INPUT_TENSOR_ERROR;
   }
   auto fill_prim = this->primitive->value_as_Fill();
-  MS_EXCEPTION_IF_NULL(fill_prim);
+  if (fill_prim == nullptr) {
+    MS_LOG(ERROR) << "Fill primitive is null!";
+    return RET_ERROR;
+  }
   std::vector<int> output_shape;
   (void)output_shape.insert(output_shape.begin(), fill_prim->dims()->begin(), fill_prim->dims()->end());
   output->set_shape(output_shape);

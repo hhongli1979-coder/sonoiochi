@@ -37,24 +37,11 @@ GatherNdCPUKernel::~GatherNdCPUKernel() {
 }
 
 int GatherNdCPUKernel::Init() {
-  int ret = ReSize();
-  return ret;
-}
-
-int GatherNdCPUKernel::ReSize() {
-  auto input_tensor = inputs_.at(0);
   auto indices_tensor = inputs_.at(1);
-  auto out_tensor = outputs_.at(0);
-  auto in_shape = input_tensor->shape();
   auto indices_shape = indices_tensor->shape();
-  int in_rank = in_shape.size();
   int indices_rank = indices_shape.size();
   int idx_lastshape = indices_shape[indices_rank - 1];
   auto indices_ptr = reinterpret_cast<int *>(indices_tensor->Data());
-  in_ptr_ = reinterpret_cast<float *>(input_tensor->Data());
-  out_ptr_ = reinterpret_cast<float *>(out_tensor->Data());
-
-  area_ = 1;
   count_ = 1;
   int i = 0;
   for (i = 0; i < indices_rank - 1; ++i) {
@@ -68,13 +55,27 @@ int GatherNdCPUKernel::ReSize() {
   }
   (void)memset(in_offset_, 0, count_ * sizeof(int));
 
-  for (i = idx_lastshape; i < in_rank; ++i) {
+  thread_hw_count_ = MSMIN(thread_count_, count_);
+  thread_hw_stride_ = UP_DIV(count_, thread_hw_count_);
+  int ret = ReSize();
+  return ret;
+}
+
+int GatherNdCPUKernel::ReSize() {
+  auto in_shape = inputs_.front()->shape();
+  int in_rank = in_shape.size();
+  auto indices_tensor = inputs_.at(1);
+  auto indices_shape = indices_tensor->shape();
+  int indices_rank = indices_shape.size();
+  int idx_lastshape = indices_shape[indices_rank - 1];
+  auto indices_ptr = reinterpret_cast<int *>(indices_tensor->Data());
+  area_ = 1;
+  for (int i = idx_lastshape; i < in_rank; ++i) {
     area_ *= in_shape[i];
   }
-
   int in_stride[in_rank];
   in_stride[in_rank - 1] = 1;
-  for (i = in_rank - 2; i >= 0; --i) {
+  for (int i = in_rank - 2; i >= 0; --i) {
     in_stride[i] = in_shape[i + 1] * in_stride[i + 1];
   }
 
@@ -85,14 +86,12 @@ int GatherNdCPUKernel::ReSize() {
     }
   }
 
-  thread_hw_count_ = MSMIN(thread_count_, count_);
-  thread_hw_stride_ = UP_DIV(count_, thread_hw_count_);
   return RET_OK;
 }
 
 int GatherNdCPUKernel::DoGatherNd(int task_id) {
   int count = MSMIN(thread_hw_stride_, count_ - task_id * thread_hw_stride_);
-  if (count_ <= 0) {
+  if (count <= 0) {
     return RET_OK;
   }
   int offset = task_id * thread_hw_stride_;
@@ -115,6 +114,8 @@ int GatherNdRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
 }
 
 int GatherNdCPUKernel::Run() {
+  in_ptr_ = reinterpret_cast<float *>(inputs_.front()->Data());
+  out_ptr_ = reinterpret_cast<float *>(outputs_.front()->Data());
   int ret = LiteBackendParallelLaunch(GatherNdRun, this, thread_hw_count_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "gatherNd error error_code[" << ret << "]";

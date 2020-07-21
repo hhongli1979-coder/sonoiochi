@@ -16,11 +16,12 @@
 
 #include "src/backend/arm/opclib/gatherNd.h"
 #include <string.h>
-#include <stdio.h>
+#include "src/backend/arm/opclib/errorcode.h"
+
 int GatherNd(float *input, float *output, int *in_offset, int area, int count) {
   int i = 0;
   for (i = 0; i < count; i++) {
     (void)memcpy(output + area * i, input + in_offset[i], area * sizeof(float));
   }
-  return 0;
+  return OPCLIB_OK;
 }

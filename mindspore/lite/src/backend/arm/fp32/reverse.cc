@@ -48,9 +48,6 @@ int ReverseCPUKernel::ReSize() {
     MS_LOG(ERROR) << "input dimension num should <= " << REVERSE_SHAPE_MAX_SIZE;
     return RET_ERROR;
   }
-  in_ptr_ = reinterpret_cast<float *>(inputs_[0]->Data());
-  out_ptr_ = reinterpret_cast<float *>(outputs_[0]->Data());
-  data_size_ = inputs_.at(0)->ElementsNum();
 
   if (tmp_ != nullptr) {
     free(tmp_);
@@ -86,12 +83,14 @@ int ReverseCPUKernel::ReSize() {
     }
     tmp_[i] = tmp;
   }
-  thread_hw_count_ = MSMIN(thread_count_, data_size_);
-  thread_hw_stride_ = UP_DIV(data_size_, thread_hw_count_);
+
   return RET_OK;
 }
 
 int ReverseCPUKernel::Init() {
+  data_size_ = inputs_.at(0)->ElementsNum();
+  thread_hw_count_ = MSMIN(thread_count_, data_size_);
+  thread_hw_stride_ = UP_DIV(data_size_, thread_hw_count_);
   int ret = ReSize();
   return ret;
 }
@@ -121,6 +120,8 @@ int ReverseCPUKernel::DoReverse(int task_id) {
 }
 
 int ReverseCPUKernel::Run() {
+  in_ptr_ = reinterpret_cast<float *>(inputs_[0]->Data());
+  out_ptr_ = reinterpret_cast<float *>(outputs_[0]->Data());
   int ret = LiteBackendParallelLaunch(ReverseRun, this, thread_hw_count_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Reverse run error error_code[" << ret << "]";
