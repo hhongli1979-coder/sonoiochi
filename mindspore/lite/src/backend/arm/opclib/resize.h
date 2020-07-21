@@ -36,6 +36,9 @@ struct ResizeParameter {
 };
 
 int ResizeBilinear(const float *input_data, float *output_data, const int *input_shape, const int *output_shape,
-                   bool align_corners, int tId, int threadNum);
+                   bool align_corners, int tid, int thread_num);
+
+int ResizeNearestNeighbor(const float *input_data, float *output_data, const int *input_shape, const int *output_shape,
+                          int tid, int thread_num);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_RESIZE_H_

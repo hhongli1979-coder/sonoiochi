@@ -21,6 +21,7 @@
 #include "src/backend/arm/base/common.h"
 #include "src/backend/arm/opclib/pack.h"
 #include "include/errorcode.h"
+#include "src/runtime/runtime_api.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -36,7 +37,7 @@ constexpr int kOutputNum = 1;
 constexpr int kRank = 4;
 }  // namespace
 
-int ResizeCPUKernel::Init() {
+int ResizeCPUKernel::CheckParameters() {
   auto parameter = reinterpret_cast<ResizeParameter *>(opParameter);
   if (parameter == nullptr) {
     MS_LOG(ERROR) << "cast ResizeParameter failed.";
@@ -63,7 +64,10 @@ int ResizeCPUKernel::Init() {
     MS_LOG(ERROR) << "Resize currently not support preserve_aspect_ratio true";
     return RET_ERROR;
   }
+  return RET_OK;
+}
 
+int ResizeCPUKernel::CheckInputsOuputs() {
   if (inputs_.size() != kInputNum) {
     MS_LOG(ERROR) << "Resize input num should be " << kInputNum << ", but got " << inputs_.size();
     return RET_ERROR;
@@ -72,14 +76,6 @@ int ResizeCPUKernel::Init() {
   if (input == nullptr) {
     return RET_NULL_PTR;
   }
-  auto input_type = input->data_type();
-  auto input_shape = input->shape();
-  auto input_format = input->GetFormat();
-  schema::Format execute_format = schema::Format_NC4HW4;
-  if (input_format != execute_format) {
-    layout_convertor_ = LayoutTransform(input_type, input_format, execute_format);
-  }
-
   if (outputs_.size() != kOutputNum) {
     MS_LOG(ERROR) << "Resize output num should be " << kOutputNum << ", but got " << outputs_.size();
     return RET_ERROR;
@@ -88,59 +84,129 @@ int ResizeCPUKernel::Init() {
   if (output == nullptr) {
     return RET_NULL_PTR;
   }
-  output->SetFormat(schema::Format_NC4HW4);
-
   return RET_OK;
 }
 
-int ResizeCPUKernel::Run() {
+int ResizeCPUKernel::Init() {
+  auto ret = CheckParameters();
+  if (ret != RET_OK) {
+    return ret;
+  }
+  ret = CheckInputsOuputs();
+  if (ret != RET_OK) {
+    return ret;
+  }
+
+  auto output = outputs_.at(0);
   auto input = inputs_.at(0);
-
-  auto input_data = reinterpret_cast<float *>(input->Data());
-  if (input_data == nullptr) {
-    return RET_NULL_PTR;
-  }
   auto input_shape = input->shape();
-  MS_ASSERT(input_shape.size() == kRank);
-  auto c4 = UP_DIV(input_shape[3], C4NUM);
-  size_t c4_size = input_shape[0] * input_shape[1] * input_shape[2] * c4 * C4NUM;
-
-  auto output_data = reinterpret_cast<float *>(outputs_.at(0)->Data());
-  if (output_data == nullptr) {
-    return RET_NULL_PTR;
+  if (input_shape.size() != kRank) {
+    return RET_ERROR;
   }
-
-  int ret = 0;
-  MS_ASSERT(context_ != nullptr);
+  schema::Format execute_format;
+  size_t exec_input_size;
   switch (method_) {
     case schema::ResizeMethod_BILINEAR: {
-      if (layout_convertor_  != nullptr) {
-        float *exec_input_data = (float *)context_->allocator->Malloc(c4_size * sizeof(float));
-        layout_convertor_(input_data, exec_input_data, input_shape[0], input_shape[1] * input_shape[2], input_shape[3]);
-        ret = ResizeBilinear(exec_input_data, output_data, inputs_[0]->shape().data(), outputs_[0]->shape().data(),
-                             align_corners_, pid_, context_->threadNum);
-        context_->allocator->Free(exec_input_data);
-      } else {
-        ret = ResizeBilinear(input_data, output_data, inputs_[0]->shape().data(), outputs_[0]->shape().data(),
-                             align_corners_, pid_, context_->threadNum);
-      }
-
+      execute_format = schema::Format_NC4HW4;
+      output->SetFormat(schema::Format_NC4HW4);
+      exec_input_size = input->ElementsC4Num();
       break;
     }
     case schema::ResizeMethod_NEAREST_NEIGHBOR: {
-      // todo
+      execute_format = schema::Format_NHWC;
+      output->SetFormat(schema::Format_NHWC);
+      exec_input_size = input->ElementsNum();
       break;
     }
-    case schema::ResizeMethod_UNKNOW:
     default: {
       MS_LOG(ERROR) << "Resize unknown method " << method_;
       return RET_ERROR;
     }
   }
-  if (ret != OPCLIB_OK) {
-    return RET_ERROR;
+
+  auto input_format = input->GetFormat();
+  if (input_format != execute_format) {
+    auto input_type = input->data_type();
+    layout_convertor_ = LayoutTransform(input_type, input_format, execute_format);
+    exec_input_data_ = (float *)malloc(exec_input_size * sizeof(float));
   }
 
+  return RET_OK;
+}
+
+int ResizeImpl(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+  auto resize = (ResizeCPUKernel *)cdata;
+  auto error_code = resize->RunImpl(task_id);
+  if (error_code != OPCLIB_OK) {
+    MS_LOG(ERROR) << "Resize Run error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int ResizeCPUKernel::RunImpl(int task_id) {
+  auto input = inputs_.at(0);
+  auto input_data = reinterpret_cast<float *>(input->Data());
+  if (input_data == nullptr) {
+    return RET_NULL_PTR;
+  }
+  auto output_data = reinterpret_cast<float *>(outputs_.at(0)->Data());
+  if (output_data == nullptr) {
+    return RET_NULL_PTR;
+  }
+  auto input_shape = input->shape();
+  if (input_shape.size() < kRank) {
+    return RET_ERROR;
+  }
+  if (context_ == nullptr) {
+    return RET_NULL_PTR;
+  }
+
+  int ret = 0;
+  switch (method_) {
+    case schema::ResizeMethod_BILINEAR: {
+      if (layout_convertor_ != nullptr) {
+        layout_convertor_(input_data, exec_input_data_, input_shape[0], input_shape[1] * input_shape[2],
+                          input_shape[3]);
+        ret = ResizeBilinear(exec_input_data_, output_data, inputs_[0]->shape().data(), outputs_[0]->shape().data(),
+                             align_corners_, task_id, context_->threadNum);
+      } else {
+        ret = ResizeBilinear(input_data, output_data, inputs_[0]->shape().data(), outputs_[0]->shape().data(),
+                             align_corners_, task_id, context_->threadNum);
+      }
+      break;
+    }
+    case schema::ResizeMethod_NEAREST_NEIGHBOR: {
+      if (align_corners_) {
+        MS_LOG(ERROR) << "ResizeNearestNeighbor not support align_corners.";
+        return RET_ERROR;
+      }
+      if (layout_convertor_ != nullptr) {
+        layout_convertor_(input_data, exec_input_data_, input_shape[0], input_shape[1] * input_shape[2],
+                          input_shape[3]);
+        ret = ResizeNearestNeighbor(exec_input_data_, output_data, input_shape.data(), outputs_[0]->shape().data(),
+                                    pid_, context_->threadNum);
+      } else {
+        ret = ResizeNearestNeighbor(input_data, output_data, input_shape.data(), outputs_[0]->shape().data(), pid_,
+                                    context_->threadNum);
+      }
+      break;
+    }
+    case schema::ResizeMethod_UNKNOW:
+    default: {
+      MS_LOG(ERROR) << "Resize unknown method " << method_;
+      ret = OPCLIB_ERR;
+    }
+  }
+  return ret;
+}
+
+int ResizeCPUKernel::Run() {
+  int error_code = LiteBackendParallelLaunch(ResizeImpl, this, context_->threadNum);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "Resize run error, error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
@@ -159,8 +225,8 @@ kernel::LiteKernel *CpuResizeFp32KernelCreator(const std::vector<tensor::Tensor 
   auto ret = kernel->Init();
   if (ret != RET_OK) {
     delete kernel;
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
     return nullptr;
   }
 
