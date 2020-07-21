@@ -70,8 +70,8 @@ void DepthwiseBorderPixel(float *dst, const float *src, const float *weight, int
 #ifdef ENABLE_ARM64
       float32x4_t src_4 = vld1q_f32(src_kw);
       float32x4_t weight_4 = vld1q_f32(weight_kw);
-      float32x4_t dst_4;
-      vfmaq_f32(dst_4, src_4, weight_4);
+      float32x4_t dst_4 = vld1q_f32(dst);
+      dst_4 = vfmaq_f32(dst_4, src_4, weight_4);
       vst1q_f32(dst, dst_4);
 #else
       for (int c = 0; c < C4NUM; c++) {
@@ -132,9 +132,9 @@ void ComputeDepthwiseCenter(float *dst, const float *src, const float *weight, i
 #ifdef ENABLE_ARM64
           float32x4_t src_4 = vld1q_f32(src_kw);
           float32x4_t weight_4 = vld1q_f32(weight_kw);
-          float32x4_t dst_4;
-          vfmaq_f32(dst_4, src_4, weight_4);
-          vst1q_f32(dst, dst_4);
+          float32x4_t dst_4 = vld1q_f32(dst_w);
+          dst_4 = vfmaq_f32(dst_4, src_4, weight_4);
+          vst1q_f32(dst_w, dst_4);
 #else
           for (int c = 0; c < C4NUM; c++) {
             dst_w[c] += src_kw[c] * weight_kw[c];
@@ -204,8 +204,8 @@ void DeconvDepthwiseBorderPixel(float *dst, const float *src, const float *weigh
 #ifdef ENABLE_ARM64
       float32x4_t src_4 = vld1q_f32(src);
       float32x4_t weight_4 = vld1q_f32(weight_kw);
-      float32x4_t dst_4;
-      vfmaq_f32(dst_4, src_4, weight_4);
+      float32x4_t dst_4 = vld1q_f32(dst_kw);
+      dst_4 = vfmaq_f32(dst_4, src_4, weight_4);
       vst1q_f32(dst_kw, dst_4);
 #else
       for (int c = 0; c < C4NUM; c++) {
@@ -265,8 +265,8 @@ void ComputeDeconvDepthwiseCenter(float *dst, const float *src, const float *wei
 #ifdef ENABLE_ARM64
           float32x4_t src_4 = vld1q_f32(src_w);
           float32x4_t weight_4 = vld1q_f32(weight_kw);
-          float32x4_t dst_4;
-          vfmaq_f32(dst_4, src_4, weight_4);
+          float32x4_t dst_4 = vld1q_f32(dst_kw);
+          dst_4 = vfmaq_f32(dst_4, src_4, weight_4);
           vst1q_f32(dst_kw, dst_4);
 #else
           for (int c = 0; c < C4NUM; c++) {

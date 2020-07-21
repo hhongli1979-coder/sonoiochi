@@ -100,6 +100,7 @@ void InitDeconvDwCreator(std::vector<tensor::Tensor *> *inputs, std::vector<tens
 
   output->set_shape(
     {conv_param->output_batch_, conv_param->output_h_, conv_param->output_w_, conv_param->output_channel_});
+  output->SetFormat(schema::Format_NHWC);
   outputs->push_back(output);
 }
 
