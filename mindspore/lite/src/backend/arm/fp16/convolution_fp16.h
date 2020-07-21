@@ -21,8 +21,13 @@
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 #include "src/backend/arm/base/convolution_base.h"
+#include "src/backend/arm/opclib/optimized_kernel.h"
 
 namespace mindspore::kernel {
+typedef void (*FP16_GEMM_FUNC)(float16_t *output, float16_t *input, float16_t *weight, float16_t *bias, size_t step,
+                               size_t ic4, size_t oc8, size_t offset, size_t mode, size_t writeC4, size_t relu,
+                               size_t relu6);
+
 class ConvolutionFP16CPUKernel : public ConvolutionBaseCPUKernel {
  public:
   ConvolutionFP16CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
@@ -38,11 +43,14 @@ class ConvolutionFP16CPUKernel : public ConvolutionBaseCPUKernel {
   int ReSize() override;
   int Run() override;
   int RunImpl(int task_id);
+  void CheckSupportOptimize();
 
  private:
+  bool support_fp16_ = true;
   float16_t *packed_input_;
   float16_t *packed_weight_;
   float16_t *tmp_output_block_;
+  FP16_GEMM_FUNC gemm_func_ = nullptr;
 };
 }  // namespace mindspore::kernel
 

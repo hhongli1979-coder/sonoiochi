@@ -67,17 +67,15 @@ void WinogradInputTransform(const float *input_data, float *trans_input, float *
       }
 
       // input transform
-      int dst_ic4_offset = dst_plane_offset + ic * 8 * C4NUM;
-      // todo src_step
-      size_t src_step = ic4 * C4NUM * 8 * input_unit;
-      size_t dst_step = ic4 * C4NUM * 8 * input_unit;
+      int dst_ic4_offset = dst_plane_offset + ic * TILE_NUM * C4NUM;
+      size_t dst_step = ic4 * C4NUM * TILE_NUM;
       float *trans_input_ptr = trans_input + dst_ic4_offset;
-      input_trans_func(tmp_data, trans_input_ptr, src_step, dst_step);
+      input_trans_func(tmp_data, trans_input_ptr, C4NUM, dst_step);
     }
   }  // cal_tile_num loop
 }
 
-void WinogradOutputTransform(const float *gemm_out, float *tmp_out_data, float *tmp_data, int cal_num,
+void WinogradOutputTransform(const float *gemm_out, float *tmp_out_data, const float *bias_data, int cal_num,
                              int out_tile_index, int output_unit_num, ConvParameter *conv_param,
                              OutputTransformUnitFunc output_trans_func) {
   int output_unit = conv_param->output_unit_;
@@ -87,19 +85,20 @@ void WinogradOutputTransform(const float *gemm_out, float *tmp_out_data, float *
   int oc4 = UP_DIV(output_channel, C4NUM);
   int input_unit = conv_param->input_unit_;
 
-  for (int j = 0; j < cal_num; j++) {
+  for (int i = 0; i < cal_num; i++) {
     out_tile_index++;
-    int src_x_s = (out_tile_index % output_unit_num) * output_unit;
-    int src_y_s = (out_tile_index / output_unit_num) * output_unit;
-    int interval_x = (src_x_s + output_unit) > output_w ? (output_w - src_x_s) : output_unit;
-    int interval_y = (src_y_s + output_unit) > output_h ? (output_h - src_y_s) : output_unit;
+    int dst_x_s = (out_tile_index % output_unit_num) * output_unit;
+    int dst_y_s = (out_tile_index / output_unit_num) * output_unit;
+    int src_tile_offset = i * oc4 * C4NUM * input_unit * input_unit;
+    int dst_tile_offset = C4NUM * (dst_x_s * OUPUT_UNIT + dst_y_s * OUPUT_UNIT * output_w);
 
-    // todo
-    //    out_trans_func_param->src_per_compute_unit_offset_ = j * BLOCK;
-    //    out_trans_func_param->dst_per_compute_unit_offset_ = (src_x_s + src_y_s * output_w) * BLOCK;
-    for (int i = 0; i < oc4; i++) {
-      output_trans_func(tmp_data, tmp_out_data, output_unit, BLOCK);
-      //      (gemm_out, tmp_out_data, tmp_data, out_trans_func_param, output_trans_func);
+    for (int j = 0; j < oc4; j++) {
+      int src_oc4_offset = src_tile_offset + j * input_unit * input_unit * C4NUM;
+      int dst_oc4_offset = dst_tile_offset + j * C4NUM * output_h * output_w;
+      const float *src_ptr = gemm_out + src_oc4_offset;
+      const float *bias_ptr = bias_data + j * C4NUM;
+      float *dst_ptr = tmp_out_data + dst_oc4_offset;
+      output_trans_func(src_ptr, dst_ptr, bias_ptr, output_unit, BLOCK);
     }
   }
 }
@@ -281,27 +280,28 @@ void Conv3x3Fp32InputTransform(const float *input_data, float *trans_input, floa
   int pad_w = conv_param->pad_w_;
   int pad_h = conv_param->pad_h_;
   int ic4 = UP_DIV(input_channel, C4NUM);
+  int input_unit = 4;
 
   for (int cal_id = 0; cal_id < real_cal_num; cal_id++) {
     int x_id = start_index + cal_id;
     int origin_x = (x_id % out_w_block) * OUPUT_UNIT - pad_w;
     int origin_y = (x_id / out_w_block) * OUPUT_UNIT - pad_h;
     int real_x_start = origin_x > 0 ? 0 : -origin_x;
-    int real_x_end = (origin_x + 4) < input_width ? 4 : (input_width - origin_x);
+    int real_x_end = (origin_x + input_unit) < input_width ? input_unit : (input_width - origin_x);
     int real_y_start = origin_y > 0 ? 0 : -origin_y;
-    int real_y_end = (origin_y + 4) < input_height ? 4 : (input_height - origin_y);
+    int real_y_end = (origin_y + input_unit) < input_height ? input_unit : (input_height - origin_y);
 
     int src_plane_offset = ic4 * C4NUM * (origin_y * input_width + origin_x);
     int dst_plane_offset = cal_id * C4NUM;
     for (int ic = 0; ic < ic4; ic++) {
       // clear tmp buffer
-      memset(tmp_data, 0, 4 * 4 * C4NUM * sizeof(float));
+      memset(tmp_data, 0, input_unit * input_unit * C4NUM * sizeof(float));
 
       // get real input block with padding
       int src_ic4_offset = src_plane_offset + ic * C4NUM;
       for (int interval = real_y_start; interval < real_y_end; interval++) {
         int src_y_offset = src_ic4_offset + (interval * input_width + real_x_start) * ic4 * C4NUM;
-        int dst_y_offset = interval * 4 * C4NUM + real_x_start * C4NUM;
+        int dst_y_offset = interval * input_unit * C4NUM + real_x_start * C4NUM;
         for (int j = 0; j < (real_x_end - real_x_start); j++) {
           int src_x_offset = src_y_offset + j * ic4 * C4NUM;
           int dst_x_offset = dst_y_offset + j * C4NUM;
@@ -318,8 +318,8 @@ void Conv3x3Fp32InputTransform(const float *input_data, float *trans_input, floa
       }
 
       // input transform
-      int dst_ic4_offset = dst_plane_offset + ic * 8 * C4NUM;
-      size_t dst_step = ic4 * C4NUM * 8;
+      int dst_ic4_offset = dst_plane_offset + ic * TILE_NUM * C4NUM;
+      size_t dst_step = ic4 * C4NUM * TILE_NUM;
       float *trans_input_ptr = trans_input + dst_ic4_offset;
       Conv3x3Fp32InputUnit(tmp_data, trans_input_ptr, dst_step);
     }
@@ -328,12 +328,13 @@ void Conv3x3Fp32InputTransform(const float *input_data, float *trans_input, floa
 
 void Conv3x3Fp32FilterTransform(float *weight_data, float *trans_weight, int iC4, int output_channel,
                                 int kernel_plane) {
-  int dst_step = iC4 * C4NUM * 8;
+  int input_unit = 4;
+  int dst_step = iC4 * C4NUM * C8NUM;
   for (int o = 0; o < output_channel; o++) {
     int oc8_block_num = o / C8NUM;
     int oc8_block_rem = o % C8NUM;
     int src_oc_offset = o * iC4 * C4NUM * kernel_plane;
-    int dst_oc_offset = oc8_block_num * C8NUM * iC4 * C4NUM * 16 + oc8_block_rem;
+    int dst_oc_offset = oc8_block_num * C8NUM * iC4 * C4NUM * input_unit * input_unit + oc8_block_rem;
     for (int i = 0; i < iC4; i++) {
       float *src_ic4_ptr = weight_data + src_oc_offset + i * kernel_plane * C4NUM;
       float *dst_ic4_ptr = trans_weight + dst_oc_offset + i * C8NUM * C4NUM;
@@ -634,12 +635,12 @@ void Conv3x3Fp32OutputUnit(const float *gemm_out, const float *bias_data, float 
 
     (output_data + i)[0] = d00;
     if (w_not_bound) {
-      (output_data + i + 4)[0] = d01;
+      (output_data + i + C4NUM)[0] = d01;
     }
     if (h_not_bound) {
-      (output_data + i + output_w * 4)[0] = d10;
+      (output_data + i + output_w * C4NUM)[0] = d10;
       if (w_not_bound) {
-        (output_data + i + output_w * 4 + 4)[0] = d11;
+        (output_data + i + output_w * C4NUM + C4NUM)[0] = d11;
       }
     }
   }
@@ -652,15 +653,16 @@ void Conv3x3Fp32OutputTransform(const float *gemm_out, float *out_data, const fl
   int output_w = conv_param->output_w_;
   int output_h = conv_param->output_h_;
   int oc4 = UP_DIV(output_channel, C4NUM);
+  int input_unit = 4;
 
   for (int i = 0; i < real_cal_num; i++) {
     int out_w_index = (start_index + i) % out_w_block;
     int out_h_index = (start_index + i) / out_w_block;
-    int src_tile_offset = i * oc4 * C4NUM * 16;
-    int dst_tile_offset = 4 * (out_w_index * OUPUT_UNIT + out_h_index * OUPUT_UNIT * output_w);
+    int src_tile_offset = i * oc4 * C4NUM * input_unit * input_unit;
+    int dst_tile_offset = C4NUM * (out_w_index * OUPUT_UNIT + out_h_index * OUPUT_UNIT * output_w);
 
     for (int j = 0; j < oc4; j++) {
-      int src_oc4_offset = src_tile_offset + j * 16 * C4NUM;
+      int src_oc4_offset = src_tile_offset + j * input_unit * input_unit * C4NUM;
       int dst_oc4_offset = dst_tile_offset + j * C4NUM * output_h * output_w;
       const float *src_ptr = gemm_out + src_oc4_offset;
       const float *bias_ptr = bias_data + j * C4NUM;
@@ -1369,31 +1371,32 @@ void Conv3x3Uint8InputTransform(const int16_t *input_data, int16_t *trans_input,
   QuantArg quant_arg = conv_param->quant_arg_;
   int input_zp = quant_arg.input_zero_point_;
   int ic8 = UP_DIV(input_channel, C8NUM);
+  int input_unit = 4;
 
   for (int cal_id = 0; cal_id < real_cal_num; cal_id++) {
     int x_id = start_index + cal_id;
     int origin_x = (x_id % out_w_block) * OUPUT_UNIT - pad_w;
     int origin_y = (x_id / out_w_block) * OUPUT_UNIT - pad_h;
     int real_x_start = origin_x > 0 ? 0 : -origin_x;
-    int real_x_end = (origin_x + 4) < input_width ? 4 : (input_width - origin_x);
+    int real_x_end = (origin_x + input_unit) < input_width ? input_unit : (input_width - origin_x);
     int real_y_start = origin_y > 0 ? 0 : -origin_y;
-    int real_y_end = (origin_y + 4) < input_height ? 4 : (input_height - origin_y);
+    int real_y_end = (origin_y + input_unit) < input_height ? input_unit : (input_height - origin_y);
 
     int src_plane_offset = C8NUM * (origin_y * input_width + origin_x);
     int dst_plane_offset = cal_id * C8NUM;
     for (int ic = 0; ic < ic8; ic++) {
       // copy data from origin input to tmp buffer
-      for (int i = 0; i < 16 * 8; i++) tmp_data[i] = input_zp;
+      for (int i = 0; i < input_unit * input_unit * TILE_NUM; i++) tmp_data[i] = input_zp;
 
-      int src_c8_offset = src_plane_offset + ic * 8 * input_height * input_width;
+      int src_c8_offset = src_plane_offset + ic * C8NUM * input_height * input_width;
       for (int j = real_y_start; j < real_y_end; j++) {
-        const int16_t *src = input_data + src_c8_offset + j * 8 * input_width + 8 * real_x_start;
-        int16_t *dst = tmp_data + 8 * 4 * j + 8 * real_x_start;
-        memcpy(dst, src, (real_x_end - real_x_start) * 8 * sizeof(int16_t));
+        const int16_t *src = input_data + src_c8_offset + C8NUM * (j * input_width + real_x_start);
+        int16_t *dst = tmp_data + C8NUM * (C4NUM * j + real_x_start);
+        memcpy(dst, src, (real_x_end - real_x_start) * C8NUM * sizeof(int16_t));
       }
       // input transform
-      int dst_ic8_offset = dst_plane_offset + ic * 8 * C8NUM;
-      size_t dst_step = ic8 * C8NUM * 8;
+      int dst_ic8_offset = dst_plane_offset + ic * TILE_NUM * C8NUM;
+      size_t dst_step = ic8 * C8NUM * TILE_NUM;
       int16_t *trans_input_ptr = trans_input + dst_ic8_offset;
       Conv3x3Uint8InputUnit(tmp_data, trans_input_ptr, dst_step, input_zp);
     }
@@ -1402,15 +1405,16 @@ void Conv3x3Uint8InputTransform(const int16_t *input_data, int16_t *trans_input,
 
 void Conv3x3Int8FilterTransform(const int16_t *weight_data, int16_t *trans_weight, int iC8, int output_channel,
                                 int kernel_plane) {
-  int dst_step = iC8 * C8NUM * 4;
+  int input_unit = 4;
+  int dst_step = iC8 * C8NUM * C4NUM;
   for (int o = 0; o < output_channel; o++) {
     int oc4_block_num = o / C4NUM;
     int oc4_block_rem = o % C4NUM;
     int src_oc_offset = o * iC8 * C8NUM * kernel_plane;
-    int dst_oc_offset = oc4_block_num * C4NUM * iC8 * C8NUM * 16 + oc4_block_rem;
+    int dst_oc_offset = oc4_block_num * C4NUM * iC8 * C8NUM * input_unit * input_unit + oc4_block_rem;
     for (int i = 0; i < iC8; i++) {
       auto src_ic8_ptr = weight_data + src_oc_offset + i * kernel_plane * C8NUM;
-      auto dst_ic8_ptr = trans_weight + dst_oc_offset + i * 4 * C8NUM;
+      auto dst_ic8_ptr = trans_weight + dst_oc_offset + i * C4NUM * C8NUM;
 #ifdef ENABLE_ARM
       int16x8_t g00 = vld1q_s16(src_ic8_ptr);
       int16x8_t g01 = vld1q_s16(src_ic8_ptr + 8);
@@ -1838,12 +1842,12 @@ void Conv3x3Uint8OutputUnit(const int32_t *gemm_out, const int32_t *bias_data, u
 
     (output_data + i)[0] = (uint8_t)d00;
     if (w_not_bound) {
-      (output_data + i + 4)[0] = (uint8_t)d01;
+      (output_data + i + C4NUM)[0] = (uint8_t)d01;
     }
     if (h_not_bound) {
-      (output_data + i + output_w * 4)[0] = (uint8_t)d10;
+      (output_data + i + output_w * C4NUM)[0] = (uint8_t)d10;
       if (w_not_bound) {
-        (output_data + i + output_w * 4 + 4)[0] = (uint8_t)d11;
+        (output_data + i + output_w * C4NUM + C4NUM)[0] = (uint8_t)d11;
       }
     }
   }
@@ -1856,15 +1860,16 @@ void Conv3x3Uint8OutputTransform(const int32_t *gemm_out, uint8_t *out_data, con
   int output_w = conv_param->output_w_;
   int output_h = conv_param->output_h_;
   int oc4 = UP_DIV(output_channel, C4NUM);
+  int input_unit = 4;
 
   for (int i = 0; i < real_cal_num; i++) {
     int out_w_index = (start_index + i) % out_w_block;
     int out_h_index = (start_index + i) / out_w_block;
-    int src_tile_offset = i * oc4 * C4NUM * 16;
+    int src_tile_offset = i * oc4 * C4NUM * input_unit * input_unit;
     int dst_tile_offset = C4NUM * (out_w_index * OUPUT_UNIT + out_h_index * OUPUT_UNIT * output_w);
 
     for (int j = 0; j < oc4; j++) {
-      int src_oc4_offset = src_tile_offset + j * 16 * C4NUM;
+      int src_oc4_offset = src_tile_offset + j * input_unit * input_unit * C4NUM;
       int dst_oc4_offset = dst_tile_offset + j * C4NUM * output_h * output_w;
       const int32_t *src_ptr = gemm_out + src_oc4_offset;
       const int32_t *bias_ptr = bias_data + j * C4NUM;

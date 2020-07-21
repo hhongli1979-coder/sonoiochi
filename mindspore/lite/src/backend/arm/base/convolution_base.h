@@ -61,6 +61,7 @@ class ConvolutionBaseCPUKernel : public LiteKernel {
 
  protected:
   int thread_count_;
+  int tile_num_;
   void *bias_data_;
   void *nhwc4_input_;
   const Context *ctx_;

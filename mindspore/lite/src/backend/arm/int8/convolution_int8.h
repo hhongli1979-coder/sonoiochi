@@ -21,12 +21,18 @@
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 #include "src/backend/arm/base/convolution_base.h"
+#include "src/backend/arm/opclib/optimized_kernel.h"
 
 namespace mindspore::kernel {
+typedef void (*GEMM_FUNC)(uint8_t *dst, const int8_t *src, const int8_t *weight, const int32_t *bias, size_t ksize,
+                          size_t ic4, size_t output_channel, size_t offset, const int32_t *input_sum, size_t act_min,
+                          size_t act_max, size_t out_zp, size_t out_multiplier, size_t shift_before,
+                          size_t shift_after);
+
 class ConvolutionInt8CPUKernel : public ConvolutionBaseCPUKernel {
  public:
   ConvolutionInt8CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                            const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
+                           const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
       : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx) {};
   ~ConvolutionInt8CPUKernel() override {
     free(packed_weight_);
@@ -40,14 +46,17 @@ class ConvolutionInt8CPUKernel : public ConvolutionBaseCPUKernel {
   int ReSize() override;
   int Run() override;
   void InitTmpBuffer();
+  void CheckSupportOptimize();
   int RunImpl(int task_id);
 
  private:
+  bool support_optimize_ = true;
   int8_t *packed_weight_;
   int8_t *packed_input_;
   int32_t *input_sum_;
   int32_t *tmp_dst_;
   uint8_t *tmp_out_;
+  GEMM_FUNC gemm_func_ = nullptr;
 };
 }  // namespace mindspore::kernel
 

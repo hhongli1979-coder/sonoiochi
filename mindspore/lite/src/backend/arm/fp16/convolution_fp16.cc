@@ -28,6 +28,27 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Conv2D;
 
 namespace mindspore::kernel {
+void ConvolutionFP16CPUKernel::CheckSupportOptimize() {
+  // todo
+  tile_num_ = 16;
+//  gemm_func_ = IndirectGemmFp16_16x8;
+
+#ifdef __aarch64__
+  void *optimize_op_handler = OptimizeModule::GetInstance()->optimized_op_handler_;
+  if (optimize_op_handler != nullptr) {
+    dlerror();
+    *(void **)(&gemm_func_) = dlsym(optimize_op_handler, "IndirectGemmFp16_16x8_handler");
+    auto dlopen_error = dlerror();
+    if (dlopen_error != nullptr) {
+      MS_LOG(ERROR) << "load gemm func failed! " << dlopen_error << ".";
+      support_fp16_ = false;
+    }
+  } else {
+    support_fp16_ = false;
+  }
+#endif
+}
+
 int ConvolutionFP16CPUKernel::Init() {
   ConvolutionBaseCPUKernel::Init();
   int tile_num = 8;
