@@ -52,7 +52,7 @@ int DeConvolutionCPUKernel::InitWeightBias() {
     bias_ptr_ = (float *)malloc(UP_ROUND(conv_param_->output_channel_, C4NUM) * sizeof(float));
     if (bias_ptr_ == nullptr) {
       MS_LOG(ERROR) << "deconv malloc bias_ptr_ error!";
-      return -1;
+      return RET_ERROR;
     }
     memset(bias_ptr_, 0, UP_ROUND(conv_param_->output_channel_, C4NUM) * sizeof(float));
     memcpy(bias_ptr_, inputs_[2]->Data(), conv_param_->output_channel_ * sizeof(float));
@@ -65,7 +65,7 @@ int DeConvolutionCPUKernel::InitWeightBias() {
                             UP_ROUND(conv_param_->input_channel_, C4NUM) * sizeof(float);
   weight_ptr_ = (float *)malloc(weight_pack_size);
   if (weight_ptr_ == nullptr) {
-    MS_LOG(ERROR) << "Conv1x1 Malloc weight_ptr_ error!";
+    MS_LOG(ERROR) << "deconv malloc weight_ptr_ error!";
     return RET_ERROR;
   }
   memset(weight_ptr_, 0, weight_pack_size);

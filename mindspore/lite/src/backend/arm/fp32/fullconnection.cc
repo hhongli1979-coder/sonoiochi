@@ -46,12 +46,8 @@ int FullconnectionCPUKernel::Run() {
     RowMajor2Row8Major(b_ptr, b_r8_ptr_, fc_param_->deep_, fc_param_->col_);
   }
 
-#if defined(MS_USE_NEON)
-  MatMulFloatNeon64(a_c8_ptr_, b_r8_ptr_, c_c8x8_ptr_, bias_ptr, fc_param->maxf_, fc_param->minf_, fc_param->deep_,
-                    fc_pfaram->row_8_, fc_param->col_8_);
-#else
-  fc(a_c8_ptr_, b_r8_ptr_, bias_ptr, c_c8x8_ptr_, fc_param_);
-#endif
+  MatMulFloatNeon64(a_c8_ptr_, b_r8_ptr_, c_c8x8_ptr_, bias_ptr, fc_param_->maxf_, fc_param_->minf_, fc_param_->deep_,
+                    fc_param_->row_8_, fc_param_->col_8_);
 
   RowCol8x8Major2RowMajor(c_c8x8_ptr_, output_ptr, fc_param_->row_, fc_param_->col_);
   return RET_OK;
@@ -59,8 +55,8 @@ int FullconnectionCPUKernel::Run() {
 
 int FullconnectionCPUKernel::Init() {
   fc_param_->row_ = (inputs_[0]->shape())[0];
-  fc_param_->col_ = (inputs_[1]->shape())[1];
-  fc_param_->deep_ = (inputs_[1]->shape())[0];
+  fc_param_->col_ = (inputs_[1]->shape())[0];
+  fc_param_->deep_ = (inputs_[1]->shape())[1];
 
   fc_param_->row_8_ = UP_ROUND(fc_param_->row_, 8);
   fc_param_->col_8_ = UP_ROUND(fc_param_->col_, 8);
