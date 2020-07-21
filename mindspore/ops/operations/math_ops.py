@@ -26,7 +26,7 @@ from ..._checkparam import Rel
 from ...common import dtype as mstype
 from ...common.tensor import Tensor
 from .._utils import get_broadcast_shape
-from ..primitive import PrimitiveWithInfer, prim_attr_register, _run_op
+from ..primitive import PrimitiveWithInfer, prim_attr_register, support_dyn_shape, _run_op
 
 
 def _infer_shape_reduce(x, axis, keep_dims, prim_name):
@@ -1010,6 +1010,7 @@ class InplaceSub(PrimitiveWithInfer):
         return x_shape
 
 
+@support_dyn_shape
 class Sub(_MathBinaryOp):
     """
     Subtracts the second input tensor from the first input tensor element-wise.

@@ -66,6 +66,8 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimBroadcastShape, {InferImplBroadCastShape, true}},
     {prim::kPrimShape, {InferImplShape, true}},
     {prim::kPrimPack, {InferImplPack, true}},
+    {prim::kPrimUnique, {InferImplUnique, true}},
+    {prim::kPrimUniqueGrad, {InferImplUniqueGrad, true}},
     // Structure
     {prim::kPrimMakeTuple, {InferImplMakeTuple, true}},
     {prim::kPrimMakeList, {InferImplMakeList, true}},
@@ -149,6 +151,27 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
 
 using mindspore::parse::PyObjectWrapper;
 
+namespace {
+void CheckDynamicShape(const PrimitivePtr &prim, const AbstractBasePtrList &args) {
+  // if this primitive support dynamic shape, do not check it
+  if (DynShapePrimSet::GetInstance().ContainsPrim(prim->name())) {
+    return;
+  }
+
+  for (size_t i = 0; i < args.size(); ++i) {
+    auto arg = args[i];
+    if (arg == nullptr || !arg->isa<AbstractTensor>()) {
+      continue;
+    }
+    auto abs_tensor = arg->cast<AbstractTensorPtr>();
+    auto &shape = abs_tensor->shape()->shape();
+    if (std::any_of(shape.begin(), shape.end(), [](int v) { return v <= Shape::SHP_ANY; })) {
+      MS_EXCEPTION(ValueError) << "Argument " << i << " of primitive " << prim->name() << " has dynamic shape.";
+    }
+  }
+}
+}  // namespace
+
 EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args) {
   if (prim_ != prim::kPrimMakeTuple && prim_ != prim::kPrimSwitch) {
     auto ret_abstract = AbstractEval(args);
@@ -157,6 +180,7 @@ EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
       return ret_abstract;
     }
   }
+  CheckDynamicShape(prim_, args);
   prim_->BeginRecordAddAttr();
   AbstractBasePtr abs_base = eval_impl_(engine, prim_, args);
   prim_->EndRecordAddAttr();
@@ -521,6 +545,8 @@ EvalResultPtr PythonPrimEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abs
     return ret_abstract;
   }
   MS_LOG(DEBUG) << "Eval for:" << prim_py_->ToString();
+
+  CheckDynamicShape(prim_py_, args);
 
   const auto &iter = cache_->find(args);
   if (iter != cache_->end()) {

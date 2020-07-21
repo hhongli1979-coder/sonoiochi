@@ -22,6 +22,7 @@ from .._c_expression import Primitive_, real_run_op, prim_type
 from .._c_expression import signature_rw as sig_rw
 from .._c_expression import signature_kind as sig_kind
 from .._c_expression import signature_dtype as sig_dtype
+from .._c_expression import register_dynamic_shape_prim
 
 
 class Primitive(Primitive_):
@@ -365,3 +366,10 @@ def _run_op(obj, op_name, args):
     if len(output) == 1:
         output = output[0]
     return output
+
+
+def support_dyn_shape(cls):
+    """class decorator for registering dynamic shape primitive"""
+    if issubclass(cls, Primitive):
+        register_dynamic_shape_prim(cls.__name__)
+    return cls

@@ -17,7 +17,7 @@
 
 from ..._c_expression import signature_rw as sig_rw
 from ..._c_expression import signature_kind as sig_kind
-from ..primitive import Primitive, PrimitiveWithInfer, prim_attr_register
+from ..primitive import Primitive, PrimitiveWithInfer, prim_attr_register, support_dyn_shape
 from ..._checkparam import Validator as validator, Rel
 from .._utils import get_concat_offset
 from ...common import dtype as mstype
@@ -166,6 +166,7 @@ class BinaryCrossEntropyGrad(PrimitiveWithInfer):
         return x_type
 
 
+@support_dyn_shape
 class ConcatOffset(PrimitiveWithInfer):
     """primitive for computing Concat's gradient."""
 
@@ -405,6 +406,32 @@ class FusedBatchNormGrad(Primitive):
 
     def __call__(self, dy, x, scale, save_mean, save_inv_variance):
         raise NotImplementedError
+
+
+class UniqueGrad(Primitive):
+    """Gradients of Unique operation."""
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=['dy', 'y'], outputs=['dx'])
+
+    def __call__(self, dy, x, scale, save_mean, save_inv_variance):
+        raise NotImplementedError
+
+
+class UnsortedSegmentSumGrad(PrimitiveWithInfer):
+    """Gradients of UnsortedSegmentSum operation."""
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=['grads', 'ids'], outputs=['y'])
+
+    def infer_shape(self, grads, ids):
+        return ids + grads[len(ids):]
+
+    def infer_dtype(self, grads, ids):
+        return grads
+
 
 class BNTrainingReduceGrad(PrimitiveWithInfer):
     """Gradients of FusedBatchNorm operation."""
@@ -1312,6 +1339,7 @@ class MirrorPadGrad(PrimitiveWithInfer):
                 'value': None}
 
 
+@support_dyn_shape
 class EmbeddingLookupCommGrad(PrimitiveWithInfer):
     """
     Perform the gradient for the communication part of EmbeddingLookup operator.
