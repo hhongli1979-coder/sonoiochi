@@ -164,6 +164,7 @@ class WideDeepModel(nn.Cell):
         self.wide_w = var_map["Wide_w"]
         self.wide_b = var_map["Wide_b"]
         self.embedding_table = var_map["V_l2"]
+        self.relu = P.ReLU()
         self.dense_layer_1 = DenseLayer(self.all_dim_list[0],
                                         self.all_dim_list[1],
                                         self.weight_bias_init,
@@ -228,6 +229,7 @@ class WideDeepModel(nn.Cell):
         deep_id_embs = self.deep_embeddinglookup(self.embedding_table, id_hldr)
         vx = self.deep_mul(deep_id_embs, mask)
         deep_in = self.deep_reshape(vx, (-1, self.field_size * self.emb_dim))
+        deep_in = self.relu(deep_in)
         deep_in = self.dense_layer_1(deep_in)
         deep_in = self.dense_layer_2(deep_in)
         deep_in = self.dense_layer_3(deep_in)
@@ -316,14 +318,14 @@ class TrainStepWrap(nn.Cell):
         if host_device_mix and is_auto_parallel:
             self.optimizer_d = LazyAdam(
                 self.weights_d, learning_rate=3.5e-4, eps=1e-8, loss_scale=sens)
-            self.optimizer_w = FTRL(learning_rate=5e-2, params=self.weights_w,
+            self.optimizer_w = FTRL(learning_rate=5e-1, params=self.weights_w,
                                     l1=1e-8, l2=1e-8, initial_accum=1.0, loss_scale=sens)
             self.optimizer_w.sparse_opt.add_prim_attr("primitive_target", "CPU")
             self.optimizer_d.sparse_opt.add_prim_attr("primitive_target", "CPU")
         else:
             self.optimizer_d = Adam(
                 self.weights_d, learning_rate=3.5e-4, eps=1e-8, loss_scale=sens)
-            self.optimizer_w = FTRL(learning_rate=5e-2, params=self.weights_w,
+            self.optimizer_w = FTRL(learning_rate=5e-1, params=self.weights_w,
                                     l1=1e-8, l2=1e-8, initial_accum=1.0, loss_scale=sens)
         self.hyper_map = C.HyperMap()
         self.grad_w = C.GradOperation('grad_w', get_by_list=True,
