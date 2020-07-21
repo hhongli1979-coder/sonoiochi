@@ -47,4 +47,4 @@ __all__ = [
     'zeros_like',
     'ones_like',
     'zip_operation',
-    'clip_by_value']
+    'clip_by_value',]

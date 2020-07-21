@@ -21,7 +21,7 @@
 
 #include "tools/converter/proto/onnx.pb.h"
 #include "src/anf_importer/anf_importer.h"
-#include "pipeline/static_analysis/abstract_base.h"
+#include "abstract/abstract_value.h"
 
 namespace mindspore::lite {
 class AnfImporterFromProtobuf : public AnfImporter {

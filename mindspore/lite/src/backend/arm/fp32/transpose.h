@@ -20,7 +20,7 @@
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 #include "src/kernel_factory.h"
-#include "session/anf_runtime_algorithm.h"
+#include "backend/session/anf_runtime_algorithm.h"
 
 namespace mindspore::kernel {
 namespace {

@@ -14,11 +14,12 @@
  * limitations under the License.
  */
 
-#include "operator/ops.h"
+#include "schema/inner/model_generated.h"
+#include "frontend/operator/ops.h"
 #include "src/param_value_lite.h"
 #include "import_from_meta_graphT.h"
 #include "utils/log_adapter.h"
-#include "pipeline/static_analysis/abstract_base.h"
+#include "abstract/abstract_value.h"
 #include "src/anf_importer/primitive_value.h"
 #include "include/errorcode.h"
 #include "src/ops/ops.h"

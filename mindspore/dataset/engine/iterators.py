@@ -17,7 +17,9 @@
 from abc import abstractmethod
 import copy
 import weakref
+import numpy as np
 
+from mindspore.common.tensor import Tensor
 from mindspore._c_dataengine import DEPipeline
 from mindspore._c_dataengine import OpName
 
@@ -38,13 +40,13 @@ def _cleanup():
 
 def alter_tree(node):
     """Traversing the python Dataset tree/graph to perform some alteration to some specific nodes."""
-    if not node.input:
+    if not node.children:
         return _alter_node(node)
 
     converted_children = []
-    for input_op in node.input:
+    for input_op in node.children:
         converted_children.append(alter_tree(input_op))
-    node.input = converted_children
+    node.children = converted_children
     return _alter_node(node)
 
 
@@ -86,14 +88,14 @@ class Iterator:
 
     def __is_tree_node(self, node):
         """Check if a node is tree node."""
-        if not node.input:
-            if len(node.output) > 1:
+        if not node.children:
+            if len(node.parent) > 1:
                 return False
 
-        if len(node.output) > 1:
+        if len(node.parent) > 1:
             return False
 
-        for input_node in node.input:
+        for input_node in node.children:
             cls = self.__is_tree_node(input_node)
             if not cls:
                 return False
@@ -171,20 +173,21 @@ class Iterator:
 
     # Convert python node into C node and add to C layer execution tree in postorder traversal.
     def __convert_node_postorder(self, node):
+        self.check_node_type(node)
         op_type = self.__get_dataset_type(node)
-        c_node = self.depipeline.AddNodeToTree(op_type, node.get_args())
+        c_nodes = self.depipeline.AddNodeToTree(op_type, node.get_args())
 
-        for py_child in node.input:
+        for py_child in node.children:
             c_child = self.__convert_node_postorder(py_child)
-            self.depipeline.AddChildToParentNode(c_child, c_node)
+            self.depipeline.AddChildToParentNode(c_child, c_nodes["bottom"])
 
-        return c_node
+        return c_nodes["top"]
 
     def __batch_node(self, dataset, level):
         """Recursively get batch node in the dataset tree."""
         if isinstance(dataset, de.BatchDataset):
             return
-        for input_op in dataset.input:
+        for input_op in dataset.children:
             self.__batch_node(input_op, level + 1)
 
     @staticmethod
@@ -194,11 +197,11 @@ class Iterator:
         ptr = hex(id(dataset))
         for _ in range(level):
             logger.info("\t", end='')
-        if not dataset.input:
+        if not dataset.children:
             logger.info("-%s (%s)", name, ptr)
         else:
             logger.info("+%s (%s)", name, ptr)
-        for input_op in dataset.input:
+        for input_op in dataset.children:
             Iterator.__print_local(input_op, level + 1)
 
     def print(self):
@@ -222,6 +225,10 @@ class Iterator:
         self._index += 1
         return data
 
+    @abstractmethod
+    def check_node_type(self, node):
+        pass
+
     def get_output_shapes(self):
         return [t for t in self.depipeline.GetOutputShapes()]
 
@@ -243,11 +250,27 @@ class Iterator:
     def __deepcopy__(self, memo):
         return self
 
+class SaveOp(Iterator):
+    """
+    The derived class of Iterator with dict type.
+    """
+    def get_next(self):
+        pass
+
+    def check_node_type(self, node):
+        if isinstance(node, (de.ShuffleDataset, de.RepeatDataset, de.BatchDataset)):
+            logger.warning("Used shuffle, repeat, batch before save operator.")
+
+    def save(self, file_names, file_type):
+        return self.depipeline.SaveDataset(file_names, file_type)
+
 
 class DictIterator(Iterator):
     """
     The derived class of Iterator with dict type.
     """
+    def check_node_type(self, node):
+        pass
 
     def __iter__(self):
         return self
@@ -267,6 +290,8 @@ class TupleIterator(Iterator):
     """
     The derived class of Iterator with list type.
     """
+    def check_node_type(self, node):
+        pass
 
     def __init__(self, dataset, columns=None):
         if columns is not None:
@@ -287,3 +312,32 @@ class TupleIterator(Iterator):
         """
 
         return [t.as_array() for t in self.depipeline.GetNextAsList()]
+
+
+class DummyIterator():
+    """
+    A DummyIterator only work when env MS_ROLE="MS_PSERVER" or MS_ROLE="MS_SCHED"
+    """
+    def __init__(self, dataset, mode):
+        self.mode = mode
+        self.shapes = dataset.output_shapes()
+        self.types = dataset.output_types()
+        self.fetched_first = False
+
+    def __get_tensor(self):
+        tensor_row = []
+        for np_shape, np_type in zip(self.shapes, self.types):
+            input_np = np.zeros(np_shape, np_type)
+            tensor = Tensor(input_np)
+            tensor_row.append(tensor)
+        return tensor_row
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        if self.mode == "tuple":
+            if not self.fetched_first:
+                self.fetched_first = True
+                return self.__get_tensor()
+        raise StopIteration()

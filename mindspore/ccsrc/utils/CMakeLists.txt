@@ -6,9 +6,8 @@ if (NOT ENABLE_GE)
 endif ()
 
 file(GLOB_RECURSE _UTILS_LITE_SRC_FILES
-        ./importer/anf_converter.cc
-        ./importer/anf_model_parser.cc
-	    ./lite/*.cc
+        ./load_onnx/anf_converter.cc
+        ./load_onnx/anf_model_parser.cc
         )
 list(REMOVE_ITEM _UTILS_SRC_LIST ${_UTILS_LITE_SRC_FILES})
 

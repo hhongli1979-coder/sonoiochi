@@ -40,12 +40,14 @@ Examples:
         >>> dataset = dataset.map(input_columns="image", operations=transforms_list)
         >>> dataset = dataset.map(input_columns="label", operations=onehot_op)
 """
+import numbers
 import mindspore._c_dataengine as cde
 
 from .utils import Inter, Border
 from .validators import check_prob, check_crop, check_resize_interpolation, check_random_resize_crop, \
-    check_normalize_c, check_random_crop, check_random_color_adjust, check_random_rotation, \
-    check_resize, check_rescale, check_pad, check_cutout, check_uniform_augment_cpp, check_bounding_box_augment_cpp
+    check_normalize_c, check_random_crop, check_random_color_adjust, check_random_rotation, check_range, \
+    check_resize, check_rescale, check_pad, check_cutout, check_uniform_augment_cpp, check_bounding_box_augment_cpp, \
+    check_random_select_subpolicy_op, check_auto_contrast, FLOAT_MAX_INTEGER
 
 DE_C_INTER_MODE = {Inter.NEAREST: cde.InterpolationMode.DE_INTER_NEAREST_NEIGHBOUR,
                    Inter.LINEAR: cde.InterpolationMode.DE_INTER_LINEAR,
@@ -55,6 +57,43 @@ DE_C_BORDER_TYPE = {Border.CONSTANT: cde.BorderType.DE_BORDER_CONSTANT,
                     Border.EDGE: cde.BorderType.DE_BORDER_EDGE,
                     Border.REFLECT: cde.BorderType.DE_BORDER_REFLECT,
                     Border.SYMMETRIC: cde.BorderType.DE_BORDER_SYMMETRIC}
+
+
+def parse_padding(padding):
+    if isinstance(padding, numbers.Number):
+        padding = [padding] * 4
+    if len(padding) == 2:
+        left = right = padding[0]
+        top = bottom = padding[1]
+        padding = (left, top, right, bottom,)
+    if isinstance(padding, list):
+        padding = tuple(padding)
+    return padding
+
+
+class AutoContrast(cde.AutoContrastOp):
+    """
+    Apply auto contrast on input image.
+
+    Args:
+        cutoff (float, optional): Percent of pixels to cut off from the histogram (default=0.0).
+        ignore (int or sequence, optional): Pixel values to ignore (default=None).
+    """
+
+    @check_auto_contrast
+    def __init__(self, cutoff=0.0, ignore=None):
+        if ignore is None:
+            ignore = []
+        if isinstance(ignore, int):
+            ignore = [ignore]
+        super().__init__(cutoff, ignore)
+
+
+class Invert(cde.InvertOp):
+    """
+    Apply invert on input image in RGB mode.
+    does not have input arguments.
+    """
 
 
 class Decode(cde.DecodeOp):
@@ -136,22 +175,28 @@ class RandomCrop(cde.RandomCropOp):
 
     @check_random_crop
     def __init__(self, size, padding=None, pad_if_needed=False, fill_value=0, padding_mode=Border.CONSTANT):
+        if isinstance(size, int):
+            size = (size, size)
+        if padding is None:
+            padding = (0, 0, 0, 0)
+        else:
+            padding = parse_padding(padding)
+        if isinstance(fill_value, int):  # temporary fix
+            fill_value = tuple([fill_value] * 3)
+        border_type = DE_C_BORDER_TYPE[padding_mode]
+
         self.size = size
         self.padding = padding
         self.pad_if_needed = pad_if_needed
         self.fill_value = fill_value
         self.padding_mode = padding_mode.value
-        if padding is None:
-            padding = (0, 0, 0, 0)
-        if isinstance(fill_value, int):  # temporary fix
-            fill_value = tuple([fill_value] * 3)
-        border_type = DE_C_BORDER_TYPE[padding_mode]
+
         super().__init__(*size, *padding, border_type, pad_if_needed, *fill_value)
 
 
 class RandomCropWithBBox(cde.RandomCropWithBBoxOp):
     """
-    Crop the input image at a random location and adjust bounding boxes for crop area
+    Crop the input image at a random location and adjust bounding boxes accordingly.
 
     Args:
         size (int or sequence): The output size of the cropped image.
@@ -184,16 +229,23 @@ class RandomCropWithBBox(cde.RandomCropWithBBoxOp):
 
     @check_random_crop
     def __init__(self, size, padding=None, pad_if_needed=False, fill_value=0, padding_mode=Border.CONSTANT):
+        if isinstance(size, int):
+            size = (size, size)
+        if padding is None:
+            padding = (0, 0, 0, 0)
+        else:
+            padding = parse_padding(padding)
+
+        if isinstance(fill_value, int):  # temporary fix
+            fill_value = tuple([fill_value] * 3)
+        border_type = DE_C_BORDER_TYPE[padding_mode]
+
         self.size = size
         self.padding = padding
         self.pad_if_needed = pad_if_needed
         self.fill_value = fill_value
         self.padding_mode = padding_mode.value
-        if padding is None:
-            padding = (0, 0, 0, 0)
-        if isinstance(fill_value, int):  # temporary fix
-            fill_value = tuple([fill_value] * 3)
-        border_type = DE_C_BORDER_TYPE[padding_mode]
+
         super().__init__(*size, *padding, border_type, pad_if_needed, *fill_value)
 
 
@@ -202,7 +254,7 @@ class RandomHorizontalFlip(cde.RandomHorizontalFlipOp):
     Flip the input image horizontally, randomly with a given probability.
 
     Args:
-        prob (float): Probability of the image being flipped (default=0.5).
+        prob (float, optional): Probability of the image being flipped (default=0.5).
     """
 
     @check_prob
@@ -213,11 +265,10 @@ class RandomHorizontalFlip(cde.RandomHorizontalFlipOp):
 
 class RandomHorizontalFlipWithBBox(cde.RandomHorizontalFlipWithBBoxOp):
     """
-    Flip the input image horizontally, randomly with a given probability.
-    Maintains data integrity by also flipping bounding boxes in an object detection pipeline.
+    Flip the input image horizontally, randomly with a given probability and adjust bounding boxes accordingly.
 
     Args:
-        prob (float): Probability of the image being flipped (default=0.5).
+        prob (float, optional): Probability of the image being flipped (default=0.5).
     """
 
     @check_prob
@@ -231,7 +282,7 @@ class RandomVerticalFlip(cde.RandomVerticalFlipOp):
     Flip the input image vertically, randomly with a given probability.
 
     Args:
-        prob (float): Probability of the image being flipped (default=0.5).
+        prob (float, optional): Probability of the image being flipped (default=0.5).
     """
 
     @check_prob
@@ -242,7 +293,7 @@ class RandomVerticalFlip(cde.RandomVerticalFlipOp):
 
 class RandomVerticalFlipWithBBox(cde.RandomVerticalFlipWithBBoxOp):
     """
-    Flip the input image vertically, randomly with a given probability and adjust bounding boxes as well
+    Flip the input image vertically, randomly with a given probability and adjust bounding boxes accordingly.
 
     Args:
         prob (float, optional): Probability of the image being flipped (default=0.5).
@@ -256,8 +307,7 @@ class RandomVerticalFlipWithBBox(cde.RandomVerticalFlipWithBBoxOp):
 
 class BoundingBoxAugment(cde.BoundingBoxAugmentOp):
     """
-    Apply a given image transform on a random selection of bounding box regions
-    of a given image.
+    Apply a given image transform on a random selection of bounding box regions of a given image.
 
     Args:
         transform: C++ transformation function to be applied on random selection
@@ -265,6 +315,7 @@ class BoundingBoxAugment(cde.BoundingBoxAugmentOp):
         ratio (float, optional): Ratio of bounding boxes to apply augmentation on.
             Range: [0,1] (default=0.3).
     """
+
     @check_bounding_box_augment_cpp
     def __init__(self, transform, ratio=0.3):
         self.ratio = ratio
@@ -302,9 +353,39 @@ class Resize(cde.ResizeOp):
             super().__init__(*size, interpoltn)
 
 
+class ResizeWithBBox(cde.ResizeWithBBoxOp):
+    """
+    Resize the input image to the given size and adjust bounding boxes accordingly.
+
+    Args:
+        size (int or sequence): The output size of the resized image.
+            If size is an int, smaller edge of the image will be resized to this value with
+            the same image aspect ratio.
+            If size is a sequence of length 2, it should be (height, width).
+        interpolation (Inter mode, optional): Image interpolation mode (default=Inter.LINEAR).
+            It can be any of [Inter.LINEAR, Inter.NEAREST, Inter.BICUBIC].
+
+            - Inter.LINEAR, means interpolation method is bilinear interpolation.
+
+            - Inter.NEAREST, means interpolation method is nearest-neighbor interpolation.
+
+            - Inter.BICUBIC, means interpolation method is bicubic interpolation.
+    """
+
+    @check_resize_interpolation
+    def __init__(self, size, interpolation=Inter.LINEAR):
+        self.size = size
+        self.interpolation = interpolation
+        interpoltn = DE_C_INTER_MODE[interpolation]
+        if isinstance(size, int):
+            super().__init__(size, interpolation=interpoltn)
+        else:
+            super().__init__(*size, interpoltn)
+
+
 class RandomResizedCropWithBBox(cde.RandomCropAndResizeWithBBoxOp):
     """
-    Crop the input image to a random size and aspect ratio and adjust the Bounding Boxes accordingly
+    Crop the input image to a random size and aspect ratio and adjust bounding boxes accordingly.
 
     Args:
         size (int or sequence): The size of the output image.
@@ -326,9 +407,12 @@ class RandomResizedCropWithBBox(cde.RandomCropAndResizeWithBBoxOp):
         max_attempts (int, optional): The maximum number of attempts to propose a valid
             crop_area (default=10). If exceeded, fall back to use center_crop instead.
     """
+
     @check_random_resize_crop
     def __init__(self, size, scale=(0.08, 1.0), ratio=(3. / 4., 4. / 3.),
                  interpolation=Inter.BILINEAR, max_attempts=10):
+        if isinstance(size, int):
+            size = (size, size)
         self.size = size
         self.scale = scale
         self.ratio = ratio
@@ -366,6 +450,8 @@ class RandomResizedCrop(cde.RandomCropAndResizeOp):
     @check_random_resize_crop
     def __init__(self, size, scale=(0.08, 1.0), ratio=(3. / 4., 4. / 3.),
                  interpolation=Inter.BILINEAR, max_attempts=10):
+        if isinstance(size, int):
+            size = (size, size)
         self.size = size
         self.scale = scale
         self.ratio = ratio
@@ -387,6 +473,8 @@ class CenterCrop(cde.CenterCropOp):
 
     @check_crop
     def __init__(self, size):
+        if isinstance(size, int):
+            size = (size, size)
         self.size = size
         super().__init__(*size)
 
@@ -412,11 +500,25 @@ class RandomColorAdjust(cde.RandomColorAdjustOp):
 
     @check_random_color_adjust
     def __init__(self, brightness=(1, 1), contrast=(1, 1), saturation=(1, 1), hue=(0, 0)):
+        brightness = self.expand_values(brightness)
+        contrast = self.expand_values(contrast)
+        saturation = self.expand_values(saturation)
+        hue = self.expand_values(hue, center=0, bound=(-0.5, 0.5), non_negative=False)
+
         self.brightness = brightness
         self.contrast = contrast
         self.saturation = saturation
         self.hue = hue
+
         super().__init__(*brightness, *contrast, *saturation, *hue)
+
+    def expand_values(self, value, center=1, bound=(0, FLOAT_MAX_INTEGER), non_negative=True):
+        if isinstance(value, numbers.Number):
+            value = [center - value, center + value]
+            if non_negative:
+                value[0] = max(0, value[0])
+            check_range(value, bound)
+        return (value[0], value[1])
 
 
 class RandomRotation(cde.RandomRotationOp):
@@ -455,6 +557,8 @@ class RandomRotation(cde.RandomRotationOp):
         self.expand = expand
         self.center = center
         self.fill_value = fill_value
+        if isinstance(degrees, numbers.Number):
+            degrees = (-degrees, degrees)
         if center is None:
             center = (-1, -1)
         if isinstance(fill_value, int):  # temporary fix
@@ -482,6 +586,27 @@ class Rescale(cde.RescaleOp):
 class RandomResize(cde.RandomResizeOp):
     """
     Tensor operation to resize the input image using a randomly selected interpolation mode.
+
+    Args:
+        size (int or sequence): The output size of the resized image.
+            If size is an int, smaller edge of the image will be resized to this value with
+            the same image aspect ratio.
+            If size is a sequence of length 2, it should be (height, width).
+    """
+
+    @check_resize
+    def __init__(self, size):
+        self.size = size
+        if isinstance(size, int):
+            super().__init__(size)
+        else:
+            super().__init__(*size)
+
+
+class RandomResizeWithBBox(cde.RandomResizeWithBBoxOp):
+    """
+    Tensor operation to resize the input image using a randomly selected interpolation mode and adjust
+    bounding boxes accordingly.
 
     Args:
         size (int or sequence): The output size of the resized image.
@@ -533,6 +658,8 @@ class RandomCropDecodeResize(cde.RandomCropDecodeResizeOp):
     @check_random_resize_crop
     def __init__(self, size, scale=(0.08, 1.0), ratio=(3. / 4., 4. / 3.),
                  interpolation=Inter.BILINEAR, max_attempts=10):
+        if isinstance(size, int):
+            size = (size, size)
         self.size = size
         self.scale = scale
         self.ratio = ratio
@@ -572,12 +699,14 @@ class Pad(cde.PadOp):
 
     @check_pad
     def __init__(self, padding, fill_value=0, padding_mode=Border.CONSTANT):
-        self.padding = padding
-        self.fill_value = fill_value
-        self.padding_mode = padding_mode
+        padding = parse_padding(padding)
         if isinstance(fill_value, int):  # temporary fix
             fill_value = tuple([fill_value] * 3)
         padding_mode = DE_C_BORDER_TYPE[padding_mode]
+
+        self.padding = padding
+        self.fill_value = fill_value
+        self.padding_mode = padding_mode
         super().__init__(*padding, padding_mode, *fill_value)
 
 
@@ -606,3 +735,9 @@ class UniformAugment(cde.UniformAugOp):
         self.operations = operations
         self.num_ops = num_ops
         super().__init__(operations, num_ops)
+
+
+class RandomSelectSubpolicy(cde.RandomSelectSubpolicyOp):
+    @check_random_select_subpolicy_op
+    def __init__(self, policy):
+        super().__init__(policy)

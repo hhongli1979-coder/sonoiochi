@@ -15,7 +15,7 @@
  */
 #include "src/backend/arm/fp32/where.h"
 #include "schema/model_generated.h"
-#include "session/anf_runtime_algorithm.h"
+#include "backend/session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/where.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"

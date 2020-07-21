@@ -22,7 +22,7 @@
 #include "ir/func_graph.h"
 #include "ir/anf.h"
 #include "include/model.h"
-#include "ir/base.h"
+#include "base/base.h"
 #include "src/param_value_lite.h"
 
 namespace mindspore {

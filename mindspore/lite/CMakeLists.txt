@@ -7,9 +7,11 @@ endif ()
 
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17")
 set(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../..)
-set(SRC_DIR ${TOP_DIR}/mindspore/ccsrc)
+set(CORE_DIR ${TOP_DIR}/mindspore/core)
+set(CCSRC_DIR ${TOP_DIR}/mindspore/ccsrc)
 include_directories(${TOP_DIR})
-include_directories(${SRC_DIR})
+include_directories(${CORE_DIR})
+include_directories(${CCSRC_DIR})
 include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 include_directories(${TOP_DIR}/third_party)
 include_directories(${TOP_DIR}/third_party/flatbuffers/include)
@@ -74,43 +76,53 @@ if (BUILD_DEVICE)
 endif()
 
 add_library(anf_mid_ OBJECT
-        ${SRC_DIR}/gvar/typeid_manager.cc
-        ${SRC_DIR}/gvar/logging_level.cc
-        ${SRC_DIR}/ir/meta_tensor.cc
-        ${SRC_DIR}/ir/lite/dtype/type_extends.cc
-        ${SRC_DIR}/ir/lite/dtype_extends.cc
-        ${SRC_DIR}/ir/dtype/container.cc
-        ${SRC_DIR}/ir/dtype/number.cc
-        ${SRC_DIR}/ir/dtype/type.cc
-        ${SRC_DIR}/ir/dtype/empty.cc
-        ${SRC_DIR}/ir/dtype/ref.cc
-        ${SRC_DIR}/ir/anf.cc
-        ${SRC_DIR}/ir/base.cc
-        ${SRC_DIR}/ir/dtype.cc
-        ${SRC_DIR}/ir/named.cc
-        ${SRC_DIR}/ir/value.cc
-        ${SRC_DIR}/utils/log_adapter.cc
-        ${SRC_DIR}/debug/info.cc
-        ${SRC_DIR}/debug/trace_base.cc
-        ${SRC_DIR}/debug/trace_info.cc
-        ${SRC_DIR}/debug/label.cc
-        ${SRC_DIR}/operator/ops.cc
-        ${SRC_DIR}/operator/lite/ops_extends.cc
-        ${SRC_DIR}/pybind_api/export_flags.cc
-        ${SRC_DIR}/ir/lite/anf_extends.cc
-        ${SRC_DIR}/ir/lite/meta_tensor_extends.cc
-        ${SRC_DIR}/ir/lite/named_extends.cc
-        ${SRC_DIR}/ir/lite/value_extends.cc
-        ${SRC_DIR}/ir/func_graph.cc
-        ${SRC_DIR}/ir/manager.cc
-        ${SRC_DIR}/ir/primitive_base.cc
-        ${SRC_DIR}/ir/scope.cc
-        ${SRC_DIR}/utils/any.cc
-        ${SRC_DIR}/utils/base_ref.cc
-        ${SRC_DIR}/utils/graph_utils.cc
-        ${SRC_DIR}/utils/misc.cc
-        ${SRC_DIR}/utils/profile.cc
-        ${SRC_DIR}/utils/lite/graph_utils_extends.cc
-        ${SRC_DIR}/pipeline/static_analysis/dshape.cc
-        ${SRC_DIR}/pipeline/lite/static_analysis/abstract_base.cc
+        # core/abstract
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/abstract/abstract_value.cc
+#        ${CMAKE_CURRENT_SOURCE_DIR}/../core/abstract/analysis_context.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/abstract/dshape.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/abstract/param_validator.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/abstract/utils.cc
+        # core/base
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/base/base.cc
+        # core/ir
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/anf.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/dtype.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/dtype_extends.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/func_graph.cc
+#        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/func_graph_cloner.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/manager.cc
+#        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/meta_func_graph.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/meta_tensor.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/meta_tensor_extends.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/named.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/primitive.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/scope.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/value.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/value_extends.cc
+#        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/visitor.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/dtype/container.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/dtype/empty.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/dtype/number.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/dtype/ref.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/dtype/type.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../core/ir/dtype/type_extends.cc
+        ## ccsrc
+        ${CCSRC_DIR}/gvar/typeid_manager.cc
+        ${CCSRC_DIR}/gvar/logging_level.cc
+        ${CCSRC_DIR}/utils/log_adapter.cc
+        ${CCSRC_DIR}/debug/info.cc
+        ${CCSRC_DIR}/debug/trace_base.cc
+        ${CCSRC_DIR}/debug/trace_info.cc
+        ${CCSRC_DIR}/debug/label.cc
+        ${CCSRC_DIR}/frontend/operator/ops.cc
+        ${CCSRC_DIR}/frontend/operator/lite/ops_extends.cc
+        ${CCSRC_DIR}/pybind_api/export_flags.cc
+        ${CORE_DIR}/ir/lite/anf_extends.cc
+        ${CCSRC_DIR}/utils/any.cc
+        ${CCSRC_DIR}/utils/base_ref.cc
+        ${CCSRC_DIR}/utils/graph_utils.cc
+        ${CCSRC_DIR}/utils/misc.cc
+        ${CCSRC_DIR}/utils/symbolic.cc
+        ${CCSRC_DIR}/utils/profile.cc
+        ${CCSRC_DIR}/utils/lite/graph_utils_extends.cc
         )

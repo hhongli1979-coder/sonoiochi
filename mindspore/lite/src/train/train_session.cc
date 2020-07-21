@@ -21,8 +21,8 @@
 #include "common/utils.h"
 #include "ir/anf.h"
 #include "mindspore/lite/src/ir/tensor.h"
-#include "pipeline/static_analysis/abstract_base.h"
-#include "session/anf_runtime_algorithm.h"
+#include "abstract/abstract_value.h"
+#include "backend/session/anf_runtime_algorithm.h"
 #include "src/anf_importer/primitive_value.h"
 
 namespace mindspore {

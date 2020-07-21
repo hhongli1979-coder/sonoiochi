@@ -237,6 +237,7 @@ class Conv2DBackpropFilter(PrimitiveWithInfer):
             self.add_prim_attr('stride', self.stride)
         self.dilation = dilation
         self.group = group
+        self.add_prim_attr('groups', group)
         self.add_prim_attr('data_format', "NCHW")
 
     def __infer__(self, doutput, x, w_size):
@@ -405,6 +406,33 @@ class FusedBatchNormGrad(Primitive):
     def __call__(self, dy, x, scale, save_mean, save_inv_variance):
         raise NotImplementedError
 
+class BNTrainingReduceGrad(PrimitiveWithInfer):
+    """Gradients of FusedBatchNorm operation."""
+
+    @prim_attr_register
+    def __init__(self, epsilon=0.0001):
+        _inputs = ['grads', 'x', 'diff_scale', 'diff_offset', 'scale', 'batch_mean', 'batch_variance']
+        self.init_prim_io_names(inputs=_inputs, outputs=['y'])
+
+    def infer_shape(self, grads, x, diff_scale, diff_offset, scale, batch_mean, batch_variance):
+        return grads
+
+    def infer_dtype(self, grads, x, diff_scale, diff_offset, scale, batch_mean, batch_variance):
+        return grads
+
+class BNTrainingUpdateGrad(PrimitiveWithInfer):
+    """Gradients of FusedBatchNorm operation."""
+
+    @prim_attr_register
+    def __init__(self, epsilon=0.0001):
+        self.init_prim_io_names(inputs=['grads', 'x', 'batch_mean', 'batch_variance'],
+                                outputs=['diff_scale', 'diff_offset'])
+
+    def infer_shape(self, grads, x, batch_mean, batch_variance):
+        return (batch_mean, batch_variance)
+
+    def infer_dtype(self, grads, x, batch_mean, batch_variance):
+        return (batch_mean, batch_variance)
 
 class GeluGrad(PrimitiveWithInfer):
     """Gradients of Gelu operation."""
@@ -508,6 +536,51 @@ class MaxPoolGrad(_PoolGrad):
         return x1_dtype
 
 
+class MaxPoolGradGrad(_PoolGrad):
+    r"""
+    Performs gradients of the MaxPoolGrad operation.
+
+    Args:
+        ksize (Union[int, tuple[int]]): The size of kernel used to take the maximum value,
+            is an int number that represents height and width are both ksize, or a tuple
+            of two int numbers that represent height and width respectively. Default: 1.
+        strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
+            the height and width of movement are both strides, or a tuple of two int numbers that
+            represent height and width of movement respectively. Default: 1.
+        padding (str): The optional values for pad mode, is "same" or "valid", not case sensitive.
+            Default: "valid".
+
+            - same: Adopts the way of completion. Output height and width will be the same as
+              the input. Total number of padding will be calculated for horizontal and vertical
+              direction and evenly distributed to top and bottom, left and right if possible.
+              Otherwise, the last extra padding will be done from the bottom and the right side.
+
+            - valid: Adopts the way of discarding. The possibly largest height and width of output
+              will be return without padding. Extra pixels will be discarded.
+
+    Inputs:
+        - **origin_input** (Tensor) - Tensor with data format "NCHW", data type should be float16.
+        - **origin_output** (Tensor) - Data type same as `origin_input`.
+        - **grad** (Tensor) - Data type same as `origin_input`.
+
+    Outputs:
+        Tensor, With data type same as `origin_input`.
+
+    """
+
+    @prim_attr_register
+    def __init__(self, ksize=1, strides=1, padding="VALID"):
+        super(MaxPoolGradGrad, self).__init__(ksize, strides, padding)
+
+    def infer_shape(self, x1_shape, x2_shape, grad_shape):
+        return x1_shape
+
+    def infer_dtype(self, x1_dtype, x2_dtype, grad_dtype):
+        args = {'x1_dtype': x1_dtype, 'x2_dtype': x2_dtype, 'grad_dtype': grad_dtype}
+        validator.check_tensor_type_same(args, [mstype.float16], self.name)
+        return x1_dtype
+
+
 class MaximumGrad(Primitive):
     """Grad for maximum."""
 
@@ -533,6 +606,54 @@ class MaxPoolGradWithArgmax(_PoolGrad):
         return x_shape
 
     def infer_dtype(self, x_dtype, grad_dtype, argmax_dtype):
+        return grad_dtype
+
+
+class MaxPoolGradGradWithArgmax(_PoolGrad):
+    r"""
+    Computes the gradients of MaxPoolGradWithArgmax.
+
+    Args:
+        ksize (Union[int, tuple[int]]): The size of kernel used to take the maximum value,
+            is an int number that represents height and width are both ksize, or a tuple
+            of two int numbers that represent height and width respectively. Default: 1.
+        strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
+            the height and width of movement are both strides, or a tuple of two int numbers that
+            represent height and width of movement respectively. Default: 1.
+        padding (str): The optional values for pad mode, is "same" or "valid", not case sensitive.
+            Default: "valid".
+
+            - same: Adopts the way of completion. Output height and width will be the same as
+              the input. Total number of padding will be calculated for horizontal and vertical
+              direction and evenly distributed to top and bottom, left and right if possible.
+              Otherwise, the last extra padding will be done from the bottom and the right side.
+
+            - valid: Adopts the way of discarding. The possibly largest height and width of output
+              will be return without padding. Extra pixels will be discarded.
+
+    Inputs:
+        - **x** (Tensor) - Tensor with data format "NCHW", data type should be float16.
+        - **grad** (Tensor) - Data type same as `x`.
+        - **argmax** (Tensor) - Data type should be uint16 or int64.
+
+    Outputs:
+        Tensor, With data type same as `x`.
+
+    """
+
+    @prim_attr_register
+    def __init__(self, ksize=1, strides=1, padding="VALID"):
+        self.init_prim_io_names(inputs=['x', 'grad', 'argmax'], outputs=['output'])
+        super(MaxPoolGradGradWithArgmax, self).__init__(ksize, strides, padding)
+
+    def infer_shape(self, x_shape, grad_shape, argmax_shape):
+        if not grad_shape:
+            raise TypeError("The dout of MaxPoolGradGradWithArgmax should be a Tensor.")
+        return x_shape
+
+    def infer_dtype(self, x_dtype, grad_dtype, argmax_dtype):
+        args = {'x_dtype': x_dtype, 'grad_dtype': grad_dtype}
+        validator.check_tensor_type_same(args, [mstype.float16], self.name)
         return grad_dtype
 
 
@@ -1066,6 +1187,66 @@ class StridedSliceGrad(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['dy', 'shapex', 'begin', 'end', 'strides'], outputs=['output'])
 
     def __infer__(self, dy, shapex, begin, end, strides):
+        args = {"dy": dy['dtype']}
+        validator.check_tensor_type_same(args, mstype.number_type, self.name)
+
+        for idx, item in enumerate(shapex['value']):
+            validator.check_value_type("shapex[%d]" % idx, item, [int], self.name)
+        for idx, item in enumerate(begin['value']):
+            validator.check_value_type("begin[%d]" % idx, item, [int], self.name)
+        for idx, item in enumerate(end['value']):
+            validator.check_value_type("end[%d]" % idx, item, [int], self.name)
+        for idx, item in enumerate(strides['value']):
+            validator.check_value_type("strides[%d]" % idx, item, [int], self.name)
+
+        return {'shape': shapex['value'],
+                'dtype': dy['dtype'],
+                'value': None}
+
+
+class StridedSliceGradAICPU(PrimitiveWithInfer):
+    """
+    Performs grad of StridedSlice operation.
+
+    Args:
+        begin_mask (int): Start indexing the slice. Default: 0.
+        end_mask (int): End indexing the slice. Default: 0.
+        ellipsis_mask (int): An int32 mask. Default: 0.
+        new_axis_mask (int): An int32 mask. Default: 0.
+        shrink_axis_mask (int): An int32 mask. Default: 0.
+
+    Returns:
+        Tensor, has the same shape of input.
+    """
+
+    @prim_attr_register
+    def __init__(self,
+                 begin_mask=0,
+                 end_mask=0,
+                 ellipsis_mask=0,
+                 new_axis_mask=0,
+                 shrink_axis_mask=0):
+        """init StrideSliceGrad"""
+        validator.check_value_type('begin_mask', begin_mask, [int], self.name)
+        validator.check_value_type('end_mask', end_mask, [int], self.name)
+        validator.check_value_type('ellipsis_mask', ellipsis_mask, [int], self.name)
+        validator.check_value_type('new_axis_mask', new_axis_mask, [int], self.name)
+        validator.check_value_type('shrink_axis_mask', shrink_axis_mask, [int], self.name)
+        self.init_prim_io_names(inputs=['dy', 'shapex', 'begin', 'end', 'strides'], outputs=['output'])
+
+    def __infer__(self, dy, shapex, begin, end, strides):
+        args = {"dy": dy['dtype']}
+        validator.check_tensor_type_same(args, mstype.number_type, self.name)
+
+        for idx, item in enumerate(shapex['value']):
+            validator.check_value_type("shapex[%d]" % idx, item, [int], self.name)
+        for idx, item in enumerate(begin['value']):
+            validator.check_value_type("begin[%d]" % idx, item, [int], self.name)
+        for idx, item in enumerate(end['value']):
+            validator.check_value_type("end[%d]" % idx, item, [int], self.name)
+        for idx, item in enumerate(strides['value']):
+            validator.check_value_type("strides[%d]" % idx, item, [int], self.name)
+
         return {'shape': shapex['value'],
                 'dtype': dy['dtype'],
                 'value': None}
@@ -1113,11 +1294,20 @@ class MirrorPadGrad(PrimitiveWithInfer):
         validator.check_string('mode', mode, ['REFLECT', 'SYMMETRIC'], self.name)
         self.mode = mode
 
-    def __infer__(self, dout, paddings, x):
+    def __infer__(self, dout, paddings):
         validator.check_subclass("dout", dout['dtype'], mstype.tensor, self.name)
         validator.check_subclass("paddings", paddings['dtype'], mstype.tensor, self.name)
-        validator.check_subclass("input_x", x['dtype'], mstype.tensor, self.name)
-        return {'shape': x['shape'],
+        validator.check("paddings rank", len(paddings['shape']), "expected", 2, Rel.EQ, self.name)
+        validator.check("paddings dim_1", paddings['shape'][1], "expected", 2, Rel.EQ, self.name)
+
+        if paddings['value'] is None:
+            raise ValueError(f"For {self.name}, paddings must be const.")
+        paddings_value = paddings['value'].asnumpy()
+        y_shape = ()
+        dout_shape = dout['shape']
+        for i, val in enumerate(dout_shape):
+            y_shape += (val - paddings_value[i][0] - paddings_value[i][1],)
+        return {'shape': y_shape,
                 'dtype': dout['dtype'],
                 'value': None}
 
@@ -1127,7 +1317,7 @@ class EmbeddingLookupCommGrad(PrimitiveWithInfer):
     Perform the gradient for the communication part of EmbeddingLookup operator.
 
     This works ONLY when 'reduce_scatter_flag' is True in 'EmbeddingLookup'. Roughly speaking,
-    this primitive is implemented by StridedSlice --> HostAllGather --> Concat. This primitive runs on host.
+    this primitive is implemented by StridedSlice --> _HostAllGather --> Concat. This primitive runs on host.
     """
     @prim_attr_register
     def __init__(self):
@@ -1138,8 +1328,8 @@ class EmbeddingLookupCommGrad(PrimitiveWithInfer):
         """
         This primitive is implemented by three steps:
             1) Split the 'dy' along dimension 0 into 'split_num' parts.
-            2) For each part, perform HostAllGather((0, 1, 2, 3, 4, 5, 6, 7)) on the host.
-            3) After HostAllGather, there are still 'split_num' parts in each process. Then, perform Concat on them
+            2) For each part, perform _HostAllGather((0, 1, 2, 3, 4, 5, 6, 7)) on the host.
+            3) After _HostAllGather, there are still 'split_num' parts in each process. Then, perform Concat on them
               along dimension 0.
 
         The output shape of this primitive: shape(output)[0] == shape(dy)[0] * 8
@@ -1324,4 +1514,23 @@ class InvGrad(PrimitiveWithInfer):
     def infer_dtype(self, x, grad):
         validator.check_type_name("dgate", x, [mstype.float16, mstype.float32, mstype.int32, mstype.int8], self.name)
         validator.check_type_name("grad", grad, [mstype.float16, mstype.float32, mstype.int32, mstype.int8], self.name)
+        return x
+
+
+class LRNGrad(PrimitiveWithInfer):
+    """Computes gradients for LRN operation."""
+    @prim_attr_register
+    def __init__(self, depth_radius=5, bias=1.0, alpha=1.0, beta=0.5):
+        self.init_prim_io_names(inputs=['grads', 'x', 'y'], outputs=['z'])
+        validator.check_value_type("depth_radius", depth_radius, [int], self.name)
+        validator.check_value_type("bias", bias, [float], self.name)
+        validator.check_value_type("alpha", alpha, [float], self.name)
+        validator.check_value_type("beta", beta, [float], self.name)
+
+    def infer_dtype(self, grads, x, y):
+        args = {"grads": grads, "x": x, "y": y}
+        validator.check_tensor_type_same(args, (mstype.float16, mstype.float32,), self.name)
+        return x
+
+    def infer_shape(self, grads, x, y):
         return x

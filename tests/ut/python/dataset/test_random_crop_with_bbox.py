@@ -13,153 +13,38 @@
 # limitations under the License.
 # ==============================================================================
 """
-Testing RandomCropWithBBox op
+Testing RandomCropWithBBox op in DE
 """
-
 import numpy as np
-import matplotlib.pyplot as plt
-import matplotlib.patches as patches
-
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.vision.c_transforms as c_vision
 import mindspore.dataset.transforms.vision.utils as mode
 
 from mindspore import log as logger
+from util import visualize_with_bounding_boxes, InvalidBBoxType, check_bad_bbox, \
+    config_get_set_seed, config_get_set_num_parallel_workers, save_and_check_md5
 
-# updated VOC dataset with correct annotations
-DATA_DIR = "../data/dataset/testVOC2012_2"
+GENERATE_GOLDEN = False
+
+# Updated VOC dataset with correct annotations - DATA_DIR
+DATA_DIR_VOC = "../data/dataset/testVOC2012_2"
+# COCO dataset - DATA_DIR, ANNOTATION_DIR
+DATA_DIR_COCO = ["../data/dataset/testCOCO/train/", "../data/dataset/testCOCO/annotations/train.json"]
 
 
-def fix_annotate(bboxes):
+def test_random_crop_with_bbox_op_c(plot_vis=False):
     """
-    Update Current VOC dataset format to Proposed HQ BBox format
-
-    :param bboxes: in [label, x_min, y_min, w, h, truncate, difficult] format
-    :return: annotation in [x_min, y_min, w, h, label, truncate, difficult] format
+    Prints images and bboxes side by side with and without RandomCropWithBBox Op applied
     """
-    for bbox in bboxes:
-        tmp = bbox[0]
-        bbox[0] = bbox[1]
-        bbox[1] = bbox[2]
-        bbox[2] = bbox[3]
-        bbox[3] = bbox[4]
-        bbox[4] = tmp
-    return bboxes
+    logger.info("test_random_crop_with_bbox_op_c")
 
-
-def add_bounding_boxes(ax, bboxes):
-    for bbox in bboxes:
-        rect = patches.Rectangle((bbox[0], bbox[1]),
-                                 bbox[2], bbox[3],
-                                 linewidth=1, edgecolor='r', facecolor='none')
-        # Add the patch to the Axes
-        ax.add_patch(rect)
-
-
-def vis_check(orig, aug):
-    if not isinstance(orig, list) or not isinstance(aug, list):
-        return False
-    if len(orig) != len(aug):
-        return False
-    return True
-
-
-def visualize(orig, aug):
-
-    if not vis_check(orig, aug):
-        return
-
-    plotrows = 3
-    compset = int(len(orig)/plotrows)
-
-    orig, aug = np.array(orig), np.array(aug)
-
-    orig = np.split(orig[:compset*plotrows], compset) + [orig[compset*plotrows:]]
-    aug = np.split(aug[:compset*plotrows], compset) + [aug[compset*plotrows:]]
-
-    for ix, allData in enumerate(zip(orig, aug)):
-        base_ix = ix * plotrows  # will signal what base level we're on
-        fig, axs = plt.subplots(len(allData[0]), 2)
-        fig.tight_layout(pad=1.5)
-
-        for x, (dataA, dataB) in enumerate(zip(allData[0], allData[1])):
-            cur_ix = base_ix + x
-
-            axs[x, 0].imshow(dataA["image"])
-            add_bounding_boxes(axs[x, 0], dataA["annotation"])
-            axs[x, 0].title.set_text("Original" + str(cur_ix+1))
-            print("Original **\n ", str(cur_ix+1), " :", dataA["annotation"])
-
-            axs[x, 1].imshow(dataB["image"])
-            add_bounding_boxes(axs[x, 1], dataB["annotation"])
-            axs[x, 1].title.set_text("Augmented" + str(cur_ix+1))
-            print("Augmented **\n", str(cur_ix+1), " ", dataB["annotation"], "\n")
-
-        plt.show()
-
-# Functions to pass to Gen for creating invalid bounding boxes
-
-
-def gen_bad_bbox_neg_xy(im, bbox):
-    im_h, im_w = im.shape[0], im.shape[1]
-    bbox[0][:4] = [-50, -50, im_w - 10, im_h - 10]
-    return im, bbox
-
-
-def gen_bad_bbox_overflow_width(im, bbox):
-    im_h, im_w = im.shape[0], im.shape[1]
-    bbox[0][:4] = [0, 0, im_w + 10, im_h - 10]
-    return im, bbox
-
-
-def gen_bad_bbox_overflow_height(im, bbox):
-    im_h, im_w = im.shape[0], im.shape[1]
-    bbox[0][:4] = [0, 0, im_w - 10, im_h + 10]
-    return im, bbox
-
-
-def gen_bad_bbox_wrong_shape(im, bbox):
-    bbox = np.array([[0, 0, 0]]).astype(bbox.dtype)
-    return im, bbox
-
-
-badGenFuncs = [gen_bad_bbox_neg_xy,
-               gen_bad_bbox_overflow_width,
-               gen_bad_bbox_overflow_height,
-               gen_bad_bbox_wrong_shape]
-
-
-assertVal = ["min_x",
-             "is out of bounds of the image",
-             "is out of bounds of the image",
-             "4 features"]
-
-
-# Gen Edge case BBox
-def gen_bbox_edge(im, bbox):
-    im_h, im_w = im.shape[0], im.shape[1]
-    bbox[0][:4] = [0, 0, im_w, im_h]
-    return im, bbox
-
-
-def c_random_crop_with_bbox_op(plot_vis=False):
-    """
-     Prints images side by side with and without Aug applied + bboxes
-    """
     # Load dataset
-    dataVoc1 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train", decode=True, shuffle=False)
-    dataVoc2 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train", decode=True, shuffle=False)
+    dataVoc1 = ds.VOCDataset(DATA_DIR_VOC, task="Detection", mode="train", decode=True, shuffle=False)
+    dataVoc2 = ds.VOCDataset(DATA_DIR_VOC, task="Detection", mode="train", decode=True, shuffle=False)
 
-    # define test OP with values to match existing Op unit - test
+    # define test OP with values to match existing Op UT
     test_op = c_vision.RandomCropWithBBox([512, 512], [200, 200, 200, 200])
 
-    # maps to fix annotations to HQ standard
-    dataVoc1 = dataVoc1.map(input_columns=["annotation"],
-                            output_columns=["annotation"],
-                            operations=fix_annotate)
-    dataVoc2 = dataVoc2.map(input_columns=["annotation"],
-                            output_columns=["annotation"],
-                            operations=fix_annotate)
     # map to apply ops
     dataVoc2 = dataVoc2.map(input_columns=["image", "annotation"],
                             output_columns=["image", "annotation"],
@@ -173,34 +58,63 @@ def c_random_crop_with_bbox_op(plot_vis=False):
         augSamp.append(Aug)
 
     if plot_vis:
-        visualize(unaugSamp, augSamp)
+        visualize_with_bounding_boxes(unaugSamp, augSamp)
 
 
-def c_random_crop_with_bbox_op2(plot_vis=False):
+def test_random_crop_with_bbox_op_coco_c(plot_vis=False):
     """
-     Prints images side by side with and without Aug applied + bboxes
-     With Fill Value
+    Prints images and bboxes side by side with and without RandomCropWithBBox Op applied,
+    Testing with Coco dataset
     """
+    logger.info("test_random_crop_with_bbox_op_coco_c")
+    # load dataset
+    dataCoco1 = ds.CocoDataset(DATA_DIR_COCO[0], annotation_file=DATA_DIR_COCO[1], task="Detection",
+                               decode=True, shuffle=False)
+
+    dataCoco2 = ds.CocoDataset(DATA_DIR_COCO[0], annotation_file=DATA_DIR_COCO[1], task="Detection",
+                               decode=True, shuffle=False)
+
+    test_op = c_vision.RandomCropWithBBox([512, 512], [200, 200, 200, 200])
+
+    dataCoco2 = dataCoco2.map(input_columns=["image", "bbox"],
+                              output_columns=["image", "bbox"],
+                              columns_order=["image", "bbox"],
+                              operations=[test_op])
+
+    unaugSamp, augSamp = [], []
+
+    for unAug, Aug in zip(dataCoco1.create_dict_iterator(), dataCoco2.create_dict_iterator()):
+        unaugSamp.append(unAug)
+        augSamp.append(Aug)
+
+    if plot_vis:
+        visualize_with_bounding_boxes(unaugSamp, augSamp, "bbox")
+
+
+def test_random_crop_with_bbox_op2_c(plot_vis=False):
+    """
+    Prints images and bboxes side by side with and without RandomCropWithBBox Op applied,
+    with md5 check, expected to pass
+    """
+    logger.info("test_random_crop_with_bbox_op2_c")
+    original_seed = config_get_set_seed(593447)
+    original_num_parallel_workers = config_get_set_num_parallel_workers(1)
 
     # Load dataset
-    dataVoc1 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train", decode=True, shuffle=False)
-    dataVoc2 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train", decode=True, shuffle=False)
+    dataVoc1 = ds.VOCDataset(DATA_DIR_VOC, task="Detection", mode="train", decode=True, shuffle=False)
+    dataVoc2 = ds.VOCDataset(DATA_DIR_VOC, task="Detection", mode="train", decode=True, shuffle=False)
 
     # define test OP with values to match existing Op unit - test
     test_op = c_vision.RandomCropWithBBox(512, [200, 200, 200, 200], fill_value=(255, 255, 255))
 
-    # maps to fix annotations to HQ standard
-    dataVoc1 = dataVoc1.map(input_columns=["annotation"],
-                            output_columns=["annotation"],
-                            operations=fix_annotate)
-    dataVoc2 = dataVoc2.map(input_columns=["annotation"],
-                            output_columns=["annotation"],
-                            operations=fix_annotate)
     # map to apply ops
     dataVoc2 = dataVoc2.map(input_columns=["image", "annotation"],
                             output_columns=["image", "annotation"],
                             columns_order=["image", "annotation"],
-                            operations=[test_op])  # Add column for "annotation"
+                            operations=[test_op])
+
+    filename = "random_crop_with_bbox_01_c_result.npz"
+    save_and_check_md5(dataVoc2, filename, generate_golden=GENERATE_GOLDEN)
 
     unaugSamp, augSamp = [], []
 
@@ -209,33 +123,32 @@ def c_random_crop_with_bbox_op2(plot_vis=False):
         augSamp.append(Aug)
 
     if plot_vis:
-        visualize(unaugSamp, augSamp)
+        visualize_with_bounding_boxes(unaugSamp, augSamp)
+
+    # Restore config setting
+    ds.config.set_seed(original_seed)
+    ds.config.set_num_parallel_workers(original_num_parallel_workers)
 
 
-def c_random_crop_with_bbox_op3(plot_vis=False):
+def test_random_crop_with_bbox_op3_c(plot_vis=False):
     """
-     Prints images side by side with and without Aug applied + bboxes
-     With Padding Mode passed
+    Prints images and bboxes side by side with and without RandomCropWithBBox Op applied,
+    with Padding Mode explicitly passed
     """
+    logger.info("test_random_crop_with_bbox_op3_c")
+
     # Load dataset
-    dataVoc1 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train", decode=True, shuffle=False)
-    dataVoc2 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train", decode=True, shuffle=False)
+    dataVoc1 = ds.VOCDataset(DATA_DIR_VOC, task="Detection", mode="train", decode=True, shuffle=False)
+    dataVoc2 = ds.VOCDataset(DATA_DIR_VOC, task="Detection", mode="train", decode=True, shuffle=False)
 
     # define test OP with values to match existing Op unit - test
     test_op = c_vision.RandomCropWithBBox(512, [200, 200, 200, 200], padding_mode=mode.Border.EDGE)
 
-    # maps to fix annotations to HQ standard
-    dataVoc1 = dataVoc1.map(input_columns=["annotation"],
-                            output_columns=["annotation"],
-                            operations=fix_annotate)
-    dataVoc2 = dataVoc2.map(input_columns=["annotation"],
-                            output_columns=["annotation"],
-                            operations=fix_annotate)
     # map to apply ops
     dataVoc2 = dataVoc2.map(input_columns=["image", "annotation"],
                             output_columns=["image", "annotation"],
                             columns_order=["image", "annotation"],
-                            operations=[test_op])  # Add column for "annotation"
+                            operations=[test_op])
 
     unaugSamp, augSamp = [], []
 
@@ -244,40 +157,36 @@ def c_random_crop_with_bbox_op3(plot_vis=False):
         augSamp.append(Aug)
 
     if plot_vis:
-        visualize(unaugSamp, augSamp)
+        visualize_with_bounding_boxes(unaugSamp, augSamp)
 
 
-def c_random_crop_with_bbox_op_edge(plot_vis=False):
+def test_random_crop_with_bbox_op_edge_c(plot_vis=False):
     """
-     Prints images side by side with and without Aug applied + bboxes
-     Testing for an Edge case
+    Prints images and bboxes side by side with and without RandomCropWithBBox Op applied,
+    applied on dynamically generated edge case, expected to pass
     """
+    logger.info("test_random_crop_with_bbox_op_edge_c")
+
     # Load dataset
-    dataVoc1 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train", decode=True, shuffle=False)
-    dataVoc2 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train", decode=True, shuffle=False)
+    dataVoc1 = ds.VOCDataset(DATA_DIR_VOC, task="Detection", mode="train", decode=True, shuffle=False)
+    dataVoc2 = ds.VOCDataset(DATA_DIR_VOC, task="Detection", mode="train", decode=True, shuffle=False)
 
     # define test OP with values to match existing Op unit - test
     test_op = c_vision.RandomCropWithBBox(512, [200, 200, 200, 200], padding_mode=mode.Border.EDGE)
 
-    # maps to fix annotations to HQ standard
-    dataVoc1 = dataVoc1.map(input_columns=["annotation"],
-                            output_columns=["annotation"],
-                            operations=fix_annotate)
-    dataVoc2 = dataVoc2.map(input_columns=["annotation"],
-                            output_columns=["annotation"],
-                            operations=fix_annotate)
+    # maps to convert data into valid edge case data
+    dataVoc1 = dataVoc1.map(input_columns=["image", "annotation"],
+                            output_columns=["image", "annotation"],
+                            columns_order=["image", "annotation"],
+                            operations=[lambda img, bboxes: (
+                                img, np.array([[0, 0, img.shape[1], img.shape[0]]]).astype(bboxes.dtype))])
 
-    # Modify BBoxes to serve as valid edge cases
+    # Test Op added to list of Operations here
     dataVoc2 = dataVoc2.map(input_columns=["image", "annotation"],
                             output_columns=["image", "annotation"],
                             columns_order=["image", "annotation"],
-                            operations=[gen_bbox_edge])
-
-    # map to apply ops
-    dataVoc2 = dataVoc2.map(input_columns=["image", "annotation"],
-                            output_columns=["image", "annotation"],
-                            columns_order=["image", "annotation"],
-                            operations=[test_op])  # Add column for "annotation"
+                            operations=[lambda img, bboxes: (
+                                img, np.array([[0, 0, img.shape[1], img.shape[0]]]).astype(bboxes.dtype)), test_op])
 
     unaugSamp, augSamp = [], []
 
@@ -286,25 +195,21 @@ def c_random_crop_with_bbox_op_edge(plot_vis=False):
         augSamp.append(Aug)
 
     if plot_vis:
-        visualize(unaugSamp, augSamp)
+        visualize_with_bounding_boxes(unaugSamp, augSamp)
 
 
-def c_random_crop_with_bbox_op_invalid():
+def test_random_crop_with_bbox_op_invalid_c():
     """
-    Checking for invalid params passed to Aug Constructor
+    Test RandomCropWithBBox Op on invalid constructor parameters, expected to raise ValueError
     """
+    logger.info("test_random_crop_with_bbox_op_invalid_c")
+
     # Load dataset
-    dataVoc2 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train", decode=True, shuffle=False)
+    dataVoc2 = ds.VOCDataset(DATA_DIR_VOC, task="Detection", mode="train", decode=True, shuffle=False)
 
     try:
         # define test OP with values to match existing Op unit - test
         test_op = c_vision.RandomCropWithBBox([512, 512, 375])
-
-        # maps to fix annotations to HQ standard
-
-        dataVoc2 = dataVoc2.map(input_columns=["annotation"],
-                                output_columns=["annotation"],
-                                operations=fix_annotate)
 
         # map to apply ops
         dataVoc2 = dataVoc2.map(input_columns=["image", "annotation"],
@@ -319,42 +224,52 @@ def c_random_crop_with_bbox_op_invalid():
         assert "Size should be a single integer" in str(err)
 
 
-def c_random_crop_with_bbox_op_bad():
-    # Should Fail - Errors logged to logger
-    for ix, badFunc in enumerate(badGenFuncs):
-        try:
-            dataVoc2 = ds.VOCDataset(DATA_DIR, task="Detection", mode="train",
-                                     decode=True, shuffle=False)
+def test_random_crop_with_bbox_op_bad_c():
+    """
+    Tests RandomCropWithBBox Op with invalid bounding boxes, expected to catch multiple errors.
+    """
+    logger.info("test_random_crop_with_bbox_op_bad_c")
+    test_op = c_vision.RandomCropWithBBox([512, 512], [200, 200, 200, 200])
 
-            test_op = c_vision.RandomCropWithBBox([512, 512], [200, 200, 200, 200])
+    data_voc2 = ds.VOCDataset(DATA_DIR_VOC, task="Detection", mode="train", decode=True, shuffle=False)
+    check_bad_bbox(data_voc2, test_op, InvalidBBoxType.WidthOverflow, "bounding boxes is out of bounds of the image")
+    data_voc2 = ds.VOCDataset(DATA_DIR_VOC, task="Detection", mode="train", decode=True, shuffle=False)
+    check_bad_bbox(data_voc2, test_op, InvalidBBoxType.HeightOverflow, "bounding boxes is out of bounds of the image")
+    data_voc2 = ds.VOCDataset(DATA_DIR_VOC, task="Detection", mode="train", decode=True, shuffle=False)
+    check_bad_bbox(data_voc2, test_op, InvalidBBoxType.NegativeXY, "min_x")
+    data_voc2 = ds.VOCDataset(DATA_DIR_VOC, task="Detection", mode="train", decode=True, shuffle=False)
+    check_bad_bbox(data_voc2, test_op, InvalidBBoxType.WrongShape, "4 features")
 
-            dataVoc2 = dataVoc2.map(input_columns=["annotation"],
-                                    output_columns=["annotation"],
-                                    operations=fix_annotate)
 
-            dataVoc2 = dataVoc2.map(input_columns=["image", "annotation"],
-                                    output_columns=["image", "annotation"],
-                                    columns_order=["image", "annotation"],
-                                    operations=[badFunc])
+def test_random_crop_with_bbox_op_negative_padding():
+    """
+    Test RandomCropWithBBox Op on invalid constructor parameters, expected to raise ValueError
+    """
+    logger.info("test_random_crop_with_bbox_op_invalid_c")
 
-            # map to apply ops
-            dataVoc2 = dataVoc2.map(input_columns=["image", "annotation"],
-                                    output_columns=["image", "annotation"],
-                                    columns_order=["image", "annotation"],
-                                    operations=[test_op])
+    dataVoc2 = ds.VOCDataset(DATA_DIR_VOC, task="Detection", mode="train", decode=True, shuffle=False)
 
-            for _ in dataVoc2.create_dict_iterator():
-                break  # first sample will cause exception
+    try:
+        test_op = c_vision.RandomCropWithBBox([512, 512], padding=-1)
 
-        except RuntimeError as err:
-            logger.info("Got an exception in DE: {}".format(str(err)))
-            assert assertVal[ix] in str(err)
+        dataVoc2 = dataVoc2.map(input_columns=["image", "annotation"],
+                                output_columns=["image", "annotation"],
+                                columns_order=["image", "annotation"],
+                                operations=[test_op])
+
+        for _ in dataVoc2.create_dict_iterator():
+            break
+    except ValueError as err:
+        logger.info("Got an exception in DE: {}".format(str(err)))
+        assert "Input padding is not within the required interval of (0 to 2147483647)." in str(err)
 
 
 if __name__ == "__main__":
-    c_random_crop_with_bbox_op(False)
-    c_random_crop_with_bbox_op2(False)
-    c_random_crop_with_bbox_op3(False)
-    c_random_crop_with_bbox_op_edge(False)
-    c_random_crop_with_bbox_op_invalid()
-    c_random_crop_with_bbox_op_bad()
+    test_random_crop_with_bbox_op_c(plot_vis=True)
+    test_random_crop_with_bbox_op_coco_c(plot_vis=True)
+    test_random_crop_with_bbox_op2_c(plot_vis=True)
+    test_random_crop_with_bbox_op3_c(plot_vis=True)
+    test_random_crop_with_bbox_op_edge_c(plot_vis=True)
+    test_random_crop_with_bbox_op_invalid_c()
+    test_random_crop_with_bbox_op_bad_c()
+    test_random_crop_with_bbox_op_negative_padding()

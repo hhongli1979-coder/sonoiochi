@@ -38,13 +38,13 @@ from mindspore._c_expression import typing
 
 from mindspore import log as logger
 from . import samplers
-from .iterators import DictIterator, TupleIterator
+from .iterators import DictIterator, TupleIterator, DummyIterator, SaveOp
 from .validators import check_batch, check_shuffle, check_map, check_filter, check_repeat, check_skip, check_zip, \
     check_rename, check_numpyslicesdataset, \
     check_take, check_project, check_imagefolderdatasetv2, check_mnist_cifar_dataset, check_manifestdataset, \
     check_tfrecorddataset, check_vocdataset, check_cocodataset, check_celebadataset, check_minddataset, \
     check_generatordataset, check_sync_wait, check_zip_dataset, check_add_column, check_textfiledataset, check_concat, \
-    check_split, check_bucket_batch_by_length, check_cluedataset
+    check_random_dataset, check_split, check_bucket_batch_by_length, check_cluedataset, check_positive_int32, check_save
 from ..core.datatypes import mstype_to_detype, mstypelist_to_detypelist
 
 try:
@@ -61,7 +61,7 @@ class Shuffle(str, Enum):
 @check_zip
 def zip(datasets):
     """
-    Zips the datasets in the input tuple of datasets.
+    Zip the datasets in the input tuple of datasets.
 
     Args:
         datasets (tuple of class Dataset): A tuple of datasets to be zipped together.
@@ -134,8 +134,8 @@ class Dataset:
     """
 
     def __init__(self, num_parallel_workers=None):
-        self.input = []
-        self.output = []
+        self.children = []
+        self.parent = []
         self.num_parallel_workers = num_parallel_workers
         self._device_iter = 0
         self._input_indexs = ()
@@ -146,13 +146,19 @@ class Dataset:
         self._num_classes = None
         self._repeat_count = None
         self._sync = False
+        self.ms_role = os.getenv("MS_ROLE")
+
+    def _noop_mode(self):
+        if self.ms_role in ("MS_PSERVER", "MS_SCHED"):
+            return True
+        return False
 
     def __add__(self, datasets):
         return self.concat(datasets)
 
     def get_args(self):
         """
-        Returns attributes (member variables) related to the current class.
+        Return attributes (member variables) related to the current class.
 
         Must include all arguments passed to the __init__() of the current class, excluding 'input_dataset'.
 
@@ -239,7 +245,7 @@ class Dataset:
     def batch(self, batch_size, drop_remainder=False, num_parallel_workers=None, per_batch_map=None,
               input_columns=None, pad_info=None):
         """
-        Combines batch_size number of consecutive rows into batches.
+        Combine batch_size number of consecutive rows into batches.
 
         For any child node, a batch is treated as a single row.
         For any column, all the elements within that column must have the same shape.
@@ -340,7 +346,7 @@ class Dataset:
 
     def flat_map(self, func):
         """
-        Maps `func` to each row in dataset and flatten the result.
+        Map `func` to each row in dataset and flatten the result.
 
         The specified `func` is a function that must take one 'Ndarray' as input
         and return a 'Dataset'.
@@ -370,6 +376,7 @@ class Dataset:
         """
         dataset = None
         if not hasattr(func, '__call__'):
+            logger.error("func must be a function.")
             raise TypeError("func must be a function.")
 
         for row_data in self:
@@ -379,14 +386,15 @@ class Dataset:
                 dataset += func(row_data)
 
         if not isinstance(dataset, Dataset):
+            logger.error("flat_map must return a Dataset object.")
             raise TypeError("flat_map must return a Dataset object.")
         return dataset
 
     @check_map
     def map(self, input_columns=None, operations=None, output_columns=None, columns_order=None,
-            num_parallel_workers=None, python_multiprocessing=False):
+            num_parallel_workers=None, python_multiprocessing=False, cache=None):
         """
-        Applies each operation in operations to this dataset.
+        Apply each operation in operations to this dataset.
 
         The order of operations is determined by the position of each operation in operations.
         operations[0] will be applied first, then operations[1], then operations[2], etc.
@@ -425,6 +433,7 @@ class Dataset:
                 parallel (default=None, the value from the config will be used).
             python_multiprocessing (bool, optional): Parallelize python operations with multiple worker process. This
                 option could be beneficial if the python operation is computational heavy (default=False).
+            cache (DatasetCache, optional): Tensor cache to use. (default=None which means no cache is used)
 
         Returns:
             MapDataset, dataset after mapping operation.
@@ -539,7 +548,7 @@ class Dataset:
             >>> ds_mapped = ds_pyfunc.map(input_columns, operations, output_columns, columns_order)
         """
         return MapDataset(self, input_columns, operations, output_columns, columns_order, num_parallel_workers,
-                          python_multiprocessing)
+                          python_multiprocessing, cache)
 
     @check_filter
     def filter(self, predicate, input_columns=None, num_parallel_workers=1):
@@ -570,7 +579,7 @@ class Dataset:
     @check_repeat
     def repeat(self, count=None):
         """
-        Repeats this dataset count times. Repeat indefinitely if the count is None or -1.
+        Repeat this dataset count times. Repeat indefinitely if the count is None or -1.
 
         Note:
             The order of using repeat and batch reflects the number of batches. Recommend that
@@ -662,13 +671,16 @@ class Dataset:
         dataset_size = self.get_dataset_size()
 
         if dataset_size is None or dataset_size <= 0:
-            raise RuntimeError("dataset size unknown, unable to split.")
+            raise RuntimeError("dataset_size is unknown, unable to split.")
+
+        if not isinstance(sizes, list):
+            raise RuntimeError("sizes should be a list.")
 
         all_int = all(isinstance(item, int) for item in sizes)
         if all_int:
             sizes_sum = sum(sizes)
             if sizes_sum != dataset_size:
-                raise RuntimeError("sum of split sizes {} is not equal to dataset size {}."
+                raise RuntimeError("Sum of split sizes {} is not equal to dataset size {}."
                                    .format(sizes_sum, dataset_size))
             return sizes
 
@@ -676,7 +688,7 @@ class Dataset:
         for item in sizes:
             absolute_size = int(round(item * dataset_size))
             if absolute_size == 0:
-                raise RuntimeError("split percentage {} is too small.".format(item))
+                raise RuntimeError("Split percentage {} is too small.".format(item))
             absolute_sizes.append(absolute_size)
 
         absolute_sizes_sum = sum(absolute_sizes)
@@ -694,7 +706,7 @@ class Dataset:
                     break
 
         if sum(absolute_sizes) != dataset_size:
-            raise RuntimeError("sum of calculated split sizes {} is not equal to dataset size {}."
+            raise RuntimeError("Sum of calculated split sizes {} is not equal to dataset size {}."
                                .format(absolute_sizes_sum, dataset_size))
 
         return absolute_sizes
@@ -702,7 +714,7 @@ class Dataset:
     @check_split
     def split(self, sizes, randomize=True):
         """
-        Splits the dataset into smaller, non-overlapping datasets.
+        Split the dataset into smaller, non-overlapping datasets.
 
         This is a general purpose split function which can be called from any operator in the pipeline.
         There is another, optimized split function, which will be called automatically if ds.split is
@@ -759,10 +771,10 @@ class Dataset:
             >>> train, test = data.split([0.9, 0.1])
         """
         if self.is_shuffled():
-            logger.warning("dataset is shuffled before split.")
+            logger.warning("Dataset is shuffled before split.")
 
         if self.is_sharded():
-            raise RuntimeError("dataset should not be sharded before split.")
+            raise RuntimeError("Dataset should not be sharded before split.")
 
         absolute_sizes = self._get_absolute_split_sizes(sizes)
         splits = []
@@ -788,7 +800,7 @@ class Dataset:
     @check_zip_dataset
     def zip(self, datasets):
         """
-        Zips the datasets in the input tuple of datasets. Columns in the input datasets must not have the same name.
+        Zip the datasets in the input tuple of datasets. Columns in the input datasets must not have the same name.
 
         Args:
             datasets (tuple or class Dataset): A tuple of datasets or a single class Dataset
@@ -845,7 +857,7 @@ class Dataset:
     @check_rename
     def rename(self, input_columns, output_columns):
         """
-        Renames the columns in input datasets.
+        Rename the columns in input datasets.
 
         Args:
             input_columns (list[str]): list of names of the input columns.
@@ -871,7 +883,7 @@ class Dataset:
     @check_project
     def project(self, columns):
         """
-        Projects certain columns in input datasets.
+        Project certain columns in input datasets.
 
         The specified columns will be selected from the dataset and passed down
         the pipeline in the order specified. The other columns are discarded.
@@ -934,9 +946,10 @@ class Dataset:
             raise TypeError("apply_func must return a dataset.")
         return dataset
 
+    @check_positive_int32
     def device_que(self, prefetch_size=None):
         """
-        Returns a transferredDataset that transfer data through device.
+        Return a transferredDataset that transfer data through device.
 
         Args:
             prefetch_size (int, optional): prefetch number of records ahead of the
@@ -951,9 +964,10 @@ class Dataset:
         """
         return self.to_device()
 
+    @check_positive_int32
     def to_device(self, num_batch=None):
         """
-        Transfers data through CPU, GPU or Ascend devices.
+        Transfer data through CPU, GPU or Ascend devices.
 
         Args:
             num_batch (int, optional): limit the number of batch to be sent to device (default=None).
@@ -968,10 +982,14 @@ class Dataset:
         Raises:
             TypeError: If device_type is empty.
             ValueError: If device_type is not 'Ascend', 'GPU' or 'CPU'.
-            ValueError: If num_batch is None or 0 or larger than int_max.
+            ValueError: If num_batch is not positive or larger than int_max.
+            ValueError: If dataset size is None or 0.
             RuntimeError: If dataset is unknown.
             RuntimeError: If distribution file path is given but failed to read.
         """
+        if self.get_dataset_size() is None or 0:
+            raise ValueError("dataset size is None or 0.")
+
         if num_batch is None:
             num_batch = self.get_dataset_size()
             repeat_count = self.get_repeat_count()
@@ -988,15 +1006,16 @@ class Dataset:
             raise TypeError("Please set device_type in context")
 
         if device_type not in ('Ascend', 'GPU', 'CPU'):
-            raise ValueError("only support CPU, Ascend, GPU")
+            raise ValueError("Only support CPU, Ascend, GPU")
 
-        if num_batch is None or num_batch == 0:
-            raise ValueError("num_batch is None or 0.")
+        if num_batch == 0:
+            raise ValueError("num_batch is 0.")
 
         def get_distribution(output_dataset):
             dev_id = 0
             if isinstance(output_dataset, (Cifar10Dataset, Cifar100Dataset, GeneratorDataset, ImageFolderDatasetV2,
-                                           ManifestDataset, MnistDataset, VOCDataset, CelebADataset, MindDataset)):
+                                           ManifestDataset, MnistDataset, VOCDataset, CocoDataset, CelebADataset,
+                                           MindDataset)):
                 sampler = output_dataset.sampler
                 if isinstance(sampler, samplers.DistributedSampler):
                     dev_id = sampler.shard_id
@@ -1006,9 +1025,9 @@ class Dataset:
                     dev_id = output_dataset.shard_id
                 return "", dev_id
 
-            if not output_dataset.input:
+            if not output_dataset.children:
                 raise RuntimeError("Unknown output_dataset: {}".format(type(output_dataset)))
-            input_dataset = output_dataset.input[0]
+            input_dataset = output_dataset.children[0]
             return get_distribution(input_dataset)
 
         distribution_path, device_id = get_distribution(self)
@@ -1025,6 +1044,34 @@ class Dataset:
 
         return TransferDataset(self, queue_name, device_id, device_type, num_batch)
 
+    @check_save
+    def save(self, file_name, num_files=1, file_type='mindrecord'):
+        """
+        Save the dynamic data processed by dataset pipeline as common dataset format, support: mindrecord.
+
+        Note:
+            1. To save the samples in order, should set dataset's shuffle false and num_files 1.
+            2. Before call the function, do not use batch, repeat operator or data augmentation operators
+               with random attribute in map operator.
+            3. Mindreocrd do not support np.uint64, multi-dimensional np.uint8(drop dimension) and
+               multi-dimensional string.
+
+        Args:
+            file_name (str): Path to dataset file.
+            num_files (int, optional): Number of dataset files.(default=1).
+            file_type (str, optional): dataset format.(default='mindrecord')
+
+        """
+
+        if num_files == 1:
+            file_names = [file_name]
+        else:
+            suffix = len(str(num_files - 1))
+            file_names = ["{}{}".format(file_name, str(x).rjust(suffix, '0'))
+                          for x in range(num_files)]
+
+        return SaveOp(self).save(file_names, file_type)
+
     def create_tuple_iterator(self, columns=None):
         """
         Create an Iterator over the dataset. The data retrieved will be a list of ndarray of data.
@@ -1034,7 +1081,7 @@ class Dataset:
 
         Args:
             columns (list[str], optional): List of columns to be used to specify the order of columns
-                (defaults=None, means all columns).
+                (default=None, means all columns).
 
         Returns:
             Iterator, list of ndarray.
@@ -1049,6 +1096,8 @@ class Dataset:
             >>>     # convert the returned tuple to a list and print
             >>>     print(list(item))
         """
+        if self._noop_mode():
+            return DummyIterator(self, 'tuple')
         return TupleIterator(self, columns)
 
     def create_dict_iterator(self):
@@ -1072,6 +1121,8 @@ class Dataset:
             >>>     print(item["column1"])
 
         """
+        if self._noop_mode():
+            return DummyIterator(self, 'dict')
         return DictIterator(self)
 
     def __iter__(self):
@@ -1088,7 +1139,7 @@ class Dataset:
 
     def _get_pipeline_info(self):
         """
-        Gets pipeline information.
+        Get pipeline information.
         """
         device_iter = TupleIterator(self)
         self._output_shapes = device_iter.get_output_shapes()
@@ -1129,8 +1180,8 @@ class Dataset:
         Return:
             Number, number of batches.
         """
-        if self.input:
-            return self.input[0].get_dataset_size()
+        if self.children:
+            return self.children[0].get_dataset_size()
         return None
 
     def num_classes(self):
@@ -1140,23 +1191,23 @@ class Dataset:
         Return:
             Number, number of classes.
         """
-        if self.input:
-            return self.input[0].num_classes()
+        if self.children:
+            return self.children[0].num_classes()
         return None
 
     def get_sync_notifiers(self):
-        if self.input:
-            return self.input[0].get_sync_notifiers()
+        if self.children:
+            return self.children[0].get_sync_notifiers()
         return {}
 
     def disable_sync(self):
-        if self.input:
-            return self.input[0].disable_sync()
+        if self.children:
+            return self.children[0].disable_sync()
         return {}
 
     def is_sync(self):
-        if self.input:
-            return self.input[0].is_sync()
+        if self.children:
+            return self.children[0].is_sync()
         return False
 
     def sync_update(self, condition_name, num_batch=None, data=None):
@@ -1190,8 +1241,8 @@ class Dataset:
         Return:
             Number, the number of data in a batch.
         """
-        if self.input:
-            return self.input[0].get_batch_size()
+        if self.children:
+            return self.children[0].get_batch_size()
         return 1
 
     def get_repeat_count(self):
@@ -1201,8 +1252,8 @@ class Dataset:
         Return:
             Number, the count of repeat.
         """
-        if self.input:
-            return self.input[0].get_repeat_count()
+        if self.children:
+            return self.children[0].get_repeat_count()
         return 1
 
     def get_class_indexing(self):
@@ -1212,22 +1263,22 @@ class Dataset:
         Return:
             Dict, A str-to-int mapping from label name to index.
         """
-        if self.input:
-            return self.input[0].get_class_indexing()
+        if self.children:
+            return self.children[0].get_class_indexing()
         raise NotImplementedError("Dataset {} has not supported api get_class_indexing yet.".format(type(self)))
 
     def reset(self):
         """Reset the dataset for next epoch."""
 
     def is_shuffled(self):
-        for input_dataset in self.input:
+        for input_dataset in self.children:
             if input_dataset.is_shuffled():
                 return True
 
         return False
 
     def is_sharded(self):
-        for input_dataset in self.input:
+        for input_dataset in self.children:
             if input_dataset.is_sharded():
                 return True
 
@@ -1343,7 +1394,7 @@ class MappableDataset(SourceDataset):
     @check_split
     def split(self, sizes, randomize=True):
         """
-        Splits the dataset into smaller, non-overlapping datasets.
+        Split the dataset into smaller, non-overlapping datasets.
 
         There is the optimized split function, which will be called automatically when the dataset
         that calls this function is a MappableDataset.
@@ -1410,10 +1461,10 @@ class MappableDataset(SourceDataset):
             >>> train.use_sampler(train_sampler)
         """
         if self.is_shuffled():
-            logger.warning("dataset is shuffled before split.")
+            logger.warning("Dataset is shuffled before split.")
 
         if self.is_sharded():
-            raise RuntimeError("dataset should not be sharded before split.")
+            raise RuntimeError("Dataset should not be sharded before split.")
 
         absolute_sizes = self._get_absolute_split_sizes(sizes)
         splits = []
@@ -1466,8 +1517,8 @@ class BucketBatchByLengthDataset(DatasetOp):
         self.pad_to_bucket_boundary = pad_to_bucket_boundary
         self.drop_remainder = drop_remainder
 
-        self.input.append(input_dataset)
-        input_dataset.output.append(self)
+        self.children.append(input_dataset)
+        input_dataset.parent.append(self)
         self._input_indexs = input_dataset.input_indexs
 
     def get_args(self):
@@ -1529,8 +1580,8 @@ class BatchDataset(DatasetOp):
         self.per_batch_map = per_batch_map
         self.input_columns = input_columns
         self.pad_info = pad_info
-        self.input.append(input_dataset)
-        input_dataset.output.append(self)
+        self.children.append(input_dataset)
+        input_dataset.parent.append(self)
         self._input_indexs = input_dataset.input_indexs
 
     def get_args(self):
@@ -1549,8 +1600,8 @@ class BatchDataset(DatasetOp):
         Return:
             Number, number of batches.
         """
-        child_size = self.input[0].get_dataset_size()
-        if child_size is not None:
+        child_size = self.children[0].get_dataset_size()
+        if child_size is not None and isinstance(self.batch_size, int):
             if self.drop_remainder:
                 return math.floor(child_size / self.batch_size)
             return math.ceil(child_size / self.batch_size)
@@ -1578,7 +1629,7 @@ class BatchDataset(DatasetOp):
         if isinstance(dataset, RepeatDataset):
             return True
         flag = False
-        for input_dataset in dataset.input:
+        for input_dataset in dataset.children:
             flag = flag | BatchDataset._is_ancestor_of_repeat(input_dataset)
         return flag
 
@@ -1593,7 +1644,7 @@ class BatchDataset(DatasetOp):
         """
         if isinstance(dataset, SyncWaitDataset):
             dataset.update_sync_batch_size(batch_size)
-        for input_dataset in dataset.input:
+        for input_dataset in dataset.children:
             BatchDataset._update_batch_size_for_syncwait(input_dataset, batch_size)
 
 
@@ -1632,7 +1683,7 @@ class BlockReleasePair:
 
     def __init__(self, init_release_rows, callback=None):
         if isinstance(init_release_rows, int) and init_release_rows <= 0:
-            raise ValueError("release_rows  need to be greater than 0.")
+            raise ValueError("release_rows need to be greater than 0.")
         self.row_count = -init_release_rows
         self.cv = threading.Condition()
         self.callback = callback
@@ -1699,21 +1750,21 @@ class SyncWaitDataset(DatasetOp):
 
     def __init__(self, input_dataset, condition_name, num_batch, callback=None):
         super().__init__()
-        self.input.append(input_dataset)
-        input_dataset.output.append(self)
+        self.children.append(input_dataset)
+        input_dataset.parent.append(self)
         # set to the default value, waiting for the batch to update it
         self._condition_name = condition_name
         if isinstance(num_batch, int) and num_batch <= 0:
             raise ValueError("num_batch need to be greater than 0.")
 
         self._pair = BlockReleasePair(num_batch, callback)
-        if self._condition_name in self.input[0].get_sync_notifiers():
+        if self._condition_name in self.children[0].get_sync_notifiers():
             raise RuntimeError("Condition name is already in use")
         logger.warning("Please remember to add dataset.sync_update(condition=%s), otherwise will result in hanging",
                        condition_name)
 
     def get_sync_notifiers(self):
-        return {**self.input[0].get_sync_notifiers(), **{self._condition_name: self._pair.release_func}}
+        return {**self.children[0].get_sync_notifiers(), **{self._condition_name: self._pair.release_func}}
 
     def is_sync(self):
         return True
@@ -1746,7 +1797,7 @@ class SyncWaitDataset(DatasetOp):
         if isinstance(dataset, BatchDataset):
             return True
         flag = False
-        for input_dataset in dataset.input:
+        for input_dataset in dataset.children:
             flag = flag | SyncWaitDataset._is_ancestor_of_batch(input_dataset)
         return flag
 
@@ -1766,9 +1817,9 @@ class ShuffleDataset(DatasetOp):
     def __init__(self, input_dataset, buffer_size):
         super().__init__()
         self.buffer_size = buffer_size
-        self.input.append(input_dataset)
+        self.children.append(input_dataset)
         self.reshuffle_each_epoch = None
-        input_dataset.output.append(self)
+        input_dataset.parent.append(self)
         self._input_indexs = input_dataset.input_indexs
         if self.is_sync():
             raise RuntimeError("No shuffle after sync operators")
@@ -1856,15 +1907,16 @@ class MapDataset(DatasetOp):
             in parallel (default=None).
         python_multiprocessing (bool, optional): Parallelize python operations with multiple worker process. This
             option could be beneficial if the python operation is computational heavy (default=False).
+        cache (DatasetCache, optional): Tensor cache to use. (default=None which means no cache is used)
 
         Raises:
             ValueError: If len(input_columns) != len(output_columns) and columns_order is not specified.
     """
 
     def __init__(self, input_dataset, input_columns=None, operations=None, output_columns=None, columns_order=None,
-                 num_parallel_workers=None, python_multiprocessing=False):
+                 num_parallel_workers=None, python_multiprocessing=False, cache=None):
         super().__init__(num_parallel_workers)
-        self.input.append(input_dataset)
+        self.children.append(input_dataset)
         if input_columns is not None and not isinstance(input_columns, list):
             input_columns = [input_columns]
         self.input_columns = input_columns
@@ -1874,6 +1926,7 @@ class MapDataset(DatasetOp):
         if output_columns is not None and not isinstance(output_columns, list):
             output_columns = [output_columns]
         self.output_columns = output_columns
+        self.cache = cache
         self.columns_order = columns_order
 
         if self.input_columns and self.output_columns \
@@ -1881,7 +1934,7 @@ class MapDataset(DatasetOp):
                 and self.columns_order is None:
             raise ValueError("When (len(input_columns) != len(output_columns)), columns_order must be specified.")
 
-        input_dataset.output.append(self)
+        input_dataset.parent.append(self)
         self._input_indexs = input_dataset.input_indexs
         self.python_multiprocessing = python_multiprocessing
         self.process_pool = None
@@ -1892,6 +1945,7 @@ class MapDataset(DatasetOp):
         args["operations"] = self.operations
         args["output_columns"] = self.output_columns
         args["columns_order"] = self.columns_order
+        args["cache"] = self.cache.cache_client if self.cache is not None else None
         return args
 
     def get_dataset_size(self):
@@ -1901,7 +1955,7 @@ class MapDataset(DatasetOp):
         Return:
             Number, number of batches.
         """
-        return self.input[0].get_dataset_size()
+        return self.children[0].get_dataset_size()
 
     def __deepcopy__(self, memodict):
         if id(self) in memodict:
@@ -1909,14 +1963,15 @@ class MapDataset(DatasetOp):
         cls = self.__class__
         new_op = cls.__new__(cls)
         memodict[id(self)] = new_op
-        new_op.input = copy.deepcopy(self.input, memodict)
+        new_op.children = copy.deepcopy(self.children, memodict)
         new_op.input_columns = copy.deepcopy(self.input_columns, memodict)
         new_op.output_columns = copy.deepcopy(self.output_columns, memodict)
         new_op.columns_order = copy.deepcopy(self.columns_order, memodict)
         new_op.num_parallel_workers = copy.deepcopy(self.num_parallel_workers, memodict)
-        new_op.output = copy.deepcopy(self.output, memodict)
+        new_op.parent = copy.deepcopy(self.parent, memodict)
         new_op.input_indexs = copy.deepcopy(self._input_indexs, memodict)
         new_op.python_multiprocessing = copy.deepcopy(self.python_multiprocessing, memodict)
+        new_op.cache = copy.deepcopy(self.cache, memodict)
         new_op.operations = self.operations
         return new_op
 
@@ -1975,8 +2030,8 @@ class FilterDataset(DatasetOp):
     def __init__(self, input_dataset, predicate, input_columns=None, num_parallel_workers=None):
         super().__init__(num_parallel_workers)
         self.predicate = lambda *args: bool(predicate(*args))
-        self.input.append(input_dataset)
-        input_dataset.output.append(self)
+        self.children.append(input_dataset)
+        input_dataset.parent.append(self)
         if input_columns is not None and not isinstance(input_columns, list):
             input_columns = [input_columns]
         self.input_columns = input_columns
@@ -2012,8 +2067,8 @@ class RepeatDataset(DatasetOp):
             self.count = -1
         else:
             self.count = count
-        self.input.append(input_dataset)
-        input_dataset.output.append(self)
+        self.children.append(input_dataset)
+        input_dataset.parent.append(self)
         self._input_indexs = input_dataset.input_indexs
 
     def get_args(self):
@@ -2028,7 +2083,7 @@ class RepeatDataset(DatasetOp):
         Return:
             Number, number of batches.
         """
-        child_size = self.input[0].get_dataset_size()
+        child_size = self.children[0].get_dataset_size()
         if child_size is not None:
             return child_size
         return None
@@ -2055,8 +2110,8 @@ class SkipDataset(DatasetOp):
     def __init__(self, input_dataset, count):
         super().__init__()
         self.count = count
-        self.input.append(input_dataset)
-        input_dataset.output.append(self)
+        self.children.append(input_dataset)
+        input_dataset.parent.append(self)
         self._input_indexs = input_dataset.input_indexs
 
     def get_args(self):
@@ -2071,7 +2126,7 @@ class SkipDataset(DatasetOp):
         Return:
             Number, number of batches.
         """
-        child_size = self.input[0].get_dataset_size()
+        child_size = self.children[0].get_dataset_size()
         output_size = 0
         if self.count >= 0 and self.count < child_size:
             output_size = child_size - self.count
@@ -2090,8 +2145,8 @@ class TakeDataset(DatasetOp):
     def __init__(self, input_dataset, count):
         super().__init__()
         self.count = count
-        self.input.append(input_dataset)
-        input_dataset.output.append(self)
+        self.children.append(input_dataset)
+        input_dataset.parent.append(self)
         self._input_indexs = input_dataset.input_indexs
 
     def get_args(self):
@@ -2106,7 +2161,7 @@ class TakeDataset(DatasetOp):
         Return:
             Number, number of batches.
         """
-        child_size = self.input[0].get_dataset_size()
+        child_size = self.children[0].get_dataset_size()
         if child_size < self.count:
             return child_size
         return self.count
@@ -2130,8 +2185,8 @@ class ZipDataset(DatasetOp):
                 raise TypeError("The parameter %s of zip has type error!" % (dataset))
         self.datasets = datasets
         for data in datasets:
-            self.input.append(data)
-            data.output.append(self)
+            self.children.append(data)
+            data.parent.append(self)
 
     def get_dataset_size(self):
         """
@@ -2140,7 +2195,7 @@ class ZipDataset(DatasetOp):
         Return:
             Number, number of batches.
         """
-        children_sizes = [c.get_dataset_size() for c in self.input]
+        children_sizes = [c.get_dataset_size() for c in self.children]
         if all(c is not None for c in children_sizes):
             return min(children_sizes)
         return None
@@ -2155,7 +2210,7 @@ class ZipDataset(DatasetOp):
         return None
 
     def is_sync(self):
-        return any([c.is_sync() for c in self.input])
+        return any([c.is_sync() for c in self.children])
 
     def get_args(self):
         args = super().get_args()
@@ -2180,8 +2235,8 @@ class ConcatDataset(DatasetOp):
                 raise TypeError("The parameter %s of concat has type error!" % (dataset))
         self.datasets = datasets
         for data in datasets:
-            self.input.append(data)
-            data.output.append(self)
+            self.children.append(data)
+            data.parent.append(self)
 
     def get_dataset_size(self):
         """
@@ -2190,7 +2245,7 @@ class ConcatDataset(DatasetOp):
         Return:
             Number, number of batches.
         """
-        children_sizes = [c.get_dataset_size() for c in self.input]
+        children_sizes = [c.get_dataset_size() for c in self.children]
         dataset_size = sum(children_sizes)
         return dataset_size
 
@@ -2213,8 +2268,8 @@ class RenameDataset(DatasetOp):
             output_columns = [output_columns]
         self.input_column_names = input_columns
         self.output_column_names = output_columns
-        self.input.append(input_dataset)
-        input_dataset.output.append(self)
+        self.children.append(input_dataset)
+        input_dataset.parent.append(self)
         self._input_indexs = input_dataset.input_indexs
 
     def get_args(self):
@@ -2240,10 +2295,10 @@ class ProjectDataset(DatasetOp):
         if not isinstance(columns, list):
             columns = [columns]
         self.columns = columns
-        self.input.append(input_dataset)
+        self.children.append(input_dataset)
         self.prefetch_size = prefetch_size
 
-        input_dataset.output.append(self)
+        input_dataset.parent.append(self)
         self._input_indexs = input_dataset.input_indexs
 
     def get_args(self):
@@ -2267,8 +2322,8 @@ class TransferDataset(DatasetOp):
 
     def __init__(self, input_dataset, queue_name, device_id, device_type, num_batch=None):
         super().__init__()
-        self.input.append(input_dataset)
-        input_dataset.output.append(self)
+        self.children.append(input_dataset)
+        input_dataset.parent.append(self)
         self.queue_name = queue_name
         self._input_indexs = input_dataset.input_indexs
         self._device_type = device_type
@@ -2301,6 +2356,8 @@ class TransferDataset(DatasetOp):
 
     def send(self):
         # need to keep iterator alive so the executionTree is not destroyed
+        if self._noop_mode():
+            return
         self.iterator = TupleIterator(self)
 
 
@@ -2334,7 +2391,7 @@ class RangeDataset(MappableDataset):
         return False
 
 
-def _select_sampler(num_samples, input_sampler, shuffle, num_shards, shard_id):
+def _select_sampler(num_samples, input_sampler, shuffle, num_shards, shard_id, non_mappable=False):
     """
     Create sampler based on user input.
 
@@ -2344,7 +2401,11 @@ def _select_sampler(num_samples, input_sampler, shuffle, num_shards, shard_id):
         shuffle (bool): Shuffle.
         num_shards (int): Number of shard for sharding.
         shard_id (int): Shard ID.
+        non_mappable (bool, optional): Indicate if caller is non-mappable dataset for special handling (default=False).
     """
+    if non_mappable is True and all(arg is None for arg in [num_samples, shuffle, num_shards, shard_id, input_sampler]):
+        return None
+
     if input_sampler is not None:
         # If the user provided a sampler, then it doesn't matter what the other args are because
         # we are being asked specifically to use the given sampler.
@@ -2357,7 +2418,7 @@ def _select_sampler(num_samples, input_sampler, shuffle, num_shards, shard_id):
         if (isinstance(input_sampler, (samplers.SequentialSampler, samplers.DistributedSampler,
                                        samplers.RandomSampler, samplers.SubsetRandomSampler,
                                        samplers.WeightedRandomSampler, samplers.Sampler)) and
-                (num_shards is not None or shard_id is not None or shuffle is not None or num_samples is not None)):
+                (any(arg is not None for arg in [num_shards, shard_id, shuffle, num_samples]))):
             raise ValueError(
                 'Conflicting arguments during sampler assignments. num_samples: {}, num_shards: {},'
                 ' shard_id: {}, shuffle: {})'.format(num_samples, num_shards, shard_id, shuffle))
@@ -2446,6 +2507,7 @@ class ImageFolderDatasetV2(MappableDataset):
             into (default=None).
         shard_id (int, optional): The shard ID within num_shards (default=None). This
             argument should be specified only when num_shards is also specified.
+        cache (DatasetCache, optional): Tensor cache to use. (default=None which means no cache is used)
 
     Raises:
         RuntimeError: If sampler and shuffle are specified at the same time.
@@ -2470,7 +2532,7 @@ class ImageFolderDatasetV2(MappableDataset):
     @check_imagefolderdatasetv2
     def __init__(self, dataset_dir, num_samples=None, num_parallel_workers=None,
                  shuffle=None, sampler=None, extensions=None, class_indexing=None,
-                 decode=False, num_shards=None, shard_id=None):
+                 decode=False, num_shards=None, shard_id=None, cache=None):
         super().__init__(num_parallel_workers)
 
         self.dataset_dir = dataset_dir
@@ -2482,6 +2544,7 @@ class ImageFolderDatasetV2(MappableDataset):
         self.decode = decode
         self.num_shards = num_shards
         self.shard_id = shard_id
+        self.cache = cache
 
     def get_args(self):
         args = super().get_args()
@@ -2494,6 +2557,7 @@ class ImageFolderDatasetV2(MappableDataset):
         args["decode"] = self.decode
         args["num_shards"] = self.num_shards
         args["shard_id"] = self.shard_id
+        args["cache"] = self.cache.cache_client if self.cache is not None else None
         return args
 
     def get_dataset_size(self):
@@ -2568,6 +2632,22 @@ class MnistDataset(MappableDataset):
        * - Sampler object
          - False
          - not allowed
+
+    Citation of Mnist dataset.
+
+    .. code-block::
+
+        @article{lecun2010mnist,
+        title        = {MNIST handwritten digit database},
+        author       = {LeCun, Yann and Cortes, Corinna and Burges, CJ},
+        journal      = {ATT Labs [Online]},
+        volume       = {2},
+        year         = {2010},
+        howpublished = {http://yann.lecun.com/exdb/mnist},
+        description  = {The MNIST database of handwritten digits has a training set of 60,000 examples,
+                        and a test set of 10,000 examples. It is a subset of a larger set available from
+                        NIST. The digits have been size-normalized and centered in a fixed-size image.}
+        }
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
@@ -2698,10 +2778,10 @@ class MindDataset(MappableDataset):
         self.shard_id = shard_id
 
         if block_reader is True and num_shards is not None:
-            raise ValueError("block reader not allowed true when use partitions")
+            raise ValueError("block_reader not allowed true when use partitions")
 
         if block_reader is True and shuffle is True:
-            raise ValueError("block reader not allowed true when use shuffle")
+            raise ValueError("block_reader not allowed true when use shuffle")
 
         if block_reader is True:
             logger.warning("WARN: global shuffle is not used.")
@@ -2710,14 +2790,14 @@ class MindDataset(MappableDataset):
             if isinstance(sampler, (samplers.SubsetRandomSampler, samplers.PKSampler,
                                     samplers.DistributedSampler, samplers.RandomSampler,
                                     samplers.SequentialSampler)) is False:
-                raise ValueError("the sampler is not supported yet.")
+                raise ValueError("The sampler is not supported yet.")
 
         self.sampler = _select_sampler(num_samples, sampler, shuffle, num_shards, shard_id)
         self.num_samples = num_samples
 
         # sampler exclusive
         if block_reader is True and sampler is not None:
-            raise ValueError("block reader not allowed true when use sampler")
+            raise ValueError("block_reader not allowed true when use sampler")
 
         if num_padded is None:
             num_padded = 0
@@ -2769,7 +2849,7 @@ class MindDataset(MappableDataset):
         if value >= 0:
             self._dataset_size = value
         else:
-            raise ValueError('set dataset_size with negative value {}'.format(value))
+            raise ValueError('Set dataset_size with negative value {}'.format(value))
 
     def is_shuffled(self):
         if self.shuffle_option is None:
@@ -2871,7 +2951,7 @@ def _py_sampler_fn_mp(sampler, num_samples, dataset, num_worker):
 
 def _fetch_py_sampler_indices(sampler, num_samples):
     """
-    Indices fetcher for python sampler.
+    Indice fetcher for python sampler.
     """
     if num_samples is not None:
         sampler_iter = iter(sampler)
@@ -3047,7 +3127,7 @@ class GeneratorDataset(MappableDataset):
         sampler (Sampler/Iterable, optional): Object used to choose samples from the dataset. Random accessible input is
             required (default=None, expected order behavior shown in the table).
         num_shards (int, optional): Number of shards that the dataset should be divided into (default=None).
-            This argument should be specified only when 'num_samples' is "None". Random accessible input is required.
+            When this argument is specified, 'num_samples' will not effect. Random accessible input is required.
         shard_id (int, optional): The shard ID within num_shards (default=None). This argument should be specified only
             when num_shards is also specified. Random accessible input is required.
 
@@ -3135,6 +3215,9 @@ class GeneratorDataset(MappableDataset):
                 self.column_names.append(col["name"])
                 self.column_types.append(DataType(col["type"]))
 
+        if source is not None and hasattr(source, "__len__"):
+            self._dataset_size = len(source)
+
     def get_args(self):
         args = super().get_args()
         args["source"] = self.source
@@ -3155,6 +3238,7 @@ class GeneratorDataset(MappableDataset):
             return self._dataset_size
         if self._dataset_size is None:
             return None
+
         return min(rows_from_sampler, self._dataset_size)
 
     # manually set dataset_size as a temporary solution.
@@ -3162,7 +3246,7 @@ class GeneratorDataset(MappableDataset):
         if value >= 0:
             self._dataset_size = value
         else:
-            raise ValueError('set dataset_size with negative value {}'.format(value))
+            raise ValueError('Set dataset_size with negative value {}'.format(value))
 
     def __deepcopy__(self, memodict):
         if id(self) in memodict:
@@ -3170,8 +3254,8 @@ class GeneratorDataset(MappableDataset):
         cls = self.__class__
         new_op = cls.__new__(cls)
         memodict[id(self)] = new_op
-        new_op.input = copy.deepcopy(self.input, memodict)
-        new_op.output = copy.deepcopy(self.output, memodict)
+        new_op.children = copy.deepcopy(self.children, memodict)
+        new_op.parent = copy.deepcopy(self.parent, memodict)
         new_op.num_parallel_workers = copy.deepcopy(self.num_parallel_workers, memodict)
         new_op.column_types = copy.deepcopy(self.column_types, memodict)
         new_op.column_names = copy.deepcopy(self.column_names, memodict)
@@ -3219,6 +3303,7 @@ class TFRecordDataset(SourceDataset):
             argument should be specified only when num_shards is also specified.
         shard_equal_rows (bool): Get equal rows for all shards(default=False). If shard_equal_rows is false, number
             of rows of each shard may be not equal.
+        cache (DatasetCache, optional): Tensor cache to use. (default=None which means no cache is used)
     Examples:
         >>> import mindspore.dataset as ds
         >>> import mindspore.common.dtype as mstype
@@ -3236,7 +3321,7 @@ class TFRecordDataset(SourceDataset):
 
     @check_tfrecorddataset
     def __init__(self, dataset_files, schema=None, columns_list=None, num_samples=None, num_parallel_workers=None,
-                 shuffle=Shuffle.GLOBAL, num_shards=None, shard_id=None, shard_equal_rows=False):
+                 shuffle=Shuffle.GLOBAL, num_shards=None, shard_id=None, shard_equal_rows=False, cache=None):
         super().__init__(num_parallel_workers)
         self.dataset_files = self._find_files(dataset_files)
         self.dataset_files.sort()
@@ -3248,6 +3333,7 @@ class TFRecordDataset(SourceDataset):
         self.schema = schema
         self.columns_list = columns_list
         self.num_samples = num_samples
+        self.cache = cache
         if schema_obj is not None and num_samples is None:
             self.num_samples = schema_obj.num_rows
 
@@ -3263,6 +3349,14 @@ class TFRecordDataset(SourceDataset):
         else:
             self.shuffle_level = shuffle
             self.shuffle_files = True
+
+        # The TF record dataset does not directly support a sampler.  It has provided sampling arguments
+        # (shuffle, num_samples, num_shards, shard_id) and it DOES support sampling if somewhere above it in
+        # the pipeline contains a cache.  If there is no cache above it, then this sampler is not used.
+        sampler_shuffle = self.shuffle_files
+        sampler = None
+        self.sampler = _select_sampler(self.num_samples, sampler, sampler_shuffle, num_shards, shard_id,
+                                       non_mappable=True)
         self.shard_equal_rows = shard_equal_rows
 
     def get_args(self):
@@ -3286,6 +3380,8 @@ class TFRecordDataset(SourceDataset):
         args["num_shards"] = self.num_shards
         args["shard_id"] = self.shard_id
         args["shard_equal_rows"] = self.shard_equal_rows
+        args["cache"] = self.cache.cache_client if self.cache is not None else None
+        args["sampler"] = self.sampler
         return args
 
     def get_dataset_size(self, estimate=False):
@@ -3312,7 +3408,7 @@ class TFRecordDataset(SourceDataset):
         if value >= 0:
             self._dataset_size = value
         else:
-            raise ValueError('set dataset_size with negative value {}'.format(value))
+            raise ValueError('Set dataset_size with negative value {}'.format(value))
 
     def is_shuffled(self):
         return self.shuffle_files
@@ -3376,7 +3472,7 @@ class ManifestDataset(MappableDataset):
         class_indexing (dict, optional): A str-to-int mapping from label name to index
             (default=None, the folder names will be sorted alphabetically and each
             class will be given a unique index starting from 0).
-        decode (bool, optional): decode the images after reading (defaults=False).
+        decode (bool, optional): decode the images after reading (default=False).
         num_shards (int, optional): Number of shards that the dataset should be divided
             into (default=None).
         shard_id (int, optional): The shard ID within num_shards (default=None). This
@@ -3530,6 +3626,20 @@ class Cifar10Dataset(MappableDataset):
          - False
          - not allowed
 
+    Citation of Cifar10 dataset.
+
+    .. code-block::
+
+        @techreport{Krizhevsky09,
+        author       = {Alex Krizhevsky},
+        title        = {Learning multiple layers of features from tiny images},
+        institution  = {},
+        year         = {2009},
+        howpublished = {http://www.cs.toronto.edu/~kriz/cifar.html},
+        description  = {The CIFAR-10 dataset consists of 60000 32x32 colour images in 10 classes,
+                        with 6000 images per class. There are 50000 training images and 10000 test images.}
+        }
+
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
         num_samples (int, optional): The number of images to be included in the dataset.
@@ -3652,6 +3762,22 @@ class Cifar100Dataset(MappableDataset):
          - False
          - not allowed
 
+    Citation of Cifar100 dataset.
+
+    .. code-block::
+
+        @techreport{Krizhevsky09,
+        author       = {Alex Krizhevsky},
+        title        = {Learning multiple layers of features from tiny images},
+        institution  = {},
+        year         = {2009},
+        howpublished = {http://www.cs.toronto.edu/~kriz/cifar.html},
+        description  = {This dataset is just like the CIFAR-10, except it has 100 classes containing 600 images
+                        each. There are 500 training images and 100 testing images per class. The 100 classes in
+                        the CIFAR-100 are grouped into 20 superclasses. Each image comes with a "fine" label (the
+                        class to which it belongs) and a "coarse" label (the superclass to which it belongs).}
+        }
+
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
         num_samples (int, optional): The number of images to be included in the dataset.
@@ -3741,43 +3867,61 @@ class RandomDataset(SourceDataset):
     A source dataset that generates random data.
 
     Args:
-        num_samples (int): number of samples to generate.
+        total_rows (int): number of rows for the dataset to generate (default=None, number of rows is random)
         schema (str or Schema, optional): Path to the json schema file or schema object (default=None).
             If the schema is not provided, the random dataset generates a random schema.
         columns_list (list[str], optional): List of columns to be read (default=None, read all columns)
+        num_samples (int): number of samples to draw from the total. (default=None, which means all rows)
         num_parallel_workers (int, optional): number of workers to read the data
             (default=None, number set in the config).
+        cache (DatasetCache, optional): Tensor cache to use. (default=None which means no cache is used)
+        shuffle (bool, optional): Whether or not to perform shuffle on the dataset
+            (default=None, expected order behavior shown in the table).
+        num_shards (int, optional): Number of shards that the dataset should be divided
+            into (default=None).
+        shard_id (int, optional): The shard ID within num_shards (default=None). This
+            argument should be specified only when num_shards is also specified.
     """
 
-    def __init__(self, schema=None, columns_list=None, num_samples=None, num_parallel_workers=None):
+    @check_random_dataset
+    def __init__(self, total_rows=None, schema=None, columns_list=None, num_samples=None, num_parallel_workers=None,
+                 cache=None, shuffle=None, num_shards=None, shard_id=None):
         super().__init__(num_parallel_workers)
         schema_obj = None
         if (schema is not None) and (not isinstance(schema, Schema)):
             schema_obj = Schema(schema)  # read the schema file and convert to schema object to validate it
         self.schema = schema
         self.columns_list = columns_list
-        if schema_obj is not None and num_samples is None:
-            self.num_samples = schema_obj.num_rows
-        elif num_samples is None:
-            self.num_samples = 0
+        sampler = None
+        self.sampler = _select_sampler(num_samples, sampler, shuffle, num_shards, shard_id, non_mappable=True)
+        self.num_samples = num_samples
+        self.cache = cache
+        if schema_obj is not None and total_rows is None:
+            self.total_rows = schema_obj.num_rows
+        elif total_rows is None:
+            self.total_rows = 0
         else:
-            self.num_samples = num_samples
+            self.total_rows = total_rows
+        self.num_shards = num_shards
+        self.shard_id = shard_id
+        self.shuffle_level = shuffle
 
     def get_args(self):
         args = super().get_args()
         if self.schema is not None:
             if isinstance(self.schema, Schema):
                 self.schema.datasetType = 'Random'
-                if self.num_samples is not None:
-                    self.schema.num_rows = self.num_samples
+                if self.total_rows is not None:
+                    self.schema.num_rows = self.total_rows
                 args["schema_json_string"] = self.schema.to_json()
             else:
                 args["schema_file_path"] = self.schema
         args["schema"] = self.schema
-        if self.columns_list is not None:
-            args["columns_list"] = self.columns_list
-        if self.num_samples is not None:
-            args["num_samples"] = self.num_samples
+        args["columns_list"] = self.columns_list
+        args["num_samples"] = self.num_samples
+        args["total_rows"] = self.total_rows
+        args["cache"] = self.cache.cache_client if self.cache is not None else None
+        args["sampler"] = self.sampler
         return args
 
     def get_dataset_size(self):
@@ -3787,18 +3931,28 @@ class RandomDataset(SourceDataset):
         Return:
             Number, number of batches.
         """
+
+        num_rows = CifarOp.get_num_rows(self.dataset_dir, True)
+
+        rows_per_shard = get_num_rows(num_rows, self.num_shards)
         rows_from_sampler = self._get_sampler_dataset_size()
 
         if rows_from_sampler is None:
-            return self.num_samples
+            return rows_per_shard
 
-        return min(rows_from_sampler, self.num_samples)
+        return min(rows_from_sampler, rows_per_shard)
 
     def is_shuffled(self):
-        return True
+        if self.shuffle_level is None:
+            return True
+
+        return self.shuffle_level or self.sampler.is_shuffled()
 
     def is_sharded(self):
-        return False
+        if self.num_shards is not None:
+            return self.num_shards > 1
+
+        return self.sampler.is_sharded()
 
 
 class Schema:
@@ -3967,8 +4121,6 @@ class Schema:
             else:
                 raise RuntimeError("Unknown field %s" % k)
 
-        if self.dataset_type is None:
-            raise RuntimeError("DatasetType field is missing.")
         if self.columns is None:
             raise RuntimeError("Columns are missing.")
         if self.num_rows is not None:
@@ -3984,8 +4136,8 @@ class VOCDataset(MappableDataset):
     A source dataset for reading and parsing VOC dataset.
 
     The generated dataset has two columns :
-    task='Detection' : ['image', 'annotation'].
-    task='Segmentation' : ['image', 'target']
+    task='Detection' : ['image', 'annotation'];
+    task='Segmentation' : ['image', 'target'].
     The shape of both column 'image' and 'target' is [image_size] if decode flag is False, or [H, W, C]
     otherwise.
     The type of both tensor 'image' and 'target' is uint8.
@@ -4020,11 +4172,32 @@ class VOCDataset(MappableDataset):
          - False
          - not allowed
 
+    Citation of VOC dataset.
+
+    .. code-block::
+
+        @article{Everingham10,
+        author       = {Everingham, M. and Van~Gool, L. and Williams, C. K. I. and Winn, J. and Zisserman, A.},
+        title        = {The Pascal Visual Object Classes (VOC) Challenge},
+        journal      = {International Journal of Computer Vision},
+        volume       = {88},
+        year         = {2010},
+        number       = {2},
+        month        = {jun},
+        pages        = {303--338},
+        biburl       = {http://host.robots.ox.ac.uk/pascal/VOC/pubs/everingham10.html#bibtex},
+        howpublished = {http://host.robots.ox.ac.uk/pascal/VOC/voc{year}/index.html},
+        description  = {The PASCAL Visual Object Classes (VOC) challenge is a benchmark in visual
+                        object category recognition and detection, providing the vision and machine
+                        learning communities with a standard dataset of images and annotation, and
+                        standard evaluation procedures.}
+        }
+
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
         task (str): Set the task type of reading voc data, now only support "Segmentation" or "Detection"
-            (default="Segmentation")
-        mode(str): Set the data list txt file to be readed (default="train")
+            (default="Segmentation").
+        mode (str): Set the data list txt file to be readed (default="train").
         class_indexing (dict, optional): A str-to-int mapping from label name to index
             (default=None, the folder names will be sorted alphabetically and each
             class will be given a unique index starting from 0).
@@ -4043,9 +4216,9 @@ class VOCDataset(MappableDataset):
             argument should be specified only when num_shards is also specified.
 
     Raises:
-        RuntimeError: If xml of Annotations is a invalid format
-        RuntimeError: If xml of Annotations loss attribution of "object"
-        RuntimeError: If xml of Annotations loss attribution of "bndbox"
+        RuntimeError: If xml of Annotations is a invalid format.
+        RuntimeError: If xml of Annotations loss attribution of "object".
+        RuntimeError: If xml of Annotations loss attribution of "bndbox".
         RuntimeError: If sampler and shuffle are specified at the same time.
         RuntimeError: If sampler and sharding are specified at the same time.
         RuntimeError: If num_shards is specified but shard_id is None.
@@ -4159,10 +4332,10 @@ class CocoDataset(MappableDataset):
     """
     A source dataset for reading and parsing COCO dataset.
 
-    CocoDataset support four kinds of task:
-        2017 Train/Val/Test Detection, Keypoints, Stuff, Panoptic.
+    CocoDataset support four kinds of task: 2017 Train/Val/Test Detection, Keypoints, Stuff, Panoptic.
 
     The generated dataset has multi-columns :
+
         - task='Detection', column: [['image', dtype=uint8], ['bbox', dtype=float32], ['category_id', dtype=uint32],
           ['iscrowd', dtype=uint32]].
         - task='Stuff', column: [['image', dtype=uint8], ['segmentation',dtype=float32], ['iscrowd',dtype=uint32]].
@@ -4171,8 +4344,8 @@ class CocoDataset(MappableDataset):
         - task='Panoptic', column: [['image', dtype=uint8], ['bbox', dtype=float32], ['category_id', dtype=uint32],
           ['iscrowd', dtype=uint32], ['area', dtype=uint32]].
 
-    This dataset can take in a sampler. sampler and shuffle are mutually exclusive. Table
-    below shows what input args are allowed and their expected behavior.
+    This dataset can take in a sampler. sampler and shuffle are mutually exclusive. CocoDataset doesn't support
+    PKSampler. Table below shows what input args are allowed and their expected behavior.
 
     .. list-table:: Expected Order Behavior of Using 'sampler' and 'shuffle'
        :widths: 25 25 50
@@ -4200,11 +4373,35 @@ class CocoDataset(MappableDataset):
          - False
          - not allowed
 
+    Citation of Coco dataset.
+
+    .. code-block::
+
+        @article{DBLP:journals/corr/LinMBHPRDZ14,
+        author        = {Tsung{-}Yi Lin and Michael Maire and Serge J. Belongie and
+                         Lubomir D. Bourdev and  Ross B. Girshick and James Hays and
+                         Pietro Perona and Deva Ramanan and Piotr Doll{\'{a}}r and C. Lawrence Zitnick},
+        title         = {Microsoft {COCO:} Common Objects in Context},
+        journal       = {CoRR},
+        volume        = {abs/1405.0312},
+        year          = {2014},
+        url           = {http://arxiv.org/abs/1405.0312},
+        archivePrefix = {arXiv},
+        eprint        = {1405.0312},
+        timestamp     = {Mon, 13 Aug 2018 16:48:13 +0200},
+        biburl        = {https://dblp.org/rec/journals/corr/LinMBHPRDZ14.bib},
+        bibsource     = {dblp computer science bibliography, https://dblp.org},
+        description   = {COCO is a large-scale object detection, segmentation, and captioning dataset.
+                         It contains 91 common object categories with 82 of them having more than 5,000
+                         labeled instances. In contrast to the popular ImageNet dataset, COCO has fewer
+                         categories but more instances per category.}
+        }
+
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
         annotation_file (str): Path to the annotation json.
         task (str): Set the task type of reading coco data, now support 'Detection'/'Stuff'/'Panoptic'/'Keypoint'
-            (default='Detection')
+            (default='Detection').
         num_samples (int, optional): The number of images to be included in the dataset
             (default=None, all images).
         num_parallel_workers (int, optional): Number of workers to read the data
@@ -4322,6 +4519,35 @@ class CelebADataset(MappableDataset):
         The generated dataset has two columns ['image', 'attr'].
         The type of the image tensor is uint8. The attr tensor is uint32 and one hot type.
 
+    Citation of CelebA dataset.
+
+    .. code-block::
+
+        @article{DBLP:journals/corr/LiuLWT14,
+        author    = {Ziwei Liu and Ping Luo and Xiaogang Wang and Xiaoou Tang},
+        title     = {Deep Learning Face Attributes in the Wild},
+        journal   = {CoRR},
+        volume    = {abs/1411.7766},
+        year      = {2014},
+        url       = {http://arxiv.org/abs/1411.7766},
+        archivePrefix = {arXiv},
+        eprint    = {1411.7766},
+        timestamp = {Tue, 10 Dec 2019 15:37:26 +0100},
+        biburl    = {https://dblp.org/rec/journals/corr/LiuLWT14.bib},
+        bibsource = {dblp computer science bibliography, https://dblp.org},
+        howpublished = {http://mmlab.ie.cuhk.edu.hk/projects/CelebA.html},
+        description  = {CelebFaces Attributes Dataset (CelebA) is a large-scale face attributes dataset
+                        with more than 200K celebrity images, each with 40 attribute annotations.
+                        The images in this dataset cover large pose variations and background clutter.
+                        CelebA has large diversities, large quantities, and rich annotations, including
+                        * 10,177 number of identities,
+                        * 202,599 number of face images, and
+                        * 5 landmark locations, 40 binary attributes annotations per image.
+                        The dataset can be employed as the training and test sets for the following computer
+                        vision tasks: face attribute recognition, face detection, landmark (or facial part)
+                        localization, and face editing & synthesis.}
+        }
+
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
         num_parallel_workers (int, optional): Number of workers to read the data (default=value set in the config).
@@ -4381,7 +4607,9 @@ class CelebADataset(MappableDataset):
             try:
                 with open(attr_file, 'r') as f:
                     num_rows = int(f.readline())
-            except Exception:
+            except FileNotFoundError:
+                raise RuntimeError("attr_file not found.")
+            except BaseException:
                 raise RuntimeError("Get dataset size failed from attribution file.")
             rows_per_shard = get_num_rows(num_rows, self.num_shards)
             if self.num_samples is not None:
@@ -4412,6 +4640,24 @@ class CLUEDataset(SourceDataset):
     models, corpus and leaderboard. Here we bring in classification task of CLUE, which are AFQMC, TNEWS, IFLYTEK,
     CMNLI, WSC and CSL.
 
+    Citation of CLUE dataset.
+
+    .. code-block::
+
+        @article{CLUEbenchmark,
+        title   = {CLUE: A Chinese Language Understanding Evaluation Benchmark},
+        author  = {Liang Xu, Xuanwei Zhang, Lu Li, Hai Hu, Chenjie Cao, Weitang Liu, Junyi Li, Yudong Li,
+                   Kai Sun, Yechen Xu, Yiming Cui, Cong Yu, Qianqian Dong, Yin Tian, Dian Yu, Bo Shi, Jun Zeng,
+                   Rongzhao Wang, Weijian Xie, Yanting Li, Yina Patterson, Zuoyu Tian, Yiwen Zhang, He Zhou,
+                   Shaoweihua Liu, Qipeng Zhao, Cong Yue, Xinrui Zhang, Zhengliang Yang, Zhenzhong Lan},
+        journal = {arXiv preprint arXiv:2004.05986},
+        year    = {2020},
+        howpublished = {https://github.com/CLUEbenchmark/CLUE},
+        description  = {CLUE, a Chinese Language Understanding Evaluation benchmark. It contains eight different
+                        tasks, including single-sentence classification, sentence pair classification, and machine
+                        reading comprehension.}
+        }
+
     Args:
         dataset_files (str or list[str]): String or list of files to be read or glob strings to search for a pattern of
             files. The list will be sorted in a lexicographical order.
@@ -4438,7 +4684,6 @@ class CLUEDataset(SourceDataset):
         >>> import mindspore.dataset as ds
         >>> dataset_files = ["/path/to/1", "/path/to/2"] # contains 1 or multiple text files
         >>> dataset = ds.CLUEDataset(dataset_files=dataset_files, task='AFQMC', usage='train')
-
     """
 
     @check_cluedataset
@@ -4733,6 +4978,11 @@ class _NumpySlicesDataset:
         else:
             self.data = (np.array(data),)
 
+        # check whether the data length in each column is equal
+        data_len = [len(data_item) for data_item in self.data]
+        if data_len[1:] != data_len[:-1]:
+            raise ValueError("Data length in each column is not equal.")
+
         # Init column_name
         if column_list is not None:
             self.column_list = column_list
@@ -4752,7 +5002,7 @@ class _NumpySlicesDataset:
 
     def process_dict(self, input_data):
         """
-        Convert the dict like data into tuple format, when input is a tuple of dict then compose it into a dict first.
+        Convert the dict like data into tuple format, when input is a tuple of dicts then compose it into a dict first.
         """
         # Convert pandas like dict(has "values" column) into General dict
         data_keys = list(input_data.keys())
@@ -4821,7 +5071,7 @@ class NumpySlicesDataset(GeneratorDataset):
         sampler (Sampler/Iterable, optional): Object used to choose samples from the dataset. Random accessible input is
             required (default=None, expected order behavior shown in the table).
         num_shards (int, optional): Number of shards that the dataset should be divided into (default=None).
-            This argument should be specified only when 'num_samples' is "None". Random accessible input is required.
+            When this argument is specified, 'num_samples' will not effect. Random accessible input is required.
         shard_id (int, optional): The shard ID within num_shards (default=None). This argument should be specified only
             when num_shards is also specified. Random accessible input is required.
 
@@ -4879,14 +5129,14 @@ class BuildVocabDataset(DatasetOp):
                  prefetch_size=None):
         super().__init__()
         self.columns = columns
-        self.input.append(input_dataset)
+        self.children.append(input_dataset)
         self.prefetch_size = prefetch_size
         self.vocab = vocab
         self.freq_range = freq_range
         self.top_k = top_k
         self.special_tokens = special_tokens
         self.special_first = special_first
-        input_dataset.output.append(self)
+        input_dataset.parent.append(self)
 
     def get_args(self):
         args = super().get_args()
@@ -4905,11 +5155,11 @@ class BuildVocabDataset(DatasetOp):
         cls = self.__class__
         new_op = cls.__new__(cls)
         memodict[id(self)] = new_op
-        new_op.input = copy.deepcopy(self.input, memodict)
+        new_op.children = copy.deepcopy(self.children, memodict)
         new_op.columns = copy.deepcopy(self.columns, memodict)
         new_op.num_parallel_workers = copy.deepcopy(self.num_parallel_workers, memodict)
         new_op.prefetch_size = copy.deepcopy(self.prefetch_size, memodict)
-        new_op.output = copy.deepcopy(self.output, memodict)
+        new_op.parent = copy.deepcopy(self.parent, memodict)
         new_op.freq_range = copy.deepcopy(self.freq_range, memodict)
         new_op.top_k = copy.deepcopy(self.top_k, memodict)
         new_op.vocab = self.vocab

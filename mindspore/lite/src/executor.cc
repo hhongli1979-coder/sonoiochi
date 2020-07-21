@@ -103,6 +103,7 @@ int Executor::TransformTensorLayoutFp32(tensor::Tensor *tensor, schema::Format d
     }
     PackNC4HW4ToNHWCFp32(src_data, dst_data, tensor->Batch(), tensor->Height() * tensor->Width(), tensor->Channel());
     tensor->SetData(dst_data);
+    tensor->SetFormat(dst_format);
     allocator->Free(src_data);
     return RET_OK;
   } else {

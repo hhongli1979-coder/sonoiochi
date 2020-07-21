@@ -12,6 +12,9 @@ mindspore/lite/tools/converter/proto/*.cc
 mindspore/lite/schema/*.h
 mindspore/lite/schema/inner
 
+mindspore/lite/src/backend/opencl/cl/fp16/*.inc
+mindspore/lite/src/backend/opencl/cl/fp32/*.inc
+
 # Cmake files
 CMakeFiles/
 cmake_install.cmake
@@ -34,6 +37,7 @@ cmake-build-debug
 *_pb2.py
 *.pb.h
 *.pb.cc
+*.pb
 
 # Object files
 *.o

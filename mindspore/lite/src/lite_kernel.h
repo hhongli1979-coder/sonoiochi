@@ -19,7 +19,7 @@
 #include <vector>
 #include <string>
 #include "src/backend/arm/opclib/op_base.h"
-#include "kernel/kernel_mod.h"
+#include "backend/kernel_compiler/kernel.h"
 #include "include/context.h"
 #include "src/ir/tensor.h"
 #include "src/ops/ops.h"
