@@ -77,7 +77,7 @@ class AnfImporterFromProtobuf : public AnfImporter {
                                 const onnx::TensorProto &attr_tensor);
   bool ObtainValueNodeInTypeForm(const std::string &value_node_name,
                                  const onnx::TensorProto &attr_tensor);
-  std::shared_ptr<abstract::AbstractTuple> GetAbstractForCNode(const onnx::AttributeProto &attr_proto);
+  std::unordered_map<std::string, abstract::AbstractBasePtr> GetAbstractForCNode(const onnx::AttributeProto &attr_proto);
 
  private:
   std::string producer_name_;
