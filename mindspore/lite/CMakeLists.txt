@@ -69,7 +69,7 @@ if (BUILD_DEVICE)
         add_compile_definitions(ENABLE_ARM64)
     endif()
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/src)
-#    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/tools/benchmark)
+    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/tools/benchmark)
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/test)
 endif()
 

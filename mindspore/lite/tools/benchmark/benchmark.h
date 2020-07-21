@@ -111,7 +111,6 @@ class MS_API Benchmark {
   //  int RunNPUBenchmark();
 
  private:
-#if 0
   // call GenerateInputData or ReadInputFile to init inputTensors
   int LoadInput();
 
@@ -124,20 +123,19 @@ class MS_API Benchmark {
 
   int ReadCalibData();
 
-  int CompareOutput(const std::map<std::string, std::vector<tensor::TensorPtr *>> &msOutputs);
+  int CompareOutput(const std::map<std::string, std::vector<tensor::MSTensor *>> &msOutputs);
 
-  float CompareData(std::string &nodeName, std::vector<int64_t> msShape, float *msTensorData);
+  float CompareData(std::string &nodeName, std::vector<int> msShape, float *msTensorData);
 
   int MarkPerformance();
 
   int MarkAccuracy();
-#endif
+
  private:
   BenchmarkFlags *_flags;
-  std::shared_ptr<mindspore::inference::MSSession> session;
-  //  std::vector<Tensor *> msInputs;
-  //  std::vector<tensor::TensorPtr> msInputs;
-  //  std::map<std::string, std::vector<Tensor *>> msOutputs;
+  session::LiteSession *session;
+  std::vector<tensor::MSTensor *> msInputs;
+  std::map<std::string, std::vector<tensor::MSTensor *>> msOutputs;
   std::unordered_map<std::string, CheckTensor *> calibData;
   bool cleanData = true;
 };
