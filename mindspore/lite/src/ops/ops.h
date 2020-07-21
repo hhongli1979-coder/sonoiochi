@@ -474,7 +474,7 @@ class Scale : public Primitive {
 
 class Stack : public Primitive {
  public:
-  explicit Stack(schema::Primitive *primitive) : Primitive(primitive){};
+  explicit Stack(schema::Primitive *primitive) : Primitive(primitive) {};
   const schema::Stack *GetAttribute() const { return this->primitive->value_as_Stack(); }
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
 };
@@ -488,7 +488,7 @@ class Unique : public Primitive {
 
 class DepthToSpace : public Primitive {
  public:
-  explicit DepthToSpace(schema::Primitive *primitive) : Primitive(primitive){};
+  explicit DepthToSpace(schema::Primitive *primitive) : Primitive(primitive) {};
   const schema::DepthToSpace *GetAttribute() const { return this->primitive->value_as_DepthToSpace(); }
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
 };
@@ -520,6 +520,14 @@ class Where : public Primitive {
   const schema::Where *GetAttribute() const { return this->primitive->value_as_Where(); }
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
 };
+
+class BatchToSpace : public Primitive {
+ public:
+  explicit BatchToSpace(schema::Primitive *primitive) : Primitive(primitive) {};
+  const schema::BatchToSpace *GetAttribute() const { return this->primitive->value_as_BatchToSpace(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
+};
+
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_OPS_OPS_H_

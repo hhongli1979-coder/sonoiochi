@@ -25,7 +25,7 @@ class DepthToSpaceCPUKernel : public LiteKernel {
   DepthToSpaceCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                         const std::vector<tensor::Tensor *> &outputs) : LiteKernel(parameter, inputs, outputs) {}
 
-  ~DepthToSpaceCPUKernel() override = default;
+  ~DepthToSpaceCPUKernel() = default;
 
   int Init() override;
   int ReSize() override {

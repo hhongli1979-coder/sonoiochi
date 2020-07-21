@@ -35,7 +35,7 @@ TEST_F(DepthToSpaceTestFp32, DepthToSpaceTest1) {
   float output[out_size];
   int in_shape[4] = {1, 2, 2, 4};
   int out_shape[4] = {1, 4, 4, 1};
-  DoDepthToSpace((const float *)input, in_shape, out_shape, 4, 2, output);
+  DepthToSpaceForNHWC((const float *)input, output, in_shape, out_shape, 4, 2);
   for (int i = 0; i < out_size; ++i) {
     std::cout << output[i] << " ";
   }
