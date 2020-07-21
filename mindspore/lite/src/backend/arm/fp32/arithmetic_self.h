@@ -21,11 +21,14 @@
 #include "src/lite_kernel.h"
 #include "src/backend/arm/opclib/arithmetic_self.h"
 #include "schema/model_generated.h"
+#include "include/context.h"
 #include "ir/anf.h"
 
+using mindspore::lite::Context;
 using mindspore::schema::PrimitiveType_Abs;
 using mindspore::schema::PrimitiveType_Cos;
 using mindspore::schema::PrimitiveType_Exp;
+using mindspore::schema::PrimitiveType_Floor;
 using mindspore::schema::PrimitiveType_Log;
 using mindspore::schema::PrimitiveType_LogicalNot;
 using mindspore::schema::PrimitiveType_Rsqrt;
@@ -39,8 +42,8 @@ class ArithmeticSelfCPUKernel : public LiteKernel {
 
  public:
   explicit ArithmeticSelfCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                                   const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {
+                                   const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
+      : LiteKernel(parameter, inputs, outputs), ctx_(ctx), thread_count_(ctx->threadNum) {
     switch (parameter->type_) {
       case PrimitiveType_Abs:
         arithmeticSelf_run_ = ElementAbs;
@@ -69,6 +72,9 @@ class ArithmeticSelfCPUKernel : public LiteKernel {
       case PrimitiveType_LogicalNot:
         arithmeticSelf_run_ = ElementLogicalNot;
         break;
+      case PrimitiveType_Floor:
+        arithmeticSelf_run_ = ElementFloor;
+        break;
       default:
         break;
     }
@@ -79,10 +85,18 @@ class ArithmeticSelfCPUKernel : public LiteKernel {
   int Init() override;
   int ReSize() override;
   int Run() override;
+  int DoArithmeticSelf(int task_id);
 
  private:
+  int thread_count_;
+  int thread_hw_count_;
+  int thread_hw_stride_;
+  size_t data_size_;
   ArithmeticSelfParameter *arithmeticSelfParameter_;
   ArithmeticSelfRun arithmeticSelf_run_;
+  const Context *ctx_;
+  float *in_ptr_;
+  float *out_ptr_;
 };
 }  // namespace mindspore::kernel
 
