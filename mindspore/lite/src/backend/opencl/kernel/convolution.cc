@@ -47,19 +47,13 @@ int ConvolutionOpenCLKernel::ReSize() { return 0; }
 int ConvolutionOpenCLKernel::Run() {
   MS_LOG(INFO) << "ConvolutionOpenCLKernel::Run()";
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
-  auto *allocator = dynamic_cast<lite::OpenCLAllocator *>(ocl_runtime->GetAllocator());
 
   auto param = reinterpret_cast<ConvParameter *>(opParameter);
   uint32_t OH = param->output_h_;
   uint32_t OW = param->output_w_;
   size_t OC_TILE_NUM = UP_DIV(param->output_channel_, C4NUM);
   std::vector<size_t> global = {OW, OH, OC_TILE_NUM};
-  std::vector<size_t> local = {OW / 2, 1, OC_TILE_NUM};
-
-  auto *input_buffer = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(inputs_[0]->Data()));
-  auto *weight_buffer = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(inputs_[1]->Data()));
-  auto *bias_buffer = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(inputs_[2]->Data()));
-  auto *output_buffer = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(outputs_[0]->Data()));
+  std::vector<size_t> local = {1, 1, OC_TILE_NUM};
 
   cl_int4 input_shape = {param->input_batch_, param->input_h_, param->input_w_, param->input_channel_};
   cl_int4 weight_shape = {param->output_channel_, param->kernel_h_, param->kernel_w_, param->input_channel_};
@@ -69,15 +63,15 @@ int ConvolutionOpenCLKernel::Run() {
   // cl_int2 dilation = {param->dilation_h_, param->dilation_w_};
 
   int arg_cn = 0;
-  kernel_.setArg(arg_cn++, *input_buffer);
-  kernel_.setArg(arg_cn++, *weight_buffer);
-  kernel_.setArg(arg_cn++, *bias_buffer);
-  kernel_.setArg(arg_cn++, *output_buffer);
-  kernel_.setArg(arg_cn++, input_shape);
-  kernel_.setArg(arg_cn++, weight_shape);
-  kernel_.setArg(arg_cn++, output_shape);
-  kernel_.setArg(arg_cn++, stride);
-  kernel_.setArg(arg_cn++, pad);
+  ocl_runtime->SetKernelArg(kernel_, arg_cn++, inputs_[0]->Data());
+  ocl_runtime->SetKernelArg(kernel_, arg_cn++, inputs_[1]->Data());
+  ocl_runtime->SetKernelArg(kernel_, arg_cn++, inputs_[2]->Data());
+  ocl_runtime->SetKernelArg(kernel_, arg_cn++, outputs_[0]->Data());
+  ocl_runtime->SetKernelArg(kernel_, arg_cn++, input_shape);
+  ocl_runtime->SetKernelArg(kernel_, arg_cn++, weight_shape);
+  ocl_runtime->SetKernelArg(kernel_, arg_cn++, output_shape);
+  ocl_runtime->SetKernelArg(kernel_, arg_cn++, stride);
+  ocl_runtime->SetKernelArg(kernel_, arg_cn++, pad);
 
   ocl_runtime->RunKernel(kernel_, global, local, nullptr);
   return 0;

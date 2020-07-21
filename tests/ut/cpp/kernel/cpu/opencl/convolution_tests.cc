@@ -18,7 +18,6 @@
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 #include "mindspore/lite/common/file_utils.h"
-#include "mindspore/lite/src/backend/arm/opclib/nhwc2nchw.h"
 #include "mindspore/lite/src/runtime/opencl/opencl_runtime.h"
 #include "mindspore/lite/src/backend/opencl/subgraph_opencl_kernel.h"
 #include "mindspore/lite/src/backend/opencl/kernel/convolution.h"
@@ -73,10 +72,10 @@ TEST_F(TestConvolutionOpenCL, ConvFp32) {
   std::vector<int> output_shape = {param->output_batch_, param->output_h_, param->output_w_, param->output_channel_};
   auto data_type = kNumberTypeFloat32;
   auto tensorType = schema::NodeType_ValueNode;
-  tensor::Tensor *input_tensor = new tensor::Tensor(data_type, input_shape, schema::Format_NCHW, tensorType);
-  tensor::Tensor *weight_tensor = new tensor::Tensor(data_type, weight_shape, schema::Format_NCHW, tensorType);
-  tensor::Tensor *bias_tensor = new tensor::Tensor(data_type, bias_shape, schema::Format_NCHW, tensorType);
-  tensor::Tensor *output_tensor = new tensor::Tensor(data_type, output_shape, schema::Format_NCHW, tensorType);
+  auto input_tensor = new tensor::Tensor(data_type, input_shape, schema::Format_NHWC, tensorType);
+  auto weight_tensor = new tensor::Tensor(data_type, weight_shape, schema::Format_NHWC, tensorType);
+  auto bias_tensor = new tensor::Tensor(data_type, bias_shape, schema::Format_NHWC, tensorType);
+  auto output_tensor = new tensor::Tensor(data_type, output_shape, schema::Format_NHWC, tensorType);
   std::vector<tensor::Tensor *> inputs{input_tensor, weight_tensor, bias_tensor};
   std::vector<tensor::Tensor *> outputs{output_tensor};
 
