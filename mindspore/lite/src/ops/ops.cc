@@ -4,7 +4,7 @@
 
 namespace mindspore::lite {
 Primitive *Primitive::CreatePrimitive(schema::Primitive *primitive) {
-  MS_EXCEPTION_IF_NULL(primitive);
+  MS_ASSERT(primitive != nullptr);
   auto op_type = primitive->value_type();
   switch (op_type) {
     case schema::PrimitiveType_SoftMax:
@@ -85,6 +85,8 @@ Primitive *Primitive::CreatePrimitive(schema::Primitive *primitive) {
       return new lite::ZerosLike(const_cast<schema::Primitive *>(primitive));
     case schema::PrimitiveType_Where:
       return new lite::Where(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Floor:
+      return new lite::Floor(const_cast<schema::Primitive *>(primitive));
     default:
       break;
   }

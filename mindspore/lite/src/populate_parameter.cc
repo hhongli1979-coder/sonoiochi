@@ -43,13 +43,11 @@
 #include "backend/arm/opclib/arithmetic_self.h"
 #include "backend/arm/opclib/pad.h"
 #include "backend/arm/opclib/fill.h"
-#include "backend/arm/opclib/floor.h"
 #include "backend/arm/opclib/transpose.h"
 #include "backend/arm/opclib/split.h"
 #include "backend/arm/opclib/squeeze.h"
 #include "backend/arm/opclib/gather.h"
 #include "backend/arm/opclib/fill.h"
-#include "backend/arm/opclib/floor.h"
 #include "backend/arm/opclib/transpose.h"
 #include "backend/arm/opclib/split.h"
 #include "backend/arm/opclib/squeeze.h"
@@ -748,6 +746,7 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
     case schema::PrimitiveType_Sqrt:
     case schema::PrimitiveType_Rsqrt:
     case schema::PrimitiveType_LogicalNot:
+    case schema::PrimitiveType_Floor:
       return reinterpret_cast<OpParameter *>(PopulateArithmeticSelf(primitive));
     case schema::PrimitiveType_ArgMax:
     case schema::PrimitiveType_ArgMin:
@@ -768,8 +767,6 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulateTopKParameter(primitive));
     case schema::PrimitiveType_Fill:
       return reinterpret_cast<OpParameter *>(PopulateFillParam(primitive));
-    case schema::PrimitiveType_Floor:
-      return reinterpret_cast<OpParameter *>(new ArithmeticSelfParameter());
     case schema::PrimitiveType_Gather:
       return reinterpret_cast<OpParameter *>(PopulateGatherParameter(primitive));
     case schema::PrimitiveType_GatherNd:

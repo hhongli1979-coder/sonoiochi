@@ -39,7 +39,7 @@ const std::set<int> kSupportDataType = {kNumberTypeUInt8, kNumberTypeInt32};
 
 class Primitive {
  public:
-  explicit Primitive(schema::Primitive *primitive) : primitive(primitive){};
+  explicit Primitive(schema::Primitive *primitive) : primitive(primitive) {};
   static Primitive *CreatePrimitive(schema::Primitive *primitive);
   virtual ~Primitive(){/* todo delete this->primitive; */};
   const schema::Primitive *Value() const { return this->primitive; }
@@ -410,11 +410,10 @@ class Squeeze : public Primitive {
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
 };
 
-class Floor : public Primitive {
+class Floor : public ArithmeticSelf {
  public:
-  explicit Floor(schema::Primitive *primitive) : Primitive(primitive){};
-  const schema::Floor *FloorAttribute() const { return this->primitive->value_as_Floor(); }
-  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
+  explicit Floor(schema::Primitive *primitive) : ArithmeticSelf(primitive){};
+  const schema::Floor *GetAttribute() const { return this->primitive->value_as_Floor(); }
 };
 
 class FloorDiv : public Arithmetic {
