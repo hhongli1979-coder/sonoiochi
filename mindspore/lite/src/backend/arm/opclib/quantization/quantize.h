@@ -38,16 +38,16 @@ struct QuantArg {
 };
 
 struct QuantConcatParam {
-  int *input_sizes_{};
-  int **input_shapes_{};
-  int *output_shape_{};
-  int axis_;
+  int *input_sizes_;
+  int output_size_;
+  int **input_shapes_;
+  int *output_shape_;
   size_t input_num_;
-  float *inputs_scale_{};
-  int *inputs_zp_{};
+  size_t output_dim_;
+  float *inputs_scale_;
+  int *inputs_zp_;
   float output_scale_;
   int output_zp_;
-  ~QuantConcatParam();
 };
 
 inline void QuantizeMultiplier(double double_multiplier, int32_t *quantized_multiplier, int *shift) {

@@ -202,7 +202,7 @@ std::string Tensor::ToString() const {
     oss << " " << dim;
   }
   oss << std::endl << "Data:";
-  switch(this->data_type_) {
+  switch (this->data_type_) {
     case kNumberTypeFloat32: {
       auto data = static_cast<float *>(this->data_);
       if (data == nullptr) {
@@ -301,5 +301,9 @@ void *LiteTensor::MutableData() const {
 LiteTensor::~LiteTensor() { delete this->tensor_impl_; }
 
 void LiteTensor::SetTensorImpl(tensor::Tensor *tensor) { this->tensor_impl_ = tensor; }
+
+void Tensor::AddQuantParam(const tensor::QuantArg &quant_arg) { this->quant_params_.push_back(quant_arg); }
+
+std::vector<tensor::QuantArg> Tensor::GetQuantParams() const { return this->quant_params_; }
 }  // namespace tensor
 }  // namespace mindspore

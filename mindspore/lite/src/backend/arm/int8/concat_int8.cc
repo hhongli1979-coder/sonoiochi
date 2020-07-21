@@ -16,82 +16,132 @@
 
 #include "src/backend/arm/int8/concat_int8.h"
 #include "src/backend/arm/opclib/concat.h"
+#include "src/backend/arm/base/common.h"
 #include "schema/model_generated.h"
-#include "src/kernel_registry.h"
+#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
-using mindspore::lite::KernelRegistrar;
-// using mindspore::lite::REG_KERNEL;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Concat;
 
-namespace mindspore {
-namespace kernel {
-// void ConcatInt8CPUKernel::InitKernel(const CNodePtr &kernel_node) {
-//  quant_concat_parm_ = new QuantConcatParam;
-//  quant_concat_parm_->axis_ = AnfAlgo::GetNodeAttr<int>(kernel_node, "axis");
-//  auto input_num = AnfAlgo::GetInputTensorNum(kernel_node);
-//  quant_concat_parm_->input_num_ = input_num;
-//  quant_concat_parm_->input_sizes_ = (int *)malloc(sizeof(int) * input_num);
-//  ::memset(quant_concat_parm_->input_sizes_, 1, sizeof(int) * input_num);
-//  quant_concat_parm_->input_shapes_ = (int **)malloc(sizeof(int *) * input_num);
-//
-//  for (size_t i = 0; i < input_num; i++) {
-//    auto input_shape = AnfAlgo::GetInputDeviceShape(kernel_node, i);
-//    size_t input_shape_dim = input_shape.size();
-//    quant_concat_parm_->input_shapes_[i] = (int *)malloc(sizeof(int) * input_shape_dim);
-//    for (size_t j = 0; j < input_shape_dim; j++) {
-//      quant_concat_parm_->input_shapes_[i][j] = input_shape[j];
-//      quant_concat_parm_->input_sizes_[i] *= input_shape[j];
-//    }
-//  }
-//
-//  std::vector<size_t> dst_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
-//  auto shape_dim = dst_shape.size();
-//  quant_concat_parm_->output_shape_ = new int[shape_dim];
-//  for (size_t i = 0; i < shape_dim; i++) {
-//    quant_concat_parm_->output_shape_[i] = dst_shape[i];
-//  }
-//
-//  // todo set quant arg
-//}
+namespace mindspore::kernel {
+namespace {
+constexpr int kOutputNum = 1;
+}
 
-int ConcatInt8CPUKernel::Init() { return 0; }
+int ConcatInt8CPUKernel::Init() {
+  ConcatBaseCPUKernel::Init();
+  quant_concat_parm_ = new (std::nothrow) QuantConcatParam;
+  auto input_num = inputs_.size();
+  quant_concat_parm_->input_num_ = input_num;
+  quant_concat_parm_->input_sizes_ = (int *)malloc(sizeof(int) * input_num);
+  if (quant_concat_parm_->input_sizes_ == nullptr) {
+    MS_LOG(ERROR) << "Null pointer reference: quant_concat_parm_->input_sizes_.";
+    return RET_ERROR;
+  }
+
+  for (size_t i = 0; i < input_num; i++) {
+    quant_concat_parm_->input_sizes_[i] = 1;
+  }
+  quant_concat_parm_->input_shapes_ = (int **)malloc(sizeof(int *) * input_num);
+  if (quant_concat_parm_->input_shapes_ == nullptr) {
+    MS_LOG(ERROR) << "Null pointer reference: quant_concat_parm_->input_shapes_.";
+    return RET_ERROR;
+  }
+
+  for (size_t i = 0; i < input_num; i++) {
+    auto *input_tensor = inputs_.at(i);
+    MS_ASSERT(input_tensor != nullptr);
+    auto input_size = input_tensor->shape().size();
+    MS_ASSERT(input_size != NULL);
+    quant_concat_parm_->input_shapes_[i] = (int *)malloc(sizeof(int) * input_size);
+    if (quant_concat_parm_->input_shapes_[i] == nullptr) {
+      MS_LOG(ERROR) << "Null pointer reference: quant_concat_parm_->input_shapes_[" << i << "].";
+      return RET_ERROR;
+    }
+
+    ::memcpy(quant_concat_parm_->input_shapes_[i], input_tensor->shape().data(), sizeof(int) * input_size);
+    for (size_t j = 0; j < input_size; j++) {
+      auto *input_tensor = inputs_.at(i);
+      auto input_shape = input_tensor->shape()[j];
+      quant_concat_parm_->input_sizes_[i] *= input_shape;
+    }
+  }
+
+  quant_concat_parm_->inputs_scale_ = (float *)malloc(sizeof(float) * input_num);
+  if (quant_concat_parm_->inputs_scale_ == nullptr) {
+    MS_LOG(ERROR) << "Null pointer reference: quant_concat_parm_->inputs_scale_.";
+    return RET_ERROR;
+  }
+  quant_concat_parm_->inputs_zp_ = (int *)malloc(sizeof(int) * input_num);
+  if (quant_concat_parm_->inputs_zp_ == nullptr) {
+    MS_LOG(ERROR) << "Null pointer reference: quant_concat_parm_->inputs_zp_.";
+    return RET_ERROR;
+  }
+  for (size_t i = 0; i < input_num; i++) {
+    auto *input_tensor = inputs_.at(i);
+    auto quant_args = input_tensor->GetQuantParams();
+    MS_ASSERT(quant_args.size() == 1);
+    quant_concat_parm_->inputs_scale_[i] = quant_args.front().scale;
+    quant_concat_parm_->inputs_zp_[i] = quant_args.front().zeroPoint;
+  }
+
+  MS_ASSERT(outputs_.size() == 1);
+  auto output_tensor = outputs_.at(0);
+  MS_ASSERT(output_tensor != nullptr);
+  auto output_shape = output_tensor->shape();
+  MS_ASSERT(output_shape != NULL);
+  auto output_dim = output_shape.size();
+  quant_concat_parm_->output_dim_ = output_dim;
+  int output_size = 1;
+  for (size_t i = 0; i < output_dim; i++) {
+    output_size *= output_shape[i];
+  }
+  quant_concat_parm_->output_size_ = output_size;
+
+  quant_concat_parm_->output_shape_ = new int[output_size];
+  ::memcpy(quant_concat_parm_->output_shape_, output_shape.data(), sizeof(int) * output_size);
+
+  auto quant_args = output_tensor->GetQuantParams();
+  MS_ASSERT(quant_args.size() == 1);
+  quant_concat_parm_->output_scale_ = quant_args.front().scale;
+  quant_concat_parm_->output_zp_ = quant_args.front().zeroPoint;
+
+  return RET_OK;
+}
 
 int ConcatInt8CPUKernel::ReSize() { return 0; }
 
 int ConcatInt8CPUKernel::Run() {
-  uint8_t **inputs_array = (uint8_t **)malloc(sizeof(uint8_t *) * quant_concat_parm_->input_num_);
-  for (size_t i = 0; i < quant_concat_parm_->input_num_; i++) {
-    inputs_array[i] = (uint8_t *)malloc(sizeof(uint8_t) * quant_concat_parm_->input_sizes_[i]);
-    ::memcpy(inputs_array[i], inputs_.at(i)->Data(), sizeof(uint8_t) * quant_concat_parm_->input_sizes_[i]);
+  auto input_dim = quant_concat_parm_->input_num_;
+  int8_t **inputs_array = (int8_t **)malloc(sizeof(int8_t *) * input_dim);
+  for (size_t i = 0; i < input_dim; i++) {
+    auto input_size = quant_concat_parm_->input_sizes_[i];
+    inputs_array[i] = (int8_t *)malloc(sizeof(int8_t) * input_size);
+    auto input_type = inputs_[i]->data_type();
+    if (input_type == kNumberTypeUInt8) {
+      for (size_t j = 0; j < input_size; j++) {
+        uint8_t *input_tmp = reinterpret_cast<uint8_t *>(inputs_[i]->Data());
+        inputs_array[i][j] = (int8_t)(input_tmp[j] - 128);
+      }
+    } else {
+      ::memcpy(inputs_array[i], inputs_.at(i)->Data(), sizeof(int8_t) * input_size);
+    }
   }
-  auto output_addr = reinterpret_cast<uint8_t *>(outputs_.at(0)->Data());
+  auto output_addr = reinterpret_cast<int8_t *>(outputs_.at(0)->Data());
+  Concat(inputs_array, output_addr, quant_concat_parm_, concat_param_->axis_);
+  auto output_type = outputs_[0]->data_type();
+  if (output_type == kNumberTypeUInt8) {
+    auto output_size = quant_concat_parm_->output_size_;
+    for (size_t i = 0; i < output_size; i++) {
+      output_addr[i] = (uint8_t)(output_addr[i] + 128);
+    }
+  }
 
-  Concat(inputs_array, output_addr, quant_concat_parm_);
-
-  for (int i = 0; i < quant_concat_parm_->input_num_; i++) {
+  for (int i = 0; i < input_dim; i++) {
     free(*(inputs_array + i));
   }
-  return 0;
+  return RET_OK;
 }
-
-kernel::LiteKernel *CpuConcatInt8KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                               const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
-                                               const lite::Context *ctx, const kernel::KernelKey &desc) {
-  MS_ASSERT(opParameter != nullptr);
-  MS_ASSERT(desc.type == schema::PrimitiveType_Concat);
-  //  parameter->name = opDef.name()->str().data();
-  //  parameter->type = opDef.attr_type();
-  auto *kernel = new ConcatInt8CPUKernel((OpParameter *)opParameter, inputs, outputs);
-  auto ret = kernel->Init();
-  if (0 != ret) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
-    delete kernel;
-    return nullptr;
-  }
-  return kernel;
-}
-
-}  // namespace kernel
-}  // namespace mindspore
+}  // namespace mindspore::kernel

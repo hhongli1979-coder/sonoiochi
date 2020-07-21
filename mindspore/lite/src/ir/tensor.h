@@ -121,11 +121,11 @@ class Tensor : public MetaTensor {
 
   void decRefCount() { this->refCount--; }
 
-  void AddQuantParam(const tensor::QuantArg &quant_arg) { this->quant_params.push_back(quant_arg); }
-
-  std::vector<tensor::QuantArg> GetQuantParams() const { return this->quant_params; }
-
   std::string ToString() const override;
+
+  void AddQuantParam(const tensor::QuantArg &quant_arg);
+
+  std::vector<tensor::QuantArg> GetQuantParams() const;
 
  protected:
   void *data_ = nullptr;
@@ -133,7 +133,7 @@ class Tensor : public MetaTensor {
   schema::NodeType tensorType;
   schema::Format format_;
   size_t refCount = 0;
-  std::vector<tensor::QuantArg> quant_params;
+  std::vector<tensor::QuantArg> quant_params_;
 };
 
 class LiteTensor : public MSTensor {
