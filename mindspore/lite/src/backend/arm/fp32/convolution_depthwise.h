@@ -30,9 +30,8 @@ class ConvolutionDepthwiseCPUKernel : public ConvolutionBaseCPUKernel {
       : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx) {};
   ~ConvolutionDepthwiseCPUKernel() override {
     delete sliding;
-    // todo double free
-    //    free(packed_weight_);
-    //    free(packed_input_);
+    free(packed_weight_);
+    free(packed_input_);
   };
 
   int Init() override;

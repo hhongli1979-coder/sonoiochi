@@ -141,6 +141,13 @@ class DeConv2D : public Primitive {
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
 };
 
+class DeconvDepthwiseConv2D : public Primitive {
+ public:
+  explicit DeconvDepthwiseConv2D(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::DeDepthwiseConv2D *GetAttribute() const { return this->primitive->value_as_DeDepthwiseConv2D(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
+};
+
 class Power : public Primitive {
  public:
   explicit Power(schema::Primitive *primitive) : Primitive(primitive){};

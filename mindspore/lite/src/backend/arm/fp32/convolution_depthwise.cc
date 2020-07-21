@@ -28,6 +28,9 @@ using mindspore::schema::PrimitiveType_DepthwiseConv2D;
 
 namespace mindspore::kernel {
 int ConvolutionDepthwiseCPUKernel::Init() {
+  // conv base init
+  ConvolutionBaseCPUKernel::Init();
+
   // init sliding window param
   sliding = new SlidingWindowParam;
   InitSlidingParam(sliding, conv_param_);
@@ -37,10 +40,12 @@ int ConvolutionDepthwiseCPUKernel::Init() {
   auto data_type = input_tensor->data_type();
   auto input_format = input_tensor->GetFormat();
   schema::Format execute_format = schema::Format_NC4HW4;
-  convert_func_ = LayoutTransform(data_type, input_format, execute_format);
-  if (convert_func_ == nullptr) {
-    MS_LOG(ERROR) << "layout convert func is nullptr.";
-    return RET_ERROR;
+  if (input_format != execute_format) {
+    convert_func_ = LayoutTransform(data_type, input_format, execute_format);
+    if (convert_func_ == nullptr) {
+      MS_LOG(ERROR) << "layout convert func is nullptr.";
+      return RET_ERROR;
+    }
   }
 
   // init weight: o, h, w, i; o == group, i == 1
@@ -49,7 +54,7 @@ int ConvolutionDepthwiseCPUKernel::Init() {
   int OC4 = UP_DIV(conv_param_->output_channel_, C4NUM);
   int pack_weight_size = C4NUM * OC4 * conv_param_->kernel_h_ * conv_param_->kernel_w_;
 
-  packed_weight_ = reinterpret_cast<float *>(ctx_->allocator->Malloc(pack_weight_size * sizeof(float)));
+  packed_weight_ = reinterpret_cast<float *>(malloc(pack_weight_size * sizeof(float)));
   memset(packed_weight_, 0, pack_weight_size * sizeof(float));
   PackNCHWToNC4HW4Fp32(origin_weight, packed_weight_, 1, conv_param_->kernel_h_ * conv_param_->kernel_w_,
                        conv_param_->output_channel_);
@@ -75,18 +80,19 @@ int ConvolutionDepthwiseCPUKernel::Init() {
 
 int ConvolutionDepthwiseCPUKernel::ReSize() {
   // malloc pack input buffer
-  int IC4 = UP_DIV(conv_param_->input_channel_, C4NUM);
-  int pack_input_size = C4NUM * IC4 * conv_param_->input_h_ * conv_param_->input_w_;
-  packed_input_ = reinterpret_cast<float *>(ctx_->allocator->Malloc(pack_input_size * sizeof(float)));
-  memset(packed_input_, 0, pack_input_size * sizeof(float));
-  MS_ASSERT(outputs_.size() == 1);
-  outputs_.front()->SetFormat(schema::Format_NC4HW4);
+  if (convert_func_ != nullptr) {
+    int IC4 = UP_DIV(conv_param_->input_channel_, C4NUM);
+    int pack_input_size = C4NUM * IC4 * conv_param_->input_h_ * conv_param_->input_w_;
+    packed_input_ = reinterpret_cast<float *>(malloc(pack_input_size * sizeof(float)));
+    memset(packed_input_, 0, pack_input_size * sizeof(float));
+    MS_ASSERT(outputs_.size() == 1);
+  }
   return RET_OK;
 }
 
 int ConvolutionDepthwiseCPUKernel::DoExcute(int task_id) {
-  ConvDwC4(output_addr, packed_input_, packed_weight_, reinterpret_cast<float *>(bias_data_), conv_param_, sliding,
-           task_id);
+  ConvDwC4Fp32(output_addr, packed_input_, packed_weight_, reinterpret_cast<float *>(bias_data_), conv_param_, sliding,
+               task_id);
   return RET_OK;
 }
 
@@ -94,7 +100,7 @@ int ConvDwRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
   auto conv_dw = (ConvolutionDepthwiseCPUKernel *)cdata;
   auto ret = conv_dw->DoExcute(task_id);
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Convolution1x1StrassenRun error task_id[" << task_id << "] error_code[" << ret << "]";
+    MS_LOG(ERROR) << "ConvolutionDepthwiseRun error task_id[" << task_id << "] error_code[" << ret << "]";
     return RET_ERROR;
   }
   return RET_OK;
@@ -109,8 +115,12 @@ int ConvolutionDepthwiseCPUKernel::Run() {
   auto input_addr = reinterpret_cast<float *>(input_tensor->Data());
 
   // pack input: to nc4hw4
-  convert_func_(input_addr, packed_input_, conv_param_->input_batch_, conv_param_->input_h_ * conv_param_->input_w_,
-                conv_param_->input_channel_);
+  if (convert_func_ != nullptr) {
+    convert_func_(input_addr, packed_input_, conv_param_->input_batch_, conv_param_->input_h_ * conv_param_->input_w_,
+                  conv_param_->input_channel_);
+  } else {
+    packed_input_ = input_addr;
+  }
 
   output_addr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
 
