@@ -29,10 +29,10 @@ using mindspore::schema::PrimitiveType_LocalResponseNormalization;
 namespace mindspore::kernel {
 
 int LocalResponseNormCPUKernel::Init() {
-  depth_radius_ = ((LocalResponseNormParameter *)opParameter)->depth_radius_;
-  bias_ = ((LocalResponseNormParameter *)opParameter)->bias_;
-  alpha_ = ((LocalResponseNormParameter *)opParameter)->alpha_;
-  beta_ = ((LocalResponseNormParameter *)opParameter)->beta_;
+  depth_radius_ = (reinterpret_cast<LocalResponseNormParameter *>(opParameter))->depth_radius_;
+  bias_ = (reinterpret_cast<LocalResponseNormParameter *>(opParameter))->bias_;
+  alpha_ = (reinterpret_cast<LocalResponseNormParameter *>(opParameter))->alpha_;
+  beta_ = (reinterpret_cast<LocalResponseNormParameter *>(opParameter))->beta_;
   return RET_OK;
 }
 
@@ -52,16 +52,14 @@ int LocalResponseNormCPUKernel::DoLocalResponseNorm(int task_id) {
   int width = in_shape[2];
   int channel = in_shape[3];
 
-  int out_size = batch * width * height;
-  int stride = UP_DIV(out_size, thread_count_);
-  if (stride * (task_id + 1) > out_size) {
-    stride = out_size - stride * task_id;
-  }
+  int outer_size = batch * width * height;
+  int stride = UP_DIV(outer_size, thread_count_);
+  int count = MSMIN(stride, outer_size - stride * task_id);
 
-  input_ptr += stride * task_id * channel;
-  output_ptr += stride * task_id * channel;
+  input_ptr += count * task_id * channel;
+  output_ptr += count * task_id * channel;
 
-  auto error_code = LocalResponseNorm(input_ptr, stride, channel, output_ptr, depth_radius_, bias_, alpha_, beta_);
+  auto error_code = LocalResponseNorm(input_ptr, count, channel, output_ptr, depth_radius_, bias_, alpha_, beta_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "DoLocalResponseNorm error task_id[" << task_id << "] error_code[" << error_code << "]";
     return RET_ERROR;

@@ -21,19 +21,23 @@
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 
+using mindspore::lite::Context;
+
 namespace mindspore::kernel {
 class GatherCPUKernel : public LiteKernel {
  public:
   GatherCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                           const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {};
+                  const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
+      : LiteKernel(parameter, inputs, outputs), thread_count_(ctx->threadNum) {};
   ~GatherCPUKernel() override = default;
 
   int Init() override;
   int ReSize() override;
   int Run() override;
+  int DoGather(int task_id);
 
  private:
+  int thread_count_;
   int batchDims_;
   int axis_;
 };

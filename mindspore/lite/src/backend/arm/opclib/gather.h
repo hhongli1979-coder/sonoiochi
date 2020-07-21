@@ -25,7 +25,7 @@ struct GatherParameter {
   int batchDims_;
 };
 
-int Gather(float *input, int *in_shape, int in_rank, int *indices, int indices_element_size, float *output,
-            int axis);
+int Gather(float *input, int outer_size, int inner_size, int limit, int *indices, int indices_element_size,
+           float *output);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_GATHER_H_
