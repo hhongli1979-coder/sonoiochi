@@ -160,7 +160,10 @@ def run_pretrain():
         netwithgrads = BertTrainOneStepCell(netwithloss, optimizer=optimizer)
 
     model = Model(netwithgrads)
-    model.train(new_repeat_count, ds, callbacks=callback, dataset_sink_mode=(args_opt.enable_data_sink == "true"))
+    model.train(new_repeat_count, ds, callbacks=callback,
+                dataset_sink_mode=(args_opt.enable_data_sink == "true"),
+                sink_size=args_opt.data_sink_steps)
+
 if __name__ == '__main__':
     numpy.random.seed(0)
     run_pretrain()
