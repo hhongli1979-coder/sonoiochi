@@ -23,6 +23,7 @@
 #include <algorithm>
 
 #include "debug/trace.h"
+#include "debug/anf_ir_dump.h"
 #include "ir/tensor_py.h"
 #include "ir/param_value.h"
 #include "utils/any.h"
@@ -232,14 +233,28 @@ py::object DoAutoCast(const py::object &arg, const TypeId &type_id) {
 
   return RunOp(args)[0];
 }
+
 py::tuple ConvertInputs(const PrimitivePyPtr &prim, const py::list &args, py::tuple *const out_args,
                         py::list *const out_args_list) {
   auto &py_args = *out_args;
   py::tuple input_mask(args.size());
   for (size_t i = 0; i < args.size(); ++i) {
-    input_mask[i] = py::hasattr(args[i], "__parameter__");
     py_args[i] = PynativeExecutor::GetInstance()->CastParameter(args[i]);
-    py_args[i] = GetTupleObj(args[i]);
+    (*out_args)[i] = py_args[i];
+    (*out_args_list)[i] = py_args[i];
+    if (py::hasattr(args[i], "__parameter__") && prim->name() != "Cast") {
+      if (PynativeExecutor::GetInstance()->amp_level() == "float32") {
+        py_args[i] = DoAutoCast(args[i], TypeId::kNumberTypeFloat32);
+        (*out_args)[i] = py_args[i];
+        (*out_args_list)[i] = py_args[i];
+      } else if (PynativeExecutor::GetInstance()->amp_level() == "float16") {
+        py_args[i] = DoAutoCast(args[i], TypeId::kNumberTypeFloat16);
+        (*out_args)[i] = py_args[i];
+        (*out_args_list)[i] = py_args[i];
+      }
+    }
+    input_mask[i] = py::hasattr(py_args[i], "__parameter__");
+    py_args[i] = GetTupleObj(py_args[i]);
   }
   auto signature = prim->signatures();
   std::vector<SignatureEnumDType> dtypes;
@@ -271,6 +286,10 @@ py::tuple ConvertInputs(const PrimitivePyPtr &prim, const py::list &args, py::tu
       }
     }
     py::object cast_output = DoAutoCast(py_args[i], it->second);
+    if (py::isinstance<tensor::Tensor>(cast_output)) {
+      auto arg = py::cast<tensor::TensorPtr>(cast_output);
+      MS_LOG(INFO) << "#####################: converInputs after cast:" << arg->Dtype();
+    }
     (*out_args)[i] = cast_output;
     (*out_args_list)[i] = cast_output;
   }
@@ -307,6 +326,14 @@ OpExecInfoPtr GenerateOpExecInfo(const py::args &args, py::list *const out_args)
   op_exec_info->op_inputs = py::tuple(input_num);
 
   op_exec_info->inputs_mask = ConvertInputs(prim, args[PY_INPUTS], &op_exec_info->op_inputs, out_args);
+
+  for (auto item : op_exec_info->op_inputs) {
+    if (py::isinstance<tensor::Tensor>(item)) {
+      auto tensor_ptr = py::cast<tensor::TensorPtr>(item);
+      MS_LOG(INFO) << "xxxxxxxx: generate op input: " << tensor_ptr->Dtype();
+    }
+  }
+    
   // use python infer method
   if (ignore_infer_prim.find(op_exec_info->op_name) == ignore_infer_prim.end()) {
     PynativeInfer(prim, op_exec_info->op_inputs, op_exec_info.get());
@@ -567,6 +594,12 @@ py::object RunOpInMs(const OpExecInfoPtr &op_exec_info, PynativeStatusCode *stat
 
 py::object RunOpWithBackendPolicy(MsBackendPolicy backend_policy, const OpExecInfoPtr &op_exec_info,
                                   PynativeStatusCode *const status) {
+  for (auto item : op_exec_info->op_inputs) {
+    if (py::isinstance<tensor::Tensor>(item)) {
+      auto tensor_ptr = py::cast<tensor::TensorPtr>(item);
+      MS_LOG(INFO) << "xxxxRun op with Backend policy xxxx: generate op input: " << tensor_ptr->Dtype();
+    }
+  }
   MS_EXCEPTION_IF_NULL(status);
   py::object result;
   switch (backend_policy) {
@@ -658,7 +691,13 @@ AnfNodePtr PynativeExecutor::GetObjNode(const py::object &obj) {
 
 py::object PynativeExecutor::CastParameter(const py::object &para) {
     if (param_cast_map_.count(GetId(para)) != 0) {
-      return param_cast_map_[GetId(para)];
+      MS_LOG(INFO) << "xxxxxxxxx cast parameter in conver_inputs:" << GetId(para) << " xxx " << py::str(para);
+      py::object obj = param_cast_map_[GetId(para)];
+      if (py::isinstance<tensor::Tensor>(obj)) {
+        auto arg = py::cast<tensor::TensorPtr>(obj);
+        MS_LOG(INFO) << "xxxxxxxxxxxxxxxxxxxxx cast to ......... :" << arg->Dtype();
+      }
+      return obj;
     }
     return para;
 }
@@ -697,7 +736,7 @@ py::tuple RunOpInner(const OpExecInfoPtr &op_exec_info, const py::args &args) {
   auto node = PynativeExecutor::GetInstance()->MakeCNode(op_exec_info, args, result);
   if (node != nullptr) {
     node->set_abstract(op_exec_info->abstract);
-    MS_LOG(DEBUG) << "RunOp MakeCnode,new node is: " << node->DebugString();
+    MS_LOG(INFO) << "RunOp MakeCnode,new node is: " << node->DebugString();
   }
   MS_LOG(DEBUG) << "RunOp end";
   return result;
@@ -809,13 +848,26 @@ void PynativeExecutor::NewGraphInner(const py::object &cell, const py::args &arg
   }
   for (size_t i = 0; i < args.size(); i++) {
     std::string param_obj = GetId(args[i]);
-    if (g->has_flag(GRAPH_FLAG_MIX_PRECISION_FP32)) {
-      param_cast_map_[param_obj] = DoAutoCast(args[i], TypeId::kNumberTypeFloat32);
-    } else if (g->has_flag(GRAPH_FLAG_MIX_PRECISION_FP16)) {
-      param_cast_map_[param_obj] = DoAutoCast(args[i], TypeId::kNumberTypeFloat16);
-    }
     auto new_param = g->add_parameter();
-    graph_info_map_[g].param_map[param_obj] = new_param;
+    if (g->has_flag(GRAPH_FLAG_MIX_PRECISION_FP32)) {
+      amp_level_ = "float32";
+      if (param_cast_map_.count(param_obj) == 0) {
+        graph_info_map_[g].param_map[param_obj] = new_param;
+        param_cast_map_[param_obj] = DoAutoCast(args[i], TypeId::kNumberTypeFloat32);
+      }
+    } else if (g->has_flag(GRAPH_FLAG_MIX_PRECISION_FP16)) {
+      amp_level_ = "float16";
+      if (param_cast_map_.count(param_obj) == 0) {
+        graph_info_map_[g].param_map[param_obj] = new_param;
+        param_cast_map_[param_obj] = DoAutoCast(args[i], TypeId::kNumberTypeFloat16);
+      }
+    } else if (param_cast_map_.count(param_obj) != 0){
+      param_obj = GetId(param_cast_map_[param_obj]);
+      MS_LOG(INFO) << ".....set new parameter............." << param_obj;
+      graph_info_map_[g].param_map[param_obj] = new_param;
+    } else {
+      graph_info_map_[g].param_map[param_obj] = new_param;
+    }
   }
 }
 
@@ -855,16 +907,7 @@ AnfNodePtr PynativeExecutor::GetInput(const py::object &obj, const py::object &o
   // if input is graph output
   if (graph_info_map_[curr_g_].param_map.count(obj_id) != 0) {
     // op(x, y)
-    if (param_cast_map_.count(obj_id) != 0) {
-      py::object cast_obj = param_cast_map_[obj_id];
-      MS_LOG(INFO) << "xxxxxxxxxxxxxx: cast id: " << GetId(cast_obj) << " curr graph: " << curr_g_;
-      if (graph_info_map_[curr_g_].obj_node_map.count(GetId(cast_obj)) == 0) {
-        MS_LOG(EXCEPTION) << "Cast object can't be found in graph obj map.";
-      }
-      node = GetObjNode(cast_obj);
-    } else {
-      node = graph_info_map_[curr_g_].param_map[obj_id];
-    }
+    node = graph_info_map_[curr_g_].param_map[obj_id];
   } else if (graph_info_map_[curr_g_].obj_node_map.count(obj_id) != 0) {
     // out = op(op1(x, y))
     // out = op(cell1(x, y))
@@ -892,6 +935,9 @@ AnfNodePtr PynativeExecutor::GetInput(const py::object &obj, const py::object &o
     node = cnode;
   } else {
     node = MakeValueNode(obj, obj_id);
+    if (py::isinstance<tensor::Tensor>(obj)) {
+      MS_LOG(ERROR) << "noooooooooooooooooo tensor here:" << obj_id << " data:" << py::str(obj);
+    }
   }
 
   MS_LOG(DEBUG) << "Now getinput node " << node->ToString() << obj_id;
@@ -927,6 +973,7 @@ void PynativeExecutor::EndGraphInner(const py::object &cell, const py::object &o
     MS_LOG(DEBUG) << "Endgraph already compiled";
     return;
   }
+  amp_level_ = "";
   cell_graph_map_[cell_id] = curr_g_;
   auto out_id = GetId(out);
   if (!graph_info_map_[curr_g_].obj_node_map.count(out_id) && !graph_info_map_[curr_g_].param_map.count(out_id)) {
@@ -1013,9 +1060,9 @@ std::vector<AnfNodePtr> PynativeExecutor::GetWeightsArgs(const py::object &weigh
       if (graph_info_map_[df_builder_].param_map.count(param_id)) {
         para_node = graph_info_map_[df_builder_].param_map[param_id];
 
-        auto cast = prim::GetPythonOps("cast", "mindspore.ops.functional");
-        AnfNodePtr value = df_builder_->NewCNode({NewValueNode(cast), para_node, NewValueNode("float32")});
-        //AnfNodePtr value = parse::GetMixedPrecisionCastHelp(df_builder_, para_node);
+        //auto cast = prim::GetPythonOps("cast", "mindspore.ops.functional");
+        //AnfNodePtr value = df_builder_->NewCNode({NewValueNode(cast), para_node, NewValueNode("float32")});
+        AnfNodePtr value = parse::GetMixedPrecisionCastHelp(df_builder_, para_node);
         AnfNodePtr make_ref = NewValueNode(prim::kPrimMakeRef);
         auto refkey = std::make_shared<RefKey>(para_node->cast<ParameterPtr>()->name());
         AnfNodePtr ref_key_node = NewValueNode(refkey);
@@ -1086,7 +1133,9 @@ void PynativeExecutor::GradNetInner(const GradOperationPtr &grad, const py::obje
 
   std::vector<AnfNodePtr> w_args = GetWeightsArgs(weights);
   MS_EXCEPTION_IF_NULL(resource_->func_graph());
+  DumpIR("before_grad.ir", resource_->func_graph());
   auto g = GradGraph(resource_->func_graph(), grad, w_args, size);
+  DumpIR("after_grad.ir", g);
   resource_->set_func_graph(g);
   resource_->manager()->KeepRoots({g});
 
@@ -1102,8 +1151,12 @@ void PynativeExecutor::GradNetInner(const GradOperationPtr &grad, const py::obje
 
   graph_map_[cell_id] = g;
   PynativeOptimizeAction(resource_);
+  DumpIR("optimizeAction.ir", resource_->func_graph());
   TaskEmitAction(resource_);
+  DumpIR("TaskEmitAction.ir", resource_->func_graph());
   ExecuteAction(resource_);
+  DumpIR("ExecuteAction.ir", resource_->func_graph());
+  resource_->func_graph()->DumpFuncGraph("11111111111111");
   resource_->Clean();
   ad::CleanRes();
   pipeline::ReclaimOptimizer();

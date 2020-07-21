@@ -74,7 +74,7 @@ def test_add_cast_flag():
     net.fc3.to_float(mstype.float32)
     net = train_step_with_loss_warp(net)
     net.set_train()
-    net(predict, label)
+    net.construct(predict, label)
     #_executor.compile(net, predict, label)
 
 
