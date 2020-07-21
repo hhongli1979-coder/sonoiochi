@@ -1375,8 +1375,11 @@ class UnsortedSegmentSum(PrimitiveWithInfer):
         for i, value in enumerate(segment_ids_shp):
             validator.check("ids[%d]" % i, value, 'input[%d]' % i, x_shp[i], Rel.EQ, self.name)
         num_segments_v = num_segments['value']
-        validator.check_value_type('num_segments', num_segments_v, [int], self.name)
-        validator.check_integer("num_segments", num_segments_v, 0, Rel.GT, self.name)
+        if num_segments_v is not None:
+            validator.check_value_type('num_segments', num_segments_v, [int], self.name)
+            validator.check_integer("num_segments", num_segments_v, 0, Rel.GT, self.name)
+        else:
+            num_segments_v = -1
         shp = [num_segments_v]
         shp += x_shp[segment_ids_shp_len:]
         out = {'shape': shp,

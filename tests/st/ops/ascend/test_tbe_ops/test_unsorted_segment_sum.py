@@ -24,21 +24,18 @@ context.set_context(device_target="Ascend")
 
 
 class Net(nn.Cell):
-    def __init__(self, num_segments):
+    def __init__(self):
         super(Net, self).__init__()
         self.seg_sum = P.UnsortedSegmentSum()
-        self.num_segments = num_segments
 
-    def construct(self, x, segment_ids):
-        return self.seg_sum(x, segment_ids, self.num_segments)
+    def construct(self, x, segment_ids, num_segments):
+        return self.seg_sum(x, segment_ids, num_segments)
 
 
 def me_un_seg_sum(input_, indices, num_segments):
     context.set_context(mode=context.GRAPH_MODE)
     net = Net(num_segments)
-    net.set_train()
-    model = Model(net)
-    out = model.predict(Tensor(input_), Tensor(indices))
+    out = net(Tensor(input_), Tensor(indices), num_segments)
     return out.asnumpy()
 
 
