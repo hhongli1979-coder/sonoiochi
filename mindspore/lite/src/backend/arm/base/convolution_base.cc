@@ -62,7 +62,6 @@ int ConvolutionBaseCPUKernel::CheckLayout(tensor::Tensor *input_tensor) {
   auto data_type = input_tensor->data_type();
   auto input_format = input_tensor->GetFormat();
   schema::Format execute_format = schema::Format_NHWC4;
-  input_tensor->SetFormat(schema::Format_NHWC);
   convert_func_ = LayoutTransform(data_type, input_format, execute_format);
   if (convert_func_ == nullptr) {
     MS_LOG(ERROR) << "layout convert func is nullptr.";

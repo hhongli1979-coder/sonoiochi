@@ -275,11 +275,13 @@ void ConvWinogardFp32(float *input_data, float *trans_weight, const float *bias_
   int in_batch = conv_param->input_batch_;
   int in_channel = conv_param->input_channel_;
   int ic4 = UP_DIV(in_channel, C4NUM);
-  int out_w_block = UP_DIV(conv_param->output_w_, OUPUT_UNIT);
-  int out_h_block = UP_DIV(conv_param->output_h_, OUPUT_UNIT);
+  int out_unit = conv_param->output_unit_;
+  int out_w_block = UP_DIV(conv_param->output_w_, out_unit);
+  int out_h_block = UP_DIV(conv_param->output_h_, out_unit);
   int output_count = out_w_block * out_h_block;
   int output_tile_count = UP_DIV(output_count, TILE_NUM);
   int out_channel = conv_param->output_channel_;
+  int out_batch = conv_param->output_batch_;
   int oc4 = UP_DIV(out_channel, C4NUM);
   int input_unit_square = input_unit * input_unit;
   size_t output_offset = oc4 * C4NUM * input_unit_square * sizeof(float);
@@ -305,8 +307,23 @@ void ConvWinogardFp32(float *input_data, float *trans_weight, const float *bias_
       WinogradOutputTransform(gemm_out, tmp_out_data, bias_data, cal_num, out_tile_index, out_w_block, conv_param,
                               output_trans_func);
     }
-    //  unpack output data
-    //  Unpack(tmp_out_data, output_data, channel_out, output_h, output_w);
+  }
+  // get real output
+  // todo
+  for (int batch = 0; batch < out_batch; batch++) {
+    int batch_size = batch * out_channel * conv_param->output_h_ * conv_param->output_w_;
+    for (int h = 0; h < conv_param->output_h_; h++) {
+      for (int w = 0; w < conv_param->output_w_; w++) {
+        for (int c = 0; c < out_channel; c++) {
+          int oc4_block = c / C4NUM;
+          int oc4_res = c % C4NUM;
+          int src_offset = oc4_block * C4NUM * out_w_block * out_h_block * out_unit * out_unit +
+                           C4NUM * (h * out_w_block * out_unit + w) + oc4_res;
+          int dst_offset = (h * conv_param->output_w_ + w) * out_channel + c;
+          (output_data + dst_offset)[0] = (tmp_out_data + src_offset)[0];
+        }
+      }
+    }
   }
 }
 

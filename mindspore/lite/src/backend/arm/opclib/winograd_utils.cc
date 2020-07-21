@@ -1169,9 +1169,9 @@ void OutputTransform4x2Unit(const float *src_data, float *dst_data, const float 
     float m11 = 0.5f * (t11 - t12) + t13 + bias_data[i];
 
     (dst_data + i)[0] = m00;
-    (dst_data + i + dst_step)[0] = m01;
-    (dst_data + i + 2 * dst_step)[0] = m10;
-    (dst_data + i + 3 * dst_step)[0] = m11;
+    (dst_data + i + C4NUM)[0] = m01;
+    (dst_data + i + dst_step * C4NUM)[0] = m10;
+    (dst_data + i + dst_step * C4NUM + C4NUM)[0] = m11;
   }
 #endif
 }
@@ -1278,16 +1278,16 @@ void OutputTransform4x3Unit(const float *src_data, float *dst_data, const float 
     float m22 = 0.25f * (t21 + t22) + t23 + bias_data[i];
 
     (dst_data + i)[0] = m00;
-    (dst_data + i + dst_step)[0] = m01;
-    (dst_data + i + 2 * dst_step)[0] = m02;
+    (dst_data + i + C4NUM)[0] = m01;
+    (dst_data + i + 2 * C4NUM)[0] = m02;
 
-    (dst_data + i + 3 * dst_step)[0] = m10;
-    (dst_data + i + 4 * dst_step)[0] = m11;
-    (dst_data + i + 5 * dst_step)[0] = m12;
+    (dst_data + i + dst_step * C4NUM)[0] = m10;
+    (dst_data + i + dst_step * C4NUM + C4NUM)[0] = m11;
+    (dst_data + i + dst_step * C4NUM + 2 * C4NUM)[0] = m12;
 
-    (dst_data + i + 6 * dst_step)[0] = m20;
-    (dst_data + i + 7 * dst_step)[0] = m21;
-    (dst_data + i + 8 * dst_step)[0] = m22;
+    (dst_data + i + 2 * dst_step * C4NUM)[0] = m20;
+    (dst_data + i + 2 * dst_step * C4NUM + C4NUM)[0] = m21;
+    (dst_data + i + 2 * dst_step * C4NUM + 2 * C4NUM)[0] = m22;
   }
 #endif
 }
@@ -2987,9 +2987,13 @@ int SelectOutputUnit(ConvParameter *conv_param) {
 
   for (int u = MIN_UNIT; u < max_unit; u++) {
     auto input_unit = u + kernel_h - 1;
-    if (input_unit != 4 && input_unit != 8) {
+    if (input_unit != 4) {
       continue;
     }
+    // todo
+    //    if (input_unit != 4 && input_unit != 8) {
+    //      continue;
+    //    }
     // don't count filter transform cost, because it can be processed once offline.
     float input_trans_unit_cost = 2 * input_unit * input_unit * input_unit * in_channel;
     float gemm_unit_cost = input_unit * input_unit * in_channel * out_channel;
