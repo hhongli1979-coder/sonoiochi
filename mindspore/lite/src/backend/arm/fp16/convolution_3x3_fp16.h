@@ -22,6 +22,7 @@
 #include "ir/anf.h"
 #include "src/backend/arm/opclib/winograd_transform.h"
 #include "src/backend/arm/base/convolution_base.h"
+#include "src/backend/arm/opclib/optimized_kernel.h"
 
 namespace mindspore::kernel {
 class Convolution3x3FP16CPUKernel : public ConvolutionBaseCPUKernel {
@@ -42,6 +43,7 @@ class Convolution3x3FP16CPUKernel : public ConvolutionBaseCPUKernel {
   int Run() override;
   void InitTmpBuffer();
   int RunImpl(int task_id);
+  void CheckSupportOptimize();
 
  private:
   float16_t *transformed_filter_addr_;

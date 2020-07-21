@@ -1097,6 +1097,7 @@ void InputTransform8x8Unit(const float *src_data, float *dst_data, int src_step,
 void OutputTransform4x2Unit(const float *src_data, float *dst_data, const float *bias_data, int src_step,
                             int dst_step) {
 #ifdef ENABLE_ARM
+  float32x4_t bias_ptr = vld1q_f32(bias_data);
   float32x4_t src_data_00 = vld1q_f32(src_data + 0 * src_step);
   float32x4_t src_data_01 = vld1q_f32(src_data + 1 * src_step);
   float32x4_t src_data_02 = vld1q_f32(src_data + 2 * src_step);
@@ -1124,10 +1125,10 @@ void OutputTransform4x2Unit(const float *src_data, float *dst_data, const float 
   float32x4_t t12 = vsubq_f32(src_data_32, vmulq_n_f32(vsubq_f32(src_data_12, src_data_22), 0.5));
   float32x4_t t13 = vsubq_f32(src_data_33, vmulq_n_f32(vsubq_f32(src_data_13, src_data_23), 0.5));
 
-  float32x4_t m00 = vaddq_f32(vaddq_f32(t00, vaddq_f32(t01, t02)), bias_data);
-  float32x4_t m01 = vaddq_f32(vaddq_f32(t03, vmulq_n_f32(vsubq_f32(t01, t02), 0.5)), bias_data);
-  float32x4_t m10 = vaddq_f32(vaddq_f32(t10, vaddq_f32(t11, t12)), bias_data);
-  float32x4_t m11 = vaddq_f32(vaddq_f32(t13, vmulq_n_f32(vsubq_f32(t11, t12), 0.5)), bias_data);
+  float32x4_t m00 = vaddq_f32(vaddq_f32(t00, vaddq_f32(t01, t02)), bias_ptr);
+  float32x4_t m01 = vaddq_f32(vaddq_f32(t03, vmulq_n_f32(vsubq_f32(t01, t02), 0.5)), bias_ptr);
+  float32x4_t m10 = vaddq_f32(vaddq_f32(t10, vaddq_f32(t11, t12)), bias_ptr);
+  float32x4_t m11 = vaddq_f32(vaddq_f32(t13, vmulq_n_f32(vsubq_f32(t11, t12), 0.5)), bias_ptr);
 
   vst1q_f32(dst_data + 0 * dst_step, m00);
   vst1q_f32(dst_data + 1 * dst_step, m01);
@@ -1178,6 +1179,7 @@ void OutputTransform4x2Unit(const float *src_data, float *dst_data, const float 
 void OutputTransform4x3Unit(const float *src_data, float *dst_data, const float *bias_data, int src_step,
                             int dst_step) {
 #ifdef ENABLE_ARM
+  float32x4_t bias_ptr = vld1q_f32(bias_data);
   float32x4_t src_data_00 = vld1q_f32(src_data + 0 * src_step);
   float32x4_t src_data_01 = vld1q_f32(src_data + 1 * src_step);
   float32x4_t src_data_02 = vld1q_f32(src_data + 2 * src_step);
@@ -1210,15 +1212,15 @@ void OutputTransform4x3Unit(const float *src_data, float *dst_data, const float 
   float32x4_t t22 = vaddq_f32(src_data_32, vmulq_n_f32(vaddq_f32(src_data_12, src_data_22), 0.25));
   float32x4_t t23 = vaddq_f32(src_data_33, vmulq_n_f32(vaddq_f32(src_data_13, src_data_23), 0.25));
 
-  float32x4_t m00 = vaddq_f32(vaddq_f32(t00, vaddq_f32(t01, t02)), bias_data);
-  float32x4_t m01 = vaddq_f32(vmulq_n_f32(vsubq_f32(t01, t02), 0.5), bias_data);
-  float32x4_t m02 = vaddq_f32(vaddq_f32(t03, vmulq_n_f32(vaddq_f32(t01, t02), 0.25)), bias_data);
-  float32x4_t m10 = vaddq_f32(vaddq_f32(t10, vaddq_f32(t11, t12)), bias_data);
-  float32x4_t m11 = vaddq_f32(vmulq_n_f32(vsubq_f32(t11, t12), 0.5), bias_data);
-  float32x4_t m12 = vaddq_f32(vaddq_f32(t13, vmulq_n_f32(vaddq_f32(t11, t12), 0.25)), bias_data);
-  float32x4_t m20 = vaddq_f32(vaddq_f32(t20, vaddq_f32(t21, t22)), bias_data);
-  float32x4_t m21 = vaddq_f32(vmulq_n_f32(vsubq_f32(t21, t22), 0.5), bias_data);
-  float32x4_t m22 = vaddq_f32(vaddq_f32(t23, vmulq_n_f32(vaddq_f32(t21, t22), 0.25)), bias_data);
+  float32x4_t m00 = vaddq_f32(vaddq_f32(t00, vaddq_f32(t01, t02)), bias_ptr);
+  float32x4_t m01 = vaddq_f32(vmulq_n_f32(vsubq_f32(t01, t02), 0.5), bias_ptr);
+  float32x4_t m02 = vaddq_f32(vaddq_f32(t03, vmulq_n_f32(vaddq_f32(t01, t02), 0.25)), bias_ptr);
+  float32x4_t m10 = vaddq_f32(vaddq_f32(t10, vaddq_f32(t11, t12)), bias_ptr);
+  float32x4_t m11 = vaddq_f32(vmulq_n_f32(vsubq_f32(t11, t12), 0.5), bias_ptr);
+  float32x4_t m12 = vaddq_f32(vaddq_f32(t13, vmulq_n_f32(vaddq_f32(t11, t12), 0.25)), bias_ptr);
+  float32x4_t m20 = vaddq_f32(vaddq_f32(t20, vaddq_f32(t21, t22)), bias_ptr);
+  float32x4_t m21 = vaddq_f32(vmulq_n_f32(vsubq_f32(t21, t22), 0.5), bias_ptr);
+  float32x4_t m22 = vaddq_f32(vaddq_f32(t23, vmulq_n_f32(vaddq_f32(t21, t22), 0.25)), bias_ptr);
 
   vst1q_f32(dst_data + 0 * dst_step, m00);
   vst1q_f32(dst_data + 1 * dst_step, m01);

@@ -35,10 +35,6 @@
 using mindspore::lite::Context;
 
 namespace mindspore::kernel {
-namespace {
-constexpr int kInputIndex = 0;
-}  // namespace
-
 class ConcatBaseCPUKernel : public LiteKernel {
  public:
   ConcatBaseCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,

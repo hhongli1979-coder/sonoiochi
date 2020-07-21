@@ -28,6 +28,42 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Conv2D;
 
 namespace mindspore::kernel {
+void ConvolutionInt8CPUKernel::CheckSupportOptimize() {
+ //todo
+  tile_num_ = 24;
+//  gemm_func_ = IndirectGemmInt8_24x4_dp;
+#ifdef ENABLE_ARM
+#ifdef __aarch64__
+  // todo
+  tile_num_ = 4;
+#else
+  // todo
+  tile_num_ = 2;
+  support_optimize_ = false;
+#endif
+#endif
+
+#ifdef __aarch64__
+  void *optimize_op_handler = OptimizeModule::GetInstance()->optimized_op_handler_;
+  if (optimize_op_handler != nullptr) {
+    dlerror();
+    *(void **)(&gemm_func_) = dlsym(optimize_op_handler, "IndirectGemmInt8_optimize_handler");
+    auto dlopen_error = dlerror();
+    if (dlopen_error != nullptr) {
+      MS_LOG(ERROR) << "load gemm func failed! " << dlopen_error << ".";
+      support_optimize_ = false;
+    }
+
+    if (support_optimize_) {
+      tile_num_ = 24;
+    }
+
+  } else {
+    support_optimize_ = false;
+  }
+#endif
+}
+
 void ConvolutionInt8CPUKernel::InitTmpBuffer() {
   // todo
   int thread_count = 1;
@@ -53,6 +89,7 @@ void ConvolutionInt8CPUKernel::InitTmpBuffer() {
 }
 
 int ConvolutionInt8CPUKernel::Init() {
+  CheckSupportOptimize();
   ConvolutionBaseCPUKernel::Init();
   int32_t filter_zp = conv_param_->quant_arg_.weight_zero_point_ - 128;
   int32_t input_zp = conv_param_->quant_arg_.input_zero_point_ - 128;

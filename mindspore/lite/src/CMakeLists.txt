@@ -77,4 +77,5 @@ target_link_libraries(mindspore-lite
 
 add_subdirectory(backend/arm)
 add_subdirectory(ops)
+add_subdirectory(backend/arm/opclib)
 
