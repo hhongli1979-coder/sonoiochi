@@ -70,8 +70,8 @@ int GatherCPUKernel::DoGather(int task_id) {
   int stride = UP_DIV(outer_size, thread_count_);
   int count = MSMIN(stride, outer_size - stride * task_id);
 
-  input_ptr += count * task_id * limit;
-  output_ptr += count * task_id * indices_element_size;
+  input_ptr += stride * task_id * limit;
+  output_ptr += stride * task_id * indices_element_size;
 
   auto error_code = Gather(input_ptr, count, inner_size, limit, indices_ptr, indices_element_size, output_ptr);
   if (error_code != RET_OK) {

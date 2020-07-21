@@ -22,19 +22,26 @@
 #include "ir/anf.h"
 #include "src/backend/arm/opclib/activation.h"
 
+using mindspore::lite::Context;
+
 namespace mindspore::kernel {
 class ActivationCPUKernel : public LiteKernel {
  public:
-  ActivationCPUKernel(ActivationParameter *param, const std::vector<tensor::Tensor *> &inputs,
-                               const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel((OpParameter *)param, inputs, outputs), type_(param->type_), alpha_(param->alpha_) {};
-  ~ActivationCPUKernel() override = default;;
+  ActivationCPUKernel(OpParameter *param, const std::vector<tensor::Tensor *> &inputs,
+                      const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
+      : LiteKernel(param, inputs, outputs), thread_count_(ctx->threadNum) {
+    type_ = (reinterpret_cast<ActivationParameter *>(param))->type_;
+    alpha_ = (reinterpret_cast<ActivationParameter *>(param))->alpha_;
+  };
+  ~ActivationCPUKernel() override = default;
 
   int Init() override;
   int ReSize() override;
   int Run() override;
+  int DoActivation(int task_id);
 
  private:
+  int thread_count_;
   int type_;
   float alpha_;
 };
