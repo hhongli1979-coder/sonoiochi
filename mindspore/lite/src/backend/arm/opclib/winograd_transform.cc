@@ -98,7 +98,7 @@ void WinogradOutputTransform(const float *gemm_out, float *tmp_out_data, const f
       const float *src_ptr = gemm_out + src_oc4_offset;
       const float *bias_ptr = bias_data + j * C4NUM;
       float *dst_ptr = tmp_out_data + dst_oc4_offset;
-      output_trans_func(src_ptr, dst_ptr, bias_ptr, output_unit, BLOCK);
+      output_trans_func(src_ptr, dst_ptr, bias_ptr, C4NUM, output_w);
     }
   }
 }
