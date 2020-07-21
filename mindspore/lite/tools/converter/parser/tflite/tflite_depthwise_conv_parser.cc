@@ -44,10 +44,18 @@ STATUS TfliteDepthwiseConv2DParser::ParseGroupDepthwiseConv(schema::CNodeT *op,
   auto weightTensorIndex = tensor_cache->FindTensor(weightTensor->name);
   if (weightTensorIndex >= 0 && weightTensorIndex < tensor_cache->GetCachedTensor().size()) {
     auto liteWeightTensor = tensor_cache->GetCachedTensor()[weightTensorIndex];
-    if (liteWeightTensor->dataType == TypeId::kNumberTypeUInt8 || liteWeightTensor->dataType == kNumberTypeFloat32 ||
-        liteWeightTensor->dataType == kNumberTypeFloat) {
+    if (liteWeightTensor->dataType == TypeId::kNumberTypeUInt8) {
       // convert weight format KHWC -> CHWK
       auto status = TransFilterFormat<uint8_t>(liteWeightTensor, kKHWC2CHWK);
+      if (status != RET_OK) {
+        MS_LOG(ERROR) << "Trans depthwiseConv Filter Format failed.";
+        return RET_ERROR;
+      }
+    }
+
+    if (liteWeightTensor->dataType == kNumberTypeFloat32 || liteWeightTensor->dataType == kNumberTypeFloat) {
+      // convert weight format KHWC -> CHWK
+      auto status = TransFilterFormat<float>(liteWeightTensor, kKHWC2CHWK);
       if (status != RET_OK) {
         MS_LOG(ERROR) << "Trans depthwiseConv Filter Format failed.";
         return RET_ERROR;
