@@ -236,6 +236,40 @@ ConvParameter *PopulateConvDwParameter(const lite::Primitive *primitive) {
   return parameter;
 }
 
+ConvParameter *PopulateDeconvDwParameter(const lite::Primitive *primitive) {
+  ConvParameter *parameter = new ConvParameter();
+  auto conv_primitive = primitive->Value()->value_as_DeDepthwiseConv2D();
+  parameter->kernel_h_ = conv_primitive->kernelH();
+  parameter->kernel_w_ = conv_primitive->kernelW();
+  // todo format, group
+  parameter->stride_h_ = conv_primitive->strideH();
+  parameter->stride_w_ = conv_primitive->strideW();
+
+  auto pad_mode = conv_primitive->padMode();
+
+  // todo pad up, down , left, right
+  parameter->pad_h_ = conv_primitive->padUp();
+  parameter->pad_w_ = conv_primitive->padLeft();
+  parameter->dilation_h_ = conv_primitive->dilateH();
+  parameter->dilation_w_ = conv_primitive->dilateW();
+  auto act_type = conv_primitive->activationType();
+  switch (act_type) {
+    case schema::ActivationType_RELU:
+      parameter->is_relu_ = true;
+      parameter->is_relu6_ = false;
+      break;
+    case schema::ActivationType_RELU6:
+      parameter->is_relu_ = false;
+      parameter->is_relu6_ = true;
+      break;
+    default:
+      parameter->is_relu_ = false;
+      parameter->is_relu6_ = false;
+      break;
+  }
+  return parameter;
+}
+
 SoftmaxParameter *PopulateSoftmaxParameter(const lite::Primitive *primitive) {
   auto softmax_primitive = primitive->Value()->value_as_SoftMax();
   SoftmaxParameter *parameter = new (std::nothrow) SoftmaxParameter();
@@ -741,6 +775,8 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulatePoolingParam(primitive));
     case schema::PrimitiveType_DepthwiseConv2D:
       return reinterpret_cast<OpParameter *>(PopulateConvDwParameter(primitive));
+    case schema::PrimitiveType_DeDepthwiseConv2D:
+      return reinterpret_cast<OpParameter *>(PopulateDeconvDwParameter(primitive));
     case schema::PrimitiveType_FusedBatchNorm:
       return reinterpret_cast<OpParameter *>(PopulateFusedBatchNorm(primitive));
     case schema::PrimitiveType_FullConnection:

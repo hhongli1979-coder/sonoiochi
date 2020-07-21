@@ -38,12 +38,12 @@ struct SlidingWindowParam {
   int kernel_step;
 };
 
-void DwConv(const float *input_data, const float *weight_data, const float *bias_data, float *output_data,
-            ConvParameter *conv_param);
-
 void InitSlidingParam(SlidingWindowParam *sliding, const ConvParameter *conv_param);
 
-void ConvDwC4(float *output_data, const float *input_data, const float *weight_data, const float *bias_data,
-              const ConvParameter *conv_param, const SlidingWindowParam *sliding, int task_id);
+void ConvDwC4Fp32(float *output_data, const float *input_data, const float *weight_data, const float *bias_data,
+                  const ConvParameter *conv_param, const SlidingWindowParam *sliding, int task_id);
+
+void DeconvDwC4Fp32(float *output_data, const float *input_data, const float *weight_data, const float *bias_data,
+                    const ConvParameter *conv_param, const SlidingWindowParam *sliding, int task_id);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_DEPTHWISE_H_

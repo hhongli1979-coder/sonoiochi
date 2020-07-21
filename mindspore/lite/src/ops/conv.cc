@@ -21,7 +21,7 @@
 
 namespace mindspore::lite {
 void Conv2D::ConvInferShape(int input_h, int input_w, int *output_h, int *output_w) const {
-  MS_EXCEPTION_IF_NULL(this->primitive);
+  MS_ASSERT(this->primitive != nullptr);
   auto conv2DPrim = this->primitive->value_as_Conv2D();
   int kernel_w = conv2DPrim->kernelW();
   int kernel_h = conv2DPrim->kernelH();
@@ -42,11 +42,11 @@ void Conv2D::ConvInferShape(int input_h, int input_w, int *output_h, int *output
 }
 
 int Conv2D::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
-  if (2 != inputs_.size() && 3 != inputs_.size()) {
+  if (inputs_.size() != 2 && inputs_.size() != 3) {
     MS_LOG(ERROR) << "Add should has two or three inputs";
     return RET_ERROR;
   }
-  if (1 != outputs_.size()) {
+  if (outputs_.size() != 1) {
     MS_LOG(ERROR) << "Add should has one outputs";
     return RET_ERROR;
   }

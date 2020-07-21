@@ -29,13 +29,13 @@ int DepthwiseConv2D::InferShape(std::vector<tensor::Tensor *> inputs_, std::vect
     MS_LOG(ERROR) << "output number is invalid";
     return RET_INPUT_TENSOR_ERROR;
   }
-  MS_ASSERT(this->primitive == nullptr);
+  MS_ASSERT(this->primitive != nullptr);
   auto input = inputs_.front();
-  MS_ASSERT(input == nullptr);
+  MS_ASSERT(input != nullptr);
   auto weight = inputs_.at(1);
-  MS_ASSERT(weight == nullptr);
+  MS_ASSERT(weight != nullptr);
   auto output = outputs_.front();
-  MS_ASSERT(output == nullptr);
+  MS_ASSERT(output != nullptr);
 
   auto in_shape = input->shape();
   int input_h = in_shape.at(1);
@@ -46,24 +46,22 @@ int DepthwiseConv2D::InferShape(std::vector<tensor::Tensor *> inputs_, std::vect
   if (conv_prim->padMode() == schema::PadMode_SAME) {
     output_h = std::ceil((float)input_h / (float)conv_prim->strideH());
     output_w = std::ceil((float)input_w / (float)conv_prim->strideW());
-  } else {  // if (conv_prim->padMode() == schema::PadMode_VALID) {
+  } else {
     output_h = std::ceil(((float)input_h + conv_prim->padUp() + conv_prim->padUp() -
                           ((float)conv_prim->kernelH() - 1) * (float)conv_prim->dilateH()) /
                          (float)conv_prim->strideH());
     output_w = std::ceil(((float)input_w + conv_prim->padLeft() + conv_prim->padLeft() -
                           ((float)conv_prim->kernelW() - 1) * (float)conv_prim->dilateW()) /
                          (float)conv_prim->strideW());
-  } /*else {
-    MS_LOG(ERROR) << "unsupported pad mode";
-  }*/
+  }
   std::vector<int> out_shape{input->shape()};
   out_shape.at(1) = output_h;
   out_shape.at(2) = output_w;
-  out_shape.at(3) = weight->shape()[0] * weight->shape()[3];
+  out_shape.at(3) = weight->shape()[0] * weight->shape()[3]; // in_channel * out_channel
+
   output->set_shape(out_shape);
   output->SetFormat(input->GetFormat());
   output->set_data_type(input->data_type());
-  output->SetFormat(input->GetFormat());
   return RET_OK;
 }
 }  // namespace mindspore::lite
