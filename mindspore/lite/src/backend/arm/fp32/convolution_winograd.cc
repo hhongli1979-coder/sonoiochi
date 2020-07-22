@@ -40,8 +40,6 @@ void WinogradFilterTransform(const float *weight_data, Matrix *trans_weight, int
   ChooseMatrixG(matrix_g, matrix_gt);
   auto matrix_g_data = reinterpret_cast<float *>(matrix_g->GetData());
   auto matrix_gt_data = reinterpret_cast<float *>(matrix_gt->GetData());
-  //  auto matrix_g_data = reinterpret_cast<float *>(matrix_g->data_);
-  //  auto matrix_gt_data = reinterpret_cast<float *>(matrix_gt->data_);
 
   // trans_filter = G*g*GT (g represents weight_data)
   // separate into two steps ===> tmp = G*g ===> out = tmp * GT
@@ -57,7 +55,7 @@ void WinogradFilterTransform(const float *weight_data, Matrix *trans_weight, int
     int oc8_block = i / C8NUM;
     int oc8_res = i % C8NUM;
     int input_oz_offset = i * kernel_unit * kernel_unit * channel_in;
-    int output_oz_offset = oc8_block * strides[1] + oc8_res;
+    int output_oz_offset = oc8_block * strides[1] * input_unit * input_unit + oc8_res;
     for (int j = 0; j < channel_in; j++) {
       int ic4_block = j / C4NUM;
       int ic4_res = j % C4NUM;
@@ -103,16 +101,14 @@ void ConvolutionWinogradCPUKernel::InitTmpBuffer() {
   memset(aa, 0, trans_matrix_data_size);
   trans_weight_ = new Matrix();
   trans_weight_->SetData(aa);
-  //  trans_weight_->data_ = reinterpret_cast<float *>(malloc(trans_matrix_data_size));
-
   trans_weight_->SetNDim(5);
   std::vector<int> shapes;
   std::vector<int> strides;
   shapes.push_back(input_unit_ * input_unit_);
   shapes.push_back(oc8);
   shapes.push_back(ic4);
-  shapes.push_back(C8NUM);
   shapes.push_back(C4NUM);
+  shapes.push_back(C8NUM);
 
   for (int i = 0; i < 4; i++) {
     int stride = 1;
@@ -127,7 +123,8 @@ void ConvolutionWinogradCPUKernel::InitTmpBuffer() {
   size_t tile_buffer_size = thread_count_ * TILE_NUM * input_unit_ * input_unit_ * ic4 * C4NUM * sizeof(float);
   trans_input_ = reinterpret_cast<float *>(malloc(tile_buffer_size));
   memset(trans_input_, 0, tile_buffer_size);
-  gemm_out_ = reinterpret_cast<float *>(malloc(output_h * output_w * oc4 * C4NUM * sizeof(float)));
+  gemm_out_ = reinterpret_cast<float *>(
+    malloc(thread_count_ * TILE_NUM * input_unit_ * input_unit_ * oc4 * C4NUM * sizeof(float)));
   int out_w_block = UP_DIV(output_w, output_unit_);
   int out_h_block = UP_DIV(output_h, output_unit_);
   tmp_out_data_ = reinterpret_cast<float *>(
@@ -228,8 +225,10 @@ int ConvolutionWinogradCPUKernel::Run() {
   int in_h = conv_param_->input_h_;
   int in_w = conv_param_->input_w_;
   int in_channel = conv_param_->input_channel_;
-  convert_func_(ori_input_data, nhwc4_input_, in_batch, in_h * in_w, in_channel);
+  auto aa = reinterpret_cast<float *>(ori_input_data);
 
+  convert_func_(ori_input_data, nhwc4_input_, in_batch, in_h * in_w, in_channel);
+  auto bb = reinterpret_cast<float *>(nhwc4_input_);
   int error_code = LiteBackendParallelLaunch(ConvolutionWinogradImpl, this, thread_count_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "conv winograd error error_code[" << error_code << "]";

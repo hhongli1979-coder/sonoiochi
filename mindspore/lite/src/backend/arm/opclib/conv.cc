@@ -305,6 +305,7 @@ void ConvWinogardFp32(float *input_data, float *trans_weight, const float *bias_
       // step 4 : output transform
       WinogradOutputTransform(gemm_out, tmp_out_data, bias_data, cal_num, out_tile_index, out_w_block, conv_param,
                               output_trans_func);
+
     }
   }
   // get real output
@@ -324,6 +325,8 @@ void ConvWinogardFp32(float *input_data, float *trans_weight, const float *bias_
       }
     }
   }
+
+
 }
 
 // fp32 conv3x3

@@ -635,16 +635,6 @@ TEST_F(TestConvolutionFp32, ConvWinogradNode2) {
   weight_tensor->MallocData();
   bias_tensor->MallocData();
   output_tensor->MallocData();
-  const std::vector<tensor::Tensor *> inputs{input_tensor, weight_tensor};
-  const std::vector<tensor::Tensor *> outputs{output_tensor};
-
-  lite::Context ctx;
-  ctx.cpuBindMode = lite::NO_BIND;
-  ctx.deviceCtx.type = lite::DT_CPU;
-  ctx.threadNum = 1;
-  ctx.allocator = std::make_shared<lite::DefaultAllocator>();
-  const lite::Context ctx2 = (const lite::Context)ctx;
-
   MS_LOG(INFO) << "initialize data";
   std::vector<std::pair<tensor::Tensor *, std::string>> tensor_file_map = {
     {input_tensor, "./test_data/conv/convfp32_input_1_128_128_24.bin"},
@@ -660,6 +650,17 @@ TEST_F(TestConvolutionFp32, ConvWinogradNode2) {
       memcpy(tensor->Data(), data, size);
     }
   }
+
+  const std::vector<tensor::Tensor *> inputs{input_tensor, weight_tensor};
+  const std::vector<tensor::Tensor *> outputs{output_tensor};
+
+  lite::Context ctx;
+  ctx.cpuBindMode = lite::NO_BIND;
+  ctx.deviceCtx.type = lite::DT_CPU;
+  ctx.threadNum = 1;
+  ctx.allocator = std::make_shared<lite::DefaultAllocator>();
+  const lite::Context ctx2 = (const lite::Context)ctx;
+
   MS_LOG(INFO) << "create Cpu Kernel";
   auto conv_kernel =
     new kernel::ConvolutionWinogradCPUKernel(reinterpret_cast<OpParameter *>(param), inputs, outputs, &ctx2, 3);
@@ -667,6 +668,8 @@ TEST_F(TestConvolutionFp32, ConvWinogradNode2) {
 
   MS_LOG(INFO) << "conv_kernel->Run()";
   conv_kernel->Run();
+  auto *outData = reinterpret_cast<float *>(output_tensor->Data());
+  ASSERT_NE(nullptr, outData);
 
   auto buf = new char *[1];
   size_t output_size;
@@ -674,12 +677,14 @@ TEST_F(TestConvolutionFp32, ConvWinogradNode2) {
   ReadFile(output_path.c_str(), &output_size, buf);
   ASSERT_NE(nullptr, buf[0]);
   auto output_data = reinterpret_cast<float *>(buf[0]);
-  //  ASSERT_NE(nullptr, output_data);
-  //  //===================================================
-  //  ASSERT_EQ(output_size, outTensor->Size());
-  //  for (size_t i = 0; i < outTensor->ElementsNum(); i++) {
-  //    ASSERT_LE(fabs(output_data[i] - outData[i]), 0.0001);
-  //  }
+  ASSERT_NE(nullptr, output_data);
+
+  lite::CompareOutput(outData, output_path);
+  //===================================================
+  ASSERT_EQ(output_size, output_tensor->Size());
+//  for (size_t i = 0; i < output_tensor->ElementsNum(); i++) {
+//    ASSERT_LE(fabs(output_data[i] - outData[i]), 0.0001);
+//  }
   MS_LOG(INFO) << "Convolution Winograd Node Test Passed";
   delete conv_kernel;
   delete param;

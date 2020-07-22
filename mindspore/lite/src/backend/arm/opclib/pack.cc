@@ -438,6 +438,7 @@ void Im2ColPackUnitFp32(const float *input_data, ConvParameter *conv_param, floa
   int in_h = conv_param->input_h_;
   int in_w = conv_param->input_w_;
   int out_w = conv_param->output_w_;
+  int ic4 = UP_DIV(in_channel, C4NUM);
   int channel_block = UP_DIV(in_channel, 4);
 
   for (int i = 0; i < real_cal_num; i++) {
@@ -449,13 +450,13 @@ void Im2ColPackUnitFp32(const float *input_data, ConvParameter *conv_param, floa
       if (input_y < 0 || input_y >= in_h) {
         continue;
       }
-      int input_y_stride = input_y * in_w * in_channel;
+      int input_y_stride = input_y * in_w * ic4 * C4NUM;
       for (int n = 0; n < kernel_w; n++) {
         int input_x = input_w + n * dilation_w;
         if (input_x < 0 || input_x >= in_w) {
           continue;
         }
-        int input_x_stride = input_y_stride + input_x * in_channel;
+        int input_x_stride = input_y_stride + input_x * ic4 * C4NUM;
         int input_plane_offset = (j * kernel_w + n) * C8NUM * C4NUM * channel_block + i * C4NUM;
         for (int m = 0; m < channel_block; m++) {
           int channel_block_stride = input_x_stride + m * C4NUM;
