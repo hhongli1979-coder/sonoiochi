@@ -567,6 +567,16 @@ def get_bprop_l2_loss(self):
     return bprop
 
 
+@bprop_getters.register(P.RNNTLoss)
+def get_bprop_rnnt_loss(self):
+    """Grad definition for `RNNTLoss` operation."""
+
+    def bprop(acts, labels, act_lens, label_lens, out, dout):
+        grad = out[1]
+        return grad, zeros_like(labels), zeros_like(act_lens), zeros_like(label_lens)
+    return bprop
+
+
 @bprop_getters.register(P.PReLU)
 def get_bprop_prelu(self):
     """Grad definition for `PReLU` operation."""
@@ -663,7 +673,7 @@ def get_bprop_mirror_pad(self):
     mirror_pad_grad = G.MirrorPadGrad(self.mode)
 
     def bprop(x, paddings, out, dout):
-        dx = mirror_pad_grad(dout, paddings, x)
+        dx = mirror_pad_grad(dout, paddings)
         return (dx, zeros_like(paddings))
 
     return bprop

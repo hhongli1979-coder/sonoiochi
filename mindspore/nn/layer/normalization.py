@@ -44,7 +44,8 @@ class _BatchNorm(Cell):
                  moving_mean_init='zeros',
                  moving_var_init='ones',
                  use_batch_statistics=None,
-                 device_num_each_group=1):
+                 device_num_each_group=1,
+                 input_dims='2d'):
         super(_BatchNorm, self).__init__()
         if num_features < 1:
             raise ValueError("num_features must be at least 1")
@@ -55,6 +56,7 @@ class _BatchNorm(Cell):
         self.use_batch_statistics = use_batch_statistics
         self.num_features = num_features
         self.eps = eps
+        self.input_dims = input_dims
         self.moving_mean = Parameter(initializer(
             moving_mean_init, num_features), name="mean", requires_grad=False)
         self.moving_variance = Parameter(initializer(
@@ -145,6 +147,12 @@ class _BatchNorm(Cell):
         return y
 
     def construct(self, x):
+        if self.input_dims == '2d':
+            _shape_check(self.shape(x))
+        if self.input_dims == '1d':
+            _shape_check_2d(self.shape(x))
+        if self.input_dims == 'both':
+            _shape_check_2d_or_4d(self.shape(x))
         if self.use_batch_statistics is None:
             flag = self.training
         else:
@@ -197,9 +205,21 @@ def _channel_check(channel, num_channel):
 
 
 @constexpr
+def _shape_check_2d(input_shape):
+    if len(input_shape) != 2:
+        raise ValueError("The input must has 2 dims.")
+
+
+@constexpr
 def _shape_check(in_shape):
     if len(in_shape) != 4:
-        raise ValueError("The input must has 4 dims")
+        raise ValueError("The input must has 4 dims.")
+
+
+@constexpr
+def _shape_check_2d_or_4d(in_shape):
+    if len(in_shape) != 2 and len(in_shape) != 4:
+        raise ValueError("The input must has 2 dims or 4 dims.")
 
 
 @constexpr
@@ -253,10 +273,10 @@ class BatchNorm1d(_BatchNorm):
             mean and variance. Default: None.
 
     Inputs:
-        - **input** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
+        - **input** (Tensor) - Tensor of shape :math:`(N, C_{in})`.
 
     Outputs:
-        Tensor, the normalized, scaled, offset tensor, of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
+        Tensor, the normalized, scaled, offset tensor, of shape :math:`(N, C_{out})`.
 
     Examples:
         >>> net = nn.BatchNorm1d(num_features=16)
@@ -282,7 +302,8 @@ class BatchNorm1d(_BatchNorm):
                                           beta_init,
                                           moving_mean_init,
                                           moving_var_init,
-                                          use_batch_statistics)
+                                          use_batch_statistics,
+                                          input_dims='1d')
 
     def _check_data_dim(self, x):
         if x.dim() != 2:
@@ -357,7 +378,8 @@ class BatchNorm2d(_BatchNorm):
                                           beta_init,
                                           moving_mean_init,
                                           moving_var_init,
-                                          use_batch_statistics)
+                                          use_batch_statistics,
+                                          input_dims='2d')
 
     def _check_data_dim(self, x):
         if x.dim() != 4:
@@ -435,7 +457,8 @@ class GlobalBatchNorm(_BatchNorm):
                                               moving_mean_init,
                                               moving_var_init,
                                               use_batch_statistics,
-                                              device_num_each_group)
+                                              device_num_each_group,
+                                              input_dims='both')
         self.group = check_int_positive(device_num_each_group)
         if self.group <= 1:
             raise ValueError("the number of group must be greater than 1.")

@@ -31,12 +31,12 @@
 #include "debug/label.h"
 #include "utils/log_adapter.h"
 #include "common/utils.h"
-#include "pipeline/parse/function_block.h"
-#include "pipeline/parse/python_adapter.h"
+#include "pipeline/jit/parse/function_block.h"
+#include "pipeline/jit/parse/python_adapter.h"
 
 namespace mindspore {
 namespace {
-class DeepFirstSearcher : public AnfVisitor {
+class DeepFirstSearcher : public AnfIrVisitor {
  public:
   explicit DeepFirstSearcher(const IncludeFunc &include, const FilterFunc &filter = nullptr)
       : include_(include), filter_(filter) {}
@@ -67,7 +67,7 @@ class DeepFirstSearcher : public AnfVisitor {
       res_.push_back(node);
     }
     if (incl == FOLLOW) {
-      AnfVisitor::Visit(node);
+      AnfIrVisitor::Visit(node);
     }
   }
 
