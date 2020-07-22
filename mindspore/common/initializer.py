@@ -23,6 +23,7 @@ from mindspore import log as logger
 
 from . import dtype as mstype
 from .tensor import Tensor
+from .._c_expression import random_normal
 
 _INITIALIZER_ALIAS = dict()
 
@@ -279,7 +280,7 @@ class Normal(Initializer):
         self.sigma = sigma
 
     def _initialize(self, arr):
-        tmp = np.random.normal(0, self.sigma, arr.shape)
+        tmp = random_normal(0, self.sigma, arr.shape, Tensor(np.array(arr.shape)))
         _assignment(arr, tmp)
 
 

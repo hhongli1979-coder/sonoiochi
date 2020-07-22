@@ -40,6 +40,7 @@
 #include "debug/trace.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "frontend/optimizer/py_pass_manager.h"
+#include "backend/kernel_compiler/cpu/random_op_cpu_kernel.h"
 
 #if (ENABLE_GE || ENABLE_D)
 #include "pipeline/jit/pipeline_ge.h"
@@ -854,6 +855,45 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
   }
   MS_LOG(DEBUG) << "InitDataSetVm End.";
   return true;
+}
+
+py::object InitRandomNormal(float mean, float stddev, std::vector<int64_t> outshape, py::object& outputtensor){
+
+  if (outshape.size() == 0) {
+      std:: cout<<"output data shape is error"<<std::endl;
+  }
+  uint64_t totalcount = 1;
+  for (uint64_t i = 0; i < outshape.size(); i++) {
+    totalcount *= outshape[i];
+  }
+  uint64_t seed = 1.0;
+  uint64_t threadnum = 16;
+  if (totalcount <= threadnum) {
+    threadnum = 1;
+  }
+  std::shared_ptr<Tensor> temp = py::cast<std::shared_ptr<Tensor>>(outputtensor);
+  float* startptr = reinterpret_cast<float*>(temp->data_c());
+  startptr = (float*)malloc(sizeof(float) * totalcount);
+  static float* offsetptr = startptr;
+  uint64_t batchsize = totalcount/threadnum;
+  std::thread threads[threadnum];
+  mindspore::kernel::PhiloxRandom gen = mindspore::kernel::PhiloxRandom(seed);
+  if (threadnum != 1) {
+    for (uint64_t i = 0; i < threadnum - 1; i++) {
+      offsetptr = startptr + batchsize * i;
+      threads[i] = std::thread(mindspore::kernel::FillRandoms<mindspore::kernel::NormalDistribution<mindspore::kernel::PhiloxRandom, float>>,
+                             gen, offsetptr, batchsize);
+    }
+    threads[threadnum - 1] = std::thread(mindspore::kernel::FillRandoms<mindspore::kernel::NormalDistribution<mindspore::kernel::PhiloxRandom, float>>,
+                             gen, offsetptr + (totalcount - batchsize * (threadnum - 1)), (totalcount - batchsize * (threadnum - 1)));
+  } else {
+    threads[0] = std::thread(mindspore::kernel::FillRandoms<mindspore::kernel::NormalDistribution<mindspore::kernel::PhiloxRandom, float>>,
+                             gen, startptr, totalcount);
+  }
+  for (uint64_t i = 0; i < threadnum; i++) {
+    threads[i].join();
+  }
+  return outputtensor;
 }
 
 void ResetOpId() { mindspore::id_generator::reset_id(); }
