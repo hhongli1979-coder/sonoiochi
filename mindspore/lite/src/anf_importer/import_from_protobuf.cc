@@ -540,7 +540,7 @@ bool AnfImporterFromProtobuf::BuildValueNodeForFuncGraph(const onnx::NodeProto &
     MS_LOG(ERROR) << "parse ValueNode  don't have ref_attr_name";
     return false;
   }
-  return GetAttrValueForValueNode(value_node_name, attr_tensor);
+  return GetAttrValueForValueNode(value_node_name, attr_proto);
 }
 
 std::unordered_map<std::string, abstract::AbstractBasePtr> AnfImporterFromProtobuf::GetAbstractForCNode(const onnx::AttributeProto &attr_proto) {
