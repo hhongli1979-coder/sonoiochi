@@ -46,14 +46,13 @@ class DeConvInt8CPUKernel : public ConvolutionBaseCPUKernel {
   void InitInputBuf(int8_t *src_in);
 
  private:
+  FullconnectionParameter *fc_param_;
   int8_t *weight_ptr_;
   int32_t *post_add_ptr_;
   int8_t *nhwc_input_;
-  int8_t *pack_input_;
+  int8_t *input_ptr_;   /* record c8 input*/
   int32_t *tmp_buffer_; /* record matmul result */
   int32_t *tmp_output_; /* record dePost result, before post_add */
-  double multiplier_;
-  int8_t *input_ptr_;
   int8_t *output_ptr_;
 };
 }  // namespace mindspore::kernel

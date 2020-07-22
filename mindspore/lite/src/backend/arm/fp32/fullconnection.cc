@@ -30,23 +30,10 @@ int FullconnectionCPUKernel::ReSize() { return RET_OK; }
 
 int FullconnectionCPUKernel::Run() {
   auto a_ptr = reinterpret_cast<float *>(inputs_.at(0)->Data());
-  auto b_ptr = reinterpret_cast<float *>(inputs_.at(1)->Data());
-  auto bias_ptr = reinterpret_cast<float *>(inputs_.at(2)->Data());
   auto output_ptr = reinterpret_cast<float *>(outputs_.at(0)->Data());
 
-  if (fc_param_->a_transpose_) {
-    RowMajor2Row8Major(a_ptr, a_c8_ptr_, fc_param_->deep_, fc_param_->row_);
-  } else {
-    RowMajor2Col8Major(a_ptr, a_c8_ptr_, fc_param_->row_, fc_param_->deep_);
-  }
-
-  if (fc_param_->b_transpose_) {
-    RowMajor2Col8Major(b_ptr, b_r8_ptr_, fc_param_->col_, fc_param_->deep_);
-  } else {
-    RowMajor2Row8Major(b_ptr, b_r8_ptr_, fc_param_->deep_, fc_param_->col_);
-  }
-
-  MatMulFloatNeon64(a_c8_ptr_, b_r8_ptr_, c_c8x8_ptr_, bias_ptr, fc_param_->maxf_, fc_param_->minf_, fc_param_->deep_,
+  RowMajor2Col8Major(a_ptr, a_c8_ptr_, fc_param_->row_, fc_param_->deep_);
+  MatMulFloatNeon64(a_c8_ptr_, b_r8_ptr_, c_c8x8_ptr_, bias_ptr_, fc_param_->maxf_, fc_param_->minf_, fc_param_->deep_,
                     fc_param_->row_8_, fc_param_->col_8_);
 
   RowCol8x8Major2RowMajor(c_c8x8_ptr_, output_ptr, fc_param_->row_, fc_param_->col_);
@@ -72,6 +59,7 @@ int FullconnectionCPUKernel::Init() {
 
   b_r8_ptr_ = (float *)malloc(fc_param_->col_8_ * fc_param_->deep_ * sizeof(float));
   memset(b_r8_ptr_, 0, fc_param_->col_8_ * fc_param_->deep_ * sizeof(float));
+  RowMajor2Col8Major((float *)inputs_[1]->Data(), b_r8_ptr_, fc_param_->col_, fc_param_->deep_);
 
   c_c8x8_ptr_ = (float *)malloc(fc_param_->row_8_ * fc_param_->col_8_ * sizeof(float));
   memset(c_c8x8_ptr_, 0, fc_param_->row_8_ * fc_param_->col_8_ * sizeof(float));

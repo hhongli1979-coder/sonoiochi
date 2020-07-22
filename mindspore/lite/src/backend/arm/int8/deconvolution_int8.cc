@@ -35,9 +35,9 @@ DeConvInt8CPUKernel::~DeConvInt8CPUKernel() {
     free(tmp_buffer_);
     tmp_buffer_ = nullptr;
   }
-  if (pack_input_ != nullptr) {
-    free(pack_input_);
-    pack_input_ = nullptr;
+  if (input_ptr_ != nullptr) {
+    free(input_ptr_);
+    input_ptr_ = nullptr;
   }
   if (tmp_output_ != nullptr) {
     free(tmp_output_);
@@ -52,8 +52,9 @@ DeConvInt8CPUKernel::~DeConvInt8CPUKernel() {
 int DeConvInt8CPUKernel::ReSize() { return RET_OK; }
 
 int DeConvInt8CPUKernel::InitParam() {
-  multiplier_ = conv_param_->quant_arg_.input_scale_ * conv_param_->quant_arg_.weight_scale_ /
-                conv_param_->quant_arg_.output_scale_;
+  conv_param_->quant_arg_.real_multiplier_ = conv_param_->quant_arg_.input_scale_ *
+                                             conv_param_->quant_arg_.weight_scale_ /
+                                             conv_param_->quant_arg_.output_scale_;
   outputs_[0]->SetFormat(schema::Format_NHWC);
 
   convert_func_ = LayoutTransform(inputs_[0]->data_type(), inputs_[0]->GetFormat(), schema::Format_NHWC);
@@ -62,6 +63,13 @@ int DeConvInt8CPUKernel::InitParam() {
                   << " dst:" << schema::Format_NHWC;
     return RET_ERROR;
   }
+
+  fc_param_ = new FullconnectionParameter();
+  fc_param_->row_ = conv_param_->input_h_ * conv_param_->input_w_;
+  fc_param_->deep_ = conv_param_->input_channel_;
+  fc_param_->col_ = conv_param_->output_channel_ * conv_param_->kernel_h_ * conv_param_->kernel_w_;
+  fc_param_->row_8_ = UP_ROUND(fc_param_->row_8_, C8NUM);
+  fc_param_->col_8_ = UP_ROUND(fc_param_->col_8_, C8NUM);
   return RET_OK;
 }
 
@@ -75,9 +83,10 @@ int DeConvInt8CPUKernel::InitBiasWeight() {
   }
   memset(post_add_ptr_, 0, size);
   int32_t output_zp = conv_param_->quant_arg_.output_zero_point_;
+  double multiplier = conv_param_->quant_arg_.real_multiplier_;
   int32_t *bias = (int32_t *)inputs_[0]->Data();
   for (int c = 0; c < conv_param_->output_channel_; c++) {
-    post_add_ptr_[c] = bias[c] + output_zp;
+    post_add_ptr_[c] = bias[c] * multiplier + output_zp;
   }
 
   /* weight:  ichwoc(nhwc)  ->  oc8 * h * w * inc * 8 */
@@ -96,8 +105,8 @@ int DeConvInt8CPUKernel::InitBiasWeight() {
 
 int DeConvInt8CPUKernel::InitData() {
   int size = UP_ROUND(conv_param_->input_h_ * conv_param_->input_w_, C8NUM) * conv_param_->input_channel_;
-  pack_input_ = (int8_t *)malloc(size * sizeof(int8_t));
-  memset(pack_input_, 0, size * sizeof(int8_t));
+  input_ptr_ = (int8_t *)malloc(size * sizeof(int8_t));
+  memset(input_ptr_, 0, size * sizeof(int8_t));
 
   if (convert_func_ != nullptr) {
     size = inputs_[0]->ElementsNum();
@@ -150,6 +159,7 @@ void DeConvInt8CPUKernel::InitInputBuf(int8_t *src_in) {
   }
   return;
 }
+
 int DeConvInt8CPUKernel::Run() {
   int8_t *src_in = reinterpret_cast<int8_t *>(inputs_[0]->Data());
   int8_t *src_out = reinterpret_cast<int8_t *>(outputs_[0]->Data());
@@ -157,10 +167,14 @@ int DeConvInt8CPUKernel::Run() {
   InitInputBuf(src_in);
 
   for (int batch_index = 0; batch_index < conv_param_->input_batch_; batch_index++) {
-    RowMajor2Col8Majorint8(
+    RowMajor2Col8MajorInt8(
       nhwc_input_ + batch_index * conv_param_->input_h_ * conv_param_->input_w_ * conv_param_->input_channel_,
-      pack_input_, conv_param_->input_h_ * conv_param_->input_w_, conv_param_->input_channel_);
+      input_ptr_, conv_param_->input_h_ * conv_param_->input_w_, conv_param_->input_channel_);
 
+    DeConvInt8(input_ptr_, weight_ptr_, tmp_buffer_, fc_param_, conv_param_);
+
+    DeConvPostInt8(tmp_buffer_, post_add_ptr_, tmp_output_, output_ptr_, UP_DIV(conv_param_->output_channel_, 8),
+                   conv_param_);
   }
 
   return RET_OK;
