@@ -24,6 +24,7 @@ using mindspore::schema::PrimitiveType_BiasAdd;
 
 namespace mindspore::kernel {
 int BiasAddInt8CPUKernel::Init() {
+  auto bias_param = reinterpret_cast<ArithmeticParameter *>(opParameter);
   auto dims = inputs_[0]->shape();
   bias_param->ndim_ = dims.size();
   for (int i = 0; i < bias_param->ndim_; i++) {
@@ -42,26 +43,30 @@ int BiasAddInt8CPUKernel::Run() {
   auto bias = reinterpret_cast<int8_t *>(inputs_.at(1)->Data());
   auto out = reinterpret_cast<int8_t *>(outputs_.at(0)->Data());
   size_t data_size = inputs_.at(0)->ElementsNum();
-  auto tile_in = new (std::nothrow) int8_t[data_size];
-  auto tile_bias = new (std::nothrow) int8_t[data_size];
+  auto tile_in = static_cast<int8_t *>(ctx_->allocator->Malloc(data_size));
+  auto tile_bias = static_cast<int8_t *>(ctx_->allocator->Malloc(data_size));
   if (tile_in == nullptr || tile_bias == nullptr) {
     MS_LOG(ERROR) << "Failed to malloc momery";
     return OPCLIB_ERR;
   }
-  BroadcastAddInt8(in, bias, tile_in, tile_bias, out, data_size, bias_param);
-  delete[] tile_in;
-  delete[] tile_bias;
+  BroadcastAddInt8(in, bias, tile_in, tile_bias, out, data_size, reinterpret_cast<ArithmeticParameter *>(opParameter));
+  ctx_->allocator->Free(tile_in);
+  ctx_->allocator->Free(tile_bias);
   return OPCLIB_OK;
 }
 
 kernel::LiteKernel *CpuBiasAddInt8KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                 const std::vector<tensor::Tensor *> &outputs, OpParameter *parameter,
                                                 const lite::Context *ctx, const KernelKey &desc) {
-  MS_ASSERT(parameter);
+  if (parameter == nullptr || ctx == nullptr) {
+    MS_LOG(ERROR) << "parameter or context is nullptr";
+    return nullptr;
+  }
   MS_ASSERT(desc.type == PrimitiveType_BiasAdd);
-  auto *kernel = new (std::nothrow) BiasAddInt8CPUKernel(parameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) BiasAddInt8CPUKernel(parameter, inputs, outputs, ctx);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "Create kernel failed, name: " << parameter->name_;
+    return nullptr;
   }
 
   auto ret = kernel->Init();

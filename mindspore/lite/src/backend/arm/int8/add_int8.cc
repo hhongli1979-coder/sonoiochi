@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "src/backend/arm/int8/quantized_add.h"
+#include "src/backend/arm/int8/add_int8.h"
 #include "src/backend/arm/opclib/arithmetic_common.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
@@ -48,8 +48,8 @@ int QuantizedAddCPUKernel::Init() {
   QuantizeMultiplierSmallerThanOne(real_input1_multiplier, &para_.input1_multiplier_, &para_.input1_shift_);
   QuantizeMultiplierSmallerThanOne(real_output_multiplier, &para_.output_multiplier_, &para_.output_shift_);
 
-  para_.output_activation_min_ = std::numeric_limits<uint8_t>::min();
-  para_.output_activation_max_ = std::numeric_limits<uint8_t>::max();
+  para_.output_activation_min_ = std::numeric_limits<int8_t>::min();
+  para_.output_activation_max_ = std::numeric_limits<int8_t>::max();
 
   int left_shift0 = -para_.input0_shift_ > 0 ? -para_.input0_shift_ : 0;
   para_.right_shift0_ = -para_.input0_shift_ > 0 ? 0 : para_.input0_shift_;
@@ -71,16 +71,16 @@ int QuantizedAddCPUKernel::Init() {
 int QuantizedAddCPUKernel::ReSize() { return 0; }
 
 int QuantizedAddCPUKernel::Run() {
-  input0_data_ = static_cast<uint8_t *>(inputs_.at(0)->Data());
-  input1_data_ = static_cast<uint8_t *>(inputs_.at(1)->Data());
-  output_data_ = static_cast<uint8_t *>(outputs_.at(0)->Data());
+  input0_data_ = static_cast<int8_t *>(inputs_.at(0)->Data());
+  input1_data_ = static_cast<int8_t *>(inputs_.at(1)->Data());
+  output_data_ = static_cast<int8_t *>(outputs_.at(0)->Data());
 
   elements_num_ = inputs_.at(0)->ElementsNum();
   count_unit_ = thread_count_ > 1 ? UP_DIV(elements_num_, thread_count_) : elements_num_;
 
   if (inputs_.at(0)->ElementsNum() != inputs_.at(1)->ElementsNum()) {
-    input0_data_ = new (std::nothrow) uint8_t[outputs_.at(0)->Size()];
-    input1_data_ = new (std::nothrow) uint8_t[outputs_.at(0)->Size()];
+    input0_data_ = new (std::nothrow) int8_t[outputs_.at(0)->Size()];
+    input1_data_ = new (std::nothrow) int8_t[outputs_.at(0)->Size()];
 
     ArithmeticParameter tile_para = {0};
     tile_para.ndim_ = outputs_.at(0)->shape().size();
@@ -90,7 +90,8 @@ int QuantizedAddCPUKernel::Run() {
       tile_para.out_shape_[i] = outputs_.at(0)->DimensionSize(i);
     }
     TileDimensionsUint8(static_cast<uint8_t *>(inputs_.at(0)->Data()), static_cast<uint8_t *>(inputs_.at(1)->Data()),
-                        input0_data_, input1_data_, &tile_para);
+                        reinterpret_cast<uint8_t *>(input0_data_), reinterpret_cast<uint8_t *>(input1_data_),
+                        &tile_para);
     // auto ret = LiteBackendParallelLaunch(AddInt8Run, this, thread_count_);
     auto ret = DoExecute(0);
     delete[] input0_data_;
@@ -111,9 +112,9 @@ int AddInt8Run(int task_id, FTVMParallelLambda *penv, void *cdata) {
 
 int QuantizedAddCPUKernel::DoExecute(int tId) {
   int64_t real_dst_count = MSMIN(elements_num_ - tId * count_unit_, count_unit_);
-  uint8_t *cur_input0_data = input0_data_ + tId * count_unit_;
-  uint8_t *cur_input1_data = input1_data_ + tId * count_unit_;
-  uint8_t *cur_output_data = output_data_ + tId * count_unit_;
+  int8_t *cur_input0_data = input0_data_ + tId * count_unit_;
+  int8_t *cur_input1_data = input1_data_ + tId * count_unit_;
+  int8_t *cur_output_data = output_data_ + tId * count_unit_;
 
   AddInt8(cur_input0_data, cur_input1_data, cur_output_data, real_dst_count, &para_);
   return lite::RET_OK;
@@ -122,7 +123,10 @@ int QuantizedAddCPUKernel::DoExecute(int tId) {
 kernel::LiteKernel *CpuAddInt8KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                             const std::vector<tensor::Tensor *> &outputs, OpParameter *parameter,
                                             const lite::Context *ctx, const KernelKey &desc) {
-  MS_EXCEPTION_IF_NULL(parameter);
+  if (parameter == nullptr || ctx == nullptr) {
+    MS_LOG(ERROR) << "parameter or ctx is nullptr";
+    return nullptr;
+  }
   MS_ASSERT(desc.type == PrimitiveType_Add);
   auto *kernel = new (std::nothrow) QuantizedAddCPUKernel(parameter, inputs, outputs);
   MS_EXCEPTION_IF_NULL(kernel);

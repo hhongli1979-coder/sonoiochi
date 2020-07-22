@@ -18,7 +18,7 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "src/backend/arm/opclib/quantized_add.h"
+#include "src/backend/arm/opclib/add_int8.h"
 #include "src/runtime/runtime_api.h"
 
 namespace mindspore::kernel {
@@ -39,9 +39,9 @@ class QuantizedAddCPUKernel : public LiteKernel {
   int thread_count_;
   int64_t elements_num_;
   int64_t count_unit_;
-  uint8_t *input0_data_ = nullptr;
-  uint8_t *input1_data_ = nullptr;
-  uint8_t *output_data_ = nullptr;
+  int8_t *input0_data_ = nullptr;
+  int8_t *input1_data_ = nullptr;
+  int8_t *output_data_ = nullptr;
 };
 
 int AddInt8Run(int task_id, FTVMParallelLambda *penv, void *cdata);

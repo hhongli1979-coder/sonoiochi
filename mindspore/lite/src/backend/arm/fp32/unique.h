@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_UNIQUE_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_UNIQUE_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_UNIQUE_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_UNIQUE_H_
 
 #include <vector>
 #include "src/lite_kernel.h"
@@ -23,10 +23,10 @@
 namespace mindspore::kernel {
 class UniqueCPUKernel : public LiteKernel {
  public:
-  explicit UniqueCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                           const std::vector<tensor::Tensor *> &outputs)
+  UniqueCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+                  const std::vector<tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs) {}
-  ~UniqueCPUKernel() override{};
+  ~UniqueCPUKernel() = default;
 
   int Init() override;
   int ReSize() override;
@@ -36,4 +36,4 @@ class UniqueCPUKernel : public LiteKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_UNIQUE_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_UNIQUE_H_
