@@ -42,7 +42,7 @@ struct AddQuantParameter {
   int right_shift_out_;
 };
 
-void AddInt8(uint8_t *input0_data, uint8_t *input1_data, uint8_t *output_data, int64_t real_dst_count,
+void AddInt8(int8_t *input0_data, int8_t *input1_data, int8_t *output_data, int64_t real_dst_count,
              AddQuantParameter *para);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ADD_INT8_H

@@ -25,6 +25,7 @@ using mindspore::schema::PrimitiveType_Tile;
 
 namespace mindspore::kernel {
 int TileCPUKernel::Init() {
+  auto tile_parameter_ = reinterpret_cast<TileParameter *>(opParameter);
   for (int i = 0; i < tile_parameter_->in_dim_; ++i) {
     tile_parameter_->in_shape_[i] = inputs_[0]->shape()[i];
     tile_parameter_->out_shape_[i] = outputs_[0]->shape()[i];
@@ -55,10 +56,16 @@ int TileCPUKernel::Run() {
 kernel::LiteKernel *CpuTileFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                              const std::vector<tensor::Tensor *> &outputs, OpParameter *parameter,
                                              const lite::Context *ctx, const KernelKey &desc) {
-  MS_EXCEPTION_IF_NULL(parameter);
+  if (parameter == nullptr || ctx == nullptr) {
+    MS_LOG(ERROR) << "parameter or ctx is nullptr";
+    return nullptr;
+  }
   MS_ASSERT(desc.type == PrimitiveType_Tile);
   auto *kernel = new (std::nothrow) TileCPUKernel(parameter, inputs, outputs);
-  MS_EXCEPTION_IF_NULL(kernel);
+  if (kernel == nullptr) {
+    MS_LOG(ERROR) << "Create kernel failed, name: " << parameter->name_;
+    return nullptr;
+  }
 
   auto ret = kernel->Init();
   if (ret != RET_OK) {

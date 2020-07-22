@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_BAIS_ADD_INT8_H
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_BAIS_ADD_INT8_H
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_BAIS_ADD_INT8_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_BAIS_ADD_INT8_H_
 
 #include <vector>
 #include "src/lite_kernel.h"
@@ -24,20 +24,18 @@
 namespace mindspore::kernel {
 class BiasAddInt8CPUKernel : public LiteKernel {
  public:
-  explicit BiasAddInt8CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                                const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {
-    bias_param = (ArithmeticParameter *)parameter;
-  }
-  ~BiasAddInt8CPUKernel() override{};
+  BiasAddInt8CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+                       const std::vector<tensor::Tensor *> &outputs, const lite::Context *ctx)
+      : LiteKernel(parameter, inputs, outputs), ctx_(ctx) {}
+  ~BiasAddInt8CPUKernel() = default;
 
   int Init() override;
   int ReSize() override;
   int Run() override;
 
  private:
-  ArithmeticParameter *bias_param;
+  const lite::Context *ctx_;
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_BAIS_ADD_INT8_H
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_BAIS_ADD_INT8_H_

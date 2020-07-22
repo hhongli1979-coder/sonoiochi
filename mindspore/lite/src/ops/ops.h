@@ -486,6 +486,13 @@ class Stack : public Primitive {
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
 };
 
+class Unstack : public Primitive {
+ public:
+  explicit Unstack(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::Unstack *GetAttribute() const { return this->primitive->value_as_Unstack(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
+};
+
 class Unique : public Primitive {
  public:
   explicit Unique(schema::Primitive *primitive) : Primitive(primitive){};

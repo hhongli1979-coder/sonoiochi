@@ -67,7 +67,7 @@ kernel::LiteKernel *CpuBiasFp32KernelCreator(const std::vector<tensor::Tensor *>
       kernel = new (std::nothrow) BiasCPUKernel(parameter, inputs, outputs);
       break;
     case kNumberTypeInt8:
-      kernel = new (std::nothrow) BiasAddInt8CPUKernel(parameter, inputs, outputs);
+      kernel = new (std::nothrow) BiasAddInt8CPUKernel(parameter, inputs, outputs, ctx);
       break;
     default:
       break;

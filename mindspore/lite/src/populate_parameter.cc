@@ -25,6 +25,7 @@
 #include "backend/arm/opclib/broadcast_to.h"
 #include "backend/arm/opclib/reshape.h"
 #include "backend/arm/opclib/stack.h"
+#include "backend/arm/opclib/unstack.h"
 #include "backend/arm/opclib/depth_to_space.h"
 #include "backend/arm/opclib/conv_parameter.h"
 #include "backend/arm/opclib/pooling.h"
@@ -702,6 +703,15 @@ StackParameter *PopulateStackParam(const lite::Primitive *primitive) {
   return parameter;
 }
 
+UnstackParameter *PopulateUnstackParam(const lite::Primitive *primitive) {
+  UnstackParameter *parameter = new UnstackParameter();
+  auto param = primitive->Value()->value_as_Unstack();
+  parameter->op_parameter_.type_ = primitive->Type();
+  parameter->num_ = param->num();
+  parameter->axis_ = param->axis();
+  return parameter;
+}
+
 DepthToSpaceParameter *PopulateDepthToSpaceParam(const lite::Primitive *primitive) {
   DepthToSpaceParameter *parameter = new (std::nothrow) DepthToSpaceParameter();
   if (parameter == nullptr) {
@@ -845,6 +855,8 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulateReverseParameter(primitive));
     case schema::PrimitiveType_Stack:
       return reinterpret_cast<OpParameter *>(PopulateStackParam(primitive));
+    case schema::PrimitiveType_Unstack:
+      return reinterpret_cast<OpParameter *>(PopulateUnstackParam(primitive));
     case schema::PrimitiveType_DepthToSpace:
       return reinterpret_cast<OpParameter *>(PopulateDepthToSpaceParam(primitive));
     case schema::PrimitiveType_Nchw2Nhwc:

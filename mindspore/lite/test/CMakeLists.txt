@@ -144,7 +144,7 @@ set(TEST_SRC
         ${TEST_DIR}/kernel/cpu/arm/common/pack_tests.cc
         ${TEST_KERNEL_FP32_SRC}
         ${TEST_DIR}/kernel/cpu/arm/int8/convolution_int8_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/int8/quantized_add_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/int8/add_int8_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/int8/bias_add_int8_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/arithmetic_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/gatherNd_fp32_tests.cc
@@ -155,6 +155,7 @@ set(TEST_SRC
         ${TEST_DIR}/kernel/cpu/arm/fp32/broadcast_to_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/compare_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/stack_fp32_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/unstack_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/depth_to_space_fp32_tests.cc
         ${TEST_DIR}/device/cpu/arm/infer_test.cc
         ${TEST_DIR}/kernel/cpu/arm/int8/concat_int8_test.cc

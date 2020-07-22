@@ -668,8 +668,7 @@ FixedPoint<tRawType, 0> logistic_on_positive_values(FixedPoint<tRawType, tIntege
 }
 
 #ifdef ENABLE_NEON
-template <>
-inline int32x4_t RoundingDivideByPOT(int32x4_t x, int exponent) {
+inline int32x4_t RoundingDivideByPOTInt32x4(int32x4_t x, int exponent) {
   const int32x4_t shift_vec = vdupq_n_s32(-exponent);
   const int32x4_t fixup = vshrq_n_s32(vandq_s32(x, shift_vec), 31);
   const int32x4_t fixed_up_x = vqaddq_s32(x, fixup);

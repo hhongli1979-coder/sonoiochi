@@ -25,9 +25,7 @@ class TileCPUKernel : public LiteKernel {
  public:
   explicit TileCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                          const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {
-    tile_parameter_ = reinterpret_cast<TileParameter *>(parameter);
-  }
+      : LiteKernel(parameter, inputs, outputs) {}
   ~TileCPUKernel() override{};
 
   int Init() override;
@@ -35,7 +33,6 @@ class TileCPUKernel : public LiteKernel {
   int Run() override;
 
  private:
-  TileParameter *tile_parameter_;
   void ComputeStrides(int *shape, int *strides, int ndim);
 };
 }  // namespace mindspore::kernel

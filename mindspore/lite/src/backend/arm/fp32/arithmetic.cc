@@ -18,7 +18,7 @@
 #include "src/kernel_registry.h"
 #include "src/backend/arm/fp32/arithmetic.h"
 #include "include/errorcode.h"
-#include "src/backend/arm/int8/quantized_add.h"
+#include "src/backend/arm/int8/add_int8.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -84,7 +84,10 @@ kernel::LiteKernel *CpuArithmeticFp32KernelCreator(const std::vector<tensor::Ten
     default:
       break;
   }
-  MS_ASSERT(kernel);
+  if (kernel == nullptr) {
+    MS_LOG(ERROR) << "Create kernel failed, name: " << parameter->name_;
+    return nullptr;
+  }
   auto ret = kernel->Init();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << parameter->name_
