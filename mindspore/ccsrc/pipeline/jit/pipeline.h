@@ -139,11 +139,9 @@ bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t ba
 bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batch_size,
                        const std::vector<TypePtr> &types, const std::vector<std::vector<int64_t>> &shapes,
                        const std::vector<int64_t> &input_indexes, bool need_run);
-//InitRandNormal
-using Tensor = mindspore::tensor::Tensor;
+
 py::object InitRandomNormal(float mean, float stddev, std::vector<int64_t>outshape, py::object& outputtensor);
 
-//float InitRandomNormal(float mena, float stddev, std::vector<int32_t> outshape);
 void ProcessVmArgInner(const py::tuple &args, const ResourcePtr &res, VectorRef *const arg_list);
 
 }  // namespace pipeline
