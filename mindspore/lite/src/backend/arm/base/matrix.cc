@@ -20,18 +20,25 @@
 namespace mindspore::kernel {
 Matrix *TransformMatrixGenerator(int m, int k) {
   auto matrix = new Matrix;
-  matrix->data_ = malloc(m * k * sizeof(float));
-  matrix->m_ = m;
-  matrix->k_ = k;
-  matrix->row_major_ = true;
+  auto aa =  malloc(m * k * sizeof(float));
+  matrix->SetData(aa);
+  matrix->SetNum(m, k);
+//  matrix->data_ = malloc(m * k * sizeof(float));
+//  matrix->m_ = m;
+//  matrix->k_ = k;
+//  matrix->row_major_ = true;
   return matrix;
 }
 
 void ChooseMatrixG(Matrix *matrix_g, Matrix *matrix_gt) {
-  int m = matrix_g->m_;
-  int k = matrix_g->k_;
-  auto matrix_g_data = reinterpret_cast<float *>(matrix_g->data_);
-  auto matrix_gt_data = reinterpret_cast<float *>(matrix_gt->data_);
+  int m = matrix_g->GetM();
+  int k = matrix_g->GetK();
+  auto matrix_g_data = reinterpret_cast<float *>(matrix_g->GetData());
+  auto matrix_gt_data = reinterpret_cast<float *>(matrix_gt->GetData());
+//  int m = matrix_g->m_;
+//  int k = matrix_g->k_;
+//  auto matrix_g_data = reinterpret_cast<float *>(matrix_g->data_);
+//  auto matrix_gt_data = reinterpret_cast<float *>(matrix_gt->data_);
   // m represents input unit, only 4 or 8 can be accepted for input unit.
   // k represents kernel unit, varies from 2 to 7.
   if (m == 4 && k == 2) {

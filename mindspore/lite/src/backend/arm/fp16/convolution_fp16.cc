@@ -93,7 +93,7 @@ int ConvolutionFP16CPUKernel::Init() {
   nhwc4_input_ = malloc(nhwc4_input_size);
   memset(nhwc4_input_, 0, nhwc4_input_size);
 
-  tmp_output_block_ = reinterpret_cast<float16_t *>(ctx_->allocator->Malloc(cal_num * out_channel * sizeof(float16_t)));
+  tmp_output_block_ = reinterpret_cast<float16_t *>(malloc(cal_num * out_channel * sizeof(float16_t)));
   auto output_tensor = outputs_.at(kOutputIndex);
   output_tensor->SetFormat(schema::Format_NHWC);
 

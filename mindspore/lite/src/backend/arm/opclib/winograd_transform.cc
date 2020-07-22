@@ -30,7 +30,6 @@ void WinogradInputTransform(const float *input_data, float *trans_input, float *
   int input_w = conv_param->input_w_;
 
   for (int c = 0; c < cal_num; c++) {  // actual tiled number
-    out_tile_index++;
     int src_x_s = (out_tile_index % out_w_block_num) * output_unit - pad_w;
     int src_y_s = (out_tile_index / out_w_block_num) * output_unit - pad_h;
     int interval_x_s = src_x_s > 0 ? 0 : -src_x_s;
@@ -65,13 +64,18 @@ void WinogradInputTransform(const float *input_data, float *trans_input, float *
 #endif
         }
       }
-
+//      printf("trans input tmp data:\n");
+//      for (int i = 0; i < input_unit * input_unit * C4NUM; i++) {
+//        printf("%f, ", tmp_data[i]);
+//      }
+//      printf("\n");
       // input transform
       int dst_ic4_offset = dst_plane_offset + ic * TILE_NUM * C4NUM;
       size_t dst_step = ic4 * C4NUM * TILE_NUM;
       float *trans_input_ptr = trans_input + dst_ic4_offset;
       input_trans_func(tmp_data, trans_input_ptr, C4NUM, dst_step);
     }
+    out_tile_index++;
   }  // cal_tile_num loop
 }
 
@@ -81,25 +85,26 @@ void WinogradOutputTransform(const float *gemm_out, float *tmp_out_data, const f
   int output_unit = conv_param->output_unit_;
   int output_h = conv_param->output_h_;
   int output_w = conv_param->output_w_;
+  int output_unit_block = UP_DIV(output_w, output_unit);
   int output_channel = conv_param->output_channel_;
   int oc4 = UP_DIV(output_channel, C4NUM);
   int input_unit = conv_param->input_unit_;
 
   for (int i = 0; i < cal_num; i++) {
-    out_tile_index++;
-    int dst_x_s = (out_tile_index % output_unit_num) * output_unit;
-    int dst_y_s = (out_tile_index / output_unit_num) * output_unit;
+    int dst_x_s = out_tile_index % output_unit_num;
+    int dst_y_s = out_tile_index / output_unit_num;
     int src_tile_offset = i * oc4 * C4NUM * input_unit * input_unit;
-    int dst_tile_offset = C4NUM * (dst_x_s * OUPUT_UNIT + dst_y_s * OUPUT_UNIT * output_w);
+    int dst_tile_offset = C4NUM * (dst_x_s * output_unit + dst_y_s * output_unit * output_w);
 
     for (int j = 0; j < oc4; j++) {
       int src_oc4_offset = src_tile_offset + j * input_unit * input_unit * C4NUM;
-      int dst_oc4_offset = dst_tile_offset + j * C4NUM * output_h * output_w;
+      int dst_oc4_offset = dst_tile_offset + j * C4NUM * output_unit_block * output_unit_block * output_unit * output_unit;
       const float *src_ptr = gemm_out + src_oc4_offset;
       const float *bias_ptr = bias_data + j * C4NUM;
       float *dst_ptr = tmp_out_data + dst_oc4_offset;
       output_trans_func(src_ptr, dst_ptr, bias_ptr, C4NUM, output_w);
     }
+    out_tile_index++;
   }
 }
 

@@ -269,7 +269,6 @@ int Conv1x1Fp32(const float *input_data, const float *weight_data, float *output
 void ConvWinogardFp32(float *input_data, float *trans_weight, const float *bias_data, float *output_data,
                       TmpBufferAddress *buffer_list, int task_id, ConvParameter *conv_param,
                       InputTransformUnitFunc input_trans_func, OutputTransformUnitFunc output_trans_func) {
-  // todo
   int thread_num = conv_param->thread_num_;
   int input_unit = conv_param->input_unit_;
   int in_batch = conv_param->input_batch_;
@@ -306,6 +305,7 @@ void ConvWinogardFp32(float *input_data, float *trans_weight, const float *bias_
       // step 4 : output transform
       WinogradOutputTransform(gemm_out, tmp_out_data, bias_data, cal_num, out_tile_index, out_w_block, conv_param,
                               output_trans_func);
+
     }
   }
   // get real output
@@ -325,6 +325,8 @@ void ConvWinogardFp32(float *input_data, float *trans_weight, const float *bias_
       }
     }
   }
+
+
 }
 
 // fp32 conv3x3

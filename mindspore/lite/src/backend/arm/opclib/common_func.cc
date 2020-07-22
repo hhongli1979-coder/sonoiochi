@@ -73,6 +73,17 @@ void IndirectGemmFp32(float *output, const float *input, const float *weight, co
           }
         }
       }
+      acc += bias[j];
+      if (relu) {
+        acc = acc > 0 ? acc : 0;
+      } else if (relu6) {
+        if (acc < 0) {
+          acc = 0;
+        } else if (acc > 6) {
+          acc = 6;
+        } else {
+        }
+      }
       (output + out_oc_offset)[0] = acc;
     }
   }
@@ -109,7 +120,6 @@ void IndirectGemmFp32_8x8(float *output, const float *input, const float *weight
               acc += (weight + weight_ic_offset)[0] * (input + input_ic_offset)[0];
             }
           }
-
           (output + output_kw_offset)[0] = acc;
         }
       }
