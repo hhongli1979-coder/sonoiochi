@@ -21,13 +21,17 @@
 
 namespace mindspore::lite {
 int Unique::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
+  MS_ASSERT(this->primitive != nullptr);
   if (inputs_.size() != kSingleNum || outputs_.size() != kDoubleNum) {
     MS_LOG(ERROR) << "input size: " << inputs_.size() << ", output size: " << outputs_.size();
     return RET_INPUT_TENSOR_ERROR;
   }
   auto &input = inputs_.at(0);
+  MS_ASSERT(input != nullptr);
   auto &output0 = outputs_.at(0);
+  MS_ASSERT(output0 != nullptr);
   auto &output1 = outputs_.at(1);
+  MS_ASSERT(output1 != nullptr);
   output0->set_shape(input->shape());
   output0->set_data_type(input->data_type());
   output1->set_shape(input->shape());

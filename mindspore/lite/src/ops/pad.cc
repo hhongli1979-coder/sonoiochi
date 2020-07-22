@@ -25,6 +25,7 @@ const size_t kPaddingsSize = 8;
 const size_t kInputRank = 4;
 }  // namespace
 int Pad::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) {
+  MS_ASSERT(this->primitive != nullptr);
   if (this->primitive == nullptr) {
     return RET_NULL_PTR;
   }

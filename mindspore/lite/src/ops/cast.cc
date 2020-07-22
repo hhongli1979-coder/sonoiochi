@@ -21,17 +21,17 @@
 
 namespace mindspore::lite {
 int Cast::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
-  MS_EXCEPTION_IF_NULL(this->primitive);
+  MS_ASSERT(this->primitive != nullptr);
   auto input = inputs_.front();
-  MS_EXCEPTION_IF_NULL(input);
+  MS_ASSERT(input != nullptr);
   auto output = outputs_.front();
-  MS_EXCEPTION_IF_NULL(output);
+  MS_ASSERT(output != nullptr);
   if (inputs_.size() != kSingleNum || outputs_.size() != kSingleNum) {
     MS_LOG(ERROR) << "tensor number is error.";
     return RET_INPUT_TENSOR_ERROR;
   }
   auto cast_prim = this->primitive->value_as_Cast();
-  MS_EXCEPTION_IF_NULL(cast_prim);
+  MS_ASSERT(cast_prim != nullptr);
   if (input->data_type() != cast_prim->srcT()) {
     MS_LOG(ERROR) << "input dataType is error";
     return RET_INPUT_TENSOR_ERROR;

@@ -21,9 +21,13 @@
 
 namespace mindspore::lite {
 int DeConv2D::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
+  MS_ASSERT(this->primitive != nullptr);
   auto input = inputs_.front();
+  MS_ASSERT(input != nullptr);
   auto weight = inputs_.at(1);
+  MS_ASSERT(weight != nullptr);
   auto output = outputs_.front();
+  MS_ASSERT(output != nullptr);
 
   int32_t input_h = input->Height();
   int32_t input_w = input->Width();

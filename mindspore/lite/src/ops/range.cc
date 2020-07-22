@@ -21,13 +21,13 @@
 
 namespace mindspore::lite {
 int Range::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
-  MS_EXCEPTION_IF_NULL(this->primitive);
+  MS_ASSERT(this->primitive != nullptr);
   auto input = inputs_.front();
-  MS_EXCEPTION_IF_NULL(input);
+  MS_ASSERT(input != nullptr);
   auto output = outputs_.front();
-  MS_EXCEPTION_IF_NULL(output);
+  MS_ASSERT(output != nullptr);
   auto range_prim = this->primitive->value_as_Range();
-  MS_EXCEPTION_IF_NULL(range_prim);
+  MS_ASSERT(range_prim != nullptr);
 
   int shape_size = std::ceil((float)(range_prim->limit() - range_prim->start()) / range_prim->delta());
   std::vector<int> in_shape(1);

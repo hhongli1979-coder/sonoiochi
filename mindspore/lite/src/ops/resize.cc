@@ -25,6 +25,7 @@ namespace {
 constexpr int kInputRank = 4;
 }  // namespace
 int Resize::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
+  MS_ASSERT(this->primitive != nullptr);
   auto input = inputs_.front();
   if (input == nullptr) {
     return RET_NULL_PTR;

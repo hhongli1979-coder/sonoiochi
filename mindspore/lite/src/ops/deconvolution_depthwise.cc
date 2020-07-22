@@ -29,13 +29,13 @@ int DeconvDepthwiseConv2D::InferShape(std::vector<tensor::Tensor *> inputs_, std
     MS_LOG(ERROR) << "output number is invalid";
     return RET_INPUT_TENSOR_ERROR;
   }
-  MS_ASSERT(this->primitive == nullptr);
+  MS_ASSERT(this->primitive != nullptr);
   auto input = inputs_.front();
-  MS_ASSERT(input == nullptr);
+  MS_ASSERT(input != nullptr);
   auto weight = inputs_.at(1);
-  MS_ASSERT(weight == nullptr);
+  MS_ASSERT(weight != nullptr);
   auto output = outputs_.front();
-  MS_ASSERT(output == nullptr);
+  MS_ASSERT(output != nullptr);
 
   auto in_shape = input->shape();
   int input_h = in_shape.at(1);

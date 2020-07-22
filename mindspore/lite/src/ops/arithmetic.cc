@@ -21,6 +21,7 @@
 
 namespace mindspore::lite {
 int Arithmetic::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
+  MS_ASSERT(this->primitive != nullptr);
   if (inputs_.size() != kDoubleNum) {
     MS_LOG(ERROR) << "The number of input must be " << kDoubleNum;
     return RET_INPUT_TENSOR_ERROR;
@@ -30,11 +31,11 @@ int Arithmetic::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<te
     return RET_INPUT_TENSOR_ERROR;
   }
   auto input0 = inputs_[0];
-  MS_EXCEPTION_IF_NULL(input0);
+  MS_ASSERT(input0 != nullptr);
   auto input1 = inputs_[1];
-  MS_EXCEPTION_IF_NULL(input1);
+  MS_ASSERT(input1 != nullptr);
   auto output = outputs_.front();
-  MS_EXCEPTION_IF_NULL(output);
+  MS_ASSERT(output != nullptr);
 
   auto input_shape0 = input0->shape();
   auto input_shape1 = input1->shape();
