@@ -33,6 +33,8 @@ constexpr int kOutputNum = 1;
 }
 int ConcatCPUKernel::Init() {
   ConcatBaseCPUKernel::Init();
+  auto contact_prim = reinterpret_cast<ConcatParameter *>(opParameter);
+  axis_ = contact_prim->axis_;
   return RET_OK;
 }
 
