@@ -50,15 +50,16 @@ void WinogradFilterTransform(const float *weight_data, Matrix *trans_weight, int
 
   int kernel_plane_stride = channel_in;
   for (int i = 0; i < channel_out; i++) {
-    int oc8 = i / C8NUM;
+    int oc8_block = i / C8NUM;
     int oc8_res = i % C8NUM;
     int input_oz_offset = i * kernel_unit * kernel_unit * channel_in;
-    int output_oz_offset = oc8 * trans_weight->stride_[1] + oc8_res;
+    int output_oz_offset = oc8_block * trans_weight->stride_[1] + oc8_res;
     for (int j = 0; j < channel_in; j++) {
-      int ic4 = j / C4NUM;
+      int ic4_block = j / C4NUM;
       int ic4_res = j % C4NUM;
       int input_iz_offset = input_oz_offset + j;
-      int output_iz_offset = output_oz_offset + ic4 * trans_weight->stride_[2] + ic4_res * trans_weight->stride_[3];
+      int output_iz_offset =
+        output_oz_offset + ic4_block * trans_weight->stride_[2] + ic4_res * trans_weight->stride_[3];
       for (int k = 0; k < kernel_unit * kernel_unit; k++) {
         int input_xy_offset = input_iz_offset + k * kernel_plane_stride;
         tmp_weight_data[k] = *(weight_data + input_xy_offset);
@@ -103,8 +104,8 @@ void ConvolutionWinogradCPUKernel::InitTmpBuffer() {
   trans_weight_->shape_[0] = input_unit_ * input_unit_;
   trans_weight_->shape_[1] = oc8;
   trans_weight_->shape_[2] = ic4;
-  trans_weight_->shape_[3] = C4NUM;
-  trans_weight_->shape_[4] = C8NUM;
+  trans_weight_->shape_[3] = C8NUM;
+  trans_weight_->shape_[4] = C4NUM;
   for (int i = 0; i < trans_weight_->n_dim_ - 1; i++) {
     int stride = 1;
     for (int j = i + 1; j < trans_weight_->n_dim_; j++) {

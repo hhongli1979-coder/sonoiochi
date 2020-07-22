@@ -111,6 +111,7 @@ TEST_F(TestConvolutionFp32, ConvTest1) {
   std::string weight_path = "./test_data/conv/convfp32_weight_32_3_3_3.bin";
   auto weight_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
   auto packed_weight = reinterpret_cast<float *>(malloc(k_h * k_w * ic4 * C4NUM * oc8 * C8NUM * sizeof(float)));
+  memset(packed_weight, 0, k_h * k_w * ic4 * C4NUM * oc8 * C8NUM * sizeof(float));
   PackWeightFp32(weight_data, conv_param, packed_weight);
 
   auto bias_data = reinterpret_cast<float *>(malloc(conv_param->output_channel_ * sizeof(float)));
@@ -189,6 +190,7 @@ TEST_F(TestConvolutionFp32, ConvTest2) {
   std::string weight_path = "./test_data/conv/convfp32_weight_32_3_3_32.bin";
   auto weight_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
   auto packed_weight = reinterpret_cast<float *>(malloc(k_h * k_w * ic4 * C4NUM * oc8 * C8NUM * sizeof(float)));
+  memset(packed_weight, 0, k_h * k_w * ic4 * C4NUM * oc8 * C8NUM * sizeof(float));
   PackWeightFp32(weight_data, conv_param, packed_weight);
 
   auto bias_data = reinterpret_cast<float *>(malloc(conv_param->output_channel_ * sizeof(float)));
