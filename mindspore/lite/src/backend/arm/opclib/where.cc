@@ -14,16 +14,13 @@
  * limitations under the License.
  */
 #include "src/backend/arm/opclib/where.h"
-#include <string.h>
-#include <math.h>
 
-void Where(bool *input, float *input1, float *input2, float *output, int inputnum, int input1num, int input2num,
-           int number) {
-  for (int i = 0; i < number; ++i) {
-    if (input[inputnum > 1 ? i : 0] == true) {
-      output[i] = input1[input1num > 1 ? i : 0];
+void Where(bool *input, float *input1, float *input2, float *output, WhereParameter *where_param_, int task_id) {
+  for (int i = task_id; i < where_param_->number_; i += where_param_->op_parameter_.thread_num_) {
+    if (input[where_param_->num_ > 1 ? i : 0] == true) {
+      output[i] = input1[where_param_->num1_ > 1 ? i : 0];
     } else {
-      output[i] = input2[input2num > 1 ? i : 0];
+      output[i] = input2[where_param_->num2_ > 1 ? i : 0];
     }
   }
 }

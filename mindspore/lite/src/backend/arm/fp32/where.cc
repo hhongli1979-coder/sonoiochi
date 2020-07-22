@@ -19,6 +19,7 @@
 #include "src/backend/arm/opclib/where.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
+#include "src/runtime/runtime_api.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -27,34 +28,57 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Where;
 
 namespace mindspore::kernel {
-namespace {
-constexpr int kInputNum = 1;
-constexpr int kOutputNum = 1;
-}  // namespace
+int WhereCPUKernel::Init() {
+  where_param_->op_parameter_.thread_num_ = thread_count_;
+  return RET_OK;
+}
 
-int WhereCPUKernel::Init() { return RET_OK; }
+int WhereCPUKernel::DoExcute(int task_id) {
+  Where(input_data, input_data1, input_data2, output_data, where_param_, task_id);
+  return RET_OK;
+}
 
+int WhereRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+  auto wheredata = (WhereCPUKernel *)cdata;
+  auto ret = wheredata->DoExcute(task_id);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "WhereRun error task_id[" << task_id << "] error_code[" << ret << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
 int WhereCPUKernel::Run() {
   auto input = inputs_.at(0);
   auto input1 = inputs_.at(1);
   auto input2 = inputs_.at(2);
-  auto input_data = reinterpret_cast<bool *>(input->Data());
-  auto input_data1 = reinterpret_cast<float *>(input1->Data());
-  auto input_data2 = reinterpret_cast<float *>(input2->Data());
-  auto output_data = reinterpret_cast<float *>(outputs_.at(0)->Data());
   int num = input->ElementsNum();
-  int num1 = input1->ElementsNum();
-  int num2 = input2->ElementsNum();
-  int nummax = num > num1 ? num : (num1 > num2 ? num1 : num2);
-  if (((num != 1) && (num != nummax)) || ((num1 != 1) && (num1 != nummax)) || ((num2 != 1) && (num2 != nummax))) {
+  int num1_ = input1->ElementsNum();
+  int num2_ = input2->ElementsNum();
+
+  input_data = reinterpret_cast<bool *>(input->Data());
+  input_data1 = reinterpret_cast<float *>(input1->Data());
+  input_data2 = reinterpret_cast<float *>(input2->Data());
+  output_data = reinterpret_cast<float *>(outputs_.at(0)->Data());
+  int num_max = num > num1_ ? num : (num1_ > num2_ ? num1_ : num2_);
+  where_param_->num_ = num;
+  where_param_->num1_ = num1_;
+  where_param_->num2_ = num2_;
+  where_param_->number_ = num_max;
+
+  if (((num != 1) && (num != num_max)) || ((num1_ != 1) && (num1_ != num_max)) ||
+      ((num2_ != 1) && (num2_ != num_max))) {
     MS_LOG(ERROR) << "The length of three inputs are not equal to 1 or length of output, which is unacceptable";
     return RET_ERROR;
   }
-  if (nummax <= 0) {
+  if (num_max <= 0) {
     MS_LOG(ERROR) << "Error, inputs' length are zero !!!";
     return RET_ERROR;
   }
-  Where(input_data, input_data1, input_data2, output_data, num, num1, num2, nummax);
+  auto ret = LiteBackendParallelLaunch(WhereRun, this, where_param_->thread_num_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "WhereDwRun error: error_code[" << ret << "]";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
@@ -65,7 +89,8 @@ kernel::LiteKernel *CpuWhereFp32KernelCreator(const std::vector<tensor::Tensor *
     MS_LOG(ERROR) << "input opParameter is nullptr!";
     return nullptr;
   }
-  auto *kernel = new (std::nothrow) WhereCPUKernel(opParameter, inputs, outputs);
+
+  auto *kernel = new (std::nothrow) WhereCPUKernel(opParameter, inputs, outputs, ctx);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "new WhereCPUKernel fail!";
     return nullptr;

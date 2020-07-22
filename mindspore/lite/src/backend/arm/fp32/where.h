@@ -17,20 +17,38 @@
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_WHERE_H_
 
 #include "src/lite_kernel.h"
+#include "ir/anf.h"
+#include "include/context.h"
+#include "src/backend/arm/opclib/where.h"
+#include "src/backend/arm/base/layout_transform.h"
+
+using mindspore::lite::Context;
 
 namespace mindspore::kernel {
 class WhereCPUKernel : public LiteKernel {
  public:
   WhereCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                 const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {}
-
+                 const std::vector<tensor::Tensor *> &outputs, const lite::Context *ctx)
+      : LiteKernel(parameter, inputs, outputs), ctx_(ctx), thread_count_(ctx->threadNum) {
+    where_param_ = ((WhereParameter *)opParameter);
+  };
   ~WhereCPUKernel() = default;
 
   int Init() override;
   int ReSize() override { return 0; };
   int Run() override;
+  int DoExcute(int task_id);
+
+ protected:
+  int thread_count_;
+  const Context *ctx_;
+  WhereParameter *where_param_;
+
+ private:
+  bool *input_data;
+  float *input_data1;
+  float *input_data2;
+  float *output_data;
 };
 }  // namespace mindspore::kernel
-
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_WHERE_H_
