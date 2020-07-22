@@ -21,16 +21,16 @@
 
 namespace mindspore::lite {
 int Pooling::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
-  MS_EXCEPTION_IF_NULL(this->primitive);
+  MS_ASSERT(this->primitive != nullptr);
   auto input = inputs_.front();
-  MS_EXCEPTION_IF_NULL(input);
+  MS_ASSERT(input != nullptr);
   auto output = outputs_.front();
-  MS_EXCEPTION_IF_NULL(output);
+  MS_ASSERT(output != nullptr);
   int input_h = input->shape().at(1);
   int input_w = input->shape().at(2);
 
   auto pooling_prim = this->primitive->value_as_Pooling();
-  MS_EXCEPTION_IF_NULL(pooling_prim);
+  MS_ASSERT(pooling_prim != nullptr);
   auto window_h = pooling_prim->windowH();
   auto window_w = pooling_prim->windowW();
   if (pooling_prim->global()) {

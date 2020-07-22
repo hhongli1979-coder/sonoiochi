@@ -22,7 +22,6 @@
 namespace mindspore::lite {
 int Fill::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
   MS_ASSERT(this->primitive != nullptr);
-
   auto input = inputs_.front();
   auto output = outputs_.front();
   if (input == nullptr || output == nullptr) {

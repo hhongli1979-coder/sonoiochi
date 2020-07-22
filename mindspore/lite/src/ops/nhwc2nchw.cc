@@ -22,10 +22,11 @@
 
 namespace mindspore::lite {
 int Nhwc2Nchw::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
+  MS_ASSERT(this->primitive != nullptr);
   auto input = inputs_.front();
-  MS_EXCEPTION_IF_NULL(input);
+  MS_ASSERT(input != nullptr);
   auto output = outputs_.front();
-  MS_EXCEPTION_IF_NULL(output);
+  MS_ASSERT(output != nullptr);
   std::vector<int> nhwc_shape = input->shape();
   std::vector<int> nchw_shape{nhwc_shape};
   nchw_shape[NCHW_N] = nhwc_shape[NHWC_N];

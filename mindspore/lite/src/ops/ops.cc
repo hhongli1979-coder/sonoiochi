@@ -1,6 +1,8 @@
 
 #include "src/ops/ops.h"
 #include "utils/log_adapter.h"
+#include "include/errorcode.h"
+#include "src/ir/tensor.h"
 
 namespace mindspore::lite {
 Primitive *Primitive::CreatePrimitive(schema::Primitive *primitive) {
@@ -91,5 +93,15 @@ Primitive *Primitive::CreatePrimitive(schema::Primitive *primitive) {
       break;
   }
   return nullptr;
+}
+
+int Primitive::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
+  auto input = inputs_.front();
+  MS_ASSERT(input != nullptr);
+  auto output = outputs_.front();
+  MS_ASSERT(output != nullptr);
+  output->set_shape(input->shape());
+  output->set_data_type(input->data_type());
+  return RET_OK;
 }
 }  // namespace mindspore::lite

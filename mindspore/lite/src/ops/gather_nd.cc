@@ -31,16 +31,16 @@ int GatherNd::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tens
     return RET_INPUT_TENSOR_ERROR;
   }
 
-  auto input_tensor = inputs_.at(0);
-  auto indices_tensor = inputs_.at(1);
-  auto out_tensor = outputs_.front();
-  MS_ASSERT(input_tensor != nullptr);
-  MS_ASSERT(indices_tensor != nullptr);
-  MS_ASSERT(out_tensor != nullptr);
+  auto input = inputs_.at(0);
+  MS_ASSERT(input != nullptr);
+  auto indices = inputs_.at(1);
+  MS_ASSERT(indices != nullptr);
+  auto output = outputs_.front();
+  MS_ASSERT(output != nullptr);
 
-  auto in_shape = input_tensor->shape();
+  auto in_shape = input->shape();
   int in_rank = in_shape.size();
-  auto indices_shape = indices_tensor->shape();
+  auto indices_shape = indices->shape();
   int indices_rank = indices_shape.size();
 
   if (indices_shape[indices_rank - 1] > in_rank) {
@@ -57,8 +57,8 @@ int GatherNd::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tens
     out_shape.emplace_back(in_shape[i]);
   }
 
-  out_tensor->set_shape(out_shape);
-  out_tensor->set_data_type(input_tensor->data_type());
+  output->set_shape(out_shape);
+  output->set_data_type(input->data_type());
   return RET_OK;
 }
 }  // namespace mindspore::lite

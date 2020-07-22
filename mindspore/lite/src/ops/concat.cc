@@ -21,16 +21,16 @@
 
 namespace mindspore::lite {
 int Concat::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
-  MS_EXCEPTION_IF_NULL(this->primitive);
+  MS_ASSERT(this->primitive != nullptr);
   auto input0 = inputs_.front();
-  MS_EXCEPTION_IF_NULL(input0);
+  MS_ASSERT(input0 != nullptr);
   auto output = outputs_.front();
-  MS_EXCEPTION_IF_NULL(output);
+  MS_ASSERT(output != nullptr);
   if (outputs_.size() != kSingleNum) {
     MS_LOG(ERROR) << "output size is error";
   }
   auto concat_prim = this->primitive->value_as_Concat();
-  MS_EXCEPTION_IF_NULL(concat_prim);
+  MS_ASSERT(concat_prim != nullptr);
   // todo: getAxis
   int axis = concat_prim->axis();
   if (axis < 0) {

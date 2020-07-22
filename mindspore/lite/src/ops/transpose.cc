@@ -21,13 +21,14 @@
 
 namespace mindspore::lite {
 int Transpose::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
+  MS_ASSERT(this->primitive != nullptr);
+  auto input = inputs_.front();
+  MS_ASSERT(input != nullptr);
+  auto output = outputs_.front();
+  MS_ASSERT(output != nullptr);
+
   MS_ASSERT(inputs_.size() == kSingleNum);
   MS_ASSERT(outputs_.size() == kSingleNum);
-  auto input = inputs_.front();
-  MS_EXCEPTION_IF_NULL(input);
-  auto output = outputs_.front();
-  MS_EXCEPTION_IF_NULL(output);
-
   auto transpore_prim = this->primitive->value_as_Transpose();
   int conjugate = transpore_prim->conjugate();
   if (conjugate) {

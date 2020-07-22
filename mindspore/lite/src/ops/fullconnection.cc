@@ -21,13 +21,13 @@
 
 namespace mindspore::lite {
 int FullConnection::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
-  MS_EXCEPTION_IF_NULL(this->primitive);
+  MS_ASSERT(this->primitive != nullptr);
   auto input0 = inputs_.front();
-  MS_EXCEPTION_IF_NULL(input0);
+  MS_ASSERT(input0 != nullptr);
   auto input1 = inputs_.at(1);
-  MS_EXCEPTION_IF_NULL(input1);
+  MS_ASSERT(input1 != nullptr);
   auto output = outputs_.front();
-  MS_EXCEPTION_IF_NULL(output);
+  MS_ASSERT(output != nullptr);
   auto fc_prim = this->primitive->value_as_FullConnection();
   if ((fc_prim->hasBias() && inputs_.size() != kMultiNum) || (!fc_prim->hasBias() && inputs_.size() != kDoubleNum)) {
     MS_LOG(ERROR) << "Input tensors num error";

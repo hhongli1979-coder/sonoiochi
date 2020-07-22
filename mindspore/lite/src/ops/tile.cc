@@ -21,12 +21,13 @@
 
 namespace mindspore::lite {
 int Tile::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
+  MS_ASSERT(this->primitive != nullptr);
   auto input = inputs_.front();
-  MS_EXCEPTION_IF_NULL(input);
+  MS_ASSERT(input != nullptr);
   auto output = outputs_.front();
-  MS_EXCEPTION_IF_NULL(output);
+  MS_ASSERT(output != nullptr);
   auto tile_prim = this->primitive->value_as_Tile();
-  MS_EXCEPTION_IF_NULL(tile_prim);
+  MS_ASSERT(tile_prim != nullptr);
 
   std::vector<int> out_shape;
   std::vector<int> multiples;

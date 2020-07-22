@@ -21,7 +21,7 @@
 
 namespace mindspore::lite {
 int Gather::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
-  MS_EXCEPTION_IF_NULL(this->primitive);
+  MS_ASSERT(this->primitive != nullptr);
   if (inputs_.size() != kDoubleNum) {
     MS_LOG(ERROR) << "Gather should have two inputs";
     return RET_INPUT_TENSOR_ERROR;
@@ -31,37 +31,32 @@ int Gather::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor
     return RET_INPUT_TENSOR_ERROR;
   }
 
-  auto input_tensor = inputs_.at(0);
-  auto indices_tensor = inputs_.at(1);
-  auto out_tensor = outputs_.front();
-  MS_EXCEPTION_IF_NULL(input_tensor);
-  MS_EXCEPTION_IF_NULL(indices_tensor);
-  MS_EXCEPTION_IF_NULL(out_tensor);
+  auto input = inputs_.at(0);
+  MS_ASSERT(input != nullptr);
+  auto indices = inputs_.at(1);
+  MS_ASSERT(input != nullptr);
+  auto output = outputs_.front();
+  MS_ASSERT(input != nullptr);
 
   auto gather_prim = this->primitive->value_as_Gather();
-  MS_EXCEPTION_IF_NULL(gather_prim);
+  MS_ASSERT(gather_prim != nullptr);
 
   int axis = gather_prim->axis();
   int batch_dims = gather_prim->batchDims();
-
   if (axis < 0) {
-    axis += input_tensor->shape().size();
+    axis += input->shape().size();
   }
-
-  auto indices_shape = indices_tensor->shape();
+  auto indices_shape = indices->shape();
   int indices_rank = indices_shape.size();
-
   if (indices_rank < batch_dims + 1) {
     MS_LOG(ERROR) << "input[1]'s rank is less than batchDim + 1";
     return RET_ERROR;
   }
-
   if (batch_dims != 0) {
     MS_LOG(ERROR) << "batchDims  " << batch_dims << " != 0, which is not support";
     return RET_ERROR;
   }
-
-  auto in_shape = input_tensor->shape();
+  auto in_shape = input->shape();
   int in_rank = in_shape.size();
   if (in_rank < axis + 1) {
     MS_LOG(ERROR) << "input[0]'s rank is less than axis + 1";
@@ -69,15 +64,13 @@ int Gather::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor
   }
 
   std::vector<int> out_shape{in_shape};
-
   out_shape.erase(out_shape.begin() + axis);
-
   for (size_t i = 0; i < indices_rank; i++) {
     out_shape.insert(out_shape.begin() + axis, indices_shape[i]);
   }
 
-  out_tensor->set_shape(out_shape);
-  out_tensor->set_data_type(input_tensor->data_type());
+  output->set_shape(out_shape);
+  output->set_data_type(input->data_type());
   return RET_OK;
 }
 }  // namespace mindspore::lite
