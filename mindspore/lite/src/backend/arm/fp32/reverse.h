@@ -47,12 +47,12 @@ class ReverseCPUKernel : public LiteKernel {
   int thread_count_;
   int thread_hw_count_;
   int thread_hw_stride_;
-  size_t data_size_;
+  int data_size_;
   int strides_[REVERSE_STRIDE_MAX_SIZE];
   int inCount_[REVERSE_STRIDE_MAX_SIZE];
   int outCount_[REVERSE_STRIDE_MAX_SIZE];
   const Context *ctx_;
-  int *tmp_;
+  int *tmp_=nullptr;
   float *in_ptr_;
   float *out_ptr_;
 };
