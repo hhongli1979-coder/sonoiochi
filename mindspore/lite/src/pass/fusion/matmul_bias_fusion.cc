@@ -13,7 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
+#include "mindspore/lite/schema/inner/model_generated.h"
+#include "mindspore/lite/tools/converter/primitive_t_value.h"
 #include "matmul_bias_fusion.h"
 #include <memory>
 #include "mindspore/ccsrc/utils/utils.h"
@@ -52,11 +53,8 @@ const AnfNodePtr MatmulBiasFusion::Process(const FuncGraphPtr &func_graph, const
 
   matmul_node->add_input(cnode->input(2));
 
-  auto primitive = matmul_node->input(0)->cast<ValueNodePtr>()->value()->cast<PrimitivePtr>();
-  primitive->set_attr("has_bias", MakeValue(true));
-  //auto primitive = matmul_node->input(0)->cast<PrimitivePtr>();  is OK???
-  //auto primitive = AnfAlgo::GetCNodePrimitive(matmul_node_anf);
-  //AnfAlgo::SetNodeAttr("has_bias", MakeValue(true), matmul_node);
+  //auto primitive = (lite::PrimitiveTValue *)(matmul_node->input(0)->cast<ValueNodePtr>()->value().get());
+  //primitive->GetPrimitiveT()->value.AsMatMul()->hasBias=true;
 
   return matmul_node_anf;
 }
