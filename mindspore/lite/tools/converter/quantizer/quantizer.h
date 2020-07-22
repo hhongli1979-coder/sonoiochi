@@ -30,30 +30,30 @@ namespace lite {
 namespace quant {
 using STATUS = int;
 enum QuantType {
-  QuantType_QUANT_NONE = 0,
-  QuantType_AwareTraining = 1,
-  QuantType_WeightQuant = 2,
-  QuantType_PostTraining = 3,
-  QuantType_MIN = QuantType_QUANT_NONE,
-  QuantType_MAX = QuantType_PostTraining
+    QuantType_QUANT_NONE    = 0,
+    QuantType_AwareTraining = 1,
+    QuantType_WeightQuant   = 2,
+    QuantType_PostTraining  = 3,
+    QuantType_MIN = QuantType_QUANT_NONE,
+    QuantType_MAX = QuantType_PostTraining
 };
 
 class Quantizer {
- public:
-  explicit Quantizer(FuncGraphPtr graph);
+public:
+    explicit Quantizer(FuncGraphPtr graph);
 
-  ~Quantizer() = default;
+    ~Quantizer() = default;
 
-  virtual STATUS RemoveFakeQuant();
+    virtual STATUS RemoveFakeQuant();
 
-  virtual STATUS GenerateQuantParam();
+    virtual STATUS GenerateQuantParam();
 
-  virtual STATUS DetermineNodeQuantType();
+    virtual STATUS DetermineNodeQuantType();
 
-  virtual STATUS DoQuantize(FuncGraphPtr funcGraph) = 0;
+    virtual STATUS DoQuantize(FuncGraphPtr funcGraph) = 0;
 
- protected:
-  FuncGraphPtr funcGraph = nullptr;
+protected:
+    FuncGraphPtr funcGraph = nullptr;
 };
 }  // namespace quant
 }  // namespace lite
