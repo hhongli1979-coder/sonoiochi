@@ -55,8 +55,8 @@ int GatherNdCPUKernel::Init() {
   }
   (void)memset(in_offset_, 0, count_ * sizeof(int));
 
-  thread_hw_count_ = MSMIN(thread_count_, count_);
-  thread_hw_stride_ = UP_DIV(count_, thread_hw_count_);
+  thread_sz_count_ = MSMIN(thread_count_, count_);
+  thread_sz_stride_ = UP_DIV(count_, thread_sz_count_);
   int ret = ReSize();
   return ret;
 }
@@ -90,11 +90,11 @@ int GatherNdCPUKernel::ReSize() {
 }
 
 int GatherNdCPUKernel::DoGatherNd(int task_id) {
-  int count = MSMIN(thread_hw_stride_, count_ - task_id * thread_hw_stride_);
+  int count = MSMIN(thread_sz_stride_, count_ - task_id * thread_sz_stride_);
   if (count <= 0) {
     return RET_OK;
   }
-  int offset = task_id * thread_hw_stride_;
+  int offset = task_id * thread_sz_stride_;
   auto ret = GatherNd(in_ptr_, out_ptr_ + offset * area_, in_offset_ + offset, area_, count);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "GatherNdRun error task_id[" << task_id << "] error_code[" << ret << "]";
@@ -116,7 +116,7 @@ int GatherNdRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
 int GatherNdCPUKernel::Run() {
   in_ptr_ = reinterpret_cast<float *>(inputs_.front()->Data());
   out_ptr_ = reinterpret_cast<float *>(outputs_.front()->Data());
-  int ret = LiteBackendParallelLaunch(GatherNdRun, this, thread_hw_count_);
+  int ret = LiteBackendParallelLaunch(GatherNdRun, this, thread_sz_count_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "gatherNd error error_code[" << ret << "]";
     return RET_ERROR;

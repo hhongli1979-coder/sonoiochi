@@ -38,8 +38,8 @@ class FillCPUKernel : public LiteKernel {
 
  private:
   int thread_count_;
-  int thread_hw_count_;
-  int thread_hw_stride_;
+  int thread_sz_count_;
+  int thread_sz_stride_;
   int data_size_;
   float src_data_;
   float *out_ptr_;

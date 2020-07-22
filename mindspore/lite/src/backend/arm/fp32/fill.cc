@@ -37,19 +37,19 @@ constexpr int kOutputNum = 1;
 
 int FillCPUKernel::Init() {
   data_size_ = outputs_.front()->ElementsNum();
-  thread_hw_count_ = MSMIN(thread_count_, data_size_);
-  thread_hw_stride_ = UP_DIV(data_size_, thread_hw_count_);
+  thread_sz_count_ = MSMIN(thread_count_, data_size_);
+  thread_sz_stride_ = UP_DIV(data_size_, thread_sz_count_);
   return RET_OK;
 }
 
 int FillCPUKernel::ReSize() { return RET_OK; }
 
 int FillCPUKernel::DoFill(int task_id) {
-  int size = MSMIN(thread_hw_stride_, data_size_ - task_id * thread_hw_stride_);
+  int size = MSMIN(thread_sz_stride_, data_size_ - task_id * thread_sz_stride_);
   if (size <= 0) {
     return RET_OK;
   }
-  int offset = task_id * thread_hw_stride_;
+  int offset = task_id * thread_sz_stride_;
   int ret = Fill(out_ptr_ + offset, size, src_data_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "FillRun error task_id[" << task_id << "] error_code[" << ret << "]";
@@ -74,7 +74,7 @@ int FillCPUKernel::Run() {
   auto fill_data = reinterpret_cast<float *>(fillData->Data());
   src_data_ = fill_data[0];
   out_ptr_ = reinterpret_cast<float *>(output->Data());
-  int ret = LiteBackendParallelLaunch(FillRun, this, thread_hw_count_);
+  int ret = LiteBackendParallelLaunch(FillRun, this, thread_sz_count_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "gatherNd error error_code[" << ret << "]";
     return RET_ERROR;
