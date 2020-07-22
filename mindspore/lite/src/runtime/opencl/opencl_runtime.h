@@ -23,6 +23,7 @@ j* you may not use this file except in compliance with the License.
 #include <set>
 #include <string>
 #include <type_traits>
+#include "utils/log_adapter.h"
 #include "src/runtime/opencl/opencl_wrapper.h"
 #include "src/runtime/opencl/opencl_allocator.h"
 
@@ -68,9 +69,11 @@ class OpenCLRuntime {
   typename std::enable_if<std::is_pointer<T>::value, cl_int>::type
   SetKernelArg(cl_kernel &kernel, uint32_t index, const T value) {
     if (svm_capabilities_) {
+      MS_LOG(DEBUG) << "Set kernel arg[" << index << "] SVM pointer " << value;
       return clSetKernelArgSVMPointer(kernel, index, value);
     } else {
       cl::Buffer *buffer = reinterpret_cast<cl::Buffer *>(allocator_->GetDeviceBuffer(value));
+      MS_LOG(DEBUG) << "Set kernel arg[" << index << "] OpenCL Buffer " << value;
       return clSetKernelArg(kernel, index, sizeof((*buffer)()), &(*buffer)());
     }
   }

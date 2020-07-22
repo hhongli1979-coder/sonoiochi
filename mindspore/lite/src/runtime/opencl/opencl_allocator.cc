@@ -70,7 +70,7 @@ void *OpenCLAllocator::Malloc(size_t size) {
     cl::Buffer *buffer =
       new cl::Buffer(*ocl_runtime->Context(), CL_MEM_READ_WRITE | CL_MEM_ALLOC_HOST_PTR, size, NULL, &ret);
     if (ret != CL_SUCCESS) {
-      MS_LOG(ERROR) << "Create OpenCL buffer failed.";
+      MS_LOG(ERROR) << "Create OpenCL buffer failed! (ERROR CODE: " << ret << ")";
       UnLock();
       return nullptr;
     }
