@@ -53,8 +53,8 @@ void InitAvgPoolingParam(PoolingParameter *param) {
   param->pad_l_ = 0;
   param->pad_r_ = 0;
 
-    param->max_pooling_ = false;
-    param->avg_pooling_ = true;
+  param->max_pooling_ = false;
+  param->avg_pooling_ = true;
 }
 
 TEST_F(TestAvgPoolingOpenCL, AvgPoolFp32) {
@@ -67,8 +67,18 @@ TEST_F(TestAvgPoolingOpenCL, AvgPoolFp32) {
   InitAvgPoolingParam(param);
 
   MS_LOG(INFO) << "create Tensors";
-  std::vector<int> shape_in = {param->input_batch_, param->input_channel_, param->input_h_, param->input_w_};
-  std::vector<int> shape_out = {param->output_batch_, param->output_channel_, param->output_h_, param->output_w_};
+  std::vector<int> shape_in = {
+    param->input_batch_,
+    param->input_h_,
+    param->input_w_,
+    param->input_channel_,
+  };
+  std::vector<int> shape_out = {
+    param->output_batch_,
+    param->output_h_,
+    param->output_w_,
+    param->output_channel_,
+  };
   auto data_type = kNumberTypeFloat32;
   auto tensorType = schema::NodeType_ValueNode;
   tensor::Tensor *tensor_in = new tensor::Tensor(data_type, shape_in, schema::Format_NHWC, tensorType);
@@ -106,7 +116,7 @@ TEST_F(TestAvgPoolingOpenCL, AvgPoolFp32) {
   }
   printf("\n");
   size_t output_size = tensor_out->Size();
-  float expect[4] = {3.0f, 4.0f, 3.0f, 4.0f};
+  float expect[4] = {2.0f, 3.0f, 4.0f, 5.0f};
 
   for (int i = 0; i < tensor_out->ElementsNum(); ++i)
     if (std::fabs(output_data[i] - expect[i]) > 1e-5) {
