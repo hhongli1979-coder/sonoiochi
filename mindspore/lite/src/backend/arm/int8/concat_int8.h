@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_UINT8_CONCAT_INT8_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_UINT8_CONCAT_INT8_H_
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_CONCAT_INT8_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_CONCAT_INT8_H_
 
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
@@ -41,4 +41,4 @@ class ConcatInt8CPUKernel : public ConcatBaseCPUKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_UINT8_CONCAT_INT8_H_
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_CONCAT_INT8_H_

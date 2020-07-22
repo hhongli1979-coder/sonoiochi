@@ -17,20 +17,8 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_CONCAT_BASE_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_CONCAT_BASE_H_
 
-#include <vector>
-#include <string>
-#include <limits>
-#include <unistd.h>
-#ifdef ENABLE_ARM
-#include <arm_neon.h>
-#include <android/log.h>
-#endif
 #include "src/lite_kernel.h"
-#include "ir/anf.h"
-#include "include/context.h"
 #include "src/backend/arm/opclib/concat.h"
-#include "backend/session/anf_runtime_algorithm.h"
-#include "src/backend/arm/base/layout_transform.h"
 
 using mindspore::lite::Context;
 

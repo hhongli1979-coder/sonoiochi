@@ -73,12 +73,13 @@ void Concat(int8_t **inputs, int8_t *output_ptr, QuantConcatParam *quant_concat_
         float scale = input_scale[i] * output_inverse_scale;
         float bias = -input_zp[i] * scale;
         for (int j = 0; j < copy_size; j++) {
-          output_ptr[j] = round(input_ptr[j] * scale + bias) + output_zp;
-          if (output_ptr[j] > 127) {
+          int32_t output_tmp = round(input_ptr[j] * scale + bias) + output_zp;
+          if (output_tmp > 127) {
             output_ptr[j] = 127;
-          } else if (output_ptr[j] < -128) {
+          } else if (output_tmp < -128) {
             output_ptr[j] = -128;
           } else {
+            output_ptr[j] = (int8_t)output_tmp;
           }
         }
       }

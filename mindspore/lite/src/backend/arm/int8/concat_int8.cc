@@ -23,7 +23,6 @@
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
-using mindspore::schema::PrimitiveType_Concat;
 
 namespace mindspore::kernel {
 namespace {
@@ -121,10 +120,14 @@ int ConcatInt8CPUKernel::Run() {
     inputs_array[i] = (int8_t *)malloc(sizeof(int8_t) * input_size);
     auto input_type = inputs_[i]->data_type();
     if (input_type == kNumberTypeUInt8) {
+      uint8_t *input_tmp = reinterpret_cast<uint8_t *>(inputs_[i]->Data());
       for (size_t j = 0; j < input_size; j++) {
-        uint8_t *input_tmp = reinterpret_cast<uint8_t *>(inputs_[i]->Data());
         inputs_array[i][j] = (int8_t)(input_tmp[j] - 128);
       }
+      for (size_t i = 0; i < input_dim; i++) {
+        quant_concat_parm_->inputs_zp_[i] -= 128;
+      }
+      quant_concat_parm_->output_zp_ -= 128;
     } else {
       ::memcpy(inputs_array[i], inputs_.at(i)->Data(), sizeof(int8_t) * input_size);
     }
