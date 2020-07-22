@@ -90,7 +90,7 @@ if (ENABLE_GE OR ENABLE_D OR ENABLE_TESTCASES)
     include_directories(${CMAKE_CURRENT_SOURCE_DIR}/graphengine/inc)
     include_directories(${CMAKE_CURRENT_SOURCE_DIR}/graphengine/inc/external)
     include_directories(${CMAKE_CURRENT_SOURCE_DIR}/graphengine/inc/framework)
-    include_directories(${CMAKE_CURRENT_SOURCE_DIR}/graphengine/third_party/fwkacllib/inc)
+    include_directories(${CMAKE_CURRENT_SOURCE_DIR}/graphengine/third_party/fwkacllib2/inc)
     include_directories(${CMAKE_CURRENT_SOURCE_DIR}/graphengine/third_party/fwkacllib/inc/toolchain)
 endif()
 
