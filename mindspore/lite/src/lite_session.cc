@@ -271,6 +271,12 @@ LiteSession::~LiteSession() {
     delete kernel;
   }
 }
+std::vector<tensor::MSTensor *> LiteSession::GetInputsByName(std::string name) {
+  return input_map[name];
+}
+std::vector<tensor::MSTensor *> LiteSession::GetOutputsByName(std::string name) {
+  return output_map[name];
+}
 }  // namespace lite
 
 session::LiteSession *session::LiteSession::CreateSession(lite::Context *context) {

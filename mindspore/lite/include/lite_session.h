@@ -38,9 +38,13 @@ class MS_API LiteSession {
 
   virtual std::vector<tensor::MSTensor *> GetInputs() = 0;
 
+  virtual std::vector<tensor::MSTensor *> GetInputsByName(std::string name) = 0;
+
   virtual int RunGraph() = 0;
 
   virtual std::vector<tensor::MSTensor *> GetOutputs() = 0;
+
+  virtual std::vector<tensor::MSTensor *> GetOutputsByName(std::string name) = 0;
 };
 }  // namespace session
 }  // namespace mindspore

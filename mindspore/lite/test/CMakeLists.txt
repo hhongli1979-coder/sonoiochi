@@ -3,7 +3,8 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/../../../cmake/dependency_gtest.cmake)
 set(TEST_DIR ${TOP_DIR}/tests/ut/cpp)
 set(LITE_DIR ${TOP_DIR}/mindspore/lite)
 include_directories(${TEST_DIR})
-
+include_directories(${LITE_DIR}/tools)
+include_directories(${LITE_DIR}/lite)
 file(GLOB_RECURSE OPS_SRC ${LITE_DIR}/src/ops/*.cc)
 
 set(TEST_LITE_SRC
@@ -25,7 +26,26 @@ set(TEST_LITE_SRC
         ${LITE_DIR}/src/model_impl.cc
         ${LITE_DIR}/src/populate_parameter.cc
         ${LITE_DIR}/src/scheduler.cc
+        ${LITE_DIR}/tools/flag/flag_parser.cc
+        ${LITE_DIR}/common/file_utils.cc
+        ${LITE_DIR}/common/utils.cc
+        ${LITE_DIR}/tools/benchmark/benchmark.cc
+        ${LITE_DIR}/test/benchmark_test.cc
         )
+
+if (BUILD_CONVERTER)
+    set(TEST_LITE_SRC
+            ${TEST_LITE_SRC}
+            ${LITE_DIR}/tools/converter/optimizer.cc
+            ${LITE_DIR}/src/anf_importer/anf_importer.cc
+            ${LITE_DIR}/src/anf_importer/import_from_meta_graphT.cc
+            ${LITE_DIR}/src/anf_exporter/anf_exporter.cc
+            ${LITE_DIR}/tools/converter/graphdef_transform.cc
+            ${LITE_DIR}/tools/converter/converter_flags.cc
+            ${LITE_DIR}/tools/converter/converter.cc
+            ${LITE_DIR}/test/converter_test.cc
+            )
+endif()
 
 if (SUPPORT_GPU)
     include_directories(${TOP_DIR}/third_party/OpenCL-Headers)
@@ -193,4 +213,21 @@ endif ()
 
 
 add_executable(lite-test ${TEST_SRC})
-target_link_libraries(lite-test dl anf_mid_ ${SECUREC_LIBRARY} ${GTEST_LIBRARY})
+
+if (BUILD_CONVERTER)
+    target_link_libraries(lite-test dl anf_mid_ ${SECUREC_LIBRARY} ${GTEST_LIBRARY}
+            converter_common_mid
+            tflite_parser_mid
+            caffe_parser_mid
+            mindspore_importer_mid
+            node_mid
+            graph_pass_mid
+            fusion_mid
+            protobuf
+            quantizer_mid
+            pthread
+            mindspore-lite)
+else()
+    target_link_libraries(lite-test dl anf_mid_ ${SECUREC_LIBRARY} ${GTEST_LIBRARY})
+endif()
+
