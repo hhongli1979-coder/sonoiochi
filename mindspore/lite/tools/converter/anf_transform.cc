@@ -16,7 +16,8 @@
 
 #include "tools/converter/anf_transform.h"
 #include "utils/log_adapter.h"
-#include "pre_activate/ascend/ir_fusion/matmul_biasadd_fusion.h"
+#include "mindspore/lite/src/pass/fusion/conv_biasadd_fusion.h"
+
 
 using std::string;
 namespace mindspore {
@@ -28,16 +29,14 @@ AnfTransform::~AnfTransform() = default;
 void AnfTransform::SetGraphDef(schema::MetaGraphT *_dstDef) { graphDefT = _dstDef; }
 
 FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &old_graph) {
-  return old_graph;
-  //  auto optimizer = std::make_shared<opt::GraphOptimizer>();
-  //  auto pm = std::make_shared<opt::PassManager>();
-  //  // auto pass1 = std::make_shared<opt::MatmulBiasaddFusion>();
-  //  // pm->AddPass(pass1);
-  //  auto pass2 = std::make_shared<opt::ConvBnReluFusion>();
-  //  pm->AddPass(pass2);
-  //  optimizer->AddPassManager(pm);
-  //  FuncGraphPtr new_graph = optimizer->Optimize(old_graph);
-  //  return new_graph;
+  //return old_graph;
+  auto optimizer = std::make_shared<opt::GraphOptimizer>();
+  auto pm = std::make_shared<opt::PassManager>();
+  auto pass = std::make_shared<opt::ConvBiasaddFusion>();
+  pm->AddPass(pass);
+  optimizer->AddPassManager(pm);
+  FuncGraphPtr new_graph = optimizer->Optimize(old_graph);
+  return new_graph;
 }
 }  // namespace lite
 }  // namespace mindspore

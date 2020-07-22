@@ -39,8 +39,6 @@ class AnfImporterFromMetaGraphT : public AnfImporter {
 
   void AddReturnCNode() override;
 
-  schema::Primitive *PackPrimitive(schema::PrimitiveT *primitiveT);
-
  private:
   schema::MetaGraphT *meta_graph_;
   FuncGraphPtr func_graph_;
