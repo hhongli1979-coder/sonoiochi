@@ -89,8 +89,8 @@ int ReverseCPUKernel::ReSize() {
 
 int ReverseCPUKernel::Init() {
   data_size_ = inputs_.at(0)->ElementsNum();
-  thread_hw_count_ = MSMIN(thread_count_, data_size_);
-  thread_hw_stride_ = UP_DIV(data_size_, thread_hw_count_);
+  thread_sz_count_ = MSMIN(thread_count_, data_size_);
+  thread_sz_stride_ = UP_DIV(data_size_, thread_sz_count_);
   int ret = ReSize();
   return ret;
 }
@@ -106,12 +106,12 @@ int ReverseRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
 }
 
 int ReverseCPUKernel::DoReverse(int task_id) {
-  int count = MSMIN(thread_hw_stride_, data_size_ - task_id * thread_hw_stride_);
+  int count = MSMIN(thread_sz_stride_, data_size_ - task_id * thread_sz_stride_);
   if (count <= 0) {
     return RET_OK;
   }
-  int offset = task_id * thread_hw_stride_;
-  auto ret = Reverse(in_ptr_ + offset, out_ptr_, thread_hw_stride_, tmp_ + offset);
+  int offset = task_id * thread_sz_stride_;
+  auto ret = Reverse(in_ptr_ + offset, out_ptr_, thread_sz_stride_, tmp_ + offset);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ReverseRun error task_id[" << task_id << "] error_code[" << ret << "]";
     return RET_ERROR;
@@ -122,7 +122,7 @@ int ReverseCPUKernel::DoReverse(int task_id) {
 int ReverseCPUKernel::Run() {
   in_ptr_ = reinterpret_cast<float *>(inputs_[0]->Data());
   out_ptr_ = reinterpret_cast<float *>(outputs_[0]->Data());
-  int ret = LiteBackendParallelLaunch(ReverseRun, this, thread_hw_count_);
+  int ret = LiteBackendParallelLaunch(ReverseRun, this, thread_sz_count_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Reverse run error error_code[" << ret << "]";
     return RET_ERROR;

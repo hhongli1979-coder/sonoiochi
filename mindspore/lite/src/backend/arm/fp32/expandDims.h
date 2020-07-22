@@ -21,21 +21,31 @@
 #include "src/backend/arm/opclib/expandDims.h"
 #include "schema/model_generated.h"
 #include "ir/anf.h"
+#include "include/context.h"
+
+using mindspore::lite::Context;
 
 namespace mindspore::kernel {
 class ExpandDimsCPUKernel : public LiteKernel {
  public:
   ExpandDimsCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                               const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {}
+                      const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
+    : LiteKernel(parameter, inputs, outputs), ctx_(ctx), thread_count_(ctx->threadNum) {}
   ~ExpandDimsCPUKernel() override = default;
 
   int Init() override;
   int ReSize() override;
   int Run() override;
+  int DoExpandDims(int task_id);
 
  private:
-  ExpandDimsParameter *expandDims_param_;
+  int thread_count_;
+  int thread_sz_count_;
+  int thread_sz_stride_;
+  size_t data_size_;
+  float *in_ptr_;
+  float *out_ptr_;
+  const Context *ctx_;
 };
 }  // namespace mindspore::kernel
 

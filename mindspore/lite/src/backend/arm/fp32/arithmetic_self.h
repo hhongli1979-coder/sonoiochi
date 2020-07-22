@@ -89,8 +89,8 @@ class ArithmeticSelfCPUKernel : public LiteKernel {
 
  private:
   int thread_count_;
-  int thread_hw_count_;
-  int thread_hw_stride_;
+  int thread_sz_count_;
+  int thread_sz_stride_;
   size_t data_size_;
   ArithmeticSelfParameter *arithmeticSelfParameter_;
   ArithmeticSelfRun arithmeticSelf_run_;

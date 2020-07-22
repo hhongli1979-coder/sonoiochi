@@ -33,8 +33,8 @@ int ArithmeticSelfCPUKernel::Init() {
 
 int ArithmeticSelfCPUKernel::ReSize() {
   data_size_ = inputs_[0]->ElementsNum();
-  thread_hw_count_ = MSMIN(thread_count_, data_size_);
-  thread_hw_stride_ = UP_DIV(data_size_, thread_hw_count_);
+  thread_sz_count_ = MSMIN(thread_count_, data_size_);
+  thread_sz_stride_ = UP_DIV(data_size_, thread_sz_count_);
   return RET_OK;
 }
 
@@ -49,11 +49,11 @@ int ArithmeticSelfRuns(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
 }
 
 int ArithmeticSelfCPUKernel::DoArithmeticSelf(int task_id) {
-  int size = MSMIN(thread_hw_stride_, data_size_ - task_id * thread_hw_stride_);
+  int size = MSMIN(thread_sz_stride_, data_size_ - task_id * thread_sz_stride_);
   if (size <= 0) {
     return RET_OK;
   }
-  int offset = task_id * thread_hw_stride_;
+  int offset = task_id * thread_sz_stride_;
   if (arithmeticSelf_run_) {
     auto ret = arithmeticSelf_run_(in_ptr_ + offset, out_ptr_ + offset, size);
     if (ret != RET_OK) {
@@ -72,7 +72,7 @@ int ArithmeticSelfCPUKernel::Run() {
   auto out_tensor = outputs_.at(0);
   in_ptr_ = reinterpret_cast<float *>(input_tensor->Data());
   out_ptr_ = reinterpret_cast<float *>(out_tensor->Data());
-  int ret = LiteBackendParallelLaunch(ArithmeticSelfRuns, this, thread_hw_count_);
+  int ret = LiteBackendParallelLaunch(ArithmeticSelfRuns, this, thread_sz_count_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "gatherNd error error_code[" << ret << "]";
     return RET_ERROR;
