@@ -23,6 +23,8 @@ from mindspore import log as logger
 
 from . import dtype as mstype
 from .tensor import Tensor
+from .._c_expression import random_normal
+from IPython import embed
 
 _INITIALIZER_ALIAS = dict()
 
@@ -274,14 +276,20 @@ class Normal(Initializer):
     Returns:
         Array, normal array.
     """
-    def __init__(self, sigma=0.01):
-        super(Normal, self).__init__(sigma=sigma)
-        self.sigma = sigma
+    def __init__(self, mean=0.0,stddev=0.01,shape=[1,1],dtype=np.float32):
+        super(Normal, self).__init__()
+        self.stddev = stddev
+        self.mean = mean
+        self.shape  = tuple(shape)
+        self.dtype = dtype
+
 
     def _initialize(self, arr):
-        tmp = np.random.normal(0, self.sigma, arr.shape)
-        _assignment(arr, tmp)
-
+        tensor = Tensor(np.zeros(self.shape, dtype=self.dtype))
+        outputtensor = random_normal(self.mean, self.stddev, self.shape, tensor)
+        embed()
+        print(outputtensor.type)
+        _assignment(arr, outputtensor)
 
 @_register()
 class TruncatedNormal(Initializer):
