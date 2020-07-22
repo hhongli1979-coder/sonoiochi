@@ -76,9 +76,8 @@ kernel::LiteKernel *CpuArithmeticFp32KernelCreator(const std::vector<tensor::Ten
       kernel = new (std::nothrow) ArithmeticCPUKernel(parameter, inputs, outputs);
       break;
     case kNumberTypeInt8:
-    case kNumberTypeUInt8:
       if (desc.type == schema::PrimitiveType_Add) {
-        kernel = new (std::nothrow) QuantizedAddCPUKernel(parameter, inputs, outputs);
+        kernel = new (std::nothrow) QuantizedAddCPUKernel(parameter, inputs, outputs, ctx);
       }
       break;
     default:

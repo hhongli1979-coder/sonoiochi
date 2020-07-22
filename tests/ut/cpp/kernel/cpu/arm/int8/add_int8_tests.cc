@@ -19,6 +19,7 @@
 #include "common/common_test.h"
 #include "mindspore/lite/src/backend/arm/int8/add_int8.h"
 #include "mindspore/lite/src/kernel_registry.h"
+#include "mindspore/lite/include/context.h"
 
 namespace mindspore {
 class TestQuantizedAdd : public UT::Common {
@@ -54,7 +55,8 @@ TEST_F(TestQuantizedAdd, Add) {
   auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
   ASSERT_NE(creator, nullptr);
 
-  auto kernel = creator(inputs, outputs, (OpParameter *)(&parameter), nullptr, desc);
+  auto ctx = std::make_shared<lite::Context>();
+  auto kernel = creator(inputs, outputs, (OpParameter *)(&parameter), ctx.get(), desc);
   ASSERT_NE(kernel, nullptr);
 
   auto ret = kernel->Run();

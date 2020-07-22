@@ -25,8 +25,8 @@ namespace mindspore::kernel {
 class QuantizedAddCPUKernel : public LiteKernel {
  public:
   explicit QuantizedAddCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                                 const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {}
+                                 const std::vector<tensor::Tensor *> &outputs, const lite::Context *ctx)
+      : LiteKernel(parameter, inputs, outputs), ctx_(ctx), thread_count_(ctx_->threadNum) {}
   ~QuantizedAddCPUKernel() override{};
 
   int Init() override;
@@ -35,6 +35,7 @@ class QuantizedAddCPUKernel : public LiteKernel {
   int DoExecute(int tId);
 
  private:
+  const lite::Context *ctx_;
   AddQuantParameter para_;
   int thread_count_;
   int64_t elements_num_;
@@ -44,7 +45,7 @@ class QuantizedAddCPUKernel : public LiteKernel {
   int8_t *output_data_ = nullptr;
 };
 
-int AddInt8Run(int task_id, FTVMParallelLambda *penv, void *cdata);
+int AddInt8Run(int task_id, LiteParallelGroupEnv *penv, void *cdata);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_ADD_INT8_H

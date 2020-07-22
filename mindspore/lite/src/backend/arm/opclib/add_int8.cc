@@ -15,10 +15,10 @@
  */
 
 #include "src/backend/arm/opclib/add_int8.h"
-#include "src/backend/arm/opclib/quantization/fixed_point.h"
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
 #endif
+#include "src/backend/arm/opclib/quantization/fixed_point.h"
 
 #ifdef ENABLE_NEON
 int16x8_t LoadAndAddOffset(int8_t *data, int index, int offset) {
