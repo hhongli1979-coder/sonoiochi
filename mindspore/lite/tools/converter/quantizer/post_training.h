@@ -19,8 +19,8 @@
 
 #include <float.h>
 #include "mindspore/lite/src/lite_session.h"
-#include "common_utils.h"
 #include "quantizer.h"
+#include "tools/converter/primitive_t_value.h"
 #include "../converter.h"
 
 namespace mindspore {
@@ -57,8 +57,8 @@ class PostTrainingQuantizer : public Quantizer {
     STATUS DoQuantize(FuncGraphPtr funcGraph);
 
     size_t bitNum;
-    int quantMax{127};
-    int quantMin{-128};
+    int quantMax{255};
+    int quantMin{0};
   private:
     TypeId targetType{kNumberTypeInt8};
 
@@ -82,12 +82,12 @@ class PostTrainingQuantizer : public Quantizer {
 
 //    STATUS reformatConvWeight(GraphDefT *graph);
 
-    STATUS DoQuantInput(double scale, int32_t zeropoint, struct MaxMin* maxMin, PrimitivePtr p);
-    STATUS DoQuantOutput(double scale, int32_t zeropoint, struct MaxMin* maxMin, PrimitivePtr p);
+    STATUS DoQuantInput(double scale, int32_t zeropoint, struct MaxMin* maxMin, std::shared_ptr<PrimitiveTValue>);
+    STATUS DoQuantOutput(double scale, int32_t zeropoint, struct MaxMin* maxMin, std::shared_ptr<PrimitiveTValue>);
 
     STATUS DoWeightQuant(AnfNodePtr node);
 
-    STATUS DoBiasQuant(PrimitivePtr p, AnfNodePtr weight, AnfNodePtr bias);
+    STATUS DoBiasQuant(std::shared_ptr<PrimitiveTValue> input, AnfNodePtr weight, AnfNodePtr bias);
 };
 
 struct DivergInfo;

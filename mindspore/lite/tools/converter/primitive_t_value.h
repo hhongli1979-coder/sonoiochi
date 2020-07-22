@@ -18,10 +18,28 @@
 #define MINDSPORE_LITE_SRC_ANF_IMPORTER_PRIMITIVET_H_
 
 #include "ir/value.h"
-#include "src/ops/ops.h"
 #include "mindspore/lite/schema/inner/model_generated.h"
 
 namespace mindspore::lite {
+
+struct QuantParam {
+  double scale;
+  int32_t zeroPoint;
+  double min;
+  double max;
+  bool narrowRange;
+  int32_t numBits;
+  bool inited;
+  QuantParam()
+    : scale(0.0),
+      zeroPoint(0),
+      min(0.0),
+      max(0.0),
+      narrowRange(true),
+      numBits(8),
+      inited(false) {
+  }
+};
 
 class PrimitiveTValue : public Value {
  public:
@@ -40,8 +58,34 @@ class PrimitiveTValue : public Value {
     }
   }
 
+
+  void AddInputQuantParam(QuantParam quant_param) {
+    this->input_quant_param_.emplace_back(quant_param);
+  }
+  std::vector<QuantParam> GetInputQuantParams() const{
+    return input_quant_param_;
+  }
+
+  void AddOutputQuantParam(QuantParam quant_param) {
+    this->output_quant_param_.emplace_back(quant_param);
+  }
+  std::vector<QuantParam> GetOutputQuantParams() const{
+    return output_quant_param_;
+  }
+
+  void SetQuantType(schema::QuantType quant_type) {
+    this->quant_type_ = quant_type;
+  }
+
+  schema::QuantType GetQuantType() const{
+    return quant_type_;
+  }
+
  protected:
   schema::PrimitiveT *primitive = nullptr;
+  std::vector<QuantParam> input_quant_param_;
+  std::vector<QuantParam> output_quant_param_;
+  schema::QuantType quant_type_;
 };
 }
 
