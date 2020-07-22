@@ -16,7 +16,7 @@
 
 #include "src/backend/arm/opclib/common_func.h"
 
-#ifndef ENABLE_ARM64
+#ifndef ENABLE_ARM
 void MatrixAdd(const float *a_ptr, const float *b_ptr, float *dst, size_t a_stride, size_t b_stride, size_t c_stride,
                size_t row, size_t col) {
   for (int r = 0; r < row; r++) {
@@ -32,20 +32,50 @@ void MatrixAdd(const float *a_ptr, const float *b_ptr, float *dst, size_t a_stri
   return;
 }
 
-
 void MatrixSub(const float *a_ptr, const float *b_ptr, float *dst, size_t a_stride, size_t b_stride, size_t c_stride,
                size_t row, size_t col) {
-    for (int r = 0; r < row; r++) {
-        for (int c = 0; c < col; c++) {
-            int a_index = c * a_stride + r * C4NUM;
-            int b_index = c * b_stride + r * C4NUM;
-            int c_index = c * c_stride + r * C4NUM;
-            for (int i = 0; i < C4NUM; i++) {
-                dst[c_index + i] = a_ptr[a_index + i] - b_ptr[b_index + i];
-            }
-        }
+  for (int r = 0; r < row; r++) {
+    for (int c = 0; c < col; c++) {
+      int a_index = c * a_stride + r * C4NUM;
+      int b_index = c * b_stride + r * C4NUM;
+      int c_index = c * c_stride + r * C4NUM;
+      for (int i = 0; i < C4NUM; i++) {
+        dst[c_index + i] = a_ptr[a_index + i] - b_ptr[b_index + i];
+      }
     }
-    return;
+  }
+  return;
+}
+
+void IndirectGemmFp32(float *output, const float *input, const float *weight, const float *bias, size_t step, int ic4,
+                      int output_channel, size_t offset, size_t relu, size_t relu6) {
+  for (int i = 0; i < TILE_NUM; i++) {
+    int input_tile_offset = i * C4NUM;
+    int output_tile_offset = i * output_channel;
+    for (int j = 0; j < output_channel; j++) {
+      int oc8_block = j / C8NUM;
+      int oc8_res = j % C8NUM;
+      int weight_oc_offset = oc8_block * step * ic4 * C4NUM * C8NUM + oc8_res;
+      int out_oc_offset = output_tile_offset + j;
+
+      float acc = 0;
+      for (int n = 0; n < step; n++) {
+        int input_kw_offset = input_tile_offset + n * ic4 * C4NUM * TILE_NUM;
+        int weight_kw_offset = weight_oc_offset + n * ic4 * C4NUM * C8NUM;
+
+        for (int k = 0; k < ic4; k++) {
+          int input_ic4_offset = input_kw_offset + k * TILE_NUM * C4NUM;
+          int weight_ic4_offset = weight_kw_offset + k * C4NUM * C8NUM;
+          for (int m = 0; m < C4NUM; m++) {
+            int input_ic_offset = input_ic4_offset + m;
+            int weight_ic_offset = weight_ic4_offset + m * C8NUM;
+            acc += (weight + weight_ic_offset)[0] * (input + input_ic_offset)[0];
+          }
+        }
+      }
+      (output + out_oc_offset)[0] = acc;
+    }
+  }
 }
 
 void IndirectGemmFp32_8x8(float *output, const float *input, const float *weight, const float *bias, size_t step,
@@ -62,7 +92,6 @@ void IndirectGemmFp32_8x8(float *output, const float *input, const float *weight
         int oc8_block = oc4_block / 2;
         int oc8_res = oc4_block % 2;
         int weight_oc_offset = oc8_block * 16 * ic4 * C4NUM * 8 + oc8_res * 4 + oc4_res;
-        // todo nc4hw4 -> nhwc
         int out_oc_offset = output_tile_offset + oc4_block * 16 * C4NUM + oc4_res;
 
         for (int n = 0; n < step; n++) {
@@ -87,12 +116,14 @@ void IndirectGemmFp32_8x8(float *output, const float *input, const float *weight
     }
   } else if (mode) {
     IndirectGemmFp32_Comm(output, input, weight, ic4, 8, output_channel, offset);
+  } else {
+    IndirectGemmFp32(output, input, weight, bias, step, ic4, output_channel, offset, relu, relu6);
   }
 }
 #endif
 
-void PostConvFuncFp32C4(float *out_ptr, const float *bias_ptr, size_t oc4, size_t plan_size,
-                        bool is_relu, bool is_relu6) {
+void PostConvFuncFp32C4(float *out_ptr, const float *bias_ptr, size_t oc4, size_t plan_size, bool is_relu,
+                        bool is_relu6) {
 #ifndef ENABLE_ARM64
   for (int oc = 0; oc < oc4; oc++) {
     for (int hw = 0; hw < plan_size; hw++) {
@@ -127,7 +158,6 @@ void PostConvFuncFp32C4(float *out_ptr, const float *bias_ptr, size_t oc4, size_
 #endif
   return;
 }
-
 
 void MatrixMultiAdd(float *c11, float *c12, float *c21, float *c22, float *x_ptr, size_t row, size_t col,
                     size_t c_stride, size_t x_stride) {
