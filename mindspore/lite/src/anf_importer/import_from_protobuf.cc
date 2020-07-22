@@ -479,7 +479,7 @@ bool AnfImporterFromProtobuf::ObtainValueNodeInTypeForm(const std::string &value
 }
 
 bool AnfImporterFromProtobuf::GetAttrValueForValueNode(const std::string &value_node_name,
-                                             const onnx::AttributeProto &attr_proto) {
+                                                         const onnx::AttributeProto &attr_proto) {
     const std::string &attr_name = attr_proto.name();
     if (!attr_proto.has_ref_attr_name()) {
       MS_LOG(ERROR) << "CNode parse attr type has no ref_attr_name";
@@ -487,16 +487,16 @@ bool AnfImporterFromProtobuf::GetAttrValueForValueNode(const std::string &value_
     }
     const std::string &ref_attr_name = attr_proto.ref_attr_name();
     string type;
-    std::size_t pos(0) ;
+    std::size_t pos(0);
     if ((pos = ref_attr_name.find("scalar:")) != std::string::npos) {
-      type = ref_attr_name.substr(pos, string("scalar:").length()-1);
+      type = ref_attr_name.substr(pos, string("scalar:").length() - 1);
     } else if ((pos = ref_attr_name.find("type：")) != std::string::npos) {
-      type = ref_attr_name.substr(pos, string("type：").length()-1);
+      type = ref_attr_name.substr(pos, string("type：").length() - 1);
     } else if ((pos = ref_attr_name.find("tensor：")) != std::string::npos) {
-      type = ref_attr_name.substr(pos, string("tensor：").length()-1);
+      type = ref_attr_name.substr(pos, string("tensor：").length() - 1);
     }
     std::unordered_map <std::string, ValuePtr> kv;
-    for(int i=0; i<attr_proto.tensors_size(); i++) {
+    for (int i = 0; i < attr_proto.tensors_size(); i++) {
       const onnx::TensorProto &attr_tensor = attr_proto.tensors(i);
       auto attr_name = attr_tensor.name();
       switch (kParseTypeSwitchMap[type]) {
@@ -518,8 +518,8 @@ bool AnfImporterFromProtobuf::GetAttrValueForValueNode(const std::string &value_
     }
 
     ValueNodePtr new_value_node;
-    if(kParseTypeSwitchMap[type] == FORM_PARSE_SCALAR) {
-      if(kv.size() == 1) {
+    if (kParseTypeSwitchMap[type] == FORM_PARSE_SCALAR) {
+      if (kv.size() == 1) {
         std::unordered_map<std::string, ValuePtr>::iterator iter = kv.begin();
         new_value_node = NewValueNode(iter->second);
         new_value_node->set_abstract(iter->second->ToAbstract());
@@ -528,10 +528,9 @@ bool AnfImporterFromProtobuf::GetAttrValueForValueNode(const std::string &value_
         new_value_node = NewValueNode(value_ptr);
         new_value_node->set_abstract(value_ptr->ToAbstract());
       }
+      anfnode_build_map_[value_node_name] = new_value_node;
     }
-    anfnode_build_map_[value_node_name] = new_value_node;
-  }
-  return true;
+    return true;
 }
 
 bool AnfImporterFromProtobuf::BuildValueNodeForFuncGraph(const onnx::NodeProto &node_proto) {

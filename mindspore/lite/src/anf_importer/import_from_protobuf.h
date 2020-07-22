@@ -60,7 +60,7 @@ class AnfImporterFromProtobuf : public AnfImporter {
   bool ObtainCNodeAttrInTypeForm(const PrimitivePtr &prim,
                                  const std::string &attr_name,
                                  const onnx::TensorProto &attr_tensor);
-  ValuePtr ObtainCNodeAttrInScalarForm(onnx::TensorProto &attr_tensor);
+  ValuePtr ObtainCNodeAttrInScalarForm(const onnx::TensorProto &attr_tensor);
   bool ObtainCNodeAttrInTensorForm(const PrimitivePtr &prim,
                                    const std::string &attr_name,
                                    const onnx::TensorProto &attr_tensor);
@@ -70,9 +70,8 @@ class AnfImporterFromProtobuf : public AnfImporter {
 
   bool ObtainValueNodeInScalarForm(const std::string &value_node_name,
                                    const onnx::TensorProto &attr_tensor);
-  bool GetAttrValueForValueNode(const std::string &ref_attr_name,
-                                const std::string &value_node_name,
-                                const onnx::TensorProto &attr_tensor);
+  bool GetAttrValueForValueNode(const std::string &value_node_name,
+                                const onnx::AttributeProto &attr_tensor);
   bool ObtainValueNodeInTypeForm(const std::string &value_node_name,
                                  const onnx::TensorProto &attr_tensor);
   std::unordered_map<std::string, abstract::AbstractBasePtr> GetAbstractForCNode(const onnx::AttributeProto &attr_proto);
