@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OP_BASE_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_OP_BASE_H_
 
+#include <iostream>
 #include "src/backend/arm/opclib/quantization/quantize.h"
 
 #define C4NUM 4
