@@ -17,6 +17,11 @@ if (ENABLE_CPU)
     list(REMOVE_ITEM CPU_SRC_LIST "cpu/mpi/mpi_adapter.cc")
 endif ()
 
+set(CMAKE_BUILD_WITH_INSTALL_RPATH TRUE)
+set(L_PATH $ORIGIN)
+set(ORIGIN_PATH $ORIGIN)
+set(L_PATH ${L_PATH}/lib)
+
 if (ENABLE_MPI)
     # _ms_mpi
     file(GLOB_RECURSE MPI_SRC_LIST "cpu/mpi/mpi_adapter.cc")
@@ -24,11 +29,13 @@ if (ENABLE_MPI)
         PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_DEVICE)
     add_library(mpi_adapter SHARED ${MPI_SRC_LIST})
     target_link_libraries(mpi_adapter PRIVATE mindspore::ompi)
+    set_target_properties(mpi_adapter PROPERTIES INSTALL_RPATH ${ORIGIN_PATH})
 
     set_property(SOURCE "gpu/mpi/mpi_initializer.cc"
         PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_DEVICE)
     pybind11_add_module(_ms_mpi "gpu/mpi/mpi_initializer.cc")
     target_link_libraries(_ms_mpi PRIVATE mindspore::pybind11_module mindspore::ompi)
+    set_target_properties(_ms_mpi PROPERTIES INSTALL_RPATH ${L_PATH})
 endif ()
 
 # gpu
@@ -55,6 +62,7 @@ if (ENABLE_GPU)
             PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_DEVICE)
         add_library(gpu_collective SHARED ${GPU_COLLECTIVE_SRCS})
         target_link_libraries(gpu_collective PRIVATE mindspore::ompi mindspore::nccl)
+        set_target_properties(gpu_collective PROPERTIES INSTALL_RPATH ${ORIGIN_PATH})   
     endif ()
 
     # add_library(_mindspore_device_cuda_obj OBJECT ${CUDA_SRC_LIST})

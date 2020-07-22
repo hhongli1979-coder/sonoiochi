@@ -142,6 +142,12 @@ if (ENABLE_MPI)
         DESTINATION ${INSTALL_LIB_DIR}
         COMPONENT mindspore
     )
+    file(GLOB_RECURSE MPI_LIB_LIST ${ompi_LIBPATH}/libmpi${CMAKE_SHARED_LIBRARY_SUFFIX}*)
+    install(
+	FILES ${MPI_LIB_LIST}
+	DESTINATION ${INSTALL_LIB_DIR}
+	COMPONENT mindspore
+    )
 endif ()
 
 if (ENABLE_GPU)
