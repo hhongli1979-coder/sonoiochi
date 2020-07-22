@@ -66,24 +66,25 @@ namespace mindspore {
     TEST_F(TestConvolutionDwOpenCL, ConvDwNoPadFp32) {
       auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
       ocl_runtime->Init();
-      ConvParameter *conv_param = new ConvParameter{
-        .input_batch_    = 1,
-        .input_h_        = 4,
-        .input_w_        = 4,
-        .input_channel_  = 4,
-        .output_batch_   = 1,
-        .output_h_       = 2,
-        .output_w_       = 2,
-        .output_channel_ = 4,
-        .kernel_h_       = 3,
-        .kernel_w_       = 3,
-        .stride_h_       = 1,
-        .stride_w_       = 1,
-        .dilation_h_     = 1,
-        .dilation_w_     = 1,
-        .pad_h_          = 0,
-        .pad_w_          = 0,
-      };
+      ConvParameter *conv_param = new ConvParameter();
+      {
+        conv_param->input_batch_    = 1;
+        conv_param->input_h_        = 4;
+        conv_param->input_w_        = 4;
+        conv_param->input_channel_  = 4;
+        conv_param->output_batch_   = 1;
+        conv_param->output_h_       = 2;
+        conv_param->output_w_       = 2;
+        conv_param->output_channel_ = 4;
+        conv_param->kernel_h_       = 3;
+        conv_param->kernel_w_       = 3;
+        conv_param->stride_h_       = 1;
+        conv_param->stride_w_       = 1;
+        conv_param->dilation_h_     = 1;
+        conv_param->dilation_w_     = 1;
+        conv_param->pad_h_          = 0;
+        conv_param->pad_w_          = 0;
+      }
       // prepare stage
       std::vector<int> shape_in = {conv_param->input_batch_, conv_param->input_channel_, conv_param->input_h_, conv_param->input_w_};
       std::vector<int> shape_filter = {conv_param->output_channel_, conv_param->kernel_h_, conv_param->kernel_w_, conv_param->input_channel_};
@@ -168,7 +169,8 @@ namespace mindspore {
       pKernel->Init();
 
       std::vector<LiteKernel *> kernels{pKernel};
-      auto *pGraph = new SubGraphOpenCLKernel(inputs, outputs, kernels, kernels, kernels);
+      std::vector<tensor::Tensor *> inputs_{tensor_a};
+      auto *pGraph = new SubGraphOpenCLKernel(inputs_, outputs, kernels, kernels, kernels);
       pGraph->Init();
 
       //freamework to do!!!
@@ -227,24 +229,25 @@ namespace mindspore {
     TEST_F(TestConvolutionDwOpenCL, ConvDwPadFp32) {
       auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
       ocl_runtime->Init();
-      ConvParameter *conv_param = new ConvParameter{
-        .input_batch_    = 1,
-        .input_h_        = 3,
-        .input_w_        = 3,
-        .input_channel_  = 5,
-        .output_batch_   = 1,
-        .output_h_       = 3,
-        .output_w_       = 3,
-        .output_channel_ = 5,
-        .kernel_h_       = 3,
-        .kernel_w_       = 3,
-        .stride_h_       = 1,
-        .stride_w_       = 1,
-        .dilation_h_     = 1,
-        .dilation_w_     = 1,
-        .pad_h_          = 1,
-        .pad_w_          = 1,
-      };
+      ConvParameter *conv_param = new ConvParameter();
+      {
+        conv_param->input_batch_    = 1;
+        conv_param->input_h_        = 3;
+        conv_param->input_w_        = 3;
+        conv_param->input_channel_  = 5;
+        conv_param->output_batch_   = 1;
+        conv_param->output_h_       = 3;
+        conv_param->output_w_       = 3;
+        conv_param->output_channel_ = 5;
+        conv_param->kernel_h_       = 3;
+        conv_param->kernel_w_       = 3;
+        conv_param->stride_h_       = 1;
+        conv_param->stride_w_       = 1;
+        conv_param->dilation_h_     = 1;
+        conv_param->dilation_w_     = 1;
+        conv_param->pad_h_          = 1;
+        conv_param->pad_w_          = 1;
+      }
 
       //nhwc
       float input_data[]={
@@ -342,7 +345,8 @@ namespace mindspore {
       pKernel->Init();
 
       std::vector<LiteKernel *> kernels{pKernel};
-      auto *pGraph = new SubGraphOpenCLKernel(inputs, outputs, kernels, kernels, kernels);
+      std::vector<tensor::Tensor *> inputs_{tensor_a};
+      auto *pGraph = new SubGraphOpenCLKernel(inputs_, outputs, kernels, kernels, kernels);
       pGraph->Init();
 
       //freamework to do!!!

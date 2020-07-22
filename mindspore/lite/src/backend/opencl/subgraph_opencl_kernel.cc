@@ -34,7 +34,9 @@ int SubGraphOpenCLKernel::Init() {
   for (auto &tensor : inputs_) {
     void *data = allocator_->MapBuffer(tensor->Data(), CL_MAP_WRITE, nullptr, true);
     // It is required with coarse-grained SVM
-    tensor->SetData(data);
+    if (data != nullptr) {
+      tensor->SetData(data);
+    }
   }
   return 0;
 }
