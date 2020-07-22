@@ -47,10 +47,19 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "${CMAKE_CURRENT_SOURCE_DIR}/../../common/file_utils.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/converter.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/converter_flags.cc"
-#        "${CMAKE_CURRENT_SOURCE_DIR}/anf_transform.cc"
+        "${CMAKE_CURRENT_SOURCE_DIR}/anf_transform.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/graphdef_transform.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/optimizer.cc"
-)
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/ir/tensor.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/pass/common/node_pass.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/pass/common/optimizer.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/pass/common/pass_manager.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/pass/common/pattern_engine.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/pass/common/visit.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/pass/common/utils.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/pass/fusion/matmul_bias_fusion.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/pass/fusion/conv_biasadd_fusion.cc
+        )
 
 add_subdirectory(anf_to_fb)
 add_subdirectory(importer)

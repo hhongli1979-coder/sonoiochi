@@ -252,4 +252,3 @@ if [[ "${COMPILE_RET}" -ne 0 ]]; then
 else
     echo "---------------- mindspore lite: build success ----------------"
 fi
-

@@ -20,8 +20,8 @@
 #include "abstract/abstract_value.h"
 #include "anf_node_parser_registry.h"
 #include "src/param_value_lite.h"
-#include "ir/primitive.h"
-#include "src/anf_importer/primitive_value.h"
+#include "mindspore/core/ir/primitive.h"
+#include "tools/converter/primitive_t_value.h"
 #include "../quantizer/common_utils.h"
 
 namespace mindspore::lite {
@@ -70,6 +70,7 @@ schema::MetaGraphT *AnfToFb::Convert(const FuncGraphPtr &funcGraph) {
   return subGraph.release();
 }
 
+
 schema::MetaGraphT *AnfToFb::Export(const FuncGraphPtr &funcGraph) {
   auto cnodes = funcGraph->GetOrderedCnodes();
   auto subGraph = std::make_unique<schema::MetaGraphT>();
@@ -86,25 +87,21 @@ schema::MetaGraphT *AnfToFb::Export(const FuncGraphPtr &funcGraph) {
       break;
     }
 
-    auto primitive_value = GetValueNode<std::shared_ptr<PrimitiveValue>>(cnode->input(0));
-    if (primitive_value == nullptr) {
-      MS_LOG(ERROR) << "Primitive_value is nullptr";
+    auto primitiveT_value = GetValueNode<std::shared_ptr<PrimitiveTValue>>(cnode->input(0));
+    if (primitiveT_value == nullptr) {
+      MS_LOG(ERROR) << "PrimitiveT_value is nullptr";
       return nullptr;
     }
     auto node = std::make_unique<schema::CNodeT>();
     node->name = cnode->fullname_with_scope();
     node->nodeType = schema::NodeType_CNode;
-    auto *lite_primitive = primitive_value->GetPrimitive();
+    auto *lite_primitive = primitiveT_value->GetPrimitiveT();
     if (lite_primitive == nullptr) {
-      MS_LOG(ERROR) << "Primitive in primitive_value is nullptr";
+      MS_LOG(ERROR) << "Primitive in primitiveT_value is nullptr";
       return nullptr;
     }
-    auto *schema_primitive = lite_primitive->Value();
-    if (schema_primitive == nullptr) {
-      MS_LOG(ERROR) << "Primitive in primitive_value is nullptr";
-      return nullptr;
-    }
-    node->primitive = std::unique_ptr<schema::PrimitiveT>(primitive_value->GetPrimitive()->Value()->UnPack());
+
+    node->primitive = std::unique_ptr<schema::PrimitiveT>(primitiveT_value->GetPrimitiveT());
     std::vector<schema::TensorT *> outputs;
     SetOpInputNode(cnode, subGraph.get(), node.get());
     SetOpOutputNode(outputs, subGraph.get(), node.get());
@@ -186,6 +183,7 @@ schema::MetaGraphT *AnfToFb::Export(const FuncGraphPtr &funcGraph) {
   }
   return subGraph.release();
 }
+
 
 void AnfToFb::SetOpInputNode(const CNodePtr &cnode, schema::MetaGraphT *subGraph, schema::CNodeT *fbNode) {
   if (cnode->inputs().size() <= 1) {
