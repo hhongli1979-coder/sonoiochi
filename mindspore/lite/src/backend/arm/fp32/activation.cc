@@ -17,6 +17,7 @@
 #include "src/backend/arm/fp32/activation.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
@@ -34,25 +35,53 @@ int ActivationCPUKernel::Init() { return RET_OK; }
 
 int ActivationCPUKernel::ReSize() { return RET_OK; }
 
-int ActivationCPUKernel::Run() {
+int ActivationCPUKernel::DoActivation(int task_id) {
   auto input_addr = reinterpret_cast<float *>(inputs_.at(0)->Data());
   auto output_addr = reinterpret_cast<float *>(outputs_.at(0)->Data());
   auto length = inputs_.at(0)->ElementsNum();
 
+  int stride = UP_DIV(length, thread_count_);
+  int count = MSMIN(stride, length - stride * task_id);
+
+  auto error_code = RET_OK;
+
   if (type_ == schema::ActivationType_RELU) {
-    Relu(input_addr, length, output_addr);
+    error_code = Relu(input_addr + stride * task_id, count, output_addr + stride * task_id);
   } else if (type_ == schema::ActivationType_RELU6) {
-    Relu6(input_addr, length, output_addr);
+    error_code = Relu6(input_addr + stride * task_id, count, output_addr + stride * task_id);
   } else if (type_ == schema::ActivationType_LEAKY_RELU) {
-    LRelu(input_addr, length, output_addr, alpha_);
+    error_code = LRelu(input_addr + stride * task_id, count, output_addr + stride * task_id, alpha_);
   } else if (type_ == schema::ActivationType_SIGMOID) {
-    Sigmoid(input_addr, length, output_addr);
+    error_code = Sigmoid(input_addr + stride * task_id, count, output_addr + stride * task_id);
   } else if (type_ == schema::ActivationType_TANH) {
-    Tanh(input_addr, length, output_addr);
+    error_code = Tanh(input_addr + stride * task_id, count, output_addr + stride * task_id);
   } else if (type_ == schema::ActivationType_HSWISH) {
-    HSwish(input_addr, length, output_addr);
+    error_code = HSwish(input_addr + stride * task_id, count, output_addr + stride * task_id);
   } else {
     MS_LOG(ERROR) << "Activation type error";
+    return RET_ERROR;
+  }
+  if (error_code != RET_OK) {
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int ActivationRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+  auto activation_kernel = (ActivationCPUKernel *)cdata;
+  auto error_code = activation_kernel->DoActivation(task_id);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "ActivationRun error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int ActivationCPUKernel::Run() {
+  int error_code = LiteBackendParallelLaunch(ActivationRun, this, thread_count_);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "Activation function error error_code[" << error_code << "]";
+    return RET_ERROR;
   }
   return RET_OK;
 }
@@ -63,7 +92,7 @@ kernel::LiteKernel *CpuActivationFp32KernelCreator(const std::vector<tensor::Ten
                                                    const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Activation);
-  auto *kernel = new (std::nothrow) ActivationCPUKernel((ActivationParameter *)opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) ActivationCPUKernel(opParameter, inputs, outputs, ctx);
   auto ret = kernel->Init();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "

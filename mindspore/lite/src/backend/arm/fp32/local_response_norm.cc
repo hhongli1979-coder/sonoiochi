@@ -56,8 +56,8 @@ int LocalResponseNormCPUKernel::DoLocalResponseNorm(int task_id) {
   int stride = UP_DIV(outer_size, thread_count_);
   int count = MSMIN(stride, outer_size - stride * task_id);
 
-  input_ptr += count * task_id * channel;
-  output_ptr += count * task_id * channel;
+  input_ptr += stride * task_id * channel;
+  output_ptr += stride * task_id * channel;
 
   auto error_code = LocalResponseNorm(input_ptr, count, channel, output_ptr, depth_radius_, bias_, alpha_, beta_);
   if (error_code != RET_OK) {
