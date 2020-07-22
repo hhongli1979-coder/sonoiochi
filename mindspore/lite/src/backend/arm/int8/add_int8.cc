@@ -16,6 +16,7 @@
 
 #include "src/backend/arm/int8/add_int8.h"
 #include "src/backend/arm/opclib/arithmetic_common.h"
+#include "src/runtime/runtime_api.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 
@@ -79,8 +80,8 @@ int QuantizedAddCPUKernel::Run() {
   count_unit_ = thread_count_ > 1 ? UP_DIV(elements_num_, thread_count_) : elements_num_;
 
   if (inputs_.at(0)->ElementsNum() != inputs_.at(1)->ElementsNum()) {
-    input0_data_ = new (std::nothrow) int8_t[outputs_.at(0)->Size()];
-    input1_data_ = new (std::nothrow) int8_t[outputs_.at(0)->Size()];
+    input0_data_ = static_cast<int8_t *>(ctx_->allocator->Malloc(outputs_.at(0)->Size()));
+    input1_data_ = static_cast<int8_t *>(ctx_->allocator->Malloc(outputs_.at(0)->Size()));
 
     ArithmeticParameter tile_para = {0};
     tile_para.ndim_ = outputs_.at(0)->shape().size();
@@ -92,19 +93,17 @@ int QuantizedAddCPUKernel::Run() {
     TileDimensionsUint8(static_cast<uint8_t *>(inputs_.at(0)->Data()), static_cast<uint8_t *>(inputs_.at(1)->Data()),
                         reinterpret_cast<uint8_t *>(input0_data_), reinterpret_cast<uint8_t *>(input1_data_),
                         &tile_para);
-    // auto ret = LiteBackendParallelLaunch(AddInt8Run, this, thread_count_);
-    auto ret = DoExecute(0);
-    delete[] input0_data_;
-    delete[] input1_data_;
+    auto ret = LiteBackendParallelLaunch(AddInt8Run, this, thread_count_);
+    ctx_->allocator->Free(input0_data_);
+    ctx_->allocator->Free(input1_data_);
     return ret;
   }
 
-  // auto ret = LiteBackendParallelLaunch(AddInt8Run, this, thread_count_);
-  auto ret = DoExecute(0);
+  auto ret = LiteBackendParallelLaunch(AddInt8Run, this, thread_count_);
   return ret;
 }
 
-int AddInt8Run(int task_id, FTVMParallelLambda *penv, void *cdata) {
+int AddInt8Run(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
   auto add = (QuantizedAddCPUKernel *)cdata;
   add->DoExecute(task_id);
   return lite::RET_OK;
@@ -128,7 +127,7 @@ kernel::LiteKernel *CpuAddInt8KernelCreator(const std::vector<tensor::Tensor *> 
     return nullptr;
   }
   MS_ASSERT(desc.type == PrimitiveType_Add);
-  auto *kernel = new (std::nothrow) QuantizedAddCPUKernel(parameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) QuantizedAddCPUKernel(parameter, inputs, outputs, ctx);
   MS_EXCEPTION_IF_NULL(kernel);
 
   auto ret = kernel->Init();
