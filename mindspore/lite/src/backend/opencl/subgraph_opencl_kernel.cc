@@ -36,6 +36,9 @@ int SubGraphOpenCLKernel::Init() {
     // It is required with coarse-grained SVM
     if (data != nullptr) {
       tensor->SetData(data);
+    } else {
+      MS_LOG(ERROR) << "OpenCL kernel must use GPU buffer pointer, "
+                    << "please make sure that this buffer allocate by OpenCLAllocator!";
     }
   }
   return 0;
