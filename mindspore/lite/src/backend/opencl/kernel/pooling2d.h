@@ -41,6 +41,7 @@ class PoolingOpenCLKernel : public LiteKernel {
   int InitBuffer();
 
  private:
+
   PoolingParameter *parameter_;
   cl::Kernel kernel_;
 };

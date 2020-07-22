@@ -1,13 +1,7 @@
 __constant sampler_t sample_none = CLK_NORMALIZED_COORDS_FALSE | CLK_ADDRESS_NONE | CLK_FILTER_NEAREST;
 
-__kernel void MaxPooling2d(
-        __global float4 *input,
-        __global float4 *output,
-        const int4 input_shape,
-        const int4 output_shape,
-        const int2 stride,
-        const int2 kernel_size,
-        const int2 padding) {
+__kernel void MaxPooling2d(__global float4 *input, __global float4 *output, const int4 input_shape,
+                           const int4 output_shape, const int2 stride, const int2 kernel_size, const int2 padding) {
   // axis to dst tensor coordinate
   int X = get_global_id(0);
   int Y = get_global_id(1);
@@ -39,24 +33,18 @@ __kernel void MaxPooling2d(
   output[(output_shape.y * X + Y) * output_shape.w + Z] = maximum;
 }
 
-__kernel void MaxPooling2dImage2d(
-        __read_only image2d_t input,
-        __write_only image2d_t output,
-        const int4 input_shape,
-        const int4 output_shape,
-        const int2 stride,
-        const int2 kernel_size,
-        const int2 padding
-        ) {
+__kernel void MaxPooling2dImage2d(__read_only image2d_t input, __write_only image2d_t output, const int4 input_shape,
+                                  const int4 output_shape, const int2 stride, const int2 kernel_size,
+                                  const int2 padding) {
   // axis to dst tensor coordinate
-    int X = get_global_id(0);
-    int Y = get_global_id(1);
-    int Z = get_global_id(2);
+  int X = get_global_id(0);
+  int Y = get_global_id(1);
+  int Z = get_global_id(2);
 
-    // boundary check
-    if (X >= output_shape.x || Y >= output_shape.y || Z >= output_shape.w) {
-        return;
-    }
+  // boundary check
+  if (X >= output_shape.x || Y >= output_shape.y || Z >= output_shape.w) {
+    return;
+  }
 
   float4 maximum = (float4)(-10000.0f);
   int xs = X * stride.x + padding.x;
@@ -72,9 +60,9 @@ __kernel void MaxPooling2dImage2d(
       if (y_c < 0 || y_c >= input_shape.y) {
         continue;
       }
-      float4 src = read_imagef(input, sample_none, (int2)(X, Y * input_shape.w + Z));
+      float4 src = read_imagef(input, sample_none, (int2)(x_c, y_c * input_shape.w + Z));
       maximum = max(src, maximum);
     }
   }
-    write_imagef(output, (int2)(X, Y * output_shape.w + Z), maximum);
+  write_imagef(output, (int2)(X, Y * output_shape.w + Z), maximum);
 }

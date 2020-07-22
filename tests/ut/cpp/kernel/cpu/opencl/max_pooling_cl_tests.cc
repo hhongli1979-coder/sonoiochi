@@ -53,8 +53,8 @@ void InitMaxPoolingParam(PoolingParameter *param) {
   param->pad_l_ = 0;
   param->pad_r_ = 0;
 
-    param->avg_pooling_ = false;
-    param->max_pooling_ = true;
+  param->avg_pooling_ = false;
+  param->max_pooling_ = true;
 }
 
 TEST_F(TestMaxPoolingOpenCL, MaxPoolFp32) {
@@ -67,8 +67,8 @@ TEST_F(TestMaxPoolingOpenCL, MaxPoolFp32) {
   InitMaxPoolingParam(param);
 
   MS_LOG(INFO) << "create Tensors";
-  std::vector<int> shape_in = {param->input_batch_, param->input_channel_, param->input_h_, param->input_w_};
-  std::vector<int> shape_out = {param->output_batch_, param->output_channel_, param->output_h_, param->output_w_};
+  std::vector<int> shape_in = {param->input_batch_, param->input_h_, param->input_w_, param->input_channel_};
+  std::vector<int> shape_out = {param->output_batch_, param->output_h_, param->output_w_, param->output_channel_};
   auto data_type = kNumberTypeFloat32;
   auto tensorType = schema::NodeType_ValueNode;
   tensor::Tensor *tensor_in = new tensor::Tensor(data_type, shape_in, schema::Format_NHWC, tensorType);
