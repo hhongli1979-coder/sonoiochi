@@ -39,7 +39,7 @@ const std::set<int> kSupportDataType = {kNumberTypeUInt8, kNumberTypeInt32};
 
 class Primitive {
  public:
-  explicit Primitive(schema::Primitive *primitive) : primitive(primitive) {};
+  explicit Primitive(schema::Primitive *primitive) : primitive(primitive){};
   static Primitive *CreatePrimitive(schema::Primitive *primitive);
   virtual ~Primitive(){/* todo delete this->primitive; */};
   const schema::Primitive *Value() const { return this->primitive; }
@@ -56,9 +56,19 @@ class Conv2D : public Primitive {
   explicit Conv2D(schema::Primitive *primitive) : Primitive(primitive){};
   const schema::Conv2D *GetAttribute() const { return this->primitive->value_as_Conv2D(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
+  int PadUp() const { return this->pad_u_; }
+  int PadDown() const { return this->pad_d_; }
+  int PadLeft() const { return this->pad_l_; }
+  int PadRight() const { return this->pad_r_; }
 
  protected:
-  void ConvInferShape(int input_h, int input_w, int *output_h, int *output_w) const;
+  void ConvInferShape(int input_h, int input_w, int *output_h, int *output_w);
+
+ protected:
+  int pad_u_ = 0;
+  int pad_d_ = 0;
+  int pad_l_ = 0;
+  int pad_r_ = 0;
 };
 
 class Pooling : public Primitive {
@@ -66,6 +76,16 @@ class Pooling : public Primitive {
   explicit Pooling(schema::Primitive *primitive) : Primitive(primitive){};
   const schema::Pooling *GetAttribute() const { return this->primitive->value_as_Pooling(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
+  int PadUp() const { return this->pad_u_; }
+  int PadDown() const { return this->pad_d_; }
+  int PadLeft() const { return this->pad_l_; }
+  int PadRight() const { return this->pad_r_; }
+
+ protected:
+  int pad_u_ = 0;
+  int pad_d_ = 0;
+  int pad_l_ = 0;
+  int pad_r_ = 0;
 };
 
 class CaffeBatchNorm : public Primitive {
@@ -132,6 +152,16 @@ class DepthwiseConv2D : public Primitive {
   explicit DepthwiseConv2D(schema::Primitive *primitive) : Primitive(primitive){};
   const schema::DepthwiseConv2D *GetAttribute() const { return this->primitive->value_as_DepthwiseConv2D(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
+  int PadUp() const { return this->pad_u_; }
+  int PadDown() const { return this->pad_d_; }
+  int PadLeft() const { return this->pad_l_; }
+  int PadRight() const { return this->pad_r_; }
+
+ protected:
+  int pad_u_ = 0;
+  int pad_d_ = 0;
+  int pad_l_ = 0;
+  int pad_r_ = 0;
 };
 
 class DeConv2D : public Primitive {
@@ -139,6 +169,16 @@ class DeConv2D : public Primitive {
   explicit DeConv2D(schema::Primitive *primitive) : Primitive(primitive) {}
   const schema::DeConv2D *GetAttribute() const { return this->primitive->value_as_DeConv2D(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
+  int PadUp() const { return this->pad_u_; }
+  int PadDown() const { return this->pad_d_; }
+  int PadLeft() const { return this->pad_l_; }
+  int PadRight() const { return this->pad_r_; }
+
+ protected:
+  int pad_u_ = 0;
+  int pad_d_ = 0;
+  int pad_l_ = 0;
+  int pad_r_ = 0;
 };
 
 class DeconvDepthwiseConv2D : public Primitive {
@@ -146,6 +186,16 @@ class DeconvDepthwiseConv2D : public Primitive {
   explicit DeconvDepthwiseConv2D(schema::Primitive *primitive) : Primitive(primitive){};
   const schema::DeDepthwiseConv2D *GetAttribute() const { return this->primitive->value_as_DeDepthwiseConv2D(); }
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
+  int PadUp() const { return this->pad_u_; }
+  int PadDown() const { return this->pad_d_; }
+  int PadLeft() const { return this->pad_l_; }
+  int PadRight() const { return this->pad_r_; }
+
+ protected:
+  int pad_u_ = 0;
+  int pad_d_ = 0;
+  int pad_l_ = 0;
+  int pad_r_ = 0;
 };
 
 class Power : public Primitive {
@@ -173,12 +223,11 @@ class Arithmetic : public Primitive {
  public:
   explicit Arithmetic(schema::Primitive *primitive) : Primitive(primitive){};
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
-  bool broadcasting() { return this->broadcasting_; }
-  int ndims() {return this->ndim_;}
-  std::vector<int> InShape0() {return this->in_shape0_;}
-  std::vector<int> InShape1() {return this->in_shape0_;}
-  std::vector<int> OutputShape() {return this->out_shape_;}
-  
+  bool Broadcasting() { return this->broadcasting_; }
+  int NDims() { return this->ndim_; }
+  std::vector<int> InShape0() { return this->in_shape0_; }
+  std::vector<int> InShape1() { return this->in_shape0_; }
+  std::vector<int> OutputShape() { return this->out_shape_; }
 
  protected:
   bool broadcasting_ = false;
@@ -481,7 +530,7 @@ class Scale : public Primitive {
 
 class Stack : public Primitive {
  public:
-  explicit Stack(schema::Primitive *primitive) : Primitive(primitive) {};
+  explicit Stack(schema::Primitive *primitive) : Primitive(primitive){};
   const schema::Stack *GetAttribute() const { return this->primitive->value_as_Stack(); }
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
 };
@@ -502,14 +551,14 @@ class Unique : public Primitive {
 
 class DepthToSpace : public Primitive {
  public:
-  explicit DepthToSpace(schema::Primitive *primitive) : Primitive(primitive) {};
+  explicit DepthToSpace(schema::Primitive *primitive) : Primitive(primitive){};
   const schema::DepthToSpace *GetAttribute() const { return this->primitive->value_as_DepthToSpace(); }
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
 };
 
 class Resize : public Primitive {
  public:
-  explicit Resize(schema::Primitive *primitive) : Primitive(primitive) {};
+  explicit Resize(schema::Primitive *primitive) : Primitive(primitive){};
   const schema::Resize *GetAttrbute() const { return this->primitive->value_as_Resize(); }
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
 };
@@ -537,7 +586,7 @@ class Where : public Primitive {
 
 class BatchToSpace : public Primitive {
  public:
-  explicit BatchToSpace(schema::Primitive *primitive) : Primitive(primitive) {};
+  explicit BatchToSpace(schema::Primitive *primitive) : Primitive(primitive){};
   const schema::BatchToSpace *GetAttribute() const { return this->primitive->value_as_BatchToSpace(); }
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
 };
