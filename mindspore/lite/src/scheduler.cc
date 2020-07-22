@@ -132,6 +132,7 @@ kernel::LiteKernel *Scheduler::CreateSubKernel(const std::vector<kernel::LiteKer
     out_kernels.emplace_back(tail_kernel);
     sub_kernel = new kernel::SubGraphOpenCLKernel(head_kernel->GetInputs(), tail_kernel->GetOutputs(), in_kernels,
                                                   out_kernels, kernels);
+    sub_kernel->Init();
   } else if (arch == kernel::KERNEL_ARCH::kNPU) {
     MS_LOG(ERROR) << "NPU kernel is not supported";
   } else {

@@ -191,6 +191,7 @@ endif()
 if (SUPPORT_GPU)
     set(TEST_SRC
             ${TEST_SRC}
+            ${TEST_DIR}/device/opencl/opencl_infer_tests.cc
             ${TEST_DIR}/device/opencl/opencl_runtime_tests.cc
             ${TEST_DIR}/kernel/cpu/opencl/convolution_tests.cc
             ${TEST_DIR}/kernel/cpu/opencl/depthwise_conv2d_tests.cc
