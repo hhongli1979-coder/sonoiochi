@@ -29,10 +29,10 @@ Status TensorOpFusionPass::RunOnNode(std::shared_ptr<MapOp> node, bool *modified
   // by regular expressions, for instance.
   // Add a list of optimisation policies. For now, just this lambda
   auto FindPattern = [](auto &tfuncs) {
-    auto it =
-      std::find_if(tfuncs.begin(), tfuncs.end(), [](const auto &tf) -> bool { return tf->Name() == kDecodeOp; });
+    auto it = std::find_if(tfuncs.begin(), tfuncs.end(),
+                           [](const auto &tf) -> bool { return tf->Name() == DecodeOp::op_name; });
     auto next = it + 1;
-    if (it != tfuncs.end() && next != tfuncs.end() && (*next)->Name() == kRandomCropAndResizeOp) {
+    if (it != tfuncs.end() && next != tfuncs.end() && (*next)->Name() == RandomCropAndResizeOp::op_name) {
       return it;
     } else {
       return tfuncs.end();

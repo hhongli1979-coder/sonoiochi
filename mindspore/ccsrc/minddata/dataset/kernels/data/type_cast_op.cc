@@ -21,6 +21,7 @@
 
 namespace mindspore {
 namespace dataset {
+
 TypeCastOp::TypeCastOp(const DataType &new_type) : type_(new_type) {}
 
 TypeCastOp::TypeCastOp(const std::string &data_type) { type_ = DataType(data_type); }

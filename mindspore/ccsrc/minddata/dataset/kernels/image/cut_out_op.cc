@@ -25,6 +25,7 @@
 
 namespace mindspore {
 namespace dataset {
+
 const bool CutOutOp::kDefRandomColor = false;
 const uint8_t CutOutOp::kDefFillR = 0;
 const uint8_t CutOutOp::kDefFillG = 0;

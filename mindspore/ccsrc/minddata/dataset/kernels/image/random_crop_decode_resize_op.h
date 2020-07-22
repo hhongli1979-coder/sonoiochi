@@ -40,13 +40,14 @@ class RandomCropDecodeResizeOp : public RandomCropAndResizeOp {
   ~RandomCropDecodeResizeOp() override = default;
 
   void Print(std::ostream &out) const override {
-    out << "RandomCropDecodeResize: " << RandomCropAndResizeOp::target_height_ << " "
-        << RandomCropAndResizeOp::target_width_;
+    out << op_name << ": " << RandomCropAndResizeOp::target_height_ << " " << RandomCropAndResizeOp::target_width_;
   }
 
   Status Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) override;
 
-  std::string Name() const override { return kRandomCropDecodeResizeOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "RandomCropDecodeResizeOp";
 };
 }  // namespace dataset
 }  // namespace mindspore

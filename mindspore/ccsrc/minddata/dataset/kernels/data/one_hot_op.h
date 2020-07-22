@@ -37,7 +37,9 @@ class OneHotOp : public TensorOp {
 
   Status OutputShape(const std::vector<TensorShape> &inputs, std::vector<TensorShape> &outputs) override;
 
-  std::string Name() const override { return kOneHotOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "OneHotOp";
 
  private:
   int num_classes_;

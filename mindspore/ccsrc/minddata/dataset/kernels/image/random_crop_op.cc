@@ -21,6 +21,7 @@
 
 namespace mindspore {
 namespace dataset {
+
 const int32_t RandomCropOp::kDefPadTop = 0;
 const int32_t RandomCropOp::kDefPadBottom = 0;
 const int32_t RandomCropOp::kDefPadLeft = 0;

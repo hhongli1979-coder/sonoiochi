@@ -17,7 +17,6 @@
 #include <memory>
 #include <vector>
 
-
 #include "common/common.h"
 #include "minddata/dataset/core/client.h"
 #include "minddata/dataset/core/tensor.h"
@@ -47,7 +46,9 @@ class NoOp : public TensorOp {
 
   void Print(std::ostream &out) const override { out << "NoOp"; };
 
-  std::string Name() const override { return kNoOp; }
+  std::string Name() override { return "NoOp"; }
+
+//  static std::string name_;
 };
 
 class ThreeToOneOp : public TensorOp {
@@ -65,7 +66,9 @@ class ThreeToOneOp : public TensorOp {
 
   void Print(std::ostream &out) const override { out << "ThreeToOneOp"; };
 
-  std::string Name() const override { return "ThreeToOneOp"; }
+  std::string Name() override { return "ThreeToOneOp"; }
+
+//  static std::string name_;
 };
 
 class OneToThreeOp : public TensorOp {
@@ -87,7 +90,9 @@ class OneToThreeOp : public TensorOp {
 
   void Print(std::ostream &out) const override { out << "OneToThreeOp"; };
 
-  std::string Name() const override { return "OneToThreeOp"; };
+  std::string Name() override { return "OneToThreeOp"; }
+
+  //  static std::string name_;
 };
 }  // namespace test
 }  // namespace dataset
@@ -739,5 +744,3 @@ TEST_F(MindDataTestMapOp, ImageFolder_Decode_Repeat_Resize_NoInputColumns) {
   }
   EXPECT_TRUE(i == 88);
 }
-
-

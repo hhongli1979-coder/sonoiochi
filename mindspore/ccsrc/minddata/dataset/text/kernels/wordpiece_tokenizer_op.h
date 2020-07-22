@@ -44,7 +44,7 @@ class WordpieceTokenizerOp : public TensorOp {
 
   ~WordpieceTokenizerOp() override = default;
 
-  void Print(std::ostream &out) const override { out << "WordpieceTokenizerOp"; }
+  void Print(std::ostream &out) const override { out << op_name; }
 
   Status Compute(const TensorRow &input, TensorRow *output) override;
 
@@ -58,7 +58,9 @@ class WordpieceTokenizerOp : public TensorOp {
   Status GetTokens(const std::string &input_token, const uint32_t &basic_start, std::vector<std::string> *out_tokens,
                    std::vector<uint32_t> *offsets_start, std::vector<uint32_t> *offsets_limit) const;
 
-  std::string Name() const override { return kWordpieceTokenizerOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "WordpieceTokenizerOp";
 
  private:
   const std::shared_ptr<Vocab> vocab_;

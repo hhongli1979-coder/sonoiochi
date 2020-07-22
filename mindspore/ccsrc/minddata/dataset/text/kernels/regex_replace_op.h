@@ -38,14 +38,16 @@ class RegexReplaceOp : public TensorOp {
 
   ~RegexReplaceOp() override = default;
 
-  void Print(std::ostream &out) const override { out << "RegexReplaceOp"; }
+  void Print(std::ostream &out) const override { out << op_name; }
 
   Status Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) override;
 
-  std::string Name() const override { return kRegexReplaceOp; }
+  std::string Name() override { return op_name; }
 
  protected:
   Status RegexReplace(icu::RegexMatcher *const matcher, const std::string_view &text, std::string *out) const;
+
+  static constexpr char op_name[] = "RegexReplaceOp";
 
  private:
   const icu::UnicodeString pattern_;

@@ -33,11 +33,13 @@ class UnicodeCharTokenizerOp : public TensorOp {
 
   ~UnicodeCharTokenizerOp() override = default;
 
-  void Print(std::ostream &out) const override { out << "UnicodeCharTokenizerOp"; }
+  void Print(std::ostream &out) const override { out << op_name; }
 
   Status Compute(const TensorRow &input, TensorRow *output) override;
 
-  std::string Name() const override { return kUnicodeCharTokenizerOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "UnicodeCharTokenizerOp";
 
  private:
   bool with_offsets_;

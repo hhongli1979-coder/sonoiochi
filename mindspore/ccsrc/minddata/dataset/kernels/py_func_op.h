@@ -39,7 +39,9 @@ class __attribute__((visibility("hidden"))) PyFuncOp : public TensorOp {
   // Compute function for n-n mapping.
   Status Compute(const TensorRow &input, TensorRow *output) override;
 
-  std::string Name() const override { return kPyFuncOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "PyFuncOp";
 
  private:
   py::function py_func_ptr_;

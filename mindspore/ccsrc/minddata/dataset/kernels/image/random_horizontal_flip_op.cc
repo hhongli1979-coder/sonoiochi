@@ -20,6 +20,7 @@
 
 namespace mindspore {
 namespace dataset {
+
 const float RandomHorizontalFlipOp::kDefProbability = 0.5;
 
 Status RandomHorizontalFlipOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {

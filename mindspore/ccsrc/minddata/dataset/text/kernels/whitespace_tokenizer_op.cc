@@ -30,7 +30,6 @@ using cppjieba::RuneStrArray;
 
 namespace mindspore {
 namespace dataset {
-
 const bool WhitespaceTokenizerOp::kDefWithOffsets = false;
 
 Status WhitespaceTokenizerOp::Compute(const TensorRow &input, TensorRow *output) {

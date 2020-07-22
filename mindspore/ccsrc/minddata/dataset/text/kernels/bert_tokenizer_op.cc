@@ -16,6 +16,7 @@
 #include "minddata/dataset/text/kernels/bert_tokenizer_op.h"
 namespace mindspore {
 namespace dataset {
+
 Status BertTokenizerOp::Compute(const TensorRow &input, TensorRow *output) {
   IO_CHECK_VECTOR(input, output);
   TensorRow basic_tensor;

@@ -30,18 +30,19 @@ class DecodeOp : public TensorOp {
  public:
   // Default values, also used by python_bindings.cc
   static const bool kDefRgbFormat;
-
   explicit DecodeOp(bool is_rgb_format = true);
 
   ~DecodeOp() = default;
 
   Status Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) override;
 
-  void Print(std::ostream &out) const override { out << "DecodeOp"; }
+  void Print(std::ostream &out) const override { out << op_name; }
   Status OutputShape(const std::vector<TensorShape> &inputs, std::vector<TensorShape> &outputs) override;
   Status OutputType(const std::vector<DataType> &inputs, std::vector<DataType> &outputs) override;
 
-  std::string Name() const override { return kDecodeOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "DecodeOp";
 
  private:
   bool is_rgb_format_ = true;

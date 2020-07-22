@@ -33,13 +33,15 @@ class RescaleOp : public TensorOp {
   ~RescaleOp() override = default;
 
   void Print(std::ostream &out) const override {
-    out << "RescaleOp: shift: " << shift_ << ", Rescale: " << rescale_ << std::endl;
+    out << op_name << ": shift: " << shift_ << ", Rescale: " << rescale_ << std::endl;
   }
 
   Status Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) override;
   Status OutputType(const std::vector<DataType> &inputs, std::vector<DataType> &outputs) override;
 
-  std::string Name() const override { return kRescaleOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "RescaleOp";
 
  private:
   float rescale_;

@@ -36,11 +36,12 @@ class UnicodeScriptTokenizerOp : public TensorOp {
 
   ~UnicodeScriptTokenizerOp() override = default;
 
-  void Print(std::ostream &out) const override { out << "UnicodeScriptTokenizerOp"; }
+  void Print(std::ostream &out) const override { out << op_name; }
 
   Status Compute(const TensorRow &input, TensorRow *output) override;
 
-  std::string Name() const override { return kUnicodeScriptTokenizerOp; }
+  std::string Name() override { return op_name; }
+  static constexpr char op_name[] = "UnicodeScriptTokenizerOp";
 
  private:
   bool keep_whitespace_;  // If or not keep whitespace tokens

@@ -20,10 +20,10 @@
 #include "common/common.h"
 #include "gtest/gtest.h"
 #include "minddata/dataset/kernels/image/random_crop_and_resize_op.h"
+#include "minddata/dataset/kernels/image/random_crop_decode_resize_op.h"
 #include "minddata/dataset/kernels/image/decode_op.h"
 #include "minddata/dataset/engine/datasetops/source/image_folder_op.h"
 #include "minddata/dataset/engine/execution_tree.h"
-
 
 using namespace mindspore::dataset;
 using mindspore::LogStream;
@@ -43,10 +43,12 @@ TEST_F(MindDataTestTensorOpFusionPass, RandomCropDecodeResize_fusion_disabled) {
   std::shared_ptr<ExecutionTree> Build(std::vector<std::shared_ptr<DatasetOp>> ops);
   auto rcar_op = std::make_shared<RandomCropAndResizeOp>();
   auto decode_op = std::make_shared<DecodeOp>();
+
   Status rc;
   std::vector<std::shared_ptr<TensorOp>> func_list;
   func_list.push_back(decode_op);
   func_list.push_back(rcar_op);
+
   std::shared_ptr<MapOp> map_op;
   MapOp::Builder map_decode_builder;
   map_decode_builder.SetInColNames({}).SetOutColNames({}).SetTensorFuncs(func_list).SetNumWorkers(4);
@@ -65,9 +67,11 @@ TEST_F(MindDataTestTensorOpFusionPass, RandomCropDecodeResize_fusion_disabled) {
   auto *m_op = &(*it);
   auto tfuncs = static_cast<MapOp *>(m_op)->TFuncs();
   auto func_it = tfuncs.begin();
-  EXPECT_EQ((*func_it)->Name(), kDecodeOp);
+
+  EXPECT_EQ(tfuncs[0]->Name(), DecodeOp::op_name);
+  //  EXPECT_EQ((*func_it)->Name(), DecodeOp::Name());
   ++func_it;
-  EXPECT_EQ((*func_it)->Name(), kRandomCropAndResizeOp);
+  EXPECT_EQ((*func_it)->Name(), RandomCropAndResizeOp::op_name);
 }
 
 TEST_F(MindDataTestTensorOpFusionPass, RandomCropDecodeResize_fusion_enabled) {
@@ -100,6 +104,6 @@ TEST_F(MindDataTestTensorOpFusionPass, RandomCropDecodeResize_fusion_enabled) {
   auto *m_op = &(*it);
   auto tfuncs = static_cast<MapOp *>(m_op)->TFuncs();
   auto func_it = tfuncs.begin();
-  EXPECT_EQ((*func_it)->Name(), kRandomCropDecodeResizeOp);
+  EXPECT_EQ((*func_it)->Name(), RandomCropDecodeResizeOp::op_name);
   EXPECT_EQ(++func_it, tfuncs.end());
 }

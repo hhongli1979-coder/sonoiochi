@@ -36,7 +36,9 @@ class NormalizeOp : public TensorOp {
 
   Status Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) override;
 
-  std::string Name() const override { return kNormalizeOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "NormalizeOp";
 
  private:
   std::shared_ptr<CVTensor> mean_;

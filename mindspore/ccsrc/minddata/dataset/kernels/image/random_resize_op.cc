@@ -24,6 +24,7 @@
 
 namespace mindspore {
 namespace dataset {
+
 const int32_t RandomResizeOp::kDefTargetWidth = 0;
 
 Status RandomResizeOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {

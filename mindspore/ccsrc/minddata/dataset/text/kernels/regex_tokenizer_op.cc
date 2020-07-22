@@ -22,7 +22,6 @@
 
 namespace mindspore {
 namespace dataset {
-
 const bool RegexTokenizerOp::kDefWithOffsets = false;
 
 Status RegexTokenizerOp::GetUnicodeSubstr(const icu::UnicodeString &input, const int &start, const int &len,

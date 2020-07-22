@@ -31,11 +31,13 @@ class FillOp : public TensorOp {
   explicit FillOp(std::shared_ptr<Tensor> value) : fill_value_(value) {}
 
   ~FillOp() override = default;
-  void Print(std::ostream &out) const override { out << "FillOp"; }
+  void Print(std::ostream &out) const override { out << op_name; }
 
   Status Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) override;
 
-  std::string Name() const override { return kFillOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "FillOp";
 
  private:
   std::shared_ptr<Tensor> fill_value_;

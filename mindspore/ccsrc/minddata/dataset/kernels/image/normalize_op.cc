@@ -23,6 +23,7 @@
 
 namespace mindspore {
 namespace dataset {
+
 NormalizeOp::NormalizeOp(float mean_r, float mean_g, float mean_b, float std_r, float std_g, float std_b) {
   int size[] = {3};
   cv::Mat mean_cv(1, size, CV_32F);

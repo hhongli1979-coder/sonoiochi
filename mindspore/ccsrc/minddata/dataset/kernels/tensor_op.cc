@@ -21,6 +21,7 @@
 
 namespace mindspore {
 namespace dataset {
+
 // Name: Compute()
 // Description: This Compute() take 1 Tensor and produce 1 Tensor.
 //              The derived class should override this function otherwise error.

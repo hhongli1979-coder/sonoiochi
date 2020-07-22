@@ -26,7 +26,6 @@ using cppjieba::RuneStrArray;
 
 namespace mindspore {
 namespace dataset {
-
 const bool UnicodeCharTokenizerOp::kDefWithOffsets = false;
 
 Status UnicodeCharTokenizerOp::Compute(const TensorRow &input, TensorRow *output) {

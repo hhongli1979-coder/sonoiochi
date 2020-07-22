@@ -40,13 +40,15 @@ class UniformAugOp : public TensorOp {
   // Destructor
   ~UniformAugOp() override = default;
 
-  void Print(std::ostream &out) const override { out << "UniformAugOp:: number of ops " << num_ops_; }
+  void Print(std::ostream &out) const override { out << op_name << ":: number of ops " << num_ops_; }
 
   // Overrides the base class compute function
   // @return Status - The error code return
   Status Compute(const TensorRow &input, TensorRow *output) override;
 
-  std::string Name() const override { return kUniformAugOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "UniformAugOp";
 
  private:
   int32_t num_ops_;

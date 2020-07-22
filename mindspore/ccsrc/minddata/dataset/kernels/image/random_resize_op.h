@@ -41,12 +41,14 @@ class RandomResizeOp : public ResizeOp {
 
   // Description: A function that prints info about the node
   void Print(std::ostream &out) const override {
-    out << "RandomResizeOp: " << ResizeOp::size1_ << " " << ResizeOp::size2_;
+    out << op_name << ": " << ResizeOp::size1_ << " " << ResizeOp::size2_;
   }
 
   Status Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) override;
 
-  std::string Name() const override { return kRandomResizeOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "RandomResizeOp";
 
  private:
   std::mt19937 random_generator_;

@@ -36,11 +36,13 @@ class TruncateSequencePairOp : public TensorOp {
 
   ~TruncateSequencePairOp() override = default;
 
-  void Print(std::ostream &out) const override { out << "TruncateSequencePairOp"; }
+  void Print(std::ostream &out) const override { out << op_name; }
 
   Status Compute(const TensorRow &input, TensorRow *output) override;
 
-  std::string Name() const override { return kTruncateSequencePairOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "TruncateSequencePairOp";
 
  private:
   dsize_t max_length_;

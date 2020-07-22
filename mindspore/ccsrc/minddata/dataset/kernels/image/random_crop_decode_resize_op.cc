@@ -21,6 +21,7 @@
 
 namespace mindspore {
 namespace dataset {
+
 RandomCropDecodeResizeOp::RandomCropDecodeResizeOp(int32_t target_height, int32_t target_width, float scale_lb,
                                                    float scale_ub, float aspect_lb, float aspect_ub,
                                                    InterpolationMode interpolation, int32_t max_iter)

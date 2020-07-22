@@ -44,11 +44,13 @@ class RandomHorizontalFlipOp : public TensorOp {
     return out;
   }
 
-  void Print(std::ostream &out) const override { out << "RandomHorizontalFlipOp"; }
+  void Print(std::ostream &out) const override { out << op_name; }
 
   Status Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) override;
 
-  std::string Name() const override { return kRandomHorizontalFlipOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "RandomHorizontalFlipOp";
 
  private:
   std::mt19937 rnd_;

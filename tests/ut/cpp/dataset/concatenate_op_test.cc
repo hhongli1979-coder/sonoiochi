@@ -27,7 +27,7 @@ class MindDataTestConcatenateOp : public UT::Common {
   MindDataTestConcatenateOp() {}
 };
 
-TEST_F(MindDataTestConcatenateOp, TestOp) {
+TEST_F(MindDataTestConcatenateOp, TestOp1) {
   MS_LOG(INFO) << "Doing MindDataTestConcatenate-TestOp.";
   uint64_t labels[3] = {1, 1, 2};
   TensorShape shape({3});
@@ -52,15 +52,9 @@ TEST_F(MindDataTestConcatenateOp, TestOp) {
   EXPECT_TRUE(s.IsOk());
   ASSERT_TRUE(output->shape() == expected->shape());
   ASSERT_TRUE(output->type() == expected->type());
+  EXPECT_EQ(op->Name(), "ConcatenateOp");
   MS_LOG(DEBUG) << *output << std::endl;
   MS_LOG(DEBUG) << *expected << std::endl;
 
   ASSERT_TRUE(*output == *expected);
-
-  //  std::vector<TensorShape> inputs = {TensorShape({3})};
-  //  std::vector<TensorShape> outputs = {};
-  //  s = op->OutputShape(inputs, outputs);
-  //  EXPECT_TRUE(s.IsOk());
-  //  ASSERT_TRUE(outputs[0] == TensorShape{6});
-  //  MS_LOG(INFO) << "MindDataTestConcatenateOp-TestOp end.";
 }

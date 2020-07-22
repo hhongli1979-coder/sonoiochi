@@ -50,13 +50,16 @@ class ResizeOp : public TensorOp {
 
   ~ResizeOp() override = default;
 
-  void Print(std::ostream &out) const override { out << "ResizeOp: " << size1_ << " " << size2_; }
+  void Print(std::ostream &out) const override { out << op_name << ": " << size1_ << " " << size2_; }
 
   Status Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) override;
   Status OutputShape(const std::vector<TensorShape> &inputs, std::vector<TensorShape> &outputs) override;
 
-  std::string Name() const override { return kResizeOp; }
+  std::string Name() override { return op_name; }
 
+  static constexpr char op_name[] = "ResizeOp";
+
+ private:
  protected:
   int32_t size1_;
   int32_t size2_;
