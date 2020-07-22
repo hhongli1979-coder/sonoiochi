@@ -60,9 +60,7 @@ class AnfImporterFromProtobuf : public AnfImporter {
   bool ObtainCNodeAttrInTypeForm(const PrimitivePtr &prim,
                                  const std::string &attr_name,
                                  const onnx::TensorProto &attr_tensor);
-  ValuePtr ObtainCNodeAttrInScalarForm(const PrimitivePtr &prim,
-                                   const std::string &attr_name,
-                                   const onnx::TensorProto &attr_tensor);
+  ValuePtr ObtainCNodeAttrInScalarForm(onnx::TensorProto &attr_tensor);
   bool ObtainCNodeAttrInTensorForm(const PrimitivePtr &prim,
                                    const std::string &attr_name,
                                    const onnx::TensorProto &attr_tensor);

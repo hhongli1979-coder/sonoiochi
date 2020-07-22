@@ -370,7 +370,7 @@ bool AnfImporterFromProtobuf::GetAttrValueForCNode(const PrimitivePtr &prim, con
               return ObtainCNodeAttrInTypeForm(prim, attr_name, attr_tensor);
           }
           case FORM_PARSE_SCALAR: {
-              auto res = ObtainCNodeAttrInScalarForm(prim, attr_name, attr_tensor);
+              auto res = ObtainCNodeAttrInScalarForm(attr_tensor);
               kv.insert(std::pair<string, ValuePtr>(attr_tensor.name(), res));
               break;
           }
