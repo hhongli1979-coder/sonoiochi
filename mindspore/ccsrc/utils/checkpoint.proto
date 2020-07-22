@@ -16,6 +16,14 @@
 
 syntax = "proto2";
 
+/**
+// Can add global fields here, such ad model type.
+message Checkpoint_Info{
+}
+*/
+
+
+// Used to store parameter values, don't add any global filed here.
 message Checkpoint {
     message Value {
         required string tag = 1;
