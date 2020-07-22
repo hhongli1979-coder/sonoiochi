@@ -81,6 +81,10 @@ class OpenCLWrapper {
   using clReleaseEventFunc = cl_int (*)(cl_event);
   using clEnqueueWriteBufferFunc = cl_int (*)(cl_command_queue, cl_mem, cl_bool, size_t, size_t, const void *, cl_uint,
                                               const cl_event *, cl_event *);
+  using clEnqueueWriteImageFunc = cl_int (*)(cl_command_queue, cl_mem, cl_bool, const size_t *, const size_t *, size_t,
+                                             size_t, const void *, cl_uint, const cl_event *, cl_event *);
+  using clEnqueueReadImageFunc = cl_int (*)(cl_command_queue, cl_mem, cl_bool, const size_t *, const size_t *, size_t,
+                                            size_t, void *, cl_uint, const cl_event *, cl_event *);
   using clEnqueueReadBufferFunc = cl_int (*)(cl_command_queue, cl_mem, cl_bool, size_t, size_t, void *, cl_uint,
                                              const cl_event *, cl_event *);
   using clGetProgramBuildInfoFunc = cl_int (*)(cl_program, cl_device_id, cl_program_build_info, size_t, void *,
@@ -180,6 +184,8 @@ class OpenCLWrapper {
   CL_DEFINE_FUNC_PTR(clGetProgramBuildInfo);
   CL_DEFINE_FUNC_PTR(clEnqueueReadBuffer);
   CL_DEFINE_FUNC_PTR(clEnqueueWriteBuffer);
+  CL_DEFINE_FUNC_PTR(clEnqueueWriteImage);
+  CL_DEFINE_FUNC_PTR(clEnqueueReadImage);
   CL_DEFINE_FUNC_PTR(clWaitForEvents);
   CL_DEFINE_FUNC_PTR(clReleaseEvent);
   CL_DEFINE_FUNC_PTR(clCreateContext);

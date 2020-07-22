@@ -49,8 +49,8 @@ int SoftmaxOpenCLKernel::Run() {
   lite::OpenCLAllocator *allocator = dynamic_cast<lite::OpenCLAllocator *>(ocl_runtime->GetAllocator());
 
   // global and local workers
-  const uint32_t grid_x = inputs_[0]->shape()[2]; // W
-  const uint32_t grid_y = inputs_[0]->shape()[1]; // H
+  const uint32_t grid_x = inputs_[0]->shape()[2];  // W
+  const uint32_t grid_y = inputs_[0]->shape()[1];  // H
   const uint32_t grid_z = 1;
   std::vector<size_t> global = {grid_x, grid_y, grid_z};
   std::vector<size_t> local = {1, 1, 1};
@@ -58,11 +58,11 @@ int SoftmaxOpenCLKernel::Run() {
   // input and output
   cl::Buffer *input = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(inputs_[0]->Data()));
   cl::Buffer *output = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(outputs_[0]->Data()));
-  cl_int4 input_size = {inputs_[0]->shape()[0], inputs_[0]->shape()[1],
-                        inputs_[0]->shape()[2], inputs_[0]->shape()[3]};
-  kernel_.setArg(0, *input);
-  kernel_.setArg(1, *output);
-  kernel_.setArg(2, input_size);
+  cl_int4 input_size = {inputs_[0]->shape()[0], inputs_[0]->shape()[1], inputs_[0]->shape()[2], inputs_[0]->shape()[3]};
+  int arg_idx = 0;
+  ocl_runtime->SetKernelArg(kernel_, arg_idx++, *input);
+  ocl_runtime->SetKernelArg(kernel_, arg_idx++, *output);
+  ocl_runtime->SetKernelArg(kernel_, arg_idx++, input_size);
 
   // run opengl kernel
   ocl_runtime->RunKernel(kernel_, global, local, nullptr);
@@ -71,21 +71,19 @@ int SoftmaxOpenCLKernel::Run() {
 }
 
 kernel::LiteKernel *OpenCLSoftMaxKernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                 const std::vector<tensor::Tensor *> &outputs,
-                                                 OpParameter *opParameter,
-                                                 const lite::Context *ctx,
-                                                 const kernel::KernelKey &desc) {
+                                               const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                               const lite::Context *ctx, const kernel::KernelKey &desc) {
   auto *kernel = new SoftmaxOpenCLKernel((OpParameter *)opParameter, inputs, outputs);
   if (inputs[0]->shape()[0] > 1) {
-      MS_LOG(ERROR) << "Init `Softmax` kernel failed: Unsupported multi-batch.";
+    MS_LOG(ERROR) << "Init `Softmax` kernel failed: Unsupported multi-batch.";
   }
   auto ret = kernel->Init();
-    if (0 != ret) {
-        MS_LOG(ERROR) << "Init `Softmax` kernel failed!";
-        delete kernel;
-        return nullptr;
-    }
-    return kernel;
+  if (0 != ret) {
+    MS_LOG(ERROR) << "Init `Softmax` kernel failed!";
+    delete kernel;
+    return nullptr;
+  }
+  return kernel;
 }
 
 REG_KERNEL(kGPU, PrimitiveType_SoftMax, OpenCLSoftMaxKernelCreator)

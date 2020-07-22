@@ -53,7 +53,8 @@ void InitMaxPoolingParam(PoolingParameter *param) {
   param->pad_l_ = 0;
   param->pad_r_ = 0;
 
-  param->max_pooling_ = true;
+    param->avg_pooling_ = false;
+    param->max_pooling_ = true;
 }
 
 TEST_F(TestMaxPoolingOpenCL, MaxPoolFp32) {
@@ -76,9 +77,9 @@ TEST_F(TestMaxPoolingOpenCL, MaxPoolFp32) {
   std::vector<tensor::Tensor *> outputs{tensor_out};
 
   MS_LOG(INFO) << "create OpenCL Kernel";
-  auto *maxpooling_kernel = new PoolingOpenCLKernel(reinterpret_cast<OpParameter *>(param), inputs, outputs);
-  maxpooling_kernel->Init();
-  std::vector<LiteKernel *> kernels{maxpooling_kernel};
+  auto *pooling_kernel = new PoolingOpenCLKernel(reinterpret_cast<OpParameter *>(param), inputs, outputs);
+  pooling_kernel->Init();
+  std::vector<LiteKernel *> kernels{pooling_kernel};
 
   MS_LOG(INFO) << "create SubGraphOpenCLKernel";
   auto *pGraph = new SubGraphOpenCLKernel(inputs, outputs, kernels, kernels, kernels);
@@ -89,7 +90,7 @@ TEST_F(TestMaxPoolingOpenCL, MaxPoolFp32) {
   for (auto &tensor_file : tensor_map) {
     auto tensor = tensor_file;
     size_t size = tensor->Size();
-    const float data[16] = {4.5f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f,
+    const float data[16] = {8.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f,
                             8.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f};
     memcpy(tensor->Data(), data, size);
   }
@@ -97,7 +98,7 @@ TEST_F(TestMaxPoolingOpenCL, MaxPoolFp32) {
   MS_LOG(INFO) << "pGraph->Run()";
   pGraph->Run();
 
-  MS_LOG(INFO) << "==================output data=================";
+  MS_LOG(INFO) << "\n==================output data=================";
   float *output_data = reinterpret_cast<float *>(tensor_out->Data());
   printf("output:");
   for (int i = 0; i < 4; i++) {

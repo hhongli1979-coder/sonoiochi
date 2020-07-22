@@ -79,6 +79,7 @@ endif()
 
 set(TEST_OPENCL_KERNEL_SRC
         ${LITE_DIR}/src/backend/opencl/subgraph_opencl_kernel.cc
+        ${LITE_DIR}/src/backend/opencl/utils.cc
         ${LITE_DIR}/src/backend/opencl/kernel/arithmetic.cc
         ${LITE_DIR}/src/backend/opencl/kernel/convolution.cc
         ${LITE_DIR}/src/backend/opencl/kernel/depthwise_conv2d.cc
