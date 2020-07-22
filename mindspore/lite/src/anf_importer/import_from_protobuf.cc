@@ -64,7 +64,7 @@ static std::unordered_map<int, TypeId> kDefaultValueSwitchMap{
         {onnx::TensorProto_DataType_STRING, kObjectTypeString},
 };
 
-std::shared_ptr<ValueTuple> ParserScalarAttrValue(const PrimitivePtr &prim, const std::string &attr_name, const std::unordered_map <string, ValuePtr> &kv) {
+std::shared_ptr<ValueTuple> ParserScalarAttrValue(const std::string &attr_name, const std::unordered_map <string, ValuePtr> &kv) {
     std::string str = attr_name;
     auto replace = [&](const string &orgStr, const string &newStr) {
         std::string::size_type pos(0);
@@ -197,9 +197,7 @@ if (attr_value_vec.size() == 1) {                                               
 #endif
 
 #define PARSE_ONNXATTR_IN_SCALAR_FORM(type, valuetype)                                                \
-ValuePtr ParseAttrInScalar_##type##_##valuetype(const PrimitivePtr &prim, const std::string &attr_name, \
-                                          const onnx::TensorProto &attr_tensor) {                 \
-MS_EXCEPTION_IF_NULL(prim);                                                                       \
+ValuePtr ParseAttrInScalar_##type##_##valuetype(const onnx::TensorProto &attr_tensor) {                 \
 if (attr_tensor.type##_data_size() == 1) {                                                        \
   auto value = static_cast<valuetype>(attr_tensor.type##_data(0));                                \
   return MakeValue<valuetype>(value);                                                              \
@@ -309,31 +307,29 @@ bool AnfImporterFromProtobuf::ObtainCNodeAttrInTypeForm(const PrimitivePtr &prim
   return true;
 }
 
-ValuePtr AnfImporterFromProtobuf::ObtainCNodeAttrInScalarForm(const PrimitivePtr &prim, const std::string &attr_name,
-                                                const onnx::TensorProto &attr_tensor) {
-  MS_EXCEPTION_IF_NULL(prim);
+ValuePtr AnfImporterFromProtobuf::ObtainCNodeAttrInScalarForm(const onnx::TensorProto &attr_tensor) {
   const int attr_tensor_type = attr_tensor.data_type();
   switch (attr_tensor_type) {
     case onnx::TensorProto_DataType_STRING: {
-      return ParseAttrInScalar_string_string(prim, attr_name, attr_tensor);
+      return ParseAttrInScalar_string_string(attr_tensor);
     }
     case onnx::TensorProto_DataType_INT32: {
-      return ParseAttrInScalar_int32_int32(prim, attr_name, attr_tensor);
+      return ParseAttrInScalar_int32_int32(attr_tensor);
     }
     case onnx::TensorProto_DataType_INT64: {
-      return ParseAttrInScalar_int64_int64(prim, attr_name, attr_tensor);
+      return ParseAttrInScalar_int64_int64(attr_tensor);
     }
     case onnx::TensorProto_DataType_UINT64: {
-      return ParseAttrInScalar_uint64_uint64(prim, attr_name, attr_tensor);
+      return ParseAttrInScalar_uint64_uint64(attr_tensor);
     }
     case onnx::TensorProto_DataType_FLOAT: {
-      return ParseAttrInScalar_float_float(prim, attr_name, attr_tensor);
+      return ParseAttrInScalar_float_float(attr_tensor);
     }
     case onnx::TensorProto_DataType_DOUBLE: {
-      return ParseAttrInScalar_double_double(prim, attr_name, attr_tensor);
+      return ParseAttrInScalar_double_double(attr_tensor);
     }
     case onnx::TensorProto_DataType_BOOL: {
-      return ParseAttrInScalar_int32_bool(prim, attr_name, attr_tensor);
+      return ParseAttrInScalar_int32_bool(attr_tensor);
     }
     default:
       MS_LOG(ERROR) << "Obtain attr in scalar-form has not support input type: " << attr_tensor_type;
@@ -391,7 +387,7 @@ bool AnfImporterFromProtobuf::GetAttrValueForCNode(const PrimitivePtr &prim, con
       std::unordered_map<std::string, ValuePtr>::iterator iter = kv.begin();
       prim->AddAttr(attr_name, iter->second);
     } else {
-      auto res = ParserScalarAttrValue(prim, ref_attr_name, kv);
+      auto res = ParserScalarAttrValue(ref_attr_name, kv);
       prim->AddAttr(attr_name, res);
     }
   }
@@ -421,52 +417,52 @@ bool AnfImporterFromProtobuf::ObtainValueNodeInTensorForm(const std::string &val
   return true;
 }
 
-bool AnfImporterFromProtobuf::ObtainValueNodeInScalarForm(const std::string &value_node_name,
-                                                const onnx::TensorProto &attr_tensor) {
-  const int attr_tensor_type = attr_tensor.data_type();
-  ValuePtr value_ptr = nullptr;
-  switch (attr_tensor_type) {
-    case onnx::TensorProto_DataType_INT32: {
-      std::vector<int32> add_data;
-      for (int i = 0; i < attr_tensor.int32_data_size(); ++i) {
-        add_data.push_back(attr_tensor.int32_data(i));
-      }
-      if (add_data.size() == 1) {
-        value_ptr = MakeValue(add_data[0]);
-      } else if (!add_data.empty()) {
-        value_ptr = MakeValue<std::vector<int32>>(add_data);
-      }
-      break;
-    }
-    case onnx::TensorProto_DataType_FLOAT: {
-      std::vector<float> add_data;
-      for (int i = 0; i < attr_tensor.float_data_size(); ++i) {
-        add_data.push_back(attr_tensor.float_data(i));
-      }
-
-      if (add_data.size() == 1) {
-        value_ptr = MakeValue(add_data[0]);
-      } else if (!add_data.empty()) {
-        value_ptr = MakeValue<std::vector<float>>(add_data);
-      }
-      break;
-    }
-    case onnx::TensorProto_DataType_UNDEFINED: {
-      std::vector<ValuePtr> elems;
-      value_ptr = std::make_shared<ValueTuple>(elems);
-      break;
-    }
-    default:
-      MS_LOG(ERROR) << "Obtain attr in scalar-form has not support input type: " << attr_tensor_type;
-      return false;
-  }
-  auto new_value_node = NewValueNode(value_ptr);
-  MS_EXCEPTION_IF_NULL(new_value_node);
-  new_value_node->set_abstract(value_ptr->ToAbstract());
-  anfnode_build_map_[value_node_name] = new_value_node;
-
-  return true;
-}
+//bool AnfImporterFromProtobuf::ObtainValueNodeInScalarForm(const std::string &value_node_name,
+//                                                const onnx::TensorProto &attr_tensor) {
+//  const int attr_tensor_type = attr_tensor.data_type();
+//  ValuePtr value_ptr = nullptr;
+//  switch (attr_tensor_type) {
+//    case onnx::TensorProto_DataType_INT32: {
+//      std::vector<int32> add_data;
+//      for (int i = 0; i < attr_tensor.int32_data_size(); ++i) {
+//        add_data.push_back(attr_tensor.int32_data(i));
+//      }
+//      if (add_data.size() == 1) {
+//        value_ptr = MakeValue(add_data[0]);
+//      } else if (!add_data.empty()) {
+//        value_ptr = MakeValue<std::vector<int32>>(add_data);
+//      }
+//      break;
+//    }
+//    case onnx::TensorProto_DataType_FLOAT: {
+//      std::vector<float> add_data;
+//      for (int i = 0; i < attr_tensor.float_data_size(); ++i) {
+//        add_data.push_back(attr_tensor.float_data(i));
+//      }
+//
+//      if (add_data.size() == 1) {
+//        value_ptr = MakeValue(add_data[0]);
+//      } else if (!add_data.empty()) {
+//        value_ptr = MakeValue<std::vector<float>>(add_data);
+//      }
+//      break;
+//    }
+//    case onnx::TensorProto_DataType_UNDEFINED: {
+//      std::vector<ValuePtr> elems;
+//      value_ptr = std::make_shared<ValueTuple>(elems);
+//      break;
+//    }
+//    default:
+//      MS_LOG(ERROR) << "Obtain attr in scalar-form has not support input type: " << attr_tensor_type;
+//      return false;
+//  }
+//  auto new_value_node = NewValueNode(value_ptr);
+//  MS_EXCEPTION_IF_NULL(new_value_node);
+//  new_value_node->set_abstract(value_ptr->ToAbstract());
+//  anfnode_build_map_[value_node_name] = new_value_node;
+//
+//  return true;
+//}
 
 bool AnfImporterFromProtobuf::ObtainValueNodeInTypeForm(const std::string &value_node_name,
                                               const onnx::TensorProto &attr_tensor) {
@@ -482,18 +478,60 @@ bool AnfImporterFromProtobuf::ObtainValueNodeInTypeForm(const std::string &value
   return true;
 }
 
-bool AnfImporterFromProtobuf::GetAttrValueForValueNode(const std::string &ref_attr_name, const std::string &value_node_name,
-                                             const onnx::TensorProto &attr_tensor) {
-  if (std::string::npos != ref_attr_name.find("scalar:")) {
-    return ObtainValueNodeInScalarForm(value_node_name, attr_tensor);
-  } else if (std::string::npos != ref_attr_name.find("type:")) {
-    return ObtainValueNodeInTypeForm(value_node_name, attr_tensor);
-  } else if (std::string::npos !=  ref_attr_name.find("tensor:")) {
-    return ObtainValueNodeInTensorForm(value_node_name, attr_tensor);
-  } else {
-    MS_LOG(ERROR) << "Parse ref_attr_name string not find key string";
-    return false;
+bool AnfImporterFromProtobuf::GetAttrValueForValueNode(const std::string &value_node_name,
+                                             const onnx::AttributeProto &attr_proto) {
+    const std::string &attr_name = attr_proto.name();
+    if (!attr_proto.has_ref_attr_name()) {
+      MS_LOG(ERROR) << "CNode parse attr type has no ref_attr_name";
+      return false;
+    }
+    const std::string &ref_attr_name = attr_proto.ref_attr_name();
+    string type;
+    std::size_t pos(0) ;
+    if ((pos = ref_attr_name.find("scalar:")) != std::string::npos) {
+      type = ref_attr_name.substr(pos, string("scalar:").length()-1);
+    } else if ((pos = ref_attr_name.find("type：")) != std::string::npos) {
+      type = ref_attr_name.substr(pos, string("type：").length()-1);
+    } else if ((pos = ref_attr_name.find("tensor：")) != std::string::npos) {
+      type = ref_attr_name.substr(pos, string("tensor：").length()-1);
+    }
+    std::unordered_map <std::string, ValuePtr> kv;
+    for(int i=0; i<attr_proto.tensors_size(); i++) {
+      const onnx::TensorProto &attr_tensor = attr_proto.tensors(i);
+      auto attr_name = attr_tensor.name();
+      switch (kParseTypeSwitchMap[type]) {
+        case FORM_PARSE_TYPE: {
+          return ObtainValueNodeInTypeForm(value_node_name, attr_tensor);
+        }
+        case FORM_PARSE_SCALAR: {
+          auto res = ObtainCNodeAttrInScalarForm(attr_tensor);
+          kv.insert(std::pair<string, ValuePtr>(attr_tensor.name(), res));
+          break;
+        }
+        case FORM_PARSE_TENSOR: {
+          return ObtainValueNodeInTensorForm(value_node_name, attr_tensor);
+        }
+        default:
+          MS_LOG(ERROR) << "parse attr type don't support input of ref_attr_name";
+          return false;
+      }
+    }
+
+    ValueNodePtr new_value_node;
+    if(kParseTypeSwitchMap[type] == FORM_PARSE_SCALAR) {
+      if(kv.size() == 1) {
+        std::unordered_map<std::string, ValuePtr>::iterator iter = kv.begin();
+        new_value_node = NewValueNode(iter->second);
+        new_value_node->set_abstract(iter->second->ToAbstract());
+      } else {
+        auto value_ptr = ParserScalarAttrValue(ref_attr_name, kv);
+        new_value_node = NewValueNode(value_ptr);
+        new_value_node->set_abstract(value_ptr->ToAbstract());
+      }
+    }
+    anfnode_build_map_[value_node_name] = new_value_node;
   }
+  return true;
 }
 
 bool AnfImporterFromProtobuf::BuildValueNodeForFuncGraph(const onnx::NodeProto &node_proto) {
@@ -503,10 +541,7 @@ bool AnfImporterFromProtobuf::BuildValueNodeForFuncGraph(const onnx::NodeProto &
     MS_LOG(ERROR) << "parse ValueNode  don't have ref_attr_name";
     return false;
   }
-  const std::string &ref_attr_name = attr_proto.ref_attr_name();
-  const onnx::TensorProto &attr_tensor = attr_proto.t();
-
-  return GetAttrValueForValueNode(ref_attr_name, value_node_name, attr_tensor);
+  return GetAttrValueForValueNode(value_node_name, attr_tensor);
 }
 
 std::unordered_map<std::string, abstract::AbstractBasePtr> AnfImporterFromProtobuf::GetAbstractForCNode(const onnx::AttributeProto &attr_proto) {
