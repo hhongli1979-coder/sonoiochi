@@ -47,22 +47,22 @@ void Convolution3x3Int8CPUKernel::InitTmpBuffer() {
   int oc4 = UP_DIV(conv_param_->output_channel_, C4NUM);
 
   size_t tile_buffer_size = thread_count_ * TILE_NUM * 16 * ic8 * C8NUM * sizeof(int16_t);
-  tile_buffer_ = reinterpret_cast<int16_t *>(ctx_->allocator->Malloc(tile_buffer_size));
+  tile_buffer_ = reinterpret_cast<int16_t *>(malloc(tile_buffer_size));
   memset(tile_buffer_, 0, tile_buffer_size);
 
   size_t block_unit_buffer_size = thread_count_ * 4 * 4 * C8NUM * sizeof(int16_t);
-  block_unit_buffer_ = reinterpret_cast<int16_t *>(ctx_->allocator->Malloc(block_unit_buffer_size));
+  block_unit_buffer_ = reinterpret_cast<int16_t *>(malloc(block_unit_buffer_size));
   memset(block_unit_buffer_, 0, block_unit_buffer_size);
 
   size_t tmp_dst_buffer_size = thread_count_ * TILE_NUM * 16 * oc4 * C4NUM * sizeof(int32_t);
-  tmp_dst_buffer_ = reinterpret_cast<int32_t *>(ctx_->allocator->Malloc(tmp_dst_buffer_size));
+  tmp_dst_buffer_ = reinterpret_cast<int32_t *>(malloc(tmp_dst_buffer_size));
   memset(tmp_dst_buffer_, 0, tmp_dst_buffer_size);
 
   int output_batch = conv_param_->output_batch_;
   int output_w = conv_param_->output_w_;
   int output_h = conv_param_->output_h_;
   size_t tmp_out_size = oc4 * C4NUM * output_batch * output_w * output_h * sizeof(uint8_t);
-  tmp_out_ = reinterpret_cast<uint8_t *>(ctx_->allocator->Malloc(tmp_out_size));
+  tmp_out_ = reinterpret_cast<uint8_t *>(malloc(tmp_out_size));
   memset(tmp_out_, 0, tmp_out_size);
 }
 

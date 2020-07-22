@@ -51,15 +51,15 @@ void Convolution3x3CPUKernel::InitTmpBuffer() {
   int k_plane = 16;
   // todo
   size_t tile_buffer_size = thread_count_ * TILE_NUM * k_plane * iC4 * C4NUM * sizeof(float);
-  tile_buffer_ = reinterpret_cast<float *>(ctx_->allocator->Malloc(tile_buffer_size));
+  tile_buffer_ = reinterpret_cast<float *>(malloc(tile_buffer_size));
   memset(tile_buffer_, 0, tile_buffer_size);
 
   size_t block_unit_buffer_size = thread_count_ * k_plane * C4NUM * sizeof(float);
-  block_unit_buffer_ = reinterpret_cast<float *>(ctx_->allocator->Malloc(block_unit_buffer_size));
+  block_unit_buffer_ = reinterpret_cast<float *>(malloc(block_unit_buffer_size));
   memset(block_unit_buffer_, 0, block_unit_buffer_size);
 
   size_t tmp_dst_buffer_size = thread_count_ * TILE_NUM * k_plane * oC4 * C4NUM * sizeof(float);
-  tmp_dst_buffer_ = reinterpret_cast<float *>(ctx_->allocator->Malloc(tmp_dst_buffer_size));
+  tmp_dst_buffer_ = reinterpret_cast<float *>(malloc(tmp_dst_buffer_size));
   memset(tmp_dst_buffer_, 0, tmp_dst_buffer_size);
 }
 

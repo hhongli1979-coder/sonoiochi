@@ -52,20 +52,20 @@ void Convolution3x3FP16CPUKernel::InitTmpBuffer() {
   // todo
   int k_plane = 36;
   size_t tile_buffer_size = thread_count_ * tile_num * k_plane * iC4 * C4NUM * sizeof(float16_t);
-  tile_buffer_ = reinterpret_cast<float16_t *>(ctx_->allocator->Malloc(tile_buffer_size));
+  tile_buffer_ = reinterpret_cast<float16_t *>(malloc(tile_buffer_size));
   memset(tile_buffer_, 0, tile_buffer_size);
 
   size_t block_unit_buffer_size = thread_count_ * k_plane * C4NUM * sizeof(float16_t);
-  block_unit_buffer_ = reinterpret_cast<float16_t *>(ctx_->allocator->Malloc(block_unit_buffer_size));
+  block_unit_buffer_ = reinterpret_cast<float16_t *>(malloc(block_unit_buffer_size));
   memset(block_unit_buffer_, 0, block_unit_buffer_size);
 
   size_t tmp_dst_buffer_size = thread_count_ * tile_num * k_plane * oC8 * C8NUM * sizeof(float16_t);
-  tmp_dst_buffer_ = reinterpret_cast<float16_t *>(ctx_->allocator->Malloc(tmp_dst_buffer_size));
+  tmp_dst_buffer_ = reinterpret_cast<float16_t *>(malloc(tmp_dst_buffer_size));
   memset(tmp_dst_buffer_, 0, tmp_dst_buffer_size);
 
   size_t tmp_out_size = oC8 * C8NUM * conv_param_->output_batch_ * conv_param_->output_h_ * conv_param_->output_w_ *
                         tile_num * sizeof(float16_t);
-  tmp_out_ = reinterpret_cast<float16_t *>(ctx_->allocator->Malloc(tmp_out_size));
+  tmp_out_ = reinterpret_cast<float16_t *>(malloc(tmp_out_size));
   memset(tmp_out_, 0, tmp_out_size);
 }
 

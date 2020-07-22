@@ -51,12 +51,6 @@ int Conv1x1Fp32(const float *input_data, const float *weight_data, float *output
                 StrassenMatMulParameter matmul_param);
 
 // fp32 convolution winograd
-// todo
-// void ConvWinogardFp32(float *trans_input, float *input_data, float *trans_weight, const float *bias_data,
-//                      float *gemm_out, float *output_data, float *tmp_out_data, float *tmp_data,
-//                      float *insufficient_tmp_data, ConvParameter *conv_param,
-//                      InputTransFucParam *input_trans_func_param, OutputTransFucParam *out_trans_func_param,
-//                      InputTransformUnitFunc input_trans_func, OutputTransformUnitFunc output_trans_func);
 void ConvWinogardFp32(float *input_data, float *trans_weight, const float *bias_data, float *output_data,
                       TmpBufferAddress *buffer_list, int task_id, ConvParameter *conv_param,
                       InputTransformUnitFunc input_trans_func, OutputTransformUnitFunc output_trans_func);

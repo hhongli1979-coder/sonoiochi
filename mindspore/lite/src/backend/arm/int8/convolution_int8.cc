@@ -79,13 +79,13 @@ void ConvolutionInt8CPUKernel::InitTmpBuffer() {
 
   packed_input_ = reinterpret_cast<int8_t *>(malloc(conv_param_->input_batch_ * packed_input_size));
   memset(packed_input_, 0, conv_param_->input_batch_ * packed_input_size);
-  input_sum_ = reinterpret_cast<int32_t *>(ctx_->allocator->Malloc(tile_n * thread_count_ * sizeof(int32_t)));
+  input_sum_ = reinterpret_cast<int32_t *>(malloc(tile_n * thread_count_ * sizeof(int32_t)));
   memset(input_sum_, 0, tile_n * thread_count_ * sizeof(int32_t));
   size_t tmp_dst_size = thread_count_ * tile_n * conv_param_->output_channel_ * sizeof(int32_t);
-  tmp_dst_ = reinterpret_cast<int32_t *>(ctx_->allocator->Malloc(tmp_dst_size));
+  tmp_dst_ = reinterpret_cast<int32_t *>(malloc(tmp_dst_size));
   memset(tmp_dst_, 0, tmp_dst_size);
 
-  tmp_out_ = reinterpret_cast<uint8_t *>(ctx_->allocator->Malloc(tile_n * conv_param_->output_channel_));
+  tmp_out_ = reinterpret_cast<uint8_t *>(malloc(tile_n * conv_param_->output_channel_));
 }
 
 int ConvolutionInt8CPUKernel::Init() {
