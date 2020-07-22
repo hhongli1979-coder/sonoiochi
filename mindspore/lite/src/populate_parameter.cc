@@ -101,11 +101,12 @@ PoolingParameter *PopulatePoolingParam(const lite::Primitive *primitive) {
   parameter->window_w_ = pooling_primitive->windowW();
   parameter->window_h_ = pooling_primitive->windowH();
   // todo format
-  auto pad_mode = pooling_primitive->padMode();
-  parameter->pad_u_ = pooling_primitive->padUp();
-  parameter->pad_d_ = pooling_primitive->padDown();
-  parameter->pad_l_ = pooling_primitive->padLeft();
-  parameter->pad_r_ = pooling_primitive->padRight();
+  auto pooling_lite_primitive = (lite::Pooling *)primitive;
+  MS_ASSERT(nullptr != pooling_lite_primitive);
+  parameter->pad_u_ = pooling_lite_primitive->PadUp();
+  parameter->pad_d_ = pooling_lite_primitive->PadDown();
+  parameter->pad_l_ = pooling_lite_primitive->PadLeft();
+  parameter->pad_r_ = pooling_lite_primitive->PadRight();
   parameter->stride_w_ = pooling_primitive->strideW();
   parameter->stride_h_ = pooling_primitive->strideH();
 
@@ -172,13 +173,14 @@ ConvParameter *PopulateConvParameter(const lite::Primitive *primitive) {
   parameter->stride_h_ = conv_primitive->strideH();
   parameter->stride_w_ = conv_primitive->strideW();
 
-  auto pad_mode = conv_primitive->padMode();
-  parameter->pad_u_ = conv_primitive->padLeft();
-  parameter->pad_d_ = conv_primitive->padDown();
-  parameter->pad_l_ = conv_primitive->padLeft();
-  parameter->pad_r_ = conv_primitive->padRight();
-  parameter->pad_h_ = conv_primitive->padUp();
-  parameter->pad_w_ = conv_primitive->padLeft();
+  auto conv2d_lite_primitive = (lite::Conv2D *)primitive;
+  MS_ASSERT(nullptr != conv2d_lite_primitive);
+  parameter->pad_u_ = conv2d_lite_primitive->PadUp();
+  parameter->pad_d_ = conv2d_lite_primitive->PadDown();
+  parameter->pad_l_ = conv2d_lite_primitive->PadLeft();
+  parameter->pad_r_ = conv2d_lite_primitive->PadRight();
+  parameter->pad_h_ = conv2d_lite_primitive->PadUp();
+  parameter->pad_w_ = conv2d_lite_primitive->PadLeft();
   parameter->dilation_h_ = conv_primitive->dilateH();
   parameter->dilation_w_ = conv_primitive->dilateW();
   auto act_type = conv_primitive->activationType();
@@ -213,10 +215,14 @@ ConvParameter *PopulateConvDwParameter(const lite::Primitive *primitive) {
   parameter->stride_w_ = conv_primitive->strideW();
 
   auto pad_mode = conv_primitive->padMode();
-
-  // todo pad up, down , left, right
-  parameter->pad_h_ = conv_primitive->padUp();
-  parameter->pad_w_ = conv_primitive->padLeft();
+  auto convdw_lite_primitive = (lite::DepthwiseConv2D *)primitive;
+  MS_ASSERT(nullptr != convdw_lite_primitive);
+  parameter->pad_u_ = convdw_lite_primitive->PadUp();
+  parameter->pad_d_ = convdw_lite_primitive->PadDown();
+  parameter->pad_l_ = convdw_lite_primitive->PadLeft();
+  parameter->pad_r_ = convdw_lite_primitive->PadRight();
+  parameter->pad_h_ = convdw_lite_primitive->PadUp();
+  parameter->pad_w_ = convdw_lite_primitive->PadLeft();
   parameter->dilation_h_ = conv_primitive->dilateH();
   parameter->dilation_w_ = conv_primitive->dilateW();
   auto act_type = conv_primitive->activationType();
@@ -246,11 +252,14 @@ ConvParameter *PopulateDeconvDwParameter(const lite::Primitive *primitive) {
   parameter->stride_h_ = conv_primitive->strideH();
   parameter->stride_w_ = conv_primitive->strideW();
 
-  auto pad_mode = conv_primitive->padMode();
-
-  // todo pad up, down , left, right
-  parameter->pad_h_ = conv_primitive->padUp();
-  parameter->pad_w_ = conv_primitive->padLeft();
+  auto deconvdw_lite_primitive = (lite::DeconvDepthwiseConv2D *)primitive;
+  MS_ASSERT(nullptr != deconvdw_lite_primitive);
+  parameter->pad_u_ = deconvdw_lite_primitive->PadUp();
+  parameter->pad_d_ = deconvdw_lite_primitive->PadDown();
+  parameter->pad_l_ = deconvdw_lite_primitive->PadLeft();
+  parameter->pad_r_ = deconvdw_lite_primitive->PadRight();
+  parameter->pad_h_ = deconvdw_lite_primitive->PadUp();
+  parameter->pad_w_ = deconvdw_lite_primitive->PadLeft();
   parameter->dilation_h_ = conv_primitive->dilateH();
   parameter->dilation_w_ = conv_primitive->dilateW();
   auto act_type = conv_primitive->activationType();
@@ -345,14 +354,14 @@ ArithmeticParameter *PopulateArithmetic(const lite::Primitive *primitive) {
     return nullptr;
   }
   parameter->op_parameter.type_ = primitive->Type();
-  parameter->broadcasting_ = ((lite::Arithmetic *)primitive)->broadcasting();
-  parameter->ndim_ = ((lite::Arithmetic *)primitive)->ndims();
+  parameter->broadcasting_ = ((lite::Arithmetic *)primitive)->Broadcasting();
+  parameter->ndim_ = ((lite::Arithmetic *)primitive)->NDims();
   auto tmp_shape = ((lite::Arithmetic *)primitive)->InShape0();
-  (void)memcpy(parameter->in_shape0_,static_cast<void*>(tmp_shape.data()),tmp_shape.size()*sizeof(int));
+  (void)memcpy(parameter->in_shape0_, static_cast<void *>(tmp_shape.data()), tmp_shape.size() * sizeof(int));
   tmp_shape = ((lite::Arithmetic *)primitive)->InShape1();
-  (void)memcpy(parameter->in_shape1_,static_cast<void*>(tmp_shape.data()),tmp_shape.size()*sizeof(int));
+  (void)memcpy(parameter->in_shape1_, static_cast<void *>(tmp_shape.data()), tmp_shape.size() * sizeof(int));
   tmp_shape = ((lite::Arithmetic *)primitive)->OutputShape();
-  (void)memcpy(parameter->out_shape_,static_cast<void*>(tmp_shape.data()),tmp_shape.size()*sizeof(int)); 
+  (void)memcpy(parameter->out_shape_, static_cast<void *>(tmp_shape.data()), tmp_shape.size() * sizeof(int));
   return parameter;
 }
 
@@ -541,7 +550,7 @@ TransposeParameter *PopulateTransposeParameter(const lite::Primitive *primitive)
   parameter->op_parameter_.type_ = primitive->Type();
   auto perm_vector_ = param->perm();
   int i = 0;
-  for (auto iter = perm_vector_->begin(); iter != perm_vector_->end(); iter++){
+  for (auto iter = perm_vector_->begin(); iter != perm_vector_->end(); iter++) {
     parameter->perm_[i++] = *iter;
   }
   parameter->num_axes_ = i;
@@ -750,7 +759,7 @@ BatchToSpaceParameter *PopulateBatchToSpaceParameter(const lite::Primitive *prim
   auto block_shape = param->blockShape();
   if (block_shape->size() != BATCH_TO_SPACE_BLOCK_SHAPE_SIZE) {
     MS_LOG(ERROR) << "batch_to_space blockShape size should be " << BATCH_TO_SPACE_BLOCK_SHAPE_SIZE;
-    return nullptr; 
+    return nullptr;
   }
 
   auto crops = param->crops();
