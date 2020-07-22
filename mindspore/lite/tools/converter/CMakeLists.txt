@@ -50,20 +50,6 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "${CMAKE_CURRENT_SOURCE_DIR}/anf_transform.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/graphdef_transform.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/optimizer.cc"
-        #"${SRC_DIR}/session/lite/anf_runtime_algorithm_extends.cc"
-        #"${SRC_DIR}/session/anf_runtime_algorithm.cc"
-        #"${SRC_DIR}/device/kernel_info.cc"
-        #"${SRC_DIR}/kernel/kernel_build_info.cc"
-        #"${SRC_DIR}/common/trans.cc"
-        #"${SRC_DIR}/session/kernel_graph.cc"
-        #${SRC_DIR}/common/lite/trans_extends.cc
-        #${SRC_DIR}/utils/lite/base_ref_utils.cc
-        #${SRC_DIR}/session/lite/anf_runtime_algorithm_extends.cc
-        #${SRC_DIR}/session/lite/session_basic_extends.cc
-        #${SRC_DIR}/session/session_basic.cc
-        #${SRC_DIR}/session/session_factory.cc
-        #${SRC_DIR}/device/kernel_runtime.cc
-        #${SRC_DIR}/device/lite/kernel_runtime_extends.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/ir/tensor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/pass/common/node_pass.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/pass/common/optimizer.cc
