@@ -21,11 +21,11 @@
 
 namespace mindspore::lite {
 int Rank::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
-  MS_EXCEPTION_IF_NULL(this->primitive);
+  MS_ASSERT(this->primitive != nullptr);
   auto input = inputs_.front();
-  MS_EXCEPTION_IF_NULL(input);
+  MS_ASSERT(input != nullptr);
   auto output = outputs_.front();
-  MS_EXCEPTION_IF_NULL(output);
+  MS_ASSERT(output != nullptr);
   std::vector<int> in_shape(1, 1);
   output->set_shape(in_shape);
   output->set_data_type(input->data_type());

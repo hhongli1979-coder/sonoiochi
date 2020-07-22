@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -34,7 +34,12 @@ int SubGraphOpenCLKernel::Init() {
   for (auto &tensor : inputs_) {
     void *data = allocator_->MapBuffer(tensor->Data(), CL_MAP_WRITE, nullptr, true);
     // It is required with coarse-grained SVM
-    tensor->SetData(data);
+    if (data != nullptr) {
+      tensor->SetData(data);
+    } else {
+      MS_LOG(ERROR) << "OpenCL kernel must use GPU buffer pointer, "
+                    << "please make sure that this buffer allocate by OpenCLAllocator!";
+    }
   }
   return 0;
 }

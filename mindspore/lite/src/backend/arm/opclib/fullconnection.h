@@ -39,11 +39,14 @@ extern "C" {
 #endif
 void MatMulFloatNeon64(const float *a, const float *b, float *c, const float *bias, float maxf, float minf, int depth,
                        int row, int col);
-void MS8x8Matmul(const float *a, const float *b, float *dst, const float *bias, int dep, int minf, int maxf);
 void RowMajor2Row8Major(float *src_ptr, float *dst_ptr, int row, int col);
 void RowMajor2Col8Major(float *src_ptr, float *dst_ptr, int row, int col);
 void RowCol8x8Major2RowMajor(float *src_ptr, float *dst_ptr, int row, int col);
-void fc(float *a_ptr, float *b_ptr, float *bias_ptr, float *dst_ptr, FullconnectionParameter *fc_param);
+
+void MatMulInt8(const int8_t *a, const int8_t *b, int32_t *c, int row8, int col8, int deep);
+void RowMajor2Row8Majorint8(int8_t *src_ptr, int8_t *dst_ptr, int row, int col);
+void RowMajor2Col8Majorint8(int8_t *src_ptr, int8_t *dst_ptr, int row, int col);
+void RowCol8x8Major2RowMajorint8(int8_t *src_ptr, int8_t *dst_ptr, int row, int col);
 #ifdef __cplusplus
 }
 #endif

@@ -21,12 +21,11 @@
 
 namespace mindspore::lite {
 int Split::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
+  MS_ASSERT(this->primitive != nullptr);
   auto input = inputs_.front();
-  MS_EXCEPTION_IF_NULL(input);
-  auto output = outputs_.front();
-  MS_EXCEPTION_IF_NULL(output);
+  MS_ASSERT(input != nullptr);
   auto spilt_prim = this->primitive->value_as_Split();
-  MS_EXCEPTION_IF_NULL(spilt_prim);
+  MS_ASSERT(spilt_prim != nullptr);
 
   int number_split = spilt_prim->numberSplit();
   int split_dim = spilt_prim->splitDim();

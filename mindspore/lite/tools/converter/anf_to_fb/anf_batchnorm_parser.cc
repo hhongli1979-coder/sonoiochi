@@ -16,7 +16,7 @@
 #include "anf_batchnorm_parser.h"
 #include "anf_node_parser_registry.h"
 #include "ir/func_graph.h"
-#include "ir/primitive_base.h"
+#include "ir/primitive.h"
 
 namespace mindspore::lite {
 int mindspore::lite::AnfBatchnormParser::Parse(mindspore::CNodePtr cnodePtr, schema::CNodeT *node,

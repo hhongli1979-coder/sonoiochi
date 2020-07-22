@@ -20,8 +20,8 @@
 #include "src/ir/tensor.h"
 
 namespace mindspore::lite {
-void Conv2D::ConvInferShape(int input_h, int input_w, int *output_h, int *output_w) const {
-  MS_EXCEPTION_IF_NULL(this->primitive);
+void Conv2D::ConvInferShape(int input_h, int input_w, int *output_h, int *output_w) {
+  MS_ASSERT(this->primitive != nullptr);
   auto conv2DPrim = this->primitive->value_as_Conv2D();
   int kernel_w = conv2DPrim->kernelW();
   int kernel_h = conv2DPrim->kernelH();
@@ -29,24 +29,32 @@ void Conv2D::ConvInferShape(int input_h, int input_w, int *output_h, int *output
   int stride_h = conv2DPrim->strideH();
   int dilate_w = conv2DPrim->dilateW();
   int dilate_h = conv2DPrim->dilateH();
-  int pad_w = conv2DPrim->padLeft();
-  int pad_h = conv2DPrim->padUp();
+  pad_l_ = conv2DPrim->padLeft();
+  pad_u_ = conv2DPrim->padUp();
+  pad_d_ = conv2DPrim->padDown();
+  pad_r_ = conv2DPrim->padRight();
 
   if (conv2DPrim->padMode() == schema::PadMode_SAME) {
     *output_w = std::ceil((float)input_w / (float)stride_w);
-    *output_h = std::ceil((float)(float)input_h / (float)stride_h);
+    *output_h = std::ceil((float)input_h / (float)stride_h);
+    auto pad_h_all = ((*output_h - 1) * stride_h + (kernel_h - 1) * dilate_h + 1 - input_h);
+    auto pad_w_all = ((*output_w - 1) * stride_w + (kernel_w - 1) * dilate_w + 1 - input_w);
+    pad_u_ = pad_h_all / 2;
+    pad_d_ = pad_h_all - pad_u_;
+    pad_l_ = pad_w_all / 2;
+    pad_r_ = pad_w_all - pad_l_;
   } else {
-    *output_w = std::ceil(((float)input_w + pad_w + pad_w - ((float)kernel_w - 1) * (float)dilate_w) / (float)stride_w);
-    *output_h = std::ceil(((float)input_h + pad_h + pad_h - ((float)kernel_h - 1) * (float)dilate_h) / (float)stride_h);
+    *output_w = std::ceil(((float)input_w + pad_l_ + pad_r_ - ((float)kernel_w - 1) * (float)dilate_w) / (float)stride_w);
+    *output_h = std::ceil(((float)input_h + pad_u_ + pad_d_ - ((float)kernel_h - 1) * (float)dilate_h) / (float)stride_h);
   }
 }
 
 int Conv2D::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
-  if (2 != inputs_.size() && 3 != inputs_.size()) {
+  if (inputs_.size() != 2 && inputs_.size() != 3) {
     MS_LOG(ERROR) << "Add should has two or three inputs";
     return RET_ERROR;
   }
-  if (1 != outputs_.size()) {
+  if (outputs_.size() != 1) {
     MS_LOG(ERROR) << "Add should has one outputs";
     return RET_ERROR;
   }

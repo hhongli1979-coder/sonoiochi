@@ -35,7 +35,7 @@ class LiteSession : public session::LiteSession {
 
   ~LiteSession() override;
 
-  void BindThread(bool ifBind);
+  void BindThread(bool ifBind) override;
 
   int CompileGraph(Model *model) override;
 

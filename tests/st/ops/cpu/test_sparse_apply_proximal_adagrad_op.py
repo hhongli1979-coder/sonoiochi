@@ -14,6 +14,7 @@
 # ============================================================================
 
 import numpy as np
+import pytest
 import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
@@ -37,11 +38,24 @@ class Net(nn.Cell):
         return out
 
 
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
 def test_net():
-    gradient = Tensor(np.random.rand(3, 3, 3).astype(np.float32))
+    gradient = Tensor(np.ones([3, 3, 3]).astype(np.float32))
     indices = Tensor([0, 1, 2], mstype.int32)
 
     context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
     sparse_apply_proximal_adagrad = Net()
-    output = sparse_apply_proximal_adagrad(gradient, indices)
-    print(output.asnumpy()[0])
+    sparse_apply_proximal_adagrad(gradient, indices)
+    print(sparse_apply_proximal_adagrad.var.default_input)
+    expect_var = np.array([[[0.9929289, 0.9929289, 0.9929289],
+                            [0.9929289, 0.9929289, 0.9929289],
+                            [0.9929289, 0.9929289, 0.9929289]],
+                           [[0.9929289, 0.9929289, 0.9929289],
+                            [0.9929289, 0.9929289, 0.9929289],
+                            [0.9929289, 0.9929289, 0.9929289]],
+                           [[0.9929289, 0.9929289, 0.9929289],
+                            [0.9929289, 0.9929289, 0.9929289],
+                            [0.9929289, 0.9929289, 0.9929289]]]).astype(np.float32)
+    assert np.all(sparse_apply_proximal_adagrad.var.default_input.asnumpy() == expect_var)

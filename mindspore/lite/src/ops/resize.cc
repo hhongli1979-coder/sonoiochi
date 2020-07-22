@@ -25,6 +25,7 @@ namespace {
 constexpr int kInputRank = 4;
 }  // namespace
 int Resize::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
+  MS_ASSERT(this->primitive != nullptr);
   auto input = inputs_.front();
   if (input == nullptr) {
     return RET_NULL_PTR;
@@ -36,11 +37,12 @@ int Resize::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor
   auto resize = GetAttrbute();
   auto new_height = resize->newHeight();
   auto new_width = resize->newWidth();
-  MS_ASSERT(input->shape().size() == kInputRank);
-  std::vector<int> output_shape(input->shape());
-  auto channel = output_shape[3];
-  output_shape.insert(output_shape.cbegin() + 1, UP_DIV(channel, C4NUM));
-  output_shape.push_back(C4NUM);
+
+  std::vector<int> output_shape;
+  output_shape.push_back(input->Batch());
+  output_shape.push_back(new_height);
+  output_shape.push_back(new_width);
+  output_shape.push_back(input->Channel());
   output->set_shape(output_shape);
   output->set_data_type(input->data_type());
   return RET_OK;

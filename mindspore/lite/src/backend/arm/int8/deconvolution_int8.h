@@ -1,0 +1,60 @@
+/**
+ * Copyright 2020 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_DECONVOLUTION_INT8_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_DECONVOLUTION_INT8_H_
+
+#include <vector>
+#include "src/lite_kernel.h"
+#include "schema/model_generated.h"
+#include "src/kernel_registry.h"
+#include "include/errorcode.h"
+#include "src/backend/arm/opclib/deconv.h"
+#include "src/backend/arm/opclib/fullconnection.h"
+#include "src/backend/arm/base/layout_transform.h"
+#include "src/backend/arm/base/convolution_base.h"
+#include "src/backend/arm/opclib/arithmetic_common.h"
+
+namespace mindspore::kernel {
+class DeConvInt8CPUKernel : public ConvolutionBaseCPUKernel {
+ public:
+  DeConvInt8CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
+                      const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
+      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx){};
+  ~DeConvInt8CPUKernel() override;
+
+  int ReSize() override;
+  int Init() override;
+  int Run() override;
+
+ private:
+  int InitData();
+  int InitParam();
+  int InitBiasWeight();
+  void InitInputBuf(int8_t *src_in);
+
+ private:
+  int8_t *weight_ptr_;
+  int32_t *post_add_ptr_;
+  int8_t *nhwc_input_;
+  int8_t *pack_input_;
+  int32_t *tmp_buffer_; /* record matmul result */
+  int32_t *tmp_output_; /* record dePost result, before post_add */
+  double multiplier_;
+  int8_t *input_ptr_;
+  int8_t *output_ptr_;
+};
+}  // namespace mindspore::kernel
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_DECONVOLUTION_INT8_H_

@@ -22,10 +22,25 @@
 namespace mindspore::lite {
 int Scheduler::Schedule(const lite::Model *model, std::vector<tensor::Tensor *> *tensors,
                         std::vector<kernel::LiteKernel *> *kernels) {
-  // op ---> kernel
-  // sub graph
-  // kernels (kernels -- > subGraph)
-  MS_EXCEPTION_IF_NULL(context);
+  // 1. op ---> kernel
+  // 2. sub graph
+  // 3. kernels (kernels --> subGraph)
+  int ret = InitOp2Kernel(model, tensors, kernels);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "init op to kernel failed.";
+    return RET_ERROR;
+  }
+
+  kernel::LiteKernelUtil::TopologicalSortKernels(*kernels);
+
+  ConstructSubgraphs(kernels);
+
+  MS_LOG(DEBUG) << "schedule kernels success.";
+  return RET_OK;
+}
+
+int Scheduler::InitOp2Kernel(const lite::Model *model, std::vector<tensor::Tensor *> *tensors,
+                             std::vector<kernel::LiteKernel *> *kernels) {
   MS_EXCEPTION_IF_NULL(model);
   MS_EXCEPTION_IF_NULL(tensors);
   MS_EXCEPTION_IF_NULL(kernels);
@@ -66,54 +81,89 @@ int Scheduler::Schedule(const lite::Model *model, std::vector<tensor::Tensor *> 
     kernel->set_name(cNode->name()->str());
     kernels->emplace_back(kernel);
   }
-
-#if SUPPORT_GPU
-  std::vector<kernel::LiteKernel *> in_kernels;
-  in_kernels.emplace_back(kernels->front());
-  std::vector<kernel::LiteKernel *> out_kernels;
-  out_kernels.emplace_back(kernels->back());
-  auto subKernel = new kernel::SubGraphOpenCLKernel(kernels->front()->GetInputs(), kernels->back()->GetOutputs(),
-                                                    in_kernels, out_kernels, *kernels);
-  kernels->clear();
-  kernels->emplace_back(subKernel);
-#endif
   return RET_OK;
 }
 
-int Scheduler::MarkKernels(const std::vector<kernel::LiteKernel *> &kernels) { return 0; }
+void Scheduler::ConstructSubgraphs(std::vector<kernel::LiteKernel *> *kernels) {
+  uint32_t kernel_count = kernels->size();
+  std::vector<kernel::LiteKernel *> sub_kernels;
+  std::vector<std::vector<kernel::LiteKernel *>> sub_kernels_list;
 
-kernel::SubGraphKernel *Scheduler::GetSubGraphKernels() {
-#if SUPPORT_GPU
-// KernelFactory::
-//    std::vector<kernel::LiteKernel *> in_kernels;
-//    in_kernels.emplace_back(kernels->front());
-//    std::vector<kernel::LiteKernel *> out_kernels;
-//    out_kernels.emplace_back(kernels->back());
-//    auto subKernel = new kernel::SubGraphOpenCLKernel(kernels->front()->GetInputs(), kernels->back()->GetOutputs(),
-//                                                      in_kernels, out_kernels, *kernels);
-//    kernels->clear();
-//    kernels->emplace_back(subKernel);
-#endif
-  return nullptr;
+  kernel::KERNEL_ARCH prev_arch = kernels->front()->Desc().arch;
+  for (uint32_t i = 0; i < kernel_count; ++i) {
+    auto curr_kernel = kernels->at(i);
+    auto curr_arch = curr_kernel->Desc().arch;
+    if (curr_arch == prev_arch) {
+      sub_kernels.emplace_back(curr_kernel);
+    }
+    if ((curr_arch != prev_arch) || (i == kernel_count - 1)) {
+      sub_kernels_list.emplace_back(sub_kernels);
+      sub_kernels.clear();
+      sub_kernels.emplace_back(curr_kernel);
+    }
+    prev_arch = curr_arch;
+  }
+
+  std::vector<kernel::LiteKernel *> subgraph_kernels;
+  for (auto temp_kernels : sub_kernels_list) {
+    kernel::KERNEL_ARCH arch = temp_kernels.front()->Desc().arch;
+    if (arch == kernel::KERNEL_ARCH::kCPU) {
+      std::copy(temp_kernels.begin(), temp_kernels.end(), std::back_inserter(subgraph_kernels));
+    } else {
+      auto subgraph_kernel = CreateSubKernel(temp_kernels, arch);
+      subgraph_kernels.emplace_back(subgraph_kernel);
+    }
+  }
+  kernels->clear();
+  kernels->insert(kernels->begin(), subgraph_kernels.begin(), subgraph_kernels.end());
 }
+
+kernel::LiteKernel *Scheduler::CreateSubKernel(const std::vector<kernel::LiteKernel *> &kernels,
+                                               kernel::KERNEL_ARCH arch) {
+  // todo: 00514445, suppport multi input kernels, and NPU|APU
+  kernel::LiteKernel *sub_kernel = nullptr;
+#if SUPPORT_GPU
+  if (arch == kernel::KERNEL_ARCH::kGPU) {
+    auto head_kernel = kernels.front();
+    auto tail_kernel = kernels.back();
+    std::vector<kernel::LiteKernel *> in_kernels;
+    in_kernels.emplace_back(head_kernel);
+    std::vector<kernel::LiteKernel *> out_kernels;
+    out_kernels.emplace_back(tail_kernel);
+    sub_kernel = new kernel::SubGraphOpenCLKernel(head_kernel->GetInputs(), tail_kernel->GetOutputs(), in_kernels,
+                                                  out_kernels, kernels);
+    sub_kernel->Init();
+  } else if (arch == kernel::KERNEL_ARCH::kNPU) {
+    MS_LOG(ERROR) << "NPU kernel is not supported";
+  } else {
+    MS_LOG(ERROR) << "unsupported kernel arch: " << arch;
+  }
+#endif
+  return sub_kernel;
+}
+
+int Scheduler::MarkKernels(const std::vector<kernel::LiteKernel *> &kernels) { return 0; }
 
 int Scheduler::MergeKernels(std::vector<kernel::LiteKernel *> *kernels) { return 0; }
 
 kernel::LiteKernel *Scheduler::ScheduleNode(const std::vector<tensor::Tensor *> &inputs,
                                             const std::vector<tensor::Tensor *> &outputs,
                                             const lite::Primitive *primitive) {
+  // todo: support CPU, NPU, APU
   MS_ASSERT(nullptr != primitive);
   kernel::KernelKey desc{kernel::KERNEL_ARCH::kCPU, primitive->Type()};
   if (context->deviceCtx.type == DT_GPU) {
     desc.arch = kernel::KERNEL_ARCH::kGPU;
     auto *kernel = KernelFactory::GetInstance()->GetKernel(inputs, outputs, primitive, context, desc);
     if (nullptr != kernel) {
+      kernel->set_desc(desc);
       return kernel;
     }
   }
   desc.arch = kernel::KERNEL_ARCH::kCPU;
   auto *kernel = KernelFactory::GetInstance()->GetKernel(inputs, outputs, primitive, context, desc);
   if (nullptr != kernel) {
+    kernel->set_desc(desc);
     return kernel;
   }
   return nullptr;

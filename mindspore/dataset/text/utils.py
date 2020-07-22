@@ -12,7 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 """
-Some basic function for text
+The module text.utils provides some general methods for nlp text processing.
+For example, you can use Vocab to build a dictionary,
+use to_bytes and to_str to encode and decode strings into a specified format.
 """
 from enum import IntEnum
 
@@ -22,43 +24,60 @@ import mindspore._c_dataengine as cde
 
 from .validators import check_from_file, check_from_list, check_from_dict, check_from_dataset
 
+__all__ = [
+    "Vocab", "to_str", "to_bytes"
+]
+
 
 class Vocab(cde.Vocab):
     """
-        Vocab object that is used to lookup a word. It contains a map that maps each word(str) to an id (int)
+    Vocab object that is used to lookup a word.
+
+    It contains a map that maps each word(str) to an id (int).
     """
 
     @classmethod
     @check_from_dataset
     def from_dataset(cls, dataset, columns=None, freq_range=None, top_k=None, special_tokens=None,
-                     special_first=None):
+                     special_first=True):
         """
-        Build a vocab from a dataset. This would collect all unique words in a dataset and return a vocab within
+        Build a vocab from a dataset.
+
+        This would collect all unique words in a dataset and return a vocab within
         the frequency range specified by user in freq_range. User would be warned if no words fall into the frequency.
         Words in vocab are ordered from highest frequency to lowest frequency. Words with the same frequency would be
         ordered lexicographically.
 
         Args:
             dataset(Dataset): dataset to build vocab from.
-            columns([str, list], optional): column names to get words from. It can be a list of column names.
-                (Default=None where all columns will be used. If any column isn't string type, will return error)
+            columns(list of str, optional): column names to get words from. It can be a list of column names.
+                (default=None, where all columns will be used. If any column isn't string type, will return error).
             freq_range(tuple, optional): A tuple of integers (min_frequency, max_frequency). Words within the frequency
                 range would be kept. 0 <= min_frequency <= max_frequency <= total_words. min_frequency=0 is the same as
                 min_frequency=1. max_frequency > total_words is the same as max_frequency = total_words.
                 min_frequency/max_frequency can be None, which corresponds to 0/total_words separately
                 (default=None, all words are included).
             top_k(int, optional): top_k > 0. Number of words to be built into vocab. top_k most frequent words are
-                taken. top_k is taken after freq_range. If not enough top_k, all words will be taken. (default=None
+                taken. top_k is taken after freq_range. If not enough top_k, all words will be taken (default=None,
                 all words are included).
             special_tokens(list, optional):  a list of strings, each one is a special token. for example
                 special_tokens=["<pad>","<unk>"] (default=None, no special tokens will be added).
             special_first(bool, optional): whether special_tokens will be prepended/appended to vocab. If special_tokens
-                is specified and special_first is set to None, special_tokens will be prepended. (default=None).
-        return:
-            text.Vocab: Vocab object built from dataset.
+                is specified and special_first is set to True, special_tokens will be prepended (default=True).
+
+        Returns:
+            Vocab, Vocab object built from dataset.
         """
 
         vocab = Vocab()
+        if columns is None:
+            columns = []
+        if not isinstance(columns, list):
+            columns = [columns]
+        if freq_range is None:
+            freq_range = (None, None)
+        if special_tokens is None:
+            special_tokens = []
         root = copy.deepcopy(dataset).build_vocab(vocab, columns, freq_range, top_k, special_tokens, special_first)
         for d in root.create_dict_iterator():
             if d is not None:
@@ -67,44 +86,55 @@ class Vocab(cde.Vocab):
 
     @classmethod
     @check_from_list
-    def from_list(cls, word_list, special_tokens=None, special_first=None):
+    def from_list(cls, word_list, special_tokens=None, special_first=True):
         """
-            build a vocab object from a list of word.
+        Build a vocab object from a list of word.
+
         Args:
             word_list(list): a list of string where each element is a word of type string.
             special_tokens(list, optional):  a list of strings, each one is a special token. for example
                 special_tokens=["<pad>","<unk>"] (default=None, no special tokens will be added).
             special_first(bool, optional): whether special_tokens will be prepended/appended to vocab, If special_tokens
-                is specified and special_first is set to None, special_tokens will be prepended. (default=None).
+                is specified and special_first is set to True, special_tokens will be prepended (default=True).
         """
+        if special_tokens is None:
+            special_tokens = []
         return super().from_list(word_list, special_tokens, special_first)
 
     @classmethod
     @check_from_file
-    def from_file(cls, file_path, delimiter=None, vocab_size=None, special_tokens=None, special_first=None):
+    def from_file(cls, file_path, delimiter="", vocab_size=None, special_tokens=None, special_first=True):
         """
-            build a vocab object from a list of word.
+        Build a vocab object from a list of word.
+
         Args:
-            file_path(str): path to the file which contains the vocab list.
-            delimiter(str, optional): a delimiter to break up each line in file, the first element is taken to be
-                the word (default=None).
-            vocab_size(int, optional): number of words to read from file_path (default=None, all words are taken).
-            special_tokens(list, optional):  a list of strings, each one is a special token. for example
+            file_path (str): path to the file which contains the vocab list.
+            delimiter (str, optional): a delimiter to break up each line in file, the first element is taken to be
+                the word (default="").
+            vocab_size (int, optional): number of words to read from file_path (default=None, all words are taken).
+            special_tokens (list, optional):  a list of strings, each one is a special token. for example
                 special_tokens=["<pad>","<unk>"] (default=None, no special tokens will be added).
-            special_first(bool, optional): whether special_tokens will be prepended/appended to vocab, If special_tokens
-                is specified and special_first is set to None, special_tokens will be prepended. (default=None).
+            special_first (bool, optional): whether special_tokens will be prepended/appended to vocab,
+                If special_tokens is specified and special_first is set to True,
+                special_tokens will be prepended (default=True).
         """
+        if vocab_size is None:
+            vocab_size = -1
+        if special_tokens is None:
+            special_tokens = []
         return super().from_file(file_path, delimiter, vocab_size, special_tokens, special_first)
 
     @classmethod
     @check_from_dict
     def from_dict(cls, word_dict):
         """
-            build a vocab object from a dict.
+        Build a vocab object from a dict.
+
         Args:
-            word_dict(dict): dict contains word, id pairs where word should be str and id int. id is recommended to
-            start from 0 and be continuous. ValueError will be raised if id is negative.
+            word_dict (dict): dict contains word, id pairs where word should be str and id int. id is recommended to
+                start from 0 and be continuous. ValueError will be raised if id is negative.
         """
+
         return super().from_dict(word_dict)
 
 
@@ -113,11 +143,11 @@ def to_str(array, encoding='utf8'):
     Convert numpy array of `bytes` to array of `str` by decoding each element based on charset `encoding`.
 
     Args:
-        array (numpy array): Array of type `bytes` representing strings.
+        array (numpy.ndarray): Array of type `bytes` representing strings.
         encoding (string): Indicating the charset for decoding.
-    Returns:
-        Numpy array of `str`.
 
+    Returns:
+        numpy.ndarray, numpy array of `str`.
     """
 
     if not isinstance(array, np.ndarray):
@@ -131,11 +161,11 @@ def to_bytes(array, encoding='utf8'):
     Convert numpy array of `str` to array of `bytes` by encoding each element based on charset `encoding`.
 
     Args:
-        array (numpy array): Array of type `str` representing strings.
-        encoding (string): Indicating the charset for encoding.
-    Returns:
-        Numpy array of `bytes`.
+        array (numpy.ndarray): Array of type `str` representing strings.
+        encoding (str): Indicating the charset for encoding.
 
+    Returns:
+        numpy.ndarray, numpy array of `bytes`.
     """
 
     if not isinstance(array, np.ndarray):
@@ -145,12 +175,14 @@ def to_bytes(array, encoding='utf8'):
 
 
 class JiebaMode(IntEnum):
+    """An enumeration for JiebaTokenizer, effective enumeration types are MIX, MP, HMM."""
     MIX = 0
     MP = 1
     HMM = 2
 
 
 class NormalizeForm(IntEnum):
+    """An enumeration for NormalizeUTF8, effective enumeration types are NONE, NFC, NFKC, NFD, NFKD."""
     NONE = 0
     NFC = 1
     NFKC = 2

@@ -18,23 +18,32 @@
 
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
+#include "include/context.h"
 #include "src/backend/arm/opclib/fill.h"
+
+using mindspore::lite::Context;
 
 namespace mindspore::kernel {
 class FillCPUKernel : public LiteKernel {
  public:
   FillCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {}
-
+                const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
+      : LiteKernel(parameter, inputs, outputs), ctx_(ctx), thread_count_(ctx->threadNum) {}
   ~FillCPUKernel() override = default;
 
   int Init() override;
   int ReSize() override;
   int Run() override;
+  int DoFill(int task_id);
 
  private:
-  FillParameter *fill_param_;
+  int thread_count_;
+  int thread_sz_count_;
+  int thread_sz_stride_;
+  int data_size_;
+  float src_data_;
+  float *out_ptr_;
+  const Context *ctx_;
 };
 }  // namespace mindspore::kernel
 

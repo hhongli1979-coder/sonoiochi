@@ -30,18 +30,18 @@ struct SubGraphOpenCLParameter {
 
 class SubGraphOpenCLKernel : public SubGraphKernel {
  public:
-  explicit SubGraphOpenCLKernel(const std::vector<tensor::Tensor *> &inputs, const std::vector<tensor::Tensor *> &outputs,
-                                const std::vector<kernel::LiteKernel *> &inKernels,
-                                const std::vector<kernel::LiteKernel *> &outKernels,
-                                const std::vector<kernel::LiteKernel *> &nodes)
-      : SubGraphKernel(inputs, outputs, inKernels, outKernels, nodes) {};
-      ~SubGraphOpenCLKernel() override;
+  explicit SubGraphOpenCLKernel(const std::vector<tensor::Tensor *> inputs, const std::vector<tensor::Tensor *> outputs,
+                                const std::vector<kernel::LiteKernel *> inKernels,
+                                const std::vector<kernel::LiteKernel *> outKernels,
+                                const std::vector<kernel::LiteKernel *> nodes)
+      : SubGraphKernel(inputs, outputs, inKernels, outKernels, nodes){};
+  ~SubGraphOpenCLKernel() override;
 
-      int Init() override;
-      int InferShape() override;
-      int ReSize() override;
-      int Run() override;
-      int UnInit();
+  int Init() override;
+  int InferShape() override;
+  int ReSize() override;
+  int Run() override;
+  int UnInit();
 
  private:
   SubGraphOpenCLParameter *subgraph_ocl_parameter_;

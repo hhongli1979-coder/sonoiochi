@@ -26,13 +26,14 @@
 #include <string>
 #include <vector>
 
-#include "pipeline/static_analysis/abstract_value.h"
+#include "abstract/abstract_value.h"
 #ifdef ENABLE_GE
-#include "transform/convert.h"
+#include "transform/graph_ir/convert.h"
 #endif
 #include "utils/graph_utils.h"
 #include "utils/context/ms_context.h"
 #include "debug/trace.h"
+#include "debug/anf_ir_dump.h"
 
 namespace mindspore {
 namespace compile {
@@ -45,51 +46,13 @@ using TypedPrimitiveAbstractClosurePtr = std::shared_ptr<abstract::TypedPrimitiv
 std::vector<PrimitivePtr> nonlinear_ops = {prim::kPrimReturn, prim::kPrimPartial, prim::kPrimSwitch,
                                            prim::kPrimMakeTuple, prim::kPrimBpropCut};
 const std::vector<PrimitivePtr> &GetMsNonlinearOps() {
-  static const std::vector<PrimitivePtr> ms_nonlinear_ops = {prim::kPrimReturn, prim::kPrimPartial, prim::kPrimSwitch,
-                                                             prim::kPrimBpropCut};
+  static const std::vector<PrimitivePtr> ms_nonlinear_ops = {prim::kPrimReturn,   prim::kPrimPartial,
+                                                             prim::kPrimSwitch,   prim::kPrimMakeTuple,
+                                                             prim::kPrimBpropCut, prim::kPrimSwitchLayer};
   return ms_nonlinear_ops;
 }
 
 namespace {
-std::string GetCNodeTarget(const AnfNodePtr &node) {
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  std::string default_target = context_ptr->device_target();
-  if (!node->isa<CNode>()) {
-    return default_target;
-  }
-  auto cnode = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  auto attr_input = cnode->input(kAnfPrimitiveIndex);
-  if (attr_input == nullptr) {
-    return default_target;
-  }
-  auto value_node = attr_input->cast<ValueNodePtr>();
-  if (value_node == nullptr) {
-    return default_target;
-  }
-  auto value = value_node->value();
-  if (value == nullptr) {
-    return default_target;
-  }
-  if (!value->isa<Primitive>()) {
-    return default_target;
-  }
-  auto primitive = value->cast<PrimitivePtr>();
-  auto att_target = primitive->GetAttr("primitive_target");
-  if (att_target != nullptr) {
-    if (!att_target->isa<StringImm>()) {
-      MS_LOG(EXCEPTION) << "Only support string CPU|GPU|Ascend for primitive_target";
-    }
-    auto target = GetValue<std::string>(att_target);
-    if (kTargetSet.find(target) == kTargetSet.end()) {
-      MS_LOG(EXCEPTION) << "Only support string CPU|GPU|Ascend for primitive_target";
-    }
-    return target;
-  }
-  return default_target;
-}
-
 bool ContainMultiTarget(const std::vector<AnfNodePtr> &nodes) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -135,29 +98,12 @@ void CalcNodeRefCount(const FuncGraphPtr &graph, std::map<AnfNodePtr, size_t> *n
   }
 }
 
-bool IsGetItemNode(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  if (node->isa<CNode>()) {
-    auto cnode = node->cast<CNodePtr>();
-    auto &inputs = cnode->inputs();
-    if (inputs.empty()) {
-      MS_LOG(EXCEPTION) << "Inputs of apply node is empty";
-    }
-    if (!IsValueNode<Primitive>(inputs[0])) {
-      return true;
-    }
-    PrimitivePtr node_prim = GetValueNode<PrimitivePtr>(inputs[0]);
-    return node_prim->name() == prim::kPrimTupleGetItem->name();
-  }
-  return false;
-}
-
-std::vector<AnfNodePtr> ReorderGetItemNode(const std::vector<AnfNodePtr> &nodes) {
+std::vector<AnfNodePtr> OptimizeGetItemOrder(const std::vector<AnfNodePtr> &nodes) {
   std::vector<AnfNodePtr> result;
   std::map<size_t, std::vector<AnfNodePtr>> insert_positions;
   std::map<AnfNodePtr, size_t> node_positions;
   for (auto &node : nodes) {
-    if (IsGetItemNode(node)) {
+    if (node->isa<CNode>() && IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
       auto cnode = node->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(cnode);
       auto &inputs = cnode->inputs();
@@ -240,7 +186,30 @@ std::vector<AnfNodePtr> SplitSort(const FuncGraphPtr &graph, const std::string &
     }
   }
   std::reverse(result.begin(), result.end());
-  return ReorderGetItemNode(result);
+  return result;
+}
+
+bool IsSubGraph(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (node->isa<CNode>()) {
+    auto cnode = node->cast<CNodePtr>();
+    auto &inputs = cnode->inputs();
+    if (inputs.empty()) {
+      MS_LOG(EXCEPTION) << "Inputs of apply node is empty";
+    }
+
+    AnfNodePtr fn = inputs[0];
+    if (!IsValueNode<Primitive>(fn)) {
+      return false;
+    }
+    auto node_prim = GetValueNode<PrimitivePtr>(fn);
+    if (node_prim->name() == prim::kPrimPartial->name()) {
+      return true;
+    }
+  } else if (IsValueNode<FuncGraph>(node)) {
+    return true;
+  }
+  return false;
 }
 }  // namespace
 
@@ -269,6 +238,13 @@ bool CompileGraph::IsCut(const AnfNodePtr &node) {
     }
 
     AnfNodePtr fn = inputs[0];
+    if (IsValueNode<FuncGraph>(fn)) {
+      auto fg = GetValueNode<FuncGraphPtr>(fn);
+      if (fg->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL)) {
+        return false;
+      }
+    }
+
     if (!IsValueNode<Primitive>(fn)) {
       return true;
     }
@@ -282,6 +258,15 @@ bool CompileGraph::IsCut(const AnfNodePtr &node) {
           MS_EXCEPTION_IF_NULL(ms_context);
           ms_context->set_enable_pynative_hook(true);
         }
+
+        if (backend_->name() == kMsConvert && prim->name() == prim::kPrimMakeTuple->name()) {
+          if (inputs.size() < 2) {
+            return false;
+          }
+          auto ret = IsSubGraph(inputs[1]);
+          return ret;
+        }
+
         return true;
       }
     }
@@ -300,23 +285,15 @@ bool CompileGraph::IsCut(const AnfNodePtr &node) {
   return false;
 }
 
-VectorRef CompileGraph::SplitNodes(const FuncGraphPtr &graph) {
+VectorRef CompileGraph::SplitNodesWithTarget(const std::vector<AnfNodePtr> &input_nodes, const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
+  auto nodes = OptimizeGetItemOrder(input_nodes);
   VectorRef splits;
   VectorRef split;
-  auto nodes = TopoSort(graph->get_return());
-  if (ContainMultiTarget(nodes)) {
-    auto context_ptr = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(context_ptr);
-    std::string default_target = context_ptr->device_target();
-    nodes = SplitSort(graph, default_target);
-  }
   std::string last_target;
-  MS_LOG(DEBUG) << "Split all nodes size:" << nodes.size();
   for (auto &node : nodes) {
     MS_EXCEPTION_IF_NULL(node);
     if (IsCut(node)) {
-      MS_LOG(DEBUG) << "Cut node:" << node->DebugString(10) << ", size:" << split.size();
       if (split.size() != 0) {
         splits.push_back(split);
       }
@@ -330,10 +307,38 @@ VectorRef CompileGraph::SplitNodes(const FuncGraphPtr &graph) {
       }
       last_target = cur_target;
       split.push_back(node);
-      MS_LOG(DEBUG) << "Insert node:" << node->DebugString(10) << ", size:" << split.size();
     }
   }
-  MS_LOG(DEBUG) << "Split node size :" << splits.size();
+  return splits;
+}
+
+VectorRef CompileGraph::SplitNodes(const FuncGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto nodes = TopoSort(graph->get_return());
+  MS_LOG(DEBUG) << "Split all nodes size:" << nodes.size();
+
+  if (ContainMultiTarget(nodes)) {
+    auto context_ptr = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context_ptr);
+    std::string default_target = context_ptr->device_target();
+    nodes = SplitSort(graph, default_target);
+    return SplitNodesWithTarget(nodes, graph);
+  }
+
+  VectorRef splits;
+  VectorRef split;
+  for (auto &node : nodes) {
+    MS_EXCEPTION_IF_NULL(node);
+    if (IsCut(node)) {
+      if (split.size() != 0) {
+        splits.push_back(split);
+      }
+      splits.push_back(node);
+      split.clear();
+    } else if (node->isa<CNode>()) {
+      split.push_back(node);
+    }
+  }
   return splits;
 }
 
@@ -493,6 +498,8 @@ int CompileGraph::InterpretNode(const FuncGraphPtr &graph, const CNodePtr &node)
     } else if (IsPrimitive(fn, prim::kPrimSwitch)) {
       AddSwitch(node);
       AddSinkSwitch(node);
+    } else if (IsPrimitive(fn, prim::kPrimSwitchLayer)) {
+      AddSwitchLayer(node);
     } else if (IsPrimitive(fn, prim::kPrimMakeTuple)) {
       AddMakeTuple(node);
     } else {
@@ -567,7 +574,6 @@ InstSet CompileGraph::GenMultiGraphsSinkInst(const FuncGraphPtr &graph) {
 
 InstSet CompileGraph::Run(const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  MS_LOG(DEBUG) << "Compile start graph: " << graph->ToString();
 
   Reset();
   PushParameters(graph);
@@ -648,6 +654,17 @@ void CompileGraph::AddSwitch(const CNodePtr &node) {
   args.emplace_back(Ref(inputs[2]));
   args.emplace_back(Ref(inputs[3]));
   AddInst(Instruction::kSwitch, args);
+}
+
+void CompileGraph::AddSwitchLayer(const CNodePtr &node) {
+  auto inputs = node->inputs();
+  if (inputs.size() != 3) {
+    MS_LOG(EXCEPTION) << "Switch layer must have index and branches.";
+  }
+  VectorRef args;
+  args.emplace_back(Ref(inputs[1]));
+  args.emplace_back(Ref(inputs[2]));
+  AddInst(Instruction::kSwitchLayer, args);
 }
 
 void CompileGraph::AddReturn(const CNodePtr &node) {
@@ -793,16 +810,11 @@ CompileGraphs::CompileGraphs(const BackendPtr &backend, const std::vector<Primit
 // Convert graphs to unlinked instructions.
 void CompileGraphs::Compile(const FuncGraphPtr &graph) {
   MS_LOG(DEBUG) << "Start";
-  auto graph_manager = graph->manager();
-  MS_EXCEPTION_IF_NULL(graph_manager);
-  FuncGraphSet graphs = graph_manager->func_graphs();
-  for (auto &g : graphs) {
-    mapping_[g] = static_cast<int>(insts_.size());
-    if (transform_ != nullptr) {
-      InstSet insts = transform_->Run(g);
-      if (!insts.empty()) {
-        (void)insts_.insert(insts_.end(), insts.begin(), insts.end());
-      }
+  mapping_[graph] = static_cast<int>(insts_.size());
+  if (transform_ != nullptr) {
+    InstSet insts = transform_->Run(graph);
+    if (!insts.empty()) {
+      (void)insts_.insert(insts_.end(), insts.begin(), insts.end());
     }
   }
   MS_LOG(DEBUG) << "End";
@@ -847,8 +859,15 @@ FinalVMPtr CompileGraphs::CompileAndLink(const FuncGraphPtr &graph) {
   Reset();
   MS_LOG(DEBUG) << "Begin parameter:" << graph->parameters().size();
 
-  (void)WrapPrimitives(graph);
-  Compile(graph);
+  FuncGraphPtr prim_graph = WrapPrimitives(graph);
+  Compile(prim_graph);
+  MS_EXCEPTION_IF_NULL(prim_graph);
+  FuncGraphSet graphs = prim_graph->manager()->func_graphs();
+  for (auto g : graphs) {
+    if (g != graph && g != nullptr && !(g->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL))) {
+      Compile(g);
+    }
+  }
 
   FinalVMPtr rt = Link(graph);
   Reset();
@@ -857,6 +876,7 @@ FinalVMPtr CompileGraphs::CompileAndLink(const FuncGraphPtr &graph) {
 }
 
 bool CompileGraphs::ContainMixedTarget(const FuncGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
   auto graph_manager = graph->manager();
   MS_EXCEPTION_IF_NULL(graph_manager);
   FuncGraphSet graphs = graph_manager->func_graphs();

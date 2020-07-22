@@ -22,7 +22,7 @@ import sys
 from mindspore import log as logger
 from . import datasets as de
 from ..transforms.vision.utils import Inter, Border
-
+from ..core import config
 
 def serialize(dataset, json_filepath=None):
     """
@@ -164,6 +164,8 @@ def traverse(node):
             node_repr[k] = v.to_json()
         elif k in set(['schema', 'dataset_files', 'dataset_dir', 'schema_file_path']):
             expand_path(node_repr, k, v)
+        elif k == "num_parallel_workers" and v is None:
+            node_repr[k] = config.get_num_parallel_workers()
         else:
             node_repr[k] = v
 
@@ -171,7 +173,9 @@ def traverse(node):
     #    num_samples, shard_id, num_shards, shuffle
     # These arguments get moved into the sampler itself, so they are no longer needed to
     # be set at the dataset level.
-    if 'sampler' in node_args.keys():
+    # TF Record is a special case because it uses both the dataset and sampler arguments
+    # which is not decided until later during tree preparation phase.
+    if node_repr['op_type'] != 'TFRecordDataset' and 'sampler' in node_args.keys():
         if 'num_samples' in node_repr.keys():
             node_repr['num_samples'] = None
         if 'shuffle' in node_repr.keys():
@@ -182,11 +186,11 @@ def traverse(node):
             node_repr['shard_id'] = None
 
     # Leaf node doesn't have input attribute.
-    if not node.input:
+    if not node.children:
         return node_repr
 
     # Recursively traverse the child and assign it to the current node_repr['children'].
-    for child in node.input:
+    for child in node.children:
         node_repr["children"].append(traverse(child))
 
     return node_repr
@@ -226,11 +230,11 @@ def construct_pipeline(node):
     # Instantiate python Dataset object based on the current dictionary element
     dataset = create_node(node)
     # Initially it is not connected to any other object.
-    dataset.input = []
+    dataset.children = []
 
     # Construct the children too and add edge between the children and parent.
     for child in node['children']:
-        dataset.input.append(construct_pipeline(child))
+        dataset.children.append(construct_pipeline(child))
 
     return dataset
 

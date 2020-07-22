@@ -62,7 +62,8 @@ TEST_F(TestGatherNdFp32, GatherNdTest) {
   output0_tensor.set_shape(output_shape);
   output0_tensor.SetData(output.data());
 
-  const lite::Context *ctx = new Context();
+  lite::Context *ctx = new Context();
+  ctx->threadNum = 4;
   kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, schema::PrimitiveType_GatherNd};
   auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
   ASSERT_NE(creator, nullptr);
@@ -75,5 +76,6 @@ TEST_F(TestGatherNdFp32, GatherNdTest) {
   input0_tensor.SetData(nullptr);
   input1_tensor.SetData(nullptr);
   output0_tensor.SetData(nullptr);
+  delete ctx;
 }
 }  // namespace mindspore

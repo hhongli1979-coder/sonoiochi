@@ -80,6 +80,7 @@ def skip_test_random_perspective_md5():
         py_vision.Decode(),
         py_vision.RandomPerspective(distortion_scale=0.3, prob=0.7,
                                     interpolation=Inter.BILINEAR),
+        py_vision.Resize(1450), # resize to a smaller size to prevent round-off error
         py_vision.ToTensor()
     ]
     transform = py_vision.ComposeOp(transforms)
@@ -106,7 +107,7 @@ def test_random_perspective_exception_distortion_scale_range():
         _ = py_vision.RandomPerspective(distortion_scale=1.5)
     except ValueError as e:
         logger.info("Got an exception in DE: {}".format(str(e)))
-        assert str(e) == "Input is not within the required range"
+        assert str(e) == "Input distortion_scale is not within the required interval of (0.0 to 1.0)."
 
 
 def test_random_perspective_exception_prob_range():
@@ -118,7 +119,7 @@ def test_random_perspective_exception_prob_range():
         _ = py_vision.RandomPerspective(prob=1.2)
     except ValueError as e:
         logger.info("Got an exception in DE: {}".format(str(e)))
-        assert str(e) == "Input is not within the required range"
+        assert str(e) == "Input prob is not within the required interval of (0.0 to 1.0)."
 
 
 if __name__ == "__main__":

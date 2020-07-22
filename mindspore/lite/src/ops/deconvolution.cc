@@ -21,9 +21,13 @@
 
 namespace mindspore::lite {
 int DeConv2D::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
+  MS_ASSERT(this->primitive != nullptr);
   auto input = inputs_.front();
+  MS_ASSERT(input != nullptr);
   auto weight = inputs_.at(1);
+  MS_ASSERT(weight != nullptr);
   auto output = outputs_.front();
+  MS_ASSERT(output != nullptr);
 
   int32_t input_h = input->Height();
   int32_t input_w = input->Width();
@@ -40,16 +44,19 @@ int DeConv2D::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tens
   int stride_h = deconv->strideH();
   int dilate_w = deconv->dilateW();
   int dilate_h = deconv->dilateH();
-  int pad_w = deconv->padLeft();
-  int pad_h = deconv->padUp();
+  pad_l_ = deconv->padLeft();
+  pad_u_ = deconv->padUp();
+  pad_d_ = deconv->padDown();
+  pad_r_ = deconv->padRight();
   schema::PadMode pad_mode = deconv->padMode();
 
   if (pad_mode == schema::PadMode_CAFFE) {
-    output_h = (input_h - 1) * stride_h + ((kernel_h - 1) * dilate_h + 1) - pad_h * 2;
-    output_w = (input_w - 1) * stride_w + ((kernel_w - 1) * dilate_w + 1) - pad_w * 2;
+    output_h = (input_h - 1) * stride_h + ((kernel_h - 1) * dilate_h + 1) - pad_u_ - pad_d_;
+    output_w = (input_w - 1) * stride_w + ((kernel_w - 1) * dilate_w + 1) - pad_l_ - pad_r_;
   } else if (pad_mode == schema::PadMode_SAME) {
     output_h = (input_h - 1) * stride_h + (kernel_h - 1) * dilate_h + 1 - deconv->padUp() - deconv->padDown();
     output_w = (input_w - 1) * stride_w + (kernel_w - 1) * dilate_w + 1 - deconv->padLeft() - deconv->padRight();
+    // todo hangangqiang pad
   } else if (pad_mode == schema::PadMode_VALID) {
     output_h = input_h * stride_h;
     output_w = input_w * stride_w;

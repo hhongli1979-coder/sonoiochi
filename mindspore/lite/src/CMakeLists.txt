@@ -21,20 +21,18 @@ endif()
 
 if (SUPPORT_TRAIN)
     set(ANF_SRC
-            ${SRC_DIR}/common/trans.cc
-            ${SRC_DIR}/common/lite/trans_extends.cc
-            ${SRC_DIR}/utils/lite/base_ref_utils.cc
-            ${SRC_DIR}/kernel/kernel_build_info.cc
-            ${SRC_DIR}/session/lite/anf_runtime_algorithm_extends.cc
-            ${SRC_DIR}/session/lite/session_basic_extends.cc
-            ${SRC_DIR}/session/anf_runtime_algorithm.cc
-            ${SRC_DIR}/session/anf_runtime_algorithm.cc
-            ${SRC_DIR}/session/session_basic.cc
-            ${SRC_DIR}/session/kernel_graph.cc
-            ${SRC_DIR}/session/session_factory.cc
-            ${SRC_DIR}/device/kernel_info.cc
-            ${SRC_DIR}/device/kernel_runtime.cc
-            ${SRC_DIR}/device/lite/kernel_runtime_extends.cc
+#            ${CCSRC_DIR}/common/trans.cc
+#            ${CCSRC_DIR}/utils/lite/base_ref_utils.cc
+#            ${CCSRC_DIR}/backend/kernel_compiler/kernel_build_info.cc
+#            ${CCSRC_DIR}/session/lite/anf_runtime_algorithm_extends.cc
+#            ${CCSRC_DIR}/session/lite/session_basic_extends.cc
+#            ${CCSRC_DIR}/session/anf_runtime_algorithm.cc
+#            ${CCSRC_DIR}/session/session_basic.cc
+#            ${CCSRC_DIR}/session/kernel_graph.cc
+#            ${CCSRC_DIR}/session/session_factory.cc
+#            ${CCSRC_DIR}/device/kernel_info.cc
+#            ${CCSRC_DIR}/device/kernel_runtime.cc
+#            ${CCSRC_DIR}/device/lite/kernel_runtime_extends.cc
             )
     set(PASS_SRC)
     set(LITE_SRC
@@ -77,4 +75,5 @@ target_link_libraries(mindspore-lite
 
 add_subdirectory(backend/arm)
 add_subdirectory(ops)
+add_subdirectory(backend/arm/opclib)
 

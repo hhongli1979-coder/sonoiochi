@@ -18,13 +18,18 @@
 
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
-#include "session/anf_runtime_algorithm.h"
+#include "backend/session/anf_runtime_algorithm.h"
+#include "include/context.h"
+#include "src/backend/arm/base/concat_base.h"
+
+using mindspore::lite::Context;
 
 namespace mindspore::kernel {
-class ConcatCPUKernel : public LiteKernel {
+class ConcatCPUKernel : public ConcatBaseCPUKernel {
  public:
   ConcatCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                  const std::vector<tensor::Tensor *> &outputs) : LiteKernel(parameter, inputs, outputs) {};
+                  const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
+      : ConcatBaseCPUKernel(parameter, inputs, outputs, ctx){};
   ~ConcatCPUKernel() = default;
 
   int Init() override;

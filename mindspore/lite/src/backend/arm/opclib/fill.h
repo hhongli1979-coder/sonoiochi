@@ -20,15 +20,16 @@
 #include <arm_neon.h>
 #endif
 #include "src/backend/arm/opclib/op_base.h"
+#include "src/backend/arm/opclib/errorcode.h"
+
 #define FILL_DIMS_MAX_SIZE 4
 
-// For fill.
 struct FillParameter {
   OpParameter op_parameter_;
   int dims_[FILL_DIMS_MAX_SIZE];
   int num_dims_;
 };
 
-void Fill(float *output, int size, float data);
+int Fill(float *output, int size, float data);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FILL_H_

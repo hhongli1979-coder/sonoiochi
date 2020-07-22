@@ -77,8 +77,7 @@ int ConvolutionCPUKernel::Init() {
   // tmp out
   tmp_output_block_ = reinterpret_cast<float *>(ctx_->allocator->Malloc(tile_num * out_channel * sizeof(float)));
   auto output_tensor = outputs_.at(kOutputIndex);
-  output_tensor->SetFormat(schema::Format_NC4HW4);
-
+  output_tensor->SetFormat(schema::Format_NHWC);
   auto input_tensor = inputs_.at(kInputIndex);
   ret = CheckLayout(input_tensor);
   if (ret != RET_OK) {

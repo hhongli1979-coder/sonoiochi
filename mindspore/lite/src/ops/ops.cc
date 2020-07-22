@@ -1,10 +1,12 @@
 
 #include "src/ops/ops.h"
 #include "utils/log_adapter.h"
+#include "include/errorcode.h"
+#include "src/ir/tensor.h"
 
 namespace mindspore::lite {
 Primitive *Primitive::CreatePrimitive(schema::Primitive *primitive) {
-  MS_EXCEPTION_IF_NULL(primitive);
+  MS_ASSERT(primitive != nullptr);
   auto op_type = primitive->value_type();
   switch (op_type) {
     case schema::PrimitiveType_SoftMax:
@@ -85,9 +87,21 @@ Primitive *Primitive::CreatePrimitive(schema::Primitive *primitive) {
       return new lite::ZerosLike(const_cast<schema::Primitive *>(primitive));
     case schema::PrimitiveType_Where:
       return new lite::Where(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Floor:
+      return new lite::Floor(const_cast<schema::Primitive *>(primitive));
     default:
       break;
   }
   return nullptr;
+}
+
+int Primitive::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
+  auto input = inputs_.front();
+  MS_ASSERT(input != nullptr);
+  auto output = outputs_.front();
+  MS_ASSERT(output != nullptr);
+  output->set_shape(input->shape());
+  output->set_data_type(input->data_type());
+  return RET_OK;
 }
 }  // namespace mindspore::lite

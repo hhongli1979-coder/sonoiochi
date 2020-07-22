@@ -21,18 +21,17 @@
 #include <memory>
 #include <string>
 #include <thread>
-#include "dataset/core/client.h"
-#include "dataset/core/constants.h"
-#include "dataset/engine/datasetops/map_op.h"
-#include "dataset/engine/datasetops/zip_op.h"
-#include "dataset/core/tensor.h"
-#include "dataset/core/config_manager.h"
+#include "minddata/dataset/core/client.h"
+#include "minddata/dataset/core/constants.h"
+#include "minddata/dataset/engine/datasetops/map_op.h"
+#include "minddata/dataset/engine/datasetops/zip_op.h"
+#include "minddata/dataset/core/tensor.h"
+#include "minddata/dataset/core/config_manager.h"
 #include "common/common.h"
 #include "common/utils.h"
-#include "dataset/engine/data_buffer.h"
+#include "minddata/dataset/engine/data_buffer.h"
 #include "gtest/gtest.h"
-#include "dataset/core/global_context.h"
-#include "dataset/util/de_error.h"
+#include "minddata/dataset/core/global_context.h"
 #include "utils/log_adapter.h"
 
 namespace common = mindspore::common;
@@ -51,35 +50,35 @@ TEST_F(MindDataTestZipOp, MindDataTestZipOpDefault) {
  *
  *                  OpId(2) ZipOp
  *            /                       \
- *     OpId(0) StorageOp    OpId(1) StorageOp
+ *     OpId(0) TFReaderOp    OpId(1) TFReaderOp
  * Start with an empty execution tree
 */
   Status rc;
   MS_LOG(INFO) << "UT test TestZipBasic.";
   auto my_tree = std::make_shared<ExecutionTree>();
-  // Creating StorageOp
+  // Creating TFReaderOp
 
-  std::string dataset_path = datasets_root_path_ + "/test_tf_file_3_images_1";
-  std::string dataset_path2 = datasets_root_path_ + "/test_tf_file_3_images_2";
-  std::shared_ptr<StorageOp> my_storage_op;
-  rc = StorageOp::Builder()
-      .SetDatasetFilesDir(dataset_path)
+  std::string dataset_path = datasets_root_path_ + "/test_tf_file_3_images/train-0000-of-0001.data";
+  std::string dataset_path2 = datasets_root_path_ + "/testBatchDataset/test.data";
+  std::shared_ptr<TFReaderOp> my_tfreader_op;
+  rc = TFReaderOp::Builder()
+      .SetDatasetFilesList({dataset_path})
       .SetRowsPerBuffer(2)
       .SetWorkerConnectorSize(16)
       .SetNumWorkers(1)
-      .Build(&my_storage_op);
+      .Build(&my_tfreader_op);
   EXPECT_TRUE(rc.IsOk());
-  rc = my_tree->AssociateNode(my_storage_op);
+  rc = my_tree->AssociateNode(my_tfreader_op);
   EXPECT_TRUE(rc.IsOk());
-  std::shared_ptr<StorageOp> my_storage_op2;
-  rc = StorageOp::Builder()
-      .SetDatasetFilesDir(dataset_path2)
+  std::shared_ptr<TFReaderOp> my_tfreader_op2;
+  rc = TFReaderOp::Builder()
+      .SetDatasetFilesList({dataset_path2})
       .SetRowsPerBuffer(2)
       .SetWorkerConnectorSize(1)
       .SetNumWorkers(1)
-      .Build(&my_storage_op2);
+      .Build(&my_tfreader_op2);
   EXPECT_TRUE(rc.IsOk());
-  rc = my_tree->AssociateNode(my_storage_op2);
+  rc = my_tree->AssociateNode(my_tfreader_op2);
   EXPECT_TRUE(rc.IsOk());
 
   // Creating DatasetOp
@@ -89,9 +88,9 @@ TEST_F(MindDataTestZipOp, MindDataTestZipOpDefault) {
 
   rc = my_tree->AssociateNode(zip_op);
   EXPECT_TRUE(rc.IsOk());
-  rc = zip_op->AddChild(std::move(my_storage_op));
+  rc = zip_op->AddChild(std::move(my_tfreader_op));
   EXPECT_TRUE(rc.IsOk());
-  rc = zip_op->AddChild(std::move(my_storage_op2));
+  rc = zip_op->AddChild(std::move(my_tfreader_op2));
   EXPECT_TRUE(rc.IsOk());
   rc = my_tree->AssignRoot(zip_op);
   EXPECT_TRUE(rc.IsOk());
@@ -135,7 +134,7 @@ TEST_F(MindDataTestZipOp, MindDataTestZipOpRepeat) {
  *
  *                  OpId(2) ZipOp
  *            /                       \
- *         OpId(0) StorageOp    OpId(1) StorageOp
+ *         OpId(0) TFReaderOp    OpId(1) TFReaderOp
  *
  * Start with an empty execution tree
 */
@@ -143,27 +142,27 @@ TEST_F(MindDataTestZipOp, MindDataTestZipOpRepeat) {
   MS_LOG(INFO) << "UT test TestZipRepeat.";
   auto my_tree = std::make_shared<ExecutionTree>();
 
-  std::string dataset_path = datasets_root_path_ + "/test_tf_file_3_images_1";
-  std::string dataset_path2 = datasets_root_path_ + "/test_tf_file_3_images_2";
-  std::shared_ptr<StorageOp> my_storage_op;
-  rc = StorageOp::Builder()
-      .SetDatasetFilesDir(dataset_path)
+  std::string dataset_path = datasets_root_path_ + "/test_tf_file_3_images/train-0000-of-0001.data";
+  std::string dataset_path2 = datasets_root_path_ + "/testBatchDataset/test.data";
+  std::shared_ptr<TFReaderOp> my_tfreader_op;
+  rc = TFReaderOp::Builder()
+      .SetDatasetFilesList({dataset_path})
       .SetRowsPerBuffer(2)
       .SetWorkerConnectorSize(16)
       .SetNumWorkers(1)
-      .Build(&my_storage_op);
+      .Build(&my_tfreader_op);
   EXPECT_TRUE(rc.IsOk());
-  rc = my_tree->AssociateNode(my_storage_op);
+  rc = my_tree->AssociateNode(my_tfreader_op);
   EXPECT_TRUE(rc.IsOk());
-  std::shared_ptr<StorageOp> my_storage_op2;
-  rc = StorageOp::Builder()
-      .SetDatasetFilesDir(dataset_path2)
+  std::shared_ptr<TFReaderOp> my_tfreader_op2;
+  rc = TFReaderOp::Builder()
+      .SetDatasetFilesList({dataset_path2})
       .SetRowsPerBuffer(2)
       .SetWorkerConnectorSize(1)
       .SetNumWorkers(1)
-      .Build(&my_storage_op2);
+      .Build(&my_tfreader_op2);
   EXPECT_TRUE(rc.IsOk());
-  rc = my_tree->AssociateNode(my_storage_op2);
+  rc = my_tree->AssociateNode(my_tfreader_op2);
   EXPECT_TRUE(rc.IsOk());
   // Creating DatasetOp
   std::shared_ptr<ZipOp> zip_op;
@@ -171,9 +170,9 @@ TEST_F(MindDataTestZipOp, MindDataTestZipOpRepeat) {
   EXPECT_TRUE(rc.IsOk());
   rc = my_tree->AssociateNode(zip_op);
   EXPECT_TRUE(rc.IsOk());
-  rc = zip_op->AddChild(std::move(my_storage_op));
+  rc = zip_op->AddChild(std::move(my_tfreader_op));
   EXPECT_TRUE(rc.IsOk());
-  rc = zip_op->AddChild(std::move(my_storage_op2));
+  rc = zip_op->AddChild(std::move(my_tfreader_op2));
   EXPECT_TRUE(rc.IsOk());
 
   // Builder(num_of_repeats)

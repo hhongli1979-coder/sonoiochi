@@ -18,6 +18,7 @@
 #include <utility>
 #include "src/ir/tensor.h"
 #include "securec/include/securec.h"
+#include "include/errorcode.h"
 
 namespace mindspore {
 namespace tensor {
@@ -40,18 +41,22 @@ Tensor::Tensor(const Tensor &tensor) : MetaTensor(tensor) {
 int Tensor::CopyTensorData(const Tensor &srcTensor) {
   if (srcTensor.data_ == nullptr) {
     MS_LOG(ERROR) << "data of srcTensor is nullptr";
-    return -1;
+    return lite::RET_PARAM_INVALID;
   }
   size_t data_size = this->Size();
   MS_ASSERT(data_size == srcTensor.Size());
   if (this->data_ == nullptr) {
     if (data_size > kMaxMallocSize) {
       MS_LOG(ERROR) << "Malloc size is too big while coping data, " << data_size << " bytes";
-      return -1;
+      return lite::RET_ERROR;
     }
     this->data_ = malloc(data_size);
   }
-  memcpy_s(this->data_, data_size, srcTensor.data_, srcTensor.Size());
+  auto ret = memcpy_s(this->data_, data_size, srcTensor.data_, srcTensor.Size());
+  if (EOK != ret) {
+    MS_LOG(ERROR) << "memcpy_s failed : " << ret;
+    return lite::RET_ERROR;
+  }
   return 0;
 }
 
@@ -62,7 +67,8 @@ int Tensor::CopyTensor(const Tensor &srcTensor, bool copyData) {
   if (copyData) {
     auto ret = CopyTensorData(srcTensor);
     if (0 != ret) {
-      MS_LOG(EXCEPTION) << "CopyTensorData error";
+      MS_LOG(ERROR) << "CopyTensorData error";
+      return lite::RET_ERROR;
     }
   }
   return 0;
@@ -80,7 +86,8 @@ Tensor &Tensor::operator=(const Tensor &tensor) {
   }
   auto ret = CopyTensor(tensor, true);
   if (0 != ret) {
-    MS_LOG(EXCEPTION) << "CopyTensorData error";
+    MS_LOG(ERROR) << "CopyTensorData error";
+    MS_ASSERT(false);
   }
   return *this;
 }
@@ -118,6 +125,7 @@ int32_t Tensor::Batch() const {
     case schema::Format_CKHW:
       return this->shape_[1];
     default:
+      MS_LOG(ERROR) << "Unsupport format: " << schema::EnumNameFormat(this->format_);
       return -1;
   }
 }
@@ -165,6 +173,7 @@ int32_t Tensor::Height() const {
     case schema::Format_HWKC:
       return this->shape_[0];
     default:
+      MS_LOG(ERROR) << "Unsupport format: " << schema::EnumNameFormat(this->format_);
       return -1;
   }
 }
@@ -202,7 +211,7 @@ std::string Tensor::ToString() const {
     oss << " " << dim;
   }
   oss << std::endl << "Data:";
-  switch(this->data_type_) {
+  switch (this->data_type_) {
     case kNumberTypeFloat32: {
       auto data = static_cast<float *>(this->data_);
       if (data == nullptr) {
@@ -301,5 +310,9 @@ void *LiteTensor::MutableData() const {
 LiteTensor::~LiteTensor() { delete this->tensor_impl_; }
 
 void LiteTensor::SetTensorImpl(tensor::Tensor *tensor) { this->tensor_impl_ = tensor; }
+
+void Tensor::AddQuantParam(const tensor::QuantArg &quant_arg) { this->quant_params_.push_back(quant_arg); }
+
+std::vector<tensor::QuantArg> Tensor::GetQuantParams() const { return this->quant_params_; }
 }  // namespace tensor
 }  // namespace mindspore

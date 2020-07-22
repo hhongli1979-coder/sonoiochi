@@ -15,10 +15,10 @@
  */
 
 #include "src/backend/arm/opclib/fill.h"
-#include <float.h>
 
-void Fill(float *output, int size, float data) {
+int Fill(float *output, int size, float data) {
   for (int i = 0; i < size; ++i) {
     output[i] = data;
   }
+  return OPCLIB_OK;
 }

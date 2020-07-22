@@ -19,7 +19,6 @@
 #include "common/common_test.h"
 #include "common/file_utils.h"
 #include "mindspore/lite/src/backend/arm/base/convolution_base.h"
-#include "mindspore/lite/src/backend/arm/opclib/conv_depthwise.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/ops/ops.h"
 
@@ -75,7 +74,6 @@ void InitConvDwCreator(std::vector<tensor::Tensor *> *inputs, std::vector<tensor
   auto weight_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(weight_path.c_str(), &weight_size));
 
   auto *weight = new tensor::Tensor;
-  //  input_tensor2->SetData(weight_data);
   weight->set_data_type(kNumberTypeFloat32);
   weight->set_shape({conv_param->output_channel_, conv_param->kernel_h_, conv_param->kernel_w_, 1});
   weight->MallocData();
@@ -95,10 +93,14 @@ void InitConvDwCreator(std::vector<tensor::Tensor *> *inputs, std::vector<tensor
   // malloc output buffer, for arm cpu, format: N C4 H W 4
   auto *output = new tensor::Tensor;
   output->set_data_type(kNumberTypeFloat32);
-  output->set_shape({conv_param->output_batch_, UP_DIV(conv_param->output_channel_, 4) * 4, conv_param->output_h_,
-                     conv_param->output_w_});
+  output->set_shape({conv_param->output_batch_, conv_param->output_h_, conv_param->output_w_,
+                     UP_DIV(conv_param->output_channel_, 4) * 4});
   output->MallocData();
   memset(output->Data(), 0, output->ElementsNum() * sizeof(float));
+
+  output->set_shape(
+    {conv_param->output_batch_, conv_param->output_h_, conv_param->output_w_, conv_param->output_channel_});
+  output->SetFormat(schema::Format_NHWC);
   outputs->push_back(output);
 }
 

@@ -17,6 +17,7 @@
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ACTIVATION_H_
 
 #include "src/backend/arm/opclib/op_base.h"
+#include "src/backend/arm/opclib/errorcode.h"
 #include <math.h>
 
 struct ActivationParameter {
@@ -25,17 +26,14 @@ struct ActivationParameter {
   float alpha_{0.01};
 };
 
-inline float max(float a, float b) { return ((a) > (b) ? (a) : (b)); }
-
-inline float min(float a, float b) { return ((a) < (b) ? (a) : (b)); }
-
-inline void Relu(const float *src, int length, float *dst) {
+inline int Relu(const float *src, int length, float *dst) {
   for (int i = 0; i < length; ++i) {
     dst[i] = src[i] > 0 ? src[i] : 0;
   }
+  return OPCLIB_OK;
 }
 
-inline void Relu6(const float *src, int length, float *dst) {
+inline int Relu6(const float *src, int length, float *dst) {
   for (int i = 0; i < length; ++i) {
     if (src[i] < 0) {
       dst[i] = 0;
@@ -43,33 +41,38 @@ inline void Relu6(const float *src, int length, float *dst) {
       dst[i] = src[i] > 6.0f ? 6.0f : src[i];
     }
   }
+  return OPCLIB_OK;
 }
 
-inline void LRelu(const float *src, int length, float *dst, float alpha) {
+inline int LRelu(const float *src, int length, float *dst, float alpha) {
   for (int i = 0; i < length; ++i) {
     dst[i] = src[i] > (src[i] * alpha) ? src[i] : (src[i] * alpha);
   }
+  return OPCLIB_OK;
 }
 
-inline void Sigmoid(const float *src, int length, float *dst) {
+inline int  Sigmoid(const float *src, int length, float *dst) {
   for (int i = 0; i < length; ++i) {
     dst[i] = 1.0f / (1.0f + exp(-src[i]));
   }
+  return OPCLIB_OK;
 }
 
-inline void Tanh(const float *src, int length, float *dst) {
+inline int Tanh(const float *src, int length, float *dst) {
   for (int i = 0; i < length; ++i) {
     dst[i] = 1.0f - 2.0f / (exp(2 * src[i]) + 1);
   }
+  return OPCLIB_OK;
 }
 
-inline void HSwish(const float *src, int length, float *dst) {
+inline int HSwish(const float *src, int length, float *dst) {
   float relu6;
   for (int i = 0; i < length; ++i) {
     float in = src[i];
-    relu6 = min(max(in + 3, 0), 6);
+    relu6 = MSMIN(MSMAX(in + 3, 0), 6);
     dst[i] = in * relu6 / 6;
   }
+  return OPCLIB_OK;
 }
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ACTIVATION_H_

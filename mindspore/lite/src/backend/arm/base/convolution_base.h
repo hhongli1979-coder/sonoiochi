@@ -29,7 +29,7 @@
 #include "ir/anf.h"
 #include "include/context.h"
 #include "src/backend/arm/opclib/conv.h"
-#include "session/anf_runtime_algorithm.h"
+#include "backend/session/anf_runtime_algorithm.h"
 #include "src/backend/arm/base/layout_transform.h"
 
 using mindspore::lite::Context;
@@ -61,6 +61,7 @@ class ConvolutionBaseCPUKernel : public LiteKernel {
 
  protected:
   int thread_count_;
+  int tile_num_;
   void *bias_data_;
   void *nhwc4_input_;
   const Context *ctx_;

@@ -25,6 +25,7 @@
 #include "backend/arm/opclib/broadcast_to.h"
 #include "backend/arm/opclib/reshape.h"
 #include "backend/arm/opclib/stack.h"
+#include "backend/arm/opclib/unstack.h"
 #include "backend/arm/opclib/depth_to_space.h"
 #include "backend/arm/opclib/conv_parameter.h"
 #include "backend/arm/opclib/pooling.h"
@@ -43,13 +44,11 @@
 #include "backend/arm/opclib/arithmetic_self.h"
 #include "backend/arm/opclib/pad.h"
 #include "backend/arm/opclib/fill.h"
-#include "backend/arm/opclib/floor.h"
 #include "backend/arm/opclib/transpose.h"
 #include "backend/arm/opclib/split.h"
 #include "backend/arm/opclib/squeeze.h"
 #include "backend/arm/opclib/gather.h"
 #include "backend/arm/opclib/fill.h"
-#include "backend/arm/opclib/floor.h"
 #include "backend/arm/opclib/transpose.h"
 #include "backend/arm/opclib/split.h"
 #include "backend/arm/opclib/squeeze.h"
@@ -60,6 +59,7 @@
 #include "backend/arm/opclib/nchw2nhwc_parameter.h"
 #include "backend/arm/opclib/nhwc2nchw_parameter.h"
 #include "backend/arm/opclib/resize.h"
+#include "backend/arm/opclib/batch_to_space.h"
 
 namespace mindspore::kernel {
 FillParameter *PopulateFillParam(const lite::Primitive *primitive) {
@@ -101,11 +101,12 @@ PoolingParameter *PopulatePoolingParam(const lite::Primitive *primitive) {
   parameter->window_w_ = pooling_primitive->windowW();
   parameter->window_h_ = pooling_primitive->windowH();
   // todo format
-  auto pad_mode = pooling_primitive->padMode();
-  parameter->pad_u_ = pooling_primitive->padUp();
-  parameter->pad_d_ = pooling_primitive->padDown();
-  parameter->pad_l_ = pooling_primitive->padLeft();
-  parameter->pad_r_ = pooling_primitive->padRight();
+  auto pooling_lite_primitive = (lite::Pooling *)primitive;
+  MS_ASSERT(nullptr != pooling_lite_primitive);
+  parameter->pad_u_ = pooling_lite_primitive->PadUp();
+  parameter->pad_d_ = pooling_lite_primitive->PadDown();
+  parameter->pad_l_ = pooling_lite_primitive->PadLeft();
+  parameter->pad_r_ = pooling_lite_primitive->PadRight();
   parameter->stride_w_ = pooling_primitive->strideW();
   parameter->stride_h_ = pooling_primitive->strideH();
 
@@ -172,15 +173,18 @@ ConvParameter *PopulateConvParameter(const lite::Primitive *primitive) {
   parameter->stride_h_ = conv_primitive->strideH();
   parameter->stride_w_ = conv_primitive->strideW();
 
-  auto pad_mode = conv_primitive->padMode();
-  parameter->pad_u_ = conv_primitive->padLeft();
-  parameter->pad_d_ = conv_primitive->padDown();
-  parameter->pad_l_ = conv_primitive->padLeft();
-  parameter->pad_r_ = conv_primitive->padRight();
-  parameter->pad_h_ = conv_primitive->padUp();
-  parameter->pad_w_ = conv_primitive->padLeft();
+  auto conv2d_lite_primitive = (lite::Conv2D *)primitive;
+  MS_ASSERT(nullptr != conv2d_lite_primitive);
+  parameter->pad_u_ = conv2d_lite_primitive->PadUp();
+  parameter->pad_d_ = conv2d_lite_primitive->PadDown();
+  parameter->pad_l_ = conv2d_lite_primitive->PadLeft();
+  parameter->pad_r_ = conv2d_lite_primitive->PadRight();
+  parameter->pad_h_ = conv2d_lite_primitive->PadUp();
+  parameter->pad_w_ = conv2d_lite_primitive->PadLeft();
   parameter->dilation_h_ = conv_primitive->dilateH();
   parameter->dilation_w_ = conv_primitive->dilateW();
+  parameter->input_channel_ = conv_primitive->channelIn();
+  parameter->output_channel_ = conv_primitive->channelOut();
   auto act_type = conv_primitive->activationType();
   switch (act_type) {
     case schema::ActivationType_RELU:
@@ -213,10 +217,51 @@ ConvParameter *PopulateConvDwParameter(const lite::Primitive *primitive) {
   parameter->stride_w_ = conv_primitive->strideW();
 
   auto pad_mode = conv_primitive->padMode();
+  auto convdw_lite_primitive = (lite::DepthwiseConv2D *)primitive;
+  MS_ASSERT(nullptr != convdw_lite_primitive);
+  parameter->pad_u_ = convdw_lite_primitive->PadUp();
+  parameter->pad_d_ = convdw_lite_primitive->PadDown();
+  parameter->pad_l_ = convdw_lite_primitive->PadLeft();
+  parameter->pad_r_ = convdw_lite_primitive->PadRight();
+  parameter->pad_h_ = convdw_lite_primitive->PadUp();
+  parameter->pad_w_ = convdw_lite_primitive->PadLeft();
+  parameter->dilation_h_ = conv_primitive->dilateH();
+  parameter->dilation_w_ = conv_primitive->dilateW();
+  auto act_type = conv_primitive->activationType();
+  switch (act_type) {
+    case schema::ActivationType_RELU:
+      parameter->is_relu_ = true;
+      parameter->is_relu6_ = false;
+      break;
+    case schema::ActivationType_RELU6:
+      parameter->is_relu_ = false;
+      parameter->is_relu6_ = true;
+      break;
+    default:
+      parameter->is_relu_ = false;
+      parameter->is_relu6_ = false;
+      break;
+  }
+  return parameter;
+}
 
-  // todo pad up, down , left, right
-  parameter->pad_h_ = conv_primitive->padUp();
-  parameter->pad_w_ = conv_primitive->padLeft();
+ConvParameter *PopulateDeconvDwParameter(const lite::Primitive *primitive) {
+  ConvParameter *parameter = new ConvParameter();
+  auto conv_primitive = primitive->Value()->value_as_DeDepthwiseConv2D();
+  parameter->kernel_h_ = conv_primitive->kernelH();
+  parameter->kernel_w_ = conv_primitive->kernelW();
+  // todo format, group
+  parameter->stride_h_ = conv_primitive->strideH();
+  parameter->stride_w_ = conv_primitive->strideW();
+
+  auto deconvdw_lite_primitive = (lite::DeconvDepthwiseConv2D *)primitive;
+  MS_ASSERT(nullptr != deconvdw_lite_primitive);
+  parameter->pad_u_ = deconvdw_lite_primitive->PadUp();
+  parameter->pad_d_ = deconvdw_lite_primitive->PadDown();
+  parameter->pad_l_ = deconvdw_lite_primitive->PadLeft();
+  parameter->pad_r_ = deconvdw_lite_primitive->PadRight();
+  parameter->pad_h_ = deconvdw_lite_primitive->PadUp();
+  parameter->pad_w_ = deconvdw_lite_primitive->PadLeft();
   parameter->dilation_h_ = conv_primitive->dilateH();
   parameter->dilation_w_ = conv_primitive->dilateW();
   auto act_type = conv_primitive->activationType();
@@ -311,7 +356,14 @@ ArithmeticParameter *PopulateArithmetic(const lite::Primitive *primitive) {
     return nullptr;
   }
   parameter->op_parameter.type_ = primitive->Type();
-  parameter->broadcasting_ = ((lite::Arithmetic *)primitive)->broadcasting();
+  parameter->broadcasting_ = ((lite::Arithmetic *)primitive)->Broadcasting();
+  parameter->ndim_ = ((lite::Arithmetic *)primitive)->NDims();
+  auto tmp_shape = ((lite::Arithmetic *)primitive)->InShape0();
+  (void)memcpy(parameter->in_shape0_, static_cast<void *>(tmp_shape.data()), tmp_shape.size() * sizeof(int));
+  tmp_shape = ((lite::Arithmetic *)primitive)->InShape1();
+  (void)memcpy(parameter->in_shape1_, static_cast<void *>(tmp_shape.data()), tmp_shape.size() * sizeof(int));
+  tmp_shape = ((lite::Arithmetic *)primitive)->OutputShape();
+  (void)memcpy(parameter->out_shape_, static_cast<void *>(tmp_shape.data()), tmp_shape.size() * sizeof(int));
   return parameter;
 }
 
@@ -500,7 +552,7 @@ TransposeParameter *PopulateTransposeParameter(const lite::Primitive *primitive)
   parameter->op_parameter_.type_ = primitive->Type();
   auto perm_vector_ = param->perm();
   int i = 0;
-  for (auto iter = perm_vector_->begin(); iter != perm_vector_->end(); iter++){
+  for (auto iter = perm_vector_->begin(); iter != perm_vector_->end(); iter++) {
     parameter->perm_[i++] = *iter;
   }
   parameter->num_axes_ = i;
@@ -662,6 +714,15 @@ StackParameter *PopulateStackParam(const lite::Primitive *primitive) {
   return parameter;
 }
 
+UnstackParameter *PopulateUnstackParam(const lite::Primitive *primitive) {
+  UnstackParameter *parameter = new UnstackParameter();
+  auto param = primitive->Value()->value_as_Unstack();
+  parameter->op_parameter_.type_ = primitive->Type();
+  parameter->num_ = param->num();
+  parameter->axis_ = param->axis();
+  return parameter;
+}
+
 DepthToSpaceParameter *PopulateDepthToSpaceParam(const lite::Primitive *primitive) {
   DepthToSpaceParameter *parameter = new (std::nothrow) DepthToSpaceParameter();
   if (parameter == nullptr) {
@@ -690,6 +751,35 @@ ResizeParameter *PopulateResizeParameter(const lite::Primitive *primitive) {
   return parameter;
 }
 
+BatchToSpaceParameter *PopulateBatchToSpaceParameter(const lite::Primitive *primitive) {
+  BatchToSpaceParameter *parameter = new (std::nothrow) BatchToSpaceParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "New BatchToSpaceParameter fail!";
+    return nullptr;
+  }
+  auto param = primitive->Value()->value_as_BatchToSpace();
+  auto block_shape = param->blockShape();
+  if (block_shape->size() != BATCH_TO_SPACE_BLOCK_SHAPE_SIZE) {
+    MS_LOG(ERROR) << "batch_to_space blockShape size should be " << BATCH_TO_SPACE_BLOCK_SHAPE_SIZE;
+    return nullptr;
+  }
+
+  auto crops = param->crops();
+  if (crops->size() != BATCH_TO_SPACE_CROPS_SIZE) {
+    MS_LOG(ERROR) << "batch_to_space crops size should be " << BATCH_TO_SPACE_CROPS_SIZE;
+    return nullptr;
+  }
+
+  for (int i = 0; i < BATCH_TO_SPACE_BLOCK_SHAPE_SIZE; ++i) {
+    parameter->block_shape_[i] = block_shape->Get(i);
+  }
+
+  for (int i = 0; i < BATCH_TO_SPACE_CROPS_SIZE; ++i) {
+    parameter->crops_[i] = crops->Get(i);
+  }
+  return parameter;
+}
+
 OpParameter *PopulateParameter(const lite::Primitive *primitive) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_type = primitive->Type();
@@ -706,6 +796,8 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulatePoolingParam(primitive));
     case schema::PrimitiveType_DepthwiseConv2D:
       return reinterpret_cast<OpParameter *>(PopulateConvDwParameter(primitive));
+    case schema::PrimitiveType_DeDepthwiseConv2D:
+      return reinterpret_cast<OpParameter *>(PopulateDeconvDwParameter(primitive));
     case schema::PrimitiveType_FusedBatchNorm:
       return reinterpret_cast<OpParameter *>(PopulateFusedBatchNorm(primitive));
     case schema::PrimitiveType_FullConnection:
@@ -741,6 +833,7 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
     case schema::PrimitiveType_Sqrt:
     case schema::PrimitiveType_Rsqrt:
     case schema::PrimitiveType_LogicalNot:
+    case schema::PrimitiveType_Floor:
       return reinterpret_cast<OpParameter *>(PopulateArithmeticSelf(primitive));
     case schema::PrimitiveType_ArgMax:
     case schema::PrimitiveType_ArgMin:
@@ -761,8 +854,6 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulateTopKParameter(primitive));
     case schema::PrimitiveType_Fill:
       return reinterpret_cast<OpParameter *>(PopulateFillParam(primitive));
-    case schema::PrimitiveType_Floor:
-      return reinterpret_cast<OpParameter *>(new ArithmeticSelfParameter());
     case schema::PrimitiveType_Gather:
       return reinterpret_cast<OpParameter *>(PopulateGatherParameter(primitive));
     case schema::PrimitiveType_GatherNd:
@@ -775,6 +866,8 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulateReverseParameter(primitive));
     case schema::PrimitiveType_Stack:
       return reinterpret_cast<OpParameter *>(PopulateStackParam(primitive));
+    case schema::PrimitiveType_Unstack:
+      return reinterpret_cast<OpParameter *>(PopulateUnstackParam(primitive));
     case schema::PrimitiveType_DepthToSpace:
       return reinterpret_cast<OpParameter *>(PopulateDepthToSpaceParam(primitive));
     case schema::PrimitiveType_Nchw2Nhwc:
@@ -785,6 +878,8 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulatePadParameter(primitive));
     case schema::PrimitiveType_Resize:
       return reinterpret_cast<OpParameter *>(PopulateResizeParameter(primitive));
+    case schema::PrimitiveType_BatchToSpace:
+      return reinterpret_cast<OpParameter *>(PopulateBatchToSpaceParameter(primitive));
     default:
       break;
   }

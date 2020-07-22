@@ -48,10 +48,10 @@ STATUS TfliteConvParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_
     return RET_ERROR;
   }
   auto weight_shape = weight_tensor->shape;
-  attr->channelIn = weight_shape[NHWC_C];
-  attr->channelOut = weight_shape[NHWC_N];
-  attr->kernelW = weight_shape[NHWC_W];
-  attr->kernelH = weight_shape[NHWC_H];
+  attr->channelIn = weight_shape[KHWC_C];
+  attr->channelOut = weight_shape[KHWC_K];
+  attr->kernelW = weight_shape[KHWC_W];
+  attr->kernelH = weight_shape[KHWC_H];
   if (tflite_op->inputs.size() == 3) {
     attr->hasBias = true;
     auto bias_index = tflite_op->inputs[2];

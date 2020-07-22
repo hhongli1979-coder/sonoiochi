@@ -22,5 +22,5 @@ struct DepthToSpaceParameter {
     int32_t block_size_;
 };
 
-void DoDepthToSpace(const float *input, int *in_shape, int *out_shape, int shape_size, int block_size, float *output);
+void DepthToSpaceForNHWC(const float *input, float *output, int *in_shape, int *out_shape, int shape_size, int block_size);
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_DEPTH_TO_SPACE_H_

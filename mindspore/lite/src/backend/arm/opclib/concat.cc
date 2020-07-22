@@ -42,9 +42,47 @@ void Concat(float **input, int input_num, int axis, int **inputs_output_shape, s
   }
 }
 
-void Concat(uint8_t **inputs, uint8_t *output_ptr, QuantConcatParam *quant_concat_parm) {
-  float output_inverse_scale = 1.f / quant_concat_parm->output_scale_;
+void Concat(int8_t **inputs, int8_t *output_ptr, QuantConcatParam *quant_concat_parm, int axis) {
+  float output_scale = quant_concat_parm->output_scale_;
+  float output_inverse_scale = 1.f / output_scale;
   int input_num = quant_concat_parm->input_num_;
-  for (int i = 0; i < input_num; i++) {
+  int *output_shape = quant_concat_parm->output_shape_;
+  int output_dim = quant_concat_parm->output_dim_;
+  float *input_scale = quant_concat_parm->inputs_scale_;
+  int *input_zp = quant_concat_parm->inputs_zp_;
+  int output_zp = quant_concat_parm->output_zp_;
+
+  int before_axis_size = 1;
+  for (int i = 0; i < axis; i++) {
+    before_axis_size *= output_shape[i];
+  }
+
+  int after_axis_size = 1;
+  for (size_t i = axis + 1; i < output_dim; i++) {
+    after_axis_size *= output_shape[i];
+  }
+
+  for (int k = 0; k < before_axis_size; k++) {
+    for (int i = 0; i < input_num; i++) {
+      int *input_shape = quant_concat_parm->input_shapes_[i];
+      int copy_size = input_shape[axis] * after_axis_size;
+      int8_t *input_ptr = inputs[i] + k * copy_size;
+      if (input_scale[i] == output_scale && input_zp[i] == output_zp) {
+        memcpy(output_ptr, input_ptr, copy_size);
+      } else {
+        float scale = input_scale[i] * output_inverse_scale;
+        float bias = -input_zp[i] * scale;
+        for (int j = 0; j < copy_size; j++) {
+          output_ptr[j] = round(input_ptr[j] * scale + bias) + output_zp;
+          if (output_ptr[j] > 127) {
+            output_ptr[j] = 127;
+          } else if (output_ptr[j] < -128) {
+            output_ptr[j] = -128;
+          } else {
+          }
+        }
+      }
+      output_ptr += copy_size;
+    }
   }
 }

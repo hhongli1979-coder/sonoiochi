@@ -16,9 +16,11 @@
 
 #include "src/backend/arm/opclib/expandDims.h"
 #include <string.h>
+#include "src/backend/arm/opclib/errorcode.h"
 
-void ExpandDims(float *input_ptr, float *output_ptr, size_t data_size) {
+int ExpandDims(float *input_ptr, float *output_ptr, size_t data_size) {
   memcpy(output_ptr, input_ptr, data_size);
+  return OPCLIB_OK;
 }
 
 

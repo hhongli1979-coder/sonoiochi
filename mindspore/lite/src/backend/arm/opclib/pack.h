@@ -91,6 +91,8 @@ void PackNC4HW4ToNHWCInt8(const void *src, void *dst, int batch, int plane, int 
 
 void PackNC4HW4ToNCHWInt8(const void *src, void *dst, int batch, int plane, int channel);
 
+void PackNHWCToC8HWN8Int8(const void *src, void *dst, int batch, int plane, int channel);
+
 inline void UnpackHwcToChwFp32(float *src_ptr, float *dst_ptr, int channel, int h, int w) {
   int cur = 0;
   for (int i = 0; i < channel; i++) {

@@ -40,11 +40,11 @@ class GatherNdCPUKernel : public LiteKernel {
 
  private:
   int thread_count_;
-  int thread_hw_count_;
-  int thread_hw_stride_;
+  int thread_sz_count_;
+  int thread_sz_stride_;
   int count_;
   int area_;
-  int *in_offset_;
+  int *in_offset_=nullptr;
   float *in_ptr_;
   float *out_ptr_;
   const Context *ctx_;

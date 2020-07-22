@@ -34,7 +34,7 @@ int ElementCos(float *input, float *output, int element_size) {
   return OPCLIB_OK;
 }
 
-// exp:  todo assembly
+// exp:
 int ElementExp(float *input, float *output, int element_size) {
   for (int i = 0; i < element_size; i++) {
     output[i] = expf(input[i]);
@@ -107,3 +107,10 @@ int ElementRound(float *input, float *output, int element_size) {
   return OPCLIB_OK;
 }
 
+//floor:
+int ElementFloor(float *input, float *output, int element_size) {
+  for (int i = 0; i < element_size; i++) {
+    output[i] = floorf(input[i]);
+  }
+  return OPCLIB_OK;
+}

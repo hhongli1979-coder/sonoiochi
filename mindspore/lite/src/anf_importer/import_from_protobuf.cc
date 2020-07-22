@@ -28,7 +28,7 @@
 #include "google/protobuf/io/zero_copy_stream_impl.h"
 #include "src/param_value_lite.h"
 #include "src/ir/tensor.h"
-#include "operator/ops.h"
+#include "frontend/operator/ops.h"
 #include "tools/converter/proto/onnx.pb.h"
 #include "utils/log_adapter.h"
 #include "include/errorcode.h"

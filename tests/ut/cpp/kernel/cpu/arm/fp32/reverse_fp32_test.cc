@@ -141,7 +141,8 @@ TEST_F(TestReverseFp32, ReverseTest2) {
   outputs_tensor.push_back(&output0_tensor);
   output0_tensor.set_shape(in_shape);
   output0_tensor.SetData(output.data());
-  const lite::Context *ctx = new Context();
+  lite::Context *ctx = new Context();
+  ctx->threadNum = 4;
 
   kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, schema::PrimitiveType_Reverse};
   auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
@@ -172,7 +173,8 @@ TEST_F(TestReverseFp32, ReverseTest2) {
   CompareOutputData(output.data(), input_data, input_size, 0.00001);
   input0_tensor.SetData(nullptr);
   output0_tensor.SetData(nullptr);
-  delete input_data;
+  delete[] input_data;
+  delete ctx;
   MS_LOG(INFO) << "TestReverseFp32 passed";
 }
 }  // namespace mindspore

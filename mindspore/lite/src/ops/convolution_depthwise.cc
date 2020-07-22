@@ -29,13 +29,13 @@ int DepthwiseConv2D::InferShape(std::vector<tensor::Tensor *> inputs_, std::vect
     MS_LOG(ERROR) << "output number is invalid";
     return RET_INPUT_TENSOR_ERROR;
   }
-  MS_ASSERT(this->primitive == nullptr);
+  MS_ASSERT(this->primitive != nullptr);
   auto input = inputs_.front();
-  MS_ASSERT(input == nullptr);
+  MS_ASSERT(input != nullptr);
   auto weight = inputs_.at(1);
-  MS_ASSERT(weight == nullptr);
+  MS_ASSERT(weight != nullptr);
   auto output = outputs_.front();
-  MS_ASSERT(output == nullptr);
+  MS_ASSERT(output != nullptr);
 
   auto in_shape = input->shape();
   int input_h = in_shape.at(1);
@@ -43,27 +43,37 @@ int DepthwiseConv2D::InferShape(std::vector<tensor::Tensor *> inputs_, std::vect
   int output_w = 0, output_h = 0;
 
   auto conv_prim = this->primitive->value_as_DepthwiseConv2D();
+  pad_l_ = conv_prim->padLeft();
+  pad_u_ = conv_prim->padUp();
+  pad_d_ = conv_prim->padDown();
+  pad_r_ = conv_prim->padRight();
   if (conv_prim->padMode() == schema::PadMode_SAME) {
     output_h = std::ceil((float)input_h / (float)conv_prim->strideH());
     output_w = std::ceil((float)input_w / (float)conv_prim->strideW());
-  } else {  // if (conv_prim->padMode() == schema::PadMode_VALID) {
-    output_h = std::ceil(((float)input_h + conv_prim->padUp() + conv_prim->padUp() -
-                          ((float)conv_prim->kernelH() - 1) * (float)conv_prim->dilateH()) /
-                         (float)conv_prim->strideH());
-    output_w = std::ceil(((float)input_w + conv_prim->padLeft() + conv_prim->padLeft() -
-                          ((float)conv_prim->kernelW() - 1) * (float)conv_prim->dilateW()) /
-                         (float)conv_prim->strideW());
-  } /*else {
-    MS_LOG(ERROR) << "unsupported pad mode";
-  }*/
+    auto pad_h_all =
+      ((output_h - 1) * conv_prim->strideH() + (conv_prim->kernelH() - 1) * conv_prim->kernelH() + 1 - input_h);
+    auto pad_w_all =
+      ((output_w - 1) * conv_prim->strideW() + (conv_prim->kernelW() - 1) * conv_prim->dilateW() + 1 - input_w);
+    pad_u_ = pad_h_all / 2;
+    pad_d_ = pad_h_all - pad_u_;
+    pad_l_ = pad_w_all / 2;
+    pad_r_ = pad_w_all - pad_l_;
+  } else {
+    output_h =
+      std::ceil(((float)input_h + pad_u_ + pad_d_ - ((float)conv_prim->kernelH() - 1) * (float)conv_prim->dilateH()) /
+                (float)conv_prim->strideH());
+    output_w =
+      std::ceil(((float)input_w + pad_l_ + pad_r_ - ((float)conv_prim->kernelW() - 1) * (float)conv_prim->dilateW()) /
+                (float)conv_prim->strideW());
+  }
   std::vector<int> out_shape{input->shape()};
   out_shape.at(1) = output_h;
   out_shape.at(2) = output_w;
-  out_shape.at(3) = weight->shape()[0] * weight->shape()[3];
+  out_shape.at(3) = weight->shape()[0] * weight->shape()[3];  // in_channel * out_channel
+
   output->set_shape(out_shape);
   output->SetFormat(input->GetFormat());
   output->set_data_type(input->data_type());
-  output->SetFormat(input->GetFormat());
   return RET_OK;
 }
 }  // namespace mindspore::lite

@@ -30,8 +30,13 @@ namespace mindspore::kernel {
 
 int MatMulOpenCLKernel::Init() {
   std::set<std::string> build_options;
-  // build_options.emplace("-DPOOL_AVG");
+// build_options.emplace("-DPOOL_AVG");
+#ifdef ENABLE_FP16
+  std::string source = matmul_source_fp16;
+#else
   std::string source = matmul_source_fp32;
+  std::cout<<"use fp32"<<std::endl;
+#endif
   std::string program_name = "MatMul";
   std::string kernel_name = "MatMul";
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
@@ -42,13 +47,17 @@ int MatMulOpenCLKernel::Init() {
   sizeCI = {ci, UP_DIV(ci, 4)};
   sizeCO = {co, UP_DIV(co, 4)};
   lite::OpenCLAllocator *allocator = dynamic_cast<lite::OpenCLAllocator *>(ocl_runtime->GetAllocator());
-  padWeight_ = reinterpret_cast<float *>(allocator->Malloc(sizeCI.s[1] * sizeCO.s[1] * 16 * sizeof(float)));
+  padWeight_ = reinterpret_cast<FLOAT_T *>(allocator->Malloc(sizeCI.s[1] * sizeCO.s[1] * 16 * sizeof(FLOAT_T)));
+  padWeight_ = reinterpret_cast<FLOAT_T *>(allocator->MapBuffer(padWeight_, CL_MAP_WRITE, nullptr, true));
+  PadWeight();
+  allocator->UnmapBuffer(padWeight_);
   return 0;
 }
 
 int MatMulOpenCLKernel::ReSize() { return 0; }
 
-void MatMulOpenCLKernel::PadWeight(const float *weight, float *padWeight) {
+void MatMulOpenCLKernel::PadWeight() {
+  auto origin_weight = reinterpret_cast<FLOAT_T *>(inputs_.at(kWeightIndex)->Data());
   int divCI = sizeCI.s[1];
   int divCO = sizeCO.s[1];
   int index = 0;
@@ -59,9 +68,9 @@ void MatMulOpenCLKernel::PadWeight(const float *weight, float *padWeight) {
           int src_x = i * 4 + l;
           int src_y = j * 4 + k;
           if (src_x < sizeCI.s[0] && src_y < sizeCO.s[0]) {
-            padWeight[index++] = weight[src_x * sizeCO.s[0] + src_y];
+            padWeight_[index++] = origin_weight[src_x * sizeCO.s[0] + src_y];
           } else {
-            padWeight[index++] = 0;
+            padWeight_[index++] = 0;
           }
         }
       }
@@ -80,31 +89,19 @@ int MatMulOpenCLKernel::Run() {
   // local size should less than MAX_GROUP_SIZE
   std::vector<size_t> local = {64, 4};
   std::vector<size_t> global = {UP_ROUND(sizeCO.s[1], local[0]), 4};
-  lite::OpenCLAllocator *allocator = dynamic_cast<lite::OpenCLAllocator *>(ocl_runtime->GetAllocator());
   cl::CommandQueue *command_queue = ocl_runtime->GetDefaultCommandQueue();
-  cl::Buffer *inputx = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(inputs_[0]->Data()));
-  
-  cl::Buffer *inputw = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(padWeight_));
-  ocl_runtime->MapBuffer(*inputw, CL_MAP_WRITE, sizeCI.s[1] * sizeCO.s[1] * 16 * sizeof(float), command_queue, true);
-  PadWeight(reinterpret_cast<float *>(inputs_[1]->Data()), padWeight_);
-  ocl_runtime->UnmapBuffer(*inputw, padWeight_);
-  cl::Buffer *bias;
-  if (hasBias_) {
-    bias = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(inputs_[2]->Data()));
-  }
-  cl::Buffer *output = reinterpret_cast<cl::Buffer *>(allocator->GetDeviceBuffer(outputs_[0]->Data()));
 
-  kernel_.setArg(0, *inputx);
-  kernel_.setArg(1, *inputw);
-  kernel_.setArg(2, *output);
+  ocl_runtime->SetKernelArg(kernel_, 0, inputs_[0]->Data());
+  ocl_runtime->SetKernelArg(kernel_, 1, padWeight_);
+  ocl_runtime->SetKernelArg(kernel_, 2, outputs_[0]->Data());
   if (hasBias_) {
-    kernel_.setArg(3, *bias);
+    ocl_runtime->SetKernelArg(kernel_, 3, inputs_[2]->Data());
   } else {
-    kernel_.setArg(3, NULL);
+    ocl_runtime->SetKernelArg(kernel_, 3, nullptr);
   }
-  kernel_.setArg(4, sizeCI);
-  kernel_.setArg(5, sizeCO);
-  kernel_.setArg(6, hasBias_?0 :1);
+  ocl_runtime->SetKernelArg(kernel_, 4, sizeCI);
+  ocl_runtime->SetKernelArg(kernel_, 5, sizeCO);
+  ocl_runtime->SetKernelArg(kernel_, 6, hasBias_ ? 1 : 0);
   ocl_runtime->RunKernel(kernel_, global, local, nullptr);
   return 0;
 }
@@ -126,7 +123,6 @@ kernel::LiteKernel *OpenCLMatMulKernelCreator(const std::vector<tensor::Tensor *
   }
   return kernel;
 }
-
 
 REG_KERNEL(kGPU, PrimitiveType_MatMul, OpenCLMatMulKernelCreator)
 REG_KERNEL(kGPU, PrimitiveType_FullConnection, OpenCLMatMulKernelCreator)

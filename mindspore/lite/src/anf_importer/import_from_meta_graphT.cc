@@ -14,12 +14,14 @@
  * limitations under the License.
  */
 
-#include "operator/ops.h"
+#include "schema/inner/model_generated.h"
+#include "frontend/operator/ops.h"
 #include "src/param_value_lite.h"
 #include "import_from_meta_graphT.h"
 #include "utils/log_adapter.h"
-#include "pipeline/static_analysis/abstract_base.h"
+#include "abstract/abstract_value.h"
 #include "src/anf_importer/primitive_value.h"
+#include "tools/converter/primitive_t_value.h"
 #include "include/errorcode.h"
 #include "src/ops/ops.h"
 
@@ -73,23 +75,9 @@ int AnfImporterFromMetaGraphT::ConverterCNode() {
     if (nullptr != GetNode(tensor_id)) {
       continue;
     }
-    auto primitive = PackPrimitive(cNode->primitive.get());
-    if (primitive == nullptr) {
-      MS_LOG(ERROR) << "CreatePrimitive return nullptr";
-      return RET_ERROR;
-    }
-    auto litePrimitive = lite::Primitive::CreatePrimitive(primitive);
-    if (litePrimitive == nullptr) {
-      MS_LOG(ERROR) << "CreatePrimitive return nullptr, type: "
-                    << schema::EnumNamePrimitiveType(primitive->value_type());
-      return RET_ERROR;
-    }
 
-    auto prim = std::make_shared<PrimitiveValue>(litePrimitive);
-    // delete primitive;
-
-    auto value_node = NewValueNode(prim);
-    //    AddNode(tensor_id, value_node);
+    auto primTValue = std::make_shared<PrimitiveTValue>(cNode->primitive.release());
+    auto value_node = NewValueNode(primTValue);
 
     std::vector<AnfNodePtr> op_inputs = {value_node};
     for (size_t j = 0; j < cNode->inputIndex.size(); j++) {
@@ -120,14 +108,6 @@ void AnfImporterFromMetaGraphT::AddReturnCNode() {
   auto cnode = func_graph_->NewCNode(op_inputs);
   cnode->set_fullname_with_scope("return");
   func_graph_->set_return(cnode);
-}
-schema::Primitive *AnfImporterFromMetaGraphT::PackPrimitive(schema::PrimitiveT *primitiveT) {
-  flatbuffers::FlatBufferBuilder builder(1024);
-  auto offset = schema::Primitive::Pack(builder, primitiveT);
-  builder.Finish(offset);
-  auto buf = builder.GetBufferPointer();
-  auto primitive = flatbuffers::GetRoot<schema::Primitive>(buf);
-  return const_cast<schema::Primitive *>(primitive);
 }
 
 FuncGraphPtr AnfImporterFromMetaGraphT::GetResult() { return this->func_graph_; }

@@ -40,9 +40,6 @@ class FullconnectionCPUKernel : public LiteKernel {
   int ReSize() override;
   int Run() override;
 
- public:
-  void InitFcPrarm(const std::vector<tensor::Tensor *> &inputs, const schema::CNode &cNode);
-
  private:
   FullconnectionParameter *fc_param_;
   float *a_c8_ptr_, *b_r8_ptr_, *c_c8x8_ptr_, *bias_ptr_;

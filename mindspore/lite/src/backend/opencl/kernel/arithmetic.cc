@@ -26,14 +26,54 @@
 using mindspore::kernel::KERNEL_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
 
-#define kArithOpInputNum 2
 namespace mindspore::kernel {
 
 int ArithmeticOpenCLKernel::Init() {
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   std::set<std::string> build_options;
   std::string program_name = "Arithmetic";
-  std::string kernel_name = "Arithmetic";
+  std::string kernel_name = "ArithmeticAdd";
+
+  is_bias_add_ = false;
+  if (inputs_[1]->TensorType() == schema::NodeType_ValueNode && inputs_[1]->Data() != nullptr) {
+    kernel_name = "ArithmeticBiasAdd";
+    is_bias_add_ = true;
+  }
+
+  switch (opParameter->type_) {
+    case PrimitiveType_Mul:
+      if (is_bias_add_) {
+        weight_ = static_cast<float *>(inputs_[1]->Data())[0];
+        break;
+      }
+      kernel_name = "ArithmeticMul";
+      break;
+    case PrimitiveType_Add:
+      if (is_bias_add_) {
+        bias_ = static_cast<float *>(inputs_[1]->Data())[0];
+        break;
+      }
+      kernel_name = "ArithmeticAdd";
+      break;
+    case PrimitiveType_Sub:
+      if (is_bias_add_) {
+        bias_ = -1 * static_cast<float *>(inputs_[1]->Data())[0];
+        break;
+      }
+      kernel_name = "ArithmeticSub";
+      break;
+    case PrimitiveType_Div:
+      if (is_bias_add_) {
+        weight_ = 1 / static_cast<float *>(inputs_[1]->Data())[0];
+        break;
+      }
+      kernel_name = "ArithmeticDiv";
+      break;
+    default:
+      MS_LOG(ERROR) << "Error Operator type " << opParameter->type_;
+      break;
+  }
+
 #ifdef PROGRAM_WITH_IL
   ocl_runtime->CreateKernelFromIL(kernel_, kernel_name);
 #else
@@ -45,16 +85,24 @@ int ArithmeticOpenCLKernel::Init() {
 }
 
 int ArithmeticOpenCLKernel::Run() {
-  uint32_t element_num = outputs_[0]->ElementsNum();
+  uint32_t element_num = outputs_[0]->ElementsC4Num();
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   lite::OpenCLAllocator *allocator = dynamic_cast<lite::OpenCLAllocator *>(ocl_runtime->GetAllocator());
   std::vector<size_t> global = {element_num};
   std::vector<size_t> local;
 
   ocl_runtime->SetKernelArg(kernel_, 0, inputs_[0]->Data());
-  ocl_runtime->SetKernelArg(kernel_, 1, inputs_[1]->Data());
-  ocl_runtime->SetKernelArg(kernel_, 2, outputs_[0]->Data());
-  ocl_runtime->SetKernelArg(kernel_, 3, element_num);
+  if (is_bias_add_) {
+    MS_LOG(DEBUG) << "weight: " << weight_ << " bias: " << bias_;
+    ocl_runtime->SetKernelArg(kernel_, 1, outputs_[0]->Data());
+    ocl_runtime->SetKernelArg(kernel_, 2, weight_);
+    ocl_runtime->SetKernelArg(kernel_, 3, bias_);
+    ocl_runtime->SetKernelArg(kernel_, 4, element_num);
+  } else {
+    ocl_runtime->SetKernelArg(kernel_, 1, inputs_[1]->Data());
+    ocl_runtime->SetKernelArg(kernel_, 2, outputs_[0]->Data());
+    ocl_runtime->SetKernelArg(kernel_, 3, element_num);
+  }
 
   ocl_runtime->RunKernel(kernel_, global, local, nullptr);
   return 0;

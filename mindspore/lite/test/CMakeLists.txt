@@ -43,20 +43,20 @@ endif()
 
 if (SUPPORT_TRAIN)
     set(ANF_SRC
-            ${SRC_DIR}/common/trans.cc
-            ${SRC_DIR}/common/lite/trans_extends.cc
-            ${SRC_DIR}/kernel/kernel_build_info.cc
-            ${SRC_DIR}/utils/lite/base_ref_utils.cc
-            ${SRC_DIR}/session/lite/anf_runtime_algorithm_extends.cc
-            ${SRC_DIR}/session/lite/session_basic_extends.cc
-            ${SRC_DIR}/session/anf_runtime_algorithm.cc
-            ${SRC_DIR}/session/anf_runtime_algorithm.cc
-            ${SRC_DIR}/session/session_basic.cc
-            ${SRC_DIR}/session/kernel_graph.cc
-            ${SRC_DIR}/session/session_factory.cc
-            ${SRC_DIR}/device/kernel_info.cc
-            ${SRC_DIR}/device/kernel_runtime.cc
-            ${SRC_DIR}/device/lite/kernel_runtime_extends.cc
+#            ${SRC_DIR}/common/trans.cc
+#            ${SRC_DIR}/common/lite/trans_extends.cc
+#            ${SRC_DIR}/kernel/kernel_build_info.cc
+#            ${SRC_DIR}/utils/lite/base_ref_utils.cc
+#            ${SRC_DIR}/session/lite/anf_runtime_algorithm_extends.cc
+#            ${SRC_DIR}/session/lite/session_basic_extends.cc
+#            ${SRC_DIR}/session/anf_runtime_algorithm.cc
+#            ${SRC_DIR}/session/anf_runtime_algorithm.cc
+#            ${SRC_DIR}/session/session_basic.cc
+#            ${SRC_DIR}/session/kernel_graph.cc
+#            ${SRC_DIR}/session/session_factory.cc
+#            ${SRC_DIR}/device/kernel_info.cc
+#            ${SRC_DIR}/device/kernel_runtime.cc
+#            ${SRC_DIR}/device/lite/kernel_runtime_extends.cc
             )
     set(PASS_SRC )
     set(TEST_LITE_SRC
@@ -79,12 +79,14 @@ endif()
 
 set(TEST_OPENCL_KERNEL_SRC
         ${LITE_DIR}/src/backend/opencl/subgraph_opencl_kernel.cc
+        ${LITE_DIR}/src/backend/opencl/utils.cc
         ${LITE_DIR}/src/backend/opencl/kernel/arithmetic.cc
         ${LITE_DIR}/src/backend/opencl/kernel/convolution.cc
         ${LITE_DIR}/src/backend/opencl/kernel/depthwise_conv2d.cc
         ${LITE_DIR}/src/backend/opencl/kernel/pooling2d.cc
         ${LITE_DIR}/src/backend/opencl/kernel/matmul.cc
         ${LITE_DIR}/src/backend/opencl/kernel/softmax.cc
+        ${LITE_DIR}/src/backend/opencl/kernel/concat.cc
         )
 
 file(GLOB_RECURSE TEST_KERNEL_SRC
@@ -142,8 +144,9 @@ set(TEST_SRC
         ${TEST_DIR}/kernel/cpu/arm/common/pack_tests.cc
         ${TEST_KERNEL_FP32_SRC}
         ${TEST_DIR}/kernel/cpu/arm/int8/convolution_int8_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/int8/quantized_add_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/int8/add_int8_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/int8/bias_add_int8_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/int8/deconv_int8_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/arithmetic_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/gatherNd_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/fill_fp32_test.cc
@@ -153,9 +156,10 @@ set(TEST_SRC
         ${TEST_DIR}/kernel/cpu/arm/fp32/broadcast_to_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/compare_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/stack_fp32_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/unstack_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/depth_to_space_fp32_tests.cc
         ${TEST_DIR}/device/cpu/arm/infer_test.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/floor_fp32_test.cc
+        ${TEST_DIR}/kernel/cpu/arm/int8/concat_int8_test.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/pad_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/where_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/transpose_fp32_test.cc
@@ -164,11 +168,13 @@ set(TEST_SRC
         ${TEST_DIR}/kernel/cpu/arm/fp32/reverse_fp32_test.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/scale_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/resize_bilinear_fp32_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/resize_nearest_neighbor_fp32_tests.cc
         ${LITE_DIR}/common/file_utils.cc
         ${LITE_DIR}/common/utils.cc
 #        ${TEST_DIR}/device/cpu/arm/graph_test.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/zeroslike_fp32_tests.cc
-)
+        ${TEST_DIR}/kernel/cpu/arm/fp32/expand_Dims_fp32_test.cc
+        )
 
 if (SUPPORT_TRAIN)
     set(TEST_SRC
@@ -185,13 +191,15 @@ endif()
 if (SUPPORT_GPU)
     set(TEST_SRC
             ${TEST_SRC}
-            ${TEST_DIR}/device/opencl/opencl_runtime_tests.cc
-            ${TEST_DIR}/kernel/cpu/opencl/convolution_tests.cc
-            ${TEST_DIR}/kernel/cpu/opencl/depthwise_conv2d_tests.cc
-            ${TEST_DIR}/kernel/cpu/opencl/matmul_tests.cc
-            ${TEST_DIR}/kernel/cpu/opencl/max_pooling_cl_tests.cc
-            ${TEST_DIR}/kernel/cpu/opencl/avg_pooling_cl_tests.cc
-            ${TEST_DIR}/kernel/cpu/opencl/softmax_cl_tests.cc
+            ${TEST_DIR}/device/opencl/opencl_infer_tests.cc
+            ${TEST_DIR}/kernel/opencl/arithmetic_tests.cc
+            ${TEST_DIR}/kernel/opencl/convolution_tests.cc
+            ${TEST_DIR}/kernel/opencl/depthwise_conv2d_tests.cc
+            ${TEST_DIR}/kernel/opencl/matmul_tests.cc
+            ${TEST_DIR}/kernel/opencl/max_pooling_cl_tests.cc
+            ${TEST_DIR}/kernel/opencl/avg_pooling_cl_tests.cc
+            ${TEST_DIR}/kernel/opencl/softmax_cl_tests.cc
+            ${TEST_DIR}/kernel/opencl/concat_tests.cc
             )
 endif()
 

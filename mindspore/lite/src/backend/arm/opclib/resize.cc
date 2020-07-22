@@ -18,9 +18,8 @@
 #include "src/backend/arm/opclib/offset_utils.h"
 #include "src/backend/arm/opclib/op_base.h"
 
-
 int ResizeBilinear(const float *input_data, float *output_data, const int *input_shape, const int *output_shape,
-                   bool align_corners, int tId, int threadNum) {
+                   bool align_corners, int tid, int thread_num) {
   if (input_data == nullptr || output_data == nullptr || input_shape == nullptr || output_shape == nullptr) {
     return OPCLIB_NULL_PTR;
   }
@@ -44,7 +43,7 @@ int ResizeBilinear(const float *input_data, float *output_data, const int *input
 
   int o[5];  // n c4 h w 4
   for (o[0] = 0; o[0] < n; o[0]++) {
-    for (o[1] = tId; o[1] < c4; o[1] += threadNum) {
+    for (o[1] = tid; o[1] < c4; o[1] += thread_num) {
       for (o[2] = 0; o[2] < new_height; o[2]++) {
         float actual_y = (float)o[2] * height_scale;
         int y_left = (int)floor(actual_y);
@@ -107,5 +106,30 @@ int ResizeBilinear(const float *input_data, float *output_data, const int *input
       }
     }
   }
+  return OPCLIB_OK;
+}
+
+int ResizeNearestNeighbor(const float *input_data, float *output_data, const int *input_shape, const int *output_shape,
+                          int tid, int thread_num) {
+  int batch, y, x, c;
+  c = input_shape[3];
+
+  float height_scale = (float)input_shape[1] / (float)output_shape[1];
+  float width_scale = (float)input_shape[2] / (float)output_shape[2];
+
+  for (batch = 0; batch < output_shape[0]; batch++) {
+    for (y = tid; y < output_shape[1]; y += thread_num) {
+      int actual_y = (int)floor((float)y * height_scale);
+      int input_y = actual_y < input_shape[1] ? actual_y : input_shape[1] - 1;
+      for (x = 0; x < output_shape[2]; x++) {
+        int actual_x = (int)floor((float)x * width_scale);
+        int input_x = actual_x < input_shape[2] ? actual_x : input_shape[2] - 1;
+        int in_offset = offset(input_shape, batch, input_y, input_x, 0);
+        int out_offset = offset(output_shape, batch, y, x, 0);
+        memcpy(output_data + out_offset, input_data + in_offset, c * sizeof(float));
+      }
+    }
+  }
+
   return OPCLIB_OK;
 }

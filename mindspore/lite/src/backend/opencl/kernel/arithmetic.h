@@ -38,6 +38,9 @@ class ArithmeticOpenCLKernel : public ArithmeticCPUKernel {
 #else
   cl::Kernel kernel_;
 #endif
+  bool is_bias_add_{false};
+  float weight_{1.f};
+  float bias_{.0f};
 };
 }  // namespace mindspore::kernel
 

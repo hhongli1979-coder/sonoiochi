@@ -16,11 +16,8 @@
 #include <fstream>
 #include <dirent.h>
 #include <sys/stat.h>
-#include <mindspore/lite/tools/converter/anf_to_fb/anf_to_fb.h>
-#include "mindspore/lite/schema/inner/model_generated.h"
+#include "tools/converter/anf_to_fb/anf_to_fb.h"
 #include "post_training.h"
-#include "google/protobuf/io/zero_copy_stream_impl.h"
-#include "google/protobuf/text_format.h"
 //#include "opencv2/core.hpp"
 //#include "opencv2/imgcodecs.hpp"
 //#include "opencv2/imgproc/imgproc.hpp"
@@ -33,22 +30,6 @@
 
 using std::string;
 using std::vector;
-std::string kQuantInputScale = "quant_input_scale";
-std::string kQuantInputZeroPoint = "quant_input_zeroPoint";
-std::string kQuantInputMin = "quant_input_min";
-std::string kQuantInputMax = "quant_input_max";
-std::string kQuantInputNarrowRange = "quant_input_narrowRange";
-std::string kQuantInputBitNum = "quant_input_bitNum";
-
-std::string kQuantOutputScale = "quant_output_scale";
-std::string kQuantOutputZeroPoint = "quant_output_zeroPoint";
-std::string kQuantOutputMin = "quant_output_min";
-std::string kQuantOutputMax = "quant_output_max";
-std::string kQuantOutputNarrowRange = "quant_output_narrowRange";
-std::string kQuantOutputBitNum = "quant_output_bitNum";
-
-std::string kQuantType = "QuantType";
-std::string kInputTensorDataType = "InputTensorDataType";
 
 namespace mindspore {
 namespace lite {
@@ -63,9 +44,9 @@ struct DivergInfo {
   float mMin;
   int mBestT = 0;
   size_t bitNum;
-  int quantMax{127};
-  int quantMin{-128};
-  DivergInfo(CNodePtr op, int numBin, size_t bitNum, int quantMax = 127, int quantMin=-128) {
+  int quantMax{255};
+  int quantMin{0};
+  DivergInfo(CNodePtr op, int numBin, size_t bitNum, int quantMax = 255, int quantMin=0) {
     this->mOp = op;
     this->mBinNum = numBin;
     this->bitNum = bitNum;
@@ -348,7 +329,7 @@ STATUS Calibrator::AddQuantizedOp(CNodePtr node) {
     MS_LOG(ERROR) << "To be quantized node is null";
     return RET_ERROR;
   }
-  string node_name = GetCNodeFuncName(node);
+  string node_name = node->fullname_with_scope();
   std::unique_ptr<DivergInfo> input_diverg = std::unique_ptr<DivergInfo>(new DivergInfo(node, 2048, bitNum, quantMax, quantMin));
   std::unique_ptr<DivergInfo> output_diverg = std::unique_ptr<DivergInfo>(new DivergInfo(node, 2048, bitNum, quantMax, quantMin));
 
@@ -455,8 +436,8 @@ STATUS Calibrator::ReadProtoTxt() {
       MS_LOG(WARNING) << "unsupported parameter";
     }
   }
-  MS_LOG(INFO) << "image_path: "  << mParam.image_path
-               << "batch_count: " << mParam.batch_count
+  MS_LOG(INFO) << "image_path: "  << mParam.image_path << "  "
+               << "batch_count: " << mParam.batch_count << "  "
                << "thread_num: "  << mParam.thread_num;
 
   delete [] resolvedPath;
@@ -485,34 +466,34 @@ PostTrainingQuantizer::PostTrainingQuantizer(FuncGraphPtr graph, string path, in
   }
 }
 
-STATUS PostTrainingQuantizer::DoQuantInput(double scale, int zeropoint, struct MaxMin* maxMin, PrimitivePtr p) {
-  auto valuePtr = p->GetAttr(kQuantInputScale);
-  if (valuePtr != nullptr) {
+STATUS PostTrainingQuantizer::DoQuantInput(double scale, int zeropoint, struct MaxMin* maxMin, std::shared_ptr<PrimitiveTValue> lite_primitive) {
+  if (!lite_primitive->GetInputQuantParams().empty()) {
     return RET_OK;
   }
-
-  p->AddAttr(kQuantInputScale, MakeValue(scale));
-  p->AddAttr(kQuantInputZeroPoint, MakeValue(zeropoint));
-  p->AddAttr(kQuantInputMin, MakeValue(maxMin->min));
-  p->AddAttr(kQuantInputMax, MakeValue(maxMin->max));
-  p->AddAttr(kQuantInputNarrowRange, MakeValue(false));
-  p->AddAttr(kQuantInputBitNum, MakeValue(bitNum));
+  QuantParam quant_param;
+  quant_param.scale = scale;
+  quant_param.zeroPoint = zeropoint;
+  quant_param.max = maxMin->max;
+  quant_param.min = maxMin->min;
+  quant_param.numBits = bitNum;
+  quant_param.narrowRange = false;
+  lite_primitive->AddInputQuantParam(quant_param);
 //  p->AddAttr("quant_input_dataType", MakeValue((int)DataType_DT_FLOAT));
   return RET_OK;
 }
 
-STATUS PostTrainingQuantizer::DoQuantOutput(double scale, int zeropoint, struct MaxMin* maxMin, PrimitivePtr p) {
-  auto valuePtr = p->GetAttr(kQuantOutputScale);
-  if (valuePtr != nullptr) {
+STATUS PostTrainingQuantizer::DoQuantOutput(double scale, int zeropoint, struct MaxMin* maxMin, std::shared_ptr<PrimitiveTValue> lite_primitive) {
+  if (!lite_primitive->GetOutputQuantParams().empty()) {
     return RET_OK;
   }
-
-  p->AddAttr(kQuantOutputScale, MakeValue(scale));
-  p->AddAttr(kQuantOutputZeroPoint, MakeValue(zeropoint));
-  p->AddAttr(kQuantOutputMin, MakeValue(maxMin->min));
-  p->AddAttr(kQuantOutputMax, MakeValue(maxMin->max));
-  p->AddAttr(kQuantOutputNarrowRange, MakeValue(false));
-  p->AddAttr(kQuantOutputBitNum, MakeValue(bitNum));
+  QuantParam quant_param;
+  quant_param.scale = scale;
+  quant_param.zeroPoint = zeropoint;
+  quant_param.max = maxMin->max;
+  quant_param.min = maxMin->min;
+  quant_param.numBits = bitNum;
+  quant_param.narrowRange = false;
+  lite_primitive->AddOutputQuantParam(quant_param);
 //  p->AddAttr("quant_output_dataType", MakeValue((int)DataType_DT_FLOAT));
   return RET_OK;
 }
@@ -534,7 +515,7 @@ STATUS PostTrainingQuantizer::DoWeightQuant(AnfNodePtr node) {
   return RET_OK;
 }
 
-STATUS PostTrainingQuantizer::DoBiasQuant(PrimitivePtr input, AnfNodePtr weight, AnfNodePtr bias) {
+STATUS PostTrainingQuantizer::DoBiasQuant(std::shared_ptr<PrimitiveTValue> input, AnfNodePtr weight, AnfNodePtr bias) {
   if (input == nullptr || weight == nullptr || bias == nullptr) {
     MS_LOG(ERROR) << "null pointer!";
     return RET_NULL_PTR;
@@ -553,11 +534,10 @@ STATUS PostTrainingQuantizer::DoBiasQuant(PrimitivePtr input, AnfNodePtr weight,
   vector<double> inputScales;
   vector<double> filterScales;
   vector<double> biasScales;
-  size_t sizeX = 1;
+  auto quant_params = input->GetInputQuantParams();
+  size_t sizeX = quant_params.size();
   for (size_t i = 0; i < sizeX; i++) {
-    auto valuePtr = input->GetAttr(kQuantInputScale);
-    auto scale = GetValue<double>(valuePtr);
-    inputScales.emplace_back(scale);
+    inputScales.emplace_back(quant_params[i].scale);
   }
   size_t sizeY = weight_param->quant_param().size();
   if (sizeX != sizeY) {
@@ -657,36 +637,47 @@ STATUS PostTrainingQuantizer::QuantNode() {
 
   auto cnodes = funcGraph->GetOrderedCnodes();
   for (auto &cnode : cnodes) {
-    PrimitivePtr p = GetCNodePrimitive(cnode);
+    auto cnode_name = cnode->fullname_with_scope();
+    if (this->mCalibrator->GetInputmDivergInfo()->find(cnode_name) == this->mCalibrator->GetInputmDivergInfo()->end()) {
+      MS_LOG(INFO) << cnode_name << " can not do quant";
+      continue;
+    }
+    auto primitiveT_value = GetValueNode<std::shared_ptr<PrimitiveTValue>>(cnode->input(0));
+    if (primitiveT_value == nullptr) {
+      MS_LOG(ERROR) << "PrimitiveT_value is nullptr";
+      continue;
+    }
+
     if (inputQNodes.find(cnode) == inputQNodes.end()) {
-      p->AddAttr(kQuantType, MakeValue((int)QuantType_QUANT_NONE));
+      primitiveT_value->SetQuantType(schema::QuantType_QUANT_NONE);
       continue;
     }
     auto inputVec = cnode->inputs();
     auto opName = GetCNodeFuncName(cnode);
     MS_LOG(INFO) << "OpName: " << opName;
     if (inputVec.size() <= 3 && opName != "Conv2D" && opName != "DepthwiseConv2D") {
+      MS_LOG(INFO) << "todo: ";
       //int32_t qnodeOutputZeropoint = outputZeropoint[cnode];
-      p->AddAttr(kInputTensorDataType, MakeValue((int)targetType));
+      // p->AddAttr(kInputTensorDataType, MakeValue((int)targetType));
     } else {
       // do input quant
       double scale = inputQNodes[cnode];
       int32_t convInputzeropoint = inputZeropoint[cnode];
-      DoQuantInput(scale, convInputzeropoint, &inputMinMax[cnode], p);
+      DoQuantInput(scale, convInputzeropoint, &inputMinMax[cnode], primitiveT_value);
       // do weight quant
       auto weight = cnode->input(2);
       DoWeightQuant(weight);
       // do bias quant
       if (cnode->inputs().size() == 4) {
         auto bias = cnode->input(3);
-        DoBiasQuant(p, weight, bias);
+        DoBiasQuant(primitiveT_value, weight, bias);
       }
     }
     //do output quant
     double OutputScale = outputQNodes[cnode];
     int32_t OutputZeropoint = outputZeropoint[cnode];
-    DoQuantOutput(OutputScale, OutputZeropoint, &outputMinMax[cnode], p);
-    p->AddAttr(kQuantType, MakeValue((int)QuantType_PostTraining));
+    DoQuantOutput(OutputScale, OutputZeropoint, &outputMinMax[cnode], primitiveT_value);
+    primitiveT_value->SetQuantType(schema::QuantType_PostTraining);
   }
   return RET_OK;
 }
@@ -880,7 +871,7 @@ STATUS PostTrainingQuantizer::DoQuantize(FuncGraphPtr funcGraph) {
   }
   MS_LOG(INFO) << "start create session";
   flatbuffers::FlatBufferBuilder builder(1024);
-  auto offset = schema::MetaGraph::Pack(builder, RunAnfToFb(funcGraph));
+  auto offset = schema::MetaGraph::Pack(builder, Export(funcGraph));
   builder.Finish(offset);
   size_t size = builder.GetSize();
   auto *content = reinterpret_cast<const char *>(builder.GetBufferPointer());
@@ -904,6 +895,7 @@ STATUS PostTrainingQuantizer::DoQuantize(FuncGraphPtr funcGraph) {
   auto ret = mSession->CompileGraph(model.get());
   if (ret != lite::RET_OK) {
     MS_LOG(ERROR) << "compile graph error";
+    return RET_ERROR;
   }
 
   MS_LOG(INFO) << "start to update divergence's max value";

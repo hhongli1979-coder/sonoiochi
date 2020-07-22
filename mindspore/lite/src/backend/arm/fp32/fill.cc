@@ -17,9 +17,10 @@
 #include "src/backend/arm/fp32/fill.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "session/anf_runtime_algorithm.h"
+#include "backend/session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/fill.h"
 #include "include/errorcode.h"
+#include "src/runtime/runtime_api.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -34,27 +35,63 @@ constexpr int kInputNum = 1;
 constexpr int kOutputNum = 1;
 }  // namespace
 
-int FillCPUKernel::Init() { return RET_OK; }
+int FillCPUKernel::Init() {
+  data_size_ = outputs_.front()->ElementsNum();
+  thread_sz_count_ = MSMIN(thread_count_, data_size_);
+  thread_sz_stride_ = UP_DIV(data_size_, thread_sz_count_);
+  return RET_OK;
+}
 
 int FillCPUKernel::ReSize() { return RET_OK; }
 
+int FillCPUKernel::DoFill(int task_id) {
+  int size = MSMIN(thread_sz_stride_, data_size_ - task_id * thread_sz_stride_);
+  if (size <= 0) {
+    return RET_OK;
+  }
+  int offset = task_id * thread_sz_stride_;
+  int ret = Fill(out_ptr_ + offset, size, src_data_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "FillRun error task_id[" << task_id << "] error_code[" << ret << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int FillRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+  auto g_kernel = (FillCPUKernel *)cdata;
+  auto ret = g_kernel->DoFill(task_id);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "FillRun error task_id[" << task_id << "] error_code[" << ret << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
 int FillCPUKernel::Run() {
-  auto input = inputs_.at(0);
-  auto output = outputs_.at(0);
-  auto input_data = reinterpret_cast<float *>(input->Data());
-  auto output_data = reinterpret_cast<float *>(output->Data());
-  int element_size = output->ElementsNum();
-  float src_data = input_data[0];
-  Fill(output_data, element_size, src_data);
+  auto fillData = inputs_.at(inputs_.size() - 1);
+  auto output = outputs_.front();
+  auto fill_data = reinterpret_cast<float *>(fillData->Data());
+  src_data_ = fill_data[0];
+  out_ptr_ = reinterpret_cast<float *>(output->Data());
+  int ret = LiteBackendParallelLaunch(FillRun, this, thread_sz_count_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "gatherNd error error_code[" << ret << "]";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
 kernel::LiteKernel *CpuFillFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                              const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
                                              const lite::Context *ctx, const kernel::KernelKey &desc) {
-  MS_EXCEPTION_IF_NULL(opParameter);
+  MS_ASSERT(opParameter != nullptr);
+  if (opParameter == nullptr) {
+    MS_LOG(ERROR) << "Create kernel failed, opParameter is nullptr, type: PrimitiveType_Fill. ";
+    return nullptr;
+  }
   MS_ASSERT(desc.type == schema::PrimitiveType_Fill);
-  auto *kernel = new (std::nothrow) FillCPUKernel(opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) FillCPUKernel(opParameter, inputs, outputs, ctx);
   auto ret = kernel->Init();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "

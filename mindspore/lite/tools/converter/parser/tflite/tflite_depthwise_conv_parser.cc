@@ -39,16 +39,27 @@ STATUS TfliteDepthwiseConv2DParser::ParseGroupDepthwiseConv(schema::CNodeT *op,
   convAttr->dilateH = attr->dilateH;
   convAttr->dilateW = attr->dilateW;
   convAttr->hasBias = attr->hasBias;
+  convAttr->activationType = attr->activationType;
 
   auto weightTensorIndex = tensor_cache->FindTensor(weightTensor->name);
-  auto liteWeightTensor = tensor_cache->GetCachedTensor()[weightTensorIndex];
-  if (liteWeightTensor->dataType == TypeId::kNumberTypeUInt8 || liteWeightTensor->dataType == kNumberTypeFloat32 ||
-      liteWeightTensor->dataType == kNumberTypeFloat) {
-    // convert weight format KHWC -> CHWK
-    auto status = TransFilterFormat<uint8_t>(liteWeightTensor, kKHWC2CHWK);
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "Trans depthwiseConv Filter Format failed.";
-      return RET_ERROR;
+  if (weightTensorIndex >= 0 && weightTensorIndex < tensor_cache->GetCachedTensor().size()) {
+    auto liteWeightTensor = tensor_cache->GetCachedTensor()[weightTensorIndex];
+    if (liteWeightTensor->dataType == TypeId::kNumberTypeUInt8) {
+      // convert weight format KHWC -> CHWK
+      auto status = TransFilterFormat<uint8_t>(liteWeightTensor, kKHWC2CHWK);
+      if (status != RET_OK) {
+        MS_LOG(ERROR) << "Trans depthwiseConv Filter Format failed.";
+        return RET_ERROR;
+      }
+    }
+
+    if (liteWeightTensor->dataType == kNumberTypeFloat32 || liteWeightTensor->dataType == kNumberTypeFloat) {
+      // convert weight format KHWC -> CHWK
+      auto status = TransFilterFormat<float>(liteWeightTensor, kKHWC2CHWK);
+      if (status != RET_OK) {
+        MS_LOG(ERROR) << "Trans depthwiseConv Filter Format failed.";
+        return RET_ERROR;
+      }
     }
   }
   op->primitive = std::make_unique<schema::PrimitiveT>();
@@ -84,14 +95,14 @@ STATUS TfliteDepthwiseConv2DParser::Parse(const std::unique_ptr<tflite::Operator
   auto weight_index = tflite_op->inputs[1];
   const auto &weight_tensor = tflite_tensors[weight_index];
   auto weight_shape = weight_tensor->shape;
-  attr->channelIn = input_shape[NHWC_C];
+  attr->channelIn = input_shape[KHWC_C];
   attr->channelMultiplier = tflite_attr->depth_multiplier;
-  attr->kernelH = weight_shape[NHWC_H];
-  attr->kernelW = weight_shape[NHWC_W];
+  attr->kernelH = weight_shape[KHWC_H];
+  attr->kernelW = weight_shape[KHWC_W];
 
   std::vector<tflite::TensorT *> weight_tensors{weight_tensor.get()};
 
-  if (RET_OK != ParseWeight(weight_tensors, tfliteModelBuffer, tensor_cache, schema::Format_CHWK)) {
+  if (RET_OK != ParseWeight(weight_tensors, tfliteModelBuffer, tensor_cache, schema::Format_KHWC)) {
     //MS_LOGE("parse weight failed");
     return RET_ERROR;
   }
@@ -114,7 +125,7 @@ STATUS TfliteDepthwiseConv2DParser::Parse(const std::unique_ptr<tflite::Operator
     }
   } else {
     op->primitive = std::make_unique<schema::PrimitiveT>();
-    op->primitive->value.type = schema::PrimitiveType_DeDepthwiseConv2D;
+    op->primitive->value.type = schema::PrimitiveType_DepthwiseConv2D;
     op->primitive->value.value = attr.release();
   }
   return RET_OK;

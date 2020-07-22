@@ -50,16 +50,16 @@ void WinogradFilterTransform(const float *weight_data, Matrix *trans_weight, int
 
   int kernel_plane_stride = channel_in;
   for (int i = 0; i < channel_out; i++) {
-    int out_channel_block_num = i / BLOCK;
-    int out_channel_block_res = i % BLOCK;
+    int oc8_block = i / C8NUM;
+    int oc8_res = i % C8NUM;
     int input_oz_offset = i * kernel_unit * kernel_unit * channel_in;
-    int output_oz_offset = out_channel_block_num * trans_weight->stride_[1] + out_channel_block_res;
+    int output_oz_offset = oc8_block * trans_weight->stride_[1] + oc8_res;
     for (int j = 0; j < channel_in; j++) {
-      int in_channel_block_num = j / BLOCK;
-      int in_channel_block_res = j % BLOCK;
+      int ic4_block = j / C4NUM;
+      int ic4_res = j % C4NUM;
       int input_iz_offset = input_oz_offset + j;
-      int output_iz_offset = output_oz_offset + in_channel_block_num * trans_weight->stride_[2] +
-                             in_channel_block_res * trans_weight->stride_[3];
+      int output_iz_offset =
+        output_oz_offset + ic4_block * trans_weight->stride_[2] + ic4_res * trans_weight->stride_[3];
       for (int k = 0; k < kernel_unit * kernel_unit; k++) {
         int input_xy_offset = input_iz_offset + k * kernel_plane_stride;
         tmp_weight_data[k] = *(weight_data + input_xy_offset);
@@ -88,23 +88,24 @@ void ConvolutionWinogradCPUKernel::InitTmpBuffer() {
   int channel_out = conv_param_->output_channel_;
   int output_h = conv_param_->output_h_;
   int output_w = conv_param_->output_w_;
-  int in_channel_block_num = UP_DIV(channel_in, BLOCK);
-  int out_channel_block_num = UP_DIV(channel_out, BLOCK);
-  tmp_data_ = reinterpret_cast<float *>(ctx_->allocator->Malloc(BLOCK * input_unit_ * input_unit_ * sizeof(float)));
-  memset(tmp_data_, 0, BLOCK * input_unit_ * input_unit_ * sizeof(float));
+  int ic4 = UP_DIV(channel_in, BLOCK);
+  int oc4 = UP_DIV(channel_out, BLOCK);
+  int oc8 = UP_DIV(channel_out, C8NUM);
+  tmp_data_ = reinterpret_cast<float *>(ctx_->allocator->Malloc(C4NUM * input_unit_ * input_unit_ * sizeof(float)));
+  memset(tmp_data_, 0, C4NUM * input_unit_ * input_unit_ * sizeof(float));
 
-  auto trans_matrix_data_size =
-    input_unit_ * input_unit_ * in_channel_block_num * out_channel_block_num * BLOCK * BLOCK * sizeof(float);
+  // todo
+  auto trans_matrix_data_size = input_unit_ * input_unit_ * ic4 * oc8 * C4NUM * C8NUM * sizeof(float);
   trans_weight_->data_ = reinterpret_cast<float *>(malloc(trans_matrix_data_size));
   memset(trans_weight_->data_, 0, trans_matrix_data_size);
   trans_weight_->n_dim_ = 5;
   trans_weight_->shape_ = new int[trans_weight_->n_dim_];
   trans_weight_->shape_ = new int[trans_weight_->n_dim_ - 1];
   trans_weight_->shape_[0] = input_unit_ * input_unit_;
-  trans_weight_->shape_[1] = out_channel_block_num;
-  trans_weight_->shape_[2] = in_channel_block_num;
-  trans_weight_->shape_[3] = BLOCK;
-  trans_weight_->shape_[4] = BLOCK;
+  trans_weight_->shape_[1] = oc8;
+  trans_weight_->shape_[2] = ic4;
+  trans_weight_->shape_[3] = C8NUM;
+  trans_weight_->shape_[4] = C4NUM;
   for (int i = 0; i < trans_weight_->n_dim_ - 1; i++) {
     int stride = 1;
     for (int j = i + 1; j < trans_weight_->n_dim_; j++) {
@@ -113,10 +114,14 @@ void ConvolutionWinogradCPUKernel::InitTmpBuffer() {
     trans_weight_->stride_[i] = stride;
   }
 
-  gemm_out_ = reinterpret_cast<float *>(
-    ctx_->allocator->Malloc(output_h * output_w * out_channel_block_num * BLOCK * sizeof(float)));
+  size_t tile_buffer_size = thread_count_ * TILE_NUM * input_unit_ * input_unit_ * ic4 * C4NUM * sizeof(float);
+  trans_input_ = reinterpret_cast<float *>(malloc(tile_buffer_size));
+  memset(trans_input_, 0, tile_buffer_size);
+  gemm_out_ = reinterpret_cast<float *>(ctx_->allocator->Malloc(output_h * output_w * oc4 * C4NUM * sizeof(float)));
+  int out_w_block = UP_DIV(output_w, output_unit_);
+  int out_h_block = UP_DIV(output_h, output_unit_);
   tmp_out_data_ = reinterpret_cast<float *>(
-    ctx_->allocator->Malloc(output_h * output_w * out_channel_block_num * BLOCK * sizeof(float)));
+    ctx_->allocator->Malloc(out_w_block * out_h_block * output_unit_ * output_unit_ * oc4 * C4NUM * sizeof(float)));
   tmp_buffer_address_list_[0] = trans_input_;
   tmp_buffer_address_list_[1] = gemm_out_;
   tmp_buffer_address_list_[2] = tmp_out_data_;
@@ -135,6 +140,7 @@ int ConvolutionWinogradCPUKernel::Init() {
   InitTmpBuffer();
 
   // init weight
+  // todo
   auto weight_tensor = inputs_.at(kWeightIndex);
   auto weight_data = reinterpret_cast<float *>(weight_tensor);
   WinogradFilterTransform(weight_data, trans_weight_, kernel_unit_, input_unit_, conv_param_);
@@ -152,6 +158,8 @@ int ConvolutionWinogradCPUKernel::Init() {
   // choose input transformer function (4x4 unit or 8x8 unit)
   input_trans_func_ = GetInputTransFunc(input_unit_);
   output_trans_func_ = GetOutputTransFunc(input_unit_, output_unit_);
+  auto output_tensor = outputs_.at(kOutputIndex);
+  output_tensor->SetFormat(schema::Format_NHWC);
   return RET_OK;
 }
 

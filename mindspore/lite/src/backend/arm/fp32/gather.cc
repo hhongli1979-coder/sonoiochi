@@ -17,6 +17,7 @@
 #include "src/backend/arm/fp32/gather.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
+#include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
@@ -27,11 +28,15 @@ using mindspore::schema::PrimitiveType_Gather;
 
 namespace mindspore::kernel {
 
-int GatherCPUKernel::Init() { return RET_OK; }
+int GatherCPUKernel::Init() {
+  axis_ = (reinterpret_cast<GatherParameter *>(opParameter))->axis_;
+  batchDims_ = (reinterpret_cast<GatherParameter *>(opParameter))->batchDims_;
+  return RET_OK;
+}
 
 int GatherCPUKernel::ReSize() { return RET_OK; }
 
-int GatherCPUKernel::Run() {
+int GatherCPUKernel::DoGather(int task_id) {
   auto input_tensor = inputs_.at(0);
   auto indices_tensor = inputs_.at(1);
   auto out_tensor = outputs_.at(0);
@@ -44,14 +49,54 @@ int GatherCPUKernel::Run() {
   int in_rank = in_shape.size();
   int indices_element_size = indices_tensor->ElementsNum();
 
-  auto axis_dim = in_shape[axis_];
+  const int limit = in_shape[axis_];
   for (size_t i = 0; i < indices_element_size; ++i) {
-    if (indices_ptr[i] >= axis_dim) {
-      MS_LOG(ERROR) << " indice data: " << indices_ptr[i] << " is not in [ 0, " << axis_dim - 1 << " ]";
+    if (indices_ptr[i] >= limit) {
+      MS_LOG(ERROR) << " indice data: " << indices_ptr[i] << " is not in [ 0, " << limit - 1 << " ]";
       return RET_ERROR;
     }
   }
-  return Gather(input_ptr, in_shape.data(), in_rank, indices_ptr, indices_element_size, output_ptr, axis_);
+
+  int outer_size = 1;
+  for (int i = 0; i < axis_; ++i) {
+    outer_size *= in_shape[i];
+  }
+
+  int inner_size = 1;
+  for (int i = axis_ + 1; i < in_rank; ++i) {
+    inner_size *= in_shape[i];
+  }
+
+  int stride = UP_DIV(outer_size, thread_count_);
+  int count = MSMIN(stride, outer_size - stride * task_id);
+
+  input_ptr += stride * task_id * limit;
+  output_ptr += stride * task_id * indices_element_size;
+
+  auto error_code = Gather(input_ptr, count, inner_size, limit, indices_ptr, indices_element_size, output_ptr);
+  if (error_code != RET_OK) {
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int GatherRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+  auto gather_kernel = (GatherCPUKernel *)cdata;
+  auto error_code = gather_kernel->DoGather(task_id);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "GatherRun error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int GatherCPUKernel::Run() {
+  int error_code = LiteBackendParallelLaunch(GatherRun, this, thread_count_);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "Gather function error error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuGatherFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -60,7 +105,7 @@ kernel::LiteKernel *CpuGatherFp32KernelCreator(const std::vector<tensor::Tensor 
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Gather);
 
-  auto *kernel = new (std::nothrow) GatherCPUKernel(opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) GatherCPUKernel(opParameter, inputs, outputs, ctx);
   if (kernel == nullptr) {
     return nullptr;
   }

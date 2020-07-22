@@ -18,8 +18,8 @@
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
 
-using mindspore::lite::RET_OK;
 using mindspore::lite::KernelRegistrar;
+using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Unique;
 
 namespace mindspore::kernel {
@@ -52,7 +52,7 @@ kernel::LiteKernel *CpuUniqueFp32KernelCreator(const std::vector<tensor::Tensor 
     return nullptr;
   }
   auto ret = kernel->Init();
-  if (0 != ret) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << parameter->name_
                   << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(parameter->type_));
     delete kernel;

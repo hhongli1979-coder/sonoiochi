@@ -17,10 +17,15 @@
 #include <memory>
 #include <math.h>
 #include "utils/log_adapter.h"
+#include "include/context.h"
 #include "common/common_test.h"
 #include "common/file_utils.h"
+#include "mindspore/lite/src/lite_kernel.h"
+#include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/backend/arm/opclib/arithmetic_self.h"
 #include "mindspore/lite/src/backend/arm/opclib/errorcode.h"
+
+using mindspore::lite::Context;
 
 namespace mindspore {
 
@@ -239,6 +244,48 @@ TEST_F(TestArithmeticSelfTestFp32, RsqrtTest_1) {
   ASSERT_EQ(ret, OPCLIB_ERRCODE_RSQRT_NEGATIVE_OR_ZERO);
 
   delete[] out;
+}
+
+TEST_F(TestArithmeticSelfTestFp32, FloorTest) {
+  std::vector<float> input = {1.1, -1.1, 3.123, -5.432, 0.1234, -0.0312};
+  std::vector<int> in_shape = {1, 2, 3};
+  std::vector<float> correct_out = {1.0, -2.0, 3.0, -6.0, 0, -1.0};
+  auto in_ptr = input.data();
+  auto corr_out_ptr = correct_out.data();
+  int size = 1 * 2 * 3;
+  auto out = new float[size];
+  std::vector<int> out_shape = {1, 2, 3};
+  std::vector<int *> shapes(2, nullptr);
+  shapes[0] = in_shape.data();
+  shapes[1] = out_shape.data();
+
+  tensor::Tensor input_tensor;
+  input_tensor.SetData(input.data());
+  input_tensor.set_shape(in_shape);
+  std::vector<tensor::Tensor *> inputs_tensor(1);
+  inputs_tensor[0] = &input_tensor;
+  std::vector<tensor::Tensor *> outputs_tensor;
+  tensor::Tensor output_tensor;
+  output_tensor.set_shape(in_shape);
+  output_tensor.SetData(out);
+  outputs_tensor.push_back(&output_tensor);
+
+  ArithmeticSelfParameter op_param;
+  lite::Context *ctx = new Context();
+  ctx->threadNum = 4;
+  op_param.op_parameter_.type_ = schema::PrimitiveType_Floor;
+  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, schema::PrimitiveType_Floor};
+  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
+  ASSERT_NE(creator, nullptr);
+  kernel::LiteKernel *kernel = creator(inputs_tensor, outputs_tensor, (OpParameter *)&op_param, ctx, desc);
+  ASSERT_NE(kernel, nullptr);
+  kernel->Run();
+
+  CompareOutputData(out, corr_out_ptr, size, 0.00001);
+  input_tensor.SetData(nullptr);
+  output_tensor.SetData(nullptr);
+  delete[] out;
+  delete ctx;
 }
 
 TEST_F(TestArithmeticSelfTestFp32, SqrtTest_1) {

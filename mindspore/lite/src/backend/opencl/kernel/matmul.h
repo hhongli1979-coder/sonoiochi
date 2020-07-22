@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,6 +23,12 @@
 #include "src/backend/arm/opclib/conv_parameter.h"
 #include "src/runtime/opencl/opencl_runtime.h"
 
+#ifdef ENABLE_FP16
+using FLOAT_T = float16_t;
+#else
+using FLOAT_T = float;
+#endif
+
 namespace mindspore::kernel {
 
 class MatMulOpenCLKernel : public LiteKernel {
@@ -40,12 +46,12 @@ class MatMulOpenCLKernel : public LiteKernel {
   int InferShape(){};
   int ReSize() override;
   int Run() override;
-  void PadWeight(const float *weight, float *padWeight);
+  void PadWeight();
 
-  private :
+ private:
   OpParameter *parameter_;
   cl::Kernel kernel_;
-  float *padWeight_;
+  FLOAT_T *padWeight_;
   bool hasBias_ = false;
   cl_int2 sizeCI;
   cl_int2 sizeCO;

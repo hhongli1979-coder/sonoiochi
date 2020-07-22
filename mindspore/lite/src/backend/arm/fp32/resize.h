@@ -31,18 +31,23 @@ class ResizeCPUKernel : public LiteKernel {
       : LiteKernel(parameter, inputs, outputs), context_(ctx) {}
 
   ~ResizeCPUKernel() {
-    if (input_data_ != nullptr) {
-      free(input_data_);
-      input_data_ = nullptr;
+    if (exec_input_data_ != nullptr) {
+      free(exec_input_data_);
+      exec_input_data_ = nullptr;
     }
   }
 
   int Init() override;
   int ReSize() override { return 0; };
   int Run() override;
+  int RunImpl(int task_id);
 
  protected:
   const lite::Context *context_;
+
+ private:
+  int CheckParameters();
+  int CheckInputsOuputs();
 
  private:
   ResizeMethod method_;
@@ -50,12 +55,11 @@ class ResizeCPUKernel : public LiteKernel {
   long new_width_;
   bool align_corners_;
   bool preserve_aspect_ratio;
-  float *input_data_ = nullptr;
   LayoutConvertor layout_convertor_ = nullptr;
+  float *exec_input_data_ = nullptr;
 
  private:
   int pid_ = 0;
-  int thread_num_ = 1;
 };
 }  // namespace mindspore::kernel
 

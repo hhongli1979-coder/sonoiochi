@@ -19,8 +19,7 @@
 using mindspore::schema::Format;
 namespace mindspore::kernel {
 #ifdef ENABLE_FP16
-LayoutConvertor LayoutTransformFp16(schema::Format src_format, schema::Format dst_format, const void *src, void *dst,
-                                    int batch, int plane, int channel) {
+LayoutConvertor LayoutTransformFp16(schema::Format src_format, schema::Format dst_format) {
   // todo
   return nullptr;
 }

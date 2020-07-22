@@ -4,6 +4,17 @@ This is an implementation of WideDeep as described in the [Wide & Deep Learning 
 
 WideDeep model jointly trained wide linear models and deep neural network, which combined the benefits of memorization and generalization for recommender systems.
 
+## Requirements
+
+- Install [MindSpore](https://www.mindspore.cn/install/en).
+
+- Download the dataset and convert the dataset to mindrecord, command as follows:
+```
+python src/preprocess_data.py
+```
+Arguments:
+   * `--data_path`: Dataset storage path (Default: ./criteo_data/).
+   
 ## Dataset
 The Criteo datasets are used for model training and evaluation.
 
@@ -37,6 +48,7 @@ To train and evaluate the model, command as follows:
 python train_and_eval.py
 ```
 Arguments:
+  * `--device_target`: Device where the code will be implemented (Default: Ascend).
   * `--data_path`: This should be set to the same directory given to the data_download's data_dir argument.
   * `--epochs`: Total train epochs.
   * `--batch_size`: Training batch size.
@@ -57,6 +69,7 @@ To train the model in one device, command as follows:
 python train.py
 ```
 Arguments:
+  * `--device_target`: Device where the code will be implemented (Default: Ascend).
   * `--data_path`: This should be set to the same directory given to the data_download's data_dir argument.
   * `--epochs`: Total train epochs.
   * `--batch_size`: Training batch size.
@@ -87,6 +100,7 @@ To evaluate the model, command as follows:
 python eval.py
 ```
 Arguments:
+  * `--device_target`: Device where the code will be implemented (Default: Ascend).
   * `--data_path`: This should be set to the same directory given to the data_download's data_dir argument.
   * `--epochs`: Total train epochs.
   * `--batch_size`: Training batch size.

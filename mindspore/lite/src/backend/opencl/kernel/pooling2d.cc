@@ -14,89 +14,119 @@
  * limitations under the License.
  */
 
+#include "include/errorcode.h"
 #include "src/kernel_registry.h"
+#include "src/runtime/opencl/opencl_wrapper.h"
 #include "src/runtime/opencl/opencl_runtime.h"
+#include "src/backend/opencl/image_format.h"
+#include "src/backend/opencl/utils.h"
 #include "src/backend/opencl/kernel/pooling2d.h"
 #include "src/backend/opencl/cl/fp32/max_pool2d.cl.inc"
+#include "src/backend/opencl/cl/fp32/avg_pool2d.cl.inc"
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_Pooling;
+using namespace mindspore::lite;
 
 namespace mindspore {
 namespace kernel {
 int PoolingOpenCLKernel::Init() {
   std::set<std::string> build_options;
-  // build_options.emplace("-DPOOL_AVG");
-  std::string source = max_pool2d_source_fp32;
+  std::string source;
   std::string program_name;
   std::string kernel_name;
   if (parameter_->max_pooling_) {
-    program_name = "MaxPooling2d";
-    kernel_name = "MaxPooling2d";
+    source = max_pool2d_source_fp32;
+    program_name = "MaxPooling2dImage2d";
+    kernel_name = "MaxPooling2dImage2d";
   } else if (parameter_->avg_pooling_) {
-    program_name = "AvgPooling2d";
-    kernel_name = "AvgPooling2d";
+    source = avg_pool2d_source_fp32;
+    program_name = "AvgPooling2dImage2d";
+    kernel_name = "AvgPooling2dImage2d";
   } else {
     MS_LOG(ERROR) << "Init `Pooling2d` kernel failed!";
-    return -1;
+    return RET_INVALID_OP_NAME;
   }
 
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   ocl_runtime->LoadSource(program_name, source);
   ocl_runtime->BuildKernel(kernel_, program_name, kernel_name, build_options);
-  return 0;
+  return RET_OK;
 }
 
 int PoolingOpenCLKernel::InitBuffer() { return 0; }
 int PoolingOpenCLKernel::ReSize() { return 0; }
 
 int PoolingOpenCLKernel::Run() {
-  uint32_t element_num = outputs_[0]->ElementsNum();
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
-  lite::OpenCLAllocator *allocator = dynamic_cast<lite::OpenCLAllocator *>(ocl_runtime->GetAllocator());
 
-  uint32_t X = parameter_->output_h_;
-  uint32_t Y = parameter_->output_w_;
-  uint32_t Z = UP_ROUND_DIV(parameter_->output_channel_, 4);
+  uint32_t X = outputs_[0]->Height();
+  uint32_t Y = outputs_[0]->Width();
+  uint32_t Z = UP_ROUND_DIV(outputs_[0]->Channel(), 4);
   std::vector<size_t> global = {X, Y, Z};
-  std::vector<size_t> local={1, 1, 1};
+  std::vector<size_t> local = {1, 1, 1};
 
   // attribute
   cl_int2 stride = {parameter_->stride_h_, parameter_->stride_w_};
   cl_int2 padding = {parameter_->pad_u_, parameter_->pad_l_};
   cl_int2 kernel_size = {parameter_->window_h_, parameter_->window_w_};
-  cl_int4 input_size = {parameter_->input_batch_, parameter_->input_channel_, parameter_->input_h_,
-                        parameter_->input_w_};
-  cl_int4 output_size = {parameter_->output_batch_, parameter_->output_channel_, parameter_->output_h_,
-                         parameter_->output_w_};
+  cl_int4 input_shape = {inputs_[0]->Height(), inputs_[0]->Width(), inputs_[0]->Channel(),
+                         UP_ROUND_DIV(inputs_[0]->Channel(), 4)};
+  cl_int4 output_shape = {outputs_[0]->Height(), outputs_[0]->Width(), outputs_[0]->Channel(),
+                          UP_ROUND_DIV(outputs_[0]->Channel(), 4)};
 
-  std::cout << "global" << X << Y << Z << std::endl;
-  std::cout << "input_size " << parameter_->input_h_ << parameter_->input_w_ << parameter_->input_channel_ << std::endl;
-  std::cout << "output_size " << parameter_->output_h_ << parameter_->output_w_ << parameter_->output_channel_ << std::endl;
+  cl::ImageFormat image_format;
+  {
+    image_format.image_channel_order = CL_RGBA;
+    image_format.image_channel_data_type = ToImageChannelType(inputs_[0]->data_type());
+  }
 
-  ocl_runtime->SetKernelArg(kernel_,0, inputs_[0]->Data());
-  ocl_runtime->SetKernelArg(kernel_,1, outputs_[0]->Data());
-  ocl_runtime->SetKernelArg(kernel_,2, input_size);
-  ocl_runtime->SetKernelArg(kernel_,3, output_size);
-  ocl_runtime->SetKernelArg(kernel_,4, stride);
-  ocl_runtime->SetKernelArg(kernel_,5, kernel_size);
-  ocl_runtime->SetKernelArg(kernel_,6, padding);
+  cl_int in_error_code, out_error_code;
+  cl::Image2D in_mem(*ocl_runtime->Context(), CL_MEM_READ_WRITE | CL_MEM_COPY_HOST_PTR, image_format,
+                     inputs_[0]->Width(), inputs_[0]->Height() * Z, 0, inputs_[0]->Data(), &in_error_code);
+  cl::Image2D out_mem(*ocl_runtime->Context(), CL_MEM_READ_WRITE, image_format, outputs_[0]->Width(),
+                      outputs_[0]->Height() * Z, 0, nullptr, &out_error_code);
+  if (in_error_code != CL_SUCCESS) {
+    MS_LOG(ERROR) << "Failed to create Texture2D (clCreateImage) in mem - " << CLErrorCodeToString(in_error_code);
+    return RET_MEMORY_FAILED;
+  }
+  if (out_error_code != CL_SUCCESS) {
+    MS_LOG(ERROR) << "Failed to create Texture2D (clCreateImage) out mem - " << CLErrorCodeToString(out_error_code);
+    return RET_MEMORY_FAILED;
+  }
+
+  // binding parameters
+  int arg_idx = 0;
+  ocl_runtime->SetKernelArg(kernel_, arg_idx++, in_mem);
+  ocl_runtime->SetKernelArg(kernel_, arg_idx++, out_mem);
+  ocl_runtime->SetKernelArg(kernel_, arg_idx++, input_shape);
+  ocl_runtime->SetKernelArg(kernel_, arg_idx++, output_shape);
+  ocl_runtime->SetKernelArg(kernel_, arg_idx++, stride);
+  ocl_runtime->SetKernelArg(kernel_, arg_idx++, kernel_size);
+  ocl_runtime->SetKernelArg(kernel_, arg_idx++, padding);
 
   // run opengl kernel
   ocl_runtime->RunKernel(kernel_, global, local, nullptr);
 
-  return 0;
+  auto origin = cl::array<cl::size_type, 3U>{0, 0, 0};
+  auto region = cl::array<cl::size_type, 3U>{X, Y, Z};
+  ocl_runtime->GetDefaultCommandQueue()->enqueueReadImage(out_mem, CL_TRUE, origin, region, 0, 0, outputs_[0]->Data());
+
+  return RET_OK;
 }
 
 kernel::LiteKernel *OpenCLPooling2dKernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                  const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
                                                  const lite::Context *ctx, const kernel::KernelKey &desc) {
   auto *kernel = new PoolingOpenCLKernel((OpParameter *)opParameter, inputs, outputs);
+  if (kernel == nullptr) {
+    MS_LOG(ERROR) << "Create OpenCL Pooling kernel failed!";
+    return nullptr;
+  }
   auto ret = kernel->Init();
-  if (0 != ret) {
-    // MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()
-    //               << ", type: " << lite::EnumNameOpT(opDef.attr_type());
+  if (RET_OK != ret) {
+    MS_LOG(ERROR) << "Init OpenCL Pooling kernel failed!";
     delete kernel;
     return nullptr;
   }

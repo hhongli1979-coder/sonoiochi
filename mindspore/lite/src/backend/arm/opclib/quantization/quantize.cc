@@ -16,12 +16,3 @@
 
 #include "src/backend/arm/opclib/quantization/quantize.h"
 
-QuantConcatParam::~QuantConcatParam() {
-  delete output_shape_;
-  free(input_sizes_);
-  for (size_t i = 0; i < input_num_; i++) {
-    free(*(input_shapes_ + i));
-  }
-  delete inputs_scale_;
-  delete inputs_zp_;
-}

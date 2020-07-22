@@ -21,26 +21,27 @@
 
 namespace mindspore::lite {
 int TopK::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
+  MS_ASSERT(this->primitive != nullptr);
   if (inputs_.size() != kSingleNum || outputs_.size() != kDoubleNum) {
     MS_LOG(ERROR) << "input size: " << inputs_.size() << ", output size: " << outputs_.size();
     return RET_INPUT_TENSOR_ERROR;
   }
   auto input = inputs_.front();
-  MS_EXCEPTION_IF_NULL(input);
+  MS_ASSERT(input != nullptr);
   auto output0 = outputs_.front();
-  MS_EXCEPTION_IF_NULL(output0);
+  MS_ASSERT(output0 != nullptr);
   auto output1 = outputs_.at(1);
-  MS_EXCEPTION_IF_NULL(output1);
+  MS_ASSERT(output1 != nullptr);
   auto topk_prim = this->primitive->value_as_TopK();
-  MS_EXCEPTION_IF_NULL(topk_prim);
+  MS_ASSERT(topk_prim != nullptr);
 
   output0->set_shape(input->shape());
   output0->set_data_type(input->data_type());
-  output0->shape().back() = topk_prim->k();
+//  output0->shape().back() = topk_prim->k();
 
   output1->set_shape(input->shape());
   output1->set_data_type(input->data_type());
-  output1->shape().back() = topk_prim->k();
+//  output1->shape().back() = topk_prim->k();
   return RET_OK;
 }
 }  // namespace mindspore::lite

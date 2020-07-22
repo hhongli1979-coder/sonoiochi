@@ -142,6 +142,8 @@ bool OpenCLWrapper::LoadLibraryFromPath(const std::string &library_path) {
   LOAD_OPENCL_FUNCTION_PTR(clGetProgramBuildInfo);
   LOAD_OPENCL_FUNCTION_PTR(clEnqueueReadBuffer);
   LOAD_OPENCL_FUNCTION_PTR(clEnqueueWriteBuffer);
+  LOAD_OPENCL_FUNCTION_PTR(clEnqueueReadImage);
+  LOAD_OPENCL_FUNCTION_PTR(clEnqueueWriteImage);
   LOAD_OPENCL_FUNCTION_PTR(clWaitForEvents);
   LOAD_OPENCL_FUNCTION_PTR(clReleaseEvent);
   LOAD_OPENCL_FUNCTION_PTR(clCreateContext);
@@ -392,6 +394,26 @@ cl_int clEnqueueWriteBuffer(cl_command_queue command_queue, cl_mem buffer, cl_bo
   MS_ASSERT(func != nullptr);
   return func(command_queue, buffer, blocking_write, offset, size, ptr, num_events_in_wait_list, event_wait_list,
               event);
+}
+
+// clEnqueueWriteImage wrapper, use OpenCLWrapper function.
+cl_int clEnqueueWriteImage(cl_command_queue command_queue, cl_mem image, cl_bool blocking_write, const size_t *origin,
+                           const size_t *region, size_t input_row_pitch, size_t input_slice_pitch, const void *ptr,
+                           cl_uint num_events_in_wait_list, const cl_event *event_wait_list, cl_event *event) {
+  auto func = mindspore::lite::opencl::OpenCLWrapper::GetInstance()->clEnqueueWriteImage;
+  MS_ASSERT(func != nullptr);
+  return func(command_queue, image, blocking_write, origin, region, input_row_pitch, input_slice_pitch, ptr,
+              num_events_in_wait_list, event_wait_list, event);
+}
+
+// clEnqueueReadImage wrapper, use OpenCLWrapper function.
+cl_int clEnqueueReadImage(cl_command_queue command_queue, cl_mem image, cl_bool blocking_read, const size_t *origin,
+                          const size_t *region, size_t row_pitch, size_t slice_pitch, void *ptr,
+                          cl_uint num_events_in_wait_list, const cl_event *event_wait_list, cl_event *event) {
+  auto func = mindspore::lite::opencl::OpenCLWrapper::GetInstance()->clEnqueueReadImage;
+  MS_ASSERT(func != nullptr);
+  return func(command_queue, image, blocking_read, origin, region, row_pitch, slice_pitch, ptr, num_events_in_wait_list,
+              event_wait_list, event);
 }
 
 // clEnqueueMapBuffer wrapper, use OpenCLWrapper function.
