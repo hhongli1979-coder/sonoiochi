@@ -132,6 +132,28 @@ void IndirectGemmFp32_8x8(float *output, const float *input, const float *weight
 }
 #endif
 
+void ReluFp32(float *data, int ele_num) {
+  for (int i = 0; i < ele_num; i++) {
+    if (data[i] < 0) {
+      data[i] = 0;
+    } else {
+      // do nothing
+    }
+  }
+}
+
+void Relu6Fp32(float *data, int ele_num) {
+  for (int i = 0; i < ele_num; i++) {
+    if (data[i] < 0) {
+      data[i] = 0;
+    } else if (data[i] > 6) {
+      data[i] = 6;
+    } else {
+      // do nothing
+    }
+  }
+}
+
 void PostConvFuncFp32C4(float *out_ptr, const float *bias_ptr, size_t oc4, size_t plan_size, bool is_relu,
                         bool is_relu6) {
 #ifndef ENABLE_ARM64
