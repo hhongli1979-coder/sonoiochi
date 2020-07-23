@@ -188,8 +188,8 @@ int DeConvInt8TestInit1(std::vector<tensor::Tensor *> *inputs_, std::vector<tens
   //  -6.2355065, -2.3804698, -9.027744, 9.5542
   //  memcpy(in_t->Data(), in, sizeof(int8_t) * 24);
   inputs_->push_back(in_t);
-  conv_param->quant_arg_.input_zero_point_ = -19;
-  conv_param->quant_arg_.input_scale_ = 0.11228156;
+  conv_param->conv_quant_arg_.quant_args_[0][0].zp_ = -19;
+  conv_param->conv_quant_arg_.quant_args_[0][0].scale_ = 0.11228156;
 
   tensor::Tensor *weight_t =
     new tensor::Tensor(kNumberTypeInt8, {3, 3, 3, 2}, schema::Format_NHWC, static_cast<schema::NodeType>(1));
@@ -205,8 +205,8 @@ int DeConvInt8TestInit1(std::vector<tensor::Tensor *> *inputs_, std::vector<tens
   //    -0.08646037, -0.06631696, -0.1684566, 0.31797925, -0.06270258, 0.00119315, -0.2821196,-0.5166795,-0.09961014
   //  memcpy(weight_t->Data(), weight, sizeof(int8_t) * 54);
   inputs_->push_back(weight_t);
-  conv_param->quant_arg_.weight_zero_point_ = 83;
-  conv_param->quant_arg_.weight_scale_ = 0.0083649725490196;
+  conv_param->conv_quant_arg_.quant_args_[1][0].zp_ = 83;
+  conv_param->conv_quant_arg_.quant_args_[1][0].scale_ = 0.0083649725490196;
 
   tensor::Tensor *out_t =
     new tensor::Tensor(kNumberTypeInt8, {1, 7, 3, 2}, schema::Format_NHWC, static_cast<schema::NodeType>(1));
@@ -221,8 +221,8 @@ int DeConvInt8TestInit1(std::vector<tensor::Tensor *> *inputs_, std::vector<tens
   //-12.340071, -2.6368382, -14.432123, -8.483799, -12.28651, 0.80561405, 11.332421, -0.43688506, -3.476327,-4.587028,
   //-1.9491882, -3.3619316, -15.831648, -10.517606, -9.204161, -0.15148449, 1.5822954, -10.122691,-4.7448387,3.99177
   memcpy(correct, co, sizeof(int8_t) * 1 * 7 * 3 * 2);
-  conv_param->quant_arg_.output_zero_point_ = 31;
-  conv_param->quant_arg_.output_scale_ = 0.3439215686275;
+  conv_param->conv_quant_arg_.quant_args_[2][0].zp_ = 31;
+  conv_param->conv_quant_arg_.quant_args_[2][0].scale_ = 0.3439215686275;
 
   conv_param->kernel_h_ = conv_param->kernel_w_ = 3;
   conv_param->pad_h_ = conv_param->pad_w_ = 1;

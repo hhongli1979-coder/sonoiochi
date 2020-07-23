@@ -15,6 +15,7 @@
  */
 
 #include "src/backend/arm/int8/convolution_int8.h"
+#include "src/backend/arm/opclib/int8/conv_int8.h"
 #include "src/backend/arm/base/layout_transform.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
@@ -75,10 +76,10 @@ int ConvolutionInt8CPUKernel::InitWeightBias() {
   int channel_block = UP_DIV(in_channel, BLOCK);
   int kernel_plane = kernel_h * kernel_w;
   int pack_weight_size = kernel_block * channel_block * C4NUM * C4NUM * kernel_plane;
-  int32_t filter_zp = conv_param_->quant_arg_.weight_zero_point_ - 128;
-  int32_t input_zp = conv_param_->quant_arg_.input_zero_point_ - 128;
-  conv_param_->quant_arg_.weight_zero_point_ = filter_zp;
-  conv_param_->quant_arg_.input_zero_point_ = input_zp;
+  int32_t filter_zp = conv_param_->conv_quant_arg_.quant_args_[1][0].zp_ - 128;
+  int32_t input_zp = conv_param_->conv_quant_arg_.quant_args_[0][0].zp_ - 128;
+  conv_param_->conv_quant_arg_.quant_args_[1][0].zp_ = filter_zp;
+  conv_param_->conv_quant_arg_.quant_args_[0][0].zp_ = input_zp;
 
   // init weight
   auto origin_weight = reinterpret_cast<uint8_t *>(inputs_.at(kWeightIndex)->Data());

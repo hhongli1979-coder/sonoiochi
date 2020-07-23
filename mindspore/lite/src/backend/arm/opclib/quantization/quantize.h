@@ -22,19 +22,18 @@
 #include <stdlib.h>
 
 struct QuantArg {
-  double input_scale_;
-  double weight_scale_;
-  double output_scale_;
-  double real_multiplier_;
+  double scale_;
+  int32_t zp_;
+};
+
+struct ConvQuantArg {
+  QuantArg **quant_args_;
+  double *real_multiplier_;
+  int32_t *left_shift_;
+  int32_t *right_shift_;
+  int32_t *quant_multiplier_;
   int32_t out_act_min_;
   int32_t out_act_max_;
-  int32_t input_zero_point_;  // store per layer or per channel value
-  int32_t weight_zero_point_;
-  int32_t output_zero_point_;
-  int32_t left_shift_;
-  int32_t right_shift_;
-  int32_t quant_multiplier_;
-  bool per_layer_;
 };
 
 struct QuantConcatParam {

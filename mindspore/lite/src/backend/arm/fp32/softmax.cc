@@ -15,7 +15,7 @@
  */
 
 #include "src/backend/arm/fp32/softmax.h"
-#include "src/backend/arm/opclib/softmax.h"
+#include "mindspore/lite/src/backend/arm/opclib/fp32/softmax.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"

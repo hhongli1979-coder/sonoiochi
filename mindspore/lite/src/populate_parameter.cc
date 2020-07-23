@@ -30,7 +30,7 @@
 #include "backend/arm/opclib/conv_parameter.h"
 #include "backend/arm/opclib/pooling.h"
 #include "backend/arm/opclib/fullconnection.h"
-#include "backend/arm/opclib/softmax.h"
+#include "mindspore/lite/src/backend/arm/opclib/fp32/softmax.h"
 #include "backend/arm/opclib/tile.h"
 #include "backend/arm/opclib/topk.h"
 #include "backend/arm/opclib/reduce.h"

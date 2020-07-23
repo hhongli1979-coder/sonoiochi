@@ -15,6 +15,7 @@
  */
 
 #include "src/backend/arm/fp32/convolution.h"
+#include "mindspore/lite/src/backend/arm/opclib/fp32/conv.h"
 #include "schema/model_generated.h"
 #include "src/kernel_factory.h"
 #include "include/errorcode.h"

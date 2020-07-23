@@ -22,7 +22,7 @@
 #endif
 #include <string.h>
 #include "src/backend/arm/opclib/pack.h"
-#include "src/backend/arm/opclib/conv.h"
+#include "mindspore/lite/src/backend/arm/opclib/fp32/conv.h"
 #include "src/backend/arm/opclib/winograd_utils.h"
 #include "src/backend/arm/opclib/quantization/fixed_point.h"
 

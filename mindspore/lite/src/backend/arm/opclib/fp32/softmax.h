@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_SOFTMAX_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_SOFTMAX_H_
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_SOFTMAX_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_SOFTMAX_H_
 
 #include "src/backend/arm/opclib/op_base.h"
 
@@ -30,4 +30,4 @@ struct SoftmaxParameter {
 void Softmax(float *input_ptr, float *output_ptr, SoftmaxParameter *parameter);
 
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_SOFTMAX_H_
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_SOFTMAX_H_

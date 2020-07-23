@@ -52,9 +52,10 @@ DeConvInt8CPUKernel::~DeConvInt8CPUKernel() {
 int DeConvInt8CPUKernel::ReSize() { return RET_OK; }
 
 int DeConvInt8CPUKernel::InitParam() {
-  conv_param_->quant_arg_.real_multiplier_ = conv_param_->quant_arg_.input_scale_ *
-                                             conv_param_->quant_arg_.weight_scale_ /
-                                             conv_param_->quant_arg_.output_scale_;
+  conv_param_->conv_quant_arg_.real_multiplier_[0] = conv_param_->conv_quant_arg_.quant_args_[0][0].scale_ *
+                                                     conv_param_->conv_quant_arg_.quant_args_[2][0].scale_ /
+                                                     conv_param_->conv_quant_arg_.quant_args_[2][0].scale_;
+
   outputs_[0]->SetFormat(schema::Format_NHWC);
 
   convert_func_ = LayoutTransform(inputs_[0]->data_type(), inputs_[0]->GetFormat(), schema::Format_NHWC);
@@ -82,8 +83,9 @@ int DeConvInt8CPUKernel::InitBiasWeight() {
     return RET_ERROR;
   }
   memset(post_add_ptr_, 0, size);
-  int32_t output_zp = conv_param_->quant_arg_.output_zero_point_;
-  double multiplier = conv_param_->quant_arg_.real_multiplier_;
+
+  int32_t output_zp = conv_param_->conv_quant_arg_.quant_args_[2][0].zp_;
+  double multiplier = conv_param_->conv_quant_arg_.real_multiplier_[0];
   int32_t *bias = (int32_t *)inputs_[0]->Data();
   for (int c = 0; c < conv_param_->output_channel_; c++) {
     post_add_ptr_[c] = bias[c] * multiplier + output_zp;

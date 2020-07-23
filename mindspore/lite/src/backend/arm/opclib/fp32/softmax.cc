@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "src/backend/arm/opclib/softmax.h"
+#include "softmax.h"
 #include <cmath>
 
 // output = exp(input) / reduce_sum(exp(input), axis)
