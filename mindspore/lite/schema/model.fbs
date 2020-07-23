@@ -153,6 +153,7 @@ union PrimitiveType {
     Round,
     Select,
     Scatter,
+    ScatterND,
     Unique,
     Unstack,
     LogicalAnd,
