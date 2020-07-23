@@ -77,6 +77,7 @@ void CalRandomChoiceWithMask(const int &input_size, const int &input_shape_size,
   // BitonicSortTF<<<1, thread, shared_mem, stream>>>
 }
 
-template void CalRandomChoiceWithMask(const int &input_size, const int &input_shape_size, const int &seedc,
-                                      const int &count, const bool *input, int *output_index, bool *output_mask,
-                                      int *index_buff, bool *mask_buff, int *index_rank_buff, cudaStream_t stream);
+template void CalRandomChoiceWithMask(const int &input_size, const int &input_shape_size, const int &d1, const int &d2,
+                                      const int &d3, const int &d4, const int &d5, const int &seedc, const int &count,
+                                      const bool *input, int *output_index, bool *output_mask, int *index_buff,
+                                      bool *mask_buff, int *index_rank_buff, cudaStream_t stream);
