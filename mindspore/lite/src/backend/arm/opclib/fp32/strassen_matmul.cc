@@ -60,21 +60,6 @@ void GemmMatMulComm(const float *a_ptr, const float *b_ptr, float *dst_ptr, int 
   return;
 }
 
-void GemmC4(const float *a_ptr, const float *b_ptr, float *c_ptr, StrassenMatMulParameter *matmul_param) {
-  for (int r = 0; r < matmul_param->row_; r++) {
-    for (int c = 0; c < matmul_param->col_ * 4; c++) {
-      float value = 0;
-      int ic = c / 4 * matmul_param->c_stride_ + r * 4 + c % 4;
-      for (int d = 0; d < matmul_param->deep_ * 4; d++) {
-        int ai = d / 4 * matmul_param->a_stride_ + r * 4 + d % 4;
-        int bi = c / 4 * matmul_param->b_stride_ + d * 4 + c % 4;
-        value = value + a_ptr[ai] * b_ptr[bi];
-      }
-      c_ptr[ic] = value;
-    }
-  }
-}
-
 void GemmMatMul(const float *a_ptr, const float *b_ptr, float *dst_ptr, int row, int col, int deep, int b_stride,
                 int c_stride) {
   int row4mod = row % 4;

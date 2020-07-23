@@ -29,7 +29,7 @@
 #include "backend/arm/opclib/depth_to_space.h"
 #include "backend/arm/opclib/conv_parameter.h"
 #include "backend/arm/opclib/pooling.h"
-#include "backend/arm/opclib/fullconnection.h"
+#include "backend/arm/opclib/opclib_parameter.h"
 #include "mindspore/lite/src/backend/arm/opclib/fp32/softmax.h"
 #include "backend/arm/opclib/tile.h"
 #include "backend/arm/opclib/topk.h"
@@ -144,9 +144,9 @@ PoolingParameter *PopulatePoolingParam(const lite::Primitive *primitive) {
   return parameter;
 }
 
-FullconnectionParameter *PopulateFullconnectionParameter(const lite::Primitive *primitive) {
+MatMulParameter *PopulateFullconnectionParameter(const lite::Primitive *primitive) {
   auto param = primitive->Value()->value_as_FullConnection();
-  FullconnectionParameter *parameter = new (std::nothrow) FullconnectionParameter();
+  MatMulParameter *parameter = new (std::nothrow) MatMulParameter();
   if (parameter == nullptr) {
     MS_LOG(ERROR) << "new FullconnectionParameter failed.";
     return nullptr;

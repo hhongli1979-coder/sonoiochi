@@ -192,7 +192,7 @@ int DeConvolutionCPUKernel::Run() {
   for (int batch_index = 0; batch_index < conv_param_->input_batch_; batch_index++) {
     input_ptr_ = in_c4_buf_ + batch_index * conv_param_->input_w_ * conv_param_->input_h_ *
                                 UP_ROUND(conv_param_->input_channel_, C4NUM);
-    output_ptr_ = src_out + batch_index * conv_param_->output_w_ * conv_param_->output_w_ *
+    output_ptr_ = src_out + batch_index * conv_param_->output_h_ * conv_param_->output_w_ *
                               UP_ROUND(conv_param_->output_channel_, C4NUM);
 
     for (int i = 0; i < thread_hw_count_; i++) {

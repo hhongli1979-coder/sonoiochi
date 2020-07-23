@@ -23,7 +23,7 @@
 #include "include/errorcode.h"
 #include "schema/model_generated.h"
 #include "src/backend/arm/base/convolution_base.h"
-#include "mindspore/lite/src/backend/arm/opclib/deconv.h"
+#include "mindspore/lite/src/backend/arm/opclib/fp32/deconv.h"
 
 namespace mindspore::kernel {
 class DeConvolutionCPUKernel : public ConvolutionBaseCPUKernel {

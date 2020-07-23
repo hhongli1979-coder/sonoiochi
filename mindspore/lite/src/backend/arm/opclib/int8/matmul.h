@@ -14,34 +14,15 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FULLCONNECTION_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FULLCONNECTION_H_
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_INT8_MATMUL_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_INT8_MATMUL_H_
 
 #include "src/backend/arm/opclib/op_base.h"
-
-struct FullconnectionParameter {
-  OpParameter op_parameter_;
-  int row_;
-  int col_;
-  int row_8_;
-  int col_8_;
-  int deep_;
-  int axis_;
-  float minf_;
-  float maxf_;
-  bool has_bias_;
-  bool a_transpose_; /* false :  row-major  */
-  bool b_transpose_; /* true  :  col-major  */
-};
+#include "src/backend/arm/opclib/opclib_parameter.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-void MatMulFloatNeon64(const float *a, const float *b, float *c, const float *bias, float maxf, float minf, int depth,
-                       int row, int col);
-void RowMajor2Row8Major(float *src_ptr, float *dst_ptr, int row, int col);
-void RowMajor2Col8Major(float *src_ptr, float *dst_ptr, int row, int col);
-void RowCol8x8Major2RowMajor(float *src_ptr, float *dst_ptr, int row, int col);
 
 void MatMulInt8(const int8_t *a, const int8_t *b, int32_t *c, const int row8, const int col8, const int deep,
                 const int32_t a_zp, const int32_t b_zp);
@@ -51,4 +32,4 @@ void RowMajor2Col8MajorInt8(int8_t *src_ptr, int8_t *dst_ptr, int row, int col);
 }
 #endif
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FULLCONNECTION_H_
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_INT8_MATMUL_H_

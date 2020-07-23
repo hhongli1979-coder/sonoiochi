@@ -28,7 +28,7 @@
 #include "mindspore/lite/src/backend/arm/fp32/convolution_3x3.h"
 #include "mindspore/lite/src/backend/arm/fp32/convolution_1x1.h"
 #include "mindspore/lite/src/backend/arm/opclib/fp32/conv.h"
-#include "mindspore/lite/src/backend/arm/opclib/strassen_matmul.h"
+#include "mindspore/lite/src/backend/arm/opclib/fp32/strassen_matmul.h"
 #include "mindspore/lite/src/backend/arm/opclib/pack.h"
 #include "src/backend/arm/base/layout_transform.h"
 #include "src/runtime/runtime_api.h"

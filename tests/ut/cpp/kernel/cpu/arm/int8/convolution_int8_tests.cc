@@ -61,12 +61,16 @@ void InitQuantParam(ConvParameter *conv_param) {
   int32_t *left_shift = (int32_t *)malloc(sizeof(int32_t));
   int32_t *right_shift = (int32_t *)malloc(sizeof(int32_t));
   int32_t *quant_multiplier = (int32_t *)malloc(sizeof(int32_t));
+  int32_t *out_act_min = (int32_t *)malloc(sizeof(int32_t));
+  int32_t *out_act_max = (int32_t *)malloc(sizeof(int32_t));
 
   conv_quant_arg.quant_args_ = quant_args;
   conv_quant_arg.real_multiplier_ = real_multiplier1;
   conv_quant_arg.left_shift_ = left_shift;
   conv_quant_arg.right_shift_ = right_shift;
   conv_quant_arg.quant_multiplier_ = quant_multiplier;
+  conv_quant_arg.out_act_min_ = out_act_min;
+  conv_quant_arg.out_act_max_ = out_act_max;
 
   conv_param->conv_quant_arg_ = conv_quant_arg;
   int in_zp = 0;
@@ -96,8 +100,8 @@ void InitQuantParam(ConvParameter *conv_param) {
   }
 
   //  conv_param->quant_arg_.out_act_min_ = std::max((int32_t)std::numeric_limits<uint8_t>::min(), out_zp);
-  conv_param->conv_quant_arg_.out_act_min_ = (int32_t)std::numeric_limits<uint8_t>::min();
-  conv_param->conv_quant_arg_.out_act_max_ = (int32_t)std::numeric_limits<uint8_t>::max();
+  conv_param->conv_quant_arg_.out_act_min_[0] = (int32_t)std::numeric_limits<uint8_t>::min();
+  conv_param->conv_quant_arg_.out_act_max_[0] = (int32_t)std::numeric_limits<uint8_t>::max();
 }
 
 void FreeQuantArgs(ConvParameter *conv_param) {
@@ -232,8 +236,8 @@ void InitConvParamInt83x3Test2(ConvParameter *conv_param) {
     conv_param->conv_quant_arg_.right_shift_[0] = 0;
   }
 
-  conv_param->conv_quant_arg_.out_act_min_ = (int32_t)std::numeric_limits<uint8_t>::min();
-  conv_param->conv_quant_arg_.out_act_max_ = (int32_t)std::numeric_limits<uint8_t>::max();
+  conv_param->conv_quant_arg_.out_act_min_[0] = (int32_t)std::numeric_limits<uint8_t>::min();
+  conv_param->conv_quant_arg_.out_act_max_[0] = (int32_t)std::numeric_limits<uint8_t>::max();
 }
 
 TEST_F(TestConvolutionInt8, ConvTest1) {

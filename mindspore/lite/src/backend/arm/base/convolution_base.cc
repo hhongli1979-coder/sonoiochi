@@ -77,8 +77,8 @@ void CalculateOutActivationRange(uint8_t &out_min, uint8_t &out_max, ConvParamet
   auto minimum = std::numeric_limits<uint8_t>::min();
   auto maximum = std::numeric_limits<uint8_t>::max();
 
-  conv_param->conv_quant_arg_.out_act_min_ = minimum;
-  conv_param->conv_quant_arg_.out_act_max_ = maximum;
+  conv_param->conv_quant_arg_.out_act_min_[0] = minimum;
+  conv_param->conv_quant_arg_.out_act_max_[0] = maximum;
 }
 
 void CheckIfUseWinograd(bool &use_winograd, int &output_unit, ConvParameter *conv_param) {

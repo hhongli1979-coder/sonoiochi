@@ -45,8 +45,8 @@ void IndirectGemmInt8(uint8_t *dst, int32_t *tmp_dst, const int8_t *src, const i
   int32_t shift_after = conv_param->conv_quant_arg_.right_shift_[0];
   int32_t out_multiplier = conv_param->conv_quant_arg_.quant_multiplier_[0];
   int32_t out_zp = conv_param->conv_quant_arg_.quant_args_[2][0].zp_;
-  int32_t act_min = conv_param->conv_quant_arg_.out_act_min_;
-  int32_t act_max = conv_param->conv_quant_arg_.out_act_max_;
+  int32_t act_min = conv_param->conv_quant_arg_.out_act_min_[0];
+  int32_t act_max = conv_param->conv_quant_arg_.out_act_max_[0];
 #ifdef __aarch64__
   IndirectGemmInt8_24x4_dp(dst, src, weight, bias, kernel_plane, ic4, output_channel, output_channel * sizeof(int8_t),
                            input_sum, act_min, act_max, out_zp, out_multiplier, shift_before, shift_after);

@@ -15,9 +15,6 @@
  */
 
 #include "src/backend/arm/fp32/fullconnection.h"
-#include "schema/model_generated.h"
-#include "src/kernel_registry.h"
-#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
