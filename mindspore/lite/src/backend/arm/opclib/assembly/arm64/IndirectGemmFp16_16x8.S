@@ -66,37 +66,37 @@ IndirectGemmStart:
 
         LoopKsize:
 
-                mov x15, x0
-                INIT_BIAS
-                // load input for output 1-8
-                ld1 {v0.8h, v1.8h, v2.8h, v3.8h}, [x12], #64
-                // load weight
-                ld1 {v8.8h, v9.8h}, [x2], #32
-                //  first 2 steps for output 1 and 3
-                fmla v16.8h, v8.8h, v0.h[0]
-                fmla v18.8h, v8.8h, v1.h[0]
-                fmla v16.8h, v9.8h, v0.h[1]
-                fmla v18.8h, v9.8h, v1.h[1]
-                // load weight
-                ld1 {v10.8h, v11.8h}, [x2], #32
-                //  first 2 steps for output 2 and 4
-                fmla v17.8h, v8.8h, v0.h[4]
-                fmla v19.8h, v8.8h, v1.h[4]
-                fmla v17.8h, v9.8h, v0.h[5]
-                fmla v19.8h, v9.8h, v1.h[5]
-                // load input  for output 9-16
-                // input cache should be refreshed after loading
-                // ATTENTION: advance is prefered, but advancing too much may lead to invalid prefetching 
-                ld1 {v4.8h, v5.8h, v6.8h, v7.8h}, [x12], #64
-                //  last 2 steps for output 1 and 3
-                fmla v16.8h, v10.8h, v0.h[2]
-                fmla v18.8h, v10.8h, v1.h[2]
-                fmla v16.8h, v11.8h, v0.h[3]
-                fmla v18.8h, v11.8h, v1.h[3]
+            mov x15, x0
+            INIT_BIAS
+            // load input for output 1-8
+            ld1 {v0.8h, v1.8h, v2.8h, v3.8h}, [x12], #64
+            // load weight
+            ld1 {v8.8h, v9.8h}, [x2], #32
+            //  first 2 steps for output 1 and 3
+            fmla v16.8h, v8.8h, v0.h[0]
+            fmla v18.8h, v8.8h, v1.h[0]
+            fmla v16.8h, v9.8h, v0.h[1]
+            fmla v18.8h, v9.8h, v1.h[1]
+            // load weight
+            ld1 {v10.8h, v11.8h}, [x2], #32
+            //  first 2 steps for output 2 and 4
+            fmla v17.8h, v8.8h, v0.h[4]
+            fmla v19.8h, v8.8h, v1.h[4]
+            fmla v17.8h, v9.8h, v0.h[5]
+            fmla v19.8h, v9.8h, v1.h[5]
+            // load input  for output 9-16
+            // input cache should be refreshed after loading
+            // ATTENTION: advance is prefered, but advancing too much may lead to invalid prefetching 
+            ld1 {v4.8h, v5.8h, v6.8h, v7.8h}, [x12], #64
+            //  last 2 steps for output 1 and 3
+            fmla v16.8h, v10.8h, v0.h[2]
+            fmla v18.8h, v10.8h, v1.h[2]
+            fmla v16.8h, v11.8h, v0.h[3]
+            fmla v18.8h, v11.8h, v1.h[3]
 
-                // check if ic4=1
-                subs x13, x5, #1
-                beq LoopIcEnd
+            // check if ic4=1
+            subs x13, x5, #1
+            beq LoopIcEnd
 
             LoopIc:
                 //  last 2 steps for output 2 and 4

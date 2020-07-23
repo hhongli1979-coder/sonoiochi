@@ -96,10 +96,9 @@ IndirectGemmInt8_24x4_dp:
 
         mov x10, x4
         mov x12, x1
-        INIT_BIAS
 
         LoopKsize:
-
+            INIT_BIAS
             mov x11, x0
             
             // as some processors do not support sdot intrinsic, we use instruction word
