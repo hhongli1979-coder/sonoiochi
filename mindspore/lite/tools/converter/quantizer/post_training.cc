@@ -16,7 +16,7 @@
 #include <fstream>
 #include <dirent.h>
 #include <sys/stat.h>
-#include "tools/converter/anf_to_fb/anf_to_fb.h"
+#include "src/anf_exporter/anf_exporter.h"
 #include "post_training.h"
 //#include "opencv2/core.hpp"
 //#include "opencv2/imgcodecs.hpp"

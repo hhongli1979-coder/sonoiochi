@@ -18,7 +18,6 @@
 #include "utils/log_adapter.h"
 #include "src/populate_parameter.h"
 #include "schema/model_generated.h"
-#include "src/anf_importer/primitive_value.h"
 
 using mindspore::kernel::KERNEL_ARCH;
 using mindspore::kernel::KernelKey;

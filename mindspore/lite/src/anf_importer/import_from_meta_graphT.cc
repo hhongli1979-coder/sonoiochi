@@ -20,8 +20,8 @@
 #include "import_from_meta_graphT.h"
 #include "utils/log_adapter.h"
 #include "abstract/abstract_value.h"
-#include "src/anf_importer/primitive_value.h"
-#include "tools/converter/primitive_t_value.h"
+#include "src/ir/primitive_value.h"
+#include "src/ir/primitive_t_value.h"
 #include "include/errorcode.h"
 #include "src/ops/ops.h"
 

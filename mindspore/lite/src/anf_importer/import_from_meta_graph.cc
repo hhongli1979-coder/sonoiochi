@@ -19,7 +19,7 @@
 #include "import_from_meta_graph.h"
 #include "utils/log_adapter.h"
 #include "abstract/abstract_value.h"
-#include "src/anf_importer/primitive_value.h"
+#include "src/ir/primitive_value.h"
 #include "include/errorcode.h"
 
 namespace mindspore::lite {

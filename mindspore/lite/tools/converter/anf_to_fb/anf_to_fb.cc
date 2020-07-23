@@ -16,60 +16,13 @@
  * limitations under the License.
  */
 
-#include "tools/converter/anf_to_fb/anf_to_fb.h"
+#include "src/anf_exporter/anf_exporter.h"
 #include "abstract/abstract_value.h"
-#include "anf_node_parser_registry.h"
 #include "src/param_value_lite.h"
 #include "mindspore/core/ir/primitive.h"
-#include "tools/converter/primitive_t_value.h"
+#include "src/ir/primitive_t_value.h"
 
 namespace mindspore::lite {
-schema::MetaGraphT *AnfToFb::Convert(const FuncGraphPtr &funcGraph) {
-  auto cnodes = funcGraph->GetOrderedCnodes();
-  auto subGraph = std::make_unique<schema::MetaGraphT>();
-  for (const auto &cnode : cnodes) {
-    auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
-    std::string opType = primitive->name();
-    if (opType == "return") {
-      // set graph outputs tensors
-      auto inputNode = cnode->input(1);
-      if (inputNode->isa<CNode>()) {
-        std::string inputName = inputNode->fullname_with_scope();
-        auto graphOutput = nodeIdMap[inputName];
-        subGraph->outputIndex.emplace_back(graphOutput);
-      }
-      break;
-    }
-
-    auto nodeParser = AnfNodeParserRegistry::GetInstance()->GetNodeParser(opType);
-    if (nodeParser == nullptr) {
-      MS_LOG(ERROR) << "Find op parser failed, opType: " << opType;
-      return nullptr;
-    }
-    auto node = std::make_unique<schema::CNodeT>();
-    node->name = cnode->fullname_with_scope();
-    node->nodeType = schema::NodeType_CNode;
-    std::vector<schema::TensorT *> outputs;
-    nodeParser->Parse(cnode, node.get(), &outputs);
-    SetOpInputNode(cnode, subGraph.get(), node.get());
-    SetOpOutputNode(outputs, subGraph.get(), node.get());
-    subGraph->nodes.emplace_back(std::move(node));
-  }
-  // set graph input tensors
-  for (auto node : graphInputNodes) {
-    for (auto input : node->inputIndex) {
-      auto tensor = subGraph->allTensors[input].get();
-      if (tensor->data.empty()) {
-        tensor->nodeType = schema::NodeType_ValueNode;
-        // tensor->refCount = lite::MSCONST_WEIGHT_REFCOUNT;
-        subGraph->inputIndex.emplace_back(input);
-      }
-    }
-  }
-  return subGraph.release();
-}
-
-
 schema::MetaGraphT *AnfToFb::Export(const FuncGraphPtr &funcGraph) {
   auto cnodes = funcGraph->GetOrderedCnodes();
   auto subGraph = std::make_unique<schema::MetaGraphT>();
@@ -257,11 +210,6 @@ void AnfToFb::SetOpOutputNode(const std::vector<schema::TensorT *> &outputTensor
   cnode->outputIndex.emplace_back(graph->allTensors.size());
   nodeIdMap[cnodeName] = graph->allTensors.size();
   graph->allTensors.emplace_back(msTensor);
-}
-
-schema::MetaGraphT *RunAnfToFb(const FuncGraphPtr &funcGraph) {
-  AnfToFb anfToFb;
-  return anfToFb.Convert(funcGraph);
 }
 
 schema::MetaGraphT *Export(const FuncGraphPtr &funcGraph) {

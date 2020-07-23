@@ -20,7 +20,7 @@
 #include <float.h>
 #include "mindspore/lite/src/lite_session.h"
 #include "quantizer.h"
-#include "tools/converter/primitive_t_value.h"
+#include "src/ir/primitive_t_value.h"
 #include "../converter.h"
 
 namespace mindspore {

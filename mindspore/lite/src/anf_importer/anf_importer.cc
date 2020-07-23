@@ -23,7 +23,7 @@
 #include "src/param_value_lite.h"
 #include "frontend/operator/ops.h"
 #include "abstract/abstract_value.h"
-#include "src/anf_importer/primitive_value.h"
+#include "src/ir/primitive_value.h"
 #include "include/errorcode.h"
 
 namespace mindspore {
