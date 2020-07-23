@@ -638,10 +638,6 @@ void Conv3x3Fp32OutputUnit(const float *gemm_out, const float *bias_data, float 
     float d10 = t10 + t11 + t12 + bias_ptr[0];
     float d11 = t11 - t12 - t13 + bias_ptr[0];
 
-    if (is_relu) {
-      d00
-    }
-
     (output_data + i)[0] = d00;
     if (w_not_bound) {
       (output_data + i + C4NUM)[0] = d01;
