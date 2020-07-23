@@ -27,7 +27,23 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Pooling;
 
 namespace mindspore::kernel {
-int PoolingCPUKernel::Init() { return RET_OK; }
+int PoolingCPUKernel::Init() {
+  auto pooling_param = reinterpret_cast<PoolingParameter *>(this->opParameter);
+  MS_ASSERT(pooling_param != nullptr);
+  auto in_tensor = this->inputs_.front();
+  auto out_tensor = this->outputs_.front();
+  MS_ASSERT(in_tensor != nullptr);
+  MS_ASSERT(out_tensor != nullptr);
+  pooling_param->input_batch_ = in_tensor->Batch();
+  pooling_param->input_channel_ = in_tensor->Channel();
+  pooling_param->input_h_ = in_tensor->Height();
+  pooling_param->input_w_ = in_tensor->Width();
+  pooling_param->output_batch_ = out_tensor->Batch();
+  pooling_param->output_channel_ = out_tensor->Channel();
+  pooling_param->output_h_ = out_tensor->Height();
+  pooling_param->output_w_ = out_tensor->Width();
+  return RET_OK;
+}
 
 int PoolingCPUKernel::ReSize() { return RET_OK; }
 
