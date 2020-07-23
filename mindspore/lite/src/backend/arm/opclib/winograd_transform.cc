@@ -549,7 +549,7 @@ void Conv3x3Fp32FilterTransform(float *weight_data, float *trans_weight, int iC4
 }
 
 void Conv3x3Fp32OutputUnit(const float *gemm_out, const float *bias_data, float *output_data, bool h_not_bound,
-                           bool w_not_bound, int output_w, bool is_relu, bool is_relu6) {
+                           bool w_not_bound, int output_w) {
 #ifdef ENABLE_ARM
   float32x4_t bias_ptr = vld1q_f32(bias_data);
 
