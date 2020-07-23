@@ -19,24 +19,38 @@
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 #include "src/backend/arm/opclib/pad.h"
+#include "src/backend/arm/base/layout_transform.h"
 
 namespace mindspore::kernel {
 class PadCPUKernel : public LiteKernel {
  public:
   PadCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-               const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {}
+               const std::vector<tensor::Tensor *> &outputs, const lite::Context *ctx)
+      : LiteKernel(parameter, inputs, outputs), context_(ctx) {}
 
-  ~PadCPUKernel() override = default;
+  ~PadCPUKernel() {
+    if (exec_input_data_ != nullptr) {
+      free(exec_input_data_);
+      exec_input_data_ = nullptr;
+    }
+  };
 
   int Init() override;
   int ReSize() override { return 0; };
   int Run() override;
+  int RunImpl(int task_id);
+
+ private:
+  int CheckInputsOutputsParams();
+  int MaybeConvertInputLayout();
 
  private:
   std::vector<int> paddings_;
   size_t paddings_size_;
-  size_t output_size_;
+  const lite::Context *context_;
+  schema::Format exec_format_ = schema::Format_NHWC;
+  LayoutConvertor layout_convertor_ = nullptr;
+  float *exec_input_data_ = nullptr;
 };
 }  // namespace mindspore::kernel
 

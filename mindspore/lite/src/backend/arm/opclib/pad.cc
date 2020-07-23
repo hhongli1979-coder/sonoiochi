@@ -18,13 +18,11 @@
 #include <float.h>
 
 void Pad(const float *input_data, float *output_data, const int *input_shape, const int *output_shape,
-         const size_t output_size, const int *paddings) {
-  (void)memset(output_data, 0, output_size);
-
+         const int *paddings, const int tid, const int thread_num) {
   int in[4], out[4];
   for (in[0] = 0; in[0] < input_shape[0]; in[0]++) {
     out[0] = in[0] + paddings[0];
-    for (in[1] = 0; in[1] < input_shape[1]; in[1]++) {
+    for (in[1] = tid % thread_num; in[1] < input_shape[1]; in[1] += thread_num) {
       out[1] = in[1] + paddings[2];
       for (in[2] = 0; in[2] < input_shape[2]; in[2]++) {
         out[2] = in[2] + paddings[4];
