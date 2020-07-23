@@ -71,7 +71,7 @@ void CalRandomChoiceWithMask(const int &input_size, const int &input_shape_size,
   int ceil_power2 = RoundUpPower2(input_size);
   int shared_mem = (mask_buff == nullptr) ? ceil_power2 * (sizeof(S) + sizeof(T)) : 0;
   int thread = std::min(ceil_power2, GET_THREADS);
-  Reshape2Index<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(input_size, input_size_shape, d1, d2, d3, d4, d5,
+  Reshape2Index<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(input_size, input_shape_size, d1, d2, d3, d4, d5,
                                                                     input, output_index, output_mask);
   // sort all numbers
   // BitonicSortTF<<<1, thread, shared_mem, stream>>>
