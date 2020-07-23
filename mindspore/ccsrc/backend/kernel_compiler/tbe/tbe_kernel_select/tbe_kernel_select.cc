@@ -84,7 +84,8 @@ void TbeKernelSelect::TbeMetadataInfoEx() {
     MS_LOG(INFO) << "Warning: op pattern is invailed.";
   }
   // check support
-  FilterInVaildKernelInfo();
+  // TODO: -1 for Dynamic Shape
+  // FilterInVaildKernelInfo();
   MS_LOG(INFO) << "End get kernel build info size: " << kernel_info_list_->size() << ", after tbe select.";
 }
 

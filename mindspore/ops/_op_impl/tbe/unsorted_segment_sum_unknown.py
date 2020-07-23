@@ -23,12 +23,11 @@ unsorted_segment_sum_unknown_op_info = TBERegOp("UnsortedSegmentSumUnknown") \
     .compute_cost(10) \
     .kernel_name("unsorted_segment_sum_unknown") \
     .partial_flag(True) \
-    .attr("num_segments", "required", "int", "all") \
     .input(0, "x", False, "required", "all") \
     .input(1, "segment_ids", False, "required", "all") \
+    .input(2, "num_segments", False, "required", "all") \
     .output(0, "y", False, "required", "all") \
-    .op_pattern("UnknownFormat") \
-    .dtype_format(DataType.None_None, DataType.None_None, DataType.None_None) \
+    .dtype_format(DataType.F32_Default, DataType.I32_Default, DataType.I32_Default, DataType.F32_Default) \
     .get_op_info()
 
 
