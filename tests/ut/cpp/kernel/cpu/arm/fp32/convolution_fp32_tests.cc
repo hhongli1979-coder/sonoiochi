@@ -27,7 +27,7 @@
 #include "mindspore/lite/src/backend/arm/fp32/convolution.h"
 #include "mindspore/lite/src/backend/arm/fp32/convolution_3x3.h"
 #include "mindspore/lite/src/backend/arm/fp32/convolution_1x1.h"
-#include "mindspore/lite/src/backend/arm/opclib/conv.h"
+#include "mindspore/lite/src/backend/arm/opclib/fp32/conv.h"
 #include "mindspore/lite/src/backend/arm/opclib/strassen_matmul.h"
 #include "mindspore/lite/src/backend/arm/opclib/pack.h"
 #include "src/backend/arm/base/layout_transform.h"
@@ -132,6 +132,8 @@ TEST_F(TestConvolutionFp32, ConvTest1) {
   int kernel_plane = k_h * k_w;
   int in_batch = conv_param->input_batch_;
   int in_channel = conv_param->input_channel_;
+  int i_h = conv_param->input_h_;
+  int i_w = conv_param->input_w_;
   int out_channel = conv_param->output_channel_;
   int ic4 = UP_DIV(in_channel, C4NUM);
   int oc8 = UP_DIV(out_channel, C8NUM);
@@ -149,6 +151,9 @@ TEST_F(TestConvolutionFp32, ConvTest1) {
   size_t input_size;
   std::string input_path = "./test_data/conv/convfp32_input_1_28_28_3.bin";
   auto input_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(input_path.c_str(), &input_size));
+  float nhwc4_input_data[i_h * i_w * ic4 * C4NUM];
+  PackNHWCToNHWC4Fp32(input_data, nhwc4_input_data, 1, i_h * i_w, in_channel);
+
   int output_count = conv_param->output_h_ * conv_param->output_w_;
   int output_tile_count = UP_DIV(output_count, tile_num);
   int unit_size = kernel_plane * ic4 * C4NUM;
@@ -167,13 +172,13 @@ TEST_F(TestConvolutionFp32, ConvTest1) {
 
   // warm up loop
   for (int i = 0; i < 3; i++) {
-    ConvFp32(input_data, packed_input, packed_weight, bias_data, tmp_output_block, output_data, 0, conv_param);
+    ConvFp32(nhwc4_input_data, packed_input, packed_weight, bias_data, tmp_output_block, output_data, 0, conv_param);
   }
 
   int loop_count = 100;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
-    ConvFp32(input_data, packed_input, packed_weight, bias_data, tmp_output_block, output_data, 0, conv_param);
+    ConvFp32(nhwc4_input_data, packed_input, packed_weight, bias_data, tmp_output_block, output_data, 0, conv_param);
   }
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;

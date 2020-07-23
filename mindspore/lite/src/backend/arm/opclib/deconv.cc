@@ -77,7 +77,7 @@ int DeConvPostFp32(const float *src, float *dst, const float *bias, int oc4, int
 int DeConvInt8(const int8_t *input, const int8_t *weight, int32_t *output, FullconnectionParameter *fc_param,
                ConvParameter *conv_param) {
   MatMulInt8(input, weight, output, fc_param->row_8_, fc_param->col_8_, fc_param->deep_,
-             conv_param->quant_arg_.input_zero_point_, conv_param->quant_arg_.weight_zero_point_);
+             conv_param->conv_quant_arg_.quant_args_[0][0].zp_, conv_param->conv_quant_arg_.quant_args_[1][0].zp_);
   return OPCLIB_OK;
 }
 
@@ -120,7 +120,7 @@ int DeConvPostInt8(const int32_t *src, const int32_t *bias, int32_t *tmp, int8_t
   int8_t mini = (conv_param->is_relu_ || conv_param->is_relu6_) ? 0 : -128;
   int8_t maxi = (conv_param->is_relu6_) ? 6 : 127;
   PostFuncInt8(tmp, bias, out, conv_param->output_channel_, output_plane, UP_ROUND(conv_param->output_channel_, 8),
-               UP_ROUND(output_plane, 8), conv_param->quant_arg_.output_zero_point_,
-               conv_param->quant_arg_.real_multiplier_, mini, maxi);
+               UP_ROUND(output_plane, 8), conv_param->conv_quant_arg_.quant_args_[2][0].zp_,
+               conv_param->conv_quant_arg_.real_multiplier_[0], mini, maxi);
   return OPCLIB_OK;
 }

@@ -15,6 +15,7 @@
  */
 
 #include "src/backend/arm/fp32/convolution_3x3.h"
+#include "mindspore/lite/src/backend/arm/opclib/fp32/conv.h"
 #include "src/backend/arm/base/layout_transform.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"

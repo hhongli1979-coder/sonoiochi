@@ -28,16 +28,17 @@ namespace mindspore::kernel {
 
 int ReshapeInt8CPUKernel::Init() {
   ReshapeBaseCPUKernel::Init();
-  quant_arg_ = new (std::nothrow) QuantArg;
-  auto *input_tensor = inputs_.at(kInputIndex);
-  auto in_quant_args = input_tensor->GetQuantParams();
-  quant_arg_->input_scale_ = in_quant_args.front().scale;
-  quant_arg_->input_zero_point_ = in_quant_args.front().zeroPoint;
-
-  auto *out_tensor = outputs_.at(kOutputIndex);
-  auto out_quant_args = out_tensor->GetQuantParams();
-  quant_arg_->output_scale_ = out_quant_args.front().scale;
-  quant_arg_->output_zero_point_ = out_quant_args.front().zeroPoint;
+  // todo
+  //  quant_arg_ = new (std::nothrow) QuantArg;
+  //  auto *input_tensor = inputs_.at(kInputIndex);
+  //  auto in_quant_args = input_tensor->GetQuantParams();
+  //  quant_arg_->input_scale_ = in_quant_args.front().scale;
+  //  quant_arg_->input_zero_point_ = in_quant_args.front().zeroPoint;
+  //
+  //  auto *out_tensor = outputs_.at(kOutputIndex);
+  //  auto out_quant_args = out_tensor->GetQuantParams();
+  //  quant_arg_->output_scale_ = out_quant_args.front().scale;
+  //  quant_arg_->output_zero_point_ = out_quant_args.front().zeroPoint;
   return RET_OK;
 }
 
@@ -57,8 +58,9 @@ int ReshapeInt8CPUKernel::Run() {
     for (size_t i = 0; i < input_num; i++) {
       input_ptr[i] = (int8_t)(input_tmp[i] - 128);
     }
-    quant_arg_->input_zero_point_ -= 128;
-    quant_arg_->output_zero_point_ -= 128;
+    // todo
+    //    quant_arg_->input_zero_point_ -= 128;
+    //    quant_arg_->output_zero_point_ -= 128;
   }
 
   size_t data_size = inputs_.at(kInputIndex)->Size();

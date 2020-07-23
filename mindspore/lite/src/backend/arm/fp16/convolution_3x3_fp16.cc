@@ -15,6 +15,7 @@
  */
 
 #include "src/backend/arm/fp16/convolution_3x3_fp16.h"
+#include "src/backend/arm/opclib/fp16/conv_fp16.h"
 #include "src/backend/arm/base/layout_transform.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"

@@ -15,6 +15,7 @@
  */
 
 #include "convolution_1x1.h"
+#include "mindspore/lite/src/backend/arm/opclib/fp32/conv.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
 
