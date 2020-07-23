@@ -29,7 +29,7 @@ extern "C" {
 
 void ReluFp32(float *data, int ele_num);
 void Relu6Fp32(float *data, int ele_num);
-void PostConvFuncFp32C4(float *out_ptr, const float *bias_ptr, size_t oc4, size_t plan_size, bool is_relu,
+void PostConvFuncFp32C4(float *out_ptr, const float *bias_ptr, size_t output_channel, size_t plan_size, bool is_relu,
                         bool is_relu6);
 void PostFuncInt8(const int32_t *in, const int32_t *bias, int8_t *out, size_t oc, size_t plane, int oc8, int plane8,
                   double multiplier, int32_t zp, int8_t mini, int8_t maxi);

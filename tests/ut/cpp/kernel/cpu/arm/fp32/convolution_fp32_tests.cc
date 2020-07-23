@@ -579,7 +579,6 @@ TEST_F(TestConvolutionFp32, ConvWinogradNode) {
 
 int Conv1x1TestInit1(std::vector<tensor::Tensor *> *inputs_, std::vector<tensor::Tensor *> *outputs_,
                      ConvParameter *conv_param, float **correct) {
-  int total_size = 24;
   tensor::Tensor *in_t =
     new tensor::Tensor(kNumberTypeFloat, {1, 2, 3, 4}, schema::Format_NHWC, static_cast<schema::NodeType>(1));
   in_t->MallocData();
@@ -605,31 +604,21 @@ int Conv1x1TestInit1(std::vector<tensor::Tensor *> *inputs_, std::vector<tensor:
   inputs_->push_back(bias_t);
 
   tensor::Tensor *out_t =
-    new tensor::Tensor(kNumberTypeFloat, {1, 2, 3, 3}, schema::Format_NC4HW4, static_cast<schema::NodeType>(1));
+    new tensor::Tensor(kNumberTypeFloat, {1, 3, 3, 2}, schema::Format_NHWC, static_cast<schema::NodeType>(1));
   out_t->MallocData();
   outputs_->push_back(out_t);
 
-  *correct = (float *)malloc(total_size * sizeof(float)); /* nc4hw4 */
-  float co[] = {2., 2., 2., 0, 2.,        2.,        2.,        0, 2., 2., 2., 0,
-                2., 2., 2., 0, 1.3731456, 1.6877825, 12.427691, 0, 2., 2., 2., 0};
-  memcpy(*correct, co, total_size * sizeof(float));
+  *correct = (float *)malloc(out_t->ElementsNum() * sizeof(float)); /* nc4hw4 */
+  float co[] = {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1.3731456, 1.6877825, 12.427691, 2, 2, 2};
+  memcpy(*correct, co, out_t->ElementsNum() * sizeof(float));
 
-  conv_param->input_h_ = 2;
-  conv_param->input_w_ = 3;
-  conv_param->input_channel_ = 4;
-
-  conv_param->output_h_ = 2;
-  conv_param->output_w_ = 3;
-  conv_param->output_channel_ = 3;
-
-  conv_param->input_batch_ = conv_param->output_batch_ = 1;
   conv_param->kernel_h_ = conv_param->kernel_w_ = 1;
   conv_param->stride_h_ = conv_param->stride_w_ = 2;
   conv_param->dilation_h_ = conv_param->dilation_w_ = 1;
   conv_param->pad_h_ = conv_param->pad_w_ = 1;
   conv_param->is_relu_ = false;
   conv_param->is_relu6_ = false;
-  return total_size;
+  return out_t->ElementsNum();
 }
 
 TEST_F(TestConvolutionFp32, Conv1x1Test1) {
@@ -679,31 +668,22 @@ int Conv1x1TestInit2(std::vector<tensor::Tensor *> *inputs_, std::vector<tensor:
   inputs_->push_back(bias_t);
 
   tensor::Tensor *out_t =
-    new tensor::Tensor(kNumberTypeFloat, {1, 300, 300, 40}, schema::Format_NC4HW4, static_cast<schema::NodeType>(1));
+    new tensor::Tensor(kNumberTypeFloat, {1, 300, 300, 40}, schema::Format_NHWC, static_cast<schema::NodeType>(1));
   out_t->MallocData();
   outputs_->push_back(out_t);
 
-  *correct = (float *)malloc(1 * 40 * 300 * 300 * sizeof(float)); /* nc4hw4 */
+  *correct = (float *)malloc(out_t->ElementsNum() * sizeof(float)); /* nc4hw4 */
   std::string out_path = "./conv1x1fp32_output1_nhwc.bin";
   auto out_nhwc = reinterpret_cast<float *>(mindspore::lite::ReadFile(out_path.c_str(), &buffer_size));
-  PackNHWCToNC4HW4Fp32(out_nhwc, *correct, 1, 90000, 40);
+  memcpy(correct, out_nhwc, out_t->ElementsNum() * sizeof(float));
 
-  conv_param->input_h_ = 300;
-  conv_param->input_w_ = 300;
-  conv_param->input_channel_ = 24;
-
-  conv_param->output_h_ = 300;
-  conv_param->output_w_ = 300;
-  conv_param->output_channel_ = 40;
-
-  conv_param->input_batch_ = conv_param->output_batch_ = 1;
   conv_param->kernel_h_ = conv_param->kernel_w_ = 1;
   conv_param->stride_h_ = conv_param->stride_w_ = 1;
   conv_param->dilation_h_ = conv_param->dilation_w_ = 1;
   conv_param->pad_h_ = conv_param->pad_w_ = 0;
   conv_param->is_relu_ = false;
   conv_param->is_relu6_ = false;
-  return 1 * 40 * 300 * 300;
+  return out_t->ElementsNum();
 }
 
 TEST_F(TestConvolutionFp32, Conv1x1Test2) {
