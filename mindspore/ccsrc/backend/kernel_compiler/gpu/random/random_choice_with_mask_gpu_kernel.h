@@ -29,11 +29,11 @@ class RandomChoiceWithMaskGpuKernel : public GpuKernel {
  public:
   RandomChoiceWithMaskGpuKernel()
       : input_shape_size_(0),
-        input_size_(1),
         seedc_(0),
+        input_size_(1),
         count_(0),
-        ceil_power2_(0),
         output_size_(0),
+        ceil_power2_(0),
         use_shared_mem(true) {}
   ~RandomChoiceWithMaskGpuKernel() override = default;
 
@@ -126,14 +126,14 @@ class RandomChoiceWithMaskGpuKernel : public GpuKernel {
   }
 
  private:
-  std::vector<int> input_shape_5D_;
   int input_shape_size_;
-  int count_;
   int seedc_;
   int input_size_;
-  int ceil_power2_;
+  int count_;
   int output_size_;
+  int ceil_power2_;
   bool use_shared_mem;
+  std::vector<int> input_shape_5D_;
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;
