@@ -185,15 +185,31 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
   //  }
 
   // convert the format of graph input tensors to NCHW, and change that dims, for caffe
-//  if (ctx.fmk == converter::FmkType_CAFFE) {
-//    Optimizer modelInputFormatPreProcess;
-//    modelInputFormatPreProcess.AddPass(new (std::nothrow) ModelInputFormatPreProcessPass());
-//    status = modelInputFormatPreProcess.Run(graphDefT);
-//    if (status != RET_OK && status != RET_NO_CHANGE) {
-//      MS_LOG(ERROR) << "Run modelFormatPreProcess graphPasses Failed";
-//      return status;
-//    }
-//  }
+  //  if (ctx.fmk == converter::FmkType_CAFFE) {
+  //    Optimizer modelInputFormatPreProcess;
+  //    modelInputFormatPreProcess.AddPass(new (std::nothrow) ModelInputFormatPreProcessPass());
+  //    status = modelInputFormatPreProcess.Run(graphDefT);
+  //    if (status != RET_OK && status != RET_NO_CHANGE) {
+  //      MS_LOG(ERROR) << "Run modelFormatPreProcess graphPasses Failed";
+  //      return status;
+  //    }
+  //  }
+
+  // fusion
+  {
+    Optimizer fusionOptimizer;
+    fusionOptimizer.AddPass(new (std::nothrow) ConvBiasAddFusionPass());
+    fusionOptimizer.AddPass(new (std::nothrow) ConvBNFusionPass());
+    fusionOptimizer.AddPass(new (std::nothrow) ConvScaleFusionPass());
+    fusionOptimizer.AddPass(new (std::nothrow) ConvReluFusionPass());
+    fusionOptimizer.AddPass(new (std::nothrow) ConvRelu6FusionPass());
+    fusionOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
+    status = fusionOptimizer.Run(graphDefT);
+    if (status != RET_OK && status != RET_NO_CHANGE) {
+      MS_LOG(ERROR) << "Run fusionOptimizer graphPasses Failed";
+      return status;
+    }
+  }
 
   // weight format trans
   if (ctx.formatTrans) {
@@ -212,21 +228,7 @@ int GraphDefTransform::Transform(const converter::Flags &ctx) {
       return status;
     }
   }
-  //  // fusion
-  {
-    Optimizer fusionOptimizer;
-    fusionOptimizer.AddPass(new (std::nothrow) ConvBiasAddFusionPass());
-    fusionOptimizer.AddPass(new (std::nothrow) ConvBNFusionPass());
-    fusionOptimizer.AddPass(new (std::nothrow) ConvScaleFusionPass());
-    fusionOptimizer.AddPass(new (std::nothrow) ConvReluFusionPass());
-    fusionOptimizer.AddPass(new (std::nothrow) ConvRelu6FusionPass());
-    fusionOptimizer.AddPass(new (std::nothrow) IsolatedNodeRemovePass());
-    status = fusionOptimizer.Run(graphDefT);
-    if (status != RET_OK && status != RET_NO_CHANGE) {
-      MS_LOG(ERROR) << "Run fusionOptimizer graphPasses Failed";
-      return status;
-    }
-  }
+
   // format transform
   if (ctx.formatTrans) {
     Optimizer formatTransOptimizer;

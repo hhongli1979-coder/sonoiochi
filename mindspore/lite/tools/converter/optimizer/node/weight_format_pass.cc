@@ -78,14 +78,17 @@ int WeightFormatPass::ShapeFormatTrans(GraphNode *graphNode) {
   if (fmkType == converter::FmkType_CAFFE) {
     switch (node->quantType) {
       case QuantType_QUANT_NONE: {
-        if (opType == PrimitiveType_Conv2D || opType == PrimitiveType_DeConv2D) {
+        if (opType == PrimitiveType_Conv2D || opType == PrimitiveType_DepthwiseConv2D) {
           weightTensor->format = Format_KCHW;
         } else {
-          weightTensor->format = Format_CKHW;
+          MS_LOG(ERROR) << "Invalid opType: " << schema::EnumNamePrimitiveType(opType)
+                        << ", node: " << node->name.c_str();
+          return -1;
         }
       } break;
       default: {
-        MS_LOG(ERROR) << "Invalid opType: %d, node: " << opType, node->name.c_str();
+        MS_LOG(ERROR) << "Invalid quantType: " << schema::EnumNameQuantType(node->quantType)
+                      << ", node: " << node->name.c_str();
         return -1;
       }
     }
@@ -339,7 +342,7 @@ int WeightFormatPass::NonQuantDataFormatTrans(GraphNode *graphNode) {
     MS_LOG(ERROR) << "weight tensor data should be float";
     //    return -1;
   }
-  STATUS status=RET_OK;
+  STATUS status = RET_OK;
   if (opType == PrimitiveType_Conv2D) {         // weight should be KCHW
     if (weightTensor->format == Format_KCHW) {  // from caffe or onnx or ms
       status = TransFilterFormat<float>(weightTensor.get(), kKCHW2KHWC);
@@ -349,7 +352,7 @@ int WeightFormatPass::NonQuantDataFormatTrans(GraphNode *graphNode) {
       MS_LOG(ERROR) << "Unsupported weightTensor format todo: " << weightTensor->format;
       return -1;
       // status = TransFilterFormat<float>(weightTensor.get(), kCHWK2KHWC);
-    }else {
+    } else {
       MS_LOG(ERROR) << "Unsupported weightTensor format: " << weightTensor->format;
       return -1;
     }
@@ -370,7 +373,7 @@ int WeightFormatPass::NonQuantDataFormatTrans(GraphNode *graphNode) {
       MS_LOG(ERROR) << "Unsupported weightTensor format todo: " << weightTensor->format;
       return -1;
       // status = TransFilterFormat<float>(weightTensor.get(), kCHWK2KHWC);
-    }else {
+    } else {
       MS_LOG(ERROR) << "Unsupported weightTensor format: " << weightTensor->format;
       return -1;
     }
