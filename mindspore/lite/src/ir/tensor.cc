@@ -143,8 +143,8 @@ int32_t Tensor::Channel() const {
     case schema::Format_HWCK:
       return this->shape_[2];
     case schema::Format_HWKC:
-    case schema::Format_NHWC4:
     case schema::Format_NHWC:
+    case schema::Format_NHWC4:
     case schema::Format_NC4HW4:
     case schema::Format_KHWC:
       return this->shape_[3];
