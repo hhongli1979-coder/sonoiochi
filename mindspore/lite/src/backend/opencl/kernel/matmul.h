@@ -36,7 +36,6 @@ class MatMulOpenCLKernel : public LiteKernel {
   explicit MatMulOpenCLKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                               const std::vector<tensor::Tensor *> &outputs, bool hasBias)
       : LiteKernel(parameter, inputs, outputs) {
-    parameter_ = parameter;
     hasBias_ = hasBias;
   };
   ~MatMulOpenCLKernel() override{};
@@ -49,13 +48,13 @@ class MatMulOpenCLKernel : public LiteKernel {
   void PadWeight();
 
  private:
-  OpParameter *parameter_;
   cl::Kernel kernel_;
   FLOAT_T *padWeight_;
+  FLOAT_T *bias_;
   bool hasBias_ = false;
   cl_int2 sizeCI;
   cl_int2 sizeCO;
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_OPENCL_DEPTHWISE_H_
+#endif  // MINDSPORE_LITE_SRC_BACKEND_OPENCL_MATMUL_H_

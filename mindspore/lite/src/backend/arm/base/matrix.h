@@ -18,29 +18,73 @@
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_MATRIX_H_
 
 #include <stdlib.h>
+#include <vector>
 #include "src/backend/arm/opclib/winograd_utils.h"
 
 namespace mindspore::kernel {
-struct Matrix {
-  void *data_;
-  int *shape_;
-  int *stride_;
-  int m_;
-  int k_;
-  int n_dim_;
-  bool row_major_;
+class Matrix {
+ public:
+  Matrix() = default;
   ~Matrix() {
     if (data_ != nullptr) {
       free(data_);
     }
-    if (shape_ != nullptr) {
-      free(shape_);
-    }
-    if (shape_ != nullptr) {
-      free(stride_);
-    }
   }
+
+  void SetData(void *data) { this->data_ = data; }
+
+  void *GetData() { return this->data_; }
+
+  void SetNDim(int dim) { this->n_dim_ = dim; }
+
+  int GetNDim() { return this->n_dim_; }
+
+  void SetShape(std::vector<int> shape) { this->shape_ = shape; }
+
+  std::vector<int> GetShape() { return this->shape_; }
+
+  void SetStride(std::vector<int> stride) { this->stride_ = stride; }
+
+  std::vector<int> GetStride() { return this->stride_; }
+
+  void SetNum(int m, int k) {
+    this->m_ = m;
+    this->k_ = k;
+  }
+
+  int GetM() { return this->m_; }
+
+  int GetK() { return this->k_; }
+
+ protected:
+  void *data_;
+  std::vector<int> shape_;
+  std::vector<int> stride_;
+  int m_;
+  int k_;
+  int n_dim_;
+  bool row_major_;
 };
+// struct Matrix {
+//  void *data_;
+//  int *shape_;
+//  int *stride_;
+//  int m_;
+//  int k_;
+//  int n_dim_;
+//  bool row_major_;
+//  ~Matrix() {
+//    if (data_ != nullptr) {
+//      free(data_);
+//    }
+//    if (shape_ != nullptr) {
+//      free(shape_);
+//    }
+//    if (shape_ != nullptr) {
+//      free(stride_);
+//    }
+//  }
+//};
 
 Matrix *TransformMatrixGenerator(int m, int k);
 

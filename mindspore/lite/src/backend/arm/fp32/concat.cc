@@ -28,13 +28,45 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Concat;
 
 namespace mindspore::kernel {
-namespace {
-constexpr int kOutputNum = 1;
-}
 int ConcatCPUKernel::Init() {
   ConcatBaseCPUKernel::Init();
-  auto contact_prim = reinterpret_cast<ConcatParameter *>(opParameter);
-  axis_ = contact_prim->axis_;
+
+  auto param = reinterpret_cast<ConcatParameter *>(opParameter);
+  auto input_shape = inputs_[0]->shape();
+  axis_ = param->axis_ > 0 ? param->axis_ : input_shape.size() + param->axis_;
+  schema::Format input0_format = inputs_[0]->GetFormat();
+  for (size_t i = 1; i < inputs_.size(); ++i) {
+    if (inputs_[i]->GetFormat() != input0_format) {
+      need_convert_format_ = true;
+    }
+  }
+  if (!need_convert_format_) {
+    outputs_[0]->SetFormat(input0_format);
+    return RET_OK;
+  }
+
+  for (size_t i = 0; i < inputs_.size(); ++i) {
+    if (inputs_[i]->GetFormat() != schema::Format_NHWC) {
+      convert_functions_[i] = LayoutTransform(inputs_[i]->data_type(), inputs_[i]->GetFormat(), schema::Format_NHWC);
+      if (convert_functions_[i] == nullptr) {
+        MS_LOG(ERROR) << "Can not convert format " << inputs_[i]->GetFormat() << " to " << schema::Format_NHWC;
+        return RET_ERROR;
+      }
+
+      size_t packed_input_size =
+        inputs_[i]->Channel() * inputs_[i]->Batch() * inputs_[i]->Height() * inputs_[i]->Width();
+      packed_inputs_[i] = reinterpret_cast<float *>(malloc(packed_input_size * sizeof(float)));
+      if (packed_inputs_[i] == nullptr) {
+        MS_LOG(ERROR) << "malloc memory fail!";
+        return RET_ERROR;
+      }
+      memset(packed_inputs_[i], 0, packed_input_size * sizeof(float));
+    } else {
+      convert_functions_[i] = nullptr;
+      packed_inputs_[i] = nullptr;
+    }
+  }
+  outputs_[0]->SetFormat(schema::Format_NHWC);
   return RET_OK;
 }
 
@@ -44,9 +76,17 @@ int ConcatCPUKernel::Run() {
   auto input_num = inputs_.size();
   std::vector<float *> inputs_addr(input_num, nullptr);
   std::vector<int *> inputs_output_shape(input_num + 1, nullptr);
+
   std::vector<std::vector<int>> shapes;
   for (size_t i = 0; i < input_num; ++i) {
     inputs_addr[i] = reinterpret_cast<float *>(inputs_[i]->Data());
+    if (convert_functions_[i] != nullptr) {
+      convert_functions_[i](inputs_addr[i], packed_inputs_[i], inputs_[i]->Batch(),
+                            inputs_[i]->Height() * inputs_[i]->Width(), inputs_[i]->Channel());
+    } else {
+      packed_inputs_[i] = inputs_addr[i];
+    }
+
     shapes.push_back(inputs_[i]->shape());
     inputs_output_shape[i] = shapes[i].data();
   }
@@ -54,8 +94,7 @@ int ConcatCPUKernel::Run() {
   inputs_output_shape[input_num] = output_shape.data();
   auto output_addr = reinterpret_cast<float *>(outputs_.at(0)->Data());
 
-  Concat(inputs_addr.data(), input_num, concat_param_->axis_, inputs_output_shape.data(), output_shape.size(),
-         output_addr);
+  Concat(packed_inputs_.data(), input_num, axis_, inputs_output_shape.data(), output_shape.size(), output_addr);
   return RET_OK;
 }
 }  // namespace mindspore::kernel

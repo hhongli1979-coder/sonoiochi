@@ -20,24 +20,29 @@
 #include "src/ir/tensor.h"
 
 namespace mindspore::lite {
+namespace {
+constexpr int kConcatOutputNum = 1;
+}
 int Concat::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
-  MS_ASSERT(this->primitive != nullptr);
+  if (this->primitive == nullptr) {
+    MS_LOG(ERROR) << "primitive is nullptr!";
+    return RET_PARAM_INVALID;
+  }
   auto input0 = inputs_.front();
-  MS_ASSERT(input0 != nullptr);
   auto output = outputs_.front();
-  MS_ASSERT(output != nullptr);
-  if (outputs_.size() != kSingleNum) {
+  if (outputs_.size() != kConcatOutputNum) {
     MS_LOG(ERROR) << "output size is error";
+    return RET_PARAM_INVALID;
   }
   auto concat_prim = this->primitive->value_as_Concat();
   MS_ASSERT(concat_prim != nullptr);
-  // todo: getAxis
-  int axis = concat_prim->axis();
-  if (axis < 0) {
-    MS_LOG(ERROR) << "Invalid axis: " << axis;
-    return -1;
-  }
   auto input0_shape = inputs_.at(0)->shape();
+  int axis = concat_prim->axis() < 0 ? concat_prim->axis() + input0_shape.size() : concat_prim->axis();
+  if (axis < 0 || axis >= input0_shape.size()) {
+    MS_LOG(ERROR) << "Invalid axis: " << axis;
+    return RET_PARAM_INVALID;
+  }
+
   auto input0_shape_without_axis = input0_shape;
   input0_shape_without_axis.erase(input0_shape_without_axis.begin() + axis);
   auto input0_data_type = inputs_.at(0)->data_type();
@@ -45,19 +50,19 @@ int Concat::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor
   for (size_t i = 1; i < inputs_.size(); ++i) {
     if (inputs_.at(i)->data_type() != input0_data_type) {
       MS_LOG(ERROR) << "All inputs should have the same data type!";
-      return -1;
+      return RET_PARAM_INVALID;
     }
 
     auto shape_tmp = inputs_.at(i)->shape();
     if (shape_tmp.size() != input0_shape.size()) {
       MS_LOG(ERROR) << "All inputs should have the same dim num!";
-      return -1;
+      return RET_PARAM_INVALID;
     }
     auto axis_tmp = shape_tmp[axis];
     shape_tmp.erase(shape_tmp.begin() + axis);
     if (input0_shape_without_axis != shape_tmp) {
-      MS_LOG(ERROR) << "Inputs should have the same dim expect axis!";
-      return -1;
+      MS_LOG(ERROR) << "Inputs should have the same dim except axis!";
+      return RET_PARAM_INVALID;
     }
     output_axis_dim += axis_tmp;
   }

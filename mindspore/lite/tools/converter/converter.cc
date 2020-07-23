@@ -26,7 +26,7 @@
 #include "parser/caffe/caffe_converter.h"
 #include "parser/tflite/tflite_converter.h"
 #include "importer/mindspore_importer.h"
-#include "tools/converter/anf_to_fb/anf_to_fb.h"
+#include "src/anf_exporter/anf_exporter.h"
 #include "src/anf_importer/import_from_protobuf.h"
 #include "tools/converter/quantizer/weight_quantizer.h"
 #include "tools/converter/quantizer/post_training.h"
@@ -99,7 +99,6 @@ MetaGraphT *Converter::Convert(const converter::Flags *flag) {
   // todo hangangqiang to remove
   // transform
   transform->SetGraphDef(meta_graph);
-  //  transform->CreateQuantizer(flag);
   auto status = transform->Transform(*flag);
   if (status != 0) {
     MS_LOG(ERROR) << "FBTransform model failed " << status;
@@ -142,13 +141,7 @@ int RunConverter(int argc, const char **argv) {
   // Load graph
   std::string modelName = flags->modelFile.substr(flags->modelFile.find_last_of(DELIM_SLASH) + 1);
   MS_LOG(INFO) << "start reading model file";
-  //  if (status == RET_SUCCESS_EXIT) {
-  //    return 0;
-  //  }
-  //  if (fb_graph == nullptr) {
-  //    MS_LOG(ERROR) << "Convert Model return nullptr, fmkType: %d", flags->fmk;
-  //    return 1;
-  //  }
+
   MetaGraphT *fb_graph = nullptr;
   switch (flags->fmk) {
     case FmkType::FmkType_MS: {
@@ -162,10 +155,6 @@ int RunConverter(int argc, const char **argv) {
       CaffeConverter caffeConverter;
       fb_graph = caffeConverter.Convert(flags);
     } break;
-      //    case FmkType_ONNX: {
-      //      OnnxConverter onnxConverter;
-      //      fb_graph = onnxConverter.Convert(flags);
-      //    } break;
     case FmkType::FmkType_TFLITE: {
       TfliteConverter tfLiteConverter;
       fb_graph = tfLiteConverter.Convert(flags);

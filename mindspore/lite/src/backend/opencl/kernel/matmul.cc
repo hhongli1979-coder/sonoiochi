@@ -35,22 +35,28 @@ int MatMulOpenCLKernel::Init() {
   std::string source = matmul_source_fp16;
 #else
   std::string source = matmul_source_fp32;
-  std::cout<<"use fp32"<<std::endl;
 #endif
   std::string program_name = "MatMul";
   std::string kernel_name = "MatMul";
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   ocl_runtime->LoadSource(program_name, source);
   ocl_runtime->BuildKernel(kernel_, program_name, kernel_name, build_options);
-  int ci = inputs_[1]->shape()[0];
-  int co = inputs_[1]->shape()[1];
+  int ci = inputs_[1]->shape()[1];
+  int co = inputs_[1]->shape()[0];
   sizeCI = {ci, UP_DIV(ci, 4)};
   sizeCO = {co, UP_DIV(co, 4)};
   lite::OpenCLAllocator *allocator = dynamic_cast<lite::OpenCLAllocator *>(ocl_runtime->GetAllocator());
   padWeight_ = reinterpret_cast<FLOAT_T *>(allocator->Malloc(sizeCI.s[1] * sizeCO.s[1] * 16 * sizeof(FLOAT_T)));
   padWeight_ = reinterpret_cast<FLOAT_T *>(allocator->MapBuffer(padWeight_, CL_MAP_WRITE, nullptr, true));
+  if (hasBias_) {
+    bias_ = reinterpret_cast<FLOAT_T *>(allocator->Malloc(sizeCO.s[1] * 4 * sizeof(FLOAT_T)));
+    bias_ = reinterpret_cast<FLOAT_T *>(allocator->MapBuffer(bias_, CL_MAP_WRITE, nullptr, true));
+  }
   PadWeight();
   allocator->UnmapBuffer(padWeight_);
+  if (hasBias_) {
+    allocator->UnmapBuffer(bias_);
+  }
   return 0;
 }
 
@@ -68,12 +74,18 @@ void MatMulOpenCLKernel::PadWeight() {
           int src_x = i * 4 + l;
           int src_y = j * 4 + k;
           if (src_x < sizeCI.s[0] && src_y < sizeCO.s[0]) {
-            padWeight_[index++] = origin_weight[src_x * sizeCO.s[0] + src_y];
+            padWeight_[index++] = origin_weight[src_y * sizeCI.s[0] + src_x];
           } else {
             padWeight_[index++] = 0;
           }
         }
       }
+    }
+  }
+  if (hasBias_) {
+    memcpy(inputs_[2]->Data(), bias_, sizeof(FLOAT_T) * sizeCI.s[0]);
+    for (int i = sizeCI.s[0]; i < sizeCI.s[1] * 4; i++) {
+      bias_[i] = 0;
     }
   }
 }

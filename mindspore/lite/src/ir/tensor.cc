@@ -112,6 +112,7 @@ int32_t Tensor::Batch() const {
   }
   switch (this->format_) {
     case schema::Format_NHWC:
+    case schema::Format_NHWC4:
     case schema::Format_NCHW:
     case schema::Format_NC4HW4:
     case schema::Format_KCHW:
@@ -143,6 +144,7 @@ int32_t Tensor::Channel() const {
       return this->shape_[2];
     case schema::Format_HWKC:
     case schema::Format_NHWC:
+    case schema::Format_NHWC4:
     case schema::Format_NC4HW4:
     case schema::Format_KHWC:
       return this->shape_[3];
@@ -165,6 +167,7 @@ int32_t Tensor::Height() const {
     case schema::Format_CKHW:
       return this->shape_[2];
     case schema::Format_NHWC:
+    case schema::Format_NHWC4:
     case schema::Format_NC4HW4:
     case schema::Format_KHWC:
     case schema::Format_CHWK:
@@ -190,6 +193,7 @@ int32_t Tensor::Width() const {
       return this->shape_[3];
     case schema::Format_KHWC:
     case schema::Format_NHWC:
+    case schema::Format_NHWC4:
     case schema::Format_NC4HW4:
     case schema::Format_CHWK:
       return this->shape_[2];
@@ -204,9 +208,9 @@ int32_t Tensor::Width() const {
 std::string Tensor::ToString() const {
   std::ostringstream oss;
   oss << "Format: " << schema::EnumNameFormat(this->format_);
-  oss << "DataType: " << this->data_type_;
-  oss << "NodeType: " << schema::EnumNameNodeType(this->tensorType);
-  oss << "Shape:";
+  oss << " DataType: " << this->data_type_;
+  oss << " NodeType: " << schema::EnumNameNodeType(this->tensorType);
+  oss << " Shape:";
   for (auto &dim : this->shape()) {
     oss << " " << dim;
   }

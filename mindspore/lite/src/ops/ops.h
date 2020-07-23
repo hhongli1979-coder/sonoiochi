@@ -576,11 +576,17 @@ class Where : public Primitive {
 
 class BatchToSpace : public Primitive {
  public:
-  explicit BatchToSpace(schema::Primitive *primitive) : Primitive(primitive){};
+  explicit BatchToSpace(schema::Primitive *primitive) : Primitive(primitive) {};
   const schema::BatchToSpace *GetAttribute() const { return this->primitive->value_as_BatchToSpace(); }
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
 };
 
+class Crop : public Primitive {
+ public:
+  explicit Crop(schema::Primitive *primitive) : Primitive(primitive) {};
+  const schema::Crop *GetAttribute() const { return this->primitive->value_as_Crop(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
+};
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_OPS_OPS_H_

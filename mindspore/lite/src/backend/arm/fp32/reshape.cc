@@ -27,7 +27,10 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Reshape;
 
 namespace mindspore::kernel {
-int ReshapeCPUKernel::Init() { return RET_OK; }
+int ReshapeCPUKernel::Init() {
+  ReshapeBaseCPUKernel::Init();
+  return RET_OK;
+}
 
 int ReshapeCPUKernel::ReSize() { return RET_OK; }
 
@@ -38,22 +41,4 @@ int ReshapeCPUKernel::Run() {
   Reshape(input_ptr, output_ptr, data_size);
   return RET_OK;
 }
-
-kernel::LiteKernel *CpuReshapeFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                                const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
-                                                const lite::Context *ctx, const kernel::KernelKey &desc) {
-  MS_ASSERT(opParameter != nullptr);
-  MS_ASSERT(desc.type == schema::PrimitiveType_Reshape);
-  auto *kernel = new (std::nothrow) ReshapeCPUKernel(opParameter, inputs, outputs);
-  auto ret = kernel->Init();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
-                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
-    delete kernel;
-    return nullptr;
-  }
-  return kernel;
-}
-
-REG_KERNEL(kCPU, PrimitiveType_Reshape, CpuReshapeFp32KernelCreator)
 }  // namespace mindspore::kernel

@@ -73,6 +73,17 @@ void IndirectGemmFp32(float *output, const float *input, const float *weight, co
           }
         }
       }
+      acc += bias[j];
+      if (relu) {
+        acc = acc > 0 ? acc : 0;
+      } else if (relu6) {
+        if (acc < 0) {
+          acc = 0;
+        } else if (acc > 6) {
+          acc = 6;
+        } else {
+        }
+      }
       (output + out_oc_offset)[0] = acc;
     }
   }
@@ -109,7 +120,6 @@ void IndirectGemmFp32_8x8(float *output, const float *input, const float *weight
               acc += (weight + weight_ic_offset)[0] * (input + input_ic_offset)[0];
             }
           }
-
           (output + output_kw_offset)[0] = acc;
         }
       }
@@ -121,6 +131,28 @@ void IndirectGemmFp32_8x8(float *output, const float *input, const float *weight
   }
 }
 #endif
+
+void ReluFp32(float *data, int ele_num) {
+  for (int i = 0; i < ele_num; i++) {
+    if (data[i] < 0) {
+      data[i] = 0;
+    } else {
+      // do nothing
+    }
+  }
+}
+
+void Relu6Fp32(float *data, int ele_num) {
+  for (int i = 0; i < ele_num; i++) {
+    if (data[i] < 0) {
+      data[i] = 0;
+    } else if (data[i] > 6) {
+      data[i] = 6;
+    } else {
+      // do nothing
+    }
+  }
+}
 
 void PostConvFuncFp32C4(float *out_ptr, const float *bias_ptr, size_t oc4, size_t plan_size, bool is_relu,
                         bool is_relu6) {
@@ -187,6 +219,23 @@ void IndirectGemmFp32_Comm(float *output, const float *input, const float *weigh
         value += input[a_index] * weight[b_index];
       }
       output[r * offset + c] = value;
+    }
+  }
+  return;
+}
+
+void PostFuncInt8(const int32_t *in, const int32_t *bias, int8_t *out, size_t oc, size_t plan, int oc8, int plan8,
+                  double multiplier, int32_t zp, int8_t mini, int8_t maxi) {
+  /*  (int32_t)row8x8-major * multiplier + bias  =>  (int32_t)relu  =>  (int8_t)row-major  */
+  for (int r = 0; r < plan; r++) {
+    for (int c = 0; c < oc; c++) {
+      int c8div = c / 8, c8mod = c % 8;
+      int src_index = c8div * plan8 * 8 + r * 8 + c8mod;
+      int dst_index = r * oc + c;
+      int32_t value = round((in[src_index] + bias[c]) * multiplier) + zp;
+      value = MSMIN(maxi, value);
+      value = MSMAX(mini, value);
+      out[dst_index] = (int8_t)value;
     }
   }
   return;

@@ -57,9 +57,6 @@ class ResizeCPUKernel : public LiteKernel {
   bool preserve_aspect_ratio;
   LayoutConvertor layout_convertor_ = nullptr;
   float *exec_input_data_ = nullptr;
-
- private:
-  int pid_ = 0;
 };
 }  // namespace mindspore::kernel
 

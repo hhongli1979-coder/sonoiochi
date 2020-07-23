@@ -117,8 +117,8 @@ endif()
 
 if (PLATFORM_ARM32)
     # assembly
-    set(TEST_ASSEMBLY_SRC
-            ${LITE_DIR}/src/backend/arm/opclib/assembly/arm32/IndirectGemmInt16to32_8x4.s)
+    set(GLOB_RECURSE TEST_ASSEMBLY_SRC
+            ${LITE_DIR}/src/backend/arm/opclib/assembly/arm32/*.S)
     set_property(SOURCE ${TEST_ASSEMBLY_SRC} PROPERTY LANGUAGE C)
     set(TEST_KERNEL_SRC
             ${TEST_KERNEL_SRC}
@@ -159,9 +159,12 @@ set(TEST_SRC
         ${TEST_DIR}/kernel/cpu/arm/fp32/unstack_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/depth_to_space_fp32_tests.cc
         ${TEST_DIR}/device/cpu/arm/infer_test.cc
-        ${TEST_DIR}/kernel/cpu/arm/int8/concat_int8_test.cc
+        ${TEST_DIR}/kernel/cpu/arm/int8/concat_int8_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/int8/reshape_int8_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/pad_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/where_fp32_tests.cc
+	${TEST_DIR}/kernel/cpu/arm/fp32/where_fp32_tests.cc
+	${TEST_DIR}/kernel/cpu/arm/fp32/sparse_to_dense_fp32_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/prelu_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/transpose_fp32_test.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/split_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/squeeze_fp32_tests.cc
@@ -169,6 +172,8 @@ set(TEST_SRC
         ${TEST_DIR}/kernel/cpu/arm/fp32/scale_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/resize_bilinear_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/resize_nearest_neighbor_fp32_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/batch_to_space_fp32_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/crop_fp32_tests.cc
         ${LITE_DIR}/common/file_utils.cc
         ${LITE_DIR}/common/utils.cc
 #        ${TEST_DIR}/device/cpu/arm/graph_test.cc

@@ -30,7 +30,6 @@ void WinogradInputTransform(const float *input_data, float *trans_input, float *
   int input_w = conv_param->input_w_;
 
   for (int c = 0; c < cal_num; c++) {  // actual tiled number
-    out_tile_index++;
     int src_x_s = (out_tile_index % out_w_block_num) * output_unit - pad_w;
     int src_y_s = (out_tile_index / out_w_block_num) * output_unit - pad_h;
     int interval_x_s = src_x_s > 0 ? 0 : -src_x_s;
@@ -65,13 +64,18 @@ void WinogradInputTransform(const float *input_data, float *trans_input, float *
 #endif
         }
       }
-
+      //      printf("trans input tmp data:\n");
+      //      for (int i = 0; i < input_unit * input_unit * C4NUM; i++) {
+      //        printf("%f, ", tmp_data[i]);
+      //      }
+      //      printf("\n");
       // input transform
       int dst_ic4_offset = dst_plane_offset + ic * TILE_NUM * C4NUM;
       size_t dst_step = ic4 * C4NUM * TILE_NUM;
       float *trans_input_ptr = trans_input + dst_ic4_offset;
       input_trans_func(tmp_data, trans_input_ptr, C4NUM, dst_step);
     }
+    out_tile_index++;
   }  // cal_tile_num loop
 }
 
@@ -81,25 +85,27 @@ void WinogradOutputTransform(const float *gemm_out, float *tmp_out_data, const f
   int output_unit = conv_param->output_unit_;
   int output_h = conv_param->output_h_;
   int output_w = conv_param->output_w_;
+  int output_unit_block = UP_DIV(output_w, output_unit);
   int output_channel = conv_param->output_channel_;
   int oc4 = UP_DIV(output_channel, C4NUM);
   int input_unit = conv_param->input_unit_;
 
   for (int i = 0; i < cal_num; i++) {
-    out_tile_index++;
-    int dst_x_s = (out_tile_index % output_unit_num) * output_unit;
-    int dst_y_s = (out_tile_index / output_unit_num) * output_unit;
+    int dst_x_s = out_tile_index % output_unit_num;
+    int dst_y_s = out_tile_index / output_unit_num;
     int src_tile_offset = i * oc4 * C4NUM * input_unit * input_unit;
-    int dst_tile_offset = C4NUM * (dst_x_s * OUPUT_UNIT + dst_y_s * OUPUT_UNIT * output_w);
+    int dst_tile_offset = C4NUM * output_unit * (dst_x_s + dst_y_s * output_unit_block * output_unit);
 
     for (int j = 0; j < oc4; j++) {
       int src_oc4_offset = src_tile_offset + j * input_unit * input_unit * C4NUM;
-      int dst_oc4_offset = dst_tile_offset + j * C4NUM * output_h * output_w;
+      int dst_oc4_offset =
+        dst_tile_offset + j * C4NUM * output_unit_block * output_unit_block * output_unit * output_unit;
       const float *src_ptr = gemm_out + src_oc4_offset;
       const float *bias_ptr = bias_data + j * C4NUM;
       float *dst_ptr = tmp_out_data + dst_oc4_offset;
-      output_trans_func(src_ptr, dst_ptr, bias_ptr, C4NUM, output_w);
+      output_trans_func(src_ptr, dst_ptr, bias_ptr, C4NUM, output_unit_block * output_unit);
     }
+    out_tile_index++;
   }
 }
 
@@ -629,7 +635,6 @@ void Conv3x3Fp32OutputUnit(const float *gemm_out, const float *bias_data, float 
 
     float d00 = t00 + t01 + t02 + bias_ptr[0];
     float d01 = t01 - t02 - t03 + bias_ptr[0];
-
     float d10 = t10 + t11 + t12 + bias_ptr[0];
     float d11 = t11 - t12 - t13 + bias_ptr[0];
 
@@ -1368,8 +1373,8 @@ void Conv3x3Uint8InputTransform(const int16_t *input_data, int16_t *trans_input,
   int input_height = conv_param->input_h_;
   int pad_w = conv_param->pad_w_;
   int pad_h = conv_param->pad_h_;
-  QuantArg quant_arg = conv_param->quant_arg_;
-  int input_zp = quant_arg.input_zero_point_;
+  ConvQuantArg quant_arg = conv_param->conv_quant_arg_;
+  int input_zp = quant_arg.quant_args_[0][0].zp_;
   int ic8 = UP_DIV(input_channel, C8NUM);
   int input_unit = 4;
 
@@ -1671,12 +1676,12 @@ void Conv3x3Int8FilterTransform(const int16_t *weight_data, int16_t *trans_weigh
 
 void Conv3x3Uint8OutputUnit(const int32_t *gemm_out, const int32_t *bias_data, uint8_t *output_data, bool h_not_bound,
                             bool w_not_bound, int output_w, int real_num, ConvParameter *conv_param) {
-  int left_shift = conv_param->quant_arg_.left_shift_;
-  int right_shift = conv_param->quant_arg_.right_shift_;
-  int quant_multiplier = conv_param->quant_arg_.quant_multiplier_;
-  int output_zp = conv_param->quant_arg_.output_zero_point_;
-  int out_min = conv_param->quant_arg_.out_act_min_;
-  int out_max = conv_param->quant_arg_.out_act_max_;
+  int left_shift = conv_param->conv_quant_arg_.left_shift_[0];
+  int right_shift = conv_param->conv_quant_arg_.right_shift_[0];
+  int quant_multiplier = conv_param->conv_quant_arg_.quant_multiplier_[0];
+  int output_zp = conv_param->conv_quant_arg_.quant_args_[2][0].zp_;
+  int out_min = conv_param->conv_quant_arg_.out_act_min_;
+  int out_max = conv_param->conv_quant_arg_.out_act_max_;
 
 #ifdef ENABLE_ARM
   int32x4_t bias_ptr = vld1q_s32(bias_data);

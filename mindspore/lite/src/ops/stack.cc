@@ -40,7 +40,7 @@ int Stack::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::
   auto stack_prim = this->primitive->value_as_Stack();
   std::vector<int32_t> output_shape = input_shape;
   int axis = stack_prim->axis() < 0 ? stack_prim->axis() + input_shape.size() : stack_prim->axis();
-  if (axis < 0 || axis >= input_shape.size()) {
+  if (axis < 0 || axis > input_shape.size()) {
     MS_LOG(ERROR) << "Invalid axis " << stack_prim->axis();
     return RET_PARAM_INVALID;
   }

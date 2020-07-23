@@ -46,13 +46,13 @@ void Im2ColPackUnitFp16(float16_t *input_data, ConvParameter *conv_param, float1
       if (input_y < 0 || input_y >= in_h) {
         continue;
       }
-      int input_y_stride = input_y * in_w * in_channel;
+      int input_y_stride = input_y * in_w * channel_block * C4NUM;
       for (int n = 0; n < kernel_w; n++) {
         int input_x = input_w + n * dilation_w;
         if (input_x < 0 || input_x >= in_w) {
           continue;
         }
-        int input_x_stride = input_y_stride + input_x * in_channel;
+        int input_x_stride = input_y_stride + input_x * channel_block * C4NUM;
         int input_plane_offset = (j * kernel_w + n) * 16 * C4NUM * channel_block + i * C4NUM;
         for (int m = 0; m < channel_block; m++) {
           int channel_block_stride = input_x_stride + m * C4NUM;
@@ -349,7 +349,7 @@ void PackWeightInt8(uint8_t *weight_data, ConvParameter *conv_param, int8_t *pac
   int kernel_block = UP_DIV(out_channel, tile_num);
   int channel_block = UP_DIV(in_channel, BLOCK);
   int kernel_plane = kernel_h * kernel_w;
-  int32_t filter_zp = conv_param->quant_arg_.weight_zero_point_;
+  int32_t filter_zp = conv_param->conv_quant_arg_.quant_args_[1][0].zp_;
   int pack_weight_size = kernel_block * channel_block * tile_num * inchannel_block * kernel_plane;
 
   int unit_size = tile_num * inchannel_block;
@@ -438,6 +438,7 @@ void Im2ColPackUnitFp32(const float *input_data, ConvParameter *conv_param, floa
   int in_h = conv_param->input_h_;
   int in_w = conv_param->input_w_;
   int out_w = conv_param->output_w_;
+  int ic4 = UP_DIV(in_channel, C4NUM);
   int channel_block = UP_DIV(in_channel, 4);
 
   for (int i = 0; i < real_cal_num; i++) {
@@ -449,13 +450,13 @@ void Im2ColPackUnitFp32(const float *input_data, ConvParameter *conv_param, floa
       if (input_y < 0 || input_y >= in_h) {
         continue;
       }
-      int input_y_stride = input_y * in_w * in_channel;
+      int input_y_stride = input_y * in_w * ic4 * C4NUM;
       for (int n = 0; n < kernel_w; n++) {
         int input_x = input_w + n * dilation_w;
         if (input_x < 0 || input_x >= in_w) {
           continue;
         }
-        int input_x_stride = input_y_stride + input_x * in_channel;
+        int input_x_stride = input_y_stride + input_x * ic4 * C4NUM;
         int input_plane_offset = (j * kernel_w + n) * C8NUM * C4NUM * channel_block + i * C4NUM;
         for (int m = 0; m < channel_block; m++) {
           int channel_block_stride = input_x_stride + m * C4NUM;
@@ -478,7 +479,7 @@ void Im2ColPackUnitInt8(const uint8_t *input_data, int8_t *packed_input, int rea
                         int32_t *input_sum, ConvParameter *conv_param) {
   // input format : nhwc
   int tile_num = 24;
-  int32_t filter_zp = conv_param->quant_arg_.weight_zero_point_;
+  int32_t filter_zp = conv_param->conv_quant_arg_.quant_args_[1][0].zp_;
   int kernel_h = conv_param->kernel_h_;
   int kernel_w = conv_param->kernel_w_;
   int stride_h = conv_param->stride_h_;
@@ -566,7 +567,7 @@ void PackWeightToC8Int8(const uint8_t *origin_weight_data, int16_t *packed_weigh
   int input_channel = conv_param->input_channel_;
   int ic8 = UP_DIV(input_channel, C8NUM);
   int output_channel = conv_param->output_channel_;
-  int filter_zp = conv_param->quant_arg_.weight_zero_point_;
+  int filter_zp = conv_param->conv_quant_arg_.quant_args_[1][0].zp_;
   int kernel_plane = conv_param->kernel_h_ * conv_param->kernel_w_;
 
   for (int k = 0; k < kernel_plane; k++) {
@@ -819,7 +820,6 @@ void PackNC4HW4ToNCHWInt8(const void *src, void *dst, int batch, int plane, int 
 }
 
 void PackNHWCToC8HWN8Int8(const void *src, void *dst, int batch, int plane, int channel) {
-  int c8 = UP_DIV(channel, C8NUM);
   for (int n = 0; n < batch; n++) {
     for (int hw = 0; hw < plane; hw++) {
       for (int c = 0; c < channel; c++) {

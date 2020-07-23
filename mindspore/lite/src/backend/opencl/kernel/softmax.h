@@ -20,7 +20,7 @@
 #include <vector>
 #include "ir/anf.h"
 #include "src/lite_kernel.h"
-#include "src/backend/arm/opclib/softmax.h"
+#include "mindspore/lite/src/backend/arm/opclib/fp32/softmax.h"
 #include "src/runtime/opencl/opencl_runtime.h"
 
 namespace mindspore {

@@ -1,6 +1,0 @@
-1. anf_extends.cc 可以何如anf.cc
-1. ir/dtype/type_extends.cc 可以何如anf.cc
-1. ir/dtype_extends.cc 可以何如anf.cc
-1. ir/meta_tensor_extends.cc 可以何如anf.cc
-1. ir/named_extends.cc 可以何如anf.cc
-1. ir/value_extends.cc 可以何如anf.cc

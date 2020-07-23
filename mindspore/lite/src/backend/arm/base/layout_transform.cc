@@ -34,6 +34,8 @@ LayoutConvertor LayoutTransformFp32(schema::Format src_format, schema::Format ds
     return PackNC4HW4ToNHWC4Fp32;
   } else if (src_format == schema::Format_NCHW && dst_format == schema::Format_NC4HW4) {
     return PackNCHWToNC4HW4Fp32;
+  } else if (src_format == schema::Format_NC4HW4 && dst_format == schema::Format_NHWC) {
+    return PackNC4HW4ToNHWCFp32;
   } else {
     MS_LOG(ERROR) << "Unsupported transform from " << schema::EnumNameFormat(src_format) << " to "
                   << schema::EnumNameFormat(dst_format);

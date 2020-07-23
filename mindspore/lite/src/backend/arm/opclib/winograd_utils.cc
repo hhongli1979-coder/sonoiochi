@@ -1130,10 +1130,10 @@ void OutputTransform4x2Unit(const float *src_data, float *dst_data, const float 
   float32x4_t m10 = vaddq_f32(vaddq_f32(t10, vaddq_f32(t11, t12)), bias_ptr);
   float32x4_t m11 = vaddq_f32(vaddq_f32(t13, vmulq_n_f32(vsubq_f32(t11, t12), 0.5)), bias_ptr);
 
-  vst1q_f32(dst_data + 0 * dst_step, m00);
-  vst1q_f32(dst_data + 1 * dst_step, m01);
-  vst1q_f32(dst_data + 2 * dst_step, m10);
-  vst1q_f32(dst_data + 3 * dst_step, m11);
+  vst1q_f32(dst_data, m00);
+  vst1q_f32(dst_data + C4NUM, m01);
+  vst1q_f32(dst_data + dst_step * C4NUM, m10);
+  vst1q_f32(dst_data + dst_step * C4NUM + C4NUM, m11);
 #else
   for (int i = 0; i < C4NUM; i++) {
     float src_data_00 = src_data[i];
@@ -1222,15 +1222,15 @@ void OutputTransform4x3Unit(const float *src_data, float *dst_data, const float 
   float32x4_t m21 = vaddq_f32(vmulq_n_f32(vsubq_f32(t21, t22), 0.5), bias_ptr);
   float32x4_t m22 = vaddq_f32(vaddq_f32(t23, vmulq_n_f32(vaddq_f32(t21, t22), 0.25)), bias_ptr);
 
-  vst1q_f32(dst_data + 0 * dst_step, m00);
-  vst1q_f32(dst_data + 1 * dst_step, m01);
-  vst1q_f32(dst_data + 2 * dst_step, m02);
-  vst1q_f32(dst_data + 3 * dst_step, m10);
-  vst1q_f32(dst_data + 4 * dst_step, m11);
-  vst1q_f32(dst_data + 5 * dst_step, m12);
-  vst1q_f32(dst_data + 6 * dst_step, m20);
-  vst1q_f32(dst_data + 7 * dst_step, m21);
-  vst1q_f32(dst_data + 8 * dst_step, m22);
+  vst1q_f32(dst_data, m00);
+  vst1q_f32(dst_data + C4NUM, m01);
+  vst1q_f32(dst_data + 2 * C4NUM, m02);
+  vst1q_f32(dst_data + dst_step * C4NUM, m10);
+  vst1q_f32(dst_data + dst_step * C4NUM + C4NUM, m11);
+  vst1q_f32(dst_data + dst_step * C4NUM + 2 * C4NUM, m12);
+  vst1q_f32(dst_data + 2 * dst_step * C4NUM, m20);
+  vst1q_f32(dst_data + 2 * dst_step * C4NUM + C4NUM, m21);
+  vst1q_f32(dst_data + 2 * dst_step * C4NUM + 2 * C4NUM, m22);
 #else
   for (int i = 0; i < C4NUM; i++) {
     float src_data_00 = src_data[i];

@@ -15,7 +15,7 @@
  */
 
 #include "src/backend/arm/fp32/softmax.h"
-#include "src/backend/arm/opclib/softmax.h"
+#include "mindspore/lite/src/backend/arm/opclib/fp32/softmax.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
@@ -27,7 +27,20 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_SoftMax;
 
 namespace mindspore::kernel {
-int SoftmaxCPUKernel::Init() { return RET_OK; }
+int SoftmaxCPUKernel::Init() {
+  auto input_tensor = inputs_.front();
+  auto out_tensor = outputs_.front();
+  auto in_shape = input_tensor->shape();
+  auto in_dims = in_shape.size();
+  int ele_size = 1;
+  ((SoftmaxParameter *)opParameter)->n_dim_ = in_dims;
+  for (size_t i = 0; i < in_dims; i++) {
+    ((SoftmaxParameter *)opParameter)->input_shape_[i] = in_shape[i];
+    ele_size *= in_shape[i];
+  }
+  ((SoftmaxParameter *)opParameter)->element_size_ = ele_size;
+  return RET_OK;
+}
 
 int SoftmaxCPUKernel::ReSize() { return RET_OK; }
 

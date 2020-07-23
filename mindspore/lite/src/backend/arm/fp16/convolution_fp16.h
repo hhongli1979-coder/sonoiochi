@@ -43,7 +43,9 @@ class ConvolutionFP16CPUKernel : public ConvolutionBaseCPUKernel {
   int ReSize() override;
   int Run() override;
   int RunImpl(int task_id);
-  void CheckSupportOptimize();
+  int InitWeightBias();
+  int InitTmpBuffer();
+  void ConfigInputOutput();
 
  private:
   bool support_fp16_ = true;

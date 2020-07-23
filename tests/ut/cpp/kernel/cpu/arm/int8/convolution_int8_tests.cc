@@ -22,7 +22,7 @@
 #include "mindspore/lite/common/utils.h"
 #include "mindspore/lite/src/backend/arm/int8/convolution_int8.h"
 #include "mindspore/lite/src/backend/arm/int8/convolution_3x3_int8.h"
-#include "mindspore/lite/src/backend/arm/opclib/conv.h"
+#include "mindspore/lite/src/backend/arm/opclib/int8/conv_int8.h"
 
 namespace mindspore {
 class TestConvolutionInt8 : public UT::Common {
@@ -52,35 +52,64 @@ void CompareOutput(uint8_t *output_data, std::string file_path) {
 }  // namespace
 
 void InitQuantParam(ConvParameter *conv_param) {
+  ConvQuantArg conv_quant_arg;
+  QuantArg **quant_args = (QuantArg **)malloc(3 * sizeof(QuantArg *));
+  quant_args[0] = (QuantArg *)malloc(1 * sizeof(QuantArg));
+  quant_args[1] = (QuantArg *)malloc(1 * sizeof(QuantArg));
+  quant_args[2] = (QuantArg *)malloc(1 * sizeof(QuantArg));
+  double *real_multiplier1 = (double *)malloc(sizeof(double));
+  int32_t *left_shift = (int32_t *)malloc(sizeof(int32_t));
+  int32_t *right_shift = (int32_t *)malloc(sizeof(int32_t));
+  int32_t *quant_multiplier = (int32_t *)malloc(sizeof(int32_t));
+
+  conv_quant_arg.quant_args_ = quant_args;
+  conv_quant_arg.real_multiplier_ = real_multiplier1;
+  conv_quant_arg.left_shift_ = left_shift;
+  conv_quant_arg.right_shift_ = right_shift;
+  conv_quant_arg.quant_multiplier_ = quant_multiplier;
+
+  conv_param->conv_quant_arg_ = conv_quant_arg;
   int in_zp = 0;
-  conv_param->quant_arg_.input_zero_point_ = in_zp;
+  conv_param->conv_quant_arg_.quant_args_[0][0].zp_ = in_zp;
   double input_scale = 0.0031228156;
-  conv_param->quant_arg_.input_scale_ = input_scale;
+  conv_param->conv_quant_arg_.quant_args_[0][0].scale_ = input_scale;
   int filter_zp = 83;
-  conv_param->quant_arg_.weight_zero_point_ = filter_zp;
+  conv_param->conv_quant_arg_.quant_args_[1][0].zp_ = filter_zp;
   double filter_scale = 0.0043649725490196;
-  conv_param->quant_arg_.weight_scale_ = filter_scale;
+  conv_param->conv_quant_arg_.quant_args_[1][0].scale_ = filter_scale;
   int out_zp = 31;
-  conv_param->quant_arg_.output_zero_point_ = out_zp;
+  conv_param->conv_quant_arg_.quant_args_[2][0].zp_ = out_zp;
   double out_scale = 0.0023939215686275;
-  conv_param->quant_arg_.output_scale_ = out_scale;
+  conv_param->conv_quant_arg_.quant_args_[2][0].scale_ = out_scale;
   double real_multiplier = filter_scale * input_scale / out_scale;
-  conv_param->quant_arg_.real_multiplier_ = real_multiplier;
+  conv_param->conv_quant_arg_.real_multiplier_[0] = real_multiplier;
 
   int shift;
-  QuantizeMultiplierSmallerThanOne(real_multiplier, &conv_param->quant_arg_.quant_multiplier_, &shift);
+  QuantizeMultiplierSmallerThanOne(real_multiplier, &conv_param->conv_quant_arg_.quant_multiplier_[0], &shift);
   shift = -shift;
   if (shift < 0) {
-    conv_param->quant_arg_.left_shift_ = 0;
-    conv_param->quant_arg_.right_shift_ = shift;
+    conv_param->conv_quant_arg_.left_shift_[0] = 0;
+    conv_param->conv_quant_arg_.right_shift_[0] = shift;
   } else {
-    conv_param->quant_arg_.left_shift_ = shift;
-    conv_param->quant_arg_.right_shift_ = 0;
+    conv_param->conv_quant_arg_.left_shift_[0] = shift;
+    conv_param->conv_quant_arg_.right_shift_[0] = 0;
   }
 
   //  conv_param->quant_arg_.out_act_min_ = std::max((int32_t)std::numeric_limits<uint8_t>::min(), out_zp);
-  conv_param->quant_arg_.out_act_min_ = (int32_t)std::numeric_limits<uint8_t>::min();
-  conv_param->quant_arg_.out_act_max_ = (int32_t)std::numeric_limits<uint8_t>::max();
+  conv_param->conv_quant_arg_.out_act_min_ = (int32_t)std::numeric_limits<uint8_t>::min();
+  conv_param->conv_quant_arg_.out_act_max_ = (int32_t)std::numeric_limits<uint8_t>::max();
+}
+
+void FreeQuantArgs(ConvParameter *conv_param) {
+  auto conv_quant_arg = conv_param->conv_quant_arg_;
+  auto quant_args = conv_quant_arg.quant_args_;
+  for (int i = 0; i < 3; i++) {
+    free(*(quant_args + i));
+  }
+  free(conv_quant_arg.quant_multiplier_);
+  free(conv_quant_arg.real_multiplier_);
+  free(conv_quant_arg.left_shift_);
+  free(conv_quant_arg.right_shift_);
 }
 
 void InitConvParamInt8(ConvParameter *conv_param) {
@@ -170,19 +199,19 @@ void InitConvParamInt83x3Test2(ConvParameter *conv_param) {
   conv_param->thread_num_ = 1;
 
   int in_zp = 171;
-  conv_param->quant_arg_.input_zero_point_ = in_zp;
+  conv_param->conv_quant_arg_.quant_args_[0][0].zp_ = in_zp;
   double input_scale = 0.003921568859368563;
-  conv_param->quant_arg_.input_scale_ = input_scale;
+  conv_param->conv_quant_arg_.quant_args_[0][0].scale_ = input_scale;
   int filter_zp = 130;
-  conv_param->quant_arg_.weight_zero_point_ = filter_zp;
+  conv_param->conv_quant_arg_.quant_args_[1][0].zp_ = filter_zp;
   double filter_scale = 0.029269589111208916;
-  conv_param->quant_arg_.weight_scale_ = filter_scale;
+  conv_param->conv_quant_arg_.quant_args_[1][0].scale_ = filter_scale;
   int out_zp = 0;
-  conv_param->quant_arg_.output_zero_point_ = out_zp;
+  conv_param->conv_quant_arg_.quant_args_[2][0].zp_ = out_zp;
   double out_scale = 0.01914895325899124;
-  conv_param->quant_arg_.output_scale_ = out_scale;
+  conv_param->conv_quant_arg_.quant_args_[2][0].scale_ = out_scale;
   double real_multiplier = filter_scale * input_scale / out_scale;
-  conv_param->quant_arg_.real_multiplier_ = real_multiplier;
+  conv_param->conv_quant_arg_.real_multiplier_[0] = real_multiplier;
 
   int shift;
   const uint32_t scale_bits = fp32_to_bits(real_multiplier);
@@ -193,18 +222,18 @@ void InitConvParamInt83x3Test2(ConvParameter *conv_param) {
   shift = 127 + 31 - 32 - (fp32_to_bits(real_multiplier) >> 23);
   MS_ASSERT(shift >= 0);
   MS_ASSERT(shift < 32);
-  conv_param->quant_arg_.quant_multiplier_ = multiplier;
+  conv_param->conv_quant_arg_.quant_multiplier_[0] = multiplier;
   shift = -shift;
   if (shift < 0) {
-    conv_param->quant_arg_.left_shift_ = 0;
-    conv_param->quant_arg_.right_shift_ = shift;
+    conv_param->conv_quant_arg_.left_shift_[0] = 0;
+    conv_param->conv_quant_arg_.right_shift_[0] = shift;
   } else {
-    conv_param->quant_arg_.left_shift_ = shift;
-    conv_param->quant_arg_.right_shift_ = 0;
+    conv_param->conv_quant_arg_.left_shift_[0] = shift;
+    conv_param->conv_quant_arg_.right_shift_[0] = 0;
   }
 
-  conv_param->quant_arg_.out_act_min_ = (int32_t)std::numeric_limits<uint8_t>::min();
-  conv_param->quant_arg_.out_act_max_ = (int32_t)std::numeric_limits<uint8_t>::max();
+  conv_param->conv_quant_arg_.out_act_min_ = (int32_t)std::numeric_limits<uint8_t>::min();
+  conv_param->conv_quant_arg_.out_act_max_ = (int32_t)std::numeric_limits<uint8_t>::max();
 }
 
 TEST_F(TestConvolutionInt8, ConvTest1) {
@@ -215,10 +244,10 @@ TEST_F(TestConvolutionInt8, ConvTest1) {
   int k_w = conv_param->kernel_w_;
   int in_channel = conv_param->input_channel_;
   int out_channel = conv_param->output_channel_;
-  int32_t filter_zp = conv_param->quant_arg_.weight_zero_point_ - 128;
-  int32_t input_zp = conv_param->quant_arg_.input_zero_point_ - 128;
-  conv_param->quant_arg_.weight_zero_point_ = filter_zp;
-  conv_param->quant_arg_.input_zero_point_ = input_zp;
+  int32_t filter_zp = conv_param->conv_quant_arg_.quant_args_[1][0].zp_ - 128;
+  int32_t input_zp = conv_param->conv_quant_arg_.quant_args_[0][0].zp_ - 128;
+  conv_param->conv_quant_arg_.quant_args_[1][0].zp_ = filter_zp;
+  conv_param->conv_quant_arg_.quant_args_[0][0].zp_ = input_zp;
   int ic4 = UP_DIV(in_channel, C4NUM);
   int oc4 = UP_DIV(out_channel, C4NUM);
 
@@ -298,6 +327,7 @@ TEST_F(TestConvolutionInt8, ConvTest1) {
     std::cout << "TestConvolutionInt8 Conv passed !!" << std::endl;
   }
 
+  FreeQuantArgs(conv_param);
   free(packed_input);
   free(tmp_dst);
   free(tmp_out);
@@ -321,10 +351,10 @@ TEST_F(TestConvolutionInt8, ConvTest2) {
   int in_h = conv_param->input_h_;
   int in_w = conv_param->input_w_;
   int out_channel = conv_param->output_channel_;
-  int32_t filter_zp = conv_param->quant_arg_.weight_zero_point_ - 128;
-  int32_t input_zp = conv_param->quant_arg_.input_zero_point_ - 128;
-  conv_param->quant_arg_.weight_zero_point_ = filter_zp;
-  conv_param->quant_arg_.input_zero_point_ = input_zp;
+  int32_t filter_zp = conv_param->conv_quant_arg_.quant_args_[1][0].zp_ - 128;
+  int32_t input_zp = conv_param->conv_quant_arg_.quant_args_[0][0].zp_ - 128;
+  conv_param->conv_quant_arg_.quant_args_[1][0].zp_ = filter_zp;
+  conv_param->conv_quant_arg_.quant_args_[0][0].zp_ = input_zp;
   int ic4 = UP_DIV(in_channel, C4NUM);
   int oc4 = UP_DIV(out_channel, C4NUM);
 
@@ -413,6 +443,7 @@ TEST_F(TestConvolutionInt8, ConvTest2) {
   std::string out_path = "./test_data/conv/int8conv24_ori_nhwc_out.bin";
   CompareOutput(output_data, out_path);
 
+  FreeQuantArgs(conv_param);
   free(packed_input);
   free(tmp_dst);
   free(tmp_out);
@@ -431,7 +462,7 @@ TEST_F(TestConvolutionInt8, Conv3x3Test1) {
   // prepare stage
   auto conv_param = new ConvParameter();
   InitConvParamInt83x3(conv_param);
-  conv_param->quant_arg_.input_zero_point_ = 160;
+  conv_param->conv_quant_arg_.quant_args_[0][0].zp_ = 160;
 
   // weight
   auto weight_data = reinterpret_cast<uint8_t *>(malloc(9 * 8 * 4 * sizeof(uint8_t)));
@@ -536,6 +567,7 @@ TEST_F(TestConvolutionInt8, Conv3x3Test1) {
   }
   std::cout << std::endl;
 
+  FreeQuantArgs(conv_param);
   delete[] new_input_data;
   delete[] output_data;
   delete[] transformed_weight_data;
@@ -636,6 +668,7 @@ TEST_F(TestConvolutionInt8, Conv3x3Test2) {
   std::string out_path = "./test_data/conv/int8conv24_ori_nhwc_out.bin";
   CompareOutput(output_data, out_path);
 
+  FreeQuantArgs(conv_param);
   delete[] new_input_data;
   delete[] output_data;
   delete[] transformed_weight_data;

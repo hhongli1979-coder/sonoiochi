@@ -484,7 +484,7 @@ table Split {
     splitDim: int;
 }
 
-table CaffeCrop {
+table Crop {
     axis : long;
     offsets : [long];
 }

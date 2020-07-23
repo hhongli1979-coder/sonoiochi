@@ -33,8 +33,12 @@ class ConvolutionOpenCLKernel : public LiteKernel {
   int Init() override;
   int ReSize() override;
   int Run() override;
+  int InitBuffer();
 
  private:
+  schema::Format io_dataformat_ = schema::Format_NHWC4;
+  float *packed_weight_ = nullptr;
+  float *packed_bias_ = nullptr;
   cl::Kernel kernel_;
 };
 }  // namespace mindspore::kernel

@@ -42,26 +42,6 @@ namespace mindspore {
         TestConvolutionDwOpenCL(){};
     };
 
-    // static void InitConvDwSParam(ConvParameter *conv_param) 
-    static void Nhwc2Nchw(float *input_ptr, float *output_ptr, std::vector<int> &dims_nchw) {
-      int dims_n = dims_nchw[0];
-      int dims_c = dims_nchw[1];
-      int dims_h = dims_nchw[2];
-      int dims_w = dims_nchw[3];
-
-      for (int n = 0; n < dims_n; n++) {
-        for (int c = 0; c < dims_c; c++) {
-          for (int h = 0; h < dims_h; h++) {
-            for (int w = 0; w < dims_w; w++) {
-              int nhwc_index = n * dims_h * dims_w * dims_c + h * dims_w * dims_c + w * dims_c + c;
-              int nchw_index = n * dims_h * dims_w * dims_c + c * dims_h * dims_w + h * dims_w + w;
-              output_ptr[nchw_index] = input_ptr[nhwc_index];
-            }
-          }
-        }
-      }
-      return;
-    }
 
     TEST_F(TestConvolutionDwOpenCL, ConvDwNoPadFp32) {
       auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
@@ -84,12 +64,7 @@ namespace mindspore {
         conv_param->dilation_w_     = 1;
         conv_param->pad_h_          = 0;
         conv_param->pad_w_          = 0;
-      }
-      // prepare stage
-      std::vector<int> shape_in = {conv_param->input_batch_, conv_param->input_channel_, conv_param->input_h_, conv_param->input_w_};
-      std::vector<int> shape_filter = {conv_param->output_channel_, conv_param->kernel_h_, conv_param->kernel_w_, conv_param->input_channel_};
-      std::vector<int> shape_bias = {conv_param->output_channel_};
-      std::vector<int> shape_out = {conv_param->output_batch_, conv_param->output_channel_, conv_param->input_h_, conv_param->input_w_};
+      };
 
       //nhwc
       float input_data[]={
@@ -151,10 +126,14 @@ namespace mindspore {
       size_t packed_output_size = conv_param->output_batch_ * C4NUM * UP_DIV(conv_param->output_channel_, C4NUM) *
                                   conv_param->output_h_ * conv_param->output_w_;
 
-      tensor::Tensor *tensor_a = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape_in);
-      tensor::Tensor *tensor_b = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape_filter);
-      tensor::Tensor *tensor_c = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape_bias);
-      tensor::Tensor *tensor_d = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape_out);
+      std::vector<int> shape_in = {conv_param->input_batch_, conv_param->input_h_, conv_param->input_w_, IC4*C4NUM};  //Note!!!actual is NHWC4
+      std::vector<int> shape_filter = {1, conv_param->kernel_h_, conv_param->kernel_w_, conv_param->output_channel_};
+      std::vector<int> shape_bias = {conv_param->output_channel_};
+      std::vector<int> shape_out = {conv_param->output_batch_, conv_param->output_h_, conv_param->output_w_, conv_param->output_channel_};
+      tensor::Tensor *tensor_a = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape_in, schema::Format_NHWC);  //Note!!!actual is NHWC4
+      tensor::Tensor *tensor_b = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape_filter, schema::Format_NHWC);
+      tensor::Tensor *tensor_c = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape_bias, schema::Format_NHWC);
+      tensor::Tensor *tensor_d = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape_out, schema::Format_NHWC4);
       std::vector<tensor::Tensor *> inputs{tensor_a, tensor_b, tensor_c};
       std::vector<tensor::Tensor *> outputs{tensor_d};
       // memcpy(inputs[0]->Data(), packed_input, sizeof(float) * pack_input_size);
@@ -247,7 +226,7 @@ namespace mindspore {
         conv_param->dilation_w_     = 1;
         conv_param->pad_h_          = 1;
         conv_param->pad_w_          = 1;
-      }
+      };
 
       //nhwc
       float input_data[]={
@@ -323,14 +302,14 @@ namespace mindspore {
       size_t packed_output_size = conv_param->output_batch_ * C4NUM * UP_DIV(conv_param->output_channel_, C4NUM) *
                                   conv_param->output_h_ * conv_param->output_w_;
 
-      std::vector<int> shape_in = {conv_param->input_batch_, conv_param->input_h_, conv_param->input_w_, C4NUM * IC4};
-      std::vector<int> shape_filter = {conv_param->output_channel_, conv_param->kernel_h_, conv_param->kernel_w_, 1};
+      std::vector<int> shape_in = {conv_param->input_batch_, conv_param->input_h_, conv_param->input_w_, IC4*C4NUM};  //Note!!!actual is NHWC4
+      std::vector<int> shape_filter = {1, conv_param->kernel_h_, conv_param->kernel_w_, conv_param->output_channel_};
       std::vector<int> shape_bias = {conv_param->output_channel_};
-      std::vector<int> shape_out = {conv_param->output_batch_, OC4, conv_param->input_h_, conv_param->input_w_, C4NUM};
-      tensor::Tensor *tensor_a = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape_in);
-      tensor::Tensor *tensor_b = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape_filter);
-      tensor::Tensor *tensor_c = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape_bias);
-      tensor::Tensor *tensor_d = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape_out);
+      std::vector<int> shape_out = {conv_param->output_batch_, conv_param->output_h_, conv_param->output_w_, conv_param->output_channel_};
+      tensor::Tensor *tensor_a = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape_in, schema::Format_NHWC);  //Note!!!actual is NHWC4
+      tensor::Tensor *tensor_b = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape_filter, schema::Format_NHWC);
+      tensor::Tensor *tensor_c = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape_bias, schema::Format_NHWC);
+      tensor::Tensor *tensor_d = new tensor::Tensor(TypeId(kNumberTypeFloat32), shape_out, schema::Format_NHWC4);
       std::vector<tensor::Tensor *> inputs{tensor_a, tensor_b, tensor_c};
       std::vector<tensor::Tensor *> outputs{tensor_d};
       // memcpy(inputs[0]->Data(), packed_input, sizeof(float) * pack_input_size);

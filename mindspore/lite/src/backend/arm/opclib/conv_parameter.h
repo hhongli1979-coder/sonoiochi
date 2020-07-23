@@ -21,13 +21,13 @@
 #include <arm_neon.h>
 #endif
 #include "src/backend/arm/opclib/op_base.h"
+#include "src/backend/arm/opclib/quantization/quantize.h"
 
-//#define tile_num 8
-constexpr int TILE_NUM = 8;
+#define TILE_NUM 8
 
 struct ConvParameter {
   OpParameter op_parameter_;
-  QuantArg quant_arg_;
+  ConvQuantArg conv_quant_arg_;
   int kernel_h_;
   int kernel_w_;
   int stride_h_;

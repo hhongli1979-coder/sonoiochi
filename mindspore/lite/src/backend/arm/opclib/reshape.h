@@ -19,11 +19,11 @@
 #include "src/backend/arm/opclib/op_base.h"
 
 struct ReshapeParameter {
-    OpParameter op_parameter_;
+  OpParameter op_parameter_;
 };
 
 void Reshape(float *input_ptr, float *output_ptr, size_t data_size);
 
-void Reshape(uint8_t *input_ptr, uint8_t *output_ptr, size_t data_size);
+void Reshape(int8_t *input_ptr, int8_t *output_ptr, size_t data_size, int input_num, QuantArg *quant_arg);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_RESHAHPE_H_

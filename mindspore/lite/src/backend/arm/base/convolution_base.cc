@@ -70,15 +70,6 @@ int ConvolutionBaseCPUKernel::CheckLayout(tensor::Tensor *input_tensor) {
   return RET_OK;
 }
 
-void InitConvParam(ConvParameter *conv_param) {
-  // assume format NHWC
-  // todo
-  // set quant param if data type is int8
-  InitQuantParam(conv_param);
-  uint8_t out_min = 0, out_max = 0;
-  CalculateOutActivationRange(out_min, out_max, conv_param);
-}
-
 void InitQuantParam(ConvParameter *conv_param) {}
 
 void CalculateOutActivationRange(uint8_t &out_min, uint8_t &out_max, ConvParameter *conv_param) {
@@ -86,8 +77,8 @@ void CalculateOutActivationRange(uint8_t &out_min, uint8_t &out_max, ConvParamet
   auto minimum = std::numeric_limits<uint8_t>::min();
   auto maximum = std::numeric_limits<uint8_t>::max();
 
-  conv_param->quant_arg_.out_act_min_ = minimum;
-  conv_param->quant_arg_.out_act_max_ = maximum;
+  conv_param->conv_quant_arg_.out_act_min_ = minimum;
+  conv_param->conv_quant_arg_.out_act_max_ = maximum;
 }
 
 void CheckIfUseWinograd(bool &use_winograd, int &output_unit, ConvParameter *conv_param) {
@@ -150,7 +141,7 @@ kernel::LiteKernel *CpuConvFp16KernelCreator(const std::vector<tensor::Tensor *>
   int stride_w = conv_param->stride_w_;
   int dilation_h = conv_param->dilation_h_;
   int dilation_w = conv_param->dilation_w_;
-  // todo other conv type
+
   if (kernel_h == 3 && kernel_w == 3 && stride_h == 1 && stride_w == 1 && dilation_h == 1 && dilation_w == 1) {
     auto kernel = new (std::nothrow) Convolution3x3FP16CPUKernel(opParameter, inputs, outputs, ctx);
     return kernel;
@@ -171,7 +162,7 @@ kernel::LiteKernel *CpuConvInt8KernelCreator(const std::vector<tensor::Tensor *>
   int stride_w = conv_param->stride_w_;
   int dilation_h = conv_param->dilation_h_;
   int dilation_w = conv_param->dilation_w_;
-  // todo other conv type
+
   if (kernel_h == 3 && kernel_w == 3 && stride_h == 1 && stride_w == 1 && dilation_h == 1 && dilation_w == 1) {
     auto kernel = new (std::nothrow) Convolution3x3Int8CPUKernel(opParameter, inputs, outputs, ctx);
     return kernel;
@@ -187,7 +178,6 @@ kernel::LiteKernel *CpuConvKernelCreator(const std::vector<tensor::Tensor *> &in
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Conv2D);
   auto input_tensor = inputs.at(kInputIndex);
-  // todo quant conv
   auto data_type = input_tensor->data_type();
   kernel::LiteKernel *kernel = nullptr;
   switch (data_type) {

@@ -1,6 +1,8 @@
 file(GLOB_RECURSE KERNEL_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/base/*.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/opclib/*.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/opclib/fp32/*.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/opclib/int8/*.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/fp32/*.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/int8/*.cc
         )
@@ -21,7 +23,10 @@ if (PLATFORM_ARM32)
 endif()
 
 if (ENABLE_FP16)
-    file(GLOB_RECURSE FP6_SRC ${CMAKE_CURRENT_SOURCE_DIR}/fp16/*.cc)
+    file(GLOB_RECURSE FP6_SRC
+            ${CMAKE_CURRENT_SOURCE_DIR}/fp16/*.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/opclib/fp16/*.cc
+            )
     set(KERNEL_SRC ${KERNEL_SRC} ${FP6_SRC})
 endif ()
 

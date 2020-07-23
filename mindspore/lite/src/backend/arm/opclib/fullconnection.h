@@ -43,10 +43,10 @@ void RowMajor2Row8Major(float *src_ptr, float *dst_ptr, int row, int col);
 void RowMajor2Col8Major(float *src_ptr, float *dst_ptr, int row, int col);
 void RowCol8x8Major2RowMajor(float *src_ptr, float *dst_ptr, int row, int col);
 
-void MatMulInt8(const int8_t *a, const int8_t *b, int32_t *c, int row8, int col8, int deep);
-void RowMajor2Row8Majorint8(int8_t *src_ptr, int8_t *dst_ptr, int row, int col);
-void RowMajor2Col8Majorint8(int8_t *src_ptr, int8_t *dst_ptr, int row, int col);
-void RowCol8x8Major2RowMajorint8(int8_t *src_ptr, int8_t *dst_ptr, int row, int col);
+void MatMulInt8(const int8_t *a, const int8_t *b, int32_t *c, const int row8, const int col8, const int deep,
+                const int32_t a_zp, const int32_t b_zp);
+void RowMajor2Col8MajorInt8(int8_t *src_ptr, int8_t *dst_ptr, int row, int col);
+
 #ifdef __cplusplus
 }
 #endif

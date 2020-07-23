@@ -22,7 +22,7 @@ namespace mindspore {
 namespace lite {
 STATUS CaffeCropParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
                               std::vector<schema::TensorT *> *weightVec) {
-  std::unique_ptr<schema::CaffeCropT> attr(new schema::CaffeCropT());
+  std::unique_ptr<schema::CropT> attr(new schema::CropT());
   if (!proto.has_crop_param()) {
     attr->axis = CROP_AXIS;
     std::vector<int64_t> offsets(2, 0);
@@ -49,7 +49,7 @@ STATUS CaffeCropParser::Parse(const caffe::LayerParameter &proto, const caffe::L
   }
   op->primitive = std::make_unique<schema::PrimitiveT>();
   op->primitive->value.value = attr.release();
-  op->primitive->value.type = schema::PrimitiveType_CaffeCrop;
+  op->primitive->value.type = schema::PrimitiveType_Crop;
   return RET_OK;
 }
 

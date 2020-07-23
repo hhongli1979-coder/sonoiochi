@@ -29,11 +29,8 @@ int Executor::Run(std::vector<tensor::Tensor *> &inputs, std::vector<tensor::Ten
       return RET_ERROR;
     }
     if (inTensor->GetFormat() != schema::Format_NHWC) {
-      auto ret = this->TransformTensorLayout(inTensor, schema::Format_NHWC, allocator);
-      if (ret != RET_OK) {
-        MS_LOG(ERROR) << "Do TransformTensorLayout failed";
-        return ret;
-      }
+      MS_LOG(ERROR) << "Model input tensor should be NHWC";
+      return RET_ERROR;
     }
   }
   kernel::LiteKernelUtil::InitTensorRefCount(kernels);
