@@ -170,6 +170,8 @@ set(TEST_SRC
         ${TEST_DIR}/kernel/cpu/arm/fp32/scale_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/resize_bilinear_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/resize_nearest_neighbor_fp32_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/batch_to_space_fp32_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/crop_fp32_tests.cc
         ${LITE_DIR}/common/file_utils.cc
         ${LITE_DIR}/common/utils.cc
 #        ${TEST_DIR}/device/cpu/arm/graph_test.cc

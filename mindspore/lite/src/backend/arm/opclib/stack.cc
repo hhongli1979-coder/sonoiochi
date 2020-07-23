@@ -26,7 +26,8 @@ void DoStack(const float **inputs, size_t input_num, int *in_shape, size_t shape
   int in_strides[shape_size];
   ComputeStrides(in_shape, in_strides, shape_size);
 
-  size_t copy_size = axis > 0 ? in_strides[axis - 1] : one_input_size;
+  size_t copy_num = axis > 0 ? in_strides[axis - 1] : one_input_size;
+  size_t copy_size = copy_num * sizeof(float);
   size_t pre_axis_count = 1;
   for (size_t i = 0; i < axis; ++i) {
     pre_axis_count *= in_shape[i];
@@ -35,9 +36,9 @@ void DoStack(const float **inputs, size_t input_num, int *in_shape, size_t shape
   size_t out_offset = 0;
   for (size_t i = 0; i < pre_axis_count; ++i) {
     for (size_t j = 0; j < input_num; ++j) {
-      memcpy(output + out_offset, inputs[j] + in_offset, copy_size * 4);
-      out_offset += copy_size;
+      memcpy(output + out_offset, inputs[j] + in_offset, copy_size);
+      out_offset += copy_num;
     }
-    in_offset += copy_size;
+    in_offset += copy_num;
   }
 }
