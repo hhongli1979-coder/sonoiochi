@@ -1,0 +1,82 @@
+/**
+ * Copyright 2020 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "backend/kernel_compiler/gpu/cuda_impl/random_choice_with_mask_impl.cuh"
+#include <algorithm>
+
+int RoundUpPower2(int v) {
+  v--;
+  v |= v >> 1;
+  v |= v >> 2;
+  v |= v >> 4;
+  v |= v >> 8;
+  v |= v >> 16;
+  v++;
+  return v;
+}
+
+template <typename T>
+__inline__ __device__ void Swap(T *lhs, T *rhs) {
+  T tmp = lhs[0];
+  lhs[0] = rhs[0];
+  rhs[0] = tmp;
+}
+
+template <typename T, typename S>
+__global__ void Reshape2Index(const int input_size, const int input_shape_size, const int d1, const int d2,
+                              const int d3, const int d4, const int d5, const T *input, S *output_index,
+                              T *output_mask) {
+  int pos_array[5];
+  int index_pos;
+  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < (input_size); pos += blockDim.x * gridDim.x) {
+    pos_array[0] = pos / (d2 * d3 * d4 * d5) % d1;
+    pos_array[1] = pos / (d3 * d4 * d5) % d2;
+    pos_array[2] = pos / (d4 * d5) % d3;
+    pos_array[3] = pos / (d5) % d4;
+    pos_array[4] = pos % d5;
+    // pass mask
+    output_mask[pos] = input[pos];
+    // pass index
+    index_pos = pos * input_shape_size;
+    if (input[pos] == false) {
+      for (int i = 0; i < input_shape_size; i++) {
+        output_index[index_pos++] = 0;
+      }
+    } else {
+      for (int i = 5 - input_shape_size; i < input_shape_size; i++) {
+        output_index[index_pos++] = pos_array[i];
+      }
+    }
+  }
+}
+
+template <typename T, typename S>
+void CalRandomChoiceWithMask(const int &input_size, const int &input_shape_size, const int &d1, const int &d2,
+                             const int &d3, const int &d4, const int &d5, const int &seedc, const int &count,
+                             const T *input, S *output_index, T *output_mask, S *index_buff, T *mask_buff,
+                             S *index_rank_buff, cudaStream_t stream) {
+  int ceil_power2 = RoundUpPower2(input_size);
+  int shared_mem = (mask_buff == nullptr) ? ceil_power2 * (sizeof(S) + sizeof(T)) : 0;
+  int thread = std::min(ceil_power2, GET_THREADS);
+  Reshape2Index<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(input_size, input_size_shape, d1, d2, d3, d4, d5,
+                                                                    input, output_index, output_mask);
+  // sort all numbers
+  // BitonicSortTF<<<1, thread, shared_mem, stream>>>
+}
+
+template void CalRandomChoiceWithMask(const int &input_size, const int &input_shape_size, const int &seedc,
+                                      cont int &count, const bool *input, int *output_index, bool *output_mask,
+                                      int *index_buff, bool *mask_buff, int *index_rank_buff, cudaStream_t stream);
