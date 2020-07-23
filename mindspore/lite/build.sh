@@ -28,7 +28,6 @@ checkopts()
   BUILD_TYPE="Release"
   BUILD_DEVICE_PLATFORM="off"
   MAKE_ONLY="off"
-  ENABLE_NEON="off"
   ENABLE_FP16="off"
   ENABLE_GPU="off"
   ENABLE_CONVERTER="off"
@@ -123,7 +122,7 @@ build_flatbuffer() {
 
 gene_protobuf() {
     PROTO_SRC_DIR="${BASE_DIR}/mindspore/lite/tools/converter/proto"
-    find ${PROTO_SRC_DIR} -name *.proto | xargs "${PROTOC}" -I"${PROTO_SRC_DIR}" --cpp_out="${PROTO_SRC_DIR}"
+    find ${PROTO_SRC_DIR} -name "*.proto" -print0 | xargs -0 "${PROTOC}" -I"${PROTO_SRC_DIR}" --cpp_out="${PROTO_SRC_DIR}"
 }
 
 build_protobuf() {
@@ -149,16 +148,18 @@ build_gtest() {
 
 gene_clhpp() {
     CL_SRC_DIR="${BASE_DIR}/mindspore/lite/src/backend/opencl/cl"
-    for data_type in `ls ${CL_SRC_DIR}`
+    for sub_dir in "${CL_SRC_DIR}"/*
     do
+        data_type="$(basename ${sub_dir})"
         if [ ! -d ${CL_SRC_DIR}/${data_type} ]; then
           continue
         fi
         cd ${CL_SRC_DIR}/${data_type}
         rm -rf *.inc
-        echo $(cd "$(dirname $0)"; pwd)
-        for file in `ls ${CL_SRC_DIR}/${data_type}`
+        echo "$(cd "$(dirname $0)"; pwd)"
+        for file_path in "${CL_SRC_DIR}/${data_type}"/*
         do
+            file="$(basename ${file_path})"
             inc_file=`echo ${CL_SRC_DIR}/${data_type}/${file} | sed 's/$/.inc/'`
             sed 's/^/\"/;s/$/    \\n\" \\/' ${CL_SRC_DIR}/${data_type}/${file} > ${inc_file}
             kernel_name=`echo ${file} | sed s'/.\{3\}$//'`
@@ -172,12 +173,14 @@ gene_ocl_program() {
     CL_SRC_DIR="${BASE_DIR}/mindspore/lite/src/backend/opencl/cl"
     SPIRV_DIR=build/spirv
     mkdir -pv ${SPIRV_DIR}
-    for data_type in `ls ${CL_SRC_DIR}`
+    for sub_dir in "${CL_SRC_DIR}"/*
     do
+        data_type="$(basename ${sub_dir})"
         cd ${CL_SRC_DIR}/${data_type}
-        echo $(cd "$(dirname $0)"; pwd)
-        for file in `ls ${CL_SRC_DIR}/${data_type}`
+        echo "$(cd "$(dirname $0)"; pwd)"
+        for file_path in "${CL_SRC_DIR}/${data_type}"/*
         do
+          file="$(basename ${file_path})"
           if [ "${file##*.}" != "cl" ]; then
             continue
           fi
