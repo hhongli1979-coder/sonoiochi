@@ -36,8 +36,8 @@ class WeightQuantizer : public Quantizer {
   ~WeightQuantizer() = default;
 
   STATUS DoQuantize(FuncGraphPtr funcGraph) override;
-  STATUS DoConvQuantize(std::vector<AnfNodePtr> &nodes);
-  STATUS DoMulQuantize(std::vector<AnfNodePtr> &nodes);
+  STATUS DoConvQuantize(std::list<CNodePtr> &nodes);
+  STATUS DoMulQuantize(std::list<CNodePtr> &nodes);
 
  private:
   std::unique_ptr<QuantStrategy> mStrategy;
