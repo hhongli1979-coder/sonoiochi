@@ -489,10 +489,6 @@ table Crop {
     offsets : [long];
 }
 
-table CaffeCrop {
-    axis : long;
-    offsets : [long];
-}
 table Permute {
     order: [long];
 }
