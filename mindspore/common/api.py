@@ -309,6 +309,14 @@ class _PynativeExecutor:
     def __call__(self, *args):
         return self._executor(args, "")
 
+    @property
+    def portal_net_flag(self):
+        return self._executor.portal_net_flag
+
+    @portal_net_flag.setter
+    def portal_net_flag(self, value: bool):
+        self._executor.portal_net_flag = value
+
 
 class _Executor:
     """
