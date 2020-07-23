@@ -37,6 +37,8 @@ class TrainStepWrap(nn.Cell):
     def construct(self, x, label):
         weights = self.weights
         grads = self.grad(self.network, weights)(x, label)
+        import pdb
+        pdb.set_trace()
         return self.optimizer(grads)
 
 
