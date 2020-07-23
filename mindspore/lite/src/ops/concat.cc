@@ -24,7 +24,7 @@ namespace {
 constexpr int kConcatOutputNum = 1;
 }
 int Concat::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
-  if (this->primitive) {
+  if (this->primitive == nullptr) {
     MS_LOG(ERROR) << "primitive is nullptr!";
     return RET_PARAM_INVALID;
   }
@@ -61,7 +61,7 @@ int Concat::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor
     auto axis_tmp = shape_tmp[axis];
     shape_tmp.erase(shape_tmp.begin() + axis);
     if (input0_shape_without_axis != shape_tmp) {
-      MS_LOG(ERROR) << "Inputs should have the same dim expect axis!";
+      MS_LOG(ERROR) << "Inputs should have the same dim except axis!";
       return RET_PARAM_INVALID;
     }
     output_axis_dim += axis_tmp;
