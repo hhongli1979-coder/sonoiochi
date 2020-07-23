@@ -81,7 +81,7 @@ def build_op(build_type, json_str):
         if custom_flag:
             op_module = __import__(op_name)
         else:
-            op_module = __import__("impl."+op_name, globals(), locals(), [op_name], 0)
+            op_module = __import__("impl.dynamic."+op_name, globals(), locals(), [op_name], 0)
         # get function
         if build_type == op_pre_build:
             # set op parameter
