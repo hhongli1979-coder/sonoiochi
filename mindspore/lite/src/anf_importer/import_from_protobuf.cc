@@ -548,8 +548,8 @@ std::unordered_map<std::string, abstract::AbstractBasePtr> AnfImporterFromProtob
   for(int i=0; i<attr_proto.tensors_size(); i++) {
     std::vector<int> shape_vec;
     const onnx::TensorProto &attr_tensor = attr_proto.tensors(i);
-    for (int i = 0; i < attr_tensor.dims_size(); ++i) {
-      shape_vec.push_back(attr_tensor.dims(i));
+    for (int j = 0; j < attr_tensor.dims_size(); ++j) {
+      shape_vec.push_back(attr_tensor.dims(j));
     }
     auto abstractBase = std::make_shared<abstract::AbstractBase>();
     MS_EXCEPTION_IF_NULL(abstractBase);

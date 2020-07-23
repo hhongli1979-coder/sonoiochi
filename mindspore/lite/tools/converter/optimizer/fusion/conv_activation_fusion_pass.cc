@@ -51,7 +51,7 @@ STATUS ConvActivationFusionPass::DefinePattern() {
 
 // 1. change attr of conv
 // 2. delete Activation node
-STATUS ConvActivationFusionPass::DoFusion(MetaGraphT *graph, std::string patternName,
+STATUS ConvActivationFusionPass::DoFusion(MetaGraphT *graph,const std::string &patternName,
                                           std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   MS_ASSERT(graph != nullptr);
   if (matchedPath.size() != CONV_ACTIVATION_MATCH_PATH_LEN) {

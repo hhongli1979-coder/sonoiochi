@@ -36,7 +36,7 @@ constexpr const float EPS = 1e-8;
 constexpr const float EPS_DEFAULT_FLOAT = 1e-5;
 constexpr const float POW_NUM = 0.5;
 
-STATUS ConvBNFusionPass::DoFusion(MetaGraphT *graph, std::string patternName,
+STATUS ConvBNFusionPass::DoFusion(MetaGraphT *graph,const std::string &patternName,
                                   std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   return ConvScaleBiasFusionPass::DoFusion(graph, patternName, matchedPath);
 }

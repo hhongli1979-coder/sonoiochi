@@ -29,7 +29,7 @@ namespace lite {
 
 STATUS QuantCastFusionPass::Run(MetaGraphT *graph) { return FusionPass::Run(graph); }
 
-STATUS QuantCastFusionPass::DoFusion(MetaGraphT *graph, std::string patternName,
+STATUS QuantCastFusionPass::DoFusion(MetaGraphT *graph,const std::string &patternName,
                                      std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   MS_ASSERT(graph != nullptr);
   if (matchedPath.size() != kQuantCastMatchPathLen2 && matchedPath.size() != kQuantCastMatchPathLen3) {

@@ -20,7 +20,7 @@
 
 namespace mindspore {
 namespace lite {
-STATUS ConvReluFusionPass::DoFusion(MetaGraphT *graph, std::string patternName,
+STATUS ConvReluFusionPass::DoFusion(MetaGraphT *graph,const std::string &patternName,
                                     std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   return ConvActivationFusionPass::DoFusion(graph, patternName, matchedPath);
 }

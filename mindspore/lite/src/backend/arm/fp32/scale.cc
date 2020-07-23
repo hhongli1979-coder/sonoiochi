@@ -50,8 +50,8 @@ int ScaleCPUKernel::Init() {
   param->out_count_ = 1;
   param->in_stride_ = 1;
   int cur_axis = 0;
-  for (int cur_axis = 0; cur_axis < param->axis_; cur_axis++) {
-    param->out_count_ *= in_tensor->shape()[cur_axis];
+  for (int cur = 0; cur < param->axis_; cur++) {
+    param->out_count_ *= in_tensor->shape()[cur];
   }
   for (int i = 0; i < param->num_axis_; i++) {
     param->channel_ *= in_tensor->shape()[(cur_axis++)];

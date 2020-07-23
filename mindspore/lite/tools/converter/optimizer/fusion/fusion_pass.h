@@ -52,7 +52,7 @@ class FusionPass : public GraphPass {
 
   STATUS Run(schema::MetaGraphT *graph) override;
 
-  virtual STATUS DoFusion(schema::MetaGraphT *graph, std::string patternName,
+  virtual STATUS DoFusion(schema::MetaGraphT *graph,const std::string &patternName,
                           std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) = 0;
 
  protected:
@@ -63,7 +63,7 @@ class FusionPass : public GraphPass {
   bool MatchTree(schema::MetaGraphT *graph, size_t nodeIdx, const std::shared_ptr<PatternOp> &target,
                  std::vector<size_t> &sinkIdes, std::vector<size_t> &pathSinkIdes);
 
-  bool CheckMatch(schema::MetaGraphT *graph, std::shared_ptr<PatternOp> patternOp);
+  static bool CheckMatch(schema::MetaGraphT *graph, const std::shared_ptr<PatternOp>& patternOp);
 
   void MergeNodeAttrFromPost(std::unique_ptr<schema::CNodeT> &dstOp, std::unique_ptr<schema::CNodeT> &postOp,
                              size_t dstOpOutIdx = 0);

@@ -126,7 +126,7 @@ STATUS FormatTransFusionPass::DefinePattern() {
 
 STATUS FormatTransFusionPass::Run(schema::MetaGraphT *graph) { return FusionPass::Run(graph); }
 
-STATUS FormatTransFusionPass::DoFusion(schema::MetaGraphT *graph, std::string patternName,
+STATUS FormatTransFusionPass::DoFusion(schema::MetaGraphT *graph,const std::string &patternName,
                                        std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   MS_ASSERT(graph != nullptr);
   if (matchedPath.size() != kFormatTransMatchPathLen2 && matchedPath.size() != kFormatTransMatchPathLen3) {

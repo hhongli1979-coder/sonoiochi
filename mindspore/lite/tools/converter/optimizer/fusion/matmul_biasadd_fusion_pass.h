@@ -32,15 +32,15 @@ class MatMulBiasAddFusionPass : public FusionPass {
 
   STATUS DefinePattern() override;
 
-  STATUS DoFusion(MetaGraphT *graph, std::string patternName,
+  STATUS DoFusion(MetaGraphT *graph,const std::string &patternName,
                   std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) override;
 
   STATUS Run(MetaGraphT *graph) override;
 
  protected:
-  STATUS AddFullConnectionBiasTensor(std::shared_ptr<Path> matMulPath, std::shared_ptr<Path> dstPath,
+  static STATUS AddFullConnectionBiasTensor(const std::shared_ptr<Path>& matMulPath, const std::shared_ptr<Path>& dstPath,
                                      MetaGraphT *subGraph);
-  STATUS InsertTransposeNode(MetaGraphT *subGraph, std::shared_ptr<Path> matMulPath);
+  STATUS InsertTransposeNode(MetaGraphT *subGraph, const std::shared_ptr<Path>& matMulPath);
 
  protected:
   bool transA = false;

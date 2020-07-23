@@ -51,7 +51,7 @@ STATUS ConvScaleFusionPass::DefinePattern() {
   return RET_OK;
 }
 
-STATUS ConvScaleFusionPass::DoFusion(MetaGraphT *graph, std::string patternName,
+STATUS ConvScaleFusionPass::DoFusion(MetaGraphT *graph,const std::string &patternName,
                                      std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   return ConvScaleBiasFusionPass::DoFusion(graph, patternName, matchedPath);
 }

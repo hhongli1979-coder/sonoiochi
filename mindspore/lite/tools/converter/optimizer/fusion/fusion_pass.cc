@@ -169,7 +169,7 @@ STATUS FusionPass::MatchOnePattern(schema::MetaGraphT *graph, FusionPattern *pat
   return RET_OK;
 }
 
-bool FusionPass::CheckMatch(schema::MetaGraphT *graph, std::shared_ptr<PatternOp> patternOp) {
+bool FusionPass::CheckMatch(schema::MetaGraphT *graph, const std::shared_ptr<PatternOp>& patternOp) {
   MS_ASSERT(graph != nullptr);
   MS_ASSERT(patternOp != nullptr);
   // find included nodes
@@ -199,7 +199,7 @@ bool FusionPass::CheckMatch(schema::MetaGraphT *graph, std::shared_ptr<PatternOp
     }
   }
   // all post node of input node should be in path except input node is placeHold
-  for (auto inputNode : inputNodes) {
+  for (const auto& inputNode : inputNodes) {
     if (inputNode->isPlaceHold) {
       continue;
     }

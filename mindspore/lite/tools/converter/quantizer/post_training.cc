@@ -728,8 +728,8 @@ STATUS PostTrainingQuantizer::PreProcess() {
   return RET_OK;
 }
 
-STATUS PostTrainingQuantizer::CheckTensorVec(std::string nodeName, std::vector<tensor::Tensor *> &tensorVec) const {
-    if (tensorVec.size() < 1) {
+STATUS PostTrainingQuantizer::CheckTensorVec(const std::string& nodeName, std::vector<tensor::Tensor *> &tensorVec) const {
+    if (tensorVec.empty()) {
         MS_LOG(ERROR) << "node: " << nodeName << " input tensors is 0";
         return RET_ERROR;
     }
@@ -770,7 +770,7 @@ STATUS PostTrainingQuantizer::DoInference() {
        };
     */
     mindspore::kernel::KernelCallBack beforeCallBack =
-      [&](std::vector<tensor::Tensor *> beforeInputs, std::vector<tensor::Tensor *> beforeOutputs,
+      [&](std::vector<tensor::Tensor *> beforeInputs, const std::vector<tensor::Tensor *>& beforeOutputs,
           const mindspore::kernel::CallBackParam &callParam) -> bool {
       if (PostTrainingQuantizer::CheckTensorVec(callParam.name_callback_aram, beforeInputs) != RET_OK) {
           return false;
@@ -784,7 +784,7 @@ STATUS PostTrainingQuantizer::DoInference() {
     };
     // func
     mindspore::kernel::KernelCallBack afterCallBack =
-      [&](std::vector<tensor::Tensor *> afterInputs, std::vector<tensor::Tensor *> afterOutputs,
+      [&](const std::vector<tensor::Tensor *>& afterInputs, std::vector<tensor::Tensor *> afterOutputs,
            const mindspore::kernel::CallBackParam &callParam) -> bool {
       if (PostTrainingQuantizer::CheckTensorVec(callParam.name_callback_aram, afterOutputs) != RET_OK) {
           return false;
@@ -822,7 +822,7 @@ STATUS PostTrainingQuantizer::CollectDataFrequency() {
     }
 
     mindspore::kernel::KernelCallBack beforeCallBack =
-      [&](std::vector<tensor::Tensor *> beforeInputs, std::vector<tensor::Tensor *> beforeOutputs,
+      [&](std::vector<tensor::Tensor *> beforeInputs, const std::vector<tensor::Tensor *>& beforeOutputs,
                                         const mindspore::kernel::CallBackParam &callParam) {
       if (PostTrainingQuantizer::CheckTensorVec(callParam.name_callback_aram, beforeInputs) != RET_OK) {
            return false;
@@ -837,7 +837,7 @@ STATUS PostTrainingQuantizer::CollectDataFrequency() {
     };
 
     mindspore::kernel::KernelCallBack afterCallBack =
-      [&](std::vector<tensor::Tensor *> afterInputs, std::vector<tensor::Tensor *> afterOutputs,
+      [&](const std::vector<tensor::Tensor *>& afterInputs, std::vector<tensor::Tensor *> afterOutputs,
                                        const mindspore::kernel::CallBackParam &callParam) {
       if (PostTrainingQuantizer::CheckTensorVec(callParam.name_callback_aram, afterOutputs) != RET_OK) {
         return false;

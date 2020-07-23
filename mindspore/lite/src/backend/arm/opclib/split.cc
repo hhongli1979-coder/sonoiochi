@@ -17,7 +17,7 @@
 #include "src/backend/arm/opclib/split.h"
 #include <string.h>
 
-int DoSplit(float *in_data, float **out_data, int *input_shape, SplitParameter *split_param) {
+int DoSplit(float *in_data, float **out_data, const int *input_shape, SplitParameter *split_param) {
   if (in_data == nullptr || out_data == nullptr) {
     return -1;
   }
@@ -25,7 +25,6 @@ int DoSplit(float *in_data, float **out_data, int *input_shape, SplitParameter *
   int *split_sizes = split_param->split_sizes_;
   int *strides = split_param->strides_;
   int split_dim = split_param->split_dim_;
-  int n_dims = split_param->n_dims_;
   int in_stride = strides[split_dim];
   int split_count = strides[0] * input_shape[0] / (input_shape[split_dim] * strides[split_dim]);
 

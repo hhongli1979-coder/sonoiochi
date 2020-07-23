@@ -301,11 +301,6 @@ ReduceParameter *PopulateReduceParameter(const lite::Primitive *primitive) {
   }
   auto reduce = primitive->Value()->value_as_Reduce();
   parameter->keep_dims_ = reduce->keepDims();
-  auto axisVector = reduce->axes();
-  int i = 0;
-  //  for (auto iter = axisVector->begin(); iter != axisVector->end(); iter++) {
-  //    parameter->axes_[i++] = *iter;
-  //  }
   parameter->num_axes_ = 0;  // axisVector->size();
   parameter->mode_ = static_cast<int>(reduce->mode());
   return parameter;

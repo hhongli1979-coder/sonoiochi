@@ -136,7 +136,7 @@ STATUS BatchNormFoldFusionPass::DefinePattern() {
   return RET_OK;
 }
 
-STATUS BatchNormFoldFusionPass::DoFusion(MetaGraphT *graph, std::string patternName,
+STATUS BatchNormFoldFusionPass::DoFusion(MetaGraphT *graph,const std::string &patternName,
                                          std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   MS_ASSERT(graph != nullptr);
   if (patternName == withPrePatternName) {
@@ -280,7 +280,7 @@ STATUS BatchNormFoldFusionPass::FindTensors() {
 }
 
 STATUS BatchNormFoldFusionPass::CheckPath(MetaGraphT *graph,
-                                          std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
+                                          const std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   MS_ASSERT(preConv != nullptr);
   MS_ASSERT(convNode != nullptr);
   MS_ASSERT(mulFold != nullptr);

@@ -203,6 +203,7 @@ int WeightFormatPass::ShapeFormatTrans(GraphNode *graphNode) {
       }
     }
   } else if (fmkType == converter::FmkType_MS) {
+    // TODO hangangqiang condition matches previous condition at line 93.
     switch (node->quantType) {
       case QuantType_AwareTrainning:
       case QuantType_QUANT_NONE: {

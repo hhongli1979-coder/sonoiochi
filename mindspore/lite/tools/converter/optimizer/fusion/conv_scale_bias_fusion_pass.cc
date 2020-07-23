@@ -24,7 +24,7 @@ using namespace std;
 // 1. generate biasTensor according to BN weightTensor
 // 2. change attr of conv
 // 3. delete BN node
-STATUS ConvScaleBiasFusionPass::DoFusion(MetaGraphT *graph, std::string patternName,
+STATUS ConvScaleBiasFusionPass::DoFusion(MetaGraphT *graph,const std::string &patternName,
                                          std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   MS_ASSERT(graph != nullptr);
   if (matchedPath.size() != CONV_SCALE_BIAS_MATCH_PATH_LEN) {
@@ -136,7 +136,7 @@ STATUS ConvScaleBiasFusionPass::DoFusion(MetaGraphT *graph, std::string patternN
   return RET_OK;
 }
 
-STATUS ConvScaleBiasFusionPass::GenConvWeightTensors(MetaGraphT *graph, std::shared_ptr<Path> convPath,
+STATUS ConvScaleBiasFusionPass::GenConvWeightTensors(MetaGraphT *graph, const std::shared_ptr<Path>& convPath,
                                                      std::shared_ptr<Path> dstPath) {
   MS_ASSERT(graph != nullptr);
   MS_ASSERT(convPath != nullptr);
@@ -201,7 +201,7 @@ STATUS ConvScaleBiasFusionPass::CalNewWeightTensor(TensorT *oldWeightTensor, con
   MS_ASSERT(oldWeightTensor != nullptr);
   auto weightData = reinterpret_cast<float *>(oldWeightTensor->data.data());
   size_t kernelDataCount = kernelNum * kernelSize;
-  if (kernelDataCount <= 0) {
+  if (kernelDataCount == 0) {
     MS_LOG(ERROR) << "KernelDataCount should be positive, " << kernelDataCount;
     return RET_ERROR;
   }
@@ -287,7 +287,7 @@ STATUS ConvScaleBiasFusionPass::CalNewBiasTensor(TensorT *oldWeightTensor, Tenso
   return RET_OK;
 }
 
-STATUS ConvScaleBiasFusionPass::CalConvWeightTensors(MetaGraphT *graph, std::shared_ptr<Path> convPath,
+STATUS ConvScaleBiasFusionPass::CalConvWeightTensors(MetaGraphT *graph, const std::shared_ptr<Path>& convPath,
                                                      int32_t kernelNum) {
   MS_ASSERT(graph != nullptr);
   MS_ASSERT(convPath != nullptr);

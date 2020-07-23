@@ -226,15 +226,15 @@ MetaGraphT *TfliteModelParser::Parse(const std::string &modelFile, const std::st
   }
 
   for (const auto &tflite_op : tflite_subgraph->operators) {
-    auto status = SetOpInputIdx(tflite_subgraph, tflite_op, &tensorCache);
-    if (status != RET_OK) {
+    auto statusTmp = SetOpInputIdx(tflite_subgraph, tflite_op, &tensorCache);
+    if (statusTmp != RET_OK) {
       //MS_LOGE("Set Op %s Input Index Failed!", tfliteOpMap.at(tflite_op.get())->name.c_str());
     }
   }
 
   for (const auto &tflite_op : tflite_subgraph->operators) {
-    auto status = ParseTfliteQuantParams(tflite_subgraph, tflite_op);
-    if (status != RET_OK) {
+    auto statusTmp = ParseTfliteQuantParams(tflite_subgraph, tflite_op);
+    if (statusTmp != RET_OK) {
       //MS_LOGE("ParseTfliteQuantParams %s Failed!", tfliteOpMap.at(tflite_op.get())->name.c_str());
     }
   }

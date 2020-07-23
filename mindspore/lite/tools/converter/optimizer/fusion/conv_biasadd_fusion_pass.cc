@@ -56,7 +56,7 @@ STATUS ConvBiasAddFusionPass::DefinePattern() {
   return RET_OK;
 }
 
-STATUS ConvBiasAddFusionPass::DoFusion(MetaGraphT *graph, std::string patternName,
+STATUS ConvBiasAddFusionPass::DoFusion(MetaGraphT *graph,const std::string &patternName,
                                        std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   MS_ASSERT(graph != nullptr);
   if (matchedPath.size() != CONV_BIASADD_MATCH_PATH_LEN) {

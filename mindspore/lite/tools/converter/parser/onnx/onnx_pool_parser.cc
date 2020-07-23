@@ -28,7 +28,7 @@ STATUS OnnxPoolParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Nod
   } else if (pool_type == "AveragePool") {
     attr->poolingMode = schema::PoolMode_MEAN_POOLING;
     attr->global = false;
-  } else if (pool_type == "GlobalAveragePool") {
+  } else if (pool_type == "GlobalMaxPool") {
     attr->poolingMode = schema::PoolMode_MAX_POOLING;
     attr->global = true;
   } else if (pool_type == "GlobalAveragePool") {

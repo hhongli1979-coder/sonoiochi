@@ -225,7 +225,7 @@ bool ThreadPool::SetThreadPool() {
     MS_LOG(WARNING) << "numThreads " << configThreadNums << ", must be greater than 0";
     configThreadNums = curThreadRunNums;
   }
-  if (localMaxThreadNums <= 0) {
+  if (localMaxThreadNums == 0) {
     localMaxThreadNums = 1;
   } else if (localMaxThreadNums > kDefaultMaxThreadNums) {
     localMaxThreadNums = kDefaultMaxThreadNums;

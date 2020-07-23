@@ -37,7 +37,7 @@ class FormatTransFusionPass : public FusionPass {
 
   STATUS DefinePattern() override;
 
-  STATUS DoFusion(schema::MetaGraphT *graph, std::string patternName,
+  STATUS DoFusion(schema::MetaGraphT *graph,const std::string &patternName,
                   std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) override;
 
   STATUS Run(schema::MetaGraphT *graph) override;

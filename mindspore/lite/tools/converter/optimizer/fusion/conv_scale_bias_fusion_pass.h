@@ -30,24 +30,24 @@ class ConvScaleBiasFusionPass : public FusionPass {
   // 1. generate biasTensor according to BN weightTensor
   // 2. change attr of conv
   // 3. delete BN node
-  STATUS DoFusion(MetaGraphT *graph, std::string patternName,
+  STATUS DoFusion(MetaGraphT *graph,const std::string &patternName,
                   std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) override;
 
   STATUS Run(MetaGraphT *graph) override;
 
  protected:
   // call GetTransParam() and CalConvWeightTensors()
-  STATUS GenConvWeightTensors(MetaGraphT *graph, std::shared_ptr<Path> convPath, std::shared_ptr<Path> dstPath);
+  STATUS GenConvWeightTensors(MetaGraphT *graph, const std::shared_ptr<Path>& convPath, std::shared_ptr<Path> dstPath);
 
   // fill this->transScale and this->transBias
   virtual STATUS GetTransParam(MetaGraphT *graph, std::shared_ptr<Path> dstPath, int32_t kernelNum) = 0;
 
   // fill this->newWeightTensor and this->newBiasTensor according to this->transScale and this->transBias
-  STATUS CalConvWeightTensors(MetaGraphT *graph, std::shared_ptr<Path> convPath, int32_t kernelNum);
+  STATUS CalConvWeightTensors(MetaGraphT *graph, const std::shared_ptr<Path>& convPath, int32_t kernelNum);
 
-  STATUS CalNewWeightTensor(TensorT *oldWeightTensor, const int32_t kernelNum, const size_t kernelSize);
+  STATUS CalNewWeightTensor(TensorT *oldWeightTensor, int32_t kernelNum, size_t kernelSize);
 
-  STATUS CalNewBiasTensor(TensorT *oldWeightTensor, TensorT *oldBiasTensor, const int32_t kernelNum);
+  STATUS CalNewBiasTensor(TensorT *oldWeightTensor, TensorT *oldBiasTensor, int32_t kernelNum);
 
  protected:
   float *transScale = nullptr;

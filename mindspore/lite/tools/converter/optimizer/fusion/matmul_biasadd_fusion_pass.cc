@@ -54,7 +54,7 @@ STATUS MatMulBiasAddFusionPass::DefinePattern() {
   return RET_OK;
 }
 
-STATUS MatMulBiasAddFusionPass::DoFusion(MetaGraphT *graph, std::string patternName,
+STATUS MatMulBiasAddFusionPass::DoFusion(MetaGraphT *graph,const std::string &patternName,
                                          std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   MS_ASSERT(graph != nullptr);
   if (matchedPath.size() != MATMUL_BIASADD_MATCH_PATH_LEN) {
@@ -76,7 +76,7 @@ STATUS MatMulBiasAddFusionPass::DoFusion(MetaGraphT *graph, std::string patternN
     return RET_ERROR;
   }
   MS_ASSERT(graph->allTensors.size() > baNodeInputIndex.at(BIASADD_OP_BIAS_INDEX));
-  auto &baNodeBiasTensor = graph->allTensors.at(baNodeInputIndex.at(BIASADD_OP_BIAS_INDEX));
+  const auto &baNodeBiasTensor = graph->allTensors.at(baNodeInputIndex.at(BIASADD_OP_BIAS_INDEX));
   MS_ASSERT(baNodeBiasTensor != nullptr);
   if (baNodeBiasTensor->refCount != schema::NodeType_ValueNode) {
     // dont fusion, return
@@ -127,14 +127,14 @@ STATUS MatMulBiasAddFusionPass::DoFusion(MetaGraphT *graph, std::string patternN
 }
 
 STATUS MatMulBiasAddFusionPass::InsertTransposeNode(MetaGraphT *graph,
-                                                    std::shared_ptr<Path> matMulPath) {
+                                                    const std::shared_ptr<Path>& matMulPath) {
   MS_ASSERT(graph != nullptr);
   MS_ASSERT(matMulPath != nullptr);
   auto &matMulNode = graph->nodes.at(matMulPath->nodeIdx);
   MS_ASSERT(graph->allTensors.size() > matMulNode->inputIndex.at(0));
   MS_ASSERT(graph->allTensors.size() > matMulNode->inputIndex.at(2));
-  auto &tensorA = graph->allTensors.at(matMulNode->inputIndex.at(0));
-  auto &tensorB = graph->allTensors.at(matMulNode->inputIndex.at(1));
+  const auto &tensorA = graph->allTensors.at(matMulNode->inputIndex.at(0));
+  const auto &tensorB = graph->allTensors.at(matMulNode->inputIndex.at(1));
 
   std::vector<size_t> insertNodeIdxList;
   if (transA) {
@@ -175,8 +175,8 @@ STATUS MatMulBiasAddFusionPass::InsertTransposeNode(MetaGraphT *graph,
 #define BIASADD_WEIGHT_SHAPE_SIZE 1
 #define BIASADD_BIAS_DIM_INDEX 0
 
-STATUS MatMulBiasAddFusionPass::AddFullConnectionBiasTensor(std::shared_ptr<Path> matMulPath,
-                                                            std::shared_ptr<Path> baPath, MetaGraphT *graph) {
+STATUS MatMulBiasAddFusionPass::AddFullConnectionBiasTensor(const std::shared_ptr<Path>& matMulPath,
+                                                            const std::shared_ptr<Path>& baPath, MetaGraphT *graph) {
   MS_ASSERT(matMulPath != nullptr);
   MS_ASSERT(baPath != nullptr);
   MS_ASSERT(graph != nullptr);

@@ -64,9 +64,9 @@ STATUS ConstFoldPass::Run(GraphNode *graphNode) {
     return status;
   }
   for (auto &outputTensor : outputs) {
-    auto status = outputTensor->MallocData();
-    if (status != RET_OK) {
-      MS_LOGE("OutTensor MallocData error: %d, nodeName: %s", status, node->name.c_str());
+    auto statusTmp = outputTensor->MallocData();
+    if (statusTmp != RET_OK) {
+      MS_LOGE("OutTensor MallocData error: %d, nodeName: %s", statusTmp, node->name.c_str());
       FreeTensors();
       return RET_ERROR;
     }

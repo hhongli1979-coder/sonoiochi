@@ -87,7 +87,7 @@ int OpenCLRuntime::Init() {
 
   std::vector<cl::Platform> platforms;
   cl::Platform::get(&platforms);
-  if (platforms.size() <= 0) {
+  if (platforms.size() == 0) {
     MS_LOG(ERROR) << "OpenCL Platform not found!";
     return 1;
   }
@@ -109,7 +109,7 @@ int OpenCLRuntime::Init() {
   }
 
   // not found, return error code.
-  if (devices.size() <= 0) {
+  if (devices.size() == 0) {
     MS_LOG(ERROR) << "OpenCL Device not found!";
     return 1;
   }

@@ -62,8 +62,8 @@ int ConcatInt8CPUKernel::Init() {
 
     ::memcpy(quant_concat_parm_->input_shapes_[i], input_tensor->shape().data(), sizeof(int) * input_size);
     for (size_t j = 0; j < input_size; j++) {
-      auto *input_tensor = inputs_.at(i);
-      auto input_shape = input_tensor->shape()[j];
+      auto *input_tensor_tmp = inputs_.at(i);
+      auto input_shape = input_tensor_tmp->shape()[j];
       quant_concat_parm_->input_sizes_[i] *= input_shape;
     }
   }

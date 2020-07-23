@@ -21,7 +21,7 @@
 
 namespace mindspore {
 namespace lite {
-std::vector<std::string> StringSplit(std::string str, const std::string pattern) {
+std::vector<std::string> StringSplit(std::string str, const std::string& pattern) {
   std::vector<std::string> result;
   if (str.empty()) {
     return result;
@@ -41,7 +41,7 @@ std::vector<std::string> StringSplit(std::string str, const std::string pattern)
   return result;
 }
 
-uint64_t GetTimeUs(void) {
+uint64_t GetTimeUs() {
   struct timespec ts = {0, 0};
   if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) {
     return 0;
