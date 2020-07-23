@@ -32,6 +32,7 @@ int CropCPUKernel::Run() {
   auto output = outputs_[0];
   const float *input_data = reinterpret_cast<const float *>(input->Data());
   float *output_data = reinterpret_cast<float *>(output->Data());
+  Crop4D(input_data, output_data, input->shape().data(), output->shape().data(), reinterpret_cast<CropParameter *>(opParameter));
   return RET_OK;
 }
 
