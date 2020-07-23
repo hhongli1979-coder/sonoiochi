@@ -580,7 +580,6 @@ class BatchToSpace : public Primitive {
   const schema::BatchToSpace *GetAttribute() const { return this->primitive->value_as_BatchToSpace(); }
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
 };
-
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_OPS_OPS_H_
