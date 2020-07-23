@@ -123,6 +123,7 @@ int ConvolutionDepthwiseCPUKernel::Run() {
   }
 
   output_addr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
+  memset(output_addr, 0, outputs_.at(kOutputIndex)->ElementsC4Num() * sizeof(float));
 
   auto ret = LiteBackendParallelLaunch(ConvDwRun, this, conv_param_->thread_num_);
   if (ret != RET_OK) {

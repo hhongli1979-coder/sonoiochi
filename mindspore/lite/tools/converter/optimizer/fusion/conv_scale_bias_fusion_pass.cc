@@ -144,7 +144,7 @@ STATUS ConvScaleBiasFusionPass::GenConvWeightTensors(MetaGraphT *graph, std::sha
   MS_ASSERT(subGraph != nullptr);
   auto &convNode = graph->nodes.at(convPath->nodeIdx);
   MS_ASSERT(convNode != nullptr);
-  int32_t kernelNum;
+  int32_t kernelNum = -1;
   if (convNode->primitive->value.type == PrimitiveType_Conv2D) {
     kernelNum = convNode->primitive->value.AsConv2D()->channelOut;
   } else if (convNode->primitive->value.type == PrimitiveType_DepthwiseConv2D) {

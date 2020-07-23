@@ -208,9 +208,9 @@ int32_t Tensor::Width() const {
 std::string Tensor::ToString() const {
   std::ostringstream oss;
   oss << "Format: " << schema::EnumNameFormat(this->format_);
-  oss << "DataType: " << this->data_type_;
-  oss << "NodeType: " << schema::EnumNameNodeType(this->tensorType);
-  oss << "Shape:";
+  oss << " DataType: " << this->data_type_;
+  oss << " NodeType: " << schema::EnumNameNodeType(this->tensorType);
+  oss << " Shape:";
   for (auto &dim : this->shape()) {
     oss << " " << dim;
   }
