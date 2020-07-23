@@ -78,5 +78,5 @@ void CalRandomChoiceWithMask(const int &input_size, const int &input_shape_size,
 }
 
 template void CalRandomChoiceWithMask(const int &input_size, const int &input_shape_size, const int &seedc,
-                                      cont int &count, const bool *input, int *output_index, bool *output_mask,
+                                      const int &count, const bool *input, int *output_index, bool *output_mask,
                                       int *index_buff, bool *mask_buff, int *index_rank_buff, cudaStream_t stream);

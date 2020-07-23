@@ -83,7 +83,7 @@ class RandomChoiceWithMaskGpuKernel : public GpuKernel {
     }
     // convert shape to 5D
     while (input_shape_5D_.size() != 5) {
-      input_shape_5D_.insert(input_shape_.begin(), 1);
+      input_shape_5D_.insert(input_shape_5D_.begin(), 1);
     }
     // init seedc_
     int seed = GetAttr<int>(kernel_node, "seed");
@@ -116,7 +116,7 @@ class RandomChoiceWithMaskGpuKernel : public GpuKernel {
     output_size_list_.push_back(input_size_ * input_shape_size_ * sizeof(S));
     output_size_list_.push_back(input_size_ * sizeof(T));
     // tmp index addr
-    workspaces_size_list_.push_back(input_size_ * input_shape_size_ * sizeof(S));
+    workspace_size_list_.push_back(input_size_ * input_shape_size_ * sizeof(S));
     if (use_shared_mem == false) {
       // tmp mask addr
       workspace_size_list_.push_back(ceil_power2_ * sizeof(T));
@@ -130,9 +130,9 @@ class RandomChoiceWithMaskGpuKernel : public GpuKernel {
   int input_shape_size_;
   int count_;
   int seedc_;
-  size_t input_size_;
+  int input_size_;
   int ceil_power2_;
-  size_t output_size_;
+  int output_size_;
   bool use_shared_mem;
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
