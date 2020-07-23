@@ -117,8 +117,8 @@ endif()
 
 if (PLATFORM_ARM32)
     # assembly
-    set(TEST_ASSEMBLY_SRC
-            ${LITE_DIR}/src/backend/arm/opclib/assembly/arm32/IndirectGemmInt16to32_8x4.s)
+    set(GLOB_RECURSE TEST_ASSEMBLY_SRC
+            ${LITE_DIR}/src/backend/arm/opclib/assembly/arm32/*.S)
     set_property(SOURCE ${TEST_ASSEMBLY_SRC} PROPERTY LANGUAGE C)
     set(TEST_KERNEL_SRC
             ${TEST_KERNEL_SRC}

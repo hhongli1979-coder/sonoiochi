@@ -219,4 +219,3 @@ IndirectGemmInt16to32_8x4:
 
     ret
 #endif
-#endif

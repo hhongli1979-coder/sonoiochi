@@ -14,10 +14,10 @@ IndirectGemmInt16to32_8x4:
 
     .macro INIT_ZERO
         // we could also use "vmov.s32 q12, #0" to initialize q12 by 0
-        veor.s32 q12, q12, q12
-        veor.s32 q13, q13, q13
-        veor.s32 q14, q14, q14
-        veor.s32 q15, q15, q15
+        veor q12, q12, q12
+        veor q13, q13, q13
+        veor q14, q14, q14
+        veor q15, q15, q15
     .endm
 
     // at return, clang generates "push {lr}, pop {pc}"" while gcc will generate "bx lr"
@@ -43,23 +43,23 @@ IndirectGemmInt16to32_8x4:
             INIT_ZERO
 
             // load input
-            vld1.s16 {q0, q1}, [r8]!
+            vld1.16 {q0, q1}, [r8]!
             // load weight
-            vld1.s16 {q4}, [r2]!
+            vld1.16 {q4}, [r2]!
             vmull.s16 q8, d8, d0[0]
             vmull.s16 q9, d8, d2[0]
             // load weight
-            vld1.s16 {q5}, [r2]!
+            vld1.16 {q5}, [r2]!
             vmlal.s16 q8, d9, d0[1]
             vmlal.s16 q9, d9, d2[1]
             // load input
-            vld1.s16 {q2, q3}, [r8]!
+            vld1.16 {q2, q3}, [r8]!
             vmlal.s16 q8, d10, d0[2]
             vmlal.s16 q9, d10, d2[2]
             vmlal.s16 q8, d11, d0[3]
             vmlal.s16 q9, d11, d2[3]
             // load weight
-            vld1.s16 {q6, q7}, [r2]!
+            vld1.16 {q6, q7}, [r2]!
             vmull.s16 q10, d8, d4[0]
             vmull.s16 q11, d8, d6[0]
 
@@ -84,7 +84,7 @@ IndirectGemmInt16to32_8x4:
                 vmlal.s16 q8, d15, d1[3]
                 vmlal.s16 q9, d15, d3[3]
                 // load input
-                vld1.s16 {q0, q1}, [r8]!
+                vld1.16 {q0, q1}, [r8]!
                 vmlal.s16 q10, d12, d5[0]
                 vmlal.s16 q11, d12, d7[0]
                 vmlal.s16 q10, d13, d5[1]
@@ -95,7 +95,7 @@ IndirectGemmInt16to32_8x4:
                 vmlal.s16 q11, d15, d7[3]
 
                 // load input
-                vld1.s16 {q2, q3}, [r8]!
+                vld1.16 {q2, q3}, [r8]!
                 vmlal.s16 q12, d8, d0[0]
                 vmlal.s16 q13, d8, d2[0]
                 vmlal.s16 q12, d9, d0[1]
@@ -114,7 +114,7 @@ IndirectGemmInt16to32_8x4:
                 vmlal.s16 q14, d11, d4[3]
                 vmlal.s16 q15, d11, d6[3]
                 // load weight
-                vld1.s16 {q4, q5}, [r2]!
+                vld1.16 {q4, q5}, [r2]!
                 vmlal.s16 q12, d12, d1[0]
                 vmlal.s16 q13, d12, d3[0]
                 vmlal.s16 q12, d13, d1[1]
@@ -124,7 +124,7 @@ IndirectGemmInt16to32_8x4:
                 vmlal.s16 q12, d15, d1[3]
                 vmlal.s16 q13, d15, d3[3]
                 // load input
-                vld1.s16 {q0, q1}, [r8]!
+                vld1.16 {q0, q1}, [r8]!
                 vmlal.s16 q14, d12, d5[0]
                 vmlal.s16 q15, d12, d7[0]
                 vmlal.s16 q14, d13, d5[1]
@@ -134,13 +134,13 @@ IndirectGemmInt16to32_8x4:
                 vmlal.s16 q14, d15, d5[3]
                 vmlal.s16 q15, d15, d7[3]
                 // load input
-                vld1.s16 {q2, q3}, [r8]!
+                vld1.16 {q2, q3}, [r8]!
                 vmlal.s16 q8, d8, d0[0]
                 vmlal.s16 q9, d8, d2[0]
                 vmlal.s16 q8, d9, d0[1]
                 vmlal.s16 q9, d9, d2[1]
                 // load weight
-                vld1.s16 {q6, q7}, [r2]!
+                vld1.16 {q6, q7}, [r2]!
                 vmlal.s16 q8, d10, d0[2]
                 vmlal.s16 q9, d10, d2[2]
                 vmlal.s16 q8, d11, d0[3]
@@ -169,17 +169,15 @@ IndirectGemmInt16to32_8x4:
                 vmlal.s16 q8, d15, d1[3]
                 vmlal.s16 q9, d15, d3[3]
                 // load input
-                vld1.s16 {q0, q1}, [r8]!
+                vld1.16 {q0, q1}, [r8]!
                 vmlal.s16 q10, d12, d5[0]
                 vmlal.s16 q11, d12, d7[0]
                 vmlal.s16 q10, d13, d5[1]
-                vst1.s32 {q8}, [r10]
+                vst1.32 {q8}, [r10], r6
                 vmlal.s16 q11, d13, d7[1]
-                add r10, r10, r6
                 vmlal.s16 q10, d14, d5[2]
-                vst1.s32 {q9}, [r10]
+                vst1.32 {q9}, [r10], r6
                 vmlal.s16 q11, d14, d7[2]
-                add r10, r10, r6
                 vmlal.s16 q10, d15, d5[3]
                 vmlal.s16 q11, d15, d7[3]
 
@@ -188,13 +186,11 @@ IndirectGemmInt16to32_8x4:
                 vmlal.s16 q12, d8, d0[0]
                 vmlal.s16 q13, d8, d2[0]
                 vmlal.s16 q12, d9, d0[1]
-                vst1.s32 {q10}, [r10]
+                vst1.32 {q10}, [r10], r6
                 vmlal.s16 q13, d9, d2[1]
-                add r10, r10, r6
                 vmlal.s16 q12, d10, d0[2]
-                vst1.s32 {q11}, [r10]
+                vst1.32 {q11}, [r10], r6
                 vmlal.s16 q13, d10, d2[2]
-                add r10, r10, r6
                 vmlal.s16 q12, d11, d0[3]
                 vmlal.s16 q13, d11, d2[3]
 
@@ -215,22 +211,19 @@ IndirectGemmInt16to32_8x4:
                 vmlal.s16 q13, d14, d3[2]
                 vmlal.s16 q12, d15, d1[3]
                 vmlal.s16 q13, d15, d3[3]
-                vst1.s32 {q12}, [r10]
+                vst1.32 {q12}, [r10], r6
                 vmlal.s16 q14, d12, d5[0]
-                add r10, r10, r6
                 vmlal.s16 q15, d12, d7[0]
                 vmlal.s16 q14, d13, d5[1]
                 vmlal.s16 q15, d13, d7[1]
                 vmlal.s16 q14, d14, d5[2]
-                vst1.s32 {q13}, [r10]
+                vst1.32 {q13}, [r10], r6
                 vmlal.s16 q15, d14, d7[2]
-                add r10, r10, r6
                 vmlal.s16 q14, d15, d5[3]
                 vmlal.s16 q15, d15, d7[3]
 
-                vst1.s32 {q14}, [r10]
-               add r10, r10, r6
-                vst1.s32 {q15}, [r10]
+                vst1.32 {q14}, [r10], r6
+                vst1.32 {q15}, [r10]
 
             subs r7, r7, #1
             add r0, r0, #16
