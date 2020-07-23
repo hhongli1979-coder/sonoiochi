@@ -14,31 +14,31 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_DEPTHWISE_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_DEPTHWISE_H_
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_P32_CONV_DEPTHWISE_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_P32_CONV_DEPTHWISE_H_
 
 #include "src/backend/arm/opclib/conv_parameter.h"
 
 struct SlidingWindowParam {
-  int left;
-  int right;
-  int top;
-  int bottom;
-  int OC4;
-  int out_step;
-  int out_step_c4;
-  int out_h_step;
-  int in_step;
-  int in_step_c4;
-  int in_h_step;
-  int in_sh_step;  // stride H
-  int in_sw_step;  // stride W
-  int in_kh_step;  // kernel H
-  int in_kw_step;  // kernel W
-  int kernel_step;
+  int left_;
+  int right_;
+  int top_;
+  int bottom_;
+  int c_block_;
+  int out_step_;
+  int out_step_block_;
+  int out_h_step_;
+  int in_step_;
+  int in_step_block_;
+  int in_h_step_;
+  int in_sh_step_;  // stride H
+  int in_sw_step_;  // stride W
+  int in_kh_step_;  // kernel H
+  int in_kw_step_;  // kernel W
+  int kernel_step_;
 };
 
-void InitSlidingParam(SlidingWindowParam *sliding, const ConvParameter *conv_param);
+void InitSlidingParam(SlidingWindowParam *sliding, const ConvParameter *conv_param, int block);
 
 void ConvDwC4Fp32(float *output_data, const float *input_data, const float *weight_data, const float *bias_data,
                   const ConvParameter *conv_param, const SlidingWindowParam *sliding, int task_id);
@@ -46,4 +46,4 @@ void ConvDwC4Fp32(float *output_data, const float *input_data, const float *weig
 void DeconvDwC4Fp32(float *output_data, const float *input_data, const float *weight_data, const float *bias_data,
                     const ConvParameter *conv_param, const SlidingWindowParam *sliding, int task_id);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONV_DEPTHWISE_H_
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_P32_CONV_DEPTHWISE_H_
