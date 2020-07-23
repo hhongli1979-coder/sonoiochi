@@ -59,6 +59,12 @@ class BertConfig:
                                      from dataset. Default: True.
         dtype (:class:`mindspore.dtype`): Data type of the input. Default: mstype.float32.
         compute_type (:class:`mindspore.dtype`): Compute type in BertTransformer. Default: mstype.float32.
+        enable_fused_layernorm (bool): Use batchnorm instead of layernorm in BertOutput. Default: False.
+        enable_accumulation_steps (bool) : Mimic higher batch size by accumulating gradients N times before
+                                   weight update. Default: False.
+        num_accumulation_steps (int): Number of accumulation steps before gradient update when 
+                                enable_accumulation_steps was set to be True. The global batch size = batch_size *
+                                num_accumulation_steps. Default: 1.
     """
     def __init__(self,
                  batch_size,
@@ -79,7 +85,9 @@ class BertConfig:
                  token_type_ids_from_dataset=True,
                  dtype=mstype.float32,
                  compute_type=mstype.float32,
-                 enable_fused_layernorm=False):
+                 enable_fused_layernorm=False,
+                 enable_accumulation_steps=True,
+                 num_accumulation_steps=1):
         self.batch_size = batch_size
         self.seq_length = seq_length
         self.vocab_size = vocab_size
@@ -99,6 +107,8 @@ class BertConfig:
         self.dtype = dtype
         self.compute_type = compute_type
         self.enable_fused_layernorm = enable_fused_layernorm
+        self.enable_accumulation_steps = enable_accumulation_steps
+        self.num_accumulation_steps = num_accumulation_steps
 
 
 class EmbeddingLookup(nn.Cell):

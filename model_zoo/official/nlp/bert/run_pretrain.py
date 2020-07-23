@@ -30,7 +30,8 @@ from mindspore.train.callback import ModelCheckpoint, CheckpointConfig, TimeMoni
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.nn.optim import Lamb, Momentum, AdamWeightDecay
 from mindspore import log as logger
-from src import BertNetworkWithLoss, BertTrainOneStepCell, BertTrainOneStepWithLossScaleCell
+from src import BertNetworkWithLoss, BertTrainOneStepCell, BertTrainOneStepWithLossScaleCell, \
+BertTrainAccumulationStepsWithLossScaleCell
 from src.dataset import create_bert_dataset
 from src.config import cfg, bert_net_cfg
 from src.utils import LossCallBack, BertLearningRate
@@ -98,6 +99,12 @@ def run_pretrain():
         logger.warning('Gpu only support fp32 temporarily, run with fp32.')
         bert_net_cfg.compute_type = mstype.float32
 
+    if args_opt.enable_data_sink == "true" and bert_net_cfg.enable_accumulation_steps:
+        args_opt.data_sink_steps = (args_opt.data_sink_steps - 1) // bert_net_cfg.num_accumulation_steps + 1
+        args_opt.data_sink_steps *= bert_net_cfg.num_accumulation_steps
+        logger.info("data sink step: {}".format(args_opt.data_sink_steps))
+        logger.info("compute steps per epoch: {}".format(args_opt.data_sink_steps / bert_net_cfg.num_accumulation_steps))
+
     ds = create_bert_dataset(device_num, rank, args_opt.do_shuffle, args_opt.data_dir, args_opt.schema_dir)
     net_with_loss = BertNetworkWithLoss(bert_net_cfg, True)
 
@@ -153,8 +160,14 @@ def run_pretrain():
         update_cell = DynamicLossScaleUpdateCell(loss_scale_value=cfg.loss_scale_value,
                                                  scale_factor=cfg.scale_factor,
                                                  scale_window=cfg.scale_window)
-        net_with_grads = BertTrainOneStepWithLossScaleCell(net_with_loss, optimizer=optimizer,
-                                                           scale_update_cell=update_cell)
+
+        if not bert_net_cfg.enable_accumulation_steps or bert_net_cfg.num_accumulation_steps == 1: 
+            net_with_grads = BertTrainOneStepWithLossScaleCell(net_with_loss, optimizer=optimizer,
+                                                             scale_update_cell=update_cell)
+        else:
+            num_accumulation_steps=bert_net_cfg.num_accumulation_steps
+            net_with_grads = BertTrainAccumulationStepsWithLossScaleCell(net_with_loss, optimizer=optimizer,
+                               scale_update_cell=update_cell, num_accumulation_steps=num_accumulation_steps)
     else:
         net_with_grads = BertTrainOneStepCell(net_with_loss, optimizer=optimizer)
 
