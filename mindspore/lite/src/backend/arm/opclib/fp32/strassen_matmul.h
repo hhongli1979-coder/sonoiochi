@@ -14,29 +14,19 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_STRASSEN_MATMUL_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_STRASSEN_MATMUL_H_
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_STRASSEN_MATMUL_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_STRASSEN_MATMUL_H_
 
 #include <memory.h>
 #include "src/backend/arm/opclib/pack.h"
 #include "src/backend/arm/opclib/op_base.h"
 #include "src/backend/arm/opclib/errorcode.h"
 #include "src/backend/arm/opclib/common_func.h"
+#include "src/backend/arm/opclib/opclib_parameter.h"
 
 #define FP32_STRASSEN_UINT C4NUM
 #define FP32_STRASSEN_WEIGHT_UINT (C4NUM * C4NUM)
 #define FP32_STRASSEN_MAX_RECURSION 5
-
-/* hw*inc4  X  inc4*oc4 */
-struct StrassenMatMulParameter {
-  OpParameter op_parameter;
-  int row_{};      /*  h * w        */
-  int col_{};      /*  oc4 / 4      */
-  int deep_{};     /*  inc4 / 4     */
-  int a_stride_{}; /*  h * w * 4    */
-  int b_stride_{}; /*  inc4  * 4    */
-  int c_stride_{}; /*  h * w * 4    */
-};
 
 int RecursionMatmul(const float *a_ptr, const float *b_ptr, float *c_ptr, StrassenMatMulParameter *matmul_param,
                     int max_recursion, int, float *tmp_a_ptr);
@@ -46,4 +36,4 @@ int CommonMatMul(const float *a_ptr, const float *b_ptr, float *c_ptr, StrassenM
 int StrassenMatmul(const float *a_ptr, const float *b_ptr, float *c_ptr, StrassenMatMulParameter *matmul_param,
                    int max_recursion, int cur_recursion, float *tmp_a_ptr);
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_STRASSEN_MATMUL_H_
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_STRASSEN_MATMUL_H_

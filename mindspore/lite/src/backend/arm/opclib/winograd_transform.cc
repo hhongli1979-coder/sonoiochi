@@ -1680,8 +1680,8 @@ void Conv3x3Uint8OutputUnit(const int32_t *gemm_out, const int32_t *bias_data, u
   int right_shift = conv_param->conv_quant_arg_.right_shift_[0];
   int quant_multiplier = conv_param->conv_quant_arg_.quant_multiplier_[0];
   int output_zp = conv_param->conv_quant_arg_.quant_args_[2][0].zp_;
-  int out_min = conv_param->conv_quant_arg_.out_act_min_;
-  int out_max = conv_param->conv_quant_arg_.out_act_max_;
+  int out_min = conv_param->conv_quant_arg_.out_act_min_[0];
+  int out_max = conv_param->conv_quant_arg_.out_act_max_[0];
 
 #ifdef ENABLE_ARM
   int32x4_t bias_ptr = vld1q_s32(bias_data);

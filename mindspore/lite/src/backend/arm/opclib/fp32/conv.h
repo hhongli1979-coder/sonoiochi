@@ -24,7 +24,7 @@
 #include "src/backend/arm/opclib/op_base.h"
 #include "src/backend/arm/opclib/common_func.h"
 #include "src/backend/arm/opclib/conv_parameter.h"
-#include "src/backend/arm/opclib/strassen_matmul.h"
+#include "src/backend/arm/opclib/fp32/strassen_matmul.h"
 #include "src/backend/arm/opclib/winograd_utils.h"
 
 using TmpBufferAddress = float *;

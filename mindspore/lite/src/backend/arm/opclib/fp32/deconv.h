@@ -13,13 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_DECONV_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_DECONV_H_
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_DECONV_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_DECONV_H_
 
-#include "op_base.h"
-#include "conv_parameter.h"
-#include "fullconnection.h"
-#include "strassen_matmul.h"
+#include "src/backend/arm/opclib/pack.h"
+#include "src/backend/arm/opclib/op_base.h"
+#include "src/backend/arm/opclib/conv_parameter.h"
+#include "src/backend/arm/opclib/fp32/strassen_matmul.h"
 
 void PackDeConvWeightFp32(const float *weight, float *dst, int input_channel, int output_channel, int plane);
 
@@ -29,10 +29,4 @@ int DeConvFp32(const float *input, const float *weight, float *output, float *tm
 int DeConvPostFp32(const float *src, float *dst, const float *bias, int oc4, int input_plane, int kernel_plane,
                    int output_plane, ConvParameter *conv_param);
 
-int DeConvInt8(const int8_t *input, const int8_t *weight, int32_t *output, FullconnectionParameter *fc_param,
-               ConvParameter *conv_param);
-
-int DeConvPostInt8(const int32_t *src, const int32_t *bias, int32_t *tmp, int8_t *out, int oc8,
-                   ConvParameter *conv_param);
-
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_DECONV_H_
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_DECONV_H_

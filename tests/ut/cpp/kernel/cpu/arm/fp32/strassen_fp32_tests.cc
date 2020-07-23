@@ -19,7 +19,7 @@
 #include "common/common_test.h"
 #include "common/file_utils.h"
 #include "mindspore/lite/src/backend/arm/opclib/pack.h"
-#include "mindspore/lite/src/backend/arm/opclib/strassen_matmul.h"
+#include "mindspore/lite/src/backend/arm/opclib/fp32/strassen_matmul.h"
 #include "mindspore/lite/src/backend/arm/opclib/conv_parameter.h"
 
 namespace mindspore {

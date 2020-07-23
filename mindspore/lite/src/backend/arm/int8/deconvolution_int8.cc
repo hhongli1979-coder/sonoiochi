@@ -53,8 +53,16 @@ int DeConvInt8CPUKernel::ReSize() { return RET_OK; }
 
 int DeConvInt8CPUKernel::InitParam() {
   conv_param_->conv_quant_arg_.real_multiplier_[0] = conv_param_->conv_quant_arg_.quant_args_[0][0].scale_ *
-                                                     conv_param_->conv_quant_arg_.quant_args_[2][0].scale_ /
+                                                     conv_param_->conv_quant_arg_.quant_args_[1][0].scale_ /
                                                      conv_param_->conv_quant_arg_.quant_args_[2][0].scale_;
+
+  conv_param_->conv_quant_arg_.out_act_min_[0] = (conv_param_->is_relu_ || conv_param_->is_relu6_)
+                                                   ? (conv_param_->conv_quant_arg_.quant_args_[2][0].zp_)
+                                                   : (INT8_MIN);
+  conv_param_->conv_quant_arg_.out_act_max_[0] = (conv_param_->is_relu6_)
+                                                   ? (round(6 / conv_param_->conv_quant_arg_.quant_args_[2][0].scale_) +
+                                                      conv_param_->conv_quant_arg_.quant_args_[2][0].zp_)
+                                                   : (INT8_MAX);
 
   outputs_[0]->SetFormat(schema::Format_NHWC);
 
@@ -65,12 +73,16 @@ int DeConvInt8CPUKernel::InitParam() {
     return RET_ERROR;
   }
 
-  fc_param_ = new FullconnectionParameter();
+  fc_param_ = new MatMulParameter();
   fc_param_->row_ = conv_param_->input_h_ * conv_param_->input_w_;
   fc_param_->deep_ = conv_param_->input_channel_;
   fc_param_->col_ = conv_param_->output_channel_ * conv_param_->kernel_h_ * conv_param_->kernel_w_;
   fc_param_->row_8_ = UP_ROUND(fc_param_->row_8_, C8NUM);
   fc_param_->col_8_ = UP_ROUND(fc_param_->col_8_, C8NUM);
+
+  size_t oc8 = UP_DIV(conv_param_->output_channel_, C8NUM);
+  thread_count_ = MSMIN(opParameter->thread_num_, oc8);
+  thread_stride_ = UP_DIV(oc8, thread_count_);
   return RET_OK;
 }
 
@@ -108,19 +120,31 @@ int DeConvInt8CPUKernel::InitBiasWeight() {
 int DeConvInt8CPUKernel::InitData() {
   int size = UP_ROUND(conv_param_->input_h_ * conv_param_->input_w_, C8NUM) * conv_param_->input_channel_;
   input_ptr_ = (int8_t *)malloc(size * sizeof(int8_t));
+  if (input_ptr_ == nullptr) {
+    return RET_MEMORY_FAILED;
+  }
   memset(input_ptr_, 0, size * sizeof(int8_t));
 
   if (convert_func_ != nullptr) {
     size = inputs_[0]->ElementsNum();
     nhwc_input_ = (int8_t *)malloc(size * sizeof(int8_t));
+    if (nhwc_input_ == nullptr) {
+      return RET_MEMORY_FAILED;
+    }
   }
 
   size = UP_ROUND(conv_param_->input_h_ * conv_param_->input_w_, C8NUM) *
          UP_ROUND(conv_param_->kernel_w_ * conv_param_->kernel_h_ * conv_param_->output_channel_, C8NUM);
   tmp_buffer_ = (int32_t *)malloc(size * sizeof(int32_t));
+  if (tmp_buffer_ == nullptr) {
+    return RET_MEMORY_FAILED;
+  }
 
   size = UP_ROUND(conv_param_->output_channel_, C8NUM) * conv_param_->output_h_ * conv_param_->output_w_;
   tmp_output_ = (int32_t *)malloc(size * sizeof(int32_t));
+  if (tmp_output_ == nullptr) {
+    return RET_MEMORY_FAILED;
+  }
 
   return RET_OK;
 }
@@ -162,6 +186,37 @@ void DeConvInt8CPUKernel::InitInputBuf(int8_t *src_in) {
   return;
 }
 
+int DeConvInt8Run(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+  auto deconv = (DeConvInt8CPUKernel *)cdata;
+  auto error_code = deconv->DoDeconv(task_id);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "DeConvInt8Run error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int DeConvInt8PostFuncRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+  auto deconv = (DeConvInt8CPUKernel *)cdata;
+  auto error_code = deconv->DoPostFunc(task_id);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "DeConvInt8PostFuncRun error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int DeConvInt8CPUKernel::DoDeconv(int task_id) {
+  DeConvInt8(input_ptr_, weight_ptr_, tmp_buffer_, fc_param_, conv_param_);
+  return RET_OK;
+}
+
+int DeConvInt8CPUKernel::DoPostFunc(int task_id) {
+  DeConvPostInt8(tmp_buffer_, post_add_ptr_, tmp_output_, output_ptr_, UP_DIV(conv_param_->output_channel_, 8),
+                 conv_param_);
+  return RET_OK;
+}
+
 int DeConvInt8CPUKernel::Run() {
   int8_t *src_in = reinterpret_cast<int8_t *>(inputs_[0]->Data());
   int8_t *src_out = reinterpret_cast<int8_t *>(outputs_[0]->Data());
@@ -169,14 +224,17 @@ int DeConvInt8CPUKernel::Run() {
   InitInputBuf(src_in);
 
   for (int batch_index = 0; batch_index < conv_param_->input_batch_; batch_index++) {
-    RowMajor2Col8MajorInt8(
-      nhwc_input_ + batch_index * conv_param_->input_h_ * conv_param_->input_w_ * conv_param_->input_channel_,
-      input_ptr_, conv_param_->input_h_ * conv_param_->input_w_, conv_param_->input_channel_);
+    RowMajor2Col8MajorInt8(nhwc_input_ + batch_index * fc_param_->row_ * conv_param_->input_channel_, input_ptr_,
+                           fc_param_->row_, fc_param_->deep_);
+    output_ptr_ = src_out + batch_index * fc_param_->col_;
 
-    DeConvInt8(input_ptr_, weight_ptr_, tmp_buffer_, fc_param_, conv_param_);
+    for (int i = 0; i < thread_count_; i++) {
+      DoDeconv(i);
+    }
 
-    DeConvPostInt8(tmp_buffer_, post_add_ptr_, tmp_output_, output_ptr_, UP_DIV(conv_param_->output_channel_, 8),
-                   conv_param_);
+    for (int i = 0; i < thread_count_; i++) {
+      DoPostFunc(i);
+    }
   }
 
   return RET_OK;

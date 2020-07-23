@@ -31,7 +31,7 @@ class TestFcFp32 : public UT::Common {
 TEST_F(TestFcFp32, FcFp32) {
   /*   input_nhwc      weight    bias   ->   output */
   /*     2x2x1x4        3x8       3     ->    2x3  */
-  auto *fc_param = new FullconnectionParameter();
+  auto *fc_param = new MatMulParameter();
   fc_param->a_transpose_ = false;
   fc_param->b_transpose_ = true;
   fc_param->row_ = 2;

@@ -16,7 +16,7 @@
 
 #include "src/kernel_registry.h"
 #include "src/runtime/opencl/opencl_runtime.h"
-#include "src/backend/arm/opclib/fullconnection.h"
+#include "src/backend/arm/opclib/fp32/matmul.h"
 #include "src/backend/opencl/kernel/matmul.h"
 #include "src/backend/opencl/cl/fp16/matmul.cl.inc"
 #include "src/backend/opencl/cl/fp32/matmul.cl.inc"
@@ -123,7 +123,7 @@ kernel::LiteKernel *OpenCLMatMulKernelCreator(const std::vector<tensor::Tensor *
                                               const lite::Context *ctx, const kernel::KernelKey &desc) {
   bool hasBias = false;
   if (opParameter->type_ == PrimitiveType_FullConnection) {
-    hasBias = ((FullconnectionParameter *)opParameter)->has_bias_;
+    hasBias = ((MatMulParameter *)opParameter)->has_bias_;
   }
   auto *kernel = new MatMulOpenCLKernel((OpParameter *)opParameter, inputs, outputs, hasBias);
   auto ret = kernel->Init();
