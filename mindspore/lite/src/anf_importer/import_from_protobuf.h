@@ -17,6 +17,9 @@
 #ifndef MINDSPORE_LITE_SRC_ANF_IMPORTER_IMPORTER_FROM_PROTOBUF_H_
 #define MINDSPORE_LITE_SRC_ANF_IMPORTER_IMPORTER_FROM_PROTOBUF_H_
 
+#include <string>
+#include <map>
+#include <unordered_map>
 #include <utility>
 
 #include "tools/converter/proto/onnx.pb.h"
@@ -27,7 +30,7 @@ namespace mindspore::lite {
 class AnfImporterFromProtobuf : public AnfImporter {
  public:
   explicit AnfImporterFromProtobuf(onnx::ModelProto *onnx_model, FuncGraphPtr func_graph)
-  : onnx_model_(onnx_model), func_graph_(std::move(func_graph)) {};
+  : onnx_model_(onnx_model), func_graph_(std::move(func_graph)) {}
 
   ~AnfImporterFromProtobuf() override = default;
 
@@ -74,7 +77,8 @@ class AnfImporterFromProtobuf : public AnfImporter {
                                 const onnx::AttributeProto &attr_tensor);
   bool ObtainValueNodeInTypeForm(const std::string &value_node_name,
                                  const onnx::TensorProto &attr_tensor);
-  std::unordered_map<std::string, abstract::AbstractBasePtr> GetAbstractForCNode(const onnx::AttributeProto &attr_proto);
+  std::unordered_map<std::string, abstract::AbstractBasePtr>
+          GetAbstractForCNode(const onnx::AttributeProto &attr_proto);
 
  private:
   std::string producer_name_;

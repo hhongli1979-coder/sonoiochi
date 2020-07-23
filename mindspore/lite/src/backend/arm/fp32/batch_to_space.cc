@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <vector>
 #include "src/backend/arm/fp32/batch_to_space.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"

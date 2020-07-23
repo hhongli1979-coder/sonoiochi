@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <vector>
 #include "src/backend/arm/fp32/ceil.h"
 #include "schema/model_generated.h"
 #include "backend/session/anf_runtime_algorithm.h"

@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_CONCAT_BASE_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_CONCAT_BASE_H_
 
+#include <vector>
 #include "src/lite_kernel.h"
 #include "src/backend/arm/opclib/concat.h"
 #include "src/backend/arm/base/layout_transform.h"
@@ -34,7 +35,7 @@ class ConcatBaseCPUKernel : public LiteKernel {
         need_convert_format_(false),
         convert_functions_(inputs_.size(), nullptr),
         packed_inputs_(inputs_.size(), nullptr) {
-    concat_param_ = ((ConcatParameter *)opParameter);
+    concat_param_ = reinterpret_cast<ConcatParameter *>(opParameter);
   };
   virtual ~ConcatBaseCPUKernel() {
     for (size_t i = 0; i < packed_inputs_.size(); ++i) {

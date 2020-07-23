@@ -26,7 +26,7 @@ namespace mindspore::kernel {
 class AddNCPUKernel : public LiteKernel {
  public:
   AddNCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                const std::vector<tensor::Tensor *> &outputs) : LiteKernel(parameter, inputs, outputs) {};
+                const std::vector<tensor::Tensor *> &outputs) : LiteKernel(parameter, inputs, outputs) {}
   ~AddNCPUKernel() = default;
 
   int Init() override;

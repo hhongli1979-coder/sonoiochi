@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_RESHAPE_BASE_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_RESHAPE_BASE_H_
 
+#include <vector>
 #include "src/lite_kernel.h"
 #include "src/backend/arm/opclib/reshape.h"
 
@@ -27,9 +28,9 @@ class ReshapeBaseCPUKernel : public LiteKernel {
  public:
   ReshapeBaseCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                       const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
-    : LiteKernel(parameter, inputs, outputs), ctx_(ctx), thread_count_(ctx->threadNum){
-    reshape_param_ = ((ReshapeParameter *)opParameter);
-  };
+    : LiteKernel(parameter, inputs, outputs), ctx_(ctx), thread_count_(ctx->threadNum) {
+    reshape_param_ = reinterpret_cast<ReshapeParameter *>(opParameter);
+  }
   ~ReshapeBaseCPUKernel() = default;
 
   int Init() override;

@@ -125,7 +125,7 @@ class ArithmeticCPUKernel : public LiteKernel {
         arithmetic_broadcast_run_ = nullptr;
         break;
     }
-    arithmeticParameter_ = (ArithmeticParameter *)parameter;
+    arithmeticParameter_ = reinterpret_cast<ArithmeticParameter *>(parameter);
   }
   ~ArithmeticCPUKernel() override = default;
 

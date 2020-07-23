@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CONCAT_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CONCAT_H_
 
+#include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 #include "backend/session/anf_runtime_algorithm.h"
@@ -29,7 +30,7 @@ class ConcatCPUKernel : public ConcatBaseCPUKernel {
  public:
   ConcatCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                   const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
-      : ConcatBaseCPUKernel(parameter, inputs, outputs, ctx){};
+      : ConcatBaseCPUKernel(parameter, inputs, outputs, ctx) {}
   ~ConcatCPUKernel() = default;
 
   int Init() override;

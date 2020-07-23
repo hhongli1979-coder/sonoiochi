@@ -17,6 +17,9 @@
 #ifndef MINDSPORE_LITE_INCLUDE_MODEL_H
 #define MINDSPORE_LITE_INCLUDE_MODEL_H
 
+#include <string>
+#include <vector>
+#include <memory>
 #include "src/ops/ops.h"
 
 namespace mindspore {

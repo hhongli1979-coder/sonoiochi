@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_ANF_IMPORTER_ANF_IMPORTER_H_
 #define MINDSPORE_LITE_SRC_ANF_IMPORTER_ANF_IMPORTER_H_
 
+#include <unordered_map>
 #include "ir/func_graph.h"
 #include "ir/anf.h"
 #include "base/base.h"

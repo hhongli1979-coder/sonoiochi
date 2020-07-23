@@ -16,6 +16,7 @@
 
 #include <vector>
 #include <string>
+#include <memory>
 #include "src/anf_importer/anf_importer.h"
 #include "schema/model_generated.h"
 #include "ir/dtype.h"

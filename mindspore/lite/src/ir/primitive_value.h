@@ -23,7 +23,7 @@
 namespace mindspore::lite {
 class PrimitiveValue : public Value {
  public:
-  explicit PrimitiveValue(const lite::Primitive *prim) : primitive(prim) {};
+  explicit PrimitiveValue(const lite::Primitive *prim) : primitive(prim) {}
 
   const lite::Primitive *GetPrimitive() const {
     return this->primitive;
@@ -41,6 +41,6 @@ class PrimitiveValue : public Value {
  protected:
   const lite::Primitive *primitive = nullptr;
 };
-}
+}  // namespace mindspore::lite
 
 #endif  // MINDSPORE_LITE_SRC_ANF_IMPORTER_PRIMITIVE_H_

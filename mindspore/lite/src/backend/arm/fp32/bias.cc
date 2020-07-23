@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <vector>
 #include "src/backend/arm/fp32/bias.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"

@@ -23,6 +23,7 @@
 #include <vector>
 #include <set>
 #include <string>
+#include <utility>
 #include "utils/log_adapter.h"
 #include "tools/flag/option.h"
 #include "include/errorcode.h"
@@ -58,11 +59,11 @@ bool IsContain(const std::vector<T> &vec, T element) {
 }
 
 template <typename T>
-bool VectorErase(std::vector<T> &vec, T element) {
+bool VectorErase(std::vector<T> *vec, T element) {
   bool ret = false;
-  for (auto iter = vec.begin(); iter != vec.end();) {
+  for (auto iter = vec->begin(); iter != vec->end();) {
     if (*iter == element) {
-      iter = vec.erase(iter);
+      iter = vec->erase(iter);
       ret = true;
     } else {
       iter++;
@@ -72,14 +73,14 @@ bool VectorErase(std::vector<T> &vec, T element) {
 }
 
 template <typename T>
-bool VectorReplace(std::vector<T> &vec, T srcElement, T dstElement) {
+bool VectorReplace(std::vector<T> *vec, T srcElement, T dstElement) {
   bool ret = false;
-  for (auto iter = vec.begin(); iter != vec.end(); iter++) {
+  for (auto iter = vec->begin(); iter != vec->end(); iter++) {
     if (*iter == srcElement) {
-      if (!IsContain(vec, dstElement)) {
+      if (!IsContain(*vec, dstElement)) {
         *iter = std::move(dstElement);
       } else {
-        vec.erase(iter);
+        vec->erase(iter);
       }
       ret = true;
       break;
@@ -185,7 +186,7 @@ inline Option<bool> GenericParseValue(const std::string &value) {
 
   return Option<bool>(None());
 }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_COMMON_UTILS_H_

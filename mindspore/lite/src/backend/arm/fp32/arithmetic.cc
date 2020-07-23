@@ -46,7 +46,7 @@ int ArithmeticCPUKernel::Run() {
       MS_LOG(ERROR) << "broadcasting_run function is nullptr!";
       return RET_ERROR;
     }
-    // TODO alloc from alloctor
+    // todo alloc from alloctor
     auto tile_data0 = new float[element_num];
     auto tile_data1 = new float[element_num];
     int ret = arithmetic_broadcast_run_(input0_data, input1_data1, tile_data0, tile_data1, output_data, element_num,

@@ -57,7 +57,7 @@ static const char CALIB_NORM[] = "NORM";
 static const int32_t DIM_DEFAULT_SIZE = 4;
 
 static const schema::Format DEFAULT_FORMAT = schema::Format_NCHW;
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_COMMON_COMMON_H_

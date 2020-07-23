@@ -78,7 +78,7 @@ class ArithmeticSelfCPUKernel : public LiteKernel {
       default:
         break;
     }
-    arithmeticSelfParameter_ = (ArithmeticSelfParameter *)parameter;
+    arithmeticSelfParameter_ = reinterpret_cast<ArithmeticSelfParameter *>(parameter);
   }
   ~ArithmeticSelfCPUKernel() override = default;
 

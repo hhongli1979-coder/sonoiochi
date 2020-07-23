@@ -35,7 +35,7 @@ std::vector<size_t> GetGraphInputNodes(const schema::MetaGraph *meta_graph);
 std::vector<size_t> GetGraphOutputNodes(const schema::MetaGraph *meta_graph);
 
 class OpNode {
-public:
+ public:
     explicit OpNode(const NODE_ID &nodeId) : id(nodeId) {}
     NODE_ID ID() { return id; };
     void AddInEdge(NODE_ID nodeId) { inEdges.insert(nodeId); }
@@ -43,7 +43,7 @@ public:
     std::unordered_set<NODE_ID> GetAllInEdges() { return inEdges; }
     std::unordered_set<NODE_ID> GetAllOutEdges() { return outEdges; }
 
-protected:
+ protected:
     NODE_ID id;
     std::unordered_set<NODE_ID> inEdges;
     std::unordered_set<NODE_ID> outEdges;
@@ -78,7 +78,7 @@ class OpGraph {
 template <typename NODE_T>
 int OpGraph<NODE_T>::Build(const schema::MetaGraph *subGraphDef) {
   if (subGraphDef == nullptr) {
-    //MS_LOGE("subGraphDef is nullptr");
+    // MS_LOGE("subGraphDef is nullptr");
     return RET_ERROR;
   }
 
@@ -90,12 +90,12 @@ int OpGraph<NODE_T>::Build(const schema::MetaGraph *subGraphDef) {
     auto opDef = opDefs->GetAs<schema::CNode>(i);
     auto node = AddNode(std::string(opDef->name()->c_str()));
     if (node == nullptr) {
-      //MS_LOGE("add srcNode failed,name %s", opDef->name()->c_str());
+      // MS_LOGE("add srcNode failed,name %s", opDef->name()->c_str());
       return RET_ERROR;
     }
     auto ret = AddEdge(opDef, opDefs);
     if (ret != RET_OK) {
-      //MS_LOGE("%s add edge failed. ret:%d", opDef->name()->c_str(), ret);
+      // MS_LOGE("%s add edge failed. ret:%d", opDef->name()->c_str(), ret);
       return RET_ERROR;
     }
   }
@@ -103,7 +103,8 @@ int OpGraph<NODE_T>::Build(const schema::MetaGraph *subGraphDef) {
   return RET_OK;
 }
 template <typename NODE_T>
-int OpGraph<NODE_T>::AddEdge(const schema::CNode *srcNodeDef, const flatbuffers::Vector<flatbuffers::Offset<schema::CNode>> *nodeDefs) {
+int OpGraph<NODE_T>::AddEdge(const schema::CNode *srcNodeDef,
+        const flatbuffers::Vector<flatbuffers::Offset<schema::CNode>> *nodeDefs) {
   MS_ASSERT(srcNodeDef != nullptr);
   MS_ASSERT(nodeDefs != nullptr);
   NODE_ID srcId = std::string(srcNodeDef->name()->c_str());
@@ -137,12 +138,12 @@ template <typename NODE_T>
 int OpGraph<NODE_T>::AddEdge(NODE_ID srcId, NODE_ID dstId) {
   auto srcNode = AddNode(srcId);
   if (srcNode == nullptr) {
-    //MS_LOGE("add srcNode failed");
+    // MS_LOGE("add srcNode failed");
     return RET_ERROR;
   }
   auto dstNode = AddNode(dstId);
   if (dstNode == nullptr) {
-    //MS_LOGE("add dstNode failed");
+    // MS_LOGE("add dstNode failed");
     return RET_ERROR;
   }
 
@@ -169,7 +170,7 @@ NODE_T *OpGraph<NODE_T>::AddNode(NODE_ID nodeId) {
   }
   node = new (std::nothrow) NODE_T(nodeId);
   if (node == nullptr) {
-    //MS_LOGE("new node failed");
+    // MS_LOGE("new node failed");
     return nullptr;
   }
   nodes[nodeId] = node;
@@ -242,7 +243,7 @@ OpGraph<NODE_T>::~OpGraph() {
   nodes.clear();
 }
 
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_COMMON_GRAPH_UTIL_H_

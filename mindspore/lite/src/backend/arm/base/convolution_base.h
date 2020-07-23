@@ -17,10 +17,10 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_CONVOLUTION_BASE_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_CONVOLUTION_BASE_H_
 
+#include <unistd.h>
 #include <vector>
 #include <string>
 #include <limits>
-#include <unistd.h>
 #ifdef ENABLE_ARM
 #include <arm_neon.h>
 #include <android/log.h>
@@ -42,8 +42,8 @@ class ConvolutionBaseCPUKernel : public LiteKernel {
                            const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
       : LiteKernel(parameter, inputs, outputs), ctx_(ctx), thread_count_(ctx->threadNum) {
     opParameter->thread_num_ = ctx->threadNum;
-    conv_param_ = ((ConvParameter *)opParameter);
-  };
+    conv_param_ = reinterpret_cast<ConvParameter *>(opParameter);
+  }
   ~ConvolutionBaseCPUKernel() override {
     if (bias_data_ != nullptr) {
       free(bias_data_);
@@ -69,7 +69,7 @@ class ConvolutionBaseCPUKernel : public LiteKernel {
 };
 void InitQuantParam(ConvParameter *conv_param);
 
-void CalculateOutActivationRange(uint8_t &out_min, uint8_t &out_max, ConvParameter *conv_param);
+void CalculateOutActivationRange(uint8_t *out_min, uint8_t *out_max, ConvParameter *conv_param);
 
 }  // namespace mindspore::kernel
 

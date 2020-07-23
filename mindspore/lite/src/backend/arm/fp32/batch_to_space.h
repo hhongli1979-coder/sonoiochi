@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_BATCH_TO_SPACE_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_BATCH_TO_SPACE_H_
 
+#include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 

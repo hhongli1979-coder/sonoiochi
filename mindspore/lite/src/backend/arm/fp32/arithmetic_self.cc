@@ -39,7 +39,7 @@ int ArithmeticSelfCPUKernel::ReSize() {
 }
 
 int ArithmeticSelfRuns(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto g_kernel = (ArithmeticSelfCPUKernel *)cdata;
+  auto g_kernel = reinterpret_cast<ArithmeticSelfCPUKernel *>(cdata);
   auto ret = g_kernel->DoArithmeticSelf(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "GatherNdRun error task_id[" << task_id << "] error_code[" << ret << "]";

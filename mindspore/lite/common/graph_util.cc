@@ -16,6 +16,7 @@
 
 #include <fstream>
 #include <sstream>
+#include <utility>
 #include "common/graph_util.h"
 #include "mindspore/lite/common/utils.h"
 #include "utils/log_adapter.h"
@@ -61,15 +62,15 @@ std::vector<size_t> GetGraphOutputNodes(const schema::MetaGraph *meta_graph) {
   return std::move(ret);
 }
 
-//NODE_ID OpNode::ID() { return id; }
+// NODE_ID OpNode::ID() { return id; }
 //
-//void OpNode::AddInEdge(NODE_ID nodeId) { inEdges.insert(nodeId); }
+// void OpNode::AddInEdge(NODE_ID nodeId) { inEdges.insert(nodeId); }
 //
-//void OpNode::AddOutEdge(NODE_ID nodeId) { outEdges.insert(nodeId); }
+// void OpNode::AddOutEdge(NODE_ID nodeId) { outEdges.insert(nodeId); }
 //
-//std::unordered_set<NODE_ID> OpNode::GetAllInEdges() { return inEdges; }
+// std::unordered_set<NODE_ID> OpNode::GetAllInEdges() { return inEdges; }
 //
-//std::unordered_set<NODE_ID> OpNode::GetAllOutEdges() { return outEdges; }
+// std::unordered_set<NODE_ID> OpNode::GetAllOutEdges() { return outEdges; }
 
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

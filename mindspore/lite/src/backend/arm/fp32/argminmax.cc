@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <vector>
 #include "src/backend/arm/fp32/argminmax.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
@@ -98,3 +99,4 @@ kernel::LiteKernel *CpuArgMinMaxFp32KernelCreator(const std::vector<tensor::Tens
 REG_KERNEL(kCPU, PrimitiveType_ArgMax, CpuArgMinMaxFp32KernelCreator)
 REG_KERNEL(kCPU, PrimitiveType_ArgMin, CpuArgMinMaxFp32KernelCreator)
 }  // namespace mindspore::kernel
+

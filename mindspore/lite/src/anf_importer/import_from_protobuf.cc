@@ -14,11 +14,13 @@
  * limitations under the License.
  */
 
-#include "import_from_protobuf.h"
+#include "src/anf_importer/import_from_protobuf.h"
 #include <fcntl.h>
 #include <unistd.h>
 #include <functional>
 #include <map>
+#include <stack>
+#include <unordered_map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -55,16 +57,23 @@ static std::map<std::string, ParseForm> kParseTypeSwitchMap{
         {"type", FORM_PARSE_TYPE}, {"scalar", FORM_PARSE_SCALAR}, {"tensor", FORM_PARSE_TENSOR}};
 
 static std::unordered_map<int, TypeId> kDefaultValueSwitchMap{
-        {onnx::TensorProto_DataType_BOOL, kNumberTypeBool},     {onnx::TensorProto_DataType_INT8, kNumberTypeInt8},
-        {onnx::TensorProto_DataType_INT16, kNumberTypeInt16},   {onnx::TensorProto_DataType_INT32, kNumberTypeInt32},
-        {onnx::TensorProto_DataType_INT64, kNumberTypeInt64},   {onnx::TensorProto_DataType_UINT8, kNumberTypeUInt8},
-        {onnx::TensorProto_DataType_UINT16, kNumberTypeUInt16}, {onnx::TensorProto_DataType_UINT32, kNumberTypeUInt32},
-        {onnx::TensorProto_DataType_UINT64, kNumberTypeUInt64}, {onnx::TensorProto_DataType_FLOAT16, kNumberTypeFloat16},
-        {onnx::TensorProto_DataType_FLOAT, kNumberTypeFloat32}, {onnx::TensorProto_DataType_DOUBLE, kNumberTypeFloat64},
+        {onnx::TensorProto_DataType_BOOL, kNumberTypeBool},
+        {onnx::TensorProto_DataType_INT8, kNumberTypeInt8},
+        {onnx::TensorProto_DataType_INT16, kNumberTypeInt16},
+        {onnx::TensorProto_DataType_INT32, kNumberTypeInt32},
+        {onnx::TensorProto_DataType_INT64, kNumberTypeInt64},
+        {onnx::TensorProto_DataType_UINT8, kNumberTypeUInt8},
+        {onnx::TensorProto_DataType_UINT16, kNumberTypeUInt16},
+        {onnx::TensorProto_DataType_UINT32, kNumberTypeUInt32},
+        {onnx::TensorProto_DataType_UINT64, kNumberTypeUInt64},
+        {onnx::TensorProto_DataType_FLOAT16, kNumberTypeFloat16},
+        {onnx::TensorProto_DataType_FLOAT, kNumberTypeFloat32},
+        {onnx::TensorProto_DataType_DOUBLE, kNumberTypeFloat64},
         {onnx::TensorProto_DataType_STRING, kObjectTypeString},
 };
 
-std::shared_ptr<ValueTuple> ParserScalarAttrValue(const std::string &attr_name, const std::unordered_map <string, ValuePtr> &kv) {
+std::shared_ptr<ValueTuple> ParserScalarAttrValue(const std::string &attr_name,
+                const std::unordered_map <string, ValuePtr> &kv) {
     std::string str = attr_name;
     auto replace = [&](const string &orgStr, const string &newStr) {
         std::string::size_type pos(0);
@@ -95,9 +104,9 @@ std::shared_ptr<ValueTuple> ParserScalarAttrValue(const std::string &attr_name, 
             }
             // pop "["
             rules.pop();
-            //make tuple for names
+            // make tuple for names
             std::string res = "dummy";
-            //make tuple for values
+            // make tuple for values
             reverse(vec.begin(), vec.end());
             auto vt = std::make_shared<ValueTuple>(vec);
             if (rules.empty() && value.empty()) {
@@ -121,7 +130,8 @@ std::shared_ptr<ValueTuple> ParserScalarAttrValue(const std::string &attr_name, 
     return {};
 }
 
-std::shared_ptr <abstract::AbstractTuple> ParserAttrShape(const std::string &attr_name, const std::unordered_map <string, abstract::AbstractBasePtr> &kv) {
+std::shared_ptr <abstract::AbstractTuple> ParserAttrShape(const std::string &attr_name,
+                const std::unordered_map <string, abstract::AbstractBasePtr> &kv) {
     std::string str = attr_name;
     auto replace = [&](const string &orgStr, const string &newStr) {
         std::string::size_type pos(0);
@@ -152,9 +162,9 @@ std::shared_ptr <abstract::AbstractTuple> ParserAttrShape(const std::string &att
             }
             // pop "["
             rules.pop();
-            //make tuple for names
+            // make tuple for names
             std::string res = "dummy";
-            //make tuple for values
+            // make tuple for values
             reverse(vec.begin(), vec.end());
             auto vt = std::make_shared<abstract::AbstractTuple>(vec);
             if (rules.empty() && value.empty()) {
@@ -200,11 +210,11 @@ if (attr_value_vec.size() == 1) {                                               
 ValuePtr ParseAttrInScalar_##type##_##valuetype(const onnx::TensorProto &attr_tensor) {                 \
 if (attr_tensor.type##_data_size() == 1) {                                                        \
   auto value = static_cast<valuetype>(attr_tensor.type##_data(0));                                \
-  return MakeValue<valuetype>(value);                                                              \
+  return MakeValue<valuetype>(value);                                                             \
 } else {                                                                                          \
-   MS_LOG(ERROR) << "size of scalar tensor doesn't equal 1!";                                     \
-}                                                                                                  \
-return{};                                                                                          \
+  MS_LOG(ERROR) << "size of scalar tensor doesn't equal 1!";                                      \
+}                                                                                                 \
+return{};                                                                                         \
 }
 
 PARSE_ONNXATTR_IN_SCALAR_FORM(double, double)
@@ -215,7 +225,8 @@ PARSE_ONNXATTR_IN_SCALAR_FORM(int32, bool)
 PARSE_ONNXATTR_IN_SCALAR_FORM(int64, int64)
 PARSE_ONNXATTR_IN_SCALAR_FORM(uint64, uint64)
 
-bool AnfImporterFromProtobuf::BuildParameterForFuncGraph(const ParameterPtr &node, const onnx::ValueInfoProto &value_proto) {
+bool AnfImporterFromProtobuf::BuildParameterForFuncGraph(const ParameterPtr &node,
+                const onnx::ValueInfoProto &value_proto) {
   MS_EXCEPTION_IF_NULL(node);
   if (!value_proto.has_type() || !value_proto.has_name()) {
     MS_LOG(ERROR) << "onnx ValueInfoProto has no type or name! ";
@@ -354,7 +365,7 @@ bool AnfImporterFromProtobuf::GetAttrValueForCNode(const PrimitivePtr &prim, con
   }
   const std::string &ref_attr_name = attr_proto.ref_attr_name();
   string type;
-  std::size_t pos(0) ;
+  std::size_t pos(0);
   if ((pos = ref_attr_name.find("scalar:")) != std::string::npos) {
       type = ref_attr_name.substr(pos, string("scalar:").length()-1);
   } else if ((pos = ref_attr_name.find("type：")) != std::string::npos) {
@@ -363,7 +374,7 @@ bool AnfImporterFromProtobuf::GetAttrValueForCNode(const PrimitivePtr &prim, con
       type = ref_attr_name.substr(pos, string("tensor：").length()-1);
   }
   std::unordered_map <std::string, ValuePtr> kv;
-  for(int i=0; i<attr_proto.tensors_size(); i++) {
+  for (int i = 0; i < attr_proto.tensors_size(); i++) {
       const onnx::TensorProto &attr_tensor = attr_proto.tensors(i);
       switch (kParseTypeSwitchMap[type]) {
           case FORM_PARSE_TYPE: {
@@ -382,8 +393,8 @@ bool AnfImporterFromProtobuf::GetAttrValueForCNode(const PrimitivePtr &prim, con
               return false;
       }
   }
-  if(kParseTypeSwitchMap[type] == FORM_PARSE_SCALAR) {
-    if(kv.size() == 1) {
+  if (kParseTypeSwitchMap[type] == FORM_PARSE_SCALAR) {
+    if (kv.size() == 1) {
       std::unordered_map<std::string, ValuePtr>::iterator iter = kv.begin();
       prim->AddAttr(attr_name, iter->second);
     } else {
@@ -543,9 +554,10 @@ bool AnfImporterFromProtobuf::BuildValueNodeForFuncGraph(const onnx::NodeProto &
   return GetAttrValueForValueNode(value_node_name, attr_proto);
 }
 
-std::unordered_map<std::string, abstract::AbstractBasePtr> AnfImporterFromProtobuf::GetAbstractForCNode(const onnx::AttributeProto &attr_proto) {
+std::unordered_map<std::string, abstract::AbstractBasePtr>
+  AnfImporterFromProtobuf::GetAbstractForCNode(const onnx::AttributeProto &attr_proto) {
   std::unordered_map<std::string, abstract::AbstractBasePtr> kv;
-  for(int i=0; i<attr_proto.tensors_size(); i++) {
+  for (int i = 0; i < attr_proto.tensors_size(); i++) {
     std::vector<int> shape_vec;
     const onnx::TensorProto &attr_tensor = attr_proto.tensors(i);
     for (int j = 0; j < attr_tensor.dims_size(); ++j) {
@@ -608,7 +620,7 @@ CNodePtr AnfImporterFromProtobuf::BuildCNodeForFuncGraph(const FuncGraphPtr &out
       elem.push_back(cnode_ptr->input(index)->abstract());
     }
     cnode_ptr->set_abstract(std::make_shared<abstract::AbstractTuple>(elem));
-  } else if (1 == kv.size()){
+  } else if (1 == kv.size()) {
     std::unordered_map<std::string, abstract::AbstractBasePtr>::iterator iter = kv.begin();
     cnode_ptr->set_abstract(iter->second);
   } else {
@@ -621,8 +633,8 @@ CNodePtr AnfImporterFromProtobuf::BuildCNodeForFuncGraph(const FuncGraphPtr &out
   return cnode_ptr;
 }
 
-bool AnfImporterFromProtobuf::BuildReturnForFuncGraph(const FuncGraphPtr &outputFuncGraph, const onnx::GraphProto &importProto,
-                                            const CNodePtr &cnode_ptr) {
+bool AnfImporterFromProtobuf::BuildReturnForFuncGraph(const FuncGraphPtr &outputFuncGraph,
+                const onnx::GraphProto &importProto, const CNodePtr &cnode_ptr) {
   MS_EXCEPTION_IF_NULL(outputFuncGraph);
   MS_EXCEPTION_IF_NULL(cnode_ptr);
   std::vector<AnfNodePtr> inputs;
@@ -670,7 +682,8 @@ bool AnfImporterFromProtobuf::BuildReturnForFuncGraph(const FuncGraphPtr &output
   return true;
 }
 
-bool AnfImporterFromProtobuf::ImportNodesForGraph(const FuncGraphPtr &outputFuncGraph, const onnx::GraphProto &importProto) {
+bool AnfImporterFromProtobuf::ImportNodesForGraph(const FuncGraphPtr &outputFuncGraph,
+                const onnx::GraphProto &importProto) {
   MS_EXCEPTION_IF_NULL(outputFuncGraph);
   MS_LOG(INFO) << "The CNdoe size : " << importProto.node_size();
   CNodePtr cnode_ptr = nullptr;
@@ -773,4 +786,4 @@ onnx::ModelProto *AnfImporterFromProtobuf::ReadOnnxFromBinary(const std::string 
 }
 
 FuncGraphPtr AnfImporterFromProtobuf::GetResult() { return this->func_graph_; }
-}
+}  // namespace mindspore::lite
