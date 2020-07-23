@@ -61,9 +61,10 @@ class ImageGradients(Cell):
     """
     def __init__(self):
         super(ImageGradients, self).__init__()
+        self.name = str(self.cls_name)
 
     def construct(self, images):
-        check = _check_input_4d(F.shape(images), "images", self.cls_name)
+        check = _check_input_4d(F.shape(images), "images", self.name)
         images = F.depend(images, check)
         batch_size, depth, height, width = P.Shape()(images)
         dy = images[:, :, 1:, :] - images[:, :, :height - 1, :]
@@ -213,10 +214,11 @@ class SSIM(Cell):
         self.conv.weight.requires_grad = False
         self.reduce_mean = P.ReduceMean()
         self.concat = P.Concat(axis=1)
+        self.name = str(self.cls_name)
 
     def construct(self, img1, img2):
-        _check_input_dtype(F.dtype(img1), "img1", [mstype.float32, mstype.float16], self.cls_name)
-        _check_input_filter_size(F.shape(img1), "img1", self.filter_size, self.cls_name)
+        _check_input_dtype(F.dtype(img1), "img1", [mstype.float32, mstype.float16], self.name)
+        _check_input_filter_size(F.shape(img1), "img1", self.filter_size, self.name)
         P.SameTypeShape()(img1, img2)
         max_val = _convert_img_dtype_to_float32(self.max_val, self.max_val)
         img1 = _convert_img_dtype_to_float32(img1, self.max_val)
@@ -364,10 +366,11 @@ class PSNR(Cell):
         validator.check_value_type('max_val', max_val, [int, float], self.cls_name)
         validator.check_number('max_val', max_val, 0.0, Rel.GT, self.cls_name)
         self.max_val = max_val
+        self.name = str(self.cls_name)
 
     def construct(self, img1, img2):
-        _check_input_4d(F.shape(img1), "img1", self.cls_name)
-        _check_input_4d(F.shape(img2), "img2", self.cls_name)
+        _check_input_4d(F.shape(img1), "img1", self.name)
+        _check_input_4d(F.shape(img2), "img2", self.name)
         P.SameTypeShape()(img1, img2)
         max_val = _convert_img_dtype_to_float32(self.max_val, self.max_val)
         img1 = _convert_img_dtype_to_float32(img1, self.max_val)

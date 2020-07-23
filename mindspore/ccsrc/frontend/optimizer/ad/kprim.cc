@@ -143,16 +143,21 @@ FuncGraphPtr KPrim::KPrimitive(const ValueNodePtr &value_node, const pipeline::R
   return expanded_fg;
 }
 
-AnfNodePtr KPrim::BuildOutput(const FuncGraphPtr &bprop_fg) {
+AnfNodePtr KPrim::BuildOutput(const FuncGraphPtr &bprop_fg, bool cell_bprop) {
+  std::vector<AnfNodePtr> args;
+  args.push_back(NewValueNode(prim::kPrimMakeTuple));
+  args.push_back(NewValueNode(newenv));
+  if (cell_bprop) {
+    auto empty_dict = NewCNode(
+      {NewValueNode(prim::kPrimMakeParamDict), NewValueNode(std::make_shared<ValueTuple>(std::vector<ValuePtr>()))},
+      bprop_fg);
+    args.push_back(empty_dict);
+  }
   // bprop_fg has been checked in caller
   if (IsPrimitiveCNode(bprop_fg->output(), prim::kPrimMakeTuple)) {
     // Set bprop output as (env, dx, dy, dz, ...)
     auto cbprop = bprop_fg->output()->cast<CNodePtr>();
     auto &inputs = cbprop->inputs();
-
-    std::vector<AnfNodePtr> args;
-    args.push_back(NewValueNode(prim::kPrimMakeTuple));
-    args.push_back(NewValueNode(newenv));
     (void)args.insert(args.end(), inputs.begin() + 1, inputs.end());
     return NewCNode(args, bprop_fg);
   }
@@ -160,7 +165,7 @@ AnfNodePtr KPrim::BuildOutput(const FuncGraphPtr &bprop_fg) {
   // Set bprop output as (env, dx)
   std::string model_name("mindspore.ops.composite.multitype_ops.add_impl");
   std::string python_ops("_tuple_add");
-  auto tuple = NewCNode({NewValueNode(prim::kPrimMakeTuple), NewValueNode(newenv)}, bprop_fg);
+  auto tuple = NewCNode(args, bprop_fg);
   return NewCNode({NewValueNode(prim::GetPythonOps(python_ops, model_name)), tuple, bprop_fg->output()}, bprop_fg);
 }
 
@@ -190,7 +195,10 @@ void KPrim::CheckBprop(const FuncGraphPtr &bprop_fg, const string &prim_to_check
   if (!check_bprop_flag) {
     return;
   }
-
+  static std::set<std::string> white_list = {"cell_getattr", "param_dict_get_item"};
+  if (white_list.find(prim_to_check) != white_list.end()) {
+    return;
+  }
   // bprop_fg has been checked in caller
   auto check_bprop_class = prim::GetPythonOps("CheckBprop", "mindspore.ops.operations.other_ops");
   MS_EXCEPTION_IF_NULL(check_bprop_class);
@@ -213,7 +221,8 @@ void KPrim::CheckBprop(const FuncGraphPtr &bprop_fg, const string &prim_to_check
 FuncGraphPtr KPrim::KUserDefinedCellBprop(const FuncGraphPtr bprop_fg) {
   MS_EXCEPTION_IF_NULL(bprop_fg);
   auto fprop_fg = bprop_fg->transforms().find("primal")->second.func_graph();
-  auto expanded_fg = BpropToK(fprop_fg, bprop_fg);
+  // add empty parameter dict for cell bprop
+  auto expanded_fg = BpropToK(fprop_fg, bprop_fg, true);
   if (expanded_fg == nullptr) {
     MS_LOG(EXCEPTION) << "Failed convert " << fprop_fg->ToString()
                       << " Cell bprop function to K expanded func graph. NodeInfo: "

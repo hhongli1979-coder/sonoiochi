@@ -17,7 +17,7 @@
  */
 
 #include "frontend/optimizer/clean.h"
-#include <map>
+#include <unordered_map>
 #include <string>
 #include <vector>
 #include <algorithm>
@@ -25,6 +25,8 @@
 #include "./common.h"
 #include "debug/trace.h"
 #include "frontend/operator/composite/composite.h"
+#include "ir/cell.h"
+#include "utils/profile.h"
 
 namespace mindspore {
 /* namespace to support opt */
@@ -37,6 +39,8 @@ using mindspore::abstract::AbstractList;
 using mindspore::abstract::AbstractScalar;
 using mindspore::abstract::AbstractTuple;
 using mindspore::abstract::AbstractUndetermined;
+
+CellPtr ConvertListInCellNode(const CellPtr &cell, int depth);
 
 static AbstractBasePtr Reabs(const AbstractBasePtr &t) {
   if (t == nullptr) {
@@ -307,8 +311,8 @@ AnfNodePtr EraseExtractKeywordArg(const CNodePtr &node) {
   return inputs[2];
 }
 
-ValueTuplePtr ConvertValueListToValueTuple(const ValueListPtr &value_list, int depth) {
-  const int DEPTH_MAX = 5;
+ValueTuplePtr ConvertValueListToValueTuple(const ValueSequeuePtr &value_list, int depth) {
+  const int DEPTH_MAX = 30;
   if (depth > DEPTH_MAX) {
     MS_LOG(EXCEPTION) << "List nesting is not allowed more than 5 levels.";
   }
@@ -316,7 +320,11 @@ ValueTuplePtr ConvertValueListToValueTuple(const ValueListPtr &value_list, int d
   for (const auto &it : value_list->value()) {
     ValuePtr value = nullptr;
     if (it->isa<ValueList>()) {
-      value = ConvertValueListToValueTuple(it->cast<ValueListPtr>(), depth + 1);
+      value = ConvertValueListToValueTuple(it->cast<ValueSequeuePtr>(), depth + 1);
+    } else if (it->isa<Cell>()) {
+      auto cell = it->cast<CellPtr>();
+      cell = ConvertListInCellNode(cell, depth + 1);
+      value = cell;
     } else {
       value = it;
     }
@@ -334,6 +342,45 @@ AnfNodePtr ConvertValueListNodeToValueTupleNode(const ValueNodePtr &node) {
   return std::make_shared<ValueNode>(ConvertValueListToValueTuple(value_list, depth));
 }
 
+CellPtr ConvertListInCellNode(const CellPtr &cell, int depth = 0) {
+  const int DEPTH_MAX = 30;
+  if (depth > DEPTH_MAX) {
+    MS_LOG(EXCEPTION) << "Cell nesting is not allowed more than 30 levels.";
+  }
+  ++depth;
+  std::unordered_map<std::string, ValuePtr> attrs_new;
+  for (auto &attr : cell->attrs()) {
+    attrs_new[attr.first] = attr.second;
+    if (attr.second->isa<Cell>()) {
+      attrs_new[attr.first] = ConvertListInCellNode(attr.second->cast<CellPtr>(), depth);
+    } else if (attr.second->isa<ValueList>()) {
+      // For CellList or CellSequence.
+      auto list = attr.second->cast<ValueListPtr>();
+      if (list->size() == 0 || !list->value()[0]->isa<Cell>()) {
+        continue;
+      }
+      attrs_new[attr.first] = ConvertValueListToValueTuple(attr.second->cast<ValueSequeuePtr>(), depth);
+      MS_LOG(DEBUG) << "Convert list in cell " << attr.first << ", " << attr.second->ToString();
+    } else if (attr.second->isa<Ref>()) {
+      // For Parameter.
+      attrs_new[attr.first] = attr.second;
+    } else if (attr.second->isa<ValueTuple>()) {
+      // For Parameter tuple, Cell tuple
+      auto list = attr.second->cast<ValueTuplePtr>();
+      if (list->size() == 0 || !(list->value()[0]->isa<Ref>() || list->value()[0]->isa<Cell>())) {
+        continue;
+      }
+      if (list->value()[0]->isa<Cell>()) {
+        attrs_new[attr.first] = ConvertValueListToValueTuple(attr.second->cast<ValueSequeuePtr>(), depth);
+      } else {
+        attrs_new[attr.first] = attr.second;
+      }
+    }
+  }
+  cell->set_attrs(attrs_new);
+  return cell;
+}
+
 // Convert class to Tuple
 // Convert getattr to getitem
 // Convert make_record to make_tuple
@@ -342,7 +389,6 @@ bool SimplifyDataStructures(const FuncGraphPtr &root, const FuncGraphManagerPtr 
   manager->AddFuncGraph(root);
 
   bool changed = false;
-
   // Since `manager->Replace(...);` will modify member `all_nodes_`, so `all_node` can't be a ref var
   AnfNodeSet all_node = manager->all_nodes();
   for (auto &node : all_node) {
@@ -409,6 +455,13 @@ bool CleanList(const FuncGraphPtr &root, const FuncGraphManagerPtr &manager) {
       new_node = ConvertListSetItemToTupleSetItem(cnode);
     } else if (IsValueNode<ValueList>(node)) {
       new_node = ConvertValueListNodeToValueTupleNode(node->cast<ValueNodePtr>());
+    } else if (IsValueNode<Cell>(node)) {
+      auto cell = GetValueNode<CellPtr>(node);
+      cell = ConvertListInCellNode(cell);
+      new_node = NewValueNode(cell);
+      new_node->set_abstract(node->abstract());
+      (void)manager->Replace(node, new_node);
+      new_node = nullptr;
     }
 
     if (new_node != nullptr) {
@@ -418,7 +471,6 @@ bool CleanList(const FuncGraphPtr &root, const FuncGraphManagerPtr &manager) {
       changed = true;
     }
   }
-
   for (auto &node : manager->all_nodes()) {
     auto ret = AdaptAbs(node->abstract());
     if (ret) {
@@ -426,6 +478,11 @@ bool CleanList(const FuncGraphPtr &root, const FuncGraphManagerPtr &manager) {
                     << ret->ToString();
       node->set_abstract(ret);
       changed = true;
+    }
+    if (IsValueNode<Cell>(node)) {
+      auto cell = GetValueNode<CellPtr>(node);
+      ret = cell->ToAbstract();
+      node->set_abstract(ret);
     }
   }
   return changed;

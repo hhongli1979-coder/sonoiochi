@@ -39,6 +39,20 @@ abstract::AbstractBasePtr RefKey::ToAbstract() {
   return refkey;
 }
 
+abstract::AbstractBasePtr Ref::ToAbstract() {
+  auto refkey = std::make_shared<abstract::AbstractRefKey>();
+  refkey->set_value(std::make_shared<RefKey>(tag_));
+  abstract::AbstractBasePtr refed = nullptr;
+  if (type_->isa<TensorType>()) {
+    refed = std::make_shared<abstract::AbstractTensor>(type_->cast<TensorTypePtr>()->element(), shape_);
+  } else {
+    refed = std::make_shared<abstract::AbstractNone>();
+  }
+  auto ref = std::make_shared<abstract::AbstractRef>(refkey, refed);
+  ref->set_value(shared_from_base<Value>());
+  return ref;
+}
+
 abstract::AbstractBasePtr AnyValue::ToAbstract() { return std::make_shared<abstract::AbstractScalar>(); }
 
 abstract::AbstractBasePtr ValueTuple::ToAbstract() {

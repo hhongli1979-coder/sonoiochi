@@ -138,7 +138,7 @@ class GradOperation : public MetaFuncGraph {
   ~GradOperation() override = default;
   MS_DECLARE_PARENT(GradOperation, MetaFuncGraph)
 
-  FuncGraphPtr GetGrad(AnfNodePtr ptrNode, const AnfNodePtr &weights, const std::vector<AnfNodePtr> &ptrParams,
+  FuncGraphPtr GetGrad(AnfNodePtr node, const AnfNodePtr &weights, const FuncGraphPtr &target_graph,
                        const std::vector<AnfNodePtr> &args = {}, bool applyJ = false);
   FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) override;
   bool sens_param() const { return sens_param_; }
@@ -147,8 +147,9 @@ class GradOperation : public MetaFuncGraph {
   bool sens_param_;
 
  private:
-  void doGetGrad(const FuncGraphPtr &func_graph, AnfNodePtr ptrOut, AnfNodePtr ptrBprop, AnfNodePtr weights,
-                 ValueNodePtr opsTupleItem);
+  void doGetGrad(const FuncGraphPtr &func_graph, AnfNodePtr out, AnfNodePtr args, AnfNodePtr ptr_bprop,
+                 AnfNodePtr weights, AnfNodePtr node_tuple_get_item);
+  bool is_cell_{false};
 };
 using GradOperationPtr = std::shared_ptr<GradOperation>;
 

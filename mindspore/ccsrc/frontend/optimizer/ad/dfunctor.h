@@ -137,8 +137,8 @@ class KPrim {
   FuncGraphPtr BpropCut(const ValueNodePtr &value_node, const pipeline::ResourceBasePtr &resources);
   // Given a bprop rule, do the K mapping.
   template <typename T>
-  FuncGraphPtr BpropToK(const T &primal, const FuncGraphPtr &bprop_g);
-  AnfNodePtr BuildOutput(const FuncGraphPtr &bprop_fg);
+  FuncGraphPtr BpropToK(const T &primal, const FuncGraphPtr &bprop_g, bool cell_bprop = false);
+  AnfNodePtr BuildOutput(const FuncGraphPtr &bprop_fg, bool cell_bprop = false);
   void TransformArgs(const FuncGraphManagerPtr &mng, const FuncGraphPtr &bprop_fg, const FuncGraphPtr &outer,
                      std::vector<AnfNodePtr> *const transf_args);
   void CheckBprop(const FuncGraphPtr &bprop_fg, const string &prim_to_check);
@@ -148,7 +148,7 @@ class KPrim {
 };
 
 template <typename T>
-FuncGraphPtr KPrim::BpropToK(const T &primal, const FuncGraphPtr &bprop_fg) {
+FuncGraphPtr KPrim::BpropToK(const T &primal, const FuncGraphPtr &bprop_fg, bool cell_bprop) {
   MS_EXCEPTION_IF_NULL(primal);
   MS_EXCEPTION_IF_NULL(bprop_fg);
   CheckBprop(bprop_fg, primal->ToString());
@@ -162,7 +162,7 @@ FuncGraphPtr KPrim::BpropToK(const T &primal, const FuncGraphPtr &bprop_fg) {
   cloned_bprop_fg->debug_info()->set_name("");
   cloned_bprop_fg->debug_info()->set_trace_info(std::make_shared<TraceGradBprop>(debug_info));
 
-  AnfNodePtr bout = BuildOutput(cloned_bprop_fg);
+  AnfNodePtr bout = BuildOutput(cloned_bprop_fg, cell_bprop);
   cloned_bprop_fg->set_output(bout);
 
   TraceManager::DebugTrace(std::make_shared<TraceGradFprop>(debug_info));

@@ -15,7 +15,7 @@
 
 """bprop primitives"""
 from .. import functional as F
-from ..composite import multitype_ops as C
+from .. import composite as C
 from .grad_base import bprops
 
 # Unused parameters are placeholders.
@@ -133,17 +133,16 @@ def bprop_make_ref(key, x, y, out, dout):
     """Backpropagator for primitive `make_ref`."""
     return (C.zeros_like(key), dout, C.zeros_like(y))
 
-
 @bprops.register("get_ref_value")
 def bprop_get_ref_value(x, out, dout):
     """Backpropagator for primitive `get_ref_value`."""
-    return (dout,)
+    return F.make_tuple_no_sig(F.make_ref(F.get_ref_key(x), dout))
 
 
 @bprops.register("get_ref_key")
 def bprop_get_ref_key(x, out, dout):
     """Backpropagator for primitive `get_ref_key`."""
-    return (C.zeros_like(x),)
+    return F.make_tuple_no_sig(F.make_ref(out, C.zeros_like(x)))
 
 
 @bprops.register("scalar_to_array")
@@ -252,3 +251,9 @@ def _fprop_switch_layer(index, layers):
     def _bprop_switch_layer(dout):
         return dout, C.zeros_like(index), ()
     return F.switch_layer(index, layers), _bprop_switch_layer
+
+
+@bprops.register("cell_getattr")
+def bprop_cell_getattr(cell, key, out, dout):
+    """Backpropagator for primitive `cell_getattr`."""
+    return (F.make_param_dict(dout), key)

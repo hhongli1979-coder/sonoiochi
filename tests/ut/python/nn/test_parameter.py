@@ -71,18 +71,19 @@ def test_parameter_init_illegal():
         Parameter(data_bool, name=data_str)
 
     # test name
-    Parameter(tensor, name=data_none)
-    with pytest.raises(ValueError):
+    with pytest.raises(TypeError):
+        Parameter(tensor, name=data_none)
+    with pytest.raises(TypeError):
         Parameter(tensor, name=dat)
-    with pytest.raises(ValueError):
+    with pytest.raises(TypeError):
         Parameter(tensor, name=tensor)
-    with pytest.raises(ValueError):
+    with pytest.raises(TypeError):
         Parameter(tensor, name=data_bool)
-    with pytest.raises(ValueError):
+    with pytest.raises(TypeError):
         Parameter(tensor, name=data_int)
-    with pytest.raises(ValueError):
+    with pytest.raises(TypeError):
         Parameter(tensor, name=data_list)
-    with pytest.raises(ValueError):
+    with pytest.raises(TypeError):
         Parameter(tensor, name=data_tuple)
 
     Parameter(tensor, name=data_str, requires_grad=data_bool)

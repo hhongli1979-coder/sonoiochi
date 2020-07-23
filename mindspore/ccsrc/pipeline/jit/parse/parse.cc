@@ -30,6 +30,7 @@
 #include "frontend/operator/composite/composite.h"
 #include "utils/context/ms_context.h"
 #include "debug/trace.h"
+#include "ir/param_value.h"
 
 namespace mindspore {
 namespace parse {
@@ -131,6 +132,58 @@ void Parser::CleanParserResource() {
   ScopeManager::GetInstance().ClearScope();
 }
 
+void AppendParameterObj(const FuncGraphPtr &func_graph, const py::object &obj, std::vector<AnfNodePtr> *ref_nodes) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+
+  // parameter object should not be none
+  if (py::isinstance<py::none>(obj)) {
+    MS_LOG(EXCEPTION) << "Parameter error: because obj is none.";
+  }
+
+  // get the parameter name from parameter object
+  auto name_attr = python_adapter::GetPyObjAttr(obj, "name");
+  if (name_attr.is_none()) {
+    MS_LOG(EXCEPTION) << "Parameter object should have name attribute";
+  }
+
+  std::string param_name = py::cast<std::string>(name_attr);
+  auto top_graph = func_graph;
+  // if the parameter node has been created , return it
+  AnfNodePtr para_node = nullptr;
+  for (auto param : top_graph->parameters()) {
+    auto param_node = dyn_cast<Parameter>(param);
+    if (param_node != nullptr && param_node->name() == param_name) {
+      para_node = param;
+      break;
+    }
+  }
+  if (para_node == nullptr) {
+    ParameterPtr node = top_graph->AddWeightParameter(param_name);
+    auto param_value = py::cast<ParamValuePtr>(obj.attr("_value"));
+    node->set_default_param(param_value);
+    // set_abstract for parameter
+    ValuePtr value = param_value->value();
+    constexpr bool broaden = true;
+    node->set_abstract(abstract::FromValue(value, broaden));
+    para_node = node;
+  }
+
+  AnfNodePtr make_ref = NewValueNode(prim::kPrimMakeRef);
+  AnfNodePtr ref_key = NewValueNode(std::make_shared<RefKey>(param_name));
+  AnfNodePtr ref_node = func_graph->NewCNode({make_ref, ref_key, para_node});
+  ref_nodes->push_back(ref_node);
+}
+
+CNodePtr MakeParamDict(const FuncGraphPtr &top_graph, const py::object &cell) {
+  auto params = py::list(cell.attr("get_parameters")()).cast<std::vector<py::object>>();
+  std::vector<AnfNodePtr> ref_nodes = {NewValueNode(prim::kPrimMakeTuple)};
+  for (size_t i = 0; i < params.size(); i++) {
+    AppendParameterObj(top_graph, params[i], &ref_nodes);
+  }
+  auto refs_tuple = top_graph->NewCNode(ref_nodes);
+  return top_graph->NewCNode({NewValueNode(prim::kPrimMakeParamDict), refs_tuple});
+}
+
 FuncGraphPtr Parser::ParseFuncGraph() {
   // get ast FunctionDef node
   py::object node = ast_->GetAstNode();
@@ -143,7 +196,9 @@ FuncGraphPtr Parser::ParseFuncGraph() {
   RemoveUnnecessaryPhis();
 
   MS_EXCEPTION_IF_NULL(pFnBlock);
-  return pFnBlock->func_graph();
+  auto func_graph = pFnBlock->func_graph();
+  // when parsing the top graph of construct, save the top graph
+  return func_graph;
 }
 
 void Parser::GenerateArgsNodeForFunction(const FunctionBlockPtr &block, const py::object &fn_node) {
@@ -161,11 +216,6 @@ void Parser::GenerateArgsNodeForFunction(const FunctionBlockPtr &block, const py
   py::list args = ast_->GetArgs(fn_node);
   for (std::size_t i = 0; i < args.size(); i++) {
     std::string arg_name = py::cast<std::string>(args[i].attr("arg"));
-    if (ast()->target_type() == PARSE_TARGET_OBJECT_INSTANCE) {
-      if (arg_name == "self") {
-        continue;
-      }
-    }
     TraceManager::DebugTrace(GetLocation(args[i]));
     auto para_node = std::make_shared<Parameter>(block->func_graph());
     MS_EXCEPTION_IF_NULL(para_node);
@@ -173,8 +223,8 @@ void Parser::GenerateArgsNodeForFunction(const FunctionBlockPtr &block, const py
     para_node->set_name(arg_name);
     para_node->debug_info()->set_name(arg_name);
     block->func_graph()->add_parameter(para_node);
-    AnfNodePtr para_after_cast = GetMixedPrecisionCastHelp(block->func_graph(), para_node);
-    block->WriteVariable(arg_name, para_after_cast);
+    // AnfNodePtr para_after_cast = GetMixedPrecisionCastHelp(block->func_graph(), para_node);
+    block->WriteVariable(arg_name, para_node);
     MS_LOG(DEBUG) << "The arg[" << i << "] is " << arg_name;
   }
 }
@@ -186,12 +236,6 @@ void Parser::GenerateArgsDefaultValueForFunction(const FunctionBlockPtr &block, 
   std::vector<AnfNodePtr> default_values;
   for (std::size_t i = 0; i < args.size(); i++) {
     std::string arg_name = py::cast<std::string>(args[i].attr("arg"));
-    if (ast()->target_type() == PARSE_TARGET_OBJECT_INSTANCE) {
-      if (arg_name == "self") {
-        continue;
-      }
-    }
-
     namelist_for_default_value.push_back(arg_name);
     if (py::isinstance<py::none>(defaults[i])) {
       default_values.push_back(NewValueNode(kNull));
@@ -247,11 +291,6 @@ FunctionBlockPtr Parser::ParseFunction(const py::object &node, const FunctionBlo
     return nullptr;
   }
   GenerateArgsNodeForFunction(pFunBlock, node);
-
-  // when parsing the top graph of construct, save the top graph
-  if (GetTopFuncGraph() == nullptr) {
-    UpdateTopFuncGraph(pFunBlock->func_graph());
-  }
 
   // save the function node to block
   pFunBlock->WriteVariable(function_name, NewValueNode(current_fg));
@@ -557,19 +596,60 @@ AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &no
   return GenerateAnfNodeForCall(block, call_function_anf_node, packed_arguments, group_arguments, need_unpack);
 }
 
+CNodePtr MakeUnpackCall(const FuncGraphPtr &func_graph, const AnfNodePtr &call_function_anf_node,
+                        const std::vector<AnfNodePtr> &packed_arguments) {
+  std::vector<AnfNodePtr> unpack_call_nodes;
+  auto unpack_call_op = NewValueNode(std::make_shared<prim::UnpackCall>(NAMED_METAGRAPH_UNPACKCALL));
+  unpack_call_nodes.push_back(unpack_call_op);
+  unpack_call_nodes.push_back(call_function_anf_node);
+  (void)std::transform(packed_arguments.begin(), packed_arguments.end(), std::back_inserter(unpack_call_nodes),
+                       [](AnfNodePtr node) -> AnfNodePtr { return node; });
+  CNodePtr unpack_call = func_graph->NewCNode(unpack_call_nodes);
+  return unpack_call;
+}
+
+FuncGraphPtr MakeTopGraph(const py::object &cell, const ValuePtr &cell_ptr) {
+  auto func_graph = std::make_shared<FuncGraph>();
+  func_graph->debug_info()->set_name("top");
+
+  // def top(*arg, *kwargs):
+  auto param_vargs = func_graph->add_parameter();
+  auto args_name = "args";
+  param_vargs->set_name(args_name);
+  param_vargs->debug_info()->set_name(args_name);
+
+  auto param_vkwargs = func_graph->add_parameter();
+  args_name = "kwargs";
+  param_vkwargs->set_name(args_name);
+  param_vkwargs->debug_info()->set_name(args_name);
+
+  func_graph->set_has_vararg(true);
+  func_graph->set_has_kwarg(true);
+  func_graph->set_kwonlyargs_count(0);
+
+  // cell_obj
+  auto const_cell = NewValueNode(cell_ptr);
+  AnfNodePtr param_dic = MakeParamDict(func_graph, cell);
+  AnfNodePtr cell_node = func_graph->NewCNode({NewValueNode(prim::kPrimSetParams), const_cell, param_dic});
+
+  // ret = cell_obj(*arg, *kwargs)
+  auto call_fn = MakeUnpackCall(func_graph, cell_node, {param_vargs, param_vkwargs});
+
+  // return ret
+  func_graph->set_output(call_fn);
+  MS_LOG(DEBUG) << "add Flag for " << std::string(py::str(cell));
+  parse::UpdateFuncGraphFlags(cell, func_graph);
+  func_graph->erase_flag("has_effect");
+
+  return func_graph;
+}
+
 AnfNodePtr Parser::GenerateAnfNodeForCall(const FunctionBlockPtr &block, const AnfNodePtr &call_function_anf_node,
                                           const std::vector<AnfNodePtr> &packed_arguments,
                                           const std::vector<AnfNodePtr> &group_arguments, bool need_unpack) const {
   // if there is keyword arguments or starred, using an unpack_call op to unpack the argument
   if (need_unpack) {
-    std::vector<AnfNodePtr> unpack_call_nodes;
-    auto unpack_call_op = NewValueNode(std::make_shared<prim::UnpackCall>(NAMED_METAGRAPH_UNPACKCALL));
-    unpack_call_nodes.push_back(unpack_call_op);
-    unpack_call_nodes.push_back(call_function_anf_node);
-    (void)std::transform(packed_arguments.begin(), packed_arguments.end(), std::back_inserter(unpack_call_nodes),
-                         [](AnfNodePtr node) -> AnfNodePtr { return node; });
-    CNodePtr unpack_call = block->func_graph()->NewCNode(unpack_call_nodes);
-    return unpack_call;
+    return MakeUnpackCall(block->func_graph(), call_function_anf_node, packed_arguments);
   }
   // else there is no keyword arguments and starred, parsed as normal arguments without unpack
   std::vector<AnfNodePtr> func_call_nodes;
@@ -637,23 +717,8 @@ bool Parser::ParseKeywordsInCall(const FunctionBlockPtr &block, const py::object
 AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast Attribute";
 
+  auto attr_str = python_adapter::GetPyObjAttr(node, "attr").cast<std::string>();
   // process class value,eg: self.xx
-  if (ast()->target_type() == PARSE_TARGET_OBJECT_INSTANCE) {
-    if (ast_->IsClassMember(node)) {
-      std::string var_name = "self.";
-      std::string attr_name = node.attr("attr").cast<std::string>();
-      (void)var_name.append(attr_name);
-      auto attr_obj = ast()->obj().attr(attr_name.c_str());
-      if (py::hasattr(ast()->obj(), attr_name.c_str()) &&
-          (py::hasattr(attr_obj, PYTHON_PRIMITIVE_FLAG) || py::isinstance<py::int_>(attr_obj) ||
-           py::isinstance<py::float_>(attr_obj) || py::isinstance<py::bool_>(attr_obj) ||
-           py::isinstance<py::str>(attr_obj) || data_converter::IsCellInstance(attr_obj))) {
-        return block->MakeResolveSymbol(var_name);
-      } else {
-        return block->ReadVariable(var_name);
-      }
-    }
-  }
 
   // process the get attr
   // Use the Primitive replace the operation resolve node (getattr)
@@ -669,7 +734,6 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
   }
 
   // process the node attr
-  auto attr_str = python_adapter::GetPyObjAttr(node, "attr").cast<std::string>();
   MS_LOG(DEBUG) << "Attr = " << attr_str;
   TraceManager::DebugTrace(GetLocation(python_adapter::GetPyObjAttr(node, "attr")));
   AnfNodePtr attr_node = NewValueNode(attr_str);
@@ -1332,7 +1396,7 @@ void Parser::HandleAssignClassMember(const FunctionBlockPtr &block, const py::ob
   std::string var_name = "self.";
   (void)var_name.append(attr_name);
   MS_LOG(DEBUG) << "assign " << var_name;
-
+  /*
   // Get targ location info for error printing
   py::list location = ast_->CallParserObjMethod(PYTHON_PARSE_GET_LOCATION, targ);
   if (location.size() < 2) {
@@ -1352,7 +1416,7 @@ void Parser::HandleAssignClassMember(const FunctionBlockPtr &block, const py::ob
                             << py::str(obj).cast<std::string>() << "' with type '"
                             << py::str(obj_type).cast<std::string>() << "' at " << filename << ":" << line_no;
   }
-
+  */
   MS_EXCEPTION_IF_NULL(block);
   block->WriteVariable(var_name, assigned_node);
   MS_LOG(DEBUG) << "SetState write " << var_name << " : " << target_node->ToString();
@@ -1369,24 +1433,17 @@ void Parser::HandleAssignSubscript(const FunctionBlockPtr &block, const py::obje
   AnfNodePtr slice_node = ParseExprNode(block, slice_obj);
   CNodePtr setitem_app = block->func_graph()->NewCNode({op_setitem, value_node, slice_node, assigned_node});
   // getitem apply should return the sequence data structure itself
-  std::string var_name = "";
   if (ast_->IsClassMember(value_obj)) {
     std::string attr_name = value_obj.attr("attr").cast<std::string>();
-    var_name = "self." + attr_name;
-    if (!py::hasattr(ast()->obj(), common::SafeCStr(attr_name))) {
-      MS_EXCEPTION(TypeError) << "'" << var_name << "' was not defined in the class '__init__' function.";
-    }
-    auto obj = ast()->obj().attr(common::SafeCStr(attr_name));
-    auto obj_type = obj.attr("__class__").attr("__name__");
-    if (!py::hasattr(obj, "__parameter__")) {
-      MS_EXCEPTION(TypeError) << "'" << var_name << "' should be a Parameter, but got '"
-                              << py::str(obj).cast<std::string>() << "' with type '"
-                              << py::str(obj_type).cast<std::string>() << "'.";
-    }
+    auto self = block->ReadVariable("self");
+    CNodePtr assigned =
+      block->func_graph()->NewCNode({NewValueNode(prim::kPrimCellSetAttr), self, NewValueNode(attr_name), setitem_app});
+    block->WriteVariable("self", assigned);
+    block->AddAutoDepend(setitem_app);
   } else {
-    var_name = value_obj.attr("id").cast<std::string>();
+    std::string var_name = value_obj.attr("id").cast<std::string>();
+    block->WriteVariable(var_name, setitem_app);
   }
-  block->WriteVariable(var_name, setitem_app);
 }
 
 void Parser::WriteAssignVars(const FunctionBlockPtr &block, const py::object &targ, const AnfNodePtr &value_node) {
@@ -1523,6 +1580,23 @@ void Parser::RemoveUnnecessaryPhis() {
   }
   for (auto fg : mng->func_graphs()) {
     fg->ClearAllManagerInfo();
+  }
+  // remove the parameter
+  for (FunctionBlockPtr &block : func_block_list_) {
+    MS_EXCEPTION_IF_NULL(block);
+    auto& local_removable_phis = block->removable_phis();
+    if (local_removable_phis.size() == 0) {
+      continue;
+    }
+    auto& parameters = block->func_graph()->parameters();
+    std::vector<AnfNodePtr> new_parameters(parameters.size());
+    auto it = std::copy_if(parameters.begin(), parameters.end(),
+                           new_parameters.begin(), [&local_removable_phis](AnfNodePtr param) {
+                             return local_removable_phis.find(param->cast<ParameterPtr>()) == local_removable_phis.end();
+                          });
+    // shrink container to new size
+    new_parameters.resize(std::distance(new_parameters.begin(), it));  
+    block->func_graph()->set_parameters(new_parameters);
   }
 }
 

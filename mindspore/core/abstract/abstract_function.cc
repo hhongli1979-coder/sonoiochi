@@ -137,7 +137,7 @@ bool PrimitiveAbstractClosure::operator==(const AbstractFunction &other) const {
     return false;
   }
   auto other_prim = static_cast<const PrimitiveAbstractClosure *>(&other);
-  if (prim_ == other_prim->prim_ && tracking_id() == other_prim->tracking_id()) {
+  if (tracking_id() == other_prim->tracking_id() && *prim_ == *(other_prim->prim_)) {
     return true;
   }
   return false;

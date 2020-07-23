@@ -1,3 +1,4 @@
+
 # Copyright 2020 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -23,6 +24,7 @@ from .initializer import initializer, Initializer
 from .tensor import Tensor, MetaTensor
 from .._checkparam import _check_str_by_regular
 from ..parallel._tensor import _get_slice_index
+from .._c_expression import Ref
 
 __all__ = ['Parameter', 'ParameterTuple']
 
@@ -37,7 +39,7 @@ def _check_type(x):
     return True
 
 
-class Parameter:
+class Parameter(Ref):
     """
     Parameter types of cell models.
 
@@ -53,8 +55,13 @@ class Parameter:
             broadcast and gradients communication would not be applied on parameters. Default: False.
     """
     def __init__(self, default_input, name, requires_grad=True, layerwise_parallel=False):
+        if not isinstance(name, str):
+            raise TypeError(f"`name` should be a str but {name}")
         self._value = ParamValue()
         self.set_parameter_data(default_input)
+        if not isinstance(self.default_input, (MetaTensor, Tensor)):
+            raise TypeError("`default_input` should be converted to Tensor.")
+        Ref.__init__(self, name, mstype.tensor_type(self.default_input.dtype), self.default_input.shape)
         self.name = name
         self.requires_grad = requires_grad
         self.layerwise_parallel = layerwise_parallel
@@ -75,6 +82,15 @@ class Parameter:
     def set_param_ps(self, init_in_server=False):
         self.is_param_ps = True
         self.init_in_server = init_in_server
+
+    def __getstate__(self):
+        """For pickle dump"""
+        return self.__dict__.copy()
+
+    def __setstate__(self, state):
+        """For pickle load."""
+        self.__dict__.update(state)
+        Ref.__init__(self, self.name, mstype.tensor_type(self.default_input.dtype), self.default_input.shape)
 
     @property
     def name(self):
@@ -102,6 +118,7 @@ class Parameter:
         else:
             raise ValueError("The type of the name should be `str` or `None`.")
         self._value.name = name_
+        self.set_tag(name_)
 
     @property
     def sliced(self):

@@ -23,7 +23,23 @@
 namespace mindspore {
 // Define python 'RefKey' class.
 REGISTER_PYBIND_DEFINE(
-  RefKey, ([](const py::module *m) {
+    RefKey, ([](const py::module *m) {
     (void)py::class_<RefKey, std::shared_ptr<RefKey>>(*m, "RefKey").def(py::init<std::string>(), py::arg("tag"));
+    (void)py::class_<Ref, std::shared_ptr<Ref>>(*m, "Ref")
+      .def(py::init<std::string, TypePtr, std::vector<int>>(), py::arg("tag"), py::arg("type"), py::arg("shape"))
+      .def("set_tag", &Ref::set_tag, "set tag")
+      .def(py::pickle(
+        [](const Ref &r) {  // __getstate__
+          /* Return a tuple that fully encodes the state of the object */
+          return py::make_tuple(r.tag(), r.type(), r.shape());
+        },
+        [](const py::tuple &t) {  // __setstate__
+          if (t.size() != 3) {
+            throw std::runtime_error("Invalid state!");
+          }
+          /* Create a new C++ instance */
+          Ref data(t[0].cast<std::string>(), t[1].cast<TypePtr>(), t[2].cast<std::vector<int>>());
+          return data;
+        }));
   }));
 }  // namespace mindspore

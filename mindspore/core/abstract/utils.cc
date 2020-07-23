@@ -101,9 +101,11 @@ AbstractBasePtrList AbstractJoin(const AbstractBasePtrList &spec1, const Abstrac
 }
 
 AbstractBasePtr SensitivityTransform(const AbstractBasePtr &spec) {
-  AbstractFunctionPtr f_spec = dyn_cast<AbstractFunction>(spec);
-  if (f_spec != nullptr) {
+  if (spec->isa<AbstractFunction>()) {
     return std::make_shared<AbstractScalar>(kAnyValue, std::make_shared<EnvType>());
+  }
+  if (spec->isa<AbstractCell>()) {
+    return std::make_shared<AbstractParamDict>();
   }
   return spec->Clone();
 }

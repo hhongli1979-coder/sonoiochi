@@ -22,6 +22,8 @@ from .primitive import Primitive
 from . import operations as P
 from .operations import _grad_ops
 from .._extends import builtin_operations as BP
+from .._c_expression import signature_rw as sig_rw
+from .._c_expression import signature_kind as sig_kind
 
 typeof = Primitive('typeof')
 hastype = Primitive('hastype')
@@ -94,13 +96,33 @@ tuple_len = Primitive("tuple_len")
 tuple_reversed = Primitive("tuple_reversed")
 make_range = Primitive("make_range")
 make_tuple = Primitive('make_tuple')
+make_tuple_no_sig = Primitive("make_tuple")
+make_tuple_no_sig.update_signatures((
+        ('xs', sig_rw.RW_REF, sig_kind.KIND_VAR_POSITIONAL),
+    ))
 make_dict = Primitive('make_dict')
 make_list = Primitive('make_list')
 make_slice = Primitive('make_slice')
 tuple_equal = Primitive("tuple_equal")
 list_equal = Primitive("list_equal")
 make_ref = Primitive("make_ref")
-
+get_ref_key = Primitive("get_ref_key")
+get_ref_key.update_signatures((
+        ('ref', sig_rw.RW_REF, sig_kind.KIND_POSITIONAL_KEYWORD),
+    ))
+get_ref_value = Primitive("get_ref_value")
+get_ref_value.update_signatures((
+        ('ref', sig_rw.RW_REF, sig_kind.KIND_POSITIONAL_KEYWORD),
+    ))
+param_dict_merge = Primitive('param_dict_merge')
+make_param_dict = Primitive('make_param_dict')
+make_param_dict.update_signatures((
+        ('ref', sig_rw.RW_REF, sig_kind.KIND_POSITIONAL_KEYWORD),))
+param_dict_get_item = Primitive("param_dict_get_item")
+param_dict_get_item.update_signatures((
+        ('param_dict', sig_rw.RW_READ, sig_kind.KIND_POSITIONAL_KEYWORD),
+        ('key', sig_rw.RW_REF, sig_kind.KIND_POSITIONAL_KEYWORD)
+    ))
 
 scalar_add = Primitive('scalar_add')
 scalar_mul = Primitive('scalar_mul')
