@@ -19,9 +19,18 @@
 
 #include "src/backend/arm/opclib/op_base.h"
 
-struct MatmulParameter {
+struct MatMulParameter {
   OpParameter op_parameter_;
+  int row_;
+  int col_;
+  int row_8_;
+  int col_8_;
+  int deep_;
+  float minf_;
+  float maxf_;
+  bool has_bias_;
   bool a_transpose_; /* false :  row-major  */
   bool b_transpose_; /* true  :  col-major  */
 };
+
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_MATMUL_H_

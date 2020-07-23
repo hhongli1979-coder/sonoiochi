@@ -18,7 +18,7 @@
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_INT8_MATMUL_H_
 
 #include "src/backend/arm/opclib/op_base.h"
-#include "src/backend/arm/opclib/opclib_parameter.h"
+#include "src/backend/arm/opclib/matmul.h"
 
 #ifdef __cplusplus
 extern "C" {

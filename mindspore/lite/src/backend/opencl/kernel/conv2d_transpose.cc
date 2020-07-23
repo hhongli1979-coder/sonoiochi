@@ -16,7 +16,6 @@
 
 #include "src/kernel_registry.h"
 #include "src/runtime/opencl/opencl_runtime.h"
-#include "src/backend/arm/opclib/fullconnection.h"
 #include "src/backend/opencl/kernel/conv2d_transpose.h"
 #include "src/backend/opencl/cl/fp16/conv2d_transpose2x2.cl.inc"
 #include "src/backend/opencl/cl/fp32/conv2d_transpose2x2.cl.inc"

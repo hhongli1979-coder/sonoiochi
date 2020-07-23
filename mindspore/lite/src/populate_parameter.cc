@@ -29,7 +29,7 @@
 #include "backend/arm/opclib/depth_to_space.h"
 #include "backend/arm/opclib/conv_parameter.h"
 #include "backend/arm/opclib/pooling.h"
-#include "backend/arm/opclib/opclib_parameter.h"
+#include "backend/arm/opclib/matmul.h"
 #include "mindspore/lite/src/backend/arm/opclib/fp32/softmax.h"
 #include "backend/arm/opclib/tile.h"
 #include "backend/arm/opclib/topk.h"

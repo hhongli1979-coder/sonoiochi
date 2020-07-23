@@ -154,8 +154,9 @@ void Relu6Fp32(float *data, int ele_num) {
   }
 }
 
-void PostConvFuncFp32C4(float *out_ptr, const float *bias_ptr, size_t oc4, size_t plan_size, bool is_relu,
+void PostConvFuncFp32C4(float *out_ptr, const float *bias_ptr, size_t output_channel, size_t plan_size, bool is_relu,
                         bool is_relu6) {
+  size_t oc4 = UP_ROUND(output_channel, C4NUM);
 #ifndef ENABLE_ARM64
   for (int oc = 0; oc < oc4; oc++) {
     for (int hw = 0; hw < plan_size; hw++) {

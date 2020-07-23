@@ -45,12 +45,10 @@ class Convolution1x1CPUKernel : public ConvolutionBaseCPUKernel {
   int InitConv1x1BiasWeight();
   void InitConv1x1MatmulParam();
   void Pre1x1Trans(float *src_input, float *src_output);
-  void InitInputBuf(float *src_in, float **c4_buf);
 
  private:
   StrassenMatMulParameter *matmul_param_;
   bool pre_trans_input_;
-  bool input_c4_;
   int thread_count_;
   int thread_hw_count_;
   int thread_hw_stride_;
@@ -58,7 +56,6 @@ class Convolution1x1CPUKernel : public ConvolutionBaseCPUKernel {
   int thread_oc4_stride_;
   float *bias_ptr_;
   float *weight_ptr_;
-  float *in_c4_buf_;
   float *tmp_ptr_;
   float *input_ptr_;
   float *output_ptr_;
