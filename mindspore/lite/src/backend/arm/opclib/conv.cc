@@ -284,6 +284,8 @@ void ConvWinogardFp32(float *input_data, float *trans_weight, const float *bias_
   int oc4 = UP_DIV(out_channel, C4NUM);
   int input_unit_square = input_unit * input_unit;
   size_t output_offset = oc4 * C4NUM * input_unit_square * sizeof(float);
+  bool is_relu = conv_param->is_relu_;
+  bool is_relu6 = conv_param->is_relu6_;
 
   float *trans_input = buffer_list[0];
   float *gemm_out = buffer_list[1];
@@ -300,12 +302,11 @@ void ConvWinogardFp32(float *input_data, float *trans_weight, const float *bias_
                              input_trans_func);
       // step 3 : gemm
       IndirectGemmFp32_8x8(gemm_out, trans_input, trans_weight, nullptr, input_unit_square, ic4, oc4 * C4NUM,
-                           output_offset, 1, 1, conv_param->is_relu_, conv_param->is_relu6_);
+                           output_offset, 1, 1, 0, 0);
 
       // step 4 : output transform
       WinogradOutputTransform(gemm_out, tmp_out_data, bias_data, cal_num, out_tile_index, out_w_block, conv_param,
                               output_trans_func);
-
     }
   }
   // get real output
@@ -326,7 +327,14 @@ void ConvWinogardFp32(float *input_data, float *trans_weight, const float *bias_
     }
   }
 
-
+  int output_num = out_channel * conv_param->output_h_ * conv_param->output_w_ * conv_param->output_batch_;
+  if (is_relu) {
+    ReluFp32(output_data, output_num);
+  } else if (is_relu6) {
+    Relu6Fp32(output_data, output_num);
+  } else {
+    // do nothing
+  }
 }
 
 // fp32 conv3x3
@@ -342,6 +350,8 @@ void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_dat
   int output_count = out_w_block * out_h_block;
   int output_tile_count = UP_DIV(output_count, TILE_NUM);
   int input_unit_square = 4 * 4;
+  bool is_relu = conv_param->is_relu_;
+  bool is_relu6 = conv_param->is_relu6_;
 
   int input_batch = conv_param->input_batch_;
   for (int batch = 0; batch < input_batch; batch++) {
@@ -352,12 +362,19 @@ void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_dat
                                 conv_param);
 
       IndirectGemmFp32_8x8(tmp_dst_buffer, tile_buffer, transed_weight, nullptr, input_unit_square, ic4, oc4 * C4NUM,
-                           oc4 * C4NUM * input_unit_square * sizeof(float), 1, 1, conv_param->is_relu_,
-                           conv_param->is_relu6_);
+                           oc4 * C4NUM * input_unit_square * sizeof(float), 1, 1, 0, 0);
 
       Conv3x3Fp32OutputTransform(tmp_dst_buffer, output_data, bias_data, start_index, real_cal_num, out_w_block,
                                  conv_param);
     }
+  }
+  int output_num = oc4 * C4NUM * conv_param->output_h_ * conv_param->output_w_ * conv_param->output_batch_;
+  if (is_relu) {
+    ReluFp32(output_data, output_num);
+  } else if (is_relu6) {
+    Relu6Fp32(output_data, output_num);
+  } else {
+    // do nothing
   }
 }
 

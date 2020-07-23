@@ -64,11 +64,11 @@ void WinogradInputTransform(const float *input_data, float *trans_input, float *
 #endif
         }
       }
-//      printf("trans input tmp data:\n");
-//      for (int i = 0; i < input_unit * input_unit * C4NUM; i++) {
-//        printf("%f, ", tmp_data[i]);
-//      }
-//      printf("\n");
+      //      printf("trans input tmp data:\n");
+      //      for (int i = 0; i < input_unit * input_unit * C4NUM; i++) {
+      //        printf("%f, ", tmp_data[i]);
+      //      }
+      //      printf("\n");
       // input transform
       int dst_ic4_offset = dst_plane_offset + ic * TILE_NUM * C4NUM;
       size_t dst_step = ic4 * C4NUM * TILE_NUM;
@@ -98,7 +98,8 @@ void WinogradOutputTransform(const float *gemm_out, float *tmp_out_data, const f
 
     for (int j = 0; j < oc4; j++) {
       int src_oc4_offset = src_tile_offset + j * input_unit * input_unit * C4NUM;
-      int dst_oc4_offset = dst_tile_offset + j * C4NUM * output_unit_block * output_unit_block * output_unit * output_unit;
+      int dst_oc4_offset =
+        dst_tile_offset + j * C4NUM * output_unit_block * output_unit_block * output_unit * output_unit;
       const float *src_ptr = gemm_out + src_oc4_offset;
       const float *bias_ptr = bias_data + j * C4NUM;
       float *dst_ptr = tmp_out_data + dst_oc4_offset;
@@ -548,7 +549,7 @@ void Conv3x3Fp32FilterTransform(float *weight_data, float *trans_weight, int iC4
 }
 
 void Conv3x3Fp32OutputUnit(const float *gemm_out, const float *bias_data, float *output_data, bool h_not_bound,
-                           bool w_not_bound, int output_w) {
+                           bool w_not_bound, int output_w, bool is_relu, bool is_relu6) {
 #ifdef ENABLE_ARM
   float32x4_t bias_ptr = vld1q_f32(bias_data);
 
@@ -634,9 +635,12 @@ void Conv3x3Fp32OutputUnit(const float *gemm_out, const float *bias_data, float 
 
     float d00 = t00 + t01 + t02 + bias_ptr[0];
     float d01 = t01 - t02 - t03 + bias_ptr[0];
-
     float d10 = t10 + t11 + t12 + bias_ptr[0];
     float d11 = t11 - t12 - t13 + bias_ptr[0];
+
+    if (is_relu) {
+      d00
+    }
 
     (output_data + i)[0] = d00;
     if (w_not_bound) {

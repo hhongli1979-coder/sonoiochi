@@ -27,6 +27,8 @@
 extern "C" {
 #endif
 
+void ReluFp32(float *data, int ele_num);
+void Relu6Fp32(float *data, int ele_num);
 void PostConvFuncFp32C4(float *out_ptr, const float *bias_ptr, size_t oc4, size_t plan_size, bool is_relu,
                         bool is_relu6);
 void MatrixAdd(const float *a_ptr, const float *b_ptr, float *dst, size_t a_stride, size_t b_stride, size_t c_stride,
@@ -40,8 +42,8 @@ void IndirectGemmFp32_8x8(float *output, const float *input, const float *weight
                           size_t relu6);
 void IndirectGemmFp32_Comm(float *output, const float *input, const float *weight, size_t ic4, size_t hw, size_t oc,
                            size_t offset);
-void IndirectGemmFp32(float *output, const float *input, const float *weight, const float *bias, size_t step,
-                      int ic4, int output_channel, size_t offset, size_t relu, size_t relu6);
+void IndirectGemmFp32(float *output, const float *input, const float *weight, const float *bias, size_t step, int ic4,
+                      int output_channel, size_t offset, size_t relu, size_t relu6);
 
 #ifdef ENABLE_ARM64
 void BiasAdd(const float *bias, float *data, size_t oc4, size_t plan_size);

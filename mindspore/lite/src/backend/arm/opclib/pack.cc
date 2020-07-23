@@ -46,13 +46,13 @@ void Im2ColPackUnitFp16(float16_t *input_data, ConvParameter *conv_param, float1
       if (input_y < 0 || input_y >= in_h) {
         continue;
       }
-      int input_y_stride = input_y * in_w * in_channel;
+      int input_y_stride = input_y * in_w * channel_block * C4NUM;
       for (int n = 0; n < kernel_w; n++) {
         int input_x = input_w + n * dilation_w;
         if (input_x < 0 || input_x >= in_w) {
           continue;
         }
-        int input_x_stride = input_y_stride + input_x * in_channel;
+        int input_x_stride = input_y_stride + input_x * channel_block * C4NUM;
         int input_plane_offset = (j * kernel_w + n) * 16 * C4NUM * channel_block + i * C4NUM;
         for (int m = 0; m < channel_block; m++) {
           int channel_block_stride = input_x_stride + m * C4NUM;
