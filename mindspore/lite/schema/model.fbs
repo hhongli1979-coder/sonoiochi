@@ -84,6 +84,7 @@ union PrimitiveType {
     ArgMax,
     ArgMin,
     Exp,
+    Crop,
     CaffeCrop,
     Range,
     Rsqrt,

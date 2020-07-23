@@ -28,13 +28,11 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Concat;
 
 namespace mindspore::kernel {
-namespace {
-constexpr int kOutputNum = 1;
-}
 int ConcatCPUKernel::Init() {
   ConcatBaseCPUKernel::Init();
-  auto contact_prim = reinterpret_cast<ConcatParameter *>(opParameter);
-  axis_ = contact_prim->axis_;
+  auto param = reinterpret_cast<ConcatParameter *>(opParameter);
+  auto input_shape = inputs_[0]->shape();
+  axis_ = param->axis_ > 0 ? param->axis_ : input_shape.size() + param->axis_;
   return RET_OK;
 }
 

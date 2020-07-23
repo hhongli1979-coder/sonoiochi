@@ -29,10 +29,6 @@ int StackCPUKernel::Init() {
   StackParameter *param = reinterpret_cast<StackParameter *>(opParameter);
   auto input0_shape = inputs_[0]->shape();
   axis_ = param->axis_ < 0 ? param->axis_ + input0_shape.size() : param->axis_;
-  if (axis_ < 0 || axis_ >= input0_shape.size()) {
-    MS_LOG(ERROR) << "Invalid axis: " << param->axis_;
-    return RET_ERROR;
-  }
   return RET_OK;
 }
 

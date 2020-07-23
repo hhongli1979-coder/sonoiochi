@@ -484,11 +484,15 @@ table Split {
     splitDim: int;
 }
 
-table CaffeCrop {
+table Crop {
     axis : long;
     offsets : [long];
 }
 
+table CaffeCrop {
+    axis : long;
+    offsets : [long];
+}
 table Permute {
     order: [long];
 }
