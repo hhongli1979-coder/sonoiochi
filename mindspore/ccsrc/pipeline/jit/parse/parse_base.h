@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_PIPELINE_JIT_PARSE_PARSE_BASE_H_
 #define MINDSPORE_CCSRC_PIPELINE_JIT_PARSE_PARSE_BASE_H_
 #include <string>
+#include <vector>
 #include <memory>
 #include "pybind11/pybind11.h"
 #include "ir/anf.h"
@@ -147,6 +148,14 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj,
 // Parse the python object to graph
 FuncGraphPtr ParsePythonCode(const py::object &obj,
                              const std::string &python_mod_get_parse_method = PYTHON_MOD_GET_PARSE_METHOD);
+
+// add wrap for cell top graph.
+FuncGraphPtr MakeTopGraph(const py::object &cell, const ValuePtr &cell_ptr);
+// add mixed precision cast for cell method
+void InsertCellInputsMixedPrecisionCast(const FuncGraphPtr &fg);
+CNodePtr MakeUnpackCall(const FuncGraphPtr &func_graph, const AnfNodePtr &call_function_anf_node,
+                        const std::vector<AnfNodePtr> &packed_arguments);
+
 }  // namespace parse
 }  // namespace mindspore
 

@@ -69,6 +69,7 @@ class AbstractBase : public Base {
   virtual BaseShapePtr BuildShape() const { return kNoShape; }
   virtual AbstractBasePtr Clone() const = 0;
   virtual AbstractBasePtr Broaden() const;
+  virtual AbstractBasePtr BroadenParams() const;
   virtual AbstractBasePtr Join(const AbstractBasePtr &) { return shared_from_base<AbstractBase>(); }
 
   friend std::ostream &operator<<(std::ostream &os, const std::shared_ptr<AbstractBase> &a) {
@@ -307,6 +308,7 @@ class AbstractSequeue : public AbstractBase {
   BaseShapePtrList ElementsShape() const;
   AbstractBasePtrList ElementsClone() const;
   AbstractBasePtrList ElementsBroaden() const;
+  AbstractBasePtrList ElementsBroadenParams() const;
 
   template <typename T>
   ValuePtr ElementsBuildValue() const;
@@ -340,6 +342,7 @@ class AbstractTuple : public AbstractSequeue {
   AbstractBasePtr Clone() const override { return std::make_shared<AbstractTuple>(ElementsClone()); }
 
   AbstractBasePtr Broaden() const override { return std::make_shared<AbstractTuple>(ElementsBroaden()); }
+  AbstractBasePtr BroadenParams() const override { return std::make_shared<AbstractTuple>(ElementsBroadenParams()); }
 
   AbstractBasePtr Join(const AbstractBasePtr &other) override { return ElementsJoin<AbstractTuple>(other); }
 
@@ -367,7 +370,7 @@ class AbstractList : public AbstractSequeue {
   AbstractBasePtr Clone() const override { return std::make_shared<AbstractList>(ElementsClone()); }
 
   AbstractBasePtr Broaden() const override { return std::make_shared<AbstractList>(ElementsBroaden()); }
-
+  AbstractBasePtr BroadenParams() const override { return std::make_shared<AbstractList>(ElementsBroadenParams()); }
   AbstractBasePtr Join(const AbstractBasePtr &other) override { return ElementsJoin<AbstractList>(other); }
 
   std::string ToString() const override { return type_name() + "[" + AbstractSequeue::ToString() + "]"; }
@@ -434,6 +437,40 @@ class AbstractDictionary : public AbstractBase {
   ValuePtr RealBuildValue() const override;
 };
 using AbstractDictionaryPtr = std::shared_ptr<AbstractDictionary>;
+
+class AbstractCell : public AbstractBase {
+ public:
+  AbstractCell(const NamedPtr &tag, const std::vector<AbstractAttribute> &attributes)
+      : attributes_(attributes), param_dic_(nullptr), tag_(tag) {}
+
+  ~AbstractCell() override = default;
+  MS_DECLARE_PARENT(AbstractCell, AbstractBase)
+
+  TypePtr BuildType() const override;
+  bool operator==(const AbstractCell &other) const;
+  bool operator==(const AbstractBase &other) const override;
+  const std::vector<AbstractAttribute> &attributes() const { return attributes_; }
+  AbstractBasePtr GetAttribute(const std::string &name);
+  FuncGraphPtr GetMethod(const std::string &method_name);
+  AbstractBasePtr Clone() const override;
+  AbstractBasePtr Broaden() const override;
+  AbstractBasePtr BroadenParams() const override;
+  std::string ToString() const override;
+  std::string AttrToString() const;
+  NamedPtr tag() const { return tag_; }
+  std::size_t hash() const override;
+  void set_param_dic(AbstractBasePtr param_dic) { param_dic_ = param_dic; }
+  AbstractBasePtr param_dic() { return param_dic_; }
+
+ protected:
+  ValuePtr RealBuildValue() const override;
+
+ private:
+  std::vector<AbstractAttribute> attributes_;
+  AbstractBasePtr param_dic_;
+  NamedPtr tag_;
+};
+using AbstractCellPtr = std::shared_ptr<AbstractCell>;
 
 class AbstractSlice : public AbstractBase {
  public:
@@ -534,52 +571,88 @@ using AbstractEllipsisPtr = std::shared_ptr<AbstractEllipsis>;
 
 class AbstractRefKey : public AbstractBase {
  public:
-  AbstractRefKey() : AbstractBase() { set_type(std::make_shared<RefKeyType>()); }
+  AbstractRefKey() : AbstractBase(), ref_key_value_(nullptr) { set_type(std::make_shared<RefKeyType>()); }
   ~AbstractRefKey() override = default;
   MS_DECLARE_PARENT(AbstractRefKey, AbstractBase)
 
   TypePtr BuildType() const override { return std::make_shared<RefKeyType>(); }
   bool operator==(const AbstractRefKey &other) const;
   bool operator==(const AbstractBase &other) const override;
-  AbstractBasePtr Clone() const override { return std::make_shared<AbstractRefKey>(); }
+  AbstractBasePtr Clone() const override {
+    auto cloned = std::make_shared<AbstractRefKey>();
+    cloned->set_value(GetValueTrack());
+    return cloned;
+  }
+  inline void set_value(const ValuePtr &value) {
+    AbstractBase::set_value(value);
+    ref_key_value_ = value->cast<RefKeyPtr>();
+  }
+  RefKeyPtr ref_key_value() const { return ref_key_value_; }
+  AbstractBasePtr Join(const AbstractBasePtr &other) override;
+  AbstractBasePtr Broaden() const override;
   std::string ToString() const override;
+
+ private:
+  //cache for ref_key after build value, when value is null, return nullptr.
+  RefKeyPtr ref_key_value_{nullptr};
 };
 using AbstractRefKeyPtr = std::shared_ptr<AbstractRefKey>;
 
 class AbstractRef : public AbstractBase {
  public:
-  AbstractRef(const AbstractBasePtr &ref_key, const AbstractBasePtr &ref_value, const AbstractBasePtr &ref_origin)
-      : ref_key_(ref_key), ref_(ref_value), ref_origin_(ref_origin) {
-    set_type(std::make_shared<RefType>());
-  }
+  AbstractRef(const AbstractBasePtr &ref_key, const AbstractBasePtr &ref_value, bool need_cast = false,
+              TypePtr cast_target = nullptr);
 
   ~AbstractRef() override = default;
   MS_DECLARE_PARENT(AbstractRef, AbstractBase)
 
   TypePtr BuildType() const override;
+  BaseShapePtr BuildShape() const override;
   bool operator==(const AbstractRef &other) const;
   bool operator==(const AbstractBase &other) const override;
   AbstractBasePtr Clone() const override {
-    return std::make_shared<AbstractRef>(ref_key_->Clone(), ref_->Clone(), ref_origin_->Clone());
+    return std::make_shared<AbstractRef>(ref_key_->Clone(), ref_->Clone(), need_cast_, target_type_);
   }
   std::string ToString() const override;
-  AbstractBasePtr ref() { return ref_; }
-  AbstractBasePtr ref_origin() { return ref_origin_; }
-  AbstractBasePtr ref_key() { return ref_key_; }
+  inline AbstractBasePtr ref() const { return ref_; }
+  inline AbstractBasePtr ref_key() const { return ref_key_; }
+  inline RefKeyPtr ref_key_value() const { return ref_key_value_; }
+  inline TypePtr target_type() const { return target_type_; }
+  inline bool need_cast() const { return need_cast_; }
   AbstractBasePtr Broaden() const override {
-    return std::make_shared<AbstractRef>(ref_key_->Broaden(), ref_->Broaden(), ref_origin_->Broaden());
+    return std::make_shared<AbstractRef>(ref_key_->Broaden(), ref_->Broaden(), need_cast_, target_type_);
   }
   AbstractBasePtr Join(const AbstractBasePtr &other) override;
+  AbstractBasePtr BroadenParams() const override;
   std::size_t hash() const override {
-    return ref_key_->hash() ^ ref_->hash() ^ ref_origin_->hash() ^ (std::hash<uint32_t>{}(this->tid()) << 1);
+    return ref_->hash() ^ (std::hash<uint32_t>{}(this->tid()) << 1);  // ref_key_->hash() ^
   }
 
  private:
   AbstractBasePtr ref_key_;
   AbstractBasePtr ref_;
-  AbstractBasePtr ref_origin_;
+  // For mix presicion, only float type need to cast to float16 of float32
+  bool need_cast_;
+  TypePtr target_type_;
+  //cache for ref_key after build value, when value is null, return nullptr.
+  RefKeyPtr ref_key_value_;
 };
 using AbstractRefPtr = std::shared_ptr<AbstractRef>;
+
+class AbstractParamDict : public AbstractScalar {
+ public:
+  AbstractParamDict() : ready_(false) {}
+  explicit AbstractParamDict(
+    const std::unordered_map<RefKeyPtr, size_t, NamedHasher, NamedEqual> &key_idx) : ready_(true), key_idx_(key_idx) {}
+  ~AbstractParamDict() override = default;
+  MS_DECLARE_PARENT(AbstractParamDict, AbstractScalar)
+  TypePtr BuildType() const override;
+  AbstractBasePtr Clone() const override;
+
+  bool ready_{false};
+  std::unordered_map<RefKeyPtr, size_t, NamedHasher, NamedEqual> key_idx_;
+};
+using AbstractParamDictPtr = std::shared_ptr<AbstractParamDict>;
 
 struct AbstractBasePtrListHasher {
   std::size_t operator()(const AbstractBasePtrList &args_spec_list) const;

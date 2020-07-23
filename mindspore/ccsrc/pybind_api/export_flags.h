@@ -26,6 +26,7 @@ extern const char PYTHON_META_TENSOR_FLAG[];
 extern const char PYTHON_ENVINSTANCE_FLAG[];
 extern const char PYTHON_DTYPE_FLAG[];
 extern const char PYTHON_CELL_AS_LIST[];
+extern const char PYTHON_CELL_FLAG[];
 extern const char PYTHON_DATACLASS_FIELDS[];
 extern const char PYTHON_CLASS_MEMBER_NAMESPACE[];
 
@@ -35,6 +36,7 @@ extern const char GRAPH_FLAG_HAS_EFFECT[];
 extern const char GRAPH_FLAG_EFFECT_PATIAL_ORDER[];
 extern const char GRAPH_FLAG_RANDOM_EFFECT[];
 extern const char GRAPH_FLAG_SIDE_EFFECT[];
+extern const char GRAPH_ATTR_CAST_CELL[];
 }  // namespace mindspore
 
 #endif  // PYBIND_API_EXPORT_FLAGS_H_

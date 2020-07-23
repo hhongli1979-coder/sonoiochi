@@ -51,8 +51,11 @@ class Primitive(Primitive_):
         self.init_attrs = {"name": name}
         Primitive_.__init__(self, name, self)
         if hasattr(self.__class__, '__mindspore_signature__'):
-            sig = self._fill_signature(self.__class__.__mindspore_signature__)
-            self.set_signatures(sig)
+            self.update_signatures(self.__class__.__mindspore_signature__)
+
+    def update_signatures(self, sig):
+        sig = self._fill_signature(sig)
+        self.set_signatures(sig)
 
     def _fill_signature(self, signatures):
         """fills signature."""

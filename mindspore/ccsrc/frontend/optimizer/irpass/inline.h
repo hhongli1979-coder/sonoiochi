@@ -110,9 +110,6 @@ class InlinerBase : public AnfVisitor {
 
     // G
     auto fg = GetValueNode<FuncGraphPtr>(inputs[0]);
-    if (fg->has_flag(FUNC_GRAPH_FLAG_DEFER_INLINE) || fg->stub()) {
-      return nullptr;
-    }
     // Do not inline GraphKernel to Cell.
     if (fg->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL) && !node->func_graph()->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL)) {
       // If the GraphKernel only contains a return node, we make it inlined.
@@ -135,7 +132,13 @@ class InlinerBase : public AnfVisitor {
       is_match = true;
       break;
     }
-
+    // NoCriterion here
+    if (!is_match && !IsRecursive(fg)) {
+      is_match = true;
+    }
+    if (fg->has_flag(FUNC_GRAPH_FLAG_DEFER_INLINE) || fg->stub()) {
+      return nullptr;
+    }
     if (!is_match) {
       return nullptr;
     }
@@ -194,7 +197,6 @@ class Inliner : public InlinerBase {
           {IsTrivial, false},
           {IsInside, false},
           {IsCore, false},
-          {NoCriterion, true},
         }) {}
   ~Inliner() override = default;
 };

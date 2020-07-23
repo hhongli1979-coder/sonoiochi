@@ -95,6 +95,9 @@ class Parser {
   static FuncGraphPtr GetTopFuncGraph() { return top_func_graph_.lock(); }
   static void UpdateTopFuncGraph(const FuncGraphPtr &func_graph);
 
+  static void UpdateTopFuncGraphParamDict(const CNodePtr &func_graph);
+  static CNodePtr GetTopFuncGraphParamDict() { return top_func_graph_param_dict_.lock(); }
+
  private:
   // process the stmt node method list
   FunctionBlockPtr ParseReturn(const FunctionBlockPtr &block, const py::object &node);
@@ -238,6 +241,9 @@ class Parser {
 
   // shared_ptr will be hold by GraphManager, so just hold a weak ref here.
   static FuncGraphWeakPtr top_func_graph_;
+  // shared_ptr will be hold by GraphManager, so just hold a weak ref here.
+  static std::weak_ptr<CNode> top_func_graph_param_dict_;
+
   // Python function id, used to indicate whether two CNodes come from the same Python function
   const std::shared_ptr<ParseAst> &ast_;
   FuncGraphPtr func_graph_;

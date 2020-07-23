@@ -104,23 +104,29 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
     irpass.item_tuple_eliminate_,
     irpass.env_get_item_eliminate_,
     irpass.cast_eliminate_,
-    irpass.reshape_eliminate_,
     irpass.reduce_eliminate_,
     irpass.tile_eliminate_,
     irpass.transpose_eliminate_,
     irpass.minmaximum_grad_,
-    irpass.get_make_ref_eliminate_,
 
     // Arithmetic simplifications
     irpass.arithmetic_simplify_,
-    irpass.addn_zero_filter_,
     irpass.adjust_all_reduce_mul_add_,
 
     // Safe inlining
     irpass.inline_,
     irpass.sparse_tensor_eliminate_,
+    irpass.item_tuple_eliminate_,
+    irpass.cell_tuple_get_cell_get_,
+    irpass.cell_getattr_setparams_,
+    irpass.cell_setattr_elim_,
+    irpass.get_make_ref_eliminate_,
+    irpass.cell_param_dict_merge_,
+    irpass.cell_param_dict_get_double_,
+    irpass.reshape_eliminate_,
   });
   opt::OptPassConfig a_2 = opt::OptPassConfig({
+    irpass.addn_zero_filter_,
     irpass.merge_addn_,
     irpass.float_tuple_getitem_switch_,
     irpass.float_env_getitem_switch_,
@@ -137,6 +143,8 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
     irpass.same_eliminate_,
     irpass.check_bprop_eliminate_,
     irpass.replace_applicator_,
+    irpass.cell_param_dict_get_make_,
+    irpass.get_make_ref_eliminate_,
   });
   opt::OptPassConfig virtual_dataset = opt::OptPassConfig({irpass.virtual_dataset_eliminate_});
   opt::OptPassConfig grad = opt::OptPassConfig({irpass.expand_jprim_}, true);
@@ -169,12 +177,17 @@ OptPassGroupMap GetOptPassesB(const opt::irpass::OptimizeIRPassLib &irpass) {
     irpass.reset_defer_inline_,
     irpass.inline_,
     irpass.special_op_eliminate_,
+    irpass.cell_tuple_get_cell_get_,
+    irpass.cell_getattr_setparams_,
+    irpass.cell_param_dict_merge_,
+    irpass.cell_param_dict_get_make_,
+    irpass.cell_setattr_elim_,
     irpass.get_make_ref_eliminate_,
   });
   opt::OptPassConfig b_2 = opt::OptPassConfig({
-    irpass.replace_refkey_by_param_,
     irpass.make_ref_eliminate_,
     irpass.get_ref_param_eliminate_,
+    irpass.replace_refkey_by_param_,
     irpass.indexed_slices_eliminate_,
   });
   OptPassGroupMap map({

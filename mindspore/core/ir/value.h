@@ -224,30 +224,55 @@ using StringImmPtr = std::shared_ptr<StringImm>;
 IMM_TRAITS(StringImmPtr, std::string)
 IMM_TRAITS(StringImmPtr, const char *)
 
-class RefKey : public Value {
+class RefKey : public Named {
  public:
-  explicit RefKey(const std::string &tag) : Value(kRefKeyType), tag_(tag), hash_(std::hash<std::string>{}(tag)) {}
+  explicit RefKey(const std::string &tag) : Named(tag) {}
 
   ~RefKey() override = default;
-  MS_DECLARE_PARENT(RefKey, Value)
-  std::size_t hash() const override { return hash_; }
-  const std::string &tag() const { return tag_; }
-  bool operator==(const Value &other) const override;
-  bool operator==(const RefKey &other) const;
+  MS_DECLARE_PARENT(RefKey, Named)
+  const std::string &tag() const { return name(); }
   abstract::AbstractBasePtr ToAbstract() override;
-  std::string ToString() const override { return "RefKey[" + tag_ + "]"; }
+  std::string ToString() const override { return "RefKey[" + name() + "]"; }
 
   std::string DumpText() const override {
     std::ostringstream oss;
-    oss << "RefKey[\"" << tag_ << "\"]";
+    oss << "RefKey[\"" << name() << "\"]";
     return oss.str();
+  }
+};
+using RefKeyPtr = std::shared_ptr<RefKey>;
+
+class Ref : public Value {
+ public:
+  Ref(const std::string &tag, const TypePtr type, const std::vector<int> &shape = std::vector<int>())
+      : Value(kRefType), tag_(tag), type_(type), shape_(shape) {}
+
+  ~Ref() override = default;
+  MS_DECLARE_PARENT(Ref, Value)
+  std::size_t hash() const override { return std::hash<std::string>{}(tag_); }
+  const std::string &tag() const { return tag_; }
+  void set_tag(const std::string &tag) { tag_ = tag; }
+  const TypePtr type() const { return type_; }
+  const std::vector<int> &shape() const { return shape_; }
+  bool operator==(const Value &other) const override;
+  bool operator==(const Ref &other) const;
+  abstract::AbstractBasePtr ToAbstract() override;
+  std::string ToString() const override { return "Ref[" + tag_ + "]"; }
+
+  std::string DumpText() const override {
+    std::ostringstream buffer;
+    buffer << "Ref[\"" << tag_;
+    buffer << ", type:" << type_->ToString() << " : ";
+    buffer << ", shape: " << shape_ << "\"]";
+    return buffer.str();
   }
 
  private:
   std::string tag_;
-  std::size_t hash_ = 0;
+  TypePtr type_;
+  std::vector<int> shape_;
 };
-using RefKeyPtr = std::shared_ptr<RefKey>;
+using RefPtr = std::shared_ptr<Ref>;
 
 class AnyValue : public Value {
  public:

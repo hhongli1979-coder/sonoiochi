@@ -20,11 +20,11 @@ from mindspore.common import dtype as mstype
 from ...ops import functional as F
 from ...ops import operations as P
 from ...ops.primitive import constexpr
-from ...ops.composite import tail, core, MultitypeFuncGraph, env_get, hyper_add, \
+from ...ops.composite import tail, core, MultitypeFuncGraph, params_get, hyper_add, \
     zeros_like, ones_like
 from ...ops.composite.base import _append
 
-__all__ = ['MultitypeFuncGraph', 'env_get', 'hyper_add', 'zeros_like', 'ones_like']
+__all__ = ['MultitypeFuncGraph', 'params_get', 'hyper_add', 'zeros_like', 'ones_like']
 
 trans = P.Transpose()
 

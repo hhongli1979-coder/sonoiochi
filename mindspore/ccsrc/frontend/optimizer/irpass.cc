@@ -44,6 +44,7 @@
 #include "frontend/optimizer/opt.h"
 #include "frontend/optimizer/irpass/indexed_slices_eliminate.h"
 #include "frontend/optimizer/irpass/sparse_tensor_eliminate.h"
+#include "frontend/optimizer/irpass/cell_op_eliminate.h"
 
 namespace mindspore {
 namespace opt {
@@ -94,14 +95,28 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   // Ref eliminate
   make_ref_eliminate_ =
     MakeSubstitution(std::make_shared<MakeRefEliminater>(), "make_ref_eliminate", prim::kPrimMakeRef);
-  get_ref_param_eliminate_ = MakeSubstitution(std::make_shared<GetRefParamEliminater>(), "get_ref_param_eliminate",
-                                              {prim::kPrimGetRefValue, prim::kPrimGetRefOrigin});
+  get_ref_param_eliminate_ =
+    MakeSubstitution(std::make_shared<GetRefParamEliminater>(), "get_ref_param_eliminate", prim::kPrimGetRefValue);
   get_make_ref_eliminate_ = MakeSubstitution(std::make_shared<GetMakeRefEliminater>(), "get_make_ref_eliminate",
-                                             {prim::kPrimGetRefKey, prim::kPrimGetRefValue, prim::kPrimGetRefOrigin});
+                                             {prim::kPrimGetRefKey, prim::kPrimGetRefValue});
 
   replace_refkey_by_param_ = MakeSubstitution(std::make_shared<ReplaceRefkeyByParam>(), "replace_refkey_by_param",
                                               IsValueNode<RefKey>, opt::FORCE_RENORM);
   replace_old_param_ = MakeSubstitution(std::make_shared<ReplaceOldParam>(), "replace_old_param", IsParam);
+
+  cell_getattr_setparams_ =
+    MakeSubstitution(std::make_shared<CellGetAttrPrimSetParams>(), "cell_getattr_setparams", prim::kPrimCellGetAttr);
+  cell_param_dict_merge_ =
+    MakeSubstitution(std::make_shared<ParamDictMerge>(), "cell_param_dict_merge", prim::kPrimParamDictMerge);
+  cell_param_dict_get_make_ =
+    MakeSubstitution(std::make_shared<ParamDictGetMake>(), "cell_param_dict_get_make", prim::kPrimParamDictGetItem);
+  cell_param_dict_get_double_ =
+    MakeSubstitution(std::make_shared<ParamDictGetDouble>(), "cell_param_dict_get_double", prim::kPrimParamDictGetItem);
+  cell_setattr_elim_ =
+    MakeSubstitution(std::make_shared<EliminateCellSetAttr>(), "cell_setattr_elim", prim::kPrimCellSetAttr);
+  cell_tuple_get_cell_get_ = MakeSubstitution(std::make_shared<TupleGetCellGet>(), "cell_tuple_get_cell_get",
+                                              {prim::kPrimCellGetAttr, prim::kPrimTupleGetItem});
+
   // Gradient transforms
   expand_jprim_ = MakeSubstitution(std::make_shared<ExpandJPrim>(), "expand_jprim", prim::kPrimJ);
   minmaximum_grad_ = MakeSubstitution(std::make_shared<MinMaximumGrad>(), "minmaximum_grad", prim::kPrimTupleGetItem);

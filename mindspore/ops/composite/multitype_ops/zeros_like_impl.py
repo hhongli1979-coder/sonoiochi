@@ -99,6 +99,19 @@ def _zeros_like_abstract_error(x):
     """
     return x
 
+@zeros_like_leaf.register("CellType")
+def _zeros_like_cell(x):
+    """
+    Derivation of a function.
+
+    Args:
+        x (Function): x
+
+    Returns:
+        ParamDict, empty dict.
+    """
+    # Unused parameters are placeholders.
+    return F.make_param_dict(())
 
 # zeros_like is an object that will generate graph of zero_like operation for different type
 zeros_like = base.HyperMap(zeros_like_leaf)

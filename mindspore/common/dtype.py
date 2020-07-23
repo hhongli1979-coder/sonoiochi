@@ -93,6 +93,7 @@ type_type = typing.TypeType()
 type_none = typing.TypeNone()
 string = typing.String()
 type_refkey = typing.RefKeyType()
+type_ref = typing.RefType()
 tensor_type = typing.TensorType
 anything_type = typing.TypeAnything
 slice_type = typing.Slice

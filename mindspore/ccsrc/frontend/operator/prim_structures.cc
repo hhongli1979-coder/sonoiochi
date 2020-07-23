@@ -708,5 +708,148 @@ AbstractBasePtr InferImplStopGradient(const AnalysisEnginePtr &, const Primitive
   CheckArgsSize(primitive->name(), args_spec_list, 1);
   return args_spec_list[0]->Clone();
 }
+
+AbstractBasePtr InferImplGetParams(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                   const AbstractBasePtrList &args_spec_list) {
+  // Inputs: Cell, Str
+  // Outputs: Ref
+  const std::string op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 1);
+  AbstractCellPtr cell = CheckArg<AbstractCell>(op_name, args_spec_list, 0);
+  auto dic = cell->param_dic();
+  if (dic == nullptr) {
+    return std::make_shared<AbstractParamDict>();
+  }
+  return dic;
+}
+
+AbstractBasePtr InferImplSetParams(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                   const AbstractBasePtrList &args_spec_list) {
+  // Inputs: Cell, Dict
+  // Outputs: Cell
+  const std::string op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 2);
+
+  AbstractCellPtr cell = CheckArg<AbstractCell>(op_name, args_spec_list, 0);
+  auto dict = CheckArg<AbstractParamDict>(op_name, args_spec_list, 1);
+
+  auto cell_new = cell->Clone();
+  MS_EXCEPTION_IF_NULL(cell_new);
+  cell_new->cast<AbstractCellPtr>()->set_param_dic(dict);
+  cell_new->BroadenParams();
+  return cell_new;
+}
+
+AbstractBasePtr InferImplMakeParamDict(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                       const AbstractBasePtrList &args_spec_list) {
+  // Inputs: Tuple
+  // Outputs: ParamDict
+  const std::string op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 1);
+  return std::make_shared<AbstractParamDict>();
+}
+
+AbstractBasePtr InferImplParamDictGetItem(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                          const AbstractBasePtrList &args_spec_list) {
+  // Inputs: ParamDict, Ref
+  // Outputs: Tensor
+  auto op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 2);
+  AbstractRefPtr key = CheckArg<AbstractRef>(op_name, args_spec_list, 1);
+  return key->Clone()->Broaden();
+}
+
+AbstractBasePtr InferImplParamDictMerge(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                        const AbstractBasePtrList &args_spec_list) {
+  // Inputs: ParamDict, ParamDict
+  // Outputs: ParamDict
+  CheckArgsSize(primitive->name(), args_spec_list, 2);
+  // add check
+  return std::make_shared<AbstractParamDict>();
+}
+
+AbstractBasePtr CellGetAttr(const AbstractCellPtr &cell, const std::string &attr_name) {
+  auto attr = cell->GetAttribute(attr_name);
+  if (attr == nullptr) {
+    return std::make_shared<abstract::AbstractNone>();
+  }
+  auto abs_dic = cell->param_dic();
+  if (attr->isa<AbstractSequeue>()) {
+    auto abs_tuple = attr->cast<AbstractSequeuePtr>();
+    auto elements = abs_tuple->elements();
+    for (auto &element : elements) {
+      if (element->isa<AbstractCell>()) {
+        element->cast<AbstractCellPtr>()->set_param_dic(abs_dic);
+      }
+    }
+    return abs_tuple;
+  } else if (attr->isa<AbstractCell>()) {
+    attr->cast<AbstractCellPtr>()->set_param_dic(abs_dic);
+  } else if (attr->isa<AbstractRef>()) {
+    // Is a Parameter.
+    return attr->cast<AbstractRefPtr>();
+  }
+  return attr;
+}
+AbstractBasePtr GetAttrFromAbstractScalar(const AbstractBasePtr &cell, const AbstractBasePtr &key_abs) {
+  auto key = key_abs->cast<AbstractScalarPtr>();
+  ValuePtr key_value = key->BuildValue();
+  AbstractBasePtr attr = nullptr;
+  if (key_value->isa<StringImm>() && cell->isa<AbstractCell>()) {
+    attr = CellGetAttr(cell->cast<AbstractCellPtr>(), GetValue<std::string>(key_value));
+  } else if (key_value->isa<Int32Imm>() && cell->isa<AbstractSequeue>()) {
+    auto seq = cell->cast<AbstractSequeuePtr>()->elements();
+    attr = seq[GetValue<int32_t>(key_value)];
+  } else {
+    MS_LOG(EXCEPTION) << "`cell_get_attr` key should be string or int32, but got " << key_value->type_name() << " "
+                      << cell->type_name() << " " << key_value->ToString();
+  }
+  return attr;
+}
+
+AbstractBasePtr InferImplCellGetAttr(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                     const AbstractBasePtrList &args_spec_list) {
+  // Inputs: Cell, str or (str, str, int, ...)
+  // Outputs: Cell
+  const std::string op_name = primitive->name();
+  CheckArgsSize(op_name, args_spec_list, 2);
+  AbstractBasePtr cell = CheckArg<AbstractCell>(op_name, args_spec_list, 0);
+  AbstractBasePtr output = nullptr;
+  AbstractBasePtr direct_cell = cell;
+  auto key_abs = args_spec_list[1];
+  if (key_abs->isa<AbstractScalar>()) {
+    output = GetAttrFromAbstractScalar(cell, key_abs);
+  } else if (key_abs->isa<AbstractSequeue>()) {
+    auto keys_abs = key_abs->cast<AbstractSequeuePtr>()->elements();
+    for (AbstractBasePtrList::reverse_iterator it = keys_abs.rbegin(); it != keys_abs.rend(); ++it) {
+      auto key = *it;
+      if (key->isa<AbstractScalar>()) {
+        output = GetAttrFromAbstractScalar(cell, key);
+        cell = output;
+        if (cell && cell->isa<AbstractCell>()) {
+          direct_cell = cell;
+        }
+      }
+    }
+  }
+  auto cell_ptr = direct_cell->cast<AbstractCellPtr>();
+  if (cell_ptr && (output->isa<AbstractRef>())) {
+    auto cast_cell = cell_ptr->GetAttribute(GRAPH_ATTR_CAST_CELL);
+    ValuePtr cast_cell_v = cast_cell ? cast_cell->BuildValue() : nullptr;
+    if (cast_cell_v && cast_cell_v->isa<Type>()) {
+      auto cast_target = cast_cell_v->cast<TypePtr>();
+      auto abs_ref = output->cast<AbstractRefPtr>();
+      output = std::make_shared<AbstractRef>(abs_ref->ref_key()->Clone(), abs_ref->ref()->Clone(), true, cast_target);
+      output->set_value(abs_ref->GetValueTrack());
+    }
+  }
+  if (output == nullptr) {
+    MS_EXCEPTION(TypeError) << "Operator `cell_get_attr` input[1], key should be a string, but got "
+                            << key_abs->BuildType()->ToString() << ".";
+  }
+  MS_LOG(DEBUG) << "`cell_get_attr` " << key_abs << " output" << output->ToString();
+  return output;
+}
+
 }  // namespace abstract
 }  // namespace mindspore

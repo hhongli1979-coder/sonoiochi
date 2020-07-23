@@ -23,6 +23,7 @@
 #include "debug/trace.h"
 #include "ir/dtype.h"
 #include "pipeline/jit/parse/data_converter.h"
+#include "pipeline/jit/parse/method_map.h"
 #include "frontend/operator/ops.h"
 #include "utils/graph_utils.h"
 #include "frontend/optimizer/ad/dfunctor.h"

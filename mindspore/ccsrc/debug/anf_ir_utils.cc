@@ -27,6 +27,7 @@
 #include "utils/symbolic.h"
 #include "ir/meta_func_graph.h"
 #include "ir/param_value.h"
+#include "ir/cell.h"
 #include "ir/tensor_py.h"
 #include "pipeline/jit/parse/python_adapter.h"
 #include "pipeline/jit/parse/resolve.h"
@@ -424,6 +425,8 @@ std::string AnfExporter::GetValueText(const FuncGraphPtr &func_graph, const Valu
   } else if (value->isa<KeywordArg>()) {
     KeywordArgPtr keyword_arg = value->cast<KeywordArgPtr>();
     oss << keyword_arg->DumpText();
+  } else if (value->isa<Cell>()) {
+    oss << value->ToString();
   } else {
     return GetOtherValueText(func_graph, value);
   }

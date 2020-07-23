@@ -94,7 +94,6 @@ def cell_attr_register(fn=None, attrs=None):
                         arguments = getattr(self, attrs)
                 else:
                     raise ValueError(f"attrs must be list or string")
-            self.cell_init_args = type(self).__name__ + str(arguments)
         return deco
     if fn is not None:
         return wrap_cell(fn)

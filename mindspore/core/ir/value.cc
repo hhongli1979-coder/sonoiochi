@@ -190,15 +190,15 @@ bool StringImm::operator==(const Value &other) const {
 }
 bool StringImm::operator==(const StringImm &other) const { return str_ == other.str_; }
 
-bool RefKey::operator==(const Value &other) const {
-  if (other.isa<RefKey>()) {
-    auto other_ = static_cast<const RefKey &>(other);
+bool Ref::operator==(const Value &other) const {
+  if (other.isa<Ref>()) {
+    auto other_ = static_cast<const Ref &>(other);
     return *this == other_;
   } else {
     return false;
   }
 }
-bool RefKey::operator==(const RefKey &other) const { return tag_ == other.tag_; }
+bool Ref::operator==(const Ref &other) const { return tag_ == other.tag_; }
 
 bool AnyValue::operator==(const Value &other) const {
   if (other.isa<AnyValue>()) {

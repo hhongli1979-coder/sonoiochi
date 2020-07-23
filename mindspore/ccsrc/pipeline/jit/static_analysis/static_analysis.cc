@@ -29,6 +29,7 @@
 #include "ir/func_graph_cloner.h"
 #include "./common.h"
 #include "pipeline/jit/parse/data_converter.h"
+#include "pipeline/jit/parse/method_map.h"
 #include "debug/draw.h"
 #include "pipeline/jit/static_analysis/evaluator.h"
 #include "debug/trace.h"
@@ -43,13 +44,16 @@ bool IsIntermediateAbstract(const AbstractBasePtr &arg_spec) {
     } else {
       return false;
     }
+  } else if (arg_spec->isa<RefKey>() || arg_spec->isa<Ref>()) {
+    return true;
   } else {
     return false;
   }
 }
 
 AbstractBasePtr IntermediateJoin(const AbstractBasePtr &arg1, const AbstractBasePtr &arg2) {
-  if (dyn_cast<AbstractScalar>(arg1) && dyn_cast<AbstractScalar>(arg2)) {
+  if ((dyn_cast<AbstractScalar>(arg1) && dyn_cast<AbstractScalar>(arg2)) ||
+      (arg1->isa<RefKey>() && arg2->isa<RefKey>()) || (arg1->isa<Ref>() && arg2->isa<Ref>())) {
     return arg1->Join(arg2);
   }
   return nullptr;
@@ -231,6 +235,20 @@ EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConf
   if (maybe_func->BuildType()->type_id() == kObjectTypeUndeterminedType) {
     MS_LOG(DEBUG) << "EvalCNode eval Undetermined";
     return std::make_shared<EvalResult>(maybe_func->Clone(), std::make_shared<AttrValueMap>());
+  }
+  if (maybe_func->isa<AbstractCell>()) {
+    auto cls = maybe_func->cast<AbstractCellPtr>();
+    // maybe better to use __call__ for all case.
+    FuncGraphPtr func_graph = conf->node()->func_graph();
+    std::vector<AnfNodePtr> get_attr = {NewValueNode(prim::kPrimGetAttr), func_node, NewValueNode("construct")};
+    std::vector<AnfNodePtr> input_new = {func_graph->NewCNode(get_attr)};
+    for (size_t idx = 1; idx < inputs.size(); idx++) {
+      input_new.push_back(inputs[idx]);
+    }
+    CNodePtr new_cnode = func_graph->NewCNode(input_new);
+    AnalysisEnginePtr eng = conf->engine();
+    AnfNodeConfigPtr fn_conf = eng->MakeConfig(new_cnode, context);
+    return eng->ForwardConfig(conf, fn_conf);
   }
   AbstractFunctionPtr func = dyn_cast<AbstractFunction>(maybe_func);
   if (func == nullptr) {

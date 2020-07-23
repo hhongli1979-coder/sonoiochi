@@ -27,6 +27,7 @@
 #include "ir/param_value.h"
 #include "pipeline/jit/pass.h"
 #include "pipeline/jit/parse/data_converter.h"
+#include "pipeline/jit/parse//method_map.h"
 #include "frontend/optimizer/ad/dfunctor.h"
 #include "debug/anf_ir_dump.h"
 #include "debug/anf_ir_utils.h"
@@ -964,6 +965,7 @@ void ClearResAtexit() {
   transform::DfGraphConvertor::get_adpt_map().clear();
 #endif
   ReleaseGeTsd();
+  parse::ClearCellMethodMap();
   parse::python_adapter::ResetPythonScope();
 }
 }  // namespace pipeline

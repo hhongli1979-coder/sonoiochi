@@ -22,6 +22,8 @@
 
 #include "utils/symbolic.h"
 #include "abstract/utils.h"
+#include "pipeline/jit/static_analysis/static_analysis.h"
+#include "pipeline/jit/parse/method_map.h"
 
 namespace mindspore {
 namespace abstract {
@@ -56,6 +58,8 @@ AbstractBasePtr AbstractBase::Broaden() const {
   clone->set_value(kAnyValue);
   return clone;
 }
+
+AbstractBasePtr AbstractBase::BroadenParams() const { return Clone(); }
 
 std::string AbstractBase::ToString() const {
   std::ostringstream buffer;
@@ -161,6 +165,10 @@ bool AbstractFunction::operator==(const AbstractBase &other) const {
   return value_equal;
 }
 
+TypePtr AbstractParamDict::BuildType() const { return kParamDictType; }
+
+AbstractBasePtr AbstractParamDict::Clone() const { return std::make_shared<AbstractParamDict>(); }
+
 const AbstractBasePtr AbstractSequeue::operator[](const std::size_t &dim) const {
   if (dim >= size()) {
     MS_LOG(EXCEPTION) << "Index [" << dim << "] Out of the size [" << size() << "] of the list.";
@@ -214,6 +222,16 @@ AbstractBasePtrList AbstractSequeue::ElementsBroaden() const {
   for (const auto &ele : elements_) {
     MS_EXCEPTION_IF_NULL(ele);
     AbstractBasePtr broadend = ele->Broaden();
+    ele_list.push_back(broadend);
+  }
+  return ele_list;
+}
+
+AbstractBasePtrList AbstractSequeue::ElementsBroadenParams() const {
+  AbstractBasePtrList ele_list;
+  for (const auto &ele : elements_) {
+    MS_EXCEPTION_IF_NULL(ele);
+    AbstractBasePtr broadend = ele->BroadenParams();
     ele_list.push_back(broadend);
   }
   return ele_list;
@@ -435,7 +453,11 @@ AbstractBasePtr AbstractTensor::Join(const AbstractBasePtr &other) {
     auto ret = std::make_shared<AbstractUndetermined>(element, shape);
     return ret;
   }
-  auto other_tensor = dyn_cast<AbstractTensor>(other);
+  AbstractBasePtr other_ptr = other;
+  if (other->isa<AbstractRef>()) {
+    other_ptr = other->cast<AbstractRefPtr>()->ref();
+  }
+  auto other_tensor = dyn_cast<AbstractTensor>(other_ptr);
   if (other_tensor == nullptr) {
     MS_LOG(EXCEPTION) << "Join failed as type mismatch, this: " << ToString() << ", other: " << other->ToString();
   }
@@ -756,6 +778,130 @@ ValuePtr AbstractClass::RealBuildValue() const {
   return cls;
 }
 
+TypePtr AbstractCell::BuildType() const { return std::make_shared<CellType>(tag_->name()); }
+
+bool AbstractCell::operator==(const AbstractCell &other) const {
+  if (!(*tag_ == *other.tag_)) {
+    return false;
+  }
+  if (attributes_.size() != other.attributes_.size()) {
+    return false;
+  }
+  // Only check if dic is setted, the dic of all cell should be the same dic.
+  if ((param_dic_ == nullptr && other.param_dic_ != nullptr) ||
+      (param_dic_ != nullptr && other.param_dic_ == nullptr)) {
+    return false;
+  }
+  for (size_t i = 0; i < attributes_.size(); i++) {
+    MS_EXCEPTION_IF_NULL(attributes_[i].second);
+    MS_EXCEPTION_IF_NULL(other.attributes_[i].second);
+    if (!(*attributes_[i].second == *other.attributes_[i].second)) {
+      MS_LOG(DEBUG) << ToString() << " attr " << attributes_[i].first
+                    << " not equal, arg1:" << attributes_[i].second->ToString()
+                    << " arg2:" << other.attributes_[i].second->ToString();
+      return false;
+    }
+  }
+  return true;
+}
+
+bool AbstractCell::operator==(const AbstractBase &other) const {
+  if (other.isa<AbstractCell>()) {
+    auto other_class = static_cast<const AbstractCell *>(&other);
+    return *this == *other_class;
+  }
+  return false;
+}
+
+AbstractBasePtr AbstractCell::GetAttribute(const std::string &name) {
+  auto it = std::find_if(attributes_.begin(), attributes_.end(),
+                         [name](const AbstractAttribute &pair) -> bool { return pair.first == name; });
+  if (it != attributes_.end()) {
+    return it->second;
+  }
+  return nullptr;
+}
+
+FuncGraphPtr AbstractCell::GetMethod(const std::string &method_name) {
+  FuncGraphPtr ptr_graph = nullptr;
+  AbstractBasePtr attr = GetAttribute(method_name);
+  if (attr != nullptr && attr->isa<FuncGraphAbstractClosure>()) {
+    ptr_graph = attr->cast<FuncGraphAbstractClosurePtr>()->func_graph();
+  } else {
+    ptr_graph = parse::GetCellMethod(tag(), method_name);
+  }
+  if (ptr_graph == nullptr) {
+    MS_LOG(INFO) << "Fail to get method `" << method_name << "` for `" << tag()->name() << "`";
+  }
+  return ptr_graph;
+}
+
+AbstractBasePtr AbstractCell::Clone() const {
+  std::vector<AbstractAttribute> attributes_clone;
+  for (auto attr : attributes_) {
+    MS_EXCEPTION_IF_NULL(attr.second);
+    AbstractBasePtr clone = attr.second->Clone();
+    AbstractAttribute elem(attr.first, clone);
+    attributes_clone.push_back(elem);
+  }
+  auto abs_cell = std::make_shared<AbstractCell>(tag_, attributes_clone);
+  abs_cell->set_param_dic(param_dic_);
+  return abs_cell;
+}
+
+AbstractBasePtr AbstractCell::Broaden() const {
+  std::vector<AbstractAttribute> attributes_clone;
+  for (auto attr : attributes_) {
+    MS_EXCEPTION_IF_NULL(attr.second);
+    AbstractBasePtr clone = attr.second->Broaden();
+    AbstractAttribute elem(attr.first, clone);
+    attributes_clone.push_back(elem);
+  }
+  return std::make_shared<AbstractCell>(tag_, attributes_clone);
+}
+
+AbstractBasePtr AbstractCell::BroadenParams() const {
+  std::vector<AbstractAttribute> attributes_clone;
+  for (auto attr : attributes_) {
+    MS_EXCEPTION_IF_NULL(attr.second);
+    auto clone = attr.second->BroadenParams();
+    AbstractAttribute elem(attr.first, clone);
+    attributes_clone.push_back(elem);
+  }
+  return std::make_shared<AbstractCell>(tag_, attributes_clone);
+}
+
+std::string AbstractCell::AttrToString() const {
+  std::ostringstream buffer;
+  buffer << " attrs:(";
+  bool append_comma = false;
+  for (const auto &attr : attributes_) {
+    if (append_comma) {
+      buffer << ", ";
+    } else {
+      append_comma = true;
+    }
+    MS_EXCEPTION_IF_NULL(attr.second);
+    buffer << attr.first << ":" << attr.second->ToString();
+  }
+  buffer << ")";
+  return buffer.str();
+}
+
+std::string AbstractCell::ToString() const {
+  std::ostringstream buffer;
+  buffer << type_name() << "(tag: " << *tag_;
+  if (param_dic_ != nullptr) {
+    buffer << " [param setted]";
+  }
+  buffer << ")";
+  return buffer.str();
+}
+
+std::size_t AbstractCell::hash() const { return tag_->hash(); }
+
+ValuePtr AbstractCell::RealBuildValue() const { return kAnyValue; }
+
 TypePtr AbstractJTagged::BuildType() const {
   MS_EXCEPTION_IF_NULL(element_);
   TypePtr subtype = element_->BuildType();
@@ -793,14 +939,44 @@ std::string AbstractJTagged::ToString() const {
   return buffer.str();
 }
 
+AbstractRef::AbstractRef(const AbstractBasePtr &ref_key, const AbstractBasePtr &ref_value, bool need_cast,
+                         TypePtr cast_target)
+    : ref_key_(ref_key), ref_(ref_value), need_cast_(false), target_type_(nullptr), ref_key_value_(nullptr) {
+  set_type(std::make_shared<RefType>());
+  auto origin_type = ref_value->BuildType();
+  if (need_cast && cast_target && origin_type && origin_type->isa<TensorType>()) {
+    auto tensor_dtype = origin_type->cast<TensorTypePtr>()->element();
+    if (tensor_dtype && IsSubType(tensor_dtype, kFloat)) {
+      if (cast_target != tensor_dtype) {
+        need_cast_ = true;
+        target_type_ = cast_target;
+      }
+    }
+  }
+  if (ref_key && ref_key->isa<AbstractRefKey>()) {
+    ref_key_value_ = ref_key->cast<AbstractRefKeyPtr>()->ref_key_value();
+  }
+}
+
+AbstractBasePtr AbstractRef::BroadenParams() const {
+  return std::make_shared<AbstractRef>(ref_key_, ref_->Broaden(), need_cast_, target_type_);
+}
+
+BaseShapePtr AbstractRef::BuildShape() const { return ref_->BuildShape(); }
+
 TypePtr AbstractRef::BuildType() const {
   TypePtr subtype = ref_->BuildType();
-  TypePtr subtype_origin = ref_origin_->BuildType();
+  TypePtr subtype_origin = subtype;
+  if (need_cast_) {
+    subtype_origin = std::make_shared<TensorType>(target_type_);
+  }
   return std::make_shared<RefType>(subtype, subtype_origin);
 }
 
 bool AbstractRef::operator==(const AbstractRef &other) const {
-  return (*ref_ == *other.ref_) && (*ref_key_ == *other.ref_key_) && (*ref_origin_ == *other.ref_origin_);
+  return (*ref_ == *other.ref_) && (need_cast_ == other.need_cast_) &&
+         (!need_cast_ || (*target_type_ == *other.target_type_));
+  // not compare the key for reuse the graph (*ref_key_ == *other.ref_key_);
 }
 
 bool AbstractRef::operator==(const AbstractBase &other) const {
@@ -811,27 +987,45 @@ bool AbstractRef::operator==(const AbstractBase &other) const {
   return false;
 }
 
+AbstractBasePtr AbstractRefKey::Join(const AbstractBasePtr &other) {
+  MS_EXCEPTION_IF_NULL(other);
+  if (*this == *other) {
+    auto ret = shared_from_base<AbstractBase>();
+    return ret;
+  }
+  auto value_self = GetValueTrack();
+  MS_EXCEPTION_IF_NULL(value_self);
+  ValuePtr res_value = ValueJoin(value_self, other->GetValueTrack());
+  if (res_value == value_self) {
+    auto ret = shared_from_base<AbstractBase>();
+    return ret;
+  }
+  auto ret = std::make_shared<AbstractRefKey>();
+  ret->set_value(res_value);
+  return ret;
+}
+
 AbstractBasePtr AbstractRef::Join(const AbstractBasePtr &other) {
   auto other_ref = other->cast<AbstractRefPtr>();
   if (other_ref == nullptr) {
     auto new_ref = ref_->Join(other);
-    return std::make_shared<AbstractRef>(ref_key_, new_ref, ref_origin_);
+    return std::make_shared<AbstractRef>(ref_key_, new_ref);
   }
-  if (*this == *other) {
+  if ((*this == *other) && (*ref_key_ == *other_ref->ref_key_)) {
     return shared_from_base<AbstractBase>();
   }
   auto ref_key = ref_key_->Join(other_ref->ref_key_);
   auto ref = ref_->Join(other_ref->ref());
-  auto ref_origin = ref_origin_->Join(other_ref->ref_origin_);
-
-  return std::make_shared<AbstractRef>(ref_key, ref, ref_origin);
+  return std::make_shared<AbstractRef>(ref_key, ref);
 }
 
 std::string AbstractRef::ToString() const {
   std::ostringstream buffer;
   buffer << type_name() << "("
-         << "key: " << ref_key_->ToString() << " ref_value: " << ref_->ToString()
-         << " origin_value: " << ref_origin_->ToString();
+         << "key: " << ref_key_->ToString() << " ref_value: " << ref_->ToString();
+  if (need_cast_) {
+    buffer << " cast to: " << target_type_->ToString();
+  }
   auto value = GetValueTrack();
   if (value) {
     buffer << ", value: " << value->ToString();
@@ -857,6 +1051,12 @@ std::string AbstractNone::ToString() const {
 }
 
 ValuePtr AbstractNone::RealBuildValue() const { return kNone; }
+
+AbstractBasePtr AbstractRefKey::Broaden() const {
+  auto refkey = std::make_shared<AbstractRefKey>();
+  refkey->set_value(kAnyValue);
+  return refkey;
+}
 
 bool AbstractRefKey::operator==(const AbstractRefKey &other) const {
   ValuePtr value_self = GetValueTrack();
@@ -1003,6 +1203,9 @@ std::size_t AbstractBasePtrListHash(const AbstractBasePtrList &args_spec_list) {
   // Hashing all elements is costly, so only take at most 4 elements into account based on
   // some experiments.
   for (size_t i = 0; (i < args_spec_list.size()) && (i < 4); i++) {
+    if (args_spec_list[i] == nullptr) {
+      MS_LOG(ERROR) << "error " << i;
+    }
     MS_EXCEPTION_IF_NULL(args_spec_list[i]);
     hash_value = hash_combine(hash_value, args_spec_list[i]->hash());
   }

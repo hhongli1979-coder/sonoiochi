@@ -63,6 +63,14 @@ class OptimizeIRPassLib {
   SubstitutionPtr get_make_ref_eliminate_;
   SubstitutionPtr replace_refkey_by_param_;
   SubstitutionPtr replace_old_param_;
+  // SubstitutionPtr cell_op_eliminate_;
+
+  SubstitutionPtr cell_getattr_setparams_;
+  SubstitutionPtr cell_param_dict_merge_;
+  SubstitutionPtr cell_param_dict_get_make_;
+  SubstitutionPtr cell_setattr_elim_;
+  SubstitutionPtr cell_tuple_get_cell_get_;
+  SubstitutionPtr cell_param_dict_get_double_;
 
   // Branch culling
   SubstitutionPtr switch_simplify_;

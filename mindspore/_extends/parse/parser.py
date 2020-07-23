@@ -249,8 +249,9 @@ def get_obj_type(obj):
     else:
         # here for ndarray, just print its shape (in case of the array to large and print many data in screen)
         is_ndarray = type(obj).__name__ == 'ndarray' and hasattr(obj, 'shape')
-        raise TypeError(f'Invalid object with type `{type(obj)}` and {"shape" if is_ndarray else "value"} '
-                        f'`{obj.shape if is_ndarray else obj}`.')
+        if is_ndarray:
+            raise TypeError(f'Invalid object with type `{type(obj)}` and {"shape" if is_ndarray else "value"} '
+                            f'`{obj.shape if is_ndarray else obj}`.')
     return obj_type
 
 

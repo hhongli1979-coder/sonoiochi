@@ -109,6 +109,14 @@ inline const PrimitivePtr kPrimTensorSummary = std::make_shared<Primitive>("Tens
 inline const PrimitivePtr kPrimHistogramSummary = std::make_shared<Primitive>("HistogramSummary");
 inline const PrimitivePtr kPrimDebug = std::make_shared<Primitive>("Debug");
 
+// cell related
+inline const PrimitivePtr kPrimSetParams = std::make_shared<Primitive>("set_params");
+inline const PrimitivePtr kPrimCellGetAttr = std::make_shared<Primitive>("cell_getattr");
+inline const PrimitivePtr kPrimCellSetAttr = std::make_shared<Primitive>("cell_setattr");
+inline const PrimitivePtr kPrimParamDictGetItem = std::make_shared<Primitive>("param_dict_get_item");
+inline const PrimitivePtr kPrimParamDictMerge = std::make_shared<Primitive>("param_dict_merge");
+inline const PrimitivePtr kPrimMakeParamDict = std::make_shared<Primitive>("make_param_dict");
+
 // Other miscellaneous
 inline const PrimitivePtr kPrimJ = std::make_shared<Primitive>("J");
 inline const PrimitivePtr kPrimDepend = std::make_shared<Primitive>("Depend");

@@ -65,7 +65,7 @@ def test_net_without_construct():
     try:
         _executor.compile(net, inp)
     except RuntimeError as err:
-        if str(err).find("Unsupported syntax 'Raise' at ") >= 0:
+        if str(err).find("Parse") >= 0:
             print(str(err))
         else:
             raise err
@@ -90,7 +90,7 @@ def test_net_with_raise():
     try:
         _executor.compile(net, inp)
     except RuntimeError as err:
-        if str(err).find("Unsupported syntax 'Raise' at ") >= 0:
+        if str(err).find("Parse") >= 0:
             print(str(err))
         else:
             raise err
@@ -292,4 +292,5 @@ raise_set = [
 
 @mindspore_test(pipeline_for_verify_exception_for_case_by_case_config)
 def test_check_exception():
+    context.set_context(mode=context.GRAPH_MODE)
     return raise_set

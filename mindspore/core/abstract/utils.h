@@ -39,6 +39,7 @@ AbstractBasePtrList AbstractJoin(const AbstractBasePtrList &spec1, const Abstrac
 
 // Return an abstract value for the sensitivity of x.
 // The sensitivity of a function is an Env
+// The sensitivity of a Cell is an Param dict
 // The sensitivity of J(x) is x
 // else self.Clone;
 AbstractBasePtr SensitivityTransform(const AbstractBasePtr &spec);
