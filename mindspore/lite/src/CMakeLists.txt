@@ -57,12 +57,10 @@ endif ()
 if (SUPPORT_GPU)
     set(LITE_SRC
             ${LITE_SRC}
+            ${CMAKE_CURRENT_SOURCE_DIR}/runtime/opencl/opencl_executor.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/runtime/opencl/opencl_allocator.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/runtime/opencl/opencl_allocator.h
             ${CMAKE_CURRENT_SOURCE_DIR}/runtime/opencl/opencl_runtime.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/runtime/opencl/opencl_runtime.h
             ${CMAKE_CURRENT_SOURCE_DIR}/runtime/opencl/opencl_wrapper.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/runtime/opencl/opencl_wrapper.h
             )
 endif ()
 
