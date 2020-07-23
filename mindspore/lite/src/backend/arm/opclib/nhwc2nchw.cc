@@ -27,7 +27,7 @@ void Nhwc2Nchw(float *input_ptr, float *output_ptr, int *dims_nhwc) {
       for (int h = 0; h < dims_h; h++) {
         for (int w = 0; w < dims_w; w++) {
           int nhwc_index = n * dims_h * dims_w * dims_c + h * dims_w * dims_c + w * dims_c + c;
-          int nchw_index = n * dims_h * dims_w * dims_c + c * dims_h * dims_w + h * dims_w + w;
+          int nchw_index = n * dims_c * dims_h * dims_w + c * dims_h * dims_w + h * dims_w + w;
           output_ptr[nchw_index] = input_ptr[nhwc_index];
         }
       }
