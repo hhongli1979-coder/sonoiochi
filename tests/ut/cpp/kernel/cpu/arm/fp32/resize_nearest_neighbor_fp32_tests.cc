@@ -33,8 +33,8 @@ class TestResizeNearestNeighborFp32 : public UT::Common {
   std::vector<float> NHWCToNC4HW4(const std::vector<float> &input, const std::vector<int> &input_shape);
   int NHWCToC4Size(const std::vector<int> &shape);
 
-  int pId = 0;
-  int threadNum = 1;
+  int tid = 0;
+  int thread_num = 1;
   float err_tol = 1e-5;
 };
 
@@ -47,7 +47,7 @@ TEST_F(TestResizeNearestNeighborFp32, ResizeNearestNeighborTest1) {
   size_t output_size = 1;
   std::vector<float> output(output_size, 0.0);
 
-  ResizeNearestNeighbor(input.data(), output.data(), input_shape.data(), output_shape.data(), pId, threadNum);
+  ResizeNearestNeighbor(input.data(), output.data(), input_shape.data(), output_shape.data(), tid, thread_num);
   CompareOutputData(output.data(), expect.data(), output_size, err_tol);
 }
 
@@ -60,7 +60,7 @@ TEST_F(TestResizeNearestNeighborFp32, ResizeNearestNeighborTest2) {
   size_t output_size = 1;
   std::vector<float> output(output_size, 0.0);
 
-  ResizeNearestNeighbor(input.data(), output.data(), input_shape.data(), output_shape.data(), pId, threadNum);
+  ResizeNearestNeighbor(input.data(), output.data(), input_shape.data(), output_shape.data(), tid, thread_num);
   CompareOutputData(output.data(), expect.data(), output_size, err_tol);
 }
 
@@ -73,7 +73,7 @@ TEST_F(TestResizeNearestNeighborFp32, ResizeNearestNeighborTest3) {
   size_t output_size = 2;
   std::vector<float> output(output_size, 0.0);
 
-  ResizeNearestNeighbor(input.data(), output.data(), input_shape.data(), output_shape.data(), pId, threadNum);
+  ResizeNearestNeighbor(input.data(), output.data(), input_shape.data(), output_shape.data(), tid, thread_num);
   CompareOutputData(output.data(), expect.data(), output_size, err_tol);
 }
 
@@ -86,7 +86,7 @@ TEST_F(TestResizeNearestNeighborFp32, ResizeNearestNeighborTest4) {
   size_t output_size = 2;
   std::vector<float> output(output_size, 0.0);
 
-  ResizeNearestNeighbor(input.data(), output.data(), input_shape.data(), output_shape.data(), pId, threadNum);
+  ResizeNearestNeighbor(input.data(), output.data(), input_shape.data(), output_shape.data(), tid, thread_num);
   CompareOutputData(output.data(), expect.data(), output_size, err_tol);
 }
 
@@ -99,7 +99,7 @@ TEST_F(TestResizeNearestNeighborFp32, ResizeNearestNeighborTest5) {
   size_t output_size = 4;
   std::vector<float> output(output_size, 0.0);
 
-  ResizeNearestNeighbor(input.data(), output.data(), input_shape.data(), output_shape.data(), pId, threadNum);
+  ResizeNearestNeighbor(input.data(), output.data(), input_shape.data(), output_shape.data(), tid, thread_num);
   CompareOutputData(output.data(), expect.data(), output_size, err_tol);
 }
 
@@ -112,7 +112,7 @@ TEST_F(TestResizeNearestNeighborFp32, ResizeNearestNeighborTest6) {
   size_t output_size = 4;
   std::vector<float> output(output_size, 0.0);
 
-  ResizeNearestNeighbor(input.data(), output.data(), input_shape.data(), output_shape.data(), pId, threadNum);
+  ResizeNearestNeighbor(input.data(), output.data(), input_shape.data(), output_shape.data(), tid, thread_num);
   CompareOutputData(output.data(), expect.data(), output_size, err_tol);
 }
 
@@ -125,7 +125,7 @@ TEST_F(TestResizeNearestNeighborFp32, ResizeNearestNeighborTest7) {
   size_t output_size = 4;
   std::vector<float> output(output_size, 0.0);
 
-  ResizeNearestNeighbor(input.data(), output.data(), input_shape.data(), output_shape.data(), pId, threadNum);
+  ResizeNearestNeighbor(input.data(), output.data(), input_shape.data(), output_shape.data(), tid, thread_num);
   CompareOutputData(output.data(), expect.data(), output_size, err_tol);
 }
 
@@ -138,7 +138,7 @@ TEST_F(TestResizeNearestNeighborFp32, ResizeNearestNeighborTest8) {
   size_t output_size = 8;
   std::vector<float> output(output_size, 0.0);
 
-  ResizeNearestNeighbor(input.data(), output.data(), input_shape.data(), output_shape.data(), pId, threadNum);
+  ResizeNearestNeighbor(input.data(), output.data(), input_shape.data(), output_shape.data(), tid, thread_num);
   CompareOutputData(output.data(), expect.data(), output_size, err_tol);
 }
 
@@ -151,7 +151,7 @@ TEST_F(TestResizeNearestNeighborFp32, ResizeNearestNeighborTest9) {
   size_t output_size = 8;
   std::vector<float> output(output_size, 0.0);
 
-  ResizeNearestNeighbor(input.data(), output.data(), input_shape.data(), output_shape.data(), pId, threadNum);
+  ResizeNearestNeighbor(input.data(), output.data(), input_shape.data(), output_shape.data(), tid, thread_num);
   CompareOutputData(output.data(), expect.data(), output_size, err_tol);
 }
 
@@ -164,7 +164,7 @@ TEST_F(TestResizeNearestNeighborFp32, ResizeNearestNeighborTest10) {
   size_t output_size = 9;
   std::vector<float> output(output_size, 0.0);
 
-  ResizeNearestNeighbor(input.data(), output.data(), input_shape.data(), output_shape.data(), pId, threadNum);
+  ResizeNearestNeighbor(input.data(), output.data(), input_shape.data(), output_shape.data(), tid, thread_num);
   CompareOutputData(output.data(), expect.data(), output_size, err_tol);
 }
 
@@ -177,7 +177,7 @@ TEST_F(TestResizeNearestNeighborFp32, ResizeNearestNeighborTest11) {
   size_t output_size = 16;
   std::vector<float> output(output_size, 0.0);
 
-  ResizeNearestNeighbor(input.data(), output.data(), input_shape.data(), output_shape.data(), pId, threadNum);
+  ResizeNearestNeighbor(input.data(), output.data(), input_shape.data(), output_shape.data(), tid, thread_num);
   CompareOutputData(output.data(), expect.data(), output_size, err_tol);
 }
 
@@ -201,7 +201,67 @@ TEST_F(TestResizeNearestNeighborFp32, ResizeNearestNeighborTest12) {
   size_t output_size = 160;
   std::vector<float> output(output_size, 0.0);
 
-  ResizeNearestNeighbor(input.data(), output.data(), input_shape.data(), output_shape.data(), pId, threadNum);
+  ResizeNearestNeighbor(input.data(), output.data(), input_shape.data(), output_shape.data(), tid, thread_num);
+  CompareOutputData(output.data(), expect.data(), output_size, err_tol);
+}
+
+// 2*2*2*5 -> 2*4*4*5 thread_num 2
+TEST_F(TestResizeNearestNeighborFp32, ResizeNearestNeighborTest13) {
+  std::vector<float> input = {0.0,  1.0,  2.0,  3.0,  4.0,  5.0,  6.0,  7.0,  8.0,  9.0,  10.0, 11.0, 12.0, 13.0,
+                              14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0, 25.0, 26.0, 27.0,
+                              28.0, 29.0, 30.0, 31.0, 32.0, 33.0, 34.0, 35.0, 36.0, 37.0, 38.0, 39.0};
+  std::vector<int> input_shape = {2, 2, 2, 5};
+  std::vector<int> output_shape = {2, 4, 4, 5};
+  std::vector<float> expect = {
+    0.0,  1.0,  2.0,  3.0,  4.0,  0.0,  1.0,  2.0,  3.0,  4.0,  5.0,  6.0,  7.0,  8.0,  9.0,  5.0,  6.0,  7.0,
+    8.0,  9.0,  0.0,  1.0,  2.0,  3.0,  4.0,  0.0,  1.0,  2.0,  3.0,  4.0,  5.0,  6.0,  7.0,  8.0,  9.0,  5.0,
+    6.0,  7.0,  8.0,  9.0,  10.0, 11.0, 12.0, 13.0, 14.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0,
+    19.0, 15.0, 16.0, 17.0, 18.0, 19.0, 10.0, 11.0, 12.0, 13.0, 14.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0,
+    17.0, 18.0, 19.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0, 20.0, 21.0, 22.0, 23.0, 24.0,
+    25.0, 26.0, 27.0, 28.0, 29.0, 25.0, 26.0, 27.0, 28.0, 29.0, 20.0, 21.0, 22.0, 23.0, 24.0, 20.0, 21.0, 22.0,
+    23.0, 24.0, 25.0, 26.0, 27.0, 28.0, 29.0, 25.0, 26.0, 27.0, 28.0, 29.0, 30.0, 31.0, 32.0, 33.0, 34.0, 30.0,
+    31.0, 32.0, 33.0, 34.0, 35.0, 36.0, 37.0, 38.0, 39.0, 35.0, 36.0, 37.0, 38.0, 39.0, 30.0, 31.0, 32.0, 33.0,
+    34.0, 30.0, 31.0, 32.0, 33.0, 34.0, 35.0, 36.0, 37.0, 38.0, 39.0, 35.0, 36.0, 37.0, 38.0, 39.0};
+  size_t output_size = 160;
+  std::vector<float> output(output_size, 0.0);
+
+  thread_num = 2;
+  tid = 0;
+  ResizeNearestNeighbor(input.data(), output.data(), input_shape.data(), output_shape.data(), tid, thread_num);
+  tid = 1;
+  ResizeNearestNeighbor(input.data(), output.data(), input_shape.data(), output_shape.data(), tid, thread_num);
+  CompareOutputData(output.data(), expect.data(), output_size, err_tol);
+}
+
+// 2*2*2*5 -> 2*4*4*5 thread_num 4
+TEST_F(TestResizeNearestNeighborFp32, ResizeNearestNeighborTest14) {
+  std::vector<float> input = {0.0,  1.0,  2.0,  3.0,  4.0,  5.0,  6.0,  7.0,  8.0,  9.0,  10.0, 11.0, 12.0, 13.0,
+                              14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0, 25.0, 26.0, 27.0,
+                              28.0, 29.0, 30.0, 31.0, 32.0, 33.0, 34.0, 35.0, 36.0, 37.0, 38.0, 39.0};
+  std::vector<int> input_shape = {2, 2, 2, 5};
+  std::vector<int> output_shape = {2, 4, 4, 5};
+  std::vector<float> expect = {
+    0.0,  1.0,  2.0,  3.0,  4.0,  0.0,  1.0,  2.0,  3.0,  4.0,  5.0,  6.0,  7.0,  8.0,  9.0,  5.0,  6.0,  7.0,
+    8.0,  9.0,  0.0,  1.0,  2.0,  3.0,  4.0,  0.0,  1.0,  2.0,  3.0,  4.0,  5.0,  6.0,  7.0,  8.0,  9.0,  5.0,
+    6.0,  7.0,  8.0,  9.0,  10.0, 11.0, 12.0, 13.0, 14.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0,
+    19.0, 15.0, 16.0, 17.0, 18.0, 19.0, 10.0, 11.0, 12.0, 13.0, 14.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0,
+    17.0, 18.0, 19.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0, 20.0, 21.0, 22.0, 23.0, 24.0,
+    25.0, 26.0, 27.0, 28.0, 29.0, 25.0, 26.0, 27.0, 28.0, 29.0, 20.0, 21.0, 22.0, 23.0, 24.0, 20.0, 21.0, 22.0,
+    23.0, 24.0, 25.0, 26.0, 27.0, 28.0, 29.0, 25.0, 26.0, 27.0, 28.0, 29.0, 30.0, 31.0, 32.0, 33.0, 34.0, 30.0,
+    31.0, 32.0, 33.0, 34.0, 35.0, 36.0, 37.0, 38.0, 39.0, 35.0, 36.0, 37.0, 38.0, 39.0, 30.0, 31.0, 32.0, 33.0,
+    34.0, 30.0, 31.0, 32.0, 33.0, 34.0, 35.0, 36.0, 37.0, 38.0, 39.0, 35.0, 36.0, 37.0, 38.0, 39.0};
+  size_t output_size = 160;
+  std::vector<float> output(output_size, 0.0);
+
+  thread_num = 4;
+  tid = 0;
+  ResizeNearestNeighbor(input.data(), output.data(), input_shape.data(), output_shape.data(), tid, thread_num);
+  tid = 1;
+  ResizeNearestNeighbor(input.data(), output.data(), input_shape.data(), output_shape.data(), tid, thread_num);
+  tid = 2;
+  ResizeNearestNeighbor(input.data(), output.data(), input_shape.data(), output_shape.data(), tid, thread_num);
+  tid = 3;
+  ResizeNearestNeighbor(input.data(), output.data(), input_shape.data(), output_shape.data(), tid, thread_num);
   CompareOutputData(output.data(), expect.data(), output_size, err_tol);
 }
 }  // namespace mindspore

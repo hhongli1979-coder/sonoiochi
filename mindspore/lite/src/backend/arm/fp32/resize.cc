@@ -129,6 +129,9 @@ int ResizeCPUKernel::Init() {
     auto input_type = input->data_type();
     layout_convertor_ = LayoutTransform(input_type, input_format, execute_format);
     exec_input_data_ = (float *)malloc(exec_input_size * sizeof(float));
+    if (exec_input_data_ == nullptr) {
+      return RET_NULL_PTR;
+    }
   }
 
   return RET_OK;
@@ -155,7 +158,7 @@ int ResizeCPUKernel::RunImpl(int task_id) {
     return RET_NULL_PTR;
   }
   auto input_shape = input->shape();
-  if (input_shape.size() < kRank) {
+  if (input_shape.size() != kRank) {
     return RET_ERROR;
   }
   if (context_ == nullptr) {
@@ -166,8 +169,8 @@ int ResizeCPUKernel::RunImpl(int task_id) {
   switch (method_) {
     case schema::ResizeMethod_BILINEAR: {
       if (layout_convertor_ != nullptr) {
-        layout_convertor_(input_data, exec_input_data_, input_shape[0], input_shape[1] * input_shape[2],
-                          input_shape[3]);
+        layout_convertor_(input_data, exec_input_data_, input->Batch(), input->Height() * input->Width(),
+                          input->Channel());
         ret = ResizeBilinear(exec_input_data_, output_data, inputs_[0]->shape().data(), outputs_[0]->shape().data(),
                              align_corners_, task_id, context_->threadNum);
       } else {
@@ -182,12 +185,12 @@ int ResizeCPUKernel::RunImpl(int task_id) {
         return RET_ERROR;
       }
       if (layout_convertor_ != nullptr) {
-        layout_convertor_(input_data, exec_input_data_, input_shape[0], input_shape[1] * input_shape[2],
-                          input_shape[3]);
+        layout_convertor_(input_data, exec_input_data_, input->Batch(), input->Height() * input->Width(),
+                          input->Channel());
         ret = ResizeNearestNeighbor(exec_input_data_, output_data, input_shape.data(), outputs_[0]->shape().data(),
-                                    pid_, context_->threadNum);
+                                    task_id, context_->threadNum);
       } else {
-        ret = ResizeNearestNeighbor(input_data, output_data, input_shape.data(), outputs_[0]->shape().data(), pid_,
+        ret = ResizeNearestNeighbor(input_data, output_data, input_shape.data(), outputs_[0]->shape().data(), task_id,
                                     context_->threadNum);
       }
       break;
