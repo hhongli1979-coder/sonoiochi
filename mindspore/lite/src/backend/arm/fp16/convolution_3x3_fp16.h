@@ -41,9 +41,10 @@ class Convolution3x3FP16CPUKernel : public ConvolutionBaseCPUKernel {
   int Init() override;
   int ReSize() override;
   int Run() override;
-  void InitTmpBuffer();
   int RunImpl(int task_id);
-  void CheckSupportOptimize();
+  int InitWeightBias();
+  int InitTmpBuffer();
+  void ConfigInputOutput();
 
  private:
   float16_t *transformed_filter_addr_;
