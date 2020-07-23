@@ -77,6 +77,15 @@ string GetPriorityMatchFormat(const CNodePtr &cnode) {
   string priority_matched_format = kOpFormat_NC1HWC0;
   bool is_init = false;
   bool need_change_nd = false;
+
+  // If pri_format already exist, directly use it
+  if (AnfAlgo::HasNodeAttr(kPriChoosenFormat, cnode)) {
+    auto primitive = AnfAlgo::GetCNodePrimitive(cnode);
+    MS_EXCEPTION_IF_NULL(primitive);
+    priority_matched_format = GetValue<std::string>(primitive->GetAttr(kPriChoosenFormat));
+    return priority_matched_format;
+  }
+
   for (size_t index = 0; index < AnfAlgo::GetInputTensorNum(cnode); ++index) {
     auto pre_output_format = AnfAlgo::GetPrevNodeOutputFormat(cnode, index);
     if (AnfAlgo::IsFeatureMapInput(cnode, index) &&

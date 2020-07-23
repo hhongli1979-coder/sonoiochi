@@ -44,7 +44,7 @@ class BiasAddGrad:
         pass
 
 
-@op_selector
+@op_selector('GraphKernel')
 class TanhGrad:
     def __call__(self, *args):
         pass
