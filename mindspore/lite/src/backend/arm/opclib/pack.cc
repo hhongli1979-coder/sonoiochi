@@ -820,7 +820,6 @@ void PackNC4HW4ToNCHWInt8(const void *src, void *dst, int batch, int plane, int 
 }
 
 void PackNHWCToC8HWN8Int8(const void *src, void *dst, int batch, int plane, int channel) {
-  int c8 = UP_DIV(channel, C8NUM);
   for (int n = 0; n < batch; n++) {
     for (int hw = 0; hw < plane; hw++) {
       for (int c = 0; c < channel; c++) {

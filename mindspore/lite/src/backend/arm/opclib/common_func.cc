@@ -223,3 +223,20 @@ void IndirectGemmFp32_Comm(float *output, const float *input, const float *weigh
   }
   return;
 }
+
+void PostFuncInt8(const int32_t *in, const int32_t *bias, int8_t *out, size_t oc, size_t plan, int oc8, int plan8,
+                  double multiplier, int32_t zp, int8_t mini, int8_t maxi) {
+  /*  (int32_t)row8x8-major * multiplier + bias  =>  (int32_t)relu  =>  (int8_t)row-major  */
+  for (int r = 0; r < plan; r++) {
+    for (int c = 0; c < oc; c++) {
+      int c8div = c / 8, c8mod = c % 8;
+      int src_index = c8div * plan8 * 8 + r * 8 + c8mod;
+      int dst_index = r * oc + c;
+      int32_t value = round((in[src_index] + bias[c]) * multiplier) + zp;
+      value = MSMIN(maxi, value);
+      value = MSMAX(mini, value);
+      out[dst_index] = (int8_t)value;
+    }
+  }
+  return;
+}
