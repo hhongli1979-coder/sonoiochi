@@ -45,10 +45,10 @@ def _op_select_format(kernel_info):
         if impl_path not in sys.path:
             sys.path.insert(0, impl_path)
 
-        if custom_flag:
+        if False:
             op_module = __import__(op_name)
         else:
-            op_module = __import__("impl." + op_name, globals(), locals(), [op_name], 0)
+            op_module = __import__("impl.dynamic." + op_name, globals(), locals(), [op_name], 0)
         # get function
         if not hasattr(op_module, "op_select_format"):
             return ""
@@ -92,10 +92,10 @@ def _check_supported(kernel_info):
         if impl_path not in sys.path:
             sys.path.insert(0, impl_path)
 
-        if custom_flag:
+        if False:
             op_module = __import__(op_name)
         else:
-            op_module = __import__("impl." + op_name, globals(), locals(), [op_name], 0)
+            op_module = __import__("impl.dynamic." + op_name, globals(), locals(), [op_name], 0)
         # get function
         if not hasattr(op_module, "check_supported"):
             return ""

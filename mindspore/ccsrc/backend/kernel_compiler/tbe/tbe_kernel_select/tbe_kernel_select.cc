@@ -490,7 +490,7 @@ std::string TbeKernelSelect::OpSelectFormat() {
   }
   res_json_str = TbePythonFuncs::OpSelectFormat(kernel_json);
   if (res_json_str.empty()) {
-    MS_LOG(EXCEPTION) << "op select format error.";
+    MS_LOG(ERROR) << "op select format error.";
   }
   MS_LOG(INFO) << "Dynamic select foramt response result:" << res_json_str;
   return res_json_str;
