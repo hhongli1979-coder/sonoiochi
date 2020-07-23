@@ -58,7 +58,7 @@ int LiteSession::ConvertTensors(const lite::Model *model) {
       if (shape.empty()) {
         shape.push_back(1);
       }
-      MS_ASSERT(data != nullptr);
+      MS_ASSERT(dstTensor != nullptr);
       MS_ASSERT(dstTensor->Size() == srcTensor->data()->size());
       // no copy data, do copy when call LiteKernel::Init
       dstTensor->SetData(const_cast<unsigned char *>(srcTensor->data()->data()));
