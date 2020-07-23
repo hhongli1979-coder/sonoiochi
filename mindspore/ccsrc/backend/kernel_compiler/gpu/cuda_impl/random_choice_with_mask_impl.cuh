@@ -26,6 +26,6 @@ void CalRandomChoiceWithMask(const int &input_size, const int &input_shape_size,
                              const T *input, S *output_index, T *output_mask, S *index_buff, T *mask_buff,
                              S *index_rank_buff, cudaStream_t stream);
 
-int RoundUpPower2(int v);
+int RCWM_RoundUpPower2(int v);
 
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_CUDA_IMPL_RANDOM_CHOICE_WITH_MASK_IMPL_CUH_

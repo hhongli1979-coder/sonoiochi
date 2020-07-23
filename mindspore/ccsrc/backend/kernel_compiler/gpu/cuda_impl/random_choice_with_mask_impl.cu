@@ -17,7 +17,7 @@
 #include "backend/kernel_compiler/gpu/cuda_impl/random_choice_with_mask_impl.cuh"
 #include <algorithm>
 
-int RoundUpPower2(int v) {
+int RCWM_RoundUpPower2(int v) {
   v--;
   v |= v >> 1;
   v |= v >> 2;
@@ -68,7 +68,7 @@ void CalRandomChoiceWithMask(const int &input_size, const int &input_shape_size,
                              const int &d3, const int &d4, const int &d5, const int &seedc, const int &count,
                              const T *input, S *output_index, T *output_mask, S *index_buff, T *mask_buff,
                              S *index_rank_buff, cudaStream_t stream) {
-  int ceil_power2 = RoundUpPower2(input_size);
+  int ceil_power2 = RCWM_RoundUpPower2(input_size);
   int shared_mem = (mask_buff == nullptr) ? ceil_power2 * (sizeof(S) + sizeof(T)) : 0;
   int thread = std::min(ceil_power2, GET_THREADS);
   Reshape2Index<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(input_size, input_shape_size, d1, d2, d3, d4, d5,

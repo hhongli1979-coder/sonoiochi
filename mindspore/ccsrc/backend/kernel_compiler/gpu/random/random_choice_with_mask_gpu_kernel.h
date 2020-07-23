@@ -96,7 +96,7 @@ class RandomChoiceWithMaskGpuKernel : public GpuKernel {
     count_ = GetAttr<int>(kernel_node, "count");
     output_size_ = count_ * input_shape_size_;
     // number of allinput to ceil power2 -- later run in 1 block
-    ceil_power2_ = RoundUpPower2(input_size_);
+    ceil_power2_ = RCWM_RoundUpPower2(input_size_);
     size_t buffer_size = ceil_power2_ * (sizeof(S) + sizeof(T));
     if (buffer_size > SHARED_MEM_PER_BLOCK) {
       use_shared_mem = false;
