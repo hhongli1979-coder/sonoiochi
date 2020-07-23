@@ -679,12 +679,14 @@ TEST_F(TestConvolutionFp32, ConvWinogradNode2) {
   auto output_data = reinterpret_cast<float *>(buf[0]);
   ASSERT_NE(nullptr, output_data);
 
+  std::string out_save_path = "./test_data/conv/winograd_out.bin";
   lite::CompareOutput(outData, output_path);
+  lite::WriteToBin(out_save_path, outData, output_size);
   //===================================================
   ASSERT_EQ(output_size, output_tensor->Size());
-//  for (size_t i = 0; i < output_tensor->ElementsNum(); i++) {
-//    ASSERT_LE(fabs(output_data[i] - outData[i]), 0.0001);
-//  }
+  //  for (size_t i = 0; i < output_tensor->ElementsNum(); i++) {
+  //    ASSERT_LE(fabs(output_data[i] - outData[i]), 0.0001);
+  //  }
   MS_LOG(INFO) << "Convolution Winograd Node Test Passed";
   delete conv_kernel;
   delete param;
