@@ -148,26 +148,9 @@ int ConvolutionWinogradCPUKernel::Init() {
   InitTmpBuffer();
 
   // init weight
-  // todo
   auto weight_tensor = inputs_.at(kWeightIndex);
   auto weight_data = reinterpret_cast<float *>(weight_tensor->Data());
-  std::cout << "ori weight data before: " << std::endl;
-  for (int i = 0; i < 100; i++) {
-    std::cout << weight_data[i] << ", ";
-  }
-  std::cout << std::endl;
-  auto tmp_weight_data = reinterpret_cast<float *>(trans_weight_->GetData());
-  std::cout << "trans weight data before: " << std::endl;
-  for (int i = 0; i < 100; i++) {
-    std::cout << tmp_weight_data[i] << ", ";
-  }
-  std::cout << std::endl;
   WinogradFilterTransform(weight_data, trans_weight_, kernel_unit_, input_unit_, conv_param_);
-  std::cout << "trans weight data: " << std::endl;
-  for (int i = 0; i < 100; i++) {
-    std::cout << tmp_weight_data[i] << ", ";
-  }
-  std::cout << std::endl;
 
   // init bias
   size_t new_bias_size = oc4 * C4NUM * sizeof(float);
@@ -225,10 +208,8 @@ int ConvolutionWinogradCPUKernel::Run() {
   int in_h = conv_param_->input_h_;
   int in_w = conv_param_->input_w_;
   int in_channel = conv_param_->input_channel_;
-  auto aa = reinterpret_cast<float *>(ori_input_data);
-
   convert_func_(ori_input_data, nhwc4_input_, in_batch, in_h * in_w, in_channel);
-  auto bb = reinterpret_cast<float *>(nhwc4_input_);
+
   int error_code = LiteBackendParallelLaunch(ConvolutionWinogradImpl, this, thread_count_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "conv winograd error error_code[" << error_code << "]";
