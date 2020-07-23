@@ -23,7 +23,7 @@
 #include "./common.h"
 #include "frontend/operator/ops.h"
 #include "frontend/operator/composite/do_signature.h"
-#include "pipeline/jit/static_analysis/abstract_function.h"
+#include "abstract/abstract_function.h"
 #include "utils/graph_utils.h"
 #include "utils/log_adapter.h"
 #include "utils/profile.h"
@@ -115,6 +115,7 @@ AnfNodePtr FuncGraphSpecializer::ReplicateDisconnectedNode(const AnfNodePtr &nod
   std::shared_ptr<FuncGraphSpecializer> specializer = shared_from_this();
   while (fg != nullptr && fg != specializer->func_graph_) {
     specializer = specializer->parent_;
+    MS_EXCEPTION_IF_NULL(specializer);
   }
   // If had replicated, just return that.
   auto iter = specializer->repl_node_->find(node);
