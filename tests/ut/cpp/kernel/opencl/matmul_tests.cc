@@ -48,7 +48,7 @@ TEST_F(TestMatMulOpenCL, MatMulFp32) {
 
   tensor::Tensor *tensor_x = new tensor::Tensor(TypeId(kNumberTypeFloat32), {1, ci});
 
-  tensor::Tensor *tensor_w = new tensor::Tensor(TypeId(kNumberTypeFloat32), {ci, co});
+  tensor::Tensor *tensor_w = new tensor::Tensor(TypeId(kNumberTypeFloat32), {co, ci});
   tensor_w->SetData(weight_data);
 
   tensor::Tensor *tensor_out = new tensor::Tensor(TypeId(kNumberTypeFloat32), {1, co});
