@@ -19,6 +19,7 @@ from .add import _add_akg
 from .add_n import _addn_akg
 from .batchmatmul import _batchmatmul_akg
 from .cast import _cast_akg
+from .equiv_format import _equiv_format_akg
 from .equal import _equal_akg
 from .exp import _exp_akg
 from .expand_dims import _expand_dims_akg

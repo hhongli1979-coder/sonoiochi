@@ -428,21 +428,20 @@ std::vector<size_t> TransShapeToDevice(const std::vector<size_t> &shape, const s
   auto temp_shape = shape;
   std::vector<size_t> device_shape;
   if (format == kOpFormat_FRAC_NZ) {
+    if (shape.empty()) {
+      return {1};
+    }
     if (shape.size() == 1 && (shape[0] == 1 || shape[0] % kCubeSize == 0)) {
       // For [1] and [1024] shape we can trait it as NZ shape
       return shape;
     }
-    if (shape.size() < 2) {
-      MS_LOG(EXCEPTION) << "Format" << format << " is not support shape " << shape.size();
-    } else {
-      (void)std::copy(shape.begin(), shape.end() - 2, std::back_inserter(device_shape));
-    }
+    (void)std::copy(shape.begin(), shape.end() - 2, std::back_inserter(device_shape));
     auto h1 = (shape[shape.size() - 2] - 1) / kCubeSize + 1;
     auto w1 = (shape[shape.size() - 1] - 1) / kCubeSize + 1;
     device_shape.push_back(w1);
     device_shape.push_back(h1);
-    device_shape.push_back(kCubeSize);
-    device_shape.push_back(kCubeSize);
+    device_shape.push_back(shape[shape.size() - 2] == 1 ? 1 : kCubeSize);
+    device_shape.push_back(shape[shape.size() - 1] == 1 ? 1 : kCubeSize);
     return device_shape;
   }
   if (shape.size() != kNchwDims) {

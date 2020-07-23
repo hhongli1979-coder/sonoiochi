@@ -339,6 +339,8 @@ void GetJson(const AnfNodePtr &anf_node, const std::vector<int> &dyn_input_sizes
     (*attr_json)[kValue] = GetValue<float>(attr_value);
   } else if (type == "listInt") {
     (*attr_json)[kValue] = GetValue<std::vector<int>>(attr_value);
+  } else if (type == "listUInt") {
+    (*attr_json)[kValue] = GetValue<std::vector<size_t>>(attr_value);
   } else if (type == "listStr") {
     std::vector<std::string> data_format;
     if (op_attr->name() == kArgDataformat) {
