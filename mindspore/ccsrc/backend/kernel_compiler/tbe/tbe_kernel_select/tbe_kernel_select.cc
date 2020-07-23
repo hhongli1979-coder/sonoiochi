@@ -55,6 +55,9 @@ void TbeKernelSelect::TbeMetadataInfoEx() {
   MS_EXCEPTION_IF_NULL(cnode_ptr_);
   MS_EXCEPTION_IF_NULL(kernel_info_list_);
   node_name_ = AnfAlgo::GetCNodeName(cnode_ptr_);
+  if (node_name_ == "UnsortedSegmentSum") {
+    node_name_ = "UnsortedSegmentSumUnknown";
+  }
   auto op_info_ptr = OpLib::FindOp(node_name_, kTBE);
   if (!op_info_ptr) {
     MS_LOG(INFO) << "Warning: Cann't find tbe core opinfo, node type: " << node_name_;
