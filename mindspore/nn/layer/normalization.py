@@ -44,8 +44,7 @@ class _BatchNorm(Cell):
                  moving_mean_init='zeros',
                  moving_var_init='ones',
                  use_batch_statistics=None,
-                 device_num_each_group=1,
-                 input_dims='2d'):
+                 device_num_each_group=1):
         super(_BatchNorm, self).__init__()
         if num_features < 1:
             raise ValueError("num_features must be at least 1")
@@ -56,7 +55,6 @@ class _BatchNorm(Cell):
         self.use_batch_statistics = use_batch_statistics
         self.num_features = num_features
         self.eps = eps
-        self.input_dims = input_dims
         self.moving_mean = Parameter(initializer(
             moving_mean_init, num_features), name="mean", requires_grad=False)
         self.moving_variance = Parameter(initializer(
@@ -147,12 +145,6 @@ class _BatchNorm(Cell):
         return y
 
     def construct(self, x):
-        if self.input_dims == '2d':
-            _shape_check(self.shape(x))
-        if self.input_dims == '1d':
-            _shape_check_2d(self.shape(x))
-        if self.input_dims == 'both':
-            _shape_check_2d_or_4d(self.shape(x))
         if self.use_batch_statistics is None:
             flag = self.training
         else:
@@ -302,12 +294,16 @@ class BatchNorm1d(_BatchNorm):
                                           beta_init,
                                           moving_mean_init,
                                           moving_var_init,
-                                          use_batch_statistics,
-                                          input_dims='1d')
+                                          use_batch_statistics)
 
     def _check_data_dim(self, x):
         if x.dim() != 2:
             pass
+
+    def construct(self, x):
+        _shape_check_2d(self.shape(x))
+        ret_construct = super(BatchNorm1d, self).construct(x)
+        return ret_construct
 
 
 class BatchNorm2d(_BatchNorm):
@@ -378,12 +374,16 @@ class BatchNorm2d(_BatchNorm):
                                           beta_init,
                                           moving_mean_init,
                                           moving_var_init,
-                                          use_batch_statistics,
-                                          input_dims='2d')
+                                          use_batch_statistics)
 
     def _check_data_dim(self, x):
         if x.dim() != 4:
             pass
+
+    def construct(self, x):
+        _shape_check(self.shape(x))
+        ret_construct = super(BatchNorm2d, self).construct(x)
+        return ret_construct
 
 
 class GlobalBatchNorm(_BatchNorm):
@@ -457,8 +457,7 @@ class GlobalBatchNorm(_BatchNorm):
                                               moving_mean_init,
                                               moving_var_init,
                                               use_batch_statistics,
-                                              device_num_each_group,
-                                              input_dims='both')
+                                              device_num_each_group)
         self.group = check_int_positive(device_num_each_group)
         if self.group <= 1:
             raise ValueError("the number of group must be greater than 1.")
@@ -466,6 +465,11 @@ class GlobalBatchNorm(_BatchNorm):
     def _check_data_dim(self, x):
         if x.dim == 0:
             pass
+
+    def construct(self, x):
+        _shape_check_2d_or_4d(self.shape(x))
+        ret_construct = super(GlobalBatchNorm, self).construct(x)
+        return ret_construct
 
 
 class LayerNorm(Cell):
