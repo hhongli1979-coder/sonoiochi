@@ -15,7 +15,7 @@
  */
 
 #include "src/backend/opencl/subgraph_opencl_kernel.h"
-#include "src/executor.h"
+#include "src/runtime/opencl/opencl_executor.h"
 #include "src/runtime/opencl/opencl_runtime.h"
 
 namespace mindspore::kernel {
@@ -71,7 +71,7 @@ int SubGraphOpenCLKernel::Run() {
     allocator_->UnmapBuffer(tensor->Data());
   }
 
-  lite::Executor executor;
+  lite::OpenCLExecutor executor;
   executor.Run(inputs_, outputs_, nodes_, allocator_);
   ocl_runtime->SyncCommandQueue();
   for (auto &tensor : outputs_) {

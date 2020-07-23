@@ -24,6 +24,12 @@
 #include "src/ir/tensor.h"
 #include "src/ops/ops.h"
 
+#ifdef ENABLE_FP16
+using FLOAT_t = float16_t;
+#else
+using FLOAT_t = float;
+#endif
+
 using mindspore::kernel::AddressPtr;
 namespace mindspore::kernel {
 enum KERNEL_ARCH { kCPU, kGPU, kNPU, kInferShape };
