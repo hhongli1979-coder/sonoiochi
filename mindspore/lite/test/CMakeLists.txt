@@ -87,6 +87,7 @@ set(TEST_OPENCL_KERNEL_SRC
         ${LITE_DIR}/src/backend/opencl/kernel/matmul.cc
         ${LITE_DIR}/src/backend/opencl/kernel/softmax.cc
         ${LITE_DIR}/src/backend/opencl/kernel/concat.cc
+        ${LITE_DIR}/src/backend/opencl/kernel/conv2d_transpose.cc
         )
 
 file(GLOB_RECURSE TEST_KERNEL_SRC
@@ -207,6 +208,7 @@ if (SUPPORT_GPU)
             ${TEST_DIR}/kernel/opencl/avg_pooling_cl_tests.cc
             ${TEST_DIR}/kernel/opencl/softmax_cl_tests.cc
             ${TEST_DIR}/kernel/opencl/concat_tests.cc
+            ${TEST_DIR}/kernel/opencl/conv2d_transpose_tests.cc
             )
 endif()
 

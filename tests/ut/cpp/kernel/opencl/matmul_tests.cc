@@ -60,7 +60,7 @@ TEST_F(TestMatMulOpenCL, MatMulFp32) {
   std::vector<LiteKernel *> kernels{arith_kernel};
   auto *pGraph = new SubGraphOpenCLKernel(inputs, outputs, kernels, kernels, kernels);
   pGraph->Init();
-  
+
   memcpy(inputs[0]->Data(), input_data, sizeof(float) * ci);
   pGraph->Run();
 

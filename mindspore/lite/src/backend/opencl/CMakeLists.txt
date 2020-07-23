@@ -8,4 +8,5 @@ set(OPENCL_KERNEL_SRC
     ${CMAKE_CURRENT_SOURCE_DIR}/kernel/matmul.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/kernel/softmax.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/kernel/concat.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/kernel/conv2d_transpose.cc
     )
