@@ -38,8 +38,10 @@ class Convolution3x3CPUKernel : public ConvolutionBaseCPUKernel {
   int Init() override;
   int ReSize() override;
   int Run() override;
-  void InitTmpBuffer();
   int RunImpl(int task_id);
+  int InitWeightBias();
+  int InitTmpBuffer();
+  void ConfigInputOutput();
 
  private:
   float *transformed_filter_addr_;

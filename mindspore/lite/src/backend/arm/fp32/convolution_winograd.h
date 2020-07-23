@@ -39,8 +39,11 @@ class ConvolutionWinogradCPUKernel : public ConvolutionBaseCPUKernel {
   int Init() override;
   int ReSize() override;
   int Run() override;
-  void InitTmpBuffer();
   int RunImpl(int task_id);
+  int InitWeightBias();
+  int MallocFilterMatrix();
+  int InitTmpBuffer();
+  void ConfigInputOutput();
 
  private:
   int kernel_unit_;

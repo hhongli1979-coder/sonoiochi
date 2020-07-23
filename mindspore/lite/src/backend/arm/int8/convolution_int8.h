@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_UINT8_CONVOLUTION_INT8_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_UINT8_CONVOLUTION_INT8_H_
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_CONVOLUTION_INT8_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_CONVOLUTION_INT8_H_
 
 #include <vector>
 #include "src/lite_kernel.h"
@@ -45,9 +45,11 @@ class ConvolutionInt8CPUKernel : public ConvolutionBaseCPUKernel {
   int Init() override;
   int ReSize() override;
   int Run() override;
-  void InitTmpBuffer();
-  void CheckSupportOptimize();
   int RunImpl(int task_id);
+  void CheckSupportOptimize();
+  int InitWeightBias();
+  int InitTmpBuffer();
+  void ConfigInputOutput();
 
  private:
   bool support_optimize_ = true;
@@ -60,4 +62,4 @@ class ConvolutionInt8CPUKernel : public ConvolutionBaseCPUKernel {
 };
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_UINT8_CONVOLUTION_INT8_H_
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_CONVOLUTION_INT8_H_
