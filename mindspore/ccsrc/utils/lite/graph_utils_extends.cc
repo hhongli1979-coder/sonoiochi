@@ -47,11 +47,39 @@ class DeepFirstSearcher {
     return res_;
   }
 
-  void Visit(const AnfNodePtr &node) { return; }
+  void Visit(const AnfNodePtr &node) {
+    if (node == nullptr) {
+      return;
+    }
+    if (node->seen_ == seen_){
+      return;
+    }
+
+    node->seen_ = seen_;
+
+    auto incl = include_(node);
+    if (incl == EXCLUDE){
+      return;
+    }
+    if (filter_ == nullptr || !filter_(node)) {
+      res_.push_back(node);
+    }
+    if (incl == FOLLOW ) {
+      if (node->isa<CNode>()) {
+        auto cnode = node->cast<CNodePtr>();
+        auto &inputs = cnode->inputs();
+        for (auto iter = inputs.rbegin(); iter != inputs.rend(); ++iter){
+          Visit(*iter);
+        }
+        return;
+      }
+    }
+  }
 
  private:
   size_t seen_{0};
   IncludeFunc include_;
+  FilterFunc filter_;
   std::vector<AnfNodePtr> res_{};
 };
 
@@ -118,4 +146,5 @@ std::vector<AnfNodePtr> DeepUsedGraphSearch(const AnfNodePtr &root, const Includ
 std::vector<AnfNodePtr> DeepLinkedGraphSearch(const AnfNodePtr &root, const IncludeFunc &include) {
   return DeepLinkedGraphSearcher(include).Search(root);
 }
+
 }  // namespace mindspore

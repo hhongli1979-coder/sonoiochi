@@ -15,7 +15,6 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/pass/common/pattern_engine.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/pass/common/visit.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/pass/common/utils.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../../src/pass/fusion/matmul_bias_fusion.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/pass/fusion/conv_biasadd_fusion.cc
         )
 

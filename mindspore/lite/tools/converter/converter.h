@@ -40,7 +40,7 @@ class Converter {
   AnfImporter *modelImporter = nullptr;
   GraphDefTransform *transform = nullptr;
   std::unique_ptr<quant::Quantizer> mQuantizer = nullptr;
-//  AnfTransform *anfTransform;
+  //AnfTransform *anfTransform;
 };
 
 int RunConverter(int argc, const char **argv);
