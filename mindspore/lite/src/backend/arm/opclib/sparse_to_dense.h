@@ -24,7 +24,7 @@ struct SparseToDenseParameter {
   int count_ = 0;
 };
 
-void SparseToDense(int *input, int *total_number, float *snum, float *dnum, int sp_num, float *output,
+void SparseToDense(int *input, int *output_shape_, float *snum, float *dnum, int sp_num, float *output,
                    SparseToDenseParameter *s2d_param_, int task_id);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_SPARSETODENCE_H_

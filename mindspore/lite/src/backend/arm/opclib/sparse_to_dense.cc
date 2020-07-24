@@ -15,12 +15,20 @@
  */
 #include "src/backend/arm/opclib/sparse_to_dense.h"
 
-void SparseToDense(int *input, int *total_number, float *snum, float *dnum, int sp_num, float *output,
+void SparseToDense(int *input, int *output_shape_, float *snum, float *dnum, int sp_num, float *output,
                    SparseToDenseParameter *s2d_param_, int task_id) {
-  for (int i = task_id; i < total_number[0]; i += s2d_param_->op_parameter_.thread_num_) {
-    output[i] = dnum[0];
+  int m = 0;
+  for (int i = task_id; i < output_shape_[0]; i += s2d_param_->op_parameter_.thread_num_) {
+    for (int j = 0; j < output_shape_[1]; j++) {
+      m = i * output_shape_[1] + j;
+      output[m] = dnum[0];
+    }
   }
+
   for (int j = 0; j < sp_num; j++) {
-    output[input[j]] = snum[0];
+    int temp = j * 2;
+    int temp1 = j * 2 + 1;
+    int tempout1 = input[temp] * output_shape_[1] + input[temp1];
+    output[tempout1] = snum[j];
   }
 }

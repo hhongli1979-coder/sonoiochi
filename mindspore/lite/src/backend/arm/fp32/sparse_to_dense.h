@@ -52,6 +52,7 @@ class SparseToDenseCPUKernel : public LiteKernel {
   float *snum_;
   float *dnum_;
   float *output_data;
+  int *output_shape_;
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SPARSETODENSE_H_
