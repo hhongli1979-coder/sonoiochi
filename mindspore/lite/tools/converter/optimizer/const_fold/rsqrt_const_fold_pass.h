@@ -24,7 +24,7 @@ namespace mindspore {
 namespace lite {
 class RsqrtConstFoldPass : public ConstFoldPass {
  public:
-  RsqrtConstFoldPass() : ConstFoldPass(OpT_Rsqrt){}
+  RsqrtConstFoldPass() : ConstFoldPass(OpT_Rsqrt) {}
 
   ~RsqrtConstFoldPass() override = default;
 

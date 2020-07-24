@@ -26,7 +26,7 @@ namespace mindspore {
 namespace lite {
 class TfliteLogisticParser : public TfliteNodeParser {
  public:
-  TfliteLogisticParser() : TfliteNodeParser("Logistic"){}
+  TfliteLogisticParser() : TfliteNodeParser("Logistic") {}
 
   STATUS Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
                const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,

@@ -17,6 +17,8 @@
 #ifndef PREDICT_TFLITE_TANH_PARSER_H
 #define PREDICT_TFLITE_TANH_PARSER_H
 
+#include <vector>
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_node_parser.h"
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_node_parser_registry.h"
 
@@ -24,7 +26,7 @@ namespace mindspore {
 namespace lite {
 class TfliteTanhParser : public TfliteNodeParser {
  public:
-  TfliteTanhParser() : TfliteNodeParser("Tanh"){};
+  TfliteTanhParser() : TfliteNodeParser("Tanh") {}
 
   STATUS Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
                const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,

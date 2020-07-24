@@ -36,7 +36,7 @@ STATUS QuantCastFusionPass::DoFusion(MetaGraphT *graph,const std::string &patter
                                      std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   MS_ASSERT(graph != nullptr);
   if (matchedPath.size() != kQuantCastMatchPathLen2 && matchedPath.size() != kQuantCastMatchPathLen3) {
-    MS_LOG(ERROR) << "QuantDtypeCastFusion should have " << kQuantCastMatchPathLen2 << " or " << 
+    MS_LOG(ERROR) << "QuantDtypeCastFusion should have " << kQuantCastMatchPathLen2 << " or " <<
      kQuantCastMatchPathLen3 << " NodeIndex in matchedPair";
     return RET_PARAM_INVALID;
   }

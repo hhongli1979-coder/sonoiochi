@@ -26,7 +26,7 @@ namespace mindspore {
 namespace lite {
 class TfliteReshapeParser : public TfliteNodeParser {
  public:
-  TfliteReshapeParser() : TfliteNodeParser("Reshape"){}
+  TfliteReshapeParser() : TfliteNodeParser("Reshape") {}
 
   STATUS Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
                const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,

@@ -14,11 +14,13 @@
  * limitations under the License.
  */
 
+#include "tools/benchmark/benchmark.h"
 #define __STDC_FORMAT_MACROS
 #include <cinttypes>
 #undef __STDC_FORMAT_MACROS
 #include <cmath>
-#include "tools/benchmark/benchmark.h"
+#include <algorithm>
+#include <utility>
 #include "mindspore/lite/common/common.h"
 #include "include/ms_tensor.h"
 #include "utils/log_adapter.h"
@@ -30,7 +32,7 @@ int Benchmark::GenerateRandomData(size_t size, void *data) {
   MS_ASSERT(data != nullptr);
   char *castedData = static_cast<char *>(data);
   for (size_t i = 0; i < size; i++) {
-    castedData[i] = char(i);
+    castedData[i] = static_cast<char>(i);
   }
   return 0;
 }
@@ -157,7 +159,7 @@ int Benchmark::ReadCalibData() {
 }
 
 // tensorData need to be converter first
-float Benchmark::CompareData(std::string &nodeName, std::vector<int> msShape, float *msTensorData) {
+float Benchmark::CompareData(const std::string &nodeName, std::vector<int> msShape, float *msTensorData) {
   auto iter = this->calibData.find(nodeName);
   if (iter != this->calibData.end()) {
     std::vector<size_t> castedMSShape;
@@ -427,7 +429,8 @@ int Benchmark::RunBenchmark(const std::string &deviceType) {
 }
 
 void BenchmarkFlags::InitInputDataList() {
-  char *input_list = (char *)this->inDataPath.c_str();
+  char *input_list = new char[this->inDataPath.length()+1];
+  snprintf(input_list, this->inDataPath.length()+1, "%s",this->inDataPath.c_str());
   char *cur_input;
   const char *split_c = ",";
   cur_input = strtok(input_list, split_c);
@@ -435,6 +438,7 @@ void BenchmarkFlags::InitInputDataList() {
     input_data_list.emplace_back(cur_input);
     cur_input = strtok(nullptr, split_c);
   }
+  delete [] input_list;
 }
 
 void BenchmarkFlags::InitResizeDimsList() {

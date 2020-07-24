@@ -17,6 +17,8 @@
 #ifndef PREDICT_TFLITE_ADD_PARSER_H
 #define PREDICT_TFLITE_ADD_PARSER_H
 
+#include <vector>
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_node_parser.h"
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_node_parser_registry.h"
 
@@ -24,7 +26,7 @@ namespace mindspore {
 namespace lite {
 class TfliteFullyConnectedParser : public TfliteNodeParser {
  public:
-  TfliteFullyConnectedParser() : TfliteNodeParser("FullyConnected"){};
+  TfliteFullyConnectedParser() : TfliteNodeParser("FullyConnected") {}
 
   STATUS Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
                const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,

@@ -70,7 +70,7 @@ STATUS FormatTransPass::DoModelInputFormatTrans(schema::MetaGraphT *graph) {
       for (size_t inputIndexIdx = 0; inputIndexIdx < node->inputIndex.size(); inputIndexIdx++) {
         if (node->inputIndex.at(inputIndexIdx) == inputIdx) {
           STATUS status = RET_OK;
-          iter = InsertFormatTransNode(graph, iter, kBefore, inputIndexIdx, kNHWC2NCHW, status);
+          iter = InsertFormatTransNode(graph, iter, kBefore, inputIndexIdx, kNHWC2NCHW, &status);
           if (status != RET_OK) {
             MS_LOG(ERROR) << "InsertNhwc2NchwNode before " << (*iter)->name << " failed";
             return status;
@@ -153,13 +153,13 @@ STATUS FormatTransPass::DoNodeInoutFormatTrans(schema::MetaGraphT *graph) {
       return RET_ERROR;
     }
     STATUS status;
-    iter = InsertFormatTransNode(graph, iter, kBefore, 0, beforeNodeType, status);
+    iter = InsertFormatTransNode(graph, iter, kBefore, 0, beforeNodeType, &status);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "InsertNhwc2NchwNode before " << nodeName << "failed";
       return RET_ERROR;
     }
 
-    iter = InsertFormatTransNode(graph, iter, kAfter, 0, afterNodeType, status);
+    iter = InsertFormatTransNode(graph, iter, kAfter, 0, afterNodeType, &status);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "InsertNhwc2NchwNode after " << nodeName << "failed";
       return RET_ERROR;
@@ -169,7 +169,7 @@ STATUS FormatTransPass::DoNodeInoutFormatTrans(schema::MetaGraphT *graph) {
 }
 
 NodeIter FormatTransPass::InsertFormatTransNode(schema::MetaGraphT *graph, NodeIter existNodeIter, InsertPlace place,
-                                                size_t inoutIdx, FormatTransNodeType nodeType, STATUS &errorCode) {
+                                                size_t inoutIdx, FormatTransNodeType nodeType, STATUS *errorCode) {
   MS_ASSERT((*existNodeIter) != nullptr);
   auto existNodeName = (*existNodeIter)->name;
   std::string tileName;

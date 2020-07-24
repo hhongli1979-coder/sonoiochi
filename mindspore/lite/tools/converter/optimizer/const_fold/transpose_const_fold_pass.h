@@ -24,7 +24,7 @@ namespace mindspore {
 namespace lite {
 class TransposeConstFoldPass : public ConstFoldPass {
  public:
-  TransposeConstFoldPass() : ConstFoldPass(OpT_Transpose){}
+  TransposeConstFoldPass() : ConstFoldPass(OpT_Transpose) {}
 
   ~TransposeConstFoldPass() override = default;
 

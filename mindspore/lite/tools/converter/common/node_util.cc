@@ -15,12 +15,12 @@
  */
 
 #include "tools/converter/common/node_util.h"
+#include <memory>
+#include <vector>
 #include "common/common.h"
 #include "utils/log_adapter.h"
 #include "tools/converter/common/graph_util.h"
 #include "tools/converter/common/tensor_util.h"
-#include <memory>
-#include <vector>
 
 namespace mindspore {
 namespace lite {

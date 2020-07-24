@@ -24,7 +24,7 @@ namespace lite {
 // This Op only supports 1-4D cases
 class SliceConstFoldPass : public ConstFoldPass {
  public:
-  SliceConstFoldPass() : ConstFoldPass(OpT_Slice){}
+  SliceConstFoldPass() : ConstFoldPass(OpT_Slice) {}
 
   ~SliceConstFoldPass() override = default;
 

@@ -37,12 +37,12 @@ class MatMulOpenCLKernel : public LiteKernel {
                               const std::vector<tensor::Tensor *> &outputs, bool hasBias)
       : LiteKernel(parameter, inputs, outputs) {
     hasBias_ = hasBias;
-  };
+  }
   ~MatMulOpenCLKernel() override{};
   void InitKernel(const CNodePtr &kernel_node);
 
   int Init() override;
-  int InferShape(){};
+  int InferShape() {}
   int ReSize() override;
   int Run() override;
   void PadWeight();

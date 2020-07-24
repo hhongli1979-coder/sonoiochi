@@ -19,6 +19,9 @@
 #ifndef MINDSPORE_ANF_TO_FB_H
 #define MINDSPORE_ANF_TO_FB_H
 
+#include <vector>
+#include <string>
+#include <map>
 #include "schema/inner/model_generated.h"
 #include "ir/func_graph.h"
 

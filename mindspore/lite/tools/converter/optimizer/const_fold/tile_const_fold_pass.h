@@ -25,7 +25,7 @@ namespace mindspore {
 namespace lite {
 class TileConstFoldPass : public ConstFoldPass {
  public:
-  TileConstFoldPass() : ConstFoldPass(OpT_Tile){}
+  TileConstFoldPass() : ConstFoldPass(OpT_Tile) {}
 
   ~TileConstFoldPass() override = default;
 

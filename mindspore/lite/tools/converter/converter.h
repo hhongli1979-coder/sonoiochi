@@ -17,6 +17,7 @@
 #ifndef MS_CONVERTER_H
 #define MS_CONVERTER_H
 
+#include <memory>
 #include <string>
 #include "schema/inner/model_generated.h"
 #include "tools/converter/graphdef_transform.h"

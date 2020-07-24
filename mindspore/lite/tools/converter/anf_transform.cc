@@ -15,6 +15,8 @@
  */
 
 #include "tools/converter/anf_transform.h"
+#include <memory>
+#include <string>
 #include "utils/log_adapter.h"
 #include "mindspore/lite/src/pass/fusion/conv_biasadd_fusion.h"
 
@@ -29,7 +31,7 @@ AnfTransform::~AnfTransform() = default;
 void AnfTransform::SetGraphDef(schema::MetaGraphT *_dstDef) { graphDefT = _dstDef; }
 
 FuncGraphPtr AnfTransform::Transform(const FuncGraphPtr &old_graph) {
-  //return old_graph;
+  // return old_graph;
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
   auto pass = std::make_shared<opt::ConvBiasaddFusion>();

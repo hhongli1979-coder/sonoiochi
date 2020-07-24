@@ -26,7 +26,7 @@ namespace mindspore {
 namespace lite {
 class TfliteSoftmaxParser : public TfliteNodeParser {
  public:
-  TfliteSoftmaxParser() : TfliteNodeParser("Softmax"){}
+  TfliteSoftmaxParser() : TfliteNodeParser("Softmax") {}
 
   STATUS Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
                const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,

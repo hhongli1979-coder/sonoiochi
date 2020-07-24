@@ -24,7 +24,7 @@ namespace mindspore {
 namespace lite {
 class MulConstFoldPass : public ConstFoldPass {
  public:
-  MulConstFoldPass() : ConstFoldPass(OpT_Mul){}
+  MulConstFoldPass() : ConstFoldPass(OpT_Mul) {}
 
   ~MulConstFoldPass() override = default;
 

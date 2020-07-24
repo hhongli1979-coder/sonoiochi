@@ -214,7 +214,7 @@ bool LiteThreadBind::SetCPUBind(pthread_t threadId, cpu_set_t *cpuSet) {
     MS_LOG(ERROR) << "bind thread " << threadId << " to cpu failed.ERROR " << ret;
     return false;
   }
-#endif  //__APPLE__
+#endif  // __APPLE__
 #endif
   return true;
 }

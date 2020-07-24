@@ -17,6 +17,9 @@
 #ifndef WEIGHT_QUANTIZER_H
 #define WEIGHT_QUANTIZER_H
 
+#include <memory>
+#include <list>
+#include <string>
 #include "quantizer.h"
 #include "quantize_util.h"
 #include "ir/func_graph.h"

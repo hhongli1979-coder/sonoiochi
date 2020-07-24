@@ -14,9 +14,11 @@
  * limitations under the License.
  */
 
+#include "src/backend/opencl/kernel/softmax.h"
+#include <string>
+#include <set>
 #include "src/kernel_registry.h"
 #include "src/runtime/opencl/opencl_runtime.h"
-#include "src/backend/opencl/kernel/softmax.h"
 #include "src/backend/opencl/cl/fp32/softmax.cl.inc"
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
@@ -73,7 +75,7 @@ int SoftmaxOpenCLKernel::Run() {
 kernel::LiteKernel *OpenCLSoftMaxKernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
                                                const lite::Context *ctx, const kernel::KernelKey &desc) {
-  auto *kernel = new SoftmaxOpenCLKernel((OpParameter *)opParameter, inputs, outputs);
+  auto *kernel = new SoftmaxOpenCLKernel(reinterpret_cast<OpParameter *>(opParameter), inputs, outputs);
   if (inputs[0]->shape()[0] > 1) {
     MS_LOG(ERROR) << "Init `Softmax` kernel failed: Unsupported multi-batch.";
   }

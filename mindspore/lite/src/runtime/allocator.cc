@@ -15,6 +15,7 @@
  */
 
 #include "src/runtime/allocator.h"
+#include <utility>
 #include "utils/log_adapter.h"
 
 namespace mindspore::lite {

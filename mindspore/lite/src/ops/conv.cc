@@ -35,8 +35,8 @@ void Conv2D::ConvInferShape(int input_h, int input_w, int *output_h, int *output
   pad_r_ = conv2DPrim->padRight();
 
   if (conv2DPrim->padMode() == schema::PadMode_SAME) {
-    *output_w = std::ceil((float)input_w / (float)stride_w);
-    *output_h = std::ceil((float)input_h / (float)stride_h);
+    *output_w = std::ceil(static_cast<float>(input_w) / static_cast<float>(stride_w));
+    *output_h = std::ceil(static_cast<float>(input_h) / static_cast<float>(stride_h));
     auto pad_h_all = ((*output_h - 1) * stride_h + (kernel_h - 1) * dilate_h + 1 - input_h);
     auto pad_w_all = ((*output_w - 1) * stride_w + (kernel_w - 1) * dilate_w + 1 - input_w);
     pad_u_ = pad_h_all / 2;
@@ -44,8 +44,10 @@ void Conv2D::ConvInferShape(int input_h, int input_w, int *output_h, int *output
     pad_l_ = pad_w_all / 2;
     pad_r_ = pad_w_all - pad_l_;
   } else {
-    *output_w = std::ceil(((float)input_w + pad_l_ + pad_r_ - ((float)kernel_w - 1) * (float)dilate_w) / (float)stride_w);
-    *output_h = std::ceil(((float)input_h + pad_u_ + pad_d_ - ((float)kernel_h - 1) * (float)dilate_h) / (float)stride_h);
+    *output_w = std::ceil((static_cast<float>(input_w) + pad_l_ + pad_r_ -
+        (static_cast<float>(kernel_w) - 1) * static_cast<float>(dilate_w)) / static_cast<float>(stride_w));
+    *output_h = std::ceil((static_cast<float>(input_h) + pad_u_ + pad_d_ -
+        (static_cast<float>(kernel_h) - 1) * static_cast<float>(dilate_h)) / static_cast<float>(stride_h));
   }
 }
 

@@ -15,6 +15,7 @@
  */
 
 #include "src/runtime/opencl/opencl_allocator.h"
+#include <utility>
 #include "utils/log_adapter.h"
 #include "src/runtime/opencl/opencl_runtime.h"
 

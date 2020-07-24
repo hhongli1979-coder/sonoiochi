@@ -18,7 +18,7 @@
 #define MS_GRAPHDEF_TRANSFORM_H
 
 #include "tools/converter/optimizer.h"
-//#include "quantizer/quantizer.h"
+// #include "quantizer/quantizer.h"
 #include "schema/inner/model_generated.h"
 #include "tools/converter/common/storage.h"
 #include "tools/converter/converter_flags.h"
@@ -35,7 +35,7 @@ class GraphDefTransform {
   virtual ~GraphDefTransform();
   virtual int Transform(const converter::Flags &ctx);
   void SetGraphDef(MetaGraphT *dstDef);
-  inline MetaGraphT *GetOutput() { return graphDefT; };
+  inline MetaGraphT *GetOutput() { return graphDefT; }
   void CreateQuantizer(const converter::Flags *flags);
 
  protected:

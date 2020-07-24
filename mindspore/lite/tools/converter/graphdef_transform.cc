@@ -14,8 +14,9 @@
  * limitations under the License.
  */
 
+#include "tools/converter/graphdef_transform.h"
 #include <iostream>
-#include "graphdef_transform.h"
+#include <string>
 #include "schema/model_generated.h"
 #include "utils/log_adapter.h"
 #include "common/op_utils.h"
@@ -25,26 +26,26 @@
 #include "tools/converter/optimizer/fusion/conv_relu_fusion_pass.h"
 #include "tools/converter/optimizer/fusion/conv_relu6_fusion_pass.h"
 #include "tools/converter/optimizer/fusion/conv_biasadd_fusion_pass.h"
-//#include "tools/converter/optimizer/fusion/matmul_biasadd_fusion_pass.h"
+// #include "tools/converter/optimizer/fusion/matmul_biasadd_fusion_pass.h"
 #include "tools/converter/optimizer/fusion/format_trans_fusion_pass.h"
-//#include "tools/converter/optimizer/fusion/quant_cast_fusion_pass.h"
-//#include "tools/converter/optimizer/fusion/batchnorm_fold_fusion_pass.h"
+// #include "tools/converter/optimizer/fusion/quant_cast_fusion_pass.h"
+// #include "tools/converter/optimizer/fusion/batchnorm_fold_fusion_pass.h"
 //
-//#include "tools/converter/optimizer/const_fold/add_const_fold_pass.h"
-//#include "tools/converter/optimizer/const_fold/cast_const_fold_pass.h"
-//#include "tools/converter/optimizer/const_fold/concat_v2_const_fold_pass.h"
-//#include "tools/converter/optimizer/const_fold/expand_dims_const_fold_pass.h"
-//#include "tools/converter/optimizer/const_fold/mul_const_fold_pass.h"
-//#include "tools/converter/optimizer/const_fold/range_const_fold_pass.h"
-//#include "tools/converter/optimizer/const_fold/reshape_const_fold_pass.h"
-//#include "tools/converter/optimizer/const_fold/rsqrt_const_fold_pass.h"
-//#include "tools/converter/optimizer/const_fold/shape_const_fold_pass.h"
-//#include "tools/converter/optimizer/const_fold/slice_const_fold_pass.h"
-//#include "tools/converter/optimizer/const_fold/stack_const_fold_pass.h"
-//#include "tools/converter/optimizer/const_fold/strided_slice_const_fold_pass.h"
-//#include "tools/converter/optimizer/const_fold/sub_const_fold_pass.h"
-//#include "tools/converter/optimizer/const_fold/tile_const_fold_pass.h"
-//#include "tools/converter/optimizer/const_fold/transpose_const_fold_pass.h"
+// #include "tools/converter/optimizer/const_fold/add_const_fold_pass.h"
+// #include "tools/converter/optimizer/const_fold/cast_const_fold_pass.h"
+// #include "tools/converter/optimizer/const_fold/concat_v2_const_fold_pass.h"
+// #include "tools/converter/optimizer/const_fold/expand_dims_const_fold_pass.h"
+// #include "tools/converter/optimizer/const_fold/mul_const_fold_pass.h"
+// #include "tools/converter/optimizer/const_fold/range_const_fold_pass.h"
+// #include "tools/converter/optimizer/const_fold/reshape_const_fold_pass.h"
+// #include "tools/converter/optimizer/const_fold/rsqrt_const_fold_pass.h"
+// #include "tools/converter/optimizer/const_fold/shape_const_fold_pass.h"
+// #include "tools/converter/optimizer/const_fold/slice_const_fold_pass.h"
+// #include "tools/converter/optimizer/const_fold/stack_const_fold_pass.h"
+// #include "tools/converter/optimizer/const_fold/strided_slice_const_fold_pass.h"
+// #include "tools/converter/optimizer/const_fold/sub_const_fold_pass.h"
+// #include "tools/converter/optimizer/const_fold/tile_const_fold_pass.h"
+// #include "tools/converter/optimizer/const_fold/transpose_const_fold_pass.h"
 //
 #include "tools/converter/optimizer/node/weight_format_pass.h"
 #include "tools/converter/optimizer/graph/format_trans_pass.h"
@@ -52,7 +53,7 @@
 #include "tools/converter/optimizer/graph/unused_node_remove_pass.h"
 #include "tools/converter/optimizer/graph/topological_sort_pass.h"
 
-#include "converter.h"
+#include "tools/converter/converter.h"
 
 using std::string;
 namespace mindspore {

@@ -20,7 +20,7 @@
 #include "src/ir/tensor.h"
 
 namespace mindspore::lite {
-int Reshape::CalNewShape(const tensor::Tensor *in_tensor, std::vector<int> &out_shape) const {
+int Reshape::CalNewShape(const tensor::Tensor *in_tensor, std::vector<int> *out_shape) const {
   size_t in_shape_size = 1;
   for (size_t i = 0; i < in_tensor->shape().size(); i++) {
     in_shape_size *= in_tensor->shape()[i];
@@ -28,22 +28,22 @@ int Reshape::CalNewShape(const tensor::Tensor *in_tensor, std::vector<int> &out_
 
   int64_t inferIndex = -1;
   size_t out_shapeSize = 1;
-  for (size_t i = 0; i < out_shape.size(); i++) {
-    if (out_shape.at(i) == -1) {
+  for (size_t i = 0; i < out_shape->size(); i++) {
+    if (out_shape->at(i) == -1) {
       if (inferIndex == -1) {
         inferIndex = i;
       } else {
         MS_LOG(ERROR) << "output shape should has no more than one dim which need infer";
         return RET_ERROR;
       }
-    } else if (out_shape.at(i) < 0) {
+    } else if (out_shape->at(i) < 0) {
       MS_LOG(ERROR) << "output shape dim should be non-negative";
       return RET_ERROR;
-    } else if (out_shape.at(i) == 0) {
-      out_shape.at(i) = in_tensor->shape().at(i);
-      out_shapeSize *= out_shape.at(i);
+    } else if (out_shape->at(i) == 0) {
+      out_shape->at(i) = in_tensor->shape().at(i);
+      out_shapeSize *= out_shape->at(i);
     } else {
-      out_shapeSize *= out_shape.at(i);
+      out_shapeSize *= out_shape->at(i);
     }
   }
 
@@ -52,7 +52,7 @@ int Reshape::CalNewShape(const tensor::Tensor *in_tensor, std::vector<int> &out_
     return RET_ERROR;
   }
   if (inferIndex != -1) {
-    out_shape.at(inferIndex) = in_shape_size / out_shapeSize;
+    out_shape->at(inferIndex) = in_shape_size / out_shapeSize;
   }
   return RET_OK;
 }
@@ -106,7 +106,7 @@ int Reshape::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tenso
     MS_LOG(ERROR) << "inputs tensor size invalid.";
   }
 
-  auto ret = CalNewShape(inputs_.front(), out_shape);
+  auto ret = CalNewShape(inputs_.front(), &out_shape);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "CalNewShape error";
     return ret;

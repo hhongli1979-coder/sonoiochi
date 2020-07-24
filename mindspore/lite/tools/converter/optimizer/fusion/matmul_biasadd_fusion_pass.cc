@@ -17,7 +17,7 @@
 #include "tools/converter/optimizer/fusion/matmul_biasadd_fusion_pass.h"
 #include "utils/log_adapter.h"
 #include "securec/include/securec.h"
-//#include "utils/log_adapter.h"
+// #include "utils/log_adapter.h"
 #include "tools/converter/common/graph_util.h"
 #include "include/errorcode.h"
 #include "schema/inner/model_generated.h"
@@ -168,7 +168,7 @@ STATUS MatMulBiasAddFusionPass::InsertTransposeNode(MetaGraphT *graph,
     transposeParam->perm = {1, 0};
     transNode->primitive->value.value = transposeParam.release();
     matmulOpIter =
-      InsertNode(graph, matmulOpIter, kBefore, needInsertIdx, std::move(transNode), errorCode, TransposeOpCopyer);
+      InsertNode(graph, matmulOpIter, kBefore, needInsertIdx, std::move(transNode), &errorCode, TransposeOpCopyer);
     if (errorCode != RET_OK) {
       MS_LOG(ERROR) << "InsertNode failed: %d";  // errorCode);
       return errorCode;

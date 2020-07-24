@@ -17,14 +17,14 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_OPENCL_Concat_H_
 #define MINDSPORE_LITE_SRC_BACKEND_OPENCL_Concat_H_
 
+#include <memory.h>
+#include <iostream>
 #include <vector>
 #include "ir/anf.h"
 #include "src/lite_kernel.h"
 #include "src/backend/arm/opclib/conv_parameter.h"
 #include "src/runtime/opencl/opencl_runtime.h"
 #include "src/backend/arm/opclib/fp32/concat.h"
-#include <iostream>
-#include <memory.h>
 
 namespace mindspore::kernel {
 
@@ -32,13 +32,13 @@ class ConcatOpenCLKernel : public LiteKernel {
  public:
   explicit ConcatOpenCLKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                               const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs){};
+      : LiteKernel(parameter, inputs, outputs) {}
 
   ~ConcatOpenCLKernel() override{};
 
   int Init() override;
 
-  int InferShape() { return {}; };
+  int InferShape() { return {}; }
 
   int ReSize() override;
 

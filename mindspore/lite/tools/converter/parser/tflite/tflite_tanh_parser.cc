@@ -15,6 +15,8 @@
  */
 
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_tanh_parser.h"
+#include <memory>
+#include <vector>
 
 namespace mindspore {
 namespace lite {

@@ -157,7 +157,7 @@ STATUS ConvBNFusionPass::GetBnWeightTensors(MetaGraphT *graph, std::shared_ptr<P
     bnWeightTensors.meanTensor = graph->allTensors.at(bnWeightTensorIdxes[TF_BATCHNORM_MEAN_INDEX]).get();
     bnWeightTensors.varianceTensor = graph->allTensors.at(bnWeightTensorIdxes[TF_BATCHNORM_VARIANCE_INDEX]).get();
   } else {
-    MS_LOG(ERROR) << "BatchNorm should has " << CAFFE_BATCHNORM_OP_WEIGHT_NUM << " or " << TF_BATCHNORM_OP_WEIGHT_NUM << 
+    MS_LOG(ERROR) << "BatchNorm should has " << CAFFE_BATCHNORM_OP_WEIGHT_NUM << " or " << TF_BATCHNORM_OP_WEIGHT_NUM <<
        " weight tensors, current number of weight tensors " << bnWeightTensorIdxes.size();
     return RET_ERROR;
   }

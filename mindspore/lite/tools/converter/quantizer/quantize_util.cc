@@ -302,11 +302,11 @@ STATUS QuantFilter(ParamValueLitePtr &weightPtr, QuantType quantType, size_t bit
     if (quantType == QuantType_WeightQuant) {
         PostBitPack(const_cast<float*>(rawDatas), shapeSize, bitNum);
     }
-    
+
     weightPtr->set_tensor_type(kNumberTypeUInt8);
     weightPtr->set_tensor_size(shapeSize * sizeof(uint8_t));
 
-    return RET_OK;  
+    return RET_OK;
 }
 
 STATUS PostBitPack(float *weight, size_t shapeSize, size_t bitNum) {

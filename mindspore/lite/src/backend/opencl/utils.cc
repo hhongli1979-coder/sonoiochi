@@ -15,6 +15,7 @@
  */
 
 #include "src/backend/opencl/utils.h"
+#include <string>
 
 namespace mindspore {
 namespace kernel {

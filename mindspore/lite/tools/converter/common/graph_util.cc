@@ -14,10 +14,12 @@
  * limitations under the License.
  */
 
+#include "tools/converter/common/graph_util.h"
 #include <stdlib.h>
 #include <time.h>
+#include <utility>
+#include <set>
 #include "schema/inner/model_generated.h"
-#include "tools/converter/common/graph_util.h"
 #include "tools/converter/common/tensor_util.h"
 #include "tools/converter/common/node_util.h"
 #include "utils/log_adapter.h"
@@ -373,7 +375,7 @@ STATUS ReplaceTensorOfNode(MetaGraphT *graphT, uint32_t nodeIdx, uint32_t inTens
 }
 
 NodeIter InsertNode(schema::MetaGraphT *graphT, uint32_t existNodeIdx, InsertPlace place, size_t inoutIndex,
-                    std::unique_ptr<CNodeT> toAddNode, STATUS &errorCode, OpDefCopyer opDefCopyer) {
+                    std::unique_ptr<CNodeT> toAddNode, STATUS *errorCode, OpDefCopyer opDefCopyer) {
   if (existNodeIdx >= graphT->nodes.size()) {
     // MS_LOG(ERROR)("nodeIdx out of range: %du", existNodeIdx);
     return graphT->nodes.end();
@@ -385,7 +387,7 @@ NodeIter InsertNode(schema::MetaGraphT *graphT, uint32_t existNodeIdx, InsertPla
 }
 
 NodeIter InsertNode(schema::MetaGraphT *graphT, NodeIter existNodeIter, InsertPlace place, size_t inoutIndexIdx,
-                    std::unique_ptr<CNodeT> toAddNode, STATUS &errorCode, OpDefCopyer opDefCopyer) {
+                    std::unique_ptr<CNodeT> toAddNode, STATUS *errorCode, OpDefCopyer opDefCopyer) {
   if (place == kBefore) {
     return InsertNodeBefore(graphT, existNodeIter, inoutIndexIdx, std::move(toAddNode), errorCode, opDefCopyer);
   } else if (place == kAfter) {
@@ -397,7 +399,7 @@ NodeIter InsertNode(schema::MetaGraphT *graphT, NodeIter existNodeIter, InsertPl
 }
 
 NodeIter InsertNodeBefore(schema::MetaGraphT *graphT, NodeIter existNodeIter, size_t inputIndexIdx,
-                          std::unique_ptr<CNodeT> toAddNodeIn, STATUS &errorCode, OpDefCopyer opDefCopyer) {
+                          std::unique_ptr<CNodeT> toAddNodeIn, STATUS *errorCode, OpDefCopyer opDefCopyer) {
   auto &existNode = *existNodeIter;
   MS_ASSERT(existNode != nullptr);
   MS_ASSERT(existNode->inputIndex.size() > inputIndexIdx);
@@ -412,7 +414,7 @@ NodeIter InsertNodeBefore(schema::MetaGraphT *graphT, NodeIter existNodeIter, si
     auto toAddTensor = CopyTensorDefT(preTensor);
     if (toAddTensor == nullptr) {
       MS_LOG(ERROR) << "Copy TensorT failed";
-      errorCode = RET_NULL_PTR;
+      *errorCode = RET_NULL_PTR;
       return graphT->nodes.end();
     }
     preTensor->refCount = 0;
@@ -422,7 +424,7 @@ NodeIter InsertNodeBefore(schema::MetaGraphT *graphT, NodeIter existNodeIter, si
     auto toAddNode = opDefCopyer(toAddNodeIn);
     if (toAddNode == nullptr) {
       MS_LOG(ERROR) << "copy toAddNodeIn failed";
-      errorCode = RET_NULL_PTR;
+      *errorCode = RET_NULL_PTR;
       return graphT->nodes.end();
     }
     toAddNode->inputIndex.clear();
@@ -448,7 +450,7 @@ NodeIter InsertNodeBefore(schema::MetaGraphT *graphT, NodeIter existNodeIter, si
       MS_ASSERT(preTensor != nullptr);
       auto toAddTensor = CopyTensorDefT(preTensor);
       if (toAddTensor == nullptr) {
-        errorCode = RET_NULL_PTR;
+        *errorCode = RET_NULL_PTR;
         // MS_LOG(ERROR)("Copy TensorT failed");
         return graphT->nodes.end();
       }
@@ -457,7 +459,7 @@ NodeIter InsertNodeBefore(schema::MetaGraphT *graphT, NodeIter existNodeIter, si
       auto toAddNode = opDefCopyer(toAddNodeIn);
       if (toAddNode == nullptr) {
         // MS_LOG(ERROR)("copy toAddNodeIn failed");
-        errorCode = RET_NULL_PTR;
+        *errorCode = RET_NULL_PTR;
         return graphT->nodes.end();
       }
       toAddNode->name = toAddNodeIn->name + "_" + std::to_string(i++);
@@ -478,12 +480,12 @@ NodeIter InsertNodeBefore(schema::MetaGraphT *graphT, NodeIter existNodeIter, si
       existNodeIter++;
     }
   }
-  errorCode = RET_OK;
+  *errorCode = RET_OK;
   return existNodeIter;
 }
 
 NodeIter InsertNodeAfter(schema::MetaGraphT *graphT, NodeIter existNodeIter, size_t outputIndexIdx,
-                         std::unique_ptr<schema::CNodeT> toAddNodeIn, STATUS &errorCode, OpDefCopyer opDefCopyer) {
+                         std::unique_ptr<schema::CNodeT> toAddNodeIn, STATUS *errorCode, OpDefCopyer opDefCopyer) {
   auto &existNode = *existNodeIter;
   MS_ASSERT(existNode != nullptr);
   MS_ASSERT(existNode->outputIndex.size() > outputIndexIdx);
@@ -498,7 +500,7 @@ NodeIter InsertNodeAfter(schema::MetaGraphT *graphT, NodeIter existNodeIter, siz
     auto toAddTensor = CopyTensorDefT(postTensor);
     if (toAddTensor == nullptr) {
       // MS_LOG(ERROR)("Copy TensorT failed");
-      errorCode = RET_NULL_PTR;
+      *errorCode = RET_NULL_PTR;
       return graphT->nodes.end();
     }
     graphT->allTensors.emplace_back(std::move(toAddTensor));
@@ -506,7 +508,7 @@ NodeIter InsertNodeAfter(schema::MetaGraphT *graphT, NodeIter existNodeIter, siz
     auto toAddNode = opDefCopyer(toAddNodeIn);
     if (toAddNode == nullptr) {
       // MS_LOG(ERROR)("copy toAddNodeIn failed");
-      errorCode = RET_NULL_PTR;
+      *errorCode = RET_NULL_PTR;
       return graphT->nodes.end();
     }
     toAddNode->inputIndex.clear();
@@ -533,7 +535,7 @@ NodeIter InsertNodeAfter(schema::MetaGraphT *graphT, NodeIter existNodeIter, siz
       auto toAddTensor = CopyTensorDefT(postTensor);
       if (toAddTensor == nullptr) {
         // MS_LOG(ERROR)("Copy TensorT failed");
-        errorCode = RET_NULL_PTR;
+        *errorCode = RET_NULL_PTR;
         return graphT->nodes.end();
       }
       graphT->allTensors.emplace_back(std::move(toAddTensor));
@@ -541,7 +543,7 @@ NodeIter InsertNodeAfter(schema::MetaGraphT *graphT, NodeIter existNodeIter, siz
       auto toAddNode = opDefCopyer(toAddNodeIn);
       if (toAddNode == nullptr) {
         // MS_LOG(ERROR)("copy toAddNodeIn failed");
-        errorCode = RET_NULL_PTR;
+        *errorCode = RET_NULL_PTR;
         return graphT->nodes.end();
       }
       toAddNode->name = toAddNodeIn->name + "_" + std::to_string(i++);
@@ -563,7 +565,7 @@ NodeIter InsertNodeAfter(schema::MetaGraphT *graphT, NodeIter existNodeIter, siz
       existNodeIter++;
     }
   }
-  errorCode = RET_OK;
+  *errorCode = RET_OK;
   return existNodeIter;
 }
 

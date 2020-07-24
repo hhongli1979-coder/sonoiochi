@@ -70,7 +70,8 @@ schema::MetaGraphT *AnfToFb::Export(const FuncGraphPtr &funcGraph) {
         return nullptr;
       }
       auto input_quant_param = input_quant_params[0];
-      std::unique_ptr<schema::QuantParamT> quantParamInput = std::unique_ptr<schema::QuantParamT>(new schema::QuantParamT);
+      std::unique_ptr<schema::QuantParamT> quantParamInput = \
+          std::unique_ptr<schema::QuantParamT>(new schema::QuantParamT);
 
       quantParamInput->max = input_quant_param.max;
       quantParamInput->min = input_quant_param.min;
@@ -90,7 +91,8 @@ schema::MetaGraphT *AnfToFb::Export(const FuncGraphPtr &funcGraph) {
         return nullptr;
       }
       auto output_quant_param = output_quant_params[0];
-      std::unique_ptr<schema::QuantParamT> quantParamOutput = std::unique_ptr<schema::QuantParamT>(new schema::QuantParamT);
+      std::unique_ptr<schema::QuantParamT> quantParamOutput = \
+          std::unique_ptr<schema::QuantParamT>(new schema::QuantParamT);
 
       quantParamOutput->max = output_quant_param.max;
       quantParamOutput->min = output_quant_param.min;
@@ -133,7 +135,7 @@ void AnfToFb::SetOpInputNode(const CNodePtr &cnode, schema::MetaGraphT *subGraph
   }
   std::string cnodeName = cnode->fullname_with_scope();
   bool isGraphInput = true;
-  for (int i = 1; i < (int)cnode->inputs().size(); i++) {
+  for (int i = 1; i < static_cast<int>(cnode->inputs().size()); i++) {
     auto inputNode = cnode->input(i);
     if (inputNode->isa<CNode>()) {
       isGraphInput = false;
@@ -180,7 +182,7 @@ void AnfToFb::SetOpInputNode(const CNodePtr &cnode, schema::MetaGraphT *subGraph
         quantPar->inited      = ite->inited;
         quantPar->numBits     = ite->numBits;
         paramTensor->quantParams.emplace_back(std::move(quantPar));
-      }      
+      }
       nodeIdMap[paramNode->fullname_with_scope()] = subGraph->allTensors.size();
       fbNode->inputIndex.emplace_back(subGraph->allTensors.size());
       subGraph->allTensors.emplace_back(std::move(paramTensor));

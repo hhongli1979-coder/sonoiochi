@@ -24,7 +24,7 @@ namespace mindspore {
 namespace lite {
 class OnnxDeConvParser : public OnnxNodeParser {
  public:
-  OnnxDeConvParser() : OnnxNodeParser("DeConv"){}
+  OnnxDeConvParser() : OnnxNodeParser("DeConv") {}
   STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) override;
 
  private:

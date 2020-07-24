@@ -38,7 +38,7 @@ int Shape::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor:
   auto in_tensor = inputs_.front();
   auto out_tensor = outputs_.front();
   std::vector<int> out_shape;
-  out_shape.push_back(int(in_tensor->shape().size()));
+  out_shape.push_back(static_cast<int>(in_tensor->shape().size()));
 
   auto ret_shape = out_tensor->set_shape(out_shape);
   if (ret_shape != 1 || size_t(out_tensor->shape()[0]) != in_tensor->shape().size()) {

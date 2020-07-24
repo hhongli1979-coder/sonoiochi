@@ -17,13 +17,13 @@
 #ifndef MINDSPORE_PREDICT_NODE_UTIL_H
 #define MINDSPORE_PREDICT_NODE_UTIL_H
 
+#include <memory>
+#include <vector>
 #include "schema/inner/model_generated.h"
 #include "common/common.h"
 #include "utils/log_adapter.h"
 #include "include/errorcode.h"
 #include "securec/include/securec.h"
-#include <memory>
-#include <vector>
 
 namespace mindspore {
 namespace lite {
@@ -43,8 +43,8 @@ class NodeUtils {
   static STATUS ConvertDims(schema::Format src_format, const std::vector<int32_t> &src_dims, schema::Format dst_format,
                             std::vector<int32_t> *dst_dims);
 
-  static void SliceData(std::vector<char *> &input, int64_t chunk_size, std::vector<char *> &output, int64_t begin,
-                        int64_t out_dim, int64_t stride);
+  static void SliceData(std::vector<char *> &input, int64_t chunk_size, std::vector<char *> &output,
+                        int64_t begin, int64_t out_dim, int64_t stride);
 
   static STATUS SetOutputSliceData(void *data, int64_t data_size, int32_t data_type, std::vector<int32_t> &input_dims,
                                    std::vector<int32_t> &begin, std::vector<int32_t> &output_dims,

@@ -19,13 +19,13 @@
 
 #include <getopt.h>
 #include <signal.h>
+#include <unordered_map>
 #include <fstream>
 #include <iostream>
 #include <map>
 #include <string>
 #include <vector>
 #include <memory>
-
 #include "tools/flag/flag_parser.h"
 #include "common/file_utils.h"
 #include "common/utils.h"
@@ -41,7 +41,7 @@ constexpr float relativeTolerance = 0.01;
 constexpr float absoluteTolerance = 0.01;
 
 struct MS_API CheckTensor {
-  CheckTensor(std::vector<size_t> &shape, std::vector<float> &data) {
+  CheckTensor(const std::vector<size_t> &shape, const std::vector<float> &data) {
     this->shape = shape;
     this->data = data;
   }
@@ -125,7 +125,7 @@ class MS_API Benchmark {
 
   int CompareOutput(const std::map<std::string, std::vector<tensor::MSTensor *>> &msOutputs);
 
-  float CompareData(std::string &nodeName, std::vector<int> msShape, float *msTensorData);
+  float CompareData(const std::string &nodeName, std::vector<int> msShape, float *msTensorData);
 
   int MarkPerformance();
 

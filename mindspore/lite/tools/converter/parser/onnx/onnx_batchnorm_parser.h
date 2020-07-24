@@ -24,7 +24,7 @@ namespace mindspore {
 namespace lite {
 class OnnxBatchNormParser : public OnnxNodeParser {
  public:
-  OnnxBatchNormParser() : OnnxNodeParser("BatchNormalization"){}
+  OnnxBatchNormParser() : OnnxNodeParser("BatchNormalization") {}
   STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) override;
 };
 }  // namespace lite

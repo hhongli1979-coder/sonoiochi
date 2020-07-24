@@ -14,9 +14,11 @@
  * limitations under the License.
  */
 
+#include "src/backend/opencl/kernel/conv2d_transpose.h"
+#include <string>
+#include <set>
 #include "src/kernel_registry.h"
 #include "src/runtime/opencl/opencl_runtime.h"
-#include "src/backend/opencl/kernel/conv2d_transpose.h"
 #include "src/backend/opencl/cl/fp16/conv2d_transpose2x2.cl.inc"
 #include "src/backend/opencl/cl/fp32/conv2d_transpose2x2.cl.inc"
 
@@ -27,7 +29,7 @@ using mindspore::schema::PrimitiveType_DeConv2D;
 namespace mindspore::kernel {
 
 int Conv2dTransposeOpenCLKernel::Init() {
-  ConvParameter *param = (ConvParameter *)opParameter;
+  ConvParameter *param = reinterpret_cast<ConvParameter *>(opParameter);
   if (param->kernel_h_ != 2 || param->kernel_h_ != 2 || param->stride_h_ != 2 || param->stride_w_ != 2) {
     MS_LOG(ERROR) << "only support kh=kw=2 and stride_h=stride_w=2.";
     return 1;
@@ -69,7 +71,7 @@ int Conv2dTransposeOpenCLKernel::ReSize() { return 0; }
 
 void Conv2dTransposeOpenCLKernel::PadWeight() {
   // OHWI to OHWI4(I)4(O)
-  ConvParameter *param = (ConvParameter *)opParameter;
+  ConvParameter *param = reinterpret_cast<ConvParameter *>(opParameter);
   int ci = param->input_channel_;
   int co = param->output_channel_;
   int kh = param->kernel_h_;
@@ -119,7 +121,7 @@ int Conv2dTransposeOpenCLKernel::Run() {
     MS_LOG(ERROR) << "Conv2dTranspose n > 1 not supported!";
     return 1;
   }
-  ConvParameter *param = (ConvParameter *)opParameter;
+  ConvParameter *param = reinterpret_cast<ConvParameter *>(opParameter);
   int ci = param->input_channel_;
   int co = param->output_channel_;
   int kh = param->kernel_h_;
@@ -157,7 +159,7 @@ kernel::LiteKernel *OpenCLConv2dTransposeKernelCreator(const std::vector<tensor:
                                                        const std::vector<tensor::Tensor *> &outputs,
                                                        OpParameter *opParameter, const lite::Context *ctx,
                                                        const kernel::KernelKey &desc) {
-  auto *kernel = new Conv2dTransposeOpenCLKernel((OpParameter *)opParameter, inputs, outputs);
+  auto *kernel = new Conv2dTransposeOpenCLKernel(reinterpret_cast<OpParameter *>(opParameter), inputs, outputs);
   auto ret = kernel->Init();
   if (0 != ret) {
     // MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()

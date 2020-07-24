@@ -48,8 +48,8 @@ int DepthwiseConv2D::InferShape(std::vector<tensor::Tensor *> inputs_, std::vect
   pad_d_ = conv_prim->padDown();
   pad_r_ = conv_prim->padRight();
   if (conv_prim->padMode() == schema::PadMode_SAME) {
-    output_h = std::ceil((float)input_h / (float)conv_prim->strideH());
-    output_w = std::ceil((float)input_w / (float)conv_prim->strideW());
+    output_h = std::ceil(static_cast<float>(input_h) / static_cast<float>(conv_prim->strideH()));
+    output_w = std::ceil(static_cast<float>(input_w) / static_cast<float>(conv_prim->strideW()));
     auto pad_h_all =
       ((output_h - 1) * conv_prim->strideH() + (conv_prim->kernelH() - 1) * conv_prim->kernelH() + 1 - input_h);
     auto pad_w_all =
@@ -60,11 +60,11 @@ int DepthwiseConv2D::InferShape(std::vector<tensor::Tensor *> inputs_, std::vect
     pad_r_ = pad_w_all - pad_l_;
   } else {
     output_h =
-      std::ceil(((float)input_h + pad_u_ + pad_d_ - ((float)conv_prim->kernelH() - 1) * (float)conv_prim->dilateH()) /
-                (float)conv_prim->strideH());
+      std::ceil((static_cast<float>(input_h) + pad_u_ + pad_d_ - (static_cast<float>(conv_prim->kernelH()) - 1) *
+          static_cast<float>(conv_prim->dilateH())) / static_cast<float>(conv_prim->strideH()));
     output_w =
-      std::ceil(((float)input_w + pad_l_ + pad_r_ - ((float)conv_prim->kernelW() - 1) * (float)conv_prim->dilateW()) /
-                (float)conv_prim->strideW());
+      std::ceil((static_cast<float>(input_w) + pad_l_ + pad_r_ - (static_cast<float>(conv_prim->kernelW()) - 1) *
+          static_cast<float>(conv_prim->dilateW())) / static_cast<float>(conv_prim->strideW()));
   }
   std::vector<int> out_shape{input->shape()};
   out_shape.at(1) = output_h;

@@ -29,9 +29,9 @@ class OpenCLExecutor : Executor {
   OpenCLExecutor() : Executor() {
     auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
     allocator_ = dynamic_cast<lite::OpenCLAllocator *>(ocl_runtime->GetAllocator());
-  };
+  }
 
-  int Prepare(std::vector<kernel::LiteKernel *> &kernels) { return 0; };
+  int Prepare(const std::vector<kernel::LiteKernel *> &kernels) { return 0; }
 
   int Run(std::vector<tensor::Tensor *> &inputs, std::vector<tensor::Tensor *> &outputs,
           std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator = nullptr,

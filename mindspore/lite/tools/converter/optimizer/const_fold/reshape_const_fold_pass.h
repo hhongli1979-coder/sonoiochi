@@ -24,7 +24,7 @@ namespace mindspore {
 namespace lite {
 class ReshapeConstFoldPass : public ConstFoldPass {
  public:
-  ReshapeConstFoldPass() : ConstFoldPass(OpT_Reshape){}
+  ReshapeConstFoldPass() : ConstFoldPass(OpT_Reshape) {}
 
   ~ReshapeConstFoldPass() override = default;
 

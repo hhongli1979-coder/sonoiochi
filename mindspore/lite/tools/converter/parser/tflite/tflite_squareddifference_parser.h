@@ -26,7 +26,7 @@ namespace mindspore {
 namespace lite {
 class TfliteSquaredDifferenceParser : public TfliteNodeParser {
  public:
-  TfliteSquaredDifferenceParser() : TfliteNodeParser("SquaredDifference"){}
+  TfliteSquaredDifferenceParser() : TfliteNodeParser("SquaredDifference") {}
 
   STATUS Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
                const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,

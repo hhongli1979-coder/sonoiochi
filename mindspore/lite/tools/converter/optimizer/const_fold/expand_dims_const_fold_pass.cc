@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "expand_dims_const_fold_pass.h"
+#include "tools/converter/optimizer/const_fold/expand_dims_const_fold_pass.h"
 #include "utils/log_adapter.h"
 #include "src/operator/cpu/creator/expand_dim.h"
 

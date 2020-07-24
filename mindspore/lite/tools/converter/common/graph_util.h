@@ -73,18 +73,18 @@ STATUS ReplaceTensorOfNode(schema::MetaGraphT *graphT, uint32_t nodeIdx, uint32_
                            std::unique_ptr<schema::TensorT> tensor);
 
 NodeIter InsertNode(schema::MetaGraphT *graphT, uint32_t existNodeIdx, InsertPlace place, size_t inoutIndex,
-                    std::unique_ptr<schema::CNodeT> toAddNode, STATUS &errorCode,
+                    std::unique_ptr<schema::CNodeT> toAddNode, STATUS *errorCode,
                     OpDefCopyer opDefCopyer = GetSimpleOpCopyer());
 
 NodeIter InsertNode(schema::MetaGraphT *graphT, NodeIter existNodeIter, InsertPlace place, size_t inoutIndexIdx,
-                    std::unique_ptr<schema::CNodeT> toAddNode, STATUS &errorCode,
+                    std::unique_ptr<schema::CNodeT> toAddNode, STATUS *errorCode,
                     OpDefCopyer opDefCopyer = GetSimpleOpCopyer());
 
 NodeIter InsertNodeBefore(schema::MetaGraphT *graphT, NodeIter existNodeIter, size_t inputIndexIdx,
-                          std::unique_ptr<schema::CNodeT> toAddNode, STATUS &errorCode, OpDefCopyer opDefCopyer);
+                          std::unique_ptr<schema::CNodeT> toAddNode, STATUS *errorCode, OpDefCopyer opDefCopyer);
 
 NodeIter InsertNodeAfter(schema::MetaGraphT *graphT, NodeIter existNodeIter, size_t outputIndexIdx,
-                         std::unique_ptr<schema::CNodeT> toAddNode, STATUS &errorCode, OpDefCopyer opDefCopyer);
+                         std::unique_ptr<schema::CNodeT> toAddNode, STATUS *errorCode, OpDefCopyer opDefCopyer);
 
 STATUS ValidateFileStr(const std::string &modelFile, std::string fileType);
 std::string GetModelName(const std::string &modelFile);

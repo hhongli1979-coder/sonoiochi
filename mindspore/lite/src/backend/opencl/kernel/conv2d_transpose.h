@@ -35,12 +35,12 @@ class Conv2dTransposeOpenCLKernel : public LiteKernel {
  public:
   explicit Conv2dTransposeOpenCLKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                        const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs){};
-  ~Conv2dTransposeOpenCLKernel() override{};
+      : LiteKernel(parameter, inputs, outputs) {}
+  ~Conv2dTransposeOpenCLKernel() override {};
   void InitKernel(const CNodePtr &kernel_node);
 
   int Init() override;
-  int InferShape(){};
+  int InferShape() {}
   int ReSize() override;
   int Run() override;
   void PadWeight();

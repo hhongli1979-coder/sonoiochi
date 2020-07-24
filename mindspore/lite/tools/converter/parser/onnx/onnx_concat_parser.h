@@ -24,7 +24,7 @@ namespace mindspore {
 namespace lite {
 class OnnxConcatParser : public OnnxNodeParser {
  public:
-  OnnxConcatParser() : OnnxNodeParser("Concat"){}
+  OnnxConcatParser() : OnnxNodeParser("Concat") {}
   STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) override;
 };
 }  // namespace lite

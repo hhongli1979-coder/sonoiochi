@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "tools//converter/common/storage.h"
+#include "tools/converter/common/storage.h"
 #include "flatbuffers/flatbuffers.h"
 #include "utils/log_adapter.h"
 #include "common/file_utils.h"
@@ -47,7 +47,7 @@ schema::MetaGraphT *Storage::Load(const std::string &inputPath) {
   size_t size;
   auto buf = ReadFile(inputPath.c_str(), &size);
   if (buf == nullptr) {
-    //MS_LOG(ERROR)("the file buffer is nullptr");
+    // MS_LOG(ERROR)("the file buffer is nullptr");
     return nullptr;
   }
 
@@ -60,5 +60,5 @@ schema::MetaGraphT *Storage::Load(const std::string &inputPath) {
   auto graphDefT = schema::UnPackMetaGraph(buf);
   return graphDefT.release();
 }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore

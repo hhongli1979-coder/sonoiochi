@@ -48,7 +48,7 @@ class OnnxDivParser : public OnnxNodeParser {
 
 class OnnxMeanParser : public OnnxNodeParser {
  public:
-  OnnxMeanParser() : OnnxNodeParser("Mean"){}
+  OnnxMeanParser() : OnnxNodeParser("Mean") {}
   STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) override;
 };
 
@@ -162,7 +162,7 @@ class OnnxAsinParser : public OnnxNodeParser {
 
 class OnnxTanhParser : public OnnxNodeParser {
  public:
-  OnnxTanhParser() : OnnxNodeParser("Tanh"){}
+  OnnxTanhParser() : OnnxNodeParser("Tanh") {}
   STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) override;
 };
 }  // namespace lite

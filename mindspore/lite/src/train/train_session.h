@@ -15,6 +15,7 @@
  */
 #ifndef MINDSPORE_LITE_SRC_TRAIN_TRAIN_SESSION_H_
 #define MINDSPORE_LITE_SRC_TRAIN_TRAIN_SESSION_H_
+#include <map>
 #include <string>
 #include <memory>
 #include <vector>
@@ -34,7 +35,7 @@ struct KernelRelation {
 
 class TrainSession : public SessionBasic {
  public:
-  TrainSession() : SessionBasic(){};
+  TrainSession() : SessionBasic() {}
   ~TrainSession() override = default;
   void Init(uint32_t device_id) override {
     SessionBasic::Init(device_id);

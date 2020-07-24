@@ -26,7 +26,7 @@ namespace mindspore {
 namespace lite {
 class TfliteDepthwiseConv2DParser : public TfliteNodeParser {
  public:
-  TfliteDepthwiseConv2DParser() : TfliteNodeParser("DepthwiseConv2D"){}
+  TfliteDepthwiseConv2DParser() : TfliteNodeParser("DepthwiseConv2D") {}
 
   STATUS Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
                const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,

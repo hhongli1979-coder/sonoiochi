@@ -14,8 +14,9 @@
  * limitations under the License.
  */
 
-#include <vector>
 #include "tools/converter/converter.h"
+#include <vector>
+#include <memory>
 #include "tools/converter/converter_flags.h"
 #include "common/common.h"
 #include "common/file_utils.h"
@@ -30,7 +31,6 @@
 #include "src/anf_importer/import_from_protobuf.h"
 #include "tools/converter/quantizer/weight_quantizer.h"
 #include "tools/converter/quantizer/post_training.h"
-using namespace std;
 
 namespace mindspore {
 namespace lite {
@@ -78,7 +78,7 @@ MetaGraphT *Converter::Convert(const converter::Flags *flag) {
     return nullptr;
   }
 
-  //auto newGraph = anfTransform->Transform(graph);
+  // auto newGraph = anfTransform->Transform(graph);
   /*
   CreateQuantizer(graph, flag);
   if (mQuantizer != nullptr) {
@@ -107,29 +107,30 @@ MetaGraphT *Converter::Convert(const converter::Flags *flag) {
   return meta_graph;
 }
 void Converter::CreateQuantizer(FuncGraphPtr funcGraph, const converter::Flags *flags) {
- auto type = flags->quantType;
- switch (type) {
-   case mindspore::schema::QuantType_AwareTrainning: {
-     //mQuantizer.reset(new AwareQuantizer(graphDefT, flags->inputInferenceTypeIn, flags->stdDev, flags->mean));
-     break;
-   }
-   case mindspore::schema::QuantType_WeightQuant: {
-     MS_LOG(INFO) << "create WeightQuantizer!";
-     mQuantizer.reset(new quant::WeightQuantizer(funcGraph, flags->quantSize, flags->convWeightQuantChannelThreshold, flags->bitNum));
-     break;
-   }
-   case mindspore::schema::QuantType_PostTraining: {
-     MS_LOG(INFO) << "create PostTrainningQuantizer!";
-     mQuantizer.reset(new quant::PostTrainingQuantizer(funcGraph, flags->configFile, 8));
-     break;
-   }
-   case mindspore::schema::QuantType_QUANT_NONE:
-     MS_LOG(INFO) << "Not do quantization for model!";
-     break;
-   default:
-     MS_LOG(INFO) << "will support quntizer type "<<flags->quantTypeIn.c_str()<<" in the future!";
-     break;
- }
+  auto type = flags->quantType;
+  switch (type) {
+    case mindspore::schema::QuantType_AwareTrainning: {
+      // mQuantizer.reset(new AwareQuantizer(graphDefT, flags->inputInferenceTypeIn, flags->stdDev, flags->mean));
+      break;
+    }
+    case mindspore::schema::QuantType_WeightQuant: {
+      MS_LOG(INFO) << "create WeightQuantizer!";
+      mQuantizer.reset(new quant::WeightQuantizer(funcGraph, flags->quantSize, \
+                       flags->convWeightQuantChannelThreshold, flags->bitNum));
+      break;
+    }
+    case mindspore::schema::QuantType_PostTraining: {
+      MS_LOG(INFO) << "create PostTrainningQuantizer!";
+      mQuantizer.reset(new quant::PostTrainingQuantizer(funcGraph, flags->configFile, 8));
+      break;
+    }
+    case mindspore::schema::QuantType_QUANT_NONE:
+      MS_LOG(INFO) << "Not do quantization for model!";
+      break;
+    default:
+      MS_LOG(INFO) << "will support quntizer type "<< flags->quantTypeIn.c_str() <<" in the future!";
+      break;
+  }
 }
 int RunConverter(int argc, const char **argv) {
   auto flags = new converter::Flags;

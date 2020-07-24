@@ -17,6 +17,11 @@
 #ifndef POSTRAINING_QUANTIZER_H
 #define POSTRAINING_QUANTIZER_H
 
+#include <string>
+#include <memory>
+#include <unordered_map>
+#include <vector>
+#include <map>
 #include <float.h>
 #include "mindspore/lite/src/lite_session.h"
 #include "quantizer.h"
@@ -50,7 +55,7 @@ struct ConfigParam {
 class PostTrainingQuantizer : public Quantizer {
   public:
 
-    PostTrainingQuantizer(FuncGraphPtr graph, std::string path, int bitNum, TypeId targetType=kNumberTypeInt8);
+    PostTrainingQuantizer(FuncGraphPtr graph, std::string path, int bitNum, TypeId targetType = kNumberTypeInt8);
 
     ~PostTrainingQuantizer() = default;
 
@@ -65,7 +70,7 @@ class PostTrainingQuantizer : public Quantizer {
     std::unique_ptr<Calibrator> mCalibrator;
 
     mindspore::lite::LiteSession *    mSession;
-    
+
     STATUS PreProcess();
 
     STATUS CheckTensorVec(const std::string& nodeName, std::vector<tensor::Tensor *> &tensorVec) const;
@@ -97,11 +102,11 @@ class Calibrator {
     explicit Calibrator(std::string path, size_t quantSize, int quantMax, int quantMin);
 
     ~Calibrator() = default;
-    
+
     STATUS ReadProtoTxt();
 
     STATUS CollectImages();
-    
+
     STATUS GenerateInputData(const int index, tensor::MSTensor *tensor) const;
 
     const size_t GetBatchNum() const { return mImages.size(); }
@@ -155,5 +160,5 @@ private:
 };
 } // namespace quant
 } // namespace lite
-} //namespace mindspore
-#endif //POSTRAINING_QUANTIZER_H
+} // namespace mindspore
+#endif // POSTRAINING_QUANTIZER_H

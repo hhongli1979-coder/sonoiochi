@@ -23,7 +23,7 @@ namespace mindspore {
 namespace lite {
 class ShapeConstFoldPass : public ConstFoldPass {
  public:
-  ShapeConstFoldPass() : ConstFoldPass(OpT_Shape){}
+  ShapeConstFoldPass() : ConstFoldPass(OpT_Shape) {}
 
   ~ShapeConstFoldPass() override = default;
 

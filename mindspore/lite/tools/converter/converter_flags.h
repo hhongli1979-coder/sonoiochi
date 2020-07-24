@@ -17,12 +17,19 @@
 #ifndef CONVERTER_FLAGS_H
 #define CONVERTER_FLAGS_H
 
+#include <string>
 #include "tools/flag/flag_parser.h"
 #include "schema/inner/model_generated.h"
 
-using namespace mindspore::schema;
 namespace mindspore {
 namespace lite {
+using mindspore::schema::QuantType;
+using mindspore::schema::QuantType_PostTraining;
+using mindspore::schema::QuantType_QUANT_NONE;
+using mindspore::schema::QuantType_AwareTrainning;
+using mindspore::schema::QuantType_WeightQuant;
+using mindspore::schema::QuantType_PostTraining;
+using mindspore::schema::QuantType_PostTraining;
 namespace converter {
 enum FmkType {
   FmkType_TF = 0,

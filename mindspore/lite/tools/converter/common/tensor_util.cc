@@ -50,7 +50,7 @@ std::unique_ptr<QuantParamT> CopyQuantParamArrayT(const std::unique_ptr<QuantPar
   return std::move(dstQuantParamArrayT);
 }
 
-std::unique_ptr<QuantParamT> GetInTensorQuantParamArray(MetaGraphT &graphT, size_t tensorIdx) {
+std::unique_ptr<QuantParamT> GetInTensorQuantParamArray(const MetaGraphT &graphT, size_t tensorIdx) {
   auto preNodeIdxes = GetLinkedPreIdx(graphT, tensorIdx);
   MS_ASSERT(preNodeIdxes.size() <= 1);
   if (preNodeIdxes.empty()) {
@@ -81,7 +81,7 @@ std::unique_ptr<QuantParamT> GetInTensorQuantParamArray(MetaGraphT &graphT, size
   return nullptr;
 }
 
-std::unique_ptr<QuantParamT> GetOutTensorQuantParamArray(MetaGraphT &graphT, size_t tensorIdx) {
+std::unique_ptr<QuantParamT> GetOutTensorQuantParamArray(const MetaGraphT &graphT, size_t tensorIdx) {
   auto postNodeIdxes = GetLinkedPostIdx(graphT, tensorIdx);
   if (postNodeIdxes.empty()) {
     // MS_LOGD("the %zuth tensor has no postNode", tensorIdx);

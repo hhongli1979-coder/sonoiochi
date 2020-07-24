@@ -29,7 +29,7 @@ namespace mindspore {
 namespace lite {
 class ConstFoldPass : public NodePass {
  public:
-  explicit ConstFoldPass(schema::PrimitiveType opType) : opType(opType){}
+  explicit ConstFoldPass(schema::PrimitiveType opType) : opType(opType) {}
 
   ~ConstFoldPass() override = default;
 

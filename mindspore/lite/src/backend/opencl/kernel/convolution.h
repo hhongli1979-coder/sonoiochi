@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_OPENCL_CONVOLUTIONOPENCLKERNEL_H_
 #define MINDSPORE_LITE_SRC_BACKEND_OPENCL_CONVOLUTIONOPENCLKERNEL_H_
 
+#include <vector>
 #include "src/backend/arm/fp32/convolution.h"
 #include "src/runtime/opencl/opencl_runtime.h"
 #include "src/backend/arm/opclib/conv_parameter.h"

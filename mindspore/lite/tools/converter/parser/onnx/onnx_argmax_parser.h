@@ -24,7 +24,7 @@ namespace mindspore {
 namespace lite {
 class OnnxArgMaxParser : public OnnxNodeParser {
  public:
-  OnnxArgMaxParser() : OnnxNodeParser("ArgMax"){}
+  OnnxArgMaxParser() : OnnxNodeParser("ArgMax") {}
   STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) override;
 };
 }  // namespace lite

@@ -17,6 +17,7 @@ j* you may not use this file except in compliance with the License.
 #ifndef MINDSPORE_LITE_SRC_OPENCL_RUNTIME_H_
 #define MINDSPORE_LITE_SRC_OPENCL_RUNTIME_H_
 
+#include <vector>
 #include <map>
 #include <memory>
 #include <mutex>

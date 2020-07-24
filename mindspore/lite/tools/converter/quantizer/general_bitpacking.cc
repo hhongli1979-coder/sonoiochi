@@ -1,4 +1,4 @@
-#include "general_bitpacking.h"
+#include "tools/converter/quantizer/general_bitpacking.h"
 
 namespace mindspore {
 namespace lite {
@@ -67,5 +67,5 @@ void BitPack::BitPacking(const std::vector<uint8_t>& originDataVec, std::vector<
     }
 }
 
-}    
+}
 }

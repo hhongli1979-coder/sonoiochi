@@ -14,11 +14,13 @@
  * limitations under the License.
  */
 
+#include "src/backend/opencl/kernel/depthwise_conv2d.h"
+#include <string>
+#include <set>
 #include "src/kernel_registry.h"
 #include "src/runtime/opencl/opencl_runtime.h"
 #include "src/backend/arm/fp32/convolution_depthwise.h"
 #include "src/backend/arm/opclib/pack.h"
-#include "src/backend/opencl/kernel/depthwise_conv2d.h"
 #include "src/backend/opencl/cl/fp16/depthwise_conv2d.cl.inc"
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
@@ -30,7 +32,7 @@ namespace mindspore::kernel {
 
 int DepthwiseConv2dOpenCLKernel::Init() {
   std::set<std::string> build_options;
-  //build_options.emplace("-DPOOL_AVG");
+  // build_options.emplace("-DPOOL_AVG");
   std::string source = depthwise_conv2d_source_fp16;
   std::string program_name = "DepthwiseConv2d";
   std::string kernel_name = "DepthwiseConv2d";
@@ -41,7 +43,7 @@ int DepthwiseConv2dOpenCLKernel::Init() {
   return 0;
 }
 int DepthwiseConv2dOpenCLKernel::InitBuffer() {
-  auto parameter = (ConvParameter*) opParameter;
+  auto parameter = reinterpret_cast<ConvParameter*>(opParameter);
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   lite::OpenCLAllocator *allocator = dynamic_cast<lite::OpenCLAllocator *>(ocl_runtime->GetAllocator());
 
@@ -76,12 +78,11 @@ int DepthwiseConv2dOpenCLKernel::InitBuffer() {
   return 0;
 }
 int DepthwiseConv2dOpenCLKernel::ReSize() {
-   return 0;
+  return 0;
 }
 
 int DepthwiseConv2dOpenCLKernel::Run() {
-
-  auto parameter = (ConvParameter*) opParameter;
+  auto parameter = reinterpret_cast<ConvParameter*>(opParameter);
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   size_t CO4 = UP_DIV(outputs_[0]->Channel(), C4NUM);
   std::vector<size_t> global = {(size_t)outputs_[0]->Width(), (size_t)outputs_[0]->Height(), CO4};
@@ -115,7 +116,7 @@ kernel::LiteKernel *OpenCLDepthwiseConv2dKernelCreator(const std::vector<tensor:
                                                          const std::vector<tensor::Tensor *> &outputs,
                                                          OpParameter *opParameter, const lite::Context *ctx,
                                                          const kernel::KernelKey &desc) {
-  auto *kernel = new DepthwiseConv2dOpenCLKernel((OpParameter *)opParameter, inputs, outputs);
+  auto *kernel = new DepthwiseConv2dOpenCLKernel(reinterpret_cast<OpParameter *>(opParameter), inputs, outputs);
   auto ret = kernel->Init();
   if (0 != ret) {
     MS_LOG(ERROR) << "Init DepthwiseConv2dOpenCLKernel failed!";

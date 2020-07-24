@@ -29,7 +29,7 @@ namespace mindspore {
 namespace lite {
 class OnnxNodeParser {
  public:
-  explicit OnnxNodeParser(const std::string &nodeName) : name(nodeName){}
+  explicit OnnxNodeParser(const std::string &nodeName) : name(nodeName) {}
   virtual ~OnnxNodeParser() = default;
   virtual STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) = 0;
 

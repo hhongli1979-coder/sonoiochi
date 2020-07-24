@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "shape_const_fold_pass.h"
+#include "tools/converter/optimizer/const_fold/shape_const_fold_pass.h"
 #include "src/operator/cpu/creator/shape.h"
 
 namespace mindspore {

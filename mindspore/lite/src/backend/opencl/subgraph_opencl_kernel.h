@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_OPENCL_SUBGRAPH_OPENCL_KENEL_H_
 #define MINDSPORE_LITE_SRC_BACKEND_OPENCL_SUBGRAPH_OPENCL_KENEL_H_
 
+#include <vector>
 #include "src/lite_kernel.h"
 #include "src/runtime/opencl/opencl_allocator.h"
 
@@ -34,7 +35,7 @@ class SubGraphOpenCLKernel : public SubGraphKernel {
                                 const std::vector<kernel::LiteKernel *> inKernels,
                                 const std::vector<kernel::LiteKernel *> outKernels,
                                 const std::vector<kernel::LiteKernel *> nodes)
-      : SubGraphKernel(inputs, outputs, inKernels, outKernels, nodes){};
+      : SubGraphKernel(inputs, outputs, inKernels, outKernels, nodes) {}
   ~SubGraphOpenCLKernel() override;
 
   int Init() override;

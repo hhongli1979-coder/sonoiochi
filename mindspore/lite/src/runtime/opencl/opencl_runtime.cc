@@ -15,6 +15,7 @@
  */
 
 #include "src/runtime/opencl/opencl_runtime.h"
+#include <vector>
 #include "src/runtime/opencl/opencl_allocator.h"
 #ifdef PROGRAM_WITH_IL
 #include "src/backend/opencl/cl/program.inc"
@@ -25,7 +26,7 @@
 #endif
 
 #ifndef ROUND_UP
-#define ROUND_UP(x, y) (((int)(x) + (int)(y) - (1)) / (int)(y) * (int)(y))
+#define ROUND_UP(x, y) ((static_cast<int>(x) + static_cast<int>(y) - (1)) / static_cast<int>(y) * static_cast<int>(y))
 #endif
 
 namespace mindspore::lite::opencl {

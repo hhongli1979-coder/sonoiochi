@@ -30,8 +30,8 @@ class PoolingOpenCLKernel : public LiteKernel {
   explicit PoolingOpenCLKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                const std::vector<tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs) {
-    parameter_ = (PoolingParameter *)parameter;
-  };
+    parameter_ = reinterpret_cast<PoolingParameter *>(parameter);
+  }
   ~PoolingOpenCLKernel() override{};
   void InitKernel(const CNodePtr &kernel_node);
 
@@ -41,7 +41,6 @@ class PoolingOpenCLKernel : public LiteKernel {
   int InitBuffer();
 
  private:
-
   PoolingParameter *parameter_;
   cl::Kernel kernel_;
 };

@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_OPENCL_UTILS_H_
 #define MINDSPORE_LITE_SRC_BACKEND_OPENCL_UTILS_H_
 
+#include <string>
 #include "CL/cl2.hpp"
 #include "utils/log_adapter.h"
 

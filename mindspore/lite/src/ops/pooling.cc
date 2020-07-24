@@ -45,8 +45,8 @@ int Pooling::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tenso
   pad_d_ = pooling_prim->padDown();
   pad_r_ = pooling_prim->padRight();
   if (pooling_prim->padMode() == schema::PadMode_SAME) {
-    output_w = std::ceil((float)input_w / (float)pooling_prim->strideW());
-    output_h = std::ceil((float)input_h / (float)pooling_prim->strideH());
+    output_w = std::ceil(static_cast<float>(input_w) / static_cast<float>(pooling_prim->strideW()));
+    output_h = std::ceil(static_cast<float>(input_h) / static_cast<float>(pooling_prim->strideH()));
     auto pad_h_all = ((output_h - 1) * pooling_prim->strideH() + (window_h - 1) + 1 - input_h);
     auto pad_w_all = ((output_w - 1) * pooling_prim->strideW() + (window_w - 1) + 1 - input_w);
     pad_u_ = pad_h_all / 2;

@@ -17,6 +17,9 @@
 #ifndef PREDICT_TFLITE_NODE_PARSER_H
 #define PREDICT_TFLITE_NODE_PARSER_H
 
+#include <string>
+#include <vector>
+#include <memory>
 #include "utils/log_adapter.h"
 #include "schema/inner/model_generated.h"
 #include "tools/converter/parser/tflite/tflite_util.h"
@@ -29,9 +32,9 @@ namespace mindspore {
 namespace lite {
 class TfliteNodeParser {
  public:
-  TfliteNodeParser(const std::string &nodeName) : name(nodeName){};
+  TfliteNodeParser(const std::string &nodeName) : name(nodeName) {}
 
-  virtual ~TfliteNodeParser(){};
+  virtual ~TfliteNodeParser() {}
 
   virtual STATUS Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
                        const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,

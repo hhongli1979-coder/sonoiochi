@@ -17,6 +17,9 @@
 #ifndef MINDSPORE_LITE_SRC_TRAIN_MODEL_IMPL_H_
 #define MINDSPORE_LITE_SRC_TRAIN_MODEL_IMPL_H
 
+#include <string>
+#include <map>
+#include <memory>
 #include "schema/model_generated.h"
 #include "src/ops/ops.h"
 #include "ir/func_graph.h"

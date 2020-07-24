@@ -62,7 +62,7 @@ STATUS CaffeEltwiseParser::Parse(const caffe::LayerParameter &proto,
   } else {
     attr->mode = schema::EltwiseMode_SUM;
     }
-  op->primitive = std::make_unique<schema::PrimitiveT>(); 
+  op->primitive = std::make_unique<schema::PrimitiveT>();
   op->primitive->value.type = schema::PrimitiveType_Eltwise;
   op->primitive->value.value = attr.release();
   return RET_OK;

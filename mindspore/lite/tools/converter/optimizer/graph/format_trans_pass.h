@@ -27,7 +27,7 @@ enum FormatTransNodeType { kNCHW2NHWC, kNHWC2NCHW };
 
 class FormatTransPass : public GraphPass {
  public:
-  FormatTransPass() : id(0){}
+  FormatTransPass() : id(0) {}
 
   ~FormatTransPass() override = default;
 
@@ -43,7 +43,7 @@ class FormatTransPass : public GraphPass {
   STATUS DoNodeInoutFormatTrans(schema::MetaGraphT *graph);
 
   NodeIter InsertFormatTransNode(schema::MetaGraphT *graph, NodeIter existNodeIter, InsertPlace place, size_t inoutIdx,
-                                 FormatTransNodeType nodeType, STATUS &errorCode);
+                                 FormatTransNodeType nodeType, STATUS *errorCode);
 
  private:
   size_t id;

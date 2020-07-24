@@ -19,8 +19,8 @@ private:
     void PackFromOriginToUint8(std::stack<bool>& ans, std::vector<uint8_t>& packedDataVec);
     void DoBinary(uint8_t& n, std::stack<bool>& ans, std::vector<uint8_t>& packed_data_vec);
     uint8_t bitnum;
-};    
-}    
+};
+}
 }
 
 #endif

@@ -23,7 +23,7 @@ namespace mindspore {
 namespace lite {
 class ExpandDimsConstFoldPass : public ConstFoldPass {
  public:
-  ExpandDimsConstFoldPass() : ConstFoldPass(OpT_ExpandDims){}
+  ExpandDimsConstFoldPass() : ConstFoldPass(OpT_ExpandDims) {}
 
   ~ExpandDimsConstFoldPass() override = default;
 

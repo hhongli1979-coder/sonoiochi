@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "quantizer.h"
-//#include "common/mslog.h"
+#include "tools/converter/quantizer/quantizer.h"
+// #include "common/mslog.h"
 
 namespace mindspore {
 namespace lite {

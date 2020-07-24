@@ -26,7 +26,7 @@ namespace mindspore {
 namespace lite {
 class TfliteMeanParser : public TfliteNodeParser {
  public:
-  TfliteMeanParser() : TfliteNodeParser("Mean"){}
+  TfliteMeanParser() : TfliteNodeParser("Mean") {}
 
   STATUS Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
                const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,

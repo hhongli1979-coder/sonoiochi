@@ -24,7 +24,7 @@ namespace mindspore {
 namespace lite {
 class OnnxMatmulParser : public OnnxNodeParser {
  public:
-  OnnxMatmulParser() : OnnxNodeParser("MatMul"){}
+  OnnxMatmulParser() : OnnxNodeParser("MatMul") {}
   STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) override;
 };
 }  // namespace lite

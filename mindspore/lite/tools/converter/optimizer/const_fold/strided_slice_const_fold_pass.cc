@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "strided_slice_const_fold_pass.h"
+#include "tools/converter/optimizer/const_fold/strided_slice_const_fold_pass.h"
 #include "src/operator/cpu/creator/strided_slice.h"
 
 namespace mindspore {

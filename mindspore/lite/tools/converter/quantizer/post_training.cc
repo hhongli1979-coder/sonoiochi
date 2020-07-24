@@ -18,9 +18,9 @@
 #include <sys/stat.h>
 #include "src/anf_exporter/anf_exporter.h"
 #include "post_training.h"
-//#include "opencv2/core.hpp"
-//#include "opencv2/imgcodecs.hpp"
-//#include "opencv2/imgproc/imgproc.hpp"
+// #include "opencv2/core.hpp"
+// #include "opencv2/imgcodecs.hpp"
+// #include "opencv2/imgproc/imgproc.hpp"
 #include "quantize_util.h"
 #include "common/common.h"
 #include "utils/log_adapter.h"
@@ -71,7 +71,7 @@ void UpdateInterval() {this->mInterval = (this->mMax - this->mMin) / static_cast
 STATUS UpdateHistogram(std::vector<float> data, std::vector<int> shape) {
     int64_t channel = shape[NCHW_C];
     int64_t size;
-    //for input shape op : squeeze
+    // for input shape op : squeeze
     if (shape.size() < 3) {
         size = 1;
     } else {
@@ -278,11 +278,11 @@ void Calibrator::Dump() {
     info->DumpHistogram();
   }
 }
-std::unordered_map<std::string, std::unique_ptr<DivergInfo>>* Calibrator::GetInputmDivergInfo(){
+std::unordered_map<std::string, std::unique_ptr<DivergInfo>>* Calibrator::GetInputmDivergInfo() {
   return &this->input_mDivergInfo;
 }
 
-std::unordered_map<std::string, std::unique_ptr<DivergInfo>>* Calibrator::GetOutputmDivergInfo(){
+std::unordered_map<std::string, std::unique_ptr<DivergInfo>>* Calibrator::GetOutputmDivergInfo() {
   return &this->output_mDivergInfo;
 }
 
@@ -500,7 +500,7 @@ STATUS PostTrainingQuantizer::DoQuantOutput(double scale, int zeropoint, struct 
 
 STATUS PostTrainingQuantizer::DoWeightQuant(AnfNodePtr node) {
 //  const vector<int> dims = filter->dims;
-  //perlayer
+  // perlayer
   if (!node->isa<Parameter>()) {
     MS_LOG(ERROR) << "not a parameter";
     return RET_PARAM_INVALID;
@@ -598,7 +598,7 @@ STATUS PostTrainingQuantizer::DoBiasQuant(std::shared_ptr<PrimitiveTValue> input
 }
 
 //  TODO
-//STATUS PostTrainingQuantizer::reformatConvWeight(GraphDefT *graph) {
+// STATUS PostTrainingQuantizer::reformatConvWeight(GraphDefT *graph) {
 //   for (auto &subGraph : graphDefT->subgraphs) {
 //      for (auto iter = subGraph->nodes.begin(); iter != subGraph->nodes.end(); iter++) {
 //          OpDefT *node = (*iter).get();
@@ -657,7 +657,7 @@ STATUS PostTrainingQuantizer::QuantNode() {
     MS_LOG(INFO) << "OpName: " << opName;
     if (inputVec.size() <= 3 && opName != "Conv2D" && opName != "DepthwiseConv2D") {
       MS_LOG(INFO) << "todo: ";
-      //int32_t qnodeOutputZeropoint = outputZeropoint[cnode];
+      // int32_t qnodeOutputZeropoint = outputZeropoint[cnode];
       // p->AddAttr(kInputTensorDataType, MakeValue((int)targetType));
     } else {
       // do input quant
@@ -673,7 +673,7 @@ STATUS PostTrainingQuantizer::QuantNode() {
         DoBiasQuant(primitiveT_value, weight, bias);
       }
     }
-    //do output quant
+    // do output quant
     double OutputScale = outputQNodes[cnode];
     int32_t OutputZeropoint = outputZeropoint[cnode];
     DoQuantOutput(OutputScale, OutputZeropoint, &outputMinMax[cnode], primitiveT_value);

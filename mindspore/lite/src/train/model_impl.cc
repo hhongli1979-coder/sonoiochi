@@ -15,6 +15,8 @@
  */
 
 #include "src/train/model_impl.h"
+#include <string>
+#include <memory>
 #include "schema/model_generated.h"
 #include "src/anf_importer/anf_importer.h"
 #include "ir/func_graph.h"

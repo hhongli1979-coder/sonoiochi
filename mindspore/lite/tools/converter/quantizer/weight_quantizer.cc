@@ -14,7 +14,9 @@
  * limitations under the License.
  */
 
-#include "weight_quantizer.h"
+#include "tools/converter/quantizer/weight_quantizer.h"
+#include <list>
+#include <string>
 #include "common/common.h"
 #include "ir/dtype/type_id.h"
 
@@ -31,7 +33,7 @@ WeightQuantizer::WeightQuantizer(FuncGraphPtr graph, const string &weightSize,
   auto quantSize = static_cast<size_t>(std::stoull(weightSize));
   this->bitNum = static_cast<size_t>(std::stoull(bitNum));
   auto convQuantWeightChannelThreshold = static_cast<size_t>(std::stoull(convWeightChannelThreshold));
-  //TODO update stractory
+  // TODO update stractory
   mStrategy.reset(new QuantStrategy(quantSize, convQuantWeightChannelThreshold));
 }
 
@@ -66,7 +68,7 @@ STATUS WeightQuantizer::DoConvQuantize(std::list<CNodePtr> &nodes) {
     for (auto &cnode : nodes) {
         if (!mStrategy->CanConvOpQuantized(cnode)) {
             continue;
-        } 
+        }
 
         auto inputNode = cnode->input(2);
         if (!inputNode->isa<Parameter>()) {

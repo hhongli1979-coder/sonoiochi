@@ -14,10 +14,13 @@
  * limitations under the License.
  */
 
+#include "src/backend/opencl/kernel/convolution.h"
+#include <vector>
+#include <string>
+#include <set>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/opencl/opencl_runtime.h"
-#include "src/backend/opencl/kernel/convolution.h"
 #include "src/backend/opencl/cl/fp32/convolution.cl.inc"
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
@@ -175,7 +178,7 @@ kernel::LiteKernel *OpenCLConvolutionKernelCreator(const std::vector<tensor::Ten
                                                    const std::vector<tensor::Tensor *> &outputs,
                                                    OpParameter *opParameter, const lite::Context *ctx,
                                                    const kernel::KernelKey &desc) {
-  auto *kernel = new ConvolutionOpenCLKernel((OpParameter *)opParameter, inputs, outputs);
+  auto *kernel = new ConvolutionOpenCLKernel(reinterpret_cast<OpParameter *>(opParameter), inputs, outputs);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "Create OpenCL Convolution kernel failed!";
     return nullptr;

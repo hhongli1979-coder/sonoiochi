@@ -18,7 +18,6 @@
 #include <string>
 #include "tools/converter/converter_flags.h"
 
-using namespace std;
 
 namespace mindspore {
 namespace lite {

@@ -14,20 +14,25 @@
  * limitations under the License.
  */
 
+#include "src/backend/opencl/kernel/pooling2d.h"
+#include <string>
+#include <set>
 #include "include/errorcode.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/opencl/opencl_wrapper.h"
 #include "src/runtime/opencl/opencl_runtime.h"
 #include "src/backend/opencl/image_format.h"
 #include "src/backend/opencl/utils.h"
-#include "src/backend/opencl/kernel/pooling2d.h"
 #include "src/backend/opencl/cl/fp32/max_pool2d.cl.inc"
 #include "src/backend/opencl/cl/fp32/avg_pool2d.cl.inc"
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::schema::PrimitiveType_Pooling;
-using namespace mindspore::lite;
+using mindspore::lite::RET_OK;
+using mindspore::lite::RET_MEMORY_FAILED;
+using mindspore::lite::RET_INVALID_OP_NAME;
+using mindspore::lite::RET_OK;
 
 namespace mindspore {
 namespace kernel {
@@ -119,7 +124,7 @@ int PoolingOpenCLKernel::Run() {
 kernel::LiteKernel *OpenCLPooling2dKernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                  const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
                                                  const lite::Context *ctx, const kernel::KernelKey &desc) {
-  auto *kernel = new PoolingOpenCLKernel((OpParameter *)opParameter, inputs, outputs);
+  auto *kernel = new PoolingOpenCLKernel(reinterpret_cast<OpParameter *>(opParameter), inputs, outputs);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "Create OpenCL Pooling kernel failed!";
     return nullptr;

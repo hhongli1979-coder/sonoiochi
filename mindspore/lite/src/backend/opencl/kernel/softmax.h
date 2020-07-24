@@ -31,8 +31,8 @@ class SoftmaxOpenCLKernel : public LiteKernel {
                                const std::vector<tensor::Tensor *> &inputs,
                                const std::vector<tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs) {
-    parameter_ = (SoftmaxParameter *)parameter;
-  };
+    parameter_ = reinterpret_cast<SoftmaxParameter *>(parameter);
+  }
   ~SoftmaxOpenCLKernel() override{};
   void InitKernel(const CNodePtr &kernel_node);
 

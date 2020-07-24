@@ -17,10 +17,12 @@
 #ifndef QUANTIZER_UTIL_H
 #define QUANTIZER_UTIL_H
 
+#include <memory>
+#include <string>
 #include <cmath>
 #include <array>
 #include "include/errorcode.h"
-//#include "common/mslog.h"
+// #include "common/mslog.h"
 #include "ir/func_graph.h"
 #include "ir/anf.h"
 #include "include/model.h"
