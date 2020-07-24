@@ -28,13 +28,13 @@ int OpenCLExecutor::Run(std::vector<tensor::Tensor *> &inputs, std::vector<tenso
       MS_LOG(ERROR) << "Graph input tensor is nullptr";
       return RET_ERROR;
     }
-    if (inTensor->GetFormat() != schema::Format_NHWC4) {
+    if (inTensor->GetFormat() != schema::Format_NHWC4 && inTensor->GetFormat() != schema::Format_NC4HW4) {
       if (inTensor->GetFormat() != schema::Format_NHWC) {
         MS_LOG(ERROR) << "Model input should be NHWC, actual is " << schema::EnumNameFormat(inTensor->GetFormat());
         return RET_ERROR;
-
       } else {
         TransformTensorLayout(inTensor, schema::Format_NHWC4);
+        // TransformTensorLayout(inTensor, schema::Format_NC4HW4);
       }
     }
   }
@@ -80,7 +80,7 @@ int OpenCLExecutor::Run(std::vector<tensor::Tensor *> &inputs, std::vector<tenso
       return RET_ERROR;
     }
     if (outTensor->GetFormat() != schema::Format_NHWC) {
-      MS_LOG(ERROR) << "Model input tensor should be NHWC";
+      MS_LOG(ERROR) << "Model output tensor should be NHWC";
     }
   }
   return RET_OK;

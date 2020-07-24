@@ -22,6 +22,7 @@
 #include "src/backend/arm/fp32/convolution_depthwise.h"
 #include "src/backend/arm/opclib/pack.h"
 #include "src/backend/opencl/cl/fp16/depthwise_conv2d.cl.inc"
+#include "src/backend/opencl/cl/fp32/depthwise_conv2d.cl.inc"
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
@@ -33,9 +34,21 @@ namespace mindspore::kernel {
 int DepthwiseConv2dOpenCLKernel::Init() {
   std::set<std::string> build_options;
   // build_options.emplace("-DPOOL_AVG");
+#ifdef ENABLE_FP16
   std::string source = depthwise_conv2d_source_fp16;
+#else
+  std::string source = depthwise_conv2d_source_fp32;
+#endif
   std::string program_name = "DepthwiseConv2d";
-  std::string kernel_name = "DepthwiseConv2d";
+  std::string kernel_name = "DepthwiseConv2d_NC4HW4";
+  auto io_NHWC4 = inputs_[0]->GetFormat() == schema::Format_NHWC4 && outputs_[0]->GetFormat() == schema::Format_NHWC4;
+  auto io_NC4HW4 = inputs_[0]->GetFormat() == schema::Format_NC4HW4 && outputs_[0]->GetFormat() == schema::Format_NC4HW4;
+  if (!io_NHWC4 && !io_NC4HW4) {
+    MS_LOG(ERROR) << "input and output data_format not support!";
+  }
+  if (io_NHWC4) {
+    kernel_name = "DepthwiseConv2d_NHWC4";
+  }
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   ocl_runtime->LoadSource(program_name, source);
   ocl_runtime->BuildKernel(kernel_, program_name, kernel_name, build_options);
@@ -85,6 +98,7 @@ int DepthwiseConv2dOpenCLKernel::Run() {
   auto parameter = reinterpret_cast<ConvParameter*>(opParameter);
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   size_t CO4 = UP_DIV(outputs_[0]->Channel(), C4NUM);
+  size_t CI4 = UP_DIV(inputs_[0]->Channel(), C4NUM);
   std::vector<size_t> global = {(size_t)outputs_[0]->Width(), (size_t)outputs_[0]->Height(), CO4};
   std::vector<size_t> local = {1, 1, 1};
 
@@ -93,7 +107,7 @@ int DepthwiseConv2dOpenCLKernel::Run() {
   cl_int2 stride = {parameter->stride_h_, parameter->stride_w_};
   cl_int2 padding = {-parameter->pad_h_, -parameter->pad_w_};
   cl_int2 dilation = {parameter->dilation_h_, parameter->dilation_w_};
-  cl_int4 src_size = {inputs_[0]->Width(), inputs_[0]->Height(), inputs_[0]->Channel(), inputs_[0]->Batch()};
+  cl_int4 src_size = {inputs_[0]->Width(), inputs_[0]->Height(), (cl_int)CI4, inputs_[0]->Batch()};
   cl_int4 dst_size = {(cl_int)outputs_[0]->Width(), (cl_int)outputs_[0]->Height(), (cl_int)CO4,
                       (cl_int)outputs_[0]->Batch()};
   ocl_runtime->SetKernelArg(kernel_, 0, inputs_[0]->Data());
