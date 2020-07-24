@@ -33,8 +33,7 @@ class RandomChoiceWithMaskGpuKernel : public GpuKernel {
         input_size_(1),
         count_(0),
         output_size_(0),
-        ceil_power2_(0),
-        use_shared_mem(true) {}
+        ceil_power2_(0){}
   ~RandomChoiceWithMaskGpuKernel() override = default;
 
   const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
@@ -47,12 +46,8 @@ class RandomChoiceWithMaskGpuKernel : public GpuKernel {
     S *output_index = GetDeviceAddress<S>(outputs, 0);
     T *output_mask = GetDeviceAddress<T>(outputs, 1);
     S *index_buff = GetDeviceAddress<S>(workspaces, 0);
-    T *mask_buff = nullptr;
-    S *index_rank_buff = nullptr;
-    if (use_shared_mem == false) {
-      mask_buff = GetDeviceAddress<T>(workspaces, 1);
-      index_rank_buff = GetDeviceAddress<S>(workspaces, 2);
-    }
+    T *mask_buff = GetDeviceAddress<T>(workspaces, 1);
+    S *index_rank_buff = GetDeviceAddress<S>(workspaces, 2);
     CalRandomChoiceWithMask(input_size_, input_shape_size_, input_shape_5D_[0], input_shape_5D_[1], input_shape_5D_[2],
                             input_shape_5D_[3], input_shape_5D_[4], seedc_, count_, input, output_index, output_mask,
                             index_buff, mask_buff, index_rank_buff, reinterpret_cast<cudaStream_t>(stream_ptr));
@@ -97,11 +92,11 @@ class RandomChoiceWithMaskGpuKernel : public GpuKernel {
     output_size_ = count_ * input_shape_size_;
     // number of allinput to ceil power2 -- later run in 1 block
     ceil_power2_ = RCWM_RoundUpPower2(input_size_);
-    size_t buffer_size = ceil_power2_ * (sizeof(S) + sizeof(T));
-    if (buffer_size > SHARED_MEM_PER_BLOCK) {
-      use_shared_mem = false;
-      MS_LOG(WARNING) << "CUDA share memory not enough, sort with RAM";
-    }
+    //size_t buffer_size = ceil_power2_ * (sizeof(S) + sizeof(T));
+    //if (buffer_size > SHARED_MEM_PER_BLOCK) {
+    //  use_shared_mem = false;
+    //  MS_LOG(WARNING) << "CUDA share memory not enough, sort with RAM";
+    //}
     InitSizeLists();
     return true;
   }
@@ -117,12 +112,10 @@ class RandomChoiceWithMaskGpuKernel : public GpuKernel {
     output_size_list_.push_back(input_size_ * sizeof(T));
     // tmp index addr
     workspace_size_list_.push_back(input_size_ * input_shape_size_ * sizeof(S));
-    if (use_shared_mem == false) {
       // tmp mask addr
-      workspace_size_list_.push_back(ceil_power2_ * sizeof(T));
+    workspace_size_list_.push_back(ceil_power2_ * sizeof(T));
       // tmp index rank addr
-      workspace_size_list_.push_back(ceil_power2_ * sizeof(S));
-    }
+    workspace_size_list_.push_back(ceil_power2_ * sizeof(S));
   }
 
  private:
@@ -132,7 +125,6 @@ class RandomChoiceWithMaskGpuKernel : public GpuKernel {
   int count_;
   int output_size_;
   int ceil_power2_;
-  bool use_shared_mem;
   std::vector<int> input_shape_5D_;
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;

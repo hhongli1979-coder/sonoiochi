@@ -64,13 +64,8 @@ __global__ void Reshape2Index(const int input_size, const int input_shape_size, 
 
 template <typename T, typename S>
 __global__ void Sort(const int input_size, const int ceil_power2, const T *input, T *mask_buff, S *index_rank_buff) {
-  extern __shared__ T shared_mem[];
-  T *mask_array = shared_mem;
-  S *index_rank_array = reinterpret_cast<S *>(mask_array + ceil_power2);
-  if (mask_buff != nullptr && index_rank_buff != nullptr) {
-    mask_array = mask_buff;
-    index_rank_array = index_rank_buff;
-  }
+  T *mask_array = mask_buff;
+  S *index_rank_array = index_rank_buff;
   for (int i = threadIdx.x; i < ceil_power2; i += blockDim.x) {
     mask_array[i] = (i < input_size) ? input[i] : 0;
     index_rank_array[i] = i;
@@ -122,14 +117,13 @@ void CalRandomChoiceWithMask(const int &input_size, const int &input_shape_size,
                              const T *input, S *output_index, T *output_mask, S *index_buff, T *mask_buff,
                              S *index_rank_buff, cudaStream_t stream) {
   int ceil_power2 = RCWM_RoundUpPower2(input_size);
-  int shared_mem = (mask_buff == nullptr) ? ceil_power2 * (sizeof(T) + sizeof(S)) : 0;
   int thread = std::min(ceil_power2, GET_THREADS);
   // Reshape2Index<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(input_size, input_shape_size, d1, d2, d3, d4,
   // d5,
   //                                                                  input, output_index);
   Reshape2Index<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(input_size, input_shape_size, d1, d2, d3, d4, d5,
                                                                     input, index_buff);
-  Sort<<<1, thread, shared_mem, stream>>>(input_size, ceil_power2, input, mask_buff, index_rank_buff);
+  Sort<<<1, thread, 0, stream>>>(input_size, ceil_power2, input, mask_buff, index_rank_buff);
   // Copy input_size of value to output
   Copy<<<GET_BLOCKS(input_size), GET_THREADS, 0, stream>>>(input_size, input_shape_size, output_index, output_mask,
                                                            index_buff, mask_buff, index_rank_buff);
