@@ -20,8 +20,7 @@
 #include "src/backend/arm/opclib/errorcode.h"
 
 int DoScatterND(float *output_ptr, float *update, int *output_unit_offsets, int unit_size, int num_units) {
-  if (output_ptr == nullptr || update == nullptr || output_unit_offsets == nullptr || unit_size <= 0 ||
-      num_units < 0) {
+  if (output_ptr == nullptr || update == nullptr || output_unit_offsets == nullptr || unit_size <= 0 || num_units < 0) {
     return OPCLIB_ERR;
   }
   for (int i = 0; i < num_units; i++) {

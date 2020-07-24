@@ -26,21 +26,6 @@
 #include "mindspore/lite/src/lite_kernel.h"
 
 namespace mindspore {
-namespace {
-void CompareOutput(float *output_data, float *correct_data, int size) {
-  std::cout << "Compare scale outout:\n";
-  for (int i = 0; i < size && i < 30; i++) {
-    std::cout << output_data[i] << " ";
-  }
-  std::cout << std::endl;
-
-  float error = 0;
-  for (size_t i = 0; i < size; i++) {
-    float abs = fabs(output_data[i] - correct_data[i]);
-    ASSERT_LE(abs, 0.00001);
-  }
-}
-}  // namespace
 class TestScaleFp32 : public UT::Common {
  public:
   TestScaleFp32(){};
@@ -124,7 +109,7 @@ TEST_F(TestScaleFp32, ScaleFp32) {
   }
   std::cout << std::endl;
 
-  CompareOutput(output_data, correct, 24);
+  CompareOutputData(output_data, correct, 24, 0.000001);
 
   delete scale_param;
   MS_LOG(INFO) << "TestScaleFp32 passed";
@@ -179,7 +164,7 @@ TEST_F(TestScaleFp32, ScaleFp32_test2) {
   }
   std::cout << std::endl;
 
-  CompareOutput(output_data, correct, 24);
+  CompareOutputData(output_data, correct, 24, 0.000001);
 
   delete scale_param;
   MS_LOG(INFO) << "TestScaleFp32_test2 passed";
@@ -244,7 +229,7 @@ TEST_F(TestScaleFp32, Scale2_test_0) {
   ASSERT_EQ(output_tensor_shape, output_shape);
   kernel->Run();
 
-  CompareOutput(output_data, correct, 24);
+  CompareOutputData(output_data, correct, 24, 0.000001);
   input_tensor0.SetData(nullptr);
   scale_tensor.SetData(nullptr);
   offset_tensor.SetData(nullptr);

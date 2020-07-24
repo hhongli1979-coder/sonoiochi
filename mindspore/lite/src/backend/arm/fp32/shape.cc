@@ -21,9 +21,9 @@
 #include "utils/log_adapter.h"
 
 using mindspore::lite::KernelRegistrar;
-using mindspore::schema::PrimitiveType_Shape;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
+using mindspore::schema::PrimitiveType_Shape;
 
 namespace mindspore::kernel {
 
@@ -66,8 +66,8 @@ kernel::LiteKernel *CpuShapeFp32KernelCreator(const std::vector<tensor::Tensor *
 
   auto ret = kernel->Init();
   if (ret != 0) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_
-                  << ", type: " << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
     delete kernel;
     return nullptr;
   }
