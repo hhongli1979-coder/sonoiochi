@@ -88,5 +88,7 @@ uint32_t ConfigManager::seed() const { return seed_; }
 void ConfigManager::set_seed(uint32_t seed) { seed_ = seed; }
 
 void ConfigManager::set_monitor_sampling_interval(uint32_t interval) { monitor_sampling_interval_ = interval; }
+
+void ConfigManager::set_gpu_average_period(uint32_t period) { gpu_average_period_ = period; }
 }  // namespace dataset
 }  // namespace mindspore

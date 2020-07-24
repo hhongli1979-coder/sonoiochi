@@ -119,6 +119,14 @@ class ConfigManager {
   // @return The iterval of monitor sampling
   int32_t monitor_sampling_interval() const { return monitor_sampling_interval_; }
 
+  // setter function
+  // @param period The setting to be applied to the config
+  void set_gpu_average_period(uint32_t period);
+
+  // getter function
+  // @return The period of time where the gpu utilization over this time window is calculated.
+  int32_t gpu_average_period() const { return gpu_average_period_; }
+
  private:
   int32_t rows_per_buffer_{kCfgRowsPerBuffer};
   int32_t num_parallel_workers_{kCfgParallelWorkers};
@@ -126,6 +134,7 @@ class ConfigManager {
   int32_t op_connector_size_{kCfgOpConnectorSize};
   uint32_t seed_{kCfgDefaultSeed};
   uint32_t monitor_sampling_interval_{kCfgMonitorSamplingInterval};
+  uint32_t gpu_average_period_{kCfgGpuAveragePeriod};
 
   // Private helper function that taks a nlohmann json format and populates the settings
   // @param j - The json nlohmann json info
