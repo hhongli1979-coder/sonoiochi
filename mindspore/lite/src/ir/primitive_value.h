@@ -17,6 +17,8 @@
 #ifndef MINDSPORE_LITE_SRC_ANF_IMPORTER_PRIMITIVE_H_
 #define MINDSPORE_LITE_SRC_ANF_IMPORTER_PRIMITIVE_H_
 
+#include "mindspore/lite/schema/inner/model_generated.h"
+
 #include "ir/value.h"
 #include "src/ops/ops.h"
 

@@ -52,7 +52,9 @@ class PrimitiveTValue : public Value {
   bool operator==(const Value &rhs) const override {
     if (rhs.isa<PrimitiveTValue>()) {
       auto other_prim = static_cast<const PrimitiveTValue &>(rhs);
-      return *this == other_prim;
+      auto a = this->primitive->value.type;
+      auto b = other_prim.primitive->value.type;
+      return a == b;
     } else {
       return false;
     }

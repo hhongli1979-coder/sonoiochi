@@ -13,10 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
+#include "mindspore/lite/tools/converter/primitive_t_value.h"
 #include "utils.h"
 #include "frontend/operator/ops.h"
-
 
 namespace mindspore {
 namespace opt {
@@ -62,13 +61,20 @@ bool AnfEqual(const BaseRef &a, const BaseRef &b) {
         MS_LOG(EXCEPTION) << "value ptr is nullptr";
       }
 
-      return (*a_value_ptr) == (*b_value_ptr);
+      if (utils::isa<lite::PrimitiveTValue>(a_value_ptr) && utils::isa<lite::PrimitiveTValue>(b_value_ptr)) {
+        auto a_obj = (lite::PrimitiveTValue *)(a_value_ptr.get());
+        auto b_obj = (lite::PrimitiveTValue *)(b_value_ptr.get());
+        return (*a_obj) == (*b_obj);
+      } else{
+        return (*a_value_ptr) == (*b_value_ptr);
+      }
     }
     MS_LOG(DEBUG) << "check AnfNodePtr equal";
   }
   if (utils::isa<FuncGraphPtr>(a) && utils::isa<FuncGraphPtr>(b)) {
     MS_LOG(DEBUG) << "check GraphPtr equal";
   }
+
   return a == b;
 }
 
