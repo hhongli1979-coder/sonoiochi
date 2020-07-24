@@ -52,6 +52,7 @@ bool PassManager::Run(const FuncGraphPtr &func_graph, const std::vector<PassPtr>
       (void)gettimeofday(&start_time, nullptr);
 #endif
       if (pass->Run(func_graph)) {
+        MS_LOG(DEBUG) << "Run pass and find change";
         changed = true;
       }
 #if defined(_WIN32) || defined(_WIN64)

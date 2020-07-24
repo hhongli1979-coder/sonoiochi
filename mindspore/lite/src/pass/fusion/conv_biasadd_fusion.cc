@@ -25,6 +25,8 @@ namespace mindspore {
 namespace opt {
 
 const BaseRef ConvBiasaddFusion::DefinePattern() const {
+  MS_LOG(DEBUG) << "Enter pattern";
+
   VarPtr X = std::make_shared<Var>();
   VarPtr W = std::make_shared<Var>();
   VarPtr B = std::make_shared<Var>();
@@ -32,12 +34,8 @@ const BaseRef ConvBiasaddFusion::DefinePattern() const {
   CheckIfVarIsNull(W);
   CheckIfVarIsNull(B);
 
-  MS_LOG(INFO) << "pattern";
-  //explicit PrimitiveTValue(schema::PrimitiveT *primt) : primitive(primt) {};
-
   auto prim1 = new schema::PrimitiveT();
   prim1->value.type = schema::PrimitiveType_BiasAdd;
-  //prim1->value.value = &X;
   auto prim11 = std::make_shared<lite::PrimitiveTValue>(prim1);
 
   auto prim2 =  new schema::PrimitiveT();
@@ -49,7 +47,7 @@ const BaseRef ConvBiasaddFusion::DefinePattern() const {
 
 const AnfNodePtr ConvBiasaddFusion::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                               const EquivPtr &) const {
-  MS_LOG(INFO) << "in pass";
+  MS_LOG(DEBUG) << "Enter pass process";
   CheckIfFuncGraphIsNull(func_graph);
 
   CheckIfAnfNodeIsNull(node);
