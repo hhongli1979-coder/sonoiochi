@@ -62,6 +62,7 @@
 #include "backend/arm/opclib/scatter_nd.h"
 #include "backend/arm/opclib/fp32/batch_to_space.h"
 #include "backend/arm/opclib/fp32/crop.h"
+#include "backend/arm/opclib/unsqueeze.h"
 
 namespace mindspore::kernel {
 FillParameter *PopulateFillParam(const lite::Primitive *primitive) {
@@ -690,17 +691,33 @@ ReshapeParameter *PopulateReshapeParam(const lite::Primitive *primitive) {
 }
 
 ReverseParameter *PopulateReverseParameter(const lite::Primitive *primitive) {
-  auto gather_attr = primitive->Value()->value_as_Reverse();
+  auto reverse_attr = primitive->Value()->value_as_Reverse();
   ReverseParameter *parameter = new (std::nothrow) ReverseParameter();
   if (parameter == nullptr) {
     MS_LOG(ERROR) << "new ReverseParameter failed.";
     return nullptr;
   }
-  auto flatAxis = gather_attr->axis();
+  auto flatAxis = reverse_attr->axis();
   parameter->num_axis_ = flatAxis->size();
   int i = 0;
   for (auto iter = flatAxis->begin(); iter != flatAxis->end(); iter++) {
     parameter->axis_[i++] = *iter;
+  }
+  return parameter;
+}
+
+UnsqueezeParameter *PopulateUnsqueezeParameter(const lite::Primitive *primitive) {
+  auto unsqueeze_attr = primitive->Value()->value_as_Unsqueeze();
+  UnsqueezeParameter *parameter = new (std::nothrow) UnsqueezeParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new ReverseParameter failed.";
+    return nullptr;
+  }
+  auto flatAxis = unsqueeze_attr->axis();
+  parameter->num_dim_ = flatAxis->size();
+  int i = 0;
+  for (auto iter = flatAxis->begin(); iter != flatAxis->end(); iter++) {
+    parameter->dims_[i++] = *iter;
   }
   return parameter;
 }
@@ -904,6 +921,8 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulateBatchToSpaceParameter(primitive));
     case schema::PrimitiveType_Crop:
       return reinterpret_cast<OpParameter *>(PopulateCropParameter(primitive));
+    case schema::PrimitiveType_Unsqueeze:
+      return reinterpret_cast<OpParameter *>(PopulateUnsqueezeParameter(primitive));
     default:
       break;
   }
