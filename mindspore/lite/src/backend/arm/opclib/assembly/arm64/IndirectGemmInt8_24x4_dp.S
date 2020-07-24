@@ -508,6 +508,7 @@ IndirectGemmInt8_24x4_dp:
                 st1 {v5.b}[4], [x11], x7
                 st1 {v5.b}[8], [x11], x7
                 st1 {v5.b}[12], [x11]
+                add x0, x0, #1
                 b WriteEnd
             Write2:
                 st1 {v0.h}[0], [x11], x7
@@ -534,6 +535,7 @@ IndirectGemmInt8_24x4_dp:
                 st1 {v5.h}[2], [x11], x7
                 st1 {v5.h}[4], [x11], x7
                 st1 {v5.h}[6], [x11]
+                add x0, x0, #2
                 b WriteEnd
             Write3:
                 add x14, x11, #2
@@ -585,6 +587,7 @@ IndirectGemmInt8_24x4_dp:
                 st1 {v5.b}[10], [x14], x7
                 st1 {v5.h}[6], [x11], x7
                 st1 {v5.b}[14], [x14], x7
+                add x0, x0, #3
                 b WriteEnd
             Write4:
                 st1 {v0.s}[0], [x11], x7
@@ -611,11 +614,11 @@ IndirectGemmInt8_24x4_dp:
                 st1 {v5.s}[1], [x11], x7
                 st1 {v5.s}[2], [x11], x7
                 st1 {v5.s}[3], [x11]
+                add x0, x0, #4
 
         WriteEnd:
 
             subs x10, x10, #1
-            add x0, x0, #4
             bne LoopKsize
 
         subs x6, x6, #4

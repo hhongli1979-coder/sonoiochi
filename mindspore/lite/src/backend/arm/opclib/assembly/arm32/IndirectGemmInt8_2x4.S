@@ -192,10 +192,12 @@ IndirectGemmInt8_2x4:
             Write1:
                 vst1.8 {d0[0]}, [x11], x7
                 vst1.8 {d0[1]}, [x11]
+                add r0, r0, #1
                 b WriteEnd
             Write2:
                 vst1.16 {d0[0]}, [x11], x7
                 vst1.16 {d0[1]}, [x11]
+                add r0, r0, #2
                 b WriteEnd
             Write3:
                 add x14, x11, #2
@@ -203,15 +205,16 @@ IndirectGemmInt8_2x4:
                 vst1.16 {d0[1]}, [x11]
                 vst1.8 {d0[0]}, [x14], x7
                 vst1.8 {d0[1]}, [x14]
+                add r0, r0, #3
                 b WriteEnd
             Write4:
                 vst1.32 {d0[0]}, [x11], x7
                 vst1.32 {d0[1]}, [x11]
+                add r0, r0, #4
 
         WriteEnd:
 
             subs r8, r8, #1
-            add r0, r0, #4
             bne LoopKsize
 
         subs r6, r6, #4

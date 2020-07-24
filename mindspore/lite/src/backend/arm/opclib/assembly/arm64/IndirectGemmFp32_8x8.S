@@ -335,7 +335,7 @@ IndirectGemmStart:
                 add x17, x17, x7
                 st1 {v30.4s}, [x15]
                 str s31, [x17]
-                add x0, x0, #32
+                add x0, x0, #20
                 b WriteEnd
             Write6:
                 add x17, x15, #16
@@ -370,7 +370,7 @@ IndirectGemmStart:
                 st1 {v30.4s}, [x15]
                 dup s30, v31.s[1]
                 stp s31, s30, [x17]
-                add x0, x0, #32
+                add x0, x0, #24
                 b WriteEnd
             Write7:
                 add x17, x15, #16
@@ -415,7 +415,7 @@ IndirectGemmStart:
                 stp s31, s30, [x17]
                 add x17, x17, x7
                 st1 {v31.s}[2], [x16], x7
-                add x0, x0, #32
+                add x0, x0, #28
                 b WriteEnd
             WriteC4:
                 st1 {v16.4s}, [x15], x7
@@ -455,8 +455,9 @@ IndirectGemmStart:
 
         subs x6, x6, #8
         ble LoopOcEnd
-        cbz x9, NoStepForward
+        cbz x9, NoStepC4Block
         add x0, x0, x8
+    NoStepC4Block:
         cbz x3, NoStepForward
         add x3, x3, #32
     NoStepForward:
@@ -634,6 +635,7 @@ IndirectGemmStart:
                 str s28, [x15]
                 add x15, x15, x7
                 str s30, [x15]
+                add x0, x0, #4
                 b WriteEnd
             Write2:
                 dup s17, v16.s[1]
@@ -659,6 +661,7 @@ IndirectGemmStart:
                 add x15, x15, x7
                 dup s31, v30.s[1]
                 stp s30, s31, [x15]
+                add x0, x0, #8
                 b WriteEnd
             Write3:
                 add x17, x15, #8
@@ -693,6 +696,7 @@ IndirectGemmStart:
                 dup s31, v30.s[1]
                 stp s30, s31, [x15]
                 st1 {v30.s}[2], [x17]
+                add x0, x0, #12
                 b WriteEndHalf
             Write4:
                 // prefetching is not prefered while writing results in spite of cache missings
@@ -706,11 +710,11 @@ IndirectGemmStart:
                 st1 {v26.4s}, [x15], x7
                 st1 {v28.4s}, [x15], x7
                 st1 {v30.4s}, [x15]
+                add x0, x0, #16
 
         WriteEndHalf:
 
             subs x14, x14, #1
-            add x0, x0, #16
             bne LoopKsizeHalf
 
 LoopOcEnd:

@@ -330,6 +330,7 @@ IndirectGemmStart:
                 str h30, [x15]
                 add x15, x15, x7
                 str h31, [x15]
+                add x0, x0, #2
                 b WriteEnd
             Write2:
                 str s16, [x15]
@@ -363,6 +364,7 @@ IndirectGemmStart:
                 str s30, [x15]
                 add x15, x15, x7
                 str s31, [x15]
+                add x0, x0, #4
                 b WriteEnd
             Write3:
                 add x17, x15, #4
@@ -413,6 +415,7 @@ IndirectGemmStart:
                 st1 {v30.h}[2], [x17], x7
                 str s31, [x15]
                 st1 {v31.h}[2], [x17]
+                add x0, x0, #6
                 b WriteEnd
             Write4:
                 str d16, [x15]
@@ -446,6 +449,7 @@ IndirectGemmStart:
                 str d30, [x15]
                 add x15, x15, x7
                 str d31, [x15]
+                add x0, x0, #8
                 b WriteEnd
             Write5:
                 add x17, x15, #8
@@ -496,6 +500,7 @@ IndirectGemmStart:
                 st1 {v30.h}[4], [x17], x7
                 str d31, [x15]
                 st1 {v31.h}[4], [x17]
+                add x0, x0, #10
                 b WriteEnd
             Write6:
                 add x17, x15, #8
@@ -577,6 +582,7 @@ IndirectGemmStart:
                 str d31, [x15]
                 ins v15.s[0], v31.s[2]
                 str s15, [x17]
+                add x0, x0, #12
                 b WriteEnd
             Write7:
                 add x17, x15, #8
@@ -675,6 +681,7 @@ IndirectGemmStart:
                 ins v15.s[0], v31.s[2]
                 str s15, [x17]
                 st1 {v31.h}[6], [x16]
+                add x0, x0, #14
                 b WriteEnd
             Write8:
                 st1 {v16.8h}, [x15], x7
@@ -693,10 +700,10 @@ IndirectGemmStart:
                 st1 {v29.8h}, [x15], x7
                 st1 {v30.8h}, [x15], x7
                 st1 {v31.8h}, [x15]
+                add x0, x0, #16
 
         WriteEnd:
             subs x14, x14, #1
-            add x0, x0, #16
             bne LoopKsize
 
         subs x6, x6, #8
