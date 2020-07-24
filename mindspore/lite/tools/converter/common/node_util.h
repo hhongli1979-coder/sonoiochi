@@ -68,7 +68,8 @@ enum kTransFilterType {
   kNHWC2HWCK,
   kKHWC2HWCK,
   kCHWK2HWCK,
-  kKHWC2CHWK
+  kKHWC2CHWK,
+  kCHWK2KHWC
 };
 
 static STATUS GetFilterDim(std::vector<int32_t> &oriDims, kTransFilterType type, int32_t &filterK, int32_t &filterC,
@@ -99,7 +100,7 @@ static STATUS GetFilterDim(std::vector<int32_t> &oriDims, kTransFilterType type,
     filterH = oriDims.at(NHWC_H);
     filterW = oriDims.at(NHWC_W);
     filterC = oriDims.at(NHWC_C);
-  } else if (type == kCHWK2HWCK) {
+  } else if (type == kCHWK2HWCK || type == kCHWK2KHWC) {
     filterC = oriDims.at(CHWK_C);
     filterH = oriDims.at(CHWK_H);
     filterW = oriDims.at(CHWK_W);
@@ -129,7 +130,7 @@ static STATUS SetFilterDim(schema::TensorT *tensor, kTransFilterType type, int32
     tensor->dims = {filterC, filterK, filterH, filterW};
   } else if (type == kKHWC2CHWK) {
     tensor->dims = {filterC, filterH, filterW, filterK};
-  } else if (type == kKCHW2KHWC || type == kCKHW2KHWC) {
+  } else if (type == kKCHW2KHWC || type == kCKHW2KHWC || type == kCHWK2KHWC) {
     tensor->dims = {filterK, filterH, filterW, filterC};
   } else {
     MS_LOG(ERROR) << "Unsupported transFilterType: " << type;
@@ -163,13 +164,18 @@ static STATUS TransFilterData(schema::TensorT *tensor, kTransFilterType type, in
   T *p1Buff = nullptr;
   T *p2Buff = nullptr;
   switch (type) {
-    case kCHWK2HWCK: {
+    case kCHWK2HWCK:
+    case kCHWK2KHWC: {
       for (int c = 0; c < filterC; ++c) {
         for (int h = 0; h < filterH; ++h) {
           for (int w = 0; w < filterW; ++w) {
             for (int k = 0; k < filterK; ++k) {
               p1Buff = weightData + ((c * filterH * filterW * filterK) + (h * filterW * filterK) + (w * filterK) + (k));
-              p2Buff = buf.get() + ((h * filterW * filterC * filterK) + (w * filterC * filterK) + (c * filterK) + (k));
+              if (type == kCHWK2HWCK) {
+                p2Buff = buf.get() + ((h * filterW * filterC * filterK) + (w * filterC * filterK) + (c * filterK) + (k));
+              } else if (type == kCHWK2KHWC) {
+                p2Buff = buf.get() + ((k * filterH * filterW * filterC) + (h * filterW * filterC) + (w * filterC) + (c));
+              }
               *p2Buff = *p1Buff;
             }
           }
