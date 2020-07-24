@@ -18,12 +18,13 @@
 #define MINDSPORE_PREDICT_RESHAPE_CONST_FOLD_PASS_H
 
 #include "converter/optimizer/const_fold/const_fold_pass.h"
+#include <vector>
 
 namespace mindspore {
 namespace lite {
 class ReshapeConstFoldPass : public ConstFoldPass {
  public:
-  ReshapeConstFoldPass() : ConstFoldPass(OpT_Reshape){};
+  ReshapeConstFoldPass() : ConstFoldPass(OpT_Reshape){}
 
   ~ReshapeConstFoldPass() override = default;
 

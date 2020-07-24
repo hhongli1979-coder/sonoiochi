@@ -14,11 +14,14 @@
  * limitations under the License.
  */
 
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/onnx/onnx_softmax_parser.h"
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxSoftMaxParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+STATUS OnnxSoftMaxParser::Parse(const onnx::GraphProto &onnx_graph,
+                                const onnx::NodeProto &onnx_node,
+				schema::CNodeT *op) {
   unique_ptr<schema::SoftMaxT> attr(new schema::SoftMaxT());
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto& attribute_name = onnx_node_attr.name();

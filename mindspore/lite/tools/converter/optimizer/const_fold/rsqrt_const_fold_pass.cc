@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "rsqrt_const_fold_pass.h"
+#include "tools/converter/optimizer/const_fold/rsqrt_const_fold_pass.h"
 #include "utils/log_adapter.h"
 #include "src/operator/cpu/fp32/rsqrt_fp32.h"
 

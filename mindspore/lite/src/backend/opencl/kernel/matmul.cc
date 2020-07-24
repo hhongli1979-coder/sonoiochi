@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <set>
+#include <string>
 #include "src/kernel_registry.h"
 #include "src/runtime/opencl/opencl_runtime.h"
 #include "src/backend/arm/opclib/fp32/matmul.h"
@@ -125,7 +127,7 @@ kernel::LiteKernel *OpenCLMatMulKernelCreator(const std::vector<tensor::Tensor *
   if (opParameter->type_ == PrimitiveType_FullConnection) {
     hasBias = ((MatMulParameter *)opParameter)->has_bias_;
   }
-  auto *kernel = new MatMulOpenCLKernel((OpParameter *)opParameter, inputs, outputs, hasBias);
+  auto *kernel = new MatMulOpenCLKernel(reinterpret_cast<OpParameter *>(opParameter), inputs, outputs, hasBias);
   auto ret = kernel->Init();
   if (0 != ret) {
     // MS_LOG(ERROR) << "Init kernel failed, name: " << opDef.name()->str()

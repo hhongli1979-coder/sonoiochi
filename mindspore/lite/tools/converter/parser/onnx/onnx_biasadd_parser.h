@@ -24,7 +24,7 @@ namespace mindspore {
 namespace lite {
 class OnnxBiasAddParser : public OnnxNodeParser {
  public:
-  OnnxBiasAddParser() : OnnxNodeParser("BiasAdd"){};
+  OnnxBiasAddParser() : OnnxNodeParser("BiasAdd"){}
 
   STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) override;
 };

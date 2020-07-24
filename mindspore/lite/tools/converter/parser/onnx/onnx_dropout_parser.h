@@ -24,7 +24,7 @@ namespace mindspore {
 namespace lite {
 class OnnxDropoutParser : public OnnxNodeParser {
  public:
-  OnnxDropoutParser() : OnnxNodeParser("Dropout"){};
+  OnnxDropoutParser() : OnnxNodeParser("Dropout"){}
   STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) override;
 };
 }  // namespace lite

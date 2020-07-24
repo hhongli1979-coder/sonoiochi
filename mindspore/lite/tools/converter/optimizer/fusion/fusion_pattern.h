@@ -23,7 +23,7 @@
 #include <utility>
 #include <vector>
 #include <map>
-#include <memory>
+// #include <memory>
 #include "utils/log_adapter.h"
 #include "schema/inner/model_generated.h"
 
@@ -31,7 +31,7 @@ namespace mindspore {
 namespace lite {
 struct Path {
  public:
-  Path(int32_t subGraphIdx, int32_t nodeIdx) : subGraphIdx(subGraphIdx), nodeIdx(nodeIdx){};
+  Path(int32_t subGraphIdx, int32_t nodeIdx) : subGraphIdx(subGraphIdx), nodeIdx(nodeIdx){}
   int32_t subGraphIdx = -1;
   int32_t nodeIdx = -1;
 };

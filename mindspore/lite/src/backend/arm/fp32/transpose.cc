@@ -19,6 +19,7 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
+#include <vector>
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -47,7 +48,7 @@ int TransposeCPUKernel::Run() {
   auto *input_shape = &in_shape.front();
   auto *output_shape = &out_shape.front();
 
-  auto ret = DoTranspose(in_data, out_data, input_shape, output_shape, (TransposeParameter *)opParameter);
+  auto ret = DoTranspose(in_data, out_data, input_shape, output_shape, reinterpret_cast<TransposeParameter *>(opParameter));
   return ret;
 }
 

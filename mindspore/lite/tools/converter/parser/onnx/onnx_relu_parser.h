@@ -24,18 +24,18 @@ namespace mindspore {
 namespace lite {
 class OnnxReluParser : public OnnxNodeParser {
  public:
-  OnnxReluParser() : OnnxNodeParser("Relu") {};
+  OnnxReluParser() : OnnxNodeParser("Relu") {}
   STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) override;
 };
 
 class OnnxLeakeyReluParser : public OnnxReluParser {
  public:
-  OnnxLeakeyReluParser() : OnnxReluParser() {};
+  OnnxLeakeyReluParser() : OnnxReluParser() {}
 };
 
 class OnnxPReluParser : public OnnxNodeParser {
  public:
-  OnnxPReluParser() : OnnxNodeParser("Prelu") {};
+  OnnxPReluParser() : OnnxNodeParser("Prelu") {}
   STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) override;
 };
 }  // namespace lite

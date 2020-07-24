@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/onnx/onnx_pool_parser.h"
 
 namespace mindspore {
@@ -35,7 +36,7 @@ STATUS OnnxPoolParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Nod
     attr->poolingMode = schema::PoolMode_MEAN_POOLING;
     attr->global = true;
   } else {
-    //MS_LOGE("Pooling param`s PoolingMode is not MAX either AVE. MindSpore support MAX and AVE only.");
+    // MS_LOGE("Pooling param`s PoolingMode is not MAX either AVE. MindSpore support MAX and AVE only.");
     return RET_ERROR;
   }
 

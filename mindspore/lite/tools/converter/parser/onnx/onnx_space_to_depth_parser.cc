@@ -14,11 +14,14 @@
  * limitations under the License.
  */
 
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/onnx/onnx_space_to_depth_parser.h"
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxSPaceToDepthParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+STATUS OnnxSPaceToDepthParser::Parse(const onnx::GraphProto &onnx_graph,
+                                     const onnx::NodeProto &onnx_node,
+				     schema::CNodeT *op) {
   unique_ptr<schema::SpaceToDepthT> attr(new schema::SpaceToDepthT());
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();

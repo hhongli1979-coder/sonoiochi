@@ -17,7 +17,10 @@
 #ifndef MINDSPORE_PREDICT_CONV_SCALE_FUSION_PASS_H
 #define MINDSPORE_PREDICT_CONV_SCALE_FUSION_PASS_H
 
-#include "conv_scale_bias_fusion_pass.h"
+#include "tools/converter/optimizer/fusion/conv_scale_bias_fusion_pass.h"
+#include <string>
+#include <unordered_map>
+#include <memory>
 
 namespace mindspore {
 namespace lite {

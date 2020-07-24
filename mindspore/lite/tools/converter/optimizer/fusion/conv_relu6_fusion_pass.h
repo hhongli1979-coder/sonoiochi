@@ -17,7 +17,10 @@
 #ifndef MINDSPORE_PREDICT_CONV_RELU6_FUSION_PASS_H
 #define MINDSPORE_PREDICT_CONV_RELU6_FUSION_PASS_H
 
-#include "conv_activation_fusion_pass.h"
+#include "tools/converter/optimizer/fusion/conv_activation_fusion_pass.h"
+#include <memory>
+#include <string>
+#include <unordered_map>
 
 namespace mindspore {
 namespace lite {

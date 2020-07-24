@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/onnx/onnx_pad_parser.h"
 
 namespace mindspore {

@@ -21,6 +21,7 @@
 #include <string>
 #include <vector>
 #include <iostream>
+#include "opencl_wrapper.h"
 #include "utils/log_adapter.h"
 #include "src/runtime/opencl/opencl_runtime.h"
 

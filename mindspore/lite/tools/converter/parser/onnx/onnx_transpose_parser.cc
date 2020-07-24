@@ -14,11 +14,14 @@
  * limitations under the License.
  */
 
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/onnx/onnx_transpose_parser.h"
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxTransposeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+STATUS OnnxTransposeParser::Parse(const onnx::GraphProto &onnx_graph,
+                                  const onnx::NodeProto &onnx_node,
+				  schema::CNodeT *op) {
   unique_ptr<schema::TransposeT> attr(new schema::TransposeT());
   attr->conjugate = false;
   for (const auto &onnx_node_attr : onnx_node.attribute()) {

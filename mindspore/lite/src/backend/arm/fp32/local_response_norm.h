@@ -20,6 +20,7 @@
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 #include "src/backend/arm/opclib/local_response_norm.h"
+#include <vector>
 
 using mindspore::lite::Context;
 
@@ -28,7 +29,7 @@ class LocalResponseNormCPUKernel : public LiteKernel {
  public:
   LocalResponseNormCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                              const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
-      : LiteKernel(parameter, inputs, outputs), thread_count_(ctx->threadNum) {};
+      : LiteKernel(parameter, inputs, outputs), thread_count_(ctx->threadNum) {}
   ~LocalResponseNormCPUKernel() override = default;
 
   int Init() override;

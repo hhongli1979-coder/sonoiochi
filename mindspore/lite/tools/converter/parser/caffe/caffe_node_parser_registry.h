@@ -42,6 +42,6 @@ class CaffeNodeRegistrar {
     CaffeNodeParserRegistry::GetInstance()->parsers[name] = parser;
   }
 };
-}  // namespace mindspore
+}  // namespace mindspore::lite
 
 #endif  // MINDSPORE_CCSRC_TOOLS_LITE_CONVERTER_PARSER_CAFFE_CAFFE_NODE_PARSER_REGISTRY_H_

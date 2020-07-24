@@ -15,13 +15,18 @@
  */
 
 #include <cfloat>
-#include "batchnorm_fold_fusion_pass.h"
+#include "tools/converter/optimizer/fusion/batchnorm_fold_fusion_pass.h"
 #include "utils/log_adapter.h"
 #include "tools/converter/common/graph_util.h"
 #include "tools/converter/common/tensor_util.h"
 #include "include/errorcode.h"
 #include "schema/inner/model_generated.h"
 #include "common/op_utils.h"
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
 
 namespace mindspore {
 namespace lite {
@@ -191,7 +196,7 @@ STATUS BatchNormFoldFusionPass::DoFusion(MetaGraphT *graph,const std::string &pa
 }
 
 STATUS BatchNormFoldFusionPass::FindNodes(MetaGraphT *graph,
-                                          std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
+                                          const std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   MS_ASSERT(graph != nullptr);
   auto preConvPath = matchedPath.at(convPatternOpName1);
   auto bnFoldPath = matchedPath.at(bnFoldOpName);
@@ -343,7 +348,7 @@ STATUS BatchNormFoldFusionPass::GenNewBiasTensor() {  // bias has no quant
     MS_LOG(ERROR) << "new BiasTensor failed";
     return RET_ERROR;
   }
-  newBiasTensor->dataType = 0; // todo is float
+  newBiasTensor->dataType = 0;  // todo is float
   newBiasTensor->format = Format_NUM_OF_FORMAT;
   newBiasTensor->refCount = schema::NodeType_ValueNode;
   newBiasTensor->dims = biasShape;
@@ -369,7 +374,7 @@ STATUS BatchNormFoldFusionPass::GenNewBiasTensor() {  // bias has no quant
 }
 
 STATUS BatchNormFoldFusionPass::IsolateNodes(MetaGraphT *graph,
-                                             std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
+                                             const std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   MS_ASSERT(graph != nullptr);
   auto preConvPath = matchedPath.at(convPatternOpName1);
   auto bnFoldPath = matchedPath.at(bnFoldOpName);

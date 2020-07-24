@@ -17,8 +17,13 @@
 #ifndef MINDSPORE_PREDICT_MATMUL_BIASADD_FUSION_PASS_H
 #define MINDSPORE_PREDICT_MATMUL_BIASADD_FUSION_PASS_H
 
-#include "fusion_pass.h"
+#include "tools/converter/optimizer/fusion/fusion_pass.h"
 #include "tools/converter/common/graph_util.h"
+#include <string>
+#include <unordered_map>
+#include <memory>
+#include <algorithm>
+#include <utility>
 
 namespace mindspore {
 namespace lite {
@@ -47,7 +52,7 @@ class MatMulBiasAddFusionPass : public FusionPass {
   bool transB = false;
   size_t id = 0;
 
-  OpDefCopyer TransposeOpCopyer = [](std::unique_ptr<CNodeT> &inOpDef) -> std::unique_ptr<CNodeT> {
+  OpDefCopyer TransposeOpCopyer = [](const std::unique_ptr<CNodeT> &inOpDef) -> std::unique_ptr<CNodeT> {
     std::unique_ptr<CNodeT> newOpDef(new (std::nothrow) CNodeT);
     if (newOpDef == nullptr) {
       MS_LOG(ERROR) << "new OpDefT failed";

@@ -14,13 +14,16 @@
  * limitations under the License.
  */
 
-#include "quant_cast_fusion_pass.h"
+#include "tools/converter/optimizer/fusion/quant_cast_fusion_pass.h"
 #include "utils/log_adapter.h"
 #include "securec/include/securec.h"
 #include "utils/log_adapter.h"
 #include "tools/converter/common/graph_util.h"
 #include "include/errorcode.h"
 #include "schema/inner/model_generated.h"
+#include <string>
+#include <unordered_map>
+#include <memory>
 
 namespace mindspore {
 namespace lite {
@@ -33,7 +36,8 @@ STATUS QuantCastFusionPass::DoFusion(MetaGraphT *graph,const std::string &patter
                                      std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   MS_ASSERT(graph != nullptr);
   if (matchedPath.size() != kQuantCastMatchPathLen2 && matchedPath.size() != kQuantCastMatchPathLen3) {
-    MS_LOG(ERROR) << "QuantDtypeCastFusion should have " << kQuantCastMatchPathLen2 << " or " << kQuantCastMatchPathLen3 << " NodeIndex in matchedPair";
+    MS_LOG(ERROR) << "QuantDtypeCastFusion should have " << kQuantCastMatchPathLen2 << " or " << 
+     kQuantCastMatchPathLen3 << " NodeIndex in matchedPair";
     return RET_PARAM_INVALID;
   }
 
@@ -132,3 +136,4 @@ STATUS QuantCastFusionPass::DefinePattern() {
 }
 }  // namespace lite
 }  // namespace mindspore
+

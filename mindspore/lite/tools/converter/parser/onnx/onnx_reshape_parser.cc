@@ -14,11 +14,15 @@
  * limitations under the License.
  */
 
+#include <vector>
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/onnx/onnx_reshape_parser.h"
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxReshapeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+STATUS OnnxReshapeParser::Parse(const onnx::GraphProto &onnx_graph,
+                                const onnx::NodeProto &onnx_node,
+				schema::CNodeT *op) {
   unique_ptr<schema::ReshapeT> attr(new schema::ReshapeT());
   attr->format = schema::Format_NHWC;
 
@@ -36,7 +40,7 @@ STATUS OnnxReshapeParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::
     return RET_OK;
   }
   if (params.size() != 1) {
-    //MS_LOGE("input num is ,not equal 1", params.size())
+    // MS_LOGE("input num is ,not equal 1", params.size())
     return RET_PARAM_INVALID;
   }
 

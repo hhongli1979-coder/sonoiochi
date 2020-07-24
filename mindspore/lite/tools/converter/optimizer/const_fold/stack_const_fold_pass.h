@@ -25,7 +25,7 @@ namespace mindspore {
 namespace lite {
 class StackConstFoldPass : public ConstFoldPass {
  public:
-  StackConstFoldPass() : ConstFoldPass(OpT_Stack){};
+  StackConstFoldPass() : ConstFoldPass(OpT_Stack){}
 
   ~StackConstFoldPass() override = default;
 

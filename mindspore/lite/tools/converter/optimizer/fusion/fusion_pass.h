@@ -18,9 +18,13 @@
 #define MINDSPORE_PREDICT_FUSION_PASS_H
 
 #include <unordered_map>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
 #include "tools/converter/common/converter_op_utils.h"
 #include "tools/converter/optimizer.h"
-#include "fusion_pattern.h"
+#include "tools/converter/optimizer/fusion/fusion_pattern.h"
 
 namespace mindspore {
 namespace lite {

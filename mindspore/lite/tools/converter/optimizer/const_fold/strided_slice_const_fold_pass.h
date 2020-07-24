@@ -24,7 +24,7 @@ namespace lite {
 // This Op only supports 1-4D cases
 class StridedSliceConstFoldPass : public ConstFoldPass {
  public:
-  StridedSliceConstFoldPass() : ConstFoldPass(OpT_StridedSlice){};
+  StridedSliceConstFoldPass() : ConstFoldPass(OpT_StridedSlice){}
 
   ~StridedSliceConstFoldPass() override = default;
 

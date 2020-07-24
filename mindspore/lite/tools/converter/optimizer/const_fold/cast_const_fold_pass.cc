@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "cast_const_fold_pass.h"
+#include "tools/converter/optimizer/const_fold/cast_const_fold_pass.h"
 #include "utils/log_adapter.h"
 #include "src/operator/cpu/creator/cast.h"
 

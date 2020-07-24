@@ -33,4 +33,4 @@ class OnnxConverter : public Converter {
 }  // namespace lite
 }  // namespace mindspore
 
-#endif // MS_ONNX_CONVERTER_H
+#endif  // MS_ONNX_CONVERTER_H

@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <vector>
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_max_pooling_parser.h"
 
 namespace mindspore {
@@ -21,13 +23,14 @@ namespace lite {
 STATUS TfliteMaxPoolingParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                      const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
                                      const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                     const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, schema::CNodeT *op,
+                                     const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
+				     schema::CNodeT *op,
                                      TensorCache *tensor_cache, bool quantizedModel) {
-  //MS_LOGD("paser TfliteMaxPoolingParser");
+  // MS_LOGD("paser TfliteMaxPoolingParser");
   std::unique_ptr<schema::PoolingT> attr(new schema::PoolingT());
   const auto &tflite_attr = tflite_op->builtin_options.AsPool2DOptions();
   if (tflite_attr == nullptr) {
-    //MS_LOGE("get op: %s attr failed", op->name.c_str());
+    // MS_LOGE("get op: %s attr failed", op->name.c_str());
   }
   attr->format = schema::Format_NHWC;
   // attr->global
@@ -50,3 +53,4 @@ STATUS TfliteMaxPoolingParser::Parse(const std::unique_ptr<tflite::OperatorT> &t
 TfliteNodeRegister g_tfliteMaxPoolingParser("MaxPooling", new TfliteMaxPoolingParser());
 }  // namespace lite
 }  // namespace mindspore
+

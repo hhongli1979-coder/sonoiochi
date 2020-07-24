@@ -19,13 +19,17 @@
 #include <algorithm>
 #include <cassert>
 
-#include "fusion_pass.h"
+#include "tools/converter/optimizer/fusion/fusion_pass.h"
 #include "utils/log_adapter.h"
 #include "tools/converter/common/converter_op_utils.h"
 #include "mindspore/lite/common/utils.h"
 #include "tools/converter/common/graph_util.h"
 #include "include/errorcode.h"
 #include "schema/inner/model_generated.h"
+#include <string>
+#include <utility>
+#include <vector>
+#include <memory>
 
 namespace mindspore {
 namespace lite {

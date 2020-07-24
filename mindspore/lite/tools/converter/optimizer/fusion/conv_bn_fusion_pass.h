@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+#include <string>
+#include <unordered_map>
+#include <memory>
 #ifndef MINDSPORE_CONV_BN_FUSION_PASS_H
 #define MINDSPORE_CONV_BN_FUSION_PASS_H
 

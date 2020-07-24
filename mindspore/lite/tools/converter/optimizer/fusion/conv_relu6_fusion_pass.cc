@@ -14,9 +14,12 @@
  * limitations under the License.
  */
 
-#include "conv_relu6_fusion_pass.h"
+#include "tools/converter/optimizer/fusion/conv_relu6_fusion_pass.h"
 #include "include/errorcode.h"
 #include "schema/inner/model_generated.h"
+#include <memory>
+#include <string>
+#include <unordered_map>
 
 namespace mindspore {
 namespace lite {
@@ -36,3 +39,4 @@ STATUS ConvRelu6FusionPass::Run(MetaGraphT *graph) { return ConvActivationFusion
 
 }  // namespace lite
 }  // namespace mindspore
+

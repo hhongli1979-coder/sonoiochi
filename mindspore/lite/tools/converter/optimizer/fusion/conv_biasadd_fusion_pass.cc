@@ -15,14 +15,19 @@
  */
 
 #include <cfloat>
-#include "conv_biasadd_fusion_pass.h"
+#include "tools/converter/optimizer/fusion/conv_biasadd_fusion_pass.h"
 #include "utils/log_adapter.h"
 #include "securec/include/securec.h"
-#include "utils/log_adapter.h"
+// #include "utils/log_adapter.h"
 #include "tools/converter/common/graph_util.h"
 #include "include/errorcode.h"
 #include "schema/inner/model_generated.h"
 #include "common/op_utils.h"
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+#include <memory>
 
 namespace mindspore {
 namespace lite {
@@ -233,7 +238,7 @@ STATUS ConvBiasAddFusionPass::GenConvBiasTensor(std::shared_ptr<Path> convPath, 
   if (oldBiasTensor != nullptr) {
     auto oldBiasDims = oldBiasTensor->dims;
     if (oldBiasDims.size() != 1) {
-      MS_LOG(ERROR) << "Conv bias tensor should has one dimension, current number of dimension %zu";//, oldBiasDims.size());
+      MS_LOG(ERROR) << "Conv bias tensor should has one dimension, current number of dimension %zu";  // oldBiasDims.size());
       return RET_ERROR;
     }
     if (oldBiasDims.at(0) != kernelNum) {

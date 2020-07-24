@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "stack_const_fold_pass.h"
+#include "tools/converter/optimizer/const_fold/stack_const_fold_pass.h"
 #include "src/operator/cpu/creator/stack.h"
 
 namespace mindspore {

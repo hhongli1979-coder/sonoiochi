@@ -15,16 +15,19 @@
  */
 
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_add_parser.h"
+#include <vector>
+#include <memory>
 
 namespace mindspore {
 namespace lite {
 STATUS TfliteAddParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
                               const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
                               const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                              const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, schema::CNodeT *op,
+                              const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
+			      schema::CNodeT *op,
                               TensorCache *tensor_cache,
                               bool quantizedModel) {
-  //MS_LOGD("parse TfliteAddParser");
+  // MS_LOGD("parse TfliteAddParser");
   std::unique_ptr<schema::AddT> attr(new schema::AddT());
   if (op != nullptr) {
     op->primitive = std::make_unique<schema::PrimitiveT>();
@@ -37,3 +40,4 @@ STATUS TfliteAddParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp
 TfliteNodeRegister g_tfliteAddParser("Add", new TfliteAddParser());
 }  // namespace lite
 }  // namespace mindspore
+

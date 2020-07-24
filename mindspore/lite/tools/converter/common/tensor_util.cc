@@ -21,7 +21,7 @@
 
 namespace mindspore {
 namespace lite {
-std::unique_ptr<QuantParamT> CopyQuantParamArrayT(std::unique_ptr<QuantParamT> &srcQuantParamArray) {
+std::unique_ptr<QuantParamT> CopyQuantParamArrayT(const std::unique_ptr<QuantParamT> &srcQuantParamArray) {
   MS_ASSERT(srcQuantParamArray != nullptr);
   auto dstQuantParamArrayT = std::unique_ptr<QuantParamT>(new (std::nothrow) QuantParamT());
   if (dstQuantParamArrayT == nullptr) {
@@ -179,7 +179,7 @@ size_t GetRefCount(MetaGraphT *graphT, uint32_t tensorIdx) {
   }
   return refCount;
 }
-size_t GetShapeSize(std::vector<int32_t> &shape) {
+size_t GetShapeSize(const std::vector<int32_t> &shape) {
   size_t shapeSize = 1;
   for (auto dim : shape) {
     shapeSize *= dim;

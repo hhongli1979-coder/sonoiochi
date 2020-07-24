@@ -22,11 +22,13 @@
 #include "utils/log_adapter.h"
 #include "include/errorcode.h"
 #include "securec/include/securec.h"
+#include <memory>
+#include <vector>
 
 namespace mindspore {
 namespace lite {
 using STATUS = int;
-STATUS BroadCastQuantParam(schema::MetaGraphT *graphT, std::unique_ptr<schema::CNodeT> &node);
+STATUS BroadCastQuantParam(schema::MetaGraphT *graphT, const std::unique_ptr<schema::CNodeT> &node);
 
 std::vector<schema::PrimitiveType> GetNhwcOpList();
 

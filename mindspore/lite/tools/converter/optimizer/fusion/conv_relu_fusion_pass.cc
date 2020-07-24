@@ -14,9 +14,12 @@
  * limitations under the License.
  */
 
-#include "conv_relu_fusion_pass.h"
+#include "tools/converter/optimizer/fusion/conv_relu_fusion_pass.h"
 #include "include/errorcode.h"
 #include "schema/inner/model_generated.h"
+#include <memory>
+#include <string>
+#include <unordered_map>
 
 namespace mindspore {
 namespace lite {
@@ -35,3 +38,4 @@ STATUS ConvReluFusionPass::SetActivationType() {
 STATUS ConvReluFusionPass::DefinePattern() { return ConvActivationFusionPass::DefinePattern(); }
 }  // namespace lite
 }  // namespace mindspore
+

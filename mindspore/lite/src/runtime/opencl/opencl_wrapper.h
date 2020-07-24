@@ -18,6 +18,8 @@
 #define MINDSPORE_LITE_SRC_OPENCL_WRAPPER_H_
 
 #include <memory>
+#include <string>
+#include <algorithm>
 
 // support opencl min version is 1.1
 #ifndef CL_TARGET_OPENCL_VERSION

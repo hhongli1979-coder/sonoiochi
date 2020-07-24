@@ -14,11 +14,14 @@
  * limitations under the License.
  */
 
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/onnx/onnx_reduce_parser.h"
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxReduceParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+STATUS OnnxReduceParser::Parse(const onnx::GraphProto &onnx_graph,
+                               const onnx::NodeProto &onnx_node,
+			       schema::CNodeT *op) {
   unique_ptr<schema::ReduceT> attr(new schema::ReduceT());
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
     const auto &attribute_name = onnx_node_attr.name();
@@ -41,7 +44,7 @@ STATUS OnnxReduceParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::N
   } else if (type == "ReduceSum") {
     attr->mode = schema::ReduceMode_ReduceSum;
   } else {
-    //MS_LOGE("unsupoort type");
+    // MS_LOGE("unsupoort type");
   }
   if (op != nullptr) {
     op->primitive = std::make_unique<schema::PrimitiveT>();

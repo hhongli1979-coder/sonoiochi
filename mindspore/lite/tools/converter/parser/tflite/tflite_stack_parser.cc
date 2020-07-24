@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <vector>
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_stack_parser.h"
 
 namespace mindspore {
@@ -21,13 +23,13 @@ namespace lite {
 STATUS TfliteStackParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
                                   const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
                                   const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                  const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, schema::CNodeT *op,
-                                  TensorCache *tensor_cache, bool quantizedModel) {
-  //MS_LOGI("paser TfliteStackParser");
+                                  const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
+				  schema::CNodeT *op, TensorCache *tensor_cache, bool quantizedModel) {
+  // MS_LOGI("paser TfliteStackParser");
   std::unique_ptr<schema::StackT> attr(new schema::StackT());
   const auto &tflite_attr = tfliteOp->builtin_options.AsPackOptions();
   if (tflite_attr == nullptr) {
-    //MS_LOGE("get op: %s attr failed", op->name.c_str());
+    // MS_LOGE("get op: %s attr failed", op->name.c_str());
   }
 
   attr->axis = tflite_attr->axis;

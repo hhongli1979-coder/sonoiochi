@@ -19,6 +19,10 @@
 
 #include <cmath>
 #include <unordered_map>
+#include <memory>
+#include <utility>
+#include <string>
+#include <vector>
 #include "schema/inner/model_generated.h"
 #include "utils/log_adapter.h"
 #include "ir/dtype/type_id.h"
@@ -34,13 +38,13 @@ size_t GetElementSize(const TypeId &dataType);
 
 size_t GetShapeSize(const TensorT &tensor);
 
-size_t GetShapeSize(std::vector<int32_t> &shape);
+size_t GetShapeSize(const std::vector<int32_t> &shape);
 
 std::unique_ptr<TensorT> CopyTensorDefT(const std::unique_ptr<TensorT> &);
 
 size_t GetRefCount(MetaGraphT *graphT, uint32_t tensorIdx);
 
-std::unique_ptr<schema::QuantParamT> CopyQuantParamArrayT(std::unique_ptr<schema::QuantParamT> &srcQuantParamArray);
+std::unique_ptr<schema::QuantParamT> CopyQuantParamArrayT(const std::unique_ptr<schema::QuantParamT> &srcQuantParamArray);
 
 std::unique_ptr<schema::QuantParamT> GetInTensorQuantParamArray(MetaGraphT &graphT, size_t tensorIdx);
 
@@ -105,7 +109,7 @@ class TensorCache {
   std::vector<int> graphInputs;
   int index = -1;
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // MINDSPORE_PREDICT_TENSOR_UTIL_H

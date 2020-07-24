@@ -14,13 +14,15 @@
  * limitations under the License.
  */
 
-#include "conv_activation_fusion_pass.h"
+#include "tools/converter/optimizer/fusion/conv_activation_fusion_pass.h"
 #include "utils/log_adapter.h"
 #include "include/errorcode.h"
 #include "schema/inner/model_generated.h"
 #include "tools/converter/common/graph_util.h"
 #include "common/op_utils.h"
-
+#include <memory>
+#include <string>
+#include <unordered_map>
 
 namespace mindspore {
 namespace lite {
@@ -82,7 +84,8 @@ STATUS ConvActivationFusionPass::DoFusion(MetaGraphT *graph,const std::string &p
   MergeNodeAttrFromPost(convNode, actNode);
   auto status = IsolateOneWayNode(graph, actPath->nodeIdx);
   if (status != RET_OK) {
-    MS_LOG(ERROR) << "IsolateOneWayNode failed, subGraph: " << actPath->subGraphIdx << ", node: " << actPath->nodeIdx << ", error: " << status;
+    MS_LOG(ERROR) << "IsolateOneWayNode failed, subGraph: " << actPath->subGraphIdx <<
+                     ", node: " << actPath->nodeIdx << ", error: " << status;
     return status;
   }
 

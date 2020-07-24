@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "transpose_const_fold_pass.h"
+#include "tools/converter/optimizer/const_fold/transpose_const_fold_pass.h"
 #include "utils/log_adapter.h"
 #include "src/operator/cpu/creator/transpose.h"
 

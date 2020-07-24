@@ -19,12 +19,14 @@
 
 namespace mindspore {
 namespace lite {
-STATUS CaffeArgMaxParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
+STATUS CaffeArgMaxParser::Parse(const caffe::LayerParameter &proto,
+                                const caffe::LayerParameter &weight,
+				schema::CNodeT *op,
                                 std::vector<schema::TensorT *> *weightVec) {
   op->name = proto.name();
   std::unique_ptr<schema::ArgMaxT> attr(new schema::ArgMaxT());
   const caffe::ArgMaxParameter argmaxParam = proto.argmax_param();
-  
+
   int32_t axisType = 0;
   int32_t axis = 0;
   if (!argmaxParam.has_axis()) {
@@ -33,7 +35,7 @@ STATUS CaffeArgMaxParser::Parse(const caffe::LayerParameter &proto, const caffe:
     axisType = 1;
     axis = (int64_t)argmaxParam.axis();
     if (axis == -1) {
-      //MS_LOGE("axis with -1 may lead to calculation errors when input less than 4 dims.");
+      // MS_LOGE("axis with -1 may lead to calculation errors when input less than 4 dims.");
       return RET_ERROR;
     }
   }

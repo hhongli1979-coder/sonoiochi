@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/onnx/onnx_arithmetic_operation_parser.h"
 
 namespace mindspore {
@@ -71,7 +72,9 @@ STATUS OnnxPowParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Node
   }
   return RET_OK;
 }
-STATUS OnnxEqualParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+STATUS OnnxEqualParser::Parse(const onnx::GraphProto &onnx_graph,
+                              const onnx::NodeProto &onnx_node,
+			      schema::CNodeT *op) {
   if (op != nullptr) {
     op->primitive = std::make_unique<schema::PrimitiveT>();
     op->primitive->value.type = schema::PrimitiveType_Equal;
@@ -88,7 +91,9 @@ STATUS OnnxLessParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Nod
   }
   return RET_OK;
 }
-STATUS OnnxGreaterParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+STATUS OnnxGreaterParser::Parse(const onnx::GraphProto &onnx_graph,
+                                const onnx::NodeProto &onnx_node,
+				schema::CNodeT *op) {
   if (op != nullptr) {
     op->primitive = std::make_unique<schema::PrimitiveT>();
     op->primitive->value.type = schema::PrimitiveType_Greater;
@@ -106,11 +111,13 @@ STATUS OnnxMinParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Node
   return RET_OK;
 }
 
-STATUS OnnxEltwiseParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+STATUS OnnxEltwiseParser::Parse(const onnx::GraphProto &onnx_graph,
+                                const onnx::NodeProto &onnx_node,
+				schema::CNodeT *op) {
   std::unique_ptr<schema::EltwiseT> attr(new schema::EltwiseT());
   if (onnx_node.op_type() == "Prod") {
     attr->mode = schema::EltwiseMode_PROD;
-  } else if(onnx_node.op_type() == "Prod") {
+  } else if (onnx_node.op_type() == "Prod") {
     attr->mode = schema::EltwiseMode_SUM;
   } else if (onnx_node.op_type() == "Sum") {
     attr->mode = schema::EltwiseMode_MAXIMUM;
@@ -124,7 +131,9 @@ STATUS OnnxEltwiseParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::
   return RET_OK;
 }
 
-STATUS OnnxFloorParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+STATUS OnnxFloorParser::Parse(const onnx::GraphProto &onnx_graph,
+                              const onnx::NodeProto &onnx_node,
+			      schema::CNodeT *op) {
   if (op != nullptr) {
     op->primitive = std::make_unique<schema::PrimitiveT>();
     op->primitive->value.type = schema::PrimitiveType_Floor;

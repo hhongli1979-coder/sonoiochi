@@ -6,7 +6,7 @@
  */
 
 #include <cfloat>
-#include "conv_scale_bias_fusion_pass.h"
+#include "tools/converter/optimizer/fusion/conv_scale_bias_fusion_pass.h"
 #include "securec/include/securec.h"
 #include "utils/log_adapter.h"
 #include "include/errorcode.h"
@@ -14,6 +14,11 @@
 #include "common/op_utils.h"
 #include "tools/converter/common/graph_util.h"
 #include "tools/converter/common/tensor_util.h"
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+#include <memory>
 
 namespace mindspore {
 namespace lite {

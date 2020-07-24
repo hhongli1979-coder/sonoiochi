@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <vector>
 #include "nhwc2nchw.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"

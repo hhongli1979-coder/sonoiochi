@@ -17,7 +17,10 @@
 #ifndef MINDSPORE_PREDICT_QUANT_CAST_FUSION_PASS_H
 #define MINDSPORE_PREDICT_QUANT_CAST_FUSION_PASS_H
 
-#include "fusion_pass.h"
+#include "tools/converter/optimizer/fusion/fusion_pass.h"
+#include <memory>
+#include <string>
+#include <unordered_map>
 
 namespace mindspore {
 namespace lite {

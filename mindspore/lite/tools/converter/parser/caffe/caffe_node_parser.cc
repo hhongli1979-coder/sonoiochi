@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/caffe/caffe_node_parser.h"
 #include "securec/include/securec.h"
 #include "ir/dtype/type_id.h"
@@ -34,11 +35,11 @@ schema::TensorT *ConvertWeight(const caffe::BlobProto &proto) {
   for (size_t i = 0; i < shapeVec.size(); ++i) {
     int dim = shapeVec[i];
     if (dim <= 0) {
-      //MS_LOGE("Convert weight fail, Blob size invalid");
+      // MS_LOGE("Convert weight fail, Blob size invalid");
       return nullptr;
     }
     if (dim >= INT_MAX / count) {
-      //MS_LOGE("Convert weight fail, Blob size exceeds INT_MAX, dim:%d, count:%d", dim, count);
+      // MS_LOGE("Convert weight fail, Blob size exceeds INT_MAX, dim:%d, count:%d", dim, count);
       return nullptr;
     }
     count *= dim;
@@ -52,7 +53,7 @@ schema::TensorT *ConvertWeight(const caffe::BlobProto &proto) {
   if (proto.double_data_size() > 0) {
     // datatype double
     if (count != proto.double_data_size()) {
-      //MS_LOGE("Convert weight fail, Blob size does not match shape size, shape size:%d, blob size:%d", count,
+      // MS_LOGE("Convert weight fail, Blob size does not match shape size, shape size:%d, blob size:%d", count,
       //        proto.double_data_size());
       return nullptr;
     }
@@ -61,11 +62,11 @@ schema::TensorT *ConvertWeight(const caffe::BlobProto &proto) {
       buf[i] = proto.double_data(i);
     }
     weight->data.resize(count * sizeof(float));
-    ::memcpy_s(weight->data.data(), count * sizeof(float), (uint8_t *)buf.get(), count * sizeof(float));
+    ::memcpy_s(weight->data.data(), count * sizeof(float), reinterpret_cast<uint8_t *>(buf.get()), count * sizeof(float));
   } else {
     // datatype float
     if (count != proto.data_size()) {
-      //MS_LOGE("Convert weight fail, Blob size does not match shape size, shape size:%d, blob.data_size:%d", count,
+      // MS_LOGE("Convert weight fail, Blob size does not match shape size, shape size:%d, blob.data_size:%d", count,
       //       proto.data_size());
       return nullptr;
     }

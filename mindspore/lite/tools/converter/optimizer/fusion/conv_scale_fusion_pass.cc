@@ -14,11 +14,14 @@
  * limitations under the License.
  */
 
-#include "conv_scale_fusion_pass.h"
+#include "tools/converter/optimizer/fusion/conv_scale_fusion_pass.h"
 #include "securec/include/securec.h"
 #include "utils/log_adapter.h"
 #include "include/errorcode.h"
 #include "schema/inner/model_generated.h"
+#include <string>
+#include <unordered_map>
+#include <memory>
 
 namespace mindspore {
 namespace lite {
@@ -118,3 +121,4 @@ STATUS ConvScaleFusionPass::GetTransParam(MetaGraphT *graph, std::shared_ptr<Pat
 }
 }  // namespace lite
 }  // namespace mindspore
+

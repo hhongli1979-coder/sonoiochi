@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <vector>
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_mul_parser.h"
 
 namespace mindspore {
@@ -21,23 +23,24 @@ namespace lite {
 STATUS TfliteMulParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
                               const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
                               const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                              const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, schema::CNodeT *op,
+                              const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
+			      schema::CNodeT *op,
                               TensorCache *tensor_cache,
                               bool quantizedModel) {
-  //MS_LOGD("parse TfliteMulParser");
+  // MS_LOGD("parse TfliteMulParser");
   std::unique_ptr<schema::MulT> attr(new schema::MulT());
   auto weight_index = tfliteOp->inputs[1];
   const auto &weight_tensor = tfliteTensors[weight_index];
   std::vector<tflite::TensorT *> weight_tensors{weight_tensor.get()};
 
   if (RET_OK != ParseWeight(weight_tensors, tfliteModelBuffer, tensor_cache, schema::Format_KHWC)) {
-    //MS_LOGE("parse weight failed");
+    // MS_LOGE("parse weight failed");
     return RET_ERROR;
   }
 
   const auto &tfliteAttr = tfliteOp->builtin_options.AsMulOptions();
   if (tfliteAttr == nullptr) {
-    //MS_LOGE("get op: %s attr failed", op->name.c_str());
+    // MS_LOGE("get op: %s attr failed", op->name.c_str());
     return RET_NULL_PTR;
   }
   //    tfliteAttr->fused_activation_function
@@ -53,3 +56,4 @@ STATUS TfliteMulParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp
 TfliteNodeRegister g_TfliteMulParser("Mul", new TfliteMulParser());
 }  // namespace lite
 }  // namespace mindspore
+

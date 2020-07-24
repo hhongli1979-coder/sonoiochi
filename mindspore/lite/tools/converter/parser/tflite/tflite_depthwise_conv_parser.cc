@@ -14,13 +14,15 @@
  * limitations under the License.
  */
 
+#include <vector>
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_depthwise_conv_parser.h"
 #include "mindspore/lite/tools/converter/common/node_util.h"
 
 namespace mindspore {
 namespace lite {
 STATUS TfliteDepthwiseConv2DParser::ParseGroupDepthwiseConv(schema::CNodeT *op,
-                                                            std::unique_ptr<schema::DepthwiseConv2DT> &attr,
+                                                            const std::unique_ptr<schema::DepthwiseConv2DT> &attr,
                                                             const std::unique_ptr<tflite::TensorT> &weightTensor,
                                                             TensorCache *tensor_cache) {
   std::unique_ptr<schema::Conv2DT> convAttr(new schema::Conv2DT);
@@ -73,11 +75,11 @@ STATUS TfliteDepthwiseConv2DParser::Parse(const std::unique_ptr<tflite::Operator
                                           const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
                                           const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
                                           schema::CNodeT *op, TensorCache *tensor_cache, bool quantizedModel) {
-  //MS_LOGD("parse TfliteDepthwiseConv2DParser");
+  // MS_LOGD("parse TfliteDepthwiseConv2DParser");
   std::unique_ptr<schema::DepthwiseConv2DT> attr(new schema::DepthwiseConv2DT());
   const auto &tflite_attr = tflite_op->builtin_options.AsDepthwiseConv2DOptions();
   if (tflite_attr == nullptr) {
-    //MS_LOGE("get op: %s attr failed", op->name.c_str());
+    // MS_LOGE("get op: %s attr failed", op->name.c_str());
     return RET_NULL_PTR;
   }
   attr->strideW = tflite_attr->stride_w;
@@ -103,7 +105,7 @@ STATUS TfliteDepthwiseConv2DParser::Parse(const std::unique_ptr<tflite::Operator
   std::vector<tflite::TensorT *> weight_tensors{weight_tensor.get()};
 
   if (RET_OK != ParseWeight(weight_tensors, tfliteModelBuffer, tensor_cache, schema::Format_KHWC)) {
-    //MS_LOGE("parse weight failed");
+    // MS_LOGE("parse weight failed");
     return RET_ERROR;
   }
 
@@ -113,14 +115,14 @@ STATUS TfliteDepthwiseConv2DParser::Parse(const std::unique_ptr<tflite::Operator
     const auto &bias_tensor = tflite_tensors[bias_index];
     std::vector<tflite::TensorT *> bias_tensors{bias_tensor.get()};
     if (RET_OK != ParseBias(bias_tensors, tfliteModelBuffer, tensor_cache)) {
-      //MS_LOGE("parse bias failed");
+      // MS_LOGE("parse bias failed");
       return RET_ERROR;
     }
   }
 
   if (attr->channelMultiplier > 1) {
     if (RET_OK != ParseGroupDepthwiseConv(op, attr, weight_tensor, tensor_cache)) {
-      //MS_LOGE("Parse Group DepthwiseConv failed");
+      // MS_LOGE("Parse Group DepthwiseConv failed");
       return RET_ERROR;
     }
   } else {
@@ -134,3 +136,4 @@ STATUS TfliteDepthwiseConv2DParser::Parse(const std::unique_ptr<tflite::Operator
 TfliteNodeRegister g_tfliteDepthwiseConv2DParser("DepthwiseConv2D", new TfliteDepthwiseConv2DParser());
 }  // namespace lite
 }  // namespace mindspore
+

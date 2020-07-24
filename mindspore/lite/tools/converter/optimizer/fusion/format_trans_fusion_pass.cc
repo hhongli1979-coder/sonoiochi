@@ -17,10 +17,13 @@
 #include "tools/converter/optimizer/fusion/format_trans_fusion_pass.h"
 #include "utils/log_adapter.h"
 #include "securec/include/securec.h"
-#include "utils/log_adapter.h"
+// #include "utils/log_adapter.h"
 #include "mindspore/lite/tools/converter/common/graph_util.h"
 #include "include/errorcode.h"
 #include "mindspore/lite/schema/inner/model_generated.h"
+#include <string>
+#include <unordered_map>
+#include <memory>
 
 namespace mindspore {
 namespace lite {
@@ -178,3 +181,4 @@ STATUS FormatTransFusionPass::DoFusion(schema::MetaGraphT *graph,const std::stri
 }
 }  // namespace lite
 }  // namespace mindspore
+

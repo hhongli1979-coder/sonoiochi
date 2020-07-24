@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <vector>
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_transpose_parser.h"
 
 namespace mindspore {
@@ -21,9 +23,10 @@ namespace lite {
 STATUS TfliteTransposeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
                                   const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
                                   const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                  const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, schema::CNodeT *op,
+                                  const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
+				  schema::CNodeT *op,
                                   TensorCache *tensor_cache, bool quantizedModel) {
-  //MS_LOGD("parse TfliteTransposeParser");
+  // MS_LOGD("parse TfliteTransposeParser");
   std::unique_ptr<schema::TransposeT> attr(new schema::TransposeT());
   if (GetTfliteData(tfliteOp->inputs[1], tfliteTensors, tfliteModelBuffer, attr->perm)) {
     return RET_ERROR;
@@ -34,13 +37,13 @@ STATUS TfliteTransposeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tf
   std::vector<tflite::TensorT *> weight_tensors{weight_tensor.get()};
 
   if (RET_OK != ParseWeight(weight_tensors, tfliteModelBuffer, tensor_cache, schema::Format_KHWC)) {
-    //MS_LOGE("parse weight failed");
+    // MS_LOGE("parse weight failed");
     return RET_ERROR;
   }
 
   const auto &tfliteAttr = tfliteOp->builtin_options.AsTransposeOptions();
   if (tfliteAttr == nullptr) {
-    //MS_LOGE("get op: %s attr failed", op->name.c_str());
+    // MS_LOGE("get op: %s attr failed", op->name.c_str());
     return RET_NULL_PTR;
   }
 
@@ -55,3 +58,4 @@ STATUS TfliteTransposeParser::Parse(const std::unique_ptr<tflite::OperatorT> &tf
 TfliteNodeRegister g_tfliteTransposeParser("Transpose", new TfliteTransposeParser());
 }  // namespace lite
 }  // namespace mindspore
+

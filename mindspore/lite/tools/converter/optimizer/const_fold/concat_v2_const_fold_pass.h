@@ -21,12 +21,13 @@
 #include "converter/common/tensor_util.h"
 #include "utils/log_adapter.h"
 #include "securec/include/securec.h"
+#include <vector>
 
 namespace mindspore {
 namespace lite {
 class ConcatV2ConstFoldPass : public ConstFoldPass {
  public:
-  ConcatV2ConstFoldPass() : ConstFoldPass(OpT_Concat){};
+  ConcatV2ConstFoldPass() : ConstFoldPass(OpT_Concat){}
 
   ~ConcatV2ConstFoldPass() override = default;
 

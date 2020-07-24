@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "slice_const_fold_pass.h"
+#include "tools/converter/optimizer/const_fold/slice_const_fold_pass.h"
 #include "src/operator/cpu/creator/slice.h"
 
 namespace mindspore {

@@ -17,7 +17,10 @@
 #ifndef MINDSPORE_PREDICT_BATCHNORM_FOLD_FUSION_PASS_H
 #define MINDSPORE_PREDICT_BATCHNORM_FOLD_FUSION_PASS_H
 
-#include "fusion_pass.h"
+#include "tools/converter/optimizer/fusion/fusion_pass.h"
+#include <unordered_map>
+#include <memory>
+#include <string>
 
 namespace mindspore {
 namespace lite {
@@ -41,12 +44,12 @@ class BatchNormFoldFusionPass : public FusionPass {
   STATUS Run(MetaGraphT *graph) override;
 
  protected:
-  STATUS FindNodes(MetaGraphT *graph, std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath);
+  STATUS FindNodes(MetaGraphT *graph, const std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath);
   STATUS CheckPath(MetaGraphT *graph, const std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath);
   STATUS FindTensors();
   STATUS GenNewWeightTensor();
   STATUS GenNewBiasTensor();
-  STATUS IsolateNodes(MetaGraphT *graph, std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath);
+  STATUS IsolateNodes(MetaGraphT *graph, const std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath);
   void UpdateConvWeights();
   STATUS DeleteConstTensors();
 

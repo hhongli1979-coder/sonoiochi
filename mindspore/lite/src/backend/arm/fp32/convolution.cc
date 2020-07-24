@@ -175,7 +175,7 @@ int ConvolutionCPUKernel::RunImpl(int task_id) {
 }
 
 int ConvolutionImpl(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto conv = (ConvolutionCPUKernel *)cdata;
+  auto conv = reinterpret_cast<ConvolutionCPUKernel *>(cdata);
   auto error_code = conv->RunImpl(task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Convolution Run error task_id[" << task_id << "] error_code[" << error_code << "]";

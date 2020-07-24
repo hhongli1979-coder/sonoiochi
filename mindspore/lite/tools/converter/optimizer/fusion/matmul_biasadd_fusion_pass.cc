@@ -14,14 +14,19 @@
  * limitations under the License.
  */
 
-#include "matmul_biasadd_fusion_pass.h"
+#include "tools/converter/optimizer/fusion/matmul_biasadd_fusion_pass.h"
 #include "utils/log_adapter.h"
 #include "securec/include/securec.h"
-#include "utils/log_adapter.h"
+//#include "utils/log_adapter.h"
 #include "tools/converter/common/graph_util.h"
 #include "include/errorcode.h"
 #include "schema/inner/model_generated.h"
 #include "common/op_utils.h"
+#include <string>
+#include <unordered_map>
+#include <vector>
+#include <utility>
+#include <memory>
 
 namespace mindspore {
 namespace lite {
@@ -72,7 +77,7 @@ STATUS MatMulBiasAddFusionPass::DoFusion(MetaGraphT *graph,const std::string &pa
   // biasadd node the second tensor is not constant tensor, don't fusion
   auto baNodeInputIndex = baNode->inputIndex;
   if (baNodeInputIndex.size() != BIASADD_OP_INPUT_NUM) {
-    MS_LOG(ERROR) << "%s node tensors number is invalid! ";//, baNode->name.c_str());
+    MS_LOG(ERROR) << "%s node tensors number is invalid! ";  // baNode->name.c_str());
     return RET_ERROR;
   }
   MS_ASSERT(graph->allTensors.size() > baNodeInputIndex.at(BIASADD_OP_BIAS_INDEX));
@@ -86,7 +91,7 @@ STATUS MatMulBiasAddFusionPass::DoFusion(MetaGraphT *graph,const std::string &pa
   // 1. add biasTensor for matMul
   auto status = AddFullConnectionBiasTensor(matMulPath, baPath, graph);
   if (RET_OK != status) {
-    MS_LOG(ERROR) << "AddFullConnectionBiasTensor failed, %d";//, status);
+    MS_LOG(ERROR) << "AddFullConnectionBiasTensor failed, %d";  // status);
     return status;
   }
 
@@ -111,7 +116,7 @@ STATUS MatMulBiasAddFusionPass::DoFusion(MetaGraphT *graph,const std::string &pa
   MergeNodeAttrFromPost(matMulNode, baNode);
   status = IsolateOneWayNode(graph, baPath->nodeIdx);
   if (status != RET_OK) {
-    MS_LOG(ERROR) << "IsolateOneWayNode failed, subGraph: %zu, node: %zu, error: %d";//, baPath->subGraphIdx, baPath->nodeIdx,
+    MS_LOG(ERROR) << "IsolateOneWayNode failed, subGraph: %zu, node: %zu, error: %d";  // baPath->subGraphIdx, baPath->nodeIdx,
            // status);
     return status;
   }
@@ -119,8 +124,8 @@ STATUS MatMulBiasAddFusionPass::DoFusion(MetaGraphT *graph,const std::string &pa
   // 4. addTranspose node
   status = InsertTransposeNode(graph, matMulPath);
   if (status != RET_OK) {
-    MS_LOG(ERROR) << "InsertTransposeNode failed, subGraph: %zu, node: %zu, error: %d";//, matMulPath->subGraphIdx,
-            //matMulPath->nodeIdx, status);
+    MS_LOG(ERROR) << "InsertTransposeNode failed, subGraph: %zu, node: %zu, error: %d";  // matMulPath->subGraphIdx,
+            // matMulPath->nodeIdx, status);
     return status;
   }
   return RET_OK;
@@ -165,7 +170,7 @@ STATUS MatMulBiasAddFusionPass::InsertTransposeNode(MetaGraphT *graph,
     matmulOpIter =
       InsertNode(graph, matmulOpIter, kBefore, needInsertIdx, std::move(transNode), errorCode, TransposeOpCopyer);
     if (errorCode != RET_OK) {
-      MS_LOG(ERROR) << "InsertNode failed: %d";//, errorCode);
+      MS_LOG(ERROR) << "InsertNode failed: %d";  // errorCode);
       return errorCode;
     }
   }
@@ -190,7 +195,7 @@ STATUS MatMulBiasAddFusionPass::AddFullConnectionBiasTensor(const std::shared_pt
   // check biasTensor
   auto baWeightTensorIdxes = baNode->inputIndex;
   if (baWeightTensorIdxes.size() != BIASADD_OP_INPUT_NUM) {
-    MS_LOG(ERROR) << "%s node tensors number is invalid! ";//, baNode->name.c_str());
+    MS_LOG(ERROR) << "%s node tensors number is invalid! ";  // baNode->name.c_str());
     return RET_ERROR;
   }
   MS_ASSERT(graph->allTensors.size() > baWeightTensorIdxes.at(BIASADD_OP_BIAS_INDEX));
@@ -199,7 +204,7 @@ STATUS MatMulBiasAddFusionPass::AddFullConnectionBiasTensor(const std::shared_pt
   auto biasDims = biasTensor->dims;
   // if biasTensor is a scaler
   if (biasDims.empty() && biasTensor->data.data() == nullptr) {
-    MS_LOG(ERROR) << "BiasAdd node %s bias tensor is invalid";//, baNode->name.c_str());
+    MS_LOG(ERROR) << "BiasAdd node %s bias tensor is invalid";  // baNode->name.c_str());
     return RET_ERROR;
   }
   if (!biasDims.empty() && biasDims.size() != BIASADD_WEIGHT_SHAPE_SIZE) {

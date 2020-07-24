@@ -14,11 +14,14 @@
  * limitations under the License.
  */
 
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/caffe/caffe_interp_parser.h"
 
 namespace mindspore {
 namespace lite {
-STATUS CaffeInterpParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
+STATUS CaffeInterpParser::Parse(const caffe::LayerParameter &proto,
+                                const caffe::LayerParameter &weight,
+				schema::CNodeT *op,
                                 std::vector<schema::TensorT *> *weightVec) {
   std::unique_ptr<schema::ResizeT> attr(new schema::ResizeT());
   const caffe::InterpParameter interpParam = proto.interp_param();
@@ -28,7 +31,7 @@ STATUS CaffeInterpParser::Parse(const caffe::LayerParameter &proto, const caffe:
   if (interpParam.has_height()) {
     height = interpParam.height();
     if (height < 0) {
-      //MS_LOGE("Interp height must be > 0");
+      // MS_LOGE("Interp height must be > 0");
       return RET_ERROR;
     }
     attr->newHeight = height;
@@ -37,7 +40,7 @@ STATUS CaffeInterpParser::Parse(const caffe::LayerParameter &proto, const caffe:
   if (interpParam.has_width()) {
     width = interpParam.width();
     if (width < 0) {
-      //MS_LOGE("Interp width must be > 0");
+      // MS_LOGE("Interp width must be > 0");
       return RET_ERROR;
     }
     attr->newWidth = width;

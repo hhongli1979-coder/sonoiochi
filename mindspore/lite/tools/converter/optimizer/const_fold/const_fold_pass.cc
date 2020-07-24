@@ -14,9 +14,10 @@
  * limitations under the License.
  */
 
-#include "const_fold_pass.h"
+#include "tools/converter/optimizer/const_fold/const_fold_pass.h"
 #include "utils/log_adapter.h"
 #include "converter/common/graph_util.h"
+#include <vector>
 
 namespace mindspore {
 namespace lite {

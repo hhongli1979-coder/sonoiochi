@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/caffe/caffe_innerproduct_parser.h"
 
 namespace mindspore {
@@ -24,14 +25,14 @@ STATUS CaffeInnerProductParser::Parse(const caffe::LayerParameter &proto, const 
   std::unique_ptr<schema::FullConnectionT> attr(new schema::FullConnectionT());
 
   if (!innerProductParam.has_num_output()) {
-    //MS_LOGE("InnerProduct Parse num_output for %s failed.", proto.name().c_str());
+    // MS_LOGE("InnerProduct Parse num_output for %s failed.", proto.name().c_str());
     return RET_ERROR;
   }
 
   if (innerProductParam.axis() == 1) {
     attr->axis = 1;
   } else {
-    //MS_LOGE("InnerProduct Parse axis only support default 1, but actually %d.", innerProductParam.axis());
+    // MS_LOGE("InnerProduct Parse axis only support default 1, but actually %d.", innerProductParam.axis());
     return RET_ERROR;
   }
 
@@ -41,14 +42,14 @@ STATUS CaffeInnerProductParser::Parse(const caffe::LayerParameter &proto, const 
 
   // parse weight
   if (weight.blobs_size() == 0) {
-    //MS_LOGE("InnerProduct No filter data in layer %s", weight.name().c_str());
+    // MS_LOGE("InnerProduct No filter data in layer %s", weight.name().c_str());
     return RET_ERROR;
   }
 
   // parse filter
   auto filter = ConvertWeight(weight.blobs(0));
   if (filter == nullptr) {
-    //MS_LOGE("InnerProduct parse weight for layer %s failed", weight.name().c_str());
+    // MS_LOGE("InnerProduct parse weight for layer %s failed", weight.name().c_str());
     return RET_ERROR;
   }
   weightVec->push_back(filter);
@@ -57,7 +58,7 @@ STATUS CaffeInnerProductParser::Parse(const caffe::LayerParameter &proto, const 
   if (innerProductParam.bias_term() && weight.blobs_size() > 1) {
     auto bias = ConvertWeight(weight.blobs(1));
     if (bias == nullptr) {
-      //MS_LOGE("InnerProduct parse bias for layer %s failed", weight.name().c_str());
+      // MS_LOGE("InnerProduct parse bias for layer %s failed", weight.name().c_str());
       return RET_ERROR;
     }
     weightVec->push_back(bias);
