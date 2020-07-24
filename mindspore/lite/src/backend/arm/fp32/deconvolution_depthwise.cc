@@ -43,7 +43,7 @@ int DeconvolutionDepthwiseCPUKernel::Init() {
   InitParam();
   // init sliding window param
   sliding = new SlidingWindowParam;
-  InitSlidingParam(sliding, conv_param_);
+  InitSlidingParam(sliding, conv_param_, C4NUM);
 
   // conv base init
   ConvolutionBaseCPUKernel::Init();

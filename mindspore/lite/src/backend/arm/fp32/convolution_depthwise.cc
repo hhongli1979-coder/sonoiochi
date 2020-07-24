@@ -33,7 +33,7 @@ int ConvolutionDepthwiseCPUKernel::Init() {
 
   // init sliding window param
   sliding = new SlidingWindowParam;
-  InitSlidingParam(sliding, conv_param_);
+  InitSlidingParam(sliding, conv_param_, C4NUM);
 
   // pack input function: convert_func_
   auto input_tensor = inputs_[kInputIndex];
