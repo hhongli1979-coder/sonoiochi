@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "mindspore/lite/schema/inner/model_generated.h"
-#include "mindspore/lite/tools/converter/primitive_t_value.h"
+#include "mindspore/lite/src/ir/primitive_t_value.h"
 #include <memory>
 #include "mindspore/ccsrc/utils/utils.h"
 #include "conv_biasadd_fusion.h"

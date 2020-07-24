@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "mindspore/lite/tools/converter/primitive_t_value.h"
+#include "mindspore/lite/src/ir/primitive_t_value.h"
 #include "utils.h"
 #include "frontend/operator/ops.h"
 
