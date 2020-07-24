@@ -18,6 +18,9 @@
 #define MINDSPORE_LITE_SRC_LITE_KERNEL_H_
 #include <vector>
 #include <string>
+#ifdef ENABLE_FP16
+#include <arm_neon.h>
+#endif
 #include "src/backend/arm/opclib/op_base.h"
 #include "backend/kernel_compiler/kernel.h"
 #include "include/context.h"

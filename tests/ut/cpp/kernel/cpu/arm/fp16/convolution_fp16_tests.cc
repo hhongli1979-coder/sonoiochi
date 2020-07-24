@@ -91,6 +91,8 @@ TEST_F(TestConvolutionFp16, ConvTest1) {
   int kernel_plane = k_h * k_w;
   int in_batch = conv_param->input_batch_;
   int in_channel = conv_param->input_channel_;
+  int i_h = conv_param->input_h_;
+  int i_w = conv_param->input_w_;
   int out_channel = conv_param->output_channel_;
   int ic4 = UP_DIV(in_channel, C4NUM);
   int oc8 = UP_DIV(out_channel, C8NUM);
@@ -141,6 +143,8 @@ TEST_F(TestConvolutionFp16, ConvTest1) {
   for (int i = 0; i < input_ele_size; i++) {
     fp16_input_data[i] = (float16_t)input_data[i];
   }
+  float16_t nhwc4_input_data[i_h * i_w * ic4 * C4NUM];
+  PackNHWCToNHWC4Fp32(fp16_input_data, nhwc4_input_data, 1, i_h * i_w, in_channel);
 
   std::cout << "==============fp16 input data===========" << std::endl;
   for (int i = 0; i < 20; i++) {
@@ -168,13 +172,13 @@ TEST_F(TestConvolutionFp16, ConvTest1) {
   uint64_t time_avg = 0;
   // warmup
   for (int i = 0; i < 3; i++) {
-    ConvFp16(fp16_input_data, packed_input, packed_weight, bias_data, tmp_output_block, output_data, 0, conv_param);
+    ConvFp16(nhwc4_input_data, packed_input, packed_weight, bias_data, tmp_output_block, output_data, 0, conv_param);
   }
 
   int loop_count = 100;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
-    ConvFp16(fp16_input_data, packed_input, packed_weight, bias_data, tmp_output_block, output_data, 0, conv_param);
+    ConvFp16(nhwc4_input_data, packed_input, packed_weight, bias_data, tmp_output_block, output_data, 0, conv_param);
   }
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;

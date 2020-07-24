@@ -92,31 +92,31 @@ void IndirectGemmFp32(float *output, const float *input, const float *weight, co
 void IndirectGemmFp32_8x8(float *output, const float *input, const float *weight, const float *bias, size_t step,
                           size_t ic4, size_t output_channel, size_t offset, size_t mode, size_t writeC4, size_t relu,
                           size_t relu6) {
-  int tile_num = 8;
+  int oc4 = UP_DIV(output_channel, C4NUM);
   if (mode && writeC4) {
-    for (int i = 0; i < tile_num; i++) {
+    for (int i = 0; i < TILE_NUM; i++) {
       int input_tile_offset = i * C4NUM;
-      int output_tile_offset = i * output_channel * 16;
+      int output_tile_offset = i * oc4 * C4NUM * step;
       for (int j = 0; j < output_channel; j++) {
         int oc4_block = j / 4;
         int oc4_res = j % 4;
         int oc8_block = oc4_block / 2;
         int oc8_res = oc4_block % 2;
-        int weight_oc_offset = oc8_block * 16 * ic4 * C4NUM * 8 + oc8_res * 4 + oc4_res;
-        int out_oc_offset = output_tile_offset + oc4_block * 16 * C4NUM + oc4_res;
+        int weight_oc_offset = oc8_block * step * ic4 * C4NUM * C8NUM + oc8_res * C4NUM + oc4_res;
+        int out_oc_offset = output_tile_offset + oc4_block * step * C4NUM + oc4_res;
 
         for (int n = 0; n < step; n++) {
-          int input_kw_offset = input_tile_offset + n * ic4 * C4NUM * tile_num;
-          int weight_kw_offset = weight_oc_offset + n * ic4 * C4NUM * 8;
+          int input_kw_offset = input_tile_offset + n * ic4 * C4NUM * TILE_NUM;
+          int weight_kw_offset = weight_oc_offset + n * ic4 * C4NUM * C8NUM;
           int output_kw_offset = out_oc_offset + n * C4NUM;
           float acc = 0;
 
           for (int k = 0; k < ic4; k++) {
-            int input_ic4_offset = input_kw_offset + k * tile_num * C4NUM;
-            int weight_ic4_offset = weight_kw_offset + k * C4NUM * 8;
+            int input_ic4_offset = input_kw_offset + k * TILE_NUM * C4NUM;
+            int weight_ic4_offset = weight_kw_offset + k * C4NUM * C8NUM;
             for (int m = 0; m < 4; m++) {
               int input_ic_offset = input_ic4_offset + m;
-              int weight_ic_offset = weight_ic4_offset + m * 8;
+              int weight_ic_offset = weight_ic4_offset + m * C8NUM;
               acc += (weight + weight_ic_offset)[0] * (input + input_ic_offset)[0];
             }
           }
@@ -125,7 +125,7 @@ void IndirectGemmFp32_8x8(float *output, const float *input, const float *weight
       }
     }
   } else if (mode) {
-    IndirectGemmFp32_Comm(output, input, weight, ic4, 8, output_channel, offset);
+    IndirectGemmFp32_Comm(output, input, weight, ic4, C8NUM, output_channel, offset);
   } else {
     IndirectGemmFp32(output, input, weight, bias, step, ic4, output_channel, offset, relu, relu6);
   }

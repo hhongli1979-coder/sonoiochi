@@ -81,10 +81,9 @@ int Convolution3x3FP16CPUKernel::InitWeightBias() {
 
 int Convolution3x3FP16CPUKernel::InitTmpBuffer() {
   int tile_num = 16;
+  int k_plane = 36;
   int iC4 = UP_DIV(conv_param_->input_channel_, C4NUM);
   int oC8 = UP_DIV(conv_param_->output_channel_, C8NUM);
-  // todo
-  int k_plane = 36;
   size_t tile_buffer_size = thread_count_ * tile_num * k_plane * iC4 * C4NUM * sizeof(float16_t);
   tile_buffer_ = reinterpret_cast<float16_t *>(malloc(tile_buffer_size));
   if (tile_buffer_ == nullptr) {

@@ -35,10 +35,6 @@ void ChooseMatrixG(Matrix *matrix_g, Matrix *matrix_gt) {
   int k = matrix_g->GetK();
   auto matrix_g_data = reinterpret_cast<float *>(matrix_g->GetData());
   auto matrix_gt_data = reinterpret_cast<float *>(matrix_gt->GetData());
-//  int m = matrix_g->m_;
-//  int k = matrix_g->k_;
-//  auto matrix_g_data = reinterpret_cast<float *>(matrix_g->data_);
-//  auto matrix_gt_data = reinterpret_cast<float *>(matrix_gt->data_);
   // m represents input unit, only 4 or 8 can be accepted for input unit.
   // k represents kernel unit, varies from 2 to 7.
   if (m == 4 && k == 2) {
