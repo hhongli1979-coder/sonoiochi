@@ -350,9 +350,7 @@ int WeightFormatPass::NonQuantDataFormatTrans(GraphNode *graphNode) {
     } else if (weightTensor->format == Format_KHWC) {
       status = RET_OK;
     } else if (weightTensor->format == Format_CHWK) {
-      MS_LOG(ERROR) << "Unsupported weightTensor format todo: " << weightTensor->format;
-      return -1;
-      // status = TransFilterFormat<float>(weightTensor.get(), kCHWK2KHWC);
+      status = TransFilterFormat<float>(weightTensor.get(), kCHWK2KHWC);
     } else {
       MS_LOG(ERROR) << "Unsupported weightTensor format: " << weightTensor->format;
       return -1;
@@ -371,9 +369,7 @@ int WeightFormatPass::NonQuantDataFormatTrans(GraphNode *graphNode) {
     } else if (weightTensor->format == Format_KCHW) {
       status = TransFilterFormat<float>(weightTensor.get(), kKCHW2KHWC);
     } else if (weightTensor->format == Format_CHWK) {
-      MS_LOG(ERROR) << "Unsupported weightTensor format todo: " << weightTensor->format;
-      return -1;
-      // status = TransFilterFormat<float>(weightTensor.get(), kCHWK2KHWC);
+      status = TransFilterFormat<float>(weightTensor.get(), kCHWK2KHWC);
     } else {
       MS_LOG(ERROR) << "Unsupported weightTensor format: " << weightTensor->format;
       return -1;
