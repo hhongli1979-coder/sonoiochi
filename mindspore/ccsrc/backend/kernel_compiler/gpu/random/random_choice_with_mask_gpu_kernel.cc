@@ -21,6 +21,6 @@ namespace kernel {
 MS_REG_GPU_KERNEL_TWO(
   RandomChoiceWithMask,
   KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeBool),
-  RandomChoiceWithMaskGpuKernel, int, bool)
+  RandomChoiceWithMaskGpuKernel, bool, int)
 }
 }  // namespace mindspore
