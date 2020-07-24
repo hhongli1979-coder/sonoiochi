@@ -20,10 +20,13 @@
 #include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
+#include "include/errorcode.h"
 #include "src/backend/arm/opclib/op_base.h"
 #include "src/backend/arm/opclib/winograd_transform.h"
 #include "src/backend/arm/base/convolution_base.h"
 #include "src/backend/arm/base/layout_transform.h"
+#include "mindspore/lite/src/backend/arm/opclib/fp32/conv.h"
+#include "mindspore/lite/src/backend/arm/opclib/fp32/common_func.h"
 
 namespace mindspore::kernel {
 class Convolution1x1CPUKernel : public ConvolutionBaseCPUKernel {
@@ -45,21 +48,20 @@ class Convolution1x1CPUKernel : public ConvolutionBaseCPUKernel {
   int InitConv1x1BiasWeight();
   void InitConv1x1MatmulParam();
   void Pre1x1Trans(float *src_input, float *src_output);
-  void InitInputBuf(float *src_in, float **c4_buf);
 
  private:
   StrassenMatMulParameter *matmul_param_ = nullptr;
   bool pre_trans_input_ = false;
-  bool input_c4_ = false;
   int thread_count_ = 0;
   int thread_hw_count_ = 0;
   int thread_hw_stride_ = 0;
   int thread_oc4_count_ = 0;
-  int thread_oc4_stride_ = 0;
+  int thread_oc_stride_ = 0;
   float *bias_ptr_ = nullptr;
   float *weight_ptr_ = nullptr;
-  float *in_c4_buf_ = nullptr;
   float *tmp_ptr_ = nullptr;
+  float *c4_input_ = nullptr;
+  float *c4_output_ = nullptr;
   float *input_ptr_ = nullptr;
   float *output_ptr_ = nullptr;
 };

@@ -754,12 +754,12 @@ int Conv1x1TestInit1(std::vector<tensor::Tensor *> *inputs_, std::vector<tensor:
   inputs_->push_back(bias_t);
 
   tensor::Tensor *out_t =
-    new tensor::Tensor(kNumberTypeFloat, {1, 3, 3, 2}, schema::Format_NHWC, static_cast<schema::NodeType>(1));
+    new tensor::Tensor(kNumberTypeFloat, {1, 2, 3, 3}, schema::Format_NHWC, static_cast<schema::NodeType>(1));
   out_t->MallocData();
   outputs_->push_back(out_t);
 
-  *correct = (float *)malloc(out_t->ElementsNum() * sizeof(float)); /* nc4hw4 */
-  float co[] = {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1.3731456, 1.6877825, 12.427691, 2, 2, 2};
+  *correct = (float *)malloc(out_t->ElementsNum() * sizeof(float));
+  float co[] = {2., 2., 2., 2., 2., 2., 2., 2., 2., 2., 2., 2., 1.3731456, 1.6877825, 12.427691, 2., 2., 2.};
   memcpy(*correct, co, out_t->ElementsNum() * sizeof(float));
 
   conv_param->kernel_h_ = conv_param->kernel_w_ = 1;
@@ -785,7 +785,7 @@ TEST_F(TestConvolutionFp32, Conv1x1Test1) {
   conv1x1->Init();
   conv1x1->Run();
 
-  EXPECT_EQ(0, lite::CompareOutputData((float *)outputs_[0]->Data(), correct, total_size));
+  CompareOutputData((float *)outputs_[0]->Data(), correct, total_size, 0.0001);
 }
 
 int Conv1x1TestInit2(std::vector<tensor::Tensor *> *inputs_, std::vector<tensor::Tensor *> *outputs_,
@@ -813,7 +813,7 @@ int Conv1x1TestInit2(std::vector<tensor::Tensor *> *inputs_, std::vector<tensor:
     new tensor::Tensor(kNumberTypeFloat, {40}, schema::Format_NHWC, static_cast<schema::NodeType>(1));
   bias_t->MallocData();
   std::string bias_path = "./conv1x1fp32_bias1_nhwc.bin";
-  auto bias = reinterpret_cast<float *>(mindspore::lite::ReadFile(bias_path.c_str(), &buffer_size));
+  auto bias = mindspore::lite::ReadFile(bias_path.c_str(), &buffer_size);
   memcpy(bias_t->Data(), bias, buffer_size);
   inputs_->push_back(bias_t);
 
@@ -822,10 +822,10 @@ int Conv1x1TestInit2(std::vector<tensor::Tensor *> *inputs_, std::vector<tensor:
   out_t->MallocData();
   outputs_->push_back(out_t);
 
-  *correct = (float *)malloc(out_t->ElementsNum() * sizeof(float)); /* nc4hw4 */
   std::string out_path = "./conv1x1fp32_output1_nhwc.bin";
-  auto out_nhwc = reinterpret_cast<float *>(mindspore::lite::ReadFile(out_path.c_str(), &buffer_size));
-  memcpy(correct, out_nhwc, out_t->ElementsNum() * sizeof(float));
+  auto out_nhwc = mindspore::lite::ReadFile(out_path.c_str(), &buffer_size);
+  *correct = (float *)malloc(buffer_size);
+  memcpy(*correct, out_nhwc, buffer_size);
 
   conv_param->kernel_h_ = conv_param->kernel_w_ = 1;
   conv_param->stride_h_ = conv_param->stride_w_ = 1;
@@ -841,16 +841,16 @@ TEST_F(TestConvolutionFp32, Conv1x1Test2) {
   std::vector<tensor::Tensor *> outputs_;
   auto conv_param = new ConvParameter();
   lite::Context *ctx = new lite::Context();
-  ctx->threadNum = 4;
+  ctx->threadNum = 2;
   float *correct;
   int total_size = Conv1x1TestInit2(&inputs_, &outputs_, conv_param, &correct);
   kernel::Convolution1x1CPUKernel *conv1x1 =
     new kernel::Convolution1x1CPUKernel((OpParameter *)conv_param, inputs_, outputs_, ctx);
 
-  CfgThreadPool(2);
+  CfgThreadPool(4);
   conv1x1->Init();
   conv1x1->Run();
-  EXPECT_EQ(0, lite::CompareOutputData((float *)outputs_[0]->Data(), correct, total_size));
+  CompareOutputData((float *)outputs_[0]->Data(), correct, total_size, 0.0001);
 
   /* running warm up */
   for (int i = 0; i < 3; i++) {
@@ -909,45 +909,35 @@ TEST_F(TestConvolutionFp32, PostConvFuncTest1) {
                 -8.344107,  0,          0,          0,          -3.792715,  0,           0,         0,
                 -7.0394287, 0,          0,          0,          -2.7693212, 0,           0,         0};
   float bias[] = {0.7429814, 0.4863214, 0.9888875, 0.19727881, 0.009881007, 0, 0, 0};
-  float corr_no[] = {-8.646674,   -5.3524485,  8.56133,   -1.2702886, -4.7133026, 1.2270198,   17.954533,  11.086085,
-                     -0.11849791, -3.9182835,  11.90631,  0.3088621,  -4.530405,  -0.47735345, -3.7422307, -7.379536,
-                     -5.419181,   -0.14518678, -8.15199,  9.464027,   14.387108,  8.693133,    8.080041,   -0.30434704,
-                     2.8319538,   7.177942,    -4.409286, 12.194644,  -8.511095,  -5.110127,   -4.992582,  -0.31387085,
-                     -2.6201365,  0,           0,         0,          -7.2591906, 0,           0,          0,
-                     11.196218,   0,           0,         0,          -3.4496975, 0,           0,          0,
-                     -8.334226,   0,           0,         0,          -3.782834,  0,           0,          0,
-                     -7.0295477,  0,           0,         0,          -2.7594402, 0,           0,          0};
-  float out[64];
-  memcpy(out, in, 64 * 4);
-  PostConvFuncFp32C4(out, bias, 2, 8, false, false);
-  EXPECT_EQ(0, lite::CompareOutputData(out, corr_no, 64));
+  float out[40] = {0};
 
-  float corr_relu[] = {
-    0, 0,         8.56133, 0, 0, 1.2270198, 17.954533, 11.086085, 0,        0,        11.90631, 0.3088621, 0,
-    0, 0,         0,       0, 0, 0,         9.464027,  14.387108, 8.693133, 8.080041, 0,        2.8319538, 7.177942,
-    0, 12.194644, 0,       0, 0, 0,         0,         0,         0,        0,        0,        0,         0,
-    0, 11.196218, 0,       0, 0, 0,         0,         0,         0,        0,        0,        0,         0,
-    0, 0,         0,       0, 0, 0,         0,         0,         0,        0,        0,        0};
-  memcpy(out, in, 64 * 4);
-  PostConvFuncFp32C4(out, bias, 2, 8, true, false);
-  EXPECT_EQ(0, lite::CompareOutputData(out, corr_relu, 64));
+  float no[] = {-8.646674,   -5.3524485, 8.56133,     -1.2702886, -2.6201365,  -4.7133026,  1.2270198,   17.954533,
+                11.086085,   -7.2591906, -0.11849791, -3.9182835, 11.90631,    0.3088621,   11.196218,   -4.530405,
+                -0.47735345, -3.7422307, -7.379536,   -3.4496975, -5.419181,   -0.14518678, -8.15199,    9.464027,
+                -8.334226,   14.387108,  8.693133,    8.080041,   -0.30434704, -3.782834,   2.8319538,   7.177942,
+                -4.409286,   12.194644,  -7.0295477,  -8.511095,  -5.110127,   -4.992582,   -0.31387085, -2.7594402};
+  PostConvFuncFp32(in, out, bias, 5, 8, 5, false, false);
+  CompareOutputData(out, no, 40, 0.0001);
 
-  float corr_relu6[] = {0, 0, 6,         0, 0, 1.2270198, 6, 6, 0, 0, 6, 0.3088621, 0, 0, 0, 0, 0, 0, 0, 6, 6, 6,
-                        6, 0, 2.8319538, 6, 0, 6,         0, 0, 0, 0, 0, 0,         0, 0, 0, 0, 0, 0, 6, 0, 0, 0,
-                        0, 0, 0,         0, 0, 0,         0, 0, 0, 0, 0, 0,         0, 0, 0, 0, 0, 0, 0, 0};
-  memcpy(out, in, 64 * 4);
-  PostConvFuncFp32C4(out, bias, 2, 8, false, true);
-  EXPECT_EQ(0, lite::CompareOutputData(out, corr_relu6, 64));
+  float relu[] = {0,         0,        8.56133,  0,         0,         0,         1.2270198, 17.954533, 11.086085, 0,
+                  0,         0,        11.90631, 0.3088621, 11.196218, 0,         0,         0,         0,         0,
+                  0,         0,        0,        9.464027,  0,         14.387108, 8.693133,  8.080041,  0,         0,
+                  2.8319538, 7.177942, 0,        12.194644, 0,         0,         0,         0,         0,         0};
+  PostConvFuncFp32(in, out, bias, 5, 8, 5, true, false);
+  CompareOutputData(out, relu, 40, 0.0001);
 
-  float corr_nob_relu[] = {
-    0, 0, 7.5724425, 0, 0, 0.7406984, 16.965645, 10.888806, 0,        0, 10.917422, 0.11158327, 0,          0,
-    0, 0, 0,         0, 0, 9.266748,  13.644127, 8.206812,  7.091153, 0, 2.0889723, 6.6916203,  0,          11.997365,
-    0, 0, 0,         0, 0, 0,         0,         0,         0,        0, 0,         0,          11.1863365, 0,
-    0, 0, 0,         0, 0, 0,         0,         0,         0,        0, 0,         0,          0,          0,
-    0, 0, 0,         0, 0, 0,         0,         0};
-  memcpy(out, in, 64 * 4);
-  PostConvFuncFp32C4(out, nullptr, 2, 8, true, false);
-  EXPECT_EQ(0, lite::CompareOutputData(out, corr_nob_relu, 64));
+  float corr_relu6[] = {0, 0, 6, 0, 0, 0, 1.2270198, 6, 6, 0, 0,         0, 6, 0.3088621, 6, 0, 0, 0, 0, 0,
+                        0, 0, 0, 6, 0, 6, 6,         6, 0, 0, 2.8319538, 6, 0, 6,         0, 0, 0, 0, 0, 0};
+  PostConvFuncFp32(in, out, bias, 5, 8, 5, false, true);
+  CompareOutputData(out, corr_relu6, 40, 0.0001);
+
+  float nob_relu[] = {0,         0,         7.5724425, 0,        0,         0,          0.7406984,  16.965645,
+                      10.888806, 0,         0,         0,        10.917422, 0.11158327, 11.1863365, 0,
+                      0,         0,         0,         0,        0,         0,          0,          9.266748,
+                      0,         13.644127, 8.206812,  7.091153, 0,         0,          2.0889723,  6.6916203,
+                      0,         11.997365, 0,         0,        0,         0,          0,          0};
+  PostConvFuncFp32(in, out, nullptr, 5, 8, 5, true, false);
+  CompareOutputData(out, nob_relu, 40, 0.0001);
 }
 
 TEST_F(TestConvolutionFp32, PostConvFuncTest2) {
@@ -960,23 +950,25 @@ TEST_F(TestConvolutionFp32, PostConvFuncTest2) {
                 -8.344107,  0,          0,          0,          -3.792715,  0,           0,         0,
                 -7.0394287, 0,          0,          0,          -2.7693212, 0,           0,         0};
   float bias[] = {0.7429814, 0.4863214, 0.9888875, 0.19727881, 0.009881007, 0, 0, 0};
-  float corr_no[] = {-8.646674,   -5.3524485,  8.56133,   -1.2702886, -4.7133026, 1.2270198,   17.954533,  11.086085,
-                     -0.11849791, -3.9182835,  11.90631,  0.3088621,  -4.530405,  -0.47735345, -3.7422307, -7.379536,
-                     -5.419181,   -0.14518678, -8.15199,  9.464027,   14.387108,  8.693133,    8.080041,   -0.30434704,
-                     2.8319538,   7.177942,    -4.409286, 12.194644,  -8.511095,  -5.110127,   -4.992582,  -0.31387085,
-                     -2.6201365,  0,           0,         0,          -7.2591906, 0,           0,          0,
-                     11.196218,   0,           0,         0,          -3.4496975, 0,           0,          0,
-                     -8.334226,   0,           0,         0,          -3.782834,  0,           0,          0,
-                     -7.0295477,  0,           0,         0,          -2.7594402, 0,           0,          0};
+  float corr[] = {-8.646674,   -5.3524485, 8.56133,     -1.2702886, -2.6201365,  -4.7133026,  1.2270198,   17.954533,
+                  11.086085,   -7.2591906, -0.11849791, -3.9182835, 11.90631,    0.3088621,   11.196218,   -4.530405,
+                  -0.47735345, -3.7422307, -7.379536,   -3.4496975, -5.419181,   -0.14518678, -8.15199,    9.464027,
+                  -8.334226,   14.387108,  8.693133,    8.080041,   -0.30434704, -3.782834,   2.8319538,   7.177942,
+                  -4.409286,   12.194644,  -7.0295477,  -8.511095,  -5.110127,   -4.992582,   -0.31387085, -2.7594402};
+  float out[40] = {0};
 
   int thread_count_ = 2;
-  int thread_oc4_stride_ = UP_DIV(2, thread_count_);
+  int thread_oc4_stride_ = 1;
+  int output_channel = 5;
+  int plane_size = 8;
+
   for (int i = 0; i < thread_count_; i++) {
-    int cur_oc4 = MSMIN(thread_oc4_stride_, 2 - i * thread_oc4_stride_);
-    if (cur_oc4 <= 0) break;
-    PostConvFuncFp32C4(in + 8 * C4NUM * thread_oc4_stride_ * i, bias + 4 * i * thread_oc4_stride_, cur_oc4, 8, false,
-                       false);
+    int cur_oc = MSMIN(thread_oc4_stride_ * 4, output_channel - i * thread_oc4_stride_ * 4);
+    if (cur_oc <= 0) break;
+    PostConvFuncFp32(in + thread_oc4_stride_ * i * 8 * 4, out + i * i * thread_oc4_stride_ * 4,
+                     bias + i * thread_oc4_stride_ * 4, cur_oc, plane_size, output_channel, false, false);
   }
-  EXPECT_EQ(0, lite::CompareOutputData(in, corr_no, 64));
+
+  CompareOutputData(out, corr, 40, 0.0001);
 }
 }  // namespace mindspore

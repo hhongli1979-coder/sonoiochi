@@ -17,36 +17,6 @@
 #include "src/backend/arm/opclib/common_func.h"
 
 #ifndef ENABLE_ARM
-void MatrixAdd(const float *a_ptr, const float *b_ptr, float *dst, size_t a_stride, size_t b_stride, size_t c_stride,
-               size_t row, size_t col) {
-  for (int r = 0; r < row; r++) {
-    for (int c = 0; c < col; c++) {
-      int a_index = c * a_stride + r * C4NUM;
-      int b_index = c * b_stride + r * C4NUM;
-      int c_index = c * c_stride + r * C4NUM;
-      for (int i = 0; i < C4NUM; i++) {
-        dst[c_index + i] = a_ptr[a_index + i] + b_ptr[b_index + i];
-      }
-    }
-  }
-  return;
-}
-
-void MatrixSub(const float *a_ptr, const float *b_ptr, float *dst, size_t a_stride, size_t b_stride, size_t c_stride,
-               size_t row, size_t col) {
-  for (int r = 0; r < row; r++) {
-    for (int c = 0; c < col; c++) {
-      int a_index = c * a_stride + r * C4NUM;
-      int b_index = c * b_stride + r * C4NUM;
-      int c_index = c * c_stride + r * C4NUM;
-      for (int i = 0; i < C4NUM; i++) {
-        dst[c_index + i] = a_ptr[a_index + i] - b_ptr[b_index + i];
-      }
-    }
-  }
-  return;
-}
-
 void IndirectGemmFp32(float *output, const float *input, const float *weight, const float *bias, size_t step, int ic4,
                       int output_channel, size_t offset, size_t relu, size_t relu6) {
   for (int i = 0; i < TILE_NUM; i++) {
@@ -152,59 +122,6 @@ void Relu6Fp32(float *data, int ele_num) {
       // do nothing
     }
   }
-}
-
-void PostConvFuncFp32C4(float *out_ptr, const float *bias_ptr, size_t output_channel, size_t plan_size, bool is_relu,
-                        bool is_relu6) {
-  size_t oc4 = UP_ROUND(output_channel, C4NUM);
-#ifndef ENABLE_ARM64
-  for (int oc = 0; oc < oc4; oc++) {
-    for (int hw = 0; hw < plan_size; hw++) {
-      float *out = out_ptr + oc * plan_size * C4NUM + hw * C4NUM;
-      for (int i = 0; i < 4; i++) {
-        if (bias_ptr != nullptr) {
-          out[i] = out[i] + bias_ptr[i + oc * C4NUM];
-        }
-        out[i] = (is_relu) ? (MSMAX(0, out[i])) : (out[i]);
-        out[i] = (is_relu6) ? (MSMIN(6, MSMAX(0, out[i]))) : (out[i]);
-      }
-    }
-  }
-#else
-  if (bias_ptr != nullptr) {
-    if (is_relu) {
-      BiasAddRelu(bias_ptr, out_ptr, oc4, plan_size);
-    } else if (is_relu6) {
-      BiasAddRelu6(bias_ptr, out_ptr, oc4, plan_size);
-    } else {
-      BiasAdd(bias_ptr, out_ptr, oc4, plan_size);
-    }
-  } else {
-    if (is_relu) {
-      Relu(out_ptr, oc4 * plan_size);
-    } else if (is_relu6) {
-      Relu6(out_ptr, oc4 * plan_size);
-    } else {
-      // do nothing
-    }
-  }
-#endif
-  return;
-}
-
-void MatrixMultiAdd(float *c11, float *c12, float *c21, float *c22, float *x_ptr, size_t row, size_t col,
-                    size_t c_stride, size_t x_stride) {
-  /* U2 = P1 + P6 */
-  MatrixAdd(x_ptr, c12, c12, x_stride, c_stride, c_stride, row, col);
-  /* U3 = U2 + P7 */
-  MatrixAdd(c12, c21, c21, c_stride, c_stride, c_stride, row, col);
-  /* U4 = U2 + P5 */
-  MatrixAdd(c12, c22, c12, c_stride, c_stride, c_stride, row, col);
-  /* U7 = U3 + P5 */
-  MatrixAdd(c21, c22, c22, c_stride, c_stride, c_stride, row, col);
-  /* U5 = U4 + P3 */
-  MatrixAdd(c12, c11, c12, c_stride, c_stride, c_stride, row, col);
-  return;
 }
 
 void IndirectGemmFp32_Comm(float *output, const float *input, const float *weight, size_t ic4, size_t hw, size_t oc,

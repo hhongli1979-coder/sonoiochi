@@ -38,10 +38,11 @@ int DeConvFp32(const float *input, const float *weight, float *output, float *tm
   return StrassenMatmul(input, weight, output, &matmul_param, FP32_STRASSEN_MAX_RECURSION, 0, tmp_buffer);
 }
 
-int DeConvPostFp32(const float *src, float *dst, const float *bias, int oc4, int input_plane, int kernel_plane,
-                   int output_plane, ConvParameter *conv_param) {
+int DeConvPostFp32(const float *src, float *tmp_c4, float *dst, const float *bias, int output_channel, int input_plane,
+                   int kernel_plane, int output_plane, ConvParameter *conv_param) {
+  int oc4 = UP_DIV(output_channel, C4NUM);
   for (int c = 0; c < oc4; c++) {
-    float *dst_ptr = dst + c * output_plane * C4NUM;
+    float *dst_ptr = tmp_c4 + c * output_plane * C4NUM;
     const float *src_ptr = src + c * input_plane * kernel_plane * C4NUM;
     memset(dst_ptr, 0, output_plane * C4NUM * sizeof(float));
 
@@ -70,6 +71,7 @@ int DeConvPostFp32(const float *src, float *dst, const float *bias, int oc4, int
     }       /*ih*/
   }         /*oc4*/
 
-  PostConvFuncFp32C4(dst, bias, oc4, output_plane, conv_param->is_relu_, conv_param->is_relu6_);
+  PostConvFuncFp32(tmp_c4, dst, bias, output_channel, output_plane, conv_param->output_channel_, conv_param->is_relu_,
+                   conv_param->is_relu6_);
   return OPCLIB_OK;
 }

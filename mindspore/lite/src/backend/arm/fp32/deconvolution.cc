@@ -15,6 +15,7 @@
  */
 
 #include "src/backend/arm/fp32/deconvolution.h"
+#include "src/runtime/runtime_api.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -41,6 +42,14 @@ DeConvolutionCPUKernel::~DeConvolutionCPUKernel() {
   if (tmp_buffer_ != nullptr) {
     free(tmp_buffer_);
     tmp_buffer_ = nullptr;
+  }
+  if (c4_input_ != nullptr) {
+    free(c4_input_);
+    c4_input_ = nullptr;
+  }
+  if (c4_output_ != nullptr) {
+    free(c4_output_);
+    c4_output_ = nullptr;
   }
   return;
 }
@@ -74,16 +83,6 @@ int DeConvolutionCPUKernel::InitWeightBias() {
   return RET_OK;
 }
 
-void DeConvolutionCPUKernel::InitInputBuf(float *src_in, float **c4_buf) {
-  if (input_c4_) {
-    *c4_buf = src_in;
-  } else {
-    PackNHWCToNC4HW4Fp32(src_in, *c4_buf, conv_param_->input_batch_, conv_param_->input_h_ * conv_param_->input_w_,
-                         conv_param_->input_channel_);
-  }
-  return;
-}
-
 int DeConvolutionCPUKernel::InitParam() {
   matmul_param_ = new StrassenMatMulParameter();
   matmul_param_->row_ = conv_param_->input_h_ * conv_param_->input_w_;
@@ -96,8 +95,8 @@ int DeConvolutionCPUKernel::InitParam() {
   thread_hw_count_ = MSMIN(opParameter->thread_num_, matmul_param_->row_);
   thread_hw_stride_ = UP_DIV(matmul_param_->row_, thread_hw_count_);
 
-  thread_co_count_ = MSMIN(opParameter->thread_num_, UP_DIV(conv_param_->output_channel_, C4NUM));
-  thread_co_stride_ = UP_DIV(UP_DIV(conv_param_->output_channel_, C4NUM), thread_co_count_);
+  thread_co4_count_ = MSMIN(opParameter->thread_num_, UP_DIV(conv_param_->output_channel_, C4NUM));
+  thread_co_stride_ = UP_DIV(UP_DIV(conv_param_->output_channel_, C4NUM), thread_co4_count_) * C4NUM;
 
   tmp_buffer_ = (float *)(malloc(matmul_param_->a_stride_ * matmul_param_->deep_ * C4NUM * sizeof(float)));
   if (tmp_buffer_ == nullptr) {
@@ -111,21 +110,38 @@ int DeConvolutionCPUKernel::InitParam() {
     return RET_ERROR;
   }
 
-  outputs_[0]->SetFormat(schema::Format_NC4HW4);
-  input_c4_ = (inputs_[0]->GetFormat() == schema::Format_NC4HW4);
-  if (input_c4_ == false) {
-    size_t c4_size = conv_param_->input_batch_ * conv_param_->input_h_ * conv_param_->input_w_ *
-                     UP_ROUND(conv_param_->input_channel_, C4NUM);
-    in_c4_buf_ = reinterpret_cast<float *>(malloc(c4_size * sizeof(float)));
-    if (in_c4_buf_ == nullptr) {
-      MS_LOG(ERROR) << "Conv1x1 Malloc in_c4_buf_ error!";
-      return RET_NULL_PTR;
-    }
-    memset(in_c4_buf_, 0, c4_size * sizeof(float));
+  c4_input_ = (float *)malloc(inputs_[0]->ElementsNum() / conv_param_->input_batch_ * sizeof(float));
+  if (c4_input_ == nullptr) {
+    MS_LOG(ERROR) << "Conv1x1 Malloc c4_input_ error!";
+    return RET_NULL_PTR;
+  }
+
+  c4_output_ = (float *)malloc(outputs_[0]->ElementsNum() / conv_param_->output_batch_ * sizeof(float));
+  if (c4_output_ == nullptr) {
+    MS_LOG(ERROR) << "Conv1x1 Malloc c4_output_ error!";
+    return RET_NULL_PTR;
   }
   return RET_OK;
 }
 
+int DeConvFp32Run(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+  auto deconv = (DeConvolutionCPUKernel *)cdata;
+  auto error_code = deconv->DoDeconv(task_id);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "DeConvFp32Run error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+int DeConvFp32PostRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+  auto deconv = (DeConvolutionCPUKernel *)cdata;
+  auto error_code = deconv->DoPostFunc(task_id);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "DeConvFp32PostRun error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
 int DeConvolutionCPUKernel::DoDeconv(int task_id) {
   matmul_param_->row_ = MSMIN(thread_hw_stride_, matmul_param_->row_ - task_id * thread_hw_stride_);
   if (matmul_param_->row_ <= 0) {
@@ -133,7 +149,7 @@ int DeConvolutionCPUKernel::DoDeconv(int task_id) {
   }
 
   int error_code = DeConvFp32(
-    input_ptr_ + task_id * thread_hw_stride_ * C4NUM, weight_ptr_, tmp_output_ + task_id * thread_hw_stride_ * C4NUM,
+    c4_input_ + task_id * thread_hw_stride_ * C4NUM, weight_ptr_, tmp_output_ + task_id * thread_hw_stride_ * C4NUM,
     tmp_buffer_ + task_id * thread_hw_stride_ * C4NUM * matmul_param_->deep_ * C4NUM, *matmul_param_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "DeConvFp32 error! error code: " << error_code;
@@ -149,16 +165,14 @@ int DeConvolutionCPUKernel::DoPostFunc(int task_id) {
   int kernel_plane = conv_param_->kernel_w_ * conv_param_->kernel_h_;
   int output_plane = conv_param_->output_h_ * conv_param_->output_w_;
 
-  int oc4 = MSMIN(thread_co_stride_, UP_DIV(conv_param_->output_channel_, C4NUM) - task_id * thread_co_stride_);
-
-  if (oc4 <= 0) {
+  int cur_oc = MSMIN(thread_co_stride_, conv_param_->output_channel_ - task_id * thread_co_stride_);
+  if (cur_oc <= 0) {
     return RET_OK;
   }
 
-  DeConvPostFp32(tmp_output_ + thread_co_stride_ * task_id * input_plane * kernel_plane * C4NUM,
-                 output_ptr_ + thread_co_stride_ * task_id * output_plane * C4NUM,
-                 bias_ptr_ + thread_co_stride_ * task_id * C4NUM, oc4, input_plane, kernel_plane, output_plane,
-                 conv_param_);
+  DeConvPostFp32(tmp_output_ + thread_co_stride_ * task_id * input_plane * kernel_plane,
+                 c4_output_ + thread_co_stride_ * task_id * output_plane, output_ptr_ + thread_co_stride_ * task_id,
+                 bias_ptr_ + thread_co_stride_ * task_id, cur_oc, input_plane, kernel_plane, output_plane, conv_param_);
   return RET_OK;
 }
 
@@ -187,23 +201,27 @@ int DeConvolutionCPUKernel::Run() {
   float *src_in = reinterpret_cast<float *>(inputs_[0]->Data());
   float *src_out = reinterpret_cast<float *>(outputs_[0]->Data());
 
-  InitInputBuf(src_in, &in_c4_buf_);
-
   for (int batch_index = 0; batch_index < conv_param_->input_batch_; batch_index++) {
-    input_ptr_ = in_c4_buf_ + batch_index * conv_param_->input_w_ * conv_param_->input_h_ *
-                                UP_ROUND(conv_param_->input_channel_, C4NUM);
-    output_ptr_ = src_out + batch_index * conv_param_->output_h_ * conv_param_->output_w_ *
-                              UP_ROUND(conv_param_->output_channel_, C4NUM);
+    input_ptr_ = src_in + batch_index * conv_param_->input_w_ * conv_param_->input_h_ * conv_param_->input_channel_;
+    output_ptr_ =
+      src_out + batch_index * conv_param_->output_h_ * conv_param_->output_w_ * conv_param_->output_channel_;
 
-    for (int i = 0; i < thread_hw_count_; i++) {
-      DoDeconv(i);
+    PackNHWCToNC4HW4Fp32(input_ptr_, c4_input_, 1, conv_param_->input_h_ * conv_param_->input_w_,
+                         conv_param_->input_channel_);
+
+    int error_code = LiteBackendParallelLaunch(DeConvFp32Run, this, thread_hw_count_);
+    if (error_code != RET_OK) {
+      MS_LOG(ERROR) << "deconv fp32 run error! error_code[" << error_code << "]";
+      return RET_ERROR;
     }
 
-    for (int i = 0; i < thread_co_count_; i++) {
-      DoPostFunc(i);
+    error_code = LiteBackendParallelLaunch(DeConvFp32PostRun, this, thread_co4_count_);
+    if (error_code != RET_OK) {
+      MS_LOG(ERROR) << "deconv fp32 postrun error! error_code[" << error_code << "]";
+      return RET_ERROR;
     }
   }
-  return 0;
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuDeConvFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,

@@ -91,12 +91,14 @@ set(TEST_OPENCL_KERNEL_SRC
         ${LITE_DIR}/src/backend/opencl/kernel/conv2d_transpose.cc
         )
 
-file(GLOB_RECURSE TEST_KERNEL_SRC
-        ${LITE_DIR}/src/backend/arm/base/*.cc
-        ${LITE_DIR}/src/backend/arm/opclib/*.cc
-        ${LITE_DIR}/src/backend/arm/fp32/*.cc
-        ${LITE_DIR}/src/backend/arm/int8/*.cc
-        )
+file(GLOB_RECURSE KERNEL_OP_SRC
+    ${LITE_DIR}/src/backend/arm/base/*.cc
+    ${LITE_DIR}/src/backend/arm/opclib/*.cc
+    ${LITE_DIR}/src/backend/arm/opclib/fp32/*.cc
+    ${LITE_DIR}/src/backend/arm/opclib/int8/*.cc
+    ${LITE_DIR}/src/backend/arm/fp32/*.cc
+    ${LITE_DIR}/src/backend/arm/int8/*.cc
+)
 
 if (SUPPORT_GPU)
     set(TEST_KERNEL_SRC
@@ -136,55 +138,24 @@ if (ENABLE_FP16)
             )
 endif ()
 
-file(GLOB_RECURSE TEST_KERNEL_FP32_SRC ${TEST_DIR}/kernel/cpu/arm/fp32/*.cc)
+file(GLOB_RECURSE TEST_CASE_KERNEL_SRC
+    ${TEST_DIR}/kernel/cpu/arm/fp32/*.cc
+    ${TEST_DIR}/kernel/cpu/arm/int8/*.cc
+)
 
 set(TEST_SRC
-        ${TEST_LITE_SRC}
-        ${TEST_KERNEL_SRC}
-        ${TEST_DIR}/common/common_test.cc
-        ${TEST_DIR}/common/test_lite_main.cc
-        ${TEST_DIR}/kernel/cpu/arm/common/pack_tests.cc
-        ${TEST_KERNEL_FP32_SRC}
-        ${TEST_DIR}/kernel/cpu/arm/int8/convolution_int8_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/int8/add_int8_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/int8/bias_add_int8_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/int8/deconv_int8_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/arithmetic_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/gatherNd_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/fill_fp32_test.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/rank_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/local_response_norm_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/slice_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/broadcast_to_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/compare_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/stack_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/unstack_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/depth_to_space_fp32_tests.cc
-        ${TEST_DIR}/device/cpu/arm/infer_test.cc
-        ${TEST_DIR}/kernel/cpu/arm/int8/concat_int8_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/int8/reshape_int8_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/pad_fp32_tests.cc
-	${TEST_DIR}/kernel/cpu/arm/fp32/where_fp32_tests.cc
-	${TEST_DIR}/kernel/cpu/arm/fp32/sparse_to_dense_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/prelu_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/transpose_fp32_test.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/split_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/squeeze_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/reverse_fp32_test.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/scale_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/resize_bilinear_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/resize_nearest_neighbor_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/batch_to_space_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/crop_fp32_tests.cc
-        ${LITE_DIR}/common/file_utils.cc
-        ${LITE_DIR}/common/utils.cc
+    ${TEST_LITE_SRC}
+    ${KERNEL_OP_SRC}
+    ${TEST_KERNEL_SRC}
+    ${TEST_CASE_KERNEL_SRC}
+    ${TEST_DIR}/common/common_test.cc
+    ${TEST_DIR}/common/test_lite_main.cc
+    ${TEST_DIR}/kernel/cpu/arm/common/pack_tests.cc
+    ${TEST_DIR}/device/cpu/arm/infer_test.cc
+    ${LITE_DIR}/common/file_utils.cc
+    ${LITE_DIR}/common/utils.cc
 #        ${TEST_DIR}/device/cpu/arm/graph_test.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/zeroslike_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/expand_Dims_fp32_test.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/shape_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/scatter_nd_fp32_tests.cc
-        ${TEST_DIR}/kernel/cpu/arm/fp32/unsqueeze_fp32_test.cc
-        )
+)
 
 if (SUPPORT_TRAIN)
     set(TEST_SRC
