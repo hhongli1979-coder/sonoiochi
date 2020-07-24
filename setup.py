@@ -15,6 +15,7 @@
 # limitations under the License.
 # ============================================================================
 """setup package."""
+"""hello world yuyuyu"""
 import os
 import stat
 import platform
