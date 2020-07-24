@@ -377,7 +377,7 @@ class RandomChoiceWithMask(PrimitiveWithInfer):
         #return ([self.count, len(x_shape)], [self.count])
         ####
         import numpy as np
-        num = x_shape.asnumpy().flatten().shape[0]
+        num = np.array(x_shape).flatten().shape[0]
         return ([num, len(x_shape)], [num])
 
     def infer_dtype(self, x_dtype):
