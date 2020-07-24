@@ -52,11 +52,11 @@ __global__ void Reshape2Index(const int input_size, const int input_shape_size, 
     // pass index
     index_pos = pos * input_shape_size;
     if (input[pos] == false) {
-      for (int i = 0; i < input_shape_size; i++) {
+      for (int i = 0; i < 5; i++) {
         output_index[index_pos++] = 0;
       }
     } else {
-      for (int i = 5 - input_shape_size; i < input_shape_size; i++) {
+      for (int i = 5 - input_shape_size; i < 5; i++) {
         output_index[index_pos++] = pos_array[i];
       }
     }
