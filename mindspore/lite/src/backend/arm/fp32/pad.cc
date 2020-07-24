@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "src/backend/arm/fp32/pad.h"
@@ -80,7 +81,7 @@ int PadCPUKernel::MaybeConvertInputLayout() {
       MS_LOG(ERROR) << "Pad lack layout convertor from " << input_format << " to " << exec_format_;
       return RET_ERROR;
     }
-    exec_input_data_ = (float *)malloc(input->DataSize() * sizeof(float));
+    exec_input_data_ = reinterpret_cast<float *>(malloc(input->DataSize() * sizeof(float)));
     if (exec_input_data_ == nullptr) {
       MS_LOG(ERROR) << "Pad malloc failed.";
       return RET_ERROR;
@@ -107,7 +108,7 @@ int PadCPUKernel::Init() {
 }
 
 int PadImpl(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto padKernel = (PadCPUKernel *)cdata;
+  auto padKernel = reinterpret_cast<PadCPUKernel *>(cdata);
   int error_code = padKernel->RunImpl(task_id);
   if (error_code != OPCLIB_OK) {
     MS_LOG(ERROR) << "Pad Run error task_id[" << task_id << "] error_code[" << error_code << "]";

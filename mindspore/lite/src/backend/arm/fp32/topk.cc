@@ -41,7 +41,7 @@ int TopKCPUKernel::Run() {
   auto output_data = reinterpret_cast<float *>(outputs_.at(0)->Data());
   auto output_index = reinterpret_cast<float *>(outputs_.at(1)->Data());
 
-  Node *top_map = (Node *)malloc(sizeof(Node) * topk_parameter_->last_dim_size_);
+  Node *top_map = reinterpret_cast<Node *>(malloc(sizeof(Node) * topk_parameter_->last_dim_size_));
   MS_EXCEPTION_IF_NULL(top_map);
   topk_parameter_->topk_node_list_ = top_map;
   Topk(input_data, output_data, output_index, topk_parameter_);

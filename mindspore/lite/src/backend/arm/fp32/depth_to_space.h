@@ -16,15 +16,15 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_DEPTH_TO_SPACE_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_DEPTH_TO_SPACE_H_
 
+#include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 
 namespace mindspore::kernel {
 class DepthToSpaceCPUKernel : public LiteKernel {
- public: 
+ public:
   DepthToSpaceCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                         const std::vector<tensor::Tensor *> &outputs) : LiteKernel(parameter, inputs, outputs) {}
-
   ~DepthToSpaceCPUKernel() = default;
 
   int Init() override;

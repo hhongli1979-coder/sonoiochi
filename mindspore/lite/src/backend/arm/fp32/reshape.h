@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_RESHAPE_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_RESHAPE_H_
 
+#include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 #include "backend/session/anf_runtime_algorithm.h"
@@ -30,7 +31,7 @@ class ReshapeCPUKernel : public ReshapeBaseCPUKernel {
  public:
   ReshapeCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                    const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
-      : ReshapeBaseCPUKernel(parameter, inputs, outputs, ctx) {};
+      : ReshapeBaseCPUKernel(parameter, inputs, outputs, ctx) {}
   ~ReshapeCPUKernel() = default;
 
   int Init() override;

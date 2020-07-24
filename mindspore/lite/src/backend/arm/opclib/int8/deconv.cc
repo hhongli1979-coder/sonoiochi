@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "deconv.h"
+#include "src/backend/arm/opclib/int8/deconv.h"
 
 int DeConvInt8(const int8_t *input, const int8_t *weight, int32_t *output, MatMulParameter *fc_param,
                ConvParameter *conv_param) {

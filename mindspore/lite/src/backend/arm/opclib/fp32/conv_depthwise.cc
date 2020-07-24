@@ -167,9 +167,10 @@ void ConvDwC4Fp32(float *output_data, const float *input_data, const float *weig
       DepthwiseBorder(dst_data, src_data, weight, 0, sliding->top_, 0, conv_param->output_w_, conv_param, sliding);
       DepthwiseBorder(dst_data, src_data, weight, sliding->bottom_, conv_param->output_h_, 0, conv_param->output_w_,
                       conv_param, sliding);
-      DepthwiseBorder(dst_data, src_data, weight, sliding->top_, sliding->bottom_, 0, sliding->left_, conv_param, sliding);
-      DepthwiseBorder(dst_data, src_data, weight, sliding->top_, sliding->bottom_, sliding->right_, conv_param->output_w_,
-                      conv_param, sliding);
+      DepthwiseBorder(dst_data, src_data, weight, sliding->top_, sliding->bottom_, 0, sliding->left_, conv_param,
+          sliding);
+      DepthwiseBorder(dst_data, src_data, weight, sliding->top_, sliding->bottom_, sliding->right_,
+          conv_param->output_w_, conv_param, sliding);
 
       if (sliding->right_ > sliding->left_ && sliding->bottom_ > sliding->top_) {
         int in_h_start = sliding->top_ * conv_param->stride_h_ - conv_param->pad_h_;

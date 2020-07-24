@@ -22,7 +22,6 @@ void DoStack(const float * const *inputs, size_t input_num, int *in_shape, size_
   for (size_t i = 0; i < shape_size; ++i) {
     one_input_size *= in_shape[i];
   }
-  
   int in_strides[shape_size];
   ComputeStrides(in_shape, in_strides, shape_size);
 

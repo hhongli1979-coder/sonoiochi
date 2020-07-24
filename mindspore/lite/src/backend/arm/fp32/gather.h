@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_GATHER_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_GATHER_H_
 
+#include <vector>
 #include "src/backend/arm/opclib/gather.h"
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
@@ -28,7 +29,7 @@ class GatherCPUKernel : public LiteKernel {
  public:
   GatherCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                   const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
-      : LiteKernel(parameter, inputs, outputs), thread_count_(ctx->threadNum) {};
+      : LiteKernel(parameter, inputs, outputs), thread_count_(ctx->threadNum) {}
   ~GatherCPUKernel() override = default;
 
   int Init() override;

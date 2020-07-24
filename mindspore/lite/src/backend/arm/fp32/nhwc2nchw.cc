@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
+#include "src/backend/arm/fp32/nhwc2nchw.h"
 #include <vector>
-#include "nhwc2nchw.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"

@@ -19,9 +19,11 @@
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::schema::PrimitiveType_DeConv2D;
+using mindspore::lite::RET_OK;
+using mindspore::lite::RET_ERROR;
+using mindspore::lite::RET_MEMORY_FAILED;
 
 namespace mindspore::kernel {
-using namespace mindspore::lite;
 DeConvInt8CPUKernel::~DeConvInt8CPUKernel() {
   if (weight_ptr_ != nullptr) {
     free(weight_ptr_);
@@ -89,7 +91,7 @@ int DeConvInt8CPUKernel::InitParam() {
 int DeConvInt8CPUKernel::InitBiasWeight() {
   /* post_add_ptr_: bias + output_zp */
   size_t size = UP_ROUND(conv_param_->output_channel_, C8NUM) * sizeof(int32_t);
-  post_add_ptr_ = (int32_t *)malloc(size);
+  post_add_ptr_ = reinterpret_cast<int32_t *>(malloc(size));
   if (post_add_ptr_ == nullptr) {
     MS_LOG(ERROR) << "deconv int8 malloc post_add_ptr_ error!";
     return RET_ERROR;
@@ -98,7 +100,7 @@ int DeConvInt8CPUKernel::InitBiasWeight() {
 
   int32_t output_zp = conv_param_->conv_quant_arg_.quant_args_[2][0].zp_;
   double multiplier = conv_param_->conv_quant_arg_.real_multiplier_[0];
-  int32_t *bias = (int32_t *)inputs_[0]->Data();
+  int32_t *bias = reinterpret_cast<int32_t *>(inputs_[0]->Data());
   for (int c = 0; c < conv_param_->output_channel_; c++) {
     post_add_ptr_[c] = bias[c] * multiplier + output_zp;
   }
@@ -106,7 +108,7 @@ int DeConvInt8CPUKernel::InitBiasWeight() {
   /* weight:  ichwoc(nhwc)  ->  oc8 * h * w * inc * 8 */
   size = conv_param_->kernel_w_ * conv_param_->kernel_h_ * UP_ROUND(conv_param_->output_channel_, C8NUM) *
          conv_param_->input_channel_ * sizeof(int8_t);
-  weight_ptr_ = (int8_t *)malloc(size);
+  weight_ptr_ = reinterpret_cast<int8_t *>(malloc(size));
   if (weight_ptr_ == nullptr) {
     MS_LOG(ERROR) << "deconv int8 malloc weight_ptr_ error!";
     return RET_ERROR;
@@ -119,7 +121,7 @@ int DeConvInt8CPUKernel::InitBiasWeight() {
 
 int DeConvInt8CPUKernel::InitData() {
   int size = UP_ROUND(conv_param_->input_h_ * conv_param_->input_w_, C8NUM) * conv_param_->input_channel_;
-  input_ptr_ = (int8_t *)malloc(size * sizeof(int8_t));
+  input_ptr_ = reinterpret_cast<int8_t *>(malloc(size * sizeof(int8_t)));
   if (input_ptr_ == nullptr) {
     return RET_MEMORY_FAILED;
   }
@@ -127,7 +129,7 @@ int DeConvInt8CPUKernel::InitData() {
 
   if (convert_func_ != nullptr) {
     size = inputs_[0]->ElementsNum();
-    nhwc_input_ = (int8_t *)malloc(size * sizeof(int8_t));
+    nhwc_input_ = reinterpret_cast<int8_t *>(malloc(size * sizeof(int8_t)));
     if (nhwc_input_ == nullptr) {
       return RET_MEMORY_FAILED;
     }
@@ -135,13 +137,13 @@ int DeConvInt8CPUKernel::InitData() {
 
   size = UP_ROUND(conv_param_->input_h_ * conv_param_->input_w_, C8NUM) *
          UP_ROUND(conv_param_->kernel_w_ * conv_param_->kernel_h_ * conv_param_->output_channel_, C8NUM);
-  tmp_buffer_ = (int32_t *)malloc(size * sizeof(int32_t));
+  tmp_buffer_ = reinterpret_cast<int32_t *>(malloc(size * sizeof(int32_t)));
   if (tmp_buffer_ == nullptr) {
     return RET_MEMORY_FAILED;
   }
 
   size = UP_ROUND(conv_param_->output_channel_, C8NUM) * conv_param_->output_h_ * conv_param_->output_w_;
-  tmp_output_ = (int32_t *)malloc(size * sizeof(int32_t));
+  tmp_output_ = reinterpret_cast<int32_t *>(malloc(size * sizeof(int32_t)));
   if (tmp_output_ == nullptr) {
     return RET_MEMORY_FAILED;
   }
@@ -187,7 +189,7 @@ void DeConvInt8CPUKernel::InitInputBuf(int8_t *src_in) {
 }
 
 int DeConvInt8Run(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto deconv = (DeConvInt8CPUKernel *)cdata;
+  auto deconv = reinterpret_cast<DeConvInt8CPUKernel *>(cdata);
   auto error_code = deconv->DoDeconv(task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "DeConvInt8Run error task_id[" << task_id << "] error_code[" << error_code << "]";
@@ -197,7 +199,7 @@ int DeConvInt8Run(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
 }
 
 int DeConvInt8PostFuncRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto deconv = (DeConvInt8CPUKernel *)cdata;
+  auto deconv = reinterpret_cast<DeConvInt8CPUKernel *>(cdata);
   auto error_code = deconv->DoPostFunc(task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "DeConvInt8PostFuncRun error task_id[" << task_id << "] error_code[" << error_code << "]";

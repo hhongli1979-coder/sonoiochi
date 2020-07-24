@@ -48,7 +48,7 @@ int16x4_t ClacSumHalfWord(int32x4_t scaled_input0, int32x4_t scaled_input1, int3
 }
 
 void AddInt8NEON(int8_t *input0_data, int8_t *input1_data, int8_t *output_data, int64_t real_dst_count,
-                 AddQuantParameter *para, int &index) {
+                 AddQuantParameter *para, int *index) {
   int32x4_t left_shift_result0_vec = vdupq_n_s32(para->left_shift_result0_);
   int32x4_t left_shift_result1_vec = vdupq_n_s32(para->left_shift_result1_);
   int32x4_t input0_multiplier_vec = vdupq_n_s32(para->input0_multiplier_);
@@ -58,9 +58,9 @@ void AddInt8NEON(int8_t *input0_data, int8_t *input1_data, int8_t *output_data, 
   int32x4_t right_shift0_vec = vdupq_n_s32(-para->right_shift0_);
   int32x4_t right_shift1_vec = vdupq_n_s32(-para->right_shift1_);
 
-  for (; index <= real_dst_count - 8; index += 8) {
-    int16x8_t input0_val = LoadAndAddOffset(input0_data, index, para->input0_offset_);
-    int16x8_t input1_val = LoadAndAddOffset(input1_data, index, para->input1_offset_);
+  for (; (*index) <= real_dst_count - 8; (*index) += 8) {
+    int16x8_t input0_val = LoadAndAddOffset(input0_data, *index, para->input0_offset_);
+    int16x8_t input1_val = LoadAndAddOffset(input1_data, *index, para->input1_offset_);
 
     int32x4_t input0_low = vmovl_s16(vget_low_s16(input0_val));
     int32x4_t input0_high = vmovl_s16(vget_high_s16(input0_val));
@@ -92,7 +92,7 @@ void AddInt8(int8_t *input0_data, int8_t *input1_data, int8_t *output_data, int6
              AddQuantParameter *para) {
   int index = 0;
 #ifdef ENABLE_NEON
-  AddInt8NEON(input0_data, input1_data, output_data, real_dst_count, para, index);
+  AddInt8NEON(input0_data, input1_data, output_data, real_dst_count, para, &index);
 #endif
   for (; index < real_dst_count; ++index) {
     const int32_t input0_val = para->input0_offset_ + input0_data[index];

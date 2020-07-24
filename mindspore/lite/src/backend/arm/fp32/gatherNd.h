@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_GATHERND_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_GATHERND_H_
 
+#include <vector>
 #include "src/backend/arm/opclib/gatherNd.h"
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
@@ -44,7 +45,7 @@ class GatherNdCPUKernel : public LiteKernel {
   int thread_sz_stride_;
   int count_;
   int area_;
-  int *in_offset_=nullptr;
+  int *in_offset_ = nullptr;
   float *in_ptr_;
   float *out_ptr_;
   const Context *ctx_;

@@ -97,7 +97,7 @@ int ConvolutionDepthwiseInt8CPUKernel::Run() {
                        conv_param_->input_h_ * conv_param_->input_w_, conv_param_->input_channel_);
 
   auto output_addr = reinterpret_cast<int8_t *>(outputs_.at(kOutputIndex)->Data());
-//  ConvDwInt8(output_addr, packed_input_, packed_weight_, reinterpret_cast<int32_t *>(bias_data_), conv_param_, sliding,
+// ConvDwInt8(output_addr, packed_input_, packed_weight_, reinterpret_cast<int32_t *>(bias_data_), conv_param_, sliding,
 //             0);
 
   return RET_OK;

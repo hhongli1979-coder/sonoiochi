@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SPLIT_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SPLIT_H_
 
+#include <vector>
 #include "ir/anf.h"
 #include "src/lite_kernel.h"
 #include "backend/session/anf_runtime_algorithm.h"
@@ -26,7 +27,7 @@ class SplitCPUKernel : public LiteKernel {
  public:
   SplitCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                  const std::vector<tensor::Tensor *> &outputs, const lite::Context *ctx)
-      : LiteKernel(parameter, inputs, outputs), thread_num_(ctx->threadNum) {};
+      : LiteKernel(parameter, inputs, outputs), thread_num_(ctx->threadNum) {}
   ~SplitCPUKernel() override = default;
 
   int Init() override;

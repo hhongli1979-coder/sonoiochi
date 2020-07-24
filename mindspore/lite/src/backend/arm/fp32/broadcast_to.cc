@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <vector>
 #include "src/backend/arm/fp32/broadcast_to.h"
+#include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
@@ -74,3 +74,4 @@ kernel::LiteKernel *CpuBroadcastToFp32KernelCreator(const std::vector<tensor::Te
 
 REG_KERNEL(kCPU, PrimitiveType_BroadcastTo, CpuBroadcastToFp32KernelCreator)
 }  // namespace mindspore::kernel
+

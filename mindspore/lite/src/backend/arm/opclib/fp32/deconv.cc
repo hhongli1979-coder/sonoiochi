@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "deconv.h"
+#include "src/backend/arm/opclib/fp32/deconv.h"
 
 void PackDeConvWeightFp32(const float *weight, float *dst, int input_channel, int output_channel, int plane) {
   /* ichwoc(nhwc)  ->  oc4 * h * w * incUP4 * 4 */
@@ -64,7 +64,6 @@ int DeConvPostFp32(const float *src, float *dst, const float *bias, int oc4, int
             for (int i = 0; i < C4NUM; i++) {
               dst_ptr[dst_index + i] += src_ptr[src_index + i];
             }
-
           } /*kw*/
         }   /*kh*/
       }     /*iw*/

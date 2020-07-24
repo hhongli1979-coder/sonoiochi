@@ -16,8 +16,8 @@
 
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_POWER_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_POWER_H_
-#include "src/backend/arm/opclib/op_base.h"
 #include <math.h>
+#include "src/backend/arm/opclib/op_base.h"
 
 struct PowerParameter {
   OpParameter op_parameter_;

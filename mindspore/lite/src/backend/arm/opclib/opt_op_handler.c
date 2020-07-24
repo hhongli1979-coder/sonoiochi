@@ -16,8 +16,8 @@
 
 #include <stdlib.h>
 
-//todo
-//extern {
+// todo
+// extern {
 //  void IndirectGemmFp16_16x8(float16_t * output, float16_t * input, float16_t * weight, float16_t * bias, size_t step,
 //                             size_t ic4, size_t oc8, size_t offset, size_t mode, size_t writeC4, size_t relu,
 //                             size_t relu6);
@@ -41,7 +41,7 @@ void IndirectGemmInt8_optimize_handler(uint8_t *dst, const int8_t *src, const in
 void IndirectGemmFp16_16x8_handler(float16_t *output, float16_t *input, float16_t *weight, float16_t *bias, size_t step,
                                    size_t ic4, size_t oc8, size_t offset, size_t mode, size_t writeC4, size_t relu,
                                    size_t relu6) {
-//  return IndirectGemmFp16_16x8(float16_t * output, float16_t * input, float16_t * weight, float16_t * bias, size_t step,
+// return IndirectGemmFp16_16x8(float16_t * output, float16_t * input, float16_t * weight, float16_t * bias, size_t step,
 //                               size_t ic4, size_t oc8, size_t offset, size_t mode, size_t writeC4, size_t relu,
 //                               size_t relu6);
 }

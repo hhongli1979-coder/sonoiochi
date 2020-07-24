@@ -33,7 +33,7 @@ int UniqueCPUKernel::Run() {
   auto output1 = reinterpret_cast<int *>(outputs_.at(1)->Data());
 
   int output0_len = 0;
-  Unique(input, inputs_.at(0)->ElementsNum(), output0, output0_len, output1);
+  Unique(input, inputs_.at(0)->ElementsNum(), output0, &output0_len, output1);
 
   std::vector<int> out_shape = outputs_.at(0)->shape();
   out_shape[out_shape.size() - 1] = output0_len;

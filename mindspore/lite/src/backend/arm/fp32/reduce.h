@@ -27,13 +27,13 @@ class ReduceCPUKernel : public LiteKernel {
  public:
   ReduceCPUKernel(ReduceParameter *param, const std::vector<tensor::Tensor *> &inputs,
                            const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel((OpParameter *)param, inputs, outputs),
+      : LiteKernel(reinterpret_cast<OpParameter *>(param), inputs, outputs),
         keep_dims_(param->keep_dims_),
         num_axes_(param->num_axes_),
         mode_(param->mode_) {
     memcpy(axes_, param->axes_, sizeof(param->axes_));
-  };
-  ~ReduceCPUKernel() override= default;
+  }
+  ~ReduceCPUKernel() override = default;
 
   int Init() override;
   int ReSize() override;

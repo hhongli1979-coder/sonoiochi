@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "src/backend/arm/fp32/crop.h"
+#include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "src/backend/arm/opclib/fp32/crop.h"
@@ -59,7 +60,8 @@ int CropCPUKernel::Run() {
     packed_input_ = input_data;
   }
   float *output_data = reinterpret_cast<float *>(output->Data());
-  Crop4D(packed_input_, output_data, input->shape().data(), output->shape().data(), reinterpret_cast<CropParameter *>(opParameter));
+  Crop4D(input_data, output_data, input->shape().data(), output->shape().data(),
+         reinterpret_cast<CropParameter *>(opParameter));
   return RET_OK;
 }
 

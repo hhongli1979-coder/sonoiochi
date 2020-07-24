@@ -16,7 +16,8 @@
 #include "src/backend/arm/opclib/fp32/depth_to_space.h"
 #include "src/backend/arm/opclib/arithmetic_common.h"
 
-void DepthToSpaceForNHWC(const float *input, float *output, int *in_shape, int *out_shape, int shape_size, int block_size) {
+void DepthToSpaceForNHWC(const float *input, float *output, int *in_shape, int *out_shape, int shape_size,
+            int block_size) {
   int in_strides[shape_size];
   ComputeStrides(in_shape, in_strides, shape_size);
   int out_strides[shape_size];

@@ -16,6 +16,7 @@
 
 #include "src/backend/arm/fp32/gatherNd.h"
 #include <string.h>
+#include <vector>
 #include "schema/model_generated.h"
 #include "include/errorcode.h"
 #include "src/kernel_registry.h"
@@ -48,7 +49,7 @@ int GatherNdCPUKernel::Init() {
     count_ *= indices_shape[i];
   }
 
-  in_offset_ = (int *)malloc(count_ * sizeof(int));
+  in_offset_ = reinterpret_cast<int *>(malloc(count_ * sizeof(int)));
   if (in_offset_ == nullptr) {
     MS_LOG(ERROR) << "GatherNd Malloc in_offset_ error!";
     return RET_ERROR;
@@ -73,7 +74,7 @@ int GatherNdCPUKernel::ReSize() {
   for (int i = idx_lastshape; i < in_rank; ++i) {
     area_ *= in_shape[i];
   }
-  int in_stride[in_rank];
+  std::vector<int> in_stride(in_rank);
   in_stride[in_rank - 1] = 1;
   for (int i = in_rank - 2; i >= 0; --i) {
     in_stride[i] = in_shape[i + 1] * in_stride[i + 1];
@@ -104,7 +105,7 @@ int GatherNdCPUKernel::DoGatherNd(int task_id) {
 }
 
 int GatherNdRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto g_kernel = (GatherNdCPUKernel *)cdata;
+  auto g_kernel = reinterpret_cast<GatherNdCPUKernel *>(cdata);
   auto ret = g_kernel->DoGatherNd(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "GatherNdRun error task_id[" << task_id << "] error_code[" << ret << "]";

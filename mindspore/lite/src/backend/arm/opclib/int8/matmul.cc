@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "matmul.h"
+#include "src/backend/arm/opclib/int8/matmul.h"
 
 void RowMajor2Col8MajorInt8(int8_t *src_ptr, int8_t *dst_ptr, int row, int col) {
   for (int r = 0; r < row; r++) {

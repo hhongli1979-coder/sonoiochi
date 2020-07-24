@@ -55,7 +55,6 @@ int DoSlice(const float *input, SliceParameter *param, float *output) {
       param->size_[i] = param->shape_[i] - param->begin_[i];
     }
     param->end_[i] = param->begin_[i] + param->size_[i];
-
   }
 
   if (param->param_length_ < DIMENSION_4D) {

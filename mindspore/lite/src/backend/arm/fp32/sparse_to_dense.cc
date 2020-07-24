@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "src/backend/arm/fp32/sparse_to_dense.h"
+#include <vector>
 #include "schema/model_generated.h"
 #include "schema/ops_generated.h"
 #include "backend/session/anf_runtime_algorithm.h"
@@ -40,7 +41,7 @@ int SparseToDenseCPUKernel::DoExcute(int task_id) {
 }
 
 int SparseToDenseRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto s2ddata = (SparseToDenseCPUKernel *)cdata;
+  auto s2ddata = reinterpret_cast<SparseToDenseCPUKernel *>(cdata);
   auto ret = s2ddata->DoExcute(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "SparseToDenseRun error task_id[" << task_id << "] error_code[" << ret << "]";

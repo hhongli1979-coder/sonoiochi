@@ -25,15 +25,15 @@ int Find(float *array, int len, float target) {
   return -1;
 }
 
-void Unique(float *input, int input_len, float *output0, int &output0_len, int *output1) {
+void Unique(float *input, int input_len, float *output0, int *output0_len, int *output1) {
   output0_len = 0;
   for (int i = 0; i < input_len; i++) {
-    int idx = Find(output0, output0_len, input[i]);
+    int idx = Find(output0, *output0_len, input[i]);
     if (idx != -1) {
       *output1++ = idx;
     } else {
-      output0[output0_len++] = input[i];
-      *output1++ = output0_len - 1;
+      output0[(*output0_len)++] = input[i];
+      *output1++ = *output0_len - 1;
     }
   }
 }

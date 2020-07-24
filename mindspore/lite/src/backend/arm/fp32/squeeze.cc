@@ -15,6 +15,7 @@
  */
 
 #include "src/backend/arm/fp32/squeeze.h"
+#include <vector>
 #include "src/backend/arm/opclib/squeeze.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"

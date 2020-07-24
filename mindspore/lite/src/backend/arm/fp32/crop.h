@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CROP_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CROP_H_
 
+#include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 #include "src/backend/arm/base/layout_transform.h"

@@ -15,6 +15,7 @@
  */
 
 #include "src/backend/arm/fp32/range.h"
+#include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
@@ -37,9 +38,9 @@ int RangeCPUKernel::Init() { return RET_OK; }
 int RangeCPUKernel::ReSize() { return RET_OK; }
 
 int RangeCPUKernel::Run() {
-  size_t start = ((RangeParameter *)opParameter)->start_;
-  size_t limit = ((RangeParameter *)opParameter)->limit_;
-  size_t delta = ((RangeParameter *)opParameter)->delta_;
+  size_t start = (reinterpret_cast<RangeParameter *>(opParameter))->start_;
+  size_t limit = (reinterpret_cast<RangeParameter *>(opParameter))->limit_;
+  size_t delta = (reinterpret_cast<RangeParameter *>(opParameter))->delta_;
   auto output_ptr = reinterpret_cast<float *>(outputs_.at(0)->Data());
   Range(output_ptr, start, limit, delta);
   return RET_OK;

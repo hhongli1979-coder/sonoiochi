@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include <vector>
 #include "src/backend/arm/fp32/concat.h"
+#include <vector>
 #include "src/backend/arm/opclib/concat.h"
 #include "src/backend/arm/base/common.h"
 #include "src/kernel_registry.h"
@@ -99,3 +99,4 @@ int ConcatCPUKernel::Run() {
   return RET_OK;
 }
 }  // namespace mindspore::kernel
+

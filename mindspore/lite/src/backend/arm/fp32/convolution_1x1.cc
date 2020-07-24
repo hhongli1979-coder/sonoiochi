@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "convolution_1x1.h"
+#include "src/backend/arm/fp32/convolution_1x1.h"
 #include "mindspore/lite/src/backend/arm/opclib/fp32/conv.h"
 #include "include/errorcode.h"
 #include "src/runtime/runtime_api.h"
@@ -58,7 +58,7 @@ void Convolution1x1CPUKernel::InitConv1x1MatmulParam() {
 
 int Convolution1x1CPUKernel::InitConv1x1BiasWeight() {
   if (inputs_.size() == 3) {
-    bias_ptr_ = (float *)malloc(matmul_param_->col_ * C4NUM * sizeof(float));
+    bias_ptr_ = reinterpret_cast<float *>(malloc(matmul_param_->col_ * C4NUM * sizeof(float)));
     if (bias_ptr_ == nullptr) {
       MS_LOG(ERROR) << "Conv1x1 Malloc bias_ptr_ error!";
       return RET_ERROR;
@@ -69,14 +69,14 @@ int Convolution1x1CPUKernel::InitConv1x1BiasWeight() {
     bias_ptr_ = nullptr;
   }
 
-  weight_ptr_ = (float *)malloc(matmul_param_->col_ * matmul_param_->deep_ * FP32_STRASSEN_WEIGHT_UINT * sizeof(float));
+  weight_ptr_ = reinterpret_cast<float *>(
+    malloc(matmul_param_->col_ * matmul_param_->deep_ * FP32_STRASSEN_WEIGHT_UINT * sizeof(float)));
   if (weight_ptr_ == nullptr) {
     MS_LOG(ERROR) << "Conv1x1 Malloc weight_ptr_ error!";
     return RET_ERROR;
   }
   memset(weight_ptr_, 0, matmul_param_->col_ * matmul_param_->deep_ * FP32_STRASSEN_WEIGHT_UINT * sizeof(float));
   Pack1x1WeightFp32((float *)inputs_[1]->Data(), weight_ptr_, conv_param_);
-
   return RET_OK;
 }
 
@@ -84,7 +84,7 @@ int Convolution1x1CPUKernel::InitConv1x1Param() {
   pre_trans_input_ = (conv_param_->pad_h_ != 0 || conv_param_->pad_w_ != 0 || conv_param_->stride_h_ != 1 ||
                       conv_param_->stride_w_ != 1);
   if (pre_trans_input_) {
-    input_ptr_ = (float *)malloc(matmul_param_->a_stride_ * matmul_param_->deep_ * sizeof(float));
+    input_ptr_ = reinterpret_cast<float *>(malloc(matmul_param_->a_stride_ * matmul_param_->deep_ * sizeof(float)));
     if (input_ptr_ == nullptr) {
       MS_LOG(ERROR) << "Conv1x1 Malloc input_ptr_ error!";
       return RET_NULL_PTR;
@@ -150,7 +150,7 @@ int Convolution1x1CPUKernel::DoStrassen(int task_id) {
 }
 
 int Convolution1x1StrassenRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto conv1x1 = (Convolution1x1CPUKernel *)cdata;
+  auto conv1x1 = reinterpret_cast<Convolution1x1CPUKernel *>(cdata);
   auto error_code = conv1x1->DoStrassen(task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Convolution1x1StrassenRun error task_id[" << task_id << "] error_code[" << error_code << "]";
@@ -172,7 +172,7 @@ int Convolution1x1CPUKernel::DoPostFunc(int task_id) {
 }
 
 int Convolution1x1PostFuncRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto conv1x1 = (Convolution1x1CPUKernel *)cdata;
+  auto conv1x1 = reinterpret_cast<Convolution1x1CPUKernel *>(cdata);
   auto error_code = conv1x1->DoPostFunc(task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Convolution1x1PostFuncRun error task_id[" << task_id << "] error_code[" << error_code << "]";

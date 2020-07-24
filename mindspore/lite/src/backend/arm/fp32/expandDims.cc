@@ -15,6 +15,7 @@
  */
 
 #include "src/backend/arm/fp32/expandDims.h"
+#include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
@@ -54,7 +55,7 @@ int ExpandDimsCPUKernel::DoExpandDims(int task_id) {
 }
 
 int ExpandDimsRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto g_kernel = (ExpandDimsCPUKernel *)cdata;
+  auto g_kernel = reinterpret_cast<ExpandDimsCPUKernel *>(cdata);
   auto ret = g_kernel->DoExpandDims(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ExpandDimsRun error task_id[" << task_id << "] error_code[" << ret << "]";

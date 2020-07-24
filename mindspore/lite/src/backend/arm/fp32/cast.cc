@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "src/backend/arm/fp32/cast.h"
+#include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "src/backend/arm/opclib/cast.h"
@@ -75,3 +76,4 @@ kernel::LiteKernel *CpuCastFp32KernelCreator(const std::vector<tensor::Tensor *>
 
 REG_KERNEL(kCPU, PrimitiveType_Cast, CpuCastFp32KernelCreator)
 }  // namespace mindspore::kernel
+

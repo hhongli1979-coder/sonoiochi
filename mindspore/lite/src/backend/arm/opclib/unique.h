@@ -19,6 +19,6 @@
 
 #include "src/backend/arm/opclib/op_base.h"
 
-void Unique(float *input, int input_len, float *output0, int &output0_len, int *output1);
+void Unique(float *input, int input_len, float *output0, int *output0_len, int *output1);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_UNIQUE_H

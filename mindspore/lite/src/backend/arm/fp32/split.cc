@@ -15,6 +15,7 @@
  */
 
 #include "src/backend/arm/fp32/split.h"
+#include <vector>
 #include "src/backend/arm/opclib/split.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"

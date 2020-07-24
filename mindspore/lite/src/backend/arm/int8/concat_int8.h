@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_CONCAT_INT8_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_CONCAT_INT8_H_
 
+#include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 #include "include/context.h"
@@ -29,7 +30,7 @@ class ConcatInt8CPUKernel : public ConcatBaseCPUKernel {
  public:
   ConcatInt8CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                       const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
-      : ConcatBaseCPUKernel(parameter, inputs, outputs, ctx){};
+      : ConcatBaseCPUKernel(parameter, inputs, outputs, ctx) {}
   ~ConcatInt8CPUKernel() override { delete quant_concat_parm_; };
 
   int Init() override;

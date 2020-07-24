@@ -35,4 +35,3 @@ void Nchw2Nhwc(float *input_ptr, float *output_ptr, int *dims_nhwc) {
   }
   return;
 }
-

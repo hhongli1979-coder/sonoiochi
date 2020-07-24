@@ -15,6 +15,7 @@
  */
 
 #include "src/backend/arm/fp32/resize.h"
+#include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "src/backend/arm/opclib/resize.h"
@@ -128,7 +129,7 @@ int ResizeCPUKernel::Init() {
   if (input_format != execute_format) {
     auto input_type = input->data_type();
     layout_convertor_ = LayoutTransform(input_type, input_format, execute_format);
-    exec_input_data_ = (float *)malloc(exec_input_size * sizeof(float));
+    exec_input_data_ = reinterpret_cast<float *>(malloc(exec_input_size * sizeof(float)));
     if (exec_input_data_ == nullptr) {
       return RET_NULL_PTR;
     }
@@ -138,7 +139,7 @@ int ResizeCPUKernel::Init() {
 }
 
 int ResizeImpl(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto resize = (ResizeCPUKernel *)cdata;
+  auto resize = reinterpret_cast<ResizeCPUKernel *>(cdata);
   auto error_code = resize->RunImpl(task_id);
   if (error_code != OPCLIB_OK) {
     MS_LOG(ERROR) << "Resize Run error task_id[" << task_id << "] error_code[" << error_code << "]";

@@ -34,7 +34,7 @@ int ConcatInt8CPUKernel::Init() {
   quant_concat_parm_ = new (std::nothrow) QuantConcatParam;
   auto input_num = inputs_.size();
   quant_concat_parm_->input_num_ = input_num;
-  quant_concat_parm_->input_sizes_ = (int *)malloc(sizeof(int) * input_num);
+  quant_concat_parm_->input_sizes_ = reinterpret_cast<int *>(malloc(sizeof(int) * input_num));
   if (quant_concat_parm_->input_sizes_ == nullptr) {
     MS_LOG(ERROR) << "Null pointer reference: quant_concat_parm_->input_sizes_.";
     return RET_ERROR;
@@ -43,7 +43,7 @@ int ConcatInt8CPUKernel::Init() {
   for (size_t i = 0; i < input_num; i++) {
     quant_concat_parm_->input_sizes_[i] = 1;
   }
-  quant_concat_parm_->input_shapes_ = (int **)malloc(sizeof(int *) * input_num);
+  quant_concat_parm_->input_shapes_ = reinterpret_cast<int **>(malloc(sizeof(int *) * input_num));
   if (quant_concat_parm_->input_shapes_ == nullptr) {
     MS_LOG(ERROR) << "Null pointer reference: quant_concat_parm_->input_shapes_.";
     return RET_ERROR;
@@ -54,7 +54,7 @@ int ConcatInt8CPUKernel::Init() {
     MS_ASSERT(input_tensor != nullptr);
     auto input_size = input_tensor->shape().size();
     MS_ASSERT(input_size != NULL);
-    quant_concat_parm_->input_shapes_[i] = (int *)malloc(sizeof(int) * input_size);
+    quant_concat_parm_->input_shapes_[i] = reinterpret_cast<int *>(malloc(sizeof(int) * input_size));
     if (quant_concat_parm_->input_shapes_[i] == nullptr) {
       MS_LOG(ERROR) << "Null pointer reference: quant_concat_parm_->input_shapes_[" << i << "].";
       return RET_ERROR;
@@ -68,12 +68,12 @@ int ConcatInt8CPUKernel::Init() {
     }
   }
 
-  quant_concat_parm_->inputs_scale_ = (float *)malloc(sizeof(float) * input_num);
+  quant_concat_parm_->inputs_scale_ = reinterpret_cast<float *>(malloc(sizeof(float) * input_num));
   if (quant_concat_parm_->inputs_scale_ == nullptr) {
     MS_LOG(ERROR) << "Null pointer reference: quant_concat_parm_->inputs_scale_.";
     return RET_ERROR;
   }
-  quant_concat_parm_->inputs_zp_ = (int *)malloc(sizeof(int) * input_num);
+  quant_concat_parm_->inputs_zp_ = reinterpret_cast<int *>(malloc(sizeof(int) * input_num));
   if (quant_concat_parm_->inputs_zp_ == nullptr) {
     MS_LOG(ERROR) << "Null pointer reference: quant_concat_parm_->inputs_zp_.";
     return RET_ERROR;
@@ -114,10 +114,10 @@ int ConcatInt8CPUKernel::ReSize() { return 0; }
 
 int ConcatInt8CPUKernel::Run() {
   auto input_dim = quant_concat_parm_->input_num_;
-  int8_t **inputs_array = (int8_t **)malloc(sizeof(int8_t *) * input_dim);
+  int8_t **inputs_array = reinterpret_cast<int8_t **>(malloc(sizeof(int8_t *) * input_dim));
   for (size_t i = 0; i < input_dim; i++) {
     auto input_size = quant_concat_parm_->input_sizes_[i];
-    inputs_array[i] = (int8_t *)malloc(sizeof(int8_t) * input_size);
+    inputs_array[i] = reinterpret_cast<int8_t *>(malloc(sizeof(int8_t) * input_size));
     auto input_type = inputs_[i]->data_type();
     if (input_type == kNumberTypeUInt8) {
       uint8_t *input_tmp = reinterpret_cast<uint8_t *>(inputs_[i]->Data());

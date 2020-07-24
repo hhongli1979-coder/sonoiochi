@@ -86,7 +86,7 @@ int BroadcastTo(const float *input, BroadcastShapeInfo *shape_info, float *outpu
           memcpy(out_base + output_dim_offset[0] * dim0 + output_dim_offset[1] * dim1
                           + dim2 * output_dim_offset[2],
             out_base + output_dim_offset[0] * dim0 + output_dim_offset[1] * dim1,
-            output_dim_offset[2]);  
+            output_dim_offset[2]);
         }
       }
     }
@@ -99,7 +99,7 @@ int BroadcastTo(const float *input, BroadcastShapeInfo *shape_info, float *outpu
   }
   if (shape_info->input_shape_[0] != shape_info->output_shape_[0]) {
     for (int32_t dim0 = 0; dim0 < shape_info->output_shape_[0]; ++dim0) {
-      memcpy(out_base + output_dim_offset[0] * dim0, out_base, output_dim_offset[0]); 
+      memcpy(out_base + output_dim_offset[0] * dim0, out_base, output_dim_offset[0]);
     }
   }
   return 0;

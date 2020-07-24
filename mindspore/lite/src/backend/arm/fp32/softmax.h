@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SOFTMAX_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SOFTMAX_H_
 
+#include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 
@@ -25,7 +26,7 @@ class SoftmaxCPUKernel : public LiteKernel {
  public:
   SoftmaxCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                             const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {};
+      : LiteKernel(parameter, inputs, outputs) {}
   ~SoftmaxCPUKernel() override = default;
 
   int Init() override;

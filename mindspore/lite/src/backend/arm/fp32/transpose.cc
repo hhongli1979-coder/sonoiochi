@@ -48,7 +48,8 @@ int TransposeCPUKernel::Run() {
   auto *input_shape = &in_shape.front();
   auto *output_shape = &out_shape.front();
 
-  auto ret = DoTranspose(in_data, out_data, input_shape, output_shape, reinterpret_cast<TransposeParameter *>(opParameter));
+  auto ret = DoTranspose(in_data, out_data, input_shape, output_shape,
+                         reinterpret_cast<TransposeParameter *>(opParameter));
   return ret;
 }
 

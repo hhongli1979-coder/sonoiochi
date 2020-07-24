@@ -15,6 +15,7 @@
  */
 
 #include "src/backend/arm/fp32/fill.h"
+#include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "backend/session/anf_runtime_algorithm.h"
@@ -59,7 +60,7 @@ int FillCPUKernel::DoFill(int task_id) {
 }
 
 int FillRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto g_kernel = (FillCPUKernel *)cdata;
+  auto g_kernel = reinterpret_cast<FillCPUKernel *>(cdata);
   auto ret = g_kernel->DoFill(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "FillRun error task_id[" << task_id << "] error_code[" << ret << "]";

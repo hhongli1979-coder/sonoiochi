@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_PAD_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_PAD_H_
 
+#include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 #include "src/backend/arm/opclib/pad.h"
@@ -33,7 +34,7 @@ class PadCPUKernel : public LiteKernel {
       free(exec_input_data_);
       exec_input_data_ = nullptr;
     }
-  };
+  }
 
   int Init() override;
   int ReSize() override { return 0; };
