@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "src/backend/arm/opclib/slice.h"
+#include "src/backend/arm/opclib/fp32/slice.h"
 #include "src/backend/arm/opclib/op_base.h"
 
 void PadSliceParameterTo4D(SliceParameter *param) {

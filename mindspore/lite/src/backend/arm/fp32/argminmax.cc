@@ -18,7 +18,7 @@
 #include "src/backend/arm/fp32/argminmax.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/backend/arm/opclib/arg_min_max.h"
+#include "src/backend/arm/opclib/fp32/arg_min_max.h"
 #include "src/backend/arm/base/common.h"
 #include "include/errorcode.h"
 
@@ -26,6 +26,8 @@ using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
+using mindspore::schema::PrimitiveType_ArgMax;
+using mindspore::schema::PrimitiveType_ArgMin;
 
 namespace mindspore::kernel {
 namespace {

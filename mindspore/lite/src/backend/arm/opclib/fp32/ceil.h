@@ -13,11 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "src/backend/arm/opclib/ceil.h"
-#include <math.h>
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_CEIL_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_CEIL_H_
 
-void ApproximateCeil(float *input, float *output, int number) {
-  for (int i = 0; i < number; ++i) {
-    output[i] = ceil(input[i]);
-  }
-}
+#ifdef ENABLE_NEON
+#include <arm_neon.h>
+#endif
+#include "src/backend/arm/opclib/op_base.h"
+
+void ApproximateCeil(float *input, float *output, int number);
+
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_CEIL_H_

@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_STACK_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_STACK_H_
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_STACK_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_STACK_H_
 
 #include "src/backend/arm/opclib/op_base.h"
 
@@ -23,5 +23,5 @@ struct StackParameter {
     int32_t axis_;
 };
 
-void DoStack(const float **inputs, size_t input_num, int *in_shape, size_t shape_size, int axis, float *output);
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_STACK_H_
+void DoStack(const float * const *inputs, size_t input_num, int *in_shape, size_t shape_size, int axis, float *output);
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_STACK_H_

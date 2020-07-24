@@ -17,7 +17,7 @@
 #include "src/backend/arm/fp32/batch_to_space.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/backend/arm/opclib/batch_to_space.h"
+#include "src/backend/arm/opclib/fp32/batch_to_space.h"
 #include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;

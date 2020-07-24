@@ -16,7 +16,7 @@
 #include "src/backend/arm/fp32/depth_to_space.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/backend/arm/opclib/depth_to_space.h"
+#include "src/backend/arm/opclib/fp32/depth_to_space.h"
 #include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;

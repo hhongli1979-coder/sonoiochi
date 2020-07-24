@@ -14,12 +14,13 @@
  * limitations under the License.
  */
 
-#include "src/backend/arm/opclib/depth_to_space.h"
+#include "src/backend/arm/opclib/fp32/batch_to_space.h"
 #include "src/backend/arm/opclib/arithmetic_common.h"
 
 void BatchToSpaceNoCropForNHWC(const float *input, float *output, const int *in_shape, int out_n, const int *block) {
   int block_h = block[0];
   int block_w = block[1];
+  int in_n = in_shape[0];
   int in_h = in_shape[1];
   int in_w = in_shape[2];
   int in_c = in_shape[3];

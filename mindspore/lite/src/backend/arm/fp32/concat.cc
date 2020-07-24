@@ -31,17 +31,17 @@ using mindspore::schema::PrimitiveType_Concat;
 namespace mindspore::kernel {
 int ConcatCPUKernel::Init() {
   ConcatBaseCPUKernel::Init();
-
   auto param = reinterpret_cast<ConcatParameter *>(opParameter);
   auto input_shape = inputs_[0]->shape();
   axis_ = param->axis_ > 0 ? param->axis_ : input_shape.size() + param->axis_;
   schema::Format input0_format = inputs_[0]->GetFormat();
+  bool need_convert_format = false;
   for (size_t i = 1; i < inputs_.size(); ++i) {
     if (inputs_[i]->GetFormat() != input0_format) {
-      need_convert_format_ = true;
+      need_convert_format = true;
     }
   }
-  if (!need_convert_format_) {
+  if (!need_convert_format) {
     outputs_[0]->SetFormat(input0_format);
     return RET_OK;
   }
@@ -54,7 +54,7 @@ int ConcatCPUKernel::Init() {
         return RET_ERROR;
       }
 
-      size_t packed_input_size =
+      auto packed_input_size =
         inputs_[i]->Channel() * inputs_[i]->Batch() * inputs_[i]->Height() * inputs_[i]->Width();
       packed_inputs_[i] = reinterpret_cast<float *>(malloc(packed_input_size * sizeof(float)));
       if (packed_inputs_[i] == nullptr) {

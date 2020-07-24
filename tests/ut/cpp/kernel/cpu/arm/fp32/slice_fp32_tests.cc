@@ -17,7 +17,7 @@
 #include <memory>
 #include "common/common_test.h"
 #include "common/file_utils.h"
-#include "mindspore/lite/src/backend/arm/opclib/slice.h"
+#include "mindspore/lite/src/backend/arm/opclib/fp32/slice.h"
 #include "mindspore/lite/src/ops/ops.h"
 
 namespace mindspore {

@@ -18,15 +18,15 @@
 #include "src/ops/ops.h"
 #include "utils/log_adapter.h"
 #include "backend/arm/opclib/op_base.h"
-#include "backend/arm/opclib/arg_min_max.h"
+#include "backend/arm/opclib/fp32/arg_min_max.h"
 #include "backend/arm/opclib/cast.h"
 #include "backend/arm/opclib/concat.h"
-#include "backend/arm/opclib/slice.h"
-#include "backend/arm/opclib/broadcast_to.h"
+#include "backend/arm/opclib/fp32/slice.h"
+#include "backend/arm/opclib/fp32/broadcast_to.h"
 #include "backend/arm/opclib/reshape.h"
-#include "backend/arm/opclib/stack.h"
+#include "backend/arm/opclib/fp32/stack.h"
 #include "backend/arm/opclib/unstack.h"
-#include "backend/arm/opclib/depth_to_space.h"
+#include "backend/arm/opclib/fp32/depth_to_space.h"
 #include "backend/arm/opclib/conv_parameter.h"
 #include "backend/arm/opclib/pooling.h"
 #include "backend/arm/opclib/matmul.h"
@@ -59,8 +59,9 @@
 #include "backend/arm/opclib/nchw2nhwc_parameter.h"
 #include "backend/arm/opclib/nhwc2nchw_parameter.h"
 #include "backend/arm/opclib/resize.h"
-#include "backend/arm/opclib/batch_to_space.h"
 #include "backend/arm/opclib/scatter_nd.h"
+#include "backend/arm/opclib/fp32/batch_to_space.h"
+#include "backend/arm/opclib/fp32/crop.h"
 
 namespace mindspore::kernel {
 FillParameter *PopulateFillParam(const lite::Primitive *primitive) {
@@ -783,6 +784,25 @@ BatchToSpaceParameter *PopulateBatchToSpaceParameter(const lite::Primitive *prim
   return parameter;
 }
 
+CropParameter *PopulateCropParameter(const lite::Primitive *primitive) {
+  auto param = primitive->Value()->value_as_Crop();
+  auto param_offset = param->offsets();
+  if (param_offset->size() > CROP_OFFSET_MAX_SIZE) {
+    MS_LOG(ERROR) << "parameter offset size(" << param_offset->size() << ") should <= " << CROP_OFFSET_MAX_SIZE;
+    return nullptr;
+  }
+  CropParameter *parameter = new (std::nothrow) CropParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new CropParameter fail!";
+    return nullptr;
+  }
+  parameter->axis_ = param->axis();
+  for (int i = 0; i < param_offset->size(); ++i) {
+    parameter->offset_[i] = param_offset->Get(i);
+  }
+  return parameter;
+}
+
 OpParameter *PopulateParameter(const lite::Primitive *primitive) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_type = primitive->Type();
@@ -883,6 +903,8 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulateResizeParameter(primitive));
     case schema::PrimitiveType_BatchToSpace:
       return reinterpret_cast<OpParameter *>(PopulateBatchToSpaceParameter(primitive));
+    case schema::PrimitiveType_Crop:
+      return reinterpret_cast<OpParameter *>(PopulateCropParameter(primitive));
     default:
       break;
   }

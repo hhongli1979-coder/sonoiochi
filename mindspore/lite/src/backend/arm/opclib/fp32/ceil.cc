@@ -13,21 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_SLICE_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_SLICE_H_
+#include "src/backend/arm/opclib/fp32/ceil.h"
+#include <math.h>
 
-#include "src/backend/arm/opclib/op_base.h"
-#define SLICE_SHAPE_MAX_SIZE 4
-
-struct SliceParameter {
-    OpParameter op_parameter_;
-    int32_t begin_[SLICE_SHAPE_MAX_SIZE];
-    int32_t end_[SLICE_SHAPE_MAX_SIZE];
-    int32_t size_[SLICE_SHAPE_MAX_SIZE];
-    int32_t shape_[SLICE_SHAPE_MAX_SIZE];
-    int32_t param_length_;
-};
-
-int DoSlice(const float *input, SliceParameter *param, float *output);
-
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_SLICE_H_
+void ApproximateCeil(float *input, float *output, int number) {
+  for (int i = 0; i < number; ++i) {
+    output[i] = ceil(input[i]);
+  }
+}

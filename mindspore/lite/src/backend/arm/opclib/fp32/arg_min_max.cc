@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "src/backend/arm/opclib/arg_min_max.h"
+#include "src/backend/arm/opclib/fp32/arg_min_max.h"
 #include <float.h>
 
 void GetCalcParameter(const int *shape, int dims_number, int axis, int *pre_axis_count, int *axis_count,

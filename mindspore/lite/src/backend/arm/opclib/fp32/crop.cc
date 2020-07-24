@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "src/backend/arm/opclib/crop.h"
+#include "src/backend/arm/opclib/fp32/crop.h"
 #include <string.h>
 
 void Pad4DOffset(CropParameter *crop_param) {

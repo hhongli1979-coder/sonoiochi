@@ -13,20 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_BATCH_TO_SPACE_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_BATCH_TO_SPACE_H_
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_DEPTH_TO_SPACE_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_DEPTH_TO_SPACE_H_
 #include "src/backend/arm/opclib/op_base.h"
 
-#define BATCH_TO_SPACE_BLOCK_SHAPE_SIZE 2
-#define BATCH_TO_SPACE_CROPS_SIZE       4
-
-struct BatchToSpaceParameter {
+struct DepthToSpaceParameter {
     OpParameter op_parameter_;
-    int32_t block_shape_[BATCH_TO_SPACE_BLOCK_SHAPE_SIZE];
-    int32_t crops_[BATCH_TO_SPACE_CROPS_SIZE];
+    int32_t block_size_;
 };
 
-void BatchToSpaceNoCropForNHWC(const float *input, float *output, const int *in_shape, int out_n, const int *block);
-void BatchToSpaceForNHWC(const float *input, float *output, const int *in_shape, int out_n, const int *block,
-                         const int *crops);
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_BATCH_TO_SPACE_H_
+void DepthToSpaceForNHWC(const float *input, float *output, int *in_shape, int *out_shape, int shape_size, int block_size);
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_DEPTH_TO_SPACE_H_

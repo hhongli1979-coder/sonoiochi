@@ -22,7 +22,7 @@
 namespace mindspore::lite {
 namespace {
 constexpr int kCropOutputNum = 1;
-constexpr int kCropInputNum = 1;
+constexpr int kCropInputNum = 2;
 }  // namespace
 
 int Crop::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) {
@@ -31,8 +31,7 @@ int Crop::InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::T
     MS_LOG(ERROR) << "Invalid output/input size! output size: " << outputs.size() << ",input size: " << inputs.size();
     return RET_PARAM_INVALID;
   }
-
-  auto prim = this->primitive->value_as_Crop();
+  outputs[0]->set_shape(inputs[1]->shape());
   return RET_OK;
 }
 }  // namespace mindspore::lite

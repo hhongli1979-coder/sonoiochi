@@ -16,7 +16,7 @@
 #include "src/backend/arm/fp32/slice.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/backend/arm/opclib/slice.h"
+#include "src/backend/arm/opclib/fp32/slice.h"
 #include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;
