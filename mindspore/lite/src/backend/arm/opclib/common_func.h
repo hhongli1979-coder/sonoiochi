@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_COMMON_COMMON_FUNC_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_COMMON_COMMON_FUNC_H_
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_COMMON_FUNC_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_COMMON_FUNC_H_
 
 #include <stdint.h>
 #include <stdio.h>
@@ -29,16 +29,8 @@ extern "C" {
 
 void ReluFp32(float *data, int ele_num);
 void Relu6Fp32(float *data, int ele_num);
-void PostConvFuncFp32C4(float *out_ptr, const float *bias_ptr, size_t output_channel, size_t plan_size, bool is_relu,
-                        bool is_relu6);
 void PostFuncInt8(const int32_t *in, const int32_t *bias, int8_t *out, size_t oc, size_t plane, int oc8, int plane8,
                   double multiplier, int32_t zp, int8_t mini, int8_t maxi);
-void MatrixAdd(const float *a_ptr, const float *b_ptr, float *dst, size_t a_stride, size_t b_stride, size_t c_stride,
-               size_t row, size_t col);
-void MatrixSub(const float *a_ptr, const float *b_ptr, float *dst, size_t a_stride, size_t b_stride, size_t c_stride,
-               size_t row, size_t col);
-void MatrixMultiAdd(float *c11, float *c12, float *c21, float *c22, float *x_ptr, size_t row, size_t col,
-                    size_t c_stride, size_t x_stride);
 void IndirectGemmFp32_8x8(float *output, const float *input, const float *weight, const float *bias, size_t step,
                           size_t ic4, size_t output_channel, size_t offset, size_t mode, size_t writeC4, size_t relu,
                           size_t relu6);
@@ -59,4 +51,4 @@ void Relu(float *data, size_t element4);
 }
 #endif
 
-#endif /* MINDSPORE_LITE_SRC_BACKEND_ARM_COMMON_COMMON_FUNC_H_ */
+#endif /* MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_COMMON_FUNC_H_ */

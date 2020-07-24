@@ -21,7 +21,7 @@
 #include "src/backend/arm/opclib/pack.h"
 #include "src/backend/arm/opclib/op_base.h"
 #include "src/backend/arm/opclib/errorcode.h"
-#include "src/backend/arm/opclib/common_func.h"
+#include "src/backend/arm/opclib/fp32/common_func.h"
 #include "src/backend/arm/opclib/opclib_parameter.h"
 
 #define FP32_STRASSEN_UINT C4NUM

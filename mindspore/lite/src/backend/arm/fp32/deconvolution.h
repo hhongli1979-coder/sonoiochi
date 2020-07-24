@@ -43,20 +43,20 @@ class DeConvolutionCPUKernel : public ConvolutionBaseCPUKernel {
  private:
   int InitParam();
   int InitWeightBias();
-  void InitInputBuf(float *src_in, float **c4_buf);
 
  private:
   StrassenMatMulParameter *matmul_param_;
-  bool input_c4_;
   int thread_hw_count_;
   int thread_hw_stride_;
-  int thread_co_count_;
+  int thread_co4_count_;
   int thread_co_stride_;
   float *in_c4_buf_;
   float *weight_ptr_;
   float *bias_ptr_;
   float *tmp_buffer_;
   float *tmp_output_;
+  float *c4_input_;
+  float *c4_output_;
   float *input_ptr_;
   float *output_ptr_;
 };

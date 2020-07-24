@@ -26,7 +26,7 @@ void PackDeConvWeightFp32(const float *weight, float *dst, int input_channel, in
 int DeConvFp32(const float *input, const float *weight, float *output, float *tmp_buffer,
                StrassenMatMulParameter matmul_param);
 
-int DeConvPostFp32(const float *src, float *dst, const float *bias, int oc4, int input_plane, int kernel_plane,
-                   int output_plane, ConvParameter *conv_param);
+int DeConvPostFp32(const float *src, float *tmp_c4, float *dst, const float *bias, int output_channel, int input_plane,
+                   int kernel_plane, int output_plane, ConvParameter *conv_param);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_DECONV_H_

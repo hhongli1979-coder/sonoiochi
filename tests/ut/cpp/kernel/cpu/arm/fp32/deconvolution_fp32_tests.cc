@@ -24,6 +24,7 @@
 #include "mindspore/lite/src/backend/arm/opclib/nchw2nhwc.h"
 
 namespace mindspore {
+using namespace mindspore::tensor;
 class TestDeConvolutionFp32 : public UT::Common {
  public:
   TestDeConvolutionFp32(){};
@@ -97,8 +98,9 @@ TEST_F(TestDeConvolutionFp32, DeConvWeightPack2) {
 
 int DeConvTestInit1(std::vector<tensor::Tensor *> *inputs_, std::vector<tensor::Tensor *> *outputs_,
                     ConvParameter *conv_param, float **correct) {
+  std::vector<int> in_dims_nhwc = {1, 5, 7, 2};
   tensor::Tensor *in_t =
-    new tensor::Tensor(kNumberTypeFloat, {1, 5, 7, 2}, schema::Format_NHWC, static_cast<schema::NodeType>(1));
+    new tensor::Tensor(kNumberTypeFloat, in_dims_nhwc, schema::Format_NHWC, static_cast<schema::NodeType>(1));
   in_t->MallocData();
   float in_nchw[] = {
     0.39451003, 0.15045597,  0.5367726,   0.62690735, 0.113554195, 0.5402554,  0.5522764,  0.044319753, 0.25721782,
@@ -109,12 +111,12 @@ int DeConvTestInit1(std::vector<tensor::Tensor *> *inputs_, std::vector<tensor::
     0.2642501,  0.29840338,  0.38820496,  0.37829784, 0.105839334, 0.07713295, 0.45629853, 0.9290373,   0.56323594,
     0.59976774, 0.48325357,  0.102543674, 0.35449505, 0.3158472,   0.02927611, 0.44739273, 0.0516185,   0.12340133,
     0.13908496, 0.54970616,  0.74672216,  0.673308,   0.6400629,   0.26790652, 0.98673576}; /* nhwc */
-  int in_dims_nhwc[4] = {1, 5, 7, 2};
-  Nchw2Nhwc(in_nchw, (float *)in_t->Data(), in_dims_nhwc);
+  Nchw2Nhwc(in_nchw, (float *)in_t->Data(), in_dims_nhwc.data());
   inputs_->push_back(in_t);
 
+  std::vector<int> weight_dims_nhwc = {2, 3, 3, 6};
   tensor::Tensor *weight_t =
-    new tensor::Tensor(kNumberTypeFloat, {2, 3, 3, 6}, schema::Format_NHWC, static_cast<schema::NodeType>(1));
+    new tensor::Tensor(kNumberTypeFloat, weight_dims_nhwc, schema::Format_NHWC, static_cast<schema::NodeType>(1));
   weight_t->MallocData();
   float weight_nchw[] = {
     0.061163727,  -0.06261389,  0.07708351,  -0.019354159, -0.3859104,  -0.082844816, -0.21268463,  -0.15746808,
@@ -131,8 +133,7 @@ int DeConvTestInit1(std::vector<tensor::Tensor *> *inputs_, std::vector<tensor::
     -0.2570391,   -0.013280135, 0.24033138,  -0.08921211,  0.2722501,   0.24916205,   -0.20001566,  -0.11610521,
     0.06060236,   0.10848369,   -0.4512424,  0.023834296,  0.1643943,   -0.25290534,  0.066953085,  -0.11685201,
     -0.4159784,   0.37839416,   -0.11141268, -0.15986018}; /* nhwc */
-  int weight_dims_nhwc[4] = {2, 3, 3, 6};
-  Nchw2Nhwc(weight_nchw, (float *)weight_t->Data(), weight_dims_nhwc);
+  Nchw2Nhwc(weight_nchw, (float *)weight_t->Data(), weight_dims_nhwc.data());
   inputs_->push_back(weight_t);
 
   tensor::Tensor *bias_t =
@@ -142,12 +143,13 @@ int DeConvTestInit1(std::vector<tensor::Tensor *> *inputs_, std::vector<tensor::
   memcpy(bias_t->Data(), bias, sizeof(float) * 6);
   inputs_->push_back(bias_t);
 
+  std::vector<int> output_nhwc_dims = {1, 9, 13, 6};
   tensor::Tensor *out_t =
-    new tensor::Tensor(kNumberTypeFloat, {1, 9, 13, 6}, schema::Format_NC4HW4, static_cast<schema::NodeType>(1));
+    new tensor::Tensor(kNumberTypeFloat, output_nhwc_dims, schema::Format_NHWC, static_cast<schema::NodeType>(1));
   out_t->MallocData();
   outputs_->push_back(out_t);
 
-  *correct = (float *)malloc(1 * 9 * 13 * 8 * sizeof(float)); /* nc4hw4 */
+  *correct = (float *)malloc(out_t->ElementsNum() * sizeof(float)); /* nc4hw4 */
   float nchw_co[] = {
     -0.4159262,   -0.46044537, -0.32667404,  -0.4129007,   -0.43664578,   -0.39459872, -0.49400482,   -0.4524444,
     -0.30940545,  -0.3997266,  -0.4343413,   -0.3413178,   -0.42586732,   -0.17157906, -0.4016143,    -0.1097983,
@@ -237,14 +239,13 @@ int DeConvTestInit1(std::vector<tensor::Tensor *> *inputs_, std::vector<tensor::
     0.8622399,    0.47823763,  0.8856161,    0.6762785,    0.73437214,    0.3766058,   0.764144,      0.60693324,
     0.89371794,   0.92908806,  0.7702812,    0.79492164,   0.58807003,    0.678272,    0.4573259,     0.7444603,
     0.49847388,   0.84439206,  0.51984715,   0.9452883,    0.7511028,     0.81281227};
-  PackNCHWToNC4HW4Fp32(nchw_co, *correct, 1, 9 * 13, 6);
+  Nchw2Nhwc(nchw_co, *correct, output_nhwc_dims.data());
 
-  conv_param->input_batch_ = conv_param->output_batch_ = 1;
   conv_param->kernel_h_ = conv_param->kernel_w_ = 3;
   conv_param->stride_h_ = conv_param->stride_w_ = 2;
   conv_param->dilation_h_ = conv_param->dilation_w_ = 1;
   conv_param->pad_h_ = conv_param->pad_w_ = 1;
-  return 1 * 9 * 13 * 8;
+  return out_t->ElementsNum();
 }
 
 TEST_F(TestDeConvolutionFp32, DeConvTest1) {
@@ -252,7 +253,7 @@ TEST_F(TestDeConvolutionFp32, DeConvTest1) {
   std::vector<tensor::Tensor *> outputs_;
   ConvParameter *deconv_param = new ConvParameter();
   lite::Context *ctx = new lite::Context();
-  ctx->threadNum = 4;
+  ctx->threadNum = 2;
   float *correct;
   int total_size = DeConvTestInit1(&inputs_, &outputs_, deconv_param, &correct);
   kernel::DeConvolutionCPUKernel *deconv =
@@ -261,22 +262,20 @@ TEST_F(TestDeConvolutionFp32, DeConvTest1) {
   deconv->Init();
   deconv->Run();
 
-  EXPECT_EQ(0, lite::CompareOutputData((float *)outputs_[0]->Data(), correct, total_size));
+  CompareOutputData((float *)outputs_[0]->Data(), correct, total_size, 0.0001);
 }
 
 int DeConvTestInit2(std::vector<tensor::Tensor *> *inputs_, std::vector<tensor::Tensor *> *outputs_,
                     ConvParameter *conv_param, float **correct) {
-  tensor::Tensor *in_t =
-    new tensor::Tensor(kNumberTypeFloat, {1, 4, 2, 3}, schema::Format_NHWC, static_cast<schema::NodeType>(1));
+  Tensor *in_t = new Tensor(kNumberTypeFloat, {1, 4, 2, 3}, schema::Format_NHWC, static_cast<schema::NodeType>(1));
   in_t->MallocData();
   float in[] = {7.7566547,   19.250782, 17.923292,   13.584222, 3.3293908,  9.734102,   18.83455,  -1.5142503,
                 -0.29382008, 18.686155, 0.087307654, 4.2010098, -2.2539594, 4.1795673,  13.142356, -3.5939367,
                 16.505789,   19.899279, 8.556229,    19.969376, -6.2355065, -2.3804698, -9.027744, 9.5542}; /* nhwc */
-  memcpy(in_t->Data(), in, sizeof(float) * 24);
+  memcpy(in_t->Data(), in, sizeof(float) * in_t->ElementsNum());
   inputs_->push_back(in_t);
 
-  tensor::Tensor *weight_t =
-    new tensor::Tensor(kNumberTypeFloat, {3, 3, 3, 2}, schema::Format_NHWC, static_cast<schema::NodeType>(1));
+  Tensor *weight_t = new Tensor(kNumberTypeFloat, {3, 3, 3, 2}, schema::Format_NHWC, static_cast<schema::NodeType>(1));
   weight_t->MallocData();
   float weight[] = {-0.39557076, 0.15087655,  0.35216075,  -0.20893791, 0.28683448,  0.08006268,  0.9830812,
                     0.27212173,  0.5171944,   -0.0014505,  0.78694165,  0.25425306,  0.16605458,  -0.06127124,
@@ -286,29 +285,28 @@ int DeConvTestInit2(std::vector<tensor::Tensor *> *inputs_, std::vector<tensor::
                     -0.5730523,  -0.21037689, -0.01435696, 0.33056936,  0.51348346,  -0.28136733, -0.36971128,
                     -0.10048455, 0.09297352,  -0.27097073, -0.08646037, -0.06631696, -0.1684566,  0.31797925,
                     -0.06270258, 0.00119315,  -0.2821196,  -0.5166795,  -0.09961014}; /* nhwc */
-  memcpy(weight_t->Data(), weight, sizeof(float) * 54);
+  memcpy(weight_t->Data(), weight, sizeof(float) * weight_t->ElementsNum());
   inputs_->push_back(weight_t);
 
-  tensor::Tensor *out_t =
-    new tensor::Tensor(kNumberTypeFloat, {1, 7, 3, 2}, schema::Format_NC4HW4, static_cast<schema::NodeType>(1));
+  std::vector<int> out_nhwc_dims = {1, 7, 3, 2};
+  Tensor *out_t = new Tensor(kNumberTypeFloat, out_nhwc_dims, schema::Format_NHWC, static_cast<schema::NodeType>(1));
   out_t->MallocData();
   outputs_->push_back(out_t);
 
-  *correct = (float *)malloc(1 * 7 * 3 * 4 * sizeof(float)); /* nc4hw4 */
+  *correct = (float *)malloc(out_t->ElementsNum() * sizeof(float)); /* nc4hw4 */
   float nchw_co[] = {9.005795,   15.341887,   6.091704,    13.748293,  -7.92756,   10.232557,  9.045886,
                      33.1299,    8.5707,      5.318199,    -14.367487, 10.22495,   -2.5882099, -0.12742424,
                      1.195263,   6.469591,    9.609164,    6.112072,   16.333368,  -4.87735,   -8.439645,
                      -11.827093, -12.340071,  -2.6368382,  -14.432123, -8.483799,  -12.28651,  0.80561405,
                      11.332421,  -0.43688506, -3.476327,   -4.587028,  -1.9491882, -3.3619316, -15.831648,
                      -10.517606, -9.204161,   -0.15148449, 1.5822954,  -10.122691, -4.7448387, 3.99177};
-  PackNCHWToNC4HW4Fp32(nchw_co, *correct, 1, 7 * 3, 2);
+  Nchw2Nhwc(nchw_co, *correct, out_nhwc_dims.data());
 
-  conv_param->input_batch_ = conv_param->output_batch_ = 1;
   conv_param->kernel_h_ = conv_param->kernel_w_ = 3;
   conv_param->stride_h_ = conv_param->stride_w_ = 2;
   conv_param->dilation_h_ = conv_param->dilation_w_ = 1;
   conv_param->pad_h_ = conv_param->pad_w_ = 1;
-  return 1 * 7 * 3 * 4;
+  return out_t->ElementsNum();
 }
 
 TEST_F(TestDeConvolutionFp32, DeConvTest2) {
@@ -318,6 +316,7 @@ TEST_F(TestDeConvolutionFp32, DeConvTest2) {
   float *correct;
   int total_size = DeConvTestInit2(&inputs_, &outputs_, deconv_param, &correct);
   lite::Context *ctx = new lite::Context;
+  ctx->threadNum = 4;
   kernel::DeConvolutionCPUKernel *deconv =
     new kernel::DeConvolutionCPUKernel((OpParameter *)deconv_param, inputs_, outputs_, ctx);
 
@@ -329,8 +328,7 @@ TEST_F(TestDeConvolutionFp32, DeConvTest2) {
 int DeConvTestInit3(std::vector<tensor::Tensor *> *inputs_, std::vector<tensor::Tensor *> *outputs_,
                     ConvParameter *conv_param, float **correct) {
   std::vector<int> in_dims_nhwc = {1, 4, 2, 3};
-  tensor::Tensor *in_t =
-    new tensor::Tensor(kNumberTypeFloat, in_dims_nhwc, schema::Format_NHWC, static_cast<schema::NodeType>(1));
+  Tensor *in_t = new Tensor(kNumberTypeFloat, in_dims_nhwc, schema::Format_NHWC, static_cast<schema::NodeType>(1));
   in_t->MallocData();
   float in_nchw[] = {0.10411751, 0.24034509, 0.71456534, 0.75286126, 0.9778457,  0.21043599,
                      0.26498786, 0.6701024,  0.9744634,  0.49075702, 0.03877404, 0.48646277,
@@ -338,23 +336,21 @@ int DeConvTestInit3(std::vector<tensor::Tensor *> *inputs_, std::vector<tensor::
   Nchw2Nhwc(in_nchw, (float *)in_t->Data(), in_dims_nhwc.data());
   inputs_->push_back(in_t);
 
-  std::vector<int> weight_dims_nhwc = {2, 2, 2, 2};
-  tensor::Tensor *weight_t =
-    new tensor::Tensor(kNumberTypeFloat, weight_dims_nhwc, schema::Format_NHWC, static_cast<schema::NodeType>(1));
+  std::vector<int> w_dims_nhwc = {2, 2, 2, 2};
+  Tensor *weight_t = new Tensor(kNumberTypeFloat, w_dims_nhwc, schema::Format_NHWC, schema::NodeType_Parameter);
   weight_t->MallocData();
-  float weight_nchw[] = {-0.108016446, -0.44254777, 0.29249913, 0.18764605, 1.1250675,   0.29441583,
-                         -0.34362152,  0.7557833,   0.16503833, 0.2418737,  -0.26612744, 0.5072577,
-                         -0.4284475,   0.2215941,   0.9273913,  0.34634787};
-  Nchw2Nhwc(weight_nchw, (float *)weight_t->Data(), weight_dims_nhwc.data());
+  float w_nchw[] = {-0.108016446, -0.44254777, 0.29249913, 0.18764605, 1.1250675,   0.29441583,
+                    -0.34362152,  0.7557833,   0.16503833, 0.2418737,  -0.26612744, 0.5072577,
+                    -0.4284475,   0.2215941,   0.9273913,  0.34634787};
+  Nchw2Nhwc(w_nchw, (float *)weight_t->Data(), w_dims_nhwc.data());
   inputs_->push_back(weight_t);
 
   std::vector<int> out_dims_nhwc = {1, 9, 9, 2};
-  tensor::Tensor *out_t =
-    new tensor::Tensor(kNumberTypeFloat, out_dims_nhwc, schema::Format_NC4HW4, static_cast<schema::NodeType>(1));
+  Tensor *out_t = new Tensor(kNumberTypeFloat, out_dims_nhwc, schema::Format_NC4HW4, schema::NodeType_Parameter);
   out_t->MallocData();
   outputs_->push_back(out_t);
 
-  *correct = (float *)malloc(out_t->ElementsC4Num() * sizeof(float)); /* nc4hw4 */
+  *correct = (float *)malloc(out_t->ElementsNum() * sizeof(float));
   float nchw_co[] = {0.069747314,  0.0, 0.072624244, -0.019562019, 0.0, -0.096985765, 0.0031001933, 0.0, -0.19856673,
                      0.0,          0.0, 0.0,         0.0,          0.0, 0.0,          0.0,          0.0, 0.0,
                      -0.100149624, 0.0, 0.26847753,  0.059981894,  0.0, 0.06476824,   0.07954865,   0.0, 0.38084733,
@@ -364,6 +360,7 @@ int DeConvTestInit3(std::vector<tensor::Tensor *> *inputs_, std::vector<tensor::
                      0.09650954,   0.0, 0.06611961,  0.0706511,    0.0, -0.08692852,  -0.02517605,  0.0, -0.31388155,
                      0.0,          0.0, 0.0,         0.0,          0.0, 0.0,          0.0,          0.0, 0.0,
                      -0.12426994,  0.0, 0.43432832,  -0.034639344, 0.0, 0.5653653,    0.15589589,   0.0, 0.42899233,
+
                      -0.0931244,   0.0, 0.1394027,   0.2537918,    0.0, 0.0793535,    0.5955104,    0.0, 0.31817663,
                      0.0,          0.0, 0.0,         0.0,          0.0, 0.0,          0.0,          0.0, 0.0,
                      0.41934675,   0.0, 0.24866292,  -0.04662904,  0.0, 0.1950781,    0.2056013,    0.0, 0.7085419,
@@ -373,13 +370,13 @@ int DeConvTestInit3(std::vector<tensor::Tensor *> *inputs_, std::vector<tensor::
                      -0.026721025, 0.0, 0.24602996,  0.38258934,   0.0, 0.38933694,   0.88844025,   0.0, 0.3944222,
                      0.0,          0.0, 0.0,         0.0,          0.0, 0.0,          0.0,          0.0, 0.0,
                      0.6120955,    0.0, 0.46287543,  0.57347727,   0.0, 0.80662024,   0.11515418,   0.0, 0.90454257};
-  PackNCHWToNC4HW4Fp32(nchw_co, *correct, out_dims_nhwc[0], out_dims_nhwc[1] * out_dims_nhwc[2], out_dims_nhwc[3]);
+  Nchw2Nhwc(nchw_co, *correct, out_dims_nhwc.data());
 
   conv_param->kernel_h_ = conv_param->kernel_w_ = 2;
   conv_param->stride_h_ = conv_param->stride_w_ = 3;
   conv_param->dilation_h_ = conv_param->dilation_w_ = 2;
   conv_param->pad_h_ = conv_param->pad_w_ = 0;
-  return out_t->ElementsC4Num();
+  return out_t->ElementsNum();
 }
 
 TEST_F(TestDeConvolutionFp32, DeConvTest3) {
