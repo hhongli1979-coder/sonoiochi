@@ -19,6 +19,8 @@
 #include "common/common_test.h"
 #include "common/file_utils.h"
 #include "mindspore/lite/src/backend/arm/opclib/arithmetic.h"
+#include "mindspore/lite/src/kernel_registry.h"
+#include "mindspore/lite/src/lite_kernel.h"
 
 namespace mindspore {
 
@@ -437,5 +439,144 @@ TEST_F(TestArithmeticTestFp32, SquaredDifferenceTest) {
   delete[] tile_data0;
   delete[] tile_data1;
   delete add_param;
+}
+
+TEST_F(TestArithmeticTestFp32, MulFp32) {
+  std::vector<tensor::Tensor *> inputs_tensor;
+  std::vector<tensor::Tensor *> outputs_tensor;
+
+  ArithmeticParameter mul_param;
+  mul_param.broadcasting_ = true;
+  mul_param.op_parameter.type_ = schema::PrimitiveType_Mul;
+  mul_param.ndim_ = 4;
+  mul_param.in_shape0_[0] = 1;
+  mul_param.in_shape0_[1] = 2;
+  mul_param.in_shape0_[2] = 3;
+  mul_param.in_shape0_[3] = 4;
+  mul_param.in_shape1_[0] = 1;
+  mul_param.in_shape1_[1] = 1;
+  mul_param.in_shape1_[2] = 1;
+  mul_param.in_shape1_[3] = 4;
+  mul_param.out_shape_[0] = 1;
+  mul_param.out_shape_[1] = 2;
+  mul_param.out_shape_[2] = 3;
+  mul_param.out_shape_[3] = 4;
+
+  /* 1x2x3x4 NHWC */
+  std::vector<float> input0 = {12.216284, 3.3466918, 15.327419,  5.234958,  0.804376,   9.952188,
+                               14.727955, -8.080715, 13.71383,   8.055829,  6.5845337,  -9.25232,
+                               -4.24519,  11.550042, 9.262012,   1.2780352, 6.7263746,  -3.9301445,
+                               3.764492,  -8.602078, -3.3558068, 13.619035, -2.6694393, 3.2008505};
+  std::vector<int> input0_shape = {1, 2, 3, 4};
+  std::vector<float> input1 = {0.16771512, 0.7336843, 0.6768286, 0.4453379};
+  std::vector<int> input1_shape = {1, 1, 1, 4};
+
+  tensor::Tensor input0_tensor;
+  tensor::Tensor input1_tensor;
+  input0_tensor.set_data_type(kNumberTypeFloat32);
+  input0_tensor.SetData(input0.data());
+  input1_tensor.SetData(input1.data());
+  input0_tensor.set_shape(input0_shape);
+  input1_tensor.set_shape(input1_shape);
+  inputs_tensor.push_back(&input0_tensor);
+  inputs_tensor.push_back(&input1_tensor);
+
+  std::vector<float> output(24);
+  std::vector<int> output_shape = {1, 2, 3, 4};
+
+  tensor::Tensor output0_tensor;
+  outputs_tensor.push_back(&output0_tensor);
+  output0_tensor.SetData(output.data());
+  output0_tensor.set_shape(output_shape);
+
+  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, schema::PrimitiveType_Eltwise};
+  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
+  ASSERT_NE(creator, nullptr);
+  lite::Context ctx;
+  ctx.threadNum = 3;
+  kernel::LiteKernel *kernel = creator(inputs_tensor, outputs_tensor, (OpParameter *)&mul_param, &ctx, desc);
+  ASSERT_NE(kernel, nullptr);
+  auto output_tensor_shape = output0_tensor.shape();
+  kernel->Run();
+
+  std::vector<float> correct_out = {2.0488555,   2.4554152,  10.374036,   2.3313253, 0.13490601, 7.3017635,
+                                    9.968302,    -3.5986485, 2.3000166,   5.910435,  4.4566007,  -4.120409,
+                                    -0.71198255, 8.474085,   6.2687945,   0.5691575, 1.1281147,  -2.8834853,
+                                    2.547916,    -3.8308315, -0.56281954, 9.992072,  -1.8067529, 1.42546};
+  auto correct_out_ptr = correct_out.data();
+
+  CompareOutputData(output.data(), correct_out_ptr, 24, 0.00001);
+
+  input0_tensor.SetData(nullptr);
+  input1_tensor.SetData(nullptr);
+  output0_tensor.SetData(nullptr);
+}
+
+TEST_F(TestArithmeticTestFp32, EqualFp32) {
+  std::vector<tensor::Tensor *> inputs_tensor;
+  std::vector<tensor::Tensor *> outputs_tensor;
+
+  ArithmeticParameter equal_param;
+  equal_param.broadcasting_ = true;
+  equal_param.op_parameter.type_ = schema::PrimitiveType_Equal;
+  equal_param.ndim_ = 4;
+  equal_param.in_shape0_[0] = 1;
+  equal_param.in_shape0_[1] = 2;
+  equal_param.in_shape0_[2] = 3;
+  equal_param.in_shape0_[3] = 4;
+  equal_param.in_shape1_[0] = 1;
+  equal_param.in_shape1_[1] = 1;
+  equal_param.in_shape1_[2] = 1;
+  equal_param.in_shape1_[3] = 4;
+  equal_param.out_shape_[0] = 1;
+  equal_param.out_shape_[1] = 2;
+  equal_param.out_shape_[2] = 3;
+  equal_param.out_shape_[3] = 4;
+
+  /* 1x2x3x4 NHWC */
+  std::vector<float> input0 = {12.216284, 3.3466918, 15.327419,  5.234958,  0.804376,   9.952188,
+                               14.727955, -8.080715, 13.71383,   8.055829,  6.5845337,  -9.25232,
+                               -4.24519,  11.550042, 9.262012,   1.2780352, 6.7263746,  -3.9301445,
+                               3.764492,  -8.602078, -3.3558068, 13.619035, -2.6694393, 3.2008505};
+  std::vector<int> input0_shape = {1, 2, 3, 4};
+  std::vector<float> input1 = {0.16771512, 3.3466918, 0.6768286, 3.2008505};
+  std::vector<int> input1_shape = {1, 1, 1, 4};
+
+  tensor::Tensor input0_tensor;
+  tensor::Tensor input1_tensor;
+  input0_tensor.set_data_type(kNumberTypeFloat32);
+  input0_tensor.SetData(input0.data());
+  input1_tensor.SetData(input1.data());
+  input0_tensor.set_shape(input0_shape);
+  input1_tensor.set_shape(input1_shape);
+  inputs_tensor.push_back(&input0_tensor);
+  inputs_tensor.push_back(&input1_tensor);
+
+  std::vector<float> output(24);
+  std::vector<int> output_shape = {1, 2, 3, 4};
+
+  tensor::Tensor output0_tensor;
+  outputs_tensor.push_back(&output0_tensor);
+  output0_tensor.SetData(output.data());
+  output0_tensor.set_shape(output_shape);
+
+  kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, schema::PrimitiveType_Eltwise};
+  auto creator = lite::KernelRegistry::GetInstance()->GetKernelCreator(desc);
+  ASSERT_NE(creator, nullptr);
+  lite::Context ctx;
+  ctx.threadNum = 3;
+  kernel::LiteKernel *kernel = creator(inputs_tensor, outputs_tensor, (OpParameter *)&equal_param, &ctx, desc);
+  ASSERT_NE(kernel, nullptr);
+  auto output_tensor_shape = output0_tensor.shape();
+  kernel->Run();
+
+  std::vector<float> correct_out = {0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
+  auto correct_out_ptr = correct_out.data();
+
+  CompareOutputData(output.data(), correct_out_ptr, 24, 0.00001);
+
+  input0_tensor.SetData(nullptr);
+  input1_tensor.SetData(nullptr);
+  output0_tensor.SetData(nullptr);
 }
 }  // namespace mindspore

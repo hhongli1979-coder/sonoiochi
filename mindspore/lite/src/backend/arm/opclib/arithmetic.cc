@@ -17,10 +17,30 @@
 #include "src/backend/arm/opclib/arithmetic.h"
 
 int ElementMul(float *input0, float *input1, float *output, int element_size) {
-  for (int i = 0; i < element_size; i++) {
-    output[i] = input0[i] * input1[i];
+  int block_mod = element_size % C4NUM;
+  int block_c4 = element_size - block_mod;
+
+  for (int index = 0; index < block_c4; index += C4NUM) {
+#ifdef USE_NEON
+    float32x4_t vin0 = vld1q_f32(input0);
+    float32x4_t vin1 = vld1q_f32(input1);
+    float32x4_t vout = vmulq_f32(vin0, vin1);
+    vst1q_f32(output, vout);
+#else
+    output[0] = input0[0] * input1[0];
+    output[1] = input0[1] * input1[1];
+    output[2] = input0[2] * input1[2];
+    output[3] = input0[3] * input1[3];
+#endif
+    input0 += C4NUM;
+    input1 += C4NUM;
+    output += C4NUM;
   }
-  return 0;
+  for (int index = 0; index < block_mod; ++index) {
+    output[index] = input0[index] * input1[index];
+  }
+
+  return OPCLIB_OK;
 }
 
 int BroadcastMul(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output, int element_size,
@@ -30,17 +50,36 @@ int BroadcastMul(float *input0, float *input1, float *tile_input0, float *tile_i
 }
 
 int ElementAdd(float *input0, float *input1, float *output, int element_size) {
-  for (int i = 0; i < element_size; i++) {
-    output[i] = input0[i] + input1[i];
+  int block_mod = element_size % C4NUM;
+  int block_c4 = element_size - block_mod;
+
+  for (int index = 0; index < block_c4; index += C4NUM) {
+#ifdef USE_NEON
+    float32x4_t vin0 = vld1q_f32(input0);
+    float32x4_t vin1 = vld1q_f32(input1);
+    float32x4_t vout = vaddq_f32(vin0, vin1);
+    vst1q_f32(output, vout);
+#else
+    output[0] = input0[0] + input1[0];
+    output[1] = input0[1] + input1[1];
+    output[2] = input0[2] + input1[2];
+    output[3] = input0[3] + input1[3];
+#endif
+    input0 += C4NUM;
+    input1 += C4NUM;
+    output += C4NUM;
   }
-  return 0;
+  for (int index = 0; index < block_mod; ++index) {
+    output[index] = input0[index] + input1[index];
+  }
+  return OPCLIB_OK;
 }
 
 int ElementAddInt8(int8_t *input0, int8_t *input1, int8_t *output, int element_size) {
   for (int i = 0; i < element_size; i++) {
     output[i] = input0[i] + input1[i];
   }
-  return 0;
+  return OPCLIB_OK;
 }
 
 int BroadcastAdd(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output, int element_size,
@@ -56,10 +95,29 @@ int BroadcastAddInt8(int8_t *input0, int8_t *input1, int8_t *tile_input0, int8_t
 }
 
 int ElementSub(float *input0, float *input1, float *output, int element_size) {
-  for (int i = 0; i < element_size; i++) {
-    output[i] = input0[i] - input1[i];
+  int block_mod = element_size % C4NUM;
+  int block_c4 = element_size - block_mod;
+
+  for (int index = 0; index < block_c4; index += C4NUM) {
+#ifdef USE_NEON
+    float32x4_t vin0 = vld1q_f32(input0);
+    float32x4_t vin1 = vld1q_f32(input1);
+    float32x4_t vout = vsubq_f32(vin0, vin1);
+    vst1q_f32(output, vout);
+#else
+    output[0] = input0[0] - input1[0];
+    output[1] = input0[1] - input1[1];
+    output[2] = input0[2] - input1[2];
+    output[3] = input0[3] - input1[3];
+#endif
+    input0 += C4NUM;
+    input1 += C4NUM;
+    output += C4NUM;
   }
-  return 0;
+  for (int index = 0; index < block_mod; ++index) {
+    output[index] = input0[index] - input1[index];
+  }
+  return OPCLIB_OK;
 }
 
 int BroadcastSub(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output, int element_size,
@@ -76,7 +134,7 @@ int ElementDiv(float *input0, float *input1, float *output, int element_size) {
     }
     output[i] = input0[i] / input1[i];
   }
-  return 0;
+  return OPCLIB_OK;
 }
 
 int BroadcastDiv(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output, int element_size,
@@ -92,7 +150,7 @@ int ElementFloorMod(float *input0, float *input1, float *output, int element_siz
     }
     output[i] = input0[i] - floorf(input0[i] / input1[i]) * input1[i];
   }
-  return 0;
+  return OPCLIB_OK;
 }
 
 int BroadcastFloorMod(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
@@ -108,7 +166,7 @@ int ElementFloorDiv(float *input0, float *input1, float *output, int element_siz
     }
     output[i] = floorf(input0[i] / input1[i]);
   }
-  return 0;
+  return OPCLIB_OK;
 }
 
 int BroadcastFloorDiv(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
@@ -118,11 +176,29 @@ int BroadcastFloorDiv(float *input0, float *input1, float *tile_input0, float *t
 }
 
 int ElementLogicalAnd(float *input0, float *input1, float *output, int element_size) {
-  int i;
-  for (i = 0; i < element_size; i++) {
-    output[i] = (float)((bool)input0[i] & (bool)input1[i]);
+  int block_mod = element_size % C4NUM;
+  int block_c4 = element_size - block_mod;
+
+  for (int index = 0; index < block_c4; index += C4NUM) {
+#ifdef USE_NEON
+    float32x4_t vin0 = vld1q_f32(input0);
+    float32x4_t vin1 = vld1q_f32(input1);
+    float32x4_t vout = vandq_f32(vin0, vin1);
+    vst1q_f32(output, vout);
+#else
+    output[0] = (float)((bool)input0[0] & (bool)input1[0]);
+    output[1] = (float)((bool)input0[1] & (bool)input1[1]);
+    output[2] = (float)((bool)input0[2] & (bool)input1[2]);
+    output[3] = (float)((bool)input0[3] & (bool)input1[3]);
+#endif
+    input0 += C4NUM;
+    input1 += C4NUM;
+    output += C4NUM;
   }
-  return 0;
+  for (int index = 0; index < block_mod; ++index) {
+    output[index] = (float)((bool)input0[index] & (bool)input1[index]);
+  }
+  return OPCLIB_OK;
 }
 
 int ElementSquaredDifference(float *input0, float *input1, float *output, int element_size) {
@@ -143,11 +219,29 @@ int BroadcastLogicalAnd(float *input0, float *input1, float *tile_input0, float 
 }
 
 int ElementLogicalOr(float *input0, float *input1, float *output, int element_size) {
-  int i;
-  for (i = 0; i < element_size; i++) {
-    output[i] = (float)((bool)input0[i] | (bool)input1[i]);
+  int block_mod = element_size % C4NUM;
+  int block_c4 = element_size - block_mod;
+
+  for (int index = 0; index < block_c4; index += C4NUM) {
+#ifdef USE_NEON
+    float32x4_t vin0 = vld1q_f32(input0);
+    float32x4_t vin1 = vld1q_f32(input1);
+    float32x4_t vout = vorrq_f32(vin0, vin1);
+    vst1q_f32(output, vout);
+#else
+    output[0] = (float)((bool)input0[0] | (bool)input1[0]);
+    output[1] = (float)((bool)input0[1] | (bool)input1[1]);
+    output[2] = (float)((bool)input0[2] | (bool)input1[2]);
+    output[3] = (float)((bool)input0[3] | (bool)input1[3]);
+#endif
+    input0 += C4NUM;
+    input1 += C4NUM;
+    output += C4NUM;
   }
-  return 0;
+  for (int index = 0; index < block_mod; ++index) {
+    output[index] = (float)((bool)input0[index] | (bool)input1[index]);
+  }
+  return OPCLIB_OK;
 }
 
 int BroadcastLogicalOr(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
@@ -157,11 +251,29 @@ int BroadcastLogicalOr(float *input0, float *input1, float *tile_input0, float *
 }
 
 int ElementMaximum(float *input0, float *input1, float *output, int element_size) {
-  int i;
-  for (i = 0; i < element_size; i++) {
-    output[i] = input0[i] > input1[i] ? input0[i] : input1[i];
+  int block_mod = element_size % C4NUM;
+  int block_c4 = element_size - block_mod;
+
+  for (int index = 0; index < block_c4; index += C4NUM) {
+#ifdef USE_NEON
+    float32x4_t vin0 = vld1q_f32(input0);
+    float32x4_t vin1 = vld1q_f32(input1);
+    float32x4_t vout = vmaxq_f32(vin0, vin1);
+    vst1q_f32(output, vout);
+#else
+    output[0] = input0[0] > input1[0] ? input0[0] : input1[0];
+    output[1] = input0[1] > input1[1] ? input0[1] : input1[1];
+    output[2] = input0[2] > input1[2] ? input0[2] : input1[2];
+    output[3] = input0[3] > input1[3] ? input0[3] : input1[3];
+#endif
+    input0 += C4NUM;
+    input1 += C4NUM;
+    output += C4NUM;
   }
-  return 0;
+  for (int index = 0; index < block_mod; ++index) {
+    output[index] = input0[index] > input1[index] ? input0[index] : input1[index];
+  }
+  return OPCLIB_OK;
 }
 
 int BroadcastMaximum(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
@@ -171,11 +283,29 @@ int BroadcastMaximum(float *input0, float *input1, float *tile_input0, float *ti
 }
 
 int ElementMinimum(float *input0, float *input1, float *output, int element_size) {
-  int i;
-  for (i = 0; i < element_size; i++) {
-    output[i] = input0[i] > input1[i] ? input1[i] : input0[i];
+  int block_mod = element_size % C4NUM;
+  int block_c4 = element_size - block_mod;
+
+  for (int index = 0; index < block_c4; index += C4NUM) {
+#ifdef USE_NEON
+    float32x4_t vin0 = vld1q_f32(input0);
+    float32x4_t vin1 = vld1q_f32(input1);
+    float32x4_t vout = vminq_f32(vin0, vin1);
+    vst1q_f32(output, vout);
+#else
+    output[0] = input0[0] > input1[0] ? input1[0] : input0[0];
+    output[1] = input0[1] > input1[1] ? input1[1] : input0[1];
+    output[2] = input0[2] > input1[2] ? input1[2] : input0[2];
+    output[3] = input0[3] > input1[3] ? input1[3] : input0[3];
+#endif
+    input0 += C4NUM;
+    input1 += C4NUM;
+    output += C4NUM;
   }
-  return 0;
+  for (int index = 0; index < block_mod; ++index) {
+    output[index] = input0[index] > input1[index] ? input1[index] : input0[index];
+  }
+  return OPCLIB_OK;
 }
 
 int BroadcastMinimum(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
@@ -185,10 +315,32 @@ int BroadcastMinimum(float *input0, float *input1, float *tile_input0, float *ti
 }
 
 int ElementNotEqual(float *input0, float *input1, float *output, int element_size) {
-  for (int i = 0; i < element_size; ++i) {
-    output[i] = (float)(input0[i] != input1[i]);
+  int block_mod = element_size % C4NUM;
+  int block_c4 = element_size - block_mod;
+#ifdef USE_NEON
+  float32x4_t vtrue = {1, 1, 1, 1};
+  float32x4_t vfalse = {0, 0, 0, 0};
+#endif
+  for (int index = 0; index < block_c4; index += C4NUM) {
+#ifdef USE_NEON
+    float32x4_t vin0 = vld1q_f32(input0);
+    float32x4_t vin1 = vld1q_f32(input1);
+    float32x4_t vout = vbslq_f32(vceqq_fp32(vin0, vin1), vfalse, vtrue);
+    vst1q_f32(output, vout);
+#else
+    output[0] = (float)(input0[0] != input1[0]);
+    output[1] = (float)(input0[1] != input1[1]);
+    output[2] = (float)(input0[2] != input1[2]);
+    output[3] = (float)(input0[3] != input1[3]);
+#endif
+    input0 += C4NUM;
+    input1 += C4NUM;
+    output += C4NUM;
   }
-  return 0;
+  for (int index = 0; index < block_mod; ++index) {
+    output[index] = (float)(input0[index] != input1[index]);
+  }
+  return OPCLIB_OK;
 }
 
 int BroadcastNotEqual(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
@@ -198,10 +350,32 @@ int BroadcastNotEqual(float *input0, float *input1, float *tile_input0, float *t
 }
 
 int ElementEqual(float *input0, float *input1, float *output, int element_size) {
-  for (int i = 0; i < element_size; ++i) {
-    output[i] = (float)(input0[i] == input1[i]);
+  int block_mod = element_size % C4NUM;
+  int block_c4 = element_size - block_mod;
+#ifdef USE_NEON
+  float32x4_t vtrue = {1, 1, 1, 1};
+  float32x4_t vfalse = {0, 0, 0, 0};
+#endif
+  for (int index = 0; index < block_c4; index += C4NUM) {
+#ifdef USE_NEON
+    float32x4_t vin0 = vld1q_f32(input0);
+    float32x4_t vin1 = vld1q_f32(input1);
+    float32x4_t vout = vbslq_f32(vceqq_fp32(vin0, vin1), vtrue, vfalse);
+    vst1q_f32(output, vout);
+#else
+    output[0] = (float)(input0[0] == input1[0]);
+    output[1] = (float)(input0[1] == input1[1]);
+    output[2] = (float)(input0[2] == input1[2]);
+    output[3] = (float)(input0[3] == input1[3]);
+#endif
+    input0 += C4NUM;
+    input1 += C4NUM;
+    output += C4NUM;
   }
-  return 0;
+  for (int index = 0; index < block_mod; ++index) {
+    output[index] = (float)(input0[index] == input1[index]);
+  }
+  return OPCLIB_OK;
 }
 
 int BroadcastEqual(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
@@ -211,10 +385,32 @@ int BroadcastEqual(float *input0, float *input1, float *tile_input0, float *tile
 }
 
 int ElementLess(float *input0, float *input1, float *output, int element_size) {
-  for (int i = 0; i < element_size; ++i) {
-    output[i] = (float)(input0[i] < input1[i]);
+  int block_mod = element_size % C4NUM;
+  int block_c4 = element_size - block_mod;
+#ifdef USE_NEON
+  float32x4_t vtrue = {1, 1, 1, 1};
+  float32x4_t vfalse = {0, 0, 0, 0};
+#endif
+  for (int index = 0; index < block_c4; index += C4NUM) {
+#ifdef USE_NEON
+    float32x4_t vin0 = vld1q_f32(input0);
+    float32x4_t vin1 = vld1q_f32(input1);
+    float32x4_t vout = vbslq_f32(vcltq_fp32(vin0, vin1), vtrue, vfalse);
+    vst1q_f32(output, vout);
+#else
+    output[0] = (float)(input0[0] < input1[0]);
+    output[1] = (float)(input0[1] < input1[1]);
+    output[2] = (float)(input0[2] < input1[2]);
+    output[3] = (float)(input0[3] < input1[3]);
+#endif
+    input0 += C4NUM;
+    input1 += C4NUM;
+    output += C4NUM;
   }
-  return 0;
+  for (int index = 0; index < block_mod; ++index) {
+    output[index] = (float)(input0[index] < input1[index]);
+  }
+  return OPCLIB_OK;
 }
 
 int BroadcastLess(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output, int element_size,
@@ -224,10 +420,32 @@ int BroadcastLess(float *input0, float *input1, float *tile_input0, float *tile_
 }
 
 int ElementLessEqual(float *input0, float *input1, float *output, int element_size) {
-  for (int i = 0; i < element_size; ++i) {
-    output[i] = (float)(input0[i] <= input1[i]);
+  int block_mod = element_size % C4NUM;
+  int block_c4 = element_size - block_mod;
+#ifdef USE_NEON
+  float32x4_t vtrue = {1, 1, 1, 1};
+  float32x4_t vfalse = {0, 0, 0, 0};
+#endif
+  for (int index = 0; index < block_c4; index += C4NUM) {
+#ifdef USE_NEON
+    float32x4_t vin0 = vld1q_f32(input0);
+    float32x4_t vin1 = vld1q_f32(input1);
+    float32x4_t vout = vbslq_f32(vcleq_fp32(vin0, vin1), vtrue, vfalse);
+    vst1q_f32(output, vout);
+#else
+    output[0] = (float)(input0[0] <= input1[0]);
+    output[1] = (float)(input0[1] <= input1[1]);
+    output[2] = (float)(input0[2] <= input1[2]);
+    output[3] = (float)(input0[3] <= input1[3]);
+#endif
+    input0 += C4NUM;
+    input1 += C4NUM;
+    output += C4NUM;
   }
-  return 0;
+  for (int index = 0; index < block_mod; ++index) {
+    output[index] = (float)(input0[index] <= input1[index]);
+  }
+  return OPCLIB_OK;
 }
 
 int BroadcastLessEqual(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
@@ -237,10 +455,32 @@ int BroadcastLessEqual(float *input0, float *input1, float *tile_input0, float *
 }
 
 int ElementGreater(float *input0, float *input1, float *output, int element_size) {
-  for (int i = 0; i < element_size; ++i) {
-    output[i] = (float)(input0[i] > input1[i]);
+  int block_mod = element_size % C4NUM;
+  int block_c4 = element_size - block_mod;
+#ifdef USE_NEON
+  float32x4_t vtrue = {1, 1, 1, 1};
+  float32x4_t vfalse = {0, 0, 0, 0};
+#endif
+  for (int index = 0; index < block_c4; index += C4NUM) {
+#ifdef USE_NEON
+    float32x4_t vin0 = vld1q_f32(input0);
+    float32x4_t vin1 = vld1q_f32(input1);
+    float32x4_t vout = vbslq_f32(vcgtq_fp32(vin0, vin1), vtrue, vfalse);
+    vst1q_f32(output, vout);
+#else
+    output[0] = (float)(input0[0] > input1[0]);
+    output[1] = (float)(input0[1] > input1[1]);
+    output[2] = (float)(input0[2] > input1[2]);
+    output[3] = (float)(input0[3] > input1[3]);
+#endif
+    input0 += C4NUM;
+    input1 += C4NUM;
+    output += C4NUM;
   }
-  return 0;
+  for (int index = 0; index < block_mod; ++index) {
+    output[index] = (float)(input0[index] > input1[index]);
+  }
+  return OPCLIB_OK;
 }
 
 int BroadcastGreater(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,
@@ -250,10 +490,32 @@ int BroadcastGreater(float *input0, float *input1, float *tile_input0, float *ti
 }
 
 int ElementGreaterEqual(float *input0, float *input1, float *output, int element_size) {
-  for (int i = 0; i < element_size; ++i) {
-    output[i] = (float)(input0[i] >= input1[i]);
+  int block_mod = element_size % C4NUM;
+  int block_c4 = element_size - block_mod;
+#ifdef USE_NEON
+  float32x4_t vtrue = {1, 1, 1, 1};
+  float32x4_t vfalse = {0, 0, 0, 0};
+#endif
+  for (int index = 0; index < block_c4; index += C4NUM) {
+#ifdef USE_NEON
+    float32x4_t vin0 = vld1q_f32(input0);
+    float32x4_t vin1 = vld1q_f32(input1);
+    float32x4_t vout = vbslq_f32(vcgeq_fp32(vin0, vin1), vtrue, vfalse);
+    vst1q_f32(output, vout);
+#else
+    output[0] = (float)(input0[0] >= input1[0]);
+    output[1] = (float)(input0[1] >= input1[1]);
+    output[2] = (float)(input0[2] >= input1[2]);
+    output[3] = (float)(input0[3] >= input1[3]);
+#endif
+    input0 += C4NUM;
+    input1 += C4NUM;
+    output += C4NUM;
   }
-  return 0;
+  for (int index = 0; index < block_mod; ++index) {
+    output[index] = (float)(input0[index] >= input1[index]);
+  }
+  return OPCLIB_OK;
 }
 
 int BroadcastGreaterEqual(float *input0, float *input1, float *tile_input0, float *tile_input1, float *output,

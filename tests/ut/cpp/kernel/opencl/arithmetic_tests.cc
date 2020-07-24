@@ -99,7 +99,8 @@ void TestCase(const std::vector<int> &shape_a, const std::vector<int> &shape_b) 
   arithmetic_param->op_parameter.type_ = PrimitiveType_Add;
 
   std::vector<tensor::Tensor *> arithmetic_inputs = {tensor_a, tensor_b};
-  auto *arith_kernel = new ArithmeticOpenCLKernel((OpParameter *)(arithmetic_param), arithmetic_inputs, outputs);
+  lite::Context ctx;
+  auto *arith_kernel = new ArithmeticOpenCLKernel((OpParameter *)(arithmetic_param), arithmetic_inputs, outputs, &ctx);
   arith_kernel->Init();
 
   std::vector<LiteKernel *> kernels{arith_kernel};

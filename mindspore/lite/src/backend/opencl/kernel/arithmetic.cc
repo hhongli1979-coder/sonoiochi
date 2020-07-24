@@ -112,7 +112,7 @@ kernel::LiteKernel *OpenCLArithmeticKernelCreator(const std::vector<tensor::Tens
                                                   const std::vector<tensor::Tensor *> &outputs,
                                                   OpParameter *opParameter, const lite::Context *ctx,
                                                   const kernel::KernelKey &desc) {
-  auto *kernel = new ArithmeticOpenCLKernel((OpParameter *)opParameter, inputs, outputs);
+  auto *kernel = new ArithmeticOpenCLKernel((OpParameter *)opParameter, inputs, outputs, ctx);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "Create OpenCL Arithmetic kernel failed!";
     return nullptr;

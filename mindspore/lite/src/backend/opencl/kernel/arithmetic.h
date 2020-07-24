@@ -25,8 +25,8 @@ namespace mindspore::kernel {
 class ArithmeticOpenCLKernel : public ArithmeticCPUKernel {
  public:
   explicit ArithmeticOpenCLKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                                  const std::vector<tensor::Tensor *> &outputs)
-      : ArithmeticCPUKernel(parameter, inputs, outputs) {}
+                                  const std::vector<tensor::Tensor *> &outputs, const lite::Context *ctx)
+      : ArithmeticCPUKernel(parameter, inputs, outputs, ctx) {}
   ~ArithmeticOpenCLKernel() override {};
 
   int Init() override;
