@@ -349,6 +349,13 @@ class ExpandDims : public Primitive {
   int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
 };
 
+class Unsqueeze : public Primitive {
+ public:
+  explicit Unsqueeze(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::Unsqueeze *GetAttribute() const { return this->primitive->value_as_Unsqueeze(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) override;
+};
+
 class Cast : public Primitive {
  public:
   explicit Cast(schema::Primitive *primitive) : Primitive(primitive){};

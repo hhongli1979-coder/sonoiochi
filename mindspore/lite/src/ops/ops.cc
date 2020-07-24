@@ -93,6 +93,8 @@ Primitive *Primitive::CreatePrimitive(schema::Primitive *primitive) {
       return new lite::Shape(const_cast<schema::Primitive *>(primitive));
     case schema::PrimitiveType_ScatterND:
       return new lite::ScatterND(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Unsqueeze:
+      return new lite::Unsqueeze(const_cast<schema::Primitive *>(primitive));
     default:
       break;
   }
