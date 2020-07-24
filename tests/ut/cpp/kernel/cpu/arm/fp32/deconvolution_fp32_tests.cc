@@ -263,6 +263,11 @@ TEST_F(TestDeConvolutionFp32, DeConvTest1) {
   deconv->Run();
 
   CompareOutputData((float *)outputs_[0]->Data(), correct, total_size, 0.0001);
+  delete deconv_param;
+  delete deconv;
+  for (auto t : inputs_) delete t;
+  for (auto t : outputs_) delete t;
+  free(correct);
 }
 
 int DeConvTestInit2(std::vector<tensor::Tensor *> *inputs_, std::vector<tensor::Tensor *> *outputs_,
@@ -323,11 +328,16 @@ TEST_F(TestDeConvolutionFp32, DeConvTest2) {
   deconv->Init();
   deconv->Run();
   EXPECT_EQ(0, lite::CompareOutputData((float *)outputs_[0]->Data(), correct, total_size));
+  delete deconv_param;
+  delete deconv;
+  for (auto t : inputs_) delete t;
+  for (auto t : outputs_) delete t;
+  free(correct);
 }
 
 int DeConvTestInit3(std::vector<tensor::Tensor *> *inputs_, std::vector<tensor::Tensor *> *outputs_,
                     ConvParameter *conv_param, float **correct) {
-  std::vector<int> in_dims_nhwc = {1, 4, 2, 3};
+  std::vector<int> in_dims_nhwc = {1, 3, 3, 2};
   Tensor *in_t = new Tensor(kNumberTypeFloat, in_dims_nhwc, schema::Format_NHWC, static_cast<schema::NodeType>(1));
   in_t->MallocData();
   float in_nchw[] = {0.10411751, 0.24034509, 0.71456534, 0.75286126, 0.9778457,  0.21043599,
@@ -360,7 +370,6 @@ int DeConvTestInit3(std::vector<tensor::Tensor *> *inputs_, std::vector<tensor::
                      0.09650954,   0.0, 0.06611961,  0.0706511,    0.0, -0.08692852,  -0.02517605,  0.0, -0.31388155,
                      0.0,          0.0, 0.0,         0.0,          0.0, 0.0,          0.0,          0.0, 0.0,
                      -0.12426994,  0.0, 0.43432832,  -0.034639344, 0.0, 0.5653653,    0.15589589,   0.0, 0.42899233,
-
                      -0.0931244,   0.0, 0.1394027,   0.2537918,    0.0, 0.0793535,    0.5955104,    0.0, 0.31817663,
                      0.0,          0.0, 0.0,         0.0,          0.0, 0.0,          0.0,          0.0, 0.0,
                      0.41934675,   0.0, 0.24866292,  -0.04662904,  0.0, 0.1950781,    0.2056013,    0.0, 0.7085419,
@@ -386,12 +395,103 @@ TEST_F(TestDeConvolutionFp32, DeConvTest3) {
   float *correct;
   int total_size = DeConvTestInit3(&inputs_, &outputs_, deconv_param, &correct);
   lite::Context *ctx = new lite::Context;
-  ctx->threadNum = 1;
+  ctx->threadNum = 2;
   kernel::DeConvolutionCPUKernel *deconv =
     new kernel::DeConvolutionCPUKernel((OpParameter *)deconv_param, inputs_, outputs_, ctx);
 
   deconv->Init();
   deconv->Run();
-  EXPECT_EQ(0, lite::CompareOutputData((float *)outputs_[0]->Data(), correct, total_size));
+  CompareOutputData((float *)outputs_[0]->Data(), correct, total_size, 0.0001);
+  delete deconv_param;
+  delete deconv;
+  for (auto t : inputs_) delete t;
+  for (auto t : outputs_) delete t;
+  free(correct);
 }
+
+int DeConvTestInit4(std::vector<tensor::Tensor *> *inputs_, std::vector<tensor::Tensor *> *outputs_,
+                    ConvParameter *conv_param, float **correct) {
+  system("cp ../../../../../mindspore/tests/ut/cpp/kernel/cpu/arm/test_data/deconv/deconv_fp32_* ./");
+
+  size_t buffer_size;
+  std::vector<int> in_nhwc_dims = {1, 300, 300, 30};
+  Tensor *in_t = new Tensor(kNumberTypeFloat, in_nhwc_dims, schema::Format_NHWC, static_cast<schema::NodeType>(1));
+  in_t->MallocData();
+  std::string in_nhwc_path = "./deconv_fp32_nhwc_input1.bin";
+  auto in_nhwc = reinterpret_cast<float *>(mindspore::lite::ReadFile(in_nhwc_path.c_str(), &buffer_size));
+  memcpy(in_t->Data(), in_nhwc, buffer_size);
+  inputs_->push_back(in_t);
+
+  std::vector<int> w_nhwc_dims = {30, 3, 3, 40};
+  Tensor *weight_t = new Tensor(kNumberTypeFloat, w_nhwc_dims, schema::Format_NHWC, static_cast<schema::NodeType>(1));
+  weight_t->MallocData();
+  std::string weight_path = "./deconv_fp32_nchw_weight1.bin";
+  auto weight_nchw = reinterpret_cast<float *>(mindspore::lite::ReadFile(weight_path.c_str(), &buffer_size));
+  Nchw2Nhwc(weight_nchw, (float *)weight_t->Data(), w_nhwc_dims.data());
+  inputs_->push_back(weight_t);
+
+  Tensor *bias_t = new Tensor(kNumberTypeFloat, {40}, schema::Format_NHWC, static_cast<schema::NodeType>(1));
+  bias_t->MallocData();
+  std::string bias_path = "./deconv_fp32_nchw_bias1.bin";
+  auto bias = mindspore::lite::ReadFile(bias_path.c_str(), &buffer_size);
+  memcpy(bias_t->Data(), bias, buffer_size);
+  inputs_->push_back(bias_t);
+
+  std::vector<int> out_nhwc_dims = {1, 302, 302, 40};
+  Tensor *out_t = new Tensor(kNumberTypeFloat, out_nhwc_dims, schema::Format_NHWC, static_cast<schema::NodeType>(1));
+  out_t->MallocData();
+  outputs_->push_back(out_t);
+
+  std::string out_path = "./deconv_fp32_nchw_output1.bin";
+  auto out_nchw = mindspore::lite::ReadFile(out_path.c_str(), &buffer_size);
+  *correct = (float *)malloc(buffer_size);
+  Nchw2Nhwc((float *)out_nchw, *correct, out_nhwc_dims.data());
+
+  conv_param->kernel_h_ = conv_param->kernel_w_ = 3;
+  conv_param->stride_h_ = conv_param->stride_w_ = 1;
+  conv_param->dilation_h_ = conv_param->dilation_w_ = 1;
+  conv_param->pad_h_ = conv_param->pad_w_ = 0;
+  conv_param->is_relu_ = false;
+  conv_param->is_relu6_ = false;
+  return out_t->ElementsNum();
+}
+
+TEST_F(TestDeConvolutionFp32, DeConvTest4) {
+  std::vector<tensor::Tensor *> inputs_;
+  std::vector<tensor::Tensor *> outputs_;
+  auto deconv_param = new ConvParameter();
+  float *correct;
+  int total_size = DeConvTestInit4(&inputs_, &outputs_, deconv_param, &correct);
+  lite::Context *ctx = new lite::Context;
+  ctx->threadNum = 2;
+  kernel::DeConvolutionCPUKernel *deconv =
+    new kernel::DeConvolutionCPUKernel((OpParameter *)deconv_param, inputs_, outputs_, ctx);
+
+  deconv->Init();
+  deconv->Run();
+  CompareOutputData((float *)outputs_[0]->Data(), correct, total_size, 0.0001);
+
+  /* running warm up */
+  for (int i = 0; i < 3; i++) {
+    deconv->Run();
+  }
+
+  /* running time cost */
+  int loop_count = 5;
+  auto time_start = mindspore::lite::GetTimeUs();
+  for (int i = 0; i < loop_count; i++) {
+    deconv->Run();
+  }
+  auto time_end = mindspore::lite::GetTimeUs();
+  auto cost = time_end - time_start;
+  uint64_t time_avg = cost / loop_count;
+  printf("deconv fp32 average time : %f ms\n", time_avg / 1000.0f);
+
+  delete deconv_param;
+  delete deconv;
+  for (auto t : inputs_) delete t;
+  for (auto t : outputs_) delete t;
+  free(correct);
+}
+
 }  // namespace mindspore

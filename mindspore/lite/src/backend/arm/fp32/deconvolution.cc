@@ -28,7 +28,6 @@ DeConvolutionCPUKernel::~DeConvolutionCPUKernel() {
     free(weight_ptr_);
     weight_ptr_ = nullptr;
   }
-
   if (bias_ptr_ != nullptr) {
     free(bias_ptr_);
     bias_ptr_ = nullptr;
@@ -110,13 +109,13 @@ int DeConvolutionCPUKernel::InitParam() {
     return RET_ERROR;
   }
 
-  c4_input_ = (float *)malloc(inputs_[0]->ElementsNum() / conv_param_->input_batch_ * sizeof(float));
+  c4_input_ = (float *)malloc(inputs_[0]->ElementsC4Num() / conv_param_->input_batch_ * sizeof(float));
   if (c4_input_ == nullptr) {
     MS_LOG(ERROR) << "Conv1x1 Malloc c4_input_ error!";
     return RET_NULL_PTR;
   }
 
-  c4_output_ = (float *)malloc(outputs_[0]->ElementsNum() / conv_param_->output_batch_ * sizeof(float));
+  c4_output_ = (float *)malloc(outputs_[0]->ElementsC4Num() / conv_param_->output_batch_ * sizeof(float));
   if (c4_output_ == nullptr) {
     MS_LOG(ERROR) << "Conv1x1 Malloc c4_output_ error!";
     return RET_NULL_PTR;
@@ -148,9 +147,9 @@ int DeConvolutionCPUKernel::DoDeconv(int task_id) {
     return RET_OK;
   }
 
-  int error_code = DeConvFp32(
-    c4_input_ + task_id * thread_hw_stride_ * C4NUM, weight_ptr_, tmp_output_ + task_id * thread_hw_stride_ * C4NUM,
-    tmp_buffer_ + task_id * thread_hw_stride_ * C4NUM * matmul_param_->deep_ * C4NUM, *matmul_param_);
+  int error_code = DeConvFp32(c4_input_ + task_id * thread_hw_stride_ * C4NUM, weight_ptr_,
+                              tmp_output_ + task_id * thread_hw_stride_ * C4NUM,
+                              tmp_buffer_ + task_id * thread_hw_stride_ * matmul_param_->deep_ * C4NUM, *matmul_param_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "DeConvFp32 error! error code: " << error_code;
     return error_code;
