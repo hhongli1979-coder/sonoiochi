@@ -18,7 +18,7 @@
 #include "src/backend/arm/opclib/pack.h"
 #include "include/errorcode.h"
 
-namespace mindspore::lite {
+namespace mindspore::lite::opencl {
 int OpenCLExecutor::Run(std::vector<tensor::Tensor *> &inputs, std::vector<tensor::Tensor *> &outputs,
                         std::vector<kernel::LiteKernel *> &kernels, Allocator *allocator,
                         const kernel::KernelCallBack &before, const kernel::KernelCallBack &after) {
@@ -132,4 +132,4 @@ int OpenCLExecutor::TransformTensorLayoutUint8(tensor::Tensor *tensor, schema::F
                 << schema::EnumNameFormat(dst_format) << " in uint8";
   return RET_ERROR;
 }
-}  // namespace mindspore::lite
+}  // namespace mindspore::lite::opencl

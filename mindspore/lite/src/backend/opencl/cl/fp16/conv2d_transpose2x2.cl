@@ -1,3 +1,4 @@
+#pragma OPENCL EXTENSION cl_khr_fp16 : enable
 #define FLT half
 #define FLT4 half4
 #define FLT16 half16

@@ -21,8 +21,10 @@
 #include "src/runtime/opencl/opencl_runtime.h"
 #include "src/backend/arm/fp32/convolution_depthwise.h"
 #include "src/backend/arm/opclib/pack.h"
+#ifndef PROGRAM_WITH_IL
 #include "src/backend/opencl/cl/fp16/depthwise_conv2d.cl.inc"
 #include "src/backend/opencl/cl/fp32/depthwise_conv2d.cl.inc"
+#endif
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
@@ -32,14 +34,7 @@ using mindspore::schema::PrimitiveType_DepthwiseConv2D;
 namespace mindspore::kernel {
 
 int DepthwiseConv2dOpenCLKernel::Init() {
-  std::set<std::string> build_options;
-  // build_options.emplace("-DPOOL_AVG");
-#ifdef ENABLE_FP16
-  std::string source = depthwise_conv2d_source_fp16;
-#else
-  std::string source = depthwise_conv2d_source_fp32;
-#endif
-  std::string program_name = "DepthwiseConv2d";
+  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   std::string kernel_name = "DepthwiseConv2d_NHWC4";
   auto in_format = inputs_[0]->GetFormat();
   outputs_[0]->SetFormat(in_format);
@@ -49,16 +44,26 @@ int DepthwiseConv2dOpenCLKernel::Init() {
   if (in_format == schema::Format_NC4HW4) {
     kernel_name = "DepthwiseConv2d_NC4HW4";
   }
-  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
+#ifdef PROGRAM_WITH_IL
+  ocl_runtime->CreateKernelFromIL(kernel_(), kernel_name);
+#else
+  std::string program_name = "DepthwiseConv2d";
+  std::set<std::string> build_options;
+#ifdef ENABLE_FP16
+  std::string source = depthwise_conv2d_source_fp16;
+#else
+  std::string source = depthwise_conv2d_source_fp32;
+#endif
   ocl_runtime->LoadSource(program_name, source);
   ocl_runtime->BuildKernel(kernel_, program_name, kernel_name, build_options);
+#endif
   this->InitBuffer();
   return 0;
 }
 int DepthwiseConv2dOpenCLKernel::InitBuffer() {
   auto parameter = reinterpret_cast<ConvParameter*>(opParameter);
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
-  lite::OpenCLAllocator *allocator = dynamic_cast<lite::OpenCLAllocator *>(ocl_runtime->GetAllocator());
+  auto allocator = ocl_runtime->GetAllocator();
 
   // weight: o, h, w, i; o == group, i == 1
   auto origin_weight = reinterpret_cast<FLOAT_t *>(inputs_.at(kWeightIndex)->Data());

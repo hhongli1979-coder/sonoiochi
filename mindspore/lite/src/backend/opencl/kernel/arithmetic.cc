@@ -20,7 +20,6 @@
 #include <set>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/runtime/opencl/opencl_runtime.h"
 #ifndef PROGRAM_WITH_IL
 #include "src/backend/opencl/cl/fp32/arithmetic.cl.inc"
 #endif
@@ -32,7 +31,6 @@ namespace mindspore::kernel {
 
 int ArithmeticOpenCLKernel::Init() {
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
-  std::string program_name = "Arithmetic";
   std::string kernel_name = "ArithmeticAdd";
 
   is_bias_add_ = false;
@@ -76,8 +74,9 @@ int ArithmeticOpenCLKernel::Init() {
   }
 
 #ifdef PROGRAM_WITH_IL
-  ocl_runtime->CreateKernelFromIL(kernel_, kernel_name);
+  ocl_runtime->CreateKernelFromIL(kernel_(), kernel_name);
 #else
+  std::string program_name = "Arithmetic";
   std::set<std::string> build_options;
   std::string source = arithmetic_source_fp32;
   ocl_runtime->LoadSource(program_name, source);
@@ -104,9 +103,7 @@ int ArithmeticOpenCLKernel::Run() {
     ocl_runtime->SetKernelArg(kernel_, 2, outputs_[0]->Data());
     ocl_runtime->SetKernelArg(kernel_, 3, element_num);
   }
-
-  ocl_runtime->RunKernel(kernel_, global, local, nullptr);
-  return 0;
+  return ocl_runtime->RunKernel(kernel_, global, local, nullptr);
 }
 
 kernel::LiteKernel *OpenCLArithmeticKernelCreator(const std::vector<tensor::Tensor *> &inputs,

@@ -21,7 +21,9 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/opencl/opencl_runtime.h"
+#ifndef PROGRAM_WITH_IL
 #include "src/backend/opencl/cl/fp32/convolution.cl.inc"
+#endif
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
@@ -47,21 +49,24 @@ int ConvolutionOpenCLKernel::Init() {
     MS_LOG(ERROR) << "weight data_format is invalid!";
   }
 
+  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
+  std::string kernel_name = "convolution_NHWC_OHWI";
+#ifdef PROGRAM_WITH_IL
+  ocl_runtime->CreateKernelFromIL(kernel_(), kernel_name);
+#else
   std::set<std::string> build_options;
   std::string source = convolution_source_fp32;
   std::string program_name = "convolution";
-  std::string kernel_name = "convolution_NHWC_OHWI";
-  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
-
   ocl_runtime->LoadSource(program_name, source);
   ocl_runtime->BuildKernel(kernel_, program_name, kernel_name, build_options);
+#endif
 
   this->InitBuffer();
   return 0;
 }
 int ConvolutionOpenCLKernel::InitBuffer() {
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
-  auto allocator = dynamic_cast<lite::OpenCLAllocator *>(ocl_runtime->GetAllocator());
+  auto allocator = ocl_runtime->GetAllocator();
 
   auto weight_tensor = inputs_[1];
   auto bias_tensor = inputs_[2];

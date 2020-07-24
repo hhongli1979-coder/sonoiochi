@@ -19,8 +19,10 @@
 #include <set>
 #include "src/kernel_registry.h"
 #include "src/runtime/opencl/opencl_runtime.h"
+#ifndef PROGRAM_WITH_IL
 #include "src/backend/opencl/cl/fp16/conv2d_transpose2x2.cl.inc"
 #include "src/backend/opencl/cl/fp32/conv2d_transpose2x2.cl.inc"
+#endif
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
@@ -38,25 +40,28 @@ int Conv2dTransposeOpenCLKernel::Init() {
     MS_LOG(ERROR) << "only support pad in {0,1}.";
     return 1;
   }
-  std::set<std::string> build_options;
-// build_options.emplace("-DPOOL_AVG");
+  std::string kernel_name = "conv2d_transpose2x2";
+  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
+#ifdef PROGRAM_WITH_IL
+  ocl_runtime->CreateKernelFromIL(kernel_(), kernel_name);
+#else
 #ifdef ENABLE_FP16
   std::string source = conv2d_transpose2x2_source_fp16;
 #else
   std::string source = conv2d_transpose2x2_source_fp32;
 #endif
+  std::set<std::string> build_options;
   std::string program_name = "conv2d_transpose2x2";
-  std::string kernel_name = "conv2d_transpose2x2";
-  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   ocl_runtime->LoadSource(program_name, source);
   ocl_runtime->BuildKernel(kernel_, program_name, kernel_name, build_options);
+#endif
   int ci = param->input_channel_;
   int co = param->output_channel_;
   int kh = param->kernel_h_;
   int kw = param->kernel_w_;
   int div_ci = UP_DIV(ci, 4);
   int div_co = UP_DIV(co, 4);
-  lite::OpenCLAllocator *allocator = dynamic_cast<lite::OpenCLAllocator *>(ocl_runtime->GetAllocator());
+  auto allocator = ocl_runtime->GetAllocator();
   padWeight_ = reinterpret_cast<FLOAT_T *>(allocator->Malloc(div_ci * div_co * 16 * kh * kw * sizeof(FLOAT_T)));
   padWeight_ = reinterpret_cast<FLOAT_T *>(allocator->MapBuffer(padWeight_, CL_MAP_WRITE, nullptr, true));
   bias_ = reinterpret_cast<FLOAT_T *>(allocator->Malloc(div_co * 4 * sizeof(FLOAT_T)));
@@ -137,6 +142,7 @@ int Conv2dTransposeOpenCLKernel::Run() {
   std::vector<size_t> global = {UP_ROUND((size_t)oh / 2 + pad, local[0]),
                                 UP_ROUND((size_t)ow / 2 + pad, local[1]),
                                 UP_ROUND((size_t)co / 4, local[2])};
+
   cl_int2 kernel_size = {kh, kw};
   cl_int2 stride = {2, 2};
   cl_int2 padding = {pad, pad};

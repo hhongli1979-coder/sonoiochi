@@ -71,7 +71,7 @@ int SubGraphOpenCLKernel::Run() {
     allocator_->UnmapBuffer(tensor->Data());
   }
 
-  lite::OpenCLExecutor executor;
+  lite::opencl::OpenCLExecutor executor;
   executor.Run(inputs_, outputs_, nodes_, allocator_);
   ocl_runtime->SyncCommandQueue();
   for (auto &tensor : outputs_) {

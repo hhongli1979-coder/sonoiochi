@@ -23,13 +23,12 @@
 #include "src/lite_kernel.h"
 #include "src/executor.h"
 
-namespace mindspore::lite {
+namespace mindspore::lite::opencl {
 class OpenCLExecutor : Executor {
  public:
   OpenCLExecutor() : Executor() {
-    auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
-    allocator_ = dynamic_cast<lite::OpenCLAllocator *>(ocl_runtime->GetAllocator());
-  }
+    allocator_ = OpenCLRuntime::GetInstance()->GetAllocator();
+  };
 
   int Prepare(const std::vector<kernel::LiteKernel *> &kernels) { return 0; }
 
@@ -46,8 +45,8 @@ class OpenCLExecutor : Executor {
 
  protected:
   Context *context = nullptr;
-  lite::OpenCLAllocator *allocator_;
+  OpenCLAllocator *allocator_;
 };
 
-}  // namespace mindspore::lite
+}  // namespace mindspore::lite::opencl
 #endif
