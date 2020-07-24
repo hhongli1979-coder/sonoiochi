@@ -78,7 +78,7 @@ def build_op(build_type, json_str):
         attrs_args = get_args(kernel_info['op_info'], 'attrs')
         kernel_name = kernel_info['op_info']['kernel_name']
 
-        if False:
+        if custom_flag:
             op_module = __import__(op_name)
         else:
             op_module = __import__("impl.dynamic."+op_name, globals(), locals(), [op_name], 0)

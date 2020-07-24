@@ -1159,5 +1159,24 @@ bool AnfRuntimeAlgorithm::IsCondControlKernel(const CNodePtr &node) {
   auto input = node->input(kAnfPrimitiveIndex);
   return IsPrimitive(input, prim::kPrimLabelGoto) || IsPrimitive(input, prim::kPrimLabelSwitch);
 }
+
+bool AnfRuntimeAlgorithm::IsDynamicShape(const std::vector<size_t> &shape) {
+  for (auto size : shape) {
+    if (size == SIZE_MAX) {
+      return true;
+    }
+  }
+  return false;
+}
+
+void AnfRuntimeAlgorithm::GetRealDynamicShape(const std::vector<size_t> &shape, NotNull<std::vector<int64_t> *> dynamic_shape) {
+  for (auto size : shape) {
+    if (size == SIZE_MAX) {
+      dynamic_shape->push_back(-1);
+    } else {
+      dynamic_shape->push_back(SizeToLong(size));
+    }
+  }
+}
 }  // namespace session
 }  // namespace mindspore
