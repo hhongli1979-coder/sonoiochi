@@ -45,23 +45,24 @@ void InitSlidingParam(SlidingWindowParam *sliding, const ConvParameter *conv_par
   sliding->top_ = top;
   sliding->bottom_ = bottom;
   sliding->c_block_ = UP_DIV(conv_param->output_channel_, block);
+  sliding->block_channel_ = UP_DIV(conv_param->output_channel_, block) * block;
 
-  sliding->out_step_ = conv_param->output_h_ * conv_param->output_w_ * conv_param->output_channel_;
-  sliding->out_step_block_ = conv_param->output_h_ * conv_param->output_w_ * block;
-  sliding->out_h_step_ = conv_param->output_w_ * block;
-  sliding->in_step_ = conv_param->input_h_ * conv_param->input_w_ * conv_param->input_channel_;
-  sliding->in_step_block_ = conv_param->input_h_ * conv_param->input_w_ * block;
-  sliding->in_h_step_ = conv_param->input_w_ * block;
-  sliding->in_sh_step_ = conv_param->input_w_ * block * conv_param->stride_h_;    // stride H
-  sliding->in_sw_step_ = block * conv_param->stride_h_;                           // stride W
-  sliding->in_kh_step_ = conv_param->input_w_ * block * conv_param->dilation_h_;  // kernel H
-  sliding->in_kw_step_ = block * conv_param->dilation_w_;                         // kernel W
+  sliding->out_step_ = conv_param->output_h_ * conv_param->output_w_ * sliding->block_channel_;
+  sliding->out_step_block_ = conv_param->output_h_ * conv_param->output_w_ * sliding->block_channel_;
+  sliding->out_h_step_ = conv_param->output_w_ * sliding->block_channel_;
+  sliding->in_step_ = conv_param->input_h_ * conv_param->input_w_ * sliding->block_channel_;  // for batch loop
+  sliding->in_step_block_ = conv_param->input_h_ * conv_param->input_w_ * block;              // for channel loop
+  sliding->in_h_step_ = conv_param->input_w_ * sliding->block_channel_;
+  sliding->in_sh_step_ = conv_param->input_w_ * sliding->block_channel_ * conv_param->stride_h_;    // stride H
+  sliding->in_sw_step_ = sliding->block_channel_ * conv_param->stride_h_;                           // stride W
+  sliding->in_kh_step_ = conv_param->input_w_ * sliding->block_channel_ * conv_param->dilation_h_;  // kernel H
+  sliding->in_kw_step_ = sliding->block_channel_ * conv_param->dilation_w_;                         // kernel W
   sliding->kernel_step_ = conv_param->kernel_w_ * conv_param->kernel_h_ * block;
 }
 
 /*conv depthwise fp32 begin*/
-void DepthwiseBorderPixel(float *dst, const float *src, const float *weight, int height, int width, int in_kh_step,
-                          int in_kw_step, int kernel_w) {
+void DepthwiseBorderPixel(float *dst, const float *src, const float *weight, const float *bias, int height, int width,
+                          int in_kh_step, int in_kw_step, int kernel_w, bool is_relu, bool is_relu6) {
   auto src_kh = src;
   auto weight_kh = weight;
   for (int kh = 0; kh < height; kh++) {
@@ -85,10 +86,15 @@ void DepthwiseBorderPixel(float *dst, const float *src, const float *weight, int
     src_kh += in_kh_step;
     weight_kh += kernel_w * C4NUM;
   }  // kernel_h loop
+  for (int c = 0; c < C4NUM; c++) {
+    dst[c] += dst[c] * bias[c];
+    dst[c] = (is_relu) ? (MSMAX(0, dst[c])) : (dst[c]);
+    dst[c] = (is_relu6) ? (MSMIN(6, MSMAX(0, dst[c]))) : (dst[c]);
+  }
 }
 
-void DepthwiseBorder(float *dst, const float *src, const float *weight, int top, int bottom, int left, int right,
-                     const ConvParameter *conv_param, const SlidingWindowParam *sliding) {
+void DepthwiseBorder(float *dst, const float *src, const float *weight, const float *bias, int top, int bottom,
+                     int left, int right, const ConvParameter *conv_param, const SlidingWindowParam *sliding) {
   auto dst_h = dst + top * sliding->out_h_step_;
   for (int oh = top; oh < bottom; oh++) {
     auto ih = oh * conv_param->stride_h_ - conv_param->pad_h_;
@@ -96,27 +102,29 @@ void DepthwiseBorder(float *dst, const float *src, const float *weight, int top,
     int end_kh = MSMIN(conv_param->kernel_h_, UP_DIV(conv_param->input_h_ - ih, conv_param->dilation_h_));
     auto src_h = src + ih * sliding->in_h_step_;
 
-    auto dst_kernel = dst_h + left * C4NUM;
+    auto dst_kernel = dst_h + left * sliding->block_channel_;
     for (int ow = left; ow < right; ow++) {
       auto iw = ow * conv_param->stride_w_ - conv_param->pad_w_;
       int start_kw = MSMAX(0, UP_DIV(-iw, conv_param->dilation_w_));
       int end_kw = MSMIN(conv_param->kernel_w_, UP_DIV(conv_param->input_w_ - iw, conv_param->dilation_w_));
-      auto src_w = src_h + iw * C4NUM;
+      auto src_w = src_h + iw * sliding->block_channel_;
 
       auto src_kernel = src_w + start_kh * sliding->in_kh_step_ + start_kw * sliding->in_kw_step_;
       auto weight_kernel = weight + (start_kh * conv_param->kernel_w_ + start_kw) * C4NUM;
 
-      DepthwiseBorderPixel(dst_kernel, src_kernel, weight_kernel, end_kh - start_kh, end_kw - start_kw,
-                           sliding->in_kh_step_, sliding->in_kw_step_, conv_param->kernel_w_);
+      DepthwiseBorderPixel(dst_kernel, src_kernel, weight_kernel, bias, end_kh - start_kh, end_kw - start_kw,
+                           sliding->in_kh_step_, sliding->in_kw_step_, conv_param->kernel_w_, conv_param->is_relu_,
+                           conv_param->is_relu6_);
 
-      dst_kernel += C4NUM;
+      dst_kernel += sliding->block_channel_;
     }  // width loop
     dst_h += sliding->out_h_step_;
   }  // height loop
 }
 
-void DepthwiseCenter(float *dst, const float *src, const float *weight, int height, int width, int kernel_h,
-                     int kernel_w, int out_h_step, int in_sh_step, int in_sw_step, int in_kh_step, int in_kw_step) {
+void DepthwiseCenter(float *dst, const float *src, const float *weight, const float *bias, int height, int width,
+                     int kernel_h, int kernel_w, int out_h_step, int block_channel, int in_sh_step, int in_sw_step,
+                     int in_kh_step, int in_kw_step, bool is_relu, bool is_relu6) {
   auto dst_h = dst;
   auto src_h = src;
   for (int oh = 0; oh < height; oh++) {
@@ -146,7 +154,13 @@ void DepthwiseCenter(float *dst, const float *src, const float *weight, int heig
         src_kh += in_kh_step;
         weight_kh += kernel_w * C4NUM;
       }  // kernel_h loop
-      dst_w += C4NUM;
+      // add biad relu
+      for (int c = 0; c < C4NUM; c++) {
+        dst_w[c] += dst_w[c] * bias[c];
+        dst_w[c] = (is_relu) ? (MSMAX(0, dst_w[c])) : (dst_w[c]);
+        dst_w[c] = (is_relu6) ? (MSMIN(6, MSMAX(0, dst_w[c]))) : (dst_w[c]);
+      }
+      dst_w += block_channel;
       src_w += in_sw_step;
     }  // dst_width loop
     dst_h += out_h_step;
@@ -161,31 +175,32 @@ void ConvDwC4Fp32(float *output_data, const float *input_data, const float *weig
   auto dst = output_data;
   for (int b = 0; b < conv_param->output_batch_; b++) {
     for (int oc = task_id; oc < sliding->c_block_; oc += conv_param->thread_num_) {
-      auto src_data = src + oc * sliding->in_step_block_;
-      auto dst_data = dst + oc * sliding->out_step_block_;
+      auto src_data = src + oc * C4NUM;
+      auto dst_data = dst + oc * C4NUM;
       auto weight = weight_data + oc * sliding->kernel_step_;
-      DepthwiseBorder(dst_data, src_data, weight, 0, sliding->top_, 0, conv_param->output_w_, conv_param, sliding);
-      DepthwiseBorder(dst_data, src_data, weight, sliding->bottom_, conv_param->output_h_, 0, conv_param->output_w_,
-                      conv_param, sliding);
-      DepthwiseBorder(dst_data, src_data, weight, sliding->top_, sliding->bottom_, 0, sliding->left_, conv_param,
-          sliding);
-      DepthwiseBorder(dst_data, src_data, weight, sliding->top_, sliding->bottom_, sliding->right_,
-          conv_param->output_w_, conv_param, sliding);
+      auto bias = bias_data + oc * C4NUM;
+      DepthwiseBorder(dst_data, src_data, weight, bias, 0, sliding->top_, 0, conv_param->output_w_, conv_param,
+                      sliding);
+      DepthwiseBorder(dst_data, src_data, weight, bias, sliding->bottom_, conv_param->output_h_, 0,
+                      conv_param->output_w_, conv_param, sliding);
+      DepthwiseBorder(dst_data, src_data, weight, bias, sliding->top_, sliding->bottom_, 0, sliding->left_, conv_param,
+                      sliding);
+      DepthwiseBorder(dst_data, src_data, weight, bias, sliding->top_, sliding->bottom_, sliding->right_,
+                      conv_param->output_w_, conv_param, sliding);
 
       if (sliding->right_ > sliding->left_ && sliding->bottom_ > sliding->top_) {
         int in_h_start = sliding->top_ * conv_param->stride_h_ - conv_param->pad_h_;
         int in_w_start = sliding->left_ * conv_param->stride_w_ - conv_param->pad_w_;
-        auto in_t = src_data + in_h_start * sliding->in_h_step_ + in_w_start * C4NUM;
-        auto out_t = dst_data + sliding->top_ * sliding->out_h_step_ + sliding->left_ * C4NUM;
+        auto in_t = src_data + in_h_start * sliding->in_h_step_ + in_w_start * sliding->block_channel_;
+        auto out_t = dst_data + sliding->top_ * sliding->out_h_step_ + sliding->left_ * sliding->block_channel_;
 
-        DepthwiseCenter(out_t, in_t, weight, sliding->bottom_ - sliding->top_, sliding->right_ - sliding->left_,
-                        conv_param->kernel_h_, conv_param->kernel_w_, sliding->out_h_step_, sliding->in_sh_step_,
-                        sliding->in_sw_step_, sliding->in_kh_step_, sliding->in_kw_step_);
+        DepthwiseCenter(out_t, in_t, weight, bias, sliding->bottom_ - sliding->top_, sliding->right_ - sliding->left_,
+                        conv_param->kernel_h_, conv_param->kernel_w_, sliding->out_h_step_, sliding->block_channel_,
+                        sliding->in_sh_step_, sliding->in_sw_step_, sliding->in_kh_step_, sliding->in_kw_step_,
+                        conv_param->is_relu_, conv_param->is_relu6_);
       }
     }  // output C4 loop
-    // todo: check bias
-    PostConvFuncFp32C4(dst, bias_data, sliding->c_block_, conv_param->output_h_ * conv_param->output_w_,
-                       conv_param->is_relu_, conv_param->is_relu6_);
+    // todo: check bias and relu
     src += sliding->in_step_;
     dst += sliding->out_step_;
   }  // batch loop
@@ -230,27 +245,27 @@ void DeconvDepthwiseBorder(float *dst, const float *src, const float *weight, in
     int end_kh = MSMIN(conv_param->kernel_h_, UP_DIV(conv_param->output_h_ - oh, conv_param->dilation_h_));
     auto dst_h = dst + oh * sliding->in_h_step_;
 
-    auto src_kernel = src_h + left * C4NUM;
+    auto src_kernel = src_h + left * sliding->block_channel_;
     for (int iw = left; iw < right; iw++) {
       auto ow = iw * conv_param->stride_w_ - conv_param->pad_w_;
       int start_kw = MSMAX(0, UP_DIV(-ow, conv_param->dilation_w_));
       int end_kw = MSMIN(conv_param->kernel_w_, UP_DIV(conv_param->output_w_ - ow, conv_param->dilation_w_));
-      auto dst_w = dst_h + ow * C4NUM;
+      auto dst_w = dst_h + ow * sliding->block_channel_;
 
       auto weight_kernel = weight + (start_kh * conv_param->kernel_w_ + start_kw) * C4NUM;
       auto dst_kernel = dst_w + start_kh * sliding->in_kh_step_ + start_kw * sliding->in_kw_step_;
 
       DeconvDepthwiseBorderPixel(dst_kernel, src_kernel, weight_kernel, end_kh - start_kh, end_kw - start_kw,
                                  sliding->in_kh_step_, sliding->in_kw_step_, conv_param->kernel_w_);
-      src_kernel += C4NUM;
+      src_kernel += sliding->block_channel_;
     }  // width loop
     src_h += sliding->out_h_step_;
   }  // height loop
 }
 
 void DeconvDepthwiseCenter(float *dst, const float *src, const float *weight, int height, int width, int kernel_h,
-                           int kernel_w, int out_h_step, int in_sh_step, int in_sw_step, int in_kh_step,
-                           int in_kw_step) {
+                           int kernel_w, int out_h_step, int block_channel, int in_sh_step, int in_sw_step,
+                           int in_kh_step, int in_kw_step) {
   auto dst_h = dst;
   auto src_h = src;
   for (int oh = 0; oh < height; oh++) {
@@ -281,7 +296,7 @@ void DeconvDepthwiseCenter(float *dst, const float *src, const float *weight, in
         weight_kh += kernel_w * C4NUM;
       }  // kernel_h loop
       dst_w += in_sw_step;
-      src_w += C4NUM;
+      src_w += block_channel;
     }  // dst_width loop
     dst_h += in_sh_step;
     src_h += out_h_step;
@@ -295,8 +310,8 @@ void DeconvDwC4Fp32(float *output_data, const float *input_data, const float *we
   auto dst = output_data;
   for (int b = 0; b < conv_param->output_batch_; b++) {
     for (int oc = task_id; oc < sliding->c_block_; oc += conv_param->thread_num_) {
-      auto src_data = src + oc * sliding->out_step_block_;
-      auto dst_data = dst + oc * sliding->in_step_block_;
+      auto src_data = src + oc * C4NUM;
+      auto dst_data = dst + oc * C4NUM;
       auto weight = weight_data + oc * sliding->kernel_step_;
       DeconvDepthwiseBorder(dst_data, src_data, weight, 0, sliding->top_, 0, conv_param->input_w_, conv_param, sliding);
       DeconvDepthwiseBorder(dst_data, src_data, weight, sliding->bottom_, conv_param->input_h_, 0, conv_param->input_w_,
@@ -309,17 +324,16 @@ void DeconvDwC4Fp32(float *output_data, const float *input_data, const float *we
       if (sliding->right_ > sliding->left_ && sliding->bottom_ > sliding->top_) {
         int oh_h_start = sliding->top_ * conv_param->stride_h_ - conv_param->pad_h_;
         int oh_w_start = sliding->left_ * conv_param->stride_w_ - conv_param->pad_w_;
-        auto out_t = dst_data + oh_h_start * sliding->in_h_step_ + oh_w_start * C4NUM;
-        auto in_t = src_data + sliding->top_ * sliding->out_h_step_ + sliding->left_ * C4NUM;
+        auto out_t = dst_data + oh_h_start * sliding->in_h_step_ + oh_w_start * sliding->block_channel_;
+        auto in_t = src_data + sliding->top_ * sliding->out_h_step_ + sliding->left_ * sliding->block_channel_;
 
+        // todo yangruoqi: add bias
         DeconvDepthwiseCenter(out_t, in_t, weight, sliding->bottom_ - sliding->top_, sliding->right_ - sliding->left_,
-                              conv_param->kernel_h_, conv_param->kernel_w_, sliding->out_h_step_, sliding->in_sh_step_,
-                              sliding->in_sw_step_, sliding->in_kh_step_, sliding->in_kw_step_);
+                              conv_param->kernel_h_, conv_param->kernel_w_, sliding->out_h_step_,
+                              sliding->block_channel_, sliding->in_sh_step_, sliding->in_sw_step_, sliding->in_kh_step_,
+                              sliding->in_kw_step_);
       }
     }  // output C4 loop
-    // todo: check bias
-    PostConvFuncFp32C4(dst, bias_data, sliding->c_block_, conv_param->output_h_ * conv_param->output_w_,
-                       conv_param->is_relu_, conv_param->is_relu6_);
     src += sliding->in_step_;
     dst += sliding->out_step_;
   }  // batch loop

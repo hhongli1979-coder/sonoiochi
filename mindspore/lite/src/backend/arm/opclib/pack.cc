@@ -645,6 +645,26 @@ void PackNHWCToNHWC4Fp32(const void *src, void *dst, int batch, int plane, int c
   }
 }
 
+void PackNHWC4ToNHWCFp32(const void *src, void *dst, int batch, int plane, int channel) {
+  int nhwc_batch_offset = 0;
+  int ic4 = UP_DIV(channel, C4NUM);
+  int nhwc_batch_unit_offset = channel * plane;
+  int ic_remainder_ = channel % C4NUM;
+  if (ic_remainder_ != 0) {
+    for (int b = 0; b < batch; b++) {
+      int batch_offset = b * ic4 * C4NUM * plane;
+      for (int i = 0; i < plane; i++) {
+        memcpy((float *)dst + nhwc_batch_offset + i * channel, (float *)src + batch_offset + i * ic4 * C4NUM,
+               channel * sizeof(float));
+      }
+      nhwc_batch_offset += nhwc_batch_unit_offset;
+    }
+  } else {
+    size_t ori_input_size = batch * plane * channel * sizeof(float);
+    memcpy(dst, src, ori_input_size);
+  }
+}
+
 void PackNCHWToNHWC4Fp32(const void *src, void *dst, int batch, int plane, int channel) {
   int nhwc4_batch_offset = 0;
   int ic4 = UP_DIV(channel, C4NUM);

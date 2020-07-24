@@ -39,7 +39,7 @@ int ConvolutionDepthwiseCPUKernel::Init() {
   auto input_tensor = inputs_[kInputIndex];
   auto data_type = input_tensor->data_type();
   auto input_format = input_tensor->GetFormat();
-  schema::Format execute_format = schema::Format_NC4HW4;
+  schema::Format execute_format = schema::Format_NHWC4;
   if (input_format != execute_format) {
     convert_func_ = LayoutTransform(data_type, input_format, execute_format);
     if (convert_func_ == nullptr) {
@@ -72,9 +72,6 @@ int ConvolutionDepthwiseCPUKernel::Init() {
   // init threadNum;
   conv_param_->thread_num_ = MSMIN(thread_count_, OC4);
   ReSize();
-
-  // set output format
-  outputs_[0]->SetFormat(schema::Format_NC4HW4);
   return RET_OK;
 }
 
@@ -82,17 +79,25 @@ int ConvolutionDepthwiseCPUKernel::ReSize() {
   // malloc pack input buffer
   if (convert_func_ != nullptr) {
     int IC4 = UP_DIV(conv_param_->input_channel_, C4NUM);
-    int pack_input_size = C4NUM * IC4 * conv_param_->input_h_ * conv_param_->input_w_;
+    int pack_input_size = conv_param_->input_batch_ * conv_param_->input_h_ * conv_param_->input_w_ * C4NUM * IC4;
     packed_input_ = reinterpret_cast<float *>(malloc(pack_input_size * sizeof(float)));
     memset(packed_input_, 0, pack_input_size * sizeof(float));
-    MS_ASSERT(outputs_.size() == 1);
+  }
+
+  // malloc tmp output buffer
+  if (conv_param_->output_channel_ % C4NUM != 0) {
+    need_pack_ = true;
+    int OC4 = UP_DIV(conv_param_->output_channel_, C4NUM);
+    int pack_output_size = conv_param_->output_batch_ * conv_param_->output_h_ * conv_param_->output_w_ * C4NUM * OC4;
+    packed_output_ = reinterpret_cast<float *>(malloc(pack_output_size * sizeof(float)));
+    memset(packed_output_, 0, pack_output_size * sizeof(float));
   }
   return RET_OK;
 }
 
 int ConvolutionDepthwiseCPUKernel::DoExcute(int task_id) {
-  ConvDwC4Fp32(output_addr, packed_input_, packed_weight_, reinterpret_cast<float *>(bias_data_), conv_param_, sliding,
-               task_id);
+  ConvDwC4Fp32(packed_output_, packed_input_, packed_weight_, reinterpret_cast<float *>(bias_data_), conv_param_,
+               sliding, task_id);
   return RET_OK;
 }
 
@@ -114,7 +119,7 @@ int ConvolutionDepthwiseCPUKernel::Run() {
   auto input_tensor = inputs_.at(kInputIndex);
   auto input_addr = reinterpret_cast<float *>(input_tensor->Data());
 
-  // pack input: to nc4hw4
+  // pack input: to nhwc4
   if (convert_func_ != nullptr) {
     convert_func_(input_addr, packed_input_, conv_param_->input_batch_, conv_param_->input_h_ * conv_param_->input_w_,
                   conv_param_->input_channel_);
@@ -123,12 +128,20 @@ int ConvolutionDepthwiseCPUKernel::Run() {
   }
 
   output_addr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
-  memset(output_addr, 0, outputs_.at(kOutputIndex)->ElementsC4Num() * sizeof(float));
+  memset(output_addr, 0, outputs_.at(kOutputIndex)->ElementsNum() * sizeof(float));
+  if (!need_pack_) {
+    packed_output_ = output_addr;
+  }
 
   auto ret = LiteBackendParallelLaunch(ConvDwRun, this, conv_param_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ConvDwRun error: error_code[" << ret << "]";
     return RET_ERROR;
+  }
+
+  if (need_pack_) {
+    PackNHWC4ToNHWCFp32(packed_output_, output_addr, conv_param_->output_batch_,
+                        conv_param_->output_h_ * conv_param_->output_w_, conv_param_->output_channel_);
   }
   return RET_OK;
 }

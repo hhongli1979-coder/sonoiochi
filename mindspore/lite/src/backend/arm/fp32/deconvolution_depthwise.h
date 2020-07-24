@@ -32,6 +32,7 @@ class DeconvolutionDepthwiseCPUKernel : public ConvolutionBaseCPUKernel {
     delete sliding;
     free(packed_weight_);
     free(packed_input_);
+    free(packed_output_);
   };
 
   int Init() override;
@@ -45,7 +46,9 @@ class DeconvolutionDepthwiseCPUKernel : public ConvolutionBaseCPUKernel {
   SlidingWindowParam *sliding;
   float *packed_weight_;
   float *packed_input_;
+  float *packed_output_;
   float *output_addr;
+  bool need_pack_ = false;
 };
 }  // namespace mindspore::kernel
 
