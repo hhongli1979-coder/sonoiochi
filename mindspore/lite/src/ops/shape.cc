@@ -20,11 +20,11 @@
 #include "src/ir/tensor.h"
 
 namespace mindspore::lite {
-namespace{
-constexpr  int kShapeInputNum = 1;
-constexpr  int kShapeOutputNum = 1;
+namespace {
+constexpr int kShapeInputNum = 1;
+constexpr int kShapeOutputNum = 1;
 
-}
+}  // namespace
 int Shape::InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
   if (inputs_.size() != kShapeInputNum) {
     MS_LOG(ERROR) << "inputs to Shape operator should be 1, but " << inputs_.size() << " is given.";

@@ -26,21 +26,6 @@
 #include "mindspore/lite/src/lite_kernel.h"
 
 namespace mindspore {
-namespace {
-void CompareOutput(float *output_data, float *correct_data, int size) {
-  std::cout << "Compare split outout:\n";
-  for (int i = 0; i < size && i < 30; i++) {
-    std::cout << output_data[i] << " ";
-  }
-  std::cout << std::endl;
-
-  float error = 0;
-  for (size_t i = 0; i < size; i++) {
-    float abs = fabs(output_data[i] - correct_data[i]);
-    ASSERT_LE(abs, 0.000001);
-  }
-}
-}  // namespace
 class TestSplitFp32 : public UT::Common {
  public:
   TestSplitFp32(){};
@@ -137,9 +122,9 @@ TEST_F(TestSplitFp32, SplitFp32) {
   }
   std::cout << std::endl;
 
-  CompareOutput(output_data[0], correct[0], 6);
-  CompareOutput(output_data[1], correct[1], 6);
-  CompareOutput(output_data[2], correct[2], 12);
+  CompareOutputData(output_data[0], correct[0], 6, 0.000001);
+  CompareOutputData(output_data[1], correct[1], 6, 0.000001);
+  CompareOutputData(output_data[2], correct[2], 12, 0.000001);
 
   delete split_param;
   MS_LOG(INFO) << "TestSplitFp32 passed";
@@ -201,8 +186,8 @@ TEST_F(TestSplitFp32, SplitFp32_test2) {
   }
   std::cout << std::endl;
 
-  CompareOutput(output_data[0], correct[0], 8);
-  CompareOutput(output_data[1], correct[1], 16);
+  CompareOutputData(output_data[0], correct[0], 8, 0.000001);
+  CompareOutputData(output_data[1], correct[1], 16, 0.000001);
 
   delete split_param;
   MS_LOG(INFO) << "TestSplitFp32_test2 passed";
@@ -272,8 +257,8 @@ TEST_F(TestSplitFp32, Split2_test_0) {
   ASSERT_NE(kernel, nullptr);
   kernel->Run();
 
-  CompareOutput(output_data[0], correct0, 8);
-  CompareOutput(output_data[1], correct1, 16);
+  CompareOutputData(output_data[0], correct0, 8, 0.000001);
+  CompareOutputData(output_data[1], correct1, 16, 0.000001);
   input_tensor0.SetData(nullptr);
   output1_tensor.SetData(nullptr);
   output0_tensor.SetData(nullptr);

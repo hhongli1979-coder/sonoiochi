@@ -34,20 +34,6 @@ constexpr int kScatterShapeIndex = 0;
 constexpr int kScatterIndicesIndex = 1;
 constexpr int kScatterUpdateIndex = 2;
 
-void CompareOutput(float *output_data, float *correct_data, int size) {
-  std::cout << "Compare shape outout:\n";
-  for (int i = 0; i < size && i < 30; i++) {
-    std::cout << output_data[i] << " ";
-  }
-  std::cout << std::endl;
-
-  int error = 0;
-  for (size_t i = 0; i < size; i++) {
-    int abs = fabs(output_data[i] - correct_data[i]);
-    ASSERT_LE(abs, 0.000001);
-  }
-}
-
 int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
   if (inputs_.size() != kScatterNDInputNum) {
     MS_LOG(ERROR) << "inputs number is not equal to " << kScatterNDInputNum;
@@ -145,7 +131,7 @@ TEST_F(TestScatterNDFp32, ScatterND_test) {
   ASSERT_EQ(output_tensor_shape, output_shape);
   kernel->Run();
 
-  CompareOutput((float *)output0_tensor.Data(), expected_result, output0_tensor.ElementsNum());
+  CompareOutputData((float *)output0_tensor.Data(), expected_result, output0_tensor.ElementsNum(), 0.000001);
   update_tensor.SetData(nullptr);
   shape_tensor.SetData(nullptr);
   indices_tensor.SetData(nullptr);

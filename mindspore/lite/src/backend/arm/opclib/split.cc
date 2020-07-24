@@ -18,7 +18,8 @@
 #include <string.h>
 #include "src/backend/arm/opclib/errorcode.h"
 
-int DoSplit(float *in_data, float **out_data, const int *input_shape, int offset, int num_unit, SplitParameter *split_param) {
+int DoSplit(float *in_data, float **out_data, const int *input_shape, int offset, int num_unit,
+            SplitParameter *split_param) {
   if (in_data == nullptr || out_data == nullptr) {
     return OPCLIB_ERR;
   }

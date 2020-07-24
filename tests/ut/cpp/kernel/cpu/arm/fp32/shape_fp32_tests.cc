@@ -29,20 +29,6 @@ namespace {
 constexpr int kShapeInputNum = 1;
 constexpr int kShapeOutputNum = 1;
 
-void CompareOutput(int *output_data, int *correct_data, int size) {
-  std::cout << "Compare shape outout:\n";
-  for (int i = 0; i < size && i < 30; i++) {
-    std::cout << output_data[i] << " ";
-  }
-  std::cout << std::endl;
-
-  int error = 0;
-  for (size_t i = 0; i < size; i++) {
-    int abs = fabs(output_data[i] - correct_data[i]);
-    ASSERT_LE(abs, 0.000001);
-  }
-}
-
 int InferShape(std::vector<tensor::Tensor *> inputs_, std::vector<tensor::Tensor *> outputs_) {
   if (inputs_.size() != kShapeInputNum) {
     MS_LOG(ERROR) << "inputs to Shape operator should be 1, but " << inputs_.size() << " is given.";
@@ -116,7 +102,7 @@ TEST_F(TestShapeFp32, Shape_test) {
   kernel->Run();
 
   int *except_result = shape1.data();
-  CompareOutput((int *)output0_tensor.Data(), except_result, shape1.size());
+  CompareOutputData((int *)output0_tensor.Data(), except_result, shape1.size(), 0.000001);
   input_tensor1.SetData(nullptr);
   output0_tensor.SetData(nullptr);
   std::cout << "test Shape_test success.\n";

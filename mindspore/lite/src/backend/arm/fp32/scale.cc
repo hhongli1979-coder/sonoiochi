@@ -83,7 +83,7 @@ int ScaleCPUKernel::Init() {
   }
   output_ptr_ = reinterpret_cast<float *>(outputs_.front()->Data());
 
-  num_unit_ = param->out_count_ * param->channel_ ;
+  num_unit_ = param->out_count_ * param->channel_;
   unit_size_ = param->in_stride_;
   thread_n_num_ = MSMIN(thread_num_, num_unit_);
   thread_n_stride_ = UP_DIV(num_unit_, thread_n_num_);
@@ -99,10 +99,10 @@ int ScaleCPUKernel::Scale(int task_id) {
   int ret;
   if (has_offset_) {
     ret = DoScale(input_ptr_, output_ptr_, scale_, offset_, thread_offset, num_unit_thread,
-                       reinterpret_cast<ScaleParameter *>(opParameter));
+                  reinterpret_cast<ScaleParameter *>(opParameter));
   } else {
     ret = DoScale(input_ptr_, output_ptr_, scale_, thread_offset, num_unit_thread,
-                       reinterpret_cast<ScaleParameter *>(opParameter));
+                  reinterpret_cast<ScaleParameter *>(opParameter));
   }
 
   if (ret != RET_OK) {
