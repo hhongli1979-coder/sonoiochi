@@ -17,24 +17,32 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SPLIT_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SPLIT_H_
 
-#include "src/lite_kernel.h"
+#include <vector>
 #include "ir/anf.h"
-#include "src/kernel_factory.h"
+#include "src/lite_kernel.h"
 #include "backend/session/anf_runtime_algorithm.h"
 
 namespace mindspore::kernel {
 class SplitCPUKernel : public LiteKernel {
  public:
   SplitCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                          const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {};
+                 const std::vector<tensor::Tensor *> &outputs, const lite::Context *ctx)
+      : LiteKernel(parameter, inputs, outputs), thread_num_(ctx->threadNum) {}
   ~SplitCPUKernel() override = default;
 
   int Init() override;
   int ReSize() override;
   int Run() override;
+  int Split(int task_id);
 
  private:
+  int thread_num_;
+  int thread_n_stride_;
+  int thread_n_num_;
+  int num_unit_;
+  int unit_size_;
+  float *input_ptr_;
+  std::vector<float *> output_ptr_;
 };
 }  // namespace mindspore::kernel
 

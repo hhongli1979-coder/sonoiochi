@@ -17,6 +17,11 @@
 #ifndef MS_ONNX_MODEL_PARSER_H
 #define MS_ONNX_MODEL_PARSER_H
 
+#include <google/protobuf/io/coded_stream.h>
+#include <google/protobuf/io/zero_copy_stream_impl.h>
+#include <google/protobuf/text_format.h>
+#include <fcntl.h>
+#include <unistd.h>
 #include <string>
 #include <vector>
 #include <memory>
@@ -25,11 +30,6 @@
 #include "mindspore/lite/tools/converter/model_parser.h"
 #include "mindspore/lite/tools/converter/parser/onnx/onnx_node_parser_registry.h"
 #include "mindspore/lite/tools/converter/common/tensor_util.h"
-#include <google/protobuf/io/coded_stream.h>
-#include <google/protobuf/io/zero_copy_stream_impl.h>
-#include <google/protobuf/text_format.h>
-#include <fcntl.h>
-#include <unistd.h>
 
 namespace mindspore {
 namespace lite {
@@ -47,16 +47,22 @@ class OnnxModelParser : public ModelParser {
   STATUS SetGraphInputTensor(const onnx::GraphProto &onnx_graph, schema::MetaGraphT *graph, TensorCache *tensor_cache);
   STATUS SetGraphOutputTensor(const onnx::GraphProto &onnx_graph, schema::MetaGraphT *graph, TensorCache *tensor_cache);
   STATUS AddTensorCache(const onnx::ValueInfoProto &proto, schema::TensorT *tensor);
-  STATUS ParseOnnxNodeToDstOp(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *dst_op,
+  STATUS ParseOnnxNodeToDstOp(const onnx::GraphProto &onnx_graph,
+                              const onnx::NodeProto &onnx_node,
+			      schema::CNodeT *dst_op,
                               schema::TensorT *dst_tensor, TensorCache *tensor_cache);
-  void ParseOnnxGemmNode(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::MetaGraphT *graph,
+  void ParseOnnxGemmNode(const onnx::GraphProto &onnx_graph,
+                         const onnx::NodeProto &onnx_node,
+			 schema::MetaGraphT *graph,
                          TensorCache *tensor_cache);
   STATUS ParseOnnxGivenFillNode(const onnx::NodeProto &onnx_node, TensorCache *tensor_cache);
   STATUS ParseOnnxNodeAttr(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node,
                            const string &onnx_op_type, schema::CNodeT *dst_op);
   void SetOpQuantParams(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *dst_op,
                         schema::TensorT *dst_tensor, TensorCache *tensor_cache);
-  STATUS SetOpInputIndex(const std::vector<string> &node_inputs, schema::CNodeT *dst_op, const onnx::NodeProto &onnx_node,
+  STATUS SetOpInputIndex(const std::vector<string> &node_inputs,
+                         schema::CNodeT *dst_op,
+			 const onnx::NodeProto &onnx_node,
                          TensorCache *tensor_cache);
   STATUS SetOpOutputIndex(const std::vector<string> &node_outputs, schema::CNodeT *dst_op, TensorCache *tensor_cache);
   STATUS CopyOnnxTensorData(const onnx::TensorProto &onnx_init_value, schema::TensorT *tensor);

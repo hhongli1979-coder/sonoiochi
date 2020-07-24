@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <vector>
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/onnx/onnx_relu_parser.h"
 #include "securec/include/securec.h"
 namespace mindspore {
@@ -34,16 +36,18 @@ STATUS OnnxReluParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Nod
   return RET_OK;
 }
 
-STATUS OnnxPReluParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+STATUS OnnxPReluParser::Parse(const onnx::GraphProto &onnx_graph,
+                              const onnx::NodeProto &onnx_node,
+			      schema::CNodeT *op) {
   if (onnx_node.input_size() != 2) {
-    //MS_LOGE("input num is not 2")
+    // MS_LOGE("input num is not 2")
     return RET_PARAM_INVALID;
   }
   unique_ptr<schema::PreluT> attr(new schema::PreluT());
   std::vector<onnx::TensorProto> params;
   for (int i = 0; i < onnx_node.input_size(); ++i) {
     const auto &input_name = onnx_node.input(i);
-    for (const auto &it: onnx_graph.initializer()) {
+    for ( const auto &it: onnx_graph.initializer() ) {
       if (it.name() == "input_name") {
         params.push_back(it);
         break;
@@ -52,13 +56,13 @@ STATUS OnnxPReluParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::No
   }
   const onnx::TensorProto *slope = &params[0];
   if (slope == nullptr) {
-    //MS_LOGE("input error")
+    // MS_LOGE("input error")
     return RET_PARAM_INVALID;
   }
   const auto slope_raw_data = reinterpret_cast<const float *>(slope->raw_data().data());
-  const long slope_size = slope->raw_data().size() / sizeof(float);
+  const int64_t slope_size = slope->raw_data().size() / sizeof(float);
   if (memcpy_s(attr->slope.data(), slope_size * sizeof(float), slope_raw_data, slope_size * sizeof(float)) != 0) {
-    //MS_LOGE("memcpy_s failed")
+    // MS_LOGE("memcpy_s failed")
     return RET_ERROR;
   }
   if (op != nullptr) {

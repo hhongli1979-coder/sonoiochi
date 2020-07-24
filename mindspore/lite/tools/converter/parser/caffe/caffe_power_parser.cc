@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/caffe/caffe_power_parser.h"
 
 static const float CAFFE_POWER_DEFAULT_POWER = 1.0;
@@ -22,7 +23,9 @@ static const float CAFFE_POWER_DEFAULT_SHIFT = 0.0;
 
 namespace mindspore {
 namespace lite {
-STATUS CaffePowerParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
+STATUS CaffePowerParser::Parse(const caffe::LayerParameter &proto,
+                               const caffe::LayerParameter &weight,
+			       schema::CNodeT *op,
                                std::vector<schema::TensorT *> *weightVec) {
   std::unique_ptr<schema::PowerT> attr(new schema::PowerT());
   const caffe::PowerParameter powerParam = proto.power_param();

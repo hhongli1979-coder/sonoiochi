@@ -23,11 +23,6 @@
 #include "src/backend/arm/opclib/conv_parameter.h"
 #include "src/runtime/opencl/opencl_runtime.h"
 
-#ifdef ENABLE_FP16
-using FLOAT_t = float16_t;
-#else
-using FLOAT_t = float;
-#endif
 
 namespace mindspore::kernel {
 

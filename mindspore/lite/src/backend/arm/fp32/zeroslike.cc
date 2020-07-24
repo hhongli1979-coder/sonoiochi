@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "src/backend/arm/fp32/zeroslike.h"
+#include <vector>
 #include "schema/model_generated.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/zeroslike.h"

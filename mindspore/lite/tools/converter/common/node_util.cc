@@ -19,10 +19,12 @@
 #include "utils/log_adapter.h"
 #include "tools/converter/common/graph_util.h"
 #include "tools/converter/common/tensor_util.h"
+#include <memory>
+#include <vector>
 
 namespace mindspore {
 namespace lite {
-STATUS BroadCastQuantParam(schema::MetaGraphT *graphT, std::unique_ptr<CNodeT> &node) {
+STATUS BroadCastQuantParam(schema::MetaGraphT *graphT, const std::unique_ptr<CNodeT> &node) {
   MS_ASSERT(graphT != nullptr);
   MS_ASSERT(node != nullptr);
   // set quantParam to preNode
@@ -172,3 +174,4 @@ STATUS NodeUtils::ConvertDims(mindspore::lite::Format src_format, const std::vec
 }
 }  // namespace lite
 }  // namespace mindspore
+

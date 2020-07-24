@@ -24,7 +24,7 @@ namespace mindspore {
 namespace lite {
 class OnnxSqueezeParser : public OnnxNodeParser {
  public:
-  OnnxSqueezeParser() : OnnxNodeParser("Squeeze"){};
+  OnnxSqueezeParser() : OnnxNodeParser("Squeeze"){}
   STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) override;
 };
 }  // namespace lite

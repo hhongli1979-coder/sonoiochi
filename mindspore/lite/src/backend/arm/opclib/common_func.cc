@@ -154,8 +154,9 @@ void Relu6Fp32(float *data, int ele_num) {
   }
 }
 
-void PostConvFuncFp32C4(float *out_ptr, const float *bias_ptr, size_t oc4, size_t plan_size, bool is_relu,
+void PostConvFuncFp32C4(float *out_ptr, const float *bias_ptr, size_t output_channel, size_t plan_size, bool is_relu,
                         bool is_relu6) {
+  size_t oc4 = UP_ROUND(output_channel, C4NUM);
 #ifndef ENABLE_ARM64
   for (int oc = 0; oc < oc4; oc++) {
     for (int hw = 0; hw < plan_size; hw++) {
@@ -224,13 +225,13 @@ void IndirectGemmFp32_Comm(float *output, const float *input, const float *weigh
   return;
 }
 
-void PostFuncInt8(const int32_t *in, const int32_t *bias, int8_t *out, size_t oc, size_t plan, int oc8, int plan8,
+void PostFuncInt8(const int32_t *in, const int32_t *bias, int8_t *out, size_t oc, size_t plane, int oc8, int plane8,
                   double multiplier, int32_t zp, int8_t mini, int8_t maxi) {
-  /*  (int32_t)row8x8-major * multiplier + bias  =>  (int32_t)relu  =>  (int8_t)row-major  */
-  for (int r = 0; r < plan; r++) {
+  /*  (int32_t)row8x8-major * multiplier + bias  =>  (int8)relu  =>  (int8_t)row-major  */
+  for (int r = 0; r < plane; r++) {
     for (int c = 0; c < oc; c++) {
       int c8div = c / 8, c8mod = c % 8;
-      int src_index = c8div * plan8 * 8 + r * 8 + c8mod;
+      int src_index = c8div * plane8 * 8 + r * 8 + c8mod;
       int dst_index = r * oc + c;
       int32_t value = round((in[src_index] + bias[c]) * multiplier) + zp;
       value = MSMIN(maxi, value);

@@ -192,7 +192,7 @@ int Convolution3x3CPUKernel::RunImpl(int task_id) {
 }
 
 int Convolution3x3Impl(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto conv3x3 = (Convolution3x3CPUKernel *)cdata;
+  auto conv3x3 = reinterpret_cast<Convolution3x3CPUKernel *>(cdata);
   auto error_code = conv3x3->RunImpl(task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Convolution3x3 Run error task_id[" << task_id << "] error_code[" << error_code << "]";

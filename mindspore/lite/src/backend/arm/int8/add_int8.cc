@@ -15,6 +15,8 @@
  */
 
 #include "src/backend/arm/int8/add_int8.h"
+#include <limits>
+#include <algorithm>
 #include "src/backend/arm/opclib/arithmetic_common.h"
 #include "src/runtime/runtime_api.h"
 #include "src/kernel_registry.h"
@@ -104,7 +106,7 @@ int QuantizedAddCPUKernel::Run() {
 }
 
 int AddInt8Run(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto add = (QuantizedAddCPUKernel *)cdata;
+  auto add = reinterpret_cast<QuantizedAddCPUKernel *>(cdata);
   add->DoExecute(task_id);
   return lite::RET_OK;
 }

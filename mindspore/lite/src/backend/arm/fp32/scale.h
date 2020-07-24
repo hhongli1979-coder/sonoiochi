@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SCALE_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SCALE_H_
 
+#include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 
@@ -29,15 +30,26 @@ constexpr int kScaleOutputNum = 1;
 class ScaleCPUKernel : public LiteKernel {
  public:
   explicit ScaleCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                          const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {};
+                          const std::vector<tensor::Tensor *> &outputs, const lite::Context *ctx)
+      : LiteKernel(parameter, inputs, outputs), thread_num_(ctx->threadNum) {};
   ~ScaleCPUKernel() override = default;
 
   int Init() override;
   int ReSize() override;
   int Run() override;
+  int Scale(int task_id);
 
  private:
+  int thread_num_;
+  int thread_n_stride_;
+  int thread_n_num_;
+  int num_unit_;
+  int unit_size_;
+  float *input_ptr_;
+  float *scale_;
+  float *offset_;
+  float *output_ptr_;
+  bool has_offset_;
 };
 }  // namespace mindspore::kernel
 

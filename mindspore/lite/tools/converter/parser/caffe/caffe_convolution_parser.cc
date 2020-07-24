@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/caffe/caffe_convolution_parser.h"
 
 namespace mindspore {
@@ -24,7 +25,7 @@ void CaffeConvolutionParser::ParseGroupConvolution(schema::CNodeT *op, schema::C
   }
   std::unique_ptr<schema::DepthwiseConv2DT> depthwiseConv2DParam(new schema::DepthwiseConv2DT());
   if (depthwiseConv2DParam == nullptr) {
-    //MS_LOGW("new DepthwiseConv2DT failed");
+    // MS_LOGW("new DepthwiseConv2DT failed");
     return;
   }
   depthwiseConv2DParam->format = attr->format;
@@ -61,7 +62,7 @@ STATUS CaffeConvolutionParser::Parse(const caffe::LayerParameter &proto, const c
   std::vector<int64_t> pad(4, 0);
   auto status = convParser.ParsePads(convParam, &pad);
   if (status != RET_OK) {
-    //MS_LOGE("ParsePads for %s failed", proto.name().c_str());
+    // MS_LOGE("ParsePads for %s failed", proto.name().c_str());
   }
   attr->padUp = pad[0];
   attr->padDown = pad[1];
@@ -72,7 +73,7 @@ STATUS CaffeConvolutionParser::Parse(const caffe::LayerParameter &proto, const c
   std::vector<int64_t> stride(2, 0);
   status = convParser.ParseStrides(convParam, &stride);
   if (status != RET_OK) {
-    //MS_LOGE("ParseStrides for %s failed", proto.name().c_str());
+    // MS_LOGE("ParseStrides for %s failed", proto.name().c_str());
   }
   attr->strideH = stride[0];
   attr->strideW = stride[1];
@@ -81,7 +82,7 @@ STATUS CaffeConvolutionParser::Parse(const caffe::LayerParameter &proto, const c
   std::vector<int64_t> dilation(2, 0);
   status = convParser.ParseDilations(convParam, &dilation);
   if (status != RET_OK) {
-    //MS_LOGE("ParseDilations for %s failed", proto.name().c_str());
+    // MS_LOGE("ParseDilations for %s failed", proto.name().c_str());
   }
   attr->dilateH = dilation[0];
   attr->dilateW = dilation[1];
@@ -90,7 +91,7 @@ STATUS CaffeConvolutionParser::Parse(const caffe::LayerParameter &proto, const c
   std::vector<int64_t> kernel(2, 0);
   status = convParser.ParseKernels(convParam, &kernel);
   if (status != RET_OK) {
-    //MS_LOGE("ParseKernels for %s failed", proto.name().c_str());
+    // MS_LOGE("ParseKernels for %s failed", proto.name().c_str());
   }
   attr->kernelH = kernel[0];
   attr->kernelW = kernel[1];
@@ -107,7 +108,7 @@ STATUS CaffeConvolutionParser::Parse(const caffe::LayerParameter &proto, const c
   ParseGroupConvolution(op, attr);
   status = convParser.ParseWeight(weight, weightVec);
   if (status != RET_OK) {
-    //MS_LOGE("ParseWeight for %s failed", proto.name().c_str());
+    // MS_LOGE("ParseWeight for %s failed", proto.name().c_str());
   }
   return RET_OK;
 }

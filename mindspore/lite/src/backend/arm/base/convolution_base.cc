@@ -70,28 +70,29 @@ int ConvolutionBaseCPUKernel::CheckLayout(tensor::Tensor *input_tensor) {
   return RET_OK;
 }
 
+
 void InitQuantParam(ConvParameter *conv_param) {}
 
-void CalculateOutActivationRange(uint8_t &out_min, uint8_t &out_max, ConvParameter *conv_param) {
+void CalculateOutActivationRange(uint8_t *out_min, uint8_t *out_max, ConvParameter *conv_param) {
   // todo
   auto minimum = std::numeric_limits<uint8_t>::min();
   auto maximum = std::numeric_limits<uint8_t>::max();
 
-  conv_param->conv_quant_arg_.out_act_min_ = minimum;
-  conv_param->conv_quant_arg_.out_act_max_ = maximum;
+  conv_param->conv_quant_arg_.out_act_min_[0] = minimum;
+  conv_param->conv_quant_arg_.out_act_max_[0] = maximum;
 }
 
-void CheckIfUseWinograd(bool &use_winograd, int &output_unit, ConvParameter *conv_param) {
+void CheckIfUseWinograd(bool *use_winograd, int *output_unit, ConvParameter *conv_param) {
   if (conv_param->kernel_w_ == conv_param->kernel_h_ && conv_param->dilation_h_ == 1 && conv_param->dilation_w_ == 1 &&
       conv_param->stride_h_ == 1 && conv_param->stride_w_ == 1) {
-    output_unit = SelectOutputUnit(conv_param);
-    if (output_unit > 1) {
-      use_winograd = true;
+    *output_unit = SelectOutputUnit(conv_param);
+    if (*output_unit > 1) {
+      *use_winograd = true;
     } else {
-      use_winograd = false;
+      *use_winograd = false;
     }
   } else {
-    use_winograd = false;
+    *use_winograd = false;
   }
 }
 
@@ -111,7 +112,7 @@ kernel::LiteKernel *CpuConvFp32KernelCreator(const std::vector<tensor::Tensor *>
   conv_param->output_w_ = outputs.front()->Width();
   bool use_winograd;
   int out_unit;
-  CheckIfUseWinograd(use_winograd, out_unit, conv_param);
+  CheckIfUseWinograd(&use_winograd, &out_unit, conv_param);
 
   // todo other conv type
   /*if (kernel_h == 1 && kernel_w == 1) {

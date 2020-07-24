@@ -19,6 +19,7 @@
 #include "src/kernel_registry.h"
 #include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
+#include <vector>
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -81,7 +82,7 @@ int GatherCPUKernel::DoGather(int task_id) {
 }
 
 int GatherRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto gather_kernel = (GatherCPUKernel *)cdata;
+  auto gather_kernel = reinterpret_cast<GatherCPUKernel *>(cdata);
   auto error_code = gather_kernel->DoGather(task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "GatherRun error task_id[" << task_id << "] error_code[" << error_code << "]";

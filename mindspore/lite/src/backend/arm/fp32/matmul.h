@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_MATMUL_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_MATMUL_H_
 
+#include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 #include "src/backend/arm/opclib/matmul.h"
@@ -25,18 +26,18 @@ namespace mindspore::kernel {
 class MatmulCPUKernel : public LiteKernel {
  public:
   explicit MatmulCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                                   const std::vector<tensor::Tensor *> &outputs)
+                           const std::vector<tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs) {
-    matmul_param_ = (MatmulParameter *)parameter;
-  };
-  ~MatmulCPUKernel() override = default;;
+    matmul_param_ = (MatMulParameter *)parameter;
+  }
+  ~MatmulCPUKernel() override = default;
 
   int Init() override;
   int ReSize() override;
   int Run() override;
 
  private:
-  MatmulParameter *matmul_param_;
+  MatMulParameter *matmul_param_;
 };
 }  // namespace mindspore::kernel
 

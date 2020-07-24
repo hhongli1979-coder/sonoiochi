@@ -16,6 +16,7 @@
 
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_BIAS_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_BIAS_H_
+#include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 #include "src/backend/arm/opclib/arithmetic.h"
@@ -25,9 +26,9 @@ class BiasCPUKernel : public LiteKernel {
  public:
   BiasCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                          const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs){
-      bias_param_ = (ArithmeticParameter*)parameter;
-  };
+      : LiteKernel(parameter, inputs, outputs) {
+      bias_param_ = reinterpret_cast<ArithmeticParameter*>(parameter);
+  }
   ~BiasCPUKernel() override = default;
 
   int Init() override;

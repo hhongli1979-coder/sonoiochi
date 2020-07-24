@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "sub_const_fold_pass.h"
+#include "tools/converter/optimizer/const_fold/sub_const_fold_pass.h"
 
 #include "utils/log_adapter.h"
 #include "converter/common/tensor_util.h"

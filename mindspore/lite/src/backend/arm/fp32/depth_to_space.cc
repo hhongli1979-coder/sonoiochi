@@ -14,9 +14,10 @@
  * limitations under the License.
  */
 #include "src/backend/arm/fp32/depth_to_space.h"
+#include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/backend/arm/opclib/depth_to_space.h"
+#include "src/backend/arm/opclib/fp32/depth_to_space.h"
 #include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;
@@ -50,14 +51,14 @@ int DepthToSpaceCPUKernel::Run() {
   auto out_shape = output->shape();
   DepthToSpaceParameter *param = reinterpret_cast<DepthToSpaceParameter *>(opParameter);
   if (input->GetFormat() == schema::Format_NHWC) {
-    DepthToSpaceForNHWC(input_data, output_data, in_shape.data(), out_shape.data(), in_shape.size(), param->block_size_);
-    return RET_OK;  
+    DepthToSpaceForNHWC(input_data, output_data, in_shape.data(), out_shape.data(), in_shape.size(),
+                        param->block_size_);
+    return RET_OK;
   } else {
     MS_LOG(ERROR) << "Only support NHWC now!";
-    return RET_ERROR;  
+    return RET_ERROR;
   }
 }
-
 kernel::LiteKernel *CpuDepthToSpaceFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
                                                      const std::vector<tensor::Tensor *> &outputs,
                                                      OpParameter *opParameter, const lite::Context *ctx,

@@ -11,7 +11,6 @@ __kernel void SoftMax(__global float4 *input,
                       const int4 input_shape) {
   int X = get_global_id(0); // width
   int Y = get_global_id(1); // height
-  int N = input_shape.x;
   int H = input_shape.y;
   int W = input_shape.z;
   int C = input_shape.w;

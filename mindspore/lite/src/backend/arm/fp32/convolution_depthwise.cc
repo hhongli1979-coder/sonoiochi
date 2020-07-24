@@ -33,7 +33,7 @@ int ConvolutionDepthwiseCPUKernel::Init() {
 
   // init sliding window param
   sliding = new SlidingWindowParam;
-  InitSlidingParam(sliding, conv_param_);
+  InitSlidingParam(sliding, conv_param_, C4NUM);
 
   // pack input function: convert_func_
   auto input_tensor = inputs_[kInputIndex];
@@ -97,7 +97,7 @@ int ConvolutionDepthwiseCPUKernel::DoExcute(int task_id) {
 }
 
 int ConvDwRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto conv_dw = (ConvolutionDepthwiseCPUKernel *)cdata;
+  auto conv_dw = reinterpret_cast<ConvolutionDepthwiseCPUKernel *>(cdata);
   auto ret = conv_dw->DoExcute(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ConvolutionDepthwiseRun error task_id[" << task_id << "] error_code[" << ret << "]";

@@ -14,11 +14,14 @@
  * limitations under the License.
  */
 
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/onnx/onnx_matmul_parser.h"
 
 namespace mindspore {
 namespace lite {
-STATUS OnnxMatmulParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+STATUS OnnxMatmulParser::Parse(const onnx::GraphProto &onnx_graph,
+                               const onnx::NodeProto &onnx_node,
+			       schema::CNodeT *op) {
   unique_ptr<schema::MatMulT> attr(new schema::MatMulT());
   float alpha = 1.0f;
   float beta = 1.0f;
@@ -35,7 +38,7 @@ STATUS OnnxMatmulParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::N
     }
   }
   if (alpha != 1 || beta != 1) {
-    //MS_LOGE("not support alpha * A * B + beta * C");
+    // MS_LOGE("not support alpha * A * B + beta * C");
     return RET_PARAM_INVALID;
   }
 

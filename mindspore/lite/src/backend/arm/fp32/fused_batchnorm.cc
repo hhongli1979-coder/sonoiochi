@@ -28,7 +28,7 @@ using mindspore::schema::PrimitiveType_FusedBatchNorm;
 
 namespace mindspore::kernel {
 int FusedBatchnormCPUKernel::Init() {
-  input_shape_ = (int *)malloc(sizeof(int) * inputs_[0]->shape().size());
+  input_shape_ = reinterpret_cast<int *>(malloc(sizeof(int) * inputs_[0]->shape().size()));
   memcpy(input_shape_, inputs_[0]->shape().data(), inputs_[0]->shape().size() * sizeof(int));
   return RET_OK;
 }

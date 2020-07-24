@@ -121,3 +121,4 @@ int Executor::TransformTensorLayoutUint8(tensor::Tensor *tensor, schema::Format 
   return RET_ERROR;
 }
 }  // namespace mindspore::lite
+

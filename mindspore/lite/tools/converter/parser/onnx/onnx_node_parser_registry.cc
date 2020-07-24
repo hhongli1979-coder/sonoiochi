@@ -33,8 +33,7 @@ OnnxNodeParser *OnnxNodeParserRegistry::GetNodeParser(const std::string &name) {
   if (it != parsers.end()) {
     return it->second;
   }
-  for (auto const &i : parsers)
-  {
+  for (auto const &i : parsers) {
     if (name.find(i.first) != std::string::npos) {
       return i.second;
     }

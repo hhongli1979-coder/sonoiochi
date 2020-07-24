@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <vector>
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/onnx/onnx_deconv_parser.h"
 #include <algorithm>
 
@@ -25,7 +27,7 @@ bool OnnxDeConvParser::ParseGroupDeConvolution(schema::CNodeT *op, schema::DeCon
   }
   auto deDepthwiseConv2DParam(new (std::nothrow) schema::DeDepthwiseConv2DT());
   if (deDepthwiseConv2DParam == nullptr) {
-    //MS_LOGW("new DeDepthwiseConv2DT failed");
+    // MS_LOGW("new DeDepthwiseConv2DT failed");
     return false;
   }
   deDepthwiseConv2DParam->format = attr->format;
@@ -53,7 +55,9 @@ bool OnnxDeConvParser::ParseGroupDeConvolution(schema::CNodeT *op, schema::DeCon
   return true;
 }
 
-STATUS OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+STATUS OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_graph,
+                               const onnx::NodeProto &onnx_node,
+			       schema::CNodeT *op) {
   auto attr = new schema::DeConv2DT();
   // set opdef each attr params
   for (const auto &onnx_node_attr : onnx_node.attribute()) {
@@ -61,21 +65,21 @@ STATUS OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::N
       attr->group = static_cast<int32_t>(onnx_node_attr.i());
     } else if (onnx_node_attr.name() == "dilations") {
       if (onnx_node_attr.ints().size() != 2) {
-        //MS_LOGE("dilations size %d is not 2", onnx_node_attr.ints().size());
+        // MS_LOGE("dilations size %d is not 2", onnx_node_attr.ints().size());
         return RET_ERROR;
       }
       attr->dilateW = static_cast<int32_t>(onnx_node_attr.ints(0));
       attr->dilateH = static_cast<int32_t>(onnx_node_attr.ints(1));
     } else if (onnx_node_attr.name() == "kernels") {
       if (onnx_node_attr.ints().size() != 2) {
-        //MS_LOGE("kernel_shape size %d is not 2", onnx_node_attr.ints().size());
+        // MS_LOGE("kernel_shape size %d is not 2", onnx_node_attr.ints().size());
         return RET_ERROR;
       }
       attr->kernelH = static_cast<int32_t>(onnx_node_attr.ints(0));
       attr->kernelW = static_cast<int32_t>(onnx_node_attr.ints(1));
     } else if (onnx_node_attr.name() == "kernel_shape") {
       if (onnx_node_attr.ints().size() != 2) {
-        //MS_LOGE("kernel_shape size %d is not 2", onnx_node_attr.ints().size());
+        // MS_LOGE("kernel_shape size %d is not 2", onnx_node_attr.ints().size());
         return RET_ERROR;
       }
       attr->kernelW = static_cast<int32_t>(onnx_node_attr.ints(0));
@@ -84,7 +88,7 @@ STATUS OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::N
       attr->padMode = GetOnnxPadMode(onnx_node_attr);
     } else if (onnx_node_attr.name() == "pads") {
       if (onnx_node_attr.ints().size() != 4) {
-        //MS_LOGE("pads size %d is not 4", onnx_node_attr.ints().size());
+        // MS_LOGE("pads size %d is not 4", onnx_node_attr.ints().size());
         return RET_ERROR;
       }
       attr->padUp = static_cast<int32_t>(onnx_node_attr.ints(0));
@@ -93,7 +97,7 @@ STATUS OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::N
       attr->padRight = static_cast<int32_t>(onnx_node_attr.ints(3));
     } else if (onnx_node_attr.name() == "strides") {
       if (onnx_node_attr.ints().size() != 2) {
-        //MS_LOGE("strides size %d is not 2", onnx_node_attr.ints().size());
+        // MS_LOGE("strides size %d is not 2", onnx_node_attr.ints().size());
         return RET_ERROR;
       }
       attr->strideW = static_cast<int32_t>(onnx_node_attr.ints(0));
@@ -102,7 +106,7 @@ STATUS OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::N
       if (onnx_node_attr.s() == "NHWC") {
         attr->format = schema::Format_NHWC;
       } else {
-        //MS_LOGE("Unsupported format: %s", onnx_node_attr.s().c_str());
+        // MS_LOGE("Unsupported format: %s", onnx_node_attr.s().c_str());
         return RET_ERROR;
       }
     }
@@ -113,7 +117,7 @@ STATUS OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::N
     std::find_if(onnx_graph.initializer().begin(), onnx_graph.initializer().end(),
                  [onnx_conv_weight](const onnx::TensorProto &proto) { return proto.name() == onnx_conv_weight; });
   if (nodeIter == onnx_graph.initializer().end()) {
-    //MS_LOGE("not find node: %s", onnx_conv_weight.c_str())
+    // MS_LOGE("not find node: %s", onnx_conv_weight.c_str())
     return RET_ERROR;
   }
   std::vector<int> weight_shape;
@@ -137,7 +141,7 @@ STATUS OnnxDeConvParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::N
   if (attr->group != 1) {
     if (!ParseGroupDeConvolution(op, attr)) {
       delete attr;
-      //MS_LOGE("Convert DeConvolution to DeDepthwise failed");
+      // MS_LOGE("Convert DeConvolution to DeDepthwise failed");
       return RET_ERROR;
     }
   }

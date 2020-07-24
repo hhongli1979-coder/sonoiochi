@@ -17,6 +17,9 @@
 #ifndef MINDSPORE_PREDICT_FORMAT_TRANS_FUSION_PASS_H
 #define MINDSPORE_PREDICT_FORMAT_TRANS_FUSION_PASS_H
 
+#include <memory>
+#include <string>
+#include <unordered_map>
 #include "tools/converter/optimizer/fusion/fusion_pass.h"
 
 namespace mindspore {
@@ -37,7 +40,7 @@ class FormatTransFusionPass : public FusionPass {
 
   STATUS DefinePattern() override;
 
-  STATUS DoFusion(schema::MetaGraphT *graph, std::string patternName,
+  STATUS DoFusion(schema::MetaGraphT *graph,const std::string &patternName,
                   std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) override;
 
   STATUS Run(schema::MetaGraphT *graph) override;

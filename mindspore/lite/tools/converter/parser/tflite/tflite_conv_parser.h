@@ -17,6 +17,8 @@
 #ifndef PREDICT_TFLITE_CONV_PARSER_H
 #define PREDICT_TFLITE_CONV_PARSER_H
 
+#include <memory>
+#include <vector>
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_node_parser.h"
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_node_parser_registry.h"
 
@@ -24,7 +26,7 @@ namespace mindspore {
 namespace lite {
 class TfliteConvParser : public TfliteNodeParser {
  public:
-  TfliteConvParser() : TfliteNodeParser("Conv2D"){};
+  TfliteConvParser() : TfliteNodeParser("Conv2D"){}
 
   STATUS Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
                const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,

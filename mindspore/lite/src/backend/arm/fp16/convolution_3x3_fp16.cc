@@ -47,20 +47,10 @@ void ProcessFilterFp16(float16_t *origin_weight, float16_t *dst_weight, ConvPara
 }
 
 int Convolution3x3FP16CPUKernel::InitWeightBias() {
-  int tile_num = 16;
   auto input_channel = conv_param_->input_channel_;
-  int output_batch = conv_param_->output_batch_;
-  int output_h = conv_param_->output_h_;
-  int output_w = conv_param_->output_w_;
   int output_channel = conv_param_->output_channel_;
   int iC4 = UP_DIV(input_channel, C4NUM);
   int oC8 = UP_DIV(output_channel, C8NUM);
-
-  int out_w_block = UP_DIV(conv_param_->output_w_, C4NUM);
-  int out_h_block = UP_DIV(conv_param_->output_h_, C4NUM);
-  int output_count = out_w_block * out_h_block;
-  int output_tile_count = UP_DIV(output_count, tile_num);
-
   // init weight
   size_t transformed_size = iC4 * C8NUM * oC8 * C8NUM * 36 * sizeof(float16_t);
   transformed_filter_addr_ = reinterpret_cast<float16_t *>(malloc(transformed_size));
@@ -209,7 +199,7 @@ int Convolution3x3FP16CPUKernel::RunImpl(int task_id) {
 }
 
 int Convolution3x3Fp16Impl(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto conv = (Convolution3x3FP16CPUKernel *)cdata;
+  auto conv = reinterpret_cast<Convolution3x3FP16CPUKernel *>(cdata);
   auto error_code = conv->RunImpl(task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Convolution3x3 Fp16 Run error task_id[" << task_id << "] error_code[" << error_code << "]";

@@ -14,11 +14,14 @@
  * limitations under the License.
  */
 
-#include "conv_scale_fusion_pass.h"
+#include "tools/converter/optimizer/fusion/conv_scale_fusion_pass.h"
 #include "securec/include/securec.h"
 #include "utils/log_adapter.h"
 #include "include/errorcode.h"
 #include "schema/inner/model_generated.h"
+#include <string>
+#include <unordered_map>
+#include <memory>
 
 namespace mindspore {
 namespace lite {
@@ -51,7 +54,7 @@ STATUS ConvScaleFusionPass::DefinePattern() {
   return RET_OK;
 }
 
-STATUS ConvScaleFusionPass::DoFusion(MetaGraphT *graph, std::string patternName,
+STATUS ConvScaleFusionPass::DoFusion(MetaGraphT *graph,const std::string &patternName,
                                      std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   return ConvScaleBiasFusionPass::DoFusion(graph, patternName, matchedPath);
 }
@@ -118,3 +121,4 @@ STATUS ConvScaleFusionPass::GetTransParam(MetaGraphT *graph, std::shared_ptr<Pat
 }
 }  // namespace lite
 }  // namespace mindspore
+

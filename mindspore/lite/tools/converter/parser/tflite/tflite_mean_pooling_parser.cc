@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <vector>
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_mean_pooling_parser.h"
 
 namespace mindspore {
@@ -23,11 +25,11 @@ STATUS TfliteMeanPoolingParser::Parse(const std::unique_ptr<tflite::OperatorT> &
                                       const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
                                       const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
                                       schema::CNodeT *op, TensorCache *tensor_cache, bool quantizedModel) {
-  //MS_LOGD("paser TfliteMeanPoolingParser");
+  // MS_LOGD("paser TfliteMeanPoolingParser");
   std::unique_ptr<schema::PoolingT> attr(new schema::PoolingT());
   const auto &tflite_attr = tflite_op->builtin_options.AsPool2DOptions();
   if (tflite_attr == nullptr) {
-    //MS_LOGE("get op: %s attr failed", op->name.c_str());
+    // MS_LOGE("get op: %s attr failed", op->name.c_str());
   }
   attr->format = schema::Format_NHWC;
   // attr->global
@@ -50,3 +52,4 @@ STATUS TfliteMeanPoolingParser::Parse(const std::unique_ptr<tflite::OperatorT> &
 TfliteNodeRegister g_tfliteMeanPoolingParser("MeanPooling", new TfliteMeanPoolingParser());
 }  // namespace lite
 }  // namespace mindspore
+

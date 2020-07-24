@@ -18,6 +18,7 @@
 #define MS_TFLITE_UTIL_H
 
 
+#include <string>
 #include "utils/log_adapter.h"
 #include "schema/inner/model_generated.h"
 #include "tools/converter/schema/inner/schema_generated.h"

@@ -292,7 +292,7 @@ int ConvolutionWinogradCPUKernel::RunImpl(int task_id) {
 }
 
 int ConvolutionWinogradImpl(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto conv = (ConvolutionWinogradCPUKernel *)cdata;
+  auto conv = reinterpret_cast<ConvolutionWinogradCPUKernel *>(cdata);
   auto error_code = conv->RunImpl(task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "ConvolutionWinograd Run error task_id[" << task_id << "] error_code[" << error_code << "]";

@@ -17,7 +17,10 @@
 #ifndef MINDSPORE_PREDICT_CONV_ACTIVATION_FUSION_PASS_H
 #define MINDSPORE_PREDICT_CONV_ACTIVATION_FUSION_PASS_H
 
-#include "fusion_pass.h"
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include "tools/converter/optimizer/fusion/fusion_pass.h"
 
 namespace mindspore {
 namespace lite {
@@ -33,7 +36,7 @@ class ConvActivationFusionPass : public FusionPass {
 
   // 1. change attr of conv
   // 2. delete Activation node
-  STATUS DoFusion(MetaGraphT *graph, std::string patternName,
+  STATUS DoFusion(MetaGraphT *graph,const std::string &patternName,
                   std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) override;
 
   STATUS Run(MetaGraphT *graph) override;

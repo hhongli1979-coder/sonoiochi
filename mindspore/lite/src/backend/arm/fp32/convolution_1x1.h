@@ -22,7 +22,6 @@
 #include "ir/anf.h"
 #include "src/backend/arm/opclib/op_base.h"
 #include "src/backend/arm/opclib/winograd_transform.h"
-#include "src/backend/arm/opclib/strassen_matmul.h"
 #include "src/backend/arm/base/convolution_base.h"
 #include "src/backend/arm/base/layout_transform.h"
 
@@ -31,7 +30,7 @@ class Convolution1x1CPUKernel : public ConvolutionBaseCPUKernel {
  public:
   Convolution1x1CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                           const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
-      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx) {};
+      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx) {}
   ~Convolution1x1CPUKernel();
   int Init() override;
   int Run() override;
@@ -46,12 +45,10 @@ class Convolution1x1CPUKernel : public ConvolutionBaseCPUKernel {
   int InitConv1x1BiasWeight();
   void InitConv1x1MatmulParam();
   void Pre1x1Trans(float *src_input, float *src_output);
-  void InitInputBuf(float *src_in, float **c4_buf);
 
  private:
   StrassenMatMulParameter *matmul_param_;
   bool pre_trans_input_;
-  bool input_c4_;
   int thread_count_;
   int thread_hw_count_;
   int thread_hw_stride_;
@@ -59,7 +56,6 @@ class Convolution1x1CPUKernel : public ConvolutionBaseCPUKernel {
   int thread_oc4_stride_;
   float *bias_ptr_;
   float *weight_ptr_;
-  float *in_c4_buf_;
   float *tmp_ptr_;
   float *input_ptr_;
   float *output_ptr_;

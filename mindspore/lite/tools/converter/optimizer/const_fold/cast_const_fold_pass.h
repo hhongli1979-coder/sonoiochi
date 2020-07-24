@@ -23,7 +23,7 @@ namespace mindspore {
 namespace lite {
 class CastConstFoldPass : public ConstFoldPass {
  public:
-  CastConstFoldPass() : ConstFoldPass(OpT_Cast){};
+  CastConstFoldPass() : ConstFoldPass(OpT_Cast){}
 
   ~CastConstFoldPass() override = default;
 

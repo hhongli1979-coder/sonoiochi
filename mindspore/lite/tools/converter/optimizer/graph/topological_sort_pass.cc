@@ -15,7 +15,9 @@
  */
 
 #include <queue>
-
+#include <utility>
+#include <memory>
+#include <vector>
 #include "tools/converter/optimizer/graph/topological_sort_pass.h"
 #include "tools/converter/common/converter_op_utils.h"
 #include "utils/log_adapter.h"
@@ -66,8 +68,8 @@ STATUS TopologicalSortPass::Run(schema::MetaGraphT *graph) {
   return RET_OK;
 }
 
-bool TopologicalSortPass::IsNodeNonDepend(std::unique_ptr<schema::CNodeT> &node,
-                                          std::vector<size_t> &sinkedTensorIdxes) {
+bool TopologicalSortPass::IsNodeNonDepend(const std::unique_ptr<schema::CNodeT> &node,
+                                          const std::vector<size_t> &sinkedTensorIdxes) {
   for (auto inputIdx : node->inputIndex) {
     if (!IsContain(sinkedTensorIdxes, size_t(inputIdx))) {
       return false;

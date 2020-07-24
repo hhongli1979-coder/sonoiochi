@@ -14,8 +14,11 @@
  * limitations under the License.
  */
 
+#include <string>
+#include <unordered_map>
+#include <memory>
 #include <cmath>
-#include "conv_bn_fusion_pass.h"
+#include "tools/converter/optimizer/fusion/conv_bn_fusion_pass.h"
 #include "securec/include/securec.h"
 #include "include/errorcode.h"
 #include "schema/inner/model_generated.h"
@@ -36,7 +39,7 @@ constexpr const float EPS = 1e-8;
 constexpr const float EPS_DEFAULT_FLOAT = 1e-5;
 constexpr const float POW_NUM = 0.5;
 
-STATUS ConvBNFusionPass::DoFusion(MetaGraphT *graph, std::string patternName,
+STATUS ConvBNFusionPass::DoFusion(MetaGraphT *graph,const std::string &patternName,
                                   std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   return ConvScaleBiasFusionPass::DoFusion(graph, patternName, matchedPath);
 }
@@ -113,14 +116,14 @@ STATUS ConvBNFusionPass::GetTransParam(MetaGraphT *graph, std::shared_ptr<Path> 
   }
 
   // cal transBias, tf : -scale*mean/sqrt(variance + eps) + bias; caffe : -mean/sqrt(variance + eps)
-  //-mean/sqrt(variance + eps)
+  // -mean/sqrt(variance + eps)
   for (int32_t i = 0; i < kernelNum; i++) {
     transBias[i] = -meanData[i] * transScale[i];
   }
 
   if (biasTensor != nullptr) {
     auto *biasData = reinterpret_cast<float *>(biasTensor->data.data());
-    //-scale*mean/sqrt(variance + eps) + bias
+    // -scale*mean/sqrt(variance + eps) + bias
     for (int32_t i = 0; i < kernelNum; i++) {
       transBias[i] += biasData[i];
     }
@@ -154,7 +157,8 @@ STATUS ConvBNFusionPass::GetBnWeightTensors(MetaGraphT *graph, std::shared_ptr<P
     bnWeightTensors.meanTensor = graph->allTensors.at(bnWeightTensorIdxes[TF_BATCHNORM_MEAN_INDEX]).get();
     bnWeightTensors.varianceTensor = graph->allTensors.at(bnWeightTensorIdxes[TF_BATCHNORM_VARIANCE_INDEX]).get();
   } else {
-    MS_LOG(ERROR) << "BatchNorm should has " << CAFFE_BATCHNORM_OP_WEIGHT_NUM << " or " << TF_BATCHNORM_OP_WEIGHT_NUM << " weight tensors, current number of weight tensors " << bnWeightTensorIdxes.size();
+    MS_LOG(ERROR) << "BatchNorm should has " << CAFFE_BATCHNORM_OP_WEIGHT_NUM << " or " << TF_BATCHNORM_OP_WEIGHT_NUM << 
+       " weight tensors, current number of weight tensors " << bnWeightTensorIdxes.size();
     return RET_ERROR;
   }
 
@@ -218,3 +222,4 @@ STATUS ConvBNFusionPass::GetBnEpsilon(MetaGraphT *graph, std::shared_ptr<Path> b
 }
 }  // namespace lite
 }  // namespace mindspore
+

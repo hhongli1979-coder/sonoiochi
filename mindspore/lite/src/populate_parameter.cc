@@ -18,18 +18,18 @@
 #include "src/ops/ops.h"
 #include "utils/log_adapter.h"
 #include "backend/arm/opclib/op_base.h"
-#include "backend/arm/opclib/arg_min_max.h"
+#include "backend/arm/opclib/fp32/arg_min_max.h"
 #include "backend/arm/opclib/cast.h"
 #include "backend/arm/opclib/concat.h"
-#include "backend/arm/opclib/slice.h"
-#include "backend/arm/opclib/broadcast_to.h"
+#include "backend/arm/opclib/fp32/slice.h"
+#include "backend/arm/opclib/fp32/broadcast_to.h"
 #include "backend/arm/opclib/reshape.h"
-#include "backend/arm/opclib/stack.h"
+#include "backend/arm/opclib/fp32/stack.h"
 #include "backend/arm/opclib/unstack.h"
-#include "backend/arm/opclib/depth_to_space.h"
+#include "backend/arm/opclib/fp32/depth_to_space.h"
 #include "backend/arm/opclib/conv_parameter.h"
 #include "backend/arm/opclib/pooling.h"
-#include "backend/arm/opclib/fullconnection.h"
+#include "backend/arm/opclib/matmul.h"
 #include "mindspore/lite/src/backend/arm/opclib/fp32/softmax.h"
 #include "backend/arm/opclib/tile.h"
 #include "backend/arm/opclib/topk.h"
@@ -59,7 +59,9 @@
 #include "backend/arm/opclib/nchw2nhwc_parameter.h"
 #include "backend/arm/opclib/nhwc2nchw_parameter.h"
 #include "backend/arm/opclib/resize.h"
-#include "backend/arm/opclib/batch_to_space.h"
+#include "backend/arm/opclib/scatter_nd.h"
+#include "backend/arm/opclib/fp32/batch_to_space.h"
+#include "backend/arm/opclib/fp32/crop.h"
 
 namespace mindspore::kernel {
 FillParameter *PopulateFillParam(const lite::Primitive *primitive) {
@@ -144,9 +146,9 @@ PoolingParameter *PopulatePoolingParam(const lite::Primitive *primitive) {
   return parameter;
 }
 
-FullconnectionParameter *PopulateFullconnectionParameter(const lite::Primitive *primitive) {
+MatMulParameter *PopulateFullconnectionParameter(const lite::Primitive *primitive) {
   auto param = primitive->Value()->value_as_FullConnection();
-  FullconnectionParameter *parameter = new (std::nothrow) FullconnectionParameter();
+  MatMulParameter *parameter = new (std::nothrow) MatMulParameter();
   if (parameter == nullptr) {
     MS_LOG(ERROR) << "new FullconnectionParameter failed.";
     return nullptr;
@@ -301,11 +303,6 @@ ReduceParameter *PopulateReduceParameter(const lite::Primitive *primitive) {
   }
   auto reduce = primitive->Value()->value_as_Reduce();
   parameter->keep_dims_ = reduce->keepDims();
-  auto axisVector = reduce->axes();
-  int i = 0;
-  //  for (auto iter = axisVector->begin(); iter != axisVector->end(); iter++) {
-  //    parameter->axes_[i++] = *iter;
-  //  }
   parameter->num_axes_ = 0;  // axisVector->size();
   parameter->mode_ = static_cast<int>(reduce->mode());
   return parameter;
@@ -569,12 +566,13 @@ SplitParameter *PopulateSplitParameter(const lite::Primitive *primitive) {
   auto param = primitive->Value()->value_as_Split();
   parameter->op_parameter_.type_ = primitive->Type();
   parameter->num_split_ = param->numberSplit();
-  // auto split_sizes_vector_ = param->sizeSplits();
-  // int i = 0;
-  // for (auto iter = split_sizes_vector_->begin(); iter != split_sizes_vector_->end(); iter++){
-  //   parameter->split_sizes_[i++] = *iter;
-  // }
+  auto split_sizes_vector_ = param->sizeSplits();
+  int i = 0;
+  for (auto iter = split_sizes_vector_->begin(); iter != split_sizes_vector_->end(); iter++) {
+    parameter->split_sizes_[i++] = *iter;
+  }
   parameter->split_dim_ = param->splitDim();
+  parameter->num_split_ = param->numberSplit();
   return parameter;
 }
 
@@ -634,6 +632,12 @@ GatherNdParameter *PopulateGatherNdParameter(const lite::Primitive *primitive) {
   MS_ASSERT(paramter != nullptr);
   auto gatherNd_attr = primitive->Value()->value_as_GatherNd();
   parameter->batchDims_ = gatherNd_attr->batchDims();
+  return parameter;
+}
+
+ScatterNDParameter *PopulateScatterNDParameter(const lite::Primitive *primitive) {
+  ScatterNDParameter *parameter = new (std::nothrow) ScatterNDParameter();
+  MS_ASSERT(paramter != nullptr);
   return parameter;
 }
 
@@ -780,6 +784,25 @@ BatchToSpaceParameter *PopulateBatchToSpaceParameter(const lite::Primitive *prim
   return parameter;
 }
 
+CropParameter *PopulateCropParameter(const lite::Primitive *primitive) {
+  auto param = primitive->Value()->value_as_Crop();
+  auto param_offset = param->offsets();
+  if (param_offset->size() > CROP_OFFSET_MAX_SIZE) {
+    MS_LOG(ERROR) << "parameter offset size(" << param_offset->size() << ") should <= " << CROP_OFFSET_MAX_SIZE;
+    return nullptr;
+  }
+  CropParameter *parameter = new (std::nothrow) CropParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new CropParameter fail!";
+    return nullptr;
+  }
+  parameter->axis_ = param->axis();
+  for (int i = 0; i < param_offset->size(); ++i) {
+    parameter->offset_[i] = param_offset->Get(i);
+  }
+  return parameter;
+}
+
 OpParameter *PopulateParameter(const lite::Primitive *primitive) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_type = primitive->Type();
@@ -880,6 +903,8 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulateResizeParameter(primitive));
     case schema::PrimitiveType_BatchToSpace:
       return reinterpret_cast<OpParameter *>(PopulateBatchToSpaceParameter(primitive));
+    case schema::PrimitiveType_Crop:
+      return reinterpret_cast<OpParameter *>(PopulateCropParameter(primitive));
     default:
       break;
   }

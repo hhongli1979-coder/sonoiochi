@@ -94,20 +94,24 @@ MetaGraphT *CaffeModelParser::Parse(const std::string &modelFile, const std::str
 //  return Fb2Anf(graph.release());
 }
 
-STATUS CaffeModelParser::SetOpInputIdx(const caffe::LayerParameter &layer, schema::CNodeT *op, TensorCache *tensorCache) {
+STATUS CaffeModelParser::SetOpInputIdx(const caffe::LayerParameter &layer,
+                                       schema::CNodeT *op,
+				       TensorCache *tensorCache) {
   for (int i = 0; i < layer.bottom_size(); i++) {
     int index = tensorCache->FindTensor(layer.bottom(i));
     if (index >= 0) {
       op->inputIndex.emplace_back(index);
     } else {
-      //MS_LOGE("Can't find input layer for %s.", layer.name().c_str());
+      // MS_LOGE("Can't find input layer for %s.", layer.name().c_str());
       return RET_ERROR;
     }
   }
   return RET_OK;
 }
 
-STATUS CaffeModelParser::SetOpOutputIdx(const caffe::LayerParameter &layer, schema::CNodeT *op, TensorCache *tensorCache) {
+STATUS CaffeModelParser::SetOpOutputIdx(const caffe::LayerParameter &layer,
+                                        schema::CNodeT *op,
+					TensorCache *tensorCache) {
   for (int i = 0; i < layer.top_size(); i++) {
     std::unique_ptr<schema::TensorT> msTensor(new schema::TensorT());
     op->outputIndex.emplace_back(tensorCache->AddTensor(layer.top(i), msTensor.release(), OP_OUTPUT));
@@ -141,7 +145,7 @@ STATUS CaffeModelParser::SetGraphTensorIndex(const caffe::NetParameter &proto, T
     if (index >= 0) {
       subGraphDef->inputIndex.emplace_back(index);
     } else {
-      //MS_LOGE("Can't find input tensor layer for graph.");
+      // MS_LOGE("Can't find input tensor layer for graph.");
       return RET_ERROR;
     }
   }
@@ -151,7 +155,7 @@ STATUS CaffeModelParser::SetGraphTensorIndex(const caffe::NetParameter &proto, T
     if (index >= 0) {
       subGraphDef->outputIndex.emplace_back(index);
     } else {
-      //MS_LOGE("Can't find output tensor layer for graph.");
+      // MS_LOGE("Can't find output tensor layer for graph.");
       return RET_ERROR;
     }
   }
@@ -179,7 +183,7 @@ STATUS CaffeModelParser::ParseLayer(const caffe::NetParameter &proto, const caff
       }
       msTensor->nodeType = schema::NodeType_ValueNode;
       msTensor->refCount = 1;
-      msTensor->dataType=  kNumberTypeFloat32;
+      msTensor->dataType =  kNumberTypeFloat32;
       tensorCache->AddTensor(layer.top(0), msTensor.release(), GRAPH_INPUT);
     } else {
       if (skipedLayerType.find(layer.type()) != skipedLayerType.end()) {
@@ -236,7 +240,7 @@ STATUS CaffeModelParser::GetModelInput(const caffe::NetParameter &proto, TensorC
       msTensor->dims.push_back(proto.input_dim(j));
     }
     msTensor->refCount = schema::NodeType_ValueNode;
-    msTensor->dataType=  kNumberTypeFloat32;
+    msTensor->dataType =  kNumberTypeFloat32;
     tensorCache->AddTensor(proto.input(i), msTensor.release(), GRAPH_INPUT);
   }
 
@@ -247,7 +251,7 @@ STATUS CaffeModelParser::GetModelInput(const caffe::NetParameter &proto, TensorC
       msTensor->dims.push_back(shape.dim(j));
     }
     msTensor->refCount = schema::NodeType_ValueNode;
-    msTensor->dataType=  kNumberTypeFloat32;
+    msTensor->dataType =  kNumberTypeFloat32;
     tensorCache->AddTensor(proto.input(i), msTensor.release(), GRAPH_INPUT);
   }
   return RET_OK;
@@ -257,7 +261,7 @@ void CaffeModelParser::ConvertCaffeBatchNorm(MetaGraphT *meta_graph) {
   MS_ASSERT(meta_graph != nullptr);
   auto &nodes = meta_graph->nodes;
   for (auto &node : nodes) {
-    if(node->primitive->value.type != schema::PrimitiveType_FusedBatchNorm) {
+    if (node->primitive->value.type != schema::PrimitiveType_FusedBatchNorm) {
       continue;
     }
     MS_ASSERT(node->inputIndex.size() == 2);

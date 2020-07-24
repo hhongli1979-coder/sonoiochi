@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/onnx/onnx_lrn_parser.h"
 
 namespace mindspore {
@@ -26,7 +27,7 @@ STATUS OnnxLrnParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::Node
       attr->size = static_cast<int32_t>(onnx_node_attr.i());
     } else if (attribute_name == "alpha") {
       attr->alpha = onnx_node_attr.f();
-    }else if (attribute_name == "beta") {
+    } else if (attribute_name == "beta") {
       attr->beta = onnx_node_attr.f();
     } else if (attribute_name == "bias") {
       attr->bias = onnx_node_attr.f();

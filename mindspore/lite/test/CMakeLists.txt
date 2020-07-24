@@ -32,6 +32,7 @@ if (SUPPORT_GPU)
     include_directories(${TOP_DIR}/third_party/OpenCL-CLHPP/include)
     set(OPENCL_RUNTIME_SRC
             ${LITE_DIR}/src/runtime/opencl/opencl_allocator.cc
+            ${LITE_DIR}/src/runtime/opencl/opencl_executor.cc
             ${LITE_DIR}/src/runtime/opencl/opencl_runtime.cc
             ${LITE_DIR}/src/runtime/opencl/opencl_wrapper.cc
             )
@@ -87,6 +88,7 @@ set(TEST_OPENCL_KERNEL_SRC
         ${LITE_DIR}/src/backend/opencl/kernel/matmul.cc
         ${LITE_DIR}/src/backend/opencl/kernel/softmax.cc
         ${LITE_DIR}/src/backend/opencl/kernel/concat.cc
+        ${LITE_DIR}/src/backend/opencl/kernel/conv2d_transpose.cc
         )
 
 file(GLOB_RECURSE TEST_KERNEL_SRC
@@ -179,6 +181,8 @@ set(TEST_SRC
 #        ${TEST_DIR}/device/cpu/arm/graph_test.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/zeroslike_fp32_tests.cc
         ${TEST_DIR}/kernel/cpu/arm/fp32/expand_Dims_fp32_test.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/shape_fp32_tests.cc
+        ${TEST_DIR}/kernel/cpu/arm/fp32/scatter_nd_fp32_tests.cc
         )
 
 if (SUPPORT_TRAIN)
@@ -205,6 +209,7 @@ if (SUPPORT_GPU)
             ${TEST_DIR}/kernel/opencl/avg_pooling_cl_tests.cc
             ${TEST_DIR}/kernel/opencl/softmax_cl_tests.cc
             ${TEST_DIR}/kernel/opencl/concat_tests.cc
+            ${TEST_DIR}/kernel/opencl/conv2d_transpose_tests.cc
             )
 endif()
 

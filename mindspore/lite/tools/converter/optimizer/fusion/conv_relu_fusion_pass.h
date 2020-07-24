@@ -17,7 +17,10 @@
 #ifndef MINDSPORE_PREDICT_CONV_RELU_FUSION_PASS_H
 #define MINDSPORE_PREDICT_CONV_RELU_FUSION_PASS_H
 
-#include "conv_activation_fusion_pass.h"
+#include "tools/converter/optimizer/fusion/conv_activation_fusion_pass.h"
+#include <memory>
+#include <string>
+#include <unordered_map>
 
 namespace mindspore {
 namespace lite {
@@ -31,7 +34,7 @@ class ConvReluFusionPass : public ConvActivationFusionPass {
 
   STATUS SetActivationType() override;
 
-  STATUS DoFusion(MetaGraphT *graph, std::string patternName,
+  STATUS DoFusion(MetaGraphT *graph,const std::string &patternName,
                   std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) override;
 
   STATUS Run(MetaGraphT *graph) override;

@@ -17,6 +17,8 @@
 #ifndef MINDSPORE_PREDICT_TOPOLOGICAL_SORT_PASS_H
 #define MINDSPORE_PREDICT_TOPOLOGICAL_SORT_PASS_H
 
+#include <memory>
+#include <vector>
 #include "mindspore/lite/tools/converter/optimizer.h"
 #include "mindspore/lite/tools/converter/common/graph_util.h"
 
@@ -31,7 +33,7 @@ class TopologicalSortPass : public GraphPass {
   STATUS Run(schema::MetaGraphT *graph) override;
 
  private:
-  bool IsNodeNonDepend(std::unique_ptr<schema::CNodeT> &node, std::vector<size_t> &sinkedTensorIdxes);
+  bool IsNodeNonDepend(const std::unique_ptr<schema::CNodeT> &node, const std::vector<size_t> &sinkedTensorIdxes);
 };
 }  // namespace lite
 }  // namespace mindspore

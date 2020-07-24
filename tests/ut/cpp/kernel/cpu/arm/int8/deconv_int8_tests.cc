@@ -19,7 +19,7 @@
 #include "common/common_test.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/backend/arm/opclib/pack.h"
-#include "mindspore/lite/src/backend/arm/opclib/deconv.h"
+#include "mindspore/lite/src/backend/arm/opclib/int8/deconv.h"
 #include "mindspore/lite/src/backend/arm/int8/deconvolution_int8.h"
 
 using mindspore::lite::DeviceType;

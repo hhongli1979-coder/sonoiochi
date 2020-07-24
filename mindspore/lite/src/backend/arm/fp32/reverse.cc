@@ -15,6 +15,7 @@
  */
 #include "src/backend/arm/fp32/reverse.h"
 #include <string.h>
+#include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "src/backend/arm/opclib/reverse.h"
@@ -53,7 +54,7 @@ int ReverseCPUKernel::ReSize() {
     free(tmp_);
     tmp_ = nullptr;
   }
-  tmp_ = (int *)malloc(data_size_ * sizeof(int));
+  tmp_ = reinterpret_cast<int *>(malloc(data_size_ * sizeof(int)));
   if (tmp_ == nullptr) {
     MS_LOG(ERROR) << "Reverse Malloc tmp_ error!";
     return RET_ERROR;
@@ -96,7 +97,7 @@ int ReverseCPUKernel::Init() {
 }
 
 int ReverseRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto g_kernel = (ReverseCPUKernel *)cdata;
+  auto g_kernel = reinterpret_cast<ReverseCPUKernel *>(cdata);
   auto ret = g_kernel->DoReverse(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "reverseRun error task_id[" << task_id << "] error_code[" << ret << "]";

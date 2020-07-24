@@ -16,7 +16,7 @@ void BitPack::UnPackFromUint8ToOrigin(uint8_t& n, std::queue<bool>& unpackBitDat
 void BitPack::UnPack(uint8_t bitnum, uint8_t& packedData, std::vector<uint8_t> &originData, std::queue<bool>& unpackBitData)
 {
     UnPackFromUint8ToOrigin(packedData, unpackBitData);
-    std::queue<bool> unpackBitTmpData;
+//    std::queue<bool> unpackBitTmpData;
 
     while(unpackBitData.size() > bitnum) {
         uint32_t result = 0;

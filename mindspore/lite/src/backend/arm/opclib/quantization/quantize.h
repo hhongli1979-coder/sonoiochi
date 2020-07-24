@@ -32,8 +32,8 @@ struct ConvQuantArg {
   int32_t *left_shift_;
   int32_t *right_shift_;
   int32_t *quant_multiplier_;
-  int32_t out_act_min_;
-  int32_t out_act_max_;
+  int32_t *out_act_min_;
+  int32_t *out_act_max_;
 };
 
 struct QuantConcatParam {

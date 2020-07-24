@@ -16,6 +16,8 @@
 
 #ifndef MS_MODEL_PARSER_H
 #define MS_MODEL_PARSER_H
+#include <string>
+#include <memory>
 #include <google/protobuf/message.h>
 #include "schema/inner/model_generated.h"
 #include "src/anf_importer/import_from_meta_graphT.h"
@@ -26,7 +28,7 @@ namespace mindspore::lite {
 using namespace schema;
 class ModelParser {
  public:
-  explicit ModelParser() {}
+  ModelParser() {}
 
   virtual ~ModelParser() {}
 
@@ -37,7 +39,7 @@ class ModelParser {
       return nullptr;
     }
     return Fb2Anf(Parse(modelFile, weightFile));
-  };
+  }
   virtual MetaGraphT *Parse(const std::string &modelFile, const std::string &weightFile) = 0;
 
  public:
@@ -56,3 +58,4 @@ class ModelParser {
 }  // namespace mindspore::lite
 
 #endif
+

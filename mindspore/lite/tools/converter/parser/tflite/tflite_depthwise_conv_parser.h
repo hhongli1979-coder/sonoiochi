@@ -17,6 +17,8 @@
 #ifndef PREDICT_TFLITE_DEPTHWISE_CONV_PARSER_H
 #define PREDICT_TFLITE_DEPTHWISE_CONV_PARSER_H
 
+#include <vector>
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_node_parser.h"
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_node_parser_registry.h"
 
@@ -24,17 +26,19 @@ namespace mindspore {
 namespace lite {
 class TfliteDepthwiseConv2DParser : public TfliteNodeParser {
  public:
-  TfliteDepthwiseConv2DParser() : TfliteNodeParser("DepthwiseConv2D"){};
+  TfliteDepthwiseConv2DParser() : TfliteNodeParser("DepthwiseConv2D"){}
 
   STATUS Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
                const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
                const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-               const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, schema::CNodeT *op,
-               TensorCache *tensor_cache, bool quantizedModel) override;
+               const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
+	       schema::CNodeT *op, TensorCache *tensor_cache, bool quantizedModel) override;
 
  private:
-  STATUS ParseGroupDepthwiseConv(schema::CNodeT *op, std::unique_ptr<schema::DepthwiseConv2DT> &attr,
-                                 const std::unique_ptr<tflite::TensorT> &weightTensor, TensorCache *tensor_cache);
+  STATUS ParseGroupDepthwiseConv(schema::CNodeT *op,
+                                 const std::unique_ptr<schema::DepthwiseConv2DT> &attr,
+                                 const std::unique_ptr<tflite::TensorT> &weightTensor,
+				 TensorCache *tensor_cache);
 };
 }  // namespace lite
 }  // namespace mindspore

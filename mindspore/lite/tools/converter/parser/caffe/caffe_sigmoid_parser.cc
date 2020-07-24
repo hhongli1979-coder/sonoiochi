@@ -14,11 +14,14 @@
  * limitations under the License.
  */
 
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/caffe/caffe_sigmoid_parser.h"
 
 namespace mindspore {
 namespace lite {
-STATUS CaffeSigmoidParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
+STATUS CaffeSigmoidParser::Parse(const caffe::LayerParameter &proto,
+                                 const caffe::LayerParameter &weight,
+				 schema::CNodeT *op,
                                  std::vector<schema::TensorT *> *weightVec) {
   std::unique_ptr<schema::ActivationT> attr(new schema::ActivationT());
   attr->type = schema::ActivationType_SIGMOID;

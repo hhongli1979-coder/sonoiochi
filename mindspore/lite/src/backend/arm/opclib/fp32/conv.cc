@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include "src/backend/arm/opclib/fp32/conv.h"
 #include <string.h>
 #include "src/backend/arm/opclib/winograd_transform.h"
 

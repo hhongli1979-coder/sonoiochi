@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_RANGE_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_RANGE_H_
 
+#include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 #include "src/backend/arm/opclib/range.h"
@@ -26,7 +27,7 @@ class RangeCPUKernel : public LiteKernel {
  public:
   explicit RangeCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                           const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {};
+      : LiteKernel(parameter, inputs, outputs) {}
   ~RangeCPUKernel() override = default;
 
   int Init() override;

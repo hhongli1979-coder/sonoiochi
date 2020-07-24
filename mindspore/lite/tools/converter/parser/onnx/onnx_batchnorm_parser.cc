@@ -15,6 +15,7 @@
  */
 
 #include "mindspore/lite/tools/converter/parser/onnx/onnx_batchnorm_parser.h"
+#include <memory>
 
 namespace mindspore {
 namespace lite {

@@ -14,10 +14,8 @@
  * limitations under the License.
  */
 
+#include <vector>
 #include "src/backend/arm/fp32/fullconnection.h"
-#include "schema/model_generated.h"
-#include "src/kernel_registry.h"
-#include "include/errorcode.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -48,20 +46,20 @@ int FullconnectionCPUKernel::Init() {
   fc_param_->row_8_ = UP_ROUND(fc_param_->row_, 8);
   fc_param_->col_8_ = UP_ROUND(fc_param_->col_, 8);
 
-  bias_ptr_ = (float *)malloc(fc_param_->col_8_ * sizeof(float));
+  bias_ptr_ = reinterpret_cast<float *>(malloc(fc_param_->col_8_ * sizeof(float)));
   memset(bias_ptr_, 0, fc_param_->col_8_ * sizeof(float));
   if (inputs_.size() == 3) {
     memcpy(bias_ptr_, inputs_[2]->Data(), fc_param_->col_ * sizeof(float));
   }
 
-  a_c8_ptr_ = (float *)malloc(fc_param_->row_8_ * fc_param_->deep_ * sizeof(float));
+  a_c8_ptr_ = reinterpret_cast<float *>(malloc(fc_param_->row_8_ * fc_param_->deep_ * sizeof(float)));
   memset(a_c8_ptr_, 0, fc_param_->row_8_ * fc_param_->deep_ * sizeof(float));
 
-  b_r8_ptr_ = (float *)malloc(fc_param_->col_8_ * fc_param_->deep_ * sizeof(float));
+  b_r8_ptr_ = reinterpret_cast<float *>(malloc(fc_param_->col_8_ * fc_param_->deep_ * sizeof(float)));
   memset(b_r8_ptr_, 0, fc_param_->col_8_ * fc_param_->deep_ * sizeof(float));
-  RowMajor2Col8Major((float *)inputs_[1]->Data(), b_r8_ptr_, fc_param_->col_, fc_param_->deep_);
+  RowMajor2Col8Major(reinterpret_cast<float *>(inputs_[1]->Data()), b_r8_ptr_, fc_param_->col_, fc_param_->deep_);
 
-  c_c8x8_ptr_ = (float *)malloc(fc_param_->row_8_ * fc_param_->col_8_ * sizeof(float));
+  c_c8x8_ptr_ = reinterpret_cast<float *>(malloc(fc_param_->row_8_ * fc_param_->col_8_ * sizeof(float)));
   memset(c_c8x8_ptr_, 0, fc_param_->row_8_ * fc_param_->col_8_ * sizeof(float));
   return RET_OK;
 }

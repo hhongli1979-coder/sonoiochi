@@ -20,4 +20,4 @@
 
 void Rank(float* output, int rank);
 
-#endif  //MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_RANK_H_
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_RANK_H_

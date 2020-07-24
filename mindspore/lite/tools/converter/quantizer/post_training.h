@@ -54,7 +54,7 @@ class PostTrainingQuantizer : public Quantizer {
 
     ~PostTrainingQuantizer() = default;
 
-    STATUS DoQuantize(FuncGraphPtr funcGraph);
+    STATUS DoQuantize(FuncGraphPtr funcGraph) override;
 
     size_t bitNum;
     int quantMax{255};
@@ -68,7 +68,7 @@ class PostTrainingQuantizer : public Quantizer {
     
     STATUS PreProcess();
 
-    STATUS CheckTensorVec(std::string nodeName, std::vector<tensor::Tensor *> &tensorVec) const;
+    STATUS CheckTensorVec(const std::string& nodeName, std::vector<tensor::Tensor *> &tensorVec) const;
 
     STATUS DoInference();
 

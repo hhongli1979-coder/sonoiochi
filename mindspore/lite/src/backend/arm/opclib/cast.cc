@@ -25,5 +25,4 @@ void Uint8ToFloat(uint8_t *input, float *output, int number) {
 void Int32ToFloat(int32_t *input, float *output, int number) {
   for (int i = 0; i < number; ++i) {
     output[i] = input[i];
-  }  
-}
+  }}

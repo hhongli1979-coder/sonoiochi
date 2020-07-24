@@ -14,38 +14,41 @@
  * limitations under the License.
  */
 
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/caffe/caffe_concat_parser.h"
 
 const int32_t CONCAT_DEFAULT_AXIS = 1;
 
 namespace mindspore {
 namespace lite {
-STATUS CaffeConcatParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
+STATUS CaffeConcatParser::Parse(const caffe::LayerParameter &proto,
+                                const caffe::LayerParameter &weight,
+				schema::CNodeT *op,
                                 std::vector<schema::TensorT *> *weightVec) {
   op->name = proto.name();
   std::unique_ptr<schema::ConcatT> attr(new schema::ConcatT());
   const caffe::ConcatParameter concatParam = proto.concat_param();
 
   if (concatParam.has_axis() && concatParam.has_concat_dim()) {
-    //MS_LOGE("Concat param in caffe have concat_dim and axis simultaneously,return fail");
+    // MS_LOGE("Concat param in caffe have concat_dim and axis simultaneously,return fail");
     return RET_ERROR;
   }
 
   if (concatParam.has_concat_dim()) {
-    //MS_LOGD("Concat dim , set axis:%d", concatParam.concat_dim());
+    // MS_LOGD("Concat dim , set axis:%d", concatParam.concat_dim());
     int32_t concat_dim_value = (int32_t)concatParam.concat_dim();
 
     if (concat_dim_value < 0) {
-      //MS_LOGE("concat_dim value in model is smaller than 0:%d", concat_dim_value);
+      // MS_LOGE("concat_dim value in model is smaller than 0:%d", concat_dim_value);
       return RET_ERROR;
     }
     attr->axis = concat_dim_value;
   } else if (concatParam.has_axis()) {
-    //MS_LOGD("axis , set axis:%d", concatParam.axis());
+    // MS_LOGD("axis , set axis:%d", concatParam.axis());
     int32_t tmpInt = (int32_t)concatParam.axis();
     attr->axis = tmpInt;
   } else {
-    //MS_LOGD("default , set axis:%d", CONCAT_DEFAULT_AXIS);
+    // MS_LOGD("default , set axis:%d", CONCAT_DEFAULT_AXIS);
     attr->axis = CONCAT_DEFAULT_AXIS;
   }
 

@@ -16,6 +16,8 @@
 
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_model_parser.h"
 #include <fstream>
+#include <utility>
+#include <memory>
 #include "mindspore/lite/tools/converter/common/graph_util.h"
 #include "tools/converter/common/storage.h"
 #include "flatbuffers/flatbuffers.h"
@@ -32,12 +34,12 @@ std::unique_ptr<tflite::ModelT> TfliteModelParser::ReadTfliteModelFromFlat(const
   size_t size;
   auto buf = ReadFile(model_path, &size);
   if (buf == nullptr) {
-    //MS_LOGE("the file buffer is nullptr");
+    // MS_LOGE("the file buffer is nullptr");
     return nullptr;
   }
   flatbuffers::Verifier verify((const uint8_t *)buf, size);
   if (!tflite::VerifyModelBuffer(verify)) {
-    //MS_LOGE("the buffer is invalid and fail to create graph");
+    // MS_LOGE("the buffer is invalid and fail to create graph");
     return nullptr;
   }
   return tflite::UnPackModel(buf);
@@ -136,25 +138,25 @@ STATUS TfliteModelParser::ParseOp(const std::unique_ptr<tflite::ModelT> &tflite_
     std::unique_ptr<schema::CNodeT> op(new schema::CNodeT);
     op->name = opType + "-" + to_string(i++);
 
-    //MS_LOGD("parse op: [%s]", op->name.c_str());
+    // MS_LOGD("parse op: [%s]", op->name.c_str());
 
     // 1. init op attr params
     auto node_parser = TfliteNodeParserRegistry::GetInstance()->GetNodeParser(opType);
     if (node_parser == nullptr) {
-      //MS_LOGE("node %s parser is nullptr", opType.c_str());
+      // MS_LOGE("node %s parser is nullptr", opType.c_str());
       return RET_NULL_PTR;
     }
 
     auto status = node_parser->Parse(tflite_op, tflite_subgraph->tensors, tflite_model->buffers,
                                      tflite_model->operator_codes, op.get(), tensorCache, false);
     if (status != RET_OK) {
-      //MS_LOGE("node %s parser failed", opType.c_str());
+      // MS_LOGE("node %s parser failed", opType.c_str());
       return RET_ERROR;
     }
 
     status = SetOpOutputIdx(tflite_subgraph, tflite_op, op.get(), tensorCache);
     if (status != RET_OK) {
-      //MS_LOGE("Set Op %s Output Index Failed!", op->name.c_str());
+      // MS_LOGE("Set Op %s Output Index Failed!", op->name.c_str());
       return RET_ERROR;
     }
 
@@ -198,18 +200,18 @@ void TfliteModelParser::SetGraphTensorIndex(const mindspore::lite::TensorCache &
 MetaGraphT *TfliteModelParser::Parse(const std::string &modelFile, const std::string &weightFile) {
   std::unique_ptr<schema::MetaGraphT> subGraph(new schema::MetaGraphT);
   if (ValidateFileStr(modelFile, ".tflite") != RET_OK) {
-    //MS_LOGE("INPUT ILLEGAL: modelFile must be *.tflite");
+    // MS_LOGE("INPUT ILLEGAL: modelFile must be *.tflite");
     return nullptr;
   }
   std::unique_ptr<tflite::ModelT> tflite_model(new tflite::ModelT());
   tflite_model = ReadTfliteModelFromFlat(modelFile.c_str());
   if (tflite_model == nullptr) {
-    //MS_LOGE("read tflite model failed");
+    // MS_LOGE("read tflite model failed");
     return nullptr;
   }
   TensorCache tensorCache;
   if (tflite_model->subgraphs.size() != 1) {
-    MS_LOG(ERROR)<<"read tflite model subgraphs failed";
+    MS_LOG(ERROR) << "read tflite model subgraphs failed";
     return nullptr;
   }
 
@@ -221,21 +223,21 @@ MetaGraphT *TfliteModelParser::Parse(const std::string &modelFile, const std::st
   // set dst subGraph op attr etc.
   auto status = ParseOp(tflite_model, tflite_subgraph, subGraph.get(), &tensorCache);
   if (status != RET_OK) {
-    //MS_LOGE("ParseOp failed.");
+    // MS_LOGE("ParseOp failed.");
     return nullptr;
   }
 
   for (const auto &tflite_op : tflite_subgraph->operators) {
-    auto status = SetOpInputIdx(tflite_subgraph, tflite_op, &tensorCache);
-    if (status != RET_OK) {
-      //MS_LOGE("Set Op %s Input Index Failed!", tfliteOpMap.at(tflite_op.get())->name.c_str());
+    auto statusTmp = SetOpInputIdx(tflite_subgraph, tflite_op, &tensorCache);
+    if (statusTmp != RET_OK) {
+      // MS_LOGE("Set Op %s Input Index Failed!", tfliteOpMap.at(tflite_op.get())->name.c_str());
     }
   }
 
   for (const auto &tflite_op : tflite_subgraph->operators) {
-    auto status = ParseTfliteQuantParams(tflite_subgraph, tflite_op);
-    if (status != RET_OK) {
-      //MS_LOGE("ParseTfliteQuantParams %s Failed!", tfliteOpMap.at(tflite_op.get())->name.c_str());
+    auto statusTmp = ParseTfliteQuantParams(tflite_subgraph, tflite_op);
+    if (statusTmp != RET_OK) {
+      // MS_LOGE("ParseTfliteQuantParams %s Failed!", tfliteOpMap.at(tflite_op.get())->name.c_str());
     }
   }
 

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/onnx/onnx_biasadd_parser.h"
 
 // using namespace mindspore::predict;
@@ -21,7 +22,9 @@
 using namespace std;
 namespace mindspore {
 namespace lite {
-STATUS OnnxBiasAddParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) {
+STATUS OnnxBiasAddParser::Parse(const onnx::GraphProto &onnx_graph,
+                                const onnx::NodeProto &onnx_node,
+				schema::CNodeT *op) {
   unique_ptr<schema::BiasAddT> attr(new schema::BiasAddT());
   // use channel dim as axis
   attr->axis = {1};

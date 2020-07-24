@@ -68,7 +68,7 @@ int ActivationCPUKernel::DoActivation(int task_id) {
 }
 
 int ActivationRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto activation_kernel = (ActivationCPUKernel *)cdata;
+  auto activation_kernel = reinterpret_cast<ActivationCPUKernel *>(cdata);
   auto error_code = activation_kernel->DoActivation(task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "ActivationRun error task_id[" << task_id << "] error_code[" << error_code << "]";

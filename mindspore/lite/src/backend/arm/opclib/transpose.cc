@@ -16,6 +16,7 @@
 
 #include "src/backend/arm/opclib/transpose.h"
 #include <string.h>
+#include "src/backend/arm/opclib/errorcode.h"
 
 void TransposeDim2(float *in_data, float *out_data, int *strides, int *out_strides, int *perm, int *output_shape) {
   const int stride0 = strides[perm[0]];
@@ -89,7 +90,7 @@ void TransposeDim4(float *in_data, float *out_data, int *strides, int *out_strid
 int DoTranspose(float *in_data, float *out_data, int *input_shape, int *output_shape,
                 TransposeParameter *transpose_param) {
   if (in_data == nullptr || out_data == nullptr) {
-    return -1;
+    return OPCLIB_ERR;
   }
   int *perm = transpose_param->perm_;
   int *strides = transpose_param->strides_;
@@ -98,7 +99,7 @@ int DoTranspose(float *in_data, float *out_data, int *input_shape, int *output_s
   int num_axes = transpose_param->num_axes_;
 
   if (num_axes < 2 || num_axes > 4) {
-    return -1;
+    return OPCLIB_ERR;
   }
 
   // check if transpose is needed
@@ -112,7 +113,7 @@ int DoTranspose(float *in_data, float *out_data, int *input_shape, int *output_s
 
   if (!needTranspose) {
     (void)memcpy(out_data, in_data, data_size);
-    return 0;
+    return OPCLIB_OK;
   }
   if (num_axes == 2) {
     TransposeDim2(in_data, out_data, strides, out_strides, perm, output_shape);
@@ -121,5 +122,5 @@ int DoTranspose(float *in_data, float *out_data, int *input_shape, int *output_s
   } else if (num_axes == 4) {
     TransposeDim4(in_data, out_data, strides, out_strides, perm, output_shape);
   }
-  return 0;
+  return OPCLIB_OK;
 }

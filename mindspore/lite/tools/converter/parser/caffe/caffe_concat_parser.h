@@ -21,9 +21,9 @@
 #include "mindspore/lite/tools/converter/parser/caffe/caffe_node_parser.h"
 #include "mindspore/lite/tools/converter/parser/caffe/caffe_node_parser_registry.h"
 
- namespace mindspore {
- namespace lite {
- class CaffeConcatParser : public CaffeNodeParser {
+namespace mindspore {
+namespace lite {
+class CaffeConcatParser : public CaffeNodeParser {
  public:
   CaffeConcatParser() : CaffeNodeParser("concat") {}
 

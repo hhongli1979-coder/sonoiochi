@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <vector>
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_resize_bilinear_parser.h"
 
 namespace mindspore {
@@ -23,11 +25,11 @@ STATUS TfliteResizeBilinearParser::Parse(const std::unique_ptr<tflite::OperatorT
                                          const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
                                          const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
                                          schema::CNodeT *op, TensorCache *tensor_cache, bool quantizedModel) {
-  //MS_LOGD("parse TfliteResizeBilinearParser");
+  // MS_LOGD("parse TfliteResizeBilinearParser");
   std::unique_ptr<schema::ResizeT> attr(new schema::ResizeT());
   const auto &tfliteAttr = tfliteOp->builtin_options.AsResizeBilinearOptions();
   if (tfliteAttr == nullptr) {
-    //MS_LOGE("get op: %s attr failed", op->name.c_str());
+    // MS_LOGE("get op: %s attr failed", op->name.c_str());
     return RET_NULL_PTR;
   }
 
@@ -52,3 +54,4 @@ STATUS TfliteResizeBilinearParser::Parse(const std::unique_ptr<tflite::OperatorT
 TfliteNodeRegister g_tfliteResizeBilinearParser("ResizeBilinear", new TfliteResizeBilinearParser());
 }  // namespace lite
 }  // namespace mindspore
+

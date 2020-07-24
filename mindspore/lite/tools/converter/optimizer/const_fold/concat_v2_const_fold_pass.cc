@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "concat_v2_const_fold_pass.h"
+#include "tools/converter/optimizer/const_fold/concat_v2_const_fold_pass.h"
 #include "src/operator/cpu/creator/concat.h"
 
 namespace mindspore {

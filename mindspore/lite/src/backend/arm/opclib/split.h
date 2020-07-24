@@ -22,12 +22,14 @@
 struct SplitParameter {
   OpParameter op_parameter_;
   int num_split_;
-  int split_sizes_[20];
+  int split_sizes_[20] = {0};
   int strides_[8];
   int split_dim_;
   int n_dims_;
+  int split_count_;
 };
 
-int DoSplit(float *in_data, float **out_data, int *input_shape, SplitParameter *split_param);
+int DoSplit(float *in_data, float **out_data, const int *input_shape, int offset, int num_unit,
+            SplitParameter *split_param);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_SPLIT_H_

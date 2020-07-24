@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "src/backend/arm/fp32/where.h"
+#include <vector>
 #include "schema/model_generated.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/where.h"
@@ -39,7 +40,7 @@ int WhereCPUKernel::DoExcute(int task_id) {
 }
 
 int WhereRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto wheredata = (WhereCPUKernel *)cdata;
+  auto wheredata = reinterpret_cast<WhereCPUKernel *>(cdata);
   auto ret = wheredata->DoExcute(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "WhereRun error task_id[" << task_id << "] error_code[" << ret << "]";

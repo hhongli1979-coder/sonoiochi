@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <vector>
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_squareddifference_parser.h"
 
 namespace mindspore {
@@ -21,13 +23,14 @@ namespace lite {
 STATUS TfliteSquaredDifferenceParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
                                   const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
                                   const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                  const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, schema::CNodeT *op,
+                                  const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
+				  schema::CNodeT *op,
                                   TensorCache *tensor_cache, bool quantizedModel) {
-  //MS_LOGI("paser TfliteSquaredDifferenceParser");
+  // MS_LOGI("paser TfliteSquaredDifferenceParser");
   std::unique_ptr<schema::SquaredDifferenceT> attr(new schema::SquaredDifferenceT());
   const auto &tflite_attr = tfliteOp->builtin_options.AsSquaredDifferenceOptions();
   if (tflite_attr == nullptr) {
-    //MS_LOGE("get op: %s attr failed", op->name.c_str());
+    // MS_LOGE("get op: %s attr failed", op->name.c_str());
   }
 
   if (op != nullptr) {

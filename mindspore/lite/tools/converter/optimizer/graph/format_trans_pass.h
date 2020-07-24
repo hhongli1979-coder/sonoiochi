@@ -27,7 +27,7 @@ enum FormatTransNodeType { kNCHW2NHWC, kNHWC2NCHW };
 
 class FormatTransPass : public GraphPass {
  public:
-  FormatTransPass() : id(0){};
+  FormatTransPass() : id(0){}
 
   ~FormatTransPass() override = default;
 

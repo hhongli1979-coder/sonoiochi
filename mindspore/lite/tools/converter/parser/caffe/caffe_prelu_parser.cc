@@ -14,11 +14,14 @@
  * limitations under the License.
  */
 
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/caffe/caffe_prelu_parser.h"
 
 namespace mindspore {
 namespace lite {
-STATUS CaffePReluParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
+STATUS CaffePReluParser::Parse(const caffe::LayerParameter &proto,
+                               const caffe::LayerParameter &weight,
+			       schema::CNodeT *op,
                                std::vector<schema::TensorT *> *weightVec) {
   std::unique_ptr<schema::CaffePReLUT> attr(new schema::CaffePReLUT());
   const caffe::PReLUParameter pReluParam = proto.prelu_param();
@@ -30,13 +33,13 @@ STATUS CaffePReluParser::Parse(const caffe::LayerParameter &proto, const caffe::
   }
 
   if (weight.blobs_size() == 0) {
-    //MS_LOGE("PRelu No blobs data in layer %s", proto.name().c_str());
+    // MS_LOGE("PRelu No blobs data in layer %s", proto.name().c_str());
     return RET_ERROR;
   }
 
   auto slope = ConvertWeight(weight.blobs(0));
   if (slope == nullptr) {
-    //MS_LOGE("CaffePRelu convert slope for layer %s failed.", weight.name().c_str());
+    // MS_LOGE("CaffePRelu convert slope for layer %s failed.", weight.name().c_str());
     return RET_ERROR;
   }
   weightVec->push_back(slope);

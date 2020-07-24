@@ -17,7 +17,10 @@
 #ifndef MINDSPORE_PREDICT_CONV_BIASADD_FUSION_PASS_H
 #define MINDSPORE_PREDICT_CONV_BIASADD_FUSION_PASS_H
 
-#include "fusion_pass.h"
+#include "tools/converter/optimizer/fusion/fusion_pass.h"
+#include <string>
+#include <unordered_map>
+#include <memory>
 
 namespace mindspore {
 namespace lite {
@@ -29,7 +32,7 @@ class ConvBiasAddFusionPass : public FusionPass {
 
   STATUS DefinePattern() override;
 
-  STATUS DoFusion(MetaGraphT *graph, std::string patternName,
+  STATUS DoFusion(MetaGraphT *graph,const std::string &patternName,
                   std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) override;
 
   STATUS Run(MetaGraphT *graph) override;

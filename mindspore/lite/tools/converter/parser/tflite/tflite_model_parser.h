@@ -17,18 +17,20 @@
 #ifndef MINDSPORE_CCSRC_TOOLS_LITE_CONVERTER_PARSER_TFLITE_MODEL_PARSER_H
 #define MINDSPORE_CCSRC_TOOLS_LITE_CONVERTER_PARSER_TFLITE_MODEL_PARSER_H
 
-#include <string>
-#include <vector>
-
 #include <fcntl.h>
 #include <unistd.h>
 #include <google/protobuf/io/coded_stream.h>
 #include <google/protobuf/io/zero_copy_stream_impl.h>
 #include <google/protobuf/text_format.h>
 
+#include <string>
+#include <vector>
+#include <memory>
+#include <map>
+
 #include "securec/include/securec.h"
 #include "mindspore/lite/tools/converter/model_parser.h"
-#include "tflite_node_parser_registry.h"
+#include "mindspore/lite/tools/converter/parser/tflite/tflite_node_parser_registry.h"
 #include "mindspore/lite/tools/converter/common/tensor_util.h"
 
 #include "mindspore/lite/schema/inner/model_generated.h"
@@ -67,7 +69,9 @@ class TfliteModelParser : public ModelParser {
   STATUS SetAllTensors(const TensorCache &tensor_cache, schema::MetaGraphT *sub_graph);
 
   STATUS SetOpOutputIdx(const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
-                        const std::unique_ptr<tflite::OperatorT> &tflite_op, schema::CNodeT *op, TensorCache *tensorCache);
+                        const std::unique_ptr<tflite::OperatorT> &tflite_op,
+			schema::CNodeT *op,
+			TensorCache *tensorCache);
 
   STATUS SetOpInputIdx(const std::unique_ptr<tflite::SubGraphT> &tflite_subgraph,
                        const std::unique_ptr<tflite::OperatorT> &tflite_op, TensorCache *tensorCache);

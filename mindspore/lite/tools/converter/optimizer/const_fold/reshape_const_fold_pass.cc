@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "reshape_const_fold_pass.h"
+#include "tools/converter/optimizer/const_fold/reshape_const_fold_pass.h"
 #include "utils/log_adapter.h"
 #include "src/operator/cpu/creator/reshape.h"
 

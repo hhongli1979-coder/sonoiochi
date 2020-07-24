@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SQUEEZE_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SQUEEZE_H_
 
+#include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 
@@ -30,7 +31,7 @@ class SqueezeCPUKernel : public LiteKernel {
  public:
   explicit SqueezeCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                             const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs){};
+      : LiteKernel(parameter, inputs, outputs) {}
   ~SqueezeCPUKernel() override = default;
 
   int Init() override;

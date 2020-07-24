@@ -16,31 +16,45 @@
 
 #include "src/backend/arm/opclib/split.h"
 #include <string.h>
+#include "src/backend/arm/opclib/errorcode.h"
 
-int DoSplit(float *in_data, float **out_data, int *input_shape, SplitParameter *split_param) {
+int DoSplit(float *in_data, float **out_data, const int *input_shape, int offset, int num_unit,
+            SplitParameter *split_param) {
   if (in_data == nullptr || out_data == nullptr) {
-    return -1;
+    return OPCLIB_ERR;
   }
   int num_split = split_param->num_split_;
   int *split_sizes = split_param->split_sizes_;
   int *strides = split_param->strides_;
   int split_dim = split_param->split_dim_;
-  int n_dims = split_param->n_dims_;
   int in_stride = strides[split_dim];
-  int split_count = strides[0] * input_shape[0] / (input_shape[split_dim] * strides[split_dim]);
 
   float *src = in_data;
   float *dst = nullptr;
-  int output_stride_i;
   int size_float = (int)sizeof(float);
   int in_stride_bytes = in_stride * size_float;
-  for (int i = 0; i < split_count; i++) {
-    output_stride_i = split_sizes[i] * in_stride * i;
-    for (int j = 0; j < num_split; j++) {
-      dst = out_data[j] + output_stride_i;
-      memcpy(dst, src, split_sizes[j] * in_stride_bytes);
-      src += split_sizes[j] * in_stride;
-    }
+
+  int split_which;
+  int split_times;
+  int split_size;
+  int stride_per_split = in_stride * input_shape[split_dim];
+
+  split_which = offset % num_split;
+  split_times = offset / num_split;
+  src = in_data + split_times * stride_per_split;
+
+  for (int i = 0; i < split_which; i++) {
+    src += split_sizes[i] * in_stride;
   }
-  return 0;
+
+  for (int i = offset; i < offset + num_unit; i++) {
+    split_which = i % num_split;
+    split_times = i / num_split;
+    split_size = split_sizes[split_which];
+    dst = out_data[split_which] + split_times * in_stride * split_size;
+    (void)memcpy(dst, src, split_size * in_stride_bytes);
+    src += split_size * in_stride;
+  }
+
+  return OPCLIB_OK;
 }

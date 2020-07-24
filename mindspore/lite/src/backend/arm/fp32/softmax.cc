@@ -15,6 +15,7 @@
  */
 
 #include "src/backend/arm/fp32/softmax.h"
+#include <vector>
 #include "mindspore/lite/src/backend/arm/opclib/fp32/softmax.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
@@ -33,12 +34,12 @@ int SoftmaxCPUKernel::Init() {
   auto in_shape = input_tensor->shape();
   auto in_dims = in_shape.size();
   int ele_size = 1;
-  ((SoftmaxParameter *)opParameter)->n_dim_ = in_dims;
+  (reinterpret_cast<SoftmaxParameter *>(opParameter))->n_dim_ = in_dims;
   for (size_t i = 0; i < in_dims; i++) {
-    ((SoftmaxParameter *)opParameter)->input_shape_[i] = in_shape[i];
+    (reinterpret_cast<SoftmaxParameter *>(opParameter))->input_shape_[i] = in_shape[i];
     ele_size *= in_shape[i];
   }
-  ((SoftmaxParameter *)opParameter)->element_size_ = ele_size;
+  (reinterpret_cast<SoftmaxParameter *>(opParameter))->element_size_ = ele_size;
   return RET_OK;
 }
 
@@ -47,7 +48,7 @@ int SoftmaxCPUKernel::ReSize() { return RET_OK; }
 int SoftmaxCPUKernel::Run() {
   auto input_ptr = reinterpret_cast<float *>(inputs_.at(kInputIndex)->Data());
   auto output_ptr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
-  Softmax(input_ptr, output_ptr, (SoftmaxParameter *)opParameter);
+  Softmax(input_ptr, output_ptr, reinterpret_cast<SoftmaxParameter *>(opParameter));
   return RET_OK;
 }
 

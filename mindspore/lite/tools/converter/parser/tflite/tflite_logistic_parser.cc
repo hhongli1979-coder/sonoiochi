@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <vector>
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_logistic_parser.h"
 
 namespace mindspore {
@@ -21,10 +23,11 @@ namespace lite {
 STATUS TfliteLogisticParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
                                    const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
                                    const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                                   const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, schema::CNodeT *op,
+                                   const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
+				   schema::CNodeT *op,
                                    TensorCache *tensor_cache,
                                    bool quantizedModel) {
-  //MS_LOGD("parse TfliteLogisticParser");
+  // MS_LOGD("parse TfliteLogisticParser");
   std::unique_ptr<schema::ActivationT> attr(new schema::ActivationT());
   attr->type = schema::ActivationType_SIGMOID;
 
@@ -39,3 +42,4 @@ STATUS TfliteLogisticParser::Parse(const std::unique_ptr<tflite::OperatorT> &tfl
 TfliteNodeRegister g_tfliteLogisticParser("Logistic", new TfliteLogisticParser());
 }  // namespace lite
 }  // namespace mindspore
+

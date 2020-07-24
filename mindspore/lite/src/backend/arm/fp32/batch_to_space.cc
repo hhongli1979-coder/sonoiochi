@@ -14,9 +14,10 @@
  * limitations under the License.
  */
 #include "src/backend/arm/fp32/batch_to_space.h"
+#include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/backend/arm/opclib/batch_to_space.h"
+#include "src/backend/arm/opclib/fp32/batch_to_space.h"
 #include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;
@@ -85,3 +86,4 @@ kernel::LiteKernel *CpuBatchToSpaceFp32KernelCreator(const std::vector<tensor::T
 
 REG_KERNEL(kCPU, PrimitiveType_BatchToSpace, CpuBatchToSpaceFp32KernelCreator)
 }  // namespace mindspore::kernel
+

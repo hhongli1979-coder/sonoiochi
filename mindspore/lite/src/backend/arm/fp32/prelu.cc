@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "src/backend/arm/fp32/prelu.h"
+#include <vector>
 #include "schema/model_generated.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "src/backend/arm/opclib/prelu.h"
@@ -39,7 +40,7 @@ int PReluCPUKernel::DoExcute(int task_id) {
 }
 
 int PReluRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto PReludata = (PReluCPUKernel *)cdata;
+  auto PReludata = reinterpret_cast<PReluCPUKernel *>(cdata);
   auto ret = PReludata->DoExcute(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "PReluRun error task_id[" << task_id << "] error_code[" << ret << "]";

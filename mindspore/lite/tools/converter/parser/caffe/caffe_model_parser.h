@@ -46,7 +46,9 @@ class CaffeModelParser : public ModelParser {
 
   STATUS SetAllTensors(const TensorCache &tensorCache, schema::MetaGraphT *subGraphDef);
 
-  STATUS SetGraphTensorIndex(const caffe::NetParameter &proto, TensorCache *tensorCache, schema::MetaGraphT *subGraphDef);
+  STATUS SetGraphTensorIndex(const caffe::NetParameter &proto,
+                             TensorCache *tensorCache,
+			     schema::MetaGraphT *subGraphDef);
 
   STATUS ParseLayer(const caffe::NetParameter &proto, const caffe::NetParameter &weight, TensorCache *tensorCache,
                     schema::MetaGraphT *subGraphDef);

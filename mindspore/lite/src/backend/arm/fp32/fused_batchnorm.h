@@ -27,8 +27,8 @@ class FusedBatchnormCPUKernel : public LiteKernel {
   FusedBatchnormCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                                    const std::vector<tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs) {
-    fused_batchnorm_param_ = (FusedBatchNormParameter *)parameter;
-  };
+    fused_batchnorm_param_ = reinterpret_cast<FusedBatchNormParameter *>(parameter);
+  }
   ~FusedBatchnormCPUKernel() override { delete fused_batchnorm_param_; };
 
   int Init() override;

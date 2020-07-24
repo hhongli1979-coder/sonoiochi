@@ -24,7 +24,7 @@ namespace mindspore {
 namespace lite {
 class RangeConstFoldPass : public ConstFoldPass {
  public:
-  RangeConstFoldPass() : ConstFoldPass(OpT_Range){};
+  RangeConstFoldPass() : ConstFoldPass(OpT_Range){}
 
   ~RangeConstFoldPass() override = default;
 

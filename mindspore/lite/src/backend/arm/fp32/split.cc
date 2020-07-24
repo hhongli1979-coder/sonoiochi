@@ -15,10 +15,13 @@
  */
 
 #include "src/backend/arm/fp32/split.h"
+#include <vector>
 #include "src/backend/arm/opclib/split.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
+#include "src/runtime/runtime_api.h"
+#include <string.h>
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -27,29 +30,77 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Split;
 
 namespace mindspore::kernel {
-int SplitCPUKernel::Init() { return RET_OK; }
+
+int SplitCPUKernel::Init() {
+  auto in_tensor = inputs_.front();
+  input_ptr_ = reinterpret_cast<float *>(in_tensor->Data());
+  auto input_shape = in_tensor->shape();
+  auto param = reinterpret_cast<SplitParameter *>(opParameter);
+
+  param->strides_[input_shape.size() - 1] = 1;
+  for (int i = input_shape.size() - 2; i >= 0; i--) {
+    param->strides_[i] = param->strides_[i + 1] * input_shape[i + 1];
+  }
+
+  param->split_count_ =
+    param->strides_[0] * input_shape[0] / (input_shape[param->split_dim_] * param->strides_[param->split_dim_]);
+  for (int i = 0; i < param->num_split_; i++) {
+    output_ptr_.push_back(reinterpret_cast<float *>(outputs_.at(i)->Data()));
+  }
+  param->n_dims_ = input_shape.size();
+
+  if (param->split_sizes_[0] == 0) {
+    if (input_shape[param->split_dim_] % param->num_split_ != 0) {
+      MS_LOG(ERROR) << "Default split size is not usable.";
+      return RET_ERROR;
+    }
+    int split_size = input_shape[param->split_dim_] / param->num_split_;
+    for (int i = 0; i < param->num_split_; i++) {
+      param->split_sizes_[i] = split_size;
+    }
+  }
+
+  num_unit_ = param->split_count_ * param->num_split_;
+  unit_size_ = param->strides_[param->split_dim_];
+  thread_n_num_ = MSMIN(thread_num_, num_unit_);
+  thread_n_stride_ = UP_DIV(num_unit_, thread_n_num_);
+  return RET_OK;
+}
 
 int SplitCPUKernel::ReSize() { return RET_OK; }
 
-int SplitCPUKernel::Run() {
-  auto input_ptr = reinterpret_cast<float *>(inputs_.front()->Data());
-  float **outputs = (float **)malloc(((SplitParameter *)opParameter)->num_split_ * sizeof(float *));
-
-  for (int i = 0; i < reinterpret_cast<SplitParameter *>(opParameter)->num_split_; i++) {
-    outputs[i] = reinterpret_cast<float *>(outputs_.at(i)->Data());
+int SplitCPUKernel::Split(int task_id) {
+  int num_unit_thread = MSMIN(thread_n_stride_, num_unit_ - task_id * thread_n_stride_);
+  if (num_unit_thread <= 0) {
+    return RET_OK;
   }
-
-  int *input_shape = (int *)malloc(inputs_.front()->shape().size() * sizeof(float *));
-  for (int i = 0; i < inputs_.front()->shape().size(); i++) {
-    input_shape[i] = inputs_.front()->shape()[i];
-  }
-
-  auto ret = DoSplit(input_ptr, outputs, input_shape, (SplitParameter *)opParameter);
+  int thread_offset = task_id * thread_n_stride_;
+  auto ret = DoSplit(input_ptr_, output_ptr_.data(), inputs_.front()->shape().data(), thread_offset, num_unit_thread,
+                     reinterpret_cast<SplitParameter *>(opParameter));
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "DoSplit fails.";
-    return -1;
+    MS_LOG(ERROR) << "Split error task_id[" << task_id << "] error_code[" << ret << "]";
+    return RET_ERROR;
   }
-  free(outputs);
+  return RET_OK;
+}
+
+int SplitRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+  auto g_kernel = (SplitCPUKernel *)cdata;
+  auto ret = g_kernel->Split(task_id);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "SplitRun error task_id[" << task_id << "] error_code[" << ret << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int SplitCPUKernel::Run() {
+  int ret = LiteBackendParallelLaunch(SplitRun, this, thread_n_num_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Scale error error_code[" << ret << "]";
+    return RET_ERROR;
+  }
+
   return RET_OK;
 }
 
@@ -58,7 +109,7 @@ kernel::LiteKernel *CpuSplitFp32KernelCreator(const std::vector<tensor::Tensor *
                                               const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Split);
-  auto *kernel = new (std::nothrow) SplitCPUKernel(opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) SplitCPUKernel(opParameter, inputs, outputs, ctx);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "New kernel fails.";
     return nullptr;

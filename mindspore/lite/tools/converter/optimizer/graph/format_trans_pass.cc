@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+#include <string>
+#include <memory>
+#include <utility>
 #include "tools/converter/optimizer/graph/format_trans_pass.h"
 #include "tools/converter/common/converter_op_utils.h"
 #include "tools/converter/common/node_util.h"

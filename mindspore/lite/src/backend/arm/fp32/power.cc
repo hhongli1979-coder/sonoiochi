@@ -43,7 +43,7 @@ kernel::LiteKernel *CpuPowerFp32KernelCreator(const std::vector<tensor::Tensor *
                                               const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Power);
-  auto *kernel = new (std::nothrow) PowerCPUKernel((PowerParameter *)opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) PowerCPUKernel(reinterpret_cast<PowerParameter *>(opParameter), inputs, outputs);
   auto ret = kernel->Init();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "

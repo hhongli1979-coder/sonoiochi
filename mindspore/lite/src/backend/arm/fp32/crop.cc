@@ -14,25 +14,54 @@
  * limitations under the License.
  */
 #include "src/backend/arm/fp32/crop.h"
+#include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/backend/arm/opclib/crop.h"
+#include "src/backend/arm/opclib/fp32/crop.h"
 #include "include/errorcode.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_FORMAT_ERR;
+using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Crop;
 
 namespace mindspore::kernel {
-int CropCPUKernel::Init() { return RET_OK; }
+int CropCPUKernel::Init() {
+  schema::Format input0_format = inputs_[0]->GetFormat();
+  if (input0_format != schema::Format_NC4HW4) {
+    outputs_[0]->SetFormat(input0_format);
+    return RET_OK;
+  }
+  convert_function_ = LayoutTransform(inputs_[0]->data_type(), inputs_[0]->GetFormat(), schema::Format_NHWC);
+  if (convert_function_ == nullptr) {
+    MS_LOG(ERROR) << "Can not convert format " << inputs_[0]->GetFormat() << " to " << schema::Format_NHWC;
+    return RET_ERROR;
+  }
+  auto packed_input_size =
+        inputs_[0]->Channel() * inputs_[0]->Batch() * inputs_[0]->Height() * inputs_[0]->Width();
+  packed_input_ = reinterpret_cast<float *>(malloc(packed_input_size * sizeof(float)));
+  if (packed_input_ == nullptr) {
+    MS_LOG(ERROR) << "malloc memory fail!";
+    return RET_ERROR;
+  }
+  memset(packed_input_, 0, packed_input_size * sizeof(float));
+  return RET_OK;
+}
 
 int CropCPUKernel::Run() {
   auto input = inputs_[0];
   auto output = outputs_[0];
-  const float *input_data = reinterpret_cast<const float *>(input->Data());
+  float *input_data = reinterpret_cast<float *>(input->Data());
+  if (convert_function_ != nullptr) {
+    convert_function_(input_data, packed_input_, inputs_[0]->Batch(),
+                      inputs_[0]->Height() * inputs_[0]->Width(), inputs_[0]->Channel());
+  } else {
+    packed_input_ = input_data;
+  }
   float *output_data = reinterpret_cast<float *>(output->Data());
-  Crop4D(input_data, output_data, input->shape().data(), output->shape().data(), reinterpret_cast<CropParameter *>(opParameter));
+  Crop4D(input_data, output_data, input->shape().data(), output->shape().data(),
+         reinterpret_cast<CropParameter *>(opParameter));
   return RET_OK;
 }
 

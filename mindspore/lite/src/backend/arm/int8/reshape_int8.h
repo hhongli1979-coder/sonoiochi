@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_RESHAPE_INT8_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_RESHAPE_INT8_H_
 
+#include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 #include "include/context.h"
@@ -29,7 +30,7 @@ class ReshapeInt8CPUKernel : public ReshapeBaseCPUKernel {
  public:
   ReshapeInt8CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                        const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
-      : ReshapeBaseCPUKernel(parameter, inputs, outputs, ctx){};
+      : ReshapeBaseCPUKernel(parameter, inputs, outputs, ctx) {}
   ~ReshapeInt8CPUKernel() override { delete quant_arg_; };
 
   int Init() override;

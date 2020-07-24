@@ -16,9 +16,9 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ACTIVATION_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_ACTIVATION_H_
 
+#include <math.h>
 #include "src/backend/arm/opclib/op_base.h"
 #include "src/backend/arm/opclib/errorcode.h"
-#include <math.h>
 
 struct ActivationParameter {
   OpParameter op_parameter_;

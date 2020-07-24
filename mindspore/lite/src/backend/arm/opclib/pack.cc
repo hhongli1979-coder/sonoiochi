@@ -834,6 +834,25 @@ void PackNHWCToC8HWN8Int8(const void *src, void *dst, int batch, int plane, int 
   return;
 }
 
+void PackNHWCToNC8HW8Int8(const void *src, void *dst, int batch, int plane, int channel) {
+  int c8 = UP_DIV(channel, C8NUM);
+  for (int b = 0; b < batch; b++) {
+    int src_oc_offset = b * plane * channel;
+    int dst_oc_offset = b * plane * c8 * C8NUM;
+    for (int k = 0; k < plane; k++) {
+      int src_kernel_offset = src_oc_offset + k * channel;
+      int dst_kernel_offset = dst_oc_offset + k * C8NUM;
+      for (int i = 0; i < channel; i++) {
+        int c8_block_num = i / C8NUM;
+        int c8_block_rem = i % C8NUM;
+        int src_ic_offset = src_kernel_offset + i;
+        int dst_ic_offset = dst_kernel_offset + c8_block_num * plane * C8NUM + c8_block_rem;
+        ((int8_t *)dst + dst_ic_offset)[0] = ((int8_t *)src + src_ic_offset)[0];
+      }
+    }
+  }
+}
+
 void MatrixPackUnit(const float *src, float *dst, size_t row, size_t col, size_t src_stride, size_t dst_stride) {
   size_t copy_size = row * C4NUM * sizeof(float);
   for (int c = 0; c < col; c++) {

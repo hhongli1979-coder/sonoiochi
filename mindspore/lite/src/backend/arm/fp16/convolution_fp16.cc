@@ -176,7 +176,7 @@ int ConvolutionFP16CPUKernel::RunImpl(int task_id) {
 }
 
 int ConvolutionFp16Impl(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto conv = (ConvolutionFP16CPUKernel *)cdata;
+  auto conv = reinterpret_cast<ConvolutionFP16CPUKernel *>(cdata);
   auto error_code = conv->RunImpl(task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "ConvolutionFp16 Run error task_id[" << task_id << "] error_code[" << error_code << "]";

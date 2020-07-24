@@ -19,13 +19,17 @@
 #include <algorithm>
 #include <cassert>
 
-#include "fusion_pass.h"
+#include "tools/converter/optimizer/fusion/fusion_pass.h"
 #include "utils/log_adapter.h"
 #include "tools/converter/common/converter_op_utils.h"
 #include "mindspore/lite/common/utils.h"
 #include "tools/converter/common/graph_util.h"
 #include "include/errorcode.h"
 #include "schema/inner/model_generated.h"
+#include <string>
+#include <utility>
+#include <vector>
+#include <memory>
 
 namespace mindspore {
 namespace lite {
@@ -169,7 +173,7 @@ STATUS FusionPass::MatchOnePattern(schema::MetaGraphT *graph, FusionPattern *pat
   return RET_OK;
 }
 
-bool FusionPass::CheckMatch(schema::MetaGraphT *graph, std::shared_ptr<PatternOp> patternOp) {
+bool FusionPass::CheckMatch(schema::MetaGraphT *graph, const std::shared_ptr<PatternOp>& patternOp) {
   MS_ASSERT(graph != nullptr);
   MS_ASSERT(patternOp != nullptr);
   // find included nodes
@@ -199,7 +203,7 @@ bool FusionPass::CheckMatch(schema::MetaGraphT *graph, std::shared_ptr<PatternOp
     }
   }
   // all post node of input node should be in path except input node is placeHold
-  for (auto inputNode : inputNodes) {
+  for (const auto& inputNode : inputNodes) {
     if (inputNode->isPlaceHold) {
       continue;
     }

@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_RANK_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_RANK_H_
 
+#include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 #include "src/backend/arm/opclib/rank.h"
@@ -26,7 +27,7 @@ class RankCPUKernel : public LiteKernel {
  public:
   explicit RankCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                          const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {};
+      : LiteKernel(parameter, inputs, outputs) {}
   ~RankCPUKernel() override = default;
 
   int Init() override;

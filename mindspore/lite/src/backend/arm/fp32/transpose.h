@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_TRANSPOSE_H_
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_TRANSPOSE_H_
 
+#include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 #include "src/kernel_factory.h"
@@ -32,7 +33,7 @@ class TransposeCPUKernel : public LiteKernel {
  public:
   explicit TransposeCPUKernel(OpParameter *param, const std::vector<tensor::Tensor *> &inputs,
                               const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(param, inputs, outputs) {};
+      : LiteKernel(param, inputs, outputs) {}
   ~TransposeCPUKernel() override = default;
 
   int Init() override;

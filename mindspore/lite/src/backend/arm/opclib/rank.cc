@@ -16,6 +16,6 @@
 
 #include "src/backend/arm/opclib/rank.h"
 
-void Rank(float* output, int rank){
+void Rank(float* output, int rank) {
     output[0] = (float)rank;
 }

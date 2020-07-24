@@ -18,6 +18,7 @@
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP16_CONVOLUTION_FP16_H_
 
 #include <arm_neon.h>
+#include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 #include "src/backend/arm/base/convolution_base.h"
@@ -32,7 +33,7 @@ class ConvolutionFP16CPUKernel : public ConvolutionBaseCPUKernel {
  public:
   ConvolutionFP16CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                            const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
-      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx) {};
+      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx) {}
   ~ConvolutionFP16CPUKernel() override {
     free(packed_input_);
     free(packed_weight_);

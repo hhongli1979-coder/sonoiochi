@@ -49,7 +49,7 @@ int DeConvolutionCPUKernel::ReSize() { return 0; }
 
 int DeConvolutionCPUKernel::InitWeightBias() {
   if (inputs_.size() == 3) {
-    bias_ptr_ = (float *)malloc(UP_ROUND(conv_param_->output_channel_, C4NUM) * sizeof(float));
+    bias_ptr_ = reinterpret_cast<float *>(malloc(UP_ROUND(conv_param_->output_channel_, C4NUM) * sizeof(float)));
     if (bias_ptr_ == nullptr) {
       MS_LOG(ERROR) << "deconv malloc bias_ptr_ error!";
       return RET_ERROR;
@@ -63,13 +63,13 @@ int DeConvolutionCPUKernel::InitWeightBias() {
   size_t weight_pack_size = conv_param_->kernel_w_ * conv_param_->kernel_h_ *
                             UP_ROUND(conv_param_->output_channel_, C4NUM) *
                             UP_ROUND(conv_param_->input_channel_, C4NUM) * sizeof(float);
-  weight_ptr_ = (float *)malloc(weight_pack_size);
+  weight_ptr_ = reinterpret_cast<float *>(malloc(weight_pack_size));
   if (weight_ptr_ == nullptr) {
     MS_LOG(ERROR) << "deconv malloc weight_ptr_ error!";
     return RET_ERROR;
   }
   memset(weight_ptr_, 0, weight_pack_size);
-  PackDeConvWeightFp32((float *)inputs_[1]->Data(), weight_ptr_, conv_param_->input_channel_,
+  PackDeConvWeightFp32(reinterpret_cast<float *>(inputs_[1]->Data()), weight_ptr_, conv_param_->input_channel_,
                        conv_param_->output_channel_, conv_param_->kernel_w_ * conv_param_->kernel_h_);
   return RET_OK;
 }
@@ -99,13 +99,13 @@ int DeConvolutionCPUKernel::InitParam() {
   thread_co_count_ = MSMIN(opParameter->thread_num_, UP_DIV(conv_param_->output_channel_, C4NUM));
   thread_co_stride_ = UP_DIV(UP_DIV(conv_param_->output_channel_, C4NUM), thread_co_count_);
 
-  tmp_buffer_ = (float *)malloc(matmul_param_->a_stride_ * matmul_param_->deep_ * C4NUM * sizeof(float));
+  tmp_buffer_ = (float *)(malloc(matmul_param_->a_stride_ * matmul_param_->deep_ * C4NUM * sizeof(float)));
   if (tmp_buffer_ == nullptr) {
     MS_LOG(ERROR) << "Conv1x1 Malloc tmp_buffer_ error!";
     return RET_ERROR;
   }
 
-  tmp_output_ = (float *)malloc(matmul_param_->row_ * matmul_param_->col_ * C4NUM * sizeof(float));
+  tmp_output_ = reinterpret_cast<float *>(malloc(matmul_param_->row_ * matmul_param_->col_ * C4NUM * sizeof(float)));
   if (tmp_output_ == nullptr) {
     MS_LOG(ERROR) << "Conv1x1 Malloc tmp_output_ error!";
     return RET_ERROR;
@@ -116,7 +116,7 @@ int DeConvolutionCPUKernel::InitParam() {
   if (input_c4_ == false) {
     size_t c4_size = conv_param_->input_batch_ * conv_param_->input_h_ * conv_param_->input_w_ *
                      UP_ROUND(conv_param_->input_channel_, C4NUM);
-    in_c4_buf_ = (float *)malloc(c4_size * sizeof(float));
+    in_c4_buf_ = reinterpret_cast<float *>(malloc(c4_size * sizeof(float)));
     if (in_c4_buf_ == nullptr) {
       MS_LOG(ERROR) << "Conv1x1 Malloc in_c4_buf_ error!";
       return RET_NULL_PTR;
@@ -192,7 +192,7 @@ int DeConvolutionCPUKernel::Run() {
   for (int batch_index = 0; batch_index < conv_param_->input_batch_; batch_index++) {
     input_ptr_ = in_c4_buf_ + batch_index * conv_param_->input_w_ * conv_param_->input_h_ *
                                 UP_ROUND(conv_param_->input_channel_, C4NUM);
-    output_ptr_ = src_out + batch_index * conv_param_->output_w_ * conv_param_->output_w_ *
+    output_ptr_ = src_out + batch_index * conv_param_->output_h_ * conv_param_->output_w_ *
                               UP_ROUND(conv_param_->output_channel_, C4NUM);
 
     for (int i = 0; i < thread_hw_count_; i++) {

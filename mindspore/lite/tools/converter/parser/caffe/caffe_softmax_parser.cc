@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/caffe/caffe_softmax_parser.h"
 #include "utils/log_adapter.h"
 
@@ -21,7 +22,9 @@ static const int32_t CAFFE_SOFTMAX_DEFAULT_AXIS = 1;
 
 namespace mindspore {
 namespace lite {
-STATUS CaffeSoftmaxParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
+STATUS CaffeSoftmaxParser::Parse(const caffe::LayerParameter &proto,
+                                 const caffe::LayerParameter &weight,
+				 schema::CNodeT *op,
                                  std::vector<schema::TensorT *> *weightVec) {
   std::unique_ptr<schema::SoftMaxT> attr(new schema::SoftMaxT());
   if (proto.has_softmax_param() && proto.softmax_param().has_axis()) {

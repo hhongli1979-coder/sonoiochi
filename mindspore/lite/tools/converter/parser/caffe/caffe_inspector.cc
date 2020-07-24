@@ -23,7 +23,7 @@ STATUS CaffeInspector::InspectModel(const caffe::NetParameter &proto) {
   net = proto;
 
   if (proto.layer_size() == 0) {
-    //MS_LOGE("net layer num is zero, prototxt file may be invalid.");
+    // MS_LOGE("net layer num is zero, prototxt file may be invalid.");
     return RET_ERROR;
   }
 
@@ -36,7 +36,7 @@ STATUS CaffeInspector::InspectModel(const caffe::NetParameter &proto) {
 
 STATUS CaffeInspector::ParseInput() {
   if (net.input_size() > 0) {
-    //MS_LOGI("This net exist input.");
+    // MS_LOGI("This net exist input.");
     for (int i = 0; i < net.input_size(); i++) {
       graphInput.insert(net.input(i));
     }

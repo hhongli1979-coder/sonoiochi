@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <vector>
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_conv_parser.h"
 
 namespace mindspore {
@@ -21,13 +23,14 @@ namespace lite {
 STATUS TfliteConvParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_op,
                                const std::vector<std::unique_ptr<tflite::TensorT>> &tflite_tensors,
                                const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer,
-                               const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet, schema::CNodeT *op,
+                               const std::vector<std::unique_ptr<tflite::OperatorCodeT>> &tfliteOpSet,
+			       schema::CNodeT *op,
                                TensorCache *tensor_cache, bool quantizedModel) {
-  //MS_LOGD("parse TfliteConvParser");
+  // MS_LOGD("parse TfliteConvParser");
   std::unique_ptr<schema::Conv2DT> attr(new schema::Conv2DT());
   const auto &tfliteAttr = tflite_op->builtin_options.AsConv2DOptions();
   if (tfliteAttr == nullptr) {
-    //MS_LOGE("get op: %s attr failed", op->name.c_str());
+    // MS_LOGE("get op: %s attr failed", op->name.c_str());
     return RET_NULL_PTR;
   }
   attr->group = 1;
@@ -44,7 +47,7 @@ STATUS TfliteConvParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_
   std::vector<tflite::TensorT *> weight_tensors{weight_tensor.get()};
 
   if (RET_OK != ParseWeight(weight_tensors, tfliteModelBuffer, tensor_cache, schema::Format_KHWC)) {
-    //MS_LOGE("parse weight failed");
+    // MS_LOGE("parse weight failed");
     return RET_ERROR;
   }
   auto weight_shape = weight_tensor->shape;
@@ -58,7 +61,7 @@ STATUS TfliteConvParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_
     const auto &bias_tensor = tflite_tensors[bias_index];
     std::vector<tflite::TensorT *> bias_tensors{bias_tensor.get()};
     if (RET_OK != ParseBias(bias_tensors, tfliteModelBuffer, tensor_cache)) {
-      //MS_LOGE("parse bias failed");
+      // MS_LOGE("parse bias failed");
       return RET_ERROR;
     }
   }
@@ -75,3 +78,4 @@ STATUS TfliteConvParser::Parse(const std::unique_ptr<tflite::OperatorT> &tflite_
 TfliteNodeRegister g_tfliteConv2DParser("Conv2D", new TfliteConvParser());
 }  // namespace lite
 }  // namespace mindspore
+

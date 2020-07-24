@@ -18,9 +18,8 @@
 #define MINDSPORE_CCSRC_TOOLS_LITE_CONVERTER_PARSER_CAFFE_CAFFE_ARGMAX_PARSER_H_
 
 #include <vector>
-#include "caffe_node_parser.h"
-#include "caffe_node_parser_registry.h"
-
+#include "mindspore/lite/tools/converter/parser/caffe/caffe_node_parser.h"
+#include "mindspore/lite/tools/converter/parser/caffe/caffe_node_parser_registry.h"
 
 namespace mindspore {
 namespace lite {

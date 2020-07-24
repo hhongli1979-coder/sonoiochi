@@ -20,9 +20,10 @@
 #define MINDSPORE_PREDICT_FUSION_PATTERN_H
 
 #include <string>
+#include <utility>
 #include <vector>
 #include <map>
-#include <memory>
+// #include <memory>
 #include "utils/log_adapter.h"
 #include "schema/inner/model_generated.h"
 
@@ -30,7 +31,7 @@ namespace mindspore {
 namespace lite {
 struct Path {
  public:
-  Path(int32_t subGraphIdx, int32_t nodeIdx) : subGraphIdx(subGraphIdx), nodeIdx(nodeIdx){};
+  Path(int32_t subGraphIdx, int32_t nodeIdx) : subGraphIdx(subGraphIdx), nodeIdx(nodeIdx){}
   int32_t subGraphIdx = -1;
   int32_t nodeIdx = -1;
 };
@@ -50,7 +51,7 @@ struct PatternOp {
   bool isPlaceHold = false;
 
   PatternOp() = default;
-  PatternOp(std::string inId) : id(inId) {}
+  explicit PatternOp(const std::string &inId) : id(inId) {}
   ~PatternOp() = default;
   void SetPath(size_t subGraphIdx, size_t nodeIdx) {
     MS_ASSERT(this->path != nullptr);
@@ -64,7 +65,7 @@ struct PatternOp {
     this->path->nodeIdx = -1;
     this->pathSetted = false;
   }
-  static std::shared_ptr<PatternOp> Copy(std::shared_ptr<PatternOp> src) {
+  static std::shared_ptr<PatternOp> Copy(const std::shared_ptr<PatternOp>& src) {
     if (src == nullptr) {
       return nullptr;
     }

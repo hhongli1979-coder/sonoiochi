@@ -16,21 +16,21 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SLICE_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SLICE_H_
 
+#include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 
 namespace mindspore::kernel {
 class SliceCPUKernel : public LiteKernel {
- public: 
+ public:
   SliceCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                const std::vector<tensor::Tensor *> &outputs) : LiteKernel(parameter, inputs, outputs) {}
-
+        const std::vector<tensor::Tensor *> &outputs) : LiteKernel(parameter, inputs, outputs) {}
   ~SliceCPUKernel() = default;
 
   int Init() override;
   int ReSize() override {
     return 0;
-  };
+  }
   int Run() override;
 };
 }  // namespace mindspore::kernel

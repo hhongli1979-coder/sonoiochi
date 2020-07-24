@@ -17,7 +17,7 @@
 #ifndef MS_ONNX_NODE_PARSER_H
 #define MS_ONNX_NODE_PARSER_H
 
-
+#include <string>
 #include "google/protobuf/message.h"
 #include "mindspore/lite/tools/converter/proto/onnx.pb.h"
 #include "mindspore/lite/tools/converter/common/node_util.h"
@@ -29,7 +29,7 @@ namespace mindspore {
 namespace lite {
 class OnnxNodeParser {
  public:
-  explicit OnnxNodeParser(const std::string &nodeName) : name(nodeName){};
+  explicit OnnxNodeParser(const std::string &nodeName) : name(nodeName){}
   virtual ~OnnxNodeParser() = default;
   virtual STATUS Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, schema::CNodeT *op) = 0;
 

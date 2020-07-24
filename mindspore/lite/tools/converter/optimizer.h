@@ -44,7 +44,7 @@ class GraphPass : public Pass<MetaGraphT> {
 };
 
 struct GraphNode {
-  GraphNode(MetaGraphT *subGraph, CNodeT *opDefT) : subGraph(subGraph), opDef(opDefT){};
+  GraphNode(MetaGraphT *subGraph, CNodeT *opDefT) : subGraph(subGraph), opDef(opDefT){}
   ~GraphNode() = default;
   MetaGraphT *subGraph = nullptr;
   CNodeT *opDef = nullptr;
@@ -82,3 +82,4 @@ class Optimizer {
 }  // namespace mindspore
 
 #endif
+

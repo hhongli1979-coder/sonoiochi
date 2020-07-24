@@ -15,6 +15,7 @@
  */
 
 #include "src/backend/arm/fp32/local_response_norm.h"
+#include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "src/runtime/runtime_api.h"
@@ -68,7 +69,7 @@ int LocalResponseNormCPUKernel::DoLocalResponseNorm(int task_id) {
 }
 
 int LocalResponseNormRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto lrn = (LocalResponseNormCPUKernel *)cdata;
+  auto lrn = reinterpret_cast<LocalResponseNormCPUKernel *>(cdata);
   auto error_code = lrn->DoLocalResponseNorm(task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "LocalResponseNormRun error task_id[" << task_id << "] error_code[" << error_code << "]";

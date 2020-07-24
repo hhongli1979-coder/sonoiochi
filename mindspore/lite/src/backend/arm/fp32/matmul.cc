@@ -15,6 +15,7 @@
  */
 
 #include "src/backend/arm/fp32/matmul.h"
+#include <vector>
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"

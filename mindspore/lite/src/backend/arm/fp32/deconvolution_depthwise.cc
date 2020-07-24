@@ -43,7 +43,7 @@ int DeconvolutionDepthwiseCPUKernel::Init() {
   InitParam();
   // init sliding window param
   sliding = new SlidingWindowParam;
-  InitSlidingParam(sliding, conv_param_);
+  InitSlidingParam(sliding, conv_param_, C4NUM);
 
   // conv base init
   ConvolutionBaseCPUKernel::Init();
@@ -104,7 +104,7 @@ int DeconvolutionDepthwiseCPUKernel::DoExcute(int task_id) {
 }
 
 int DeconvDwRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto conv_dw = (DeconvolutionDepthwiseCPUKernel *)cdata;
+  auto conv_dw = reinterpret_cast<DeconvolutionDepthwiseCPUKernel *>(cdata);
   auto ret = conv_dw->DoExcute(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "DeconvolutionDepthwiseRun error task_id[" << task_id << "] error_code[" << ret << "]";

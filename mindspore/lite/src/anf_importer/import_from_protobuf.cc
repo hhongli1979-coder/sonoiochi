@@ -14,11 +14,13 @@
  * limitations under the License.
  */
 
-#include "import_from_protobuf.h"
+#include "src/anf_importer/import_from_protobuf.h"
 #include <fcntl.h>
 #include <unistd.h>
 #include <functional>
 #include <map>
+#include <stack>
+#include <unordered_map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -72,8 +74,7 @@ static std::unordered_map<int, TypeId> kDefaultValueSwitchMap{
   {onnx::TensorProto_DataType_STRING,  kObjectTypeString},
 };
 
-std::shared_ptr<ValueTuple>
-ParserScalarAttrValue(const std::string &attr_name, const std::unordered_map<string, ValuePtr> &kv) {
+std::shared_ptr<ValueTuple> ParserScalarAttrValue(const std::string &attr_name, const std::unordered_map<string, ValuePtr> &kv) {
   std::string str = attr_name;
   auto replace = [&](const string &orgStr, const string &newStr) {
     std::string::size_type pos(0);
@@ -192,11 +193,11 @@ ParserAttrShape(const std::string &attr_name, const std::unordered_map<string, a
 ValuePtr ParseAttrInScalar_##type##_##valuetype(const onnx::TensorProto &attr_tensor) {                 \
 if (attr_tensor.type##_data_size() == 1) {                                                        \
   auto value = static_cast<valuetype>(attr_tensor.type##_data(0));                                \
-  return MakeValue<valuetype>(value);                                                              \
+  return MakeValue<valuetype>(value);                                                             \
 } else {                                                                                          \
-   MS_LOG(ERROR) << "size of scalar tensor doesn't equal 1!";                                     \
-}                                                                                                  \
-return{};                                                                                          \
+  MS_LOG(ERROR) << "size of scalar tensor doesn't equal 1!";                                      \
+}                                                                                                 \
+return{};                                                                                         \
 }
 
 PARSE_ONNXATTR_IN_SCALAR_FORM(double, double)
@@ -207,7 +208,8 @@ PARSE_ONNXATTR_IN_SCALAR_FORM(int32, bool)
 PARSE_ONNXATTR_IN_SCALAR_FORM(int64, int64)
 PARSE_ONNXATTR_IN_SCALAR_FORM(uint64, uint64)
 
-bool AnfImporterFromProtobuf::BuildParameterForFuncGraph(const ParameterPtr &node, const onnx::ValueInfoProto &value_proto) {
+bool AnfImporterFromProtobuf::BuildParameterForFuncGraph(const ParameterPtr &node,
+                const onnx::ValueInfoProto &value_proto) {
   MS_EXCEPTION_IF_NULL(node);
   if (!value_proto.has_type() || !value_proto.has_name()) {
     MS_LOG(ERROR) << "onnx ValueInfoProto has no type or name! ";
@@ -495,8 +497,8 @@ AnfImporterFromProtobuf::GetAbstractForCNode(const onnx::AttributeProto &attr_pr
   for (int i = 0; i < attr_proto.tensors_size(); i++) {
     std::vector<int> shape_vec;
     const onnx::TensorProto &attr_tensor = attr_proto.tensors(i);
-    for (int i = 0; i < attr_tensor.dims_size(); ++i) {
-      shape_vec.push_back(attr_tensor.dims(i));
+    for (int j = 0; j < attr_tensor.dims_size(); ++j) {
+      shape_vec.push_back(attr_tensor.dims(j));
     }
     auto abstractBase = std::make_shared<abstract::AbstractBase>();
     MS_EXCEPTION_IF_NULL(abstractBase);
@@ -618,8 +620,7 @@ bool AnfImporterFromProtobuf::BuildReturnForFuncGraph(const FuncGraphPtr &output
   return true;
 }
 
-bool
-AnfImporterFromProtobuf::ImportNodesForGraph(const FuncGraphPtr &outputFuncGraph, const onnx::GraphProto &importProto) {
+bool AnfImporterFromProtobuf::ImportNodesForGraph(const FuncGraphPtr &outputFuncGraph, const onnx::GraphProto &importProto) {
   MS_EXCEPTION_IF_NULL(outputFuncGraph);
   MS_LOG(INFO) << "The CNdoe size : " << importProto.node_size();
   CNodePtr cnode_ptr = nullptr;
@@ -722,4 +723,4 @@ onnx::ModelProto *AnfImporterFromProtobuf::ReadOnnxFromBinary(const std::string 
 }
 
 FuncGraphPtr AnfImporterFromProtobuf::GetResult() { return this->func_graph_; }
-}
+}  // namespace mindspore::lite

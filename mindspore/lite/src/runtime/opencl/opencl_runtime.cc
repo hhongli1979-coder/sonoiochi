@@ -87,7 +87,7 @@ int OpenCLRuntime::Init() {
 
   std::vector<cl::Platform> platforms;
   cl::Platform::get(&platforms);
-  if (platforms.size() <= 0) {
+  if (platforms.size() == 0) {
     MS_LOG(ERROR) << "OpenCL Platform not found!";
     return 1;
   }
@@ -109,7 +109,7 @@ int OpenCLRuntime::Init() {
   }
 
   // not found, return error code.
-  if (devices.size() <= 0) {
+  if (devices.size() == 0) {
     MS_LOG(ERROR) << "OpenCL Device not found!";
     return 1;
   }
@@ -308,7 +308,7 @@ int OpenCLRuntime::BuildKernel(cl::Kernel &kernel, const std::string &program_na
   cl_int err;
   kernel = cl::Kernel(program, kernel_name.c_str(), &err);
   if (err != CL_SUCCESS) {
-    MS_LOG(ERROR) << "Kernel create failed! (ERROR CODE: " << err << ")";
+    MS_LOG(ERROR) << kernel_name << " Kernel create failed! (ERROR CODE: " << err << ")";
     return 1;
   }
   return 0;

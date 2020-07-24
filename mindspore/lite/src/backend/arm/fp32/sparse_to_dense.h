@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SPARSETODENSE_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_SPARSETODENSE_H_
 
+#include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 #include "include/context.h"
@@ -30,8 +31,8 @@ class SparseToDenseCPUKernel : public LiteKernel {
   SparseToDenseCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                          const std::vector<tensor::Tensor *> &outputs, const lite::Context *ctx)
       : LiteKernel(parameter, inputs, outputs), ctx_(ctx), thread_count_(ctx->threadNum) {
-    s2d_param_ = ((SparseToDenseParameter *)opParameter);
-  };
+    s2d_param_ = (reinterpret_cast<SparseToDenseParameter *>(opParameter));
+  }
   ~SparseToDenseCPUKernel() = default;
 
   int Init() override;

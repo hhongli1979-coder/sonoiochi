@@ -14,30 +14,33 @@
  * limitations under the License.
  */
 
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/caffe/caffe_eltwise_parser.h"
 
 const int ELTWISE_MIN_INPUT_SIZE = 2;
 
 namespace mindspore {
 namespace lite {
-STATUS CaffeEltwiseParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
+STATUS CaffeEltwiseParser::Parse(const caffe::LayerParameter &proto,
+                                 const caffe::LayerParameter &weight,
+				 schema::CNodeT *op,
                                  std::vector<schema::TensorT *> *weightVec) {
   std::unique_ptr<schema::EltwiseT> attr(new schema::EltwiseT());
   if (proto.bottom_size() < ELTWISE_MIN_INPUT_SIZE) {
-    //MS_LOGE("Eltwise Op '%s' need at least 2 inputs,but input size is %d", proto.name().c_str(), proto.bottom_size());
+    // MS_LOGE("Eltwise Op '%s' need at least 2 inputs,but input size is %d", proto.name().c_str(), proto.bottom_size());
     return RET_ERROR;
   }
 
   const caffe::EltwiseParameter eltwiseParam = proto.eltwise_param();
 
   if (eltwiseParam.coeff_size() != 0 && eltwiseParam.coeff_size() != proto.bottom_size()) {
-    //MS_LOGE("Coeff size(%d) check fail, Eltwise Layer takes one coefficient per bottom blob.",
+    // MS_LOGE("Coeff size(%d) check fail, Eltwise Layer takes one coefficient per bottom blob.",
     //        eltwiseParam.coeff_size());
     return RET_PARAM_INVALID;
   }
 
   if (eltwiseParam.operation() == caffe::EltwiseParameter::PROD && eltwiseParam.coeff_size() != 0) {
-    //MS_LOGE("Eltwise layer only takes coefficients for summation.");
+    // MS_LOGE("Eltwise layer only takes coefficients for summation.");
     return RET_ERROR;
   }
 
@@ -53,12 +56,12 @@ STATUS CaffeEltwiseParser::Parse(const caffe::LayerParameter &proto, const caffe
         attr->mode = schema::EltwiseMode_MAXIMUM;
         break;
       default:
-        //MS_LOGE("Eltwise parse params fail, unsupported opration %d.", eltwiseParam.operation());
+        // MS_LOGE("Eltwise parse params fail, unsupported opration %d.", eltwiseParam.operation());
         return RET_PARAM_INVALID;
     }
   } else {
     attr->mode = schema::EltwiseMode_SUM;
-  }
+    }
   op->primitive = std::make_unique<schema::PrimitiveT>(); 
   op->primitive->value.type = schema::PrimitiveType_Eltwise;
   op->primitive->value.value = attr.release();

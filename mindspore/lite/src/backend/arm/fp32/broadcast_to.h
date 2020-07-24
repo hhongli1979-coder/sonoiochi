@@ -16,13 +16,14 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_BROADCAST_TO_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_BROADCAST_TO_H_
 
+#include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
-#include "src/backend/arm/opclib/broadcast_to.h"
+#include "src/backend/arm/opclib/fp32/broadcast_to.h"
 
 namespace mindspore::kernel {
 class BroadcastToCPUKernel : public LiteKernel {
- public: 
+ public:
   BroadcastToCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                        const std::vector<tensor::Tensor *> &outputs) : LiteKernel(parameter, inputs, outputs) {}
   ~BroadcastToCPUKernel() = default;

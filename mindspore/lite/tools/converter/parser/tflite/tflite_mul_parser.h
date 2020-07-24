@@ -17,6 +17,8 @@
 #ifndef PREDICT_TFLITE_MUL_PARSER_H
 #define PREDICT_TFLITE_MUL_PARSER_H
 
+#include <memory>
+#include <vector>
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_node_parser.h"
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_node_parser_registry.h"
 
@@ -24,7 +26,7 @@ namespace mindspore {
 namespace lite {
 class TfliteMulParser : public TfliteNodeParser {
  public:
-  TfliteMulParser() : TfliteNodeParser("Mul"){};
+  TfliteMulParser() : TfliteNodeParser("Mul"){}
 
   STATUS Parse(const std::unique_ptr<tflite::OperatorT> &tfliteOp,
                const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
@@ -36,4 +38,4 @@ class TfliteMulParser : public TfliteNodeParser {
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // PREDICT_TFLITE_CONCAT_PARSER_H
+#endif  // PREDICT_TFLITE_MUL_PARSER_H

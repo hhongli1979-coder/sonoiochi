@@ -21,8 +21,8 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
-#include "src/backend/arm/opclib/deconv.h"
-#include "src/backend/arm/opclib/fullconnection.h"
+#include "src/backend/arm/opclib/int8/deconv.h"
+#include "src/backend/arm/opclib/int8/matmul.h"
 #include "src/backend/arm/base/layout_transform.h"
 #include "src/backend/arm/base/convolution_base.h"
 #include "src/backend/arm/opclib/arithmetic_common.h"
@@ -32,12 +32,16 @@ class DeConvInt8CPUKernel : public ConvolutionBaseCPUKernel {
  public:
   DeConvInt8CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                       const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
-      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx){};
+      : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx) {}
   ~DeConvInt8CPUKernel() override;
 
   int ReSize() override;
   int Init() override;
   int Run() override;
+
+ public:
+  int DoDeconv(int task_id);
+  int DoPostFunc(int task_id);
 
  private:
   int InitData();
@@ -46,7 +50,7 @@ class DeConvInt8CPUKernel : public ConvolutionBaseCPUKernel {
   void InitInputBuf(int8_t *src_in);
 
  private:
-  FullconnectionParameter *fc_param_;
+  MatMulParameter *fc_param_;
   int8_t *weight_ptr_;
   int32_t *post_add_ptr_;
   int8_t *nhwc_input_;
@@ -54,6 +58,8 @@ class DeConvInt8CPUKernel : public ConvolutionBaseCPUKernel {
   int32_t *tmp_buffer_; /* record matmul result */
   int32_t *tmp_output_; /* record dePost result, before post_add */
   int8_t *output_ptr_;
+  size_t thread_count_;
+  size_t thread_stride_;
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_INT8_DECONVOLUTION_INT8_H_

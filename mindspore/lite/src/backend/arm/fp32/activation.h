@@ -32,7 +32,7 @@ class ActivationCPUKernel : public LiteKernel {
       : LiteKernel(param, inputs, outputs), thread_count_(ctx->threadNum) {
     type_ = (reinterpret_cast<ActivationParameter *>(param))->type_;
     alpha_ = (reinterpret_cast<ActivationParameter *>(param))->alpha_;
-  };
+  }
   ~ActivationCPUKernel() override = default;
 
   int Init() override;
@@ -48,3 +48,4 @@ class ActivationCPUKernel : public LiteKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_ACTIVATION_H_
+

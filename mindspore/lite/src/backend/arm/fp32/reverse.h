@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_REVERSE_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_REVERSE_H_
 
+#include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
 #include "include/context.h"
@@ -52,7 +53,7 @@ class ReverseCPUKernel : public LiteKernel {
   int inCount_[REVERSE_STRIDE_MAX_SIZE];
   int outCount_[REVERSE_STRIDE_MAX_SIZE];
   const Context *ctx_;
-  int *tmp_=nullptr;
+  int *tmp_ = nullptr;
   float *in_ptr_;
   float *out_ptr_;
 };

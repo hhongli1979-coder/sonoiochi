@@ -15,6 +15,7 @@
  */
 
 #include "src/backend/arm/fp32/pooling.h"
+#include <vector>
 #include "src/backend/arm/opclib/pooling.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
@@ -77,3 +78,4 @@ kernel::LiteKernel *CpuPoolingFp32KernelCreator(const std::vector<tensor::Tensor
 
 REG_KERNEL(kCPU, PrimitiveType_Pooling, CpuPoolingFp32KernelCreator)
 }  // namespace mindspore::kernel
+

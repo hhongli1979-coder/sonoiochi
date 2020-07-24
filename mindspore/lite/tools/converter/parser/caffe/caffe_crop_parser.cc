@@ -14,13 +14,16 @@
  * limitations under the License.
  */
 
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/caffe/caffe_crop_parser.h"
 
 const int32_t CROP_AXIS = 2;
 
 namespace mindspore {
 namespace lite {
-STATUS CaffeCropParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight, schema::CNodeT *op,
+STATUS CaffeCropParser::Parse(const caffe::LayerParameter &proto,
+                              const caffe::LayerParameter &weight,
+			      schema::CNodeT *op,
                               std::vector<schema::TensorT *> *weightVec) {
   std::unique_ptr<schema::CropT> attr(new schema::CropT());
   if (!proto.has_crop_param()) {
@@ -32,7 +35,7 @@ STATUS CaffeCropParser::Parse(const caffe::LayerParameter &proto, const caffe::L
 
     if (cropParam.has_axis()) {
       if (cropParam.axis() == -1) {
-        //MS_LOGW("axis with -1 may lead to calculation errors when input less than 4 dims.");
+        // MS_LOGW("axis with -1 may lead to calculation errors when input less than 4 dims.");
       }
       attr->axis = cropParam.axis();
     } else {

@@ -48,7 +48,7 @@ void ConvolutionInt8CPUKernel::CheckSupportOptimize() {
   void *optimize_op_handler = OptimizeModule::GetInstance()->optimized_op_handler_;
   if (optimize_op_handler != nullptr) {
     dlerror();
-    *(void **)(&gemm_func_) = dlsym(optimize_op_handler, "IndirectGemmInt8_optimize_handler");
+    *(reinterpret_cast<void **>(&gemm_func_)) = dlsym(optimize_op_handler, "IndirectGemmInt8_optimize_handler");
     auto dlopen_error = dlerror();
     if (dlopen_error != nullptr) {
       MS_LOG(ERROR) << "load gemm func failed! " << dlopen_error << ".";
@@ -233,7 +233,7 @@ int ConvolutionInt8CPUKernel::RunImpl(int task_id) {
 }
 
 int ConvolutionInt8Impl(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto conv = (ConvolutionInt8CPUKernel *)cdata;
+  auto conv = reinterpret_cast<ConvolutionInt8CPUKernel *>(cdata);
   auto error_code = conv->RunImpl(task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Convolution Int8 Run error task_id[" << task_id << "] error_code[" << error_code << "]";

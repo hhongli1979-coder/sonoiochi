@@ -587,6 +587,20 @@ class Crop : public Primitive {
   const schema::Crop *GetAttribute() const { return this->primitive->value_as_Crop(); }
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
 };
+
+class Shape : public Primitive {
+ public:
+  explicit Shape(schema::Primitive *primitive) : Primitive(primitive) {};
+  const schema::Shape *GetAttribute() const { return this->primitive->value_as_Shape(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
+};
+
+class ScatterND : public Primitive {
+ public:
+  explicit ScatterND(schema::Primitive *primitive) : Primitive(primitive) {};
+  const schema::ScatterND *GetAttribute() const { return this->primitive->value_as_ScatterND(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
+};
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_OPS_OPS_H_

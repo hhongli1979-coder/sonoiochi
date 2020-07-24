@@ -29,6 +29,7 @@ class MindsporeImporter : public Converter {
 
   ~MindsporeImporter() override = default;
 };
-}  // namespace mindspore
+}  // namespace mindspore::lite
 
 #endif  // MINDSPORE_CCSRC_TOOLS_LITE_CONVERTER_IMPORTER_MINDSPORE_IMPORTER_H_
+

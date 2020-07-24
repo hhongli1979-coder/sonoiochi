@@ -15,6 +15,9 @@
  */
 
 #include <cfloat>
+#include <unordered_map>
+#include <algorithm>
+#include <utility>
 #include "mindspore/lite/tools/converter/parser/onnx/onnx_model_parser.h"
 #include "mindspore/lite/tools/converter/common/graph_util.h"
 #include "common/utils.h"
@@ -54,7 +57,7 @@ std::vector<int32_t> OnnxModelParser::GetDimsFromOnnxValue(const onnx::ValueInfo
 STATUS OnnxModelParser::ReadOnnxModelFromBinary(const std::string &modelFile, google::protobuf::Message *onnx_model) {
   std::unique_ptr<char> onnx_file(new (std::nothrow) char[PATH_MAX]{0});
   if (realpath(modelFile.c_str(), onnx_file.get()) == nullptr) {
-    //MS_LOGE("get realpath %s fail", modelFile.c_str());
+    // MS_LOGE("get realpath %s fail", modelFile.c_str());
     return RET_ERROR;
   }
   int fd = open(onnx_file.get(), O_RDONLY);
@@ -63,7 +66,7 @@ STATUS OnnxModelParser::ReadOnnxModelFromBinary(const std::string &modelFile, go
   code_input.SetTotalBytesLimit(INT_MAX, 536870912);
   bool ret = onnx_model->ParseFromCodedStream(&code_input);
   if (!ret) {
-    //MS_LOGE("load onnx file failed");
+    // MS_LOGE("load onnx file failed");
     return RET_ERROR;
   }
   (void)close(fd);
@@ -71,18 +74,18 @@ STATUS OnnxModelParser::ReadOnnxModelFromBinary(const std::string &modelFile, go
 }
 
 STATUS OnnxModelParser::SetGraphConstTensor(const onnx::GraphProto &onnx_graph, TensorCache *tensor_cache) {
-  //MS_LOGD("set onnx constant tensors");
+  // MS_LOGD("set onnx constant tensors");
   for (const auto &onnx_const_value : onnx_graph.initializer()) {
     std::vector<int32_t> dims;
     std::copy(onnx_const_value.dims().begin(), onnx_const_value.dims().end(), std::back_inserter(dims));
     auto data_type = GetDateTypeFromOnnx(static_cast<onnx::TensorProto_DataType>(onnx_const_value.data_type()));
     if (data_type == kTypeUnknown) {
-      //MS_LOGE("not support onnx type %d", static_cast<onnx::TensorProto_DataType>(onnx_const_value.data_type()));
+      // MS_LOGE("not support onnx type %d", static_cast<onnx::TensorProto_DataType>(onnx_const_value.data_type()));
       return RET_ERROR;
     }
     std::unique_ptr<schema::TensorT> tensor(new (std::nothrow) schema::TensorT);
     if (tensor == nullptr) {
-      //MS_LOGE("new tensor failed");
+      // MS_LOGE("new tensor failed");
       return RET_ERROR;
     }
     tensor->dataType = data_type;
@@ -95,7 +98,7 @@ STATUS OnnxModelParser::SetGraphConstTensor(const onnx::GraphProto &onnx_graph, 
       return RET_ERROR;
     }
     const auto index = tensor_cache->AddTensor(onnx_const_value.name(), tensor.release(), GRAPH_INPUT);
-    //MS_LOGD("add const tensor: %s, index %d", onnx_const_value.name().c_str(), index)
+    // MS_LOGD("add const tensor: %s, index %d", onnx_const_value.name().c_str(), index)
   }
   return RET_OK;
 }
@@ -103,8 +106,8 @@ STATUS OnnxModelParser::SetGraphConstTensor(const onnx::GraphProto &onnx_graph, 
 STATUS OnnxModelParser::AddTensorCache(const onnx::ValueInfoProto &proto, schema::TensorT *tensor) {
   auto data_type = GetDateTypeFromOnnx(static_cast<onnx::TensorProto_DataType>(proto.type().tensor_type().elem_type()));
   if (data_type == kTypeUnknown) {
-    //MS_LOGE("not support onnx type %d",
-    //        static_cast<onnx::TensorProto_DataType>(proto.type().tensor_type().elem_type()));
+    // MS_LOGE("not support onnx type %d",
+    // static_cast<onnx::TensorProto_DataType>(proto.type().tensor_type().elem_type()));
     return RET_ERROR;
   }
   tensor->dataType = data_type;
@@ -125,7 +128,7 @@ STATUS OnnxModelParser::SetGraphInputTensor(const onnx::GraphProto &onnx_graph, 
       }
       auto tensor_index = tensor_cache->AddTensor(input_value.name(), tensor.release(), GRAPH_INPUT);
       graph->inputIndex.emplace_back(static_cast<uint32_t>(tensor_index));
-      //MS_LOGD("input_value name: %s, graph input index: %d", input_value.name().c_str(), tensor_index);
+      // MS_LOGD("input_value name: %s, graph input index: %d", input_value.name().c_str(), tensor_index);
     }
   }
   return RET_OK;
@@ -140,7 +143,7 @@ STATUS OnnxModelParser::SetGraphOutputTensor(const onnx::GraphProto &onnx_graph,
     }
     auto tensor_index = tensor_cache->AddTensor(output_value.name(), tensor.release(), OP_OUTPUT);
     graph->outputIndex.emplace_back(tensor_index);
-    //MS_LOGD("output_value name: %s, graph output index: %d", output_value.name().c_str(), tensor_index);
+    // MS_LOGD("output_value name: %s, graph output index: %d", output_value.name().c_str(), tensor_index);
   }
   return RET_OK;
 }
@@ -208,48 +211,51 @@ STATUS OnnxModelParser::ParseOnnxGivenFillNode(const onnx::NodeProto &onnx_node,
         // todo: add * sizof(string)
         data_size = data_count;
         tensor->data.resize(data_size);
-        //MS_LOGD("tensor data size %lu, s: %lu", data_size, sizeof(iter->s().data()));
+        // MS_LOGD("tensor data size %lu, s: %lu", data_size, sizeof(iter->s().data()));
         if (memcpy_s(tensor->data.data(), data_size, iter->s().data(), data_size) != 0) {
-          //MS_LOGE("memcpy_s failed")
+          // MS_LOGE("memcpy_s failed")
           return RET_ERROR;
         }
       } else {
-        //MS_LOGE("unsupported data type %d", tensor->dataType);
+        // MS_LOGE("unsupported data type %d", tensor->dataType);
         return RET_ERROR;
       }
     }
     auto index = tensor_cache->AddTensor(onnx_node.output(0), tensor.release(), GRAPH_INPUT);
-    //MS_LOGD("add given tensor: %d", index);
+    // MS_LOGD("add given tensor: %d", index);
   }
   return RET_OK;
 }
 
-STATUS OnnxModelParser::ParseOnnxNodeToDstOp(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node,
-                                             schema::CNodeT *dst_op, schema::TensorT *dst_tensor, TensorCache *tensor_cache) {
+STATUS OnnxModelParser::ParseOnnxNodeToDstOp(const onnx::GraphProto &onnx_graph,
+                                             const onnx::NodeProto &onnx_node,
+                                             schema::CNodeT *dst_op,
+					     schema::TensorT *dst_tensor,
+					     TensorCache *tensor_cache) {
   // change op_type() to name(), that is unique
   dst_op->name = onnx_node.op_type() + "_" + onnx_node.output(0);
   // dst_op->fmkType = FmkType_ONNX;
-  //MS_LOGD("onnx op name %s, dst op name: %s, input size %d", onnx_node.op_type().c_str(), dst_op->name.c_str(),
-  //         onnx_node.input_size());
+  // MS_LOGD("onnx op name %s, dst op name: %s, input size %d", onnx_node.op_type().c_str(), dst_op->name.c_str(),
+  // onnx_node.input_size());
   // get the real op type
   SetOpQuantParams(onnx_graph, onnx_node, dst_op, dst_tensor, tensor_cache);
   auto status = ParseOnnxNodeAttr(onnx_graph, onnx_node, onnx_node.op_type(), dst_op);
   if (status != RET_OK) {
-    //MS_LOGE("parser onnx node attr failed");
+    // MS_LOGE("parser onnx node attr failed");
     return status;
   }
   // set op input index
   std::vector<string> node_inputs;
   (void)node_inputs.insert(node_inputs.begin(), onnx_node.input().begin(), onnx_node.input().end());
   if (SetOpInputIndex(node_inputs, dst_op, onnx_node, tensor_cache)) {
-    //MS_LOGE("SetOpInputIndex failed");
+    // MS_LOGE("SetOpInputIndex failed");
     return RET_ERROR;
   }
   // set op output index
   std::vector<string> node_outputs;
   (void)node_outputs.insert(node_outputs.begin(), onnx_node.output().begin(), onnx_node.output().end());
   if (SetOpOutputIndex(node_outputs, dst_op, tensor_cache) != RET_OK) {
-    //MS_LOGE("SetOpOutputIndex failed");
+    // MS_LOGE("SetOpOutputIndex failed");
     return RET_ERROR;
   }
   return RET_OK;
@@ -281,12 +287,12 @@ void OnnxModelParser::SetOpQuantParams(const onnx::GraphProto &onnx_graph, const
   for (const auto &node : quant_node) {
     std::unique_ptr<schema::QuantParamT> quant_param(new (std::nothrow) schema::QuantParamT());
     if (quant_param == nullptr) {
-      //MS_LOGE("new QuantParamT failed, node: %s", dst_op->name.c_str());
+      // MS_LOGE("new QuantParamT failed, node: %s", dst_op->name.c_str());
       return;
     }
     // std::unique_ptr<mindspore::lite::QuantParamArrayT> quant_param_array(new (std::nothrow) QuantParamArrayT());
     if (quant_param == nullptr) {
-      //MS_LOGE("new QuantParamArrayT failed, node: %s", dst_op->name.c_str());
+      // MS_LOGE("new QuantParamArrayT failed, node: %s", dst_op->name.c_str());
       return;
     }
     int argNum = 0;
@@ -322,7 +328,7 @@ STATUS OnnxModelParser::ParseOnnxNodeAttr(const onnx::GraphProto &onnx_graph, co
                                           const string &onnx_op_type, schema::CNodeT *dst_op) {
   auto node_parser = OnnxNodeParserRegistry::GetInstance()->GetNodeParser(onnx_op_type);
   if (node_parser == nullptr) {
-    //MS_LOGE("not find %s, node parser is nullptr", onnx_op_type.c_str());
+    // MS_LOGE("not find %s, node parser is nullptr", onnx_op_type.c_str());
     return RET_NULL_PTR;
   }
   return node_parser->Parse(onnx_graph, onnx_node, dst_op);
@@ -336,7 +342,7 @@ STATUS OnnxModelParser::SetOpInputIndex(const std::vector<string> &node_inputs, 
       if (onnx_node_attr.s() == "NHWC") {
         format = schema::Format_NHWC;
       } else {
-        //MS_LOGE("Unsupported format: %s", onnx_node_attr.s().c_str());
+        // MS_LOGE("Unsupported format: %s", onnx_node_attr.s().c_str());
         return RET_ERROR;
       }
     }
@@ -351,7 +357,7 @@ STATUS OnnxModelParser::SetOpInputIndex(const std::vector<string> &node_inputs, 
       auto inTensor = tensor_cache->GetCachedTensor().at(index);
       inTensor->format = format;
     }
-    //MS_LOGD("node: %s, input index: %d", onnx_node_input.c_str(), index);
+    // MS_LOGD("node: %s, input index: %d", onnx_node_input.c_str(), index);
     dst_op->inputIndex.emplace_back(index);
   }
   return RET_OK;
@@ -365,7 +371,7 @@ STATUS OnnxModelParser::SetOpOutputIndex(const std::vector<string> &node_outputs
       std::unique_ptr<schema::TensorT> tensor(new schema::TensorT);
       index = tensor_cache->AddTensor(onnx_node_output, tensor.release(), OP_OUTPUT);
     }
-    //MS_LOGD("node: %s, input index: %d", onnx_node_output.c_str(), index);
+    // MS_LOGD("node: %s, input index: %d", onnx_node_output.c_str(), index);
     dst_op->outputIndex.emplace_back(index);
   }
   return RET_OK;
@@ -408,12 +414,12 @@ STATUS OnnxModelParser::CopyOnnxTensorData(const onnx::TensorProto &onnx_const_v
       tensor_data = onnx_const_value.raw_data().data();
       break;
     default:
-      //MS_LOGE("unsupported data type %d", tensor->dataType);
+      // MS_LOGE("unsupported data type %d", tensor->dataType);
       return RET_ERROR;
   }
   tensor->data.resize(data_size);
   if (memcpy_s(static_cast<void *>(tensor->data.data()), data_size, tensor_data, data_size) != 0) {
-    //MS_LOGE("memcpy_s failed")
+    // MS_LOGE("memcpy_s failed")
     return RET_ERROR;
   }
   return RET_OK;
@@ -443,34 +449,34 @@ void OnnxModelParser::FindGraphInputAndConst(const onnx::GraphProto &onnx_graph)
 
 MetaGraphT *OnnxModelParser::Parse(const std::string &modelFile, const std::string &weightFile) {
   if (ValidateFileStr(modelFile, ".onnx") != RET_OK) {
-    //MS_LOGE("Input illegal: modelFile must be *.onnx");
+    // MS_LOGE("Input illegal: modelFile must be *.onnx");
     return nullptr;
   }
   std::unique_ptr<schema::MetaGraphT> dst_graph(new schema::MetaGraphT());
   onnx::ModelProto onnx_model;
   if (ReadOnnxModelFromBinary(modelFile, &onnx_model) != RET_OK) {
-    //MS_LOGE("read onnx model fail");
+    // MS_LOGE("read onnx model fail");
     return nullptr;
   }
   const onnx::GraphProto &onnx_graph = onnx_model.graph();
-  //MS_LOGI("model producer name: %s, graph name: %s", onnx_model.producer_name().c_str(), onnx_graph.name().c_str());
+  // MS_LOGI("model producer name: %s, graph name: %s", onnx_model.producer_name().c_str(), onnx_graph.name().c_str());
   TensorCache tensor_cache;
   dst_graph->name = onnx_graph.name();
   // find out input names and const names
   FindGraphInputAndConst(onnx_graph);
   // set const tensor
   if (SetGraphConstTensor(onnx_graph, &tensor_cache)) {
-    //MS_LOGE("SetGraphConstTensor failed");
+    // MS_LOGE("SetGraphConstTensor failed");
     return nullptr;
   }
   // init onnx model graph input tensor
   if (SetGraphInputTensor(onnx_graph, dst_graph.get(), &tensor_cache)) {
-    //MS_LOGE("SetGraphInputTensor failed");
+    // MS_LOGE("SetGraphInputTensor failed");
     return nullptr;
   }
   // init onnx model graph output tensor
   if (SetGraphOutputTensor(onnx_graph, dst_graph.get(), &tensor_cache)) {
-    //MS_LOGE("SetGraphOutputTensor failed");
+    // MS_LOGE("SetGraphOutputTensor failed");
     return nullptr;
   }
   // init op node input/output tensor, and dst_op attr
@@ -481,7 +487,7 @@ MetaGraphT *OnnxModelParser::Parse(const std::string &modelFile, const std::stri
     } else if (onnx_node.op_type() == "Int8GivenIntTensorFill" || onnx_node.op_type() == "Int8GivenTensorFill") {
       auto status = ParseOnnxGivenFillNode(onnx_node, &tensor_cache);
       if (status != RET_OK) {
-        //MS_LOGE("ParseOnnxGivenFillNode failed: %d", status);
+        // MS_LOGE("ParseOnnxGivenFillNode failed: %d", status);
         return nullptr;
       }
       continue;
@@ -490,7 +496,7 @@ MetaGraphT *OnnxModelParser::Parse(const std::string &modelFile, const std::stri
     std::unique_ptr<schema::CNodeT> dst_op(new schema::CNodeT);
     std::unique_ptr<schema::TensorT> dst_tensor(new schema::TensorT);
     if (ParseOnnxNodeToDstOp(onnx_graph, onnx_node, dst_op.get(), dst_tensor.get(), &tensor_cache)) {
-      //MS_LOGE("parse node %s failed", onnx_node.op_type().c_str())
+      // MS_LOGE("parse node %s failed", onnx_node.op_type().c_str())
       return nullptr;
     }
     dst_graph->nodes.emplace_back(std::move(dst_op));

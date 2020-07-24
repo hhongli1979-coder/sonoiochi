@@ -107,7 +107,7 @@ int ElementRound(float *input, float *output, int element_size) {
   return OPCLIB_OK;
 }
 
-//floor:
+// floor:
 int ElementFloor(float *input, float *output, int element_size) {
   for (int i = 0; i < element_size; i++) {
     output[i] = floorf(input[i]);

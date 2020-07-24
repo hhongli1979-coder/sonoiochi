@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "src/backend/arm/base/reshape_base.h"
+#include <vector>
 #include "src/backend/arm/int8/reshape_int8.h"
 #include "src/backend/arm/fp32/reshape.h"
 #include "schema/model_generated.h"

@@ -15,10 +15,13 @@
  */
 
 #include "src/backend/arm/fp32/scale.h"
+#include <vector>
 #include "src/backend/arm/opclib/scale.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
+#include "src/runtime/runtime_api.h"
+#include <string.h>
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -37,7 +40,7 @@ int ScaleCPUKernel::Init() {
     return RET_ERROR;
   }
 
-  if (param->axis_ < 0 || param->axis_ + param->axis_ >= (in_tensor->shape()).size()) {
+  if (param->axis_ < 0) {
     MS_LOG(ERROR) << "axis illegal.";
     return RET_ERROR;
   }
@@ -49,8 +52,8 @@ int ScaleCPUKernel::Init() {
   param->channel_ = 1;
   param->out_count_ = 1;
   param->in_stride_ = 1;
-  int cur_axis = 0;
-  for (int cur_axis = 0; cur_axis < param->axis_; cur_axis++) {
+  int cur_axis;
+  for (cur_axis = 0; cur_axis < param->axis_; cur_axis++) {
     param->out_count_ *= in_tensor->shape()[cur_axis];
   }
   for (int i = 0; i < param->num_axis_; i++) {
@@ -69,31 +72,67 @@ int ScaleCPUKernel::Init() {
       return RET_ERROR;
     }
   }
+
+  input_ptr_ = reinterpret_cast<float *>(inputs_.front()->Data());
+  scale_ = reinterpret_cast<float *>(inputs_.at(1)->Data());
+  if (inputs_.size() == 3) {
+    offset_ = reinterpret_cast<float *>(inputs_.at(2)->Data());
+    has_offset_ = true;
+  } else {
+    offset_ = nullptr;
+    has_offset_ = false;
+  }
+  output_ptr_ = reinterpret_cast<float *>(outputs_.front()->Data());
+
+  num_unit_ = param->out_count_ * param->channel_;
+  unit_size_ = param->in_stride_;
+  thread_n_num_ = MSMIN(thread_num_, num_unit_);
+  thread_n_stride_ = UP_DIV(num_unit_, thread_n_num_);
+  return RET_OK;
+}
+
+int ScaleCPUKernel::Scale(int task_id) {
+  int num_unit_thread = MSMIN(thread_n_stride_, num_unit_ - task_id * thread_n_stride_);
+  if (num_unit_thread <= 0) {
+    return RET_OK;
+  }
+  int thread_offset = task_id * thread_n_stride_;
+  int ret;
+  if (has_offset_) {
+    ret = DoScale(input_ptr_, output_ptr_, scale_, offset_, thread_offset, num_unit_thread,
+                  reinterpret_cast<ScaleParameter *>(opParameter));
+  } else {
+    ret = DoScale(input_ptr_, output_ptr_, scale_, thread_offset, num_unit_thread,
+                  reinterpret_cast<ScaleParameter *>(opParameter));
+  }
+
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Scale error task_id[" << task_id << "] error_code[" << ret << "]";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
 int ScaleCPUKernel::ReSize() { return RET_OK; }
 
-int ScaleCPUKernel::Run() {
-  auto input_ptr = reinterpret_cast<float *>(inputs_.front()->Data());
-  auto scale = reinterpret_cast<float *>(inputs_.at(1)->Data());
-  float *offset;
-  if (inputs_.size() == 3) {
-    offset = reinterpret_cast<float *>(inputs_.at(2)->Data());
-  }
-
-  auto output_ptr = reinterpret_cast<float *>(outputs_.front()->Data());
-  int ret;
-  if (inputs_.size() == 3) {
-    ret = DoScale(input_ptr, output_ptr, scale, offset, reinterpret_cast<ScaleParameter *>(opParameter));
-  } else {
-    ret = DoScale(input_ptr, output_ptr, scale, reinterpret_cast<ScaleParameter *>(opParameter));
-  }
-
+int ScaleRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+  auto g_kernel = (ScaleCPUKernel *)cdata;
+  auto ret = g_kernel->Scale(task_id);
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "DoScale fails.";
+    MS_LOG(ERROR) << "ScaleRun error task_id[" << task_id << "] error_code[" << ret << "]";
+    return RET_ERROR;
   }
-  return ret;
+  return RET_OK;
+}
+
+int ScaleCPUKernel::Run() {
+  int ret = LiteBackendParallelLaunch(ScaleRun, this, thread_n_num_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Scale error error_code[" << ret << "]";
+    return RET_ERROR;
+  }
+
+  return RET_OK;
 }
 
 kernel::LiteKernel *CpuScaleFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
@@ -104,7 +143,7 @@ kernel::LiteKernel *CpuScaleFp32KernelCreator(const std::vector<tensor::Tensor *
     MS_LOG(ERROR) << "opParameter is nullptr";
     return nullptr;
   }
-  auto *kernel = new (std::nothrow) ScaleCPUKernel(opParameter, inputs, outputs);
+  auto *kernel = new (std::nothrow) ScaleCPUKernel(opParameter, inputs, outputs, ctx);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "New kernel fails.";
     return nullptr;
