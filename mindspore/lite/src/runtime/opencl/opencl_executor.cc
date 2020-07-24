@@ -104,6 +104,7 @@ int OpenCLExecutor::TransformTensorLayoutFp32(tensor::Tensor *tensor, schema::Fo
   MS_ASSERT(nullptr != allocator_);
   MS_ASSERT(4 == tensor->shape().size());
   if (dst_format == schema::Format_NHWC4) {
+    tensor->SetFormat(dst_format);
     auto *src_data = tensor->Data();
     auto *dst_data = allocator_->Malloc(tensor->Size());
     if (dst_data == nullptr) {
@@ -111,9 +112,10 @@ int OpenCLExecutor::TransformTensorLayoutFp32(tensor::Tensor *tensor, schema::Fo
       return RET_ERROR;
     }
     dst_data = reinterpret_cast<FLOAT_t *>(allocator_->MapBuffer(dst_data, CL_MAP_WRITE, nullptr, true));
+    memset_s(dst_data, tensor->Size(), 0, tensor->Size());
     PackNHWCToNHWC4Fp32(src_data, dst_data, tensor->Batch(), tensor->Height() * tensor->Width(), tensor->Channel());
+    allocator_->UnmapBuffer(dst_data);
     tensor->SetData(dst_data);
-    tensor->SetFormat(dst_format);
     allocator_->Free(src_data);
     return RET_OK;
   } else {
