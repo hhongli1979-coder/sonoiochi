@@ -29,16 +29,14 @@ using mindspore::schema::PrimitiveType_Conv2D;
 
 namespace mindspore::kernel {
 int ConvolutionCPUKernel::InitWeightBias() {
-  int tile_num = 8;
   int kernel_h = conv_param_->kernel_h_;
   int kernel_w = conv_param_->kernel_w_;
   int in_channel = conv_param_->input_channel_;
   int out_channel = conv_param_->output_channel_;
   int oc8 = UP_DIV(out_channel, C8NUM);
-  int kernel_block = UP_DIV(out_channel, tile_num);
-  int channel_block = UP_DIV(in_channel, C4NUM);
+  int ic4 = UP_DIV(in_channel, C4NUM);
   int kernel_plane = kernel_h * kernel_w;
-  int pack_weight_size = kernel_block * channel_block * tile_num * C4NUM * kernel_plane;
+  int pack_weight_size = oc8 * ic4 * C8NUM * C4NUM * kernel_plane;
 
   // init weight
   auto origin_weight = reinterpret_cast<float *>(inputs_.at(kWeightIndex)->Data());
@@ -73,13 +71,12 @@ int ConvolutionCPUKernel::InitTmpBuffer() {
   int in_channel = conv_param_->input_channel_;
   int ic4 = UP_DIV(in_channel, C4NUM);
   int out_channel = conv_param_->output_channel_;
-  int channel_block = UP_DIV(in_channel, C4NUM);
   int kernel_plane = kernel_h * kernel_w;
 
   // malloc packed_inputs
   int output_count = conv_param_->output_h_ * conv_param_->output_w_;
   int output_tile_count = UP_DIV(output_count, TILE_NUM);
-  int unit_size = kernel_plane * channel_block * C4NUM;
+  int unit_size = kernel_plane * ic4 * C4NUM;
   int packed_input_size = output_tile_count * TILE_NUM * unit_size;
   packed_input_ = reinterpret_cast<float *>(malloc(in_batch * packed_input_size * sizeof(float)));
   if (packed_input_ == nullptr) {

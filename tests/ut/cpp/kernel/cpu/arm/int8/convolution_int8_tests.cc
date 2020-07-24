@@ -52,17 +52,17 @@ void CompareOutput(uint8_t *output_data, std::string file_path) {
 }  // namespace
 
 void InitQuantParam(ConvParameter *conv_param) {
-  ConvQuantArg conv_quant_arg;
+  ConvQuantArg conv_quant_arg{};
   QuantArg **quant_args = (QuantArg **)malloc(3 * sizeof(QuantArg *));
   quant_args[0] = (QuantArg *)malloc(1 * sizeof(QuantArg));
   quant_args[1] = (QuantArg *)malloc(1 * sizeof(QuantArg));
   quant_args[2] = (QuantArg *)malloc(1 * sizeof(QuantArg));
-  double *real_multiplier1 = (double *)malloc(sizeof(double));
-  int32_t *left_shift = (int32_t *)malloc(sizeof(int32_t));
-  int32_t *right_shift = (int32_t *)malloc(sizeof(int32_t));
-  int32_t *quant_multiplier = (int32_t *)malloc(sizeof(int32_t));
-  int32_t *out_act_min = (int32_t *)malloc(sizeof(int32_t));
-  int32_t *out_act_max = (int32_t *)malloc(sizeof(int32_t));
+  auto *real_multiplier1 = (double *)malloc(sizeof(double));
+  auto *left_shift = (int32_t *)malloc(sizeof(int32_t));
+  auto *right_shift = (int32_t *)malloc(sizeof(int32_t));
+  auto *quant_multiplier = (int32_t *)malloc(sizeof(int32_t));
+  auto *out_act_min = (int32_t *)malloc(sizeof(int32_t));
+  auto *out_act_max = (int32_t *)malloc(sizeof(int32_t));
 
   conv_quant_arg.quant_args_ = quant_args;
   conv_quant_arg.real_multiplier_ = real_multiplier1;
@@ -254,15 +254,17 @@ TEST_F(TestConvolutionInt8, ConvTest1) {
   conv_param->conv_quant_arg_.quant_args_[0][0].zp_ = input_zp;
   int ic4 = UP_DIV(in_channel, C4NUM);
   int oc4 = UP_DIV(out_channel, C4NUM);
+  int kernel_plane = k_h * k_w;
+  int plane_c4 = UP_DIV(kernel_plane, C4NUM);
 
   // init weight
   auto weight_data = reinterpret_cast<uint8_t *>(malloc(4));
   std::vector<uint8_t> uint_weight = {0, 255, 88, 102};
   memcpy(weight_data, uint_weight.data(), 4);
   int32_t weight_sum[out_channel];
-  for (int i = 0; i < out_channel; i++) weight_sum[i] = filter_zp * ic4 * C4NUM * k_h * k_w;
-  auto packed_weight = reinterpret_cast<int8_t *>(malloc(k_h * k_w * ic4 * C4NUM * oc4 * C4NUM));
-  memset(packed_weight, (int8_t)filter_zp, k_h * k_w * ic4 * C4NUM * oc4 * C4NUM);
+  for (int i = 0; i < out_channel; i++) weight_sum[i] = 0;
+  auto packed_weight = reinterpret_cast<int8_t *>(malloc(plane_c4 * C4NUM * ic4 * C4NUM * oc4 * C4NUM));
+  memset(packed_weight, 0, plane_c4 * C4NUM * ic4 * C4NUM * oc4 * C4NUM);
   PackWeightInt8(weight_data, conv_param, packed_weight, weight_sum);
 
   // init bias
@@ -275,14 +277,10 @@ TEST_F(TestConvolutionInt8, ConvTest1) {
 
   // init tmp buffer
   int thread_count = 1;
-  int tile_n = 24;
+  int tile_n = 4;
   int output_count = conv_param->output_h_ * conv_param->output_w_;
   int output_tile_count = UP_DIV(output_count, tile_n);
-
-  int inchannel_block = C4NUM;
-  int channel_block = UP_DIV(conv_param->input_channel_, inchannel_block);
-  int kernel_plane = conv_param->kernel_h_ * conv_param->kernel_w_;
-  int unit_size = kernel_plane * channel_block * inchannel_block;
+  int unit_size = plane_c4 * C4NUM * ic4 * C4NUM;
   int packed_input_size = output_tile_count * tile_n * unit_size;
 
   auto packed_input = reinterpret_cast<int8_t *>(malloc(conv_param->input_batch_ * packed_input_size));
@@ -293,7 +291,7 @@ TEST_F(TestConvolutionInt8, ConvTest1) {
   auto tmp_dst = reinterpret_cast<int32_t *>(malloc(tmp_dst_size));
   memset(tmp_dst, 0, tmp_dst_size);
 
-  auto tmp_out = reinterpret_cast<uint8_t *>(malloc(tile_n * conv_param->output_channel_));
+  auto tmp_out = reinterpret_cast<uint8_t *>(malloc(thread_count * tile_n * conv_param->output_channel_));
 
   // input
   auto input_data = reinterpret_cast<uint8_t *>(malloc(16 * 4));
@@ -345,7 +343,110 @@ TEST_F(TestConvolutionInt8, ConvTest1) {
   MS_LOG(INFO) << "TestConvolutionInt8 Conv Test1 passed";
 }
 
-TEST_F(TestConvolutionInt8, ConvTest2) {
+TEST_F(TestConvolutionInt8, ConvOptTest1) {
+  auto conv_param = new ConvParameter();
+  InitConvParamInt8(conv_param);
+
+  int k_h = conv_param->kernel_h_;
+  int k_w = conv_param->kernel_w_;
+  int in_channel = conv_param->input_channel_;
+  int out_channel = conv_param->output_channel_;
+  int32_t filter_zp = conv_param->conv_quant_arg_.quant_args_[1][0].zp_ - 128;
+  int32_t input_zp = conv_param->conv_quant_arg_.quant_args_[0][0].zp_ - 128;
+  conv_param->conv_quant_arg_.quant_args_[1][0].zp_ = filter_zp;
+  conv_param->conv_quant_arg_.quant_args_[0][0].zp_ = input_zp;
+  int ic4 = UP_DIV(in_channel, C4NUM);
+  int oc4 = UP_DIV(out_channel, C4NUM);
+
+  // init weight
+  auto weight_data = reinterpret_cast<uint8_t *>(malloc(4));
+  std::vector<uint8_t> uint_weight = {0, 255, 88, 102};
+  memcpy(weight_data, uint_weight.data(), 4);
+  int32_t weight_sum[out_channel];
+  for (int i = 0; i < out_channel; i++) weight_sum[i] = filter_zp * ic4 * C4NUM * k_h * k_w;
+  auto packed_weight = reinterpret_cast<int8_t *>(malloc(k_h * k_w * ic4 * C4NUM * oc4 * C4NUM));
+  memset(packed_weight, (int8_t)filter_zp, k_h * k_w * ic4 * C4NUM * oc4 * C4NUM);
+  PackWeightInt8Opt(weight_data, conv_param, packed_weight, weight_sum);
+
+  // init bias
+  auto bias_data = reinterpret_cast<int32_t *>(malloc(UP_DIV(conv_param->output_channel_, 4) * 4 * sizeof(int32_t)));
+  memset(bias_data, 0, UP_DIV(conv_param->output_channel_, 4) * 4 * sizeof(int32_t));
+  int c4_kernel_plane_size = k_h * k_w * ic4 * C4NUM;
+  for (int i = 0; i < out_channel; i++) {
+    bias_data[i] += filter_zp * input_zp * c4_kernel_plane_size - weight_sum[i] * input_zp;
+  }
+
+  // init tmp buffer
+  int thread_count = 1;
+  int tile_n = 24;
+  int output_count = conv_param->output_h_ * conv_param->output_w_;
+  int output_tile_count = UP_DIV(output_count, tile_n);
+  int kernel_plane = conv_param->kernel_h_ * conv_param->kernel_w_;
+  int unit_size = kernel_plane * ic4 * C4NUM;
+  int packed_input_size = output_tile_count * tile_n * unit_size;
+
+  auto packed_input = reinterpret_cast<int8_t *>(malloc(conv_param->input_batch_ * packed_input_size));
+  memset(packed_input, 0, conv_param->input_batch_ * packed_input_size);
+  auto input_sum = reinterpret_cast<int32_t *>(malloc(tile_n * thread_count * sizeof(int32_t)));
+  memset(input_sum, 0, tile_n * thread_count * sizeof(int32_t));
+  size_t tmp_dst_size = thread_count * tile_n * conv_param->output_channel_ * sizeof(int32_t);
+  auto tmp_dst = reinterpret_cast<int32_t *>(malloc(tmp_dst_size));
+  memset(tmp_dst, 0, tmp_dst_size);
+
+  auto tmp_out = reinterpret_cast<uint8_t *>(malloc(thread_count * tile_n * conv_param->output_channel_));
+
+  // input
+  auto input_data = reinterpret_cast<uint8_t *>(malloc(16 * 4));
+  std::vector<uint8_t> in_data = {78, 0, 0,   0, 146, 0, 0,   0, 142, 0, 0,   0, 169, 0, 0,   0, 215, 0, 0,  0, 214, 0,
+                                  0,  0, 100, 0, 0,   0, 225, 0, 0,   0, 186, 0, 0,   0, 255, 0, 0,   0, 82, 0, 0,   0,
+                                  50, 0, 0,   0, 48,  0, 0,   0, 125, 0, 0,   0, 255, 0, 0,   0, 232, 0, 0,  0};
+  memcpy(input_data, in_data.data(), 16 * 4);
+
+  size_t output_data_size =
+    conv_param->output_batch_ * conv_param->output_channel_ * conv_param->output_h_ * conv_param->output_w_;
+  auto output_data = new uint8_t[output_data_size];
+
+  // runtime part
+  printf("Calculating runtime cost...\n");
+  uint64_t time_avg = 0;
+  auto time_start = mindspore::lite::GetTimeUs();
+  ConvInt8Opt(input_data, packed_input, packed_weight, bias_data, tmp_dst, tmp_out, output_data, input_sum, 0,
+              conv_param);
+  auto time_end = mindspore::lite::GetTimeUs();
+  auto cost = time_end - time_start;
+  time_avg += cost;
+  printf("single thread running time : %f ms\n", time_avg / 1000.0f);
+
+  int bias = 0;
+  std::vector<uint8_t> ground_truth = {167, 119, 157, 173, 45, 212, 209, 23, 74};
+  std::cout << "==================output data=================" << std::endl;
+  for (int i = 0; i < output_data_size; i++) {
+    std::cout << (int)output_data[i] << " ,";
+    bias += output_data[i] - ground_truth[i];
+  }
+  std::cout << std::endl;
+
+  if (bias != 0) {
+    std::cout << "result is not correct !!" << std::endl;
+  } else {
+    std::cout << "TestConvolutionInt8 Conv passed !!" << std::endl;
+  }
+
+  FreeQuantArgs(conv_param);
+  free(packed_input);
+  free(tmp_dst);
+  free(tmp_out);
+  free(input_sum);
+  free(packed_weight);
+  free(bias_data);
+  delete conv_param;
+  delete input_data;
+  delete weight_data;
+  delete[] output_data;
+  MS_LOG(INFO) << "TestConvolutionInt8 ConvOpt Test1 passed";
+}
+
+TEST_F(TestConvolutionInt8, ConvOptTest2) {
   auto conv_param = new ConvParameter();
   InitConvParamInt83x3Test2(conv_param);
 
@@ -371,7 +472,7 @@ TEST_F(TestConvolutionInt8, ConvTest2) {
   for (int i = 0; i < out_channel; i++) weight_sum[i] = filter_zp * ic4 * C4NUM * k_h * k_w;
   auto packed_weight = reinterpret_cast<int8_t *>(malloc(k_h * k_w * ic4 * C4NUM * oc4 * C4NUM));
   memset(packed_weight, (int8_t)filter_zp, k_h * k_w * ic4 * C4NUM * oc4 * C4NUM);
-  PackWeightInt8(weight_data, conv_param, packed_weight, weight_sum);
+  PackWeightInt8Opt(weight_data, conv_param, packed_weight, weight_sum);
 
   // init bias
   size_t bias_size;
@@ -423,15 +524,15 @@ TEST_F(TestConvolutionInt8, ConvTest2) {
 
   // warm up
   for (int i = 0; i < 3; i++) {
-    ConvInt8(new_input_data, packed_input, packed_weight, bias_data, tmp_dst, tmp_out, output_data, input_sum, 0,
-             conv_param);
+    ConvInt8Opt(new_input_data, packed_input, packed_weight, bias_data, tmp_dst, tmp_out, output_data, input_sum, 0,
+                conv_param);
   }
 
   int loop_count = 100;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
-    ConvInt8(new_input_data, packed_input, packed_weight, bias_data, tmp_dst, tmp_out, output_data, input_sum, 0,
-             conv_param);
+    ConvInt8Opt(new_input_data, packed_input, packed_weight, bias_data, tmp_dst, tmp_out, output_data, input_sum, 0,
+                conv_param);
   }
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;

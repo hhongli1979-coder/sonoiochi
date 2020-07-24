@@ -44,7 +44,7 @@ class ConvolutionWinogradCPUKernel : public ConvolutionBaseCPUKernel {
   int InitWeightBias();
   int MallocFilterMatrix();
   int InitTmpBuffer();
-  void ConfigInputOutput();
+  int ConfigInputOutput();
 
  private:
   int kernel_unit_;

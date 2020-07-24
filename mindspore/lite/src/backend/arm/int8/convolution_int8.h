@@ -35,11 +35,21 @@ class ConvolutionInt8CPUKernel : public ConvolutionBaseCPUKernel {
                            const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
       : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx) {}
   ~ConvolutionInt8CPUKernel() override {
-    free(packed_weight_);
-    free(packed_input_);
-    free(input_sum_);
-    free(tmp_dst_);
-    free(tmp_out_);
+    if (packed_weight_ != nullptr) {
+      free(packed_weight_);
+    }
+    if (packed_input_ != nullptr) {
+      free(packed_input_);
+    }
+    if (input_sum_ != nullptr) {
+      free(input_sum_);
+    }
+    if (tmp_dst_ != nullptr) {
+      free(tmp_dst_);
+    }
+    if (tmp_out_ != nullptr) {
+      free(tmp_out_);
+    }
   };
 
   int Init() override;
@@ -47,17 +57,20 @@ class ConvolutionInt8CPUKernel : public ConvolutionBaseCPUKernel {
   int Run() override;
   int RunImpl(int task_id);
   void CheckSupportOptimize();
+  int InitOpt();
+  int InitWeightBiasOpt();
+  int InitTmpBufferOpt();
   int InitWeightBias();
   int InitTmpBuffer();
   void ConfigInputOutput();
 
  private:
   bool support_optimize_ = true;
-  int8_t *packed_weight_;
-  int8_t *packed_input_;
-  int32_t *input_sum_;
-  int32_t *tmp_dst_;
-  uint8_t *tmp_out_;
+  int8_t *packed_weight_ = nullptr;
+  int8_t *packed_input_ = nullptr;
+  int32_t *input_sum_ = nullptr;
+  int32_t *tmp_dst_ = nullptr;
+  uint8_t *tmp_out_ = nullptr;
   GEMM_FUNC gemm_func_ = nullptr;
 };
 }  // namespace mindspore::kernel

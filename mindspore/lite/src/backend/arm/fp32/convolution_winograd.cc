@@ -156,8 +156,8 @@ int ConvolutionWinogradCPUKernel::InitTmpBuffer() {
   int channel_out = conv_param_->output_channel_;
   int output_h = conv_param_->output_h_;
   int output_w = conv_param_->output_w_;
-  int ic4 = UP_DIV(channel_in, BLOCK);
-  int oc4 = UP_DIV(channel_out, BLOCK);
+  int ic4 = UP_DIV(channel_in, C4NUM);
+  int oc4 = UP_DIV(channel_out, C4NUM);
 
   size_t tile_buffer_size = thread_count_ * TILE_NUM * input_unit_ * input_unit_ * ic4 * C4NUM * sizeof(float);
   trans_input_ = reinterpret_cast<float *>(malloc(tile_buffer_size));
@@ -206,19 +206,28 @@ int ConvolutionWinogradCPUKernel::InitTmpBuffer() {
   return RET_OK;
 }
 
-void ConvolutionWinogradCPUKernel::ConfigInputOutput() {
+int ConvolutionWinogradCPUKernel::ConfigInputOutput() {
   auto input_tensor = inputs_.at(kInputIndex);
   auto ret = CheckLayout(input_tensor);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Check layout failed.";
-    return;
+    return RET_ERROR;
   }
   auto output_tensor = outputs_.at(kOutputIndex);
   output_tensor->SetFormat(schema::Format_NHWC);
 
   // choose input transformer function (4x4 unit or 8x8 unit)
   input_trans_func_ = GetInputTransFunc(input_unit_);
+  if (input_trans_func_ == nullptr) {
+    MS_LOG(ERROR) << "Get input_trans_func failed.";
+    return RET_ERROR;
+  }
   output_trans_func_ = GetOutputTransFunc(input_unit_, output_unit_);
+  if (output_trans_func_ == nullptr) {
+    MS_LOG(ERROR) << "Get output_trans_func_ failed.";
+    return RET_ERROR;
+  }
+  return RET_OK;
 }
 
 int ConvolutionWinogradCPUKernel::Init() {
@@ -243,7 +252,11 @@ int ConvolutionWinogradCPUKernel::Init() {
     MS_LOG(ERROR) << "Init tmp buffer failed.";
     return RET_ERROR;
   }
-  ConfigInputOutput();
+  ret = ConfigInputOutput();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "ConfigInputOutput failed.";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
@@ -279,7 +292,11 @@ int ConvolutionWinogradCPUKernel::ReSize() {
     MS_LOG(ERROR) << "Init tmp buffer failed.";
     return RET_ERROR;
   }
-  ConfigInputOutput();
+  ret = ConfigInputOutput();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "ConfigInputOutput failed.";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 

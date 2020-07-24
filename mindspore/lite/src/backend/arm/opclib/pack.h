@@ -51,6 +51,9 @@ void Im2ColPackUnitFp32(const float *input_data, ConvParameter *conv_param, floa
                         int block_index);
 
 void Im2ColPackUnitInt8(const uint8_t *input_data, int8_t *packed_input, int real_cal_num, int block_index,
+                           int32_t *input_sum, ConvParameter *conv_param);
+
+void Im2ColPackUnitInt8Opt(const uint8_t *input_data, int8_t *packed_input, int real_cal_num, int block_index,
                         int32_t *input_sum, ConvParameter *conv_param);
 
 void Conv1x1InputPackFp32(const float *src, float *dst, ConvParameter *conv_param);
@@ -64,6 +67,8 @@ void PackInputToC8Int8(const uint8_t *input_data, int16_t *packed_input, ConvPar
 void PackWeightFp32(float *weight_data, ConvParameter *conv_param, float *packed_weight);
 
 void PackWeightInt8(uint8_t *weight_data, ConvParameter *conv_param, int8_t *packed_weight, int32_t *weight_sum);
+
+void PackWeightInt8Opt(uint8_t *weight_data, ConvParameter *conv_param, int8_t *packed_weight, int32_t *weight_sum);
 
 void PackWeightToC8Int8(const uint8_t *origin_weight_data, int16_t *packed_weight_data, ConvParameter *conv_param);
 
