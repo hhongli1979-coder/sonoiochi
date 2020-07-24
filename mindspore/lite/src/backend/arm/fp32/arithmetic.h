@@ -49,8 +49,8 @@ class ArithmeticCPUKernel : public LiteKernel {
 
  public:
   ArithmeticCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                               const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {
+                      const std::vector<tensor::Tensor *> &outputs, const lite::Context *ctx)
+      : LiteKernel(parameter, inputs, outputs), thread_count_(ctx->threadNum) {
     switch (parameter->type_) {
       case PrimitiveType_Mul:
         arithmetic_run_ = ElementMul;
@@ -127,13 +127,17 @@ class ArithmeticCPUKernel : public LiteKernel {
     }
     arithmeticParameter_ = reinterpret_cast<ArithmeticParameter *>(parameter);
   }
-  ~ArithmeticCPUKernel() override = default;
+  ~ArithmeticCPUKernel() override;
 
   int Init() override;
   int ReSize() override;
   int Run() override;
+  int DoArithmetic(int task_id);
 
  private:
+  int thread_count_;
+  float *tile_data0_ = nullptr;
+  float *tile_data1_ = nullptr;
   ArithmeticParameter *arithmeticParameter_;
   ArithmeticRun arithmetic_run_;
   ArithmeticBroadcastRun arithmetic_broadcast_run_;

@@ -14,11 +14,12 @@
  * limitations under the License.
  */
 
+#include "src/backend/arm/fp32/arithmetic.h"
+#include "src/backend/arm/int8/add_int8.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
-#include "src/backend/arm/fp32/arithmetic.h"
+#include "src/runtime/runtime_api.h"
 #include "include/errorcode.h"
-#include "src/backend/arm/int8/add_int8.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -27,16 +28,34 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Eltwise;
 
 namespace mindspore::kernel {
-namespace {
-constexpr int kArithOpInputNum = 2;
-constexpr int kArithOpOutputNum = 1;
-}  // namespace
 
-int ArithmeticCPUKernel::Init() { return RET_OK; }
+ArithmeticCPUKernel::~ArithmeticCPUKernel() {
+  if (tile_data0_ != nullptr) {
+    free(tile_data0_);
+    tile_data0_ = nullptr;
+  }
+  if (tile_data1_ != nullptr) {
+    free(tile_data1_);
+    tile_data1_ = nullptr;
+  }
+}
+int ArithmeticCPUKernel::Init() {
+  auto input_data0 = reinterpret_cast<float *>(inputs_[0]->Data());
+  auto input_data1 = reinterpret_cast<float *>(inputs_[1]->Data());
+  auto output_data = reinterpret_cast<float *>(outputs_[0]->Data());
+  auto element_num = outputs_[0]->ElementsNum();
+
+  // TODO alloc from alloctor
+  tile_data0_ = new float[element_num];
+  tile_data1_ = new float[element_num];
+
+  TileDimensions(input_data0, input_data1, tile_data0_, tile_data1_, arithmeticParameter_);
+  return RET_OK;
+}
 
 int ArithmeticCPUKernel::ReSize() { return RET_OK; }
 
-int ArithmeticCPUKernel::Run() {
+int ArithmeticCPUKernel::DoArithmetic(int task_id) {
   auto input0_data = reinterpret_cast<float *>(inputs_[0]->Data());
   auto input1_data1 = reinterpret_cast<float *>(inputs_[1]->Data());
   auto output_data = reinterpret_cast<float *>(outputs_[0]->Data());
@@ -46,20 +65,44 @@ int ArithmeticCPUKernel::Run() {
       MS_LOG(ERROR) << "broadcasting_run function is nullptr!";
       return RET_ERROR;
     }
-    // todo alloc from alloctor
-    auto tile_data0 = new float[element_num];
-    auto tile_data1 = new float[element_num];
-    int ret = arithmetic_broadcast_run_(input0_data, input1_data1, tile_data0, tile_data1, output_data, element_num,
-                                        arithmeticParameter_);
-    delete[] tile_data0;
-    delete[] tile_data1;
-    if (ret != 0) {
+
+    MS_ASSERT(thread_count_ != 0);
+    int stride = UP_DIV(element_num, thread_count_);
+    int count = MSMIN(stride, element_num - stride * task_id);
+
+    int error_code = arithmetic_run_(tile_data0_ + stride * task_id, tile_data1_ + stride * task_id,
+                                     output_data + stride * task_id, count);
+
+    if (error_code != RET_OK) {
       return RET_ERROR;
     }
   } else if (arithmetic_run_ != nullptr) {
-    if (arithmetic_run_(input0_data, input1_data1, output_data, element_num) != 0) {
+    int error_code = arithmetic_run_(input0_data, input1_data1, output_data, element_num);
+    if (error_code != RET_OK) {
       return RET_ERROR;
     }
+  } else {
+    MS_LOG(ERROR) << "arithmetic_run function is nullptr!";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int ArithmeticsRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
+  auto arithmetic_kernel = (ArithmeticCPUKernel *)cdata;
+  auto error_code = arithmetic_kernel->DoArithmetic(task_id);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "ArithmeticsRun error task_id[" << task_id << "] error_code[" << error_code << "]";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int ArithmeticCPUKernel::Run() {
+  int error_code = LiteBackendParallelLaunch(ArithmeticsRun, this, thread_count_);
+  if (error_code != RET_OK) {
+    MS_LOG(ERROR) << "Arithmetic function error error_code[" << error_code << "]";
+    return RET_ERROR;
   }
   return RET_OK;
 }
@@ -73,7 +116,7 @@ kernel::LiteKernel *CpuArithmeticFp32KernelCreator(const std::vector<tensor::Ten
   kernel::LiteKernel *kernel = nullptr;
   switch (data_type) {
     case kNumberTypeFloat32:
-      kernel = new (std::nothrow) ArithmeticCPUKernel(parameter, inputs, outputs);
+      kernel = new (std::nothrow) ArithmeticCPUKernel(parameter, inputs, outputs, ctx);
       break;
     case kNumberTypeInt8:
       if (desc.type == schema::PrimitiveType_Add) {
