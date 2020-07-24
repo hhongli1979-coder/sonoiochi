@@ -17,6 +17,11 @@
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP16_CONV_FP16_H_
 
 #ifdef ENABLE_FP16
+#include <arm_neon.h>
+#endif
+#include "src/backend/arm/opclib/conv_parameter.h"
+
+#ifdef ENABLE_FP16
 #ifndef ENABLE_NEON
 void IndirectGemmFp16_16x8(float16_t *output, float16_t *input, float16_t *weight, float16_t *bias, size_t step,
                            size_t ic4, size_t oc8, size_t offset, size_t mode, size_t writeC4, size_t relu,

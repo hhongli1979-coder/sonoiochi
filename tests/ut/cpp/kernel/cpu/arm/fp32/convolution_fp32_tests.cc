@@ -121,6 +121,33 @@ void InitConvParamWinograd(ConvParameter *conv_param) {
   conv_param->thread_num_ = 1;
 }
 
+void InitConvParamWinograd2(ConvParameter *conv_param) {
+  conv_param->input_batch_ = 1;
+  conv_param->input_h_ = 28;
+  conv_param->input_w_ = 28;
+  conv_param->input_channel_ = 3;
+
+  conv_param->output_batch_ = 1;
+  conv_param->output_h_ = 28;
+  conv_param->output_w_ = 28;
+  conv_param->output_channel_ = 32;
+
+  conv_param->kernel_h_ = 3;
+  conv_param->kernel_w_ = 3;
+
+  conv_param->stride_h_ = 1;
+  conv_param->stride_w_ = 1;
+
+  conv_param->dilation_h_ = 1;
+  conv_param->dilation_w_ = 1;
+
+  conv_param->pad_h_ = 1;
+  conv_param->pad_w_ = 1;
+  conv_param->is_relu_ = false;
+  conv_param->is_relu6_ = false;
+  conv_param->thread_num_ = 1;
+}
+
 TEST_F(TestConvolutionFp32, ConvTest1) {
   // prepare stage
   auto conv_param = new ConvParameter();
@@ -317,6 +344,12 @@ TEST_F(TestConvolutionFp32, Conv3x3Test1) {
   auto tmp_out = (float *)malloc(tmp_out_size);
   memset(tmp_out, 0, tmp_out_size);
 
+  float *tmp_buffer_list[4];
+  tmp_buffer_list[0] = tile_buffer;
+  tmp_buffer_list[1] = block_unit_buffer;
+  tmp_buffer_list[2] = tmp_dst_buffer;
+  tmp_buffer_list[3] = tmp_out;
+
   // weight
   size_t weight_size;
   std::string weight_path = "./test_data/conv/convfp32_weight_32_3_3_3.bin";
@@ -354,25 +387,18 @@ TEST_F(TestConvolutionFp32, Conv3x3Test1) {
   uint64_t time_avg = 0;
   // warm up loop
   for (int i = 0; i < 3; i++) {
-    Conv3x3Fp32(new_input_data, transformed_weight_data, bias_data, tmp_out, tile_buffer, block_unit_buffer,
-                tmp_dst_buffer, 0, conv_param);
+    Conv3x3Fp32(new_input_data, transformed_weight_data, bias_data, output_data, tmp_buffer_list, 0, conv_param);
   }
 
   int loop_count = 100;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
-    Conv3x3Fp32(new_input_data, transformed_weight_data, bias_data, tmp_out, tile_buffer, block_unit_buffer,
-                tmp_dst_buffer, 0, conv_param);
+    Conv3x3Fp32(new_input_data, transformed_weight_data, bias_data, output_data, tmp_buffer_list, 0, conv_param);
   }
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;
   time_avg = cost / loop_count;
   printf("single thread running time : %f ms\n", time_avg / 1000.0f);
-
-  for (int batch = 0; batch < output_batch; batch++) {
-    int batch_size = batch * conv_param->output_channel_ * output_h * output_w;
-    C4UnpackToHwcFp32(tmp_out, output_data, conv_param->output_channel_, output_h, output_w);
-  }
 
   printf("==================output data=================\n");
   for (int i = 0; i < 20; i++) {
@@ -427,6 +453,12 @@ TEST_F(TestConvolutionFp32, Conv3x3Test2) {
   auto tmp_out = (float *)malloc(tmp_out_size);
   memset(tmp_out, 0, tmp_out_size);
 
+  float *tmp_buffer_list[4];
+  tmp_buffer_list[0] = tile_buffer;
+  tmp_buffer_list[1] = block_unit_buffer;
+  tmp_buffer_list[2] = tmp_dst_buffer;
+  tmp_buffer_list[3] = tmp_out;
+
   // weight
   size_t weight_size;
   std::string weight_path = "./test_data/conv/convfp32_weight_32_3_3_32.bin";
@@ -454,25 +486,18 @@ TEST_F(TestConvolutionFp32, Conv3x3Test2) {
   uint64_t time_avg = 0;
   // warm up loop
   for (int i = 0; i < 3; i++) {
-    Conv3x3Fp32(input_data, transformed_weight_data, bias_data, tmp_out, tile_buffer, block_unit_buffer, tmp_dst_buffer,
-                0, conv_param);
+    Conv3x3Fp32(input_data, transformed_weight_data, bias_data, output_data, tmp_buffer_list, 0, conv_param);
   }
 
   int loop_count = 100;
   auto time_start = mindspore::lite::GetTimeUs();
   for (int i = 0; i < loop_count; i++) {
-    Conv3x3Fp32(input_data, transformed_weight_data, bias_data, tmp_out, tile_buffer, block_unit_buffer, tmp_dst_buffer,
-                0, conv_param);
+    Conv3x3Fp32(input_data, transformed_weight_data, bias_data, output_data, tmp_buffer_list, 0, conv_param);
   }
   auto time_end = mindspore::lite::GetTimeUs();
   auto cost = time_end - time_start;
   time_avg = cost / loop_count;
   printf("single thread running time : %f ms\n", time_avg / 1000.0f);
-
-  for (int batch = 0; batch < output_batch; batch++) {
-    int batch_size = batch * conv_param->output_channel_ * output_h * output_w;
-    C4UnpackToHwcFp32(tmp_out, output_data, conv_param->output_channel_, output_h, output_w);
-  }
 
   printf("==================output data=================\n");
   for (int i = 0; i < 20; i++) {
@@ -496,7 +521,7 @@ TEST_F(TestConvolutionFp32, Conv3x3Test2) {
   MS_LOG(INFO) << "TestConvolutionFp32 Conv3x3 Test2 passed";
 }
 
-TEST_F(TestConvolutionFp32, ConvWinogradNode) {
+TEST_F(TestConvolutionFp32, ConvWinogradTest1) {
   MS_LOG(INFO) << "create ConvParameter";
   auto param = new ConvParameter();
   InitConvParamWinograd(param);
@@ -548,9 +573,31 @@ TEST_F(TestConvolutionFp32, ConvWinogradNode) {
   conv_kernel->Init();
 
   MS_LOG(INFO) << "conv_kernel->Run()";
-  conv_kernel->Run();
+  // runtime part
+  printf("Calculating runtime cost...\n");
+  uint64_t time_avg = 0;
+  // warm up
+  for (int j = 0; j < 3; ++j) {
+    conv_kernel->Run();
+  }
+
+  auto time_start = mindspore::lite::GetTimeUs();
+  int loop_count = 100;
+  for (int k = 0; k < loop_count; ++k) {
+    conv_kernel->Run();
+  }
+  auto time_end = mindspore::lite::GetTimeUs();
+  auto cost = time_end - time_start;
+  time_avg = cost / loop_count;
+  printf("single thread running time : %f ms\n", time_avg / 1000.0f);
+
   auto *outData = reinterpret_cast<float *>(output_tensor->Data());
   ASSERT_NE(nullptr, outData);
+  std::cout << "============out data===========" << std::endl;
+  for (int i = 0; i < 50; i++) {
+    std::cout << outData[i] << ", ";
+  }
+  std::cout << std::endl;
 
   auto buf = new char *[1];
   size_t output_size;
@@ -568,7 +615,110 @@ TEST_F(TestConvolutionFp32, ConvWinogradNode) {
   for (size_t i = 0; i < output_tensor->ElementsNum(); i++) {
     ASSERT_LE(fabs(output_data[i] - outData[i]), 0.0001);
   }
-  MS_LOG(INFO) << "Convolution Winograd Node Test Passed";
+  MS_LOG(INFO) << "Convolution Winograd Test1 Passed";
+  delete conv_kernel;
+  delete param;
+  delete input_tensor;
+  delete weight_tensor;
+  delete bias_tensor;
+  delete output_tensor;
+}
+
+TEST_F(TestConvolutionFp32, ConvWinogradTest2) {
+  MS_LOG(INFO) << "create ConvParameter";
+  auto param = new ConvParameter();
+  InitConvParamWinograd(param);
+
+  MS_LOG(INFO) << "create Tensors";
+  std::vector<int> input_shape = {param->input_batch_, param->input_h_, param->input_w_, param->input_channel_};
+  std::vector<int> weight_shape = {param->output_channel_, param->kernel_h_, param->kernel_w_, param->input_channel_};
+  std::vector<int> bias_shape = {param->output_channel_};
+  std::vector<int> output_shape = {param->output_batch_, param->output_h_, param->output_w_, param->output_channel_};
+  auto data_type = kNumberTypeFloat32;
+  auto tensorType = schema::NodeType_ValueNode;
+  auto input_tensor = new tensor::Tensor(data_type, input_shape, schema::Format_NHWC, tensorType);
+  auto weight_tensor = new tensor::Tensor(data_type, weight_shape, schema::Format_NHWC, tensorType);
+  auto bias_tensor = new tensor::Tensor(data_type, bias_shape, schema::Format_NHWC, tensorType);
+  auto output_tensor = new tensor::Tensor(data_type, output_shape, schema::Format_NHWC, tensorType);
+  input_tensor->MallocData();
+  weight_tensor->MallocData();
+  bias_tensor->MallocData();
+  output_tensor->MallocData();
+  MS_LOG(INFO) << "initialize data";
+  std::vector<std::pair<tensor::Tensor *, std::string>> tensor_file_map = {
+    {input_tensor, "./test_data/conv/convfp32_input_1_128_128_24.bin"},
+    {weight_tensor, "./test_data/conv/convfp32_weight_24_3_3_24.bin"}};
+  for (auto &item : tensor_file_map) {
+    auto tensor = item.first;
+    auto file = item.second;
+    size_t size = tensor->Size();
+    if (file.empty()) {
+      memset(tensor->Data(), 0x00, size);
+    } else {
+      auto data = reinterpret_cast<float *>(mindspore::lite::ReadFile(file.c_str(), &size));
+      memcpy(tensor->Data(), data, size);
+    }
+  }
+
+  const std::vector<tensor::Tensor *> inputs{input_tensor, weight_tensor};
+  const std::vector<tensor::Tensor *> outputs{output_tensor};
+
+  lite::Context ctx;
+  ctx.cpuBindMode = lite::NO_BIND;
+  ctx.deviceCtx.type = lite::DT_CPU;
+  ctx.threadNum = 4;
+  ctx.allocator = std::make_shared<lite::DefaultAllocator>();
+  const lite::Context ctx2 = (const lite::Context)ctx;
+
+  MS_LOG(INFO) << "create Cpu Kernel";
+  auto conv_kernel =
+    new kernel::ConvolutionWinogradCPUKernel(reinterpret_cast<OpParameter *>(param), inputs, outputs, &ctx2, 7);
+  conv_kernel->Init();
+
+  MS_LOG(INFO) << "conv_kernel->Run()";
+  // runtime part
+  printf("Calculating runtime cost...\n");
+  uint64_t time_avg = 0;
+  // warm up
+//  for (int j = 0; j < 3; ++j) {
+    conv_kernel->Run();
+//  }
+
+//  auto time_start = mindspore::lite::GetTimeUs();
+//  int loop_count = 100;
+//  for (int k = 0; k < loop_count; ++k) {
+//    conv_kernel->Run();
+//  }
+//  auto time_end = mindspore::lite::GetTimeUs();
+//  auto cost = time_end - time_start;
+//  time_avg = cost / loop_count;
+//  printf("single thread running time : %f ms\n", time_avg / 1000.0f);
+
+  auto *outData = reinterpret_cast<float *>(output_tensor->Data());
+  ASSERT_NE(nullptr, outData);
+
+  auto buf = new char *[1];
+  size_t output_size;
+  std::string output_path = "./test_data/conv/convfp32_out_1_127_127_24.bin";
+  ReadFile(output_path.c_str(), &output_size, buf);
+  ASSERT_NE(nullptr, buf[0]);
+  auto output_data = reinterpret_cast<float *>(buf[0]);
+  ASSERT_NE(nullptr, output_data);
+  std::cout << "============out data===========" << std::endl;
+  for (int i = 0; i < 50; i++) {
+    std::cout << outData[i] << ", ";
+  }
+  std::cout << std::endl;
+
+  std::string out_save_path = "./test_data/conv/winograd_out.bin";
+  lite::CompareOutput(outData, output_path);
+  //  lite::WriteToBin(out_save_path, outData, output_size);
+  //===================================================
+  ASSERT_EQ(output_size, output_tensor->Size());
+  //  for (size_t i = 0; i < output_tensor->ElementsNum(); i++) {
+  //    ASSERT_LE(fabs(output_data[i] - outData[i]), 0.0001);
+  //  }
+  MS_LOG(INFO) << "Convolution Winograd Test2 Passed";
   delete conv_kernel;
   delete param;
   delete input_tensor;

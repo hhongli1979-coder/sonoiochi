@@ -64,11 +64,6 @@ void WinogradInputTransform(const float *input_data, float *trans_input, float *
 #endif
         }
       }
-      //      printf("trans input tmp data:\n");
-      //      for (int i = 0; i < input_unit * input_unit * C4NUM; i++) {
-      //        printf("%f, ", tmp_data[i]);
-      //      }
-      //      printf("\n");
       // input transform
       int dst_ic4_offset = dst_plane_offset + ic * TILE_NUM * C4NUM;
       size_t dst_step = ic4 * C4NUM * TILE_NUM;

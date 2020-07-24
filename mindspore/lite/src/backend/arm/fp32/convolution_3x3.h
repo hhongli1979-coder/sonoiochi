@@ -34,6 +34,7 @@ class Convolution3x3CPUKernel : public ConvolutionBaseCPUKernel {
     free(tile_buffer_);
     free(block_unit_buffer_);
     free(tmp_dst_buffer_);
+    free(nc4hw4_out_);
   };
 
   int Init() override;
@@ -49,6 +50,8 @@ class Convolution3x3CPUKernel : public ConvolutionBaseCPUKernel {
   float *tile_buffer_;
   float *block_unit_buffer_;
   float *tmp_dst_buffer_;
+  float *nc4hw4_out_;
+  TmpBufferAddress tmp_buffer_address_list_[4];
 };
 void ProcessFilter(float *origin_weight, float *dst_weight, ConvParameter *conv_param);
 }  // namespace mindspore::kernel

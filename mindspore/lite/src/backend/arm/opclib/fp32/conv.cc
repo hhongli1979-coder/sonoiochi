@@ -122,7 +122,6 @@ void ConvWinogardFp32(float *input_data, float *trans_weight, const float *bias_
     }
   }
   // get real output
-  // todo
   for (int batch = 0; batch < out_batch; batch++) {
     int batch_size = batch * out_channel * conv_param->output_h_ * conv_param->output_w_;
     for (int h = 0; h < conv_param->output_h_; h++) {
@@ -151,8 +150,7 @@ void ConvWinogardFp32(float *input_data, float *trans_weight, const float *bias_
 
 // fp32 conv3x3
 void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_data, float *output_data,
-                 float *tile_buffer, float *block_unit_buffer, float *tmp_dst_buffer, int task_id,
-                 ConvParameter *conv_param) {
+                 TmpBufferAddress *buffer_list, int task_id, ConvParameter *conv_param) {
   int thread_count = conv_param->thread_num_;
   int ic4 = UP_DIV(conv_param->input_channel_, C4NUM);
   int output_channel = conv_param->output_channel_;
@@ -164,6 +162,10 @@ void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_dat
   int input_unit_square = 4 * 4;
   bool is_relu = conv_param->is_relu_;
   bool is_relu6 = conv_param->is_relu6_;
+  float *tile_buffer = buffer_list[0];
+  float *block_unit_buffer = buffer_list[1];
+  float *tmp_dst_buffer = buffer_list[2];
+  float *nc4hw4_out = buffer_list[3];
 
   int input_batch = conv_param->input_batch_;
   for (int batch = 0; batch < input_batch; batch++) {
@@ -176,9 +178,10 @@ void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_dat
       IndirectGemmFp32_8x8(tmp_dst_buffer, tile_buffer, transed_weight, nullptr, input_unit_square, ic4, oc4 * C4NUM,
                            oc4 * C4NUM * input_unit_square * sizeof(float), 1, 1, 0, 0);
 
-      Conv3x3Fp32OutputTransform(tmp_dst_buffer, output_data, bias_data, start_index, real_cal_num, out_w_block,
+      Conv3x3Fp32OutputTransform(tmp_dst_buffer, nc4hw4_out, bias_data, start_index, real_cal_num, out_w_block,
                                  conv_param);
     }
+    PackNC4HW4ToNHWCFp32(nc4hw4_out, output_data, 1, conv_param->output_h_ * conv_param->output_w_, output_channel);
   }
   int output_num = oc4 * C4NUM * conv_param->output_h_ * conv_param->output_w_ * conv_param->output_batch_;
   if (is_relu) {

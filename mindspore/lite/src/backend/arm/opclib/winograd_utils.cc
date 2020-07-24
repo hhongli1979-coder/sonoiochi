@@ -924,8 +924,8 @@ void InputTransform8x8Unit(const float *src_data, float *dst_data, int src_step,
     float m04 = 0.3f * (t01 - t02) + 1.33333333333333f * (t04 - t03) + 0.53333333333f * (t05 - t06);
     float m05 = 0.0333333333f * t01 + 0.02222222f * t02 - 0.1666666666f * t03 - 0.1111111111f * t04 + 0.1333333f * t05 +
                 0.0888888f * t06;
-    float m06 = 0.0333333333f * t01 + 0.02222222f * t02 - 0.1666666666f * t03 - 0.1111111111f * t04 + 0.1333333f * t05 +
-                0.0888888f * t06;
+    float m06 = -0.0333333333f * t01 + 0.02222222f * t02 + 0.1666666666f * t03 - 0.1111111111f * t04 -
+                0.1333333f * t05 + 0.0888888f * t06;
     float m07 = -0.5625f * t01 + 3.0625f * t03 - 3.5f * t05 + t07;
 
     float m10 = t10 - 5.444444444444444445125f * t12 + 6.222222222222222222223f * t14 - 1.77777777777777778f * t16;
@@ -937,8 +937,8 @@ void InputTransform8x8Unit(const float *src_data, float *dst_data, int src_step,
     float m14 = 0.3f * (t11 - t12) + 1.33333333333333f * (t14 - t13) + 0.53333333333f * (t15 - t16);
     float m15 = 0.0333333333f * t11 + 0.02222222f * t12 - 0.1666666666f * t13 - 0.1111111111f * t14 + 0.1333333f * t15 +
                 0.0888888f * t16;
-    float m16 = 0.0333333333f * t11 + 0.02222222f * t12 - 0.1666666666f * t13 - 0.1111111111f * t14 + 0.1333333f * t15 +
-                0.0888888f * t16;
+    float m16 = -0.0333333333f * t11 + 0.02222222f * t12 + 0.1666666666f * t13 - 0.1111111111f * t14 -
+                0.1333333f * t15 + 0.0888888f * t16;
     float m17 = -0.5625f * t11 + 3.0625f * t13 - 3.5f * t15 + t17;
 
     float m20 = t20 - 5.444444444444444445125f * t22 + 6.222222222222222222223f * t24 - 1.77777777777777778f * t26;
@@ -950,8 +950,8 @@ void InputTransform8x8Unit(const float *src_data, float *dst_data, int src_step,
     float m24 = 0.3f * (t21 - t22) + 1.33333333333333f * (t24 - t23) + 0.53333333333f * (t25 - t26);
     float m25 = 0.0333333333f * t21 + 0.02222222f * t22 - 0.1666666666f * t23 - 0.1111111111f * t24 + 0.1333333f * t25 +
                 0.0888888f * t26;
-    float m26 = 0.0333333333f * t21 + 0.02222222f * t22 - 0.1666666666f * t23 - 0.1111111111f * t24 + 0.1333333f * t25 +
-                0.0888888f * t26;
+    float m26 = -0.0333333333f * t21 + 0.02222222f * t22 + 0.1666666666f * t23 - 0.1111111111f * t24 -
+                0.1333333f * t25 + 0.0888888f * t26;
     float m27 = -0.5625f * t21 + 3.0625f * t23 - 3.5f * t25 + t27;
 
     float m30 = t30 - 5.444444444444444445125f * t32 + 6.222222222222222222223f * t34 - 1.77777777777777778f * t36;
@@ -963,8 +963,8 @@ void InputTransform8x8Unit(const float *src_data, float *dst_data, int src_step,
     float m34 = 0.3f * (t31 - t32) + 1.33333333333333f * (t34 - t33) + 0.53333333333f * (t35 - t36);
     float m35 = 0.0333333333f * t31 + 0.02222222f * t32 - 0.1666666666f * t33 - 0.1111111111f * t34 + 0.1333333f * t35 +
                 0.0888888f * t36;
-    float m36 = 0.0333333333f * t31 + 0.02222222f * t32 - 0.1666666666f * t33 - 0.1111111111f * t34 + 0.1333333f * t35 +
-                0.0888888f * t36;
+    float m36 = -0.0333333333f * t31 + 0.02222222f * t32 + 0.1666666666f * t33 - 0.1111111111f * t34 -
+                0.1333333f * t35 + 0.0888888f * t36;
     float m37 = -0.5625f * t31 + 3.0625f * t33 - 3.5f * t35 + t37;
 
     float m40 = t40 - 5.444444444444444445125f * t42 + 6.222222222222222222223f * t44 - 1.77777777777777778f * t46;
@@ -976,8 +976,8 @@ void InputTransform8x8Unit(const float *src_data, float *dst_data, int src_step,
     float m44 = 0.3f * (t41 - t42) + 1.33333333333333f * (t44 - t43) + 0.53333333333f * (t45 - t46);
     float m45 = 0.0333333333f * t41 + 0.02222222f * t42 - 0.1666666666f * t43 - 0.1111111111f * t44 + 0.1333333f * t45 +
                 0.0888888f * t46;
-    float m46 = 0.0333333333f * t41 + 0.02222222f * t42 - 0.1666666666f * t43 - 0.1111111111f * t44 + 0.1333333f * t45 +
-                0.0888888f * t46;
+    float m46 = -0.0333333333f * t41 + 0.02222222f * t42 + 0.1666666666f * t43 - 0.1111111111f * t44 -
+                0.1333333f * t45 + 0.0888888f * t46;
     float m47 = -0.5625f * t41 + 3.0625f * t43 - 3.5f * t45 + t47;
 
     float m50 = t50 - 5.444444444444444445125f * t52 + 6.222222222222222222223f * t54 - 1.77777777777777778f * t56;
@@ -989,8 +989,8 @@ void InputTransform8x8Unit(const float *src_data, float *dst_data, int src_step,
     float m54 = 0.3f * (t51 - t52) + 1.33333333333333f * (t54 - t53) + 0.53333333333f * (t55 - t56);
     float m55 = 0.0333333333f * t51 + 0.02222222f * t52 - 0.1666666666f * t53 - 0.1111111111f * t54 + 0.1333333f * t55 +
                 0.0888888f * t56;
-    float m56 = 0.0333333333f * t51 + 0.02222222f * t52 - 0.1666666666f * t53 - 0.1111111111f * t54 + 0.1333333f * t55 +
-                0.0888888f * t56;
+    float m56 = -0.0333333333f * t51 + 0.02222222f * t52 + 0.1666666666f * t53 - 0.1111111111f * t54 -
+                0.1333333f * t55 + 0.0888888f * t56;
     float m57 = -0.5625f * t51 + 3.0625f * t53 - 3.5f * t55 + t57;
 
     float m60 = t60 - 5.444444444444444445125f * t62 + 6.222222222222222222223f * t64 - 1.77777777777777778f * t66;
@@ -998,12 +998,12 @@ void InputTransform8x8Unit(const float *src_data, float *dst_data, int src_step,
                 0.66666666666666667f * t65 + 1.333333333333333f * t66;
     float m62 = -1.5f * t61 + 3.0f * t62 + 2.1666666666666667f * t63 - 4.333333333333333333f * t64 -
                 0.66666666666666667f * t65 + 1.333333333333333f * t66;
-    float m63 = -0.3f * (t61 + t62) + 1.33333333333333f * (t63 + 64) - 0.53333333333f * (t65 + t66);
+    float m63 = -0.3f * (t61 + t62) + 1.33333333333333f * (t63 + t64) - 0.53333333333f * (t65 + t66);
     float m64 = 0.3f * (t61 - t62) + 1.33333333333333f * (t64 - t63) + 0.53333333333f * (t65 - t66);
     float m65 = 0.0333333333f * t61 + 0.02222222f * t62 - 0.1666666666f * t63 - 0.1111111111f * t64 + 0.1333333f * t65 +
                 0.0888888f * t66;
-    float m66 = 0.0333333333f * t61 + 0.02222222f * t62 - 0.1666666666f * t63 - 0.1111111111f * t64 + 0.1333333f * t65 +
-                0.0888888f * t66;
+    float m66 = -0.0333333333f * t61 + 0.02222222f * t62 + 0.1666666666f * t63 - 0.1111111111f * t64 -
+                0.1333333f * t65 + 0.0888888f * t66;
     float m67 = -0.5625f * t61 + 3.0625f * t63 - 3.5f * t65 + t67;
 
     float m70 = t70 - 5.444444444444444445125f * t72 + 6.222222222222222222223f * t74 - 1.77777777777777778f * t76;
@@ -1015,8 +1015,8 @@ void InputTransform8x8Unit(const float *src_data, float *dst_data, int src_step,
     float m74 = 0.3f * (t71 - t72) + 1.33333333333333f * (t74 - t73) + 0.53333333333f * (t75 - t76);
     float m75 = 0.0333333333f * t71 + 0.02222222f * t72 - 0.1666666666f * t73 - 0.1111111111f * t74 + 0.1333333f * t75 +
                 0.0888888f * t76;
-    float m76 = 0.0333333333f * t71 + 0.02222222f * t72 - 0.1666666666f * t73 - 0.1111111111f * t74 + 0.1333333f * t75 +
-                0.0888888f * t76;
+    float m76 = -0.0333333333f * t71 + 0.02222222f * t72 + 0.1666666666f * t73 - 0.1111111111f * t74 -
+                0.1333333f * t75 + 0.0888888f * t76;
     float m77 = -0.5625f * t71 + 3.0625f * t73 - 3.5f * t75 + t77;
 
     (dst_data + i)[0] = m00;
@@ -1482,9 +1482,9 @@ void OutputTransform8x2Unit(const float *src_data, float *dst_data, const float 
     float m11 = 0.5f * s12 + s22 + 1.5f * s32 + t17;
 
     (dst_data + i)[0] = m00 + bias_data[i];
-    (dst_data + i + dst_step)[0] = m01 + bias_data[i];
-    (dst_data + i + 2 * dst_step)[0] = m10 + bias_data[i];
-    (dst_data + i + 3 * dst_step)[0] = m11 + bias_data[i];
+    (dst_data + i + C4NUM)[0] = m01 + bias_data[i];
+    (dst_data + i + dst_step * C4NUM)[0] = m10 + bias_data[i];
+    (dst_data + i + dst_step * C4NUM + C4NUM)[0] = m11 + bias_data[i];
   }
 #endif
 }
@@ -1700,16 +1700,16 @@ void OutputTransform8x3Unit(const float *src_data, float *dst_data, const float 
     float m22 = 0.25f * s43 + s53 + 2.25f * s63 + t27;
 
     (dst_data + i)[0] = m00 + bias_data[i];
-    (dst_data + i + dst_step)[0] = m01 + bias_data[i];
-    (dst_data + i + 2 * dst_step)[0] = m02 + bias_data[i];
+    (dst_data + i + C4NUM)[0] = m01 + bias_data[i];
+    (dst_data + i + 2 * C4NUM)[0] = m02 + bias_data[i];
 
-    (dst_data + i + 3 * dst_step)[0] = m10 + bias_data[i];
-    (dst_data + i + 4 * dst_step)[0] = m11 + bias_data[i];
-    (dst_data + i + 5 * dst_step)[0] = m12 + bias_data[i];
+    (dst_data + i + dst_step * C4NUM)[0] = m10 + bias_data[i];
+    (dst_data + i + dst_step * C4NUM + C4NUM)[0] = m11 + bias_data[i];
+    (dst_data + i + dst_step * C4NUM + 2 * C4NUM)[0] = m12 + bias_data[i];
 
-    (dst_data + i + 6 * dst_step)[0] = m20 + bias_data[i];
-    (dst_data + i + 7 * dst_step)[0] = m21 + bias_data[i];
-    (dst_data + i + 8 * dst_step)[0] = m22 + bias_data[i];
+    (dst_data + i + 2 * dst_step * C4NUM)[0] = m20 + bias_data[i];
+    (dst_data + i + 2 * dst_step * C4NUM + C4NUM)[0] = m21 + bias_data[i];
+    (dst_data + i + 2 * dst_step * C4NUM + 2 * C4NUM)[0] = m22 + bias_data[i];
   }
 #endif
 }
@@ -1948,24 +1948,24 @@ void OutputTransform8x4Unit(const float *src_data, float *dst_data, const float 
     float m33 = 0.125f * s14 + s24 + 3.375f * s34 + t37;
 
     (dst_data + i)[0] = m00 + bias_data[i];
-    (dst_data + i + dst_step)[0] = m01 + bias_data[i];
-    (dst_data + i + 2 * dst_step)[0] = m02 + bias_data[i];
-    (dst_data + i + 3 * dst_step)[0] = m03 + bias_data[i];
+    (dst_data + i + C4NUM)[0] = m01 + bias_data[i];
+    (dst_data + i + 2 * C4NUM)[0] = m02 + bias_data[i];
+    (dst_data + i + 3 * C4NUM)[0] = m03 + bias_data[i];
 
-    (dst_data + i + 4 * dst_step)[0] = m10 + bias_data[i];
-    (dst_data + i + 5 * dst_step)[0] = m11 + bias_data[i];
-    (dst_data + i + 6 * dst_step)[0] = m12 + bias_data[i];
-    (dst_data + i + 7 * dst_step)[0] = m13 + bias_data[i];
+    (dst_data + i + dst_step * C4NUM)[0] = m10 + bias_data[i];
+    (dst_data + i + dst_step * C4NUM + C4NUM)[0] = m11 + bias_data[i];
+    (dst_data + i + dst_step * C4NUM + 2 * C4NUM)[0] = m12 + bias_data[i];
+    (dst_data + i + dst_step * C4NUM + 3 * C4NUM)[0] = m13 + bias_data[i];
 
-    (dst_data + i + 8 * dst_step)[0] = m20 + bias_data[i];
-    (dst_data + i + 9 * dst_step)[0] = m21 + bias_data[i];
-    (dst_data + i + 10 * dst_step)[0] = m22 + bias_data[i];
-    (dst_data + i + 11 * dst_step)[0] = m23 + bias_data[i];
+    (dst_data + i + 2 * dst_step * C4NUM)[0] = m20 + bias_data[i];
+    (dst_data + i + 2 * dst_step * C4NUM + C4NUM)[0] = m21 + bias_data[i];
+    (dst_data + i + 2 * dst_step * C4NUM + 2 * C4NUM)[0] = m22 + bias_data[i];
+    (dst_data + i + 2 * dst_step * C4NUM + 3 * C4NUM)[0] = m23 + bias_data[i];
 
-    (dst_data + i + 12 * dst_step)[0] = m30 + bias_data[i];
-    (dst_data + i + 13 * dst_step)[0] = m31 + bias_data[i];
-    (dst_data + i + 14 * dst_step)[0] = m32 + bias_data[i];
-    (dst_data + i + 15 * dst_step)[0] = m33 + bias_data[i];
+    (dst_data + i + 3 * dst_step * C4NUM)[0] = m30 + bias_data[i];
+    (dst_data + i + 3 * dst_step * C4NUM + C4NUM)[0] = m31 + bias_data[i];
+    (dst_data + i + 3 * dst_step * C4NUM + 2 * C4NUM)[0] = m32 + bias_data[i];
+    (dst_data + i + 3 * dst_step * C4NUM + 3 * C4NUM)[0] = m33 + bias_data[i];
   }
 #endif
 }
@@ -2229,34 +2229,34 @@ void OutputTransform8x5Unit(const float *src_data, float *dst_data, const float 
     float m44 = 0.0625f * s45 + s55 + 5.0625f * s65 + t47;
 
     (dst_data + i)[0] = m00 + bias_data[i];
-    (dst_data + i + dst_step)[0] = m01 + bias_data[i];
-    (dst_data + i + 2 * dst_step)[0] = m02 + bias_data[i];
-    (dst_data + i + 3 * dst_step)[0] = m03 + bias_data[i];
-    (dst_data + i + 4 * dst_step)[0] = m04 + bias_data[i];
+    (dst_data + i + C4NUM)[0] = m01 + bias_data[i];
+    (dst_data + i + 2 * C4NUM)[0] = m02 + bias_data[i];
+    (dst_data + i + 3 * C4NUM)[0] = m03 + bias_data[i];
+    (dst_data + i + 4 * C4NUM)[0] = m04 + bias_data[i];
 
-    (dst_data + i + 5 * dst_step)[0] = m10 + bias_data[i];
-    (dst_data + i + 6 * dst_step)[0] = m11 + bias_data[i];
-    (dst_data + i + 7 * dst_step)[0] = m12 + bias_data[i];
-    (dst_data + i + 8 * dst_step)[0] = m13 + bias_data[i];
-    (dst_data + i + 9 * dst_step)[0] = m14 + bias_data[i];
+    (dst_data + i + dst_step * C4NUM)[0] = m10 + bias_data[i];
+    (dst_data + i + dst_step * C4NUM + C4NUM)[0] = m11 + bias_data[i];
+    (dst_data + i + dst_step * C4NUM + 2 * C4NUM)[0] = m12 + bias_data[i];
+    (dst_data + i + dst_step * C4NUM + 3 * C4NUM)[0] = m13 + bias_data[i];
+    (dst_data + i + dst_step * C4NUM + 4 * C4NUM)[0] = m14 + bias_data[i];
 
-    (dst_data + i + 10 * dst_step)[0] = m20 + bias_data[i];
-    (dst_data + i + 11 * dst_step)[0] = m21 + bias_data[i];
-    (dst_data + i + 12 * dst_step)[0] = m22 + bias_data[i];
-    (dst_data + i + 13 * dst_step)[0] = m23 + bias_data[i];
-    (dst_data + i + 14 * dst_step)[0] = m24 + bias_data[i];
+    (dst_data + i + 2 * dst_step * C4NUM)[0] = m20 + bias_data[i];
+    (dst_data + i + 2 * dst_step * C4NUM + C4NUM)[0] = m21 + bias_data[i];
+    (dst_data + i + 2 * dst_step * C4NUM + 2 * C4NUM)[0] = m22 + bias_data[i];
+    (dst_data + i + 2 * dst_step * C4NUM + 3 * C4NUM)[0] = m23 + bias_data[i];
+    (dst_data + i + 2 * dst_step * C4NUM + 4 * C4NUM)[0] = m24 + bias_data[i];
 
-    (dst_data + i + 15 * dst_step)[0] = m30 + bias_data[i];
-    (dst_data + i + 16 * dst_step)[0] = m31 + bias_data[i];
-    (dst_data + i + 17 * dst_step)[0] = m32 + bias_data[i];
-    (dst_data + i + 18 * dst_step)[0] = m33 + bias_data[i];
-    (dst_data + i + 19 * dst_step)[0] = m34 + bias_data[i];
+    (dst_data + i + 3 * dst_step * C4NUM)[0] = m30 + bias_data[i];
+    (dst_data + i + 3 * dst_step * C4NUM + C4NUM)[0] = m31 + bias_data[i];
+    (dst_data + i + 3 * dst_step * C4NUM + 2 * C4NUM)[0] = m32 + bias_data[i];
+    (dst_data + i + 3 * dst_step * C4NUM + 3 * C4NUM)[0] = m33 + bias_data[i];
+    (dst_data + i + 3 * dst_step * C4NUM + 4 * C4NUM)[0] = m34 + bias_data[i];
 
-    (dst_data + i + 20 * dst_step)[0] = m40 + bias_data[i];
-    (dst_data + i + 21 * dst_step)[0] = m41 + bias_data[i];
-    (dst_data + i + 22 * dst_step)[0] = m42 + bias_data[i];
-    (dst_data + i + 23 * dst_step)[0] = m43 + bias_data[i];
-    (dst_data + i + 24 * dst_step)[0] = m44 + bias_data[i];
+    (dst_data + i + 4 * dst_step * C4NUM)[0] = m40 + bias_data[i];
+    (dst_data + i + 4 * dst_step * C4NUM + C4NUM)[0] = m41 + bias_data[i];
+    (dst_data + i + 4 * dst_step * C4NUM + 2 * C4NUM)[0] = m42 + bias_data[i];
+    (dst_data + i + 4 * dst_step * C4NUM + 3 * C4NUM)[0] = m43 + bias_data[i];
+    (dst_data + i + 4 * dst_step * C4NUM + 4 * C4NUM)[0] = m44 + bias_data[i];
   }
 #endif
 }
@@ -2453,14 +2453,14 @@ void OutputTransform8x6Unit(const float *src_data, float *dst_data, const float 
     float t46 = 0.0625f * d37 + d47 + 5.0625f * d57;
     float t47 = 0.0625f * d38 + d48 + 5.0625f * d58;
 
-    float t50 = 0.03125f * d01 + d11 + 7.69375f * d21 + src_data_70;
-    float t51 = 0.03125f * d02 + d12 + 7.69375f * d22 + src_data_71;
-    float t52 = 0.03125f * d03 + d13 + 7.69375f * d23 + src_data_72;
-    float t53 = 0.03125f * d04 + d14 + 7.69375f * d24 + src_data_73;
-    float t54 = 0.03125f * d05 + d15 + 7.69375f * d25 + src_data_74;
-    float t55 = 0.03125f * d06 + d16 + 7.69375f * d26 + src_data_75;
-    float t56 = 0.03125f * d07 + d17 + 7.69375f * d27 + src_data_76;
-    float t57 = 0.03125f * d08 + d18 + 7.69375f * d28 + src_data_77;
+    float t50 = 0.03125f * d01 + d11 + 7.59375f * d21 + src_data_70;
+    float t51 = 0.03125f * d02 + d12 + 7.59375f * d22 + src_data_71;
+    float t52 = 0.03125f * d03 + d13 + 7.59375f * d23 + src_data_72;
+    float t53 = 0.03125f * d04 + d14 + 7.59375f * d24 + src_data_73;
+    float t54 = 0.03125f * d05 + d15 + 7.59375f * d25 + src_data_74;
+    float t55 = 0.03125f * d06 + d16 + 7.59375f * d26 + src_data_75;
+    float t56 = 0.03125f * d07 + d17 + 7.59375f * d27 + src_data_76;
+    float t57 = 0.03125f * d08 + d18 + 7.59375f * d28 + src_data_77;
 
     float s11 = t01 - t02;
     float s12 = t11 - t12;
@@ -2547,46 +2547,46 @@ void OutputTransform8x6Unit(const float *src_data, float *dst_data, const float 
     float m55 = 0.03125f * s16 + s26 + 7.59375f * s36 + t57;
 
     (dst_data + i)[0] = m00 + bias_data[i];
-    (dst_data + i + dst_step)[0] = m01 + bias_data[i];
-    (dst_data + i + 2 * dst_step)[0] = m02 + bias_data[i];
-    (dst_data + i + 3 * dst_step)[0] = m03 + bias_data[i];
-    (dst_data + i + 4 * dst_step)[0] = m04 + bias_data[i];
-    (dst_data + i + 5 * dst_step)[0] = m05 + bias_data[i];
+    (dst_data + i + C4NUM)[0] = m01 + bias_data[i];
+    (dst_data + i + 2 * C4NUM)[0] = m02 + bias_data[i];
+    (dst_data + i + 3 * C4NUM)[0] = m03 + bias_data[i];
+    (dst_data + i + 4 * C4NUM)[0] = m04 + bias_data[i];
+    (dst_data + i + 5 * C4NUM)[0] = m05 + bias_data[i];
 
-    (dst_data + i + 6 * dst_step)[0] = m10 + bias_data[i];
-    (dst_data + i + 7 * dst_step)[0] = m11 + bias_data[i];
-    (dst_data + i + 8 * dst_step)[0] = m12 + bias_data[i];
-    (dst_data + i + 9 * dst_step)[0] = m13 + bias_data[i];
-    (dst_data + i + 10 * dst_step)[0] = m14 + bias_data[i];
-    (dst_data + i + 11 * dst_step)[0] = m15 + bias_data[i];
+    (dst_data + i + dst_step * C4NUM)[0] = m10 + bias_data[i];
+    (dst_data + i + dst_step * C4NUM + C4NUM)[0] = m11 + bias_data[i];
+    (dst_data + i + dst_step * C4NUM + 2 * C4NUM)[0] = m12 + bias_data[i];
+    (dst_data + i + dst_step * C4NUM + 3 * C4NUM)[0] = m13 + bias_data[i];
+    (dst_data + i + dst_step * C4NUM + 4 * C4NUM)[0] = m14 + bias_data[i];
+    (dst_data + i + dst_step * C4NUM + 5 * C4NUM)[0] = m15 + bias_data[i];
 
-    (dst_data + i + 12 * dst_step)[0] = m20 + bias_data[i];
-    (dst_data + i + 13 * dst_step)[0] = m21 + bias_data[i];
-    (dst_data + i + 14 * dst_step)[0] = m22 + bias_data[i];
-    (dst_data + i + 15 * dst_step)[0] = m23 + bias_data[i];
-    (dst_data + i + 16 * dst_step)[0] = m24 + bias_data[i];
-    (dst_data + i + 17 * dst_step)[0] = m25 + bias_data[i];
+    (dst_data + i + 2 * dst_step * C4NUM)[0] = m20 + bias_data[i];
+    (dst_data + i + 2 * dst_step * C4NUM + C4NUM)[0] = m21 + bias_data[i];
+    (dst_data + i + 2 * dst_step * C4NUM + 2 * C4NUM)[0] = m22 + bias_data[i];
+    (dst_data + i + 2 * dst_step * C4NUM + 3 * C4NUM)[0] = m23 + bias_data[i];
+    (dst_data + i + 2 * dst_step * C4NUM + 4 * C4NUM)[0] = m24 + bias_data[i];
+    (dst_data + i + 2 * dst_step * C4NUM + 5 * C4NUM)[0] = m25 + bias_data[i];
 
-    (dst_data + i + 18 * dst_step)[0] = m30 + bias_data[i];
-    (dst_data + i + 19 * dst_step)[0] = m31 + bias_data[i];
-    (dst_data + i + 20 * dst_step)[0] = m32 + bias_data[i];
-    (dst_data + i + 21 * dst_step)[0] = m33 + bias_data[i];
-    (dst_data + i + 22 * dst_step)[0] = m34 + bias_data[i];
-    (dst_data + i + 23 * dst_step)[0] = m35 + bias_data[i];
+    (dst_data + i + 3 * dst_step * C4NUM)[0] = m30 + bias_data[i];
+    (dst_data + i + 3 * dst_step * C4NUM + C4NUM)[0] = m31 + bias_data[i];
+    (dst_data + i + 3 * dst_step * C4NUM + 2 * C4NUM)[0] = m32 + bias_data[i];
+    (dst_data + i + 3 * dst_step * C4NUM + 3 * C4NUM)[0] = m33 + bias_data[i];
+    (dst_data + i + 3 * dst_step * C4NUM + 4 * C4NUM)[0] = m34 + bias_data[i];
+    (dst_data + i + 3 * dst_step * C4NUM + 5 * C4NUM)[0] = m35 + bias_data[i];
 
-    (dst_data + i + 24 * dst_step)[0] = m40 + bias_data[i];
-    (dst_data + i + 25 * dst_step)[0] = m41 + bias_data[i];
-    (dst_data + i + 26 * dst_step)[0] = m42 + bias_data[i];
-    (dst_data + i + 27 * dst_step)[0] = m43 + bias_data[i];
-    (dst_data + i + 28 * dst_step)[0] = m44 + bias_data[i];
-    (dst_data + i + 29 * dst_step)[0] = m45 + bias_data[i];
+    (dst_data + i + 4 * dst_step * C4NUM)[0] = m40 + bias_data[i];
+    (dst_data + i + 4 * dst_step * C4NUM + C4NUM)[0] = m41 + bias_data[i];
+    (dst_data + i + 4 * dst_step * C4NUM + 2 * C4NUM)[0] = m42 + bias_data[i];
+    (dst_data + i + 4 * dst_step * C4NUM + 3 * C4NUM)[0] = m43 + bias_data[i];
+    (dst_data + i + 4 * dst_step * C4NUM + 4 * C4NUM)[0] = m44 + bias_data[i];
+    (dst_data + i + 4 * dst_step * C4NUM + 5 * C4NUM)[0] = m45 + bias_data[i];
 
-    (dst_data + i + 30 * dst_step)[0] = m50 + bias_data[i];
-    (dst_data + i + 31 * dst_step)[0] = m51 + bias_data[i];
-    (dst_data + i + 32 * dst_step)[0] = m52 + bias_data[i];
-    (dst_data + i + 33 * dst_step)[0] = m53 + bias_data[i];
-    (dst_data + i + 34 * dst_step)[0] = m54 + bias_data[i];
-    (dst_data + i + 35 * dst_step)[0] = m55 + bias_data[i];
+    (dst_data + i + 5 * dst_step * C4NUM)[0] = m50 + bias_data[i];
+    (dst_data + i + 5 * dst_step * C4NUM + C4NUM)[0] = m51 + bias_data[i];
+    (dst_data + i + 5 * dst_step * C4NUM + 2 * C4NUM)[0] = m52 + bias_data[i];
+    (dst_data + i + 5 * dst_step * C4NUM + 3 * C4NUM)[0] = m53 + bias_data[i];
+    (dst_data + i + 5 * dst_step * C4NUM + 4 * C4NUM)[0] = m54 + bias_data[i];
+    (dst_data + i + 5 * dst_step * C4NUM + 5 * C4NUM)[0] = m55 + bias_data[i];
   }
 #endif
 }
@@ -2783,14 +2783,14 @@ void OutputTransform8x7Unit(const float *src_data, float *dst_data, const float 
     float t46 = 0.0625f * d37 + d47 + 5.0625f * d57;
     float t47 = 0.0625f * d38 + d48 + 5.0625f * d58;
 
-    float t50 = 0.03125f * d01 + d11 + 7.69375f * d21;
-    float t51 = 0.03125f * d02 + d12 + 7.69375f * d22;
-    float t52 = 0.03125f * d03 + d13 + 7.69375f * d23;
-    float t53 = 0.03125f * d04 + d14 + 7.69375f * d24;
-    float t54 = 0.03125f * d05 + d15 + 7.69375f * d25;
-    float t55 = 0.03125f * d06 + d16 + 7.69375f * d26;
-    float t56 = 0.03125f * d07 + d17 + 7.69375f * d27;
-    float t57 = 0.03125f * d08 + d18 + 7.69375f * d28;
+    float t50 = 0.03125f * d01 + d11 + 7.59375f * d21;
+    float t51 = 0.03125f * d02 + d12 + 7.59375f * d22;
+    float t52 = 0.03125f * d03 + d13 + 7.59375f * d23;
+    float t53 = 0.03125f * d04 + d14 + 7.59375f * d24;
+    float t54 = 0.03125f * d05 + d15 + 7.59375f * d25;
+    float t55 = 0.03125f * d06 + d16 + 7.59375f * d26;
+    float t56 = 0.03125f * d07 + d17 + 7.59375f * d27;
+    float t57 = 0.03125f * d08 + d18 + 7.59375f * d28;
 
     float t60 = 0.015625f * d31 + d41 + 11.390625f * d51 + src_data_70;
     float t61 = 0.015625f * d32 + d42 + 11.390625f * d52 + src_data_71;
@@ -2906,60 +2906,60 @@ void OutputTransform8x7Unit(const float *src_data, float *dst_data, const float 
     float m66 = 0.015625f * s47 + s57 + 11.390625f * s67 + t67;
 
     (dst_data + i)[0] = m00 + bias_data[i];
-    (dst_data + i + dst_step)[0] = m01 + bias_data[i];
-    (dst_data + i + 2 * dst_step)[0] = m02 + bias_data[i];
-    (dst_data + i + 3 * dst_step)[0] = m03 + bias_data[i];
-    (dst_data + i + 4 * dst_step)[0] = m04 + bias_data[i];
-    (dst_data + i + 5 * dst_step)[0] = m05 + bias_data[i];
-    (dst_data + i + 6 * dst_step)[0] = m06 + bias_data[i];
+    (dst_data + i + C4NUM)[0] = m01 + bias_data[i];
+    (dst_data + i + 2 * C4NUM)[0] = m02 + bias_data[i];
+    (dst_data + i + 3 * C4NUM)[0] = m03 + bias_data[i];
+    (dst_data + i + 4 * C4NUM)[0] = m04 + bias_data[i];
+    (dst_data + i + 5 * C4NUM)[0] = m05 + bias_data[i];
+    (dst_data + i + 6 * C4NUM)[0] = m06 + bias_data[i];
 
-    (dst_data + i + 7 * dst_step)[0] = m10 + bias_data[i];
-    (dst_data + i + 8 * dst_step)[0] = m11 + bias_data[i];
-    (dst_data + i + 9 * dst_step)[0] = m12 + bias_data[i];
-    (dst_data + i + 10 * dst_step)[0] = m13 + bias_data[i];
-    (dst_data + i + 11 * dst_step)[0] = m14 + bias_data[i];
-    (dst_data + i + 12 * dst_step)[0] = m15 + bias_data[i];
-    (dst_data + i + 13 * dst_step)[0] = m16 + bias_data[i];
+    (dst_data + i + dst_step * C4NUM)[0] = m10 + bias_data[i];
+    (dst_data + i + dst_step * C4NUM + C4NUM)[0] = m11 + bias_data[i];
+    (dst_data + i + dst_step * C4NUM + 2 * C4NUM)[0] = m12 + bias_data[i];
+    (dst_data + i + dst_step * C4NUM + 3 * C4NUM)[0] = m13 + bias_data[i];
+    (dst_data + i + dst_step * C4NUM + 4 * C4NUM)[0] = m14 + bias_data[i];
+    (dst_data + i + dst_step * C4NUM + 5 * C4NUM)[0] = m15 + bias_data[i];
+    (dst_data + i + dst_step * C4NUM + 6 * C4NUM)[0] = m16 + bias_data[i];
 
-    (dst_data + i + 14 * dst_step)[0] = m20 + bias_data[i];
-    (dst_data + i + 15 * dst_step)[0] = m21 + bias_data[i];
-    (dst_data + i + 16 * dst_step)[0] = m22 + bias_data[i];
-    (dst_data + i + 17 * dst_step)[0] = m23 + bias_data[i];
-    (dst_data + i + 18 * dst_step)[0] = m24 + bias_data[i];
-    (dst_data + i + 19 * dst_step)[0] = m25 + bias_data[i];
-    (dst_data + i + 20 * dst_step)[0] = m26 + bias_data[i];
+    (dst_data + i + 2 * dst_step * C4NUM)[0] = m20 + bias_data[i];
+    (dst_data + i + 2 * dst_step * C4NUM + C4NUM)[0] = m21 + bias_data[i];
+    (dst_data + i + 2 * dst_step * C4NUM + 2 * C4NUM)[0] = m22 + bias_data[i];
+    (dst_data + i + 2 * dst_step * C4NUM + 3 * C4NUM)[0] = m23 + bias_data[i];
+    (dst_data + i + 2 * dst_step * C4NUM + 4 * C4NUM)[0] = m24 + bias_data[i];
+    (dst_data + i + 2 * dst_step * C4NUM + 5 * C4NUM)[0] = m25 + bias_data[i];
+    (dst_data + i + 2 * dst_step * C4NUM + 6 * C4NUM)[0] = m26 + bias_data[i];
 
-    (dst_data + i + 21 * dst_step)[0] = m30 + bias_data[i];
-    (dst_data + i + 22 * dst_step)[0] = m31 + bias_data[i];
-    (dst_data + i + 23 * dst_step)[0] = m32 + bias_data[i];
-    (dst_data + i + 24 * dst_step)[0] = m33 + bias_data[i];
-    (dst_data + i + 25 * dst_step)[0] = m34 + bias_data[i];
-    (dst_data + i + 26 * dst_step)[0] = m35 + bias_data[i];
-    (dst_data + i + 27 * dst_step)[0] = m36 + bias_data[i];
+    (dst_data + i + 3 * dst_step * C4NUM)[0] = m30 + bias_data[i];
+    (dst_data + i + 3 * dst_step * C4NUM + C4NUM)[0] = m31 + bias_data[i];
+    (dst_data + i + 3 * dst_step * C4NUM + 2 * C4NUM)[0] = m32 + bias_data[i];
+    (dst_data + i + 3 * dst_step * C4NUM + 3 * C4NUM)[0] = m33 + bias_data[i];
+    (dst_data + i + 3 * dst_step * C4NUM + 4 * C4NUM)[0] = m34 + bias_data[i];
+    (dst_data + i + 3 * dst_step * C4NUM + 5 * C4NUM)[0] = m35 + bias_data[i];
+    (dst_data + i + 3 * dst_step * C4NUM + 6 * C4NUM)[0] = m36 + bias_data[i];
 
-    (dst_data + i + 28 * dst_step)[0] = m40 + bias_data[i];
-    (dst_data + i + 29 * dst_step)[0] = m41 + bias_data[i];
-    (dst_data + i + 30 * dst_step)[0] = m42 + bias_data[i];
-    (dst_data + i + 31 * dst_step)[0] = m43 + bias_data[i];
-    (dst_data + i + 32 * dst_step)[0] = m44 + bias_data[i];
-    (dst_data + i + 33 * dst_step)[0] = m45 + bias_data[i];
-    (dst_data + i + 34 * dst_step)[0] = m46 + bias_data[i];
+    (dst_data + i + 4 * dst_step * C4NUM)[0] = m40 + bias_data[i];
+    (dst_data + i + 4 * dst_step * C4NUM + C4NUM)[0] = m41 + bias_data[i];
+    (dst_data + i + 4 * dst_step * C4NUM + 2 * C4NUM)[0] = m42 + bias_data[i];
+    (dst_data + i + 4 * dst_step * C4NUM + 3 * C4NUM)[0] = m43 + bias_data[i];
+    (dst_data + i + 4 * dst_step * C4NUM + 4 * C4NUM)[0] = m44 + bias_data[i];
+    (dst_data + i + 4 * dst_step * C4NUM + 5 * C4NUM)[0] = m45 + bias_data[i];
+    (dst_data + i + 4 * dst_step * C4NUM + 6 * C4NUM)[0] = m46 + bias_data[i];
 
-    (dst_data + i + 35 * dst_step)[0] = m50 + bias_data[i];
-    (dst_data + i + 36 * dst_step)[0] = m51 + bias_data[i];
-    (dst_data + i + 37 * dst_step)[0] = m52 + bias_data[i];
-    (dst_data + i + 38 * dst_step)[0] = m53 + bias_data[i];
-    (dst_data + i + 39 * dst_step)[0] = m54 + bias_data[i];
-    (dst_data + i + 40 * dst_step)[0] = m55 + bias_data[i];
-    (dst_data + i + 41 * dst_step)[0] = m56 + bias_data[i];
+    (dst_data + i + 5 * dst_step * C4NUM)[0] = m50 + bias_data[i];
+    (dst_data + i + 5 * dst_step * C4NUM + C4NUM)[0] = m51 + bias_data[i];
+    (dst_data + i + 5 * dst_step * C4NUM + 2 * C4NUM)[0] = m52 + bias_data[i];
+    (dst_data + i + 5 * dst_step * C4NUM + 3 * C4NUM)[0] = m53 + bias_data[i];
+    (dst_data + i + 5 * dst_step * C4NUM + 4 * C4NUM)[0] = m54 + bias_data[i];
+    (dst_data + i + 5 * dst_step * C4NUM + 5 * C4NUM)[0] = m55 + bias_data[i];
+    (dst_data + i + 5 * dst_step * C4NUM + 6 * C4NUM)[0] = m56 + bias_data[i];
 
-    (dst_data + i + 42 * dst_step)[0] = m60 + bias_data[i];
-    (dst_data + i + 43 * dst_step)[0] = m61 + bias_data[i];
-    (dst_data + i + 44 * dst_step)[0] = m62 + bias_data[i];
-    (dst_data + i + 45 * dst_step)[0] = m63 + bias_data[i];
-    (dst_data + i + 46 * dst_step)[0] = m64 + bias_data[i];
-    (dst_data + i + 47 * dst_step)[0] = m65 + bias_data[i];
-    (dst_data + i + 48 * dst_step)[0] = m66 + bias_data[i];
+    (dst_data + i + 6 * dst_step * C4NUM)[0] = m60 + bias_data[i];
+    (dst_data + i + 6 * dst_step * C4NUM + C4NUM)[0] = m61 + bias_data[i];
+    (dst_data + i + 6 * dst_step * C4NUM + 2 * C4NUM)[0] = m62 + bias_data[i];
+    (dst_data + i + 6 * dst_step * C4NUM + 3 * C4NUM)[0] = m63 + bias_data[i];
+    (dst_data + i + 6 * dst_step * C4NUM + 4 * C4NUM)[0] = m64 + bias_data[i];
+    (dst_data + i + 6 * dst_step * C4NUM + 5 * C4NUM)[0] = m65 + bias_data[i];
+    (dst_data + i + 6 * dst_step * C4NUM + 6 * C4NUM)[0] = m66 + bias_data[i];
   }
 #endif
 }
@@ -2987,13 +2987,9 @@ int SelectOutputUnit(ConvParameter *conv_param) {
 
   for (int u = MIN_UNIT; u < max_unit; u++) {
     auto input_unit = u + kernel_h - 1;
-    if (input_unit != 4) {
+    if (input_unit != 4 && input_unit != 8) {
       continue;
     }
-    // todo
-    //    if (input_unit != 4 && input_unit != 8) {
-    //      continue;
-    //    }
     // don't count filter transform cost, because it can be processed once offline.
     float input_trans_unit_cost = 2 * input_unit * input_unit * input_unit * in_channel;
     float gemm_unit_cost = input_unit * input_unit * in_channel * out_channel;

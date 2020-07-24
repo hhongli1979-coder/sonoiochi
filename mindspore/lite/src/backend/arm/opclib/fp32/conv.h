@@ -44,7 +44,7 @@ void ConvWinogardFp32(float *input_data, float *trans_weight, const float *bias_
 
 // fp32 conv3x3
 void Conv3x3Fp32(float *input_data, float *transed_weight, const float *bias_data, float *output_data,
-                 float *tile_buffer, float *block_unit_buffer, float *tmp_dst_buffer, int task_id,
+                 TmpBufferAddress *buffer_list, int task_id,
                  ConvParameter *conv_param);
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_CONV_H_

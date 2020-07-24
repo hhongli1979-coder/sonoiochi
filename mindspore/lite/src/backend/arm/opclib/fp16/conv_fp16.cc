@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 #include "src/backend/arm/opclib/fp16/conv_fp16.h"
+#include "src/backend/arm/opclib/pack.h"
+#include "src/backend/arm/opclib/winograd_transform.h"
 #include <string.h>
 
 extern "C" {

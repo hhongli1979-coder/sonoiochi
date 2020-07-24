@@ -122,12 +122,25 @@ int Convolution3x3CPUKernel::InitTmpBuffer() {
     return RET_ERROR;
   }
   memset(nhwc4_input_, 0, nhwc4_input_size);
+
+  size_t nc4hw4_out_size =
+    oC4 * C4NUM * conv_param_->output_batch_ * conv_param_->output_h_ * conv_param_->output_w_ * sizeof(float);
+  nc4hw4_out_ = reinterpret_cast<float *>(malloc(nc4hw4_out_size));
+  if (nc4hw4_out_ == nullptr) {
+    MS_LOG(ERROR) << "malloc nc4hw4_out_ failed.";
+    return RET_ERROR;
+  }
+  memset(nc4hw4_out_, 0, nc4hw4_out_size);
+  tmp_buffer_address_list_[0] = tile_buffer_;
+  tmp_buffer_address_list_[1] = block_unit_buffer_;
+  tmp_buffer_address_list_[2] = tmp_dst_buffer_;
+  tmp_buffer_address_list_[3] = nc4hw4_out_;
   return RET_OK;
 }
 
 void Convolution3x3CPUKernel::ConfigInputOutput() {
   auto output_tensor = outputs_.at(kOutputIndex);
-  output_tensor->SetFormat(schema::Format_NC4HW4);
+  output_tensor->SetFormat(schema::Format_NHWC);
 
   auto input_tensor = inputs_.at(kInputIndex);
   auto ret = CheckLayout(input_tensor);
@@ -170,6 +183,9 @@ int Convolution3x3CPUKernel::ReSize() {
   if (nhwc4_input_ != nullptr) {
     free(nhwc4_input_);
   }
+  if (nc4hw4_out_ != nullptr) {
+    free(nc4hw4_out_);
+  }
 
   auto ret = ConvolutionBaseCPUKernel::Init();
   if (ret != RET_OK) {
@@ -187,7 +203,7 @@ int Convolution3x3CPUKernel::ReSize() {
 int Convolution3x3CPUKernel::RunImpl(int task_id) {
   auto output_addr = reinterpret_cast<float *>(outputs_.at(kOutputIndex)->Data());
   Conv3x3Fp32(reinterpret_cast<float *>(nhwc4_input_), transformed_filter_addr_, reinterpret_cast<float *>(bias_data_),
-              output_addr, tile_buffer_, block_unit_buffer_, tmp_dst_buffer_, task_id, conv_param_);
+              output_addr, tmp_buffer_address_list_, task_id, conv_param_);
   return RET_OK;
 }
 
