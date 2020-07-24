@@ -30,17 +30,14 @@ class TestSparseToDenseFp32 : public UT::Common {
   TestSparseToDenseFp32() = default;
 };
 
-TEST_F(TestSparseToDenseFp32, SparseToDenseTest1) {
+TEST_F(TestSparseToDenseFp32, SparseToDenseTest) {
   SparseToDenseParameter s2dParameter;
-  std::vector<int> input1 = {1, 3, 4};
-  std::vector<int> input2 = {10};
-  std::vector<float> input3 = {1.0};
+  std::vector<int> input1 = {0, 2, 1, 3};
+  std::vector<int> input2 = {3, 4};
+  std::vector<float> input3 = {1.0, 2.0};
   std::vector<float> input4 = {0.0};
 
-  float output[10];
-  std::vector<int> output_shape = {10};
-  std::vector<int> shape1 = {3};
-
+  std::vector<int> shape1 = {2, 2};
   tensor::Tensor *input_tensor0 = new tensor::Tensor;
   TypeId tid_int = kNumberTypeInt;
   input_tensor0->SetData(input1.data());
@@ -66,6 +63,8 @@ TEST_F(TestSparseToDenseFp32, SparseToDenseTest1) {
   inputs_tensor[2] = input_tensor2;
   inputs_tensor[3] = input_tensor3;
 
+  float output[12];
+  std::vector<int> output_shape = {3, 4};
   std::vector<tensor::Tensor *> outputs_tensor(1);
   tensor::Tensor *output0_tensor = new tensor::Tensor;
   output0_tensor->SetData(output);
@@ -83,16 +82,20 @@ TEST_F(TestSparseToDenseFp32, SparseToDenseTest1) {
   ASSERT_EQ(output_tensor_shape, output_shape);
   kernel->Run();
 
-  std::vector<float> except_out1 = {0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0};
+  std::vector<float> except_out1 = {0.0, 0.0, 1.0, 0.0,
+                                    0.0, 0.0, 0.0, 2.0,
+                                    0.0, 0.0, 0.0, 0.0};
   CompareOutputData(output, except_out1.data(), except_out1.size(), 0.000001);
 
   input_tensor0->SetData(nullptr);
   input_tensor1->SetData(nullptr);
   input_tensor2->SetData(nullptr);
+  input_tensor3->SetData(nullptr);
   output0_tensor->SetData(nullptr);
   delete input_tensor0;
   delete input_tensor1;
   delete input_tensor2;
+  delete input_tensor3;
   delete output0_tensor;
   delete ctx;
 }

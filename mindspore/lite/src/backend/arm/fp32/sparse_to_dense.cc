@@ -36,7 +36,7 @@ int SparseToDenseCPUKernel::Init() {
 }
 
 int SparseToDenseCPUKernel::DoExcute(int task_id) {
-  SparseToDense(input_data_, total_number_, snum_, dnum_, sp_num_, output_data, s2d_param_, task_id);
+  SparseToDense(input_data_, output_shape_, snum_, dnum_, sp_num_, output_data, s2d_param_, task_id);
   return RET_OK;
 }
 
@@ -54,14 +54,18 @@ int SparseToDenseCPUKernel::Run() {
   auto input1 = inputs_.at(1);
   auto input2 = inputs_.at(2);
   auto input3 = inputs_.at(3);
+  auto output0 = outputs_.at(0);
 
   input_data_ = reinterpret_cast<int *>(input->Data());
   total_number_ = reinterpret_cast<int *>(input1->Data());
   snum_ = reinterpret_cast<float *>(input2->Data());
   dnum_ = reinterpret_cast<float *>(input3->Data());
-  sp_num_ = input->ElementsNum();
+  sp_num_ = int(input->ElementsNum() / 2);
 
   output_data = reinterpret_cast<float *>(outputs_.at(0)->Data());
+  std::vector<int> temp_shape = output0->shape();
+  output_shape_ = reinterpret_cast<int *>(temp_shape.data());
+
   auto ret = LiteBackendParallelLaunch(SparseToDenseRun, this, s2d_param_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "SparseToDenseRun error: error_code[" << ret << "]";
