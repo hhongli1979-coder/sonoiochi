@@ -13,10 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <vector>
 #include "src/backend/arm/base/concat_base.h"
+#include <vector>
 #include "src/backend/arm/int8/concat_int8.h"
 #include "src/backend/arm/fp32/concat.h"
+#include "src/backend/arm/opclib/fp32/concat.h"
 #include "schema/model_generated.h"
 #include "src/kernel_factory.h"
 #include "include/errorcode.h"
@@ -31,7 +32,10 @@ using mindspore::schema::PrimitiveType_Concat;
 namespace mindspore::kernel {
 int ConcatBaseCPUKernel::Init() {
   // todo
-  concat_param_->op_parameter_.thread_num_ = thread_count_;
+  auto param = reinterpret_cast<ConcatParameter *>(opParameter);
+  param->op_parameter_.thread_num_ = thread_count_;
+  auto input_shape = inputs_[0]->shape();
+  axis_ = param->axis_ > 0 ? param->axis_ : input_shape.size() + param->axis_;
   return RET_OK;
 }
 

@@ -18,12 +18,6 @@
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONCAT_H_
 
 #include "src/backend/arm/opclib/op_base.h"
-struct ConcatParameter {
-  OpParameter op_parameter_;
-  int axis_;
-};
-
-void Concat(float **input, int input_num, int axis, int **inputs_output_shape, size_t shape_size, float *output);
 
 void Concat(int8_t **inputs, int8_t *output_ptr, QuantConcatParam *quant_concat_parm, int axis);
 

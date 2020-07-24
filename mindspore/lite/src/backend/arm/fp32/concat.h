@@ -45,7 +45,6 @@ class ConcatCPUKernel : public ConcatBaseCPUKernel {
   int Run() override;
 
  private:
-  int axis_;
   std::vector<float *> packed_inputs_;
 };
 }  // namespace mindspore::kernel
