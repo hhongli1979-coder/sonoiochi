@@ -59,12 +59,6 @@ schema::MetaGraphT *AnfToFb::Export(const FuncGraphPtr &funcGraph) {
 
     // add quant param
     node->quantType = primitiveT_value->GetQuantType();
-    /* // add quant param
-    node->quantType = schema::QuantType_QUANT_NONE;
-    auto valuePtr = primitive->GetAttr(kQuantType);
-    if (valuePtr != nullptr) {
-      node->quantType = schema::QuantType(GetValue<int>(valuePtr));
-    }
     if (node->quantType == schema::QuantType_PostTraining) {
       MS_LOG(INFO) << "node: " << node->name << " add QuantParam";
       // activation
@@ -115,9 +109,8 @@ schema::MetaGraphT *AnfToFb::Export(const FuncGraphPtr &funcGraph) {
 //        }
 //      }
     }
+
     subGraph->nodes.emplace_back(std::move(node));
-=======
-    }*/
   }
   // set graph input tensors
   for (auto node : graphInputNodes) {

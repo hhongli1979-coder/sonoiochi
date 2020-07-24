@@ -37,7 +37,7 @@ namespace lite {
 using FmkType = converter::FmkType;
 Converter::Converter() {
   this->transform = new GraphDefTransform;
-  this->anfTransform = new AnfTransform;
+  //this->anfTransform = new AnfTransform;
 }
 
 Converter::~Converter() {
@@ -50,9 +50,9 @@ Converter::~Converter() {
   if (nullptr != transform) {
     delete transform;
   }
-  if (nullptr != anfTransform) {
-    delete anfTransform;
-  }
+  //if (nullptr != anfTransform) {
+  //  delete anfTransform;
+  //}
 }
 
 MetaGraphT *Converter::Convert(const converter::Flags *flag) {
@@ -78,7 +78,7 @@ MetaGraphT *Converter::Convert(const converter::Flags *flag) {
     return nullptr;
   }
 
-  auto newGraph = anfTransform->Transform(graph);
+  //auto newGraph = anfTransform->Transform(graph);
   /*
   CreateQuantizer(graph, flag);
   if (mQuantizer != nullptr) {
@@ -90,7 +90,7 @@ MetaGraphT *Converter::Convert(const converter::Flags *flag) {
   }
   */
   // anf -- fb
-  auto meta_graph = Export(newGraph);
+  auto meta_graph = Export(graph);
   if (meta_graph == nullptr) {
     MS_LOG(ERROR) << "Export to meta_graph return nullptr";
     return nullptr;
