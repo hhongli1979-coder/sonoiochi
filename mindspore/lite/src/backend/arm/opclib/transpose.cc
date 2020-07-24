@@ -23,10 +23,9 @@ void TransposeDim2(float *in_data, float *out_data, int *strides, int *out_strid
   const int stride1 = strides[perm[1]];
   const int output0 = output_shape[0];
   const int output1 = output_shape[1];
-  int out_stride0_i, stride0_i;
   for (int i = 0; i < output0; i++) {
-    out_stride0_i = i * output1;
-    stride0_i = i * 1 * stride0;
+    int out_stride0_i = i * output1;
+    int stride0_i = i * 1 * stride0;
     for (int j = 0; j < output1; j++) {
       out_data[out_stride0_i + j] = in_data[stride0_i + j * stride1];
     }
@@ -42,13 +41,12 @@ void TransposeDim3(float *in_data, float *out_data, int *strides, int *out_strid
   const int output0 = output_shape[0];
   const int output1 = output_shape[1];
   const int output2 = output_shape[2];
-  int out_stride0_i, out_stride1_j, stride0_i, stride1_j;
   for (int i = 0; i < output0; i++) {
-    out_stride0_i = i * out_stride0;
-    stride0_i = i * stride0;
+    int out_stride0_i = i * out_stride0;
+    int stride0_i = i * stride0;
     for (int j = 0; j < output1; j++) {
-      out_stride1_j = j * out_stride1;
-      stride1_j = j * stride1;
+      int out_stride1_j = j * out_stride1;
+      int stride1_j = j * stride1;
       for (int k = 0; k < output2; k++) {
         out_data[out_stride0_i + out_stride1_j + k] = in_data[stride0_i + stride1_j + k * stride2];
       }

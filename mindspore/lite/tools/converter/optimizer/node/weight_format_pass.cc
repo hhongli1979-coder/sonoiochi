@@ -246,7 +246,7 @@ int WeightFormatPass::QuantDataFormatTrans(GraphNode *graphNode) {
   auto weightIndex = node->inputIndex.at(1);
   MS_ASSERT(subGraph->allTensors.size() > weightIndex);
   auto &weightTensor = subGraph->allTensors[weightIndex];
-  MS_ASSERT(weightTensor->dataType == -22 /*DataType_DT_UINT8*/ || weightTensor->dataType == -22 /*DataType_DT_FLOAT*/);
+  MS_ASSERT(weightTensor->dataType == -22 /*DataType_DT_FLOAT*/);
   STATUS status;
   if (opType == PrimitiveType_Conv2D) {         // weight should be HWCK
     if (weightTensor->format == Format_KCHW) {  // from caffe

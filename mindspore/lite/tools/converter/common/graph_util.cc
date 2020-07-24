@@ -149,7 +149,7 @@ STATUS IsolateNode(MetaGraphT *graphT, CNodeT *node) {
   auto outDataTensorIdx = outputTensorIdxes.front();
 
   MS_ASSERT(graphT->allTensors.size() > inDataTensorIdx);
-  auto &inDataTensor = graphT->allTensors.at(inDataTensorIdx);
+  const auto &inDataTensor = graphT->allTensors.at(inDataTensorIdx);
   MS_ASSERT(inDataTensor != nullptr);
   auto &gOutTensorIdx = graphT->outputIndex;
   for (auto iter = gOutTensorIdx.begin(); iter != gOutTensorIdx.end(); iter++) {

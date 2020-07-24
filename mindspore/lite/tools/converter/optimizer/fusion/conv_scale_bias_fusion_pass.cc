@@ -29,7 +29,7 @@ using namespace std;
 // 1. generate biasTensor according to BN weightTensor
 // 2. change attr of conv
 // 3. delete BN node
-STATUS ConvScaleBiasFusionPass::DoFusion(MetaGraphT *graph,const std::string &patternName,
+STATUS ConvScaleBiasFusionPass::DoFusion(MetaGraphT *graph, const std::string &patternName,
                                          std::unordered_map<std::string, std::shared_ptr<Path>> &matchedPath) {
   MS_ASSERT(graph != nullptr);
   if (matchedPath.size() != CONV_SCALE_BIAS_MATCH_PATH_LEN) {
@@ -91,7 +91,6 @@ STATUS ConvScaleBiasFusionPass::DoFusion(MetaGraphT *graph,const std::string &pa
       return status;
     }
     if (convNode->name == "Conv_461") {
-      int a = 1;
     }
     // add bias quantParam
     // todo use tensor quant param
@@ -141,7 +140,7 @@ STATUS ConvScaleBiasFusionPass::DoFusion(MetaGraphT *graph,const std::string &pa
   return RET_OK;
 }
 
-STATUS ConvScaleBiasFusionPass::GenConvWeightTensors(MetaGraphT *graph, const std::shared_ptr<Path>& convPath,
+STATUS ConvScaleBiasFusionPass::GenConvWeightTensors(MetaGraphT *graph, const std::shared_ptr<Path> &convPath,
                                                      std::shared_ptr<Path> dstPath) {
   MS_ASSERT(graph != nullptr);
   MS_ASSERT(convPath != nullptr);
@@ -292,7 +291,7 @@ STATUS ConvScaleBiasFusionPass::CalNewBiasTensor(TensorT *oldWeightTensor, Tenso
   return RET_OK;
 }
 
-STATUS ConvScaleBiasFusionPass::CalConvWeightTensors(MetaGraphT *graph, const std::shared_ptr<Path>& convPath,
+STATUS ConvScaleBiasFusionPass::CalConvWeightTensors(MetaGraphT *graph, const std::shared_ptr<Path> &convPath,
                                                      int32_t kernelNum) {
   MS_ASSERT(graph != nullptr);
   MS_ASSERT(convPath != nullptr);

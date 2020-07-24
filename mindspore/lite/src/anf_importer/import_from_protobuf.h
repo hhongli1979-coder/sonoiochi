@@ -79,7 +79,7 @@ class AnfImporterFromProtobuf : public AnfImporter {
 
  private:
   std::string producer_name_;
-  int model_version_;
+  int model_version_{};
   int ir_version_{};
   std::unordered_map<std::string, AnfNodePtr> anfnode_build_map_;
   std::map<std::string, onnx::TensorProto> default_para_map_;

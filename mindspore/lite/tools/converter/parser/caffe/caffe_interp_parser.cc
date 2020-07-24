@@ -19,17 +19,13 @@
 
 namespace mindspore {
 namespace lite {
-STATUS CaffeInterpParser::Parse(const caffe::LayerParameter &proto,
-                                const caffe::LayerParameter &weight,
-				schema::CNodeT *op,
-                                std::vector<schema::TensorT *> *weightVec) {
+STATUS CaffeInterpParser::Parse(const caffe::LayerParameter &proto, const caffe::LayerParameter &weight,
+                                schema::CNodeT *op, std::vector<schema::TensorT *> *weightVec) {
   std::unique_ptr<schema::ResizeT> attr(new schema::ResizeT());
   const caffe::InterpParameter interpParam = proto.interp_param();
 
-  int64_t height = 0;
-  int64_t width = 0;
   if (interpParam.has_height()) {
-    height = interpParam.height();
+    int64_t height = interpParam.height();
     if (height < 0) {
       // MS_LOGE("Interp height must be > 0");
       return RET_ERROR;
@@ -38,7 +34,7 @@ STATUS CaffeInterpParser::Parse(const caffe::LayerParameter &proto,
   }
 
   if (interpParam.has_width()) {
-    width = interpParam.width();
+    int64_t width = interpParam.width();
     if (width < 0) {
       // MS_LOGE("Interp width must be > 0");
       return RET_ERROR;

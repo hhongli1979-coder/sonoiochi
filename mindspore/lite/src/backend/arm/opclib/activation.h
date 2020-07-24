@@ -51,7 +51,7 @@ inline int LRelu(const float *src, int length, float *dst, float alpha) {
   return OPCLIB_OK;
 }
 
-inline int  Sigmoid(const float *src, int length, float *dst) {
+inline int Sigmoid(const float *src, int length, float *dst) {
   for (int i = 0; i < length; ++i) {
     dst[i] = 1.0f / (1.0f + exp(-src[i]));
   }
@@ -66,10 +66,9 @@ inline int Tanh(const float *src, int length, float *dst) {
 }
 
 inline int HSwish(const float *src, int length, float *dst) {
-  float relu6;
   for (int i = 0; i < length; ++i) {
     float in = src[i];
-    relu6 = MSMIN(MSMAX(in + 3, 0), 6);
+    float relu6 = MSMIN(MSMAX(in + 3, 0), 6);
     dst[i] = in * relu6 / 6;
   }
   return OPCLIB_OK;

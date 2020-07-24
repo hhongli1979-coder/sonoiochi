@@ -117,9 +117,9 @@ std::shared_ptr<PatternOp> FusionPattern::GetPatternOp(const string &id) const {
   return nullptr;
 }
 
-const std::string FusionPattern::GetOutput() const { return this->outputOpId; }
+std::string FusionPattern::GetOutput() const { return this->outputOpId; }
 
-FusionPattern &FusionPattern::AddPatternOp(std::shared_ptr<PatternOp> patternOp) {
+FusionPattern &FusionPattern::AddPatternOp(const std::shared_ptr<PatternOp> &patternOp) {
   ops.push_back(patternOp);
   opMap[patternOp->id] = patternOp;
   return *this;

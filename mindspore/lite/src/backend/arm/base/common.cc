@@ -18,7 +18,7 @@
 namespace mindspore::kernel {
 namespace utils {
 int GetAxis(size_t dims_size, int axis) {
-  if (axis > dims_size || (axis + dims_size) < 0) {
+  if (axis > dims_size || (axis + dims_size) == 0) {
     return -1;
   }
   axis = axis < 0 ? axis + dims_size : axis;

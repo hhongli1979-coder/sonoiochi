@@ -25,11 +25,10 @@ int LocalResponseNorm(float *input_ptr, int out_size, int channel, float *output
                       float alpha, float beta) {
   int i, j, k;
   int left, right;
-  float *in_data, *out_data;
 
   for (i = 0; i < out_size; i++) {
-    in_data = input_ptr + i * channel;
-    out_data = output_ptr + i * channel;
+    float *in_data = input_ptr + i * channel;
+    float *out_data = output_ptr + i * channel;
 
     for (j = 0; j < channel; j++) {
       left = max(0, j - depth_radius);

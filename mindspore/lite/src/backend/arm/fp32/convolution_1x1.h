@@ -45,20 +45,23 @@ class Convolution1x1CPUKernel : public ConvolutionBaseCPUKernel {
   int InitConv1x1BiasWeight();
   void InitConv1x1MatmulParam();
   void Pre1x1Trans(float *src_input, float *src_output);
+  void InitInputBuf(float *src_in, float **c4_buf);
 
  private:
-  StrassenMatMulParameter *matmul_param_;
-  bool pre_trans_input_;
-  int thread_count_;
-  int thread_hw_count_;
-  int thread_hw_stride_;
-  int thread_oc4_count_;
-  int thread_oc4_stride_;
-  float *bias_ptr_;
-  float *weight_ptr_;
-  float *tmp_ptr_;
-  float *input_ptr_;
-  float *output_ptr_;
+  StrassenMatMulParameter *matmul_param_ = nullptr;
+  bool pre_trans_input_ = false;
+  bool input_c4_ = false;
+  int thread_count_ = 0;
+  int thread_hw_count_ = 0;
+  int thread_hw_stride_ = 0;
+  int thread_oc4_count_ = 0;
+  int thread_oc4_stride_ = 0;
+  float *bias_ptr_ = nullptr;
+  float *weight_ptr_ = nullptr;
+  float *in_c4_buf_ = nullptr;
+  float *tmp_ptr_ = nullptr;
+  float *input_ptr_ = nullptr;
+  float *output_ptr_ = nullptr;
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_FP32_CONVOLUTION_1X1_H_

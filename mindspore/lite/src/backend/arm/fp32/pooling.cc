@@ -29,8 +29,8 @@ using mindspore::schema::PrimitiveType_Pooling;
 
 namespace mindspore::kernel {
 int PoolingCPUKernel::Init() {
+  MS_ASSERT(this->opParameter != nullptr);
   auto pooling_param = reinterpret_cast<PoolingParameter *>(this->opParameter);
-  MS_ASSERT(pooling_param != nullptr);
   auto in_tensor = this->inputs_.front();
   auto out_tensor = this->outputs_.front();
   MS_ASSERT(in_tensor != nullptr);
