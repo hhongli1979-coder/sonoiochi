@@ -196,6 +196,7 @@ IndirectGemmFp32_8x4:
                 str s24, [r11]
                 add r11, r11, x7
                 str s28, [r11]
+                add r0, r0, #4
                 b WriteEnd
             Write2:
                 str d0, [r11]
@@ -213,6 +214,7 @@ IndirectGemmFp32_8x4:
                 str d12, [r11]
                 add r11, r11, x7
                 str d14, [r11]
+                add r0, r0, #8
                 b WriteEnd
             Write3:
                 add r12, r11, #8
@@ -246,6 +248,7 @@ IndirectGemmFp32_8x4:
                 add r12, r12, r7
                 str d14, [r11]
                 str s30, [r12]
+                add r0, r0, #12
                 b WriteEnd
             WriteC4:
                 vst1.32 q0, [r11], x7
@@ -256,6 +259,7 @@ IndirectGemmFp32_8x4:
                 vst1.32 q5, [r11], x7
                 vst1.32 q6, [r11], x7
                 vst1.32 q7, [r11]
+                add r0, r0, #16
                 b WriteEnd
             Write4:
                 // prefetching is not prefered while writing results in spite of cache missings
@@ -269,6 +273,7 @@ IndirectGemmFp32_8x4:
                 vst1.32 q5, [r11], x7
                 vst1.32 q6, [r11], x7
                 vst1.32 q7, [r11]
+                add r0, r0, #16
 
         WriteEnd:
 
@@ -276,7 +281,6 @@ IndirectGemmFp32_8x4:
             bne LoopKsize
 
         subs r6, r6, #4
-        add r0, r0, #16
         cbz r3, NoStepFowrard
         add r3, r3, #16
     NoStepFowrard:
