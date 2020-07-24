@@ -54,6 +54,8 @@
 #include "backend/arm/opclib/squeeze.h"
 #include "backend/arm/opclib/gather.h"
 #include "backend/arm/opclib/reverse.h"
+#include "backend/arm/opclib/reverse_sequence.h"
+#include "backend/arm/opclib/unique.h"
 #include "backend/arm/opclib/scale.h"
 #include "backend/arm/opclib/gatherNd.h"
 #include "backend/arm/opclib/nchw2nhwc_parameter.h"
@@ -719,11 +721,39 @@ StackParameter *PopulateStackParam(const lite::Primitive *primitive) {
 }
 
 UnstackParameter *PopulateUnstackParam(const lite::Primitive *primitive) {
-  UnstackParameter *parameter = new UnstackParameter();
+  UnstackParameter *parameter = new (std::nothrow) UnstackParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new UnstackParameter failed.";
+    return nullptr;
+  }
   auto param = primitive->Value()->value_as_Unstack();
   parameter->op_parameter_.type_ = primitive->Type();
   parameter->num_ = param->num();
   parameter->axis_ = param->axis();
+  return parameter;
+}
+
+ReverseSequenceParameter *PopulateReverseSequenceParam(const lite::Primitive *primitive) {
+  ReverseSequenceParameter *parameter = new (std::nothrow) ReverseSequenceParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new ReverseSequenceParameter failed.";
+    return nullptr;
+  }
+  auto param = primitive->Value()->value_as_ReverseSequence();
+  parameter->op_parameter_.type_ = primitive->Type();
+  parameter->seq_axis_ = param->seqAxis();
+  parameter->batch_axis_ = param->batchAxis();
+  return parameter;
+}
+
+UniqueParameter *PopulateUniqueParam(const lite::Primitive *primitive) {
+  UniqueParameter *parameter = new (std::nothrow)  UniqueParameter();
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "new PopulateUniqueParam failed.";
+    return nullptr;
+  }
+  auto param = primitive->Value()->value_as_Unique();
+  parameter->op_parameter_.type_ = primitive->Type();
   return parameter;
 }
 
@@ -891,6 +921,10 @@ OpParameter *PopulateParameter(const lite::Primitive *primitive) {
       return reinterpret_cast<OpParameter *>(PopulateStackParam(primitive));
     case schema::PrimitiveType_Unstack:
       return reinterpret_cast<OpParameter *>(PopulateUnstackParam(primitive));
+    case schema::PrimitiveType_ReverseSequence:
+      return reinterpret_cast<OpParameter *>(PopulateReverseSequenceParam(primitive));
+    case schema::PrimitiveType_Unique:
+      return reinterpret_cast<OpParameter *>(PopulateUniqueParam(primitive));
     case schema::PrimitiveType_DepthToSpace:
       return reinterpret_cast<OpParameter *>(PopulateDepthToSpaceParam(primitive));
     case schema::PrimitiveType_Nchw2Nhwc:

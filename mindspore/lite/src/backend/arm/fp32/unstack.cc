@@ -44,6 +44,12 @@ int UnstackCPUKernel::Init() {
       para->axis_dim_ = input->DimensionSize(i);
     }
   }
+
+  output_addr_array_ = reinterpret_cast<float **>(malloc(sizeof(float *) * outputs_.size()));
+  if (output_addr_array_ == nullptr) {
+    MS_LOG(ERROR) << "Failed to malloc memory";
+    return lite::RET_ERROR;
+  }
   return RET_OK;
 }
 
@@ -52,12 +58,10 @@ int UnstackCPUKernel::ReSize() { return RET_OK; }
 int UnstackCPUKernel::Run() {
   float *input = reinterpret_cast<float *>(inputs_.at(0)->Data());
   size_t out_num = outputs_.size();
-  float **output = new (std::nothrow) float *[out_num];
   for (size_t i = 0; i < out_num; i++) {
-    output[i] = reinterpret_cast<float *>(outputs_.at(i)->Data());
+    output_addr_array_[i] = reinterpret_cast<float *>(outputs_.at(i)->Data());
   }
-  Unistack(input, output, reinterpret_cast<UnstackParameter *>(opParameter));
-  delete[] output;
+  Unistack(input, output_addr_array_, reinterpret_cast<UnstackParameter *>(opParameter));
   return RET_OK;
 }
 

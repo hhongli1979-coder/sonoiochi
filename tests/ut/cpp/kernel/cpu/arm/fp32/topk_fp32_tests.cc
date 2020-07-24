@@ -20,8 +20,6 @@
 #include "mindspore/lite/src/backend/arm/opclib/topk.h"
 #include "mindspore/lite/src/kernel_registry.h"
 
-using mindspore::lite::DeviceType;
-
 namespace mindspore {
 class TestTopKFp32 : public UT::Common {
  public:

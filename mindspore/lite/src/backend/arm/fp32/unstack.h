@@ -26,13 +26,16 @@ class UnstackCPUKernel : public LiteKernel {
   UnstackCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                    const std::vector<tensor::Tensor *> &outputs)
       : LiteKernel(parameter, inputs, outputs) {}
-  ~UnstackCPUKernel() = default;
+  ~UnstackCPUKernel() {
+    free(output_addr_array_);
+  }
 
   int Init() override;
   int ReSize() override;
   int Run() override;
 
  private:
+  float **output_addr_array_;
 };
 }  // namespace mindspore::kernel
 
