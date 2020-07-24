@@ -51,6 +51,7 @@ std::map<tflite::BuiltinOperator, std::string> tfMsOpTypeMap{
   {tflite::BuiltinOperator_PACK, "Stack"},
   {tflite::BuiltinOperator_MEAN, "Mean"},
   {tflite::BuiltinOperator_RELU6, "Relu6"},
+  {tflite::BuiltinOperator_TANH, "Tanh"},
   {tflite::BuiltinOperator_RSQRT, "Rsqrt"},
   {tflite::BuiltinOperator_SQUARED_DIFFERENCE, "SquaredDifference"},
 };
