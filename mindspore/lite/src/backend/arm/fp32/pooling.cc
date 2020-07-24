@@ -20,6 +20,7 @@
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
+#include "src/backend/arm/opclib/pack.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -50,6 +51,15 @@ int PoolingCPUKernel::ReSize() { return RET_OK; }
 
 int PoolingCPUKernel::Run() {
   auto input_ptr = reinterpret_cast<float *>(inputs_.at(0)->Data());
+  //TODO: temp fix
+  if (inputs_.at(0)->GetFormat() == schema::Format_NC4HW4) {
+    size_t packed_input_size =
+            inputs_[0]->Channel() * inputs_[0]->Batch() * inputs_[0]->Width() * inputs_[0]->Height();
+    float* new_input_ptr = reinterpret_cast<float *>(malloc(packed_input_size * sizeof(float)));
+    PackNC4HW4ToNCHWFp32(input_ptr, new_input_ptr, inputs_[0]->Batch(), inputs_[0]->Height() * inputs_[0]->Width(),
+            inputs_[0]->Channel());
+    input_ptr = new_input_ptr;
+  }
   auto output_ptr = reinterpret_cast<float *>(outputs_.at(0)->Data());
   auto param = reinterpret_cast<PoolingParameter *>(opParameter);
   if (param->max_pooling_) {

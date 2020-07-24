@@ -187,6 +187,7 @@ ConvParameter *PopulateConvParameter(const lite::Primitive *primitive) {
   parameter->dilation_w_ = conv_primitive->dilateW();
   parameter->input_channel_ = conv_primitive->channelIn();
   parameter->output_channel_ = conv_primitive->channelOut();
+  parameter->group_ = conv_primitive->group();
   auto act_type = conv_primitive->activationType();
   switch (act_type) {
     case schema::ActivationType_RELU:
