@@ -30,7 +30,6 @@ using mindspore::schema::PrimitiveType_SoftMax;
 namespace mindspore::kernel {
 int SoftmaxCPUKernel::Init() {
   auto input_tensor = inputs_.front();
-  auto out_tensor = outputs_.front();
   auto in_shape = input_tensor->shape();
   auto in_dims = in_shape.size();
   int ele_size = 1;

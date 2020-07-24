@@ -48,7 +48,6 @@ int BatchToSpaceCPUKernel::Run() {
   float *output_data = reinterpret_cast<float *>(output->Data());
   auto in_shape = input->shape();
   auto out_shape = output->shape();
-  bool no_crop = true;
   BatchToSpaceParameter *param = reinterpret_cast<BatchToSpaceParameter *>(this->opParameter);
 
   if (no_crop_) {

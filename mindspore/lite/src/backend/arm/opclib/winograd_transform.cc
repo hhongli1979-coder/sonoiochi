@@ -78,7 +78,6 @@ void WinogradOutputTransform(const float *gemm_out, float *tmp_out_data, const f
                              int out_tile_index, int output_unit_num, ConvParameter *conv_param,
                              OutputTransformUnitFunc output_trans_func) {
   int output_unit = conv_param->output_unit_;
-  int output_h = conv_param->output_h_;
   int output_w = conv_param->output_w_;
   int output_unit_block = UP_DIV(output_w, output_unit);
   int output_channel = conv_param->output_channel_;
@@ -1050,8 +1049,6 @@ void Conv3x3Fp16FilterTransform(const float16_t *weight_data, float16_t *trans_w
 
 void Conv3x3Fp16OutputUnit(const float16_t *gemm_out, const float16_t *bias_data, float16_t *output_data,
                            int output_w) {
-  float16x8_t bias_ptr = vld1q_f16(bias_data);
-
   float16x8_t s00 = vld1q_f16(gemm_out);
   float16x8_t s01 = vld1q_f16(gemm_out + 8);
   float16x8_t s02 = vld1q_f16(gemm_out + 16);

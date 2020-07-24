@@ -103,7 +103,6 @@ int MatMulOpenCLKernel::Run() {
   // local size should less than MAX_GROUP_SIZE
   std::vector<size_t> local = {64, 4};
   std::vector<size_t> global = {UP_ROUND(sizeCO.s[1], local[0]), 4};
-  cl::CommandQueue *command_queue = ocl_runtime->GetDefaultCommandQueue();
 
   ocl_runtime->SetKernelArg(kernel_, 0, inputs_[0]->Data());
   ocl_runtime->SetKernelArg(kernel_, 1, padWeight_);

@@ -584,7 +584,6 @@ SqueezeParameter *PopulateSqueezeParameter(const lite::Primitive *primitive) {
     return nullptr;
   }
   parameter->op_parameter_.type_ = primitive->Type();
-  auto param = primitive->Value()->value_as_Squeeze();
   return parameter;
 }
 
@@ -686,7 +685,6 @@ ReshapeParameter *PopulateReshapeParam(const lite::Primitive *primitive) {
     MS_LOG(ERROR) << "new ReshapeParameter failed.";
     return nullptr;
   }
-  auto param = primitive->Value()->value_as_Reshape();
   parameter->op_parameter_.type_ = primitive->Type();
   return parameter;
 }

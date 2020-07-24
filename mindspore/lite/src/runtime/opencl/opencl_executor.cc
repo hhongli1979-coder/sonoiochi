@@ -103,7 +103,6 @@ int OpenCLExecutor::TransformTensorLayoutFp32(tensor::Tensor *tensor, schema::Fo
   MS_ASSERT(nullptr != tensor);
   MS_ASSERT(nullptr != allocator_);
   MS_ASSERT(4 == tensor->shape().size());
-  auto src_format = tensor->GetFormat();
   if (dst_format == schema::Format_NHWC4) {
     auto *src_data = tensor->Data();
     auto *dst_data = allocator_->Malloc(tensor->Size());

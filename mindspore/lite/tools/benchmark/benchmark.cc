@@ -77,7 +77,6 @@ int Benchmark::ReadInputFile() {
   }
 
   if (this->_flags->inDataType == kImage) {
-    auto inTensor = msInputs.at(0);
     //    int cvFlags;
     //    if (inTensor->Channel() == 3) {
     //      cvFlags = 0;  // cv::IMREAD_COLOR;

@@ -66,16 +66,16 @@ void TransposeDim4(float *in_data, float *out_data, int *strides, int *out_strid
   const int output1 = output_shape[1];
   const int output2 = output_shape[2];
   const int output3 = output_shape[3];
-  int out_stride0_i, out_stride1_j, out_stride2_k, stride0_i, stride1_j, stride2_k;
+
   for (int i = 0; i < output0; i++) {
-    out_stride0_i = i * out_stride0;
-    stride0_i = i * stride0;
+    int out_stride0_i = i * out_stride0;
+    int stride0_i = i * stride0;
     for (int j = 0; j < output1; j++) {
-      out_stride1_j = j * out_stride1;
-      stride1_j = j * stride1;
+      int out_stride1_j = j * out_stride1;
+      int stride1_j = j * stride1;
       for (int k = 0; k < output2; k++) {
-        out_stride2_k = k * out_stride2;
-        stride2_k = k * stride2;
+        int out_stride2_k = k * out_stride2;
+        int stride2_k = k * stride2;
         for (int m = 0; m < output3; m++) {
           out_data[out_stride0_i + out_stride1_j + out_stride2_k + m] =
             in_data[stride0_i + stride1_j + stride2_k + m * stride3];

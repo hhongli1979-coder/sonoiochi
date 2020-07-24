@@ -30,7 +30,6 @@ namespace mindspore::kernel {
 
 int ArithmeticOpenCLKernel::Init() {
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
-  std::set<std::string> build_options;
   std::string program_name = "Arithmetic";
   std::string kernel_name = "ArithmeticAdd";
 
@@ -77,6 +76,7 @@ int ArithmeticOpenCLKernel::Init() {
 #ifdef PROGRAM_WITH_IL
   ocl_runtime->CreateKernelFromIL(kernel_, kernel_name);
 #else
+  std::set<std::string> build_options;
   std::string source = arithmetic_source_fp32;
   ocl_runtime->LoadSource(program_name, source);
   ocl_runtime->BuildKernel(kernel_, program_name, kernel_name, build_options);
@@ -87,7 +87,6 @@ int ArithmeticOpenCLKernel::Init() {
 int ArithmeticOpenCLKernel::Run() {
   uint32_t element_num = outputs_[0]->ElementsC4Num();
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
-  lite::OpenCLAllocator *allocator = dynamic_cast<lite::OpenCLAllocator *>(ocl_runtime->GetAllocator());
   std::vector<size_t> global = {element_num};
   std::vector<size_t> local;
 

@@ -135,7 +135,6 @@ STATUS IsolateNode(MetaGraphT *graphT, CNodeT *node) {
   }
   auto inputTensorIdxes = node->inputIndex;
   auto outputTensorIdxes = node->outputIndex;
-  auto preNodeIdxes = GetInputNodeIdx(*graphT, nodeIdx);
   if (inputTensorIdxes.empty()) {
     // MS_LOG(ERROR)("Node %s should has no inputs", node->name.c_str());
     return RET_ERROR;
@@ -218,7 +217,6 @@ STATUS IsolateOneWayNode(MetaGraphT *graphT, size_t nodeIdx, bool removeTensor) 
     auto outDataTensorIdx = outputTensorIdxes.front();
     MS_ASSERT(graphT->allTensors.size() > inDataTensorIdx);
     MS_ASSERT(graphT->allTensors.at(inDataTensorIdx) != nullptr);
-    auto inDataShape = graphT->allTensors.at(inDataTensorIdx)->dims;
     auto &gOutTensorIdx = graphT->outputIndex;
     for (auto iter = gOutTensorIdx.begin(); iter != gOutTensorIdx.end(); iter++) {
       if (*iter == outDataTensorIdx) {

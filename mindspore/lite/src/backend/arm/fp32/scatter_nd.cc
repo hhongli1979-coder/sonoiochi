@@ -96,10 +96,9 @@ int ScatterNDCPUKernel::Init() {
     num_unit_ *= update_shape[i];
   }
 
-  int tmp_stride;
   int *indices_ptr = reinterpret_cast<int *>(indices->Data());
   for (int i = 0; i < num_unit_; i++) {
-    tmp_stride = 0;
+    int tmp_stride = 0;
     for (int j = 0; j < indice_unit_rank; j++) {
       tmp_stride += indices_ptr[i * indice_unit_rank + j] * out_strides_[j] * unit_size_;
     }

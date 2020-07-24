@@ -747,7 +747,6 @@ STATUS PostTrainingQuantizer::CheckTensorVec(const std::string& nodeName, std::v
  * 3. run session
  **/
 STATUS PostTrainingQuantizer::DoInference() {
-  STATUS status = RET_OK;
   for (size_t i = 0; i < mCalibrator->GetBatchNum(); i++) {
     // TODO when model has inputs count > 1
     // get input tensor
@@ -756,7 +755,7 @@ STATUS PostTrainingQuantizer::DoInference() {
       MS_LOG(ERROR) << "model's input tensor size: " << inputs.size() << " >1";
       return RET_ERROR;
     }
-    status = mCalibrator->GenerateInputData(i, inputs.front());
+    STATUS status = mCalibrator->GenerateInputData(i, inputs.front());
     if (status != RET_OK) {
       MS_LOG(ERROR) << "generate input data from images failed!";
       return RET_ERROR;
@@ -806,7 +805,6 @@ STATUS PostTrainingQuantizer::DoInference() {
 }
 
 STATUS PostTrainingQuantizer::CollectDataFrequency() {
-  STATUS status = RET_OK;
   for (size_t i = 0; i < mCalibrator->GetBatchNum(); i++) {
     // TODO when model has inputs count > 1
     // get input tensor
@@ -815,7 +813,7 @@ STATUS PostTrainingQuantizer::CollectDataFrequency() {
       MS_LOG(ERROR) << "model's input tensor size: " << inputs.size() <<  " > 1";
       return RET_ERROR;
     }
-    status = mCalibrator->GenerateInputData(i, inputs.front());
+    STATUS status = mCalibrator->GenerateInputData(i, inputs.front());
     if (status != RET_OK) {
       MS_LOG(ERROR) << "generate input data from images failed!";
       return RET_ERROR;

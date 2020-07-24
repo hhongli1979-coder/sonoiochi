@@ -124,8 +124,6 @@ int Conv2dTransposeOpenCLKernel::Run() {
   int co = param->output_channel_;
   int kh = param->kernel_h_;
   int kw = param->kernel_w_;
-  int div_ci = UP_DIV(ci, 4);
-  int div_co = UP_DIV(co, 4);
   int pad = kh - 1 - param->pad_h_;
   int oh = outputs_[0]->shape()[1];
   int ow = outputs_[0]->shape()[2];
@@ -137,8 +135,6 @@ int Conv2dTransposeOpenCLKernel::Run() {
   std::vector<size_t> global = {UP_ROUND((size_t)oh / 2 + pad, local[0]),
                                 UP_ROUND((size_t)ow / 2 + pad, local[1]),
                                 UP_ROUND((size_t)co / 4, local[2])};
-  cl::CommandQueue *command_queue = ocl_runtime->GetDefaultCommandQueue();
-
   cl_int2 kernel_size = {kh, kw};
   cl_int2 stride = {2, 2};
   cl_int2 padding = {pad, pad};

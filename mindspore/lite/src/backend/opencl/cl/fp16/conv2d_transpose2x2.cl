@@ -5,7 +5,6 @@ __kernel void conv2d_transpose2x2(__global FLT4 *inputx, __global FLT16 *weight,
                                   __global FLT4 *output, int2 kernel_size, int2 stride, int2 padding, int4 src_size,
                                   int4 dst_size) {
   int h = get_global_id(0);
-  int w = get_global_id(1);
   int co = get_global_id(2);
   // pad = 0
   if ((h - padding.x) * 2 >= dst_size.x || (w - padding.y) * 2 >= dst_size.y || co >= dst_size.z) return;

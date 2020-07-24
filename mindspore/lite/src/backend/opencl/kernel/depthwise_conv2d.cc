@@ -83,7 +83,6 @@ int DepthwiseConv2dOpenCLKernel::Run() {
 
   auto parameter = (ConvParameter*) opParameter;
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
-  lite::OpenCLAllocator *allocator = dynamic_cast<lite::OpenCLAllocator *>(ocl_runtime->GetAllocator());
   size_t CO4 = UP_DIV(outputs_[0]->Channel(), C4NUM);
   std::vector<size_t> global = {(size_t)outputs_[0]->Width(), (size_t)outputs_[0]->Height(), CO4};
   std::vector<size_t> local = {1, 1, 1};

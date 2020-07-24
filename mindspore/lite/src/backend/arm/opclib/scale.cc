@@ -24,15 +24,13 @@ int DoScale(float *in_data, float *out_data, float *scale, float *offset, int un
   }
 
   int in_stride_j = units_offset * scale_param->in_stride_;
-  int channel;
   for (int j = units_offset; j < units_offset + num_unit; j++) {
-    channel = j % scale_param->channel_;
+    int channel = j % scale_param->channel_;
     for (int k = 0; k < scale_param->in_stride_; k++) {
       out_data[in_stride_j + k] = in_data[in_stride_j + k] * scale[channel] + offset[channel];
     }
     in_stride_j = in_stride_j + scale_param->in_stride_;
   }
-  in_stride_j = 0;
   return OPCLIB_OK;
 }
 
@@ -43,14 +41,12 @@ int DoScale(float *in_data, float *out_data, float *scale, int units_offset, int
   }
 
   int in_stride_j = units_offset * scale_param->in_stride_;
-  int channel;
   for (int j = units_offset; j < units_offset + num_unit; j++) {
-    channel = j % scale_param->channel_;
+    int channel = j % scale_param->channel_;
     for (int k = 0; k < scale_param->in_stride_; k++) {
       out_data[in_stride_j + k] = in_data[in_stride_j + k] * scale[channel];
     }
     in_stride_j = in_stride_j + scale_param->in_stride_;
   }
-  in_stride_j = 0;
   return OPCLIB_OK;
 }

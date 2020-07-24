@@ -41,11 +41,8 @@ int GatherNdCPUKernel::Init() {
   auto indices_tensor = inputs_.at(1);
   auto indices_shape = indices_tensor->shape();
   int indices_rank = indices_shape.size();
-  int idx_lastshape = indices_shape[indices_rank - 1];
-  auto indices_ptr = reinterpret_cast<int *>(indices_tensor->Data());
   count_ = 1;
-  int i = 0;
-  for (i = 0; i < indices_rank - 1; ++i) {
+  for (int i = 0; i < indices_rank - 1; ++i) {
     count_ *= indices_shape[i];
   }
 
