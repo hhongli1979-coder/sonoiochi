@@ -64,7 +64,7 @@ int PadCPUKernel::CheckInputsOutputsParams() {
 
   for (auto pad : paddings_) {
     if (pad < 0) {
-      MS_LOG(ERROR) << "Pad op paddings should be >= 0, but got ", pad;
+      MS_LOG(ERROR) << "Pad op paddings should be >= 0, but got " << pad;
       return RET_ERROR;
     }
   }
@@ -136,7 +136,6 @@ int PadCPUKernel::RunImpl(int task_id) {
 
 int PadCPUKernel::Run() {
   auto output = outputs_.at(0);
-  auto output_shape = output->shape();
   int output_size = output->DataSize();
 
   auto output_data = reinterpret_cast<float *>(output->Data());

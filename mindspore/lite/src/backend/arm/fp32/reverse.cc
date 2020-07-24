@@ -72,9 +72,9 @@ int ReverseCPUKernel::ReSize() {
     }
   }
 
-  int out = 0, in = 0, C = 0, tmp = 0, m = 0;
+  int out, in, C, m;
   for (int i = 0; i < data_size_; ++i) {
-    tmp = i;
+    int tmp = i;
     for (int j = 0; j < param->num_axis_; ++j) {
       C = inCount_[j];
       out = tmp / (C * strides_[j]);

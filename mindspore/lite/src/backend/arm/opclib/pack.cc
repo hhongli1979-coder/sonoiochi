@@ -197,11 +197,11 @@ void PackNCHWToNC4HW4Fp16(const void *src, void *dst, int batch, int plane, int 
 }
 
 void PackNHWCToNHWC4Fp16(const void *src, void *dst, int batch, int plane, int channel) {
-  int nhwc4_batch_offset = 0;
   int ic4 = UP_DIV(channel, C4NUM);
   int nhwc4_batch_unit_offset = ic4 * C4NUM * plane;
   int ic_remainder_ = channel % C4NUM;
   if (ic_remainder_ != 0) {
+    int nhwc4_batch_offset = 0;
     for (int b = 0; b < batch; b++) {
       int batch_offset = b * channel * plane;
       for (int i = 0; i < plane; i++) {
@@ -626,11 +626,11 @@ void PackNCHWToNC4HW4Fp32(const void *src, void *dst, int batch, int plane, int 
 }
 
 void PackNHWCToNHWC4Fp32(const void *src, void *dst, int batch, int plane, int channel) {
-  int nhwc4_batch_offset = 0;
   int ic4 = UP_DIV(channel, C4NUM);
   int nhwc4_batch_unit_offset = ic4 * C4NUM * plane;
   int ic_remainder_ = channel % C4NUM;
   if (ic_remainder_ != 0) {
+    int nhwc4_batch_offset = 0;
     for (int b = 0; b < batch; b++) {
       int batch_offset = b * channel * plane;
       for (int i = 0; i < plane; i++) {
@@ -723,11 +723,11 @@ void PackNC4HW4ToNCHWFp32(const void *src, void *dst, int batch, int plane, int 
 }
 
 void PackNHWCToNHWC4Int8(const void *src, void *dst, int batch, int plane, int channel) {
-  int nhwc4_batch_offset = 0;
   int ic4 = UP_DIV(channel, C4NUM);
   int nhwc4_batch_unit_offset = ic4 * C4NUM * plane;
   int ic_remainder_ = channel % C4NUM;
   if (ic_remainder_ != 0) {
+    int nhwc4_batch_offset = 0;
     for (int b = 0; b < batch; b++) {
       int batch_offset = b * channel * plane;
       for (int i = 0; i < plane; i++) {

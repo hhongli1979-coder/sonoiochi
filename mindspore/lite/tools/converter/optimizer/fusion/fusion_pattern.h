@@ -99,7 +99,7 @@ class FusionPattern {
 
   FusionPattern &AddPatternOp(const std::string &id, const std::vector<schema::PrimitiveType> &types);
 
-  FusionPattern &AddPatternOp(std::shared_ptr<PatternOp> patternOp);
+  FusionPattern &AddPatternOp(const std::shared_ptr<PatternOp>& patternOp);
 
   FusionPattern &RemovePatternOp(const std::string &id);
 
@@ -109,7 +109,7 @@ class FusionPattern {
 
   bool Check();
   // get the id of the output Op of th pattern
-  const std::string GetOutput() const;
+  std::string GetOutput() const;
 
   void Dump() const;
 

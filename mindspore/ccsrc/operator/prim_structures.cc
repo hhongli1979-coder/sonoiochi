@@ -314,7 +314,7 @@ AbstractBasePtr InferImplDictSetItem(const AnalysisEnginePtr &, const PrimitiveP
   std::string key_str = GetValue<std::string>(key_value);
   std::vector<AbstractAttribute> dict_elems = dict->elements();
   auto it = std::find_if(dict_elems.begin(), dict_elems.end(),
-                         [key_str](AbstractAttribute &item) { return item.first == key_str; });
+                         [key_str](const AbstractAttribute &item) { return item.first == key_str; });
 
   MS_EXCEPTION_IF_NULL(args_spec_list[2]);
   auto new_ele = std::make_pair(key_str, args_spec_list[2]);

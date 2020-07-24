@@ -27,7 +27,6 @@
 #include "utils/log_adapter.h"
 #include "ir/dtype/type_id.h"
 
-
 namespace mindspore {
 namespace lite {
 using namespace schema;

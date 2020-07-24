@@ -38,10 +38,9 @@ void BitPack::PackFromOriginToUint8(std::stack<bool>& ans, std::vector<uint8_t>&
     packedDataVec.push_back(result);
 }
 void BitPack::DoBinary(uint8_t& n, std::stack<bool>& ans, std::vector<uint8_t>& packedDataVec) {
-    bool a = false;
     int bitCount = 0;
     while (bitCount < bitnum) {
-        a = n / (1 << (unsigned int)(bitnum - bitCount - 1));
+        bool a = n / (1 << (unsigned int)(bitnum - bitCount - 1));
         n = n - a * (1 << (unsigned int)(bitnum - bitCount - 1));
         bitCount++;
         ans.push(a);

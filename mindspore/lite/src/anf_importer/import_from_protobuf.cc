@@ -509,7 +509,7 @@ bool AnfImporterFromProtobuf::GetAttrValueForValueNode(const std::string &value_
     std::unordered_map <std::string, ValuePtr> kv;
     for (int i = 0; i < attr_proto.tensors_size(); i++) {
       const onnx::TensorProto &attr_tensor = attr_proto.tensors(i);
-      auto attr_name = attr_tensor.name();
+
       switch (kParseTypeSwitchMap[type]) {
         case FORM_PARSE_TYPE: {
           return ObtainValueNodeInTypeForm(value_node_name, attr_tensor);
@@ -585,7 +585,6 @@ CNodePtr AnfImporterFromProtobuf::BuildCNodeForFuncGraph(const FuncGraphPtr &out
   PrimitivePtr prim = std::make_shared<mindspore::Primitive>(node_type);
   MS_EXCEPTION_IF_NULL(prim);
   prim->set_instance_name(node_type);
-
   std::unordered_map<std::string, abstract::AbstractBasePtr> kv;
   string shape_ref_attr_name;
   for (int i = 0; i < node_proto.attribute_size(); ++i) {

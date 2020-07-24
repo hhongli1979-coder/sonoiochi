@@ -124,8 +124,8 @@ int ConcatInt8CPUKernel::Run() {
       for (size_t j = 0; j < input_size; j++) {
         inputs_array[i][j] = (int8_t)(input_tmp[j] - 128);
       }
-      for (size_t i = 0; i < input_dim; i++) {
-        quant_concat_parm_->inputs_zp_[i] -= 128;
+      for (size_t j = 0; j < input_dim; j++) {
+        quant_concat_parm_->inputs_zp_[j] -= 128;
       }
       quant_concat_parm_->output_zp_ -= 128;
     } else {

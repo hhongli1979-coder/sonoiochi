@@ -124,10 +124,10 @@ using SeqPtr = std::shared_ptr<Seq>;
 // Sequence Var which could match multiple consecutive input nodes of a CNode.
 class SeqVar : public Var {
  public:
-  SeqVar() { subvar_ = std::make_shared<Var>(); }
+  SeqVar() : subvar_(std::make_shared<Var>()){}
   ~SeqVar() override = default;
   MS_DECLARE_PARENT(SeqVar, Var);
-  explicit SeqVar(const VarPtr subvar) : subvar_(nullptr) { subvar_ = subvar; }
+  explicit SeqVar(const VarPtr subvar) : subvar_(subvar) {}
   bool matches(const BaseRef &value) override {
     // match Seq.
     if (utils::isa<Seq>(value)) {

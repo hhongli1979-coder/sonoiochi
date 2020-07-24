@@ -32,7 +32,6 @@ void ReduceCPUKernel::ReduceMean() {
   auto input_data = reinterpret_cast<float *>(inputs_.at(0)->Data());
   auto input_size = inputs_.at(0)->Size();
   int input_dims[8] = {0};
-  int input_iter[8] = {0};
   auto tmp_dims = inputs_.at(0)->shape();
   memcpy(input_dims, &tmp_dims[0], tmp_dims.size() * sizeof(int));
   int input_num_dims = tmp_dims.size();
@@ -44,6 +43,7 @@ void ReduceCPUKernel::ReduceMean() {
 
   if (num_axes_) {
     // reduce selected axes respectively
+    int input_iter[8] = {0};
     ReduceMeanByAxes(input_data, input_iter, input_dims, input_num_dims, axes_, num_axes_, output_data, output_dims,
                      output_num_dims);
   } else {

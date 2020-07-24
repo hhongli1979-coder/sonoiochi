@@ -82,7 +82,7 @@ class AnfImporterFromProtobuf : public AnfImporter {
 
  private:
   std::string producer_name_;
-  int model_version_;
+  int model_version_{};
   int ir_version_{};
   int opset_version_{};
   std::unordered_map<std::string, AnfNodePtr> anfnode_build_map_;

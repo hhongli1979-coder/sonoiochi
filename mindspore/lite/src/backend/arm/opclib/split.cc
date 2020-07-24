@@ -29,14 +29,12 @@ int DoSplit(float *in_data, float **out_data, const int *input_shape, int offset
   int split_dim = split_param->split_dim_;
   int in_stride = strides[split_dim];
 
-  float *src = in_data;
-  float *dst = nullptr;
+  float *src;
   int size_float = (int)sizeof(float);
   int in_stride_bytes = in_stride * size_float;
 
   int split_which;
   int split_times;
-  int split_size;
   int stride_per_split = in_stride * input_shape[split_dim];
 
   split_which = offset % num_split;
@@ -50,8 +48,8 @@ int DoSplit(float *in_data, float **out_data, const int *input_shape, int offset
   for (int i = offset; i < offset + num_unit; i++) {
     split_which = i % num_split;
     split_times = i / num_split;
-    split_size = split_sizes[split_which];
-    dst = out_data[split_which] + split_times * in_stride * split_size;
+    int split_size = split_sizes[split_which];
+    float *dst = out_data[split_which] + split_times * in_stride * split_size;
     (void)memcpy(dst, src, split_size * in_stride_bytes);
     src += split_size * in_stride;
   }
