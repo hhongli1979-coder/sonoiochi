@@ -38,7 +38,7 @@ class ConcatInt8CPUKernel : public ConcatBaseCPUKernel {
   int Run() override;
 
  private:
-  QuantConcatParam *quant_concat_parm_;
+  ConcatQuantArg *quant_concat_parm_;
 };
 }  // namespace mindspore::kernel
 

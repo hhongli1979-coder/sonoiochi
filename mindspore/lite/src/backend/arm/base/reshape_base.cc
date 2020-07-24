@@ -29,8 +29,7 @@ using mindspore::schema::PrimitiveType_Reshape;
 
 namespace mindspore::kernel {
 int ReshapeBaseCPUKernel::Init() {
-  // todo
-  reshape_param_->op_parameter_.thread_num_ = thread_count_;
+  reshape_param_->thread_count_ = thread_count_;
   return RET_OK;
 }
 
@@ -102,4 +101,3 @@ kernel::LiteKernel *CpuReshapeKernelCreator(const std::vector<tensor::Tensor *> 
 
 REG_KERNEL(kCPU, PrimitiveType_Reshape, CpuReshapeKernelCreator)
 }  // namespace mindspore::kernel
-

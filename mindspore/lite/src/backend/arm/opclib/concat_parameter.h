@@ -14,11 +14,15 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONCAT_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONCAT_H_
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONCAT_PARAMETER_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONCAT_PARAMETER_H_
 
 #include "src/backend/arm/opclib/op_base.h"
+struct ConcatParameter {
+  OpParameter op_parameter_;
+  ConcatQuantArg *concat_quant_arg_;
+  int axis_;
+  int thread_count_;
+};
 
-void Concat(int8_t **inputs, int8_t *output_ptr, QuantConcatParam *quant_concat_parm, int axis);
-
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONCAT_H_
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_CONCAT_PARAMETER_H_

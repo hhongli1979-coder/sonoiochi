@@ -15,7 +15,7 @@
  */
 
 #include "src/backend/arm/int8/reshape_int8.h"
-#include "src/backend/arm/opclib/reshape.h"
+#include "src/backend/arm/opclib/int8/reshape_int8.h"
 #include "src/backend/arm/base/common.h"
 #include "schema/model_generated.h"
 #include "include/errorcode.h"
@@ -28,17 +28,15 @@ namespace mindspore::kernel {
 
 int ReshapeInt8CPUKernel::Init() {
   ReshapeBaseCPUKernel::Init();
-  // todo
-  //  quant_arg_ = new (std::nothrow) QuantArg;
-  //  auto *input_tensor = inputs_.at(kInputIndex);
-  //  auto in_quant_args = input_tensor->GetQuantParams();
-  //  quant_arg_->input_scale_ = in_quant_args.front().scale;
-  //  quant_arg_->input_zero_point_ = in_quant_args.front().zeroPoint;
-  //
-  //  auto *out_tensor = outputs_.at(kOutputIndex);
-  //  auto out_quant_args = out_tensor->GetQuantParams();
-  //  quant_arg_->output_scale_ = out_quant_args.front().scale;
-  //  quant_arg_->output_zero_point_ = out_quant_args.front().zeroPoint;
+  auto *input_tensor = inputs_.at(kInputIndex);
+  auto in_quant_args = input_tensor->GetQuantParams();
+  in_quant_arg_.scale_ = in_quant_args.front().scale;
+  in_quant_arg_.zp_ = in_quant_args.front().zeroPoint;
+
+  auto *out_tensor = outputs_.at(kOutputIndex);
+  auto out_quant_args = out_tensor->GetQuantParams();
+  out_quant_arg_.scale_ = out_quant_args.front().scale;
+  out_quant_arg_.zp_ = out_quant_args.front().zeroPoint;
   return RET_OK;
 }
 
@@ -58,13 +56,12 @@ int ReshapeInt8CPUKernel::Run() {
     for (size_t i = 0; i < input_num; i++) {
       input_ptr[i] = (int8_t)(input_tmp[i] - 128);
     }
-    // todo
-    //    quant_arg_->input_zero_point_ -= 128;
-    //    quant_arg_->output_zero_point_ -= 128;
+    in_quant_arg_.zp_ -= 128;
+    out_quant_arg_.zp_ -= 128;
   }
 
   size_t data_size = inputs_.at(kInputIndex)->Size();
-  Reshape(input_ptr, output_ptr, data_size, input_num, quant_arg_);
+  Reshape(input_ptr, output_ptr, data_size, input_num, in_quant_arg_, out_quant_arg_);
 
   auto output_type = outputs_[kOutputIndex]->data_type();
   if (output_type == kNumberTypeUInt8) {

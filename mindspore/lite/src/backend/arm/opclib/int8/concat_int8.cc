@@ -14,18 +14,17 @@
  * limitations under the License.
  */
 
-#include "src/backend/arm/opclib/concat.h"
+#include "src/backend/arm/opclib/int8/concat_int8.h"
 #include <string.h>
 
-void Concat(int8_t **inputs, int8_t *output_ptr, QuantConcatParam *quant_concat_parm, int axis) {
-  float output_scale = quant_concat_parm->output_scale_;
+void Concat(int8_t **inputs, int8_t *output_ptr, ConcatQuantArg *quant_concat_parm, int axis) {
+  float output_scale = quant_concat_parm->out_quant_args_.scale_;
   float output_inverse_scale = 1.f / output_scale;
   int input_num = quant_concat_parm->input_num_;
   int *output_shape = quant_concat_parm->output_shape_;
   int output_dim = quant_concat_parm->output_dim_;
-  float *input_scale = quant_concat_parm->inputs_scale_;
-  int *input_zp = quant_concat_parm->inputs_zp_;
-  int output_zp = quant_concat_parm->output_zp_;
+  QuantArg *input_quant = quant_concat_parm->in_quant_args_;
+  int output_zp = quant_concat_parm->out_quant_args_.zp_;
 
   int before_axis_size = 1;
   for (int i = 0; i < axis; i++) {
@@ -42,11 +41,11 @@ void Concat(int8_t **inputs, int8_t *output_ptr, QuantConcatParam *quant_concat_
       int *input_shape = quant_concat_parm->input_shapes_[i];
       int copy_size = input_shape[axis] * after_axis_size;
       int8_t *input_ptr = inputs[i] + k * copy_size;
-      if (input_scale[i] == output_scale && input_zp[i] == output_zp) {
+      if (input_quant[i].scale_ == output_scale && input_quant[i].zp_ == output_zp) {
         memcpy(output_ptr, input_ptr, copy_size);
       } else {
-        float scale = input_scale[i] * output_inverse_scale;
-        float bias = -input_zp[i] * scale;
+        float scale = input_quant[i].scale_ * output_inverse_scale;
+        float bias = -input_quant[i].zp_ * scale;
         for (int j = 0; j < copy_size; j++) {
           int32_t output_tmp = round(input_ptr[j] * scale + bias) + output_zp;
           if (output_tmp > 127) {

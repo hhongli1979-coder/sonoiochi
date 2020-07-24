@@ -19,7 +19,7 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "src/backend/arm/opclib/reshape.h"
+#include "src/backend/arm/opclib/reshape_parameter.h"
 
 using mindspore::lite::Context;
 

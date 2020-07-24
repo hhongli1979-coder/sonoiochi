@@ -19,6 +19,7 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
+#include "src/backend/arm/opclib/concat_parameter.h"
 #include "src/backend/arm/base/layout_transform.h"
 
 using mindspore::lite::Context;
@@ -28,11 +29,16 @@ class ConcatBaseCPUKernel : public LiteKernel {
  public:
   ConcatBaseCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                       const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
-      : LiteKernel(parameter, inputs, outputs),
-        ctx_(ctx),
-        thread_count_(ctx->threadNum),
-        convert_functions_(inputs_.size(), nullptr) {};
-  virtual ~ConcatBaseCPUKernel() = default;
+      : LiteKernel(parameter, inputs, outputs), ctx_(ctx), thread_count_(ctx->threadNum),
+        convert_functions_(inputs_.size(), nullptr) {
+    opParameter->thread_num_ = ctx->threadNum;
+    concat_param_ = reinterpret_cast<ConcatParameter *>(opParameter);
+  }
+  ~ConcatBaseCPUKernel() override {
+    if (concat_param_ != nullptr) {
+      delete [] concat_param_;
+    }
+  };
 
   int Init() override;
   int ReSize() override { return 0; };
@@ -43,6 +49,7 @@ class ConcatBaseCPUKernel : public LiteKernel {
   int axis_;
   const Context *ctx_;
   std::vector<LayoutConvertor> convert_functions_;
+  ConcatParameter *concat_param_;
 };
 }  // namespace mindspore::kernel
 

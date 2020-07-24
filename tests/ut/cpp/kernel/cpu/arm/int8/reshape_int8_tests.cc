@@ -18,7 +18,8 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "mindspore/lite/src/backend/arm/opclib/reshape.h"
+#include "mindspore/lite/src/backend/arm/opclib/int8/reshape_int8.h"
+#include "mindspore/lite/src/backend/arm/opclib/reshape_parameter.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/lite_kernel.h"
 #include "mindspore/lite/src/ir/tensor.h"

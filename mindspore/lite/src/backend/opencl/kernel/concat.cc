@@ -19,6 +19,7 @@
 #include "src/kernel_registry.h"
 #include "src/runtime/opencl/opencl_runtime.h"
 #include "src/backend/opencl/cl/fp32/concat.cl.inc"
+#include "src/backend/arm/opclib/concat_parameter.h"
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
