@@ -23,8 +23,8 @@
 #include "src/backend/arm/opclib/pooling.h"
 #include "src/runtime/opencl/opencl_runtime.h"
 
-namespace mindspore {
-namespace kernel {
+namespace mindspore::kernel {
+
 class PoolingOpenCLKernel : public LiteKernel {
  public:
   explicit PoolingOpenCLKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
@@ -41,10 +41,12 @@ class PoolingOpenCLKernel : public LiteKernel {
   int InitBuffer();
 
  private:
+  std::vector<size_t> InitGlobalSize() const;
+
   PoolingParameter *parameter_;
   cl::Kernel kernel_;
 };
-}  // namespace kernel
-}  // namespace mindspore
+
+}  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_OPENCL_POOLING_H_

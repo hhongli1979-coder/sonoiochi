@@ -14,15 +14,14 @@
  * limitations under the License.
  */
 
-#include "src/backend/opencl/kernel/pooling2d.h"
-#include <string>
 #include <set>
 #include "include/errorcode.h"
 #include "src/kernel_registry.h"
+#include "src/backend/opencl/utils.h"
 #include "src/runtime/opencl/opencl_wrapper.h"
 #include "src/runtime/opencl/opencl_runtime.h"
 #include "src/backend/opencl/image_format.h"
-#include "src/backend/opencl/utils.h"
+#include "src/backend/opencl/kernel/pooling2d.h"
 #include "src/backend/opencl/cl/fp32/max_pool2d.cl.inc"
 #include "src/backend/opencl/cl/fp32/avg_pool2d.cl.inc"
 
@@ -53,11 +52,20 @@ int PoolingOpenCLKernel::Init() {
     MS_LOG(ERROR) << "Init `Pooling2d` kernel failed!";
     return RET_INVALID_OP_NAME;
   }
-
+  auto in_format = inputs_[0]->GetFormat();
+  outputs_[0]->SetFormat(in_format);
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   ocl_runtime->LoadSource(program_name, source);
   ocl_runtime->BuildKernel(kernel_, program_name, kernel_name, build_options);
   return RET_OK;
+}
+
+std::vector<size_t> PoolingOpenCLKernel::InitGlobalSize() const {
+  const size_t grid_x = outputs_[0]->Width() * outputs_[0]->Batch();
+  const size_t grid_y = outputs_[0]->Height();
+  const size_t grid_z = UP_ROUND_DIV(outputs_[0]->Channel(), 4);
+  std::vector<size_t> global = {grid_x, grid_y, grid_z};
+  return global;
 }
 
 int PoolingOpenCLKernel::InitBuffer() { return 0; }
@@ -65,12 +73,6 @@ int PoolingOpenCLKernel::ReSize() { return 0; }
 
 int PoolingOpenCLKernel::Run() {
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
-
-  uint32_t X = outputs_[0]->Height();
-  uint32_t Y = outputs_[0]->Width();
-  uint32_t Z = UP_ROUND_DIV(outputs_[0]->Channel(), 4);
-  std::vector<size_t> global = {X, Y, Z};
-  std::vector<size_t> local = {1, 1, 1};
 
   // attribute
   cl_int2 stride = {parameter_->stride_h_, parameter_->stride_w_};
@@ -88,16 +90,17 @@ int PoolingOpenCLKernel::Run() {
   }
 
   cl_int in_error_code, out_error_code;
+  int Z = UP_ROUND_DIV(outputs_[0]->Channel(), 4);
   cl::Image2D in_mem(*ocl_runtime->Context(), CL_MEM_READ_WRITE | CL_MEM_COPY_HOST_PTR, image_format,
                      inputs_[0]->Width(), inputs_[0]->Height() * Z, 0, inputs_[0]->Data(), &in_error_code);
   cl::Image2D out_mem(*ocl_runtime->Context(), CL_MEM_READ_WRITE, image_format, outputs_[0]->Width(),
                       outputs_[0]->Height() * Z, 0, nullptr, &out_error_code);
   if (in_error_code != CL_SUCCESS) {
-    MS_LOG(ERROR) << "Failed to create Texture2D (clCreateImage) in mem - " << CLErrorCodeToString(in_error_code);
+    MS_LOG(ERROR) << "Failed to create Texture2D (clCreateImage) in mem - " << CLErrorCode(in_error_code);
     return RET_MEMORY_FAILED;
   }
   if (out_error_code != CL_SUCCESS) {
-    MS_LOG(ERROR) << "Failed to create Texture2D (clCreateImage) out mem - " << CLErrorCodeToString(out_error_code);
+    MS_LOG(ERROR) << "Failed to create Texture2D (clCreateImage) out mem - " << CLErrorCode(out_error_code);
     return RET_MEMORY_FAILED;
   }
 
@@ -111,11 +114,19 @@ int PoolingOpenCLKernel::Run() {
   ocl_runtime->SetKernelArg(kernel_, arg_idx++, kernel_size);
   ocl_runtime->SetKernelArg(kernel_, arg_idx++, padding);
 
+  // set work group size
+  std::vector<size_t> local_size = {1, 1, 1};
+  std::vector<size_t> global_size = InitGlobalSize();
+  int max_work_group_size = ocl_runtime->GetKernelMaxWorkGroupSize(kernel_(), (*ocl_runtime->Device())());
+  local_size = GetLocalSize(global_size, max_work_group_size);
+  global_size = GetGlobalSize(local_size, global_size);
+
   // run opengl kernel
-  ocl_runtime->RunKernel(kernel_, global, local, nullptr);
+  ocl_runtime->RunKernel(kernel_, global_size, local_size, nullptr);
 
   auto origin = cl::array<cl::size_type, 3U>{0, 0, 0};
-  auto region = cl::array<cl::size_type, 3U>{X, Y, Z};
+  auto region = cl::array<cl::size_type, 3U>{(size_t)outputs_[0]->Width(), (size_t)outputs_[0]->Height(),
+                                             (size_t)UP_ROUND_DIV(outputs_[0]->Channel(), 4)};
   ocl_runtime->GetDefaultCommandQueue()->enqueueReadImage(out_mem, CL_TRUE, origin, region, 0, 0, outputs_[0]->Data());
 
   return RET_OK;

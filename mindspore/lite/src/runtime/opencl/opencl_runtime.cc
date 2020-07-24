@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include "src/backend/opencl/utils.h"
 #include "src/runtime/opencl/opencl_runtime.h"
 #include <vector>
 #include "src/runtime/opencl/opencl_allocator.h"
@@ -28,6 +29,8 @@
 #ifndef ROUND_UP
 #define ROUND_UP(x, y) ((static_cast<int>(x) + static_cast<int>(y) - (1)) / static_cast<int>(y) * static_cast<int>(y))
 #endif
+
+using mindspore::kernel::CLErrorCode;
 
 namespace mindspore::lite::opencl {
 
@@ -143,7 +146,7 @@ int OpenCLRuntime::Init() {
   context_ = std::make_shared<cl::Context>(std::vector<cl::Device>{*device_}, nullptr, nullptr, nullptr, &err);
 #endif
   if (err != CL_SUCCESS) {
-    MS_LOG(ERROR) << "Context create failed! (ERROR CODE: " << err << ")";
+    MS_LOG(ERROR) << "Context create failed: " << CLErrorCode(err);
     return 1;
   }
 
@@ -190,7 +193,7 @@ int OpenCLRuntime::Init() {
 
   default_command_queue_ = std::make_shared<cl::CommandQueue>(*context_, *device_, properties, &err);
   if (err != CL_SUCCESS) {
-    MS_LOG(ERROR) << "Command Queue create failed! (ERROR CODE: " << err << ")";
+    MS_LOG(ERROR) << "Command Queue create failed: " << CLErrorCode(err);
     return 1;
   }
 
@@ -218,7 +221,9 @@ cl::Context *OpenCLRuntime::Context() { return context_.get(); }
 
 cl::Device *OpenCLRuntime::Device() { return device_.get(); }
 
-uint64_t OpenCLRuntime::DeviceGlobalMemeryCacheSize() const { return global_memery_cachesize_; }
+uint64_t OpenCLRuntime::DeviceGlobalMemoryCacheSize() const { return global_memery_cachesize_; }
+
+int OpenCLRuntime::DeviceMaxWorkGroupSize() const { return max_work_group_size; }
 
 uint32_t OpenCLRuntime::DeviceComputeUnits() const { return compute_units_; }
 
@@ -309,7 +314,7 @@ int OpenCLRuntime::BuildKernel(cl::Kernel &kernel, const std::string &program_na
   cl_int err;
   kernel = cl::Kernel(program, kernel_name.c_str(), &err);
   if (err != CL_SUCCESS) {
-    MS_LOG(ERROR) << kernel_name << " Kernel create failed! (ERROR CODE: " << err << ")";
+    MS_LOG(ERROR) << kernel_name << " Kernel create failed:" << CLErrorCode(err);
     return 1;
   }
   return 0;
@@ -346,7 +351,7 @@ int OpenCLRuntime::RunKernel(const cl_kernel &kernel, const std::vector<size_t> 
   }
 
   if (error != CL_SUCCESS) {
-    MS_LOG(ERROR) << "Kernel execute failed! (ERROR CODE: " << error << ")";
+    MS_LOG(ERROR) << "Kernel execute failed:" << CLErrorCode(error);
     return 1;
   }
   MS_LOG(INFO) << "RunKernel success!";
@@ -374,7 +379,7 @@ int OpenCLRuntime::RunKernel(const cl::Kernel &kernel, const std::vector<size_t>
   }
 
   cl::Event event;
-  cl_int error = CL_SUCCESS;
+  cl_int err = CL_SUCCESS;
 
   cl::NDRange global_range = cl::NullRange;
   cl::NDRange local_range = cl::NullRange;
@@ -398,10 +403,10 @@ int OpenCLRuntime::RunKernel(const cl::Kernel &kernel, const std::vector<size_t>
     return 1;
   }
 
-  error = command_queue->enqueueNDRangeKernel(kernel, cl::NullRange, global_range, local_range, nullptr, &event);
+  err = command_queue->enqueueNDRangeKernel(kernel, cl::NullRange, global_range, local_range, nullptr, &event);
 
-  if (error != CL_SUCCESS) {
-    MS_LOG(ERROR) << "Kernel execute failed! (ERROR CODE: " << error << ")";
+  if (err != CL_SUCCESS) {
+    MS_LOG(ERROR) << "Kernel execute failed:" << CLErrorCode(err);
     return 1;
   }
   MS_LOG(INFO) << "RunKernel success!";
@@ -465,7 +470,7 @@ bool OpenCLRuntime::BuildProgram(const std::string &build_options, cl::Program *
       std::string build_log = program->getBuildInfo<CL_PROGRAM_BUILD_LOG>(*device_);
       MS_LOG(ERROR) << "Program build log: " << build_log;
     }
-    MS_LOG(ERROR) << "Build program failed! (ERROR CODE: " << ret << ")";
+    MS_LOG(ERROR) << "Build program failed: " << CLErrorCode(ret);
     return false;
   }
   return true;
@@ -538,36 +543,45 @@ bool OpenCLRuntime::SyncCommandQueue(cl::CommandQueue *command_queue) {
   }
   cl_int ret = command_queue->finish();
   if (ret != CL_SUCCESS) {
-    MS_LOG(ERROR) << "Command queue sync failed! (ERROR CODE: " << ret << ")";
+    MS_LOG(ERROR) << "Command queue sync failed: " << CLErrorCode(ret);
     return 1;
   }
   return ret == CL_SUCCESS;
+}
+int OpenCLRuntime::GetKernelMaxWorkGroupSize(cl_kernel kernel, cl_device_id device_id) {
+    size_t max_work_group_size;
+    cl_int err = clGetKernelWorkGroupInfo(kernel, device_id, CL_KERNEL_WORK_GROUP_SIZE,
+                                     sizeof(size_t), &max_work_group_size, nullptr);
+    if (err != CL_SUCCESS) {
+        MS_LOG(ERROR) << "Failed to get info CL_KERNEL_WORK_GROUP_SIZE " << CLErrorCode(err);
+    }
+    return static_cast<int>(max_work_group_size);
 }
 
 bool OpenCLRuntime::CreateKernelFromIL(cl_kernel &kernel, const std::string kernel_name) {
   cl_int ret = CL_SUCCESS;
   kernel = clCreateKernel(il_program_, kernel_name.c_str(), &ret);
   if (ret != CL_SUCCESS) {
-    MS_LOG(ERROR) << "Create kernel with IL failed! (ERROR CODE: " << ret << ")";
+    MS_LOG(ERROR) << "Create kernel with IL failed: " << CLErrorCode(ret);
   }
   return ret == CL_SUCCESS;
 }
 
 // build program with IL
-bool OpenCLRuntime::CreateProgramFromIL(const std::vector<u_char> program_binary, const std::string flag) {
-  size_t program_length = program_binary.size();
-  cl_int ret = CL_SUCCESS;
-  il_program_ = clCreateProgramWithIL((*context_)(), program_binary.data(), program_length, &ret);
-  if (ret != CL_SUCCESS) {
-    MS_LOG(ERROR) << "Create program with IL failed! (ERROR CODE: " << ret << ")";
-    return false;
-  }
-
-  ret = clBuildProgram(il_program_, 1, &(*device_)(), flag.c_str(), NULL, NULL);
-  if (ret != CL_SUCCESS) {
-    MS_LOG(ERROR) << "Build program with IL failed! (ERROR CODE: " << ret << ")";
-  }
-  return ret == CL_SUCCESS;
-}
+//bool OpenCLRuntime::CreateProgramFromIL(const std::vector<u_char> program_binary, const std::string flag) {
+//  size_t program_length = program_binary.size();
+//  cl_int ret = CL_SUCCESS;
+//  il_program_ = clCreateProgramWithIL((*context_)(), program_binary.data(), program_length, &ret);
+//  if (ret != CL_SUCCESS) {
+//    MS_LOG(ERROR) << "Create program with IL failed: " << CLErrorCode(ret);
+//    return false;
+//  }
+//
+//  ret = clBuildProgram(il_program_, 1, &(*device_)(), flag.c_str(), NULL, NULL);
+//  if (ret != CL_SUCCESS) {
+//    MS_LOG(ERROR) << "Build program with IL failed: " << CLErrorCode(ret);
+//  }
+//  return ret == CL_SUCCESS;
+//}
 
 }  // namespace mindspore::lite::opencl

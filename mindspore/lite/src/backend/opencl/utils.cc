@@ -20,7 +20,24 @@
 namespace mindspore {
 namespace kernel {
 
-std::string CLErrorCodeToString(cl_int error_code) {
+std::vector<size_t> GetGlobalSize(const std::vector<size_t> &local, const std::vector<size_t> &global) {
+  std::vector<size_t> result(3, 1);
+  for (int i = 0; i < 3; ++i) {
+    result[i] = AlignByN(global[i], local[i]);
+  }
+  return result;
+}
+
+std::vector<size_t> GetLocalSize(const std::vector<size_t> &global, int max_size) {
+  size_t wg_z = GetBiggestDividerWithPriority(global[2], 8);
+  size_t wg_xy_size = max_size / wg_z;
+  size_t wg_x = std::min(DivideRoundUp(global[0], 2), wg_xy_size);
+  size_t wg_y = std::min(wg_xy_size / wg_x, global[1]);
+  std::vector<size_t> local = {wg_x, wg_y, wg_z};
+  return local;
+}
+
+std::string CLErrorCode(cl_int error_code) {
   switch (error_code) {
     case CL_SUCCESS:
       return "Success";
