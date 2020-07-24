@@ -28,7 +28,21 @@ using mindspore::schema::PrimitiveType_Transpose;
 
 namespace mindspore::kernel {
 
-int TransposeCPUKernel::Init() { return RET_OK; }
+int TransposeCPUKernel::Init() {
+  auto &inTensor = inputs_.front();
+  auto &outTensor = outputs_.front();
+  auto param = reinterpret_cast<TransposeParameter *>(opParameter);
+  auto in_shape = inTensor->shape();
+  auto out_shape = outTensor->shape();
+  param->strides_[param->num_axes_ - 1] = 1;
+  param->out_strides_[param->num_axes_ - 1] = 1;
+  param->data_size_ = inTensor->Size();
+  for (int i = param->num_axes_ - 2; i >= 0; i--) {
+    param->strides_[i] = in_shape[i + 1] * param->strides_[i + 1];
+    param->out_strides_[i] = out_shape[i + 1] * param->out_strides_[i + 1];
+  }
+  return RET_OK;
+}
 
 int TransposeCPUKernel::ReSize() { return RET_OK; }
 
