@@ -123,7 +123,7 @@ if __name__ == '__main__':
         else:
             net = TrainOneStepCell(net_with_loss, net, opt, sens=config.loss_scale)
 
-        time_cb = TimeMonitor(data_size=dataset_size)
+        time_cb = TimeMonitor()
         loss_cb = LossCallBack()
         cb = [time_cb, loss_cb]
         if config.save_checkpoint:

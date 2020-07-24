@@ -295,7 +295,7 @@ model = Model(net, loss_fn=loss, optimizer=opt, metrics={'acc'},
 # Set callbacks 
 config_ck = CheckpointConfig(save_checkpoint_steps=batch_num * 5, 
                              keep_checkpoint_max=cfg.keep_checkpoint_max)
-time_cb = TimeMonitor(data_size=batch_num)
+time_cb = TimeMonitor()
 ckpoint_cb = ModelCheckpoint(prefix="train_googlenet_cifar10", directory="./", 
                              config=config_ck)
 loss_cb = LossMonitor()

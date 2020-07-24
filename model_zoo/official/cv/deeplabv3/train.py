@@ -68,7 +68,7 @@ if __name__ == "__main__":
     args_opt.crop_size = config.crop_size
     train_dataset = create_dataset(args_opt, args_opt.data_url, 1, config.batch_size, usage="train")
     dataset_size = train_dataset.get_dataset_size()
-    time_cb = TimeMonitor(data_size=dataset_size)
+    time_cb = TimeMonitor()
     callback = [time_cb, LossCallBack()]
     if config.enable_save_ckpt:
         config_ck = CheckpointConfig(save_checkpoint_steps=config.save_checkpoint_steps,

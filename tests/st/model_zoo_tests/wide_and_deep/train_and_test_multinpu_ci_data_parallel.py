@@ -99,8 +99,7 @@ def test_train_eval():
                                  directory=config.ckpt_path, config=ckptconfig)
     out = model.eval(ds_eval)
     print("=====" * 5 + "model.eval() initialized: {}".format(out))
-    model.train(epochs, ds_train,
-                callbacks=[TimeMonitor(ds_train.get_dataset_size()), eval_callback, callback, ckpoint_cb])
+    model.train(epochs, ds_train, callbacks=[TimeMonitor(), eval_callback, callback, ckpoint_cb])
     expect_out0 = [0.792634,0.799862,0.803324]
     expect_out6 = [0.796580,0.803908,0.807262]
     if get_rank() == 0:

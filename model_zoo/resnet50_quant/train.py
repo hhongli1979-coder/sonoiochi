@@ -138,7 +138,7 @@ if __name__ == '__main__':
                       amp_level="O2")
 
     print("============== Starting Training ==============")
-    time_callback = TimeMonitor(data_size=step_size)
+    time_callback = TimeMonitor()
     loss_callback = LossMonitor()
     callbacks = [time_callback, loss_callback]
     if rank_id == 0:

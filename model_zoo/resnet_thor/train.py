@@ -120,7 +120,7 @@ if __name__ == '__main__':
         model = Model(net, loss_fn=loss, optimizer=opt, amp_level='O2', loss_scale_manager=loss_scale,
                       keep_batchnorm_fp32=False, metrics={'acc'}, frequency=config.frequency)
 
-        time_cb = TimeMonitor(data_size=step_size)
+        time_cb = TimeMonitor()
         loss_cb = LossMonitor()
         cb = [time_cb, loss_cb]
         if config.save_checkpoint:

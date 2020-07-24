@@ -75,7 +75,7 @@ if __name__ == '__main__':
     # define model
     model = Model(net)
     # define callbacks
-    callbacks = [LossMonitor(), TimeMonitor(data_size=step_size)]
+    callbacks = [LossMonitor(), TimeMonitor()]
     if cf.save_checkpoint:
         config_ck = CheckpointConfig(save_checkpoint_steps=cf.save_checkpoint_steps,
                                      keep_checkpoint_max=cf.keep_checkpoint_max)

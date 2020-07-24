@@ -96,8 +96,7 @@ def test_train_eval(config):
 
     out = model.eval(ds_eval)
     print("=====" * 5 + "model.eval() initialized: {}".format(out))
-    model.train(epochs, ds_train,
-                callbacks=[TimeMonitor(ds_train.get_dataset_size()), eval_callback, callback, ckpoint_cb])
+    model.train(epochs, ds_train, callbacks=[TimeMonitor(), eval_callback, callback, ckpoint_cb])
 
 
 if __name__ == "__main__":

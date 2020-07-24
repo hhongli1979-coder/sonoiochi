@@ -68,7 +68,7 @@ if __name__ == '__main__':
     auc_metric = AUCMetric()
     model = Model(train_net, eval_network=eval_net, metrics={"auc": auc_metric})
 
-    time_callback = TimeMonitor(data_size=ds_train.get_dataset_size())
+    time_callback = TimeMonitor()
     loss_callback = LossCallBack(loss_file_path=args_opt.loss_file_name)
     callback_list = [time_callback, loss_callback]
 

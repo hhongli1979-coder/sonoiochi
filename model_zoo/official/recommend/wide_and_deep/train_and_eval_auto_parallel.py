@@ -122,7 +122,7 @@ def train_and_eval(config):
     ckpoint_cb = ModelCheckpoint(prefix='widedeep_train',
                                  directory=config.ckpt_path, config=ckptconfig)
     context.set_auto_parallel_context(strategy_ckpt_save_file="./strategy_train.ckpt")
-    callback_list = [TimeMonitor(ds_train.get_dataset_size()), eval_callback, callback]
+    callback_list = [TimeMonitor(), eval_callback, callback]
     if not host_device_mix:
         callback_list.append(ckpoint_cb)
     model.train(epochs, ds_train, callbacks=callback_list, dataset_sink_mode=(not host_device_mix))

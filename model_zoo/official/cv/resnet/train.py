@@ -149,7 +149,7 @@ if __name__ == '__main__':
         model = Model(net, loss_fn=loss, optimizer=opt, metrics={'acc'})
 
     # define callbacks
-    time_cb = TimeMonitor(data_size=step_size)
+    time_cb = TimeMonitor()
     loss_cb = LossMonitor()
     cb = [time_cb, loss_cb]
     if config.save_checkpoint:

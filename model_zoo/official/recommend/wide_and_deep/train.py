@@ -82,7 +82,7 @@ def test_train(configure):
     ckptconfig = CheckpointConfig(save_checkpoint_steps=ds_train.get_dataset_size(),
                                   keep_checkpoint_max=5)
     ckpoint_cb = ModelCheckpoint(prefix='widedeep_train', directory=configure.ckpt_path, config=ckptconfig)
-    model.train(epochs, ds_train, callbacks=[TimeMonitor(ds_train.get_dataset_size()), callback, ckpoint_cb])
+    model.train(epochs, ds_train, callbacks=[TimeMonitor(), callback, ckpoint_cb])
 
 
 if __name__ == "__main__":

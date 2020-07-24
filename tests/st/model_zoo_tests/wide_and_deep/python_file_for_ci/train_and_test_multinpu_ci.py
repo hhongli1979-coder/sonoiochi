@@ -98,8 +98,7 @@ def test_train_eval():
 
     callback = LossCallBack(config=config)
     context.set_auto_parallel_context(strategy_ckpt_save_file="./strategy_train.ckpt")
-    model.train(epochs, ds_train,
-                callbacks=[TimeMonitor(ds_train.get_dataset_size()), eval_callback, callback])
+    model.train(epochs, ds_train, callbacks=[TimeMonitor(), eval_callback, callback])
     eval_values = list(eval_callback.eval_values)
     assert eval_values[0] > 0.78
 
