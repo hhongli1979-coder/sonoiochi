@@ -18,10 +18,7 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "src/backend/arm/opclib/arg_min_max.h"
 
-using mindspore::schema::PrimitiveType_ArgMax;
-using mindspore::schema::PrimitiveType_ArgMin;
 namespace mindspore::kernel {
 class ArgMinMaxCPUKernel : public LiteKernel {
  public:

@@ -18,18 +18,28 @@
 
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
+#include "src/backend/arm/base/layout_transform.h"
 
 namespace mindspore::kernel {
 class CropCPUKernel : public LiteKernel {
  public:
   CropCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
-                        const std::vector<tensor::Tensor *> &outputs)
-      : LiteKernel(parameter, inputs, outputs) {}
-  ~CropCPUKernel() = default;
+                const std::vector<tensor::Tensor *> &outputs)
+      : LiteKernel(parameter, inputs, outputs), packed_input_(nullptr), convert_function_(nullptr) {}
+  ~CropCPUKernel() {
+    if (packed_input_ != nullptr) {
+      free(packed_input_);
+      packed_input_ = nullptr;
+    }
+  }
 
   int Init() override;
   int ReSize() override { return 0; };
   int Run() override;
+
+ private:
+  float *packed_input_;
+  LayoutConvertor convert_function_;
 };
 }  // namespace mindspore::kernel
 

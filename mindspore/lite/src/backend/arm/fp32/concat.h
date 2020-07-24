@@ -30,8 +30,15 @@ class ConcatCPUKernel : public ConcatBaseCPUKernel {
  public:
   ConcatCPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                   const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
-      : ConcatBaseCPUKernel(parameter, inputs, outputs, ctx) {}
-  ~ConcatCPUKernel() = default;
+      : ConcatBaseCPUKernel(parameter, inputs, outputs, ctx), packed_inputs_(inputs_.size(), nullptr) {}
+  ~ConcatCPUKernel() {
+    for (size_t i = 0; i < packed_inputs_.size(); ++i) {
+      if (packed_inputs_[i] != nullptr) {
+        free(packed_inputs_[i]);
+        packed_inputs_[i] = nullptr;
+      }
+    }
+  }
 
   int Init() override;
   int ReSize() override;
@@ -39,6 +46,7 @@ class ConcatCPUKernel : public ConcatBaseCPUKernel {
 
  private:
   int axis_;
+  std::vector<float *> packed_inputs_;
 };
 }  // namespace mindspore::kernel
 

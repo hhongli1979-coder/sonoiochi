@@ -13,14 +13,17 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_DEPTH_TO_SPACE_H_
-#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_DEPTH_TO_SPACE_H_
+#ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_CROP_H_
+#define MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_CROP_H_
 #include "src/backend/arm/opclib/op_base.h"
 
-struct DepthToSpaceParameter {
+#define CROP_OFFSET_MAX_SIZE 4
+
+struct CropParameter {
     OpParameter op_parameter_;
-    int32_t block_size_;
+    int64_t offset_[CROP_OFFSET_MAX_SIZE];
+    int64_t axis_;
 };
 
-void DepthToSpaceForNHWC(const float *input, float *output, int *in_shape, int *out_shape, int shape_size, int block_size);
-#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_DEPTH_TO_SPACE_H_
+void Crop4D(const float *input, float *output, const int *in_shape, const int *out_shape, CropParameter *crop_param);
+#endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_FP32_CROP_H_
