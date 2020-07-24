@@ -40,14 +40,14 @@ int DepthwiseConv2dOpenCLKernel::Init() {
   std::string source = depthwise_conv2d_source_fp32;
 #endif
   std::string program_name = "DepthwiseConv2d";
-  std::string kernel_name = "DepthwiseConv2d_NC4HW4";
-  auto io_NHWC4 = inputs_[0]->GetFormat() == schema::Format_NHWC4 && outputs_[0]->GetFormat() == schema::Format_NHWC4;
-  auto io_NC4HW4 = inputs_[0]->GetFormat() == schema::Format_NC4HW4 && outputs_[0]->GetFormat() == schema::Format_NC4HW4;
-  if (!io_NHWC4 && !io_NC4HW4) {
-    MS_LOG(ERROR) << "input and output data_format not support!";
+  std::string kernel_name = "DepthwiseConv2d_NHWC4";
+  auto in_format = inputs_[0]->GetFormat();
+  outputs_[0]->SetFormat(in_format);
+  if (in_format != schema::Format_NHWC4 && in_format != schema::Format_NC4HW4) {
+    MS_LOG(ERROR) << "input format(" << in_format << ") " << "format not support!";
   }
-  if (io_NHWC4) {
-    kernel_name = "DepthwiseConv2d_NHWC4";
+  if (in_format == schema::Format_NC4HW4) {
+    kernel_name = "DepthwiseConv2d_NC4HW4";
   }
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   ocl_runtime->LoadSource(program_name, source);
