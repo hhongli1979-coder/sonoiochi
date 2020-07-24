@@ -16,7 +16,7 @@
 
 #include "src/backend/arm/fp32/concat.h"
 #include <vector>
-#include "src/backend/arm/opclib/concat.h"
+#include "src/backend/arm/opclib/fp32/concat.h"
 #include "src/backend/arm/base/common.h"
 #include "src/kernel_registry.h"
 #include "schema/model_generated.h"
@@ -31,9 +31,6 @@ using mindspore::schema::PrimitiveType_Concat;
 namespace mindspore::kernel {
 int ConcatCPUKernel::Init() {
   ConcatBaseCPUKernel::Init();
-  auto param = reinterpret_cast<ConcatParameter *>(opParameter);
-  auto input_shape = inputs_[0]->shape();
-  axis_ = param->axis_ > 0 ? param->axis_ : input_shape.size() + param->axis_;
   schema::Format input0_format = inputs_[0]->GetFormat();
   bool need_convert_format = false;
   for (size_t i = 1; i < inputs_.size(); ++i) {

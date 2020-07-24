@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "src/backend/arm/opclib/cast.h"
+#include "src/backend/arm/opclib/fp32/cast.h"
 
 void Uint8ToFloat(uint8_t *input, float *output, int number) {
   for (int i = 0; i < number; ++i) {
@@ -25,4 +25,5 @@ void Uint8ToFloat(uint8_t *input, float *output, int number) {
 void Int32ToFloat(int32_t *input, float *output, int number) {
   for (int i = 0; i < number; ++i) {
     output[i] = input[i];
-  }}
+  }  
+}

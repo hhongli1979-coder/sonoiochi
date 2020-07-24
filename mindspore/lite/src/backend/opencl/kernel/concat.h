@@ -22,7 +22,7 @@
 #include "src/lite_kernel.h"
 #include "src/backend/arm/opclib/conv_parameter.h"
 #include "src/runtime/opencl/opencl_runtime.h"
-#include "src/backend/arm/opclib/concat.h"
+#include "src/backend/arm/opclib/fp32/concat.h"
 #include <iostream>
 #include <memory.h>
 

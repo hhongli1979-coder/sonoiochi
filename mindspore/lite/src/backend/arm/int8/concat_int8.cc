@@ -133,7 +133,7 @@ int ConcatInt8CPUKernel::Run() {
     }
   }
   auto output_addr = reinterpret_cast<int8_t *>(outputs_.at(0)->Data());
-  Concat(inputs_array, output_addr, quant_concat_parm_, concat_param_->axis_);
+  Concat(inputs_array, output_addr, quant_concat_parm_, axis_);
   auto output_type = outputs_[0]->data_type();
   if (output_type == kNumberTypeUInt8) {
     auto output_size = quant_concat_parm_->output_size_;

@@ -19,7 +19,6 @@
 
 #include <vector>
 #include "src/lite_kernel.h"
-#include "src/backend/arm/opclib/concat.h"
 #include "src/backend/arm/base/layout_transform.h"
 
 using mindspore::lite::Context;
@@ -32,9 +31,7 @@ class ConcatBaseCPUKernel : public LiteKernel {
       : LiteKernel(parameter, inputs, outputs),
         ctx_(ctx),
         thread_count_(ctx->threadNum),
-        convert_functions_(inputs_.size(), nullptr) {
-    concat_param_ = ((ConcatParameter *)opParameter);
-  };
+        convert_functions_(inputs_.size(), nullptr) {};
   virtual ~ConcatBaseCPUKernel() = default;
 
   int Init() override;
@@ -43,8 +40,8 @@ class ConcatBaseCPUKernel : public LiteKernel {
 
  protected:
   int thread_count_;
+  int axis_;
   const Context *ctx_;
-  ConcatParameter *concat_param_;
   std::vector<LayoutConvertor> convert_functions_;
 };
 }  // namespace mindspore::kernel
