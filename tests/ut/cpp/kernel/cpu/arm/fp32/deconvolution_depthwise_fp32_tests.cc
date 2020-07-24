@@ -93,14 +93,11 @@ void InitDeconvDwCreator(std::vector<tensor::Tensor *> *inputs, std::vector<tens
   // malloc output buffer, for arm cpu, format: N C4 H W 4
   auto *output = new tensor::Tensor;
   output->set_data_type(kNumberTypeFloat32);
-  output->set_shape({conv_param->output_batch_, conv_param->output_h_, conv_param->output_w_,
-                     UP_DIV(conv_param->output_channel_, 4) * 4});
-  output->MallocData();
-  memset(output->Data(), 0, output->ElementsNum() * sizeof(float));
-
   output->set_shape(
     {conv_param->output_batch_, conv_param->output_h_, conv_param->output_w_, conv_param->output_channel_});
   output->SetFormat(schema::Format_NHWC);
+  output->MallocData();
+  memset(output->Data(), 0, output->ElementsNum() * sizeof(float));
   outputs->push_back(output);
 }
 
@@ -128,8 +125,6 @@ TEST_F(TestDeconvDwFp32, DeconvDwFp32Accuracy) {
   kernel->Run();
 
   std::cout << "==================output data=================" << std::endl;
-  size_t packed_output_size = conv_param->output_batch_ * C4NUM * UP_DIV(conv_param->output_channel_, C4NUM) *
-                              conv_param->output_h_ * conv_param->output_w_;
   auto output_ptr = (float *)outputs[0]->Data();
   for (int i = 0; i < 20; i++) {
     std::cout << output_ptr[i] << ", ";
@@ -141,13 +136,8 @@ TEST_F(TestDeconvDwFp32, DeconvDwFp32Accuracy) {
   std::string output_path = "./test_data/deconvDw/deconvDw_output.bin";
   auto correct_data = reinterpret_cast<float *>(mindspore::lite::ReadFile(output_path.c_str(), &output_size));
 
-  // compare data, adjust calib data: NCHW -> N C4 H W 4
-  float *packed_correct_data = reinterpret_cast<float *>(malloc(packed_output_size * sizeof(float)));
-  memset(packed_correct_data, 0, packed_output_size * sizeof(float));
-  PackNCHWToNC4HW4Fp32(correct_data, packed_correct_data, conv_param->output_batch_,
-                       conv_param->output_h_ * conv_param->output_w_, conv_param->output_channel_);
   // compare
-  CompareOutputData(output_ptr, packed_correct_data, packed_output_size, 0.00001);
+  CompareOutputData(output_ptr, correct_data, outputs[0]->ElementsNum(), 0.00001);
 
   delete conv_param;
   for (int i = 0; i < inputs.size(); i++) {
@@ -158,7 +148,6 @@ TEST_F(TestDeconvDwFp32, DeconvDwFp32Accuracy) {
   }
   delete kernel;
   delete correct_data;
-  delete packed_correct_data;
   MS_LOG(INFO) << "TestDeconvDwFp32 accuracy passed";
 }
 }  // namespace mindspore

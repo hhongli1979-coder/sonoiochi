@@ -25,6 +25,7 @@ struct SlidingWindowParam {
   int top_;
   int bottom_;
   int c_block_;
+  int block_channel_;
   int out_step_;
   int out_step_block_;
   int out_h_step_;
