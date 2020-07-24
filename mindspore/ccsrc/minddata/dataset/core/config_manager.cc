@@ -33,7 +33,8 @@ ConfigManager::ConfigManager()
       monitor_sampling_interval_(kCfgMonitorSamplingInterval),
       callback_timout_(kCfgCallbackTimeout),
       cache_host_(kCfgDefaultCacheHost),
-      cache_port_(kCfgDefaultCachePort) {
+      cache_port_(kCfgDefaultCachePort),
+      gpu_average_period_(kCfgGpuAveragePeriod) {
   auto env_cache_host = std::getenv("MS_CACHE_HOST");
   auto env_cache_port = std::getenv("MS_CACHE_PORT");
   if (env_cache_host != nullptr) {
@@ -123,5 +124,8 @@ void ConfigManager::set_callback_timeout(uint32_t timeout) { callback_timout_ = 
 void ConfigManager::set_cache_host(std::string cache_host) { cache_host_ = cache_host; }
 
 void ConfigManager::set_cache_port(int32_t cache_port) { cache_port_ = cache_port; }
+
+void ConfigManager::set_gpu_average_period(uint32_t period) { gpu_average_period_ = period; }
+
 }  // namespace dataset
 }  // namespace mindspore

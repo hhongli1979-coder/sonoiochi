@@ -23,6 +23,9 @@
 #include "minddata/dataset/engine/perf/device_queue_tracing.h"
 #include "minddata/dataset/engine/perf/connector_size.h"
 #include "minddata/dataset/engine/perf/connector_throughput.h"
+#ifdef ENABLE_GPU
+#include "minddata/dataset/engine/perf/gpu_utilization.h"
+#endif  // ENABLE_GPU
 #include "minddata/dataset/engine/perf/dataset_iterator_tracing.h"
 #include "utils/log_adapter.h"
 
@@ -83,6 +86,13 @@ Status ProfilingManager::Initialize() {
 
   std::shared_ptr<Sampling> connector_thr_sampling = std::make_shared<ConnectorThroughput>(tree_);
   RETURN_IF_NOT_OK(RegisterSamplingNode(connector_thr_sampling));
+
+#ifdef ENABLE_GPU
+  // For now, let's assume gpu_device_id for this process is set in DEVICE_ID env var and default is 0
+  int32_t gpu_device_id = std::stoi(device_id_);
+  std::shared_ptr<Sampling> gpu_util_sampling = std::make_shared<GpuUtilization>(gpu_device_id);
+  RETURN_IF_NOT_OK(RegisterSamplingNode(gpu_util_sampling));
+#endif  // ENABLE_GPU
 
   return Status::OK();
 }
