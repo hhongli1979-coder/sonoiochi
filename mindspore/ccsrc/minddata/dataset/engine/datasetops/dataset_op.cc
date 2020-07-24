@@ -405,7 +405,6 @@ uint32_t DatasetOp::GenerateCRC(const std::shared_ptr<DatasetOp> &op) {
   ss_str = std::regex_replace(ss_str, std::regex("Server cache id.*\n"), "");
 
   MS_LOG(DEBUG) << "Printing the tree for generating crc:\n" << ss_str;
-
   uint32_t cache_crc = system::Crc32c::GetMaskCrc32cValue(ss_str.c_str(), ss_str.length());
   return cache_crc;
 }
