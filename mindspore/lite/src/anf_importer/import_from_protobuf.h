@@ -70,9 +70,6 @@ class AnfImporterFromProtobuf : public AnfImporter {
   bool BuildValueNodeForFuncGraph(const onnx::NodeProto &node_proto);
   bool ObtainValueNodeInTensorForm(const std::string &value_node_name,
                                    const onnx::TensorProto &attr_tensor);
-
-  bool ObtainValueNodeInScalarForm(const std::string &value_node_name,
-                                   const onnx::TensorProto &attr_tensor);
   bool GetAttrValueForValueNode(const std::string &value_node_name,
                                 const onnx::AttributeProto &attr_tensor);
   bool ObtainValueNodeInTypeForm(const std::string &value_node_name,
@@ -84,7 +81,6 @@ class AnfImporterFromProtobuf : public AnfImporter {
   std::string producer_name_;
   int model_version_{};
   int ir_version_{};
-  int opset_version_{};
   std::unordered_map<std::string, AnfNodePtr> anfnode_build_map_;
   std::map<std::string, onnx::TensorProto> default_para_map_;
   onnx::ModelProto *onnx_model_;
