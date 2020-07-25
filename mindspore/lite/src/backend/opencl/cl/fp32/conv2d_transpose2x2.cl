@@ -20,11 +20,11 @@ __kernel void conv2d_transpose2x2(__global FLT4 *inputx, __global FLT16 *weight,
         // N H W CI 4
         FLT4 x = inputx[src_base + ci_i];
         // CO KH KW CI 4 4
-        FLT16 w = weight[((co * kernel_size.x + i) * kernel_size.y + j) * src_size.z + ci_i];
-        result += x.x * w.s0123;
-        result += x.y * w.s4567;
-        result += x.z * w.s89ab;
-        result += x.w * w.scdef;
+        FLT16 w_flt16 = weight[((co * kernel_size.x + i) * kernel_size.y + j) * src_size.z + ci_i];
+        result += x.x * w_flt16.s0123;
+        result += x.y * w_flt16.s4567;
+        result += x.z * w_flt16.s89ab;
+        result += x.w * w_flt16.scdef;
       }
       result += bias[co];
       // N H W CO 4

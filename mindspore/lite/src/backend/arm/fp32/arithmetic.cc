@@ -42,7 +42,6 @@ ArithmeticCPUKernel::~ArithmeticCPUKernel() {
 int ArithmeticCPUKernel::Init() {
   auto input_data0 = reinterpret_cast<float *>(inputs_[0]->Data());
   auto input_data1 = reinterpret_cast<float *>(inputs_[1]->Data());
-  auto output_data = reinterpret_cast<float *>(outputs_[0]->Data());
   auto element_num = outputs_[0]->ElementsNum();
 
   // TODO alloc from alloctor

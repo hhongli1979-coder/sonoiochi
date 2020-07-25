@@ -446,7 +446,6 @@ bool AnfImporterFromProtobuf::GetAttrValueForValueNode(const std::string &value_
   std::unordered_map<std::string, ValuePtr> kv;
   for (int i = 0; i < attr_proto.tensors_size(); i++) {
     const onnx::TensorProto &attr_tensor = attr_proto.tensors(i);
-    auto attr_name = attr_tensor.name();
     switch (kParseTypeSwitchMap[type]) {
       case FORM_PARSE_TYPE: {
         return ObtainValueNodeInTypeForm(value_node_name, attr_tensor);

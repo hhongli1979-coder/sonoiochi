@@ -41,7 +41,7 @@ int UnsqueezeCPUKernel::ReSize() {
 
 int UnsqueezeCPUKernel::DoUnsqueeze(int task_id) {
   size_t size = MSMIN(thread_sz_stride_, data_size_ - task_id * thread_sz_stride_);
-  if (size <= 0) {
+  if (size == 0) {
     return RET_OK;
   }
   int offset = task_id * thread_sz_stride_;

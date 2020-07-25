@@ -19,10 +19,10 @@ __kernel void convolution_NHWC_OHWI(__global float *input,
     uint co_outer = get_global_id(2);
 
     uint CI = input_shape.w, IH = input_shape.y, IW = input_shape.z;
-    uint CO = output_shape.w, OH = output_shape.y, OW = output_shape.z;
+    uint CO = output_shape.w, OW = output_shape.z;
     uint KH = weight_shape.y, KW = weight_shape.z;
     uint stride_h = stride.x, stride_w = stride.y;
-    uint pad_top = pad.x, pad_bottom = pad.y, pad_left = pad.z, pad_right = pad.w;
+    uint pad_top = pad.x, pad_left = pad.z;
     uint CI_TILE_NUM = UP_DIV(CI, CI_TILE);
     uint CO_TILE_NUM = UP_DIV(CO, CO_TILE);
 

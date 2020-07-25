@@ -768,7 +768,6 @@ UniqueParameter *PopulateUniqueParam(const lite::Primitive *primitive) {
     MS_LOG(ERROR) << "new PopulateUniqueParam failed.";
     return nullptr;
   }
-  auto param = primitive->Value()->value_as_Unique();
   parameter->op_parameter_.type_ = primitive->Type();
   return parameter;
 }

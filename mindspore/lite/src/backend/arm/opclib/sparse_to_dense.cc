@@ -17,7 +17,7 @@
 
 void SparseToDense(int *input, int *output_shape_, float *snum, float *dnum, int sp_num, float *output,
                    SparseToDenseParameter *s2d_param_, int task_id) {
-  int m = 0;
+  int m;
   for (int i = task_id; i < output_shape_[0]; i += s2d_param_->op_parameter_.thread_num_) {
     for (int j = 0; j < output_shape_[1]; j++) {
       m = i * output_shape_[1] + j;

@@ -184,26 +184,25 @@ float Benchmark::CompareData(const std::string &nodeName, std::vector<int> msSha
       MS_LOG(ERROR) << "%s", oss.str().c_str();
       return -1;
     }
-
+    size_t errorCount = 0;
     float meanError = 0;
     std::cout << "Data of node " << nodeName << " : ";
     for (size_t j = 0; j < shapeSize; j++) {
       if (j < 50) {
         std::cout << msTensorData[j] << " ";
       }
-#if 0
+
       auto tolerance = absoluteTolerance + relativeTolerance * fabs(calibTensor->data.at(j));
-      auto absoluteError = fabs(msTensorData[j] - calibTensor->data.at(j));
+      auto absoluteError = std::fabs(msTensorData[j] - calibTensor->data.at(j));
       if (absoluteError > tolerance) {
         // just assume that atol = rtol
         meanError += absoluteError / (fabs(calibTensor->data.at(j)) + 1);
         errorCount++;
       }
-#endif
     }
     std::cout << std::endl;
     if (meanError > 0.0f) {
-      size_t errorCount = 0;
+      errorCount = 0;
       meanError /= errorCount;
     }
 

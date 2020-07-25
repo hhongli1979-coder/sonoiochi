@@ -202,28 +202,6 @@ int WeightFormatPass::ShapeFormatTrans(GraphNode *graphNode) {
         return -1;
       }
     }
-  } else if (fmkType == converter::FmkType_MS) {
-    // TODO hangangqiang condition matches previous condition at line 93.
-    switch (node->quantType) {
-      case QuantType_AwareTrainning:
-      case QuantType_QUANT_NONE: {
-        // sum up from current ms quant models
-        if (opType == PrimitiveType_Conv2D) {
-          weightTensor->format = Format_KCHW;
-          // weightTensor->format = Format_CKHW;
-          MS_LOG(INFO) << "set weightTensor[%d] format: " << weightIndex, weightTensor->format;
-        } else if (opType == PrimitiveType_DepthwiseConv2D) {
-          weightTensor->format = Format_CKHW;
-        } else {
-          MS_LOG(ERROR) << "Invalid opType: %d, node: " << opType, node->name.c_str();
-          return -1;
-        }
-      } break;
-      default: {
-        MS_LOG(ERROR) << "Unsupported quantType: %d, node: " << node->quantType, node->name.c_str();
-        return -1;
-      }
-    }
   } else {
     MS_LOG(ERROR) << "Invalid fmkType: %d, node: " << fmkType, node->name.c_str();
     return -1;

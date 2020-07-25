@@ -30,7 +30,7 @@ namespace mindspore::kernel {
 
 int Conv2dTransposeOpenCLKernel::Init() {
   ConvParameter *param = reinterpret_cast<ConvParameter *>(opParameter);
-  if (param->kernel_h_ != 2 || param->kernel_h_ != 2 || param->stride_h_ != 2 || param->stride_w_ != 2) {
+  if (param->kernel_h_ != 2 || param->kernel_w_ != 2 || param->stride_h_ != 2 || param->stride_w_ != 2) {
     MS_LOG(ERROR) << "only support kh=kw=2 and stride_h=stride_w=2.";
     return 1;
   }
