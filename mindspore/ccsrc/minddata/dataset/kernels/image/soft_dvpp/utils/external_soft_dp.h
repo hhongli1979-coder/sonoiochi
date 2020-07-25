@@ -18,7 +18,6 @@
 #define EXTERNAL_SOFTDP_H
 
 #include <stdint.h>
-#include <sys/mman.h>
 
 struct SoftDpProcsessInfo {
   uint8_t *input_buffer;       // input buffer
