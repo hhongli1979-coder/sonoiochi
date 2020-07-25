@@ -108,7 +108,7 @@ net_loss = nn.SoftmaxCrossEntropyWithLogits(is_grad=False, sparse=True, reductio
 net_opt = nn.Momentum(network.trainable_params(), cfg.lr, cfg.momentum)
 
 # Define model using loss and optimization.
-time_cb = TimeMonitor(data_size=ds_train.get_dataset_size())
+time_cb = TimeMonitor()
 config_ck = CheckpointConfig(save_checkpoint_steps=cfg.epoch_size * step_size,
                              keep_checkpoint_max=cfg.keep_checkpoint_max)
 ckpoint_cb = ModelCheckpoint(prefix="checkpoint_lenet", config=config_ck)

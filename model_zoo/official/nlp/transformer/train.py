@@ -145,7 +145,7 @@ def run_transformer_train():
                                   min_lr=cfg.lr_schedule.min_lr), mstype.float32)
     optimizer = Adam(netwithloss.trainable_params(), lr)
 
-    callbacks = [TimeMonitor(dataset.get_dataset_size()), LossCallBack()]
+    callbacks = [TimeMonitor(), LossCallBack()]
     if args.enable_save_ckpt == "true":
         if device_num == 1 or (device_num > 1 and rank_id == 0):
             ckpt_config = CheckpointConfig(save_checkpoint_steps=args.save_checkpoint_steps,

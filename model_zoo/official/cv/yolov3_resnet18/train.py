@@ -148,7 +148,7 @@ def main():
         opt = nn.Adam(filter(lambda x: x.requires_grad, net.get_parameters()), lr, loss_scale=loss_scale)
         net = TrainingWrapper(net, opt, loss_scale)
 
-        callback = [TimeMonitor(data_size=dataset_size), LossMonitor(), ckpoint_cb]
+        callback = [TimeMonitor(), LossMonitor(), ckpoint_cb]
 
         model = Model(net)
         dataset_sink_mode = False

@@ -22,14 +22,15 @@ from ._callback import Callback
 class TimeMonitor(Callback):
     """Time Monitor."""
 
-    def __init__(self, data_size):
-        super(TimeMonitor, self).__init__()
-        self.data_size = data_size
+    def __init__(self):
+        """init"""
 
     def epoch_begin(self, run_context):
         self.epoch_time = time.time()
 
     def epoch_end(self, run_context):
-        epoch_mseconds = (time.time() - self.epoch_time) * 1000
-        per_step_mseconds = epoch_mseconds / self.data_size
-        print("Epoch time: {:5.3f}, per step time: {:5.3f}".format(epoch_mseconds, per_step_mseconds), flush=True)
+        cb_params = run_context.original_args()
+        batch_num = cb_params.batch_num
+        epoch_seconds = (time.time() - self.epoch_time) * 1000
+        step_seconds = epoch_seconds / batch_num
+        print("Epoch time: {:5.3f}, per step time: {:5.3f}".format(epoch_seconds, step_seconds), flush=True)

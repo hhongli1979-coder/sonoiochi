@@ -121,7 +121,7 @@ def main():
                           config.momentum, config.weight_decay, loss_scale)
         net = TrainingWrapper(net, opt, loss_scale)
 
-        callback = [TimeMonitor(data_size=dataset_size), LossMonitor(), ckpoint_cb]
+        callback = [TimeMonitor(), LossMonitor(), ckpoint_cb]
 
         model = Model(net)
         dataset_sink_mode = False
