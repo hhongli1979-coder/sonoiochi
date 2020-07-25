@@ -17,7 +17,6 @@
 #ifndef SOFT_DP_H
 #define SOFT_DP_H
 
-#include <sys/mman.h>
 #include <stdint.h>
 #include "./external_soft_dp.h"
 

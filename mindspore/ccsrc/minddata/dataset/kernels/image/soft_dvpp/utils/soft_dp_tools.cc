@@ -15,15 +15,16 @@
  */
 
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_tools.h"
-#include <linux/limits.h>
 #include <sys/stat.h>
 #include <cstring>
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_check.h"
 
+const uint32_t maxPath = 4096;
+
 std::pair<bool, std::string> GetRealpath(const std::string &path) {
-  char resolvedPath[PATH_MAX];
+  char resolvedPath[maxPath];
 #ifndef DVPP_UTST
-  if (path.size() > PATH_MAX) {
+  if (path.size() > maxPath) {
     API_LOGD("path size too large.");
     return std::make_pair(false, std::string(strerror(errno)));
   }
