@@ -123,7 +123,7 @@ class MS_API Benchmark {
 
   int ReadCalibData();
 
-  int CompareOutput(const std::map<std::string, std::vector<tensor::MSTensor *>> &msOutputs);
+  int CompareOutput();
 
   float CompareData(const std::string &nodeName, std::vector<int> msShape, float *msTensorData);
 
@@ -135,7 +135,7 @@ class MS_API Benchmark {
   BenchmarkFlags *_flags;
   session::LiteSession *session;
   std::vector<tensor::MSTensor *> msInputs;
-  std::map<std::string, std::vector<tensor::MSTensor *>> msOutputs;
+  std::unordered_map<std::string, std::vector<tensor::MSTensor *>> msOutputs;
   std::unordered_map<std::string, CheckTensor *> calibData;
   bool cleanData = true;
 };

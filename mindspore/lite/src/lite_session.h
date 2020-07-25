@@ -41,11 +41,15 @@ class LiteSession : public session::LiteSession {
 
   std::vector<tensor::MSTensor *> GetInputs() override;
 
+  std::vector<tensor::MSTensor *> GetInputsByName(std::string name) override;
+
   int RunGraph() override;
 
   int RunGraph(const kernel::KernelCallBack &before = nullptr, const kernel::KernelCallBack &after = nullptr);
 
   std::vector<tensor::MSTensor *> GetOutputs() override;
+
+  std::vector<tensor::MSTensor *> GetOutputsByName(std::string name) override;
 
  protected:
   void Init(Context *context);

@@ -218,14 +218,14 @@ float Benchmark::CompareData(const std::string &nodeName, std::vector<int> msSha
   }
 }
 
-int Benchmark::CompareOutput(const std::map<std::string, std::vector<tensor::MSTensor *>> &msOutputs) {
+int Benchmark::CompareOutput() {
   std::cout << "================ Comparing Output data ================" << std::endl;
   float totalBias = 0;
   int totalSize = 0;
   bool hasError = false;
-  for (const auto &msOutput : msOutputs) {
-    std::string nodeName = msOutput.first;
-    auto tensors = msOutput.second;
+  for (const auto &calibTensor : calibData) {
+    std::string nodeName = calibTensor.first;
+    auto tensors = session->GetOutputsByName(nodeName);
     for (auto tensor : tensors) {
       MS_ASSERT(tensor->GetDataType() == DataType_DT_FLOAT);
       MS_ASSERT(tensor->GetData() != nullptr);
@@ -330,19 +330,16 @@ int Benchmark::MarkAccuracy() {
     return status;
   }
 
-  // todo compare outputs
-  //  msOutputs = session->GetOutputs();
-  //
-  //  ReadCalibData();
-  //  status = CompareOutput(msOutputs);
-  //  if (cleanData) {
-  //    for (auto &msOutput : msOutputs) {
-  //      for (auto &outputTensor : msOutput.second) {
-  //        delete outputTensor;
-  //      }
-  //    }
-  //    msOutputs.clear();
-  //  }
+  ReadCalibData();
+  status = CompareOutput();
+  if (cleanData) {
+    for (auto &msOutput : msOutputs) {
+      for (auto &outputTensor : msOutput.second) {
+        delete outputTensor;
+      }
+    }
+    msOutputs.clear();
+  }
   return 0;
 }
 
