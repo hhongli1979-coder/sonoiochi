@@ -24,6 +24,7 @@
 
 namespace mindspore {
 namespace dataset {
+
 RandomColorAdjustOp::RandomColorAdjustOp(float s_bright_factor, float e_bright_factor, float s_contrast_factor,
                                          float e_contrast_factor, float s_saturation_factor, float e_saturation_factor,
                                          float s_hue_factor, float e_hue_factor)

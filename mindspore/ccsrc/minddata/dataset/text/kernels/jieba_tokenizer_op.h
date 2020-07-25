@@ -46,8 +46,7 @@ class JiebaTokenizerOp : public TensorOp {
   ~JiebaTokenizerOp() override = default;
 
   void Print(std::ostream &out) const override {
-    out << "JiebaTokenizerOp: " << jieba_mode_ << "hmm_model_path_ " << hmm_model_path_ << "mp_dict_path_"
-        << mp_dict_path_;
+    out << op_name << ": " << jieba_mode_ << "hmm_model_path_ " << hmm_model_path_ << "mp_dict_path_" << mp_dict_path_;
   }
 
   Status Compute(const TensorRow &input, TensorRow *output) override;
@@ -57,7 +56,9 @@ class JiebaTokenizerOp : public TensorOp {
   // @tag [Default ""] the tag of the word to be added.
   Status AddWord(const std::string &word, int freq = 0);
 
-  std::string Name() const override { return kJiebaTokenizerOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "JiebaTokenizerOp";
 
  protected:
   std::string hmm_model_path_;

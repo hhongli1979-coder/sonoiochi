@@ -50,9 +50,11 @@ class ResizeBilinearOp : public ResizeOp {
 
   // Name: Print()
   // Description: A function that prints info about the node
-  void Print(std::ostream &out) const override;
+  void Print(std::ostream &out) const override { out << op_name << ": " << std::endl; }
 
-  std::string Name() const override { return kResizeBilinearOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "ResizeBilinearOp";
 };
 }  // namespace dataset
 }  // namespace mindspore

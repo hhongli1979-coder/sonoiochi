@@ -59,7 +59,9 @@ class ComposeOp : public TensorOp {
   /// \return Status code
   Status Compute(const TensorRow &input, TensorRow *output) override;
 
-  std::string Name() const override { return kComposeOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "ComposeOp";
 
  private:
   std::vector<std::shared_ptr<TensorOp>> ops_;

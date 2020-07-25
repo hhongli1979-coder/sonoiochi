@@ -42,12 +42,14 @@ class RandomResizeWithBBoxOp : public ResizeWithBBoxOp {
 
   // Description: A function that prints info about the node
   void Print(std::ostream &out) const override {
-    out << "RandomResizeWithBBoxOp: " << ResizeWithBBoxOp::size1_ << " " << ResizeWithBBoxOp::size2_;
+    out << op_name << ": " << ResizeWithBBoxOp::size1_ << " " << ResizeWithBBoxOp::size2_;
   }
 
   Status Compute(const TensorRow &input, TensorRow *output) override;
 
-  std::string Name() const override { return kRandomResizeWithBBoxOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "RandomResizeWithBBoxOp";
 
  private:
   std::mt19937 random_generator_;

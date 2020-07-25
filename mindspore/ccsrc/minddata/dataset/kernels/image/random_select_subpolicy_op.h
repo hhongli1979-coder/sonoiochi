@@ -65,7 +65,9 @@ class RandomSelectSubpolicyOp : public TensorOp {
   /// \return Status code
   Status Compute(const TensorRow &input, TensorRow *output) override;
 
-  std::string Name() const override { return kRandomSelectSubpolicyOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "RandomSelectSubpolicyOp";
 
  private:
   std::vector<Subpolicy> policy_;

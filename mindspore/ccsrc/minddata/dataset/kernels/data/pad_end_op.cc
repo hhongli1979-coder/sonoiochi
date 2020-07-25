@@ -21,6 +21,7 @@
 
 namespace mindspore {
 namespace dataset {
+
 Status PadEndOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
   IO_CHECK(input, output);
   Status s = PadEnd(input, output, output_shape_.AsVector(), pad_val_);

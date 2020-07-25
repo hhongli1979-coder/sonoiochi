@@ -22,7 +22,6 @@
 
 namespace mindspore {
 namespace dataset {
-
 const bool JiebaTokenizerOp::kDefWithOffsets = false;
 
 JiebaTokenizerOp::JiebaTokenizerOp(const std::string &hmm_path, const std::string &dict_path, const JiebaMode &mode,

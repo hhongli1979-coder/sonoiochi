@@ -28,12 +28,16 @@ namespace mindspore {
 namespace dataset {
 class HwcToChwOp : public TensorOp {
  public:
-  void Print(std::ostream &out) const override { out << "HwcToChw"; }
+  void Print(std::ostream &out) const override { out << op_name; }
 
   Status Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) override;
   Status OutputShape(const std::vector<TensorShape> &inputs, std::vector<TensorShape> &outputs) override;
 
-  std::string Name() const override { return kHwcToChwOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "HwcToChwOp";
+
+ private:
 };
 }  // namespace dataset
 }  // namespace mindspore

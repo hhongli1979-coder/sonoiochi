@@ -47,11 +47,13 @@ class BoundingBoxAugmentOp : public TensorOp {
     return out;
   }
 
-  void Print(std::ostream &out) const override { out << "BoundingBoxAugmentOp"; }
+  void Print(std::ostream &out) const override { out << op_name; }
 
   Status Compute(const TensorRow &input, TensorRow *output) override;
 
-  std::string Name() const override { return kBoundingBoxAugmentOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "BoundingBoxAugmentOp";
 
  private:
   float ratio_;

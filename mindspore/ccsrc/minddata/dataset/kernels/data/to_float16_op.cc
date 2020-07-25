@@ -20,6 +20,7 @@
 
 namespace mindspore {
 namespace dataset {
+
 Status ToFloat16Op::Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
   return ToFloat16(input, output);
 }

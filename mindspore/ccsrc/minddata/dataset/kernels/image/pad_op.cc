@@ -21,6 +21,7 @@
 
 namespace mindspore {
 namespace dataset {
+
 const BorderType PadOp::kDefBorderType = BorderType::kConstant;
 const uint8_t PadOp::kDefFillR = 0;
 const uint8_t PadOp::kDefFillG = 0;

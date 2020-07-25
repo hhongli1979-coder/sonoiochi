@@ -25,6 +25,7 @@
 
 namespace mindspore {
 namespace dataset {
+
 Status RandomCropWithBBoxOp::Compute(const TensorRow &input, TensorRow *output) {
   IO_CHECK_VECTOR(input, output);
   BOUNDING_BOX_CHECK(input);

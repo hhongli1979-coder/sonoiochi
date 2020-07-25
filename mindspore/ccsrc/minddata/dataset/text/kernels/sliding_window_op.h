@@ -54,10 +54,12 @@ class SlidingWindowOp : public TensorOp {
 
   /// \brief Print args for debugging.
   /// \param[in] out - std::ostream &out.
-  void Print(std::ostream &out) const override { out << "SliceWindowOp"; }
+  void Print(std::ostream &out) const override { out << op_name; }
 
   /// \brief Print name of op.
-  std::string Name() const override { return kSlidingWindowOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "SlidingWindowOp";
 
  private:
   uint32_t width_;  // The width of the window. Must be an integer and greater than zero.

@@ -43,7 +43,7 @@ class RegexTokenizerOp : public TensorOp {
 
   ~RegexTokenizerOp() override = default;
 
-  void Print(std::ostream &out) const override { out << "RegexTokenizerOp"; }
+  void Print(std::ostream &out) const override { out << op_name; }
 
   Status Compute(const TensorRow &input, TensorRow *output) override;
 
@@ -53,7 +53,9 @@ class RegexTokenizerOp : public TensorOp {
   Status GetRegexTokens(const std::string &text, std::vector<std::string> *out_tokens,
                         std::vector<uint32_t> *offsets_start, std::vector<uint32_t> *offsets_limit) const;
 
-  std::string Name() const override { return kRegexTokenizerOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "RegexTokenizerOp";
 
  private:
   const icu::UnicodeString delim_pattern_;

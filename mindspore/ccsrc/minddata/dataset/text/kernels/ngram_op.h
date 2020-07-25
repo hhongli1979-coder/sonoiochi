@@ -58,7 +58,9 @@ class NgramOp : public TensorOp {
   // @param std::ostream &out
   void Print(std::ostream &out) const override;
 
-  std::string Name() const override { return kNgramOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "NgramOp";
 
  private:
   std::vector<int32_t> ngrams_;  // list of n grams

@@ -33,6 +33,7 @@ class ConcatenateOp : public TensorOp {
   /// @param int8_t axis - axis to concatenate tensors along.
   /// @param std::shared_ptr<Tensor> prepend - prepend tensor.
   /// @param std::shared_ptr<Tensor> append -append tensor.
+
   explicit ConcatenateOp(int8_t axis, std::shared_ptr<Tensor> prepend, std::shared_ptr<Tensor> append)
       : axis_(axis), prepend_(prepend), append_(append) {}
 
@@ -40,7 +41,7 @@ class ConcatenateOp : public TensorOp {
 
   /// Print method to see which tensor Op this is.
   /// @param std::ostream &out - output stream object.
-  void Print(std::ostream &out) const override { out << "ConcatenateOp"; }
+  void Print(std::ostream &out) const override { out << op_name; }
 
   /// Compute method allowing multiple tensors as inputs
   /// @param TensorRow &input - input tensor rows
@@ -55,7 +56,9 @@ class ConcatenateOp : public TensorOp {
   /// Number of inputs the tensor operation accepts
   uint32_t NumInput() override { return 0; }
 
-  std::string Name() const override { return kConcatenateOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "ConcatenateOp";
 
  private:
   int8_t axis_;

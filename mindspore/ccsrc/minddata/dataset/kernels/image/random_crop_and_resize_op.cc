@@ -22,6 +22,7 @@
 
 namespace mindspore {
 namespace dataset {
+
 const float RandomCropAndResizeOp::kDefScaleLb = 0.08;
 const float RandomCropAndResizeOp::kDefScaleUb = 1.0;
 const float RandomCropAndResizeOp::kDefAspectLb = 0.75;

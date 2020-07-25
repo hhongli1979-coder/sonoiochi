@@ -31,9 +31,11 @@ class NoOp : public TensorOp {
     return Status::OK();
   }
 
-  void Print(std::ostream &out) const override { out << "NoOp"; };
+  void Print(std::ostream &out) const override { out << op_name; };
 
-  std::string Name() const override { return kNoOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "NoOp";
 };
 }  // namespace dataset
 }  // namespace mindspore

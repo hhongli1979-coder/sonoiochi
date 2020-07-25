@@ -60,7 +60,7 @@ class RandomRotationOp : public TensorOp {
 
   // Print function for RandomRotation
   // @param out output stream to print to
-  void Print(std::ostream &out) const override { out << "RandomRotationOp: "; }
+  void Print(std::ostream &out) const override { out << op_name; }
 
   // Overrides the base class compute function
   // Calls the rotate function in ImageUtils, this function takes an input tensor
@@ -69,7 +69,9 @@ class RandomRotationOp : public TensorOp {
   Status Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) override;
   Status OutputShape(const std::vector<TensorShape> &inputs, std::vector<TensorShape> &outputs) override;
 
-  std::string Name() const override { return kRandomRotationOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "RandomRotationOp";
 
  private:
   float degree_start_;

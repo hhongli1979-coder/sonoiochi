@@ -20,6 +20,7 @@
 
 namespace mindspore {
 namespace dataset {
+
 Status RescaleOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
   IO_CHECK(input, output);
   return Rescale(input, output, rescale_, shift_);

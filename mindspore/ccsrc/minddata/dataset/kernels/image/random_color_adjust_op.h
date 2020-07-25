@@ -49,7 +49,7 @@ class RandomColorAdjustOp : public TensorOp {
 
   // Print function for RandomJitter.
   // @param out output stream to print to.
-  void Print(std::ostream &out) const override { out << "RandomColorAdjustOp: "; }
+  void Print(std::ostream &out) const override { out << op_name; }
 
   // Overrides the base class compute function.
   // Calls multiple transform functions in ImageUtils, this function takes an input tensor.
@@ -57,7 +57,9 @@ class RandomColorAdjustOp : public TensorOp {
   // @return Status - The error code return.
   Status Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) override;
 
-  std::string Name() const override { return kRandomColorAdjustOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "RandomColorAdjustOp";
 
  private:
   std::mt19937 rnd_;

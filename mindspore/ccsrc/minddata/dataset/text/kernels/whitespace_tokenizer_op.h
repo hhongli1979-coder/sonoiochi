@@ -33,11 +33,12 @@ class WhitespaceTokenizerOp : public TensorOp {
 
   ~WhitespaceTokenizerOp() override = default;
 
-  void Print(std::ostream &out) const override { out << "WhitespaceTokenizerOp"; }
+  void Print(std::ostream &out) const override { out << op_name; }
 
   Status Compute(const TensorRow &input, TensorRow *output) override;
 
-  std::string Name() const override { return kWhitespaceTokenizerOp; }
+  std::string Name() override { return op_name; }
+  static constexpr char op_name[] = "WhitespaceTokenizerOp";
 
  private:
   bool with_offsets_;

@@ -59,7 +59,9 @@ class RandomCropAndResizeOp : public TensorOp {
 
   Status GetCropBox(int h_in, int w_in, int *x, int *y, int *crop_height, int *crop_width);
 
-  std::string Name() const override { return kRandomCropAndResizeOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "RandomCropAndResizeOp";
 
  protected:
   int32_t target_height_;

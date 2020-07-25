@@ -65,7 +65,9 @@ class RandomApplyOp : public TensorOp {
   /// \return Status code
   Status Compute(const TensorRow &input, TensorRow *output) override;
 
-  std::string Name() const override { return kRandomApplyOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "RandomApplyOp";
 
  private:
   double prob_;

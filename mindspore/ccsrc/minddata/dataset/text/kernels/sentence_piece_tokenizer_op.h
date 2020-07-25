@@ -45,13 +45,16 @@ class SentencePieceTokenizerOp : public TensorOp {
   Status GetModelRealPath(const std::string &model_path, const std::string &filename);
 
   void Print(std::ostream &out) const override {
-    out << "SentencePieceTokenizerOp out_type = " << out_type_ << " load_type = " << load_type_;
+    out << op_name << " out_type = " << out_type_ << " load_type = " << load_type_;
   }
 
   Status Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) override;
 
-  std::string Name() const override { return kSentencepieceTokenizerOp; }
+  std::string Name() override { return op_name; }
 
+  static constexpr char op_name[] = "SentencePieceTokenizerOp";
+
+ private:
  protected:
   SPieceTokenizerOutType out_type_;
   std::shared_ptr<SentencePieceVocab> vocab_;

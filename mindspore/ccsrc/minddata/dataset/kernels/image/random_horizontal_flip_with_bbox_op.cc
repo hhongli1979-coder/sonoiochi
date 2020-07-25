@@ -21,6 +21,7 @@
 
 namespace mindspore {
 namespace dataset {
+
 const float RandomHorizontalFlipWithBBoxOp::kDefProbability = 0.5;
 
 Status RandomHorizontalFlipWithBBoxOp::Compute(const TensorRow &input, TensorRow *output) {

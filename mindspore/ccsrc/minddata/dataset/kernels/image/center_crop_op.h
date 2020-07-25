@@ -40,7 +40,9 @@ class CenterCropOp : public TensorOp {
   Status Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) override;
   Status OutputShape(const std::vector<TensorShape> &inputs, std::vector<TensorShape> &outputs) override;
 
-  std::string Name() const override { return kCenterCropOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "CenterCropOp";
 
  private:
   int32_t crop_het_;

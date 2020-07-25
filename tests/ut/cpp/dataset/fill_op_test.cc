@@ -178,6 +178,7 @@ TEST_F(MindDataTestFillOp, StringToNumeric) {
 
   EXPECT_TRUE(s.IsError());
   ASSERT_TRUE(s.get_code() == StatusCode::kUnexpectedError);
+  EXPECT_EQ(op->Name(), "FillOp");
 
   MS_LOG(INFO) << "MindDataTestFillOp-StringToNumeric end.";
 }

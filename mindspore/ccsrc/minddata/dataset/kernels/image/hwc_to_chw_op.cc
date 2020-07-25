@@ -20,6 +20,7 @@
 
 namespace mindspore {
 namespace dataset {
+
 Status HwcToChwOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
   IO_CHECK(input, output);
   // input.shape == HWC

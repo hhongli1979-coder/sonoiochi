@@ -35,13 +35,14 @@ class RandomCropAndResizeWithBBoxOp : public RandomCropAndResizeOp {
   ~RandomCropAndResizeWithBBoxOp() override = default;
 
   void Print(std::ostream &out) const override {
-    out << "RandomCropAndResizeWithBBox: " << RandomCropAndResizeOp::target_height_ << " "
-        << RandomCropAndResizeOp::target_width_;
+    out << op_name << ": " << RandomCropAndResizeOp::target_height_ << " " << RandomCropAndResizeOp::target_width_;
   }
 
   Status Compute(const TensorRow &input, TensorRow *output) override;
 
-  std::string Name() const override { return kRandomCropAndResizeWithBBoxOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "RandomCropAndResizeWithBBoxOp";
 };
 }  // namespace dataset
 }  // namespace mindspore

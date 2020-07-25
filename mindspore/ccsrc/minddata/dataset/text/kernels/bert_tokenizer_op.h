@@ -42,11 +42,13 @@ class BertTokenizerOp : public TensorOp {
 
   ~BertTokenizerOp() override = default;
 
-  void Print(std::ostream &out) const override { out << "BertTokenizerOp"; }
+  void Print(std::ostream &out) const override { out << op_name; }
 
   Status Compute(const TensorRow &input, TensorRow *output) override;
 
-  std::string Name() const override { return kBertTokenizerOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "BertTokenizerOp";
 
  private:
   WordpieceTokenizerOp wordpiece_tokenizer_;

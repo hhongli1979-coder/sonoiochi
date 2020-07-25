@@ -34,11 +34,13 @@ class ResizeWithBBoxOp : public ResizeOp {
 
   ~ResizeWithBBoxOp() override = default;
 
-  void Print(std::ostream &out) const override { out << "ResizeWithBBoxOp: " << size1_ << " " << size2_; }
+  void Print(std::ostream &out) const override { out << op_name << ": " << size1_ << " " << size2_; }
 
   Status Compute(const TensorRow &input, TensorRow *output) override;
 
-  std::string Name() const override { return kResizeWithBBoxOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "ResizeWithBBoxOp";
 };
 }  // namespace dataset
 }  // namespace mindspore

@@ -39,10 +39,12 @@ class TypeCastOp : public TensorOp {
 
   Status Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) override;
 
-  void Print(std::ostream &out) const override { out << "TypeCastOp"; }
+  void Print(std::ostream &out) const override { out << op_name; }
   Status OutputType(const std::vector<DataType> &inputs, std::vector<DataType> &outputs) override;
 
-  std::string Name() const override { return kTypeCastOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "TypeCastOp";
 
  private:
   DataType type_;

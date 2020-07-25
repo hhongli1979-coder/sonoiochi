@@ -21,6 +21,7 @@
 
 namespace mindspore {
 namespace dataset {
+
 Status OneHotOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
   IO_CHECK(input, output);
   Status s = OneHotEncoding(input, output, num_classes_);

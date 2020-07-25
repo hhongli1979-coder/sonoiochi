@@ -32,13 +32,15 @@ class DuplicateOp : public TensorOp {
 
   ~DuplicateOp() override = default;
 
-  void Print(std::ostream &out) const override { out << "DuplicateOp"; }
+  void Print(std::ostream &out) const override { out << op_name; }
 
   Status Compute(const TensorRow &input, TensorRow *output) override;
 
   uint32_t NumOutput() override { return 2; }
 
-  std::string Name() const override { return kDuplicateOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "DuplicateOp";
 };
 }  // namespace dataset
 }  // namespace mindspore

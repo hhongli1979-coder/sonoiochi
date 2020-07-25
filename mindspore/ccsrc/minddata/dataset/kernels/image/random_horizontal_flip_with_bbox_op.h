@@ -45,11 +45,13 @@ class RandomHorizontalFlipWithBBoxOp : public TensorOp {
     return out;
   }
 
-  void Print(std::ostream &out) const override { out << "RandomHorizontalFlipWithBBoxOp"; }
+  void Print(std::ostream &out) const override { out << op_name; }
 
   Status Compute(const TensorRow &input, TensorRow *output) override;
 
-  std::string Name() const override { return kRandomHorizontalFlipWithBBoxOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "RandomHorizontalFlipWithBBoxOp";
 
  private:
   std::mt19937 rnd_;

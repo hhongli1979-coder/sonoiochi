@@ -52,7 +52,7 @@ class RandomCropOp : public TensorOp {
 
   ~RandomCropOp() override = default;
 
-  void Print(std::ostream &out) const override { out << "RandomCropOp: " << crop_height_ << " " << crop_width_; }
+  void Print(std::ostream &out) const override { out << op_name << ": " << crop_height_ << " " << crop_width_; }
 
   Status Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) override;
 
@@ -77,11 +77,13 @@ class RandomCropOp : public TensorOp {
 
   Status OutputShape(const std::vector<TensorShape> &inputs, std::vector<TensorShape> &outputs) override;
 
-  std::string Name() const override { return kRandomCropOp; }
+  std::string Name() override { return op_name; }
 
  protected:
   int32_t crop_height_ = 0;
   int32_t crop_width_ = 0;
+
+  static constexpr char op_name[] = "RandomCropOp";
 
  private:
   int32_t pad_top_ = 0;

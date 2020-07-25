@@ -35,6 +35,7 @@ TEST_F(MindDataTestDecodeOp, TestOp) {
   std::shared_ptr<Tensor> output_tensor;
   DecodeOp op(true);
   op.Compute(raw_input_tensor_, &output_tensor);
+  EXPECT_EQ(op.Name(), "DecodeOp");
 
   CheckImageShapeAndData(output_tensor, kDecode);
 }

@@ -57,7 +57,9 @@ class ToNumberOp : public TensorOp {
   // @param std::ostream &out
   void Print(std::ostream &out) const override;
 
-  std::string Name() const override { return kToNumberOp; }
+  std::string Name() override { return op_name; }
+
+  static constexpr char op_name[] = "ToNumberOp";
 
  private:
   template <typename T>
