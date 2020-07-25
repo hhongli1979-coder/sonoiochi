@@ -18,7 +18,6 @@
 #include "src/runtime/runtime_api.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
-using mindspore::schema::PrimitiveType_DeConv2D;
 using mindspore::lite::RET_OK;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_MEMORY_FAILED;

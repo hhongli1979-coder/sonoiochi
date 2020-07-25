@@ -18,7 +18,6 @@
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
 #include "mindspore/lite/common/file_utils.h"
-#include "mindspore/lite/src/backend/arm/opclib/nhwc2nchw.h"
 #include "mindspore/lite/src/runtime/opencl/opencl_runtime.h"
 #include "mindspore/lite/src/backend/opencl/subgraph_opencl_kernel.h"
 #include "mindspore/lite/src/backend/opencl/kernel/matmul.h"

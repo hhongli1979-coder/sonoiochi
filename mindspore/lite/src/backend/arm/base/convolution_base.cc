@@ -17,6 +17,7 @@
 #include "src/backend/arm/base/convolution_base.h"
 #include "src/backend/arm/fp32/convolution.h"
 #include "src/backend/arm/fp32/convolution_winograd.h"
+#include "src/backend/arm/fp32/deconvolution.h"
 #include "src/backend/arm/fp32/convolution_1x1.h"
 #include "src/backend/arm/fp32/convolution_3x3.h"
 #include "src/backend/arm/fp32/convolution_depthwise.h"
@@ -25,6 +26,7 @@
 #include "src/backend/arm/fp16/convolution_fp16.h"
 #include "src/backend/arm/fp16/convolution_3x3_fp16.h"
 #endif
+#include "src/backend/arm/int8/deconvolution_int8.h"
 #include "src/backend/arm/int8/convolution_int8.h"
 #include "src/backend/arm/int8/convolution_3x3_int8.h"
 #include "src/backend/arm/int8/convolution_depthwise_int8.h"
@@ -38,6 +40,7 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::ActivationType;
 using mindspore::schema::PadMode;
 using mindspore::schema::PrimitiveType_Conv2D;
+using mindspore::schema::PrimitiveType_DeConv2D;
 using mindspore::schema::PrimitiveType_DeDepthwiseConv2D;
 using mindspore::schema::PrimitiveType_DepthwiseConv2D;
 
@@ -69,7 +72,6 @@ int ConvolutionBaseCPUKernel::CheckLayout(tensor::Tensor *input_tensor) {
   }
   return RET_OK;
 }
-
 
 void InitQuantParam(ConvParameter *conv_param) {}
 
@@ -114,12 +116,10 @@ kernel::LiteKernel *CpuConvFp32KernelCreator(const std::vector<tensor::Tensor *>
   int out_unit;
   CheckIfUseWinograd(&use_winograd, &out_unit, conv_param);
 
-  // todo other conv type
-  /*if (kernel_h == 1 && kernel_w == 1) {
-    auto kernel = new (std::nothrow) Convolution1x1CPUKernel(opParameter, inputs, outputs);
+  if (kernel_h == 1 && kernel_w == 1) {
+    auto kernel = new (std::nothrow) Convolution1x1CPUKernel(opParameter, inputs, outputs, ctx);
     return kernel;
-  } else*/
-  if (kernel_h == 3 && kernel_w == 3 && stride_h == 1 && stride_w == 1 && dilation_h == 1 && dilation_w == 1) {
+  } else if (kernel_h == 3 && kernel_w == 3 && stride_h == 1 && stride_w == 1 && dilation_h == 1 && dilation_w == 1) {
     auto kernel = new (std::nothrow) Convolution3x3CPUKernel(opParameter, inputs, outputs, ctx);
     return kernel;
   } else if (use_winograd) {
@@ -313,7 +313,68 @@ kernel::LiteKernel *CpuDeconvDwKernelCreator(const std::vector<tensor::Tensor *>
   return kernel;
 }
 
+kernel::LiteKernel *CpuDeConvFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
+                                               const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                               const lite::Context *ctx) {
+  auto kernel = new (std::nothrow) DeConvolutionCPUKernel(opParameter, inputs, outputs, ctx);
+  if (kernel == nullptr) {
+    MS_LOG(ERROR) << "kernel is nullptr.";
+    return nullptr;
+  }
+  return kernel;
+}
+
+kernel::LiteKernel *CpuDeConvInt8KernelCreator(const std::vector<tensor::Tensor *> &inputs,
+                                               const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                               const lite::Context *ctx) {
+  auto kernel = new (std::nothrow) DeConvInt8CPUKernel(opParameter, inputs, outputs, ctx);
+  if (kernel == nullptr) {
+    MS_LOG(ERROR) << "kernel is nullptr.";
+    return nullptr;
+  }
+  return kernel;
+}
+
+kernel::LiteKernel *CpuDeConvKernelCreator(const std::vector<tensor::Tensor *> &inputs,
+                                           const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                           const lite::Context *ctx, const kernel::KernelKey &desc) {
+  MS_ASSERT(opParameter != nullptr);
+  MS_ASSERT(desc.type == schema::PrimitiveType_DeConv2D);
+  auto input_tensor = inputs.at(kInputIndex);
+  auto data_type = input_tensor->data_type();
+  kernel::LiteKernel *kernel = nullptr;
+  switch (data_type) {
+    case kNumberTypeInt8:
+      break;
+    case kNumberTypeUInt8:
+      kernel = CpuDeConvInt8KernelCreator(inputs, outputs, opParameter, ctx);
+      break;
+#ifdef ENABLE_FP16
+    case kNumberTypeFloat16:
+      break;
+#endif
+    case kNumberTypeFloat32:
+      kernel = CpuDeConvFp32KernelCreator(inputs, outputs, opParameter, ctx);
+      break;
+    default:
+      break;
+  }
+  if (kernel == nullptr) {
+    MS_LOG(ERROR) << "kernel is nullptr.";
+    return nullptr;
+  }
+  auto ret = kernel->Init();
+  if (ret != RET_OK) {
+    delete kernel;
+    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_ << ", type: "
+                  << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(opParameter->type_));
+    return nullptr;
+  }
+  return kernel;
+}
+
 REG_KERNEL(kCPU, PrimitiveType_Conv2D, CpuConvKernelCreator)
+REG_KERNEL(kCPU, PrimitiveType_DeConv2D, CpuDeConvKernelCreator)
 REG_KERNEL(kCPU, PrimitiveType_DepthwiseConv2D, CpuConvDwKernelCreator)
 REG_KERNEL(kCPU, PrimitiveType_DeDepthwiseConv2D, CpuDeconvDwKernelCreator)
 }  // namespace mindspore::kernel

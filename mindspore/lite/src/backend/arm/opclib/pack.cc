@@ -873,6 +873,32 @@ void PackNHWCToNC8HW8Int8(const void *src, void *dst, int batch, int plane, int 
   }
 }
 
+void PackNHWCToNCHWFp32(const void *src, void *dst, int batch, int plane, int channel) {
+  for (int n = 0; n < batch; n++) {
+    for (int c = 0; c < channel; c++) {
+      for (int hw = 0; hw < plane; hw++) {
+        int nhwc_index = n * channel * plane + hw * channel + c;
+        int nchw_index = n * channel * plane + c * plane + hw;
+        ((float *)dst)[nchw_index] = ((float *)src)[nhwc_index];
+      }
+    }
+  }
+  return;
+}
+
+void PackNCHWToNHWCFp32(const void *src, void *dst, int batch, int plane, int channel) {
+  for (int n = 0; n < batch; n++) {
+    for (int c = 0; c < channel; c++) {
+      for (int hw = 0; hw < plane; hw++) {
+        int nhwc_index = n * channel * plane + hw * channel + c;
+        int nchw_index = n * channel * plane + c * plane + hw;
+        ((float *)dst)[nhwc_index] = ((float *)src)[nchw_index];
+      }
+    }
+  }
+  return;
+}
+
 void MatrixPackUnit(const float *src, float *dst, size_t row, size_t col, size_t src_stride, size_t dst_stride) {
   size_t copy_size = row * C4NUM * sizeof(float);
   for (int c = 0; c < col; c++) {

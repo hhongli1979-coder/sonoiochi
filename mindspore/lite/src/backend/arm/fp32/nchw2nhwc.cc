@@ -14,10 +14,7 @@
  * limitations under the License.
  */
 
-#include "src/backend/arm/fp32/nchw2nhwc.h"
-#include "schema/model_generated.h"
-#include "src/kernel_registry.h"
-#include "include/errorcode.h"
+#include "nchw2nhwc.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
 using mindspore::lite::KernelRegistrar;
@@ -31,11 +28,11 @@ int Nchw2NhwcCPUKernel::Init() { return RET_OK; }
 int Nchw2NhwcCPUKernel::ReSize() { return RET_OK; }
 
 int Nchw2NhwcCPUKernel::Run() {
-  auto input_addr = reinterpret_cast<float *>(inputs_.at(0)->Data());
-  auto output_addr = reinterpret_cast<float *>(outputs_.at(0)->Data());
-  auto nhwc_shape = outputs_.at(0)->shape();
+  auto input = inputs_[0];
+  auto output = outputs_[0];
 
-  Nchw2Nhwc(input_addr, output_addr, nhwc_shape.data());
+  PackNCHWToNHWCFp32(input->Data(), output->Data(), output->Batch(), output->Height() * output->Width(),
+                     output->Channel());
   return RET_OK;
 }
 

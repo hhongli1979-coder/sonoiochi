@@ -20,7 +20,10 @@
 #include <vector>
 #include "src/lite_kernel.h"
 #include "ir/anf.h"
-#include "src/backend/arm/opclib/nhwc2nchw.h"
+#include "schema/model_generated.h"
+#include "src/kernel_registry.h"
+#include "include/errorcode.h"
+#include "src/backend/arm/opclib/pack.h"
 
 namespace mindspore::kernel {
 class Nhwc2NchwCPUKernel : public LiteKernel {

@@ -58,8 +58,6 @@
 #include "backend/arm/opclib/unique.h"
 #include "backend/arm/opclib/scale.h"
 #include "backend/arm/opclib/gatherNd.h"
-#include "backend/arm/opclib/nchw2nhwc_parameter.h"
-#include "backend/arm/opclib/nhwc2nchw_parameter.h"
 #include "backend/arm/opclib/resize.h"
 #include "backend/arm/opclib/scatter_nd.h"
 #include "backend/arm/opclib/fp32/batch_to_space.h"
@@ -523,23 +521,23 @@ TopkParameter *PopulateTopKParameter(const lite::Primitive *primitive) {
   return parameter;
 }
 
-Nhwc2NchwParameter *PopulateNhwc2NchwParameter(const lite::Primitive *primitive) {
-  Nhwc2NchwParameter *parameter = new (std::nothrow) Nhwc2NchwParameter();
+OpParameter *PopulateNhwc2NchwParameter(const lite::Primitive *primitive) {
+  OpParameter *parameter = new (std::nothrow) OpParameter();
   if (parameter == nullptr) {
     MS_LOG(ERROR) << "new Nhwc2NchwParameter failed.";
     return nullptr;
   }
-  parameter->op_parameter_.type_ = primitive->Type();
+  parameter->type_ = primitive->Type();
   return parameter;
 }
 
-Nchw2NhwcParameter *PopulateNchw2NhwcParameter(const lite::Primitive *primitive) {
-  Nchw2NhwcParameter *parameter = new (std::nothrow) Nchw2NhwcParameter();
+OpParameter *PopulateNchw2NhwcParameter(const lite::Primitive *primitive) {
+  OpParameter *parameter = new (std::nothrow) OpParameter();
   if (parameter == nullptr) {
     MS_LOG(ERROR) << "new Nchw2NhwcParameter failed.";
     return nullptr;
   }
-  parameter->op_parameter_.type_ = primitive->Type();
+  parameter->type_ = primitive->Type();
   return parameter;
 }
 
@@ -763,7 +761,7 @@ ReverseSequenceParameter *PopulateReverseSequenceParam(const lite::Primitive *pr
 }
 
 UniqueParameter *PopulateUniqueParam(const lite::Primitive *primitive) {
-  UniqueParameter *parameter = new (std::nothrow)  UniqueParameter();
+  UniqueParameter *parameter = new (std::nothrow) UniqueParameter();
   if (parameter == nullptr) {
     MS_LOG(ERROR) << "new PopulateUniqueParam failed.";
     return nullptr;
