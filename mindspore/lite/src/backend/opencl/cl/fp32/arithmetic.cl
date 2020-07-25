@@ -35,13 +35,15 @@ __kernel void ArithmeticDiv(__global float *input_a,
     }
 }
 
-__kernel void ArithmeticBiasAdd(__global float *input,
-                                __global float *output,
+__kernel void ArithmeticBiasAdd(__global float4 *input,
+                                __global float4 *output,
                                 const float weight,
                                 const float bias,
                                 const unsigned int n) {
     int id = get_global_id(0);
+    float4 bias_vec = (float4)(bias, 0.0f, .0f, .0f);
+    float4 weight_vec = (float4)(weight, 0.0f, .0f, .0f);
     if (id < n) {
-        output[id] = weight * input[id] + bias;
+        output[id] = weight_vec * input[id] + bias_vec;
     }
 }
