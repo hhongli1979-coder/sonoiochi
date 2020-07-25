@@ -21,7 +21,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <iostream>
-#include "jpeglib.h"
+#include "./jpeglib.h"
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp.h"
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/external_soft_dp.h"
 
