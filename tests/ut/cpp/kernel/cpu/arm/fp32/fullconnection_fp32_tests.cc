@@ -74,7 +74,7 @@ TEST_F(TestFcFp32, FcFp32) {
 
   MatMulFloatNeon64(a_c8_ptr_, b_r8_ptr_, c_c8x8_ptr_, bias_c, fc_param->maxf_, fc_param->minf_, fc_param->deep_,
                     fc_param->row_8_, fc_param->col_8_);
-  RowCol8x8Major2RowMajor(c_c8x8_ptr_, out, fc_param->row_, fc_param->col_);
+  Col8x8Major2RowMajor(c_c8x8_ptr_, out, fc_param->row_, fc_param->col_);
 
   float correct[] = {1.6157111, -0.98469573, 0.6098231, 1.1649342, -1.2334653, 0.404779};
   CompareOutputData(out, correct, out_size, 1);

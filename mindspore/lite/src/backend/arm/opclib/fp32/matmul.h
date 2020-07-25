@@ -27,7 +27,7 @@ void MatMulFloatNeon64(const float *a, const float *b, float *c, const float *bi
                        int row, int col);
 void RowMajor2Row8Major(float *src_ptr, float *dst_ptr, int row, int col);
 void RowMajor2Col8Major(float *src_ptr, float *dst_ptr, int row, int col);
-void RowCol8x8Major2RowMajor(float *src_ptr, float *dst_ptr, int row, int col);
+void Col8x8Major2RowMajor(float *src_ptr, float *dst_ptr, int row, int col);
 
 #ifdef __cplusplus
 }

@@ -34,7 +34,7 @@ int FullconnectionCPUKernel::Run() {
   MatMulFloatNeon64(a_c8_ptr_, b_r8_ptr_, c_c8x8_ptr_, bias_ptr_, fc_param_->maxf_, fc_param_->minf_, fc_param_->deep_,
                     fc_param_->row_8_, fc_param_->col_8_);
 
-  RowCol8x8Major2RowMajor(c_c8x8_ptr_, output_ptr, fc_param_->row_, fc_param_->col_);
+  Col8x8Major2RowMajor(c_c8x8_ptr_, output_ptr, fc_param_->row_, fc_param_->col_);
   return RET_OK;
 }
 
