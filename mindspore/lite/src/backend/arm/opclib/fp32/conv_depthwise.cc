@@ -87,7 +87,7 @@ void DepthwiseBorderPixel(float *dst, const float *src, const float *weight, con
     weight_kh += kernel_w * C4NUM;
   }  // kernel_h loop
   for (int c = 0; c < C4NUM; c++) {
-    dst[c] += dst[c] * bias[c];
+    dst[c] += bias[c];
     dst[c] = (is_relu) ? (MSMAX(0, dst[c])) : (dst[c]);
     dst[c] = (is_relu6) ? (MSMIN(6, MSMAX(0, dst[c]))) : (dst[c]);
   }
@@ -156,7 +156,7 @@ void DepthwiseCenter(float *dst, const float *src, const float *weight, const fl
       }  // kernel_h loop
       // add biad relu
       for (int c = 0; c < C4NUM; c++) {
-        dst_w[c] += dst_w[c] * bias[c];
+        dst_w[c] += bias[c];
         dst_w[c] = (is_relu) ? (MSMAX(0, dst_w[c])) : (dst_w[c]);
         dst_w[c] = (is_relu6) ? (MSMIN(6, MSMAX(0, dst_w[c]))) : (dst_w[c]);
       }

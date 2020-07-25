@@ -51,7 +51,7 @@ int DepthwiseConv2D::InferShape(std::vector<tensor::Tensor *> inputs_, std::vect
     output_h = std::ceil(static_cast<float>(input_h) / static_cast<float>(conv_prim->strideH()));
     output_w = std::ceil(static_cast<float>(input_w) / static_cast<float>(conv_prim->strideW()));
     auto pad_h_all =
-      ((output_h - 1) * conv_prim->strideH() + (conv_prim->kernelH() - 1) * conv_prim->kernelH() + 1 - input_h);
+      ((output_h - 1) * conv_prim->strideH() + (conv_prim->kernelH() - 1) * conv_prim->dilateH() + 1 - input_h);
     auto pad_w_all =
       ((output_w - 1) * conv_prim->strideW() + (conv_prim->kernelW() - 1) * conv_prim->dilateW() + 1 - input_w);
     pad_u_ = pad_h_all / 2;
