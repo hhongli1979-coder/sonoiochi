@@ -75,4 +75,12 @@ inline void QuantizeMultiplierSmallerThanOne(double double_multiplier, int32_t *
   *right_shift = -shift;
 }
 
+inline void QuantizeToUint8(float real_value, uint8_t &quantized_value, float scale, int32_t zp) {
+  quantized_value = round(real_value / scale + zp);
+}
+
+inline void QuantizeToInt8(float real_value, int8_t &quantized_value, float scale, int32_t zp) {
+  quantized_value = round(real_value / scale + zp);
+}
+
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_QUANTIZATION_QUANTIZE_H_

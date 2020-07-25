@@ -45,6 +45,39 @@ using mindspore::schema::PrimitiveType_DeDepthwiseConv2D;
 using mindspore::schema::PrimitiveType_DepthwiseConv2D;
 
 namespace mindspore::kernel {
+ConvolutionBaseCPUKernel::~ConvolutionBaseCPUKernel() {
+  if (bias_data_ != nullptr) {
+    free(bias_data_);
+  }
+  if (nhwc4_input_ != nullptr) {
+    free(nhwc4_input_);
+  }
+  for (int i = 0; i < 3; ++i) {
+    if (*(quant_args_ + i) != nullptr) {
+      free(*(quant_args_ + i));
+    }
+  }
+  if (conv_quant_arg_->real_multiplier_ != nullptr) {
+    free(conv_quant_arg_->real_multiplier_);
+  }
+  if (conv_quant_arg_->left_shift_ != nullptr) {
+    free(conv_quant_arg_->left_shift_);
+  }
+  if (conv_quant_arg_->right_shift_ != nullptr) {
+    free(conv_quant_arg_->right_shift_);
+  }
+  if (conv_quant_arg_->quant_multiplier_ != nullptr) {
+    free(conv_quant_arg_->quant_multiplier_);
+  }
+  if (conv_quant_arg_->out_act_min_ != nullptr) {
+    free(conv_quant_arg_->out_act_min_);
+  }
+  if (conv_quant_arg_->out_act_max_ != nullptr) {
+    free(conv_quant_arg_->out_act_max_);
+  }
+  delete conv_quant_arg_;
+}
+
 int ConvolutionBaseCPUKernel::Init() {
   auto input = this->inputs_.front();
   auto output = this->outputs_.front();
@@ -73,15 +106,72 @@ int ConvolutionBaseCPUKernel::CheckLayout(tensor::Tensor *input_tensor) {
   return RET_OK;
 }
 
-void InitQuantParam(ConvParameter *conv_param) {}
+void ConvolutionBaseCPUKernel::SetQuantParam() {
+  conv_quant_arg_ = new ConvQuantArg();
+  quant_args_ = (QuantArg **)malloc(3 * sizeof(QuantArg *));
+  // per-tensor init
+  for (int j = 0; j < 3; ++j) {
+    quant_args_[j] = (QuantArg *)malloc(sizeof(QuantArg));
+  }
+  auto input_tensor = inputs_.at(kInputIndex);
+  auto weight_tensor = inputs_.at(kWeightIndex);
+  auto output_tensor = outputs_.at(kOutputIndex);
+  auto input_quant_arg = input_tensor->GetQuantParams().front();
+  auto weight_quant_arg = weight_tensor->GetQuantParams().front();
+  auto output_quant_arg = output_tensor->GetQuantParams().front();
+  // input
+  quant_args_[0][0].zp_ = input_quant_arg.zeroPoint;
+  quant_args_[0][0].scale_ = input_quant_arg.scale;
+  // weight
+  quant_args_[1][0].zp_ = weight_quant_arg.zeroPoint;
+  quant_args_[1][0].scale_ = weight_quant_arg.scale;
+  // output
+  quant_args_[2][0].zp_ = output_quant_arg.zeroPoint;
+  quant_args_[2][0].scale_ = output_quant_arg.scale;
 
-void CalculateOutActivationRange(uint8_t *out_min, uint8_t *out_max, ConvParameter *conv_param) {
-  // todo
-  auto minimum = std::numeric_limits<uint8_t>::min();
-  auto maximum = std::numeric_limits<uint8_t>::max();
+  conv_quant_arg_->quant_args_ = quant_args_;
+  conv_quant_arg_->real_multiplier_ = (double *)malloc(sizeof(double));
+  conv_quant_arg_->left_shift_ = (int32_t *)malloc(sizeof(int32_t));
+  conv_quant_arg_->right_shift_ = (int32_t *)malloc(sizeof(int32_t));
+  conv_quant_arg_->quant_multiplier_ = (int32_t *)malloc(sizeof(int32_t));
+  conv_quant_arg_->out_act_min_ = (int32_t *)malloc(sizeof(int32_t));
+  conv_quant_arg_->out_act_max_ = (int32_t *)malloc(sizeof(int32_t));
+  double real_multiplier = weight_quant_arg.scale * input_quant_arg.scale / output_quant_arg.scale;
+  conv_param_->conv_quant_arg_.real_multiplier_[0] = real_multiplier;
+  int shift;
+  QuantizeMultiplierSmallerThanOne(real_multiplier, &conv_param_->conv_quant_arg_.quant_multiplier_[0], &shift);
+  shift = -shift;
+  if (shift < 0) {
+    conv_param_->conv_quant_arg_.left_shift_[0] = 0;
+    conv_param_->conv_quant_arg_.right_shift_[0] = shift;
+  } else {
+    conv_param_->conv_quant_arg_.left_shift_[0] = shift;
+    conv_param_->conv_quant_arg_.right_shift_[0] = 0;
+  }
+  CalculateOutActivationRange(conv_param_);
+  conv_param_->conv_quant_arg_ = *conv_quant_arg_;
+}
 
-  conv_param->conv_quant_arg_.out_act_min_[0] = minimum;
-  conv_param->conv_quant_arg_.out_act_max_[0] = maximum;
+void CalculateOutActivationRange(ConvParameter *conv_param) {
+  int32_t min = std::numeric_limits<uint8_t>::min();
+  int32_t max = std::numeric_limits<uint8_t>::max();
+  float scale = conv_param->conv_quant_arg_.quant_args_[2][0].scale_;
+  int32_t zp = conv_param->conv_quant_arg_.quant_args_[2][0].zp_;
+  bool is_relu = conv_param->is_relu_;
+  bool is_relu6 = conv_param->is_relu6_;
+  uint8_t quantized_zero, quantized_six;
+  QuantizeToUint8(0, quantized_zero, scale, zp);
+  QuantizeToUint8(6, quantized_six, scale, zp);
+  if (is_relu) {
+    min = min > quantized_zero ? min : quantized_zero;
+  } else if (is_relu6) {
+    min = min > quantized_zero ? min : quantized_zero;
+    max = max < quantized_six ? max : quantized_six;
+  } else {
+    //do nothing
+  }
+  conv_param->conv_quant_arg_.out_act_min_[0] = min;
+  conv_param->conv_quant_arg_.out_act_max_[0] = max;
 }
 
 void CheckIfUseWinograd(bool *use_winograd, int *output_unit, ConvParameter *conv_param,

@@ -278,6 +278,7 @@ int ConvolutionInt8CPUKernel::Init() {
   // config input output
   ConfigInputOutput();
   CheckSupportOptimize();
+  SetQuantParam();
   // init for opt
   if (support_optimize_) {
     ret = InitOpt();
