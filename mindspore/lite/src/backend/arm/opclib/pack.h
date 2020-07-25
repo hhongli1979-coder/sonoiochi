@@ -90,6 +90,8 @@ void PackNC4HW4ToNHWC4Fp32(const void *src, void *dst, int batch, int plane, int
 
 void PackNC4HW4ToNHWCFp32(const void *src, void *dst, int batch, int plane, int channel);
 
+void PackNC4HW4ToNHWCOptFp32(const void *src, void *dst, int batch, int plane, int channel);
+
 void PackNC4HW4ToNCHWFp32(const void *src, void *dst, int batch, int plane, int channel);
 
 void PackNHWCToNHWC4Int8(const void *src, void *dst, int batch, int plane, int channel);
