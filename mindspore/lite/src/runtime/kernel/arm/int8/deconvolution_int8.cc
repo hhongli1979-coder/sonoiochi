@@ -15,12 +15,14 @@
  */
 
 #include "src/runtime/kernel/arm/int8/deconvolution_int8.h"
+#include "src/runtime/kernel/arm/opclib/quantization/fixed_point.h"
 #include "src/runtime/runtime_api.h"
 
 using mindspore::kernel::KERNEL_ARCH::kCPU;
-using mindspore::lite::RET_OK;
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_MEMORY_FAILED;
+using mindspore::lite::RET_OK;
+using mindspore::schema::PrimitiveType_DeConv2D;
 
 namespace mindspore::kernel {
 DeConvInt8CPUKernel::~DeConvInt8CPUKernel() {
@@ -56,7 +58,9 @@ int DeConvInt8CPUKernel::InitParam() {
   conv_param_->conv_quant_arg_.real_multiplier_[0] = conv_param_->conv_quant_arg_.quant_args_[0][0].scale_ *
                                                      conv_param_->conv_quant_arg_.quant_args_[1][0].scale_ /
                                                      conv_param_->conv_quant_arg_.quant_args_[2][0].scale_;
-
+  QuantizeMultiplier(conv_param_->conv_quant_arg_.real_multiplier_[0],
+                     &(conv_param_->conv_quant_arg_.quant_multiplier_[0]),
+                     &(conv_param_->conv_quant_arg_.right_shift_[0]));
   conv_param_->conv_quant_arg_.out_act_min_[0] = (conv_param_->is_relu_ || conv_param_->is_relu6_)
                                                    ? (conv_param_->conv_quant_arg_.quant_args_[2][0].zp_)
                                                    : (INT8_MIN);
@@ -98,10 +102,11 @@ int DeConvInt8CPUKernel::InitBiasWeight() {
   memset(post_add_ptr_, 0, size);
 
   int32_t output_zp = conv_param_->conv_quant_arg_.quant_args_[2][0].zp_;
-  double multiplier = conv_param_->conv_quant_arg_.real_multiplier_[0];
+  int32_t multiplier = conv_param_->conv_quant_arg_.quant_multiplier_[0];
+  int32_t shift = conv_param_->conv_quant_arg_.right_shift_[0];
   int32_t *bias = reinterpret_cast<int32_t *>(inputs_[0]->Data());
   for (int c = 0; c < conv_param_->output_channel_; c++) {
-    post_add_ptr_[c] = bias[c] * multiplier + output_zp;
+    post_add_ptr_[c] = MultiplyByQuantizedMultiplier(bias[c], multiplier, shift) + output_zp;
   }
 
   /* weight:  ichwoc(nhwc)  ->  oc8 * h * w * inc * 8 */

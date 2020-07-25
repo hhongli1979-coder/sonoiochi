@@ -18,8 +18,8 @@
 #include <sys/time.h>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "src/common/file_utils.h"
 #include "src/runtime/kernel/arm/fp32/fullconnection.h"
+#include "src/runtime/kernel/arm/opclib/fp32/matmul.h"
 
 namespace mindspore {
 
@@ -82,51 +82,4 @@ TEST_F(TestFcFp32, FcFp32) {
   delete[] out;
   delete fc_param;
 }
-
-TEST_F(TestFcFp32, Perf) {
-  //  const int ROW = 240;
-  //  const int COL = 320;
-  //  const int DEPTH = 140;
-  //
-  //  auto *fc_param = new FullconnectionParameter();
-  //  fc_param->row_ = ROW;
-  //  fc_param->col_ = COL;
-  //  fc_param->deep_ = DEPTH;
-  //  fc_param->row_8_ = ROW;
-  //  fc_param->col_8_ = COL;
-  //  fc_param->minf_ = -FLT_MAX;
-  //  fc_param->maxf_ = FLT_MAX;
-  //  size_t out_size = ROW * COL;
-  //  float a[ROW * DEPTH] = {0};
-  //  float b[DEPTH * COL] = {0};
-  //  float c1[ROW * COL] = {0};
-  //  float c2[ROW * COL] = {0};
-  //  float bias[COL] = {0};
-  //  float out1[ROW * COL] = {0};
-  //  float out2[ROW * COL] = {0};
-  //  for (int i = 0; i < sizeof(a) / sizeof(a[0]); ++i) {
-  //    a[i] = rand() % 1000 / 1000.0 - 0.5;
-  //  }
-  //  for (int i = 0; i < sizeof(b) / sizeof(b[0]); ++i) {
-  //    b[i] = rand() % 1000 / 1000.0 - 0.5;
-  //  }
-  //
-  //  struct timeval start, end;
-  //  gettimeofday(&start, NULL);
-  //  for (int i = 0; i < 10; ++i) {
-  //    fc(a, b, bias, c1, fc_param);
-  //  }
-  //  gettimeofday(&end, NULL);
-  //  printf("origin avg: %ld us\n", (1000000 * (end.tv_sec - start.tv_sec) + end.tv_usec - start.tv_usec) / 10);
-  //  gettimeofday(&start, NULL);
-  //  for (int i = 0; i < 10; ++i) {
-  //    MatMulFloatNeon64(a, b, c2, bias, fc_param->maxf_, fc_param->minf_, fc_param->deep_, fc_param->row_8_,
-  //                      fc_param->col_8_);
-  //  }
-  //  gettimeofday(&end, NULL);
-  //  printf("neon avg: %ld us\n", (1000000 * (end.tv_sec - start.tv_sec) + end.tv_usec - start.tv_usec) / 10);
-  //
-  //  delete fc_param;
-}
-
 }  // namespace mindspore

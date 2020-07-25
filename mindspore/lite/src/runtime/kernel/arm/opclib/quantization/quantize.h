@@ -20,6 +20,7 @@
 #include <stdint.h>
 #include <math.h>
 #include <stdlib.h>
+#include <limits.h>
 
 struct QuantArg {
   double scale_;
@@ -47,6 +48,16 @@ struct ConcatQuantArg {
   QuantArg out_quant_args_;
 };
 
+struct FcQuantArg {
+  QuantArg input;
+  QuantArg weight;
+  QuantArg output;
+  int32_t out_act_min;
+  int32_t out_act_max;
+  int32_t output_shift;
+  int32_t quant_multiplier;
+};
+
 inline void QuantizeMultiplier(double double_multiplier, int32_t *quantized_multiplier, int *shift) {
   if (quantized_multiplier == nullptr || shift == nullptr) {
     return;
@@ -57,12 +68,12 @@ inline void QuantizeMultiplier(double double_multiplier, int32_t *quantized_mult
     return;
   }
   const double q = frexp(double_multiplier, shift);
-  auto q_fixed = static_cast<int64_t>(round(q * (1ll << 31)));
+  auto q_fixed = (int64_t)(round(q * (1ll << 31)));
   if (q_fixed == (1ll << 31)) {
     q_fixed /= 2;
     ++*shift;
   }
-  *quantized_multiplier = static_cast<int32_t>(q_fixed);
+  *quantized_multiplier = (int32_t)(q_fixed);
 }
 
 inline void QuantizeMultiplierSmallerThanOne(double double_multiplier, int32_t *quantized_multiplier,
@@ -75,12 +86,17 @@ inline void QuantizeMultiplierSmallerThanOne(double double_multiplier, int32_t *
   *right_shift = -shift;
 }
 
-inline void QuantizeToUint8(float real_value, uint8_t &quantized_value, float scale, int32_t zp) {
-  quantized_value = round(real_value / scale + zp);
-}
+inline uint8_t QuantizeToUint8(float real_value, float scale, int32_t zp) { return round(real_value / scale + zp); }
 
-inline void QuantizeToInt8(float real_value, int8_t &quantized_value, float scale, int32_t zp) {
-  quantized_value = round(real_value / scale + zp);
-}
+inline uint8_t QuantizeToInt8(float real_value, float scale, int32_t zp) { return round(real_value / scale + zp); }
 
+inline void CalculateActivationRangeQuantized(float fmax, float fmin, float scale, int zero_point, int *imax,
+                                              int *imin) {
+  int8_t qmin = (int8_t)CHAR_MIN;
+  int8_t qmax = (int8_t)CHAR_MAX;
+  int8_t qfmin = QuantizeToInt8(fmin, scale, zero_point);
+  int8_t qfmax = QuantizeToInt8(fmax, scale, zero_point);
+  *imin = qmin < qfmin ? qmin : qfmin;
+  *imax = qmax > qfmax ? qmax : qfmax;
+}
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_OPCLIB_QUANTIZATION_QUANTIZE_H_
