@@ -26,7 +26,6 @@
 #include "src/backend/arm/opclib/winograd_utils.h"
 #include "src/backend/arm/opclib/quantization/quantize.h"
 
-
 #ifndef ENABLE_ARM
 void IndirectGemmInt8_24x4_dp(uint8_t *dst, const int8_t *src, const int8_t *weight, const int32_t *bias, size_t ksize,
                               size_t ic4, size_t output_channel, size_t offset, const int32_t *input_sum,
@@ -36,6 +35,10 @@ void IndirectGemmInt8_24x4_dp(uint8_t *dst, const int8_t *src, const int8_t *wei
 
 // int8 conv common
 void ConvInt8(uint8_t *input_data, int8_t *packed_input, int8_t *packed_weight, const int32_t *bias_data,
+                 int32_t *tmp_dst, uint8_t *tmp_out, uint8_t *output_data, int32_t *input_sum, int task_id,
+                 ConvParameter *conv_param);
+
+void ConvInt8Opt(uint8_t *input_data, int8_t *packed_input, int8_t *packed_weight, const int32_t *bias_data,
               int32_t *tmp_dst, uint8_t *tmp_out, uint8_t *output_data, int32_t *input_sum, int task_id,
               ConvParameter *conv_param);
 

@@ -34,13 +34,12 @@ void ConvFp32(float *input_data, float *packed_input, float *packed_weight, cons
   int tile_n = 8;
   int output_count = out_h * out_w;
   int output_tile_count = UP_DIV(output_count, tile_n);
-  int channel_block = UP_DIV(in_channel, C4NUM);
+  int ic4 = UP_DIV(in_channel, C4NUM);
   int kernel_plane = kernel_h * kernel_w;
-  int unit_size = kernel_plane * channel_block * C4NUM;
+  int unit_size = kernel_plane * ic4 * C4NUM;
   int packed_input_size = output_tile_count * tile_n * unit_size;
 
   // we accumulate 4 channels per time for input blocks
-  int ic4 = UP_DIV(in_channel, C4NUM);
   int conv_depth = kernel_h * kernel_w;
   // bytes from one output's i-th channel to the next output's i-th channel
   // we write 32 bytes per st1 instruction, after which the pointer in register will step 32B forward

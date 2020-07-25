@@ -34,14 +34,14 @@ void ConvolutionInt8CPUKernel::CheckSupportOptimize() {
   tile_num_ = 24;
 //  gemm_func_ = IndirectGemmInt8_24x4_dp;
 #ifdef ENABLE_ARM
-#ifdef __aarch64__
-  // todo
-  tile_num_ = 4;
-#else
-  // todo
-  tile_num_ = 2;
-  support_optimize_ = false;
-#endif
+//#ifdef __aarch64__
+//  // todo
+//  tile_num_ = 4;
+//#else
+//  // todo
+//  tile_num_ = 2;
+//  support_optimize_ = false;
+//#endif
 #endif
 
 #ifdef __aarch64__
@@ -72,10 +72,9 @@ int ConvolutionInt8CPUKernel::InitWeightBias() {
   int ic4 = UP_DIV(in_channel, C4NUM);
   int out_channel = conv_param_->output_channel_;
   int oc4 = UP_DIV(out_channel, C4NUM);
-  int kernel_block = UP_DIV(out_channel, C4NUM);
-  int channel_block = UP_DIV(in_channel, BLOCK);
   int kernel_plane = kernel_h * kernel_w;
-  int pack_weight_size = kernel_block * channel_block * C4NUM * C4NUM * kernel_plane;
+  int plane_c4 = UP_DIV(kernel_plane, C4NUM);
+  int pack_weight_size = oc4 * ic4 * C4NUM * C4NUM * plane_c4 * C4NUM;
   int32_t filter_zp = conv_param_->conv_quant_arg_.quant_args_[1][0].zp_ - 128;
   int32_t input_zp = conv_param_->conv_quant_arg_.quant_args_[0][0].zp_ - 128;
   conv_param_->conv_quant_arg_.quant_args_[1][0].zp_ = filter_zp;
@@ -88,9 +87,9 @@ int ConvolutionInt8CPUKernel::InitWeightBias() {
     MS_LOG(ERROR) << "malloc packed_weight_ failed.";
     return RET_ERROR;
   }
-  memset(packed_weight_, filter_zp, pack_weight_size);
+  memset(packed_weight_, 0, pack_weight_size);
   int32_t weight_sum[out_channel];
-  for (int i = 0; i < out_channel; i++) weight_sum[i] = filter_zp * ic4 * C4NUM * kernel_plane;
+  for (int i = 0; i < out_channel; i++) weight_sum[i] = 0;
   PackWeightInt8(origin_weight, conv_param_, packed_weight_, weight_sum);
 
   // init bias
@@ -115,6 +114,102 @@ int ConvolutionInt8CPUKernel::InitWeightBias() {
 }
 
 int ConvolutionInt8CPUKernel::InitTmpBuffer() {
+  int tile_n = 4;
+  int output_count = conv_param_->output_h_ * conv_param_->output_w_;
+  int output_tile_count = UP_DIV(output_count, tile_n);
+  int in_channel = conv_param_->input_channel_;
+  int ic4 = UP_DIV(in_channel, C4NUM);
+  int kernel_plane = conv_param_->kernel_h_ * conv_param_->kernel_w_;
+  int plane_c4 = UP_DIV(kernel_plane, C4NUM);
+  int unit_size = plane_c4 * C4NUM * ic4 * C4NUM;
+  int packed_input_size = output_tile_count * tile_n * unit_size;
+
+  packed_input_ = reinterpret_cast<int8_t *>(malloc(conv_param_->input_batch_ * packed_input_size));
+  if (packed_input_ == nullptr) {
+    MS_LOG(ERROR) << "malloc packed_input_ failed.";
+    return RET_ERROR;
+  }
+  memset(packed_input_, 0, conv_param_->input_batch_ * packed_input_size);
+
+  input_sum_ = reinterpret_cast<int32_t *>(malloc(tile_n * thread_count_ * sizeof(int32_t)));
+  if (input_sum_ == nullptr) {
+    MS_LOG(ERROR) << "malloc input_sum_ failed.";
+    return RET_ERROR;
+  }
+  memset(input_sum_, 0, tile_n * thread_count_ * sizeof(int32_t));
+
+  size_t tmp_dst_size = thread_count_ * tile_n * conv_param_->output_channel_ * sizeof(int32_t);
+  tmp_dst_ = reinterpret_cast<int32_t *>(malloc(tmp_dst_size));
+  if (tmp_dst_ == nullptr) {
+    MS_LOG(ERROR) << "malloc tmp_dst_ failed.";
+    return RET_ERROR;
+  }
+  memset(tmp_dst_, 0, tmp_dst_size);
+
+  tmp_out_ = reinterpret_cast<uint8_t *>(malloc(thread_count_ * tile_n * conv_param_->output_channel_));
+  if (tmp_out_ == nullptr) {
+    MS_LOG(ERROR) << "malloc tmp_out_ failed.";
+    return RET_ERROR;
+  }
+
+  size_t nhwc4_input_size = ic4 * C4NUM * conv_param_->input_batch_ * conv_param_->input_h_ * conv_param_->input_w_;
+  nhwc4_input_ = malloc(nhwc4_input_size);
+  if (nhwc4_input_ == nullptr) {
+    MS_LOG(ERROR) << "malloc nhwc4 input failed.";
+    return RET_ERROR;
+  }
+  memset(nhwc4_input_, 0, nhwc4_input_size);
+  return RET_OK;
+}
+
+int ConvolutionInt8CPUKernel::InitWeightBiasOpt() {
+  int kernel_h = conv_param_->kernel_h_;
+  int kernel_w = conv_param_->kernel_w_;
+  int in_channel = conv_param_->input_channel_;
+  int ic4 = UP_DIV(in_channel, C4NUM);
+  int out_channel = conv_param_->output_channel_;
+  int oc4 = UP_DIV(out_channel, C4NUM);
+  int kernel_plane = kernel_h * kernel_w;
+  int pack_weight_size = oc4 * ic4 * C4NUM * C4NUM * kernel_plane;
+  int32_t filter_zp = conv_param_->conv_quant_arg_.quant_args_[1][0].zp_ - 128;
+  int32_t input_zp = conv_param_->conv_quant_arg_.quant_args_[0][0].zp_ - 128;
+  conv_param_->conv_quant_arg_.quant_args_[1][0].zp_ = filter_zp;
+  conv_param_->conv_quant_arg_.quant_args_[0][0].zp_ = input_zp;
+
+  // init weight
+  auto origin_weight = reinterpret_cast<uint8_t *>(inputs_.at(kWeightIndex)->Data());
+  packed_weight_ = reinterpret_cast<int8_t *>(malloc(pack_weight_size));
+  if (packed_weight_ == nullptr) {
+    MS_LOG(ERROR) << "malloc packed_weight_ failed.";
+    return RET_ERROR;
+  }
+  memset(packed_weight_, filter_zp, pack_weight_size);
+  int32_t weight_sum[out_channel];
+  for (int i = 0; i < out_channel; i++) weight_sum[i] = filter_zp * ic4 * C4NUM * kernel_plane;
+  PackWeightInt8Opt(origin_weight, conv_param_, packed_weight_, weight_sum);
+
+  // init bias
+  bias_data_ = reinterpret_cast<int32_t *>(malloc(oc4 * C4NUM * sizeof(int32_t)));
+  if (bias_data_ == nullptr) {
+    MS_LOG(ERROR) << "malloc bias_data_ failed.";
+    return RET_ERROR;
+  }
+  memset(bias_data_, 0, oc4 * C4NUM * sizeof(int32_t));
+  if (inputs_.size() == kInputSize2) {
+    auto ori_bias = reinterpret_cast<int32_t *>(inputs_.at(kBiasIndex)->Data());
+    memcpy(bias_data_, ori_bias, out_channel * sizeof(int32_t));
+  } else {
+    MS_ASSERT(inputs_.size() == kInputSize1);
+  }
+  auto *bias_data = reinterpret_cast<int32_t *>(bias_data_);
+  int c4_kernel_plane_size = kernel_plane * ic4 * C4NUM;
+  for (int i = 0; i < out_channel; i++) {
+    bias_data[i] += filter_zp * input_zp * c4_kernel_plane_size - weight_sum[i] * input_zp;
+  }
+  return RET_OK;
+}
+
+int ConvolutionInt8CPUKernel::InitTmpBufferOpt() {
   // todo
   int tile_n = 24;
   int output_count = conv_param_->output_h_ * conv_param_->output_w_;
@@ -147,7 +242,7 @@ int ConvolutionInt8CPUKernel::InitTmpBuffer() {
   }
   memset(tmp_dst_, 0, tmp_dst_size);
 
-  tmp_out_ = reinterpret_cast<uint8_t *>(malloc(tile_n * conv_param_->output_channel_));
+  tmp_out_ = reinterpret_cast<uint8_t *>(malloc(thread_count_ * tile_n * conv_param_->output_channel_));
   if (tmp_out_ == nullptr) {
     MS_LOG(ERROR) << "malloc tmp_out_ failed.";
     return RET_ERROR;
@@ -175,12 +270,25 @@ void ConvolutionInt8CPUKernel::ConfigInputOutput() {
 }
 
 int ConvolutionInt8CPUKernel::Init() {
-  CheckSupportOptimize();
   auto ret = ConvolutionBaseCPUKernel::Init();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ConvolutionBase init failed.";
     return RET_ERROR;
   }
+  // config input output
+  ConfigInputOutput();
+  CheckSupportOptimize();
+  // init for opt
+  if (support_optimize_) {
+    ret = InitOpt();
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Initialization for optimized int8 conv failed.";
+      return RET_ERROR;
+    }
+    return RET_OK;
+  }
+
+  // init for situation that not support sdot
   ret = InitWeightBias();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init weight bias failed.";
@@ -192,8 +300,21 @@ int ConvolutionInt8CPUKernel::Init() {
     MS_LOG(ERROR) << "Init tmp buffer failed.";
     return RET_ERROR;
   }
-  // config input output
-  ConfigInputOutput();
+  return RET_OK;
+}
+
+int ConvolutionInt8CPUKernel::InitOpt() {
+  auto ret = InitWeightBiasOpt();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Init weight bias failed.";
+    return RET_ERROR;
+  }
+  // init tmp input, output
+  ret = InitTmpBufferOpt();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Init tmp buffer failed.";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
@@ -216,6 +337,14 @@ int ConvolutionInt8CPUKernel::ReSize() {
     MS_LOG(ERROR) << "ConvolutionBase init failed.";
     return RET_ERROR;
   }
+  if (support_optimize_) {
+    ret = InitTmpBufferOpt();
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Init tmp buffer for opt failed.";
+      return RET_ERROR;
+    }
+    return RET_OK;
+  }
   // init tmp input, output
   ret = InitTmpBuffer();
   if (ret != RET_OK) {
@@ -227,8 +356,15 @@ int ConvolutionInt8CPUKernel::ReSize() {
 
 int ConvolutionInt8CPUKernel::RunImpl(int task_id) {
   auto output_addr = reinterpret_cast<uint8_t *>(outputs_.at(kOutputIndex)->Data());
-  ConvInt8(reinterpret_cast<uint8_t *>(nhwc4_input_), packed_input_, packed_weight_,
-           reinterpret_cast<int32_t *>(bias_data_), tmp_dst_, tmp_out_, output_addr, input_sum_, task_id, conv_param_);
+  if (support_optimize_) {
+    ConvInt8Opt(reinterpret_cast<uint8_t *>(nhwc4_input_), packed_input_, packed_weight_,
+                reinterpret_cast<int32_t *>(bias_data_), tmp_dst_, tmp_out_, output_addr, input_sum_, task_id,
+                conv_param_);
+  } else {
+    ConvInt8(reinterpret_cast<uint8_t *>(nhwc4_input_), packed_input_, packed_weight_,
+             reinterpret_cast<int32_t *>(bias_data_), tmp_dst_, tmp_out_, output_addr, input_sum_, task_id,
+             conv_param_);
+  }
   return RET_OK;
 }
 

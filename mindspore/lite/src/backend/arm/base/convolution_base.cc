@@ -70,7 +70,6 @@ int ConvolutionBaseCPUKernel::CheckLayout(tensor::Tensor *input_tensor) {
   return RET_OK;
 }
 
-
 void InitQuantParam(ConvParameter *conv_param) {}
 
 void CalculateOutActivationRange(uint8_t *out_min, uint8_t *out_max, ConvParameter *conv_param) {
@@ -82,12 +81,24 @@ void CalculateOutActivationRange(uint8_t *out_min, uint8_t *out_max, ConvParamet
   conv_param->conv_quant_arg_.out_act_max_[0] = maximum;
 }
 
-void CheckIfUseWinograd(bool *use_winograd, int *output_unit, ConvParameter *conv_param) {
+void CheckIfUseWinograd(bool *use_winograd, int *output_unit, ConvParameter *conv_param,
+                        InputTransformUnitFunc input_trans_func, OutputTransformUnitFunc output_trans_func) {
   if (conv_param->kernel_w_ == conv_param->kernel_h_ && conv_param->dilation_h_ == 1 && conv_param->dilation_w_ == 1 &&
       conv_param->stride_h_ == 1 && conv_param->stride_w_ == 1) {
     *output_unit = SelectOutputUnit(conv_param);
     if (*output_unit > 1) {
       *use_winograd = true;
+      int input_unit = conv_param->kernel_h_ + *output_unit - 1;
+      input_trans_func = GetInputTransFunc(input_unit);
+      if (input_trans_func == nullptr) {
+        MS_LOG(INFO) << "No matching input trans func. Turn back to common conv.";
+        *use_winograd = false;
+      }
+      output_trans_func = GetOutputTransFunc(input_unit, *output_unit);
+      if (output_trans_func == nullptr) {
+        MS_LOG(INFO) << "No matching output trans func. Turn back to common conv.";
+        *use_winograd = false;
+      }
     } else {
       *use_winograd = false;
     }
@@ -112,7 +123,9 @@ kernel::LiteKernel *CpuConvFp32KernelCreator(const std::vector<tensor::Tensor *>
   conv_param->output_w_ = outputs.front()->Width();
   bool use_winograd;
   int out_unit;
-  CheckIfUseWinograd(&use_winograd, &out_unit, conv_param);
+  InputTransformUnitFunc input_trans_func = nullptr;
+  OutputTransformUnitFunc output_trans_func = nullptr;
+  CheckIfUseWinograd(&use_winograd, &out_unit, conv_param, input_trans_func, output_trans_func);
 
   // todo other conv type
   /*if (kernel_h == 1 && kernel_w == 1) {
