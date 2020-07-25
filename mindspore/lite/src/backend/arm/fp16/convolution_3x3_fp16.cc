@@ -59,8 +59,18 @@ int Convolution3x3FP16CPUKernel::InitWeightBias() {
     return RET_ERROR;
   }
   memset(transformed_filter_addr_, 0, transformed_size);
-  auto weight_data = reinterpret_cast<float16_t *>(inputs_.at(kWeightIndex)->Data());
-  ProcessFilterFp16(weight_data, transformed_filter_addr_, conv_param_);
+  float *origin_weight = reinterpret_cast<float *>(inputs_.at(kWeightIndex)->Data());
+  size_t fp16_weight_size = in_channel * out_channel * kernel_h * kernel_w * sizeof(float16_t);
+  fp16_weight_ = malloc(fp16_weight_size);
+  if (fp16_weight_ == nullptr) {
+    MS_LOG(ERROR) << "malloc fp16_weight_ failed.";
+    return RET_ERROR;
+  }
+  memset(fp16_weight_, 0, fp16_weight_size);
+  for (int i = 0; i < fp16_weight_size / sizeof(float16_t); ++i) {
+    fp16_weight_[i] = (float16_t)origin_weight[i];
+  }
+  ProcessFilterFp16(fp16_weight_, transformed_filter_addr_, conv_param_);
 
   // init bias
   size_t new_bias_size = oC8 * C8NUM * sizeof(float16_t);
@@ -71,8 +81,10 @@ int Convolution3x3FP16CPUKernel::InitWeightBias() {
   }
   memset(bias_data_, 0, new_bias_size);
   if (inputs_.size() == kInputSize2) {
-    auto ori_bias_addr = reinterpret_cast<float16_t *>(inputs_.at(kBiasIndex)->Data());
-    memcpy(bias_data_, ori_bias_addr, output_channel * sizeof(float16_t));
+    auto ori_bias_addr = reinterpret_cast<float *>(inputs_.at(kBiasIndex)->Data());
+    for (int i = 0; i < out_channel; ++i) {
+      bias_data_[i] = (float16_t)ori_bias_addr[i];
+    }
   } else {
     MS_ASSERT(inputs_.size() == kInputSize1);
   }
@@ -116,6 +128,16 @@ int Convolution3x3FP16CPUKernel::InitTmpBuffer() {
     return RET_ERROR;
   }
   memset(tmp_out_, 0, tmp_out_size);
+
+  size_t fp16_input_size =
+    in_channel * conv_param_->input_batch_ * conv_param_->input_h_ * conv_param_->input_w_ * sizeof(float16_t);
+  fp16_input_ = malloc(fp16_input_size);
+  if (fp16_input_ == nullptr) {
+    MS_LOG(ERROR) << "malloc fp16_input_ failed.";
+    return RET_ERROR;
+  }
+  memset(fp16_input_, 0, fp16_input_size);
+
 
   // init nhwc4 input
   size_t nhwc4_input_size =
@@ -209,12 +231,16 @@ int Convolution3x3Fp16Impl(int task_id, LiteParallelGroupEnv *penv, void *cdata)
 
 int Convolution3x3FP16CPUKernel::Run() {
   auto input_tensor = inputs_.at(kInputIndex);
-  auto ori_input_data = input_tensor->Data();
+  auto ori_input_data = reinterpret_cast<float *>(input_tensor->Data());
+  // cast fp32 input data to fp16
+  for (int i = 0; i < input_tensor->ElementsNum(); ++i) {
+    fp16_input_[i] = (float16_t)ori_input_data[i];
+  }
   int in_batch = conv_param_->input_batch_;
   int in_h = conv_param_->input_h_;
   int in_w = conv_param_->input_w_;
   int in_channel = conv_param_->input_channel_;
-  convert_func_(ori_input_data, nhwc4_input_, in_batch, in_h * in_w, in_channel);
+  convert_func_((void *)fp16_input_, nhwc4_input_, in_batch, in_h * in_w, in_channel);
 
   int error_code = LiteBackendParallelLaunch(Convolution3x3Fp16Impl, this, thread_count_);
   if (error_code != RET_OK) {

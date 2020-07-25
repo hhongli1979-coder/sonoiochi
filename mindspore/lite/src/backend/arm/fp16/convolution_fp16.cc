@@ -42,14 +42,24 @@ int ConvolutionFP16CPUKernel::InitWeightBias() {
   int pack_weight_size = kernel_block * channel_block * C8NUM * C4NUM * kernel_plane;
 
   // init weight
-  float16_t *origin_weight = reinterpret_cast<float16_t *>(inputs_.at(kWeightIndex)->Data());
+  float *origin_weight = reinterpret_cast<float *>(inputs_.at(kWeightIndex)->Data());
+  size_t fp16_weight_size = in_channel * out_channel * kernel_h * kernel_w * sizeof(float16_t);
+  fp16_weight_ = malloc(fp16_weight_size);
+  if (fp16_weight_ == nullptr) {
+    MS_LOG(ERROR) << "malloc fp16_weight_ failed.";
+    return RET_ERROR;
+  }
+  memset(fp16_weight_, 0, fp16_weight_size);
+  for (int i = 0; i < fp16_weight_size / sizeof(float16_t); ++i) {
+    fp16_weight_[i] = (float16_t)origin_weight[i];
+  }
   packed_weight_ = reinterpret_cast<float16_t *>(malloc(pack_weight_size * sizeof(float16_t)));
   if (packed_weight_ == nullptr) {
     MS_LOG(ERROR) << "malloc packed_weight_ failed.";
     return RET_ERROR;
   }
   memset(packed_weight_, 0, pack_weight_size * sizeof(float16_t));
-  PackWeightFp16(origin_weight, conv_param_, packed_weight_);
+  PackWeightFp16(fp16_weight_, conv_param_, packed_weight_);
 
   // init bias
   bias_data_ = reinterpret_cast<float16_t *>(malloc(oc8 * C8NUM * sizeof(float16_t)));
@@ -60,7 +70,9 @@ int ConvolutionFP16CPUKernel::InitWeightBias() {
   memset(bias_data_, 0, oc8 * C8NUM * sizeof(float16_t));
   if (inputs_.size() == kInputSize2) {
     auto ori_bias = reinterpret_cast<float *>(inputs_.at(kBiasIndex)->Data());
-    memcpy(bias_data_, ori_bias, out_channel * sizeof(float16_t));
+    for (int i = 0; i < out_channel; ++i) {
+      bias_data_[i] = (float16_t)ori_bias[i];
+    }
   } else {
     MS_ASSERT(inputs_.size() == kInputSize1);
   }
@@ -90,6 +102,15 @@ int ConvolutionFP16CPUKernel::InitTmpBuffer() {
     return RET_ERROR;
   }
   memset(packed_input_, 0, in_batch * packed_input_size * sizeof(float16_t));
+
+  size_t fp16_input_size =
+    in_channel * conv_param_->input_batch_ * conv_param_->input_h_ * conv_param_->input_w_ * sizeof(float16_t);
+  fp16_input_ = malloc(fp16_input_size);
+  if (fp16_input_ == nullptr) {
+    MS_LOG(ERROR) << "malloc fp16_input_ failed.";
+    return RET_ERROR;
+  }
+  memset(fp16_input_, 0, fp16_input_size);
 
   size_t nhwc4_input_size = channel_block * C4NUM * conv_param_->input_batch_ * conv_param_->input_h_ *
                             conv_param_->input_w_ * sizeof(float16_t);
@@ -182,12 +203,16 @@ int ConvolutionFp16Impl(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
 
 int ConvolutionFP16CPUKernel::Run() {
   auto input_tensor = inputs_.at(kInputIndex);
-  auto ori_input_data = input_tensor->Data();
+  auto ori_input_data = reinterpret_cast<float *>(input_tensor->Data());
+  // cast fp32 input data to fp16
+  for (int i = 0; i < input_tensor->ElementsNum(); ++i) {
+    fp16_input_[i] = (float16_t)ori_input_data[i];
+  }
   int in_batch = conv_param_->input_batch_;
   int in_h = conv_param_->input_h_;
   int in_w = conv_param_->input_w_;
   int in_channel = conv_param_->input_channel_;
-  convert_func_(ori_input_data, nhwc4_input_, in_batch, in_h * in_w, in_channel);
+  convert_func_((void *)fp16_input_, nhwc4_input_, in_batch, in_h * in_w, in_channel);
 
   int error_code = LiteBackendParallelLaunch(ConvolutionFp16Impl, this, thread_count_);
   if (error_code != RET_OK) {
