@@ -17,8 +17,7 @@
 #include <memory>
 #include "utils/log_adapter.h"
 #include "common/common_test.h"
-#include "mindspore/lite/src/backend/arm/opclib/nhwc2nchw.h"
-#include "mindspore/lite/src/backend/arm/opclib/nchw2nhwc.h"
+#include "mindspore/lite/src/backend/arm/opclib/pack.h"
 
 namespace mindspore {
 
@@ -26,24 +25,6 @@ class TestDataTransTestFp32 : public UT::Common {
  public:
   TestDataTransTestFp32(){};
 };
-
-void CompareDataTransOutput(float *output_data, float *correct_data, int size) {
-  for (int i = 0; i < size && i < 30; i++) {
-    std::cout << output_data[i] << ", ";
-  }
-  std::cout << std::endl;
-
-  float error = 0;
-  for (size_t i = 0; i < size; i++) {
-    float abs = fabs(output_data[i] - correct_data[i]);
-    error = (abs > 0.00001) ? (error + abs) : (error);
-  }
-  error /= size;
-  if (error > 0.0001) {
-    printf("%f\n", error);
-    EXPECT_EQ(0, 1);
-  }
-}
 
 TEST_F(TestDataTransTestFp32, nchw2nhwc) {
   std::vector<float> nchw = {
@@ -86,8 +67,8 @@ TEST_F(TestDataTransTestFp32, nchw2nhwc) {
   std::vector<int> dims = {1, 5, 3, 10};
   size_t size = 1 * 3 * 5 * 10;
   auto out = new float[size];
-  Nchw2Nhwc(nchw.data(), out, dims.data());
-  CompareDataTransOutput(out, nhwc.data(), size);
+  PackNCHWToNHWCFp32(nchw.data(), out, dims[0], dims[1] * dims[2], dims[3]);
+  CompareOutputData((float *)nhwc.data(), out, size, 0.0001);
   delete[] out;
 }
 
@@ -132,8 +113,8 @@ TEST_F(TestDataTransTestFp32, nhwc2nchw) {
   std::vector<int> dims = {1, 5, 3, 10};
   size_t size = 1 * 3 * 5 * 10;
   auto out = new float[size];
-  Nhwc2Nchw(nhwc.data(), out, dims.data());
-  CompareDataTransOutput(out, nchw.data(), size);
+  PackNHWCToNCHWFp32(nhwc.data(), out, dims[0], dims[1] * dims[2], dims[3]);
+  CompareOutputData(nchw.data(), out, size, 0.0001);
   delete[] out;
 }
 }  // namespace mindspore

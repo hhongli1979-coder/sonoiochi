@@ -26,6 +26,9 @@ using mindspore::lite::DeviceType;
 
 namespace mindspore {
 using namespace mindspore::kernel;
+using mindspore::schema::Format_NHWC;
+using mindspore::schema::NodeType_Parameter;
+using mindspore::tensor::Tensor;
 class TestDeconvInt8 : public UT::Common {
  public:
   TestDeconvInt8() {}
@@ -178,8 +181,7 @@ TEST_F(TestDeconvInt8, PostAddTest1) {
 int DeConvInt8TestInit1(std::vector<tensor::Tensor *> *inputs_, std::vector<tensor::Tensor *> *outputs_,
                         ConvParameter *conv_param, int8_t **correct) {
   /*   vq = (vi - zp) * s     vi = vq / s + zp */
-  tensor::Tensor *in_t =
-    new tensor::Tensor(kNumberTypeInt8, {1, 4, 2, 3}, schema::Format_NHWC, static_cast<schema::NodeType>(1));
+  Tensor *in_t = new Tensor(kNumberTypeInt8, {1, 4, 2, 3}, Format_NHWC, NodeType_Parameter);
   in_t->MallocData();
   //  int8_t in[] = {50,  152, 141, 102, 11,  68,  149, -32, -22, 147, -18, 18,
   //                 -39, 18,  98,  -51, 128, 158, 57,  159, -75, -40, -99, 66};
@@ -191,8 +193,7 @@ int DeConvInt8TestInit1(std::vector<tensor::Tensor *> *inputs_, std::vector<tens
   conv_param->conv_quant_arg_.quant_args_[0][0].zp_ = -19;
   conv_param->conv_quant_arg_.quant_args_[0][0].scale_ = 0.11228156;
 
-  tensor::Tensor *weight_t =
-    new tensor::Tensor(kNumberTypeInt8, {3, 3, 3, 2}, schema::Format_NHWC, static_cast<schema::NodeType>(1));
+  Tensor *weight_t = new Tensor(kNumberTypeInt8, {3, 3, 3, 2}, Format_NHWC, NodeType_Parameter);
   weight_t->MallocData();
   //  int8_t weight[] = {36, 101, 125, 58,  117, 93, 201, 116, 145, 83, 177, 113, 103, 76, 92,  16, 51, 110,
   //                     29, 63,  108, 74,  104, 94, 147, 4,   144, 19, 60,  -2,  76,  77, 126, 76, 91, 14,
@@ -208,12 +209,11 @@ int DeConvInt8TestInit1(std::vector<tensor::Tensor *> *inputs_, std::vector<tens
   conv_param->conv_quant_arg_.quant_args_[1][0].zp_ = 83;
   conv_param->conv_quant_arg_.quant_args_[1][0].scale_ = 0.0083649725490196;
 
-  tensor::Tensor *out_t =
-    new tensor::Tensor(kNumberTypeInt8, {1, 7, 3, 2}, schema::Format_NHWC, static_cast<schema::NodeType>(1));
+  tensor::Tensor *out_t = new tensor::Tensor(kNumberTypeInt8, {1, 7, 3, 2}, Format_NHWC, NodeType_Parameter);
   out_t->MallocData();
   outputs_->push_back(out_t);
 
-  *correct = (int8_t *)malloc(1 * 7 * 3 * 2 * sizeof(int8_t)); /* nc4hw4 */
+  *correct = (int8_t *)malloc(out_t->ElementsNum() * sizeof(int8_t)); /* nc4hw4 */
   int8_t co[] = {57, 76, 49, 71,  8, 61, 57, 127, 56, 46, -11, 61, 23, 31,  34, 50, 59, 49, 78, 17, 6,
                  -3, -5, 23, -11, 6, -5, 33, 64,  30, 21, 18,  25, 21, -15, 0,  4,  31, 36, 2,  17, 43};
   // 9.005795, 15.341887, 6.091704, 13.748293, -7.92756, 10.232557, 9.045886, 33.1299, 8.5707, 5.318199, -14.367487,
@@ -228,7 +228,7 @@ int DeConvInt8TestInit1(std::vector<tensor::Tensor *> *inputs_, std::vector<tens
   conv_param->pad_h_ = conv_param->pad_w_ = 1;
   conv_param->stride_h_ = conv_param->stride_w_ = 2;
   conv_param->dilation_h_ = conv_param->dilation_w_ = 1;
-  return 1 * 7 * 3 * 2;
+  return out_t->ElementsNum();
 }
 
 TEST_F(TestDeconvInt8, DeConvInt8Test1) {

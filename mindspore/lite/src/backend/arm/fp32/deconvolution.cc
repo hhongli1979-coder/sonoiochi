@@ -222,19 +222,4 @@ int DeConvolutionCPUKernel::Run() {
   }
   return RET_OK;
 }
-
-kernel::LiteKernel *CpuDeConvFp32KernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                               const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
-                                               const lite::Context *ctx, const kernel::KernelKey &desc) {
-  auto kernel = new (std::nothrow) DeConvolutionCPUKernel(opParameter, inputs, outputs, ctx);
-  auto error_code = kernel->Init();
-  if (RET_OK != error_code) {
-    MS_LOG(ERROR) << "Init kernel failed, name: " << opParameter->name_;
-    delete kernel;
-    return nullptr;
-  }
-  return kernel;
-}
-
-REG_KERNEL(kCPU, PrimitiveType_DeConv2D, CpuDeConvFp32KernelCreator)
 }  // namespace mindspore::kernel
