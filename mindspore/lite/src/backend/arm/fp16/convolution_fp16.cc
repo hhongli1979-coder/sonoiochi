@@ -32,14 +32,12 @@ namespace mindspore::kernel {
 int ConvolutionFP16CPUKernel::InitWeightBias() {
   int kernel_h = conv_param_->kernel_h_;
   int kernel_w = conv_param_->kernel_w_;
-  int in_batch = conv_param_->input_batch_;
   int in_channel = conv_param_->input_channel_;
   int out_channel = conv_param_->output_channel_;
   int oc8 = UP_DIV(out_channel, C8NUM);
-  int kernel_block = UP_DIV(out_channel, C8NUM);
   int channel_block = UP_DIV(in_channel, C4NUM);
   int kernel_plane = kernel_h * kernel_w;
-  int pack_weight_size = kernel_block * channel_block * C8NUM * C4NUM * kernel_plane;
+  int pack_weight_size = oc8 * channel_block * C8NUM * C4NUM * kernel_plane;
 
   // init weight
   float *origin_weight = reinterpret_cast<float *>(inputs_.at(kWeightIndex)->Data());
@@ -85,8 +83,6 @@ int ConvolutionFP16CPUKernel::InitTmpBuffer() {
   int in_batch = conv_param_->input_batch_;
   int in_channel = conv_param_->input_channel_;
   int out_channel = conv_param_->output_channel_;
-  int oc8 = UP_DIV(out_channel, C8NUM);
-  int kernel_block = UP_DIV(out_channel, C8NUM);
   int channel_block = UP_DIV(in_channel, C4NUM);
   int kernel_plane = kernel_h * kernel_w;
 
@@ -212,7 +208,7 @@ int ConvolutionFP16CPUKernel::Run() {
   int in_h = conv_param_->input_h_;
   int in_w = conv_param_->input_w_;
   int in_channel = conv_param_->input_channel_;
-  convert_func_((void *)fp16_input_, nhwc4_input_, in_batch, in_h * in_w, in_channel);
+  convert_func_(reinterpret_cast<void *>(fp16_input_), nhwc4_input_, in_batch, in_h * in_w, in_channel);
 
   int error_code = LiteBackendParallelLaunch(ConvolutionFp16Impl, this, thread_count_);
   if (error_code != RET_OK) {

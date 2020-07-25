@@ -741,18 +741,16 @@ void PackNHWCToNHWC4Fp32(const void *src, void *dst, int batch, int plane, int c
 }
 
 void PackNHWC4ToNHWCFp32(const void *src, void *dst, int batch, int plane, int channel) {
-  int nhwc_batch_offset = 0;
   int c4 = UP_DIV(channel, C4NUM);
-  int nhwc_batch_unit_offset = channel * plane;
   int ic_remainder_ = channel % C4NUM;
   if (ic_remainder_ != 0) {
+    int nhwc_batch_unit_offset = channel * plane;
     for (int b = 0; b < batch; b++) {
       int batch_offset = b * c4 * C4NUM * plane;
       for (int i = 0; i < plane; i++) {
-        memcpy((float *)dst + nhwc_batch_offset + i * channel, (float *)src + batch_offset + i * c4 * C4NUM,
+        memcpy((float *)dst + b * nhwc_batch_unit_offset + i * channel, (float *)src + batch_offset + i * c4 * C4NUM,
                channel * sizeof(float));
       }
-      nhwc_batch_offset += nhwc_batch_unit_offset;
     }
   } else {
     size_t ori_input_size = batch * plane * channel * sizeof(float);
@@ -830,7 +828,7 @@ void PackNC4HW4ToNHWCOptFp32(const void *src, void *dst, int batch, int plane, i
         int src_c_offset = src_kernel_offset + c * plane * C4NUM;
         int dst_c_offset = dst_kernel_offset + c * C4NUM;
 #ifdef ENABLE_NEON
-        vst1q((float *)dst + dst_c_offset, vld1q(float *)src + src_c_offset));
+        vst1q_f32((float *)dst + dst_c_offset, vld1q_f32((float *)src + src_c_offset));
 #else
         ((float *)dst + dst_c_offset)[0] = ((float *)src + src_c_offset)[0];
         ((float *)dst + dst_c_offset)[1] = ((float *)src + src_c_offset)[1];
