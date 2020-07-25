@@ -17,8 +17,10 @@
 #include <iostream>
 #include <memory>
 #include "common/common_test.h"
+#include "src/common/file_utils.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/runtime/kernel/arm/opclib/pack.h"
+#include "mindspore/lite/src/runtime/kernel/arm/opclib/fp32/matmul.h"
 #include "mindspore/lite/src/runtime/kernel/arm/opclib/int8/deconv.h"
 #include "mindspore/lite/src/runtime/kernel/arm/int8/deconvolution_int8.h"
 
@@ -26,13 +28,23 @@ using mindspore::lite::DeviceType;
 
 namespace mindspore {
 using namespace mindspore::kernel;
+using mindspore::lite::tensor::QuantArg;
+using mindspore::lite::tensor::Tensor;
 using mindspore::schema::Format_NHWC;
 using mindspore::schema::NodeType_Parameter;
-using mindspore::lite::tensor::Tensor;
 class TestDeconvInt8 : public UT::Common {
  public:
   TestDeconvInt8() {}
 };
+
+void FloatToInt8(float *fptr, int8_t *iptr, size_t size, int32_t zp, double scale) {
+  for (int i = 0; i < size; i++) {
+    int32_t value = round(fptr[i] / scale + zp);
+    value = MSMIN(value, INT8_MAX);
+    value = MSMAX(value, INT8_MIN);
+    iptr[i] = (int8_t)value;
+  }
+}
 
 TEST_F(TestDeconvInt8, PackWeight1) {
   int8_t in[] = {-8, 11,   99,  -80, 8,    -12, 37,  -45, 31,   -69, -66, 26,  112, 124, -109, 85,  -24, 28,  -46, 100,
@@ -114,6 +126,7 @@ TEST_F(TestDeconvInt8, MatMulTest1) {
     15, -49, 26,  19,  19,  8,   -57, -35, -79, 118, 29,  21,  37,  -48,  83,  7,   124, 113,  -5,  15,
     -8, 107, -65, -88, 50,  -47, -80, -84, 3,   -45, 92,  42,  -20, -101, 106, -10, 89,  67,   55,  10};
   int32_t zp_a = 15;
+  int8_t a_col8_major[16 * 12] = {0};
   int8_t b_col_major_12_18[] = {
     92,  27,   22,   52,  -112, -20, -57, -2,   89,   32,  93,   -66,  -25, -54, 94,  -97, -119, -98,  101,  -99,
     77,  -83,  76,   95,  59,   97,  8,   40,   -109, -20, 67,   -107, 37,  -6,  -54, -20, -30,  36,   -106, -103,
@@ -127,6 +140,7 @@ TEST_F(TestDeconvInt8, MatMulTest1) {
     40,  -20,  -5,   -89, 60,   -62, -4,  -48,  66,   -64, -69,  62,   17,  -89, 1,   87,  81,   32,   -29,  51,
     40,  27,   66,   67,  11,   -69, 85,  -79,  -106, 55,  22,   -23,  62,  69,  -74, 49};
   int32_t zp_b = -20;
+  int8_t b_row8_major[12 * 24] = {0};
   int32_t co_row_major_10_18[] = {
     32005,  3597,   16595,  -3458,  6627,   -6663,  818,    -3910,  10228,  15079,  -19205, -10203, -3178,  -10046,
     10374,  -6199,  5330,   12163,  1819,   20533,  17382,  18283,  9778,   9185,   -12623, -26234, -11987, 7904,
@@ -141,10 +155,16 @@ TEST_F(TestDeconvInt8, MatMulTest1) {
     12051,  -8504,  -6558,  4209,   13606,  -25803, 27922,  12092,  7140,   27142,  -12267, 2339,   -26224, 23674,
     -26579, -11398, -1823,  -18976, 3641,   4415,   -24878, -2045,  15937,  41465,  12601,  -14513, -17619, -5728,
     334,    -424,   8147,   -1369,  5984,   11000,  19016,  4456,   -25920, 4506,   5930,   15458};
+  int32_t c_row8x8_major[16 * 24] = {0};
 
-  int32_t out[180] = {0};
-  MatMulInt8(a_row_major_10_12, b_col_major_12_18, out, 16, 24, 12, zp_a, zp_b);
-  CompareOutputData(out, co_row_major_10_18, 180, 1);
+  int32_t out_col_major[180] = {0};
+  int32_t out_row_major[180] = {0};
+  RowMajor2Col8MajorInt8(a_row_major_10_12, a_col8_major, 10, 12);
+  RowMajor2Col8MajorInt8(b_col_major_12_18, b_row8_major, 18, 12);
+  MatMulInt8(a_col8_major, b_row8_major, c_row8x8_major, 16, 24, 12, zp_a, zp_b);
+  Col8x8Major2RowMajor((float *)c_row8x8_major, (float *)out_col_major, 18, 10);
+  PackNCHWToNHWCFp32((float *)out_col_major, (float *)out_row_major, 1, 10, 18);
+  CompareOutputData(out_row_major, co_row_major_10_18, 180, 1);
 }
 
 TEST_F(TestDeconvInt8, PostAddTest1) {
@@ -183,49 +203,39 @@ TEST_F(TestDeconvInt8, PostAddTest1) {
 
 int DeConvInt8TestInit1(std::vector<lite::tensor::Tensor *> *inputs_, std::vector<lite::tensor::Tensor *> *outputs_,
                         ConvParameter *conv_param, int8_t **correct) {
+  /* float data from deconv fp32 testcase : DeConvTestInit2 */
   /*   vq = (vi - zp) * s     vi = vq / s + zp */
   Tensor *in_t = new Tensor(kNumberTypeInt8, {1, 4, 2, 3}, Format_NHWC, NodeType_Parameter);
   in_t->MallocData();
-  //  int8_t in[] = {50,  152, 141, 102, 11,  68,  149, -32, -22, 147, -18, 18,
-  //                 -39, 18,  98,  -51, 128, 158, 57,  159, -75, -40, -99, 66};
-  //  7.7566547, 19.250782, 17.923292, 13.584222, 3.3293908, 9.734102, 18.83455, -1.5142503, -0.29382008, 18.686155,
-  //  0.087307654, 4.2010098, -2.2539594, 4.1795673, 13.142356, -3.5939367, 16.505789, 19.899279, 8.556229, 19.969376,
-  //  -6.2355065, -2.3804698, -9.027744, 9.5542
-  //  memcpy(in_t->Data(), in, sizeof(int8_t) * 24);
+  int8_t in[] = {6, 43, 38, 24, -8, 12, 41, -24, -20, 41, -19, -6, -26, -6, 23, -31, 34, 45, 8, 45, -39, -27, -48, 12};
+  memcpy(in_t->Data(), in, sizeof(int8_t) * in_t->ElementsNum());
+  QuantArg *in_quant_arg = new QuantArg();
+  in_quant_arg->zeroPoint = -19, in_quant_arg->scale = 0.31228156;
+  in_t->AddQuantParam(*in_quant_arg);
   inputs_->push_back(in_t);
-  conv_param->conv_quant_arg_.quant_args_[0][0].zp_ = -19;
-  conv_param->conv_quant_arg_.quant_args_[0][0].scale_ = 0.11228156;
 
   Tensor *weight_t = new Tensor(kNumberTypeInt8, {3, 3, 3, 2}, Format_NHWC, NodeType_Parameter);
   weight_t->MallocData();
-  //  int8_t weight[] = {36, 101, 125, 58,  117, 93, 201, 116, 145, 83, 177, 113, 103, 76, 92,  16, 51, 110,
-  //                     29, 63,  108, 74,  104, 94, 147, 4,   144, 19, 60,  -2,  76,  77, 126, 76, 91, 14,
-  //                     58, 81,  123, 144, 49,  39, 71,  94,  51,  73, 75,  63,  121, 76, 83,  49, 21, 71};
-  //    -0.39557076, 0.15087655, 0.35216075, -0.20893791, 0.28683448, 0.08006268, 0.9830812, 0.27212173, 0.5171944,
-  //    -0.0014505, 0.78694165, 0.25425306, 0.16605458, -0.06127124, 0.07637237, -0.5596424, -0.26599348, 0.223331,
-  //    -0.45220536, -0.17021523, 0.20895825, -0.07697097, 0.17581257, 0.09553282, 0.5369023, -0.6631143, 0.51170826,
-  //    -0.5332868, -0.19414032, -0.7109704, -0.05779554, -0.05178713, 0.3592201, -0.05532698, 0.06928781, -0.5730523,
-  //    -0.21037689, -0.01435696, 0.33056936, 0.51348346, -0.28136733, -0.36971128, -0.10048455, 0.09297352,-0.27097073,
-  //    -0.08646037, -0.06631696, -0.1684566, 0.31797925, -0.06270258, 0.00119315, -0.2821196,-0.5166795,-0.09961014
-  //  memcpy(weight_t->Data(), weight, sizeof(int8_t) * 54);
+  int8_t weight[] = {66, 89, 98, 74,  95, 86, 125, 95, 105, 83, 116, 94, 90, 80, 86, 59, 72, 92,
+                     64, 76, 92, 80,  90, 87, 106, 55, 105, 60, 75,  53, 81, 81, 98, 81, 86, 59,
+                     74, 82, 97, 105, 71, 67, 79,  87, 72,  79, 80,  76, 96, 80, 83, 71, 61, 79};
+  memcpy(weight_t->Data(), weight, sizeof(int8_t) * weight_t->ElementsNum());
+  QuantArg *w_quant_arg = new QuantArg();
+  w_quant_arg->zeroPoint = 83, w_quant_arg->scale = 0.023649725490196;
+  weight_t->AddQuantParam(*w_quant_arg);
   inputs_->push_back(weight_t);
-  conv_param->conv_quant_arg_.quant_args_[1][0].zp_ = 83;
-  conv_param->conv_quant_arg_.quant_args_[1][0].scale_ = 0.0083649725490196;
 
-  lite::tensor::Tensor *out_t = new lite::tensor::Tensor(kNumberTypeInt8, {1, 7, 3, 2}, Format_NHWC, NodeType_Parameter);
+  Tensor *out_t = new Tensor(kNumberTypeInt8, {1, 7, 3, 2}, Format_NHWC, NodeType_Parameter);
   out_t->MallocData();
+  QuantArg *out_quant_arg = new QuantArg();
+  out_quant_arg->zeroPoint = 31, out_quant_arg->scale = 0.3439215686275;
+  out_t->AddQuantParam(*out_quant_arg);
   outputs_->push_back(out_t);
 
   *correct = (int8_t *)malloc(out_t->ElementsNum() * sizeof(int8_t)); /* nc4hw4 */
-  int8_t co[] = {57, 76, 49, 71,  8, 61, 57, 127, 56, 46, -11, 61, 23, 31,  34, 50, 59, 49, 78, 17, 6,
-                 -3, -5, 23, -11, 6, -5, 33, 64,  30, 21, 18,  25, 21, -15, 0,  4,  31, 36, 2,  17, 43};
-  // 9.005795, 15.341887, 6.091704, 13.748293, -7.92756, 10.232557, 9.045886, 33.1299, 8.5707, 5.318199, -14.367487,
-  // 10.22495, -2.588209, -0.12742424, 1.195263, 6.469591, 9.609164, 6.112072, 16.33336, -4.87735, -8.439645,-11.827093,
-  //-12.340071, -2.6368382, -14.432123, -8.483799, -12.28651, 0.80561405, 11.332421, -0.43688506, -3.476327,-4.587028,
-  //-1.9491882, -3.3619316, -15.831648, -10.517606, -9.204161, -0.15148449, 1.5822954, -10.122691,-4.7448387,3.99177
-  memcpy(correct, co, sizeof(int8_t) * 1 * 7 * 3 * 2);
-  conv_param->conv_quant_arg_.quant_args_[2][0].zp_ = 31;
-  conv_param->conv_quant_arg_.quant_args_[2][0].scale_ = 0.3439215686275;
+  int8_t co_nchw[] = {57, 76, 49, 71,  8, 61, 57, 127, 56, 46, -11, 61, 23, 31,  34, 50, 59, 49, 78, 17, 6,
+                      -3, -5, 23, -11, 6, -5, 33, 64,  30, 21, 18,  25, 21, -15, 0,  4,  31, 36, 2,  17, 43};
+  PackNCHWToNHWCInt8(co_nchw, *correct, out_t->Batch(), out_t->Width() * out_t->Height(), out_t->Channel());
 
   conv_param->kernel_h_ = conv_param->kernel_w_ = 3;
   conv_param->pad_h_ = conv_param->pad_w_ = 1;
@@ -238,13 +248,20 @@ TEST_F(TestDeconvInt8, DeConvInt8Test1) {
   std::vector<lite::tensor::Tensor *> inputs_;
   std::vector<lite::tensor::Tensor *> outputs_;
   auto deconv_param = new ConvParameter();
+  lite::Context *ctx = new lite::Context;
+  ctx->threadNum = 2;
   int8_t *correct;
   int total_size = DeConvInt8TestInit1(&inputs_, &outputs_, deconv_param, &correct);
-  lite::Context *ctx = new lite::Context;
   DeConvInt8CPUKernel *deconv = new DeConvInt8CPUKernel((OpParameter *)deconv_param, inputs_, outputs_, ctx);
 
   deconv->Init();
   deconv->Run();
-  CompareOutputData((int8_t *)outputs_[0]->Data(), correct, total_size, 1);
+  CompareOutputData((int8_t *)outputs_[0]->Data(), correct, total_size, 3);
+
+  delete deconv_param;
+  delete deconv;
+  for (auto t : inputs_) delete t;
+  for (auto t : outputs_) delete t;
+  free(correct);
 }
 }  // namespace mindspore

@@ -47,16 +47,13 @@ class DeConvInt8CPUKernel : public ConvolutionBaseCPUKernel {
   int InitData();
   int InitParam();
   int InitBiasWeight();
-  void InitInputBuf(int8_t *src_in);
 
  private:
   MatMulParameter *fc_param_;
   int8_t *weight_ptr_;
-  int32_t *post_add_ptr_;
-  int8_t *nhwc_input_;
   int8_t *input_ptr_;   /* record c8 input*/
   int32_t *tmp_buffer_; /* record matmul result */
-  int32_t *tmp_output_; /* record dePost result, before post_add */
+  int32_t *tmp_output_; /* record post c8 result */
   int8_t *output_ptr_;
   size_t thread_count_;
   size_t thread_stride_;

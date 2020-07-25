@@ -98,6 +98,7 @@ int ConvolutionBaseCPUKernel::Init() {
   conv_param_->output_w_ = output->Width();
   conv_param_->output_channel_ = output->Channel();
   conv_param_->thread_num_ = ctx_->threadNum;
+
   return RET_OK;
 }
 
@@ -113,7 +114,7 @@ int ConvolutionBaseCPUKernel::CheckLayout(lite::tensor::Tensor *input_tensor) {
   return RET_OK;
 }
 
-void ConvolutionBaseCPUKernel::SetQuantParam() {
+int ConvolutionBaseCPUKernel::SetQuantParam() {
   conv_quant_arg_ = new ConvQuantArg();
   quant_args_ = reinterpret_cast<QuantArg **>(malloc(3 * sizeof(QuantArg *)));
   // per-tensor init
@@ -143,6 +144,8 @@ void ConvolutionBaseCPUKernel::SetQuantParam() {
   conv_quant_arg_->quant_multiplier_ = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t)));
   conv_quant_arg_->out_act_min_ = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t)));
   conv_quant_arg_->out_act_max_ = reinterpret_cast<int32_t *>(malloc(sizeof(int32_t)));
+  conv_param_->conv_quant_arg_ = *conv_quant_arg_;
+
   double real_multiplier = weight_quant_arg.scale * input_quant_arg.scale / output_quant_arg.scale;
   conv_param_->conv_quant_arg_.real_multiplier_[0] = real_multiplier;
   int shift;
@@ -157,6 +160,7 @@ void ConvolutionBaseCPUKernel::SetQuantParam() {
   }
   CalculateOutActivationRange(conv_param_);
   conv_param_->conv_quant_arg_ = *conv_quant_arg_;
+  return RET_OK;
 }
 
 void CalculateOutActivationRange(ConvParameter *conv_param) {

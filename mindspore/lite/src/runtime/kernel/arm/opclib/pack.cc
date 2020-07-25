@@ -994,6 +994,19 @@ void PackNHWCToNC8HW8Int8(const void *src, void *dst, int batch, int plane, int 
   }
 }
 
+void PackNCHWToNHWCInt8(const void *src, void *dst, int batch, int plane, int channel) {
+  for (int n = 0; n < batch; n++) {
+    for (int c = 0; c < channel; c++) {
+      for (int hw = 0; hw < plane; hw++) {
+        int nhwc_index = n * channel * plane + hw * channel + c;
+        int nchw_index = n * channel * plane + c * plane + hw;
+        (reinterpret_cast<int8_t *>(dst))[nhwc_index] = (reinterpret_cast<const int8_t *>(src))[nchw_index];
+      }
+    }
+  }
+  return;
+}
+
 void PackNHWCToNCHWFp32(const void *src, void *dst, int batch, int plane, int channel) {
   for (int n = 0; n < batch; n++) {
     for (int c = 0; c < channel; c++) {

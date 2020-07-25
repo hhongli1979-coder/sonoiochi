@@ -786,6 +786,11 @@ TEST_F(TestConvolutionFp32, Conv1x1Test1) {
   conv1x1->Run();
 
   CompareOutputData((float *)outputs_[0]->Data(), correct, total_size, 0.0001);
+  delete conv_param;
+  delete conv1x1;
+  for (auto t : inputs_) delete t;
+  for (auto t : outputs_) delete t;
+  free(correct);
 }
 
 int Conv1x1TestInit2(std::vector<lite::tensor::Tensor *> *inputs_, std::vector<lite::tensor::Tensor *> *outputs_,
@@ -867,6 +872,12 @@ TEST_F(TestConvolutionFp32, Conv1x1Test2) {
   auto cost = time_end - time_start;
   uint64_t time_avg = cost / loop_count;
   printf("1x1 average time : %f ms\n", time_avg / 1000.0f);
+
+  delete conv_param;
+  delete conv1x1;
+  for (auto t : inputs_) delete t;
+  for (auto t : outputs_) delete t;
+  free(correct);
 }
 
 TEST_F(TestConvolutionFp32, Conv1x1WeightTest1) {

@@ -50,13 +50,13 @@ class ConvolutionBaseCPUKernel : public LiteKernel {
   int ReSize() override { return 0; };
   int Run() override { return 0; };
   virtual int CheckLayout(lite::tensor::Tensor *input_tensor);
-  virtual void SetQuantParam();
+  int SetQuantParam();
   void FreeQuantParam();
 
  protected:
   int thread_count_;
   int tile_num_;
-  void *bias_data_;
+  void *bias_data_ = nullptr;
   void *nhwc4_input_;
   const Context *ctx_;
   ConvParameter *conv_param_;
