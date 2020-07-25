@@ -139,6 +139,7 @@ int Convolution3x3Int8CPUKernel::Init() {
     MS_LOG(ERROR) << "ConvolutionBase init failed.";
     return RET_ERROR;
   }
+  SetQuantParam();
   ret = InitWeightBias();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init weight bias failed.";

@@ -44,19 +44,13 @@ class ConvolutionBaseCPUKernel : public LiteKernel {
     opParameter->thread_num_ = ctx->threadNum;
     conv_param_ = reinterpret_cast<ConvParameter *>(opParameter);
   }
-  ~ConvolutionBaseCPUKernel() override {
-    if (bias_data_ != nullptr) {
-      free(bias_data_);
-    }
-    if (nhwc4_input_ != nullptr) {
-      free(nhwc4_input_);
-    }
-  };
+  ~ConvolutionBaseCPUKernel() override;
 
   int Init() override;
   int ReSize() override { return 0; };
   int Run() override { return 0; };
   virtual int CheckLayout(tensor::Tensor *input_tensor);
+  virtual void SetQuantParam();
 
  protected:
   int thread_count_;
@@ -65,12 +59,11 @@ class ConvolutionBaseCPUKernel : public LiteKernel {
   void *nhwc4_input_;
   const Context *ctx_;
   ConvParameter *conv_param_;
+  ConvQuantArg *conv_quant_arg_;
+  QuantArg **quant_args_;
   LayoutConvertor convert_func_;
 };
-void InitQuantParam(ConvParameter *conv_param);
-
-void CalculateOutActivationRange(uint8_t *out_min, uint8_t *out_max, ConvParameter *conv_param);
-
+void CalculateOutActivationRange(ConvParameter *conv_param);
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_BACKEND_ARM_BASE_CONVOLUTION_BASE_H_
