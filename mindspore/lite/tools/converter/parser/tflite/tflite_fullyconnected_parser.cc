@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <vector>
+#include <memory>
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_fullyconnected_parser.h"
 #include <memory>
 #include <vector>

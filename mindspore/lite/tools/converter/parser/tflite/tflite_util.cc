@@ -17,6 +17,7 @@
 
 #include "mindspore/lite/tools/converter/parser/tflite/tflite_util.h"
 #include <map>
+#include <string>
 #include "utils/log_adapter.h"
 using namespace std;
 

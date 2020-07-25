@@ -58,7 +58,8 @@ class TfliteNodeParser {
   STATUS GetTfliteData(const int32_t tensor_index, const std::vector<std::unique_ptr<tflite::TensorT>> &tfliteTensors,
                        const std::vector<std::unique_ptr<tflite::BufferT>> &tfliteModelBuffer, std::vector<T> &attr_data) {
   int32_t count = 1;
-  std::for_each(tfliteTensors[tensor_index]->shape.begin(), tfliteTensors[tensor_index]->shape.end(), [&](int32_t sha) { count *= sha; });
+  std::for_each(tfliteTensors[tensor_index]->shape.begin(), tfliteTensors[tensor_index]->shape.end(),
+                [&](int32_t sha) { count *= sha; });
   auto &buf_data = tfliteModelBuffer[tfliteTensors[tensor_index]->buffer];
   auto data_ptr = buf_data->data.data();
   switch (tfliteTensors[tensor_index]->type) {

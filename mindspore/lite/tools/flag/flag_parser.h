@@ -294,7 +294,7 @@ void FlagParser::AddFlag(Option<T> Flags::*t, const std::string &flagName, const
   // add this flag to a std::map
   AddFlag(flagItem);
 }
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // PREDICT_COMMON_FLAG_PARSER_H_

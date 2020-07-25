@@ -113,7 +113,7 @@ class Option {
   T data;
   State state;
 };
-}  // namespace predict
+}  // namespace lite
 }  // namespace mindspore
 
 #endif  // PREDICT_COMMON_OPTION_H_

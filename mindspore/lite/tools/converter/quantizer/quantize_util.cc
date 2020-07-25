@@ -14,9 +14,13 @@
  * limitations under the License.
  */
 #include <cmath>
+#include <string>
+#include <algorithm>
+#include <memory>
+#include <vector>
 #include "src/ir/primitive_t_value.h"
-#include "quantize_util.h"
-#include "general_bitpacking.h"
+#include "mindspore/lite/tools/converter/quantizer/quantize_util.h"
+#include "mindspore/lite/tools/converter/quantizer/general_bitpacking.h"
 #include "mindspore/lite/common/utils.h"
 #include "abstract/abstract_value.h"
 

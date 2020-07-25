@@ -21,15 +21,16 @@
 #include <string>
 #include <cmath>
 #include <array>
+#include <memory>
+#include <string>
 #include "include/errorcode.h"
-// #include "common/mslog.h"
 #include "ir/func_graph.h"
 #include "ir/anf.h"
 #include "include/model.h"
 #include "base/base.h"
 #include "ir/primitive.h"
 #include "abstract/dshape.h"
-#include "quantizer.h"
+#include "mindspore/lite/tools/converter/quantizer/quantizer.h"
 
 namespace mindspore {
 namespace lite {
@@ -97,7 +98,9 @@ T QuantizeData(const float originData, const AnfQuantParam *quantParam) {
 
 void CalFakeNode(AnfNodePtr &inTensor);
 
-STATUS QuantFilter(ParamValueLitePtr &weightPtr, QuantType quantType = QuantType_AwareTraining, size_t bitNum = UINT8_QUANTIZATION);
+STATUS QuantFilter(ParamValueLitePtr &weightPtr,
+                   QuantType quantType = QuantType_AwareTraining,
+		   size_t bitNum = UINT8_QUANTIZATION);
 
 STATUS PostBitPack(float *weights, size_t shapeSize, size_t bitNum = UINT8_QUANTIZATION);
 

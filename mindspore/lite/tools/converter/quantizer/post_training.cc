@@ -13,15 +13,20 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <fstream>
+
 #include <dirent.h>
 #include <sys/stat.h>
+#include <map>
+#include <unordered_map>
+#include <algorithm>
+#include <memory>
+#include <utility>
+#include <string>
+#include <vector>
+#include <fstream>
 #include "src/anf_exporter/anf_exporter.h"
-#include "post_training.h"
-// #include "opencv2/core.hpp"
-// #include "opencv2/imgcodecs.hpp"
-// #include "opencv2/imgproc/imgproc.hpp"
-#include "quantize_util.h"
+#include "mindspore/lite/tools/converter/quantizer/post_training.h"
+#include "mindspore/lite/tools/converter/quantizer/quantize_util.h"
 #include "common/common.h"
 #include "utils/log_adapter.h"
 #include "securec/include/securec.h"
@@ -359,12 +364,12 @@ STATUS Calibrator::GenerateInputData(const int index, tensor::MSTensor *tensor) 
   char *input_list = (char *)path.data();
   size_t size;
   char *binBuf = ReadFile(input_list, &size);
-//  auto *rawinputDatas = reinterpret_cast<const float *>(binBuf);
-//  auto mobilenet_input = const_cast<float *>(rawinputDatas);
+  // auto *rawinputDatas = reinterpret_cast<const float *>(binBuf);
+  // auto mobilenet_input = const_cast<float *>(rawinputDatas);
   auto data = tensor->MutableData();
   memcpy(data, binBuf, size);
 
-//  tensor->SetData(mobilenet_input);
+  // tensor->SetData(mobilenet_input);
   return RET_OK;
 }
 
@@ -456,8 +461,8 @@ PostTrainingQuantizer::PostTrainingQuantizer(FuncGraphPtr graph, string path, in
   }
   this->targetType = targetType;
   if (targetType == kNumberTypeInt8) {
-    quantMax = (1 << (this->bitNum - 1)) - 1; // 127
-    quantMin = -(1 << (this->bitNum - 1)); // -128
+    quantMax = (1 << (this->bitNum - 1)) - 1;  // 127
+    quantMin = -(1 << (this->bitNum - 1));  // -128
   } else if (targetType == kNumberTypeUInt8) {
     quantMax = (1 << this->bitNum) - 1;  // 255
     quantMin = 0;
@@ -478,7 +483,7 @@ STATUS PostTrainingQuantizer::DoQuantInput(double scale, int zeropoint, struct M
   quant_param.numBits = bitNum;
   quant_param.narrowRange = false;
   lite_primitive->AddInputQuantParam(quant_param);
-//  p->AddAttr("quant_input_dataType", MakeValue((int)DataType_DT_FLOAT));
+  // p->AddAttr("quant_input_dataType", MakeValue((int)DataType_DT_FLOAT));
   return RET_OK;
 }
 
@@ -494,12 +499,12 @@ STATUS PostTrainingQuantizer::DoQuantOutput(double scale, int zeropoint, struct 
   quant_param.numBits = bitNum;
   quant_param.narrowRange = false;
   lite_primitive->AddOutputQuantParam(quant_param);
-//  p->AddAttr("quant_output_dataType", MakeValue((int)DataType_DT_FLOAT));
+  // p->AddAttr("quant_output_dataType", MakeValue((int)DataType_DT_FLOAT));
   return RET_OK;
 }
 
 STATUS PostTrainingQuantizer::DoWeightQuant(AnfNodePtr node) {
-//  const vector<int> dims = filter->dims;
+  // const vector<int> dims = filter->dims;
   // perlayer
   if (!node->isa<Parameter>()) {
     MS_LOG(ERROR) << "not a parameter";
@@ -524,7 +529,7 @@ STATUS PostTrainingQuantizer::DoBiasQuant(std::shared_ptr<PrimitiveTValue> input
   ParameterPtr weightParameterPtr = std::dynamic_pointer_cast<Parameter>(weight);
   auto default_param = weightParameterPtr->default_param();
   auto weight_param = std::dynamic_pointer_cast<ParamValueLite>(default_param);
-//  std::vector<std::unique_ptr<mindspore::QuantParamT>> weight_quant_params = weight_param->get_quant_params();
+  // std::vector<std::unique_ptr<mindspore::QuantParamT>> weight_quant_params = weight_param->get_quant_params();
 
   ParameterPtr biasParameterPtr = std::dynamic_pointer_cast<Parameter>(bias);
   auto bias_default_param = biasParameterPtr->default_param();
@@ -735,7 +740,7 @@ STATUS PostTrainingQuantizer::CheckTensorVec(const std::string& nodeName, std::v
     }
     tensor::Tensor *tensor = tensorVec[0];
     if (tensor->data_type() != kNumberTypeFloat) {
-      //&& tensor->RefCount() != MSCONST_WEIGHT_REFCOUNT
+      // && tensor->RefCount() != MSCONST_WEIGHT_REFCOUNT
       MS_LOG(DEBUG) << "node: " << nodeName << " will not quantize";
     }
     return RET_OK;
