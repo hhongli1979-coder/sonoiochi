@@ -25,11 +25,11 @@
 #define DP_EVENT 0x10000
 #define DP_DEBUG_LEVEL (DP_EVENT | DP_ERR | DP_WARNING | DP_INFO | DP_DEBUG)
 
-#if defined(DVPP_UTST) || defined(DEBUG)
-
-#include <stdio.h>
 #include <vector>
 #include <string>
+
+#if defined(DVPP_UTST) || defined(DEBUG)
+#include <stdio.h>
 
 #define DP_LOG(model, level, format, ...)                              \
   do {                                                                 \
