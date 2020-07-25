@@ -36,17 +36,15 @@ struct ConvQuantArg {
   int32_t *out_act_max_;
 };
 
-struct QuantConcatParam {
+struct ConcatQuantArg {
   int *input_sizes_;
   int output_size_;
   int **input_shapes_;
   int *output_shape_;
   size_t input_num_;
   size_t output_dim_;
-  float *inputs_scale_;
-  int *inputs_zp_;
-  float output_scale_;
-  int output_zp_;
+  QuantArg *in_quant_args_;
+  QuantArg out_quant_args_;
 };
 
 inline void QuantizeMultiplier(double double_multiplier, int32_t *quantized_multiplier, int *shift) {

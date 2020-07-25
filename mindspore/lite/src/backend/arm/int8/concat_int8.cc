@@ -15,7 +15,7 @@
  */
 
 #include "src/backend/arm/int8/concat_int8.h"
-#include "src/backend/arm/opclib/concat.h"
+#include "src/backend/arm/opclib/int8/concat_int8.h"
 #include "src/backend/arm/base/common.h"
 #include "schema/model_generated.h"
 #include "include/errorcode.h"
@@ -25,13 +25,11 @@ using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
-namespace {
-constexpr int kOutputNum = 1;
-}
 
 int ConcatInt8CPUKernel::Init() {
   ConcatBaseCPUKernel::Init();
-  quant_concat_parm_ = new (std::nothrow) QuantConcatParam;
+  quant_concat_parm_ = concat_param_->concat_quant_arg_;
+  quant_concat_parm_ = new (std::nothrow) ConcatQuantArg;
   auto input_num = inputs_.size();
   quant_concat_parm_->input_num_ = input_num;
   quant_concat_parm_->input_sizes_ = reinterpret_cast<int *>(malloc(sizeof(int) * input_num));
@@ -68,22 +66,18 @@ int ConcatInt8CPUKernel::Init() {
     }
   }
 
-  quant_concat_parm_->inputs_scale_ = reinterpret_cast<float *>(malloc(sizeof(float) * input_num));
-  if (quant_concat_parm_->inputs_scale_ == nullptr) {
-    MS_LOG(ERROR) << "Null pointer reference: quant_concat_parm_->inputs_scale_.";
+  quant_concat_parm_->in_quant_args_ = (QuantArg *)malloc(sizeof(QuantArg) * input_num);
+  if (quant_concat_parm_->in_quant_args_ == nullptr) {
+    MS_LOG(ERROR) << "Null pointer reference: quant_concat_parm_->in_quant_args_.";
     return RET_ERROR;
   }
-  quant_concat_parm_->inputs_zp_ = reinterpret_cast<int *>(malloc(sizeof(int) * input_num));
-  if (quant_concat_parm_->inputs_zp_ == nullptr) {
-    MS_LOG(ERROR) << "Null pointer reference: quant_concat_parm_->inputs_zp_.";
-    return RET_ERROR;
-  }
+
   for (size_t i = 0; i < input_num; i++) {
     auto *input_tensor = inputs_.at(i);
     auto quant_args = input_tensor->GetQuantParams();
     MS_ASSERT(quant_args.size() == 1);
-    quant_concat_parm_->inputs_scale_[i] = quant_args.front().scale;
-    quant_concat_parm_->inputs_zp_[i] = quant_args.front().zeroPoint;
+    quant_concat_parm_->in_quant_args_[i].scale_ = quant_args.front().scale;
+    quant_concat_parm_->in_quant_args_[i].zp_ = quant_args.front().zeroPoint;
   }
 
   MS_ASSERT(outputs_.size() == 1);
@@ -104,8 +98,8 @@ int ConcatInt8CPUKernel::Init() {
 
   auto quant_args = output_tensor->GetQuantParams();
   MS_ASSERT(quant_args.size() == 1);
-  quant_concat_parm_->output_scale_ = quant_args.front().scale;
-  quant_concat_parm_->output_zp_ = quant_args.front().zeroPoint;
+  quant_concat_parm_->out_quant_args_.scale_ = quant_args.front().scale;
+  quant_concat_parm_->out_quant_args_.zp_ = quant_args.front().zeroPoint;
 
   return RET_OK;
 }
@@ -124,15 +118,15 @@ int ConcatInt8CPUKernel::Run() {
       for (size_t j = 0; j < input_size; j++) {
         inputs_array[i][j] = (int8_t)(input_tmp[j] - 128);
       }
-      for (size_t j = 0; j < input_dim; j++) {
-        quant_concat_parm_->inputs_zp_[j] -= 128;
+      for (size_t i = 0; i < input_dim; i++) {
+        quant_concat_parm_->in_quant_args_[i].zp_ -= 128;
       }
-      quant_concat_parm_->output_zp_ -= 128;
+      quant_concat_parm_->out_quant_args_.zp_ -= 128;
     } else {
       ::memcpy(inputs_array[i], inputs_.at(i)->Data(), sizeof(int8_t) * input_size);
     }
   }
-  auto output_addr = reinterpret_cast<int8_t *>(outputs_.at(0)->Data());
+  int8_t *output_addr = reinterpret_cast<int8_t *>(outputs_.at(0)->Data());
   Concat(inputs_array, output_addr, quant_concat_parm_, axis_);
   auto output_type = outputs_[0]->data_type();
   if (output_type == kNumberTypeUInt8) {

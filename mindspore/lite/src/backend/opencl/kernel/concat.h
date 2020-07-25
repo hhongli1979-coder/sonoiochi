@@ -22,9 +22,10 @@
 #include <vector>
 #include "ir/anf.h"
 #include "src/lite_kernel.h"
-#include "src/backend/arm/opclib/conv_parameter.h"
+#include "src/backend/arm/opclib/concat_parameter.h"
 #include "src/runtime/opencl/opencl_runtime.h"
 #include "src/backend/arm/opclib/fp32/concat.h"
+#include "src/backend/arm/opclib/int8/concat_int8.h"
 
 namespace mindspore::kernel {
 

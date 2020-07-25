@@ -22,7 +22,6 @@
 #include "src/kernel_factory.h"
 #include "include/errorcode.h"
 #include "include/context.h"
-#include "src/backend/arm/base/common.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -31,11 +30,7 @@ using mindspore::schema::PrimitiveType_Concat;
 
 namespace mindspore::kernel {
 int ConcatBaseCPUKernel::Init() {
-  // todo
-  auto param = reinterpret_cast<ConcatParameter *>(opParameter);
-  param->op_parameter_.thread_num_ = thread_count_;
-  auto input_shape = inputs_[0]->shape();
-  axis_ = param->axis_ > 0 ? param->axis_ : input_shape.size() + param->axis_;
+  axis_ = concat_param_->axis_ >= 0 ? concat_param_->axis_ : inputs_.front()->shape().size() + concat_param_->axis_;
   return RET_OK;
 }
 
@@ -72,8 +67,8 @@ kernel::LiteKernel *CpuConcatFp32KernelCreator(const std::vector<tensor::Tensor 
 }
 
 kernel::LiteKernel *CpuConcatKernelCreator(const std::vector<tensor::Tensor *> &inputs,
-                                         const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
-                                         const lite::Context *ctx, const kernel::KernelKey &desc) {
+                                           const std::vector<tensor::Tensor *> &outputs, OpParameter *opParameter,
+                                           const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Concat);
   auto input_tensor = inputs.at(kInputIndex);
@@ -107,4 +102,3 @@ kernel::LiteKernel *CpuConcatKernelCreator(const std::vector<tensor::Tensor *> &
 
 REG_KERNEL(kCPU, PrimitiveType_Concat, CpuConcatKernelCreator)
 }  // namespace mindspore::kernel
-

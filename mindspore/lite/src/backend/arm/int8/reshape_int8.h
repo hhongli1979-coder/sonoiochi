@@ -30,15 +30,16 @@ class ReshapeInt8CPUKernel : public ReshapeBaseCPUKernel {
  public:
   ReshapeInt8CPUKernel(OpParameter *parameter, const std::vector<tensor::Tensor *> &inputs,
                        const std::vector<tensor::Tensor *> &outputs, const Context *ctx)
-      : ReshapeBaseCPUKernel(parameter, inputs, outputs, ctx) {}
-  ~ReshapeInt8CPUKernel() override { delete quant_arg_; };
+      : ReshapeBaseCPUKernel(parameter, inputs, outputs, ctx) {};
+  ~ReshapeInt8CPUKernel() = default;
 
   int Init() override;
   int ReSize() override;
   int Run() override;
 
  private:
-  QuantArg *quant_arg_;
+  QuantArg in_quant_arg_;
+  QuantArg out_quant_arg_;
 };
 }  // namespace mindspore::kernel
 
