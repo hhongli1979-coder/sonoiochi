@@ -56,7 +56,8 @@ class OpenCLRuntime {
   cl::Device *Device();
   OpenCLAllocator *GetAllocator() { return allocator_.get(); }
   cl::CommandQueue *GetDefaultCommandQueue() { return default_command_queue_.get(); }
-  uint64_t DeviceGlobalMemeryCacheSize() const;
+  uint64_t DeviceGlobalMemoryCacheSize() const;
+  int DeviceMaxWorkGroupSize() const;
   uint32_t DeviceComputeUnits() const;
   uint32_t DeviceMaxFreq() const;
   uint64_t GetMaxWorkGroupSize(const cl::Kernel &kernel);
@@ -67,8 +68,8 @@ class OpenCLRuntime {
   cl_device_svm_capabilities GetSVMCapabilities() const { return svm_capabilities_; }
 
   template <typename T>
-  typename std::enable_if<std::is_pointer<T>::value, cl_int>::type
-  SetKernelArg(cl_kernel &kernel, uint32_t index, const T value) {
+  typename std::enable_if<std::is_pointer<T>::value, cl_int>::type SetKernelArg(cl_kernel &kernel, uint32_t index,
+                                                                                const T value) {
     if (svm_capabilities_) {
       MS_LOG(DEBUG) << "Set kernel arg[" << index << "] SVM pointer " << value;
       return clSetKernelArgSVMPointer(kernel, index, value);
@@ -80,8 +81,8 @@ class OpenCLRuntime {
   }
 
   template <typename T>
-  typename std::enable_if<!std::is_pointer<T>::value, cl_int>::type
-  SetKernelArg(cl_kernel &kernel, uint32_t index, const T value) {
+  typename std::enable_if<!std::is_pointer<T>::value, cl_int>::type SetKernelArg(cl_kernel &kernel, uint32_t index,
+                                                                                 const T value) {
     return clSetKernelArg(kernel, index, sizeof(value), &value);
   }
 
@@ -111,6 +112,14 @@ class OpenCLRuntime {
   int UnmapBuffer(void *host_ptr, cl::CommandQueue *command_queue = nullptr) const;
   bool SyncCommandQueue(cl::CommandQueue *command_queue = nullptr);
 
+  /**
+   * Get kernel max worker group size.
+   * @param kernel
+   * @param device_id
+   * @return max_work_group_size
+   */
+  int GetKernelMaxWorkGroupSize(cl_kernel kernel, cl_device_id device_id);
+
  private:
   OpenCLRuntime();
   GpuInfo ParseGpuInfo(std::string device_name, std::string device_version);
@@ -128,6 +137,7 @@ class OpenCLRuntime {
   std::map<std::string, cl::Program> program_map_{};
   cl_program il_program_{0};
   uint64_t global_memery_cachesize_{0};
+  int max_work_group_size;
   uint32_t compute_units_{0};
   uint32_t max_freq_{0};
   std::string default_build_opts_{""};

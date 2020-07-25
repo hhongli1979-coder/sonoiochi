@@ -17,6 +17,7 @@ set(LITE_SRC
 
 if (SUPPORT_GPU)
   list(APPEND LITE_SRC ${CMAKE_CURRENT_SOURCE_DIR}/backend/opencl/subgraph_opencl_kernel.cc)
+  list(APPEND LITE_SRC ${CMAKE_CURRENT_SOURCE_DIR}/backend/opencl/utils.cc)
 endif()
 
 if (SUPPORT_TRAIN)
