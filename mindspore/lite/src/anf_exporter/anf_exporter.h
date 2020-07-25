@@ -30,7 +30,7 @@ class AnfExporter {
   schema::MetaGraphT *Export(const FuncGraphPtr &funcGraph);
   void SetOpOutputNode(const std::vector<schema::TensorT *> &outputTensors, schema::MetaGraphT *graph,
                        schema::CNodeT *cnode);
-  void SetOpInputNode(const CNodePtr &cnode, schema::MetaGraphT *subGraph, schema::CNodeT *fbNode);
+  void SetOpInputNode(const CNodePtr &cnode, schema::MetaGraphT *meta_graph, schema::CNodeT *fbNode);
 
  private:
   std::map<std::string, int> nodeIdMap;

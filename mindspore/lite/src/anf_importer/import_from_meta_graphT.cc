@@ -55,7 +55,7 @@ void AnfImporterFromMetaGraphT::ConverterConstTensor() {
     param_value->set_tensor_type(type_id);
     if (!tensor->data.empty()) {
       auto size = tensor->data.size();
-      char *tensor_data = new char[size]();
+      char *tensor_data = new char[size];
       std::memcpy(tensor_data, tensor->data.data(), size);
       MS_EXCEPTION_IF_NULL(tensor_data);
       param_value->set_tensor_addr(tensor_data);
@@ -78,7 +78,9 @@ int AnfImporterFromMetaGraphT::ConverterCNode() {
       continue;
     }
 
+    // todo hangangqiang do primivtive copy
     auto primTValue = std::make_shared<PrimitiveTValue>(cNode->primitive.release());
+    cNode->primitive = nullptr;
     auto value_node = NewValueNode(primTValue);
 
     std::vector<AnfNodePtr> op_inputs = {value_node};

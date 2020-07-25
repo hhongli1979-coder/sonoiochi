@@ -30,25 +30,21 @@ struct QuantParam {
   bool narrowRange;
   int32_t numBits;
   bool inited;
-  QuantParam()
-    : scale(0.0),
-      zeroPoint(0),
-      min(0.0),
-      max(0.0),
-      narrowRange(true),
-      numBits(8),
-      inited(false) {
-  }
+  QuantParam() : scale(0.0), zeroPoint(0), min(0.0), max(0.0), narrowRange(true), numBits(8), inited(false) {}
 };
 
 class PrimitiveTValue : public Value {
  public:
-  explicit PrimitiveTValue(schema::PrimitiveT *primt) : primitive(primt) {};
+  explicit PrimitiveTValue(schema::PrimitiveT *primt) : primitive(primt){};
 
-  schema::PrimitiveT *GetPrimitiveT() const {
-    return this->primitive;
-  }
+  ~PrimitiveTValue() override { delete this->primitive; }
+
   MS_DECLARE_PARENT(PrimitiveTValue, Value)
+
+  schema::PrimitiveT *GetPrimitiveT() const { return this->primitive; }
+
+  void SetPrimitiveT(schema::PrimitiveT *primIn) { this->primitive = primIn; }
+
   bool operator==(const Value &rhs) const override {
     if (rhs.isa<PrimitiveTValue>()) {
       auto other_prim = static_cast<const PrimitiveTValue &>(rhs);
@@ -60,35 +56,22 @@ class PrimitiveTValue : public Value {
     }
   }
 
+  void AddInputQuantParam(QuantParam quant_param) { this->input_quant_param_.emplace_back(quant_param); }
+  std::vector<QuantParam> GetInputQuantParams() const { return input_quant_param_; }
 
-  void AddInputQuantParam(QuantParam quant_param) {
-    this->input_quant_param_.emplace_back(quant_param);
-  }
-  std::vector<QuantParam> GetInputQuantParams() const{
-    return input_quant_param_;
-  }
+  void AddOutputQuantParam(QuantParam quant_param) { this->output_quant_param_.emplace_back(quant_param); }
+  std::vector<QuantParam> GetOutputQuantParams() const { return output_quant_param_; }
 
-  void AddOutputQuantParam(QuantParam quant_param) {
-    this->output_quant_param_.emplace_back(quant_param);
-  }
-  std::vector<QuantParam> GetOutputQuantParams() const{
-    return output_quant_param_;
-  }
+  void SetQuantType(schema::QuantType quant_type) { this->quant_type_ = quant_type; }
 
-  void SetQuantType(schema::QuantType quant_type) {
-    this->quant_type_ = quant_type;
-  }
-
-  schema::QuantType GetQuantType() const{
-    return quant_type_;
-  }
+  schema::QuantType GetQuantType() const { return quant_type_; }
 
  protected:
   schema::PrimitiveT *primitive = nullptr;
   std::vector<QuantParam> input_quant_param_;
   std::vector<QuantParam> output_quant_param_;
-  schema::QuantType quant_type_;
+  schema::QuantType quant_type_ = schema::QuantType_QUANT_NONE;
 };
-}
+}  // namespace mindspore::lite
 
 #endif  // MINDSPORE_LITE_SRC_ANF_IMPORTER_PRIMITIVET_H_
