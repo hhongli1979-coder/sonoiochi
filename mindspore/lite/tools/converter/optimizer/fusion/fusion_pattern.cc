@@ -23,9 +23,8 @@
 
 namespace mindspore {
 namespace lite {
-using namespace std;
 
-FusionPattern::FusionPattern(string name) { this->name = std::move(name); }
+FusionPattern::FusionPattern(std::string name) { this->name = std::move(name); }
 
 FusionPattern::~FusionPattern() = default;
 
@@ -34,11 +33,12 @@ FusionPattern &FusionPattern::SetName(const std::string &name) {
   return *this;
 }
 
-FusionPattern &FusionPattern::AddPatternOp(const string &id, const initializer_list<schema::PrimitiveType> &types) {
-  return AddPatternOp(id, vector<schema::PrimitiveType>(types));
+FusionPattern &FusionPattern::AddPatternOp(const std::string &id,
+                                           const std::initializer_list<schema::PrimitiveType> &types) {
+  return AddPatternOp(id, std::vector<schema::PrimitiveType>(types));
 }
 
-FusionPattern &FusionPattern::AddPatternOp(const string &id, const vector<schema::PrimitiveType> &types) {
+FusionPattern &FusionPattern::AddPatternOp(const std::string &id, const std::vector<schema::PrimitiveType> &types) {
   if (id.empty()) {
     // MS_LOG(ERROR) << "Id cannot be empty");
     hasError = true;
@@ -50,10 +50,6 @@ FusionPattern &FusionPattern::AddPatternOp(const string &id, const vector<schema
   }
 
   std::shared_ptr<PatternOp> op(new PatternOp());
-  if (op == nullptr) {
-    // MS_LOG(ERROR) << "new an object failed");
-    hasError = true;
-  }
 
   op->id = id;
   op->types = types;
@@ -63,7 +59,7 @@ FusionPattern &FusionPattern::AddPatternOp(const string &id, const vector<schema
   return *this;
 }
 
-FusionPattern &FusionPattern::RemovePatternOp(const string &id) {
+FusionPattern &FusionPattern::RemovePatternOp(const std::string &id) {
   for (uint32_t loop = 0; loop < ops.size(); loop++) {
     std::shared_ptr<PatternOp> op = ops.at(loop);
     if (op->id == id) {
@@ -110,7 +106,7 @@ void FusionPattern::Dump() const {
   }
 }
 
-std::shared_ptr<PatternOp> FusionPattern::GetPatternOp(const string &id) const {
+std::shared_ptr<PatternOp> FusionPattern::GetPatternOp(const std::string &id) const {
   auto it = opMap.find(id);
   if (it != opMap.end()) return it->second;
 

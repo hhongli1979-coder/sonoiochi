@@ -22,7 +22,6 @@
 #include "src/runtime/opencl/opencl_wrapper.h"
 #include "src/runtime/opencl/opencl_runtime.h"
 #include "src/backend/opencl/image_format.h"
-#include "src/backend/opencl/utils.h"
 #ifndef PROGRAM_WITH_IL
 #include "src/backend/opencl/cl/fp32/max_pool2d.cl.inc"
 #include "src/backend/opencl/cl/fp32/avg_pool2d.cl.inc"
@@ -30,11 +29,10 @@
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
-using mindspore::schema::PrimitiveType_Pooling;
-using mindspore::lite::RET_OK;
-using mindspore::lite::RET_MEMORY_FAILED;
 using mindspore::lite::RET_INVALID_OP_NAME;
+using mindspore::lite::RET_MEMORY_FAILED;
 using mindspore::lite::RET_OK;
+using mindspore::schema::PrimitiveType_Pooling;
 
 namespace mindspore {
 namespace kernel {
@@ -129,7 +127,7 @@ int PoolingOpenCLKernel::Run() {
   ocl_runtime->SetKernelArg(kernel_, arg_idx++, padding);
 
   // set work group size
-  std::vector<size_t> local_size = {1, 1, 1};
+  std::vector<size_t> local_size;
   std::vector<size_t> global_size = InitGlobalSize();
   int max_work_group_size = ocl_runtime->GetKernelMaxWorkGroupSize(kernel_(), (*ocl_runtime->Device())());
   local_size = GetLocalSize(global_size, max_work_group_size);

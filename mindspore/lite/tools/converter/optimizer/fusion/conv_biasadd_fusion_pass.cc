@@ -14,20 +14,17 @@
  * limitations under the License.
  */
 
-#include <cfloat>
 #include "tools/converter/optimizer/fusion/conv_biasadd_fusion_pass.h"
-#include "utils/log_adapter.h"
-#include "securec/include/securec.h"
-// #include "utils/log_adapter.h"
-#include "tools/converter/common/graph_util.h"
-#include "include/errorcode.h"
-#include "schema/inner/model_generated.h"
-#include "common/op_utils.h"
 #include <string>
 #include <unordered_map>
 #include <utility>
 #include <vector>
 #include <memory>
+#include "utils/log_adapter.h"
+#include "securec/include/securec.h"
+#include "tools/converter/common/graph_util.h"
+#include "include/errorcode.h"
+#include "schema/inner/model_generated.h"
 
 namespace mindspore {
 namespace lite {
@@ -203,7 +200,6 @@ STATUS ConvBiasAddFusionPass::GenConvBiasTensor(std::shared_ptr<Path> convPath, 
     MS_ASSERT(oldBiasTensor != nullptr);
   }
   biasTensor = graph->allTensors.at(baWeightTensorIdxes.at(BIASADD_OP_BIAS_INDEX_IN_WEIGHT)).get();
-  MS_ASSERT(biasTensor != nullptr);
   auto biasDims = biasTensor->dims;
   // if biasTensor is a scaler
   if (biasDims.empty() && biasTensor->data.data() == nullptr) {
@@ -229,7 +225,7 @@ STATUS ConvBiasAddFusionPass::GenConvBiasTensor(std::shared_ptr<Path> convPath, 
   }
 
   if (biasDims.empty() && biasTensor->data.data() != nullptr) {
-    auto *biasData = (float *)biasTensor->data.data();
+    auto *biasData = reinterpret_cast<float *>(biasTensor->data.data());
     if (0 != memset_s(newBiasData, kernelNum * sizeof(float), *biasData, kernelNum * sizeof(float))) {
       MS_LOG(ERROR) << "memset_s newBiasData failed";
       return RET_ERROR;
@@ -263,7 +259,7 @@ STATUS ConvBiasAddFusionPass::GenConvBiasTensor(std::shared_ptr<Path> convPath, 
 
     auto weightTensor = graph->allTensors.at(convWeightTensorIdxes[CONV_OP_FILTER_INDEX_IN_WEIGHT]).get();
     this->newBiasTensor = std::unique_ptr<TensorT>(new (std::nothrow) TensorT);
-    // TODO biasShape
+    // TODO(yankai10): biasShape
     this->newBiasTensor->dims = {kernelNum};
     this->newBiasTensor->dataType = weightTensor->dataType;
     this->newBiasTensor->format = weightTensor->format;

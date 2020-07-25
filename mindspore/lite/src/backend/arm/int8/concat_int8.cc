@@ -66,7 +66,7 @@ int ConcatInt8CPUKernel::Init() {
     }
   }
 
-  quant_concat_parm_->in_quant_args_ = (QuantArg *)malloc(sizeof(QuantArg) * input_num);
+  quant_concat_parm_->in_quant_args_ = reinterpret_cast<QuantArg *>(malloc(sizeof(QuantArg) * input_num));
   if (quant_concat_parm_->in_quant_args_ == nullptr) {
     MS_LOG(ERROR) << "Null pointer reference: quant_concat_parm_->in_quant_args_.";
     return RET_ERROR;
@@ -118,8 +118,8 @@ int ConcatInt8CPUKernel::Run() {
       for (size_t j = 0; j < input_size; j++) {
         inputs_array[i][j] = (int8_t)(input_tmp[j] - 128);
       }
-      for (size_t i = 0; i < input_dim; i++) {
-        quant_concat_parm_->in_quant_args_[i].zp_ -= 128;
+      for (size_t j = 0; j < input_dim; j++) {
+        quant_concat_parm_->in_quant_args_[j].zp_ -= 128;
       }
       quant_concat_parm_->out_quant_args_.zp_ -= 128;
     } else {
