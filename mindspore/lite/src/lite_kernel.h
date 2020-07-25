@@ -107,6 +107,8 @@ class LiteKernel : public KernelMod {
 
   std::vector<LiteKernel *> &GetInKernels() { return this->in_kernel_; }
 
+  std::vector<LiteKernel *> &GetOutKernels() { return this->out_kernel_; }
+
   void InitOutTensorRefCount();
 
   int DecOutTensorRefCount(lite::Allocator *allocator = nullptr);
@@ -159,6 +161,14 @@ typedef LiteKernel *(*KernelCreator)(const std::vector<tensor::Tensor *> &inputs
 class LiteKernelUtil {
  public:
   static void TopologicalSortKernels(std::vector<kernel::LiteKernel *> &kernels);
+
+  static std::vector<kernel::LiteKernel *> SubgraphInputKernels(const std::vector<kernel::LiteKernel *> &kernels);
+
+  static std::vector<kernel::LiteKernel *> SubgraphOutputKernels(const std::vector<kernel::LiteKernel *> &kernels);
+
+  static std::vector<tensor::Tensor *> SubgraphInputTensors(const std::vector<kernel::LiteKernel *> &kernels);
+
+  static std::vector<tensor::Tensor *> SubgraphOutputTensors(const std::vector<kernel::LiteKernel *> &kernels);
 
   static void InitTensorRefCount(std::vector<kernel::LiteKernel *> &kernels);
 
