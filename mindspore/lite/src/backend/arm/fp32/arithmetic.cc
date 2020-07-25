@@ -40,15 +40,11 @@ ArithmeticCPUKernel::~ArithmeticCPUKernel() {
   }
 }
 int ArithmeticCPUKernel::Init() {
-  auto input_data0 = reinterpret_cast<float *>(inputs_[0]->Data());
-  auto input_data1 = reinterpret_cast<float *>(inputs_[1]->Data());
   auto element_num = outputs_[0]->ElementsNum();
 
-  // TODO alloc from alloctor
   tile_data0_ = new float[element_num];
   tile_data1_ = new float[element_num];
 
-  TileDimensions(input_data0, input_data1, tile_data0_, tile_data1_, arithmeticParameter_);
   return RET_OK;
 }
 
@@ -88,7 +84,7 @@ int ArithmeticCPUKernel::DoArithmetic(int task_id) {
 }
 
 int ArithmeticsRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
-  auto arithmetic_kernel = (ArithmeticCPUKernel *)cdata;
+  auto arithmetic_kernel = reinterpret_cast<ArithmeticCPUKernel *>(cdata);
   auto error_code = arithmetic_kernel->DoArithmetic(task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "ArithmeticsRun error task_id[" << task_id << "] error_code[" << error_code << "]";
@@ -98,6 +94,11 @@ int ArithmeticsRun(int task_id, LiteParallelGroupEnv *penv, void *cdata) {
 }
 
 int ArithmeticCPUKernel::Run() {
+  if (arithmeticParameter_->broadcasting_) {
+    auto input_data0 = reinterpret_cast<float *>(inputs_[0]->Data());
+    auto input_data1 = reinterpret_cast<float *>(inputs_[1]->Data());
+    TileDimensions(input_data0, input_data1, tile_data0_, tile_data1_, arithmeticParameter_);
+  }
   int error_code = LiteBackendParallelLaunch(ArithmeticsRun, this, thread_count_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Arithmetic function error error_code[" << error_code << "]";
