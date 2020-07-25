@@ -273,7 +273,7 @@ TEST_F(OpenCLInferTest, TestModel) {
   ASSERT_NE(nullptr, buf[0]);
   auto input_data = reinterpret_cast<float *>(buf[0]);
   ASSERT_NE(nullptr, input_data);
-  ASSERT_EQ(input_size, inTensor->Size());
+  ASSERT_EQ(input_size, sizeof(float_t) * inTensor->ElementsNum());
   memcpy(data, input_data, input_size);
   //===================================================
   ret = session->RunGraph();

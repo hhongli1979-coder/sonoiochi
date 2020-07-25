@@ -77,7 +77,6 @@ int DepthwiseConv2dOpenCLKernel::InitBuffer() {
   PackNCHWToNC4HW4Fp16(origin_weight, packed_weight_, 1, plane, outputs_[0]->Channel());
 #else
   PackNCHWToNC4HW4Fp32(origin_weight, packed_weight_, 1, plane, outputs_[0]->Channel());
-  // memcpy(packed_weight_, origin_weight, pack_weight_size * sizeof(FLOAT_t));
 #endif
 
   allocator->UnmapBuffer(packed_weight_);
@@ -86,9 +85,10 @@ int DepthwiseConv2dOpenCLKernel::InitBuffer() {
   if (inputs_.size() == kInputSize2) {
     bias_data_ = reinterpret_cast<FLOAT_t *>(allocator->Malloc(C4NUM * CO4 * sizeof(FLOAT_t)));
     bias_data_ = reinterpret_cast<FLOAT_t *>(allocator->MapBuffer(bias_data_, CL_MAP_WRITE, nullptr, true));
-    memset(bias_data_, 0, C4NUM * CO4 * sizeof(FLOAT_t));
+    size_t up_co_size = C4NUM * CO4 * sizeof(FLOAT_t);
+    memset_s(bias_data_, up_co_size, 0, up_co_size);
     auto ori_bias = reinterpret_cast<FLOAT_t *>(inputs_.at(kBiasIndex)->Data());
-    memcpy(bias_data_, ori_bias, outputs_[0]->Channel() * sizeof(FLOAT_t));
+    memcpy_s(bias_data_, outputs_[0]->Channel() * sizeof(FLOAT_t), ori_bias, outputs_[0]->Channel() * sizeof(FLOAT_t));
     allocator->UnmapBuffer(bias_data_);
   } else {
     MS_ASSERT(inputs_.size() == kInputSize1);
