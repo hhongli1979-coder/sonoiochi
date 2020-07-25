@@ -18,7 +18,7 @@
 #define YUV_SCALER_PARA_SET
 
 #include <functional>
-#include "./soft_dp_log.h"
+#include "minddata/dataset/kernels/image/soft_dvpp/utils//soft_dp_log.h"
 
 const uint32_t maxFileCount = 10;
 const uint32_t maxParaCount = 2048;
@@ -82,7 +82,7 @@ class YuvScalerParaSet {
   static pthread_mutex_t g_mutex_;
 };
 
-int32_t GetScalerParamterIndex(uint32_t paramter, YuvWPara &paramterset);
+int32_t GetScalerParamterIndex(uint32_t paramter, YuvWPara *paramterset);
 
 constexpr YuvWPara YUV_W_PARA = {
   1024,

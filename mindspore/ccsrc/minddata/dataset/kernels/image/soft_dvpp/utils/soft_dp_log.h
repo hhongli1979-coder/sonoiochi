@@ -28,7 +28,6 @@
 #if defined(DVPP_UTST) || defined(DEBUG)
 
 #include <stdio.h>
-#include "syslog.h"
 
 #define DP_LOG(model, level, format, ...)                              \
   do {                                                                 \
@@ -65,9 +64,9 @@
 #elif defined(USE_GLOG)
 
 #include "glog/logging.h"
-#include <cstdio>
 #include <vector>
 #include <string>
+#include <cstdio>
 
 template <typename... Args>
 inline std::string GetFormatString(const char *format, Args... args) {
