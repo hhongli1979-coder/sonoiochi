@@ -1,5 +1,4 @@
 #pragma OPENCL EXTENSION cl_khr_3d_image_writes : enable
-#pragma OPENCL EXTENSION cl_khr_fp16 : enable
 #define ACCUM_FLT4 half4
 #define FLT half
 #define FLT2 half2

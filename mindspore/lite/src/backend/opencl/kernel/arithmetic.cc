@@ -97,7 +97,7 @@ int ArithmeticOpenCLKernel::Run() {
     ocl_runtime->SetKernelArg(kernel_, 1, outputs_[0]->Data());
     ocl_runtime->SetKernelArg(kernel_, 2, weight_);
     ocl_runtime->SetKernelArg(kernel_, 3, bias_);
-    ocl_runtime->SetKernelArg(kernel_, 4, element_num / C4NUM);
+    ocl_runtime->SetKernelArg(kernel_, 4, element_num);
   } else {
     ocl_runtime->SetKernelArg(kernel_, 1, inputs_[1]->Data());
     ocl_runtime->SetKernelArg(kernel_, 2, outputs_[0]->Data());

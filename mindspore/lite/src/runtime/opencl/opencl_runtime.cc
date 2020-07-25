@@ -582,25 +582,20 @@ bool OpenCLRuntime::CreateKernelFromIL(cl_kernel &kernel, const std::string kern
 }
 
 // build program with IL
-bool OpenCLRuntime::CreateProgramFromIL(const std::vector<u_char> program_binary, const std::string flag) {
-#if CL_HPP_TARGET_OPENCL_VERSION >= 210
-  size_t program_length = program_binary.size();
-  cl_int ret = CL_SUCCESS;
-  il_program_ = clCreateProgramWithIL((*context_)(), program_binary.data(), program_length, &ret);
-  if (ret != CL_SUCCESS) {
-    MS_LOG(ERROR) << "Create program with IL failed: " << CLErrorCode(ret);
-    return false;
-  }
-
-  ret = clBuildProgram(il_program_, 1, &(*device_)(), flag.c_str(), NULL, NULL);
-  if (ret != CL_SUCCESS) {
-    MS_LOG(ERROR) << "Build program with IL failed: " << CLErrorCode(ret);
-  }
-  return ret == CL_SUCCESS;
-#else
-  MS_LOG(ERROR) << "Create program with IL failed! The compute capabitity of device should be 2.1 and higher.";
-  return false;
-#endif
-}
+//bool OpenCLRuntime::CreateProgramFromIL(const std::vector<u_char> program_binary, const std::string flag) {
+//  size_t program_length = program_binary.size();
+//  cl_int ret = CL_SUCCESS;
+//  il_program_ = clCreateProgramWithIL((*context_)(), program_binary.data(), program_length, &ret);
+//  if (ret != CL_SUCCESS) {
+//    MS_LOG(ERROR) << "Create program with IL failed: " << CLErrorCode(ret);
+//    return false;
+//  }
+//
+//  ret = clBuildProgram(il_program_, 1, &(*device_)(), flag.c_str(), NULL, NULL);
+//  if (ret != CL_SUCCESS) {
+//    MS_LOG(ERROR) << "Build program with IL failed: " << CLErrorCode(ret);
+//  }
+//  return ret == CL_SUCCESS;
+//}
 
 }  // namespace mindspore::lite::opencl
