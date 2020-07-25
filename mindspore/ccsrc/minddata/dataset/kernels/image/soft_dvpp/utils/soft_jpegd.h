@@ -17,13 +17,13 @@
 #ifndef SOFT_JPEGD_H
 #define SOFT_JPEGD_H
 
+#include <stdint.h>
 #include <cstdint>
 #include <cstdio>
 #include <iostream>
-#include <stdint.h>
 #include "jpeglib.h"
-#include "external_soft_dp.h"
-#include "soft_dp.h"
+#include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp.h"
+#include "minddata/dataset/kernels/image/soft_dvpp/utils/external_soft_dp.h"
 
 class SoftJpegd {
  public:

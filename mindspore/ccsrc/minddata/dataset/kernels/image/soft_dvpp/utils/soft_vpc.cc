@@ -15,10 +15,10 @@
  */
 
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_vpc.h"
+#include <securec.h>
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_check.h"
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_tools.h"
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/yuv_scaler_para_set.h"
-#include <securec.h>
 
 constexpr int32_t dpSucc = 0;
 constexpr int32_t dpFail = -1;
@@ -375,11 +375,11 @@ void SoftVpc::ChipPreProcess() {
 
   YuvWPara *yuv_scaler_paraset = YuvScalerParaSet::GetInstance();
   YuvScalerPara *scale = yuv_scaler_paraset->scale;
-  int32_t index = GetScalerParamterIndex(horizon_coeff_, &(*yuv_scaler_paraset));
+  int32_t index = GetScalerParamterIndex(horizon_coeff_, yuv_scaler_paraset);
   y_horizon_tap_ = scale[index].taps_6;
   uv_horizon_tap_ = scale[index].taps_4;
 
-  index = GetScalerParamterIndex(vertical_coeff_, &(*yuv_scaler_paraset));
+  index = GetScalerParamterIndex(vertical_coeff_, yuv_scaler_paraset);
   vertical_tap_ = (half_line_mode_) ? scale[index].taps_6 : scale[index].taps_4;
 }
 

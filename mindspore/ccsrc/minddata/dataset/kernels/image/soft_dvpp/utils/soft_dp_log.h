@@ -63,10 +63,10 @@
 
 #elif defined(USE_GLOG)
 
-#include "glog/logging.h"
+#include <cstdio>
 #include <vector>
 #include <string>
-#include <cstdio>
+#include "glog/logging.h"
 
 template <typename... Args>
 inline std::string GetFormatString(const char *format, Args... args) {

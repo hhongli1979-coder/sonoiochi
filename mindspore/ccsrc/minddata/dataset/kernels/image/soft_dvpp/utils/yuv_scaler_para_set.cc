@@ -15,11 +15,11 @@
  */
 
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/yuv_scaler_para_set.h"
-#include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_check.h"
-#include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_tools.h"
+#include <securec.h>
 #include <fstream>
 #include <sstream>
-#include <securec.h>
+#include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_check.h"
+#include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_tools.h"
 
 using namespace std;
 
@@ -35,12 +35,12 @@ const int32_t dpFail = -1;
  * @param [in] const string &strSrc : src string.
  * @param [in] const string &strDst : dest string.
  */
-void StringReplace(string &str_big, const string &str_src, const string &str_dst) {
+void StringReplace(string *str_big, const string &str_src, const string &str_dst) {
   string::size_type pos = 0;
   string::size_type src_len = str_src.size();
   string::size_type dst_len = str_dst.size();
-  while ((pos = str_big.find(str_src, pos)) != string::npos) {
-    str_big.replace(pos, src_len, str_dst);
+  while ((pos = str_big->find(str_src, pos)) != string::npos) {
+    str_big->replace(pos, src_len, str_dst);
     pos += dst_len;
   }
 }
@@ -56,7 +56,7 @@ void StringReplace(string &str_big, const string &str_src, const string &str_dst
 void GetParaSet(string str_line, int32_t *flag_ctl, int32_t *flag_tap, YuvWPara *yuv_scaler_paraset,
                 ScalerCoefficientIndex *index) {
   stringstream ss;
-  StringReplace(str_line, ",", " ");  // Replaces commas in a string with spaces.
+  StringReplace(&str_line, ",", " ");  // Replaces commas in a string with spaces.
   ss.str(str_line);
   int32_t cnt = yuv_scaler_paraset->real_count;  // Number of saved arrays.
   const int32_t arrTypeNum = 3;

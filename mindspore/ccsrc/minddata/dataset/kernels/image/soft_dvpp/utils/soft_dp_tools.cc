@@ -15,10 +15,10 @@
  */
 
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_tools.h"
-#include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_check.h"
-#include <cstring>
 #include <linux/limits.h>
 #include <sys/stat.h>
+#include <cstring>
+#include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_check.h"
 
 std::pair<bool, std::string> GetRealpath(const std::string &path) {
   char resolvedPath[PATH_MAX];
