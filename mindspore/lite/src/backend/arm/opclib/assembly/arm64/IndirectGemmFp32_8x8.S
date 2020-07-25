@@ -42,13 +42,13 @@ IndirectGemmFp32_8x8:
         cbz x3, InitBiasHalf
         ld1 {v16.4s}, [x3]
     InitBiasHalf:
-        mov v18.8b, v16.8b
-        mov v20.8b, v16.8b
-        mov v22.8b, v16.8b
-        mov v24.8b, v16.8b
-        mov v26.8b, v16.8b
-        mov v28.8b, v16.8b
-        mov v30.8b, v16.8b
+        mov v18.16b, v16.16b
+        mov v20.16b, v16.16b
+        mov v22.16b, v16.16b
+        mov v24.16b, v16.16b
+        mov v26.16b, v16.16b
+        mov v28.16b, v16.16b
+        mov v30.16b, v16.16b
     .endm
 
     // registers v8 ~ v15 must be preserved by a callee across subroutine calls, according to
