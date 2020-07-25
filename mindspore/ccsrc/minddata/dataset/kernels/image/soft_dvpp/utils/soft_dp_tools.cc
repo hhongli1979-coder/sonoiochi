@@ -16,7 +16,7 @@
 
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_tools.h"
 #include <sys/stat.h>
-#include <stdlib.h>
+#include <linux/limits.h>
 #include <cstring>
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_check.h"
 
