@@ -79,6 +79,7 @@ int AnfImporterFromMetaGraph::ConverterCNode() {
       continue;
     }
 
+    // todo hangangqiang do primivtive copy
     auto prim = std::make_shared<PrimitiveValue>(model->GetOp(cNode->name()->str()));
     if (prim == nullptr) {
       MS_LOG(ERROR) << "th tensorDef in subGraphDef is nullptr";

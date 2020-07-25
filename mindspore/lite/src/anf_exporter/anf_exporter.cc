@@ -16,6 +16,7 @@
  * limitations under the License.
  */
 
+#include <memory>
 #include "src/anf_exporter/anf_exporter.h"
 #include "abstract/abstract_value.h"
 #include "src/param_value_lite.h"
@@ -52,7 +53,9 @@ schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &funcGraph) {
       MS_LOG(ERROR) << "Primitive in primitiveT_value is nullptr";
       return nullptr;
     }
+    // todo hangangqiang do primivtive copy
     node->primitive = std::unique_ptr<schema::PrimitiveT>(primitiveT_value->GetPrimitiveT());
+    primitiveT_value->SetPrimitiveT(nullptr);
     std::vector<schema::TensorT *> outputs;
     SetOpInputNode(cnode, subGraph.get(), node.get());
     SetOpOutputNode(outputs, subGraph.get(), node.get());
@@ -70,7 +73,7 @@ schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &funcGraph) {
         return nullptr;
       }
       auto input_quant_param = input_quant_params[0];
-      std::unique_ptr<schema::QuantParamT> quantParamInput = std::unique_ptr<schema::QuantParamT>(new schema::QuantParamT);
+      auto quantParamInput = std::make_unique<schema::QuantParamT>();
 
       quantParamInput->max = input_quant_param.max;
       quantParamInput->min = input_quant_param.min;
@@ -90,7 +93,7 @@ schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &funcGraph) {
         return nullptr;
       }
       auto output_quant_param = output_quant_params[0];
-      std::unique_ptr<schema::QuantParamT> quantParamOutput = std::unique_ptr<schema::QuantParamT>(new schema::QuantParamT);
+      auto quantParamOutput = std::make_unique<schema::QuantParamT>();
 
       quantParamOutput->max = output_quant_param.max;
       quantParamOutput->min = output_quant_param.min;
@@ -99,15 +102,6 @@ schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &funcGraph) {
       quantParamOutput->narrowRange = output_quant_param.narrowRange;
       quantParamOutput->numBits = output_quant_param.numBits;
       tensor_output->quantParams.emplace_back(std::move(quantParamOutput));
-//      // TensorType
-//      valuePtr = primitive->GetAttr(kInputTensorDataType);
-//      if (valuePtr != nullptr) {
-//        MS_LOG(INFO) << "node: " << node->name << " input tensor data type: " << GetValue<int>(valuePtr);
-//        for (auto input : node->inputIndex) {
-//          auto tensor = subGraph->allTensors[input].get();
-//          tensor->dataType = kNumberTypeUInt8;
-//        }
-//      }
     }
 
     subGraph->nodes.emplace_back(std::move(node));
@@ -126,12 +120,13 @@ schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &funcGraph) {
   return subGraph.release();
 }
 
-
-void AnfExporter::SetOpInputNode(const CNodePtr &cnode, schema::MetaGraphT *subGraph, schema::CNodeT *fbNode) {
+void AnfExporter::SetOpInputNode(const CNodePtr &cnode, schema::MetaGraphT *meta_graph, schema::CNodeT *fbNode) {
+  MS_ASSERT(nullptr != meta_graph);
+  MS_ASSERT(nullptr != fbNode);
   if (cnode->inputs().size() <= 1) {
     return;
   }
-  std::string cnodeName = cnode->fullname_with_scope();
+  std::string cNodeName = cnode->fullname_with_scope();
   bool isGraphInput = true;
   for (int i = 1; i < (int)cnode->inputs().size(); i++) {
     auto inputNode = cnode->input(i);
@@ -144,7 +139,7 @@ void AnfExporter::SetOpInputNode(const CNodePtr &cnode, schema::MetaGraphT *subG
     } else if (inputNode->isa<Parameter>()) {
       auto paramNode = inputNode->cast<ParameterPtr>();
       if (paramNode->name().empty()) {
-        paramNode->set_name(cnodeName + "_i:" + std::to_string(i - 1));
+        paramNode->set_name(cNodeName + "_i:" + std::to_string(i - 1));
       }
       if (nodeIdMap.find(paramNode->name()) != nodeIdMap.end()) {
         fbNode->inputIndex.emplace_back(nodeIdMap[paramNode->name()]);
@@ -170,20 +165,20 @@ void AnfExporter::SetOpInputNode(const CNodePtr &cnode, schema::MetaGraphT *subG
         paramTensor->data.resize(paramValue->tensor_size());
         memcpy(paramTensor->data.data(), paramValue->tensor_addr(), paramValue->tensor_size());
       }
-      for (auto& ite : paramValue->quant_param()) {
+      for (auto &ite : paramValue->quant_param()) {
         auto quantPar = std::make_unique<schema::QuantParamT>();
-        quantPar->scale       = ite->scale;
-        quantPar->zeroPoint   = ite->zeroPoint;
-        quantPar->min         = ite->min;
-        quantPar->max         = ite->max;
+        quantPar->scale = ite->scale;
+        quantPar->zeroPoint = ite->zeroPoint;
+        quantPar->min = ite->min;
+        quantPar->max = ite->max;
         quantPar->narrowRange = ite->narrowRange;
-        quantPar->inited      = ite->inited;
-        quantPar->numBits     = ite->numBits;
+        quantPar->inited = ite->inited;
+        quantPar->numBits = ite->numBits;
         paramTensor->quantParams.emplace_back(std::move(quantPar));
-      }      
-      nodeIdMap[paramNode->fullname_with_scope()] = subGraph->allTensors.size();
-      fbNode->inputIndex.emplace_back(subGraph->allTensors.size());
-      subGraph->allTensors.emplace_back(std::move(paramTensor));
+      }
+      nodeIdMap[paramNode->fullname_with_scope()] = meta_graph->allTensors.size();
+      fbNode->inputIndex.emplace_back(meta_graph->allTensors.size());
+      meta_graph->allTensors.emplace_back(std::move(paramTensor));
     }
   }
 
@@ -193,7 +188,9 @@ void AnfExporter::SetOpInputNode(const CNodePtr &cnode, schema::MetaGraphT *subG
 }
 
 void AnfExporter::SetOpOutputNode(const std::vector<schema::TensorT *> &outputTensors, schema::MetaGraphT *graph,
-                              schema::CNodeT *cnode) {
+                                  schema::CNodeT *cnode) {
+  MS_ASSERT(nullptr != graph);
+  MS_ASSERT(nullptr != cnode);
   std::string cnodeName = cnode->name;
   if (!outputTensors.empty()) {
     int i = 0;
@@ -207,6 +204,7 @@ void AnfExporter::SetOpOutputNode(const std::vector<schema::TensorT *> &outputTe
     return;
   }
   auto msTensor = new schema::TensorT();
+  msTensor->nodeType = schema::NodeType_Parameter;
   cnode->outputIndex.emplace_back(graph->allTensors.size());
   nodeIdMap[cnodeName] = graph->allTensors.size();
   graph->allTensors.emplace_back(msTensor);
