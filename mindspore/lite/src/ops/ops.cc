@@ -97,6 +97,16 @@ Primitive *Primitive::CreatePrimitive(schema::Primitive *primitive) {
       return new lite::Scale(const_cast<schema::Primitive *>(primitive));
     case schema::PrimitiveType_GatherNd:
       return new lite::GatherNd(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Tile:
+      return new lite::Tile(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_TopK:
+      return new lite::TopK(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Unique:
+      return new lite::Unique(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_Unstack:
+      return new lite::Unstack(const_cast<schema::Primitive *>(primitive));
+    case schema::PrimitiveType_ReverseSequence:
+      return new lite::ReverseSequence(const_cast<schema::Primitive *>(primitive));
     case schema::PrimitiveType_Round:
       return new lite::Round(const_cast<schema::Primitive *>(primitive));
     case schema::PrimitiveType_ZerosLike:

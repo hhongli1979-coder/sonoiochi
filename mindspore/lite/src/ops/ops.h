@@ -549,6 +549,13 @@ class Unique : public Primitive {
   int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
 };
 
+class ReverseSequence : public Primitive {
+ public:
+  explicit ReverseSequence(schema::Primitive *primitive) : Primitive(primitive){};
+  const schema::ReverseSequence *GetAttribute() const { return this->primitive->value_as_ReverseSequence(); }
+  int InferShape(std::vector<tensor::Tensor *> inputs, std::vector<tensor::Tensor *> outputs) override;
+};
+
 class DepthToSpace : public Primitive {
  public:
   explicit DepthToSpace(schema::Primitive *primitive) : Primitive(primitive) {}
