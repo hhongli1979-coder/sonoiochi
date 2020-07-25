@@ -15,14 +15,12 @@
  */
 
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/yuv_scaler_para_set.h"
+#include <securec.h>
 #include <fstream>
 #include <sstream>
-
+#include <utility>
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_check.h"
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_tools.h"
-#include <securec.h>
-
-using namespace std;
 
 pthread_mutex_t YuvScalerParaSet::g_mutex_ = PTHREAD_MUTEX_INITIALIZER;
 YuvWPara *YuvScalerParaSet::g_m_instance_ = nullptr;
@@ -36,12 +34,12 @@ const int32_t dpFail = -1;
  * @param [in] const string &strSrc : src string.
  * @param [in] const string &strDst : dest string.
  */
-void StringReplace(string &str_big, const string &str_src, const string &str_dst) {
-  string::size_type pos = 0;
-  string::size_type src_len = str_src.size();
-  string::size_type dst_len = str_dst.size();
-  while ((pos = str_big.find(str_src, pos)) != string::npos) {
-    str_big.replace(pos, src_len, str_dst);
+void StringReplace(std::string *str_big, const std::string &str_src, const std::string &str_dst) {
+  std::string::size_type pos = 0;
+  std::string::size_type src_len = str_src.size();
+  std::string::size_type dst_len = str_dst.size();
+  while ((pos = str_big->find(str_src, pos)) != std::string::npos) {
+    str_big->replace(pos, src_len, str_dst);
     pos += dst_len;
   }
 }
@@ -49,24 +47,24 @@ void StringReplace(string &str_big, const string &str_src, const string &str_dst
 /*
  * @brief : Parse the data in the character string and transfer the data to the structure.
  * @param [in] string strLine : parsed string.
- * @param [in] int32_t &flagCtl : the number of char.
- * @param [in] int32_t &flagTap : the flag of char.
- * @param [in] YuvWPara &yuvScalerParaSet : yuv scaler param sets.
- * @param [in] ScalerCoefficientIndex &index : scaler index.
+ * @param [in] int32_t *flagCtl : the number of char.
+ * @param [in] int32_t *flagTap : the flag of char.
+ * @param [in] YuvWPara *yuvScalerParaSet : yuv scaler param sets.
+ * @param [in] ScalerCoefficientIndex *index : scaler index.
  */
-void GetParaSet(string str_line, int32_t &flag_ctl, int32_t &flag_tap, YuvWPara &yuv_scaler_paraset,
-                ScalerCoefficientIndex &index) {
-  stringstream ss;
-  StringReplace(str_line, ",", " ");  // Replaces commas in a string with spaces.
+void GetParaSet(std::string str_line, int32_t *flag_ctl, int32_t *flag_tap, YuvWPara *yuv_scaler_paraset,
+                ScalerCoefficientIndex *index) {
+  std::stringstream ss;
+  StringReplace(&str_line, ",", " ");  // Replaces commas in a string with spaces.
   ss.str(str_line);
-  int32_t cnt = yuv_scaler_paraset.real_count;  // Number of saved arrays.
+  int32_t cnt = yuv_scaler_paraset->real_count;  // Number of saved arrays.
   const int32_t arrTypeNum = 3;
   const int32_t initBracketNum = 3;
 
   // {start,end}
-  if ((flag_ctl - initBracketNum) % arrTypeNum == 1) {
+  if ((*flag_ctl - initBracketNum) % arrTypeNum == 1) {
     char chTmp;
-    ss >> chTmp >> yuv_scaler_paraset.scale[cnt].range.start >> yuv_scaler_paraset.scale[cnt].range.end;
+    ss >> chTmp >> yuv_scaler_paraset->scale[cnt].range.start >> yuv_scaler_paraset->scale[cnt].range.end;
 
     if (ss.fail()) {  // read failed.
 #ifndef DVPP_UTST
@@ -76,18 +74,18 @@ void GetParaSet(string str_line, int32_t &flag_ctl, int32_t &flag_tap, YuvWPara 
   }
 
   // taps_4, the second character in the square brackets is the start address of the array block.
-  if ((flag_ctl - initBracketNum) % arrTypeNum == 2) {
+  if ((*flag_ctl - initBracketNum) % arrTypeNum == 2) {
     while (1) {
-      ss >> yuv_scaler_paraset.scale[cnt].taps_4[index.first_index++];
+      ss >> yuv_scaler_paraset->scale[cnt].taps_4[index->first_index++];
       if (ss.fail()) {  // rerad failed.
-        index.first_index = index.first_index - 1;
+        index->first_index = index->first_index - 1;
         ss.clear();
         break;
       }
 
-      if (index.first_index == scalerCoffNb4) {  // read finish
-        index.first_index = 0;
-        flag_tap = 0;
+      if (index->first_index == kScalerCoffNb4) {  // read finish
+        index->first_index = 0;
+        *flag_tap = 0;
         ss.clear();
         break;
       }
@@ -95,21 +93,21 @@ void GetParaSet(string str_line, int32_t &flag_ctl, int32_t &flag_tap, YuvWPara 
   }
 
   // taps_6
-  if ((flag_ctl - initBracketNum) % arrTypeNum == 0) {
+  if ((*flag_ctl - initBracketNum) % arrTypeNum == 0) {
     while (1) {
-      ss >> yuv_scaler_paraset.scale[cnt].taps_6[index.second_index++];
+      ss >> yuv_scaler_paraset->scale[cnt].taps_6[index->second_index++];
       if (ss.fail()) {  // read failed.
-        index.second_index = index.second_index - 1;
+        index->second_index = index->second_index - 1;
         ss.clear();
         break;
       }
 
-      if (index.second_index == scalerCoffNb6) {  // read finish.
-        index.second_index = 0;
-        flag_tap = 0;
+      if (index->second_index == kScalerCoffNb6) {  // read finish.
+        index->second_index = 0;
+        *flag_tap = 0;
         ss.clear();
-        ++(yuv_scaler_paraset.real_count);
-        flag_ctl = flag_ctl - 4;  // The filtering parameter set has four large blocks.
+        ++(yuv_scaler_paraset->real_count);
+        *flag_ctl = *flag_ctl - 4;  // The filtering parameter set has four large blocks.
         break;
       }
     }
@@ -132,7 +130,7 @@ int32_t CheckParamater(std::pair<bool, std::string> rlt, uint32_t i) {
 }
 
 // Read the parameter set file and skip the comments in the file.
-int32_t ParseFileToVar(string *para_set_name, uint32_t yuv_scaler_paraset_size, YuvWPara *yuv_scaler_paraset) {
+int32_t ParseFileToVar(std::string *para_set_name, uint32_t yuv_scaler_paraset_size, YuvWPara *yuv_scaler_paraset) {
   int32_t ret = dpSucc;
 
   VPC_CHECK_COND_FAIL_RETURN(para_set_name != nullptr, dpFail);
@@ -140,7 +138,7 @@ int32_t ParseFileToVar(string *para_set_name, uint32_t yuv_scaler_paraset_size, 
 
   uint32_t i = 0;
   while (i < yuv_scaler_paraset_size && i < maxFileCount && (!para_set_name[i].empty())) {
-    string str_line;
+    std::string str_line;
 
     // Standardize the file path and check whether the path exists.
     std::pair<bool, std::string> rlt = GetRealpath(para_set_name[i]);
@@ -149,7 +147,7 @@ int32_t ParseFileToVar(string *para_set_name, uint32_t yuv_scaler_paraset_size, 
       return ret;
     }
 
-    ifstream inFile(rlt.second);
+    std::ifstream inFile(rlt.second);
 
     int32_t flag_tap = 1;
     int32_t flag_ctl = 0;
@@ -160,31 +158,31 @@ int32_t ParseFileToVar(string *para_set_name, uint32_t yuv_scaler_paraset_size, 
 
     while (getline(inFile, str_line)) {  // read each row of data.
       // Skip the comments.
-      if (str_line.find("/*") != string::npos) {
+      if (str_line.find("/*") != std::string::npos) {
         flag_anno = 1;
         continue;
       }
 
       if (flag_anno) {
-        if (str_line.find("*/") != string::npos) {
+        if (str_line.find("*/") != std::string::npos) {
           flag_anno = 0;
           continue;
         }
         continue;
       }
 
-      if (str_line.find("//") != string::npos) {
+      if (str_line.find("//") != std::string::npos) {
         continue;
       }
 
       // cale the number of "{",check the location of the data.
-      if (str_line.find("{") != string::npos) {
+      if (str_line.find("{") != std::string::npos) {
         flag_ctl++;
         flag_tap = 1;
       }
 
       if (flag_ctl > initBracketNum && flag_tap == 1) {  // parse params
-        GetParaSet(str_line, flag_ctl, flag_tap, yuv_scaler_paraset[i], index);
+        GetParaSet(str_line, &flag_ctl, &flag_tap, &yuv_scaler_paraset[i], &index);
       }
     }
 
@@ -194,8 +192,7 @@ int32_t ParseFileToVar(string *para_set_name, uint32_t yuv_scaler_paraset_size, 
   return ret;
 }
 
-YuvWPara *YuvScalerParaSet::GetInstance(string *paraset_name, uint32_t yuv_scaler_paraset_size) {
-  uint32_t ret = dpSucc;
+YuvWPara *YuvScalerParaSet::GetInstance(std::string *paraset_name, uint32_t yuv_scaler_paraset_size) {
   if (g_m_instance_ == nullptr) {
     (void)pthread_mutex_lock(&g_mutex_);
     if (g_m_instance_ == nullptr) {
@@ -214,7 +211,7 @@ YuvWPara *YuvScalerParaSet::GetInstance(string *paraset_name, uint32_t yuv_scale
           return g_m_instance_;
         }
 
-        ret = memcpy_s(&p_tmp[0], sizeof(p_tmp[0]), &YUV_W_PARA, sizeof(YUV_W_PARA));
+        uint32_t ret = memcpy_s(&p_tmp[0], sizeof(p_tmp[0]), &YUV_W_PARA, sizeof(YUV_W_PARA));
         if (ret != EOK) {
           API_LOGE("memcpy_s p_tmp[0] fail!");
           g_m_instance_ = nullptr;
@@ -252,11 +249,11 @@ YuvWPara *YuvScalerParaSet::GetInstance(string *paraset_name, uint32_t yuv_scale
 }
 
 // Searching for the index number of the filtering parameter by using the dichotomy
-int32_t GetScalerParamterIndex(uint32_t paramter, YuvWPara &paramterset) {
-  int32_t count = paramterset.real_count;
+int32_t GetScalerParamterIndex(uint32_t paramter, YuvWPara *paramterset) {
+  int32_t count = paramterset->real_count;
   int32_t left = 0;
   int32_t right = count - 1;
-  YuvScalerPara *scaler = paramterset.scale;
+  YuvScalerPara *scaler = paramterset->scale;
   int32_t index = 0;
 
   if (paramter <= scalerRadio1Time) {

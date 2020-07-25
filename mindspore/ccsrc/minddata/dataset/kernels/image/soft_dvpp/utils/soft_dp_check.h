@@ -17,7 +17,7 @@
 #ifndef SOFT_DP_CHECK_H
 #define SOFT_DP_CHECK_H
 
-#include "./soft_dp_log.h"
+#include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_log.h"
 
 #define CHECK_COND_FAIL_RETURN(model, cond, ...)                \
   do {                                                          \

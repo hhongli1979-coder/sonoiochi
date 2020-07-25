@@ -18,12 +18,13 @@
 #define YUV_SCALER_PARA_SET
 
 #include <functional>
-#include "./soft_dp_log.h"
+#include <string>
+#include "minddata/dataset/kernels/image/soft_dvpp/utils//soft_dp_log.h"
 
 const uint32_t maxFileCount = 10;
-const uint32_t maxParaCount = 2048;
-const uint32_t scalerCoffNb4 = 32;
-const uint32_t scalerCoffNb6 = 48;
+const uint32_t kMaxParaCount = 2048;
+const uint32_t kScalerCoffNb4 = 32;
+const uint32_t kScalerCoffNb6 = 48;
 const uint32_t paramterInterval = 6;  // scaler Number of bits between each group of filtering coefficients
 const uint32_t scalerRadio1Time = 0X10000;
 
@@ -39,13 +40,13 @@ struct YuvScalerPara {
     uint32_t start;
     uint32_t end;
   } range;
-  short taps_4[scalerCoffNb4];
-  short taps_6[scalerCoffNb6];
+  int16_t taps_4[kScalerCoffNb4];
+  int16_t taps_6[kScalerCoffNb6];
 };
 
 struct YuvWPara {
   int32_t real_count;
-  YuvScalerPara scale[maxParaCount];
+  YuvScalerPara scale[kMaxParaCount];
 };
 
 class YuvScalerParaSet {
@@ -82,7 +83,7 @@ class YuvScalerParaSet {
   static pthread_mutex_t g_mutex_;
 };
 
-int32_t GetScalerParamterIndex(uint32_t paramter, YuvWPara &paramterset);
+int32_t GetScalerParamterIndex(uint32_t paramter, YuvWPara *paramterset);
 
 constexpr YuvWPara YUV_W_PARA = {
   1024,

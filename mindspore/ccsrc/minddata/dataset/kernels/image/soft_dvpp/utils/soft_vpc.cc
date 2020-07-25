@@ -15,11 +15,10 @@
  */
 
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_vpc.h"
+#include <securec.h>
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_check.h"
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp_tools.h"
 #include "minddata/dataset/kernels/image/soft_dvpp/utils/yuv_scaler_para_set.h"
-
-#include <securec.h>
 
 constexpr int32_t dpSucc = 0;
 constexpr int32_t dpFail = -1;
@@ -179,67 +178,67 @@ void SoftVpc::OutputChangeToInput() {
 
 // For the tasks that cannot be processed by the chip at a time, split the tasks whose scaling coefficients in the
 // horizontal direction are greater than those in the vertical direction.
-void SoftVpc::HorizonSplit(ResizeUnit &pre_unit, ResizeUnit &can_process_unit) {
-  uint32_t in_width = pre_unit.in_width;
-  uint32_t out_width = pre_unit.out_width;
-  uint32_t in_height = pre_unit.in_height;
-  uint32_t out_height = pre_unit.out_height;
+void SoftVpc::HorizonSplit(ResizeUnit *pre_unit, ResizeUnit *can_process_unit) {
+  uint32_t in_width = pre_unit->in_width;
+  uint32_t out_width = pre_unit->out_width;
+  uint32_t in_height = pre_unit->in_height;
+  uint32_t out_height = pre_unit->out_height;
 
   if (out_width > 4 * in_width) {  // The horizontal scaling ratio is greater than 4x.
     // Ensure that the output is less than four times of the input and the input is an even number.
-    can_process_unit.in_width = AlignUp(out_width, 8) / 4;
+    can_process_unit->in_width = AlignUp(out_width, 8) / 4;
     if (out_height > 4 * in_height) {  // The vertical scaling ratio is greater than 4x.
       // Ensure that the output is less than four times of the input and the input is an even number.
-      can_process_unit.in_height = AlignUp(out_height, 8) / 4;
+      can_process_unit->in_height = AlignUp(out_height, 8) / 4;
     } else if (out_height >= in_height) {  // The vertical scaling range is [1, 4].
-      can_process_unit.in_height = in_height;
+      can_process_unit->in_height = in_height;
     } else if (out_height * 4 >= in_height) {  // The vertical scaling range is [1/4, 1)
-      can_process_unit.in_height = out_height;
+      can_process_unit->in_height = out_height;
     } else {
-      can_process_unit.in_height = out_height * 4;  // vertical scaling range is smaller than 1/4x
+      can_process_unit->in_height = out_height * 4;  // vertical scaling range is smaller than 1/4x
     }
   } else {  // The horizontal scaling ratio is less than or equal to 4x.
-    can_process_unit.in_width = in_width;
-    can_process_unit.in_height = out_height * 4;  // The vertical scaling ratio is less than 1/4.
+    can_process_unit->in_width = in_width;
+    can_process_unit->in_height = out_height * 4;  // The vertical scaling ratio is less than 1/4.
   }
 
-  can_process_unit.out_width = out_width;
-  can_process_unit.out_height = out_height;
-  pre_unit.out_width = can_process_unit.in_width;
-  pre_unit.out_height = can_process_unit.in_height;
+  can_process_unit->out_width = out_width;
+  can_process_unit->out_height = out_height;
+  pre_unit->out_width = can_process_unit->in_width;
+  pre_unit->out_height = can_process_unit->in_height;
 }
 
 // For the tasks that cannot be processed by the chip at a time, split the tasks whose vertical scaling coefficients
 // are greater than the horizontal scaling coefficients.
-void SoftVpc::VerticalSplit(ResizeUnit &pre_unit, ResizeUnit &can_process_unit) {
-  uint32_t in_width = pre_unit.in_width;
-  uint32_t out_width = pre_unit.out_width;
-  uint32_t in_height = pre_unit.in_height;
-  uint32_t out_height = pre_unit.out_height;
+void SoftVpc::VerticalSplit(ResizeUnit *pre_unit, ResizeUnit *can_process_unit) {
+  uint32_t in_width = pre_unit->in_width;
+  uint32_t out_width = pre_unit->out_width;
+  uint32_t in_height = pre_unit->in_height;
+  uint32_t out_height = pre_unit->out_height;
 
   if (out_height > 4 * in_height) {  // The vertical scaling ratio is greater than 4x.
     // // Ensure that the output is less than four times of the input and the input is an even number.
-    can_process_unit.in_height = AlignUp(out_height, 8) / 4;
+    can_process_unit->in_height = AlignUp(out_height, 8) / 4;
     if (out_width > 4 * in_width) {
-      can_process_unit.in_width = AlignUp(out_width, 8) / 4;
+      can_process_unit->in_width = AlignUp(out_width, 8) / 4;
     } else if (out_width >= in_width) {
-      can_process_unit.in_width = in_width;
+      can_process_unit->in_width = in_width;
     } else if (out_width * 4 >= in_width) {
-      can_process_unit.in_width = out_width;
+      can_process_unit->in_width = out_width;
     } else {
-      can_process_unit.in_width = out_width * 4;
+      can_process_unit->in_width = out_width * 4;
     }
   } else {
     // If the vertical scaling ratio is less than or equal to 4x, the horizontal scaling
     // ratio must be less than 1/4.
-    can_process_unit.in_height = in_height;
-    can_process_unit.in_width = out_width * 4;  // The horizontal scaling ratio is less than 1/4.
+    can_process_unit->in_height = in_height;
+    can_process_unit->in_width = out_width * 4;  // The horizontal scaling ratio is less than 1/4.
   }
 
-  can_process_unit.out_width = out_width;
-  can_process_unit.out_height = out_height;
-  pre_unit.out_width = can_process_unit.in_width;
-  pre_unit.out_height = can_process_unit.in_height;
+  can_process_unit->out_width = out_width;
+  can_process_unit->out_height = out_height;
+  pre_unit->out_width = can_process_unit->in_width;
+  pre_unit->out_height = can_process_unit->in_height;
 }
 
 // Check whether the VPC chip can complete the processing at a time based on the input and output sizes.
@@ -287,9 +286,9 @@ void SoftVpc::BuildResizeStack() {
     // Split the input and output, the horizontal scaling coefficient is greater than
     // the vertical scaling coefficient.
     if (output_width * input_height > output_height * input_width) {
-      HorizonSplit(pre_unit, can_process_unit);
+      HorizonSplit(&pre_unit, &can_process_unit);
     } else {  // The horizontal scaling coefficient is less than the vertical scaling coefficient.
-      VerticalSplit(pre_unit, can_process_unit);
+      VerticalSplit(&pre_unit, &can_process_unit);
     }
 
     can_process_unit.out_width = output_width;
@@ -376,15 +375,15 @@ void SoftVpc::ChipPreProcess() {
 
   YuvWPara *yuv_scaler_paraset = YuvScalerParaSet::GetInstance();
   YuvScalerPara *scale = yuv_scaler_paraset->scale;
-  int32_t index = GetScalerParamterIndex(horizon_coeff_, *yuv_scaler_paraset);
+  int32_t index = GetScalerParamterIndex(horizon_coeff_, yuv_scaler_paraset);
   y_horizon_tap_ = scale[index].taps_6;
   uv_horizon_tap_ = scale[index].taps_4;
 
-  index = GetScalerParamterIndex(vertical_coeff_, *yuv_scaler_paraset);
+  index = GetScalerParamterIndex(vertical_coeff_, yuv_scaler_paraset);
   vertical_tap_ = (half_line_mode_) ? scale[index].taps_6 : scale[index].taps_4;
 }
 
-void SoftVpc::SetUvValue(int32_t &u_value, int32_t &v_value, int32_t y, int32_t pos) {
+void SoftVpc::SetUvValue(int32_t *u_value, int32_t *v_value, int32_t y, int32_t pos) {
   int32_t crop_width = right_ - left_ + 1;
   int32_t in_w_stride = in_width_;
   // 5-order filtering dimension reduction algorithm.
@@ -396,8 +395,8 @@ void SoftVpc::SetUvValue(int32_t &u_value, int32_t &v_value, int32_t y, int32_t 
     if (index > (crop_width - 1)) {
       index = yuvCoeffiNum2 * (crop_width - 1) - index;
     }
-    u_value += in_u_data_[y * in_w_stride + index] * uvReductCoeff[i];
-    v_value += in_v_data_[y * in_w_stride + index] * uvReductCoeff[i];
+    *u_value += in_u_data_[y * in_w_stride + index] * uvReductCoeff[i];
+    *v_value += in_v_data_[y * in_w_stride + index] * uvReductCoeff[i];
   }
 }
 
@@ -425,7 +424,7 @@ int32_t SoftVpc::Yuv444PackedToYuv422Packed() {
       int32_t u_value = 0;
       int32_t v_value = 0;
 
-      SetUvValue(u_value, v_value, y, pos);
+      SetUvValue(&u_value, &v_value, y, pos);
       // The most significant eight bits of the dimension reduction result are used.
       u_value = static_cast<uint32_t>(u_value + 0x80) >> 8;
       v_value = static_cast<uint32_t>(v_value + 0x80) >> 8;

@@ -17,7 +17,7 @@
 #ifndef SOFT_VPC_H
 #define SOFT_VPC_H
 
-#include "soft_dp.h"
+#include "minddata/dataset/kernels/image/soft_dvpp/utils/soft_dp.h"
 #include <stack>
 
 constexpr uint32_t yuvCoeffiNum2 = 2;
@@ -111,18 +111,18 @@ class SoftVpc {
   /*
    * @brief : For the tasks that cannot be processed by the chip at a time, split the tasks whose scaling
    *          coefficients in the horizontal direction are greater than those in the vertical direction.
-   * @param [in] ResizeUnit& pre_unit : input resize unit.
-   * @param [in] ResizeUnit& can_process_unit : chip can process resize unit.
+   * @param [in] ResizeUnit *pre_unit : input resize unit.
+   * @param [in] ResizeUnit *can_process_unit : chip can process resize unit.
    */
-  void HorizonSplit(ResizeUnit &pre_unit, ResizeUnit &can_process_unit);
+  void HorizonSplit(ResizeUnit *pre_unit, ResizeUnit *can_process_unit);
 
   /*
    * @brief :  For the tasks that cannot be processed by the chip at a time, split the tasks whose vertical scaling
    *           coefficients are greater than the horizontal scaling coefficients.
-   * @param [in] ResizeUnit& pre_unit : input resize unit.
-   * @param [in] ResizeUnit& can_process_unit : chip can process resize unit.
+   * @param [in] ResizeUnit *pre_unit : input resize unit.
+   * @param [in] ResizeUnit *can_process_unit : chip can process resize unit.
    */
-  void VerticalSplit(ResizeUnit &pre_unit, ResizeUnit &can_process_unit);
+  void VerticalSplit(ResizeUnit *pre_unit, ResizeUnit *can_process_unit);
 
   /*
    * @brief : Check whether the VPC chip can complete the processing at a time based on the input and output sizes.
@@ -152,12 +152,12 @@ class SoftVpc {
 
   /*
    * @brief : when YUV444 packed format convert YUV422 packed, Calculate the conversion of UV.
-   * @param [in] int32_t &u_value : u value.
-   * @param [in] int32_t &v_value : v value.
+   * @param [in] int32_t *u_value : u value.
+   * @param [in] int32_t *v_value : v value.
    * @param [in] int32_t y :y value.
    * @param [in] int32_t pos :
    */
-  void SetUvValue(int32_t &u_value, int32_t &v_value, int32_t y, int32_t pos);
+  void SetUvValue(int32_t *u_value, int32_t *v_value, int32_t y, int32_t pos);
 
   /*
    * @brief : YUV444 packed convert YUV422 packed.

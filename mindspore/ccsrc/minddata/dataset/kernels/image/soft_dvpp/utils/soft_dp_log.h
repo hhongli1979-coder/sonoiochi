@@ -25,10 +25,11 @@
 #define DP_EVENT 0x10000
 #define DP_DEBUG_LEVEL (DP_EVENT | DP_ERR | DP_WARNING | DP_INFO | DP_DEBUG)
 
-#if defined(DVPP_UTST) || defined(DEBUG)
+#include <vector>
+#include <string>
 
+#if defined(DVPP_UTST) || defined(DEBUG)
 #include <stdio.h>
-#include "syslog.h"
 
 #define DP_LOG(model, level, format, ...)                              \
   do {                                                                 \
@@ -64,10 +65,8 @@
 
 #elif defined(USE_GLOG)
 
-#include "glog/logging.h"
 #include <cstdio>
-#include <vector>
-#include <string>
+#include "glog/logging.h"
 
 template <typename... Args>
 inline std::string GetFormatString(const char *format, Args... args) {

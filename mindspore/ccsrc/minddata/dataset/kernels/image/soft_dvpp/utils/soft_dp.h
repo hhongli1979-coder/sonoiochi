@@ -17,9 +17,8 @@
 #ifndef SOFT_DP_H
 #define SOFT_DP_H
 
-#include "./external_soft_dp.h"
 #include <stdint.h>
-#include <sys/mman.h>
+#include "./external_soft_dp.h"
 
 enum JpegdToVpcFormat {
   INPUT_VPC_UNKNOWN = -1,
