@@ -91,7 +91,9 @@ class OpenCLRuntime {
     return SetKernelArg(kernel(), index, value);
   }
 
+#ifdef PROGRAM_WITH_IL
   bool CreateProgramFromIL(const std::vector<u_char> program_binary, const std::string flag);
+#endif
   bool CreateKernelFromIL(cl_kernel &kernel, const std::string kernel_name);
   bool LoadSource(const std::string &program_name, const std::string &source);
   int BuildKernel(cl::Kernel &kernel, const std::string &program_name, const std::string &kernel_name,
