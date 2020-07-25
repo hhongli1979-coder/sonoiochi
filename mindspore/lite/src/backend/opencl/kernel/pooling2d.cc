@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include "src/backend/opencl/kernel/pooling2d.h"
 #include <set>
 #include "include/errorcode.h"
 #include "src/kernel_registry.h"
@@ -21,9 +22,11 @@
 #include "src/runtime/opencl/opencl_wrapper.h"
 #include "src/runtime/opencl/opencl_runtime.h"
 #include "src/backend/opencl/image_format.h"
-#include "src/backend/opencl/kernel/pooling2d.h"
+#include "src/backend/opencl/utils.h"
+#ifndef PROGRAM_WITH_IL
 #include "src/backend/opencl/cl/fp32/max_pool2d.cl.inc"
 #include "src/backend/opencl/cl/fp32/avg_pool2d.cl.inc"
+#endif
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
@@ -36,18 +39,23 @@ using mindspore::lite::RET_OK;
 namespace mindspore {
 namespace kernel {
 int PoolingOpenCLKernel::Init() {
-  std::set<std::string> build_options;
+  std::string kernel_name;
+#ifndef PROGRAM_WITH_IL
   std::string source;
   std::string program_name;
-  std::string kernel_name;
+#endif
   if (parameter_->max_pooling_) {
+    kernel_name = "MaxPooling2dImage2d";
+#ifndef PROGRAM_WITH_IL
     source = max_pool2d_source_fp32;
     program_name = "MaxPooling2dImage2d";
-    kernel_name = "MaxPooling2dImage2d";
+#endif
   } else if (parameter_->avg_pooling_) {
+    kernel_name = "AvgPooling2dImage2d";
+#ifndef PROGRAM_WITH_IL
     source = avg_pool2d_source_fp32;
     program_name = "AvgPooling2dImage2d";
-    kernel_name = "AvgPooling2dImage2d";
+#endif
   } else {
     MS_LOG(ERROR) << "Init `Pooling2d` kernel failed!";
     return RET_INVALID_OP_NAME;
@@ -55,8 +63,14 @@ int PoolingOpenCLKernel::Init() {
   auto in_format = inputs_[0]->GetFormat();
   outputs_[0]->SetFormat(in_format);
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
+
+#ifdef PROGRAM_WITH_IL
+  ocl_runtime->CreateKernelFromIL(kernel_(), kernel_name);
+#else
+  std::set<std::string> build_options;
   ocl_runtime->LoadSource(program_name, source);
   ocl_runtime->BuildKernel(kernel_, program_name, kernel_name, build_options);
+#endif
   return RET_OK;
 }
 

@@ -26,7 +26,7 @@
 #include <unordered_set>
 #include "src/runtime/allocator.h"
 
-namespace mindspore::lite {
+namespace mindspore::lite::opencl {
 
 #define MS_HOST_BUFFER 0
 #define MS_CL_BUFFER (1 << 1)
@@ -70,6 +70,6 @@ class OpenCLAllocator : public Allocator {
   bool lock_flag_ = false;
 };
 
-}  // namespace mindspore::lite
+}  // namespace mindspore::lite::opencl
 
 #endif  // MINDSPORE_LITE_SRC_OPENCL_ALLOCATOR_H_

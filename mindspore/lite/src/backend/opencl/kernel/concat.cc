@@ -18,8 +18,10 @@
 #include <set>
 #include "src/kernel_registry.h"
 #include "src/runtime/opencl/opencl_runtime.h"
-#include "src/backend/opencl/cl/fp32/concat.cl.inc"
 #include "src/backend/arm/opclib/concat_parameter.h"
+#ifndef PROGRAM_WITH_IL
+#include "src/backend/opencl/cl/fp32/concat.cl.inc"
+#endif
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
@@ -42,13 +44,17 @@ int ConcatOpenCLKernel::Init() {
     return 0;
   }
 
+  std::string kernel_name = "Concat";
+  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
+#ifdef PROGRAM_WITH_IL
+  ocl_runtime->CreateKernelFromIL(kernel_(), kernel_name);
+#else
   std::set<std::string> build_options;
   std::string source = concat_source_fp32;
   std::string program_name = "Concat";
-  std::string kernel_name = "Concat";
-  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   ocl_runtime->LoadSource(program_name, source);
   ocl_runtime->BuildKernel(kernel_, program_name, kernel_name, build_options);
+#endif
   return 0;
 }
 

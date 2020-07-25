@@ -56,9 +56,9 @@ void TestCase(const std::vector<int> &shape_a, const std::vector<int> &shape_b) 
   bool is_bias_add = shape_b.empty();
   auto tensorType = schema::NodeType_ValueNode;
 
-  tensor::Tensor *tensor_a = new tensor::Tensor(kNumberTypeFloat32, shape_a, schema::Format_NHWC, tensorType);
-  tensor::Tensor *tensor_b = new tensor::Tensor(kNumberTypeFloat32, shape_b, schema::Format_NHWC, tensorType);
-  tensor::Tensor *tensor_c = new tensor::Tensor(kNumberTypeFloat32, shape_a, schema::Format_NHWC, tensorType);
+  tensor::Tensor *tensor_a = new tensor::Tensor(kNumberTypeFloat32, shape_a, schema::Format_NHWC4, tensorType);
+  tensor::Tensor *tensor_b = new tensor::Tensor(kNumberTypeFloat32, shape_b, schema::Format_NHWC4, tensorType);
+  tensor::Tensor *tensor_c = new tensor::Tensor(kNumberTypeFloat32, shape_a, schema::Format_NHWC4, tensorType);
   int64_t element_num = tensor_a->ElementsC4Num();
   int64_t element_num_b = is_bias_add ? 1 : tensor_b->ElementsC4Num();
 

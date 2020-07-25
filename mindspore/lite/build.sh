@@ -8,7 +8,7 @@ BASE_DIR=${CUR_DIR}/../../
 usage()
 {
   echo "Usage:"
-  echo "bash build.sh [-d] [-a arm64|arm32] [-j[n]] [-m] [-f] [-g] [-c] [-s]"
+  echo "bash build.sh [-d] [-a arm64|arm32] [-j[n]] [-m] [-f] [-g] [-c] [-s] [-o]"
   echo ""
   echo "Options:"
   echo "    -d Enable Debug"
@@ -19,6 +19,7 @@ usage()
   echo "    -f Compile fp16 ops"
   echo "    -g Enable gpu compile"
   echo "    -s Support train"
+  echo "    -o Offline compile OpenCL kernel"
 }
 
 checkopts()
@@ -32,9 +33,10 @@ checkopts()
   ENABLE_GPU="off"
   ENABLE_CONVERTER="off"
   SUPPORT_TRAIN="off"
+  OFFLINE_COMPILE="off"
 
   # Process the options
-  while getopts 'j:da:mfcsg' opt
+  while getopts 'j:da:mfcsgo' opt
   do
     OPTARG=$(echo ${OPTARG} | tr '[A-Z]' '[a-z]')
     case "${opt}" in
@@ -76,6 +78,10 @@ checkopts()
       g)
         ENABLE_GPU="on"
         echo "Enable gpu"
+        ;;
+      o)
+        OFFLINE_COMPILE="on"
+        echo "OpenCL kernel offline compile"
         ;;
       *)
         echo "Unknown option ${opt}!"
@@ -172,40 +178,48 @@ gene_clhpp() {
 gene_ocl_program() {
     CL_SRC_DIR="${BASE_DIR}/mindspore/lite/src/backend/opencl/cl"
     SPIRV_DIR=build/spirv
+    rm -rf ${SPIRV_DIR}
     mkdir -pv ${SPIRV_DIR}
     for sub_dir in "${CL_SRC_DIR}"/*
     do
         data_type="$(basename ${sub_dir})"
-        cd ${CL_SRC_DIR}/${data_type}
-        echo "$(cd "$(dirname $0)"; pwd)"
+        if [ ! -d ${CL_SRC_DIR}/${data_type} ]; then
+          continue
+        fi
+        #echo $(cd "$(dirname $0)"; pwd)
         for file_path in "${CL_SRC_DIR}/${data_type}"/*
         do
           file="$(basename ${file_path})"
           if [ "${file##*.}" != "cl" ]; then
             continue
           fi
-          echo ${CL_SRC_DIR}/${data_type}/${file}
           clang -Xclang -finclude-default-header -cl-std=CL2.0 --target=spir64-unknown-unknown -emit-llvm \
                 -c -O0 -o ${SPIRV_DIR}/${file%.*}.bc ${CL_SRC_DIR}/${data_type}/${file}
         done
     done
 
-    bcs=`ls mkdir -pv ${SPIRV_DIR}/*bc`
-    llvm_link ${bcs} -o ${SPIRV_DIR}/program.bc
+    bcs=`ls ${SPIRV_DIR}/*.bc`
+    llvm-link ${bcs} -o ${SPIRV_DIR}/program.bc
     llvm-spirv -o ${SPIRV_DIR}/program.spv ${SPIRV_DIR}/program.bc
 
     CL_PROGRAM_PATH="${BASE_DIR}/mindspore/lite/src/backend/opencl/cl/program.inc"
     echo "#include <vector>" > ${CL_PROGRAM_PATH}
-    echo "std::vector<unsigned char> g_program_binary = {" > ${CL_PROGRAM_PATH}
+    echo "std::vector<unsigned char> g_program_binary = {" >> ${CL_PROGRAM_PATH}
+    #hexdump -v -e '16/1 "0x%02x, " "\n"' ${SPIRV_DIR}/program.spv >> ${CL_PROGRAM_PATH}
     hexdump -v -e '1/1 "0x%02x, "' ${SPIRV_DIR}/program.spv >> ${CL_PROGRAM_PATH}
     echo "};" >> ${CL_PROGRAM_PATH}
+    echo "Compile SPIRV done"
 }
 
 build_opencl() {
     cd ${BASE_DIR}
     git submodule update --init --recursive third_party/OpenCL-Headers
     git submodule update --init --recursive third_party/OpenCL-CLHPP
-    gene_clhpp
+    if [[ "${OFFLINE_COMPILE}" == "on" ]]; then
+        gene_ocl_program
+    else
+        gene_clhpp
+    fi
 }
 
 buildlite() {
@@ -220,17 +234,17 @@ buildlite() {
                   -DANDROID_NDK="${ANDROID_NDK}" -DANDROID_ABI="arm64-v8a" -DANDROID_TOOLCHAIN_NAME="aarch64-linux-android-clang"  \
                   -DANDROID_STL="c++_shared" -DCMAKE_BUILD_TYPE=${BUILD_TYPE} -DSUPPORT_TRAIN=${SUPPORT_TRAIN}                     \
                   -DBUILD_DEVICE=on -DPLATFORM_ARM64=on -DBUILD_CONVERTER=off -DENABLE_NEON=on -DENABLE_FP16="${ENABLE_FP16}"      \
-                  -DSUPPORT_GPU=${ENABLE_GPU} ..
+                  -DSUPPORT_GPU=${ENABLE_GPU} -DOFFLINE_COMPILE=${OFFLINE_COMPILE} ..
         elif [[ "${BUILD_DEVICE_PLATFORM}" == "arm32" ]]; then
             checkndk
             cmake -DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK}/build/cmake/android.toolchain.cmake" -DANDROID_NATIVE_API_LEVEL="19"      \
                   -DANDROID_NDK="${ANDROID_NDK}" -DANDROID_ABI="armeabi-v7a" -DANDROID_TOOLCHAIN_NAME="clang"                      \
                   -DANDROID_STL="c++_shared" -DCMAKE_BUILD_TYPE=${BUILD_TYPE}                                                      \
                   -DBUILD_DEVICE=on -DPLATFORM_ARM32=on -DENABLE_NEON=on -DSUPPORT_TRAIN=${SUPPORT_TRAIN} -DBUILD_CONVERTER=off    \
-                  -DSUPPORT_GPU=${ENABLE_GPU} ..
+                  -DSUPPORT_GPU=${ENABLE_GPU} -DOFFLINE_COMPILE=${OFFLINE_COMPILE} ..
         else
             cmake -DBUILD_DEVICE=on -DPLATFORM_ARM64=off -DBUILD_CONVERTER=${ENABLE_CONVERTER} -DSUPPORT_TRAIN=${SUPPORT_TRAIN}   \
-            -DCMAKE_BUILD_TYPE=${BUILD_TYPE} -DSUPPORT_GPU=${ENABLE_GPU} ..
+            -DCMAKE_BUILD_TYPE=${BUILD_TYPE} -DSUPPORT_GPU=${ENABLE_GPU} -DOFFLINE_COMPILE=${OFFLINE_COMPILE} ..
         fi
     else
         cd ${CUR_DIR}/build

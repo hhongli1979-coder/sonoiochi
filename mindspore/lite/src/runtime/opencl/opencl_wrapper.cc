@@ -32,16 +32,13 @@ static const std::vector<std::string> g_opencl_library_paths = {
 #if defined(__APPLE__) || defined(__MACOSX)
   "libOpenCL.so", "/System/Library/Frameworks/OpenCL.framework/OpenCL"
 #elif defined(__ANDROID__)
-  "libOpenCL.so",
-  "libGLES_mali.so",
-  "libmali.so",
 #if defined(__aarch64__)
-  // Qualcomm Adreno
-  "/system/vendor/lib64/libOpenCL.so",
-  "/system/lib64/libOpenCL.so",
   // Mali
   "/system/vendor/lib64/egl/libGLES_mali.so",
   "/system/lib64/egl/libGLES_mali.so",
+  // Qualcomm Adreno
+  "/system/vendor/lib64/libOpenCL.so",
+  "/system/lib64/libOpenCL.so",
 #else
   // Qualcomm Adreno
   "/system/vendor/lib/libOpenCL.so", "/system/lib/libOpenCL.so",
@@ -50,6 +47,9 @@ static const std::vector<std::string> g_opencl_library_paths = {
   // other
   "/system/vendor/lib/libPVROCL.so", "/data/data/org.pocl.libs/files/lib/libpocl.so"
 #endif
+  "libOpenCL.so",
+  "libGLES_mali.so",
+  "libmali.so",
 #elif defined(__linux__)
   "/usr/lib/libOpenCL.so",
   "/usr/local/lib/libOpenCL.so",
@@ -84,6 +84,7 @@ bool OpenCLWrapper::LoadOpenCLLibrary() {
   }
   for (const auto &lib_path : g_opencl_library_paths) {
     if (LoadLibraryFromPath(lib_path)) {
+      MS_LOG(DEBUG) << "Find a OpenCL dynamic library : " << lib_path;
       return true;
     }
   }

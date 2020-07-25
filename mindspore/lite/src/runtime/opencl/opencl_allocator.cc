@@ -19,7 +19,7 @@
 #include "utils/log_adapter.h"
 #include "src/runtime/opencl/opencl_runtime.h"
 
-namespace mindspore::lite {
+namespace mindspore::lite::opencl {
 
 OpenCLAllocator::OpenCLAllocator() {}
 OpenCLAllocator::~OpenCLAllocator() {}
@@ -208,4 +208,4 @@ int OpenCLAllocator::UnmapBuffer(void *host_ptr, void *command_queue) {
   return ocl_runtime->UnmapBuffer(*buffer, it->second->host_ptr_, static_cast<cl::CommandQueue *>(command_queue));
 }
 
-}  // namespace mindspore::lite
+}  // namespace mindspore::lite::opencl

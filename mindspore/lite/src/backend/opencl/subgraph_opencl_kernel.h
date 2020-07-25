@@ -46,7 +46,7 @@ class SubGraphOpenCLKernel : public SubGraphKernel {
 
  private:
   SubGraphOpenCLParameter *subgraph_ocl_parameter_;
-  lite::OpenCLAllocator *allocator_;
+  lite::opencl::OpenCLAllocator *allocator_;
 };
 }  // namespace mindspore::kernel
 

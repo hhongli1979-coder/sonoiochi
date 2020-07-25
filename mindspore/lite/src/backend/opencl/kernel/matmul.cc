@@ -20,8 +20,10 @@
 #include "src/runtime/opencl/opencl_runtime.h"
 #include "src/backend/arm/opclib/fp32/matmul.h"
 #include "src/backend/opencl/kernel/matmul.h"
+#ifndef PROGRAM_WITH_IL
 #include "src/backend/opencl/cl/fp16/matmul.cl.inc"
 #include "src/backend/opencl/cl/fp32/matmul.cl.inc"
+#endif
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
@@ -31,6 +33,12 @@ using mindspore::schema::PrimitiveType_MatMul;
 namespace mindspore::kernel {
 
 int MatMulOpenCLKernel::Init() {
+  std::string kernel_name = "MatMul";
+  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
+
+#ifdef PROGRAM_WITH_IL
+  ocl_runtime->CreateKernelFromIL(kernel_(), kernel_name);
+#else
   std::set<std::string> build_options;
 // build_options.emplace("-DPOOL_AVG");
 #ifdef ENABLE_FP16
@@ -39,15 +47,14 @@ int MatMulOpenCLKernel::Init() {
   std::string source = matmul_source_fp32;
 #endif
   std::string program_name = "MatMul";
-  std::string kernel_name = "MatMul";
-  auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
   ocl_runtime->LoadSource(program_name, source);
   ocl_runtime->BuildKernel(kernel_, program_name, kernel_name, build_options);
+#endif
   int ci = inputs_[1]->shape()[1];
   int co = inputs_[1]->shape()[0];
   sizeCI = {ci, UP_DIV(ci, 4)};
   sizeCO = {co, UP_DIV(co, 4)};
-  lite::OpenCLAllocator *allocator = dynamic_cast<lite::OpenCLAllocator *>(ocl_runtime->GetAllocator());
+  auto allocator = ocl_runtime->GetAllocator();
   padWeight_ = reinterpret_cast<FLOAT_T *>(allocator->Malloc(sizeCI.s[1] * sizeCO.s[1] * 16 * sizeof(FLOAT_T)));
   padWeight_ = reinterpret_cast<FLOAT_T *>(allocator->MapBuffer(padWeight_, CL_MAP_WRITE, nullptr, true));
   if (hasBias_) {

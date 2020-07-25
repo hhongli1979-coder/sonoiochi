@@ -19,7 +19,9 @@
 #include <set>
 #include "src/kernel_registry.h"
 #include "src/runtime/opencl/opencl_runtime.h"
+#ifndef PROGRAM_WITH_IL
 #include "src/backend/opencl/cl/fp32/softmax.cl.inc"
+#endif
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
@@ -28,9 +30,6 @@ using mindspore::schema::PrimitiveType_SoftMax;
 namespace mindspore {
 namespace kernel {
 int SoftmaxOpenCLKernel::Init() {
-  std::set<std::string> build_options;
-  std::string source = softmax_source_fp32;
-  std::string program_name = "SoftMax";
   std::string kernel_name = "SoftMax";
   if (parameter_->axis_ != -1 && parameter_->axis_ != 3) {
     MS_LOG(ERROR) << "Init `Softmax` kernel failed: Unsupported axis: " << parameter_->axis_;
@@ -38,8 +37,15 @@ int SoftmaxOpenCLKernel::Init() {
   }
 
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
+#ifdef PROGRAM_WITH_IL
+  ocl_runtime->CreateKernelFromIL(kernel_(), kernel_name);
+#else
+  std::set<std::string> build_options;
+  std::string source = softmax_source_fp32;
+  std::string program_name = "SoftMax";
   ocl_runtime->LoadSource(program_name, source);
   ocl_runtime->BuildKernel(kernel_, program_name, kernel_name, build_options);
+#endif
   return 0;
 }
 
@@ -48,7 +54,7 @@ int SoftmaxOpenCLKernel::ReSize() { return 0; }
 
 int SoftmaxOpenCLKernel::Run() {
   auto ocl_runtime = lite::opencl::OpenCLRuntime::GetInstance();
-  lite::OpenCLAllocator *allocator = dynamic_cast<lite::OpenCLAllocator *>(ocl_runtime->GetAllocator());
+  auto allocator = ocl_runtime->GetAllocator();
 
   // global and local workers
   const uint32_t grid_x = inputs_[0]->shape()[2];  // W
