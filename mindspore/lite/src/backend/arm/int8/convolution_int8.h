@@ -50,6 +50,7 @@ class ConvolutionInt8CPUKernel : public ConvolutionBaseCPUKernel {
     if (tmp_out_ != nullptr) {
       free(tmp_out_);
     }
+    FreeQuantParam();
   };
 
   int Init() override;

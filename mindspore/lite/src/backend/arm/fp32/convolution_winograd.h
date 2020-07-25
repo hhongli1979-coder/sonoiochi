@@ -31,10 +31,18 @@ class ConvolutionWinogradCPUKernel : public ConvolutionBaseCPUKernel {
                                const std::vector<tensor::Tensor *> &outputs, const Context *ctx, int output_unit)
       : ConvolutionBaseCPUKernel(parameter, inputs, outputs, ctx), output_unit_(output_unit) {}
   ~ConvolutionWinogradCPUKernel() override {
-    free(tmp_data_);
-    free(trans_input_);
-    free(gemm_out_);
-    free(tmp_out_data_);
+    if (tmp_data_ != nullptr) {
+      free(tmp_data_);
+    }
+    if (trans_input_ != nullptr) {
+      free(trans_input_);
+    }
+    if (gemm_out_ != nullptr) {
+      free(gemm_out_);
+    }
+    if (tmp_out_data_ != nullptr) {
+      free(tmp_out_data_);
+    }
     delete trans_weight_;
   };
   int Init() override;

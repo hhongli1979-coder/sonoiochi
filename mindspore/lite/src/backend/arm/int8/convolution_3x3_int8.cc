@@ -43,6 +43,28 @@ void ProcessFilterUint8(uint8_t *origin_weight, int16_t *dst_weight, ConvParamet
   free(tmp_addr);
 }
 
+Convolution3x3Int8CPUKernel::~Convolution3x3Int8CPUKernel() {
+  if (transformed_filter_addr_ != nullptr) {
+    free(transformed_filter_addr_);
+  }
+  if (input_data_ != nullptr) {
+    free(input_data_);
+  }
+  if (tile_buffer_ != nullptr) {
+    free(tile_buffer_);
+  }
+  if (block_unit_buffer_ != nullptr) {
+    free(block_unit_buffer_);
+  }
+  if (tmp_dst_buffer_ != nullptr) {
+    free(tmp_dst_buffer_);
+  }
+  if (tmp_out_ != nullptr) {
+    free(tmp_out_);
+  }
+  FreeQuantParam();
+}
+
 int Convolution3x3Int8CPUKernel::InitWeightBias() {
   auto input_channel = conv_param_->input_channel_;
   auto output_channel = conv_param_->output_channel_;
