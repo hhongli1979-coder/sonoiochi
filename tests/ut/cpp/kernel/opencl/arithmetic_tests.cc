@@ -9,9 +9,12 @@ using namespace mindspore;
 
 namespace mindspore {
 
-void ArithmeticFp32BiasAdd(const float *a, const float b, float *c, const int size) {
-  for (int i = 0; i < size; i++) {
-    c[i] = a[i] + b;
+void ArithmeticFp32BiasAdd(const float *input_a, const float input_b, float *output, const int N, const int C) {
+  int c_stride = (C + C4NUM - 1) / C4NUM * C4NUM;
+  for (int n = 0; n < N; n++) {
+    for (int c = 0; c < C; c++) {
+      output[n * c_stride + c] = input_a[n * c_stride + c] + input_b;
+    }
   }
 }
 
@@ -76,7 +79,8 @@ void TestCase(const std::vector<int> &shape_a, const std::vector<int> &shape_b) 
   LogData(data_c_cpu, 10, "CPU compute : ");
 
   if (is_bias_add) {
-    ArithmeticFp32BiasAdd(data_a, static_cast<float *>(data_b)[0], data_c_cpu, element_num);
+    ArithmeticFp32BiasAdd(data_a, static_cast<float *>(data_b)[0], data_c_cpu, element_num/C4NUM,
+                          tensor_a->Channel());
   } else {
     ArithmeticFp32Add(data_a, data_b, data_c_cpu, element_num);
   }
@@ -146,7 +150,7 @@ TEST_F(TestOpenCLKernel, AddTest) {
   TestCase(shape_a, shape_b);
 }
 TEST_F(TestOpenCLKernel, BiasAddTest) {
-  const std::vector<int> &shape_a = {1, 4, 128, 128};
+  const std::vector<int> &shape_a = {1, 128, 128, 1};
   const std::vector<int> &shape_b = {};
   TestCase(shape_a, shape_b);
 }
