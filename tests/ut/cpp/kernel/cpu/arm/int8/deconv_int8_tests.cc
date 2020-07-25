@@ -19,6 +19,7 @@
 #include "common/common_test.h"
 #include "mindspore/lite/src/kernel_registry.h"
 #include "mindspore/lite/src/backend/arm/opclib/pack.h"
+#include "mindspore/lite/src/backend/arm/opclib/fp32/matmul.h"
 #include "mindspore/lite/src/backend/arm/opclib/int8/deconv.h"
 #include "mindspore/lite/src/backend/arm/int8/deconvolution_int8.h"
 
@@ -114,6 +115,7 @@ TEST_F(TestDeconvInt8, MatMulTest1) {
     15, -49, 26,  19,  19,  8,   -57, -35, -79, 118, 29,  21,  37,  -48,  83,  7,   124, 113,  -5,  15,
     -8, 107, -65, -88, 50,  -47, -80, -84, 3,   -45, 92,  42,  -20, -101, 106, -10, 89,  67,   55,  10};
   int32_t zp_a = 15;
+  int8_t a_col8_major[16 * 12] = {0};
   int8_t b_col_major_12_18[] = {
     92,  27,   22,   52,  -112, -20, -57, -2,   89,   32,  93,   -66,  -25, -54, 94,  -97, -119, -98,  101,  -99,
     77,  -83,  76,   95,  59,   97,  8,   40,   -109, -20, 67,   -107, 37,  -6,  -54, -20, -30,  36,   -106, -103,
@@ -127,6 +129,7 @@ TEST_F(TestDeconvInt8, MatMulTest1) {
     40,  -20,  -5,   -89, 60,   -62, -4,  -48,  66,   -64, -69,  62,   17,  -89, 1,   87,  81,   32,   -29,  51,
     40,  27,   66,   67,  11,   -69, 85,  -79,  -106, 55,  22,   -23,  62,  69,  -74, 49};
   int32_t zp_b = -20;
+  int8_t b_row8_major[12 * 24] = {0};
   int32_t co_row_major_10_18[] = {
     32005,  3597,   16595,  -3458,  6627,   -6663,  818,    -3910,  10228,  15079,  -19205, -10203, -3178,  -10046,
     10374,  -6199,  5330,   12163,  1819,   20533,  17382,  18283,  9778,   9185,   -12623, -26234, -11987, 7904,
@@ -141,10 +144,16 @@ TEST_F(TestDeconvInt8, MatMulTest1) {
     12051,  -8504,  -6558,  4209,   13606,  -25803, 27922,  12092,  7140,   27142,  -12267, 2339,   -26224, 23674,
     -26579, -11398, -1823,  -18976, 3641,   4415,   -24878, -2045,  15937,  41465,  12601,  -14513, -17619, -5728,
     334,    -424,   8147,   -1369,  5984,   11000,  19016,  4456,   -25920, 4506,   5930,   15458};
+  int32_t c_row8x8_major[16 * 24] = {0};
 
-  int32_t out[180] = {0};
-  MatMulInt8(a_row_major_10_12, b_col_major_12_18, out, 16, 24, 12, zp_a, zp_b);
-  CompareOutputData(out, co_row_major_10_18, 180, 1);
+  int32_t out_col_major[180] = {0};
+  int32_t out_row_major[180] = {0};
+  RowMajor2Col8MajorInt8(a_row_major_10_12, a_col8_major, 10, 12);
+  RowMajor2Col8MajorInt8(b_col_major_12_18, b_row8_major, 18, 12);
+  MatMulInt8(a_col8_major, b_row8_major, c_row8x8_major, 16, 24, 12, zp_a, zp_b);
+  Col8x8Major2RowMajor((float *)c_row8x8_major, (float *)out_col_major, 18, 10);
+  PackNCHWToNHWCFp32((float *)out_col_major, (float *)out_row_major, 1, 10, 18);
+  CompareOutputData(out_row_major, co_row_major_10_18, 180, 1);
 }
 
 TEST_F(TestDeconvInt8, PostAddTest1) {
