@@ -28,6 +28,8 @@
 #if defined(DVPP_UTST) || defined(DEBUG)
 
 #include <stdio.h>
+#include <vector>
+#include <string>
 
 #define DP_LOG(model, level, format, ...)                              \
   do {                                                                 \
@@ -64,8 +66,6 @@
 #elif defined(USE_GLOG)
 
 #include <cstdio>
-#include <vector>
-#include <string>
 #include "glog/logging.h"
 
 template <typename... Args>
